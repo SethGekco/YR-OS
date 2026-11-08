@@ -1,0 +1,569 @@
+address	size	kind	replacement	evidence
+0x4068e0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 336 callers; the compiled-out debug/log print: game code calls it with format strings (e.g. 0x734e60)
+0x408530	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 4 callers
+0x40d300	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers
+0x413490	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
+0x454ce0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
+0x45e750	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x465cb0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x489270	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x48ded0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x4a4ac0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 7 callers
+0x4aad20	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
+0x4b69d0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x4da2b0	5	thunk	call the target directly: FUN_005b2ef0	5-byte jmp thunk (E9) to 0x5b2ef0; Ghidra name thunk_FUN_005b2ef0; 0 callers
+0x4db250	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 0 callers
+0x4de620	5	thunk	call the target directly: FUN_005f6b90	5-byte jmp thunk (E9) to 0x5f6b90; Ghidra name thunk_FUN_005f6b90; 0 callers
+0x4f4d80	2	thunk	drop: dead stub (jmp $ infinite loop)	2-byte EB FE; Ghidra: "Do nothing block with infinite loop"; 3 callers
+0x4f6eb0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x4ff540	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
+0x5175d0	2	thunk	drop: dead stub (jmp $ infinite loop)	2-byte EB FE; Ghidra: "Do nothing block with infinite loop"; 2 callers
+0x52cb80	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x532130	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x5bbed0	5	thunk	call the target directly: FUN_005bbee0	5-byte jmp thunk (E9) to 0x5bbee0; Ghidra name thunk_FUN_005bbee0; 0 callers
+0x5d0580	5	thunk	call the target directly: FUN_007b46f0	5-byte jmp thunk (E9) to 0x7b46f0; Ghidra name thunk_FUN_007b46f0; 0 callers
+0x5d0590	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 6 callers
+0x5d5890	6	thunk	call the import directly: WINMM.dll!timeGetTime	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WINMM.DLL::timeGetTime
+0x5f3340	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
+0x5fa430	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x60d430	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x60d440	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
+0x6370a0	5	thunk	call the target directly: FUN_006370b0	5-byte jmp thunk (E9) to 0x6370b0; Ghidra name thunk_FUN_006370b0; 0 callers
+0x63f7b0	5	thunk	call the target directly: FUN_00652cf0	5-byte jmp thunk (E9) to 0x652cf0; Ghidra name thunk_FUN_00652cf0; 0 callers
+0x65ca70	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 0 callers
+0x691b30	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x69a300	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x6a4ff0	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 2 callers
+0x6b8b10	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 5 callers
+0x6b8b20	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x6c9f00	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x6cc070	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 0 callers
+0x6d0260	5	thunk	call the target directly: FUN_006a5000	5-byte jmp thunk (E9) to 0x6a5000; Ghidra name thunk_FUN_006a5000; 0 callers
+0x705d60	5	thunk	call the target directly: FUN_006385c0	5-byte jmp thunk (E9) to 0x6385c0; Ghidra name thunk_FUN_006385c0; 0 callers
+0x709a30	3	thunk	drop: no-op (empty stdcall/thiscall function)	3-byte ret imm16 (C2 xx xx); 1 callers
+0x7179c0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x7236d0	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x749010	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x74ff40	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x763720	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 1 callers
+0x7717f0	5	thunk	call the target directly: FUN_007529e0	5-byte jmp thunk (E9) to 0x7529e0; Ghidra name thunk_FUN_007529e0; 0 callers
+0x778170	1	thunk	drop: no-op (empty function)	1-byte ret (C3); 2 callers
+0x7c5ee4	28	compiler	drop: no-op (saves the FPU control word for the fast _ftol)	reads in_FPUControlWord into DAT_00822d80; called once from WinMain 0x6bb9a0
+0x7c5f00	61	compiler	static_cast<long long>(x): truncating float-to-int (_ftol)	fistp with in_FPUControlWord compared to DAT_00822d80; 461 callers across the game; behavior matters: conversion must truncate toward zero (RC=chop set by _controlfp in WinMain)
+0x7c8962	6	thunk	call the import directly: WSOCK32.dll!htonl (ordinal 8)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_8
+0x7c8968	6	thunk	call the import directly: WSOCK32.dll!htons (ordinal 9)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_9
+0x7c896e	6	thunk	call the import directly: WSOCK32.dll!ntohl (ordinal 14)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_14
+0x7c8974	6	thunk	call the import directly: WSOCK32.dll!ntohs (ordinal 15)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_15
+0x7c897a	6	thunk	call the import directly: WSOCK32.dll!WSAGetLastError (ordinal 111)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_111
+0x7c8980	6	thunk	call the import directly: WSOCK32.dll!gethostbyname (ordinal 52)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_52
+0x7c8986	6	thunk	call the import directly: WSOCK32.dll!inet_ntoa (ordinal 11)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_11
+0x7c898c	6	thunk	call the import directly: WSOCK32.dll!getsockopt (ordinal 7)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_7
+0x7c8992	6	thunk	call the import directly: WSOCK32.dll!closesocket (ordinal 3)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_3
+0x7c8998	6	thunk	call the import directly: WSOCK32.dll!bind (ordinal 2)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_2
+0x7c899e	6	thunk	call the import directly: WSOCK32.dll!socket (ordinal 23)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_23
+0x7c89a4	6	thunk	call the import directly: WSOCK32.dll!setsockopt (ordinal 21)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_21
+0x7c89aa	6	thunk	call the import directly: WSOCK32.dll!recvfrom (ordinal 17)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_17
+0x7c89b0	6	thunk	call the import directly: WSOCK32.dll!sendto (ordinal 20)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_20
+0x7c89b6	6	thunk	call the import directly: WSOCK32.dll!WSACleanup (ordinal 116)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_116
+0x7c89bc	6	thunk	call the import directly: WSOCK32.dll!WSAAsyncSelect (ordinal 101)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_101
+0x7c89c2	6	thunk	call the import directly: WSOCK32.dll!__WSAFDIsSet (ordinal 1111)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_1111
+0x7c89c8	6	thunk	call the import directly: WSOCK32.dll!WSAStartup (ordinal 115)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_115
+0x7c89ce	6	thunk	call the import directly: WSOCK32.dll!gethostname (ordinal 57)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name WSOCK32.DLL::Ordinal_57
+0x7c89d4	6	thunk	call the import directly: DDRAW.dll!DirectDrawCreate	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name DDRAW.DLL::DirectDrawCreate
+0x7c89da	6	thunk	call the import directly: DSOUND.dll!DirectSoundCreate (ordinal 1)	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name DSOUND.DLL::Ordinal_1
+0x7c89e0	6	thunk	call the import directly: VERSION.dll!VerQueryValueA	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name VERSION.DLL::VerQueryValueA
+0x7c89e6	6	thunk	call the import directly: VERSION.dll!GetFileVersionInfoA	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name VERSION.DLL::GetFileVersionInfoA
+0x7c89ec	6	thunk	call the import directly: VERSION.dll!GetFileVersionInfoSizeA	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name VERSION.DLL::GetFileVersionInfoSizeA
+0x7c8a1c	6	thunk	call the import directly: IMM32.dll!ImmAssociateContext	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmAssociateContext
+0x7c8a22	6	thunk	call the import directly: IMM32.dll!ImmGetContext	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmGetContext
+0x7c8a28	6	thunk	call the import directly: IMM32.dll!ImmNotifyIME	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmNotifyIME
+0x7c8a34	6	thunk	call the import directly: IMM32.dll!ImmGetCompositionStringA	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name IMM32.DLL::ImmGetCompositionStringA
+0x7c8a8e	41	cxxrt	type_info::~type_info	writes type_info::vftable, frees the undecorated-name buffer under lock 0x1b
+0x7c8ab7	28	cxxrt	type_info scalar deleting destructor	calls 0x7c8a8e then operator delete if (flags & 1)
+0x7c8ad3	27	cxxrt	type_info::operator==	strcmp of the two decorated names at +9 (skips the leading dot)
+0x7c8b3d	11	cxxrt	::operator delete	tail-calls free 0x7c93e8; 1,787 game callers
+0x7c8b48	340	crt	std::qsort - but see note: behavior matters	median-of-three quicksort with insertion sort below 9 elements and explicit stack (local_fc/local_84); 60 game callers (INI index, type arrays); which of two equal keys ends first is implementation-defined
+0x7c8c9c	78	crt	part of qsort (shortsort: insertion sort)	helper of 0x7c8b48; behavior matters through qsort
+0x7c8cea	44	crt	part of qsort (swap)	byte-wise element swap used by 0x7c8b48 and 0x7c8c9c
+0x7c8d20	208	crt	_stricmp	ASCII case fold when __lc_handle[LC_CTYPE]==0 (DAT_00b782a0), else _tolower; 200 game callers
+0x7c8df0	39	crt	strrchr	Ghidra FID: _strrchr
+0x7c8e17	14	cxxrt	::operator new	Ghidra FID: operator_new -> __nh_malloc(size, 1); 939 game callers
+0x7c8e25	140	crt	std::bsearch - but see note: behavior matters	binary search with a compare callback; callers 0x734e60 (string table lookup) and 0x4015c0; with duplicate keys the midpoint rule decides which entry is found
+0x7c8ec0	52	compiler	64-bit multiply (long long a * b)	Ghidra FID: __allmul
+0x7c8ef4	82	crt	sprintf (see note on MSVC formatting)	builds a string FILE (flags 0x42) and calls _output 0x7ce2a5; 114 game callers; behavior matters only for %e/%g (3-digit exponent) and "(null)"
+0x7c8f46	23	crt	drop: _fpmath (floating-point init)	installs the _cfltcvt table, sets _adjust_fdiv DAT_00b781a0, _setdefaultprecision
+0x7c8f5e	56	crt	drop: _cfltcvt_init	stores __cfltcvt, __fassign, _cropzeros, _forcdecpt into _cfltcvt_tab (PTR_FUN_0087c4d0..)
+0x7c8fb0	25	crt	std::pow (x87 _CIpow; 1 game caller 0x6fda00 - low risk, see note)	pops two x87 operands and calls the pow core 0x7c8fd2
+0x7c8fd2	467	crt	part of pow (x87 core)	467 bytes; checks in_FPUControlWord != 0x27f, log2/f2xm1 sequence, special-case dispatch
+0x7c91a5	40	crt	part of pow (is-integer test)	ROUND(st0) == st0
+0x7c91d0	254	crt	strncpy	Ghidra FID: _strncpy; 77 game callers
+0x7c92d0	170	compiler	64-bit signed divide (long long a / b)	Ghidra FID: __alldiv
+0x7c9380	104	compiler	64-bit unsigned divide	Ghidra FID: __aulldiv
+0x7c93e8	72	crt	free	HeapFree or small-block-heap free 0x7cf7e8 under lock 9
+0x7c9430	18	crt	malloc	Ghidra FID: _malloc
+0x7c9442	44	crt	part of malloc (_nh_malloc)	Ghidra FID: __nh_malloc; new-handler loop
+0x7c946e	78	crt	part of malloc (_heap_alloc)	small-block heap 0x7cfb13 below __sbh_threshold, else HeapAlloc
+0x7c94bc	47	crt	fread	locks the stream, calls _fread_lk 0x7c94eb
+0x7c94eb	232	crt	part of fread (_fread_lk)	count*size loop over _filbuf/_read
+0x7c95d3	47	crt	fwrite	locks the stream, calls _fwrite_lk 0x7c9602
+0x7c9602	266	crt	part of fwrite (_fwrite_lk)	count*size loop over _flsbuf/_write
+0x7c970c	126	crt	part of atexit (_onexit)	grows the __onexitbegin/__onexitend table with _msize/realloc under the exit lock
+0x7c978a	18	crt	atexit	returns (_onexit(fn) != 0) - 1; 37 game callers (static destructors)
+0x7c97d3	111	crt	toupper	ASCII fast path when no LC_CTYPE locale, else _toupper 0x7c9842 under lock 0x13
+0x7c9842	204	crt	part of toupper (_toupper locale path)	LCMapString through __crtLCMapStringA 0x7d10c2
+0x7c990e	46	crt	isalpha	ctype table mask 0x103 (_ALPHA)
+0x7c998c	40	crt	isdigit	ctype table mask 0x4 (_DIGIT)
+0x7c99b4	45	crt	isxdigit	ctype table mask 0x80 (_HEX)
+0x7c99e1	40	crt	isspace	ctype table mask 0x8 (_SPACE)
+0x7c9a31	46	crt	isalnum	ctype table mask 0x107 (_ALPHA|_DIGIT)
+0x7c9a8d	46	crt	isgraph	ctype table mask 0x117 (_PUNCT|_ALPHA|_DIGIT)
+0x7c9b72	139	crt	atol	skips isspace, optional sign, decimal accumulate; 10 game callers
+0x7c9bfd	11	crt	atoi	tail-calls atol 0x7c9b72; 29 game callers
+0x7c9cc2	164	crt	strtok	per-thread _token (ptd+0x18) via _getptd, 32-byte delimiter bitmap; 56 game callers
+0x7c9d66	87	crt	std::strtod / atof: behavior matters	atof: skips isspace then _fltin2 0x7d151e -> __strgtold12 0x7d9872 (MSVC decimal-to-binary); callers 0x476340, 0x673e80; text-to-float rounding must match
+0x7c9dbd	23	crt	strtoul	strtoxl 0x7c9dd4 with flags 0 (unsigned)
+0x7c9dd4	517	crt	part of strtol/strtoul (strtoxl)	base detection 0x/0, overflow -> ERANGE via _errno
+0x7c9fd9	23	crt	strtol	strtoxl 0x7c9dd4 with flags 1 (signed)
+0x7c9ff0	145	crt	_makepath	drive + ":", dir with trailing slash via _mbsdec, name, "." + ext
+0x7ca090	664	crt	memcpy (MSVC memcpy handles overlap: use memmove)	dword copy with backward path when dst overlaps src; 70 game callers
+0x7ca3c5	64	crt	wcsrchr	scans to the end then backwards for the wchar
+0x7ca405	29	crt	wcslen	counts shorts to NUL; 91 game callers
+0x7ca422	61	crt	wcsncpy	copies up to n shorts, pads with zeros
+0x7ca45f	42	crt	wcscat	seeks the NUL then copies
+0x7ca489	37	crt	wcscpy	short copy to NUL; 110 game callers
+0x7ca4b0	133	crt	strstr	single-char fast path, else first-char scan + compare
+0x7ca530	52	crt	sscanf (float conversions share the strtod core: see note)	string FILE (flags 0x49) + _input 0x7d170d; 20 game callers; %f/%g parse through __strgtold12 -> behavior matters for those
+0x7ca564	111	crt	swprintf	wide string FILE + _woutput 0x7d21be, double NUL terminator; 68 game callers
+0x7ca5d3	53	crt	wcscmp	short compare returning -1/0/1
+0x7ca610	56	crt	strncmp	Ghidra FID: _strncmp
+0x7ca650	47	compiler	drop: stack probe (_chkstk / _alloca_probe)	touches the stack a page (0x1000) at a time below esp; 22 callers with large frames
+0x7ca67f	220	crt	time()	GetLocalTime/GetSystemTime/GetTimeZoneInformation with cached SYSTEMTIME -> __loctotime_t 0x7d29b2; 14 game callers
+0x7ca75b	49	crt	fclose	skips string FILEs (flag 0x40), locks, _fclose_lk
+0x7ca78c	76	crt	part of fclose (_fclose_lk)	Ghidra FID: __fclose_lk
+0x7ca7d8	60	crt	fprintf	lock, _stbuf, _output 0x7ce2a5, _ftbuf, unlock
+0x7ca814	49	crt	part of fopen (_fsopen)	_getstream 0x7d2da6 then _openfile 0x7d2c36
+0x7ca845	19	crt	fopen	_fsopen(name, mode, _SH_DENYNO=0x40)
+0x7ca858	110	crt	vswprintf	wide string FILE + _woutput with the caller's va_list
+0x7ca8c6	41	crt	wcschr	scan for the wchar or NUL
+0x7ca8ef	80	cxxrt	__RTCastToVoid	SEH frame, FindCompleteObject 0x7cac4c on a non-null pointer
+0x7ca971	34	cxxrt	bad_typeid::bad_typeid(const char*)	exception ctor 0x7d2e9b then vftable PTR_FUN_007f95d0
+0x7ca993	28	cxxrt	bad_typeid scalar deleting destructor	~exception then operator delete if (flags & 1)
+0x7ca9af	5	thunk	jump to exception::~exception 0x7d2f41	5-byte jmp thunk (E9) to 0x7d2f41
+0x7ca9b4	24	cxxrt	bad_typeid copy constructor	exception copy ctor 0x7d2ed8 then vftable PTR_FUN_007f95d0
+0x7ca9cc	24	cxxrt	__non_rtti_object copy constructor	exception copy ctor 0x7d2ed8 then vftable PTR_FUN_007f95dc
+0x7ca9e4	28	cxxrt	__non_rtti_object scalar deleting destructor	~exception then operator delete if (flags & 1)
+0x7caa00	5	thunk	jump to exception::~exception 0x7d2f41	5-byte jmp thunk (E9) to 0x7d2f41
+0x7caa05	168	cxxrt	__RTtypeid	strings "Attempted a typeid of NULL pointer!", "Bad read pointer - no RTTI data!"; IsBadReadPtr; _CxxThrowException
+0x7caacb	25	cxxrt	__non_rtti_object::__non_rtti_object(const char*)	exception ctor then vftable PTR_FUN_007f95dc
+0x7caae4	249	cxxrt	__RTDynamicCast (dynamic_cast)	string "Bad dynamic_cast!"; FindCompleteObject/Find*TargetTypeInstance; 21 game callers
+0x7cabfb	24	cxxrt	bad_cast::bad_cast(const char*)	exception ctor then vftable PTR_FUN_007f9660
+0x7cac13	28	cxxrt	bad_cast scalar deleting destructor	~exception then operator delete if (flags & 1)
+0x7cac2f	5	thunk	jump to exception::~exception 0x7d2f41	5-byte jmp thunk (E9) to 0x7d2f41
+0x7cac34	24	cxxrt	bad_cast copy constructor	exception copy ctor then vftable PTR_FUN_007f9660
+0x7cac4c	26	cxxrt	RTTI FindCompleteObject	reads the RTTI complete-object locator through vftable[-1]
+0x7cac66	90	cxxrt	RTTI FindSITargetTypeInstance	walks the base-class array with strcmp of decorated names
+0x7cacc0	249	cxxrt	RTTI FindMITargetTypeInstance	base-class array walk with PMDtoOffset
+0x7cadb9	312	cxxrt	RTTI FindVITargetTypeInstance	base-class array walk with PMDtoOffset, ambiguity check
+0x7caef1	35	cxxrt	RTTI PMDtoOffset	applies the PMD (mdisp, pdisp, vdisp) to a this pointer
+0x7caf30	188	crt	strchr	aligned dword scan for the char or NUL
+0x7caff4	111	crt	tolower	ASCII fast path, else _tolower 0x7cb063 under lock 0x13
+0x7cb063	203	crt	part of tolower (_tolower locale path)	LCMapString through __crtLCMapStringA
+0x7cb12e	110	crt	_putws	locks stdout (&DAT_0087bf70), _fputwc per char then 10
+0x7cb19c	47	crt	fflush	NULL -> flsall 0x7cb25e, else _fflush_lk under the stream lock
+0x7cb1cb	46	crt	part of fflush (_fflush_lk + _commit)	flushes then _commit 0x7d30d1 when flag 0x4000
+0x7cb1f9	92	crt	part of fflush (_flush)	writes _ptr-_base bytes with _write and resets the buffer
+0x7cb25e	164	crt	part of fflush (flsall / _flushall)	walks __piob under the IOB scan lock
+0x7cb3f9	47	crt	drop: _lock_file (stream lock)	stream index -> lock number 0x1c+ for the static _iob, else EnterCriticalSection at +0x20
+0x7cb428	35	crt	drop: _lock_file2	same as 0x7cb3f9 with explicit index
+0x7cb44b	47	crt	drop: _unlock_file	LeaveCriticalSection counterpart of 0x7cb3f9
+0x7cb47a	35	crt	drop: _unlock_file2	LeaveCriticalSection counterpart of 0x7cb428
+0x7cb49d	13	crt	srand: behavior matters	stores the seed in ptd->_holdrand (ptd+0x14); called by game function 0x5b82f0
+0x7cb4aa	34	crt	rand: behavior matters	Ghidra FID: _rand; LCG holdrand = holdrand*0x343fd + 0x269ec3, returns (holdrand>>16)&0x7fff; game callers 0x558dd0, 0x5b82f0, 0x631d40
+0x7cb4cc	56	crt	wcsncmp	short compare up to n
+0x7cb504	64	crt	wcsncat	seek NUL then copy up to n shorts
+0x7cb550	291	crt	strncat	Ghidra FID: _strncat
+0x7cb673	327	crt	_splitpath	drive at [1]==':', dir/name/ext split; uses _mbsnbcpy 0x7d3886
+0x7cb7ba	81	crt	vsprintf	string FILE + _output with the caller's va_list
+0x7cb80b	49	crt	fgetc	locks, decrements _cnt, _filbuf 0x7d0703 when empty
+0x7cb8a8	14	crt	iswspace	iswctype(c, 8)
+0x7cb8e6	17	crt	iswgraph	iswctype(c, 0x117)
+0x7cb911	167	crt	wcstok	per-thread _wtoken (ptd+0x1c)
+0x7cb9b8	23	crt	wcstol	wcstoxl 0x7cb9cf flags 0
+0x7cb9cf	423	crt	part of wcstol/wcstoul (wcstoxl)	base detection, iswctype digits, ERANGE
+0x7cbb76	23	crt	wcstoul	wcstoxl 0x7cb9cf flags 1
+0x7cbb8d	78	crt	_mbsnbcnt (MBCS byte count)	lead-byte table _mbctype (DAT_00b78960) bit 4 under the MB_CP lock 0x19
+0x7cbbdb	54	crt	swscanf	wide string FILE (flags 0x49) + _winput 0x7d3a6d
+0x7cbc11	33	crt	getenv	ENV lock 0xc around _getenv_lk 0x7cbc32
+0x7cbc32	125	crt	part of getenv (_getenv_lk)	walks _environ (DAT_00b781e4) with strlen/_mbsnbicoll
+0x7cbcaf	50	crt	_itow	_itoa into a 20-byte buffer then MultiByteToWideChar
+0x7cbce1	50	crt	_ltow	_ltoa 0x7d4715 then MultiByteToWideChar
+0x7cbd13	50	crt	_ultow	_ultoa 0x7d473f then MultiByteToWideChar
+0x7cbd45	53	crt	_i64tow	_i64toa 0x7d475a then MultiByteToWideChar
+0x7cbd7a	53	crt	_ui64tow	_ui64toa 0x7d4811 then MultiByteToWideChar
+0x7cbdaf	45	crt	drop: _cinit (runs C/C++ static initializers)	_initterm over 0x815da8..0x815dbc and 0x812000..0x815da4 (.CRT$XI/XC tables)
+0x7cbddc	17	crt	exit	doexit(code, 0, 0)
+0x7cbded	17	crt	_exit	Ghidra FID: __exit; doexit(code, 1, 0)
+0x7cbe1c	163	crt	part of exit (doexit)	runs the onexit table and .CRT$XP/XT terminators, ExitProcess
+0x7cbec1	9	crt	drop: _lockexit	_lock(0xd)
+0x7cbeca	9	crt	drop: _unlockexit	_unlock(0xd)
+0x7cbed3	26	crt	drop: _initterm	calls every non-null function pointer in [first, last)
+0x7cbeed	19	crt	_clearfp	reads/clears the x87 status word through 0x7cc0a5
+0x7cbf00	20	crt	_statusfp	reads the x87 status word through 0x7cc0a5
+0x7cbf14	53	crt	_control87: behavior matters (FPU control word)	reads the control word (_hw2cw 0x7cbf8a), merges new & mask, writes it back (_cw2hw 0x7cc01c)
+0x7cbf49	22	crt	_controlfp: behavior matters (sets x87 rounding to chop)	_control87(new, mask & ~_EM_DENORMAL); WinMain 0x6bb9a0 calls _controlfp(0x300, 0x300) = (_RC_CHOP, _MCW_RC); every float->int in the game depends on it
+0x7cbf8a	146	crt	part of _control87 (hardware CW -> abstract flags)	bit remapping of the x87 control word
+0x7cc01c	137	crt	part of _control87 (abstract flags -> hardware CW)	inverse bit remapping
+0x7cc0a5	53	crt	part of _clearfp/_statusfp (status word -> abstract flags)	bit remapping of the x87 status word
+0x7cc0dc	32	compiler	drop: SEH _global_unwind2 (RtlUnwind)	Ghidra FID name
+0x7cc11e	104	compiler	drop: SEH _local_unwind2	Ghidra FID name
+0x7cc1b2	24	compiler	drop: SEH _NLG_Notify	stores EIP/EBP/code into _NLG_Destination DAT_0087c1d4..dc
+0x7cc291	27	compiler	drop: SEH _seh_longjmp_unwind	calls _local_unwind2 with the jmp_buf registration fields
+0x7cc2ac	93	crt	mbstowcs	locale lock 0x13 around _mbstowcs_lk 0x7cc309
+0x7cc309	256	crt	part of mbstowcs (_mbstowcs_lk)	MultiByteToWideChar with the locale code page
+0x7cc409	62	crt	wcspbrk	nested scan of the control set
+0x7cc447	93	crt	wcstombs	locale lock 0x13 around _wcstombs_lk 0x7cc4a4
+0x7cc4a4	431	crt	part of wcstombs (_wcstombs_lk)	WideCharToMultiByte with the locale code page
+0x7cc653	47	crt	part of wcstombs (wcsnlen helper)	counts shorts up to n
+0x7cc682	65	crt	wcsstr	nested compare
+0x7cc6c3	143	crt	drop: locale init (__init_monetary strings copy)	copies 7 strings from PTR_PTR_0087c1e0 with malloc+strcpy
+0x7cc752	149	crt	drop: locale init (__init_numeric strings copy)	copies 12 strings from the lconv table
+0x7cc7e7	562	crt	drop: locale init (__init_time strings copy)	copies the __lc_time strings
+0x7cca19	27	crt	strftime	_Strftime(buf, max, fmt, tm, 0)
+0x7cca34	250	crt	part of strftime (_Strftime)	locale lock 0x13, _expandtime loop
+0x7ccb2e	1007	crt	part of strftime (_expandtime)	switch on the format letters (Z, S, M, ...)
+0x7ccf1d	39	crt	part of strftime (_store_str)	copies a string into the output with the remaining count
+0x7ccf44	111	crt	part of strftime (_store_num)	decimal number with/without leading zero
+0x7ccfb3	73	crt	part of strftime (_store_number)	digit loop with param % 10
+0x7ccffc	719	crt	part of strftime (_Strftime format walk)	string "am/pm"; _stricmp of the alternate-form table
+0x7cd2cb	352	crt	localtime	range check 0x3f481..0x7ffc0b7e, __tzset, gmtime 0x7d52b8, _isindst
+0x7cd42b	42	crt	_unlink	DeleteFileA, _dosmaperr on failure
+0x7cd455	11	crt	remove	tail-calls _unlink 0x7cd42b
+0x7cd460	126	crt	tmpnam	TMPNAM lock 3, init_namebuf, _access loop, ptd->_namebuf0 (ptd+0x28)
+0x7cd4de	214	crt	tmpfile	TMPNAM lock 3, init_namebuf(1), _getstream, open with delete-on-close
+0x7cd5b4	97	crt	part of tmpnam (init_namebuf)	Ghidra FID name; GetCurrentProcessId into the name buffer
+0x7cd615	70	crt	part of tmpnam (genfname)	_mbsrchr('.'), strtol base 32, _ultoa base 32
+0x7cd662	25	crt	ctime	localtime 0x7cd2cb then asctime 0x7d57fe
+0x7cd680	257	crt	_strnicmp	case fold compare up to n; 7 game callers
+0x7cd790	62	crt	strcspn	32-byte bitmap of the control set, returns the index of the first member
+0x7cd80f	253	crt	drop: WinMainCRTStartup (program entry)	Ghidra FID: entry; GetVersion, _heap_init, _mtinit, _ioinit, _setargv, _setenvp, _cinit, calls WinMain 0x6bb9a0, exit
+0x7cd917	37	crt	drop: _amsg_exit	Ghidra FID name; _FF_MSGBANNER + _NMSG_WRITE + _exit(255)
+0x7cd93c	35	crt	drop: fast_error_exit	_FF_MSGBANNER, _NMSG_WRITE, ExitProcess(255)
+0x7cd960	41	crt	drop: _mtinitlocks	InitializeCriticalSection on the four static locks
+0x7cd9f5	97	crt	drop: _lock	lazily allocates and enters the CRITICAL_SECTION _locktable[n] (DAT_0087c2a8); 44 callers
+0x7cda56	21	crt	drop: _unlock	LeaveCriticalSection(_locktable[n])
+0x7cda90	129	crt	strcmp	Ghidra FID: _strcmp
+0x7cdb14	582	crt	setlocale	category 0..5, lock 0x13, __lc_strtolc / _expandlocale; Sleep in the retry loop
+0x7cdd5a	283	crt	part of setlocale (per-category set)	_expandlocale 0x7cdf2e then malloc+strcpy of the name
+0x7cde75	185	crt	part of setlocale (LC_ALL string rebuild)	string "LC_COLLATE" pointer table; 0x351-byte buffer
+0x7cdf2e	280	crt	part of setlocale (_expandlocale)	"C" check, __lc_strtolc, __get_qualified_locale 0x7d6d2a
+0x7ce049	37	crt	part of setlocale (__lc_lctostr)	strcat of language_country.codepage
+0x7ce06e	204	crt	part of setlocale (__lc_strtolc)	memset 0x88, parses "lang_country.cp"
+0x7ce13a	83	crt	part of setlocale (locale name join)	strcpy + __lc_lctostr pieces
+0x7ce18d	280	crt	part of stdio (_flsbuf)	buffer allocation via _getbuf, _write, _lseek; 7 callers
+0x7ce2a5	1825	crt	part of printf family (_output: the format engine)	1,825 bytes; state machine over the format string; used by sprintf/fprintf/vsprintf; behavior matters only for MSVC-specific formatting
+0x7ce9e6	53	crt	part of _output (write_char)	decrements _cnt, _flsbuf when full
+0x7cea1b	49	crt	part of _output (write_multi_char)	repeat write_char
+0x7cea4c	56	crt	part of _output (write_string)	loop write_char over a string
+0x7cea84	13	crt	part of _output (get_int_arg)	va_arg int
+0x7cea91	16	crt	part of _output (get_int64_arg)	va_arg 64-bit
+0x7ceaa1	14	crt	part of _output (get_short_arg)	va_arg short
+0x7ceaaf	18	crt	_setdefaultprecision: behavior matters (x87 precision control)	_controlfp(0x10000, 0x30000) = (_PC_53, _MCW_PC) at startup
+0x7ceac1	62	crt	drop: _ms_p5_test_fdiv (Pentium FDIV test)	returns 0 after a timing block
+0x7ceaff	41	crt	drop: _fpinit helper (_adjust_fdiv detection)	GetProcAddress("KERNEL32", "IsProcessorFeaturePresent")
+0x7ceb28	90	crt	part of printf %g (_cropzeros / _forcdecpt)	scans for 'e' and strips trailing zeros
+0x7cebe8	62	crt	part of scanf %f (_fassign)	Ghidra FID: __fassign; _atodbl/_atoflt into the argument
+0x7cec26	97	crt	part of printf %e (_cftoe)	_fltout + _fptostr + _cftoe2
+0x7cec87	194	crt	part of printf %e (_cftoe2)	string "e+000": 3-digit exponent (MSVC)
+0x7ced49	85	crt	part of printf %f (_cftof)	_fltout + _fptostr + _cftof2
+0x7ced9e	167	crt	part of printf %f (_cftof2)	places the decimal point, pads zeros
+0x7cee45	147	crt	part of printf %g (_cftog)	chooses %e or %f form
+0x7ceed8	81	crt	part of printf (_cfltcvt dispatcher)	Ghidra FID: __cfltcvt
+0x7cef29	37	crt	part of printf float formatting (_shift)	memcpy shift of the digit string
+0x7cf330	23	crt	part of pow (_startTwoArgErrorHandling)	calls _handle_exc 0x7d8c6b for a two-argument math error
+0x7cf347	60	crt	part of math error handling (_startOneArgErrorHandling)	Ghidra FID name
+0x7cf390	21	crt	part of pow (2^x via f2xm1/fscale)	x87 f2xm1 and fscale
+0x7cf3a5	23	crt	part of pow (x87 helper)	tiny x87 stack helper
+0x7cf3d5	67	crt	part of pow (_fload_withFB)	Ghidra FID name
+0x7cf42e	13	crt	part of pow (x87 helper)	tiny x87 stack helper
+0x7cf479	163	crt	part of pow (scale/denormal handling)	fscale by +/-1536
+0x7cf51c	304	crt	part of pow (special cases: 0, inf, nan)	double param checks against 0x7ff00000
+0x7cf64c	101	crt	part of pow (integer-exponent check)	_fpclass-like 0x7d930f and __frnd
+0x7cf6b1	60	crt	drop: _heap_init	HeapCreate + __sbh_heap_init
+0x7cf77f	62	crt	drop: __sbh_heap_init (small-block heap)	HeapAlloc 0x140 for the region table
+0x7cf7bd	43	crt	drop: __sbh_find_block	linear scan of the region table for the 1 MB region owning the block
+0x7cf7e8	811	crt	drop: __sbh_free_block	bitmap/paragraph bookkeeping, VirtualFree, HeapFree
+0x7cfb13	777	crt	drop: __sbh_alloc_block	16-byte paragraph allocation from the small-block heap
+0x7cfe1c	177	crt	drop: __sbh_alloc_new_region	HeapReAlloc of the region table, VirtualAlloc reserve
+0x7cfecd	251	crt	drop: __sbh_alloc_new_group	VirtualAlloc commit of a 32 KB group
+0x7cffc8	758	crt	drop: __sbh_resize_block	in-place grow/shrink of a small-block allocation
+0x7d038f	815	crt	drop: __sbh_heap_check	IsBadWritePtr over the region table; uncalled
+0x7d06e8	27	crt	drop: _callnewh (new handler)	calls _pnhHeap DAT_00b782c8
+0x7d0703	220	crt	part of stdio (_filbuf)	allocates the buffer, _read, returns the first byte
+0x7d07df	101	crt	_read	fd table check (_osfile bit 1), _lock_fhandle, _read_lk; EBADF=9
+0x7d0844	473	crt	part of _read (_read_lk)	ReadFile with CR/LF and Ctrl-Z text-mode handling
+0x7d0a20	664	crt	memmove (second copy of the overlap-safe copy loop)	byte-identical to 0x7ca090; used by CRT internals (_setargv, wcstombs, ...)
+0x7d0d55	101	crt	_write	fd table check, _lock_fhandle, _write_lk 0x7d0dba
+0x7d0dba	395	crt	part of _write (_write_lk)	WriteFile with LF->CRLF text-mode conversion
+0x7d0f45	312	crt	realloc	malloc/free fallbacks, __sbh_resize_block, HeapReAlloc
+0x7d107d	69	crt	_msize	small-block size or HeapSize
+0x7d10c2	511	crt	part of locale (__crtLCMapStringA)	LCMapStringA/W with MultiByteToWideChar fallback; SEH frame
+0x7d12e6	43	crt	part of locale (strnlen helper)	counts bytes up to n
+0x7d1311	117	crt	part of ctype (_isctype)	ctype table lookup with lead-byte handling through __crtGetStringTypeA
+0x7d1386	84	crt	drop: _mtinit	TlsAlloc, first ptd via calloc 0x7d3374
+0x7d13f8	19	crt	drop: _initptd	sets ptd->_pxcptacttab and _holdrand = 1
+0x7d140b	103	crt	drop: _getptd (per-thread data)	TlsGetValue with lazy calloc; preserves GetLastError
+0x7d151e	127	crt	part of atof (_fltin2): behavior matters	__strgtold12 0x7d9872 then _ld12tod 0x7d7c1b; overflow/underflow flags
+0x7d15a0	123	crt	strlen	Ghidra FID: _strlen
+0x7d161b	115	crt	part of errno (_dosmaperr)	maps a Win32 error to errno through the DAT_0087c7b0 table
+0x7d168e	9	crt	_errno	ptd+8
+0x7d1697	9	crt	__doserrno	ptd+0xc
+0x7d16a0	109	crt	_mbsdec	MBCS-aware pointer decrement (lead-byte table bit 4)
+0x7d170d	2597	crt	part of scanf family (_input: the parse engine)	2,597 bytes; string " \t-]"; %f goes through _fassign -> __strgtold12
+0x7d2132	55	crt	part of _input (digit check)	isdigit through the ctype table
+0x7d2169	26	crt	part of _input (_inc)	next char via _filbuf
+0x7d2183	23	crt	part of _input (_un_inc)	ungetc unless EOF
+0x7d219a	36	crt	part of _input (_whiteout)	skips isspace chars
+0x7d21be	1837	crt	part of wprintf family (_woutput: wide format engine)	1,837 bytes; wide twin of 0x7ce2a5
+0x7d290b	32	crt	part of _woutput (write_char)	_fputwc_lk then count
+0x7d292b	49	crt	part of _woutput (write_multi_char)	repeat write_char
+0x7d295c	57	crt	part of _woutput (write_string)	loop over a wide string
+0x7d2995	13	crt	part of _woutput (get_int_arg)	va_arg int
+0x7d29a2	16	crt	part of _woutput (get_int64_arg)	va_arg 64-bit
+0x7d29b2	194	crt	part of time (__loctotime_t)	year-1900 in 70..138, days table, __tzset, _isindst
+0x7d2a74	93	crt	_close	fd table check, _lock_fhandle, _close_lk 0x7d2ad1
+0x7d2ad1	131	crt	part of _close (_close_lk)	CloseHandle unless stdout/stderr share a handle; _free_osfhnd
+0x7d2b54	43	crt	part of stdio (_freebuf)	Ghidra FID: __freebuf
+0x7d2b7f	141	crt	part of stdio (_stbuf: temporary stdout buffer)	_isatty, special case for &DAT_0087bf70 (stdout)
+0x7d2c0c	42	crt	part of stdio (_ftbuf)	flushes and drops the temporary buffer when flag 0x10
+0x7d2c36	368	crt	part of fopen (_openfile: mode string parse)	parses "r/w/a", "+", "b/t", "c/n" then _sopen 0x7d544a
+0x7d2da6	200	crt	part of fopen (_getstream)	IOB scan lock 2, allocates a FILE with its own CRITICAL_SECTION
+0x7d2e7f	28	cxxrt	exception scalar deleting destructor	~exception then operator delete if (flags & 1)
+0x7d2e9b	61	cxxrt	exception::exception(const char* const&)	vftable PTR_FUN_007f990c, strlen + operator new + strcpy of the message
+0x7d2ed8	74	cxxrt	exception::exception(const exception&)	vftable PTR_FUN_007f990c, copies _m_what / _m_doFree
+0x7d2f22	31	cxxrt	exception::operator=	Ghidra FID name
+0x7d2f41	22	cxxrt	exception::~exception	Ghidra FID name; frees _m_what when _m_doFree
+0x7d2f64	58	cxxrt	_CxxThrowException (throw)	Ghidra FID name; RaiseException(0xE06D7363, ...)
+0x7d2fc8	249	crt	part of wide stdio (_fputwc_lk)	byte or wide write with _flsbuf/_flswbuf
+0x7d30d1	147	crt	part of fflush (_commit)	FlushFileBuffers on the OS handle
+0x7d3164	444	crt	drop: _ioinit	GetStartupInfoA inherited handles, GetStdHandle 0/1/2, SetHandleCount
+0x7d3320	84	crt	drop: _ioterm	DeleteCriticalSection over the fd table; uncalled
+0x7d3374	141	crt	calloc	size*count, __sbh_alloc_block or HeapAlloc, memset 0
+0x7d3482	429	crt	drop: _setmbcp	GetCPInfo, lead-byte ranges into _mbctype under lock 0x19
+0x7d362f	74	crt	drop: part of _setmbcp (getSystemCP)	GetACP / GetOEMCP for -2/-3
+0x7d3679	51	crt	drop: part of _setmbcp (code page table)	maps 0x3a4->0x411 (Japanese) etc.
+0x7d36ac	41	crt	drop: part of _setmbcp (setSBCS)	zeroes _mbctype and the upper/lower tables
+0x7d36d5	389	crt	drop: part of _setmbcp (setSBUpLow)	GetCPInfo + __crtLCMapStringA upper/lower tables
+0x7d386a	28	crt	drop: __initmbctable	_setmbcp(-3) once
+0x7d3886	154	crt	_mbsnbcpy	strncpy when single-byte code page, else lead-byte aware copy
+0x7d3920	82	crt	iswctype	wide ctype table (PTR_DAT_0087c594) or __crtGetStringTypeW
+0x7d3982	116	crt	towlower (locale lock wrapper)	ASCII fast path, else _towlower_lk 0x7d39f6 under lock 0x13
+0x7d39f6	119	crt	part of towlower (_towlower_lk)	__crtLCMapStringW LCMAP_LOWERCASE
+0x7d3a6d	2767	crt	part of wscanf family (_winput: wide parse engine)	2,767 bytes; wide twin of 0x7d170d
+0x7d453c	90	crt	part of _winput (digit check for wchar)	byte-range check then ctype table
+0x7d4596	11	crt	part of _winput (_inc)	_fgetwc_lk 0x7da512
+0x7d45a1	25	crt	part of _winput (_un_inc)	ungetwc unless WEOF
+0x7d45ba	37	crt	part of _winput (_whiteout)	skips iswspace
+0x7d45df	63	crt	_mbsnbicoll	Ghidra FID name; __crtCompareStringA with NORM_IGNORECASE
+0x7d461e	110	crt	part of getenv (__wtomb_environ)	converts the wide environment to the narrow one on demand
+0x7d468c	45	crt	_itoa	negative only for radix 10, then _xtoa 0x7d46b9
+0x7d46b9	92	crt	part of _itoa/_ltoa/_ultoa (_xtoa)	digit loop + string reverse
+0x7d4715	42	crt	_ltoa	_xtoa with sign for radix 10
+0x7d473f	27	crt	_ultoa	_xtoa unsigned
+0x7d475a	49	crt	_i64toa	_x64toa 0x7d478b with sign for radix 10
+0x7d478b	134	crt	part of _i64toa/_ui64toa (_x64toa)	__aulldiv/__aullrem digit loop
+0x7d4811	27	crt	_ui64toa	_x64toa unsigned
+0x7d482c	386	crt	signal	SetConsoleCtrlHandler for SIGINT/SIGBREAK, ptd exception-action table; uncalled
+0x7d4a10	386	crt	raise	looks up the action (siglookup 0x7d4b92), calls the handler or _exit(3)
+0x7d4b92	61	crt	part of signal/raise (siglookup)	scans the 12-byte exception-action records
+0x7d4bf0	7	crt	strcpy	aligned dword copy to NUL; 21 callers (Ghidra sizes it 7 bytes: the body continues past a mid-function label)
+0x7d4c00	224	crt	strcat	strlen-style scan then strcpy loop
+0x7d4ce0	46	crt	part of time (__tzset once)	ENV lock 0xb, calls _tzset core 0x7d4d24 once
+0x7d4d24	647	crt	part of time (_tzset core)	getenv("TZ") (string at 0x7f9988), GetTimeZoneInformation, WideCharToMultiByte of the zone names
+0x7d4fab	33	crt	part of localtime (_isindst wrapper)	ENV lock 0xb around 0x7d4fcc
+0x7d4fcc	428	crt	part of localtime (_isindst)	DST rule evaluation with _cvtdate
+0x7d5178	320	crt	part of localtime (_cvtdate)	converts a TIME_ZONE_INFORMATION transition to a day of year
+0x7d52b8	266	crt	gmtime	per-thread tm (ptd), leap-year loop over _lpdays/_days
+0x7d53c2	70	crt	_access	GetFileAttributesA, read-only check for mode 2
+0x7d5408	43	crt	_strdup	strlen + malloc + strcpy; 14 game callers
+0x7d5433	23	crt	_open	_sopen(name, oflag, _SH_DENYNO=0x40, pmode)
+0x7d544a	719	crt	part of _open (_sopen)	CreateFileA with share/attribute mapping, _alloc_osfhnd, text-mode Ctrl-Z handling
+0x7d5719	6	thunk	call the import directly: KERNEL32.dll!GetCurrentProcessId	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name KERNEL32.DLL::GetCurrentProcessId
+0x7d571f	114	crt	_mbsrchr	strrchr when single-byte code page, else lead-byte aware scan
+0x7d57fe	202	crt	asctime	strings "SunMonTue...", "JanFebMar..."; per-thread 26-byte buffer (ptd+0x38)
+0x7d58c8	40	crt	part of asctime (store_dt: two digits)	param/10 and param%10 as chars
+0x7d58f0	318	crt	drop: _XcptFilter	xcptlookup 0x7d5a2e then the signal action table; UnhandledExceptionFilter
+0x7d5a2e	58	crt	drop: part of _XcptFilter (xcptlookup)	scans the 12-byte exception-action records
+0x7d5a68	88	crt	drop: _wincmdln (skips the program name in the command line)	quote handling over _acmdln DAT_00b78ba8
+0x7d5ac0	185	crt	drop: _setenvp	counts and copies the environment block into _environ
+0x7d5b79	153	crt	drop: _setargv	GetModuleFileNameA into _pgmptr, parse_cmdline twice
+0x7d5c12	436	crt	drop: part of _setargv (parse_cmdline)	quote/backslash rules for argv
+0x7d5dc6	306	crt	drop: __crtGetEnvironmentStringsA	GetEnvironmentStringsW with WideCharToMultiByte fallback to GetEnvironmentStrings
+0x7d5ef8	57	crt	drop: _FF_MSGBANNER	_NMSG_WRITE(0xfc) then (0xff) when the app type is console
+0x7d5f31	339	crt	drop: _NMSG_WRITE (runtime error message)	strings "Microsoft Visual C++ Runtime Library", "Runtime Error!", R60xx table at 0x7f99cc..; __crtMessageBoxA
+0x7d6146	846	crt	drop: locale init (__init_monetary)	GetLocaleInfo through __getlocaleinfo 0x7daf28 for the lconv money fields; uncalled
+0x7d6494	400	crt	drop: locale cleanup (free lconv monetary strings)	frees the lconv string fields
+0x7d67f9	55	crt	drop: part of __init_monetary (fix_grouping)	digit/semicolon grouping string rewrite
+0x7d68fb	290	crt	drop: locale init (__init_numeric)	__getlocaleinfo for decimal point / thousands separator; uncalled
+0x7d6a1d	55	crt	drop: part of __init_numeric (fix_grouping)	digit/semicolon grouping string rewrite
+0x7d6a54	78	crt	drop: locale cleanup (free lconv numeric strings)	frees fields unless they point at the static "C" lconv DAT_00b78594
+0x7d6aa2	581	crt	drop: locale init (__init_ctype)	GetCPInfo, __crtGetStringTypeA/W into a new ctype table; uncalled
+0x7d6cf0	58	crt	strspn	32-byte bitmap of the accept set; used by the locale parser
+0x7d6d2a	381	crt	drop: part of setlocale (__get_qualified_locale)	IsValidCodePage/IsValidLocale, language/country enumeration
+0x7d6ea7	88	crt	drop: part of __get_qualified_locale (binary search of the synonym table)	_stricmp against the language/country synonym table
+0x7d6eff	135	crt	drop: part of __get_qualified_locale (GetLcidFromLangCountry)	EnumSystemLocalesA with callback 0x7d6f86
+0x7d6f86	516	crt	drop: part of __get_qualified_locale (LangCountryEnumProc)	GetLocaleInfoA comparisons of English/abbreviated names
+0x7d718a	86	crt	drop: part of __get_qualified_locale (GetLcidFromLanguage)	EnumSystemLocalesA with callback 0x7d71e0
+0x7d71e0	189	crt	drop: part of __get_qualified_locale (LanguageEnumProc)	GetLocaleInfoA language-name comparisons
+0x7d729d	55	crt	drop: part of __get_qualified_locale (GetLcidFromCountry)	EnumSystemLocalesA with callback 0x7d72d4
+0x7d72d4	134	crt	drop: part of __get_qualified_locale (CountryEnumProc)	GetLocaleInfoA country-name comparisons
+0x7d735a	26	crt	drop: part of __get_qualified_locale (GetLcidFromDefault)	GetUserDefaultLCID
+0x7d7374	102	crt	drop: part of __get_qualified_locale (ProcessCodePage)	strcmp against "ACP"/"OCP" pointers at 0x7fa2d4/0x7fa2d8, atol
+0x7d73da	31	crt	drop: part of __get_qualified_locale (TestDefaultCountry)	scans the LCID table DAT_0087d0e4
+0x7d73f9	98	crt	drop: part of __get_qualified_locale (TestDefaultLanguage)	GetLocaleInfo of the default language
+0x7d745b	54	crt	drop: part of __get_qualified_locale (NT check)	GetVersionExA dwPlatformId == 2
+0x7d7491	230	crt	drop: part of __get_qualified_locale (__GetLocaleInfoA on Win9x)	strings "040a", "1252"; binary search of the 0x2c-byte LCID table at 0x87cc40
+0x7d7577	57	crt	drop: part of __get_qualified_locale (strtol of a hex LCID string)	hex digit accumulate
+0x7d75b0	33	crt	drop: part of __get_qualified_locale (GetPrimaryLen)	counts leading letters
+0x7d75e0	88	crt	memset	Ghidra FID: _memset
+0x7d7638	101	crt	_lseek	fd table check, _lock_fhandle, _lseek_lk 0x7d769d
+0x7d769d	115	crt	part of _lseek (_lseek_lk)	SetFilePointer, clears the EOF bit
+0x7d7710	68	crt	part of stdio (_getbuf)	malloc 0x1000 buffer, flag 8; _cflush counter
+0x7d7754	41	crt	_isatty	_osfile bit 0x40 (FDEV)
+0x7d777d	89	crt	wctomb	locale lock 0x13 around _wctomb_lk 0x7d77d6
+0x7d77d6	105	crt	part of wctomb (_wctomb_lk)	WideCharToMultiByte with the locale code page
+0x7d7840	117	compiler	64-bit unsigned remainder	Ghidra FID: __aullrem
+0x7d78b5	73	crt	part of _ld12tod (IsZeroMan tail check)	12-byte mantissa bit scan
+0x7d78fe	86	crt	part of _ld12tod (IncMan)	mantissa increment with carry via __addl 0x7db066
+0x7d7954	140	crt	part of _ld12tod (RoundMan): behavior matters	rounds the 12-byte mantissa to nearest at the target width (tie rule inside); the strtod/atof rounding rule
+0x7d79e0	27	crt	part of _ld12tod (CopyMan)	copies 3 dwords
+0x7d79fb	12	crt	part of _ld12tod (ZeroMan)	zeroes 3 dwords
+0x7d7a07	27	crt	part of _ld12tod (IsZeroMan)	tests 3 dwords
+0x7d7a22	141	crt	part of _ld12tod (ShrMan)	multi-word shift right
+0x7d7aaf	364	crt	part of _ld12tod/_ld12tof (_ld12cvt): behavior matters	12-byte long double -> double/float with the rounding helpers; 364 bytes
+0x7d7c1b	22	crt	part of atof/strtod (_ld12tod): behavior matters	_ld12cvt with the double format descriptor DAT_0087d3c0
+0x7d7c31	22	crt	part of atof/strtod (_ld12tof)	_ld12cvt with the float format descriptor DAT_0087d3d8
+0x7d7c47	122	crt	part of atof/strtod (_ld12told)	12-byte to 10-byte long double
+0x7d7cc1	45	crt	part of scanf %lf (_atodbl)	__strgtold12 + _ld12tod
+0x7d7cee	46	crt	part of scanf (_atoldbl)	__strgtold12 + _ld12told; uncalled
+0x7d7d1c	45	crt	part of scanf %f (_atoflt)	__strgtold12 + _ld12tof
+0x7d7d49	119	crt	part of printf float formatting (_fptostr)	digit string from the $I10_OUTPUT result
+0x7d7dc0	92	crt	part of printf float formatting (_fltout)	__dtold 0x7d7e1c then $I10_OUTPUT 0x7db207 with 17 digits
+0x7d7e1c	182	crt	part of printf float formatting (__dtold)	double -> 12-byte long double, denormal handling
+0x7d7ed2	9	crt	drop: floating-point-not-loaded stub (_fptrap)	_amsg_exit(2) = R6002
+0x7d7ee0	279	crt	part of __strgtold12 (mantissa/exponent normalisation)	x87 register inputs, CARRY4 loop; 279 bytes
+0x7d8496	19	crt	part of __strgtold12 (wrapper)	calls 0x7d7ee0; uncalled
+0x7d8c6b	208	crt	part of math error handling (_handle_exc dispatcher)	maps exception type 1/2/3 to the _87except flow
+0x7d8d3b	41	crt	part of math (_set_exp)	inserts a biased exponent into a double
+0x7d8da4	36	crt	part of math (_set_exp variant)	exponent insert without bias; uncalled
+0x7d8dc8	90	crt	part of math (_is_inf / _is_nan)	returns 1 for +inf, 2 for -inf, 3 for NaN
+0x7d8e22	193	crt	part of math (_decomp: frexp-style)	splits a double into mantissa and exponent, denormal aware
+0x7d8ee3	18	crt	part of math (_frnd)	Ghidra FID: __frnd
+0x7d8ef5	33	crt	copysign	Ghidra FID: __copysign
+0x7d8f16	37	crt	part of math (sign/complement helper)	xors the high dword with 0x7fffffff; uncalled
+0x7d8f51	231	crt	ldexp (uncalled)	_ctrlfp(0x133f), _is_inf, _decomp, _handle_qnan; 231 bytes
+0x7d9038	661	crt	fmod (uncalled)	661 bytes; _ctrlfp, _set_exp, _decomp, _except2 for the two-argument error path
+0x7d930f	146	crt	part of math (_fpclass-like classification)	returns class codes for inf/nan/denormal
+0x7d93a1	291	crt	part of _open (_alloc_osfhnd)	OSFHND lock 0x12, scans the fd table, grows it in 32-entry pages
+0x7d94c4	124	crt	part of _close (_free_osfhnd)	SetStdHandle(NULL) for 0/1/2
+0x7d9540	127	crt	part of _open (_set_osfhnd)	SetStdHandle for 0/1/2
+0x7d95bf	66	crt	_get_osfhandle	fd table lookup, EBADF
+0x7d9601	167	crt	_open_osfhandle (uncalled)	GetFileType, _alloc_osfhnd, mode bits
+0x7d96a8	95	crt	drop: _lock_fhandle	lazily initialised CRITICAL_SECTION at fd entry +0xc
+0x7d9707	34	crt	drop: _unlock_fhandle	LeaveCriticalSection at fd entry +0xc
+0x7d9729	318	crt	part of ctype (__crtGetStringTypeA)	GetStringTypeA/W with MultiByteToWideChar fallback; SEH frame
+0x7d9872	1185	crt	part of atof/strtod/sscanf (__strgtold12): behavior matters	1,185 bytes; decimal string -> 12-byte long double with the power-of-ten tables; the rounding of every text float the game reads
+0x7d9d43	60	crt	part of strtod (_fltin2 for long double)	__strgtold12 + _ld12told; uncalled
+0x7d9d7f	93	crt	mbtowc	locale lock 0x13 around _mbtowc_lk 0x7d9ddc
+0x7d9ddc	201	crt	part of mbtowc (_mbtowc_lk)	MultiByteToWideChar with the locale code page
+0x7d9eb0	31	compiler	64-bit shift left	Ghidra FID: __allshl
+0x7d9ecf	41	crt	ungetc	stream lock around _ungetc_lk 0x7d9ef8
+0x7d9ef8	110	crt	part of ungetc (_ungetc_lk)	buffer push-back, _getbuf when unbuffered
+0x7d9f66	70	cxxrt	C++ EH: unhandled msc exception check (calls terminate)	tests EXCEPTION_RECORD code 0xE06D7363, params==3, magic 0x19930520; _ValidateExecute of the handler
+0x7d9fca	295	crt	part of wide stdio (_flswbuf)	wide twin of _flsbuf 0x7ce18d
+0x7da0f1	423	crt	part of ctype (__crtGetStringTypeW)	GetStringTypeW with WideCharToMultiByte fallback; SEH frame
+0x7da2b6	491	crt	part of locale (__crtLCMapStringW)	LCMapStringW with A fallback; SEH frame
+0x7da4bf	48	crt	part of __crtLCMapStringW (wcsnlen helper)	counts shorts up to n
+0x7da4ef	35	crt	fgetwc (uncalled)	stream lock around _fgetwc_lk 0x7da512
+0x7da512	241	crt	part of fgetwc (_fgetwc_lk)	byte/wide read with mbtowc and _filbuf
+0x7da638	237	crt	part of wide stdio (_fputwc_lk core)	wctomb then buffer write; WEOF handling
+0x7da725	597	crt	part of locale (__crtCompareStringA)	CompareStringA/W with MultiByteToWideChar fallback; SEH frame
+0x7da9a2	43	crt	part of __crtCompareStringA (strnlen helper)	counts bytes up to n
+0x7da9cd	391	crt	part of _putenv (__crtsetenv)	SetEnvironmentVariableA, _environ table realloc
+0x7dab54	88	crt	part of _putenv (findenv)	_mbsnbicoll scan of _environ
+0x7dabac	103	crt	part of _putenv (copy the environment table)	_strdup of every entry
+0x7dac13	89	crt	_chsize (uncalled)	fd table check around _chsize_lk 0x7dac6c
+0x7dac6c	293	crt	part of _chsize (_chsize_lk)	zero-fill extension with _write, SetEndOfFile
+0x7dae25	17	crt	part of _wincmdln (_ismbblead)	lead-byte test through 0x7dae6e
+0x7dae6e	49	crt	part of MBCS (_ismbbtype)	_mbctype table and _mbcasemap masks
+0x7dae9f	137	crt	drop: __crtMessageBoxA	LoadLibraryA("user32.dll"), GetProcAddress("MessageBoxA"/"GetActiveWindow"/"GetLastActivePopup")
+0x7daf28	312	crt	drop: part of locale init (__getlocaleinfo)	GetLocaleInfoA/W wrappers, _isctype
+0x7db066	33	crt	part of __strgtold12 (__addl: add with carry out)	unsigned add overflow test
+0x7db087	94	crt	part of __strgtold12 (__add_12)	Ghidra FID: ___add_12
+0x7db0e5	46	crt	part of __strgtold12 (__shl_12)	96-bit shift left
+0x7db113	45	crt	part of __strgtold12 (__shr_12)	96-bit shift right
+0x7db140	199	crt	part of __strgtold12 (__mtold12: mantissa digits -> 12-byte)	exponent 0x404e, __add_12/__shl_12 loop
+0x7db207	659	crt	part of printf float formatting ($I10_OUTPUT)	strings "1#INF", "1#QNAN", "1#IND"; 12-byte long double -> decimal digits
+0x7db49a	84	crt	part of math (_handle_qnan1)	EDOM=0x21 unless _matherr handling (DAT_0087d700)
+0x7db4ee	96	crt	part of math (_handle_qnan2)	two-argument twin of 0x7db49a
+0x7db54e	152	crt	part of math (_except1)	_handle_exc, _statfp, _matherr dispatch for one argument
+0x7db5e6	165	crt	part of math (_except2)	two-argument twin of 0x7db54e
+0x7db68b	691	crt	part of math (_raise_exc: FP exception -> RaiseException)	fills an EXCEPTION_RECORD from the x87 status word
+0x7db93e	535	crt	part of math (_handle_exc)	masks the x87 flags and selects the exception type
+0x7dbb55	136	crt	part of math (_umatherr: _matherr call)	builds the _exception struct, looks up the error code
+0x7dbbdd	40	crt	part of math (errno from exception type)	EDOM/ERANGE through _errno
+0x7dbc05	37	crt	part of math (_matherr code lookup)	table DAT_0087d628
+0x7dbc2a	45	crt	part of math (_statfp flags -> exception type)	bit tests 0x20/8/4/1/2
+0x7dbc57	3	crt	drop: _matherr default (returns 0)	3 bytes: xor eax,eax; ret
+0x7dbc5a	14	crt	part of math (_statusfp read)	in_FPUStatusWord
+0x7dbc68	15	crt	part of math (_statusfp read and clear)	in_FPUStatusWord
+0x7dbc77	35	crt	part of math (_ctrlfp: set the x87 control word)	in_FPUControlWord; 9 callers
+0x7dbc9a	86	crt	part of math (_set_statfp)	raises x87 status flags
+0x7dbcf0	486	crt	math function with _ctrlfp(0x133f) prologue (uncalled)	486 bytes; _is_inf, _decomp, _set_exp, _copysign, _except2
+0x7dbed6	544	crt	part of __strgtold12 (__ld12mul)	12-byte long double multiply
+0x7dc0f6	124	crt	part of __strgtold12 (__multtenpow12)	power-of-ten tables at 0x87d6c0 / 0x87d820
+0x7dc1aa	24	cxxrt	_ValidateExecute	IsBadCodePtr on a handler pointer
+0x7dc1c2	86	cxxrt	terminate()	SEH frame; calls the per-thread terminate handler else abort 0x7dc6fa
+0x7dc23b	79	cxxrt	unexpected()	SEH frame; calls PTR_FUN_0087d71c (unexpected handler) else terminate
+0x7dc291	231	crt	part of wide stdio (_filwbuf)	wide twin of _filbuf 0x7d0703
+0x7dc378	151	crt	_mbschr	strchr when single-byte code page, else lead-byte aware scan
+0x7dc40f	89	crt	_setmode (uncalled)	fd table check around _setmode_lk 0x7dc468
+0x7dc468	97	crt	part of _setmode (_setmode_lk)	_O_TEXT 0x4000 / _O_BINARY 0x8000 on _osfile
+0x7dc4c9	264	crt	part of locale (__crtGetLocaleInfoA)	GetLocaleInfoA/W with conversion; SEH frame
+0x7dc5dc	275	crt	part of locale (__crtGetLocaleInfoW)	GetLocaleInfoW/A with conversion; SEH frame
+0x7dc6fa	24	crt	abort()	_NMSG_WRITE(10 "abnormal program termination"), raise(SIGABRT=0x16), _exit(3), int 3
+0x7dc720	14	thirdparty:comsupp	_com_issue_error(HRESULT) -> throw _com_error	calls _com_raise_error 0x7dcd9c with IErrorInfo=0; 130 game callers pass HRESULTs such as 0x80004003 (E_POINTER)
+0x7dc72e	97	thirdparty:comsupp	_com_issue_errorex(HRESULT, IUnknown*, REFIID)	QueryInterface for the IID at DAT_0087d9e0 (ISupportErrorInfo), OLEAUT32 ordinal 200 (GetErrorInfo), then _com_raise_error
+0x7dc78f	60	thirdparty:comsupp	_com_dispatch_method	wraps the invoke helper 0x7dc7cb; OLEAUT32 ordinal 201 (SetErrorInfo)
+0x7dc7cb	1005	thirdparty:comsupp	_com_invoke_helper (IDispatch::Invoke with VARIANT marshalling)	OLEAUT32 ordinals 8/9/12 (VariantInit/Clear/ChangeType) and 202; 1,005 bytes
+0x7dcc74	58	thirdparty:comsupp	_com_dispatch_raw_method	invoke helper 0x7dc7cb then _com_raise_error on failure
+0x7dccec	89	thirdparty:comsupp	_com_dispatch_propget / propput	invoke helper with DISPATCH_PROPERTYGET/PUT (flag 4 or 8 for VT 9/13)
+0x7dcd45	87	thirdparty:comsupp	_com_dispatch_raw_propget / propput	same as 0x7dccec but raises through _com_raise_error
+0x7dcd9c	36	thirdparty:comsupp	_com_raise_error(HRESULT, IErrorInfo*)	constructs _com_error 0x7dcdc0 and _CxxThrowException with type descriptor DAT_0080f0d0
+0x7dcdc0	50	thirdparty:comsupp	_com_error::_com_error(HRESULT, IErrorInfo*, bool)	layout {vftable PTR_FUN_007fa498, hr, IErrorInfo*, msg}; AddRefs the IErrorInfo
+0x7dcdf2	28	thirdparty:comsupp	_com_error scalar deleting destructor	calls 0x7dce3b then operator delete if (flags & 1)
+0x7dce3b	38	thirdparty:comsupp	_com_error::~_com_error	Releases the IErrorInfo, LocalFree of the formatted message
+0x7dce7a	6	thunk	call the import directly: KERNEL32.dll!RtlUnwind	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name KERNEL32.DLL::RtlUnwind
+0x7dcfc4	308	crt	_strupr	ASCII fast path, else __crtLCMapStringA LCMAP_UPPERCASE; 16 game callers
+0x7dd0f8	223	crt	_wcsicmp	ASCII fold fast path, else _towlower_lk; 20 game callers
+0x7dd1d7	28	crt	_getch	CONIO lock 8 around _getch_lk 0x7dd20f
+0x7dd20f	209	crt	part of _getch (_getch_lk)	ReadConsoleInputA on CONIN$, extended key translation
+0x7dd334	190	crt	_kbhit (uncalled)	PeekConsoleInputA / GetNumberOfConsoleInputEvents
+0x7dd434	192	crt	part of _getch (extended key code table lookup)	control-key state bits -> enhanced key table
+0x7dd4f4	17	crt	_cprintf	console _output 0x7dd505 with the va_list
+0x7dd505	1805	crt	part of _cprintf (_output for the console)	1,805 bytes; third copy of the format engine writing through _putch_lk 0x7de17d
+0x7ddc32	26	crt	part of _cprintf (write_char)	_putch_lk then count
+0x7ddc4c	44	crt	part of _cprintf (write_multi_char)	repeat write_char
+0x7ddc78	51	crt	part of _cprintf (write_string)	loop write_char
+0x7ddcab	13	crt	part of _cprintf (get_int_arg)	va_arg int
+0x7ddcb8	16	crt	part of _cprintf (get_int64_arg)	va_arg 64-bit
+0x7ddcc8	14	crt	part of _cprintf (get_short_arg)	va_arg short
+0x7ddcd6	317	crt	_wcsupr	ASCII fast path, else __crtLCMapStringW LCMAP_UPPERCASE with wcscpy back
+0x7dde13	46	crt	_wcsdup	wcslen + malloc + wcscpy
+0x7dde50	48	crt	_strrev	Ghidra FID: __strrev
+0x7dde80	248	crt	_wcsnicmp	ASCII fold fast path up to n, else _towlower_lk
+0x7ddf78	138	crt	_filelength	_lseek_lk cur/end/restore under _lock_fhandle
+0x7de002	122	crt	towupper	ASCII fast path, else _towupper_lk 0x7de07c under lock 0x13; uncalled
+0x7de07c	117	crt	part of towupper/_wcsicmp (_towupper_lk)	iswctype + __crtLCMapStringW LCMAP_UPPERCASE
+0x7de0f1	31	crt	part of _getch (__initconin)	CreateFileA("CONIN$")
+0x7de110	31	crt	part of _cprintf (__initconout)	CreateFileA("CONOUT$")
+0x7de17d	68	crt	part of _cprintf (_putch_lk)	WriteConsoleA of one byte
