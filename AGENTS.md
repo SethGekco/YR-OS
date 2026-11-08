@@ -1,0 +1,22 @@
+# Rules for work in this repository
+
+- The source of truth is the executable, through REA's pseudocode in `re/decomp`.
+  A function is converted from its own pseudocode, never written from memory of
+  how another engine does it, and never copied from OpenTS, OpenRA, Ares, Phobos,
+  Vinifera or any other project.
+- Every converted function keeps the marker `// gamemd 0xADDRESS` on the line
+  before its definition. `tools/ledger.py` reads these markers to update
+  `ledger/functions.tsv`; never edit the ledger by hand.
+- Behavior first: a conversion keeps what the pseudocode does, including its
+  quirks, and notes a quirk in a comment. Cleanup of names and types is
+  welcome; changing what the game does is a separate, recorded decision.
+- Never commit game files, the executable, REA's output, build output,
+  credentials or personal data. `re/` and `build*/` are ignored.
+- Tests must run without the game's files.
+- Commit directly on `main`. Subject line imperative, 72 characters or fewer,
+  no body. No Co-authored-by or AI-attribution trailers of any kind.
+- No remote until the owner adds one; never push on your own.
+- Build under a memory cap: `systemd-run --user --scope -p MemoryMax=10G`.
+  Never run the game, Wine or Ghidra while the owner's own game is running.
+- Several sessions may share this checkout. Commit with explicit paths, touch
+  only the files of your own functions, create no branches.

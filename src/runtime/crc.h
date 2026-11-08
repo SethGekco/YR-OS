@@ -1,0 +1,31 @@
+#pragma once
+
+// The game's streaming CRC-32. Archive member ids and INI section and key ids
+// are this engine run over a name. Converted from gamemd 0x4A1DE0 / 0x4A1FB0.
+//
+// The stored value is the finished form of a standard CRC-32 (table at
+// 0x81F7B4, polynomial 0xEDB88320), updated one 4-byte word at a time. Bytes
+// that do not fill a word wait in a staging buffer. Asking for the value while
+// bytes are staged returns the CRC of the word padded the game's way: the
+// count byte, then the first staged byte repeated; the stored state is left
+// as it was.
+class CRCEngine
+{
+public:
+	CRCEngine() = default;
+
+	// Feeds `length` bytes and returns the value so far (see above).
+	unsigned operator()(void const * buffer, int length);
+
+	// The value so far, the same as operator()(nullptr, 0).
+	unsigned operator()() { return (*this)(nullptr, 0); }
+
+private:
+	unsigned CRC = 0;
+	unsigned Index = 0;
+	unsigned char Staging[4] = {0, 0, 0, 0};
+};
+
+// Runs `count` bytes through the CRC-32 table, taking and returning the
+// finished form (inverted) of the running value.
+unsigned Crc32_Words(unsigned crc, unsigned char const * bytes, int count);

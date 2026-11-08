@@ -1,0 +1,8 @@
+re/
+build/
+build-*/
+*.exe
+*.dll
+*.mix
+*.MIX
+__pycache__/

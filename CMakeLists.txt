@@ -1,0 +1,18 @@
+cmake_minimum_required(VERSION 3.20)
+project(OpenYR CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+# The game truncated every float operation (x87 control word 0x0E7F); the
+# compiler must not fold or contract arithmetic against that mode.
+if(MSVC)
+    add_compile_options(/fp:strict /utf-8)
+else()
+    add_compile_options(-frounding-math -ffp-contract=off -Wall -Wextra)
+endif()
+
+enable_testing()
+add_subdirectory(src)
+add_subdirectory(tests)
