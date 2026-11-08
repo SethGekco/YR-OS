@@ -50,8 +50,17 @@
   virtuals, small getters); a second REA pass with those entry points is owed.
 - Minimal class declarations made by different converters for the same class
   (`AbstractClass`, `CellClass` in `src/target/targetclass.h` against
-  `src/abstract/`, `src/cell/`) are a known ODR debt; the next wave starts by
-  merging them.
+  `src/abstract/`, `src/cell/`) were merged on 2026-11-08; `tools/decls.py`
+  now enforces one header per class.
+- `AbstractClass::Fetch_ID` (0x410220) is a plain virtual here although the
+  executable reaches it through the `IRTTITypeInfo` interface vtable at +0x04;
+  the COM-style interface layout is not reproduced.
+- Virtuals that exist only in vtables (Ghidra made no function for them, for
+  example `CellClass::WhatAmI`) are written inline from the vtable's evidence
+  and say so in a comment; they have no pseudocode to convert.
+- `tools/frontier.py` lists what is convertible now: every callee converted or
+  in the runtime map. Waves take from `ledger/frontier.tsv`, named functions
+  first, by class.
 
 ## Naming
 
