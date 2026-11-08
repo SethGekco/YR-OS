@@ -1,10 +1,12 @@
-// VERIFIES 0x45EC90 (BuildingTypeClass::GetFoundationWidth) and
-// VERIFIES 0x45ECA0 (BuildingTypeClass::GetFoundationHeight). Expected values are
+// VERIFIES 0x45EC90 (BuildingTypeClass::GetFoundationWidth),
+// VERIFIES 0x45ECA0 (BuildingTypeClass::GetFoundationHeight) and
+// VERIFIES 0x465AF0 (ClearBuildUp). Expected values are
 // the executable's tables at 0x8192B8 and 0x819310 (read from
 // re/gamemd-spawn.exe), one entry per Foundation value.
 #include "buildingtype/buildingtypeclass.h"
 
 #include <cstdio>
+#include <new>
 
 namespace {
 
@@ -55,6 +57,35 @@ int main()
 	Check(Foundation::_3x4, 3, 4);
 	Check(Foundation::_6x4, 6, 4);
 	Check(Foundation::_0x0, 0, 0);
+
+	// ClearBuildUp: frees the shape only when FreeBuildup allows it. The
+	// shape is a raw block here, as the original frees it raw.
+	{
+		BuildingTypeClass type;
+		type.Buildup = static_cast<SHPStruct *>(::operator new(16));
+		type.BuildupLoaded = true;
+		type.FreeBuildup = false;
+		type.ClearBuildUp();
+		if (type.Buildup == nullptr || !type.BuildupLoaded) {
+			std::printf("FAIL ClearBuildUp freed a shape FreeBuildup keeps\n");
+			++failures;
+		}
+		type.FreeBuildup = true;
+		type.ClearBuildUp();
+		if (type.Buildup != nullptr || type.BuildupLoaded) {
+			std::printf("FAIL ClearBuildUp kept the shape\n");
+			++failures;
+		}
+		type.ClearBuildUp();
+		BuildingTypeClass none;
+		none.FreeBuildup = true;
+		none.BuildupLoaded = true;
+		none.ClearBuildUp();
+		if (!none.BuildupLoaded) {
+			std::printf("FAIL ClearBuildUp without a shape touched the flag\n");
+			++failures;
+		}
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

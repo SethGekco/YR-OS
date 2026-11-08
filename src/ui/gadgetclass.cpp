@@ -1,5 +1,7 @@
 #include "ui/gadgetclass.h"
 
+GadgetClass * GadgetClass::StuckOn = nullptr;
+GadgetClass * GadgetClass::LastList = nullptr;
 GadgetClass * GadgetClass::Focused = nullptr;
 
 // gamemd 0x4E12F0 GadgetClass::GadgetClass(int, int, int, int, GadgetFlag, bool)
@@ -145,4 +147,150 @@ GadgetClass * GadgetClass::ExtractGadgetAt(int x, int y)
 		}
 	}
 	return found;
+}
+
+// gamemd 0x4E1340 GadgetClass::GadgetClass(GadgetClass&)
+GadgetClass::GadgetClass(GadgetClass & other)
+	: LinkClass()
+	, X(other.X)
+	, Y(other.Y)
+	, Width(other.Width)
+	, Height(other.Height)
+	, NeedsRedraw(other.NeedsRedraw)
+	, IsSticky(other.IsSticky)
+	, Disabled(other.Disabled)
+	, Flags(other.Flags)
+{
+	// The original nulls Next and Prev itself (the LinkClass part) and
+	// stores the LinkClass and then the GadgetClass vtable pointer.
+}
+
+// gamemd 0x4E1390 GadgetClass::~GadgetClass()
+GadgetClass::~GadgetClass()
+{
+	// The vtable is reset to GadgetClass's first. The focus test is made
+	// twice in the original; the second can never be true.
+	if (this == Focused) {
+		Flags &= ~static_cast<unsigned>(GadgetFlag::Keyboard);
+		Focused = nullptr;
+	}
+	if (this == StuckOn) {
+		StuckOn = nullptr;
+	}
+	if (this == LastList) {
+		LastList = nullptr;
+	}
+	if (this == Focused) {
+		Focused = nullptr;
+	}
+	// LinkClass::~LinkClass (0x5565A0) follows: the base destructor.
+}
+
+// gamemd 0x4E1480 GadgetClass::Remove()
+LinkClass * GadgetClass::Remove()
+{
+	KillFocus(); // vtable slot 21
+	return LinkClass::Remove();
+}
+
+// gamemd 0x4E1920 GadgetClass::ExtractGadget(unsigned int)
+GadgetClass * GadgetClass::ExtractGadget(unsigned id)
+{
+	// GetNext (slot 1) and GetID (slot 17) through the vtable.
+	if (id != 0) {
+		for (GadgetClass * gadget = this; gadget != nullptr; gadget = static_cast<GadgetClass *>(gadget->GetNext())) {
+			if (gadget->GetID() == id) {
+				return gadget;
+			}
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x488690 GadgetClass::MarkListToRedraw()
+void GadgetClass::MarkListToRedraw()
+{
+	LastList = nullptr;
+}
+
+// gamemd 0x4AEBA0 GadgetClass::GetID()
+unsigned GadgetClass::GetID()
+{
+	return 0;
+}
+
+// gamemd 0x48E650 GadgetClass::PeerToPeer(unsigned int, DWORD*, GadgetClass*)
+void GadgetClass::PeerToPeer(unsigned, unsigned *, GadgetClass *)
+{
+}
+
+// gamemd 0x4E1A00 GadgetClass::IsListToRedraw()
+bool GadgetClass::IsListToRedraw()
+{
+	// Reads each gadget's flag directly, not through IsToRedraw.
+	for (GadgetClass * gadget = this; gadget != nullptr; gadget = static_cast<GadgetClass *>(gadget->GetNext())) {
+		if (gadget->NeedsRedraw) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x4886A0 GadgetClass::IsToRedraw()
+bool GadgetClass::IsToRedraw()
+{
+	return NeedsRedraw;
+}
+
+// gamemd 0x4E1510 GadgetClass::OnMouseEnter()
+void GadgetClass::OnMouseEnter()
+{
+}
+
+// gamemd 0x4E1520 GadgetClass::OnMouseLeave()
+void GadgetClass::OnMouseLeave()
+{
+}
+
+// gamemd 0x4E1970 GadgetClass::StickyProcess(GadgetFlag)
+void GadgetClass::StickyProcess(unsigned flags)
+{
+	// A sticky gadget takes the mouse on either button's press; a gadget
+	// that holds it (sticky or not) keeps it until either button's
+	// release. Only the low byte of the flags is looked at.
+	unsigned const press = static_cast<unsigned>(GadgetFlag::LeftPress) | static_cast<unsigned>(GadgetFlag::RightPress);
+	unsigned const release = static_cast<unsigned>(GadgetFlag::LeftRelease) | static_cast<unsigned>(GadgetFlag::RightRelease);
+	if (IsSticky && (flags & press) != 0) {
+		StuckOn = this;
+	} else if (StuckOn != this) {
+		return;
+	}
+	if ((flags & release) != 0) {
+		StuckOn = nullptr;
+	}
+}
+
+// gamemd 0x4E1530 GadgetClass::Action(GadgetFlag, DWORD*, KeyModifier)
+bool GadgetClass::Action(unsigned flags, unsigned *, KeyModifier)
+{
+	if (flags != 0) {
+		NeedsRedraw = true;
+		StickyProcess(flags); // vtable slot 30
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x4E13F0 GadgetClass::Clicked(DWORD*, GadgetFlag, int, int, KeyModifier)
+bool GadgetClass::Clicked(unsigned * key, unsigned flags, int x, int y, KeyModifier modifier)
+{
+	flags &= Flags;
+	// The point test is unsigned: a point left of or above the gadget is
+	// outside as well.
+	bool const outside = static_cast<unsigned>(x - X) >= static_cast<unsigned>(Width)
+		|| static_cast<unsigned>(y - Y) >= static_cast<unsigned>(Height);
+	if (this != StuckOn && (flags & static_cast<unsigned>(GadgetFlag::Keyboard)) == 0 && (flags == 0 || outside)) {
+		return false;
+	}
+	return Action(flags, key, modifier); // vtable slot 31
 }

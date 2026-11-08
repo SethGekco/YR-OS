@@ -2,6 +2,7 @@
 // VERIFIES 0x65B4D0
 // VERIFIES 0x65B4F0
 // VERIFIES 0x65B510
+// VERIFIES 0x65B4B0
 // VERIFIES 0x65B4C0 (RadSiteClass::SetBaseCell), 0x65B4D0 (SetSpread),
 // 0x65B4F0 (SetRadLevel), 0x65B510 (GetRadLevel). Expected values worked
 // out by hand from the pseudocode.
@@ -57,6 +58,9 @@ int main()
 	rules.RadDurationMultiple = 0;
 	site.SetRadLevel(50);
 	Check("zero multiple", site.RadDuration == 0 && site.RadTimeLeft == 0 && site.GetRadLevel() == 0);
+
+	site.SetSpread(6);
+	Check("GetSpread", site.GetSpread() == 6);
 
 	if (failures == 0) {
 		std::printf("ok\n");

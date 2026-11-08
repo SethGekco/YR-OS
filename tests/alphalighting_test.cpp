@@ -1,5 +1,6 @@
-// VERIFIES 0x420140 (AlphaLightingRemapClass::FindOrAllocate) and
-// VERIFIES 0x420270 (AlphaLightingRemapClass::Release). Table entries worked out by
+// VERIFIES 0x420140 (AlphaLightingRemapClass::FindOrAllocate),
+// VERIFIES 0x420270 (AlphaLightingRemapClass::Release) and VERIFIES 0x4202F0
+// (the constructor). Table entries worked out by
 // hand: level = alpha * intensity * (count - 1) / 32258, capped at
 // count - 1, its low byte in the high byte of the word.
 #include "lighting/alphalightingremapclass.h"
@@ -57,6 +58,36 @@ int main()
 	Check("release of null does nothing", AlphaLightingRemapClass::Array.Count == 1);
 	AlphaLightingRemapClass::Release(eight);
 	Check("all gone", AlphaLightingRemapClass::Array.Count == 0);
+
+	// The constructor builds the same table FindOrAllocate does, with a
+	// reference count of 0 and no registration.
+	{
+		int const before = AlphaLightingRemapClass::Array.Count;
+		AlphaLightingRemapClass * built = new AlphaLightingRemapClass(16);
+		AlphaLightingRemapClass * found = AlphaLightingRemapClass::FindOrAllocate(16);
+		Check("constructor: count and no references", built->IntensityCount == 16 && built->RefCount == 0
+			&& AlphaLightingRemapClass::Array.Count == before + (found->RefCount == 1 ? 1 : 0));
+		bool same = true;
+		for (int intensity = 0; intensity < 256 && same; ++intensity) {
+			for (int alpha = 0; alpha < 256; ++alpha) {
+				if (built->Table[intensity][alpha] != found->Table[intensity][alpha]) {
+					same = false;
+					break;
+				}
+			}
+		}
+		Check("constructor: the same table", same);
+		// 255 * 255 * 15 / 32258 = 30, capped at 15; 255 * 128 * 15 / 32258 =
+		// 15; 128 * 128 * 15 / 32258 = 7.
+		Check("constructor: spot values", built->Table[255][255] == 0x0F00 && built->Table[128][255] == 0x0F00
+			&& built->Table[128][128] == 0x0700 && built->Table[0][255] == 0 && built->Table[255][0] == 0
+			&& built->Table[1][1] == 0);
+		AlphaLightingRemapClass * two = new AlphaLightingRemapClass(2);
+		Check("constructor: capped at count - 1", two->Table[255][255] == 0x0100 && two->Table[100][100] == 0);
+		AlphaLightingRemapClass::Release(found);
+		delete built;
+		delete two;
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

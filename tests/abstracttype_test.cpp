@@ -1,8 +1,11 @@
-// VERIFIES 0x410800 (AbstractTypeClass::AbstractTypeClass(char const *)).
+// VERIFIES 0x410800 (AbstractTypeClass::AbstractTypeClass(char const *)),
+// VERIFIES 0x410A60 (LoadFromINI) and VERIFIES 0x410B90 (SaveToINI).
 // Expected values read off the pseudocode: the ID truncated to 24
 // characters, Name a copy of the ID, UIName an empty string, the type
 // appended to AbstractTypeClass::Array; a null ID becomes eight hex digits.
 #include "abstracttype/abstracttypeclass.h"
+
+#include "ini/iniclass.h"
 
 #include <cctype>
 #include <cstdio>
@@ -83,6 +86,35 @@ int main()
 
 	// The array keeps pointers to the locals above; drop them before they go.
 	AbstractTypeClass::Array.Clear();
+
+	// LoadFromINI and SaveToINI
+	{
+		PlainType type("TYPE");
+		INIClass ini;
+		Check("no section: false, nothing changed", !type.LoadFromINI(&ini) && std::strcmp(type.Name, "TYPE") == 0);
+		ini.WriteString("TYPE", "Name", "A Name");
+		Check("name read", type.LoadFromINI(&ini) && std::strcmp(type.Name, "A Name") == 0 && type.UINameLabel[0] == '\0'
+			&& type.UIName != nullptr && type.UIName[0] == 0);
+		ini.Clear("TYPE", "Name");
+		Check("missing name keeps the current one", type.LoadFromINI(&ini) && std::strcmp(type.Name, "A Name") == 0);
+		char const * const longName = "0123456789012345678901234567890123456789012345678901234567890123456789";
+		ini.WriteString("TYPE", "Name", longName);
+		Check("name cut to 48 characters", type.LoadFromINI(&ini) && std::strlen(type.Name) == 48
+			&& std::strncmp(type.Name, longName, 48) == 0);
+
+		PlainType saved("SAVED");
+		std::strcpy(saved.Name, "Shown");
+		INIClass out;
+		out.WriteString("SAVED", "Stale", "1");
+		Check("save: section cleared, name written, no label", saved.SaveToINI(&out) && out.GetKeyCount("SAVED") == 1);
+		char value[64];
+		out.ReadString("SAVED", "Name", "", value, sizeof(value));
+		Check("save: the name", std::strcmp(value, "Shown") == 0);
+		std::strcpy(saved.UINameLabel, "NAME:Label");
+		saved.SaveToINI(&out);
+		out.ReadString("SAVED", "UIName", "", value, sizeof(value));
+		Check("save: the label when there is one", std::strcmp(value, "NAME:Label") == 0 && out.GetKeyCount("SAVED") == 2);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

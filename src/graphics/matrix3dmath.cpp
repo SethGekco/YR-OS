@@ -1,5 +1,7 @@
 #include "graphics/matrix3dmath.h"
 
+#include "runtime/math.h"
+
 // gamemd 0x5AE860 Matrix3D::MakeIdentity()
 void Matrix3D_MakeIdentity(Matrix3D * matrix)
 {
@@ -208,4 +210,345 @@ void Matrix3D_TransposeMatrix(Matrix3D * result, Matrix3D const * source)
 		temp.row[row][3] = static_cast<float>(-sum);
 	}
 	*result = temp;
+}
+
+// gamemd 0x5AE630 Matrix3D::Matrix3D(float, float, float, float, float, float, float, float, float, float, float, float)
+void Matrix3D_Set(Matrix3D * matrix,
+	float m00, float m01, float m02, float m03,
+	float m10, float m11, float m12, float m13,
+	float m20, float m21, float m22, float m23)
+{
+	matrix->row[0][0] = m00;
+	matrix->row[0][1] = m01;
+	matrix->row[0][2] = m02;
+	matrix->row[0][3] = m03;
+	matrix->row[1][0] = m10;
+	matrix->row[1][1] = m11;
+	matrix->row[1][2] = m12;
+	matrix->row[1][3] = m13;
+	matrix->row[2][0] = m20;
+	matrix->row[2][1] = m21;
+	matrix->row[2][2] = m22;
+	matrix->row[2][3] = m23;
+}
+
+// gamemd 0x5AE690 Matrix3D::Matrix3D(Vector3D<float> const&, Vector3D<float> const&, Vector3D<float> const&, Vector3D<float> const&)
+void Matrix3D_SetColumns(Matrix3D * matrix, Vector3D<float> const * x, Vector3D<float> const * y,
+	Vector3D<float> const * z, Vector3D<float> const * position)
+{
+	matrix->row[0][0] = x->X;
+	matrix->row[0][1] = x->Y;
+	matrix->row[0][2] = x->Z;
+	matrix->row[0][3] = position->X;
+	matrix->row[1][0] = y->X;
+	matrix->row[1][1] = y->Y;
+	matrix->row[1][2] = y->Z;
+	matrix->row[1][3] = position->Y;
+	matrix->row[2][0] = z->X;
+	matrix->row[2][1] = z->Y;
+	matrix->row[2][2] = z->Z;
+	matrix->row[2][3] = position->Z;
+}
+
+// gamemd 0x5AE6F0 Matrix3D::Matrix3D(float, float)
+void Matrix3D_MakeZXZ(Matrix3D * matrix, float z, float x)
+{
+	// The identity written out, then the three rotations.
+	Matrix3D_MakeIdentity(matrix);
+	Matrix3D_RotateZ(matrix, z);
+	Matrix3D_RotateX(matrix, x);
+	Matrix3D_RotateZ(matrix, -z);
+}
+
+// gamemd 0x5AE750 Matrix3D::Matrix3D(Vector3D<float>*, float)
+void Matrix3D_MakeAxisRotation(Matrix3D * matrix, Vector3D<float> const * axis, float angle)
+{
+	// The cosine is stored as a float, the sine kept on the stack.
+	float const c = static_cast<float>(Math::cos(angle));
+	long double const s = Math::sin(angle);
+	long double const x = axis->X;
+	long double const y = axis->Y;
+	long double const z = axis->Z;
+	long double const oneMinusC = 1.0L - c;
+	float (&r0)[4] = matrix->row[0];
+	float (&r1)[4] = matrix->row[1];
+	float (&r2)[4] = matrix->row[2];
+	float const xx = static_cast<float>(x * x);
+	r0[0] = static_cast<float>((1.0L - xx) * c + xx);
+	r0[1] = static_cast<float>(x * y * oneMinusC - s * z);
+	r0[3] = 0.0f;
+	r0[2] = static_cast<float>(s * y + z * x * oneMinusC);
+	r1[0] = static_cast<float>(s * z + x * y * oneMinusC);
+	float const yy = static_cast<float>(y * y);
+	r1[1] = static_cast<float>((1.0L - yy) * c + yy);
+	r1[3] = 0.0f;
+	r1[2] = static_cast<float>(z * y * oneMinusC - s * x);
+	r2[0] = static_cast<float>(z * x * oneMinusC - s * y);
+	r2[1] = static_cast<float>(s * x + z * y * oneMinusC);
+	float const zz = static_cast<float>(z * z);
+	r2[3] = 0.0f;
+	r2[2] = static_cast<float>((1.0L - zz) * c + zz);
+}
+
+// gamemd 0x5AEA70 Matrix3D::Scale(float, float, float)
+void Matrix3D_Scale(Matrix3D * matrix, float x, float y, float z)
+{
+	for (int row = 0; row < 3; ++row) {
+		matrix->row[row][0] = static_cast<float>(static_cast<long double>(x) * matrix->row[row][0]);
+	}
+	for (int row = 0; row < 3; ++row) {
+		matrix->row[row][1] = static_cast<float>(static_cast<long double>(y) * matrix->row[row][1]);
+	}
+	for (int row = 0; row < 3; ++row) {
+		matrix->row[row][2] = static_cast<float>(static_cast<long double>(z) * matrix->row[row][2]);
+	}
+}
+
+// gamemd 0x5AEB50 Matrix3D::ShearYZ(float, float)
+void Matrix3D_ShearYZ(Matrix3D * matrix, float y, float z)
+{
+	long double const ly = y;
+	long double const lz = z;
+	for (int row = 0; row < 3; ++row) {
+		float (&r)[4] = matrix->row[row];
+		r[0] = static_cast<float>(lz * r[2] + ly * r[1] + r[0]);
+	}
+}
+
+// gamemd 0x5AEBA0 Matrix3D::ShearXY(float, float)
+void Matrix3D_ShearXY(Matrix3D * matrix, float x, float y)
+{
+	long double const lx = x;
+	long double const ly = y;
+	float (&r0)[4] = matrix->row[0];
+	float (&r1)[4] = matrix->row[1];
+	float (&r2)[4] = matrix->row[2];
+	// The first row sums x then y, the other two y then x.
+	r0[2] = static_cast<float>(lx * r0[0] + ly * r0[1] + r0[2]);
+	r1[2] = static_cast<float>(ly * r1[1] + lx * r1[0] + r1[2]);
+	r2[2] = static_cast<float>(ly * r2[1] + lx * r2[0] + r2[2]);
+}
+
+// gamemd 0x5AEBF0 Matrix3D::ShearXZ(float, float)
+void Matrix3D_ShearXZ(Matrix3D * matrix, float x, float z)
+{
+	long double const lx = x;
+	long double const lz = z;
+	float (&r0)[4] = matrix->row[0];
+	float (&r1)[4] = matrix->row[1];
+	float (&r2)[4] = matrix->row[2];
+	r0[1] = static_cast<float>(lx * r0[0] + lz * r0[2] + r0[1]);
+	r1[1] = static_cast<float>(lz * r1[2] + lx * r1[0] + r1[1]);
+	r2[1] = static_cast<float>(lz * r2[2] + lx * r2[0] + r2[1]);
+}
+
+// gamemd 0x5AEC40 Matrix3D::PreRotateX(float)
+void Matrix3D_PreRotateX(Matrix3D * matrix, float angle)
+{
+	// The sine is stored as a float, the cosine kept on the stack; all four
+	// columns, translation included.
+	float const s = static_cast<float>(Math::sin(angle));
+	long double const c = Math::cos(angle);
+	long double const ns = -static_cast<long double>(s);
+	float (&r1)[4] = matrix->row[1];
+	float (&r2)[4] = matrix->row[2];
+	float const old1[4] = {r1[0], r1[1], r1[2], r1[3]};
+	for (int column = 0; column < 4; ++column) {
+		r1[column] = static_cast<float>(old1[column] * c + r2[column] * ns);
+	}
+	for (int column = 0; column < 4; ++column) {
+		r2[column] = static_cast<float>(old1[column] * s + r2[column] * c);
+	}
+}
+
+// gamemd 0x5AED50 Matrix3D::PreRotateY(float)
+void Matrix3D_PreRotateY(Matrix3D * matrix, float angle)
+{
+	float const s = static_cast<float>(Math::sin(angle));
+	long double const c = Math::cos(angle);
+	long double const ns = -static_cast<long double>(s);
+	float (&r0)[4] = matrix->row[0];
+	float (&r2)[4] = matrix->row[2];
+	float const old0[4] = {r0[0], r0[1], r0[2], r0[3]};
+	for (int column = 0; column < 4; ++column) {
+		r0[column] = static_cast<float>(old0[column] * c + r2[column] * s);
+	}
+	for (int column = 0; column < 4; ++column) {
+		r2[column] = static_cast<float>(r2[column] * c + old0[column] * ns);
+	}
+}
+
+// gamemd 0x5AEE50 Matrix3D::PreRotateZ(float)
+void Matrix3D_PreRotateZ(Matrix3D * matrix, float angle)
+{
+	float const s = static_cast<float>(Math::sin(angle));
+	long double const c = Math::cos(angle);
+	long double const ns = -static_cast<long double>(s);
+	float (&r0)[4] = matrix->row[0];
+	float (&r1)[4] = matrix->row[1];
+	float const old0[4] = {r0[0], r0[1], r0[2], r0[3]};
+	for (int column = 0; column < 4; ++column) {
+		r0[column] = static_cast<float>(old0[column] * c + r1[column] * ns);
+	}
+	for (int column = 0; column < 4; ++column) {
+		r1[column] = static_cast<float>(old0[column] * s + r1[column] * c);
+	}
+}
+
+// gamemd 0x5AEF60 Matrix3D::RotateX(float)
+void Matrix3D_RotateX(Matrix3D * matrix, float angle)
+{
+	// Sine first (stored as a float), then cosine; the rotation part only.
+	float const s = static_cast<float>(Math::sin(angle));
+	long double const c = Math::cos(angle);
+	for (int row = 0; row < 3; ++row) {
+		float (&r)[4] = matrix->row[row];
+		long double const y = r[1];
+		r[1] = static_cast<float>(r[2] * s + y * c);
+		r[2] = static_cast<float>(r[2] * c - y * s);
+	}
+}
+
+// gamemd 0x5AF080 Matrix3D::RotateY(float)
+void Matrix3D_RotateY(Matrix3D * matrix, float angle)
+{
+	float const s = static_cast<float>(Math::sin(angle));
+	long double const c = Math::cos(angle);
+	for (int row = 0; row < 3; ++row) {
+		float (&r)[4] = matrix->row[row];
+		long double const x = r[0];
+		r[0] = static_cast<float>(x * c - r[2] * s);
+		r[2] = static_cast<float>(x * s + r[2] * c);
+	}
+}
+
+// gamemd 0x5AF1A0 Matrix3D::RotateZ(float)
+void Matrix3D_RotateZ(Matrix3D * matrix, float angle)
+{
+	// Cosine first here (stored as a float), then sine.
+	float const c = static_cast<float>(Math::cos(angle));
+	long double const s = Math::sin(angle);
+	for (int row = 0; row < 3; ++row) {
+		float (&r)[4] = matrix->row[row];
+		long double const x = r[0];
+		r[0] = static_cast<float>(x * c + r[1] * s);
+		r[1] = static_cast<float>(r[1] * c - x * s);
+	}
+}
+
+// gamemd 0x5AF240 Matrix3D::RotateZ(float, float)
+void Matrix3D_RotateZ(Matrix3D * matrix, float sine, float cosine)
+{
+	long double const s = sine;
+	long double const c = cosine;
+	for (int row = 0; row < 3; ++row) {
+		float (&r)[4] = matrix->row[row];
+		long double const x = r[0];
+		r[0] = static_cast<float>(x * c + r[1] * s);
+		r[1] = static_cast<float>(r[1] * c - x * s);
+	}
+}
+
+namespace {
+
+// MatrixApply of a fixed vector, as the getters below do it.
+Vector3D<float> Apply(Matrix3D const * matrix, float x, float y, float z)
+{
+	Vector3D<float> const vector{x, y, z};
+	Vector3D<float> result{};
+	Matrix3D_MatrixApply(&result, matrix, &vector);
+	return result;
+}
+
+} // namespace
+
+// gamemd 0x5AF2C0 Matrix3D::GetXVal()
+float Matrix3D_GetXVal(Matrix3D const * matrix)
+{
+	return Apply(matrix, 0.0f, 0.0f, 0.0f).X;
+}
+
+// gamemd 0x5AF310 Matrix3D::GetYVal()
+float Matrix3D_GetYVal(Matrix3D const * matrix)
+{
+	return Apply(matrix, 0.0f, 0.0f, 0.0f).Y;
+}
+
+// gamemd 0x5AF360 Matrix3D::GetZVal()
+float Matrix3D_GetZVal(Matrix3D const * matrix)
+{
+	return Apply(matrix, 0.0f, 0.0f, 0.0f).Z;
+}
+
+// gamemd 0x5AF3B0 Matrix3D::GetXRotation()
+double Matrix3D_GetXRotation(Matrix3D const * matrix)
+{
+	// The transformed Y axis: atan2 of its Z over its Y.
+	Vector3D<float> const v = Apply(matrix, 0.0f, 1.0f, 0.0f);
+	return Math::atan2(v.Z, v.Y);
+}
+
+// gamemd 0x5AF410 Matrix3D::GetYRotation()
+double Matrix3D_GetYRotation(Matrix3D const * matrix)
+{
+	// The transformed Z axis: atan2 of its X over its Z.
+	Vector3D<float> const v = Apply(matrix, 0.0f, 0.0f, 1.0f);
+	return Math::atan2(v.X, v.Z);
+}
+
+// gamemd 0x5AF470 Matrix3D::GetZRotation()
+double Matrix3D_GetZRotation(Matrix3D const * matrix)
+{
+	// The transformed X axis: atan2 of its Y over its X.
+	Vector3D<float> const v = Apply(matrix, 1.0f, 0.0f, 0.0f);
+	return Math::atan2(v.Y, v.X);
+}
+
+// gamemd 0x5AF710 Matrix3D::LookAt2(Vector3D<float>&, Vector3D<float>&, float)
+void Matrix3D_LookAt2(Matrix3D * matrix, Vector3D<float> const * from, Vector3D<float> const * to, float roll)
+{
+	// The direction, in floats.
+	float dx = to->X - from->X;
+	float dy = to->Y - from->Y;
+	float dz = to->Z - from->Z;
+	// Yaw: atan2(dy, dx), 0 when both are zero. Pitch: atan2(-dz, length
+	// of the ground projection). Both narrowed to floats.
+	float yaw = 0.0f;
+	if (!(dy == 0.0f && dx == 0.0f)) {
+		yaw = static_cast<float>(Math::atan2(dy, dx));
+	}
+	float const ground = static_cast<float>(Math::sqrt(static_cast<double>(dx * dx + dy * dy)));
+	float const pitch = static_cast<float>(Math::atan2(-dz, ground));
+	float const cosYaw = static_cast<float>(Math::cos(yaw));
+	float const sinYaw = static_cast<float>(Math::sin(yaw));
+	float const cosPitch = static_cast<float>(Math::cos(pitch));
+	float const sinPitch = static_cast<float>(Math::sin(pitch));
+	long double const cosRoll = Math::cos(roll);
+	long double const sinRoll = Math::sin(roll);
+	long double const t = static_cast<long double>(static_cast<float>(cosRoll)) * sinPitch;
+	float const f1 = static_cast<float>(sinRoll * sinYaw + t * cosYaw);
+	float const f2 = static_cast<float>(t * sinYaw - sinRoll * cosYaw);
+	float const f4 = static_cast<float>(cosRoll) * cosPitch;
+	// The direction normalized (left alone when its length is zero).
+	long double const length = Math::sqrt(static_cast<double>(dz * dz + dx * dx + dy * dy));
+	if (length != 0.0L) {
+		dx = static_cast<float>(dx / length);
+		dy = static_cast<float>(dy / length);
+		dz = static_cast<float>(dz / length);
+	}
+	float (&r0)[4] = matrix->row[0];
+	float (&r1)[4] = matrix->row[1];
+	float (&r2)[4] = matrix->row[2];
+	r0[1] = f1;
+	r0[2] = dx;
+	r0[0] = dy * f4 - dz * f2;
+	r0[3] = from->X;
+	r1[0] = dz * f1 - dx * f4;
+	r1[1] = f2;
+	r1[2] = dy;
+	r1[3] = from->Y;
+	r2[0] = dx * f2 - dy * f1;
+	r2[1] = f4;
+	r2[2] = dz;
+	r2[3] = from->Z;
 }

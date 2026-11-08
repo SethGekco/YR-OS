@@ -4,13 +4,18 @@
 // (GetHealthStatus). Expected values worked out by hand from the
 // pseudocode with a Strength of 200 and thresholds of a quarter and a
 // half, which divide exactly.
+// Also VERIFIES 0x5F65A0 (GetCoords), VERIFIES 0x41BE00 (GetRenderCoords),
+// VERIFIES 0x5F6BD0 (GetYSort) and VERIFIES 0x5F5F00 (GetCellLevel); GetCell
+// and GetZ (0x5F6960, 0x5F5F30, no ledger entries) are exercised with them.
 #include "object/objectclass.h"
 
 #include "buildingtype/buildingtypeclass.h"
+#include "map/mapclass.h"
 #include "rules/rulesclass.h"
 
 #include <cmath>
 #include <cstdio>
+#include <vector>
 
 namespace {
 
@@ -108,6 +113,37 @@ int main()
 	    && thing.GetHealthStatus() == HealthState::Green && !thing.IsGreenHP());
 	thing.SetHealthPercentage(0.5);
 	Check("no strength: a sliver", thing.Health == 1);
+
+	// Position, render position, sort key.
+	thing.Location = CoordStruct{1000, 2500, 300};
+	CoordStruct coords{};
+	Check("coords", thing.GetCoords(&coords) == &coords && coords.X == 1000 && coords.Y == 2500 && coords.Z == 300);
+	CoordStruct render{};
+	Check("render coords", thing.GetRenderCoords(&render) == &render && render.X == 1000 && render.Y == 2500 && render.Z == 300);
+	Check("y sort is Y plus X", thing.GetYSort() == 3500);
+	Check("z", thing.GetZ() == 300);
+	Check("no techno type", thing.GetTechnoType() == nullptr);
+
+	// The cell under the position, and its level (plus four on a bridge).
+	std::vector<CellClass *> cells(0x40000, nullptr);
+	MapClass::Instance.CellItems = cells.data();
+	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+	CellClass cell;
+	cell.MapCoords = CellStruct{3, 9};
+	cell.Level = 3;
+	cells[9 * 512 + 3] = &cell;
+	Check("cell under the position", thing.GetCell() == &cell);
+	Check("cell level", thing.GetCellLevel() == 3);
+	thing.OnBridge = true;
+	Check("cell level on a bridge", thing.GetCellLevel() == 7);
+	thing.OnBridge = false;
+	thing.Location = CoordStruct{-5, -5, 0};
+	Check("off the map: InvalidCell", thing.GetCell() == &MapClass::InvalidCell
+		&& MapClass::InvalidCell.MapCoords == CellStruct{0, 0});
+	MapClass::InvalidCell.Level = 0;
+	Check("off the map: level 0", thing.GetCellLevel() == 0);
+	MapClass::Instance.CellItems = nullptr;
+	MapClass::Instance.CellCapacity = 0;
 
 	if (failures == 0) {
 		std::printf("ok\n");

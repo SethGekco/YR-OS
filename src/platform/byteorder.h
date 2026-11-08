@@ -8,3 +8,9 @@ inline unsigned Platform_SwapBytes32(unsigned value)
 {
 	return (value >> 24) | ((value >> 8) & 0x0000FF00u) | ((value << 8) & 0x00FF0000u) | (value << 24);
 }
+
+// The same for the 16-bit pair htons/ntohs (WS2_32 ordinals 9 and 15).
+inline unsigned short Platform_SwapBytes16(unsigned short value)
+{
+	return static_cast<unsigned short>((value >> 8) | (value << 8));
+}

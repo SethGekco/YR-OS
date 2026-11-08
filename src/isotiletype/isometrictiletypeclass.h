@@ -38,4 +38,8 @@ public:
 	static int DestroyableCliffs; // 0xABC2C8
 	static int WaterCliffs;       // 0xAA101C
 	static int WaterCaves;        // 0xABAD24
+	static int DirtRoadJunction;  // 0xABAD20
+	static int DirtRoadCurve;     // 0xABC1D4
+	static int DirtRoadStraight;  // 0xAA10AC
+	static int PavedRoadSlopes;   // 0xAA1094
 };

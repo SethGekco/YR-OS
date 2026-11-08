@@ -32,3 +32,14 @@ int SpawnManagerClass::CountDockedSpawns() const
 	}
 	return docked;
 }
+
+// gamemd 0x6B7C40 SpawnManagerClass::UpdateTarget()
+bool SpawnManagerClass::UpdateTarget()
+{
+	if (NewTarget != nullptr) {
+		Target = NewTarget;
+		NewTarget = nullptr;
+		return true;
+	}
+	return false;
+}

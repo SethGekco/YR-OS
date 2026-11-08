@@ -1,0 +1,76 @@
+#pragma once
+
+class FileClass;
+
+// One entry of audio.idx: a sample's name and where it lies in audio.bag
+// (YRpp Audio.h, struct AudioIDXEntry), 0x24 bytes.
+struct AudioIDXEntry
+{
+	char Name[16];           // +0x00
+	int Offset;              // +0x10
+	int Size;                // +0x14
+	unsigned int SampleRate; // +0x18
+	unsigned int Flags;      // +0x1C  bit 0: stereo; bit 2: 16-bit; bit 3: IMA ADPCM
+	unsigned int ChunkSize;  // +0x20
+};
+static_assert(sizeof(AudioIDXEntry) == 0x24);
+
+// What the sound system is told about a sample (YRpp Audio.h, struct
+// AudioSampleData), 32 bytes.
+struct AudioSampleData
+{
+	unsigned int Data = 0;           // +0x00
+	unsigned int Format = 0;         // +0x04  0 PCM, 1 IMA ADPCM
+	unsigned int SampleRate = 0;     // +0x08
+	unsigned int NumChannels = 0;    // +0x0C
+	unsigned int BytesPerSample = 0; // +0x10
+	unsigned int ByteRate = 0;       // +0x14
+	unsigned int BlockAlign = 0;     // +0x18
+	unsigned int Flags = 0;          // +0x1C
+};
+static_assert(sizeof(AudioSampleData) == 0x20);
+
+// The audio.idx index: the sorted sample entries and the files behind them
+// (YRpp Audio.h, class AudioIDXData), 0x124 bytes; the one instance is at
+// 0x87E294. Only the lookups and the cleanup are converted (MERGE: Create,
+// the loading). YRpp's field names for +0x110 and +0x118 do not match what
+// the converted functions do with them; those are named by behavior (?).
+class AudioIDXData
+{
+public:
+	AudioIDXData() = default;
+
+	// Deletes the two files and the entries. The executable's function
+	// (0x401580) ends with operator delete of the object itself, so its
+	// equivalent here is `delete data`, which runs this and frees it.
+	~AudioIDXData();
+
+	// Forgets the current sample's size and deletes its file.
+	void ClearCurrentSample();
+
+	// The index of the entry named `name` (case-insensitive binary search
+	// over the sorted entries), or -1.
+	int FindSampleIndex(char const * name) const;
+
+	// The name of entry `index`, "Invalid" when out of range.
+	char const * GetSampleName(int index) const;
+
+	// The size of entry `index`, 0 when out of range.
+	int GetSampleSize(int index) const;
+
+	// Describes entry `index` (not range-checked): PCM or ADPCM from the
+	// flags, mono or stereo, 8- or 16-bit (ADPCM is always 16), the chunk
+	// size as the block alignment and a Data word of 4. ByteRate and Flags
+	// are not written.
+	void GetSampleInformation(int index, AudioSampleData * result) const;
+
+	AudioIDXEntry * Samples = nullptr;        // +0x00
+	int SampleCount = 0;                      // +0x04
+	char Path[260] = {};                      // +0x08
+	FileClass * BagFile = nullptr;            // +0x10C
+	FileClass * CurrentSampleFile = nullptr;  // +0x110 (?) YRpp: ExternalFile
+	int PathFound = 0;                        // +0x114
+	int CurrentSampleSize = 0;                // +0x118 (?) YRpp: CurrentSampleFile
+	int unknown_11C = 0;                      // +0x11C  YRpp: CurrentSampleSize
+	int unknown_120 = 0;                      // +0x120
+};

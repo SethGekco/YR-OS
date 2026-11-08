@@ -6,7 +6,9 @@
 
 // The game's simple heap-owned string: one pointer to a NUL-terminated
 // buffer, or null. Names from YRpp's Wstring.h (Wstring_base<char>); the
-// methods below are converted from gamemd 0x7B4620-0x7B54B0.
+// methods below are converted from gamemd 0x7B4620-0x7B6630. Methods that
+// take a Wstring treat a null one as "" (the executable's empty string at
+// 0x889F64); methods that take a char const * usually refuse null.
 class Wstring
 {
 public:
@@ -15,14 +17,82 @@ public:
 	Wstring(Wstring const & other);          // copy; null stays null
 	~Wstring();
 
-	// Not converted here (gamemd 0x7B48D0 / 0x7B4940 are not leaves); deleted
-	// so the compiler cannot generate a pointer copy.
-	Wstring & operator=(Wstring const &) = delete;
+	// Replaces the buffer with a copy of `text` ("" for null).
+	Wstring & operator=(char const * text);
+	// Replaces the buffer with a copy of the other's when they differ; a
+	// null other makes this "" (not null); two nulls stay null.
+	Wstring & operator=(Wstring const & other);
 
 	// Two null strings are equal; a null string equals nothing else.
 	bool operator==(char const * text) const;
 	bool operator==(Wstring const & other) const;
 	bool operator!=(char const * text) const;
+	bool operator!=(Wstring const & other) const;
+
+	// Appends `text`; a null text is a no-op. Concat always answers true.
+	bool Concat(char const * text);
+	Wstring & operator+=(char const * text);
+	Wstring & operator+=(Wstring const & other);
+
+	// Removes `count` characters from `start`, the window first pulled back
+	// to end within the string; false (nothing done) when no characters
+	// remain in it.
+	bool TrimRange(int start, int count);
+
+	// Removes every `ch`; true when there was one. Spaces and tabs for
+	// RemoveSpaces.
+	bool RemoveCharacter(char ch);
+	void RemoveSpaces();
+
+	// Removes the leading run of characters that occur in `other`.
+	void TrimToFirstDifference(Wstring const & other);
+
+	// (?) Removes the trailing run of characters that occur in `other`;
+	// named by behavior (0x7B5230, not in YRpp's list).
+	void TrimTrailingCharacters(Wstring const & other);
+
+	// Frees the buffer (null string).
+	void ReleaseBuffer();
+
+	// YRpp's name for 0x7B5360: frees the buffer and, for a non-negative
+	// size, replaces it with `size` zero bytes (no terminator of its own
+	// beyond those).
+	void Reverse(int size);
+
+	// The character at `index`, 0 at or past the end (unsigned compare, so a
+	// negative index is past the end).
+	char GetChar(unsigned index) const;
+	char operator[](unsigned index) const { return GetChar(index); }
+
+	// Set is operator=(char const *) answering true; Replace keeps the first
+	// `size` characters of `text` (none for null) in a buffer of size + 1.
+	bool Set(char const * text);
+	bool Replace(unsigned size, char const * text);
+
+	// Lower/upper-case the ASCII letters in place; the *Copy forms (?) leave
+	// this alone and answer the converted copy (named by behavior).
+	void ToLower();
+	void ToUpper();
+	Wstring LowerCopy() const;
+	Wstring UpperCopy() const;
+
+	// Keeps the first `length` characters. ResizeToChar keeps what precedes
+	// the first `ch`; false when the string is null or has no `ch`.
+	bool Resize(unsigned length);
+	bool ResizeToChar(char ch);
+
+	// The decimal text of `value`; with `leadingZeros` the width to pad with
+	// zeros to ("%0Nd").
+	void FromInteger(int value);
+	void FromInteger(int value, int leadingZeros);
+
+	// atoi of the buffer; 0 for a null string (the original hands atoi a
+	// null pointer).
+	int ToInteger() const;
+
+	// Whether any character of `characters` occurs in the string; false for
+	// a null string or a null set.
+	bool Contains(char const * characters) const;
 
 	// The buffer, or "" when null.
 	char const * PeekBuffer() const;
@@ -34,15 +104,48 @@ public:
 	char * Buffer;  // +0x00
 };
 
-// The 16-bit-character counterpart (Wstring_base<wchar_t> in YRpp).
+// `left` + `right` as a new string; a null Wstring reads as "".
+Wstring operator+(char const * left, Wstring const & right);
+Wstring operator+(Wstring const & left, Wstring const & right);
+
+// The 16-bit-character counterpart (Wstring_base<wchar_t> in YRpp); the
+// empty string it hands out for a null buffer is at 0x887734. Converted
+// from gamemd 0x7B66C0-0x7B71B0.
 class WideWstring
 {
 public:
 	WideWstring();
+	explicit WideWstring(WideChar const * text);  // copy of `text`; u"" for null
+	WideWstring(WideWstring const & other);       // copy; null stays null
 	~WideWstring();
 
-	WideWstring(WideWstring const &) = delete;
-	WideWstring & operator=(WideWstring const &) = delete;
+	WideWstring & operator=(WideChar const * text);
+	// As Wstring's: a null other makes this u"", two nulls stay null.
+	WideWstring & operator=(WideWstring const & other);
+
+	bool operator==(WideChar const * text) const;
+	bool operator==(WideWstring const & other) const;
+
+	bool Concat(WideChar const * text);
+	WideWstring & operator+=(WideChar const * text);
+	WideWstring & operator+=(WideWstring const & other);
+	WideWstring operator+(WideChar const * right) const;
+	WideWstring operator+(WideWstring const & right) const;
+
+	bool TrimRange(int start, int count);
+	bool RemoveCharacter(WideChar ch);
+	void RemoveSpaces();
+	void TrimTrailingCharacters(WideWstring const & other);
+	void ReleaseBuffer();
+	void Reverse(int size);
+
+	// Three byte-identical copies in the executable (0x7B7110 / 0x7B7150 /
+	// 0x7B7180); which is operator[] is a guess.
+	WideChar GetChar(unsigned index) const;
+	WideChar operator[](unsigned index) const;
+
+	// wcslen of the buffer, 0 when null.
+	std::size_t Length() const;
 
 	// The buffer, or u"" when null.
 	WideChar const * PeekBuffer() const;

@@ -1,7 +1,71 @@
 #include "aitrigger/aitriggertypeclass.h"
 
+#include "ini/iniclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+
+DynamicVectorClass<AITriggerTypeClass *> AITriggerTypeClass::Array;
+
+// gamemd 0x41E350 AITriggerTypeClass::AITriggerTypeClass(const char*)
+AITriggerTypeClass::AITriggerTypeClass(char const * id)
+	: AbstractTypeClass(id)
+	, ConditionType(-1)
+	, IsGlobal(0)
+	, OwnerHouseType(0)
+	, IsEnabled(false)
+	, HouseIndex(-1)
+	, SideIndex(0)
+	, TechLevel(0)
+	, Weight_Current(1.0)
+	, Weight_Minimum(1.0)
+	, Weight_Maximum(1.0)
+	, IsForSkirmish(false)
+	, IsForBaseDefense(false)
+	, Enabled_Easy(true)
+	, Enabled_Normal(true)
+	, Enabled_Hard(true)
+	, ConditionObject(nullptr)
+	, Team1(nullptr)
+	, Team2(nullptr)
+	, TimesExecuted(0)
+	, TimesCompleted(0)
+{
+	// The four condition comparators are zeroed (eight words); the vtable
+	// pointers are stored; then DynamicVectorClass::AddItem, inlined.
+	for (int & word : Conditions) {
+		word = 0;
+	}
+	Array.AddItem(this);
+}
+
+// gamemd 0x41F490 AITriggerTypeClass::SaveToINIList(CCINIClass*, bool)
+void AITriggerTypeClass::SaveToINIList(INIClass * ini, bool global)
+{
+	char const * const section = "AITriggerTypes";
+	int const keys = ini->GetKeyCount(section);
+	for (int i = 0; i < keys; ++i) {
+		// Quirk: the value of each key (32 characters of it) is taken as a
+		// section name and that section removed; the keys stay.
+		char value[0x20];
+		ini->ReadString(section, ini->GetKeyName(section, i), "", value, sizeof(value));
+		ini->Clear(value, nullptr);
+	}
+	ini->Clear(section, nullptr);
+	for (int i = 0; i < Array.Count; ++i) {
+		AITriggerTypeClass * const trigger = Array.Items[i];
+		if (trigger->IsGlobal == static_cast<int>(global)) {
+			trigger->SaveToINI(ini); // vtable slot 26
+		}
+	}
+	if (!global) {
+		char const * const enable = "AITriggerTypesEnable";
+		ini->Clear(enable, nullptr);
+		for (int i = 0; i < Array.Count; ++i) {
+			AITriggerTypeClass const * const trigger = Array.Items[i];
+			ini->WriteBool(enable, trigger->ID, trigger->IsEnabled);
+		}
+	}
+}
 
 // gamemd 0x41FD60 AITriggerTypeClass::RegisterSuccess()
 void AITriggerTypeClass::RegisterSuccess()

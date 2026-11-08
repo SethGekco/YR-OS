@@ -4,8 +4,7 @@
 // type index, kept in network byte order while a multiplayer game sends them
 // around. Names from YRpp's HouseClass.h (class UnitTrackerClass). Converted
 // from gamemd 0x748FD0 / 0x749020 / 0x749060 / 0x7490A0 / 0x7490C0 /
-// 0x7490D0 / 0x749100 / 0x749150. DecrementUnitCount (0x749040) has no
-// pseudocode (see docs/PLAN.md on the vtable-only entries).
+// 0x7490D0 / 0x749100 / 0x749150 / 0x749040.
 class UnitTrackerClass
 {
 public:
@@ -18,6 +17,10 @@ public:
 	// has no lower bound; a negative index is refused here because it would
 	// write in front of the object.
 	void IncrementUnitCount(int index);
+
+	// Takes one from counter `index` when it is below UnitCount; the same
+	// lower bound as IncrementUnitCount.
+	void DecrementUnitCount(int index);
 
 	// Zeroes all Capacity counters and sets UnitCount to `count`.
 	void PopulateUnitCount(int count);

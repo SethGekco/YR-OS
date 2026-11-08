@@ -1,7 +1,8 @@
 #pragma once
 
 // Game-wide variables the converted functions read. Addresses are the
-// executable's; names are YRpp's (Fundamentals.h, Unsorted.h).
+// executable's; names are YRpp's (Fundamentals.h, Unsorted.h) unless marked
+// (?), which are named by behavior.
 
 namespace Unsorted {
 
@@ -13,11 +14,27 @@ extern int CurrentFrame; // 0xA8ED84
 // RawFileClass::ReadBytes clears it.
 extern bool IsReadingAudioFile; // 0xB04BEC
 
+// Non-zero while a scenario is being set up (objects placed from the map
+// file rather than by play).
+extern int ScenarioInit; // 0xA8E7AC
+
+// The "Armageddon" cheat: building placement ignores the proximity rule.
+extern bool ArmageddonMode; // 0xA8ED6B
+
+// (?) One of the byte-sized game options at 0xA8B260 (BridgeDestruction,
+// Crates, ShortGame, SWAllowed, ...): when set, a player may place
+// buildings next to an ally's BaseNormal buildings. Named by behavior.
+extern bool BuildOffAlly; // 0xA8B264
+
 } // namespace Unsorted
 
 namespace Game {
 
 // Set while a game is in progress (as opposed to the menus).
 extern bool IsActive; // 0xA8E9A0
+
+// (?) The audio driver's clock, installed by the sound system; null when
+// no sound is running. Named by behavior (Game::AudioGetTime calls it).
+extern unsigned long long (*AudioGetTimeCallback)(); // 0x87E848
 
 } // namespace Game

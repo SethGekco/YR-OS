@@ -17,37 +17,79 @@ enum class GadgetFlag : unsigned
 	Keyboard = 0x100,
 };
 
+// The shift keys held during an input event (YRpp KeyModifier).
+enum class KeyModifier : int
+{
+	None = 0,
+	Shift = 1,
+	Ctrl = 2,
+	Alt = 4,
+};
+
 // The base of every UI control (YRpp GadgetClass.h): a rectangle in a
 // linked list of gadgets, with redraw and focus state. Virtual slots are
-// numbered after LinkClass's ten; only the converted ones are declared
-// (MERGE: Input, ExtractGadget, MarkListToRedraw, GetID, PeerToPeer,
-// IsListToRedraw, IsToRedraw, OnMouseEnter/Leave, StickyProcess, Action,
-// Clicked).
+// numbered after LinkClass's ten and declared in the executable's order;
+// slot 10 (Input, 0x4E1640) is not converted yet (MERGE).
 class GadgetClass : public LinkClass
 {
 public:
 	GadgetClass() = default;
 	GadgetClass(int x, int y, int width, int height, unsigned flags, bool sticky);
+	// A copy of another gadget's rectangle and flags, unlinked.
+	GadgetClass(GadgetClass & other);
+
+	// Slot 0: forgets the gadget wherever the three statics point at it
+	// (the focused one loses its keyboard flag), then leaves its list.
+	~GadgetClass() override;
+
+	// Slot 9: drops focus, then leaves the list; the list's head.
+	LinkClass * Remove() override;
 
 	// Slot 11: draws every gadget from this one to the end of the list.
 	virtual void DrawAll(bool forced);
 	// Slot 12: deletes every gadget of the list, from its head.
 	virtual void DeleteList();
+	// Slot 13: the first gadget from this one on whose GetID is `id`, or
+	// null (also for id 0).
+	virtual GadgetClass * ExtractGadget(unsigned id);
+	// Slot 14: forgets the last list drawn, so the next Input redraws.
+	virtual void MarkListToRedraw();
 	// Slots 15 and 16: grey the gadget out or back in; either drops focus.
 	virtual void Disable();
 	virtual void Enable();
+	// Slot 17: a plain gadget has no id.
+	virtual unsigned GetID();
 	// Slot 18 (+0x48).
 	virtual void MarkRedraw();
+	// Slot 19: nothing here; controls forward events to a peer.
+	virtual void PeerToPeer(unsigned flags, unsigned * key, GadgetClass * sendTo);
 	// Slots 20 to 22: the one gadget with keyboard focus.
 	virtual void SetFocus();
 	virtual void KillFocus();
 	virtual bool IsFocused();
+	// Slot 23: whether any gadget from this one on needs a redraw.
+	virtual bool IsListToRedraw();
+	// Slot 24.
+	virtual bool IsToRedraw();
 	// Slots 25 and 26.
 	virtual void SetPosition(int x, int y);
 	virtual void SetDimension(int width, int height);
 	// Slot 27 (+0x6C): whether the gadget is to be drawn now; clears the
 	// redraw flag.
 	virtual bool Draw(bool forced);
+	// Slots 28 and 29: nothing here.
+	virtual void OnMouseEnter();
+	virtual void OnMouseLeave();
+	// Slot 30: a sticky gadget grabs the mouse on a press and lets go on a
+	// release; see the definition.
+	virtual void StickyProcess(unsigned flags);
+	// Slot 31: with any event bit set, marks the gadget for redraw and runs
+	// StickyProcess; true when it did.
+	virtual bool Action(unsigned flags, unsigned * key, KeyModifier modifier);
+	// Slot 32: the events this gadget answers to, at (x, y): those outside
+	// its rectangle are dropped unless the gadget holds the mouse or the
+	// event is a key; what is left goes to Action.
+	virtual bool Clicked(unsigned * key, unsigned flags, int x, int y, KeyModifier modifier);
 
 	// The smallest enabled gadget at (x, y) from this one down the list, or
 	// null.
@@ -62,6 +104,12 @@ public:
 	bool Disabled = false;     // +0x1E
 	unsigned Flags = 0;        // +0x20  GadgetFlag bits
 
+	// (?) The gadget holding the mouse since a press on it, the global at
+	// 0x8B3E88; named by behavior.
+	static GadgetClass * StuckOn;
+	// (?) The list last drawn by Input, the global at 0x8B3E8C; named by
+	// behavior (MarkListToRedraw forgets it).
+	static GadgetClass * LastList;
 	// The gadget holding keyboard focus (?), the global at 0x8B3E90; named
 	// by behavior.
 	static GadgetClass * Focused;

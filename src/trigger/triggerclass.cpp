@@ -37,3 +37,97 @@ void TriggerClass::ResetTimers()
 		++bit;
 	}
 }
+
+#include "trigger/destroyedobjects.h"
+
+// gamemd 0x726250 TriggerClass::HasCrossesHorizontalLineEvent() const
+bool TriggerClass::HasCrossesHorizontalLineEvent() const
+{
+	if (NextTrigger == nullptr) {
+		return Type->HasCrossesHorizontalLineEvent();
+	}
+	if (Type->HasCrossesHorizontalLineEvent()) {
+		return true;
+	}
+	return NextTrigger->HasCrossesHorizontalLineEvent();
+}
+
+// gamemd 0x726290 TriggerClass::HasCrossesVerticalLineEvent() const
+bool TriggerClass::HasCrossesVerticalLineEvent() const
+{
+	if (NextTrigger == nullptr) {
+		return Type->HasCrossesVerticalLineEvent();
+	}
+	if (Type->HasCrossesVerticalLineEvent()) {
+		return true;
+	}
+	return NextTrigger->HasCrossesVerticalLineEvent();
+}
+
+// gamemd 0x7262D0 TriggerClass::HasZoneEntryByEvent() const
+bool TriggerClass::HasZoneEntryByEvent() const
+{
+	if (NextTrigger == nullptr) {
+		return Type->HasZoneEntryByEvent();
+	}
+	if (Type->HasZoneEntryByEvent()) {
+		return true;
+	}
+	return NextTrigger->HasZoneEntryByEvent();
+}
+
+// gamemd 0x726310 TriggerClass::HasAllowWinAction() const
+bool TriggerClass::HasAllowWinAction() const
+{
+	if (NextTrigger == nullptr) {
+		return Type->HasAllowWinAction();
+	}
+	if (Type->HasAllowWinAction()) {
+		return true;
+	}
+	return NextTrigger->HasAllowWinAction();
+}
+
+// gamemd 0x726350 TriggerClass::HasGlobalSetOrClearedEvent(int variable) const
+bool TriggerClass::HasGlobalSetOrClearedEvent(int variable) const
+{
+	if (NextTrigger == nullptr) {
+		return Type->HasGlobalSetOrClearedEvent(variable);
+	}
+	if (Type->HasGlobalSetOrClearedEvent(variable)) {
+		return true;
+	}
+	// Quirk: unlike the three above, this asks the next trigger's type
+	// directly instead of recursing, so a third trigger in the chain is
+	// never consulted.
+	return NextTrigger->Type->HasGlobalSetOrClearedEvent(variable);
+}
+
+// gamemd 0x7263A0 TriggerClass::NotifyGlobalChanged(int variable)
+void TriggerClass::NotifyGlobalChanged(int variable)
+{
+	for (TriggerClass * trigger = this; trigger != nullptr; trigger = trigger->NextTrigger) {
+		if (trigger->Type->HasGlobalSetOrClearedEvent(variable)) {
+			trigger->ResetTimers();
+		}
+	}
+}
+
+// gamemd 0x7263D0 TriggerClass::NotifyLocalChanged(int variable)
+void TriggerClass::NotifyLocalChanged(int variable)
+{
+	for (TriggerClass * trigger = this; trigger != nullptr; trigger = trigger->NextTrigger) {
+		if (trigger->Type->HasLocalSetOrClearedEvent(variable)) {
+			trigger->ResetTimers();
+		}
+	}
+}
+
+// gamemd 0x726720 TriggerClass::Destroy()
+void TriggerClass::Destroy()
+{
+	Destroyed = true;
+	// The inlined DynamicVectorClass::AddItem: a full vector that may not
+	// grow drops the trigger (it is still marked destroyed).
+	DestroyedObjects.AddItem(this);
+}

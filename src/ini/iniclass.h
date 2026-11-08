@@ -7,7 +7,9 @@
 
 #include <cstddef>
 
+class FileClass;
 class Pipe;
+class Straw;
 class Wstring;
 class WideWstring;
 
@@ -73,6 +75,28 @@ public:
 	INIClass(INIClass const &) = delete;
 	INIClass & operator=(INIClass const &) = delete;
 
+	// Reads INI text from `file` (through a 4,096-byte CacheStraw) into this
+	// object. Lines are read 512 bytes at a time (Read_Line drops the rest
+	// of a longer line); a last line without a newline is dropped. Into an
+	// empty object: each "[name]" starts a section, "key=value" lines become
+	// entries (an empty key or value is skipped), ';' starts a comment;
+	// with `withComments` the comment lines are kept on the next entry (or
+	// section, or as the line comments at the end) together with the
+	// columns of '=', the value and ';', and sections without entries are
+	// kept too; without it they are dropped. Into an object that already
+	// has sections, every entry goes through WriteString (so a repeated key
+	// replaces the earlier one), comments are never kept, the previous line
+	// comments are forgotten, and a last line without a newline is used.
+	// False when the text has no section (and no comments are kept) or
+	// memory runs out (the object is then cleared); true otherwise.
+	bool Load(Straw & file, bool withComments);
+
+	// The same through a FileStraw over `file`.
+	bool Load(FileClass & file, bool withComments);
+
+	// Save(Pipe &) through a FilePipe over `file`.
+	int Save(FileClass & file);
+
 	// Forgets the cached section.
 	void Reset();
 
@@ -99,6 +123,11 @@ public:
 	// Copies the value (or `defaultValue`) into `buffer`, trimmed, and
 	// returns its length. 0 with an empty buffer when there is nothing.
 	int ReadString(char const * section, char const * key, char const * defaultValue, char * buffer, std::size_t size);
+
+	// The Wstring form (?): the value (or the default) truncated to 1,022
+	// characters and trimmed goes into `result` (the executable's hidden
+	// fourth argument); returns its length. Named after the char form.
+	int ReadString(Wstring & section, Wstring & key, Wstring & defaultValue, Wstring & result);
 
 	// Replaces the entry (keeping its comments), creating the section when
 	// needed; an empty or null value only deletes the entry. False when a

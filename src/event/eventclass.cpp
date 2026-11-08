@@ -1,0 +1,190 @@
+#include "event/eventclass.h"
+
+#include "game/globals.h"
+#include "target/targetclass.h"
+
+// The executable's table at 0x82091C, in EventType order.
+char const * const EventClass::EventNames[47] = {
+	"EMPTY", "POWERON", "POWEROFF", "ALLY", "MEGAMISSION", "MEGAMISSION_F", "IDLE", "SCATTER",
+	"DESTRUCT", "DEPLOY", "DETONATE", "PLACE", "OPTIONS", "GAMESPEED", "PRODUCE", "SUSPEND",
+	"ABANDON", "PRIMARY", "SPECIAL_PLACE", "EXIT", "ANIMATION", "REPAIR", "SELL", "SELLCELL",
+	"SPECIAL", "FRAMESYNC", "MESSAGE", "RESPONSE_TIME", "FRAMEINFO", "SAVEGAME", "ARCHIVE", "ADDPLAYER",
+	"TIMING", "PROCESS_TIME", "PAGEUSER", "REMOVEPLAYER", "LATENCYFUDGE", "MEGAFRAMEINFO", "PACKETTIMING", "ABOUTTOEXIT",
+	"FALLBACKHOST", "ADDRESSCHANGE", "PLANCONNECT", "PLANCOMMIT", "PLANNODEDELETE", "ALLCHEER", "ABANDON_ALL",
+};
+
+namespace {
+
+// What every constructor does with the house: a valid index is stored (as a
+// byte) with the kind; a negative one makes an Empty event for house -1 and
+// stores nothing else. Both stamp the current frame. Returns whether the
+// event's data is to be filled.
+bool Begin(EventClass & event, int houseIndex, EventType type)
+{
+	// Each constructor first prints "Adding event %s" with the kind's name
+	// through the compiled-out log (0x4068E0, a no-op in this build).
+	if (houseIndex >= 0) {
+		event.HouseIndex = static_cast<char>(houseIndex);
+		event.Type = type;
+		event.Frame = static_cast<unsigned int>(Unsorted::CurrentFrame);
+		return true;
+	}
+	event.HouseIndex = -1;
+	event.Type = EventType::Empty;
+	event.Frame = static_cast<unsigned int>(Unsorted::CurrentFrame);
+	return false;
+}
+
+EventTarget Copy(TargetClass const & target)
+{
+	return EventTarget{target.m_ID, target.m_RTTI};
+}
+
+} // namespace
+
+// gamemd 0x4C66C0 EventClass::EventClass(int, EventType)
+EventClass::EventClass(int houseIndex, EventType type)
+{
+	Begin(*this, houseIndex, type);
+}
+
+// gamemd 0x4C65A0 EventClass::EventClass(int, int)
+EventClass::EventClass(int houseIndex, int specialFlags)
+{
+	if (Begin(*this, houseIndex, EventType::Special)) {
+		Special.SpecialFlags = specialFlags;
+	}
+}
+
+// gamemd 0x4C65E0 EventClass::EventClass(int, EventType, int, int)
+EventClass::EventClass(int houseIndex, EventType type, int id, int rtti)
+{
+	if (Begin(*this, houseIndex, type)) {
+		Target.Whom.ID = id;
+		Target.Whom.RTTI = static_cast<unsigned char>(rtti); // only the low byte is stored
+	}
+}
+
+// gamemd 0x4C6650 EventClass::EventClass(int, EventType, const CellStruct&)
+EventClass::EventClass(int houseIndex, EventType type, CellStruct const & cell)
+{
+	if (Begin(*this, houseIndex, type)) {
+		SellCell.Location = cell;
+	}
+}
+
+// gamemd 0x4C6780 EventClass::EventClass(int, EventType, TargetClass, TargetClass)
+EventClass::EventClass(int houseIndex, EventType type, TargetClass const & source, TargetClass const & destination)
+{
+	if (Begin(*this, houseIndex, type)) {
+		Archive.Whom1 = Copy(source);
+		Archive.Whom2 = Copy(destination);
+	}
+}
+
+// gamemd 0x4C6800 EventClass::EventClass(int, int, HouseClass*, const CellStruct&)
+EventClass::EventClass(int houseIndex, int animIndex, int animHouseIndex, Point2D const & location)
+{
+	// Always an Animation event. The last argument is copied as two words
+	// (eight bytes), so it is a Point2D here rather than YRpp's CellStruct.
+	if (Begin(*this, houseIndex, EventType::Animation)) {
+		Animation.AnimID = animIndex;
+		Animation.HouseID = animHouseIndex;
+		Animation.Location = location;
+	}
+}
+
+// gamemd 0x4C6860 EventClass::EventClass(int, TargetClass, Mission, TargetClass, TargetClass, TargetClass)
+EventClass::EventClass(int houseIndex, TargetClass const & whom, unsigned char mission, TargetClass const & target,
+	TargetClass const & destination, TargetClass const & follow)
+{
+	// No log line for this one.
+	if (Begin(*this, houseIndex, EventType::MegaMission)) {
+		MegaMission.IsPlanningEvent = false;
+		MegaMission.Whom = Copy(whom);
+		MegaMission.Mission = mission;
+		// The byte between Mission and Target (+0x0D) is not written.
+		MegaMission.Target = Copy(target);
+		MegaMission.Destination = Copy(destination);
+		MegaMission.Follow = Copy(follow);
+	}
+}
+
+// gamemd 0x4C68E0 EventClass::EventClass(int, TargetClass, Mission, TargetClass, TargetClass, SpeedType, int)
+EventClass::EventClass(int houseIndex, TargetClass const & whom, unsigned char mission, TargetClass const & target,
+	TargetClass const & destination, int speed, int maxSpeed)
+{
+	if (Begin(*this, houseIndex, EventType::MegaMissionF)) {
+		MegaMissionF.Whom = Copy(whom);
+		MegaMissionF.Mission = mission;
+		MegaMissionF.Target = Copy(target);
+		MegaMissionF.MaxSpeed = maxSpeed;
+		MegaMissionF.Destination = Copy(destination);
+		MegaMissionF.Speed = speed;
+	}
+}
+
+// gamemd 0x4C6970 EventClass::EventClass(int, EventType, int, int, BOOL)
+EventClass::EventClass(int houseIndex, EventType type, int rttiType, int heapID, int isNaval)
+{
+	if (Begin(*this, houseIndex, type)) {
+		Produce.RTTIType = rttiType;
+		Produce.HeapID = heapID;
+		Produce.IsNaval = isNaval;
+	}
+}
+
+// gamemd 0x4C69E0 EventClass::EventClass(int, EventType, int, const int&)
+EventClass::EventClass(int houseIndex, EventType type, AbstractType rttiType, CellStruct const & cell)
+{
+	// YRpp's "Unknown_LongLong": a Place layout whose heap id is -1 (four
+	// 0xFF bytes) and whose naval flag is 0, the cell copied as two words.
+	if (Begin(*this, houseIndex, type)) {
+		Place.RTTIType = static_cast<int>(rttiType);
+		Place.HeapID = -1;
+		Place.IsNaval = 0;
+		Place.Location = cell;
+	}
+}
+
+// gamemd 0x4C6A60 EventClass::EventClass(int, EventType, int, int, int&)
+EventClass::EventClass(int houseIndex, EventType type, AbstractType rttiType, int heapID, CellStruct const & cell)
+{
+	// YRpp's "Unknown_Tuple": a Place layout with the naval flag 0.
+	if (Begin(*this, houseIndex, type)) {
+		Place.HeapID = heapID;
+		Place.RTTIType = static_cast<int>(rttiType);
+		Place.IsNaval = 0;
+		Place.Location = cell;
+	}
+}
+
+// gamemd 0x4C6AE0 EventClass::EventClass(int, EventType, AbstractType, int, int, const CellStruct&)
+EventClass::EventClass(int houseIndex, EventType type, AbstractType rttiType, int heapID, int isNaval, CellStruct const & cell)
+{
+	if (Begin(*this, houseIndex, type)) {
+		Place.HeapID = heapID;
+		Place.RTTIType = static_cast<int>(rttiType);
+		Place.IsNaval = isNaval;
+		Place.Location = cell;
+	}
+}
+
+// gamemd 0x4C6B60 EventClass::EventClass(int, EventType, int, const CellStruct&)
+EventClass::EventClass(int houseIndex, EventType type, int id, CellStruct const & cell)
+{
+	if (Begin(*this, houseIndex, type)) {
+		SpecialPlace.ID = id;
+		SpecialPlace.Location = cell;
+	}
+}
+
+// gamemd 0x4C6BE0 EventClass::EventClass(int, EventType, AbstractType, int)
+EventClass::EventClass(int houseIndex, EventType type, AbstractType rttiType, int id)
+{
+	// Two words, the Produce layout without its naval flag.
+	if (Begin(*this, houseIndex, type)) {
+		Produce.RTTIType = static_cast<int>(rttiType);
+		Produce.HeapID = id;
+	}
+}

@@ -1,9 +1,19 @@
-// VERIFIES 0x4A94F0 (DisplayClass::FoundationBoundsSize). Expected values
-// worked out by hand: the extent of the listed offsets plus one in each
-// direction, at least 1 x 1 for an empty list, 0 x 0 for none.
+// VERIFIES 0x4A94F0 (DisplayClass::FoundationBoundsSize), VERIFIES 0x4A95A0
+// (MarkFoundation) and VERIFIES 0x4A8EB0 (PassesProximityCheck). Expected
+// values worked out by hand: the extent of the listed offsets plus one in
+// each direction, at least 1 x 1 for an empty list, 0 x 0 for none; the
+// marked cells; the proximity rule's reach of Adjacent + 1 around the
+// footprint.
 #include "display/displayclass.h"
 
+#include "animtype/animtypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "object/objectclass.h"
+
 #include <cstdio>
+#include <vector>
 
 namespace {
 
@@ -18,6 +28,18 @@ void Check(char const * what, bool ok)
 }
 
 CellStruct const End{0x7FFF, 0x7FFF};
+
+// A building with an owner and a type.
+class Building : public ObjectClass
+{
+public:
+	Building(HouseClass * owner, BuildingTypeClass * type) : Owner(owner), Type(type) {}
+	AbstractType WhatAmI() const override { return AbstractType::Building; }
+	HouseClass * GetOwningHouse() const override { return Owner; }
+	ObjectTypeClass * GetType() const override { return Type; }
+	HouseClass * Owner;
+	BuildingTypeClass * Type;
+};
 
 } // namespace
 
@@ -47,6 +69,114 @@ int main()
 
 	DisplayClass::FoundationBoundsSize(&size, nullptr);
 	Check("no list: 0 x 0", size == CellStruct{0, 0});
+
+	// MarkFoundation: a 10-wide map, the foundation of the building being
+	// placed centred on (8, 8).
+	{
+		std::vector<CellClass *> cells(0x40000, nullptr);
+		std::vector<CellClass> storage(4);
+		MapClass::Instance.CellItems = cells.data();
+		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		MapClass::Instance.MapRect = RectangleStruct{0, 0, 10, 10};
+		CellStruct const places[] = {{8, 8}, {9, 8}, {8, 9}, {2, 2}};
+		for (int i = 0; i < 4; ++i) {
+			storage[i].MapCoords = places[i];
+			cells[places[i].Y * 0x200 + places[i].X] = &storage[i];
+		}
+		DisplayClass display;
+		CellStruct offsets[] = {{0, 0}, {1, 0}, {0, 1}, {-6, -6}, End};
+		display.CurrentFoundation_Data = offsets;
+		CellStruct const center{8, 8};
+		unsigned const flag = static_cast<unsigned>(AltCellFlag::ContainsBuilding);
+		display.MarkFoundation(&center, true);
+		Check("marked the three legal cells", (storage[0].AltFlags & flag) != 0 && (storage[1].AltFlags & flag) != 0
+			&& (storage[2].AltFlags & flag) != 0);
+		Check("(2, 2) is off the diamond and skipped", storage[3].AltFlags == 0);
+		storage[3].AltFlags = flag;
+		display.MarkFoundation(&center, false);
+		Check("unmarked the three", storage[0].AltFlags == 0 && storage[1].AltFlags == 0 && storage[2].AltFlags == 0
+			&& storage[3].AltFlags == flag);
+		storage[0].AltFlags = flag;
+		CellStruct const none{0, 0};
+		display.MarkFoundation(&none, false);
+		Check("the zero cell marks nothing", storage[0].AltFlags == flag);
+
+		// PassesProximityCheck (GetBuilding finds nothing outside a game)
+		Game::IsActive = true;
+		HouseClass player;
+		player.ArrayIndex = 0;
+		HouseClass enemy;
+		enemy.ArrayIndex = 1;
+		HouseClass ally;
+		ally.ArrayIndex = 2;
+		ally.Allies = 1u << 0;
+		HouseClass * houses[3] = {&player, &enemy, &ally};
+		HouseClass::ArrayItems = houses;
+		HouseClass::ArrayCount = 3;
+		HouseClass::CurrentPlayer = &player;
+		Unsorted::ArmageddonMode = false;
+		Unsorted::BuildOffAlly = false;
+		BuildingTypeClass placing;
+		placing.Shape = Foundation::_1x1;
+		placing.Adjacent = 1;
+		BuildingTypeClass normal;
+		normal.BaseNormal = true;
+		BuildingTypeClass allyNormal;
+		allyNormal.EligibileForAllyBuilding = true;
+		CellStruct foundation[] = {{0, 0}, End};
+		Building neighbour(&player, &normal);
+		CellClass far;
+		far.MapCoords = CellStruct{11, 8};
+		cells[8 * 0x200 + 11] = &far;
+		CellClass near;
+		near.MapCoords = CellStruct{10, 8};
+		cells[8 * 0x200 + 10] = &near;
+
+		Check("nothing near: fails", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		near.FirstObject = &neighbour;
+		Check("own BaseNormal building within reach: passes", display.PassesProximityCheck(&placing, 0, foundation, &center));
+		near.FirstObject = nullptr;
+		far.FirstObject = &neighbour;
+		Check("three cells away is out of reach", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		placing.Adjacent = 2;
+		Check("Adjacent 2 reaches three cells", display.PassesProximityCheck(&placing, 0, foundation, &center));
+		placing.Adjacent = 1;
+		far.FirstObject = nullptr;
+		storage[0].FirstObject = &neighbour;
+		Check("a building under the footprint does not count", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		storage[0].FirstObject = nullptr;
+		Building enemyBuilding(&enemy, &normal);
+		near.FirstObject = &enemyBuilding;
+		Check("another house's building does not count", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		Building allyBuilding(&ally, &allyNormal);
+		near.FirstObject = &allyBuilding;
+		Check("an ally's without the option: fails", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		Unsorted::BuildOffAlly = true;
+		Check("an ally's EligibileForAllyBuilding with the option: passes", display.PassesProximityCheck(&placing, 0, foundation, &center));
+		allyBuilding.Type = &normal;
+		Check("an ally's BaseNormal only: fails", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		Building enemyAlly(&enemy, &allyNormal);
+		near.FirstObject = &enemyAlly;
+		Check("a non-ally's EligibileForAllyBuilding: fails", !display.PassesProximityCheck(&placing, 0, foundation, &center));
+		Unsorted::BuildOffAlly = false;
+		Check("another house than the player's always passes", display.PassesProximityCheck(&placing, 1, foundation, &center));
+		Unsorted::ArmageddonMode = true;
+		Check("armageddon passes", display.PassesProximityCheck(&placing, 0, foundation, &center));
+		Unsorted::ArmageddonMode = false;
+		Check("no foundation passes", display.PassesProximityCheck(&placing, 0, nullptr, &center));
+		Check("the zero cell passes", display.PassesProximityCheck(&placing, 0, foundation, &none));
+		Check("no type passes", display.PassesProximityCheck(nullptr, 0, foundation, &center));
+		AnimTypeClass anim;
+		Check("a type that is not a building type passes", display.PassesProximityCheck(&anim, 0, foundation, &center));
+
+		near.FirstObject = nullptr;
+		Game::IsActive = false;
+		HouseClass::CurrentPlayer = nullptr;
+		HouseClass::ArrayItems = nullptr;
+		HouseClass::ArrayCount = 0;
+		MapClass::Instance.CellItems = nullptr;
+		MapClass::Instance.CellCapacity = 0;
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

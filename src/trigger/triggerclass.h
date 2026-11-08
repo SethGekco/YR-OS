@@ -1,18 +1,25 @@
 #pragma once
 
+#include "abstract/abstractclass.h"
 #include "runtime/timer.h"
 
 class HouseClass;
 class TriggerTypeClass;
 
-// A live map trigger. Names from YRpp's TriggerClass.h; only the fields the
-// converted methods touch are declared. Converted from gamemd 0x726400 /
-// 0x726910. Destroy (0x726720) waits for the DynamicVectorClass growth.
-// MERGE: the AbstractClass base (0x24 bytes) belongs to the
-// 0x401000-0x5fffff conversion.
-class TriggerClass
+// A live map trigger: an AbstractClass (0x24 bytes) followed by its type,
+// the next trigger of the same tag, the owning house and its timer. Names
+// from YRpp's TriggerClass.h; only the fields the converted methods touch
+// are declared. Converted from gamemd 0x726400 / 0x726910 / 0x726250 /
+// 0x726290 / 0x7262D0 / 0x726310 / 0x726350 / 0x7263A0 / 0x7263D0 /
+// 0x726720. The constructor (0x725FA0) and destructor are not converted
+// yet; the default constructor here is the loading path.
+class TriggerClass : public AbstractClass
 {
 public:
+	// Vtable-only in the executable (slot 11 of the AbstractClass vtable);
+	// written from the vtable's evidence: AbstractType::Trigger is 38.
+	AbstractType WhatAmI() const override { return static_cast<AbstractType>(38); }
+
 	// (?) The trigger's owning house; used by actions whose house argument is
 	// 8997 ("the trigger's house"). Named by behavior.
 	HouseClass * GetHouse() const;
@@ -22,10 +29,31 @@ public:
 	// on top of half the value) and clears those events' occurred bits.
 	void ResetTimers();
 
-	TriggerTypeClass * Type;     // +0x24
-	TriggerClass * NextTrigger;  // +0x28
-	HouseClass * House;          // +0x2C
-	bool Destroyed;              // +0x30
-	CDTimerClass Timer;          // +0x34
-	unsigned OccuredEvents;      // +0x40 one bit per event, in chain order
+	// Whether this trigger's type, or any later trigger's in the chain, has
+	// the event or action.
+	bool HasCrossesHorizontalLineEvent() const;
+	bool HasCrossesVerticalLineEvent() const;
+	bool HasZoneEntryByEvent() const;
+	bool HasAllowWinAction() const;
+
+	// Whether this trigger's type or the next one's (one link only, not the
+	// whole chain: quirk kept) has a GlobalSet/GlobalCleared event on
+	// `variable`.
+	bool HasGlobalSetOrClearedEvent(int variable) const;
+
+	// Resets the timers of every trigger down the chain whose type watches
+	// global (local) variable `variable`.
+	void NotifyGlobalChanged(int variable);
+	void NotifyLocalChanged(int variable);
+
+	// Marks the trigger destroyed and queues it in DestroyedObjects (when
+	// the vector takes it).
+	void Destroy();
+
+	TriggerTypeClass * Type = nullptr;     // +0x24
+	TriggerClass * NextTrigger = nullptr;  // +0x28
+	HouseClass * House = nullptr;          // +0x2C
+	bool Destroyed = false;                // +0x30
+	CDTimerClass Timer;                    // +0x34
+	unsigned OccuredEvents = 0;            // +0x40 one bit per event, in chain order
 };

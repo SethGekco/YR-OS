@@ -116,3 +116,16 @@ int FactoryClass::CountTotal(TechnoTypeClass const * type) const
 	}
 	return total;
 }
+
+// gamemd 0x4CA180 FactoryClass::GetCostPerStep() const
+int FactoryClass::GetCostPerStep() const
+{
+	if (Object == nullptr) {
+		return 0;
+	}
+	int const stepsLeft = StepCount - Production.Value;
+	if (stepsLeft != 0) {
+		return Balance / stepsLeft;
+	}
+	return Balance;
+}

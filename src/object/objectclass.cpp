@@ -1,5 +1,6 @@
 #include "object/objectclass.h"
 
+#include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "types/objecttypeclass.h"
@@ -65,4 +66,49 @@ HealthState ObjectClass::GetHealthStatus() const
 		return HealthState::Yellow;
 	}
 	return HealthState::Green;
+}
+
+// gamemd 0x5F65A0 ObjectClass::GetCoords(CoordStruct *) const
+CoordStruct * ObjectClass::GetCoords(CoordStruct * result) const
+{
+	result->X = Location.X;
+	result->Y = Location.Y;
+	result->Z = Location.Z;
+	return result;
+}
+
+// gamemd 0x41BE00 ObjectClass::GetRenderCoords(CoordStruct *) const
+// (the ObjectClass slot; the class is converted here although the function
+// lies in the lower range)
+CoordStruct * ObjectClass::GetRenderCoords(CoordStruct * result) const
+{
+	CoordStruct coords;
+	*result = *GetCoords(&coords);
+	return result;
+}
+
+// gamemd 0x5F6BD0 ObjectClass::GetYSort() const
+int ObjectClass::GetYSort() const
+{
+	// Two calls, the first one's Y plus the second one's X.
+	CoordStruct first;
+	CoordStruct second;
+	int const y = GetRenderCoords(&first)->Y;
+	return y + GetRenderCoords(&second)->X;
+}
+
+// ObjectClass::GetCell() const at 0x5F6960: no pseudocode (Ghidra made no
+// function there); written from the disassembly.
+CellClass * ObjectClass::GetCell() const
+{
+	// The original calls MapClass::GetTargetCell on Location twice and
+	// keeps the second answer; the calls have the same effect.
+	return MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y});
+}
+
+// gamemd 0x5F5F00 ObjectClass::GetCellLevel() const
+int ObjectClass::GetCellLevel() const
+{
+	CellClass const * cell = GetCell();
+	return (OnBridge ? 4 : 0) + static_cast<int>(cell->Level);
 }

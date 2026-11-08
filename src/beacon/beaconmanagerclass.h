@@ -6,11 +6,19 @@ class BeaconClass;
 
 // The map beacons players place, three per house (YRpp
 // BeaconManagerClass.h). One instance, at 0x89C3B0. Only the two
-// bookkeeping functions are converted (MERGE: LoadArt, Draw, PlaceBeacon,
-// DeleteBeacon, DrawRadar).
+// bookkeeping functions, the constructor and the destructor are converted
+// (MERGE: LoadArt, Draw, PlaceBeacon, DeleteBeacon, DrawRadar).
 class BeaconManagerClass
 {
 public:
+	// No beacons, no count, no radar animation period. The original leaves
+	// the other size fields as the memory held them (zero for the static
+	// instance); the default member initializers zero them here.
+	BeaconManagerClass();
+
+	// Frees the beacons like Reset.
+	~BeaconManagerClass();
+
 	// Frees every beacon (raw, as the original: no BeaconClass destructor
 	// runs) once any was allocated.
 	void Reset();

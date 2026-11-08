@@ -8,9 +8,10 @@ class TActionClass;
 // A map trigger's definition: an AbstractTypeClass followed by its events
 // and actions. Names from YRpp's TriggerTypeClass.h; only the fields the
 // converted methods read are declared. Converted from gamemd 0x726F50 /
-// 0x726F80 / 0x726FB0 / 0x726FE0 / 0x727010 / 0x727050 / 0x727120. The INI
-// constructor is not converted yet (MERGE); the default constructor is the
-// loading path (see AbstractTypeClass()).
+// 0x726F80 / 0x726FB0 / 0x726FE0 / 0x727010 / 0x727050 / 0x727120 /
+// 0x7271E0 / 0x7279E0 / 0x727A40. The INI constructor is not converted yet
+// (MERGE); the default constructor is the loading path (see
+// AbstractTypeClass()).
 class TriggerTypeClass : public AbstractTypeClass
 {
 public:
@@ -38,7 +39,19 @@ public:
 	// Whether one of the actions is AllowWin (TriggerAction 0xF).
 	bool HasAllowWinAction() const;
 
-	bool MustTransfer = false;            // +0xA0 a hijacked vehicle keeps the tag
-	TEventClass * FirstEvent = nullptr;   // +0xAC
-	TActionClass * FirstAction = nullptr; // +0xB0
+	// The attach-type bits of every event (TEventClass::GetAttachType) or-ed
+	// with the flags of every action (TActionClass::GetFlags), and those of
+	// the next trigger type in the chain.
+	unsigned GetFlags() const;
+
+	// Unlinks `action` (`event`) from the chain and deletes it; false when
+	// absent. Null is absent here (the original reads through it when the
+	// chain head is null as well).
+	bool RemoveAction(TActionClass * action);
+	bool RemoveEvent(TEventClass * event);
+
+	bool MustTransfer = false;                 // +0xA0 a hijacked vehicle keeps the tag
+	TriggerTypeClass * NextTrigger = nullptr;  // +0xA8 the next type in a tag type's chain
+	TEventClass * FirstEvent = nullptr;        // +0xAC
+	TActionClass * FirstAction = nullptr;      // +0xB0
 };

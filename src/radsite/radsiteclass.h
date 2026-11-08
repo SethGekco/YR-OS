@@ -14,6 +14,7 @@ public:
 
 	// Spread in cells and, derived, in leptons (cell centre of the far side).
 	void SetSpread(int spread);
+	int GetSpread() const;
 
 	// The level, and the duration it implies: level * Rules
 	// RadDurationMultiple frames, with the whole time still left.

@@ -4,6 +4,7 @@
 #include "techno/veterancystruct.h"
 
 class AbstractClass;
+class CaptureManagerClass;
 class HouseClass;
 class PlanningTokenClass;
 class TechnoTypeClass;
@@ -46,9 +47,9 @@ static_assert(sizeof(RecoilData) == 0x20);
 // (sizeof 0x520 there; PlanningToken is the third field from the end).
 // MERGE: the base classes (RadioClass, MissionClass, ObjectClass,
 // AbstractClass) belong to the 0x401000-0x5fffff conversion; only the fields
-// the converted methods touch are declared, and only the two virtuals they
-// call. The real vtable has 300-odd slots; GetTechnoType is slot 33 (+0x84),
-// GetWeapon slot 254 (+0x3F8).
+// the converted methods touch are declared, and only the virtuals they
+// call, by their vtable offset. The real vtable has 300-odd slots;
+// GetTechnoType is slot 33 (+0x84), GetWeapon slot 254 (+0x3F8).
 class TechnoClass
 {
 public:
@@ -84,6 +85,11 @@ public:
 	// computer's when the owner is under their control, else the owner's.
 	int GetControllingHouse() const;
 
+	// The house that made this object: while mind-controlled, what the
+	// controller's capture manager recorded; else the house it was owned
+	// by before a house-level mind control; else the owner.
+	HouseClass * GetOriginalOwner() const;
+
 	// Mind-controlled by an object, or marked as controlled by one.
 	bool IsMindControlled() const;
 
@@ -103,6 +109,13 @@ public:
 	// The same for the airstrike (laser target) tint, stages 1..9.
 	int GetAirstrikeTintIntensity(int intensity) const;
 
+	// Both tints: the airstrike curve applied to the invulnerability one.
+	int GetEffectTintIntensity(int intensity) const;
+
+	// DisguiseAs (0x70E280) waits for vtable slot +0x49C (YRpp
+	// RadarTrackingFlash; 0x70CCF0 has no pseudocode and calls
+	// RadarClass::RefreshCrd), see docs/PLAN.md.
+
 	// Whether something drains this object (YRpp lists this as
 	// BuildingClass::IsBeingDrained; it reads only this field).
 	bool IsBeingDrained() const;
@@ -110,6 +123,15 @@ public:
 	// Whether the object is switched off (YRpp lists this as
 	// UnitClass::IsDeactivated; it reads only this field).
 	bool IsDeactivated() const;
+
+	// Forgets `techno` in the two sidebar tab object slots; null forgets
+	// both. A member function called on a null `this` in the executable,
+	// so a static here.
+	static void ClearSidebarTabObject(TechnoClass * techno);
+
+	// (?) The two objects the sidebar's tabs follow, globals at 0xB0FE5C and
+	// 0xB0FE60; named by behavior after YRpp's ClearSidebarTabObject.
+	static TechnoClass * SidebarTabObjects[2];
 
 	int CurrentWeaponNumber;        // +0x138
 	int CurrentGattlingStage;       // +0x140
@@ -122,9 +144,14 @@ public:
 	int AirstrikeTintStage;         // +0x1C0
 	bool Deactivated;               // +0x1C8
 	TechnoClass * DrainingMe;       // +0x1D0
+	bool Disguised;                 // +0x1D8
+	int DisguiseCreationFrame;      // +0x1DC
 	AbstractClass * ArchiveTarget;  // +0x218
 	HouseClass * Owner;             // +0x21C
+	CaptureManagerClass * CaptureManager;    // +0x2BC
 	TechnoClass * MindControlledBy; // +0x2C0
 	bool MindControlledByAUnit;     // +0x2C4
+	HouseClass * MindControlledByHouse;      // +0x2CC
+	HouseClass * OriginallyOwnedByHouse;     // +0x2E0
 	PlanningTokenClass * PlanningToken;   // +0x514
 };

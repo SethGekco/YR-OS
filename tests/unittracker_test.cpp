@@ -6,6 +6,7 @@
 // VERIFIES 0x7490D0
 // VERIFIES 0x749100
 // VERIFIES 0x749150
+// VERIFIES 0x749040
 // VERIFIES 0x748FD0 (UnitTrackerClass::UnitTrackerClass), 0x749020
 // (IncrementUnitCount), 0x749060 (PopulateUnitCount), 0x7490A0
 // (GetUnitCount), 0x7490C0 (GetArray), 0x7490D0 (ClearUnitCount), 0x749100
@@ -81,6 +82,17 @@ int main()
 
 	tracker.ClearUnitCount();
 	Check("clear within the count", AllZero(tracker, 10) && tracker.UnitTotals[20] == 5);
+
+	// DecrementUnitCount: within the count only, negative refused.
+	tracker.UnitTotals[2] = 3;
+	tracker.DecrementUnitCount(2);
+	tracker.DecrementUnitCount(2);
+	tracker.DecrementUnitCount(10);  // not below the count of 10
+	tracker.DecrementUnitCount(-1);
+	Check("decrement", tracker.UnitTotals[2] == 1 && tracker.UnitTotals[10] == 0);
+	tracker.DecrementUnitCount(2);
+	tracker.DecrementUnitCount(2);
+	Check("decrement below zero", tracker.UnitTotals[2] == -1);
 
 	if (failures == 0) {
 		std::printf("ok\n");

@@ -1,0 +1,49 @@
+#include "runtime/cachestraw.h"
+
+#include <cstring>
+
+// Inlined into INIClass::Load (0x525A60): Buffer(size), Index and Length 0.
+CacheStraw::CacheStraw(int size)
+	: Block(nullptr, size)
+{
+}
+
+// gamemd 0x52AE70 CacheStraw::~CacheStraw() (?)
+// Frees the block (Buffer's destructor), then unchains (Straw's); the
+// members and the base do both here.
+CacheStraw::~CacheStraw()
+{
+}
+
+// CacheStraw::Get(void *, int) (?) at 0x4A2780: no pseudocode (Ghidra made
+// no function there); written from the disassembly.
+int CacheStraw::Get(void * buffer, int length)
+{
+	int total = 0;
+	if (Block.Block == nullptr || buffer == nullptr || length <= 0) {
+		return 0;
+	}
+	char * out = static_cast<char *>(buffer);
+	for (;;) {
+		if (Length > 0) {
+			int const count = Length < length ? Length : length;
+			std::memcpy(out, static_cast<char const *>(Block.Block) + Index, static_cast<std::size_t>(count));
+			Index += count;
+			total += count;
+			Length -= count;
+			length -= count;
+			out += count;
+		}
+		if (length == 0) {
+			break;
+		}
+		// Refill from the source (Straw::Get forwards to ChainTo); an empty
+		// answer ends the read short.
+		Length = Straw::Get(Block.Block, Block.Size);
+		Index = 0;
+		if (Length == 0 || length <= 0) {
+			break;
+		}
+	}
+	return total;
+}

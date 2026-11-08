@@ -4,12 +4,14 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class INIClass;
+
 // The base of every *TypeClass read from the INIs (YRpp AbstractTypeClass.h),
 // 0x98 bytes in the executable: an AbstractClass (0x24) followed by the
-// section name, the UI name and the display name. The LoadFromINI/SaveToINI
-// virtuals are later conversions (MERGE: AbstractTypeClass vtable). WhatAmI
-// stays pure: the executable's vtable at 0x7E2000 holds the pure-call stub
-// in that slot.
+// section name, the UI name and the display name. The vtable at 0x7E2000
+// adds three slots to AbstractClass's: LoadTheaterSpecificArt, LoadFromINI
+// and SaveToINI. WhatAmI stays pure: that vtable holds the pure-call stub
+// in its slot.
 class AbstractTypeClass : public AbstractClass
 {
 public:
@@ -21,6 +23,20 @@ public:
 	// A type named `id` (null: its own address as eight hex digits). Name
 	// starts as a copy of the ID; the type is appended to Array.
 	explicit AbstractTypeClass(char const * id);
+
+	// Slot 24 (+0x60): loads the art a theater changes; nothing for the
+	// base (0x410C20 is a bare `ret 4`, a vtable-only virtual with no
+	// pseudocode, docs/PLAN.md).
+	virtual void LoadTheaterSpecificArt(int /*theater*/) {}
+
+	// Slot 25 (+0x64): reads Name= and UIName= from the type's section;
+	// false when the INI has no such section. The UI name label is resolved
+	// through the string table (an empty label gives the empty string).
+	virtual bool LoadFromINI(INIClass * ini);
+
+	// Slot 26 (+0x68): clears the type's section and writes Name= (and
+	// UIName= when there is a label). Always true.
+	virtual bool SaveToINI(INIClass * ini);
 
 	// Builds a type outside the INI path: the AbstractClass constructor and
 	// zeroed fields, no registration in Array. It has no function of its own

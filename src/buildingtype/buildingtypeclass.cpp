@@ -46,3 +46,14 @@ int BuildingTypeClass::FindIndex(char const * id)
 	}
 	return -1;
 }
+
+// gamemd 0x465AF0 BuildingTypeClass::ClearBuildUp()
+void BuildingTypeClass::ClearBuildUp()
+{
+	// The shape block goes back to operator delete.
+	if (FreeBuildup && Buildup != nullptr) {
+		::operator delete(static_cast<void *>(Buildup));
+		Buildup = nullptr;
+		BuildupLoaded = false;
+	}
+}

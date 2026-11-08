@@ -4,6 +4,8 @@
 #include "runtime/structures.h"
 
 class ObjectClass;
+class TagClass;
+class TubeClass;
 
 // Ground kinds (YRpp LandType), in the order of the executable's name table
 // at 0x81DA28 ("Clear", "Road", ...); None is what a name lookup fails with.
@@ -76,7 +78,11 @@ public:
 
 	CellStruct MapCoords{};                     // +0x24
 	int IsoTileTypeIndex = 0;                   // +0x38
+	TagClass * AttachedTag = nullptr;           // +0x3C
+	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
+	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
+	ObjectClass * Jumpjet = nullptr;            // +0xE0  the jumpjet occupying this cell (a FootClass; typed ObjectClass, MERGE)
 	ObjectClass * FirstObject = nullptr;        // +0xE4  head of the objects standing here (ObjectClass::NextObject links them)
 	ObjectClass * AltObject = nullptr;          // +0xE8  the same for the objects on the bridge over this cell
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
@@ -107,6 +113,28 @@ public:
 	// The cell next to this one in a direction (MapClass::InvalidCell off
 	// the map). A direction of 8 or more gives the cell itself.
 	CellClass * GetNeighbourCell(FacingType facing) const;
+
+	// The techno standing here (on the bridge with `alt`) nearest to a
+	// sub-cell point, measured between the low byte of each coordinate and
+	// seven times the point's; `exclude` is skipped. Null when none. The
+	// result is a TechnoClass (MERGE: typed ObjectClass).
+	ObjectClass * FindTechnoNearestTo(Point2D const & point, bool alt, ObjectClass const * exclude) const;
+
+	// The tunnel tube this cell is an end of, or null.
+	TubeClass * GetTunnel() const;
+
+	// Whether the objects of house `houseIndex` on this cell are drawn
+	// cloaked for the player at this computer: the cell is under that
+	// house's cloak and it is the player's own house or the player has no
+	// sensor here. Never outside a game (no current player).
+	bool DrawObjectsCloaked(int houseIndex) const;
+
+	// Whether a wall overlay of index `overlayIndex` placed next to this
+	// cell joins up with what stands here: the same overlay, or a gate or
+	// wall tower building facing the right way (`facing`: 0 north, 2 east,
+	// 4 south, 6 west). With -1, whether this cell holds one of the three
+	// wall overlays the executable knows by index.
+	bool ConnectsToOverlay(int overlayIndex, int facing) const;
 
 	// Whether the given house has a sensor covering this cell (?).
 	bool IsSensedByHouse(int houseIndex) const;
@@ -150,4 +178,7 @@ public:
 	bool Tile_Is_ClearToSandLAT() const;
 	bool Tile_Is_Green() const;
 	bool Tile_Is_DestroyableCliff() const;
+	bool Tile_Is_DirtRoad() const;
+	bool Tile_Is_PavedRoadSlope() const;
+	bool Tile_Is_NotWater() const;
 };

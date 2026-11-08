@@ -7,6 +7,8 @@
 // VERIFIES 0x5566D0 (LinkClass::AddHead)
 // VERIFIES 0x556700 (LinkClass::AddTail)
 // VERIFIES 0x556730 (LinkClass::Remove)
+// VERIFIES 0x556600 (LinkClass::operator=)
+// VERIFIES 0x556620 (LinkClass::GetNext) and VERIFIES 0x556630 (LinkClass::GetPrev)
 // Expected link states worked out by hand from the pseudocode and the
 // disassembly of the two walks.
 #include "runtime/linkclass.h"
@@ -112,6 +114,25 @@ int main()
 	Check("cyclic tail", a.TailOfList() == &a);
 	a.Zap();
 	b.Zap();
+
+	// operator=: leaves its own list and links after the other node.
+	{
+		LinkClass p;
+		LinkClass q;
+		LinkClass r;
+		LinkClass s;
+		q.Add(p);  // p q
+		s.Add(r);  // r s
+		r = p;     // p r q; s alone
+		Check("assign links after", p.Next == &r && r.Next == &q && q.Prev == &r && r.Prev == &p);
+		Check("assign leaves the old list", s.Next == nullptr && s.Prev == nullptr);
+		r = r;
+		Check("self assignment changes nothing", p.Next == &r && r.Next == &q);
+		Check("getters", p.GetNext() == &r && r.GetPrev() == &p && q.GetNext() == nullptr && p.GetPrev() == nullptr);
+		p.Zap();
+		q.Zap();
+		r.Zap();
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

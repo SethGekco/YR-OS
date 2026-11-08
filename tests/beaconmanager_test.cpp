@@ -1,5 +1,6 @@
-// VERIFIES 0x430980 (BeaconManagerClass::Reset) and VERIFIES 0x430F30
-// (BeaconManagerClass::CanPlaceBeacon). Expected states worked out by hand
+// VERIFIES 0x430980 (BeaconManagerClass::Reset), VERIFIES 0x430F30
+// (BeaconManagerClass::CanPlaceBeacon), VERIFIES 0x430910 (the constructor)
+// and VERIFIES 0x430930 (the destructor). Expected states worked out by hand
 // from the pseudocode. Beacons are raw blocks here, as the original frees
 // them raw.
 #include "beacon/beaconmanagerclass.h"
@@ -52,6 +53,30 @@ int main()
 	manager.AllocatedCount = 1;
 	manager.Reset();
 	Check("counted: freed", manager.Beacons[5][1] == nullptr && manager.AllocatedCount == 0);
+
+	// Constructor and destructor
+	{
+		alignas(BeaconManagerClass) unsigned char storage[sizeof(BeaconManagerClass)];
+		for (unsigned char & byte : storage) {
+			byte = 0xAA;
+		}
+		BeaconManagerClass * manager = new (storage) BeaconManagerClass;
+		bool clear = manager->AllocatedCount == 0 && manager->RadarBeaconAnimPeriod == 0;
+		for (int house = 0; house < 8; ++house) {
+			for (int slot = 0; slot < 3; ++slot) {
+				clear = clear && manager->Beacons[house][slot] == nullptr;
+			}
+		}
+		Check("constructor: no beacons, count and radar period 0", clear);
+		// The original leaves the size fields as the memory held them; here
+		// the default member initializers zero them.
+		manager->Beacons[2][1] = Block();
+		manager->Beacons[7][2] = Block();
+		manager->AllocatedCount = 2;
+		manager->~BeaconManagerClass();
+		Check("destructor frees the beacons", manager->AllocatedCount == 0 && manager->Beacons[2][1] == nullptr
+			&& manager->Beacons[7][2] == nullptr);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

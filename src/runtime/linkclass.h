@@ -16,10 +16,15 @@ public:
 	// Leaves the list (Remove with the result dropped).
 	virtual ~LinkClass();
 
-	// Slots 1 and 2 (0x556620, 0x556630) have no pseudocode: vtable-only
-	// getters (docs/PLAN.md).
+	// Slots 1 and 2; the seeded Ghidra pass gave them pseudocode.
+	// gamemd 0x556620 LinkClass::GetNext()
 	virtual LinkClass * GetNext() const { return Next; }
+	// gamemd 0x556630 LinkClass::GetPrev()
 	virtual LinkClass * GetPrev() const { return Prev; }
+
+	// Leaves its list (Remove) and links itself after `other` (Add), both
+	// through the vtable; assigning a node to itself does nothing.
+	LinkClass & operator=(LinkClass & other);
 
 	// Leaves its list, then links itself right after `other`; returns the
 	// head of that list.

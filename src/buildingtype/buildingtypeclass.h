@@ -39,8 +39,17 @@ class BuildingTypeClass : public TechnoTypeClass
 public:
 	AbstractType WhatAmI() const override { return AbstractType::BuildingType; }
 
+	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
+	bool BuildupLoaded = false;          // +0xE04
+	int Adjacent = 0;                    // +0xEB4  how far from a base the building may be placed
 	Foundation Shape = Foundation::_1x1; // +0xEF0  YRpp: Foundation
+	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
+	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
+	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
+
+	// Frees the build-up shape when FreeBuildup allows it.
+	void ClearBuildUp();
 
 	// Footprint size in cells. YRpp declares both as short; the executable
 	// returns a word.

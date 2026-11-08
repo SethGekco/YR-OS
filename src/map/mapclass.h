@@ -3,6 +3,8 @@
 #include "cell/cellclass.h"
 #include "runtime/structures.h"
 
+class HouseClass;
+
 // The map: its cells and bounds. Only the fields the converted functions
 // touch are declared (names and original offsets from YRpp MapClass.h).
 //
@@ -59,6 +61,10 @@ public:
 
 	// Whether the position lies inside the map's diamond.
 	bool CoordinatesLegal(CellStruct const & cell) const;
+
+	// The house's threat estimate for the 4x4 block the cell lies in (its
+	// map coordinates; InvalidCell's for a position off the map).
+	unsigned GetThreatPosed(CellStruct const & cell, HouseClass * house) const;
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

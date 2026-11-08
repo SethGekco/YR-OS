@@ -1,9 +1,15 @@
 #include "ini/iniclass.h"
 
+#include "file/filepipe.h"
+#include "file/filestraw.h"
+#include "runtime/cachestraw.h"
 #include "runtime/crc.h"
 #include "runtime/pipe.h"
+#include "runtime/readline.h"
 #include "runtime/wstring.h"
 #include "text/strtrim.h"
+
+#include <utility>
 
 #include <cctype>
 #include <cstdint>
@@ -49,6 +55,38 @@ void FreeComments(INIClass::INIComment *& head)
 bool Empty(char const * text)
 {
 	return text == nullptr || *text == '\0';
+}
+
+// Whether a line read by Load is a section header: after the leading
+// bytes of 0x20 and below, a '[' with a ']' somewhere after it.
+bool IsSectionLine(char const * line)
+{
+	char const * p = line;
+	while (*p != '\0' && static_cast<unsigned char>(*p) <= 0x20) {
+		++p;
+	}
+	return *p == '[' && std::strchr(p, ']') != nullptr;
+}
+
+// Adds a comment node for `line` at the end of the chain `head`..`tail`
+// (operator new, no constructor). Clears `withComments` when memory runs
+// out, as the original does.
+void AppendComment(char const * line, INIClass::INIComment *& head, INIClass::INIComment *& tail, bool & withComments)
+{
+	INIClass::INIComment * node = static_cast<INIClass::INIComment *>(::operator new(sizeof(INIClass::INIComment), std::nothrow));
+	if (node == nullptr) {
+		withComments = false;
+		return;
+	}
+	node->Value = nullptr;
+	node->Next = nullptr;
+	if (tail != nullptr) {
+		tail->Next = node;
+	} else {
+		head = node;
+	}
+	tail = node;
+	node->Value = Duplicate(line);
 }
 
 } // namespace
@@ -1026,4 +1064,278 @@ void INIClass::StripComments(char * line)
 			strtrim(line);
 		}
 	}
+}
+
+// gamemd 0x525A60 INIClass::Load(Straw &, bool)
+bool INIClass::Load(Straw & file, bool withComments)
+{
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+
+	// Loading into an object that already has sections merges through
+	// WriteString and keeps no comments.
+	bool const merging = SectionIndex.Count() > 0;
+	if (merging) {
+		withComments = false;
+	}
+
+	CacheStraw cache(0x1000);
+	cache.Get_From(&file);
+
+	// The 512-byte line buffer: Read_Line keeps 511 characters of a longer
+	// line and discards the rest.
+	char line[512];
+	bool eof = false;
+	INIComment * pending = nullptr;      // comment lines not yet attached
+	INIComment * lastComment = nullptr;  // the chain's tail
+
+	// The lines before the first section header.
+	for (;;) {
+		Read_Line(cache, line, sizeof(line), eof);
+		if (eof) {
+			// No section at all. With comments they become the line
+			// comments and the load counts as done; without, it fails (a
+			// chain left over from a failed allocation is freed first).
+			if (withComments) {
+				LineComments = pending;
+				return true;
+			}
+			FreeComments(pending);
+			return false;
+		}
+		if (IsSectionLine(line)) {
+			break;
+		}
+		if (withComments) {
+			AppendComment(line, pending, lastComment, withComments);
+		}
+	}
+
+	if (merging) {
+		// Every section header names the target of the entries after it;
+		// the lines are not checked for the end of the text before they
+		// are used, so a last line without a newline counts here.
+		char sectionName[512];
+		for (;;) {
+			sectionName[0] = '\0';
+			strtrim(line);
+			if (line[0] == '[') {
+				char * close = std::strchr(line, ']');
+				if (close != nullptr) {
+					*close = '\0';
+				}
+				std::strcpy(sectionName, line + 1);
+			}
+			bool header = false;
+			for (;;) {
+				int const length = Read_Line(cache, line, sizeof(line), eof);
+				if (IsSectionLine(line)) {
+					header = true;
+					break;
+				}
+				char * semicolon = std::strchr(line, ';');
+				if (semicolon != nullptr) {
+					*semicolon = '\0';
+					strtrim(line);
+				}
+				if (length != 0 && line[0] != ';' && line[0] != '=') {
+					char * equals = std::strchr(line, '=');
+					if (equals != nullptr) {
+						*equals = '\0';
+						++equals;
+						strtrim(line);
+						if (std::strlen(line) != 0) {
+							strtrim(equals);
+							if (std::strlen(equals) != 0 && !WriteString(sectionName, line, equals)) {
+								return false;
+							}
+						}
+					}
+				}
+				if (eof) {
+					break;
+				}
+			}
+			if (eof || !header) {
+				break;
+			}
+		}
+		// The line comments the object had are forgotten (not freed) and
+		// replaced with the chain collected here, which is empty.
+		LineComments = pending;
+		return true;
+	}
+
+	// A fresh load: the old line comments go, then section after section.
+	FreeComments(LineComments);
+	for (;;) {
+		// `line` holds a section header.
+		strtrim(line);
+		if (line[0] == '[') {
+			char * close = std::strchr(line, ']');
+			if (close != nullptr) {
+				*close = '\0';
+			}
+		} else {
+			line[0] = '\0';
+			line[1] = '\0';
+		}
+		INISection * section = new (std::nothrow) INISection(nullptr);
+		if (section == nullptr) {
+			FreeComments(pending);
+			Clear(nullptr, nullptr);
+			return false;
+		}
+		section->Name = Duplicate(line + 1);
+		section->Comments = pending;
+		pending = nullptr;
+		lastComment = nullptr;
+
+		// The entries, up to the next header or the end.
+		while (!eof) {
+			int const length = Read_Line(cache, line, sizeof(line), eof);
+			if (eof) {
+				// A last line without a newline is dropped.
+				break;
+			}
+			if (IsSectionLine(line)) {
+				break;
+			}
+			if (withComments) {
+				AppendComment(line, pending, lastComment, withComments);
+			}
+			int preIndent = 0;
+			int postIndent = 0;
+			int commentCursor = 0;
+			char * commentString = nullptr;
+			if (withComments) {
+				commentString = ScanLineCursors(line, preIndent, postIndent, commentCursor);
+				if (commentString != nullptr) {
+					commentString = Duplicate(commentString);
+				}
+			}
+			char * semicolon = std::strchr(line, ';');
+			if (semicolon != nullptr) {
+				*semicolon = '\0';
+				strtrim(line);
+			}
+			if (length == 0 || line[0] == ';' || line[0] == '=') {
+				std::free(commentString);
+				continue;
+			}
+			char * equals = std::strchr(line, '=');
+			if (equals == nullptr) {
+				std::free(commentString);
+				continue;
+			}
+			*equals = '\0';
+			++equals;
+			strtrim(line);
+			if (std::strlen(line) == 0) {
+				std::free(commentString);
+				continue;
+			}
+			strtrim(equals);
+			if (std::strlen(equals) == 0) {
+				std::free(commentString);
+				continue;
+			}
+			// The line is an entry, not a comment: the comment node just
+			// made for it loses its text but stays in the chain (Save skips
+			// nodes without text).
+			if (withComments && lastComment != nullptr && lastComment->Value != nullptr) {
+				std::free(lastComment->Value);
+				lastComment->Value = nullptr;
+			}
+			// The original allocates the entry before copying the strings
+			// (the value first, then the key); out of memory undoes the
+			// whole load.
+			char * valueCopy = Duplicate(equals);
+			char * keyCopy = Duplicate(line);
+			INIEntry * entry = new (std::nothrow) INIEntry(keyCopy, valueCopy, pending, commentString,
+				commentCursor, preIndent, postIndent);
+			if (entry == nullptr) {
+				std::free(valueCopy);
+				std::free(keyCopy);
+				std::free(commentString);
+				FreeComments(pending);
+				delete section;
+				Clear(nullptr, nullptr);
+				return false;
+			}
+			pending = nullptr;
+			lastComment = nullptr;
+			// When the index cannot grow the entry stays in the list but is
+			// never found, as in WriteString.
+			section->EntryIndex.Add_Index(NameId(entry->Key), entry);
+			section->Entries.AddTail(entry);
+		}
+
+		if (!withComments && !IsLinked(section->Entries.FirstLink())) {
+			// A section without entries is dropped unless comments are kept.
+			FreeComments(pending);
+			delete section;
+		} else {
+			SectionIndex.Add_Index(NameId(section->Name), section);
+			Sections.AddTail(section);
+		}
+		if (eof) {
+			break;
+		}
+	}
+	// The comments after the last entry.
+	LineComments = pending;
+	return true;
+}
+
+// gamemd 0x525A10 INIClass::Load(FileClass &, bool)
+bool INIClass::Load(FileClass & file, bool withComments)
+{
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+	FileStraw straw(&file);
+	return Load(straw, withComments);
+}
+
+// gamemd 0x526420 INIClass::Save(FileClass &)
+int INIClass::Save(FileClass & file)
+{
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+	FilePipe pipe(&file);
+	return Save(pipe);
+}
+
+// gamemd 0x528C00 INIClass::ReadString(Wstring &, Wstring &, Wstring &, Wstring &) (?)
+int INIClass::ReadString(Wstring & section, Wstring & key, Wstring & defaultValue, Wstring & result)
+{
+	char const * value = defaultValue.PeekBuffer();
+	char const * keyName = key.PeekBuffer();
+	char const * sectionName = section.PeekBuffer();
+	char buffer[1024];
+	int length = 0;
+	// The buffers are never null (PeekBuffer gives ""); a null one would
+	// hand `result` the uninitialized buffer in the original. Empty here.
+	buffer[0] = '\0';
+	if (sectionName != nullptr && keyName != nullptr) {
+		INISection * found = sectionName == CurrentSectionName ? CurrentSection : FindSection(sectionName);
+		if (found != nullptr) {
+			INIEntry * entry = FindEntry(found, keyName);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+		if (value != nullptr) {
+			// 1,023 characters copied, terminated at 1,022.
+			std::strncpy(buffer, value, 0x3FF);
+			buffer[0x3FE] = '\0';
+			strtrim(buffer);
+			length = static_cast<int>(std::strlen(buffer));
+		}
+	}
+	// The original assigns the text to `result` in place (0x7B48D0, not
+	// converted); a copy swapped in has the same effect.
+	Wstring copy(buffer);
+	std::swap(result.Buffer, copy.Buffer);
+	return length;
 }

@@ -48,6 +48,10 @@ public:
 	// if it is of that type.
 	int CountTotal(TechnoTypeClass const * type) const;
 
+	// What each remaining step costs: the balance over the steps left (the
+	// whole balance when none is left); 0 without an object.
+	int GetCostPerStep() const;
+
 	StageClass Production;                               // +0x24
 	DynamicVectorClass<TechnoTypeClass *> QueuedObjects; // +0x40
 	TechnoClass * Object = nullptr;                      // +0x58

@@ -4,6 +4,23 @@
 
 DynamicVectorClass<AlphaLightingRemapClass *> AlphaLightingRemapClass::Array;
 
+// gamemd 0x4202F0 AlphaLightingRemapClass::AlphaLightingRemapClass(int)
+AlphaLightingRemapClass::AlphaLightingRemapClass(int intensityCount)
+	: IntensityCount(intensityCount)
+	, RefCount(0)
+{
+	int const top = intensityCount - 1;
+	for (int index = 0; index < 0x10000; ++index) {
+		// The product is formed unsigned and divided signed (32258 is
+		// 254 * 127); the values stay far below the sign bit.
+		int level = static_cast<int>((index & 0xFF) * static_cast<unsigned>(index >> 8) * static_cast<unsigned>(top)) / 0x7E02;
+		if (top < level) {
+			level = top;
+		}
+		Table[index >> 8][index & 0xFF] = static_cast<unsigned short>(static_cast<unsigned char>(level)) << 8;
+	}
+}
+
 // gamemd 0x420140 AlphaLightingRemapClass::FindOrAllocate(int)
 AlphaLightingRemapClass * AlphaLightingRemapClass::FindOrAllocate(int intensityCount)
 {

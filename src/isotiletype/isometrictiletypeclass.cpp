@@ -24,3 +24,7 @@ int IsometricTileTypeClass::Medians = -1;
 int IsometricTileTypeClass::DestroyableCliffs = -2;
 int IsometricTileTypeClass::WaterCliffs = -1;
 int IsometricTileTypeClass::WaterCaves = -1;
+int IsometricTileTypeClass::DirtRoadJunction = -1;
+int IsometricTileTypeClass::DirtRoadCurve = -1;
+int IsometricTileTypeClass::DirtRoadStraight = -1;
+int IsometricTileTypeClass::PavedRoadSlopes = -1;

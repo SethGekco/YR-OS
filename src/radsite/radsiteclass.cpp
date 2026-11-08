@@ -34,3 +34,9 @@ int RadSiteClass::GetRadLevel() const
 	// original's 32-bit arithmetic.
 	return (RadTimeLeft * RadLevel) / RadDuration;
 }
+
+// gamemd 0x65B4B0 RadSiteClass::GetSpread()
+int RadSiteClass::GetSpread() const
+{
+	return Spread;
+}

@@ -1,0 +1,59 @@
+#pragma once
+
+#include "ini/iniclass.h"
+#include "runtime/structures.h"
+
+// The game's INI file: an INIClass with readers for the game's own value
+// kinds (YRpp CCINIClass.h). The ledger attributes these functions to
+// INIClass; YRpp puts them here. Only the readers whose tables and
+// callees exist are converted (MERGE: ReadTheme, ReadColorString, the
+// digest fields). Each name lookup is case-insensitive over the
+// executable's own table; the tables are in cciniclass.cpp with their
+// addresses.
+class CCINIClass : public INIClass
+{
+public:
+	// "r,g,b" bytes; a missing key gives the defaults, which are also the
+	// text the parse falls back on.
+	void Read3Bytes(unsigned char * result, char const * section, char const * key, unsigned char const * defaultValue);
+	void ReadColor(ColorStruct * result, char const * section, char const * key, ColorStruct const & defaultValue);
+	void Write3Bytes(char const * section, char const * key, unsigned char const * value);
+	void WriteColor(char const * section, char const * key, ColorStruct const & value);
+
+	// A theater by ID (Theater::FindIndex), the default when the key is
+	// missing or empty.
+	int ReadTheater(char const * section, char const * key, int defaultValue);
+
+	// Pip names (the table at 0x81B958: "green" .. "personpurple" with their
+	// values). The default is the table *index* whose name is the default
+	// text; an unknown name gives 1.
+	int ReadPip(char const * section, char const * key, int defaultIndex);
+	// Pip scale names (0x81B9B0: Ammo, Tiberium, Passengers, Power,
+	// MindControl -> 1..5); missing or empty gives the default, an unknown
+	// name 0.
+	int ReadPipScale(char const * section, char const * key, int defaultValue);
+	// Foundation names (0x81B9D8: "1x1" .. "0x0" -> 0..21); the default is
+	// the table index whose name is the default text; unknown gives 0.
+	int ReadFoundation(char const * section, char const * key, int defaultIndex);
+	// Movement zone names (0x81BA88: Normal .. CrusherAll -> 0..12); the
+	// default indexes the table for the default text; unknown gives -1.
+	int ReadMovementZone(char const * section, char const * key, int defaultValue);
+	// VHPScan: the first comma-separated token of the value against None,
+	// Normal, Strong (0, 1, 2); the default indexes the table (0x81BABC) for
+	// the default text and is the answer for anything else.
+	int ReadVHPScan(char const * section, char const * key, int defaultValue);
+	// Super weapon action names (0x7E4C50: None .. PsychicReveal -> 0..72);
+	// the default indexes the table for the default text; unknown gives 0.
+	int ReadSWAction(char const * section, char const * key, int defaultValue);
+
+	// Reads the value under section/key as a string-table label (the
+	// empty label when the section or key is absent) and copies the
+	// label's text (StringTable::LoadString) into `buffer`, at most
+	// `size` units with the last one forced to NUL; returns the length
+	// copied. The value is cut to 1,023 characters and trimmed first.
+	// Converted from gamemd 0x529160 (cciniclass_stringtable.cpp).
+	int ReadStringtableEntry(char const * section, char const * key, WideChar * buffer, std::size_t size);
+
+	bool Digested = false;          // +0x40  YRpp: a one-bit field
+	unsigned char Digest[20] = {};  // +0x44
+};

@@ -52,3 +52,59 @@ void Matrix3D_MatrixMultiply(Matrix3D * result, Matrix3D const * a, Matrix3D con
 // result = the inverse of a rigid transform: the rotation transposed and
 // the translation turned around by it. Through a temporary as well.
 void Matrix3D_TransposeMatrix(Matrix3D * result, Matrix3D const * source);
+
+// The twelve-value constructor: row by row.
+void Matrix3D_Set(Matrix3D * matrix,
+	float m00, float m01, float m02, float m03,
+	float m10, float m11, float m12, float m13,
+	float m20, float m21, float m22, float m23);
+
+// The column constructor: the three axes and the position.
+void Matrix3D_SetColumns(Matrix3D * matrix, Vector3D<float> const * x, Vector3D<float> const * y,
+	Vector3D<float> const * z, Vector3D<float> const * position);
+
+// Matrix3D(float, float): the identity rotated by `z` about Z, then `x`
+// about X, then back by -z about Z.
+void Matrix3D_MakeZXZ(Matrix3D * matrix, float z, float x);
+
+// Matrix3D(Vector3D<float> *, float): a rotation of `angle` about `axis`
+// (unit length expected), with no translation.
+void Matrix3D_MakeAxisRotation(Matrix3D * matrix, Vector3D<float> const * axis, float angle);
+
+// Scales each column of the rotation part by its own factor.
+void Matrix3D_Scale(Matrix3D * matrix, float x, float y, float z);
+
+// Shears: adds multiples of two columns to the third.
+void Matrix3D_ShearYZ(Matrix3D * matrix, float y, float z);
+void Matrix3D_ShearXY(Matrix3D * matrix, float x, float y);
+void Matrix3D_ShearXZ(Matrix3D * matrix, float x, float z);
+
+// Pre-multiplies by a rotation about a world axis (acts on the rows,
+// translation included).
+void Matrix3D_PreRotateX(Matrix3D * matrix, float angle);
+void Matrix3D_PreRotateY(Matrix3D * matrix, float angle);
+void Matrix3D_PreRotateZ(Matrix3D * matrix, float angle);
+
+// Post-multiplies by a rotation about the matrix's own axis, given as an
+// angle (through the game's sine and cosine tables) or as sine and cosine.
+void Matrix3D_RotateX(Matrix3D * matrix, float angle);
+void Matrix3D_RotateY(Matrix3D * matrix, float angle);
+void Matrix3D_RotateZ(Matrix3D * matrix, float angle);
+void Matrix3D_RotateZ(Matrix3D * matrix, float sine, float cosine);
+
+// The translation, read through MatrixApply of the zero vector.
+float Matrix3D_GetXVal(Matrix3D const * matrix);
+float Matrix3D_GetYVal(Matrix3D const * matrix);
+float Matrix3D_GetZVal(Matrix3D const * matrix);
+
+// The angle of a transformed unit axis (translation included): Y axis in
+// the Y-Z plane, Z axis in the Z-X plane, X axis in the X-Y plane, through
+// the game's atan2.
+double Matrix3D_GetXRotation(Matrix3D const * matrix);
+double Matrix3D_GetYRotation(Matrix3D const * matrix);
+double Matrix3D_GetZRotation(Matrix3D const * matrix);
+
+// LookAt2: the transform at `from` whose Z column points at `to`, rolled by
+// `roll`; the other two columns come from the yaw and pitch of that
+// direction.
+void Matrix3D_LookAt2(Matrix3D * matrix, Vector3D<float> const * from, Vector3D<float> const * to, float roll);

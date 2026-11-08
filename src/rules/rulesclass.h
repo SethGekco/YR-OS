@@ -1,6 +1,27 @@
 #pragma once
 
+#include "runtime/vectorclass.h"
+
 class BuildingTypeClass;
+
+// One of the [Easy]/[Normal]/[Difficult] sections (YRpp DifficultyStruct),
+// 0x50 bytes; read at 0x66D270 in this order.
+struct DifficultyStruct
+{
+	double FirepowerBias;    // +0x00
+	double GroundspeedBias;  // +0x08
+	double AirspeedBias;     // +0x10
+	double ArmorBias;        // +0x18
+	double ROFBias;          // +0x20
+	double CostBias;         // +0x28
+	double BuildTimeBias;    // +0x30
+	double RepairDelay;      // +0x38
+	double BuildDelay;       // +0x40
+	bool BuildSlowdown;      // +0x48
+	bool DestroyWalls;       // +0x49
+	bool ContentScan;        // +0x4A
+};
+static_assert(sizeof(DifficultyStruct) == 0x50);
 
 // The game rules read from rulesmd.ini. Only the fields the converted
 // functions read are declared, each named from YRpp's RulesClass.h and
@@ -12,6 +33,10 @@ class RulesClass
 {
 public:
 	static RulesClass * Instance;  // 0x8871E0
+
+	// [General] self-healing, read at 0x66D530.
+	int SelfHealInfantryAmount = 0;  // +0x34
+	int SelfHealUnitAmount = 0;      // +0x3C
 
 	// [General], read at 0x66D530.
 	double AITriggerSuccessWeightDelta = 0.0;      // +0xC0
@@ -32,6 +57,21 @@ public:
 	int Gravity = 0;               // +0x16B8
 	double ConditionYellow = 0.0;  // +0x1700  health fraction at or below which an object shows yellow
 	double ConditionRed = 0.0;     // +0x1708  the same for red
+
+	// [AI] (?) the per-difficulty delays before the AI turns hostile; YRpp's
+	// name, the offset from HouseClass::AssignHandicap (0x4F6EC0), which
+	// indexes Items by AIDifficulty. A TypeList<int> in the executable.
+	DynamicVectorClass<int> AIHateDelays;  // +0x1158
+
+	// [General] GameSpeedBias, read at 0x66D530.
+	double GameSpeedBias = 1.0;  // +0x1418
+
+	// [Easy], [Normal], [Difficult] in that order (Read_Difficulties,
+	// 0x674500); HouseClass::AssignHandicap indexes them by AIDifficulty.
+	DifficultyStruct Difficulties[3] = {};  // +0x1538
+
+	// [General] WeedCapacity, read at 0x66D530.
+	int WeedCapacity = 0;  // +0x17D0
 
 	// [Radiation], read at 0x66CF70.
 	int RadDurationMultiple = 0;   // +0x1804  frames a radiation site lasts per level

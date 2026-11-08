@@ -9,4 +9,8 @@ namespace Game {
 // halving is exact, so a double carries it.
 double GetFloaterGravity();
 
+// The audio clock: what the installed AudioGetTimeCallback (globals.h)
+// answers, 0 while none is installed.
+unsigned long long AudioGetTime();
+
 } // namespace Game

@@ -42,6 +42,10 @@ public:
 	// Queues `target` as the next target unless it is the current one.
 	void SetTarget(AbstractClass * target);
 
+	// Makes the queued NewTarget the Target and clears it; false when none
+	// was queued.
+	bool UpdateTarget();
+
 	// Nodes not respawning.
 	int CountAliveSpawns() const;
 

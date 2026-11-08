@@ -39,3 +39,43 @@ bool TagClass::IsOnlyInstanceOfType() const
 	}
 	return true;
 }
+
+#include "trigger/destroyedobjects.h"
+
+// gamemd 0x6E55C0 TagClass::AddTrigger(TriggerClass *)
+void TagClass::AddTrigger(TriggerClass * trigger)
+{
+	if (trigger == nullptr) {
+		// The original writes the chain head into a null trigger (a crash).
+		return;
+	}
+	trigger->NextTrigger = FirstTrigger;
+	FirstTrigger = trigger;
+}
+
+// gamemd 0x6E55D0 TagClass::RemoveTrigger(TriggerClass *)
+bool TagClass::RemoveTrigger(TriggerClass * trigger)
+{
+	if (trigger == nullptr) {
+		return false;
+	}
+	if (FirstTrigger == trigger) {
+		FirstTrigger = trigger->NextTrigger;
+		return true;
+	}
+	for (TriggerClass * link = FirstTrigger; link != nullptr; link = link->NextTrigger) {
+		if (link->NextTrigger == trigger) {
+			link->NextTrigger = trigger->NextTrigger;
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x6E5230 TagClass::Destroy()
+void TagClass::Destroy()
+{
+	Destroyed = true;
+	// The inlined DynamicVectorClass::AddItem, as TriggerClass::Destroy.
+	DestroyedObjects.AddItem(this);
+}

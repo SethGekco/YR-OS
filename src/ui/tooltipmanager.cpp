@@ -23,3 +23,27 @@ bool ToolTipManager::IsToolTipShowing() const
 {
 	return CurrentToolTip != nullptr;
 }
+
+// gamemd 0x724510 ToolTipManager::GetTimerDelay()
+int ToolTipManager::GetTimerDelay() const
+{
+	return ToolTipDelay;
+}
+
+// gamemd 0x724550 ToolTipManager::GetLifeTime()
+int ToolTipManager::GetLifeTime() const
+{
+	return ToolTipLifeTime;
+}
+
+// gamemd 0x724560 ToolTipManager::SetLifeTime(int)
+void ToolTipManager::SetLifeTime(int milliseconds)
+{
+	ToolTipLifeTime = milliseconds;
+}
+
+// gamemd 0x724570 ToolTipManager::GetToolTipCount()
+int ToolTipManager::GetToolTipCount() const
+{
+	return ToolTips.Count;
+}

@@ -140,3 +140,13 @@ LinkClass * LinkClass::Remove()
 	}
 	return head;
 }
+
+// gamemd 0x556600 LinkClass::operator=(LinkClass&)
+LinkClass & LinkClass::operator=(LinkClass & other)
+{
+	if (&other != this) {
+		Remove();
+		Add(other);
+	}
+	return *this;
+}

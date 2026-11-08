@@ -1,5 +1,8 @@
 #include "runtime/wstring.h"
 
+#include <cctype>
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace {
@@ -8,6 +11,84 @@ namespace {
 // empty string handed out for a null buffer.
 char const EmptyNarrow[1] = {0};
 WideChar const EmptyWide[1] = {0};
+
+// The C runtime's wide string functions (wcslen 0x7CA405, wcscpy 0x7CA489,
+// wcscat 0x7CA45F, wcscmp 0x7CA5D3, wcschr 0x7CA8C6, wcsncpy 0x7CA422 in
+// ledger/library.tsv) on the game's 16-bit characters; replacements, not
+// game functions.
+std::size_t WideLength(WideChar const * text)
+{
+	std::size_t n = 0;
+	while (text[n] != 0) {
+		++n;
+	}
+	return n;
+}
+
+WideChar * WideCopy(WideChar * dest, WideChar const * source)
+{
+	WideChar * out = dest;
+	while ((*out++ = *source++) != 0) {
+	}
+	return dest;
+}
+
+WideChar * WideConcat(WideChar * dest, WideChar const * source)
+{
+	WideCopy(dest + WideLength(dest), source);
+	return dest;
+}
+
+int WideCompare(WideChar const * a, WideChar const * b)
+{
+	while (*a == *b) {
+		if (*a == 0) {
+			return 0;
+		}
+		++a;
+		++b;
+	}
+	return *a < *b ? -1 : 1;
+}
+
+WideChar const * WideFind(WideChar const * text, WideChar ch)
+{
+	for (;; ++text) {
+		if (*text == ch) {
+			return text;
+		}
+		if (*text == 0) {
+			return nullptr;
+		}
+	}
+}
+
+// wcsncpy: up to `count` characters, zero-padded.
+void WideCopyN(WideChar * dest, WideChar const * source, std::size_t count)
+{
+	std::size_t i = 0;
+	for (; i < count && source[i] != 0; ++i) {
+		dest[i] = source[i];
+	}
+	for (; i < count; ++i) {
+		dest[i] = 0;
+	}
+}
+
+// A fresh copy of a narrow or wide string.
+char * Duplicate(char const * text)
+{
+	char * copy = new char[std::strlen(text) + 1];
+	std::strcpy(copy, text);
+	return copy;
+}
+
+WideChar * Duplicate(WideChar const * text)
+{
+	WideChar * copy = new WideChar[WideLength(text) + 1];
+	WideCopy(copy, text);
+	return copy;
+}
 
 } // namespace
 
@@ -39,6 +120,34 @@ Wstring::Wstring(Wstring const & other)
 	}
 }
 
+// gamemd 0x7B6290 Wstring::FromInteger(int value)
+// YRpp's name. The routine sets Buffer to null before allocating and never
+// frees it (a constructor's shape; as a method on a live string it leaks the
+// old buffer, kept). The text is sprintf(buffer, "%d", value) into a 16-byte
+// stack buffer.
+void Wstring::FromInteger(int value)
+{
+	char text[16];
+	std::snprintf(text, sizeof(text), "%d", value);
+	Buffer = nullptr;
+	Buffer = Duplicate(text);
+}
+
+// gamemd 0x7B6320 Wstring::FromInteger(int value, int leadingZeros)
+// As above, with the format built first: sprintf(format, "%%0%dd", zeros)
+// then sprintf(buffer, format, value), both into 16-byte stack buffers. A
+// width over 15 overruns the original's buffer; here the text is cut to
+// what fits.
+void Wstring::FromInteger(int value, int leadingZeros)
+{
+	char format[16];
+	std::snprintf(format, sizeof(format), "%%0%dd", leadingZeros);
+	char text[16];
+	std::snprintf(text, sizeof(text), format, value);
+	Buffer = nullptr;
+	Buffer = Duplicate(text);
+}
+
 // gamemd 0x7B46F0 Wstring::~Wstring()
 // Not a ledger leaf: its only callee is the runtime's operator delete. Taken
 // along because the class cannot be used without it.
@@ -48,6 +157,45 @@ Wstring::~Wstring()
 		delete[] Buffer;
 	}
 	Buffer = nullptr;
+}
+
+// gamemd 0x7B48D0
+// Wstring::operator=(char const *) (the ledger regex does not take =)
+Wstring & Wstring::operator=(char const * text)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	std::size_t const size = text != nullptr ? std::strlen(text) + 1 : 1;
+	Buffer = new char[size];
+	Buffer[0] = 0;
+	if (text != nullptr) {
+		std::strcpy(Buffer, text);
+	}
+	return *this;
+}
+
+// gamemd 0x7B4940
+// Wstring::operator=(Wstring const &) (the ledger regex does not take =)
+Wstring & Wstring::operator=(Wstring const & other)
+{
+	if (Buffer == nullptr && other.Buffer == nullptr) {
+		return *this;
+	}
+	if (Buffer != nullptr && other.Buffer != nullptr && std::strcmp(Buffer, other.Buffer) == 0) {
+		return *this;
+	}
+	// Quirk: a null other makes this the empty string, not null.
+	char const * source = other.Buffer != nullptr ? other.Buffer : EmptyNarrow;
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	Buffer = new char[std::strlen(source) + 1];
+	Buffer[0] = 0;
+	std::strcpy(Buffer, source);
+	return *this;
 }
 
 // gamemd 0x7B4710
@@ -90,6 +238,359 @@ bool Wstring::operator!=(char const * text) const
 	return std::strcmp(Buffer, text) != 0;
 }
 
+// gamemd 0x7B4860
+// Wstring::operator!=(Wstring const &) const (the ledger regex does not take = or !)
+bool Wstring::operator!=(Wstring const & other) const
+{
+	if (Buffer == nullptr && other.Buffer == nullptr) {
+		return false;
+	}
+	if (Buffer == nullptr || other.Buffer == nullptr) {
+		return true;
+	}
+	return std::strcmp(Buffer, other.Buffer) != 0;
+}
+
+namespace {
+
+// The concatenation the four Concat / operator+= bodies share: a block for
+// both texts, the old buffer copied in (or an empty string), `text` catted
+// on, the old buffer freed. `text` is never null here.
+void AppendTo(char *& buffer, char const * text)
+{
+	std::size_t size = std::strlen(text) + 1;
+	if (buffer != nullptr) {
+		size += std::strlen(buffer);
+	}
+	char * block = new char[size];
+	if (buffer == nullptr) {
+		block[0] = 0;
+	} else {
+		std::strcpy(block, buffer);
+	}
+	std::strcat(block, text);
+	delete[] buffer;
+	buffer = block;
+}
+
+} // namespace
+
+// gamemd 0x7B4A10 Wstring::Concat(char const * text)
+bool Wstring::Concat(char const * text)
+{
+	if (text == nullptr) {
+		return true;
+	}
+	AppendTo(Buffer, text);
+	return true;
+}
+
+// gamemd 0x7B4C20
+// Wstring::operator+=(char const *) (the ledger regex does not take + or =)
+Wstring & Wstring::operator+=(char const * text)
+{
+	if (text != nullptr) {
+		AppendTo(Buffer, text);
+	}
+	return *this;
+}
+
+// gamemd 0x7B4CD0
+// Wstring::operator+=(Wstring const &) (the ledger regex does not take + or =)
+Wstring & Wstring::operator+=(Wstring const & other)
+{
+	// A null other appends the empty string (allocating a fresh buffer).
+	AppendTo(Buffer, other.Buffer != nullptr ? other.Buffer : EmptyNarrow);
+	return *this;
+}
+
+// gamemd 0x7B5020 Wstring::TrimRange(int start, int count)
+bool Wstring::TrimRange(int start, int count)
+{
+	if (Buffer == nullptr) {
+		// The original measures a null buffer (a crash); nothing is done.
+		return false;
+	}
+	int const length = static_cast<int>(std::strlen(Buffer));
+	if (length < start + count) {
+		start = length - count;
+	}
+	if (start < 0) {
+		count += start;
+		start = 0;
+	}
+	if (count < 1) {
+		return false;
+	}
+	char * block = new char[length - count + 1];
+	// The removed range is cut out of the old buffer in place (its first
+	// and last byte zeroed) and the two halves copied around it.
+	Buffer[start] = 0;
+	Buffer[start - 1 + count] = 0;
+	std::strcpy(block, Buffer);
+	std::strcat(block, Buffer + start + count);
+	delete[] Buffer;
+	Buffer = block;
+	return true;
+}
+
+// gamemd 0x7B50F0 Wstring::RemoveCharacter(char ch)
+bool Wstring::RemoveCharacter(char ch)
+{
+	if (Buffer == nullptr) {
+		return false;
+	}
+	if (ch == 0) {
+		// strchr finds the terminator and the original then moves a
+		// negative byte count (a crash); nothing is done.
+		return false;
+	}
+	int length = static_cast<int>(std::strlen(Buffer));
+	char * found = std::strchr(Buffer, ch);
+	if (found == nullptr) {
+		return false;
+	}
+	do {
+		// The tail after the character slides down one; the terminator is
+		// then placed by hand.
+		std::memmove(found, found + 1, static_cast<std::size_t>(length - static_cast<int>(found - Buffer) - 1));
+		--length;
+		Buffer[length] = 0;
+		found = std::strchr(Buffer, ch);
+	} while (found != nullptr);
+	// The buffer is reallocated to the shorter text.
+	char * block = Duplicate(Buffer);
+	delete[] Buffer;
+	Buffer = block;
+	return true;
+}
+
+// gamemd 0x7B51B0 Wstring::RemoveSpaces()
+void Wstring::RemoveSpaces()
+{
+	RemoveCharacter(' ');
+	RemoveCharacter('\t');
+}
+
+// gamemd 0x7B51D0 Wstring::TrimToFirstDifference(Wstring const & other)
+void Wstring::TrimToFirstDifference(Wstring const & other)
+{
+	int i = 0;
+	for (;;) {
+		int const length = Buffer != nullptr ? static_cast<int>(std::strlen(Buffer)) : 0;
+		if (length <= i) {
+			break;
+		}
+		char const * set = other.Buffer != nullptr ? other.Buffer : EmptyNarrow;
+		if (std::strchr(set, Buffer[i]) == nullptr) {
+			break;
+		}
+		++i;
+	}
+	if (i > 0) {
+		TrimRange(0, i);
+	}
+}
+
+// gamemd 0x7B5230 Wstring::TrimTrailingCharacters(Wstring const & other)
+// (?) named by behavior
+void Wstring::TrimTrailingCharacters(Wstring const & other)
+{
+	std::size_t count = Buffer != nullptr ? std::strlen(Buffer) : 0;
+	while (count != 0) {
+		char const * set = other.Buffer != nullptr ? other.Buffer : EmptyNarrow;
+		if (std::strchr(set, Buffer[count - 1]) == nullptr) {
+			break;
+		}
+		--count;
+	}
+	// The first `count` characters go through a temporary (strncpy into a
+	// block of count + 1) and are then assigned back; a null string
+	// becomes "".
+	char const * source = Buffer != nullptr ? Buffer : EmptyNarrow;
+	char * temp = new char[count + 1];
+	temp[0] = 0;
+	std::strncpy(temp, source, count);
+	temp[count] = 0;
+	*this = temp;
+	delete[] temp;
+}
+
+// gamemd 0x7B5340 Wstring::ReleaseBuffer()
+void Wstring::ReleaseBuffer()
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+}
+
+// gamemd 0x7B5360 Wstring::Reverse(int size)
+// YRpp's name, see the header.
+void Wstring::Reverse(int size)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	if (size >= 0) {
+		Buffer = new char[size];
+		std::memset(Buffer, 0, static_cast<std::size_t>(size));
+	}
+}
+
+// gamemd 0x7B5410 Wstring::GetChar(unsigned index) const
+char Wstring::GetChar(unsigned index) const
+{
+	if (Buffer == nullptr) {
+		// The original measures a null buffer (a crash).
+		return 0;
+	}
+	if (index < std::strlen(Buffer)) {
+		return Buffer[index];
+	}
+	return 0;
+}
+
+// gamemd 0x7B5A40 Wstring::Set(char const * text)
+bool Wstring::Set(char const * text)
+{
+	*this = text;
+	return true;
+}
+
+// gamemd 0x7B5AE0 Wstring::Replace(unsigned size, char const * text)
+bool Wstring::Replace(unsigned size, char const * text)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	Buffer = new char[size + 1];
+	Buffer[0] = 0;
+	if (text != nullptr) {
+		std::strncpy(Buffer, text, size);
+	}
+	Buffer[size] = 0;
+	return true;
+}
+
+namespace {
+
+// The in-place case folds: only ASCII letters of the one case, through the
+// runtime's tolower (0x7CAFF4) / toupper (0x7C97D3); the length is measured
+// again every step.
+void LowerInPlace(char * buffer)
+{
+	for (std::size_t i = 0; buffer != nullptr && i < std::strlen(buffer); ++i) {
+		char const c = buffer[i];
+		if (c > '@' && c < '[') {
+			buffer[i] = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		}
+	}
+}
+
+void UpperInPlace(char * buffer)
+{
+	for (std::size_t i = 0; buffer != nullptr && i < std::strlen(buffer); ++i) {
+		char const c = buffer[i];
+		if (c > '`' && c < '{') {
+			buffer[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x7B5B30 Wstring::ToLower()
+void Wstring::ToLower()
+{
+	LowerInPlace(Buffer);
+}
+
+// gamemd 0x7B5B80 Wstring::LowerCopy() const
+// (?) named by behavior; returns through a hidden result object.
+Wstring Wstring::LowerCopy() const
+{
+	Wstring result;
+	if (Buffer != nullptr) {
+		char * copy = Duplicate(Buffer);
+		LowerInPlace(copy);
+		result.Buffer = Duplicate(copy);
+		delete[] copy;
+	}
+	return result;
+}
+
+// gamemd 0x7B5C50 Wstring::ToUpper()
+void Wstring::ToUpper()
+{
+	UpperInPlace(Buffer);
+}
+
+// gamemd 0x7B5CA0 Wstring::UpperCopy() const
+// (?) named by behavior; returns through a hidden result object.
+Wstring Wstring::UpperCopy() const
+{
+	Wstring result;
+	if (Buffer != nullptr) {
+		char * copy = Duplicate(Buffer);
+		UpperInPlace(copy);
+		result.Buffer = Duplicate(copy);
+		delete[] copy;
+	}
+	return result;
+}
+
+// gamemd 0x7B5D70 Wstring::Resize(unsigned length)
+bool Wstring::Resize(unsigned length)
+{
+	// The first `length` characters (zero-padded by strncpy) through a
+	// temporary, then assigned back; a null string becomes "".
+	char const * source = Buffer != nullptr ? Buffer : EmptyNarrow;
+	char * temp = new char[length + 1];
+	temp[0] = 0;
+	std::strncpy(temp, source, length);
+	temp[length] = 0;
+	*this = temp;
+	delete[] temp;
+	return true;
+}
+
+// gamemd 0x7B5E30 Wstring::ResizeToChar(char ch)
+bool Wstring::ResizeToChar(char ch)
+{
+	if (Buffer == nullptr) {
+		return false;
+	}
+	char const * found = std::strchr(Buffer, ch);
+	if (found == nullptr) {
+		return false;
+	}
+	// A NUL finds the terminator: the whole string is kept.
+	Resize(static_cast<unsigned>(found - Buffer));
+	return true;
+}
+
+// gamemd 0x7B6280 Wstring::ToInteger() const
+int Wstring::ToInteger() const
+{
+	if (Buffer == nullptr) {
+		// The original hands atoi a null pointer (a crash).
+		return 0;
+	}
+	return std::atoi(Buffer);
+}
+
+// gamemd 0x7B6630 Wstring::Contains(char const * characters) const
+bool Wstring::Contains(char const * characters) const
+{
+	if (characters == nullptr || Buffer == nullptr) {
+		return false;
+	}
+	return std::strcspn(Buffer, characters) < std::strlen(Buffer);
+}
+
 // gamemd 0x7B5400 Wstring::PeekBuffer() const
 // 0x7B5400 and 0x7B5440 are byte-for-byte the same; which is the const
 // overload is a guess.
@@ -115,10 +616,64 @@ std::size_t Wstring::Length() const
 	return std::strlen(Buffer);
 }
 
+// gamemd 0x7B63C0
+// operator+(char const *, Wstring const &) (the ledger regex does not take +)
+// The result object arrives in ECX, `left` in EDX, `right` on the stack.
+Wstring operator+(char const * left, Wstring const & right)
+{
+	// A copy of `left` ("" for null) is copied once more, the right-hand
+	// text ("" for a null string) catted on, and that copied into the
+	// result.
+	Wstring temp(left);
+	Wstring joined(temp);
+	joined.Concat(right.Buffer != nullptr ? right.Buffer : EmptyNarrow);
+	Wstring result;
+	result.Buffer = Duplicate(joined.Buffer);
+	return result;
+}
+
+// gamemd 0x7B64E0
+// operator+(Wstring const &, Wstring const &) (the ledger regex does not take +)
+// The result object arrives in ECX, `left` in EDX, `right` on the stack.
+Wstring operator+(Wstring const & left, Wstring const & right)
+{
+	// A copy of left (null stays null) has the right-hand text ("" for a
+	// null string) catted on, so the result is never null.
+	Wstring joined(left);
+	AppendTo(joined.Buffer, right.Buffer != nullptr ? right.Buffer : EmptyNarrow);
+	Wstring result;
+	result.Buffer = Duplicate(joined.Buffer);
+	return result;
+}
+
+// --- WideWstring ---------------------------------------------------------
+
 // gamemd 0x7B66C0 WideWstring::WideWstring()
 WideWstring::WideWstring()
 {
 	Buffer = nullptr;
+}
+
+// gamemd 0x7B66D0 WideWstring::WideWstring(WideChar const * text)
+WideWstring::WideWstring(WideChar const * text)
+{
+	Buffer = nullptr;
+	std::size_t const size = text != nullptr ? WideLength(text) + 1 : 1;
+	Buffer = new WideChar[size];
+	Buffer[0] = 0;
+	if (text != nullptr) {
+		WideCopy(Buffer, text);
+	}
+}
+
+// gamemd 0x7B6720 WideWstring::WideWstring(WideWstring const & other)
+WideWstring::WideWstring(WideWstring const & other)
+{
+	Buffer = nullptr;
+	if (other.Buffer != nullptr) {
+		Buffer = new WideChar[WideLength(other.Buffer) + 1];
+		WideCopy(Buffer, other.Buffer);
+	}
 }
 
 // gamemd 0x7B6760 WideWstring::~WideWstring()
@@ -129,6 +684,293 @@ WideWstring::~WideWstring()
 		delete[] Buffer;
 	}
 	Buffer = nullptr;
+}
+
+// gamemd 0x7B6880
+// WideWstring::operator=(WideChar const *) (the ledger regex does not take =)
+WideWstring & WideWstring::operator=(WideChar const * text)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	std::size_t const size = text != nullptr ? WideLength(text) + 1 : 1;
+	Buffer = new WideChar[size];
+	Buffer[0] = 0;
+	if (text != nullptr) {
+		WideCopy(Buffer, text);
+	}
+	return *this;
+}
+
+// gamemd 0x7B68E0
+// WideWstring::operator=(WideWstring const &) (the ledger regex does not take =)
+WideWstring & WideWstring::operator=(WideWstring const & other)
+{
+	if (Buffer == nullptr && other.Buffer == nullptr) {
+		return *this;
+	}
+	if (Buffer != nullptr && other.Buffer != nullptr && WideCompare(Buffer, other.Buffer) == 0) {
+		return *this;
+	}
+	// Quirk: a null other makes this the empty string, not null.
+	WideChar const * source = other.Buffer != nullptr ? other.Buffer : EmptyWide;
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	Buffer = new WideChar[WideLength(source) + 1];
+	Buffer[0] = 0;
+	WideCopy(Buffer, source);
+	return *this;
+}
+
+// gamemd 0x7B6780
+// WideWstring::operator==(WideChar const *) const (the ledger regex does not take =)
+bool WideWstring::operator==(WideChar const * text) const
+{
+	if (Buffer == nullptr && text == nullptr) {
+		return true;
+	}
+	if (Buffer != nullptr && text != nullptr) {
+		return WideCompare(Buffer, text) == 0;
+	}
+	return false;
+}
+
+// gamemd 0x7B67C0
+// WideWstring::operator==(WideWstring const &) const (the ledger regex does not take =)
+bool WideWstring::operator==(WideWstring const & other) const
+{
+	if (Buffer == nullptr && other.Buffer == nullptr) {
+		return true;
+	}
+	if (Buffer != nullptr && other.Buffer != nullptr) {
+		return WideCompare(Buffer, other.Buffer) == 0;
+	}
+	return false;
+}
+
+namespace {
+
+// The wide concatenation the Concat / operator+= bodies share. Quirk noted:
+// the original asks for twice the bytes it needs (count * 4); the extra is
+// never read, so the block is sized exactly here.
+void AppendTo(WideChar *& buffer, WideChar const * text)
+{
+	std::size_t size = WideLength(text) + 1;
+	if (buffer != nullptr) {
+		size += WideLength(buffer);
+	}
+	WideChar * block = new WideChar[size];
+	if (buffer == nullptr) {
+		block[0] = 0;
+	} else {
+		WideCopy(block, buffer);
+	}
+	WideConcat(block, text);
+	delete[] buffer;
+	buffer = block;
+}
+
+} // namespace
+
+// gamemd 0x7B6970 WideWstring::Concat(WideChar const * text)
+bool WideWstring::Concat(WideChar const * text)
+{
+	if (text == nullptr) {
+		return true;
+	}
+	AppendTo(Buffer, text);
+	return true;
+}
+
+// gamemd 0x7B6AE0
+// WideWstring::operator+=(WideChar const *) (the ledger regex does not take + or =)
+WideWstring & WideWstring::operator+=(WideChar const * text)
+{
+	if (text != nullptr) {
+		AppendTo(Buffer, text);
+	}
+	return *this;
+}
+
+// gamemd 0x7B6B60
+// WideWstring::operator+=(WideWstring const &) (the ledger regex does not take + or =)
+WideWstring & WideWstring::operator+=(WideWstring const & other)
+{
+	AppendTo(Buffer, other.Buffer != nullptr ? other.Buffer : EmptyWide);
+	return *this;
+}
+
+// gamemd 0x7B6BE0
+// WideWstring::operator+(WideChar const *) const (the ledger regex does not take +)
+WideWstring WideWstring::operator+(WideChar const * right) const
+{
+	// A copy of this (null stays null) gets `right` catted on when there
+	// is one; the result copies that (so it is null only when both are).
+	WideWstring joined(*this);
+	if (right != nullptr) {
+		AppendTo(joined.Buffer, right);
+	}
+	WideWstring result;
+	if (joined.Buffer != nullptr) {
+		result.Buffer = Duplicate(joined.Buffer);
+	}
+	return result;
+}
+
+// gamemd 0x7B6CB0
+// WideWstring::operator+(WideWstring const &) const (the ledger regex does not take +)
+WideWstring WideWstring::operator+(WideWstring const & right) const
+{
+	WideWstring joined(*this);
+	AppendTo(joined.Buffer, right.Buffer != nullptr ? right.Buffer : EmptyWide);
+	WideWstring result;
+	result.Buffer = Duplicate(joined.Buffer);
+	return result;
+}
+
+// gamemd 0x7B6D90 WideWstring::TrimRange(int start, int count)
+bool WideWstring::TrimRange(int start, int count)
+{
+	if (Buffer == nullptr) {
+		// The original measures a null buffer (a crash); nothing is done.
+		return false;
+	}
+	int const length = static_cast<int>(WideLength(Buffer));
+	if (length < start + count) {
+		start = length - count;
+	}
+	if (start < 0) {
+		count += start;
+		start = 0;
+	}
+	if (count < 1) {
+		return false;
+	}
+	WideChar * block = new WideChar[length - count + 1];
+	Buffer[start] = 0;
+	Buffer[start + count - 1] = 0;
+	WideCopy(block, Buffer);
+	WideConcat(block, Buffer + start + count);
+	delete[] Buffer;
+	Buffer = block;
+	return true;
+}
+
+// gamemd 0x7B6E20 WideWstring::RemoveCharacter(WideChar ch)
+bool WideWstring::RemoveCharacter(WideChar ch)
+{
+	if (Buffer == nullptr) {
+		return false;
+	}
+	if (ch == 0) {
+		// wcschr finds the terminator and the original then moves a
+		// negative byte count (a crash); nothing is done.
+		return false;
+	}
+	int length = static_cast<int>(WideLength(Buffer));
+	WideChar * found = const_cast<WideChar *>(WideFind(Buffer, ch));
+	if (found == nullptr) {
+		return false;
+	}
+	do {
+		// The original mixes a byte length with a character index and moves
+		// (2 * length - index - 2) bytes: past the block for an index above
+		// two. The text that results is the tail slid down one character,
+		// which is what is done here.
+		int const index = static_cast<int>(found - Buffer);
+		std::memmove(found, found + 1, static_cast<std::size_t>(length - index - 1) * sizeof(WideChar));
+		--length;
+		Buffer[length] = 0;
+		found = const_cast<WideChar *>(WideFind(Buffer, ch));
+	} while (found != nullptr);
+	WideChar * block = Duplicate(Buffer);
+	delete[] Buffer;
+	Buffer = block;
+	return true;
+}
+
+// gamemd 0x7B6EC0 WideWstring::RemoveSpaces()
+void WideWstring::RemoveSpaces()
+{
+	RemoveCharacter(u' ');
+	RemoveCharacter(u'\t');
+}
+
+// gamemd 0x7B6F40 WideWstring::TrimTrailingCharacters(WideWstring const & other)
+// (?) named by behavior, as Wstring's.
+void WideWstring::TrimTrailingCharacters(WideWstring const & other)
+{
+	std::size_t count = Buffer != nullptr ? WideLength(Buffer) : 0;
+	while (count != 0) {
+		WideChar const * set = other.Buffer != nullptr ? other.Buffer : EmptyWide;
+		if (WideFind(set, Buffer[count - 1]) == nullptr) {
+			break;
+		}
+		--count;
+	}
+	WideChar const * source = Buffer != nullptr ? Buffer : EmptyWide;
+	WideChar * temp = new WideChar[count + 1];
+	temp[0] = 0;
+	WideCopyN(temp, source, count);
+	temp[count] = 0;
+	*this = temp;
+	delete[] temp;
+}
+
+// gamemd 0x7B7040 WideWstring::ReleaseBuffer()
+void WideWstring::ReleaseBuffer()
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+}
+
+// gamemd 0x7B7060 WideWstring::Reverse(int size)
+// YRpp's name, see Wstring::Reverse.
+void WideWstring::Reverse(int size)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	if (size >= 0) {
+		Buffer = new WideChar[size];
+		std::memset(Buffer, 0, static_cast<std::size_t>(size) * sizeof(WideChar));
+	}
+}
+
+// gamemd 0x7B7110 WideWstring::GetChar(unsigned index) const
+// gamemd 0x7B7180 WideWstring::GetChar(unsigned index) const
+WideChar WideWstring::GetChar(unsigned index) const
+{
+	if (Buffer == nullptr) {
+		// The original measures a null buffer (a crash).
+		return 0;
+	}
+	if (index < WideLength(Buffer)) {
+		return Buffer[index];
+	}
+	return 0;
+}
+
+// gamemd 0x7B7150
+// WideWstring::operator[](unsigned) const (the ledger regex does not take [)
+WideChar WideWstring::operator[](unsigned index) const
+{
+	return GetChar(index);
+}
+
+// gamemd 0x7B71B0 WideWstring::Length() const
+std::size_t WideWstring::Length() const
+{
+	if (Buffer == nullptr) {
+		return 0;
+	}
+	return WideLength(Buffer);
 }
 
 // gamemd 0x7B7100 WideWstring::PeekBuffer() const

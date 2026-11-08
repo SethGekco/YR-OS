@@ -1,5 +1,8 @@
 #include "abstracttype/abstracttypeclass.h"
 
+#include "ini/iniclass.h"
+#include "text/stringtable.h"
+
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -49,4 +52,47 @@ AbstractTypeClass::AbstractTypeClass(char const * id)
 	// DynamicVectorClass::AddItem, inlined in the original: appended when
 	// there is room, or when the vector may grow and does.
 	Array.AddItem(this);
+}
+
+// gamemd 0x410A60 AbstractTypeClass::LoadFromINI(CCINIClass*)
+bool AbstractTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset();
+	if (ini->GetSection(ID) == nullptr) {
+		return false;
+	}
+	// Each value is read into a 1024-byte buffer with the current field as
+	// the default, then strncpy'd into a local of the field's size (one
+	// character fewer, plus the terminator) and copied over the field.
+	char buffer[0x400];
+	ini->ReadString(ID, "Name", Name, buffer, 0x31);
+	char name[0x31];
+	std::strncpy(name, buffer, 0x30);
+	name[0x30] = '\0';
+	std::memcpy(Name, name, sizeof(Name));
+	ini->ReadString(ID, "UIName", UINameLabel, buffer, 0x20);
+	char label[0x20];
+	std::strncpy(label, buffer, 0x1F);
+	label[0x1F] = '\0';
+	std::memcpy(UINameLabel, label, sizeof(UINameLabel));
+	if (UINameLabel[0] != '\0') {
+		// The pseudocode keeps only the debug arguments of the call (the
+		// source file and line 215); the label is the lookup key and no
+		// extra value is asked for.
+		UIName = StringTable::LoadString(UINameLabel, nullptr, "D:\\ra2mdpost\\AbsType.cpp", 0xD7);
+	} else {
+		UIName = EmptyUIName;
+	}
+	return true;
+}
+
+// gamemd 0x410B90 AbstractTypeClass::SaveToINI(CCINIClass*)
+bool AbstractTypeClass::SaveToINI(INIClass * ini)
+{
+	ini->Clear(ID, nullptr);
+	ini->WriteString(ID, "Name", Name);
+	if (UINameLabel[0] != '\0') {
+		ini->WriteString(ID, "UIName", UINameLabel);
+	}
+	return true;
 }

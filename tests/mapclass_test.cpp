@@ -10,7 +10,10 @@
 // VERIFIES 0x5785F0 (MapClass::IsWithinUsableArea(CoordStruct const &)),
 // VERIFIES 0x578390 (MapClass::InLocalRadar) and
 // VERIFIES 0x5865E0 (MapClass::IsLocationFogged).
+// Also VERIFIES 0x56BCD0 (MapClass::GetThreatPosed).
 #include "map/mapclass.h"
+
+#include "house/houseclass.h"
 
 #include <cstdio>
 #include <vector>
@@ -161,6 +164,17 @@ int main()
 		}
 	}
 	Check("iterator sequence", sequence);
+
+	// GetThreatPosed: the house's estimate for the cell's 4x4 block, read
+	// at [y / 4 + 1][x / 4 + 1].
+	static HouseClass house;
+	house.ThreatPosedEstimates[3 + 1][2 + 1] = 77;
+	house.ThreatPosedEstimates[0 + 1][0 + 1] = 9;
+	Check("threat of a cell", map.GetThreatPosed(CellStruct{10, 13}, &house) == 77);
+	Check("threat: the same block", map.GetThreatPosed(CellStruct{11, 15}, &house) == 77);
+	Check("threat: a missing cell uses the asked coordinates", map.GetThreatPosed(CellStruct{300, 13}, &house) == 0
+		&& MapClass::InvalidCell.MapCoords == CellStruct{300, 13});
+	Check("threat: negative coordinates divide toward zero", map.GetThreatPosed(CellStruct{-3, -3}, &house) == 9);
 
 	map.CellItems = nullptr;
 	map.CellCapacity = 0;

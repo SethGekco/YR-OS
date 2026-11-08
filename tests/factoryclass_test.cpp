@@ -1,8 +1,8 @@
 // VERIFIES 0x4C9C60 (FactoryClass::HasProgressChanged), VERIFIES 0x4C9E60
 // (Suspend), VERIFIES 0x4CA120 (GetProgress), VERIFIES 0x4CA130 (IsDone),
 // VERIFIES 0x4CA1A0 (CompletedProduction), VERIFIES 0x4CA620
-// (RemoveOneFromQueue), VERIFIES 0x4CA6B0 (IsQueued) and VERIFIES 0x4CA670
-// (CountTotal). Expected states
+// (RemoveOneFromQueue), VERIFIES 0x4CA6B0 (IsQueued), VERIFIES 0x4CA670
+// (CountTotal) and VERIFIES 0x4CA180 (GetCostPerStep). Expected states
 // worked out by hand from the pseudocode's branches.
 #include "factory/factoryclass.h"
 
@@ -92,6 +92,26 @@ int main()
 	Check("the first one went", factory.QueuedObjects.Items[0] == &b && factory.QueuedObjects.Items[1] == &a);
 	Check("remove a missing one", !factory.RemoveOneFromQueue(&c) && factory.QueuedObjects.Count == 2);
 	Check("remove the last of a kind", factory.RemoveOneFromQueue(&a) && !factory.IsQueued(&a) && factory.IsQueued(&b));
+
+	// GetCostPerStep
+	{
+		FactoryClass costs;
+		costs.Balance = 540;
+		costs.Production.Value = 0;
+		Check("no object: 0", costs.GetCostPerStep() == 0);
+		costs.Object = &product;
+		Check("54 steps left", costs.GetCostPerStep() == 10);
+		costs.Production.Value = 50;
+		Check("4 steps left", costs.GetCostPerStep() == 135);
+		costs.Balance = 539;
+		Check("integer division", costs.GetCostPerStep() == 134);
+		costs.Production.Value = 54;
+		Check("no step left: the whole balance", costs.GetCostPerStep() == 539);
+		costs.Balance = -100;
+		costs.Production.Value = 51;
+		Check("negative balance truncates toward zero", costs.GetCostPerStep() == -33);
+		costs.Object = nullptr;
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

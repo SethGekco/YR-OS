@@ -16,12 +16,18 @@
 // (IncreaseShroudCounter), VERIFIES 0x487630 (ReduceShroudCounter),
 // VERIFIES 0x4876F0 (Unshroud), VERIFIES 0x487CE0 (RadLevel_Increase),
 // VERIFIES 0x487D00 (RadLevel_Decrease), VERIFIES 0x485240 (SetMapCoords),
-// VERIFIES 0x487C90 (IsRadiated) and VERIFIES 0x487CB0 (GetRadLevel).
+// VERIFIES 0x487C90 (IsRadiated), VERIFIES 0x487CB0 (GetRadLevel),
+// VERIFIES 0x47C3D0 (FindTechnoNearestTo), VERIFIES 0x484F20 (GetTunnel),
+// VERIFIES 0x486800 (DrawObjectsCloaked), VERIFIES 0x480510
+// (ConnectsToOverlay), VERIFIES 0x486690 (Tile_Is_DirtRoad), VERIFIES 0x486710
+// (Tile_Is_PavedRoadSlope) and VERIFIES 0x4867E0 (Tile_Is_NotWater).
 // Expected values worked out by hand from the pseudocode's ranges and
 // branches. The tile set indices are globals; the test sets them.
 #include "cell/cellclass.h"
 
+#include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
@@ -51,6 +57,31 @@ public:
 	HouseClass * GetOwningHouse() const override { return nullptr; }
 	ObjectTypeClass * GetType() const override { return nullptr; }
 	AbstractType Kind;
+};
+
+// An object with a position and a type, as the techno searches need.
+class Placed : public ObjectClass
+{
+public:
+	Placed(AbstractType kind, CoordStruct coords, ObjectTypeClass * type = nullptr)
+		: Kind(kind), Coords(coords), Type(type)
+	{
+		if (kind == AbstractType::Building || kind == AbstractType::Unit || kind == AbstractType::Infantry
+			|| kind == AbstractType::Aircraft) {
+			AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Techno);
+		}
+	}
+	AbstractType WhatAmI() const override { return Kind; }
+	HouseClass * GetOwningHouse() const override { return nullptr; }
+	ObjectTypeClass * GetType() const override { return Type; }
+	CoordStruct * GetCoords(CoordStruct * out) const override
+	{
+		*out = Coords;
+		return out;
+	}
+	AbstractType Kind;
+	CoordStruct Coords;
+	ObjectTypeClass * Type;
 };
 
 bool Tile(int index, bool (CellClass::*test)() const)
@@ -394,6 +425,161 @@ int main()
 	}
 	Sets::CliffSet = -1;
 	Check("cliff: no cliff set", !Tile(-1, &CellClass::Tile_Is_Cliff));
+
+	// Dirt roads, paved road slopes, not-water
+	Sets::DirtRoadJunction = 2000;
+	Sets::DirtRoadCurve = 2100;
+	Sets::DirtRoadStraight = 2200;
+	Check("dirt road junction last", Tile(2010, &CellClass::Tile_Is_DirtRoad));
+	Check("dirt road junction after", !Tile(2011, &CellClass::Tile_Is_DirtRoad));
+	Check("dirt road curve last", Tile(2123, &CellClass::Tile_Is_DirtRoad));
+	Check("dirt road curve after", !Tile(2124, &CellClass::Tile_Is_DirtRoad));
+	Check("dirt road straight first", Tile(2200, &CellClass::Tile_Is_DirtRoad));
+	Check("dirt road straight last", Tile(2265, &CellClass::Tile_Is_DirtRoad));
+	Check("dirt road straight after", !Tile(2266, &CellClass::Tile_Is_DirtRoad));
+	Sets::PavedRoadSlopes = 2300;
+	Check("paved road slope last", Tile(2303, &CellClass::Tile_Is_PavedRoadSlope));
+	Check("paved road slope after", !Tile(2304, &CellClass::Tile_Is_PavedRoadSlope));
+	Check("paved road slope before", !Tile(2299, &CellClass::Tile_Is_PavedRoadSlope));
+	Sets::WaterSet = 100;
+	Check("not water: dry tile", Tile(99, &CellClass::Tile_Is_NotWater));
+	Check("not water: water tile", !Tile(113, &CellClass::Tile_Is_NotWater));
+	Check("not water: past the set", Tile(114, &CellClass::Tile_Is_NotWater));
+
+	// GetTunnel
+	{
+		TubeClass * tubes[3] = {reinterpret_cast<TubeClass *>(0x10), reinterpret_cast<TubeClass *>(0x20), reinterpret_cast<TubeClass *>(0x30)};
+		TubeClass::ArrayItems = tubes;
+		TubeClass::ArrayCount = 3;
+		CellClass cell;
+		cell.TubeIndex = 1;
+		Check("tunnel found", cell.GetTunnel() == tubes[1]);
+		cell.TubeIndex = 3;
+		Check("tunnel index past the array", cell.GetTunnel() == nullptr);
+		cell.TubeIndex = -1;
+		Check("no tunnel", cell.GetTunnel() == nullptr);
+		TubeClass::ArrayItems = nullptr;
+		TubeClass::ArrayCount = 0;
+	}
+
+	// DrawObjectsCloaked
+	{
+		CellClass cell;
+		HouseClass::CurrentPlayer = nullptr;
+		cell.CloakedByHouses = 1u << 3;
+		Check("cloaked: no player", !cell.DrawObjectsCloaked(3));
+		HouseClass player;
+		player.ArrayIndex = 2;
+		HouseClass::CurrentPlayer = &player;
+		Check("cloaked: house 3's cloak, player 2 has no sensor", cell.DrawObjectsCloaked(3));
+		Check("cloaked: house 1 has no cloak here", !cell.DrawObjectsCloaked(1));
+		cell.SensorsOfHouses[2] = 1;
+		Check("cloaked: player's sensor sees through", !cell.DrawObjectsCloaked(3));
+		cell.CloakedByHouses |= 1u << 2;
+		Check("cloaked: the player's own cloak always", cell.DrawObjectsCloaked(2));
+		Check("cloaked: house 34 with a sensor here is seen", !cell.DrawObjectsCloaked(34));
+		cell.SensorsOfHouses[2] = 0;
+		Check("cloaked: the house bit is taken modulo 32 (34 is bit 2)", cell.DrawObjectsCloaked(34));
+		HouseClass::CurrentPlayer = nullptr;
+	}
+
+	// ConnectsToOverlay
+	{
+		static RulesClass rules;
+		RulesClass::Instance = &rules;
+		BuildingTypeClass gateOne;
+		BuildingTypeClass gateTwo;
+		BuildingTypeClass nodGateOne;
+		BuildingTypeClass nodGateTwo;
+		BuildingTypeClass tower;
+		BuildingTypeClass other;
+		rules.GDIGateOne = &gateOne;
+		rules.GDIGateTwo = &gateTwo;
+		rules.NodGateOne = &nodGateOne;
+		rules.NodGateTwo = &nodGateTwo;
+		rules.WallTower = &tower;
+
+		CellClass cell;
+		cell.OverlayTypeIndex = 5;
+		Check("same overlay connects", cell.ConnectsToOverlay(5, 0));
+		Check("other overlay does not", !cell.ConnectsToOverlay(6, 0));
+		cell.OverlayTypeIndex = -1;
+		Check("no overlay on either side", !cell.ConnectsToOverlay(-1, 0));
+		cell.OverlayTypeIndex = 0x1A;
+		Check("-1 asks for a known wall: 26", cell.ConnectsToOverlay(-1, 0));
+		cell.OverlayTypeIndex = 0xF3;
+		Check("-1 asks for a known wall: 243", cell.ConnectsToOverlay(-1, 0));
+		cell.OverlayTypeIndex = 2;
+		Check("-1 asks for a known wall: 2", cell.ConnectsToOverlay(-1, 0));
+		cell.OverlayTypeIndex = 7;
+		Check("-1 with another overlay", !cell.ConnectsToOverlay(-1, 0));
+
+		Placed gate(AbstractType::Building, CoordStruct{0, 0, 0}, &gateOne);
+		gate.Health = 100;
+		cell.OverlayTypeIndex = -1;
+		cell.FirstObject = &gate;
+		Check("gate one joins wall 2 from the east", cell.ConnectsToOverlay(2, 2));
+		Check("gate one joins wall 0 from the west", cell.ConnectsToOverlay(0, 6));
+		Check("gate one does not join from the north", !cell.ConnectsToOverlay(2, 0));
+		Check("gate one does not join wall 26", !cell.ConnectsToOverlay(0x1A, 2));
+		gate.Health = 0;
+		Check("a dead gate joins nothing", !cell.ConnectsToOverlay(2, 2));
+		gate.Health = 1;
+		gate.Type = &gateTwo;
+		Check("gate two joins from the north", cell.ConnectsToOverlay(2, 0));
+		Check("gate two joins from the south", cell.ConnectsToOverlay(0, 4));
+		Check("gate two does not join from the east", !cell.ConnectsToOverlay(2, 2));
+		gate.Type = &tower;
+		Check("wall tower joins from any side", cell.ConnectsToOverlay(2, 1) && cell.ConnectsToOverlay(0, 7));
+		Check("wall tower does not join wall 26", !cell.ConnectsToOverlay(0x1A, 2));
+		gate.Type = &nodGateOne;
+		Check("nod gate one joins wall 26 from the east", cell.ConnectsToOverlay(0x1A, 2));
+		Check("nod gate one does not join wall 2", !cell.ConnectsToOverlay(2, 2));
+		gate.Type = &nodGateTwo;
+		Check("nod gate two joins wall 26 from the south", cell.ConnectsToOverlay(0x1A, 4));
+		Check("nod gate two does not join from the east", !cell.ConnectsToOverlay(0x1A, 2));
+		gate.Type = &other;
+		Check("another building joins nothing", !cell.ConnectsToOverlay(2, 2) && !cell.ConnectsToOverlay(0x1A, 4));
+		Placed unit(AbstractType::Unit, CoordStruct{0, 0, 0}, &gateOne);
+		unit.Health = 5;
+		cell.FirstObject = &unit;
+		Check("only buildings count", !cell.ConnectsToOverlay(2, 2));
+		Check("wall 5 looks at no buildings", !cell.ConnectsToOverlay(5, 2));
+		cell.FirstObject = nullptr;
+	}
+
+	// FindTechnoNearestTo: distances between the low coordinate bytes and
+	// seven times the point. Point (10, 10) stands for (70, 70).
+	{
+		Placed near(AbstractType::Unit, CoordStruct{0x100 + 80, 0x200 + 70, 0});   // (80, 70): distance 10
+		Placed far(AbstractType::Infantry, CoordStruct{0x300 + 10, 0x100 + 10, 0}); // (10, 10): distance 84
+		Placed tree(AbstractType::Terrain, CoordStruct{70, 70, 0});                 // not a techno
+		Placed onTop(AbstractType::Aircraft, CoordStruct{70, 71, 0});               // distance 1
+		far.NextObject = &tree;
+		tree.NextObject = &near;
+		near.NextObject = &onTop;
+		CellClass cell;
+		cell.FirstObject = &far;
+		Check("nearest techno", cell.FindTechnoNearestTo(Point2D{10, 10}, false, nullptr) == &onTop);
+		Check("nearest techno, one excluded", cell.FindTechnoNearestTo(Point2D{10, 10}, false, &onTop) == &near);
+		Check("nothing on the bridge", cell.FindTechnoNearestTo(Point2D{10, 10}, true, nullptr) == nullptr);
+		Placed stone(AbstractType::Terrain, CoordStruct{70, 70, 0});
+		Placed soldier(AbstractType::Infantry, CoordStruct{72, 70, 0});
+		stone.NextObject = &soldier;
+		cell.AltObject = &stone;
+		Check("a terrain object is not a techno", cell.FindTechnoNearestTo(Point2D{10, 10}, true, nullptr) == &soldier);
+		stone.NextObject = nullptr;
+		Check("a lone terrain object: nothing", cell.FindTechnoNearestTo(Point2D{10, 10}, true, nullptr) == nullptr);
+		// A tie keeps the earlier object (the later must be strictly nearer).
+		Placed twinA(AbstractType::Unit, CoordStruct{75, 70, 0});
+		Placed twinB(AbstractType::Unit, CoordStruct{65, 70, 0});
+		twinA.NextObject = &twinB;
+		cell.FirstObject = &twinA;
+		Check("a tie keeps the first", cell.FindTechnoNearestTo(Point2D{10, 10}, false, nullptr) == &twinA);
+		cell.FirstObject = nullptr;
+		cell.AltObject = nullptr;
+		Check("empty cell", cell.FindTechnoNearestTo(Point2D{0, 0}, false, nullptr) == nullptr);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

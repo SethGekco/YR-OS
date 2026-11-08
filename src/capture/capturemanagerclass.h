@@ -21,7 +21,22 @@ struct ControlNode
 class CaptureManagerClass : public AbstractClass
 {
 public:
+	// Every capture manager: the DynamicVectorClass<CaptureManagerClass*> at
+	// 0x89E0F0. The constructor appends to it.
+	static DynamicVectorClass<CaptureManagerClass *> Array;
+
+	// A manager for `owner` that may hold `maxNodes` units (any number with
+	// `infinite`), controlling nothing yet; appended to Array.
+	CaptureManagerClass(TechnoClass * owner, int maxNodes, bool infinite);
+
+	// The loading path (no registration; the executable inlines it).
+	CaptureManagerClass() = default;
+
 	AbstractType WhatAmI() const override { return AbstractType::CaptureManager; }
+
+	// Whether an infinite controller holds more than its nominal maximum;
+	// `pipState` then receives whether the overload pip is showing.
+	bool IsOverloading(bool * pipState) const;
 
 	// Whether the controller has reached its limit (never with infinite
 	// control).

@@ -1,13 +1,19 @@
 #pragma once
 
-// One action of a trigger type. Names from YRpp's TActionClass.h; only the
-// fields the converted code reads are declared. Converted from gamemd
-// 0x6E3B60 / 0x6E3EE0.
-// MERGE: the AbstractClass base (0x24 bytes) belongs to the
-// 0x401000-0x5fffff conversion.
-class TActionClass
+#include "abstract/abstractclass.h"
+
+// One action of a trigger type: an AbstractClass (0x24 bytes) followed by
+// the chain link and the action's kind and arguments. Names from YRpp's
+// TActionClass.h; only the fields the converted code reads are declared.
+// Converted from gamemd 0x6E3B60 / 0x6E3EE0. The constructor (0x6DD000)
+// and destructor are not converted yet; TriggerTypeClass::RemoveAction
+// deletes an action through the virtual destructor.
+class TActionClass : public AbstractClass
 {
 public:
+	// Vtable-only in the executable; AbstractType::Action is 47.
+	AbstractType WhatAmI() const override { return static_cast<AbstractType>(47); }
+
 	// Action kinds the converted code names (YRpp TriggerAction).
 	enum : int
 	{
@@ -23,6 +29,6 @@ public:
 	// 0. YRpp: GetFlags.
 	static int GetFlags(int actionKind);
 
-	TActionClass * NextAction;  // +0x28
-	int ActionKind;             // +0x2C YRpp TriggerAction
+	TActionClass * NextAction = nullptr;  // +0x28
+	int ActionKind = 0;                   // +0x2C YRpp TriggerAction
 };

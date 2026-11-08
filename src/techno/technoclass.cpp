@@ -294,3 +294,43 @@ bool TechnoClass::IsDeactivated() const
 {
 	return Deactivated;
 }
+
+#include "capture/capturemanagerclass.h"
+
+TechnoClass * TechnoClass::SidebarTabObjects[2] = {nullptr, nullptr};
+
+// gamemd 0x70E360 TechnoClass::GetEffectTintIntensity(int intensity) const
+int TechnoClass::GetEffectTintIntensity(int intensity) const
+{
+	return GetAirstrikeTintIntensity(GetInvulnerabilityTintIntensity(intensity));
+}
+
+// gamemd 0x70F820 TechnoClass::GetOriginalOwner() const
+HouseClass * TechnoClass::GetOriginalOwner() const
+{
+	if (MindControlledBy != nullptr) {
+		return MindControlledBy->CaptureManager->GetOriginalOwner(this);
+	}
+	if (MindControlledByHouse != nullptr) {
+		return OriginallyOwnedByHouse;
+	}
+	return Owner;
+}
+
+// gamemd 0x734270 TechnoClass::ClearSidebarTabObject(TechnoClass * techno)
+// A member in the executable (the object in ECX, null allowed).
+void TechnoClass::ClearSidebarTabObject(TechnoClass * techno)
+{
+	if (techno == nullptr) {
+		SidebarTabObjects[0] = nullptr;
+		SidebarTabObjects[1] = nullptr;
+		return;
+	}
+	if (techno == SidebarTabObjects[0]) {
+		SidebarTabObjects[0] = nullptr;
+		return;
+	}
+	if (techno == SidebarTabObjects[1]) {
+		SidebarTabObjects[1] = nullptr;
+	}
+}

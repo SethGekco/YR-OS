@@ -1,11 +1,14 @@
 #include "cell/cellclass.h"
 
+#include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "tube/tubeclass.h"
 
 namespace Unsorted {
@@ -375,4 +378,124 @@ int CellClass::GetRadLevel() const
 		return FPU::Ftol(RadLevel);
 	}
 	return FPU::Ftol(cap);
+}
+
+// gamemd 0x47C3D0 CellClass::FindTechnoNearestTo(Point2D const&, bool, TechnoClass const*)
+ObjectClass * CellClass::FindTechnoNearestTo(Point2D const & point, bool alt, ObjectClass const * exclude) const
+{
+	ObjectClass * nearest = nullptr;
+	int nearestDistance = 0;
+	for (ObjectClass * object = alt ? AltObject : FirstObject; object != nullptr; object = object->NextObject) {
+		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0 || object == exclude) {
+			continue;
+		}
+		// GetCoords through the vtable (slot 18); only the low byte of each
+		// coordinate (the position within the cell) is compared with seven
+		// times the point's coordinate, as the original does.
+		CoordStruct coords;
+		object->GetCoords(&coords);
+		double const dy = static_cast<double>((coords.Y & 0xFF) - 7 * point.Y);
+		double const dx = static_cast<double>((coords.X & 0xFF) - 7 * point.X);
+		// The squares and their sum are exact in a double (small integers);
+		// the root is the game's table one, truncated.
+		int const distance = FPU::Ftol(Math::sqrt(dy * dy + dx * dx));
+		if (nearest == nullptr || distance < nearestDistance) {
+			nearest = object;
+			nearestDistance = distance;
+		}
+	}
+	return nearest;
+}
+
+// gamemd 0x484F20 CellClass::GetTunnel()
+TubeClass * CellClass::GetTunnel() const
+{
+	if (TubeIndex >= 0 && TubeIndex < TubeClass::ArrayCount) {
+		return TubeClass::ArrayItems[TubeIndex];
+	}
+	return nullptr;
+}
+
+// gamemd 0x486800 CellClass::DrawObjectsCloaked(int)
+bool CellClass::DrawObjectsCloaked(int houseIndex) const
+{
+	HouseClass const * const player = HouseClass::CurrentPlayer;
+	if (player == nullptr) {
+		return false;
+	}
+	// The house bit is taken modulo 32 (a shift count).
+	if ((CloakedByHouses & (1u << (houseIndex & 0x1F))) == 0) {
+		return false;
+	}
+	if (houseIndex == player->ArrayIndex) {
+		return true;
+	}
+	return SensorsOfHouses[player->ArrayIndex] < 1;
+}
+
+// gamemd 0x480510 CellClass::ConnectsToOverlay(int, int)
+bool CellClass::ConnectsToOverlay(int overlayIndex, int facing) const
+{
+	int const here = OverlayTypeIndex;
+	if (here == overlayIndex && here != -1) {
+		return true;
+	}
+	if (overlayIndex == -1) {
+		// The three wall overlays the executable knows by their index in
+		// the stock [OverlayTypes] order.
+		return here == 2 || here == 0x1A || here == 0xF3;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	// A gate joins the wall across it: the first kind of gate when the
+	// wall comes from the east or west, the second from the north or
+	// south; the wall tower joins the first wall from any side. The
+	// building's type is read from its Type field (+0x520), which is what
+	// its GetType slot answers (MERGE: the TechnoClass base chain).
+	if (overlayIndex == 2 || overlayIndex == 0) {
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() != AbstractType::Building || object->Health <= 0) {
+				continue;
+			}
+			ObjectTypeClass const * const type = object->GetType();
+			if ((type == static_cast<ObjectTypeClass const *>(rules->GDIGateOne) && (facing == 2 || facing == 6))
+				|| (type == static_cast<ObjectTypeClass const *>(rules->GDIGateTwo) && (facing == 0 || facing == 4))
+				|| type == static_cast<ObjectTypeClass const *>(rules->WallTower)) {
+				return true;
+			}
+		}
+	}
+	if (overlayIndex == 0x1A) {
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() != AbstractType::Building || object->Health <= 0) {
+				continue;
+			}
+			ObjectTypeClass const * const type = object->GetType();
+			if ((type == static_cast<ObjectTypeClass const *>(rules->NodGateOne) && (facing == 2 || facing == 6))
+				|| (type == static_cast<ObjectTypeClass const *>(rules->NodGateTwo) && (facing == 0 || facing == 4))) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
+// gamemd 0x486690 CellClass::Tile_Is_DirtRoad() const
+bool CellClass::Tile_Is_DirtRoad() const
+{
+	using Sets = IsometricTileTypeClass;
+	return In_Set(IsoTileTypeIndex, Sets::DirtRoadJunction, 11)
+		|| In_Set(IsoTileTypeIndex, Sets::DirtRoadCurve, 24)
+		|| In_Set(IsoTileTypeIndex, Sets::DirtRoadStraight, 66);
+}
+
+// gamemd 0x486710 CellClass::Tile_Is_PavedRoadSlope() const
+bool CellClass::Tile_Is_PavedRoadSlope() const
+{
+	return In_Set(IsoTileTypeIndex, IsometricTileTypeClass::PavedRoadSlopes, 4);
+}
+
+// gamemd 0x4867E0 CellClass::Tile_Is_NotWater() const
+bool CellClass::Tile_Is_NotWater() const
+{
+	return !In_Set(IsoTileTypeIndex, IsometricTileTypeClass::WaterSet, 14);
 }

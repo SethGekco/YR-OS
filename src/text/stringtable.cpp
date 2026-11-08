@@ -128,3 +128,39 @@ bool StringTable::GetIsLoaded()
 {
 	return IsLoaded;
 }
+
+CSFLanguage const StringTable::Languages[11] = {
+	{0, "US", "us", "e"},
+	{1, "UK", "uk", "e"},
+	{2, "German", "ge", "g"},
+	{3, "French", "fr", "f"},
+	{4, "Spanish", "sp", "s"},
+	{5, "Italian", "it", "i"},
+	{6, "Japanese", "ja", "j"},
+	{7, "Jabberwockie", "jb", "e"},
+	{8, "Korean", "ko", "k"},
+	{9, "Chinese", "ch", "c"},
+	{10, "Unknown", nullptr, nullptr},
+};
+
+// gamemd 0x734640 StringTable::GetLanguage(CSFLanguages)
+CSFLanguage const * StringTable::GetLanguage(int language)
+{
+	for (CSFLanguage const * row = Languages; row->ID != 10; ++row) {
+		if (row->ID == language) {
+			return row;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x734670 StringTable::GetLanguageName(CSFLanguages)
+char const * StringTable::GetLanguageName(int language)
+{
+	// The original's null check on the row it stopped at can never fire.
+	CSFLanguage const * row = GetLanguage(language);
+	if (row == nullptr) {
+		return "unknown";
+	}
+	return row->Name;
+}

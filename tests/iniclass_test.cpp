@@ -29,12 +29,17 @@
 // VERIFIES 0x52AAF0 and VERIFIES 0x52AD50 (INIEntry::~INIEntry)
 // VERIFIES 0x52AB80 and VERIFIES 0x52AE00 (INISection::~INISection)
 // VERIFIES 0x52AF50 and VERIFIES 0x52AFC0 (List<INIEntry> ctor and dtor)
+// VERIFIES 0x525A60 (Load(Straw &, bool)): INI text parsed from memory
+// VERIFIES 0x525A10 (Load(FileClass &, bool)) and VERIFIES 0x526420 (Save(FileClass &))
+// VERIFIES 0x528C00 (ReadString(Wstring &, ...))
 // The file is built in memory with the writers and read back; expected
 // texts and numbers worked out by hand from the pseudocode (the text-block
 // split and the Save output also checked with a small Python model).
 #include "ini/iniclass.h"
 
+#include "file/fileclass.h"
 #include "runtime/pipe.h"
+#include "runtime/straw.h"
 #include "runtime/wstring.h"
 
 #include <cmath>
@@ -94,6 +99,234 @@ INIClass::INIComment * Comment(char const * text)
 	node->Value = Dup(text);
 	node->Next = nullptr;
 	return node;
+}
+
+// A straw over a string, three bytes per Get, to make the cache refill.
+class TextStraw : public Straw
+{
+public:
+	explicit TextStraw(std::string text) : Text(std::move(text)) {}
+	int Get(void * buffer, int length) override
+	{
+		int const left = static_cast<int>(Text.size()) - Position;
+		int count = length < 3 ? length : 3;
+		if (count > left) {
+			count = left;
+		}
+		std::memcpy(buffer, Text.data() + Position, static_cast<std::size_t>(count));
+		Position += count;
+		return count;
+	}
+	std::string Text;
+	int Position = 0;
+};
+
+// An in-memory FileClass for the FileClass forms of Load and Save.
+class MemoryFile : public FileClass
+{
+public:
+	explicit MemoryFile(std::string data) : Data(std::move(data)) { SkipCDCheck = false; }
+	char const * GetFileName() const override { return "memory"; }
+	char const * SetFileName(char const *) override { return nullptr; }
+	bool CreateFile() override { Data.clear(); return true; }
+	bool DeleteFile() override { return false; }
+	bool Exists(bool) override { return true; }
+	bool HasHandle() const override { return Opened; }
+	bool Open(FileAccessMode mode) override
+	{
+		Opened = true;
+		Position = 0;
+		++Opens;
+		if (mode == FileAccessMode::Write) {
+			Data.clear();
+		}
+		return true;
+	}
+	bool OpenEx(char const *, FileAccessMode mode) override { return Open(mode); }
+	int ReadBytes(void * buffer, int count) override
+	{
+		int const left = static_cast<int>(Data.size()) - Position;
+		if (count > left) {
+			count = left;
+		}
+		std::memcpy(buffer, Data.data() + Position, static_cast<std::size_t>(count));
+		Position += count;
+		return count;
+	}
+	int Seek(int, FileSeekMode) override { return Position; }
+	int GetFileSize() override { return static_cast<int>(Data.size()); }
+	int WriteBytes(void const * buffer, int count) override
+	{
+		Data.append(static_cast<char const *>(buffer), static_cast<std::size_t>(count));
+		return count;
+	}
+	void Close() override { Opened = false; }
+	void CDCheck(unsigned, bool, char const *) override {}
+	std::string Data;
+	int Position = 0;
+	bool Opened = false;
+	int Opens = 0;
+};
+
+char const * const LoadText =
+	"; leading comment\r\n"
+	"\r\n"
+	"[General]\r\n"
+	"Name = Alpha ; the name\r\n"
+	"Count=42\r\n"
+	"  ; indented comment\r\n"
+	"Bare\r\n"
+	"=NoKey\r\n"
+	"Empty=\r\n"
+	"[Empty]\r\n"
+	"[Other]\r\n"
+	"Key=v\r\n"
+	"Key=w\r\n"
+	"; trailing comment\r\n"
+	"Tail=1";
+
+void LoadTests()
+{
+	// A fresh load without comments: entries only, empty sections and the
+	// unterminated last line dropped.
+	{
+		INIClass ini;
+		TextStraw straw(LoadText);
+		Check("load", ini.Load(straw, false));
+		Check("load: sections", ini.GetSection("General") != nullptr && ini.GetSection("Other") != nullptr);
+		Check("load: empty section dropped", ini.GetSection("Empty") == nullptr);
+		Check("load: key counts", ini.GetKeyCount("General") == 2 && ini.GetKeyCount("Other") == 2);
+		Check("load: value trimmed of its comment", Read(ini, "General", "Name") == "Alpha");
+		Check("load: integer", ini.ReadInteger("General", "Count", 0) == 42);
+		Check("load: skipped lines", ini.GetEntry("General", "Bare") == nullptr && ini.GetEntry("General", "Empty") == nullptr
+			&& ini.GetEntry("General", "") == nullptr);
+		Check("load: duplicate keys both stored", Same(ini.GetKeyName("Other", 0), "Key") && Same(ini.GetKeyName("Other", 1), "Key"));
+		Check("load: unterminated last line dropped", ini.GetEntry("Other", "Tail") == nullptr);
+		Check("load: no comments kept", ini.LineComments == nullptr && ini.GetSection("General")->Comments == nullptr
+			&& ini.GetEntry("General", "Name")->Comments == nullptr && ini.GetEntry("General", "Name")->CommentString == nullptr);
+		Check("load: cache reset", ini.CurrentSectionName == nullptr || ini.CurrentSection != nullptr);
+	}
+
+	// With comments: the lines before a section belong to it, the lines
+	// before an entry to the entry (plus an empty node for the entry's own
+	// line), the columns are recorded and empty sections stay.
+	{
+		INIClass ini;
+		TextStraw straw(LoadText);
+		Check("load with comments", ini.Load(straw, true));
+		INIClass::INISection * general = ini.GetSection("General");
+		Check("comments: section kept its leading lines", general != nullptr && general->Comments != nullptr
+			&& Same(general->Comments->Value, "; leading comment") && general->Comments->Next != nullptr
+			&& Same(general->Comments->Next->Value, "") && general->Comments->Next->Next == nullptr);
+		INIClass::INIEntry * name = ini.GetEntry("General", "Name");
+		Check("comments: entry comment string and columns", name != nullptr && Same(name->CommentString, " the name")
+			&& name->PreIndentCursor == 5 && name->PostIndentCursor == 7 && name->CommentCursor == 13);
+		Check("comments: entry's own line is an empty node", name != nullptr && name->Comments != nullptr
+			&& name->Comments->Value == nullptr && name->Comments->Next == nullptr);
+		INIClass::INIEntry * count = ini.GetEntry("General", "Count");
+		Check("comments: columns without a comment", count != nullptr && count->CommentString == nullptr
+			&& count->PreIndentCursor == 5 && count->PostIndentCursor == 6 && count->CommentCursor == 0);
+		INIClass::INISection * empty = ini.GetSection("Empty");
+		Check("comments: empty section kept", empty != nullptr && ini.GetKeyCount("Empty") == 0);
+		int chain = 0;
+		bool texts = true;
+		char const * const expected[] = {"  ; indented comment", "Bare", "=NoKey", "Empty="};
+		for (INIClass::INIComment * node = empty != nullptr ? empty->Comments : nullptr; node != nullptr; node = node->Next) {
+			texts = texts && chain < 4 && Same(node->Value, expected[chain]);
+			++chain;
+		}
+		Check("comments: skipped lines move to the next section", chain == 4 && texts);
+		Check("comments: trailing lines are the line comments", ini.LineComments != nullptr
+			&& Same(ini.LineComments->Value, "; trailing comment") && ini.LineComments->Next == nullptr);
+
+		// Save reproduces the text, except for the dropped lines.
+		StringPipe pipe;
+		int const written = ini.Save(pipe);
+		std::string const expectedText =
+			"; leading comment\r\n"
+			"\r\n"
+			"[General]\r\n"
+			"Name = Alpha ; the name\r\n"
+			"Count=42\r\n"
+			"  ; indented comment\r\n"
+			"Bare\r\n"
+			"=NoKey\r\n"
+			"Empty=\r\n"
+			"[Empty]\r\n"
+			"\r\n"
+			"[Other]\r\n"
+			"Key=v\r\n"
+			"Key=w\r\n"
+			"; trailing comment\r\n";
+		Check("comments: save round trip", pipe.Text == expectedText && written == static_cast<int>(expectedText.size()));
+	}
+
+	// Into an object with sections: WriteString semantics, comments off, the
+	// old line comments forgotten, the unterminated last line used.
+	{
+		INIClass ini;
+		ini.WriteString("General", "Name", "Alpha");
+		ini.WriteString("General", "Keep", "1");
+		ini.LineComments = Comment("old");
+		TextStraw straw("[General]\r\nName=Beta\r\nNew=2\r\n; ignored\r\n[Fresh]\r\nX=y");
+		Check("merge", ini.Load(straw, true));
+		Check("merge: replaced", Read(ini, "General", "Name") == "Beta" && ini.GetKeyCount("General") == 3);
+		Check("merge: kept and added", Read(ini, "General", "Keep") == "1" && Read(ini, "General", "New") == "2");
+		Check("merge: unterminated last line used", Read(ini, "Fresh", "X") == "y");
+		Check("merge: no comments, old line comments forgotten", ini.LineComments == nullptr
+			&& ini.GetEntry("General", "New")->Comments == nullptr);
+	}
+
+	// No section at all.
+	{
+		INIClass ini;
+		TextStraw straw("just text\r\nmore\r\n");
+		Check("no section: fails without comments", !ini.Load(straw, false) && ini.LineComments == nullptr);
+		TextStraw again("just text\r\nmore\r\n");
+		Check("no section: comments become line comments", ini.Load(again, true) && ini.LineComments != nullptr
+			&& Same(ini.LineComments->Value, "just text") && Same(ini.LineComments->Next->Value, "more"));
+		TextStraw nothing("");
+		INIClass blank;
+		Check("empty text", !blank.Load(nothing, false));
+	}
+
+	// A line longer than the 512-byte buffer loses its tail (the '=' here),
+	// so it is skipped; the line after it is read whole.
+	{
+		INIClass ini;
+		std::string text = "[Long]\r\n";
+		text += std::string(600, 'a') + "=1\r\n";
+		text += "Next=2\r\n";
+		TextStraw straw(text);
+		Check("long line", ini.Load(straw, false) && ini.GetKeyCount("Long") == 1 && Read(ini, "Long", "Next") == "2");
+	}
+
+	// The FileClass forms open and close the file through the straw / pipe.
+	{
+		INIClass ini;
+		MemoryFile file("[A]\r\nK=V\r\n");
+		Check("load from file", ini.Load(file, false) && Read(ini, "A", "K") == "V");
+		Check("load from file: opened once and closed", file.Opens == 1 && !file.Opened);
+		MemoryFile out("");
+		int const written = ini.Save(out);
+		Check("save to file", out.Data == "[A]\r\nK=V\r\n" && written == static_cast<int>(out.Data.size()) && !out.Opened);
+	}
+
+	// ReadString with Wstrings: the trimmed value or the default into
+	// `result`, its length returned.
+	{
+		INIClass ini;
+		ini.WriteString("General", "Name", "  Alpha  ");
+		Wstring section("General");
+		Wstring key("Name");
+		Wstring missing("Nope");
+		Wstring fallback("dflt");
+		Wstring result;
+		Check("wstring read", ini.ReadString(section, key, fallback, result) == 5 && result == "Alpha");
+		Check("wstring read default", ini.ReadString(section, missing, fallback, result) == 4 && result == "dflt");
+		Wstring empty;
+		Check("wstring read empty default", ini.ReadString(section, missing, empty, result) == 0 && result == "");
+	}
 }
 
 } // namespace
@@ -372,6 +605,8 @@ int main()
 		Check("strip whole line", Same(line, ""));
 		INIClass::StripComments(nullptr);
 	}
+
+	LoadTests();
 
 	if (failures == 0) {
 		std::printf("ok\n");

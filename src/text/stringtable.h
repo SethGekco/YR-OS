@@ -26,9 +26,32 @@ struct CSFString
 	WideChar Text[0x102];       // +0x04 "MISSING:'<label>'"
 };
 
+// One row of the CSF language table at 0x845678: the language id a CSF
+// header carries, its name, and (?) two short codes (two letters and one,
+// named by behavior; what they qualify is not converted). The row with id
+// 10 ("Unknown") ends the table. Names from YRpp's StringTable.h
+// (CSFLanguages).
+struct CSFLanguage
+{
+	int ID;              // +0x00
+	char const * Name;   // +0x04
+	char const * Code;   // +0x08 e.g. "us", null on the end row
+	char const * Letter; // +0x0C e.g. "e", null on the end row
+};
+
 class StringTable
 {
 public:
+	// The language table (eleven rows, the last the "Unknown" sentinel).
+	static CSFLanguage const Languages[11];
+
+	// The row whose ID is `language`, null when none before the sentinel
+	// (so id 10 itself finds nothing).
+	static CSFLanguage const * GetLanguage(int language);
+
+	// That row's name, "unknown" when there is none.
+	static char const * GetLanguageName(int language);
+
 	// The value of `label`, looked up with a case-insensitive binary search.
 	// `extraData`, when given, receives the label's extra value (null when the
 	// label has none or is missing). A missing label yields a new

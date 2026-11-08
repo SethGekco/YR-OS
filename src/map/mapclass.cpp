@@ -1,5 +1,7 @@
 #include "map/mapclass.h"
 
+#include "house/houseclass.h"
+
 MapClass MapClass::Instance;
 CellClass MapClass::InvalidCell;
 
@@ -196,4 +198,17 @@ int ToSurfaceIndex(CellStruct const & cell)
 	// The second term is an arithmetic shift of a possibly negative value
 	// (floor division by two).
 	return (x - width - 1 + y) * width + ((x - y - 1 + width) >> 1);
+}
+
+// gamemd 0x56BCD0 MapClass::GetThreatPosed(const CellStruct&, HouseClass*)
+unsigned MapClass::GetThreatPosed(CellStruct const & cell, HouseClass * house) const
+{
+	// GetCellAt inlined: the coordinates come back from the cell found (or
+	// from InvalidCell, which has just been given them).
+	CellStruct const coords = GetCellAt(cell)->MapCoords;
+	// Divided by four toward zero; the executable adds one to each index
+	// through the base offset 0x59F0.
+	int const column = static_cast<int>(coords.X) / 4;
+	int const row = static_cast<int>(coords.Y) / 4;
+	return house->ThreatPosedEstimates[row + 1][column + 1];
 }

@@ -89,3 +89,63 @@ TriggerTypeClass * TriggerTypeClass::FindByNameOrID(char const * name)
 	}
 	return nullptr;
 }
+
+// gamemd 0x7271E0 TriggerTypeClass::GetFlags()
+unsigned TriggerTypeClass::GetFlags() const
+{
+	unsigned flags = 0;
+	for (TEventClass const * event = FirstEvent; event != nullptr; event = event->NextEvent) {
+		flags |= TEventClass::GetAttachType(event->EventKind);
+	}
+	for (TActionClass const * action = FirstAction; action != nullptr; action = action->NextAction) {
+		flags |= static_cast<unsigned>(TActionClass::GetFlags(action->ActionKind));
+	}
+	if (NextTrigger == nullptr) {
+		return flags;
+	}
+	return NextTrigger->GetFlags() | flags;
+}
+
+// gamemd 0x7279E0 TriggerTypeClass::RemoveAction(TActionClass *)
+bool TriggerTypeClass::RemoveAction(TActionClass * action)
+{
+	if (action == nullptr) {
+		// A null action matches a null chain head in the original, which
+		// then reads through it (a crash); absent here.
+		return false;
+	}
+	if (FirstAction == action) {
+		FirstAction = action->NextAction;
+		delete action;  // the scalar deleting destructor, vtable +0x20
+		return true;
+	}
+	for (TActionClass * link = FirstAction; link != nullptr; link = link->NextAction) {
+		if (link->NextAction == action) {
+			link->NextAction = action->NextAction;
+			delete action;
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x727A40 TriggerTypeClass::RemoveEvent(TEventClass *)
+bool TriggerTypeClass::RemoveEvent(TEventClass * event)
+{
+	if (event == nullptr) {
+		return false;
+	}
+	if (FirstEvent == event) {
+		FirstEvent = event->NextEvent;
+		delete event;
+		return true;
+	}
+	for (TEventClass * link = FirstEvent; link != nullptr; link = link->NextEvent) {
+		if (link->NextEvent == event) {
+			link->NextEvent = event->NextEvent;
+			delete event;
+			return true;
+		}
+	}
+	return false;
+}

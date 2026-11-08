@@ -1,13 +1,16 @@
-// VERIFIES 0x41FD60 (AITriggerTypeClass::RegisterSuccess) and
-// VERIFIES 0x41FE20 (AITriggerTypeClass::RegisterFailure). Expected values
+// VERIFIES 0x41FD60 (AITriggerTypeClass::RegisterSuccess),
+// VERIFIES 0x41FE20 (AITriggerTypeClass::RegisterFailure), VERIFIES 0x41E350
+// (the INI constructor) and VERIFIES 0x41F490 (SaveToINIList). Expected values
 // worked out by hand from the pseudocode with inputs whose arithmetic is
 // exact in binary (quarters and halves), so the x87 chopping cannot move
 // them; the one inexact step lands under the clamp.
 #include "aitrigger/aitriggertypeclass.h"
 
+#include "ini/iniclass.h"
 #include "rules/rulesclass.h"
 
 #include <cstdio>
+#include <cstring>
 
 namespace {
 
@@ -93,6 +96,42 @@ int main()
 	narrow.Weight_Maximum = 10.0;  // inverted on purpose
 	narrow.RegisterSuccess();      // 5 -> raised to 20 -> capped to 10
 	Check("minimum then maximum", narrow.Weight_Current == 10.0);
+
+	// Constructor
+	{
+		AITriggerTypeClass * trigger = new AITriggerTypeClass("ALPHA");
+		Check("constructor: id and defaults", std::strcmp(trigger->ID, "ALPHA") == 0 && trigger->ConditionType == -1
+			&& trigger->IsGlobal == 0 && trigger->OwnerHouseType == 0 && !trigger->IsEnabled && trigger->HouseIndex == -1
+			&& trigger->SideIndex == 0 && trigger->TechLevel == 0 && trigger->Weight_Current == 1.0
+			&& trigger->Weight_Minimum == 1.0 && trigger->Weight_Maximum == 1.0 && !trigger->IsForSkirmish
+			&& !trigger->IsForBaseDefense && trigger->Enabled_Easy && trigger->Enabled_Normal && trigger->Enabled_Hard
+			&& trigger->ConditionObject == nullptr && trigger->Team1 == nullptr && trigger->Team2 == nullptr
+			&& trigger->TimesExecuted == 0 && trigger->TimesCompleted == 0);
+		Check("constructor registers", AITriggerTypeClass::Array.Count == 1 && AITriggerTypeClass::Array.Items[0] == trigger);
+
+		// SaveToINIList
+		AITriggerTypeClass * global = new AITriggerTypeClass("BETA");
+		global->IsGlobal = 1;
+		global->IsEnabled = true;
+		trigger->IsEnabled = true;
+		INIClass ini;
+		ini.WriteString("AITriggerTypes", "OLD", "Victim");
+		ini.WriteString("Victim", "Key", "1");
+		ini.WriteString("Keep", "Key", "1");
+		AITriggerTypeClass::SaveToINIList(&ini, false);
+		Check("the section named by the old value is removed (quirk)", ini.GetSection("Victim") == nullptr && ini.GetSection("Keep") != nullptr);
+		Check("[AITriggerTypes] itself is removed", ini.GetSection("AITriggerTypes") == nullptr);
+		char value[64];
+		ini.ReadString("ALPHA", "Name", "", value, sizeof(value));
+		Check("the local trigger saved itself", std::strcmp(value, "ALPHA") == 0);
+		Check("the global one did not", ini.GetSection("BETA") == nullptr);
+		Check("the enable list has every trigger", ini.ReadBool("AITriggerTypesEnable", "ALPHA", false)
+			&& ini.ReadBool("AITriggerTypesEnable", "BETA", false) && ini.GetKeyCount("AITriggerTypesEnable") == 2);
+		ini.WriteString("AITriggerTypesEnable", "GAMMA", "yes");
+		AITriggerTypeClass::SaveToINIList(&ini, true);
+		Check("the global pass saves the global trigger", ini.GetSection("BETA") != nullptr);
+		Check("the global pass leaves the enable list alone", ini.GetKeyCount("AITriggerTypesEnable") == 3);
+	}
 
 	if (failures == 0) {
 		std::printf("ok\n");

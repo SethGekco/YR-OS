@@ -126,6 +126,43 @@
   their arrays; the type classes' INI constructors; `ObjectTypeClass`'s voxel
   caches; `RulesClass`'s base; `EventClass`; the id-to-pointer registry.
 
+## Decisions of wave 3b (2026-11-08)
+
+- `INIClass::Load` quirks kept: `Read_Line`'s 512-byte line (a longer line
+  loses its tail), an unterminated last line is dropped by a fresh load but
+  used by a load into a populated object, sections without entries are
+  dropped when comments are off, the file is pulled through a 4,096-byte
+  `CacheStraw`. `Read_Line` is a free function in `src/runtime/readline.h`,
+  converted from the disassembly.
+- Vtable-only slots with no pseudocode (`CacheStraw::Get`, `ObjectClass::GetCell`,
+  `GetZ`, `GetHeight`, `GetTechnoType`, `AbstractClass::GetCoords`, `IsInAir`)
+  are written from the disassembly or the vtable with no marker, non-pure so
+  test doubles compile; a seeded REA pass can give them pseudocode.
+- A class's own vtable slot is converted with the class even when its address
+  lies in another range (`ObjectClass::GetRenderCoords` 0x41BE00).
+- The base-class rule extends to parameters: a `TechnoClass *` of which only
+  `ObjectClass` members are read is typed `ObjectClass const *`.
+- `LocomotionClass`: the two COM vtables are not reproduced; `ILocomotion`
+  methods are plain virtuals in interface order, `IPersistStream` undeclared.
+- The id registry behind `TargetClass::As_*` is `IndexClass<AbstractClass *>
+  TargetIndex` in `src/target/`; `__RTDynamicCast` becomes `dynamic_cast`.
+- `CCINIClass` has its own header deriving from `INIClass`; the executable's
+  INI virtuals take `INIClass *`. The trigger-side classes (`TriggerClass`,
+  `TagClass`, `TeamClass`, `TActionClass`, `TEventClass`, `WaypointPathClass`)
+  derive from `AbstractClass`. `EventClass` keeps its 111-byte packed layout.
+- An `ArrayItems`/`ArrayCount` pair migrates to a `DynamicVectorClass Array`
+  by turning the pair into references into the vector.
+- Deliberate changes, each commented at the function: null-string reads answer
+  0 or false; `RemoveCharacter` of NUL does nothing; `FromInteger` widths over
+  15 are cut; a null trigger argument counts as absent; `Read3Bytes` zeroes
+  unparsed words; an allocation failure skips the entry instead of
+  dereferencing null; `FindIndexByName` compares the full name.
+- Owed: the `TechnoClass` base chain (`ObjectClass` → `MissionClass` →
+  `RadioClass` → `TechnoClass`, with `WhatAmI`, `GetOwningHouse` and `GetType`
+  overrides in every test double) as one coordinated step; `CellClass::
+  GetFloorHeight` from 1,979 bytes of disassembly; the type arrays for units,
+  aircraft and infantry; a seeded pass for the vtable-only slots.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

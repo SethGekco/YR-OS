@@ -2,21 +2,43 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
-// A campaign entry from battle.ini (YRpp CampaignClass.h). Only the type
-// array lookup is converted so far (MERGE: idxCD, Scenario, FinalMovie,
-// Description).
+class INIClass;
+
+// A campaign entry from battle.ini (YRpp CampaignClass.h), 0x3A0 bytes:
+// an AbstractTypeClass followed by the CD, the first scenario, the final
+// movie and the description. The INI constructor, the list loader and the
+// array lookup are converted (MERGE: LoadFromINI, the vtable at 0x7E4A28).
 class CampaignClass : public AbstractTypeClass
 {
 public:
+	// Every campaign: the DynamicVectorClass<CampaignClass*> at 0xA83CF8.
+	// The constructor appends to it.
+	static DynamicVectorClass<CampaignClass *> Array;
+
+	// A campaign named `id`, no CD (-1), no scenario, no final movie (-1),
+	// an empty description; appended to Array.
+	explicit CampaignClass(char const * id);
+	CampaignClass() = default;
+
 	AbstractType WhatAmI() const override { return AbstractType::Campaign; }
+
+	// Reads [Battles] of battle.ini: each value names a campaign, found in
+	// Array (case-insensitive) or made new, which then loads itself from
+	// its own section (LoadFromINI through the vtable).
+	static void CreateFromINIList(INIClass * ini);
 
 	// The index in CampaignClass::Array of the campaign with this ID
 	// (case-insensitive), or -1. Unlike the other type lookups this one
 	// has no null test; a null ID is treated as "not found" here.
 	static int FindIndex(char const * id);
 
-	// All campaigns: Items and Count of the DynamicVectorClass<CampaignClass*>
-	// at 0xA83CF8 (MERGE when the vector itself exists).
-	static CampaignClass ** ArrayItems; // 0xA83CFC
-	static int ArrayCount;              // 0xA83D08
+	// Array's Items and Count under the names earlier conversions used
+	// (references into Array).
+	static CampaignClass **& ArrayItems; // 0xA83CFC
+	static int & ArrayCount;             // 0xA83D08
+
+	int idxCD = -1;                 // +0x98
+	char Scenario[512] = {};        // +0x9C   the first scenario's file name
+	int FinalMovie = -1;            // +0x29C
+	WideChar Description[128] = {}; // +0x2A0
 };

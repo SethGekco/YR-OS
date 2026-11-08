@@ -1,6 +1,7 @@
 // VERIFIES 0x6B7B90
 // VERIFIES 0x6B7D30
 // VERIFIES 0x6B7D50
+// VERIFIES 0x6B7C40
 // VERIFIES 0x6B7B90 (SpawnManagerClass::SetTarget), 0x6B7D30
 // (CountAliveSpawns), 0x6B7D50 (CountDockedSpawns). Expected values read off
 // the pseudocode.
@@ -54,6 +55,18 @@ int main()
 		std::printf("FAIL null target queued\n");
 		++failures;
 	}
+	// UpdateTarget: the queued target becomes the target.
+	manager.Target = a;
+	manager.NewTarget = b;
+	if (!manager.UpdateTarget() || manager.Target != b || manager.NewTarget != nullptr) {
+		std::printf("FAIL update target\n");
+		++failures;
+	}
+	if (manager.UpdateTarget() || manager.Target != b) {
+		std::printf("FAIL update without a queued target\n");
+		++failures;
+	}
+
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

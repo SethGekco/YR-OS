@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/structures.h"
+
 // RTTI kinds (YRpp AbstractType); only the values the converted functions
 // test are listed. The full list of 74 names the executable carries is in
 // AbstractClass::GetRTTIName's table.
@@ -8,15 +10,20 @@ enum class AbstractType : int
 	None = 0,
 	Unit = 1,
 	Aircraft = 2,
+	Anim = 4,
 	AnimType = 5,
 	Building = 6,
 	BuildingType = 7,
+	Bullet = 8,
+	BulletType = 9,
 	Campaign = 10,
 	Cell = 11,
 	Factory = 12,
+	House = 13,
 	HouseType = 14,
 	Infantry = 15,
 	IsotileType = 18,
+	Overlay = 20,
 	ScriptType = 27,
 	SuperWeaponType = 32,
 	TaskForce = 33,
@@ -30,6 +37,7 @@ enum class AbstractType : int
 	AITriggerType = 59,
 	CaptureManager = 66,
 	Bomb = 68,
+	DiskLaser = 73,
 };
 
 // Bits of AbstractClass::AbstractFlags (YRpp AbstractFlags): which of the
@@ -67,6 +75,20 @@ public:
 	// (+0x10) of the IRTTITypeInfo interface vtable at +0x04, a __stdcall
 	// that receives the interface pointer; here it is a plain virtual.
 	virtual int Fetch_ID() const;
+
+	// Slot 18 (+0x48): where the object is, written into `coords` and
+	// returned. AbstractClass's own entry (0x4104C0) has no pseudocode
+	// (vtable-only virtual, docs/PLAN.md); from its disassembly it copies the
+	// CoordStruct at 0x887680, storage nothing initializes, so (0, 0, 0).
+	virtual CoordStruct * GetCoords(CoordStruct * coords) const
+	{
+		*coords = CoordStruct{0, 0, 0};
+		return coords;
+	}
+
+	// Slot 21 (+0x54): whether the object is flying. AbstractClass's entry
+	// (0x410530) is `xor al, al; ret`, vtable-only as above.
+	virtual bool IsInAir() const { return false; }
 
 	// `object` when it is one of the four TechnoClass kinds (unit, aircraft,
 	// building, infantry), otherwise null. Null in gives null out (?).

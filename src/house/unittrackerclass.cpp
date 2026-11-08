@@ -78,3 +78,12 @@ void UnitTrackerClass::ToPCFormat()
 	}
 	InNetworkFormat = 0;
 }
+
+// gamemd 0x749040 UnitTrackerClass::DecrementUnitCount(int index)
+void UnitTrackerClass::DecrementUnitCount(int index)
+{
+	// The original only checks the upper bound.
+	if (index >= 0 && index < UnitCount) {
+		--UnitTotals[index];
+	}
+}

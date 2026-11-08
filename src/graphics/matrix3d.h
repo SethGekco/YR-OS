@@ -1,10 +1,25 @@
 #pragma once
 
+struct Quaternion;
+
 // A 3x4 transform (rotation plus translation) as the voxel renderer uses it,
-// 48 bytes. Name and layout from YRpp's Matrix3D.h.
+// 48 bytes. Name and layout from YRpp's Matrix3D.h. Converted from gamemd
+// 0x646980 / 0x646730 (the quaternion conversions; the rest of the matrix
+// arithmetic is in graphics/matrix3dmath.h).
 struct Matrix3D
 {
 	float row[3][4];
+
+	// The rotation matrix of a unit quaternion, with a zero translation,
+	// written into `out` (__fastcall: out in ECX, the quaternion in EDX).
+	// Every intermediate is stored as a float, as the x87 code does.
+	static void FromQuaternion(Matrix3D * out, Quaternion const * quaternion);
+
+	// The unit quaternion of the rotation part of `matrix`, written into
+	// `out` and returned. Quirk kept: a zero trace gives the identity
+	// quaternion outright; a negative one goes through the largest
+	// diagonal element.
+	static Quaternion * ToQuaternion(Quaternion * out, Matrix3D const * matrix);
 };
 static_assert(sizeof(Matrix3D) == 0x30);
 
