@@ -54,6 +54,28 @@ resume the first one and is merged instead; `tools/reindex.py --check`
 verifies the index against the files. Done 2026-11-08: all 403 gained
 pseudocode, plus 2 functions Ghidra found through them (8,987 in all).
 
+YRpp names only the virtuals someone needed. `tools/vtables.py` finds the
+rest from the executable itself: it scans `.rdata` and `.data` for runs of
+pointers into `.text`, reads the class name from the MSVC RTTI locator before
+each vtable, and writes `ledger/vtables.tsv` (one row per slot) and
+`ledger/VTABLES.md` (counts; which classes point at code the ledger has no
+function for). Function-pointer tables that are not vtables (the C++ static
+initializer list at the start of `.data`, callback arrays) count the same
+way; import thunks, text that happens to read as an address, and address
+lists without code evidence are excluded (the report lists them). `seeds.py`
+seeds every vtable target that is no function start and every other table
+target inside no function, keeping the earlier seeds, so the same three
+commands with `--output re/decomp-seeded2` do the sweep; add `--refresh` to
+`reindex.py --from` so that existing functions whose pseudocode the seeded
+analysis improved (indirect calls resolved to `FUN_…`) are replaced too.
+Done 2026-11-08: 1,042 tables (1,015 vtables with an RTTI name, 914
+classes), 10,665 distinct targets, 8,590 of them no function in the ledger;
+8,993 seeds in all, every one got pseudocode (5 minutes under a 6 GB cap),
+plus 31 functions Ghidra found through them: 8,621 new files, 658 existing
+ones refreshed, 17,608 functions in `re/decomp`. The counts in
+`ledger/VTABLES.md` are relative to the ledger at the time it was written;
+rerun `tools/vtables.py` after `tools/ledger.py` to see what is still missing.
+
 ## Building
 
 ```bash

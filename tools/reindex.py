@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Add index entries for pseudocode files that re/decomp/decompile-index.json lacks.
 
-  tools/reindex.py [--from DIR] [--dry-run]
+  tools/reindex.py [--from DIR [--refresh]] [--dry-run]
   tools/reindex.py --check
 
 REA's decompile-all only indexes the files of its own run. A second run with
@@ -18,6 +18,13 @@ lines REA writes at the top of every file:
 
 --from DIR   first copy DIR/functions/0x*.c that re/decomp/functions lacks
              (never overwrites a file)
+--refresh    with --from: also replace an existing file by DIR's version when
+             the pseudocode (the lines after the // header), the ranges or the
+             name differ, and rebuild its index entry; prints each address with
+             what changed. A seeded analysis resolves some indirect calls the
+             first run left as raw addresses, and the ledger's callees should
+             see them. Header lines that differ between any two runs
+             (analysis_profile, limitations) do not count as a change.
 --dry-run    report what would change, write nothing
 --check      rebuild every existing entry from its file and report any that
              differ from the index (a self-test of the header parsing)
@@ -116,6 +123,56 @@ def check(index):
     return bad == 0
 
 
+def body_and_shape(path):
+    """(pseudocode text after the header, name, ranges) of a function file."""
+    with open(path, 'rb') as f:
+        lines = f.read().decode('utf-8', errors='replace').split('\n')
+    name, ranges = None, []
+    i = 0
+    while i < len(lines) and lines[i].startswith('//'):
+        m = HEADER.match(lines[i])
+        if m and m.group(1) == 'name':
+            name = m.group(2)
+        elif m and m.group(1) == 'range':
+            ranges.extend(RANGE.findall(m.group(2)))
+        i += 1
+    return '\n'.join(lines[i:]), name, ranges
+
+
+def refresh_from(source, index, dry_run):
+    """Replace files whose pseudocode, name or ranges changed in DIR; return the
+    refreshed addresses and the addresses DIR lacks."""
+    entries = {e['address'].lower(): e for e in index['functions'] if ':' not in e['address']}
+    refreshed, absent = [], []
+    for path in sorted(glob.glob(os.path.join(FUNCTIONS, '0x*.c'))):
+        name = os.path.basename(path)
+        other = os.path.join(source, 'functions', name)
+        if not os.path.exists(other):
+            absent.append(name[:-2])
+            continue
+        body_a, name_a, ranges_a = body_and_shape(path)
+        body_b, name_b, ranges_b = body_and_shape(other)
+        what = [w for w, a, b in (('body', body_a, body_b), ('name', name_a, name_b),
+                                  ('range', ranges_a, ranges_b)) if a != b]
+        if not what:
+            continue
+        refreshed.append((name[:-2], what))
+        if dry_run:
+            continue
+        shutil.copyfile(other, path)
+        entry = entry_from_file(path)
+        if entry and entry['address'] in entries:
+            entries[entry['address']].clear()
+            entries[entry['address']].update(entry)
+    for addr, what in refreshed:
+        print('%s %s: %s' % ('would refresh' if dry_run else 'refreshed', addr, ', '.join(what)))
+    print('%d function files %s from %s; %d functions of re/decomp are not in it (kept)' % (
+        len(refreshed), 'would be refreshed' if dry_run else 'refreshed', source, len(absent)))
+    if absent:
+        print('  not in %s: %s' % (source, ' '.join(absent)))
+    return refreshed, absent
+
+
 def copy_from(source, dry_run):
     copied = 0
     for path in sorted(glob.glob(os.path.join(source, 'functions', '0x*.c'))):
@@ -133,8 +190,14 @@ def main(argv):
     index = load_index()
     if '--check' in argv:
         sys.exit(0 if check(index) else 1)
+    refreshed = []
     if '--from' in argv:
-        copy_from(argv[argv.index('--from') + 1], dry_run)
+        source = argv[argv.index('--from') + 1]
+        copy_from(source, dry_run)
+        if '--refresh' in argv:
+            refreshed, _ = refresh_from(source, index, dry_run)
+    elif '--refresh' in argv:
+        sys.exit('--refresh needs --from DIR')
 
     functions = index['functions']
     known = {e['address'].lower() for e in functions}
@@ -150,7 +213,7 @@ def main(argv):
         known.add(entry['address'])
         added.append(entry)
 
-    if added and not dry_run:
+    if (added or refreshed) and not dry_run:
         native = [e for e in functions if ':' not in e['address']] + added
         native.sort(key=lambda e: int(e['address'], 16))
         index['functions'] = native + [e for e in functions if ':' in e['address']]
