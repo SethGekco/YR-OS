@@ -31,6 +31,28 @@
    sound, video.
 6. Platform: windowing, input, networking, on Linux and Windows.
 
+## Decisions so far (2026-11-08)
+
+- The game's wide strings are 16-bit: `WideChar` is `char16_t`, never `wchar_t`.
+- Shared aggregates (`CellStruct`, `Point2D`, `ColorStruct`, `Matrix3D`) live in
+  `src/core/basicstructures.h` and `src/runtime/structures.h`; their operators
+  and helpers are free functions so several converters can add to them.
+- Tables the executable carries (CRC, square roots) are generated where they
+  can be reproduced exactly, and checked against the executable's bytes once.
+- Names and field offsets come from the published YRpp address list
+  (`ledger/names.tsv`, 1,705 functions); never its code.
+- `ledger/library.tsv` marks 568 functions as C runtime, C++ runtime,
+  compiler helpers or thunks. Those are not converted as game code; the 18
+  marked `behavior matters` (qsort, bsearch, rand/srand, atof/strtod,
+  _controlfp, sprintf) are converted faithfully because a mod can observe
+  them.
+- Ghidra did not make functions at 403 addresses YRpp names (vtable-only
+  virtuals, small getters); a second REA pass with those entry points is owed.
+- Minimal class declarations made by different converters for the same class
+  (`AbstractClass`, `CellClass` in `src/target/targetclass.h` against
+  `src/abstract/`, `src/cell/`) are a known ODR debt; the next wave starts by
+  merging them.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are
