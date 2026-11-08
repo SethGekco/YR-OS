@@ -163,6 +163,17 @@
   GetFloorHeight` from 1,979 bytes of disassembly; the type arrays for units,
   aircraft and infantry; a seeded pass for the vtable-only slots.
 
+## The inventory is complete (2026-11-08)
+
+Ghidra's first pass made 8,582 functions; YRpp's names seeded 403 more; the
+vtable and table sweep (`tools/vtables.py`) seeded another 8,590. The
+executable has 17,603 functions, and every vtable slot and table entry now
+points at one with pseudocode. Of the newly found, 3,944 are the C++ static
+initializers listed at the start of `.data` (each stores one constant into one
+global): they are converted as the globals' initial values, generated from
+their pseudocode, not written by hand. 1,942 functions are 16 bytes or
+smaller.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are
