@@ -2612,8 +2612,6 @@ address	size	name	callers	callee_count	callees_converted	class
 0x7c7350	33	FUN_007c7350	1	0	0	
 0x7c7371	2693	FUN_007c7371	1	0	0	
 0x7c7f20	466	FUN_007c7f20	1	0	0	
-0x7cb255	9	FUN_007cb255	1	1	0	
-0x7d3401	129	FUN_007d3401	1	4	0	
 0x7de200	725	FUN_007de200	1	0	0	
 0x7de53a	725	FUN_007de53a	1	0	0	
 0x7de87a	725	FUN_007de87a	1	0	0	
@@ -11710,43 +11708,6 @@ address	size	name	callers	callee_count	callees_converted	class
 0x7c7174	246	FUN_007c7174	0	0	0	
 0x7c726a	228	FUN_007c726a	0	0	0	
 0x7c8110	203	FUN_007c8110	0	0	0	
-0x7c8f5d	1	FUN_007c8f5d	0	0	0	
-0x7c979c	47	FUN_007c979c	0	0	0	
-0x7ca93f	20	FUN_007ca93f	0	0	0	
-0x7ca953	30	FUN_007ca953	0	2	0	
-0x7cb302	59	CRT::vfprintf(FILE*, const char*, va_list)	0	5	0	CRT
-0x7cb33d	168	FUN_007cb33d	0	1	0	
-0x7cd7ce	65	CRT::wcscspn(const wchar_t*, const wchar_t*)	0	0	0	CRT
-0x7d11d2	4	FUN_007d11d2	0	0	0	
-0x7d11d6	176	FUN_007d11d6	0	1	0	
-0x7d1286	4	FUN_007d1286	0	0	0	
-0x7d128a	92	FUN_007d128a	0	0	0	
-0x7d2f57	13	FUN_007d2f57	0	0	0	
-0x7d5791	109	FUN_007d5791	0	4	0	
-0x7d9822	4	FUN_007d9822	0	0	0	
-0x7d9826	76	FUN_007d9826	0	0	0	
-0x7d9fac	17	FUN_007d9fac	0	0	0	
-0x7da1dd	4	FUN_007da1dd	0	0	0	
-0x7da1e1	89	FUN_007da1e1	0	2	0	
-0x7da23a	4	FUN_007da23a	0	0	0	
-0x7da23e	120	FUN_007da23e	0	0	0	
-0x7da3b8	4	FUN_007da3b8	0	0	0	
-0x7da3bc	121	FUN_007da3bc	0	1	0	
-0x7da435	4	FUN_007da435	0	0	0	
-0x7da439	134	FUN_007da439	0	0	0	
-0x7da8dc	4	FUN_007da8dc	0	0	0	
-0x7da8e0	107	FUN_007da8e0	0	1	0	
-0x7da94b	4	FUN_007da94b	0	0	0	
-0x7da94f	83	FUN_007da94f	0	0	0	
-0x7dc20a	4	FUN_007dc20a	0	0	0	
-0x7dc20e	21	FUN_007dc20e	0	1	0	
-0x7dc278	4	FUN_007dc278	0	0	0	
-0x7dc27c	21	FUN_007dc27c	0	1	0	
-0x7dc582	4	FUN_007dc582	0	0	0	
-0x7dc586	86	FUN_007dc586	0	0	0	
-0x7dc69b	4	FUN_007dc69b	0	0	0	
-0x7dc69f	91	FUN_007dc69f	0	0	0	
-0x7de12f	45	___termcon	0	0	0	(free)
 0x7df7c0	242	FUN_007df7c0	0	0	0	
 0x7df8c0	242	FUN_007df8c0	0	0	0	
 0x7df9c0	259	FUN_007df9c0	0	0	0	

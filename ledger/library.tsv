@@ -92,6 +92,7 @@ address	size	kind	replacement	evidence
 0x7c8ec0	52	compiler	64-bit multiply (long long a * b)	Ghidra FID: __allmul
 0x7c8ef4	82	crt	sprintf (see note on MSVC formatting)	builds a string FILE (flags 0x42) and calls _output 0x7ce2a5; 114 game callers; behavior matters only for %e/%g (3-digit exponent) and "(null)"
 0x7c8f46	23	crt	drop: _fpmath (floating-point init)	installs the _cfltcvt table, sets _adjust_fdiv DAT_00b781a0, _setdefaultprecision
+0x7c8f5d	1	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7c8f5e	56	crt	drop: _cfltcvt_init	stores __cfltcvt, __fassign, _cropzeros, _forcdecpt into _cfltcvt_tab (PTR_FUN_0087c4d0..)
 0x7c8fb0	25	crt	std::pow (x87 _CIpow; 1 game caller 0x6fda00 - low risk, see note)	pops two x87 operands and calls the pow core 0x7c8fd2
 0x7c8fd2	467	crt	part of pow (x87 core)	467 bytes; checks in_FPUControlWord != 0x27f, log2/f2xm1 sequence, special-case dispatch
@@ -109,6 +110,7 @@ address	size	kind	replacement	evidence
 0x7c9602	266	crt	part of fwrite (_fwrite_lk)	count*size loop over _flsbuf/_write
 0x7c970c	126	crt	part of atexit (_onexit)	grows the __onexitbegin/__onexitend table with _msize/realloc under the exit lock
 0x7c978a	18	crt	atexit	returns (_onexit(fn) != 0) - 1; 37 game callers (static destructors)
+0x7c979c	47	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7c97d3	111	crt	toupper	ASCII fast path when no LC_CTYPE locale, else _toupper 0x7c9842 under lock 0x13
 0x7c9842	204	crt	part of toupper (_toupper locale path)	LCMapString through __crtLCMapStringA 0x7d10c2
 0x7c990e	46	crt	isalpha	ctype table mask 0x103 (_ALPHA)
@@ -146,6 +148,8 @@ address	size	kind	replacement	evidence
 0x7ca858	110	crt	vswprintf	wide string FILE + _woutput with the caller's va_list
 0x7ca8c6	41	crt	wcschr	scan for the wchar or NUL
 0x7ca8ef	80	cxxrt	__RTCastToVoid	SEH frame, FindCompleteObject 0x7cac4c on a non-null pointer
+0x7ca93f	20	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7ca953	30	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7ca971	34	cxxrt	bad_typeid::bad_typeid(const char*)	exception ctor 0x7d2e9b then vftable PTR_FUN_007f95d0
 0x7ca993	28	cxxrt	bad_typeid scalar deleting destructor	~exception then operator delete if (flags & 1)
 0x7ca9af	5	thunk	jump to exception::~exception 0x7d2f41	5-byte jmp thunk (E9) to 0x7d2f41
@@ -172,7 +176,11 @@ address	size	kind	replacement	evidence
 0x7cb19c	47	crt	fflush	NULL -> flsall 0x7cb25e, else _fflush_lk under the stream lock
 0x7cb1cb	46	crt	part of fflush (_fflush_lk + _commit)	flushes then _commit 0x7d30d1 when flag 0x4000
 0x7cb1f9	92	crt	part of fflush (_flush)	writes _ptr-_base bytes with _write and resets the buffer
+0x7cb255	9	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7cb25e	164	crt	part of fflush (flsall / _flushall)	walks __piob under the IOB scan lock
+0x7cb302	59	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7cb33d	168	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7cb3e5	20	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7cb3f9	47	crt	drop: _lock_file (stream lock)	stream index -> lock number 0x1c+ for the static _iob, else EnterCriticalSection at +0x20
 0x7cb428	35	crt	drop: _lock_file2	same as 0x7cb3f9 with explicit index
 0x7cb44b	47	crt	drop: _unlock_file	LeaveCriticalSection counterpart of 0x7cb3f9
@@ -245,6 +253,7 @@ address	size	kind	replacement	evidence
 0x7cd662	25	crt	ctime	localtime 0x7cd2cb then asctime 0x7d57fe
 0x7cd680	257	crt	_strnicmp	case fold compare up to n; 7 game callers
 0x7cd790	62	crt	strcspn	32-byte bitmap of the control set, returns the index of the first member
+0x7cd7ce	65	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7cd80f	253	crt	drop: WinMainCRTStartup (program entry)	Ghidra FID: entry; GetVersion, _heap_init, _mtinit, _ioinit, _setargv, _setenvp, _cinit, calls WinMain 0x6bb9a0, exit
 0x7cd917	37	crt	drop: _amsg_exit	Ghidra FID name; _FF_MSGBANNER + _NMSG_WRITE + _exit(255)
 0x7cd93c	35	crt	drop: fast_error_exit	_FF_MSGBANNER, _NMSG_WRITE, ExitProcess(255)
@@ -307,6 +316,10 @@ address	size	kind	replacement	evidence
 0x7d0f45	312	crt	realloc	malloc/free fallbacks, __sbh_resize_block, HeapReAlloc
 0x7d107d	69	crt	_msize	small-block size or HeapSize
 0x7d10c2	511	crt	part of locale (__crtLCMapStringA)	LCMapStringA/W with MultiByteToWideChar fallback; SEH frame
+0x7d11d2	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7d11d6	176	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7d1286	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7d128a	92	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7d12e6	43	crt	part of locale (strnlen helper)	counts bytes up to n
 0x7d1311	117	crt	part of ctype (_isctype)	ctype table lookup with lead-byte handling through __crtGetStringTypeA
 0x7d1386	84	crt	drop: _mtinit	TlsAlloc, first ptd via calloc 0x7d3374
@@ -342,12 +355,14 @@ address	size	kind	replacement	evidence
 0x7d2ed8	74	cxxrt	exception::exception(const exception&)	vftable PTR_FUN_007f990c, copies _m_what / _m_doFree
 0x7d2f22	31	cxxrt	exception::operator=	Ghidra FID name
 0x7d2f41	22	cxxrt	exception::~exception	Ghidra FID name; frees _m_what when _m_doFree
+0x7d2f57	13	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7d2f64	58	cxxrt	_CxxThrowException (throw)	Ghidra FID name; RaiseException(0xE06D7363, ...)
 0x7d2fc8	249	crt	part of wide stdio (_fputwc_lk)	byte or wide write with _flsbuf/_flswbuf
 0x7d30d1	147	crt	part of fflush (_commit)	FlushFileBuffers on the OS handle
 0x7d3164	444	crt	drop: _ioinit	GetStartupInfoA inherited handles, GetStdHandle 0/1/2, SetHandleCount
 0x7d3320	84	crt	drop: _ioterm	DeleteCriticalSection over the fd table; uncalled
 0x7d3374	141	crt	calloc	size*count, __sbh_alloc_block or HeapAlloc, memset 0
+0x7d3401	129	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7d3482	429	crt	drop: _setmbcp	GetCPInfo, lead-byte ranges into _mbctype under lock 0x19
 0x7d362f	74	crt	drop: part of _setmbcp (getSystemCP)	GetACP / GetOEMCP for -2/-3
 0x7d3679	51	crt	drop: part of _setmbcp (code page table)	maps 0x3a4->0x411 (Japanese) etc.
@@ -389,6 +404,7 @@ address	size	kind	replacement	evidence
 0x7d544a	719	crt	part of _open (_sopen)	CreateFileA with share/attribute mapping, _alloc_osfhnd, text-mode Ctrl-Z handling
 0x7d5719	6	thunk	call the import directly: KERNEL32.dll!GetCurrentProcessId	6-byte jmp *[IAT 0x-] (FF 25); Ghidra name KERNEL32.DLL::GetCurrentProcessId
 0x7d571f	114	crt	_mbsrchr	strrchr when single-byte code page, else lead-byte aware scan
+0x7d5791	109	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7d57fe	202	crt	asctime	strings "SunMonTue...", "JanFebMar..."; per-thread 26-byte buffer (ptd+0x38)
 0x7d58c8	40	crt	part of asctime (store_dt: two digits)	param/10 and param%10 as chars
 0x7d58f0	318	crt	drop: _XcptFilter	xcptlookup 0x7d5a2e then the signal action table; UnhandledExceptionFilter
@@ -471,6 +487,8 @@ address	size	kind	replacement	evidence
 0x7d96a8	95	crt	drop: _lock_fhandle	lazily initialised CRITICAL_SECTION at fd entry +0xc
 0x7d9707	34	crt	drop: _unlock_fhandle	LeaveCriticalSection at fd entry +0xc
 0x7d9729	318	crt	part of ctype (__crtGetStringTypeA)	GetStringTypeA/W with MultiByteToWideChar fallback; SEH frame
+0x7d9822	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7d9826	76	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7d9872	1185	crt	part of atof/strtod/sscanf (__strgtold12): behavior matters	1,185 bytes; decimal string -> 12-byte long double with the power-of-ten tables; the rounding of every text float the game reads
 0x7d9d43	60	crt	part of strtod (_fltin2 for long double)	__strgtold12 + _ld12told; uncalled
 0x7d9d7f	93	crt	mbtowc	locale lock 0x13 around _mbtowc_lk 0x7d9ddc
@@ -479,14 +497,27 @@ address	size	kind	replacement	evidence
 0x7d9ecf	41	crt	ungetc	stream lock around _ungetc_lk 0x7d9ef8
 0x7d9ef8	110	crt	part of ungetc (_ungetc_lk)	buffer push-back, _getbuf when unbuffered
 0x7d9f66	70	cxxrt	C++ EH: unhandled msc exception check (calls terminate)	tests EXCEPTION_RECORD code 0xE06D7363, params==3, magic 0x19930520; _ValidateExecute of the handler
+0x7d9fac	17	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7d9fca	295	crt	part of wide stdio (_flswbuf)	wide twin of _flsbuf 0x7ce18d
 0x7da0f1	423	crt	part of ctype (__crtGetStringTypeW)	GetStringTypeW with WideCharToMultiByte fallback; SEH frame
+0x7da1dd	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da1e1	89	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da23a	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da23e	120	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7da2b6	491	crt	part of locale (__crtLCMapStringW)	LCMapStringW with A fallback; SEH frame
+0x7da3b8	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da3bc	121	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da435	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da439	134	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7da4bf	48	crt	part of __crtLCMapStringW (wcsnlen helper)	counts shorts up to n
 0x7da4ef	35	crt	fgetwc (uncalled)	stream lock around _fgetwc_lk 0x7da512
 0x7da512	241	crt	part of fgetwc (_fgetwc_lk)	byte/wide read with mbtowc and _filbuf
 0x7da638	237	crt	part of wide stdio (_fputwc_lk core)	wctomb then buffer write; WEOF handling
 0x7da725	597	crt	part of locale (__crtCompareStringA)	CompareStringA/W with MultiByteToWideChar fallback; SEH frame
+0x7da8dc	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da8e0	107	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da94b	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7da94f	83	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7da9a2	43	crt	part of __crtCompareStringA (strnlen helper)	counts bytes up to n
 0x7da9cd	391	crt	part of _putenv (__crtsetenv)	SetEnvironmentVariableA, _environ table realloc
 0x7dab54	88	crt	part of _putenv (findenv)	_mbsnbicoll scan of _environ
@@ -523,13 +554,21 @@ address	size	kind	replacement	evidence
 0x7dc0f6	124	crt	part of __strgtold12 (__multtenpow12)	power-of-ten tables at 0x87d6c0 / 0x87d820
 0x7dc1aa	24	cxxrt	_ValidateExecute	IsBadCodePtr on a handler pointer
 0x7dc1c2	86	cxxrt	terminate()	SEH frame; calls the per-thread terminate handler else abort 0x7dc6fa
+0x7dc20a	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7dc20e	21	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7dc23b	79	cxxrt	unexpected()	SEH frame; calls PTR_FUN_0087d71c (unexpected handler) else terminate
+0x7dc278	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7dc27c	21	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7dc291	231	crt	part of wide stdio (_filwbuf)	wide twin of _filbuf 0x7d0703
 0x7dc378	151	crt	_mbschr	strchr when single-byte code page, else lead-byte aware scan
 0x7dc40f	89	crt	_setmode (uncalled)	fd table check around _setmode_lk 0x7dc468
 0x7dc468	97	crt	part of _setmode (_setmode_lk)	_O_TEXT 0x4000 / _O_BINARY 0x8000 on _osfile
 0x7dc4c9	264	crt	part of locale (__crtGetLocaleInfoA)	GetLocaleInfoA/W with conversion; SEH frame
+0x7dc582	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7dc586	86	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7dc5dc	275	crt	part of locale (__crtGetLocaleInfoW)	GetLocaleInfoW/A with conversion; SEH frame
+0x7dc69b	4	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
+0x7dc69f	91	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7dc6fa	24	crt	abort()	_NMSG_WRITE(10 "abnormal program termination"), raise(SIGABRT=0x16), _exit(3), int 3
 0x7dc720	14	thirdparty:comsupp	_com_issue_error(HRESULT) -> throw _com_error	calls _com_raise_error 0x7dcd9c with IErrorInfo=0; 130 game callers pass HRESULTs such as 0x80004003 (E_POINTER)
 0x7dc72e	97	thirdparty:comsupp	_com_issue_errorex(HRESULT, IUnknown*, REFIID)	QueryInterface for the IID at DAT_0087d9e0 (ISupportErrorInfo), OLEAUT32 ordinal 200 (GetErrorInfo), then _com_raise_error
@@ -566,4 +605,5 @@ address	size	kind	replacement	evidence
 0x7de07c	117	crt	part of towupper/_wcsicmp (_towupper_lk)	iswctype + __crtLCMapStringW LCMAP_UPPERCASE
 0x7de0f1	31	crt	part of _getch (__initconin)	CreateFileA("CONIN$")
 0x7de110	31	crt	part of _cprintf (__initconout)	CreateFileA("CONOUT$")
+0x7de12f	45	crt	drop: CRT internal found by the vtable/table sweep (SEH filter, handler or helper)	inside the C runtime band 0x7c8a8e-0x7de1c0; no game caller
 0x7de17d	68	crt	part of _cprintf (_putch_lk)	WriteConsoleA of one byte
