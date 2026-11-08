@@ -3,6 +3,8 @@
 namespace Unsorted {
 
 int CurrentFrame = 0;
+int LevelHeight = 104;
+int BridgeHeight = 4 * 104;
 bool IsReadingAudioFile = false;
 int ScenarioInit = 0;
 bool ArmageddonMode = false;

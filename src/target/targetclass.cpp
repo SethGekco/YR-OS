@@ -11,6 +11,7 @@
 #include "trigger/tagtypeclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
 CellStruct TargetClass::NullCell = {0, 0};
@@ -91,7 +92,7 @@ AbstractClass * TargetClass::As_Abstract() const
 }
 
 // gamemd 0x6E6F20 TargetClass::As_Techno()
-AbstractClass * TargetClass::As_Techno() const
+TechnoClass * TargetClass::As_Techno() const
 {
 	if (m_RTTI != KindAbstract) {
 		return nullptr;
@@ -198,4 +199,85 @@ CellClass * TargetClass::As_Cell() const
 		return MapClass::Instance.GetCellAt(CellOf(m_ID));
 	}
 	return nullptr;
+}
+
+#include "aircraft/aircraftclass.h"
+#include "anim/animclass.h"
+#include "building/buildingclass.h"
+#include "bullet/bulletclass.h"
+#include "foot/footclass.h"
+#include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "unit/unitclass.h"
+
+// gamemd 0x6E70C0 TargetClass::As_Foot()
+FootClass * TargetClass::As_Foot() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<FootClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E7260 TargetClass::As_House()
+HouseClass * TargetClass::As_House() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<HouseClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E7670 TargetClass::As_Bullet()
+BulletClass * TargetClass::As_Bullet() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<BulletClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E7740 TargetClass::As_Anim()
+AnimClass * TargetClass::As_Anim() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<AnimClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E78E0 TargetClass::As_Infantry()
+InfantryClass * TargetClass::As_Infantry() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<InfantryClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E79B0 TargetClass::As_Unit()
+UnitClass * TargetClass::As_Unit() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<UnitClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E7A80 TargetClass::As_Building()
+BuildingClass * TargetClass::As_Building() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<BuildingClass *>(Lookup(m_ID));
+}
+
+// gamemd 0x6E7B50 TargetClass::As_Aircraft()
+AircraftClass * TargetClass::As_Aircraft() const
+{
+	if (m_RTTI != KindAbstract) {
+		return nullptr;
+	}
+	return dynamic_cast<AircraftClass *>(Lookup(m_ID));
 }

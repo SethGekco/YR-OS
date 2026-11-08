@@ -1,8 +1,10 @@
 #pragma once
 
 #include "runtime/structures.h"
+#include "runtime/vectorclass.h"
 #include "types/objecttypeclass.h"
 
+class UnitTypeClass;
 class WeaponTypeClass;
 
 // The 18 veteran/elite abilities ([VeteranAbilities]/[EliteAbilities] in
@@ -29,12 +31,12 @@ struct WeaponStruct
 
 // The rules of a unit, building, aircraft or infantry type: an
 // ObjectTypeClass (0x294 bytes) followed by the weapons, abilities and the
-// hundreds of other keys. Only the fields the converted methods read are
-// declared; names from YRpp's TechnoTypeClass.h. Converted methods: gamemd
-// 0x717880 / 0x7177C0 / 0x7177E0. Abstract, like the executable's: its
-// WhatAmI slot is pure, the four concrete kinds override it. The INI
-// constructor (0x7xxxxx) is not converted yet (MERGE); the default
-// constructor is the loading path (see AbstractTypeClass()).
+// hundreds of other keys, 0xDF8 bytes in all. Only the fields the converted
+// methods read are declared; names from YRpp's TechnoTypeClass.h. Converted
+// methods: gamemd 0x717880 / 0x7177C0 / 0x7177E0 / 0x48DCD0. Abstract, like
+// the executable's: its WhatAmI slot is pure, the four concrete kinds
+// override it. The INI constructor (0x7xxxxx) is not converted yet (MERGE);
+// the default constructor is the loading path (see AbstractTypeClass()).
 class TechnoTypeClass : public ObjectTypeClass
 {
 public:
@@ -47,10 +49,25 @@ public:
 	WeaponStruct * GetWeapon(int index);
 	WeaponStruct * GetEliteWeapon(int index);
 
-	AbilitiesStruct VeteranAbilities;     // +0x29C
-	AbilitiesStruct EliteAbilities;       // +0x2AE
-	int TurretCount;                      // +0x808
-	WeaponStruct Weapon[MaxWeapons];      // +0x898
-	WeaponStruct EliteWeapon[MaxWeapons]; // +0xA94
-	bool IsGattling;                      // +0xCD5
+	// Entry `index` of the type array of a kind (the object or the type
+	// kind: Unit/UnitType, Aircraft/AircraftType, Building/BuildingType,
+	// Infantry/InfantryType); null for any other kind. The index is not
+	// checked.
+	static TechnoTypeClass * GetByTypeAndIndex(AbstractType type, int index);
+
+	// The fields start zeroed, as the loading path and the tests expect.
+	AbilitiesStruct VeteranAbilities{};   // +0x29C
+	AbilitiesStruct EliteAbilities{};     // +0x2AE
+	UnitTypeClass * UndeploysInto = nullptr; // +0x408  the vehicle a building unpacks into
+	DynamicVectorClass<int> Prerequisite; // +0x63C  building type indices (YRpp TypeList<int>)
+	bool Gunner = false;                  // +0x805  the first passenger mans the weapon
+	int TurretCount = 0;                  // +0x808
+	WeaponStruct Weapon[MaxWeapons] = {}; // +0x898
+	WeaponStruct EliteWeapon[MaxWeapons] = {}; // +0xA94
+	bool Repairable = false;              // +0xCCC
+	bool IsGattling = false;              // +0xCD5
+	bool OmniCrusher = false;             // +0xD29  crushes anything that is not OmniCrushResistant
+	bool OmniCrushResistant = false;      // +0xD2A
+	bool ImmuneToPsionics = false;        // +0xD35
+	bool MissileSpawn = false;            // +0xD68  the spawned aircraft are missiles
 };

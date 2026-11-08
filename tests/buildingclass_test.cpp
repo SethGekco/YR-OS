@@ -2,6 +2,7 @@
 // (DisableTemporal) and VERIFIES 0x452210 (EnableTemporal). Expected states
 // worked out by hand from the pseudocode's stores.
 #include "building/buildingclass.h"
+#include "fakes.h"
 
 #include "anim/animclass.h"
 
@@ -22,7 +23,7 @@ void Check(char const * what, bool ok)
 int destroyed = 0;
 
 // AnimClass keeps ObjectClass's pure virtuals; the test needs instances.
-class Anim : public AnimClass
+class Anim : public FakeAnim
 {
 public:
 	~Anim() override { ++destroyed; }
@@ -31,7 +32,7 @@ public:
 };
 
 // BuildingClass keeps TechnoClass's pure virtuals.
-class Building : public BuildingClass
+class Building : public FakeBuilding
 {
 public:
 	TechnoTypeClass * GetTechnoType() const override { return nullptr; }

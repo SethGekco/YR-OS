@@ -1,22 +1,79 @@
 #include "techno/passengersclass.h"
 
-#include "object/objectclass.h"
+#include "foot/footclass.h"
+
+namespace {
+
+// A link of the chain read back as the FootClass the game stores there: the
+// executable copies the pointer unchanged.
+FootClass * AsFoot(ObjectClass * object)
+{
+	return static_cast<FootClass *>(object);
+}
+
+bool IsFoot(ObjectClass const * object)
+{
+	return (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
+}
+
+} // namespace
+
+// gamemd 0x4733A0 PassengersClass::AddPassenger(FootClass*)
+void PassengersClass::AddPassenger(FootClass * passenger)
+{
+	if (passenger == nullptr) {
+		return;
+	}
+	passenger->Limbo(); // through the vtable (slot 53)
+	// The passenger may bring a chain of its own: the old chain is hung
+	// behind its last foot link. A chain that runs into a non-foot object is
+	// dropped (the passenger is relinked alone), quirk kept.
+	ObjectClass * tail = passenger->NextObject;
+	bool hung = false;
+	if (tail != nullptr && IsFoot(tail)) {
+		for (;;) {
+			ObjectClass * const next = tail->NextObject;
+			if (next == nullptr) {
+				tail->NextObject = FirstPassenger;
+				hung = true;
+				break;
+			}
+			if (!IsFoot(next)) {
+				break;
+			}
+			tail = next;
+		}
+	}
+	if (!hung) {
+		passenger->NextObject = FirstPassenger;
+	}
+	FirstPassenger = passenger;
+	// Recounted from the head up to the first non-foot link.
+	NumPassengers = 0;
+	for (ObjectClass * node = passenger;;) {
+		++NumPassengers;
+		node = node->NextObject;
+		if (node == nullptr || !IsFoot(node)) {
+			return;
+		}
+	}
+}
 
 // gamemd 0x473430 PassengersClass::RemoveFirstPassenger()
-ObjectClass * PassengersClass::RemoveFirstPassenger()
+FootClass * PassengersClass::RemoveFirstPassenger()
 {
-	ObjectClass * const first = FirstPassenger;
+	FootClass * const first = FirstPassenger;
 	if (first == nullptr) {
 		return nullptr;
 	}
-	FirstPassenger = first->NextObject;
+	FirstPassenger = AsFoot(first->NextObject);
 	first->NextObject = nullptr;
 	--NumPassengers;
 	return first;
 }
 
 // gamemd 0x4734B0 PassengersClass::RemovePassenger(FootClass *)
-void PassengersClass::RemovePassenger(ObjectClass * passenger)
+void PassengersClass::RemovePassenger(FootClass * passenger)
 {
 	if (passenger == nullptr || FirstPassenger == nullptr) {
 		return;
@@ -24,7 +81,7 @@ void PassengersClass::RemovePassenger(ObjectClass * passenger)
 	ObjectClass * previous = FirstPassenger;
 	ObjectClass * current = previous->NextObject;
 	if (previous == passenger) {
-		FirstPassenger = current;
+		FirstPassenger = AsFoot(current);
 		--NumPassengers;
 		return;
 	}
@@ -47,7 +104,7 @@ void PassengersClass::RemovePassenger(ObjectClass * passenger)
 }
 
 // gamemd 0x473500 PassengersClass::IndexOf(FootClass *) const
-int PassengersClass::IndexOf(ObjectClass const * candidate) const
+int PassengersClass::IndexOf(FootClass const * candidate) const
 {
 	ObjectClass const * node = FirstPassenger;
 	if (node == nullptr) {
@@ -69,7 +126,7 @@ int PassengersClass::IndexOf(ObjectClass const * candidate) const
 		}
 		// Only FootClass objects count: a passenger chain that runs into
 		// something else ends the search.
-		if ((next->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		if (!IsFoot(next)) {
 			return 0;
 		}
 		node = next;

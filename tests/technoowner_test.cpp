@@ -5,6 +5,7 @@
 // (GetEffectTintIntensity) and 0x734270 (ClearSidebarTabObject). Expected
 // values worked out by hand from the pseudocode.
 #include "capture/capturemanagerclass.h"
+#include "fakes.h"
 #include "game/globals.h"
 #include "techno/technoclass.h"
 
@@ -22,7 +23,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class PlainTechno : public TechnoClass
+class PlainTechno : public FakeTechno
 {
 public:
 	TechnoTypeClass * GetTechnoType() const override { return nullptr; }

@@ -5,6 +5,7 @@
 // (CountTotal) and VERIFIES 0x4CA180 (GetCostPerStep). Expected states
 // worked out by hand from the pseudocode's branches.
 #include "factory/factoryclass.h"
+#include "fakes.h"
 
 #include "game/globals.h"
 #include "techno/technoclass.h"
@@ -26,7 +27,7 @@ void Check(char const * what, bool ok)
 }
 
 // TechnoClass is abstract; the test needs an object that names its type.
-class Techno : public TechnoClass
+class Techno : public FakeTechno
 {
 public:
 	explicit Techno(TechnoTypeClass * type) : Type(type) {}

@@ -499,3 +499,57 @@ bool CellClass::Tile_Is_NotWater() const
 {
 	return !In_Set(IsoTileTypeIndex, IsometricTileTypeClass::WaterSet, 14);
 }
+
+// gamemd 0x483480 CellClass::RevealCellObjects()
+void CellClass::RevealCellObjects()
+{
+	// Every object standing here (not those on the bridge) is revealed
+	// through its vtable (slot 63).
+	for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+		object->Reveal();
+	}
+}
+
+// gamemd 0x47EA90 CellClass::RemoveContent(ObjectClass*, bool)
+void CellClass::RemoveContent(ObjectClass * object, bool alt)
+{
+	if (object == nullptr) {
+		return;
+	}
+	ObjectClass *& head = alt ? AltObject : FirstObject;
+	bool unlinked = true;
+	if (head == object) {
+		head = object->NextObject;
+	} else {
+		// Walk the chain for the link before `object`; a chain that ends
+		// without it leaves the object's own link alone.
+		ObjectClass * previous = head;
+		for (;;) {
+			if (previous == nullptr) {
+				unlinked = false;
+				break;
+			}
+			ObjectClass * const next = previous->NextObject;
+			if (next == object) {
+				previous->NextObject = object->NextObject;
+				break;
+			}
+			previous = next;
+		}
+	}
+	if (unlinked) {
+		object->NextObject = nullptr;
+	}
+	// Anything but infantry that stands still gives its occupation bits
+	// back: a building those of this cell's centre, anything else those
+	// under its own position.
+	if (object->WhatAmI() != AbstractType::Infantry && object->IsStandingStill()) {
+		if (object->WhatAmI() == AbstractType::Building) {
+			CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+			object->UnmarkAllOccupationBits(centre);
+			return;
+		}
+		CoordStruct const location = object->Location;
+		object->UnmarkAllOccupationBits(location);
+	}
+}

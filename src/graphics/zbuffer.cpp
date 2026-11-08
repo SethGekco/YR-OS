@@ -48,3 +48,19 @@ void ZBuffer::Blitter(unsigned short * dest, unsigned count, unsigned value)
 		*tail = static_cast<unsigned short>(value);
 	}
 }
+
+// gamemd 0x7BCF50 ZBuffer::Fill(unsigned short)
+void ZBuffer::Fill(unsigned short value)
+{
+	// The whole surface: a rectangle from the origin of the buffer's width
+	// and height, filled through the surface's vtable (slot 5).
+	RectangleStruct rect{0, 0, Width, Height};
+	this->Surface->FillRect(rect, value);
+}
+
+// gamemd 0x7BCF90 ZBuffer::FillRect(unsigned short, RectangleStruct)
+void ZBuffer::FillRect(unsigned short value, RectangleStruct rect)
+{
+	// The rectangle is passed on by its address on the stack.
+	this->Surface->FillRect(rect, value);
+}

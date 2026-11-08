@@ -5,6 +5,7 @@
 // VERIFIES 0x439150 (PointerGotInvalid). Expected states worked out by
 // hand from the pseudocode.
 #include "bomb/bombclass.h"
+#include "fakes.h"
 #include "bomb/bomblistclass.h"
 
 #include "game/globals.h"
@@ -26,7 +27,7 @@ void Check(char const * what, bool ok)
 }
 
 // TechnoClass is abstract; the test only needs addresses.
-class Techno : public TechnoClass
+class Techno : public FakeTechno
 {
 public:
 	TechnoTypeClass * GetTechnoType() const override { return nullptr; }

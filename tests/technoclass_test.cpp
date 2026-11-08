@@ -21,6 +21,7 @@
 // (RecoilData::Fire), 0x70ED10 (RecoilData::Update). Expected values worked
 // out by hand from the pseudocode (the tint curves in the comments).
 #include "game/globals.h"
+#include "fakes.h"
 #include "house/houseclass.h"
 #include "techno/technoclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -42,7 +43,7 @@ void Check(char const * what, bool ok)
 }
 
 // A techno whose two virtuals answer from one type.
-class FakeTechno : public TechnoClass
+class TypedTechno : public FakeTechno
 {
 public:
 	TechnoTypeClass * TypePtr = nullptr;
@@ -56,7 +57,7 @@ int main()
 {
 	static BuildingTypeClass type;  // TechnoTypeClass is abstract
 	type = BuildingTypeClass{};
-	FakeTechno techno{};  // value-initialized: every field starts at zero
+	TypedTechno techno{};  // value-initialized: every field starts at zero
 	techno.TypePtr = &type;
 
 	// HasAbility.

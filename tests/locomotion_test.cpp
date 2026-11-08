@@ -18,6 +18,7 @@
 // VERIFIES 0x55ACF0 (Drawing_Code) and VERIFIES 0x55AD00 (Can_Fire)
 // Expected values read off the pseudocode (every method is a few lines).
 #include "locomotion/locomotionclass.h"
+#include "fakes.h"
 
 #include "object/objectclass.h"
 
@@ -36,7 +37,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Thing : public ObjectClass
+class Thing : public FakeObject
 {
 public:
 	AbstractType WhatAmI() const override { return AbstractType::Unit; }

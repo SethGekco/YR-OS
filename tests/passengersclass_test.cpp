@@ -3,6 +3,7 @@
 // states worked out by hand from the pseudocode and the disassembly of
 // IndexOf's loop.
 #include "techno/passengersclass.h"
+#include "fakes.h"
 
 #include "object/objectclass.h"
 
@@ -20,7 +21,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Foot : public ObjectClass
+class Foot : public FakeFoot
 {
 public:
 	Foot() { AbstractFlags = static_cast<unsigned char>(AbstractFlag::Foot) | static_cast<unsigned char>(AbstractFlag::Object); }

@@ -47,5 +47,6 @@ public:
 
 	TagTypeClass * Type = nullptr;          // +0x24
 	TriggerClass * FirstTrigger = nullptr;  // +0x28
+	int InstanceCount = 0;                  // +0x2C  objects and cells this tag is attached to
 	bool Destroyed = false;                 // +0x34
 };

@@ -32,10 +32,8 @@ struct SpawnControl
 // SpawnManagerClass.h; only the fields the converted methods touch are
 // declared (the two words of the embedded DynamicVectorClass<SpawnControl*>
 // SpawnedNodes at +0x38). Converted from gamemd 0x6B7B90 / 0x6B7D30 /
-// 0x6B7D50. CountLaunchingSpawns (0x6B7D80) waits for the ObjectClass and
-// TechnoTypeClass fields it reads.
-// MERGE: the AbstractClass base (0x24 bytes) belongs to the
-// 0x401000-0x5fffff conversion.
+// 0x6B7D50 / 0x6B7D80.
+// MERGE: the AbstractClass base (0x24 bytes) and the vtable.
 class SpawnManagerClass
 {
 public:
@@ -51,6 +49,9 @@ public:
 
 	// Nodes docked (idle or reloading).
 	int CountDockedSpawns() const;
+
+	// Nodes taking off, plus preparing missiles that are on the map.
+	int CountLaunchingSpawns() const;
 
 	SpawnControl ** SpawnedNodes_Items;  // +0x3C DynamicVectorClass::Items
 	int SpawnedNodes_Count;              // +0x48 DynamicVectorClass::Count

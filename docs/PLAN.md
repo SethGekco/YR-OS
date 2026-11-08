@@ -174,6 +174,86 @@ global): they are converted as the globals' initial values, generated from
 their pseudocode, not written by hand. 1,942 functions are 16 bytes or
 smaller.
 
+## Decisions of wave 4a (2026-11-08)
+
+- The object hierarchy is one chain now, as the executable has it:
+  `AbstractClass` → `ObjectClass` → `MissionClass` → `RadioClass` →
+  `TechnoClass` → `FootClass` → `UnitClass` / `InfantryClass` /
+  `AircraftClass`; `BuildingClass` from `TechnoClass`; `BulletClass`,
+  `AnimClass`, `TerrainClass` from `ObjectClass`; `HouseClass` and
+  `CellClass` from `AbstractClass`. The vtables were read from the
+  executable (the constructors store them: 0x7E1F50 Abstract 24 slots,
+  0x7EF060 Object 122, 0x7EDCC0 Mission 157, 0x7F0508 Radio 161, 0x7F4960
+  Techno 309, 0x7E8C94 Foot 341, 0x7F5C70 Unit 344, 0x7EB058 Infantry 343,
+  0x7E22A4 Aircraft 341, 0x7E3EBC Building 322, 0x7E46E4 Bullet 125,
+  0x7E3354 Anim 124, 0x7F522C Terrain 122, 0x7EA8A0 House 24); YRpp's
+  declaration order matches them at every slot YRpp gives an address for.
+  `AbstractType` lists all 74 kinds; each concrete `WhatAmI` is the
+  `mov eax, N` its vtable points at.
+- The "pure-call stub" the earlier waves spoke of is 0x4C9150, a shared
+  `xor eax, eax; ret`. The abstract classes hold it at `WhatAmI`, `Size` and
+  `GetClassID`, `TechnoClass` also at `Destroyed` (+0x3B8) and `ForceCreate`
+  (+0x490); those stay pure (or undeclared). `GetOwningHouse` (+0x3C) and
+  `GetType` (+0x88) are not stubs in `ObjectClass`'s vtable (0x4104A0 and
+  0x4E0130 return zero), so they are plain virtuals answering null now, and
+  `GetOwningHouse` sits on `AbstractClass` where its slot is. Wave 3a's
+  "pure in the executable as well" for them was wrong.
+- Slot rule: a declared vtable slot gets its converted body, or a body from
+  the disassembly when the slot is vtable-only (no marker, as before), or
+  `= 0` when the class's body exists but is not converted. The pure
+  declaration is repeated (`override = 0`) in every concrete class whose
+  vtable overrides the slot with unconverted code, so the concrete game
+  classes stay abstract here until those bodies are converted; the slot
+  list is the next waves' to-do. Pure now: `ObjectClass::Limbo`,
+  `UnmarkAllOccupationBits`, `GetHeight`; `RadioClass::SendToFirstLink`;
+  `TechnoClass::GetFLH`, `vt_entry_2B0`, `SelectWeapon`, `ScanForTiberium`,
+  `SetTarget`, `Uncloak`, `EnterIdleMode`, `RadarTrackingFlash`;
+  `FootClass::SetDestination`, `GetCurrentSpeed`; `UnitClass::GetUIName`,
+  `ReadyToNextMission`, `RemoveGunner`; `InfantryClass::GetUIName`,
+  `ReadyToNextMission`; `AircraftClass`'s four mission slots;
+  `BuildingClass::GetWeapon`, `SetDestination`; `TerrainClass::GetType`.
+  `tests/fakes.h` fills them (`Concrete<Base>`, `FakeObject`, `FakeTechno`,
+  `FakeUnit`, ...) so no test carries its own double any more.
+- A function Ghidra left as `FUN_` whose address is a vtable slot takes the
+  slot's YRpp name, with a note at the marker (`MissionClass::QueueMission`,
+  `NextMission`, `ForceMission`, `ObjectClass::GetMapCoords`,
+  `TechnoClass::CanBeRepaired`, `GetWeapon`, `Guard`, `SetDestination`,
+  `BuildingClass::CanBeRepaired`).
+- `RadioClass::RadioLinks` is a real `VectorClass<TechnoClass *>`;
+  `VectorClass::SetCapacity` is slot 2 (0x40B9A0, the instantiation behind
+  that vector) and `DynamicVectorClass`'s overrides it.
+  `BuildingTypeClass::Array` became a `DynamicVectorClass` with the old
+  pair as references; `UnitTypeClass`, `AircraftTypeClass` and
+  `InfantryTypeClass` exist with their arrays only.
+- `TechnoClass` and `TechnoTypeClass` fields carry default member
+  initializers (zero) like the other classes, so a default-constructed
+  double is deterministic.
+- Deliberate changes, each commented at the function: `IsCrushable` with no
+  crusher or a crusher without an owner answers "not allied" where the
+  original reads through a null house; `SetLinkCount` skips the zero-fill
+  when the block was not had; `NextMission` and `ForceMission` leave the
+  timer's clock word (+0xCC) alone, where the original stores an
+  uninitialized stack word.
+- Quirks kept: `QueueMission` returns nothing (YRpp declares bool; the
+  register holds the last call's result); `CanCapture` of a manager whose
+  maximum is exactly one always allows a capture; `Jumpjet_LocationClear`
+  answers true when another jumpjet holds the cell; `AddPassenger` drops a
+  chain that runs into a non-foot object; `RemoveContent` gives back the
+  bits of an object that was not in the chain; `TechnoClass::
+  GetLastFlightMapCoords` copies uninitialized storage (zero here).
+- Runtime shim without marker: `Platform_Wcsicmp` (ASCII fold) for the C
+  runtime's `_wcsicmp` 0x7DD0F8.
+- Owed: the pure slots above; `ObjectClass::GetHeight` (0x5F5F40) and
+  `UnmarkAllOccupationBits` need `MapClass::GetZPos` → `CellClass::
+  GetFloorHeight` (1,979 bytes); `RadioClass::SendCommandWithData`
+  (0x65A970) needs the disassembly (Ghidra misreads its call of the
+  AsTechno thunk); `FootClass::GetCurrentSpeed` (0x4DB1A0) needs the
+  disassembly (the pseudocode drops the x87 scaling); `CellClass`'s typed
+  getters (`GetBuilding`, `GetUnit`, ...) still return `ObjectClass *`;
+  `SpawnManagerClass`'s `AbstractClass` base; a `TerrainTypeClass` header;
+  the `AnimClass` and `BuildingClass` overrides of slots declared earlier
+  (`GetCoords`, `GetYSort`) are not re-declared pure yet.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

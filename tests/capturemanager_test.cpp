@@ -4,6 +4,7 @@
 // VERIFIES 0x4717D0 (the constructor) and VERIFIES 0x4726C0 (IsOverloading). Expected
 // values worked out by hand from the pseudocode.
 #include "capture/capturemanagerclass.h"
+#include "fakes.h"
 
 #include "house/houseclass.h"
 #include "techno/technoclass.h"
@@ -23,7 +24,7 @@ void Check(char const * what, bool ok)
 }
 
 // TechnoClass is abstract; the test only needs addresses.
-class Techno : public TechnoClass
+class Techno : public FakeTechno
 {
 public:
 	TechnoTypeClass * GetTechnoType() const override { return nullptr; }

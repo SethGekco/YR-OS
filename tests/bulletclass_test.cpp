@@ -1,6 +1,7 @@
 // VERIFIES 0x468430 (BulletClass::LoseTarget). Expected states worked out
 // by hand from the pseudocode.
 #include "bullet/bulletclass.h"
+#include "fakes.h"
 
 #include "game/globals.h"
 #include "map/mapclass.h"
@@ -20,7 +21,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Bullet : public BulletClass
+class Bullet : public FakeBullet
 {
 public:
 	HouseClass * GetOwningHouse() const override { return nullptr; }

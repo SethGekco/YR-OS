@@ -27,12 +27,20 @@ inline bool operator==(AngerStruct const & left, AngerStruct const & right)
 	return left.House == right.House && left.AngerLevel == right.AngerLevel;
 }
 
-// A player (YRpp HouseClass). Only the fields the converted functions touch
-// are declared, with their original offsets (the AbstractClass base takes
-// the first 0x24 bytes; MERGE: HouseClass base and vtable).
-class HouseClass
+// A player (YRpp HouseClass): an AbstractClass (0x24 bytes) followed by the
+// house state. Only the fields the converted functions touch are declared,
+// with their original offsets. The vtable (0x7EA8A0) has AbstractClass's
+// 24 slots; the kind and the array index are written from it (MERGE: the
+// other slots).
+class HouseClass : public AbstractClass
 {
 public:
+	// 0x50E360: mov eax, 0xD.
+	AbstractType WhatAmI() const override { return AbstractType::House; }
+
+	// Slot 16 (+0x40). 0x50E370 is vtable-only: mov eax, [ecx+0x30].
+	int GetArrayIndex() const override { return ArrayIndex; }
+
 	int ArrayIndex = -1;                 // +0x30   index in HouseClass::Array
 	HouseTypeClass * Type = nullptr;     // +0x34
 	int InfantrySelfHeal = 0;            // +0x164  hospitals owned (steps of self-healing)
@@ -76,6 +84,7 @@ public:
 	// offset, 0x59F0).
 	unsigned ThreatPosedEstimates[130][130] = {}; // +0x57E4
 	char PlainName[21] = {};             // +0x15FF4
+	WideChar UIName[21] = {};            // +0x1602A the display name (the UIName= string, or the country's)
 
 	// The house of the player at this computer.
 	static HouseClass * CurrentPlayer; // 0xA83D4C
@@ -168,4 +177,9 @@ public:
 	// Whether a house index names one of the eight multiplayer slots
 	// (YRpp PlayerAtA .. PlayerAtH, 4475 .. 4482).
 	static bool Index_IsMP(int index);
+
+	// The country's armor multiplier for a kind of type: infantry, vehicles,
+	// aircraft, or buildings (defenses, BuildCat Combat, have their own);
+	// 1 for anything else. A float field widened as the x87 does.
+	double GetArmorMultiplier(TechnoTypeClass const * type) const;
 };

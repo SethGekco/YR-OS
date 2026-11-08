@@ -5,6 +5,7 @@
 // marked cells; the proximity rule's reach of Adjacent + 1 around the
 // footprint.
 #include "display/displayclass.h"
+#include "fakes.h"
 
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -30,7 +31,7 @@ void Check(char const * what, bool ok)
 CellStruct const End{0x7FFF, 0x7FFF};
 
 // A building with an owner and a type.
-class Building : public ObjectClass
+class Building : public FakeObject
 {
 public:
 	Building(HouseClass * owner, BuildingTypeClass * type) : Owner(owner), Type(type) {}

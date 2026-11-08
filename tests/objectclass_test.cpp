@@ -8,6 +8,7 @@
 // VERIFIES 0x5F6BD0 (GetYSort) and VERIFIES 0x5F5F00 (GetCellLevel); GetCell
 // and GetZ (0x5F6960, 0x5F5F30, no ledger entries) are exercised with them.
 #include "object/objectclass.h"
+#include "fakes.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "map/mapclass.h"
@@ -30,7 +31,7 @@ void Check(char const * what, bool ok)
 }
 
 // ObjectClass is abstract; an object that names its type.
-class Thing : public ObjectClass
+class Thing : public FakeObject
 {
 public:
 	explicit Thing(ObjectTypeClass * type) : Type(type) {}

@@ -1,0 +1,35 @@
+#pragma once
+
+#include "foot/footclass.h"
+
+class EBolt;
+class UnitTypeClass;
+
+// A vehicle (YRpp UnitClass.h): a FootClass (0x6C0 bytes) followed by the
+// vehicle state. Only the fields the converted functions touch are declared,
+// with their original offsets. The vtable (0x7F5C70, 344 slots) adds three
+// drawing slots to FootClass's 341 (MERGE: UnitClass vtable and fields). A
+// slot whose body is not converted is pure here (docs/PLAN.md, wave 4a).
+class UnitClass : public FootClass
+{
+public:
+	// 0x746E20: mov eax, 1.
+	AbstractType WhatAmI() const override { return AbstractType::Unit; }
+
+	// Slot 34 (+0x88). 0x741490 is vtable-only: mov eax, [ecx+0x6C4].
+	ObjectTypeClass * GetType() const override;
+
+	// Slot 36 (+0x90). Pure: UnitClass's body (0x746B20, 357 bytes) is not
+	// converted.
+	WideChar const * GetUIName() const override = 0;
+
+	// Slot 128 (+0x200). Pure: 0x744270 (vtable-only) is not written.
+	bool ReadyToNextMission() const override = 0;
+
+	// Slot 310 (+0x4D8). Pure: 0x7464E0 (vtable-only) is not written.
+	void RemoveGunner(FootClass * gunner) override = 0;
+
+	UnitTypeClass * Type = nullptr;  // +0x6C4
+	int FlagHouseIndex = -1;         // +0x6CC  the house whose flag it carries
+	EBolt * ElectricBolt = nullptr;  // +0x6DC  the tesla bolt this unit owns
+};

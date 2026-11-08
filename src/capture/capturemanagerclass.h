@@ -52,6 +52,16 @@ public:
 	// controlled here.
 	HouseClass * GetOriginalOwner(TechnoClass const * unit) const;
 
+	// Whether `target` may be taken over: another house's, not immune, not
+	// a bunkered vehicle, not controlled already, not iron-curtained, with
+	// room here (or infinite control, or a maximum of exactly one), and not
+	// being sold or built.
+	bool CanCapture(TechnoClass * target) const;
+
+	// Whether the mind-control links are drawn: the owner, its transport or
+	// a controlled unit is selected, or a node's link timer still runs.
+	bool NeedsToDrawLinks() const;
+
 	DynamicVectorClass<ControlNode *> ControlNodes; // +0x24
 	int MaxControlNodes = 0;                        // +0x3C
 	bool InfiniteMindControl = false;               // +0x40

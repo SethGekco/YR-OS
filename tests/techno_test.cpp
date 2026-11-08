@@ -13,6 +13,7 @@
 // (VeterancyStruct::IsVeteran), 0x750010 (IsElite), 0x750090 (SetVeteran),
 // 0x7500B0 (SetElite). Expected values read off the pseudocode.
 #include "techno/radioclass.h"
+#include "fakes.h"
 #include "techno/technoclass.h"
 #include "techno/veterancystruct.h"
 
@@ -32,7 +33,7 @@ void Check(char const * what, bool ok)
 
 // TechnoClass is abstract (its type and weapon lookups are virtual); the
 // methods tested here touch neither.
-class PlainTechno : public TechnoClass
+class PlainTechno : public FakeTechno
 {
 public:
 	TechnoTypeClass * GetTechnoType() const override { return nullptr; }
@@ -48,9 +49,9 @@ int main()
 		PlainTechno dummy1;
 		PlainTechno dummy2;
 		TechnoClass * links[3] = {nullptr, nullptr, nullptr};
-		RadioClass radio{};
-		radio.RadioLinks_Items = links;
-		radio.RadioLinks_Capacity = 3;
+		FakeRadio radio{};
+		radio.RadioLinks.Items = links;
+		radio.RadioLinks.Capacity = 3;
 		Check("no links", !radio.HasAnyLink());
 		links[2] = &dummy1;
 		Check("last link counts", radio.HasAnyLink());
@@ -58,7 +59,8 @@ int main()
 		links[2] = nullptr;
 		links[0] = &dummy2;
 		Check("first link counts", radio.HasAnyLink());
-		radio.RadioLinks_Capacity = 0;
+		radio.RadioLinks.Capacity = 0;
+		radio.RadioLinks.Items = nullptr;
 		Check("empty vector has none", !radio.HasAnyLink());
 	}
 	// TechnoClass

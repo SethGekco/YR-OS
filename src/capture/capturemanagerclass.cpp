@@ -60,3 +60,83 @@ bool CaptureManagerClass::IsOverloading(bool * pipState) const
 	}
 	return false;
 }
+
+#include "game/globals.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+// gamemd 0x471C90 CaptureManagerClass::CanCapture(TechnoClass*)
+bool CaptureManagerClass::CanCapture(TechnoClass * target) const
+{
+	if (target == nullptr) {
+		return false;
+	}
+	// Not one's own, not psionic-immune, not a vehicle in a bunker, not
+	// already controlled (by an object or a house), not iron-curtained.
+	if (target->GetOwningHouse() == Owner->GetOwningHouse()) {
+		return false;
+	}
+	if (target->GetTechnoType()->ImmuneToPsionics) {
+		return false;
+	}
+	if (target->BunkerLinkedItem != nullptr && target->WhatAmI() == AbstractType::Unit) {
+		return false;
+	}
+	if (target->IsMindControlled()) {
+		return false;
+	}
+	if (target->MindControlledByHouse != nullptr) {
+		return false;
+	}
+	if (target->IsIronCurtained()) {
+		return false;
+	}
+	// Room for one more: infinite control, a free node, or (quirk) a
+	// controller whose maximum is exactly one, which may always capture.
+	if (!InfiniteMindControl && ControlNodes.Count >= MaxControlNodes && MaxControlNodes != 1) {
+		return false;
+	}
+	// Not while the target is being sold or built.
+	if (target->CurrentMission == Mission::Selling || target->CurrentMission == Mission::Construction) {
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x472640 CaptureManagerClass::NeedsToDrawLinks()
+bool CaptureManagerClass::NeedsToDrawLinks() const
+{
+	// The links show while the controller, its transport or a controlled
+	// unit is selected, or while a node's link timer still runs.
+	TechnoClass const * const owner = Owner;
+	if (owner->IsSelected) {
+		return true;
+	}
+	TechnoClass const * const transport = owner->Transporter;
+	if (transport != nullptr && transport->IsSelected) {
+		return true;
+	}
+	for (int i = ControlNodes.Count - 1; i >= 0; --i) {
+		ControlNode const * node = ControlNodes.Items[i];
+		if (node->Unit->IsSelected) {
+			return true;
+		}
+		// The timer's frames left, inlined: a stopped timer (StartTime -1)
+		// counts its TimeLeft as is.
+		int left = node->LinkDrawTimer.TimeLeft;
+		if (node->LinkDrawTimer.StartTime == -1) {
+			if (left > 0) {
+				return true;
+			}
+		} else {
+			int const elapsed = Unsorted::CurrentFrame - node->LinkDrawTimer.StartTime;
+			if (elapsed < left) {
+				left -= elapsed;
+				if (left > 0) {
+					return true;
+				}
+			}
+		}
+	}
+	return false;
+}

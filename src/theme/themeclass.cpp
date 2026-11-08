@@ -59,3 +59,47 @@ int ThemeClass::FindIndex(char const * id) const
 	}
 	return -1;
 }
+
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "scenario/scenarioclass.h"
+#include "session/sessionclass.h"
+
+// gamemd 0x721140 ThemeClass::IsAvailable(int)
+bool ThemeClass::IsAvailable(int index) const
+{
+	// The two special indices (-2 and -3) are always available; the compare
+	// against the count is unsigned, so any other negative index is not.
+	if (index == -3 || index == -2) {
+		return true;
+	}
+	if (static_cast<unsigned>(Themes_Count) <= static_cast<unsigned>(index)) {
+		return false;
+	}
+	ThemeControl const * theme = Themes_Items[index];
+	if (!theme->Exists) {
+		return false;
+	}
+	if (!theme->Normal) {
+		return false;
+	}
+	// A theme bound to a side plays for that side's player only.
+	if (HouseClass::CurrentPlayer != nullptr && theme->Side != -1
+		&& HouseClass::CurrentPlayer->Type->SideIndex != theme->Side) {
+		return false;
+	}
+	// In the campaign, a theme waits for the scenario it is introduced in.
+	if (SessionClass::Instance.GameMode == 0 && ScenarioClass::Instance->TechLevel < theme->Scenario) {
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x7211E0 ThemeClass::IsNormal(int)
+bool ThemeClass::IsNormal(int index) const
+{
+	if (index != -3 && index != -2 && static_cast<unsigned>(index) < static_cast<unsigned>(Themes_Count)) {
+		return Themes_Items[index]->Normal;
+	}
+	return false;
+}

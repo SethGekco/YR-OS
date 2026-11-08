@@ -2,6 +2,7 @@
 // (FootClass::ClearNavigationList). Expected states worked out by hand from
 // the pseudocode.
 #include "foot/footclass.h"
+#include "fakes.h"
 
 #include "abstract/abstractclass.h"
 
@@ -19,7 +20,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Foot : public FootClass
+class Foot : public FakeFoot
 {
 public:
 	TechnoTypeClass * GetTechnoType() const override { return nullptr; }

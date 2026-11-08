@@ -5,15 +5,24 @@
 #include "runtime/structures.h"
 
 class AbstractTypeClass;
+class AircraftClass;
+class AnimClass;
+class BuildingClass;
+class BulletClass;
+class FootClass;
+class HouseClass;
+class InfantryClass;
 class ObjectClass;
 class TagClass;
 class TagTypeClass;
 class TeamClass;
 class TeamTypeClass;
+class TechnoClass;
 class TechnoTypeClass;
 class TerrainClass;
 class TriggerClass;
 class TriggerTypeClass;
+class UnitClass;
 
 // A saveable reference to a game object or a cell: 5 bytes, an id and the
 // kind of thing it names. Names from YRpp's TargetClass.h; converted from
@@ -44,13 +53,20 @@ public:
 	AbstractClass * As_Abstract() const;
 
 	// The object when it is a unit, aircraft, building or infantry
-	// (AbstractClass::AsTechno). Typed AbstractClass * until TechnoClass
-	// joins the hierarchy (MERGE: the TechnoClass base chain).
-	AbstractClass * As_Techno() const;
+	// (AbstractClass::AsTechno).
+	TechnoClass * As_Techno() const;
 
 	// The object as the named class, null when it is not one (the
 	// executable's dynamic_cast).
 	ObjectClass * As_Object() const;
+	FootClass * As_Foot() const;
+	UnitClass * As_Unit() const;
+	InfantryClass * As_Infantry() const;
+	AircraftClass * As_Aircraft() const;
+	BuildingClass * As_Building() const;
+	BulletClass * As_Bullet() const;
+	AnimClass * As_Anim() const;
+	HouseClass * As_House() const;
 	AbstractTypeClass * As_AbstractType() const;
 	TechnoTypeClass * As_TechnoType() const;
 	TriggerClass * As_Trigger() const;

@@ -19,6 +19,12 @@ public:
 	// destructor is not converted here.
 	virtual ~VectorClass() = default;
 
+	// Slot 2 (+0x08). Resizes the storage to `capacity` elements, keeping
+	// the ones that fit; with `items` the caller's buffer is used instead
+	// of a new block. Zero clears the vector. False when the block could
+	// not be had. (Slot 1, operator==, is not declared.)
+	virtual bool SetCapacity(int capacity, T * items = nullptr);
+
 	// Slot 3 (+0x0C). Frees the storage when it is owned and forgets the
 	// capacity. Storage the caller supplied is kept pointed at.
 	virtual void Clear();
@@ -36,11 +42,9 @@ template<class T>
 class DynamicVectorClass : public VectorClass<T>
 {
 public:
-	// Slot 2 (+0x08). Resizes the storage to `capacity` elements, keeping
-	// the ones that fit; with `items` the caller's buffer is used instead
-	// of a new block. Zero clears the vector. False when the block could
-	// not be had. (MERGE: VectorClass's own version of this slot.)
-	virtual bool SetCapacity(int capacity, T * items = nullptr);
+	// Slot 2 (+0x08). As VectorClass's, and the Count is cut to the new
+	// capacity.
+	bool SetCapacity(int capacity, T * items = nullptr) override;
 
 	// Slot 3 (+0x0C).
 	void Clear() override;
@@ -85,8 +89,46 @@ VectorClass<T>::VectorClass(int capacity, T * items)
 	}
 }
 
+// gamemd 0x40B9A0 VectorClass<T>::SetCapacity(int, T *)
+// (the instantiation behind RadioClass::RadioLinks' vtable at 0x7E180C)
+template<class T>
+bool VectorClass<T>::SetCapacity(int capacity, T * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+		return true;
+	}
+	IsInitialized = false;
+	T * block = items;
+	if (items == nullptr) {
+		block = static_cast<T *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(T), std::nothrow));
+	}
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) {
+		// The items that fit the new block (min of old and new capacity)
+		// are copied over.
+		int const kept = (capacity < Capacity) ? capacity : Capacity;
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) {
+			::operator delete(Items);
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
+
+// Three instantiations of the same body exist in the executable.
 // gamemd 0x477D20 VectorClass<T>::Clear()
 // gamemd 0x42F7C0 VectorClass<T>::Clear()
+// gamemd 0x40BA50 VectorClass<T>::Clear()
 template<class T>
 void VectorClass<T>::Clear()
 {

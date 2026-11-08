@@ -24,6 +24,7 @@
 // Every multiplier and amount is exactly representable, so the x87's
 // truncation cannot show.
 #include "house/houseclass.h"
+#include "fakes.h"
 
 #include "factory/factoryclass.h"
 #include "game/globals.h"
@@ -47,7 +48,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class OwnedObject : public ObjectClass
+class OwnedObject : public FakeObject
 {
 public:
 	explicit OwnedObject(HouseClass * owner) : Owner(owner) {}

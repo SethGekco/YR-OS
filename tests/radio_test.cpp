@@ -6,6 +6,7 @@
 // 0x65ADC0 (HasFreeLink), 0x65ADF0 (HasFreeLink(TechnoClass const *)).
 // Expected values read off the pseudocode.
 #include "techno/radioclass.h"
+#include "fakes.h"
 
 #include <cstdio>
 
@@ -31,9 +32,9 @@ int main()
 	TechnoClass * c = reinterpret_cast<TechnoClass *>(0x30);
 	TechnoClass * d = reinterpret_cast<TechnoClass *>(0x40);
 	TechnoClass * links[3] = {nullptr, a, b};
-	RadioClass radio{};
-	radio.RadioLinks_Items = links;
-	radio.RadioLinks_Capacity = 3;
+	FakeRadio radio{};
+	radio.RadioLinks.Items = links;
+	radio.RadioLinks.Capacity = 3;
 
 	Check("contains a", radio.ContainsLink(a));
 	Check("contains b", radio.ContainsLink(b));
@@ -51,7 +52,8 @@ int main()
 	Check("no free slot for d", !radio.HasFreeLink(d));
 	Check("own slot counts as free", radio.HasFreeLink(b));
 
-	radio.RadioLinks_Capacity = 0;
+	radio.RadioLinks.Capacity = 0;
+	radio.RadioLinks.Items = nullptr;
 	Check("empty vector has no free slot", !radio.HasFreeLink() && !radio.HasFreeLink(a));
 	Check("empty vector contains nothing", !radio.ContainsLink(a) && radio.FindLinkIndex(a) == -1);
 

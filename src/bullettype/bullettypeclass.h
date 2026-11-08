@@ -15,5 +15,7 @@ public:
 	// The spawn delay after scaling by the firer's ROF multipliers.
 	void SetScaledSpawnDelay(int delay);
 
+	bool AA = false;          // +0x2A4  may be fired at aircraft
+	bool AG = false;          // +0x2A5  may be fired at ground targets
 	int ScaledSpawnDelay = 0; // +0x2E8
 };

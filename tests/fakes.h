@@ -1,0 +1,179 @@
+#pragma once
+
+// Ready-made concrete doubles for the game-object hierarchy, for tests that
+// need an instance of a class the conversion leaves abstract. Every slot the
+// hierarchy declares pure because its body is not converted yet (see
+// docs/PLAN.md, wave 4a) is answered here with the simplest observable
+// value, and what the test may want to see is recorded in a field.
+//
+// Concrete<Base> works for every class of the chain: its overrides are
+// written as plain virtuals (no `override`), so for a base that lacks a
+// slot they are new virtuals nothing calls. Slots the base converts (the
+// mission slots, SetDestination, RemoveGunner, GetWeapon) are forwarded to
+// the nearest converted body rather than hidden.
+
+#include "abstract/abstractclass.h"
+#include "aircraft/aircraftclass.h"
+#include "anim/animclass.h"
+#include "building/buildingclass.h"
+#include "bullet/bulletclass.h"
+#include "foot/footclass.h"
+#include "house/houseclass.h"
+#include "infantry/infantryclass.h"
+#include "mission/missionclass.h"
+#include "object/objectclass.h"
+#include "techno/radioclass.h"
+#include "techno/technoclass.h"
+#include "terrain/terrainclass.h"
+#include "unit/unitclass.h"
+
+#include <type_traits>
+
+template<class Base>
+class Concrete : public Base
+{
+public:
+	using Base::Base;
+
+	// ObjectClass
+	virtual bool Limbo()
+	{
+		++Limbos;
+		return false;
+	}
+	virtual void UnmarkAllOccupationBits(CoordStruct const & coords)
+	{
+		++Unmarks;
+		LastUnmarked = coords;
+	}
+	virtual int GetHeight() const { return Height; }
+
+	// TechnoClass
+	virtual CoordStruct * GetFLH(CoordStruct * result, int, CoordStruct) const
+	{
+		*result = this->Location;
+		return result;
+	}
+	virtual bool vt_entry_2B0() const { return false; }
+	virtual int SelectWeapon(AbstractClass *) const { return 0; }
+	virtual CellStruct * ScanForTiberium(CellStruct * result, int, int) const
+	{
+		*result = CellStruct{0, 0};
+		return result;
+	}
+	virtual void SetTarget(AbstractClass * target)
+	{
+		++TargetsSet;
+		LastTarget = target;
+	}
+	virtual void Uncloak(bool) { ++Uncloaks; }
+	virtual bool EnterIdleMode(bool, bool) { return false; }
+	virtual void RadarTrackingFlash() { ++RadarFlashes; }
+	virtual int GetCurrentSpeed() const { return 0; }
+	virtual RadioCommand SendToFirstLink(RadioCommand) { return RadioCommand::AnswerInvalid; }
+
+	// Slots converted on a base and left pure on a derived class: forwarded
+	// to the converted body so a test of that body still reaches it.
+	virtual WeaponStruct * GetWeapon(int index)
+	{
+		if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			return this->TechnoClass::GetWeapon(index);
+		} else {
+			return nullptr;
+		}
+	}
+	virtual void SetDestination(AbstractClass * destination, bool unknown)
+	{
+		++DestinationsSet;
+		LastDestinationSet = destination;
+		if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			this->TechnoClass::SetDestination(destination, unknown);
+		}
+	}
+	virtual void RemoveGunner(FootClass * gunner)
+	{
+		++GunnersRemoved;
+		LastGunnerRemoved = gunner;
+	}
+	virtual void QueueMission(Mission mission, bool start)
+	{
+		if constexpr (std::is_base_of_v<MissionClass, Base>) {
+			this->MissionClass::QueueMission(mission, start);
+		}
+	}
+	virtual bool NextMission()
+	{
+		if constexpr (std::is_base_of_v<MissionClass, Base>) {
+			return this->MissionClass::NextMission();
+		} else {
+			return false;
+		}
+	}
+	virtual void ForceMission(Mission mission)
+	{
+		if constexpr (std::is_base_of_v<MissionClass, Base>) {
+			this->MissionClass::ForceMission(mission);
+		}
+	}
+	virtual bool ReadyToNextMission() const { return Ready; }
+	virtual WideChar const * GetUIName() const
+	{
+		static WideChar const Name[] = u"Fake";
+		return Name;
+	}
+
+	int Height = 0;
+	bool Ready = true;
+	int Limbos = 0;
+	int Unmarks = 0;
+	CoordStruct LastUnmarked{};
+	int TargetsSet = 0;
+	AbstractClass * LastTarget = nullptr;
+	int Uncloaks = 0;
+	int RadarFlashes = 0;
+	int DestinationsSet = 0;
+	AbstractClass * LastDestinationSet = nullptr;
+	int GunnersRemoved = 0;
+	FootClass * LastGunnerRemoved = nullptr;
+};
+
+// The abstract bases need a kind, a type and an owner from the test.
+template<class Base>
+class FakeAbstract : public Concrete<Base>
+{
+public:
+	explicit FakeAbstract(AbstractType kind = AbstractType::Unit) : Kind(kind) {}
+	AbstractType WhatAmI() const override { return Kind; }
+	ObjectTypeClass * GetType() const override { return TypePtr; }
+
+	AbstractType Kind;
+	ObjectTypeClass * TypePtr = nullptr;
+};
+
+class FakeObject : public FakeAbstract<ObjectClass>
+{
+public:
+	explicit FakeObject(AbstractType kind = AbstractType::Unit, HouseClass * owner = nullptr)
+		: FakeAbstract<ObjectClass>(kind), Owner(owner) {}
+	HouseClass * GetOwningHouse() const override { return Owner; }
+	HouseClass * Owner;
+};
+
+using FakeMission = FakeAbstract<MissionClass>;
+using FakeRadio = FakeAbstract<RadioClass>;
+using FakeTechno = FakeAbstract<TechnoClass>;  // Owner is the real field
+using FakeFoot = FakeAbstract<FootClass>;
+
+// The concrete classes keep their own kind and type slot.
+using FakeUnit = Concrete<UnitClass>;
+using FakeInfantry = Concrete<InfantryClass>;
+using FakeAircraft = Concrete<AircraftClass>;
+using FakeBuilding = Concrete<BuildingClass>;
+using FakeBullet = Concrete<BulletClass>;
+using FakeAnim = Concrete<AnimClass>;
+
+class FakeTerrain : public Concrete<TerrainClass>
+{
+public:
+	ObjectTypeClass * GetType() const override { return nullptr; }
+};

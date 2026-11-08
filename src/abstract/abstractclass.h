@@ -2,14 +2,21 @@
 
 #include "runtime/structures.h"
 
-// RTTI kinds (YRpp AbstractType); only the values the converted functions
-// test are listed. The full list of 74 names the executable carries is in
-// AbstractClass::GetRTTIName's table.
+class HouseClass;
+class TechnoClass;
+
+// RTTI kinds (YRpp AbstractType), the 74 values of the executable's name
+// table at 0x816EE0 (AbstractClass::GetRTTIName). The concrete classes'
+// WhatAmI slots were read from their vtables: Unit 0x746E20 answers 1,
+// Aircraft 0x41C180 2, Anim 0x426580 4, Building 0x459EC0 6, Bullet
+// 0x46B550 8, Cell 0x487E60 11, House 0x50E360 13, Infantry 0x523340 15,
+// Terrain 0x71D300 36.
 enum class AbstractType : int
 {
 	None = 0,
 	Unit = 1,
 	Aircraft = 2,
+	AircraftType = 3,
 	Anim = 4,
 	AnimType = 5,
 	Building = 6,
@@ -22,21 +29,63 @@ enum class AbstractType : int
 	House = 13,
 	HouseType = 14,
 	Infantry = 15,
+	InfantryType = 16,
+	Isotile = 17,
 	IsotileType = 18,
+	BuildingLight = 19,
 	Overlay = 20,
+	OverlayType = 21,
+	Particle = 22,
+	ParticleType = 23,
+	ParticleSystem = 24,
+	ParticleSystemType = 25,
+	Script = 26,
 	ScriptType = 27,
+	Side = 28,
+	Smudge = 29,
+	SmudgeType = 30,
+	Special = 31,
 	SuperWeaponType = 32,
 	TaskForce = 33,
+	Team = 34,
 	TeamType = 35,
 	Terrain = 36,
+	TerrainType = 37,
+	Trigger = 38,
 	TriggerType = 39,
+	UnitType = 40,
+	VoxelAnim = 41,
+	VoxelAnimType = 42,
+	Wave = 43,
+	Tag = 44,
 	TagType = 45,
 	Tiberium = 46,
+	Action = 47,
+	Event = 48,
 	WeaponType = 49,
+	WarheadType = 50,
+	Waypoint = 51,
 	Abstract = 52,  // what TargetClass records for anything that is not a cell
+	Tube = 53,
+	LightSource = 54,
+	EMPulse = 55,
+	TacticalMap = 56,
+	Super = 57,
+	AITrigger = 58,
 	AITriggerType = 59,
+	Neuron = 60,
+	FoggedObject = 61,
+	AlphaShape = 62,
+	VeinholeMonster = 63,
+	NavyType = 64,
+	SpawnManager = 65,
 	CaptureManager = 66,
+	Parasite = 67,
 	Bomb = 68,
+	RadSite = 69,
+	Temporal = 70,
+	Airstrike = 71,
+	SlaveManager = 72,
 	DiskLaser = 73,
 };
 
@@ -51,10 +100,12 @@ enum class AbstractFlag : unsigned char
 
 // The root of the game object hierarchy, 0x24 bytes in the executable: the
 // main vtable at +0x00, three COM interface vtables (IRTTITypeInfo at +0x04,
-// then +0x08, +0x0C), then the fields the constructor at 0x410170 sets. Only
-// the virtual functions the converted code calls are declared; the main
-// vtable has eleven slots before WhatAmI (COM interfaces, Detach, ...) which
-// are not modelled yet (MERGE: AbstractClass vtable).
+// then +0x08, +0x0C), then the fields the constructor at 0x410170 sets. The
+// main vtable has 24 slots (0x7E1F50); the eleven before WhatAmI (COM
+// interfaces, Detach, ...) are not modelled yet (MERGE: AbstractClass
+// vtable). The slots declared here are the ones converted code calls; a
+// slot whose function has no pseudocode (vtable-only) is written from its
+// disassembly without a marker.
 class AbstractClass
 {
 public:
@@ -67,14 +118,24 @@ public:
 
 	virtual ~AbstractClass() = default;
 
-	// Pure in the executable as well: slot 11 of the main vtable holds the
-	// pure-call stub for AbstractClass itself.
-	virtual AbstractType WhatAmI() const = 0; // vtable +0x2C (slot 11)
+	// Slot 11 (+0x2C). Pure here: every abstract class's vtable (Abstract,
+	// Object, Mission, Radio, Techno, Foot) holds the shared return-zero
+	// stub 0x4C9150 in this slot; the concrete classes answer their kind.
+	virtual AbstractType WhatAmI() const = 0;
 
 	// The id that saving and targeting use. In the executable this is slot 4
 	// (+0x10) of the IRTTITypeInfo interface vtable at +0x04, a __stdcall
 	// that receives the interface pointer; here it is a plain virtual.
 	virtual int Fetch_ID() const;
+
+	// Slot 15 (+0x3C): the house that owns the object. AbstractClass's own
+	// entry (0x4104A0) is `xor eax, eax; ret`, vtable-only: no house.
+	// TechnoClass answers its Owner.
+	virtual HouseClass * GetOwningHouse() const { return nullptr; }
+
+	// Slot 16 (+0x40): the object's index in its class array. AbstractClass's
+	// entry (0x4104B0) is `xor eax, eax; ret`; HouseClass answers ArrayIndex.
+	virtual int GetArrayIndex() const { return 0; }
 
 	// Slot 18 (+0x48): where the object is, written into `coords` and
 	// returned. AbstractClass's own entry (0x4104C0) has no pseudocode
@@ -86,13 +147,17 @@ public:
 		return coords;
 	}
 
+	// Slot 20 (+0x50): whether the object rests on the ground. AbstractClass's
+	// entry (0x410520) is `xor al, al; ret`, vtable-only.
+	virtual bool IsOnFloor() const { return false; }
+
 	// Slot 21 (+0x54): whether the object is flying. AbstractClass's entry
 	// (0x410530) is `xor al, al; ret`, vtable-only as above.
 	virtual bool IsInAir() const { return false; }
 
 	// `object` when it is one of the four TechnoClass kinds (unit, aircraft,
 	// building, infantry), otherwise null. Null in gives null out (?).
-	static AbstractClass * AsTechno(AbstractClass * object);
+	static TechnoClass * AsTechno(AbstractClass * object);
 
 	// The name of a kind ("Unit", "Cell", ...), "Unknown" for one the table
 	// at 0x816EE0 does not list.

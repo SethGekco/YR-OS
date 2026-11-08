@@ -19,9 +19,10 @@ public:
 	// one; the pointer is left dangling, as in the original.
 	void ReleaseSurface();
 
-	// Fill (0x7BCF50) and FillRect (0x7BCF90) wait for Surface's FillRect
-	// slot (+0x14), which the Surface-deriving tests of another range do
-	// not provide yet.
+	// Fills the whole surface / `rect` with the depth word `value`, through
+	// the surface's FillRect slot.
+	void Fill(unsigned short value);
+	void FillRect(unsigned short value, RectangleStruct rect);
 
 	// Writes `count` copies of `value` at `dest`: a leading word to align
 	// to a dword, then dword pairs, then a trailing word. (The trailing
@@ -35,4 +36,7 @@ public:
 	void * BufferHead;       // +0x18
 	void * BufferTail;       // +0x1C
 	int BufferSize;          // +0x20
+	int Unknown24;           // +0x24  (?) the constructor (0x7BC970) sets it to 0x8000
+	int Width;               // +0x28  (?) the surface's width, from the constructor's rectangle
+	int Height;              // +0x2C  (?) and its height
 };

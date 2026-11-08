@@ -1,0 +1,55 @@
+// VERIFIES 0x6B7D80 (SpawnManagerClass::CountLaunchingSpawns). Expected
+// values read off the pseudocode: TakeOff nodes count, and Preparing nodes
+// whose aircraft is on the map and a MissileSpawn.
+#include "fakes.h"
+#include "spawn/spawnmanagerclass.h"
+
+#include "aircrafttype/aircrafttypeclass.h"
+
+#include <cstdio>
+
+int main()
+{
+	int failures = 0;
+	AircraftTypeClass missileType;
+	missileType.MissileSpawn = true;
+	AircraftTypeClass planeType;
+	FakeAircraft missile;
+	missile.Type = &missileType;
+	FakeAircraft limboMissile;
+	limboMissile.Type = &missileType;
+	limboMissile.InLimbo = true;
+	FakeAircraft plane;
+	plane.Type = &planeType;
+
+	SpawnControl nodes[7]{};
+	nodes[0].Status = SpawnControl::TakeOff;
+	nodes[1].Status = SpawnControl::Preparing;  // no aircraft
+	nodes[2].Status = SpawnControl::Preparing;
+	nodes[2].Unit = &limboMissile;
+	nodes[3].Status = SpawnControl::Preparing;
+	nodes[3].Unit = &missile;
+	nodes[4].Status = SpawnControl::Preparing;
+	nodes[4].Unit = &plane;
+	nodes[5].Status = SpawnControl::Idle;
+	nodes[5].Unit = &missile;
+	nodes[6].Status = SpawnControl::TakeOff;
+	nodes[6].Unit = &plane;
+	SpawnControl * items[7] = {&nodes[0], &nodes[1], &nodes[2], &nodes[3], &nodes[4], &nodes[5], &nodes[6]};
+	SpawnManagerClass manager{};
+	manager.SpawnedNodes_Items = items;
+	manager.SpawnedNodes_Count = 7;
+	if (manager.CountLaunchingSpawns() != 3) {
+		std::printf("FAIL launching: %d\n", manager.CountLaunchingSpawns());
+		++failures;
+	}
+	manager.SpawnedNodes_Count = 0;
+	if (manager.CountLaunchingSpawns() != 0) {
+		std::printf("FAIL empty\n");
+		++failures;
+	}
+	if (failures == 0) {
+		std::printf("ok\n");
+	}
+	return failures == 0 ? 0 : 1;
+}

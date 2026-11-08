@@ -2,8 +2,9 @@
 
 #include "platform/stricmp.h"
 
-BuildingTypeClass ** BuildingTypeClass::ArrayItems = nullptr;
-int BuildingTypeClass::ArrayCount = 0;
+DynamicVectorClass<BuildingTypeClass *> BuildingTypeClass::Array;
+BuildingTypeClass **& BuildingTypeClass::ArrayItems = BuildingTypeClass::Array.Items;
+int & BuildingTypeClass::ArrayCount = BuildingTypeClass::Array.Count;
 
 namespace {
 
@@ -56,4 +57,16 @@ void BuildingTypeClass::ClearBuildUp()
 		Buildup = nullptr;
 		BuildupLoaded = false;
 	}
+}
+
+// gamemd 0x465D40 BuildingTypeClass::IsVehicle()
+bool BuildingTypeClass::IsVehicle() const
+{
+	// A building that unpacks into a vehicle and sits on one cell (both
+	// foundation tables read 1 for its Foundation).
+	if (UndeploysInto != nullptr && FoundationWidths[static_cast<int>(Shape)] == 1
+		&& FoundationHeights[static_cast<int>(Shape)] == 1) {
+		return true;
+	}
+	return false;
 }

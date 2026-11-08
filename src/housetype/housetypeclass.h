@@ -24,6 +24,7 @@ public:
 	static int FindIndexOfName(char const * name);
 
 	int ArrayIndex = -1;          // +0xB8
+	int SideIndex = -1;           // +0xBC  index in SideClass::Array
 	double FirepowerMult = 1.0;   // +0xC8
 	double GroundspeedMult = 1.0; // +0xD0
 	double AirspeedMult = 1.0;    // +0xD8
@@ -31,5 +32,10 @@ public:
 	double ROFMult = 1.0;         // +0xE8
 	double CostMult = 1.0;        // +0xF0
 	double BuildtimeMult = 1.0;   // +0xF8
+	float ArmorInfantryMult = 1.0f;  // +0x100
+	float ArmorUnitsMult = 1.0f;     // +0x104
+	float ArmorAircraftMult = 1.0f;  // +0x108
+	float ArmorBuildingsMult = 1.0f; // +0x10C
+	float ArmorDefensesMult = 1.0f;  // +0x110
 	float IncomeMult = 1.0f;      // +0x148
 };

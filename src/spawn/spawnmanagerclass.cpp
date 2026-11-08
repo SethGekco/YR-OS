@@ -43,3 +43,28 @@ bool SpawnManagerClass::UpdateTarget()
 	}
 	return false;
 }
+
+#include "aircraft/aircraftclass.h"
+#include "types/technotypeclass.h"
+
+// gamemd 0x6B7D80 SpawnManagerClass::CountLaunchingSpawns()
+int SpawnManagerClass::CountLaunchingSpawns() const
+{
+	int launching = 0;
+	for (int i = 0; i < SpawnedNodes_Count; ++i) {
+		SpawnControl const * node = SpawnedNodes_Items[i];
+		int const status = node->Status;
+		if (status == SpawnControl::TakeOff) {
+			++launching;
+		}
+		// A preparing missile that is on the map counts as well (its type is
+		// fetched through the aircraft's slot 33).
+		if (status == SpawnControl::Preparing) {
+			AircraftClass const * unit = node->Unit;
+			if (unit != nullptr && !unit->InLimbo && unit->GetTechnoType()->MissileSpawn) {
+				++launching;
+			}
+		}
+	}
+	return launching;
+}

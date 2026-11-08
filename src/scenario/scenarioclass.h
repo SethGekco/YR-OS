@@ -26,6 +26,7 @@ public:
 	// constructor that seeds it is not converted yet.
 	Randomizer Random{0u};                // +0x218
 	CellStruct Waypoints[WaypointCount];  // +0x632
+	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
 };
 
 // (?) The cell a waypoint holds when it is not set: a zero-initialized global

@@ -3,6 +3,7 @@
 #include "abstract/abstractclass.h"
 #include "runtime/structures.h"
 
+class FootClass;
 class ObjectClass;
 class TagClass;
 class TubeClass;
@@ -82,7 +83,7 @@ public:
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
 	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
-	ObjectClass * Jumpjet = nullptr;            // +0xE0  the jumpjet occupying this cell (a FootClass; typed ObjectClass, MERGE)
+	FootClass * Jumpjet = nullptr;              // +0xE0  the jumpjet occupying this cell
 	ObjectClass * FirstObject = nullptr;        // +0xE4  head of the objects standing here (ObjectClass::NextObject links them)
 	ObjectClass * AltObject = nullptr;          // +0xE8  the same for the objects on the bridge over this cell
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
@@ -122,6 +123,15 @@ public:
 
 	// The tunnel tube this cell is an end of, or null.
 	TubeClass * GetTunnel() const;
+
+	// Reveals every object standing here (not those on the bridge).
+	void RevealCellObjects();
+
+	// Unlinks `object` from the chain of this cell (the bridge's with
+	// `alt`) and, unless it is infantry or moving, clears its occupation
+	// bits: a building's at this cell's centre, anything else's under its
+	// own position.
+	void RemoveContent(ObjectClass * object, bool alt);
 
 	// Whether the objects of house `houseIndex` on this cell are drawn
 	// cloaked for the player at this computer: the cell is under that

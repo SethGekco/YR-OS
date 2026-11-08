@@ -334,3 +334,107 @@ void TechnoClass::ClearSidebarTabObject(TechnoClass * techno)
 		SidebarTabObjects[1] = nullptr;
 	}
 }
+
+#include "types/objecttypeclass.h"
+
+// TechnoClass::GetTechnoType() const at 0x6F3270: no pseudocode
+// (vtable-only); the disassembly is `mov eax, [ecx]; jmp [eax+0x88]`: the
+// type slot's answer, which the four concrete classes fill with their Type.
+TechnoTypeClass * TechnoClass::GetTechnoType() const
+{
+	return static_cast<TechnoTypeClass *>(GetType());
+}
+
+// gamemd 0x701140 TechnoClass::CanBeRepaired() const
+// (Ghidra's FUN_00701140; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::CanBeRepaired() const
+{
+	if (WhatAmI() != AbstractType::Building) {
+		return false;
+	}
+	if (GetTechnoType()->Repairable) {
+		// Health against the type's Strength, the latter through slot 34.
+		if (Health != GetType()->Strength) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// TechnoClass::Reveal() at 0x703850: no pseudocode (vtable-only); the
+// disassembly pushes 0 and calls slot 279: Uncloak(false).
+void TechnoClass::Reveal()
+{
+	Uncloak(false);
+}
+
+// TechnoClass::IsIronCurtained() const at 0x41BF40: no pseudocode
+// (vtable-only); from the disassembly, the frames left on IronCurtainTimer
+// (TimeLeft less the frames since StartTime while it runs, 0 once those
+// exceed it) are compared with zero.
+bool TechnoClass::IsIronCurtained() const
+{
+	return FramesLeft(IronCurtainTimer) > 0;
+}
+
+// TechnoClass::GetLastFlightMapCoords(CellStruct *) const at 0x459DB0: no
+// pseudocode (vtable-only); the disassembly copies the dword at 0x89C818,
+// uninitialized storage nothing in the pseudocode writes.
+CellStruct * TechnoClass::GetLastFlightMapCoords(CellStruct * result) const
+{
+	*result = CellStruct{0, 0};
+	return result;
+}
+
+// gamemd 0x70F850 TechnoClass::Guard()
+// (Ghidra's FUN_0070f850; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::Guard()
+{
+	SetDestination(nullptr, true); // slot 288
+	SetTarget(nullptr);            // slot 242
+	ArchiveTarget = nullptr;
+	ForceMission(Mission::Guard);  // slot 124
+}
+
+// gamemd 0x70E140 TechnoClass::GetWeapon(int)
+// (Ghidra's FUN_0070e140; the name is the slot's in YRpp's TechnoClass.h)
+WeaponStruct * TechnoClass::GetWeapon(int index)
+{
+	if (index == -1) {
+		return nullptr;
+	}
+	if (Veterancy.IsElite()) {
+		// The type is fetched through slot 33 for each lookup.
+		WeaponStruct * const elite = GetTechnoType()->GetEliteWeapon(index);
+		if (elite != nullptr && elite->WeaponType != nullptr) {
+			return elite;
+		}
+	}
+	return GetTechnoType()->GetWeapon(index);
+}
+
+// gamemd 0x709A30 TechnoClass::SetDestination(AbstractClass*, bool)
+// (Ghidra's FUN_00709a30; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::SetDestination(AbstractClass *, bool)
+{
+	// A bare `ret 8`: a TechnoClass that is not a FootClass or a
+	// BuildingClass goes nowhere.
+}
+
+// gamemd 0x70E280 TechnoClass::DisguiseAs(AbstractClass*)
+void TechnoClass::DisguiseAs(AbstractClass * target)
+{
+	if (target != nullptr) {
+		Disguised = true;
+		DisguiseCreationFrame = Unsorted::CurrentFrame;
+	}
+	RadarTrackingFlash(); // slot 295
+}
+
+// gamemd 0x7104A0 TechnoClass::ExitedOpenTopped(TechnoClass*)
+void TechnoClass::ExitedOpenTopped(TechnoClass * passenger) const
+{
+	if (passenger != nullptr) {
+		passenger->InOpenToppedTransport = false;
+	}
+}

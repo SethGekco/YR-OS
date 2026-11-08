@@ -22,11 +22,19 @@ static_assert(sizeof(ThemeControl) == 0x290);
 // two words of the embedded DynamicVectorClass<ThemeControl*> Themes (at
 // +0x14) that the converted methods read are declared; names from YRpp's
 // ThemeClass.h. Converted from gamemd 0x720940 / 0x7209B0 / 0x720E50 /
-// 0x721210 / 0x721270. IsAvailable (0x721140) waits for the player's side
-// and the scenario's campaign fields.
+// 0x721210 / 0x721270 / 0x721140 / 0x7211E0.
 class ThemeClass
 {
 public:
+	// Whether theme `index` may play now: it exists, is a Normal theme, is
+	// not bound to another side than the player's, and (in the campaign)
+	// has been introduced by the current scenario. The indices -2 and -3
+	// always may; any other out-of-range index may not.
+	bool IsAvailable(int index) const;
+
+	// The Normal flag of theme `index`; false out of range and for -2, -3.
+	bool IsNormal(int index) const;
+
 	// The ID of theme `index`, "No theme" when the index is out of range
 	// (compared unsigned, so a negative index is out of range).
 	char const * GetName(unsigned index) const;

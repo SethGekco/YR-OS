@@ -2,11 +2,11 @@
 
 #include "runtime/structures.h"
 
-class TechnoClass;
+class UnitClass;
 
 // A Tesla bolt being drawn between two points (YRpp EBolt.h), 0x30 bytes.
-// Only the constructor is converted (MERGE: Fire, Draw, SetOwner,
-// ClearOwner and the destructor, which reach into UnitClass).
+// Converted: the constructor, SetOwner and ClearOwner (MERGE: Fire, Draw,
+// GetSourceCoords and the destructor).
 class EBolt
 {
 public:
@@ -14,11 +14,18 @@ public:
 	// halved every draw.
 	EBolt();
 
+	// Takes `unit` as the owner, firing from its weapon `weaponSlot`, when
+	// it is a live vehicle on the map; anything else is ignored.
+	void SetOwner(UnitClass * unit, int weaponSlot);
+
+	// Forgets the owner and clears its ElectricBolt back-pointer.
+	void ClearOwner();
+
 	CoordStruct Point1{};          // +0x00
 	CoordStruct Point2{};          // +0x0C
 	int unknown_18 = 0;            // +0x18  YRpp: unknown_18 (duration?)
 	int Random = 0;                // +0x1C
-	TechnoClass * Owner = nullptr; // +0x20  a UnitClass in the game
+	UnitClass * Owner = nullptr;   // +0x20  YRpp types it TechnoClass; the game stores a UnitClass
 	int WeaponSlot = 0;            // +0x24
 	int Lifetime = 0;              // +0x28
 	bool AlternateColor = false;   // +0x2C

@@ -2,6 +2,7 @@
 // ObjectClass::GetYSort on the objects' Location; expected orders worked
 // out by hand (one bubble pass).
 #include "layer/layerclass.h"
+#include "fakes.h"
 
 #include "object/objectclass.h"
 
@@ -19,7 +20,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Thing : public ObjectClass
+class Thing : public FakeObject
 {
 public:
 	Thing(int x, int y) { Location = CoordStruct{x, y, 0}; }

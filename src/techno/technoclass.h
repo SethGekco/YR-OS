@@ -1,6 +1,8 @@
 #pragma once
 
 #include "runtime/timer.h"
+#include "techno/passengersclass.h"
+#include "techno/radioclass.h"
 #include "techno/veterancystruct.h"
 
 class AbstractClass;
@@ -43,23 +45,98 @@ struct RecoilData
 };
 static_assert(sizeof(RecoilData) == 0x20);
 
-// A unit, building, aircraft or infantry. Names from YRpp's TechnoClass.h
-// (sizeof 0x520 there; PlanningToken is the third field from the end).
-// MERGE: the base classes (RadioClass, MissionClass, ObjectClass,
-// AbstractClass) belong to the 0x401000-0x5fffff conversion; only the fields
-// the converted methods touch are declared, and only the virtuals they
-// call, by their vtable offset. The real vtable has 300-odd slots;
-// GetTechnoType is slot 33 (+0x84), GetWeapon slot 254 (+0x3F8).
-class TechnoClass
+// A unit, building, aircraft or infantry: a RadioClass (0xF0 bytes) followed
+// by the combat state, 0x520 bytes in all. Names and offsets from YRpp's
+// TechnoClass.h; only the fields the converted methods touch are declared.
+// The vtable (0x7F4960, 309 slots) adds 148 to RadioClass's 161; the slots
+// declared are those converted or frontier code calls, in vtable order with
+// their offsets. Destroyed (+0x3B8) and ForceCreate (+0x490) hold the
+// return-zero stub 0x4C9150 in TechnoClass's vtable (pure in the
+// executable) and are not declared yet. A slot whose body is not converted
+// is pure here (docs/PLAN.md, wave 4a).
+class TechnoClass : public RadioClass
 {
 public:
-	virtual ~TechnoClass() = default;
+	// Slot 15 (+0x3C). 0x6F9DC0 is vtable-only: mov eax, [ecx+0x21C].
+	HouseClass * GetOwningHouse() const override { return Owner; }
 
-	// The type this object is an instance of.
-	virtual TechnoTypeClass * GetTechnoType() const = 0;  // vtable +0x84
+	// Slot 33 (+0x84). 0x6F3270 is vtable-only: a jump through slot 34, so
+	// the type the concrete class answers.
+	TechnoTypeClass * GetTechnoType() const override;
 
-	// Weapon slot `index` of this object (the type's, or elite, weapon).
-	virtual WeaponStruct * GetWeapon(int index) = 0;      // vtable +0x3F8
+	// Slot 37 (+0x94): a building whose type is Repairable and whose health
+	// is not full.
+	bool CanBeRepaired() const override;
+
+	// Slot 44 (+0xB0). Pure: TechnoClass's body (0x6F3AD0, 653 bytes) is not
+	// converted.
+	CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const override = 0;
+
+	// Slot 63 (+0xFC). 0x703850 is vtable-only: Uncloak(false).
+	void Reveal() override;
+
+	// Slot 88 (+0x160). 0x41BF40 is vtable-only: frames left on the iron
+	// curtain timer.
+	bool IsIronCurtained() const override;
+
+	// Slot 117 (+0x1D4). 0x70C5B0 is vtable-only: mov al, [ecx+0x270].
+	bool IsBeingWarpedOut() const override { return BeingWarpedOut; }
+
+	// Slot 161 (+0x284). 0x41BEE0 is vtable-only: xor al, al.
+	virtual bool IsUnitFactory() const { return false; }
+
+	// Slot 172 (+0x2B0), YRpp's name. Pure: the body (0x70C620, vtable-only)
+	// compares the object's cell with the tactical view through code that
+	// is not converted.
+	virtual bool vt_entry_2B0() const = 0;
+
+	// Slot 185 (+0x2E4): the weapon to use against `target`. Pure: the body
+	// (0x6F3330, 1,254 bytes) is not converted.
+	virtual int SelectWeapon(AbstractClass * target) const = 0;
+
+	// Slot 189 (+0x2F4). 0x459DB0 is vtable-only: copies the CellStruct at
+	// 0x89C818, storage nothing initializes, so (0, 0). FootClass keeps a
+	// real one.
+	virtual CellStruct * GetLastFlightMapCoords(CellStruct * result) const;
+
+	// Slot 190 (+0x2F8). 0x459DC0 is vtable-only: ret 4 (nothing kept).
+	virtual void SetLastFlightMapCoords(CellStruct cell) { (void)cell; }
+
+	// Slot 206 (+0x338): the nearest ore cell within `range`. Pure: the body
+	// (0x70F8F0) has no pseudocode and is not written.
+	virtual CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const = 0;
+
+	// Slot 242 (+0x3C8). Pure: TechnoClass's body (0x6FCDB0) is not
+	// converted.
+	virtual void SetTarget(AbstractClass * target) = 0;
+
+	// Slot 244 (+0x3D0): drops destination, target and archive target and
+	// forces the Guard mission.
+	virtual void Guard();
+
+	// Slot 254 (+0x3F8): weapon slot `index` of this object: the elite
+	// weapon of an elite when the type has one there, else the normal one;
+	// -1 gives null.
+	virtual WeaponStruct * GetWeapon(int index);
+
+	// Slot 258 (+0x408). 0x41BFD0 is vtable-only: xor eax, eax.
+	virtual int GetOccupantCount() const { return 0; }
+
+	// Slot 279 (+0x45C). Pure: the body (0x7036C0) has no pseudocode and is
+	// not written.
+	virtual void Uncloak(bool playSound) = 0;
+
+	// Slot 288 (+0x480). TechnoClass's own body (0x709A30) does nothing;
+	// FootClass and BuildingClass override it.
+	virtual void SetDestination(AbstractClass * destination, bool unknown);
+
+	// Slot 289 (+0x484). Pure: the body (0x709A40) calls TemporalClass::LetGo,
+	// not converted.
+	virtual bool EnterIdleMode(bool initial, bool unused) = 0;
+
+	// Slot 295 (+0x49C). Pure: the body (0x70CCF0, vtable-only) calls
+	// RadarClass::RefreshCrd, not converted.
+	virtual void RadarTrackingFlash() = 0;
 
 	void SetArchiveTarget(AbstractClass * target);
 
@@ -112,9 +189,14 @@ public:
 	// Both tints: the airstrike curve applied to the invulnerability one.
 	int GetEffectTintIntensity(int intensity) const;
 
-	// DisguiseAs (0x70E280) waits for vtable slot +0x49C (YRpp
-	// RadarTrackingFlash; 0x70CCF0 has no pseudocode and calls
-	// RadarClass::RefreshCrd), see docs/PLAN.md.
+	// Puts on a disguise (the target is only tested for null here; YRpp
+	// declares a DWORD result the pseudocode does not show) and flashes the
+	// radar tracking.
+	void DisguiseAs(AbstractClass * target);
+
+	// A passenger left an open-topped transport: it is no longer marked as
+	// riding one. Reads nothing of `this`.
+	void ExitedOpenTopped(TechnoClass * passenger) const;
 
 	// Whether something drains this object (YRpp lists this as
 	// BuildingClass::IsBeingDrained; it reads only this field).
@@ -133,25 +215,36 @@ public:
 	// 0xB0FE60; named by behavior after YRpp's ClearSidebarTabObject.
 	static TechnoClass * SidebarTabObjects[2];
 
-	int CurrentWeaponNumber;        // +0x138
-	int CurrentGattlingStage;       // +0x140
-	int GattlingValue;              // +0x144
-	VeterancyStruct Veterancy;      // +0x150
-	CDTimerClass TargetingTimer;    // +0x180
-	CDTimerClass IronTintTimer;     // +0x198
-	int IronTintStage;              // +0x1A4
-	CDTimerClass AirstrikeTintTimer; // +0x1B4
-	int AirstrikeTintStage;         // +0x1C0
-	bool Deactivated;               // +0x1C8
-	TechnoClass * DrainingMe;       // +0x1D0
-	bool Disguised;                 // +0x1D8
-	int DisguiseCreationFrame;      // +0x1DC
-	AbstractClass * ArchiveTarget;  // +0x218
-	HouseClass * Owner;             // +0x21C
-	CaptureManagerClass * CaptureManager;    // +0x2BC
-	TechnoClass * MindControlledBy; // +0x2C0
-	bool MindControlledByAUnit;     // +0x2C4
-	HouseClass * MindControlledByHouse;      // +0x2CC
-	HouseClass * OriginallyOwnedByHouse;     // +0x2E0
-	PlanningTokenClass * PlanningToken;   // +0x514
+	PassengersClass Passengers;              // +0x114
+	TechnoClass * Transporter = nullptr;     // +0x11C  the transport carrying this object
+	int CurrentWeaponNumber = 0;             // +0x138
+	int CurrentGattlingStage = 0;            // +0x140
+	int GattlingValue = 0;                   // +0x144
+	VeterancyStruct Veterancy{};             // +0x150
+	CDTimerClass TargetingTimer;             // +0x180
+	CDTimerClass IronCurtainTimer;           // +0x18C
+	CDTimerClass IronTintTimer;              // +0x198
+	int IronTintStage = 0;                   // +0x1A4
+	CDTimerClass AirstrikeTintTimer;         // +0x1B4
+	int AirstrikeTintStage = 0;              // +0x1C0
+	bool Deactivated = false;                // +0x1C8
+	TechnoClass * DrainingMe = nullptr;      // +0x1D0
+	bool Disguised = false;                  // +0x1D8
+	int DisguiseCreationFrame = 0;           // +0x1DC
+	AbstractClass * ArchiveTarget = nullptr; // +0x218
+	HouseClass * Owner = nullptr;            // +0x21C
+	bool BeingWarpedOut = false;             // +0x270  being warped out by a chrono legionnaire
+	bool Uncrushable = false;                // +0x2A4  DeployedCrushable logic sets it
+	CaptureManagerClass * CaptureManager = nullptr; // +0x2BC
+	TechnoClass * MindControlledBy = nullptr;       // +0x2C0
+	bool MindControlledByAUnit = false;             // +0x2C4
+	HouseClass * MindControlledByHouse = nullptr;   // +0x2CC
+	HouseClass * OriginallyOwnedByHouse = nullptr;  // +0x2E0
+	TechnoClass * BunkerLinkedItem = nullptr;       // +0x2E4  the bunker this unit is in, or the unit in this bunker
+	bool IsCrashing = false;                        // +0x425
+	bool WasCrashingAlready = false;                // +0x426
+	bool IsBeingManipulated = false;                // +0x427  by a locomotor (magnetron)
+	TechnoClass * BeingManipulatedBy = nullptr;     // +0x428
+	HouseClass * ChronoWarpedByHouse = nullptr;     // +0x42C
+	PlanningTokenClass * PlanningToken = nullptr;   // +0x514
 };

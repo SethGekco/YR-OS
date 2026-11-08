@@ -22,6 +22,7 @@
 // registered in TargetIndex. Expected values worked out by hand from the
 // pseudocode.
 #include "target/targetclass.h"
+#include "fakes.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "map/mapclass.h"
@@ -57,10 +58,10 @@ public:
 	int Fetch_ID() const override { return -999; }
 };
 
-class FakeObject : public AbstractClass
+class IdObject : public AbstractClass
 {
 public:
-	explicit FakeObject(int id) : ID(id) {}
+	explicit IdObject(int id) : ID(id) {}
 	AbstractType WhatAmI() const override { return static_cast<AbstractType>(15); }  // Infantry
 	int Fetch_ID() const override { return ID; }
 	int ID;
@@ -74,21 +75,9 @@ public:
 	AbstractType WhatAmI() const override { return AbstractType::Unit; }
 };
 
-// A concrete ObjectClass and TerrainClass for the casts.
-class FakeTerrain : public TerrainClass
-{
-public:
-	HouseClass * GetOwningHouse() const override { return nullptr; }
-	ObjectTypeClass * GetType() const override { return nullptr; }
-};
-
-class FakeUnit : public ObjectClass
-{
-public:
-	AbstractType WhatAmI() const override { return AbstractType::Unit; }
-	HouseClass * GetOwningHouse() const override { return nullptr; }
-	ObjectTypeClass * GetType() const override { return nullptr; }
-};
+// Concrete objects of each kind for the casts (tests/fakes.h).
+using TestTerrain = FakeTerrain;
+using TestUnit = FakeUnit;
 
 } // namespace
 
@@ -116,7 +105,7 @@ int main()
 	TargetClass f(&farCell);
 	Check("cell Y is signed", f.m_ID == 200 - 1000);
 
-	FakeObject object(777);
+	IdObject object(777);
 	TargetClass o(&object);
 	Check("object kind", o.m_RTTI == 52);
 	Check("object id", o.m_ID == 777);
@@ -163,14 +152,14 @@ int main()
 		&& o.As_Trigger() == nullptr && o.As_TagType() == nullptr);
 
 	// Register objects of several kinds under ids and look them up.
-	FakeUnit unit;
+	TestUnit unit;
 	TriggerClass trigger;
 	TriggerTypeClass triggerType;
 	TagClass tag;
 	TagTypeClass tagType;
 	TeamClass team;
 	TeamTypeClass teamType;
-	FakeTerrain terrain;
+	TestTerrain terrain;
 	BuildingTypeClass buildingType;
 	TargetIndex.Add_Index(100, &unit);
 	TargetIndex.Add_Index(200, &trigger);
@@ -206,7 +195,7 @@ int main()
 	// As_Techno keeps the four techno kinds only: the fake infantry (kind 15)
 	// passes, a plain unit-kind AbstractClass without the techno base does too
 	// (AsTechno asks WhatAmI), a type does not.
-	Check("As_Techno", target(900).As_Techno() == &object && target(300).As_Techno() == nullptr);
+	Check("As_Techno", static_cast<AbstractClass *>(target(900).As_Techno()) == &object && target(300).As_Techno() == nullptr);
 	Check("unknown id", target(999).As_Abstract() == nullptr && target(999).As_Object() == nullptr);
 	// The kind must be Abstract.
 	TargetClass wrongKind(nullptr);

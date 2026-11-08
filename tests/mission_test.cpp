@@ -7,6 +7,7 @@
 // Expected values worked out by hand from the pseudocode; the INI is built
 // in memory with INIClass::WriteString.
 #include "mission/missionclass.h"
+#include "fakes.h"
 #include "mission/missioncontrolclass.h"
 
 #include "ini/cciniclass.h"
@@ -26,7 +27,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class Thing : public MissionClass
+class Thing : public FakeMission
 {
 public:
 	AbstractType WhatAmI() const override { return AbstractType::Unit; }

@@ -9,6 +9,12 @@ namespace Unsorted {
 // The logic frame counter.
 extern int CurrentFrame; // 0xA8ED84
 
+// The height of one cell level in leptons (YRpp Fundamentals.h: 104) and of
+// a bridge (four levels); the executable keeps both in variables it fills
+// at startup.
+extern int LevelHeight;  // 0xAC13C8
+extern int BridgeHeight; // 0xAC13BC
+
 // Set by the audio loader around its reads: a failed read of an audio file
 // is given up on quietly instead of being reported through CDCheck.
 // RawFileClass::ReadBytes clears it.

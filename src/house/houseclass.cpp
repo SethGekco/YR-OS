@@ -364,3 +364,27 @@ int HouseClass::GetPlayerAtFromString(char const * name)
 	}
 	return -1;
 }
+
+#include "buildingtype/buildingtypeclass.h"
+
+// gamemd 0x50BD30 HouseClass::GetArmorMultiplier(TechnoTypeClass*)
+double HouseClass::GetArmorMultiplier(TechnoTypeClass const * type) const
+{
+	// The kind comes from the type's WhatAmI slot; the country's float is
+	// loaded onto the x87 stack (widened exactly).
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return static_cast<double>(Type->ArmorAircraftMult);
+	case AbstractType::InfantryType:
+		return static_cast<double>(Type->ArmorInfantryMult);
+	case AbstractType::UnitType:
+		return static_cast<double>(Type->ArmorUnitsMult);
+	case AbstractType::BuildingType:
+		if (static_cast<BuildingTypeClass const *>(type)->BuildCat == 5) { // Combat
+			return static_cast<double>(Type->ArmorDefensesMult);
+		}
+		return static_cast<double>(Type->ArmorBuildingsMult);
+	default:
+		return 1.0;
+	}
+}

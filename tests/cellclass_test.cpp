@@ -24,6 +24,7 @@
 // Expected values worked out by hand from the pseudocode's ranges and
 // branches. The tile set indices are globals; the test sets them.
 #include "cell/cellclass.h"
+#include "fakes.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
@@ -49,7 +50,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class TestObject : public ObjectClass
+class TestObject : public FakeTechno
 {
 public:
 	explicit TestObject(AbstractType kind) : Kind(kind) {}
@@ -60,7 +61,7 @@ public:
 };
 
 // An object with a position and a type, as the techno searches need.
-class Placed : public ObjectClass
+class Placed : public FakeTechno
 {
 public:
 	Placed(AbstractType kind, CoordStruct coords, ObjectTypeClass * type = nullptr)

@@ -1,5 +1,7 @@
 #include "abstract/abstractclass.h"
 
+#include "techno/technoclass.h"
+
 // gamemd 0x410170 AbstractClass::AbstractClass()
 AbstractClass::AbstractClass()
 	: UniqueID(-1)
@@ -31,17 +33,19 @@ int AbstractClass::Fetch_ID() const
 }
 
 // gamemd 0x40DD70 AbstractClass::AsTechno(AbstractClass *) (?)
-AbstractClass * AbstractClass::AsTechno(AbstractClass * object)
+TechnoClass * AbstractClass::AsTechno(AbstractClass * object)
 {
 	// The original is a member called with a possibly null `this`; it is a
-	// static function here so the null test stays well defined.
+	// static function here so the null test stays well defined. The pointer
+	// is returned unchanged: the four kinds are TechnoClass objects, so the
+	// cast is the type the game assumes.
 	if (object != nullptr) {
 		switch (object->WhatAmI()) {
 		case AbstractType::Unit:
 		case AbstractType::Aircraft:
 		case AbstractType::Building:
 		case AbstractType::Infantry:
-			return object;
+			return static_cast<TechnoClass *>(object);
 		default:
 			break;
 		}
