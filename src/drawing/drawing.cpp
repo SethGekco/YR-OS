@@ -1,0 +1,93 @@
+#include "drawing/drawing.h"
+
+// gamemd 0x421B60 Drawing::Intersect(RectangleStruct *, RectangleStruct const &, RectangleStruct const &, int *, int *)
+void Drawing::Intersect(RectangleStruct * result, RectangleStruct const & rect1, RectangleStruct const & rect2,
+	int * deltaLeft, int * deltaTop)
+{
+	int x = rect2.X;
+	int y = rect2.Y;
+	int width = rect2.Width;
+	int height = rect2.Height;
+
+	// Each clip is followed by an emptiness test, so a rectangle that ends
+	// up empty along the way is reported as all zeros.
+	if (rect1.Width > 0 && rect1.Height > 0 && rect2.Width > 0 && rect2.Height > 0) {
+		if (x < rect1.X) {
+			width += x - rect1.X;
+			x = rect1.X;
+		}
+		if (width > 0) {
+			if (y < rect1.Y) {
+				height += y - rect1.Y;
+				y = rect1.Y;
+			}
+			if (height > 0) {
+				if (rect1.X + rect1.Width < x + width) {
+					width = rect1.X - x + rect1.Width;
+				}
+				if (width > 0) {
+					int const bottom = rect1.Y + rect1.Height;
+					if (bottom < y + height) {
+						height = bottom - y;
+					}
+					if (height > 0) {
+						if (deltaLeft != nullptr) {
+							*deltaLeft += rect2.X - x;
+						}
+						if (deltaTop != nullptr) {
+							*deltaTop += rect2.Y - y;
+						}
+						result->X = x;
+						result->Y = y;
+						result->Width = width;
+						result->Height = height;
+						return;
+					}
+				}
+			}
+		}
+	}
+
+	result->X = 0;
+	result->Y = 0;
+	result->Width = 0;
+	result->Height = 0;
+}
+
+// gamemd 0x487F40 Drawing::Union(RectangleStruct *, RectangleStruct const &, RectangleStruct const &)
+void Drawing::Union(RectangleStruct * result, RectangleStruct const & rect1, RectangleStruct const & rect2)
+{
+	if (rect1.Width < 1 || rect1.Height < 1) {
+		*result = rect2;
+		return;
+	}
+	if (rect2.Width > 0 && rect2.Height > 0) {
+		int x = rect1.X;
+		int y = rect1.Y;
+		int width = rect1.Width;
+		int height = rect1.Height;
+		if (rect2.X < x) {
+			width += x - rect2.X;
+			x = rect2.X;
+		}
+		if (rect2.Y < y) {
+			height += y - rect2.Y;
+			y = rect2.Y;
+		}
+		// Quirk: when rect2 reaches further right or down, the extent is one
+		// larger than it should be (the +1), so unions grow by a pixel there.
+		if (x + width < rect2.X + rect2.Width) {
+			width = rect2.X - x + 1 + rect2.Width;
+		}
+		int const bottom = rect2.Y + rect2.Height;
+		if (y + height < bottom) {
+			height = bottom - y + 1;
+		}
+		result->X = x;
+		result->Y = y;
+		result->Width = width;
+		result->Height = height;
+		return;
+	}
+	*result = rect1;
+}

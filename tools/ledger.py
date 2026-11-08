@@ -22,7 +22,9 @@ from collections import Counter, defaultdict
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DECOMP = os.path.join(ROOT, 're', 'decomp')
 LEDGER = os.path.join(ROOT, 'ledger')
-MARK = re.compile(r'//\s*gamemd\s+(0x[0-9a-fA-F]{6,8})(?:\s+([A-Za-z_~][\w:~<>,\s*&()\[\]]*?))?\s*$', re.M)
+# The name may be any C++ declarator text (operators included) and may end in
+# "(?)" when it was chosen by behavior rather than taken from a source.
+MARK = re.compile(r'//\s*gamemd\s+(0x[0-9a-fA-F]{6,8})(?:\s+([A-Za-z_~][\w:~<>,\s*&()\[\]=!?+\-/%^|.]*?))?\s*$', re.M)
 NAMES = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ledger', 'names.tsv')
 VERIFY = re.compile(r'VERIFIES\s+(0x[0-9a-fA-F]{6,8})')
 CALL = re.compile(r'\b(?:FUN_|thunk_FUN_)([0-9a-fA-F]{8})\s*\(')
