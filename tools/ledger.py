@@ -68,6 +68,8 @@ def main():
 
     rows = []
     for fn in functions:
+        if ':' in fn['address']:
+            continue            # EXTERNAL:… imports have no body to convert
         addr = norm(fn['address'])
         ranges = fn.get('body', {}).get('ranges') or []
         size = sum(int(r['end'], 16) - int(r['start'], 16) + 1 for r in ranges)
