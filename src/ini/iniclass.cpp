@@ -1,0 +1,1029 @@
+#include "ini/iniclass.h"
+
+#include "runtime/crc.h"
+#include "runtime/pipe.h"
+#include "runtime/wstring.h"
+#include "text/strtrim.h"
+
+#include <cctype>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <new>
+
+namespace {
+
+// The id of a section or key name: the game's CRC over its bytes (the
+// callers construct a CRCEngine and feed the name once).
+int NameId(char const * name)
+{
+	CRCEngine crc;
+	return static_cast<int>(crc(name, static_cast<int>(std::strlen(name))));
+}
+
+// strdup: the copies are freed with free() by the destructors.
+char * Duplicate(char const * text)
+{
+	std::size_t const size = std::strlen(text) + 1;
+	char * copy = static_cast<char *>(std::malloc(size));
+	if (copy != nullptr) {
+		std::memcpy(copy, text, size);
+	}
+	return copy;
+}
+
+// Frees a chain of comment lines: the text with free(), the node with
+// operator delete. The head pointer is left null.
+void FreeComments(INIClass::INIComment *& head)
+{
+	while (head != nullptr) {
+		std::free(head->Value);
+		INIClass::INIComment * next = head->Next;
+		::operator delete(head);
+		head = next;
+	}
+}
+
+// Returns true when `text` is null or empty (the readers treat both alike).
+bool Empty(char const * text)
+{
+	return text == nullptr || *text == '\0';
+}
+
+} // namespace
+
+// gamemd 0x52AF00 INIClass::INIEntry::INIEntry(char *, char *, INIComment *, char *, int, int, int)
+INIClass::INIEntry::INIEntry(char * key, char * value, INIComment * comments, char * commentString,
+	int commentCursor, int preIndentCursor, int postIndentCursor)
+	: Key(key)
+	, Value(value)
+	, Comments(comments)
+	, CommentString(commentString)
+	, PreIndentCursor(preIndentCursor)
+	, PostIndentCursor(postIndentCursor)
+	, CommentCursor(commentCursor)
+{
+}
+
+// gamemd 0x52AAF0 INIClass::INIEntry::~INIEntry()
+// gamemd 0x52AD50 INIClass::INIEntry::~INIEntry() (deleting)
+INIClass::INIEntry::~INIEntry()
+{
+	std::free(Key);
+	Key = nullptr;
+	std::free(Value);
+	Value = nullptr;
+	FreeComments(Comments);
+	std::free(CommentString);
+	CommentString = nullptr;
+	// The GenericNode destructor, inlined: leave the list.
+	Unlink();
+}
+
+// Inlined into INIClass::WriteString (0x528660) and the file reader.
+INIClass::INISection::INISection(char * name)
+	: Name(name)
+	, Comments(nullptr)
+{
+}
+
+// gamemd 0x52AB80 INIClass::INISection::~INISection()
+// gamemd 0x52AE00 INIClass::INISection::~INISection() (deleting)
+INIClass::INISection::~INISection()
+{
+	std::free(Name);
+	Name = nullptr;
+	// Deleting an entry unlinks it, so the first entry changes each time.
+	while (IsLinked(Entries.FirstLink())) {
+		delete Entries.First();
+	}
+	EntryIndex.Clear();
+	FreeComments(Comments);
+	// The index is cleared a second time by its own (inlined) destructor,
+	// then the Entries list and the node base unlink themselves.
+	EntryIndex.Clear();
+	Unlink();
+}
+
+// gamemd 0x535AA0 INIClass::INIClass()
+INIClass::INIClass()
+	: CurrentSectionName(nullptr)
+	, CurrentSection(nullptr)
+	, LineComments(nullptr)
+{
+}
+
+// gamemd 0x5256F0 INIClass::~INIClass()
+INIClass::~INIClass()
+{
+	Clear(nullptr, nullptr);
+	// The section index's destructor (inlined), then the Sections list's.
+	SectionIndex.Clear();
+}
+
+// gamemd 0x526B00 INIClass::Reset()
+void INIClass::Reset()
+{
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+}
+
+// gamemd 0x5257C0 INIClass::Clear(const char *, char *)
+bool INIClass::Clear(char const * section, char const * entry)
+{
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+
+	if (section == nullptr) {
+		while (IsLinked(Sections.FirstLink())) {
+			delete Sections.First();
+		}
+		SectionIndex.Clear();
+		FreeComments(LineComments);
+		return true;
+	}
+
+	int const sectionId = NameId(section);
+	if (!SectionIndex.Is_Present(sectionId)) {
+		return true;
+	}
+	INISection * found = SectionIndex[sectionId];
+	if (found == nullptr) {
+		return true;
+	}
+
+	if (entry == nullptr) {
+		// The index is searched by the CRC of the stored name, not of the
+		// argument (the same value unless two names collide).
+		SectionIndex.Remove_Index(NameId(found->Name));
+		delete found;
+		return true;
+	}
+
+	int const entryId = NameId(entry);
+	if (!found->EntryIndex.Is_Present(entryId)) {
+		return true;
+	}
+	INIEntry * item = found->EntryIndex[entryId];
+	if (item == nullptr) {
+		return true;
+	}
+	// Remove_Index inlined: a search that fails here (it cannot, the entry
+	// was just found) would leave the entry indexed but deleted.
+	found->EntryIndex.Remove_Index(NameId(item->Key));
+	delete item;
+	return true;
+}
+
+INIClass::INISection * INIClass::FindSection(char const * section)
+{
+	// The cache compares the pointer, not the text; a cached null section
+	// (after a failed lookup of the same pointer) is returned as null.
+	if (section == CurrentSectionName) {
+		return CurrentSection;
+	}
+	int const id = NameId(section);
+	if (SectionIndex.Count() != 0 && SectionIndex.Is_Present(id)) {
+		INISection * found = SectionIndex[id];
+		if (found != nullptr) {
+			CurrentSection = found;
+			CurrentSectionName = const_cast<char *>(section);
+			return found;
+		}
+	}
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+	return nullptr;
+}
+
+INIClass::INIEntry * INIClass::FindEntry(INISection * section, char const * key)
+{
+	int const id = NameId(key);
+	if (section->EntryIndex.Count() == 0 || !section->EntryIndex.Is_Present(id)) {
+		return nullptr;
+	}
+	return section->EntryIndex[id];
+}
+
+// gamemd 0x526810 INIClass::GetSection(const char *)
+INIClass::INISection * INIClass::GetSection(char const * section)
+{
+	if (section == nullptr) {
+		return nullptr;
+	}
+	int const id = NameId(section);
+	// Does not touch the CurrentSection cache.
+	if (SectionIndex.Count() == 0 || !SectionIndex.Is_Present(id)) {
+		return nullptr;
+	}
+	return SectionIndex[id];
+}
+
+// gamemd 0x526B10 INIClass::GetEntry(const char *, const char *) (?)
+INIClass::INIEntry * INIClass::GetEntry(char const * section, char const * key)
+{
+	INISection * found;
+	if (section == CurrentSectionName) {
+		found = CurrentSection;
+	} else {
+		if (section == nullptr) {
+			CurrentSectionName = nullptr;
+			CurrentSection = nullptr;
+			return nullptr;
+		}
+		found = FindSection(section);
+	}
+	if (found == nullptr || key == nullptr) {
+		return nullptr;
+	}
+	return FindEntry(found, key);
+}
+
+// gamemd 0x526960 INIClass::GetKeyCount(const char *)
+int INIClass::GetKeyCount(char const * section)
+{
+	if (section == nullptr) {
+		return 0;
+	}
+	int const id = NameId(section);
+	if (SectionIndex.Count() == 0 || !SectionIndex.Is_Present(id)) {
+		return 0;
+	}
+	INISection * found = SectionIndex[id];
+	if (found == nullptr) {
+		return 0;
+	}
+	return found->EntryIndex.Count();
+}
+
+// gamemd 0x526A30 INIClass::GetKeyCount(Wstring &) (?)
+int INIClass::GetKeyCount(Wstring & section)
+{
+	// The same body as the char version over the string's buffer (which is
+	// never null: PeekBuffer gives "" for an empty Wstring).
+	char const * name = section.PeekBuffer();
+	if (name == nullptr) {
+		return 0;
+	}
+	return GetKeyCount(name);
+}
+
+// gamemd 0x526CC0 INIClass::GetKeyName(const char *, int)
+char const * INIClass::GetKeyName(char const * section, int index)
+{
+	if (section == nullptr) {
+		return nullptr;
+	}
+	int const id = NameId(section);
+	if (SectionIndex.Count() == 0 || !SectionIndex.Is_Present(id)) {
+		return nullptr;
+	}
+	INISection * found = SectionIndex[id];
+	if (found == nullptr || index >= found->EntryIndex.Count()) {
+		return nullptr;
+	}
+	// A negative index walks to the end of the list and gives null.
+	for (GenericNode * node = found->Entries.FirstLink(); IsLinked(node); node = node->Next()) {
+		if (index == 0) {
+			return static_cast<INIEntry *>(node)->Key;
+		}
+		--index;
+	}
+	return nullptr;
+}
+
+// gamemd 0x526D90 INIClass::GetKeyName(Wstring &, int) (?)
+Wstring INIClass::GetKeyName(Wstring & section, int index)
+{
+	char const * name = section.PeekBuffer();
+	char const * key = name != nullptr ? GetKeyName(name, index) : nullptr;
+	// Wstring(nullptr) is the empty string.
+	return Wstring(key);
+}
+
+// gamemd 0x528A10 INIClass::ReadString(const char *, const char *, const char *, char *, size_t)
+int INIClass::ReadString(char const * section, char const * key, char const * defaultValue, char * buffer, std::size_t size)
+{
+	// The size is compared as a signed number: a huge size_t counts as too
+	// small.
+	if (buffer == nullptr || static_cast<int>(size) < 2 || section == nullptr || key == nullptr) {
+		return 0;
+	}
+
+	char const * value = defaultValue;
+	INISection * found = FindSection(section);
+	if (found != nullptr) {
+		INIEntry * entry = FindEntry(found, key);
+		if (entry != nullptr && entry->Value != nullptr) {
+			value = entry->Value;
+		}
+	}
+
+	if (value == nullptr) {
+		*buffer = '\0';
+		return 0;
+	}
+	std::strncpy(buffer, value, size);
+	buffer[size - 1] = '\0';
+	strtrim(buffer);
+	return static_cast<int>(std::strlen(buffer));
+}
+
+// gamemd 0x528660 INIClass::WriteString(const char *, const char *, const char *)
+bool INIClass::WriteString(char const * section, char const * key, char const * value)
+{
+	if (section == nullptr || key == nullptr) {
+		return false;
+	}
+
+	int const sectionId = NameId(section);
+	INISection * found = SectionIndex.Is_Present(sectionId) ? SectionIndex[sectionId] : nullptr;
+	if (found == nullptr) {
+		char * name = Duplicate(section);
+		found = new (std::nothrow) INISection(name);
+		if (found == nullptr) {
+			return false;
+		}
+		Sections.AddTail(found);
+		// When the index cannot grow the section stays in the list but is
+		// never found again, as in the original.
+		SectionIndex.Add_Index(NameId(found->Name), found);
+	}
+
+	// An existing entry is deleted, but its comments and columns move to
+	// the new one.
+	INIComment * comments = nullptr;
+	char * commentString = nullptr;
+	int commentCursor = 0;
+	int preIndent = 0;
+	int postIndent = 0;
+	int const keyId = NameId(key);
+	INIEntry * old = found->EntryIndex.Is_Present(keyId) ? found->EntryIndex[keyId] : nullptr;
+	if (old != nullptr) {
+		commentString = old->CommentString;
+		commentCursor = old->CommentCursor;
+		comments = old->Comments;
+		preIndent = old->PreIndentCursor;
+		postIndent = old->PostIndentCursor;
+		old->Comments = nullptr;
+		old->CommentString = nullptr;
+		found->EntryIndex.Remove_Index(NameId(old->Key));
+		delete old;
+	}
+
+	if (Empty(value)) {
+		// Deleting the key is all an empty value does.
+		return true;
+	}
+
+	// The original copies the value before the key.
+	char * valueCopy = Duplicate(value);
+	char * keyCopy = Duplicate(key);
+	INIEntry * entry = new (std::nothrow) INIEntry(keyCopy, valueCopy, comments, commentString,
+		commentCursor, preIndent, postIndent);
+	if (entry == nullptr) {
+		std::free(commentString);
+		FreeComments(comments);
+		return false;
+	}
+	found->Entries.AddTail(entry);
+	found->EntryIndex.Add_Index(NameId(entry->Key), entry);
+	return true;
+}
+
+// gamemd 0x5289E0 INIClass::WriteString(Wstring &, Wstring &, Wstring &) (?)
+bool INIClass::WriteString(Wstring & section, Wstring & key, Wstring & value)
+{
+	return WriteString(section.PeekBuffer(), key.PeekBuffer(), value.PeekBuffer());
+}
+
+// gamemd 0x5276D0 INIClass::ReadInteger(const char *, const char *, int)
+int INIClass::ReadInteger(char const * section, char const * key, int defaultValue)
+{
+	if (section == nullptr || key == nullptr) {
+		return defaultValue;
+	}
+	INISection * found = FindSection(section);
+	if (found == nullptr) {
+		return defaultValue;
+	}
+	INIEntry * entry = FindEntry(found, key);
+	if (entry == nullptr || entry->Value == nullptr) {
+		return defaultValue;
+	}
+	char const * value = entry->Value;
+	if (*value == '$') {
+		// A failed scan leaves the default.
+		std::sscanf(value, "$%x", reinterpret_cast<unsigned *>(&defaultValue));
+		return defaultValue;
+	}
+	// The last character is tested; an empty value would read the byte
+	// before the string (a value is never stored empty, see WriteString).
+	if (std::tolower(static_cast<unsigned char>(value[std::strlen(value) - 1])) == 'h') {
+		std::sscanf(value, "%xh", reinterpret_cast<unsigned *>(&defaultValue));
+		return defaultValue;
+	}
+	return std::atoi(value);
+}
+
+// gamemd 0x5278F0 INIClass::ReadInteger(Wstring &, Wstring &, int) (?)
+int INIClass::ReadInteger(Wstring & section, Wstring & key, int defaultValue)
+{
+	return ReadInteger(section.PeekBuffer(), key.PeekBuffer(), defaultValue);
+}
+
+// gamemd 0x5275C0 INIClass::WriteInteger(const char *, const char *, int, bool)
+bool INIClass::WriteInteger(char const * section, char const * key, int value, int format)
+{
+	char buffer[512];
+	char const * pattern = format == 1 ? "%Xh" : format == 2 ? "$%X" : "%d";
+	std::snprintf(buffer, sizeof(buffer), pattern, value);
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x527640 INIClass::WriteInteger(Wstring &, Wstring &, int, int) (?)
+bool INIClass::WriteInteger(Wstring & section, Wstring & key, int value, int format)
+{
+	return WriteInteger(section.PeekBuffer(), key.PeekBuffer(), value, format);
+}
+
+// gamemd 0x5295F0 INIClass::ReadBool(const char *, const char *, bool)
+bool INIClass::ReadBool(char const * section, char const * key, bool defaultValue)
+{
+	if (section == nullptr || key == nullptr) {
+		return defaultValue;
+	}
+	INISection * found = FindSection(section);
+	if (found == nullptr) {
+		return defaultValue;
+	}
+	INIEntry * entry = FindEntry(found, key);
+	if (entry != nullptr && entry->Value != nullptr) {
+		switch (std::toupper(static_cast<unsigned char>(entry->Value[0]))) {
+		case '0':
+		case 'F':
+		case 'N':
+			return false;
+		case '1':
+		case 'T':
+		case 'Y':
+			return true;
+		}
+	}
+	return defaultValue;
+}
+
+// gamemd 0x529560 INIClass::WriteBool(const char *, const char *, bool)
+bool INIClass::WriteBool(char const * section, char const * key, bool value)
+{
+	return WriteString(section, key, value ? "yes" : "no");
+}
+
+// gamemd 0x5295A0 INIClass::WriteBool(Wstring &, Wstring &, bool) (?)
+bool INIClass::WriteBool(Wstring & section, Wstring & key, bool value)
+{
+	return WriteBool(section.PeekBuffer(), key.PeekBuffer(), value);
+}
+
+// gamemd 0x5283D0 INIClass::ReadDouble(const char *, const char *, double)
+double INIClass::ReadDouble(char const * section, char const * key, double defaultValue)
+{
+	if (section == nullptr || key == nullptr) {
+		return defaultValue;
+	}
+	INISection * found = FindSection(section);
+	if (found == nullptr) {
+		return defaultValue;
+	}
+	INIEntry * entry = FindEntry(found, key);
+	if (entry == nullptr || entry->Value == nullptr) {
+		return defaultValue;
+	}
+	// Scanned as a float, so the value has single precision; the scan's
+	// float conversion is the C runtime's (library.tsv: sscanf). The scan
+	// target is the stack slot of the section argument, so a text that is
+	// not a number gives the section pointer's bits read as a float; that
+	// garbage is 0 here.
+	float single = 0.0f;
+	std::sscanf(entry->Value, "%f", &single);
+	double result = static_cast<double>(single);
+	if (std::strchr(entry->Value, '%') != nullptr) {
+		result = result * 0.01;
+	}
+	return result;
+}
+
+// gamemd 0x5285B0 INIClass::WriteDouble(const char *, const char *, double)
+bool INIClass::WriteDouble(char const * section, char const * key, double value)
+{
+	char buffer[512];
+	std::snprintf(buffer, sizeof(buffer), "%f", value);
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x529880 INIClass::ReadPoint2D(Point2D &, const char *, const char *, Point2D &)
+Point2D & INIClass::ReadPoint2D(Point2D & result, char const * section, char const * key, Point2D & defaultValue)
+{
+	// The two scan targets are the stack slots of the key's CRC and of the
+	// section argument (the section's CRC when it was looked up, the name
+	// pointer when it came from the cache); a text with only one number
+	// leaves that garbage in Y. Reproduced with the CRCs; the pointer case
+	// takes the low 32 bits of the pointer.
+	char const * value = "";
+	int x = 0;
+	int y = 0;
+	if (section != nullptr && key != nullptr) {
+		INISection * found;
+		if (section == CurrentSectionName) {
+			found = CurrentSection;
+			y = static_cast<int>(reinterpret_cast<std::uintptr_t>(section));
+		} else {
+			y = NameId(section);
+			found = FindSection(section);
+		}
+		if (found != nullptr) {
+			x = NameId(key);
+			INIEntry * entry = FindEntry(found, key);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+	}
+	if (value != nullptr) {
+		char buffer[64];
+		std::strncpy(buffer, value, sizeof(buffer));
+		buffer[sizeof(buffer) - 1] = '\0';
+		strtrim(buffer);
+		if (*buffer != '\0') {
+			std::sscanf(buffer, "%d,%d", &x, &y);
+			result.X = x;
+			result.Y = y;
+			return result;
+		}
+	}
+	result = defaultValue;
+	return result;
+}
+
+// gamemd 0x529A30 INIClass::ReadPoint2D(Point2D &, Wstring &, Wstring &, Point2D &) (?)
+Point2D & INIClass::ReadPoint2D(Point2D & result, Wstring & section, Wstring & key, Point2D & defaultValue)
+{
+	// Same as the char version except for the garbage of a half-parsed
+	// text: the second slot is the default's address there.
+	char const * sectionName = section.PeekBuffer();
+	char const * keyName = key.PeekBuffer();
+	char const * value = "";
+	int x = 0;
+	int y = static_cast<int>(reinterpret_cast<std::uintptr_t>(&defaultValue));
+	if (sectionName != nullptr && keyName != nullptr) {
+		INISection * found;
+		if (sectionName == CurrentSectionName) {
+			found = CurrentSection;
+		} else {
+			found = FindSection(sectionName);
+		}
+		if (found != nullptr) {
+			x = NameId(keyName);
+			INIEntry * entry = FindEntry(found, keyName);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+	}
+	if (value != nullptr) {
+		char buffer[64];
+		std::strncpy(buffer, value, sizeof(buffer));
+		buffer[sizeof(buffer) - 1] = '\0';
+		strtrim(buffer);
+		if (*buffer != '\0') {
+			std::sscanf(buffer, "%d,%d", &x, &y);
+			result.X = x;
+			result.Y = y;
+			return result;
+		}
+	}
+	result = defaultValue;
+	return result;
+}
+
+// gamemd 0x5297E0 INIClass::Write2Integers(const char *, const char *, int *)
+bool INIClass::Write2Integers(char const * section, char const * key, int const * values)
+{
+	char buffer[56];
+	std::snprintf(buffer, sizeof(buffer), "%d,%d", values[0], values[1]);
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x529820 INIClass::Write2Integers(Wstring &, Wstring &, int *) (?)
+bool INIClass::Write2Integers(Wstring & section, Wstring & key, int const * values)
+{
+	return Write2Integers(section.PeekBuffer(), key.PeekBuffer(), values);
+}
+
+// gamemd 0x529CA0 INIClass::ReadPoint3D(CoordStruct &, const char *, const char *, CoordStruct &)
+CoordStruct & INIClass::ReadPoint3D(CoordStruct & result, char const * section, char const * key, CoordStruct & defaultValue)
+{
+	// As ReadPoint2D; the third scan target is the slot of the default
+	// argument, so a short text leaves the default's address in Z.
+	char const * value = "";
+	int x = 0;
+	int y = 0;
+	int z = static_cast<int>(reinterpret_cast<std::uintptr_t>(&defaultValue));
+	if (section != nullptr && key != nullptr) {
+		INISection * found;
+		if (section == CurrentSectionName) {
+			found = CurrentSection;
+			y = static_cast<int>(reinterpret_cast<std::uintptr_t>(section));
+		} else {
+			y = NameId(section);
+			found = FindSection(section);
+		}
+		if (found != nullptr) {
+			x = NameId(key);
+			INIEntry * entry = FindEntry(found, key);
+			if (entry != nullptr && entry->Value != nullptr) {
+				value = entry->Value;
+			}
+		}
+	}
+	if (value != nullptr) {
+		char buffer[64];
+		std::strncpy(buffer, value, sizeof(buffer));
+		buffer[sizeof(buffer) - 1] = '\0';
+		strtrim(buffer);
+		if (*buffer != '\0') {
+			std::sscanf(buffer, "%d,%d,%d", &x, &y, &z);
+			result.X = x;
+			result.Y = y;
+			result.Z = z;
+			return result;
+		}
+	}
+	result = defaultValue;
+	return result;
+}
+
+// gamemd 0x527CC0 INIClass::Read4Integers(int *, const char *, const char *, int *) (?)
+int * INIClass::Read4Integers(int * result, char const * section, char const * key, int const * defaultValue)
+{
+	// A null name gives the defaults; a missing entry parses the built-in
+	// "0,0,0,0" instead, so it gives zeros.
+	char const * value = "0,0,0,0";
+	if (section == nullptr || key == nullptr) {
+		for (int i = 0; i < 4; ++i) {
+			result[i] = defaultValue[i];
+		}
+		return result;
+	}
+	INISection * found = section == CurrentSectionName ? CurrentSection : FindSection(section);
+	if (found != nullptr) {
+		INIEntry * entry = FindEntry(found, key);
+		if (entry != nullptr && entry->Value != nullptr) {
+			value = entry->Value;
+		}
+	}
+	if (value != nullptr) {
+		char buffer[64];
+		std::strncpy(buffer, value, sizeof(buffer));
+		buffer[sizeof(buffer) - 1] = '\0';
+		strtrim(buffer);
+		if (*buffer != '\0') {
+			// Here the scan targets start out as the defaults.
+			int values[4] = {defaultValue[0], defaultValue[1], defaultValue[2], defaultValue[3]};
+			std::sscanf(buffer, "%d,%d,%d,%d", &values[0], &values[1], &values[2], &values[3]);
+			for (int i = 0; i < 4; ++i) {
+				result[i] = values[i];
+			}
+			return result;
+		}
+	}
+	for (int i = 0; i < 4; ++i) {
+		result[i] = defaultValue[i];
+	}
+	return result;
+}
+
+// gamemd 0x527F20 INIClass::Read4Integers(int *, Wstring &, Wstring &, int *) (?)
+int * INIClass::Read4Integers(int * result, Wstring & section, Wstring & key, int const * defaultValue)
+{
+	return Read4Integers(result, section.PeekBuffer(), key.PeekBuffer(), defaultValue);
+}
+
+// gamemd 0x527C10 INIClass::Write4Integers(const char *, const char *, int *) (?)
+bool INIClass::Write4Integers(char const * section, char const * key, int const * values)
+{
+	char buffer[64];
+	std::snprintf(buffer, sizeof(buffer), "%d,%d,%d,%d", values[0], values[1], values[2], values[3]);
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x52A760 INIClass::ReadTime(const char *, const char *, int)
+int INIClass::ReadTime(char const * section, char const * key, int defaultValue)
+{
+	if (section == nullptr || key == nullptr) {
+		return defaultValue;
+	}
+	INISection * found = FindSection(section);
+	if (found == nullptr) {
+		return defaultValue;
+	}
+	INIEntry * entry = FindEntry(found, key);
+	if (entry == nullptr || entry->Value == nullptr) {
+		return defaultValue;
+	}
+	int hours = 0;
+	int minutes = 0;
+	int seconds = 0;
+	std::sscanf(entry->Value, "%02d:%02d:%02d", &hours, &minutes, &seconds);
+	// Seconds times 60: the game clock ticks sixty times a second.
+	return (seconds + (minutes + hours * 60) * 60) * 60;
+}
+
+// gamemd 0x52A940 INIClass::WriteTime(const char *, const char *, int)
+bool INIClass::WriteTime(char const * section, char const * key, int value)
+{
+	char buffer[32];
+	int const minutes = (value / 60) / 60;
+	std::snprintf(buffer, sizeof(buffer), "%02d:%02d:%02d", minutes / 60, minutes % 60, (value / 60) % 60);
+	return WriteString(section, key, buffer);
+}
+
+// gamemd 0x528F00 INIClass::ReadUnicodeString(const char *, const char *, const wchar_t *, wchar_t *, size_t)
+int INIClass::ReadUnicodeString(char const * section, char const * key, WideChar const * defaultValue, WideChar * buffer, std::size_t size)
+{
+	// The original parses into a 20,480-byte stack buffer with strncpy and
+	// no terminator; one is forced here (a value that long would not be
+	// terminated there).
+	static std::size_t const TextSize = 0x5000;
+	char * text = nullptr;
+	if (section != nullptr && key != nullptr) {
+		INISection * found = FindSection(section);
+		if (found != nullptr) {
+			INIEntry * entry = FindEntry(found, key);
+			if (entry != nullptr && entry->Value != nullptr) {
+				text = new char[TextSize];
+				std::strncpy(text, entry->Value, TextSize);
+				text[TextSize - 1] = '\0';
+				strtrim(text);
+				if (*text == '\0') {
+					delete[] text;
+					text = nullptr;
+				}
+			}
+		}
+	}
+
+	if (text != nullptr) {
+		WideChar * out = buffer;
+		std::size_t left = size;
+		for (char * token = std::strtok(text, ","); token != nullptr && left != 0; --left) {
+			int unit = 0;
+			std::sscanf(token, "%x", reinterpret_cast<unsigned *>(&unit));
+			*out++ = static_cast<WideChar>(unit);
+			token = std::strtok(nullptr, ",");
+		}
+		// The original terminates at out even when all `size` units were
+		// filled, one past the buffer; that write is dropped here and the
+		// last unit is the terminator instead.
+		if (out == buffer + size) {
+			--out;
+		}
+		*out = 0;
+		delete[] text;
+	} else {
+		// wcsncpy: copies up to `size` units and pads with zeros; a default
+		// of `size` or more units leaves the buffer unterminated, as in the
+		// original (the length below then runs on).
+		std::size_t i = 0;
+		for (; i < size && defaultValue[i] != 0; ++i) {
+			buffer[i] = defaultValue[i];
+		}
+		for (; i < size; ++i) {
+			buffer[i] = 0;
+		}
+	}
+
+	int length = 0;
+	while (buffer[length] != 0) {
+		++length;
+	}
+	return length;
+}
+
+// gamemd 0x528E00 INIClass::WriteUnicodeString(const char *, const char *, const wchar_t *)
+bool INIClass::WriteUnicodeString(char const * section, char const * key, WideChar const * text)
+{
+	if (text == nullptr) {
+		return false;
+	}
+	std::size_t length = 0;
+	while (text[length] != 0) {
+		++length;
+	}
+	// Each unit becomes its hexadecimal digits and a comma. The original
+	// allocates length * 8 + 1 bytes, which a unit of 0x8000 or more (eight
+	// digits, see below) plus its comma overruns; nine per unit here.
+	char * buffer = new (std::nothrow) char[length * 9 + 1];
+	if (buffer == nullptr) {
+		return false;
+	}
+	buffer[0] = '\0';
+	char * end = buffer;
+	for (WideChar const * p = text; *p != 0; ++p) {
+		// _itoa(value, end, 16) on the unit read as a signed short: units
+		// from 0x8000 up come out sign-extended ("ffff8000").
+		unsigned const unit = static_cast<unsigned>(static_cast<int>(static_cast<std::int16_t>(*p)));
+		end += std::sprintf(end, "%x", unit);
+		*end++ = ',';
+		*end = '\0';
+	}
+	bool const written = WriteString(section, key, buffer);
+	delete[] buffer;
+	return written;
+}
+
+// gamemd 0x528ED0 INIClass::WriteUnicodeString(Wstring &, Wstring &, WideWstring &) (?)
+bool INIClass::WriteUnicodeString(Wstring & section, Wstring & key, WideWstring & text)
+{
+	return WriteUnicodeString(section.PeekBuffer(), key.PeekBuffer(), text.PeekBuffer());
+}
+
+// gamemd 0x5271E0 INIClass::WriteTextBlock(const char *, const char *) (?)
+bool INIClass::WriteTextBlock(char const * section, char const * text)
+{
+	Clear(section, nullptr);
+	if (text == nullptr) {
+		return true;
+	}
+	int index = 1;
+	while (*text != '\0') {
+		char line[76];
+		std::strncpy(line, text, 75);
+		line[75] = '\0';
+		char key[32];
+		std::snprintf(key, sizeof(key), "%d", index);
+
+		int length = static_cast<int>(std::strlen(line));
+		if (length < 1) {
+			break;
+		}
+		if (length > 74) {
+			// A full line is cut back to the last blank so words stay
+			// whole; a line with no blank at all ends the block.
+			while (line[length] == '\0' || static_cast<unsigned char>(line[length]) > ' ') {
+				--length;
+				if (length == 0) {
+					return true;
+				}
+			}
+			line[length] = '\0';
+		}
+		strtrim(line);
+		WriteString(section, key, line);
+		++index;
+		text += length;
+	}
+	return true;
+}
+
+// gamemd 0x526470 INIClass::Save(Pipe &) (?)
+int INIClass::Save(Pipe & pipe)
+{
+	static char const CRLF[] = "\r\n";
+	char spaces[513];
+	std::memset(spaces, ' ', 512);
+	spaces[512] = '\0';
+
+	CurrentSectionName = nullptr;
+	CurrentSection = nullptr;
+
+	int total = 0;
+	for (GenericNode * sectionNode = Sections.FirstLink(); IsLinked(sectionNode); sectionNode = sectionNode->Next()) {
+		INISection * section = static_cast<INISection *>(sectionNode);
+		// A blank line between sections, unless comments lead this one.
+		if (total > 0 && section->Comments == nullptr) {
+			total += pipe.Put(CRLF, 2);
+		}
+		for (INIComment * comment = section->Comments; comment != nullptr; comment = comment->Next) {
+			if (comment->Value != nullptr) {
+				total += pipe.Put(comment->Value, static_cast<int>(std::strlen(comment->Value)));
+				total += pipe.Put(CRLF, 2);
+			}
+		}
+		total += pipe.Put("[", 1);
+		total += pipe.Put(section->Name, static_cast<int>(std::strlen(section->Name)));
+		total += pipe.Put("]", 1);
+		total += pipe.Put(CRLF, 2);
+
+		for (GenericNode * entryNode = section->Entries.FirstLink(); IsLinked(entryNode); entryNode = entryNode->Next()) {
+			INIEntry * entry = static_cast<INIEntry *>(entryNode);
+			for (INIComment * comment = entry->Comments; comment != nullptr; comment = comment->Next) {
+				if (comment->Value != nullptr) {
+					total += pipe.Put(comment->Value, static_cast<int>(std::strlen(comment->Value)));
+					total += pipe.Put(CRLF, 2);
+				}
+			}
+			int const keyLength = static_cast<int>(std::strlen(entry->Key));
+			int const valueLength = static_cast<int>(std::strlen(entry->Value));
+			int padding = 0; // spaces written so far on this line
+
+			// Spaces before '=' bring it to PreIndentCursor; at most 256.
+			int pad = entry->PreIndentCursor - keyLength;
+			if (pad > 0x100) {
+				pad = 0x100;
+			}
+			total += pipe.Put(entry->Key, keyLength);
+			if (pad > 0) {
+				total += pipe.Put(spaces, pad);
+				padding = pad;
+			}
+			total += pipe.Put("=", 1);
+
+			// Spaces after '=' bring the value to PostIndentCursor.
+			pad = entry->PostIndentCursor - padding - keyLength - 1;
+			if (pad > 0x100) {
+				pad = 0x100;
+			}
+			if (pad > 0) {
+				total += pipe.Put(spaces, pad);
+				padding += pad;
+			}
+			total += pipe.Put(entry->Value, valueLength);
+
+			if (entry->CommentString != nullptr) {
+				pad = entry->CommentCursor - padding - valueLength - keyLength - 1;
+				if (pad > 0x100) {
+					pad = 0x100;
+				}
+				if (pad > 0) {
+					total += pipe.Put(spaces, pad);
+				}
+				total += pipe.Put(";", 1);
+				total += pipe.Put(entry->CommentString, static_cast<int>(std::strlen(entry->CommentString)));
+			}
+			total += pipe.Put(CRLF, 2);
+		}
+	}
+
+	for (INIComment * comment = LineComments; comment != nullptr; comment = comment->Next) {
+		if (comment->Value != nullptr) {
+			total += pipe.Put(comment->Value, static_cast<int>(std::strlen(comment->Value)));
+			total += pipe.Put(CRLF, 2);
+		}
+	}
+	return pipe.End() + total;
+}
+
+// gamemd 0x52A9E0 INIClass::ScanLineCursors(const char *, int &, int &, int &) (?)
+char * INIClass::ScanLineCursors(char const * line, int & equalsCursor, int & valueCursor, int & commentCursor)
+{
+	equalsCursor = -1;
+	valueCursor = -1;
+	commentCursor = -1;
+	char * comment = nullptr;
+	int column = 0;
+	for (char const * p = line; *p != '\0'; ++p) {
+		unsigned char const c = static_cast<unsigned char>(*p);
+		// The value starts at the first non-blank after '='.
+		if (equalsCursor >= 0 && valueCursor < 0 && c > ' ') {
+			valueCursor = column;
+		}
+		if (c == ';') {
+			commentCursor = column;
+			comment = const_cast<char *>(p + 1);
+			break;
+		}
+		if (c == '\t') {
+			column = (column & ~7) + 8;
+		} else {
+			if (c == '=' && equalsCursor < 0) {
+				equalsCursor = column;
+			}
+			++column;
+		}
+	}
+	// Cursors never set become 0, not -1 (x & ((x < 0) - 1)).
+	if (equalsCursor < 0) {
+		equalsCursor = 0;
+	}
+	if (valueCursor < 0) {
+		valueCursor = 0;
+	}
+	if (commentCursor < 0) {
+		commentCursor = 0;
+	}
+	return comment;
+}
+
+// gamemd 0x52AA90 INIClass::StripComments(char *) (?)
+void INIClass::StripComments(char * line)
+{
+	if (line != nullptr) {
+		char * comment = std::strchr(line, ';');
+		if (comment != nullptr) {
+			*comment = '\0';
+			strtrim(line);
+		}
+	}
+}

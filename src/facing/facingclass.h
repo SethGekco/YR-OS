@@ -22,4 +22,10 @@ public:
 
 	// Whether a turn is in progress.
 	bool IsRotating() const;
+
+	// Whether a turn is in progress and goes clockwise (the desired facing
+	// is ahead of the start, as a signed 16-bit difference) or
+	// counter-clockwise (behind it).
+	bool IsRotatingCW() const;
+	bool IsRotatingCCW() const;
 };

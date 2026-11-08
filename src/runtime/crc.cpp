@@ -97,3 +97,56 @@ unsigned CRCEngine::operator()(void const * buffer, int length)
 	}
 	return CRC;
 }
+
+void CRCEngine::Stage(unsigned char datum)
+{
+	if (Index == 0) {
+		std::memset(Staging, 0, sizeof(Staging));
+	}
+	Staging[Index++] = datum;
+	if (Index == 4) {
+		// The value computation inlined with a full buffer: its padding
+		// store lands at Staging[4], one byte past the object, and its fill
+		// loop runs zero times. The store is dropped here (memory-unsafe,
+		// nothing reads it); the word is folded in as the original does.
+		CRC = Crc32_Words(CRC, Staging, 4);
+		Index = 0;
+	}
+}
+
+// gamemd 0x4A1C10 CRCEngine::operator()(char)
+void CRCEngine::operator()(char datum)
+{
+	Stage(static_cast<unsigned char>(datum));
+}
+
+// gamemd 0x4A1CA0 CRCEngine::operator()(bool)
+void CRCEngine::operator()(bool datum)
+{
+	// Any non-zero byte is staged as 1.
+	Stage(datum ? 1 : 0);
+}
+
+// gamemd 0x4A1D30 CRCEngine::operator()(short)
+void CRCEngine::operator()(short datum)
+{
+	(*this)(&datum, 2);
+}
+
+// gamemd 0x4A1D50 CRCEngine::operator()(int)
+void CRCEngine::operator()(int datum)
+{
+	(*this)(&datum, 4);
+}
+
+// gamemd 0x4A1D70 CRCEngine::operator()(float)
+void CRCEngine::operator()(float datum)
+{
+	(*this)(&datum, 4);
+}
+
+// gamemd 0x4A1D90 CRCEngine::operator()(double)
+void CRCEngine::operator()(double datum)
+{
+	(*this)(&datum, 8);
+}

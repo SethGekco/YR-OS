@@ -24,8 +24,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
-	static ScenarioClass scenario;
-	std::memset(&scenario, 0, sizeof(scenario));
+	static ScenarioClass scenario;  // static storage: the waypoints start zeroed
 	Check("sentinel is the zero cell", UndefinedWaypointCell.X == 0 && UndefinedWaypointCell.Y == 0);
 
 	Check("unset waypoint", !scenario.IsDefinedWaypoint(5));

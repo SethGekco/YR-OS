@@ -20,3 +20,5 @@ bool ScenarioClass::IsDefinedWaypoint(int index) const
 	}
 	return false;
 }
+
+ScenarioClass * ScenarioClass::Instance = nullptr;

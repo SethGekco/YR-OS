@@ -1,6 +1,9 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
+
+class Surface;
 
 // A bitmap font (YRpp BitFont.h). Glyphs are looked up through a symbol
 // table indexed by the 16-bit character; each glyph's first byte is its
@@ -30,10 +33,25 @@ public:
 	// inline; the executable has it as a function.)
 	unsigned short SetColor(unsigned short color);
 
+	// The glyph of a character, or null without a font or for a character
+	// the symbol table lacks.
+	unsigned char * GetCharacterBitmap(WideChar character) const;
+
+	// Sets the clipping bounds, or clears them with null (YRpp inlines
+	// this as SetBounds; the executable's FUN_00433CA0).
+	void SetBounds(LTRBStruct const * bounds);
+
+	// Ends a Lock on the surface and forgets the locked pixels; returns
+	// what the surface's Unlock did.
+	bool UnLock(Surface * surface);
+
 	InternalData * InternalPTR = nullptr;     // +0x04
 	unsigned char * DefaultGlyph = nullptr;   // +0x08  glyph used for characters the table lacks (?) YRpp: Pointer_8
+	short * pGraphBuffer = nullptr;           // +0x0C  the locked surface's pixels
+	int PitchDiv2 = 0;                        // +0x10  its pitch in 16-bit pixels
 	int LineHeight = 0;                       // +0x1C  (?) YRpp: field_1C
 	unsigned short Color = 0;                 // +0x24
 	int TabWidth = 1;                         // +0x28  (?) YRpp: Unknown_28; tab stops every this many pixels
 	int CharSpacing = 0;                      // +0x2C  (?) YRpp: State_2C; pixels added to every glyph's width
+	LTRBStruct Bounds{};                      // +0x30
 };

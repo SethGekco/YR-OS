@@ -1,0 +1,132 @@
+#include "mix/mixfileclass.h"
+
+#include "runtime/crc.h"
+
+#include <cctype>
+#include <cstring>
+
+List<MixFileClass> MixFileClass::MIXes;
+MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
+
+// gamemd 0x5B4430 MixFileClass::Offset(const char *, void *&, MixFileClass *&, int &, int &)
+bool MixFileClass::Offset(char const * filename, void ** data, MixFileClass ** mixfile, int * offset, int * length)
+{
+	if (filename == nullptr) {
+		return false;
+	}
+
+	// The name is copied into a 260-byte buffer (strcpy, no bound in the
+	// original; a longer name overran it) and upper-cased: member names
+	// are matched without regard to case, by the hash of the upper-case
+	// form. _strupr is the ASCII fold here.
+	char name[260];
+	std::strncpy(name, filename, sizeof(name) - 1);
+	name[sizeof(name) - 1] = '\0';
+	for (char * p = name; *p != '\0'; ++p) {
+		*p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
+	}
+	CRCEngine crc;
+	int const id = static_cast<int>(crc(name, static_cast<int>(std::strlen(name))));
+
+	// Front to back; the end sentinel (null Next) stops the walk.
+	for (GenericNode * node = MIXes.FirstLink(); node != nullptr; node = node->Next()) {
+		if (!IsLinked(node)) {
+			return false;
+		}
+		MixFileClass * mix = static_cast<MixFileClass *>(node);
+		// Binary search of the directory, as IndexClass does it: stops at
+		// the first equal id it lands on, compares ids as signed.
+		MixHeaderData * base = mix->Headers;
+		int n = mix->CountFiles;
+		while (n > 0) {
+			int const half = n / 2;
+			MixHeaderData * entry = base + half;
+			if (entry->ID <= id) {
+				if (entry->ID == id) {
+					if (mixfile != nullptr) {
+						*mixfile = mix;
+					}
+					if (length != nullptr) {
+						*length = entry->Size;
+					}
+					if (data != nullptr) {
+						*data = nullptr;
+					}
+					if (offset != nullptr) {
+						*offset = entry->Offset;
+					}
+					if (data != nullptr && mix->Buffer != nullptr) {
+						*data = static_cast<char *>(mix->Buffer) + entry->Offset;
+					}
+					if (mix->Buffer == nullptr && offset != nullptr) {
+						// Not in memory: the offset is made absolute in
+						// the archive file.
+						*offset += mix->FileStartOffset;
+					}
+					return true;
+				}
+				base = entry + 1;
+				n = n - 1 - half;
+			} else {
+				n = half;
+			}
+		}
+	}
+	return false;
+}
+
+// gamemd 0x5B3FF0 MixFileClass::CacheInsert(CacheNode *, CacheNode *&) (?)
+void MixFileClass::CacheInsert(CacheNode * node, CacheNode ** root)
+{
+	CacheNode ** link = root;
+	for (CacheNode * at = *link; at != nullptr; at = *link) {
+		link = node->ID <= at->ID ? &at->Left : &at->Right;
+	}
+	*link = node;
+	node->Left = nullptr;
+	node->Right = nullptr;
+}
+
+// gamemd 0x5B4080 MixFileClass::CacheFree(CacheNode *) (?)
+void MixFileClass::CacheFree(CacheNode * node)
+{
+	if (node != nullptr) {
+		if (node->Left != nullptr) {
+			CacheFree(node->Left);
+		}
+		if (node->Right != nullptr) {
+			CacheFree(node->Right);
+		}
+		// Data is left alone, as in the original.
+		::operator delete(node);
+	}
+}
+
+// gamemd 0x5B4310 MixFileClass::DestroyCache()
+void MixFileClass::DestroyCache()
+{
+	// CacheFree on the root, inlined one level.
+	CacheNode * root = CacheRoot;
+	if (root != nullptr) {
+		if (root->Left != nullptr) {
+			CacheFree(root->Left);
+		}
+		if (root->Right != nullptr) {
+			CacheFree(root->Right);
+		}
+		::operator delete(root);
+	}
+	CacheRoot = nullptr;
+}
+
+// gamemd 0x5B43E0 FUN_005b43e0
+bool MixFileClass::Stub_5B43E0()
+{
+	return true;
+}
+
+// gamemd 0x5B43F0 FUN_005b43f0
+bool MixFileClass::Stub_5B43F0(int)
+{
+	return true;
+}

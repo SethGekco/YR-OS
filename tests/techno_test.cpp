@@ -30,14 +30,23 @@ void Check(char const * what, bool ok)
 	}
 }
 
+// TechnoClass is abstract (its type and weapon lookups are virtual); the
+// methods tested here touch neither.
+class PlainTechno : public TechnoClass
+{
+public:
+	TechnoTypeClass * GetTechnoType() const override { return nullptr; }
+	WeaponStruct * GetWeapon(int) override { return nullptr; }
+};
+
 } // namespace
 
 int main()
 {
 	// RadioClass
 	{
-		TechnoClass dummy1{};
-		TechnoClass dummy2{};
+		PlainTechno dummy1;
+		PlainTechno dummy2;
 		TechnoClass * links[3] = {nullptr, nullptr, nullptr};
 		RadioClass radio{};
 		radio.RadioLinks_Items = links;
@@ -54,7 +63,7 @@ int main()
 	}
 	// TechnoClass
 	{
-		TechnoClass techno{};
+		PlainTechno techno;
 		AbstractClass * target = reinterpret_cast<AbstractClass *>(0x1234);
 		techno.SetArchiveTarget(target);
 		Check("archive target", techno.ArchiveTarget == target);

@@ -16,4 +16,18 @@ void Intersect(RectangleStruct * result, RectangleStruct const & rect1, Rectangl
 // The rectangle enclosing both; an empty argument yields the other one.
 void Union(RectangleStruct * result, RectangleStruct const & rect1, RectangleStruct const & rect2);
 
+// How the display's pixel format packs a colour (YRpp Drawing.h /
+// Unsorted::ColorPackData at 0x8A0DD0): each component is shifted right
+// to drop precision, then left into place. The display code sets them
+// when the surface format is known; all zero until then.
+extern int RedShiftLeft;    // 0x8A0DD0
+extern int RedShiftRight;   // 0x8A0DD4
+extern int BlueShiftLeft;   // 0x8A0DD8
+extern int BlueShiftRight;  // 0x8A0DDC
+extern int GreenShiftLeft;  // 0x8A0DE0
+extern int GreenShiftRight; // 0x8A0DE4
+
+// Packs an 8-bit-per-component colour into a pixel with the shifts above.
+unsigned RGB_To_Int(int red, int green, int blue);
+
 } // namespace Drawing

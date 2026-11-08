@@ -116,6 +116,58 @@ bool MapClass::IsWithinUsableArea(CellStruct const & cell, bool checkLevel) cons
 		&& y - x < width - VisibleRect.X * 2;
 }
 
+// gamemd 0x578540 MapClass::IsWithinUsableArea(CellClass *, bool) const
+bool MapClass::IsWithinUsableArea(CellClass const * cell, bool checkLevel) const
+{
+	int const x = cell->MapCoords.X;
+	int const y = cell->MapCoords.Y;
+	int const width = MapRect.Width;
+
+	int level = 0;
+	if (checkLevel) {
+		level = cell->Level;
+		if (cell->SlopeIndex != 0 && x + y < width + 4 + VisibleRect.Y * 2 + level) {
+			++level;
+		}
+	}
+
+	return width + VisibleRect.Y * 2 + level < x + y
+		&& x + y <= width + 2 + (VisibleRect.Height + VisibleRect.Y) * 2 + level
+		&& x - y < (VisibleRect.Width + VisibleRect.X) * 2 - width
+		&& y - x < width - VisibleRect.X * 2;
+}
+
+// gamemd 0x5785F0 MapClass::IsWithinUsableArea(CoordStruct const &) const
+bool MapClass::IsWithinUsableArea(CoordStruct const & coords) const
+{
+	// Leptons to cells, rounding toward zero (as GetTargetCell), then the
+	// cell test with the level check on.
+	CellStruct const cell{
+		static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
+	return IsWithinUsableArea(cell, true);
+}
+
+// gamemd 0x578390 MapClass::InLocalRadar(RectangleStruct *, bool) const
+bool MapClass::InLocalRadar(RectangleStruct const * cells, bool checkLevel) const
+{
+	// The rectangle's ints are used as shorts.
+	short const left = static_cast<short>(cells->X);
+	short const top = static_cast<short>(cells->Y);
+	short const right = static_cast<short>(cells->X + cells->Width - 1);
+	short const bottom = static_cast<short>(cells->Y + cells->Height - 1);
+	return IsWithinUsableArea(CellStruct{left, top}, checkLevel)
+		&& IsWithinUsableArea(CellStruct{right, top}, checkLevel)
+		&& IsWithinUsableArea(CellStruct{left, bottom}, checkLevel)
+		&& IsWithinUsableArea(CellStruct{right, bottom}, checkLevel);
+}
+
+// gamemd 0x5865E0 MapClass::IsLocationFogged(CoordStruct const &) const
+bool MapClass::IsLocationFogged(CoordStruct const &) const
+{
+	return false;
+}
+
 // gamemd 0x568300 MapClass::CoordinatesLegal(CellStruct const &) const
 bool MapClass::CoordinatesLegal(CellStruct const & cell) const
 {

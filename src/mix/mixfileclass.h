@@ -1,0 +1,69 @@
+#pragma once
+
+#include "runtime/list.h"
+
+// One entry of an archive's directory: the CRC of the upper-cased member
+// name, and where the member lies in the archive body (YRpp
+// MixFileClass.h).
+struct MixHeaderData
+{
+	int ID;      // +0x00  compared as a signed number
+	int Offset;  // +0x04  from the start of the body
+	int Size;    // +0x08
+};
+
+// A .MIX archive that has been opened: its directory, and the file data when
+// the whole archive was read into memory. All open archives form one list
+// (MIXes) searched front to back. Names and offsets from YRpp; only what the
+// converted methods touch is declared (MERGE: constructor 0x5B3C20, Retrieve
+// 0x5B40B0 and Bootstrap 0x5301A0 wait for the file classes).
+class MixFileClass : public Node<MixFileClass>
+{
+public:
+	// A node of the binary tree Retrieve (0x5B40B0) caches loaded members
+	// in, keyed by the name's CRC (?). The tree lives at 0xABF00C.
+	struct CacheNode
+	{
+		CacheNode * Left;   // +0x00  ids <= this one
+		CacheNode * Right;  // +0x04
+		int ID;             // +0x08
+		void * Data;        // +0x0C  the member's bytes; never freed with the node
+	};
+
+	MixFileClass() = default;
+
+	static List<MixFileClass> MIXes;  // 0xABEFD8
+	static CacheNode * CacheRoot;     // 0xABF00C (?)
+
+	// Looks a member up by name (upper-cased, then hashed) in every open
+	// archive in order. On success fills whatever pointers are given:
+	// the archive, the member's size, its offset in the archive file, and
+	// its address in memory when the archive is held there (else null;
+	// the offset then counts from the start of the file rather than of
+	// the body). False when no archive has it.
+	static bool Offset(char const * filename, void ** data, MixFileClass ** mixfile, int * offset, int * length);
+
+	// Frees the Retrieve cache tree (the nodes, not the member data).
+	static void DestroyCache();
+
+	// Hangs `node` below the tree at `root` by its ID (left for an equal
+	// or smaller id) and clears its branches (?). Named by behavior.
+	static void CacheInsert(CacheNode * node, CacheNode ** root);
+
+	// Frees a node and everything below it (?). Named by behavior.
+	static void CacheFree(CacheNode * node);
+
+	// Two stubs of this build that report success (?). The first takes no
+	// argument, the second one dword.
+	static bool Stub_5B43E0();
+	static bool Stub_5B43F0(int);
+
+	char const * FileName = nullptr;      // +0x0C
+	bool Blowfish = false;                // +0x10
+	bool Encryption = false;              // +0x11
+	int CountFiles = 0;                   // +0x14
+	int FileSize = 0;                     // +0x18
+	int FileStartOffset = 0;              // +0x1C  where the body starts in the file
+	MixHeaderData * Headers = nullptr;    // +0x20  CountFiles entries sorted by ID
+	void * Buffer = nullptr;              // +0x24  the body in memory, or null (YRpp field_24)
+};

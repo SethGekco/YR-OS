@@ -8,17 +8,26 @@
 // (Tile_Is_PavedRoadEnd), VERIFIES 0x486730 (Tile_Is_Median),
 // VERIFIES 0x486750 (Tile_Is_Bridge), VERIFIES 0x486770 (Tile_Is_WoodBridge),
 // VERIFIES 0x486790 (Tile_Is_ClearToSandLAT), VERIFIES 0x4867B0
-// (Tile_Is_Green) and VERIFIES 0x40DD70 (AbstractClass::AsTechno).
-// Expected values worked out by hand from the pseudocode's ranges. The tile
-// set indices are globals; the test sets them.
+// (Tile_Is_Green), VERIFIES 0x486900 (Tile_Is_DestroyableCliff),
+// VERIFIES 0x40DD70 (AbstractClass::AsTechno), VERIFIES 0x47C4D0
+// (FindObjectOfType), VERIFIES 0x47C550 (GetTerrain), VERIFIES 0x47EBA0
+// (GetUnit), VERIFIES 0x47EBF0 (GetAircraft), VERIFIES 0x47EC40
+// (GetInfantry), VERIFIES 0x481810 (GetNeighbourCell), VERIFIES 0x487690
+// (IncreaseShroudCounter), VERIFIES 0x487630 (ReduceShroudCounter),
+// VERIFIES 0x4876F0 (Unshroud), VERIFIES 0x487CE0 (RadLevel_Increase),
+// VERIFIES 0x487D00 (RadLevel_Decrease) and VERIFIES 0x485240 (SetMapCoords).
+// Expected values worked out by hand from the pseudocode's ranges and
+// branches. The tile set indices are globals; the test sets them.
 #include "cell/cellclass.h"
 
 #include "game/globals.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "tube/tubeclass.h"
 
 #include <cstdio>
+#include <vector>
 
 namespace {
 
@@ -75,6 +84,56 @@ int main()
 		Check("empty cell", cell.GetBuilding() == nullptr);
 	}
 
+	// FindObjectOfType and the typed getters, on both chains
+	{
+		TestObject infantry(AbstractType::Infantry);
+		TestObject terrain(AbstractType::Terrain);
+		TestObject unit(AbstractType::Unit);
+		TestObject aircraft(AbstractType::Aircraft);
+		infantry.NextObject = &terrain;
+		terrain.NextObject = &unit;
+		CellClass cell;
+		cell.FirstObject = &infantry;
+		cell.AltObject = &aircraft;
+		Game::IsActive = true;
+		Check("find terrain", cell.FindObjectOfType(AbstractType::Terrain, false) == &terrain);
+		Check("find on the bridge", cell.FindObjectOfType(AbstractType::Aircraft, true) == &aircraft);
+		Check("find: wrong chain", cell.FindObjectOfType(AbstractType::Aircraft, false) == nullptr);
+		Check("GetTerrain", cell.GetTerrain(false) == &terrain);
+		Check("GetUnit", cell.GetUnit(false) == &unit);
+		Check("GetInfantry", cell.GetInfantry(false) == &infantry);
+		Check("GetAircraft on the bridge", cell.GetAircraft(true) == &aircraft);
+		Check("GetAircraft on the ground", cell.GetAircraft(false) == nullptr);
+		Check("GetUnit on the bridge", cell.GetUnit(true) == nullptr);
+		Game::IsActive = false;
+		Check("GetTerrain outside a game", cell.GetTerrain(false) == nullptr);
+		Game::IsActive = true;
+	}
+
+	// GetNeighbourCell: a 512-wide cell array with a few cells placed
+	{
+		std::vector<CellClass *> cells(0x40000, nullptr);
+		MapClass::Instance.CellItems = cells.data();
+		MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
+		CellClass centre;
+		centre.MapCoords = CellStruct{10, 10};
+		CellClass north;
+		north.MapCoords = CellStruct{10, 9};
+		CellClass southWest;
+		southWest.MapCoords = CellStruct{9, 11};
+		cells[10 * 0x200 + 10] = &centre;
+		cells[9 * 0x200 + 10] = &north;
+		cells[11 * 0x200 + 9] = &southWest;
+		Check("neighbour north", centre.GetNeighbourCell(FacingType::North) == &north);
+		Check("neighbour south-west", centre.GetNeighbourCell(FacingType::SouthWest) == &southWest);
+		Check("neighbour missing is InvalidCell", centre.GetNeighbourCell(FacingType::East) == &MapClass::InvalidCell
+			&& MapClass::InvalidCell.MapCoords == CellStruct{11, 10});
+		Check("quirk: facing 8 gives the cell itself", centre.GetNeighbourCell(FacingType::Count) == &centre);
+		Check("quirk: facing None gives the cell itself", centre.GetNeighbourCell(FacingType::None) == &centre);
+		MapClass::Instance.CellItems = nullptr;
+		MapClass::Instance.CellCapacity = 0;
+	}
+
 	// AsTechno
 	{
 		TestObject unit(AbstractType::Unit);
@@ -96,6 +155,74 @@ int main()
 		cell.SensorsOfHouses[3] = 2;
 		Check("sensed", cell.IsSensedByHouse(3));
 		Check("not sensed", !cell.IsSensedByHouse(4));
+	}
+
+	// Shroud counters
+	{
+		unsigned const toShroud = static_cast<unsigned>(CellFlag::FlagToShroud);
+		unsigned const clear = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+		CellClass cell;
+		cell.ShroudCounter = -1;
+		cell.GapsCoveringThisCell = 2;
+		cell.IncreaseShroudCounter();
+		Check("increase from -1 gives 1", cell.ShroudCounter == 1);
+		Check("first generator sets FlagToShroud", (cell.Flags & toShroud) != 0);
+		cell.Flags = 0;
+		cell.IncreaseShroudCounter();
+		Check("increase to 2", cell.ShroudCounter == 2 && cell.Flags == 0);
+		cell.IncreaseShroudCounter();
+		Check("held at the ceiling", cell.ShroudCounter == 2);
+		cell.ShroudCounter = 0;
+		cell.GapsCoveringThisCell = 0;
+		cell.IncreaseShroudCounter();
+		Check("ceiling 0 keeps the counter at 0 and sets no flag", cell.ShroudCounter == 0 && cell.Flags == 0);
+
+		cell.ShroudCounter = 3;
+		cell.AltFlags = 0;
+		cell.ReduceShroudCounter();
+		Check("reduce 3 to 2, still covered: no clearing", cell.ShroudCounter == 2 && cell.AltFlags == 0);
+		cell.ShroudCounter = 1;
+		cell.ReduceShroudCounter();
+		Check("quirk: reduce from 1 lands on -1", cell.ShroudCounter == -1);
+		Check("last generator clears a cell that was not clear", cell.AltFlags == clear);
+		cell.ShroudCounter = 1;
+		cell.Flags = toShroud;
+		cell.ReduceShroudCounter();
+		Check("last generator on a clear cell drops FlagToShroud", cell.Flags == 0 && cell.AltFlags == clear);
+		cell.ShroudCounter = 2;
+		cell.Flags = toShroud;
+		cell.ReduceShroudCounter();
+		Check("still covered: FlagToShroud stays", cell.Flags == toShroud);
+
+		cell.AltFlags = 0;
+		cell.Flags = 0;
+		cell.ShroudCounter = 0;
+		cell.Unshroud();
+		Check("unshroud clears the cell", cell.AltFlags == clear && cell.Flags == 0);
+		cell.ShroudCounter = 1;
+		cell.Unshroud();
+		Check("unshroud of a covered cell marks it to shroud", (cell.Flags & toShroud) != 0);
+	}
+
+	// Radiation
+	{
+		CellClass cell;
+		cell.RadLevel_Increase(2.5);
+		cell.RadLevel_Increase(1.25);
+		Check("rad level adds", cell.RadLevel == 3.75);
+		cell.RadLevel_Decrease(1.0);
+		Check("rad level subtracts", cell.RadLevel == 2.75);
+		cell.RadLevel_Decrease(10.0);
+		Check("rad level stops at zero", cell.RadLevel == 0.0);
+	}
+
+	// SetMapCoords: one dword copied
+	{
+		CellClass cell;
+		cell.SetMapCoords(CoordStruct{0x00050003, 77, 88});
+		Check("quirk: X's halves become X and Y", cell.MapCoords == CellStruct{3, 5});
+		cell.SetMapCoords(CoordStruct{-1, 0, 0});
+		Check("all bits set", cell.MapCoords == CellStruct{-1, -1});
 	}
 
 	// Tunnel
@@ -205,6 +332,14 @@ int main()
 	Check("cliff: water cliffs last", Tile(1427, &CellClass::Tile_Is_Cliff));
 	Check("cliff: water cliffs after", !Tile(1428, &CellClass::Tile_Is_Cliff));
 	Check("cliff: plain tile", !Tile(5, &CellClass::Tile_Is_Cliff));
+	Check("destroyable cliff first", Tile(1300, &CellClass::Tile_Is_DestroyableCliff));
+	Check("destroyable cliff second", Tile(1301, &CellClass::Tile_Is_DestroyableCliff));
+	Check("destroyable cliff third is not", !Tile(1302, &CellClass::Tile_Is_DestroyableCliff));
+	Sets::DestroyableCliffs = -2;
+	// Quirk: with no set (-2) nothing tests for it, so a tile index of -1
+	// (set + 1) passes.
+	Check("destroyable cliff: no set", !Tile(0, &CellClass::Tile_Is_DestroyableCliff) && Tile(-1, &CellClass::Tile_Is_DestroyableCliff));
+	Sets::DestroyableCliffs = 1300;
 	{
 		CellClass cell;
 		cell.IsoTileTypeIndex = 601; // middle of the east waterfall

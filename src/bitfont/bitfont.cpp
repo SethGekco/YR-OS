@@ -1,5 +1,7 @@
 #include "bitfont/bitfont.h"
 
+#include "graphics/surface.h"
+
 // gamemd 0x433CF0 BitFont::GetTextDimension(wchar_t const *, int *, int *, int) const
 bool BitFont::GetTextDimension(WideChar const * text, int * width, int * height, int maxWidth) const
 {
@@ -108,6 +110,43 @@ bool BitFont::GetTextDimension(WideChar const * text, int * width, int * height,
 		at = next;
 		previous = c;
 	}
+}
+
+// gamemd 0x4346C0 BitFont::GetCharacterBitmap(wchar_t)
+unsigned char * BitFont::GetCharacterBitmap(WideChar character) const
+{
+	InternalData const * const data = InternalPTR;
+	if (data == nullptr) {
+		return nullptr;
+	}
+	// The symbol table is indexed by the 16-bit character; 0 means no glyph.
+	unsigned const symbol = data->SymbolTable[character & 0xFFFF];
+	if (symbol == 0) {
+		return nullptr;
+	}
+	return data->Bitmaps + data->SymbolDataSize * (symbol - 1);
+}
+
+// gamemd 0x433CA0 BitFont::SetBounds(LTRBStruct const *) (?)
+void BitFont::SetBounds(LTRBStruct const * bounds)
+{
+	if (bounds != nullptr) {
+		Bounds = *bounds;
+	} else {
+		Bounds = LTRBStruct{0, 0, 0, 0};
+	}
+}
+
+// gamemd 0x434990 BitFont::UnLock(Surface *)
+bool BitFont::UnLock(Surface * surface)
+{
+	// The surface's Unlock is vtable slot 0x60/4; the pseudocode shows no
+	// return value, but its result is still in the register when the
+	// function returns, and YRpp declares a bool.
+	bool const unlocked = surface->Unlock();
+	pGraphBuffer = nullptr;
+	PitchDiv2 = 0;
+	return unlocked;
 }
 
 // gamemd 0x433C70 BitFont::SetColor(unsigned short)

@@ -1,13 +1,18 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/randomizer.h"
 
-// The current scenario. Only the waypoint table is declared; names from
-// YRpp's ScenarioClass.h. Converted methods: gamemd 0x68BCC0 / 0x68BD80.
+// The current scenario. Only the fields the converted functions touch are
+// declared; names from YRpp's ScenarioClass.h. Converted methods: gamemd
+// 0x68BCC0 / 0x68BD80.
 class ScenarioClass
 {
 public:
 	static int const WaypointCount = 702;
+
+	// The one scenario; YRpp's ScenarioClass::Instance.
+	static ScenarioClass * Instance;  // 0xA8B230
 
 	// Copies waypoint `index` to `dest`. The index is not checked.
 	void GetWaypointCoords(CellStruct * dest, int index) const;
@@ -16,6 +21,10 @@ public:
 	// cell.
 	bool IsDefinedWaypoint(int index) const;
 
+	// The scenario's random number generator (trigger delays, ...). Seeded
+	// here with 0 only so the class stays default-constructible; the
+	// constructor that seeds it is not converted yet.
+	Randomizer Random{0u};                // +0x218
 	CellStruct Waypoints[WaypointCount];  // +0x632
 };
 

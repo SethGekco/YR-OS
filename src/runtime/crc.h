@@ -20,7 +20,20 @@ public:
 	// The value so far, the same as operator()(nullptr, 0).
 	unsigned operator()() { return (*this)(nullptr, 0); }
 
+	// One value at a time (YRpp CRC.h). The byte-sized ones stage the byte
+	// and fold a word in once four are staged; the others feed the value's
+	// bytes through operator()(void const *, int). None returns anything.
+	void operator()(char datum);
+	void operator()(bool datum);
+	void operator()(short datum);
+	void operator()(int datum);
+	void operator()(float datum);
+	void operator()(double datum);
+
 private:
+	// Stages one byte; shared by the char and bool operators.
+	void Stage(unsigned char datum);
+
 	unsigned CRC = 0;
 	unsigned Index = 0;
 	unsigned char Staging[4] = {0, 0, 0, 0};

@@ -1,5 +1,10 @@
 #include "buildingtype/buildingtypeclass.h"
 
+#include "platform/stricmp.h"
+
+BuildingTypeClass ** BuildingTypeClass::ArrayItems = nullptr;
+int BuildingTypeClass::ArrayCount = 0;
+
 namespace {
 
 // The executable's tables, one entry per Foundation value, read from
@@ -27,4 +32,17 @@ int BuildingTypeClass::GetFoundationHeight(bool includeBib) const
 		return FoundationHeights[static_cast<int>(Shape)] + 1;
 	}
 	return FoundationHeights[static_cast<int>(Shape)];
+}
+
+// gamemd 0x45E7B0 BuildingTypeClass::FindIndex(char const *)
+int BuildingTypeClass::FindIndex(char const * id)
+{
+	if (id != nullptr) {
+		for (int i = 0; i < ArrayCount; ++i) {
+			if (Platform_Stricmp(ArrayItems[i]->ID, id) == 0) {
+				return i;
+			}
+		}
+	}
+	return -1;
 }

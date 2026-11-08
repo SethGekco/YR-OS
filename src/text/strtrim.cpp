@@ -31,3 +31,37 @@ void strtrim(char * text)
 		text[i] = 0;
 	}
 }
+
+// gamemd 0x727D60 wcstrim(WideChar * text)
+void wcstrim(WideChar * text)
+{
+	if (text == nullptr) {
+		return;
+	}
+	// Units are compared unsigned, as in the original (ushort).
+	WideChar * first = text;
+	if (*first != 0) {
+		while (*first != 0 && *first <= 0x20) {
+			++first;
+		}
+		if (first != text) {
+			// The original's wcscpy copies forward over itself, which is safe
+			// in this direction.
+			std::size_t units = 0;
+			while (first[units] != 0) {
+				++units;
+			}
+			std::memmove(text, first, (units + 1) * sizeof(WideChar));
+		}
+	}
+	// Quirk shared with strtrim: `first` still points at text[lead] and is
+	// re-read every round, so the trailing trim stops as soon as that unit is
+	// zero; "   ab  " becomes "ab ". Kept.
+	int length = 0;
+	while (text[length] != 0) {
+		++length;
+	}
+	for (int i = length - 1; i >= 0 && *first != 0 && text[i] < 0x21; --i) {
+		text[i] = 0;
+	}
+}

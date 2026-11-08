@@ -44,6 +44,19 @@ public:
 	// With `checkLevel` the cell's height raises it on the map's far edge.
 	bool IsWithinUsableArea(CellStruct const & cell, bool checkLevel) const;
 
+	// The same test on a cell object (its own coordinates and level).
+	bool IsWithinUsableArea(CellClass const * cell, bool checkLevel) const;
+
+	// The same test on a lepton position, with the level check.
+	bool IsWithinUsableArea(CoordStruct const & coords) const;
+
+	// Whether all four corner cells of a cell rectangle (X, Y, Width,
+	// Height in cells) are within the usable area. YRpp's name.
+	bool InLocalRadar(RectangleStruct const * cells, bool checkLevel) const;
+
+	// Always false in this build (the fog of war is compiled out).
+	bool IsLocationFogged(CoordStruct const & coords) const;
+
 	// Whether the position lies inside the map's diamond.
 	bool CoordinatesLegal(CellStruct const & cell) const;
 };

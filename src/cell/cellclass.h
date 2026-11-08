@@ -5,12 +5,63 @@
 
 class ObjectClass;
 
-// YRpp LandType; only the values the converted functions test.
+// Ground kinds (YRpp LandType), in the order of the executable's name table
+// at 0x81DA28 ("Clear", "Road", ...); None is what a name lookup fails with.
 enum class LandType : int
 {
+	None = -1,
 	Clear = 0,
+	Road = 1,
+	Water = 2,
+	Rock = 3,
+	Wall = 4,
+	Tiberium = 5,
+	Beach = 6,
+	Rough = 7,
+	Ice = 8,
+	Railroad = 9,
 	Tunnel = 10,
+	Weeds = 11,
 };
+
+// The eight neighbours of a cell (YRpp FacingType), clockwise from north.
+enum class FacingType : char
+{
+	North = 0,
+	NorthEast = 1,
+	East = 2,
+	SouthEast = 3,
+	South = 4,
+	SouthWest = 5,
+	West = 6,
+	NorthWest = 7,
+	Count = 8,
+	None = -1,
+};
+
+// Bits of CellClass::Flags (YRpp CellFlags); only those the converted
+// functions touch are listed.
+enum class CellFlag : unsigned int
+{
+	Explored = 0x8,
+	FlagToShroud = 0x20,
+};
+
+// Bits of CellClass::AltFlags (YRpp AltCellFlags).
+enum class AltCellFlag : unsigned int
+{
+	ContainsBuilding = 0x2,
+	Mapped = 0x8,
+	NoFog = 0x10,
+};
+
+namespace Unsorted {
+
+// The cell offset of each FacingType (YRpp Unsorted::AdjacentCell), filled by
+// the static initializer at 0x49F2F0 into the table at 0x89F688.
+extern CellStruct const AdjacentCell[8];
+
+} // namespace Unsorted
 
 // One map cell. Only the fields the converted functions touch are declared
 // (names and original offsets from YRpp CellClass.h; the AbstractClass base
@@ -27,19 +78,53 @@ public:
 	int IsoTileTypeIndex = 0;                   // +0x38
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
 	ObjectClass * FirstObject = nullptr;        // +0xE4  head of the objects standing here (ObjectClass::NextObject links them)
+	ObjectClass * AltObject = nullptr;          // +0xE8  the same for the objects on the bridge over this cell
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
+	double RadLevel = 0.0;                      // +0xF0
 	short TubeIndex = -1;                       // +0x116
 	char Height = 0;                            // +0x11A
 	char Level = 0;                             // +0x11B
 	unsigned char SlopeIndex = 0;               // +0x11C
+	unsigned AltFlags = 0;                      // +0x12C AltCellFlag bits
+	int ShroudCounter = 0;                      // +0x130 gap generators covering this cell; -1 when none ever did
+	int GapsCoveringThisCell = 0;               // +0x134 the ceiling the counter is held to
+	unsigned Flags = 0;                         // +0x140 CellFlag bits
 
 	// The building standing on this cell, or null. The result is a
 	// BuildingClass (WhatAmI() == Building); typed ObjectClass until that
 	// class exists (MERGE).
 	ObjectClass * GetBuilding() const;
 
+	// The first object of the given kind standing here (on the bridge
+	// with `alt`), or null; the same typed results for terrain, units,
+	// infantry and aircraft (MERGE: TerrainClass, UnitClass, ...).
+	ObjectClass * FindObjectOfType(AbstractType type, bool alt) const;
+	ObjectClass * GetTerrain(bool alt) const;
+	ObjectClass * GetUnit(bool alt) const;
+	ObjectClass * GetInfantry(bool alt) const;
+	ObjectClass * GetAircraft(bool alt) const;
+
+	// The cell next to this one in a direction (MapClass::InvalidCell off
+	// the map). A direction of 8 or more gives the cell itself.
+	CellClass * GetNeighbourCell(FacingType facing) const;
+
 	// Whether the given house has a sensor covering this cell (?).
 	bool IsSensedByHouse(int houseIndex) const;
+
+	// Gap generator bookkeeping: one more / one less generator covers the
+	// cell; Unshroud reveals it to the player. See the definitions for the
+	// flags each one sets.
+	void IncreaseShroudCounter();
+	void ReduceShroudCounter();
+	void Unshroud();
+
+	// Radiation on the cell; a decrease stops at zero.
+	void RadLevel_Increase(double amount);
+	void RadLevel_Decrease(double amount);
+
+	// Stores the X and Y of a lepton position as the cell's map position
+	// without conversion (?). Named by YRpp.
+	void SetMapCoords(CoordStruct const & coords);
 
 	// Tile set membership of IsoTileTypeIndex (YRpp Tile_Is_*).
 	bool Tile_Is_Tunnel() const;
@@ -58,4 +143,5 @@ public:
 	bool Tile_Is_WoodBridge() const;
 	bool Tile_Is_ClearToSandLAT() const;
 	bool Tile_Is_Green() const;
+	bool Tile_Is_DestroyableCliff() const;
 };

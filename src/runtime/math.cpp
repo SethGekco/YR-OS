@@ -1,5 +1,8 @@
 #include "runtime/math.h"
 
+#include "runtime/fpu.h"
+
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -49,6 +52,110 @@ Table const & The_Table()
 	return table;
 }
 
+// The trigonometric tables at 0x84F084 (sin, 0x2800 floats), 0x859094
+// (asin, 4097), 0x85D0A4 (tan, 0x1000) and 0x8610B4 (atan, 0x1001). They
+// were built with the x87 in the game's rounding mode (every result stored
+// to a float toward zero) and, for the sin and tan tables, with the fsin /
+// fptan instructions, which reduce their argument against a 66-bit pi:
+// at a multiple of the double pi they return the residual (double pi minus
+// the 66-bit pi, times the multiple) instead of a function of the double.
+// Everything else agrees with the C library's sin/tan/asin/atan truncated to
+// float. Checked entry for entry against the executable (Python model: sin,
+// asin, tan, atan each 0 mismatches); generated here instead of copied.
+//
+// The x87's 66-bit pi is 0xC90FDAA22168C234C * 2^-66; the double pi scaled
+// the same way is 0xC90FDAA22168C0000, so the x87's exceeds it by 9036 *
+// 2^-66.
+double const Pi66MinusPi = 9036.0 * 0x1p-66; // 1.2246063538223773e-16
+
+// fsin / fptan of `k` times half the double pi: the residual r of the
+// argument reduction is (the double's rounding error) + k * (pi - pi66) / 2.
+double Half_Pi_Residual(double angle, int k)
+{
+	double const halves = k * 0.5;
+	// angle - halves * pi exactly (fma keeps the full product).
+	double const error = std::fma(-halves, M_PI, angle);
+	return error - halves * Pi66MinusPi;
+}
+
+struct TrigTables
+{
+	float Sin[0x2800];
+	float Asin[4097];
+	float Tan[0x1000];
+	float Atan[0x1001];
+
+	TrigTables()
+	{
+		for (int i = 0; i < 0x2800; ++i) {
+			double const angle = i * (2.0 * M_PI / 8192.0);
+			double value = std::sin(angle);
+			if (i == 4096 || i == 8192) {
+				// sin(pi) and sin(2 pi) as fsin gives them: sin(m pi + r)
+				// is (-1)^m r.
+				double const r = Half_Pi_Residual(angle, i / 2048);
+				value = (i == 4096) ? -r : r;
+			}
+			Sin[i] = FPU::Chop_To_Float(value);
+		}
+		for (int i = 0; i <= 4096; ++i) {
+			Asin[i] = FPU::Chop_To_Float(std::asin(i / 2048.0 - 1.0));
+		}
+		for (int i = 0; i < 0x1000; ++i) {
+			double const angle = i * (M_PI / 2048.0);
+			double value = std::tan(angle);
+			if (i == 1024 || i == 2048 || i == 3072) {
+				// tan at pi/2, pi and 3 pi/2 as fptan gives them: at an
+				// odd multiple of pi/2 the value is -1/r, at pi it is r.
+				double const r = Half_Pi_Residual(angle, i / 1024);
+				value = (i == 2048) ? r : -1.0 / r;
+			}
+			Tan[i] = FPU::Chop_To_Float(value);
+		}
+		// The atan table's argument was accumulated in a float, x += step,
+		// in the same rounding mode (the step is the constant at 0x8650B8
+		// that atan divides by).
+		float x = 0.0f;
+		for (int i = 0; i <= 0x1000; ++i) {
+			Atan[i] = FPU::Chop_To_Float(std::atan(static_cast<double>(x)));
+			x = FPU::Chop_To_Float(static_cast<double>(x) + static_cast<double>(AtanStep));
+		}
+	}
+
+	static constexpr float AtanStep = 0.024413354694843292f; // 0x8650B8
+};
+
+TrigTables const & Trig()
+{
+	static TrigTables const tables;
+	return tables;
+}
+
+// Argument scaling constants the functions multiply by: 8192 / pi as a
+// float (0x8223B0 and 0x8223B4, the same value) and 2048 / pi as a double
+// (0x7E8970).
+double const SinScale = 2607.594482421875;   // 0x4522F983 as a float
+double const TanScale = 651.8986469044033;   // 0x7E8970
+float const HalfPiF = 1.5707963705062866f;    // 0x7E897C; negated at 0x7E8980
+
+// The index logic sin and cos share: the scaled angle truncated to an
+// integer, halved toward zero, kept to 13 bits plus its sign, and a
+// negative result wrapped into the table. The low bit of the truncated
+// value (`odd`) later rounds the index up by one. The arithmetic is the
+// executable's, on 32-bit two's complement values.
+int Sin_Index(int scaled)
+{
+	unsigned index = static_cast<unsigned>(scaled / 2) & 0x80001FFFu;
+	if (static_cast<int>(index) < 0) {
+		unsigned const wrapped = (index - 1) | 0xFFFFE000u;
+		index = wrapped + 1;
+		if (static_cast<int>(index) < 0) {
+			index = wrapped + 0x2001;
+		}
+	}
+	return static_cast<int>(index);
+}
+
 } // namespace
 
 // gamemd 0x4CAC40 Math::sqrt(double)
@@ -85,4 +192,150 @@ double Math::sqrt(double value)
 	float out;
 	std::memcpy(&out, &result, sizeof(out));
 	return out;
+}
+
+// gamemd 0x4CACB0 Math::sin(double)
+double Math::sin(double radians)
+{
+	// The angle in 1/4096 turns, truncated. Ghidra shows only the
+	// truncation; the multiply before it is in the disassembly.
+	int const scaled = FPU::Ftol(FPU::Chop_Multiply(radians, SinScale));
+	int index = Sin_Index(scaled);
+	// Quirk: the half step rounds the index up for an odd scaled value, so a
+	// small negative angle (scaled -1, index 0) reads entry 1: sin(-0.0005)
+	// is +0.00077.
+	if ((scaled & 1) != 0 && index < 0x1FFF) {
+		++index;
+	}
+	return Trig().Sin[index];
+}
+
+// gamemd 0x4CAD00 Math::cos(double)
+double Math::cos(double radians)
+{
+	int const scaled = FPU::Ftol(FPU::Chop_Multiply(radians, SinScale));
+	// A quarter turn (0x800 entries) ahead in the sin table, which has 0x800
+	// extra entries for it; the wrap of a negative index lands in the same
+	// place (the executable adds 0x2801 instead of 0x2001 + 0x800).
+	int index = Sin_Index(scaled) + 0x800;
+	if ((scaled & 1) != 0 && index < 0x27FF) {
+		++index;
+	}
+	return Trig().Sin[index];
+}
+
+// gamemd 0x4CAD50 Math::tan(double)
+double Math::tan(double radians)
+{
+	// The angle in 1/2048 half-turns; the table covers one full turn in 4,096
+	// entries. No half-step rounding here.
+	int const scaled = FPU::Ftol(FPU::Chop_Multiply(radians, TanScale));
+	unsigned index = static_cast<unsigned>(scaled) & 0x80000FFFu;
+	if (static_cast<int>(index) < 0) {
+		unsigned const wrapped = (index - 1) | 0xFFFFF000u;
+		index = wrapped + 1;
+		if (static_cast<int>(index) < 0) {
+			index = wrapped + 0x1001;
+		}
+	}
+	return Trig().Tan[index];
+}
+
+namespace {
+
+// The asin table index for `value`: (value + 1) * -2048 truncated, negated
+// (the executable indexes the table backwards from its start with a
+// negative scale). Outside [-1, 1] the original reads the sin table before
+// it or the gap after it; that is memory-unsafe and not reproduced: the
+// index is clamped to the table.
+int Asin_Index(double value)
+{
+	int const scaled = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Add(value, 1.0), -2048.0));
+	int index = -scaled;
+	if (index < 0) {
+		index = 0;
+	} else if (index > 4096) {
+		index = 4096;
+	}
+	return index;
+}
+
+} // namespace
+
+// gamemd 0x4CAD80 Math::asin(double)
+double Math::asin(double value)
+{
+	return Trig().Asin[Asin_Index(value)];
+}
+
+// gamemd 0x4CADB0 Math::acos(double)
+double Math::acos(double value)
+{
+	// pi/2 (the double at 0x7E2820) minus the table's asin, chopped.
+	return FPU::Chop_Subtract(1.5707963267948966, Trig().Asin[Asin_Index(value)]);
+}
+
+namespace {
+
+// The atan table lookup both atan functions share: the ratio over the step
+// constant, truncated, its magnitude looked up; beyond the table it is
+// pi/2. The magnitude of 0x80000000 (a huge ratio) stays negative and would
+// index far below the table in the original (memory-unsafe); it gives pi/2
+// here, which is the result for every other large ratio.
+float Atan_Lookup(double ratio)
+{
+	int const scaled = FPU::Ftol(FPU::Chop_Divide(ratio, static_cast<double>(TrigTables::AtanStep)));
+	int const magnitude = (scaled ^ (scaled >> 31)) - (scaled >> 31);
+	if (magnitude >= 0 && magnitude < 0x1001) {
+		return Trig().Atan[magnitude];
+	}
+	return HalfPiF;
+}
+
+} // namespace
+
+// gamemd 0x4CADE0 Math::atan(double)
+double Math::atan(double value)
+{
+	float const result = Atan_Lookup(value);
+	// The sign test is made on the argument stored to a float (fst DWORD).
+	if (FPU::Chop_To_Float(value) < 0.0f) {
+		return -result;
+	}
+	return result;
+}
+
+// gamemd 0x4CAE30 Math::atan2(double, double)
+double Math::atan2(double y, double x)
+{
+	// Both arguments are stored to floats first; all tests and the ratio
+	// use the float copies.
+	float const yf = FPU::Chop_To_Float(y);
+	float const xf = FPU::Chop_To_Float(x);
+	if (xf == 0.0f) {
+		if (yf == 0.0f) {
+			return 0.0;
+		}
+		return (yf > 0.0f) ? HalfPiF : -HalfPiF;
+	}
+	double result = Atan_Lookup(FPU::Chop_Divide(yf, xf));
+	if (xf < 0.0f) {
+		result = FPU::Chop_Subtract(M_PI, result); // the double at 0x7E44D0
+	}
+	if (yf < 0.0f) {
+		result = -result;
+	}
+	return result;
+}
+
+// gamemd 0x41C380 Math::Length(Vector3D<int> const &) (?)
+int Math::Length(Vector3D<int> const & vector)
+{
+	// Each component is widened to a double before squaring; the products
+	// and sums are exact for coordinates below 2^26, so the rounding mode
+	// does not show. Order: z, then y, then x.
+	double const z = static_cast<double>(vector.Z);
+	double const y = static_cast<double>(vector.Y);
+	double const x = static_cast<double>(vector.X);
+	return FPU::Ftol(Math::sqrt(z * z + y * y + x * x));
 }

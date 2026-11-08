@@ -62,6 +62,40 @@
   in the runtime map. Waves take from `ledger/frontier.tsv`, named functions
   first, by class.
 
+## Decisions of wave 2 (2026-11-08)
+
+- The C runtime's `qsort` (0x7C8B48, with `shortsort` and `swap`) is converted
+  faithfully in `src/runtime/qsort.cpp`; `IndexClass` sorts with it, so which of
+  two CRC-colliding INI keys a lookup finds matches the executable.
+- x87 arithmetic: `src/runtime/fpu.h` recovers round-toward-zero results and
+  `_ftol`'s truncation; converted code uses it wherever the last bit decides a
+  table index, a frame count or a comparison. Setting the chop mode
+  process-wide is still owed.
+- The trigonometry tables (sin, asin, tan, atan) and the square-root table are
+  generated, not copied, and were checked entry for entry against the
+  executable; the generation depends on glibc's libm accuracy.
+- A method YRpp attributes to a derived class but which reads only base fields
+  is defined on the base, with the attribution in a comment.
+- `static_assert(sizeof)` only for pointer-free structs; pointer-bearing
+  layouts carry the original size in a comment (64-bit host).
+- Runtime replacements carry no marker: `Game_stricmp`, `Platform_SwapBytes32`,
+  `std::bsearch` where the midpoint rule cannot matter.
+- Deliberate behavior changes, each commented at the function: a loop that
+  never terminates in the original returns instead (`PassengersClass::IndexOf`,
+  0x473500); out-of-range table reads clamp (`Math::asin`, `acos`, `atan`);
+  null names answer "not found"; out-of-memory returns null; writes past a
+  buffer are dropped or bounded (`CRCEngine` byte operators,
+  `StringTable::LoadString`, `INIClass::ReadUnicodeString`,
+  `MixFileClass::Offset`).
+- INI quirks kept: the section cache compares the name's pointer, not its text;
+  `Read4Integers` of a missing key parses "0,0,0,0"; `ReadDouble` scans `%f`.
+- Open structural debts: `ObjectTypeClass` between `AbstractTypeClass` and
+  `TechnoTypeClass`; `TechnoClass`'s full vtable (two pure virtuals so far);
+  `RulesClass` fields; `FileClass` virtuals with a POSIX `RawFileClass`;
+  the shared aggregates' constructors (`Vector3D`, `CellStruct`,
+  `RectangleStruct`); `EventClass`; the id-to-pointer registry behind
+  `TargetClass::As_*`.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

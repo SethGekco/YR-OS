@@ -1,0 +1,118 @@
+#include "factory/factoryclass.h"
+
+#include "game/globals.h"
+#include "techno/technoclass.h"
+
+namespace {
+
+// Production.Timer.Start(0) with Production.Rate = 0, as the three
+// functions inline it: the stage stops stepping. The original also
+// stores an uninitialised stack word into the timer's clock (+0x30),
+// which nothing reads.
+void Stop_Stage(StageClass & stage)
+{
+	stage.Rate = 0;
+	stage.Timer.StartTime = Unsorted::CurrentFrame;
+	stage.Timer.TimeLeft = 0;
+}
+
+} // namespace
+
+// gamemd 0x4C9C60 FactoryClass::HasProgressChanged()
+bool FactoryClass::HasProgressChanged()
+{
+	bool const changed = IsDifferent;
+	IsDifferent = false;
+	return changed;
+}
+
+// gamemd 0x4C9E60 FactoryClass::Suspend(bool)
+bool FactoryClass::Suspend(bool manual)
+{
+	if (IsSuspended) {
+		return false;
+	}
+	IsManual = manual;
+	IsSuspended = true;
+	Stop_Stage(Production);
+	return true;
+}
+
+// gamemd 0x4CA120 FactoryClass::GetProgress() const
+int FactoryClass::GetProgress() const
+{
+	return Production.Value;
+}
+
+// gamemd 0x4CA130 FactoryClass::IsDone() const
+bool FactoryClass::IsDone() const
+{
+	if (Object != nullptr && Production.Value == StepCount) {
+		return true;
+	}
+	return SpecialItem != -1 && Production.Value == StepCount;
+}
+
+// gamemd 0x4CA1A0 FactoryClass::CompletedProduction()
+bool FactoryClass::CompletedProduction()
+{
+	if (Object != nullptr && Production.Value == StepCount) {
+		Object = nullptr;
+		IsSuspended = true;
+		IsDifferent = true;
+		Production.Value = 0;
+		Stop_Stage(Production);
+		return true;
+	}
+	// Quirk: the special item is tested against 0 here but against -1 (its
+	// "none" value) in IsDone, so a special item of 0 completes too.
+	if (SpecialItem != 0 && Production.Value == StepCount) {
+		SpecialItem = -1;
+		IsSuspended = true;
+		IsDifferent = true;
+		Production.Value = 0;
+		Stop_Stage(Production);
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x4CA620 FactoryClass::RemoveOneFromQueue(TechnoTypeClass const *)
+bool FactoryClass::RemoveOneFromQueue(TechnoTypeClass const * type)
+{
+	// FindItemIndex through the vtable, then RemoveItem inlined.
+	int const index = QueuedObjects.FindItemIndex(const_cast<TechnoTypeClass *>(type));
+	if (index != -1 && index < QueuedObjects.Count) {
+		QueuedObjects.RemoveItem(index);
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x4CA6B0 FactoryClass::IsQueued(TechnoTypeClass const *) const
+bool FactoryClass::IsQueued(TechnoTypeClass const * type) const
+{
+	for (int i = 0; i < QueuedObjects.Count; ++i) {
+		if (QueuedObjects.Items[i] == type) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x4CA670 FactoryClass::CountTotal(TechnoTypeClass const *) const
+int FactoryClass::CountTotal(TechnoTypeClass const * type) const
+{
+	int total = 0;
+	// The object in production is asked for its type through the vtable
+	// (GetTechnoType, slot 33).
+	if (Object != nullptr && Object->GetTechnoType() == type) {
+		total = 1;
+	}
+	for (int i = 0; i < QueuedObjects.Count; ++i) {
+		if (QueuedObjects.Items[i] == type) {
+			++total;
+		}
+	}
+	return total;
+}

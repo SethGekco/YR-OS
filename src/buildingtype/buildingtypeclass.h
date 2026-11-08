@@ -1,5 +1,7 @@
 #pragma once
 
+#include "abstracttype/abstracttypeclass.h"
+
 // Building footprints (YRpp GeneralDefinitions.h). The value indexes the
 // width and height tables in buildingtypeclass.cpp.
 enum class Foundation : int
@@ -29,10 +31,14 @@ enum class Foundation : int
 };
 
 // A building type. Only the fields the converted functions touch are
-// declared, with their original offsets.
-class BuildingTypeClass
+// declared, with their original offsets. The ObjectTypeClass and
+// TechnoTypeClass bases between AbstractTypeClass and this class are not
+// in the chain yet (MERGE: src/types/technotypeclass.h).
+class BuildingTypeClass : public AbstractTypeClass
 {
 public:
+	AbstractType WhatAmI() const override { return AbstractType::BuildingType; }
+
 	Foundation Shape = Foundation::_1x1; // +0xEF0  YRpp: Foundation
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
 
@@ -40,4 +46,14 @@ public:
 	// returns a word.
 	int GetFoundationWidth() const;
 	int GetFoundationHeight(bool includeBib) const;
+
+	// The index in BuildingTypeClass::Array of the type with this ID
+	// (case-insensitive), or -1 (also for a null ID).
+	static int FindIndex(char const * id);
+
+	// All building types: Items and Count of the
+	// DynamicVectorClass<BuildingTypeClass*> at 0xA83C68 (MERGE when the
+	// vector itself exists).
+	static BuildingTypeClass ** ArrayItems; // 0xA83C6C
+	static int ArrayCount;                  // 0xA83C78
 };

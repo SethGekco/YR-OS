@@ -2,8 +2,21 @@
 
 #include "game/globals.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "runtime/fpu.h"
 #include "tube/tubeclass.h"
+
+namespace Unsorted {
+
+// The static initializer at 0x49F2F0 (not a function the ledger lists)
+// stores these eight offsets into the table at 0x89F688, in FacingType
+// order: north is one row up, east one column right.
+CellStruct const AdjacentCell[8] = {
+	{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1},
+};
+
+} // namespace Unsorted
 
 namespace {
 
@@ -13,6 +26,21 @@ namespace {
 bool In_Set(int index, int first, int count)
 {
 	return first <= index && index < first + count;
+}
+
+// The object-of-a-kind search the five Get* functions share: the first
+// object in the cell's (or its bridge's) chain whose WhatAmI is `kind`.
+// Nothing is found outside a game.
+ObjectClass * Find_Kind(CellClass const & cell, AbstractType kind, bool alt)
+{
+	if (Game::IsActive) {
+		for (ObjectClass * object = alt ? cell.AltObject : cell.FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() == kind) {
+				return object;
+			}
+		}
+	}
+	return nullptr;
 }
 
 } // namespace
@@ -30,12 +58,137 @@ ObjectClass * CellClass::GetBuilding() const
 	return nullptr;
 }
 
+// gamemd 0x47C4D0 CellClass::FindObjectOfType(AbstractType, bool) const
+ObjectClass * CellClass::FindObjectOfType(AbstractType type, bool alt) const
+{
+	return Find_Kind(*this, type, alt);
+}
+
+// gamemd 0x47C550 CellClass::GetTerrain(bool) const
+ObjectClass * CellClass::GetTerrain(bool alt) const
+{
+	return Find_Kind(*this, AbstractType::Terrain, alt);
+}
+
+// gamemd 0x47EBA0 CellClass::GetUnit(bool) const
+ObjectClass * CellClass::GetUnit(bool alt) const
+{
+	return Find_Kind(*this, AbstractType::Unit, alt);
+}
+
+// gamemd 0x47EBF0 CellClass::GetAircraft(bool) const
+ObjectClass * CellClass::GetAircraft(bool alt) const
+{
+	return Find_Kind(*this, AbstractType::Aircraft, alt);
+}
+
+// gamemd 0x47EC40 CellClass::GetInfantry(bool) const
+ObjectClass * CellClass::GetInfantry(bool alt) const
+{
+	return Find_Kind(*this, AbstractType::Infantry, alt);
+}
+
+// gamemd 0x481810 CellClass::GetNeighbourCell(FacingType) const
+CellClass * CellClass::GetNeighbourCell(FacingType facing) const
+{
+	// The direction is compared unsigned, so None (-1) counts as out of
+	// range. Quirk: out of range, the register that would carry the result
+	// still holds `this`, so the cell returns itself.
+	unsigned const direction = static_cast<unsigned>(static_cast<int>(facing));
+	if (direction >= 8) {
+		return const_cast<CellClass *>(this);
+	}
+	// The two sums are 16-bit (CONCAT22 in the pseudocode): operator+ on
+	// CellStruct truncates the same way.
+	CellStruct const neighbour = MapCoords + Unsorted::AdjacentCell[direction & 7];
+	return MapClass::Instance.GetCellAt(neighbour);
+}
+
 // gamemd 0x4870D0 CellClass::IsSensedByHouse(int) const (?)
 bool CellClass::IsSensedByHouse(int houseIndex) const
 {
 	// The index is not checked against the 24 slots; a higher house index
 	// reads the DisguiseSensorsOfHouses that follow, as in the original.
 	return SensorsOfHouses[houseIndex] > 0;
+}
+
+// gamemd 0x487690 CellClass::IncreaseShroudCounter()
+void CellClass::IncreaseShroudCounter()
+{
+	int const before = ShroudCounter;
+	if (before == -1) {
+		ShroudCounter = 0; // -1 marks a cell no generator ever covered
+	}
+	++ShroudCounter;
+	if (GapsCoveringThisCell < ShroudCounter) {
+		ShroudCounter = GapsCoveringThisCell;
+	}
+	// The first generator to cover the cell marks it to be shrouded (unless
+	// the ceiling is 0 or less, which keeps the counter there).
+	if (before < 1 && ShroudCounter > 0) {
+		Flags |= static_cast<unsigned>(CellFlag::FlagToShroud);
+	}
+}
+
+// gamemd 0x487630 CellClass::ReduceShroudCounter()
+void CellClass::ReduceShroudCounter()
+{
+	// Quirk: a counter of exactly 1 is zeroed first and then decremented
+	// like every other value, so the last generator leaving puts the cell
+	// at -1 (the never-covered marker), not 0.
+	if (ShroudCounter == 1) {
+		ShroudCounter = 0;
+	}
+	--ShroudCounter;
+
+	unsigned const alt = AltFlags;
+	unsigned const clear = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+	if ((alt & static_cast<unsigned>(AltCellFlag::Mapped)) == 0 || (alt & static_cast<unsigned>(AltCellFlag::NoFog)) == 0) {
+		// A cell that was not fully clear is cleared once no generator
+		// covers it.
+		if (ShroudCounter < 1) {
+			AltFlags = alt | clear;
+		}
+	} else if (ShroudCounter < 1 && (Flags & static_cast<unsigned>(CellFlag::FlagToShroud)) != 0) {
+		Flags &= ~static_cast<unsigned>(CellFlag::FlagToShroud);
+	}
+}
+
+// gamemd 0x4876F0 CellClass::Unshroud()
+void CellClass::Unshroud()
+{
+	AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+	// A covered cell is marked to be shrouded again.
+	if (ShroudCounter > 0) {
+		Flags |= static_cast<unsigned>(CellFlag::FlagToShroud);
+	}
+}
+
+// gamemd 0x487CE0 CellClass::RadLevel_Increase(double)
+void CellClass::RadLevel_Increase(double amount)
+{
+	RadLevel = FPU::Chop_Add(amount, RadLevel);
+}
+
+// gamemd 0x487D00 CellClass::RadLevel_Decrease(double)
+void CellClass::RadLevel_Decrease(double amount)
+{
+	// The original stores the difference, tests it, and stores it (or
+	// zero) again.
+	RadLevel = FPU::Chop_Subtract(RadLevel, amount);
+	if (RadLevel < 0.0) {
+		RadLevel = 0.0;
+	}
+}
+
+// gamemd 0x485240 CellClass::SetMapCoords(CoordStruct const &)
+void CellClass::SetMapCoords(CoordStruct const & coords)
+{
+	// One dword is copied: the low and high halves of the position's X
+	// become the cell's X and Y. YRpp declares the parameter a CoordStruct;
+	// the caller must be passing a CellStruct for this to make sense.
+	MapCoords.X = static_cast<short>(coords.X & 0xFFFF);
+	MapCoords.Y = static_cast<short>(static_cast<unsigned>(coords.X) >> 16);
 }
 
 // gamemd 0x484AB0 CellClass::Tile_Is_Tunnel() const
@@ -192,4 +345,13 @@ bool CellClass::Tile_Is_Green() const
 {
 	return IsoTileTypeIndex == IsometricTileTypeClass::GreenTile
 		|| In_Set(IsoTileTypeIndex, IsometricTileTypeClass::ClearToGreenLat, 16);
+}
+
+// gamemd 0x486900 CellClass::Tile_Is_DestroyableCliff() const
+bool CellClass::Tile_Is_DestroyableCliff() const
+{
+	// The set is two tiles; no test for a missing set (its default is -2,
+	// which no tile index equals).
+	return IsoTileTypeIndex == IsometricTileTypeClass::DestroyableCliffs
+		|| IsoTileTypeIndex == IsometricTileTypeClass::DestroyableCliffs + 1;
 }

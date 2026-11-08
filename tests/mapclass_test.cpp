@@ -6,6 +6,10 @@
 // VERIFIES 0x42B1C0 (ToSurfaceIndex). Expected values worked out by hand
 // from the pseudocode; the iterator sequence by stepping its arithmetic.
 // The functions that read MapClass::Instance are run on the instance.
+// Also: VERIFIES 0x578540 (MapClass::IsWithinUsableArea(CellClass *, bool)),
+// VERIFIES 0x5785F0 (MapClass::IsWithinUsableArea(CoordStruct const &)),
+// VERIFIES 0x578390 (MapClass::InLocalRadar) and
+// VERIFIES 0x5865E0 (MapClass::IsLocationFogged).
 #include "map/mapclass.h"
 
 #include <cstdio>
@@ -91,6 +95,40 @@ int main()
 	Check("usable: flat cell at level 0", map.IsWithinUsableArea(CellStruct{40, 67}, true));
 	Check("usable: missing cell uses InvalidCell", map.IsWithinUsableArea(CellStruct{41, 67}, true)
 		&& MapClass::InvalidCell.MapCoords == CellStruct{41, 67});
+
+	// The cell-object form reads the cell's own coordinates and level.
+	CellClass object;
+	object.MapCoords = CellStruct{40, 70};
+	Check("usable cell: inside", map.IsWithinUsableArea(&object, false));
+	object.MapCoords = CellStruct{50, 60};
+	Check("usable cell: east of the area", !map.IsWithinUsableArea(&object, false));
+	object.MapCoords = CellStruct{40, 67};
+	Check("usable cell: on the edge", map.IsWithinUsableArea(&object, false) && map.IsWithinUsableArea(&object, true));
+	object.Level = 1;
+	Check("usable cell: raised", !map.IsWithinUsableArea(&object, true) && map.IsWithinUsableArea(&object, false));
+	object.Level = 0;
+	object.SlopeIndex = 1;
+	Check("usable cell: slope near the edge", !map.IsWithinUsableArea(&object, true));
+	object.SlopeIndex = 0;
+
+	// The lepton form converts to a cell (rounding toward zero) and checks
+	// the level through the map's cells.
+	Check("usable coords: inside", map.IsWithinUsableArea(CoordStruct{40 * 256 + 10, 70 * 256 + 200, 0}));
+	Check("usable coords: negative rounds to cell 0", !map.IsWithinUsableArea(CoordStruct{-1, -1, 0}));
+	Check("usable coords: flat cell on the edge", map.IsWithinUsableArea(CoordStruct{40 * 256, 67 * 256, 0}));
+	raised.Level = 1;
+	Check("usable coords: raised cell", !map.IsWithinUsableArea(CoordStruct{40 * 256, 67 * 256, 0}));
+	raised.Level = 0;
+
+	// InLocalRadar: all four corners of a cell rectangle.
+	RectangleStruct inside{40, 70, 3, 3};
+	Check("radar: inside", map.InLocalRadar(&inside, false) && map.InLocalRadar(&inside, true));
+	RectangleStruct touching{40, 66, 3, 3};
+	Check("radar: a corner on the edge", !map.InLocalRadar(&touching, false));
+	RectangleStruct wide{40, 70, 20, 3};
+	Check("radar: a corner east of the area", !map.InLocalRadar(&wide, false));
+
+	Check("fog is off", !map.IsLocationFogged(CoordStruct{40 * 256, 70 * 256, 0}));
 
 	// Cell iterator: a map 3 cells wide, cells filled for a block.
 	map.MapRect = RectangleStruct{0, 0, 3, 3};

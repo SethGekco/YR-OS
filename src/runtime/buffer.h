@@ -1,0 +1,19 @@
+#pragma once
+
+// A block of memory that may be the object's own (?). Ghidra's FUN_0043AD00
+// and FUN_0043AE50; named by behavior. The game passes one to every reader
+// that fills a caller's buffer or allocates its own.
+class Buffer
+{
+public:
+	// Takes `block` as given, or allocates `size` bytes when `block` is
+	// null and `size` positive.
+	Buffer(void * block, int size);
+
+	// Frees the block when it is the object's own.
+	~Buffer();
+
+	void * Block;      // +0x00
+	int Size;          // +0x04
+	bool IsAllocated;  // +0x08
+};

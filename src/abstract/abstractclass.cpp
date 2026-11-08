@@ -1,5 +1,27 @@
 #include "abstract/abstractclass.h"
 
+// gamemd 0x410170 AbstractClass::AbstractClass()
+AbstractClass::AbstractClass()
+	: UniqueID(-1)
+	, AbstractFlags(0)
+	, Unknown18(0)
+	, RefCount(0)
+	, Dirty(false)
+{
+	// The original stores the four vtable pointers (twice: a base part at
+	// +0x08/+0x0C first, then all four), which the compiler does here, and
+	// clears only the low three bits of the flags byte (`&= 0xF8`); the
+	// other five bits keep whatever the memory held. A fresh object's byte
+	// is taken as zero here.
+}
+
+// gamemd 0x4101F0 AbstractClass::AbstractClass(NoInit)
+AbstractClass::AbstractClass(NoInit)
+{
+	// Sets the four vtable pointers and nothing else; the fields keep their
+	// memory (a loading constructor). Here the compiler sets the vtable.
+}
+
 // gamemd 0x410220 AbstractClass::Fetch_ID() const
 int AbstractClass::Fetch_ID() const
 {
@@ -25,4 +47,52 @@ AbstractClass * AbstractClass::AsTechno(AbstractClass * object)
 		}
 	}
 	return nullptr;
+}
+
+namespace {
+
+// The table at 0x816EE0: 74 pairs of (name, kind), searched by kind. It is
+// in order of the kind number except that Temporal (70) comes before
+// RadSite (69); the names are the executable's strings.
+struct RTTIName
+{
+	char const * Name;
+	int Type;
+};
+
+RTTIName const RTTINames[] = {
+	{"<none>", 0}, {"Unit", 1}, {"Aircraft", 2}, {"AircraftType", 3},
+	{"Anim", 4}, {"AnimType", 5}, {"Building", 6}, {"BuildingType", 7},
+	{"Bullet", 8}, {"BulletType", 9}, {"Campaign", 10}, {"Cell", 11},
+	{"Factory", 12}, {"House", 13}, {"HouseType", 14}, {"Infantry", 15},
+	{"InfantryType", 16}, {"Isotile", 17}, {"IsotileType", 18}, {"Light", 19},
+	{"Overlay", 20}, {"OverlayType", 21}, {"Particle", 22}, {"ParticleType", 23},
+	{"ParticleSystem", 24}, {"ParticleSystemType", 25}, {"Script", 26}, {"ScriptType", 27},
+	{"Side", 28}, {"Smudge", 29}, {"SmudgeType", 30}, {"Special", 31},
+	{"SuperWeaponType", 32}, {"TaskForce", 33}, {"Team", 34}, {"TeamType", 35},
+	{"Terrain", 36}, {"TerrainType", 37}, {"Trigger", 38}, {"TriggerType", 39},
+	{"UnitType", 40}, {"VoxelAnim", 41}, {"VoxelAnimType", 42}, {"Wave", 43},
+	{"Tag", 44}, {"TagType", 45}, {"Tiberium", 46}, {"Action", 47},
+	{"Event", 48}, {"WeaponType", 49}, {"WarheadType", 50}, {"Waypoint", 51},
+	{"Abstract", 52}, {"Tube", 53}, {"LightSource", 54}, {"EMPulse", 55},
+	{"TacticalMap", 56}, {"SuperWeapon", 57}, {"AITrigger", 58}, {"AITriggerType", 59},
+	{"Neuron", 60}, {"FoggedObject", 61}, {"AlphaShape", 62}, {"VeinholeMonster", 63},
+	{"NavyType", 64}, {"SpawnManager", 65}, {"CaptureManager", 66}, {"Parasite", 67},
+	{"Bomb", 68}, {"Temporal", 70}, {"RadSite", 69}, {"Airstrike", 71},
+	{"SlaveManager", 72}, {"DiskLaser", 73},
+};
+
+} // namespace
+
+// gamemd 0x40DCB0 AbstractClass::GetRTTIName(AbstractType)
+char const * AbstractClass::GetRTTIName(AbstractType type)
+{
+	// A linear search over the 74 entries (the original stops at the
+	// table's end address, 0x817134).
+	for (RTTIName const & entry : RTTINames) {
+		if (entry.Type == static_cast<int>(type)) {
+			return entry.Name;
+		}
+	}
+	return "Unknown"; // the string at 0x817130
 }

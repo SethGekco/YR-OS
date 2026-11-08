@@ -1,5 +1,86 @@
 #include "techno/technoclass.h"
 
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "types/technotypeclass.h"
+#include "types/weapontypeclass.h"
+
+namespace {
+
+// Frames left on a timer: TimeLeft less the frames since StartTime, 0 once
+// those exceed it; the whole TimeLeft while the timer never started. The
+// converted methods inline this arithmetic.
+int FramesLeft(CDTimerClass const & timer)
+{
+	int left = timer.TimeLeft;
+	if (timer.StartTime != -1) {
+		int elapsed = Unsorted::CurrentFrame - timer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+	}
+	return left;
+}
+
+// product / 2^shift rounded toward zero: the original adds 2^shift - 1 to a
+// negative product before the arithmetic shift.
+int ShiftTowardZero(int product, int shift)
+{
+	return (product + ((product >> 31) & ((1 << shift) - 1))) >> shift;
+}
+
+} // namespace
+
+// gamemd 0x70ECE0 RecoilData::Fire()
+void RecoilData::Fire()
+{
+	if (Travel != 0) {
+		State = Compressing;
+		TravelFramesLeft = CompressFrames;
+		if (CompressFrames < 1) {
+			TravelFramesLeft = 1;
+		}
+		// Float policy: an x87 division of the two ints stored as a float;
+		// exact whenever the quotient is representable, else subject to the
+		// game's truncating rounding.
+		TravelPerFrame = static_cast<float>(static_cast<double>(Travel) / static_cast<double>(TravelFramesLeft));
+	}
+}
+
+// gamemd 0x70ED10 RecoilData::Update()
+void RecoilData::Update()
+{
+	int state = State;
+	if (state == Inactive) {
+		return;
+	}
+	TravelSoFar = static_cast<float>(static_cast<double>(TravelPerFrame) + static_cast<double>(TravelSoFar));
+	int left = TravelFramesLeft - 1;
+	TravelFramesLeft = left;
+	if (left > 0) {
+		return;
+	}
+	if (state == Compressing) {
+		State = Holding;
+		TravelFramesLeft = HoldFrames;
+		TravelPerFrame = 0.0f;
+		if (HoldFrames > 1) {
+			return;
+		}
+		// A hold of one frame or less goes straight on to recovering.
+	} else if (state != Holding) {
+		if (state == Recovering) {
+			State = Inactive;
+			TravelSoFar = 0.0f;
+		}
+		return;
+	}
+	State = Recovering;
+	TravelFramesLeft = RecoverFrames;
+	if (RecoverFrames < 1) {
+		TravelFramesLeft = 1;
+	}
+	TravelPerFrame = static_cast<float>(-(static_cast<double>(Travel) / static_cast<double>(TravelFramesLeft)));
+}
+
 // gamemd 0x70C610 TechnoClass::SetArchiveTarget(AbstractClass * target)
 void TechnoClass::SetArchiveTarget(AbstractClass * target)
 {
@@ -18,4 +99,198 @@ PlanningTokenClass * TechnoClass::GetPlanningToken() const
 void TechnoClass::SetPlanningToken(PlanningTokenClass * token)
 {
 	PlanningToken = token;
+}
+
+// gamemd 0x70D0D0 TechnoClass::HasAbility(int ability) const
+bool TechnoClass::HasAbility(int ability) const
+{
+	if (!Veterancy.IsVeteran() && !Veterancy.IsElite()) {
+		return false;
+	}
+	TechnoTypeClass const * type = GetTechnoType();
+	// Unchecked index into the 18-entry ability lists, as in the original.
+	if (Veterancy.IsVeteran() && type->VeteranAbilities.Flags[ability]) {
+		return true;
+	}
+	if (Veterancy.IsElite() && (type->VeteranAbilities.Flags[ability] || type->EliteAbilities.Flags[ability])) {
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x70E1A0 TechnoClass::GetTurretWeapon()
+WeaponStruct * TechnoClass::GetTurretWeapon()
+{
+	if (GetTechnoType()->HasMultipleTurrets()) {
+		return GetWeapon(CurrentWeaponNumber);
+	}
+	return GetWeapon(0);
+}
+
+// gamemd 0x6F3970 TechnoClass::CombatDamage(int which)
+int TechnoClass::CombatDamage(int which)
+{
+	if (which != -1) {
+		// The slot is dereferenced without a null check here (the original
+		// calls GetWeapon three times for the same slot).
+		WeaponStruct const * slot = GetWeapon(which);
+		int total = 0;
+		if (slot->WeaponType != nullptr) {
+			total = slot->WeaponType->Damage + slot->WeaponType->AmbientDamage;
+		}
+		return total;
+	}
+	if (!GetTechnoType()->HasMultipleTurrets() || GetTechnoType()->IsGattling) {
+		int total = 0;
+		int counted = 0;
+		WeaponStruct const * primary = GetWeapon(0);
+		if (primary->WeaponType != nullptr) {
+			total = primary->WeaponType->Damage + primary->WeaponType->AmbientDamage;
+			counted = 1;
+		}
+		WeaponStruct const * secondary = GetWeapon(1);
+		if (secondary->WeaponType != nullptr) {
+			total += secondary->WeaponType->Damage + secondary->WeaponType->AmbientDamage;
+			++counted;
+		}
+		if (counted == 0) {
+			return 0;
+		}
+		return total / counted;
+	}
+	WeaponStruct const * current = GetWeapon(CurrentWeaponNumber);
+	if (current == nullptr) {
+		return 0;
+	}
+	if (current->WeaponType != nullptr) {
+		// The original divides by 1 here: the average of one weapon.
+		return (current->WeaponType->Damage + current->WeaponType->AmbientDamage) / 1;
+	}
+	return 0;
+}
+
+// gamemd 0x6339B0 TechnoClass::GetControllingHouse() const
+int TechnoClass::GetControllingHouse() const
+{
+	int index = Owner->ArrayIndex;
+	if (Owner->IsControlledByCurrentPlayer() && HouseClass::CurrentPlayer != nullptr) {
+		return HouseClass::CurrentPlayer->ArrayIndex;
+	}
+	return index;
+}
+
+// gamemd 0x7105E0 TechnoClass::IsMindControlled() const
+bool TechnoClass::IsMindControlled() const
+{
+	return MindControlledBy != nullptr || MindControlledByAUnit;
+}
+
+// gamemd 0x70F7E0 TechnoClass::TargetingTimerFinished() const
+bool TechnoClass::TargetingTimerFinished() const
+{
+	return FramesLeft(TargetingTimer) == 0;
+}
+
+// gamemd 0x70DDD0 TechnoClass::SetCurrentWeaponStage(int stage)
+void TechnoClass::SetCurrentWeaponStage(int stage)
+{
+	if (stage >= 0) {
+		CurrentGattlingStage = stage;
+	}
+}
+
+// gamemd 0x70DE00 TechnoClass::SetGattlingValue(int value)
+// (?) YRpp: sub_70DE00; named by behavior
+void TechnoClass::SetGattlingValue(int value)
+{
+	if (value >= 0) {
+		GattlingValue = value;
+	}
+}
+
+// gamemd 0x70E380 TechnoClass::GetInvulnerabilityTintIntensity(int intensity) const
+int TechnoClass::GetInvulnerabilityTintIntensity(int intensity) const
+{
+	int left = FramesLeft(IronTintTimer);
+	int scale;
+	switch (IronTintStage) {
+	case 1:
+		scale = ((12 - left) * 256) / 6;
+		break;
+	case 2:
+	case 8:
+		scale = 0x200;
+		break;
+	case 3:
+		scale = (left * 0x1CD + 0x3FC) / 0x14;
+		break;
+	case 4:
+		scale = ShiftTowardZero(left * -0x4D + 0x400, 3);
+		break;
+	case 5:
+		scale = ShiftTowardZero(left * 0x4D + 0x330, 4);
+		break;
+	case 6:
+		scale = 0x33;
+		break;
+	case 7:
+		scale = (left * -0x1CD + 0xC00) / 6;
+		break;
+	case 9:
+		scale = ((left + 0x14) * 256) / 0x14;
+		break;
+	default:
+		return intensity;
+	}
+	// Arithmetic shift: a negative product rounds toward minus infinity.
+	int result = (scale * intensity) >> 8;
+	return result > 2000 ? 2000 : result;
+}
+
+// gamemd 0x70E4B0 TechnoClass::GetAirstrikeTintIntensity(int intensity) const
+int TechnoClass::GetAirstrikeTintIntensity(int intensity) const
+{
+	int left = FramesLeft(AirstrikeTintTimer);
+	int scale;
+	switch (AirstrikeTintStage) {
+	case 1:
+	case 7:
+		scale = ((12 - left) * 256) / 6;
+		break;
+	case 2:
+	case 8:
+		scale = 0x200;
+		break;
+	case 3:
+	case 9:
+		scale = ((left + 0x14) * 256) / 0x14;
+		break;
+	case 4:
+		scale = ShiftTowardZero((0x80 - left) * 256, 6);
+		break;
+	case 5:
+		scale = ShiftTowardZero((left + 0x40) * 256, 6);
+		break;
+	case 6:
+		scale = 0x100;
+		break;
+	default:
+		return intensity;
+	}
+	int result = (scale * intensity) >> 8;
+	return result > 2000 ? 2000 : result;
+}
+
+// gamemd 0x70FEC0 TechnoClass::IsBeingDrained() const
+// YRpp: BuildingClass::IsBeingDrained; reads a TechnoClass field only.
+bool TechnoClass::IsBeingDrained() const
+{
+	return DrainingMe != nullptr;
+}
+
+// gamemd 0x70FBD0 TechnoClass::IsDeactivated() const
+// YRpp: UnitClass::IsDeactivated; reads a TechnoClass field only.
+bool TechnoClass::IsDeactivated() const
+{
+	return Deactivated;
 }

@@ -81,3 +81,22 @@ bool FacingClass::IsRotating() const
 	}
 	return false;
 }
+
+// gamemd 0x4C94B0 FacingClass::IsRotatingCW() const
+bool FacingClass::IsRotatingCW() const
+{
+	// IsRotating inlined, then the sign of the 16-bit difference.
+	if (!IsRotating()) {
+		return false;
+	}
+	return static_cast<short>(DesiredFacing.Raw - StartFacing.Raw) > 0;
+}
+
+// gamemd 0x4C94F0 FacingClass::IsRotatingCCW() const
+bool FacingClass::IsRotatingCCW() const
+{
+	if (!IsRotating()) {
+		return false;
+	}
+	return static_cast<short>(DesiredFacing.Raw - StartFacing.Raw) < 0;
+}

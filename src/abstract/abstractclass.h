@@ -1,16 +1,33 @@
 #pragma once
 
 // RTTI kinds (YRpp AbstractType); only the values the converted functions
-// test are listed.
+// test are listed. The full list of 74 names the executable carries is in
+// AbstractClass::GetRTTIName's table.
 enum class AbstractType : int
 {
 	None = 0,
 	Unit = 1,
 	Aircraft = 2,
+	AnimType = 5,
 	Building = 6,
+	BuildingType = 7,
+	Campaign = 10,
 	Cell = 11,
+	Factory = 12,
 	Infantry = 15,
+	Terrain = 36,
 	Abstract = 52,  // what TargetClass records for anything that is not a cell
+	CaptureManager = 66,
+	Bomb = 68,
+};
+
+// Bits of AbstractClass::AbstractFlags (YRpp AbstractFlags): which of the
+// big base classes an object has.
+enum class AbstractFlag : unsigned char
+{
+	Techno = 0x1,
+	Object = 0x2,
+	Foot = 0x4,
 };
 
 // The root of the game object hierarchy, 0x24 bytes in the executable: the
@@ -22,6 +39,13 @@ enum class AbstractType : int
 class AbstractClass
 {
 public:
+	// Tag for the constructor that sets nothing but the vtables (YRpp's
+	// noinit_t); the loading code uses it.
+	struct NoInit {};
+
+	AbstractClass();
+	explicit AbstractClass(NoInit);
+
 	virtual ~AbstractClass() = default;
 
 	// Pure in the executable as well: slot 11 of the main vtable holds the
@@ -37,5 +61,13 @@ public:
 	// building, infantry), otherwise null. Null in gives null out (?).
 	static AbstractClass * AsTechno(AbstractClass * object);
 
-	int UniqueID; // +0x10  the constructor at 0x410170 sets it to -1
+	// The name of a kind ("Unit", "Cell", ...), "Unknown" for one the table
+	// at 0x816EE0 does not list.
+	static char const * GetRTTIName(AbstractType type);
+
+	int UniqueID;                // +0x10  the constructor at 0x410170 sets it to -1
+	unsigned char AbstractFlags; // +0x14  AbstractFlag bits
+	int Unknown18;               // +0x18  YRpp: unknown_18
+	int RefCount;                // +0x1C
+	bool Dirty;                  // +0x20  for IPersistStream
 };

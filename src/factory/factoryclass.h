@@ -1,0 +1,62 @@
+#pragma once
+
+#include "abstract/abstractclass.h"
+#include "runtime/vectorclass.h"
+#include "stage/stageclass.h"
+
+class HouseClass;
+class TechnoClass;
+class TechnoTypeClass;
+
+// A production line of one house: the object being built, how far along
+// it is, and the queue behind it (YRpp FactoryClass.h). Production counts
+// 54 steps; a full count with an object (or a special item) waiting is
+// "done". Only the members the converted functions touch are declared,
+// with their original offsets.
+class FactoryClass : public AbstractClass
+{
+public:
+	static constexpr int StepCount = 54; // 0x36, the stage value of a finished product
+
+	AbstractType WhatAmI() const override { return AbstractType::Factory; }
+
+	// Whether the progress changed since the last ask; clears the flag.
+	bool HasProgressChanged();
+
+	// Halts production (the stage's rate is set to 0 and its timer
+	// restarted); `manual` records who asked. False when already halted.
+	bool Suspend(bool manual);
+
+	// The stage value, 0 .. 54.
+	int GetProgress() const;
+
+	// A product (or special item) is waiting at the full count.
+	bool IsDone() const;
+
+	// If a product (or special item) is at the full count: lets it go,
+	// halts, flags the change and resets the stage. True when it did.
+	bool CompletedProduction();
+
+	// Takes one queued order for `type` out of the queue; false when none.
+	bool RemoveOneFromQueue(TechnoTypeClass const * type);
+
+	// Whether an order for `type` waits in the queue (not counting the one
+	// in production).
+	bool IsQueued(TechnoTypeClass const * type) const;
+
+	// Orders for `type` in the queue plus one for the object in production
+	// if it is of that type.
+	int CountTotal(TechnoTypeClass const * type) const;
+
+	StageClass Production;                               // +0x24
+	DynamicVectorClass<TechnoTypeClass *> QueuedObjects; // +0x40
+	TechnoClass * Object = nullptr;                      // +0x58
+	bool OnHold = false;                                 // +0x5C
+	bool IsDifferent = false;                            // +0x5D  progress changed
+	int Balance = 0;                                     // +0x60
+	int OriginalBalance = 0;                             // +0x64
+	int SpecialItem = -1;                                // +0x68  -1 when none
+	HouseClass * Owner = nullptr;                        // +0x6C
+	bool IsSuspended = false;                            // +0x70
+	bool IsManual = false;                               // +0x71
+};

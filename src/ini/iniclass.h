@@ -1,0 +1,181 @@
+#pragma once
+
+#include "core/basicstructures.h"
+#include "runtime/indexclass.h"
+#include "runtime/list.h"
+#include "runtime/structures.h"
+
+#include <cstddef>
+
+class Pipe;
+class Wstring;
+class WideWstring;
+
+// The INI file in memory: a list of sections, each a list of key=value
+// entries, with a CRC index over the section names and over the keys of each
+// section. Names and layout from YRpp CCINIClass.h; the methods are
+// converted from gamemd 0x5256F0-0x52B750 and 0x535AA0.
+//
+// Lookups hash the name with the game's CRC (runtime/crc.h), so names are
+// case-sensitive and two names with the same CRC are the same key. The last
+// section asked for is cached by the *pointer* of the name string, not its
+// text (CurrentSectionName), so the same name passed from a different
+// buffer takes the slow path while the same buffer with new text takes the
+// cached section.
+//
+// Section and entry strings are owned copies made with strdup and freed with
+// free; comment nodes are new/delete.
+class INIClass
+{
+public:
+	struct INIComment
+	{
+		char * Value;       // +0x00  the comment line, without its "\r\n"
+		INIComment * Next;  // +0x04
+	};
+
+	// One "key=value" line, 0x28 bytes.
+	class INIEntry : public Node<INIEntry>
+	{
+	public:
+		// The executable's argument order: the last three are the comment
+		// column, then the two indentation columns.
+		INIEntry(char * key, char * value, INIComment * comments, char * commentString,
+			int commentCursor, int preIndentCursor, int postIndentCursor);
+		~INIEntry() override;
+
+		char * Key;              // +0x0C
+		char * Value;            // +0x10
+		INIComment * Comments;   // +0x14  comment lines above the entry
+		char * CommentString;    // +0x18  the comment after ';' on the line, or null
+		int PreIndentCursor;     // +0x1C  column of '=' (spaces are padded before it)
+		int PostIndentCursor;    // +0x20  column the value starts at
+		int CommentCursor;       // +0x24  column of ';'
+	};
+
+	// One "[name]" block, 0x44 bytes.
+	class INISection : public Node<INISection>
+	{
+	public:
+		// Takes ownership of `name`. Inlined into 0x528660 and 0x525A60.
+		explicit INISection(char * name);
+		~INISection() override;
+
+		char * Name;                          // +0x0C
+		List<INIEntry> Entries;               // +0x10
+		IndexClass<INIEntry *> EntryIndex;    // +0x2C  key CRC -> entry
+		INIComment * Comments;                // +0x40  comment lines above "[name]"
+	};
+
+	INIClass();
+	virtual ~INIClass();
+
+	INIClass(INIClass const &) = delete;
+	INIClass & operator=(INIClass const &) = delete;
+
+	// Forgets the cached section.
+	void Reset();
+
+	// With no section: removes everything, including the line comments.
+	// With a section and no entry: removes that section. With both:
+	// removes that entry. Always reports true.
+	bool Clear(char const * section, char const * entry);
+
+	// The section with that name, or null.
+	INISection * GetSection(char const * section);
+
+	// The entry under a section, or null (?). Named by behavior; YRpp's
+	// Exists() is built on it.
+	INIEntry * GetEntry(char const * section, char const * key);
+
+	// Number of entries in a section (0 when absent).
+	int GetKeyCount(char const * section);
+	int GetKeyCount(Wstring & section);
+
+	// The key of the entry at `index` in file order, or null.
+	char const * GetKeyName(char const * section, int index);
+	Wstring GetKeyName(Wstring & section, int index);
+
+	// Copies the value (or `defaultValue`) into `buffer`, trimmed, and
+	// returns its length. 0 with an empty buffer when there is nothing.
+	int ReadString(char const * section, char const * key, char const * defaultValue, char * buffer, std::size_t size);
+
+	// Replaces the entry (keeping its comments), creating the section when
+	// needed; an empty or null value only deletes the entry. False when a
+	// name is null or memory runs out.
+	bool WriteString(char const * section, char const * key, char const * value);
+	bool WriteString(Wstring & section, Wstring & key, Wstring & value);
+
+	// "$1F" and "1Fh" are hexadecimal, anything else decimal.
+	int ReadInteger(char const * section, char const * key, int defaultValue);
+	int ReadInteger(Wstring & section, Wstring & key, int defaultValue);
+
+	// `format` 1 writes "%Xh", 2 writes "$%X", anything else "%d".
+	bool WriteInteger(char const * section, char const * key, int value, int format);
+	bool WriteInteger(Wstring & section, Wstring & key, int value, int format);
+
+	// The first letter decides: 0/F/N false, 1/T/Y true, else the default.
+	bool ReadBool(char const * section, char const * key, bool defaultValue);
+	bool WriteBool(char const * section, char const * key, bool value);
+	bool WriteBool(Wstring & section, Wstring & key, bool value);
+
+	// Parsed with "%f" (single precision); a '%' anywhere divides by 100.
+	double ReadDouble(char const * section, char const * key, double defaultValue);
+	bool WriteDouble(char const * section, char const * key, double value);
+
+	// "x,y" (YRpp also calls this Read2Integers).
+	Point2D & ReadPoint2D(Point2D & result, char const * section, char const * key, Point2D & defaultValue);
+	Point2D & ReadPoint2D(Point2D & result, Wstring & section, Wstring & key, Point2D & defaultValue);
+	bool Write2Integers(char const * section, char const * key, int const * values);
+	bool Write2Integers(Wstring & section, Wstring & key, int const * values);
+
+	// "x,y,z" (YRpp also calls this Read3Integers).
+	CoordStruct & ReadPoint3D(CoordStruct & result, char const * section, char const * key, CoordStruct & defaultValue);
+
+	// "a,b,c,d" (?). Named after Write2Integers; the default string is
+	// "0,0,0,0" and the default values fill what the text leaves out.
+	int * Read4Integers(int * result, char const * section, char const * key, int const * defaultValue);
+	int * Read4Integers(int * result, Wstring & section, Wstring & key, int const * defaultValue);
+	bool Write4Integers(char const * section, char const * key, int const * values);
+
+	// "hh:mm:ss" in sixtieths of a second.
+	int ReadTime(char const * section, char const * key, int defaultValue);
+	bool WriteTime(char const * section, char const * key, int value);
+
+	// The value as comma-separated hexadecimal code units ("48,69,").
+	int ReadUnicodeString(char const * section, char const * key, WideChar const * defaultValue, WideChar * buffer, std::size_t size);
+	bool WriteUnicodeString(char const * section, char const * key, WideChar const * text);
+	bool WriteUnicodeString(Wstring & section, Wstring & key, WideWstring & text);
+
+	// Replaces the section with `text` cut into numbered lines ("1", "2",
+	// ...) of at most 75 characters, broken at whitespace (?). Named by
+	// behavior.
+	bool WriteTextBlock(char const * section, char const * text);
+
+	// Writes the whole file to `pipe` with "\r\n" line ends and returns the
+	// number of bytes written (?). Named by behavior.
+	int Save(Pipe & pipe);
+
+	// The column of the first '=', of the first non-blank after it, and of
+	// the ';' of a line (0 when absent; a tab advances to the next multiple
+	// of eight). Returns the text after the ';', or null (?). Named by
+	// behavior; feeds the cursors of INIEntry when a file is read.
+	static char * ScanLineCursors(char const * line, int & equalsCursor, int & valueCursor, int & commentCursor);
+
+	// Cuts the line at its first ';' and trims it (?). Named by behavior.
+	static void StripComments(char * line);
+
+	char * CurrentSectionName;               // +0x04  the pointer last looked up
+	INISection * CurrentSection;             // +0x08
+	List<INISection> Sections;               // +0x0C
+	IndexClass<INISection *> SectionIndex;   // +0x28  name CRC -> section
+	INIComment * LineComments;               // +0x3C  comment lines after the last section
+
+private:
+	// The section lookup every reader inlines: the cached section when
+	// `section` is the cached pointer, else by CRC (caching the result).
+	INISection * FindSection(char const * section);
+
+	// The entry lookup every reader inlines.
+	static INIEntry * FindEntry(INISection * section, char const * key);
+};
