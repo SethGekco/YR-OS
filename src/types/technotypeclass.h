@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/structures.h"
+#include "types/objecttypeclass.h"
 
 class WeaponTypeClass;
 
@@ -26,13 +27,15 @@ struct WeaponStruct
 	bool TurretLocked;             // +0x18
 };
 
-// The rules of a unit, building, aircraft or infantry type. Only the fields
-// the converted methods read are declared; names from YRpp's
-// TechnoTypeClass.h. Converted methods: gamemd 0x717880 / 0x7177C0 /
-// 0x7177E0.
-// MERGE: the ObjectTypeClass/AbstractTypeClass bases belong to the
-// 0x401000-0x5fffff conversion.
-class TechnoTypeClass
+// The rules of a unit, building, aircraft or infantry type: an
+// ObjectTypeClass (0x294 bytes) followed by the weapons, abilities and the
+// hundreds of other keys. Only the fields the converted methods read are
+// declared; names from YRpp's TechnoTypeClass.h. Converted methods: gamemd
+// 0x717880 / 0x7177C0 / 0x7177E0. Abstract, like the executable's: its
+// WhatAmI slot is pure, the four concrete kinds override it. The INI
+// constructor (0x7xxxxx) is not converted yet (MERGE); the default
+// constructor is the loading path (see AbstractTypeClass()).
+class TechnoTypeClass : public ObjectTypeClass
 {
 public:
 	static int const MaxWeapons = 18;

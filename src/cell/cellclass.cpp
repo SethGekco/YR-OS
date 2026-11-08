@@ -4,6 +4,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "tube/tubeclass.h"
 
@@ -354,4 +355,24 @@ bool CellClass::Tile_Is_DestroyableCliff() const
 	// which no tile index equals).
 	return IsoTileTypeIndex == IsometricTileTypeClass::DestroyableCliffs
 		|| IsoTileTypeIndex == IsometricTileTypeClass::DestroyableCliffs + 1;
+}
+
+// gamemd 0x487C90 CellClass::IsRadiated() const
+bool CellClass::IsRadiated() const
+{
+	return 1.0 < RadLevel;
+}
+
+// gamemd 0x487CB0 CellClass::GetRadLevel() const
+int CellClass::GetRadLevel() const
+{
+	// From the disassembly (the pseudocode shows only the tail call to
+	// _ftol): the level, or RadLevelMax when the level reaches it, truncated
+	// to an integer. The x87 compare sends a NaN level down the "below the
+	// cap" path.
+	double const cap = static_cast<double>(RulesClass::Instance->RadLevelMax);
+	if (!(RadLevel >= cap)) {
+		return FPU::Ftol(RadLevel);
+	}
+	return FPU::Ftol(cap);
 }

@@ -1,13 +1,13 @@
 // VERIFIES 0x717880 (TechnoTypeClass::HasMultipleTurrets). Expected values
 // read off the pseudocode.
-#include "types/technotypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
 
 #include <cstdio>
 
 int main()
 {
 	int failures = 0;
-	TechnoTypeClass type{};
+	BuildingTypeClass type{};  // TechnoTypeClass is abstract
 	type.TurretCount = 0;
 	if (type.HasMultipleTurrets()) {
 		std::printf("FAIL zero turrets\n");

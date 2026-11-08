@@ -26,6 +26,7 @@ public:
 	Foot() { AbstractFlags = static_cast<unsigned char>(AbstractFlag::Foot) | static_cast<unsigned char>(AbstractFlag::Object); }
 	AbstractType WhatAmI() const override { return AbstractType::Infantry; }
 	HouseClass * GetOwningHouse() const override { return nullptr; }
+	ObjectTypeClass * GetType() const override { return nullptr; }
 };
 
 } // namespace

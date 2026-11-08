@@ -22,6 +22,11 @@ public:
 	// death bomb never is by this test.
 	bool TimeToExplode() const;
 
+	// The frame of the ticking-bomb icon to draw, 0..11: two frames per
+	// sixth of IvanTimedDelay since planting, the odd one while the flicker
+	// is on; 12 for a death bomb.
+	int GetCurrentFlickerFrame() const;
+
 	TechnoClass * Owner = nullptr;      // +0x24  who planted it
 	HouseClass * OwnerHouse = nullptr;  // +0x28
 	ObjectClass * Target = nullptr;     // +0x2C  what it is attached to

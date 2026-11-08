@@ -8,6 +8,7 @@
 
 #include "game/globals.h"
 #include "techno/technoclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "types/technotypeclass.h"
 
 #include <cstdio>
@@ -39,7 +40,7 @@ public:
 int main()
 {
 	Unsorted::CurrentFrame = 500;
-	TechnoTypeClass productType{};
+	BuildingTypeClass productType{};  // TechnoTypeClass is abstract
 	Techno product(&productType);
 	FactoryClass factory;
 	Check("fresh: nothing changed", !factory.HasProgressChanged());
@@ -75,9 +76,9 @@ int main()
 	Check("suspend twice", !factory.Suspend(false) && factory.IsManual);
 
 	// The queue
-	TechnoTypeClass a{};
-	TechnoTypeClass b{};
-	TechnoTypeClass c{};
+	BuildingTypeClass a{};
+	BuildingTypeClass b{};
+	BuildingTypeClass c{};
 	factory.QueuedObjects.AddItem(&a);
 	factory.QueuedObjects.AddItem(&b);
 	factory.QueuedObjects.AddItem(&a);

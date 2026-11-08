@@ -1,13 +1,39 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
 
-// The base of every *TypeClass read from the INIs (YRpp AbstractTypeClass.h):
-// an AbstractClass with the type's INI section name. Only the field the
-// converted functions read is declared (MERGE: UINameLabel, UIName, Name
-// and the LoadFromINI/SaveToINI virtuals).
+// The base of every *TypeClass read from the INIs (YRpp AbstractTypeClass.h),
+// 0x98 bytes in the executable: an AbstractClass (0x24) followed by the
+// section name, the UI name and the display name. The LoadFromINI/SaveToINI
+// virtuals are later conversions (MERGE: AbstractTypeClass vtable). WhatAmI
+// stays pure: the executable's vtable at 0x7E2000 holds the pure-call stub
+// in that slot.
 class AbstractTypeClass : public AbstractClass
 {
 public:
-	char ID[0x18] = {}; // +0x24  the INI section name
+	// Every type ever constructed, in construction order: the
+	// DynamicVectorClass<AbstractTypeClass*> at 0xA8E968. The constructor
+	// appends to it.
+	static DynamicVectorClass<AbstractTypeClass *> Array;
+
+	// A type named `id` (null: its own address as eight hex digits). Name
+	// starts as a copy of the ID; the type is appended to Array.
+	explicit AbstractTypeClass(char const * id);
+
+	// Builds a type outside the INI path: the AbstractClass constructor and
+	// zeroed fields, no registration in Array. It has no function of its own
+	// in the executable (YRpp's noinit_t constructors are inlined into the
+	// loading constructors of the derived classes); tests build types with
+	// it, which is why it is the default constructor of the hierarchy.
+	AbstractTypeClass() : AbstractClass() {}
+
+	// Twenty-four characters of INI section name; a full-length ID has its
+	// terminator in the byte at +0x3C (YRpp: zero_3C), declared here as the
+	// array's last element so the ID is always a C string.
+	char ID[0x18 + 1] = {};         // +0x24
+	char UINameLabel[0x20] = {};    // +0x3D  the CSF label of the UI name (UIName= key)
+	WideChar const * UIName = nullptr; // +0x60  what the label resolved to; the constructor points it at an empty string
+	char Name[0x31] = {};           // +0x64  the display name (Name= key); the constructor copies the ID into it
 };

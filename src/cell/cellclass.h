@@ -122,6 +122,12 @@ public:
 	void RadLevel_Increase(double amount);
 	void RadLevel_Decrease(double amount);
 
+	// More than one unit of radiation.
+	bool IsRadiated() const;
+
+	// The level as an integer, capped at RulesClass::Instance->RadLevelMax.
+	int GetRadLevel() const;
+
 	// Stores the X and Y of a lepton position as the cell's map position
 	// without conversion (?). Named by YRpp.
 	void SetMapCoords(CoordStruct const & coords);

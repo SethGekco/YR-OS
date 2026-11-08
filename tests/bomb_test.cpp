@@ -1,5 +1,6 @@
 // VERIFIES 0x4389F0 (BombClass::IsDeathBomb), VERIFIES 0x438A70
-// (BombClass::TimeToExplode), VERIFIES 0x439080
+// (BombClass::TimeToExplode), VERIFIES 0x438A00 (GetCurrentFlickerFrame),
+// VERIFIES 0x439080
 // (BombListClass::AddDetector), VERIFIES 0x4390D0 (RemoveDetector) and
 // VERIFIES 0x439150 (PointerGotInvalid). Expected states worked out by
 // hand from the pseudocode.
@@ -7,6 +8,7 @@
 #include "bomb/bomblistclass.h"
 
 #include "game/globals.h"
+#include "rules/rulesclass.h"
 #include "techno/technoclass.h"
 
 #include <cstdio>
@@ -47,6 +49,32 @@ int main()
 	bomb.Harmless = false;
 	bomb.DeathBomb = 1;
 	Check("death bomb", bomb.IsDeathBomb() && !bomb.TimeToExplode());
+
+	// The flicker frame: IvanTimedDelay 60 gives a new pair of frames every
+	// 10 frames since planting; IvanIconFlickerRate 4 lights the odd frame
+	// while CurrentFrame % 8 is 4..7.
+	static RulesClass rules;
+	rules.IvanTimedDelay = 60;
+	rules.IvanIconFlickerRate = 4;
+	RulesClass::Instance = &rules;
+	Check("death bomb flicker frame", bomb.GetCurrentFlickerFrame() == 12);
+	bomb.DeathBomb = 2;
+	bomb.PlantingFrame = 96;
+	Unsorted::CurrentFrame = 96;
+	Check("only the value 1 is a death bomb here; frame 0 at planting", bomb.GetCurrentFlickerFrame() == 0);
+	Unsorted::CurrentFrame = 100;
+	Check("flicker on: odd frame", bomb.GetCurrentFlickerFrame() == 1);
+	Unsorted::CurrentFrame = 103;
+	Check("still on", bomb.GetCurrentFlickerFrame() == 1);
+	Unsorted::CurrentFrame = 104;
+	Check("flicker off", bomb.GetCurrentFlickerFrame() == 0);
+	Unsorted::CurrentFrame = 106;
+	Check("second tenth: frame 2", bomb.GetCurrentFlickerFrame() == 2);
+	Unsorted::CurrentFrame = 117;
+	Check("third tenth, flicker on: frame 5", bomb.GetCurrentFlickerFrame() == 5);
+	Unsorted::CurrentFrame = 300;
+	Check("capped at 11", bomb.GetCurrentFlickerFrame() == 11);
+	bomb.DeathBomb = 1;
 
 	// The list
 	Techno ivan;

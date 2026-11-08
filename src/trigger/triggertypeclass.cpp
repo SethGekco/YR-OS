@@ -3,6 +3,8 @@
 #include "trigger/tactionclass.h"
 #include "trigger/teventclass.h"
 
+#include "platform/stricmp.h"
+
 namespace {
 
 // Walks the event chain for one kind.
@@ -68,4 +70,22 @@ bool TriggerTypeClass::HasGlobalSetOrClearedEvent(int variable) const
 bool TriggerTypeClass::HasLocalSetOrClearedEvent(int variable) const
 {
 	return HasEventOfKinds(FirstEvent, TEventClass::LocalSet, TEventClass::LocalCleared, variable);
+}
+
+TriggerTypeClass ** TriggerTypeClass::ArrayItems = nullptr;
+int TriggerTypeClass::ArrayCount = 0;
+
+// gamemd 0x727120 TriggerTypeClass::FindByNameOrID(char const *)
+TriggerTypeClass * TriggerTypeClass::FindByNameOrID(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < ArrayCount; ++i) {
+			TriggerTypeClass * type = ArrayItems[i];
+			// _stricmp(type->ID, name), then the same against Name.
+			if (Platform_Stricmp(type->ID, name) == 0 || Platform_Stricmp(type->Name, name) == 0) {
+				return type;
+			}
+		}
+	}
+	return nullptr;
 }

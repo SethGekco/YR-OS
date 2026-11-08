@@ -7,6 +7,17 @@
 // FileFormats/VXL.h; in-memory layouts from the pseudocode's strides (a
 // header is 12 bytes, a tailer 0xA4). Converted method: gamemd 0x7564B0.
 
+class VoxLib;
+class MotLib;
+
+// A voxel body and its motion (.hva) data, 8 bytes in the executable (YRpp
+// FileSystem.h); the type classes keep one per voxel part.
+struct VoxelStruct
+{
+	VoxLib * VXL = nullptr; // +0x00
+	MotLib * HVA = nullptr; // +0x04
+};
+
 struct VoxelSectionHeader
 {
 	int limb_number;  // +0x00 index of the section's first tailer

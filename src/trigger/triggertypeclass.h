@@ -1,18 +1,30 @@
 #pragma once
 
+#include "abstracttype/abstracttypeclass.h"
+
 class TEventClass;
 class TActionClass;
 
-// A map trigger's definition: its events and actions. Names from YRpp's
-// TriggerTypeClass.h; only the fields the converted methods read are
-// declared. Converted from gamemd 0x726F50 / 0x726F80 / 0x726FB0 /
-// 0x726FE0 / 0x727010 / 0x727050. FindByNameOrID (0x727120) waits for the
-// AbstractTypeClass ID and Name fields.
-// MERGE: the AbstractTypeClass base (0x98 bytes) belongs to the
-// 0x401000-0x5fffff conversion.
-class TriggerTypeClass
+// A map trigger's definition: an AbstractTypeClass followed by its events
+// and actions. Names from YRpp's TriggerTypeClass.h; only the fields the
+// converted methods read are declared. Converted from gamemd 0x726F50 /
+// 0x726F80 / 0x726FB0 / 0x726FE0 / 0x727010 / 0x727050 / 0x727120. The INI
+// constructor is not converted yet (MERGE); the default constructor is the
+// loading path (see AbstractTypeClass()).
+class TriggerTypeClass : public AbstractTypeClass
 {
 public:
+	AbstractType WhatAmI() const override { return AbstractType::TriggerType; }
+
+	// Items and Count of the DynamicVectorClass<TriggerTypeClass*>
+	// TriggerTypeClass::Array at 0x8B4178 (MERGE when the vector exists).
+	static TriggerTypeClass ** ArrayItems;  // 0x8B417C
+	static int ArrayCount;                  // 0x8B4188
+
+	// The first type whose ID or Name equals `name` ignoring case, or null
+	// (also for a null name).
+	static TriggerTypeClass * FindByNameOrID(char const * name);
+
 	// Whether one of the events is of the given kind (YRpp TriggerEvent).
 	bool HasCrossesVerticalLineEvent() const;    // CrossesVerticalLine, 0x1A
 	bool HasCrossesHorizontalLineEvent() const;  // CrossesHorizontalLine, 0x19
@@ -26,7 +38,7 @@ public:
 	// Whether one of the actions is AllowWin (TriggerAction 0xF).
 	bool HasAllowWinAction() const;
 
-	bool MustTransfer;          // +0xA0 a hijacked vehicle keeps the tag
-	TEventClass * FirstEvent;   // +0xAC
-	TActionClass * FirstAction; // +0xB0
+	bool MustTransfer = false;            // +0xA0 a hijacked vehicle keeps the tag
+	TEventClass * FirstEvent = nullptr;   // +0xAC
+	TActionClass * FirstAction = nullptr; // +0xB0
 };

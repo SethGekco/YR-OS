@@ -1,14 +1,20 @@
 #pragma once
 
+#include "types/objecttypeclass.h"
+
 // The theater's tile sets: for each named set, the index of its first tile
 // in the tile type array, or -1 (DestroyableCliffs: -2) when the theater
 // has none. The tile loader (gamemd 0x545150, not converted) reads them
 // from [General] of the theater INI; each name here is that INI key, which
 // is also how the executable's strings name them. Addresses are the
-// executable's globals.
-class IsometricTileTypeClass
+// executable's globals. The class itself is an ObjectTypeClass (YRpp
+// IsometricTileTypeClass.h); none of its instance fields are declared yet
+// (MERGE), only these statics.
+class IsometricTileTypeClass : public ObjectTypeClass
 {
 public:
+	AbstractType WhatAmI() const override { return AbstractType::IsotileType; }
+
 	static int RampBase;          // 0xABC1D8
 	static int RampSmooth;        // 0xAA1058
 	static int GreenTile;         // 0xAA0E18

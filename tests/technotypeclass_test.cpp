@@ -3,14 +3,15 @@
 // VERIFIES 0x7177C0 (TechnoTypeClass::GetWeapon) and 0x7177E0
 // (GetEliteWeapon). Expected values read off the pseudocode (slot address =
 // base + 0x1C * index).
-#include "types/technotypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
 
 #include <cstdio>
 
 int main()
 {
 	int failures = 0;
-	static TechnoTypeClass type;
+	// TechnoTypeClass is abstract; a building type stands in for it.
+	static BuildingTypeClass type;
 	if (type.GetWeapon(0) != &type.Weapon[0] || type.GetWeapon(3) != &type.Weapon[3]
 	    || type.GetWeapon(17) != &type.Weapon[17]) {
 		std::printf("FAIL GetWeapon\n");

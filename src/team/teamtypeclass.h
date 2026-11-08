@@ -1,18 +1,22 @@
 #pragma once
 
+#include "abstracttype/abstracttypeclass.h"
 #include "core/basicstructures.h"
 
 class TaskForceClass;
 class TeamClass;
 
-// A team definition ([TeamTypes] of a map or the AI INI). Names from YRpp's
+// A team definition ([TeamTypes] of a map or the AI INI): an
+// AbstractTypeClass followed by the team keys. Names from YRpp's
 // TeamTypeClass.h; only the fields the converted methods read are declared.
-// Converted from gamemd 0x6F1870 / 0x6F18A0 / 0x6F18E0 / 0x6F1F70.
-// MERGE: the AbstractTypeClass base (0x98 bytes) belongs to the
-// 0x401000-0x5fffff conversion.
-class TeamTypeClass
+// Converted from gamemd 0x6F1870 / 0x6F18A0 / 0x6F18E0 / 0x6F1F70. The INI
+// constructor is not converted yet (MERGE); the default constructor is the
+// loading path (see AbstractTypeClass()).
+class TeamTypeClass : public AbstractTypeClass
 {
 public:
+	AbstractType WhatAmI() const override { return AbstractType::TeamType; }
+
 	// The group, or the task force's when it is -1 and there is a task force.
 	int GetGroup() const;
 
@@ -24,10 +28,10 @@ public:
 	// The first live team of this type in TeamClass::Array, or null.
 	TeamClass * FindFirstInstance() const;
 
-	int Group;                  // +0x9C
-	int Waypoint;               // +0xD4
-	int TransportWaypoint;      // +0xD8
-	TaskForceClass * TaskForce; // +0xE4
+	int Group = 0;                        // +0x9C
+	int Waypoint = 0;                     // +0xD4
+	int TransportWaypoint = 0;            // +0xD8
+	TaskForceClass * TaskForce = nullptr; // +0xE4
 };
 
 // (?) The cell handed out for waypoint -1: a zero-initialized global at

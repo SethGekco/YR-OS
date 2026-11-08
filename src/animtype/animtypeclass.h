@@ -1,11 +1,12 @@
 #pragma once
 
-#include "abstracttype/abstracttypeclass.h"
+#include "types/objecttypeclass.h"
 
-// An animation type from artmd.ini (YRpp AnimTypeClass.h). Only the type
-// array lookup is converted so far; the ObjectTypeClass base between
-// AbstractTypeClass and this class is not in the chain yet (MERGE).
-class AnimTypeClass : public AbstractTypeClass
+// An animation type from artmd.ini (YRpp AnimTypeClass.h): an
+// ObjectTypeClass followed by the animation keys. Only the type array
+// lookup is converted so far; the INI constructor is not (MERGE), the
+// default constructor is the loading path (see AbstractTypeClass()).
+class AnimTypeClass : public ObjectTypeClass
 {
 public:
 	AbstractType WhatAmI() const override { return AbstractType::AnimType; }

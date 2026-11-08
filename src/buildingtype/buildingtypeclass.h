@@ -1,6 +1,6 @@
 #pragma once
 
-#include "abstracttype/abstracttypeclass.h"
+#include "types/technotypeclass.h"
 
 // Building footprints (YRpp GeneralDefinitions.h). The value indexes the
 // width and height tables in buildingtypeclass.cpp.
@@ -30,11 +30,11 @@ enum class Foundation : int
 	_0x0 = 21,
 };
 
-// A building type. Only the fields the converted functions touch are
-// declared, with their original offsets. The ObjectTypeClass and
-// TechnoTypeClass bases between AbstractTypeClass and this class are not
-// in the chain yet (MERGE: src/types/technotypeclass.h).
-class BuildingTypeClass : public AbstractTypeClass
+// A building type: a TechnoTypeClass followed by the building keys. Only
+// the fields the converted functions touch are declared, with their
+// original offsets. The INI constructor is not converted yet (MERGE); the
+// default constructor is the loading path (see AbstractTypeClass()).
+class BuildingTypeClass : public TechnoTypeClass
 {
 public:
 	AbstractType WhatAmI() const override { return AbstractType::BuildingType; }

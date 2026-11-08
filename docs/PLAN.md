@@ -96,6 +96,36 @@
   `RectangleStruct`); `EventClass`; the id-to-pointer registry behind
   `TargetClass::As_*`.
 
+## Decisions of wave 3a (2026-11-08)
+
+- Aggregates: constructors live in the structs (template constructors carry
+  the markers of the executable's instantiations); operators stay free
+  functions. `RectangleStruct(int,int,int,int)` is unmarked (inlined in the
+  executable) and exists to keep brace initialization working.
+- Type hierarchy: `AbstractTypeClass` → `ObjectTypeClass` → `TechnoTypeClass`
+  → `BuildingTypeClass`; `AnimTypeClass` and `IsometricTileTypeClass` derive
+  from `ObjectTypeClass`; the other `*TypeClass` from `AbstractTypeClass`.
+  The abstract ones are abstract here too (the executable's vtables hold the
+  pure-call stub at `WhatAmI`). Every type class has an unmarked default
+  constructor for the loading path and tests; the INI constructors
+  `X(char const *)` are the converted ones and register in the `Array`
+  statics, to which the per-class `ArrayItems`/`ArrayCount` pairs migrate as
+  constructors get converted.
+- `RulesClass` fields are named from YRpp with the offset verified in the
+  reader's pseudocode; `+0x86C..+0x87C` are building-type pointers (gates,
+  wall tower), not overlay indices.
+- Files: `FileClass` has the executable's 17-slot vtable; `RawFileClass` runs
+  on a POSIX shim (`src/platform/file.*`), handles are file descriptors,
+  `CDCheck` receives `errno` where the executable passed `GetLastError`
+  codes; a Windows shim is owed. Share modes are documented, not reproduced.
+- Health: quotients through `FPU::Chop_Divide`; `Strength` 0 yields the x87's
+  infinities; zero health reports green from `GetHealthStatus`, as the
+  executable does.
+- Open debts: the `TechnoClass` base chain (`ObjectClass` → `MissionClass` →
+  `RadioClass` → `TechnoClass`); Unit, Aircraft and Infantry type classes and
+  their arrays; the type classes' INI constructors; `ObjectTypeClass`'s voxel
+  caches; `RulesClass`'s base; `EventClass`; the id-to-pointer registry.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

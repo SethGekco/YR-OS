@@ -3,6 +3,7 @@
 namespace Unsorted {
 
 int CurrentFrame = 0;
+bool IsReadingAudioFile = false;
 
 } // namespace Unsorted
 

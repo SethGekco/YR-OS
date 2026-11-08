@@ -8,6 +8,11 @@ namespace Unsorted {
 // The logic frame counter.
 extern int CurrentFrame; // 0xA8ED84
 
+// Set by the audio loader around its reads: a failed read of an audio file
+// is given up on quietly instead of being reported through CDCheck.
+// RawFileClass::ReadBytes clears it.
+extern bool IsReadingAudioFile; // 0xB04BEC
+
 } // namespace Unsorted
 
 namespace Game {

@@ -1,16 +1,21 @@
 #pragma once
 
-// An ore type ([Tiberiums] in rulesmd.ini). Only the field
-// StorageClass::GetTotalValue reads is declared; name from YRpp's
-// TiberiumClass.h. MERGE: the AbstractTypeClass base (0x98 bytes) belongs to
-// the 0x401000-0x5fffff conversion.
-class TiberiumClass
+#include "abstracttype/abstracttypeclass.h"
+
+// An ore type ([Tiberiums] in rulesmd.ini): an AbstractTypeClass followed
+// by the ore keys. Only the field StorageClass::GetTotalValue reads is
+// declared; name from YRpp's TiberiumClass.h. The INI constructor is not
+// converted yet (MERGE); the default constructor is the loading path (see
+// AbstractTypeClass()).
+class TiberiumClass : public AbstractTypeClass
 {
 public:
+	AbstractType WhatAmI() const override { return AbstractType::Tiberium; }
+
 	// Items of the DynamicVectorClass<TiberiumClass*> TiberiumClass::Array
 	// at 0xB0F4E8 (MERGE when the vector exists); the storage code indexes it
 	// by Tiberium type.
 	static TiberiumClass ** ArrayItems;  // 0xB0F4EC
 
-	int Value;  // +0xB8 credits per unit of ore
+	int Value = 0;  // +0xB8 credits per unit of ore
 };

@@ -14,7 +14,7 @@ address	size	name	status	file	callee_count	callees
 0x4016f0	457	FUN_004016f0	pseudocode		3	0x4085a0 0x408610 0x65ca80
 0x4018c0	72	FUN_004018c0	pseudocode		0	
 0x401910	41	AudioIDXData::ClearCurrentSample()	pseudocode		0	
-0x401940	4	RawFileClass::GetFileName()	pseudocode		0	
+0x401940	4	RawFileClass::GetFileName() const	verified	src/file/rawfileclass.cpp	0	
 0x401950	36	FUN_00401950	pseudocode		2	0x431b80 0x7c8b3d
 0x401980	31	CCFileClass::OpenEx(const char*, FileAccessMode)	pseudocode		0	
 0x4019a0	59	FUN_004019a0	pseudocode		3	0x431b80 0x43ae50 0x7c8b3d
@@ -327,7 +327,7 @@ address	size	name	status	file	callee_count	callees
 0x410380	90	FUN_00410380	pseudocode		1	0x6cf2c0
 0x4103e0	45	FUN_004103e0	pseudocode		0	
 0x410410	35	FUN_00410410	pseudocode		2	0x4a1ca0 0x4a1d50
-0x410800	340	AbstractTypeClass::AbstractTypeClass(const char*)	pseudocode		2	0x410170 0x7c8ef4
+0x410800	340	AbstractTypeClass::AbstractTypeClass(char const *)	verified	src/abstracttype/abstracttypeclass.cpp	2	0x410170 0x7c8ef4
 0x410960	86	FUN_00410960	pseudocode		2	0x4101c0 0x734e60
 0x4109c0	114	FUN_004109c0	pseudocode		1	0x4101f0
 0x410a40	25	FUN_00410a40	pseudocode		1	0x7c8d20
@@ -405,7 +405,7 @@ address	size	name	status	file	callee_count	callees
 0x41be00	45	ObjectClass::GetRenderCoords(CoordStruct*)	pseudocode		0	
 0x41bea0	61	FUN_0041bea0	pseudocode		0	
 0x41c210	30	FUN_0041c210	pseudocode		2	0x414080 0x7c8b3d
-0x41c230	25	FUN_0041c230	pseudocode		0	
+0x41c230	25	Vector3D<int>::Vector3D(int, int, int)	verified	src/core/basicstructures.h	0	
 0x41c250	136	LocomotionClass::CreateInstance(ILocomotion**, const CLSID*, LPUNKNOWN, DWORD)	pseudocode		0	
 0x41c2e0	99	FUN_0041c2e0	pseudocode		3	0x4cac40 0x4cae30 0x7c5f00
 0x41c350	34	FUN_0041c350	pseudocode		1	0x4cac40
@@ -446,8 +446,8 @@ address	size	name	status	file	callee_count	callees
 0x41f2e0	424	AITriggerTypeClass::LoadFromINIList(CCINIClass*)	pseudocode		5	0x41e350 0x526960 0x526cc0 0x5295f0 0x7c8d20
 0x41f490	229	AITriggerTypeClass::SaveToINIList(CCINIClass*, bool)	pseudocode		5	0x5257c0 0x526960 0x526cc0 0x528a10 0x529560
 0x41fca0	131	FUN_0041fca0	pseudocode		2	0x41e350 0x7c8d20
-0x41fd60	191	AITriggerTypeClass::RegisterSuccess()	pseudocode		0	
-0x41fe20	187	AITriggerTypeClass::RegisterFailure()	pseudocode		0	
+0x41fd60	191	AITriggerTypeClass::RegisterSuccess()	verified	src/aitrigger/aitriggertypeclass.cpp	0	
+0x41fe20	187	AITriggerTypeClass::RegisterFailure()	verified	src/aitrigger/aitriggertypeclass.cpp	0	
 0x41fee0	231	FUN_0041fee0	pseudocode		2	0x50def0 0x56d230
 0x420120	3	FUN_00420120	pseudocode		0	
 0x420140	293	AlphaLightingRemapClass::FindOrAllocate(int)	verified	src/lighting/alphalightingremapclass.cpp	0	
@@ -539,7 +539,7 @@ address	size	name	status	file	callee_count	callees
 0x42ccd0	467	FUN_0042ccd0	pseudocode		6	0x42cf80 0x42dd60 0x5657a0 0x56d3f0 0x5840c0 0x7c8b3d
 0x42cf80	487	FUN_0042cf80	pseudocode		1	0x42d830
 0x42d170	753	AStarClass::AttemptPath(CellStruct*, CellStruct*, FootClass*, bool, bool, MovementZone)	pseudocode		6	0x42a5b0 0x42c290 0x5657a0 0x56da10 0x583180 0x583820
-0x42d470	22	FUN_0042d470	pseudocode		0	
+0x42d470	22	CellStruct::CellStruct(short, short)	verified	src/core/basicstructures.h	0	
 0x42d490	124	FUN_0042d490	pseudocode		1	0x5657a0
 0x42d510	41	CellStruct::operator+(CellStruct const &) const	verified	src/runtime/structures.cpp	0	
 0x42d540	42	FUN_0042d540	pseudocode		1	0x7c8b3d
@@ -679,7 +679,7 @@ address	size	name	status	file	callee_count	callees
 0x436be0	433	BuildingLightClass::SetBehaviour(SpotlightBehaviour)	pseudocode		4	0x4cac40 0x4f9a90 0x5657a0 0x7c5f00
 0x436e80	189	FUN_00436e80	pseudocode		2	0x4cac40 0x7c5f00
 0x437030	31	FUN_00437030	pseudocode		2	0x55bae0 0x5f4d30
-0x437090	25	FUN_00437090	pseudocode		0	
+0x437090	25	Vector3D<int>::Vector3D(int, int, int)	verified	src/core/basicstructures.h	0	
 0x437160	47	FUN_00437160	pseudocode		0	
 0x4371d0	178	FUN_004371d0	pseudocode		3	0x43ad00 0x43ae50 0x7bbb90
 0x437290	180	FUN_00437290	pseudocode		2	0x43ad00 0x43ae50
@@ -687,7 +687,7 @@ address	size	name	status	file	callee_count	callees
 0x4373b0	1514	FUN_004373b0	pseudocode		3	0x4114b0 0x7bc040 0x7bd130
 0x437a10	1268	FUN_00437a10	pseudocode		5	0x4114b0 0x437f10 0x437f30 0x7bbe20 0x7bd130
 0x437f10	32	FUN_00437f10	pseudocode		0	
-0x437f30	17	FUN_00437f30	pseudocode		0	
+0x437f30	17	RectangleStruct::TopLeft() const (?)	verified	src/core/basicstructures.cpp	0	
 0x437f50	110	FUN_00437f50	pseudocode		1	0x7dc720
 0x437fc0	13	FUN_00437fc0	pseudocode		0	
 0x437fd0	40	FUN_00437fd0	pseudocode		1	0x7dc720
@@ -702,7 +702,7 @@ address	size	name	status	file	callee_count	callees
 0x438720	645	BombClass::Detonate()	pseudocode		8	0x405fd0 0x421ea0 0x489280 0x48a4f0 0x48ace0 0x5657a0 0x574000 0x574c20
 0x4389b0	49	BombClass::Disarm()	pseudocode		1	0x405fd0
 0x4389f0	4	BombClass::IsDeathBomb() const	verified	src/bomb/bombclass.cpp	0	
-0x438a00	99	BombClass::GetCurrentFlickerFrame()	pseudocode		0	
+0x438a00	99	BombClass::GetCurrentFlickerFrame() const	verified	src/bomb/bombclass.cpp	0	
 0x438a70	32	BombClass::TimeToExplode() const	verified	src/bomb/bombclass.cpp	0	
 0x438bf0	618	BombListClass::Update()	pseudocode		6	0x405d40 0x4cac40 0x50b6f0 0x7509e0 0x750d40 0x7c5f00
 0x438e70	443	BombListClass::Plant(TechnoClass*, ObjectClass*)	pseudocode		4	0x405be0 0x410170 0x50b6f0 0x7509e0
@@ -862,7 +862,7 @@ address	size	name	status	file	callee_count	callees
 0x45a050	22	FUN_0045a050	pseudocode		1	0x7dc720
 0x45a070	42	FUN_0045a070	pseudocode		1	0x7c8b3d
 0x45a0d0	42	FUN_0045a0d0	pseudocode		1	0x7c8b3d
-0x45a130	33	FUN_0045a130	pseudocode		0	
+0x45a130	33	RectangleStruct::RectangleStruct(Point2D const &, int, int)	verified	src/core/basicstructures.cpp	0	
 0x45a160	13	FUN_0045a160	pseudocode		0	
 0x45a170	13	LocomotionClass::AddRef1(LocomotionClass**)	pseudocode		0	
 0x45a270	39	FUN_0045a270	pseudocode		1	0x7c8b3d
@@ -1268,8 +1268,8 @@ address	size	name	status	file	callee_count	callees
 0x487c10	85	FUN_00487c10	pseudocode		0	
 0x487c70	13	FUN_00487c70	pseudocode		0	
 0x487c80	7	FUN_00487c80	pseudocode		0	
-0x487c90	28	CellClass::IsRadiated()	pseudocode		0	
-0x487cb0	39	CellClass::GetRadLevel()	pseudocode		1	0x7c5f00
+0x487c90	28	CellClass::IsRadiated() const	verified	src/cell/cellclass.cpp	0	
+0x487cb0	39	CellClass::GetRadLevel() const	verified	src/cell/cellclass.cpp	1	0x7c5f00
 0x487ce0	19	CellClass::RadLevel_Increase(double)	verified	src/cell/cellclass.cpp	0	
 0x487d00	65	CellClass::RadLevel_Decrease(double)	verified	src/cell/cellclass.cpp	0	
 0x487d50	23	FUN_00487d50	pseudocode		0	
@@ -1309,7 +1309,7 @@ address	size	name	status	file	callee_count	callees
 0x48ab90	41	FUN_0048ab90	pseudocode		2	0x4cac40 0x7c5f00
 0x48abc0	287	FUN_0048abc0	pseudocode		1	0x4cac40
 0x48ace0	8	FUN_0048ace0	pseudocode		0	
-0x48acf0	18	Game::GetFloaterGravity()	pseudocode		0	
+0x48acf0	18	Game::GetFloaterGravity()	verified	src/game/game.cpp	0	
 0x48ad10	42	FUN_0048ad10	pseudocode		1	0x7c8b3d
 0x48ae60	39	FUN_0048ae60	pseudocode		1	0x7c8b3d
 0x48afd0	73	FUN_0048afd0	pseudocode		1	0x7c8b3d
@@ -1566,7 +1566,7 @@ address	size	name	status	file	callee_count	callees
 0x4a3640	11	FUN_004a3640	pseudocode		0	
 0x4a3660	476	FUN_004a3660	pseudocode		0	
 0x4a3840	65	FUN_004a3840	pseudocode		0	
-0x4a3890	56	FileClass::ReadWholeFile()	pseudocode		0	
+0x4a3890	56	FileClass::ReadWholeFile()	verified	src/file/fileclass.cpp	0	
 0x4a38d0	151	FileSystem::LoadWholeFileEx(const char*, bool&)	pseudocode		4	0x431b80 0x43ae50 0x4739f0 0x5b40b0
 0x4a3970	158	FUN_004a3970	pseudocode		5	0x431b80 0x43ae50 0x4739f0 0x5b40b0 0x7b5440
 0x4a3b40	52	UI::GetResource(LPCTSTR, LPCTSTR)	pseudocode		0	
@@ -4530,12 +4530,12 @@ address	size	name	status	file	callee_count	callees
 0x5f5b4c	4	ObjectClass::ReplaceTag(TagClass*)	pseudocode		0	
 0x5f5b50	49	ObjectClass::AttachTrigger(TagClass*)	pseudocode		0	
 0x5f5c20	51	FUN_005f5c20	pseudocode		0	
-0x5f5c60	32	FUN_005f5c60	pseudocode		0	
-0x5f5c80	72	ObjectClass::SetHealthPercentage(double)	pseudocode		1	0x7c5f00
-0x5f5cd0	74	ObjectClass::IsRedHP()	pseudocode		0	
-0x5f5d20	112	ObjectClass::IsYellowHP()	pseudocode		0	
-0x5f5d90	62	ObjectClass::IsGreenHP()	pseudocode		0	
-0x5f5dd0	169	ObjectClass::GetHealthStatus()	pseudocode		0	
+0x5f5c60	32	ObjectClass::GetHealthPercentage() const (?)	verified	src/object/objectclass.cpp	0	
+0x5f5c80	72	ObjectClass::SetHealthPercentage(double)	verified	src/object/objectclass.cpp	1	0x7c5f00
+0x5f5cd0	74	ObjectClass::IsRedHP() const	verified	src/object/objectclass.cpp	0	
+0x5f5d20	112	ObjectClass::IsYellowHP() const	verified	src/object/objectclass.cpp	0	
+0x5f5d90	62	ObjectClass::IsGreenHP() const	verified	src/object/objectclass.cpp	0	
+0x5f5dd0	169	ObjectClass::GetHealthStatus() const	verified	src/object/objectclass.cpp	0	
 0x5f5e80	125	FUN_005f5e80	pseudocode		3	0x405be0 0x410380 0x6cf240
 0x5f5f00	37	ObjectClass::GetCellLevel()	pseudocode		0	
 0x5f5fa0	180	FUN_005f5fa0	pseudocode		1	0x578080
@@ -4567,7 +4567,7 @@ address	size	name	status	file	callee_count	callees
 0x5f6cd0	195	ObjectClass::IsCrushable(TechnoClass*)	pseudocode		1	0x4f9a90
 0x5f6da0	27	FUN_005f6da0	pseudocode		0	
 0x5f6dc0	30	FUN_005f6dc0	pseudocode		2	0x5f3b80 0x7c8b3d
-0x5f7090	647	ObjectTypeClass::ObjectTypeClass(const char*)	pseudocode		1	0x410800
+0x5f7090	647	ObjectTypeClass::ObjectTypeClass(char const *)	verified	src/types/objecttypeclass.cpp	1	0x410800
 0x5f7320	218	FUN_005f7320	pseudocode		1	0x410960
 0x5f7400	420	FUN_005f7400	pseudocode		4	0x4109c0 0x5f61a0 0x5f8080 0x7c8b3d
 0x5f76b0	319	FUN_005f76b0	pseudocode		4	0x4a3890 0x5b40b0 0x65ca00 0x65ca80
@@ -5323,30 +5323,30 @@ address	size	name	status	file	callee_count	callees
 0x65c420	123	FUN_0065c420	pseudocode		0	
 0x65c4b0	141	FUN_0065c4b0	pseudocode		1	0x7ca090
 0x65c5a0	72	FUN_0065c5a0	pseudocode		1	0x7c8b3d
-0x65c5f0	3	FileClass::GetFileTime()	pseudocode		0	
-0x65c600	5	FileClass::SetFileTime(DWORD)	pseudocode		0	
+0x65c5f0	3	FileClass::GetFileTime()	verified	src/file/fileclass.cpp	0	
+0x65c600	5	FileClass::SetFileTime(unsigned)	verified	src/file/fileclass.cpp	0	
 0x65c6d0	170	Randomizer::Randomizer(unsigned seed)	verified	src/runtime/randomizer.cpp	0	
 0x65c780	81	Randomizer::Random()	verified	src/runtime/randomizer.cpp	0	
 0x65c7e0	173	Randomizer::RandomRanged(int min, int max)	verified	src/runtime/randomizer.cpp	0	
 0x65c890	18	FUN_0065c890	pseudocode		0	
 0x65c8b0	94	FUN_0065c8b0	pseudocode		0	
-0x65ca00	103	FUN_0065ca00	pseudocode		2	0x65d420 0x7c93e8
-0x65ca70	3	RawFileClass::CDCheck(DWORD, bool, const char*)	pseudocode		0	
+0x65ca00	103	RawFileClass::~RawFileClass()	verified	src/file/rawfileclass.cpp	2	0x65d420 0x7c93e8
+0x65ca70	3	RawFileClass::CDCheck(unsigned, bool, char const *)	verified	src/file/rawfileclass.cpp	0	
 0x65ca80	49	RawFileClass::RawFileClass(char const * fileName)	verified	src/file/rawfileclass.cpp	0	
-0x65cac0	111	RawFileClass::SetFileName(const char*)	pseudocode		2	0x7c93e8 0x7d5408
-0x65cb30	31	RawFileClass::OpenEx(const char*, FileAccessMode)	pseudocode		0	
-0x65cb50	155	RawFileClass::Open(FileAccessMode)	pseudocode		0	
-0x65cbf0	171	RawFileClass::Exists(bool)	pseudocode		1	0x65cb50
-0x65cca0	56	RawFileClass::Close()	pseudocode		0	
-0x65cce0	238	RawFileClass::ReadBytes(void*, int)	pseudocode		0	
-0x65cdd0	304	RawFileClass::WriteBytes(void*, int)	pseudocode		0	
-0x65cf00	459	RawFileClass::Seek(int, FileSeekMode)	pseudocode		0	
-0x65d0d0	118	RawFileClass::GetFileSize()	pseudocode		0	
-0x65d150	56	RawFileClass::CreateFile()	pseudocode		0	
-0x65d190	95	RawFileClass::DeleteFile()	pseudocode		0	
-0x65d1f0	77	RawFileClass::GetFileTime()	pseudocode		0	
-0x65d240	101	RawFileClass::SetFileTime(DWORD)	pseudocode		0	
-0x65d2b0	106	RawFileClass::Bias(int, int)	pseudocode		2	0x65cf00 0x65d0d0
+0x65cac0	111	RawFileClass::SetFileName(char const *)	verified	src/file/rawfileclass.cpp	2	0x7c93e8 0x7d5408
+0x65cb30	31	RawFileClass::OpenEx(char const *, FileAccessMode)	verified	src/file/rawfileclass.cpp	0	
+0x65cb50	155	RawFileClass::Open(FileAccessMode)	verified	src/file/rawfileclass.cpp	0	
+0x65cbf0	171	RawFileClass::Exists(bool)	verified	src/file/rawfileclass.cpp	1	0x65cb50
+0x65cca0	56	RawFileClass::Close()	verified	src/file/rawfileclass.cpp	0	
+0x65cce0	238	RawFileClass::ReadBytes(void *, int)	verified	src/file/rawfileclass.cpp	0	
+0x65cdd0	304	RawFileClass::WriteBytes(void const *, int)	verified	src/file/rawfileclass.cpp	0	
+0x65cf00	459	RawFileClass::Seek(int, FileSeekMode)	verified	src/file/rawfileclass.cpp	0	
+0x65d0d0	118	RawFileClass::GetFileSize()	verified	src/file/rawfileclass.cpp	0	
+0x65d150	56	RawFileClass::CreateFile()	verified	src/file/rawfileclass.cpp	0	
+0x65d190	95	RawFileClass::DeleteFile()	verified	src/file/rawfileclass.cpp	0	
+0x65d1f0	77	RawFileClass::GetFileTime()	verified	src/file/rawfileclass.cpp	0	
+0x65d240	101	RawFileClass::SetFileTime(unsigned)	verified	src/file/rawfileclass.cpp	0	
+0x65d2b0	106	RawFileClass::Bias(int, int)	verified	src/file/rawfileclass.cpp	2	0x65cf00 0x65d0d0
 0x65d320	117	FUN_0065d320	pseudocode		0	
 0x65d3a0	124	FUN_0065d3a0	pseudocode		3	0x65d420 0x7c8b3d 0x7c93e8
 0x65d420	12	RawFileClass::HasHandle() const	verified	src/file/rawfileclass.cpp	0	
@@ -6544,7 +6544,7 @@ address	size	name	status	file	callee_count	callees
 0x6e5ca0	301	FUN_006e5ca0	pseudocode		2	0x4109c0 0x7258d0
 0x6e5dd0	36	TagTypeClass::AddTrigger(TriggerTypeClass*)	pseudocode		0	
 0x6e5e00	73	TagTypeClass::RemoveTrigger(TriggerTypeClass*)	pseudocode		0	
-0x6e5e70	84	TagTypeClass::FindByNameOrID(char const*)	pseudocode		1	0x7c8d20
+0x6e5e70	84	TagTypeClass::FindByNameOrID(char const *)	verified	src/trigger/tagtypeclass.cpp	1	0x7c8d20
 0x6e5ed0	259	TagTypeClass::LoadFromINIList(CCINIClass*)	pseudocode		7	0x412610 0x526960 0x526cc0 0x528a10 0x6cf2c0 0x6e5b60 0x7c8d20
 0x6e5fe0	145	TagTypeClass::SaveToINIList(CCINIClass*)	pseudocode		4	0x5257c0 0x526960 0x526cc0 0x528a10
 0x6e61f0	38	TagTypeClass::GetFlags()	pseudocode		1	0x7271e0
@@ -7102,7 +7102,7 @@ address	size	name	status	file	callee_count	callees
 0x726fe0	33	TriggerTypeClass::HasAllowWinAction() const	verified	src/trigger/triggertypeclass.cpp	0	
 0x727010	52	TriggerTypeClass::HasGlobalSetOrClearedEvent(int variable) const	verified	src/trigger/triggertypeclass.cpp	0	
 0x727050	52	TriggerTypeClass::HasLocalSetOrClearedEvent(int variable) const	verified	src/trigger/triggertypeclass.cpp	0	
-0x727120	97	TriggerTypeClass::FindByNameOrID(char const*)	pseudocode		1	0x7c8d20
+0x727120	97	TriggerTypeClass::FindByNameOrID(char const *)	verified	src/trigger/triggertypeclass.cpp	1	0x7c8d20
 0x727190	52	FUN_00727190	pseudocode		1	0x7c8d20
 0x7271e0	88	TriggerTypeClass::GetFlags()	pseudocode		2	0x6e3ee0 0x71f680
 0x7275d0	197	TriggerTypeClass::LoadFromINIList(CCINIClass*)	pseudocode		4	0x526960 0x526cc0 0x726c80 0x7c8d20

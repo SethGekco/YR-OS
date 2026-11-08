@@ -29,6 +29,7 @@ public:
 	explicit OwnedObject(HouseClass * owner) : Owner(owner) {}
 	AbstractType WhatAmI() const override { return AbstractType::Unit; }
 	HouseClass * GetOwningHouse() const override { return Owner; }
+	ObjectTypeClass * GetType() const override { return nullptr; }
 	HouseClass * Owner;
 };
 

@@ -15,7 +15,8 @@
 // (GetInfantry), VERIFIES 0x481810 (GetNeighbourCell), VERIFIES 0x487690
 // (IncreaseShroudCounter), VERIFIES 0x487630 (ReduceShroudCounter),
 // VERIFIES 0x4876F0 (Unshroud), VERIFIES 0x487CE0 (RadLevel_Increase),
-// VERIFIES 0x487D00 (RadLevel_Decrease) and VERIFIES 0x485240 (SetMapCoords).
+// VERIFIES 0x487D00 (RadLevel_Decrease), VERIFIES 0x485240 (SetMapCoords),
+// VERIFIES 0x487C90 (IsRadiated) and VERIFIES 0x487CB0 (GetRadLevel).
 // Expected values worked out by hand from the pseudocode's ranges and
 // branches. The tile set indices are globals; the test sets them.
 #include "cell/cellclass.h"
@@ -24,6 +25,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "rules/rulesclass.h"
 #include "tube/tubeclass.h"
 
 #include <cstdio>
@@ -47,6 +49,7 @@ public:
 	explicit TestObject(AbstractType kind) : Kind(kind) {}
 	AbstractType WhatAmI() const override { return Kind; }
 	HouseClass * GetOwningHouse() const override { return nullptr; }
+	ObjectTypeClass * GetType() const override { return nullptr; }
 	AbstractType Kind;
 };
 
@@ -214,6 +217,25 @@ int main()
 		Check("rad level subtracts", cell.RadLevel == 2.75);
 		cell.RadLevel_Decrease(10.0);
 		Check("rad level stops at zero", cell.RadLevel == 0.0);
+
+		// IsRadiated and GetRadLevel: the cap comes from the rules.
+		static RulesClass rules;
+		rules.RadLevelMax = 500;
+		RulesClass::Instance = &rules;
+		Check("not radiated at zero", !cell.IsRadiated());
+		cell.RadLevel = 1.0;
+		Check("one unit is not radiated", !cell.IsRadiated());
+		cell.RadLevel = 1.0001;
+		Check("above one is radiated", cell.IsRadiated());
+		cell.RadLevel = 123.9;
+		Check("rad level truncates", cell.GetRadLevel() == 123);
+		cell.RadLevel = 500.0;
+		Check("rad level at the cap", cell.GetRadLevel() == 500);
+		cell.RadLevel = 7000.5;
+		Check("rad level capped", cell.GetRadLevel() == 500);
+		cell.RadLevel = -3.7;
+		Check("negative rad level truncates toward zero", cell.GetRadLevel() == -3);
+		cell.RadLevel = 0.0;
 	}
 
 	// SetMapCoords: one dword copied

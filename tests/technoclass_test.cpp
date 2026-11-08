@@ -23,6 +23,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "techno/technoclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
 
@@ -53,8 +54,8 @@ public:
 
 int main()
 {
-	static TechnoTypeClass type;
-	type = TechnoTypeClass{};
+	static BuildingTypeClass type;  // TechnoTypeClass is abstract
+	type = BuildingTypeClass{};
 	FakeTechno techno{};  // value-initialized: every field starts at zero
 	techno.TypePtr = &type;
 
@@ -78,8 +79,12 @@ int main()
 	Check("multi turret -> current weapon", techno.GetTurretWeapon() == &type.Weapon[1]);
 
 	// CombatDamage.
-	WeaponTypeClass primary{10, 100};   // ambient 10, damage 100
-	WeaponTypeClass secondary{0, 50};
+	WeaponTypeClass primary;
+	primary.AmbientDamage = 10;
+	primary.Damage = 100;
+	WeaponTypeClass secondary;
+	secondary.AmbientDamage = 0;
+	secondary.Damage = 50;
 	type.Weapon[0].WeaponType = &primary;
 	type.Weapon[1].WeaponType = &secondary;
 	Check("damage of slot 0", techno.CombatDamage(0) == 110);
