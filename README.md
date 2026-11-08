@@ -31,7 +31,28 @@ rea decompile-all re/gamemd-spawn.exe --output re/decomp --provider ghidra --for
 tools/ledger.py
 ```
 
-The run takes a few minutes and about 3 GB of memory for Ghidra.
+The run takes a few minutes and about 3 GB of memory for Ghidra. Never run
+it while the game itself is running (check with `pgrep -f '[S]yringe\.exe'`;
+a pattern on `gamemd-spawn` would match REA's own command line).
+
+### Functions the first pass misses
+
+Ghidra's auto-analysis makes no function at addresses reached only through
+vtables (small virtuals and getters); the published YRpp address list names
+403 of them. A second, seeded run adds them:
+
+```bash
+tools/seeds.py                                   # names.tsv addresses that are no function yet -> re/seeds.tsv
+REA_GHIDRA_SEED_FILE=$PWD/re/seeds.tsv rea decompile-all re/gamemd-spawn.exe \
+    --output re/decomp-seeded --provider ghidra --format json > re/decompile-seeded.json
+tools/reindex.py --from re/decomp-seeded         # copies the new files into re/decomp and indexes them
+tools/ledger.py
+```
+
+The seed file changes Ghidra's analysis profile, so the seeded run cannot
+resume the first one and is merged instead; `tools/reindex.py --check`
+verifies the index against the files. Done 2026-11-08: all 403 gained
+pseudocode, plus 2 functions Ghidra found through them (8,987 in all).
 
 ## Building
 
