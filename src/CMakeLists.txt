@@ -1,7 +1,6 @@
-# One library for the whole game while it is being converted. Add each new
-# source file here as its functions are converted; tools/ledger.py reads this
-# list to mark functions as compiling.
-add_library(openyr STATIC
-    runtime/crc.cpp
-)
+# One library for the whole game while it is being converted. Every .cpp under
+# src/ is part of it, so adding a converted function means adding its file;
+# no list to edit. tools/ledger.py relies on this.
+file(GLOB_RECURSE OPENYR_SOURCES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/*.cpp)
+add_library(openyr STATIC ${OPENYR_SOURCES})
 target_include_directories(openyr PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})

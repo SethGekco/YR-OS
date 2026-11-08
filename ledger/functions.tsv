@@ -1499,8 +1499,8 @@ address	size	name	status	file	callee_count	callees
 0x4a1d70	23	FUN_004a1d70	pseudocode		1	0x4a1de0
 0x4a1d90	31	FUN_004a1d90	pseudocode		1	0x4a1de0
 0x4a1db0	38	FUN_004a1db0	pseudocode		1	0x4a1de0
-0x4a1de0	457	FUN_004a1de0	pseudocode		1	0x4a1fb0
-0x4a1fb0	55	FUN_004a1fb0	verified	src/runtime/crc.cpp	0	
+0x4a1de0	457	CRCEngine::operator()(void const *, int)	verified	src/runtime/crc.cpp	1	0x4a1fb0
+0x4a1fb0	55	unsigned Crc32_Words(unsigned crc, unsigned char const * bytes, int count)	verified	src/runtime/crc.cpp	0	
 0x4a2350	22	FUN_004a2350	pseudocode		0	
 0x4a2370	644	FUN_004a2370	pseudocode		5	0x4a60e0 0x6d0e60 0x734e60 0x750920 0x7ca564
 0x4a2600	369	FUN_004a2600	pseudocode		2	0x4f42f0 0x6c8c40
