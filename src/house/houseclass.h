@@ -1,17 +1,9 @@
 #pragma once
 
+#include "session/sessionclass.h"
+
 class HouseTypeClass;
 class ObjectClass;
-
-// MERGE: SessionClass::Instance.GameMode (0xA8B238) belongs to src/session/,
-// whose functions are in the other conversion's range. Until that header
-// carries the field, the one value the house functions read is declared
-// here. 0 is GameMode::Campaign (YRpp GeneralDefinitions.h).
-namespace Session {
-
-extern int GameMode;
-
-} // namespace Session
 
 // A player (YRpp HouseClass). Only the fields the converted functions touch
 // are declared, with their original offsets.

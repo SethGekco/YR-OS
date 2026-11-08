@@ -3,8 +3,6 @@
 #include "housetype/housetypeclass.h"
 #include "object/objectclass.h"
 
-int Session::GameMode = 0;
-
 HouseClass * HouseClass::CurrentPlayer = nullptr;
 HouseClass ** HouseClass::ArrayItems = nullptr;
 int HouseClass::ArrayCount = 0;
@@ -12,7 +10,7 @@ int HouseClass::ArrayCount = 0;
 // gamemd 0x50B6F0 HouseClass::IsControlledByCurrentPlayer() const
 bool HouseClass::IsControlledByCurrentPlayer() const
 {
-	if (Session::GameMode != 0) { // not a campaign game
+	if (SessionClass::Instance.GameMode != 0) { // not a campaign game
 		return this == CurrentPlayer;
 	}
 	return IsHumanPlayer || IsInPlayerControl;
@@ -21,7 +19,7 @@ bool HouseClass::IsControlledByCurrentPlayer() const
 // gamemd 0x50B730 HouseClass::IsControlledByHuman() const
 bool HouseClass::IsControlledByHuman() const
 {
-	if (Session::GameMode == 0) { // a campaign game
+	if (SessionClass::Instance.GameMode == 0) { // a campaign game
 		return IsHumanPlayer || IsInPlayerControl;
 	}
 	return IsHumanPlayer;

@@ -315,7 +315,7 @@ address	size	name	status	file	callee_count	callees
 0x410170	71	AbstractClass::AbstractClass()	pseudocode		0	
 0x4101c0	46	FUN_004101c0	pseudocode		0	
 0x4101f0	28	FUN_004101f0	pseudocode		0	
-0x410220	10	FUN_00410220	pseudocode		0	
+0x410220	10	AbstractClass::Fetch_ID() const	verified	src/abstract/abstractclass.cpp	0	
 0x410230	37	FUN_00410230	pseudocode		1	0x68bcb0
 0x410260	155	FUN_00410260	pseudocode		0	
 0x410300	8	FUN_00410300	pseudocode		0	

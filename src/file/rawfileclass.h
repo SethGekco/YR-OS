@@ -1,5 +1,7 @@
 #pragma once
 
+#include "file/fileclass.h"
+
 // A file in the game directory, read through the operating system. Names and
 // layout from YRpp's CCFileClass.h; only what the converted methods touch is
 // declared. The Win32-calling methods (Open, ReadBytes, WriteBytes, Seek,
@@ -10,16 +12,6 @@ enum class FileAccessMode : unsigned
 	Read = 1,
 	Write = 2,
 	ReadWrite = 3,
-};
-
-// MERGE: the abstract FileClass base (vtable at +0x00, SkipCDCheck at +0x04)
-// is declared here only as far as RawFileClass's constructor fills it.
-class FileClass
-{
-public:
-	virtual ~FileClass() = default;
-
-	bool SkipCDCheck;  // +0x04
 };
 
 class RawFileClass : public FileClass

@@ -20,3 +20,6 @@
   Never run the game, Wine or Ghidra while the owner's own game is running.
 - Several sessions may share this checkout. Commit with explicit paths, touch
   only the files of your own functions, create no branches.
+- Every class is declared in exactly one header, its own (`src/<area>/<class>.h`);
+  include it rather than redeclaring a stub. Run `tools/decls.py` before you
+  finish; it must print nothing.

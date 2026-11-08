@@ -1,7 +1,7 @@
 #pragma once
 
-// The multiplayer/session state (global instance at 0xA8B238). Only the one
-// flag the converted method reads is declared; name from YRpp's
+// The multiplayer/session state (global instance at 0xA8B238). Only the
+// fields the converted functions read are declared; names from YRpp's
 // SessionClass.h. Converted from gamemd 0x69BBE0.
 class SessionClass
 {
@@ -11,5 +11,9 @@ public:
 	// painter uses it to pick the dialog backdrop.
 	bool IsInGameFrameActive() const;
 
+	// The one session.
+	static SessionClass Instance; // 0xA8B238
+
+	int GameMode;            // +0x00    0 is Campaign (YRpp GameMode); the house functions test only that
 	bool InGameFrameActive;  // +0x30D8
 };

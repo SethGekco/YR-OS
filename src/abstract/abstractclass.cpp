@@ -1,5 +1,13 @@
 #include "abstract/abstractclass.h"
 
+// gamemd 0x410220 AbstractClass::Fetch_ID() const
+int AbstractClass::Fetch_ID() const
+{
+	// The original reads the dword at +0x0C from the IRTTITypeInfo interface
+	// pointer it is called through (the object's +0x04), so the object's +0x10.
+	return UniqueID;
+}
+
 // gamemd 0x40DD70 AbstractClass::AsTechno(AbstractClass *) (?)
 AbstractClass * AbstractClass::AsTechno(AbstractClass * object)
 {

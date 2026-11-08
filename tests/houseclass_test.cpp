@@ -3,7 +3,7 @@
 // VERIFIES 0x4F9A90 (HouseClass::IsAlliedWith), VERIFIES 0x502D30
 // (HouseClass::FindByCountryIndex) and VERIFIES 0x510F60
 // (HouseClass::Index_IsMP). Expected values worked out by hand from the
-// pseudocode. The game-mode and house-array globals are set by the test.
+// pseudocode. The session game mode and the house array are set by the test.
 #include "house/houseclass.h"
 
 #include "housetype/housetypeclass.h"
@@ -77,7 +77,7 @@ int main()
 	controlled.IsInPlayerControl = true;
 	HouseClass ai;
 
-	Session::GameMode = 0; // campaign
+	SessionClass::Instance.GameMode = 0; // campaign
 	HouseClass::CurrentPlayer = &ai;
 	Check("campaign: human player is controlled", human.IsControlledByCurrentPlayer());
 	Check("campaign: in player control is controlled", controlled.IsControlledByCurrentPlayer());
@@ -86,14 +86,14 @@ int main()
 	Check("campaign: in player control counts as human", controlled.IsControlledByHuman());
 	Check("campaign: ai is not human", !ai.IsControlledByHuman());
 
-	Session::GameMode = 1; // anything but campaign
+	SessionClass::Instance.GameMode = 1; // anything but campaign
 	HouseClass::CurrentPlayer = &ai;
 	Check("multiplayer: only CurrentPlayer is controlled", ai.IsControlledByCurrentPlayer());
 	Check("multiplayer: a human house elsewhere is not", !human.IsControlledByCurrentPlayer());
 	Check("multiplayer: human flag", human.IsControlledByHuman());
 	Check("multiplayer: player control alone is not human", !controlled.IsControlledByHuman());
 	HouseClass::CurrentPlayer = nullptr;
-	Session::GameMode = 0;
+	SessionClass::Instance.GameMode = 0;
 
 	// FindByCountryIndex
 	HouseTypeClass countryA;

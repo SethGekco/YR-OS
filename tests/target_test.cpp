@@ -1,5 +1,6 @@
-// VERIFIES 0x6E6AB0 (TargetClass::TargetClass). Expected values worked out
-// by hand from the pseudocode.
+// VERIFIES 0x6E6AB0 (TargetClass::TargetClass) and VERIFIES 0x410220
+// (AbstractClass::Fetch_ID). Expected values worked out by hand from the
+// pseudocode.
 #include "target/targetclass.h"
 
 #include <cstdio>
@@ -16,12 +17,12 @@ void Check(char const * what, bool ok)
 	}
 }
 
+// A cell: CellClass's own WhatAmI answers Cell; its id must not be used.
 class FakeCell : public CellClass
 {
 public:
 	explicit FakeCell(short x, short y) { MapCoords = CellStruct{x, y}; }
-	AbstractType WhatAmI() const override { return AbstractType::Cell; }
-	int Fetch_ID() const override { return -999; }  // must not be used for cells
+	int Fetch_ID() const override { return -999; }
 };
 
 class FakeObject : public AbstractClass
@@ -31,6 +32,14 @@ public:
 	AbstractType WhatAmI() const override { return static_cast<AbstractType>(15); }  // Infantry
 	int Fetch_ID() const override { return ID; }
 	int ID;
+};
+
+// An object that keeps AbstractClass's own Fetch_ID (0x410220): UniqueID.
+class PlainObject : public AbstractClass
+{
+public:
+	explicit PlainObject(int id) { UniqueID = id; }
+	AbstractType WhatAmI() const override { return AbstractType::Unit; }
 };
 
 } // namespace
@@ -59,6 +68,14 @@ int main()
 	TargetClass o(&object);
 	Check("object kind", o.m_RTTI == 52);
 	Check("object id", o.m_ID == 777);
+
+	// AbstractClass::Fetch_ID reads UniqueID (+0x10).
+	PlainObject plain(4242);
+	Check("Fetch_ID is UniqueID", plain.Fetch_ID() == 4242);
+	TargetClass p(&plain);
+	Check("object id through UniqueID", p.m_RTTI == 52 && p.m_ID == 4242);
+	plain.UniqueID = -1;
+	Check("Fetch_ID of an object without an id", plain.Fetch_ID() == -1);
 
 	if (failures == 0) {
 		std::printf("ok\n");

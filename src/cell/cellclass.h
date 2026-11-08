@@ -1,5 +1,6 @@
 #pragma once
 
+#include "abstract/abstractclass.h"
 #include "runtime/structures.h"
 
 class ObjectClass;
@@ -12,11 +13,16 @@ enum class LandType : int
 };
 
 // One map cell. Only the fields the converted functions touch are declared
-// (names and original offsets from YRpp CellClass.h; the class begins with
-// AbstractClass, 0x24 bytes).
-class CellClass
+// (names and original offsets from YRpp CellClass.h; the AbstractClass base
+// takes the first 0x24 bytes).
+class CellClass : public AbstractClass
 {
 public:
+	// A cell's kind; the TargetClass constructor (0x6E6AB0) tests for it
+	// before reading MapCoords. The executable's function behind this vtable
+	// slot has no pseudocode (vtable-only virtual, docs/PLAN.md).
+	AbstractType WhatAmI() const override { return AbstractType::Cell; }
+
 	CellStruct MapCoords{};                     // +0x24
 	int IsoTileTypeIndex = 0;                   // +0x38
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
