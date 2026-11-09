@@ -15,8 +15,9 @@ This tool disassembles every listed function with objdump (the pseudocode
 folds `fld c1; fmul c2` into one hex literal and drops the `this` of a
 thiscall, so the disassembly is the evidence; the pseudocode is read as a
 cross-check), runs the instructions through a small symbolic executor that
-knows registers, the stack, the x87 stack and constant reads from `.rdata`,
-and classifies each initializer:
+knows registers, the stack, the x87 stack, constant reads from `.rdata` and
+a load of what the same function stored earlier, keeping every value both
+as text and as an expression tree, and classifies each initializer:
 
   constant     every store writes a constant (read from the executable's
                bytes for x87 constants); one row per (global, size, type, value)
@@ -24,29 +25,60 @@ and classifies each initializer:
                pushed arguments), or an inline construction recognised by the
                vtable pointer stored (class name from the MSVC RTTI before the
                vtable); the atexit-registered destructor is noted
-  other        anything else: values computed from other globals or function
-               results (the expression is recorded), pointers to functions or
-               globals, loops, branches, unsupported instructions
+  computed     every store is an expression over constants, other globals and
+               the game's own math (Math::sqrt/sin/cos/tan/atan…, _ftol), once
+               the globals it reads are followed (below)
+  other        anything else: the system clock or unconverted functions,
+               timer objects (a call result plus an atexit destructor),
+               pointers to functions or globals, loops, branches, unsupported
+               instructions, reads of globals nothing wrote yet
   empty        a lone `ret`
+
+The resolution pass walks the table in order with a memory of every store:
+a read of another global is the value the last earlier initializer stored
+there (a constant is folded in; a computed value becomes a reference to its
+C++ definition; two words compose a dword, two dwords copying a double are
+one double), or the file's bytes for a `.data` global nothing stored yet. A
+`.bss` global nothing stored (zero at that point, but as likely a field of
+some constructed object) stays unresolved. _CIpow is folded only when its
+result is certainly exact (an integral base to a small integral power).
+
+The C++ under src/ is scanned too (its own generated files excepted): which
+functions carry a `// gamemd 0x…` marker (a constructor or math function
+must be converted before an initializer calling it is generated), which
+classes exist (tools/decls.py) and which addresses a header or source
+already mentions (a global declared by its owner is not redefined).
 
 Output:
   ledger/initializers.tsv     initializer, kind, global, type, value, name, notes
-  ledger/INITIALIZERS.md      counts, the most common constructors, oddities
+  ledger/INITIALIZERS.md      counts, what was generated and why not, oddities
   src/game/initialvalues.h    namespace InitialValues: one `inline constexpr`
                               per constant global, marker `// gamemd 0x…` of
-                              its initializer on the definition line
-  src/game/initialvalues.cpp  the constructed globals as a comment table
-                              (which global, which constructor, which args)
+                              its initializer on the definition line; `extern`
+                              declarations of the computed and constructed
+                              globals defined in the .cpp
+  src/game/initialvalues.cpp  the computed values (dynamic initializers calling
+                              the converted math, hex-float literals) and the
+                              constructed globals whose constructor is
+                              converted (Wstring, DynamicVectorClass<T *> with
+                              T forward-declared, …), in the table's order so
+                              that C++ constructs and destroys them as the
+                              executable does, one marker line per initializer;
+                              the other constructed globals as a comment table
+                              with the reason
 
-Constant names come from ledger/names.tsv (YRpp's DEFINE_REFERENCE globals,
+Names come from ledger/names.tsv (YRpp's DEFINE_REFERENCE globals,
 `Scope::Name` -> `Scope_Name`), else `g_<address>`. Types are guessed from the
 store width (`fstp QWORD` double, `fstp DWORD` float, 4-byte int, 2-byte
 short, 1-byte bool for 0/1 else unsigned char) unless YRpp declares a scalar
 type for exactly that address. The x87 values are computed in IEEE double
 (the CRT runs initializers under its default control word: 53-bit precision,
-round to nearest; the game sets chop mode later, in WinMain).
+round to nearest; the game sets chop mode later, in WinMain); the computed
+definitions do the same arithmetic in C++ (-frounding-math, no contraction)
+on hex-float literals.
 
-The output is deterministic: rerunning writes byte-identical files.
+The output is deterministic: rerunning writes byte-identical files. A run
+takes a few seconds (objdump in parallel).
 """
 import concurrent.futures
 import csv
@@ -104,15 +136,32 @@ TYPE_SIZE = {'int': 4, 'unsigned int': 4, 'bool': 1, 'float': 4, 'double': 8,
 
 class Val:
     """A value in the executor: an int, an x87 number, a stack pointer or an
-    expression over things not known at analysis time (global reads, calls)."""
-    __slots__ = ('kind', 'val', 'text', 'deps', 'calls')
+    expression over things not known at analysis time (global reads, calls).
 
-    def __init__(self, kind, val=None, text=None, deps=(), calls=()):
+    `ast` is the same value as a tree, for the resolution pass and the C++
+    rendering: ('int', n) | ('fp', x) | ('read', addr, size, is_fp) |
+    ('bin', op, a, b) | ('fbin', op, a, b) | ('i2f', a) | ('f2i', a) |
+    ('neg', a) | ('fabs', a) | ('ftol', a) | ('pow', x, y) |
+    ('call', target, this, [args], indirect) | ('stack', off) |
+    ('unknown', text)."""
+    __slots__ = ('kind', 'val', 'text', 'deps', 'calls', 'ast')
+
+    def __init__(self, kind, val=None, text=None, deps=(), calls=(), ast=None):
         self.kind = kind        # 'int' | 'fp' | 'stack' | 'expr'
         self.val = val
         self.text = text
         self.deps = frozenset(deps)
         self.calls = frozenset(calls)
+        if ast is None:
+            if kind == 'int':
+                ast = ('int', val)
+            elif kind == 'fp':
+                ast = ('fp', val)
+            elif kind == 'stack':
+                ast = ('stack', val)
+            else:
+                ast = ('unknown', text)
+        self.ast = ast
 
     def is_const(self):
         return self.kind in ('int', 'fp')
@@ -139,13 +188,18 @@ def vfp(x):
     return Val('fp', float(x))
 
 
-def vexpr(text, *parts, deps=(), calls=()):
+def vexpr(text, *parts, deps=(), calls=(), ast=None):
     d = set(deps)
     c = set(calls)
     for p in parts:
         d |= p.deps
         c |= p.calls
-    return Val('expr', text=text, deps=d, calls=c)
+    return Val('expr', text=text, deps=d, calls=c, ast=ast)
+
+
+def vread(addr, size, fp):
+    """A read of a global that no earlier store in the same function wrote."""
+    return Val('expr', text='[0x%x]' % addr, deps={addr}, ast=('read', addr, size, fp))
 
 
 def as_signed(n):
@@ -186,7 +240,7 @@ def binop(op, a, b):
             return vint(as_signed(x) >> (y & 31))
         if op == '*':
             return vint(x * y)
-    return vexpr('(%s %s %s)' % (a.render(), op, b.render()), a, b)
+    return vexpr('(%s %s %s)' % (a.render(), op, b.render()), a, b, ast=('bin', op, a.ast, b.ast))
 
 
 def fbinop(op, a, b):
@@ -204,7 +258,7 @@ def fbinop(op, a, b):
                 return vfp(x / y)
         except (ZeroDivisionError, OverflowError):
             pass
-    return vexpr('(%s %s %s)' % (a.render(), op, b.render()), a, b)
+    return vexpr('(%s %s %s)' % (a.render(), op, b.render()), a, b, ast=('fbin', op, a.ast, b.ast))
 
 
 def to_fp(v):
@@ -213,7 +267,7 @@ def to_fp(v):
         return vfp(as_signed(v.val))
     if v.kind == 'fp':
         return v
-    return vexpr('(double)%s' % v.render(), v)
+    return vexpr('(double)%s' % v.render(), v, ast=('i2f', v.ast))
 
 
 # ----------------------------------------------------------- disassembly
@@ -525,11 +579,21 @@ class Executor:
                 addr = where[1]
                 if self.const_section(addr):
                     return self.read_const(addr, size, fp=False)
-                return Val('expr', text='[0x%x]' % addr, deps={addr})
+                return self.stored(addr, size, fp=False) or vread(addr, size, False)
             if where[0] == 'stack':
                 return self.stack.read(self.esp + where[1], size)
             raise Unsupported('addressing [%s]' % where[1])
         raise Unsupported('operand %r' % (op,))
+
+    def stored(self, addr, size, fp):
+        """The value this same function stored at addr earlier (a load after
+        a store reads it back), or None."""
+        for s in reversed(self.stores):
+            if s.addr == addr and s.size == size and s.x87 == fp:
+                return s.val
+            if s.addr < addr + size and addr < s.addr + s.size:
+                return None            # a partial overlap: not modelled
+        return None
 
     def write(self, op, v, insn, size, x87=False):
         kind = op[0]
@@ -629,20 +693,23 @@ class Executor:
                 self.x87.pop()
             return
         if m in ('fistp', 'fist'):
+            # fistp rounds in the current mode (nearest while _cinit runs);
+            # no initializer uses it, so a constant is truncated as a guess
+            # and a computed value stays unresolved (the resolver rejects 'f2i').
             v = self.st(0)
             size = ops[0][1] or 4
-            iv = vexpr('(int)%s' % v.render(), v) if v.kind != 'fp' else vint(int(v.val))
+            iv = vexpr('(int)%s' % v.render(), v, ast=('f2i', v.ast)) if v.kind != 'fp' else vint(int(v.val))
             self.write(ops[0], iv, insn, size)
             if m == 'fistp':
                 self.x87.pop()
             return
         if m == 'fchs':
             v = self.st(0)
-            self.set_st(0, vfp(-v.val) if v.kind == 'fp' else vexpr('-%s' % v.render(), v))
+            self.set_st(0, vfp(-v.val) if v.kind == 'fp' else vexpr('-%s' % v.render(), v, ast=('neg', v.ast)))
             return
         if m == 'fabs':
             v = self.st(0)
-            self.set_st(0, vfp(abs(v.val)) if v.kind == 'fp' else vexpr('fabs(%s)' % v.render(), v))
+            self.set_st(0, vfp(abs(v.val)) if v.kind == 'fp' else vexpr('fabs(%s)' % v.render(), v, ast=('fabs', v.ast)))
             return
         if m == 'fxch':
             i = ops[0][1] if ops else 1
@@ -680,7 +747,7 @@ class Executor:
         if where[0] == 'abs':
             if self.const_section(where[1]):
                 return self.read_const(where[1], size, fp=True)
-            return Val('expr', text='[0x%x]' % where[1], deps={where[1]})
+            return self.stored(where[1], size, fp=True) or vread(where[1], size, True)
         if where[0] == 'stack':
             return self.stack.read(self.esp + where[1], size)
         raise Unsupported('fp addressing [%s]' % where[1])
@@ -727,20 +794,31 @@ class Executor:
     def call(self, target, insn, tail=False, indirect=False):
         slots = self.call_args()
         this = self.regs['ecx']
-        # A named callee's signature says how many bytes of arguments it takes;
-        # slots beyond them are the caller's temporaries.
-        limit = signature_bytes(self.names.get(target))
+        # A named callee's signature says how many bytes each argument takes;
+        # slots beyond them are the caller's temporaries. A double pushed as
+        # two dwords (`push hi; push lo`) is put back together.
+        sizes = signature_sizes(self.names.get(target))
         args = []
-        used = 0
-        for sz, v in slots:
-            if limit is not None and used + sz > limit:
-                break
-            args.append(v)
-            used += sz
+        if sizes is None:
+            args = [v for _, v in slots]
+        else:
+            i = 0
+            for want in sizes:
+                if i >= len(slots):
+                    break
+                sz, v = slots[i]
+                if want == 8 and sz == 4 and i + 1 < len(slots) and slots[i + 1][0] == 4:
+                    merged = merge_double(v, slots[i + 1][1])
+                    if merged is not None:
+                        args.append(merged)
+                        i += 2
+                        continue
+                args.append(v)
+                i += 1
         if target == FTOL and not indirect:
             v = self.st(0)
             self.x87.pop()
-            self.regs['eax'] = vint(int(v.val)) if v.kind == 'fp' else vexpr('ftol(%s)' % v.render(), v)
+            self.regs['eax'] = vint(ftol(v.val)) if v.kind == 'fp' else vexpr('ftol(%s)' % v.render(), v, ast=('ftol', v.ast))
             self.calls.append(Call(target, None, [], insn, tail))
             return
         if target == CIPOW and not indirect:
@@ -748,13 +826,11 @@ class Executor:
             x = self.st(1)
             self.x87.pop()
             self.x87.pop()
-            if x.kind == 'fp' and y.kind == 'fp':
-                try:
-                    self.x87.append(vfp(pow(x.val, y.val)))
-                except (OverflowError, ValueError, ZeroDivisionError):
-                    self.x87.append(vexpr('pow(%s, %s)' % (x.render(), y.render()), x, y))
+            folded = exact_pow(x, y)
+            if folded is not None:
+                self.x87.append(folded)
             else:
-                self.x87.append(vexpr('pow(%s, %s)' % (x.render(), y.render()), x, y))
+                self.x87.append(vexpr('pow(%s, %s)' % (x.render(), y.render()), x, y, ast=('pow', x.ast, y.ast)))
             self.calls.append(Call(target, None, [], insn, tail))
             return
         self.calls.append(Call(target, this, args, insn, tail, indirect))
@@ -773,21 +849,58 @@ class Executor:
         else:
             text = '%s(%s)' % (label, ', '.join(rendered))
         call_val = Val('expr', text=text, calls={target},
-                       deps=set().union(*[a.deps for a in args]) if args else set())
+                       deps=set().union(*[a.deps for a in args]) if args else set(),
+                       ast=('call', target, this.ast if this.kind == 'int' else None, [a.ast for a in args], indirect))
         self.regs['eax'] = call_val
         self.regs['ecx'] = vexpr('ecx?', calls={target})
         self.regs['edx'] = vexpr('edx?', calls={target})
         self.last_call = call_val
 
 
-def signature_bytes(name):
-    """Bytes of stack arguments a `Scope::Method(T1, T2, ...)` takes (double
-    and __int64 8, everything else 4), or None when the name has no list."""
+def ftol(x):
+    """_ftol: the double truncated to 64 bits, of which the caller keeps the
+    low 32; out of range or NaN gives the x87 indefinite (low dword 0)."""
+    if x != x or not (-9223372036854775808.0 <= x < 9223372036854775808.0):
+        return 0
+    return int(x) & 0xffffffff
+
+
+def exact_pow(x, y):
+    """pow(x, y) when the CRT's _CIpow must have given exactly this value: an
+    integral base and a small non-negative integral exponent whose integer
+    power fits 53 bits. Anything else is left as an expression (the x87
+    _CIpow is not reproduced bit for bit here)."""
+    if x.kind != 'fp' or y.kind != 'fp':
+        return None
+    bx, by = x.val, y.val
+    if bx != bx or by != by or bx != int(bx) or by != int(by) or by < 0 or by > 64:
+        return None
+    n = int(bx) ** int(by)
+    if abs(n) >= 1 << 53:
+        return None
+    return vfp(float(n))
+
+
+def merge_double(lo, hi):
+    """One 8-byte x87 value from the two dwords pushed for a double argument,
+    or None when they are not the halves of one constant or of one global."""
+    if lo.kind == 'int' and hi.kind == 'int':
+        return vfp(struct.unpack('<d', struct.pack('<II', lo.val, hi.val))[0])
+    a, b = lo.ast, hi.ast
+    if a[0] == 'read' and b[0] == 'read' and a[2] == 4 and b[2] == 4 and not a[3] and not b[3] and b[1] == a[1] + 4:
+        return vread(a[1], 8, True)
+    return None
+
+
+def signature_sizes(name):
+    """Stack bytes of each argument a `Scope::Method(T1, T2, ...)` takes
+    (double and __int64 8, everything else 4), or None when the name has no
+    list or a variable one."""
     if not name or '(' not in name or not name.endswith(')'):
         return None
     inner = name[name.index('(') + 1:-1].strip()
     if inner in ('', 'void'):
-        return 0
+        return []
     depth = 0
     params = ['']
     for ch in inner:
@@ -799,14 +912,20 @@ def signature_bytes(name):
             params.append('')
         else:
             params[-1] += ch
-    total = 0
+    sizes = []
     for p in params:
         p = p.strip()
         if p == '...':
             return None
         base = re.sub(r'\b(const|volatile|unsigned|signed)\b', '', p).strip()
-        total += 8 if ('*' not in base and '&' not in base and re.search(r'\b(double|__int64|long long|int64_t|uint64_t)\b', base)) else 4
-    return total
+        sizes.append(8 if ('*' not in base and '&' not in base and re.search(r'\b(double|__int64|long long|int64_t|uint64_t)\b', base)) else 4)
+    return sizes
+
+
+def signature_bytes(name):
+    """Bytes of stack arguments a `Scope::Method(T1, T2, ...)` takes, or None."""
+    sizes = signature_sizes(name)
+    return None if sizes is None else sum(sizes)
 
 
 def decode_f80(b):
@@ -991,7 +1110,7 @@ def is_ctor_name(name):
 
 
 def guess_type(store, yrpp_type):
-    """(type, note) for a constant store."""
+    """(type, note) for a constant or computed store."""
     note = ''
     if store.x87:
         t = {8: 'double', 4: 'float', 10: 'long double'}.get(store.size)
@@ -1020,7 +1139,7 @@ def cxx_literal(t, v):
             if x != x:
                 return 'std::numeric_limits<%s>::quiet_NaN()' % t, 'nan'
             return ('-' if x < 0 else '') + 'std::numeric_limits<%s>::infinity()' % t, repr(x)
-        lit = float(x).hex()
+        lit = re.sub(r'\.?0+p', 'p', float(x).hex())      # 0x1.8000000000000p+1 -> 0x1.8p+1, exact
         if t == 'float':
             lit += 'f'
         elif t == 'long double':
@@ -1101,10 +1220,12 @@ def pointer_kind(ctx, value):
 
 
 def classify(ctx, init, insns, ps):
-    """-> (kind, [Row], info dict) for one initializer."""
+    """-> (kind, [Row], info dict) for one initializer. The info carries what
+    the resolution pass and the C++ output need: the stores and calls, the
+    atexit destructor, and for a constructed global the constructor details."""
     img, names, functions, yrpp = ctx['img'], ctx['names'], ctx['functions'], ctx['yrpp']
-    ex = Executor(img, names)
-    info = {'stores': [], 'calls': [], 'dtor': None}
+    ex = Executor(img, ctx['callee_names'])
+    info = {'stores': [], 'calls': [], 'dtor': None, 'followed': False, 'ctor': None, 'plain_calls': []}
     try:
         ex.run(insns)
     except Unsupported as e:
@@ -1114,7 +1235,7 @@ def classify(ctx, init, insns, ps):
             note += '; pseudocode: ' + first
         return 'other', [Row(init, 'other', '', '', '', '', note)], info
     stores, calls = ex.stores, ex.calls
-    info['stores'], info['calls'] = stores, calls
+    info['stores'], info['calls'], info['followed'] = stores, calls, True
     if not stores and not calls:
         return 'empty', [Row(init, 'empty', '', '', '', '', 'ret only')], info
 
@@ -1128,6 +1249,7 @@ def classify(ctx, init, insns, ps):
             continue
         plain_calls.append(c)
     info['dtor'] = dtor
+    info['plain_calls'] = plain_calls
     dtor_note = ''
     if dtor is not None:
         dtor_note = 'atexit destructor 0x%x' % dtor
@@ -1146,6 +1268,7 @@ def classify(ctx, init, insns, ps):
         if mine != theirs:
             xcheck = 'pseudocode stores %s' % ' '.join(
                 '0x%x' % a for a in sorted(theirs)) if theirs else 'pseudocode shows no store'
+    info['xcheck'] = xcheck
 
     def pointer_of(s):
         if s.val.kind == 'int' and s.size == 4 and not s.x87:
@@ -1180,11 +1303,16 @@ def classify(ctx, init, insns, ps):
         at_base = [s for s in vtable_stores if s.addr == base]
         if at_base:
             cls = pointers[id(at_base[-1])][1]        # the last vtable stored at +0 is the most derived
+        rtti_cls = cls
+        ctor = {'base': base, 'target': None, 'name': None, 'named': None, 'args': [], 'this_off': 0,
+                'calls': len(real_calls), 'stores': stores, 'vtables': [(s.addr - base, pointers[id(s)][1]) for s in vtable_stores],
+                'value_calls': bool(value_calls), 'dtor': dtor, 'rtti': rtti_cls, 'yrpp': yrpp.get(base)}
         if first_ctor:
             c, name, kind = first_ctor
             if not cls and kind:
                 cls = short_name(name).rsplit('::', 1)[0]
             value = '0x%x %s(%s)' % (c.target, short_name(name), ', '.join(ex.render_args(c.args)))
+            ctor.update(target=c.target, name=name, named=kind, args=c.args, this_off=c.this.val - base)
             if c.this.val != base:
                 notes.append('constructor on +0x%x' % (c.this.val - base))
             if kind is None:
@@ -1223,42 +1351,12 @@ def classify(ctx, init, insns, ps):
             notes.append(dtor_note)
         if xcheck:
             notes.append(xcheck)
+        info['ctor'] = ctor
         return 'constructor', [Row(init, 'constructor', '0x%x' % base, cls, value, '', '; '.join(notes))], info
 
     # (a) constants
     if not plain_calls and stores and all(s.val.is_const() for s in stores) and not other_pointers and not vtable_stores and dtor is None:
-        rows = []
-        base = min(s.addr for s in stores)
-        for s in sorted(stores, key=lambda s: (s.addr, s.insn.addr)):
-            t, tnote = guess_type(s, yrpp.get(s.addr))
-            lit, readable = cxx_literal(t, s.val)
-            notes = []
-            if tnote:
-                notes.append(tnote)
-            if s.x87:
-                if t == 'float':
-                    bits = struct.pack('<f', struct.unpack('<f', struct.pack('<f', s.val.val))[0])
-                else:
-                    bits = struct.pack('<d', float(s.val.val))
-                notes.append('bits 0x' + bits[::-1].hex())
-                if ps and s.addr in ps[2]:
-                    g = ps[2][s.addr]
-                    if t == 'double' and g != struct.unpack('<Q', bits)[0]:
-                        notes.append('Ghidra folded 0x%016x' % g)
-                expr = x87_expression(s, insns, img)
-                if expr:
-                    notes.append(expr)
-            elif s.size == 4 and looks_like_float(s.val.val):
-                notes.append('bits read as float: %r' % struct.unpack('<f', struct.pack('<I', s.val.val))[0])
-            if len(stores) > 1:
-                notes.append('one of %d stores, +0x%x of 0x%x' % (len(stores), s.addr - base, base))
-            if xcheck:
-                notes.append(xcheck)
-            sec = where(img, s.addr)
-            if sec != '.bss':
-                notes.append('global in %s' % sec)
-            rows.append(Row(init, 'constant', '0x%x' % s.addr, t, readable, lit, '; '.join(notes)))
-        return 'constant', rows, info
+        return 'constant', constant_rows(ctx, init, stores, insns, ps, [xcheck] if xcheck else []), info
 
     # (c) everything else, one row per store (or one row for the initializer)
     rows = []
@@ -1317,6 +1415,42 @@ def classify(ctx, init, insns, ps):
     return 'other', rows, info
 
 
+def constant_rows(ctx, init, stores, insns, ps, extra_notes):
+    """One constant row per store (all of them constants)."""
+    img, yrpp = ctx['img'], ctx['yrpp']
+    rows = []
+    base = min(s.addr for s in stores)
+    for s in sorted(stores, key=lambda s: (s.addr, s.insn.addr)):
+        t, tnote = guess_type(s, yrpp.get(s.addr))
+        lit, readable = cxx_literal(t, s.val)
+        notes = []
+        if tnote:
+            notes.append(tnote)
+        if s.x87:
+            if t == 'float':
+                bits = struct.pack('<f', struct.unpack('<f', struct.pack('<f', s.val.val))[0])
+            else:
+                bits = struct.pack('<d', float(s.val.val))
+            notes.append('bits 0x' + bits[::-1].hex())
+            if ps and s.addr in ps[2]:
+                g = ps[2][s.addr]
+                if t == 'double' and g != struct.unpack('<Q', bits)[0]:
+                    notes.append('Ghidra folded 0x%016x' % g)
+            expr = x87_expression(s, insns, img)
+            if expr:
+                notes.append(expr)
+        elif s.size == 4 and looks_like_float(s.val.val):
+            notes.append('bits read as float: %r' % struct.unpack('<f', struct.pack('<I', s.val.val))[0])
+        if len(stores) > 1:
+            notes.append('one of %d stores, +0x%x of 0x%x' % (len(stores), s.addr - base, base))
+        notes.extend(extra_notes)
+        sec = where(img, s.addr)
+        if sec != '.bss':
+            notes.append('global in %s' % sec)
+        rows.append(Row(init, 'constant', '0x%x' % s.addr, t, readable, lit, '; '.join(notes)))
+    return rows
+
+
 def looks_like_float(n):
     """Would these 4 bytes make a plausible float (magnitude 1e-3 .. 1e6, short repr)?"""
     e = (n >> 23) & 0xff
@@ -1357,6 +1491,587 @@ def x87_expression(store, insns, img):
     return ''
 
 
+# ------------------------------------------------------------- the sources
+
+MARK = re.compile(r'//\s*gamemd\s+(0x[0-9a-fA-F]{6,8})\b')
+ADDRESS = re.compile(r'\b0[xX]0*([0-9a-fA-F]{6})\b')
+GENERATED = ('initialvalues.h', 'initialvalues.cpp')
+
+
+def scan_sources(src_dir):
+    """What the C++ under src/ already has (its own generated files left out):
+    markers    {address of a converted function}
+    mentions   {address: [relative header/source paths that mention it]}
+               (declarations carry their global's address in a comment)
+    classes    {qualified class name: (header path under src/, class|struct|union|enum)}
+               (tools/decls.py)"""
+    import decls
+    markers = set()
+    mentions = defaultdict(set)
+    classes = {}
+    root = os.path.dirname(src_dir)
+    for dirpath, _, files in sorted(os.walk(src_dir)):
+        for name in sorted(files):
+            if not name.endswith(('.h', '.hpp', '.cpp', '.cc')) or name in GENERATED:
+                continue
+            path = os.path.join(dirpath, name)
+            with open(path, errors='replace') as f:
+                text = f.read()
+            rel = os.path.relpath(path, root)
+            for m in MARK.finditer(text):
+                markers.add(int(m.group(1), 16))
+            for m in ADDRESS.finditer(text):
+                mentions[int(m.group(1), 16)].add(rel)
+            if name.endswith(('.h', '.hpp')):
+                for qualified, kind in decls.definitions(text):
+                    classes.setdefault(qualified, (rel[len('src/'):] if rel.startswith('src/') else rel, kind))
+    return {'markers': markers, 'mentions': {a: sorted(v) for a, v in mentions.items()}, 'classes': classes}
+
+
+# Game functions a computed initial value may call, with the C++ that stands
+# for them: address -> (name, header, argument kinds). Each must be converted
+# (its marker found under src/) for an initializer calling it to be generated.
+CALLABLE = {
+    0x4cac40: ('Math::sqrt', 'runtime/math.h', ('fp',)),
+    0x4cacb0: ('Math::sin', 'runtime/math.h', ('fp',)),
+    0x4cad00: ('Math::cos', 'runtime/math.h', ('fp',)),
+    0x4cad50: ('Math::tan', 'runtime/math.h', ('fp',)),
+    0x4cad80: ('Math::asin', 'runtime/math.h', ('fp',)),
+    0x4cadb0: ('Math::acos', 'runtime/math.h', ('fp',)),
+    0x4cade0: ('Math::atan', 'runtime/math.h', ('fp',)),
+    0x4cae30: ('Math::atan2', 'runtime/math.h', ('fp', 'fp')),
+}
+FTOL_CXX = ('FPU::Ftol', 'runtime/fpu.h')
+# Beyond this distance below a read .data address a constructed object's
+# fields are not assumed to reach (the objects' sizes are unknown).
+OBJECT_REACH = 0x10000
+SCALAR_ELEMENTS = {'int', 'unsigned', 'unsigned int', 'long', 'unsigned long', 'short', 'unsigned short',
+                   'char', 'unsigned char', 'signed char', 'bool', 'float', 'double', 'wchar_t', 'void'}
+
+
+class Unresolved(Exception):
+    pass
+
+
+class Resolver:
+    """Follows the globals' values through the table in order: a read of a
+    global is the value the last earlier initializer stored there (a
+    constant: folded; a computed value: a reference to its C++ definition),
+    the file's bytes for a .data global nothing stored yet, and unresolved
+    for a .bss global nothing stored (zero at that point, but a field of
+    some constructed object as likely as not) or one an unconverted
+    initializer wrote."""
+
+    def __init__(self, ctx, sources):
+        self.ctx = ctx
+        self.img = ctx['img']
+        self.sources = sources
+        self.memory = {}          # addr -> (size, fp, state, Val | None, init)
+        self.objects = []         # (base, init) of constructed objects in .data
+        self.defined = {}         # addr -> init that defines it in the C++
+        self.headers = set()      # C++ headers the computed definitions need
+        self.pow_note = False
+
+    def record(self, stores, state, init, val_of=lambda s: s.val):
+        for s in stores:
+            self.memory[s.addr] = (s.size, s.x87, state, val_of(s) if state == 'const' else None, init)
+
+    def record_addrs(self, addrs, init):
+        for a in addrs:
+            self.memory[a] = (4, False, 'unknown', None, init)
+
+    def record_object(self, base, init):
+        if where(self.img, base) == '.data':
+            self.objects.append((base, init))
+
+    def file_backed(self, addr):
+        s = self.img.section_of(addr)
+        return s is not None and s['name'] in ('.data', '.rdata') and addr < s['init_end']
+
+    def compose(self, addr, size):
+        """An integer read wider than the constant stores that cover it (a
+        dword over two words), put together little-endian; None otherwise."""
+        value = 0
+        at = addr
+        while at < addr + size:
+            m = self.memory.get(at)
+            if m is None or m[2] != 'const' or m[1] or m[3].kind != 'int' or at + m[0] > addr + size:
+                return None
+            value |= (m[3].val & ((1 << (8 * m[0])) - 1)) << (8 * (at - addr))
+            at += m[0]
+        return vint(value)
+
+    def resolve(self, ast):
+        """-> (node, Val or None): the node with reads replaced by what they
+        read, and the value when the whole thing is a constant."""
+        k = ast[0]
+        if k == 'int':
+            return ast, vint(ast[1])
+        if k == 'fp':
+            return ast, vfp(ast[1])
+        if k == 'read':
+            addr, size, fp = ast[1], ast[2], ast[3]
+            m = self.memory.get(addr)
+            if m is None:
+                for base, init in self.objects:
+                    if base <= addr < base + OBJECT_REACH:
+                        raise Unresolved('reads 0x%x, possibly a field of the object constructed at 0x%x by 0x%x' % (addr, base, init))
+                if self.file_backed(addr):
+                    v = Executor(self.img, {}).read_const(addr, size, fp)
+                    return ('data', addr, v, fp), v
+                raise Unresolved('reads 0x%x, which no earlier initializer stores' % addr)
+            msize, mfp, state, val, init = m
+            if msize != size or mfp != fp:
+                composed = self.compose(addr, size) if not fp else None
+                if composed is not None:
+                    return ('data', addr, composed, False), composed
+                raise Unresolved('reads 0x%x as a %d-byte %s but it was stored as a %d-byte %s' % (
+                    addr, size, 'x87 value' if fp else 'integer', msize, 'x87 value' if mfp else 'integer'))
+            if state == 'const':
+                return ('global', addr, val, fp), val
+            if state == 'dyn':
+                return ('global', addr, None, fp), None
+            raise Unresolved('reads 0x%x, stored by the unconverted initializer 0x%x' % (addr, init))
+        if k in ('bin', 'fbin'):
+            op = ast[1]
+            a, va = self.resolve(ast[2])
+            b, vb = self.resolve(ast[3])
+            if va is not None and vb is not None:
+                v = (binop if k == 'bin' else fbinop)(op, va, vb)
+                if v.is_const():
+                    return (k, op, a, b), v
+            return (k, op, a, b), None
+        if k == 'i2f':
+            a, va = self.resolve(ast[1])
+            if va is not None:
+                return ('i2f', a), to_fp(va)
+            return ('i2f', a), None
+        if k == 'neg':
+            a, va = self.resolve(ast[1])
+            return ('neg', a), (vfp(-va.val) if va is not None and va.kind == 'fp' else None)
+        if k == 'fabs':
+            a, va = self.resolve(ast[1])
+            return ('fabs', a), (vfp(abs(va.val)) if va is not None and va.kind == 'fp' else None)
+        if k == 'ftol':
+            a, va = self.resolve(ast[1])
+            if va is not None and va.kind == 'fp':
+                return ('ftol', a), vint(ftol(va.val))
+            self.headers.add(FTOL_CXX[1])
+            return ('ftol', a), None
+        if k == 'f2i':
+            raise Unresolved('fistp of a computed value (rounds in the current mode; not modelled)')
+        if k == 'pow':
+            x, vx = self.resolve(ast[1])
+            y, vy = self.resolve(ast[2])
+            if vx is not None and vy is not None:
+                v = exact_pow(vx, vy)
+                if v is not None:
+                    return ('fp', v.val), v
+            raise Unresolved('_CIpow of operands whose exact result is not certain')
+        if k == 'call':
+            target, this, args, indirect = ast[1], ast[2], ast[3], ast[4]
+            if indirect:
+                raise Unresolved('calls the import at 0x%x' % target)
+            if target not in CALLABLE:
+                raise Unresolved('calls 0x%x %s' % (target, function_label(self.ctx, target)))
+            name, header, kinds = CALLABLE[target]
+            if target not in self.sources['markers']:
+                raise Unresolved('calls %s (0x%x), not converted yet' % (name, target))
+            if this is not None:
+                raise Unresolved('calls %s with a this pointer' % name)
+            if len(args) != len(kinds):
+                raise Unresolved('calls %s with %d arguments instead of %d' % (name, len(args), len(kinds)))
+            out = []
+            for arg, kind in zip(args, kinds):
+                node, _ = self.resolve(arg)
+                if kind == 'fp' and not is_fp_node(node):
+                    raise Unresolved('calls %s with an integer argument' % name)
+                out.append(node)
+            self.headers.add(header)
+            return ('call', name, out), None
+        if k == 'stack':
+            raise Unresolved('stores a stack address')
+        raise Unresolved('depends on %s' % (ast[1] if len(ast) > 1 else k))
+
+
+def is_fp_node(node):
+    k = node[0]
+    if k in ('fp', 'fbin', 'i2f', 'neg', 'fabs', 'call'):
+        return True
+    if k in ('global', 'data'):
+        return node[3]
+    return False
+
+
+def describe(node):
+    """The resolved expression as text, with the values read from globals."""
+    k = node[0]
+    if k == 'int':
+        return vint(node[1]).render()
+    if k == 'fp':
+        return repr(node[1])
+    if k == 'global':
+        return '[0x%x]' % node[1] + ('=%s' % node[2].render() if node[2] is not None else '')
+    if k == 'data':
+        return '[0x%x]=%s' % (node[1], node[2].render())
+    if k in ('bin', 'fbin'):
+        return '(%s %s %s)' % (describe(node[2]), node[1], describe(node[3]))
+    if k == 'i2f':
+        return '(double)%s' % describe(node[1])
+    if k == 'neg':
+        return '-%s' % describe(node[1])
+    if k == 'fabs':
+        return 'fabs(%s)' % describe(node[1])
+    if k == 'ftol':
+        return 'ftol(%s)' % describe(node[1])
+    if k == 'call':
+        return '%s(%s)' % (node[1], ', '.join(describe(a) for a in node[2]))
+    return '?'
+
+
+def strip_parens(text):
+    if text.startswith('(') and text.endswith(')'):
+        depth = 0
+        for i, ch in enumerate(text):
+            if ch == '(':
+                depth += 1
+            elif ch == ')':
+                depth -= 1
+                if depth == 0 and i != len(text) - 1:
+                    return text
+        return text[1:-1]
+    return text
+
+
+def cxx(node, idents):
+    """The resolved expression as C++: x87 constants as hex-float literals
+    (exact), globals by their identifiers, the game's math by its converted
+    functions, _ftol by FPU::Ftol."""
+    k = node[0]
+    if k == 'int':
+        return cxx_literal('int', vint(node[1]))[0]
+    if k == 'fp':
+        return cxx_literal('double', vfp(node[1]))[0]
+    if k == 'global':
+        return idents[node[1]][0]
+    if k == 'data':
+        v = node[2]
+        return cxx_literal('double' if v.kind == 'fp' else 'int', v)[0]
+    if k == 'bin':
+        op, a, b = node[1], cxx(node[2], idents), cxx(node[3], idents)
+        if op == '>>':
+            return 'static_cast<int>(static_cast<unsigned>(%s) >> %s)' % (strip_parens(a), b)
+        if op == '>>a':
+            op = '>>'
+        return '(%s %s %s)' % (a, op, b)
+    if k == 'fbin':
+        return '(%s %s %s)' % (cxx(node[2], idents), node[1], cxx(node[3], idents))
+    if k == 'i2f':
+        return 'static_cast<double>(%s)' % strip_parens(cxx(node[1], idents))
+    if k == 'neg':
+        return '(-%s)' % cxx(node[1], idents)
+    if k == 'fabs':
+        return 'std::fabs(%s)' % strip_parens(cxx(node[1], idents))
+    if k == 'ftol':
+        return '%s(%s)' % (FTOL_CXX[0], strip_parens(cxx(node[1], idents)))
+    if k == 'call':
+        return '%s(%s)' % (node[1], ', '.join(strip_parens(cxx(a, idents)) for a in node[2]))
+    raise ValueError(node)
+
+
+def node_globals(node, out):
+    if node[0] == 'global':
+        out.add(node[1])
+    elif node[0] in ('bin', 'fbin'):
+        node_globals(node[2], out)
+        node_globals(node[3], out)
+    elif node[0] in ('i2f', 'neg', 'fabs', 'ftol'):
+        node_globals(node[1], out)
+    elif node[0] == 'call':
+        for a in node[2]:
+            node_globals(a, out)
+    return out
+
+
+def resolve_others(ctx, targets, insns_of, pseudo_of, infos, rows_of, sources):
+    """The pass over the 'other' initializers: the ones whose every store is,
+    after following the globals they read, a constant become 'constant'
+    rows; the ones that need the game's converted math at startup become
+    'computed' rows (a dynamic initializer each); the rest keep their notes
+    plus the reason. Returns the resolver (its headers and definitions)."""
+    res = Resolver(ctx, sources)
+    yrpp = ctx['yrpp']
+    for a in targets:
+        info = infos[a]
+        kind = info['kind']
+        if kind == 'constant':
+            res.record(info['stores'], 'const', a)
+            for s in info['stores']:
+                res.defined.setdefault(s.addr, a)
+            continue
+        if kind == 'constructor':
+            res.record(info['stores'], 'unknown', a)
+            res.record_object(info['ctor']['base'], a)
+            continue
+        if kind != 'other':
+            continue
+        ps = pseudo_of(a)
+        if not info['followed']:
+            if ps:
+                res.record_addrs(ps[1], a)
+            continue
+        stores = info['stores']
+        reason = None
+        if not stores:
+            reason = 'no store'
+        elif info['dtor'] is not None:
+            reason = 'registers a destructor (an object, not a value)'
+        else:
+            for c in info['plain_calls']:
+                if c.indirect or c.target not in CALLABLE and c.target not in (FTOL, CIPOW):
+                    reason = 'calls 0x%x %s' % (c.target, function_label(ctx, c.target))
+                    break
+        resolved = []
+        if reason is None:
+            stores = coalesce_double_copies(stores, res)
+            try:
+                for s in sorted(stores, key=lambda s: (s.insn.addr, s.addr)):
+                    if s.addr in res.defined:
+                        raise Unresolved('0x%x is already defined by initializer 0x%x' % (s.addr, res.defined[s.addr]))
+                    node, val = res.resolve(s.val.ast)
+                    resolved.append((s, node, val))
+            except Unresolved as e:
+                reason = str(e)
+        if reason is not None:
+            res.record(stores, 'unknown', a)
+            info['reason'] = reason
+            for r in rows_of[a]:
+                r.notes = ('; '.join([r.notes, 'not generated: ' + reason]) if r.notes else 'not generated: ' + reason)
+            continue
+        if all(val is not None for _, _, val in resolved):
+            folded = [Store(s.addr, s.size, val, s.insn, s.x87) for s, _, val in resolved]
+            origin = {s.addr: 'from ' + describe(node) for s, node, _ in resolved}
+            new_rows = constant_rows(ctx, a, folded, insns_of(a), ps, [])
+            for r in new_rows:
+                r.notes = '; '.join(filter(None, [r.notes, origin[int(r.glob, 16)]]))
+            rows_of[a] = new_rows
+            info['kind'] = 'constant'
+            info['folded'] = True
+            info['stores'] = folded
+            res.record(folded, 'const', a)
+            for s in folded:
+                res.defined.setdefault(s.addr, a)
+            continue
+        new_rows = []
+        for s, node, val in sorted(resolved, key=lambda t: (t[0].addr, t[0].insn.addr)):
+            t, tnote = guess_type(s, yrpp.get(s.addr))
+            notes = []
+            if tnote:
+                notes.append(tnote)
+            reads = sorted(node_globals(node, set()))
+            if reads:
+                notes.append('reads ' + ' '.join('0x%x' % d for d in reads))
+            calls = sorted({c.target for c in info['plain_calls']})
+            if calls:
+                notes.append('calls ' + ', '.join('0x%x %s' % (c, function_label(ctx, c)) for c in calls))
+            if info.get('xcheck'):
+                notes.append(info['xcheck'])
+            new_rows.append(Row(a, 'computed', '0x%x' % s.addr, t, describe(node), '', '; '.join(notes)))
+        info['computed'] = [(s, node) for s, node, _ in resolved]
+        info['kind'] = 'computed'
+        rows_of[a] = new_rows
+        res.record(stores, 'dyn', a)
+        for s in stores:
+            res.defined.setdefault(s.addr, a)
+    return res
+
+
+def coalesce_double_copies(stores, resolver):
+    """Two dword stores that copy the halves of one double global into two
+    adjacent dwords (`mov eax,[g]; mov ecx,[g+4]; mov [d],eax; mov [d+4],ecx`:
+    how MSVC copies a double without the x87) become one 8-byte store."""
+    by_addr = {s.addr: s for s in stores}
+    out = []
+    skip = set()
+    for s in sorted(stores, key=lambda s: s.addr):
+        if id(s) in skip:
+            continue
+        hi = by_addr.get(s.addr + 4)
+        a = s.val.ast
+        if (hi is not None and s.size == 4 and hi.size == 4 and not s.x87 and not hi.x87
+                and a[0] == 'read' and hi.val.ast[0] == 'read' and a[2] == 4 and hi.val.ast[2] == 4
+                and not a[3] and not hi.val.ast[3] and hi.val.ast[1] == a[1] + 4):
+            m = resolver.memory.get(a[1])
+            if m is not None and m[0] == 8 and m[1]:
+                out.append(Store(s.addr, 8, vread(a[1], 8, True), s.insn, True))
+                skip.add(id(hi))
+                continue
+        out.append(s)
+    return out
+
+
+def cstring_at(ctx, value, resolver):
+    """The text a constructor argument points at: a NUL-terminated printable
+    string in .rdata or in the file-backed .data that no earlier initializer
+    wrote into; None otherwise."""
+    img = ctx['img']
+    if value < IMAGE_LO or where(img, value) not in ('.rdata', '.data'):
+        return None
+    raw = img.cstring(value, 512)
+    if raw is None or not all(32 <= b < 127 for b in raw):
+        return None
+    if where(img, value) == '.data':
+        for addr in resolver.memory:
+            if value <= addr <= value + len(raw):
+                return None
+    return raw.decode('latin1')
+
+
+def c_string_literal(text):
+    out = '"'
+    for ch in text:
+        if ch == '"':
+            out += '\\"'
+        elif ch == '\\':
+            out += '\\\\'
+        elif ch == '?':
+            out += '\\?'
+        else:
+            out += ch
+    return out + '"'
+
+
+def plan_constructed(ctx, targets, infos, rows_of, sources, resolver):
+    """Decides for each constructed global whether its C++ definition can be
+    generated: the constructor must be the object's own (not a base's or a
+    member's), converted (marker under src/), on a class defined under src/
+    (its header is included), with arguments that are integers or string
+    literals; an inlined DynamicVectorClass<T> must store exactly the default
+    constructor's fields and T must be a scalar or a pointer to a class
+    defined at namespace scope under src/ (forward-declared, so that the
+    generated files depend on no game header). A global that some header or
+    source already mentions by address is not redefined. Returns
+    {init: plan} for the ones generated; every row gets a note either way."""
+    img = ctx['img']
+    classes, markers, mentions = sources['classes'], sources['markers'], sources['mentions']
+    plans = {}
+    for a in targets:
+        info = infos[a]
+        if info['kind'] != 'constructor':
+            continue
+        ctor = info['ctor']
+        base = ctor['base']
+        row = rows_of[a][0]
+        plan = None
+        reason = None
+        if base in mentions:
+            reason = 'declared in %s; not redefined (wire the constructor there)' % ', '.join(mentions[base])
+        elif ctor['target'] is not None:
+            name = ctor['name']
+            if ctor['this_off'] != 0 or ctor['stores']:
+                reason = 'the constructor builds a base or member of the object; the object\'s own constructor is inlined'
+            elif ctor['calls'] != 1 or ctor['value_calls']:
+                reason = 'more than the one constructor call'
+            elif ctor['named'] is not True:
+                reason = 'the constructor is not named (FUN_)'
+            elif ctor['target'] not in markers:
+                reason = 'constructor 0x%x %s not converted' % (ctor['target'], short_name(name))
+            else:
+                cls = short_name(name).rsplit('::', 1)[0]
+                header = classes.get(cls, (None, None))[0]
+                if header is None:
+                    reason = 'class %s not defined under src/' % cls
+                else:
+                    args = []
+                    for v in ctor['args']:
+                        if v.kind == 'int':
+                            text = cstring_at(ctx, v.val, resolver)
+                            if text is not None:
+                                args.append(c_string_literal(text))
+                            elif v.val >= IMAGE_LO and where(img, v.val) != 'outside':
+                                reason = 'argument 0x%x points into the image (%s)' % (v.val, where(img, v.val))
+                                break
+                            else:
+                                args.append(str(as_signed(v.val)))
+                        else:
+                            reason = 'argument %s is not a constant' % v.render()
+                            break
+                    if reason is None:
+                        plan = {'type': cls, 'args': args, 'headers': {header}, 'forward': None,
+                                'desc': '%s(%s)' % (short_name(name), ', '.join(args))}
+        else:
+            m = re.match(r'^DynamicVectorClass<(.+)>$', ctor['rtti'] or '')
+            if not m:
+                reason = 'inlined constructor of %s' % (ctor['rtti'] or ctor['yrpp'] or 'an unnamed class')
+            elif len(ctor['vtables']) != 1 or ctor['vtables'][0][0] != 0:
+                reason = 'vtables stored at %s' % ' '.join('+0x%x' % off for off, _ in ctor['vtables'])
+            elif 'DynamicVectorClass' not in classes:
+                reason = 'DynamicVectorClass not defined under src/'
+            else:
+                element = normalize_type(m.group(1))
+                declared = ctor['yrpp']
+                if declared and type_key(declared) != type_key('DynamicVectorClass<%s>' % element):
+                    reason = 'YRpp declares it a %s (the vtable is DynamicVectorClass<%s>\'s)' % (declared, element)
+                else:
+                    fields = {s.addr - base: (s.size, s.val.val if s.val.kind == 'int' else None) for s in ctor['stores']}
+                    fields.pop(0, None)                     # the vtable
+                    expected = {4: (4, 0), 8: (4, 0), 0xc: (1, 1), 0xd: (1, 0), 0x10: (4, 0), 0x14: (4, 10)}
+                    if fields != expected:
+                        reason = 'fields differ from the default constructor\'s: %s' % ' '.join(
+                            '+0x%x=%s' % (off, v[1]) for off, v in sorted(fields.items()))
+                    else:
+                        headers = {classes['DynamicVectorClass'][0]}
+                        forward = None
+                        core = re.sub(r'\s*\*+$', '', element)
+                        core = re.sub(r'\bconst\b', '', core).strip()
+                        words = core.split()
+                        if words and all(w in SCALAR_ELEMENTS for w in words):
+                            pass
+                        elif not element.endswith('*'):
+                            reason = 'element %s is held by value and needs its complete type (game headers are not included here)' % core
+                        elif '::' in core or '<' in core:
+                            reason = 'element class %s is nested or a template; a forward declaration cannot name it' % core
+                        elif core in classes:
+                            forward = (classes[core][1], core)
+                        else:
+                            reason = 'element class %s not defined under src/' % core
+                        if reason is None:
+                            plan = {'type': 'DynamicVectorClass<%s>' % element, 'args': [], 'headers': headers,
+                                    'forward': forward, 'desc': 'DynamicVectorClass<%s>()' % element}
+        if plan is not None:
+            plan['base'] = base
+            plans[a] = plan
+            row.notes = '; '.join(filter(None, [row.notes, 'defined in initialvalues.cpp']))
+        else:
+            info['reason'] = reason
+            row.notes = '; '.join(filter(None, [row.notes, 'not generated: ' + reason]))
+    return plans
+
+
+def normalize_type(text):
+    """`X const*` and `X const *` and `const X *` spelled one way."""
+    t = re.sub(r'\s+', ' ', text.strip())
+    t = re.sub(r'\s*\*', ' *', t)
+    t = re.sub(r'\s*<\s*', '<', t)
+    t = re.sub(r'\s*>', '>', t)
+    t = re.sub(r'^const (\w+)', r'\1 const', t)
+    t = re.sub(r'<const (\w+)', r'<\1 const', t)
+    return t.strip()
+
+
+WINDOWS_TYPES = {'ULONG': 'unsigned long', 'DWORD': 'unsigned long', 'UINT': 'unsigned int',
+                 'WORD': 'unsigned short', 'BYTE': 'unsigned char', 'BOOL': 'int', 'LONG': 'long'}
+
+
+def type_key(text):
+    """The type for comparing YRpp's declaration with the RTTI name: spacing
+    and const (YRpp leaves it out) and Windows' typedefs do not count."""
+    t = normalize_type(text)
+    t = re.sub(r'\bconst\b', '', t)
+    t = re.sub(r'\b(%s)\b' % '|'.join(WINDOWS_TYPES), lambda m: WINDOWS_TYPES[m.group(1)], t)
+    return re.sub(r'\s+', '', t)
+
+
 # ---------------------------------------------------------------- output
 
 def write_tsv(path, rows):
@@ -1366,14 +2081,18 @@ def write_tsv(path, rows):
             f.write('\t'.join(['0x%x' % r.init, r.kind, r.glob, r.type, r.value, r.name, r.notes]) + '\n')
 
 
-def pick_names(rows, names):
-    """C++ identifier per constant global: YRpp's name when exact, else g_<addr>."""
+def pick_names(rows, names, plans):
+    """C++ identifier per generated global (constant, computed, constructed):
+    YRpp's name when exact, else g_<addr>."""
     used = {}
     out = {}
+    wanted = []
     for r in rows:
-        if r.kind != 'constant':
-            continue
-        a = int(r.glob, 16)
+        if r.kind in ('constant', 'computed'):
+            wanted.append(int(r.glob, 16))
+    for a in sorted(plans):
+        wanted.append(plans[a]['base'])
+    for a in wanted:
         if a in out:
             continue
         name = names.get(a)
@@ -1392,36 +2111,49 @@ def pick_names(rows, names):
 
 HEADER_NOTE = '''\
 // Generated by tools/initializers.py from re/gamemd-spawn.exe, ledger/vtables.tsv
-// (the .CRT$XCU list at 0x812004), ledger/names.tsv and re/decomp; do not edit.
-// Regenerate with:  tools/initializers.py
+// (the .CRT$XCU list at 0x812004), ledger/names.tsv, re/decomp and the C++ under
+// src/ (which constructors and math functions are converted, which globals are
+// declared already); do not edit. Regenerate with:  tools/initializers.py
 //
 // The C runtime runs the executable's %d static initializers before WinMain;
 // each stores the initial value of one global object. The %d that store only
-// constants are converted here as the values themselves: one constant per
-// global, named from YRpp (ledger/names.tsv) when it names the address, else
-// g_<address>. The initializer's marker is on each definition line, so
-// tools/ledger.py counts it as converted; the comment before it gives the
-// global's address, the value and the executable's bytes it was read from.
-// Initializers that construct an object (initialvalues.cpp lists them) or
-// compute from other globals (ledger/initializers.tsv) are not converted here.
+// constants (after following the globals they read) are converted here as the
+// values themselves: one constant per global, named from YRpp (ledger/names.tsv)
+// when it names the address, else g_<address>. The %d that need the game's own
+// math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
+// defined in initialvalues.cpp in the executable's order, as are the %d globals
+// whose constructor is converted; both are declared below. The initializer's
+// marker is on each definition, so tools/ledger.py counts it as converted; the
+// comment before it gives the global's address, the value and where it came from.
+// ledger/initializers.tsv lists every initializer, including the ones not
+// generated, with its notes.
 '''
 
 
-def write_sources(out_dir, rows, idents, counts):
+def write_sources(out_dir, rows, idents, counts, targets, infos, plans, resolver, sources, ctx):
     os.makedirs(out_dir, exist_ok=True)
+    mentions = sources['mentions']
     consts = [r for r in rows if r.kind == 'constant']
     by_global = OrderedDict()
     for r in consts:
         by_global.setdefault(int(r.glob, 16), []).append(r)
     n_total = sum(counts.values())
-    header = [
-        '#pragma once',
-        HEADER_NOTE % (n_total, counts['constant']),
-        '#include <limits>',
-        '',
-        'namespace InitialValues {',
-        '',
-    ]
+    note = HEADER_NOTE % (n_total, counts['constant'], counts['computed'], len(plans))
+    includes = set()
+    forwards = set()
+    for p in plans.values():
+        includes |= p['headers']
+        if p.get('forward'):
+            forwards.add(p['forward'])
+    header = ['#pragma once', note, '#include <limits>']
+    for h in sorted(includes):
+        header.append('#include "%s"' % h)
+    if forwards:
+        header += ['', '// The element classes of the constructed vectors (pointers only, so a',
+                   '// declaration is enough; their headers are not pulled in here).']
+        for kind, name in sorted(forwards, key=lambda f: f[1]):
+            header.append('%s %s;' % (kind, name))
+    header += ['', 'namespace InitialValues {', '']
     for a in sorted(by_global):
         rs = by_global[a]
         r = rs[-1]                     # the last initializer to run decides
@@ -1432,30 +2164,94 @@ def write_sources(out_dir, rows, idents, counts):
         if r.type in ('double', 'float', 'long double'):
             comment += ' = %s' % r.value
         notes = [n for n in r.notes.split('; ') if n and not n.startswith('one of ')]
+        if a in mentions:
+            notes.append('also declared in ' + ', '.join(mentions[a]))
         if notes:
             comment += ': ' + '; '.join(notes)
         if len(rs) > 1:
             comment += '; also stored by ' + ' '.join('0x%x' % x.init for x in rs[:-1])
         header.append('// %s' % comment)
         header.append('inline constexpr %s %s = %s; // gamemd 0x%x' % (r.type, ident, r.name, r.init))
+
+    computed = [a for a in targets if infos[a]['kind'] == 'computed']
+    row_index = {(r.init, int(r.glob, 16)): r for r in rows if r.kind == 'computed'}
+    if computed:
+        header += ['',
+                   '// Values computed at startup by %d initializers (%d globals), defined in' % (len(computed), sum(len(infos[a]['computed']) for a in computed)),
+                   '// initialvalues.cpp in the executable\'s order. Each comment gives the',
+                   '// expression as the instructions compute it, with the values of the globals',
+                   '// it reads when they are constants.']
+        for a in computed:
+            for s, node in infos[a]['computed']:
+                row = row_index[(a, s.addr)]
+                ident, source = idents[s.addr]
+                comment = '0x%x%s = %s (0x%x)' % (s.addr, ' %s' % source if source else '', describe(node), a)
+                if s.addr in mentions:
+                    comment += '; also declared in ' + ', '.join(mentions[s.addr])
+                header.append('// %s' % comment)
+                header.append('extern %s %s;' % (row.type, ident))
+    if plans:
+        header += ['',
+                   '// Globals constructed by their class\'s (converted) constructor, %d of the %d;' % (len(plans), counts['constructor']),
+                   '// defined in initialvalues.cpp in the executable\'s order. The rest are listed',
+                   '// there as a comment table.']
+        for a in targets:
+            if a in plans:
+                p = plans[a]
+                ident, source = idents[p['base']]
+                header.append('// 0x%x%s: %s (0x%x)' % (p['base'], ' %s' % source if source else '', p['desc'], a))
+                header.append('extern %s %s;' % (p['type'], ident))
     header += ['', '} // namespace InitialValues', '']
     with open(os.path.join(out_dir, 'initialvalues.h'), 'w') as f:
         f.write('\n'.join(header))
 
-    ctors = [r for r in rows if r.kind == 'constructor']
-    cpp = [
-        HEADER_NOTE % (n_total, counts['constant']),
-        '#include "game/initialvalues.h"',
-        '',
-        '// Globals constructed by their class\'s constructor (%d initializers). When' % counts['constructor'],
-        '// the constructor is converted, declare the global with this initializer; the',
-        '// initializer function itself then needs no conversion of its own. "inline"',
-        '// means the compiler inlined the constructor: the class is read from the vtable',
-        '// pointer the initializer stores (RTTI name), the fields from its stores; field',
-        '// offsets are from the global\'s address, a suffix b/w/q marks a byte/word/qword.',
-        '//',
-        '// global      class                                     constructor (arguments) | notes',
-    ]
+    cpp = [note, '#include "game/initialvalues.h"', '']
+    for h in sorted(resolver.headers):
+        cpp.append('#include "%s"' % h)
+    if resolver.headers:
+        cpp.append('')
+    if any(needs_cmath(node) for a in computed for _, node in infos[a]['computed']):
+        cpp += ['#include <cmath>', '']
+    cpp += ['namespace InitialValues {', '',
+            '// Dynamic initializers, in the order of the executable\'s table (the C++',
+            '// initializes the objects of one translation unit in definition order, and',
+            '// destroys them in reverse, which is what the executable\'s atexit calls do).',
+            '// x87 constants are hex-float literals, so the compiler cannot change them;',
+            '// the comment gives the decimal value.']
+    for a in targets:
+        if a in plans:
+            p = plans[a]
+            ident, source = idents[p['base']]
+            cpp.append('')
+            cpp.append('// 0x%x%s: %s' % (p['base'], ' %s' % source if source else '', p['desc']))
+            cpp.append('// gamemd 0x%x' % a)
+            cpp.append('%s %s%s;' % (p['type'], ident, '(%s)' % ', '.join(p['args']) if p['args'] else ''))
+        elif infos[a]['kind'] == 'computed':
+            cpp.append('')
+            for s, node in infos[a]['computed']:
+                ident, source = idents[s.addr]
+                cpp.append('// 0x%x%s = %s' % (s.addr, ' %s' % source if source else '', describe(node)))
+            cpp.append('// gamemd 0x%x' % a)
+            for s, node in infos[a]['computed']:
+                row = row_index[(a, s.addr)]
+                ident, _ = idents[s.addr]
+                expr = strip_parens(cxx(node, idents))
+                if row.type not in ('int', 'double'):
+                    expr = 'static_cast<%s>(%s)' % (row.type, expr)
+                cpp.append('%s %s = %s;' % (row.type, ident, expr))
+    cpp += ['', '} // namespace InitialValues']
+
+    ctors = [r for r in rows if r.kind == 'constructor' and r.init not in plans]
+    cpp += ['',
+            '// Globals constructed by their class\'s constructor that are not defined above',
+            '// (%d of %d initializers): the constructor is not converted, is a base or' % (len(ctors), counts['constructor']),
+            '// member constructor (the object\'s own is inlined), takes a pointer, or the',
+            '// global is declared by its owner already (wire the constructor there). "inline"',
+            '// means the compiler inlined the constructor: the class is read from the vtable',
+            '// pointer the initializer stores (RTTI name), the fields from its stores; field',
+            '// offsets are from the global\'s address, a suffix b/w/q marks a byte/word/qword.',
+            '//',
+            '// global      class                                     constructor (arguments) | notes']
     for r in sorted(ctors, key=lambda r: (int(r.glob, 16), r.init)):
         line = '// %-11s %-41s %s | initializer 0x%x' % (r.glob, r.type or '?', r.value, r.init)
         if r.notes:
@@ -1470,17 +2266,33 @@ def write_sources(out_dir, rows, idents, counts):
             cpp.append('// gamemd 0x%x' % r.init)
     others = Counter(r.init for r in rows if r.kind == 'other')
     cpp += ['',
-            '// %d initializers compute their values from other globals or function' % len(others),
-            '// results, store pointers, or loop; ledger/initializers.tsv records each with',
-            '// the expression read from its instructions. They are converted by hand with',
-            '// the class or module that owns the global.',
+            '// %d initializers are not generated: they store the system clock or the' % len(others),
+            '// results of unconverted functions, build timer objects or arrays in loops',
+            '// (rep stos), or read globals that no earlier initializer wrote.',
+            '// ledger/initializers.tsv records each with the expression read from its',
+            '// instructions and the reason. They are converted by hand with the class or',
+            '// module that owns the global.',
             '']
     with open(os.path.join(out_dir, 'initialvalues.cpp'), 'w') as f:
         f.write('\n'.join(cpp))
 
 
-def write_md(path, rows, counts, infos, ctx, idents, oddities, exe):
+def needs_cmath(node):
+    k = node[0]
+    if k == 'fabs':
+        return True
+    if k in ('bin', 'fbin'):
+        return needs_cmath(node[2]) or needs_cmath(node[3])
+    if k in ('i2f', 'neg', 'ftol'):
+        return needs_cmath(node[1])
+    if k == 'call':
+        return any(needs_cmath(a) for a in node[2])
+    return False
+
+
+def write_md(path, rows, counts, infos, ctx, idents, oddities, exe, plans, sources):
     functions, names = ctx['functions'], ctx['names']
+    mentions = sources['mentions']
     consts = [r for r in rows if r.kind == 'constant']
     globals_valued = {int(r.glob, 16) for r in consts}
     named = sum(1 for a, (ident, src) in idents.items() if src)
@@ -1495,41 +2307,83 @@ def write_md(path, rows, counts, infos, ctx, idents, oddities, exe):
     with open(path, 'w') as f:
         w = f.write
         w('# Static initializers\n\n')
-        w('Generated by `tools/initializers.py` from `%s`; do not edit. '
+        w('Generated by `tools/initializers.py` from `%s` and the C++ under `src/`; do not edit. '
           '`ledger/initializers.tsv` has one row per initializer and global; '
-          '`src/game/initialvalues.h` holds the constants, `src/game/initialvalues.cpp` '
-          'the table of constructed globals.\n\n' % os.path.relpath(exe, ROOT))
+          '`src/game/initialvalues.h` holds the constants and declares the rest, `src/game/initialvalues.cpp` '
+          'defines the computed values and the constructed globals in the executable\'s order and lists '
+          'the constructed globals it cannot define yet.\n\n' % os.path.relpath(exe, ROOT))
         w('The `.CRT$XCU` list at 0x812004 holds %d function pointers, run in order by the '
           'C runtime before `WinMain`. Each is the dynamic initializer of one global object. '
           'The disassembly (objdump) is the evidence: the pseudocode folds `fld c1; fmul c2` '
           'into one literal and drops the `this` register of a constructor call. Values are '
           'computed in IEEE double: the CRT runs the initializers under its default control '
           'word (53-bit precision, round to nearest; `_controlfp` to chop mode comes later, '
-          'in `WinMain`).\n\n' % sum(counts.values()))
-        w('## Counts\n\n| Kind | Initializers | Rows |\n|---|---:|---:|\n')
-        for k in ('constant', 'constructor', 'other', 'empty'):
-            w('| %s | %d | %d |\n' % (k, counts[k], sum(1 for r in rows if r.kind == k)))
-        w('| **total** | **%d** | **%d** |\n\n' % (sum(counts.values()), len(rows)))
-        w('Globals that got a value: %d (%d named from YRpp, %d `g_<address>`). ' % (len(globals_valued), named, len(globals_valued) - named))
+          'in `WinMain`). A read of another global is followed through the table: the value '
+          'the last earlier initializer stored there, or the file\'s bytes for a `.data` global '
+          'nothing stored yet.\n\n' % sum(counts.values()))
+        w('## Counts\n\n| Kind | Initializers | Rows | Generated as |\n|---|---:|---:|---|\n')
+        what = {'constant': '`inline constexpr` in initialvalues.h',
+                'computed': 'dynamic initializers in initialvalues.cpp (the game\'s math at startup)',
+                'constructor': '%d defined in initialvalues.cpp, %d listed there as a comment table' % (len(plans), counts['constructor'] - len(plans)),
+                'other': 'not generated (notes in the TSV)',
+                'empty': 'a marker each (nothing to convert)'}
+        for k in ('constant', 'computed', 'constructor', 'other', 'empty'):
+            w('| %s | %d | %d | %s |\n' % (k, counts[k], sum(1 for r in rows if r.kind == k), what[k]))
+        w('| **total** | **%d** | **%d** | |\n\n' % (sum(counts.values()), len(rows)))
+        computed_globals = {int(r.glob, 16) for r in rows if r.kind == 'computed'}
+        constructed_globals = {p['base'] for p in plans.values()}
+        w('Globals that got a constant: %d (%d named from YRpp); computed at startup: %d (%d named); constructed: %d (%d named). ' % (
+            len(globals_valued), sum(1 for a in globals_valued if idents[a][1]),
+            len(computed_globals), sum(1 for a in computed_globals if idents[a][1]),
+            len(constructed_globals), sum(1 for a in constructed_globals if idents[a][1])))
         w('Constant initializers storing to more than one global: %d (the largest %d stores).\n\n' % (
             oddities['multi'], oddities['multi_max']))
         w('Types of the constants: %s.\n\n' % ', '.join('%s %d' % (t, n) for t, n in sorted(types.items(), key=lambda kv: (-kv[1], kv[0]))))
-        w('## The 20 most common constructors\n\n| Constructor | Globals |\n|---|---:|\n')
+        w('## Computed values\n\n')
+        shapes = Counter()
+        for r in rows:
+            if r.kind == 'computed':
+                shapes[re.sub(r'0x[0-9a-f]+', 'A', re.sub(r'=[-0-9.e+]+', '', r.value))] += 1
+        w('The %d computed globals by the shape of their expression (`[A]` a global read):\n\n| Expression | Globals |\n|---|---:|\n' % len(computed_globals))
+        for shape, n in shapes.most_common(20):
+            w('| `%s` | %d |\n' % (shape.replace('|', '\\|'), n))
+        w('\n## Constructed globals defined\n\n| Constructor | Globals |\n|---|---:|\n')
+        defined = Counter(re.sub(r'\(.*$', '', p['desc']) for p in plans.values())
+        for name, n in defined.most_common():
+            w('| `%s` | %d |\n' % (name, n))
+        w('\n## Constructed globals not defined, by reason\n\n| Reason | Globals |\n|---|---:|\n')
+        reasons = Counter()
+        for a, info in infos.items():
+            if info['kind'] == 'constructor' and a not in plans:
+                reasons[re.sub(r'0x[0-9a-f]+', 'A', re.sub(r'declared in .*', 'declared in src/ already', info.get('reason', '?')))] += 1
+        for reason, n in reasons.most_common():
+            w('| %s | %d |\n' % (reason.replace('|', '\\|'), n))
+        w('\n## Globals declared under src/ already\n\n')
+        collided_ctors = [(infos[a]['ctor']['base'], a) for a in infos if infos[a]['kind'] == 'constructor' and infos[a]['ctor']['base'] in mentions]
+        w('%d constructed globals are mentioned by address in a header or source under `src/` and are not redefined; '
+          'their owner wires the constructor (the TSV names the files). ' % len(collided_ctors))
+        collided_values = sorted({int(r.glob, 16) for r in rows if r.kind in ('constant', 'computed') and int(r.glob, 16) in mentions})
+        w('%d constant or computed globals are also mentioned there; their values are generated regardless '
+          '(a value, not an object) and the header notes the files:\n\n' % len(collided_values))
+        for g in collided_values:
+            kinds = sorted({r.kind for r in rows if r.kind in ('constant', 'computed') and int(r.glob, 16) == g})
+            w('- 0x%x (%s%s): %s\n' % (g, '/'.join(kinds), ' %s' % names[g] if g in names else '', ', '.join(mentions[g])))
+        w('\n## The 20 most common constructors\n\n| Constructor | Globals |\n|---|---:|\n')
         for name, n in ctor_counter.most_common(20):
             w('| `%s` | %d |\n' % (name, n))
         w('\n## Oddities\n\n')
         for line in oddities['lines']:
             w('- %s\n' % line)
-        w('\n## Other initializers by the functions they call\n\n')
-        w('The TSV holds each store\'s expression; `(no call)` initializers read other globals.\n\n')
-        w('| Calls | Initializers |\n|---|---:|\n')
+        w('\n## Other initializers by the reason they are not generated\n\n')
+        w('The TSV holds each store\'s expression and the reason.\n\n')
+        w('| Reason | Initializers |\n|---|---:|\n')
         shapes = Counter()
         for init, info in infos.items():
             if info['kind'] != 'other':
                 continue
-            calls = sorted({c.target for c in info.get('calls', []) if c.target != ATEXIT})
-            key = ', '.join(function_label(ctx, c) for c in calls) or info.get('reason', '(no call)')
-            shapes[key] += 1
+            reason = info.get('reason', '(unknown)')
+            reason = re.sub(r'0x[0-9a-f]+', 'A', re.sub(r';.*$', '', reason))
+            shapes[reason] += 1
         for key, n in shapes.most_common(60):
             w('| %s | %d |\n' % (key.replace('|', '\\|'), n))
 
@@ -1566,7 +2420,13 @@ def main(argv):
     ranges = load_ranges(targets)
     names = load_names()
     yrpp = load_yrpp_types(yrpp_path)
-    ctx = {'img': img, 'names': names, 'functions': functions, 'vtables': Vtables(img), 'yrpp': yrpp}
+    # The callee names the executor uses for signatures and labels: YRpp's,
+    # else the name a conversion gave the function (ledger/functions.tsv).
+    callee_names = {a: f[1] for a, f in functions.items() if not f[1].startswith(('FUN_', 'thunk_'))}
+    callee_names.update(names)
+    sources = scan_sources(os.path.join(ROOT, 'src'))
+    ctx = {'img': img, 'names': names, 'functions': functions, 'vtables': Vtables(img), 'yrpp': yrpp,
+           'callee_names': callee_names}
 
     def fn_ranges(a):
         if a in ranges:
@@ -1577,18 +2437,24 @@ def main(argv):
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         disasm = dict(zip(targets, pool.map(lambda a: objdump(prog, exe, fn_ranges(a)), targets)))
 
-    rows = []
-    counts = Counter()
+    pseudo = {a: pseudocode(a) for a in targets}
+    rows_of = OrderedDict()
     infos = OrderedDict()
     for a in targets:
-        ps = pseudocode(a)
-        kind, rs, info = classify(ctx, a, disasm[a], ps)
+        kind, rs, info = classify(ctx, a, disasm[a], pseudo[a])
         info['kind'] = kind
         if kind == 'other' and rs and rs[0].notes.startswith('unsupported'):
             info['reason'] = rs[0].notes.split(';')[0]
-        counts[kind] += 1
-        rows.extend(rs)
+        rows_of[a] = rs
         infos[a] = info
+
+    resolver = resolve_others(ctx, targets, lambda a: disasm[a], lambda a: pseudo[a], infos, rows_of, sources)
+    plans = plan_constructed(ctx, targets, infos, rows_of, sources, resolver)
+    rows = []
+    counts = Counter()
+    for a in targets:
+        counts[infos[a]['kind']] += 1
+        rows.extend(rows_of[a])
 
     # Oddities
     odd = {'lines': []}
@@ -1613,8 +2479,11 @@ def main(argv):
                 same[a] += 1
     if same:
         odd['lines'].append('%d constant initializers store twice to the same address (the later store wins; both rows are in the TSV).' % len(same))
+    folded = [a for a, info in infos.items() if info.get('folded')]
+    odd['lines'].append('%d initializers that read other globals fold to constants once those globals\' values are followed through the table (%s; noted `from ...` in the TSV).' % (
+        len(folded), ' '.join('0x%x' % a for a in folded)))
     non_const = [r for r in rows if r.kind == 'other' and r.glob and r.value and not r.notes.startswith('unsupported')]
-    odd['lines'].append('%d stores in %d initializers are not constants (computed from other globals or calls, or pointers); their expressions are in the TSV.' % (
+    odd['lines'].append('%d stores in %d initializers are neither constants nor computable from the converted math (the clock, unconverted functions, timer objects, fields of constructed objects); their expressions are in the TSV.' % (
         len(non_const), len({r.init for r in non_const})))
     unsupported = Counter(r.notes.split(';')[0] for r in rows if r.kind == 'other' and r.notes.startswith('unsupported'))
     if unsupported:
@@ -1622,7 +2491,7 @@ def main(argv):
             sum(unsupported.values()), '; '.join('%s (%d)' % (k, n) for k, n in unsupported.most_common(8))))
     dtors = [info['dtor'] for info in infos.values() if info.get('dtor') is not None]
     missing_dtors = sorted({d for d in dtors if d not in functions})
-    odd['lines'].append('%d initializers register a destructor with atexit; %d distinct destructor stubs, %d of them are no function in the ledger (Ghidra made labels of them; a seeded pass can add them).' % (
+    odd['lines'].append('%d initializers register a destructor with atexit; %d distinct destructor stubs, %d of them are no function in the ledger (Ghidra made labels of them; a seeded pass can add them). A constructed global defined in C++ gets its destructor run at exit by the language.' % (
         len(dtors), len(set(dtors)), len(missing_dtors)))
     one_slot = sum(1 for r in rows if r.kind == 'constructor' and '1-slot vtable' in r.type + r.notes)
     if one_slot:
@@ -1639,14 +2508,27 @@ def main(argv):
     yr_decl = sum(1 for r in rows if r.kind == 'constant' and 'YRpp declares' in r.notes)
     odd['lines'].append('%d constants typed from YRpp\'s declaration; %d where YRpp declares a non-scalar or different-size type (kept the store width, noted).' % (yr_types, yr_decl))
     odd['lines'].append('%d initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).' % counts['empty'])
+    odd['lines'].append('The computed values call %s; %d of them reach a global declared under src/ already (the header notes it).' % (
+        ', '.join(sorted({c for a in infos if infos[a]['kind'] == 'computed' for c in {CALLABLE[x.target][0] if x.target in CALLABLE else FTOL_CXX[0] for x in infos[a]['plain_calls']}})) or 'nothing',
+        sum(1 for r in rows if r.kind == 'computed' and int(r.glob, 16) in sources['mentions'])))
 
-    idents = pick_names(rows, names)
+    idents = pick_names(rows, names, plans)
+    # The TSV's name column: the C++ a computed or constructed global is
+    # defined with (constants have their literal there already).
+    for a in targets:
+        if infos[a]['kind'] == 'computed':
+            exprs = {s.addr: strip_parens(cxx(node, idents)) for s, node in infos[a]['computed']}
+            for r in rows_of[a]:
+                r.name = '%s = %s' % (idents[int(r.glob, 16)][0], exprs[int(r.glob, 16)])
+        elif a in plans:
+            p = plans[a]
+            rows_of[a][0].name = '%s %s%s' % (p['type'], idents[p['base']][0], '(%s)' % ', '.join(p['args']) if p['args'] else '')
     os.makedirs(LEDGER, exist_ok=True)
     write_tsv(os.path.join(LEDGER, 'initializers.tsv'), rows)
-    write_md(os.path.join(LEDGER, 'INITIALIZERS.md'), rows, counts, infos, ctx, idents, odd, exe)
-    write_sources(out_dir, rows, idents, counts)
-    print('%d initializers: %s; %d globals valued (%d named) -> %s, %s, %s' % (
-        len(targets), dict(counts), len(idents), sum(1 for v in idents.values() if v[1]),
+    write_md(os.path.join(LEDGER, 'INITIALIZERS.md'), rows, counts, infos, ctx, idents, odd, exe, plans, sources)
+    write_sources(out_dir, rows, idents, counts, targets, infos, plans, resolver, sources, ctx)
+    print('%d initializers: %s; %d constructed globals defined; %d globals named -> %s, %s, %s' % (
+        len(targets), dict(counts), len(plans), sum(1 for v in idents.values() if v[1]),
         os.path.relpath(os.path.join(LEDGER, 'initializers.tsv'), ROOT),
         os.path.relpath(os.path.join(LEDGER, 'INITIALIZERS.md'), ROOT),
         os.path.relpath(out_dir, ROOT)))
