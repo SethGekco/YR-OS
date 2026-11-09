@@ -72,8 +72,9 @@ bool TriggerTypeClass::HasLocalSetOrClearedEvent(int variable) const
 	return HasEventOfKinds(FirstEvent, TEventClass::LocalSet, TEventClass::LocalCleared, variable);
 }
 
-TriggerTypeClass ** TriggerTypeClass::ArrayItems = nullptr;
-int TriggerTypeClass::ArrayCount = 0;
+DynamicVectorClass<TriggerTypeClass *> TriggerTypeClass::Array;
+TriggerTypeClass **& TriggerTypeClass::ArrayItems = TriggerTypeClass::Array.Items;
+int & TriggerTypeClass::ArrayCount = TriggerTypeClass::Array.Count;
 
 // gamemd 0x727120 TriggerTypeClass::FindByNameOrID(char const *)
 TriggerTypeClass * TriggerTypeClass::FindByNameOrID(char const * name)
@@ -148,4 +149,29 @@ bool TriggerTypeClass::RemoveEvent(TEventClass * event)
 		}
 	}
 	return false;
+}
+
+#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
+
+// gamemd 0x726C80 TriggerTypeClass::TriggerTypeClass(char const*)
+TriggerTypeClass::TriggerTypeClass(char const * id)
+	: AbstractTypeClass(id)
+{
+	ArrayIndex = -1;
+	Difficulty[0] = true;
+	Difficulty[1] = true;
+	Difficulty[2] = true;
+	Enabled = true;
+	MustTransfer = false;
+	House = nullptr;
+	NextTrigger = nullptr;
+	FirstEvent = nullptr;
+	FirstAction = nullptr;
+	// The original stores the four vtable pointers here, then appends to
+	// the three lists with DynamicVectorClass::AddItem inlined.
+	NotifyInvalidActionOrEvent.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	ArrayIndex = Array.Count;
+	Array.AddItem(this);
 }

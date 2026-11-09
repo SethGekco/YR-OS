@@ -104,3 +104,14 @@ bool MissionControlClass::LoadFromINI(CCINIClass * ini)
 	}
 	return true;
 }
+
+// gamemd 0x5B3950 MissionControlClass::GetNameOf(Mission) (?)
+char const * MissionControlClass::GetNameOf(Mission mission)
+{
+	// The name table at 0x816CAC indexed without a bounds check; -1 gives
+	// the "<none>" string at 0x817474.
+	if (mission == Mission::None) {
+		return "<none>";
+	}
+	return Names[static_cast<int>(mission)];
+}

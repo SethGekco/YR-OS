@@ -108,3 +108,13 @@ bool TagTypeClass::HasZoneEntryByEvent() const
 	}
 	return false;
 }
+
+// gamemd 0x6E61F0 TagTypeClass::GetFlags()
+unsigned TagTypeClass::GetFlags() const
+{
+	unsigned flags = 0;
+	for (TriggerTypeClass const * trigger = FirstTrigger; trigger != nullptr; trigger = trigger->NextTrigger) {
+		flags |= trigger->GetFlags();
+	}
+	return flags;
+}

@@ -114,3 +114,35 @@ bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, 
 	}
 	return passes;
 }
+
+LayerClass LayerArray[5];
+
+// gamemd 0x4A9770 DisplayClass::Remove(ObjectClass*)
+void DisplayClass::Remove(ObjectClass * object)
+{
+	if (object == nullptr || object->LastLayer == Layer::None) {
+		return;
+	}
+	// DynamicVectorClass::RemoveItem inlined, with the search through the
+	// vector's FindItemIndex (slot 4).
+	LayerClass & layer = LayerArray[static_cast<int>(object->LastLayer)];
+	int const index = layer.FindItemIndex(object);
+	if (index != -1 && index < layer.Count) {
+		layer.RemoveItem(index);
+		object->LastLayer = Layer::None;
+	}
+	if (object->LastLayer != Layer::None) {
+		// Not found where it was expected: every layer sheds every
+		// occurrence of it.
+		for (LayerClass & each : LayerArray) {
+			for (;;) {
+				int const found = each.FindItemIndex(object);
+				if (found == -1 || found >= each.Count) {
+					break;
+				}
+				each.RemoveItem(found);
+			}
+		}
+		object->LastLayer = Layer::None;
+	}
+}

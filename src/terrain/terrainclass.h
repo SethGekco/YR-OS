@@ -13,6 +13,7 @@ class TerrainClass : public ObjectClass
 {
 public:
 	// 0x71D300: mov eax, 0x24.
+	// gamemd 0x71D300 TerrainClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Terrain; }
 
 	// Slot 34 (+0x88). 0x71D150 is vtable-only (mov eax, [ecx+0xC8]), but

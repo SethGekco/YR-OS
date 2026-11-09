@@ -46,40 +46,98 @@ enum class BuildingAnimSlot : int
 class BuildingClass : public TechnoClass
 {
 public:
-	// 0x459EC0: mov eax, 6.
+	// gamemd 0x459EC0 BuildingClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Building; }
 
-	// Slot 32 (+0x80). 0x457620 is vtable-only: a jump into the type's
-	// IsVehicle.
+	// Slot 18 (+0x48): the centre of the footprint: Location plus half a
+	// cell for every cell of the foundation beyond the first, in X by its
+	// width and in Y by its height (without the bib).
+	CoordStruct * GetCoords(CoordStruct * result) const override;
+
+	// Slot 32 (+0x80): a jump into the type's IsVehicle.
 	bool IsStrange() const override;
 
-	// Slot 34 (+0x88). 0x459EE0 is vtable-only: mov eax, [ecx+0x520].
+	// Slot 34 (+0x88).
 	ObjectTypeClass * GetType() const override;
 
-	// Slot 36 (+0x90). 0x459ED0 is vtable-only: the type's UIName.
+	// Slot 36 (+0x90): the type's UIName.
 	WideChar const * GetUIName() const override;
 
 	// Slot 37 (+0x94): some health left, a ClickRepairable type, not a
 	// deployed vehicle, and TechnoClass's test.
 	bool CanBeRepaired() const override;
 
-	// Slot 43 (+0xAC). 0x459EF0 is vtable-only: Location less half a cell
-	// in X and Y.
+	// Slot 43 (+0xAC): Location less half a cell in X and Y.
 	CoordStruct * GetRenderCoords(CoordStruct * result) const override;
 
-	// Slot 128 (+0x200). 0x454250 is vtable-only: IsReadyToCommence.
-	bool ReadyToNextMission() const override { return IsReadyToCommence; }
+	// Slot 46 (+0xB8): ObjectClass's key, 32 more for a type whose turret
+	// is a voxel, 16 less for a gate.
+	int GetYSort() const override;
+
+	// Slot 60 (+0xF0): marks the cell under `coords` as holding a building
+	// (bit 0x80 of its OccupationFlags). Slot 60 of ObjectClass's vtable is
+	// not declared in src/object/objectclass.h yet, so a plain method here
+	// (MERGE).
+	void MarkAllOccupationBits(CoordStruct const & coords);
+
+	// Slot 61 (+0xF4): clears that bit.
+	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// gamemd 0x454250 BuildingClass::ReadyToNextMission() const
+	bool ReadyToNextMission() const override { return IsReadyToCommence != false; }
+
+	// Slot 161 (+0x284): a factory for anything but infantry and vehicles,
+	// unless it repairs or clones units.
+	bool IsUnitFactory() const override;
 
 	// Slot 254 (+0x3F8). Pure: BuildingClass's body (0x4526F0, vtable-only,
 	// the occupants' weapons) is not written.
 	WeaponStruct * GetWeapon(int index) override = 0;
 
-	// Slot 258 (+0x408). 0x4581F0 is vtable-only: mov eax, [ecx+0x694].
+	// gamemd 0x4581F0 BuildingClass::GetOccupantCount() const
 	int GetOccupantCount() const override { return Occupants.Count; }
 
-	// Slot 288 (+0x480). Pure: BuildingClass's body (0x455D50) needs
-	// IsUnitFactory's type flags, not named yet.
-	void SetDestination(AbstractClass * destination, bool unknown) override = 0;
+	// Slot 288 (+0x480): unless the building is being sold, a unit
+	// factory or a construction yard also records the destination as its
+	// archive target (a rally point); TechnoClass's body does nothing.
+	void SetDestination(AbstractClass * destination, bool unknown) override;
+
+	// Slots of TechnoClass's and ObjectClass's vtables that
+	// src/techno/technoclass.h and src/object/objectclass.h do not declare
+	// yet; plain methods here (MERGE).
+	//
+	// Slot 41 (+0xA4): the position plus the type's TargetCoordOffset.
+	CoordStruct * GetTargetCoords(CoordStruct * result) const;
+	// Slot 45 (+0xB4): the position plus the type's ExitCoord, or the
+	// position itself when the type has none.
+	CoordStruct * GetExitCoords(CoordStruct * result, int unused) const;
+	// Slot 256 (+0x400): garrisoned by someone and allowed to fire.
+	bool CanOccupyFire() const;
+	// Slot 257 (+0x404): half the smaller side of the foundation.
+	int GetOccupyRangeBonus() const;
+
+	// The power this building makes: the type's Power, plus
+	// ExtraPowerBonus when flagged, plus ExtraPowerBonus per passenger of
+	// an absorber (bio reactor), plus the upgrades' Power; scaled by the
+	// health fraction when the type is Powered (HasPower); nothing while
+	// being warped out.
+	int GetPowerOutput() const;
+
+	// Whether every cell of the footprint is fogged for the player.
+	bool IsAllFogged() const;
+
+	// Lets the unit out of this tank bunker: its locomotor is switched on
+	// and sent one cell toward the south-west, its speed restored, the
+	// link cut on both sides and the radio told.
+	void UnloadBunker();
+
+	// One bit per side (0 north, 1 east, 2 south, 3 west) whose neighbour
+	// cell holds a live, placed FirestormWall building.
+	unsigned GetFWFlags() const;
+
+	// Whether the type absorbs units or infantry (YRpp lists this as
+	// TechnoClass::IsAbsorbAllowed; it reads the building type's flags).
+	bool IsAbsorbAllowed() const;
 
 	// Deletes the animation in a slot (All: every slot) and clears it.
 	void DestroyNthAnim(BuildingAnimSlot slot);
@@ -96,9 +154,13 @@ public:
 	int GetPowerDrain() const;
 
 	BuildingTypeClass * Type = nullptr;    // +0x520
+	int BState = 0;                        // +0x534  the state animation playing (YRpp BStateType)
 	AnimClass * Anims[21] = {};            // +0x55C  one per BuildingAnimSlot
 	BuildingTypeClass * Upgrades[3] = {};  // +0x5EC
+	unsigned LaserFenceFrame = 0;          // +0x618
+	unsigned FirestormWallFrame = 0;       // +0x61C
 	bool HasPower = false;                 // +0x660
+	bool HasExtraPowerBonus = false;       // +0x668
 	bool HasExtraPowerDrain = false;       // +0x669
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry
 	bool IsReadyToCommence = false;        // +0x6DD

@@ -24,6 +24,7 @@ int main()
 	EBolt bolt;
 	FakeUnit tank;
 	tank.IsAlive = true;
+	tank.InLimbo = false;    // ObjectClass() starts every object in limbo, as the executable does
 	Check("fresh", bolt.Owner == nullptr && bolt.WeaponSlot == 0 && bolt.Lifetime == 0x10000);
 
 	bolt.SetOwner(nullptr, 3);

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "object/objectclass.h"
 #include "types/objecttypeclass.h"
 
 // An animation type from artmd.ini (YRpp AnimTypeClass.h): an
@@ -9,7 +10,16 @@
 class AnimTypeClass : public ObjectTypeClass
 {
 public:
+	// gamemd 0x428E50 AnimTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AnimType; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x428E60 AnimTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	int ArrayIndex = -1;             // +0x294
+	int End = 0;                     // +0x2C0  the last frame (End=)
+	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn
 
 	// The index in AnimTypeClass::Array of the type with this ID
 	// (case-insensitive), or -1 (also for a null ID).

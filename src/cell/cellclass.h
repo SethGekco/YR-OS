@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "runtime/structures.h"
+#include "runtime/vectorclass.h"
 
 class FootClass;
 class ObjectClass;
@@ -48,6 +49,9 @@ enum class CellFlag : unsigned int
 {
 	Explored = 0x8,
 	FlagToShroud = 0x20,
+	BridgeHead = 0x100,
+	BridgeBody = 0x400,
+	Fogged = 0x400000,
 };
 
 // Bits of CellClass::AltFlags (YRpp AltCellFlags).
@@ -72,10 +76,13 @@ extern CellStruct const AdjacentCell[8];
 class CellClass : public AbstractClass
 {
 public:
-	// A cell's kind; the TargetClass constructor (0x6E6AB0) tests for it
-	// before reading MapCoords. The executable's function behind this vtable
-	// slot has no pseudocode (vtable-only virtual, docs/PLAN.md).
+	// Slot 11 (+0x2C).
+	// gamemd 0x487E60 CellClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Cell; }
+
+	// Slot 22 (+0x58): the centre of the cell, raised by the bridge height
+	// (Unsorted::BridgeHeight) when the cell is a bridge head.
+	CoordStruct * GetCenterCoords(CoordStruct * result) const override;
 
 	CellStruct MapCoords{};                     // +0x24
 	int IsoTileTypeIndex = 0;                   // +0x38
@@ -91,7 +98,8 @@ public:
 	short TubeIndex = -1;                       // +0x116
 	char Height = 0;                            // +0x11A
 	char Level = 0;                             // +0x11B
-	unsigned char SlopeIndex = 0;               // +0x11C
+	unsigned char SlopeIndex = 0;               // +0x11C  0 flat, 1..20 the ramp kind (see GetFloorHeight)
+	unsigned OccupationFlags = 0;               // +0x124  one bit per occupied sub-cell position; 0x80 is a building's
 	unsigned AltFlags = 0;                      // +0x12C AltCellFlag bits
 	int ShroudCounter = 0;                      // +0x130 gap generators covering this cell; -1 when none ever did
 	int GapsCoveringThisCell = 0;               // +0x134 the ceiling the counter is held to
@@ -148,6 +156,34 @@ public:
 
 	// Whether the given house has a sensor covering this cell (?).
 	bool IsSensedByHouse(int houseIndex) const;
+
+	// The ground height in leptons under a point of this cell (only the
+	// low byte of each coordinate, the position within the cell, counts):
+	// Level * LevelHeight, plus the ramp's rise at that point for a sloped
+	// cell (SlopeIndex 1..20), clamped to the ramp's range. Converted from
+	// the disassembly; the pseudocode shows only the slope table's lazy
+	// initialization.
+	int GetFloorHeight(Point2D const & position) const;
+
+	// The object a click or a shot at `coords` means on this cell: the
+	// first aircraft standing here, else the nearest techno to the point
+	// (on the bridge with `alt`), else the first terrain object, else
+	// null. The aircraft and terrain searches look at the ground chain
+	// whatever `alt` says, and only during a game.
+	ObjectClass * GetSomeObject(CoordStruct const & coords, bool alt) const;
+
+	// Replaces the attached tag: the old one loses an instance, `tag`
+	// gains one and this cell's position joins TaggedCells.
+	void ReplaceTag(TagClass * tag);
+
+	// Makes `jumpjet` the occupant of this cell: true when the slot was
+	// free or already its own (the jumpjet is told the cell it occupies);
+	// null frees the slot, telling the old occupant it occupies no cell.
+	bool TryAssignJumpjet(FootClass * jumpjet);
+
+	// (?) The positions of every cell with a tag attached, the
+	// DynamicVectorClass at 0x880944; named by behavior.
+	static DynamicVectorClass<CellStruct> TaggedCells;
 
 	// Gap generator bookkeeping: one more / one less generator covers the
 	// cell; Unshroud reveals it to the player. See the definitions for the

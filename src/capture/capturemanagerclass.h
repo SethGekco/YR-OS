@@ -32,6 +32,7 @@ public:
 	// The loading path (no registration; the executable inlines it).
 	CaptureManagerClass() = default;
 
+	// gamemd 0x4729B0 CaptureManagerClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::CaptureManager; }
 
 	// Whether an infinite controller holds more than its nominal maximum;

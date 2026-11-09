@@ -14,6 +14,13 @@ public:
 	// halved every draw.
 	EBolt();
 
+	// Forgets the owner, which forgets this bolt.
+	~EBolt();
+
+	// Where the bolt starts: the owner's firing position for WeaponSlot,
+	// or, without an owner, the no-position value (0, 0, 0).
+	CoordStruct * GetSourceCoords(CoordStruct * result) const;
+
 	// Takes `unit` as the owner, firing from its weapon `weaponSlot`, when
 	// it is a live vehicle on the map; anything else is ignored.
 	void SetOwner(UnitClass * unit, int weaponSlot);

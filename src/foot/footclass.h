@@ -1,9 +1,15 @@
 #pragma once
 
+#include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "techno/technoclass.h"
 
+enum class FacingType : char;
 class AbstractClass;
+class BuildingClass;
+class BuildingTypeClass;
+class LocomotionClass;
+class TeamClass;
 
 // A game object that moves: units, infantry, aircraft (YRpp FootClass.h),
 // a TechnoClass (0x520 bytes) followed by the movement state, 0x6C0 bytes
@@ -15,33 +21,135 @@ class AbstractClass;
 class FootClass : public TechnoClass
 {
 public:
-	// Slot 48 (+0xC0). 0x41C070 is vtable-only: mov al, [ecx+0x6B6].
+	// Slot 48 (+0xC0).
+	// gamemd 0x41C070 FootClass::IsStandingStill() const
 	bool IsStandingStill() const override { return FrozenStill; }
 
-	// Slots 189 and 190 (+0x2F4, +0x2F8). 0x41C150 / 0x41C160 are
-	// vtable-only: the field at +0x560.
+	// Slots 189 and 190 (+0x2F4, +0x2F8): the field at +0x560.
+	// gamemd 0x41C150 FootClass::GetLastFlightMapCoords(CellStruct *) const
 	CellStruct * GetLastFlightMapCoords(CellStruct * result) const override
 	{
 		*result = LastFlightMapCoords;
 		return result;
 	}
+	// gamemd 0x41C160 FootClass::SetLastFlightMapCoords(CellStruct)
 	void SetLastFlightMapCoords(CellStruct cell) override { LastFlightMapCoords = cell; }
 
 	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
 	// converted.
 	void SetDestination(AbstractClass * destination, bool unknown) override = 0;
 
-	// Slot 310 (+0x4D8): a gunner left. 0x4DE760 is vtable-only: ret 4.
+	// Slot 309 (+0x4D4): a gunner boarded. Nothing here.
+	// gamemd 0x4DE750 FootClass::ReceiveGunner(FootClass *)
+	virtual void ReceiveGunner(FootClass * gunner) { (void)gunner; }
+
+	// Slot 310 (+0x4D8): a gunner left. Nothing here.
+	// gamemd 0x4DE760 FootClass::RemoveGunner(FootClass *)
 	virtual void RemoveGunner(FootClass * gunner) { (void)gunner; }
 
+	// Slot 313 (+0x4E4). YRpp: CanDeployNow.
+	// gamemd 0x41C060 FootClass::CanDeployNow() const
+	virtual bool CanDeployNow() const { return false; }
+
+	// Slot 317 (+0x4F4), YRpp's name: a hunting foot forgets its target and
+	// destination (named by behavior: it ends a hunt).
+	virtual void vt_entry_4F4();
+
+	// Slot 318 (+0x4F8), YRpp's name.
+	// gamemd 0x41C080 FootClass::vt_entry_4F8() const
+	virtual bool vt_entry_4F8() const { return false; }
+
+	// Slot 319 (+0x4FC): tells the locomotor to head for `coords`; whether
+	// it is then moving.
+	virtual bool MoveTo(CoordStruct const * coords);
+
+	// Slot 320 (+0x500): tells the locomotor to stop.
+	virtual void StopMoving();
+
+	// Slots 325..328 (+0x514..+0x520). Nothing here; InfantryClass
+	// overrides them.
+	// gamemd 0x41C0F0 FootClass::GoBerzerk()
+	virtual void GoBerzerk() {}
+	// gamemd 0x41C100 FootClass::Panic()
+	virtual void Panic() {}
+	// gamemd 0x41C110 FootClass::UnPanic()
+	virtual void UnPanic() {}
+	// gamemd 0x41C120 FootClass::PlayIdleAnim(int)
+	virtual void PlayIdleAnim(int animNumber) { (void)animNumber; }
+
+	// Slot 329 (+0x524), YRpp's name.
+	// gamemd 0x4D9C00 FootClass::vt_entry_524() const
+	virtual int vt_entry_524() const { return 0; }
+
+	// Slot 331 (+0x52C). Pure: FootClass's body (0x4DEE80) is not converted.
+	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3, int * distance) const = 0;
+
+	// Slot 332 (+0x530): FindCloserDockBuilding with no distance to beat.
+	virtual BuildingClass * FindNearestDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3) const;
+
+	// Slot 333 (+0x534). FootClass's body is `ret 8`: nothing crushed. The
+	// register that carries the answer is left as it was; false here.
+	// gamemd 0x41C130 FootClass::TryCrushCell(CellStruct const &, bool)
+	virtual bool TryCrushCell(CellStruct const & cell, bool warn) { (void)cell; (void)warn; return false; }
+
 	// Slot 334 (+0x538). Pure: the pseudocode of 0x4DB1A0 drops the x87
-	// arithmetic the speed is scaled with; it waits for a conversion from
-	// the disassembly.
+	// arithmetic the speed is scaled with; the disassembly needs
+	// TechnoClass::GetDefaultSpeed (slot 227) and the house's speed
+	// multiplier (0x50C050), neither declared yet.
 	virtual int GetCurrentSpeed() const = 0;
 
-	// Slot 337 (+0x544). 0x4D3710 is vtable-only: SpeedPercentage clamped
-	// to [0, 1] (a NaN gives 0).
+	// Slot 336 (+0x540), YRpp's name: ret 4.
+	// gamemd 0x41C140 FootClass::vt_entry_540(int)
+	virtual void vt_entry_540(int unknown) { (void)unknown; }
+
+	// Slot 337 (+0x544): SpeedPercentage clamped to [0, 1] (a NaN gives 0).
 	virtual void SetSpeedPercentage(double percentage);
+
+	// Slots 338 and 339 (+0x548, +0x54C), YRpp's names: bare returns.
+	// gamemd 0x4DBA30 FootClass::vt_entry_548()
+	virtual void vt_entry_548() {}
+	// gamemd 0x4DBA40 FootClass::vt_entry_54C()
+	virtual void vt_entry_54C() {}
+
+	// Slots of ObjectClass's and TechnoClass's vtables that
+	// src/object/objectclass.h and src/techno/technoclass.h do not declare
+	// yet; plain methods here (MERGE).
+	//
+	// Slots 49 and 50 (+0xC4, +0xC8): the Disguised flag, whoever asks.
+	// gamemd 0x41C010 FootClass::IsDisguised() const
+	bool IsDisguised() const { return Disguised; }
+	// gamemd 0x41C020 FootClass::IsDisguisedAs(HouseClass *) const
+	bool IsDisguisedAs(HouseClass * target) const { (void)target; return Disguised; }
+	// Slot 107 (+0x1AC): what the locomotor says of entering `destination`
+	// (its Can_Enter_Cell), but only when `alt` is set; 0 otherwise.
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const;
+	// Slot 164 (+0x290): in a team.
+	// gamemd 0x41C050 FootClass::BelongsToATeam() const
+	bool BelongsToATeam() const { return Team != nullptr; }
+	// Slot 188 (+0x2F0): the locomotor's Z gradient, Ground (2) without one.
+	int GetZGradient() const;
+	// Slot 224 (+0x380): the paralysis timer still runs.
+	bool IsParalyzed() const;
+	// Slot 284 (+0x470).
+	// gamemd 0x41C030 FootClass::ClearDisguise()
+	void ClearDisguise() { Disguised = false; }
+	// Slot 298 (+0x4A8): no mega mission, no destination or target for it.
+	void ClearMegaMissionData();
+	// Slots 299..302 (+0x4AC..+0x4B8).
+	bool HaveMegaMission() const;
+	bool HaveAttackMoveTarget() const;
+	Mission GetMegaMission() const;
+	// The mega destination's position, else the mega target's, else
+	// (-1, -1, -1).
+	CoordStruct * GetAttackMoveCoords(CoordStruct * result) const;
+	// Slot 305 (+0x4C4).
+	bool MegaMissionIsAttackMove() const;
+	// Slot 306 (+0x4C8): resumes the mega mission: Move to the mega
+	// destination, or Attack on the mega target; with neither, clears it.
+	bool ContinueMegaMission();
+	// Slot 308 (+0x4D0): an attack-move that lost its fight target (or
+	// whose foot fell back to Guard) continues; otherwise it is cleared.
+	bool RefreshMegaMission();
 
 	// Drops the destination and the word before it (?); the locomotor is
 	// not told.
@@ -63,6 +171,17 @@ public:
 	// passenger is left, the gunner is removed (through the vtable).
 	FootClass * RemoveFirstPassenger();
 
+	// Appends `target` to the destinations to visit (itself as the target
+	// with a queue already started marks the queue as looping instead);
+	// then an idle guard that is not inside a weapons factory enters idle
+	// mode.
+	void QueueNavigationList(AbstractClass * target);
+
+	// With no destination, looks for ore within `range` cells: true when
+	// the foot already stands on the cell found; otherwise the cell (when
+	// one was found) becomes the destination and the answer is false.
+	bool MoveToTiberium(int range, bool unknown);
+
 	CellStruct LastFlightMapCoords{};       // +0x560  the cell the aircraft tracker last saw
 	CellStruct CurrentJumpjetMapCoords{};   // +0x564  the cell this jumpjet occupies
 	double SpeedPercentage = 0.0;           // +0x578
@@ -70,10 +189,19 @@ public:
 	AbstractClass * Destination = nullptr;      // +0x5A4
 	AbstractClass * LastDestination = nullptr;  // +0x5A8
 	DynamicVectorClass<AbstractClass *> NavQueue; // +0x5AC  the destinations to visit in turn
+	Mission MegaMission = Mission::None;    // +0x5C4  AttackMove or None
+	AbstractClass * MegaDestination = nullptr; // +0x5C8  the attack-move's cell
+	AbstractClass * MegaTarget = nullptr;   // +0x5CC  the attack-move's object
+	bool AttackMoveTargetHeld = false;      // +0x5D1  YRpp: HaveAttackMoveTarget (renamed for the slot of that name): fighting on the way
+	TeamClass * Team = nullptr;             // +0x5D4
+	LocomotionClass * Locomotor = nullptr;  // +0x674  YRpp: ILocomotionPtr
+	CDTimerClass ParalysisTimer;            // +0x6A0  for a squid's victim
+	bool NavQueueLoops = false;             // +0x6B1  YRpp: unknown_bool_6B1; set when the queue is told to end at the foot itself
 	bool FrozenStill = false;               // +0x6B6  frozen in place (magnetron, warping)
 };
 
-// (?) The cell value Jumpjet_OccupyCell treats as "no cell": a CellStruct
-// global at 0x8B3D88 in uninitialized storage, so (0, 0) until the function
-// at 0x4DD890 (not converted) writes it. Named by behavior.
+// (?) The cell value Jumpjet_OccupyCell treats as "no cell", and the one
+// ScanForTiberium answers when it finds nothing (MoveToTiberium): a
+// CellStruct global at 0x8B3D88 in uninitialized storage, so (0, 0) until
+// the function at 0x4DD890 (not converted) writes it. Named by behavior.
 extern CellStruct Jumpjet_NoCell;

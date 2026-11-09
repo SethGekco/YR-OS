@@ -17,6 +17,9 @@ public:
 	// terminate in the original; see the definition.
 	int RandomRanged(int min, int max);
 
+	// The game-wide generator at 0x886B88 (YRpp Randomizer::Global).
+	static Randomizer Global;
+
 	// When set, Random() yields 0 and RandomRanged() yields its minimum.
 	// Named by behavior; YRpp calls it unknown_00. Cleared by the
 	// constructor.

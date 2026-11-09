@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/timer.h"
+#include "stage/stageclass.h"
 #include "techno/passengersclass.h"
 #include "techno/radioclass.h"
 #include "techno/veterancystruct.h"
@@ -10,6 +11,7 @@ class CaptureManagerClass;
 class HouseClass;
 class PlanningTokenClass;
 class TechnoTypeClass;
+class TemporalClass;
 struct WeaponStruct;
 
 // The recoil of a turret or barrel when its weapon fires: compress, hold,
@@ -75,6 +77,15 @@ public:
 	// Slot 63 (+0xFC). 0x703850 is vtable-only: Uncloak(false).
 	void Reveal() override;
 
+	// Slot 85 (+0x154), ObjectClass's slot (objectclass.h does not declare
+	// it yet, so it is a new virtual here): puts the object under the iron
+	// curtain (or the force shield) for `duration` frames and restarts the
+	// tint. `source` is not read. YRpp declares a DamageState result the
+	// pseudocode does not show. FootClass (0x4DEAE0), InfantryClass
+	// (0x522600) and BuildingClass (0x457C90) override it with unconverted
+	// bodies.
+	virtual void IronCurtain(int duration, HouseClass * source, bool forceShield);
+
 	// Slot 88 (+0x160). 0x41BF40 is vtable-only: frames left on the iron
 	// curtain timer.
 	bool IsIronCurtained() const override;
@@ -82,8 +93,18 @@ public:
 	// Slot 117 (+0x1D4). 0x70C5B0 is vtable-only: mov al, [ecx+0x270].
 	bool IsBeingWarpedOut() const override { return BeingWarpedOut; }
 
+	// Slots 118 and 119 (+0x1D8, +0x1DC), ObjectClass's slots (new virtuals
+	// here, see IronCurtain): phasing back in after a chrono jump; warping
+	// something out with a temporal weapon that has a target.
+	virtual bool IsWarpingIn() const;
+	virtual bool IsWarpingSomethingOut() const;
+
 	// Slot 161 (+0x284). 0x41BEE0 is vtable-only: xor al, al.
 	virtual bool IsUnitFactory() const { return false; }
+
+	// Slot 171 (+0x2AC): the turret weapon exists and has a type.
+	// BuildingClass overrides it (0x458DB0, not converted).
+	virtual bool IsArmed() const;
 
 	// Slot 172 (+0x2B0), YRpp's name. Pure: the body (0x70C620, vtable-only)
 	// compares the object's cell with the tactical view through code that
@@ -94,6 +115,12 @@ public:
 	// (0x6F3330, 1,254 bytes) is not converted.
 	virtual int SelectWeapon(AbstractClass * target) const = 0;
 
+	// Slot 186 (+0x2E8): which weapon the type's NavalTargeting picks
+	// against `target` (0 primary, 1 secondary, -1 none), from whether the
+	// target is Underwater, Organic, Unnatural, its SpeedType and (for
+	// Underwater_Never) whether it is cloaked; -1 for a non-techno.
+	virtual int SelectNavalTargeting(AbstractClass * target) const;
+
 	// Slot 189 (+0x2F4). 0x459DB0 is vtable-only: copies the CellStruct at
 	// 0x89C818, storage nothing initializes, so (0, 0). FootClass keeps a
 	// real one.
@@ -101,6 +128,10 @@ public:
 
 	// Slot 190 (+0x2F8). 0x459DC0 is vtable-only: ret 4 (nothing kept).
 	virtual void SetLastFlightMapCoords(CellStruct cell) { (void)cell; }
+
+	// Slot 204 (+0x330). 0x41BF30 answers false; InfantryClass overrides it
+	// (0x5224D0, not converted).
+	virtual bool IsEngineer() const;
 
 	// Slot 206 (+0x338): the nearest ore cell within `range`. Pure: the body
 	// (0x70F8F0) has no pseudocode and is not written.
@@ -114,10 +145,18 @@ public:
 	// forces the Guard mission.
 	virtual void Guard();
 
+	// Slot 253 (+0x3F4): the weapon the turret shows: the current weapon on
+	// a multi-turret type, otherwise weapon 0. No class overrides it.
+	virtual WeaponStruct * GetTurretWeapon();
+
 	// Slot 254 (+0x3F8): weapon slot `index` of this object: the elite
 	// weapon of an elite when the type has one there, else the normal one;
 	// -1 gives null.
 	virtual WeaponStruct * GetWeapon(int index);
+
+	// Slot 256 (+0x400). 0x41BFB0 answers false; BuildingClass overrides it
+	// (0x458DD0, not converted).
+	virtual bool CanOccupyFire() const;
 
 	// Slot 258 (+0x408). 0x41BFD0 is vtable-only: xor eax, eax.
 	virtual int GetOccupantCount() const { return 0; }
@@ -138,7 +177,21 @@ public:
 	// RadarClass::RefreshCrd, not converted.
 	virtual void RadarTrackingFlash() = 0;
 
+	// Slot 308 (+0x4D0). 0x70F110 answers false; FootClass overrides it
+	// (0x4DF4B0, not converted).
+	virtual bool RefreshMegaMission();
+
 	void SetArchiveTarget(AbstractClass * target);
+
+	// Starts the reload timer when ammunition is missing: EmptyReload when
+	// the magazine is empty and the type has one, otherwise Reload plus
+	// ReloadIncrement times the square of the ammo count in PipWrap units
+	// (one unit when PipWrap is 0).
+	void StartReloading();
+
+	// (?) The type's HasMultipleTurrets; Ghidra's FUN_0070DC60, named by
+	// behavior.
+	bool HasMultipleTurrets() const;
 
 	// (?) Accessors for PlanningToken, named by behavior; YRpp names only the
 	// field. Used by the waypoint-planning code at 0x6385C0 / 0x6386E0.
@@ -148,10 +201,6 @@ public:
 	// Whether a veteran or elite ability applies: veterans have the type's
 	// VeteranAbilities, elites both lists. The ability index is not checked.
 	bool HasAbility(int ability) const;
-
-	// The weapon the turret shows: the current weapon on a multi-turret type,
-	// otherwise weapon 0.
-	WeaponStruct * GetTurretWeapon();
 
 	// Damage plus AmbientDamage of weapon `which`; with -1, of the current
 	// weapon on a multi-turret non-gattling type, otherwise the average of
@@ -215,6 +264,11 @@ public:
 	// 0xB0FE60; named by behavior after YRpp's ClearSidebarTabObject.
 	static TechnoClass * SidebarTabObjects[2];
 
+	// Items and Count of the DynamicVectorClass<TechnoClass*>
+	// TechnoClass::Array at 0x8B3DC0 (MERGE when the vector exists).
+	static TechnoClass ** ArrayItems;  // 0x8B3DC4
+	static int ArrayCount;             // 0x8B3DD0
+
 	PassengersClass Passengers;              // +0x114
 	TechnoClass * Transporter = nullptr;     // +0x11C  the transport carrying this object
 	int CurrentWeaponNumber = 0;             // +0x138
@@ -227,20 +281,30 @@ public:
 	int IronTintStage = 0;                   // +0x1A4
 	CDTimerClass AirstrikeTintTimer;         // +0x1B4
 	int AirstrikeTintStage = 0;              // +0x1C0
+	int ForceShielded = 0;                   // +0x1C4  0 or 1 (an int in the executable): under a force shield, not the iron curtain
 	bool Deactivated = false;                // +0x1C8
 	TechnoClass * DrainingMe = nullptr;      // +0x1D0
 	bool Disguised = false;                  // +0x1D8
 	int DisguiseCreationFrame = 0;           // +0x1DC
+	CDTimerClass ReloadTimer;                // +0x1FC
+	Point2D RadarPosition{};                 // +0x208
 	AbstractClass * ArchiveTarget = nullptr; // +0x218
 	HouseClass * Owner = nullptr;            // +0x21C
+	int CloakState = 0;                      // +0x220  YRpp CloakState: 0 uncloaked, 1 cloaking, 2 cloaked, 3 uncloaking
+	StageClass CloakProgress;                // +0x224
 	bool BeingWarpedOut = false;             // +0x270  being warped out by a chrono legionnaire
+	bool WarpingOut = false;                 // +0x271  phasing in after a chrono jump
+	TemporalClass * TemporalImUsing = nullptr;     // +0x274  this object's temporal weapon at work
+	TemporalClass * TemporalTargetingMe = nullptr; // +0x278  the temporal weapon warping this object
 	bool Uncrushable = false;                // +0x2A4  DeployedCrushable logic sets it
+	AbstractClass * Target = nullptr;        // +0x2B4
 	CaptureManagerClass * CaptureManager = nullptr; // +0x2BC
 	TechnoClass * MindControlledBy = nullptr;       // +0x2C0
 	bool MindControlledByAUnit = false;             // +0x2C4
 	HouseClass * MindControlledByHouse = nullptr;   // +0x2CC
 	HouseClass * OriginallyOwnedByHouse = nullptr;  // +0x2E0
 	TechnoClass * BunkerLinkedItem = nullptr;       // +0x2E4  the bunker this unit is in, or the unit in this bunker
+	int Ammo = 0;                                   // +0x2FC
 	bool IsCrashing = false;                        // +0x425
 	bool WasCrashingAlready = false;                // +0x426
 	bool IsBeingManipulated = false;                // +0x427  by a locomotor (magnetron)

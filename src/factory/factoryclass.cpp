@@ -129,3 +129,12 @@ int FactoryClass::GetCostPerStep() const
 	}
 	return Balance;
 }
+
+// gamemd 0x4CA580 FactoryClass::PointerExpired(AbstractClass *, bool)
+void FactoryClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (object == Object) {
+		Object = nullptr;
+	}
+}

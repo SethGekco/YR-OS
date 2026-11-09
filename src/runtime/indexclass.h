@@ -242,6 +242,9 @@ typename IndexClass<T>::NodeElement * IndexClass<T>::Search_For_Node(int id)
 
 // gamemd 0x52B6D0 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
 // gamemd 0x52B750 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
+// gamemd 0x523440 IndexClass<T>::Search_For_Node(int const &) (?) sorted part
+// (a third copy of the same search in another translation unit; __fastcall:
+// the table in ECX, the count in EDX, a pointer to the id on the stack)
 // A binary search that stops at the first equal id it lands on (not
 // necessarily the lowest one among equals). Signed comparison of the ids.
 template<class T>

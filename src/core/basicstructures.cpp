@@ -17,3 +17,28 @@ Point2D RectangleStruct::TopLeft() const
 	// subtract TacticalClass::TacticalPos from it.
 	return Point2D(X, Y);
 }
+
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+// gamemd 0x459F60 CoordStruct::operator==(CoordStruct const &) const
+bool operator==(Vector3D<int> const & left, Vector3D<int> const & right)
+{
+	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
+}
+
+// gamemd 0x487EE0 RectangleStruct::operator-(Point2D const &) const
+RectangleStruct operator-(RectangleStruct const & rectangle, Point2D const & offset)
+{
+	return RectangleStruct{rectangle.X - offset.X, rectangle.Y - offset.Y, rectangle.Width, rectangle.Height};
+}
+
+// gamemd 0x4C1B50 Point2D::Magnitude() const (?)
+int Magnitude(Point2D const & point)
+{
+	// Y squared first, then X squared, as the x87 code orders it; the
+	// products of ints are exact in a double up to 2^26 each way.
+	double const y = static_cast<double>(point.Y);
+	double const x = static_cast<double>(point.X);
+	return FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(y, y), FPU::Chop_Multiply(x, x))));
+}

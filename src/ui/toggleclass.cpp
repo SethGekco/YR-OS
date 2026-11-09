@@ -13,3 +13,14 @@ void ToggleClass::TurnOff()
 	IsOn = false;
 	MarkRedraw();
 }
+
+// gamemd 0x723E60 ToggleClass::ToggleClass(unsigned int, int, int, int, int)
+ToggleClass::ToggleClass(unsigned id, int x, int y, int width, int height)
+	: ControlClass(id, x, y, width, height, 5, true)
+{
+	// The original stores the vtable pointer and zeroes the three fields,
+	// which the member initializers do.
+	IsPressed = false;
+	IsOn = false;
+	ToggleType = 0;
+}

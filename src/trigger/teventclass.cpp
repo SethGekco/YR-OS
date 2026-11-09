@@ -72,3 +72,25 @@ bool TEventClass::GetStateB() const
 		return true;
 	}
 }
+
+#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
+
+DynamicVectorClass<TEventClass *> TEventClass::Array;
+
+// gamemd 0x71E6A0 TEventClass::TEventClass()
+TEventClass::TEventClass()
+	: AbstractClass()
+{
+	// ArrayIndex starts at -1, the other fields at zero, the four vtable
+	// pointers are stored, and the object is appended to Array,
+	// NotifyInvalidActionOrEvent and NotifyInvalidType with
+	// DynamicVectorClass::AddItem inlined; ArrayIndex becomes the index
+	// the search of Array finds (-1 when the append failed).
+	ArrayIndex = -1;
+	Array.AddItem(this);
+	ArrayIndex = Array.FindItemIndex(this); // slot 4 of the vector
+	NotifyInvalidActionOrEvent.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	Value = 0;
+}

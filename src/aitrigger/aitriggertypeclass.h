@@ -25,6 +25,7 @@ public:
 	explicit AITriggerTypeClass(char const * id);
 	AITriggerTypeClass() = default;
 
+	// gamemd 0x41FFD0 AITriggerTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AITriggerType; }
 
 	// Writes the triggers to the INI: the [AITriggerTypes] section is

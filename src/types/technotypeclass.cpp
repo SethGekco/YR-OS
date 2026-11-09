@@ -48,3 +48,31 @@ TechnoTypeClass * TechnoTypeClass::GetByTypeAndIndex(AbstractType type, int inde
 		return nullptr;
 	}
 }
+
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x7178C0 TechnoTypeClass::GetParticleSysOffset(CoordStruct*)
+void TechnoTypeClass::GetParticleSysOffset(CoordStruct * result) const
+{
+	if (!DamSmkOffScrnRel) {
+		*result = DamageSmokeOffset;
+		return;
+	}
+	Point2D const offset{DamageSmokeOffset.X, DamageSmokeOffset.Y};
+	Point2D turned;
+	TacticalClass::Instance->ApplyMatrix_Pixel(&turned, &offset);
+	int const z = DamageSmokeOffset.Z;
+	// The diagonal of a square with side 10 Z, truncated (_ftol); the x87
+	// squares the int as a double.
+	double const side = static_cast<double>(z * 10);
+	double const square = side * side;
+	int height = FPU::Ftol(Math::sqrt(square + square));
+	if (z >= 0) {
+		height = -height;
+	}
+	result->X = turned.X + z * -10;
+	result->Y = turned.Y + z * -10;
+	result->Z = height;
+}

@@ -1,0 +1,25 @@
+#pragma once
+
+#include "abstracttype/abstracttypeclass.h"
+
+// A warhead's rules ([Warheads] in rulesmd.ini): an AbstractTypeClass (0x98
+// bytes) followed by the warhead keys, 0x1D0 bytes in all. Only the fields
+// the converted methods read are declared; names from YRpp's
+// WarheadTypeClass.h. The INI constructor (0x75CEC0) waits for the
+// lower-range helper 0x410230 it calls; FindOrAllocate (0x75E3B0) waits for
+// the constructor. Converted: WhatAmI (0x75E500).
+class WarheadTypeClass : public AbstractTypeClass
+{
+public:
+	// Items and Count of the DynamicVectorClass<WarheadTypeClass*>
+	// WarheadTypeClass::Array at 0x8874C0 (MERGE when the vector exists).
+	static WarheadTypeClass ** ArrayItems;  // 0x8874C4
+	static int ArrayCount;                  // 0x8874D0
+
+	// gamemd 0x75E500 WarheadTypeClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::WarheadType; }
+
+	double Deform = 0.0;       // +0x98
+	double Verses[11] = {};    // +0xA0  damage multiplier per armor (YRpp Armor order)
+	double ProneDamage = 1.0;  // +0xF8
+};

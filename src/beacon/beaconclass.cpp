@@ -40,3 +40,22 @@ void BeaconClass::SetText(WideChar const * text)
 		}
 	}
 }
+
+#include "house/houseclass.h"
+
+// gamemd 0x4308B0 BeaconClass::VisibleToPlayer()
+bool BeaconClass::VisibleToPlayer() const
+{
+	if ((Bitfield & HasHouse) == 0) {
+		return false;
+	}
+	HouseClass const * const player = HouseClass::CurrentPlayer;
+	if (!player->IsAlliedWith(HouseID)) {
+		return false;
+	}
+	HouseClass const * const house = HouseClass::ArrayItems[HouseID];
+	if (!house->IsAlliedWith(player)) {
+		return false;
+	}
+	return !house->Defeated;
+}

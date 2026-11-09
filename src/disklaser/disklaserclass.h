@@ -25,6 +25,7 @@ public:
 	// Nothing set, appended to Array.
 	DiskLaserClass();
 
+	// gamemd 0x4A7C80 DiskLaserClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::DiskLaser; }
 
 	// YRpp's name for this class's slot 10 (PointerExpired): a laser whose

@@ -2,7 +2,11 @@
 
 #include "abstracttype/abstracttypeclass.h"
 #include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
 
+class HouseClass;
+class ScriptTypeClass;
+class TagClass;
 class TaskForceClass;
 class TeamClass;
 
@@ -15,7 +19,24 @@ class TeamClass;
 class TeamTypeClass : public AbstractTypeClass
 {
 public:
+	// gamemd 0x6F20A0 TeamTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TeamType; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x6F20C0 TeamTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// Every team type: the DynamicVectorClass<TeamTypeClass*> at 0xA8ECA0.
+	static DynamicVectorClass<TeamTypeClass *> Array;
+
+	// A type named `id` with the defaults the INI reader starts from (group
+	// -1, veteran level 1, priority 7, no maximum, no owner, waypoints -1,
+	// field_EC 9, field_F0 and AreTeamMembersRecruitable on), appended to
+	// Array (its ArrayIndex found by searching it) and NotifyInvalidType.
+	explicit TeamTypeClass(char const * id);
+
+	// The loading path (see AbstractTypeClass()).
+	TeamTypeClass() = default;
 
 	// The group, or the task force's when it is -1 and there is a task force.
 	int GetGroup() const;
@@ -28,10 +49,48 @@ public:
 	// The first live team of this type in TeamClass::Array, or null.
 	TeamClass * FindFirstInstance() const;
 
+	int ArrayIndex = -1;                  // +0x98
 	int Group = 0;                        // +0x9C
+	int VeteranLevel = 0;                 // +0xA0
+	bool Loadable = false;                // +0xA4
+	bool Full = false;                    // +0xA5
+	bool Annoyance = false;               // +0xA6
+	bool GuardSlower = false;             // +0xA7
+	bool Recruiter = false;               // +0xA8
+	bool Autocreate = false;              // +0xA9
+	bool Prebuild = false;                // +0xAA
+	bool Reinforce = false;               // +0xAB
+	bool Whiner = false;                  // +0xAC
+	bool Aggressive = false;              // +0xAD
+	bool LooseRecruit = false;            // +0xAE
+	bool Suicide = false;                 // +0xAF
+	bool Droppod = false;                 // +0xB0
+	bool UseTransportOrigin = false;      // +0xB1
+	bool DropshipLoadout = false;         // +0xB2
+	bool OnTransOnly = false;             // +0xB3
+	int Priority = 0;                     // +0xB4
+	int Max = 0;                          // +0xB8
+	int field_BC = 0;                     // +0xBC  YRpp's name
+	int MindControlDecision = 0;          // +0xC0
+	HouseClass * Owner = nullptr;         // +0xC4
+	int idxHouse = 0;                     // +0xC8  the house index in multiplayer (YRpp's name)
+	int TechLevel = 0;                    // +0xCC
+	TagClass * Tag = nullptr;             // +0xD0
 	int Waypoint = 0;                     // +0xD4
 	int TransportWaypoint = 0;            // +0xD8
+	int cntInstances = 0;                 // +0xDC  YRpp's name
+	ScriptTypeClass * ScriptType = nullptr; // +0xE0
 	TaskForceClass * TaskForce = nullptr; // +0xE4
+	int IsGlobal = 0;                     // +0xE8  an int in the executable
+	int field_EC = 0;                     // +0xEC  YRpp's name
+	bool field_F0 = false;                // +0xF0  YRpp's name
+	bool field_F1 = false;                // +0xF1  YRpp's name
+	bool AvoidThreats = false;            // +0xF2
+	bool IonImmune = false;               // +0xF3
+	bool TransportsReturnOnUnload = false; // +0xF4
+	bool AreTeamMembersRecruitable = false; // +0xF5
+	bool IsBaseDefense = false;           // +0xF6
+	bool OnlyTargetHouseEnemy = false;    // +0xF7
 };
 
 // (?) The cell handed out for waypoint -1: a zero-initialized global at

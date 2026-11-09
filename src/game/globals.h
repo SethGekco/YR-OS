@@ -11,9 +11,11 @@ extern int CurrentFrame; // 0xA8ED84
 
 // The height of one cell level in leptons (YRpp Fundamentals.h: 104) and of
 // a bridge (four levels); the executable keeps both in variables it fills
-// at startup.
-extern int LevelHeight;  // 0xAC13C8
-extern int BridgeHeight; // 0xAC13BC
+// at startup, in two copies each: 0xAC13C8 / 0xAC13BC (set by 0x5F37C0, read
+// by ObjectClass) and 0x89E7C0 / 0x89E7B4 (set by 0x47B220 and 0x47B2C0 from
+// the same cell geometry, read by CellClass). One variable each here.
+extern int LevelHeight;  // 0xAC13C8 and 0x89E7C0
+extern int BridgeHeight; // 0xAC13BC and 0x89E7B4
 
 // Set by the audio loader around its reads: a failed read of an audio file
 // is given up on quietly instead of being reported through CDCheck.

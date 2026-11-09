@@ -91,3 +91,76 @@ bool SuperClass::ShouldFlashTab() const
 	}
 	return frames != 0 && Unsorted::CurrentFrame < ReadyFrame + frames;
 }
+
+#include "text/stringtable.h"
+
+DynamicVectorClass<SuperClass *> SuperClass::ShowTimers;
+
+// gamemd 0x6CB4D0 SuperClass::SetOnHold(bool)
+bool SuperClass::SetOnHold(bool hold)
+{
+	if (!IsPresent || IsOneTime || hold == IsSuspended || !CanHold) {
+		return false;
+	}
+	if (!hold && !Type->ManualControl) {
+		if (RechargeTimer.StartTime == -1) {
+			RechargeTimer.StartTime = Unsorted::CurrentFrame;
+			IsSuspended = false;
+			return true;
+		}
+		// A running timer keeps running.
+	} else if (RechargeTimer.StartTime != -1) {
+		// The frames left are frozen into TimeLeft and the timer stopped.
+		int left = RechargeTimer.TimeLeft;
+		int const elapsed = Unsorted::CurrentFrame - RechargeTimer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+		RechargeTimer.TimeLeft = left;
+		RechargeTimer.StartTime = -1;
+	}
+	IsSuspended = hold;
+	return true;
+}
+
+// gamemd 0x6CB7B0 SuperClass::Lose()
+bool SuperClass::Lose()
+{
+	if (!IsPresent) {
+		return false;
+	}
+	IsReady = false;
+	IsPresent = false;
+	// FindItemIndex through the vector's vtable, RemoveItem inlined.
+	int const index = ShowTimers.FindItemIndex(this);
+	if (index != -1) {
+		ShowTimers.RemoveItem(index);
+	}
+	return true;
+}
+
+// gamemd 0x6CC2B0 SuperClass::NameReadiness()
+WideChar const * SuperClass::NameReadiness() const
+{
+	// The labels are the strings at 0x83FB2C, 0x8424EC, 0x81B454 and
+	// 0x8424FC; the file name and line only feed the compiled-out debug
+	// print.
+	char const * const file = "D:\\ra2mdpost\\Super.CPP";
+	if (IsSuspended) {
+		return StringTable::LoadString("TXT_HOLD", nullptr, file, 0x3B6);
+	}
+	if (Type->UseChargeDrain) {
+		switch (ChargeDrainState) {
+		case 0: // none: charging up
+			return StringTable::LoadString("TXT_CHARGING", nullptr, file, 0x397);
+		case 1: // charging: ready to turn on
+			return StringTable::LoadString("TXT_READY", nullptr, file, 0x39A);
+		case 2: // draining: on
+			return StringTable::LoadString("TXT_FIRESTORM_ON", nullptr, file, 0x39D);
+		default:
+			return nullptr;
+		}
+	}
+	if (IsReady) {
+		return StringTable::LoadString("TXT_READY", nullptr, file, 0x3B0);
+	}
+	return nullptr;
+}

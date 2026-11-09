@@ -38,6 +38,20 @@ public:
 	static unsigned Min_Version();
 	static unsigned Max_Version();
 
+	// Reads VERSION.TXT (a RawFileClass) into VersionText: at most 16
+	// bytes, the last forced to NUL, trailing carriage returns cut; an
+	// absent file leaves an empty text. TextInit is not touched here.
+	void Read_Text_String();
+
+	// The major and minor numbers: both 1, recorded (with their Init
+	// bits) on first use; Read_Text_String runs first unless TextInit.
+	unsigned short Major_Version();
+	unsigned short Minor_Version();
+
+	// Major in the high word, minor in the low, recorded in Version with
+	// VersionInit on first use.
+	unsigned Version_Number();
+
 	unsigned Version;         // +0x04 major in the high word, minor in the low word
 	unsigned short MajorVer;  // +0x08
 	unsigned short MinorVer;  // +0x0A

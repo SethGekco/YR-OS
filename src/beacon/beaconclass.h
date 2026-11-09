@@ -26,6 +26,10 @@ public:
 	// Up to 127 characters of `text` (null: an empty text).
 	void SetText(WideChar const * text);
 
+	// Whether the player at this computer sees the beacon: it has a house,
+	// the two are allied both ways and that house is not defeated.
+	bool VisibleToPlayer() const;
+
 	CoordStruct Coord{};            // +0x00
 	unsigned char Bitfield = 0;     // +0x0C
 	unsigned char gapD = 0;         // +0x0D

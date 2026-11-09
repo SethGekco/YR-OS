@@ -14,8 +14,6 @@ class TriggerTypeClass;
 class TagTypeClass : public AbstractTypeClass
 {
 public:
-	AbstractType WhatAmI() const override { return AbstractType::TagType; }
-
 	// Items and Count of the DynamicVectorClass<TagTypeClass*>
 	// TagTypeClass::Array at 0xB0E780 (MERGE when the vector exists).
 	static TagTypeClass ** ArrayItems;  // 0xB0E784
@@ -35,11 +33,23 @@ public:
 	// Whether `trigger` is in the chain.
 	bool ContainsTrigger(TriggerTypeClass const * trigger) const;
 
+	// The flags of every chained trigger type or-ed together
+	// (TriggerTypeClass::GetFlags).
+	unsigned GetFlags() const;
+
+	// Slot 16 (+0x40).
+	// gamemd 0x6E64B0 TagTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// gamemd 0x6E6490 TagTypeClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::TagType; }
+
 	// Whether one of the chained trigger types has the event or action.
 	bool HasAllowWinAction() const;
 	bool HasCrossesHorizontalLineEvent() const;
 	bool HasCrossesVerticalLineEvent() const;
 	bool HasZoneEntryByEvent() const;
 
+	int ArrayIndex = -1;                        // +0x98
 	TriggerTypeClass * FirstTrigger = nullptr;  // +0xA0
 };

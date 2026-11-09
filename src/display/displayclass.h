@@ -1,8 +1,15 @@
 #pragma once
 
+#include "layer/layerclass.h"
 #include "map/mapclass.h"
 
+class ObjectClass;
 class ObjectTypeClass;
+
+// The five drawing layers in Layer order (YRpp LayerClass::Array, the
+// LayerClass array at 0x8A0360); declared here until
+// src/layer/layerclass.h (the middle range's) declares it (MERGE).
+extern LayerClass LayerArray[5];
 
 // The map as displayed: the layer above MapClass in the GScreen /
 // Display / Radar / ... hierarchy (YRpp DisplayClass.h). Only the fields
@@ -16,6 +23,11 @@ public:
 	// on `center`, as holding a building; cells off the map are skipped and
 	// the zero cell means no placement.
 	void MarkFoundation(CellStruct const * center, bool mark);
+
+	// Takes `object` out of the drawing layers: out of its LastLayer when
+	// it has one, then, if that failed to drop the layer, out of every
+	// layer; LastLayer becomes None.
+	void Remove(ObjectClass * object);
 
 	// The base-proximity rule for placing a building of `type` for house
 	// `houseIndex` with its foundation centred on `center`: some building

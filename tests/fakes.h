@@ -16,6 +16,7 @@
 #include "aircraft/aircraftclass.h"
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
+#include "buildinglight/buildinglightclass.h"
 #include "bullet/bulletclass.h"
 #include "foot/footclass.h"
 #include "house/houseclass.h"
@@ -70,7 +71,13 @@ public:
 	virtual bool EnterIdleMode(bool, bool) { return false; }
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
 	virtual int GetCurrentSpeed() const { return 0; }
-	virtual RadioCommand SendToFirstLink(RadioCommand) { return RadioCommand::AnswerInvalid; }
+	virtual RadioCommand SendToFirstLink(RadioCommand command)
+	{
+		++RadioCommandsSent;
+		LastRadioCommand = command;
+		return RadioCommand::AnswerInvalid;
+	}
+	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
 
 	// Slots converted on a base and left pure on a derived class: forwarded
 	// to the converted body so a test of that body still reaches it.
@@ -135,6 +142,8 @@ public:
 	AbstractClass * LastDestinationSet = nullptr;
 	int GunnersRemoved = 0;
 	FootClass * LastGunnerRemoved = nullptr;
+	int RadioCommandsSent = 0;
+	RadioCommand LastRadioCommand = RadioCommand::AnswerInvalid;
 };
 
 // The abstract bases need a kind, a type and an owner from the test.
@@ -171,6 +180,7 @@ using FakeAircraft = Concrete<AircraftClass>;
 using FakeBuilding = Concrete<BuildingClass>;
 using FakeBullet = Concrete<BulletClass>;
 using FakeAnim = Concrete<AnimClass>;
+using FakeBuildingLight = Concrete<BuildingLightClass>;
 
 class FakeTerrain : public Concrete<TerrainClass>
 {

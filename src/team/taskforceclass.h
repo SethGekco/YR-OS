@@ -1,6 +1,17 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
+
+class TechnoTypeClass;
+
+// One line of a task force: how many of which type (YRpp
+// TaskForceEntryStruct).
+struct TaskForceEntryStruct
+{
+	int Amount;              // +0x00
+	TechnoTypeClass * Type;  // +0x04
+};
 
 // The units a team is made of ([TaskForces] of a map or the AI INI): an
 // AbstractTypeClass followed by the group and the member table. Only the
@@ -10,7 +21,21 @@
 class TaskForceClass : public AbstractTypeClass
 {
 public:
+	// gamemd 0x6E87D0 TaskForceClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TaskForce; }
 
-	int Group = 0;  // +0x98
+	// Every task force: the DynamicVectorClass<TaskForceClass*> at 0xA8E8D0.
+	static DynamicVectorClass<TaskForceClass *> Array;
+
+	// A task force named `id` with group -1 and no entries, appended to
+	// Array.
+	explicit TaskForceClass(char const * id);
+
+	// The loading path (see AbstractTypeClass()).
+	TaskForceClass() = default;
+
+	int Group = -1;                       // +0x98
+	int CountEntries = 0;                 // +0x9C  entries in use (at most 6)
+	bool IsGlobal = false;                // +0xA0
+	TaskForceEntryStruct Entries[6] = {}; // +0xA4
 };

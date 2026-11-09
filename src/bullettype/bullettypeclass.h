@@ -10,6 +10,7 @@
 class BulletTypeClass : public ObjectTypeClass
 {
 public:
+	// gamemd 0x46C850 BulletTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BulletType; }
 
 	// The spawn delay after scaling by the firer's ROF multipliers.
@@ -17,5 +18,7 @@ public:
 
 	bool AA = false;          // +0x2A4  may be fired at aircraft
 	bool AG = false;          // +0x2A5  may be fired at ground targets
+	int SpawnDelay = 0;       // +0x2E4
 	int ScaledSpawnDelay = 0; // +0x2E8
+	bool Flat = false;        // +0x2F7  drawn in the Surface layer
 };

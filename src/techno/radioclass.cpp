@@ -77,3 +77,102 @@ void RadioClass::SetLinkCount(int count)
 		}
 	}
 }
+
+#include "abstract/abstractclass.h"
+#include "techno/technoclass.h"
+
+AbstractClass * RadioClass::NoData = nullptr;
+
+// Not converted: see the header. RadioClass's body (0x65A820) shifts
+// LastCommands, handles NotifyUnlink and RequestLink itself and hands every
+// other command to ObjectClass's body (0x5F5320), which is the middle
+// range's and not declared yet.
+RadioCommand RadioClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
+{
+	return RadioCommand::AnswerInvalid;
+}
+
+// gamemd 0x65AD40 RadioClass::GetNthLink(int index)
+// (?) the non-const twin of 0x65AD30, byte for byte the same body.
+TechnoClass *& RadioClass::GetNthLink(int index)
+{
+	return RadioLinks.Items[index];
+}
+
+// gamemd 0x65A970 RadioClass::SendCommandWithData(RadioCommand command, AbstractClass *& data, TechnoClass * target)
+// From the disassembly: Ghidra reads the AsTechno thunk (0x40DD70, which
+// takes nothing from the stack) as consuming `command` and `data`, which
+// really stay pushed for the ReceiveCommand call that follows it.
+RadioCommand RadioClass::SendCommandWithData(RadioCommand command, AbstractClass *& data, TechnoClass * target)
+{
+	if (target == nullptr) {
+		// The first link, read without a check: the constructor always
+		// gives the vector one slot. A double with no slots has no link
+		// here (the original would read through null).
+		target = RadioLinks.Items != nullptr ? RadioLinks.Items[0] : nullptr;
+		if (target == nullptr) {
+			return RadioCommand::AnswerInvalid;
+		}
+	}
+	TechnoClass * const sender = AbstractClass::AsTechno(this);
+	if (command == RadioCommand::NotifyUnlink) {
+		for (int i = 0; i < RadioLinks.Capacity; ++i) {
+			if (RadioLinks.Items[i] == target) {
+				RadioLinks.Items[i] = nullptr;
+			}
+		}
+		return target->ReceiveCommand(sender, command, data); // slot 101
+	}
+	if (command != RadioCommand::RequestLink) {
+		return target->ReceiveCommand(sender, command, data); // slot 101
+	}
+
+	int freeSlot = -1;
+	for (int i = 0; i < RadioLinks.Capacity; ++i) {
+		if (freeSlot == -1 && RadioLinks.Items[i] == nullptr) {
+			freeSlot = i;
+		}
+		if (RadioLinks.Items[i] == target) {
+			return RadioCommand::AnswerPositive;
+		}
+	}
+	if (freeSlot == -1) {
+		// No room: the first link is told to unlink (through slot 158) and
+		// its slot is taken, whether or not it cleared itself.
+		SendCommand(RadioCommand::NotifyUnlink, RadioLinks.Items[0]);
+		freeSlot = 0;
+	}
+	if (target->ReceiveCommand(sender, RadioCommand::RequestLink, data) == RadioCommand::AnswerPositive) {
+		RadioLinks.Items[freeSlot] = target;
+		return RadioCommand::AnswerPositive;
+	}
+	return RadioCommand::AnswerNegative;
+}
+
+// gamemd 0x65ACB0 RadioClass::SendToFirstLink(RadioCommand command)
+RadioCommand RadioClass::SendToFirstLink(RadioCommand command)
+{
+	// Slot 0 is read without a check (see SendCommandWithData).
+	TechnoClass * const first = RadioLinks.Items != nullptr ? RadioLinks.Items[0] : nullptr;
+	if (first == nullptr) {
+		return RadioCommand::AnswerInvalid;
+	}
+	return SendCommandWithData(command, NoData, first); // slot 159
+}
+
+// gamemd 0x65AAA0 RadioClass::SendCommand(RadioCommand command, TechnoClass * target)
+RadioCommand RadioClass::SendCommand(RadioCommand command, TechnoClass * target)
+{
+	return SendCommandWithData(command, NoData, target); // slot 159
+}
+
+// gamemd 0x65ACE0 RadioClass::SendToEachLink(RadioCommand command)
+void RadioClass::SendToEachLink(RadioCommand command)
+{
+	for (int i = 0; i < RadioLinks.Capacity; ++i) {
+		TechnoClass * const link = RadioLinks.Items[i];
+		if (link != nullptr) {
+			SendCommandWithData(command, NoData, link); // slot 159
+		}
+	}
+}

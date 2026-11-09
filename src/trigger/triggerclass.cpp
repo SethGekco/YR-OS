@@ -131,3 +131,43 @@ void TriggerClass::Destroy()
 	// grow drops the trigger (it is still marked destroyed).
 	DestroyedObjects.AddItem(this);
 }
+
+#include "game/globals.h"
+#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
+#include "scenario/scenarioclass.h"
+#include "trigger/triggertypeclass.h"
+
+DynamicVectorClass<TriggerClass *> TriggerClass::Array;
+
+// gamemd 0x725FA0 TriggerClass::TriggerClass(TriggerTypeClass*)
+TriggerClass::TriggerClass(TriggerTypeClass * type)
+	: AbstractClass()
+	, Type(type)
+{
+	NextTrigger = nullptr;
+	House = nullptr;
+	Destroyed = false;
+	// The timer's clock word is written 0 here, unlike the other
+	// constructors' uninitialized stack word.
+	Timer.StartTime = Unsorted::CurrentFrame;
+	Timer.Clock = 0;
+	Timer.TimeLeft = 0;
+	OccuredEvents = 0;
+	Enabled = true;
+	// The original stores the four vtable pointers, then appends to the
+	// three lists with DynamicVectorClass::AddItem inlined.
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	NotifyInvalidTrigger.AddItem(this);
+	Array.AddItem(this);
+	if (Type != nullptr) {
+		ResetTimers();
+		int const difficulty = ScenarioClass::Instance->Difficulty1;
+		if (!Type->Enabled
+			|| (difficulty == 0 && !Type->Difficulty[0])
+			|| (difficulty == 1 && !Type->Difficulty[1])
+			|| (difficulty == 2 && !Type->Difficulty[2])) {
+			Enabled = false;
+		}
+	}
+}

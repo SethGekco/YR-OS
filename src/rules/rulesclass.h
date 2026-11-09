@@ -38,6 +38,26 @@ public:
 	int SelfHealInfantryAmount = 0;  // +0x34
 	int SelfHealUnitAmount = 0;      // +0x3C
 
+	// [General] MaxWaypointPathLength, read at 0x66D530.
+	int MaxWaypointPathLength = 0;   // +0x90
+
+	// [JumpjetControls] CruiseHeight, read at 0x6743D0; YRpp's name. The
+	// height from which an airborne object is drawn in the Top layer.
+	int JumpjetCruiseHeight = 0;     // +0x420
+
+	// [AI] building lists the base-building AI picks from, in the order the
+	// executable keeps them (each a TypeList<BuildingTypeClass*>: a
+	// DynamicVectorClass followed by one more word, 0x1C bytes). The
+	// offsets are those HouseClass::AllPrerequisitesAvailable (0x505360)
+	// reads the generic prerequisites from.
+	DynamicVectorClass<BuildingTypeClass *> BuildConst;     // +0x8AC
+	DynamicVectorClass<BuildingTypeClass *> BuildPower;     // +0x8C8
+	DynamicVectorClass<BuildingTypeClass *> BuildRefinery;  // +0x8E4
+	DynamicVectorClass<BuildingTypeClass *> BuildBarracks;  // +0x900
+	DynamicVectorClass<BuildingTypeClass *> BuildTech;      // +0x91C
+	DynamicVectorClass<BuildingTypeClass *> BuildWeapons;   // +0x938
+	DynamicVectorClass<BuildingTypeClass *> BuildRadar;     // +0xA34
+
 	// [General], read at 0x66D530.
 	double AITriggerSuccessWeightDelta = 0.0;      // +0xC0
 	double AITriggerFailureWeightDelta = 0.0;      // +0xC8

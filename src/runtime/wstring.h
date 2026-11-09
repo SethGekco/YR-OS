@@ -4,6 +4,8 @@
 
 #include <cstddef>
 
+class WideWstring;
+
 // The game's simple heap-owned string: one pointer to a NUL-terminated
 // buffer, or null. Names from YRpp's Wstring.h (Wstring_base<char>); the
 // methods below are converted from gamemd 0x7B4620-0x7B6630. Methods that
@@ -94,6 +96,25 @@ public:
 	// a null string or a null set.
 	bool Contains(char const * characters) const;
 
+	// (?) Replaces every occurrence of `what` with `with` (null `with`
+	// removes them); the result is never a null string. Answers true.
+	// Named by behavior (0x7B57A0 is not in YRpp's list). An empty `what`
+	// makes the original loop forever; here nothing is replaced.
+	bool ReplaceAll(char const * what, char const * with);
+
+	// (?) The next token from index `start` on: the characters up to the
+	// first one in `delimiters`, after skipping the delimiters there;
+	// `token` receives it (an empty string when there is none) and the
+	// index after it is answered, -1 when `start` is negative or nothing
+	// is left. Named by behavior (0x7B5F10 is not in YRpp's list).
+	int GetToken(int start, char const * delimiters, Wstring & token) const;
+
+	// (?) Replaces the buffer with the narrow form of `wide` (each code
+	// unit cut to a byte, through WideToCharString); a null wide string
+	// gives "". Named by behavior (0x7B7F90). The original leaks the old
+	// buffer; it is freed here.
+	Wstring & FromWide(WideWstring const & wide);
+
 	// The buffer, or "" when null.
 	char const * PeekBuffer() const;
 	char * PeekBuffer();
@@ -103,6 +124,8 @@ public:
 
 	char * Buffer;  // +0x00
 };
+
+class WideWstring;
 
 // `left` + `right` as a new string; a null Wstring reads as "".
 Wstring operator+(char const * left, Wstring const & right);
@@ -150,6 +173,26 @@ public:
 	// The buffer, or u"" when null.
 	WideChar const * PeekBuffer() const;
 	WideChar * PeekBuffer();
+
+	// (?) Replaces the buffer with a copy of `text` (u"" for null) and
+	// answers true; the wide twin of Wstring::Set. Named by behavior
+	// (0x7B7600).
+	bool Set(WideChar const * text);
+
+	// (?) Inserts `text` at `position` (clamped to the length); a null
+	// string just takes a copy of `text`. Answers true. Named by behavior
+	// (0x7B71D0).
+	bool Insert(WideChar const * text, unsigned position);
+
+	// (?) Whether every code unit fits a byte (also true for a null
+	// string). Named by behavior (0x7B7D90).
+	bool IsNarrowable() const;
+
+	// (?) Replaces the buffer with the wide form of `narrow` (each byte
+	// widened, through CharToWideString); a null narrow string gives u"".
+	// Named by behavior (0x7B7ED0). The original leaks the old buffer; it
+	// is freed here.
+	void FromNarrow(Wstring const & narrow);
 
 	WideChar * Buffer;  // +0x00
 };

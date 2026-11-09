@@ -79,3 +79,63 @@ void TagClass::Destroy()
 	// The inlined DynamicVectorClass::AddItem, as TriggerClass::Destroy.
 	DestroyedObjects.AddItem(this);
 }
+
+// gamemd 0x6E5300 TagClass::HasCrossesVerticalLineEvent()
+bool TagClass::HasCrossesVerticalLineEvent() const
+{
+	// The original tests Type, then calls through FirstTrigger unchecked.
+	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasCrossesVerticalLineEvent();
+}
+
+// gamemd 0x6E5320 TagClass::HasCrossesHorizontalLineEvent()
+bool TagClass::HasCrossesHorizontalLineEvent() const
+{
+	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasCrossesHorizontalLineEvent();
+}
+
+// gamemd 0x6E5340 TagClass::HasZoneEntryByEvent()
+bool TagClass::HasZoneEntryByEvent() const
+{
+	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasZoneEntryByEvent();
+}
+
+// gamemd 0x6E5360 TagClass::HasAllowWinAction()
+bool TagClass::HasAllowWinAction() const
+{
+	return Type != nullptr && FirstTrigger != nullptr && FirstTrigger->HasAllowWinAction();
+}
+
+// gamemd 0x6E55A0 TagClass::GlobalChanged(int)
+// From the disassembly: the call's `this` is FirstTrigger (Ghidra passes
+// the tag through).
+void TagClass::GlobalChanged(int variable)
+{
+	if (FirstTrigger != nullptr) {
+		FirstTrigger->NotifyGlobalChanged(variable);
+	}
+}
+
+// gamemd 0x6E55B0 TagClass::LocalChanged(int)
+void TagClass::LocalChanged(int variable)
+{
+	if (FirstTrigger != nullptr) {
+		FirstTrigger->NotifyLocalChanged(variable);
+	}
+}
+
+// gamemd 0x6E57F0 TagClass::NotifyGlobalChanged(int)
+// From the disassembly: every array entry's FirstTrigger gets the call.
+void TagClass::NotifyGlobalChanged(int variable)
+{
+	for (int i = 0; i < ArrayCount; ++i) {
+		ArrayItems[i]->GlobalChanged(variable);
+	}
+}
+
+// gamemd 0x6E5820 TagClass::NotifyLocalChanged(int)
+void TagClass::NotifyLocalChanged(int variable)
+{
+	for (int i = 0; i < ArrayCount; ++i) {
+		ArrayItems[i]->LocalChanged(variable);
+	}
+}

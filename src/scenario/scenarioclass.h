@@ -25,8 +25,13 @@ public:
 	// here with 0 only so the class stays default-constructible; the
 	// constructor that seeds it is not converted yet.
 	Randomizer Random{0u};                // +0x218
+	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
+	bool TrainCrate = false;              // +0x34A5
+	bool TiberiumGrowthEnabled = false;   // +0x34A6
+	bool VeinGrowthEnabled = false;       // +0x34A7
+	bool IceGrowthEnabled = false;        // +0x34A8
 };
 
 // (?) The cell a waypoint holds when it is not set: a zero-initialized global

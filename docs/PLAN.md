@@ -254,6 +254,55 @@ smaller.
   the `AnimClass` and `BuildingClass` overrides of slots declared earlier
   (`GetCoords`, `GetYSort`) are not re-declared pure yet.
 
+## Decisions of wave 4b (2026-11-08)
+
+- `CellClass::GetFloorHeight` (0x47B3A0) is converted from the disassembly:
+  a 20-entry slope-plane table built from `LevelHeight` on first use, chop
+  arithmetic throughout, the negative-level quirk kept; a slope index above
+  20 (which reads past the table in the executable) answers the level.
+  `LevelHeight`/`BridgeHeight` exist in several copies in the executable and
+  are one variable each here, except `MapClass::LevelHeight` (0xABDE88), the
+  shroud code's own copy.
+- `ObjectClass` and `MissionClass` constructors are converted: a default
+  constructed object is the executable's fresh object (health 255, in limbo,
+  alive, visible, registered in the four pointer-expiry lists of
+  `src/object/pointerexpirednotification.h`). Tests clear `InLimbo` for
+  objects meant to be on the map.
+- `MissionClass` declares all 157 slots; its 28 `Mission_*` handlers answer
+  450. `ObjectClass::GetHeight` is no longer pure (no class overrides it).
+  `Mark` (slot 73) stays undeclared until `TechnoClass` slot 176 exists.
+- A slot whose base header belongs to another range may be declared first on
+  the owned class that overrides it, with a note; a derived class's body for
+  a slot the base does not declare yet is a plain method with a `MERGE` note.
+  `RadioClass::ReceiveCommand` is an unmarked placeholder until `ObjectClass`
+  declares slot 101.
+- `RadioClass::SendCommandWithData` is converted from the disassembly: Ghidra
+  misreads the `AsTechno` thunk as consuming the command arguments.
+- The static initializers: 1,856 constant ones are generated into
+  `src/game/initialvalues.h` (values computed in IEEE double, nearest: the
+  CRT's control word while `_cinit` runs); 236 construct objects and 1,834
+  compute values (7 statics copied into 252 translation units), listed in
+  `ledger/initializers.tsv` for a later pass.
+- `RulesClass` `TypeList<T>` fields are `DynamicVectorClass<T>` with the
+  0x1C stride noted; the generic prerequisites map -1 Power, -2 Weapons,
+  -3 Barracks, -4 Radar, -5 Tech, -6 Refinery.
+- Deliberate changes, each commented at the function: a null locomotor skips
+  the call where the executable raised `E_POINTER`; loops that never
+  terminate in the executable (`SwizzleManagerClass::ResolvePointers` on an
+  unannounced id, `Wstring::ReplaceAll` with an empty needle) return;
+  `AverageLocation` of nothing answers the origin; `AdjustThreatPosed` skips
+  neighbours outside the 130×130 array; an unknown generic prerequisite is
+  unsatisfied.
+- Quaternion math runs in double and stores float; the x87's 80-bit
+  intermediates are not reproduced bit for bit.
+- Owed next: `ObjectClass::Mark` with `TechnoClass` slot 176; `ReceiveCommand`
+  slot 101; `AbstractClass::DistanceFrom*`/`GetTargetDirection`;
+  `ObjectTypeClass` slots 36/37/39; `FootClass` team fields; `OverlayTypeClass`
+  and `CCFileClass` headers; `TechnoTypeClass`'s 3,406-byte constructor as a
+  dedicated pass; the computed and constructor initializers; merging
+  `src/game/notifications.h` into the pointer-expiry struct; removing
+  `Concrete::SendToFirstLink` from `tests/fakes.h`.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

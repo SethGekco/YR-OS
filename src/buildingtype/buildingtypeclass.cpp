@@ -1,5 +1,6 @@
 #include "buildingtype/buildingtypeclass.h"
 
+#include "game/globals.h"
 #include "platform/stricmp.h"
 
 DynamicVectorClass<BuildingTypeClass *> BuildingTypeClass::Array;
@@ -69,4 +70,29 @@ bool BuildingTypeClass::IsVehicle() const
 		return true;
 	}
 	return false;
+}
+
+// gamemd 0x45EC20 BuildingTypeClass::GetFoundationData(bool) const
+CellStruct * BuildingTypeClass::GetFoundationData(bool includeBib) const
+{
+	(void)includeBib; // the executable's body ignores it
+	// The fallback is a function-local static of the executable at
+	// 0x89C8E8, initialized on the first call to the terminator alone.
+	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
+	if (FoundationData == nullptr) {
+		return terminator;
+	}
+	return FoundationData;
+}
+
+// gamemd 0x464AF0 BuildingTypeClass::Dimension2(CoordStruct *) const
+CoordStruct * BuildingTypeClass::Dimension2(CoordStruct * result) const
+{
+	// The foundation tables are read directly, without the bib (the
+	// LevelHeight the executable multiplies with is its third copy, at
+	// 0x89DDB8, set by 0x45B070 from the same cell geometry).
+	result->X = FoundationWidths[static_cast<int>(Shape)] << 8;
+	result->Y = FoundationHeights[static_cast<int>(Shape)] << 8;
+	result->Z = Height * Unsorted::LevelHeight;
+	return result;
 }

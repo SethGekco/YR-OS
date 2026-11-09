@@ -74,3 +74,96 @@ unsigned VersionClass::Max_Version()
 {
 	return 0x20000;
 }
+
+#include "file/rawfileclass.h"
+
+#include <cstring>
+
+namespace {
+
+// The body Read_Text_String and its callers share (inlined in each of
+// them): VERSION.TXT into `text` (16 bytes), the carriage returns cut.
+void ReadVersionText(char * text)
+{
+	RawFileClass file("VERSION.TXT");
+	if (!file.Exists(false)) {
+		text[0] = '\0';
+	} else {
+		file.ReadBytes(text, 0x10);
+		text[0x0F] = '\0';
+		while (std::strlen(text) != 0 && text[std::strlen(text) - 1] == '\r') {
+			text[std::strlen(text) - 1] = '\0';
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x74FC80 VersionClass::Read_Text_String()
+void VersionClass::Read_Text_String()
+{
+	ReadVersionText(VersionText);
+}
+
+// gamemd 0x74F960 VersionClass::Major_Version()
+unsigned short VersionClass::Major_Version()
+{
+	if (!TextInit) {
+		ReadVersionText(VersionText);
+		TextInit = 1;
+	}
+	if (MajorInit) {
+		return MajorVer;
+	}
+	MajorVer = 1;
+	MajorInit = 1;
+	return 1;
+}
+
+// gamemd 0x74FA20 VersionClass::Minor_Version()
+unsigned short VersionClass::Minor_Version()
+{
+	if (!TextInit) {
+		ReadVersionText(VersionText);
+		TextInit = 1;
+	}
+	if (MinorInit) {
+		return MinorVer;
+	}
+	MinorVer = 1;
+	MinorInit = 1;
+	return 1;
+}
+
+// gamemd 0x74F760 VersionClass::Version_Number()
+unsigned VersionClass::Version_Number()
+{
+	if (!TextInit) {
+		ReadVersionText(VersionText);
+		TextInit = 1;
+	}
+	if (VersionInit) {
+		return Version;
+	}
+	// Major_Version and Minor_Version inlined, each with the text read
+	// again should TextInit be clear (it cannot be here).
+	unsigned major;
+	if (!MajorInit) {
+		MajorVer = 1;
+		MajorInit = 1;
+		major = 1;
+	} else {
+		major = MajorVer;
+	}
+	unsigned minor;
+	if (!MinorInit) {
+		minor = 1;
+		MinorVer = 1;
+		MinorInit = 1;
+	} else {
+		minor = MinorVer;
+	}
+	Version = (major << 16) | minor;
+	VersionInit = 1;
+	return Version;
+}

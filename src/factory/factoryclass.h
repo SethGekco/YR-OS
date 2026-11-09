@@ -18,7 +18,11 @@ class FactoryClass : public AbstractClass
 public:
 	static constexpr int StepCount = 54; // 0x36, the stage value of a finished product
 
+	// gamemd 0x4CA750 FactoryClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Factory; }
+
+	// Slot 10 (+0x28): the object in production is forgotten when it goes.
+	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Whether the progress changed since the last ask; clears the flag.
 	bool HasProgressChanged();

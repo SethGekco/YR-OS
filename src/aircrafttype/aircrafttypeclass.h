@@ -10,7 +10,14 @@
 class AircraftTypeClass : public TechnoTypeClass
 {
 public:
+	// gamemd 0x41CFB0 AircraftTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AircraftType; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x41CFD0 AircraftTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	int ArrayIndex = -1; // +0xDF8
 
 	// All aircraft types: the DynamicVectorClass<AircraftTypeClass*> at
 	// 0xA8B218.

@@ -33,7 +33,7 @@ struct WeaponStruct
 // ObjectTypeClass (0x294 bytes) followed by the weapons, abilities and the
 // hundreds of other keys, 0xDF8 bytes in all. Only the fields the converted
 // methods read are declared; names from YRpp's TechnoTypeClass.h. Converted
-// methods: gamemd 0x717880 / 0x7177C0 / 0x7177E0 / 0x48DCD0. Abstract, like
+// methods: gamemd 0x717880 / 0x7177C0 / 0x7177E0 / 0x48DCD0 / 0x7178C0. Abstract, like
 // the executable's: its WhatAmI slot is pure, the four concrete kinds
 // override it. The INI constructor (0x7xxxxx) is not converted yet (MERGE);
 // the default constructor is the loading path (see AbstractTypeClass()).
@@ -55,11 +55,30 @@ public:
 	// checked.
 	static TechnoTypeClass * GetByTypeAndIndex(AbstractType type, int index);
 
+	// Where the damage smoke particle system sits: DamageSmokeOffset as it
+	// is, or, when DamSmkOffScrnRel, its X and Y turned through the
+	// tactical view's matrix and the Z recovered as the diagonal of a
+	// square with side 10 Z (negated for a non-negative Z), with both
+	// horizontal components shifted by -10 Z.
+	void GetParticleSysOffset(CoordStruct * result) const;
+
 	// The fields start zeroed, as the loading path and the tests expect.
 	AbilitiesStruct VeteranAbilities{};   // +0x29C
 	AbilitiesStruct EliteAbilities{};     // +0x2AE
+	int CloakingSpeed = 0;                // +0x310  frames per cloak stage
+	int PipWrap = 0;                      // +0x3E4  ammo pips per row; StartReloading counts reload units in it
 	UnitTypeClass * UndeploysInto = nullptr; // +0x408  the vehicle a building unpacks into
+	int NavalTargeting = 0;               // +0x600  YRpp NavalTargetingType
 	DynamicVectorClass<int> Prerequisite; // +0x63C  building type indices (YRpp TypeList<int>)
+	int ThreatPosed = 0;                  // +0x670
+	int SpeedType = 0;                    // +0x67C  YRpp SpeedType; 3 is Amphibious
+	int Ammo = 0;                         // +0x684
+	bool Unnatural = false;               // +0x694
+	int Reload = 0;                       // +0x698  frames
+	int EmptyReload = 0;                  // +0x69C  frames; -1 for none
+	int ReloadIncrement = 0;              // +0x6A0
+	CoordStruct DamageSmokeOffset{};      // +0x7B0
+	bool DamSmkOffScrnRel = false;        // +0x7BC  the offset is screen-relative (rotated with the view)
 	bool Gunner = false;                  // +0x805  the first passenger mans the weapon
 	int TurretCount = 0;                  // +0x808
 	WeaponStruct Weapon[MaxWeapons] = {}; // +0x898
@@ -69,5 +88,8 @@ public:
 	bool OmniCrusher = false;             // +0xD29  crushes anything that is not OmniCrushResistant
 	bool OmniCrushResistant = false;      // +0xD2A
 	bool ImmuneToPsionics = false;        // +0xD35
+	bool Warpable = false;                // +0xD3A  a temporal weapon may erase it
 	bool MissileSpawn = false;            // +0xD68  the spawned aircraft are missiles
+	bool Underwater = false;              // +0xD69
+	bool Organic = false;                 // +0xD97
 };

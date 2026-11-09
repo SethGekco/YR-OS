@@ -119,6 +119,7 @@ bool TechnoClass::HasAbility(int ability) const
 }
 
 // gamemd 0x70E1A0 TechnoClass::GetTurretWeapon()
+// Slot 253; the body is the same in every class's vtable.
 WeaponStruct * TechnoClass::GetTurretWeapon()
 {
 	if (GetTechnoType()->HasMultipleTurrets()) {
@@ -437,4 +438,136 @@ void TechnoClass::ExitedOpenTopped(TechnoClass * passenger) const
 	if (passenger != nullptr) {
 		passenger->InOpenToppedTransport = false;
 	}
+}
+
+#include "temporal/temporalclass.h"
+
+TechnoClass ** TechnoClass::ArrayItems = nullptr;
+int TechnoClass::ArrayCount = 0;
+
+// gamemd 0x6FB080 TechnoClass::StartReloading()
+void TechnoClass::StartReloading()
+{
+	// The type is fetched through slot 33 before every read, as in the
+	// original.
+	if (Ammo < GetTechnoType()->Ammo) {
+		if (Ammo == 0 && GetTechnoType()->EmptyReload != -1) {
+			// The timer's clock word (+0x200) receives an uninitialized stack
+			// word in the original; it is left alone here.
+			ReloadTimer.StartTime = Unsorted::CurrentFrame;
+			ReloadTimer.TimeLeft = GetTechnoType()->EmptyReload;
+			return;
+		}
+		int units = 1;
+		if (GetTechnoType()->PipWrap != 0) {
+			units = Ammo / GetTechnoType()->PipWrap;
+		}
+		ReloadTimer.StartTime = Unsorted::CurrentFrame;
+		ReloadTimer.TimeLeft = GetTechnoType()->Reload + GetTechnoType()->ReloadIncrement * units * units;
+	}
+}
+
+// gamemd 0x70DC60 TechnoClass::HasMultipleTurrets() const
+// (?) Ghidra's FUN_0070DC60; named by behavior
+bool TechnoClass::HasMultipleTurrets() const
+{
+	return GetTechnoType()->HasMultipleTurrets();
+}
+
+// gamemd 0x70E2B0 TechnoClass::IronCurtain(int, HouseClass*, bool)
+// (Ghidra's FUN_0070E2B0; the name is the slot's in YRpp's ObjectClass.h)
+void TechnoClass::IronCurtain(int duration, HouseClass * /*source*/, bool forceShield)
+{
+	// The timer's clock word receives an uninitialized stack word in the
+	// original; left alone here.
+	IronCurtainTimer.StartTime = Unsorted::CurrentFrame;
+	IronTintStage = 0;
+	IronCurtainTimer.TimeLeft = duration;
+	ForceShielded = forceShield ? 1 : 0;
+}
+
+// gamemd 0x70C5C0 TechnoClass::IsWarpingIn() const
+// (Ghidra's FUN_0070C5C0; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::IsWarpingIn() const
+{
+	return WarpingOut;
+}
+
+// gamemd 0x70C5D0 TechnoClass::IsWarpingSomethingOut() const
+// (Ghidra's FUN_0070C5D0; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::IsWarpingSomethingOut() const
+{
+	return TemporalImUsing != nullptr && TemporalImUsing->Target != nullptr;
+}
+
+// gamemd 0x701120 TechnoClass::IsArmed() const
+// (Ghidra's FUN_00701120; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::IsArmed() const
+{
+	WeaponStruct const * weapon = const_cast<TechnoClass *>(this)->GetTurretWeapon(); // slot 253
+	return weapon != nullptr && weapon->WeaponType != nullptr;
+}
+
+// gamemd 0x41BF30 TechnoClass::IsEngineer() const
+// (Ghidra's FUN_0041BF30; the name is the slot's in YRpp's TechnoClass.h.
+// The body lies in the lower range; it is this class's slot.)
+bool TechnoClass::IsEngineer() const
+{
+	return false;
+}
+
+// gamemd 0x41BFB0 TechnoClass::CanOccupyFire() const
+// (Ghidra's FUN_0041BFB0; the slot's name in YRpp's TechnoClass.h; the
+// body lies in the lower range.)
+bool TechnoClass::CanOccupyFire() const
+{
+	return false;
+}
+
+// gamemd 0x70F110 TechnoClass::RefreshMegaMission()
+// (Ghidra's FUN_0070F110; the slot's name in YRpp's TechnoClass.h)
+bool TechnoClass::RefreshMegaMission()
+{
+	return false;
+}
+
+// gamemd 0x6F3820 TechnoClass::SelectNavalTargeting(AbstractClass*) const
+// (Ghidra's FUN_006F3820; the slot's name in YRpp's TechnoClass.h)
+int TechnoClass::SelectNavalTargeting(AbstractClass * target) const
+{
+	if (target == nullptr || (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+		return -1;
+	}
+	TechnoClass const * techno = static_cast<TechnoClass const *>(target);
+	// Four fetches of the target's type through slot 33 in the original.
+	bool const underwater = techno->GetTechnoType()->Underwater;
+	bool const organic = techno->GetTechnoType()->Organic;
+	int const speedType = techno->GetTechnoType()->SpeedType;
+	bool const unnatural = techno->GetTechnoType()->Unnatural;
+	switch (GetTechnoType()->NavalTargeting) {
+	case 0: // Underwater_Never
+		if (!underwater) {
+			return 0;
+		}
+		return techno->CloakState != 0 ? -1 : 0;
+	case 1: // Underwater_Secondary
+		return underwater ? 1 : 0;
+	case 2: // Underwater_Only
+		return underwater ? 0 : -1;
+	case 3: // Organic_Secondary
+		if (organic || unnatural) {
+			return 1;
+		}
+		break;
+	case 4: // Seal_Special: SpeedType 3 (Amphibious) is spared
+		if (speedType != 3 && !organic) {
+			return 1;
+		}
+		break;
+	case 6: // Naval_None
+		return -1;
+	default:
+		break;
+	}
+	return 0;
 }

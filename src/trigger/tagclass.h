@@ -16,8 +16,8 @@ class TriggerClass;
 class TagClass : public AbstractClass
 {
 public:
-	// Vtable-only in the executable; AbstractType::Tag is 44.
-	AbstractType WhatAmI() const override { return static_cast<AbstractType>(44); }
+	// gamemd 0x6E58A0 TagClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::Tag; }
 
 	// Items and Count of the DynamicVectorClass<TagClass*> TagClass::Array at
 	// 0xB0E720 (MERGE when the vector exists).
@@ -44,6 +44,27 @@ public:
 	// Marks the tag destroyed and queues it in DestroyedObjects (when the
 	// vector takes it).
 	void Destroy();
+
+	// Whether the first trigger's chain has the event or action (through
+	// TriggerClass); false without a type (the first trigger itself is not
+	// checked, quirk kept: a tag with a type but no trigger reads through
+	// null in the original, here it answers false).
+	bool HasCrossesVerticalLineEvent() const;
+	bool HasCrossesHorizontalLineEvent() const;
+	bool HasZoneEntryByEvent() const;
+	bool HasAllowWinAction() const;
+
+	// Tells the first trigger's chain that global (local) variable
+	// `variable` changed (TriggerClass::NotifyGlobalChanged). The original
+	// calls through a null first trigger; here a tag without one does
+	// nothing.
+	void GlobalChanged(int variable);
+	void LocalChanged(int variable);
+
+	// The same for every tag in the array (statics; the variable is in ECX
+	// in the executable).
+	static void NotifyGlobalChanged(int variable);
+	static void NotifyLocalChanged(int variable);
 
 	TagTypeClass * Type = nullptr;          // +0x24
 	TriggerClass * FirstTrigger = nullptr;  // +0x28

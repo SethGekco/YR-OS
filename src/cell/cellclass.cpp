@@ -553,3 +553,175 @@ void CellClass::RemoveContent(ObjectClass * object, bool alt)
 		object->UnmarkAllOccupationBits(location);
 	}
 }
+
+#include "foot/footclass.h"
+#include "trigger/tagclass.h"
+
+DynamicVectorClass<CellStruct> CellClass::TaggedCells;
+
+// gamemd 0x486890 CellClass::GetCenterCoords(CoordStruct *) const
+CoordStruct * CellClass::GetCenterCoords(CoordStruct * result) const
+{
+	// GetCoords through the vtable (slot 18), raised by the bridge height
+	// on a bridge head.
+	GetCoords(result);
+	if ((Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+		result->Z += Unsorted::BridgeHeight;
+	}
+	return result;
+}
+
+namespace {
+
+// One ramp kind of GetFloorHeight's table at 0x81C900 (20 entries of five
+// doubles): the rise is X * XCoefficient + Y * YCoefficient (each scaled by
+// LevelHeight / 256) + Offset + Offset2, held between 0 and Maximum.
+struct SlopePlane
+{
+	double XCoefficient;
+	double YCoefficient;
+	double Offset;
+	double Maximum;
+	double Offset2;
+};
+
+// The table is a function-local static of the executable, initialized on
+// the first call from LevelHeight (the first entry's X, Y and Offset are
+// compile-time constants in .data: 1, 0, 0; everything from its Maximum on
+// is stored by the initializer at 0x47B3ED..0x47BA8E).
+struct SlopeTable
+{
+	SlopePlane Planes[20];
+};
+
+SlopeTable Make_Slope_Table()
+{
+	double const h = static_cast<double>(Unsorted::LevelHeight);
+	double const half = FPU::Chop_Multiply(h, 0.5);
+	double const twice = FPU::Chop_Add(h, h);
+	return SlopeTable{{
+		{1.0, 0.0, 0.0, h, 0.0},       // 1: rising toward +X
+		{0.0, 1.0, 0.0, h, 0.0},       // 2: rising toward +Y
+		{-1.0, 0.0, h, h, 0.0},        // 3: rising toward -X
+		{0.0, -1.0, h, h, 0.0},        // 4: rising toward -Y
+		{1.0, 1.0, -h, h, 0.0},        // 5..8: one corner raised
+		{-1.0, 1.0, 0.0, h, 0.0},
+		{-1.0, -1.0, h, h, 0.0},
+		{1.0, -1.0, 0.0, h, 0.0},
+		{1.0, 1.0, 0.0, h, 0.0},       // 9..12: three corners raised
+		{-1.0, 1.0, h, h, 0.0},
+		{-1.0, -1.0, twice, h, 0.0},
+		{1.0, -1.0, h, h, 0.0},
+		{1.0, 1.0, 0.0, twice, 0.0},   // 13..16: two levels along a diagonal
+		{-1.0, 1.0, h, twice, 0.0},
+		{-1.0, -1.0, twice, twice, 0.0},
+		{1.0, -1.0, h, twice, 0.0},
+		{0.0, 0.0, 0.0, half, half},   // 17..20: flat at half a level
+		{0.0, 0.0, h, half, -half},
+		{0.0, 0.0, 0.0, half, half},
+		{0.0, 0.0, h, half, -half},
+	}};
+}
+
+SlopePlane const * Slope_Planes()
+{
+	static SlopeTable const table = Make_Slope_Table();
+	return table.Planes;
+}
+
+} // namespace
+
+// gamemd 0x47B3A0 CellClass::GetFloorHeight(Point2D const &) const
+int CellClass::GetFloorHeight(Point2D const & position) const
+{
+	// From the disassembly. The base is Level * LevelHeight plus a half,
+	// truncated: for a negative level that truncation lands one lepton
+	// above the product (quirk kept).
+	double const levels = static_cast<double>(static_cast<int>(Level) * Unsorted::LevelHeight);
+	int const base = FPU::Ftol(FPU::Chop_Add(levels, 0.5));
+	if (SlopeIndex == 0) {
+		return base;
+	}
+	if (SlopeIndex > 20) {
+		// Deliberate change: the original indexes past the 20-entry table
+		// into whatever .data holds there; such a cell answers its level.
+		return base;
+	}
+	SlopePlane const & plane = Slope_Planes()[SlopeIndex - 1];
+	// The second static: LevelHeight / 256, computed once as a double.
+	static double const scale = FPU::Chop_Multiply(static_cast<double>(Unsorted::LevelHeight), 0.00390625);
+	double const y = static_cast<double>(position.Y & 0xFF);
+	double const x = static_cast<double>(position.X & 0xFF);
+	double rise = FPU::Chop_Multiply(FPU::Chop_Multiply(y, plane.YCoefficient), scale);
+	rise = FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Multiply(x, plane.XCoefficient), scale), rise);
+	rise = FPU::Chop_Add(rise, plane.Offset);
+	rise = FPU::Chop_Add(rise, plane.Offset2);
+	if (rise < 0.0) {
+		rise = 0.0;
+	}
+	if (rise > plane.Maximum) {
+		rise = plane.Maximum;
+	}
+	return FPU::Ftol(FPU::Chop_Add(static_cast<double>(base), rise));
+}
+
+// gamemd 0x47C5A0 CellClass::GetSomeObject(const CoordStruct&, bool)
+ObjectClass * CellClass::GetSomeObject(CoordStruct const & coords, bool alt) const
+{
+	if (Game::IsActive) {
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() == AbstractType::Aircraft) {
+				return object;
+			}
+		}
+	}
+	// The X and Y of the position are read as a Point2D.
+	ObjectClass * const techno = FindTechnoNearestTo(Point2D{coords.X, coords.Y}, alt, nullptr);
+	if (techno != nullptr) {
+		return techno;
+	}
+	if (Game::IsActive) {
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() == AbstractType::Terrain) {
+				return object;
+			}
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x485250 CellClass::ReplaceTag(TagClass*)
+void CellClass::ReplaceTag(TagClass * tag)
+{
+	if (AttachedTag != nullptr) {
+		--AttachedTag->InstanceCount;
+	}
+	AttachedTag = tag;
+	if (tag != nullptr) {
+		TaggedCells.AddItem(MapCoords); // inlined in the original
+		++AttachedTag->InstanceCount;
+	}
+}
+
+// gamemd 0x487D70 CellClass::TryAssignJumpjet(FootClass*)
+bool CellClass::TryAssignJumpjet(FootClass * jumpjet)
+{
+	FootClass * const occupant = Jumpjet;
+	if (jumpjet == nullptr) {
+		// The old occupant, if it really is a foot, is told it occupies the
+		// no-cell value: the CellStruct at 0x89E748, which 0x47B2F0 zeroes.
+		if (occupant != nullptr && (occupant->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+			occupant->Jumpjet_OccupyCell(CellStruct{0, 0});
+		}
+		Jumpjet = nullptr;
+		return true;
+	}
+	if (occupant != nullptr && occupant != jumpjet) {
+		return false;
+	}
+	Jumpjet = jumpjet;
+	if ((jumpjet->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+		jumpjet->Jumpjet_OccupyCell(MapCoords);
+	}
+	return true;
+}

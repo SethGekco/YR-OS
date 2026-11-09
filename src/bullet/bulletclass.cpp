@@ -21,3 +21,32 @@ void BulletClass::LoseTarget()
 	}
 	Target = nullptr;
 }
+
+DynamicVectorClass<BulletClass *> BulletClass::ScalableBullets;
+
+// gamemd 0x468B90 BulletClass::InWhichLayer() const
+Layer BulletClass::InWhichLayer() const
+{
+	return Type->Flat ? Layer::Surface : Layer::Air;
+}
+
+// gamemd 0x466660 BulletClass::GetFoundationData(bool) const
+CellStruct * BulletClass::GetFoundationData(bool includeBib) const
+{
+	(void)includeBib;
+	// A function-local static of the executable at 0x89DDF4, set to the
+	// terminator on the first call.
+	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
+	return terminator;
+}
+
+// gamemd 0x46B280 BulletClass::InitScalable()
+void BulletClass::InitScalable()
+{
+	ScalableBullets.AddItem(this); // inlined in the original
+	int extra = ScalableBullets.Count - 5;
+	if (extra < 0) {
+		extra = 0;
+	}
+	Type->SetScaledSpawnDelay(Type->SpawnDelay + extra / 3);
+}

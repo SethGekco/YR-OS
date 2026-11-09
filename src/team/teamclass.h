@@ -12,8 +12,8 @@ class TeamTypeClass;
 class TeamClass : public AbstractClass
 {
 public:
-	// Vtable-only in the executable; AbstractType::Team is 34.
-	AbstractType WhatAmI() const override { return static_cast<AbstractType>(34); }
+	// gamemd 0x6F0440 TeamClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::Team; }
 
 	// Items and Count of the DynamicVectorClass<TeamClass*> TeamClass::Array
 	// at 0x8B40E8 (MERGE when the vector exists).

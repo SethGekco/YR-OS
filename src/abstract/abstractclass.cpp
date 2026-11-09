@@ -100,3 +100,32 @@ char const * AbstractClass::GetRTTIName(AbstractType type)
 	}
 	return "Unknown"; // the string at 0x817130
 }
+
+#include "runtime/crc.h"
+
+// gamemd 0x410410 AbstractClass::ComputeCRC(CRCEngine &) const
+void AbstractClass::ComputeCRC(CRCEngine & crc) const
+{
+	crc(UniqueID);
+	crc(Dirty);
+}
+
+// gamemd 0x4104F0 AbstractClass::GetDestination(CoordStruct *, TechnoClass *) const
+CoordStruct * AbstractClass::GetDestination(CoordStruct * result, TechnoClass * docker) const
+{
+	(void)docker;
+	// GetCoords through the vtable (slot 18), copied into the result.
+	CoordStruct coords;
+	GetCoords(&coords);
+	*result = coords;
+	return result;
+}
+
+// gamemd 0x410540 AbstractClass::GetCenterCoords(CoordStruct *) const
+CoordStruct * AbstractClass::GetCenterCoords(CoordStruct * result) const
+{
+	CoordStruct coords;
+	GetCoords(&coords); // slot 18
+	*result = coords;
+	return result;
+}

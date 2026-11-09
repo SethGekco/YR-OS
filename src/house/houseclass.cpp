@@ -1,13 +1,21 @@
 #include "house/houseclass.h"
 
+#include "aircrafttype/aircrafttypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "map/mapclass.h"
+#include "map/waypointpathclass.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "types/technotypeclass.h"
 #include "types/tiberiumclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstring>
+#include <new>
 
 HouseClass * HouseClass::CurrentPlayer = nullptr;
 HouseClass ** HouseClass::ArrayItems = nullptr;
@@ -386,5 +394,617 @@ double HouseClass::GetArmorMultiplier(TechnoTypeClass const * type) const
 		return static_cast<double>(Type->ArmorBuildingsMult);
 	default:
 		return 1.0;
+	}
+}
+
+// gamemd 0x50E340 HouseClass::AddRef()
+unsigned long HouseClass::AddRef()
+{
+	return 1;
+}
+
+// gamemd 0x50E350 HouseClass::Release()
+unsigned long HouseClass::Release()
+{
+	return 1;
+}
+
+// gamemd 0x504730 HouseClass::Size() const
+int HouseClass::Size() const
+{
+	return 0x160B8;
+}
+
+// gamemd 0x50BDF0 HouseClass::GetCountryCostMultiplier(TechnoTypeClass const *) const (?)
+double HouseClass::GetCountryCostMultiplier(TechnoTypeClass const * type) const
+{
+	// The country's float is loaded onto the x87 stack (widened exactly).
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return static_cast<double>(Type->CostAircraftMult);
+	case AbstractType::InfantryType:
+		return static_cast<double>(Type->CostInfantryMult);
+	case AbstractType::UnitType:
+		return static_cast<double>(Type->CostUnitsMult);
+	case AbstractType::BuildingType:
+		if (static_cast<BuildingTypeClass const *>(type)->BuildCat == 5) { // Combat
+			return static_cast<double>(Type->CostDefensesMult);
+		}
+		return static_cast<double>(Type->CostBuildingsMult);
+	default:
+		return 1.0;
+	}
+}
+
+// gamemd 0x50BEB0 HouseClass::GetFactoryPlantCostMultiplier(TechnoTypeClass const *) const (?)
+double HouseClass::GetFactoryPlantCostMultiplier(TechnoTypeClass const * type) const
+{
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return static_cast<double>(CostAircraftMult);
+	case AbstractType::InfantryType:
+		return static_cast<double>(CostInfantryMult);
+	case AbstractType::UnitType:
+		return static_cast<double>(CostUnitsMult);
+	case AbstractType::BuildingType:
+		if (static_cast<BuildingTypeClass const *>(type)->BuildCat == 5) {
+			return static_cast<double>(CostDefensesMult);
+		}
+		return static_cast<double>(CostBuildingsMult);
+	default:
+		return 1.0;
+	}
+}
+
+// gamemd 0x50C050 HouseClass::GetCountrySpeedMultiplier(TechnoTypeClass const *) const (?)
+// (from the disassembly: the pseudocode keeps the float loads but not
+// the 1.0 at 0x7E2AC8 the other kinds answer)
+double HouseClass::GetCountrySpeedMultiplier(TechnoTypeClass const * type) const
+{
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return static_cast<double>(Type->SpeedAircraftMult);
+	case AbstractType::InfantryType:
+		return static_cast<double>(Type->SpeedInfantryMult);
+	case AbstractType::UnitType:
+		return static_cast<double>(Type->SpeedUnitsMult);
+	default:
+		// Buildings have no speed multiplier either.
+		return 1.0;
+	}
+}
+
+// gamemd 0x50C0A0 HouseClass::GetCountryBuildTimeMultiplier(TechnoTypeClass const *) const (?)
+double HouseClass::GetCountryBuildTimeMultiplier(TechnoTypeClass const * type) const
+{
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return static_cast<double>(Type->BuildtimeAircraftMult);
+	case AbstractType::InfantryType:
+		return static_cast<double>(Type->BuildtimeInfantryMult);
+	case AbstractType::UnitType:
+		return static_cast<double>(Type->BuildtimeUnitsMult);
+	case AbstractType::BuildingType:
+		if (static_cast<BuildingTypeClass const *>(type)->BuildCat == 5) {
+			return static_cast<double>(Type->BuildtimeDefensesMult);
+		}
+		return static_cast<double>(Type->BuildtimeBuildingsMult);
+	default:
+		return 1.0;
+	}
+}
+
+// gamemd 0x50D9C0 HouseClass::HasInfantrySelfHeal() const (?)
+bool HouseClass::HasInfantrySelfHeal() const
+{
+	return InfantrySelfHeal > 0;
+}
+
+// gamemd 0x50D9D0 HouseClass::HasUnitsSelfHeal() const (?)
+bool HouseClass::HasUnitsSelfHeal() const
+{
+	return UnitsSelfHeal > 0;
+}
+
+// gamemd 0x50DA80 HouseClass::GetEdge() const (?)
+int HouseClass::GetEdge() const
+{
+	int const edge = Edge;
+	if (edge < 0 || edge > 3) {
+		return 0;
+	}
+	return edge;
+}
+
+// gamemd 0x50DAC0 HouseClass::GetOppositeEdge() const (?)
+int HouseClass::GetOppositeEdge() const
+{
+	// North and south, east and west swap; anything else answers north.
+	switch (Edge) {
+	case 0:
+		return 2;
+	case 1:
+		return 3;
+	case 3:
+		return 1;
+	default:
+		return 0;
+	}
+}
+
+// gamemd 0x50DAA0 HouseClass::GetStartingEdge() const (?)
+int HouseClass::GetStartingEdge() const
+{
+	int const edge = StartingEdge;
+	if (edge < 0 || edge > 3) {
+		return 0;
+	}
+	return edge;
+}
+
+// gamemd 0x50DEF0 HouseClass::GetBaseCenter(CellStruct *) const
+CellStruct * HouseClass::GetBaseCenter(CellStruct * result) const
+{
+	// "Unset" is the zero CellStruct at 0xA8EF98 (static initializer
+	// 0x4F50A0), compared word by word.
+	if (BaseCenter.X == 0 && BaseCenter.Y == 0) {
+		*result = BaseSpawnCell;
+	} else {
+		*result = BaseCenter;
+	}
+	return result;
+}
+
+// gamemd 0x50DF30 HouseClass::GetBaseCenterCoords(CoordStruct *) const (?)
+CoordStruct * HouseClass::GetBaseCenterCoords(CoordStruct * result) const
+{
+	CellStruct center;
+	GetBaseCenter(&center);
+	if (center.X == 0 && center.Y == 0) {
+		// The zero CoordStruct at 0xA8EFF8 (static initializer 0x4F50B0).
+		*result = CoordStruct{0, 0, 0};
+		return result;
+	}
+	// The cell's position through its GetCoords slot (CellClass's own entry
+	// is not converted yet: AbstractClass's answers zero).
+	CellClass const * cell = MapClass::Instance.GetCellAt(center);
+	CoordStruct coords;
+	*result = *cell->GetCoords(&coords);
+	return result;
+}
+
+// gamemd 0x50E000 HouseClass::SetBaseSpawnCell(CellStruct) (?)
+void HouseClass::SetBaseSpawnCell(CellStruct cell)
+{
+	BaseSpawnCell = cell;
+}
+
+// gamemd 0x50DFE0 HouseClass::SetBaseCenter(CellStruct) (?)
+void HouseClass::SetBaseCenter(CellStruct cell)
+{
+	BaseCenter = cell;
+}
+
+// gamemd 0x50DFF0 HouseClass::ClearBaseCenter() (?)
+void HouseClass::ClearBaseCenter()
+{
+	BaseCenter = CellStruct{0, 0}; // the zero cell at 0xA8EF98
+}
+
+// gamemd 0x50DA00 HouseClass::SetPreferredTargetCell(CellStruct) (?)
+void HouseClass::SetPreferredTargetCell(CellStruct cell)
+{
+	PreferredTargetCell = cell;
+}
+
+// gamemd 0x50DA10 HouseClass::ClearPreferredTargetCell() (?)
+void HouseClass::ClearPreferredTargetCell()
+{
+	PreferredTargetCell = CellStruct{0, 0};
+}
+
+// gamemd 0x50DA20 HouseClass::SetPreferredDefensiveCell(CellStruct) (?)
+void HouseClass::SetPreferredDefensiveCell(CellStruct cell)
+{
+	PreferredDefensiveCell = cell;
+	PreferredDefensiveCellStartTime = Unsorted::CurrentFrame;
+}
+
+// gamemd 0x50DA50 HouseClass::ClearPreferredDefensiveCell() (?)
+void HouseClass::ClearPreferredDefensiveCell()
+{
+	PreferredDefensiveCellStartTime = -100;
+	PreferredDefensiveCell = CellStruct{0, 0};
+	PreferredDefensiveCell2 = CellStruct{0, 0};
+}
+
+// gamemd 0x4FC980 HouseClass::MarkGameOver() (?)
+bool HouseClass::MarkGameOver()
+{
+	if (!IsWinner && !IsGameOver && !IsLoser) {
+		IsGameOver = true;
+		// The timer's clock word (+0x29C) is stored from an uninitialized
+		// stack slot in the original; left alone here.
+		BorrowedTime.StartTime = Unsorted::CurrentFrame;
+		BorrowedTime.TimeLeft = 0;
+	}
+	return IsGameOver;
+}
+
+// gamemd 0x504740 HouseClass::EnsurePlanningPathExists(int)
+void HouseClass::EnsurePlanningPathExists(int index)
+{
+	if (PlanningPaths[index] == nullptr) {
+		// A failed allocation leaves the slot null.
+		PlanningPaths[index] = new (std::nothrow) WaypointPathClass(index);
+	}
+}
+
+// gamemd 0x5023B0 HouseClass::GetPlanningWaypointAt(CellStruct*)
+WaypointClass * HouseClass::GetPlanningWaypointAt(CellStruct const * cell)
+{
+	for (int pathIndex = 0; pathIndex < 12; ++pathIndex) {
+		if (PlanningPaths[pathIndex] == nullptr) {
+			PlanningPaths[pathIndex] = new (std::nothrow) WaypointPathClass(pathIndex);
+		}
+		// The original reads the path's count through a null path when the
+		// allocation failed; here such a path has no waypoints.
+		WaypointPathClass * path = PlanningPaths[pathIndex];
+		if (path == nullptr) {
+			continue;
+		}
+		for (int index = 0; index < path->Waypoints.Count; ++index) {
+			WaypointClass * waypoint = path->GetWaypoint(index);
+			// Leptons to cells, divided by 256 toward zero, compared as
+			// shorts.
+			int const x = waypoint->X;
+			int const y = waypoint->Y;
+			if (static_cast<short>((x + ((x >> 31) & 0xFF)) >> 8) == cell->X
+				&& static_cast<short>((y + ((y >> 31) & 0xFF)) >> 8) == cell->Y) {
+				return waypoint;
+			}
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x502460 HouseClass::GetPlanningWaypointProperties(WaypointClass*, int&, BYTE&)
+bool HouseClass::GetPlanningWaypointProperties(WaypointClass const * waypoint, int & pathIndex, unsigned char & waypointIndex)
+{
+	for (int path = 0; path < 12; ++path) {
+		if (PlanningPaths[path] == nullptr) {
+			PlanningPaths[path] = new (std::nothrow) WaypointPathClass(path);
+		}
+		WaypointPathClass * planning = PlanningPaths[path];
+		if (planning == nullptr) {
+			continue; // as GetPlanningWaypointAt
+		}
+		for (int index = 0; index < planning->Waypoints.Count; ++index) {
+			if (planning->GetWaypoint(index) == waypoint) {
+				pathIndex = path;
+				waypointIndex = static_cast<unsigned char>(index);
+				return true;
+			}
+		}
+	}
+	pathIndex = -1;
+	waypointIndex = 0;
+	return false;
+}
+
+// gamemd 0x502290 HouseClass::SelectedPathWaypointExistsAt(WaypointClass const *) (?)
+bool HouseClass::SelectedPathWaypointExistsAt(WaypointClass const * waypoint)
+{
+	int const pathIndex = SelectedPathIndex;
+	if (PlanningPaths[pathIndex] == nullptr) {
+		PlanningPaths[pathIndex] = new (std::nothrow) WaypointPathClass(pathIndex);
+	}
+	// A path that could not be made is read through null in the original;
+	// here it has no waypoints.
+	WaypointPathClass * path = PlanningPaths[pathIndex];
+	if (path == nullptr) {
+		return false;
+	}
+	return path->WaypointExistsAt(waypoint);
+}
+
+// gamemd 0x5090F0 HouseClass::SelectedPathHasRoom() const (?)
+bool HouseClass::SelectedPathHasRoom() const
+{
+	int const pathIndex = SelectedPathIndex;
+	if (pathIndex < 0 || pathIndex > 11) {
+		return false;
+	}
+	WaypointPathClass const * path = PlanningPaths[pathIndex];
+	if (path == nullptr) {
+		return false; // deliberate: the original dereferences it
+	}
+	return path->Waypoints.Count < RulesClass::Instance->MaxWaypointPathLength
+		&& path->CurrentWaypointIndex == -1;
+}
+
+// gamemd 0x505360 HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const*, DynamicVectorClass<BuildingTypeClass*> const&, int) const
+bool HouseClass::AllPrerequisitesAvailable(TechnoTypeClass const * item, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count) const
+{
+	RulesClass const & rules = *RulesClass::Instance;
+	for (int i = 0; i < item->Prerequisite.Count; ++i) {
+		int const prerequisite = item->Prerequisite.Items[i];
+		if (prerequisite < 0) {
+			// A generic prerequisite: any building of the rules' list for
+			// that kind will do.
+			DynamicVectorClass<BuildingTypeClass *> const * list = nullptr;
+			switch (prerequisite) {
+			case -6: list = &rules.BuildRefinery; break;
+			case -5: list = &rules.BuildTech; break;
+			case -4: list = &rules.BuildRadar; break;
+			case -3: list = &rules.BuildBarracks; break;
+			case -2: list = &rules.BuildWeapons; break;
+			case -1: list = &rules.BuildPower; break;
+			default:
+				// The original reads the count of a null list here;
+				// an unknown generic prerequisite is never satisfied.
+				return false;
+			}
+			bool found = false;
+			for (int k = 0; k < list->Count && !found; ++k) {
+				BuildingTypeClass * const candidate = list->Items[k]; // the list's GetItem slot
+				for (int j = 0; j < count; ++j) {
+					if (buildings.Items[j] == candidate) {
+						found = true;
+						break;
+					}
+				}
+			}
+			if (!found) {
+				return false;
+			}
+		} else {
+			if (count < 1) {
+				return false;
+			}
+			BuildingTypeClass * const wanted = BuildingTypeClass::ArrayItems[prerequisite];
+			bool found = false;
+			for (int j = 0; j < count; ++j) {
+				if (buildings.Items[j] == wanted) {
+					found = true;
+					break;
+				}
+			}
+			if (!found) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5005B0 HouseClass::FlagFactoryKind(AbstractType, bool, BuildCat) (?)
+void HouseClass::FlagFactoryKind(AbstractType type, bool naval, int buildCat)
+{
+	switch (static_cast<int>(type)) {
+	case 1:    // Unit
+	case 0x28: // UnitType
+		if (naval) {
+			ShipType_53D3 = 1;
+		} else {
+			VehicleType_53D2 = 1;
+		}
+		break;
+	case 2:    // Aircraft
+	case 3:    // AircraftType
+		AircraftType_53D0 = 1;
+		break;
+	case 6:    // Building
+	case 7:    // BuildingType
+		if (buildCat == 5) { // Combat
+			DefenseType_53D8 = 1;
+		} else {
+			BuildingType_53D4 = 1;
+		}
+		break;
+	case 0xF:  // Infantry
+	case 0x10: // InfantryType
+		InfantryType_53D1 = 1;
+		break;
+	default:
+		break;
+	}
+}
+
+// gamemd 0x500700 HouseClass::IsFactoryKindFlagged(AbstractType, bool, BuildCat) const (?)
+bool HouseClass::IsFactoryKindFlagged(AbstractType type, bool naval, int buildCat) const
+{
+	switch (static_cast<int>(type)) {
+	case 1:
+	case 0x28:
+		return (naval ? ShipType_53D3 : VehicleType_53D2) != 0;
+	case 2:
+	case 3:
+		return AircraftType_53D0 != 0;
+	case 6:
+	case 7:
+		return (buildCat == 5 ? DefenseType_53D8 : BuildingType_53D4) != 0;
+	case 0xF:
+	case 0x10:
+		return InfantryType_53D1 != 0;
+	default:
+		return false;
+	}
+}
+
+// gamemd 0x5007A0 HouseClass::SetFactoryKindFlag(AbstractType, bool, BuildCat, bool) (?)
+void HouseClass::SetFactoryKindFlag(AbstractType type, bool naval, int buildCat, bool value)
+{
+	unsigned char const flag = value ? 1 : 0;
+	switch (static_cast<int>(type)) {
+	case 1:
+	case 0x28:
+		if (naval) {
+			ShipType_53D3 = flag;
+		} else {
+			VehicleType_53D2 = flag;
+		}
+		break;
+	case 2:
+	case 3:
+		AircraftType_53D0 = flag;
+		break;
+	case 6:
+	case 7:
+		if (buildCat == 5) {
+			DefenseType_53D8 = flag;
+		} else {
+			BuildingType_53D4 = flag;
+		}
+		break;
+	case 0xF:
+	case 0x10:
+		InfantryType_53D1 = flag;
+		break;
+	default:
+		break;
+	}
+}
+
+// gamemd 0x500910 HouseClass::GetFactoryCount(AbstractType, bool) const (?)
+int HouseClass::GetFactoryCount(AbstractType type, bool naval) const
+{
+	switch (static_cast<int>(type)) {
+	case 1:
+	case 0x28:
+		return naval ? NumShipyards : NumWarFactories;
+	case 2:
+	case 3:
+		return NumAirpads;
+	case 6:
+	case 7:
+		return NumConYards;
+	case 0xF:
+	case 0x10:
+		return NumBarracks;
+	default:
+		return 0;
+	}
+}
+
+// gamemd 0x4FBD80 HouseClass::GetProducingType(AbstractType) const (?)
+TechnoTypeClass * HouseClass::GetProducingType(AbstractType type) const
+{
+	// Each kind's array is indexed without a bounds check.
+	switch (static_cast<int>(type)) {
+	case 1:
+	case 0x28:
+		if (ProducingUnitTypeIndex != -1) {
+			return UnitTypeClass::Array.Items[ProducingUnitTypeIndex];
+		}
+		break;
+	case 2:
+	case 3:
+		if (ProducingAircraftTypeIndex != -1) {
+			return AircraftTypeClass::Array.Items[ProducingAircraftTypeIndex];
+		}
+		break;
+	case 6:
+	case 7:
+		if (ProducingBuildingTypeIndex != -1) {
+			return BuildingTypeClass::ArrayItems[ProducingBuildingTypeIndex];
+		}
+		break;
+	case 0xF:
+	case 0x10:
+		if (ProducingInfantryTypeIndex != -1) {
+			return InfantryTypeClass::Array.Items[ProducingInfantryTypeIndex];
+		}
+		break;
+	default:
+		break;
+	}
+	return nullptr;
+}
+
+// gamemd 0x4FCE00 HouseClass::SetColorSchemeAndCredits(int, int, int) (?)
+void HouseClass::SetColorSchemeAndCredits(int colorSchemeIndex, int, int credits)
+{
+	StartingCredits = credits;
+	Balance = credits;
+	Type->ColorSchemeIndex = colorSchemeIndex; // +0xC0 of the country
+	ColorSchemeIndex = colorSchemeIndex;
+}
+
+// gamemd 0x4FA2E0 HouseClass::AdjustThreatPosed(int, int) (?)
+void HouseClass::AdjustThreatPosed(int index, int delta)
+{
+	// The 3x3 block around the index (the tables at 0x8243C8 and
+	// 0x8243EC): the full amount at the centre, half along the sides, a
+	// quarter at the corners. The array is 130 wide (0x82).
+	static int const Offsets[9] = {-131, -130, -129, -1, 0, 1, 129, 130, 131};
+	static int const Shifts[9] = {2, 1, 2, 1, 0, 1, 2, 1, 2};
+	bool const positive = delta >= 0;
+	int const magnitude = positive ? delta : -delta;
+	int * const flat = reinterpret_cast<int *>(&ThreatPosedEstimates[0][0]);
+	int const total = 130 * 130;
+	for (int k = 0; k < 9; ++k) {
+		int const amount = magnitude >> Shifts[k];
+		int const at = Offsets[k] + index;
+		if (at < 0 || at >= total) {
+			continue; // deliberate: the original writes outside the array
+		}
+		int & estimate = flat[at];
+		if (positive) {
+			estimate += amount;
+		} else {
+			estimate -= amount;
+		}
+		if (estimate < 0) {
+			estimate = 0;
+		}
+	}
+}
+
+// gamemd 0x4F9700 HouseClass::GiveWeed(int, int) (?)
+void HouseClass::GiveWeed(int count, int tiberiumIndex)
+{
+	// The capacity is loaded as a float (fild / fstp dword) and the weed
+	// held compared with it before each unit is added.
+	while (count > 0) {
+		float const capacity = static_cast<float>(RulesClass::Instance->WeedCapacity);
+		if (!(OwnedWeed.GetTotalAmount() < capacity)) {
+			break;
+		}
+		OwnedWeed.AddAmount(1.0f, tiberiumIndex);
+		--count;
+	}
+}
+
+// gamemd 0x50D560 HouseClass::AddStartingUnit(TechnoTypeClass *, CellStruct) (?)
+void HouseClass::AddStartingUnit(TechnoTypeClass * type, CellStruct cell)
+{
+	// The original writes the entry through the result of operator new
+	// without a check; an allocation failure skips the entry here.
+	StartingTechnoStruct * entry = new (std::nothrow) StartingTechnoStruct;
+	if (entry == nullptr) {
+		return;
+	}
+	entry->Cell = cell;
+	entry->Unit = type;
+	StartingUnits.AddItem(entry); // inlined in the original
+}
+
+// gamemd 0x50D5D0 HouseClass::ClearStartingUnits() (?)
+void HouseClass::ClearStartingUnits()
+{
+	for (int index = StartingUnits.Count - 1; index >= 0; --index) {
+		delete StartingUnits.Items[index];
+	}
+	StartingUnits.Clear(); // through the vtable (slot 3)
+}
+
+// gamemd 0x504860 HouseClass::PreferScout(HouseClass *) (?)
+void HouseClass::PreferScout(HouseClass * house)
+{
+	for (int index = 0; index < ScoutNodes.Count; ++index) {
+		if (ScoutNodes.Items[index].House == house) {
+			ScoutNodes.Items[index].IsPreferred = true;
+		}
 	}
 }

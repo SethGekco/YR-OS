@@ -12,11 +12,22 @@ class AnimTypeClass;
 class AnimClass : public ObjectClass
 {
 public:
-	// 0x426580: mov eax, 4.
+	// gamemd 0x426580 AnimClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Anim; }
 
-	// Slot 116 (+0x1D0). 0x425630 is vtable-only: Location.Z, plus the
-	// owner object's Location.Z when the animation is attached to one.
+	// Slot 18 (+0x48): the position, added to the owner object's when the
+	// animation follows one.
+	CoordStruct * GetCoords(CoordStruct * result) const override;
+
+	// Slot 34 (+0x88).
+	ObjectTypeClass * GetType() const override;
+
+	// Slot 46 (+0xB8): ObjectClass's key plus YSortAdjust.
+	int GetYSort() const override;
+
+	// Slot 116 (+0x1D0): Location.Z, plus the owner object's Location.Z
+	// when the animation is attached to one.
+	// gamemd 0x425630 AnimClass::GetZ() const
 	int GetZ() const override
 	{
 		if (OwnerObject != nullptr) {
@@ -25,9 +36,23 @@ public:
 		return Location.Z;
 	}
 
+	// Slot 123 (+0x1EC), AnimClass's own: the type's End frame.
+	virtual int GetEnd() const;
+
+	// Slots of ObjectClass's vtable src/object/objectclass.h does not
+	// declare yet; plain methods here (MERGE).
+	//
+	// Slot 30 (+0x78): Ground when following an object, else the type's
+	// Layer, else Air without a type.
+	Layer InWhichLayer() const;
+	// Slot 66 (+0x108): a one-cell footprint: the (0x7FFF, 0x7FFF)
+	// terminator alone.
+	CellStruct * GetFoundationData(bool includeBib) const;
+
 	StageClass Animation;             // +0xAC  Value is the current frame
 	AnimTypeClass * Type = nullptr;   // +0xC8
 	ObjectClass * OwnerObject = nullptr; // +0xCC  the object the animation follows
+	int YSortAdjust = 0;              // +0x104  the type's YSortAdjust
 	bool IsBuildingAnim = false;      // +0x118
 	bool UnderTemporal = false;       // +0x119  the building it belongs to is being warped out
 	bool Paused = false;              // +0x11A  does not advance or deal damage

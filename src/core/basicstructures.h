@@ -24,10 +24,11 @@ struct Vector3D
 {
 	Vector3D() = default;
 
-	// Two copies of the Vector3D<int> constructor exist in the executable
-	// (one per translation unit that used it); both store the three words.
+	// Three copies of the Vector3D<int> constructor exist in the executable
+	// (one per translation unit that used it); all store the three words.
 	// gamemd 0x41C230 Vector3D<int>::Vector3D(int, int, int)
 	// gamemd 0x437090 Vector3D<int>::Vector3D(int, int, int)
+	// gamemd 0x43A0B0 Vector3D<int>::Vector3D(int, int, int)
 	Vector3D(T x, T y, T z) : X(x), Y(y), Z(z) {}
 
 	T X;
@@ -65,3 +66,13 @@ struct RectangleStruct
 // The game's wide character is 16 bits (its strings are UTF-16); wchar_t is
 // 32 bits on Linux, so the conversion uses char16_t for it.
 using WideChar = char16_t;
+
+// The CoordStruct, Point2D and RectangleStruct operators the executable
+// has as member functions; free functions here like the CellStruct ones in
+// runtime/structures.h.
+bool operator==(Vector3D<int> const & left, Vector3D<int> const & right); // CoordStruct
+RectangleStruct operator-(RectangleStruct const & rectangle, Point2D const & offset);
+
+// (?) The length of a Point2D as the game's table square root, truncated;
+// named by behavior (YRpp's Vector2D::Magnitude returns a double).
+int Magnitude(Point2D const & point);

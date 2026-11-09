@@ -17,6 +17,12 @@ public:
 	// up, truncated. A __fastcall static in the original (height in ECX).
 	static int AdjustForZ(int height);
 
+	// Turns a cell-space offset (in cells, Y down the right edge) into the
+	// pixel offset of the isometric view: X = (x - y) * 30, Y = (x + y) * 15,
+	// each then divided by 256 toward zero (the original adds 255 to a
+	// negative sum before its arithmetic shift). Reads nothing of `this`.
+	Point2D * AdjustForZShapeMove(Point2D * result, Point2D const * offset) const;
+
 	// Leptons to pixels on the unscrolled map: x and y each contribute half
 	// of 60 (horizontal) and 30 (vertical) pixels per 256 leptons, the
 	// height lifts the point by AdjustForZ.
@@ -34,6 +40,9 @@ public:
 	CoordStruct * ClientToCoords(CoordStruct * result, Point2D const & client) const;
 
 	// The view's rectangle on the screen (YRpp: view_bound).
+	// The tactical view the game draws through (YRpp TacticalClass::Instance).
+	static TacticalClass * Instance;  // 0x887324
+
 	static RectangleStruct view_bound;  // 0xB0CE28
 
 	// (?) Pixels per lepton of height, a double set at start-up (sin 60

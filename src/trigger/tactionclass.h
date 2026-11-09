@@ -1,6 +1,15 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
+
+class HouseClass;
+class ObjectClass;
+class TagTypeClass;
+class TeamTypeClass;
+class TriggerClass;
+class TriggerTypeClass;
 
 // One action of a trigger type: an AbstractClass (0x24 bytes) followed by
 // the chain link and the action's kind and arguments. Names from YRpp's
@@ -11,8 +20,34 @@
 class TActionClass : public AbstractClass
 {
 public:
-	// Vtable-only in the executable; AbstractType::Action is 47.
-	AbstractType WhatAmI() const override { return static_cast<AbstractType>(47); }
+	// gamemd 0x6E4640 TActionClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::Action; }
+
+	// Every action: the DynamicVectorClass<TActionClass*> at 0xB0E658.
+	static DynamicVectorClass<TActionClass *> Array;
+
+	// An empty action (kind 0, no arguments), appended to Array (its
+	// ArrayIndex found by searching it), NotifyInvalidType and
+	// NotifyInvalidActionOrEvent.
+	TActionClass();
+
+	// The action handlers the executable dispatches by kind (YRpp names;
+	// the arguments are the acting house, the attached object, the trigger
+	// and the trigger's cell). Each answers whether it was carried out.
+	// RadarBlackout: a radar outage of Value frames for `house`; nothing
+	// without a house.
+	bool RadarBlackout(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// DeleteTrigger: destroys every live trigger of TriggerType.
+	bool DeleteTrigger(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// WakeupAllIdle: every live, placed techno sleeping (mission Sleep)
+	// that is not `house`'s is sent to Guard.
+	bool WakeupAllIdle(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetVeinGrowth / SetTiberiumGrowth / SetIceGrowth: the scenario's flag
+	// takes Value's low byte. ToggleTrainCrate flips the scenario's.
+	bool SetVeinGrowth(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetTiberiumGrowth(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetIceGrowth(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ToggleTrainCrate(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 
 	// Action kinds the converted code names (YRpp TriggerAction).
 	enum : int
@@ -29,6 +64,19 @@ public:
 	// 0. YRpp: GetFlags.
 	static int GetFlags(int actionKind);
 
+	int ArrayIndex = -1;                  // +0x24
 	TActionClass * NextAction = nullptr;  // +0x28
 	int ActionKind = 0;                   // +0x2C YRpp TriggerAction
+	TeamTypeClass * TeamType = nullptr;   // +0x30
+	int Param3 = 0;                       // +0x34  (YRpp: also Bounds.X)
+	int Param4 = 0;                       // +0x38
+	int Param5 = 0;                       // +0x3C
+	int Param6 = 0;                       // +0x40
+	int Waypoint = 0;                     // +0x44
+	int Value2 = 0;                       // +0x48  multipurpose
+	TagTypeClass * TagType = nullptr;     // +0x4C
+	TriggerTypeClass * TriggerType = nullptr; // +0x50
+	char TechnoID[0x19] = {};             // +0x54
+	char Text[0x20] = {};                 // +0x6D
+	int Value = 0;                        // +0x90  multipurpose
 };

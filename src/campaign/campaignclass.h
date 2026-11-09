@@ -20,6 +20,7 @@ public:
 	explicit CampaignClass(char const * id);
 	CampaignClass() = default;
 
+	// gamemd 0x46D080 CampaignClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Campaign; }
 
 	// Reads [Battles] of battle.ini: each value names a campaign, found in

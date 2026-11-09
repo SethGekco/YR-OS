@@ -1,6 +1,10 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "runtime/vectorclass.h"
+
+class HouseClass;
+class TeamTypeClass;
 
 // One event of a trigger type: an AbstractClass (0x24 bytes) followed by
 // the chain link, the kind and its argument. Names from YRpp's
@@ -11,8 +15,16 @@
 class TEventClass : public AbstractClass
 {
 public:
-	// Vtable-only in the executable; AbstractType::Event is 48.
-	AbstractType WhatAmI() const override { return static_cast<AbstractType>(48); }
+	// gamemd 0x71FA60 TEventClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::Event; }
+
+	// Every event: the DynamicVectorClass<TEventClass*> at 0xB0F1A0.
+	static DynamicVectorClass<TEventClass *> Array;
+
+	// An empty event (kind 0, no team type, value 0, empty string, no
+	// house), appended to Array (its ArrayIndex found by searching it),
+	// NotifyInvalidActionOrEvent and NotifyInvalidType.
+	TEventClass();
 
 	// Event kinds the converted code names (YRpp TriggerEvent).
 	enum : int
@@ -38,7 +50,11 @@ public:
 	bool GetStateA() const;
 	bool GetStateB() const;
 
+	int ArrayIndex = -1;                // +0x24
 	TEventClass * NextEvent = nullptr;  // +0x28
 	int EventKind = 0;                  // +0x2C YRpp TriggerEvent
+	TeamTypeClass * TeamType = nullptr; // +0x30
 	int Value = 0;                      // +0x34 the kind's argument (variable, frames, ...)
+	char String[0x1C] = {};             // +0x38
+	HouseClass * House = nullptr;       // +0x54
 };

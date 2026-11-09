@@ -56,23 +56,21 @@ void BuildingClass::EnableTemporal()
 #include "abstracttype/abstracttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 
-// BuildingClass::IsStrange() const at 0x457620: no pseudocode (vtable-only);
-// mov ecx, [ecx+0x520]; jmp 0x465D40 (BuildingTypeClass::IsVehicle).
+// gamemd 0x457620 BuildingClass::IsStrange() const
+// A jump into the type's IsVehicle.
 bool BuildingClass::IsStrange() const
 {
 	return Type->IsVehicle();
 }
 
-// BuildingClass::GetType() const at 0x459EE0: no pseudocode (vtable-only);
-// mov eax, [ecx+0x520]; ret.
+// gamemd 0x459EE0 BuildingClass::GetType() const
 ObjectTypeClass * BuildingClass::GetType() const
 {
 	return Type;
 }
 
-// BuildingClass::GetUIName() const at 0x459ED0: no pseudocode (vtable-only);
-// mov eax, [ecx+0x520]; mov eax, [eax+0x60]; ret: the type's UIName, read
-// without a null check.
+// gamemd 0x459ED0 BuildingClass::GetUIName() const
+// The type's UIName, read without a null check.
 WideChar const * BuildingClass::GetUIName() const
 {
 	return Type->UIName;
@@ -94,8 +92,8 @@ bool BuildingClass::CanBeRepaired() const
 	return TechnoClass::CanBeRepaired();
 }
 
-// BuildingClass::GetRenderCoords(CoordStruct *) const at 0x459EF0: no
-// pseudocode (vtable-only); Location with 128 leptons taken off X and Y.
+// gamemd 0x459EF0 BuildingClass::GetRenderCoords(CoordStruct *) const
+// Location with 128 leptons taken off X and Y.
 CoordStruct * BuildingClass::GetRenderCoords(CoordStruct * result) const
 {
 	result->X = Location.X - 128;
@@ -122,4 +120,214 @@ int BuildingClass::GetPowerDrain() const
 		}
 	}
 	return drain;
+}
+
+#include "cell/cellclass.h"
+#include "game/globals.h"
+#include "infantry/infantryclass.h"
+#include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+#include "runtime/fpu.h"
+#include "unit/unitclass.h"
+
+// gamemd 0x447AC0 BuildingClass::GetCoords(CoordStruct *) const
+CoordStruct * BuildingClass::GetCoords(CoordStruct * result) const
+{
+	int const height = Type->GetFoundationHeight(false);
+	int const width = Type->GetFoundationWidth();
+	result->X = Location.X + width * 128 - 128;
+	result->Y = Location.Y + height * 128 - 128;
+	result->Z = Location.Z;
+	return result;
+}
+
+// gamemd 0x449410 BuildingClass::GetYSort() const
+int BuildingClass::GetYSort() const
+{
+	return ObjectClass::GetYSort() + (Type->TurretAnimIsVoxel ? 0x20 : 0) - (Type->Gate ? 0x10 : 0);
+}
+
+namespace {
+
+// The cell under a lepton position: each coordinate divided by 256
+// toward zero, as the two occupation functions inline it.
+CellStruct Cell_Of(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+}
+
+} // namespace
+
+// gamemd 0x453D60 BuildingClass::MarkAllOccupationBits(CoordStruct const &)
+void BuildingClass::MarkAllOccupationBits(CoordStruct const & coords)
+{
+	MapClass::Instance.GetCellAt(Cell_Of(coords))->OccupationFlags |= 0x80;
+}
+
+// gamemd 0x453DC0 BuildingClass::UnmarkAllOccupationBits(CoordStruct const &)
+void BuildingClass::UnmarkAllOccupationBits(CoordStruct const & coords)
+{
+	MapClass::Instance.GetCellAt(Cell_Of(coords))->OccupationFlags &= ~0x80u;
+}
+
+// gamemd 0x455DA0 BuildingClass::IsUnitFactory() const
+bool BuildingClass::IsUnitFactory() const
+{
+	BuildingTypeClass const * const type = Type;
+	if (type->Factory != AbstractType::UnitType && type->Factory != AbstractType::InfantryType
+		&& !type->Cloning && !type->UnitRepair) {
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x455D50 BuildingClass::SetDestination(AbstractClass *, bool)
+// (Ghidra's FUN_00455D50; the name is the slot's in YRpp's TechnoClass.h)
+void BuildingClass::SetDestination(AbstractClass * destination, bool unknown)
+{
+	if (CurrentMission == Mission::Selling) {
+		return;
+	}
+	if (IsUnitFactory() || Type->ConstructionYard) { // slot 161
+		SetArchiveTarget(destination);
+	}
+	TechnoClass::SetDestination(destination, unknown);
+}
+
+// gamemd 0x4500A0 BuildingClass::GetTargetCoords(CoordStruct *) const
+CoordStruct * BuildingClass::GetTargetCoords(CoordStruct * result) const
+{
+	CoordStruct coords;
+	GetCoords(&coords); // slot 18
+	CoordStruct const & offset = Type->TargetCoordOffset;
+	result->X = offset.X + coords.X;
+	result->Y = offset.Y + coords.Y;
+	result->Z = offset.Z + coords.Z;
+	return result;
+}
+
+// gamemd 0x44F640 BuildingClass::GetExitCoords(CoordStruct *, int) const
+CoordStruct * BuildingClass::GetExitCoords(CoordStruct * result, int unused) const
+{
+	(void)unused;
+	// "No exit" is the CoordStruct at 0x89C848, storage nothing writes but
+	// the functions that compare with it, so (0, 0, 0).
+	CoordStruct const & exit = Type->ExitCoord;
+	if (exit.X == 0 && exit.Y == 0 && exit.Z == 0) {
+		return GetCoords(result); // slot 18
+	}
+	result->X = exit.X + Location.X;
+	result->Y = exit.Y + Location.Y;
+	result->Z = exit.Z + Location.Z;
+	return result;
+}
+
+// gamemd 0x458DD0 BuildingClass::CanOccupyFire() const
+bool BuildingClass::CanOccupyFire() const
+{
+	return Type->CanBeOccupied && Type->CanOccupyFire && GetOccupantCount() > 0; // slot 258
+}
+
+// gamemd 0x458E00 BuildingClass::GetOccupyRangeBonus() const
+int BuildingClass::GetOccupyRangeBonus() const
+{
+	int const height = Type->GetFoundationHeight(false);
+	int const width = Type->GetFoundationWidth();
+	if (width < height) {
+		return Type->GetFoundationWidth() / 2;
+	}
+	return Type->GetFoundationHeight(false) / 2;
+}
+
+// gamemd 0x44E7B0 BuildingClass::GetPowerOutput()
+int BuildingClass::GetPowerOutput() const
+{
+	if (IsBeingWarpedOut()) { // slot 117
+		return 0;
+	}
+	BuildingTypeClass const * const type = Type;
+	int output = type->Power;
+	if (HasExtraPowerBonus) {
+		output += type->ExtraPowerBonus;
+	}
+	if ((type->UnitAbsorb || type->InfantryAbsorb) && type->ExtraPowerBonus > 0 && Passengers.NumPassengers > 0) {
+		output += type->ExtraPowerBonus * Passengers.NumPassengers;
+	}
+	if (UpgradeLevel != 0) {
+		for (BuildingTypeClass const * upgrade : Upgrades) {
+			if (upgrade != nullptr) {
+				output += upgrade->Power;
+			}
+		}
+	}
+	if (output > 0 && HasPower) {
+		// Scaled by the health fraction, truncated (the product is the x87's).
+		return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(output), GetHealthPercentage()));
+	}
+	return 0;
+}
+
+// gamemd 0x457A10 BuildingClass::IsAllFogged()
+bool BuildingClass::IsAllFogged() const
+{
+	CellStruct origin;
+	GetMapCoords(&origin); // slot 110
+	for (CellStruct const * offset = Type->GetFoundationData(false); offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		// 16-bit sums, as CellStruct's operator+ makes them.
+		CellStruct const cell = origin + *offset;
+		if ((MapClass::Instance.GetCellAt(cell)->Flags & static_cast<unsigned>(CellFlag::Fogged)) == 0) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x4593A0 BuildingClass::UnloadBunker()
+void BuildingClass::UnloadBunker()
+{
+	TechnoClass * const linked = BunkerLinkedItem;
+	if (linked == nullptr || linked->WhatAmI() != AbstractType::Unit) {
+		return;
+	}
+	UnitClass * const unit = static_cast<UnitClass *>(linked);
+	// Deliberate change: the original raises a COM error (E_POINTER) through
+	// _com_issue_error for a unit without a locomotor; here such a unit is
+	// unlinked without being moved.
+	if (unit->Locomotor != nullptr) {
+		unit->Locomotor->Power_On(); // ILocomotion slot 22
+		CoordStruct coords;
+		GetCoords(&coords); // slot 18
+		// One cell toward the south-west, half a cell each way.
+		unit->Locomotor->Force_Track(0x47, CoordStruct{coords.X - 128, coords.Y + 128, coords.Z}); // slot 28
+	}
+	unit->SetSpeedPercentage(1.0); // slot 337
+	unit->BunkerLinkedItem = nullptr;
+	BunkerLinkedItem = nullptr;
+	SendToFirstLink(RadioCommand::NotifyUnlink); // slot 157
+}
+
+// gamemd 0x455B90 BuildingClass::GetFWFlags()
+unsigned BuildingClass::GetFWFlags() const
+{
+	// The cell under the position (its X and Y read as a Point2D).
+	CellClass const * const here = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y});
+	unsigned flags = 0;
+	for (int facing = 0; facing < 8; facing += 2) {
+		ObjectClass const * const object = here->GetNeighbourCell(static_cast<FacingType>(facing))->GetBuilding();
+		if (object == nullptr) {
+			continue;
+		}
+		// The neighbour's type is read from its Type field (+0x520).
+		BuildingClass const * const building = static_cast<BuildingClass const *>(object);
+		if (building->Type->FirestormWall && !building->InLimbo && building->IsAlive) {
+			flags |= 1u << ((facing >> 1) & 0x1F);
+		}
+	}
+	return flags;
+}
+
+// gamemd 0x4598A0 BuildingClass::IsAbsorbAllowed() (YRpp: TechnoClass::IsAbsorbAllowed)
+bool BuildingClass::IsAbsorbAllowed() const
+{
+	return Type->UnitAbsorb || Type->InfantryAbsorb;
 }

@@ -11,7 +11,12 @@
 class SuperWeaponTypeClass : public AbstractTypeClass
 {
 public:
+	// gamemd 0x6CE8F0 SuperWeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::SuperWeaponType; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x6CEA10 SuperWeaponTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
 
 	// Items and Count of the DynamicVectorClass<SuperWeaponTypeClass*>
 	// SuperWeaponTypeClass::Array at 0xA8E330 (MERGE when the vector exists).
@@ -21,8 +26,10 @@ public:
 	// The first type in the array whose Action is `action`, or null.
 	static SuperWeaponTypeClass * FindFirstOfAction(int action);
 
+	int ArrayIndex = -1;              // +0x98
 	int RechargeTime = 0;             // +0xB0 in frames
 	int Action = 0;                   // +0xBC YRpp Action: the mouse action its targeting uses
 	bool UseChargeDrain = false;      // +0xE5
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never
+	bool ManualControl = false;       // +0xF5 a charge-drain weapon the player switches on and off
 };

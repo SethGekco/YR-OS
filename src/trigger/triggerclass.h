@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "runtime/timer.h"
+#include "runtime/vectorclass.h"
 
 class HouseClass;
 class TriggerTypeClass;
@@ -16,9 +17,21 @@ class TriggerTypeClass;
 class TriggerClass : public AbstractClass
 {
 public:
-	// Vtable-only in the executable (slot 11 of the AbstractClass vtable);
-	// written from the vtable's evidence: AbstractType::Trigger is 38.
-	AbstractType WhatAmI() const override { return static_cast<AbstractType>(38); }
+	// gamemd 0x726940 TriggerClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::Trigger; }
+
+	// Every live trigger: the DynamicVectorClass<TriggerClass*> at 0xA8EAE8.
+	static DynamicVectorClass<TriggerClass *> Array;
+
+	// A trigger of `type`, enabled, its timer started on the current frame
+	// with nothing left, appended to NotifyInvalidType, NotifyInvalidTrigger
+	// and Array; with a type, the timers are reset and the trigger is
+	// disabled when the type is or does not exist at the scenario's
+	// difficulty.
+	explicit TriggerClass(TriggerTypeClass * type);
+
+	// The loading path and the tests.
+	TriggerClass() = default;
 
 	// (?) The trigger's owning house; used by actions whose house argument is
 	// 8997 ("the trigger's house"). Named by behavior.
@@ -56,4 +69,5 @@ public:
 	bool Destroyed = false;                // +0x30
 	CDTimerClass Timer;                    // +0x34
 	unsigned OccuredEvents = 0;            // +0x40 one bit per event, in chain order
+	bool Enabled = false;                  // +0x44
 };

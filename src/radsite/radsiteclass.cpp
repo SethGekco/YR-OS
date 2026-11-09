@@ -40,3 +40,32 @@ int RadSiteClass::GetSpread() const
 {
 	return Spread;
 }
+
+#include "game/globals.h"
+
+DynamicVectorClass<RadSiteClass *> RadSiteClass::Array;
+
+// gamemd 0x65B1E0 RadSiteClass::RadSiteClass()
+RadSiteClass::RadSiteClass()
+	: AbstractClass()
+{
+	LightSource = nullptr;
+	RadLevelTimer.StartTime = Unsorted::CurrentFrame;
+	RadLevelTimer.TimeLeft = 0;
+	RadLightTimer.TimeLeft = 0;
+	RadLightTimer.StartTime = Unsorted::CurrentFrame;
+	BaseCell = CellStruct{0, 0};
+	Spread = 0;
+	SpreadInLeptons = 0;
+	RadLevel = 0;
+	LevelSteps = 0;
+	Intensity = 0;
+	// Tint (+0x58..+0x63) is not written.
+	IntensitySteps = 0;
+	IntensityDecrement = 0;
+	RadDuration = 0;
+	RadTimeLeft = 0;
+	// The original stores the four vtable pointers and appends to Array
+	// with DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this);
+}

@@ -1,11 +1,16 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "audio/audiocontroller.h"
 #include "mission/missioncontrolclass.h"
 #include "runtime/structures.h"
+#include "runtime/vectorclass.h"
 
+class AnimClass;
+class BombClass;
 class CellClass;
 class HouseClass;
+class LineTrail;
 class ObjectTypeClass;
 class TagClass;
 class TechnoClass;
@@ -41,10 +46,38 @@ enum class Layer : int
 class ObjectClass : public AbstractClass
 {
 public:
+	// A fresh object: full health (255), in limbo, alive, visible, at the
+	// origin, registered in the four pointer-expiry lists, flagged as an
+	// ObjectClass.
+	ObjectClass();
+
+	// Slot 10 (+0x28): `object` has died. Drops it as the attached tag
+	// (giving the tag back an instance), unlinks it from NextObject when
+	// `removed`, and forgets it as the parachute. AbstractClass does not
+	// declare the slot yet, so this is a new virtual here.
+	virtual void PointerExpired(AbstractClass * object, bool removed);
+
+	// Slot 17 (+0x44): not alive. AbstractClass does not declare the slot
+	// yet (its own entry 0x410440 is vtable-only).
+	virtual bool IsDead() const;
+
 	// Slots 20 and 21 (+0x50, +0x54): on the map and lower / not lower than
 	// two cell levels above the ground.
 	bool IsOnFloor() const override;
 	bool IsInAir() const override;
+
+	// Slot 24 (+0x60): the animation `anim` has died; forgotten as the
+	// parachute.
+	virtual void AnimPointerExpired(AnimClass * anim);
+
+	// Slots 28 and 29 (+0x70, +0x74): what a click would do over a cell or
+	// an object: nothing (YRpp Action::None) for an ObjectClass.
+	virtual int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const;
+	virtual int MouseOverObject(ObjectClass const * object, bool ignoreForce) const;
+
+	// Slot 30 (+0x78): Ground unless in the air; then Top from
+	// [JumpjetControls] CruiseHeight up, Air below it.
+	virtual Layer InWhichLayer() const;
 
 	// Slot 18 (+0x48): copies Location to `result` and returns it.
 	CoordStruct * GetCoords(CoordStruct * result) const override;
@@ -57,8 +90,8 @@ public:
 	// is really a vehicle). ObjectClass's entry (0x4263B0) is `xor al, al`.
 	virtual bool IsStrange() const { return false; }
 
-	// Slot 33 (+0x84). ObjectClass's own answer is null (0x5F6BC0 is
-	// vtable-only: xor eax, eax; ret).
+	// Slot 33 (+0x84). ObjectClass's own answer is null.
+	// gamemd 0x5F6BC0 ObjectClass::GetTechnoType() const
 	virtual TechnoTypeClass * GetTechnoType() const { return nullptr; }
 
 	// Slot 34 (+0x88): the type this object is an instance of. ObjectClass's
@@ -66,12 +99,26 @@ public:
 	// classes answer their Type field.
 	virtual ObjectTypeClass * GetType() const { return nullptr; }
 
+	// Slot 35 (+0x8C): the houses that may own this object, as the bits of
+	// an IndexBitfield<HouseTypeClass*>: every country for an ObjectClass.
+	virtual unsigned GetTypeOwners() const;
+
 	// Slot 36 (+0x90): the display name. ObjectClass's entry (0x4263C0)
 	// answers the constant at 0x8182E0, L"No name".
 	virtual WideChar const * GetUIName() const;
 
-	// Slot 37 (+0x94). ObjectClass's entry (0x5F42B0) is `xor al, al`.
+	// Slot 37 (+0x94). ObjectClass's entry is `xor al, al`.
+	// gamemd 0x5F42B0 ObjectClass::CanBeRepaired() const
 	virtual bool CanBeRepaired() const { return false; }
+
+	// Slots 38, 39, 40 (+0x98, +0x9C, +0xA0): all false for an ObjectClass.
+	virtual bool CanBeSold() const;
+	virtual bool IsActive() const;
+	virtual bool IsControllable() const;
+
+	// Slot 42 (+0xA8): where a docker meets this object: its own position
+	// (the docker is not read).
+	virtual CoordStruct * GetDockCoords(CoordStruct * result, TechnoClass * docker) const;
 
 	// Slot 43 (+0xAC): where the object is drawn: GetCoords for an
 	// ObjectClass.
@@ -90,9 +137,21 @@ public:
 	// FootClass answers whether it is frozen still.
 	virtual bool IsStandingStill() const { return true; }
 
+	// Slots 50 and 52 (+0xC8, +0xD0): disguised as something of `house` /
+	// the house the disguise shows. ObjectClass's entries lie in the lower
+	// range (0x426430, 0x41BE70) and answer false and null; they are
+	// converted here with the class (docs/PLAN.md, wave 3b).
+	virtual bool IsDisguisedAs(HouseClass * house) const;
+	virtual HouseClass * GetDisguiseHouse(bool disguisedAgainstAllies) const;
+
 	// Slot 53 (+0xD4): takes the object off the map. Pure here: ObjectClass's
 	// own body (0x5F4D30, 398 bytes) and every override are not converted.
 	virtual bool Limbo() = 0;
+
+	// Slots 56 and 57 (+0xE0, +0xE4): bookkeeping when destroyed by / when
+	// having destroyed something: nothing for an ObjectClass.
+	virtual void RegisterDestruction(TechnoClass * destroyer);
+	virtual void RegisterKill(HouseClass * destroyer);
 
 	// Slot 61 (+0xF4): clears the occupation bit of the cell under `coords`.
 	// Pure here: ObjectClass's body (0x5F6120) needs MapClass::GetZPos, which
@@ -100,15 +159,69 @@ public:
 	virtual void UnmarkAllOccupationBits(CoordStruct const & coords) = 0;
 
 	// Slot 63 (+0xFC): the object is bumped, damaged or detected. ObjectClass's
-	// entry (0x5F4310) is a bare `ret`; TechnoClass uncloaks.
+	// entry is a bare `ret`; TechnoClass uncloaks.
+	// gamemd 0x5F4310 ObjectClass::Reveal()
 	virtual void Reveal() {}
+
+	// Slot 64 (+0x100): asks the object to let `techno` out at `cell`: an
+	// ObjectClass refuses (0, YRpp KickOutResult::Failed).
+	virtual int KickOutUnit(TechnoClass * techno, CellStruct cell);
+
+	// Slot 69 (+0x114): draws the object; nothing for an ObjectClass. (The
+	// MissionClass vtable holds the same entry.)
+	virtual void DrawIt(Point2D const * location, RectangleStruct const * bounds) const;
+
+	// Slot 70 (+0x118): forwards to DrawIt.
+	virtual void DrawAgain(Point2D const & location, RectangleStruct const & bounds) const;
+
+	// Slots 71 and 72 (+0x11C, +0x120): nothing for an ObjectClass.
+	virtual void Undiscover();
+	virtual void See(unsigned unknown1, unsigned unknown2);
+
+	// Slots 78 and 79 (+0x138, +0x13C): whether the player may select the
+	// object: not when disguised against the player with no house to show;
+	// otherwise the type's Selectable. CanBeSelectedNow answers CanBeSelected.
+	virtual bool CanBeSelected() const;
+	virtual bool CanBeSelectedNow() const;
+
+	// Slots 80, 81, 82 (+0x140, +0x144, +0x148): a cell or object click
+	// does nothing (false); Flash does nothing.
+	virtual bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown);
+	virtual bool ObjectClickedAction(int action, ObjectClass * target, bool unknown);
+	virtual void Flash(int duration);
 
 	// Slot 88 (+0x160). ObjectClass's entry (0x426490) is `xor al, al`.
 	virtual bool IsIronCurtained() const { return false; }
 
-	// Slot 97 (+0x184). ObjectClass's entry (0x5F43E0) is `or eax, -1`: no
-	// mission; MissionClass answers its current one.
+	// Slots 89 and 90 (+0x164, +0x168): never close enough; no range.
+	virtual bool IsCloseEnough3D(unsigned unknown1, unsigned unknown2) const;
+	virtual int GetWeaponRange(int weaponIndex) const;
+
+	// Slots 93 to 96 (+0x174 .. +0x180): an ObjectClass does not scatter,
+	// ignite (false) or extinguish, and is worth no points.
+	virtual void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination);
+	virtual bool Ignite();
+	virtual void Extinguish();
+	virtual unsigned GetPointsValue() const;
+
+	// Slot 97 (+0x184). ObjectClass's entry is `or eax, -1`: no mission;
+	// MissionClass answers its current one.
+	// gamemd 0x5F43E0 ObjectClass::GetCurrentMission() const
 	virtual Mission GetCurrentMission() const { return Mission::None; }
+
+	// Slot 102 (+0x198): whether `house` has just found the object: any
+	// house does.
+	virtual bool DiscoveredBy(HouseClass * house);
+
+	// Slots 103 and 104 (+0x19C, +0x1A0): nothing for an ObjectClass.
+	virtual void SetRepairState(int state);
+	virtual void Sell(int control);
+
+	// Slot 105 (+0x1A4): nothing for an ObjectClass.
+	virtual void AssignPlanningPath(int pathIndex, signed char waypointIndex);
+
+	// Slot 109 (+0x1B4): stores the position.
+	virtual void SetLocation(CoordStruct const & coords);
 
 	// Slot 110 (+0x1B8): Location as a cell, each coordinate divided by 256
 	// toward zero.
@@ -118,13 +231,13 @@ public:
 	// off the map).
 	virtual CellClass * GetCell() const;
 
-	// Slot 114 (+0x1C8): Location.Z over the ground (less the bridge height
-	// when on a bridge). Pure here: the body (0x5F5F40, vtable-only) calls
-	// MapClass::GetZPos, which waits for CellClass::GetFloorHeight.
-	virtual int GetHeight() const = 0;
+	// Slot 114 (+0x1C8): Location.Z over the ground under it (MapClass::
+	// GetZPos), less the bridge height when on a bridge. Every class of the
+	// hierarchy keeps this entry in its vtable.
+	virtual int GetHeight() const;
 
-	// Slot 116 (+0x1D0): Location.Z (0x5F5F30 is vtable-only: mov eax,
-	// [ecx+0xA4]; ret).
+	// Slot 116 (+0x1D0): Location.Z.
+	// gamemd 0x5F5F30 ObjectClass::GetZ() const
 	virtual int GetZ() const { return Location.Z; }
 
 	// Slot 117 (+0x1D4). ObjectClass's entry (0x4264E0) is `xor al, al`;
@@ -165,17 +278,49 @@ public:
 	// iron-curtained.
 	bool IsCrushable(TechnoClass const * crusher) const;
 
+	// (?) Drawing-order comparisons through GetYSort: this object sorts
+	// before (lower key) / after (higher key) `other`. Named by behavior.
+	bool SortsBefore(ObjectClass const * other) const;
+	bool SortsAfter(ObjectClass const * other) const;
+
+	// (?) The mean of the objects' Locations, written into `result` and
+	// returned; a __fastcall free function of this file in the executable
+	// (result in ECX, the vector in EDX). Named by behavior. The original
+	// divides by the count unguarded (a fault on an empty vector); here an
+	// empty vector gives (0, 0, 0).
+	static CoordStruct * AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
+
+	int unknown_24 = 0;                 // +0x24  YRpp's name
+	int unknown_28 = 0;                 // +0x28  YRpp's name
+	int FallRate = 0;                   // +0x2C  leptons per frame while falling (positive moves up)
 	// Next object in the same cell (or transport): a singly linked list
 	// threaded through the objects themselves.
 	ObjectClass * NextObject = nullptr; // +0x30
 	TagClass * AttachedTag = nullptr;   // +0x34
+	BombClass * AttachedBomb = nullptr; // +0x38  an Ivan bomb
+	AudioController AmbientSoundController; // +0x3C
+	AudioController CustomSoundController;  // +0x50
+	int CustomSound = -1;               // +0x64
+	bool BombVisible = false;           // +0x68  the bomb is in sight of the player's bomb-seeing units
 	int Health = 0;                     // +0x6C
+	int EstimatedHealth = 0;            // +0x70  for threat estimation
 	bool IsOnMap = false;               // +0x74  placed on the map
+	int unknown_78 = 0;                 // +0x78  YRpp's name; the constructor sets 1
+	int unknown_7C = 0;                 // +0x7C  YRpp's name
+	bool NeedsRedraw = false;           // +0x80
 	bool InLimbo = false;               // +0x81  off the map (loaded, in production, dead)
 	bool InOpenToppedTransport = false; // +0x82
 	bool IsSelected = false;            // +0x83  by the player at this computer
+	bool HasParachute = false;          // +0x84
+	AnimClass * Parachute = nullptr;    // +0x88
 	bool OnBridge = false;              // +0x8C
+	bool IsFallingDown = false;         // +0x8D
+	bool WasFallingDown = false;        // +0x8E
+	bool IsABomb = false;               // +0x8F  explodes on reaching the ground
 	bool IsAlive = false;               // +0x90
 	Layer LastLayer = Layer::None;      // +0x94
+	bool IsInLogic = false;             // +0x98  in LogicClass's list
+	bool IsVisible = false;             // +0x99  was inside the view when drawn
 	CoordStruct Location{};             // +0x9C  position in leptons
+	LineTrail * LineTrailer = nullptr;  // +0xA8
 };

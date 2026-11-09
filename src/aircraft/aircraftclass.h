@@ -14,7 +14,13 @@ class AircraftClass : public FootClass
 {
 public:
 	// 0x41C180: mov eax, 2.
+	// gamemd 0x41C180 AircraftClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Aircraft; }
+
+	// Slot 32 (+0x80): a jump through slot 20: an aircraft is "strange"
+	// while it rests on the ground.
+	// gamemd 0x41B910 AircraftClass::IsStrange() const
+	bool IsStrange() const override { return IsOnFloor(); }
 
 	// Slot 34 (+0x88). 0x41C200 is vtable-only: mov eax, [ecx+0x6C4].
 	ObjectTypeClass * GetType() const override;

@@ -16,11 +16,13 @@ int main()
 	AircraftTypeClass planeType;
 	FakeAircraft missile;
 	missile.Type = &missileType;
+	missile.InLimbo = false;    // ObjectClass() starts every object in limbo
 	FakeAircraft limboMissile;
 	limboMissile.Type = &missileType;
 	limboMissile.InLimbo = true;
 	FakeAircraft plane;
 	plane.Type = &planeType;
+	plane.InLimbo = false;
 
 	SpawnControl nodes[7]{};
 	nodes[0].Status = SpawnControl::TakeOff;

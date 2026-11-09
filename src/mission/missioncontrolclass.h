@@ -61,6 +61,11 @@ public:
 	// name gives -1.
 	static int FindIndex(char const * name);
 
+	// (?) The name of a mission, "<none>" for -1; a __fastcall free function
+	// of this file in the executable (the mission in ECX). Named by
+	// behavior; the index is not checked otherwise.
+	static char const * GetNameOf(Mission mission);
+
 	// Not recruitable, no threat, zombie or paralyzed; retaliates and
 	// scatters; both rates 0.016; ArrayIndex -1.
 	MissionControlClass();

@@ -49,3 +49,17 @@ bool ScriptClass::HasNextMission()
 	CurrentMission = static_cast<int>(next);
 	return next < static_cast<unsigned>(Type->ActionsCount);
 }
+
+DynamicVectorClass<ScriptClass *> ScriptClass::Array;
+
+// gamemd 0x6913C0 ScriptClass::ScriptClass(ScriptTypeClass*)
+ScriptClass::ScriptClass(ScriptTypeClass * type)
+	: AbstractClass()
+	, Type(type)
+{
+	unknown_28 = 0;
+	CurrentMission = -1;
+	// The original stores the four vtable pointers and appends to Array
+	// with DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this);
+}

@@ -1,0 +1,167 @@
+#include "swizzle/swizzlemanagerclass.h"
+
+#include "runtime/qsort.h"
+
+#include <cstring>
+
+unsigned char const SwizzleManagerClass::IID_IUnknown[16] = {
+	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46};
+unsigned char const SwizzleManagerClass::IID_ISwizzle[16] = {
+	0x70, 0xCA, 0xF0, 0x5F, 0x12, 0x8B, 0xD1, 0x11, 0xB7, 0x08, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1};
+
+SwizzleManagerClass SwizzleManagerClass::Instance;
+
+namespace {
+
+// The comparator at 0x6CF320 (a label, not a function in the ledger):
+// orders by the saved id, -1 / 0 / 1.
+int CompareByID(void const * left, void const * right)
+{
+	std::uintptr_t const a = static_cast<SwizzlePointerClass const *>(left)->ID;
+	std::uintptr_t const b = static_cast<SwizzlePointerClass const *>(right)->ID;
+	if (a == b) {
+		return 0;
+	}
+	// The original compares the ids as signed 32-bit words.
+	return static_cast<long>(a) >= static_cast<long>(b) ? 1 : -1;
+}
+
+} // namespace
+
+// gamemd 0x6CF180 SwizzleManagerClass::SwizzleManagerClass()
+SwizzleManagerClass::SwizzleManagerClass()
+{
+	// Both vectors start empty with the default increment of 10, which the
+	// constructor then raises to 1000.
+	Swizzles_Old.CapacityIncrement = 1000;
+	Swizzles_New.CapacityIncrement = 1000;
+}
+
+// gamemd 0x6CF430 SwizzleManagerClass::QueryInterface(REFIID, void**)
+int SwizzleManagerClass::QueryInterface(unsigned char const iid[16], void ** result)
+{
+	if (result == nullptr) {
+		return E_POINTER_;
+	}
+	if (std::memcmp(iid, IID_ISwizzle, 16) != 0 && std::memcmp(iid, IID_IUnknown, 16) != 0) {
+		return E_NOINTERFACE_;
+	}
+	*result = this;
+	AddRef(); // slot 1
+	return S_OK_;
+}
+
+// gamemd 0x6CF4B0 SwizzleManagerClass::AddRef()
+unsigned long SwizzleManagerClass::AddRef()
+{
+	return 1;
+}
+
+// gamemd 0x6CF4C0 SwizzleManagerClass::Release()
+unsigned long SwizzleManagerClass::Release()
+{
+	return 1;
+}
+
+// gamemd 0x6CF230 SwizzleManagerClass::Reset()
+int SwizzleManagerClass::Reset()
+{
+	ResolvePointers();
+	return S_OK_;
+}
+
+// gamemd 0x6CF240 SwizzleManagerClass::Swizzle(void**)
+int SwizzleManagerClass::Swizzle(void ** pointer)
+{
+	if (pointer == nullptr) {
+		return E_POINTER_;
+	}
+	std::uintptr_t const id = reinterpret_cast<std::uintptr_t>(*pointer);
+	if (id == 0) {
+		return S_OK_;
+	}
+	// DynamicVectorClass::AddItem, inlined in the original; a full list
+	// that cannot grow drops the request.
+	Swizzles_Old.AddItem(SwizzlePointerClass{id, pointer});
+	*pointer = nullptr;
+	return S_OK_;
+}
+
+// gamemd 0x6CF490 SwizzleManagerClass::Fetch_Swizzle_ID(void*, long*) const
+int SwizzleManagerClass::Fetch_Swizzle_ID(void * pointer, long * id) const
+{
+	if (pointer == nullptr || id == nullptr) {
+		return E_POINTER_;
+	}
+	*id = static_cast<long>(reinterpret_cast<std::uintptr_t>(pointer));
+	return S_OK_;
+}
+
+// gamemd 0x6CF2C0 SwizzleManagerClass::Here_I_Am(long, void*)
+int SwizzleManagerClass::Here_I_Am(long id, void * pointer)
+{
+	// AddItem inlined, as in Swizzle. A null id or pointer is recorded like
+	// any other.
+	Swizzles_New.AddItem(SwizzlePointerClass{static_cast<std::uintptr_t>(id), pointer});
+	return S_OK_;
+}
+
+// gamemd 0x6CF4D0 SwizzleManagerClass::Save_Interface(IStream*, IUnknown*)
+int SwizzleManagerClass::Save_Interface(void *, void *)
+{
+	return E_NOTIMPL_;
+}
+
+// gamemd 0x6CF4E0 SwizzleManagerClass::Load_Interface(IStream*, GUID*, void**)
+int SwizzleManagerClass::Load_Interface(void *, void *, void **)
+{
+	return E_NOTIMPL_;
+}
+
+// gamemd 0x6CF410 SwizzleManagerClass::Get_Save_Size(int*) const
+int SwizzleManagerClass::Get_Save_Size(int * size) const
+{
+	if (size == nullptr) {
+		return E_POINTER_;
+	}
+	*size = 4;
+	return S_OK_;
+}
+
+// gamemd 0x6CF350 SwizzleManagerClass::ResolvePointers()
+// (?) Ghidra's FUN_006CF350; named by behavior
+void SwizzleManagerClass::ResolvePointers()
+{
+	if (Swizzles_Old.Count == 0) {
+		return;
+	}
+	if (Swizzles_New.Count > 0) {
+		CRT_qsort(Swizzles_New.Items, static_cast<std::size_t>(Swizzles_New.Count), sizeof(SwizzlePointerClass), CompareByID);
+	}
+	if (Swizzles_Old.Count > 0) {
+		CRT_qsort(Swizzles_Old.Items, static_cast<std::size_t>(Swizzles_Old.Count), sizeof(SwizzlePointerClass), CompareByID);
+	}
+	SwizzlePointerClass const * announced = Swizzles_New.Items;
+	SwizzlePointerClass const * const announcedEnd = Swizzles_New.Items + Swizzles_New.Count;
+	SwizzlePointerClass const * request = Swizzles_Old.Items;
+	int left = Swizzles_Old.Count;
+	while (left > 0) {
+		if (announced < announcedEnd && request->ID == announced->ID) {
+			*static_cast<void **>(request->Pointer) = announced->Pointer;
+			++request;
+			--left;
+		} else if (announced < announcedEnd && static_cast<long>(announced->ID) < static_cast<long>(request->ID)) {
+			// The original advances while the announced id is below the
+			// requested one.
+			++announced;
+		} else {
+			// Deliberate change: no object announced this id. The original
+			// stays in its loop forever here (or reads past the announced
+			// list); the pointer is left null, as Swizzle cleared it.
+			++request;
+			--left;
+		}
+	}
+	Swizzles_Old.Clear(); // through the vectors' vtables (slot 3)
+	Swizzles_New.Clear();
+}

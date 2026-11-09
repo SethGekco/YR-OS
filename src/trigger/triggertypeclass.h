@@ -1,7 +1,9 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
 
+class HouseTypeClass;
 class TEventClass;
 class TActionClass;
 
@@ -15,12 +17,28 @@ class TActionClass;
 class TriggerTypeClass : public AbstractTypeClass
 {
 public:
+	// gamemd 0x727CA0 TriggerTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TriggerType; }
 
-	// Items and Count of the DynamicVectorClass<TriggerTypeClass*>
-	// TriggerTypeClass::Array at 0x8B4178 (MERGE when the vector exists).
-	static TriggerTypeClass ** ArrayItems;  // 0x8B417C
-	static int ArrayCount;                  // 0x8B4188
+	// Slot 16 (+0x40).
+	// gamemd 0x727CC0 TriggerTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// A type named `id`, enabled for every difficulty, with no house, no
+	// events and no actions, appended to NotifyInvalidActionOrEvent,
+	// NotifyInvalidType and Array (its ArrayIndex is Array's count before
+	// the append).
+	explicit TriggerTypeClass(char const * id);
+
+	// The loading path (see AbstractTypeClass()).
+	TriggerTypeClass() = default;
+
+	// Every trigger type: the DynamicVectorClass<TriggerTypeClass*> at
+	// 0x8B4178. ArrayItems and ArrayCount are references into it, kept for
+	// the earlier conversions and tests.
+	static DynamicVectorClass<TriggerTypeClass *> Array;
+	static TriggerTypeClass **& ArrayItems;  // 0x8B417C
+	static int & ArrayCount;                 // 0x8B4188
 
 	// The first type whose ID or Name equals `name` ignoring case, or null
 	// (also for a null name).
@@ -50,7 +68,11 @@ public:
 	bool RemoveAction(TActionClass * action);
 	bool RemoveEvent(TEventClass * event);
 
+	int ArrayIndex = -1;                       // +0x98
+	bool Difficulty[3] = {};                   // +0x9C easy, normal, hard: whether the trigger exists at that difficulty
+	bool Enabled = false;                      // +0x9F
 	bool MustTransfer = false;                 // +0xA0 a hijacked vehicle keeps the tag
+	HouseTypeClass * House = nullptr;          // +0xA4
 	TriggerTypeClass * NextTrigger = nullptr;  // +0xA8 the next type in a tag type's chain
 	TEventClass * FirstEvent = nullptr;        // +0xAC
 	TActionClass * FirstAction = nullptr;      // +0xB0

@@ -25,6 +25,7 @@ public:
 
 	int ArrayIndex = -1;          // +0xB8
 	int SideIndex = -1;           // +0xBC  index in SideClass::Array
+	int ColorSchemeIndex = -1;    // +0xC0
 	double FirepowerMult = 1.0;   // +0xC8
 	double GroundspeedMult = 1.0; // +0xD0
 	double AirspeedMult = 1.0;    // +0xD8
@@ -37,5 +38,18 @@ public:
 	float ArmorAircraftMult = 1.0f;  // +0x108
 	float ArmorBuildingsMult = 1.0f; // +0x10C
 	float ArmorDefensesMult = 1.0f;  // +0x110
+	float CostInfantryMult = 1.0f;   // +0x114
+	float CostUnitsMult = 1.0f;      // +0x118
+	float CostAircraftMult = 1.0f;   // +0x11C
+	float CostBuildingsMult = 1.0f;  // +0x120
+	float CostDefensesMult = 1.0f;   // +0x124
+	float SpeedInfantryMult = 1.0f;  // +0x128
+	float SpeedUnitsMult = 1.0f;     // +0x12C
+	float SpeedAircraftMult = 1.0f;  // +0x130
+	float BuildtimeInfantryMult = 1.0f;  // +0x134
+	float BuildtimeUnitsMult = 1.0f;     // +0x138
+	float BuildtimeAircraftMult = 1.0f;  // +0x13C
+	float BuildtimeBuildingsMult = 1.0f; // +0x140
+	float BuildtimeDefensesMult = 1.0f;  // +0x144
 	float IncomeMult = 1.0f;      // +0x148
 };

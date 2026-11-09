@@ -2,6 +2,7 @@
 
 #include "runtime/structures.h"
 
+class CRCEngine;
 class HouseClass;
 class TechnoClass;
 
@@ -118,10 +119,27 @@ public:
 
 	virtual ~AbstractClass() = default;
 
+	// Slot 9 (+0x24): a second initialization step after loading.
+	// gamemd 0x410470 AbstractClass::Init()
+	virtual void Init() {}
+
+	// Slot 10 (+0x28): `object` is about to go away (removed from the game
+	// when `removed`); references to it are to be dropped.
+	// gamemd 0x410480 AbstractClass::PointerExpired(AbstractClass *, bool)
+	virtual void PointerExpired(AbstractClass * object, bool removed) { (void)object; (void)removed; }
+
 	// Slot 11 (+0x2C). Pure here: every abstract class's vtable (Abstract,
 	// Object, Mission, Radio, Techno, Foot) holds the shared return-zero
 	// stub 0x4C9150 in this slot; the concrete classes answer their kind.
 	virtual AbstractType WhatAmI() const = 0;
+
+	// Slot 13 (+0x34): feeds what decides the game's synchronization
+	// checksum into `crc`: the id and the dirty flag here.
+	virtual void ComputeCRC(CRCEngine & crc) const;
+
+	// Slot 14 (+0x38): the ArrayIndex of the owning house; none here.
+	// gamemd 0x410490 AbstractClass::GetOwningHouseIndex() const
+	virtual int GetOwningHouseIndex() const { return -1; }
 
 	// The id that saving and targeting use. In the executable this is slot 4
 	// (+0x10) of the IRTTITypeInfo interface vtable at +0x04, a __stdcall
@@ -137,6 +155,11 @@ public:
 	// entry (0x4104B0) is `xor eax, eax; ret`; HouseClass answers ArrayIndex.
 	virtual int GetArrayIndex() const { return 0; }
 
+	// Slot 17 (+0x44). Quirk: AbstractClass's own answer is `mov al, 1`, so
+	// anything that does not override it counts as dead.
+	// gamemd 0x410440 AbstractClass::IsDead() const
+	virtual bool IsDead() const { return true; }
+
 	// Slot 18 (+0x48): where the object is, written into `coords` and
 	// returned. AbstractClass's own entry (0x4104C0) has no pseudocode
 	// (vtable-only virtual, docs/PLAN.md); from its disassembly it copies the
@@ -147,6 +170,10 @@ public:
 		return coords;
 	}
 
+	// Slot 19 (+0x4C): where a unit heading for this object should go
+	// (`docker`: the unit asking). AbstractClass answers its GetCoords.
+	virtual CoordStruct * GetDestination(CoordStruct * result, TechnoClass * docker) const;
+
 	// Slot 20 (+0x50): whether the object rests on the ground. AbstractClass's
 	// entry (0x410520) is `xor al, al; ret`, vtable-only.
 	virtual bool IsOnFloor() const { return false; }
@@ -154,6 +181,14 @@ public:
 	// Slot 21 (+0x54): whether the object is flying. AbstractClass's entry
 	// (0x410530) is `xor al, al; ret`, vtable-only as above.
 	virtual bool IsInAir() const { return false; }
+
+	// Slot 22 (+0x58): the object's centre; AbstractClass answers its
+	// GetCoords, CellClass raises a bridge head's.
+	virtual CoordStruct * GetCenterCoords(CoordStruct * result) const;
+
+	// Slot 23 (+0x5C): one logic frame. Nothing here.
+	// gamemd 0x410570 AbstractClass::Update()
+	virtual void Update() {}
 
 	// `object` when it is one of the four TechnoClass kinds (unit, aircraft,
 	// building, infantry), otherwise null. Null in gives null out (?).

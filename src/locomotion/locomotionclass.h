@@ -14,8 +14,8 @@ class ObjectClass;
 // methods (QueryInterface, GetClassID, IsDirty, Load, Save, GetSizeMax) are
 // not declared (MERGE: LocomotionClass persistence). The fields keep their
 // offsets. Converted from gamemd 0x55A6C0-0x55AD10; the methods not listed
-// (Draw_Matrix, Shadow_Matrix, Shadow_Point, Apparent_Speed, ...) are later
-// conversions or belong to the derived locomotors.
+// (Draw_Matrix, Shadow_Matrix, ...) are later conversions (they need
+// TechnoClass::PrimaryFacing) or belong to the derived locomotors.
 class LocomotionClass
 {
 public:
@@ -62,6 +62,14 @@ public:
 	virtual void Force_New_Slope(int ramp);           // slot 31: nothing
 	virtual int Drawing_Code();                       // slot 34: 0
 	virtual int Can_Fire();                           // slot 35: 0 (YRpp FireError::OK)
+
+	// Slot 12: where the shadow is drawn relative to the body: straight
+	// below, by the owner's height adjusted for the view (TacticalClass::
+	// AdjustForZ).
+	virtual Point2D Shadow_Point();
+
+	// Slot 33: the owner's current speed (its FootClass::GetCurrentSpeed).
+	virtual int Apparent_Speed();
 
 	// Set by the constructors (the NoInit one sets only Owner).
 	ObjectClass * LinkedTo;  // +0x08  a FootClass in the game (MERGE)

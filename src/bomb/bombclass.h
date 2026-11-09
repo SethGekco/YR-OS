@@ -13,6 +13,7 @@ class TechnoClass;
 class BombClass : public AbstractClass
 {
 public:
+	// gamemd 0x4393E0 BombClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Bomb; }
 
 	// The DeathBomb flag (a BOOL in the executable).

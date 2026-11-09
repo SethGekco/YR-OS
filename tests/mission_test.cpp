@@ -9,6 +9,7 @@
 #include "mission/missionclass.h"
 #include "fakes.h"
 #include "mission/missioncontrolclass.h"
+#include "game/globals.h"
 
 #include "ini/cciniclass.h"
 
@@ -84,8 +85,10 @@ int main()
 	MissionControlClass::Array[3].Recruitable = true;
 
 	Thing thing;
+	// The constructor (0x5B2DA0, wave 4c) starts the update timer at the
+	// current frame.
 	Check("mission defaults", thing.CurrentMission == Mission::None && thing.SuspendedMission == Mission::None
-		&& thing.QueuedMission == Mission::None && thing.UpdateTimer.StartTime == -1);
+		&& thing.QueuedMission == Mission::None && thing.UpdateTimer.StartTime == Unsorted::CurrentFrame);
 	thing.CurrentMission = Mission::Guard;
 	Check("mission control of Guard", thing.GetMissionControl() == &MissionControlClass::Array[5]);
 	thing.CurrentMission = Mission::Sleep;

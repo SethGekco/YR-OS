@@ -984,3 +984,182 @@ WideChar * WideWstring::PeekBuffer()
 {
 	return Buffer != nullptr ? Buffer : const_cast<WideChar *>(EmptyWide);
 }
+
+#include "text/convert.h"
+
+// gamemd 0x7B57A0 Wstring::ReplaceAll(char const * what, char const * with)
+// (?) named by behavior, see the header
+bool Wstring::ReplaceAll(char const * what, char const * with)
+{
+	char const * cursor = Buffer != nullptr ? Buffer : EmptyNarrow;
+	std::size_t const whatLength = std::strlen(what);
+	// The accumulated result; the original rebuilds it with a fresh block
+	// for every piece (operator new, strncpy/strcat, operator delete).
+	char * result = nullptr;
+	std::size_t resultLength = 0;
+	auto appendPiece = [&](char const * piece, std::size_t length) {
+		char * grown = new char[resultLength + length + 1];
+		if (result != nullptr) {
+			std::memcpy(grown, result, resultLength);
+			delete[] result;
+		}
+		std::memcpy(grown + resultLength, piece, length);
+		resultLength += length;
+		grown[resultLength] = '\0';
+		result = grown;
+	};
+	while (*cursor != '\0') {
+		// The runtime's strstr (0x7CA4B0). Deliberate change: an empty
+		// `what` is never found (the original never advances past it).
+		char const * found = whatLength != 0 ? std::strstr(cursor, what) : nullptr;
+		if (found == nullptr) {
+			appendPiece(cursor, std::strlen(cursor));
+			break;
+		}
+		std::size_t const prefix = static_cast<std::size_t>(found - cursor);
+		if (prefix != 0) {
+			appendPiece(cursor, prefix);
+		}
+		if (with != nullptr) {
+			appendPiece(with, std::strlen(with));
+		}
+		cursor = found + whatLength;
+	}
+	char const * const text = result != nullptr ? result : EmptyNarrow;
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = new char[std::strlen(text) + 1];
+	std::strcpy(Buffer, text);
+	delete[] result;
+	return true;
+}
+
+// gamemd 0x7B5F10 Wstring::GetToken(int start, char const * delimiters, Wstring & token) const
+// (?) named by behavior, see the header
+int Wstring::GetToken(int start, char const * delimiters, Wstring & token) const
+{
+	if (start < 0) {
+		return -1;
+	}
+	// The length is recomputed before every character test in the
+	// original (strlen of a null buffer counts as 0).
+	auto length = [this]() { return Buffer != nullptr ? static_cast<int>(std::strlen(Buffer)) : 0; };
+	// Skip the delimiters (the runtime's strchr, 0x7CAF30).
+	while (start < length() && std::strchr(delimiters, Buffer[start]) != nullptr) {
+		++start;
+	}
+	if (length() <= start) {
+		return -1;
+	}
+	int end = start;
+	while (end < length() && std::strchr(delimiters, Buffer[end]) == nullptr) {
+		++end;
+	}
+	// The original copies the rest of the string into `token`, then cuts
+	// it to the token's length through a second copy; the result is the
+	// characters [start, end).
+	int const tokenLength = (end - 1) - start + 1;
+	char * cut = new char[tokenLength + 2];
+	std::strncpy(cut, Buffer + start, static_cast<std::size_t>(tokenLength));
+	cut[tokenLength] = '\0';
+	token.Set(cut);
+	delete[] cut;
+	return end;
+}
+
+// gamemd 0x7B7F90 Wstring::FromWide(WideWstring const & wide)
+// (?) named by behavior, see the header
+Wstring & Wstring::FromWide(WideWstring const & wide)
+{
+	std::size_t const length = wide.Buffer != nullptr ? WideLength(wide.Buffer) : 0;
+	// WideToCharString into a block of the length plus one, then copied
+	// into a block cut to the text (the two copies are one here).
+	char * narrow = new char[length + 1];
+	narrow[0] = '\0';
+	if (wide.Buffer != nullptr) {
+		WideToCharString(narrow, wide.Buffer, static_cast<int>(length));
+	}
+	delete[] Buffer; // leaked in the original
+	Buffer = new char[std::strlen(narrow) + 1];
+	std::strcpy(Buffer, narrow);
+	delete[] narrow;
+	return *this;
+}
+
+// gamemd 0x7B7600 WideWstring::Set(WideChar const * text)
+// (?) named by behavior, see the header
+bool WideWstring::Set(WideChar const * text)
+{
+	if (Buffer != nullptr) {
+		delete[] Buffer;
+	}
+	Buffer = nullptr;
+	std::size_t const length = text != nullptr ? WideLength(text) + 1 : 1;
+	Buffer = new WideChar[length];
+	Buffer[0] = 0;
+	if (text != nullptr) {
+		WideCopy(Buffer, text);
+	}
+	return true;
+}
+
+// gamemd 0x7B71D0 WideWstring::Insert(WideChar const * text, unsigned position)
+// (?) named by behavior, see the header
+bool WideWstring::Insert(WideChar const * text, unsigned position)
+{
+	if (Buffer == nullptr) {
+		// The same block-and-copy as Set, inlined.
+		return Set(text);
+	}
+	std::size_t const length = WideLength(Buffer);
+	if (length < position) {
+		position = static_cast<unsigned>(length);
+	}
+	std::size_t const insertLength = WideLength(text);
+	// A zeroed block for both, the string copied in, its tail (with the
+	// terminator) moved up by the inserted length (the runtime's memcpy
+	// moves overlapping blocks correctly), and the text written into the
+	// gap.
+	WideChar * grown = new WideChar[length + insertLength + 1]();
+	WideCopy(grown, Buffer);
+	std::memmove(grown + position + insertLength, grown + position, (length + 1 - position) * sizeof(WideChar));
+	std::memcpy(grown + position, text, insertLength * sizeof(WideChar));
+	delete[] Buffer;
+	Buffer = grown;
+	return true;
+}
+
+// gamemd 0x7B7D90 WideWstring::IsNarrowable() const
+// (?) named by behavior, see the header
+bool WideWstring::IsNarrowable() const
+{
+	if (Buffer != nullptr) {
+		std::size_t const length = WideLength(Buffer);
+		for (std::size_t i = 0; i < length; ++i) {
+			if (Buffer[i] > 0xFF) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x7B7ED0 WideWstring::FromNarrow(Wstring const & narrow)
+// (?) named by behavior, see the header
+void WideWstring::FromNarrow(Wstring const & narrow)
+{
+	std::size_t const length = narrow.Buffer != nullptr ? std::strlen(narrow.Buffer) : 0;
+	// CharToWideString into a block of the length plus one, copied into a
+	// block cut to the text, copied once more into the buffer (one copy
+	// here).
+	WideChar * wide = new WideChar[length + 1];
+	wide[0] = 0;
+	if (narrow.Buffer != nullptr) {
+		CharToWideString(wide, narrow.Buffer, static_cast<int>(length));
+	}
+	delete[] Buffer; // leaked in the original
+	Buffer = new WideChar[WideLength(wide) + 1];
+	WideCopy(Buffer, wide);
+	delete[] wide;
+}

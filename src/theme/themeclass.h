@@ -52,6 +52,25 @@ public:
 	// a null or empty id finds nothing.
 	int FindIndex(char const * id) const;
 
+	// A theme to play after `lastTheme`: with IsScoreShuffle a random
+	// available one other than the last (up to 1,000 draws from
+	// Randomizer::Global, then theme 0), otherwise the next available one
+	// cyclically (0 when a whole round finds none). The last theme itself
+	// when it is to Repeat or IsScoreRepeat is set (and it is a valid
+	// index).
+	int GetRandomIndex(int lastTheme);
+
+	// The file name of theme `index`: its Sound with ".WAV" appended, in a
+	// static buffer; "" past the end. (The original runs _makepath with no
+	// drive and directory.)
+	char const * GetFilename(unsigned index) const;
+
+	// (?) The buffer GetFilename formats into, at 0xB0F1F8; its size is not
+	// known from the pseudocode (a path's 260 is assumed).
+	static char FilenameBuffer[260];
+
+	bool IsScoreRepeat;            // +0x10 the current theme repeats
+	bool IsScoreShuffle;           // +0x12 themes play in random order
 	ThemeControl ** Themes_Items;  // +0x18 DynamicVectorClass::Items
 	int Themes_Count;              // +0x24 DynamicVectorClass::Count
 };

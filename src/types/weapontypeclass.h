@@ -12,6 +12,7 @@ class BulletTypeClass;
 class WeaponTypeClass : public AbstractTypeClass
 {
 public:
+	// gamemd 0x7730E0 WeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WeaponType; }
 
 	// The kinds of target the projectile allows, as YRpp ThreatType bits:

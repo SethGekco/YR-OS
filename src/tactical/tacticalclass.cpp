@@ -3,6 +3,7 @@
 #include "graphics/matrix3dmath.h"
 
 RectangleStruct TacticalClass::view_bound = {0, 0, 0, 0};
+TacticalClass * TacticalClass::Instance = nullptr;
 double TacticalClass::HeightToPixelFactor = 0.0;
 CoordStruct TacticalClass::OffViewCoords = {0, 0, 0};
 
@@ -86,5 +87,17 @@ CoordStruct * TacticalClass::ClientToCoords(CoordStruct * result, Point2D const 
 		return result;
 	}
 	*result = OffViewCoords;
+	return result;
+}
+
+// gamemd 0x6D1FE0 TacticalClass::AdjustForZShapeMove(Point2D*, Point2D*)
+Point2D * TacticalClass::AdjustForZShapeMove(Point2D * result, Point2D const * offset) const
+{
+	int const x = (offset->X * 0x3C) / 2 + (offset->Y * -0x3C) / 2;
+	int const y = (offset->X * 0x1E) / 2 + (offset->Y * 0x1E) / 2;
+	// Division by 256 toward zero: a negative sum gets 255 added before the
+	// arithmetic shift.
+	result->X = (x + ((x >> 31) & 0xFF)) >> 8;
+	result->Y = (y + ((y >> 31) & 0xFF)) >> 8;
 	return result;
 }

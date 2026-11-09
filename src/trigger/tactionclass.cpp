@@ -97,3 +97,95 @@ int TActionClass::GetFlags(int actionKind)
 		return 0;
 	}
 }
+
+#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
+#include "house/houseclass.h"
+#include "scenario/scenarioclass.h"
+#include "techno/technoclass.h"
+#include "trigger/triggerclass.h"
+
+DynamicVectorClass<TActionClass *> TActionClass::Array;
+
+// gamemd 0x6DD000 TActionClass::TActionClass()
+TActionClass::TActionClass()
+	: AbstractClass()
+{
+	// The fields are zeroed (ArrayIndex to -1, TechnoID and Text to empty
+	// strings), the four vtable pointers stored, and the object appended
+	// to Array, NotifyInvalidType and NotifyInvalidActionOrEvent with
+	// DynamicVectorClass::AddItem inlined; ArrayIndex is then the index
+	// the search of Array finds, -1 when the append failed.
+	ArrayIndex = -1;
+	Array.AddItem(this);
+	ArrayIndex = Array.FindItemIndex(this); // slot 4 of the vector
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	NotifyInvalidActionOrEvent.AddItem(this);
+	Text[0] = '\0';
+	Value = 0;
+}
+
+// gamemd 0x6E3B40 TActionClass::RadarBlackout(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::RadarBlackout(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	house->CreateRadarOutage(Value);
+	return true;
+}
+
+// gamemd 0x6E2A10 TActionClass::DeleteTrigger(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DeleteTrigger(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (TriggerType != nullptr) {
+		// From the last trigger down; the count is read once.
+		for (int i = TriggerClass::Array.Count - 1; i >= 0; --i) {
+			if (TriggerClass::Array.Items[i]->Type == TriggerType) {
+				TriggerClass::Array.Items[i]->Destroy();
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E02B0 TActionClass::WakeupAllIdle(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::WakeupAllIdle(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	for (int i = 0; i < TechnoClass::ArrayCount; ++i) {
+		TechnoClass * const techno = TechnoClass::ArrayItems[i];
+		if (techno->GetCurrentMission() == Mission::Sleep && techno->Health > 0 && techno->IsAlive
+			&& techno->IsOnMap && !techno->InLimbo && techno->Owner != house) {
+			techno->QueueMission(Mission::Guard, false); // slot 122
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E0250 TActionClass::SetVeinGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetVeinGrowth(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->VeinGrowthEnabled = static_cast<unsigned char>(Value) != 0;
+	return true;
+}
+
+// gamemd 0x6E0270 TActionClass::SetTiberiumGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetTiberiumGrowth(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->TiberiumGrowthEnabled = static_cast<unsigned char>(Value) != 0;
+	return true;
+}
+
+// gamemd 0x6E0290 TActionClass::SetIceGrowth(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetIceGrowth(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->IceGrowthEnabled = static_cast<unsigned char>(Value) != 0;
+	return true;
+}
+
+// gamemd 0x6E3B20 TActionClass::ToggleTrainCrate(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::ToggleTrainCrate(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->TrainCrate = !ScenarioClass::Instance->TrainCrate;
+	return true;
+}

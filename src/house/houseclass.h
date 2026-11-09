@@ -6,11 +6,35 @@
 #include "runtime/vectorclass.h"
 #include "session/sessionclass.h"
 
+class BuildingTypeClass;
 class FactoryClass;
 class HouseClass;
 class HouseTypeClass;
 class ObjectClass;
 class TechnoTypeClass;
+class WaypointPathClass;
+struct WaypointClass;
+
+// One entry of HouseClass::StartingUnits (YRpp StartingTechnoStruct): a
+// unit the house started the game with and where it stood.
+struct StartingTechnoStruct
+{
+	TechnoTypeClass * Unit;  // +0x00
+	CellStruct Cell;         // +0x04
+};
+
+// One entry of HouseClass::ScoutNodes (YRpp ScoutStruct).
+struct ScoutStruct
+{
+	HouseClass * House;  // +0x00
+	bool IsPreferred;    // +0x04
+};
+
+// Equality for DynamicVectorClass<ScoutStruct>::FindItemIndex.
+inline bool operator==(ScoutStruct const & left, ScoutStruct const & right)
+{
+	return left.House == right.House && left.IsPreferred == right.IsPreferred;
+}
 
 // One entry of HouseClass::AngerNodes (YRpp AngerStruct): how much a house
 // resents another.
@@ -41,10 +65,21 @@ public:
 	// Slot 16 (+0x40). 0x50E370 is vtable-only: mov eax, [ecx+0x30].
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slots 1 and 2 (+0x04, +0x08): the IUnknown reference count of the
+	// main vtable; a house is never counted, both answer 1. AbstractClass
+	// does not declare the slots yet, so these are new virtuals here.
+	virtual unsigned long AddRef();
+	virtual unsigned long Release();
+
+	// Slot 12 (+0x30): the object's size for saving, 0x160B8 bytes.
+	// AbstractClass does not declare the slot yet.
+	virtual int Size() const;
+
 	int ArrayIndex = -1;                 // +0x30   index in HouseClass::Array
 	HouseTypeClass * Type = nullptr;     // +0x34
 	int InfantrySelfHeal = 0;            // +0x164  hospitals owned (steps of self-healing)
 	int UnitsSelfHeal = 0;               // +0x168  the same for vehicles
+	DynamicVectorClass<StartingTechnoStruct *> StartingUnits;  // +0x16C
 	int AIDifficulty = 0;                // +0x184  YRpp AIDifficulty: 0 hard, 1 normal, 2 easy
 	double FirepowerMultiplier = 1.0;    // +0x188
 	double GroundspeedMultiplier = 1.0;  // +0x190
@@ -55,15 +90,36 @@ public:
 	double BuildTimeMultiplier = 1.0;    // +0x1B8
 	double RepairDelay = 0.0;            // +0x1C0
 	double BuildDelay = 0.0;             // +0x1C8
+	int StartingCredits = 0;             // +0x1DC
+	int StartingEdge = 0;                // +0x1E0  YRpp Edge: 0 north, 1 east, 2 south, 3 west
 	bool IsHumanPlayer = false;          // +0x1EC  controlled by a human (any computer)
 	bool IsInPlayerControl = false;      // +0x1ED  controlled by the player at this computer
 	bool Defeated = false;               // +0x1F5
+	bool IsGameOver = false;             // +0x1F6
+	bool IsWinner = false;               // +0x1F7
+	bool IsLoser = false;                // +0x1F8
 	bool HasThreatNode = false;          // +0x1FB
+	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
+	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
+	CDTimerClass BorrowedTime;           // +0x298  the grace period after the game is over for this house
 	CDTimerClass PowerBlackoutTimer;     // +0x2A4
 	CDTimerClass RadarBlackoutTimer;     // +0x2B0
 	int PoweredUnitCenters = 0;          // +0x2D8
+	StorageClass OwnedTiberium{};        // +0x2FC
 	int Balance = 0;                     // +0x30C  credits
+	int TotalStorage = 0;                // +0x310  the ore capacity of all buildings
 	StorageClass OwnedWeed{};            // +0x314
+	int NumAirpads = 0;                  // +0x5378
+	int NumBarracks = 0;                 // +0x537C
+	int NumWarFactories = 0;             // +0x5380
+	int NumConYards = 0;                 // +0x5384
+	int NumShipyards = 0;                // +0x5388
+	int NumOrePurifiers = 0;             // +0x538C
+	float CostInfantryMult = 1.0f;       // +0x5390  the FactoryPlant bonuses, multiplied together
+	float CostUnitsMult = 1.0f;          // +0x5394
+	float CostAircraftMult = 1.0f;       // +0x5398
+	float CostBuildingsMult = 1.0f;      // +0x539C
+	float CostDefensesMult = 1.0f;       // +0x53A0
 	int PowerOutput = 0;                 // +0x53A4
 	int PowerDrain = 0;                  // +0x53A8
 	FactoryClass * Primary_ForAircraft = nullptr;   // +0x53AC
@@ -72,11 +128,32 @@ public:
 	FactoryClass * Primary_ForShips = nullptr;      // +0x53B8
 	FactoryClass * Primary_ForBuildings = nullptr;  // +0x53BC
 	FactoryClass * Primary_ForDefenses = nullptr;   // +0x53CC
+	// One flag per kind of factory (YRpp's names for the bytes); what the
+	// flags record is not known, see FlagFactoryKind.
+	unsigned char AircraftType_53D0 = 0;  // +0x53D0
+	unsigned char InfantryType_53D1 = 0;  // +0x53D1
+	unsigned char VehicleType_53D2 = 0;   // +0x53D2
+	unsigned char ShipType_53D3 = 0;      // +0x53D3
+	unsigned char BuildingType_53D4 = 0;  // +0x53D4
+	unsigned char DefenseType_53D8 = 0;   // +0x53D8
+	CellStruct BaseSpawnCell{};          // +0x5490
+	CellStruct BaseCenter{};             // +0x5494  set by map actions 137 and 138
 	int PointTotal = 0;                  // +0x54E8  (?) the running score; the offset is GiveTiberium's, the name YRpp's for it
+	int PreferredTargetType = 0;         // +0x54EC  YRpp QuarryType
+	CellStruct PreferredTargetCell{};    // +0x54F0  where targetable superweapons fire
+	CellStruct PreferredDefensiveCell{}; // +0x54F4  where the force shield goes
+	CellStruct PreferredDefensiveCell2{}; // +0x54F8
+	int PreferredDefensiveCellStartTime = 0;  // +0x54FC  the frame PreferredDefensiveCell was set
 	int EnemyHouseIndex = -1;            // +0x5600
 	DynamicVectorClass<AngerStruct> AngerNodes;  // +0x5604
+	DynamicVectorClass<ScoutStruct> ScoutNodes;  // +0x561C
+	int ProducingBuildingTypeIndex = -1; // +0x564C
+	int ProducingUnitTypeIndex = -1;     // +0x5650
+	int ProducingInfantryTypeIndex = -1; // +0x5654
+	int ProducingAircraftTypeIndex = -1; // +0x5658
 	bool RecheckPower = false;           // +0x5778
 	bool RecheckRadar = false;           // +0x5779
+	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)
 	CDTimerClass TeamDelayTimer;         // +0x5798
 	// The threat the AI estimates per 4x4 block of cells; GetThreatPosed
@@ -85,6 +162,7 @@ public:
 	unsigned ThreatPosedEstimates[130][130] = {}; // +0x57E4
 	char PlainName[21] = {};             // +0x15FF4
 	WideChar UIName[21] = {};            // +0x1602A the display name (the UIName= string, or the country's)
+	int ColorSchemeIndex = 0;            // +0x16054
 
 	// The house of the player at this computer.
 	static HouseClass * CurrentPlayer; // 0xA83D4C
@@ -182,4 +260,113 @@ public:
 	// aircraft, or buildings (defenses, BuildCat Combat, have their own);
 	// 1 for anything else. A float field widened as the x87 does.
 	double GetArmorMultiplier(TechnoTypeClass const * type) const;
+
+	// (?) The same selection over the country's cost, speed and build time
+	// multipliers (speed has no building entry: 1 for buildings), and over
+	// this house's own FactoryPlant cost multipliers. Named by behavior
+	// after GetArmorMultiplier.
+	double GetCountryCostMultiplier(TechnoTypeClass const * type) const;
+	double GetFactoryPlantCostMultiplier(TechnoTypeClass const * type) const;
+	double GetCountrySpeedMultiplier(TechnoTypeClass const * type) const;
+	double GetCountryBuildTimeMultiplier(TechnoTypeClass const * type) const;
+
+	// (?) Whether the house owns a hospital / a repair depot that heals.
+	bool HasInfantrySelfHeal() const;
+	bool HasUnitsSelfHeal() const;
+
+	// (?) The edge reinforcements come from and the one facing it, and
+	// the starting edge, each clamped to 0..3 (north, east, south, west);
+	// an out-of-range value reads as north.
+	int GetEdge() const;
+	int GetOppositeEdge() const;
+	int GetStartingEdge() const;
+
+	// The centre of the base: BaseCenter unless unset (zero), then the
+	// spawn cell. GetBaseCenterCoords gives the centre of that cell in
+	// leptons, or (0, 0, 0) when both are unset (?). YRpp names the first.
+	CellStruct * GetBaseCenter(CellStruct * result) const;
+	CoordStruct * GetBaseCenterCoords(CoordStruct * result) const;
+
+	// (?) Setters named by behavior: the spawn cell; the base centre and
+	// its reset to unset (zero); the preferred target cell and its reset;
+	// the preferred defensive cell (stamped with the current frame) and
+	// its reset (both cells unset, the stamp -100).
+	void SetBaseSpawnCell(CellStruct cell);
+	void SetBaseCenter(CellStruct cell);
+	void ClearBaseCenter();
+	void SetPreferredTargetCell(CellStruct cell);
+	void ClearPreferredTargetCell();
+	void SetPreferredDefensiveCell(CellStruct cell);
+	void ClearPreferredDefensiveCell();
+
+	// (?) Marks the game over for this house and starts BorrowedTime
+	// (unless it has already won, lost or is over); answers IsGameOver.
+	// Named by behavior.
+	bool MarkGameOver();
+
+	// The planning path `index` (0..11) is made when it does not exist yet.
+	void EnsurePlanningPathExists(int index);
+
+	// The waypoint of any planning path that lies in `cell`, or null; paths
+	// are made on the way. GetPlanningWaypointProperties finds which path
+	// and which index a waypoint is (false, -1 and 0 when it is in none).
+	WaypointClass * GetPlanningWaypointAt(CellStruct const * cell);
+	bool GetPlanningWaypointProperties(WaypointClass const * waypoint, int & pathIndex, unsigned char & waypointIndex);
+
+	// (?) Whether the selected planning path has a waypoint in the cell of
+	// `waypoint` (WaypointPathClass::WaypointExistsAt, which also selects
+	// it), making the path first. Named by behavior.
+	bool SelectedPathWaypointExistsAt(WaypointClass const * waypoint);
+
+	// (?) Whether another waypoint may be added to the selected planning
+	// path: a valid index, fewer waypoints than [General]
+	// MaxWaypointPathLength, no current waypoint. The original reads a
+	// missing path through null; here a missing path answers false.
+	bool SelectedPathHasRoom() const;
+
+	// Whether every prerequisite of `item` is in the first `count` entries
+	// of `buildings`: a non-negative entry names a building type by index,
+	// a negative one a generic kind (-1 power, -2 factory, -3 barracks, -4
+	// radar, -5 tech, -6 refinery) satisfied by any building of the rules'
+	// list for it. An item without prerequisites qualifies.
+	bool AllPrerequisitesAvailable(TechnoTypeClass const * item, DynamicVectorClass<BuildingTypeClass *> const & buildings, int count) const;
+
+	// (?) The per-kind factory flags (AircraftType_53D0 ..), selected like
+	// GetPrimaryFactory: set to 1, read, or set to `value`. Named by
+	// behavior; what the flags mean is not known.
+	void FlagFactoryKind(AbstractType type, bool naval, int buildCat);
+	bool IsFactoryKindFlagged(AbstractType type, bool naval, int buildCat) const;
+	void SetFactoryKindFlag(AbstractType type, bool naval, int buildCat, bool value);
+
+	// (?) How many factories of a kind the house owns (NumAirpads,
+	// NumBarracks, NumWarFactories or NumShipyards, NumConYards); 0 for
+	// any other kind.
+	int GetFactoryCount(AbstractType type, bool naval) const;
+
+	// (?) The type being produced for a kind (the Producing*TypeIndex entry
+	// of the kind's type array), or null.
+	TechnoTypeClass * GetProducingType(AbstractType type) const;
+
+	// (?) Sets the colour scheme (on the house and its country) and the
+	// starting credits (as StartingCredits and Balance); the middle
+	// argument is not read. Named by behavior.
+	void SetColorSchemeAndCredits(int colorSchemeIndex, int unused, int credits);
+
+	// (?) Adds `delta` (or takes it when negative) to the threat estimate
+	// at flat index `index` of ThreatPosedEstimates and, halved and
+	// quartered, to its eight neighbours; no estimate drops below zero.
+	// The original indexes the array without a check; here cells whose
+	// neighbours fall outside the array are left alone.
+	void AdjustThreatPosed(int index, int delta);
+
+	// (?) Adds `count` units of weed of a kind, one at a time, while the
+	// weed held is under [General] WeedCapacity. Named by behavior.
+	void GiveWeed(int count, int tiberiumIndex);
+
+	// (?) StartingUnits bookkeeping: appends an entry; frees them all.
+	void AddStartingUnit(TechnoTypeClass * type, CellStruct cell);
+	void ClearStartingUnits();
+
+	// (?) Marks every scout node of `house` as preferred.
+	void PreferScout(HouseClass * house);
 };

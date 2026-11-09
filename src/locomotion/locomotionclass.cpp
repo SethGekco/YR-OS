@@ -1,5 +1,8 @@
 #include "locomotion/locomotionclass.h"
 
+#include "foot/footclass.h"
+#include "tactical/tacticalclass.h"
+
 #include "object/objectclass.h"
 
 int LocomotionClass::LocomotorCount = 0;
@@ -200,4 +203,19 @@ int LocomotionClass::Drawing_Code()
 int LocomotionClass::Can_Fire()
 {
 	return 0;
+}
+
+// gamemd 0x55A8C0 LocomotionClass::Shadow_Point()
+Point2D LocomotionClass::Shadow_Point()
+{
+	// The owner's height (slot 114) through the view adjustment; X is 0.
+	int const adjusted = TacticalClass::AdjustForZ(LinkedTo->GetHeight());
+	return Point2D{0, adjusted};
+}
+
+// gamemd 0x55AD10 LocomotionClass::Apparent_Speed()
+int LocomotionClass::Apparent_Speed()
+{
+	// Slot 334 (+0x538) of the owner, a FootClass in the game.
+	return static_cast<FootClass *>(LinkedTo)->GetCurrentSpeed();
 }

@@ -10,7 +10,14 @@
 class TiberiumClass : public AbstractTypeClass
 {
 public:
+	// gamemd 0x7236F0 TiberiumClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Tiberium; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x723700 TiberiumClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	int ArrayIndex = -1;  // +0x98
 
 	// Items of the DynamicVectorClass<TiberiumClass*> TiberiumClass::Array
 	// at 0xB0F4E8 (MERGE when the vector exists); the storage code indexes it

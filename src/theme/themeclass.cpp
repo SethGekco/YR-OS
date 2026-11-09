@@ -7,6 +7,8 @@ namespace {
 // The texts the executable carries at 0x844770 and 0x817694.
 char const NoThemeText[] = "No theme";
 char const NoneText[] = "none";
+// The zero-initialized storage at 0x889F64: the empty string.
+char const EmptyText[1] = {0};
 
 } // namespace
 
@@ -102,4 +104,56 @@ bool ThemeClass::IsNormal(int index) const
 		return Themes_Items[index]->Normal;
 	}
 	return false;
+}
+
+#include "runtime/randomizer.h"
+
+#include <cstdio>
+
+char ThemeClass::FilenameBuffer[260] = {};
+
+// gamemd 0x720A80 ThemeClass::GetRandomIndex(unsigned int)
+int ThemeClass::GetRandomIndex(int lastTheme)
+{
+	if ((lastTheme >= 0 && !Themes_Items[lastTheme]->Repeat && !IsScoreRepeat) || lastTheme < 0) {
+		if (IsScoreShuffle) {
+			int draws = 0;
+			int pick;
+			do {
+				// The global randomizer at 0x886B88, inclusive range.
+				pick = Randomizer::Global.RandomRanged(0, Themes_Count - 1);
+				++draws;
+				if (draws > 999) {
+					break;
+				}
+			} while (pick == lastTheme || !IsAvailable(pick));
+			if (draws == 1000) {
+				pick = 0;
+			}
+			return pick;
+		}
+		int left = Themes_Count + 1;
+		do {
+			++lastTheme;
+			if (Themes_Count <= lastTheme) {
+				lastTheme = 0;
+			}
+			if (--left == 0) {
+				return 0;
+			}
+		} while (!IsAvailable(lastTheme));
+	}
+	return lastTheme;
+}
+
+// gamemd 0x720E10 ThemeClass::GetFilename(unsigned int)
+char const * ThemeClass::GetFilename(unsigned index) const
+{
+	if (index < static_cast<unsigned>(Themes_Count)) {
+		// _makepath(buffer, null, null, Sound, ".WAV"): the name, a dot
+		// and the extension; a dot the extension carries is not doubled.
+		std::snprintf(FilenameBuffer, sizeof(FilenameBuffer), "%s.WAV", Themes_Items[index]->Sound);
+		return FilenameBuffer;
+	}
+	return EmptyText;
 }

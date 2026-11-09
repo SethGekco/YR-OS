@@ -90,3 +90,5 @@ int Randomizer::RandomRanged(int min, int max)
 	}
 	return static_cast<int>(value + static_cast<unsigned>(min));
 }
+
+Randomizer Randomizer::Global{0u};

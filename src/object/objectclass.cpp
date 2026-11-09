@@ -1,8 +1,10 @@
 #include "object/objectclass.h"
 
 #include "game/globals.h"
+#include "anim/animclass.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "techno/technoclass.h"
@@ -169,8 +171,7 @@ CellStruct * ObjectClass::GetMapCoords(CellStruct * result) const
 	return result;
 }
 
-// ObjectClass::GetCell() const at 0x5F6960: no pseudocode (Ghidra made no
-// function there); written from the disassembly.
+// gamemd 0x5F6960 ObjectClass::GetCell() const
 CellClass * ObjectClass::GetCell() const
 {
 	// The original calls MapClass::GetTargetCell on Location twice and
@@ -245,4 +246,347 @@ bool ObjectClass::IsCrushable(TechnoClass const * crusher) const
 		}
 	}
 	return false;
+}
+
+// gamemd 0x5F3900 ObjectClass::ObjectClass()
+ObjectClass::ObjectClass()
+	: AbstractClass()
+{
+	// The field stores in the order of the original; the two
+	// AudioControllers are constructed (0x405BE0) after them. Location is
+	// copied from the zero CoordStruct at 0xAC1380 (static initializer
+	// 0x5F38A0).
+	unknown_24 = 0;
+	unknown_28 = 0;
+	FallRate = 0;
+	Health = 0xFF;
+	EstimatedHealth = 0xFF;
+	unknown_78 = 1;
+	InLimbo = true;
+	IsAlive = true;
+	IsVisible = true;
+	NextObject = nullptr;
+	AttachedTag = nullptr;
+	AttachedBomb = nullptr;
+	CustomSound = -1;
+	BombVisible = false;
+	IsOnMap = false;
+	unknown_7C = 0;
+	NeedsRedraw = false;
+	InOpenToppedTransport = false;
+	IsSelected = false;
+	HasParachute = false;
+	Parachute = nullptr;
+	OnBridge = false;
+	IsFallingDown = false;
+	WasFallingDown = false;
+	IsABomb = false;
+	LastLayer = Layer::None;
+	IsInLogic = false;
+	Location = CoordStruct{0, 0, 0};
+	LineTrailer = nullptr;
+	AmbientSoundController = AudioController{};
+	CustomSoundController = AudioController{};
+
+	// Four DynamicVectorClass::AddItem calls, inlined in the original (the
+	// growth through SetCapacity goes through the vector's vtable). The
+	// lists are not checked for the object already being there.
+	PointerExpiredNotification::NotifyInvalid_A8E360.Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidTag.Array.AddItem(this);
+
+	AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Object);
+}
+
+// gamemd 0x5F5230 ObjectClass::PointerExpired(AbstractClass *, bool)
+void ObjectClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	TagClass * const tag = AttachedTag;
+	if (tag == object && tag != nullptr) {
+		--tag->InstanceCount; // +0x2C
+		AttachedTag = nullptr;
+	}
+	if (removed && object == NextObject && object != nullptr) {
+		NextObject = NextObject->NextObject;
+	}
+	if (object == Parachute) {
+		Parachute = nullptr;
+	}
+}
+
+// gamemd 0x5F6690 ObjectClass::IsDead() const
+bool ObjectClass::IsDead() const
+{
+	return !IsAlive;
+}
+
+// gamemd 0x5F6DA0 ObjectClass::AnimPointerExpired(AnimClass *)
+void ObjectClass::AnimPointerExpired(AnimClass * anim)
+{
+	if (anim == Parachute) {
+		Parachute = nullptr;
+	}
+}
+
+// gamemd 0x5F4250 ObjectClass::MouseOverCell(CellStruct const *, bool, bool) const
+int ObjectClass::MouseOverCell(CellStruct const *, bool, bool) const
+{
+	return 0; // Action::None
+}
+
+// gamemd 0x5F4240 ObjectClass::MouseOverObject(ObjectClass const *, bool) const
+int ObjectClass::MouseOverObject(ObjectClass const *, bool) const
+{
+	return 0; // Action::None
+}
+
+// gamemd 0x5F4260 ObjectClass::InWhichLayer() const
+Layer ObjectClass::InWhichLayer() const
+{
+	if (!IsInAir()) { // slot 21
+		return Layer::Ground;
+	}
+	// Top (4) from the jumpjet cruise height up, Air (3) below it.
+	if (GetHeight() >= RulesClass::Instance->JumpjetCruiseHeight) {
+		return Layer::Top;
+	}
+	return Layer::Air;
+}
+
+// gamemd 0x5F42A0 ObjectClass::GetTypeOwners() const
+unsigned ObjectClass::GetTypeOwners() const
+{
+	return 0x7FFFFFFF;
+}
+
+// gamemd 0x5F42C0 ObjectClass::CanBeSold() const
+bool ObjectClass::CanBeSold() const
+{
+	return false;
+}
+
+// gamemd 0x5F42D0 ObjectClass::IsActive() const
+bool ObjectClass::IsActive() const
+{
+	return false;
+}
+
+// gamemd 0x5F42E0 ObjectClass::IsControllable() const
+bool ObjectClass::IsControllable() const
+{
+	return false;
+}
+
+// gamemd 0x5F6C80 ObjectClass::GetDockCoords(CoordStruct *, TechnoClass *) const
+CoordStruct * ObjectClass::GetDockCoords(CoordStruct * result, TechnoClass *) const
+{
+	CoordStruct coords;
+	*result = *GetCoords(&coords); // slot 18
+	return result;
+}
+
+// gamemd 0x426430 ObjectClass::IsDisguisedAs(HouseClass *) const
+// (the ObjectClass slot; the function lies in the lower range)
+bool ObjectClass::IsDisguisedAs(HouseClass *) const
+{
+	return false;
+}
+
+// gamemd 0x41BE70 ObjectClass::GetDisguiseHouse(bool) const
+// (the ObjectClass slot; the function lies in the lower range)
+HouseClass * ObjectClass::GetDisguiseHouse(bool) const
+{
+	return nullptr;
+}
+
+// gamemd 0x5F42F0 ObjectClass::RegisterDestruction(TechnoClass *)
+void ObjectClass::RegisterDestruction(TechnoClass *)
+{
+}
+
+// gamemd 0x5F4300 ObjectClass::RegisterKill(HouseClass *)
+void ObjectClass::RegisterKill(HouseClass *)
+{
+}
+
+// gamemd 0x5F4320 ObjectClass::KickOutUnit(TechnoClass *, CellStruct)
+int ObjectClass::KickOutUnit(TechnoClass *, CellStruct)
+{
+	return 0; // KickOutResult::Failed
+}
+
+// gamemd 0x5B3A50 ObjectClass::DrawIt(Point2D const *, RectangleStruct const *) const
+// (slot 69 of both the ObjectClass and the MissionClass vtable)
+void ObjectClass::DrawIt(Point2D const *, RectangleStruct const *) const
+{
+}
+
+// gamemd 0x5F65D0 ObjectClass::DrawAgain(Point2D const &, RectangleStruct const &) const
+void ObjectClass::DrawAgain(Point2D const & location, RectangleStruct const & bounds) const
+{
+	DrawIt(&location, &bounds); // slot 69
+}
+
+// gamemd 0x5F4330 ObjectClass::Undiscover()
+void ObjectClass::Undiscover()
+{
+}
+
+// gamemd 0x5F4340 ObjectClass::See(unsigned, unsigned)
+void ObjectClass::See(unsigned, unsigned)
+{
+}
+
+// gamemd 0x5F6C30 ObjectClass::CanBeSelected() const
+bool ObjectClass::CanBeSelected() const
+{
+	// Disguised against the player at this computer (slot 50) with no
+	// house to show for it (slot 52): not selectable.
+	if (IsDisguisedAs(HouseClass::CurrentPlayer)) {
+		if (GetDisguiseHouse(true) == nullptr) {
+			return false;
+		}
+	}
+	return GetType()->Selectable; // +0x230
+}
+
+// gamemd 0x5F6C70 ObjectClass::CanBeSelectedNow() const
+bool ObjectClass::CanBeSelectedNow() const
+{
+	// A jump through slot 78.
+	return CanBeSelected();
+}
+
+// gamemd 0x5F4360 ObjectClass::CellClickedAction(Action, CellStruct *, CellStruct *, bool)
+bool ObjectClass::CellClickedAction(int, CellStruct *, CellStruct *, bool)
+{
+	return false;
+}
+
+// gamemd 0x5F4350 ObjectClass::ObjectClickedAction(Action, ObjectClass *, bool)
+bool ObjectClass::ObjectClickedAction(int, ObjectClass *, bool)
+{
+	return false;
+}
+
+// gamemd 0x5F4370 ObjectClass::Flash(int)
+void ObjectClass::Flash(int)
+{
+}
+
+// gamemd 0x5F4380 ObjectClass::IsCloseEnough3D(unsigned, unsigned) const
+bool ObjectClass::IsCloseEnough3D(unsigned, unsigned) const
+{
+	return false;
+}
+
+// gamemd 0x5F4390 ObjectClass::GetWeaponRange(int) const
+int ObjectClass::GetWeaponRange(int) const
+{
+	return 0;
+}
+
+// gamemd 0x5F43A0 ObjectClass::Scatter(CoordStruct const &, bool, bool)
+void ObjectClass::Scatter(CoordStruct const &, bool, bool)
+{
+}
+
+// gamemd 0x5F43B0 ObjectClass::Ignite()
+bool ObjectClass::Ignite()
+{
+	return false;
+}
+
+// gamemd 0x5F43C0 ObjectClass::Extinguish()
+void ObjectClass::Extinguish()
+{
+}
+
+// gamemd 0x5F43D0 ObjectClass::GetPointsValue() const
+unsigned ObjectClass::GetPointsValue() const
+{
+	return 0;
+}
+
+// gamemd 0x5F5930 ObjectClass::DiscoveredBy(HouseClass *)
+bool ObjectClass::DiscoveredBy(HouseClass * house)
+{
+	return house != nullptr;
+}
+
+// gamemd 0x5F43F0 ObjectClass::SetRepairState(int)
+void ObjectClass::SetRepairState(int)
+{
+}
+
+// gamemd 0x5F4400 ObjectClass::Sell(int)
+void ObjectClass::Sell(int)
+{
+}
+
+// gamemd 0x5F6B50 ObjectClass::AssignPlanningPath(int, signed char)
+void ObjectClass::AssignPlanningPath(int, signed char)
+{
+}
+
+// gamemd 0x5F6940 ObjectClass::SetLocation(CoordStruct const &)
+void ObjectClass::SetLocation(CoordStruct const & coords)
+{
+	Location.X = coords.X;
+	Location.Y = coords.Y;
+	Location.Z = coords.Z;
+}
+
+// gamemd 0x5F61F0 ObjectClass::SortsBefore(ObjectClass const *) const (?)
+bool ObjectClass::SortsBefore(ObjectClass const * other) const
+{
+	// The other object's key is fetched first (slot 46 on both).
+	int const otherKey = other->GetYSort();
+	return GetYSort() < otherKey;
+}
+
+// gamemd 0x5F6220 ObjectClass::SortsAfter(ObjectClass const *) const (?)
+bool ObjectClass::SortsAfter(ObjectClass const * other) const
+{
+	int const otherKey = other->GetYSort();
+	return otherKey < GetYSort();
+}
+
+// gamemd 0x5F6790 ObjectClass::AverageLocation(CoordStruct *, DynamicVectorClass<ObjectClass *> const &) (?)
+CoordStruct * ObjectClass::AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects)
+{
+	int const count = objects.Count;
+	int x = 0;
+	int y = 0;
+	int z = 0;
+	// Summed from the last object to the first, with truncating division.
+	for (int index = count - 1; index >= 0; --index) {
+		ObjectClass const * object = objects.Items[index];
+		x += object->Location.X;
+		y += object->Location.Y;
+		z += object->Location.Z;
+	}
+	if (count == 0) {
+		// Deliberate change: the original divides by zero here.
+		*result = CoordStruct{0, 0, 0};
+		return result;
+	}
+	result->X = x / count;
+	result->Y = y / count;
+	result->Z = z / count;
+	return result;
+}
+
+// gamemd 0x5F5F40 ObjectClass::GetHeight() const
+int ObjectClass::GetHeight() const
+{
+	// The ground is asked for first (on the global map), Location.Z read
+	// after it.
+	int const ground = MapClass::Instance.GetZPos(Location);
+	int height = Location.Z - ground;
+	if (OnBridge) {
+		height -= Unsorted::BridgeHeight;
+	}
+	return height;
 }

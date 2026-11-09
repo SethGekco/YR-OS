@@ -38,21 +38,62 @@ enum class Foundation : int
 class BuildingTypeClass : public TechnoTypeClass
 {
 public:
+	// gamemd 0x465D90 BuildingTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BuildingType; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x465DB0 BuildingTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// The frames of one building state animation (YRpp
+	// BuildingAnimFrameStruct): the first frame, how many, and the frame
+	// delay. BuildingClass::GetShapeNumber reads them per BState.
+	struct BuildingAnimFrame
+	{
+		int Start;    // +0x00  YRpp: dwUnknown; the frame the state begins at
+		int Count;    // +0x04  YRpp: FrameCount
+		int Duration; // +0x08  YRpp: FrameDuration
+	};
+
+	int ArrayIndex = -1;                 // +0xDF8
+	CellStruct * FoundationData = nullptr; // +0xDFC  cell offsets of the footprint, ended by (0x7FFF, 0x7FFF)
 
 	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
 	bool BuildupLoaded = false;          // +0xE04
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
 	int Adjacent = 0;                    // +0xEB4  how far from a base the building may be placed
-	int Power = 0;                       // +0xEE0  power produced
-	int Drain = 0;                       // +0xEE4  power consumed
+	AbstractType Factory = AbstractType::None; // +0xEB8  the kind of object it produces
+	CoordStruct TargetCoordOffset{};     // +0xEBC  added to the position for shots at it
+	CoordStruct ExitCoord{};             // +0xEC8  where produced units appear, relative to the position; (0, 0, 0) for none
+	int Power = 0;                       // +0xEE0  power produced (YRpp: PowerBonus)
+	int Drain = 0;                       // +0xEE4  power consumed (YRpp: PowerDrain)
 	int ExtraPowerBonus = 0;             // +0xEE8
 	int ExtraPowerDrain = 0;             // +0xEEC
 	Foundation Shape = Foundation::_1x1; // +0xEF0  YRpp: Foundation
+	int Height = 0;                      // +0xEF4  in levels
+	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
+	bool Unsellable = false;             // +0x1579
 	bool ClickRepairable = false;        // +0x157A the player may toggle repair on it
+	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
+	bool CanOccupyFire = false;          // +0x157C the garrison may fire
+	int MaxNumberOccupants = 0;          // +0x1580
+	bool UnitRepair = false;             // +0x16A9
+	bool Bunker = false;                 // +0x16AB
+	bool Cloning = false;                // +0x16AC
+	bool UnitAbsorb = false;             // +0x16AE  a vehicle inside powers it (bio reactor)
+	bool InfantryAbsorb = false;         // +0x16AF
+	bool Gate = false;                   // +0x16B7
+	bool ConstructionYard = false;       // +0x16B9
+	bool WeaponsFactory = false;         // +0x16BD
+	bool LaserFence = false;             // +0x16BF
+	bool FirestormWall = false;          // +0x16C0
+	bool TurretAnimIsVoxel = false;      // +0x16C5
+	bool Helipad = false;                // +0x16CB
+	int GateStages = 0;                  // +0x16F8
+	bool InvisibleInGame = false;        // +0x1701
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
 
 	// Frees the build-up shape when FreeBuildup allows it.
@@ -62,6 +103,19 @@ public:
 	// returns a word.
 	int GetFoundationWidth() const;
 	int GetFoundationHeight(bool includeBib) const;
+
+	// The footprint's cell offsets, or a one-entry list holding only the
+	// (0x7FFF, 0x7FFF) terminator when the type has none. Slot 36 (+0x90)
+	// of ObjectTypeClass's vtable (GetFoundationData(bool) in YRpp); a
+	// plain method here until src/types/objecttypeclass.h declares the
+	// slot (MERGE).
+	CellStruct * GetFoundationData(bool includeBib) const;
+
+	// The size of the building in leptons: the foundation's width and
+	// height in cells times 256, and Height levels times LevelHeight. Slot
+	// 31 (+0x7C) of ObjectTypeClass's vtable (Dimension2 in YRpp); a plain
+	// method here for the same reason.
+	CoordStruct * Dimension2(CoordStruct * result) const;
 
 	// A one-cell building that unpacks into a vehicle (a deployed tank).
 	bool IsVehicle() const;
