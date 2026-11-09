@@ -3,6 +3,8 @@
 #include "runtime/vectorclass.h"
 #include "types/technotypeclass.h"
 
+class IsometricTileTypeClass;
+
 // Building footprints (YRpp GeneralDefinitions.h). The value indexes the
 // width and height tables in buildingtypeclass.cpp.
 enum class Foundation : int
@@ -61,6 +63,8 @@ public:
 	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
 	bool BuildupLoaded = false;          // +0xE04
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
+	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
+	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
 	int Adjacent = 0;                    // +0xEB4  how far from a base the building may be placed
 	AbstractType Factory = AbstractType::None; // +0xEB8  the kind of object it produces
 	CoordStruct TargetCoordOffset{};     // +0xEBC  added to the position for shots at it
@@ -80,6 +84,7 @@ public:
 	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
 	bool CanOccupyFire = false;          // +0x157C the garrison may fire
 	int MaxNumberOccupants = 0;          // +0x1580
+	bool SiloDamage = false;             // +0x16A8  shows the house's ore storage in its damage frames
 	bool UnitRepair = false;             // +0x16A9
 	bool Bunker = false;                 // +0x16AB
 	bool Cloning = false;                // +0x16AC
@@ -104,12 +109,17 @@ public:
 	int GetFoundationWidth() const;
 	int GetFoundationHeight(bool includeBib) const;
 
-	// The footprint's cell offsets, or a one-entry list holding only the
-	// (0x7FFF, 0x7FFF) terminator when the type has none. Slot 36 (+0x90)
-	// of ObjectTypeClass's vtable (GetFoundationData(bool) in YRpp); a
-	// plain method here until src/types/objecttypeclass.h declares the
-	// slot (MERGE).
-	CellStruct * GetFoundationData(bool includeBib) const;
+	// Slot 36 (+0x90): the footprint's cell offsets, or a one-entry list
+	// holding only the (0x7FFF, 0x7FFF) terminator when the type has none.
+	CellStruct * GetFoundationData(bool includeBib) const override;
+
+	// Slot 33 (+0x84): TechnoTypeClass's cost; when this is the first dock
+	// of the first [General] BaseUnit and SeparateAircraft is off, plus
+	// half the sum (truncated) of the costs of the second and the first
+	// base unit; plus the FreeUnit's cost, the total then held at zero or
+	// more. The original reads the base units unchecked; here a missing
+	// base unit or dock skips that addition.
+	int GetActualCost(HouseClass * house) const override;
 
 	// The size of the building in leptons: the foundation's width and
 	// height in cells times 256, and Height levels times LevelHeight. Slot

@@ -12,7 +12,7 @@
 #include "fakes.h"
 
 #include "game/globals.h"
-#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 #include "scenario/scenarioclass.h"
 #include "trigger/tactionclass.h"
@@ -45,7 +45,7 @@ int main()
 
 	// TriggerTypeClass.
 	int const typesBefore = PointerExpiredNotification::NotifyInvalidType.Array.Count;
-	int const actionOrEventBefore = NotifyInvalidActionOrEvent.Count;
+	int const actionOrEventBefore = PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.Count;
 	TriggerTypeClass type("01000001");
 	Check("trigger type defaults", std::strcmp(type.ID, "01000001") == 0 && type.Difficulty[0] && type.Difficulty[1]
 		&& type.Difficulty[2] && type.Enabled && !type.MustTransfer && type.House == nullptr
@@ -54,19 +54,19 @@ int main()
 		&& TriggerTypeClass::ArrayItems[0] == &type && TriggerTypeClass::ArrayCount == 1
 		&& type.ArrayIndex == 0 && type.GetArrayIndex() == 0
 		&& PointerExpiredNotification::NotifyInvalidType.Array.Count == typesBefore + 1
-		&& NotifyInvalidActionOrEvent.Count == actionOrEventBefore + 1);
+		&& PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.Count == actionOrEventBefore + 1);
 	TriggerTypeClass second("01000002");
 	Check("second index", second.ArrayIndex == 1 && TriggerTypeClass::Array.Count == 2);
 	Check("kind", type.WhatAmI() == AbstractType::TriggerType);
 
 	// TriggerClass.
-	int const triggersBefore = NotifyInvalidTrigger.Count;
+	int const triggersBefore = PointerExpiredNotification::NotifyInvalidTrigger.Array.Count;
 	TriggerClass trigger(&type);
 	Check("trigger defaults", trigger.Type == &type && trigger.NextTrigger == nullptr && trigger.House == nullptr
 		&& !trigger.Destroyed && trigger.Timer.StartTime == 900 && trigger.Timer.Clock == 0 && trigger.Timer.TimeLeft == 0
 		&& trigger.OccuredEvents == 0 && trigger.Enabled);
 	Check("trigger registered", TriggerClass::Array.Count == 1 && TriggerClass::Array.Items[0] == &trigger
-		&& NotifyInvalidTrigger.Count == triggersBefore + 1);
+		&& PointerExpiredNotification::NotifyInvalidTrigger.Array.Count == triggersBefore + 1);
 	Check("trigger kind", trigger.WhatAmI() == AbstractType::Trigger);
 	scenario.Difficulty1 = 1;
 	second.Difficulty[1] = false;

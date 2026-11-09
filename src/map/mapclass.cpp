@@ -353,3 +353,20 @@ int MapClass::GetZPos(CoordStruct const & coords) const
 	CellClass const * cell = Instance.GetTargetCell(position);
 	return cell->GetFloorHeight(position);
 }
+
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x4F42F0 MapClass::RedrawSidebar(int)
+void MapClass::RedrawSidebar(int mode)
+{
+	if (TacticalClass::Instance != nullptr) {
+		TacticalClass::Instance->Redrawing = true;
+	}
+	if (mode != 0) {
+		if (RedrawBitfield != 2) {
+			RedrawBitfield = mode;
+		}
+		// 0x578AC0, a byte increment of +0x1158, inlined here.
+		++Redraws;
+	}
+}

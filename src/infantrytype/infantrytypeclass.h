@@ -15,4 +15,10 @@ public:
 	// All infantry types: the DynamicVectorClass<InfantryTypeClass*> at
 	// 0xA8E348.
 	static DynamicVectorClass<InfantryTypeClass *> Array;
+
+	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
+	// own (0xA8F28C in the executable, made on the first call).
+	CellStruct * GetFoundationData(bool includeBib) const override;
+
+	bool Engineer = false;  // +0xEC3  InfantryClass::IsEngineer reads it
 };

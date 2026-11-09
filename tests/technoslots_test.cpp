@@ -71,7 +71,7 @@ int main()
 	techno.CurrentMission = Mission::Attack;
 	techno.Guard();
 	Check("Guard clears the destination", techno.DestinationsSet == 1 && techno.LastDestinationSet == nullptr);
-	Check("Guard clears the target", techno.TargetsSet == 1 && techno.LastTarget == nullptr);
+	Check("Guard clears the target", techno.TargetsSet == 1 && techno.LastTargetSet == nullptr);
 	Check("Guard clears the archive target and forces the mission", techno.ArchiveTarget == nullptr
 		&& techno.CurrentMission == Mission::Guard && techno.QueuedMission == Mission::None);
 

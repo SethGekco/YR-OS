@@ -9,6 +9,7 @@ class AbstractClass;
 class BuildingClass;
 class BuildingTypeClass;
 class LocomotionClass;
+class ParasiteClass;
 class TeamClass;
 
 // A game object that moves: units, infantry, aircraft (YRpp FootClass.h),
@@ -34,6 +35,21 @@ public:
 	}
 	// gamemd 0x41C160 FootClass::SetLastFlightMapCoords(CellStruct)
 	void SetLastFlightMapCoords(CellStruct cell) override { LastFlightMapCoords = cell; }
+
+	// Slot 73 (+0x124). Pure: FootClass's body (0x4D3780, shared with the
+	// Unit, Infantry and Aircraft vtables) takes the object out of or puts
+	// it into its cell through MapClass::RemoveContentAt (0x5687F0) and
+	// AddContentAt (0x5683C0), not converted.
+	bool Mark(MarkType mark) override = 0;
+
+	// Slot 85 (+0x154). Pure: FootClass's body (0x4DEAE0) damages an
+	// Organic type through ReceiveDamage (slot 91) and ejects a parasite
+	// (ParasiteClass::ExitUnit, 0x62A4A0), neither converted.
+	void IronCurtain(int duration, HouseClass * source, bool forceShield) override = 0;
+
+	// Slot 101 (+0x194). Pure: FootClass's body (0x4D8FB0, 678 bytes) is
+	// not converted.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
 
 	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
 	// converted.
@@ -92,11 +108,13 @@ public:
 	// gamemd 0x41C130 FootClass::TryCrushCell(CellStruct const &, bool)
 	virtual bool TryCrushCell(CellStruct const & cell, bool warn) { (void)cell; (void)warn; return false; }
 
-	// Slot 334 (+0x538). Pure: the pseudocode of 0x4DB1A0 drops the x87
-	// arithmetic the speed is scaled with; the disassembly needs
-	// TechnoClass::GetDefaultSpeed (slot 227) and the house's speed
-	// multiplier (0x50C050), neither declared yet.
-	virtual int GetCurrentSpeed() const = 0;
+	// Slot 334 (+0x538): the type's Speed (slot 227) times the owner
+	// country's speed multiplier for the type times SpeedMultiplier,
+	// truncated; times [General] VeteranSpeed for a FASTER veteran,
+	// truncated; times SpeedPercentage, truncated; halved (toward zero)
+	// for a vehicle carrying a flag. Converted from the disassembly: the
+	// pseudocode drops the x87 arithmetic.
+	virtual int GetCurrentSpeed() const;
 
 	// Slot 336 (+0x540), YRpp's name: ret 4.
 	// gamemd 0x41C140 FootClass::vt_entry_540(int)
@@ -122,7 +140,7 @@ public:
 	bool IsDisguisedAs(HouseClass * target) const { (void)target; return Disguised; }
 	// Slot 107 (+0x1AC): what the locomotor says of entering `destination`
 	// (its Can_Enter_Cell), but only when `alt` is set; 0 otherwise.
-	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const;
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
 	// Slot 164 (+0x290): in a team.
 	// gamemd 0x41C050 FootClass::BelongsToATeam() const
 	bool BelongsToATeam() const { return Team != nullptr; }
@@ -149,7 +167,7 @@ public:
 	bool ContinueMegaMission();
 	// Slot 308 (+0x4D0): an attack-move that lost its fight target (or
 	// whose foot fell back to Guard) continues; otherwise it is cleared.
-	bool RefreshMegaMission();
+	bool RefreshMegaMission() override;
 
 	// Drops the destination and the word before it (?); the locomotor is
 	// not told.
@@ -185,6 +203,7 @@ public:
 	CellStruct LastFlightMapCoords{};       // +0x560  the cell the aircraft tracker last saw
 	CellStruct CurrentJumpjetMapCoords{};   // +0x564  the cell this jumpjet occupies
 	double SpeedPercentage = 0.0;           // +0x578
+	double SpeedMultiplier = 0.0;           // +0x580
 	AbstractClass * unknown_5A0 = nullptr;      // +0x5A0  YRpp: unknown_5A0
 	AbstractClass * Destination = nullptr;      // +0x5A4
 	AbstractClass * LastDestination = nullptr;  // +0x5A8
@@ -194,10 +213,17 @@ public:
 	AbstractClass * MegaTarget = nullptr;   // +0x5CC  the attack-move's object
 	bool AttackMoveTargetHeld = false;      // +0x5D1  YRpp: HaveAttackMoveTarget (renamed for the slot of that name): fighting on the way
 	TeamClass * Team = nullptr;             // +0x5D4
+	FootClass * NextTeamMember = nullptr;   // +0x5D8  the team's members are a list threaded through them
 	LocomotionClass * Locomotor = nullptr;  // +0x674  YRpp: ILocomotionPtr
+	bool IsInitiated = false;               // +0x689  a fully joined member of its team
+	FootClass * ParasiteEatingMe = nullptr; // +0x694  the terror drone or squid inside this object
+	ParasiteClass * ParasiteImUsing = nullptr; // +0x69C  this object's own parasite half
 	CDTimerClass ParalysisTimer;            // +0x6A0  for a squid's victim
+	bool IsAttackedByLocomotor = false;     // +0x6AD  held by a magnetron
+	bool IsLetGoByLocomotor = false;        // +0x6AE  dropped by a magnetron: falling, landing or on the ground
 	bool NavQueueLoops = false;             // +0x6B1  YRpp: unknown_bool_6B1; set when the queue is told to end at the foot itself
 	bool FrozenStill = false;               // +0x6B6  frozen in place (magnetron, warping)
+	bool unknown_bool_6B8 = false;          // +0x6B8  YRpp's name; TeamClass::LiberateMember sets it
 };
 
 // (?) The cell value Jumpjet_OccupyCell treats as "no cell", and the one

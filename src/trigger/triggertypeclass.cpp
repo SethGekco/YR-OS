@@ -151,7 +151,7 @@ bool TriggerTypeClass::RemoveEvent(TEventClass * event)
 	return false;
 }
 
-#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 
 // gamemd 0x726C80 TriggerTypeClass::TriggerTypeClass(char const*)
@@ -170,7 +170,7 @@ TriggerTypeClass::TriggerTypeClass(char const * id)
 	FirstAction = nullptr;
 	// The original stores the four vtable pointers here, then appends to
 	// the three lists with DynamicVectorClass::AddItem inlined.
-	NotifyInvalidActionOrEvent.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.AddItem(this);
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
 	ArrayIndex = Array.Count;
 	Array.AddItem(this);

@@ -17,6 +17,10 @@ public:
 	// gamemd 0x41C180 AircraftClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Aircraft; }
 
+	// Slot 101 (+0x194). Pure: AircraftClass's body (0x4190B0, 1,147
+	// bytes) is not converted.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+
 	// Slot 32 (+0x80): a jump through slot 20: an aircraft is "strange"
 	// while it rests on the ground.
 	// gamemd 0x41B910 AircraftClass::IsStrange() const

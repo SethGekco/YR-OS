@@ -12,8 +12,8 @@ class TechnoClass;
 // (YRpp TemporalClass.h), 0x50 bytes in the executable: an AbstractClass
 // (0x24) followed by the fields below. Converted: the constructor
 // (0x71A4E0), Detach (0x71ADE0), GetWarpPerStep (0x71AB10), WhatAmI
-// (0x71B1A0). LetGo (0x71ABC0) waits for ObjectClass::Mark (slot 73);
-// CanWarpTarget (0x71AE50) for a BuildingTypeClass field (+0x16BD).
+// (0x71B1A0), LetGo (0x71ABC0). CanWarpTarget (0x71AE50) waits for a
+// BuildingTypeClass field (+0x16BD).
 class TemporalClass : public AbstractClass
 {
 public:
@@ -35,6 +35,16 @@ public:
 	// targeted, the neighbours in the chain forget this weapon and detach
 	// themselves in turn, and the owner enters idle mode.
 	void Detach();
+
+	// Takes this weapon out of the chain erasing its target. The last of
+	// the chain (no NextTemporal) with helpers before it hands the target
+	// and its WarpRemaining to the one before it; alone on the target, it
+	// releases the target (no longer warped out; a building's house has
+	// its tech tree and power rechecked and the building's temporal
+	// state ended) and marks it changed; one in the middle or at the
+	// head is unlinked from its neighbours. Target, the links, SourceSW
+	// and the +0x38 pointer are cleared in every case.
+	void LetGo();
 
 	// The warp dealt per step: the owner's selected weapon's Damage,
 	// recorded in WarpPerStep, plus that of the weapons before it in the

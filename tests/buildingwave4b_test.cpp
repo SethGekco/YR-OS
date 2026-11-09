@@ -239,7 +239,21 @@ int main()
 
 	// UnloadBunker
 	{
-		FakeBuilding bunker;
+		// Records what SendToFirstLink is told (the converted body has no
+		// link to tell).
+		class RecordingBunker : public FakeBuilding
+		{
+		public:
+			RadioCommand SendToFirstLink(RadioCommand command) override
+			{
+				++RadioCommandsSent;
+				LastRadioCommand = command;
+				return RadioCommand::AnswerInvalid;
+			}
+			int RadioCommandsSent = 0;
+			RadioCommand LastRadioCommand = RadioCommand::AnswerInvalid;
+		};
+		RecordingBunker bunker;
 		bunker.Type = &type;
 		bunker.Location = CoordStruct{1000, 2000, 30};
 		FakeUnit tank;

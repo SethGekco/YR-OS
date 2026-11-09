@@ -9,8 +9,9 @@
 // Concrete<Base> works for every class of the chain: its overrides are
 // written as plain virtuals (no `override`), so for a base that lacks a
 // slot they are new virtuals nothing calls. Slots the base converts (the
-// mission slots, SetDestination, RemoveGunner, GetWeapon) are forwarded to
-// the nearest converted body rather than hidden.
+// mission slots, SetDestination, RemoveGunner, GetWeapon, Mark,
+// IronCurtain, ReceiveCommand) are forwarded to the nearest converted body
+// rather than hidden, and what they were told is recorded.
 
 #include "abstract/abstractclass.h"
 #include "aircraft/aircraftclass.h"
@@ -65,18 +66,11 @@ public:
 	virtual void SetTarget(AbstractClass * target)
 	{
 		++TargetsSet;
-		LastTarget = target;
+		LastTargetSet = target;
 	}
 	virtual void Uncloak(bool) { ++Uncloaks; }
 	virtual bool EnterIdleMode(bool, bool) { return false; }
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
-	virtual int GetCurrentSpeed() const { return 0; }
-	virtual RadioCommand SendToFirstLink(RadioCommand command)
-	{
-		++RadioCommandsSent;
-		LastRadioCommand = command;
-		return RadioCommand::AnswerInvalid;
-	}
 	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
 
 	// Slots converted on a base and left pure on a derived class: forwarded
@@ -101,6 +95,35 @@ public:
 	{
 		++GunnersRemoved;
 		LastGunnerRemoved = gunner;
+	}
+	virtual bool Mark(MarkType mark)
+	{
+		++Marks;
+		LastMark = mark;
+		if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			return this->TechnoClass::Mark(mark);
+		} else {
+			return this->ObjectClass::Mark(mark);
+		}
+	}
+	virtual void IronCurtain(int duration, HouseClass * source, bool forceShield)
+	{
+		++IronCurtains;
+		if constexpr (std::is_base_of_v<BuildingClass, Base>) {
+			this->BuildingClass::IronCurtain(duration, source, forceShield);
+		} else if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			this->TechnoClass::IronCurtain(duration, source, forceShield);
+		}
+	}
+	virtual RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
+	{
+		++RadioCommandsReceived;
+		LastRadioCommandReceived = command;
+		if constexpr (std::is_base_of_v<RadioClass, Base>) {
+			return this->RadioClass::ReceiveCommand(from, command, data);
+		} else {
+			return this->ObjectClass::ReceiveCommand(from, command, data);
+		}
 	}
 	virtual void QueueMission(Mission mission, bool start)
 	{
@@ -135,15 +158,18 @@ public:
 	int Unmarks = 0;
 	CoordStruct LastUnmarked{};
 	int TargetsSet = 0;
-	AbstractClass * LastTarget = nullptr;
+	AbstractClass * LastTargetSet = nullptr;  // what SetTarget was told (TechnoClass::LastTarget is the game's field)
 	int Uncloaks = 0;
 	int RadarFlashes = 0;
 	int DestinationsSet = 0;
 	AbstractClass * LastDestinationSet = nullptr;
 	int GunnersRemoved = 0;
 	FootClass * LastGunnerRemoved = nullptr;
-	int RadioCommandsSent = 0;
-	RadioCommand LastRadioCommand = RadioCommand::AnswerInvalid;
+	int Marks = 0;
+	MarkType LastMark = MarkType::Up;
+	int IronCurtains = 0;
+	int RadioCommandsReceived = 0;
+	RadioCommand LastRadioCommandReceived = RadioCommand::AnswerInvalid;
 };
 
 // The abstract bases need a kind, a type and an owner from the test.
@@ -182,8 +208,4 @@ using FakeBullet = Concrete<BulletClass>;
 using FakeAnim = Concrete<AnimClass>;
 using FakeBuildingLight = Concrete<BuildingLightClass>;
 
-class FakeTerrain : public Concrete<TerrainClass>
-{
-public:
-	ObjectTypeClass * GetType() const override { return nullptr; }
-};
+using FakeTerrain = Concrete<TerrainClass>;

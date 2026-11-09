@@ -10,12 +10,12 @@ The `.CRT$XCU` list at 0x812004 holds 3944 function pointers, run in order by th
 |---|---:|---:|---|
 | constant | 1862 | 4206 | `inline constexpr` in initialvalues.h |
 | computed | 1767 | 1799 | dynamic initializers in initialvalues.cpp (the game's math at startup) |
-| constructor | 236 | 236 | 51 defined in initialvalues.cpp, 185 listed there as a comment table |
+| constructor | 236 | 236 | 52 defined in initialvalues.cpp, 184 listed there as a comment table |
 | other | 61 | 71 | not generated (notes in the TSV) |
 | empty | 18 | 18 | a marker each (nothing to convert) |
 | **total** | **3944** | **6330** | |
 
-Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 51 (24 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
+Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 52 (25 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
 
 Types of the constants: int 2883, double 758, short 507, unsigned char 30, bool 28.
 
@@ -62,6 +62,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | `DynamicVectorClass<EBolt *>` | 1 |
 | `DynamicVectorClass<BuildingLightClass *>` | 1 |
 | `DynamicVectorClass<BulletClass *>` | 1 |
+| `DynamicVectorClass<OverlayClass *>` | 1 |
 | `DynamicVectorClass<TerrainClass *>` | 1 |
 | `DynamicVectorClass<InfantryClass *>` | 1 |
 | `DynamicVectorClass<AircraftClass *>` | 1 |
@@ -82,7 +83,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 57 |
+| declared in src/ already | 58 |
 | inlined constructor of an unnamed class | 27 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 18 |
 | the constructor is not named (FUN_) | 16 |
@@ -102,11 +103,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | element class FoggedObjectClass not defined under src/ | 1 |
 | element class ParticleSystemClass not defined under src/ | 1 |
 | element class WaveClass not defined under src/ | 1 |
-| element class OverlayClass not defined under src/ | 1 |
 | element class ParticleClass not defined under src/ | 1 |
 | element class SmudgeClass not defined under src/ | 1 |
 | element class SideClass not defined under src/ | 1 |
-| element class OverlayTypeClass not defined under src/ | 1 |
 | element class SmudgeTypeClass not defined under src/ | 1 |
 | element class VoxelAnimTypeClass not defined under src/ | 1 |
 | element class ParticleTypeClass not defined under src/ | 1 |
@@ -142,7 +141,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-57 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 30 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+58 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 30 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x89a1b4 (computed): src/anim/animclass.cpp

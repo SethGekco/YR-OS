@@ -27,4 +27,10 @@ struct PointerExpiredNotification
 	// (?) The fourth list every ObjectClass registers in (the constructor's
 	// first). Named by its address; what expires through it is not known.
 	static PointerExpiredNotification NotifyInvalid_A8E360; // 0xA8E360
+
+	// Objects that hold TActionClass and TEventClass pointers (the two
+	// classes register themselves), and those that hold TriggerClass
+	// pointers (YRpp's names).
+	static PointerExpiredNotification NotifyInvalidActionOrEvent; // 0xB0F658
+	static PointerExpiredNotification NotifyInvalidTrigger;       // 0xB0F708
 };

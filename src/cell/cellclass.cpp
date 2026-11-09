@@ -20,6 +20,12 @@ CellStruct const AdjacentCell[8] = {
 	{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1},
 };
 
+// The static initializer at 0x49F3A0 stores the same eight offsets in
+// leptons (one cell is 256) into the table at 0x89F6D8.
+Point2D const AdjacentCoord[8] = {
+	{0, -256}, {256, -256}, {256, 0}, {256, 256}, {0, 256}, {-256, 256}, {-256, 0}, {-256, -256},
+};
+
 } // namespace Unsorted
 
 namespace {
@@ -724,4 +730,27 @@ bool CellClass::TryAssignJumpjet(FootClass * jumpjet)
 		jumpjet->Jumpjet_OccupyCell(MapCoords);
 	}
 	return true;
+}
+
+// gamemd 0x4810A0 CellClass::OccupationBitOfPosition(CoordStruct const &) (?)
+int CellClass::OccupationBitOfPosition(CoordStruct const & coords)
+{
+	// The position within the cell (the low byte of each coordinate) as a
+	// signed offset from the centre; the distance is rounded toward zero.
+	unsigned const x = static_cast<unsigned>(coords.X);
+	unsigned const y = static_cast<unsigned>(coords.Y);
+	double const dy = static_cast<double>(static_cast<int>((y & 0xFF) - 0x80));
+	double const dx = static_cast<double>(static_cast<int>((x & 0xFF) - 0x80));
+	int const distance = FPU::Ftol(Math::sqrt(dy * dy + dx * dx));
+	if (distance < 60) {
+		return 0;
+	}
+	int quarter = (x & 0xFF) > 0x80 ? 1 : 0;
+	if ((y & 0xFF) > 0x80) {
+		quarter |= 2;
+	}
+	if (quarter == 0) {
+		return 0;
+	}
+	return quarter + 1;
 }

@@ -303,6 +303,92 @@ smaller.
   `src/game/notifications.h` into the pointer-expiry struct; removing
   `Concrete::SendToFirstLink` from `tests/fakes.h`.
 
+## Decisions of wave 5a (2026-11-08)
+
+- `ObjectClass::Mark` (slot 73) is declared with YRpp's `MarkType`; the
+  executable asks a techno for its threat value, owner index and cell on the
+  way and drops the answers (the calls are kept). `TechnoClass` slot 176 is
+  `GetThreatValue`. `RadioCommand` moved from `radioclass.h` to
+  `objectclass.h` because slot 101 (`ReceiveCommand`) is ObjectClass's;
+  `RadioClass::ReceiveCommand` is converted, `TechnoClass`'s stays pure
+  (it needs `HouseClass::TakeMoney` 0x4F9790, `ParasiteClass::ExitUnit`
+  0x62A4A0 and `ObjectClass::UnInit` slot 62), as do the concrete classes'
+  own bodies.
+- Pure because their bodies wait for unconverted callees: `Mark` on
+  FootClass (shared by Unit, Infantry, Aircraft), BuildingClass and
+  TerrainClass (`MapClass::AddContentAt` 0x5683C0 / `RemoveContentAt`
+  0x5687F0); `IronCurtain` on FootClass and InfantryClass (`ReceiveDamage`,
+  slot 91); `EnterIdleMode` (`TryNextPlanningTokenNode` 0x6385C0).
+  `UnmarkAllOccupationBits`, `IsCellOccupied`, `GetCurrentSpeed`,
+  `RefreshMegaMission`, `CanOccupyFire`, `IsArmed`, `IsEngineer` are no
+  longer pure anywhere.
+- Type classes stay concrete (the tests and the INI constructors
+  instantiate them), so a type-class slot cannot be left pure: a declared
+  slot whose derived body is not converted answers the base body meanwhile
+  and the derived header names the address (the `GetImage` demand loaders
+  0x45F040, 0x428C30, 0x5FEDE0, 0x544CB0; `IsometricTileTypeClass::
+  GetFoundationData` 0x544D30). Slot 37 `FindFactory` (0x5F7900, one body
+  for every type class) and `ObjectClass::FindFactory` (slot 100, 0x5F5C20)
+  stay undeclared until `HouseClass::CanBuild` (0x4F7870, 2,804 bytes) is
+  converted.
+- `GetMapCoordsAgain` and `GetCellAgain` are ObjectClass vtable slots and
+  stay on ObjectClass; `DistanceFrom`, `DistanceFrom3D`, the two
+  `DistanceFromSquared` (?) and `GetTargetDirection` read only slot 18 and
+  live on AbstractClass. `GetTargetDirection` scales a turn with the
+  executable's constant -65534 / 2 pi (not 65536; east is 16383) and
+  copies the target's high X word into the result's padding word.
+- `Unsorted::BridgeHeight` also stands for the copies at 0xB1D0AC (unit),
+  0x89A1B4 (anim) and 0xA8F234 (infantry). `Unsorted::AdjacentCoord`
+  (0x89F6D8, initializer 0x49F3A0) is defined in `cellclass.cpp`; the
+  generated `initialvalues.h` lists its words one by one (MERGE when the
+  generator emits arrays).
+- `TechnoTypeClass::Prerequisite` is at +0x638 (0x505360 reads Items at
+  +0x63C). New fields: `IsTether`/`IsAlternativeTether`/`LastTarget`,
+  `FootClass` team and parasite fields, `BuildingClass` C4 fields,
+  `HouseClass::Buildings`/`RecheckTechTree`, `RulesClass` `VeteranSpeed`,
+  `ThreatPerOccupant`, `BaseUnit`, `SeparateAircraft`,
+  `AlliedWallTransparency`, `unknown_double_16F8` (no INI reader stores
+  it), `ScenarioClass::Theater`, `MapClass::RedrawBitfield`/`Redraws`,
+  `TacticalClass::Redrawing`, `CellClass` owner indices and
+  `AltOccupationFlags`.
+- New headers: `TerrainTypeClass`, `OverlayTypeClass` (its `Array` with the
+  `ArrayItems`/`ArrayCount` references), `OverlayClass`, `TeamClass`'s
+  full layout, `TrajectoryHelper`, `CDFileClass` and `CCFileClass`.
+  `CCFileClass` is abstract: `Open`, `ReadBytes`, `Seek`, `WriteBytes`,
+  `Close`, `GetFileTime`, `SetFileTime` and `CDCheck` wait for
+  `BufferIOFileClass`'s `Open`/`ReadBytes`/`Seek`/`WriteBytes`/`Close`
+  (0x431F70 ..) and the prompt at 0x4790E0; so do `StringTable::LoadFile`
+  and `ReadFile`. `BufferIOFileClass::SetFileName` and its write-back
+  (`Commit` (?), 0x431DD0, which opens the file for reading to write it) are
+  converted.
+- Deliberate changes, each commented at the function: a link request from
+  no sender is refused; a foot without an owner moves at the country
+  multiplier 1; a missing base unit or dock skips the construction-yard
+  surcharge; a wall with a negative owner index has no owner; a search-path
+  candidate longer than 260 bytes is cut; an infantry without a type is no
+  engineer; a building without a type has no ToTile.
+- Quirks kept: `UpdateAllSilos` levels are the fill fraction times 5 plus
+  one half, truncated; the speed and cost products run in chop mode
+  (15 x 1.2 truncates to 17); `ReceiveCommand(QueryNeedRepair)` compares the
+  health fraction against `unknown_double_16F8`.
+- `src/game/notifications.h` is merged into `PointerExpiredNotification`
+  (statics `NotifyInvalidActionOrEvent`, `NotifyInvalidTrigger`); the
+  generated `initialvalues.cpp` still names the old header in a comment
+  until `tools/initializers.py` is rerun. `tests/fakes.h`: `Concrete` lost
+  `SendToFirstLink` and `GetCurrentSpeed`, gained `Mark`, `IronCurtain` and
+  `ReceiveCommand` forwarders; its `SetTarget` recorder is `LastTargetSet`
+  (TechnoClass now has the game's `LastTarget`); `FakeTerrain` is
+  `Concrete<TerrainClass>`.
+- Owed next: `HouseClass::CanBuild` (then `FindFactory`); the
+  `BufferIOFileClass` buffer code (then `CCFileClass::Open`/`ReadBytes`,
+  `StringTable::LoadFile`/`ReadFile`); `MapClass::AddContentAt`/
+  `RemoveContentAt` (then the `Mark` overrides); `ReceiveDamage` (slot 91);
+  `TechnoClass::TryNextPlanningTokenNode`; `HouseClass::TakeMoney` and a
+  `ParasiteClass` header (then `TechnoClass::ReceiveCommand`); the type
+  classes' `GetImage` demand loaders; `IsometricTileTypeClass`'s +0x2E4/
+  +0x2E8 fields; the `TechnoClass` constructor (the Techno flag the tests
+  set by hand); the `TeamClass` constructor.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

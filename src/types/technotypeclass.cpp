@@ -76,3 +76,21 @@ void TechnoTypeClass::GetParticleSysOffset(CoordStruct * result) const
 	result->Y = turned.Y + z * -10;
 	result->Z = height;
 }
+
+#include "house/houseclass.h"
+#include "runtime/fpu.h"
+
+// gamemd 0x711F00 TechnoTypeClass::GetActualCost(HouseClass *) const
+// (from the disassembly; the pseudocode drops the x87 arithmetic)
+int TechnoTypeClass::GetActualCost(HouseClass * house) const
+{
+	if (house == nullptr) {
+		return GetCost(); // slot 43
+	}
+	// Both multipliers are stored to a float (fstp DWORD) before the
+	// products, which run in the x87's chop mode.
+	float const country = FPU::Chop_To_Float(house->GetCountryCostMultiplier(this));
+	float const plant = FPU::Chop_To_Float(house->GetFactoryPlantCostMultiplier(this));
+	int const cost = GetCost(); // slot 43
+	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(cost), plant), country));
+}

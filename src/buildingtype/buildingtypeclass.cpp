@@ -96,3 +96,28 @@ CoordStruct * BuildingTypeClass::Dimension2(CoordStruct * result) const
 	result->Z = Height * Unsorted::LevelHeight;
 	return result;
 }
+
+#include "rules/rulesclass.h"
+#include "unittype/unittypeclass.h"
+
+// gamemd 0x45EDD0 BuildingTypeClass::GetActualCost(HouseClass *) const
+int BuildingTypeClass::GetActualCost(HouseClass * house) const
+{
+	int cost = TechnoTypeClass::GetActualCost(house);
+	RulesClass const & rules = *RulesClass::Instance;
+	// BaseUnit.Items[0] and [1] and the first unit's Dock.Items[0] are read
+	// without a count check in the original.
+	UnitTypeClass const * const first = rules.BaseUnit.Count > 0 ? rules.BaseUnit.Items[0] : nullptr;
+	if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
+		int const second = rules.BaseUnit.Count > 1 ? rules.BaseUnit.Items[1]->GetActualCost(house) : 0;
+		int const firstCost = first->GetActualCost(house);
+		cost += (second + firstCost) / 2; // cdq / sub / sar: toward zero
+	}
+	if (FreeUnit != nullptr) {
+		cost += FreeUnit->GetActualCost(house);
+		if (cost <= 0) {
+			cost = 0;
+		}
+	}
+	return cost;
+}

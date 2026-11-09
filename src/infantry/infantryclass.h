@@ -14,6 +14,21 @@ public:
 	// 0x523340: mov eax, 0xF.
 	AbstractType WhatAmI() const override { return AbstractType::Infantry; }
 
+	// Slot 61 (+0xF4): clears this infantry's sub-cell bit (CellClass::
+	// OccupationBitOfPosition) from the cell under `coords`: the ground's
+	// bits below the bridge height over the ground, else the bridge's;
+	// when none of the three outer positions (bits 2..4) is left, the
+	// cell forgets the infantry's owner. The byte-sized stores of the
+	// original touch only the low byte of the flags.
+	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slot 85 (+0x154). Pure: InfantryClass's body (0x522600) damages the
+	// infantry through ReceiveDamage (slot 91), not converted.
+	void IronCurtain(int duration, HouseClass * source, bool forceShield) override = 0;
+
+	// Slot 204 (+0x330): the type's Engineer flag.
+	bool IsEngineer() const override;
+
 	// Slot 34 (+0x88). 0x51FAF0 is vtable-only: mov eax, [ecx+0x6C0].
 	ObjectTypeClass * GetType() const override;
 

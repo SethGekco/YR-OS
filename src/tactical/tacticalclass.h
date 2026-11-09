@@ -55,5 +55,6 @@ public:
 	static CoordStruct OffViewCoords;  // 0xB0CE08
 
 	Point2D TacticalPos;          // +0xB0 the view's top-left on the map, in pixels
+	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)
 	Matrix3D IsoTransformMatrix;  // +0xDE4 pixels to leptons
 };

@@ -194,6 +194,27 @@ public:
 	// building, infantry), otherwise null. Null in gives null out (?).
 	static TechnoClass * AsTechno(AbstractClass * object);
 
+	// The distance in leptons to `that` (both positions through slot 18,
+	// the other's first), the square root truncated; 0 for null. A
+	// building's footprint shrinks it by 64 per cell of width plus height
+	// (without the bib), to no less than 0. DistanceFrom3D counts Z,
+	// DistanceFrom only X and Y.
+	int DistanceFrom3D(AbstractClass * that) const;
+	int DistanceFrom(AbstractClass * that) const;
+
+	// (?) The squared distance in X and Y to `that` (this object's
+	// position first; 0 for null) or to a position, in wrapping integer
+	// arithmetic. Named by behavior after DistanceFrom.
+	int DistanceFromSquared(AbstractClass * that) const;
+	int DistanceFromSquared(CoordStruct const & coords) const;
+
+	// The facing from this object toward `target` (both positions through
+	// slot 18, the target's first): atan2 of (this Y - target Y, target X -
+	// this X), less a quarter turn, scaled by -65536 / 2 pi, truncated to
+	// a word. Quirk kept: the result's padding word receives the high word
+	// of the target's X coordinate (the executable reuses that stack slot).
+	DirStruct * GetTargetDirection(DirStruct * result, AbstractClass * target) const;
+
 	// The name of a kind ("Unit", "Cell", ...), "Unknown" for one the table
 	// at 0x816EE0 does not list.
 	static char const * GetRTTIName(AbstractType type);

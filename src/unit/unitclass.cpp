@@ -8,3 +8,21 @@ ObjectTypeClass * UnitClass::GetType() const
 {
 	return Type;
 }
+
+#include "cell/cellclass.h"
+#include "game/globals.h"
+#include "map/mapclass.h"
+
+// gamemd 0x744210 UnitClass::UnmarkAllOccupationBits(const CoordStruct&)
+void UnitClass::UnmarkAllOccupationBits(CoordStruct const & coords)
+{
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+	int const ground = MapClass::Instance.GetZPos(coords);
+	// The unit code's own copy of the bridge height (0xB1D0AC), one
+	// variable here.
+	if (ground + Unsorted::BridgeHeight <= coords.Z) {
+		cell->AltOccupationFlags &= ~0x20u;
+		return;
+	}
+	cell->OccupationFlags &= ~0x20u;
+}

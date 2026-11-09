@@ -133,7 +133,7 @@ void TriggerClass::Destroy()
 }
 
 #include "game/globals.h"
-#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 #include "scenario/scenarioclass.h"
 #include "trigger/triggertypeclass.h"
@@ -158,7 +158,7 @@ TriggerClass::TriggerClass(TriggerTypeClass * type)
 	// The original stores the four vtable pointers, then appends to the
 	// three lists with DynamicVectorClass::AddItem inlined.
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
-	NotifyInvalidTrigger.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidTrigger.Array.AddItem(this);
 	Array.AddItem(this);
 	if (Type != nullptr) {
 		ResetTimers();

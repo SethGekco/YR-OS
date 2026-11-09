@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "techno/technoclass.h"
 
@@ -83,6 +84,22 @@ public:
 	// Slot 61 (+0xF4): clears that bit.
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
 
+	// Slot 73 (+0x124). Pure: BuildingClass's body (0x43F180, 2,443 bytes)
+	// is not converted.
+	bool Mark(MarkType mark) override = 0;
+
+	// Slot 85 (+0x154): a planted C4 is dropped (its timer restarted with
+	// nothing left, the planter forgotten) before TechnoClass's body.
+	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
+
+	// Slot 101 (+0x194). Pure: BuildingClass's body (0x43C2D0, 2,959
+	// bytes) is not converted.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+
+	// Slot 171 (+0x2AC): a firing garrison (slot 256) counts as armed;
+	// otherwise TechnoClass's test.
+	bool IsArmed() const override;
+
 	// gamemd 0x454250 BuildingClass::ReadyToNextMission() const
 	bool ReadyToNextMission() const override { return IsReadyToCommence != false; }
 
@@ -112,7 +129,7 @@ public:
 	// position itself when the type has none.
 	CoordStruct * GetExitCoords(CoordStruct * result, int unused) const;
 	// Slot 256 (+0x400): garrisoned by someone and allowed to fire.
-	bool CanOccupyFire() const;
+	bool CanOccupyFire() const override;
 	// Slot 257 (+0x404): half the smaller side of the foundation.
 	int GetOccupyRangeBonus() const;
 
@@ -154,7 +171,9 @@ public:
 	int GetPowerDrain() const;
 
 	BuildingTypeClass * Type = nullptr;    // +0x520
+	CDTimerClass C4Timer;                  // +0x528  until a planted C4 goes off
 	int BState = 0;                        // +0x534  the state animation playing (YRpp BStateType)
+	InfantryClass * C4AppliedBy = nullptr; // +0x540
 	AnimClass * Anims[21] = {};            // +0x55C  one per BuildingAnimSlot
 	BuildingTypeClass * Upgrades[3] = {};  // +0x5EC
 	unsigned LaserFenceFrame = 0;          // +0x618
@@ -164,5 +183,6 @@ public:
 	bool HasExtraPowerDrain = false;       // +0x669
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry
 	bool IsReadyToCommence = false;        // +0x6DD
+	bool C4Applied = false;                // +0x6DF
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed
 };

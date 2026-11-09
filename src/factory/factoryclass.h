@@ -56,6 +56,15 @@ public:
 	// whole balance when none is left); 0 without an object.
 	int GetCostPerStep() const;
 
+	// Gives up the object in production: the house gets back the type's
+	// cost (to the object's owner) less what was paid so far, the balance
+	// and the stage are reset (the stage timer restarted with nothing
+	// left, its rate 0), a special item becomes -1, production is
+	// suspended and flagged as changed, a computer house forgets the type
+	// it was producing for that kind of object, and the object is deleted
+	// while ScenarioInit is raised. False without an object.
+	bool AbandonProduction();
+
 	StageClass Production;                               // +0x24
 	DynamicVectorClass<TechnoTypeClass *> QueuedObjects; // +0x40
 	TechnoClass * Object = nullptr;                      // +0x58

@@ -119,8 +119,9 @@ int main()
 	sender.GetNthLink(0) = &c;
 	Check("GetNthLink writes the slot", links[0] == &c && static_cast<RadioClass const &>(sender).GetNthLink(0) == &c);
 
-	// The placeholder ReceiveCommand answers nothing.
-	Check("base ReceiveCommand", sender.RadioClass::ReceiveCommand(nullptr, RadioCommand::RequestLink, data) == RadioCommand::AnswerInvalid);
+	// RadioClass's own ReceiveCommand (converted, tests/objectmark_test.cpp):
+	// a link request from nobody is refused.
+	Check("base ReceiveCommand", sender.RadioClass::ReceiveCommand(nullptr, RadioCommand::RequestLink, data) == RadioCommand::AnswerNegative);
 
 	sender.RadioLinks.Items = nullptr;
 	sender.RadioLinks.Capacity = 0;

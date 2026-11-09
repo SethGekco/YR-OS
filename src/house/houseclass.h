@@ -6,6 +6,7 @@
 #include "runtime/vectorclass.h"
 #include "session/sessionclass.h"
 
+class BuildingClass;
 class BuildingTypeClass;
 class FactoryClass;
 class HouseClass;
@@ -77,6 +78,7 @@ public:
 
 	int ArrayIndex = -1;                 // +0x30   index in HouseClass::Array
 	HouseTypeClass * Type = nullptr;     // +0x34
+	DynamicVectorClass<BuildingClass *> Buildings;  // +0x68  the house's placed buildings
 	int InfantrySelfHeal = 0;            // +0x164  hospitals owned (steps of self-healing)
 	int UnitsSelfHeal = 0;               // +0x168  the same for vehicles
 	DynamicVectorClass<StartingTechnoStruct *> StartingUnits;  // +0x16C
@@ -99,6 +101,7 @@ public:
 	bool IsWinner = false;               // +0x1F7
 	bool IsLoser = false;                // +0x1F8
 	bool HasThreatNode = false;          // +0x1FB
+	bool RecheckTechTree = false;        // +0x1FC
 	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
 	CDTimerClass BorrowedTime;           // +0x298  the grace period after the game is over for this house
@@ -231,6 +234,13 @@ public:
 
 	// Sets HasThreatNode.
 	void AcquiredThreatNode();
+
+	// Redraws the ore silos (buildings of a SiloDamage type on the map,
+	// marked Change) when the storage fill level in fifths, rounded, has
+	// changed: the previous level from `prevStorage` over
+	// `prevTotalStorage` (0 without a capacity), the current one from the
+	// ore held over TotalStorage.
+	void UpdateAllSilos(int prevStorage, int prevTotalStorage);
 
 	// Self-heal per hospital / repair depot times the rules' amount.
 	int GetInfSelfHealStep() const;

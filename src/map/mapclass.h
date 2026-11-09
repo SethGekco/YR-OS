@@ -32,6 +32,10 @@ inline bool operator==(ZoneConnectionClass const & left, ZoneConnectionClass con
 class MapClass
 {
 public:
+	// (?) YRpp GScreenClass::Bitfield ("default is 2"): the redraw mode
+	// RedrawSidebar records while it is not 2. The map object begins with
+	// the GScreenClass part in the executable.
+	int RedrawBitfield = 2;                      // +0x0C
 	DynamicVectorClass<ZoneConnectionClass> ZoneConnections;  // +0x50
 	int ValidMapCellCount = 0;                   // +0x6C  entries of the per-cell level/passability array
 	RectangleStruct MapRect{};                   // +0xEC
@@ -44,6 +48,12 @@ public:
 	int ZoneIterator_Y = 0;                      // +0x120
 	CellClass ** CellItems = nullptr;            // +0x13C  Cells.Items (VectorClass<CellClass*> Cells at +0x138)
 	int CellCapacity = 0;                        // +0x140  Cells.Capacity
+	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
+
+	// Asks for the screen to be redrawn: the tactical view is flagged as
+	// redrawing (when it exists); a non-zero `mode` is recorded as the
+	// redraw mode unless it is already 2, and one more redraw counted.
+	void RedrawSidebar(int mode);
 
 	// (?) The shroud code's own copy of Unsorted::LevelHeight (0xAC13C8):
 	// the static initializer at 0x5617E0 computes it by the same formula

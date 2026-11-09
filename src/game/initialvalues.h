@@ -10,7 +10,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 51 globals
+// defined in initialvalues.cpp in the executable's order, as are the 52 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -37,6 +37,7 @@ class InfantryClass;
 class IsometricTileTypeClass;
 class MixFileClass;
 class ObjectClass;
+class OverlayClass;
 class SpawnManagerClass;
 class SuperClass;
 class TagClass;
@@ -12065,7 +12066,7 @@ extern double g_b780f0;
 // 0xb78114 = ftol(((double)([0xb78120] * 4) + 0.5)) (0x7b2d10)
 extern int g_b78114;
 
-// Globals constructed by their class's (converted) constructor, 51 of the 236;
+// Globals constructed by their class's (converted) constructor, 52 of the 236;
 // defined in initialvalues.cpp in the executable's order. The rest are listed
 // there as a comment table.
 // 0x884d90 MixFileClass::Array: DynamicVectorClass<MixFileClass *>() (0x40d340)
@@ -12086,6 +12087,8 @@ extern DynamicVectorClass<EBolt *> EBolt_Array;
 extern DynamicVectorClass<BuildingLightClass *> BuildingLightClass_Array;
 // 0xa8ed40 BulletClass::Array: DynamicVectorClass<BulletClass *>() (0x4e6860)
 extern DynamicVectorClass<BulletClass *> BulletClass_Array;
+// 0xa8ec50 OverlayClass::Array: DynamicVectorClass<OverlayClass *>() (0x4e68e0)
+extern DynamicVectorClass<OverlayClass *> OverlayClass_Array;
 // 0xa8e988 TerrainClass::Array: DynamicVectorClass<TerrainClass *>() (0x4e6a60)
 extern DynamicVectorClass<TerrainClass *> TerrainClass_Array;
 // 0xa83de8 InfantryClass::Array: DynamicVectorClass<InfantryClass *>() (0x4e6ae0)

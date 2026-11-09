@@ -64,3 +64,13 @@ ObjectTypeClass::ObjectTypeClass(char const * id)
 	// DynamicVectorClass::AddItem, inlined in the original.
 	Array.AddItem(this);
 }
+
+// gamemd 0x5F7640 ObjectTypeClass::GetFoundationData(bool) const
+CellStruct * ObjectTypeClass::GetFoundationData(bool includeBib) const
+{
+	(void)includeBib;
+	// A function-local static of the executable (0xAC1438), initialized on
+	// the first call: the cell itself and the terminator.
+	static CellStruct data[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
+	return data;
+}

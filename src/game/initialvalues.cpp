@@ -9,7 +9,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 51 globals
+// defined in initialvalues.cpp in the executable's order, as are the 52 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -2230,6 +2230,10 @@ DynamicVectorClass<BuildingLightClass *> BuildingLightClass_Array;
 // 0xa8ed40 BulletClass::Array: DynamicVectorClass<BulletClass *>()
 // gamemd 0x4e6860
 DynamicVectorClass<BulletClass *> BulletClass_Array;
+
+// 0xa8ec50 OverlayClass::Array: DynamicVectorClass<OverlayClass *>()
+// gamemd 0x4e68e0
+DynamicVectorClass<OverlayClass *> OverlayClass_Array;
 
 // 0xa8e988 TerrainClass::Array: DynamicVectorClass<TerrainClass *>()
 // gamemd 0x4e6a60
@@ -7368,7 +7372,7 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 } // namespace InitialValues
 
 // Globals constructed by their class's constructor that are not defined above
-// (185 of 236 initializers): the constructor is not converted, is a base or
+// (184 of 236 initializers): the constructor is not converted, is a base or
 // member constructor (the object's own is inlined), takes a pointer, or the
 // global is declared by its owner already (wire the constructor there). "inline"
 // means the compiler inlined the constructor: the class is read from the vtable
@@ -7431,7 +7435,7 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 // 0xa83d10    ThemeClass                                0x720960 FUN_00720960() | initializer 0x4e7e30; constructor presumed (unnamed function); YRpp declares ThemeClass; atexit destructor 0x4e7e50 (not a ledger function); not generated: declared in src/theme/themeclass.h; not redefined (wire the constructor there)
 // 0xa83d50    DynamicVectorClass<SuperClass*>           inline DynamicVectorClass<SuperClass*> | initializer 0x4e7960; YRpp declares DynamicVectorClass<SuperClass*>; vtable 0x7ea4e4 DynamicVectorClass<SuperClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e79a0 (not a ledger function); not generated: declared in src/super/superclass.h; not redefined (wire the constructor there)
 // 0xa83d68    DynamicVectorClass<ParticleSystemTypeClass*> inline DynamicVectorClass<ParticleSystemTypeClass*> | initializer 0x4e77e0; vtable 0x7ea464 DynamicVectorClass<ParticleSystemTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7820 (not a ledger function); not generated: element class ParticleSystemTypeClass not defined under src/
-// 0xa83d80    DynamicVectorClass<OverlayTypeClass*>     inline DynamicVectorClass<OverlayTypeClass*> | initializer 0x4e71e0; vtable 0x7ea164 DynamicVectorClass<OverlayTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7220 (not a ledger function); not generated: element class OverlayTypeClass not defined under src/
+// 0xa83d80    DynamicVectorClass<OverlayTypeClass*>     inline DynamicVectorClass<OverlayTypeClass*> | initializer 0x4e71e0; vtable 0x7ea164 DynamicVectorClass<OverlayTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7220 (not a ledger function); not generated: declared in src/overlaytype/overlaytypeclass.h; not redefined (wire the constructor there)
 // 0xa83d98    DynamicVectorClass<ParticleTypeClass*>    inline DynamicVectorClass<ParticleTypeClass*> | initializer 0x4e7760; vtable 0x7ea424 DynamicVectorClass<ParticleTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e77a0 (not a ledger function); not generated: element class ParticleTypeClass not defined under src/
 // 0xa83dc8    DynamicVectorClass<ParticleClass*>        inline DynamicVectorClass<ParticleClass*> | initializer 0x4e6960; YRpp declares DynamicVectorClass<ParticleClass*>; vtable 0x7e9d64 DynamicVectorClass<ParticleClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e69a0 (not a ledger function); not generated: element class ParticleClass not defined under src/
 // 0xa83e18    ?                                         0x4a2350 FUN_004a2350() | initializer 0x4e7e90; constructor presumed (unnamed function); tail call; not generated: the constructor is not named (FUN_)
@@ -7454,7 +7458,6 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 // 0xa8eb60    GameOptionsClass                          0x5fa350 FUN_005fa350() | initializer 0x4e7e20; constructor presumed (unnamed function); tail call; YRpp declares GameOptionsClass; not generated: the constructor is not named (FUN_)
 // 0xa8ec18    DynamicVectorClass<SmudgeTypeClass*>      inline DynamicVectorClass<SmudgeTypeClass*> | initializer 0x4e7260; vtable 0x7ea1a4 DynamicVectorClass<SmudgeTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e72a0 (not a ledger function); not generated: element class SmudgeTypeClass not defined under src/
 // 0xa8ec38    DynamicVectorClass<WaveClass*>            inline DynamicVectorClass<WaveClass*> | initializer 0x4e67e0; YRpp declares DynamicVectorClass<WaveClass*>; vtable 0x7e9ce4 DynamicVectorClass<WaveClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6820 (not a ledger function); not generated: element class WaveClass not defined under src/
-// 0xa8ec50    DynamicVectorClass<OverlayClass*>         inline DynamicVectorClass<OverlayClass*> | initializer 0x4e68e0; YRpp declares DynamicVectorClass<OverlayClass*>; vtable 0x7e9d24 DynamicVectorClass<OverlayClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6920 (not a ledger function); not generated: element class OverlayClass not defined under src/
 // 0xa8eca0    DynamicVectorClass<TeamTypeClass*>        inline DynamicVectorClass<TeamTypeClass*> | initializer 0x4e70e0; vtable 0x7ea0e4 DynamicVectorClass<TeamTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7120 (not a ledger function); not generated: declared in src/team/teamtypeclass.h; not redefined (wire the constructor there)
 // 0xa8ecd8    ?                                         inline (no vtable) | initializer 0x4e7df0; fields +0x0=0 +0x4=0; atexit destructor 0x4e7e10 (not a ledger function); not generated: inlined constructor of an unnamed class
 // 0xa8ece0    VersionClass                              0x74f730 VersionClass::VersionClass() | initializer 0x4e7dc0; YRpp declares VersionClass; atexit destructor 0x4e7de0 (VersionClass::~VersionClass()); not generated: declared in src/game/versionclass.h; not redefined (wire the constructor there)

@@ -68,3 +68,43 @@ int TemporalClass::GetWarpPerStep(int helperCount)
 	WarpPerStep = weapon->WeaponType->Damage;
 	return WarpPerStep + helpers;
 }
+
+#include "building/buildingclass.h"
+#include "house/houseclass.h"
+
+// gamemd 0x71ABC0 TemporalClass::LetGo()
+void TemporalClass::LetGo()
+{
+	TemporalClass * const next = NextTemporal;
+	TemporalClass * const previous = PrevTemporal;
+	if (next == nullptr) {
+		TechnoClass * const target = Target;
+		if (previous != nullptr) {
+			if (target != nullptr) {
+				target->TemporalTargetingMe = previous;
+			}
+			previous->NextTemporal = nullptr;
+			previous->WarpRemaining = WarpRemaining;
+		} else if (target != nullptr) {
+			target->TemporalTargetingMe = nullptr;
+			target->BeingWarpedOut = false;
+			if (target->WhatAmI() == AbstractType::Building) {
+				BuildingClass * const building = static_cast<BuildingClass *>(target);
+				building->Owner->RecheckPower = true;
+				building->EnableTemporal();
+				building->Owner->RecheckTechTree = true;
+			}
+			target->Mark(MarkType::Change); // slot 73
+		}
+	} else if (previous == nullptr) {
+		next->PrevTemporal = nullptr;
+	} else {
+		previous->NextTemporal = next;
+		next->PrevTemporal = previous;
+	}
+	Target = nullptr;
+	PrevTemporal = nullptr;
+	NextTemporal = nullptr;
+	SourceSW = nullptr;
+	unknown_pointer_38 = nullptr;
+}

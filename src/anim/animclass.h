@@ -15,6 +15,15 @@ public:
 	// gamemd 0x426580 AnimClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Anim; }
 
+	// Slot 61 (+0xF4): the same as InfantryClass's: clears the animation's
+	// sub-cell bit (CellClass::OccupationBitOfPosition) from the ground's
+	// or the bridge's flags and, with none of bits 2..4 left, forgets the
+	// infantry owner of that chain.
+	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slot 73 (+0x124): ObjectClass's Mark.
+	bool Mark(MarkType mark) override;
+
 	// Slot 18 (+0x48): the position, added to the owner object's when the
 	// animation follows one.
 	CoordStruct * GetCoords(CoordStruct * result) const override;

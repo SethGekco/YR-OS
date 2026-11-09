@@ -150,7 +150,7 @@ int main()
 		FakeTechno target(AbstractType::Unit);
 		foot.CurrentMission = Mission::Hunt;
 		foot.vt_entry_4F4();
-		Check("a hunt ends: target and destination dropped", foot.TargetsSet == 1 && foot.LastTarget == nullptr
+		Check("a hunt ends: target and destination dropped", foot.TargetsSet == 1 && foot.LastTargetSet == nullptr
 			&& foot.DestinationsSet == 1 && foot.LastDestinationSet == nullptr);
 		foot.CurrentMission = Mission::Guard;
 		foot.vt_entry_4F4();
@@ -221,7 +221,7 @@ int main()
 			&& foot.LastDestinationSet == &cell);
 		foot.MegaDestination = nullptr;
 		Check("continue: attack the target", foot.ContinueMegaMission() && foot.QueuedMission == Mission::Attack
-			&& foot.LastTarget == &enemy);
+			&& foot.LastTargetSet == &enemy);
 		foot.AttackMoveTargetHeld = true;
 		Check("HaveAttackMoveTarget", foot.HaveAttackMoveTarget());
 		Check("refresh with a fight target: continues, drops the flag", foot.RefreshMegaMission() && !foot.AttackMoveTargetHeld

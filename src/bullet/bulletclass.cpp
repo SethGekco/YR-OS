@@ -50,3 +50,9 @@ void BulletClass::InitScalable()
 	}
 	Type->SetScaledSpawnDelay(Type->SpawnDelay + extra / 3);
 }
+
+// gamemd 0x4666C0 BulletClass::Mark(MarkType)
+bool BulletClass::Mark(MarkType mark)
+{
+	return ObjectClass::Mark(mark);
+}

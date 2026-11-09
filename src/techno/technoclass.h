@@ -77,13 +77,24 @@ public:
 	// Slot 63 (+0xFC). 0x703850 is vtable-only: Uncloak(false).
 	void Reveal() override;
 
+	// Slot 73 (+0x124): ObjectClass's Mark; when it did something and the
+	// object is tethered, the first radio link is asked to redraw.
+	bool Mark(MarkType mark) override;
+
+	// Slot 101 (+0x194). Pure: TechnoClass's body (0x6F4AB0, 938 bytes)
+	// needs HouseClass::TakeMoney (0x4F9790), ParasiteClass::ExitUnit
+	// (0x62A4A0) and ObjectClass::UnInit (slot 62), none converted. The
+	// concrete classes' own bodies (Aircraft 0x4190B0, Building 0x43C2D0,
+	// Foot 0x4D8FB0, Unit 0x737430) are not converted either.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+
 	// Slot 85 (+0x154), ObjectClass's slot (objectclass.h does not declare
 	// it yet, so it is a new virtual here): puts the object under the iron
 	// curtain (or the force shield) for `duration` frames and restarts the
 	// tint. `source` is not read. YRpp declares a DamageState result the
-	// pseudocode does not show. FootClass (0x4DEAE0), InfantryClass
-	// (0x522600) and BuildingClass (0x457C90) override it with unconverted
-	// bodies.
+	// pseudocode does not show. BuildingClass's override drops a planted
+	// C4 first; FootClass's (0x4DEAE0) and InfantryClass's (0x522600) are
+	// not converted (they need ReceiveDamage, slot 91) and are pure there.
 	virtual void IronCurtain(int duration, HouseClass * source, bool forceShield);
 
 	// Slot 88 (+0x160). 0x41BF40 is vtable-only: frames left on the iron
@@ -103,13 +114,19 @@ public:
 	virtual bool IsUnitFactory() const { return false; }
 
 	// Slot 171 (+0x2AC): the turret weapon exists and has a type.
-	// BuildingClass overrides it (0x458DB0, not converted).
+	// BuildingClass also counts a firing garrison.
 	virtual bool IsArmed() const;
 
 	// Slot 172 (+0x2B0), YRpp's name. Pure: the body (0x70C620, vtable-only)
 	// compares the object's cell with the tactical view through code that
 	// is not converted.
 	virtual bool vt_entry_2B0() const = 0;
+
+	// Slot 176 (+0x2C0): the threat this object poses: the type's
+	// ThreatPosed; a garrisoned building's occupants times [General]
+	// ThreatPerOccupant, or the ThreatPosed of the unit in a bunker; 0
+	// without a type. No class overrides it.
+	virtual int GetThreatValue() const;
 
 	// Slot 185 (+0x2E4): the weapon to use against `target`. Pure: the body
 	// (0x6F3330, 1,254 bytes) is not converted.
@@ -129,8 +146,8 @@ public:
 	// Slot 190 (+0x2F8). 0x459DC0 is vtable-only: ret 4 (nothing kept).
 	virtual void SetLastFlightMapCoords(CellStruct cell) { (void)cell; }
 
-	// Slot 204 (+0x330). 0x41BF30 answers false; InfantryClass overrides it
-	// (0x5224D0, not converted).
+	// Slot 204 (+0x330). 0x41BF30 answers false; InfantryClass answers its
+	// type's Engineer.
 	virtual bool IsEngineer() const;
 
 	// Slot 206 (+0x338): the nearest ore cell within `range`. Pure: the body
@@ -154,12 +171,15 @@ public:
 	// -1 gives null.
 	virtual WeaponStruct * GetWeapon(int index);
 
-	// Slot 256 (+0x400). 0x41BFB0 answers false; BuildingClass overrides it
-	// (0x458DD0, not converted).
+	// Slot 256 (+0x400). 0x41BFB0 answers false; BuildingClass overrides it.
 	virtual bool CanOccupyFire() const;
 
 	// Slot 258 (+0x408). 0x41BFD0 is vtable-only: xor eax, eax.
 	virtual int GetOccupantCount() const { return 0; }
+
+	// Slot 268 (+0x430): not phasing in (slot 118 negated). No class
+	// overrides it.
+	virtual bool IsNotWarpingIn() const;
 
 	// Slot 279 (+0x45C). Pure: the body (0x7036C0) has no pseudocode and is
 	// not written.
@@ -169,17 +189,22 @@ public:
 	// FootClass and BuildingClass override it.
 	virtual void SetDestination(AbstractClass * destination, bool unknown);
 
-	// Slot 289 (+0x484). Pure: the body (0x709A40) calls TemporalClass::LetGo,
-	// not converted.
+	// Slot 289 (+0x484). Pure: the body (0x709A40) lets the temporal
+	// weapon's target go (TemporalClass::LetGo, converted) and, unless the
+	// mega mission resumes, steps the planning waypoints through
+	// TryNextPlanningTokenNode (0x6385C0), which is not converted.
 	virtual bool EnterIdleMode(bool initial, bool unused) = 0;
 
 	// Slot 295 (+0x49C). Pure: the body (0x70CCF0, vtable-only) calls
 	// RadarClass::RefreshCrd, not converted.
 	virtual void RadarTrackingFlash() = 0;
 
-	// Slot 308 (+0x4D0). 0x70F110 answers false; FootClass overrides it
-	// (0x4DF4B0, not converted).
+	// Slot 308 (+0x4D0). 0x70F110 answers false; FootClass overrides it.
 	virtual bool RefreshMegaMission();
+
+	// Slot 227 (+0x38C): the type's Speed, 0 without a type. No class
+	// overrides it.
+	virtual int GetDefaultSpeed() const;
 
 	void SetArchiveTarget(AbstractClass * target);
 
@@ -298,6 +323,7 @@ public:
 	TemporalClass * TemporalTargetingMe = nullptr; // +0x278  the temporal weapon warping this object
 	bool Uncrushable = false;                // +0x2A4  DeployedCrushable logic sets it
 	AbstractClass * Target = nullptr;        // +0x2B4
+	AbstractClass * LastTarget = nullptr;    // +0x2B8
 	CaptureManagerClass * CaptureManager = nullptr; // +0x2BC
 	TechnoClass * MindControlledBy = nullptr;       // +0x2C0
 	bool MindControlledByAUnit = false;             // +0x2C4
@@ -305,6 +331,8 @@ public:
 	HouseClass * OriginallyOwnedByHouse = nullptr;  // +0x2E0
 	TechnoClass * BunkerLinkedItem = nullptr;       // +0x2E4  the bunker this unit is in, or the unit in this bunker
 	int Ammo = 0;                                   // +0x2FC
+	bool IsTether = false;                          // +0x418  tethered to a radio link (docking, loading)
+	bool IsAlternativeTether = false;               // +0x419
 	bool IsCrashing = false;                        // +0x425
 	bool WasCrashingAlready = false;                // +0x426
 	bool IsBeingManipulated = false;                // +0x427  by a locomotor (magnetron)

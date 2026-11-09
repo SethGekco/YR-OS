@@ -98,7 +98,7 @@ int TActionClass::GetFlags(int actionKind)
 	}
 }
 
-#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 #include "house/houseclass.h"
 #include "scenario/scenarioclass.h"
@@ -120,7 +120,7 @@ TActionClass::TActionClass()
 	Array.AddItem(this);
 	ArrayIndex = Array.FindItemIndex(this); // slot 4 of the vector
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
-	NotifyInvalidActionOrEvent.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.AddItem(this);
 	Text[0] = '\0';
 	Value = 0;
 }

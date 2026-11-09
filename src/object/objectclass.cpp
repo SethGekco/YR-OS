@@ -590,3 +590,152 @@ int ObjectClass::GetHeight() const
 	}
 	return height;
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+
+// gamemd 0x5F5850 ObjectClass::Mark(MarkType)
+bool ObjectClass::Mark(MarkType mark)
+{
+	if (InLimbo) {
+		return false;
+	}
+	if (mark == MarkType::Change) {
+		if (!NeedsRedraw && IsOnMap) {
+			MarkForRedraw(); // slot 77
+			return true;
+		}
+		return false;
+	}
+	// A building of a type that turns into a tile (ToTile) being taken off
+	// the map skips the next block. The type is read unchecked in the
+	// original; a building without one counts as having no ToTile here.
+	bool skipThreat = false;
+	if (WhatAmI() == AbstractType::Building && mark == MarkType::Up) {
+		BuildingTypeClass const * type = static_cast<BuildingClass const *>(this)->Type;
+		skipThreat = type != nullptr && type->ToTile != nullptr;
+	}
+	if (!skipThreat) {
+		// Quirk kept: the executable asks a techno for its threat value
+		// (slot 176), its owner's index (slot 14) and its cell (slot 110)
+		// and discards all three answers; the calls are made so their
+		// side effects (none in the converted bodies) stay observable.
+		TechnoClass * const techno = AbstractClass::AsTechno(this);
+		if (techno != nullptr) {
+			techno->GetThreatValue();
+			techno->GetOwningHouseIndex();
+			CellStruct cell;
+			GetMapCoords(&cell);
+		}
+	}
+	if ((mark == MarkType::Down || mark == MarkType::ChangeRedraw) && !IsOnMap) {
+		IsOnMap = true;
+		MarkForRedraw(); // slot 77
+		return true;
+	}
+	if (mark == MarkType::Up && IsOnMap) {
+		IsOnMap = false;
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x5F4D10 ObjectClass::MarkForRedraw()
+void ObjectClass::MarkForRedraw()
+{
+	if (!NeedsRedraw) {
+		NeedsRedraw = true;
+		MapClass::Instance.RedrawSidebar(0);
+	}
+}
+
+// gamemd 0x5F4410 ObjectClass::MoveToDirection(FacingType)
+void ObjectClass::MoveToDirection(FacingType facing)
+{
+	Mark(MarkType::Up); // slot 73
+	// The facing's low three bits pick the lepton offset; the whole word
+	// of the argument is handed on to IsCellOccupied.
+	Point2D const & step = Unsorted::AdjacentCoord[static_cast<int>(facing) & 7];
+	CoordStruct const coords{Location.X + step.X, Location.Y + step.Y, Location.Z};
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+	if (IsCellOccupied(cell, facing, -1, nullptr, true) == 0) { // slot 107
+		SetLocation(coords); // slot 109
+	}
+	Mark(MarkType::Down); // slot 73
+}
+
+// gamemd 0x5F69C0 ObjectClass::GetMapCoordsAgain(CellStruct *) const
+CellStruct * ObjectClass::GetMapCoordsAgain(CellStruct * result) const
+{
+	CoordStruct coords;
+	GetDestination(&coords, nullptr); // slot 19
+	// Leptons to cells, divided by 256 toward zero (as GetMapCoords).
+	result->X = static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8);
+	result->Y = static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8);
+	return result;
+}
+
+// gamemd 0x5F6A10 ObjectClass::GetCellAgain() const
+CellClass * ObjectClass::GetCellAgain() const
+{
+	CoordStruct coords;
+	GetDestination(&coords, nullptr); // slot 19
+	CellStruct const cell{
+		static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
+	// MapClass::GetCellAt (the 512 x 512 bound), not GetTargetCell as
+	// GetCell uses.
+	return MapClass::Instance.GetCellAt(cell);
+}
+
+// gamemd 0x5F5320 ObjectClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
+RadioCommand ObjectClass::ReceiveCommand(TechnoClass *, RadioCommand command, AbstractClass *&)
+{
+	if (command == RadioCommand::RequestRedraw) {
+		Mark(MarkType::Change); // slot 73
+		return RadioCommand::AnswerPositive;
+	}
+	if (command != RadioCommand::QueryNeedRepair) {
+		return RadioCommand::AnswerInvalid;
+	}
+	// Health is read before the type is fetched (slot 34); the x87 compare
+	// of the rules' threshold against the quotient: an unordered result
+	// (no health and no strength) answers positive, as `<=` does here.
+	int const health = Health;
+	ObjectTypeClass const * const type = GetType();
+	double const fraction = FPU::Chop_Divide(static_cast<double>(health), static_cast<double>(type->Strength));
+	if (RulesClass::Instance->unknown_double_16F8 <= fraction) {
+		return RadioCommand::AnswerNegative;
+	}
+	return RadioCommand::AnswerPositive;
+}
+
+// gamemd 0x5F6060 ObjectClass::SetZ(int) (?)
+void ObjectClass::SetZ(int z)
+{
+	if (IsOnMap) {
+		Mark(MarkType::Up); // slot 73
+		Location.Z = z;
+		Mark(MarkType::Down);
+		return;
+	}
+	Location.Z = z;
+}
+
+// gamemd 0x5F6120 ObjectClass::UnmarkAllOccupationBits(CoordStruct const &)
+void ObjectClass::UnmarkAllOccupationBits(CoordStruct const & coords)
+{
+	// The ground under the position (on the global map) first; the cell is
+	// looked up afresh for each use in the original, with the same answer.
+	int const ground = MapClass::Instance.GetZPos(coords);
+	if (ground + Unsorted::BridgeHeight <= coords.Z) {
+		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+		if ((cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+			cell->AltOccupationFlags &= ~0x40u;
+			return;
+		}
+	}
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+	cell->OccupationFlags &= ~0x40u;
+}

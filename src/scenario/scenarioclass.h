@@ -28,6 +28,7 @@ public:
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
+	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
 	bool TrainCrate = false;              // +0x34A5
 	bool TiberiumGrowthEnabled = false;   // +0x34A6
 	bool VeinGrowthEnabled = false;       // +0x34A7

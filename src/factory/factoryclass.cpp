@@ -138,3 +138,57 @@ void FactoryClass::PointerExpired(AbstractClass * object, bool removed)
 		Object = nullptr;
 	}
 }
+
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+// gamemd 0x4C9FF0 FactoryClass::AbandonProduction()
+bool FactoryClass::AbandonProduction()
+{
+	if (Object == nullptr) {
+		return false;
+	}
+	// The debug log "Abandoning production of %s" (the type's ID) goes
+	// through the logging thunk at 0x4068E0; nothing to keep.
+	TechnoTypeClass const * const type = static_cast<TechnoTypeClass const *>(Object->GetType()); // slot 34
+	Owner->GiveMoney(type->GetActualCost(Object->Owner) - Balance); // slot 33
+	Balance = 0;
+	if (SpecialItem != 0) {
+		SpecialItem = -1;
+	}
+	// The stage: rate 0, timer started now with nothing left (its clock
+	// word takes an uninitialized stack word in the original, left alone
+	// here), value 0.
+	Production.Rate = 0;
+	Production.Timer.StartTime = Unsorted::CurrentFrame;
+	Production.Timer.TimeLeft = 0;
+	Production.Value = 0;
+	IsSuspended = true;
+	IsDifferent = true;
+	if (!Owner->IsControlledByHuman()) {
+		// Four kind tests, each through the vtable (slot 11).
+		if (Object->WhatAmI() == AbstractType::Infantry) {
+			Owner->ProducingInfantryTypeIndex = -1;
+		}
+		if (Object->WhatAmI() == AbstractType::Unit) {
+			Owner->ProducingUnitTypeIndex = -1;
+		}
+		if (Object->WhatAmI() == AbstractType::Aircraft) {
+			Owner->ProducingAircraftTypeIndex = -1;
+		}
+		if (Object->WhatAmI() == AbstractType::Building) {
+			Owner->ProducingBuildingTypeIndex = -1;
+		}
+	}
+	// The deleting destructor (AbstractClass slot 8, flag 1) under a raised
+	// ScenarioInit, so the object's death has no game effects.
+	++Unsorted::ScenarioInit;
+	if (Object != nullptr) {
+		delete Object;
+	}
+	Object = nullptr;
+	--Unsorted::ScenarioInit;
+	return true;
+}

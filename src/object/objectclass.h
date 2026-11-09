@@ -36,6 +36,46 @@ enum class Layer : int
 	Top = 4,
 };
 
+// What ObjectClass::Mark (slot 73) is asked to do (YRpp MarkType).
+enum class MarkType : int
+{
+	Up = 0,            // take the object off the map's cells
+	Down = 1,          // put it on
+	Change = 2,        // it changed where it is: redraw
+	ChangeRedraw = 3,  // put it on and redraw
+	OverlapDown = 4,
+	OverlapUp = 5,
+};
+
+// The messages objects send each other over the radio (YRpp RadioCommand,
+// its names and comments); only the values the converted code names are
+// listed. ReceiveCommand (slot 101) answers one of them.
+enum class RadioCommand : int
+{
+	AnswerInvalid = 0,
+	AnswerPositive = 1,
+	RequestLink = 2,
+	NotifyUnlink = 3,
+	NotifyBeginLoad = 7,
+	NotifyUnloaded = 8,
+	RequestUnload = 9,
+	AnswerNegative = 10,
+	RequestRedraw = 13,
+	RequestDockRefinery = 22,
+	RequestTether = 24,
+	RequestUntether = 25,
+	RequestAlternativeTether = 26,
+	RequestAlternativeUntether = 27,
+	RequestRepair = 28,
+	RequestAttack = 30,
+	RequestReload = 31,
+	AnswerBlocked = 32,
+	AnswerDone = 33,
+	QueryNeedRepair = 34,
+};
+
+enum class FacingType : char;
+
 // An object that can stand on the map, 0xAC bytes in the executable. Only
 // what the converted functions touch is declared (MERGE: ObjectClass
 // vtable and fields). The main vtable (0x7EF060, 122 slots) continues
@@ -153,10 +193,12 @@ public:
 	virtual void RegisterDestruction(TechnoClass * destroyer);
 	virtual void RegisterKill(HouseClass * destroyer);
 
-	// Slot 61 (+0xF4): clears the occupation bit of the cell under `coords`.
-	// Pure here: ObjectClass's body (0x5F6120) needs MapClass::GetZPos, which
-	// waits for CellClass::GetFloorHeight.
-	virtual void UnmarkAllOccupationBits(CoordStruct const & coords) = 0;
+	// Slot 61 (+0xF4): clears the occupation bit (0x40) of the cell under
+	// `coords`: the bridge's bits when the position is at least the bridge
+	// height over the ground and the cell is a bridge head, else the
+	// ground's. AnimClass, InfantryClass, UnitClass, BuildingClass and
+	// TerrainClass override it.
+	virtual void UnmarkAllOccupationBits(CoordStruct const & coords);
 
 	// Slot 63 (+0xFC): the object is bumped, damaged or detected. ObjectClass's
 	// entry is a bare `ret`; TechnoClass uncloaks.
@@ -177,6 +219,20 @@ public:
 	// Slots 71 and 72 (+0x11C, +0x120): nothing for an ObjectClass.
 	virtual void Undiscover();
 	virtual void See(unsigned unknown1, unsigned unknown2);
+
+	// Slot 73 (+0x124): puts the object on the map's cells (Down,
+	// ChangeRedraw: IsOnMap set, a redraw asked for), takes it off (Up:
+	// IsOnMap cleared) or asks for a redraw of an object on the map
+	// (Change); true when something was done, never in limbo. On the way,
+	// a techno (except a building of a ToTile type being put down) has its
+	// threat value, owner index and cell asked for (slots 176, 14, 110)
+	// and the answers dropped: what the executable does, kept. TechnoClass
+	// and the concrete classes override it.
+	virtual bool Mark(MarkType mark);
+
+	// Slot 77 (+0x134): flags the object for redrawing (once) and tells the
+	// map through MapClass::RedrawSidebar(0). YRpp: MarkForRedraw.
+	virtual void MarkForRedraw();
 
 	// Slots 78 and 79 (+0x138, +0x13C): whether the player may select the
 	// object: not when disguised against the player with no house to show;
@@ -209,6 +265,15 @@ public:
 	// gamemd 0x5F43E0 ObjectClass::GetCurrentMission() const
 	virtual Mission GetCurrentMission() const { return Mission::None; }
 
+	// Slot 101 (+0x194): the answer to a radio message from `from`, `data`
+	// carried both ways (YRpp's signature; this body reads neither).
+	// RequestRedraw marks the object changed and is accepted; QueryNeedRepair
+	// is refused (AnswerNegative) when Health over the type's Strength is
+	// at or above RulesClass::unknown_double_16F8 and accepted below it;
+	// every other command is ignored (AnswerInvalid). RadioClass and
+	// TechnoClass override it.
+	virtual RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data);
+
 	// Slot 102 (+0x198): whether `house` has just found the object: any
 	// house does.
 	virtual bool DiscoveredBy(HouseClass * house);
@@ -220,6 +285,23 @@ public:
 	// Slot 105 (+0x1A4): nothing for an ObjectClass.
 	virtual void AssignPlanningPath(int pathIndex, signed char waypointIndex);
 
+	// Slot 106 (+0x1A8): marks the object up, moves it one cell in the
+	// direction (Unsorted::AdjacentCoord, the facing's low three bits) when
+	// IsCellOccupied answers 0 for the cell there (the facing itself, level
+	// -1, no source cell, the bridge chain), and marks it down again. YRpp
+	// notes it as vestigial: nothing in the game calls it.
+	virtual void MoveToDirection(FacingType facing);
+
+	// Slot 107 (+0x1AC): what stands in the way of entering `destination`
+	// (YRpp Move; 0 is free). ObjectClass's entry (0x4264C0) answers 0;
+	// FootClass asks its locomotor.
+	// gamemd 0x4264C0 ObjectClass::IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const
+	virtual int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const
+	{
+		(void)destination; (void)facing; (void)level; (void)source; (void)alt;
+		return 0;
+	}
+
 	// Slot 109 (+0x1B4): stores the position.
 	virtual void SetLocation(CoordStruct const & coords);
 
@@ -230,6 +312,11 @@ public:
 	// Slot 111 (+0x1BC): the map cell under Location (MapClass::InvalidCell
 	// off the map).
 	virtual CellClass * GetCell() const;
+
+	// Slots 112 and 113 (+0x1C0, +0x1C4): the same two through
+	// GetDestination (slot 19, asked with no docker) instead of Location.
+	virtual CellStruct * GetMapCoordsAgain(CellStruct * result) const;
+	virtual CellClass * GetCellAgain() const;
 
 	// Slot 114 (+0x1C8): Location.Z over the ground under it (MapClass::
 	// GetZPos), less the bridge height when on a bridge. Every class of the
@@ -252,6 +339,11 @@ public:
 	// Health = Strength * percentage truncated, at least 1; zero or less
 	// (or a NaN) empties it.
 	void SetHealthPercentage(double percentage);
+
+	// (?) Sets Location.Z: an object on the map is marked up, moved and
+	// marked down again; one off the map just takes the value. Named by
+	// behavior (YRpp does not list 0x5F6060).
+	void SetZ(int z);
 
 	// The band of the health fraction against [AudioVisual] ConditionRed
 	// and ConditionYellow: red at or below ConditionRed with some health

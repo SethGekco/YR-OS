@@ -4,6 +4,7 @@
 #include "graphics/voxlib.h"
 #include "runtime/structures.h"
 
+class HouseClass;
 struct SHPStruct;
 
 // The base of every type that can stand on the map (YRpp ObjectTypeClass.h),
@@ -28,6 +29,34 @@ public:
 
 	// The loading path (see AbstractTypeClass()).
 	ObjectTypeClass() = default;
+
+	// The vtable at 0x7EF2D8 has 40 slots, 13 after AbstractTypeClass's 27;
+	// the slots declared are those converted code calls, with their
+	// offsets. Slot 37 (+0x94, FindFactory, 0x5F7900 in every type class)
+	// is not declared: its body needs HouseClass::CanBuild (0x4F7870,
+	// 2,804 bytes), and the type classes stay concrete here (the tests
+	// and the INI constructors instantiate them), so a slot cannot be
+	// left pure; the same holds for the GetImage overrides that load
+	// files on demand (BuildingTypeClass 0x45F040, AnimTypeClass 0x428C30,
+	// OverlayTypeClass 0x5FEDE0, IsometricTileTypeClass 0x544CB0), which
+	// answer the base body below until they are converted.
+	//
+	// Slot 33 (+0x84): what the type costs `house`; nothing for an
+	// ObjectTypeClass. TechnoTypeClass and BuildingTypeClass override it.
+	// gamemd 0x5F7610 ObjectTypeClass::GetActualCost(HouseClass *) const
+	virtual int GetActualCost(HouseClass * house) const { (void)house; return 0; }
+
+	// Slot 36 (+0x90): the footprint's cell offsets, ended by (0x7FFF,
+	// 0x7FFF): one cell for an ObjectTypeClass (a static of the executable
+	// at 0xAC1438, made on the first call). `includeBib` is not read.
+	// BuildingTypeClass, TerrainTypeClass and (each with a static of its
+	// own) AircraftTypeClass, InfantryTypeClass and OverlayTypeClass
+	// override it; IsometricTileTypeClass's (0x544D30) is not converted.
+	virtual CellStruct * GetFoundationData(bool includeBib) const;
+
+	// Slot 39 (+0x9C): the shape, Image.
+	// gamemd 0x41CFA0 ObjectTypeClass::GetImage() const
+	virtual SHPStruct * GetImage() const { return Image; }
 
 	ColorStruct RadialColor{};          // +0x98
 	int Armor = 0;                      // +0x9C  YRpp Armor

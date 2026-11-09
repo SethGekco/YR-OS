@@ -73,7 +73,7 @@ bool TEventClass::GetStateB() const
 	}
 }
 
-#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 
 DynamicVectorClass<TEventClass *> TEventClass::Array;
@@ -90,7 +90,7 @@ TEventClass::TEventClass()
 	ArrayIndex = -1;
 	Array.AddItem(this);
 	ArrayIndex = Array.FindItemIndex(this); // slot 4 of the vector
-	NotifyInvalidActionOrEvent.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.AddItem(this);
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
 	Value = 0;
 }

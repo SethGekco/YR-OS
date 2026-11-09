@@ -1008,3 +1008,33 @@ void HouseClass::PreferScout(HouseClass * house)
 		}
 	}
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+
+// gamemd 0x4F9970 HouseClass::UpdateAllSilos(int, int)
+// (from the disassembly; the pseudocode drops the x87 arithmetic)
+void HouseClass::UpdateAllSilos(int prevStorage, int prevTotalStorage)
+{
+	// Each level is the fraction times 5 plus one half, truncated, in the
+	// x87's chop mode.
+	int before = 0;
+	if (prevTotalStorage != 0) {
+		before = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(
+			FPU::Chop_Divide(static_cast<double>(prevStorage), static_cast<double>(prevTotalStorage)), 5.0), 0.5));
+	}
+	int after = 0;
+	if (TotalStorage != 0) {
+		after = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(
+			FPU::Chop_Divide(static_cast<double>(OwnedTiberium.GetTotalAmount()), static_cast<double>(TotalStorage)), 5.0), 0.5));
+	}
+	if (before != after) {
+		int const count = Buildings.Count;
+		for (int i = 0; i < count; ++i) {
+			BuildingClass * const building = Buildings.Items[i];
+			if (building != nullptr && !building->InLimbo && building->Type->SiloDamage) {
+				building->Mark(MarkType::Change); // slot 73
+			}
+		}
+	}
+}

@@ -74,3 +74,43 @@ int BufferIOFileClass::GetFileSize()
 	}
 	return RawFileClass::GetFileSize();
 }
+
+#include <cstring>
+
+// gamemd 0x431E80 BufferIOFileClass::SetFileName(const char*)
+char const * BufferIOFileClass::SetFileName(char const * fileName)
+{
+	char const * const current = GetFileName(); // slot 1
+	if (current != nullptr && UseBuffer) {
+		if (std::strcmp(fileName, current) == 0) {
+			return GetFileName();
+		}
+		Commit();
+		IsCached = false;
+	}
+	RawFileClass::SetFileName(fileName);
+	return GetFileName();
+}
+
+// gamemd 0x431DD0 BufferIOFileClass::Commit() (?)
+bool BufferIOFileClass::Commit()
+{
+	if (!UseBuffer || !IsChanged) {
+		return false;
+	}
+	int const length = BufferChangeEnd - BufferChangeBeg;
+	if (IsDiskOpen) {
+		RawFileClass::Seek(BufferFilePos + TrueFileStart + BufferChangeBeg, FileSeekMode::Set);
+		RawFileClass::WriteBytes(Buffer, length);
+		RawFileClass::Seek(BufferFilePointer + TrueFileStart, FileSeekMode::Set);
+		IsChanged = false;
+		return true;
+	}
+	// Quirk kept: the file is opened for reading (mode 1) to be written.
+	RawFileClass::Open(FileAccessMode::Read);
+	RawFileClass::Seek(TrueFileStart + BufferFilePos + BufferChangeBeg, FileSeekMode::Set);
+	RawFileClass::WriteBytes(Buffer, length);
+	RawFileClass::Close();
+	IsChanged = false;
+	return true;
+}

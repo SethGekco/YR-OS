@@ -2,6 +2,8 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
+class OverlayTypeClass;
+
 // An ore type ([Tiberiums] in rulesmd.ini): an AbstractTypeClass followed
 // by the ore keys. Only the field StorageClass::GetTotalValue reads is
 // declared; name from YRpp's TiberiumClass.h. The INI constructor is not
@@ -19,10 +21,15 @@ public:
 
 	int ArrayIndex = -1;  // +0x98
 
-	// Items of the DynamicVectorClass<TiberiumClass*> TiberiumClass::Array
-	// at 0xB0F4E8 (MERGE when the vector exists); the storage code indexes it
-	// by Tiberium type.
+	// Items and Count of the DynamicVectorClass<TiberiumClass*>
+	// TiberiumClass::Array at 0xB0F4E8 (MERGE when the vector exists); the
+	// storage code indexes it by Tiberium type.
 	static TiberiumClass ** ArrayItems;  // 0xB0F4EC
+	static int ArrayCount;               // 0xB0F4F8
 
 	int Value = 0;  // +0xB8 credits per unit of ore
+	OverlayTypeClass * Image = nullptr;  // +0xE0  the first of the ore's overlay types
+	int NumFrames = 0;                   // +0xE4
+	int NumImages = 0;                   // +0xE8  overlay types from Image on that are this ore
+	int NumSlopes = 0;                   // +0xEC  the slope overlays after them
 };

@@ -16,6 +16,19 @@ public:
 	// 0x746E20: mov eax, 1.
 	AbstractType WhatAmI() const override { return AbstractType::Unit; }
 
+	// Slot 61 (+0xF4): clears the vehicle bit (0x20) of the cell under
+	// `coords`: the bridge's when the position is at least the bridge
+	// height over the ground, else the ground's.
+	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slot 73 (+0x124). Pure: the Unit vtable holds FootClass's body
+	// (0x4D3780), not converted.
+	bool Mark(MarkType mark) override = 0;
+
+	// Slot 101 (+0x194). Pure: UnitClass's body (0x737430, 1,826 bytes) is
+	// not converted.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+
 	// Slot 34 (+0x88). 0x741490 is vtable-only: mov eax, [ecx+0x6C4].
 	ObjectTypeClass * GetType() const override;
 

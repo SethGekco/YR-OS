@@ -14,6 +14,9 @@ public:
 	// gamemd 0x46B550 BulletClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Bullet; }
 
+	// Slot 73 (+0x124): ObjectClass's Mark.
+	bool Mark(MarkType mark) override;
+
 	// Slot 34 (+0x88).
 	// gamemd 0x46B5B0 BulletClass::GetType() const
 	ObjectTypeClass * GetType() const override { return Type; }

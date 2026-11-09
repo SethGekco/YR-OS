@@ -4,6 +4,8 @@
 #include "runtime/vectorclass.h"
 #include "types/objecttypeclass.h"
 
+class BuildingTypeClass;
+class HouseClass;
 class UnitTypeClass;
 class WeaponTypeClass;
 
@@ -42,6 +44,17 @@ class TechnoTypeClass : public ObjectTypeClass
 public:
 	static int const MaxWeapons = 18;
 
+	// The vtable at 0x7F4ED8 has 48 slots, 8 after ObjectTypeClass's 40.
+	//
+	// Slot 33 (+0x84): with a house, Cost times the house's FactoryPlant
+	// cost multiplier times its country's cost multiplier for the type
+	// (each stored as a float first), truncated; without one, Cost.
+	int GetActualCost(HouseClass * house) const override;
+
+	// Slot 43 (+0xAC): the Cost key. BuildingTypeClass does not override it.
+	// gamemd 0x711EB0 TechnoTypeClass::GetCost() const
+	virtual int GetCost() const { return Cost; }
+
 	// TurretCount > 0: the type's art has per-turret voxels (%sTUR, %sBARL).
 	bool HasMultipleTurrets() const;
 
@@ -67,10 +80,13 @@ public:
 	AbilitiesStruct EliteAbilities{};     // +0x2AE
 	int CloakingSpeed = 0;                // +0x310  frames per cloak stage
 	int PipWrap = 0;                      // +0x3E4  ammo pips per row; StartReloading counts reload units in it
+	DynamicVectorClass<BuildingTypeClass *> Dock; // +0x3E8  the buildings the type docks at (YRpp TypeList)
 	UnitTypeClass * UndeploysInto = nullptr; // +0x408  the vehicle a building unpacks into
 	int NavalTargeting = 0;               // +0x600  YRpp NavalTargetingType
-	DynamicVectorClass<int> Prerequisite; // +0x63C  building type indices (YRpp TypeList<int>)
+	int Cost = 0;                         // +0x610
+	DynamicVectorClass<int> Prerequisite; // +0x638  building type indices (YRpp TypeList<int>; HouseClass::AllPrerequisitesAvailable reads Items at +0x63C)
 	int ThreatPosed = 0;                  // +0x670
+	int Speed = 0;                        // +0x678
 	int SpeedType = 0;                    // +0x67C  YRpp SpeedType; 3 is Amphibious
 	int Ammo = 0;                         // +0x684
 	bool Unnatural = false;               // +0x694

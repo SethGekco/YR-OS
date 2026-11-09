@@ -284,3 +284,28 @@ bool FootClass::RefreshMegaMission()
 	}
 	return ContinueMegaMission(); // slot 306
 }
+
+#include "house/houseclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "unit/unitclass.h"
+
+// gamemd 0x4DB1A0 FootClass::GetCurrentSpeed() const
+// (from the disassembly; the pseudocode drops the x87 arithmetic)
+int FootClass::GetCurrentSpeed() const
+{
+	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+	// The country multiplier (0x50C050) is kept as a double. The original
+	// reads a null owner's country (a fault); no owner multiplies by 1 here.
+	double const country = Owner != nullptr ? Owner->GetCountrySpeedMultiplier(type) : 1.0;
+	int speed = FPU::Ftol(FPU::Chop_Multiply(
+		FPU::Chop_Multiply(static_cast<double>(GetDefaultSpeed()), country), SpeedMultiplier)); // slot 227
+	if (HasAbility(0)) { // FASTER
+		speed = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(speed), RulesClass::Instance->VeteranSpeed));
+	}
+	speed = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(speed), SpeedPercentage));
+	if (WhatAmI() == AbstractType::Unit && static_cast<UnitClass const *>(this)->FlagHouseIndex != -1) {
+		speed /= 2; // cdq / sub / sar: toward zero
+	}
+	return speed;
+}

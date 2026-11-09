@@ -63,3 +63,36 @@ CellStruct * AnimClass::GetFoundationData(bool includeBib) const
 	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
 	return terminator;
 }
+
+#include "cell/cellclass.h"
+#include "game/globals.h"
+#include "map/mapclass.h"
+
+// gamemd 0x4238B0 AnimClass::Mark(MarkType)
+bool AnimClass::Mark(MarkType mark)
+{
+	return ObjectClass::Mark(mark);
+}
+
+// gamemd 0x426300 AnimClass::UnmarkAllOccupationBits(CoordStruct const &)
+void AnimClass::UnmarkAllOccupationBits(CoordStruct const & coords)
+{
+	int const bit = CellClass::OccupationBitOfPosition(coords);
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+	int const ground = MapClass::Instance.GetZPos(coords);
+	// The animation code's own copy of the bridge height (0x89A1B4), one
+	// variable here.
+	if (coords.Z < Unsorted::BridgeHeight + ground) {
+		unsigned const low = (cell->OccupationFlags & 0xFFu) & ~(1u << (bit & 31)) & 0xFFu;
+		cell->OccupationFlags = (cell->OccupationFlags & ~0xFFu) | low;
+		if ((low & 0x1C) == 0) {
+			cell->InfantryOwnerIndex = -1;
+		}
+	} else {
+		unsigned const low = (cell->AltOccupationFlags & 0xFFu) & ~(1u << (bit & 31)) & 0xFFu;
+		cell->AltOccupationFlags = (cell->AltOccupationFlags & ~0xFFu) | low;
+		if ((low & 0x1C) == 0) {
+			cell->AltInfantryOwnerIndex = -1;
+		}
+	}
+}

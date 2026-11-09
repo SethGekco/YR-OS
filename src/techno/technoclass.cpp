@@ -571,3 +571,54 @@ int TechnoClass::SelectNavalTargeting(AbstractClass * target) const
 	}
 	return 0;
 }
+
+#include "rules/rulesclass.h"
+
+// gamemd 0x6F4A70 TechnoClass::Mark(MarkType)
+bool TechnoClass::Mark(MarkType mark)
+{
+	if (!ObjectClass::Mark(mark)) {
+		return false;
+	}
+	if (IsTether) {
+		SendToFirstLink(RadioCommand::RequestRedraw); // slot 157
+	}
+	return true;
+}
+
+// gamemd 0x708B40 TechnoClass::GetThreatValue() const
+int TechnoClass::GetThreatValue() const
+{
+	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+	if (type == nullptr) {
+		return 0;
+	}
+	if (WhatAmI() == AbstractType::Building) {
+		// The occupant count is asked twice (slot 258), the rule read in
+		// between.
+		if (GetOccupantCount() > 0) {
+			int const perOccupant = RulesClass::Instance->ThreatPerOccupant;
+			return GetOccupantCount() * perOccupant;
+		}
+		if (BunkerLinkedItem != nullptr) {
+			return BunkerLinkedItem->GetTechnoType()->ThreatPosed;
+		}
+	}
+	return type->ThreatPosed;
+}
+
+// gamemd 0x705D50 TechnoClass::IsNotWarpingIn() const
+bool TechnoClass::IsNotWarpingIn() const
+{
+	return !IsWarpingIn(); // slot 118
+}
+
+// gamemd 0x70EFE0 TechnoClass::GetDefaultSpeed() const
+int TechnoClass::GetDefaultSpeed() const
+{
+	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+	if (type != nullptr) {
+		return type->Speed;
+	}
+	return 0;
+}

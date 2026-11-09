@@ -331,3 +331,27 @@ bool BuildingClass::IsAbsorbAllowed() const
 {
 	return Type->UnitAbsorb || Type->InfantryAbsorb;
 }
+
+// gamemd 0x457C90 BuildingClass::IronCurtain(int, HouseClass *, bool)
+void BuildingClass::IronCurtain(int duration, HouseClass * source, bool forceShield)
+{
+	if (C4Applied) {
+		C4Applied = false;
+		C4AppliedBy = nullptr;
+		// The timer is started on the current frame with nothing left; its
+		// clock word takes an uninitialized stack word in the original, left
+		// alone here.
+		C4Timer.StartTime = Unsorted::CurrentFrame;
+		C4Timer.TimeLeft = 0;
+	}
+	TechnoClass::IronCurtain(duration, source, forceShield);
+}
+
+// gamemd 0x458DB0 BuildingClass::IsArmed() const
+bool BuildingClass::IsArmed() const
+{
+	if (CanOccupyFire()) { // slot 256
+		return true;
+	}
+	return TechnoClass::IsArmed();
+}

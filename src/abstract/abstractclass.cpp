@@ -129,3 +129,109 @@ CoordStruct * AbstractClass::GetCenterCoords(CoordStruct * result) const
 	*result = coords;
 	return result;
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+namespace {
+
+// The footprint allowance DistanceFrom and DistanceFrom3D take off a
+// distance to a building: 64 leptons per cell of the foundation's width
+// plus height (the bib not counted); the result stops at zero.
+int Less_Foundation(int distance, AbstractClass * that)
+{
+	if (that->WhatAmI() == AbstractType::Building) {
+		BuildingTypeClass const * const type = static_cast<BuildingClass const *>(that)->Type;
+		int const cells = type->GetFoundationHeight(false) + type->GetFoundationWidth();
+		distance += -cells << 6;
+		if (distance < 0) {
+			distance = 0;
+		}
+	}
+	return distance;
+}
+
+} // namespace
+
+// gamemd 0x5F6360 AbstractClass::DistanceFrom3D(AbstractClass *) const
+int AbstractClass::DistanceFrom3D(AbstractClass * that) const
+{
+	if (that == nullptr) {
+		return 0;
+	}
+	CoordStruct theirs;
+	that->GetCoords(&theirs); // slot 18
+	CoordStruct ours;
+	GetCoords(&ours);
+	// The differences are exact in double; summed Y, Z, X as the original.
+	double const dy = static_cast<double>(ours.Y - theirs.Y);
+	double const dz = static_cast<double>(ours.Z - theirs.Z);
+	double const dx = static_cast<double>(ours.X - theirs.X);
+	int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Add(dy * dy, dz * dz), dx * dx)));
+	return Less_Foundation(distance, that);
+}
+
+// gamemd 0x5F6440 AbstractClass::DistanceFrom(AbstractClass *) const
+int AbstractClass::DistanceFrom(AbstractClass * that) const
+{
+	if (that == nullptr) {
+		return 0;
+	}
+	CoordStruct theirs;
+	that->GetCoords(&theirs); // slot 18
+	CoordStruct ours;
+	GetCoords(&ours);
+	double const dy = static_cast<double>(ours.Y - theirs.Y);
+	double const dx = static_cast<double>(ours.X - theirs.X);
+	int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(dy * dy, dx * dx)));
+	return Less_Foundation(distance, that);
+}
+
+// gamemd 0x5F6500 AbstractClass::DistanceFromSquared(AbstractClass *) const (?)
+int AbstractClass::DistanceFromSquared(AbstractClass * that) const
+{
+	if (that == nullptr) {
+		return 0;
+	}
+	CoordStruct ours;
+	GetCoords(&ours); // slot 18, this object first
+	CoordStruct theirs;
+	that->GetCoords(&theirs);
+	unsigned const dy = static_cast<unsigned>(ours.Y - theirs.Y);
+	unsigned const dx = static_cast<unsigned>(ours.X - theirs.X);
+	return static_cast<int>(dy * dy + dx * dx);
+}
+
+// gamemd 0x5F6560 AbstractClass::DistanceFromSquared(CoordStruct const &) const (?)
+int AbstractClass::DistanceFromSquared(CoordStruct const & coords) const
+{
+	CoordStruct ours;
+	GetCoords(&ours); // slot 18
+	unsigned const dx = static_cast<unsigned>(ours.X - coords.X);
+	unsigned const dy = static_cast<unsigned>(ours.Y - coords.Y);
+	return static_cast<int>(dy * dy + dx * dx);
+}
+
+// gamemd 0x5F3DB0 AbstractClass::GetTargetDirection(DirStruct *, AbstractClass *) const
+// (from the disassembly; the pseudocode loses the x87 constants)
+DirStruct * AbstractClass::GetTargetDirection(DirStruct * result, AbstractClass * target) const
+{
+	CoordStruct theirs;
+	target->GetCoords(&theirs); // slot 18
+	CoordStruct ours;
+	GetCoords(&ours);
+	// atan2(this Y - target Y, target X - this X); the differences are
+	// exact in double.
+	double const angle = Math::atan2(static_cast<double>(ours.Y) - static_cast<double>(theirs.Y),
+		static_cast<double>(theirs.X) - static_cast<double>(ours.X));
+	// pi / 2 (0x7E2820) and -65536 / (2 pi) (0x7E2818), the executable's
+	// doubles.
+	double const quarterTurn = 0x1.921fb54442d18p+0;
+	double const unitsPerRadian = -0x1.45f07af68ecefp+13;
+	int const raw = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian));
+	result->Raw = static_cast<unsigned short>(raw);
+	result->Padding = static_cast<unsigned short>(static_cast<unsigned>(theirs.X) >> 16);
+	return result;
+}

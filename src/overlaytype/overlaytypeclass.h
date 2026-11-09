@@ -1,0 +1,56 @@
+#pragma once
+
+#include "runtime/vectorclass.h"
+#include "types/objecttypeclass.h"
+
+class AnimTypeClass;
+enum class LandType : int;
+
+// An overlay type (walls, ore, crates, rubble; [OverlayTypes] in
+// rulesmd.ini): an ObjectTypeClass (0x294 bytes) followed by the keys
+// below, 0x2BC bytes in all (YRpp OverlayTypeClass.h). The INI
+// constructor is not converted yet (MERGE); the default constructor is
+// the loading path (see AbstractTypeClass()). The GetImage override
+// (0x5FEDE0, a demand load through CCFileClass) is not converted and the
+// base body answers meanwhile (see src/types/objecttypeclass.h).
+class OverlayTypeClass : public ObjectTypeClass
+{
+public:
+	// gamemd 0x5FEF00 OverlayTypeClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::OverlayType; }
+
+	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
+	// own (0xAC1640 in the executable, made on the first call).
+	CellStruct * GetFoundationData(bool includeBib) const override;
+
+	// All overlay types: the DynamicVectorClass<OverlayTypeClass*> at
+	// 0xA83D80. ArrayItems and ArrayCount are references into it, kept for
+	// the code written against the pair (the wall and ore tests index
+	// Items by OverlayTypeIndex).
+	static DynamicVectorClass<OverlayTypeClass *> Array;
+	static OverlayTypeClass **& ArrayItems; // 0xA83D84
+	static int & ArrayCount;                // 0xA83D90
+
+	int ArrayIndex = -1;                 // +0x294
+	LandType Land;                       // +0x298  YRpp: LandType (initialized in the constructor)
+	AnimTypeClass * CellAnim = nullptr;  // +0x29C
+	int DamageLevels = 0;                // +0x2A0
+	int Strength = 0;                    // +0x2A4  YRpp's name; hides ObjectTypeClass::Strength as YRpp does
+	bool Wall = false;                   // +0x2A8
+	bool Tiberium = false;               // +0x2A9
+	bool Crate = false;                  // +0x2AA
+	bool CrateTrigger = false;           // +0x2AB
+	bool NoUseTileLandType = false;      // +0x2AC
+	bool IsVeinholeMonster = false;      // +0x2AD
+	bool IsVeins = false;                // +0x2AE
+	bool ImageLoaded = false;            // +0x2AF
+	bool Explodes = false;               // +0x2B0
+	bool ChainReaction = false;          // +0x2B1
+	bool Overrides = false;              // +0x2B2
+	bool DrawFlat = false;               // +0x2B3
+	bool IsRubble = false;               // +0x2B4
+	bool IsARock = false;                // +0x2B5
+	ColorStruct RadarColor{};            // +0x2B6
+
+	OverlayTypeClass();
+};

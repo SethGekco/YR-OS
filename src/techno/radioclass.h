@@ -5,17 +5,6 @@
 
 class TechnoClass;
 
-// The messages objects send each other over the radio (YRpp RadioCommand);
-// only the values the converted code names are listed.
-enum class RadioCommand : int
-{
-	AnswerInvalid = 0,
-	AnswerPositive = 1,
-	RequestLink = 2,
-	NotifyUnlink = 3,
-	AnswerNegative = 10,
-};
-
 // The radio-contact layer of a game object: which other objects it is talking
 // to (docking, loading, ...), 0xF0 bytes in the executable: a MissionClass
 // (0xD4) followed by the last commands and the link vector. Names from
@@ -26,15 +15,15 @@ enum class RadioCommand : int
 class RadioClass : public MissionClass
 {
 public:
-	// Slot 101 (+0x194), ObjectClass's slot: the answer to a radio message
-	// from `from`, `data` carried both ways. ObjectClass's own body
-	// (0x5F5320) and RadioClass's (0x65A820, which falls through to it) are
-	// not converted and objectclass.h does not declare the slot yet, so it
-	// is declared here. NOT the executable's behavior: this body answers
-	// AnswerInvalid so the hierarchy stays instantiable; it carries no
-	// marker, and the tests override it. It becomes `override` (or pure)
-	// once ObjectClass declares the slot.
-	virtual RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data);
+	// Slot 101 (+0x194): records a new command in LastCommands (the three
+	// most recent, newest first); NotifyUnlink from a linked object drops
+	// the link (ObjectClass's body hears it first) and is accepted;
+	// RequestLink from a live object is accepted for an object already
+	// linked or put in the first free slot, refused (AnswerNegative) when
+	// the sender's house is not allied with this object, when this techno's
+	// house is not allied with the sender, or when no slot is free; every
+	// other command goes to ObjectClass's body.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
 
 	// Slot 157 (+0x274): sends `command` to the first link, with no data;
 	// AnswerInvalid when there is none.

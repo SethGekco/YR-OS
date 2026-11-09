@@ -83,13 +83,50 @@ void RadioClass::SetLinkCount(int count)
 
 AbstractClass * RadioClass::NoData = nullptr;
 
-// Not converted: see the header. RadioClass's body (0x65A820) shifts
-// LastCommands, handles NotifyUnlink and RequestLink itself and hands every
-// other command to ObjectClass's body (0x5F5320), which is the middle
-// range's and not declared yet.
-RadioCommand RadioClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
+#include "house/houseclass.h"
+
+// gamemd 0x65A820 RadioClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
+RadioCommand RadioClass::ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
 {
-	return RadioCommand::AnswerInvalid;
+	if (command != static_cast<RadioCommand>(LastCommands[0])) {
+		LastCommands[2] = LastCommands[1];
+		LastCommands[1] = LastCommands[0];
+		LastCommands[0] = static_cast<int>(command);
+	}
+	if (command == RadioCommand::NotifyUnlink) {
+		for (int i = 0; i < RadioLinks.Capacity; ++i) {
+			if (from == RadioLinks.Items[i]) {
+				ObjectClass::ReceiveCommand(from, RadioCommand::NotifyUnlink, data);
+				RadioLinks.Items[i] = nullptr;
+				return RadioCommand::AnswerPositive;
+			}
+		}
+	} else if (command == RadioCommand::RequestLink && Health != 0) {
+		// The sender's owner is read unchecked in the original; a request
+		// from nobody is refused here.
+		if (from == nullptr || from->Owner == nullptr || !from->Owner->IsAlliedWith(this)) {
+			return RadioCommand::AnswerNegative;
+		}
+		if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+			HouseClass const * const owner = static_cast<TechnoClass const *>(this)->Owner;
+			if (owner == nullptr || !owner->IsAlliedWith(from)) {
+				return RadioCommand::AnswerNegative;
+			}
+		}
+		for (int i = 0; i < RadioLinks.Capacity; ++i) {
+			if (RadioLinks.Items[i] == from) {
+				return RadioCommand::AnswerPositive;
+			}
+		}
+		for (int i = 0; i < RadioLinks.Capacity; ++i) {
+			if (RadioLinks.Items[i] == nullptr) {
+				RadioLinks.Items[i] = from;
+				return RadioCommand::AnswerPositive;
+			}
+		}
+		return RadioCommand::AnswerNegative;
+	}
+	return ObjectClass::ReceiveCommand(from, command, data);
 }
 
 // gamemd 0x65AD40 RadioClass::GetNthLink(int index)

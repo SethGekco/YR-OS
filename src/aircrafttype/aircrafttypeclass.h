@@ -17,6 +17,10 @@ public:
 	// gamemd 0x41CFD0 AircraftTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
+	// own (0x889F20 in the executable, made on the first call).
+	CellStruct * GetFoundationData(bool includeBib) const override;
+
 	int ArrayIndex = -1; // +0xDF8
 
 	// All aircraft types: the DynamicVectorClass<AircraftTypeClass*> at

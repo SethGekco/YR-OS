@@ -49,7 +49,7 @@ TeamClass * TeamTypeClass::FindFirstInstance() const
 	return nullptr;
 }
 
-#include "game/notifications.h"
+#include "object/pointerexpirednotification.h"
 #include "object/pointerexpirednotification.h"
 
 DynamicVectorClass<TeamTypeClass *> TeamTypeClass::Array;

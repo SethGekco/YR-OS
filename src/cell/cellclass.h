@@ -68,6 +68,11 @@ namespace Unsorted {
 // the static initializer at 0x49F2F0 into the table at 0x89F688.
 extern CellStruct const AdjacentCell[8];
 
+// The same in leptons (YRpp Unsorted::AdjacentCoord, Point2D[8]), filled by
+// the static initializer at 0x49F3A0 into the table at 0x89F6D8; the
+// generated src/game/initialvalues.h lists the words one by one.
+extern Point2D const AdjacentCoord[8];
+
 } // namespace Unsorted
 
 // One map cell. Only the fields the converted functions touch are declared
@@ -88,6 +93,9 @@ public:
 	int IsoTileTypeIndex = 0;                   // +0x38
 	TagClass * AttachedTag = nullptr;           // +0x3C
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
+	int WallOwnerIndex = -1;                    // +0x50  the house owning the wall here (ArrayIndex)
+	int InfantryOwnerIndex = -1;                // +0x54  the house of the infantry here; -1 when none occupies the three outer positions
+	int AltInfantryOwnerIndex = -1;             // +0x58  the same on the bridge
 	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
 	FootClass * Jumpjet = nullptr;              // +0xE0  the jumpjet occupying this cell
@@ -99,7 +107,8 @@ public:
 	char Height = 0;                            // +0x11A
 	char Level = 0;                             // +0x11B
 	unsigned char SlopeIndex = 0;               // +0x11C  0 flat, 1..20 the ramp kind (see GetFloorHeight)
-	unsigned OccupationFlags = 0;               // +0x124  one bit per occupied sub-cell position; 0x80 is a building's
+	unsigned OccupationFlags = 0;               // +0x124  one bit per occupied sub-cell position; 0x80 is a building's, 0x40 an object's, 0x20 a vehicle's
+	unsigned AltOccupationFlags = 0;            // +0x128  the same for what stands on the bridge over this cell
 	unsigned AltFlags = 0;                      // +0x12C AltCellFlag bits
 	int ShroudCounter = 0;                      // +0x130 gap generators covering this cell; -1 when none ever did
 	int GapsCoveringThisCell = 0;               // +0x134 the ceiling the counter is held to
@@ -184,6 +193,14 @@ public:
 	// (?) The positions of every cell with a tag attached, the
 	// DynamicVectorClass at 0x880944; named by behavior.
 	static DynamicVectorClass<CellStruct> TaggedCells;
+
+	// (?) Which occupation bit an infantry position in a cell takes: 0
+	// within 60 leptons of the cell's centre (and in its north-western
+	// quarter), 2 in the north-eastern, 3 the south-western, 4 the
+	// south-eastern quarter (one more than the quarter's bits). A free
+	// function of the cell file in the executable (the position in ECX);
+	// named by behavior. AnimClass and InfantryClass clear that bit.
+	static int OccupationBitOfPosition(CoordStruct const & coords);
 
 	// Gap generator bookkeeping: one more / one less generator covers the
 	// cell; Unshroud reveals it to the player. See the definitions for the

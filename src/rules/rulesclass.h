@@ -3,6 +3,7 @@
 #include "runtime/vectorclass.h"
 
 class BuildingTypeClass;
+class UnitTypeClass;
 
 // One of the [Easy]/[Normal]/[Difficult] sections (YRpp DifficultyStruct),
 // 0x50 bytes; read at 0x66D270 in this order.
@@ -85,6 +86,29 @@ public:
 
 	// [General] GameSpeedBias, read at 0x66D530.
 	double GameSpeedBias = 1.0;  // +0x1418
+
+	// [General] VeteranSpeed, read at 0x66D530: the speed multiplier of a
+	// veteran with the FASTER ability.
+	double VeteranSpeed = 1.0;   // +0x678
+
+	// [General] ThreatPerOccupant, read at 0x66D530: a garrisoned
+	// building's threat per occupant.
+	int ThreatPerOccupant = 0;   // +0xDF4
+
+	// [General] BaseUnit (0x675210 fills it), the construction vehicles;
+	// a TypeList in the executable.
+	DynamicVectorClass<UnitTypeClass *> BaseUnit;  // +0xB58
+
+	// [General] SeparateAircraft, read at 0x66D530.
+	bool SeparateAircraft = false;  // +0x17E8
+
+	// YRpp's name: a double no INI reader stores (YRpp notes 1.875);
+	// ObjectClass::ReceiveCommand compares the health fraction with it.
+	double unknown_double_16F8 = 0.0;  // +0x16F8
+
+	// [WallModel] AlliedWallTransparency, read at 0x66D1F0: allies' walls
+	// do not stop shots.
+	bool AlliedWallTransparency = false;  // +0x1850
 
 	// [Easy], [Normal], [Difficult] in that order (Read_Difficulties,
 	// 0x674500); HouseClass::AssignHandicap indexes them by AIDifficulty.
