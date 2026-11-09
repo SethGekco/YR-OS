@@ -12,6 +12,7 @@
 #include "types/tiberiumclass.h"
 
 #include <cstdio>
+#include <limits>
 
 namespace {
 
@@ -56,12 +57,18 @@ int main()
 	storage.AddAmount(-0.5f, 0);
 	Check("AddAmount negative", storage.Tiberiums[0] == 1.5f);
 
-	storage.RemoveAmount(1.0f, 3);
-	Check("RemoveAmount part", storage.Tiberiums[3] == 3.0f);
-	storage.RemoveAmount(10.0f, 3);
-	Check("RemoveAmount more than held empties", storage.Tiberiums[3] == 0.0f);
-	storage.RemoveAmount(2.5f, 1);
-	Check("RemoveAmount exactly held", storage.Tiberiums[1] == 0.0f);
+	// The result is what was removed: the amount asked for, or what was
+	// held when that was less (by hand from the disassembly: the value left
+	// on the x87 stack, which HouseClass::TakeMoney reads).
+	Check("RemoveAmount part", storage.RemoveAmount(1.0f, 3) == 1.0f && storage.Tiberiums[3] == 3.0f);
+	Check("RemoveAmount more than held empties", storage.RemoveAmount(10.0f, 3) == 3.0f && storage.Tiberiums[3] == 0.0f);
+	Check("RemoveAmount exactly held", storage.RemoveAmount(2.5f, 1) == 2.5f && storage.Tiberiums[1] == 0.0f);
+	{
+		// An unordered comparison takes the "all of it" branch too.
+		StorageClass odd = Make(0.0f, 0.0f, 6.0f, 0.0f);
+		float const removed = odd.RemoveAmount(std::numeric_limits<float>::quiet_NaN(), 2);
+		Check("RemoveAmount of a NaN amount empties and answers what was held", removed == 6.0f && odd.Tiberiums[2] == 0.0f);
+	}
 
 	// Values 10, 20, 30, 40 per unit; amounts 1.5, 2.5, 0, 4:
 	// 10 * 1.5 + 0 = 15; 20 * 2.5 + 15 = 65; type 2 skipped; 40 * 4 + 65 = 225.

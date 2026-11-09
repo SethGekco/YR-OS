@@ -25,9 +25,16 @@ struct StorageClass
 	// Adds `amount` to one type.
 	void AddAmount(float amount, int index);
 
-	// Removes `amount` from one type, or all of it when less is held. The
-	// original computes amount - amount for that case, so a NaN stays NaN.
-	void RemoveAmount(float amount, int index);
+	// Removes `amount` from one type, or all of it when less is held (the
+	// original computes held - held for that case, so a NaN stays NaN; an
+	// unordered comparison takes that case too). Returns what was removed:
+	// `amount`, or what was held when that was less (the value the
+	// original leaves on the x87 stack; HouseClass::TakeMoney reads it).
+	float RemoveAmount(float amount, int index);
+
+	// (?) The first type with something held (amount > 0), or -1 when
+	// nothing is. Named by behavior.
+	int FirstUsedSlot() const;
 
 	// Sum over the types held (amount > 0) of amount * TiberiumClass Value,
 	// truncated to a whole number after every type.

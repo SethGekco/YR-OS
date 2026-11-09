@@ -5,6 +5,7 @@
 #include "runtime/structures.h"
 
 class ObjectClass;
+enum class Layer : int;  // object/objectclass.h
 
 // The key a drawn voxel frame is cached under (YRpp Drawing.h, where it is
 // a union of bit-field views over one int); -1 says "do not cache". Only
@@ -28,7 +29,7 @@ union VoxelIndexKey
 class LocomotionClass
 {
 public:
-	// Tag for the constructor that sets only the vtables and Owner (YRpp's
+	// Tag for the constructor that sets only the vtables and LinkedTo (YRpp's
 	// noinit_t); the loading code uses it.
 	struct NoInit {};
 
@@ -47,7 +48,7 @@ public:
 	virtual int Link_To_Object(void * object);        // slot 3:  both Owner and LinkedTo; answers S_OK
 	virtual bool Is_Moving();                         // slot 4:  false
 	virtual CoordStruct Destination();                // slot 5:  DefaultDestination
-	virtual CoordStruct Head_To_Coord();              // slot 6:  the owner's Location
+	virtual CoordStruct Head_To_Coord();              // slot 6:  the linked object's Location
 	virtual int Can_Enter_Cell(CellStruct cell);      // slot 7:  0 (YRpp Move::OK)
 	virtual bool Is_To_Have_Shadow();                 // slot 8:  true
 
@@ -81,6 +82,16 @@ public:
 	virtual bool Push(DirStruct direction);           // slot 26: false
 	virtual bool Shove(DirStruct direction);          // slot 27: false
 	virtual void Force_Track(int track, CoordStruct coord); // slot 28: nothing
+
+	// Slot 29 (+0x74 of the ILocomotion vtable): the layer the linked
+	// object is drawn and sorted in. LocomotionClass's entry is the shared
+	// stub 0x4C9150 (xor eax, eax: 0, Layer::Underground); every derived
+	// locomotor has a body of its own (Drive 0x4B4820, DropPod 0x4B64D0,
+	// Fly 0x4CFCF0, Hover 0x517100, Jumpjet 0x54B8D0, Mech 0x5B19D0,
+	// Rocket 0x663460, Ship 0x6A3E50, Teleport 0x719E20, Tunnel 0x72A1A0,
+	// Walk 0x75C7E0), none converted (no locomotor class exists yet).
+	virtual Layer In_Which_Layer() { return static_cast<Layer>(0); }
+
 	virtual void Force_Immediate_Destination(CoordStruct coord); // slot 30: nothing
 	virtual void Force_New_Slope(int ramp);           // slot 31: nothing
 	virtual int Drawing_Code();                       // slot 34: 0
@@ -94,9 +105,11 @@ public:
 	// Slot 33: the owner's current speed (its FootClass::GetCurrentSpeed).
 	virtual int Apparent_Speed();
 
-	// Set by the constructors (the NoInit one sets only Owner).
-	ObjectClass * LinkedTo;  // +0x08  a FootClass in the game (MERGE)
-	ObjectClass * Owner;     // +0x0C  the same object
+	// Set by the constructors (the NoInit one sets only LinkedTo).
+	// YRpp's names and order. Every converted method reads LinkedTo (the
+	// interface pointer's +0x08); Link_To_Object sets both.
+	ObjectClass * Owner;     // +0x08  a FootClass in the game (MERGE)
+	ObjectClass * LinkedTo;  // +0x0C  the same object
 	bool Powered;            // +0x10
 	bool Dirty;              // +0x11
 	int RefCount;            // +0x14

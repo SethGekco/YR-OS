@@ -82,12 +82,11 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 63 |
+| declared in src/ already | 67 |
 | inlined constructor of an unnamed class | 27 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 17 |
 | the constructor is not named (FUN_) | 16 |
 | constructor A ShapeButtonClass::ShapeButtonClass not converted | 8 |
-| YRpp declares it a PointerExpiredNotification (the vtable is DynamicVectorClass<AbstractClass *>'s) | 4 |
 | element class PlanningNodeClass not defined under src/ | 3 |
 | inlined constructor of IndexClass<unsigned short, CommandClass*> | 1 |
 | element class CommandClass not defined under src/ | 1 |
@@ -139,7 +138,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-65 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 35 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+72 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 35 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x887850 (constant): src/aircraft/aircrafttrackerclass.h

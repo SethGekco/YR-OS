@@ -6,6 +6,25 @@
 // The current scenario. Only the fields the converted functions touch are
 // declared; names from YRpp's ScenarioClass.h. Converted methods: gamemd
 // 0x68BCC0 / 0x68BD80.
+// Bits of ScenarioClass::SpecialFlags (YRpp ScenarioFlags, in its order).
+enum class ScenarioFlag : unsigned int
+{
+	CTFMode = 0x10,
+	Inert = 0x20,
+	TiberiumGrows = 0x40,
+	TiberiumSpreads = 0x80,
+	MCVDeploy = 0x100,
+	InitialVeteran = 0x200,
+	FixedAlliance = 0x400,
+	HarvesterImmune = 0x800,
+	FogOfWar = 0x1000,
+	TiberiumExplosive = 0x4000,
+	DestroyableBridges = 0x8000,
+	Meteorites = 0x10000,
+	IonStorms = 0x20000,
+	Visceroids = 0x40000,
+};
+
 class ScenarioClass
 {
 public:
@@ -24,6 +43,10 @@ public:
 	// The scenario's random number generator (trigger delays, ...). Seeded
 	// here with 0 only so the class stays default-constructible; the
 	// constructor that seeds it is not converted yet.
+	// The [SpecialFlags] of the map and the game options folded into them
+	// (YRpp ScenarioFlags, a bit-field struct there); ScenarioFlag names
+	// the bits.
+	unsigned SpecialFlags = 0;            // +0x00
 	Randomizer Random{0u};                // +0x218
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632

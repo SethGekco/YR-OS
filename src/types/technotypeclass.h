@@ -49,17 +49,6 @@ struct TurretControl
 };
 static_assert(sizeof(TurretControl) == 0x10);
 
-// A COM class id, laid out as the platform's GUID (the executable stores it
-// as four dwords).
-struct ClassID
-{
-	unsigned int Data1;      // +0x00
-	unsigned short Data2;    // +0x04
-	unsigned short Data3;    // +0x06
-	unsigned char Data4[8];  // +0x08
-};
-static_assert(sizeof(ClassID) == 0x10);
-
 // The rules of a unit, building, aircraft or infantry type: an
 // ObjectTypeClass (0x294 bytes) followed by the weapons, abilities and the
 // hundreds of other keys, 0xDF8 bytes in all. Every field is declared, with

@@ -200,28 +200,36 @@ int main()
 	// SpawnManagerClass / SuperClass.
 	{
 		static SpawnManagerClass manager{};
-		Check("SpawnManagerClass kind", manager.WhatAmI() == 65
-			&& manager.WhatAmI() == static_cast<int>(AbstractType::SpawnManager));
+		Check("SpawnManagerClass kind", static_cast<int>(manager.WhatAmI()) == 65
+			&& manager.WhatAmI() == AbstractType::SpawnManager);
+		AbstractClass const & managerBase = manager;
+		Check("SpawnManagerClass is an AbstractClass", managerBase.WhatAmI() == AbstractType::SpawnManager
+			&& managerBase.Size() == 0x74 && manager.UniqueID == -1);
 		static SuperClass super{};
-		Check("SuperClass kind", super.WhatAmI() == 57 && super.WhatAmI() == static_cast<int>(AbstractType::Super));
-		int owner = 0, type = 0, anim = 0, unrelated = 0;
+		Check("SuperClass kind", static_cast<int>(super.WhatAmI()) == 57 && super.WhatAmI() == AbstractType::Super);
+		AbstractClass & superBase = super;
+		Check("SuperClass is an AbstractClass", superBase.WhatAmI() == AbstractType::Super
+			&& superBase.Size() == 0x80 && super.UniqueID == -1);
+		// Addresses only: PointerExpired compares them and reads nothing.
+		long long owner = 0, type = 0, anim = 0, unrelated = 0;
+		auto const As = [](long long * address) { return reinterpret_cast<AbstractClass *>(address); };
 		super.Owner = reinterpret_cast<HouseClass *>(&owner);
 		super.Type = reinterpret_cast<SuperWeaponTypeClass *>(&type);
 		super.Animation = reinterpret_cast<AnimClass *>(&anim);
 		super.AnimationGotInvalid = false;
-		super.PointerExpired(&unrelated);
+		superBase.PointerExpired(As(&unrelated), true);
 		Check("SuperClass unrelated", super.Owner != nullptr && super.Type != nullptr
 			&& super.Animation != nullptr && !super.AnimationGotInvalid);
-		super.PointerExpired(&owner);
+		superBase.PointerExpired(As(&owner), true);
 		Check("SuperClass owner forgotten", super.Owner == nullptr && super.Type != nullptr);
-		super.PointerExpired(&type);
+		superBase.PointerExpired(As(&type), false);
 		Check("SuperClass type forgotten", super.Type == nullptr && super.Animation != nullptr
 			&& !super.AnimationGotInvalid);
-		super.PointerExpired(&anim);
+		superBase.PointerExpired(As(&anim), true);
 		Check("SuperClass animation forgotten", super.Animation == nullptr && super.AnimationGotInvalid);
 		// Quirk: with nothing left, a null object matches every member.
 		super.AnimationGotInvalid = false;
-		super.PointerExpired(nullptr);
+		superBase.PointerExpired(nullptr, true);
 		Check("SuperClass null object sets the flag", super.AnimationGotInvalid);
 	}
 

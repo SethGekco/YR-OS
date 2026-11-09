@@ -3,6 +3,8 @@
 #include "runtime/vectorclass.h"
 
 class BuildingTypeClass;
+class TerrainTypeClass;
+class WarheadTypeClass;
 class UnitTypeClass;
 
 // One of the [Easy]/[Normal]/[Difficult] sections (YRpp DifficultyStruct),
@@ -38,6 +40,19 @@ public:
 	// [General] self-healing, read at 0x66D530.
 	int SelfHealInfantryAmount = 0;  // +0x34
 	int SelfHealUnitAmount = 0;      // +0x3C
+
+	// [General] the building type indices that satisfy a generic
+	// prerequisite (POWER, FACTORY, BARRACKS, RADAR, TECH, PROC: the codes
+	// -1 to -6 in a type's Prerequisite list), each a TypeList<int> of 0x1C
+	// bytes, and the vehicle that also counts as a refinery; read at
+	// 0x66D530.
+	DynamicVectorClass<int> PrerequisitePower;     // +0x358
+	DynamicVectorClass<int> PrerequisiteFactory;   // +0x374
+	DynamicVectorClass<int> PrerequisiteBarracks;  // +0x390
+	DynamicVectorClass<int> PrerequisiteRadar;     // +0x3AC
+	DynamicVectorClass<int> PrerequisiteTech;      // +0x3C8
+	DynamicVectorClass<int> PrerequisiteProc;      // +0x3E4
+	UnitTypeClass * PrerequisiteProcAlternate = nullptr;  // +0x400
 
 	// [General] MaxWaypointPathLength, read at 0x66D530.
 	int MaxWaypointPathLength = 0;   // +0x90
@@ -120,4 +135,18 @@ public:
 	// [Radiation], read at 0x66CF70.
 	int RadDurationMultiple = 0;   // +0x1804  frames a radiation site lasts per level
 	int RadLevelMax = 0;           // +0x180C  the level a cell reports at most
+
+	// [CombatDamage] C4Warhead, read at 0x66BBB0.
+	WarheadTypeClass * C4Warhead = nullptr;  // +0xFA8
+
+	// [General] VeinholeTypeClass (a terrain type), read at 0x66D530.
+	TerrainTypeClass * VeinholeTypeClass = nullptr;  // +0xFF4
+
+	// [General], read at 0x66D530: the repair of a building (health per
+	// step, and the fraction of the cost a full repair takes), what a
+	// sale refunds, and the minutes a 1000-credit item takes to build.
+	int RepairStep = 0;          // +0x16CC
+	double RepairPercent = 0.0;  // +0x16D0
+	double RefundPercent = 0.0;  // +0x1738
+	double BuildSpeed = 0.0;     // +0x1748
 };

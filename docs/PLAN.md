@@ -469,6 +469,56 @@ Three range agents: 393 functions (lower 127, middle 133, upper 133); 5,377 of
   `StringTable::LoadFile` 0x7346A0 (0x595710, 0x6977C0);
   `Kamikaze::Add` 0x54E3B0.
 
+## Decisions of wave 6a (2026-11-09)
+
+Foundation pass, 21 functions, all pinned in `tests/w6afoundation_test.cpp`.
+
+- `HouseClass::CanBuild` 0x4F7870 is converted and non-const:
+  `CounterClass::GetItemCount` grows the counter to index + 10. Quirks kept:
+  a house no human controls answers Buildable before the prerequisites and
+  the BuildLimit; an upgrade prerequisite asks only the last placed,
+  powered, non-selling building; the country bit uses 5 bits of the index
+  (country 35 shares bit 3); an ordinary prerequisite fails only on a count
+  of exactly zero, the generic lists need more than zero; infantry over the
+  limit is not helped by production, the other kinds are; a BuildLimit of
+  zero or below compares the factory-produced count against its magnitude
+  (limit 0 means never). Deliberate change: a prerequisite code below -6 is
+  never met (the original reads before `BuildingTypeClass::Array`).
+- `HouseClass::TakeMoney`, `ComputeCRC`, `CalculateCostMultipliers`,
+  `FirstBuildableFromArray`; `BaseClass::ComputeCRC` (`BaseClass` declares
+  only what it reads); `TechnoClass::ReleaseLocomotor` (re-cast guard);
+  `CellClass::SetWallOwner`; `StorageClass::RemoveAmount` returns the amount
+  removed and takes the "all of it" branch on an unordered compare.
+- `FootClass`/`AircraftClass::InWhichLayer` ask the locomotor
+  (`LocomotionClass::In_Which_Layer`, ILocomotion slot 29); a null locomotor
+  answers Ground. A test that wants an airborne foot needs a locomotor fake
+  (`Airborne` in `tests/footwave5b_test.cpp`).
+- `CounterClass` lives in `runtime/vectorclass.h`; `VectorClass` has a copy
+  constructor (the executable has it only inlined in 0x4779E0, the
+  `DynamicVectorClass<T>` copy constructor).
+- `InfantryTypeClass`/`UnitTypeClass::GetArrayIndex` answer `ArrayIndex`
+  (default -1). `HouseTypeClass` +0xB8 is `ArrayIndex`, +0xB4 `TypeIndex`;
+  `WallOwner` defaults to true. `HijackerInfantryType` defaults to 0.
+- TechnoClass slot 247 is `Crash` 0x459E50 (0x4DEBB0 is FootClass's entry).
+  `ForceCreate` (slot 292) and `Stun` are pure with `tests/fakes.h` filled;
+  type-class `CreateObject` (slot 35) answers null until the derived bodies
+  are converted. No constructor sets the Foot flag yet; tests set it.
+- Tidy-ups done: `ClassID` in `core/basicstructures.h`; `LocomotionClass`
+  `Owner` +0x08 / `LinkedTo` +0x0C as YRpp names them; `SpawnManagerClass`
+  and `SuperClass` derive from `AbstractClass`. `BuildingClass::Array`,
+  `FactoryClass::Array` and `UnitClass::Array` are references bound to the
+  generated globals.
+- Type defaults bite in `CanBuild` tests: `RequiredHouses` defaults to 0
+  (nothing may build) and `BuildLimit` to 0 (never); set both.
+- Still blocked: `AbstractClass::AnnounceExpiredPointer` 0x7258D0 needs
+  0x4A8BF0 `DisplayClass::SetActiveFoundation`, 0x55B880
+  `LogicClass::PointerGotInvalid`, 0x577920 (needs 0x485130), 0x678850
+  `RulesClass::PointerGotInvalid` (4,531 bytes, about 190 undeclared
+  `RulesClass` fields; callees 0x67C360, 0x67C3F0) and 0x733160. Behind it:
+  the Tag 0x6E4F60 and Team 0x6E8DE0 destructors, `TagClass::DeleteAll`,
+  `TeamTypeClass::DestroyAllInstances`.
+- Convertible now: `FindFactory` 0x5F7900 (slot 37).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

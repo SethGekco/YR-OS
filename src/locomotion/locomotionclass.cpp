@@ -15,8 +15,8 @@ CoordStruct LocomotionClass::DefaultDestination{0, 0, 0};
 
 // gamemd 0x55A6C0 LocomotionClass::LocomotionClass()
 LocomotionClass::LocomotionClass()
-	: LinkedTo(nullptr)
-	, Owner(nullptr)
+	: Owner(nullptr)
+	, LinkedTo(nullptr)
 	, Powered(true)
 	, Dirty(true)
 	, RefCount(0)
@@ -24,9 +24,10 @@ LocomotionClass::LocomotionClass()
 }
 
 // gamemd 0x55A6F0 LocomotionClass::LocomotionClass(NoInit) (?)
-// Sets the two vtables and clears Owner, nothing else (the loading path).
+// Sets the two vtables and clears LinkedTo (+0x0C), nothing else (the
+// loading path).
 LocomotionClass::LocomotionClass(NoInit)
-	: Owner(nullptr)
+	: LinkedTo(nullptr)
 {
 }
 
@@ -73,7 +74,7 @@ CoordStruct LocomotionClass::Destination()
 // gamemd 0x55ACA0 LocomotionClass::Head_To_Coord()
 CoordStruct LocomotionClass::Head_To_Coord()
 {
-	return Owner->Location;
+	return LinkedTo->Location;
 }
 
 // gamemd 0x55ABF0 LocomotionClass::Can_Enter_Cell(CellStruct)
@@ -248,18 +249,18 @@ float FacingAngle(int direction)
 } // namespace
 
 // Both functions below read the object at +0x0C (the interface pointer's
-// +0x08), the field this class calls Owner.
+// +0x08), LinkedTo.
 
 // gamemd 0x55A730 LocomotionClass::Draw_Matrix(VoxelIndexKey*)
 Matrix3D LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 {
 	Matrix3D matrix;
 	Matrix3D_MakeIdentity(&matrix);
-	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(Owner)));
+	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(LinkedTo)));
 	if (key != nullptr && key->Value != -1) {
 		// The facing is asked for a second time for the key.
 		key->Value = static_cast<int>(static_cast<unsigned>(key->Value) << 5);
-		key->Value |= Facing32(Owner);
+		key->Value |= Facing32(LinkedTo);
 	}
 	return matrix;
 }
@@ -267,15 +268,15 @@ Matrix3D LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 // gamemd 0x55A7D0 LocomotionClass::Shadow_Matrix(VoxelIndexKey*)
 Matrix3D LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 {
-	CoordStruct const where = Owner->Location;
+	CoordStruct const where = LinkedTo->Location;
 	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y});
 	unsigned const slope = cell->SlopeIndex;
 	Matrix3D matrix;
 	CopyVoxelRampMatrix(&matrix, static_cast<int>(slope));
-	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(Owner)));
+	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(LinkedTo)));
 	if (key != nullptr && key->Value != -1) {
 		key->Value = static_cast<int>(((static_cast<unsigned>(key->Value) << 6) + slope) << 5);
-		key->Value |= Facing32(Owner);
+		key->Value |= Facing32(LinkedTo);
 	}
 	return matrix;
 }

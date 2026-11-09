@@ -36,6 +36,11 @@ public:
 	// gamemd 0x41C160 FootClass::SetLastFlightMapCoords(CellStruct)
 	void SetLastFlightMapCoords(CellStruct cell) override { LastFlightMapCoords = cell; }
 
+	// Slot 30 (+0x78), also the Unit and Infantry vtables' entry: the
+	// layer the locomotor says the object is in (ILocomotion slot 29).
+	// Ground without a locomotor, where the original raises a COM error.
+	Layer InWhichLayer() const override;
+
 	// Slot 73 (+0x124), shared with the Unit, Infantry and Aircraft
 	// vtables: Change does nothing and answers true; otherwise TechnoClass's
 	// Mark decides, and an object in the ground layer is then taken out of
@@ -66,9 +71,24 @@ public:
 	// not converted.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
 
+	// Slot 232 (+0x3A0). Pure: FootClass's body (0x4D5660, 44 bytes; also
+	// Unit, Infantry and Aircraft's entry) calls TechnoClass's (0x6FCD40),
+	// which is not converted.
+	void Stun() override = 0;
+
+	// Slot 247 (+0x3DC). Pure: FootClass's body (0x4DEBB0, 434 bytes; also
+	// Unit, Infantry and Aircraft's entry) needs TagClass::RaiseEvent
+	// (0x6E53A0), TechnoClass::KillPassengers (0x707CB0) and
+	// AbstractClass::AnnounceExpiredPointer (0x7258D0), none converted.
+	bool Crash(ObjectClass * killer) override = 0;
+
 	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
 	// converted.
 	void SetDestination(AbstractClass * destination, bool unknown) override = 0;
+
+	// Slot 292 (+0x490). Pure: FootClass's body (0x4DF510, 726 bytes; also
+	// Unit, Infantry and Aircraft's entry) is not converted.
+	bool ForceCreate(CoordStruct & coord, unsigned unknown) override = 0;
 
 	// Slot 309 (+0x4D4): a gunner boarded. Nothing here.
 	// gamemd 0x4DE750 FootClass::ReceiveGunner(FootClass *)

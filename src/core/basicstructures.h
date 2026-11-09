@@ -67,10 +67,28 @@ struct RectangleStruct
 // 32 bits on Linux, so the conversion uses char16_t for it.
 using WideChar = char16_t;
 
+// A COM class id, laid out as the platform's GUID (the executable stores it
+// as four dwords).
+struct ClassID
+{
+	unsigned int Data1;      // +0x00
+	unsigned short Data2;    // +0x04
+	unsigned short Data3;    // +0x06
+	unsigned char Data4[8];  // +0x08
+};
+static_assert(sizeof(ClassID) == 0x10);
+
 // The CoordStruct, Point2D and RectangleStruct operators the executable
 // has as member functions; free functions here like the CellStruct ones in
 // runtime/structures.h.
 bool operator==(Vector3D<int> const & left, Vector3D<int> const & right); // CoordStruct
+
+// Point2D's comparison is inlined at every use in the executable (no
+// function of its own).
+inline bool operator==(Point2D const & left, Point2D const & right)
+{
+	return left.X == right.X && left.Y == right.Y;
+}
 RectangleStruct operator-(RectangleStruct const & rectangle, Point2D const & offset);
 
 // (?) The length of a Point2D as the game's table square root, truncated;

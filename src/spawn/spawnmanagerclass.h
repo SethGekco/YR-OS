@@ -1,10 +1,8 @@
 #pragma once
 
+#include "abstract/abstractclass.h"
 #include "runtime/timer.h"
 
-struct ClassID;  // types/technotypeclass.h
-
-class AbstractClass;
 class AircraftClass;
 
 // One spawned aircraft (or missile) of a carrier. Names from YRpp's
@@ -35,24 +33,29 @@ struct SpawnControl
 // declared (the two words of the embedded DynamicVectorClass<SpawnControl*>
 // SpawnedNodes at +0x38). Converted from gamemd 0x6B7B90 / 0x6B7D30 /
 // 0x6B7D50 / 0x6B7D80.
-// MERGE: the AbstractClass base (0x24 bytes) and the vtable.
-class SpawnManagerClass
+// An AbstractClass (0x24 bytes): the vtable at 0x7F3650 has AbstractClass's
+// 24 slots and shares its bodies at slots 0, 1, 2, 4, 7, 9 and 10
+// (PointerExpired, 0x410480: nothing). The slots it overrides with
+// unconverted code are not declared and answer AbstractClass's bodies
+// meanwhile (MERGE): Load 0x6B7F10 (slot 5), Save 0x6B80B0 (slot 6), the
+// destructor 0x6B8140 (slot 8) and ComputeCRC 0x6B7DE0 (slot 13, 226
+// bytes). The constructor (0x6B6C90) is not converted either: the implicit
+// one runs AbstractClass's and leaves this class's fields alone, so a test
+// value-initializes the object.
+class SpawnManagerClass : public AbstractClass
 {
 public:
-	// Slot 11 (+0x2C): 65, YRpp AbstractType::SpawnManager. (A plain member
-	// like Size below, until the class derives from AbstractClass.)
+	// Slot 11 (+0x2C): 65, YRpp AbstractType::SpawnManager.
 	// gamemd 0x6B8130 SpawnManagerClass::WhatAmI() const
-	int WhatAmI() const { return 0x41; }
+	AbstractType WhatAmI() const override { return AbstractType::SpawnManager; }
 
 	// Slot 12 (+0x30): the object's size in bytes.
-	// (Plain members until the class derives from AbstractClass: MERGE as
-	// overrides of slots 12 and 3 then.)
 	// gamemd 0x6B8120 SpawnManagerClass::Size() const
-	int Size() const { return 0x74; }
+	int Size() const override { return 0x74; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const;
+	long GetClassID(ClassID * id) const override;
 
 	// Queues `target` as the next target unless it is the current one.
 	void SetTarget(AbstractClass * target);

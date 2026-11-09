@@ -468,3 +468,25 @@ int BuildingClass::GetAntiInfantryValue() const
 {
 	return Type->AntiInfantryValue;
 }
+
+#include "game/initialvalues.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "unittype/unittypeclass.h"
+
+DynamicVectorClass<BuildingClass *> & BuildingClass::Array = InitialValues::BuildingClass_Array;
+
+// gamemd 0x459840 BuildingClass::GetSecretProduction() const
+TechnoTypeClass * BuildingClass::GetSecretProduction() const
+{
+	BuildingTypeClass const * const type = Type;
+	if (type->SecretInfantry != nullptr) {
+		return type->SecretInfantry;
+	}
+	if (type->SecretUnit != nullptr) {
+		return type->SecretUnit;
+	}
+	if (type->SecretBuilding != nullptr) {
+		return type->SecretBuilding;
+	}
+	return SecretProduction;
+}

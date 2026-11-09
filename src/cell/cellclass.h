@@ -108,11 +108,13 @@ public:
 	int IsoTileTypeIndex = 0;                   // +0x38
 	TagClass * AttachedTag = nullptr;           // +0x3C
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
+	int Passability = 0;                        // +0x4C  YRpp PassabilityType: 0 passable .. 6 impassable
 	int WallOwnerIndex = -1;                    // +0x50  the house owning the wall here (ArrayIndex)
 	int InfantryOwnerIndex = -1;                // +0x54  the house of the infantry here; -1 when none occupies the three outer positions
 	int AltInfantryOwnerIndex = -1;             // +0x58  the same on the bridge
 	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
+	unsigned BaseSpacerOfHouses = 0;            // +0xDC  one bit per house ArrayIndex: a base-spacing cell of that house
 	FootClass * Jumpjet = nullptr;              // +0xE0  the jumpjet occupying this cell
 	ObjectClass * FirstObject = nullptr;        // +0xE4  head of the objects standing here (ObjectClass::NextObject links them)
 	ObjectClass * AltObject = nullptr;          // +0xE8  the same for the objects on the bridge over this cell
@@ -238,6 +240,12 @@ public:
 	// overlay, flat, and a tile that allows ore. The kind of ore asked
 	// about is not looked at.
 	bool CanTiberiumGerminate(TiberiumClass const * tiberium) const;
+
+	// On a cell with a wall overlay: WallOwnerIndex becomes the house of
+	// the nearest building that is alive, on the map and of a country
+	// with WallOwner=yes (the first of equally near ones), -1 when there
+	// is none. A cell without a wall is left alone.
+	void SetWallOwner();
 
 	// Replaces the attached tag: the old one loses an instance, `tag`
 	// gains one and this cell's position joins TaggedCells.

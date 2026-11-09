@@ -80,6 +80,14 @@ public:
 	// and flagged as changed. `object` must not be null.
 	void SetObject(TechnoClass * object);
 
+	// (?) The object in production, null for none. Named by behavior
+	// after SetObject.
+	TechnoClass * GetObject() const;
+
+	// Every factory (YRpp FactoryClass::Array, 0xA83E30): the generated
+	// FactoryClass_Array of game/initialvalues.h.
+	static DynamicVectorClass<FactoryClass *> & Array;
+
 	StageClass Production;                               // +0x24
 	DynamicVectorClass<TechnoTypeClass *> QueuedObjects; // +0x40
 	TechnoClass * Object = nullptr;                      // +0x58

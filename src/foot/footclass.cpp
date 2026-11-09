@@ -185,6 +185,17 @@ int FootClass::GetZGradient() const
 	return 2; // YRpp ZGradient::Ground
 }
 
+// gamemd 0x4DB7E0 FootClass::InWhichLayer() const
+Layer FootClass::InWhichLayer() const
+{
+	// Deliberate change: the original raises a COM error (E_POINTER) for a
+	// missing locomotor; here the object is in the ground layer.
+	if (Locomotor == nullptr) {
+		return Layer::Ground;
+	}
+	return Locomotor->In_Which_Layer(); // ILocomotion slot 29
+}
+
 // gamemd 0x4DE770 FootClass::IsParalyzed() const
 bool FootClass::IsParalyzed() const
 {

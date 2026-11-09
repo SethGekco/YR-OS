@@ -3,6 +3,7 @@
 #include "runtime/vectorclass.h"
 #include "types/technotypeclass.h"
 
+class InfantryTypeClass;
 class IsometricTileTypeClass;
 
 // Building footprints (YRpp GeneralDefinitions.h). The value indexes the
@@ -90,6 +91,10 @@ public:
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
 	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
 	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
+	char PowersUpBuilding[0x18] = {};    // +0xE88  the ID of the building this one is an upgrade of (the PowersUpBuilding key, read at 0x45FE50); empty for an ordinary building
+	InfantryTypeClass * SecretInfantry = nullptr; // +0xEA4  what a secret lab of this type gives (BuildingClass::GetSecretProduction): an infantry,
+	UnitTypeClass * SecretUnit = nullptr;         // +0xEA8  else a vehicle,
+	BuildingTypeClass * SecretBuilding = nullptr; // +0xEAC  else a building
 	int Adjacent = 0;                    // +0xEB4  how far from a base the building may be placed
 	AbstractType Factory = AbstractType::None; // +0xEB8  the kind of object it produces
 	CoordStruct TargetCoordOffset{};     // +0xEBC  added to the position for shots at it
@@ -129,6 +134,15 @@ public:
 	bool FirestormWall = false;          // +0x16C0
 	bool TurretAnimIsVoxel = false;      // +0x16C5
 	bool Helipad = false;                // +0x16CB
+	bool OrePurifier = false;            // +0x16CC
+	bool FactoryPlant = false;           // +0x16CD  owning it scales the house's costs by the five bonuses below
+	float InfantryCostBonus = 1.0f;      // +0x16D0  (HouseClass::CalculateCostMultipliers multiplies them up)
+	float UnitsCostBonus = 1.0f;         // +0x16D4
+	float AircraftCostBonus = 1.0f;      // +0x16D8
+	float BuildingsCostBonus = 1.0f;     // +0x16DC
+	float DefensesCostBonus = 1.0f;      // +0x16E0
+	int SuperWeapon = -1;                // +0x16F0  the superweapon type the building grants, -1 for none
+	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
 	bool InvisibleInGame = false;        // +0x1701
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use

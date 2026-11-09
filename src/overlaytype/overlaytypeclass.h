@@ -31,6 +31,15 @@ public:
 	// gamemd 0x5FEF20 OverlayTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source` copied to `dest`, the
+	// same body as ObjectTypeClass's (0x41CF80) at an address of its own.
+	// gamemd 0x5FEA30 OverlayTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override
+	{
+		*dest = *source;
+		return dest;
+	}
+
 	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
 	// own (0xAC1640 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;

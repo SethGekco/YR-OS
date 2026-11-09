@@ -3,7 +3,6 @@
 #include "core/basicstructures.h"
 #include "terrain/terrainclass.h"
 
-struct ClassID;  // types/technotypeclass.h
 
 // A veinhole monster (YRpp VeinholeMonsterClass.h): a TerrainClass (0xE0
 // bytes) followed by the growth logic and the animation state, 0x108 bytes

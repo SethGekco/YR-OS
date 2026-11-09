@@ -955,3 +955,28 @@ bool CellClass::CanTiberiumGerminate(TiberiumClass const * /*tiberium*/) const
 	}
 	return true;
 }
+
+#include "housetype/housetypeclass.h"
+#include "overlaytype/overlaytypeclass.h"
+
+// gamemd 0x47D210 CellClass::SetWallOwner()
+void CellClass::SetWallOwner()
+{
+	if (OverlayTypeIndex == -1 || !OverlayTypeClass::ArrayItems[OverlayTypeIndex]->Wall) {
+		return;
+	}
+	int owner = -1;
+	int nearest = 0x7FFFFFFF;
+	// The count is read again on every pass.
+	for (int index = 0; index < BuildingClass::Array.Count; ++index) {
+		BuildingClass * const building = BuildingClass::Array.Items[index];
+		if (building->IsAlive && building->IsOnMap && building->Owner->Type->WallOwner) {
+			int const distance = building->DistanceFrom3D(this);
+			if (distance < nearest) {
+				nearest = distance;
+				owner = building->GetOwningHouseIndex(); // slot 14
+			}
+		}
+	}
+	WallOwnerIndex = owner;
+}

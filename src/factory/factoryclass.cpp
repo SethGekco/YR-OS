@@ -221,3 +221,13 @@ void FactoryClass::SetObject(TechnoClass * object)
 	IsDifferent = true;
 	IsSuspended = true;
 }
+
+#include "game/initialvalues.h"
+
+DynamicVectorClass<FactoryClass *> & FactoryClass::Array = InitialValues::FactoryClass_Array;
+
+// gamemd 0x4CA160 FactoryClass::GetObject() const (?)
+TechnoClass * FactoryClass::GetObject() const
+{
+	return Object;
+}

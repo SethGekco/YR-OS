@@ -5,6 +5,7 @@
 #include "runtime/structures.h"
 
 class HouseClass;
+class ObjectClass;
 struct SHPStruct;
 
 // The base of every type that can stand on the map (YRpp ObjectTypeClass.h),
@@ -33,14 +34,30 @@ public:
 	// The vtable at 0x7EF2D8 has 40 slots, 13 after AbstractTypeClass's 27;
 	// the slots declared are those converted code calls, with their
 	// offsets. Slot 37 (+0x94, FindFactory, 0x5F7900 in every type class)
-	// is not declared: its body needs HouseClass::CanBuild (0x4F7870,
-	// 2,804 bytes), and the type classes stay concrete here (the tests
-	// and the INI constructors instantiate them), so a slot cannot be
-	// left pure; the same holds for the GetImage overrides that load
+	// is not declared yet: its body is not converted (its callees are:
+	// HouseClass::CanBuild 0x4F7870, RadioClass::HasFreeLink 0x65ADC0 and
+	// HasAnyLink 0x65AE30), and the type classes stay concrete here (the
+	// tests and the INI constructors instantiate them), so a slot cannot
+	// be left pure; the same holds for the GetImage overrides that load
 	// files on demand (BuildingTypeClass 0x45F040, AnimTypeClass 0x428C30,
 	// OverlayTypeClass 0x5FEDE0, IsometricTileTypeClass 0x544CB0), which
 	// answer the base body below until they are converted.
 	//
+	// Slot 27 (+0x6C), YRpp vt_entry_6C: the position an object of the
+	// type takes when asked to stand at `source`, written to `dest` and
+	// returned: `source` unchanged here. OverlayTypeClass's override
+	// (0x5FEA30) is the same copy; the overrides of BuildingTypeClass
+	// (0x464A70), UnitTypeClass (0x747EB0), InfantryTypeClass (0x5247D0),
+	// TerrainTypeClass (0x71E0D0), BulletTypeClass (0x46C4F0) and
+	// IsometricTileTypeClass (0x549B50) are not converted and answer this
+	// body meanwhile.
+	// gamemd 0x41CF80 ObjectTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+	virtual CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
+	{
+		*dest = *source;
+		return dest;
+	}
+
 	// Slot 28 (+0x70): the houses that may own the type, one bit each.
 	// 0x428E40 is vtable-only: or eax, -1 (every house). TechnoTypeClass
 	// overrides it.
@@ -50,6 +67,20 @@ public:
 	// ObjectTypeClass. TechnoTypeClass and BuildingTypeClass override it.
 	// gamemd 0x5F7610 ObjectTypeClass::GetActualCost(HouseClass *) const
 	virtual int GetActualCost(HouseClass * house) const { (void)house; return 0; }
+
+	// Slot 35 (+0x8C): a new object of the type, owned by `owner`. The
+	// entry of ObjectTypeClass and TechnoTypeClass is the shared
+	// return-zero stub 0x4C9150 (null), which is the body here. Every
+	// concrete type's override allocates its object class and is not
+	// converted (the object constructors are not): BuildingTypeClass
+	// 0x45E880, UnitTypeClass 0x747560, InfantryTypeClass 0x523B10,
+	// AircraftTypeClass 0x41CB20, OverlayTypeClass 0x5FE570,
+	// TerrainTypeClass 0x71DE10, AnimTypeClass 0x428E90, BulletTypeClass
+	// 0x46C880, ParticleTypeClass 0x645940, ParticleSystemTypeClass
+	// 0x644950, SmudgeTypeClass 0x6B55C0, VoxelAnimTypeClass 0x74BA20,
+	// IsometricTileTypeClass 0x549AE0. Until then they answer null too, so
+	// a caller must be tested against a type that overrides the slot.
+	virtual ObjectClass * CreateObject(HouseClass * owner) { (void)owner; return nullptr; }
 
 	// Slot 36 (+0x90): the footprint's cell offsets, ended by (0x7FFF,
 	// 0x7FFF): one cell for an ObjectTypeClass (a static of the executable

@@ -38,6 +38,7 @@ public:
 	int RechargeTime = 0;             // +0xB0 in frames
 	int Action = 0;                   // +0xBC YRpp Action: the mouse action its targeting uses
 	bool UseChargeDrain = false;      // +0xE5
+	bool DisableableFromShell = false; // +0xE7 the "superweapons" game option may switch it off
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never
 	bool ManualControl = false;       // +0xF5 a charge-drain weapon the player switches on and off
 };

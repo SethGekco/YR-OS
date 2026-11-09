@@ -110,13 +110,13 @@ int main()
 	loco.Force_New_Slope(3);
 	Check("the empty stubs leave the fields alone", loco.LinkedTo == &thing && loco.Owner == &thing && loco.Powered);
 
-	// The no-init constructor clears only Owner.
+	// The no-init constructor clears only LinkedTo (+0x0C).
 	alignas(LocomotionClass) unsigned char raw[sizeof(LocomotionClass)];
 	for (unsigned char & byte : raw) {
 		byte = 0xAB;
 	}
 	LocomotionClass * noinit = new (raw) LocomotionClass(LocomotionClass::NoInit{});
-	Check("noinit clears Owner", noinit->Owner == nullptr);
+	Check("noinit clears LinkedTo", noinit->LinkedTo == nullptr);
 	Check("noinit leaves the rest", noinit->RefCount == static_cast<int>(0xABABABABu));
 	noinit->~LocomotionClass();
 

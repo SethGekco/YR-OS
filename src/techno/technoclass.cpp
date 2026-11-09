@@ -1089,3 +1089,49 @@ bool TechnoClass::CanPassiveAcquireTargets() const
 	}
 	return !controlBusy && IsArmed(); // slot 171
 }
+
+#include "foot/footclass.h"
+
+// gamemd 0x70FEE0 TechnoClass::ReleaseLocomotor(bool)
+void TechnoClass::ReleaseLocomotor(bool setTarget)
+{
+	if (LocomotorTarget == nullptr) {
+		return;
+	}
+	LocomotorTarget->LocomotorSource = nullptr;
+	FootClass * const target = LocomotorTarget;
+	// The field is read again for every access below, as the original
+	// does; nothing called here is known to change it.
+	if (target != nullptr && (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+		if (target->GetHeight() > 0) { // slot 114
+			LocomotorTarget->IsCrashing = true;
+			LocomotorTarget->IsBeingManipulated = true;
+			LocomotorTarget->BeingManipulatedBy = this;
+			LocomotorTarget->ChronoWarpedByHouse = Owner;
+			LocomotorTarget->Stun();                        // slot 232
+			LocomotorTarget->SetDestination(nullptr, true); // slot 288
+			LocomotorTarget = nullptr;
+			if (setTarget) {
+				SetTarget(nullptr); // slot 242
+			}
+			return;
+		}
+		LocomotorTarget->SetDestination(nullptr, true);
+		// The original casts the field by its Foot flag once more and
+		// writes the flag through the result even when that is null (a
+		// write to address 0x6AE, a fault). Here the rest is skipped
+		// then; it cannot happen unless SetDestination changed the field.
+		FootClass * const foot = LocomotorTarget != nullptr
+			&& (LocomotorTarget->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+			? LocomotorTarget : nullptr;
+		if (foot != nullptr) {
+			foot->IsLetGoByLocomotor = true;
+			// The destination is cleared a second time.
+			foot->SetDestination(nullptr, true);
+		}
+	}
+	LocomotorTarget = nullptr;
+	if (setTarget) {
+		SetTarget(nullptr);
+	}
+}

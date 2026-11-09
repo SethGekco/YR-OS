@@ -75,8 +75,8 @@ static_assert(sizeof(RecoilData) == 0x20);
 // declared are those converted or frontier code calls, in vtable order with
 // their offsets. Destroyed (+0x3B8) and ForceCreate (+0x490) hold the
 // return-zero stub 0x4C9150 in TechnoClass's vtable (pure in the
-// executable) and are not declared yet. A slot whose body is not converted
-// is pure here (docs/PLAN.md, wave 4a).
+// executable): ForceCreate is declared pure, Destroyed not yet. A slot
+// whose body is not converted is pure here (docs/PLAN.md, wave 4a).
 class TechnoClass : public RadioClass
 {
 public:
@@ -182,6 +182,14 @@ public:
 	// (0x70F8F0) has no pseudocode and is not written.
 	virtual CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const = 0;
 
+	// Slot 232 (+0x3A0), YRpp Stun: drops target and destination, takes
+	// the object out of its transport's radio contact and resets its
+	// spawns. Pure: TechnoClass's body (0x6FCD40, 109 bytes, also
+	// BuildingClass's entry) needs SetTarget (slot 242, 0x6FCDB0) and the
+	// SpawnManagerClass resets 0x6B7100 / 0x6B7BB0, none converted.
+	// FootClass overrides it.
+	virtual void Stun() = 0;
+
 	// Slot 242 (+0x3C8). Pure: TechnoClass's body (0x6FCDB0) is not
 	// converted.
 	virtual void SetTarget(AbstractClass * target) = 0;
@@ -189,6 +197,12 @@ public:
 	// Slot 244 (+0x3D0): drops destination, target and archive target and
 	// forces the Guard mission.
 	virtual void Guard();
+
+	// Slot 247 (+0x3DC), YRpp Crash: starts the object's crash to the
+	// ground, false when it does not crash. 0x459E50 (xor al, al; ret 4)
+	// is TechnoClass's and BuildingClass's entry; FootClass overrides it.
+	// gamemd 0x459E50 TechnoClass::Crash(ObjectClass *)
+	virtual bool Crash(ObjectClass * killer) { (void)killer; return false; }
 
 	// Slot 253 (+0x3F4): the weapon the turret shows: the current weapon on
 	// a multi-turret type, otherwise weapon 0. No class overrides it.
@@ -222,6 +236,12 @@ public:
 	// mega mission resumes, steps the planning waypoints through
 	// TryNextPlanningTokenNode (0x6385C0), which is not converted.
 	virtual bool EnterIdleMode(bool initial, bool unused) = 0;
+
+	// Slot 292 (+0x490), YRpp ForceCreate: puts the object on the map at
+	// `coord` whatever stands there. Pure as in the executable:
+	// TechnoClass's entry is the shared return-zero stub 0x4C9150, and
+	// FootClass and BuildingClass each hold an unconverted body.
+	virtual bool ForceCreate(CoordStruct & coord, unsigned unknown) = 0;
 
 	// Slot 295 (+0x49C): asks the radar to redraw the pixel this object
 	// was last drawn at (RadarPosition). BuildingClass overrides it.
@@ -376,6 +396,14 @@ public:
 	// ReloadIncrement times the square of the ammo count in PipWrap units
 	// (one unit when PipWrap is 0).
 	void StartReloading();
+
+	// Lets go of the object this one's locomotor weapon holds
+	// (LocomotorTarget; nothing without one). A foot still in the air
+	// starts to crash: marked as crashing and as manipulated by this
+	// object for its owner, stunned and without destination. One on the
+	// ground loses its destination and is marked IsLetGoByLocomotor.
+	// `setTarget` also clears this object's own target afterwards.
+	void ReleaseLocomotor(bool setTarget);
 
 	// (?) The type's HasMultipleTurrets; Ghidra's FUN_0070DC60, named by
 	// behavior.

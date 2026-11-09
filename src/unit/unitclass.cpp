@@ -26,3 +26,7 @@ void UnitClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 	}
 	cell->OccupationFlags &= ~0x20u;
 }
+
+#include "game/initialvalues.h"
+
+DynamicVectorClass<UnitClass *> & UnitClass::Array = InitialValues::UnitClass_Array;

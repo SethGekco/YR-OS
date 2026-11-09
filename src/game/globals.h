@@ -34,6 +34,10 @@ extern bool ArmageddonMode; // 0xA8ED6B
 // buildings next to an ally's BaseNormal buildings. Named by behavior.
 extern bool BuildOffAlly; // 0xA8B264
 
+// The game option "superweapons allowed" (YRpp GameOptionsType::SWAllowed,
+// the byte before BuildOffAlly in SessionClass::Config).
+extern bool SWAllowed; // 0xA8B263
+
 } // namespace Unsorted
 
 namespace Game {

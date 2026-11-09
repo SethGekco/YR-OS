@@ -9,6 +9,7 @@ bool IsReadingAudioFile = false;
 int ScenarioInit = 0;
 bool ArmageddonMode = false;
 bool BuildOffAlly = false;
+bool SWAllowed = false;
 
 } // namespace Unsorted
 

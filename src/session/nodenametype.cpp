@@ -1,5 +1,7 @@
 #include "session/nodenametype.h"
 
+DynamicVectorClass<NodeNameType *> NodeNameType::Array;
+
 // gamemd 0x696F10 NodeNameType::GetCountry() const
 // (?) named by behavior, see the header
 int NodeNameType::GetCountry() const

@@ -30,4 +30,6 @@ public:
 	double Deform = 0.0;       // +0x98
 	double Verses[11] = {};    // +0xA0  damage multiplier per armor (YRpp Armor order)
 	double ProneDamage = 1.0;  // +0xF8
+	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
+	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
 };

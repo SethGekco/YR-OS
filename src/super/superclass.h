@@ -1,11 +1,10 @@
 #pragma once
 
+#include "abstract/abstractclass.h"
 #include "core/basicstructures.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "super/superweapontypeclass.h"
-
-struct ClassID;  // types/technotypeclass.h
 
 class AnimClass;
 class HouseClass;
@@ -16,30 +15,33 @@ class HouseClass;
 // 0x6CDE90 / 0x6CE1A0 / 0x6CB4D0 / 0x6CB7B0 / 0x6CC2B0. AnimStage (0x6CBEE0)
 // waits for RulesClass::ChargeToDrainRatio (+0x760); Reset (0x6CE0B0) and
 // StopPreclickAnim (0x6CB830) for an AnimClass field (+0x195).
-// MERGE: the AbstractClass base (0x24 bytes) belongs to the
-// 0x401000-0x5fffff conversion.
-class SuperClass
+// An AbstractClass (0x24 bytes): the vtable at 0x7F3FE8 has AbstractClass's
+// 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
+// overrides with unconverted code are not declared and answer
+// AbstractClass's bodies meanwhile (MERGE): Load 0x6CDEF0 (slot 5), Save
+// 0x6CDFD0 (slot 6), the destructor 0x6CE220 (slot 8) and ComputeCRC
+// 0x6CE020 (slot 13, 140 bytes). The constructor (0x6CAF90) is not
+// converted either: the implicit one runs AbstractClass's and leaves this
+// class's fields alone, so a test value-initializes the object.
+class SuperClass : public AbstractClass
 {
 public:
-	// Slot 11 (+0x2C): 57, YRpp AbstractType::Super. (A plain member like
-	// Size below, until the class derives from AbstractClass.)
+	// Slot 11 (+0x2C): 57, YRpp AbstractType::Super.
 	// gamemd 0x6CE200 SuperClass::WhatAmI() const
-	int WhatAmI() const { return 0x39; }
+	AbstractType WhatAmI() const override { return AbstractType::Super; }
 
 	// Slot 10 (+0x28): `object` has died. A dead owner or type is forgotten;
-	// a dead Animation is forgotten and AnimationGotInvalid set. The slot's
-	// second parameter (`removed`) is not read. (A plain member for now.)
-	void PointerExpired(void const * object);
+	// a dead Animation is forgotten and AnimationGotInvalid set. `removed`
+	// is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Slot 12 (+0x30): the object's size in bytes.
-	// (Plain members until the class derives from AbstractClass: MERGE as
-	// overrides of slots 12 and 3 then.)
 	// gamemd 0x6CE210 SuperClass::Size() const
-	int Size() const { return 0x80; }
+	int Size() const override { return 0x80; }
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
-	long GetClassID(ClassID * id) const;
+	long GetClassID(ClassID * id) const override;
 
 	// Frames a full recharge takes: the custom time when one is set (not -1),
 	// else the type's.

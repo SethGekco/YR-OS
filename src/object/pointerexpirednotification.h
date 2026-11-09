@@ -33,4 +33,17 @@ struct PointerExpiredNotification
 	// pointers (YRpp's names).
 	static PointerExpiredNotification NotifyInvalidActionOrEvent; // 0xB0F658
 	static PointerExpiredNotification NotifyInvalidTrigger;       // 0xB0F708
+
+	// Objects that hold HouseClass and NeuronClass pointers (YRpp's names;
+	// nothing converted registers in them yet).
+	static PointerExpiredNotification NotifyInvalidHouse;   // 0xB0F6C8
+	static PointerExpiredNotification NotifyInvalidNeuron;  // 0xB0F6F0
+
+	// The other four lists AbstractClass::AnnounceExpiredPointer walks
+	// (YRpp's names): holders of AnimClass, FactoryClass, TeamClass and
+	// WaypointClass pointers.
+	static PointerExpiredNotification NotifyInvalidAnim;      // 0xB0F5B8
+	static PointerExpiredNotification NotifyInvalidFactory;   // 0xB0F640
+	static PointerExpiredNotification NotifyInvalidTeam;      // 0xB0F5D8
+	static PointerExpiredNotification NotifyInvalidWaypoint;  // 0xB0F5F0
 };

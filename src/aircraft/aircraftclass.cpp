@@ -1,6 +1,7 @@
 #include "aircraft/aircraftclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -73,4 +74,15 @@ DirStruct * AircraftClass::GetRealFacing(DirStruct * buffer) const
 {
 	*buffer = SecondaryFacing.Current();
 	return buffer;
+}
+
+// gamemd 0x41ADC0 AircraftClass::InWhichLayer() const
+Layer AircraftClass::InWhichLayer() const
+{
+	// Deliberate change: the original raises a COM error (E_POINTER) for a
+	// missing locomotor; here the object is in the ground layer.
+	if (Locomotor == nullptr) {
+		return Layer::Ground;
+	}
+	return Locomotor->In_Which_Layer(); // ILocomotion slot 29
 }

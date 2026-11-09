@@ -5,7 +5,6 @@
 class CRCEngine;
 class HouseClass;
 class TechnoClass;
-struct ClassID;  // types/technotypeclass.h
 
 // RTTI kinds (YRpp AbstractType), the 74 values of the executable's name
 // table at 0x816EE0 (AbstractClass::GetRTTIName). The concrete classes'

@@ -9,7 +9,7 @@
 // Concrete<Base> works for every class of the chain: its overrides are
 // written as plain virtuals (no `override`), so for a base that lacks a
 // slot they are new virtuals nothing calls. Slots the base converts (the
-// mission slots, SetDestination, RemoveGunner, GetWeapon, Mark,
+// mission slots, SetDestination, RemoveGunner, GetWeapon, Mark, Crash,
 // IronCurtain, ReceiveCommand) are forwarded to the nearest converted body
 // rather than hidden, and what they were told is recorded.
 
@@ -91,6 +91,24 @@ public:
 			this->TechnoClass::SetDestination(destination, unknown);
 		}
 	}
+	virtual void Stun() { ++Stuns; }
+	virtual bool Crash(ObjectClass * killer)
+	{
+		++Crashes;
+		LastCrashKiller = killer;
+		// TechnoClass's own answer (false) is the converted body.
+		if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			return this->TechnoClass::Crash(killer);
+		} else {
+			return false;
+		}
+	}
+	virtual bool ForceCreate(CoordStruct & coord, unsigned)
+	{
+		++ForceCreates;
+		LastForceCreate = coord;
+		return ForceCreateResult;
+	}
 	virtual void RemoveGunner(FootClass * gunner)
 	{
 		++GunnersRemoved;
@@ -165,6 +183,12 @@ public:
 	AbstractClass * LastDestinationSet = nullptr;
 	int GunnersRemoved = 0;
 	FootClass * LastGunnerRemoved = nullptr;
+	int Stuns = 0;
+	int Crashes = 0;
+	ObjectClass * LastCrashKiller = nullptr;
+	int ForceCreates = 0;
+	CoordStruct LastForceCreate{};
+	bool ForceCreateResult = false;
 	int Marks = 0;
 	MarkType LastMark = MarkType::Up;
 	int IronCurtains = 0;

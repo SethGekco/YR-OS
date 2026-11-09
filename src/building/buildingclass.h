@@ -131,6 +131,10 @@ public:
 	// archive target (a rally point); TechnoClass's body does nothing.
 	void SetDestination(AbstractClass * destination, bool unknown) override;
 
+	// Slot 292 (+0x490). Pure: BuildingClass's body (0x458A80, 809 bytes)
+	// is not converted.
+	bool ForceCreate(CoordStruct & coord, unsigned unknown) override = 0;
+
 	// Slots of TechnoClass's and ObjectClass's vtables that
 	// src/techno/technoclass.h and src/object/objectclass.h do not declare
 	// yet; plain methods here (MERGE).
@@ -215,6 +219,15 @@ public:
 	// unpowered or being warped out.
 	int GetPowerDrain() const;
 
+	// What a secret lab lets its owner build: the type's SecretInfantry,
+	// else its SecretUnit, else its SecretBuilding, else the boon this
+	// building was given (SecretProduction); null for none.
+	TechnoTypeClass * GetSecretProduction() const;
+
+	// Every building alive (YRpp BuildingClass::Array, 0xA8EB40): the
+	// generated BuildingClass_Array of game/initialvalues.h.
+	static DynamicVectorClass<BuildingClass *> & Array;
+
 	BuildingTypeClass * Type = nullptr;    // +0x520
 	CDTimerClass C4Timer;                  // +0x528  until a planted C4 goes off
 	int BState = 0;                        // +0x534  the state animation playing (YRpp BStateType)
@@ -229,5 +242,6 @@ public:
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry
 	bool IsReadyToCommence = false;        // +0x6DD
 	bool C4Applied = false;                // +0x6DF
+	TechnoTypeClass * SecretProduction = nullptr; // +0x6F4  the boon a secret lab was given
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed
 };

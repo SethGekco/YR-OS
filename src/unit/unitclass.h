@@ -42,6 +42,11 @@ public:
 	// Slot 310 (+0x4D8). Pure: 0x7464E0 (vtable-only) is not written.
 	void RemoveGunner(FootClass * gunner) override = 0;
 
+	// All vehicles: the DynamicVectorClass<UnitClass*> at 0x8B4108 (Items
+	// at 0x8B410C, Count at 0x8B4118), bound to the generated initial
+	// value.
+	static DynamicVectorClass<UnitClass *> & Array;
+
 	UnitTypeClass * Type = nullptr;  // +0x6C4
 	int FlagHouseIndex = -1;         // +0x6CC  the house whose flag it carries
 	EBolt * ElectricBolt = nullptr;  // +0x6DC  the tesla bolt this unit owns

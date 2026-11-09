@@ -12,6 +12,10 @@ class InfantryTypeClass : public TechnoTypeClass
 public:
 	AbstractType WhatAmI() const override { return AbstractType::InfantryType; }
 
+	// Slot 16 (+0x40): mov eax, [ecx+0xDF8].
+	// gamemd 0x524D60 InfantryTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
 	// All infantry types: the DynamicVectorClass<InfantryTypeClass*> at
 	// 0xA8E348.
 	static DynamicVectorClass<InfantryTypeClass *> Array;
@@ -20,5 +24,7 @@ public:
 	// own (0xA8F28C in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
-	bool Engineer = false;  // +0xEC3  InfantryClass::IsEngineer reads it
+	int ArrayIndex = -1;       // +0xDF8  index in InfantryTypeClass::Array
+	bool Engineer = false;     // +0xEC3  InfantryClass::IsEngineer reads it
+	bool VehicleThief = false; // +0xEC6  hijacks vehicles; one inside a vehicle still counts toward the BuildLimit (HouseClass::CanBuild)
 };

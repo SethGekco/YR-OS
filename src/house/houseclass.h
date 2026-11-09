@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "base/baseclass.h"
 #include "runtime/storageclass.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
@@ -54,6 +55,14 @@ inline bool operator==(AngerStruct const & left, AngerStruct const & right)
 	return left.House == right.House && left.AngerLevel == right.AngerLevel;
 }
 
+// What HouseClass::CanBuild answers (YRpp CanBuildResult).
+enum class CanBuildResult : int
+{
+	TemporarilyUnbuildable = -1,  // at its BuildLimit for now
+	Unbuildable = 0,
+	Buildable = 1,
+};
+
 // A player (YRpp HouseClass): an AbstractClass (0x24 bytes) followed by the
 // house state. Only the fields the converted functions touch are declared,
 // with their original offsets. The vtable (0x7EA8A0) has AbstractClass's
@@ -87,6 +96,8 @@ public:
 	int ArrayIndex = -1;                 // +0x30   index in HouseClass::Array
 	HouseTypeClass * Type = nullptr;     // +0x34
 	DynamicVectorClass<BuildingClass *> Buildings;  // +0x68  the house's placed buildings
+	DynamicVectorClass<BuildingClass *> SecretLabs;     // +0x110  its secret labs (Count at +0x120); CanBuild asks each what it gives
+	DynamicVectorClass<BuildingClass *> FactoryPlants;  // +0x140  its buildings with FactoryPlant=yes (Items at +0x144, Count at +0x150)
 	int InfantrySelfHeal = 0;            // +0x164  hospitals owned (steps of self-healing)
 	int UnitsSelfHeal = 0;               // +0x168  the same for vehicles
 	DynamicVectorClass<StartingTechnoStruct *> StartingUnits;  // +0x16C
@@ -100,10 +111,15 @@ public:
 	double BuildTimeMultiplier = 1.0;    // +0x1B8
 	double RepairDelay = 0.0;            // +0x1C0
 	double BuildDelay = 0.0;             // +0x1C8
+	int IQLevel = 0;                     // +0x1D0
+	int TechLevel = 1;                   // +0x1D4  1 from the constructor; a type above it cannot be built
 	int StartingCredits = 0;             // +0x1DC
 	int StartingEdge = 0;                // +0x1E0  YRpp Edge: 0 north, 1 east, 2 south, 3 west
 	bool IsHumanPlayer = false;          // +0x1EC  controlled by a human (any computer)
 	bool IsInPlayerControl = false;      // +0x1ED  controlled by the player at this computer
+	bool Production = false;             // +0x1EE  YRpp: AI production has begun
+	bool AutocreateAllowed = false;      // +0x1EF
+	bool AITriggersActive = false;       // +0x1F2
 	bool Defeated = false;               // +0x1F5
 	bool IsGameOver = false;             // +0x1F6
 	bool IsWinner = false;               // +0x1F7
@@ -113,12 +129,31 @@ public:
 	bool RecheckTechTree = false;        // +0x1FC
 	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
+	bool MapIsClear = false;             // +0x241
+	int IQLevel2 = 0;                    // +0x24C  YRpp's name: a second IQ level beside the one at +0x1D0
+	int AIMode = 0;                      // +0x250  YRpp enum AIMode
 	DynamicVectorClass<SuperClass *> Supers;  // +0x254  one per superweapon type (Items at +0x258, Count at +0x264)
+	int AllowWinBlocks = 0;              // +0x27C
+	CDTimerClass RepairTimer;            // +0x280  YRpp: for the AI
+	CDTimerClass AlertTimer;             // +0x28C
 	CDTimerClass BorrowedTime;           // +0x298  the grace period after the game is over for this house
 	CDTimerClass PowerBlackoutTimer;     // +0x2A4
 	CDTimerClass RadarBlackoutTimer;     // +0x2B0
+	bool Side2TechInfiltrated = false;   // +0x2BC  a spy entered a tech building of that side (YRpp's order: 2, 1, 0)
+	bool Side1TechInfiltrated = false;   // +0x2BD
+	bool Side0TechInfiltrated = false;   // +0x2BE
+	bool BarracksInfiltrated = false;    // +0x2BF  a spy entered a barracks: new infantry starts veteran
+	bool WarFactoryInfiltrated = false;  // +0x2C0  the same for a war factory and vehicles
+	unsigned InfantryAltOwner = 0;       // +0x2C4  country bits CanBuild also accepts per kind (YRpp: never set)
+	unsigned UnitAltOwner = 0;           // +0x2C8
+	unsigned AircraftAltOwner = 0;       // +0x2CC
+	unsigned BuildingAltOwner = 0;       // +0x2D0
 	int PoweredUnitCenters = 0;          // +0x2D8
+	int CreditsSpent = 0;                // +0x2DC  everything TakeMoney took
+	int OwnedUnits = 0;                  // +0x2E8
 	int OwnedBuildings = 0;              // +0x2F0  buildings the house has on the map
+	int OwnedInfantry = 0;               // +0x2F4
+	int OwnedAircraft = 0;               // +0x2F8
 	StorageClass OwnedTiberium{};        // +0x2FC
 	int Balance = 0;                     // +0x30C  credits
 	int TotalStorage = 0;                // +0x310  the ore capacity of all buildings
@@ -150,6 +185,7 @@ public:
 	unsigned char ShipType_53D3 = 0;      // +0x53D3
 	unsigned char BuildingType_53D4 = 0;  // +0x53D4
 	unsigned char DefenseType_53D8 = 0;   // +0x53D8
+	int WhoLastHurtMe = -1;              // +0x548C  a house index
 	CellStruct BaseSpawnCell{};          // +0x5490
 	CellStruct BaseCenter{};             // +0x5494  set by map actions 137 and 138
 	int PointTotal = 0;                  // +0x54E8  (?) the running score; the offset is GiveTiberium's, the name YRpp's for it
@@ -158,6 +194,22 @@ public:
 	CellStruct PreferredDefensiveCell{}; // +0x54F4  where the force shield goes
 	CellStruct PreferredDefensiveCell2{}; // +0x54F8
 	int PreferredDefensiveCellStartTime = 0;  // +0x54FC  the frame PreferredDefensiveCell was set
+	// Counts per type ArrayIndex (YRpp's names): what the house owns, what
+	// of it is active, and what its factories have produced.
+	CounterClass OwnedBuildingTypes;            // +0x5500
+	CounterClass OwnedUnitTypes;                // +0x5514
+	CounterClass OwnedInfantryTypes;            // +0x5528
+	CounterClass OwnedAircraftTypes;            // +0x553C
+	CounterClass ActiveBuildingTypes;           // +0x5550
+	CounterClass ActiveUnitTypes;               // +0x5564
+	CounterClass ActiveInfantryTypes;           // +0x5578
+	CounterClass ActiveAircraftTypes;           // +0x558C
+	CounterClass FactoryProducedBuildingTypes;  // +0x55A0
+	CounterClass FactoryProducedUnitTypes;      // +0x55B4
+	CounterClass FactoryProducedInfantryTypes;  // +0x55C8
+	CounterClass FactoryProducedAircraftTypes;  // +0x55DC
+	CDTimerClass AttackTimer;            // +0x55F0
+	int InitialAttackDelay = 0;          // +0x55FC
 	int EnemyHouseIndex = -1;            // +0x5600
 	DynamicVectorClass<AngerStruct> AngerNodes;  // +0x5604
 	DynamicVectorClass<ScoutStruct> ScoutNodes;  // +0x561C
@@ -166,6 +218,7 @@ public:
 	int ProducingInfantryTypeIndex = -1; // +0x5654
 	int ProducingAircraftTypeIndex = -1; // +0x5658
 	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
+	BaseClass Base;                      // +0x5700  the AI's base plan (0x78 bytes)
 	bool RecheckPower = false;           // +0x5778
 	bool RecheckRadar = false;           // +0x5779
 	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
@@ -201,6 +254,28 @@ public:
 
 	// Adds to Balance (a negative amount takes).
 	void GiveMoney(int amount);
+
+	// Takes `amount` credits and counts what was taken in CreditsSpent.
+	// The cash balance pays first. What it cannot cover is paid in ore:
+	// building by building, one unit of the building's first held kind
+	// at a time, each unit worth its Value times the country's
+	// IncomeMult (truncated), until the rest is paid; a unit worth more
+	// than the rest gives its change back into Balance. With too little
+	// ore the house simply ends up at zero with less spent than asked.
+	// The silos are redrawn afterwards (UpdateAllSilos).
+	void TakeMoney(int amount);
+
+	// Slot 13 (+0x34): AbstractClass's part, then the difficulty, the
+	// country, the nine multipliers and delays, five flags, the AI
+	// settings, the time left on three timers, the owned counts, money and
+	// storage, the factory-kind counts, power, two more values and at last
+	// the base plan's nodes.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Sets the five Cost...Mult to the product of the cost bonuses of the
+	// house's FactoryPlants (1 without any), each a single-precision
+	// product chopped after every step as the x87 does.
+	void CalculateCostMultipliers();
 
 	// Credits `amount` ore of a type: Balance grows by amount * the type's
 	// Value * the country's IncomeMult, the score by amount * 5, both
@@ -423,6 +498,48 @@ public:
 	// (the country's bit in OwnerFlags), or null. A country that is not
 	// found (-1) tests bit 31, as the executable's shift does.
 	BuildingTypeClass * FirstOwnedFromArray(DynamicVectorClass<BuildingTypeClass *> const & types) const;
+
+	// The first entry of `types` the house may build by its country and
+	// side: the parent country's bit in OwnerFlags as above, the country's
+	// own bit in RequiredHouses and not in ForbiddenHouses (each ignored
+	// when all bits are set), and an AIBasePlanningSide of -1 or the
+	// country's side. A type with a superweapon is passed over when super
+	// weapons are switched off (Unsorted::SWAllowed false), unless it is
+	// one of the rules' BuildTech or its superweapon is not
+	// DisableableFromShell. Null for none.
+	BuildingTypeClass * FirstBuildableFromArray(DynamicVectorClass<BuildingTypeClass *> const & types) const;
+
+	// Whether the house may build `type`.
+	//
+	// Unless `buildLimitOnly`, the requirements come first. An
+	// Unbuildable type never passes. A type one of whose
+	// PrerequisiteOverride buildings is active, or that one of the
+	// house's secret labs gives, skips the rest of them. Otherwise:
+	// TechLevel is not -1 and not above the house's; the stolen tech it
+	// requires was infiltrated; the country's bit (or, per kind, an
+	// ...AltOwner bit) is in RequiredHouses and not in ForbiddenHouses
+	// (each ignored when all bits are set); with superweapons switched off
+	// a building granting a DisableableFromShell superweapon passes only
+	// as one of the rules' BuildTech. A house no human controls is done
+	// here and answers Buildable without looking at prerequisites or the
+	// BuildLimit. For a human every entry of Prerequisite must be met: a
+	// generic one (-1 to -6) by an active building of the rules' list (for
+	// the refinery also an active PrerequisiteProcAlternate vehicle), an
+	// ordinary building by being active, and an upgrade (a type with a
+	// PowersUpBuilding) by sitting on the house's last powered building
+	// that is neither in limbo nor being sold.
+	//
+	// Then the BuildLimit. Zero or negative: Unbuildable once the
+	// factories have produced that many (infantry: Buildable otherwise
+	// only after the count below), else Buildable. Positive: Buildable
+	// below the limit of owned ones (for a VehicleThief infantry the ones
+	// inside hijacked vehicles count too); at the limit
+	// TemporarilyUnbuildable, unless `allowIfInProduction` and one of the
+	// house's factories is making one right now (infantry: only exactly
+	// at the limit).
+	//
+	// Not const: reading a count may grow the house's counters.
+	CanBuildResult CanBuild(TechnoTypeClass const * type, bool buildLimitOnly, bool allowIfInProduction);
 
 	// (?) The owner name of a multiplayer slot house: "<Player @ A>" for
 	// 4475 up to "<Player @ H>" for 4482, the empty string for any other

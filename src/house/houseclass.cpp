@@ -10,7 +10,10 @@
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/crc.h"
 #include "runtime/fpu.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "team/teamclass.h"
 #include "techno/technoclass.h"
 #include "trigger/triggerclass.h"
@@ -1189,6 +1192,469 @@ BuildingTypeClass * HouseClass::FirstOwnedFromArray(DynamicVectorClass<BuildingT
 		}
 	}
 	return nullptr;
+}
+
+// gamemd 0x5051E0 HouseClass::FirstBuildableFromArray(DynamicVectorClass<BuildingTypeClass *> const &) const
+BuildingTypeClass * HouseClass::FirstBuildableFromArray(DynamicVectorClass<BuildingTypeClass *> const & types) const
+{
+	// shl by cl, as in FirstOwnedFromArray: only the low five bits of an
+	// index count.
+	int const country = HouseTypeClass::FindIndexOfName(Type->ParentCountry);
+	unsigned const parentBit = 1u << (static_cast<unsigned>(country) & 31u);
+	for (int index = 0; index < types.Count; ++index) {
+		BuildingTypeClass * const type = types.Items[index];
+		if ((type->OwnerFlags & parentBit) == 0) {
+			continue;
+		}
+		unsigned const ownBit = 1u << (static_cast<unsigned>(Type->ArrayIndex) & 31u);
+		if (type->RequiredHouses != 0xFFFFFFFFu && (type->RequiredHouses & ownBit) == 0) {
+			continue;
+		}
+		if (type->ForbiddenHouses != 0xFFFFFFFFu && (type->ForbiddenHouses & ownBit) != 0) {
+			continue;
+		}
+		if (type->AIBasePlanningSide != -1 && type->AIBasePlanningSide != Type->SideIndex) {
+			continue;
+		}
+		if (Unsorted::SWAllowed) {
+			return type;
+		}
+		if (type->SuperWeapon == -1) {
+			return type;
+		}
+		RulesClass const * const rules = RulesClass::Instance;
+		for (int tech = 0; tech < rules->BuildTech.Count; ++tech) {
+			if (rules->BuildTech.Items[tech] == type) {
+				return type;
+			}
+		}
+		// The house's super of that type, unchecked as in the original.
+		if (!Supers.Items[type->SuperWeapon]->Type->DisableableFromShell) {
+			return type;
+		}
+	}
+	return nullptr;
+}
+
+#include "factory/factoryclass.h"
+#include "mission/missioncontrolclass.h"
+#include "unit/unitclass.h"
+
+// gamemd 0x4F7870 HouseClass::CanBuild(TechnoTypeClass const *, bool, bool)
+CanBuildResult HouseClass::CanBuild(TechnoTypeClass const * type, bool buildLimitOnly, bool allowIfInProduction)
+{
+	if (!buildLimitOnly) {
+		if (type->Unbuildable) {
+			return CanBuildResult::Unbuildable;
+		}
+
+		// Both lists are walked on copies, as in the original (0x4779E0).
+		DynamicVectorClass<int> const overrides(type->PrerequisiteOverride);
+		bool overridden = false;
+		for (int i = 0; i < overrides.Count; ++i) {
+			if (ActiveBuildingTypes.GetItemCount(overrides.Items[i]) > 0) {
+				overridden = true;
+				break;
+			}
+		}
+		if (!overridden) {
+			for (int i = 0; i < SecretLabs.Count; ++i) {
+				if (SecretLabs.Items[i]->GetSecretProduction() == type) {
+					overridden = true;
+					break;
+				}
+			}
+		}
+
+		if (!overridden) {
+			if (type->TechLevel == -1) {
+				return CanBuildResult::Unbuildable;
+			}
+			DynamicVectorClass<int> const prerequisites(type->Prerequisite);
+			int const techLevel = TechLevel;
+
+			if (type->RequiresStolenAlliedTech && !Side0TechInfiltrated) {
+				return CanBuildResult::Unbuildable;
+			}
+			if (type->RequiresStolenSovietTech && !Side1TechInfiltrated) {
+				return CanBuildResult::Unbuildable;
+			}
+			if (type->RequiresStolenThirdTech && !Side2TechInfiltrated) {
+				return CanBuildResult::Unbuildable;
+			}
+
+			// shl by cl: only the low five bits of the country's index
+			// count, so the 33rd country shares the first one's bit.
+			unsigned const ownBit = 1u << (static_cast<unsigned>(Type->ArrayIndex) & 31u);
+			unsigned const required = type->RequiredHouses;
+			if (required != 0xFFFFFFFFu && (required & ownBit) == 0) {
+				// The four ...AltOwner masks let another country's
+				// bit through for one kind of object each.
+				bool const alternate =
+					((required & InfantryAltOwner) != 0 && type->WhatAmI() == AbstractType::InfantryType)
+					|| ((required & UnitAltOwner) != 0 && type->WhatAmI() == AbstractType::UnitType)
+					|| ((required & AircraftAltOwner) != 0 && type->WhatAmI() == AbstractType::AircraftType)
+					|| ((required & BuildingAltOwner) != 0 && type->WhatAmI() == AbstractType::BuildingType);
+				if (!alternate) {
+					return CanBuildResult::Unbuildable;
+				}
+			}
+			if (type->ForbiddenHouses != 0xFFFFFFFFu && (type->ForbiddenHouses & ownBit) != 0) {
+				return CanBuildResult::Unbuildable;
+			}
+
+			// With superweapons switched off, a building that grants one
+			// which the option may disable is not offered, unless it is
+			// one of the rules' BuildTech.
+			if (!Unsorted::SWAllowed && type->WhatAmI() == AbstractType::BuildingType) {
+				int const super = static_cast<BuildingTypeClass const *>(type)->SuperWeapon;
+				if (super != -1) {
+					RulesClass const * const rules = RulesClass::Instance;
+					bool tech = false;
+					for (int i = 0; i < rules->BuildTech.Count; ++i) {
+						if (rules->BuildTech.Items[i] == type) {
+							tech = true;
+							break;
+						}
+					}
+					// The house's super of that type, unchecked as in the
+					// original.
+					if (!tech && Supers.Items[super]->Type->DisableableFromShell) {
+						return CanBuildResult::Unbuildable;
+					}
+				}
+			}
+
+			if (type->TechLevel > techLevel) {
+				return CanBuildResult::Unbuildable;
+			}
+
+			// IsControlledByHuman (0x50B730), inlined. A house no human
+			// controls is done here: neither the prerequisites nor the
+			// BuildLimit below are looked at for it.
+			bool human = IsHumanPlayer;
+			if (SessionClass::Instance.GameMode == 0) { // a campaign game
+				human = IsHumanPlayer || IsInPlayerControl;
+			}
+			if (!human) {
+				return CanBuildResult::Buildable;
+			}
+
+			for (int i = 0; i < prerequisites.Count; ++i) {
+				int const prerequisite = prerequisites.Items[i];
+				// The rules pointer is read again after every count, as
+				// in the original.
+				DynamicVectorClass<int> RulesClass::* list = nullptr;
+				switch (prerequisite) {
+				case -1: list = &RulesClass::PrerequisitePower; break;
+				case -2: list = &RulesClass::PrerequisiteFactory; break;
+				case -3: list = &RulesClass::PrerequisiteBarracks; break;
+				case -4: list = &RulesClass::PrerequisiteRadar; break;
+				case -5: list = &RulesClass::PrerequisiteTech; break;
+				case -6: list = &RulesClass::PrerequisiteProc; break;
+				default: break;
+				}
+				if (list != nullptr) {
+					// A generic prerequisite: an active building of any
+					// type in the rules' list.
+					bool found = false;
+					for (int k = 0; k < (RulesClass::Instance->*list).Count; ++k) {
+						if (ActiveBuildingTypes.GetItemCount((RulesClass::Instance->*list).Items[k]) > 0) {
+							found = true;
+							break;
+						}
+					}
+					if (prerequisite == -6) {
+						// The refinery: an active vehicle of the alternate
+						// type will do as well. It is counted even when a
+						// building was found.
+						UnitTypeClass * const alternate = RulesClass::Instance->PrerequisiteProcAlternate;
+						if (alternate != nullptr && ActiveUnitTypes.GetItemCount(alternate->ArrayIndex) > 0) {
+							found = true;
+						}
+					}
+					if (!found) {
+						return CanBuildResult::Unbuildable;
+					}
+					continue;
+				}
+				if (prerequisite < 0) {
+					// Deliberate change: the original reads
+					// BuildingTypeClass::Array below its start for a code
+					// under -6; such a prerequisite is never met here.
+					return CanBuildResult::Unbuildable;
+				}
+				// Unchecked above, as in the original.
+				BuildingTypeClass * const wanted = BuildingTypeClass::ArrayItems[prerequisite];
+				if (wanted->PowersUpBuilding[0] == '\0') {
+					// Exactly zero fails (the generic lists test for more
+					// than zero).
+					if (ActiveBuildingTypes.GetItemCount(prerequisite) == 0) {
+						return CanBuildResult::Unbuildable;
+					}
+					continue;
+				}
+				// An upgrade. Quirk: only one building is asked, the last
+				// of the house's buildings that is placed, powered and
+				// not being sold; an upgrade sitting on any other building
+				// does not count.
+				BuildingClass * host = nullptr;
+				for (int k = Buildings.Count - 1; k >= 0; --k) {
+					BuildingClass * const building = Buildings.Items[k];
+					if (building->InLimbo || !building->HasPower
+						|| building->GetCurrentMission() == Mission::Selling // slot 97
+						|| building->QueuedMission == Mission::Selling) {
+						continue;
+					}
+					host = building;
+					break;
+				}
+				if (host == nullptr) {
+					return CanBuildResult::Unbuildable;
+				}
+				bool carried = false;
+				for (int k = 0; k < 3; ++k) {
+					if (host->Upgrades[k] == wanted) {
+						carried = true;
+						break;
+					}
+				}
+				if (!carried) {
+					return CanBuildResult::Unbuildable;
+				}
+			}
+		}
+	}
+
+	// The BuildLimit. Whether one of the house's factories is making the
+	// type right now (the body is repeated per kind in the original).
+	auto const inProduction = [this, type]() {
+		for (int i = 0; i < FactoryClass::Array.Count; ++i) {
+			FactoryClass * const factory = FactoryClass::Array.Items[i];
+			if (factory->Owner == this && factory->GetObject() != nullptr
+				&& factory->GetObject()->GetTechnoType() == type) { // slot 33
+				// The original answers by the factory pointer itself,
+				// which is never null here.
+				return CanBuildResult::Buildable;
+			}
+		}
+		return CanBuildResult::TemporarilyUnbuildable;
+	};
+	// |limit| as cdq / xor / sub computes it: the lowest int stays itself.
+	auto const magnitude = [](int limit) {
+		return limit < 0 ? static_cast<int>(0u - static_cast<unsigned>(limit)) : limit;
+	};
+
+	CounterClass * produced = nullptr;
+	CounterClass * owned = nullptr;
+	switch (type->WhatAmI()) { // slot 11
+	case AbstractType::AircraftType:
+		produced = &FactoryProducedAircraftTypes;
+		owned = &OwnedAircraftTypes;
+		break;
+	case AbstractType::BuildingType:
+		produced = &FactoryProducedBuildingTypes;
+		owned = &OwnedBuildingTypes;
+		break;
+	case AbstractType::UnitType:
+		produced = &FactoryProducedUnitTypes;
+		owned = &OwnedUnitTypes;
+		break;
+	case AbstractType::InfantryType: {
+		if (type->BuildLimit <= 0
+			&& FactoryProducedInfantryTypes.GetItemCount(type->GetArrayIndex()) >= magnitude(type->BuildLimit)) {
+			return CanBuildResult::Unbuildable;
+		}
+		int count = OwnedInfantryTypes.GetItemCount(type->GetArrayIndex());
+		if (static_cast<InfantryTypeClass const *>(type)->VehicleThief) {
+			// A hijacker lives on inside the vehicle it took.
+			for (int i = 0; i < UnitClass::Array.Count; ++i) {
+				UnitClass const * const unit = UnitClass::Array.Items[i];
+				if (unit->Owner == this && unit->HijackerInfantryType == type->GetArrayIndex()) {
+					++count;
+				}
+			}
+		}
+		int const limit = type->BuildLimit;
+		if (limit <= 0 || count < limit) {
+			return CanBuildResult::Buildable;
+		}
+		// Over the limit (hijackers can take it there) nothing in
+		// production helps.
+		if (!allowIfInProduction || count != limit) {
+			return CanBuildResult::TemporarilyUnbuildable;
+		}
+		return inProduction();
+	}
+	default:
+		return CanBuildResult::Buildable;
+	}
+
+	int const limit = type->BuildLimit;
+	if (limit <= 0) {
+		// A limit of zero or below counts what the factories produced,
+		// for good.
+		if (produced->GetItemCount(type->GetArrayIndex()) >= magnitude(limit)) {
+			return CanBuildResult::Unbuildable;
+		}
+		return CanBuildResult::Buildable;
+	}
+	if (owned->GetItemCount(type->GetArrayIndex()) < type->BuildLimit) {
+		return CanBuildResult::Buildable;
+	}
+	if (!allowIfInProduction) {
+		return CanBuildResult::TemporarilyUnbuildable;
+	}
+	return inProduction();
+}
+
+// gamemd 0x50BF60 HouseClass::CalculateCostMultipliers()
+void HouseClass::CalculateCostMultipliers()
+{
+	CostInfantryMult = 1.0f;
+	CostUnitsMult = 1.0f;
+	CostAircraftMult = 1.0f;
+	CostBuildingsMult = 1.0f;
+	CostDefensesMult = 1.0f;
+	// fld bonus; fmul mult; fstp mult: each product is stored as a float
+	// before the next plant multiplies it. The count and the plant's type
+	// are read again for every field.
+	for (int index = 0; index < FactoryPlants.Count; ++index) {
+		BuildingClass const * const plant = FactoryPlants.Items[index];
+		CostInfantryMult = FPU::Chop_To_Float(FPU::Chop_Multiply(plant->Type->InfantryCostBonus, CostInfantryMult));
+		CostUnitsMult = FPU::Chop_To_Float(FPU::Chop_Multiply(plant->Type->UnitsCostBonus, CostUnitsMult));
+		CostAircraftMult = FPU::Chop_To_Float(FPU::Chop_Multiply(plant->Type->AircraftCostBonus, CostAircraftMult));
+		CostBuildingsMult = FPU::Chop_To_Float(FPU::Chop_Multiply(plant->Type->BuildingsCostBonus, CostBuildingsMult));
+		CostDefensesMult = FPU::Chop_To_Float(FPU::Chop_Multiply(plant->Type->DefensesCostBonus, CostDefensesMult));
+	}
+}
+
+// gamemd 0x4F9790 HouseClass::TakeMoney(int)
+void HouseClass::TakeMoney(int amount)
+{
+	float const oldTotal = OwnedTiberium.GetTotalAmount();
+	int const oldStorage = TotalStorage;
+	int spent;
+	if (amount <= Balance) {
+		// Also every amount below zero: the balance grows and the spent
+		// count shrinks.
+		Balance -= amount;
+		spent = amount;
+	} else {
+		int remaining = amount - Balance;
+		spent = Balance;
+		Balance = 0;
+		// The "> 0" tests are x87 compares: false for a NaN total.
+		if (remaining > 0 && OwnedTiberium.GetTotalAmount() > 0.0f) {
+			// The count is read once, the items anew for every building.
+			int const count = Buildings.Count;
+			for (int index = 0; index < count; ++index) {
+				BuildingClass * const building = Buildings.Items[index];
+				if (building != nullptr && building->Tiberium.GetTotalAmount() > 0.0f) {
+					do {
+						if (remaining <= 0) {
+							break;
+						}
+						// A total above 0 needs a kind above 0, so the
+						// answer is never -1 here; the original does not
+						// check and would index before the array with
+						// it. The guard only keeps that out of reach.
+						int const slot = building->Tiberium.FirstUsedSlot();
+						if (slot < 0) {
+							break;
+						}
+						while (building->Tiberium.GetAmount(slot) > 0.0f) {
+							// One unit, or what is left of it; the house's
+							// own count loses the same.
+							float const removed = building->Tiberium.RemoveAmount(1.0f, slot);
+							OwnedTiberium.RemoveAmount(removed, slot);
+							int const value = FPU::Ftol(FPU::Chop_Multiply(
+								FPU::Chop_Multiply(static_cast<double>(TiberiumClass::ArrayItems[slot]->Value),
+								                   static_cast<double>(Type->IncomeMult)),
+								static_cast<double>(removed)));
+							remaining -= value;
+							spent += value;
+							if (remaining < 0) {
+								// Paid too much: the change goes back
+								// into the balance and off the spent
+								// count.
+								Balance -= remaining;
+								spent += remaining;
+								remaining = 0;
+								break;
+							}
+							if (remaining <= 0) {
+								break;
+							}
+						}
+					} while (building->Tiberium.GetTotalAmount() > 0.0f);
+				}
+				if (remaining == 0) {
+					break;
+				}
+			}
+		}
+	}
+	UpdateAllSilos(FPU::Ftol(static_cast<double>(oldTotal)), oldStorage);
+	CreditsSpent += spent;
+}
+
+// gamemd 0x502D60 HouseClass::ComputeCRC(CRCEngine &) const
+void HouseClass::ComputeCRC(CRCEngine & crc) const
+{
+	// CDTimerClass::GetTimeLeft inlined three times: the frames left,
+	// none once the started timer has run its course.
+	auto const timeLeft = [](CDTimerClass const & timer) {
+		int left = timer.TimeLeft;
+		if (timer.StartTime != -1) {
+			int const elapsed = Unsorted::CurrentFrame - timer.StartTime;
+			left = elapsed < left ? left - elapsed : 0;
+		}
+		return left;
+	};
+	AbstractClass::ComputeCRC(crc);
+	crc(AIDifficulty);
+	crc(Type->ArrayIndex);
+	crc(FirepowerMultiplier);
+	crc(GroundspeedMultiplier);
+	crc(AirspeedMultiplier);
+	crc(ArmorMultiplier);
+	crc(ROFMultiplier);
+	crc(CostMultiplier);
+	crc(BuildTimeMultiplier);
+	crc(RepairDelay);
+	crc(BuildDelay);
+	crc(IsHumanPlayer);
+	crc(Production);
+	crc(AutocreateAllowed);
+	crc(AITriggersActive);
+	crc(Defeated);
+	crc(IQLevel2);
+	crc(AIMode);
+	crc(AllowWinBlocks);
+	crc(timeLeft(RepairTimer));
+	crc(timeLeft(AlertTimer));
+	crc(timeLeft(BorrowedTime));
+	crc(OwnedUnits);
+	crc(OwnedBuildings);
+	crc(OwnedInfantry);
+	crc(OwnedAircraft);
+	crc(Balance);
+	crc(TotalStorage);
+	crc(NumAirpads);
+	crc(NumBarracks);
+	crc(NumWarFactories);
+	// The shipyards come before the construction yards here, against
+	// the order of the fields.
+	crc(NumShipyards);
+	crc(NumConYards);
+	crc(NumOrePurifiers);
+	crc(PowerOutput);
+	crc(PowerDrain);
+	crc(MapIsClear);
+	crc(WhoLastHurtMe);
+	crc(EnemyHouseIndex);
+	Base.ComputeCRC(crc); // BaseClass slot 2
 }
 
 // gamemd 0x510E10 HouseClass::GetPlayerAtName(int, char *, int) (?)

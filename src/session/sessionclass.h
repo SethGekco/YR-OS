@@ -13,6 +13,17 @@ enum class GameMode : int
 	Skirmish = 5,
 };
 
+// The options a multiplayer game is set up with (YRpp GameOptionsType,
+// SessionClass::Config at +0x18). Only Bases is declared; the bytes at
+// +0x10 .. +0x14 (BridgeDestruction, Crates, ShortGame, SWAllowed,
+// BuildOffAlly) are read through Unsorted::SWAllowed and
+// Unsorted::BuildOffAlly (game/globals.h) until the struct is completed
+// (MERGE).
+struct GameOptionsType
+{
+	bool Bases = false;  // +0x08  0xA8B258: players start with a base (an MCV)
+};
+
 // The multiplayer/session state (global instance at 0xA8B238). Only the
 // fields the converted functions read are declared; names from YRpp's
 // SessionClass.h (MasterPlayerID and MasterPlayerName from its accessors).
@@ -35,6 +46,7 @@ public:
 	static SessionClass Instance; // 0xA8B238
 
 	int GameMode;                 // +0x00    a GameMode value; 0 is Campaign, which the house functions test
+	GameOptionsType Config;       // +0x18
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
 	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none

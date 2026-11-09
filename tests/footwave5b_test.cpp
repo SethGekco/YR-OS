@@ -9,6 +9,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
+#include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -41,6 +42,13 @@ public:
 		return result;
 	}
 	CoordStruct Aim{};
+};
+
+// A locomotor that answers the air layer (ILocomotion slot 29).
+class Airborne : public LocomotionClass
+{
+public:
+	Layer In_Which_Layer() override { return Layer::Air; }
 };
 
 // An aircraft that records how it was sent idle (slot 289).
@@ -100,13 +108,19 @@ int main()
 		Check("an object in limbo is not marked", !foot.FootClass::Mark(MarkType::Down) && cell.FirstObject == nullptr && !foot.IsOnMap);
 		foot.InLimbo = false;
 
-		// In the air (two levels up or more, once on the map) the cell is
-		// left alone: the layer is asked after TechnoClass::Mark has put
-		// the object on the map.
+		// In the air the cell is left alone. The layer is the locomotor's
+		// answer (FootClass::InWhichLayer, 0x4DB7E0); the height alone
+		// does not decide it.
 		foot.Height = 300;
+		Check("high up without an airborne locomotor: still in its cell",
+			foot.FootClass::Mark(MarkType::Down) && foot.IsOnMap && cell.FirstObject == &foot);
+		Check("and out of it again", foot.FootClass::Mark(MarkType::Up) && cell.FirstObject == nullptr);
+		Airborne airborne;
+		foot.Locomotor = &airborne;
 		Check("an airborne object goes down", foot.FootClass::Mark(MarkType::Down) && foot.IsOnMap);
 		Check("an airborne object is in no cell", cell.FirstObject == nullptr);
 		Check("an airborne object comes up", foot.FootClass::Mark(MarkType::Up) && !foot.IsOnMap);
+		foot.Locomotor = nullptr;
 		foot.Height = 0;
 
 		MapClass::Instance.CellItems = nullptr;

@@ -84,4 +84,5 @@ public:
 	float BuildtimeDefensesMult = 1.0f;  // +0x144
 	float IncomeMult = 1.0f;      // +0x148
 	bool MultiplayPassive = false;  // +0x1A6  MultiplayPassive=: a country that takes no part in a multiplayer game
+	bool WallOwner = true;          // +0x1A7  WallOwner=: the country walls without an owner are given to (on in the constructor, 0x5113F0)
 };

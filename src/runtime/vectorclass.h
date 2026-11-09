@@ -15,6 +15,11 @@ class VectorClass
 {
 public:
 	VectorClass(int capacity = 0, T * items = nullptr);
+
+	// A copy with storage of its own (the other's whole capacity). The
+	// executable has it only inlined into DynamicVectorClass's copy
+	// constructor (0x4779E0).
+	VectorClass(VectorClass const & other);
 	// Slot 0 of the vtable. The original frees `Items` when IsAllocated; that
 	// destructor is not converted here.
 	virtual ~VectorClass() = default;
@@ -42,6 +47,16 @@ template<class T>
 class DynamicVectorClass : public VectorClass<T>
 {
 public:
+	DynamicVectorClass() = default;
+
+	// A copy with storage of its own; Count and CapacityIncrement are the
+	// other's.
+	DynamicVectorClass(DynamicVectorClass const & other);
+
+	// Memberwise over VectorClass's assignment (0x478720), as before the
+	// copy constructor was declared.
+	DynamicVectorClass & operator=(DynamicVectorClass const & other) = default;
+
 	// Slot 2 (+0x08). As VectorClass's, and the Count is cut to the new
 	// capacity.
 	bool SetCapacity(int capacity, T * items = nullptr) override;
@@ -62,6 +77,25 @@ public:
 
 	int Count = 0;              // +0x10
 	int CapacityIncrement = 10; // +0x14
+};
+
+// Counts by index with their sum (YRpp ArrayClasses.h, CounterClass), 0x14
+// bytes; HouseClass keeps twelve, indexed by a type's ArrayIndex. The vtable
+// (0x7E5C54, 7 slots) has VectorClass<int>'s entries but for the destructor
+// (0x49FCE0, not converted, as VectorClass's) and Clear.
+class CounterClass : public VectorClass<int>
+{
+public:
+	// Slot 3 (+0x0C): every count and the total back to 0; the storage is
+	// kept.
+	void Clear() override;
+
+	// The count at `index`. A vector too short for it is first grown to
+	// index + 10 counts, the new ones zeroed; 0 when that fails. The index
+	// is not checked against 0.
+	int GetItemCount(int index);
+
+	int Total = 0; // +0x10
 };
 
 // Three instantiations of the same constructor exist in the executable, for
@@ -87,6 +121,46 @@ VectorClass<T>::VectorClass(int capacity, T * items)
 			IsAllocated = true;
 		}
 	}
+}
+
+// VectorClass's copy constructor as 0x4779E0 has it inlined: an empty
+// vector first, then the assignment operator's body (0x478720). The Clear
+// that body starts with is a direct call of VectorClass's (0x477D20), which
+// finds nothing to free in the empty vector and is left out here.
+template<class T>
+VectorClass<T>::VectorClass(VectorClass<T> const & other)
+	: Items(nullptr)
+	, Capacity(0)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (this != &other) {
+		Capacity = other.Capacity;
+		if (Capacity != 0) {
+			Items = static_cast<T *>(::operator new(static_cast<std::size_t>(Capacity) * sizeof(T), std::nothrow));
+			if (Items != nullptr) {
+				IsAllocated = true;
+				for (int i = 0; i < Capacity; ++i) {
+					Items[i] = other.Items[i];
+				}
+			}
+			// Quirk, as in the assignment: with no memory, Capacity keeps
+			// the other's value over a null, unowned Items.
+		}
+	}
+}
+
+// The instantiation for int (HouseClass::CanBuild copies a type's
+// prerequisite list with it). Quirk kept: a vector copied from itself
+// (possible only with placement new) keeps the empty storage but still
+// reads its own Count and CapacityIncrement.
+// gamemd 0x4779E0 DynamicVectorClass<T>::DynamicVectorClass(DynamicVectorClass<T> const &)
+template<class T>
+DynamicVectorClass<T>::DynamicVectorClass(DynamicVectorClass<T> const & other)
+	: VectorClass<T>(other)
+	, Count(other.Count)
+	, CapacityIncrement(other.CapacityIncrement)
+{
 }
 
 // gamemd 0x40B9A0 VectorClass<T>::SetCapacity(int, T *)

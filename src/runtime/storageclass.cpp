@@ -37,17 +37,32 @@ void StorageClass::AddAmount(float amount, int index)
 }
 
 // gamemd 0x6C96B0 StorageClass::RemoveAmount(float amount, int index)
-void StorageClass::RemoveAmount(float amount, int index)
+float StorageClass::RemoveAmount(float amount, int index)
 {
 	// Unchecked index, as in the original.
 	float & held = Tiberiums[index];
-	if (held < amount) {
+	// fcomp, then the carry flag alone: "less" and "unordered" both empty
+	// the slot.
+	if (!(held >= amount)) {
 		// Written as held - held rather than 0 so a NaN propagates like the
-		// original's.
+		// original's. What was held stays on the x87 stack as the result.
+		float const removed = held;
 		held = static_cast<float>(static_cast<double>(held) - static_cast<double>(held));
-		return;
+		return removed;
 	}
 	held = static_cast<float>(static_cast<double>(held) - static_cast<double>(amount));
+	return amount;
+}
+
+// gamemd 0x6C9820 StorageClass::FirstUsedSlot() const (?)
+int StorageClass::FirstUsedSlot() const
+{
+	for (int i = 0; i < TiberiumCount; ++i) {
+		if (Tiberiums[i] > 0.0f) {
+			return i;
+		}
+	}
+	return -1;
 }
 
 // gamemd 0x6C9600 StorageClass::GetTotalValue() const

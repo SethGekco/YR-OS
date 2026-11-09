@@ -179,15 +179,18 @@ long SuperClass::GetClassID(ClassID * id) const
 }
 
 // gamemd 0x6CDFF0 SuperClass::PointerExpired(AbstractClass *, bool)
-void SuperClass::PointerExpired(void const * object)
+void SuperClass::PointerExpired(AbstractClass * object, bool removed)
 {
-	if (object == static_cast<void const *>(Owner)) {
+	(void)removed;
+	// The executable compares the raw addresses; the kinds are not asked.
+	void const * const address = object;
+	if (address == static_cast<void const *>(Owner)) {
 		Owner = nullptr;
 	}
-	if (object == static_cast<void const *>(Type)) {
+	if (address == static_cast<void const *>(Type)) {
 		Type = nullptr;
 	}
-	if (object == static_cast<void const *>(Animation)) {
+	if (address == static_cast<void const *>(Animation)) {
 		// Quirk kept: a null `object` with no animation also sets the flag.
 		Animation = nullptr;
 		AnimationGotInvalid = true;

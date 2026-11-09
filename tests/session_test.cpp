@@ -40,7 +40,7 @@ int main()
 		Check("frame active", session.IsInGameFrameActive());
 	}
 
-	Check("NodeNameType is packed to 0x6B here", sizeof(NodeNameType) == 0x6B);
+	Check("NodeNameType is packed to 0x85", sizeof(NodeNameType) == 0x85 && offsetof(NodeNameType, SpectatorFlag) == 0x6B);
 
 	NodeNameType node{};
 

@@ -30,6 +30,11 @@ public:
 	// bytes) is not converted.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
 
+	// Slot 30 (+0x78): AircraftClass's own copy of FootClass's body, the
+	// locomotor's layer; Ground without a locomotor, where the original
+	// raises a COM error.
+	Layer InWhichLayer() const override;
+
 	// Slot 32 (+0x80): a jump through slot 20: an aircraft is "strange"
 	// while it rests on the ground.
 	// gamemd 0x41B910 AircraftClass::IsStrange() const
@@ -75,6 +80,7 @@ public:
 	bool IsNotWarpingIn() const override { return IsReturningFromAttackRun; }
 
 	AircraftTypeClass * Type = nullptr;      // +0x6C4
+	bool IsKamikaze = false;                 // +0x6CA  crashing into its target (Kamikaze::Add sets it)
 	bool IsLocked = false;                   // +0x6D2
 	bool IsCarryallNotLanding = false;       // +0x6D4
 	bool IsReturningFromAttackRun = false;   // +0x6D5

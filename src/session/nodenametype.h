@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
 
 #include <cstddef>
 
@@ -14,6 +15,10 @@
 struct NodeNameType
 {
 	static int const Random = -2;
+
+	// The players of the multiplayer game being set up or played (YRpp
+	// NodeNameType::Array).
+	static DynamicVectorClass<NodeNameType *> Array;  // 0xA8DA74
 
 	// Getters: Random when the pair says so, else the stored value.
 	int GetCountry() const;
@@ -39,7 +44,17 @@ struct NodeNameType
 	int InitialStartPoint;    // +0x5F
 	int Team;                 // +0x63
 	int InitialTeam;          // +0x67
+	unsigned SpectatorFlag;   // +0x6B  0xFFFFFFFF for an observer (YRpp)
+	int HouseIndex;           // +0x6F
+	int Time;                 // +0x73
+	unsigned unknown_int_77;  // +0x77
+	int Clan;                 // +0x7B
+	unsigned unknown_int_7F;  // +0x7F
+	unsigned char unknown_byte_83;  // +0x83
+	unsigned char unknown_byte_84;  // +0x84
 };
 #pragma pack(pop)
+static_assert(sizeof(NodeNameType) == 0x85);
 static_assert(offsetof(NodeNameType, Country) == 0x4B);
 static_assert(offsetof(NodeNameType, InitialTeam) == 0x67);
+static_assert(offsetof(NodeNameType, SpectatorFlag) == 0x6B);
