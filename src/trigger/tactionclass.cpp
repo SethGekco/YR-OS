@@ -1,5 +1,7 @@
 #include "trigger/tactionclass.h"
 
+#include "types/technotypeclass.h"
+
 // gamemd 0x6E3B60 TActionClass::GetMode(int actionKind)
 // __fastcall static: the kind arrives in ECX. The table is the executable's
 // switch, kind by kind.
@@ -188,4 +190,36 @@ bool TActionClass::ToggleTrainCrate(HouseClass *, ObjectClass *, TriggerClass *,
 {
 	ScenarioClass::Instance->TrainCrate = !ScenarioClass::Instance->TrainCrate;
 	return true;
+}
+
+// gamemd 0x6E3D70 TActionClass::GetClassID(ClassID *) const
+long TActionClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x4F0EC392, 0x11D20A55, 0x6000A7AC, 0xB55B0508.
+	*id = ClassID{0x4F0EC392, 0x0A55, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x6DD2C0 TActionClass::PointerExpired(AbstractClass *, bool)
+void TActionClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	// The executable reads NextAction->NextAction whenever the two pointers
+	// are equal, also when both are null (a read of address 0x28); nothing
+	// announces a null object, so that case leaves the null in place here.
+	if (NextAction != nullptr && static_cast<AbstractClass *>(NextAction) == object) {
+		NextAction = NextAction->NextAction;
+	}
+	if (reinterpret_cast<AbstractClass *>(TeamType) == object) {
+		TeamType = nullptr;
+	}
+	if (reinterpret_cast<AbstractClass *>(TriggerType) == object) {
+		TriggerType = nullptr;
+	}
+	if (reinterpret_cast<AbstractClass *>(TagType) == object) {
+		TagType = nullptr;
+	}
 }

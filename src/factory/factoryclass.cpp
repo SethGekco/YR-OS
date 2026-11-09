@@ -192,3 +192,32 @@ bool FactoryClass::AbandonProduction()
 	--Unsorted::ScenarioInit;
 	return true;
 }
+
+// gamemd 0x4CA230 FactoryClass::GetClassID(ClassID *) const
+long FactoryClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x34ECD9A8, 0x11D20AB0, 0x6000A7AC, 0xB55B0508.
+	*id = ClassID{0x34ECD9A8, 0x0AB0, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x4C9E10 FactoryClass::SetObject(TechnoClass*)
+void FactoryClass::SetObject(TechnoClass * object)
+{
+	AbandonProduction();
+	Object = object;
+	Balance = 0;
+	Owner = object->Owner;
+	// The stage's timer: started now with nothing left; its clock word
+	// (+0x30) takes an uninitialized stack word in the executable, left
+	// alone here as in AbandonProduction.
+	Production.Timer.StartTime = Unsorted::CurrentFrame;
+	Production.Rate = 0;
+	Production.Timer.TimeLeft = 0;
+	Production.Value = 54; // the last production step
+	IsDifferent = true;
+	IsSuspended = true;
+}

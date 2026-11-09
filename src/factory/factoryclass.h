@@ -21,6 +21,14 @@ public:
 	// gamemd 0x4CA750 FactoryClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Factory; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x74).
+	// gamemd 0x4CA760 FactoryClass::Size() const
+	int Size() const override { return 0x74; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 10 (+0x28): the object in production is forgotten when it goes.
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
@@ -64,6 +72,13 @@ public:
 	// it was producing for that kind of object, and the object is deleted
 	// while ScenarioInit is raised. False without an object.
 	bool AbandonProduction();
+
+	// Gives up what is in production (AbandonProduction), then takes
+	// `object` as produced: the stage is the last one (54), its timer
+	// restarted with nothing left and no rate, nothing is owed, the
+	// object's owner becomes the factory's, and the factory is suspended
+	// and flagged as changed. `object` must not be null.
+	void SetObject(TechnoClass * object);
 
 	StageClass Production;                               // +0x24
 	DynamicVectorClass<TechnoTypeClass *> QueuedObjects; // +0x40

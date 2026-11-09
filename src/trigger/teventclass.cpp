@@ -1,5 +1,7 @@
 #include "trigger/teventclass.h"
 
+#include "types/technotypeclass.h"
+
 // gamemd 0x71F680 TEventClass::GetAttachType(int eventKind)
 // __fastcall static: the kind arrives in ECX.
 unsigned TEventClass::GetAttachType(int eventKind)
@@ -93,4 +95,29 @@ TEventClass::TEventClass()
 	PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.AddItem(this);
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
 	Value = 0;
+}
+
+// gamemd 0x71F880 TEventClass::GetClassID(ClassID *) const
+long TEventClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x4F0EC393, 0x11D20A55, 0x6000A7AC, 0xB55B0508.
+	*id = ClassID{0x4F0EC393, 0x0A55, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x71F800 TEventClass::PointerExpired(AbstractClass *, bool)
+void TEventClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	// As in TActionClass::PointerExpired: the executable would read address
+	// 0x28 for a null object with no next event; the null stays here.
+	if (NextEvent != nullptr && static_cast<AbstractClass *>(NextEvent) == object) {
+		NextEvent = NextEvent->NextEvent;
+	}
+	if (reinterpret_cast<AbstractClass *>(TeamType) == object) {
+		TeamType = nullptr;
+	}
 }

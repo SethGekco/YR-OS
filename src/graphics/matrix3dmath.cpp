@@ -1,5 +1,6 @@
 #include "graphics/matrix3dmath.h"
 
+#include "runtime/fpu.h"
 #include "runtime/math.h"
 
 // gamemd 0x5AE860 Matrix3D::MakeIdentity()
@@ -551,4 +552,64 @@ void Matrix3D_LookAt2(Matrix3D * matrix, Vector3D<float> const * from, Vector3D<
 	r2[1] = f4;
 	r2[2] = dz;
 	r2[3] = from->Z;
+}
+
+namespace {
+
+// fcom against 0.0 with only C3 tested afterwards: set when the two are
+// equal, and also when they do not compare at all (a NaN).
+bool ZeroOrUnordered(double value)
+{
+	return !(value < 0.0 || value > 0.0);
+}
+
+} // namespace
+
+// gamemd 0x5AF550 Matrix3D::LookAt1(Vector3D<float>&, Vector3D<float>&, float)
+void Matrix3D_LookAt1(Matrix3D * matrix, Vector3D<float> const * from, Vector3D<float> const * to, float roll)
+{
+	// The direction. X and Y are stored as floats at once. Z is stored too,
+	// but its square is taken with the unstored difference still on the x87
+	// stack: the unrounded value times the stored one.
+	float const dx = FPU::Chop_To_Float(FPU::Chop_Subtract(to->X, from->X));
+	float const dy = FPU::Chop_To_Float(FPU::Chop_Subtract(to->Y, from->Y));
+	double const dzWide = FPU::Chop_Subtract(to->Z, from->Z);
+	float const dz = FPU::Chop_To_Float(dzWide);
+	float const zz = FPU::Chop_To_Float(FPU::Chop_Multiply(dzWide, dz));
+	float const xx = FPU::Chop_To_Float(FPU::Chop_Multiply(dx, dx));
+	// The length of the direction, narrowed to a float, and of its part in
+	// the X-Z plane, which stays on the stack (the two squares stored
+	// above are reused; the Y square is not stored).
+	float const length = FPU::Chop_To_Float(
+		Math::sqrt(FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dy, dy), xx), zz)));
+	double const flat = Math::sqrt(FPU::Chop_Add(xx, zz));
+
+	// The climb: sine dy / length, cosine flat / length; none when the
+	// direction has no length.
+	float climbSine = 0.0f;
+	float climbCosine = 1.0f;
+	if (!ZeroOrUnordered(length)) {
+		climbSine = FPU::Chop_To_Float(FPU::Chop_Divide(dy, length));
+		climbCosine = FPU::Chop_To_Float(FPU::Chop_Divide(flat, length));
+	}
+	// The heading: sine dx / flat, cosine dz / flat; none when the
+	// direction is straight up or down.
+	float headingSine = 0.0f;
+	float headingCosine = 1.0f;
+	if (!ZeroOrUnordered(flat)) {
+		headingSine = FPU::Chop_To_Float(FPU::Chop_Divide(dx, flat));
+		headingCosine = FPU::Chop_To_Float(FPU::Chop_Divide(dz, flat));
+	}
+
+	// The identity, moved to `from`: MakeIdentity and the one-axis-at-a-time
+	// Translate, both inlined. Each coordinate is added to a zero on the
+	// way, so a negative zero arrives as a positive one.
+	Matrix3D_MakeIdentity(matrix);
+	matrix->row[0][3] = from->X + 0.0f;
+	matrix->row[1][3] = from->Y + 0.0f;
+	matrix->row[2][3] = 0.0f + from->Z;
+
+	Matrix3D_RotateY(matrix, headingSine, headingCosine);
+	Matrix3D_RotateX(matrix, -climbSine, climbCosine);
+	Matrix3D_RotateZ(matrix, roll);
 }

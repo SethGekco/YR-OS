@@ -1,5 +1,7 @@
 #include "isotiletype/isometrictiletypeclass.h"
 
+DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass::Array;
+
 // The values the loader resets them to before reading the theater.
 int IsometricTileTypeClass::RampBase = -1;
 int IsometricTileTypeClass::RampSmooth = -1;

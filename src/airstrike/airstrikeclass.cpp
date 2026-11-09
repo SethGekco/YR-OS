@@ -1,0 +1,110 @@
+#include "airstrike/airstrikeclass.h"
+
+#include "foot/footclass.h"
+#include "game/globals.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+DynamicVectorClass<AirstrikeClass *> AirstrikeClass::Array;
+
+// gamemd 0x41D380 AirstrikeClass::AirstrikeClass(TechnoClass*)
+AirstrikeClass::AirstrikeClass(TechnoClass * owner)
+	: AbstractClass()
+{
+	// The vtable pointers are stored, then DynamicVectorClass::AddItem
+	// inlined.
+	Array.AddItem(this);
+
+	IsOnMission = false;
+	Owner = owner;
+	unknown_bool_3D = false;
+	// The type is asked for six times (slot 33, +0x84), once per field.
+	AirstrikeTeam = owner->GetTechnoType()->AirstrikeTeam;
+	EliteAirstrikeTeam = Owner->GetTechnoType()->EliteAirstrikeTeam;
+	AirstrikeRechargeTime = Owner->GetTechnoType()->AirstrikeRechargeTime;
+	EliteAirstrikeRechargeTime = Owner->GetTechnoType()->EliteAirstrikeRechargeTime;
+	AirstrikeTeamType = Owner->GetTechnoType()->AirstrikeTeamType;
+	EliteAirstrikeTeamType = Owner->GetTechnoType()->EliteAirstrikeTeamType;
+	FirstObject = nullptr;
+	Target = nullptr;
+}
+
+// gamemd 0x41DD50 AirstrikeClass::~AirstrikeClass() (deleting)
+AirstrikeClass::~AirstrikeClass()
+{
+	// DynamicVectorClass::Remove inlined: the first entry that is this
+	// object goes, the later ones move down.
+	int const index = Array.FindItemIndex(this);
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+}
+
+// gamemd 0x41D7A0 AirstrikeClass::GetClassID(ClassID *) const
+long AirstrikeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x70DE3921, 0x11D51E26, 0xA000958F, 0x9C4B8324.
+	*id = ClassID{0x70DE3921, 0x1E26, 0x11D5, {0x8F, 0x95, 0x00, 0xA0, 0x24, 0x83, 0x4B, 0x9C}};
+	return 0;
+}
+
+// gamemd 0x41D6E0 AirstrikeClass::ComputeCRC(CRCEngine &) const
+void AirstrikeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+}
+
+// gamemd 0x41DB40 AirstrikeClass::ClearTarget()
+void AirstrikeClass::ClearTarget()
+{
+	if (!Game::IsActive) {
+		return;
+	}
+
+	// One aircraft out of ammunition empties the whole flight.
+	for (FootClass * member = FirstObject; member != nullptr; member = member->NextTeamMember) {
+		if (member->Ammo == 0) {
+			for (FootClass * each = FirstObject; each != nullptr; each = each->NextTeamMember) {
+				each->Ammo = 0;
+			}
+			break;
+		}
+	}
+
+	// At most 101 aircraft are called off; a longer list keeps its rest.
+	FootClass * member = FirstObject;
+	for (int count = 0; member != nullptr && count < 0x65; ++count) {
+		member->QueueMission(Mission::Retreat, false);
+		member->SetTarget(nullptr);
+		member->SetDestination(nullptr, true);
+		member = member->NextTeamMember;
+	}
+
+	ObjectClass * const target = Target;
+	unknown_bool_3D = false;
+	if (target != nullptr && target->WhatAmI() == AbstractType::Building) {
+		TechnoClass * const building = static_cast<TechnoClass *>(target);
+		if (building->Airstrike == this) {
+			// The last other air strike aimed at the building takes over.
+			AirstrikeClass * other = nullptr;
+			for (int i = 0; i < Array.Count; ++i) {
+				AirstrikeClass * const each = Array.Items[i];
+				if (each != this && each->Target == target) {
+					other = each;
+				}
+			}
+			building->Airstrike = other;
+			if (other == nullptr && Game::IsActive) {
+				building->Mark(MarkType::Change);
+			}
+			// Kept from the executable; `other` is never this air strike.
+			if (building->Airstrike == this) {
+				building->Airstrike = nullptr;
+			}
+		}
+	}
+	Target = nullptr;
+}

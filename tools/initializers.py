@@ -1495,6 +1495,7 @@ def x87_expression(store, insns, img):
 
 MARK = re.compile(r'//\s*gamemd\s+(0x[0-9a-fA-F]{6,8})\b')
 ADDRESS = re.compile(r'\b0[xX]0*([0-9a-fA-F]{6})\b')
+USE = re.compile(r'\bInitialValues::(\w+)')
 GENERATED = ('initialvalues.h', 'initialvalues.cpp')
 
 
@@ -1503,11 +1504,15 @@ def scan_sources(src_dir):
     markers    {address of a converted function}
     mentions   {address: [relative header/source paths that mention it]}
                (declarations carry their global's address in a comment)
+    uses       {name of a generated global some source refers to as
+               InitialValues::<name>}; such a source binds its own name to
+               the generated object instead of declaring another one
     classes    {qualified class name: (header path under src/, class|struct|union|enum)}
                (tools/decls.py)"""
     import decls
     markers = set()
     mentions = defaultdict(set)
+    uses = set()
     classes = {}
     root = os.path.dirname(src_dir)
     for dirpath, _, files in sorted(os.walk(src_dir)):
@@ -1522,10 +1527,12 @@ def scan_sources(src_dir):
                 markers.add(int(m.group(1), 16))
             for m in ADDRESS.finditer(text):
                 mentions[int(m.group(1), 16)].add(rel)
+            uses.update(USE.findall(text))
             if name.endswith(('.h', '.hpp')):
                 for qualified, kind in decls.definitions(text):
                     classes.setdefault(qualified, (rel[len('src/'):] if rel.startswith('src/') else rel, kind))
-    return {'markers': markers, 'mentions': {a: sorted(v) for a, v in mentions.items()}, 'classes': classes}
+    return {'markers': markers, 'mentions': {a: sorted(v) for a, v in mentions.items()}, 'uses': uses,
+            'classes': classes}
 
 
 # Game functions a computed initial value may call, with the C++ that stands
@@ -1950,7 +1957,8 @@ def plan_constructed(ctx, targets, infos, rows_of, sources, resolver):
     constructor's fields and T must be a scalar or a pointer to a class
     defined at namespace scope under src/ (forward-declared, so that the
     generated files depend on no game header). A global that some header or
-    source already mentions by address is not redefined. Returns
+    source already mentions by address is not redefined, unless a source
+    refers to the generated object itself (InitialValues::<its name>). Returns
     {init: plan} for the ones generated; every row gets a note either way."""
     img = ctx['img']
     classes, markers, mentions = sources['classes'], sources['markers'], sources['mentions']
@@ -1964,7 +1972,9 @@ def plan_constructed(ctx, targets, infos, rows_of, sources, resolver):
         row = rows_of[a][0]
         plan = None
         reason = None
-        if base in mentions:
+        yrpp_name = ctx['names'].get(base)
+        bound = bool(yrpp_name) and '(' not in yrpp_name and identifier(yrpp_name) in sources['uses']
+        if base in mentions and not bound:
             reason = 'declared in %s; not redefined (wire the constructor there)' % ', '.join(mentions[base])
         elif ctor['target'] is not None:
             name = ctor['name']

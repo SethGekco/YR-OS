@@ -1,3 +1,4 @@
+// VERIFIES 0x6C95E0
 // VERIFIES 0x6C9600
 // VERIFIES 0x6C9650
 // VERIFIES 0x6C9680
@@ -24,11 +25,28 @@ void Check(char const * what, bool ok)
 	}
 }
 
+StorageClass Make(float a, float b, float c, float d)
+{
+	StorageClass storage;
+	storage.Tiberiums[0] = a;
+	storage.Tiberiums[1] = b;
+	storage.Tiberiums[2] = c;
+	storage.Tiberiums[3] = d;
+	return storage;
+}
+
 } // namespace
 
 int main()
 {
-	StorageClass storage{{1.5f, 2.5f, 0.0f, 4.0f}};
+	// StorageClass::StorageClass (0x6C95E0).
+	{
+		StorageClass fresh;
+		Check("a fresh storage holds nothing", fresh.Tiberiums[0] == 0.0f && fresh.Tiberiums[1] == 0.0f
+			&& fresh.Tiberiums[2] == 0.0f && fresh.Tiberiums[3] == 0.0f);
+	}
+
+	StorageClass storage = Make(1.5f, 2.5f, 0.0f, 4.0f);
 	// 0 + 1.5 -> 1; 1 + 2.5 -> 3; 3 + 0 -> 3; 3 + 4 -> 7.
 	Check("total truncates per step", storage.GetTotalAmount() == 7.0f);
 	Check("GetAmount", storage.GetAmount(1) == 2.5f && storage.GetAmount(3) == 4.0f);
@@ -53,17 +71,17 @@ int main()
 		types[i].Value = 10 * (i + 1);
 	}
 	TiberiumClass::ArrayItems = items;
-	StorageClass valued{{1.5f, 2.5f, 0.0f, 4.0f}};
+	StorageClass valued = Make(1.5f, 2.5f, 0.0f, 4.0f);
 	Check("GetTotalValue", valued.GetTotalValue() == 225);
 	valued.Tiberiums[2] = -1.0f;
 	Check("negative amount does not count", valued.GetTotalValue() == 225);
 	// 10 * 0.75 = 7.5 -> 7; 20 * 0.75 + 7 = 22.
-	StorageClass fractions{{0.75f, 0.75f, 0.0f, 0.0f}};
+	StorageClass fractions = Make(0.75f, 0.75f, 0.0f, 0.0f);
 	Check("GetTotalValue truncates per type", fractions.GetTotalValue() == 22);
-	StorageClass nothing{{0.0f, 0.0f, 0.0f, 0.0f}};
+	StorageClass nothing = Make(0.0f, 0.0f, 0.0f, 0.0f);
 	Check("GetTotalValue of nothing", nothing.GetTotalValue() == 0);
 	// A fraction below one truncates to nothing each step.
-	StorageClass small{{0.5f, 0.5f, 0.5f, 0.5f}};
+	StorageClass small = Make(0.5f, 0.5f, 0.5f, 0.5f);
 	Check("total of fractions is 0", small.GetTotalAmount() == 0.0f);
 
 	if (failures == 0) {

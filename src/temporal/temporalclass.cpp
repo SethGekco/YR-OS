@@ -108,3 +108,20 @@ void TemporalClass::LetGo()
 	SourceSW = nullptr;
 	unknown_pointer_38 = nullptr;
 }
+
+// gamemd 0x71A720 TemporalClass::GetClassID(ClassID *) const
+long TemporalClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x94112424, 0x11D3E403, 0x50006E8E, 0xFBB2AA04.
+	*id = ClassID{0x94112424, 0xE403, 0x11D3, {0x8E, 0x6E, 0x00, 0x50, 0x04, 0xAA, 0xB2, 0xFB}};
+	return 0;
+}
+
+// gamemd 0x71A650 TemporalClass::ComputeCRC(CRCEngine &) const
+void TemporalClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+}

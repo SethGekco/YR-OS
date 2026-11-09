@@ -1,5 +1,7 @@
 #include "super/superclass.h"
 
+#include "types/technotypeclass.h"
+
 #include "game/globals.h"
 
 // gamemd 0x6CC260 SuperClass::GetRechargeTime() const
@@ -163,4 +165,31 @@ WideChar const * SuperClass::NameReadiness() const
 		return StringTable::LoadString("TXT_READY", nullptr, file, 0x3B0);
 	}
 	return nullptr;
+}
+
+// gamemd 0x6CDEB0 SuperClass::GetClassID(ClassID *) const
+long SuperClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0xD7F754C6, 0x11D2391C, 0x1000649B, 0xE82F974B.
+	*id = ClassID{0xD7F754C6, 0x391C, 0x11D2, {0x9B, 0x64, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
+	return 0;
+}
+
+// gamemd 0x6CDFF0 SuperClass::PointerExpired(AbstractClass *, bool)
+void SuperClass::PointerExpired(void const * object)
+{
+	if (object == static_cast<void const *>(Owner)) {
+		Owner = nullptr;
+	}
+	if (object == static_cast<void const *>(Type)) {
+		Type = nullptr;
+	}
+	if (object == static_cast<void const *>(Animation)) {
+		// Quirk kept: a null `object` with no animation also sets the flag.
+		Animation = nullptr;
+		AnimationGotInvalid = true;
+	}
 }

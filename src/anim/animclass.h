@@ -15,6 +15,14 @@ public:
 	// gamemd 0x426580 AnimClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Anim; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x1C8).
+	// gamemd 0x426530 AnimClass::Size() const
+	int Size() const override { return 0x1C8; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 61 (+0xF4): the same as InfantryClass's: clears the animation's
 	// sub-cell bit (CellClass::OccupationBitOfPosition) from the ground's
 	// or the bridge's flags and, with none of bits 2..4 left, forgets the

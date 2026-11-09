@@ -1,6 +1,9 @@
 #include "techno/technoclass.h"
 
 #include "game/globals.h"
+#include "graphics/voxlib.h"
+#include "runtime/fpu.h"
+#include "event/eventclass.h"
 #include "house/houseclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -445,6 +448,267 @@ void TechnoClass::ExitedOpenTopped(TechnoClass * passenger) const
 TechnoClass ** TechnoClass::ArrayItems = nullptr;
 int TechnoClass::ArrayCount = 0;
 
+#include "game/initialvalues.h"
+#include "scenario/scenarioclass.h"
+
+DynamicVectorClass<TechnoClass *> & TechnoClass::Array = InitialValues::TechnoClass_Array;
+DynamicVectorClass<AbstractClass *> TechnoClass::NotifyInvalidHouse;
+
+// gamemd 0x6F2B40 TechnoClass::TechnoClass(HouseClass*)
+TechnoClass::TechnoClass(HouseClass * owner)
+	: RadioClass()
+{
+	// The field stores in the order of the original; the member
+	// constructors it calls are named where they run. Every timer is
+	// started at the current frame with nothing left, except the targeting
+	// timer (45 frames).
+	int const frame = Unsorted::CurrentFrame;
+	Flashing.DurationRemaining = 0;
+	Flashing.FlashingNow = false;
+	Animation.Value = 0;
+	Animation.HasChanged = false;
+	Animation.Timer.TimeLeft = 0;
+	Animation.Timer.StartTime = frame;
+	Animation.Rate = 0;
+	Animation.Step = 1;
+	Passengers.NumPassengers = 0;
+	Passengers.FirstPassenger = nullptr;
+	Transporter = nullptr;
+	LastFireBulletFrame = -100;
+	CurrentTurretNumber = -1;
+	unknown_int_128 = -1;
+	BehindAnim = nullptr;
+	DeployAnim = nullptr;
+	InAir = false;
+	CurrentWeaponNumber = 0;
+	CurrentRanking = -1;
+	CurrentGattlingStage = 0;
+	GattlingValue = 0;
+	TurretAnimFrame = 0;
+	Veterancy = VeterancyStruct();
+	ArmorMultiplier = 1.0;
+	FirepowerMultiplier = 1.0;
+	IdleActionTimer.StartTime = frame;
+	IdleActionTimer.TimeLeft = 0;
+	RadarFlashTimer.TimeLeft = 0;
+	RadarFlashTimer.StartTime = frame;
+	TargetingTimer.StartTime = frame;
+	TargetingTimer.TimeLeft = 45;
+	IronCurtainTimer.TimeLeft = 0;
+	IronCurtainTimer.StartTime = frame;
+	IronTintTimer.StartTime = frame;
+	IronTintTimer.TimeLeft = 0;
+	IronTintStage = 10;
+	AirstrikeTimer.StartTime = frame;
+	AirstrikeTimer.TimeLeft = 0;
+	AirstrikeTintTimer.TimeLeft = 0;
+	AirstrikeTintTimer.StartTime = frame;
+	ForceShielded = 0;
+	Deactivated = false;
+	DrainTarget = nullptr;
+	DrainingMe = nullptr;
+	DrainAnim = nullptr;
+	Disguised = false;
+	DisguiseCreationFrame = 0;
+	InfantryBlinkTimer.TimeLeft = 0;
+	InfantryBlinkTimer.StartTime = frame;
+	DisguiseBlinkTimer.StartTime = frame;
+	DisguiseBlinkTimer.TimeLeft = 0;
+	UnlimboingInfantry = false;
+	ReloadTimer.StartTime = frame;
+	ReloadTimer.TimeLeft = 0;
+	RadarPosition = Point2D{0, 0};
+	DisplayProductionTo = 0;
+	Group = -1;
+	ArchiveTarget = nullptr;
+	Owner = owner;
+	CloakState = 0;
+	CloakProgress.Value = 0;
+	CloakProgress.HasChanged = false;
+	CloakProgress.Timer.StartTime = frame;
+	CloakProgress.Timer.TimeLeft = 0;
+	CloakProgress.Rate = 0;
+	CloakProgress.Step = 1;
+	CloakDelayTimer.TimeLeft = 0;
+	CloakDelayTimer.StartTime = frame;
+	WarpFactor = 0.0f;
+	unknown_bool_250 = false;
+	// Copied from the zero CoordStruct at 0xB0EA90 (YRpp:
+	// CoordStruct::Empty), as is ChronoDestCoords below.
+	LastSightCoords = CoordStruct{0, 0, 0};
+	LastSightRange = 0;
+	LastSightHeight = 0;
+	GapSuperCharged = false;
+	GeneratingGap = false;
+	GapRadius = 0;
+	BeingWarpedOut = false;
+	WarpingOut = false;
+	unknown_bool_272 = false;
+	TemporalImUsing = nullptr;
+	TemporalTargetingMe = nullptr;
+	IsImmobilized = false;
+	unknown_280 = 0;
+	ChronoLockRemaining = 0;
+	ChronoDestCoords = CoordStruct{0, 0, 0};
+	BunkerLinkedItem = nullptr;
+	PitchAngle = 0.0f;
+	Airstrike = nullptr;
+	Berzerk = false;
+	BerzerkDurationLeft = 0;
+	SprayOffsetIndex = 0;
+	Uncrushable = false;
+	DirectRockerLinkedUnit = nullptr;
+	LocomotorTarget = nullptr;
+	LocomotorSource = nullptr;
+	Target = nullptr;
+	LastTarget = nullptr;
+	CaptureManager = nullptr;
+	MindControlledBy = nullptr;
+	MindControlledByAUnit = false;
+	MindControlRingAnim = nullptr;
+	MindControlledByHouse = nullptr;
+	SpawnManager = nullptr;
+	SpawnOwner = nullptr;
+	SlaveManager = nullptr;
+	SlaveOwner = nullptr;
+	OriginallyOwnedByHouse = nullptr;
+	RearmTimer.StartTime = frame;
+	RearmTimer.TimeLeft = 0;
+	ChargeTurretDelay = 0;
+	Ammo = -1;
+	Value = 0;
+	Wave = nullptr;
+	AngleRotatedSideways = 0.0f;
+	AngleRotatedForwards = 0.0f;
+	RockingSidewaysPerFrame = 0.0f;
+	RockingForwardsPerFrame = 0.0f;
+	HijackerInfantryType = -1;
+	Tiberium = StorageClass();
+	UnloadTimer = TransitionTimer();
+	// FacingClass's constructors (0x4C91E0 with a rate of turn, 0x4C91C0
+	// without) are the lower range's and not converted; their effect is
+	// written out: both facings zero, the turn timer started with nothing
+	// left, and the rate of turn (capped at 127) in the high byte of ROT.
+	// The barrel turns at 3.
+	BarrelFacing.DesiredFacing.Raw = 0;
+	BarrelFacing.StartFacing.Raw = 0;
+	BarrelFacing.RotationTimer.TimeLeft = 0;
+	BarrelFacing.RotationTimer.StartTime = frame;
+	BarrelFacing.ROT.Raw = static_cast<unsigned short>(3 << 8);
+	PrimaryFacing.DesiredFacing.Raw = 0;
+	PrimaryFacing.StartFacing.Raw = 0;
+	PrimaryFacing.RotationTimer.TimeLeft = 0;
+	PrimaryFacing.RotationTimer.StartTime = frame;
+	PrimaryFacing.ROT.Raw = 0;
+	SecondaryFacing.DesiredFacing.Raw = 0;
+	SecondaryFacing.StartFacing.Raw = 0;
+	SecondaryFacing.RotationTimer.TimeLeft = 0;
+	SecondaryFacing.RotationTimer.StartTime = frame;
+	SecondaryFacing.ROT.Raw = 0;
+	CurrentBurstIndex = 0;
+	TargetLaserTimer.StartTime = frame;
+	TargetLaserTimer.TimeLeft = 0;
+	unknown_3CA = 0;
+	CountedAsOwned = false;
+	IsSinking = false;
+	WasSinkingAlready = false;
+	unknown_bool_3CF = false;
+	IsUseless = false;
+	HasBeenAttacked = false;
+	Cloakable = false;
+	IsPrimaryFactory = false;
+	Spawned = false;
+	IsInPlayfield = false;
+	// The recoils: travel 2 over one frame each way and one held;
+	// TravelPerFrame and TravelFramesLeft are left alone.
+	TurretRecoil.Travel = 2;
+	TurretRecoil.CompressFrames = 1;
+	TurretRecoil.RecoverFrames = 1;
+	TurretRecoil.HoldFrames = 1;
+	TurretRecoil.TravelSoFar = 0.0f;
+	TurretRecoil.State = RecoilData::Inactive;
+	BarrelRecoil.Travel = 2;
+	BarrelRecoil.CompressFrames = 1;
+	BarrelRecoil.RecoverFrames = 1;
+	BarrelRecoil.HoldFrames = 1;
+	BarrelRecoil.TravelSoFar = 0.0f;
+	BarrelRecoil.State = RecoilData::Inactive;
+	IsTether = false;
+	IsAlternativeTether = false;
+	IsOwnedByCurrentPlayer = false;
+	DiscoveredByCurrentPlayer = false;
+	DiscoveredByComputer = false;
+	unknown_bool_41D = false;
+	unknown_bool_41E = false;
+	unknown_bool_41F = false;
+	SightIncrease = 0;
+	RecruitableA = true;
+	RecruitableB = true;
+	IsRadarTracked = false;
+	IsOnCarryall = false;
+	IsCrashing = false;
+	WasCrashingAlready = false;
+	IsBeingManipulated = false;
+	BeingManipulatedBy = nullptr;
+	ChronoWarpedByHouse = nullptr;
+	unknown_bool_430 = false;
+	IsMouseHovering = false;
+	ShouldBeReselectOnUnlimbo = false;
+	OldTeam = nullptr;
+	CountedAsOwnedSpecial = false;
+	Absorbed = false;
+	unknown_bool_43A = false;
+	unknown_43C = 0;
+	// The three target vectors are built empty in place (no storage, a
+	// growth step of 10): the members' own constructors here. The four
+	// AudioControllers are constructed by 0x405BE0 (the lower range's, not
+	// converted; the struct's default initializers stand in for it).
+	TurretRotateSoundController = AudioController{};
+	// Quirk kept: a fresh techno's turret sound counts as playing.
+	IsTurretRotateSoundPlaying = 1;
+	TurretIsRotating = 0;
+	GattlingSoundController = AudioController{};
+	IsGattlingSoundPlaying = false;
+	unknown_4BC = 0;
+	UnusedGattlingSoundController = AudioController{};
+	IsUnusedGattlingSoundPlaying = false;
+	unknown_4D8 = 0;
+	QueuedVoiceSoundController = AudioController{};
+	QueuedVoiceIndex = static_cast<unsigned>(-1);
+	unknown_4F4 = static_cast<unsigned>(-1);
+	unknown_bool_4F8 = false;
+	unknown_4FC = static_cast<unsigned>(frame);
+	QueueUpToEnter = nullptr;
+	EMPLockRemaining = 0;
+	FiringRadBeam = nullptr;
+	PlanningToken = nullptr;
+	Disguise = nullptr;
+	DisguisedAsHouse = nullptr;
+
+	// Two DynamicVectorClass::AddItem calls, inlined in the original.
+	Array.AddItem(this);
+	NotifyInvalidHouse.AddItem(this);
+
+	AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Techno);
+	InitialOwner = owner;
+	FireParticleSystem = nullptr;
+	SparkParticleSystem = nullptr;
+	NaturalParticleSystem = nullptr;
+	DamageParticleSystem = nullptr;
+	RailgunParticleSystem = nullptr;
+	unk1ParticleSystem = nullptr;
+	unk2ParticleSystem = nullptr;
+	FiringParticleSystem = nullptr;
+
+	// The low word of a draw from the scenario's generator. The executable
+	// never builds a techno without a scenario and reads through the
+	// pointer untested; without one (tests) the word is 0 here and nothing
+	// is drawn.
+	unknown_short_3C8 = ScenarioClass::Instance != nullptr
+		? static_cast<short>(ScenarioClass::Instance->Random.Random())
+		: static_cast<short>(0);
+}
+
 // gamemd 0x6FB080 TechnoClass::StartReloading()
 void TechnoClass::StartReloading()
 {
@@ -621,4 +885,207 @@ int TechnoClass::GetDefaultSpeed() const
 		return type->Speed;
 	}
 	return 0;
+}
+
+// gamemd 0x7013A0 TechnoClass::Override_Mission(Mission, AbstractClass *, AbstractClass *)
+void TechnoClass::Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination)
+{
+	LastTarget = Target;
+	MissionClass::Override_Mission(mission, target, destination);
+	SetTarget(target); // slot 242
+}
+
+// gamemd 0x7013E0 TechnoClass::Mission_Revert()
+bool TechnoClass::Mission_Revert()
+{
+	if (MissionClass::Mission_Revert()) {
+		SetTarget(LastTarget); // slot 242
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x6F3280 TechnoClass::CanScatter() const
+bool TechnoClass::CanScatter() const
+{
+	// The mission is asked for up to three times (slot 97), as written.
+	if (GetCurrentMission() != Mission::Sleep
+		&& GetCurrentMission() != Mission::Sticky
+		&& GetCurrentMission() != Mission::Unload) {
+		return !GetTechnoType()->IsTrain; // slot 33; not checked for null
+	}
+	return false;
+}
+
+// gamemd 0x6F9E10 TechnoClass::IsVoxel() const
+bool TechnoClass::IsVoxel() const
+{
+	if (GetTechnoType()->MainVoxel.VXL == nullptr) { // slot 33
+		return false;
+	}
+	// The first byte of the VoxLib: set when its file did not load.
+	return *reinterpret_cast<char const *>(GetTechnoType()->MainVoxel.VXL) == 0;
+}
+
+// 0x4E0150 (vtable-only, 29 bytes): add ecx, 0x388; FacingClass::Current
+// into a local; the dword copied to the caller's buffer.
+DirStruct * TechnoClass::TurretFacing(DirStruct * buffer) const
+{
+	*buffer = PrimaryFacing.Current();
+	return buffer;
+}
+
+// gamemd 0x708BC0 TechnoClass::GetStoragePercentage() const
+double TechnoClass::GetStoragePercentage() const
+{
+	if (GetTechnoType()->Storage != 0) { // slot 33
+		// The total is stored as a double, then divided by the integer
+		// (fdivr) under the game's rounding.
+		double const total = Tiberium.GetTotalAmount();
+		return FPU::Chop_Divide(total, static_cast<double>(GetTechnoType()->Storage));
+	}
+	return 0.0; // the double at 0x7E2800
+}
+
+// gamemd 0x6F3950 TechnoClass::GetCrewCount() const
+int TechnoClass::GetCrewCount() const
+{
+	return GetTechnoType()->Crewed ? 1 : 0; // slot 33
+}
+
+// gamemd 0x708D70 TechnoClass::GetRealFacing(DirStruct *) const
+DirStruct * TechnoClass::GetRealFacing(DirStruct * buffer) const
+{
+	DirStruct facing;
+	*buffer = *TurretFacing(&facing); // slot 170
+	return buffer;
+}
+
+bool TechnoClass::MoveFeedback = true;
+
+// gamemd 0x708D90 TechnoClass::QueueVoice(int)
+void TechnoClass::QueueVoice(int index)
+{
+	if (MoveFeedback && index != -1 && Owner->IsControlledByCurrentPlayer()) {
+		QueuedVoiceIndex = static_cast<unsigned>(index);
+	}
+}
+
+// gamemd 0x70DD50 TechnoClass::IsAreaFire() const
+bool TechnoClass::IsAreaFire() const
+{
+	WeaponStruct const * const weapon = GetDeployWeapon(); // slot 252
+	if (weapon != nullptr && weapon->WeaponType != nullptr) {
+		return weapon->WeaponType->AreaFire;
+	}
+	return false;
+}
+
+// gamemd 0x70DD70 TechnoClass::IsNotSprayAttack() const
+int TechnoClass::IsNotSprayAttack() const
+{
+	return GetTechnoType()->SprayAttack ? 0 : 1; // slot 33
+}
+
+// gamemd 0x70DDA0 TechnoClass::IsNotSprayAttack2() const
+int TechnoClass::IsNotSprayAttack2() const
+{
+	return GetTechnoType()->SprayAttack ? 0 : 1; // slot 33
+}
+
+// gamemd 0x70E120 TechnoClass::GetDeployWeapon() const
+WeaponStruct * TechnoClass::GetDeployWeapon() const
+{
+	// Slot 254 is not const here; it changes nothing.
+	return const_cast<TechnoClass *>(this)->GetWeapon(IsNotSprayAttack()); // slots 249, 254
+}
+
+// gamemd 0x70D190 TechnoClass::GetFlashingIntensity(int) const
+int TechnoClass::GetFlashingIntensity(int currentIntensity) const
+{
+	if ((Flashing.DurationRemaining & 2) == 2) {
+		return currentIntensity <= 1500 ? 2000 : 500;
+	}
+	return currentIntensity;
+}
+
+// gamemd 0x7099E0 TechnoClass::IsItTimeForIdleActionYet() const
+bool TechnoClass::IsItTimeForIdleActionYet() const
+{
+	// The timer's time left, written out as in the executable.
+	int left = IdleActionTimer.TimeLeft;
+	if (IdleActionTimer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - IdleActionTimer.StartTime;
+		if (elapsed < left) {
+			left -= elapsed;
+		} else {
+			left = 0;
+		}
+	}
+	return left == 0;
+}
+
+// gamemd 0x70F000 TechnoClass::RespondMegaEventMission(EventClass *)
+Mission TechnoClass::RespondMegaEventMission(EventClass * respondTo)
+{
+	// movsx: the event keeps the mission in one byte, read signed.
+	return static_cast<Mission>(static_cast<signed char>(respondTo->MegaMission.Mission));
+}
+
+// gamemd 0x70F050 TechnoClass::GetAttackMoveCoords(CoordStruct *) const
+CoordStruct * TechnoClass::GetAttackMoveCoords(CoordStruct * result) const
+{
+	result->X = -1;
+	result->Y = -1;
+	result->Z = -1;
+	return result;
+}
+
+// gamemd 0x70F070 TechnoClass::CanUseWaypoint() const
+bool TechnoClass::CanUseWaypoint() const
+{
+	return GetTechnoType()->CanUseWaypoint(); // slot 33, then the type's slot 40
+}
+
+// gamemd 0x70F090 TechnoClass::CanAttackOnTheMove() const
+bool TechnoClass::CanAttackOnTheMove() const
+{
+	return GetTechnoType()->CanAttackMove(); // slot 33, then the type's slot 41
+}
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "radar/radarclass.h"
+
+// gamemd 0x70CCF0 TechnoClass::RadarTrackingFlash()
+// (Ghidra's FUN_0070CCF0; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::RadarTrackingFlash()
+{
+	RadarClass::Instance.RefreshCrd(&RadarPosition);
+}
+
+// gamemd 0x7091D0 TechnoClass::CanPassiveAcquireTargets() const
+bool TechnoClass::CanPassiveAcquireTargets() const
+{
+	if (IsWarpingSomethingOut()) { // slot 119
+		return false;
+	}
+	if (SlaveOwner != nullptr) {
+		return false;
+	}
+	if (!GetTechnoType()->CanPassiveAquire) {
+		return false;
+	}
+	if (WhatAmI() == AbstractType::Building
+	    && static_cast<BuildingClass const *>(this)->Type->CanBeOccupied
+	    && GetOccupantCount() == 0) { // slot 258
+		return false;
+	}
+	bool const controlBusy = CaptureManager != nullptr && CaptureManager->CannotControlAnyMore();
+	// The engineer question is asked before the mind-control answer is
+	// used.
+	if (IsEngineer() && Owner->IsControlledByHuman()) { // slot 204
+		return false;
+	}
+	return !controlBusy && IsArmed(); // slot 171
 }

@@ -12,6 +12,14 @@ class OverlayTypeClass;
 class TiberiumClass : public AbstractTypeClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x7236E0 TiberiumClass::Size() const
+	int Size() const override { return 0x128; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x7236F0 TiberiumClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Tiberium; }
 

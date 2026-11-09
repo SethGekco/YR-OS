@@ -16,5 +16,6 @@ namespace Game {
 
 bool IsActive = false;
 unsigned long long (*AudioGetTimeCallback)() = nullptr;
+int RequiredCD = -1;
 
 } // namespace Game

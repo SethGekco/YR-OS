@@ -1,9 +1,19 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "graphics/matrix3d.h"
 #include "runtime/structures.h"
 
 class ObjectClass;
+
+// The key a drawn voxel frame is cached under (YRpp Drawing.h, where it is
+// a union of bit-field views over one int); -1 says "do not cache". Only
+// the whole value is declared (MERGE: it belongs with the voxel drawing
+// code once that is converted).
+union VoxelIndexKey
+{
+	int Value;
+};
 
 // The base of every movement driver (YRpp LocomotionClass.h). In the
 // executable the object starts with two COM vtables, IPersistStream at
@@ -14,8 +24,7 @@ class ObjectClass;
 // methods (QueryInterface, GetClassID, IsDirty, Load, Save, GetSizeMax) are
 // not declared (MERGE: LocomotionClass persistence). The fields keep their
 // offsets. Converted from gamemd 0x55A6C0-0x55AD10; the methods not listed
-// (Draw_Matrix, Shadow_Matrix, ...) are later conversions (they need
-// TechnoClass::PrimaryFacing) or belong to the derived locomotors.
+// belong to the derived locomotors.
 class LocomotionClass
 {
 public:
@@ -41,6 +50,20 @@ public:
 	virtual CoordStruct Head_To_Coord();              // slot 6:  the owner's Location
 	virtual int Can_Enter_Cell(CellStruct cell);      // slot 7:  0 (YRpp Move::OK)
 	virtual bool Is_To_Have_Shadow();                 // slot 8:  true
+
+	// Slot 9: the transform the owner's voxel body is drawn with: turned
+	// about Z to its PrimaryFacing, taken as one of 32 directions (the
+	// nearest), a sixteenth of a half turn each, none for direction 8
+	// (east). A key that is given and is not -1 is shifted up five bits
+	// and gets the direction in them.
+	virtual Matrix3D Draw_Matrix(VoxelIndexKey * key);
+
+	// Slot 10: the same for the shadow, starting from the slope matrix of
+	// the cell under the owner (VoxelRampMatrix by its SlopeIndex). The key
+	// is shifted up six bits for the slope first, then five for the
+	// direction.
+	virtual Matrix3D Shadow_Matrix(VoxelIndexKey * key);
+
 	virtual Point2D Draw_Point();                     // slot 11: (0, 0)
 	virtual int Visual_Character(bool raw);           // slot 13: 0 (YRpp VisualType::Normal)
 	virtual int Z_Adjust();                           // slot 14: 0

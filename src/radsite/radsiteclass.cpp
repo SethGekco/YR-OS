@@ -1,5 +1,7 @@
 #include "radsite/radsiteclass.h"
 
+#include "types/technotypeclass.h"
+
 #include "rules/rulesclass.h"
 
 // gamemd 0x65B4C0 RadSiteClass::SetBaseCell(CellStruct const * cell)
@@ -68,4 +70,21 @@ RadSiteClass::RadSiteClass()
 	// The original stores the four vtable pointers and appends to Array
 	// with DynamicVectorClass::AddItem inlined.
 	Array.AddItem(this);
+}
+
+// gamemd 0x65B470 RadSiteClass::GetClassID(ClassID *) const
+long RadSiteClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x4104D740, 0x11D3D507, 0xA000388C, 0x44BE33C9.
+	*id = ClassID{0x4104D740, 0xD507, 0x11D3, {0x8C, 0x38, 0x00, 0xA0, 0xC9, 0x33, 0xBE, 0x44}};
+	return 0;
+}
+
+// gamemd 0x65B3B0 RadSiteClass::ComputeCRC(CRCEngine &) const
+void RadSiteClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
 }

@@ -1,0 +1,120 @@
+#include "kamikaze/kamikaze.h"
+
+#include "aircraft/aircraftclass.h"
+#include "cell/cellclass.h"
+#include "game/globals.h"
+#include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+
+Kamikaze Kamikaze::Instance;
+
+// The static initializer of Instance, which has the constructor inlined:
+// the timer is started for 100 frames from the current frame and the list
+// is made empty (VectorClass(0, nullptr), increment 10). The timer's
+// clock word is stored from a stack word nothing wrote; it carries no
+// data and is left zero here.
+// gamemd 0x54E260 Kamikaze::Kamikaze() (?)
+Kamikaze::Kamikaze()
+{
+	UpdateTimer.StartTime = Unsorted::CurrentFrame;
+	UpdateTimer.TimeLeft = 100;
+}
+
+// gamemd 0x54E690 Kamikaze::~Kamikaze()
+Kamikaze::~Kamikaze()
+{
+	for (int i = Nodes.Count - 1; i >= 0; --i) {
+		delete Nodes.Items[i];
+	}
+	// The list is emptied and then given its old capacity back, right
+	// before its destructor frees that block again.
+	int const capacity = Nodes.Capacity;
+	Nodes.Clear();
+	Nodes.SetCapacity(capacity, nullptr);
+	// The vector's destructor, inlined in the original (and not converted
+	// in runtime/vectorclass.h, hence spelled out): the owned block is
+	// freed.
+	if (Nodes.Items != nullptr && Nodes.IsAllocated) {
+		::operator delete(Nodes.Items);
+		Nodes.Items = nullptr;
+	}
+	Nodes.IsAllocated = false;
+	Nodes.Capacity = 0;
+}
+
+// gamemd 0x54E4D0 Kamikaze::Update()
+void Kamikaze::Update()
+{
+	// The timer's time left, inlined: nothing happens until it is zero.
+	int remaining = UpdateTimer.TimeLeft;
+	if (UpdateTimer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - UpdateTimer.StartTime;
+		remaining = (elapsed < remaining) ? remaining - elapsed : 0;
+	}
+	if (remaining != 0) {
+		return;
+	}
+	// Restarted for 30 frames. (The clock word is stored from a stack word
+	// nothing wrote; it is left alone here.)
+	UpdateTimer.StartTime = Unsorted::CurrentFrame;
+	UpdateTimer.TimeLeft = 30;
+
+	for (int i = 0; i < Nodes.Count; ++i) {
+		KamikazeControl const * const node = Nodes.Items[i];
+		AircraftClass * const aircraft = node->Item;
+		aircraft->Ammo = 1;
+		CellClass * target = node->Cell;
+		if (target == nullptr) {
+			// No cell of its own: the neighbour of the aircraft's cell in
+			// the direction it faces (the facing's top three bits, rounded).
+			DirStruct const facing = aircraft->PrimaryFacing.Current();
+			unsigned const direction = (((static_cast<unsigned>(facing.Raw) >> 12) + 1) >> 1) & 7;
+			target = aircraft->GetCell()->GetNeighbourCell(static_cast<FacingType>(direction));
+		}
+		aircraft->SetTarget(target);
+		aircraft->QueueMission(Mission::Attack, false);
+	}
+}
+
+// gamemd 0x54E590 Kamikaze::Remove(AircraftClass*)
+void Kamikaze::Remove(AbstractClass * object)
+{
+	for (int i = Nodes.Count - 1; i >= 0; --i) {
+		KamikazeControl * const node = Nodes.Items[i];
+		if (object == node->Item) {
+			delete node;
+			// DynamicVectorClass::RemoveItem, inlined.
+			Nodes.RemoveItem(i);
+			return;
+		}
+		if (object == node->Cell) {
+			// The target itself: aim again at the cell under it (leptons
+			// to cells rounding toward zero, kept to 16 bits).
+			CoordStruct coords;
+			CoordStruct const * const where = object->GetCoords(&coords);
+			CellStruct position;
+			position.X = static_cast<short>((where->X + ((where->X >> 31) & 0xFF)) >> 8);
+			position.Y = static_cast<short>((where->Y + ((where->Y >> 31) & 0xFF)) >> 8);
+			CellClass * const cell = MapClass::Instance.GetCellAt(position);
+			node->Item->SetTarget(cell);
+			node->Item->QueueMission(Mission::Attack, false);
+			node->Cell = cell;
+			return;
+		}
+	}
+}
+
+// gamemd 0x54E6F0 Kamikaze::Clear()
+void Kamikaze::Clear()
+{
+	for (int i = Nodes.Count - 1; i >= 0; --i) {
+		delete Nodes.Items[i];
+	}
+	// Emptied, then the same capacity allocated afresh.
+	int const capacity = Nodes.Capacity;
+	Nodes.Clear();
+	Nodes.SetCapacity(capacity, nullptr);
+	// Due at the next frame. (The clock word as in Update.)
+	UpdateTimer.StartTime = Unsorted::CurrentFrame;
+	UpdateTimer.TimeLeft = 1;
+}

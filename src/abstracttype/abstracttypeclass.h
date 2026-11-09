@@ -25,8 +25,8 @@ public:
 	explicit AbstractTypeClass(char const * id);
 
 	// Slot 24 (+0x60): loads the art a theater changes; nothing for the
-	// base (0x410C20 is a bare `ret 4`, a vtable-only virtual with no
-	// pseudocode, docs/PLAN.md).
+	// base (a bare `ret 4`).
+	// gamemd 0x410C20 AbstractTypeClass::LoadTheaterSpecificArt(TheaterType)
 	virtual void LoadTheaterSpecificArt(int /*theater*/) {}
 
 	// Slot 25 (+0x64): reads Name= and UIName= from the type's section;

@@ -23,6 +23,19 @@ public:
 	// gamemd 0x4370B0 BuildingLightClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BuildingLight; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0xE8).
+	// gamemd 0x436900 BuildingLightClass::Size() const
+	int Size() const override { return 0xE8; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 10 (+0x28): ObjectClass's body, then the followed object and
+	// the owning building are forgotten when either is the expired pointer
+	// (whatever "removed" says).
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
 	// Slot 34 (+0x88): a spotlight has no type.
 	// gamemd 0x4369E0 BuildingLightClass::GetType() const
 	ObjectTypeClass * GetType() const override { return nullptr; }

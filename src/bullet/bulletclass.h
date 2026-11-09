@@ -14,6 +14,23 @@ public:
 	// gamemd 0x46B550 BulletClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Bullet; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x160).
+	// gamemd 0x46B540 BulletClass::Size() const
+	int Size() const override { return 0x160; }
+
+	// Slots 1 and 2 (+0x04, +0x08), IUnknown: bullets, unlike every other
+	// game object, are reference counted for real (the projectile
+	// trajectory COM interfaces hold them). Both also step the global
+	// count at 0xABCD3C that the locomotors keep
+	// (LocomotionClass::LocomotorCount: it counts live references to
+	// bullets too). Release deletes the bullet when the count reaches 0.
+	unsigned long AddRef() override;
+	unsigned long Release() override;
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 73 (+0x124): ObjectClass's Mark.
 	bool Mark(MarkType mark) override;
 

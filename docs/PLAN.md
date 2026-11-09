@@ -389,6 +389,86 @@ smaller.
   +0x2E8 fields; the `TechnoClass` constructor (the Techno flag the tests
   set by hand); the `TeamClass` constructor.
 
+## Decisions of wave 5b (2026-11-09)
+
+Three range agents: 393 functions (lower 127, middle 133, upper 133); 5,377 of
+17,603 converted, 1,532 of them test-pinned, 190 tests, 7.1% of code bytes.
+
+- Constructors: `TechnoTypeClass` 0x710AF0, `TechnoClass(HouseClass *)`
+  0x6F2B40, `RadioClass` 0x65A750, `TagClass`, `TeamClass`, `StorageClass`,
+  `VeterancyStruct`, `AirstrikeClass`, `Kamikaze` (?). A default-constructed
+  `TechnoClass`/`RadioClass` is the executable's fresh object (Techno flag
+  set, in `TechnoClass::Array`, Ammo -1, TargetingTimer 45, RadioLinks
+  capacity 1); tests no longer set the flag by hand. `StorageClass` and
+  `VeterancyStruct` are no longer aggregates.
+- `TechnoClass::Array` 0xA8EC78 and `TechnoTypeClass::Array` 0xA8EB00 are
+  references bound to the generated globals. `tools/initializers.py` keeps a
+  generated global that a source refers to as `InitialValues::<name>` even
+  when sources mention its address; a global its owner defines itself
+  (`IsometricTileTypeClass::Array` 0xA8ED28) is still left to the owner.
+- File layer: the `BufferIOFileClass` buffer code (zero-filled cache block,
+  negative counts do nothing, the hang hazard kept), `CCFileClass`
+  (re-constructs its Buffer in place), `CDFileClass` search paths,
+  `RAMFileClass`. The insert-CD prompt is a platform shim that counts
+  requests (`src/platform/cd.h`: `Platform::CD_Requests`,
+  `CD_LastRequested`); `Game::RequiredCD` 0x81C1D0.
+- `MapClass::AddContentAt`/`RemoveContentAt` call members that are not
+  converted yet through `requires`-detected helpers; 0x48DEE0 is copied
+  inline, unmarked. `MapCoordBounds` at +0x124; `MovementZone` and
+  `CellLevelPassabilityStruct` live in mapclass.h. `CellClass::GetCoords`
+  0x486840 answers the cell centre.
+- `AbstractClass::Size`/`GetClassID` are no longer pure: they answer 0 (the
+  shared stub 0x4C9150). `FootClass::Mark` is converted; `tests/fakes.h`
+  still forwards `Mark` to `TechnoClass::Mark`, tests call `FootClass::Mark`
+  qualified.
+- New minimal classes: `AircraftTrackerClass` (a map under 20 cells gets one
+  list instead of the divide by zero), `AirstrikeClass`, `RadarClass` (its
+  own `Instance` 0x87F7E8), `MPTeam` and the `MPGameModeClass` family,
+  `Kamikaze`, the blitter templates `BlitPlain<T>`/`BlitTrans<T>`.
+- A destructor and its deleting variant share one definition with two
+  markers. Blitter slot parameter counts by words: Copy 8, Copy_Tinted 9,
+  Move 7, Move_Tinted 8.
+- Quirks kept: `ObjectClass::ComputeCRC` includes the redraw and selection
+  flags only in campaign and skirmish; `GetOwners` answers 0x7FFFFFFF for a
+  DoubleOwned type outside campaign; `IsometricTileTypeClass::AllowTiberium`
+  is at +0x306 by disassembly (YRpp's layout says +0x304).
+- MERGE notes left in the sources: `SpawnManagerClass` and `SuperClass` do
+  not derive from `AbstractClass` yet; `RadarClass` against the Map object;
+  `BuildingClass` plain methods for `TechnoClass` slots 181-183, 187, 255,
+  281 and its own slot 321; MP slots 21/22/45 take a by-value
+  `DynamicVectorClass<int>`; `union VoxelIndexKey` in locomotionclass.h;
+  `LocomotionClass` names `LinkedTo` +0x08 / `Owner` +0x0C the reverse of
+  YRpp (straighten in one pass); `ClassID` belongs in
+  core/basicstructures.h; `TechnoClass::MoveFeedback` 0x822CF2.
+- Open: `VectorClass` has an assignment operator but no copy constructor
+  (needed before its destructor is converted); `Save`/`Load(IStream *)`
+  wait for an IStream model; `GroundType::Array` 0x89EA40 is declared but
+  unfilled.
+- Owed next (foundation): `AbstractClass::AnnounceExpiredPointer` 0x7258D0
+  (then the Tag/Team destructors, `TagClass::DeleteAll`,
+  `TeamTypeClass::DestroyAllInstances`); `RulesClass` fields +0xFA8, +0xFF4,
+  `RepairStep`, `RepairPercent`, `BuildSpeed`, `RefundPercent`;
+  `BuildingTypeClass` cost-bonus fields +0x16D0..+0x16E0 and `SuperWeapon`
+  +0x16F0; `HouseTypeClass::WallOwner` +0x1A7; `HouseClass` bytes
+  +0x2BF/+0x2C0; `CellClass::BaseSpacerOfHouses` +0xDC and `Passability`
+  +0x4C; `WarheadTypeClass::CellSpread`/`PercentAtMax`;
+  `LocomotionClass::In_Which_Layer` (ILocomotion slot 29); a `Stun`
+  override in `tests/fakes.h`; `NotifyInvalidHouse`/`NotifyInvalidNeuron`;
+  `operator==(Point2D)`; `ObjectTypeClass::CreateObject` (slot 35) and
+  `OverlayTypeClass` slot 27 declarations; `NodeNameType::Array` and
+  `SessionClass::Config.Bases`.
+- Owed next (conversion): `HouseClass::CanBuild` 0x4F7870 (callees
+  0x459840, 0x4779E0, 0x49FAE0, 0x4CA160) then `FindFactory`;
+  `HouseClass::TakeMoney` (0x6C9820); `BaseClass::ComputeCRC` 0x42F180 then
+  `HouseClass::ComputeCRC`; `ObjectClass` Limbo/Unlimbo/Disappear/UnInit/
+  Select/Deselect and its destructor; `BuildingClass::Mark` 0x43F180 and
+  `GetImage` 0x4513D0; `CellClass::RecalcAttributes` 0x47D2B0;
+  `TechnoClass` SelectWeapon 0x6F3330, GetFLH 0x6F3AD0, ReceiveDamage
+  0x701900, IsCloseEnough 0x6F77B0, GetFireError 0x6FC0B0, SetTarget
+  0x6FCDB0, Stun 0x6FCD40, Uncloak 0x7036C0; `ParasiteClass`;
+  `StringTable::LoadFile` 0x7346A0 (0x595710, 0x6977C0);
+  `Kamikaze::Add` 0x54E3B0.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

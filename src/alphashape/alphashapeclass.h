@@ -22,6 +22,17 @@ public:
 	// gamemd 0x420D80 AlphaShapeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AlphaShape; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x40).
+	// gamemd 0x420D90 AlphaShapeClass::Size() const
+	int Size() const override { return 0x40; }
+
+	// Slot 13 (+0x34): the base's values, then the rectangle's four.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 10 (+0x28): the attached object going away marks the shape as
 	// orphaned.
 	void PointerExpired(AbstractClass * object, bool removed) override;

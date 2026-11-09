@@ -370,3 +370,552 @@ void MapClass::RedrawSidebar(int mode)
 		++Redraws;
 	}
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "object/objectclass.h"
+#include "types/objecttypeclass.h"
+
+namespace
+{
+	// The lower range's members AddContentAt and RemoveContentAt use, each
+	// reached only when its header declares it under YRpp's name (see the
+	// MERGE note in mapclass.h); until then the step does nothing.
+
+	// CellClass::AddContent(ObjectClass *, bool) 0x47E8A0.
+	template <typename Cell>
+	void Cell_AddContent(Cell * cell, ObjectClass * object, bool alt)
+	{
+		if constexpr (requires { cell->AddContent(object, alt); }) {
+			cell->AddContent(object, alt);
+		} else {
+			(void)cell; (void)object; (void)alt;
+		}
+	}
+
+	// CellClass::RecalcAttributes(int) 0x47D2B0.
+	template <typename Cell>
+	void Cell_RecalcAttributes(Cell * cell, int level)
+	{
+		if constexpr (requires { cell->RecalcAttributes(level); }) {
+			cell->RecalcAttributes(level);
+		} else {
+			(void)cell; (void)level;
+		}
+	}
+
+	// ++CellClass::OccupyHeightsCoveringMe (+0x100).
+	template <typename Cell>
+	void Cell_CoverOnceMore(Cell * cell)
+	{
+		if constexpr (requires { cell->OccupyHeightsCoveringMe; }) {
+			++cell->OccupyHeightsCoveringMe;
+		} else {
+			(void)cell;
+		}
+	}
+
+	// --CellClass::OccupyHeightsCoveringMe unless it is zero.
+	template <typename Cell>
+	void Cell_CoverOnceLess(Cell * cell)
+	{
+		if constexpr (requires { cell->OccupyHeightsCoveringMe; }) {
+			if (cell->OccupyHeightsCoveringMe != 0) {
+				--cell->OccupyHeightsCoveringMe;
+			}
+		} else {
+			(void)cell;
+		}
+	}
+
+	// BuildingTypeClass::CanHideThings (+0x1766).
+	template <typename Type>
+	bool Type_CanHideThings(Type const * type)
+	{
+		if constexpr (requires { type->CanHideThings; }) {
+			return type->CanHideThings;
+		} else {
+			(void)type;
+			return false;
+		}
+	}
+
+	// BuildingTypeClass::OccupyHeight (+0xEF8).
+	template <typename Type>
+	int Type_OccupyHeight(Type const * type)
+	{
+		if constexpr (requires { type->OccupyHeight; }) {
+			return type->OccupyHeight;
+		} else {
+			(void)type;
+			return 0;
+		}
+	}
+
+	// BuildingTypeClass::RemoveOccupy (+0x1624) and AddOccupy (+0x1664),
+	// eight Point2D each; null while the header lacks them.
+	template <typename Type>
+	Point2D const * Type_RemoveOccupy(Type const * type)
+	{
+		if constexpr (requires { type->RemoveOccupy; }) {
+			return type->RemoveOccupy;
+		} else {
+			(void)type;
+			return nullptr;
+		}
+	}
+
+	template <typename Type>
+	Point2D const * Type_AddOccupy(Type const * type)
+	{
+		if constexpr (requires { type->AddOccupy; }) {
+			return type->AddOccupy;
+		} else {
+			(void)type;
+			return nullptr;
+		}
+	}
+
+	// 0x48DEE0, a __fastcall helper of the lower range that is not
+	// converted yet (MERGE: call it instead): copies a foundation list of
+	// at most `count` cells up to and including its (0x7FFF, 0x7FFF)
+	// terminator; a longer list is cut by writing the terminator over the
+	// last cell copied.
+	void CopyFoundation(CellStruct const * source, int count, CellStruct * destination)
+	{
+		if (source == nullptr || destination == nullptr) {
+			return;
+		}
+		for (; count > 0; --count) {
+			*destination = *source;
+			if (destination->X == 0x7FFF && destination->Y == 0x7FFF) {
+				return;
+			}
+			++destination;
+			++source;
+		}
+		destination[-1] = CellStruct{0x7FFF, 0x7FFF};
+	}
+
+	// The slot of the cell at (`column`, `row`) of the foundation in the
+	// 0x800-byte table both functions keep of the cells already counted,
+	// or -1. Negative offsets are brought into range by adding 16 once,
+	// so the table tells cells apart modulo 16 in each direction. The
+	// original indexes its stack with whatever comes out; an offset that
+	// still falls outside the table is not looked up or recorded here.
+	int SeenSlot(int & column, int & row)
+	{
+		if (column < 0) {
+			column += 0x10;
+		}
+		if (row < 0) {
+			row += 0x10;
+		}
+		int const slot = row * 0x10 + column;
+		return slot >= 0 && slot < 0x800 ? slot : -1;
+	}
+}
+
+// gamemd 0x5683C0 MapClass::AddContentAt(CellStruct*, TechnoClass*)
+void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
+{
+	if (object == nullptr) {
+		return;
+	}
+	// Read once, before the virtual calls.
+	int const capacity = CellCapacity;
+	if (!object->GetType()->AllowCellContent) {
+		return;
+	}
+	if (object->InWhichLayer() != Layer::Ground) {
+		return;
+	}
+	// The cell test made before every lookup below.
+	auto const exists = [this, capacity](CellStruct position) {
+		int const index = position.Y * 0x200 + position.X;
+		return index >= 0 && index < capacity && CellItems[index] != nullptr;
+	};
+
+	// The first 32 cells of the foundation. (The original leaves the
+	// buffer unset when the object hands back no list; here that is an
+	// empty foundation.)
+	CellStruct foundation[32];
+	foundation[0] = CellStruct{0x7FFF, 0x7FFF};
+	CopyFoundation(object->GetFoundationData(false), 32, foundation);
+
+	for (CellStruct const * offset = foundation; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		CellStruct const position{static_cast<short>(offset->X + cell->X), static_cast<short>(offset->Y + cell->Y)};
+		if (!exists(position)) {
+			continue;
+		}
+		Cell_AddContent(GetCellAt(position), object, object->OnBridge);
+		// Looked up afresh (GetCellAt inlined both times).
+		Cell_RecalcAttributes(GetCellAt(position), -1);
+	}
+
+	// A building that hides what stands behind it counts itself into the
+	// cells up the screen from its foundation.
+	if (object->WhatAmI() != AbstractType::Building) {
+		return;
+	}
+	BuildingClass const * const building = static_cast<BuildingClass const *>(object);
+	if (!Type_CanHideThings(building->Type)) {
+		return;
+	}
+	int height = Type_OccupyHeight(building->Type) - 1;
+	if (height <= 0) {
+		height = 1;
+	}
+
+	bool seen[0x800] = {};
+	for (CellStruct const * offset = foundation; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		int column = offset->X;
+		int row = offset->Y;
+		CellStruct position{static_cast<short>(offset->X + cell->X), static_cast<short>(cell->Y + offset->Y)};
+		for (int left = height; left != 0; --left) {
+			// Off the top or the left of the map: the rest of the count
+			// runs out with nothing done.
+			if (position.X < 0 || position.Y < 0) {
+				continue;
+			}
+			int const slot = SeenSlot(column, row);
+			if (slot >= 0 && !seen[slot]) {
+				// Marked whether or not the cell exists.
+				seen[slot] = true;
+				if (exists(position)) {
+					Cell_CoverOnceMore(GetCellAt(position));
+				}
+			}
+			--position.X;
+			--position.Y;
+			--column;
+			--row;
+		}
+	}
+
+	// The type's eight RemoveOccupy and AddOccupy offsets; an unset entry
+	// is (0xFFFF, 0xFFFF) as two ints. Going by what is done with them,
+	// YRpp's two names are the wrong way round: the cells at the
+	// RemoveOccupy offsets (+0x1624) are counted in here and out again by
+	// RemoveContentAt, those at the AddOccupy offsets (+0x1664) are counted
+	// out here (never below zero) and RemoveContentAt does not put them
+	// back. The type is read again for every entry.
+	for (int i = 0; i < 8; ++i) {
+		Point2D const * const counted = Type_RemoveOccupy(building->Type);
+		if (counted != nullptr && (counted[i].X != 0xFFFF || counted[i].Y != 0xFFFF)) {
+			CellStruct const position{
+				static_cast<short>(cell->X + static_cast<short>(counted[i].X)),
+				static_cast<short>(cell->Y + static_cast<short>(counted[i].Y))};
+			if (exists(position)) {
+				Cell_CoverOnceMore(GetCellAt(position));
+			}
+		}
+		Point2D const * const uncounted = Type_AddOccupy(building->Type);
+		if (uncounted != nullptr && (uncounted[i].X != 0xFFFF || uncounted[i].Y != 0xFFFF)) {
+			CellStruct const position{
+				static_cast<short>(cell->X + static_cast<short>(uncounted[i].X)),
+				static_cast<short>(cell->Y + static_cast<short>(uncounted[i].Y))};
+			if (exists(position)) {
+				Cell_CoverOnceLess(GetCellAt(position));
+			}
+		}
+	}
+}
+
+// gamemd 0x5687F0 MapClass::RemoveContentAt(CellStruct*, TechnoClass*)
+void MapClass::RemoveContentAt(CellStruct const * cell, ObjectClass * object)
+{
+	if (object == nullptr) {
+		return;
+	}
+	// Read once, before the virtual calls.
+	int const capacity = CellCapacity;
+	if (!object->GetType()->AllowCellContent) {
+		return;
+	}
+	if (object->InWhichLayer() != Layer::Ground) {
+		return;
+	}
+	auto const exists = [this, capacity](CellStruct position) {
+		int const index = position.Y * 0x200 + position.X;
+		return index >= 0 && index < capacity && CellItems[index] != nullptr;
+	};
+
+	// As in AddContentAt.
+	CellStruct foundation[32];
+	foundation[0] = CellStruct{0x7FFF, 0x7FFF};
+	CopyFoundation(object->GetFoundationData(false), 32, foundation);
+
+	for (CellStruct const * offset = foundation; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		CellStruct const position{static_cast<short>(offset->X + cell->X), static_cast<short>(offset->Y + cell->Y)};
+		if (!exists(position)) {
+			continue;
+		}
+		GetCellAt(position)->RemoveContent(object, object->OnBridge);
+		Cell_RecalcAttributes(GetCellAt(position), -1);
+	}
+
+	if (object->WhatAmI() != AbstractType::Building) {
+		return;
+	}
+	BuildingClass const * const building = static_cast<BuildingClass const *>(object);
+	if (!Type_CanHideThings(building->Type)) {
+		return;
+	}
+	int height = Type_OccupyHeight(building->Type) - 1;
+	if (height <= 0) {
+		height = 1;
+	}
+
+	// The cells AddContentAt counted the building into, each once, never
+	// below zero.
+	bool seen[0x800] = {};
+	for (CellStruct const * offset = foundation; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		int column = offset->X;
+		int row = offset->Y;
+		CellStruct position{static_cast<short>(offset->X + cell->X), static_cast<short>(cell->Y + offset->Y)};
+		for (int left = height; left != 0; --left) {
+			if (position.X < 0 || position.Y < 0) {
+				continue;
+			}
+			int const slot = SeenSlot(column, row);
+			if (slot >= 0 && !seen[slot]) {
+				seen[slot] = true;
+				if (exists(position)) {
+					Cell_CoverOnceLess(GetCellAt(position));
+				}
+			}
+			--position.X;
+			--position.Y;
+			--column;
+			--row;
+		}
+	}
+
+	// Only the RemoveOccupy offsets (+0x1624) are undone: the cells
+	// AddContentAt counted out through the AddOccupy offsets stay as they
+	// are (see there).
+	for (int i = 0; i < 8; ++i) {
+		Point2D const * const counted = Type_RemoveOccupy(building->Type);
+		if (counted != nullptr && (counted[i].X != 0xFFFF || counted[i].Y != 0xFFFF)) {
+			CellStruct const position{
+				static_cast<short>(cell->X + static_cast<short>(counted[i].X)),
+				static_cast<short>(cell->Y + static_cast<short>(counted[i].Y))};
+			if (exists(position)) {
+				Cell_CoverOnceLess(GetCellAt(position));
+			}
+		}
+	}
+}
+
+#include "display/displayclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "scenario/scenarioclass.h"
+
+// gamemd 0x56D230 MapClass::GetMovementZoneType(CellStruct const &, MovementZone, bool)
+int MapClass::GetMovementZoneType(CellStruct const & cell, MovementZone movementZone, bool isBridge) const
+{
+	CellStruct const * position = &cell;
+	if (isBridge) {
+		// The cells come from the global map (GetCellAt inlined against
+		// MapClass::Instance), the tables below from `this`.
+		CellClass const * const here = Instance.GetCellAt(cell);
+		if ((here->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+			int const index = FindZoneConnection(cell, 1, 0);
+			if (index == -1) {
+				return -1;
+			}
+			ZoneConnectionClass const & connection = ZoneConnections.Items[index];
+			position = &connection.FromMapCoords;
+			if (!connection.unknown_bool_08) {
+				CellClass const * walk = Instance.GetCellAt(cell);
+				// East along a connection whose ends differ in X, south
+				// otherwise.
+				FacingType const facing = connection.FromMapCoords.X != connection.ToMapCoords.X
+					? FacingType::East : FacingType::South;
+				while ((walk->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+					walk = walk->GetNeighbourCell(facing);
+				}
+				if ((walk->Tile_Is_Bridge() || walk->Tile_Is_WoodBridge()) && walk->Land != LandType::Rock) {
+					position = &connection.ToMapCoords;
+				}
+			}
+		}
+	}
+	int const index = GetLevelAndPassabilityIndex(*position);
+	return MovementZones[static_cast<int>(movementZone)][LevelAndPassability[index].ZoneArrayIndex];
+}
+
+// gamemd 0x49F420 MapClass::GetRandomCoordsNear(CoordStruct &, CoordStruct const &, int, bool)
+CoordStruct * MapClass::GetRandomCoordsNear(CoordStruct & result, CoordStruct const & coords, int distance,
+	bool center)
+{
+	// The direction: the low byte of a random number as the high byte of a
+	// signed 16-bit angle (256 directions; 128 and up are negative), turned
+	// to radians as (angle - 0x3FFF) * -(2 pi / 65536), the constant at
+	// 0x7E2810.
+	static constexpr double RadiansPerUnit = -0x1.9222D989F5E57p-14;  // bits 0xBF19222D989F5E57
+	int const random = ScenarioClass::Instance->Random.Random();
+	short const raw = static_cast<short>((random & 0xFF) << 8);
+	double const angle = FPU::Chop_Multiply(static_cast<double>(raw - 0x3FFF), RadiansPerUnit);
+	double const reach = static_cast<double>(distance);
+
+	// Y first, then X, as the executable does (both sines come from the
+	// table, so the order does not change the values).
+	int y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords.Y), FPU::Chop_Multiply(Math::sin(angle), reach)));
+	int x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), reach), static_cast<double>(coords.X)));
+	int z = coords.Z;
+
+	// Outside the 512 x 512 grid the answer is `coords`. The cell numbers
+	// are leptons / 256 rounded toward zero, compared unsigned: a position
+	// up to 255 leptons below zero counts as cell 0 and passes (kept).
+	if (static_cast<unsigned>(x / 256) >= 0x200u || static_cast<unsigned>(y / 256) >= 0x200u) {
+		x = coords.X;
+		y = coords.Y;
+		z = coords.Z;
+	}
+	if (center) {
+		x = x - (x & 0xFF) + 0x80;
+		y = y - (y & 0xFF) + 0x80;
+	}
+	result.X = x;
+	result.Y = y;
+	result.Z = z;
+	return &result;
+}
+
+// gamemd 0x4AA2B0 MapClass::NextObject(ObjectClass *)
+ObjectClass * MapClass::NextObject(ObjectClass * current) const
+{
+	// The table at 0x820030: the layers searched, in this order.
+	static constexpr Layer Layers[3] = {Layer::Ground, Layer::Air, Layer::Top};
+
+	ObjectClass * first = nullptr;
+	bool takeNext = current == nullptr;
+	for (Layer const which : Layers) {
+		LayerClass const & layer = LayerArray[static_cast<int>(which)];
+		for (int index = 0; index < layer.Count; ++index) {
+			ObjectClass * const object = layer.Items[index];
+			if (object == nullptr) {
+				continue;
+			}
+			// IsSelectable is asked of every object; then only a techno
+			// goes on to CanBeSelectedNow.
+			bool const isTechno = (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0;
+			if (object->IsSelectable() && isTechno && object->CanBeSelectedNow()) {
+				if (first == nullptr) {
+					first = object;
+				}
+				if (takeNext) {
+					return object;
+				}
+				if (current == object) {
+					takeNext = true;
+				}
+			}
+		}
+	}
+	return first;
+}
+
+namespace
+{
+// Whether the cell holds a firestorm wall section that is switched on and
+// not owned by `house` (the test FindFirstFirestorm makes on each cell).
+bool HoldsActiveFirestorm(CellClass const * cell, HouseClass const * house)
+{
+	BuildingClass const * const building = static_cast<BuildingClass const *>(cell->GetBuilding());
+	return building != nullptr && building->Type->FirestormWall && building->Owner->FirestormActive
+		&& building->Owner != house;
+}
+
+// Leptons to a cell number: divide by 256 rounding toward zero.
+short LeptonsToCell(int leptons)
+{
+	return static_cast<short>((leptons + ((leptons >> 31) & 0xFF)) >> 8);
+}
+}
+
+// gamemd 0x5880A0 MapClass::FindFirstFirestorm(CoordStruct *, CoordStruct const &, CoordStruct const &, HouseClass const *) const
+CoordStruct * MapClass::FindFirstFirestorm(CoordStruct * result, CoordStruct const & start,
+	CoordStruct const & end, HouseClass const * house) const
+{
+	// The answer for "none": the zero CoordStruct at 0xABDC10 (zeroed by
+	// the static initializer 0x5618C0).
+	CoordStruct const none{0, 0, 0};
+	if (start.X == end.X && start.Y == end.Y && start.Z == end.Z) {
+		*result = none;
+		return result;
+	}
+
+	short cellX = LeptonsToCell(start.X);
+	short cellY = LeptonsToCell(start.Y);
+	short const endCellX = LeptonsToCell(end.X);
+	short const endCellY = LeptonsToCell(end.Y);
+
+	if (cellX == endCellX || cellY == endCellY) {
+		// Along a column (same cell X) or a row (same cell Y): cell by
+		// cell from the start, stopping before the end's cell. The cells
+		// are looked up on the global map with GetCellAt's fixed bound.
+		bool const alongY = cellX == endCellX;
+		short const step = alongY ? (endCellY <= cellY ? -1 : 1) : (endCellX <= cellX ? -1 : 1);
+		for (;;) {
+			if (cellX == endCellX && cellY == endCellY) {
+				*result = none;
+				return result;
+			}
+			if (HoldsActiveFirestorm(Instance.GetCellAt(CellStruct{cellX, cellY}), house)) {
+				break;
+			}
+			if (alongY) {
+				cellY = static_cast<short>(cellY + step);
+			} else {
+				cellX = static_cast<short>(cellX + step);
+			}
+		}
+		result->X = cellX * 0x100 + 0x80;
+		result->Y = cellY * 0x100 + 0x80;
+		result->Z = 0;
+		return result;
+	}
+
+	// A slanted line: from cell boundary to cell boundary. x and y are the
+	// next boundary ahead in each axis (for a line going down in an axis,
+	// the low edge of the start's cell; going up, the high edge), tx and
+	// ty how far along the line each lies (0 at the start, 1 at the end).
+	// The remainder is C's (toward zero), as in the executable.
+	int const stepX = end.X <= start.X ? -0x100 : 0x100;
+	int const stepY = end.Y <= start.Y ? -0x100 : 0x100;
+	int x = start.X - start.X % 0x100 + (stepX < 0 ? 0 : 0x100);
+	int y = start.Y - start.Y % 0x100 + (stepY < 0 ? 0 : 0x100);
+	double const spanX = static_cast<double>(end.X - start.X);
+	double const spanY = static_cast<double>(end.Y - start.Y);
+	double tx = FPU::Chop_Divide(static_cast<double>(x - start.X), spanX);
+	double ty = FPU::Chop_Divide(static_cast<double>(y - start.Y), spanY);
+	double const perLeptonX = FPU::Chop_Divide(1.0, spanX);
+	double const perLeptonY = FPU::Chop_Divide(1.0, spanY);
+
+	while ((tx <= 1.0 || ty <= 1.0) && tx >= 0.0 && ty >= 0.0) {
+		// The cell under the pair of boundaries (x, y), not under the
+		// point of the line: the first cell tested is the one diagonally
+		// ahead of the start (kept). GetTargetCell inlined against the
+		// global map.
+		if (HoldsActiveFirestorm(Instance.GetTargetCell(Point2D{x, y}), house)) {
+			result->X = x;
+			result->Y = y;
+			result->Z = 0;
+			return result;
+		}
+		// Step the axis whose boundary comes first; Y on a tie.
+		if (tx < ty) {
+			x += stepX;
+			tx = FPU::Chop_Multiply(static_cast<double>(x - start.X), perLeptonX);
+		} else {
+			y += stepY;
+			ty = FPU::Chop_Multiply(static_cast<double>(y - start.Y), perLeptonY);
+		}
+	}
+	*result = none;
+	return result;
+}

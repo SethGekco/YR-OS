@@ -1,17 +1,35 @@
 #pragma once
 
+#include "audio/audiocontroller.h"
+#include "facing/facingclass.h"
+#include "runtime/storageclass.h"
+#include "runtime/structures.h"
 #include "runtime/timer.h"
+#include "runtime/vectorclass.h"
 #include "stage/stageclass.h"
+#include "techno/flashdata.h"
 #include "techno/passengersclass.h"
 #include "techno/radioclass.h"
 #include "techno/veterancystruct.h"
+#include "timer/transitiontimer.h"
 
 class AbstractClass;
+class AirstrikeClass;
+class AnimClass;
 class CaptureManagerClass;
+class EventClass;
+class FootClass;
 class HouseClass;
+class ObjectTypeClass;
+class ParticleSystemClass;
 class PlanningTokenClass;
+class RadBeam;
+class SlaveManagerClass;
+class SpawnManagerClass;
+class TeamClass;
 class TechnoTypeClass;
 class TemporalClass;
+class WaveClass;
 struct WeaponStruct;
 
 // The recoil of a turret or barrel when its weapon fires: compress, hold,
@@ -49,7 +67,10 @@ static_assert(sizeof(RecoilData) == 0x20);
 
 // A unit, building, aircraft or infantry: a RadioClass (0xF0 bytes) followed
 // by the combat state, 0x520 bytes in all. Names and offsets from YRpp's
-// TechnoClass.h; only the fields the converted methods touch are declared.
+// TechnoClass.h; every field is declared. The constructor leaves five of
+// them alone (AirstrikeTintStage +0x1C0, unknown_34C, the TravelPerFrame and
+// TravelFramesLeft of the two recoils, ThreatPosed +0x508 and
+// ShouldLoseTargetNow +0x50C): heap memory in the executable, zero here.
 // The vtable (0x7F4960, 309 slots) adds 148 to RadioClass's 161; the slots
 // declared are those converted or frontier code calls, in vtable order with
 // their offsets. Destroyed (+0x3B8) and ForceCreate (+0x490) hold the
@@ -59,6 +80,13 @@ static_assert(sizeof(RecoilData) == 0x20);
 class TechnoClass : public RadioClass
 {
 public:
+	// The fresh object of the executable, owned by `owner`: flagged as a
+	// techno, appended to TechnoClass::Array and to the house-expiry list.
+	// The executable has no default constructor; the null owner is for the
+	// classes built on this one whose own constructors are not converted,
+	// and for tests.
+	explicit TechnoClass(HouseClass * owner = nullptr);
+
 	// Slot 15 (+0x3C). 0x6F9DC0 is vtable-only: mov eax, [ecx+0x21C].
 	HouseClass * GetOwningHouse() const override { return Owner; }
 
@@ -195,9 +223,9 @@ public:
 	// TryNextPlanningTokenNode (0x6385C0), which is not converted.
 	virtual bool EnterIdleMode(bool initial, bool unused) = 0;
 
-	// Slot 295 (+0x49C). Pure: the body (0x70CCF0, vtable-only) calls
-	// RadarClass::RefreshCrd, not converted.
-	virtual void RadarTrackingFlash() = 0;
+	// Slot 295 (+0x49C): asks the radar to redraw the pixel this object
+	// was last drawn at (RadarPosition). BuildingClass overrides it.
+	virtual void RadarTrackingFlash();
 
 	// Slot 308 (+0x4D0). 0x70F110 answers false; FootClass overrides it.
 	virtual bool RefreshMegaMission();
@@ -205,6 +233,141 @@ public:
 	// Slot 227 (+0x38C): the type's Speed, 0 without a type. No class
 	// overrides it.
 	virtual int GetDefaultSpeed() const;
+
+	// Slot 64 (+0x100): a TechnoClass lets nothing out (0, YRpp
+	// KickOutResult::Failed); BuildingClass overrides it.
+	// gamemd 0x7099D0 TechnoClass::KickOutUnit(TechnoClass *, CellStruct)
+	int KickOutUnit(TechnoClass * techno, CellStruct cell) override { (void)techno; (void)cell; return 0; }
+
+	// Slot 125 (+0x1F4): keeps the target in LastTarget, lets MissionClass
+	// suspend the running mission and takes `target` as the target.
+	void Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination) override;
+
+	// Slot 126 (+0x1F8): when MissionClass brings the suspended mission
+	// back, LastTarget is the target again.
+	bool Mission_Revert() override;
+
+	// Slot 162 (+0x288): the Cloakable flag.
+	// gamemd 0x70C5A0 TechnoClass::IsCloakable() const
+	virtual bool IsCloakable() const { return Cloakable; }
+
+	// Slot 163 (+0x28C): may be told to scatter: not while sleeping, sticky
+	// or unloading, and never a train.
+	virtual bool CanScatter() const;
+
+	// Slot 166 (+0x298): the type has a main voxel and that voxel loaded
+	// (the first byte of the VoxLib is clear).
+	virtual bool IsVoxel() const;
+
+	// Slot 170 (+0x2A8), YRpp's name: where the body points. 0x4E0150 is
+	// vtable-only: PrimaryFacing's current direction. UnitClass and
+	// BuildingClass answer the turret's.
+	virtual DirStruct * TurretFacing(DirStruct * buffer) const;
+
+	// Slot 173 (+0x2B4): the stored tiberium as a fraction of the type's
+	// Storage; 0.0 for a type that stores none.
+	virtual double GetStoragePercentage() const;
+
+	// Slot 180 (+0x2D0): 1 for a Crewed type, else 0.
+	virtual int GetCrewCount() const;
+
+	// Slot 184 (+0x2E0): nothing for a TechnoClass.
+	// gamemd 0x70D980 TechnoClass::GotHijacked()
+	virtual void GotHijacked() {}
+
+	// Slot 194 (+0x308): the direction the turret points (slot 170).
+	virtual DirStruct * GetRealFacing(DirStruct * buffer) const;
+
+	// Slot 212 (+0x350): false for a TechnoClass; BuildingClass answers
+	// for its power.
+	// gamemd 0x701190 TechnoClass::IsPowerOnline() const
+	virtual bool IsPowerOnline() const { return false; }
+
+	// Slot 213 (+0x354): remembers voice `index` as the one to play next,
+	// when move feedback is on, the index is one and the owner is the
+	// house at this computer.
+	virtual void QueueVoice(int index);
+
+	// Slot 223 (+0x37C): the EMP lock is still counting down.
+	// gamemd 0x70EFD0 TechnoClass::IsUnderEMP() const
+	virtual bool IsUnderEMP() const { return static_cast<int>(EMPLockRemaining) > 0; }
+
+	// Slot 228 (+0x390): one round less, never below zero (an Ammo of -1,
+	// unlimited, stays).
+	// gamemd 0x70D670 TechnoClass::DecreaseAmmo()
+	virtual void DecreaseAmmo() { if (Ammo > 0) { --Ammo; } }
+
+	// Slot 248 (+0x3E0): the deploy weapon (slot 252) has a type with
+	// AreaFire.
+	virtual bool IsAreaFire() const;
+
+	// Slots 249 and 251 (+0x3E4, +0x3EC), YRpp's names: 1 unless the type
+	// has SprayAttack. Two functions with the same body.
+	virtual int IsNotSprayAttack() const;
+	virtual int IsNotSprayAttack2() const;
+
+	// Slot 250 (+0x3E8): weapon slot 1.
+	// gamemd 0x70DD90 TechnoClass::GetSecondaryWeaponIndex() const
+	virtual int GetSecondaryWeaponIndex() const { return 1; }
+
+	// Slot 252 (+0x3F0): the weapon a deployed object fires: weapon slot
+	// IsNotSprayAttack() (the secondary, or the primary of a SprayAttack
+	// type).
+	virtual WeaponStruct * GetDeployWeapon() const;
+
+	// Slot 274 (+0x448), YRpp's name: nothing for a TechnoClass (two
+	// words are taken).
+	// gamemd 0x6F60C0 TechnoClass::vt_entry_448(DWORD, DWORD)
+	virtual void vt_entry_448(int unknown1, int unknown2) { (void)unknown1; (void)unknown2; }
+
+	// Slot 281 (+0x464): the brightness to draw with: while the flash
+	// count has bit 1 set, 2000 for a brightness up to 1500 and 500 above
+	// it; otherwise the brightness given.
+	virtual int GetFlashingIntensity(int currentIntensity) const;
+
+	// Slot 285 (+0x474): IdleActionTimer has run out (or was never set).
+	virtual bool IsItTimeForIdleActionYet() const;
+
+	// Slot 287 (+0x47C), YRpp's name: nothing for a TechnoClass; FootClass
+	// keeps the value.
+	// gamemd 0x709A20 TechnoClass::vt_entry_47C(DWORD)
+	virtual void vt_entry_47C(AbstractClass * value) { (void)value; }
+
+	// Slot 297 (+0x4A4): the mission a mega mission event asks for (the
+	// signed byte at +0x0C of the event).
+	virtual Mission RespondMegaEventMission(EventClass * respondTo);
+
+	// Slots 298 to 302 and 305 to 307 (+0x4A8 .. +0x4CC): a TechnoClass
+	// has no mega mission: nothing to clear, none held, no attack-move
+	// target, Mission::None, coordinates of (-1, -1, -1), nothing to go on
+	// with. FootClass overrides them (its GetAttackMoveCoords is const,
+	// which YRpp's is not).
+	// gamemd 0x70F010 TechnoClass::ClearMegaMissionData()
+	virtual void ClearMegaMissionData() {}
+	// gamemd 0x70F020 TechnoClass::HaveMegaMission() const
+	virtual bool HaveMegaMission() const { return false; }
+	// gamemd 0x70F030 TechnoClass::HaveAttackMoveTarget() const
+	virtual bool HaveAttackMoveTarget() const { return false; }
+	// gamemd 0x70F040 TechnoClass::GetMegaMission() const
+	virtual Mission GetMegaMission() const { return Mission::None; }
+	virtual CoordStruct * GetAttackMoveCoords(CoordStruct * result) const;
+	// gamemd 0x70F0E0 TechnoClass::MegaMissionIsAttackMove() const
+	virtual bool MegaMissionIsAttackMove() const { return false; }
+	// gamemd 0x70F0F0 TechnoClass::ContinueMegaMission()
+	virtual bool ContinueMegaMission() { return false; }
+	// gamemd 0x70F100 TechnoClass::UpdateAttackMove()
+	virtual void UpdateAttackMove() {}
+
+	// Slots 303 and 304 (+0x4AC, +0x4B0): the type's CanUseWaypoint and
+	// CanAttackMove (TechnoTypeClass slots 40 and 41); the type is not
+	// checked for null.
+	virtual bool CanUseWaypoint() const;
+	virtual bool CanAttackOnTheMove() const;
+
+	// YRpp's Unsorted::MoveFeedback (the [Options] MoveFeedback switch;
+	// the executable's data starts it at 1). MERGE: lives here until the
+	// options globals have a home.
+	static bool MoveFeedback; // 0x822CF2
 
 	void SetArchiveTarget(AbstractClass * target);
 
@@ -280,6 +443,13 @@ public:
 	// UnitClass::IsDeactivated; it reads only this field).
 	bool IsDeactivated() const;
 
+	// Whether the object may pick targets on its own: not while its
+	// temporal weapon holds something, not a slave, only with the type's
+	// CanPassiveAquire, not an empty garrisonable building, not an
+	// engineer of a human-controlled house, not a mind controller with no
+	// free slot, and only when armed.
+	bool CanPassiveAcquireTargets() const;
+
 	// Forgets `techno` in the two sidebar tab object slots; null forgets
 	// both. A member function called on a null `this` in the executable,
 	// so a static here.
@@ -289,54 +459,198 @@ public:
 	// 0xB0FE60; named by behavior after YRpp's ClearSidebarTabObject.
 	static TechnoClass * SidebarTabObjects[2];
 
-	// Items and Count of the DynamicVectorClass<TechnoClass*>
-	// TechnoClass::Array at 0x8B3DC0 (MERGE when the vector exists).
+	// Every techno alive, in construction order (YRpp TechnoClass::Array,
+	// 0xA8EC78): the generated TechnoClass_Array of game/initialvalues.h.
+	static DynamicVectorClass<TechnoClass *> & Array;
+
+	// (?) The list at 0xB0F6C8 (YRpp: PointerExpiredNotification::
+	// NotifyInvalidHouse) every techno joins: the objects told when a
+	// house goes away. Declared here because the shared header
+	// object/pointerexpirednotification.h does not carry it yet (MERGE).
+	static DynamicVectorClass<AbstractClass *> NotifyInvalidHouse;
+
+	// Items and Count of the vector at 0x8B3DC0. That vector is YRpp's
+	// FootClass::Array (every unit, infantry and aircraft), not
+	// TechnoClass::Array (0xA8EC78, above); the names here are from an
+	// earlier wave (MERGE into FootClass when the vector exists there).
 	static TechnoClass ** ArrayItems;  // 0x8B3DC4
 	static int ArrayCount;             // 0x8B3DD0
 
-	PassengersClass Passengers;              // +0x114
-	TechnoClass * Transporter = nullptr;     // +0x11C  the transport carrying this object
-	int CurrentWeaponNumber = 0;             // +0x138
-	int CurrentGattlingStage = 0;            // +0x140
-	int GattlingValue = 0;                   // +0x144
-	VeterancyStruct Veterancy{};             // +0x150
-	CDTimerClass TargetingTimer;             // +0x180
-	CDTimerClass IronCurtainTimer;           // +0x18C
-	CDTimerClass IronTintTimer;              // +0x198
-	int IronTintStage = 0;                   // +0x1A4
-	CDTimerClass AirstrikeTintTimer;         // +0x1B4
-	int AirstrikeTintStage = 0;              // +0x1C0
-	int ForceShielded = 0;                   // +0x1C4  0 or 1 (an int in the executable): under a force shield, not the iron curtain
-	bool Deactivated = false;                // +0x1C8
-	TechnoClass * DrainingMe = nullptr;      // +0x1D0
-	bool Disguised = false;                  // +0x1D8
-	int DisguiseCreationFrame = 0;           // +0x1DC
-	CDTimerClass ReloadTimer;                // +0x1FC
-	Point2D RadarPosition{};                 // +0x208
-	AbstractClass * ArchiveTarget = nullptr; // +0x218
-	HouseClass * Owner = nullptr;            // +0x21C
-	int CloakState = 0;                      // +0x220  YRpp CloakState: 0 uncloaked, 1 cloaking, 2 cloaked, 3 uncloaking
-	StageClass CloakProgress;                // +0x224
-	bool BeingWarpedOut = false;             // +0x270  being warped out by a chrono legionnaire
-	bool WarpingOut = false;                 // +0x271  phasing in after a chrono jump
-	TemporalClass * TemporalImUsing = nullptr;     // +0x274  this object's temporal weapon at work
-	TemporalClass * TemporalTargetingMe = nullptr; // +0x278  the temporal weapon warping this object
-	bool Uncrushable = false;                // +0x2A4  DeployedCrushable logic sets it
-	AbstractClass * Target = nullptr;        // +0x2B4
-	AbstractClass * LastTarget = nullptr;    // +0x2B8
-	CaptureManagerClass * CaptureManager = nullptr; // +0x2BC
-	TechnoClass * MindControlledBy = nullptr;       // +0x2C0
-	bool MindControlledByAUnit = false;             // +0x2C4
-	HouseClass * MindControlledByHouse = nullptr;   // +0x2CC
-	HouseClass * OriginallyOwnedByHouse = nullptr;  // +0x2E0
-	TechnoClass * BunkerLinkedItem = nullptr;       // +0x2E4  the bunker this unit is in, or the unit in this bunker
-	int Ammo = 0;                                   // +0x2FC
-	bool IsTether = false;                          // +0x418  tethered to a radio link (docking, loading)
-	bool IsAlternativeTether = false;               // +0x419
-	bool IsCrashing = false;                        // +0x425
-	bool WasCrashingAlready = false;                // +0x426
-	bool IsBeingManipulated = false;                // +0x427  by a locomotor (magnetron)
-	TechnoClass * BeingManipulatedBy = nullptr;     // +0x428
-	HouseClass * ChronoWarpedByHouse = nullptr;     // +0x42C
-	PlanningTokenClass * PlanningToken = nullptr;   // +0x514
+	FlashData Flashing;                                    // +0xF0
+	StageClass Animation;                                  // +0xF8
+	PassengersClass Passengers;                            // +0x114
+	TechnoClass * Transporter = nullptr;                   // +0x11C  the transport carrying this object
+	int LastFireBulletFrame = 0;                           // +0x120
+	int CurrentTurretNumber = 0;                           // +0x124
+	int unknown_int_128 = 0;                               // +0x128
+	AnimClass * BehindAnim = nullptr;                      // +0x12C
+	AnimClass * DeployAnim = nullptr;                      // +0x130
+	bool InAir = false;                                    // +0x134
+	int CurrentWeaponNumber = 0;                           // +0x138
+	int CurrentRanking = 0;                                // +0x13C  YRpp Rank
+	int CurrentGattlingStage = 0;                          // +0x140
+	int GattlingValue = 0;                                 // +0x144
+	int TurretAnimFrame = 0;                               // +0x148
+	HouseClass * InitialOwner = nullptr;                   // +0x14C
+	VeterancyStruct Veterancy{};                           // +0x150
+	double ArmorMultiplier = 0.0;                          // +0x158
+	double FirepowerMultiplier = 0.0;                      // +0x160
+	CDTimerClass IdleActionTimer;                          // +0x168
+	CDTimerClass RadarFlashTimer;                          // +0x174
+	CDTimerClass TargetingTimer;                           // +0x180
+	CDTimerClass IronCurtainTimer;                         // +0x18C
+	CDTimerClass IronTintTimer;                            // +0x198
+	int IronTintStage = 0;                                 // +0x1A4
+	CDTimerClass AirstrikeTimer;                           // +0x1A8
+	CDTimerClass AirstrikeTintTimer;                       // +0x1B4
+	int AirstrikeTintStage = 0;                            // +0x1C0
+	int ForceShielded = 0;                                 // +0x1C4  0 or 1 (an int in the executable): under a force shield, not the iron curtain
+	bool Deactivated = false;                              // +0x1C8
+	TechnoClass * DrainTarget = nullptr;                   // +0x1CC
+	TechnoClass * DrainingMe = nullptr;                    // +0x1D0
+	AnimClass * DrainAnim = nullptr;                       // +0x1D4
+	bool Disguised = false;                                // +0x1D8
+	int DisguiseCreationFrame = 0;                         // +0x1DC
+	CDTimerClass InfantryBlinkTimer;                       // +0x1E0
+	CDTimerClass DisguiseBlinkTimer;                       // +0x1EC
+	bool UnlimboingInfantry = false;                       // +0x1F8
+	CDTimerClass ReloadTimer;                              // +0x1FC
+	Point2D RadarPosition{};                               // +0x208
+	unsigned DisplayProductionTo = 0;                      // +0x210  YRpp IndexBitfield<HouseClass *>: one bit per house
+	int Group = 0;                                         // +0x214
+	AbstractClass * ArchiveTarget = nullptr;               // +0x218
+	HouseClass * Owner = nullptr;                          // +0x21C
+	int CloakState = 0;                                    // +0x220  YRpp CloakState: 0 uncloaked, 1 cloaking, 2 cloaked, 3 uncloaking
+	StageClass CloakProgress;                              // +0x224
+	CDTimerClass CloakDelayTimer;                          // +0x240
+	float WarpFactor = 0.0f;                               // +0x24C
+	bool unknown_bool_250 = false;                         // +0x250
+	CoordStruct LastSightCoords{};                         // +0x254
+	int LastSightRange = 0;                                // +0x260
+	int LastSightHeight = 0;                               // +0x264
+	bool GapSuperCharged = false;                          // +0x268
+	bool GeneratingGap = false;                            // +0x269
+	int GapRadius = 0;                                     // +0x26C
+	bool BeingWarpedOut = false;                           // +0x270  being warped out by a chrono legionnaire
+	bool WarpingOut = false;                               // +0x271  phasing in after a chrono jump
+	bool unknown_bool_272 = false;                         // +0x272
+	TemporalClass * TemporalImUsing = nullptr;             // +0x274  this object's temporal weapon at work
+	TemporalClass * TemporalTargetingMe = nullptr;         // +0x278  the temporal weapon warping this object
+	bool IsImmobilized = false;                            // +0x27C
+	unsigned unknown_280 = 0;                              // +0x280
+	int ChronoLockRemaining = 0;                           // +0x284
+	CoordStruct ChronoDestCoords{};                        // +0x288
+	AirstrikeClass * Airstrike = nullptr;                  // +0x294
+	bool Berzerk = false;                                  // +0x298
+	int BerzerkDurationLeft = 0;                           // +0x29C
+	unsigned SprayOffsetIndex = 0;                         // +0x2A0
+	bool Uncrushable = false;                              // +0x2A4  DeployedCrushable logic sets it
+	FootClass * DirectRockerLinkedUnit = nullptr;          // +0x2A8
+	FootClass * LocomotorTarget = nullptr;                 // +0x2AC
+	FootClass * LocomotorSource = nullptr;                 // +0x2B0
+	AbstractClass * Target = nullptr;                      // +0x2B4
+	AbstractClass * LastTarget = nullptr;                  // +0x2B8
+	CaptureManagerClass * CaptureManager = nullptr;        // +0x2BC
+	TechnoClass * MindControlledBy = nullptr;              // +0x2C0
+	bool MindControlledByAUnit = false;                    // +0x2C4
+	AnimClass * MindControlRingAnim = nullptr;             // +0x2C8
+	HouseClass * MindControlledByHouse = nullptr;          // +0x2CC
+	SpawnManagerClass * SpawnManager = nullptr;            // +0x2D0
+	TechnoClass * SpawnOwner = nullptr;                    // +0x2D4
+	SlaveManagerClass * SlaveManager = nullptr;            // +0x2D8
+	TechnoClass * SlaveOwner = nullptr;                    // +0x2DC
+	HouseClass * OriginallyOwnedByHouse = nullptr;         // +0x2E0
+	TechnoClass * BunkerLinkedItem = nullptr;              // +0x2E4  the bunker this unit is in, or the unit in this bunker
+	float PitchAngle = 0.0f;                               // +0x2E8
+	CDTimerClass RearmTimer;                               // +0x2EC
+	int ChargeTurretDelay = 0;                             // +0x2F8
+	int Ammo = 0;                                          // +0x2FC
+	int Value = 0;                                         // +0x300
+	ParticleSystemClass * FireParticleSystem = nullptr;    // +0x304
+	ParticleSystemClass * SparkParticleSystem = nullptr;   // +0x308
+	ParticleSystemClass * NaturalParticleSystem = nullptr; // +0x30C
+	ParticleSystemClass * DamageParticleSystem = nullptr;  // +0x310
+	ParticleSystemClass * RailgunParticleSystem = nullptr; // +0x314
+	ParticleSystemClass * unk1ParticleSystem = nullptr;    // +0x318
+	ParticleSystemClass * unk2ParticleSystem = nullptr;    // +0x31C
+	ParticleSystemClass * FiringParticleSystem = nullptr;  // +0x320
+	WaveClass * Wave = nullptr;                            // +0x324
+	float AngleRotatedSideways = 0.0f;                     // +0x328
+	float AngleRotatedForwards = 0.0f;                     // +0x32C
+	float RockingSidewaysPerFrame = 0.0f;                  // +0x330
+	float RockingForwardsPerFrame = 0.0f;                  // +0x334
+	int HijackerInfantryType = 0;                          // +0x338
+	StorageClass Tiberium{};                               // +0x33C
+	unsigned unknown_34C = 0;                              // +0x34C
+	TransitionTimer UnloadTimer;                           // +0x350
+	FacingClass BarrelFacing;                              // +0x370
+	FacingClass PrimaryFacing;                             // +0x388
+	FacingClass SecondaryFacing;                           // +0x3A0
+	int CurrentBurstIndex = 0;                             // +0x3B8
+	CDTimerClass TargetLaserTimer;                         // +0x3BC
+	short unknown_short_3C8 = 0;                           // +0x3C8
+	unsigned short unknown_3CA = 0;                        // +0x3CA
+	bool CountedAsOwned = false;                           // +0x3CC
+	bool IsSinking = false;                                // +0x3CD
+	bool WasSinkingAlready = false;                        // +0x3CE
+	bool unknown_bool_3CF = false;                         // +0x3CF
+	bool IsUseless = false;                                // +0x3D0
+	bool HasBeenAttacked = false;                          // +0x3D1
+	bool Cloakable = false;                                // +0x3D2
+	bool IsPrimaryFactory = false;                         // +0x3D3
+	bool Spawned = false;                                  // +0x3D4
+	bool IsInPlayfield = false;                            // +0x3D5
+	RecoilData TurretRecoil{};                             // +0x3D8
+	RecoilData BarrelRecoil{};                             // +0x3F8
+	bool IsTether = false;                                 // +0x418  tethered to a radio link (docking, loading)
+	bool IsAlternativeTether = false;                      // +0x419
+	bool IsOwnedByCurrentPlayer = false;                   // +0x41A
+	bool DiscoveredByCurrentPlayer = false;                // +0x41B
+	bool DiscoveredByComputer = false;                     // +0x41C
+	bool unknown_bool_41D = false;                         // +0x41D
+	bool unknown_bool_41E = false;                         // +0x41E
+	bool unknown_bool_41F = false;                         // +0x41F
+	signed char SightIncrease = 0;                         // +0x420
+	bool RecruitableA = false;                             // +0x421
+	bool RecruitableB = false;                             // +0x422
+	bool IsRadarTracked = false;                           // +0x423
+	bool IsOnCarryall = false;                             // +0x424
+	bool IsCrashing = false;                               // +0x425
+	bool WasCrashingAlready = false;                       // +0x426
+	bool IsBeingManipulated = false;                       // +0x427  by a locomotor (magnetron)
+	TechnoClass * BeingManipulatedBy = nullptr;            // +0x428
+	HouseClass * ChronoWarpedByHouse = nullptr;            // +0x42C
+	bool unknown_bool_430 = false;                         // +0x430
+	bool IsMouseHovering = false;                          // +0x431
+	bool ShouldBeReselectOnUnlimbo = false;                // +0x432
+	TeamClass * OldTeam = nullptr;                         // +0x434
+	bool CountedAsOwnedSpecial = false;                    // +0x438
+	bool Absorbed = false;                                 // +0x439
+	bool unknown_bool_43A = false;                         // +0x43A
+	unsigned unknown_43C = 0;                              // +0x43C
+	DynamicVectorClass<int> CurrentTargetThreatValues;     // +0x440
+	DynamicVectorClass<AbstractClass *> CurrentTargets;    // +0x458
+	DynamicVectorClass<AbstractClass *> AttackedTargets;   // +0x470
+	AudioController TurretRotateSoundController;           // +0x488
+	int IsTurretRotateSoundPlaying = 0;                    // +0x49C  a BOOL (int) in the executable
+	int TurretIsRotating = 0;                              // +0x4A0  a BOOL (int) in the executable
+	AudioController GattlingSoundController;               // +0x4A4
+	bool IsGattlingSoundPlaying = false;                   // +0x4B8
+	unsigned unknown_4BC = 0;                              // +0x4BC
+	AudioController UnusedGattlingSoundController;         // +0x4C0
+	bool IsUnusedGattlingSoundPlaying = false;             // +0x4D4
+	unsigned unknown_4D8 = 0;                              // +0x4D8
+	AudioController QueuedVoiceSoundController;            // +0x4DC
+	unsigned QueuedVoiceIndex = 0;                         // +0x4F0
+	unsigned unknown_4F4 = 0;                              // +0x4F4
+	bool unknown_bool_4F8 = false;                         // +0x4F8
+	unsigned unknown_4FC = 0;                              // +0x4FC
+	TechnoClass * QueueUpToEnter = nullptr;                // +0x500
+	unsigned EMPLockRemaining = 0;                         // +0x504
+	unsigned ThreatPosed = 0;                              // +0x508
+	unsigned ShouldLoseTargetNow = 0;                      // +0x50C
+	RadBeam * FiringRadBeam = nullptr;                     // +0x510
+	PlanningTokenClass * PlanningToken = nullptr;          // +0x514
+	ObjectTypeClass * Disguise = nullptr;                  // +0x518
+	HouseClass * DisguisedAsHouse = nullptr;               // +0x51C
 };

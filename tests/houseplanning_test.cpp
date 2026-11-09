@@ -145,7 +145,10 @@ int main()
 	house.SetBaseCenter(CellStruct{3, 4});
 	coords = CoordStruct{1, 2, 3};
 	house.GetBaseCenterCoords(&coords);
-	Check("GetBaseCenterCoords asks the cell (CellClass::GetCoords not converted: zero)", coords == CoordStruct{0, 0, 0});
+	// No cell is allocated there: InvalidCell answers, with the asked
+	// coordinates written into it by GetCellAt and level 0. By hand:
+	// 3 * 256 + 128 = 896, 4 * 256 + 128 = 1152, ground height 0.
+	Check("GetBaseCenterCoords asks the cell (here InvalidCell at 3, 4)", coords == CoordStruct{896, 1152, 0});
 
 	// Preferred cells.
 	house.SetPreferredTargetCell(CellStruct{5, 6});

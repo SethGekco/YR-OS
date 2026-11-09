@@ -1,10 +1,43 @@
 #include "trigger/tagclass.h"
 
+#include "types/technotypeclass.h"
+
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
 
-TagClass ** TagClass::ArrayItems = nullptr;
-int TagClass::ArrayCount = 0;
+#include "object/pointerexpirednotification.h"
+#include "trigger/tagtypeclass.h"
+
+DynamicVectorClass<TagClass *> TagClass::Array;
+TagClass **& TagClass::ArrayItems = TagClass::Array.Items;
+int & TagClass::ArrayCount = TagClass::Array.Count;
+
+// gamemd 0x6E4DE0 TagClass::TagClass(TagTypeClass*)
+TagClass::TagClass(TagTypeClass * type)
+	: AbstractClass()
+	, Type(type)
+{
+	FirstTrigger = nullptr;
+	InstanceCount = 0;
+	// The zero cell at 0xB0E700 (its initializer is 0x6E4CF0).
+	DefaultCoords = CellStruct{0, 0};
+	Destroyed = false;
+	IsExecuting = false;
+	// The three appends are DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidTrigger.Array.AddItem(this);
+	if (type != nullptr) {
+		for (TriggerTypeClass * triggerType = type->FirstTrigger; triggerType != nullptr;
+			triggerType = triggerType->NextTrigger) {
+			// operator new(0x48); a failed allocation is written through in
+			// the original.
+			TriggerClass * const trigger = new TriggerClass(triggerType);
+			trigger->NextTrigger = FirstTrigger;
+			FirstTrigger = trigger;
+		}
+	}
+}
 
 // gamemd 0x6E5380 TagClass::ContainsTrigger(TriggerClass const * trigger) const
 bool TagClass::ContainsTrigger(TriggerClass const * trigger) const
@@ -138,4 +171,15 @@ void TagClass::NotifyLocalChanged(int variable)
 	for (int i = 0; i < ArrayCount; ++i) {
 		ArrayItems[i]->LocalChanged(variable);
 	}
+}
+
+// gamemd 0x6E56A0 TagClass::GetClassID(ClassID *) const
+long TagClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x54F6E432, 0x11D209ED, 0x6000A5AC, 0xB55B0508.
+	*id = ClassID{0x54F6E432, 0x09ED, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
 }

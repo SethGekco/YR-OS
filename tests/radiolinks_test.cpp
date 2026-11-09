@@ -44,7 +44,9 @@ int main()
 
 	// SetLinkCount.
 	FakeRadio radio;
-	Check("no links", radio.RadioLinks.Capacity == 0 && !radio.HasAnyLink());
+	// A fresh RadioClass has one empty slot of its own (the constructor,
+	// pinned in technoctor_test.cpp).
+	Check("no links", radio.RadioLinks.Capacity == 1 && !radio.HasAnyLink());
 	radio.SetLinkCount(3);
 	Check("three empty slots", radio.RadioLinks.Capacity == 3 && radio.RadioLinks.Items[0] == nullptr
 		&& radio.RadioLinks.Items[1] == nullptr && radio.RadioLinks.Items[2] == nullptr && !radio.HasAnyLink());

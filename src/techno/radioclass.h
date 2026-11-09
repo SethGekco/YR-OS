@@ -10,11 +10,14 @@ class TechnoClass;
 // (0xD4) followed by the last commands and the link vector. Names from
 // YRpp's RadioClass.h. The vtable (0x7F0508, 161 slots) adds four to
 // MissionClass's 157: SendToFirstLink, SendCommand, SendCommandWithData and
-// SendToEachLink, all converted. The constructor (0x65A750) waits for
-// MissionClass's (0x5B2DA0).
+// SendToEachLink, all converted.
 class RadioClass : public MissionClass
 {
 public:
+	// The fresh object of the executable: one empty link slot (its own
+	// block) and no commands heard.
+	RadioClass();
+
 	// Slot 101 (+0x194): records a new command in LastCommands (the three
 	// most recent, newest first); NotifyUnlink from a linked object drops
 	// the link (ObjectClass's body hears it first) and is accepted;

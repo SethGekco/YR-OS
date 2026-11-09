@@ -5,6 +5,7 @@
 #include "runtime/vectorclass.h"
 
 class HouseClass;
+class ObjectClass;
 
 // A link between two path-finding zones (YRpp MapClass.h,
 // ZoneConnectionClass), 0x10 bytes: the cells on either side.
@@ -24,6 +25,35 @@ inline bool operator==(ZoneConnectionClass const & left, ZoneConnectionClass con
 		&& left.unknown_bool_08 == right.unknown_bool_08 && left.Cell == right.Cell;
 }
 
+// How a unit type moves, for the path finder's zones (YRpp
+// GeneralDefinitions.h, MovementZone): the index into MapClass::
+// MovementZones.
+enum class MovementZone : int
+{
+	None = -1,
+	Normal = 0,
+	Crusher = 1,
+	Destroyer = 2,
+	AmphibiousDestroyer = 3,
+	AmphibiousCrusher = 4,
+	Amphibious = 5,
+	Subterrannean = 6,
+	Infantry = 7,
+	InfantryDestroyer = 8,
+	Fly = 9,
+	Water = 10,
+	WaterBeach = 11,
+	CrusherAll = 12,
+};
+
+// One entry of MapClass::LevelAndPassability (YRpp MapClass.h), 4 bytes.
+struct CellLevelPassabilityStruct
+{
+	char CellPassability;          // +0x00
+	char CellLevel;                // +0x01
+	unsigned short ZoneArrayIndex; // +0x02  index into each MovementZones array
+};
+
 // The map: its cells and bounds. Only the fields the converted functions
 // touch are declared (names and original offsets from YRpp MapClass.h).
 //
@@ -36,7 +66,12 @@ public:
 	// RedrawSidebar records while it is not 2. The map object begins with
 	// the GScreenClass part in the executable.
 	int RedrawBitfield = 2;                      // +0x0C
+	// The zone number of every passability zone, one array per
+	// MovementZone (YRpp declares void *[13]; the code reads 16-bit
+	// entries).
+	unsigned short * MovementZones[13] = {};     // +0x18
 	DynamicVectorClass<ZoneConnectionClass> ZoneConnections;  // +0x50
+	CellLevelPassabilityStruct * LevelAndPassability = nullptr;  // +0x68  one entry per cell, see GetLevelAndPassabilityIndex
 	int ValidMapCellCount = 0;                   // +0x6C  entries of the per-cell level/passability array
 	RectangleStruct MapRect{};                   // +0xEC
 	RectangleStruct VisibleRect{};               // +0xFC
@@ -46,6 +81,13 @@ public:
 	CellClass ** CellIterator_NextCell = nullptr; // +0x118  points into Cells.Items
 	int ZoneIterator_X = 0;                      // +0x11C
 	int ZoneIterator_Y = 0;                      // +0x120
+	// The smallest and largest cell coordinates of the map (YRpp: "the
+	// minimum and maximum cell struct values"). Right (+0x12C) and Bottom
+	// (+0x130) are the two values AircraftTrackerClass divides by 20 for
+	// its 20 x 20 grid (0x412AC0, 0x412B40 read 0x87F914 and 0x87F918);
+	// YRpp's MaxWidth and MaxHeight are other fields (+0x14C, +0x150, not
+	// declared: nothing converted reads them).
+	LTRBStruct MapCoordBounds{};                 // +0x124
 	CellClass ** CellItems = nullptr;            // +0x13C  Cells.Items (VectorClass<CellClass*> Cells at +0x138)
 	int CellCapacity = 0;                        // +0x140  Cells.Capacity
 	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
@@ -149,6 +191,68 @@ public:
 
 	// (?) Starts the zone iterator at the top of the visible area.
 	void ZoneIteratorReset();
+
+	// Puts an object into / takes it out of every cell of its foundation
+	// (ObjectClass::GetFoundationData without the bib, at most 32 entries)
+	// laid at `cell`: CellClass::AddContent / RemoveContent with the
+	// object's OnBridge flag, then CellClass::RecalcAttributes(-1), for
+	// each foundation cell that exists. Nothing happens for a null object,
+	// a type without AllowCellContent or an object outside the ground
+	// layer. A building of a CanHideThings type also counts itself in (out
+	// of) CellClass::OccupyHeightsCoveringMe of the cells its height hides:
+	// OccupyHeight - 1 cells (at least one) up the screen from each
+	// foundation cell, each cell once, and the type's RemoveOccupy /
+	// AddOccupy cells (see the functions for the asymmetry). YRpp types the
+	// object TechnoClass *; only ObjectClass members are read and
+	// TerrainClass::Mark passes a terrain object, so it is an ObjectClass
+	// here.
+	//
+	// MERGE: the lower range's members these two use are reached through
+	// `requires` checks in mapclass.cpp, so each takes effect by itself as
+	// soon as its header declares it under YRpp's name: CellClass::
+	// AddContent(ObjectClass *, bool) 0x47E8A0, CellClass::
+	// RecalcAttributes(int) 0x47D2B0, CellClass::OccupyHeightsCoveringMe
+	// (+0x100, int), BuildingTypeClass::OccupyHeight (+0xEF8, int),
+	// CanHideThings (+0x1766, bool), RemoveOccupy (+0x1624, Point2D[8]),
+	// AddOccupy (+0x1664, Point2D[8]). Until then that step is skipped.
+	void AddContentAt(CellStruct const * cell, ObjectClass * object);
+	void RemoveContentAt(CellStruct const * cell, ObjectClass * object);
+
+	// The zone number, for units moving by `movementZone`, of the zone a
+	// cell lies in: MovementZones[movementZone] at the cell's
+	// ZoneArrayIndex (the cell's entry of LevelAndPassability, its index
+	// clamped as in GetLevelAndPassabilityIndex). With `isBridge` and a
+	// bridge-head cell, the zone is that of one end of the bridge's zone
+	// connection (FindZoneConnection, tolerance 1) instead: the From end,
+	// or the To end when the connection's unknown_bool_08 is clear and the
+	// first cell past the bridge head (walking east for an east-west
+	// connection, south otherwise) is a bridge tile whose land is not
+	// rock; -1 when no connection covers the cell. The cells are looked up
+	// on the global map, the tables on `this`.
+	int GetMovementZoneType(CellStruct const & cell, MovementZone movementZone, bool isBridge) const;
+
+	// A position `distance` leptons from `coords` in a random direction
+	// (one of 256, from the scenario's random numbers), at the same
+	// height; `coords` itself when that falls outside the 512 x 512 cell
+	// grid. With `center` the result is moved to the middle of its cell.
+	static CoordStruct * GetRandomCoordsNear(CoordStruct & result, CoordStruct const & coords, int distance,
+		bool center);
+
+	// The next selectable object after `current` in the ground, air and
+	// top layers (in that order), wrapping to the first one; the first one
+	// for a null `current`; null when nothing can be selected. Only
+	// technos count: an object must answer IsSelectable and, as a techno,
+	// CanBeSelectedNow.
+	ObjectClass * NextObject(ObjectClass * current) const;
+
+	// The first active firestorm wall section not owned by `house` on the
+	// straight line from `start` to `end` (the cell of `end` itself is not
+	// looked at): the centre of its cell for a line along a row or column
+	// of cells, otherwise the point where the line enters the cell (on a
+	// cell boundary; see the function for which). Height 0. The zero
+	// position when there is none or both ends are the same.
+	CoordStruct * FindFirstFirestorm(CoordStruct * result, CoordStruct const & start, CoordStruct const & end,
+		HouseClass const * house) const;
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

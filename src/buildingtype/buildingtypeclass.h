@@ -43,6 +43,14 @@ public:
 	// gamemd 0x465D90 BuildingTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BuildingType; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x1798).
+	// gamemd 0x465DA0 BuildingTypeClass::Size() const
+	int Size() const override { return 0x1798; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x465DB0 BuildingTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
@@ -55,6 +63,23 @@ public:
 		int Start;    // +0x00  YRpp: dwUnknown; the frame the state begins at
 		int Count;    // +0x04  YRpp: FrameCount
 		int Duration; // +0x08  YRpp: FrameDuration
+	};
+
+	// One of the 21 animations a building plays (YRpp BuildingAnimStruct;
+	// BuildingAnimSlot numbers them): the animation's names, where it is
+	// drawn, and when it plays. 0x44 bytes.
+	struct BuildingAnimData
+	{
+		char Anim[0x10] = {};        // +0x00
+		char Damaged[0x10] = {};     // +0x10
+		char Garrisoned[0x10] = {};  // +0x20
+		Point2D Position{};          // +0x30
+		int ZAdjust = 0;             // +0x38
+		int YSort = 0;               // +0x3C
+		bool Powered = false;        // +0x40
+		bool PoweredLight = false;   // +0x41
+		bool PoweredEffect = false;  // +0x42
+		bool PoweredSpecial = false; // +0x43
 	};
 
 	int ArrayIndex = -1;                 // +0xDF8
@@ -75,7 +100,12 @@ public:
 	int ExtraPowerDrain = 0;             // +0xEEC
 	Foundation Shape = Foundation::_1x1; // +0xEF0  YRpp: Foundation
 	int Height = 0;                      // +0xEF4  in levels
+	int OccupyHeight = 0;                // +0xEF8  in levels: how far up the screen it hides what stands behind it
 	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
+	BuildingAnimData BuildingAnim[21] = {}; // +0xF4C  one per BuildingAnimSlot
+	int AntiAirValue = 0;                // +0x1524
+	int AntiArmorValue = 0;              // +0x1528
+	int AntiInfantryValue = 0;           // +0x152C
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
@@ -84,6 +114,8 @@ public:
 	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
 	bool CanOccupyFire = false;          // +0x157C the garrison may fire
 	int MaxNumberOccupants = 0;          // +0x1580
+	Point2D RemoveOccupy[8] = {};        // +0x1624 cells taken out of the hiding footprint (MapClass::AddContentAt)
+	Point2D AddOccupy[8] = {};           // +0x1664 cells added to it
 	bool SiloDamage = false;             // +0x16A8  shows the house's ore storage in its damage frames
 	bool UnitRepair = false;             // +0x16A9
 	bool Bunker = false;                 // +0x16AB
@@ -100,6 +132,7 @@ public:
 	int GateStages = 0;                  // +0x16F8
 	bool InvisibleInGame = false;        // +0x1701
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
+	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
 
 	// Frees the build-up shape when FreeBuildup allows it.
 	void ClearBuildUp();

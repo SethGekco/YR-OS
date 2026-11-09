@@ -10,12 +10,24 @@
 class TerrainClass : public ObjectClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x71D2F0 TerrainClass::Size() const
+	int Size() const override { return 0xE0; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// 0x71D300: mov eax, 0x24.
 	// gamemd 0x71D300 TerrainClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Terrain; }
 
-	// Slot 34 (+0x88). 0x71D150 is vtable-only: mov eax, [ecx+0xC8].
+	// Slot 34 (+0x88): the terrain type.
+	// gamemd 0x71D150 TerrainClass::GetType() const
 	ObjectTypeClass * GetType() const override { return Type; }
+
+	// Slot 10 (+0x28): ObjectClass's handling, then a dead type is forgotten.
+	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Slot 61 (+0xF4): clears the type's occupation bits (Temperate or
 	// Snow, by the scenario's theater: 1 -> 0x4, 2 -> 0x8, 4 -> 0x10) from

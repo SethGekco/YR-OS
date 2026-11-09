@@ -13,6 +13,14 @@ public:
 	// gamemd 0x46C850 BulletTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BulletType; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x2F8).
+	// gamemd 0x46C860 BulletTypeClass::Size() const
+	int Size() const override { return 0x2F8; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// The spawn delay after scaling by the firer's ROF multipliers.
 	void SetScaledSpawnDelay(int delay);
 

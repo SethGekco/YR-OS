@@ -1,5 +1,7 @@
 #include "terrain/terrainclass.h"
 
+#include "types/technotypeclass.h"
+
 #include "cell/cellclass.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
@@ -24,5 +26,25 @@ void TerrainClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 	}
 	if ((bits & 4) != 0) {
 		found->OccupationFlags &= ~0x10u;
+	}
+}
+
+// gamemd 0x71D310 TerrainClass::GetClassID(ClassID *) const
+long TerrainClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0E272DCE, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
+	*id = ClassID{0x0E272DCE, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
+}
+
+// gamemd 0x71CFD0 TerrainClass::PointerExpired(AbstractClass *, bool)
+void TerrainClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	ObjectClass::PointerExpired(object, removed);
+	if (reinterpret_cast<AbstractClass *>(Type) == object) {
+		Type = nullptr;
 	}
 }

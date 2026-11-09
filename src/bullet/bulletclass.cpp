@@ -1,7 +1,9 @@
 #include "bullet/bulletclass.h"
 
 #include "game/globals.h"
+#include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
+#include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x468430 BulletClass::LoseTarget()
 void BulletClass::LoseTarget()
@@ -55,4 +57,35 @@ void BulletClass::InitScalable()
 bool BulletClass::Mark(MarkType mark)
 {
 	return ObjectClass::Mark(mark);
+}
+
+// gamemd 0x46B560 BulletClass::GetClassID(ClassID *) const
+long BulletClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0E272DC9, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
+	*id = ClassID{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
+}
+
+// gamemd 0x46AFD0 BulletClass::AddRef()
+unsigned long BulletClass::AddRef()
+{
+	// InterlockedIncrement in the executable; the game calls it from one
+	// thread.
+	++LocomotionClass::LocomotorCount;
+	return static_cast<unsigned long>(++RefCount);
+}
+
+// gamemd 0x46AFF0 BulletClass::Release()
+unsigned long BulletClass::Release()
+{
+	--LocomotionClass::LocomotorCount;
+	int const count = --RefCount;
+	if (count == 0) {
+		delete this; // slot 8 with 1: the deleting destructor
+	}
+	return static_cast<unsigned long>(count);
 }

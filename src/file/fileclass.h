@@ -25,8 +25,9 @@ enum class FileSeekMode : unsigned
 class FileClass
 {
 public:
-	// Slot 0 (+0x00). FileClass's own destructor (0x65C610) exists only in
-	// the vtable; it has no pseudocode.
+	// Slot 0 (+0x00): restores the vtable (0x7F08BC) and, on flag 1, frees
+	// the object.
+	// gamemd 0x65C610 FileClass::~FileClass() (deleting)
 	virtual ~FileClass() = default;
 
 	virtual char const * GetFileName() const = 0;                               // +0x04

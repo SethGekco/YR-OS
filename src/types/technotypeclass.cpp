@@ -1,5 +1,386 @@
 #include "types/technotypeclass.h"
 
+#include "game/initialvalues.h"
+#include "object/pointerexpirednotification.h"
+
+#include <cstring>
+
+// 0xA8EB00: the generated global is the object.
+DynamicVectorClass<TechnoTypeClass *> & TechnoTypeClass::Array = InitialValues::TechnoTypeClass_Array;
+
+// gamemd 0x710AF0 TechnoTypeClass::TechnoTypeClass(const char*, SpeedType)
+TechnoTypeClass::TechnoTypeClass(char const * id, int speedType)
+	: ObjectTypeClass(id)
+{
+	// Every store of the original, in its order. Each TypeList member is
+	// built by the VectorClass constructor (no storage), then its Count is
+	// zeroed and its CapacityIncrement set to 10; the 0x18 bytes copied
+	// into each cameo name come from the empty string at 0x889F64 (the
+	// pseudocode's "unreachable blocks" are the null-source branch of that
+	// inlined copy).
+	WalkRate = 1;
+	IdleRate = 0;
+	VeteranAbilities = AbilitiesStruct{};
+	EliteAbilities = AbilitiesStruct{};
+	SpecialThreatValue = 0.0;
+	MyEffectivenessCoefficient = 0.0;
+	TargetEffectivenessCoefficient = 0.0;
+	TargetSpecialThreatCoefficient = 0.0;
+	TargetStrengthCoefficient = 0.0;
+	TargetDistanceCoefficient = 0.0;
+	ThreatAvoidanceCoefficient = 0.0;
+	SlowdownDistance = 500;
+	DecelerationFactor = 0.002; // 0x3F60624DD2F1A9FC
+	AccelerationFactor = 0.03; // 0x3F9EB851EB851EB8
+	CloakingSpeed = 7;
+	DebrisTypes.Count = 0;
+	DebrisTypes.CapacityIncrement = 10;
+	DebrisMaximums.Count = 0;
+	DebrisMaximums.CapacityIncrement = 10;
+	// {4A582747-9839-11D1-B709-00A024DDAFD1}, stored as the four dwords
+	// 0x4A582747, 0x11D19839, 0xA00009B7, 0xD1AFDD24: the class id YRpp's
+	// TeleportLocomotionClass.h gives for the Teleport locomotor.
+	Locomotor = ClassID{0x4A582747, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	VoxelScaleX = 0.0;
+	VoxelScaleY = 0.0;
+	Weight = 1.0;
+	PhysicalSize = 2.0;
+	Size = 1.0;
+	SizeLimit = 0.0;
+	HoverAttack = false;
+	VHPScan = 0;
+	unknown_int_398 = 15;
+	RollAngle = 0.5235987755982988; // 0x3FE0C152382D7365, pi / 6
+	PitchSpeed = 0.25;
+	PitchAngle = 0.3490658503988659; // 0x3FD657184AE74487, pi / 9
+	BuildLimit = 0x7FFFFFFF;
+	Category = -1;
+	unknown_3C0 = 0;
+	DeployTime = 0.0;
+	FireAngle = 8;
+	PipScale = 0;
+	PipsDrawForAll = false;
+	LeptonMindControlOffset = 0x46;
+	PixelSelectionBracketDelta = 0;
+	PipWrap = 0;
+	Dock.Count = 0;
+	Dock.CapacityIncrement = 10;
+	DeploysInto = nullptr;
+	UndeploysInto = nullptr;
+	PowersUnit = nullptr;
+	PoweredUnit = false;
+	VoiceSelect.Count = 0;
+	VoiceSelect.CapacityIncrement = 10;
+	VoiceSelectEnslaved.Count = 0;
+	VoiceSelectEnslaved.CapacityIncrement = 10;
+	VoiceSelectDeactivated.Count = 0;
+	VoiceSelectDeactivated.CapacityIncrement = 10;
+	VoiceMove.Count = 0;
+	VoiceMove.CapacityIncrement = 10;
+	VoiceAttack.Count = 0;
+	VoiceAttack.CapacityIncrement = 10;
+	VoiceSpecialAttack.Count = 0;
+	VoiceSpecialAttack.CapacityIncrement = 10;
+	VoiceDie.Count = 0;
+	VoiceDie.CapacityIncrement = 10;
+	VoiceFeedback.Count = 0;
+	VoiceFeedback.CapacityIncrement = 10;
+	MoveSound.Count = 0;
+	MoveSound.CapacityIncrement = 10;
+	DieSound.Count = 0;
+	DieSound.CapacityIncrement = 10;
+	AuxSound1 = -1;
+	AuxSound2 = -1;
+	CreateSound = -1;
+	DamageSound = -1;
+	ImpactWaterSound = -1;
+	ImpactLandSound = -1;
+	CrashingSound = -1;
+	SinkingSound = -1;
+	VoiceFalling = -1;
+	VoiceCrashing = -1;
+	VoiceSinking = -1;
+	VoiceEnter = -1;
+	VoiceCapture = -1;
+	TurretRotateSound = -1;
+	EnterTransportSound = -1;
+	LeaveTransportSound = -1;
+	DeploySound = -1;
+	UndeploySound = -1;
+	ChronoInSound = -1;
+	ChronoOutSound = -1;
+	VoiceHarvest = -1;
+	VoicePrimaryWeaponAttack = -1;
+	VoicePrimaryEliteWeaponAttack = -1;
+	VoiceSecondaryWeaponAttack = -1;
+	VoiceSecondaryEliteWeaponAttack = -1;
+	VoiceDeploy = -1;
+	VoiceUndeploy = -1;
+	EnterGrinderSound = -1;
+	LeaveGrinderSound = -1;
+	EnterBioReactorSound = -1;
+	LeaveBioReactorSound = -1;
+	ActivateSound = -1;
+	DeactivateSound = -1;
+	MindClearedSound = -1;
+	MovementZone = 0;
+	GuardRange = 0;
+	MaxDebris = 0;
+	MinDebris = 0;
+	DebrisAnims.Count = 0;
+	DebrisAnims.CapacityIncrement = 10;
+	Passengers = 0;
+	OpenTopped = false;
+	Sight = 0;
+	ResourceGatherer = false;
+	ResourceDestination = false;
+	RevealToAll = false;
+	Drainable = false;
+	SensorsSight = 0;
+	DetectDisguiseRange = 0;
+	BombSight = 0;
+	LeadershipRating = 5;
+	NavalTargeting = 0;
+	LandTargeting = 0;
+	BuildTimeMultiplier = 1.0f;
+	MindControlRingOffset = 0x8C;
+	Cost = 0;
+	Soylent = 0;
+	FlightLevel = -1;
+	AirstrikeTeam = 0;
+	EliteAirstrikeTeam = 0;
+	AirstrikeTeamType = nullptr;
+	EliteAirstrikeTeamType = nullptr;
+	AirstrikeRechargeTime = 0;
+	EliteAirstrikeRechargeTime = 0;
+	TechLevel = 0xFF;
+	Prerequisite.Count = 0;
+	Prerequisite.CapacityIncrement = 10;
+	PrerequisiteOverride.Count = 0;
+	PrerequisiteOverride.CapacityIncrement = 10;
+	ThreatPosed = 0;
+	Points = 0;
+	Speed = 0;
+	SpeedType = speedType;
+	InitialAmmo = -1;
+	Ammo = -1;
+	IFVMode = 0;
+	AirRangeBonus = 0;
+	BerserkFriendly = false;
+	SprayAttack = false;
+	Pushy = false;
+	Natural = false;
+	Unnatural = false;
+	CloseRange = false;
+	Reload = 0;
+	EmptyReload = -1;
+	ReloadIncrement = 0;
+	RadialFireSegments = 0;
+	DeployFireWeapon = 1;
+	DeployFire = false;
+	DeployToLand = false;
+	MobileFire = true;
+	OpportunityFire = false;
+	DistributedFire = false;
+	DamageReducesReadiness = false;
+	ReadinessReductionMultiplier = 0;
+	UnloadingClass = nullptr;
+	DeployingAnim = nullptr;
+	AttackFriendlies = false;
+	AttackCursorOnFriendlies = false;
+	UndeployDelay = -1;
+	PreventAttackMove = false;
+	OwnerFlags = 0;
+	AIBasePlanningSide = -1;
+	StupidHunt = false;
+	AllowedToStartInMultiplayer = true;
+	std::strncpy(CameoFile, "", 0x18);
+	CameoFile[0x18] = '\0';
+	Cameo = nullptr;
+	CameoAllocated = false;
+	std::strncpy(AltCameoFile, "", 0x18);
+	AltCameoFile[0x18] = '\0';
+	AltCameo = nullptr;
+	AltCameoAllocated = false;
+	RotCount = 0;
+	ROT = 0;
+	TurretOffset = 0;
+	CanBeHidden = true;
+	Points2 = 0;
+	Explosion.Count = 0;
+	Explosion.CapacityIncrement = 10;
+	DestroyAnim.Count = 0;
+	DestroyAnim.CapacityIncrement = 10;
+	NaturalParticleSystem = nullptr;
+	NaturalParticleSystemLocation = CoordStruct{0, 0, 0};
+	RefinerySmokeParticleSystem = nullptr;
+	DamageParticleSystems.Count = 0;
+	DamageParticleSystems.CapacityIncrement = 10;
+	DestroyParticleSystems.Count = 0;
+	DestroyParticleSystems.CapacityIncrement = 10;
+	DamageSmokeOffset = CoordStruct{0, 0, 0};
+	DamSmkOffScrnRel = false;
+	DestroySmokeOffset = CoordStruct{0, 0, 0};
+	RefinerySmokeOffsetOne = CoordStruct{0, 0, 0};
+	RefinerySmokeOffsetTwo = CoordStruct{0, 0, 0};
+	RefinerySmokeOffsetThree = CoordStruct{0, 0, 0};
+	RefinerySmokeOffsetFour = CoordStruct{0, 0, 0};
+	ShadowIndex = 0;
+	Storage = 0;
+	TurretNotExportedOnGround = false;
+	Gunner = false;
+	HasTurretTooltips = false;
+	TurretCount = 0;
+	IsChargeTurret = false;
+	ClearAllWeapons = false;
+	TypeImmune = false;
+	MoveToShroud = true;
+	Trainable = true;
+	DamageSparks = false;
+	TargetLaser = false;
+	ImmuneToVeins = false;
+	TiberiumHeal = false;
+	CloakStop = false;
+	IsTrain = false;
+	IsDropship = false;
+	ToProtect = false;
+	Disableable = true;
+	Unbuildable = false;
+	DoubleOwned = false;
+	Invisible = false;
+	RadarVisible = false;
+	HasPrimary = false;
+	Sensors = false;
+	Nominal = false;
+	DontScore = false;
+	DamageSelf = false;
+	Turret = false;
+	TurretRecoil = false;
+	TurretAnimData = TurretControl{2, 1, 1, 1};
+	unknown_bool_CB4 = false;
+	BarrelAnimData = TurretControl{2, 1, 1, 1};
+	unknown_bool_CC8 = false;
+	Repairable = true;
+	Crewed = false;
+	Naval = false;
+	Remapable = false;
+	Cloakable = false;
+	GapGenerator = false;
+	GapRadiusInCells = 0;
+	SuperGapRadiusInCells = 0;
+	Teleporter = false;
+	IsGattling = false;
+	WeaponStages = 0;
+	RateUp = 0;
+	RateDown = 0;
+	SelfHealing = false;
+	Explodes = false;
+	DeathWeapon = nullptr;
+	DeathWeaponDamageModifier = 1.0f;
+	NoAutoFire = false;
+	TurretSpins = false;
+	TiltCrashJumpjet = false;
+	Normalized = false;
+	ManualReload = false;
+	VisibleLoad = false;
+	LightningRod = false;
+	HunterSeeker = false;
+	Crusher = false;
+	OmniCrusher = false;
+	OmniCrushResistant = false;
+	TiltsWhenCrushes = true;
+	IsSubterranean = false;
+	AutoCrush = false;
+	CanDisguise = false;
+	PermaDisguise = false;
+	DetectDisguise = false;
+	DisguiseWhenStill = false;
+	CanApproachTarget = true;
+	CanRecalcApproachTarget = true;
+	ImmuneToRadiation = false;
+	DefaultToGuardArea = false;
+	Warpable = true;
+	ReselectIfLimboed = false;
+	RejoinTeamIfLimboed = false;
+	Slaved = false;
+	Enslaves = nullptr;
+	SlavesNumber = 0;
+	SlaveRegenRate = 0;
+	SlaveReloadRate = 0;
+	OpenTransportWeapon = -1;
+	Spawned = false;
+	Spawns = nullptr;
+	SpawnsNumber = 0;
+	SpawnRegenRate = 0;
+	SpawnReloadRate = 0;
+	MissileSpawn = false;
+	Underwater = false;
+	BalloonHover = false;
+	SuppressionThreshold = 0;
+	JumpjetTurnRate = 4;
+	JumpjetSpeed = 14;
+	JumpjetClimb = 5.0f;
+	JumpjetCrash = 5.0f;
+	JumpjetHeight = 500;
+	JumpjetAccel = 2.0f;
+	JumpjetWobbles = 0.15f; // 0x3E19999A
+	JumpjetNoWobbles = false;
+	JumpjetDeviation = 40;
+	JumpJet = false;
+	Crashable = false;
+	NoShadow = false;
+	CanPassiveAquire = true;
+	CanRetaliate = true;
+	RequiresStolenThirdTech = false;
+	RequiresStolenSovietTech = false;
+	RequiresStolenAlliedTech = false;
+	RequiredHouses = 0xFFFFFFFF;
+	ForbiddenHouses = 0xFFFFFFFF;
+	SecretHouses = 0xFFFFFFFF;
+	UseBuffer = false;
+	IsSelectableCombatant = false;
+	Accelerates = true;
+	DisableVoxelCache = false;
+	DisableShadowCache = false;
+	ZFudgeCliff = 10;
+	ZFudgeColumn = 5;
+	ZFudgeTunnel = 10;
+	ZFudgeBridge = 0;
+	Palette = nullptr;
+	PaletteFile[0] = '\0';
+	SecondSpawnOffset = CoordStruct{0, 0, 0};
+
+	// The four vtable pointers are stored here in the original.
+	IsLogic = true;
+	// Through the vtable (slot 3, +0x0C) in the original.
+	DebrisTypes.Clear();
+	DebrisAnims.Clear();
+	DebrisMaximums.Clear();
+	Dock.Clear();
+	for (WeaponStruct & weapon : Weapon) {
+		weapon = WeaponStruct{};
+	}
+	for (WeaponStruct & weapon : EliteWeapon) {
+		weapon = WeaponStruct{};
+	}
+	for (CoordStruct & flh : AlternativeFLH) {
+		flh = CoordStruct{0, 0, 0};
+	}
+	for (int i = 0; i < 6; ++i) {
+		WeaponStage[i] = 0;
+		EliteStage[i] = 0;
+	}
+	for (int & turretWeapon : TurretWeapon) {
+		turretWeapon = -1;
+	}
+
+	// DynamicVectorClass::AddItem, inlined twice in the original: the type
+	// joins the invalid-type notification list (0xB0F670), then the array
+	// of all techno types (0xA8EB00).
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	Array.AddItem(this);
+}
+
 // gamemd 0x717880 TechnoTypeClass::HasMultipleTurrets() const
 bool TechnoTypeClass::HasMultipleTurrets() const
 {
@@ -93,4 +474,24 @@ int TechnoTypeClass::GetActualCost(HouseClass * house) const
 	float const plant = FPU::Chop_To_Float(house->GetFactoryPlantCostMultiplier(this));
 	int const cost = GetCost(); // slot 43
 	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(cost), plant), country));
+}
+
+#include "session/sessionclass.h"
+
+// gamemd 0x711EC0 TechnoTypeClass::GetOwners() const
+unsigned int TechnoTypeClass::GetOwners() const
+{
+	if (DoubleOwned && SessionClass::Instance.GameMode != 0) {
+		return 0x7FFFFFFFu;
+	}
+	return OwnerFlags;
+}
+
+// gamemd 0x711E90 TechnoTypeClass::CanAttackMove() const
+bool TechnoTypeClass::CanAttackMove() const
+{
+	if (Weapon[0].WeaponType != nullptr) {
+		return !PreventAttackMove;
+	}
+	return false;
 }

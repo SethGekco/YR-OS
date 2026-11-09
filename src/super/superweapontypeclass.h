@@ -11,6 +11,14 @@
 class SuperWeaponTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6CE900 SuperWeaponTypeClass::Size() const
+	int Size() const override { return 0x100; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x6CE8F0 SuperWeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::SuperWeaponType; }
 

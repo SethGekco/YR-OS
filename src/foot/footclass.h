@@ -36,11 +36,26 @@ public:
 	// gamemd 0x41C160 FootClass::SetLastFlightMapCoords(CellStruct)
 	void SetLastFlightMapCoords(CellStruct cell) override { LastFlightMapCoords = cell; }
 
-	// Slot 73 (+0x124). Pure: FootClass's body (0x4D3780, shared with the
-	// Unit, Infantry and Aircraft vtables) takes the object out of or puts
-	// it into its cell through MapClass::RemoveContentAt (0x5687F0) and
-	// AddContentAt (0x5683C0), not converted.
-	bool Mark(MarkType mark) override = 0;
+	// Slot 73 (+0x124), shared with the Unit, Infantry and Aircraft
+	// vtables: Change does nothing and answers true; otherwise TechnoClass's
+	// Mark decides, and an object in the ground layer is then taken out of
+	// its cell's object chain (Up) or put into it (Down, ChangeRedraw)
+	// through MapClass::RemoveContentAt / AddContentAt.
+	bool Mark(MarkType mark) override;
+
+	// Slot 78 (+0x138): never while a magnetron holds it; otherwise
+	// ObjectClass's answer.
+	bool CanBeSelected() const override;
+
+	// Slot 287 (+0x47C), YRpp TechnoClass::vt_entry_47C: stores the word
+	// AbortMotion clears (YRpp unknown_5A0). MERGE: TechnoClass does not
+	// declare the slot yet, so this is a plain method.
+	// gamemd 0x4D94A0 FootClass::vt_entry_47C(AbstractClass *) (?)
+	void vt_entry_47C(AbstractClass * value) { unknown_5A0 = value; }
+
+	// Slot 316 (+0x4F0), YRpp vt_entry_4F0: the position to aim at, a copy
+	// of GetTargetCoords (slot 41).
+	virtual CoordStruct * vt_entry_4F0(CoordStruct * result);
 
 	// Slot 85 (+0x154). Pure: FootClass's body (0x4DEAE0) damages an
 	// Organic type through ReceiveDamage (slot 91) and ejects a parasite
@@ -168,6 +183,12 @@ public:
 	// Slot 308 (+0x4D0): an attack-move that lost its fight target (or
 	// whose foot fell back to Guard) continues; otherwise it is cleared.
 	bool RefreshMegaMission() override;
+
+	// Whether `house` may take this object into a new team: it is the
+	// owner's, the object is on the map, in no team, on a mission teams may
+	// recruit from (MissionClass::IsRecruitableMission) and marked
+	// recruitable (RecruitableA).
+	bool CanBeRecruited(HouseClass const * house) const;
 
 	// Drops the destination and the word before it (?); the locomotor is
 	// not told.

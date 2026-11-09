@@ -20,6 +20,23 @@ class TriggerTypeClass;
 class TActionClass : public AbstractClass
 {
 public:
+	// Slot 16 (+0x40): the action's index in its array.
+	// gamemd 0x6E4650 TActionClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// Slot 10 (+0x28): `object` has died. A dead next action is skipped
+	// over (the chain closes around it); a dead team type, trigger type or
+	// tag type is forgotten. `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6E4630 TActionClass::Size() const
+	int Size() const override { return 0x94; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x6E4640 TActionClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Action; }
 

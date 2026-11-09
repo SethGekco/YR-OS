@@ -4,10 +4,17 @@
 #include "runtime/vectorclass.h"
 #include "types/objecttypeclass.h"
 
+class AircraftTypeClass;
+class AnimTypeClass;
 class BuildingTypeClass;
+class ColorScheme;
 class HouseClass;
+class InfantryTypeClass;
+class ParticleSystemTypeClass;
 class UnitTypeClass;
+class VoxelAnimTypeClass;
 class WeaponTypeClass;
+struct SHPStruct;
 
 // The 18 veteran/elite abilities ([VeteranAbilities]/[EliteAbilities] in
 // rulesmd.ini), one flag each in YRpp's Ability order: FASTER, STRONGER,
@@ -31,18 +38,57 @@ struct WeaponStruct
 	bool TurretLocked;             // +0x18
 };
 
+// The recoil timing of a turret or barrel (TurretAnimData/BarrelAnimData):
+// YRpp's TurretControl.
+struct TurretControl
+{
+	int Travel;          // +0x00
+	int CompressFrames;  // +0x04
+	int RecoverFrames;   // +0x08
+	int HoldFrames;      // +0x0C
+};
+static_assert(sizeof(TurretControl) == 0x10);
+
+// A COM class id, laid out as the platform's GUID (the executable stores it
+// as four dwords).
+struct ClassID
+{
+	unsigned int Data1;      // +0x00
+	unsigned short Data2;    // +0x04
+	unsigned short Data3;    // +0x06
+	unsigned char Data4[8];  // +0x08
+};
+static_assert(sizeof(ClassID) == 0x10);
+
 // The rules of a unit, building, aircraft or infantry type: an
 // ObjectTypeClass (0x294 bytes) followed by the weapons, abilities and the
-// hundreds of other keys, 0xDF8 bytes in all. Only the fields the converted
-// methods read are declared; names from YRpp's TechnoTypeClass.h. Converted
-// methods: gamemd 0x717880 / 0x7177C0 / 0x7177E0 / 0x48DCD0 / 0x7178C0. Abstract, like
-// the executable's: its WhatAmI slot is pure, the four concrete kinds
-// override it. The INI constructor (0x7xxxxx) is not converted yet (MERGE);
-// the default constructor is the loading path (see AbstractTypeClass()).
+// hundreds of other keys, 0xDF8 bytes in all. Every field is declared, with
+// the offsets of YRpp's TechnoTypeClass.h (computed from its member list;
+// the constructor's stores agree with every one of them). `Prerequisite`
+// is at +0x638 (corrected from an earlier guess). Abstract,
+// like the executable's: its WhatAmI slot is pure, the four concrete kinds
+// override it. The default constructor is the loading path (see
+// AbstractTypeClass()); the INI constructor is 0x710AF0.
 class TechnoTypeClass : public ObjectTypeClass
 {
 public:
 	static int const MaxWeapons = 18;
+
+	TechnoTypeClass() = default;
+
+	// The defaults of every key before the INI is read, then the type joins
+	// PointerExpiredNotification::NotifyInvalidType and TechnoTypeClass::Array
+	// (0xA8EB00). Fields the executable's constructor never writes (they
+	// keep whatever the allocation held): WeaponCount, Bunkerable,
+	// ImmuneToPsionics, ImmuneToPsionicWeapons, Parasiteable, ImmuneToPoison,
+	// ConsideredAircraft, Organic, PaletteFile past its first byte and the
+	// word after each TypeList; they are zero here.
+	TechnoTypeClass(char const * id, int speedType);
+
+	// Every type built by the INI constructor, in creation order: the
+	// executable's TechnoTypeClass::Array at 0xA8EB00 (the object is the
+	// generated TechnoTypeClass_Array of game/initialvalues).
+	static DynamicVectorClass<TechnoTypeClass *> & Array;
 
 	// The vtable at 0x7F4ED8 has 48 slots, 8 after ObjectTypeClass's 40.
 	//
@@ -50,6 +96,18 @@ public:
 	// cost multiplier times its country's cost multiplier for the type
 	// (each stored as a float first), truncated; without one, Cost.
 	int GetActualCost(HouseClass * house) const override;
+
+	// Slot 28 (+0x70): OwnerFlags; a DoubleOwned type belongs to every
+	// house (0x7FFFFFFF) outside the campaign.
+	unsigned int GetOwners() const override;
+
+	// Slot 40 (+0xA0): every techno type may be sent along waypoints.
+	// AircraftTypeClass and BuildingTypeClass override it.
+	// gamemd 0x711E80 TechnoTypeClass::CanUseWaypoint() const
+	virtual bool CanUseWaypoint() const { return true; }
+
+	// Slot 41 (+0xA4): has a primary weapon and no PreventAttackMove.
+	virtual bool CanAttackMove() const;
 
 	// Slot 43 (+0xAC): the Cost key. BuildingTypeClass does not override it.
 	// gamemd 0x711EB0 TechnoTypeClass::GetCost() const
@@ -76,36 +134,326 @@ public:
 	void GetParticleSysOffset(CoordStruct * result) const;
 
 	// The fields start zeroed, as the loading path and the tests expect.
-	AbilitiesStruct VeteranAbilities{};   // +0x29C
-	AbilitiesStruct EliteAbilities{};     // +0x2AE
-	int CloakingSpeed = 0;                // +0x310  frames per cloak stage
-	int PipWrap = 0;                      // +0x3E4  ammo pips per row; StartReloading counts reload units in it
-	DynamicVectorClass<BuildingTypeClass *> Dock; // +0x3E8  the buildings the type docks at (YRpp TypeList)
-	UnitTypeClass * UndeploysInto = nullptr; // +0x408  the vehicle a building unpacks into
-	int NavalTargeting = 0;               // +0x600  YRpp NavalTargetingType
-	int Cost = 0;                         // +0x610
-	DynamicVectorClass<int> Prerequisite; // +0x638  building type indices (YRpp TypeList<int>; HouseClass::AllPrerequisitesAvailable reads Items at +0x63C)
-	int ThreatPosed = 0;                  // +0x670
-	int Speed = 0;                        // +0x678
-	int SpeedType = 0;                    // +0x67C  YRpp SpeedType; 3 is Amphibious
-	int Ammo = 0;                         // +0x684
-	bool Unnatural = false;               // +0x694
-	int Reload = 0;                       // +0x698  frames
-	int EmptyReload = 0;                  // +0x69C  frames; -1 for none
-	int ReloadIncrement = 0;              // +0x6A0
-	CoordStruct DamageSmokeOffset{};      // +0x7B0
-	bool DamSmkOffScrnRel = false;        // +0x7BC  the offset is screen-relative (rotated with the view)
-	bool Gunner = false;                  // +0x805  the first passenger mans the weapon
-	int TurretCount = 0;                  // +0x808
-	WeaponStruct Weapon[MaxWeapons] = {}; // +0x898
-	WeaponStruct EliteWeapon[MaxWeapons] = {}; // +0xA94
-	bool Repairable = false;              // +0xCCC
-	bool IsGattling = false;              // +0xCD5
-	bool OmniCrusher = false;             // +0xD29  crushes anything that is not OmniCrushResistant
-	bool OmniCrushResistant = false;      // +0xD2A
-	bool ImmuneToPsionics = false;        // +0xD35
-	bool Warpable = false;                // +0xD3A  a temporal weapon may erase it
-	bool MissileSpawn = false;            // +0xD68  the spawned aircraft are missiles
-	bool Underwater = false;              // +0xD69
-	bool Organic = false;                 // +0xD97
+	// TypeList<T> is declared as its DynamicVectorClass<T> base (0x18 bytes
+	// plus one more word, 0x1C in all).
+	int WalkRate = 0;                            // +0x294
+	int IdleRate = 0;                            // +0x298
+	AbilitiesStruct VeteranAbilities{};          // +0x29C
+	AbilitiesStruct EliteAbilities{};            // +0x2AE
+	double SpecialThreatValue = 0.0;             // +0x2C0
+	double MyEffectivenessCoefficient = 0.0;     // +0x2C8
+	double TargetEffectivenessCoefficient = 0.0; // +0x2D0
+	double TargetSpecialThreatCoefficient = 0.0; // +0x2D8
+	double TargetStrengthCoefficient = 0.0;      // +0x2E0
+	double TargetDistanceCoefficient = 0.0;      // +0x2E8
+	double ThreatAvoidanceCoefficient = 0.0;     // +0x2F0
+	int SlowdownDistance = 0;                    // +0x2F8
+	double DecelerationFactor = 0.0;             // +0x300
+	double AccelerationFactor = 0.0;             // +0x308
+	int CloakingSpeed = 0;                       // +0x310  frames per cloak stage
+	DynamicVectorClass<VoxelAnimTypeClass *> DebrisTypes; // +0x314  YRpp TypeList
+	DynamicVectorClass<int> DebrisMaximums;      // +0x330  YRpp TypeList
+	ClassID Locomotor{};                         // +0x34C  the locomotor class id; the constructor stores the Drive locomotor's (?)
+	double VoxelScaleX = 0.0;                    // +0x360
+	double VoxelScaleY = 0.0;                    // +0x368
+	double Weight = 0.0;                         // +0x370
+	double PhysicalSize = 0.0;                   // +0x378
+	double Size = 0.0;                           // +0x380
+	double SizeLimit = 0.0;                      // +0x388
+	bool HoverAttack = false;                    // +0x390
+	int VHPScan = 0;                             // +0x394
+	int unknown_int_398 = 0;                     // +0x398
+	double RollAngle = 0.0;                      // +0x3A0
+	double PitchSpeed = 0.0;                     // +0x3A8
+	double PitchAngle = 0.0;                     // +0x3B0
+	int BuildLimit = 0;                          // +0x3B8  0x7FFFFFFF for none
+	int Category = 0;                            // +0x3BC  YRpp Category
+	unsigned int unknown_3C0 = 0;                // +0x3C0
+	double DeployTime = 0.0;                     // +0x3C8
+	int FireAngle = 0;                           // +0x3D0
+	int PipScale = 0;                            // +0x3D4  YRpp PipScale
+	bool PipsDrawForAll = false;                 // +0x3D8
+	int LeptonMindControlOffset = 0;             // +0x3DC
+	int PixelSelectionBracketDelta = 0;          // +0x3E0
+	int PipWrap = 0;                             // +0x3E4  ammo pips per row; StartReloading counts reload units in it
+	DynamicVectorClass<BuildingTypeClass *> Dock; // +0x3E8  YRpp TypeList; the buildings the type docks at
+	BuildingTypeClass * DeploysInto = nullptr;   // +0x404
+	UnitTypeClass * UndeploysInto = nullptr;     // +0x408  the vehicle a building unpacks into
+	UnitTypeClass * PowersUnit = nullptr;        // +0x40C
+	bool PoweredUnit = false;                    // +0x410
+	DynamicVectorClass<int> VoiceSelect;         // +0x414  YRpp TypeList
+	DynamicVectorClass<int> VoiceSelectEnslaved; // +0x430  YRpp TypeList
+	DynamicVectorClass<int> VoiceSelectDeactivated; // +0x44C  YRpp TypeList
+	DynamicVectorClass<int> VoiceMove;           // +0x468  YRpp TypeList
+	DynamicVectorClass<int> VoiceAttack;         // +0x484  YRpp TypeList
+	DynamicVectorClass<int> VoiceSpecialAttack;  // +0x4A0  YRpp TypeList
+	DynamicVectorClass<int> VoiceDie;            // +0x4BC  YRpp TypeList
+	DynamicVectorClass<int> VoiceFeedback;       // +0x4D8  YRpp TypeList
+	DynamicVectorClass<int> MoveSound;           // +0x4F4  YRpp TypeList
+	DynamicVectorClass<int> DieSound;            // +0x510  YRpp TypeList
+	int AuxSound1 = 0;                           // +0x52C
+	int AuxSound2 = 0;                           // +0x530
+	int CreateSound = 0;                         // +0x534
+	int DamageSound = 0;                         // +0x538
+	int ImpactWaterSound = 0;                    // +0x53C
+	int ImpactLandSound = 0;                     // +0x540
+	int CrashingSound = 0;                       // +0x544
+	int SinkingSound = 0;                        // +0x548
+	int VoiceFalling = 0;                        // +0x54C
+	int VoiceCrashing = 0;                       // +0x550
+	int VoiceSinking = 0;                        // +0x554
+	int VoiceEnter = 0;                          // +0x558
+	int VoiceCapture = 0;                        // +0x55C
+	int TurretRotateSound = 0;                   // +0x560
+	int EnterTransportSound = 0;                 // +0x564
+	int LeaveTransportSound = 0;                 // +0x568
+	int DeploySound = 0;                         // +0x56C
+	int UndeploySound = 0;                       // +0x570
+	int ChronoInSound = 0;                       // +0x574
+	int ChronoOutSound = 0;                      // +0x578
+	int VoiceHarvest = 0;                        // +0x57C
+	int VoicePrimaryWeaponAttack = 0;            // +0x580
+	int VoicePrimaryEliteWeaponAttack = 0;       // +0x584
+	int VoiceSecondaryWeaponAttack = 0;          // +0x588
+	int VoiceSecondaryEliteWeaponAttack = 0;     // +0x58C
+	int VoiceDeploy = 0;                         // +0x590
+	int VoiceUndeploy = 0;                       // +0x594
+	int EnterGrinderSound = 0;                   // +0x598
+	int LeaveGrinderSound = 0;                   // +0x59C
+	int EnterBioReactorSound = 0;                // +0x5A0
+	int LeaveBioReactorSound = 0;                // +0x5A4
+	int ActivateSound = 0;                       // +0x5A8
+	int DeactivateSound = 0;                     // +0x5AC
+	int MindClearedSound = 0;                    // +0x5B0
+	int MovementZone = 0;                        // +0x5B4  YRpp MovementZone
+	int GuardRange = 0;                          // +0x5B8
+	int MaxDebris = 0;                           // +0x5BC
+	int MinDebris = 0;                           // +0x5C0
+	DynamicVectorClass<AnimTypeClass *> DebrisAnims; // +0x5C4  YRpp TypeList
+	int Passengers = 0;                          // +0x5E0
+	bool OpenTopped = false;                     // +0x5E4
+	int Sight = 0;                               // +0x5E8
+	bool ResourceGatherer = false;               // +0x5EC
+	bool ResourceDestination = false;            // +0x5ED
+	bool RevealToAll = false;                    // +0x5EE
+	bool Drainable = false;                      // +0x5EF
+	int SensorsSight = 0;                        // +0x5F0
+	int DetectDisguiseRange = 0;                 // +0x5F4
+	int BombSight = 0;                           // +0x5F8
+	int LeadershipRating = 0;                    // +0x5FC
+	int NavalTargeting = 0;                      // +0x600  YRpp NavalTargetingType
+	int LandTargeting = 0;                       // +0x604  YRpp LandTargetingType
+	float BuildTimeMultiplier = 0.0f;            // +0x608
+	int MindControlRingOffset = 0;               // +0x60C
+	int Cost = 0;                                // +0x610
+	int Soylent = 0;                             // +0x614
+	int FlightLevel = 0;                         // +0x618
+	int AirstrikeTeam = 0;                       // +0x61C
+	int EliteAirstrikeTeam = 0;                  // +0x620
+	AircraftTypeClass * AirstrikeTeamType = nullptr; // +0x624
+	AircraftTypeClass * EliteAirstrikeTeamType = nullptr; // +0x628
+	int AirstrikeRechargeTime = 0;               // +0x62C
+	int EliteAirstrikeRechargeTime = 0;          // +0x630
+	int TechLevel = 0;                           // +0x634  0xFF from the constructor
+	DynamicVectorClass<int> Prerequisite;        // +0x638  YRpp TypeList; building type indices; HouseClass::AllPrerequisitesAvailable reads Items at +0x63C; the offset was corrected to +0x638
+	DynamicVectorClass<int> PrerequisiteOverride; // +0x654  YRpp TypeList
+	int ThreatPosed = 0;                         // +0x670
+	int Points = 0;                              // +0x674
+	int Speed = 0;                               // +0x678
+	int SpeedType = 0;                           // +0x67C  YRpp SpeedType; 3 is Amphibious; the constructor's second parameter
+	int InitialAmmo = 0;                         // +0x680
+	int Ammo = 0;                                // +0x684
+	int IFVMode = 0;                             // +0x688
+	int AirRangeBonus = 0;                       // +0x68C
+	bool BerserkFriendly = false;                // +0x690
+	bool SprayAttack = false;                    // +0x691
+	bool Pushy = false;                          // +0x692
+	bool Natural = false;                        // +0x693
+	bool Unnatural = false;                      // +0x694
+	bool CloseRange = false;                     // +0x695
+	int Reload = 0;                              // +0x698  frames
+	int EmptyReload = 0;                         // +0x69C  frames; -1 for none
+	int ReloadIncrement = 0;                     // +0x6A0
+	int RadialFireSegments = 0;                  // +0x6A4
+	int DeployFireWeapon = 0;                    // +0x6A8
+	bool DeployFire = false;                     // +0x6AC
+	bool DeployToLand = false;                   // +0x6AD
+	bool MobileFire = false;                     // +0x6AE
+	bool OpportunityFire = false;                // +0x6AF
+	bool DistributedFire = false;                // +0x6B0
+	bool DamageReducesReadiness = false;         // +0x6B1
+	int ReadinessReductionMultiplier = 0;        // +0x6B4
+	UnitTypeClass * UnloadingClass = nullptr;    // +0x6B8
+	AnimTypeClass * DeployingAnim = nullptr;     // +0x6BC
+	bool AttackFriendlies = false;               // +0x6C0
+	bool AttackCursorOnFriendlies = false;       // +0x6C1
+	int UndeployDelay = 0;                       // +0x6C4
+	bool PreventAttackMove = false;              // +0x6C8
+	unsigned int OwnerFlags = 0;                 // +0x6CC
+	int AIBasePlanningSide = 0;                  // +0x6D0
+	bool StupidHunt = false;                     // +0x6D4
+	bool AllowedToStartInMultiplayer = false;    // +0x6D5
+	char CameoFile[0x19] = {};                   // +0x6D6
+	SHPStruct * Cameo = nullptr;                 // +0x6F0
+	bool CameoAllocated = false;                 // +0x6F4
+	char AltCameoFile[0x19] = {};                // +0x6F5
+	SHPStruct * AltCameo = nullptr;              // +0x710
+	bool AltCameoAllocated = false;              // +0x714
+	int RotCount = 0;                            // +0x718
+	int ROT = 0;                                 // +0x71C
+	int TurretOffset = 0;                        // +0x720
+	bool CanBeHidden = false;                    // +0x724
+	int Points2 = 0;                             // +0x728
+	DynamicVectorClass<AnimTypeClass *> Explosion; // +0x72C  YRpp TypeList
+	DynamicVectorClass<AnimTypeClass *> DestroyAnim; // +0x748  YRpp TypeList
+	ParticleSystemTypeClass * NaturalParticleSystem = nullptr; // +0x764
+	CoordStruct NaturalParticleSystemLocation{}; // +0x768
+	ParticleSystemTypeClass * RefinerySmokeParticleSystem = nullptr; // +0x774
+	DynamicVectorClass<ParticleSystemTypeClass *> DamageParticleSystems; // +0x778  YRpp TypeList
+	DynamicVectorClass<ParticleSystemTypeClass *> DestroyParticleSystems; // +0x794  YRpp TypeList
+	CoordStruct DamageSmokeOffset{};             // +0x7B0
+	bool DamSmkOffScrnRel = false;               // +0x7BC  the offset is screen-relative (rotated with the view)
+	CoordStruct DestroySmokeOffset{};            // +0x7C0
+	CoordStruct RefinerySmokeOffsetOne{};        // +0x7CC
+	CoordStruct RefinerySmokeOffsetTwo{};        // +0x7D8
+	CoordStruct RefinerySmokeOffsetThree{};      // +0x7E4
+	CoordStruct RefinerySmokeOffsetFour{};       // +0x7F0
+	int ShadowIndex = 0;                         // +0x7FC
+	int Storage = 0;                             // +0x800
+	bool TurretNotExportedOnGround = false;      // +0x804
+	bool Gunner = false;                         // +0x805  the first passenger mans the weapon
+	bool HasTurretTooltips = false;              // +0x806
+	int TurretCount = 0;                         // +0x808
+	int WeaponCount = 0;                         // +0x80C  not set by the constructor
+	bool IsChargeTurret = false;                 // +0x810
+	int TurretWeapon[MaxWeapons] = {};           // +0x814
+	CoordStruct AlternativeFLH[5] = {};          // +0x85C
+	WeaponStruct Weapon[MaxWeapons] = {};        // +0x898
+	bool ClearAllWeapons = false;                // +0xA90
+	WeaponStruct EliteWeapon[MaxWeapons] = {};   // +0xA94
+	bool TypeImmune = false;                     // +0xC8C
+	bool MoveToShroud = false;                   // +0xC8D
+	bool Trainable = false;                      // +0xC8E
+	bool DamageSparks = false;                   // +0xC8F
+	bool TargetLaser = false;                    // +0xC90
+	bool ImmuneToVeins = false;                  // +0xC91
+	bool TiberiumHeal = false;                   // +0xC92
+	bool CloakStop = false;                      // +0xC93
+	bool IsTrain = false;                        // +0xC94
+	bool IsDropship = false;                     // +0xC95
+	bool ToProtect = false;                      // +0xC96
+	bool Disableable = false;                    // +0xC97
+	bool Unbuildable = false;                    // +0xC98
+	bool DoubleOwned = false;                    // +0xC99
+	bool Invisible = false;                      // +0xC9A
+	bool RadarVisible = false;                   // +0xC9B
+	bool HasPrimary = false;                     // +0xC9C
+	bool Sensors = false;                        // +0xC9D
+	bool Nominal = false;                        // +0xC9E
+	bool DontScore = false;                      // +0xC9F
+	bool DamageSelf = false;                     // +0xCA0
+	bool Turret = false;                         // +0xCA1
+	bool TurretRecoil = false;                   // +0xCA2
+	TurretControl TurretAnimData{};              // +0xCA4
+	bool unknown_bool_CB4 = false;               // +0xCB4
+	TurretControl BarrelAnimData{};              // +0xCB8
+	bool unknown_bool_CC8 = false;               // +0xCC8
+	bool Repairable = false;                     // +0xCCC
+	bool Crewed = false;                         // +0xCCD
+	bool Naval = false;                          // +0xCCE
+	bool Remapable = false;                      // +0xCCF
+	bool Cloakable = false;                      // +0xCD0
+	bool GapGenerator = false;                   // +0xCD1
+	char GapRadiusInCells = 0;                   // +0xCD2
+	char SuperGapRadiusInCells = 0;              // +0xCD3
+	bool Teleporter = false;                     // +0xCD4
+	bool IsGattling = false;                     // +0xCD5
+	int WeaponStages = 0;                        // +0xCD8
+	int WeaponStage[6] = {};                     // +0xCDC
+	int EliteStage[6] = {};                      // +0xCF4
+	int RateUp = 0;                              // +0xD0C
+	int RateDown = 0;                            // +0xD10
+	bool SelfHealing = false;                    // +0xD14
+	bool Explodes = false;                       // +0xD15
+	WeaponTypeClass * DeathWeapon = nullptr;     // +0xD18
+	float DeathWeaponDamageModifier = 0.0f;      // +0xD1C
+	bool NoAutoFire = false;                     // +0xD20
+	bool TurretSpins = false;                    // +0xD21
+	bool TiltCrashJumpjet = false;               // +0xD22
+	bool Normalized = false;                     // +0xD23
+	bool ManualReload = false;                   // +0xD24
+	bool VisibleLoad = false;                    // +0xD25
+	bool LightningRod = false;                   // +0xD26
+	bool HunterSeeker = false;                   // +0xD27
+	bool Crusher = false;                        // +0xD28
+	bool OmniCrusher = false;                    // +0xD29  crushes anything that is not OmniCrushResistant
+	bool OmniCrushResistant = false;             // +0xD2A
+	bool TiltsWhenCrushes = false;               // +0xD2B
+	bool IsSubterranean = false;                 // +0xD2C
+	bool AutoCrush = false;                      // +0xD2D
+	bool Bunkerable = false;                     // +0xD2E  not set by the constructor
+	bool CanDisguise = false;                    // +0xD2F
+	bool PermaDisguise = false;                  // +0xD30
+	bool DetectDisguise = false;                 // +0xD31
+	bool DisguiseWhenStill = false;              // +0xD32
+	bool CanApproachTarget = false;              // +0xD33
+	bool CanRecalcApproachTarget = false;        // +0xD34
+	bool ImmuneToPsionics = false;               // +0xD35  not set by the constructor
+	bool ImmuneToPsionicWeapons = false;         // +0xD36  not set by the constructor
+	bool ImmuneToRadiation = false;              // +0xD37
+	bool Parasiteable = false;                   // +0xD38  not set by the constructor
+	bool DefaultToGuardArea = false;             // +0xD39
+	bool Warpable = false;                       // +0xD3A  a temporal weapon may erase it
+	bool ImmuneToPoison = false;                 // +0xD3B  not set by the constructor
+	bool ReselectIfLimboed = false;              // +0xD3C
+	bool RejoinTeamIfLimboed = false;            // +0xD3D
+	bool Slaved = false;                         // +0xD3E
+	InfantryTypeClass * Enslaves = nullptr;      // +0xD40
+	int SlavesNumber = 0;                        // +0xD44
+	int SlaveRegenRate = 0;                      // +0xD48
+	int SlaveReloadRate = 0;                     // +0xD4C
+	int OpenTransportWeapon = 0;                 // +0xD50
+	bool Spawned = false;                        // +0xD54
+	AircraftTypeClass * Spawns = nullptr;        // +0xD58
+	int SpawnsNumber = 0;                        // +0xD5C
+	int SpawnRegenRate = 0;                      // +0xD60
+	int SpawnReloadRate = 0;                     // +0xD64
+	bool MissileSpawn = false;                   // +0xD68  the spawned aircraft are missiles
+	bool Underwater = false;                     // +0xD69
+	bool BalloonHover = false;                   // +0xD6A
+	int SuppressionThreshold = 0;                // +0xD6C
+	int JumpjetTurnRate = 0;                     // +0xD70
+	int JumpjetSpeed = 0;                        // +0xD74
+	float JumpjetClimb = 0.0f;                   // +0xD78
+	float JumpjetCrash = 0.0f;                   // +0xD7C
+	int JumpjetHeight = 0;                       // +0xD80
+	float JumpjetAccel = 0.0f;                   // +0xD84
+	float JumpjetWobbles = 0.0f;                 // +0xD88
+	bool JumpjetNoWobbles = false;               // +0xD8C
+	int JumpjetDeviation = 0;                    // +0xD90
+	bool JumpJet = false;                        // +0xD94
+	bool Crashable = false;                      // +0xD95
+	bool ConsideredAircraft = false;             // +0xD96  not set by the constructor
+	bool Organic = false;                        // +0xD97  not set by the constructor
+	bool NoShadow = false;                       // +0xD98
+	bool CanPassiveAquire = false;               // +0xD99
+	bool CanRetaliate = false;                   // +0xD9A
+	bool RequiresStolenThirdTech = false;        // +0xD9B
+	bool RequiresStolenSovietTech = false;       // +0xD9C
+	bool RequiresStolenAlliedTech = false;       // +0xD9D
+	unsigned int RequiredHouses = 0;             // +0xDA0
+	unsigned int ForbiddenHouses = 0;            // +0xDA4
+	unsigned int SecretHouses = 0;               // +0xDA8
+	bool UseBuffer = false;                      // +0xDAC
+	CoordStruct SecondSpawnOffset{};             // +0xDB0
+	bool IsSelectableCombatant = false;          // +0xDBC
+	bool Accelerates = false;                    // +0xDBD
+	bool DisableVoxelCache = false;              // +0xDBE
+	bool DisableShadowCache = false;             // +0xDBF
+	int ZFudgeCliff = 0;                         // +0xDC0
+	int ZFudgeColumn = 0;                        // +0xDC4
+	int ZFudgeTunnel = 0;                        // +0xDC8
+	int ZFudgeBridge = 0;                        // +0xDCC
+	char PaletteFile[0x20] = {};                 // +0xDD0  the constructor clears the first byte only
+	DynamicVectorClass<ColorScheme *> * Palette = nullptr; // +0xDF0
 };

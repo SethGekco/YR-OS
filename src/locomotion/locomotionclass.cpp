@@ -1,7 +1,12 @@
 #include "locomotion/locomotionclass.h"
 
+#include "cell/cellclass.h"
 #include "foot/footclass.h"
+#include "graphics/matrix3dmath.h"
+#include "map/mapclass.h"
+#include "runtime/fpu.h"
 #include "tactical/tacticalclass.h"
+#include "techno/technoclass.h"
 
 #include "object/objectclass.h"
 
@@ -218,4 +223,59 @@ int LocomotionClass::Apparent_Speed()
 {
 	// Slot 334 (+0x538) of the owner, a FootClass in the game.
 	return static_cast<FootClass *>(LinkedTo)->GetCurrentSpeed();
+}
+
+namespace {
+
+// The owner's body facing as one of 32 directions, the nearest one:
+// 0 north, 8 east, and so on around.
+int Facing32(ObjectClass const * owner)
+{
+	DirStruct const facing = static_cast<TechnoClass const *>(owner)->PrimaryFacing.Current();
+	return static_cast<int>((((static_cast<unsigned>(facing.Raw) >> 10) + 1) >> 1) & 0x1F);
+}
+
+// The turn about Z for one of those directions: none for east, a sixteenth
+// of a half turn per direction (the double at 0x7E4408 is -pi/16). The
+// product is formed on the x87 stack and stored as a float; the float then
+// picks the entries of the sine and cosine tables, so both steps chop as
+// the original's do.
+float FacingAngle(int direction)
+{
+	return FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(direction - 8), -0.19634954084936207));
+}
+
+} // namespace
+
+// Both functions below read the object at +0x0C (the interface pointer's
+// +0x08), the field this class calls Owner.
+
+// gamemd 0x55A730 LocomotionClass::Draw_Matrix(VoxelIndexKey*)
+Matrix3D LocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+{
+	Matrix3D matrix;
+	Matrix3D_MakeIdentity(&matrix);
+	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(Owner)));
+	if (key != nullptr && key->Value != -1) {
+		// The facing is asked for a second time for the key.
+		key->Value = static_cast<int>(static_cast<unsigned>(key->Value) << 5);
+		key->Value |= Facing32(Owner);
+	}
+	return matrix;
+}
+
+// gamemd 0x55A7D0 LocomotionClass::Shadow_Matrix(VoxelIndexKey*)
+Matrix3D LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+{
+	CoordStruct const where = Owner->Location;
+	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y});
+	unsigned const slope = cell->SlopeIndex;
+	Matrix3D matrix;
+	CopyVoxelRampMatrix(&matrix, static_cast<int>(slope));
+	Matrix3D_RotateZ(&matrix, FacingAngle(Facing32(Owner)));
+	if (key != nullptr && key->Value != -1) {
+		key->Value = static_cast<int>(((static_cast<unsigned>(key->Value) << 6) + slope) << 5);
+		key->Value |= Facing32(Owner);
+	}
+	return matrix;
 }

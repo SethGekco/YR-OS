@@ -3,6 +3,7 @@
 #include "ini/iniclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "types/technotypeclass.h"  // ClassID
 
 DynamicVectorClass<AITriggerTypeClass *> AITriggerTypeClass::Array;
 
@@ -121,4 +122,15 @@ void AITriggerTypeClass::RegisterFailure()
 		Weight_Current = Weight_Maximum;
 	}
 	TimesCompleted = registrations + 1;
+}
+
+// gamemd 0x41E500 AITriggerTypeClass::GetClassID(ClassID *) const
+long AITriggerTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0xBA093524, 0x11D24CF4, 0x100026BC, 0x4DB08F4B.
+	*id = ClassID{0xBA093524, 0x4CF4, 0x11D2, {0xBC, 0x26, 0x00, 0x10, 0x4B, 0x8F, 0xB0, 0x4D}};
+	return 0;
 }

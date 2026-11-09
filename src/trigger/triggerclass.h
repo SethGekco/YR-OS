@@ -17,6 +17,18 @@ class TriggerTypeClass;
 class TriggerClass : public AbstractClass
 {
 public:
+	// Slot 10 (+0x28): `object` has died. A dead type or house is forgotten;
+	// a dead next trigger is skipped over. `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x726930 TriggerClass::Size() const
+	int Size() const override { return 0x48; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x726940 TriggerClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Trigger; }
 

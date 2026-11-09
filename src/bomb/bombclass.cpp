@@ -1,7 +1,11 @@
 #include "bomb/bombclass.h"
 
 #include "game/globals.h"
+#include "house/houseclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/crc.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x4389F0 BombClass::IsDeathBomb() const
 bool BombClass::IsDeathBomb() const
@@ -39,4 +43,32 @@ int BombClass::GetCurrentFlickerFrame() const
 		frame = 11;
 	}
 	return frame;
+}
+
+// gamemd 0x438B00 BombClass::GetClassID(ClassID *) const
+long BombClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0679E983, 0x11D3AD9D, 0x100016BE, 0x6CA1624B.
+	*id = ClassID{0x0679E983, 0xAD9D, 0x11D3, {0xBE, 0x16, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	return 0;
+}
+
+// gamemd 0x438A90 BombClass::ComputeCRC(CRCEngine &) const
+void BombClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	// The house (+0x28) goes in before the planter (+0x24).
+	if (OwnerHouse != nullptr) {
+		crc(OwnerHouse->Fetch_ID());
+	}
+	if (Owner != nullptr) {
+		crc(Owner->Fetch_ID());
+	}
+	if (Target != nullptr) {
+		crc(Target->Fetch_ID());
+	}
+	crc(Harmless);
 }

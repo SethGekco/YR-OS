@@ -1,0 +1,386 @@
+#pragma once
+
+#include "core/basicstructures.h"
+#include "mpgamemode/mpteam.h"
+#include "runtime/vectorclass.h"
+#include "runtime/wstring.h"
+
+class CCINIClass;
+class HouseClass;
+
+// The base of the multiplayer game modes (YRpp MPGameModeClass.h; RTTI name
+// MultiplayerGameMode, vtable 0x7EED60 with 52 slots). Slot names are
+// YRpp's, most of them placeholders: the base answers are the constants
+// below and the modes override a handful each. HWND parameters are void *.
+//
+// Slots still pure wait for members of other classes; each names its
+// address and what it waits for. The constructor (0x5D5B60, reads the
+// mode's INI file) is not converted, so the class is built with default
+// members for now.
+class MPGameModeClass
+{
+public:
+	// Slot 0 (+0x00): deletes the teams and the INI.
+	virtual ~MPGameModeClass();
+
+	// Slot 1 (+0x04).
+	// gamemd 0x5C0E30 MPGameModeClass::vt_entry_04()
+	virtual bool vt_entry_04() { return false; }
+
+	// Slot 2 (+0x08).
+	// gamemd 0x5C0E40 MPGameModeClass::vt_entry_08()
+	virtual bool vt_entry_08() { return false; }
+
+	// Slot 3 (+0x0C).
+	// gamemd 0x5C0E50 MPGameModeClass::vt_entry_0C(DWORD)
+	virtual bool vt_entry_0C(unsigned unknown) { (void)unknown; return true; }
+
+	// Slot 4 (+0x10): 0x5D62C0, gives every player his own team number
+	// (-1 for observers). Waits for NodeNameType::Array (0xA8DA74) and
+	// NodeNameType +0x6B.
+	virtual bool vt_entry_10() = 0;
+
+	// Slot 5 (+0x14).
+	// gamemd 0x5D6310 MPGameModeClass::vt_entry_14(DWORD)
+	virtual bool vt_entry_14(unsigned unknown) { (void)unknown; return true; }
+
+	// Slot 6 (+0x18).
+	// gamemd 0x5D6340 MPGameModeClass::vt_entry_18()
+	virtual bool vt_entry_18() { return true; }
+
+	// Slot 7 (+0x1C).
+	// gamemd 0x5D67A0 MPGameModeClass::vt_entry_1C(DWORD)
+	virtual bool vt_entry_1C(unsigned unknown) { (void)unknown; return true; }
+
+	// Slot 8 (+0x20).
+	// gamemd 0x5C0E60 MPGameModeClass::vt_entry_20()
+	virtual void vt_entry_20() {}
+
+	// Slot 9 (+0x24).
+	// gamemd 0x5C0E70 MPGameModeClass::vt_entry_24()
+	virtual void vt_entry_24() {}
+
+	// Slot 10 (+0x28).
+	// gamemd 0x5D5DB0 MPGameModeClass::vt_entry_28()
+	virtual int vt_entry_28() { return -2; }
+
+	// Slot 11 (+0x2C): 0 when the mode forces alliances, else -2.
+	// gamemd 0x5D5DC0 MPGameModeClass::vt_entry_2C()
+	virtual int vt_entry_2C() { return MustAlly ? 0 : -2; }
+
+	// Slot 12 (+0x30): 3 when the mode allows alliances, else -2.
+	// gamemd 0x5D5DD0 MPGameModeClass::vt_entry_30()
+	virtual int vt_entry_30() { return AlliesAllowed ? 3 : -2; }
+
+	// Slot 13 (+0x34): whether team choice `index` may be taken: 0 to 3
+	// always, and nothing else (-2, "no team", is turned down by its own
+	// test first when the mode forces alliances).
+	virtual bool CanAllyWith(int index);
+
+	// Slot 14 (+0x38).
+	// gamemd 0x5C0E80 MPGameModeClass::vt_entry_38(DWORD)
+	virtual void vt_entry_38(unsigned unknown) { (void)unknown; }
+
+	// Slot 15 (+0x3C).
+	// gamemd 0x5D6350 MPGameModeClass::IsAIAllowed()
+	virtual bool IsAIAllowed() { return AIAllowed; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x5D6360 MPGameModeClass::vt_entry_40()
+	virtual bool vt_entry_40() { return false; }
+
+	// Slot 17 (+0x44): 0x5D6370, not converted.
+	virtual int FirstValidMapIndex() = 0;
+
+	// Slots 18 to 20 (+0x48, +0x4C, +0x50): 0x5D6450, 0x5D64C0, 0x5D6540,
+	// the lobby's team dropdown (window messages); not converted.
+	virtual void PopulateTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team) = 0;
+	virtual void DrawTeamDropdown(void * window, DynamicVectorClass<MPTeam *> * teams, MPTeam * team) = 0;
+	virtual void PopulateTeamDropdownForPlayer(void * window, int index) = 0;
+
+	// Slots 21 and 22 (+0x54, +0x58): false. The list arrives by value (the
+	// seven and nine stack words YRpp shows are one int, the six words of a
+	// DynamicVectorClass<int> and, for slot 22, two more ints); all the
+	// original's body does is destroy that copy.
+	virtual bool vt_entry_54(int unknown, DynamicVectorClass<int> list);
+	virtual bool vt_entry_58(int unknown, DynamicVectorClass<int> list, int unknown8, int unknown9);
+
+	// Slot 23 (+0x5C).
+	// gamemd 0x5C0ED0 MPGameModeClass::vt_entry_5C(DWORD, DWORD, DWORD)
+	virtual bool vt_entry_5C(unsigned unknown1, unsigned unknown2, unsigned unknown3)
+	{
+		(void)unknown1; (void)unknown2; (void)unknown3;
+		return true;
+	}
+
+	// Slot 24 (+0x60).
+	// gamemd 0x5D6320 MPGameModeClass::vt_entry_60()
+	virtual bool vt_entry_60() { return true; }
+
+	// Slot 25 (+0x64).
+	// gamemd 0x5D6330 MPGameModeClass::vt_entry_64()
+	virtual bool vt_entry_64() { return true; }
+
+	// Slot 26 (+0x68).
+	// gamemd 0x5C0EE0 MPGameModeClass::vt_entry_68()
+	virtual bool vt_entry_68() { return true; }
+
+	// Slot 27 (+0x6C): 0x5D6430, a random country 0 to 9 from the
+	// scenario's generator through the session's 0x69B670 (upper range,
+	// not converted).
+	virtual int RandomHumanCountryIndex() = 0;
+
+	// Slot 28 (+0x70): the same pick as a human's, through the vtable.
+	// gamemd 0x5D6440 MPGameModeClass::RandomAICountryIndex()
+	virtual int RandomAICountryIndex() { return RandomHumanCountryIndex(); }
+
+	// Slot 29 (+0x74).
+	// gamemd 0x5C0EF0 MPGameModeClass::vt_entry_74(DWORD, DWORD)
+	virtual void vt_entry_74(unsigned unknown1, unsigned unknown2) { (void)unknown1; (void)unknown2; }
+
+	// Slot 30 (+0x78).
+	// gamemd 0x5C0F00 MPGameModeClass::vt_entry_78(DWORD)
+	virtual void vt_entry_78(unsigned unknown) { (void)unknown; }
+
+	// Slot 31 (+0x7C): 0x5D6790, clears bit 10 of the scenario's special
+	// flags. Waits for ScenarioClass +0x00 (SpecialFlags).
+	virtual bool UnfixAlliances() = 0;
+
+	// Slots 32 to 34 (+0x80, +0x84, +0x88): 0x5D6BE0, 0x5D6C70, 0x5D74A0,
+	// not converted.
+	virtual bool StartingPositionsToHouseBaseCells(char unused) = 0;
+	virtual bool StartingPositionsToHouseBaseCells2(bool arg) = 0;
+	virtual bool AllyTeams() = 0;
+
+	// Slot 35 (+0x8C).
+	// gamemd 0x5D7570 MPGameModeClass::vt_entry_8C()
+	virtual bool vt_entry_8C() { return true; }
+
+	// Slot 36 (+0x90).
+	// gamemd 0x5C0F10 MPGameModeClass::vt_entry_90()
+	virtual void vt_entry_90() {}
+
+	// Slot 37 (+0x94).
+	// gamemd 0x5C0F20 MPGameModeClass::vt_entry_94()
+	virtual void vt_entry_94() {}
+
+	// Slot 38 (+0x98).
+	// gamemd 0x5C0F30 MPGameModeClass::vt_entry_98()
+	virtual int vt_entry_98() { return -1; }
+
+	// Slot 39 (+0x9C).
+	// gamemd 0x5C0F40 MPGameModeClass::vt_entry_9C()
+	virtual void vt_entry_9C() {}
+
+	// Slot 40 (+0xA0).
+	// gamemd 0x5C0F50 MPGameModeClass::vt_entry_A0(DWORD)
+	virtual void vt_entry_A0(unsigned unknown) { (void)unknown; }
+
+	// Slot 41 (+0xA4).
+	// gamemd 0x5C0F60 MPGameModeClass::vt_entry_A4(DWORD)
+	virtual void vt_entry_A4(unsigned unknown) { (void)unknown; }
+
+	// Slot 42 (+0xA8).
+	// gamemd 0x5C0F70 MPGameModeClass::vt_entry_A8()
+	virtual bool vt_entry_A8() { return false; }
+
+	// Slot 43 (+0xAC).
+	// gamemd 0x5C0F80 MPGameModeClass::vt_entry_AC()
+	virtual void vt_entry_AC() {}
+
+	// Slot 44 (+0xB0).
+	// gamemd 0x5C0F90 MPGameModeClass::vt_entry_B0()
+	virtual void vt_entry_B0() {}
+
+	// Slot 45 (+0xB4): false, and `result` is left alone. As slots 21 and
+	// 22: the seven stack words are a by-value DynamicVectorClass<int> and
+	// one pointer (the cooperative mode's override writes an int through
+	// it).
+	virtual bool vt_entry_B4(DynamicVectorClass<int> list, int * result);
+
+	// Slot 46 (+0xB8).
+	// gamemd 0x5C0FC0 MPGameModeClass::vt_entry_B8()
+	virtual int vt_entry_B8() { return 0; }
+
+	// Slot 47 (+0xBC).
+	// gamemd 0x5C0FD0 MPGameModeClass::vt_entry_BC()
+	virtual bool vt_entry_BC() { return true; }
+
+	// Slots 48 to 51 (+0xC0 to +0xCC): 0x5D6690, 0x5D6890, 0x5D7030,
+	// 0x5D70F0, not converted.
+	virtual void CreateMPTeams(DynamicVectorClass<MPTeam *> * teams) = 0;
+	virtual CellStruct * AssignStartingPositionsToHouse(CellStruct * result, int houseIndex,
+		DynamicVectorClass<CellStruct> * cells, unsigned char * housesSatisfied) = 0;
+	virtual bool SpawnBaseUnits(HouseClass * house, unsigned unused) = 0;
+	virtual bool GenerateStartingUnits(HouseClass * house, int & amountToSpend) = 0;
+
+	bool unknown_4 = false;                // +0x04
+	DynamicVectorClass<MPTeam *> MPTeams;  // +0x08  owned: the destructor deletes them
+	WideWstring UIName;                    // +0x20
+	WideWstring CSFTooltip;                // +0x24
+	int MPModeIndex = 0;                   // +0x28
+	Wstring INIFilename;                   // +0x2C
+	Wstring MapFilter;                     // +0x30
+	bool AIAllowed = false;                // +0x34
+	CCINIClass * INI = nullptr;            // +0x38  owned
+	bool AlliesAllowed = false;            // +0x3C
+	bool wolTourney = false;               // +0x3D
+	bool wolClanTourney = false;           // +0x3E
+	bool MustAlly = false;                 // +0x3F
+
+protected:
+	// Stands in for the unconverted constructor 0x5D5B60.
+	MPGameModeClass() = default;
+};
+
+// Battle (RTTI name MultiplayerBattle, vtable 0x7EE184).
+class MPBattleClass : public MPGameModeClass
+{
+public:
+	~MPBattleClass() override;
+
+	// Slot 16 (+0x40).
+	// gamemd 0x5C0E20 MPBattleClass::vt_entry_40()
+	bool vt_entry_40() override { return true; }
+};
+
+// Land rush (RTTI name MultiplayerManBattle, vtable 0x7EE50C): the base's
+// slots throughout.
+class MPManBattleClass : public MPGameModeClass
+{
+public:
+	~MPManBattleClass() override;
+};
+
+// Free for all (RTTI name FreeForAll, vtable 0x7EE424). Slots 4 to 6 and 20
+// (0x5C5D30, 0x5C5D40, 0x5C5D90, 0x5C5DD0) wait with the base's slot 4 and
+// the dropdown.
+class MPFreeForAllClass : public MPGameModeClass
+{
+public:
+	~MPFreeForAllClass() override;
+
+	// Slots 5 and 6 (+0x14, +0x18): 0x5C5D40, 0x5C5D90, not converted.
+	bool vt_entry_14(unsigned unknown) override = 0;
+	bool vt_entry_18() override = 0;
+
+	// Slot 16 (+0x40).
+	// gamemd 0x5C5E30 MPFreeForAllClass::vt_entry_40()
+	bool vt_entry_40() override { return true; }
+};
+
+// Megawealth (RTTI name Megawealth, vtable 0x7EE5F4). Slot 35 (0x5C9430)
+// calls MapClass's 0x577F30, not converted.
+class MPMegawealthClass : public MPGameModeClass
+{
+public:
+	~MPMegawealthClass() override;
+
+	// Slot 35 (+0x8C): 0x5C9430, not converted.
+	bool vt_entry_8C() override = 0;
+};
+
+// Unholy alliance (RTTI name UnholyAlliance, vtable 0x7EE814). Slots 4 to 6
+// (0x5CB3F0, 0x5CB400, 0x5CB430) set and test the session's Bases option
+// (0xA8B258), which src/session does not declare yet; slot 50 (0x5CB440) is
+// not converted.
+class MPUnholyAllianceClass : public MPGameModeClass
+{
+public:
+	~MPUnholyAllianceClass() override;
+
+	// Slots 5 and 6 (+0x14, +0x18): 0x5CB400, 0x5CB430, not converted.
+	bool vt_entry_14(unsigned unknown) override = 0;
+	bool vt_entry_18() override = 0;
+};
+
+// Siege (RTTI name MultiplayerSiege, vtable 0x7EE6FC). Slots 4, 5, 33, 48
+// and 50 (0x5CA680, 0x5CA6D0, 0x5CA800, 0x5CA9B0, 0x5CAAC0) are not
+// converted; slot 31 (0x5CA7F0) jumps to the base's UnfixAlliances and
+// waits with it.
+class MPSiegeClass : public MPGameModeClass
+{
+public:
+	~MPSiegeClass() override;
+
+	// Slot 5 (+0x14): 0x5CA6D0, not converted.
+	bool vt_entry_14(unsigned unknown) override = 0;
+
+	// Slot 6 (+0x18): the base's answer, coded as its own function (a jump
+	// to 0x5D6340).
+	// gamemd 0x5CA7D0 MPSiegeClass::vt_entry_18()
+	bool vt_entry_18() override { return MPGameModeClass::vt_entry_18(); }
+
+	// Slot 15 (+0x3C): no computer players, whatever the INI says.
+	// gamemd 0x5CA7E0 MPSiegeClass::IsAIAllowed()
+	bool IsAIAllowed() override { return false; }
+};
+
+// (?) Cooperative campaign (RTTI name MPCooperative, vtable 0x7EE27C; YRpp
+// has no class for it, the name follows its siblings). The mode overrides
+// most slots; only the constant ones are converted, and its constructor and
+// destructor (0x5C1640, behind the vtable's 0x5C4F10) are not.
+class MPCooperativeClass : public MPGameModeClass
+{
+public:
+	// Slot 1 (+0x04).
+	// gamemd 0x5C4EE0 MPCooperativeClass::vt_entry_04()
+	bool vt_entry_04() override { return true; }
+
+	// Slot 2 (+0x08).
+	// gamemd 0x5C4EF0 MPCooperativeClass::vt_entry_08()
+	bool vt_entry_08() override { return true; }
+
+	// Slot 9 (+0x24): raises the flag at +0x340.
+	// gamemd 0x5C1CB0 MPCooperativeClass::vt_entry_24()
+	void vt_entry_24() override { Unknown_340 = true; }
+
+	// Slot 15 (+0x3C).
+	// gamemd 0x5C3700 MPCooperativeClass::IsAIAllowed()
+	bool IsAIAllowed() override { return false; }
+
+	// Slot 35 (+0x8C): the base's answer (a jump to 0x5D7570).
+	// gamemd 0x5C36F0 MPCooperativeClass::vt_entry_8C()
+	bool vt_entry_8C() override { return MPGameModeClass::vt_entry_8C(); }
+
+	// Slot 38 (+0x98).
+	// gamemd 0x5C42C0 MPCooperativeClass::vt_entry_98()
+	int vt_entry_98() override { return 2; }
+
+	// Slot 47 (+0xBC).
+	// gamemd 0x5C4F00 MPCooperativeClass::vt_entry_BC()
+	bool vt_entry_BC() override { return false; }
+
+	// The mode's other overrides, not converted (slots 5 to 8, 10, 14, 22
+	// to 26, 28 to 30, 36, 37, 39 to 46: 0x5C1D80, 0x5C1DC0, 0x5C17B0,
+	// 0x5C1A10, 0x5C1FA0, 0x5C2640, 0x5C2040, 0x5C2100, 0x5C2680, 0x5C2710,
+	// 0x5C30C0, 0x5C35F0, 0x5C2A60, 0x5C21A0, 0x5C3F80, 0x5C4110, 0x5C3F30,
+	// 0x5C3710, 0x5C44E0, 0x5C42D0, 0x5C46E0, 0x5C4CA0, 0x5C4E90, 0x5C4670).
+	// Pure again here so that the base's answers do not stand in for them.
+	bool vt_entry_14(unsigned unknown) override = 0;
+	bool vt_entry_18() override = 0;
+	bool vt_entry_1C(unsigned unknown) override = 0;
+	void vt_entry_20() override = 0;
+	int vt_entry_28() override = 0;
+	void vt_entry_38(unsigned unknown) override = 0;
+	bool vt_entry_58(int unknown, DynamicVectorClass<int> list, int unknown8, int unknown9) override = 0;
+	bool vt_entry_5C(unsigned unknown1, unsigned unknown2, unsigned unknown3) override = 0;
+	bool vt_entry_60() override = 0;
+	bool vt_entry_64() override = 0;
+	bool vt_entry_68() override = 0;
+	int RandomAICountryIndex() override = 0;
+	void vt_entry_74(unsigned unknown1, unsigned unknown2) override = 0;
+	void vt_entry_78(unsigned unknown) override = 0;
+	void vt_entry_90() override = 0;
+	void vt_entry_94() override = 0;
+	void vt_entry_9C() override = 0;
+	void vt_entry_A0(unsigned unknown) override = 0;
+	void vt_entry_A4(unsigned unknown) override = 0;
+	bool vt_entry_A8() override = 0;
+	void vt_entry_AC() override = 0;
+	void vt_entry_B0() override = 0;
+	bool vt_entry_B4(DynamicVectorClass<int> list, int * result) override = 0;
+	int vt_entry_B8() override = 0;
+
+	bool Unknown_340 = false;  // +0x340  (?) raised by slot 9 and by slot 22 (0x5C2040) when the list changed
+};

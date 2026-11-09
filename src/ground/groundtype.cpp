@@ -9,6 +9,8 @@ char const * const LandNames[12] = {
 	"Beach", "Rough", "Ice", "Railroad", "Tunnel", "Weeds",
 };
 
+Data Array[12];
+
 } // namespace GroundType
 
 // gamemd 0x48DF80 GroundType::GetLandTypeFromName(char const *)

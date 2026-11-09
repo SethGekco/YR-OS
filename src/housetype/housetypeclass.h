@@ -12,7 +12,36 @@
 class HouseTypeClass : public AbstractTypeClass
 {
 public:
+	// Slots 1 and 2 (+0x04, +0x08), IUnknown: a country is never counted.
+	// gamemd 0x512740 HouseTypeClass::AddRef()
+	unsigned long AddRef() override { return 1; }
+	// gamemd 0x512750 HouseTypeClass::Release()
+	unsigned long Release() override { return 1; }
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {1DD43928-046B-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 4 (+0x10), IPersistStream: always 0 (S_OK, "changed").
+	// gamemd 0x512280 HouseTypeClass::IsDirty() const
+	long IsDirty() const override { return 0; }
+
+	// Slot 7 (+0x1C), IPersistStream: 0x1B4 bytes (the object and the
+	// stream's four-byte prefix); E_POINTER without `size`.
+	long GetSizeMax(unsigned long long * size) const override;
+
+	// Slot 11 (+0x2C): mov eax, 0xE.
+	// gamemd 0x512710 HouseTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::HouseType; }
+
+	// Slot 12 (+0x30): the object's size, 0x1B0 bytes.
+	// gamemd 0x512720 HouseTypeClass::Size() const
+	int Size() const override { return 0x1B0; }
+
+	// Slot 16 (+0x40): the index at +0xB4, not the one at +0xB8 the
+	// lookups read.
+	// gamemd 0x512730 HouseTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return TypeIndex; }
 
 	// Items and Count of the DynamicVectorClass<HouseTypeClass*>
 	// HouseTypeClass::Array at 0xA83C98 (MERGE when the vector exists).
@@ -23,6 +52,8 @@ public:
 	// ignored); -2 for "<random>", -1 for no match or a null name.
 	static int FindIndexOfName(char const * name);
 
+	char ParentCountry[25] = {};  // +0x98  ParentCountry=: the country whose owner bit this one uses
+	int TypeIndex = -1;           // +0xB4  YRpp ArrayIndex (the name is taken by +0xB8 here): what slot 16 answers
 	int ArrayIndex = -1;          // +0xB8
 	int SideIndex = -1;           // +0xBC  index in SideClass::Array
 	int ColorSchemeIndex = -1;    // +0xC0
@@ -52,4 +83,5 @@ public:
 	float BuildtimeBuildingsMult = 1.0f; // +0x140
 	float BuildtimeDefensesMult = 1.0f;  // +0x144
 	float IncomeMult = 1.0f;      // +0x148
+	bool MultiplayPassive = false;  // +0x1A6  MultiplayPassive=: a country that takes no part in a multiplayer game
 };

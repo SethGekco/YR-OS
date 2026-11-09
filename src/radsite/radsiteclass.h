@@ -14,6 +14,17 @@ class LightSourceClass;
 class RadSiteClass : public AbstractClass
 {
 public:
+	// Slot 13 (+0x34): only the base's words.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x65B3A0 RadSiteClass::Size() const
+	int Size() const override { return 0x74; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// Every radiation site: the DynamicVectorClass<RadSiteClass*> at
 	// 0xB04BD0.
 	static DynamicVectorClass<RadSiteClass *> Array;

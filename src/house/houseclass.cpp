@@ -1,6 +1,7 @@
 #include "house/houseclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
@@ -10,6 +11,10 @@
 #include "object/objectclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "team/teamclass.h"
+#include "techno/technoclass.h"
+#include "trigger/triggerclass.h"
+#include "trigger/triggertypeclass.h"
 #include "types/technotypeclass.h"
 #include "types/tiberiumclass.h"
 #include "unittype/unittypeclass.h"
@@ -565,8 +570,8 @@ CoordStruct * HouseClass::GetBaseCenterCoords(CoordStruct * result) const
 		*result = CoordStruct{0, 0, 0};
 		return result;
 	}
-	// The cell's position through its GetCoords slot (CellClass's own entry
-	// is not converted yet: AbstractClass's answers zero).
+	// The cell's position through its GetCoords slot (CellClass's entry,
+	// 0x486840: the centre of the cell at its floor height).
 	CellClass const * cell = MapClass::Instance.GetCellAt(center);
 	CoordStruct coords;
 	*result = *cell->GetCoords(&coords);
@@ -1037,4 +1042,216 @@ void HouseClass::UpdateAllSilos(int prevStorage, int prevTotalStorage)
 			}
 		}
 	}
+}
+
+// The counter a factory building of `object`'s kind is counted in, or null
+// (the switch 0x4FF980 and 0x4FFA50 share, written once).
+static int * FactoryCounter(HouseClass * house, ObjectClass * object)
+{
+	TechnoTypeClass const * type = object->GetTechnoType();
+	bool const naval = type != nullptr && type->Naval;
+	switch (static_cast<int>(static_cast<BuildingClass *>(object)->Type->Factory)) {
+	case 1:    // Unit
+	case 0x28: // UnitType
+		return naval ? &house->NumShipyards : &house->NumWarFactories;
+	case 2: // Aircraft
+	case 3: // AircraftType
+		return &house->NumAirpads;
+	case 6: // Building
+	case 7: // BuildingType
+		return &house->NumConYards;
+	case 0xF:  // Infantry
+	case 0x10: // InfantryType
+		return &house->NumBarracks;
+	default:
+		return nullptr;
+	}
+}
+
+// gamemd 0x4FF980 HouseClass::RemoveFactoryCount(ObjectClass *) (?)
+void HouseClass::RemoveFactoryCount(ObjectClass * object)
+{
+	if (object->WhatAmI() != AbstractType::Building) {
+		return;
+	}
+	if (int * counter = FactoryCounter(this, object)) {
+		--*counter;
+	}
+}
+
+// gamemd 0x4FFA50 HouseClass::AddFactoryCount(ObjectClass *) (?)
+void HouseClass::AddFactoryCount(ObjectClass * object)
+{
+	if (object->WhatAmI() != AbstractType::Building) {
+		return;
+	}
+	if (int * counter = FactoryCounter(this, object)) {
+		++*counter;
+	}
+}
+
+// gamemd 0x4FB920 HouseClass::SDDTORAllAndTriggers()
+void HouseClass::SDDTORAllAndTriggers()
+{
+	// Both loops re-read Items and Count every turn and step back after a
+	// deletion: the destructors of the executable take the object out of
+	// its array. One that did not would be found again at the same index
+	// (and freed twice there).
+	for (int index = 0; index < TechnoClass::Array.Count; ++index) {
+		TechnoClass * techno = TechnoClass::Array.Items[index];
+		if (techno->Owner == this) { // read before the null test, as in the original
+			delete techno;
+			--index;
+		}
+	}
+	for (int index = 0; index < TriggerClass::Array.Count; ++index) {
+		TriggerClass * trigger = TriggerClass::Array.Items[index];
+		if (trigger->Type->House == Type) {
+			delete trigger;
+			--index;
+		}
+	}
+	delete this; // the scalar deleting destructor, slot 8 (+0x20)
+}
+
+// gamemd 0x5046F0 HouseClass::GetClassID(CLSID *) const
+long HouseClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords at 0x7EA940.. are D9D4A910, 11D187C6, A00007B7,
+	// D1AFDD24.
+	*id = ClassID{0xD9D4A910u, 0x87C6, 0x11D1, {0xB7, 0x07, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
+}
+
+// gamemd 0x50D610 HouseClass::RecordStartingForces() (?)
+void HouseClass::RecordStartingForces()
+{
+	// The count is read once; entries are made exactly as AddStartingUnit
+	// makes them (the allocation and the vector's AddItem are inlined in
+	// the original).
+	for (int index = TechnoClass::Array.Count - 1; index >= 0; --index) {
+		TechnoClass * techno = TechnoClass::Array.Items[index];
+		if (techno->Owner != this) {
+			continue;
+		}
+		CellStruct cell;
+		techno->GetMapCoords(&cell);
+		AddStartingUnit(techno->GetTechnoType(), cell);
+	}
+}
+
+// gamemd 0x5013A0 HouseClass::Fire_Sale()
+long HouseClass::Fire_Sale()
+{
+	if (OwnedBuildings <= 0) {
+		return 1; // S_FALSE
+	}
+	// The count is read once: a sale that shortened the list would leave
+	// the original reading past its end; here the walk also stops at the
+	// live count.
+	int const count = Buildings.Count;
+	for (int index = 0; index < count && index < Buildings.Count; ++index) {
+		BuildingClass * building = Buildings.Items[index];
+		if (building != nullptr && !building->InLimbo && building->Health > 0) {
+			building->Sell(1);
+		}
+	}
+	return 0; // S_OK
+}
+
+// gamemd 0x5095D0 HouseClass::CountTeamsOfType(TeamTypeClass *) const (?)
+int HouseClass::CountTeamsOfType(TeamTypeClass const * type) const
+{
+	int count = 0;
+	for (int index = TeamClass::ArrayCount - 1; index >= 0; --index) {
+		TeamClass const * team = TeamClass::ArrayItems[index];
+		if (team != nullptr && team->Owner == this && team->Type == type) {
+			++count;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x505310 HouseClass::FirstOwnedFromArray(DynamicVectorClass<BuildingTypeClass *> const &) const (?)
+BuildingTypeClass * HouseClass::FirstOwnedFromArray(DynamicVectorClass<BuildingTypeClass *> const & types) const
+{
+	// shl by cl: only the low five bits of the index count, so "not
+	// found" (-1) tests bit 31 and "<random>" (-2) bit 30.
+	int const country = HouseTypeClass::FindIndexOfName(Type->ParentCountry);
+	unsigned const mask = 1u << (static_cast<unsigned>(country) & 31u);
+	for (int index = 0; index < types.Count; ++index) {
+		BuildingTypeClass * type = types.Items[index];
+		if ((type->OwnerFlags & mask) != 0) {
+			return type;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x510E10 HouseClass::GetPlayerAtName(int, char *, int) (?)
+void HouseClass::GetPlayerAtName(int houseNumber, char * buffer, int size)
+{
+	if (size < 16) {
+		if (size < 1) {
+			return;
+		}
+		*buffer = '\0';
+	}
+	char const * name = ""; // 0x889F64
+	switch (houseNumber) {
+	case 4475: name = "<Player @ A>"; break;
+	case 4476: name = "<Player @ B>"; break;
+	case 4477: name = "<Player @ C>"; break;
+	case 4478: name = "<Player @ D>"; break;
+	case 4479: name = "<Player @ E>"; break;
+	case 4480: name = "<Player @ F>"; break;
+	case 4481: name = "<Player @ G>"; break;
+	case 4482: name = "<Player @ H>"; break;
+	default: break;
+	}
+	// The original copies the name and its terminator whatever `size`
+	// says (13 bytes into a buffer that may hold 1 to 12). Only what
+	// fits is written here, closed with a terminator.
+	std::size_t const length = std::strlen(name);
+	std::size_t const room = static_cast<std::size_t>(size);
+	if (length + 1 <= room) {
+		std::memcpy(buffer, name, length + 1);
+	} else {
+		std::memcpy(buffer, name, room - 1);
+		buffer[room - 1] = '\0';
+	}
+}
+
+// gamemd 0x510860 BasePlanningCellContainer::AddCapacity(int)
+bool BasePlanningCellContainer::AddCapacity(int additionalCapacity)
+{
+	if (additionalCapacity < 0) {
+		return false;
+	}
+	BasePlanningCell * items = new (std::nothrow) BasePlanningCell[static_cast<std::size_t>(Capacity + additionalCapacity)];
+	if (items == nullptr) {
+		return false;
+	}
+	for (int index = 0; index < Count; ++index) {
+		items[index] = Items[index];
+	}
+	delete[] Items;
+	Items = items;
+	Capacity += additionalCapacity;
+	Unknown_10 = 0;
+	return true;
+}
+
+// gamemd 0x5108F0 BasePlanningCellContainer::Comparator(const void *, const void *)
+int BasePlanningCellContainer::Comparator(void const * left, void const * right)
+{
+	int const a = static_cast<BasePlanningCell const *>(left)->Weight;
+	int const b = static_cast<BasePlanningCell const *>(right)->Weight;
+	if (a == b) {
+		return 0;
+	}
+	return a > b ? 1 : -1;
 }

@@ -13,6 +13,14 @@ public:
 	// gamemd 0x41CFB0 AircraftTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AircraftType; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0xE10).
+	// gamemd 0x41CFC0 AircraftTypeClass::Size() const
+	int Size() const override { return 0xE10; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x41CFD0 AircraftTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

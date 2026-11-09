@@ -1,5 +1,11 @@
 #include "techno/veterancystruct.h"
 
+// gamemd 0x74FF30 VeterancyStruct::VeterancyStruct()
+VeterancyStruct::VeterancyStruct()
+	: Veterancy(0.0f)
+{
+}
+
 // gamemd 0x74FF90 VeterancyStruct::IsVeteran() const
 bool VeterancyStruct::IsVeteran() const
 {

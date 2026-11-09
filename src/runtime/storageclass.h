@@ -12,6 +12,9 @@ struct StorageClass
 {
 	static int const TiberiumCount = 4;
 
+	// Nothing held.
+	StorageClass();
+
 	// The amounts summed, truncated to a whole number after every addition
 	// (the original keeps the running total in an int).
 	float GetTotalAmount() const;

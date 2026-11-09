@@ -1,6 +1,7 @@
 #include "overlaytype/overlaytypeclass.h"
 
 #include "cell/cellclass.h"
+#include "types/technotypeclass.h"
 
 DynamicVectorClass<OverlayTypeClass *> OverlayTypeClass::Array;
 OverlayTypeClass **& OverlayTypeClass::ArrayItems = OverlayTypeClass::Array.Items;
@@ -19,4 +20,15 @@ CellStruct * OverlayTypeClass::GetFoundationData(bool includeBib) const
 	(void)includeBib;
 	static CellStruct data[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
 	return data;
+}
+
+// gamemd 0x5FEC30 OverlayTypeClass::GetClassID(CLSID *) const
+long OverlayTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: 5AF2CE79, 11D20634, 6000A4AC, B55B0508.
+	*id = ClassID{0x5AF2CE79u, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
 }

@@ -16,6 +16,19 @@ public:
 	// gamemd 0x4393E0 BombClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Bomb; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x5C).
+	// gamemd 0x4393D0 BombClass::Size() const
+	int Size() const override { return 0x5C; }
+
+	// Slot 13 (+0x34): the base's values, the ids of the owning house, the
+	// planter and the target (in that order, each only when set), then
+	// the Harmless flag.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// The DeathBomb flag (a BOOL in the executable).
 	bool IsDeathBomb() const;
 

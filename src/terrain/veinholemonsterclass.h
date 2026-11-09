@@ -3,6 +3,8 @@
 #include "core/basicstructures.h"
 #include "terrain/terrainclass.h"
 
+struct ClassID;  // types/technotypeclass.h
+
 // A veinhole monster (YRpp VeinholeMonsterClass.h): a TerrainClass (0xE0
 // bytes) followed by the growth logic and the animation state, 0x108 bytes
 // in all. Only the fields the converted functions read are declared.
@@ -14,6 +16,18 @@
 class VeinholeMonsterClass : public TerrainClass
 {
 public:
+	// Slot 30 (+0x78): no layer (-1): the monster is drawn by its own code.
+	// gamemd 0x74F330 VeinholeMonsterClass::InWhichLayer() const
+	Layer InWhichLayer() const override { return Layer::None; }
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x74F320 VeinholeMonsterClass::Size() const
+	int Size() const override { return 0x108; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// Items and Count of the DynamicVectorClass<VeinholeMonsterClass*>
 	// VeinholeMonsterClass::Array at 0xB1D290 (MERGE when the vector exists).
 	static VeinholeMonsterClass ** ArrayItems;  // 0xB1D294

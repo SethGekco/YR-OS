@@ -1,5 +1,7 @@
 #include "trigger/triggerclass.h"
 
+#include "types/technotypeclass.h"
+
 #include "game/globals.h"
 #include "scenario/scenarioclass.h"
 #include "trigger/teventclass.h"
@@ -169,5 +171,33 @@ TriggerClass::TriggerClass(TriggerTypeClass * type)
 			|| (difficulty == 2 && !Type->Difficulty[2])) {
 			Enabled = false;
 		}
+	}
+}
+
+// gamemd 0x726820 TriggerClass::GetClassID(ClassID *) const
+long TriggerClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0xC02D1590, 0x11D20A2A, 0x6000A7AC, 0xB55B0508.
+	*id = ClassID{0xC02D1590, 0x0A2A, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x726690 TriggerClass::PointerExpired(AbstractClass *, bool)
+void TriggerClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (reinterpret_cast<AbstractClass *>(Type) == object) {
+		Type = nullptr;
+	}
+	// The executable would read address 0x28 for a null object with no next
+	// trigger; the null stays here.
+	if (NextTrigger != nullptr && static_cast<AbstractClass *>(NextTrigger) == object) {
+		NextTrigger = NextTrigger->NextTrigger;
+	}
+	if (reinterpret_cast<AbstractClass *>(House) == object) {
+		House = nullptr;
 	}
 }

@@ -7,6 +7,12 @@
 // truncating mode and wait for the project's float policy.
 struct VeterancyStruct
 {
+	// A rookie (0.0).
+	VeterancyStruct();
+	// A given experience (no counterpart in the executable; for tests and
+	// the loading path).
+	explicit VeterancyStruct(float value) : Veterancy(value) {}
+
 	bool IsVeteran() const;   // 1.0 <= Veterancy < 2.0
 	bool IsElite() const;     // Veterancy >= 2.0
 

@@ -6,7 +6,9 @@
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
+#include "runtime/crc.h"
 #include "runtime/fpu.h"
+#include "session/sessionclass.h"
 #include "techno/technoclass.h"
 #include "trigger/tagclass.h"
 #include "types/objecttypeclass.h"
@@ -416,6 +418,19 @@ int ObjectClass::KickOutUnit(TechnoClass *, CellStruct)
 	return 0; // KickOutResult::Failed
 }
 
+// gamemd 0x5F5B90 ObjectClass::GetFoundationData(bool) const
+CellStruct * ObjectClass::GetFoundationData(bool includeBib) const
+{
+	// A function-level static in the executable (0xAC139C, its guard at
+	// 0xAC1398; the exit-time destructor it registers does nothing).
+	static CellStruct terminator{0x7FFF, 0x7FFF};
+	if (GetType() == nullptr) {
+		return &terminator;
+	}
+	// The type is asked for a second time.
+	return GetType()->GetFoundationData(includeBib);
+}
+
 // gamemd 0x5B3A50 ObjectClass::DrawIt(Point2D const *, RectangleStruct const *) const
 // (slot 69 of both the ObjectClass and the MissionClass vtable)
 void ObjectClass::DrawIt(Point2D const *, RectangleStruct const *) const
@@ -723,6 +738,23 @@ void ObjectClass::SetZ(int z)
 	Location.Z = z;
 }
 
+// gamemd 0x5F60A0 ObjectClass::MarkAllOccupationBits(CoordStruct const &)
+void ObjectClass::MarkAllOccupationBits(CoordStruct const & coords)
+{
+	// The mirror of UnmarkAllOccupationBits below: the same choice between
+	// the bridge's bits and the ground's, the bit set instead of cleared.
+	int const ground = MapClass::Instance.GetZPos(coords);
+	if (ground + Unsorted::BridgeHeight <= coords.Z) {
+		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+		if ((cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+			cell->AltOccupationFlags |= 0x40u;
+			return;
+		}
+	}
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+	cell->OccupationFlags |= 0x40u;
+}
+
 // gamemd 0x5F6120 ObjectClass::UnmarkAllOccupationBits(CoordStruct const &)
 void ObjectClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 {
@@ -738,4 +770,99 @@ void ObjectClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 	}
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
 	cell->OccupationFlags &= ~0x40u;
+}
+
+// gamemd 0x5F3E30 ObjectClass::GetImage() const
+SHPStruct * ObjectClass::GetImage() const
+{
+	// A tail jump into the type's slot 39; a missing type is not checked.
+	return GetType()->GetImage();
+}
+
+// gamemd 0x41BDD0 ObjectClass::GetTargetCoords(CoordStruct *) const
+CoordStruct * ObjectClass::GetTargetCoords(CoordStruct * result) const
+{
+	CoordStruct coords;
+	*result = *GetCoords(&coords);
+	return result;
+}
+
+// gamemd 0x41BE30 ObjectClass::GetExitCoords(CoordStruct *, DWORD) const
+CoordStruct * ObjectClass::GetExitCoords(CoordStruct * result, int unused) const
+{
+	(void)unused;
+	CoordStruct coords;
+	*result = *GetCoords(&coords);
+	return result;
+}
+
+// gamemd 0x5F6A70 ObjectClass::IsOnBridge(TechnoClass *) const
+bool ObjectClass::IsOnBridge(TechnoClass * docker) const
+{
+	// The answer of last resort is OnBridge as it was on entry; the two
+	// tests read the flag again after the destination was asked for.
+	bool const wasOnBridge = OnBridge;
+	CoordStruct buffer;
+	CoordStruct const destination = *GetDestination(&buffer, docker);
+	int const groundThere = MapClass::Instance.GetZPos(destination);
+	int const groundHere = MapClass::Instance.GetZPos(Location);
+	int const threeLevels = Unsorted::LevelHeight * 3;
+	if (!OnBridge && groundHere - groundThere > threeLevels) {
+		CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{destination.X, destination.Y});
+		if ((cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+			return true;
+		}
+	}
+	if (OnBridge && groundThere - groundHere > threeLevels) {
+		return false;
+	}
+	return wasOnBridge;
+}
+
+// gamemd 0x5F5FA0 ObjectClass::SetHeight(int)
+void ObjectClass::SetHeight(int height)
+{
+	if (OnBridge) {
+		height += Unsorted::BridgeHeight;
+	}
+	if (IsOnMap) {
+		// Taken off the cells first: the ground is asked for after that.
+		Mark(MarkType::Up);
+		Location.Z = MapClass::Instance.GetZPos(Location) + height;
+		Mark(MarkType::Down);
+		return;
+	}
+	Location.Z = MapClass::Instance.GetZPos(Location) + height;
+}
+
+// gamemd 0x5F6250 ObjectClass::ComputeCRC(CRCEngine &) const
+void ObjectClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	// The two ids come through the IRTTITypeInfo interface at +0x04 of the
+	// other object (its slot 4), which is Fetch_ID here.
+	if (NextObject != nullptr) {
+		crc(NextObject->Fetch_ID());
+	}
+	if (AttachedTag != nullptr) {
+		crc(AttachedTag->Fetch_ID());
+	}
+	crc(Health);
+	crc(IsOnMap);
+	// What each player sees and selects differs between the machines of a
+	// network game, so the two flags count only where there is one machine.
+	int const mode = SessionClass::Instance.GameMode;
+	if (mode == static_cast<int>(GameMode::Campaign) || mode == static_cast<int>(GameMode::Skirmish)) {
+		crc(NeedsRedraw);
+		crc(IsSelected);
+	}
+	crc(InLimbo);
+	crc(HasParachute);
+	crc(OnBridge);
+	crc(IsFallingDown);
+	crc(IsABomb);
+	crc(IsAlive);
+	crc(Location.X);
+	crc(Location.Y);
+	crc(Location.Z);
 }

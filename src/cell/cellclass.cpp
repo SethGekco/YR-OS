@@ -1,15 +1,23 @@
 #include "cell/cellclass.h"
 
+#include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "overlay/overlayclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "session/sessionclass.h"
+#include "terrain/terrainclass.h"
+#include "terraintype/terraintypeclass.h"
 #include "tube/tubeclass.h"
+#include "types/technotypeclass.h"  // ClassID
+#include "types/tiberiumclass.h"
 
 namespace Unsorted {
 
@@ -753,4 +761,197 @@ int CellClass::OccupationBitOfPosition(CoordStruct const & coords)
 		return 0;
 	}
 	return quarter + 1;
+}
+
+// gamemd 0x485200 CellClass::GetClassID(ClassID *) const
+long CellClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0xC1BF99CE, 0x11D21A8C, 0x60007581, 0xB55B0508.
+	*id = ClassID{0xC1BF99CE, 0x1A8C, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x47E8A0 CellClass::AddContent(ObjectClass*, bool)
+void CellClass::AddContent(ObjectClass * object, bool alt)
+{
+	ObjectClass * head = alt ? AltObject : FirstObject;
+	if (object == nullptr) {
+		return;
+	}
+
+	if (object->WhatAmI() == AbstractType::Building && head != nullptr) {
+		// A building goes behind everything already here.
+		ObjectClass * last = head;
+		while (last->NextObject != nullptr) {
+			last = last->NextObject;
+		}
+		last->NextObject = object;
+		object->NextObject = nullptr;
+	} else if (head == nullptr || head->NextObject != object) {
+		// Everything else goes to the front. Nothing guards against an
+		// object that is already the head (it would then follow itself);
+		// only the object that is the second link is left alone.
+		object->NextObject = head;
+		if (alt) {
+			AltObject = object;
+		} else {
+			FirstObject = object;
+		}
+	}
+
+	// The player at this computer sees what arrives on a cell that is
+	// neither shrouded nor fogged; outside a campaign (GameMode 0) the
+	// object is told so even when the cell is hidden. Fog is only asked
+	// about when the cell is not shrouded.
+	CoordStruct const center{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, GetFloorHeight(Point2D{0x80, 0x80})};
+	bool const hidden = MapClass::Instance.IsLocationShrouded(center) || MapClass::Instance.IsLocationFogged(center);
+	if (!hidden || SessionClass::Instance.GameMode != 0) {
+		object->DiscoveredBy(HouseClass::CurrentPlayer);
+	}
+
+	if (object->WhatAmI() != AbstractType::Infantry && object->IsStandingStill()) {
+		if (object->WhatAmI() == AbstractType::Building) {
+			// At ground level under the cell's centre, whatever the ramp.
+			object->MarkAllOccupationBits(CoordStruct{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0});
+		} else {
+			object->MarkAllOccupationBits(object->Location);
+		}
+	}
+}
+
+// gamemd 0x480A30 CellClass::GetCellCoords(CoordStruct*) const
+CoordStruct * CellClass::GetCellCoords(CoordStruct * result) const
+{
+	int const height = GetFloorHeight(Point2D{0x80, 0x80});
+	result->X = MapCoords.X * 256 + 128;
+	result->Y = MapCoords.Y * 256 + 128;
+	result->Z = height;
+	return result;
+}
+
+// gamemd 0x486840 CellClass::GetCoords(CoordStruct *) const
+CoordStruct * CellClass::GetCoords(CoordStruct * result) const
+{
+	int const x = MapCoords.X * 256 + 128;
+	int const y = MapCoords.Y * 256 + 128;
+	// The whole coordinates go in; GetFloorHeight keeps their low bytes
+	// (0x80, 0x80), so this is the height at the centre.
+	int const height = GetFloorHeight(Point2D{x, y});
+	result->X = x;
+	result->Y = y;
+	result->Z = height;
+	return result;
+}
+
+// gamemd 0x487950 CellClass::IsShrouded() const
+bool CellClass::IsShrouded() const
+{
+	CoordStruct center;
+	GetCellCoords(&center);
+	return MapClass::Instance.IsLocationShrouded(center);
+}
+
+// gamemd 0x4879B0 CellClass::IsFogged()
+bool CellClass::IsFogged() const
+{
+	CoordStruct center;
+	GetCellCoords(&center);
+	return MapClass::Instance.IsLocationFogged(center);
+}
+
+// gamemd 0x485010 CellClass::GetContainedTiberiumIndex() const
+int CellClass::GetContainedTiberiumIndex() const
+{
+	return OverlayClass::GetTiberiumType(OverlayTypeIndex);
+}
+
+// gamemd 0x484FF0 CellClass::GetUIName() const
+WideChar const * CellClass::GetUIName() const
+{
+	int const index = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (index == -1) {
+		return nullptr;
+	}
+	return TiberiumClass::ArrayItems[index]->UIName;
+}
+
+// gamemd 0x485020 CellClass::GetContainedTiberiumValue() const
+int CellClass::GetContainedTiberiumValue() const
+{
+	int const index = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (index == -1) {
+		return 0;
+	}
+	// OverlayData is the ore's frame: one unit of ore per step, the first
+	// frame being one unit.
+	return TiberiumClass::ArrayItems[index]->Value * (OverlayData + 1);
+}
+
+// gamemd 0x481870 CellClass::UpdateThreat(unsigned int, int)
+void CellClass::UpdateThreat(unsigned houseIndex, int delta)
+{
+	int const index = MapClass::GetThreatPosedIndex(MapCoords);
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (house != nullptr && house->ArrayIndex != static_cast<int>(houseIndex)
+		    && !house->IsAlliedWith(static_cast<int>(houseIndex))) {
+			house->AdjustThreatPosed(index, delta);
+		}
+	}
+}
+
+// gamemd 0x4838E0 CellClass::CanTiberiumGerminate(TiberiumClass*)
+bool CellClass::CanTiberiumGerminate(TiberiumClass const * /*tiberium*/) const
+{
+	if (!MapClass::Instance.IsWithinUsableArea(MapCoords, true)) {
+		return false;
+	}
+	// Neither a bridge head nor the body of a bridge.
+	if ((static_cast<unsigned>(Flags) & 0x500u) != 0) {
+		return false;
+	}
+
+	if (Game::IsActive) {
+		// Only the first building of the chain is looked at: alive and
+		// visible, it keeps ore off; dead or invisible, the search stops
+		// all the same.
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() == AbstractType::Building) {
+				BuildingClass const * const building = static_cast<BuildingClass const *>(object);
+				if (building->Health > 0 && !building->Type->Invisible && !building->Type->InvisibleInGame) {
+					return false;
+				}
+				break;
+			}
+		}
+		// The executable tests the flag again here; nothing between the
+		// two tests can change it.
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() == AbstractType::Terrain) {
+				if (static_cast<TerrainClass const *>(object)->Type->SpawnsTiberium) {
+					return false;
+				}
+				break;
+			}
+		}
+	}
+
+	if (!GroundType::Array[static_cast<int>(Land)].Buildable) {
+		return false;
+	}
+	if (OverlayTypeIndex != -1) {
+		return false;
+	}
+	if (SlopeIndex != 0) {
+		return false;
+	}
+	// A tile index outside the theater's tiles passes.
+	if (IsoTileTypeIndex >= 0 && IsoTileTypeIndex < IsometricTileTypeClass::Array.Count
+	    && !IsometricTileTypeClass::Array.Items[IsoTileTypeIndex]->AllowTiberium) {
+		return false;
+	}
+	return true;
 }

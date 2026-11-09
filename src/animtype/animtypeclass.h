@@ -13,6 +13,14 @@ public:
 	// gamemd 0x428E50 AnimTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AnimType; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x378).
+	// gamemd 0x428E70 AnimTypeClass::Size() const
+	int Size() const override { return 0x378; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x428E60 AnimTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

@@ -1,5 +1,8 @@
 #include "team/scriptclass.h"
 
+#include "runtime/crc.h"
+#include "types/technotypeclass.h"
+
 // gamemd 0x691500 ScriptClass::GetCurrentAction(ScriptActionNode * buffer) const
 void ScriptClass::GetCurrentAction(ScriptActionNode * buffer) const
 {
@@ -62,4 +65,22 @@ ScriptClass::ScriptClass(ScriptTypeClass * type)
 	// The original stores the four vtable pointers and appends to Array
 	// with DynamicVectorClass::AddItem inlined.
 	Array.AddItem(this);
+}
+
+// gamemd 0x6915F0 ScriptClass::GetClassID(ClassID *) const
+long ScriptClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x42F3A646, 0x11D20789, 0x6000A5AC, 0xB55B0508.
+	*id = ClassID{0x42F3A646, 0x0789, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x6914E0 ScriptClass::ComputeCRC(CRCEngine &) const
+void ScriptClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	crc(CurrentMission);
 }

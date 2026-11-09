@@ -50,6 +50,14 @@ public:
 	// gamemd 0x459EC0 BuildingClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Building; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x720).
+	// gamemd 0x459E70 BuildingClass::Size() const
+	int Size() const override { return 0x720; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Slot 18 (+0x48): the centre of the footprint: Location plus half a
 	// cell for every cell of the foundation beyond the first, in X by its
 	// width and in Y by its height (without the bib).
@@ -103,6 +111,10 @@ public:
 	// gamemd 0x454250 BuildingClass::ReadyToNextMission() const
 	bool ReadyToNextMission() const override { return IsReadyToCommence != false; }
 
+	// Slot 136 (+0x220): guarding an area is plain guarding for a
+	// building: a jump through slot 135 (Mission_Guard).
+	int Mission_AreaGuard() override;
+
 	// Slot 161 (+0x284): a factory for anything but infantry and vehicles,
 	// unless it repairs or clones units.
 	bool IsUnitFactory() const override;
@@ -132,6 +144,39 @@ public:
 	bool CanOccupyFire() const override;
 	// Slot 257 (+0x404): half the smaller side of the foundation.
 	int GetOccupyRangeBonus() const;
+	// Slots 181 to 183 (+0x2D4 .. +0x2DC): what the AI's threat sums count
+	// the building as against aircraft, armor and infantry: the type's
+	// three values.
+	int GetAntiAirValue() const;
+	int GetAntiArmorValue() const;
+	int GetAntiInfantryValue() const;
+	// Slot 187 (+0x2EC): what is added to the building's depth when it is
+	// drawn: less the screen height of its altitude (TacticalClass::
+	// AdjustForZ of slot 116, GetZ), plus the turret animation's ZAdjust
+	// for a type whose turret is a voxel.
+	int GetZAdjustment() const;
+	// Slot 255 (+0x3FC): the type has a turret, or one of the placed
+	// upgrades does.
+	bool HasTurret() const;
+	// Slot 281 (+0x464): the brightness the building is drawn with while
+	// it flashes: on every other pair of frames (bit 1 of the flash count)
+	// `intensity` goes up by 500, or down by 500 when it is over 1500.
+	int GetFlashingIntensity(int intensity) const;
+	// Slot 321 (+0x504), the last of BuildingClass's own (YRpp:
+	// AlwaysZero).
+	// gamemd 0x452250 BuildingClass::AlwaysZero()
+	int AlwaysZero() { return 0; }
+
+	// Whether units may pass: always for anything but a gate; a gate only
+	// while it stands open (mission Open with the gate's transition timer
+	// in its "0, 1" state).
+	bool IsTraversable() const;
+
+	// Asks a gate to open: unless it is opening already (mission Open and
+	// the timer in neither its "1, 0" nor its "0, 0" state) the Open
+	// mission is started from scratch, and the answer is no; otherwise the
+	// answer is IsTraversable's. Always yes for anything but a gate.
+	bool MakeTraversable();
 
 	// The power this building makes: the type's Power, plus
 	// ExtraPowerBonus when flagged, plus ExtraPowerBonus per passenger of

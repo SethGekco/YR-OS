@@ -16,8 +16,20 @@ enum class LandType : int;
 class OverlayTypeClass : public ObjectTypeClass
 {
 public:
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {5AF2CE79-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x5FEF00 OverlayTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::OverlayType; }
+
+	// Slot 12 (+0x30): the object's size, 0x2BC bytes.
+	// gamemd 0x5FEF10 OverlayTypeClass::Size() const
+	int Size() const override { return 0x2BC; }
+
+	// Slot 16 (+0x40): mov eax, [ecx+0x294].
+	// gamemd 0x5FEF20 OverlayTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
 
 	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
 	// own (0xAC1640 in the executable, made on the first call).

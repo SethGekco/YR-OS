@@ -45,4 +45,10 @@ extern bool IsActive; // 0xA8E9A0
 // no sound is running. Named by behavior (Game::AudioGetTime calls it).
 extern unsigned long long (*AudioGetTimeCallback)(); // 0x87E848
 
+// (?) The CD the running game wants in the drive: -1 at startup (none
+// chosen), -2 when the game runs without CDs, else the disc number
+// (0x4790B0 stores it). CCFileClass::CDCheck hands it to the CD prompt.
+// Named by behavior.
+extern int RequiredCD; // 0x81C1D0
+
 } // namespace Game

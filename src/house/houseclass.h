@@ -12,6 +12,8 @@ class FactoryClass;
 class HouseClass;
 class HouseTypeClass;
 class ObjectClass;
+class SuperClass;
+class TeamTypeClass;
 class TechnoTypeClass;
 class WaypointPathClass;
 struct WaypointClass;
@@ -60,10 +62,16 @@ inline bool operator==(AngerStruct const & left, AngerStruct const & right)
 class HouseClass : public AbstractClass
 {
 public:
-	// 0x50E360: mov eax, 0xD.
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {D9D4A910-87C6-11D1-B707-00A024DDAFD1}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 11 (+0x2C): mov eax, 0xD.
+	// gamemd 0x50E360 HouseClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::House; }
 
-	// Slot 16 (+0x40). 0x50E370 is vtable-only: mov eax, [ecx+0x30].
+	// Slot 16 (+0x40): mov eax, [ecx+0x30].
+	// gamemd 0x50E370 HouseClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
 	// Slots 1 and 2 (+0x04, +0x08): the IUnknown reference count of the
@@ -100,14 +108,17 @@ public:
 	bool IsGameOver = false;             // +0x1F6
 	bool IsWinner = false;               // +0x1F7
 	bool IsLoser = false;                // +0x1F8
+	bool FirestormActive = false;        // +0x1FA  the firestorm defense is switched on
 	bool HasThreatNode = false;          // +0x1FB
 	bool RecheckTechTree = false;        // +0x1FC
 	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
+	DynamicVectorClass<SuperClass *> Supers;  // +0x254  one per superweapon type (Items at +0x258, Count at +0x264)
 	CDTimerClass BorrowedTime;           // +0x298  the grace period after the game is over for this house
 	CDTimerClass PowerBlackoutTimer;     // +0x2A4
 	CDTimerClass RadarBlackoutTimer;     // +0x2B0
 	int PoweredUnitCenters = 0;          // +0x2D8
+	int OwnedBuildings = 0;              // +0x2F0  buildings the house has on the map
 	StorageClass OwnedTiberium{};        // +0x2FC
 	int Balance = 0;                     // +0x30C  credits
 	int TotalStorage = 0;                // +0x310  the ore capacity of all buildings
@@ -154,6 +165,7 @@ public:
 	int ProducingUnitTypeIndex = -1;     // +0x5650
 	int ProducingInfantryTypeIndex = -1; // +0x5654
 	int ProducingAircraftTypeIndex = -1; // +0x5658
+	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
 	bool RecheckPower = false;           // +0x5778
 	bool RecheckRadar = false;           // +0x5779
 	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
@@ -379,4 +391,73 @@ public:
 
 	// (?) Marks every scout node of `house` as preferred.
 	void PreferScout(HouseClass * house);
+
+	// (?) A factory building left or joined the house: the counter of its
+	// kind (the building type's Factory: NumWarFactories, or NumShipyards
+	// for a Naval building type; NumAirpads; NumConYards; NumBarracks)
+	// goes down or up by one. Anything that is not a building, or a
+	// building that builds nothing, changes nothing. Named by behavior.
+	void RemoveFactoryCount(ObjectClass * object);
+	void AddFactoryCount(ObjectClass * object);
+
+	// Deletes every techno the house owns, every trigger whose type names
+	// the house's country, and then the house itself (the three scalar
+	// deleting destructors of the executable). The loops stay on an index
+	// after a deletion: they rely on the destructors taking the object
+	// out of its array, as the executable's do.
+	void SDDTORAllAndTriggers();
+
+	// (?) Appends a StartingUnits entry (type and cell) for every techno
+	// the house owns, last techno first. Named by behavior.
+	void RecordStartingForces();
+
+	// IHouse::Fire_Sale (slot 13 of the interface at +0x24): sells every
+	// building that is on the map and alive and answers 0 (S_OK); a house
+	// with no buildings counted answers 1 (S_FALSE) and sells nothing.
+	long Fire_Sale();
+
+	// (?) How many teams of `type` the house owns. Named by behavior.
+	int CountTeamsOfType(TeamTypeClass const * type) const;
+
+	// (?) The first entry of `types` the house's parent country may own
+	// (the country's bit in OwnerFlags), or null. A country that is not
+	// found (-1) tests bit 31, as the executable's shift does.
+	BuildingTypeClass * FirstOwnedFromArray(DynamicVectorClass<BuildingTypeClass *> const & types) const;
+
+	// (?) The owner name of a multiplayer slot house: "<Player @ A>" for
+	// 4475 up to "<Player @ H>" for 4482, the empty string for any other
+	// number. Nothing is written when `size` is under 1. The executable
+	// (a __fastcall free function: number in ECX, buffer in EDX) checks
+	// only that `size` is at least 16 or clears the first byte, then
+	// copies the whole name whatever the size; here a buffer under 13
+	// bytes receives only what fits. Named by behavior.
+	static void GetPlayerAtName(int houseNumber, char * buffer, int size);
+};
+
+// One candidate cell of the AI's base planning (YRpp BasePlanningCell).
+struct BasePlanningCell
+{
+	int Weight;           // +0x00
+	CellStruct Position;  // +0x04
+};
+static_assert(sizeof(BasePlanningCell) == 8);
+
+// The list the base planning routines collect cells in (YRpp
+// BasePlanningCellContainer, GeneralStructures.h).
+struct BasePlanningCellContainer
+{
+	BasePlanningCell * Items = nullptr;  // +0x00
+	int Count = 0;                       // +0x04
+	int Capacity = 0;                    // +0x08
+	bool Sorted = false;                 // +0x0C
+	unsigned Unknown_10 = 0;             // +0x10
+
+	// Moves the items to a new block `additionalCapacity` cells larger
+	// and clears Unknown_10; false (and nothing changed) for a negative
+	// amount or when the allocation fails. Sorted is left alone.
+	bool AddCapacity(int additionalCapacity);
+
+	// The qsort order, by Weight ascending: 1 when the first weighs
+	// more, -1 when less, 0 on a tie.
+	static int Comparator(void const * left, void const * right);
 };

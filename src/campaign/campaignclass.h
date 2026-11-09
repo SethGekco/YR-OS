@@ -23,6 +23,14 @@ public:
 	// gamemd 0x46D080 CampaignClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Campaign; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x3A0).
+	// gamemd 0x46D070 CampaignClass::Size() const
+	int Size() const override { return 0x3A0; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Reads [Battles] of battle.ini: each value names a campaign, found in
 	// Array (case-insensitive) or made new, which then loads itself from
 	// its own section (LoadFromINI through the vtable).

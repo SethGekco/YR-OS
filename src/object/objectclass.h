@@ -10,8 +10,10 @@ class AnimClass;
 class BombClass;
 class CellClass;
 class HouseClass;
+class LightConvertClass;
 class LineTrail;
 class ObjectTypeClass;
+struct SHPStruct;
 class TagClass;
 class TechnoClass;
 class TechnoTypeClass;
@@ -97,6 +99,12 @@ public:
 	// declare the slot yet, so this is a new virtual here.
 	virtual void PointerExpired(AbstractClass * object, bool removed);
 
+	// Slot 13 (+0x34): AbstractClass's part, then the ids of NextObject and
+	// AttachedTag (each only when set), Health, IsOnMap, the redraw and
+	// selection flags (campaign and skirmish games only), InLimbo,
+	// HasParachute, OnBridge, IsFallingDown, IsABomb, IsAlive and Location.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 17 (+0x44): not alive. AbstractClass does not declare the slot
 	// yet (its own entry 0x410440 is vtable-only).
 	virtual bool IsDead() const;
@@ -109,6 +117,24 @@ public:
 	// Slot 24 (+0x60): the animation `anim` has died; forgotten as the
 	// parachute.
 	virtual void AnimPointerExpired(AnimClass * anim);
+
+	// Slot 25 (+0x64): no for an ObjectClass.
+	// gamemd 0x426390 ObjectClass::IsSelectable() const
+	virtual bool IsSelectable() const { return false; }
+
+	// Slot 26 (+0x68): how the object is drawn for `whoIsAsking`: 0 (YRpp
+	// VisualType::Normal) for an ObjectClass. `specificOwner` is a
+	// VARIANT_BOOL in YRpp.
+	// gamemd 0x4263A0 ObjectClass::VisualCharacter(VARIANT_BOOL, HouseClass *) const
+	virtual int VisualCharacter(short specificOwner, HouseClass * whoIsAsking) const
+	{
+		(void)specificOwner; (void)whoIsAsking;
+		return 0;
+	}
+
+	// Slot 27 (+0x6C): the shape of the object's type (ObjectTypeClass slot
+	// 39); the type is not checked.
+	virtual SHPStruct * GetImage() const;
 
 	// Slots 28 and 29 (+0x70, +0x74): what a click would do over a cell or
 	// an object: nothing (YRpp Action::None) for an ObjectClass.
@@ -184,6 +210,33 @@ public:
 	virtual bool IsDisguisedAs(HouseClass * house) const;
 	virtual HouseClass * GetDisguiseHouse(bool disguisedAgainstAllies) const;
 
+	// Slots 41 and 45 (+0xA4, +0xB4): where to aim at the object / where
+	// something leaves it: GetCoords (slot 18) copied into `result` for an
+	// ObjectClass. BuildingClass overrides both.
+	virtual CoordStruct * GetTargetCoords(CoordStruct * result) const;
+	virtual CoordStruct * GetExitCoords(CoordStruct * result, int unused) const;
+
+	// Slot 47 (+0xBC): whether the object will be on a bridge where it is
+	// going (GetDestination, slot 19, asked with `docker`). An object not
+	// on a bridge is, when the ground under it lies more than three cell
+	// levels above the ground at the destination and the destination's
+	// cell is a bridge head; one on a bridge is not when the ground at the
+	// destination lies more than three levels above the ground under it;
+	// otherwise OnBridge as it was on entry.
+	virtual bool IsOnBridge(TechnoClass * docker) const;
+
+	// Slot 49 (+0xC4): no for an ObjectClass. FootClass answers its flag.
+	// gamemd 0x426420 ObjectClass::IsDisguised() const
+	virtual bool IsDisguised() const { return false; }
+
+	// Slot 51 (+0xCC): the type the object is disguised as: none.
+	// gamemd 0x41BE60 ObjectClass::GetDisguise(bool) const
+	virtual ObjectTypeClass * GetDisguise(bool disguisedAgainstAllies) const
+	{
+		(void)disguisedAgainstAllies;
+		return nullptr;
+	}
+
 	// Slot 53 (+0xD4): takes the object off the map. Pure here: ObjectClass's
 	// own body (0x5F4D30, 398 bytes) and every override are not converted.
 	virtual bool Limbo() = 0;
@@ -192,6 +245,10 @@ public:
 	// having destroyed something: nothing for an ObjectClass.
 	virtual void RegisterDestruction(TechnoClass * destroyer);
 	virtual void RegisterKill(HouseClass * destroyer);
+
+	// Slot 60 (+0xF0): sets the occupation bit (0x40) of the cell under
+	// `coords`, on the bridge's bits or the ground's as slot 61 picks them.
+	virtual void MarkAllOccupationBits(CoordStruct const & coords);
 
 	// Slot 61 (+0xF4): clears the occupation bit (0x40) of the cell under
 	// `coords`: the bridge's bits when the position is at least the bridge
@@ -208,6 +265,20 @@ public:
 	// Slot 64 (+0x100): asks the object to let `techno` out at `cell`: an
 	// ObjectClass refuses (0, YRpp KickOutResult::Failed).
 	virtual int KickOutUnit(TechnoClass * techno, CellStruct cell);
+
+	// Slot 66 (+0x108): the cells the object covers, as offsets from its
+	// own cell ending in (0x7FFF, 0x7FFF): the type's list (ObjectTypeClass
+	// slot 36), or a lone terminator for an object without a type.
+	// BulletClass and AnimClass answer a lone terminator of their own.
+	virtual CellStruct * GetFoundationData(bool includeBib) const;
+
+	// Slots 67 and 68 (+0x10C, +0x110): what is drawn behind the object /
+	// on top of it (bomb, health bar, talk bubble): nothing for an
+	// ObjectClass.
+	// gamemd 0x426440 ObjectClass::DrawBehind(Point2D *, RectangleStruct *) const
+	virtual void DrawBehind(Point2D const * location, RectangleStruct const * bounds) const { (void)location; (void)bounds; }
+	// gamemd 0x426450 ObjectClass::DrawExtras(Point2D *, RectangleStruct *) const
+	virtual void DrawExtras(Point2D const * location, RectangleStruct const * bounds) const { (void)location; (void)bounds; }
 
 	// Slot 69 (+0x114): draws the object; nothing for an ObjectClass. (The
 	// MissionClass vtable holds the same entry.)
@@ -230,6 +301,10 @@ public:
 	// and the concrete classes override it.
 	virtual bool Mark(MarkType mark);
 
+	// Slot 76 (+0x130): nothing for an ObjectClass.
+	// gamemd 0x41BE80 ObjectClass::DrawRadialIndicator(DWORD)
+	virtual void DrawRadialIndicator(unsigned unknown) { (void)unknown; }
+
 	// Slot 77 (+0x134): flags the object for redrawing (once) and tells the
 	// map through MapClass::RedrawSidebar(0). YRpp: MarkForRedraw.
 	virtual void MarkForRedraw();
@@ -246,12 +321,25 @@ public:
 	virtual bool ObjectClickedAction(int action, ObjectClass * target, bool unknown);
 	virtual void Flash(int duration);
 
+	// Slots 85 to 87 (+0x154 to +0x15C): the iron curtain and the airstrike
+	// timer mean nothing to an ObjectClass. TechnoClass overrides them.
+	// gamemd 0x426460 ObjectClass::IronCurtain(int, HouseClass *, bool)
+	virtual void IronCurtain(int duration, HouseClass * source, bool forceShield) { (void)duration; (void)source; (void)forceShield; }
+	// gamemd 0x426470 ObjectClass::StopAirstrikeTimer()
+	virtual void StopAirstrikeTimer() {}
+	// gamemd 0x426480 ObjectClass::StartAirstrikeTimer(int)
+	virtual void StartAirstrikeTimer(int duration) { (void)duration; }
+
 	// Slot 88 (+0x160). ObjectClass's entry (0x426490) is `xor al, al`.
 	virtual bool IsIronCurtained() const { return false; }
 
 	// Slots 89 and 90 (+0x164, +0x168): never close enough; no range.
 	virtual bool IsCloseEnough3D(unsigned unknown1, unsigned unknown2) const;
 	virtual int GetWeaponRange(int weaponIndex) const;
+
+	// Slot 92 (+0x170): nothing for an ObjectClass.
+	// gamemd 0x4264A0 ObjectClass::Destroy()
+	virtual void Destroy() {}
 
 	// Slots 93 to 96 (+0x174 .. +0x180): an ObjectClass does not scatter,
 	// ignite (false) or extinguish, and is worth no points.
@@ -264,6 +352,12 @@ public:
 	// MissionClass answers its current one.
 	// gamemd 0x5F43E0 ObjectClass::GetCurrentMission() const
 	virtual Mission GetCurrentMission() const { return Mission::None; }
+
+	// Slots 98 and 99 (+0x188, +0x18C): nothing for an ObjectClass.
+	// gamemd 0x41BE90 ObjectClass::RestoreMission(Mission)
+	virtual void RestoreMission(Mission mission) { (void)mission; }
+	// gamemd 0x4264B0 ObjectClass::UpdatePosition(int)
+	virtual void UpdatePosition(int how) { (void)how; }
 
 	// Slot 101 (+0x194): the answer to a radio message from `from`, `data`
 	// carried both ways (YRpp's signature; this body reads neither).
@@ -302,6 +396,15 @@ public:
 		return 0;
 	}
 
+	// Slot 108 (+0x1B0): 0 for an ObjectClass (five unknown arguments; YRpp
+	// has no name for it).
+	// gamemd 0x4264D0 ObjectClass::vt_entry_1B0(DWORD, DWORD, DWORD, DWORD, DWORD)
+	virtual unsigned vt_entry_1B0(unsigned unknown1, unsigned unknown2, unsigned unknown3, unsigned unknown4, unsigned unknown5)
+	{
+		(void)unknown1; (void)unknown2; (void)unknown3; (void)unknown4; (void)unknown5;
+		return 0;
+	}
+
 	// Slot 109 (+0x1B4): stores the position.
 	virtual void SetLocation(CoordStruct const & coords);
 
@@ -323,6 +426,11 @@ public:
 	// hierarchy keeps this entry in its vtable.
 	virtual int GetHeight() const;
 
+	// Slot 115 (+0x1CC): puts the object `height` leptons over the ground
+	// under it (plus the bridge height when OnBridge); an object on the
+	// map is marked up before and down after.
+	virtual void SetHeight(int height);
+
 	// Slot 116 (+0x1D0): Location.Z.
 	// gamemd 0x5F5F30 ObjectClass::GetZ() const
 	virtual int GetZ() const { return Location.Z; }
@@ -330,6 +438,20 @@ public:
 	// Slot 117 (+0x1D4). ObjectClass's entry (0x4264E0) is `xor al, al`;
 	// TechnoClass answers its BeingWarpedOut flag.
 	virtual bool IsBeingWarpedOut() const { return false; }
+
+	// Slots 118 to 120 (+0x1D8 to +0x1E0): chrono warping: not warping in,
+	// not warping anything out, so "not warping" for an ObjectClass.
+	// TechnoClass overrides the first two.
+	// gamemd 0x4264F0 ObjectClass::IsWarpingIn() const
+	virtual bool IsWarpingIn() const { return false; }
+	// gamemd 0x426500 ObjectClass::IsWarpingSomethingOut() const
+	virtual bool IsWarpingSomethingOut() const { return false; }
+	// gamemd 0x426510 ObjectClass::IsNotWarping() const
+	virtual bool IsNotWarping() const { return true; }
+
+	// Slot 121 (+0x1E4): the remap palette to draw with: none.
+	// gamemd 0x426520 ObjectClass::GetRemapColour() const
+	virtual LightConvertClass * GetRemapColour() const { return nullptr; }
 
 	// (?) Health over the type's Strength, as the x87 divides it. Named by
 	// behavior (YRpp does not list 0x5F5C60); the other health functions

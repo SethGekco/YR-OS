@@ -213,3 +213,21 @@ void RadioClass::SendToEachLink(RadioCommand command)
 		}
 	}
 }
+
+// gamemd 0x65A750 RadioClass::RadioClass()
+RadioClass::RadioClass()
+	: MissionClass()
+	, RadioLinks(1)
+{
+	// The link vector is built in place (VectorClass's constructor inlined:
+	// one slot from the allocator, recorded as its own block) and the slot
+	// emptied. The original writes the slot without testing the block;
+	// the test here keeps an exhausted allocator from being written
+	// through.
+	if (RadioLinks.Items != nullptr) {
+		RadioLinks.Items[0] = nullptr;
+	}
+	LastCommands[0] = 0;
+	LastCommands[1] = 0;
+	LastCommands[2] = 0;
+}

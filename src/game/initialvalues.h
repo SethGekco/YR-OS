@@ -10,7 +10,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 52 globals
+// defined in initialvalues.cpp in the executable's order, as are the 51 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -34,7 +34,6 @@ class EBolt;
 class EventClass;
 class FactoryClass;
 class InfantryClass;
-class IsometricTileTypeClass;
 class MixFileClass;
 class ObjectClass;
 class OverlayClass;
@@ -496,7 +495,7 @@ inline constexpr int g_887844 = 0; // gamemd 0x412850
 inline constexpr int g_887848 = 0; // gamemd 0x412850
 // 0x88784c
 inline constexpr int g_88784c = 0; // gamemd 0x412850
-// 0x887850
+// 0x887850: also declared in src/aircraft/aircrafttrackerclass.h
 inline constexpr short g_887850 = 0; // gamemd 0x412800
 // 0x887852
 inline constexpr short g_887852 = 0; // gamemd 0x412800
@@ -3784,7 +3783,7 @@ inline constexpr short g_abd480 = 0; // gamemd 0x5618b0
 inline constexpr short g_abd482 = 0; // gamemd 0x5618b0
 // 0xabda58 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7ed3c8]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_abda58 = 0x1.0c152382d7365p+0; // gamemd 0x5617a0
-// 0xabdc10
+// 0xabdc10: also declared in src/map/mapclass.cpp
 inline constexpr int g_abdc10 = 0; // gamemd 0x5618c0
 // 0xabdc14
 inline constexpr int g_abdc14 = 0; // gamemd 0x5618c0
@@ -6556,7 +6555,7 @@ inline constexpr int g_b0e6f4 = 0; // gamemd 0x6e4d40
 inline constexpr int g_b0e6f8 = 0; // gamemd 0x6e4d40
 // 0xb0e6fc
 inline constexpr int g_b0e6fc = 0; // gamemd 0x6e4d40
-// 0xb0e700
+// 0xb0e700: also declared in src/trigger/tagclass.cpp
 inline constexpr short g_b0e700 = 0; // gamemd 0x6e4cf0
 // 0xb0e702
 inline constexpr short g_b0e702 = 0; // gamemd 0x6e4cf0
@@ -6676,7 +6675,7 @@ inline constexpr int g_b0e93c = 0; // gamemd 0x6e8a70
 inline constexpr int g_b0e940 = 0; // gamemd 0x6e8a70
 // 0xb0e944
 inline constexpr int g_b0e944 = 0; // gamemd 0x6e8a70
-// 0xb0e948
+// 0xb0e948: also declared in src/team/teamclass.cpp
 inline constexpr short g_b0e948 = 0; // gamemd 0x6e8a20
 // 0xb0e94a
 inline constexpr short g_b0e94a = 0; // gamemd 0x6e8a20
@@ -6742,7 +6741,7 @@ inline constexpr short g_b0ea50 = 0; // gamemd 0x6f2a40
 inline constexpr short g_b0ea52 = 0; // gamemd 0x6f2a40
 // 0xb0ea60 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f4888]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b0ea60 = 0x1.0c152382d7365p+0; // gamemd 0x6f2930
-// 0xb0ea90
+// 0xb0ea90: also declared in src/techno/technoclass.cpp
 inline constexpr int g_b0ea90 = 0; // gamemd 0x6f2a50
 // 0xb0ea94
 inline constexpr int g_b0ea94 = 0; // gamemd 0x6f2a50
@@ -12066,7 +12065,7 @@ extern double g_b780f0;
 // 0xb78114 = ftol(((double)([0xb78120] * 4) + 0.5)) (0x7b2d10)
 extern int g_b78114;
 
-// Globals constructed by their class's (converted) constructor, 52 of the 236;
+// Globals constructed by their class's (converted) constructor, 51 of the 236;
 // defined in initialvalues.cpp in the executable's order. The rest are listed
 // there as a comment table.
 // 0x884d90 MixFileClass::Array: DynamicVectorClass<MixFileClass *>() (0x40d340)
@@ -12107,8 +12106,6 @@ extern DynamicVectorClass<FactoryClass *> FactoryClass_Array;
 extern DynamicVectorClass<TerrainTypeClass *> g_a8e318;
 // 0xa83c80: DynamicVectorClass<BulletTypeClass *>() (0x4e75e0)
 extern DynamicVectorClass<BulletTypeClass *> g_a83c80;
-// 0xa8ed28 IsometricTileTypeClass::Array: DynamicVectorClass<IsometricTileTypeClass *>() (0x4e76e0)
-extern DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass_Array;
 // 0xa83cb8 SuperClass::Array: DynamicVectorClass<SuperClass *>() (0x4e78e0)
 extern DynamicVectorClass<SuperClass *> SuperClass_Array;
 // 0xa8ec78 TechnoClass::Array: DynamicVectorClass<TechnoClass *>() (0x4e79e0)

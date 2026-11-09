@@ -7,6 +7,7 @@
 class FootClass;
 class ObjectClass;
 class TagClass;
+class TiberiumClass;
 class TubeClass;
 
 // Ground kinds (YRpp LandType), in the order of the executable's name table
@@ -85,6 +86,20 @@ public:
 	// gamemd 0x487E60 CellClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Cell; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x148).
+	// gamemd 0x487E70 CellClass::Size() const
+	int Size() const override { return 0x148; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 18 (+0x48): the centre of the cell on the ground. The height is
+	// asked for with the whole lepton coordinates where GetCellCoords passes
+	// (0x80, 0x80); GetFloorHeight looks at the low bytes only, so the two
+	// agree.
+	CoordStruct * GetCoords(CoordStruct * result) const override;
+
 	// Slot 22 (+0x58): the centre of the cell, raised by the bridge height
 	// (Unsorted::BridgeHeight) when the cell is a bridge head.
 	CoordStruct * GetCenterCoords(CoordStruct * result) const override;
@@ -103,10 +118,12 @@ public:
 	ObjectClass * AltObject = nullptr;          // +0xE8  the same for the objects on the bridge over this cell
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
 	double RadLevel = 0.0;                      // +0xF0
+	int OccupyHeightsCoveringMe = 0;            // +0x100 buildings up the screen tall enough to hide what stands here (MapClass::AddContentAt counts them)
 	short TubeIndex = -1;                       // +0x116
 	char Height = 0;                            // +0x11A
 	char Level = 0;                             // +0x11B
 	unsigned char SlopeIndex = 0;               // +0x11C  0 flat, 1..20 the ramp kind (see GetFloorHeight)
+	unsigned char OverlayData = 0;              // +0x11E  the overlay's frame: for ore, how much lies here less one
 	unsigned OccupationFlags = 0;               // +0x124  one bit per occupied sub-cell position; 0x80 is a building's, 0x40 an object's, 0x20 a vehicle's
 	unsigned AltOccupationFlags = 0;            // +0x128  the same for what stands on the bridge over this cell
 	unsigned AltFlags = 0;                      // +0x12C AltCellFlag bits
@@ -144,6 +161,16 @@ public:
 	// Reveals every object standing here (not those on the bridge).
 	void RevealCellObjects();
 
+	// Links `object` into the chain of this cell (the bridge's with `alt`):
+	// a building goes to the end of a chain that is not empty, anything
+	// else to the front (not when it already is the second link). The
+	// player at this computer then discovers it (DiscoveredBy) when the
+	// cell is neither shrouded nor fogged, and outside a campaign always;
+	// and unless it is infantry or moving its occupation bits are set, a
+	// building's at this cell's centre, anything else's under its own
+	// position.
+	void AddContent(ObjectClass * object, bool alt);
+
 	// Unlinks `object` from the chain of this cell (the bridge's with
 	// `alt`) and, unless it is infantry or moving, clears its occupation
 	// bits: a building's at this cell's centre, anything else's under its
@@ -180,6 +207,37 @@ public:
 	// null. The aircraft and terrain searches look at the ground chain
 	// whatever `alt` says, and only during a game.
 	ObjectClass * GetSomeObject(CoordStruct const & coords, bool alt) const;
+
+	// The centre of the cell on the ground: the floor height in the middle
+	// of the cell (ramps counted).
+	CoordStruct * GetCellCoords(CoordStruct * result) const;
+
+	// Whether the player at this computer has the centre of this cell
+	// under shroud / under fog (MapClass::IsLocationShrouded and
+	// IsLocationFogged at GetCellCoords).
+	bool IsShrouded() const;
+	bool IsFogged() const;
+
+	// The ore here: which TiberiumClass the overlay belongs to (-1 for
+	// none), that kind's UI name (null for none; YRpp notes nobody sets
+	// it), and what the ore here is worth: the kind's Value times
+	// OverlayData + 1.
+	int GetContainedTiberiumIndex() const;
+	WideChar const * GetUIName() const;
+	int GetContainedTiberiumValue() const;
+
+	// Something of house `houseIndex` moved onto (positive `delta`) or off
+	// this cell: every house that is neither that house nor allied with it
+	// adjusts its threat estimate for the block of cells this one is in
+	// (HouseClass::AdjustThreatPosed).
+	void UpdateThreat(unsigned houseIndex, int delta);
+
+	// Whether ore may spread onto this cell: inside the usable map, not a
+	// bridge, no visible living building and no ore-spawning tree on it
+	// (both looked at only during a game), ground that may be built on, no
+	// overlay, flat, and a tile that allows ore. The kind of ore asked
+	// about is not looked at.
+	bool CanTiberiumGerminate(TiberiumClass const * tiberium) const;
 
 	// Replaces the attached tag: the old one loses an instance, `tag`
 	// gains one and this cell's position joins TaggedCells.

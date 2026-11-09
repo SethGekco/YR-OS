@@ -1,6 +1,8 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "runtime/structures.h"
+#include "runtime/vectorclass.h"
 
 class TagTypeClass;
 class TriggerClass;
@@ -9,20 +11,37 @@ class TriggerClass;
 // AbstractClass (0x24 bytes) followed by its type and the chain's head.
 // Names from YRpp's TagClass.h; only the fields the converted methods touch
 // are declared. Converted from gamemd 0x6E5380 / 0x6E57C0 / 0x6E5850 /
-// 0x6E55C0 / 0x6E55D0 / 0x6E5230. DeleteAll (0x6E5570) waits for the
-// destructor (it deletes Array[0] until the array is empty). The
-// constructor (0x6E4DE0) is not converted yet; the default constructor here
-// is the loading path.
+// 0x6E55C0 / 0x6E55D0 / 0x6E5230 / 0x6E4DE0. DeleteAll (0x6E5570) waits for
+// the destructor (it deletes Array[0] until the array is empty), which
+// waits for AbstractClass::AnnounceExpiredPointer (0x7258D0).
 class TagClass : public AbstractClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6E5890 TagClass::Size() const
+	int Size() const override { return 0x38; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x6E58A0 TagClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Tag; }
 
-	// Items and Count of the DynamicVectorClass<TagClass*> TagClass::Array at
-	// 0xB0E720 (MERGE when the vector exists).
-	static TagClass ** ArrayItems;  // 0xB0E724
-	static int ArrayCount;          // 0xB0E730
+	// Every live tag: the DynamicVectorClass<TagClass*> at 0xB0E720, and its
+	// Items and Count words under the names the older conversions use.
+	static DynamicVectorClass<TagClass *> Array;  // 0xB0E720
+	static TagClass **& ArrayItems;               // 0xB0E724
+	static int & ArrayCount;                      // 0xB0E730
+
+	// A tag of `type`, attached to nothing, appended to Array,
+	// NotifyInvalidType and NotifyInvalidTrigger; with a type, one new
+	// TriggerClass per trigger type of the tag type's chain, each pushed on
+	// the front of the tag's chain (so the chain is the type's reversed).
+	explicit TagClass(TagTypeClass * type);
+
+	// The loading path and the tests.
+	TagClass() = default;
 
 	// Whether `trigger` is in this tag's chain.
 	bool ContainsTrigger(TriggerClass const * trigger) const;
@@ -69,5 +88,7 @@ public:
 	TagTypeClass * Type = nullptr;          // +0x24
 	TriggerClass * FirstTrigger = nullptr;  // +0x28
 	int InstanceCount = 0;                  // +0x2C  objects and cells this tag is attached to
+	CellStruct DefaultCoords{0, 0};         // +0x30
 	bool Destroyed = false;                 // +0x34
+	bool IsExecuting = false;               // +0x35
 };

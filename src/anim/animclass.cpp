@@ -1,6 +1,7 @@
 #include "anim/animclass.h"
 
 #include "animtype/animtypeclass.h"
+#include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x422BE0 AnimClass::GetCoords(CoordStruct *) const
 // (Ghidra's FUN_00422BE0; the name is slot 18's in YRpp's AbstractClass.h)
@@ -95,4 +96,15 @@ void AnimClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 			cell->AltInfantryOwnerIndex = -1;
 		}
 	}
+}
+
+// gamemd 0x426540 AnimClass::GetClassID(ClassID *) const
+long AnimClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0E272DC3, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
+	*id = ClassID{0x0E272DC3, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
 }

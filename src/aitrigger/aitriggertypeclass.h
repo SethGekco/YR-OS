@@ -28,6 +28,14 @@ public:
 	// gamemd 0x41FFD0 AITriggerTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AITriggerType; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x110).
+	// gamemd 0x41FFE0 AITriggerTypeClass::Size() const
+	int Size() const override { return 0x110; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Writes the triggers to the INI: the [AITriggerTypes] section is
 	// emptied (and, quirk, every section named like one of its values),
 	// then each trigger whose IsGlobal matches `global` saves itself. For

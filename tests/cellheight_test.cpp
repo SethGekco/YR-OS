@@ -62,8 +62,8 @@ int main()
 	Check("a negative level under a ramp", Height(-2, 6, 0, 255) == -103);
 	Check("deliberate change: a slope past the table answers the level", Height(0, 21, 100, 100) == 0);
 
-	// GetCenterCoords: GetCoords (AbstractClass's zero for a cell here),
-	// raised on a bridge head.
+	// GetCenterCoords: GetCoords (the centre of the cell, 128 leptons in for
+	// the cell (0, 0)), raised on a bridge head.
 	{
 		CellClass cell;
 		CoordStruct coords;
@@ -71,7 +71,7 @@ int main()
 		Check("centre of a plain cell", coords.Z == 0);
 		cell.Flags |= static_cast<unsigned>(CellFlag::BridgeHead);
 		cell.GetCenterCoords(&coords);
-		Check("a bridge head is raised by the bridge height", coords.Z == 416 && coords.X == 0);
+		Check("a bridge head is raised by the bridge height", coords.Z == 416 && coords.X == 128);
 		Check("WhatAmI", cell.WhatAmI() == AbstractType::Cell);
 	}
 

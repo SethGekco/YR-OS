@@ -41,6 +41,11 @@ public:
 	// OverlayTypeClass 0x5FEDE0, IsometricTileTypeClass 0x544CB0), which
 	// answer the base body below until they are converted.
 	//
+	// Slot 28 (+0x70): the houses that may own the type, one bit each.
+	// 0x428E40 is vtable-only: or eax, -1 (every house). TechnoTypeClass
+	// overrides it.
+	virtual unsigned int GetOwners() const { return 0xFFFFFFFFu; }
+
 	// Slot 33 (+0x84): what the type costs `house`; nothing for an
 	// ObjectTypeClass. TechnoTypeClass and BuildingTypeClass override it.
 	// gamemd 0x5F7610 ObjectTypeClass::GetActualCost(HouseClass *) const

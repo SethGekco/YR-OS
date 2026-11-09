@@ -6,6 +6,7 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x436BE0 BuildingLightClass::SetBehaviour(SpotlightBehaviour)
 void BuildingLightClass::SetBehaviour(SpotlightBehaviour mode)
@@ -52,5 +53,28 @@ void BuildingLightClass::SetBehaviour(SpotlightBehaviour mode)
 	}
 	if (found != nullptr) {
 		FollowingObject = found;
+	}
+}
+
+// gamemd 0x436910 BuildingLightClass::GetClassID(ClassID *) const
+long BuildingLightClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x54822258, 0x11D1D8A8, 0x600062B4, 0x79A9C697.
+	*id = ClassID{0x54822258, 0xD8A8, 0x11D1, {0xB4, 0x62, 0x00, 0x60, 0x97, 0xC6, 0xA9, 0x79}};
+	return 0;
+}
+
+// gamemd 0x436A00 BuildingLightClass::PointerExpired(AbstractClass *, bool)
+void BuildingLightClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	ObjectClass::PointerExpired(object, removed);
+	if (FollowingObject == object) {
+		FollowingObject = nullptr;
+	}
+	if (static_cast<AbstractClass *>(OwnerObject) == object) {
+		OwnerObject = nullptr;
 	}
 }

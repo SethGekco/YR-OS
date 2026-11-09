@@ -2,6 +2,12 @@
 
 #include "types/tiberiumclass.h"
 
+// gamemd 0x6C95E0 StorageClass::StorageClass()
+StorageClass::StorageClass()
+	: Tiberiums{0.0f, 0.0f, 0.0f, 0.0f}
+{
+}
+
 // gamemd 0x6C9650 StorageClass::GetTotalAmount() const
 float StorageClass::GetTotalAmount() const
 {

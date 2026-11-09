@@ -24,6 +24,11 @@ public:
 	// case of a candidate that is not in the chain.
 	int IndexOf(FootClass const * candidate) const;
 
+	// The room the passengers take: their types' Size added up along the
+	// chain, NumPassengers links at most. The sum is truncated to a whole
+	// number after every passenger, so fractional sizes do not add up.
+	int GetTotalSize() const;
+
 	int NumPassengers = 0;                 // +0x00
 	FootClass * FirstPassenger = nullptr;  // +0x04
 };

@@ -42,6 +42,19 @@ public:
 	// (the focused one loses its keyboard flag), then leaves its list.
 	~GadgetClass() override;
 
+	// Slots 1 and 2: the neighbours as gadgets. Both are jumps to
+	// LinkClass's bodies (0x556620, 0x556630) the linker kept as functions
+	// of their own.
+	// gamemd 0x4E14A0 GadgetClass::GetNext()
+	GadgetClass * GetNext() const override { return static_cast<GadgetClass *>(LinkClass::GetNext()); }
+	// gamemd 0x4E14B0 GadgetClass::GetPrev()
+	GadgetClass * GetPrev() const override { return static_cast<GadgetClass *>(LinkClass::GetPrev()); }
+
+	// Moves this gadget into `other`'s list right after it
+	// (LinkClass::operator=) and takes over its rectangle, redraw, sticky
+	// and disabled state and flags.
+	GadgetClass & operator=(GadgetClass & other);
+
 	// Slot 9: drops focus, then leaves the list; the list's head.
 	LinkClass * Remove() override;
 

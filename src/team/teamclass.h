@@ -16,19 +16,45 @@ class TechnoTypeClass;
 // AbstractClass (0x24 bytes) followed by its type, script, focus, the
 // member list (threaded through FootClass::NextTeamMember) and the
 // bookkeeping flags, 0xA0 bytes in all; names and offsets from YRpp. The
-// constructor (0x6E8A90) and destructor are not converted yet; the default
-// constructor here is the loading path. The vtable (0x7F4730) has
-// AbstractClass's 24 slots.
+// destructor (0x6E8DE0) waits for AbstractClass::AnnounceExpiredPointer
+// (0x7258D0). The vtable (0x7F4730) has AbstractClass's 24 slots.
 class TeamClass : public AbstractClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6F0430 TeamClass::Size() const
+	int Size() const override { return 0xA0; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x6F0440 TeamClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Team; }
 
-	// Items and Count of the DynamicVectorClass<TeamClass*> TeamClass::Array
-	// at 0x8B40E8 (MERGE when the vector exists).
-	static TeamClass ** ArrayItems;  // 0x8B40EC
-	static int ArrayCount;           // 0x8B40F8
+	// Every live team: the DynamicVectorClass<TeamClass*> at 0x8B40E8, and
+	// its Items and Count words under the names the older conversions use.
+	static DynamicVectorClass<TeamClass *> Array;  // 0x8B40E8
+	static TeamClass **& ArrayItems;               // 0x8B40EC
+	static int & ArrayCount;                       // 0x8B40F8
+
+	// (?) The list at 0xB0F6F0 (YRpp: PointerExpiredNotification::
+	// NotifyInvalidNeuron). MERGE into object/pointerexpirednotification.h,
+	// which is shared and does not declare it.
+	static DynamicVectorClass<AbstractClass *> NotifyInvalidNeuron;  // 0xB0F6F0
+
+	// A team of `type` for `owner` (the third word is kept in unknown_44):
+	// no members, created on the current frame, both timers started on it
+	// with nothing left, under strength, NeedsToDisappear and StepCompleted
+	// set; appended to Array and to the type, tag, object and neuron
+	// expiry lists. With a type: a base defense type counts on its owner;
+	// the spawn cell is the type's waypoint cell unless that is the zero
+	// cell; the type counts one more instance; a tagged type gets a new
+	// tag, and the team a new script of the type's script type.
+	TeamClass(TeamTypeClass * type, HouseClass * owner, int unknown);
+
+	// The loading path and the tests.
+	TeamClass() = default;
 
 	// Takes `member` out of the team: its unknown_bool_6B8 is set; nothing
 	// more for a foot of another team (true all the same). The team's tag

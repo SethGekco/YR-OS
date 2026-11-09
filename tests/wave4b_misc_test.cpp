@@ -81,7 +81,7 @@ int main()
 		expected(1234);
 		expected(true);
 		CRCEngine actual;
-		techno.ComputeCRC(actual);
+		techno.AbstractClass::ComputeCRC(actual);
 		Check("ComputeCRC feeds the id and the dirty flag", actual() == expected());
 		techno.Location = CoordStruct{7, 8, 9};
 		CoordStruct coords;

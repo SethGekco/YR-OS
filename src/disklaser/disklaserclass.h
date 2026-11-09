@@ -28,6 +28,18 @@ public:
 	// gamemd 0x4A7C80 DiskLaserClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::DiskLaser; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x40).
+	// gamemd 0x4A7C70 DiskLaserClass::Size() const
+	int Size() const override { return 0x40; }
+
+	// Slot 13 (+0x34): nothing of its own, the base's values only (the
+	// class still has its own entry in the vtable).
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// YRpp's name for this class's slot 10 (PointerExpired): a laser whose
 	// firer or target is `object` is marked done and listed in Expired
 	// (twice when the object is both).

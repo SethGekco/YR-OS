@@ -68,3 +68,14 @@ int SpawnManagerClass::CountLaunchingSpawns() const
 	}
 	return launching;
 }
+
+// gamemd 0x6B7ED0 SpawnManagerClass::GetClassID(ClassID *) const
+long SpawnManagerClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0679E981, 0x11D3AD9D, 0x100016BE, 0x6CA1624B.
+	*id = ClassID{0x0679E981, 0xAD9D, 0x11D3, {0xBE, 0x16, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	return 0;
+}

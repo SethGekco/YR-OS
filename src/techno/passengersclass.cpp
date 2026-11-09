@@ -1,6 +1,8 @@
 #include "techno/passengersclass.h"
 
 #include "foot/footclass.h"
+#include "runtime/fpu.h"
+#include "types/technotypeclass.h"
 
 namespace {
 
@@ -131,4 +133,20 @@ int PassengersClass::IndexOf(FootClass const * candidate) const
 		}
 		node = next;
 	}
+}
+
+// gamemd 0x473460 PassengersClass::GetTotalSize()
+int PassengersClass::GetTotalSize() const
+{
+	// From the disassembly (the pseudocode loses the x87 work): the total
+	// is kept as an int; each step loads it (fild), adds the type's Size
+	// (a double) and converts back with the truncating helper 0x7C5F00.
+	int total = 0;
+	ObjectClass const * passenger = FirstPassenger;
+	for (int i = 0; i < NumPassengers && passenger != nullptr; ++i) {
+		TechnoTypeClass const * const type = passenger->GetTechnoType(); // slot 33
+		total = FPU::Ftol(static_cast<double>(total) + type->Size);
+		passenger = passenger->NextObject;
+	}
+	return total;
 }

@@ -15,6 +15,22 @@ class TeamTypeClass;
 class TEventClass : public AbstractClass
 {
 public:
+	// Slot 16 (+0x40): the event's index in its array.
+	// gamemd 0x71FA70 TEventClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// Slot 10 (+0x28): `object` has died. A dead next event is skipped over;
+	// a dead team type is forgotten. `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x71FA50 TEventClass::Size() const
+	int Size() const override { return 0x58; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x71FA60 TEventClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Event; }
 

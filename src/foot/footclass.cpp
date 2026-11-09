@@ -309,3 +309,56 @@ int FootClass::GetCurrentSpeed() const
 	}
 	return speed;
 }
+
+// gamemd 0x4D3780 FootClass::Mark(MarkType)
+bool FootClass::Mark(MarkType mark)
+{
+	if (mark == MarkType::Change) {
+		return true;
+	}
+	if (!TechnoClass::Mark(mark)) {
+		return false;
+	}
+	if (InWhichLayer() == Layer::Ground) { // slot 30
+		CellStruct cell;
+		GetMapCoords(&cell); // slot 110
+		if (mark == MarkType::Up) {
+			MapClass::Instance.RemoveContentAt(&cell, this);
+		} else if (mark == MarkType::Down || mark == MarkType::ChangeRedraw) {
+			MapClass::Instance.AddContentAt(&cell, this);
+		}
+	}
+	return true;
+}
+
+// gamemd 0x4DFA50 FootClass::CanBeSelected() const
+bool FootClass::CanBeSelected() const
+{
+	if (IsAttackedByLocomotor) {
+		return false;
+	}
+	return ObjectClass::CanBeSelected();
+}
+
+// gamemd 0x4D9FF0 FootClass::vt_entry_4F0(CoordStruct *) (?)
+CoordStruct * FootClass::vt_entry_4F0(CoordStruct * result)
+{
+	CoordStruct coords;
+	*result = *GetTargetCoords(&coords); // slot 41
+	return result;
+}
+
+// gamemd 0x4DA230 FootClass::CanBeRecruited(HouseClass*)
+bool FootClass::CanBeRecruited(HouseClass const * house) const
+{
+	if (house == nullptr || house != Owner) {
+		return false;
+	}
+	if (InLimbo || Team != nullptr) {
+		return false;
+	}
+	if (!MissionClass::IsRecruitableMission(GetCurrentMission())) { // slot 97
+		return false;
+	}
+	return RecruitableA;
+}

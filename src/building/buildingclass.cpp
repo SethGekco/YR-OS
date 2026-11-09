@@ -1,6 +1,10 @@
 #include "building/buildingclass.h"
 
 #include "anim/animclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "mission/missioncontrolclass.h"
+#include "tactical/tacticalclass.h"
+#include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x451E40 BuildingClass::DestroyNthAnim(BuildingAnimSlot)
 void BuildingClass::DestroyNthAnim(BuildingAnimSlot slot)
@@ -354,4 +358,113 @@ bool BuildingClass::IsArmed() const
 		return true;
 	}
 	return TechnoClass::IsArmed();
+}
+
+// gamemd 0x459E80 BuildingClass::GetClassID(ClassID *) const
+long BuildingClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0E272DC6, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
+	*id = ClassID{0x0E272DC6, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
+}
+
+// gamemd 0x449A40 BuildingClass::Mission_AreaGuard()
+int BuildingClass::Mission_AreaGuard()
+{
+	return Mission_Guard(); // through the vtable (slot 135)
+}
+
+// gamemd 0x4525F0 BuildingClass::IsTraversable()
+bool BuildingClass::IsTraversable() const
+{
+	if (!Type->Gate) {
+		return true;
+	}
+	if (GetCurrentMission() == Mission::Open && UnloadTimer.AreStates01()) { // slot 97
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x452540 BuildingClass::MakeTraversable()
+bool BuildingClass::MakeTraversable()
+{
+	if (!Type->Gate) {
+		return true;
+	}
+	if (GetCurrentMission() != Mission::Open || UnloadTimer.AreStates10() || UnloadTimer.AreStates00()) {
+		ForceMission(Mission::None);        // slot 124
+		QueueMission(Mission::Open, false); // slot 122
+		NextMission();                      // slot 123
+		return false;
+	}
+	// IsTraversable inlined (its gate test cannot fail here).
+	if (!Type->Gate) {
+		return true;
+	}
+	if (GetCurrentMission() != Mission::Open) {
+		return false;
+	}
+	return UnloadTimer.AreStates01();
+}
+
+// gamemd 0x43E900 BuildingClass::GetZAdjustment() const
+int BuildingClass::GetZAdjustment() const
+{
+	int const adjustment = -TacticalClass::AdjustForZ(GetZ()); // slot 116
+	if (Type->TurretAnimIsVoxel) {
+		return Type->BuildingAnim[static_cast<int>(BuildingAnimSlot::Turret)].ZAdjust + adjustment;
+	}
+	return adjustment;
+}
+
+// gamemd 0x4527D0 BuildingClass::HasTurret() const
+bool BuildingClass::HasTurret() const
+{
+	if (Type->Turret) {
+		return true;
+	}
+	// The count is a signed byte in the executable, and nothing keeps the
+	// loop inside the three upgrade slots; a count over 3 would read the
+	// fields behind them there, here the walk ends with the array.
+	int const count = static_cast<signed char>(UpgradeLevel);
+	for (int i = 0; i < count && i < 3; ++i) {
+		if (Upgrades[i] != nullptr && Upgrades[i]->Turret) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x456F80 BuildingClass::GetFlashingIntensity(int) const
+int BuildingClass::GetFlashingIntensity(int intensity) const
+{
+	if ((Flashing.DurationRemaining & 2) == 2) {
+		if (intensity > 1500) {
+			return intensity - 500;
+		}
+		intensity += 500;
+	}
+	return intensity;
+}
+
+// gamemd 0x459870 BuildingClass::GetAntiAirValue() const
+int BuildingClass::GetAntiAirValue() const
+{
+	return Type->AntiAirValue;
+}
+
+// gamemd 0x459880 BuildingClass::GetAntiArmorValue() const
+int BuildingClass::GetAntiArmorValue() const
+{
+	return Type->AntiArmorValue;
+}
+
+// gamemd 0x459890 BuildingClass::GetAntiInfantryValue() const
+int BuildingClass::GetAntiInfantryValue() const
+{
+	return Type->AntiInfantryValue;
 }

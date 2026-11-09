@@ -11,6 +11,14 @@
 class WarheadTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x75E4F0 WarheadTypeClass::Size() const
+	int Size() const override { return 0x1D0; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// Items and Count of the DynamicVectorClass<WarheadTypeClass*>
 	// WarheadTypeClass::Array at 0x8874C0 (MERGE when the vector exists).
 	static WarheadTypeClass ** ArrayItems;  // 0x8874C4

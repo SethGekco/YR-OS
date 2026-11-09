@@ -3,7 +3,9 @@
 #include "graphics/shpstruct.h"
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/crc.h"
 #include "types/objecttypeclass.h"
+#include "types/technotypeclass.h"  // ClassID
 
 DynamicVectorClass<AlphaShapeClass *> AlphaShapeClass::Array;
 unsigned char AlphaShapeClass::BlendTable[0x10000];
@@ -46,4 +48,25 @@ AlphaShapeClass::AlphaShapeClass(ObjectClass * object, int x, int y)
 			BlendTable[index] = static_cast<unsigned char>(value);
 		}
 	}
+}
+
+// gamemd 0x420D40 AlphaShapeClass::GetClassID(ClassID *) const
+long AlphaShapeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x623C7584, 0x11D274E7, 0x6000F5B8, 0xED09C808.
+	*id = ClassID{0x623C7584, 0x74E7, 0x11D2, {0xB8, 0xF5, 0x00, 0x60, 0x08, 0xC8, 0x09, 0xED}};
+	return 0;
+}
+
+// gamemd 0x420DA0 AlphaShapeClass::ComputeCRC(CRCEngine &) const
+void AlphaShapeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	crc(Rect.X);
+	crc(Rect.Y);
+	crc(Rect.Width);
+	crc(Rect.Height);
 }

@@ -1,5 +1,7 @@
 #include "capture/capturemanagerclass.h"
 
+#include "runtime/crc.h"
+
 DynamicVectorClass<CaptureManagerClass *> CaptureManagerClass::Array;
 
 // gamemd 0x4717D0 CaptureManagerClass::CaptureManagerClass(TechnoClass*, int, bool)
@@ -139,4 +141,24 @@ bool CaptureManagerClass::NeedsToDrawLinks() const
 		}
 	}
 	return false;
+}
+
+// gamemd 0x472960 CaptureManagerClass::GetClassID(ClassID *) const
+long CaptureManagerClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0679E982, 0x11D3AD9D, 0x100016BE, 0x6CA1624B.
+	*id = ClassID{0x0679E982, 0xAD9D, 0x11D3, {0xBE, 0x16, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	return 0;
+}
+
+// gamemd 0x4726F0 CaptureManagerClass::ComputeCRC(CRCEngine &) const
+void CaptureManagerClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	if (Owner != nullptr) {
+		crc(Owner->Fetch_ID());
+	}
 }

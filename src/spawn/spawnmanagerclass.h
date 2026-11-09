@@ -2,6 +2,8 @@
 
 #include "runtime/timer.h"
 
+struct ClassID;  // types/technotypeclass.h
+
 class AbstractClass;
 class AircraftClass;
 
@@ -37,6 +39,21 @@ struct SpawnControl
 class SpawnManagerClass
 {
 public:
+	// Slot 11 (+0x2C): 65, YRpp AbstractType::SpawnManager. (A plain member
+	// like Size below, until the class derives from AbstractClass.)
+	// gamemd 0x6B8130 SpawnManagerClass::WhatAmI() const
+	int WhatAmI() const { return 0x41; }
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// (Plain members until the class derives from AbstractClass: MERGE as
+	// overrides of slots 12 and 3 then.)
+	// gamemd 0x6B8120 SpawnManagerClass::Size() const
+	int Size() const { return 0x74; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const;
+
 	// Queues `target` as the next target unless it is the current one.
 	void SetTarget(AbstractClass * target);
 

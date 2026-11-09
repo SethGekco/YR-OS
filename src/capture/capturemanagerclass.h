@@ -35,6 +35,18 @@ public:
 	// gamemd 0x4729B0 CaptureManagerClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::CaptureManager; }
 
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0x50).
+	// gamemd 0x4729A0 CaptureManagerClass::Size() const
+	int Size() const override { return 0x50; }
+
+	// Slot 13 (+0x34): the base's values, then the id of the owner when
+	// there is one.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
 	// Whether an infinite controller holds more than its nominal maximum;
 	// `pipState` then receives whether the overload pip is showing.
 	bool IsOverloading(bool * pipState) const;

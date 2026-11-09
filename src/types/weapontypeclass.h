@@ -12,6 +12,14 @@ class BulletTypeClass;
 class WeaponTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x7730D0 WeaponTypeClass::Size() const
+	int Size() const override { return 0x160; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x7730E0 WeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WeaponType; }
 
@@ -23,4 +31,5 @@ public:
 	int AmbientDamage = 0;                 // +0x98
 	BulletTypeClass * Projectile = nullptr; // +0xA0
 	int Damage = 0;                        // +0xA4
+	bool AreaFire = false;                 // +0x150
 };

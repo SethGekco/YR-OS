@@ -108,3 +108,10 @@ double Matrix3D_GetZRotation(Matrix3D const * matrix);
 // `roll`; the other two columns come from the yaw and pitch of that
 // direction.
 void Matrix3D_LookAt2(Matrix3D * matrix, Vector3D<float> const * from, Vector3D<float> const * to, float roll);
+
+// LookAt1: the transform at `from` whose Z column points at `to`, built as
+// the identity moved to `from`, turned about Y by the direction's heading
+// in the X-Z plane, about X by its climb in Y, and about Z by `roll`. A
+// direction of no length (or with no X-Z part) leaves the matching turn
+// out.
+void Matrix3D_LookAt1(Matrix3D * matrix, Vector3D<float> const * from, Vector3D<float> const * to, float roll);

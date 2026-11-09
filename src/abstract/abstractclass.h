@@ -5,6 +5,7 @@
 class CRCEngine;
 class HouseClass;
 class TechnoClass;
+struct ClassID;  // types/technotypeclass.h
 
 // RTTI kinds (YRpp AbstractType), the 74 values of the executable's name
 // table at 0x816EE0 (AbstractClass::GetRTTIName). The concrete classes'
@@ -119,6 +120,45 @@ public:
 
 	virtual ~AbstractClass() = default;
 
+	// Slots 1 and 2 (+0x04, +0x08), IUnknown: game objects are not reference
+	// counted through COM; both answer 1 and change nothing. (BulletClass
+	// counts, HouseClass repeats the 1.)
+	// gamemd 0x410300 AbstractClass::AddRef()
+	virtual unsigned long AddRef() { return 1; }
+	// gamemd 0x410310 AbstractClass::Release()
+	virtual unsigned long Release() { return 1; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	// AbstractClass's own vtable, like every abstract class's, holds the
+	// shared return-zero stub 0x4C9150 here, which nothing can call (it
+	// does not pop the argument): answering 0 and leaving `id` alone is its
+	// effect.
+	virtual long GetClassID(ClassID * id) const
+	{
+		(void)id;
+		return 0;
+	}
+
+	// Slot 4 (+0x10), IPersistStream: 0 (S_OK) when the object changed
+	// since it was saved, 1 (S_FALSE) when not.
+	// gamemd 0x410450 AbstractClass::IsDirty() const
+	virtual long IsDirty() const { return Dirty ? 0 : 1; }
+
+	// Slot 7 (+0x1C), IPersistStream: the most bytes a save of the object
+	// takes, its Size() and the four bytes of the id in front (the sum
+	// wraps as a 32-bit integer; the high half is always 0). 0x80004003
+	// (E_POINTER) for null.
+	// gamemd 0x4103E0 AbstractClass::GetSizeMax(ULARGE_INTEGER *) const
+	virtual long GetSizeMax(unsigned long long * size) const
+	{
+		if (size == nullptr) {
+			return static_cast<long>(0x80004003u);
+		}
+		*size = static_cast<unsigned int>(Size()) + 4u;
+		return 0;
+	}
+
 	// Slot 9 (+0x24): a second initialization step after loading.
 	// gamemd 0x410470 AbstractClass::Init()
 	virtual void Init() {}
@@ -132,6 +172,12 @@ public:
 	// Object, Mission, Radio, Techno, Foot) holds the shared return-zero
 	// stub 0x4C9150 in this slot; the concrete classes answer their kind.
 	virtual AbstractType WhatAmI() const = 0;
+
+	// Slot 12 (+0x30): the object's size in the executable. The abstract
+	// classes hold the shared return-zero stub 0x4C9150 here as well; 0 is
+	// what it answers (not pure, so that a class whose Size is not converted
+	// yet stays instantiable).
+	virtual int Size() const { return 0; }
 
 	// Slot 13 (+0x34): feeds what decides the game's synchronization
 	// checksum into `crc`: the id and the dirty flag here.
@@ -147,12 +193,13 @@ public:
 	virtual int Fetch_ID() const;
 
 	// Slot 15 (+0x3C): the house that owns the object. AbstractClass's own
-	// entry (0x4104A0) is `xor eax, eax; ret`, vtable-only: no house.
-	// TechnoClass answers its Owner.
+	// entry is `xor eax, eax; ret`: no house. TechnoClass answers its Owner.
+	// gamemd 0x4104A0 AbstractClass::GetOwningHouse() const
 	virtual HouseClass * GetOwningHouse() const { return nullptr; }
 
 	// Slot 16 (+0x40): the object's index in its class array. AbstractClass's
-	// entry (0x4104B0) is `xor eax, eax; ret`; HouseClass answers ArrayIndex.
+	// entry is `xor eax, eax; ret`; HouseClass answers ArrayIndex.
+	// gamemd 0x4104B0 AbstractClass::GetArrayIndex() const
 	virtual int GetArrayIndex() const { return 0; }
 
 	// Slot 17 (+0x44). Quirk: AbstractClass's own answer is `mov al, 1`, so
@@ -161,9 +208,9 @@ public:
 	virtual bool IsDead() const { return true; }
 
 	// Slot 18 (+0x48): where the object is, written into `coords` and
-	// returned. AbstractClass's own entry (0x4104C0) has no pseudocode
-	// (vtable-only virtual, docs/PLAN.md); from its disassembly it copies the
-	// CoordStruct at 0x887680, storage nothing initializes, so (0, 0, 0).
+	// returned. AbstractClass's own entry copies the CoordStruct at
+	// 0x887680, storage nothing initializes, so (0, 0, 0).
+	// gamemd 0x4104C0 AbstractClass::GetCoords(CoordStruct *) const
 	virtual CoordStruct * GetCoords(CoordStruct * coords) const
 	{
 		*coords = CoordStruct{0, 0, 0};
@@ -175,11 +222,13 @@ public:
 	virtual CoordStruct * GetDestination(CoordStruct * result, TechnoClass * docker) const;
 
 	// Slot 20 (+0x50): whether the object rests on the ground. AbstractClass's
-	// entry (0x410520) is `xor al, al; ret`, vtable-only.
+	// entry is `xor al, al; ret`.
+	// gamemd 0x410520 AbstractClass::IsOnFloor() const
 	virtual bool IsOnFloor() const { return false; }
 
 	// Slot 21 (+0x54): whether the object is flying. AbstractClass's entry
-	// (0x410530) is `xor al, al; ret`, vtable-only as above.
+	// is `xor al, al; ret` as above.
+	// gamemd 0x410530 AbstractClass::IsInAir() const
 	virtual bool IsInAir() const { return false; }
 
 	// Slot 22 (+0x58): the object's centre; AbstractClass answers its

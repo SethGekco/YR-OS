@@ -9,8 +9,88 @@
 #include "team/teamtypeclass.h"
 #include "types/technotypeclass.h"
 
-TeamClass ** TeamClass::ArrayItems = nullptr;
-int TeamClass::ArrayCount = 0;
+#include "object/pointerexpirednotification.h"
+#include "team/scriptclass.h"
+#include "trigger/tagclass.h"
+
+DynamicVectorClass<TeamClass *> TeamClass::Array;
+TeamClass **& TeamClass::ArrayItems = TeamClass::Array.Items;
+int & TeamClass::ArrayCount = TeamClass::Array.Count;
+DynamicVectorClass<AbstractClass *> TeamClass::NotifyInvalidNeuron;
+
+// gamemd 0x6E8A90 TeamClass::TeamClass(TeamTypeClass*, HouseClass*, int)
+TeamClass::TeamClass(TeamTypeClass * type, HouseClass * owner, int unknown)
+	: AbstractClass()
+	, Type(type)
+{
+	CurrentScript = nullptr;
+	Owner = owner;
+	Target = nullptr;
+	SpawnCell = nullptr;
+	ClosestMember = nullptr;
+	QueuedFocus = nullptr;
+	Focus = nullptr;
+	unknown_44 = unknown;
+	TotalObjects = 0;
+	TotalThreatValue = 0;
+	CreationFrame = Unsorted::CurrentFrame;
+	FirstUnit = nullptr;
+	// The clock words of both timers are not written (an uninitialized
+	// word in the original; they carry no data). They stay 0 here.
+	GuardAreaTimer.StartTime = Unsorted::CurrentFrame;
+	GuardAreaTimer.TimeLeft = 0;
+	SuspendTimer.StartTime = Unsorted::CurrentFrame;
+	SuspendTimer.TimeLeft = 0;
+	Tag = nullptr;
+	IsTransient = false;
+	NeedsReGrouping = false;
+	GuardSlowerIsNotUnderStrength = false;
+	IsForcedActive = false;
+	IsHasBeen = false;
+	IsFullStrength = false;
+	IsUnderStrength = true;
+	IsReforming = false;
+	IsLagging = false;
+	NeedsToDisappear = true;
+	JustDisappeared = false;
+	IsMoving = false;
+	StepCompleted = true;
+	TargetNotAssigned = false;
+	IsLeavingMap = false;
+	IsSuspended = false;
+	AchievedGreatSuccess = false;
+	// The five appends are DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidTag.Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this);
+	NotifyInvalidNeuron.AddItem(this);
+	for (int & count : CountObjects) {
+		count = 0;
+	}
+	if (Type == nullptr) {
+		return;
+	}
+	if (Owner != nullptr && Type->IsBaseDefense) {
+		++Owner->BaseDefenseTeamCount;
+	}
+	// The zero cell at 0xB0E948 means "no waypoint" (another global than
+	// the one GetWaypoint hands out for waypoint -1, also zero).
+	CellStruct waypoint{0, 0};
+	Type->GetWaypoint(&waypoint);
+	if (waypoint.X != 0 || waypoint.Y != 0) {
+		// The original asks the type a second time for the cell.
+		Type->GetWaypoint(&waypoint);
+		SpawnCell = MapClass::Instance.GetCellAt(waypoint);
+	}
+	++Type->cntInstances;
+	if (Type->Tag != nullptr) {
+		// operator new(0x38); a failed allocation leaves no tag.
+		Tag = new TagClass(Type->Tag);
+	}
+	// operator new(0x30); a failed allocation leaves no script.
+	CurrentScript = new ScriptClass(Type->ScriptType);
+}
 
 // gamemd 0x6EA870 TeamClass::LiberateMember(FootClass*, int, byte)
 bool TeamClass::LiberateMember(FootClass * member, int typeIndex, bool unknown)
@@ -145,4 +225,15 @@ void TeamClass::GetTaskForceMissingMemberTypes(DynamicVectorClass<TechnoTypeClas
 			result.RemoveItem(index);
 		}
 	}
+}
+
+// gamemd 0x6EC560 TeamClass::GetClassID(ClassID *) const
+long TeamClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x0E272DCF, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
+	*id = ClassID{0x0E272DCF, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
 }

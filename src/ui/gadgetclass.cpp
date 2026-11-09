@@ -294,3 +294,18 @@ bool GadgetClass::Clicked(unsigned * key, unsigned flags, int x, int y, KeyModif
 	}
 	return Action(flags, key, modifier); // vtable slot 31
 }
+
+// gamemd 0x4B5780 GadgetClass::operator=(GadgetClass&)
+GadgetClass & GadgetClass::operator=(GadgetClass & other)
+{
+	LinkClass::operator=(other);
+	X = other.X;
+	Y = other.Y;
+	Width = other.Width;
+	Height = other.Height;
+	NeedsRedraw = other.NeedsRedraw;
+	IsSticky = other.IsSticky;
+	Disabled = other.Disabled;
+	Flags = other.Flags;
+	return *this;
+}

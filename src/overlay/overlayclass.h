@@ -12,8 +12,28 @@ class OverlayTypeClass;
 class OverlayClass : public ObjectClass
 {
 public:
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {0E272DC7-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x5FDF50 OverlayClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Overlay; }
+
+	// Slot 12 (+0x30): the object's size, 0xB0 bytes.
+	// gamemd 0x5FDF00 OverlayClass::Size() const
+	int Size() const override { return 0xB0; }
+
+	// Slot 34 (+0x88): the overlay type.
+	ObjectTypeClass * GetType() const override;
+
+	// Slot 69 (+0x114): an overlay is drawn by its cell; nothing here
+	// (ret 8).
+	// gamemd 0x5FDF60 OverlayClass::DrawIt(Point2D *, RectangleStruct *) const
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override
+	{
+		(void)location;
+		(void)bounds;
+	}
 
 	// The ore type (TiberiumClass ArrayIndex) whose images or slope images
 	// include overlay type `overlayIndex`; -1 for no overlay or one that is

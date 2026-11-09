@@ -4,20 +4,20 @@
 #include "runtime/buffer.h"
 
 // The game's file: a CDFileClass that may instead be served from a memory
-// block (a member of a MIX archive) (YRpp CCFileClass.h, class CCFileClass;
-// the vtable at 0x7E16B0), 0x6C bytes. Converted: the constructor,
-// SetFileName, Exists, HasHandle, GetFileSize and OpenEx. Pure here, their
-// bodies not converted: Open (0x473D10) and ReadBytes (0x473B10), which
-// need BufferIOFileClass::Open and ReadBytes; Seek (0x473BA0), WriteBytes
-// (0x473AE0) and Close (0x473CE0), which need BufferIOFileClass's; GetFileTime
-// (0x473E50) and SetFileTime (0x473F00), which open the archive by name;
-// CDCheck (0x473AB0), which needs the prompt at 0x4790E0.
+// block (a member of a MIX archive held in memory) or from a stretch of an
+// archive's file (YRpp CCFileClass.h, class CCFileClass; the vtable at
+// 0x7E16B0), 0x6C bytes. CDCheck's CD prompt is the platform shim
+// platform/cd.h.
 class CCFileClass : public CDFileClass
 {
 public:
 	// A file of that name (CDFileClass::SetFileName, called directly) with
 	// no memory block, at position 0, availability unknown.
 	explicit CCFileClass(char const * fileName);
+
+	// (?) The same from a Wstring, and with no name at all.
+	explicit CCFileClass(Wstring const & fileName);
+	CCFileClass();
 
 	// Availability unknown again, then CDFileClass's SetFileName.
 	char const * SetFileName(char const * fileName) override;
@@ -38,14 +38,40 @@ public:
 	// SetFileName (slot 2) then Open (slot 7).
 	bool OpenEx(char const * fileName, FileAccessMode access) override;
 
-	bool Open(FileAccessMode access) override = 0;
-	int ReadBytes(void * buffer, int count) override = 0;
-	int Seek(int offset, FileSeekMode mode) override = 0;
-	int WriteBytes(void const * buffer, int count) override = 0;
-	void Close() override = 0;
-	unsigned GetFileTime() override = 0;
-	bool SetFileTime(unsigned fileTime) override = 0;
-	void CDCheck(unsigned errorCode, bool canRetry, char const * fileName) override = 0;
+	// Closes first (slot 13). A file wanted for writing, or one that exists
+	// on disk, is CDFileClass's to open. Else the archives are asked
+	// (MixFileClass::Offset): a member held in memory becomes the block the
+	// file is served from; a member of an archive on disk opens the
+	// archive's file (OpenEx, slot 8) and narrows it to the member's
+	// stretch with RawFileClass::Bias. A file no archive has is
+	// CDFileClass's to open (and fail on).
+	bool Open(FileAccessMode access) override;
+
+	// From the block when there is one (never past its end), else
+	// BufferIOFileClass's. Opens and closes around the read when the file
+	// is not open.
+	int ReadBytes(void * buffer, int count) override;
+
+	// Within the block when there is one (clamped to it), else
+	// BufferIOFileClass's. Answers the new position.
+	int Seek(int offset, FileSeekMode mode) override;
+
+	// Reports a write to a block-served file through CDCheck and then
+	// writes through BufferIOFileClass all the same (quirk kept).
+	int WriteBytes(void const * buffer, int count) override;
+
+	// Forgets the block and the position, then BufferIOFileClass's Close.
+	void Close() override;
+
+	// RawFileClass's answer; when that is 0 (as for any closed file) and an
+	// archive holds the file, the answer of a CCFileClass made for the
+	// archive's file name.
+	unsigned GetFileTime() override;
+	bool SetFileTime(unsigned fileTime) override;
+
+	// Asks for the game's CD (Game::RequiredCD) unless SkipCDCheck is set;
+	// the arguments are not read.
+	void CDCheck(unsigned errorCode, bool canRetry, char const * fileName) override;
 
 	::Buffer Buffer;         // +0x58  the memory block the file is served from
 	int Position = 0;        // +0x64  within the block

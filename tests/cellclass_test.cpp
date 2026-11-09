@@ -70,6 +70,10 @@ public:
 		if (kind == AbstractType::Building || kind == AbstractType::Unit || kind == AbstractType::Infantry
 			|| kind == AbstractType::Aircraft) {
 			AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Techno);
+		} else {
+			// The double derives from TechnoClass, whose constructor sets
+			// the flag; a kind that is no techno (a tree) must not carry it.
+			AbstractFlags &= static_cast<unsigned char>(~static_cast<unsigned char>(AbstractFlag::Techno));
 		}
 	}
 	AbstractType WhatAmI() const override { return Kind; }

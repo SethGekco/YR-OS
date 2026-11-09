@@ -7,6 +7,7 @@
 class HouseClass;
 class ScriptTypeClass;
 class TagClass;
+class TagTypeClass;
 class TaskForceClass;
 class TeamClass;
 
@@ -75,7 +76,9 @@ public:
 	HouseClass * Owner = nullptr;         // +0xC4
 	int idxHouse = 0;                     // +0xC8  the house index in multiplayer (YRpp's name)
 	int TechLevel = 0;                    // +0xCC
-	TagClass * Tag = nullptr;             // +0xD0
+	// YRpp types this TagClass*; the TeamClass constructor (0x6E8A90) hands
+	// it to the TagClass constructor, which takes a tag type.
+	TagTypeClass * Tag = nullptr;         // +0xD0
 	int Waypoint = 0;                     // +0xD4
 	int TransportWaypoint = 0;            // +0xD8
 	int cntInstances = 0;                 // +0xDC  YRpp's name
