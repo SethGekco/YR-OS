@@ -104,7 +104,7 @@ public:
 	// (giving the tag back an instance), unlinks it from NextObject when
 	// `removed`, and forgets it as the parachute. AbstractClass does not
 	// declare the slot yet, so this is a new virtual here.
-	virtual void PointerExpired(AbstractClass * object, bool removed);
+	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Slot 13 (+0x34): AbstractClass's part, then the ids of NextObject and
 	// AttachedTag (each only when set), Health, IsOnMap, the redraw and
@@ -114,7 +114,7 @@ public:
 
 	// Slot 17 (+0x44): not alive. AbstractClass does not declare the slot
 	// yet (its own entry 0x410440 is vtable-only).
-	virtual bool IsDead() const;
+	bool IsDead() const override;
 
 	// Slots 20 and 21 (+0x50, +0x54): on the map and lower / not lower than
 	// two cell levels above the ground.
@@ -350,6 +350,17 @@ public:
 	virtual bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown);
 	virtual bool ObjectClickedAction(int action, ObjectClass * target, bool unknown);
 	virtual void Flash(int duration);
+
+	// Slot 83 (+0x14C): selects the object and answers whether it did.
+	// Refused for an object in limbo, already selected or answering no to
+	// CanBeSelected (none of the three in Armageddon mode), for a
+	// controllable spawned techno, a techno being warped out, and while a
+	// building is being placed. A selection that is not all the current
+	// player's (the first selected object's house or this one's) is
+	// dropped first. A techno whose type has HasPrimary goes to the front
+	// of CurrentObjects, anything else to the end. TechnoClass and its
+	// descendants override it (0x6FBFA0, not converted).
+	virtual bool Select();
 
 	// Slot 84 (+0x150): a selected object leaves CurrentObjects, is no
 	// longer selected, and the view stops following it. No class overrides

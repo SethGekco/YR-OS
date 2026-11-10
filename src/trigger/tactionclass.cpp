@@ -107,8 +107,25 @@ int TActionClass::GetFlags(int actionKind)
 #include "techno/technoclass.h"
 #include "trigger/tagclass.h"
 #include "trigger/triggerclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/initialvalues.h"
+#include "infantry/infantryclass.h"
+#include "ionblast/ionblastclass.h"
+#include "map/mapclass.h"
+#include "rules/rulesclass.h"
+#include "super/lightningstorm.h"
+#include "super/superclass.h"
+#include "team/teamtypeclass.h"
+
+#include <cstring>
 
 DynamicVectorClass<TActionClass *> TActionClass::Array;
+
+// gamemd 0x6E47F0 DynamicVectorClass<TActionClass *>::Clear()
+template void DynamicVectorClass<TActionClass *>::Clear();
 
 // gamemd 0x6DD000 TActionClass::TActionClass()
 TActionClass::TActionClass()
@@ -269,4 +286,372 @@ void TActionClass::ComputeCRC(CRCEngine & crc) const
 		crc(TriggerType->Fetch_ID());
 	}
 	crc(Value);
+}
+
+// gamemd 0x6E4660 TActionClass::~TActionClass() (deleting)
+TActionClass::~TActionClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	// DynamicVectorClass::RemoveItem inlined three times, each after the
+	// search (slot 4).
+	AbstractClass * const self = this;
+	DynamicVectorClass<AbstractClass *> & types = PointerExpiredNotification::NotifyInvalidType.Array;
+	int index = types.FindItemIndex(self);
+	if (index != -1 && index < types.Count) {
+		types.RemoveItem(index);
+	}
+	DynamicVectorClass<AbstractClass *> & actions = PointerExpiredNotification::NotifyInvalidActionOrEvent.Array;
+	index = actions.FindItemIndex(self);
+	if (index != -1 && index < actions.Count) {
+		actions.RemoveItem(index);
+	}
+	TActionClass * const action = this;
+	index = Array.FindItemIndex(action);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// The original empties the text last, then AbstractClass's destructor
+	// (0x4101F0) runs.
+	Text[0] = '\0';
+}
+
+// gamemd 0x6E01C0 TActionClass::WakeupAttachedObjects(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::WakeupAttachedObjects(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	for (int i = 0; i < TechnoClass::ArrayCount; ++i) {
+		TechnoClass * const techno = TechnoClass::ArrayItems[i];
+		if (techno->WhatAmI() != AbstractType::Building && techno->IsAlive && techno->IsOnMap
+			&& techno->AttachedTag != nullptr && techno->AttachedTag->ContainsTrigger(trigger)
+			&& (techno->GetCurrentMission() == Mission::Sleep || techno->GetCurrentMission() == Mission::Harmless)) {
+			techno->QueueMission(Mission::Guard, false); // slot 122
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E0330 TActionClass::WakeupAllHarmless(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::WakeupAllHarmless(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// The feet only (FootClass::Array), and here the owner must be `house`
+	// (WakeupAllIdle wakes everybody else's).
+	for (int i = 0; i < FootClass::Array.Count; ++i) {
+		FootClass * const foot = FootClass::Array.Items[i];
+		if (foot->GetCurrentMission() == Mission::Harmless && foot->Health > 0 && foot->IsAlive
+			&& foot->IsOnMap && !foot->InLimbo && foot->Owner == house) {
+			foot->QueueMission(Mission::Guard, false);
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E03B0 TActionClass::WakeupGroup(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::WakeupGroup(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	for (int i = 0; i < TechnoClass::ArrayCount; ++i) {
+		TechnoClass * const techno = TechnoClass::ArrayItems[i];
+		if (techno->Group == Value
+			&& (techno->GetCurrentMission() == Mission::Sleep || techno->GetCurrentMission() == Mission::Harmless)
+			&& techno->Health > 0 && techno->IsAlive && techno->IsOnMap && !techno->InLimbo) {
+			techno->QueueMission(Mission::Guard, false);
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E08B0 TActionClass::SellAttachedBuildings(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SellAttachedBuildings(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	bool sold = false;
+	// The count is read again each round: a sale that removes a building
+	// at once shortens the walk (and skips the one that moved down).
+	for (int i = 0; i < BuildingClass::Array.Count; ++i) {
+		BuildingClass * const building = BuildingClass::Array.Items[i];
+		if (building->IsAlive && building->IsOnMap && !building->InLimbo
+			&& building->AttachedTag != nullptr && building->AttachedTag->ContainsTrigger(trigger)) {
+			building->Sell(1); // slot 104
+			sold = true;
+		}
+	}
+	return sold;
+}
+
+// gamemd 0x6E0930 TActionClass::BerserkAttachedInfantry(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::BerserkAttachedInfantry(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	bool found = false;
+	DynamicVectorClass<InfantryClass *> & infantry = InitialValues::InfantryClass_Array; // 0xA83DE8
+	for (int i = 0; i < infantry.Count; ++i) {
+		InfantryClass * const soldier = infantry.Items[i];
+		if (soldier->IsAlive && soldier->IsOnMap && !soldier->InLimbo
+			&& soldier->AttachedTag != nullptr && soldier->AttachedTag->ContainsTrigger(trigger)) {
+			soldier->GoBerzerk(); // slot 325
+			found = true;
+		}
+	}
+	return found;
+}
+
+// gamemd 0x6E0ED0 TActionClass::SetTargetCell(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetTargetCell(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// The name is the ledger's; what is written is the kind of target the
+	// house prefers (+0x54EC), not a cell.
+	if (house != nullptr) {
+		house->PreferredTargetType = Value;
+	}
+	return true;
+}
+
+// gamemd 0x6E1F90 TActionClass::DestroyAllInstancesOfTeam(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DestroyAllInstancesOfTeam(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (TeamType != nullptr) {
+		TeamType->DestroyAllInstances();
+	}
+	return true;
+}
+
+// gamemd 0x6E2640 TActionClass::LightningStormStop(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::LightningStormStop(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (!LightningStorm::IsActive()) {
+		return false;
+	}
+	LightningStorm::RequestStop();
+	return true;
+}
+
+// gamemd 0x6E2E20 TActionClass::SetAmbientChangeStep(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetAmbientChangeStep(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// fld dword ptr [this+0x90]: the argument's bytes are a float here.
+	float step;
+	std::memcpy(&step, &Value, sizeof(step));
+	RulesClass::Instance->AmbientChangeStep = static_cast<double>(step);
+	return true;
+}
+
+// gamemd 0x6E2E40 TActionClass::SetAmbientChangeRate(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetAmbientChangeRate(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	float rate;
+	std::memcpy(&rate, &Value, sizeof(rate));
+	RulesClass::Instance->AmbientChangeRate = static_cast<double>(rate);
+	return true;
+}
+
+// gamemd 0x6E2F4F TActionClass::SetAmbientLevel(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetAmbientLevel(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance;
+	scenario->AmbientOriginal = Value;
+	// A running lightning storm keeps its own target; the new level is
+	// taken up when the storm ends.
+	if (!LightningStorm::IsActive()) {
+		scenario->AmbientTarget = scenario->AmbientOriginal;
+	}
+	return true;
+}
+
+// gamemd 0x6E3380 TActionClass::IonBlastAtWP(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::IonBlastAtWP(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CellStruct cell;
+	ScenarioClass::Instance->GetWaypointCoords(&cell, Waypoint);
+	CoordStruct coords{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+	coords.Z = MapClass::Instance.GetZPos(coords);
+	// The blast adds itself to IonBlastClass::Array; nothing else keeps
+	// the pointer.
+	new IonBlastClass(coords);
+	return true;
+}
+
+// gamemd 0x6E37F0 TActionClass::SetTechLevelOfTechnoType(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetTechLevelOfTechnoType(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// From the last type down; the comparison is an inlined strcmp, so the
+	// case must match.
+	for (int i = TechnoTypeClass::Array.Count - 1; i >= 0; --i) {
+		TechnoTypeClass * const type = TechnoTypeClass::Array.Items[i];
+		if (std::strcmp(type->ID, TechnoID) == 0) {
+			type->TechLevel = Value;
+			break;
+		}
+	}
+	for (int i = HouseClass::ArrayCount - 1; i >= 0; --i) {
+		HouseClass::ArrayItems[i]->RecheckTechTree = true;
+	}
+	return true;
+}
+
+// gamemd 0x6E42D0 TActionClass::SetSWChargeLevel(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetSWChargeLevel(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// Deliberate change: the original accepts Value == Count as well
+	// (`jg`, not `jge`) and reads the pointer one past the last
+	// superweapon; here that index is out of range.
+	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+		return false;
+	}
+	SuperClass * const super = house->Supers.Items[Value];
+	if (!super->IsPresent || Value2 < 0 || Value2 > 100) {
+		return false;
+	}
+	super->SetCharge(Value2);
+	return true;
+}
+
+// gamemd 0x6E4320 TActionClass::SetSWRechargeTime(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetSWRechargeTime(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// Deliberate change: Value == Count is out of range here (see
+	// SetSWChargeLevel).
+	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+		return false;
+	}
+	house->Supers.Items[Value]->SetRechargeTime(Value2);
+	return true;
+}
+
+// gamemd 0x6E4360 TActionClass::ResetSWRechargeTime(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::ResetSWRechargeTime(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// Deliberate change: Value == Count is out of range here (see
+	// SetSWChargeLevel).
+	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+		return false;
+	}
+	house->Supers.Items[Value]->ResetRechargeTime();
+	return true;
+}
+
+namespace
+{
+
+// The waypoint's cell for the three Set...Cell handlers: false for the
+// cell the executable keeps at 0xB0E680, which is (0, 0).
+bool WaypointCell(int waypoint, CellStruct & cell)
+{
+	ScenarioClass::Instance->GetWaypointCoords(&cell, waypoint);
+	return cell.X != InitialValues::g_b0e680 || cell.Y != InitialValues::g_b0e682;
+}
+
+} // namespace
+
+// gamemd 0x6E43E0 TActionClass::SetPreferredTargetCell(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetPreferredTargetCell(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CellStruct cell;
+	if (house == nullptr || !WaypointCell(Waypoint, cell)) {
+		return false;
+	}
+	house->SetPreferredTargetCell(cell);
+	return true;
+}
+
+// gamemd 0x6E4440 TActionClass::ResetTargetCell(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::ResetTargetCell(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	house->ClearPreferredTargetCell();
+	return true;
+}
+
+// gamemd 0x6E4460 TActionClass::SetDefenseCell(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetDefenseCell(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CellStruct cell;
+	if (house == nullptr || !WaypointCell(Waypoint, cell)) {
+		return false;
+	}
+	house->SetPreferredDefensiveCell(cell);
+	return true;
+}
+
+// gamemd 0x6E44C0 TActionClass::ResetDefenseCell(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::ResetDefenseCell(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	house->ClearPreferredDefensiveCell();
+	return true;
+}
+
+// gamemd 0x6E44E0 TActionClass::SetBaseCenter(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetBaseCenter(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CellStruct cell;
+	if (house == nullptr || !WaypointCell(Waypoint, cell)) {
+		return false;
+	}
+	house->SetBaseCenter(cell);
+	return true;
+}
+
+// gamemd 0x6E4540 TActionClass::ResetBaseCenter(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::ResetBaseCenter(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	house->ClearBaseCenter();
+	return true;
+}
+
+// gamemd 0x6E4560 TActionClass::FlashBuildingsOfType(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::FlashBuildingsOfType(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	// From the last building down; an inlined strcmp (the case matters).
+	for (int i = house->Buildings.Count - 1; i >= 0; --i) {
+		BuildingClass * const building = house->Buildings.Items[i];
+		if (std::strcmp(building->Type->ID, TechnoID) == 0) {
+			building->Flashing.DurationRemaining = Value;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E1830 TActionClass::FindBuildingOrTerrainAt(CoordStruct const &) (?)
+ObjectClass * TActionClass::FindBuildingOrTerrainAt(CoordStruct const & coords)
+{
+	// Leptons to cells, rounding toward zero (the signed divide by 256).
+	CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	if (cell.X == InitialValues::g_b0e680 && cell.Y == InitialValues::g_b0e682) {
+		return nullptr;
+	}
+	CellClass const * const there = MapClass::Instance.GetCellAt(cell);
+	ObjectClass * found = there->GetBuilding();
+	if (found == nullptr) {
+		found = there->GetTerrain(false);
+	}
+	return found;
+}
+
+// gamemd 0x6E4790 ActionText::Set(char const *) (?)
+void ActionText::Set(char const * text)
+{
+	if (text == nullptr) {
+		Text[0] = '\0';
+		return;
+	}
+	std::strncpy(Text, text, 0x1F);
+	Text[0x1F] = '\0';
+}
+
+// gamemd 0x6E47C0 ActionText::Assign(ActionText *, ActionText const *) (?)
+ActionText * ActionText::Assign(ActionText * result, ActionText const * source)
+{
+	if (source != this) {
+		std::memcpy(Text, source->Text, sizeof(Text));
+	}
+	std::memcpy(result->Text, Text, sizeof(Text));
+	// The pseudocode shows no return value; `result` as for every
+	// by-value return of the executable.
+	return result;
 }

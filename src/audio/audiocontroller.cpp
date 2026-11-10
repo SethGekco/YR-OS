@@ -1,5 +1,7 @@
 #include "audio/audiocontroller.h"
 
+#include "audio/vocclass.h"
+
 int AudioController::SystemStarted = 0;
 
 // gamemd 0x405BE0 AudioController::AudioController()
@@ -173,6 +175,38 @@ void AudioController::End()
 				event->Channel->Unlock();
 			} else {
 				event->Flags |= 0x60;
+			}
+		}
+		Event = nullptr;
+	}
+	EventType = nullptr;
+}
+
+// gamemd 0x406060 AudioController::EndLooping()
+void AudioController::EndLooping()
+{
+	if (SystemStarted != 0 && AudioIndex == &AudioIDXData::Instance && Event != nullptr) {
+		AudioEventTag * const event = Event;
+		VocClass const * const type = event->Type;
+		if (EventType == type && Stamp == event->Stamp) {
+			// The type is read without a null check (a handle whose type
+			// and the event's are both null would read address 0x10 in the
+			// original; SetEvent never leaves that pair behind for a live
+			// event that has a type).
+			if ((type->Control & VocClass::ControlLoop) == 0 || type->Loop != 0) {
+				// Quirk: the event stays in the handle; only the type goes.
+				EventType = nullptr;
+				return;
+			}
+			if ((event->Flags & 0x20) == 0) {
+				AudioChannelTag * const channel = event->Channel;
+				if (channel != nullptr && channel->Event == event) {
+					channel->Lock();
+					event->Flags |= 0x60;
+					event->Channel->Unlock();
+				} else {
+					event->Flags |= 0x60;
+				}
 			}
 		}
 		Event = nullptr;

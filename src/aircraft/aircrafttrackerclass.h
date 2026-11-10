@@ -3,14 +3,14 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class CellClass;
 class TechnoClass;
 
 // Keeps track of everything in the air: the map is cut into 20 by 20
 // rectangles and each one lists the flying objects last seen over it, so a
 // search for aircraft near a cell looks at a few short lists instead of
 // every object. 0x2598 bytes; the one instance is at 0x887888. Names from
-// YRpp's AircraftTrackerClass.h. (MERGE: FillCurrentVector 0x412B40, which
-// gathers the lists around a cell into CurrentVector, is not converted.)
+// YRpp's AircraftTrackerClass.h.
 class AircraftTrackerClass
 {
 public:
@@ -47,6 +47,24 @@ public:
 	// cell and changes lists when the two cells are covered by different
 	// ones.
 	void Update(TechnoClass * entry, CellStruct oldCell, CellStruct newCell);
+
+	// Adds to CurrentVector (which is not emptied first) the lists around
+	// `cell`: its own, then those on the four straight arms from `range`
+	// cells away back toward it (east, north, south, west), then per
+	// diagonal as many lists as the shorter of its two arms is long, and
+	// when both arms are longer than one list the two lists a knight's move
+	// away. A range under 2 counts as 1. Lists the grid's edge folds onto
+	// each other are added once per visit.
+	void FillCurrentVector(CellClass * cell, int range);
+
+	// (?) Appends every object of list `index` to CurrentVector, in order;
+	// an object the vector cannot take is dropped. Named by behavior.
+	void AppendList(int index);
+
+	// (?) The index of the list `columns` to the right of and `rows` below
+	// list `index`, column and row each clamped to 0..19. Named by
+	// behavior; the executable's function does not use its `this`.
+	static int NeighborIndex(int index, int columns, int rows);
 
 	DynamicVectorClass<TechnoClass *> TrackerVectors[20][20]; // +0x00    [row][column]
 	DynamicVectorClass<TechnoClass *> CurrentVector;          // +0x2580  what the last FillCurrentVector gathered

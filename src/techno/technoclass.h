@@ -20,6 +20,7 @@ class CaptureManagerClass;
 class EventClass;
 class FootClass;
 class HouseClass;
+class InfantryTypeClass;
 class ObjectTypeClass;
 class ParticleSystemClass;
 class PlanningTokenClass;
@@ -127,14 +128,13 @@ public:
 	// destruction by `source` (slot 56) and goes away (UnInit, slot 62).
 	void KillPassengers(TechnoClass * source);
 
-	// Slot 85 (+0x154), ObjectClass's slot (objectclass.h does not declare
-	// it yet, so it is a new virtual here): puts the object under the iron
+	// Slot 85 (+0x154), ObjectClass's slot: puts the object under the iron
 	// curtain (or the force shield) for `duration` frames and restarts the
 	// tint. `source` is not read. YRpp declares a DamageState result the
 	// pseudocode does not show. BuildingClass's override drops a planted
 	// C4 first; FootClass's (0x4DEAE0) and InfantryClass's (0x522600) are
 	// not converted (they need ReceiveDamage, slot 91) and are pure there.
-	virtual void IronCurtain(int duration, HouseClass * source, bool forceShield);
+	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
 
 	// Slot 88 (+0x160). 0x41BF40 is vtable-only: frames left on the iron
 	// curtain timer.
@@ -147,11 +147,11 @@ public:
 	// Slot 117 (+0x1D4). 0x70C5B0 is vtable-only: mov al, [ecx+0x270].
 	bool IsBeingWarpedOut() const override { return BeingWarpedOut; }
 
-	// Slots 118 and 119 (+0x1D8, +0x1DC), ObjectClass's slots (new virtuals
-	// here, see IronCurtain): phasing back in after a chrono jump; warping
-	// something out with a temporal weapon that has a target.
-	virtual bool IsWarpingIn() const;
-	virtual bool IsWarpingSomethingOut() const;
+	// Slots 118 and 119 (+0x1D8, +0x1DC), ObjectClass's slots: phasing
+	// back in after a chrono jump; warping something out with a temporal
+	// weapon that has a target.
+	bool IsWarpingIn() const override;
+	bool IsWarpingSomethingOut() const override;
 
 	// Slot 161 (+0x284). 0x41BEE0 is vtable-only: xor al, al.
 	virtual bool IsUnitFactory() const { return false; }
@@ -203,22 +203,44 @@ public:
 	// (0x70F8F0) has no pseudocode and is not written.
 	virtual CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const = 0;
 
-	// Slot 232 (+0x3A0), YRpp Stun: drops target and destination, takes
-	// the object out of its transport's radio contact and resets its
-	// spawns. Pure: TechnoClass's body (0x6FCD40, 109 bytes, also
-	// BuildingClass's entry) needs SetTarget (slot 242, 0x6FCDB0) and the
-	// SpawnManagerClass resets 0x6B7100 / 0x6B7BB0, none converted.
-	// FootClass overrides it.
-	virtual void Stun() = 0;
+	// Slot 232 (+0x3A0), YRpp Stun: drops target (slot 242) and
+	// destination (slot 288, with `true`), tells every radio contact
+	// NotifyUnlink (slot 160), and, unless it is a FootClass a locomotor
+	// weapon holds (IsAttackedByLocomotor), has its spawn manager kill
+	// its nodes and reset its target and takes itself off the map
+	// (Disappear(true), slot 55); deselects itself last (slot 84). Also
+	// BuildingClass's entry; FootClass overrides it (0x4D5660).
+	virtual void Stun();
 
 	// Slot 234 (+0x3A8): whether weapon `weaponIndex` reaches `target`.
 	// Pure: the body (0x6F77B0, every class of the chain uses it) needs
 	// 0x6F7220, which is not converted.
 	virtual bool IsCloseEnough(AbstractClass * target, int weaponIndex) const = 0;
 
-	// Slot 242 (+0x3C8). Pure: TechnoClass's body (0x6FCDB0) is not
-	// converted.
-	virtual void SetTarget(AbstractClass * target) = 0;
+	// Slot 235 (+0x3AC), YRpp IsCloseEnoughToAttack: whether the weapon
+	// this object would pick against `target` (slot 185) reaches it (slot
+	// 234). No class overrides it.
+	virtual bool IsCloseEnoughToAttack(AbstractClass * target) const;
+
+	// Slot 242 (+0x3C8): takes `target` as the thing to shoot at; null
+	// drops the target. The low byte of ShouldLoseTargetNow is cleared
+	// first, and nothing more happens when `target` is the target already.
+	// Otherwise the air strike this object owns is called off, then:
+	// - an aircraft that is a spawn (not a missile) with ammunition left,
+	//   in the middle of its attack (Mission::Attack, status 5 to 9),
+	//   loses its ammunition and gets no target, so it flies home;
+	// - a techno in a bunker (not the bunker building itself) is swapped
+	//   for the bunker when this object's temporal weapon is at work, its
+	//   weapon 0 has a locomotor warhead or it owns an air strike;
+	// - this object itself becomes the cell it stands in;
+	// - a dead object, a sinking FootClass and a dying infantry give no
+	//   target; anything else is the target.
+	// Without a target the spawn manager is told to drop its own and the
+	// burst starts over; the fire particle system is told to die when the
+	// new target is not close enough to attack (slot 235). Also
+	// FootClass's, UnitClass's and AircraftClass's entry; BuildingClass
+	// (0x443B90) and InfantryClass (0x51B1F0) override it.
+	virtual void SetTarget(AbstractClass * target);
 
 	// Slot 244 (+0x3D0): drops destination, target and archive target and
 	// forces the Guard mission.
@@ -257,11 +279,11 @@ public:
 	// FootClass and BuildingClass override it.
 	virtual void SetDestination(AbstractClass * destination, bool unknown);
 
-	// Slot 289 (+0x484). Pure: the body (0x709A40) lets the temporal
-	// weapon's target go (TemporalClass::LetGo, converted) and, unless the
-	// mega mission resumes, steps the planning waypoints through
-	// TryNextPlanningTokenNode (0x6385C0), which is not converted.
-	virtual bool EnterIdleMode(bool initial, bool unused) = 0;
+	// Slot 289 (+0x484): lets the temporal weapon's target go and, unless
+	// the mega mission resumes (slot 308), takes the next order of the
+	// planned path when the object is not phasing in. Answers false always;
+	// neither argument is read. FootClass and BuildingClass override it.
+	virtual bool EnterIdleMode(bool initial, bool unused);
 
 	// Slot 292 (+0x490), YRpp ForceCreate: puts the object on the map at
 	// `coord` whatever stands there. Pure as in the executable:
@@ -323,6 +345,17 @@ public:
 
 	// Slot 194 (+0x308): the direction the turret points (slot 170).
 	virtual DirStruct * GetRealFacing(DirStruct * buffer) const;
+
+	// Slot 195 (+0x30C), YRpp GetCrew: the infantry type that leaves the
+	// wreck. Null for a type that is not Crewed. Otherwise the crew of
+	// the owner's side ([General] AlliedCrew for side 0, SovietCrew for
+	// side 1, ThirdCrew for side 2, Technician for any other); a house
+	// whose type has no side (-1) always gets the Technician; an armed
+	// object of any other house gets the Technician 15 times in 100 (one
+	// number 0..99 from the scenario's generator, drawn only when armed).
+	// AircraftClass, FootClass and InfantryClass share the body;
+	// UnitClass's entry jumps here; BuildingClass has its own (0x44EB10).
+	virtual InfantryTypeClass * GetCrew() const;
 
 	// Slot 196 (+0x310), YRpp's name: true for everything but a vehicle.
 	// A vehicle answers false while it is in a tunnel (TubeIndex 0 or
@@ -551,6 +584,49 @@ public:
 	// field. Used by the waypoint-planning code at 0x6385C0 / 0x6386E0.
 	PlanningTokenClass * GetPlanningToken() const;
 	void SetPlanningToken(PlanningTokenClass * token);
+
+	// Takes the next order off the planned path: the mission becomes Wait,
+	// a copy of the order (a mega mission marked as a planning event, 2)
+	// joins PlanningTokenClass::TakenPackets and the token waits for it
+	// (field_1C). False without a token, without nodes, with field_8C used
+	// up (0 or below, but not -1) or while an order is still waiting.
+	bool TryNextPlanningTokenNode();
+
+	// Forgets the planned path of `techno` (null: nothing): unless `event`
+	// is a planning event itself the object leaves every node of its path,
+	// the path is emptied and its house's planned count drops. The token
+	// stops waiting for an order in every case. A __fastcall in the
+	// executable (ECX the techno, EDX the event).
+	static void ClearPlanningTokens(TechnoClass * techno, EventClass * event);
+
+	// (?) The five cell scans GetZAdjustment's callers (the drawing code)
+	// use, named by behavior. Each reads the cell the object stands in
+	// (slot 110) and its neighbours by FacingType offset.
+	//
+	// Whether the object is not on a bridge itself and stands at a bridge
+	// head (CellFlag::BridgeHead, 0x100): its own cell, the cell south or
+	// north with flag 0x800 set as well, or the cell west or east with
+	// 0x800 clear. False for an object on a bridge.
+	bool IsAtBridgeHead() const;
+
+	// The same for the bridge body (CellFlag::BridgeBody, 0x400).
+	bool IsAtBridgeBody() const;
+
+	// 0 unless IsAtBridgeHead or IsAtBridgeBody. Otherwise 1 when the cell
+	// south or east shows a tile BridgeSet+6..BridgeSet+15, plus 1 when the
+	// cell south-east does: 0, 1 or 2.
+	int CountBridgeTilesBehind() const;
+
+	// Whether the object, not on a bridge, stands at a tunnel mouth: the
+	// first tunnel tile among its own cell, the cell north and the cell
+	// west names a cell; true when the cell two steps north or two steps
+	// west of that one is a tunnel tile too.
+	bool IsAtTunnelMouth() const;
+
+	// 1 when the cell two steps south-east lies more than three levels
+	// above the object's cell, else 2 when the cell one step south-east
+	// does, else 0. 0 for an object on a bridge.
+	int GetCliffBehind() const;
 
 	// Whether a veteran or elite ability applies: veterans have the type's
 	// VeteranAbilities, elites both lists. The ability index is not checked.

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/audiocontroller.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 #include "techno/technoclass.h"
@@ -22,6 +23,46 @@ class TeamClass;
 class FootClass : public TechnoClass
 {
 public:
+	// A foot of `owner`: TechnoClass's constructor, then the movement state
+	// cleared (no planning path, tunnel or mega mission, full speed
+	// multiplier, frozen still, the path and sight timers started at the
+	// current frame with nothing left, ten path waits), the move sound's
+	// handle constructed; the object joins FootClass::Array and the list of
+	// those told when a team goes away, and carries AbstractFlag::Foot.
+	explicit FootClass(HouseClass * owner = nullptr);
+
+	// Slot 105 (+0x1A4): follows planning path `pathIndex` of the player's
+	// house from its waypoint `waypointIndex` on: both are stored and the
+	// waypoint's cell becomes WaypointCell; -1 for the path forgets all
+	// three. The nearby-cell delta is cleared either way. The path and the
+	// waypoint are not checked in the original (a missing one is read
+	// through a null pointer); here a missing one gives the cell (0, 0).
+	void AssignPlanningPath(int pathIndex, signed char waypointIndex) override;
+
+	// Slot 162 (+0x288): TechnoClass's answer, but a CloakStop type is not
+	// cloakable while its locomotor says it is moving now.
+	bool IsCloakable() const override;
+
+	// Slots 177 and 179 (+0x2C4, +0x2CC), YRpp's names; TechnoClass does not
+	// declare them yet (MERGE), so they are new virtuals here. Whether
+	// `target` can be reached: the cell centre (height 0) of where a unit
+	// heading for it should go (its slot 19) is asked of slot 179.
+	virtual bool IsInSameZoneAs(AbstractClass * target);
+	// Pure: FootClass's body (0x4D3810, also the Unit, Infantry and
+	// Aircraft entry) asks MapClass's zone test 0x56D100, not converted.
+	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords) = 0;
+
+	// Slot 312 (+0x4E0), YRpp's name. True for an object without a first
+	// weapon slot, a type with TechLevel -1, one that DeploysInto a
+	// building, or one no faster than Speed 13.
+	virtual bool vt_entry_4E0() const;
+
+	// Slot 321 (+0x504): with neither destination nor target, enters idle
+	// mode (slot 289, not `initial`) and answers what that says; false
+	// otherwise. The second argument is false only for a foot on the Enter
+	// mission whose first radio contact is a UnitRepair building.
+	virtual bool TryEnterIdle();
+
 	// Slot 47 (+0xBC): a foot in a tunnel (TubeIndex 0 or more) is on no
 	// bridge; otherwise ObjectClass's answer.
 	bool IsOnBridge(TechnoClass * docker) const override;
@@ -255,11 +296,41 @@ public:
 	// one was found) becomes the destination and the answer is false.
 	bool MoveToTiberium(int range, bool unknown);
 
+	// Every unit, infantry and aircraft that exists (YRpp: FootClass::Array).
+	// The constructor appends; a foot leaves only in its destructor
+	// (0x4D3590, not converted: it waits for the TechnoClass destructor
+	// 0x6F4500), so a destroyed foot stays listed until then.
+	static DynamicVectorClass<FootClass *> Array;  // 0x8B3DC0
+
+	// (?) The list at 0xB0F5D8 (YRpp: PointerExpiredNotification::
+	// NotifyInvalidTeam) every foot joins: the objects told when a team
+	// goes away. Still a list of its own (MERGE), as TechnoClass's
+	// NotifyInvalidHouse: the list in object/pointerexpirednotification.h is
+	// the one AbstractClass::AnnounceExpiredPointer walks for a team, and a
+	// foot only leaves it in its destructor 0x4D3590, which is not
+	// converted. Joining that list before then would leave every dead foot
+	// in it.
+	static DynamicVectorClass<AbstractClass *> NotifyInvalidTeam;
+
+	int PlanningPathIdx = -1;               // +0x520  the planning path being followed
+	CellStruct WaypointNearbyAccessibleCellDelta{}; // +0x524
+	CellStruct WaypointCell{};              // +0x528  the current waypoint's cell
+	unsigned unknown_52C = 0;               // +0x52C  YRpp's name; the constructor leaves it as allocated
+	unsigned unknown_530 = 0;               // +0x530  YRpp's name
+	unsigned unknown_534 = 0;               // +0x534  YRpp's name
+	int WalkedFramesSoFar = 0;              // +0x538
+	bool IsMoveSoundPlaying = false;        // +0x53C
+	int MoveSoundDelay = 0;                 // +0x540
+	AudioController MoveSoundAudioController; // +0x544
+	CellStruct CurrentMapCoords{};          // +0x558
 	CellStruct LastMapCoords{};             // +0x55C  the cell the foot last occupied (its threat is taken off that cell)
 	CellStruct LastFlightMapCoords{};       // +0x560  the cell the aircraft tracker last saw
 	CellStruct CurrentJumpjetMapCoords{};   // +0x564  the cell this jumpjet occupies
+	CoordStruct CurrentTunnelCoords{};      // +0x568
+	unsigned unused_574 = 0;                // +0x574  YRpp's name; the constructor leaves it as allocated
 	double SpeedPercentage = 0.0;           // +0x578
-	double SpeedMultiplier = 0.0;           // +0x580
+	double SpeedMultiplier = 1.0;           // +0x580
+	DynamicVectorClass<AbstractClass *> unknown_abstract_array_588; // +0x588  YRpp's name
 	AbstractClass * unknown_5A0 = nullptr;      // +0x5A0  YRpp: unknown_5A0
 	AbstractClass * Destination = nullptr;      // +0x5A4
 	AbstractClass * LastDestination = nullptr;  // +0x5A8
@@ -267,21 +338,49 @@ public:
 	Mission MegaMission = Mission::None;    // +0x5C4  AttackMove or None
 	AbstractClass * MegaDestination = nullptr; // +0x5C8  the attack-move's cell
 	AbstractClass * MegaTarget = nullptr;   // +0x5CC  the attack-move's object
+	unsigned char unknown_5D0 = 0;          // +0x5D0  YRpp's name; the constructor leaves it as allocated
 	bool AttackMoveTargetHeld = false;      // +0x5D1  YRpp: HaveAttackMoveTarget (renamed for the slot of that name): fighting on the way
 	TeamClass * Team = nullptr;             // +0x5D4
 	FootClass * NextTeamMember = nullptr;   // +0x5D8  the team's members are a list threaded through them
+	unsigned unknown_5DC = 0;               // +0x5DC  YRpp's name
+	int PathDirections[24] = {-1};          // +0x5E0  the directions to move in next; the constructor writes only the first (-1: none)
+	CDTimerClass PathDelayTimer;            // +0x640
+	int PathWaitTimes = 10;                 // +0x64C
+	CDTimerClass unknown_timer_650;         // +0x650  YRpp's name
+	CDTimerClass SightTimer;                // +0x65C
+	CDTimerClass BlockagePathTimer;         // +0x668
 	LocomotionClass * Locomotor = nullptr;  // +0x674  YRpp: ILocomotionPtr
+	CoordStruct unknown_point3d_678{};      // +0x678  YRpp's name
 	signed char TubeIndex = -1;             // +0x684  the tunnel the foot is in; -1 (the constructor's value, 0x4D338F) for none
+	signed char TubeFaceIndex = 0;          // +0x685
+	signed char WaypointIndex = 0;          // +0x686  the waypoint of the planning path being followed
+	bool ShouldScatterInNextIdle = false;   // +0x687
 	bool IsScanLimited = false;             // +0x688
 	bool IsInitiated = false;               // +0x689  a fully joined member of its team
+	bool ShouldScanForTarget = false;       // +0x68A
+	bool unknown_bool_68B = false;          // +0x68B  YRpp's name
+	bool IsDeploying = false;               // +0x68C
+	bool IsFiring = false;                  // +0x68D
+	bool unknown_bool_68E = false;          // +0x68E  YRpp's name
+	bool ShouldEnterAbsorber = false;       // +0x68F  ordered into the nearest bio reactor
+	bool ShouldEnterOccupiable = false;     // +0x690  ordered into the nearest battle bunker
+	bool ShouldGarrisonStructure = false;   // +0x691  ordered into the nearest neutral building
 	FootClass * ParasiteEatingMe = nullptr; // +0x694  the terror drone or squid inside this object
+	int LastBeParasitedStartFrame = 0;      // +0x698
 	ParasiteClass * ParasiteImUsing = nullptr; // +0x69C  this object's own parasite half
 	CDTimerClass ParalysisTimer;            // +0x6A0  for a squid's victim
+	bool unknown_bool_6AC = false;          // +0x6AC  YRpp's name
 	bool IsAttackedByLocomotor = false;     // +0x6AD  held by a magnetron
 	bool IsLetGoByLocomotor = false;        // +0x6AE  dropped by a magnetron: falling, landing or on the ground
 	bool unknown_bool_6AF = false;          // +0x6AF  YRpp's name
+	bool unknown_bool_6B0 = false;          // +0x6B0  YRpp's name
 	bool NavQueueLoops = false;             // +0x6B1  YRpp: unknown_bool_6B1; set when the queue is told to end at the foot itself
-	bool FrozenStill = false;               // +0x6B6  frozen in place (magnetron, warping)
+	bool unknown_bool_6B2 = false;          // +0x6B2  YRpp's name
+	bool unknown_bool_6B3 = false;          // +0x6B3  YRpp's name
+	bool unknown_bool_6B4 = false;          // +0x6B4  YRpp's name
+	bool IsCrushingSomething = false;       // +0x6B5
+	bool FrozenStill = true;                // +0x6B6  frozen in place (magnetron, warping); the constructor's value is true
+	bool IsWaitingBlockagePath = false;     // +0x6B7
 	bool unknown_bool_6B8 = false;          // +0x6B8  YRpp's name; TeamClass::LiberateMember sets it
 };
 

@@ -27,6 +27,14 @@ bool operator==(Vector3D<int> const & left, Vector3D<int> const & right)
 	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
 }
 
+// gamemd 0x413A30 CoordStruct::Coord2Cell() const (?)
+CellStruct Coord2Cell(Vector3D<int> const & coords)
+{
+	// cdq; and edx, 0xFF; add; sar 8: a division rounding toward zero, of
+	// which the low word is kept.
+	return CellStruct(static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256));
+}
+
 // gamemd 0x487EE0 RectangleStruct::operator-(Point2D const &) const
 RectangleStruct operator-(RectangleStruct const & rectangle, Point2D const & offset)
 {

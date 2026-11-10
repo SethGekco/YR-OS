@@ -5,6 +5,43 @@
 // 0x887644
 ZBuffer * ZBuffer::Instance = nullptr;
 
+// gamemd 0x7BC970 ZBuffer::ZBuffer(RectangleStruct)
+ZBuffer::ZBuffer(RectangleStruct bounds)
+{
+	Height = bounds.Height;
+	Bounds = bounds;
+	Width = bounds.Width;
+	BufferSize = bounds.Height * bounds.Width * 2;
+	// BSurface's constructor, inline in the original.
+	this->Surface = new BSurface(Width, Height);
+	RectangleStruct const whole(0, 0, Width, Height);
+	this->Surface->FillRect(whole, 0xFFFF); // slot 5
+	BufferHead = this->Surface->Lock(0, 0); // slot 23
+	BufferOffset = 0;
+	Unknown24 = 0x8000;
+	BufferTail = static_cast<char *>(BufferHead) + Height * Width * 2;
+	this->Surface->Unlock(); // slot 24
+}
+
+// gamemd 0x7BCA50 ZBuffer::BlitTo(Surface*, int, int, int, int)
+void ZBuffer::BlitTo(class Surface * target, int x, int y, int width, int height)
+{
+	unsigned short * dest = static_cast<unsigned short *>(target->Lock(x, y)); // slot 23
+	unsigned short * source = reinterpret_cast<unsigned short *>(static_cast<char *>(BufferHead) + BufferOffset);
+	// The words left of a target row after `width` of them.
+	int const skip = target->GetPitch() / 2 - width; // slot 29
+	if (dest != nullptr && height > 0) {
+		for (int row = height; row != 0; --row) {
+			for (int column = width; column > 0; --column) {
+				*dest++ = *source++;
+				source = AdjustPointer(source);
+			}
+			dest += skip;
+		}
+	}
+	target->Unlock(); // slot 24
+}
+
 // gamemd 0x7BD130 ZBuffer::GetBuffer(int x, int y)
 void * ZBuffer::GetBuffer(int x, int y)
 {

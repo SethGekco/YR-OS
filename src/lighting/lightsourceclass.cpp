@@ -34,3 +34,30 @@ void LightSourceClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to LightSourceClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+// gamemd 0x555300 VectorClass<LightSourceClass *>::SetCapacity(int, LightSourceClass * *)
+template bool VectorClass<LightSourceClass *>::SetCapacity(int, LightSourceClass * *);
+// gamemd 0x5553B0 VectorClass<LightSourceClass *>::Clear()
+template void VectorClass<LightSourceClass *>::Clear();
+// gamemd 0x555440 DynamicVectorClass<LightSourceClass *>::SetCapacity(int, LightSourceClass * *)
+template bool DynamicVectorClass<LightSourceClass *>::SetCapacity(int, LightSourceClass * *);
+// gamemd 0x555200 DynamicVectorClass<LightSourceClass *>::Clear()
+template void DynamicVectorClass<LightSourceClass *>::Clear();
+// gamemd 0x5554F0 DynamicVectorClass<LightSourceClass *>::FindItemIndex(LightSourceClass * const &) const
+template int DynamicVectorClass<LightSourceClass *>::FindItemIndex(LightSourceClass * const &) const;
+// gamemd 0x555560 VectorClass<LightSourceClass::PendingCellClass *>::SetCapacity(int, LightSourceClass::PendingCellClass * *)
+template bool VectorClass<LightSourceClass::PendingCellClass *>::SetCapacity(int, LightSourceClass::PendingCellClass * *);
+// gamemd 0x555610 VectorClass<LightSourceClass::PendingCellClass *>::Clear()
+template void VectorClass<LightSourceClass::PendingCellClass *>::Clear();
+// gamemd 0x5556A0 DynamicVectorClass<LightSourceClass::PendingCellClass *>::SetCapacity(int, LightSourceClass::PendingCellClass * *)
+template bool DynamicVectorClass<LightSourceClass::PendingCellClass *>::SetCapacity(int, LightSourceClass::PendingCellClass * *);
+// gamemd 0x555260 DynamicVectorClass<LightSourceClass::PendingCellClass *>::Clear()
+template void DynamicVectorClass<LightSourceClass::PendingCellClass *>::Clear();
+// gamemd 0x555750 DynamicVectorClass<LightSourceClass::PendingCellClass *>::FindItemIndex(LightSourceClass::PendingCellClass * const &) const
+template int DynamicVectorClass<LightSourceClass::PendingCellClass *>::FindItemIndex(LightSourceClass::PendingCellClass * const &) const;

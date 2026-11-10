@@ -22,14 +22,29 @@ public:
 	// frees the object when asked to.
 	virtual ~Surface() = default;
 
-	// Fills `rect` with `color`. A default that fills nothing (Surface's
-	// entry is the return-zero stub), which also lets the test doubles of
-	// the other graphics code compile; the real surfaces (XSurface's
-	// 0x7BB020, not converted, so a BSurface fills nothing either
-	// meanwhile) override it.
+	// Slot 5 (+0x14): fills `rect` with `color`. A default that fills
+	// nothing (Surface's entry is the return-zero stub), which also lets
+	// the test doubles of the other graphics code compile; XSurface's
+	// (0x7BB020) fills, and with it a BSurface. DSurface's own (0x4BB5F0)
+	// is not converted: a DSurface fills nothing meanwhile.
 	virtual bool FillRect(RectangleStruct const & rect, unsigned color)
 	{
 		(void)rect;
+		(void)color;
+		return false;
+	}
+
+	// Slots 4 and 6 (+0x10, +0x18), YRpp FillRectEx and Fill: Surface's
+	// entries are the return-zero stub as well; XSurface's fill.
+	virtual bool FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color)
+	{
+		(void)clip;
+		(void)rect;
+		(void)color;
+		return false;
+	}
+	virtual bool Fill(unsigned color)
+	{
 		(void)color;
 		return false;
 	}
@@ -93,10 +108,11 @@ public:
 };
 
 // A surface that counts its locks (YRpp XSurface; vtable 0x7E2104, 36
-// slots, 0x14 bytes): the base of the memory and DirectDraw surfaces. Its
-// drawing slots 1 to 22 (0x7BA5E0 to 0x7BBCF0) and its two own slots 34
-// and 35 (PutPixelClip 0x7BAF90, GetPixelClip 0x7BAF10) are not converted
-// and not declared; a call to one answers Surface's meanwhile (MERGE).
+// slots, 0x14 bytes): the base of the memory and DirectDraw surfaces. Of
+// its drawing slots 1 to 22 (0x7BA5E0 to 0x7BBCF0) the three fills (4, 5
+// and 6) are converted, and its two own slots 34 and 35 (PutPixelClip,
+// GetPixelClip); the others are not declared, a call to one answers
+// Surface's meanwhile (MERGE).
 class XSurface : public Surface
 {
 public:
@@ -136,6 +152,34 @@ public:
 	// Slot 33 (+0x84): no.
 	// gamemd 0x411590 XSurface::IsDSurface() const
 	bool IsDSurface() const override { return false; }
+
+	// Slot 4 (+0x10): fills with `color` the part of `rect` that is inside
+	// `clip` and inside the surface; `rect` is given relative to `clip`'s
+	// corner. One byte of the colour per pixel on a surface of one byte
+	// per pixel, a 16-bit word on any other. False when `rect` or what is
+	// left of it is empty or the surface cannot be locked.
+	bool FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color) override;
+
+	// Slot 5 (+0x14): the part of `rect` that is on the surface: FillRectEx
+	// with `rect` as the clip and the whole surface as the rectangle.
+	// Quirk: that rectangle is moved to `rect`'s corner, so for a `rect`
+	// that starts k columns left of (rows above) the surface the fill
+	// never reaches the surface's last k columns (rows), however large
+	// `rect` is.
+	bool FillRect(RectangleStruct const & rect, unsigned color) override;
+
+	// Slot 6 (+0x18): the whole surface, through slot 4.
+	bool Fill(unsigned color) override;
+
+	// Slot 34 (+0x88): writes pixel `point` when it is inside `clip` (the
+	// surface's own size is not asked): the low byte of `color` on a
+	// surface that does not have two bytes per pixel. False when outside
+	// or when the surface cannot be locked.
+	virtual bool PutPixelClip(Point2D const & point, unsigned short color, RectangleStruct const & clip);
+
+	// Slot 35 (+0x8C): reads pixel `point` the same way; 0 when outside
+	// `clip` or without a lock.
+	virtual unsigned short GetPixelClip(Point2D const & point, RectangleStruct const & clip);
 
 	int LockLevel = 0;     // +0x0C
 	int BytesPerPixel = 0; // +0x10

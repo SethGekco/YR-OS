@@ -35,3 +35,12 @@ void SpotlightClass::Update()
 		delete this;
 	}
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to SpotlightClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+// gamemd 0x5FFFC0 DynamicVectorClass<SpotlightClass *>::Clear()
+template void DynamicVectorClass<SpotlightClass *>::Clear();

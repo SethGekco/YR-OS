@@ -1,0 +1,633 @@
+#include "planning/planningtokenclass.h"
+
+#include <cstring>
+
+#include "event/eventclass.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "object/objectclass.h"
+#include "techno/technoclass.h"
+
+// The vectors' own functions as the executable holds them for the planning
+// types: byte for byte the template bodies of runtime/vectorclass.h.
+// (TechnoClass::Array's; the TechnoClass destructor 0x6F4500 calls it.)
+// gamemd 0x63F000 DynamicVectorClass<TechnoClass *>::RemoveItem(int)
+template bool DynamicVectorClass<TechnoClass *>::RemoveItem(int);
+// gamemd 0x63EF70 DynamicVectorClass<PlanningMemberClass *>::RemoveItem(int)
+template bool DynamicVectorClass<PlanningMemberClass *>::RemoveItem(int);
+// gamemd 0x63F040 DynamicVectorClass<PlanningTokenClass *>::RemoveItem(int)
+template bool DynamicVectorClass<PlanningTokenClass *>::RemoveItem(int);
+// gamemd 0x63E590 DynamicVectorClass<PlanningNodeClass *>::RemoveItem(int)
+template bool DynamicVectorClass<PlanningNodeClass *>::RemoveItem(int);
+// gamemd 0x63E540 DynamicVectorClass<PlanningNodeClass *>::AddItem(PlanningNodeClass * const &)
+template bool DynamicVectorClass<PlanningNodeClass *>::AddItem(PlanningNodeClass * const &);
+// gamemd 0x63E140 VectorClass<PlanningBranchClass *>::Clear()
+template void VectorClass<PlanningBranchClass *>::Clear();
+// gamemd 0x63DE30 VectorClass<PlanningMemberClass *>::Clear()
+template void VectorClass<PlanningMemberClass *>::Clear();
+
+DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass::Unknown1;
+DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass::Unknown2;
+DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass::PendingNodes;
+PlanningNodeClass * PlanningNodeClass::unknown_AC4CCC = nullptr;
+PlanningNodeClass * PlanningNodeClass::unknown_AC4C38 = nullptr;
+PlanningNodeClass * PlanningNodeClass::unknown_AC4BF0 = nullptr;
+bool PlanningNodeClass::PlanningModeActive = false;
+
+DynamicVectorClass<PlanningTokenClass *> PlanningTokenClass::Array;
+bool PlanningTokenClass::ArrayClearing = false;
+DynamicVectorClass<TechnoClass *> & PlanningTokenClass::PlannedTechnos = InitialValues::g_ac4c40;
+int PlanningTokenClass::PlannedCount[24] = {};
+DynamicVectorClass<EventClass *> & PlanningTokenClass::TakenPackets = InitialValues::g_ac4b48;
+
+namespace Planning {
+
+void * unknown_AC4B80 = nullptr;
+int RightDownX = 0;
+int RightDownY = 0;
+bool RightButtonIsDown = false;
+
+namespace {
+
+// The removal by value the three functions below share: the index through
+// the vtable (FindItemIndex), then RemoveItem's body inline. Unlike
+// RemoveItem it refuses -1.
+template<class T>
+bool RemoveByValue(DynamicVectorClass<T> & list, T const & item)
+{
+	int const index = list.FindItemIndex(item); // slot 4
+	if (index == -1 || index >= list.Count) {
+		return false;
+	}
+	--list.Count;
+	for (int i = index; i < list.Count; ++i) {
+		list.Items[i] = list.Items[i + 1];
+	}
+	return true;
+}
+
+} // namespace
+
+// gamemd 0x63E900 DynamicVectorClass<TechnoClass *>::Remove(TechnoClass * const &) (?)
+// A member of the vector in the original; a free function here (the
+// template of runtime/vectorclass.h has no removal by value).
+bool RemoveTechno(DynamicVectorClass<TechnoClass *> & list, TechnoClass * const & techno)
+{
+	return RemoveByValue(list, techno);
+}
+
+// gamemd 0x63E5D0 DynamicVectorClass<PlanningNodeClass *>::Remove(PlanningNodeClass * const &) (?)
+bool RemoveNode(DynamicVectorClass<PlanningNodeClass *> & list, PlanningNodeClass * const & node)
+{
+	return RemoveByValue(list, node);
+}
+
+// gamemd 0x63DFD0 DynamicVectorClass<PlanningMemberClass *>::Remove(PlanningMemberClass * const &) (?)
+bool RemoveMember(DynamicVectorClass<PlanningMemberClass *> & list, PlanningMemberClass * const & member)
+{
+	return RemoveByValue(list, member);
+}
+
+// gamemd 0x639F80 Planning::DecrementPlannedCount(int) (?)
+void DecrementPlannedCount(int houseIndex)
+{
+	// A __fastcall with the index in ECX.
+	if (houseIndex >= 0 && houseIndex < 24) {
+		int const lowered = PlanningTokenClass::PlannedCount[houseIndex] - 1;
+		PlanningTokenClass::PlannedCount[houseIndex] = lowered < 0 ? 0 : lowered;
+	}
+}
+
+// gamemd 0x637070 Planning::ResetState() (?)
+void ResetState()
+{
+	PlanningNodeClass::PlanningModeActive = false;
+	PlanningTokenClass::ArrayClearing = false;
+	PlanningNodeClass::unknown_AC4CCC = nullptr;
+	PlanningNodeClass::unknown_AC4C38 = nullptr;
+	PlanningNodeClass::unknown_AC4BF0 = nullptr;
+	RightDownX = 0;
+	RightDownY = 0;
+	RightButtonIsDown = false;
+}
+
+// gamemd 0x637AA0 Planning::IsActive() (?)
+bool IsActive()
+{
+	return PlanningNodeClass::PlanningModeActive;
+}
+
+// gamemd 0x637DB0 Planning::AllowsAction(int) (?)
+bool AllowsAction(int action)
+{
+	// A __fastcall with the action in ECX.
+	if (PlanningNodeClass::PlanningModeActive && action == 4) {
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x63AC60 Planning::GetUnknownNode_AC4BF0() (?)
+PlanningNodeClass * GetUnknownNode_AC4BF0()
+{
+	return PlanningNodeClass::unknown_AC4BF0;
+}
+
+// gamemd 0x63AAC0 Planning::RightButtonDown(int, int) (?)
+void RightButtonDown(int x, int y)
+{
+	RightDownX = -1;
+	RightButtonIsDown = true;
+	RightDownY = -1;
+	// The press is remembered only in planning mode with nothing selected.
+	if (PlanningNodeClass::PlanningModeActive && ObjectClass::CurrentObjects.Count < 1) {
+		RightDownX = x;
+		RightDownY = y;
+	}
+}
+
+// gamemd 0x63AB00 Game::PlanningManager_WM_RBUTTONUP_63AB00(Point2D)
+// (the point arrives as two stack words; RightButtonUp here)
+void RightButtonUp(int x, int y)
+{
+	RightButtonIsDown = false;
+	if (PlanningNodeClass::PlanningModeActive && ObjectClass::CurrentObjects.Count < 1 &&
+	    PlanningNodeClass::unknown_AC4BF0 != nullptr) {
+		// A release less than 4 pixels from the press on both axes drops
+		// the node.
+		int dx = x - RightDownX;
+		if (dx < 0) {
+			dx = -dx;
+		}
+		if (dx < 4) {
+			int dy = y - RightDownY;
+			if (dy < 0) {
+				dy = -dy;
+			}
+			if (dy < 4) {
+				PlanningNodeClass::unknown_AC4BF0 = nullptr;
+			}
+		}
+	}
+}
+
+// gamemd 0x637060 Planning::SetUnknown_AC4B80(void *) (?)
+void SetUnknown_AC4B80(void * value)
+{
+	// A __fastcall with the value in ECX.
+	unknown_AC4B80 = value;
+}
+
+} // namespace Planning
+
+// gamemd 0x633AC0 PlanningBranchClass::PlanningBranchClass() (?)
+PlanningBranchClass::PlanningBranchClass()
+{
+	// Only the packet's type byte is cleared in the original; the rest of
+	// the 0x6F bytes stays as the heap gave it (zeroed here).
+	Packet[0] = 0;
+	MemberCount = 0;
+	unknown_74 = -1;
+}
+
+// gamemd 0x634290 PlanningNodeClass::FindMemberIndex(TechnoClass const *) const (?)
+int PlanningNodeClass::FindMemberIndex(TechnoClass const * techno) const
+{
+	for (int i = 0; i < PlanningMembers.Count; ++i) {
+		if (PlanningMembers.Items[i]->Owner == techno) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x6346B0 PlanningNodeClass::FindMember(TechnoClass const *) const (?)
+PlanningMemberClass * PlanningNodeClass::FindMember(TechnoClass const * techno) const
+{
+	// FindMemberIndex inline.
+	for (int i = 0; i < PlanningMembers.Count; ++i) {
+		if (PlanningMembers.Items[i]->Owner == techno) {
+			return PlanningMembers.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x6342D0 PlanningNodeClass::GetMemberOwner(int) const (?)
+TechnoClass * PlanningNodeClass::GetMemberOwner(int index) const
+{
+	return PlanningMembers.Items[index]->Owner;
+}
+
+// gamemd 0x6342E0 PlanningNodeClass::GetMemberPacket(EventClass *, int) const (?)
+void PlanningNodeClass::GetMemberPacket(EventClass * packet, int index) const
+{
+	// 0x6F bytes: 27 words, a word and a byte.
+	std::memcpy(static_cast<void *>(packet), PlanningMembers.Items[index]->Packet, sizeof(EventClass));
+}
+
+// gamemd 0x634310 PlanningNodeClass::GetPacketOf(EventClass *, TechnoClass const *) const (?)
+void PlanningNodeClass::GetPacketOf(EventClass * packet, TechnoClass const * techno) const
+{
+	PlanningMemberClass const * const member = FindMember(techno); // inline
+	if (member == nullptr) {
+		// The original reads the packet pointer of a null member here and
+		// faults; nothing is copied.
+		return;
+	}
+	std::memcpy(static_cast<void *>(packet), member->Packet, sizeof(EventClass));
+}
+
+// gamemd 0x634770 PlanningNodeClass::GetSelectedOwner() const (?)
+TechnoClass * PlanningNodeClass::GetSelectedOwner() const
+{
+	for (int i = 0; i < PlanningMembers.Count; ++i) {
+		if (PlanningMembers.Items[i]->Selected) {
+			return PlanningMembers.Items[i]->Owner;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x6347B0 PlanningNodeClass::GetBranchOf(TechnoClass const *) const (?)
+PlanningBranchClass * PlanningNodeClass::GetBranchOf(TechnoClass const * techno) const
+{
+	PlanningMemberClass const * const member = FindMember(techno); // inline
+	if (member == nullptr) {
+		// The original reads the branch index of a null member and faults.
+		return nullptr;
+	}
+	if (member->Branch == -1) {
+		return nullptr;
+	}
+	return PlanningBranches.Items[member->Branch];
+}
+
+// gamemd 0x633E70 PlanningNodeClass::IndexInTokenOf(TechnoClass const *) (?)
+int PlanningNodeClass::IndexInTokenOf(TechnoClass const * techno)
+{
+	// A techno without a token is read through null in the original.
+	PlanningNodeClass * self = this;
+	return techno->GetPlanningToken()->PlanningNodes.FindItemIndex(self); // slot 4
+}
+
+// gamemd 0x6351A0 PlanningNodeClass::IsLoopStartOf(TechnoClass const *) (?)
+bool PlanningNodeClass::IsLoopStartOf(TechnoClass const * techno)
+{
+	PlanningTokenClass * const token = techno->GetPlanningToken();
+	PlanningNodeClass * self = this;
+	return token->PlanningNodes.FindItemIndex(self) == token->StepsToClosedLoop; // slot 4
+}
+
+// gamemd 0x6351E0 PlanningNodeClass::DeselectMember(PlanningMemberClass *) (?)
+void PlanningNodeClass::DeselectMember(PlanningMemberClass * member)
+{
+	// Unconditional: a member that was not selected lowers the count too.
+	member->Selected = false;
+	if (--SelectedCount == 0) {
+		unknown_B0 = -1;
+	}
+}
+
+// gamemd 0x635060 PlanningNodeClass::DetachMember(PlanningMemberClass *) (?)
+void PlanningNodeClass::DetachMember(PlanningMemberClass * member)
+{
+	if (member->Selected) {
+		member->Selected = false;
+		if (--SelectedCount == 0) {
+			unknown_B0 = -1;
+		}
+	}
+	if (member->Branch != -1) {
+		PlanningBranchClass * const branch = PlanningBranches.Items[member->Branch];
+		branch->unknown_74 = -1;
+		unknown_B4 = -1;
+		if (--branch->MemberCount == 0 && !IsPending) {
+			IsPending = true;
+			PendingNodes.AddItem(this); // inline in the original
+		}
+	}
+	member->Branch = -1;
+}
+
+// gamemd 0x635120 PlanningNodeClass::ClearBranches() (?)
+void PlanningNodeClass::ClearBranches()
+{
+	for (int i = 0; i < PlanningBranches.Count; ++i) {
+		::operator delete(PlanningBranches.Items[i]);
+	}
+	PlanningBranches.Clear(); // slot 3
+	for (int i = 0; i < PlanningMembers.Count; ++i) {
+		PlanningMemberClass * const member = PlanningMembers.Items[i];
+		member->Branch = -1;
+		member->Selected = false;
+	}
+	SelectedCount = 0;
+	unknown_B0 = -1;
+}
+
+// gamemd 0x635DB0 PlanningNodeClass::ResetCurrent(bool) (?)
+void PlanningNodeClass::ResetCurrent(bool all)
+{
+	unknown_B4 = -1;
+	if (all) {
+		for (int i = 0; i < PlanningBranches.Count; ++i) {
+			PlanningBranches.Items[i]->unknown_74 = -1;
+		}
+		unknown_AC = -1;
+	}
+}
+
+// gamemd 0x635310 PlanningNodeClass::DeselectOwners() (?)
+void PlanningNodeClass::DeselectOwners()
+{
+	// The count is read once.
+	int const count = PlanningMembers.Count;
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const owner = PlanningMembers.Items[i]->Owner;
+		if (owner->IsSelected) {
+			owner->Deselect(); // slot 84
+		}
+	}
+}
+
+// gamemd 0x6340B0 PlanningNodeClass::RemoveMember(TechnoClass *) (?)
+void PlanningNodeClass::RemoveMember(TechnoClass * techno)
+{
+	PlanningMemberClass * member = FindMember(techno); // inline
+	if (member == nullptr) {
+		return;
+	}
+	// DetachMember inline, the current branch forgotten through
+	// ResetCurrent.
+	if (member->Selected) {
+		member->Selected = false;
+		if (--SelectedCount == 0) {
+			unknown_B0 = -1;
+		}
+	}
+	if (member->Branch != -1) {
+		PlanningBranchClass * const branch = PlanningBranches.Items[member->Branch];
+		branch->unknown_74 = -1;
+		ResetCurrent(false);
+		if (--branch->MemberCount == 0 && !IsPending) {
+			IsPending = true;
+			PlanningNodeClass * self = this;
+			PendingNodes.AddItem(self);
+		}
+	}
+	member->Branch = -1;
+	::operator delete(member->Packet);
+	Planning::RemoveMember(PlanningMembers, member); // inline
+	::operator delete(member);
+	if (PlanningMembers.Count == 0) {
+		// The destructor below inline, then the node's memory.
+		delete this;
+	}
+}
+
+// gamemd 0x63D9C0 PlanningNodeClass::~PlanningNodeClass()
+// The scalar deleting destructor: the body below, then operator delete when
+// bit 0 of its argument is set.
+PlanningNodeClass::~PlanningNodeClass()
+{
+	ClearBranches();
+	PlanningNodeClass * self = this;
+	int index = PendingNodes.FindItemIndex(self); // slot 4
+	if (index != -1) {
+		PendingNodes.RemoveItem(index);
+	}
+	index = Unknown1.FindItemIndex(self);
+	if (index != -1) {
+		Unknown1.RemoveItem(index);
+	}
+	index = Unknown2.FindItemIndex(self);
+	if (index != -1) {
+		Unknown2.RemoveItem(index);
+	}
+	if (unknown_AC4CCC == this) {
+		unknown_AC4CCC = nullptr;
+	}
+	if (unknown_AC4C38 == this) {
+		unknown_AC4C38 = nullptr;
+	}
+	if (unknown_AC4BF0 == this) {
+		unknown_AC4BF0 = nullptr;
+	}
+	// The two vectors give their storage back (their destructors here).
+	// Quirk kept: the members themselves and their packets are not freed;
+	// the callers delete a node only once it is empty.
+}
+
+// gamemd 0x635F20 PlanningTokenClass::PlanningTokenClass(TechnoClass *) (?)
+PlanningTokenClass::PlanningTokenClass(TechnoClass * owner)
+	: OwnerUnit(owner)
+{
+	// An EventClass constructed in place: only its type byte is written
+	// by the original; the rest is zeroed here.
+	std::memset(LastPacket, 0, sizeof(LastPacket));
+	field_1C = false;
+	field_98 = false;
+	field_99 = false;
+	field_8C = -1;
+	ClosedLoopNodeCount = -1;
+	StepsToClosedLoop = -1;
+}
+
+// gamemd 0x636570 PlanningTokenClass::HasNodes() const (?)
+bool PlanningTokenClass::HasNodes() const
+{
+	return PlanningNodes.Count > 0 && (field_8C == -1 || field_8C > 0);
+}
+
+// gamemd 0x636DC0 PlanningTokenClass::GetNodeCount() const (?)
+int PlanningTokenClass::GetNodeCount() const
+{
+	return PlanningNodes.Count;
+}
+
+// gamemd 0x636E00 PlanningTokenClass::AddNode(PlanningNodeClass *) (?)
+void PlanningTokenClass::AddNode(PlanningNodeClass * node)
+{
+	PlanningNodes.AddItem(node); // inline in the original
+	// Also when the vector could not grow.
+	if (field_8C == -1) {
+		field_8C = PlanningNodes.Count - 1;
+	}
+}
+
+// gamemd 0x636E60 PlanningTokenClass::GetNode(int) const (?)
+PlanningNodeClass * PlanningTokenClass::GetNode(int index) const
+{
+	int const count = PlanningNodes.Count;
+	if (count == 0) {
+		return nullptr;
+	}
+	if (count <= index) {
+		// Past the end: around the closed loop, which starts at
+		// StepsToClosedLoop and is ClosedLoopNodeCount long. No loop (a
+		// negative start), no node.
+		int const start = StepsToClosedLoop;
+		if (start < 0) {
+			return nullptr;
+		}
+		// The original divides by ClosedLoopNodeCount unchecked and
+		// faults at 0; no node here.
+		if (ClosedLoopNodeCount == 0) {
+			return nullptr;
+		}
+		index = (index - start) % ClosedLoopNodeCount + start;
+	}
+	if (index >= 0 && index < count) {
+		return PlanningNodes.Items[index];
+	}
+	return nullptr;
+}
+
+// gamemd 0x636EB0 PlanningTokenClass::GetLastNode() const (?)
+PlanningNodeClass * PlanningTokenClass::GetLastNode() const
+{
+	int const last = PlanningNodes.Count - 1;
+	if (last < 0) {
+		return nullptr;
+	}
+	return PlanningNodes.Items[last];
+}
+
+// gamemd 0x636310 PlanningTokenClass::Destroy() (?)
+void PlanningTokenClass::Destroy()
+{
+	int const count = PlanningNodes.Count;
+	for (int i = 0; i < count; ++i) {
+		PlanningNodeClass * const node = PlanningNodes.Items[i];
+		int const index = node->FindMemberIndex(OwnerUnit);
+		PlanningMemberClass * member = index == -1 ? nullptr : node->PlanningMembers.Items[index];
+		if (member == nullptr) {
+			continue;
+		}
+		node->DetachMember(member);
+		::operator delete(member->Packet);
+		int const at = node->PlanningMembers.FindItemIndex(member); // slot 4
+		if (at != -1) {
+			node->PlanningMembers.RemoveItem(at);
+		}
+		::operator delete(member);
+		if (node->PlanningMembers.Count == 0) {
+			delete node; // the scalar deleting destructor 0x63D9C0
+		}
+	}
+	if (count != 0) {
+		// TechnoClass::GetControllingHouse inline.
+		int house = OwnerUnit->Owner->ArrayIndex;
+		if (OwnerUnit->Owner->IsControlledByCurrentPlayer() && HouseClass::CurrentPlayer != nullptr) {
+			house = HouseClass::CurrentPlayer->ArrayIndex;
+		}
+		Planning::DecrementPlannedCount(house);
+		Planning::RemoveTechno(PlannedTechnos, OwnerUnit);
+	}
+	PlanningNodes.Clear(); // slot 3
+	field_98 = false;
+	field_8C = -1;
+	ClosedLoopNodeCount = -1;
+	StepsToClosedLoop = -1;
+	field_99 = false;
+	// Quirk: the owner is forgotten before the destructor asks whether
+	// there is one, so the owner's PlanningToken is never cleared here (the
+	// TechnoClass destructor does that itself).
+	OwnerUnit = nullptr;
+	delete this; // the destructor is inline in the original
+}
+
+// gamemd 0x636590 PlanningTokenClass::TakeNextPacket(EventClass *) (?)
+EventClass * PlanningTokenClass::TakeNextPacket(EventClass * packet)
+{
+	// The first node, unguarded: the callers ask HasNodes first.
+	PlanningNodeClass * const node = PlanningNodes.Items[0];
+	int index = node->FindMemberIndex(OwnerUnit);
+	PlanningMemberClass * member = index == -1 ? nullptr : node->PlanningMembers.Items[index];
+	// The original reads the packet of a missing member through a null
+	// pointer (a fault); nothing is copied here then.
+	unsigned char taken[sizeof(LastPacket)] = {};
+	if (member != nullptr) {
+		std::memcpy(taken, member->Packet, sizeof(taken));
+	}
+	std::memcpy(LastPacket, taken, sizeof(LastPacket));
+	PlanningNodes.RemoveItem(0); // inlined in the original
+
+	if (StepsToClosedLoop != 0) {
+		// A node before the loop (or no loop at all): the owner is done
+		// with it.
+		index = node->FindMemberIndex(OwnerUnit);
+		member = index == -1 ? nullptr : node->PlanningMembers.Items[index];
+		if (member != nullptr) {
+			node->DetachMember(member);
+			::operator delete(member->Packet);
+			Planning::RemoveMember(node->PlanningMembers, member);
+			::operator delete(member);
+			if (node->PlanningMembers.Count == 0) {
+				delete node; // the scalar deleting destructor 0x63D9C0
+			}
+		}
+		if (StepsToClosedLoop > 0) {
+			--StepsToClosedLoop;
+		}
+	} else {
+		// The loop's first node goes back to the end of the path
+		// (DynamicVectorClass::AddItem inlined) and is queued once.
+		field_99 = true;
+		PlanningNodes.AddItem(node);
+		if (node != nullptr && !node->IsPending) {
+			node->IsPending = true;
+			PlanningNodeClass::PendingNodes.AddItem(node); // 0x63E540
+		}
+	}
+
+	field_8C = field_8C - 1 < -1 ? -1 : field_8C - 1;
+	if (PlanningNodes.Count == 0) {
+		// TechnoClass::GetControllingHouse and DecrementPlannedCount
+		// inlined.
+		TechnoClass * const owner = OwnerUnit;
+		int house = owner->Owner->ArrayIndex;
+		if (owner->Owner->IsControlledByCurrentPlayer() && HouseClass::CurrentPlayer != nullptr) {
+			house = HouseClass::CurrentPlayer->ArrayIndex;
+		}
+		Planning::DecrementPlannedCount(house);
+		int const at = PlannedTechnos.FindItemIndex(owner); // slot 4
+		if (at != -1) {
+			PlannedTechnos.RemoveItem(at); // 0x63F000
+		}
+	}
+	std::memcpy(packet, taken, sizeof(taken));
+	return packet;
+}
+
+// The destructor has no function of its own in the executable: this is the
+// second half of 0x636310.
+PlanningTokenClass::~PlanningTokenClass()
+{
+	if (OwnerUnit != nullptr) {
+		OwnerUnit->SetPlanningToken(nullptr);
+	}
+	if (!ArrayClearing) {
+		PlanningTokenClass * self = this;
+		int const index = Array.FindItemIndex(self); // slot 4
+		if (index != -1) {
+			Array.RemoveItem(index);
+		}
+	}
+	int const count = PlanningNodes.Count;
+	for (int i = 0; i < count; ++i) {
+		PlanningNodes.Items[i]->RemoveMember(OwnerUnit);
+	}
+	if (count != 0) {
+		Planning::DecrementPlannedCount(OwnerUnit->GetControllingHouse());
+		Planning::RemoveTechno(PlannedTechnos, OwnerUnit);
+	}
+	PlanningNodes.Clear(); // slot 3
+	field_98 = false;
+	field_8C = -1;
+	ClosedLoopNodeCount = -1;
+	StepsToClosedLoop = -1;
+	field_99 = false;
+	// The node vector's storage goes with its destructor.
+}

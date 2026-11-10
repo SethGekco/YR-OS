@@ -55,8 +55,7 @@ public:
 
 int main()
 {
-	static BuildingTypeClass type;  // TechnoTypeClass is abstract
-	type = BuildingTypeClass{};
+	static BuildingTypeClass type;  // TechnoTypeClass is abstract; a type is not copyable (its voxel caches)
 	TypedTechno techno{};  // value-initialized: every field starts at zero
 	techno.TypePtr = &type;
 

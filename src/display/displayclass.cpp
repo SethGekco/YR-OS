@@ -260,6 +260,24 @@ void DisplayClass::Remove(ObjectClass * object)
 	}
 }
 
+// gamemd 0x4A9720 DisplayClass::Submit(ObjectClass*)
+void DisplayClass::Submit(ObjectClass * object)
+{
+	if (object == nullptr) {
+		return;
+	}
+	if (object->LastLayer != Layer::None) {
+		Remove(object);
+	}
+	Layer const layer = object->InWhichLayer(); // slot 30
+	if (layer != Layer::None) {
+		// Only the ground layer (index 2) is kept in sort order.
+		if (LayerArray[static_cast<int>(layer)].AddObject(object, static_cast<int>(layer) == 2)) { // slot 7
+			object->LastLayer = layer;
+		}
+	}
+}
+
 // gamemd 0x4AEB10 DisplayClass::GetObjectToFollow() const (?)
 ObjectClass * DisplayClass::GetObjectToFollow() const
 {

@@ -38,4 +38,5 @@ public:
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
 	bool Conventional = false; // +0x14D
 	bool EMEffect = false;     // +0x154
+	bool IsLocomotor = false;  // +0x15B  the weapon moves its target (a locomotor warhead)
 };

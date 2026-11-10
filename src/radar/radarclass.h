@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
 class Surface;
@@ -24,6 +25,18 @@ public:
 	// Points outside the radar surface are ignored.
 	void RefreshCrd(Point2D const * point);
 
+	// (?) Queues `cell` for a radar redraw, once (a cell already in the
+	// queue is left alone), and flags the radar as dirty. Named by
+	// behavior; CellClass::MarkForRedraw calls it.
+	void QueueCell(CellStruct const * cell);
+
+	// (?) Queues the radar pixels `cell` covers: its position in the
+	// radar's own coordinates (two wide, one at either edge of the
+	// playable area), clipped to the radar's rectangle, scaled by
+	// RadarSizeFactor and widened by a pixel on every side. Nothing
+	// without the radar's surface. Named by behavior.
+	void RefreshCell(CellStruct const * cell);
+
 	// A queued pixel: a Point2D with the equality the vector's search
 	// needs (MERGE: Point2D has no operator== in the shared structure
 	// headers, which are not this range's; with one, the vector below is
@@ -36,7 +49,13 @@ public:
 	};
 
 	Surface * unknown_121C = nullptr;                  // +0x121C  the radar's surface (?): asked its width and height
+	DynamicVectorClass<CellStruct> unknown_cells_1224; // +0x1224  the cells waiting for a redraw (YRpp misnames it unknown_cells_1124)
+	int unknown_1240 = 0;                              // +0x1240  width (?) of the radar's rectangle in its own coordinates
+	int unknown_1244 = 0;                              // +0x1244  height (?) of that rectangle
 	DynamicVectorClass<Pixel> unknown_points_125C;     // +0x125C  the pixels waiting for a redraw
 	unsigned char * unknown_1274 = nullptr;            // +0x1274  one bit per radar pixel: already queued
+	float RadarSizeFactor = 0.0f;                      // +0x1488  radar pixels per radar coordinate
+	int unknown_1490 = 0;                              // +0x1490  added to a cell's X - Y for its radar column
+	int unknown_1498 = 0;                              // +0x1498  subtracted from a cell's X + Y for its radar row
 	bool unknown_bool_14D9 = false;                    // +0x14D9  something is queued
 };

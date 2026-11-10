@@ -1,6 +1,9 @@
 #include "radar/radarclass.h"
 
+#include "drawing/drawing.h"
 #include "graphics/surface.h"
+#include "map/mapclass.h"
+#include "runtime/fpu.h"
 
 RadarClass RadarClass::Instance;
 
@@ -31,4 +34,82 @@ void RadarClass::RefreshCrd(Point2D const * point)
 	// point the full vector cannot take is dropped, its bit stays set.
 	unknown_points_125C.AddItem(*point);
 	unknown_bool_14D9 = true;
+}
+
+// gamemd 0x6551C0 RadarClass::QueueCell(CellStruct const *) (?)
+void RadarClass::QueueCell(CellStruct const * cell)
+{
+	// Searched from the last entry down. A cell that is already queued
+	// returns at once, without setting the dirty flag again.
+	for (int index = unknown_cells_1224.Count - 1; index >= 0; --index) {
+		CellStruct const & queued = unknown_cells_1224.Items[index];
+		if (queued.X == cell->X && queued.Y == cell->Y) {
+			return;
+		}
+	}
+	// DynamicVectorClass<CellStruct>::AddItem, inlined in the executable.
+	// The flag is set even when the full vector could not take the cell.
+	unknown_cells_1224.AddItem(*cell);
+	unknown_bool_14D9 = true;
+}
+
+// gamemd 0x6565A0 RadarClass::RefreshCell(CellStruct const *) (?)
+void RadarClass::RefreshCell(CellStruct const * cell)
+{
+	if (unknown_121C == nullptr) {
+		return;
+	}
+	// The cell in radar coordinates: two wide, except at the left edge
+	// (column -1 is drawn as column 0) and at the right edge (column
+	// 2 * width - 1 of the playable area), where one column is left.
+	// MERGE: the playable area is this object's own field at +0x104.
+	RectangleStruct area;
+	area.X = unknown_1490 - cell->Y + cell->X;
+	area.Y = cell->Y - unknown_1498 + cell->X;
+	area.Width = 2;
+	if (area.X == -1) {
+		area.X = 0;
+		area.Width = 1;
+	}
+	else if (area.X == MapClass::Instance.VisibleRect.Width * 2 - 1) {
+		area.Width = 1;
+	}
+	area.Height = 1;
+
+	RectangleStruct const bounds(0, 0, unknown_1240, unknown_1244);
+	RectangleStruct clipped;
+	Drawing::Intersect(&clipped, area, bounds, nullptr, nullptr);
+	area = clipped;
+
+	int const width = unknown_121C->GetWidth();
+	int const height = unknown_121C->GetHeight();
+	if (area.Width <= 0 || area.Height <= 0) {
+		return;
+	}
+	// Each edge is the radar coordinate times the factor (an integer times
+	// a float on the x87, chopped), one pixel further out, and kept inside
+	// the surface.
+	double const factor = RadarSizeFactor;
+	int left = FPU::Ftol(FPU::Chop_Multiply(area.X, factor)) - 1;
+	if (left < 0) {
+		left = 0;
+	}
+	int right = FPU::Ftol(FPU::Chop_Multiply(area.Width + area.X, factor)) + 1;
+	if (right >= width) {
+		right = width;
+	}
+	int top = FPU::Ftol(FPU::Chop_Multiply(area.Y, factor)) - 1;
+	if (top < 0) {
+		top = 0;
+	}
+	int bottom = FPU::Ftol(FPU::Chop_Multiply(area.Height + area.Y, factor)) + 1;
+	if (bottom >= height) {
+		bottom = height;
+	}
+	for (int y = top; y < bottom; ++y) {
+		for (int x = left; x < right; ++x) {
+			Point2D const pixel{x, y};
+			RefreshCrd(&pixel);
+		}
+	}
 }

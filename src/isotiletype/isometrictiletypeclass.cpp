@@ -1,6 +1,39 @@
 #include "isotiletype/isometrictiletypeclass.h"
 
 #include "cell/cellclass.h"  // LandType
+#include "color/colorstruct.h"
+#include "drawing/drawing.h"
+#include "file/ccfileclass.h"
+#include "runtime/fpu.h"
+
+#include <cstddef>
+#include <cstring>
+#include <new>
+#include <vector>
+
+namespace {
+
+// A little-endian 32-bit value of the file.
+unsigned ReadDword(unsigned char const * bytes)
+{
+	return static_cast<unsigned>(bytes[0]) | static_cast<unsigned>(bytes[1]) << 8
+		| static_cast<unsigned>(bytes[2]) << 16 | static_cast<unsigned>(bytes[3]) << 24;
+}
+
+// The pixel value of a colour as BuildCellColors packs it (inlined there,
+// twice per step): each channel shifted down as a byte and then up, by the
+// display's counts, and the sum cut to 16 bits. The counts are masked to
+// five bits as the x86 does; a shift down by 8 or more leaves nothing of a
+// byte.
+unsigned short PixelOf(ColorStruct const & color)
+{
+	unsigned const blue = (static_cast<unsigned>(color.B) >> (Drawing::BlueShiftRight & 0x1F)) << (Drawing::BlueShiftLeft & 0x1F);
+	unsigned const green = (static_cast<unsigned>(color.G) >> (Drawing::GreenShiftRight & 0x1F)) << (Drawing::GreenShiftLeft & 0x1F);
+	unsigned const red = (static_cast<unsigned>(color.R) >> (Drawing::RedShiftRight & 0x1F)) << (Drawing::RedShiftLeft & 0x1F);
+	return static_cast<unsigned short>(blue | green | red);
+}
+
+} // namespace
 
 DynamicVectorClass<IsometricTileTypeClass *> IsometricTileTypeClass::Array;
 
@@ -58,6 +91,177 @@ bool IsometricTileTypeClass::GetCellSize(int subTile, int * width, int * height)
 		*height = cell->Y - cell->ExtraY + file->CellHeight;
 	}
 	return true;
+}
+
+// gamemd 0x544CB0 IsometricTileTypeClass::GetImage() const
+SHPStruct * IsometricTileTypeClass::GetImage() const
+{
+	if (Image == nullptr && DemandLoad) {
+		const_cast<IsometricTileTypeClass *>(this)->LoadTileFile();
+	}
+	return Image;
+}
+
+// gamemd 0x547020 IsometricTileTypeClass::LoadTileFile() (?)
+int IsometricTileTypeClass::LoadTileFile()
+{
+	// A name that fills the field has no terminator of its own (the
+	// original then reads on into the fields behind it); here it ends
+	// with the field.
+	char name[sizeof(FileName) + 1];
+	std::memcpy(name, FileName, sizeof(FileName));
+	name[sizeof(FileName)] = '\0';
+
+	CCFileClass file(name);
+	int const size = file.GetFileSize();
+	if (Image != nullptr) {
+		::operator delete(Image); // ImageAllocated is not asked
+		Image = nullptr;
+	}
+	// The original reads straight into its new block; bytes the read does
+	// not deliver are whatever the heap held there, 0 here.
+	std::size_t const bytes = size > 0 ? static_cast<std::size_t>(size) : 0;
+	std::vector<unsigned char> raw(bytes);
+	file.ReadBytes(raw.data(), size);
+	ImageAllocated = true;
+
+	if (bytes < 0x10) {
+		// Deliberate change (see the header): no header, no image.
+		CellsAcross = 0;
+		CellsDown = 0;
+		BuildCellColors();
+		return size;
+	}
+	CellsAcross = raw[0]; // the low byte only, of both
+	CellsDown = raw[4];
+	// The count every reader goes by: the product of the full counts.
+	int const cells = static_cast<int>(ReadDword(&raw[4]) * ReadDword(&raw[0]));
+	if (cells < 0 || static_cast<std::size_t>(cells) > (bytes - 0x10) / 4) {
+		// Deliberate change (see the header): the table does not lie in
+		// the file, no image.
+		BuildCellColors();
+		return size;
+	}
+
+	// The block: the header, a host pointer per cell, the file as it is.
+	std::size_t const tableBytes = static_cast<std::size_t>(cells) * sizeof(IsoTileCellImage *);
+	unsigned char * const block = static_cast<unsigned char *>(::operator new(0x10 + tableBytes + bytes));
+	std::memcpy(block, raw.data(), 0x10);
+	unsigned char * const copy = block + 0x10 + tableBytes;
+	std::memcpy(copy, raw.data(), bytes);
+	IsoTileCellImage ** const table = reinterpret_cast<IsoTileCellImage **>(block + 0x10);
+	// The original adds the block's address to every offset that is not 0
+	// and lies below that address (which an offset into the file does),
+	// for the cells below the product of the two low bytes.
+	int const converted = CellsAcross * CellsDown;
+	for (int index = 0; index < cells; ++index) {
+		unsigned const offset = ReadDword(&raw[0x10 + 4 * static_cast<std::size_t>(index)]);
+		IsoTileCellImage * cell = nullptr;
+		if (index < converted && offset != 0 && bytes >= sizeof(IsoTileCellImage) && offset <= bytes - sizeof(IsoTileCellImage)) {
+			cell = reinterpret_cast<IsoTileCellImage *>(copy + offset);
+		}
+		table[index] = cell;
+	}
+	Image = reinterpret_cast<SHPStruct *>(block);
+
+	BuildCellColors();
+	return size;
+}
+
+// gamemd 0x549E90 IsometricTileTypeClass::BuildCellColors() (?)
+void IsometricTileTypeClass::BuildCellColors()
+{
+	IsoTileFile const * const file = reinterpret_cast<IsoTileFile const *>(Image);
+	for (int index = 0; index < CellColors.Count; ++index) {
+		if (CellColors.Items[index] != nullptr) {
+			::operator delete(CellColors.Items[index]);
+		}
+	}
+	CellColors.Clear(); // slot 3
+	if (file == nullptr) {
+		return; // the original reads the counts through the null pointer
+	}
+	for (int index = 0; index < file->CellsDown * file->CellsAcross; ++index) {
+		IsoTileCellImage const * const cell = file->Cell(index);
+		// DynamicVectorClass::AddItem is inlined in both branches.
+		if (cell == nullptr) {
+			CellColors.AddItem(nullptr);
+			continue;
+		}
+		unsigned short * const colors = static_cast<unsigned short *>(::operator new(0x34));
+		bool const kept = CellColors.AddItem(colors);
+		ColorStruct const first{cell->FirstColor[0], cell->FirstColor[1], cell->FirstColor[2]};
+		ColorStruct const second{cell->SecondColor[0], cell->SecondColor[1], cell->SecondColor[2]};
+		ColorStruct brightFirst;
+		ColorStruct brightSecond;
+		ScaleColor(&brightFirst, &first, 1.4f);
+		ScaleColor(&brightSecond, &second, 1.4f);
+		for (int step = 0; step <= 12; ++step) {
+			// fild, fmul by the double 1.0 / 12 (0x7ECD28), fstp as a float.
+			float const amount = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(step), 0x1.5555555555555p-4));
+			ColorStruct blend;
+			colors[2 * step] = PixelOf(*BlendColors(&blend, &first, &brightFirst, amount));
+			colors[2 * step + 1] = PixelOf(*BlendColors(&blend, &second, &brightSecond, amount));
+		}
+		if (!kept) {
+			// A vector that cannot grow: the original fills the block
+			// all the same and then loses it (a leak); freed here.
+			::operator delete(colors);
+		}
+	}
+}
+
+// gamemd 0x544C20 IsometricTileTypeClass::HasCell(int, bool) (?)
+bool IsometricTileTypeClass::HasCell(int subTile, bool load)
+{
+	if (load && Image == nullptr && DemandLoad) {
+		LoadTileFile();
+	}
+	IsoTileFile const * const file = GetTileFile(); // slot 39, which loads on demand itself
+	if (file == nullptr || subTile >= file->CellsDown * file->CellsAcross) {
+		return false;
+	}
+	if (subTile < 0) {
+		// Not checked: the slots before the table are the header.
+		switch (subTile) {
+		case -1:
+			return file->CellHeight != 0;
+		case -2:
+			return file->CellWidth != 0;
+		case -3:
+			return file->CellsDown != 0;
+		case -4:
+			return file->CellsAcross != 0;
+		default:
+			return false; // before the block in the original
+		}
+	}
+	return file->Cell(subTile) != nullptr;
+}
+
+// gamemd 0x544C80 IsometricTileTypeClass::HasTileFile() (?)
+bool IsometricTileTypeClass::HasTileFile()
+{
+	if (Image == nullptr && DemandLoad) {
+		LoadTileFile();
+	}
+	return Image != nullptr;
+}
+
+// gamemd 0x549E50 IsometricTileTypeClass::GetCellColors(int, int) (?)
+unsigned short const * IsometricTileTypeClass::GetCellColors(int subTile, int level)
+{
+	if (Image == nullptr && DemandLoad) {
+		LoadTileFile();
+	}
+	// Deliberate change (see the header): null where the original's
+	// unchecked `CellColors.Items[subTile] + 2 * level` points outside a
+	// block.
+	if (subTile < 0 || subTile >= CellColors.Count || level < 0 || level > 12) {
+		return nullptr;
+	}
+	unsigned short const * const colors = CellColors.Items[subTile];
+	return colors != nullptr ? colors + 2 * level : nullptr;
 }
 
 // The values the loader resets them to before reading the theater.

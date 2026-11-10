@@ -95,6 +95,10 @@ public:
 	// is not checked against 0.
 	int GetItemCount(int index);
 
+	// The sum of the counts (a bare read of +0x10). Named by behavior.
+	// gamemd 0x49FB60 CounterClass::GetTotal() const (?)
+	int GetTotal() const { return Total; }
+
 	int Total = 0; // +0x10
 };
 

@@ -44,5 +44,6 @@ public:
 	bool UseChargeDrain = false;      // +0xE5
 	bool DisableableFromShell = false; // +0xE7 the "superweapons" game option may switch it off
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never
+	bool PreClick = false;            // +0xED the weapon is aimed in two clicks (chronosphere)
 	bool ManualControl = false;       // +0xF5 a charge-drain weapon the player switches on and off
 };

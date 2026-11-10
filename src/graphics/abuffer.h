@@ -9,13 +9,31 @@ class Surface;
 // The alpha buffer the shape and voxel drawers shade through: a 16-bit
 // surface the size of the view, addressed as a ring, so that scrolling the
 // view moves the ring's start and not the words. The twin of ZBuffer (the
-// depth buffer, 0x7BC970 on). Names from YRpp's Drawing.h; the constructor
-// (0x410CE0, which makes a BSurface) and BlitTo (0x410DC0, which asks the
-// target surface's pitch) are not converted yet: BSurface and
-// Surface::GetPitch, which they waited for, are in graphics/surface.h.
+// depth buffer, 0x7BC970 on). Names from YRpp's Drawing.h.
 class ABuffer
 {
 public:
+	// The buffer of a view of `bounds`: a new BSurface of the rectangle's
+	// width and height, filled with 0x7F through the surface's FillRect
+	// slot, the ring starting at its first word (BufferPosition 0) and
+	// MaxValue 0x8000. The surface is locked for its address and unlocked
+	// again. (The original goes on with a null surface when the
+	// allocation fails and faults at the fill; here the allocation
+	// throws.)
+	explicit ABuffer(RectangleStruct bounds);
+
+	// The loading path and the tests' own buffers: nothing is set.
+	ABuffer() = default;
+
+	// Copies the view's first `width` by `height` words out of the ring
+	// to pixel (x, y) of `target`, row after row from the ring's start:
+	// the ring is read as one run of words (wrapping at BufferTail), so a
+	// `width` narrower than the view does not skip the rest of each view
+	// row. The target advances by its pitch (in words, halved toward
+	// zero). The target is locked for the copy and unlocked after; a
+	// target that cannot be locked (null from Lock) gets nothing.
+	void BlitTo(class Surface * target, int x, int y, int width, int height);
+
 	// The word of view pixel (x, y): the surface's pixel address plus
 	// BufferPosition, wrapped back by BufferSize when it runs past
 	// BufferTail.
@@ -63,7 +81,7 @@ public:
 	}
 
 	// The one alpha buffer the blitters read (0x87E8A4); null until the
-	// constructor is converted, tests point it at their own.
+	// game makes one, tests point it at their own.
 	static ABuffer * Instance;
 
 	RectangleStruct Bounds;  // +0x00

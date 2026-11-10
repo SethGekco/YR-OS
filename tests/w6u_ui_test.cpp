@@ -467,6 +467,7 @@ int main()
 		lib.CountHeaders = 4;
 		Check("VoxLib::leaSectionHeader", lib.leaSectionHeader(0) == &headers[0]
 			&& lib.leaSectionHeader(3) == &headers[3] && lib.leaSectionHeader(1) == headers + 1);
+		lib.HeaderData = nullptr; // the destructor (0x755D10) frees what the library points at
 	}
 
 	// 0x6406E0 and 0x6406F0.

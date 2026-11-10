@@ -52,6 +52,9 @@ int main()
 		Check("tailer with offset", lib.leaSectionTailer(1, 1) == &tailers[3]);
 		Check("tailer of third section", lib.leaSectionTailer(2, 2) == &tailers[7]);
 		Check("tailer stride is 0xA4", reinterpret_cast<char *>(lib.leaSectionTailer(0, 1)) - reinterpret_cast<char *>(tailers) == 0xA4);
+		// The destructor (0x755D10) frees what the library points at.
+		lib.HeaderData = nullptr;
+		lib.TailerData = nullptr;
 	}
 	// ZBuffer
 	{

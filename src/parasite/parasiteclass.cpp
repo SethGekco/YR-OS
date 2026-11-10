@@ -149,3 +149,31 @@ bool ParasiteClass::CanExistOnVictimCell() const
 	}
 	return Victim->GetCell()->GetBuilding() == nullptr;
 }
+
+#include "object/pointerexpirednotification.h"
+
+// gamemd 0x62AF70 ParasiteClass::~ParasiteClass() (deleting)
+ParasiteClass::~ParasiteClass()
+{
+	GrappleAnimFrame = 0;
+	GrappleAnimDelay = 0;
+	GrappleState = 0;
+	if (GrappleAnim != nullptr) {
+		GrappleAnim->UnInit(); // slot 62
+		GrappleAnim = nullptr;
+	}
+	if (GrappleAnimGotInvalid) {
+		// DynamicVectorClass::RemoveItem by value, inlined.
+		DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array;
+		int const index = watchers.FindItemIndex(this); // slot 4
+		if (index != -1 && index < watchers.Count) {
+			watchers.RemoveItem(index);
+		}
+		GrappleAnimGotInvalid = false;
+	}
+	int const index = Array.FindItemIndex(this);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// The AbstractClass destructor (0x4101F0) follows.
+}

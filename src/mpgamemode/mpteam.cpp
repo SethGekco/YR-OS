@@ -82,3 +82,20 @@ MPSiegeAttackerTeam::MPSiegeAttackerTeam()
 MPSiegeAttackerTeam::~MPSiegeAttackerTeam()
 {
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to MPTeam; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+// gamemd 0x5D8330 VectorClass<MPTeam *>::SetCapacity(int, MPTeam * *)
+template bool VectorClass<MPTeam *>::SetCapacity(int, MPTeam * *);
+// gamemd 0x5D83E0 VectorClass<MPTeam *>::Clear()
+template void VectorClass<MPTeam *>::Clear();
+// gamemd 0x5D8470 DynamicVectorClass<MPTeam *>::SetCapacity(int, MPTeam * *)
+template bool DynamicVectorClass<MPTeam *>::SetCapacity(int, MPTeam * *);
+// gamemd 0x5D80B0 DynamicVectorClass<MPTeam *>::Clear()
+template void DynamicVectorClass<MPTeam *>::Clear();
+// gamemd 0x5D8520 DynamicVectorClass<MPTeam *>::FindItemIndex(MPTeam * const &) const
+template int DynamicVectorClass<MPTeam *>::FindItemIndex(MPTeam * const &) const;

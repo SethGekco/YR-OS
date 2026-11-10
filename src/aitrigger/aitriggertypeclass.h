@@ -73,6 +73,19 @@ public:
 	bool EnemyHouseOwns(HouseClass * owner, HouseClass * enemy) const;
 	bool OwnerHouseOwns(HouseClass * owner, HouseClass * enemy) const;
 
+	// The enemy house's money (IHouse::Available_Money) compared with the
+	// first comparator the same way. No enemy: no.
+	bool HouseCredits(HouseClass * owner, HouseClass * enemy) const;
+
+	// Whether the owning house's iron curtain (the first of its
+	// superweapons whose type's kind is 1) or chronosphere (kind 3) is
+	// nearly ready: the weapon is present and the part of its recharge
+	// time still to run is at most 1 - [General] AIMinorSuperReadyPercent.
+	// No house, no such weapon, or one not present: no. The search reads
+	// each weapon and its type unchecked. The trigger itself is not read.
+	bool IronCurtainCharged(HouseClass * owner, HouseClass * enemy) const;
+	bool ChronoSphereCharged(HouseClass * owner, HouseClass * enemy) const;
+
 	int ConditionType = -1;       // +0x98  YRpp: AITriggerCondition
 	int IsGlobal = 0;             // +0x9C  belongs to the global AI INI list, not a map's
 	int OwnerHouseType = 0;       // +0xA0  YRpp: AITriggerHouseType

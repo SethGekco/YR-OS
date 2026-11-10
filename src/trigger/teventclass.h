@@ -70,6 +70,10 @@ public:
 	bool GetStateA() const;
 	bool GetStateB() const;
 
+	// (?) The house the event was made for (TriggerClass::RegisterEvent
+	// hands it to the event's test).
+	HouseClass * GetHouse() const;
+
 	int ArrayIndex = -1;                // +0x24
 	TEventClass * NextEvent = nullptr;  // +0x28
 	int EventKind = 0;                  // +0x2C YRpp TriggerEvent

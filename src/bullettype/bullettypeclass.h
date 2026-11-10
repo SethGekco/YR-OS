@@ -44,6 +44,8 @@ public:
 	// The spawn delay after scaling by the firer's ROF multipliers.
 	void SetScaledSpawnDelay(int delay);
 
+	bool SubjectToCliffs = false; // +0x296  stopped by a cliff face in its path
+	bool SubjectToWalls = false;  // +0x298  stopped by a wall in its path
 	bool AA = false;          // +0x2A4  may be fired at aircraft
 	bool AG = false;          // +0x2A5  may be fired at ground targets
 	bool FirersPalette = false; // +0x2A9  drawn in the firer's house color

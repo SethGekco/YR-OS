@@ -94,6 +94,11 @@ public:
 	// drops every member's destination; one inside clears the flag.
 	void AssignMissionTarget(AbstractClass * target);
 
+	// YRpp ScanLimit: the team gives its mission target up
+	// (AssignMissionTarget with null) and every member drops its target
+	// (slot 242) and is flagged IsScanLimited.
+	void ScanLimit();
+
 	// Appends to `result` every type the task force asks for, as many
 	// times as it asks, then takes one entry off for each member's type
 	// that is found in it: what is still missing.

@@ -2,7 +2,9 @@
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "building/buildingclass.h"
+#include "cell/cellclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "foot/footclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -405,13 +407,25 @@ double HouseClass::GetArmorMultiplier(TechnoTypeClass const * type) const
 	}
 }
 
+// The four entries below it are the same function reached through the
+// interface vtables at +0x04, +0x24, +0x28 and +0x2C (`this` moved back,
+// then a jump); one object stands for all of them here. The same for
+// Release.
 // gamemd 0x50E340 HouseClass::AddRef()
+// gamemd 0x510A30 HouseClass::AddRef()
+// gamemd 0x510A60 HouseClass::AddRef()
+// gamemd 0x510A90 HouseClass::AddRef()
+// gamemd 0x510AE0 HouseClass::AddRef()
 unsigned long HouseClass::AddRef()
 {
 	return 1;
 }
 
 // gamemd 0x50E350 HouseClass::Release()
+// gamemd 0x510A40 HouseClass::Release()
+// gamemd 0x510A70 HouseClass::Release()
+// gamemd 0x510AA0 HouseClass::Release()
+// gamemd 0x510AF0 HouseClass::Release()
 unsigned long HouseClass::Release()
 {
 	return 1;
@@ -1702,6 +1716,93 @@ void HouseClass::GetPlayerAtName(int houseNumber, char * buffer, int size)
 	}
 }
 
+// gamemd 0x509400 HouseClass::AdjustThreats()
+void HouseClass::AdjustThreats()
+{
+	// 0x4204 dwords, the whole 130 x 130 array. TechnoClass::Array's Count
+	// is read once, before the walk.
+	std::memset(ThreatPosedEstimates, 0, sizeof(ThreatPosedEstimates));
+	for (int index = TechnoClass::Array.Count - 1; index >= 0; --index) {
+		TechnoClass * const techno = TechnoClass::Array.Items[index];
+		if (techno->InLimbo || !techno->IsAlive) {
+			continue;
+		}
+		int const threat = techno->GetThreatValue(); // slot 176
+		if (threat <= 0) {
+			continue;
+		}
+		// The kind is asked up to three times (slot 11).
+		AbstractType const kind = techno->WhatAmI();
+		int at;
+		if (kind == AbstractType::Infantry || kind == AbstractType::Unit || kind == AbstractType::Aircraft) {
+			FootClass const * const foot = static_cast<FootClass const *>(techno);
+			// Compared with the zero cell at 0xA8EF98: a foot that has not
+			// stood on a cell yet.
+			if (foot->LastMapCoords.X == 0 && foot->LastMapCoords.Y == 0) {
+				continue;
+			}
+			at = MapClass::GetThreatPosedIndex(foot->LastMapCoords);
+			HouseClass const * const owner = techno->Owner;
+			if (owner == this) {
+				continue;
+			}
+			// IsControlledByHuman (0x50B730) and IsAlliedWith (0x4F9A50),
+			// both inlined in the original.
+			if (IsControlledByHuman() && IsAlliedWith(owner)) {
+				continue;
+			}
+		} else {
+			at = MapClass::GetThreatPosedIndex(techno->GetCell()->MapCoords); // slot 111
+		}
+		// AdjustThreatPosed (0x4FA2E0) inlined for a positive amount; as
+		// there, a block that falls outside the array is left alone where
+		// the original writes outside it.
+		AdjustThreatPosed(at, threat);
+	}
+}
+
+// gamemd 0x50D440 HouseClass::RespawnStartingForces()
+void HouseClass::RespawnStartingForces()
+{
+	for (int index = StartingUnits.Count - 1; index >= 0; --index) {
+		StartingTechnoStruct const * const entry = StartingUnits.Items[index];
+		TechnoTypeClass * const type = entry->Unit;
+		TechnoClass * techno = nullptr;
+		switch (type->WhatAmI()) { // slot 11
+		case AbstractType::AircraftType:
+		case AbstractType::BuildingType:
+		case AbstractType::UnitType:
+		case AbstractType::InfantryType: {
+			// Slot 35, with this house as the owner; kept only when the
+			// object is a techno (AbstractFlags bit 0).
+			ObjectClass * const object = type->CreateObject(this);
+			if (object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+				techno = static_cast<TechnoClass *>(object);
+			}
+			break;
+		}
+		default:
+			break;
+		}
+		CoordStruct coords;
+		MapClass::Instance.GetCellAt(entry->Cell)->GetCoords(&coords); // slot 18
+		if (techno == nullptr) {
+			continue; // deliberate: the original calls through the null pointer
+		}
+		if (!techno->ForceCreate(coords, 0)) { // slot 292
+			techno->UnInit(); // slot 62
+		}
+	}
+}
+
+// gamemd 0x4F69D0 HouseClass::Available_Storage() const
+// The ore held is a float sum, truncated toward zero before the
+// subtraction.
+long HouseClass::Available_Storage() const
+{
+	return TotalStorage - FPU::Ftol(static_cast<double>(OwnedTiberium.GetTotalAmount()));
+}
+
 // gamemd 0x510860 BasePlanningCellContainer::AddCapacity(int)
 bool BasePlanningCellContainer::AddCapacity(int additionalCapacity)
 {
@@ -1732,3 +1833,77 @@ int BasePlanningCellContainer::Comparator(void const * left, void const * right)
 	}
 	return a > b ? 1 : -1;
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to HouseClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+class BuildingClass;
+class BuildingTypeClass;
+class SuperClass;
+class TagClass;
+class TeamTypeClass;
+// gamemd 0x5105A0 VectorClass<BuildingTypeClass const *>::VectorClass(int, BuildingTypeClass const * *)
+template VectorClass<BuildingTypeClass const *>::VectorClass(int, BuildingTypeClass const * *);
+// gamemd 0x50E950 VectorClass<BuildingTypeClass const *>::SetCapacity(int, BuildingTypeClass const * *)
+template bool VectorClass<BuildingTypeClass const *>::SetCapacity(int, BuildingTypeClass const * *);
+// gamemd 0x50EA00 VectorClass<BuildingTypeClass const *>::Clear()
+template void VectorClass<BuildingTypeClass const *>::Clear();
+// gamemd 0x50EA90 DynamicVectorClass<BuildingTypeClass const *>::SetCapacity(int, BuildingTypeClass const * *)
+template bool DynamicVectorClass<BuildingTypeClass const *>::SetCapacity(int, BuildingTypeClass const * *);
+// gamemd 0x50E4A0 DynamicVectorClass<BuildingTypeClass const *>::Clear()
+template void DynamicVectorClass<BuildingTypeClass const *>::Clear();
+// gamemd 0x50EB40 DynamicVectorClass<BuildingTypeClass const *>::FindItemIndex(BuildingTypeClass const * const &) const
+template int DynamicVectorClass<BuildingTypeClass const *>::FindItemIndex(BuildingTypeClass const * const &) const;
+// gamemd 0x510690 VectorClass<StartingTechnoStruct *>::VectorClass(int, StartingTechnoStruct * *)
+template VectorClass<StartingTechnoStruct *>::VectorClass(int, StartingTechnoStruct * *);
+// gamemd 0x50EC60 VectorClass<StartingTechnoStruct *>::SetCapacity(int, StartingTechnoStruct * *)
+template bool VectorClass<StartingTechnoStruct *>::SetCapacity(int, StartingTechnoStruct * *);
+// gamemd 0x50ED10 VectorClass<StartingTechnoStruct *>::Clear()
+template void VectorClass<StartingTechnoStruct *>::Clear();
+// gamemd 0x50EDA0 DynamicVectorClass<StartingTechnoStruct *>::SetCapacity(int, StartingTechnoStruct * *)
+template bool DynamicVectorClass<StartingTechnoStruct *>::SetCapacity(int, StartingTechnoStruct * *);
+// gamemd 0x50E500 DynamicVectorClass<StartingTechnoStruct *>::Clear()
+template void DynamicVectorClass<StartingTechnoStruct *>::Clear();
+// gamemd 0x50EE50 DynamicVectorClass<StartingTechnoStruct *>::FindItemIndex(StartingTechnoStruct * const &) const
+template int DynamicVectorClass<StartingTechnoStruct *>::FindItemIndex(StartingTechnoStruct * const &) const;
+// gamemd 0x50F520 VectorClass<HouseClass::BuildChoiceClass *>::SetCapacity(int, HouseClass::BuildChoiceClass * *)
+template bool VectorClass<HouseClass::BuildChoiceClass *>::SetCapacity(int, HouseClass::BuildChoiceClass * *);
+// gamemd 0x50F5D0 VectorClass<HouseClass::BuildChoiceClass *>::Clear()
+template void VectorClass<HouseClass::BuildChoiceClass *>::Clear();
+// gamemd 0x50F660 DynamicVectorClass<HouseClass::BuildChoiceClass *>::SetCapacity(int, HouseClass::BuildChoiceClass * *)
+template bool DynamicVectorClass<HouseClass::BuildChoiceClass *>::SetCapacity(int, HouseClass::BuildChoiceClass * *);
+// gamemd 0x50E640 DynamicVectorClass<HouseClass::BuildChoiceClass *>::Clear()
+template void DynamicVectorClass<HouseClass::BuildChoiceClass *>::Clear();
+// gamemd 0x50F710 DynamicVectorClass<HouseClass::BuildChoiceClass *>::FindItemIndex(HouseClass::BuildChoiceClass * const &) const
+template int DynamicVectorClass<HouseClass::BuildChoiceClass *>::FindItemIndex(HouseClass::BuildChoiceClass * const &) const;
+// gamemd 0x50F780 VectorClass<TeamTypeClass const *>::SetCapacity(int, TeamTypeClass const * *)
+template bool VectorClass<TeamTypeClass const *>::SetCapacity(int, TeamTypeClass const * *);
+// gamemd 0x50F830 VectorClass<TeamTypeClass const *>::Clear()
+template void VectorClass<TeamTypeClass const *>::Clear();
+// gamemd 0x50F8C0 DynamicVectorClass<TeamTypeClass const *>::SetCapacity(int, TeamTypeClass const * *)
+template bool DynamicVectorClass<TeamTypeClass const *>::SetCapacity(int, TeamTypeClass const * *);
+// gamemd 0x50E6A0 DynamicVectorClass<TeamTypeClass const *>::Clear()
+template void DynamicVectorClass<TeamTypeClass const *>::Clear();
+// gamemd 0x50F970 DynamicVectorClass<TeamTypeClass const *>::FindItemIndex(TeamTypeClass const * const &) const
+template int DynamicVectorClass<TeamTypeClass const *>::FindItemIndex(TeamTypeClass const * const &) const;
+// gamemd 0x50EFD0 VectorClass<AngerStruct>::Clear()
+template void VectorClass<AngerStruct>::Clear();
+// gamemd 0x50E560 DynamicVectorClass<AngerStruct>::Clear()
+template void DynamicVectorClass<AngerStruct>::Clear();
+// gamemd 0x50F300 VectorClass<ScoutStruct>::Clear()
+template void VectorClass<ScoutStruct>::Clear();
+// gamemd 0x50E5D0 DynamicVectorClass<ScoutStruct>::Clear()
+template void DynamicVectorClass<ScoutStruct>::Clear();
+// gamemd 0x50FA90 VectorClass<bool>::Clear()
+template void VectorClass<bool>::Clear();
+// gamemd 0x50E700 DynamicVectorClass<bool>::Clear()
+template void DynamicVectorClass<bool>::Clear();
+// gamemd 0x510550 VectorClass<BuildingClass *>::VectorClass(int, BuildingClass * *)
+template VectorClass<BuildingClass *>::VectorClass(int, BuildingClass * *);
+// gamemd 0x510500 VectorClass<SuperClass *>::VectorClass(int, SuperClass * *)
+template VectorClass<SuperClass *>::VectorClass(int, SuperClass * *);
+// gamemd 0x510640 VectorClass<TagClass *>::VectorClass(int, TagClass * *)
+template VectorClass<TagClass *>::VectorClass(int, TagClass * *);

@@ -241,6 +241,18 @@ public:
 	// building was given (SecretProduction); null for none.
 	TechnoTypeClass * GetSecretProduction() const;
 
+	// The superweapon type the building grants (Type->SuperWeapon), or -1
+	// when there is none or when that weapon needs a second building
+	// (SuperWeaponTypeClass::AuxBuilding) of which the owner has no active
+	// one (HouseClass::ActiveBuildingTypes). The type is found through
+	// SuperClass::Array at the type's index, unchecked: the array holds
+	// every house's instances in type order, so the first house's
+	// instance answers for all.
+	int FirstActiveSWIdx() const;
+
+	// The same for the second weapon (Type->SuperWeapon2).
+	int SecondActiveSWIdx() const;
+
 	// Every building alive (YRpp BuildingClass::Array, 0xA8EB40): the
 	// generated BuildingClass_Array of game/initialvalues.h.
 	static DynamicVectorClass<BuildingClass *> & Array;

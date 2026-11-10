@@ -156,3 +156,60 @@ long BuildingTypeClass::GetClassID(ClassID * id) const
 	*id = ClassID{0xAE8B33DB, 0x061C, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+#include "file/ccfileclass.h"
+#include "graphics/shpstruct.h"
+#include "object/imagename.h"
+
+#include <cstring>
+
+// gamemd 0x45F040 BuildingTypeClass::GetImage()
+SHPStruct * BuildingTypeClass::GetImage() const
+{
+	// Loading on demand fills Image: the original is not const.
+	BuildingTypeClass * const self = const_cast<BuildingTypeClass *>(this);
+	if (self->Image == nullptr && self->DemandLoad) {
+		// ("Demand loading image for %s" goes to the debug log, a no-op.)
+		if (self->TheaterSpecificID[0] != '\0') {
+			CCFileClass file(self->TheaterSpecificID);
+			file.Exists(false); // the answer is not read
+			self->Image = static_cast<SHPStruct *>(file.ReadWholeFile());
+			if (self->Image == nullptr) {
+				// strncpy of 0x13 characters into a 260-byte local the
+				// original does not clear; a name that fills all 0x13
+				// would run on into whatever the stack held. Cleared here.
+				char name[260] = {};
+				std::strncpy(name, self->TheaterSpecificID, 0x13);
+				ImageName_SetGenericLetter(name);
+				CCFileClass generic(name);
+				self->Image = static_cast<SHPStruct *>(generic.ReadWholeFile());
+				if (self->Image != nullptr) {
+					self->ImageAllocated = true;
+				}
+			} else {
+				self->ImageAllocated = true;
+			}
+		}
+	}
+	return self->Image;
+}
+
+// gamemd 0x45F160 BuildingTypeClass::GetRubbleImage(SHPStruct**, int*) (?)
+bool BuildingTypeClass::GetRubbleImage(SHPStruct ** image, int * frame)
+{
+	if (!LeaveRubble || image == nullptr) {
+		return false;
+	}
+	if (Rubble != nullptr) {
+		*image = Rubble;
+		*frame = 0;
+		return true;
+	}
+	SHPStruct * const shape = GetImage(); // slot 39
+	*image = shape;
+	if (shape != nullptr && shape->Frames / 2 > 3) {
+		*frame = 3;
+		return true;
+	}
+	return false;
+}

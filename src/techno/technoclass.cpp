@@ -1735,3 +1735,400 @@ bool TechnoClass::IsCloseEnough3D(CoordStruct const * coords, int weaponIndex) c
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords->X, coords->Y});
 	return IsCloseEnough(cell, weaponIndex);
 }
+
+#include "planning/planningtokenclass.h"
+
+#include <cstring>
+
+// gamemd 0x6385C0 TechnoClass::TryNextPlanningTokenNode()
+bool TechnoClass::TryNextPlanningTokenNode()
+{
+	PlanningTokenClass * const token = GetPlanningToken();
+	if (token == nullptr || token->PlanningNodes.Count < 1 || (token->field_8C != -1 && token->field_8C < 1)
+		|| token->field_1C) {
+		return false;
+	}
+	QueueMission(Mission::Wait, true); // slot 122
+
+	// The order travels as an EventClass by value (0x6F bytes, copied
+	// bytewise); the heap copy's constructor writes only the type byte
+	// before the bytes land on it.
+	unsigned char taken[sizeof(EventClass)];
+	token->TakeNextPacket(reinterpret_cast<EventClass *>(taken));
+	EventClass * const copy = static_cast<EventClass *>(::operator new(sizeof(EventClass)));
+	std::memcpy(static_cast<void *>(copy), taken, sizeof(EventClass));
+	if (copy->Type == EventType::MegaMission) {
+		// MegaMission.IsPlanningEvent (+0x1D), set to 2: written as the
+		// byte it is in the original, a bool cannot hold it.
+		reinterpret_cast<unsigned char *>(copy)[0x1D] = 2;
+	}
+	// DynamicVectorClass::AddItem inlined; a full list that cannot grow
+	// drops the copy (a leak, as in the original).
+	PlanningTokenClass::TakenPackets.AddItem(copy);
+	token->field_1C = true;
+	return true;
+}
+
+// gamemd 0x6386E0 TechnoClass::ClearPlanningTokens(EventClass *)
+void TechnoClass::ClearPlanningTokens(TechnoClass * techno, EventClass * event)
+{
+	if (techno == nullptr) {
+		return;
+	}
+	PlanningTokenClass * const token = techno->GetPlanningToken();
+	if (token == nullptr) {
+		return;
+	}
+	// MegaMission.IsPlanningEvent (+0x1D) read as a byte: any value but 0
+	// counts (TryNextPlanningTokenNode writes 2), whatever the event's type.
+	if ((event == nullptr || reinterpret_cast<unsigned char const *>(event)[0x1D] == 0)
+		&& token->PlanningNodes.Count > 0) {
+		// The token is asked for a second time in the original.
+		PlanningTokenClass * const path = techno->GetPlanningToken();
+		if (path != nullptr) {
+			int const count = path->PlanningNodes.Count;
+			for (int i = 0; i < count; ++i) {
+				PlanningNodeClass * const node = path->PlanningNodes.Items[i];
+				int const index = node->FindMemberIndex(path->OwnerUnit);
+				PlanningMemberClass * const member = index == -1 ? nullptr : node->PlanningMembers.Items[index];
+				if (member != nullptr) {
+					node->DetachMember(member);
+					::operator delete(member->Packet);
+					Planning::RemoveMember(node->PlanningMembers, member);
+					::operator delete(member);
+					if (node->PlanningMembers.Count == 0) {
+						delete node; // the scalar deleting destructor 0x63D9C0
+					}
+				}
+			}
+			if (count != 0) {
+				// TechnoClass::GetControllingHouse inlined.
+				TechnoClass * const owner = path->OwnerUnit;
+				int house = owner->Owner->ArrayIndex;
+				if (owner->Owner->IsControlledByCurrentPlayer() && HouseClass::CurrentPlayer != nullptr) {
+					house = HouseClass::CurrentPlayer->ArrayIndex;
+				}
+				Planning::DecrementPlannedCount(house);
+				Planning::RemoveTechno(PlanningTokenClass::PlannedTechnos, owner);
+			}
+			path->PlanningNodes.Clear(); // slot 3
+			path->field_8C = -1;
+			path->ClosedLoopNodeCount = -1;
+			path->StepsToClosedLoop = -1;
+			path->field_98 = false;
+			path->field_99 = false;
+		}
+	}
+	token->field_1C = false;
+}
+
+// gamemd 0x709A40 TechnoClass::EnterIdleMode(bool, bool)
+bool TechnoClass::EnterIdleMode(bool, bool)
+{
+	if (TemporalImUsing != nullptr && TemporalImUsing->Target != nullptr) {
+		TemporalImUsing->LetGo();
+	}
+	if (!RefreshMegaMission()) { // slot 308
+		if (IsNotWarpingIn()) { // slot 268
+			TryNextPlanningTokenNode();
+		}
+	}
+	// AL is cleared whatever the calls answered.
+	return false;
+}
+
+#include "isotiletype/isometrictiletypeclass.h"
+
+namespace {
+
+// The cell `direction` (a FacingType) away from `cell`. MapClass::GetCellAt
+// never answers null (a cell off the map is MapClass::InvalidCell), so the
+// null checks of the original always pass and are dropped below.
+CellClass * NeighbourOf(CellStruct const & cell, int direction)
+{
+	return MapClass::Instance.GetCellAt(cell + Unsorted::AdjacentCell[direction]);
+}
+
+// The cell flag 0x800 (YRpp BridgeDir); CellFlag does not name it.
+constexpr unsigned BridgeDirFlag = 0x800;
+
+// The test shared by 0x703B10 and 0x703CC0 for the flag `part`.
+bool StandsAtBridgePart(TechnoClass const * techno, unsigned part)
+{
+	CellStruct temporary;
+	CellStruct const cell = *techno->GetMapCoords(&temporary); // slot 110
+	CellClass const * const here = MapClass::Instance.GetCellAt(cell);
+	if (techno->OnBridge) {
+		return false;
+	}
+	CellClass const * const south = NeighbourOf(cell, 4);
+	CellClass const * const north = NeighbourOf(cell, 0);
+	CellClass const * const east = NeighbourOf(cell, 2);
+	CellClass const * const west = NeighbourOf(cell, 6);
+	if ((here->Flags & part) != 0) {
+		return true;
+	}
+	if ((south->Flags & part) != 0 && (south->Flags & BridgeDirFlag) != 0) {
+		return true;
+	}
+	if ((west->Flags & part) != 0 && (west->Flags & BridgeDirFlag) == 0) {
+		return true;
+	}
+	if ((east->Flags & part) != 0 && (east->Flags & BridgeDirFlag) == 0) {
+		return true;
+	}
+	return (north->Flags & part) != 0 && (north->Flags & BridgeDirFlag) != 0;
+}
+
+// A tile index BridgeSet+6..BridgeSet+15; 0xFFFF and 0xFF (no tile) never
+// count, whatever BridgeSet holds.
+bool IsBridgeRampTile(int tile)
+{
+	if (tile == 0xFFFF || tile == 0xFF) {
+		return false;
+	}
+	int const offset = tile - IsometricTileTypeClass::BridgeSet + 1;
+	return offset > 6 && offset < 0x11;
+}
+
+} // namespace
+
+// gamemd 0x703B10 TechnoClass::IsAtBridgeHead() const (?)
+bool TechnoClass::IsAtBridgeHead() const
+{
+	return StandsAtBridgePart(this, static_cast<unsigned>(CellFlag::BridgeHead));
+}
+
+// gamemd 0x703CC0 TechnoClass::IsAtBridgeBody() const (?)
+bool TechnoClass::IsAtBridgeBody() const
+{
+	return StandsAtBridgePart(this, static_cast<unsigned>(CellFlag::BridgeBody));
+}
+
+// gamemd 0x703E70 TechnoClass::CountBridgeTilesBehind() const (?)
+int TechnoClass::CountBridgeTilesBehind() const
+{
+	CellStruct temporary;
+	CellStruct const cell = *GetMapCoords(&temporary); // slot 110
+	if (!IsAtBridgeHead() && !IsAtBridgeBody()) {
+		return 0;
+	}
+	int count = 0;
+	// South and east share one point: both showing such a tile is still 1.
+	if (IsBridgeRampTile(NeighbourOf(cell, 4)->IsoTileTypeIndex)) {
+		count = 1;
+	}
+	if (IsBridgeRampTile(NeighbourOf(cell, 2)->IsoTileTypeIndex)) {
+		count = 1;
+	}
+	if (IsBridgeRampTile(NeighbourOf(cell, 3)->IsoTileTypeIndex)) {
+		++count;
+	}
+	return count;
+}
+
+// gamemd 0x704000 TechnoClass::IsAtTunnelMouth() const (?)
+bool TechnoClass::IsAtTunnelMouth() const
+{
+	CellStruct temporary;
+	CellStruct const cell = *GetMapCoords(&temporary); // slot 110
+	if (OnBridge) {
+		return false;
+	}
+	CellClass const * const north = NeighbourOf(cell, 0);
+	CellClass const * const west = NeighbourOf(cell, 6);
+	// The cell 0,0 (0xB0EA50) stands for "none": a tunnel tile there is
+	// taken for no tunnel, as in the original.
+	CellStruct const none{InitialValues::g_b0ea50, InitialValues::g_b0ea52};
+	CellStruct found = none;
+	CellClass const * const here = MapClass::Instance.GetCellAt(cell);
+	if (here->Tile_Is_Tunnel()) {
+		found = here->MapCoords;
+	} else if (north->Tile_Is_Tunnel()) {
+		found = north->MapCoords;
+	} else if (west->Tile_Is_Tunnel()) {
+		found = west->MapCoords;
+	}
+	if (found.X == none.X && found.Y == none.Y) {
+		return false;
+	}
+	// Two steps from the found cell; the second step starts from the
+	// neighbour's own MapCoords, which for a cell off the map are
+	// InvalidCell's, not found + offset.
+	CellClass const * const northOne = NeighbourOf(found, 0);
+	CellClass const * const westOne = NeighbourOf(found, 6);
+	CellClass const * const northTwo = NeighbourOf(northOne->MapCoords, 0);
+	CellClass const * const westTwo = NeighbourOf(westOne->MapCoords, 6);
+	return westTwo->Tile_Is_Tunnel() || northTwo->Tile_Is_Tunnel();
+}
+
+// gamemd 0x704240 TechnoClass::GetCliffBehind() const (?)
+int TechnoClass::GetCliffBehind() const
+{
+	CellStruct temporary;
+	CellClass const * const here = MapClass::Instance.GetCellAt(*GetMapCoords(&temporary)); // slot 110
+	if (OnBridge) {
+		return 0;
+	}
+	int result = 0;
+	// Slot 110 is asked a second time in the original.
+	CellClass const * const near = NeighbourOf(*GetMapCoords(&temporary), 3);
+	if (static_cast<int>(near->Level) - static_cast<int>(here->Level) > 3) {
+		result = 2;
+	}
+	CellClass const * const far = NeighbourOf(near->MapCoords, 3);
+	if (static_cast<int>(far->Level) - static_cast<int>(here->Level) > 3) {
+		return 1;
+	}
+	return result;
+}
+
+#include "housetype/housetypeclass.h"
+
+// gamemd 0x6FCD40 TechnoClass::Stun()
+void TechnoClass::Stun()
+{
+	SetTarget(nullptr);                          // slot 242
+	SetDestination(nullptr, true);               // slot 288
+	SendToEachLink(RadioCommand::NotifyUnlink);  // slot 160, command 3
+	// A FootClass in the grip of a locomotor weapon (magnetron, chaos
+	// drone) keeps its spawns and stays on the map.
+	bool const held = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+		&& static_cast<FootClass const *>(this)->IsAttackedByLocomotor;
+	if (!held) {
+		if (SpawnManager != nullptr) {
+			SpawnManager->KillNodes();
+			SpawnManager->ResetTarget();
+		}
+		Disappear(true);                         // slot 55
+	}
+	Deselect();                                  // slot 84
+}
+
+// gamemd 0x707D20 TechnoClass::GetCrew() const
+InfantryTypeClass * TechnoClass::GetCrew() const
+{
+	if (!GetTechnoType()->Crewed) {
+		return nullptr;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	int const side = Owner->SideIndex;
+	InfantryTypeClass * crew;
+	if (side == 0) {
+		crew = rules->AlliedCrew;
+	} else if (side == 1) {
+		crew = rules->SovietCrew;
+	} else if (side == 2) {
+		crew = rules->ThirdCrew;
+	} else {
+		crew = rules->Technician;
+	}
+	if (Owner->Type->SideIndex == -1) {
+		// A house whose type names no side: always the Technician, and
+		// no number is drawn.
+		crew = rules->Technician;
+	} else if (IsArmed() && ScenarioClass::Instance->Random.RandomRanged(0, 99) < 15) {
+		// 15 in 100 for anything armed (slot 171).
+		return rules->Technician;
+	}
+	return crew;
+}
+
+#include "airstrike/airstrikeclass.h"
+#include "infantry/infantryclass.h"
+#include "particle/particlesystemclass.h"
+#include "types/warheadtypeclass.h"
+
+// gamemd 0x6F7780 TechnoClass::IsCloseEnoughToAttack(AbstractClass*) const
+// (Ghidra's FUN_006f7780; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::IsCloseEnoughToAttack(AbstractClass * target) const
+{
+	// Slot 185, then slot 234 with its answer.
+	int const weaponIndex = SelectWeapon(target);
+	return IsCloseEnough(target, weaponIndex);
+}
+
+// gamemd 0x6FCDB0 TechnoClass::SetTarget(AbstractClass*)
+void TechnoClass::SetTarget(AbstractClass * target)
+{
+	// Only the low byte of the field is cleared.
+	ShouldLoseTargetNow &= ~0xFFu;
+	if (target == Target) {
+		return;
+	}
+	if (Airstrike != nullptr && Airstrike->Owner == this) {
+		Airstrike->ClearTarget();
+	}
+
+	// An aircraft that is a spawn (not a missile) with ammunition left, in
+	// the middle of its attack (status 5 to 9), gives up: no ammunition,
+	// no target. A null target needs none of this.
+	bool decide = true;
+	if (WhatAmI() == AbstractType::Aircraft) {
+		decide = false;
+		// The type is asked for (slot 33) once per flag.
+		if (target != nullptr) {
+			if (!GetTechnoType()->Spawned || GetTechnoType()->MissileSpawn || Ammo == 0
+				|| CurrentMission != Mission::Attack || MissionStatus < 5 || MissionStatus > 9) {
+				decide = true;
+			} else {
+				Ammo = 0;
+			}
+		}
+	}
+
+	AbstractClass * newTarget = nullptr;
+	if (decide && target != nullptr) {
+		if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+			TechnoClass * const bunker = static_cast<TechnoClass *>(target)->BunkerLinkedItem;
+			if (bunker != nullptr && target->WhatAmI() != AbstractType::Building) {
+				// The unit in a bunker is swapped for the bunker; each of
+				// the three reasons is tested whatever the others said.
+				// Weapon 0 comes through slot 254, which reads this
+				// object's type without a null check.
+				if (TemporalImUsing != nullptr) {
+					target = bunker;
+				}
+				WeaponStruct const * const weapon = GetWeapon(0);
+				if (weapon->WeaponType != nullptr && weapon->WeaponType->Warhead != nullptr
+					&& weapon->WeaponType->Warhead->IsLocomotor) {
+					target = bunker;
+				}
+				if (Airstrike != nullptr && Airstrike->Owner == this) {
+					target = bunker;
+				}
+			}
+		}
+		if (target == this) {
+			// Aiming at itself aims at the cell it stands in.
+			newTarget = MapClass::Instance.GetTargetCell(Point2D(Location.X, Location.Y));
+		} else if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) == 0) {
+			newTarget = target;
+		} else {
+			ObjectClass * const object = static_cast<ObjectClass *>(target);
+			if (object->IsAlive && object->Health != 0) {
+				if ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+					newTarget = target;
+				} else {
+					newTarget = static_cast<TechnoClass *>(target)->IsSinking ? nullptr : target;
+					if (target->WhatAmI() == AbstractType::Infantry
+						&& static_cast<InfantryClass *>(target)->IsDying()) {
+						newTarget = nullptr;
+					}
+				}
+			}
+		}
+	}
+
+	Target = newTarget;
+	if (SpawnManager != nullptr && newTarget == nullptr) {
+		SpawnManager->SetTarget(nullptr);
+	}
+	if (Target == nullptr) {
+		CurrentBurstIndex = 0;
+	}
+	if (FireParticleSystem != nullptr && !IsCloseEnoughToAttack(newTarget)) { // slot 235
+		FireParticleSystem->UnInit(); // slot 62
+		FireParticleSystem = nullptr;
+	}
+}

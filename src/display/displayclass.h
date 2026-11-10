@@ -35,6 +35,12 @@ public:
 	// layer; LastLayer becomes None.
 	void Remove(ObjectClass * object);
 
+	// Puts `object` into the drawing layer its InWhichLayer slot names
+	// (after taking it out of the one it was in); the ground layer (2) is
+	// kept sorted. LastLayer is set only when the layer took it. A null
+	// object and Layer::None do nothing.
+	void Submit(ObjectClass * object);
+
 	// The base-proximity rule for placing a building of `type` for house
 	// `houseIndex` with its foundation centred on `center`: some building
 	// of that house with BaseNormal (or, with the build-off-ally option, an

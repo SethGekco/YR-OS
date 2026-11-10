@@ -5,6 +5,31 @@
 template class VectorClass<void *>;
 template class DynamicVectorClass<void *>;
 
+// Instantiations the executable holds as functions of their own; the bodies
+// are the templates' (the element types are forward declarations, which is
+// all a vector of pointers needs).
+class AbstractClass;
+class AnimTypeClass;
+class FootClass;
+class ParticleSystemTypeClass;
+class TechnoClass;
+
+// gamemd 0x4E0E80 VectorClass<AbstractClass *>::VectorClass(int, AbstractClass * *)
+template VectorClass<AbstractClass *>::VectorClass(int, AbstractClass * *);
+// gamemd 0x4E0410 VectorClass<AbstractClass *>::Clear()
+template void VectorClass<AbstractClass *>::Clear();
+// gamemd 0x45A270 VectorClass<ParticleSystemTypeClass const *>::Clear()
+template void VectorClass<ParticleSystemTypeClass const *>::Clear();
+// gamemd 0x5251C0 VectorClass<AnimTypeClass const *>::Clear()
+template void VectorClass<AnimTypeClass const *>::Clear();
+// (FootClass::Array's; the FootClass destructor calls it.)
+// gamemd 0x4E0ED0 DynamicVectorClass<FootClass *>::RemoveItem(int)
+template bool DynamicVectorClass<FootClass *>::RemoveItem(int);
+// (AircraftTrackerClass::CurrentVector's; the selection code at 0x732280
+// and after shares the same body.)
+// gamemd 0x413A70 DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &)
+template bool DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &);
+
 // gamemd 0x49FB40 CounterClass::Clear()
 void CounterClass::Clear()
 {

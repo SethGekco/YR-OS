@@ -2,6 +2,7 @@
 
 #include "abstracttype/abstracttypeclass.h"
 #include "graphics/voxlib.h"
+#include "runtime/indexclass.h"
 #include "runtime/structures.h"
 
 class BuildingClass;
@@ -12,10 +13,11 @@ struct SHPStruct;
 // The base of every type that can stand on the map (YRpp ObjectTypeClass.h),
 // 0x294 bytes in the executable: an AbstractTypeClass (0x98) followed by the
 // art and the combat flags common to buildings, technos, animations, terrain
-// and overlays. Only the fields the constructor sets are declared; the four
-// IndexClass voxel caches at +0x244..+0x290 and the virtual functions
-// (GetOwners, GetActualCost, CreateObject, ...) are later conversions
-// (MERGE: ObjectTypeClass vtable and caches). WhatAmI stays pure: the
+// and overlays. The fields the constructor sets are declared, and the four
+// IndexClass voxel caches at +0x244..+0x290, which only the destructor
+// touches so far; the other virtual functions (GetOwners, GetActualCost,
+// CreateObject, ...) are later conversions (MERGE: ObjectTypeClass
+// vtable). WhatAmI stays pure: the
 // vtable at 0x7EF2D8 holds the pure-call stub in that slot.
 class ObjectTypeClass : public AbstractTypeClass
 {
@@ -31,6 +33,17 @@ public:
 
 	// The loading path (see AbstractTypeClass()).
 	ObjectTypeClass() = default;
+
+	// The type leaves Array; an image of its own (ImageAllocated) is
+	// freed; every voxel body and motion block is deleted; the four voxel
+	// caches drop their tables (the cached entries themselves are not
+	// freed here). The vtable's slot 8 (0x5F9AE0) is the deleting variant.
+	~ObjectTypeClass() override;
+
+	// Deletes the voxels of the 18 charger turrets and barrels and clears
+	// their pointers (the first step of the destructor's voxel release;
+	// LoadVoxel calls it too).
+	void ReleaseChargerVoxels();
 
 	// The vtable at 0x7EF2D8 has 40 slots, 13 after AbstractTypeClass's 27;
 	// the slots declared are those converted code calls, with their
@@ -190,4 +203,10 @@ public:
 	bool UseLineTrail = false;          // +0x23A
 	ColorStruct LineTrailColor{};       // +0x23B
 	int LineTrailColorDecrement = 0;    // +0x240
+	// Rendered voxel frames by facing and frame key (YRpp's names; the
+	// keys are ints in the executable).
+	IndexClass<VoxelCacheStruct *> VoxelMainCache;          // +0x244
+	IndexClass<VoxelCacheStruct *> VoxelTurretWeaponCache;  // +0x258
+	IndexClass<VoxelCacheStruct *> VoxelShadowCache;        // +0x26C
+	IndexClass<VoxelCacheStruct *> VoxelTurretBarrelCache;  // +0x280
 };

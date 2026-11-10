@@ -234,3 +234,94 @@ int SuperClass::AnimStage() const
 	int const stage = FPU::Ftol(FPU::Chop_Multiply(share, 54.0));
 	return stage >= 53 ? 53 : stage;
 }
+
+#include "anim/animclass.h"
+#include "object/pointerexpirednotification.h"
+#include "runtime/crc.h"
+
+namespace
+{
+
+// The block Reset and StopPreclickAnim share: the animation is told to
+// stop after its current loop and forgotten, and the weapon leaves the
+// animation notification list (0xB0F5B8) - once for the animation and once
+// more when an earlier animation had already died.
+void DropAnimation(SuperClass * super)
+{
+	DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array;
+	if (super->Animation != nullptr) {
+		super->Animation->RemainingIterations = 0;
+		super->Animation = nullptr;
+		int const index = watchers.FindItemIndex(super); // slot 4
+		if (index != -1) {
+			watchers.RemoveItem(index);
+		}
+	}
+	if (super->AnimationGotInvalid) {
+		int const index = watchers.FindItemIndex(super);
+		if (index != -1) {
+			watchers.RemoveItem(index);
+		}
+		super->AnimationGotInvalid = false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x6CE0B0 SuperClass::Reset()
+void SuperClass::Reset()
+{
+	DropAnimation(this);
+	IsReady = false;
+	bool const wasStopped = RechargeTimer.StartTime == -1;
+	CameoChargeState = -1;
+	int const time = CustomChargeTime == -1 ? Type->RechargeTime : CustomChargeTime;
+	// CDTimerClass::Start inlined; the clock slot (+0x34) gets an
+	// uninitialized stack word in the executable: left alone.
+	RechargeTimer.StartTime = Unsorted::CurrentFrame;
+	RechargeTimer.TimeLeft = time;
+	// A timer that was stopped is stopped again (CDTimerClass::Pause
+	// inlined): the frames left are kept, a negative time becomes 0.
+	if (wasStopped && RechargeTimer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - RechargeTimer.StartTime;
+		RechargeTimer.TimeLeft = elapsed < RechargeTimer.TimeLeft ? RechargeTimer.TimeLeft - elapsed : 0;
+		RechargeTimer.StartTime = -1;
+	}
+}
+
+// gamemd 0x6CB830 SuperClass::StopPreclickAnim(bool)
+bool SuperClass::StopPreclickAnim(bool isPlayer)
+{
+	(void)isPlayer;
+	DropAnimation(this);
+	if (IsPresent && !IsReady && (!IsSuspended || Type->PreClick)) {
+		CameoChargeState = -1;
+		// The executable first resumes a stopped timer (StartTime =
+		// CurrentFrame) and then starts it anyway.
+		int const time = CustomChargeTime == -1 ? Type->RechargeTime : CustomChargeTime;
+		RechargeTimer.StartTime = Unsorted::CurrentFrame;
+		RechargeTimer.TimeLeft = time;
+		if (Type->UseChargeDrain) {
+			ChargeDrainState = 0;
+		}
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x6CE020 SuperClass::ComputeCRC(CRCEngine &) const
+void SuperClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	crc(IsPresent);
+	crc(IsOneTime);
+	crc(IsReady);
+	crc(CameoChargeState);
+	crc(ChargeDrainState);
+	crc(CanHold);
+	crc(AnimationGotInvalid);
+	if (Animation != nullptr) {
+		crc(static_cast<int>(Animation->RemainingIterations)); // the byte zero-extended
+		crc(Animation->Fetch_ID());
+	}
+}

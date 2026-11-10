@@ -9,6 +9,7 @@
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
+#include "super/superclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -591,4 +592,32 @@ TechnoTypeClass * BuildingClass::GetSecretProduction() const
 		return type->SecretBuilding;
 	}
 	return SecretProduction;
+}
+
+// gamemd 0x457630 BuildingClass::FirstActiveSWIdx()
+int BuildingClass::FirstActiveSWIdx() const
+{
+	int const index = Type->SuperWeapon;
+	if (index != -1) {
+		// Unchecked, as in the original: the index of a superweapon type
+		// reads the array of superweapon instances.
+		BuildingTypeClass const * const aux = SuperClass::Array.Items[index]->Type->AuxBuilding;
+		if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) {
+			return -1;
+		}
+	}
+	return Type->SuperWeapon;
+}
+
+// gamemd 0x457690 BuildingClass::SecondActiveSWIdx()
+int BuildingClass::SecondActiveSWIdx() const
+{
+	int const index = Type->SuperWeapon2;
+	if (index != -1) {
+		BuildingTypeClass const * const aux = SuperClass::Array.Items[index]->Type->AuxBuilding;
+		if (aux != nullptr && Owner->ActiveBuildingTypes.GetItemCount(aux->ArrayIndex) == 0) {
+			return -1;
+		}
+	}
+	return Type->SuperWeapon2;
 }

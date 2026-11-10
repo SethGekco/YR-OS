@@ -103,7 +103,22 @@ public:
 		LastTargetSet = target;
 	}
 	virtual void Uncloak(bool) { ++Uncloaks; }
-	virtual bool EnterIdleMode(bool, bool) { return false; }
+	// Slot 289: records what was asked and answers EnterIdleResult.
+	virtual bool EnterIdleMode(bool initial, bool unused)
+	{
+		++EnterIdles;
+		LastEnterIdleInitial = initial;
+		LastEnterIdleUnused = unused;
+		return EnterIdleResult;
+	}
+	// Slot 179 (pure on FootClass: its body needs MapClass 0x56D100):
+	// records the position asked about and answers SameZone.
+	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords)
+	{
+		++SameZoneAsked;
+		LastSameZoneCoords = coords;
+		return SameZone;
+	}
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
 	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
 
@@ -206,6 +221,13 @@ public:
 
 	int Height = 0;
 	int ZAdjustment = 0;
+	bool EnterIdleResult = false;
+	int EnterIdles = 0;
+	bool LastEnterIdleInitial = false;
+	bool LastEnterIdleUnused = false;
+	bool SameZone = false;
+	int SameZoneAsked = 0;
+	CoordStruct LastSameZoneCoords{};
 	bool CloseEnough = false;
 	mutable int CloseEnoughAsked = 0;
 	mutable AbstractClass * LastCloseEnoughTarget = nullptr;

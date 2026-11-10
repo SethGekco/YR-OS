@@ -257,3 +257,69 @@ void AITriggerTypeClass::LoadFromINIList(INIClass * ini, int global)
 		}
 	}
 }
+
+#include "game/globals.h"
+#include "super/superclass.h"
+
+namespace {
+
+// The body the two "charged" tests share but for the kind they look for.
+bool Super_Nearly_Ready(HouseClass * house, int kind)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	for (int i = 0; i < house->Supers.Count; ++i) {
+		// Neither the weapon nor its type is checked during the search;
+		// the weapon found is then tested against null all the same.
+		if (house->Supers.Items[i]->Type->Type != kind) {
+			continue;
+		}
+		SuperClass const * const super = house->Supers.Items[i];
+		if (super == nullptr || !super->IsPresent) {
+			return false;
+		}
+		// The recharge timer's time left, inlined.
+		int left = super->RechargeTimer.TimeLeft;
+		if (super->RechargeTimer.StartTime != -1) {
+			int const elapsed = Unsorted::CurrentFrame - super->RechargeTimer.StartTime;
+			left = elapsed < left ? left - elapsed : 0;
+		}
+		int const total = super->GetRechargeTime();
+		if (total == 0) {
+			// left / 0 on the x87: +infinity or NaN never passes the
+			// comparison below, -infinity always does.
+			return left < 0;
+		}
+		// fild, fild, fdiv; 1.0f - percent; fcompp: yes unless the limit
+		// is below the ratio (or the comparison is unordered).
+		double const ratio = FPU::Chop_Divide(static_cast<double>(left), static_cast<double>(total));
+		double const limit = FPU::Chop_Subtract(1.0, static_cast<double>(RulesClass::Instance->AIMinorSuperReadyPercent));
+		return limit >= ratio;
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x41F230 AITriggerTypeClass::HouseCredits(HouseClass*, HouseClass*)
+bool AITriggerTypeClass::HouseCredits(HouseClass *, HouseClass * enemy) const
+{
+	if (enemy == nullptr) {
+		return false;
+	}
+	// Slot 6 of the IHouse interface at +0x24 of the house.
+	return Compare(static_cast<int>(enemy->Available_Money()), Conditions[0], Conditions[1]);
+}
+
+// gamemd 0x41F0D0 AITriggerTypeClass::IronCurtainCharged(HouseClass*, HouseClass*)
+bool AITriggerTypeClass::IronCurtainCharged(HouseClass * owner, HouseClass *) const
+{
+	return Super_Nearly_Ready(owner, 1);
+}
+
+// gamemd 0x41F180 AITriggerTypeClass::ChronoSphereCharged(HouseClass*, HouseClass*)
+bool AITriggerTypeClass::ChronoSphereCharged(HouseClass * owner, HouseClass *) const
+{
+	return Super_Nearly_Ready(owner, 3);
+}

@@ -707,6 +707,264 @@ Foundation pass, 62 functions, all pinned in `tests/w7a_*_test.cpp`.
   slots 0x7BA5E0-0x7BBCF0; ObjectTypeClass slot 32 overrides 0x644940,
   0x645930, 0x74BA10.
 
+## Decisions of wave 7b (2026-11-09)
+
+Three range agents, 433 functions (lower 147, middle 148, upper 138), every
+one pinned in `tests/w7l_*`, `tests/w7m_*` or `tests/w7u_*`.
+
+- Cross-range waits: each range converted a FIRST list of small callees the
+  others wait on, and the waiting range looked for the marker with
+  `grep -rn "gamemd 0x…" src/` (never the ledger, which only the central
+  pass rebuilds).
+- `AbstractClass::Create_ID` 0x410230 is a plain method, not a virtual.
+  `tests/w7a_object_test.cpp` TestLimbo marks a default-kind (Unit)
+  `FakeObject`, so `ObjectClass::Mark` calls TechnoClass slot 176 on a
+  non-techno; it faults as soon as AbstractClass gains a virtual.
+- Vector template instantiations are claimed by a marker and an explicit
+  instantiation in the element type's owning .cpp (97 in the middle range,
+  checked by a normalized pseudocode diff); 0x413A70 is
+  `DynamicVectorClass<TechnoClass *>::AddItem`. `IndexClass` copy
+  operations stay deleted.
+- Adjustor thunks (AddRef/Release of HouseClass, HouseTypeClass) are stacked
+  markers above one definition.
+- Per-file globals are bound by reference to `InitialValues` (zero
+  coordinates 0xA8F180.., 0xA8F1C0; 0x89E870 is `ComputedLevelHeight` in
+  mapclass.cpp, and `SelectDamageAnimation` reads it, not
+  `Unsorted::LevelHeight`). `AnimClass::Array` is bound to
+  `InitialValues::AnimClass_Array`.
+- x87: `fcompl` + C0 test is written `fabs(double(x)) >= 0.005` through
+  fpu.h; random results are pinned against a second same-seed generator.
+- Locomotors: one file pair per class under `src/locomotion/`
+  (HoverLocomotionClass, MechLocomotionClass); YRpp's `Destination` is
+  `MovingDestination`. Hover slots 3, 9, 16, 17, 25, 26 and Mech slots 16,
+  17 still inherit base bodies.
+- `MapClass::UnselectAll` and `SelectDamageAnimation` are static as in
+  YRpp; `RevealCheck` is non-static but never reads `this`.
+  `ObjectClass::Select` is the new virtual slot 83: the null-`this` test is
+  dropped, front insertion for HasPrimary types is AddItem's growth rule
+  plus a shift, and a full list that cannot grow still flags the object and
+  answers true (quirk kept). Technos inherit it until
+  `TechnoClass::Select` 0x6FBFA0 is converted.
+- `SelectDamageAnimation` with damage <= -35 (splash) or <= -25 (explosion)
+  gives null instead of indexing before the list; -34..-1 / -24..-1 give
+  the first entry.
+- `ImageName_SetTheaterLetter` 0x5F96B0, `ImageName_SetGenericLetter`
+  0x5F9710, `OverlayClass::GetDrawOffset` 0x5FDCC0, the Ballistics names,
+  `Runtime::ConstructArray` 0x4068F0, `CounterClass::GetTotal`,
+  `AircraftTrackerClass::AppendList`/`NeighborIndex`,
+  `CellClass::GetTileRect`/`GetOverlayDrawOffset`/`GetLevel`,
+  `BuildingTypeClass::GetRubbleImage`, `InfantryClass::IsDying` and the
+  BeaconManagerClass names are by behavior. `Coord2Cell` is named after
+  YRpp's helper.
+- `AbstractTypeClass`'s destructor unregisters the type; tests use static
+  type objects. `VocClass` has a minimal header.
+- FootClass: the constructor sets the Foot flag, `FrozenStill` true,
+  `SpeedMultiplier` 1.0 and joins `FootClass::Array`; tests wanting a
+  moving foot clear `FrozenStill`. `NotifyInvalidTeam` stays separate until
+  the destructor 0x4D3590 lands. The `TechnoClass::ArrayItems/ArrayCount`
+  stand-in is marked MERGE into `FootClass::Array`. Slots 177 and 179 are
+  new virtuals; 179 is pure with a stub in `tests/fakes.h`; the fakes'
+  `EnterIdleMode` records calls. A `Sequence` enum exists.
+- SHP: SHPStruct scratch statics; `SHPReference::NextIndex` starts at 1.
+  The 0x69Exxx SHP functions and the 0x54xxxx isotile functions were
+  converted by the header's owner (lower), per the class-ownership rule.
+- `BuildingTypeClass::GetImage` is const with a const_cast and clears the
+  260-byte name buffer. `BuildingClass::FirstActiveSWIdx` indexes
+  `SuperClass::Array` by type index unchecked, as the original.
+- AITrigger charged tests share one helper; a recharge time of 0 is "not
+  charged" (0/0 and x/0 on the x87).
+- `ABuffer`'s constructor throws instead of faulting on a failed
+  allocation.
+- `AircraftTrackerClass::FillCurrentVector` does not empty `CurrentVector`
+  and never ends when a 16-bit coordinate wraps (kept).
+- `AnimClass::SetOwnerObject` removes/submits unconditionally when joining
+  but only when on the map when leaving.
+- CellClass: `GetLevel` tests bit 0x80; `GetTileRect`'s no-file answer is
+  an empty rectangle at the centre's leptons; the sub-tile is clamped, not
+  wrapped; `Rubble` +0x40 added. `GetContainingRect` loads a reference
+  picture while `ShapeRect` does not. Ore with no slope/flat types divides
+  by zero as the original. `MarkForRedraw` uses `Drawing::Union` for the
+  two inlined unions and hands on even an empty rectangle.
+  `TrajectoryHelper::GetObstacle`'s second-pass quirk is kept.
+- Z blitters (`graphics/xlatblitters.h`, 17 classes, 85 functions):
+  `Blitter_In_Front`/`Blitter_Next_Depth` are helpers, not game functions.
+  The depth word is zero-extended and compared signed.
+  `BlitPlainXlatZReadWrite` stores only the low byte of the depth. Warp
+  classes read the pixel underneath at `dst[warp]` and the forwarders pass
+  warp 0. ZRemap classes fetch `*Remap` before the length test. The
+  deleting destructors are byte-identical to 0x499F20's. Expected values
+  come from a small Python model.
+- Isotile: host layout of a loaded tile file is one allocation of the
+  16-byte header, then one host pointer per cell, then the whole file as on
+  disk; pointers point into that copy. `IsoTileCellImage` is packed to
+  alignment 1 (`FirstColor` +0x2B, `SecondColor` +0x2E added). Names by
+  behavior: `LoadTileFile`, `BuildCellColors`, `HasCell`, `HasTileFile`,
+  `GetCellColors`, `CellColors` (+0x2A4), `DemandLoad` (+0x2F4),
+  `CellsAcross`/`CellsDown` (+0x2E4/+0x2E8). `FileName` is declared 0x10
+  bytes (+0x2F5..+0x304; YRpp says 0xE).
+  - Memory-unsafe cases: a file shorter than its header or its table leaves
+    no image; a cell header outside the file is an absent cell; only cells
+    below the low-byte product of the counts get a pointer; `GetCellColors`
+    answers null for an index outside the vector, a level outside 0..12 or
+    an absent cell; `HasCell` with index -1..-4 answers for the header's
+    ints (kept) and false below that. `BuildCellColors` frees a block the
+    vector refused (the original leaks it).
+  - Quirks kept: the last step's blend share is the float just below 1
+    (0x3F7FFFFF) because of chopped arithmetic, so step 12 stops one short
+    of the brightened colour; shift counts are masked to five bits;
+    `HasCell` loads the file even without `load`, because slot 39 loads on
+    demand.
+  - For the converter of CellClass 0x47BDB0: it passes the cell's byte at
+    +0x11A (declared `Height`) as the sub-tile index and `Level` (+0x11B)
+    as the level; levels 13 and 14 read behind the 0x34-byte colour block
+    in the original, so that converter must decide what colour they give.
+- Planning classes live in `src/planning/planningtokenclass.*`; vector
+  removals by value are `Planning::Remove*` free functions.
+  `PlanningTokenClass::Destroy()` is 0x636310. The token's +0x1D..+0x8B is
+  `LastPacket`, an EventClass kept as bytes; EventClass +0x1D holds 2 for
+  planned orders. `TakenPackets` binds `g_ac4b48`; the other planning
+  globals are defined in that .cpp until the generator declares them.
+  `TechnoClass::ClearPlanningTokens` is a static.
+- Type destructors: `VoxelStruct::Release()` is the executable's
+  VoxelStruct destructor kept as a method; `~VoxLib` frees its three
+  blocks, so a stack-built VoxLib in a test nulls its pointers.
+  ObjectTypeClass holds the four IndexClass voxel caches; type classes are
+  non-copyable. Type destructors remove the type from the arrays: a test
+  that destroys a type installs `RulesClass::Instance`. `SideClass` lives
+  in `src/side/` with its INI constructor; `Array` is defined by value
+  until the generator emits 0x8B4120. `TActionClass` and `ParasiteClass`
+  have their real destructors; parasites in tests stay in static raw
+  storage or are destroyed with the lists in place.
+- Scenario: `NextUniqueID` 0x68BCB0, `Game::LastSelectionCommand` /
+  `SelectionCommandFlag` (0x731D00) are named by behavior. `UniqueID`
+  defaults to 0 until the constructor is converted. `ScenarioVariable` is
+  0x29 bytes; `GlobalVariables[50]` at +0x1C88, `LocalVariables[100]` at
+  +0x248A. `GetWaypointCoords3D` adds `InitialValues::g_b054bc` for bridge
+  cells. `RadarClass` reads the playable area from
+  `MapClass::Instance.VisibleRect`. `BlendColors` / `ScaleColor` are free
+  functions in `color/colorstruct.*`.
+- TechnoClass: the five slot 187 cell scans (0x703B10, 0x703CC0, 0x703E70,
+  0x704000, 0x704240) are named by behavior and drop the always-true null
+  checks (`GetCellAt` never answers null). Slot 232 `Stun` and slot 242
+  `SetTarget` are no longer pure; slot 195 `GetCrew` and slot 235
+  `IsCloseEnoughToAttack` are new virtuals; slot 289 `EnterIdleMode`
+  0x709A40 is converted; slots 187 and 234 stay pure.
+  - `SetTarget` clears only the low byte of `ShouldLoseTargetNow`. A
+    spawned non-missile aircraft with ammunition, in Attack status 5 to 9,
+    loses its ammunition and gets no target. A techno in a bunker is
+    swapped for the bunker when the shooter's temporal weapon is at work,
+    its weapon 0 has a locomotor warhead, or it owns an air strike; weapon
+    0 is read through slot 254 without a null check on the type. Aiming at
+    itself aims at the cell it stands in.
+- Surfaces: `Surface` declares slots 4 `FillRectEx` and 6 `Fill` as stub
+  virtuals; `XSurface` overrides 4/5/6 and declares slots 34/35; DSurface's
+  own slots 4/5 (0x4BB620, 0x4BB5F0) are not converted. A `BSurface` now
+  fills for real, so `ABuffer`'s 0x7F and `ZBuffer`'s 0xFFFF constructor
+  fills write the buffer. `ZBuffer() = default` keeps `ZBuffer z{}` all
+  zero; `ZBuffer::Instance` is still set by tests only.
+- Memory-unsafe originals answered by their observable result: the SW
+  handlers of TActionClass treat index == Count as out of range;
+  `SpawnManagerClass::UnlinkPointer` with a null object treats an empty
+  node as lost; `UnitClass::APCOpenDoor` returns for a null locomotor; the
+  `ZBuffer` constructor throws on a failed allocation.
+- Quirks kept: `SetAmbientChangeStep` / `SetAmbientChangeRate` read
+  `Value`'s bytes as a float; `ToolTipIndexClass` is its own struct because
+  that instantiation sorts signed and searches unsigned, and
+  `ToolTipManager`'s implicit destructor frees the index table but not the
+  tips; `XSurface::FillRect` passes its rectangle as the clip and the whole
+  surface moved to that corner as the rectangle, so a rect starting k
+  columns left of (or rows above) the surface never reaches the last k
+  columns (rows); a failed lock in `FillRectEx` / `PutPixelClip` /
+  `GetPixelClip` is not given back; a fill colour above 0xFFFF bleeds into
+  every second pixel of the paired stores; `ParticleSystemClass::UnInit`
+  only sets `TimeToDie`, and `IsDead` is `TimeToDie` with no particles
+  left without asking `IsAlive`.
+- New fields: `RulesClass::AmbientChangeRate` / `AmbientChangeStep`;
+  `ScenarioClass::AmbientOriginal` / `AmbientTarget`;
+  `SpawnManagerClass::RegenRate` / `ReloadRate`;
+  `SuperClass::CameoChargeState`; `SuperWeaponTypeClass::PreClick`;
+  `WeaponTypeClass::Warhead` +0xAC; `WarheadTypeClass::IsLocomotor` +0x15B.
+  `ActionText` lives in `tactionclass.h`.
+- For tests: `DestroyedObjects` is the global of
+  `trigger/destroyedobjects.h`; a `TransitionTimer` is stamped with the
+  frame of its construction; `AirstrikeClass::ClearTarget` only acts with
+  `Game::IsActive` set; a concrete ParticleSystemClass needs a local
+  subclass filling the five pure slots.
+- Owed to the next foundation pass:
+  - Fields: `RulesClass::LineTrailColorOverride` +0x1863
+    (`ObjectClass::Unlimbo` 0x5F4EC0, then the OverlayClass constructor
+    0x5FC380 and 0x5FE530), `RulesClass::BuildupTime` +0x1518
+    (`BuildingTypeClass::LoadBuildup` 0x465960, BuildingClass slot 27
+    0x4513D0), `WarheadTypeClass::Wall` +0x144 (0x4CC310),
+    `BuildingTypeClass::Refinery` +0x16BB, `UnitTypeClass::Harvester`
+    +0xE0E and the int globals 0x843124 / 0x843120 / 0x84311C
+    (`TechnoClass::GetZAdjustment` 0x704350, the last piece of slot 187),
+    `CellClass` +0x5C and +0x138 (`RegisterCellAsVisible` 0x6DA7D0),
+    `HouseClass` +0x24, +0x1F4, +0x1F9, +0x244, +0x26C..+0x278, +0x2EC,
+    +0x5434, +0x5488 with `ScenarioClass` +0x11E8/+0x11F0, +0x352C and
+    `TechnoTypeClass` +0xEB8 (`TEventClass::HasOccured` 0x71E940),
+    `BuildingClass` +0x600, +0x4DC, slot 311 0x445F80 and
+    `BuildingTypeClass` +0x154B (TAction 0x6E2970, 0x6E4200), `HouseClass`
+    +0x565C..+0x5668 (TAction 0x6E3300..0x6E3360).
+  - A `FoggedObjectClass` declaration (fog chain 0x4D2790 -> 0x486C50 ->
+    0x486BF0); headers for ParticleClass, ParticleSystemTypeClass and the
+    three classes of the slot 32 overrides 0x644940, 0x645930, 0x74BA10;
+    the planning globals and `SideClass::Array` 0x8B4120 from the
+    generator.
+  - AbstractClass has no QueryInterface slot (HouseTypeClass declares its
+    own virtual); base LocomotionClass GetClassID/Load/Save; VectorClass
+    slots 1, 4, 5, 6 and its destructor in `runtime/vectorclass.h`; the
+    Hover/Mech slots that inherit base bodies made pure with fakes.
+  - Slot 242 `SetTarget`: BuildingClass 0x443B90 and InfantryClass 0x51B1F0
+    have their own body in the executable but inherit TechnoClass's until
+    declared; likewise BuildingClass `GetCrew` 0x44EB10 (slot 195).
+  - The TestLimbo fix in `tests/w7a_object_test.cpp`; the stale comment in
+    `src/types/objecttypeclass.h` that lists 0x544CB0 as unconverted.
+- Convertible now (in the frontier; some need only a field from the list
+  above): TubeClass constructor 0x727FD0; 0x6F6F60 and 0x6F70E0 (degraded
+  pseudocode with float work, use the disassembly and fpu.h); planning
+  0x6352D0; FootClass `Stun` 0x4D5660; FacingClass constructor 0x4C91E0
+  (then Hover 0x513C20, 0x513CB0 and Jumpjet 0x54AC40); 0x6D2120 (then
+  Mech `Move_To` 0x5B0080); `SetupLAT` 0x47CA80; isotile 0x547370;
+  0x5558E0; 0x645D20; 0x56D100; 0x5B40B0; `AnimTypeClass::GetImage`
+  0x428C30; `AssignStartingPositionsToHouse` 0x5D6890;
+  `GScreenClass::UpdatePrimarySurface` 0x4F4780;
+  `TechnoClass::SelectWeapon` 0x6F3330;
+  `VeinholeMonsterClass::RecalculateSpread` 0x74E6B0; audio 0x4052F0.
+- Still blocked, by the new ledger:
+  - FootClass destructor 0x4D3590 <- TechnoClass destructor 0x6F4500 <-
+    `SlaveManagerClass::Killed` 0x6B0AE0 (and 0x74FF40) <-
+    `VocClass::PlayAt` 0x7509E0 <- audio 0x405190, 0x4061D0, 0x406270,
+    0x750AC0, which wait on 0x4072D0, 0x407420, 0x407450, 0x407520,
+    0x407530, 0x407150, 0x407170, 0x4071C0, 0x405130, 0x405140, 0x405160.
+  - FootClass slot 187 0x4DAFC0 <- 0x704350; slot 179 0x4D3810 <- 0x56D100.
+  - DisplayClass 0x4A9CA0 / 0x4A9DD0 <- 0x6DA7D0 and the fog chain; they
+    block `RadarClass` 0x653830 and `RevealArea2` 0x5678E0.
+  - `BounceClass::Initialize` 0x4397E0 <- 0x645D20.
+  - Lighting: 0x555DA0 (<- 0x48E740, 0x48EBF0, 0x4BBC90, 0x556090) ->
+    `LightConvertClass::InitLightConvert` 0x544E70; 0x5558E0 ->
+    `CellClass::ProcessColourComponents` 0x484180 -> 0x484050, 0x483E30 ->
+    LightSourceClass 0x554D50 (also 0x544FF0, 0x5B1E40 <- 0x4E6150) ->
+    0x554AF0 -> destructor 0x555150.
+  - `CellClass::RecalcAttributes` 0x47D2B0 <- 0x421EA0 (<- 0x424CE0,
+    0x4397E0, 0x5678E0, 0x5F4EC0, 0x7509E0), 0x47CA80, 0x547370, 0x727FD0.
+  - AnimTypeClass 0x427B50 <- 0x5B40B0, 0x5F9070; 0x4AE4F0 <- 0x692300;
+    `SideClass::ComputeCRC` 0x6A4710 <- 0x410BE0 <- 0x4A1DB0; CellClass
+    0x47BDB0 <- 0x4068E0, 0x4814F0, 0x544E00, 0x5471F0, 0x5FED00.
+  - `TagClass::RaiseEvent` 0x6E53A0 <- `TriggerClass::RegisterEvent`
+    0x7264C0 (<- 0x71E940) and `FireActions` 0x7265C0 <-
+    `TActionClass::Execute` 0x6DD8B0 (the seven handlers under the fields
+    above, 0x6E0080, 0x6D0F00, 0x5F6CB0, 0x750E20, 0x539EB0 and more).
+    `RaiseEvent` blocks `ObjectClass::ReceiveDamage` 0x5F5390 (slot 91;
+    blocks `RespawnStartingBuildings` 0x50D320, 0x4FC790, 0x4FC820,
+    0x4FC8D0) and `TechnoClass::Select` 0x6FBFA0 (also 0x637840).
+  - 0x6F7220 <- 0x4CC310, 0x6F6F60, 0x6F70E0; it blocks TechnoClass slot
+    234 0x6F77B0.
+- Not attempted: alpha + depth blitters 0x494B60-0x496070 (13 classes);
+  LightSourceClass 0x554AF0; MessageListClass; Jumpjet slots; XSurface
+  drawing slots 1-3 and 7-22; the rest of ParticleSystemClass and
+  SlaveManagerClass.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

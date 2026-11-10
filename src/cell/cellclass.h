@@ -54,6 +54,7 @@ enum class CellFlag : unsigned int
 {
 	Explored = 0x8,
 	FlagToShroud = 0x20,
+	BridgeOwner = 0x80, // YRpp's name ("where the repair hut should be put")
 	BridgeHead = 0x100,
 	BridgeBody = 0x400,
 	Fogged = 0x400000,
@@ -115,6 +116,7 @@ public:
 	AbstractClass * unknown_30 = nullptr;       // +0x30  YRpp: unknown_30; some object the cell points at (PointerGotInvalid clears it)
 	int IsoTileTypeIndex = 0;                   // +0x38
 	TagClass * AttachedTag = nullptr;           // +0x3C
+	BuildingTypeClass * Rubble = nullptr;       // +0x40  the building type whose rubble lies here (YRpp: Rubble)
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
 	int Passability = 0;                        // +0x4C  YRpp PassabilityType: 0 passable .. 6 impassable
 	int WallOwnerIndex = -1;                    // +0x50  the house owning the wall here (ArrayIndex)
@@ -200,6 +202,13 @@ public:
 	// wall overlays the executable knows by index.
 	bool ConnectsToOverlay(int overlayIndex, int facing) const;
 
+	// The cell's level as the projectile code compares it: Level, and four
+	// more (a bridge's height in levels) when flag 0x80 is set. YRpp's
+	// inline GetLevel tests BridgeHead (0x100) instead; this is the
+	// executable's function, which tests 0x80 (YRpp BridgeOwner).
+	// gamemd 0x487D50 CellClass::GetLevel() const (?)
+	int GetLevel() const { return static_cast<signed char>(Level) + static_cast<int>((static_cast<unsigned>(Flags) >> 7) & 1) * 4; }
+
 	// Whether the given house has a sensor covering this cell (?).
 	bool IsSensedByHouse(int houseIndex) const;
 
@@ -221,6 +230,40 @@ public:
 	// The centre of the cell on the ground: the floor height in the middle
 	// of the cell (ramps counted).
 	CoordStruct * GetCellCoords(CoordStruct * result) const;
+
+	// (?) The cell's picture on the screen: 60 wide, with its left edge 30
+	// left of the cell centre's client position, its top at that
+	// position's Y plus the view's top (DSurface::ViewBounds.Y) less 15
+	// per level; 30 high, grown upward by the rise of the tile's extra
+	// picture when the cell of the tile file has one. A cell without a
+	// tile (index 0xFFFF) or with one out of range has the plain 60 by 30.
+	// Named by behavior.
+	RectangleStruct * GetTileRect(RectangleStruct * result) const;
+
+	// (?) Where the cell's overlay is drawn from the cell's client
+	// position: OverlayClass::GetDrawOffset for the overlay, 30 right, and
+	// down by the view's top (DSurface::ViewBounds.Y) less 15 per level;
+	// overlay 0xEF is drawn 15 higher, an overlay on a bridge owner cell 16
+	// higher and, with a frame of 9 to 17, another 15. The callers ask
+	// only with an overlay (the index is not checked). Named by behavior.
+	Point2D * GetOverlayDrawOffset(Point2D * result) const;
+
+	// The rectangle the cell's overlay picture covers on the screen (all
+	// zero without an overlay or without a picture): ore takes the picture
+	// of the ore's overlay type chosen by the cell's position (and ramp),
+	// rubble the building type's rubble picture, anything else the overlay
+	// type's own. YRpp's name.
+	RectangleStruct * GetContainingRect(RectangleStruct * result);
+
+	// The same for the overlay's shadow: the frame half the picture's
+	// frame count further on. YRpp's name.
+	RectangleStruct * ShapeRect(RectangleStruct * result);
+
+	// Marks what the cell shows as needing a redraw: the union of the
+	// tile's, the overlay's and the overlay shadow's rectangles goes to
+	// the tactical view as a dirty area, and the radar is told the cell
+	// changed.
+	void MarkForRedraw();
 
 	// Whether the player at this computer has the centre of this cell
 	// under shroud / under fog (MapClass::IsLocationShrouded and

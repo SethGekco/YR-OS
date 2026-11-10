@@ -153,3 +153,20 @@ void Kamikaze::Add(AircraftClass * aircraft, AbstractClass * target)
 	// nor freed, as in the original; the aircraft stays flagged.
 	Nodes.AddItem(node);
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to Kamikaze; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+// gamemd 0x54E930 VectorClass<Kamikaze::KamikazeControl *>::SetCapacity(int, Kamikaze::KamikazeControl * *)
+template bool VectorClass<Kamikaze::KamikazeControl *>::SetCapacity(int, Kamikaze::KamikazeControl * *);
+// gamemd 0x54E9E0 VectorClass<Kamikaze::KamikazeControl *>::Clear()
+template void VectorClass<Kamikaze::KamikazeControl *>::Clear();
+// gamemd 0x54EA70 DynamicVectorClass<Kamikaze::KamikazeControl *>::SetCapacity(int, Kamikaze::KamikazeControl * *)
+template bool DynamicVectorClass<Kamikaze::KamikazeControl *>::SetCapacity(int, Kamikaze::KamikazeControl * *);
+// gamemd 0x54E890 DynamicVectorClass<Kamikaze::KamikazeControl *>::Clear()
+template void DynamicVectorClass<Kamikaze::KamikazeControl *>::Clear();
+// gamemd 0x54EB20 DynamicVectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::KamikazeControl * const &) const
+template int DynamicVectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::KamikazeControl * const &) const;

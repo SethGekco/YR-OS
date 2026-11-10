@@ -10,7 +10,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 60 globals
+// defined in initialvalues.cpp in the executable's order, as are the 62 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -38,6 +38,7 @@ class InfantryClass;
 class MixFileClass;
 class ObjectClass;
 class OverlayClass;
+class ParticleSystemClass;
 class SlaveManagerClass;
 class SpawnManagerClass;
 class SuperClass;
@@ -47,6 +48,7 @@ class TechnoTypeClass;
 class TerrainClass;
 class TerrainTypeClass;
 class UnitClass;
+class VocClass;
 class WeaponTypeClass;
 
 namespace InitialValues {
@@ -2453,7 +2455,7 @@ inline constexpr short g_8b3d88 = 0; // gamemd 0x4d30f0
 inline constexpr short g_8b3d8a = 0; // gamemd 0x4d30f0
 // 0x8b3d98 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e8be8]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_8b3d98 = 0x1.0c152382d7365p+0; // gamemd 0x4d2fe0
-// 0x8b3da8
+// 0x8b3da8: also declared in src/foot/footclass.cpp
 inline constexpr int g_8b3da8 = 0; // gamemd 0x4d3100
 // 0x8b3dac
 inline constexpr int g_8b3dac = 0; // gamemd 0x4d3100
@@ -2855,7 +2857,7 @@ inline constexpr short g_a8f160 = 0; // gamemd 0x513bb0
 inline constexpr short g_a8f162 = 0; // gamemd 0x513bb0
 // 0xa8f170 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7eacf0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_a8f170 = 0x1.0c152382d7365p+0; // gamemd 0x513aa0
-// 0xa8f180
+// 0xa8f180: also declared in src/locomotion/hoverlocomotionclass.cpp, src/locomotion/hoverlocomotionclass.h
 inline constexpr int g_a8f180 = 0; // gamemd 0x513bc0
 // 0xa8f184
 inline constexpr int g_a8f184 = 0; // gamemd 0x513bc0
@@ -3943,7 +3945,7 @@ inline constexpr short g_abedf0 = 0; // gamemd 0x5afe80
 inline constexpr short g_abedf2 = 0; // gamemd 0x5afe80
 // 0xabee00 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7edb60]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_abee00 = 0x1.0c152382d7365p+0; // gamemd 0x5afd70
-// 0xabee10
+// 0xabee10: also declared in src/locomotion/mechlocomotionclass.cpp, src/locomotion/mechlocomotionclass.h
 inline constexpr int g_abee10 = 0; // gamemd 0x5afe90
 // 0xabee14
 inline constexpr int g_abee14 = 0; // gamemd 0x5afe90
@@ -5903,7 +5905,7 @@ inline constexpr int g_b07794 = 0; // gamemd 0x69dcd0
 inline constexpr int g_b07798 = 0; // gamemd 0x69dcd0
 // 0xb0779c
 inline constexpr int g_b0779c = 0; // gamemd 0x69dcd0
-// 0xb077a0
+// 0xb077a0: also declared in src/graphics/shpstruct.cpp
 inline constexpr int g_b077a0 = 0; // gamemd 0x69e070
 // 0xb077a4
 inline constexpr int g_b077a4 = 0; // gamemd 0x69e070
@@ -6527,7 +6529,7 @@ inline constexpr int g_b0e674 = 0; // gamemd 0x6dcf60
 inline constexpr int g_b0e678 = 0; // gamemd 0x6dcf60
 // 0xb0e67c
 inline constexpr int g_b0e67c = 0; // gamemd 0x6dcf60
-// 0xb0e680
+// 0xb0e680: also declared in src/trigger/tactionclass.cpp
 inline constexpr short g_b0e680 = 0; // gamemd 0x6dcf10
 // 0xb0e682
 inline constexpr short g_b0e682 = 0; // gamemd 0x6dcf10
@@ -9062,7 +9064,7 @@ extern double g_89e818;
 extern double g_89e868;
 // 0x89e850 = (1.0 / [0x89e868]) (0x488fe0)
 extern double g_89e850;
-// 0x89e870 = ftol(((Math::tan(([0x89e7f8]=1.5707963267948966 - [0x89e820]=1.0471975511965976)) * [0x89e818]) * 0.5)) (0x489060)
+// 0x89e870 = ftol(((Math::tan(([0x89e7f8]=1.5707963267948966 - [0x89e820]=1.0471975511965976)) * [0x89e818]) * 0.5)) (0x489060); also declared in src/map/mapclass.cpp
 extern int g_89e870;
 // 0x89e828 = Math::atan(((double)[0x89e870] * 0.00390625)) (0x4890a0)
 extern double g_89e828;
@@ -9658,7 +9660,7 @@ extern double g_a8f168;
 extern double g_a8f1b8;
 // 0xa8f1a0 = (1.0 / [0xa8f1b8]) (0x513a60)
 extern double g_a8f1a0;
-// 0xa8f1c0 = ftol(((Math::tan(([0xa8f148]=1.5707963267948966 - [0xa8f170]=1.0471975511965976)) * [0xa8f168]) * 0.5)) (0x513ae0)
+// 0xa8f1c0 = ftol(((Math::tan(([0xa8f148]=1.5707963267948966 - [0xa8f170]=1.0471975511965976)) * [0xa8f168]) * 0.5)) (0x513ae0); also declared in src/locomotion/hoverlocomotionclass.cpp
 extern int g_a8f1c0;
 // 0xa8f178 = Math::atan(((double)[0xa8f1c0] * 0.00390625)) (0x513b20)
 extern double g_a8f178;
@@ -10092,7 +10094,7 @@ extern double g_abedf8;
 extern double g_abee48;
 // 0xabee30 = (1.0 / [0xabee48]) (0x5afd30)
 extern double g_abee30;
-// 0xabee50 = ftol(((Math::tan(([0xabedd8]=1.5707963267948966 - [0xabee00]=1.0471975511965976)) * [0xabedf8]) * 0.5)) (0x5afdb0)
+// 0xabee50 = ftol(((Math::tan(([0xabedd8]=1.5707963267948966 - [0xabee00]=1.0471975511965976)) * [0xabedf8]) * 0.5)) (0x5afdb0); also declared in src/locomotion/mechlocomotionclass.cpp
 extern int g_abee50;
 // 0xabee08 = Math::atan(((double)[0xabee50] * 0.00390625)) (0x5afdf0)
 extern double g_abee08;
@@ -10882,7 +10884,7 @@ extern int g_b054c8;
 extern double g_b05470;
 // 0xb05498 = Math::atan(((double)([0xb054c8] + [0xb054c8]) / [0xb05460])) (0x6831b0)
 extern double g_b05498;
-// 0xb054bc = ftol(((double)([0xb054c8] * 4) + 0.5)) (0x6831e0)
+// 0xb054bc = ftol(((double)([0xb054c8] * 4) + 0.5)) (0x6831e0); also declared in src/scenario/scenarioclass.cpp
 extern int g_b054bc;
 // 0xb05510 = Math::sqrt(131072.0) (0x68cb30)
 extern double g_b05510;
@@ -12067,7 +12069,7 @@ extern double g_b780f0;
 // 0xb78114 = ftol(((double)([0xb78120] * 4) + 0.5)) (0x7b2d10)
 extern int g_b78114;
 
-// Globals constructed by their class's (converted) constructor, 60 of the 236;
+// Globals constructed by their class's (converted) constructor, 62 of the 236;
 // defined in initialvalues.cpp in the executable's order. The rest are listed
 // there as a comment table.
 // 0x884d90 MixFileClass::Array: DynamicVectorClass<MixFileClass *>() (0x40d340)
@@ -12086,6 +12088,8 @@ extern DynamicVectorClass<BombClass *> g_89c668;
 extern DynamicVectorClass<EBolt *> EBolt_Array;
 // 0x8b4190 BuildingLightClass::Array: DynamicVectorClass<BuildingLightClass *>() (0x4e6660)
 extern DynamicVectorClass<BuildingLightClass *> BuildingLightClass_Array;
+// 0xa80208 ParticleSystemClass::Array: DynamicVectorClass<ParticleSystemClass *>() (0x4e66e0)
+extern DynamicVectorClass<ParticleSystemClass *> ParticleSystemClass_Array;
 // 0xa8ed40 BulletClass::Array: DynamicVectorClass<BulletClass *>() (0x4e6860)
 extern DynamicVectorClass<BulletClass *> BulletClass_Array;
 // 0xa8ec50 OverlayClass::Array: DynamicVectorClass<OverlayClass *>() (0x4e68e0)
@@ -12156,6 +12160,8 @@ extern DynamicVectorClass<unsigned long> Game_COMClasses;
 extern ShapeButtonClass g_b0ccb0;
 // 0xb0cc40: ShapeButtonClass::ShapeButtonClass() (0x6cfc40)
 extern ShapeButtonClass g_b0cc40;
+// 0xb1d378 VocClass::Array: DynamicVectorClass<VocClass *>() (0x750300)
+extern DynamicVectorClass<VocClass *> VocClass_Array;
 // 0xb73590: Wstring::Wstring("_Default_") (0x7786e0)
 extern Wstring g_b73590;
 // 0xb73ae0: Wstring::Wstring() (0x77b8d0)

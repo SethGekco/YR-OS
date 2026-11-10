@@ -1,5 +1,6 @@
 #include "aircraft/aircrafttrackerclass.h"
 
+#include "cell/cellclass.h"
 #include "map/mapclass.h"
 #include "techno/technoclass.h"
 
@@ -26,6 +27,94 @@ int AircraftTrackerClass::GetVectorIndex(CellStruct cell) const
 		row = 19;
 	}
 	return column + row * 20;
+}
+
+// gamemd 0x4129C0 AircraftTrackerClass::AppendList(int) (?)
+void AircraftTrackerClass::AppendList(int index)
+{
+	DynamicVectorClass<TechnoClass *> const & list = TrackerVectors[index / 20][index % 20];
+	// The count is read once; each item is fetched through the list's
+	// vtable (slot 6, the indexed read) and DynamicVectorClass::AddItem is
+	// inlined.
+	int const count = list.Count;
+	for (int i = 0; i < count; ++i) {
+		CurrentVector.AddItem(list.Items[i]);
+	}
+}
+
+// gamemd 0x412A40 AircraftTrackerClass::NeighborIndex(int, int, int) (?)
+int AircraftTrackerClass::NeighborIndex(int index, int columns, int rows)
+{
+	int column = index % 20 + columns;
+	if (column < 0) {
+		column = 0;
+	} else if (column > 19) {
+		column = 19;
+	}
+	int row = index / 20 + rows;
+	if (row < 0) {
+		row = 0;
+	} else if (row > 19) {
+		row = 19;
+	}
+	return column + row * 20;
+}
+
+// gamemd 0x412B40 AircraftTrackerClass::FillCurrentVector(CellClass *, int)
+void AircraftTrackerClass::FillCurrentVector(CellClass * cell, int range)
+{
+	if (range < 2) {
+		range = 1;
+	}
+	CoordStruct coords;
+	cell->GetCoords(&coords); // slot 18
+	CellStruct const centre = Coord2Cell(coords);
+	// GetVectorIndex is inlined five times and the clamped neighbor step
+	// (NeighborIndex) in the arms and the first diagonal.
+	int const home = GetVectorIndex(centre);
+	AppendList(home);
+
+	// One straight arm: from the list of `from` back to the home list, one
+	// list per step; the answer is the number of lists added. The far end
+	// is computed in 16-bit words. A range that carries a coordinate past
+	// 32767 lands on list column or row 0 on the wrong side of home, and
+	// the walk then never arrives (in the executable as here).
+	auto const arm = [this, home](int x, int y, int columns, int rows) {
+		int steps = 0;
+		int index = GetVectorIndex(CellStruct(static_cast<short>(x), static_cast<short>(y)));
+		while (index != home) {
+			++steps;
+			AppendList(index);
+			index = NeighborIndex(index, columns, rows);
+		}
+		return steps;
+	};
+	int const east = arm(centre.X + range, centre.Y, -1, 0);
+	int const north = arm(centre.X, centre.Y - range, 0, 1);
+	int const south = arm(centre.X, centre.Y + range, 0, -1);
+	int const west = arm(centre.X - range, centre.Y, 1, 0);
+
+	// One diagonal: as many steps as the shorter arm has lists, then the
+	// two lists a knight's move from home when both arms have more than
+	// one.
+	auto const diagonal = [this, home](int first, int second, int columns, int rows) {
+		if (first == 0 || second == 0) {
+			return;
+		}
+		int index = home;
+		for (int left = first < second ? first : second; left > 0; --left) {
+			index = NeighborIndex(index, columns, rows);
+			AppendList(index);
+		}
+		if (first > 1 && second > 1) {
+			AppendList(NeighborIndex(home, columns * 2, rows));
+			AppendList(NeighborIndex(home, columns, rows * 2));
+		}
+	};
+	diagonal(north, west, -1, -1);
+	diagonal(south, west, -1, 1);
+	diagonal(north, east, 1, -1);
+	diagonal(south, east, 1, 1);
 }
 
 // gamemd 0x4134A0 AircraftTrackerClass::Add(TechnoClass *)

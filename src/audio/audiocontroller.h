@@ -106,6 +106,12 @@ struct AudioController
 	// forgets event and type as in Stop.
 	void End();
 
+	// As End, but only for a sound that loops until it is ended (its type
+	// has Control=loop and no Loop= count): any other sound keeps playing
+	// and the handle keeps its event, forgetting only the type. A handle
+	// whose event has changed hands forgets it as in End.
+	void EndLooping();
+
 	// Takes `event` (a null one too) and `eventType`, but only when this
 	// handle points at the sound system's index. From an event it copies
 	// the stamp, takes the event's own type when none was given, and

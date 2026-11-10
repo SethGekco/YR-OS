@@ -42,5 +42,16 @@ public:
 	// in ECX); YRpp lists it here.
 	static int GetTiberiumType(int overlayIndex);
 
+	// (?) Where the picture of overlay type `overlayIndex` is drawn
+	// relative to its cell's usual spot, in pixels: X always 0; Y -12 for
+	// a Tiberium, Wall or Crate type and for the type whose own ArrayIndex
+	// is 0x7E, one more up for a type on Railroad land and one more for
+	// `overlayIndex` 0x7E. Written to `result`, which is also the answer
+	// (CellClass 0x480110, not converted, is the only caller). The index
+	// is not checked. A __fastcall free function in the executable (the
+	// result in ECX, the index in EDX); named by behavior and kept here
+	// beside GetTiberiumType.
+	static Point2D * GetDrawOffset(Point2D * result, int overlayIndex);
+
 	OverlayTypeClass * Type = nullptr; // +0xAC
 };

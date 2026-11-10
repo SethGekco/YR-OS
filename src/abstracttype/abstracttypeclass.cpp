@@ -54,6 +54,22 @@ AbstractTypeClass::AbstractTypeClass(char const * id)
 	Array.AddItem(this);
 }
 
+// The destructor and, in the vtable (slot 8), its deleting variant, which
+// holds the same body inlined. The AbstractClass part that follows only
+// puts the base vtable pointers back (0x4101F0, the same bytes as the
+// loading constructor).
+// gamemd 0x4109C0 AbstractTypeClass::~AbstractTypeClass()
+// gamemd 0x410C30 AbstractTypeClass::~AbstractTypeClass() (deleting)
+AbstractTypeClass::~AbstractTypeClass()
+{
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	AbstractTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+}
+
 // gamemd 0x410A60 AbstractTypeClass::LoadFromINI(CCINIClass*)
 bool AbstractTypeClass::LoadFromINI(INIClass * ini)
 {

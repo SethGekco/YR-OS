@@ -71,6 +71,11 @@ enum class CanBuildResult : int
 class HouseClass : public AbstractClass
 {
 public:
+	// (?) One choice of the base-building code; only pointers to it are
+	// held so far (the name is the one in its vector's vtable,
+	// DynamicVectorClass<HouseClass::BuildChoiceClass*>).
+	class BuildChoiceClass;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {D9D4A910-87C6-11D1-B707-00A024DDAFD1}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
@@ -547,6 +552,25 @@ public:
 	//
 	// Not const: reading a count may grow the house's counters.
 	CanBuildResult CanBuild(TechnoTypeClass const * type, bool buildLimitOnly, bool allowIfInProduction);
+
+	// Rebuilds ThreatPosedEstimates from nothing: every techno that is on
+	// the map, alive and poses a threat adds its GetThreatValue() around
+	// its cell as AdjustThreatPosed does. Infantry, vehicles and aircraft
+	// count at the cell they last stood on (not at all before they stood
+	// on one), never for their own house, and for a house a human controls
+	// not when they are allied; anything else (buildings) counts at its
+	// cell whoever owns it, this house included.
+	void AdjustThreats();
+
+	// Makes a new techno of every StartingUnits entry, last entry first,
+	// and puts it at the entry's cell (ForceCreate); one that cannot be
+	// placed is deleted again (UnInit). The original calls through a null
+	// pointer for a type that makes no techno; here the entry is skipped.
+	void RespawnStartingForces();
+
+	// IHouse::Available_Storage (slot 7 of the interface at +0x24): the
+	// ore capacity left: TotalStorage less the ore held (truncated).
+	long Available_Storage() const;
 
 	// (?) The owner name of a multiplayer slot house: "<Player @ A>" for
 	// 4475 up to "<Player @ H>" for 4482, the empty string for any other

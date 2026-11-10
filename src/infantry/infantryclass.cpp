@@ -42,3 +42,23 @@ void InfantryClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 		}
 	}
 }
+
+// gamemd 0x522CB0 InfantryClass::IsDying() const (?)
+bool InfantryClass::IsDying() const
+{
+	switch (SequenceAnim) {
+	case Sequence::Die1:
+	case Sequence::Die2:
+	case Sequence::Die3:
+	case Sequence::Die4:
+	case Sequence::Die5:
+	case Sequence::AirDeathStart:
+	case Sequence::AirDeathFalling:
+	case Sequence::AirDeathFinish:
+	case Sequence::WetDie1:
+	case Sequence::WetDie2:
+		return true;
+	default:
+		return false;
+	}
+}

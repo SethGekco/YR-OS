@@ -1,5 +1,6 @@
 #include "housetype/housetypeclass.h"
 
+#include "platform/com.h"
 #include "text/stricmp.h"
 #include "types/technotypeclass.h"
 
@@ -25,6 +26,41 @@ int HouseTypeClass::FindIndexOfName(char const * name)
 	return -1;
 }
 
+// gamemd 0x5125A0 HouseTypeClass::QueryInterface(REFIID, void **)
+long HouseTypeClass::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	// The ids at 0x7F7C90, 0x7F7C70, 0x7F7C80 and 0x7E9AE0.
+	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IPersistId{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IPersistStreamId{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IRTTITypeInfoId{0x170DAC82u, 0x12E4, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	*out = nullptr;
+	// All four are compared, in this order, each as four dwords; the first
+	// three answer the object, the fourth the interface at +0x04 (the same
+	// object here).
+	if (Platform_SameId(interfaceId, IUnknownId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPersistId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPersistStreamId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IRTTITypeInfoId)) {
+		*out = this;
+	}
+	if (*out == nullptr) {
+		return static_cast<long>(0x80004002u); // E_NOINTERFACE
+	}
+	AddRef(); // through the vtable
+	return 0; // S_OK
+}
+
 // gamemd 0x512640 HouseTypeClass::GetClassID(CLSID *) const
 long HouseTypeClass::GetClassID(ClassID * id) const
 {
@@ -45,3 +81,43 @@ long HouseTypeClass::GetSizeMax(unsigned long long * size) const
 	*size = 0x1B4; // the constant, not Size() + 4 worked out
 	return 0;
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to HouseTypeClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+class AircraftTypeClass;
+class InfantryTypeClass;
+class UnitTypeClass;
+// gamemd 0x513420 VectorClass<AircraftTypeClass const *>::SetCapacity(int, AircraftTypeClass const * *)
+template bool VectorClass<AircraftTypeClass const *>::SetCapacity(int, AircraftTypeClass const * *);
+// gamemd 0x5134D0 VectorClass<AircraftTypeClass const *>::Clear()
+template void VectorClass<AircraftTypeClass const *>::Clear();
+// gamemd 0x513610 DynamicVectorClass<AircraftTypeClass const *>::SetCapacity(int, AircraftTypeClass const * *)
+template bool DynamicVectorClass<AircraftTypeClass const *>::SetCapacity(int, AircraftTypeClass const * *);
+// gamemd 0x512990 DynamicVectorClass<AircraftTypeClass const *>::Clear()
+template void DynamicVectorClass<AircraftTypeClass const *>::Clear();
+// gamemd 0x513710 DynamicVectorClass<AircraftTypeClass const *>::FindItemIndex(AircraftTypeClass const * const &) const
+template int DynamicVectorClass<AircraftTypeClass const *>::FindItemIndex(AircraftTypeClass const * const &) const;
+// gamemd 0x512C80 VectorClass<InfantryTypeClass const *>::SetCapacity(int, InfantryTypeClass const * *)
+template bool VectorClass<InfantryTypeClass const *>::SetCapacity(int, InfantryTypeClass const * *);
+// gamemd 0x512D30 VectorClass<InfantryTypeClass const *>::Clear()
+template void VectorClass<InfantryTypeClass const *>::Clear();
+// gamemd 0x512E70 DynamicVectorClass<InfantryTypeClass const *>::SetCapacity(int, InfantryTypeClass const * *)
+template bool DynamicVectorClass<InfantryTypeClass const *>::SetCapacity(int, InfantryTypeClass const * *);
+// gamemd 0x5128A0 DynamicVectorClass<InfantryTypeClass const *>::Clear()
+template void DynamicVectorClass<InfantryTypeClass const *>::Clear();
+// gamemd 0x512F70 DynamicVectorClass<InfantryTypeClass const *>::FindItemIndex(InfantryTypeClass const * const &) const
+template int DynamicVectorClass<InfantryTypeClass const *>::FindItemIndex(InfantryTypeClass const * const &) const;
+// gamemd 0x513050 VectorClass<UnitTypeClass const *>::SetCapacity(int, UnitTypeClass const * *)
+template bool VectorClass<UnitTypeClass const *>::SetCapacity(int, UnitTypeClass const * *);
+// gamemd 0x513100 VectorClass<UnitTypeClass const *>::Clear()
+template void VectorClass<UnitTypeClass const *>::Clear();
+// gamemd 0x513240 DynamicVectorClass<UnitTypeClass const *>::SetCapacity(int, UnitTypeClass const * *)
+template bool DynamicVectorClass<UnitTypeClass const *>::SetCapacity(int, UnitTypeClass const * *);
+// gamemd 0x512900 DynamicVectorClass<UnitTypeClass const *>::Clear()
+template void DynamicVectorClass<UnitTypeClass const *>::Clear();
+// gamemd 0x513340 DynamicVectorClass<UnitTypeClass const *>::FindItemIndex(UnitTypeClass const * const &) const
+template int DynamicVectorClass<UnitTypeClass const *>::FindItemIndex(UnitTypeClass const * const &) const;

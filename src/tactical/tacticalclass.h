@@ -65,6 +65,14 @@ public:
 	// vector takes it). Reads nothing of `this`.
 	void RegisterDirtyArea(RectangleStruct rect, bool alpha);
 
+	// Which shroud (or, with `fog`, fog) edge picture the cell at `cell`
+	// takes: -1 for a cell that is not hidden at all (no picture), -2 for
+	// one hidden completely, otherwise the frame for the pattern of its
+	// eight neighbours that are still hidden. "Not hidden" is the cell's
+	// AltFlags Mapped bit (fog: CellFlags 0x2); a cell with neither that
+	// nor NoFog (fog: 0x1) is hidden completely. Reads nothing of `this`.
+	char GetOcclusion(CellStruct const & cell, bool fog) const;
+
 	// The objects drawn this frame and where (YRpp Unsorted.h:
 	// TacticalSelectables, 500 entries at 0xB0CEC8).
 	static TacticalSelectableStruct TacticalSelectables[500]; // 0xB0CEC8

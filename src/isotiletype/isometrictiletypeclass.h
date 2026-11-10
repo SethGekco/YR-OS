@@ -6,7 +6,10 @@
 enum class LandType : int;
 
 // (?) One cell's picture in a tile file, as far as converted code reads it
-// (0x34 bytes of header before the pixels). Named by behavior.
+// (0x34 bytes of header before the pixels). Named by behavior. The file's
+// cells lie at any byte offset, so the struct is packed to an alignment of
+// 1 (its fields keep their offsets).
+#pragma pack(push, 1)
 struct IsoTileCellImage
 {
 	int unknown_00 = 0;        // +0x00
@@ -18,12 +21,24 @@ struct IsoTileCellImage
 	char unknown_28 = 0;       // +0x28
 	signed char LandKind = 0;  // +0x29  (?) the ground kind, an index into IsometricTileTypeClass::LandKinds
 	signed char RampKind = 0;  // +0x2A  (?) the ramp kind (CellClass::SlopeIndex)
+	unsigned char FirstColor[3] = {};  // +0x2B  (?) red, green, blue: the first of the cell's two colours (see IsometricTileTypeClass::CellColors)
+	unsigned char SecondColor[3] = {}; // +0x2E  (?) the second
+	char unknown_31[3] = {};   // +0x31
 };
+#pragma pack(pop)
+static_assert(sizeof(IsoTileCellImage) == 0x34, "the cell header of a tile file");
 
-// (?) A tile file as the loader (0x547020, not converted) leaves it in
-// memory: the count of cells across and down, the size of one cell's
-// picture, then one pointer per cell (null where the tile has none; the
-// file's offsets turned into pointers). Named by behavior.
+// (?) A tile file as the loader (IsometricTileTypeClass::LoadTileFile,
+// 0x547020) leaves it in memory: the count of cells across and down, the
+// size of one cell's picture, then one pointer per cell (null where the
+// tile has none; the file's offsets turned into pointers). Named by
+// behavior.
+//
+// The original turns the file's 32-bit offsets into pointers in place.
+// Host pointers do not fit there, so the loader's block is this header,
+// then the pointers, then the whole file once more as it is on disk, and
+// the pointers point into that copy (whatever a cell names relative to
+// itself or to the file's start is still there).
 struct IsoTileFile
 {
 	int CellsAcross = 0;  // +0x00
@@ -44,8 +59,8 @@ struct IsoTileFile
 // from [General] of the theater INI; each name here is that INI key, which
 // is also how the executable's strings name them. Addresses are the
 // executable's globals. The class itself is an ObjectTypeClass (YRpp
-// IsometricTileTypeClass.h); none of its instance fields are declared yet
-// (MERGE), only these statics.
+// IsometricTileTypeClass.h); of its instance fields only those converted
+// code reads are declared (MERGE).
 class IsometricTileTypeClass : public ObjectTypeClass
 {
 public:
@@ -55,20 +70,102 @@ public:
 	// IsoTileTypeIndex).
 	static DynamicVectorClass<IsometricTileTypeClass *> Array; // 0xA8ED28
 
+	// (?) For each cell of the tile file, in the file's order, a block of
+	// 26 pixel values: the cell's two colours in 13 steps of brightness,
+	// from the colours themselves to 1.4 times them (first colour, second
+	// colour, first, second, ...). Null for a cell the tile does not have.
+	// BuildCellColors fills it; the map preview reads it (PreviewClass::
+	// GeneratePreviewImage through CellClass 0x47BDB0 and GetCellColors).
+	// YRpp unk_2A4 (a vector of Color16Struct pointers). Named by behavior.
+	DynamicVectorClass<unsigned short *> CellColors; // +0x2A4
+
 	// Whether the tile may be replaced by another (the tile set's Morphable
 	// key): a building that turns into a tile (ToTile) goes only on such.
 	bool Morphable = false; // +0x2E0
+
+	// (?) The low byte of the tile file's two cell counts, as the loader
+	// last read them (YRpp unk_2E4, unk_2E8). Named by behavior.
+	int CellsAcross = 0; // +0x2E4
+	int CellsDown = 0;   // +0x2E8
+
+	// (?) Whether the tile file is read when it is first asked for (YRpp
+	// unk_2F4, "like always true"; the constructor clears it). Named by
+	// behavior, after BuildingTypeClass's field of the same use.
+	bool DemandLoad = false; // +0x2F4
+
+	// The tile file's name (YRpp's name; its size there is 0xE, the next
+	// field the executable writes is +0x305).
+	char FileName[0x10] = {}; // +0x2F5
 
 	// Whether ore may spread onto this tile (the tile set's AllowTiberium
 	// key). YRpp's name; its layout puts the field at +0x304, the
 	// executable reads +0x306 (CellClass::CanTiberiumGerminate).
 	bool AllowTiberium = false; // +0x306
 
-	// The tile file: slot 39 (+0x9C). IsometricTileTypeClass's own body
-	// (0x544CB0) loads the file on demand through 0x547020 and is not
-	// converted; ObjectTypeClass's answers Image meanwhile (see src/types/
-	// objecttypeclass.h), which is where the loader puts it (+0xA4).
+	// Slot 39 (+0x9C): the tile file, Image (+0xA4). Without one, a type
+	// that loads on demand reads its file first (LoadTileFile). The
+	// original is not const; the base's slot is declared const, hence the
+	// cast in the body.
+	SHPStruct * GetImage() const override;
+
 	IsoTileFile const * GetTileFile() const { return reinterpret_cast<IsoTileFile const *>(GetImage()); }
+
+	// (?) Reads the file FileName names (through CCFileClass: from disk or
+	// from the archives) and makes it the type's image; an image already
+	// there is freed first, whoever owns it. CellsAcross and CellsDown get
+	// the low byte of the file's two counts, the cells' offsets become
+	// pointers and the cells' colours are built (BuildCellColors). Returns
+	// the file's size. Named by behavior.
+	//
+	// Only the cells below CellsAcross * CellsDown (the low bytes) get a
+	// pointer, although every reader goes by the product of the full
+	// counts; an offset of 0 is no cell.
+	//
+	// Deliberate changes, where the original reads or points outside its
+	// block: a file that ends before its header (16 bytes) or its table of
+	// offsets does, or whose counts multiply to less than 0, leaves no
+	// image; a cell whose 0x34 bytes of header do not lie in the file, and
+	// a cell beyond the low bytes' product, is absent (null) instead of a
+	// pointer to wherever its offset leads.
+	int LoadTileFile();
+
+	// (?) Frees the blocks of CellColors, empties it and fills it again
+	// from the image (Image itself, not slot 39): one entry per cell of
+	// the file. Each colour is blended from itself toward itself times 1.4
+	// (channels held to 255) by step / 12 for the steps 0 to 12 and packed
+	// into a pixel with the display's shift counts. Quirk kept: under the
+	// game's chopped arithmetic 12 * (1.0 / 12) stored as a float is one
+	// bit short of 1, so the last step stops one short of the brightened
+	// colour in every channel that changed. Without an image the original
+	// reads the counts through the null pointer; the vector is just left
+	// empty here. Named by behavior.
+	void BuildCellColors();
+
+	// (?) Whether the tile file has a picture for cell `subTile`. With
+	// `load` the file is read first when there is none and the type loads
+	// on demand; quirk kept: without `load` it is read all the same,
+	// because the file is asked for through slot 39. False without a file
+	// and for an index at or past the file's cell count. A negative index
+	// is not checked: the four slots before the table are the header's
+	// own ints in the original's block, so -1 to -4 answer whether the
+	// cell height, the cell width, the count down and the count across
+	// are not 0 (kept); below that the original reads before its block
+	// (false here). Named by behavior.
+	bool HasCell(int subTile, bool load);
+
+	// (?) Whether the type has its tile file, reading it first when there
+	// is none and the type loads on demand. Named by behavior.
+	bool HasTileFile();
+
+	// (?) The two pixel values (first colour, second colour) of cell
+	// `subTile` at brightness step `level`, in CellColors; the file is
+	// read first as in HasTileFile. The original checks nothing and hands
+	// out `block + 4 * level` whatever the block and the level; null here
+	// where that points outside a block: no such entry, a cell the tile
+	// does not have, a level outside 0 to 12 (the callers pass
+	// CellClass::Level, so levels 13 and 14 read behind the block in the
+	// original). Named by behavior.
+	unsigned short const * GetCellColors(int subTile, int level);
 
 	// (?) What the tile file says about cell `subTile` of the tile (the
 	// index is taken modulo the tile's cell count; a file without cells

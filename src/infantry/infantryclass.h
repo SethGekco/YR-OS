@@ -8,9 +8,61 @@ class InfantryTypeClass;
 // the infantry state. Only the type is declared (MERGE: InfantryClass vtable
 // and fields; the vtable at 0x7EB058 has 343 slots, two of its own). A slot
 // whose body is not converted is pure here (docs/PLAN.md, wave 4a).
+// The animation sequences of an infantry (YRpp Sequence).
+enum class Sequence : int
+{
+	Nothing = -1,
+	Ready = 0,
+	Guard = 1,
+	Prone = 2,
+	Walk = 3,
+	FireUp = 4,
+	Down = 5,
+	Crawl = 6,
+	Up = 7,
+	FireProne = 8,
+	Idle1 = 9,
+	Idle2 = 10,
+	Die1 = 11,
+	Die2 = 12,
+	Die3 = 13,
+	Die4 = 14,
+	Die5 = 15,
+	Tread = 16,
+	Swim = 17,
+	WetIdle1 = 18,
+	WetIdle2 = 19,
+	WetDie1 = 20,
+	WetDie2 = 21,
+	WetAttack = 22,
+	Hover = 23,
+	Fly = 24,
+	Tumble = 25,
+	FireFly = 26,
+	Deploy = 27,
+	Deployed = 28,
+	DeployedFire = 29,
+	DeployedIdle = 30,
+	Undeploy = 31,
+	Cheer = 32,
+	Paradrop = 33,
+	AirDeathStart = 34,
+	AirDeathFalling = 35,
+	AirDeathFinish = 36,
+	Panic = 37,
+	Shovel = 38,
+	Carry = 39,
+	SecondaryFire = 40,
+	SecondaryProne = 41,
+};
+
 class InfantryClass : public FootClass
 {
 public:
+	// Whether the sequence playing is one of the deaths: Die1..Die5,
+	// WetDie1, WetDie2 or the three AirDeath ones. Named by behavior.
+	bool IsDying() const;
+
 	// 0x523340: mov eax, 0xF.
 	AbstractType WhatAmI() const override { return AbstractType::Infantry; }
 
@@ -40,4 +92,5 @@ public:
 	bool ReadyToNextMission() const override = 0;
 
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
+	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing
 };

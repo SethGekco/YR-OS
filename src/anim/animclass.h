@@ -1,6 +1,7 @@
 #pragma once
 
 #include "object/objectclass.h"
+#include "runtime/vectorclass.h"
 #include "stage/stageclass.h"
 
 class AnimTypeClass;
@@ -70,6 +71,20 @@ public:
 	// Slot 66 (+0x108): a one-cell footprint: the (0x7FFF, 0x7FFF)
 	// terminator alone.
 	CellStruct * GetFoundationData(bool includeBib) const;
+
+	// Attaches the animation to `owner` (null: to nothing). Leaving an
+	// owner turns the animation's position back into a map position and,
+	// when no other animation follows that owner, tells the owner it burns
+	// no longer (its slot 95) and clears its HasParachute; joining one
+	// makes the position relative to the owner's and sets the owner's
+	// HasParachute. The animation is taken out of and put back into the
+	// drawing layers around each change, as its layer depends on having an
+	// owner.
+	void SetOwnerObject(ObjectClass * owner);
+
+	// Every animation in play (YRpp AnimClass::Array). The constructor
+	// that enters them is not converted.
+	static DynamicVectorClass<AnimClass *> & Array; // 0xA8E9A8
 
 	StageClass Animation;             // +0xAC  Value is the current frame
 	AnimTypeClass * Type = nullptr;   // +0xC8

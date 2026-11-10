@@ -12,16 +12,14 @@ class HouseClass;
 // One house's instance of a superweapon. Names from YRpp's SuperClass.h;
 // only the fields the converted methods touch are declared. Converted from
 // gamemd 0x6CB820 / 0x6CC1E0 / 0x6CC260 / 0x6CC280 / 0x6CC290 / 0x6CC360 /
-// 0x6CDE90 / 0x6CE1A0 / 0x6CB4D0 / 0x6CB7B0 / 0x6CC2B0 / 0x6CBEE0. Reset
-// (0x6CE0B0), StopPreclickAnim (0x6CB830) and ComputeCRC (0x6CE020) are not
-// converted yet; the field they waited for (AnimClass::RemainingIterations,
-// +0x195) is declared now.
+// 0x6CDE90 / 0x6CE1A0 / 0x6CB4D0 / 0x6CB7B0 / 0x6CC2B0 / 0x6CBEE0 /
+// 0x6CE0B0 / 0x6CB830 / 0x6CE020.
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3FE8 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
 // overrides with unconverted code are not declared and answer
 // AbstractClass's bodies meanwhile (MERGE): Load 0x6CDEF0 (slot 5), Save
-// 0x6CDFD0 (slot 6), the destructor 0x6CE220 (slot 8) and ComputeCRC
-// 0x6CE020 (slot 13, 140 bytes). The constructor (0x6CAF90) is not
+// 0x6CDFD0 (slot 6) and the destructor 0x6CE220 (slot 8). The constructor
+// (0x6CAF90) is not
 // converted either: the implicit one runs AbstractClass's and leaves this
 // class's fields alone, so a test value-initializes the object.
 class SuperClass : public AbstractClass
@@ -43,6 +41,28 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 13 (+0x34): the base's words, then IsPresent, IsOneTime,
+	// IsReady, CameoChargeState, ChargeDrainState, CanHold and
+	// AnimationGotInvalid; with an animation also its loops left (the
+	// byte as an int) and its id.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// YRpp Reset: the weapon starts charging from nothing. Its animation
+	// is told to stop after the current loop and forgotten, the weapon is
+	// taken off the animation notification list, it is no longer ready,
+	// the cameo charge state is forgotten (-1) and the recharge timer
+	// restarts with the full recharge time; a timer that was stopped
+	// stays stopped (with the full time on it).
+	void Reset();
+
+	// YRpp StopPreclickAnim: drops the animation like Reset, then, for a
+	// weapon that is present, not ready and not suspended (a suspended
+	// one still counts when its type has PreClick), restarts the recharge
+	// timer with the full time (running, even if it was stopped) and puts
+	// a charge-drain weapon back to state 0. True when the timer was
+	// restarted. `isPlayer` is not read.
+	bool StopPreclickAnim(bool isPlayer);
 
 	// Frames a full recharge takes: the custom time when one is set (not -1),
 	// else the type's.
@@ -117,5 +137,6 @@ public:
 	bool IsReady;                  // +0x6F
 	bool IsSuspended;              // +0x70
 	int ReadyFrame;                // +0x74 frame it became ready
+	int CameoChargeState;          // +0x78 the sidebar's last charge picture, -1 for none
 	int ChargeDrainState;          // +0x7C YRpp ChargeDrainState: 0 none, 1 charging, 2 draining
 };

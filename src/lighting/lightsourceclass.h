@@ -17,6 +17,11 @@
 class LightSourceClass : public AbstractClass
 {
 public:
+	// (?) A cell waiting to be relit; only pointers to it are held so far
+	// (the name is the one in its vector's vtable,
+	// DynamicVectorClass<LightSourceClass::PendingCellClass*>).
+	class PendingCellClass;
+
 	// A light at (x, y, z) reaching `visibility` leptons, of `intensity`
 	// and the tint given; detail level 2, switched off; appended to Array
 	// (when the vector takes it).

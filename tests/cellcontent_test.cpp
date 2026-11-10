@@ -65,6 +65,7 @@ int main()
 	cell.RemoveContent(&soldier, false);
 	Check("infantry: unlinked, no bits", cell.FirstObject == nullptr && soldier.Unmarks == 0);
 	FakeFoot moving;
+	moving.FrozenStill = false; // the constructor (0x4D31E0) leaves a new foot frozen still
 	cell.FirstObject = &moving;
 	cell.RemoveContent(&moving, false);
 	Check("a moving foot: no bits", cell.FirstObject == nullptr && moving.Unmarks == 0);

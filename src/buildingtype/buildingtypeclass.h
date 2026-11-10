@@ -110,6 +110,7 @@ public:
 	int OccupyHeight = 0;                // +0xEF8  in levels: how far up the screen it hides what stands behind it
 	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
 	BuildingAnimData BuildingAnim[21] = {}; // +0xF4C  one per BuildingAnimSlot
+	SHPStruct * Rubble = nullptr;        // +0x14F4  the shape of what a destroyed building leaves
 	int AntiAirValue = 0;                // +0x1524
 	int AntiArmorValue = 0;              // +0x1528
 	int AntiInfantryValue = 0;           // +0x152C
@@ -150,11 +151,31 @@ public:
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
 	bool InvisibleInGame = false;        // +0x1701
+	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
 	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
+	bool LeaveRubble = false;            // +0x1768
+	char TheaterSpecificID[0x13] = {};   // +0x176A the shape file's name for the scenario's theater
 
 	// Frees the build-up shape when FreeBuildup allows it.
 	void ClearBuildUp();
+
+	// Slot 39 (+0x9C): the shape, read on demand. With no Image yet and
+	// DemandLoad set, the file TheaterSpecificID names is read whole
+	// (CCFileClass, FileClass::ReadWholeFile); when that gives nothing the
+	// generic name is tried (ImageName_SetGenericLetter). A shape read
+	// this way is the type's own (ImageAllocated). An empty
+	// TheaterSpecificID reads nothing. The original is not const; the
+	// base's slot is declared const, hence the cast in the body.
+	SHPStruct * GetImage() const override;
+
+	// (?) The shape and frame of the rubble the building leaves: with
+	// LeaveRubble and an `image` to fill, the Rubble shape at frame 0;
+	// without a Rubble shape the type's own shape (GetImage, written to
+	// `image` even when the answer is no) at frame 3, provided half its
+	// frames are more than 3. False otherwise, and then `frame` is not
+	// written. Named by behavior.
+	bool GetRubbleImage(SHPStruct ** image, int * frame);
 
 	// Footprint size in cells. YRpp declares both as short; the executable
 	// returns a word.

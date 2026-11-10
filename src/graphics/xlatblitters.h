@@ -3,6 +3,7 @@
 #include "drawing/drawing.h"
 #include "graphics/abuffer.h"
 #include "graphics/blitters.h"
+#include "graphics/zbuffer.h"
 #include "lighting/alphalightingremapclass.h"
 
 // The pixel-run blitters that draw through a palette table (YRpp
@@ -15,11 +16,12 @@
 // makes the blitters and only store their arguments.
 //
 // Declared here: the table blitters without depth test, with and without
-// the alpha buffer. The ones that read or write the depth buffer (the
-// ...ZRead, ...ZReadWarp and ...ZReadWrite classes, 0x492A10 to 0x493C90
-// and 0x494B60 to 0x496070) are not converted yet; ZBuffer::Instance
-// (0x887644) and ZBuffer::AdjustPointer, which they read, are declared in
-// graphics/zbuffer.h.
+// the alpha buffer, and behind them the ones that read or write the depth
+// buffer without the alpha buffer (the ...ZRead, ...ZReadWarp and
+// ...ZReadWrite classes, 0x492A10 to 0x493C90). The ones that do both
+// (the ...AlphaZRead... classes, 0x494B60 to 0x496070) are not converted
+// yet. ZBuffer::Instance (0x887644) and ZBuffer::AdjustPointer, which the
+// depth blitters read, are declared in graphics/zbuffer.h.
 
 // The row of the alpha table for the brightness word of a call (`alvl`):
 // nothing below zero, times 261, divided by 2048, 254 at most. Inline at
@@ -1318,6 +1320,1030 @@ public:
 	}
 
 	// gamemd 0x494B30 BlitTranslucent50ZeroAlpha<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// ---------------------------------------------------------------------------
+// The table blitters that test the depth buffer (0x492A10 to 0x493C90). Each
+// pixel of a run has a depth word in the ring of ZBuffer::Instance, starting
+// at `zbuf`; a pixel is drawn when the run's depth `zval` is below that word.
+// Only the unsigned short classes exist in the executable.
+
+// The depth test of one pixel: the run's depth against the depth word, zero
+// extended, as a signed compare (a negative depth is in front of every
+// word, a depth above 0xFFFF behind every word).
+inline bool Blitter_In_Front(int zval, unsigned short const * zbuf)
+{
+	return zval < static_cast<int>(static_cast<unsigned>(*zbuf));
+}
+
+// The depth word of the next pixel: one word on, wrapped around the ring's
+// end. (The executable keeps ZBuffer::Instance in a register and reads it
+// again after every pixel it draws; nothing a blitter does changes it.)
+inline unsigned short * Blitter_Next_Depth(unsigned short * zbuf)
+{
+	return ZBuffer::Instance->AdjustPointer(zbuf + 1);
+}
+
+// Copies every pixel in front of the depth buffer through the palette table.
+// Vtable: unsigned short at 0x7E5990.
+template <typename T>
+class BlitPlainXlatZRead final : public Blitter
+{
+public:
+	explicit BlitPlainXlatZRead(T * data) : PaletteData(data) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x499FE0 BlitPlainXlatZRead<unsigned short>::~BlitPlainXlatZRead() (deleting)
+	~BlitPlainXlatZRead() override {}
+
+	// Runs for len > 0.
+	// gamemd 0x492A10 BlitPlainXlatZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf)) {
+				out[i] = PaletteData[src[i]];
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x492AA0 BlitPlainXlatZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492A70 BlitPlainXlatZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492AD0 BlitPlainXlatZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData; // +0x04
+};
+
+// Transparent copy through the palette table of the pixels in front of the
+// depth buffer. Vtable: unsigned short at 0x7E5978.
+template <typename T>
+class BlitTransXlatZRead final : public Blitter
+{
+public:
+	explicit BlitTransXlatZRead(T * data) : PaletteData(data) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A000 BlitTransXlatZRead<unsigned short>::~BlitTransXlatZRead() (deleting)
+	~BlitTransXlatZRead() override {}
+
+	// Runs for len > 0.
+	// gamemd 0x492B00 BlitTransXlatZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				out[i] = PaletteData[src[i]];
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x492BA0 BlitTransXlatZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492B70 BlitTransXlatZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492BD0 BlitTransXlatZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData; // +0x04
+};
+
+// Transparent copy through a byte table reached through a pointer and then
+// the palette table, of the pixels in front of the depth buffer. Vtable:
+// unsigned short at 0x7E5960.
+template <typename T>
+class BlitTransZRemapXlatZRead final : public Blitter
+{
+public:
+	BlitTransZRemapXlatZRead(unsigned char ** remap, T * data) : Remap(remap), PaletteData(data) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A020 BlitTransZRemapXlatZRead<unsigned short>::~BlitTransZRemapXlatZRead() (deleting)
+	~BlitTransZRemapXlatZRead() override {}
+
+	// Runs for len > 0. The table pointer is fetched once, before the length is
+	// looked at.
+	// gamemd 0x492C00 BlitTransZRemapXlatZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		unsigned char const * const remap = *Remap;
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				out[i] = PaletteData[remap[src[i]]];
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x492CC0 BlitTransZRemapXlatZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492C90 BlitTransZRemapXlatZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492CF0 BlitTransZRemapXlatZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	unsigned char ** Remap; // +0x04  the byte table is looked up at each call
+	T * PaletteData;        // +0x08
+};
+
+// Halves the pixel underneath (shifted right one bit and masked) wherever the
+// source byte is not zero and the pixel is in front of the depth buffer.
+// Vtable: unsigned short at 0x7E5948.
+template <typename T>
+class BlitTransDarkenZRead final : public Blitter
+{
+public:
+	explicit BlitTransDarkenZRead(unsigned short mask) : Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A040 BlitTransDarkenZRead<unsigned short>::~BlitTransDarkenZRead() (deleting)
+	~BlitTransDarkenZRead() override {}
+
+	// Runs for len > 0.
+	// gamemd 0x492D20 BlitTransDarkenZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				out[i] = static_cast<T>((out[i] >> 1) & Mask);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x492DB0 BlitTransDarkenZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492D80 BlitTransDarkenZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492DE0 BlitTransDarkenZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	unsigned short Mask; // +0x04
+};
+
+// A quarter of the palette colour plus three quarters of the pixel
+// underneath, wherever the source byte is not zero and the pixel is in front
+// of the depth buffer. Vtable: unsigned short at 0x7E5930.
+template <typename T>
+class BlitTransLucent75ZRead final : public Blitter
+{
+public:
+	BlitTransLucent75ZRead(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A060 BlitTransLucent75ZRead<unsigned short>::~BlitTransLucent75ZRead() (deleting)
+	~BlitTransLucent75ZRead() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x492E10 BlitTransLucent75ZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 2) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i] >> 2) & Mask;
+				out[i] = static_cast<T>(color + under * 3);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x492ED0 BlitTransLucent75ZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492EA0 BlitTransLucent75ZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492F00 BlitTransLucent75ZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Half the palette colour plus half the pixel underneath, wherever the source
+// byte is not zero and the pixel is in front of the depth buffer. Vtable:
+// unsigned short at 0x7E5918.
+template <typename T>
+class BlitTransLucent50ZRead final : public Blitter
+{
+public:
+	BlitTransLucent50ZRead(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A080 BlitTransLucent50ZRead<unsigned short>::~BlitTransLucent50ZRead() (deleting)
+	~BlitTransLucent50ZRead() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x492F30 BlitTransLucent50ZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 1) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i] >> 1) & Mask;
+				out[i] = static_cast<T>(color + under);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x492FF0 BlitTransLucent50ZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x492FC0 BlitTransLucent50ZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493020 BlitTransLucent50ZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Three quarters of the palette colour plus a quarter of the pixel
+// underneath, wherever the source byte is not zero and the pixel is in front
+// of the depth buffer. Vtable: unsigned short at 0x7E5900.
+template <typename T>
+class BlitTransLucent25ZRead final : public Blitter
+{
+public:
+	BlitTransLucent25ZRead(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A0A0 BlitTransLucent25ZRead<unsigned short>::~BlitTransLucent25ZRead() (deleting)
+	~BlitTransLucent25ZRead() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x493050 BlitTransLucent25ZRead<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 2) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i] >> 2) & Mask;
+				out[i] = static_cast<T>(color * 3 + under);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x493110 BlitTransLucent25ZRead<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4930E0 BlitTransLucent25ZRead<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493140 BlitTransLucent25ZRead<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// A quarter of the palette colour plus three quarters of the pixel
+// underneath, wherever the source byte is not zero and the pixel is in front
+// of the depth buffer; the pixel underneath is read `warp` pixels away from
+// the one written (slot 1's last word), which the three forwarders hand over
+// as zero. Vtable: unsigned short at 0x7E58E8.
+template <typename T>
+class BlitTransLucent75ZReadWarp final : public Blitter
+{
+public:
+	BlitTransLucent75ZReadWarp(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A0C0 BlitTransLucent75ZReadWarp<unsigned short>::~BlitTransLucent75ZReadWarp() (deleting)
+	~BlitTransLucent75ZReadWarp() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x493170 BlitTransLucent75ZReadWarp<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 2) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i + warp] >> 2) & Mask;
+				out[i] = static_cast<T>(color + under * 3);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x493240 BlitTransLucent75ZReadWarp<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493210 BlitTransLucent75ZReadWarp<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493270 BlitTransLucent75ZReadWarp<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Half the palette colour plus half the pixel underneath, wherever the source
+// byte is not zero and the pixel is in front of the depth buffer; the pixel
+// underneath is read `warp` pixels away from the one written (slot 1's last
+// word), which the three forwarders hand over as zero. Vtable: unsigned short
+// at 0x7E58D0.
+template <typename T>
+class BlitTransLucent50ZReadWarp final : public Blitter
+{
+public:
+	BlitTransLucent50ZReadWarp(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A0E0 BlitTransLucent50ZReadWarp<unsigned short>::~BlitTransLucent50ZReadWarp() (deleting)
+	~BlitTransLucent50ZReadWarp() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x4932A0 BlitTransLucent50ZReadWarp<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 1) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i + warp] >> 1) & Mask;
+				out[i] = static_cast<T>(color + under);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x493370 BlitTransLucent50ZReadWarp<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493340 BlitTransLucent50ZReadWarp<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4933A0 BlitTransLucent50ZReadWarp<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Three quarters of the palette colour plus a quarter of the pixel
+// underneath, wherever the source byte is not zero and the pixel is in front
+// of the depth buffer; the pixel underneath is read `warp` pixels away from
+// the one written (slot 1's last word), which the three forwarders hand over
+// as zero. Vtable: unsigned short at 0x7E58B8.
+template <typename T>
+class BlitTransLucent25ZReadWarp final : public Blitter
+{
+public:
+	BlitTransLucent25ZReadWarp(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A100 BlitTransLucent25ZReadWarp<unsigned short>::~BlitTransLucent25ZReadWarp() (deleting)
+	~BlitTransLucent25ZReadWarp() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x4933D0 BlitTransLucent25ZReadWarp<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 2) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i + warp] >> 2) & Mask;
+				out[i] = static_cast<T>(color * 3 + under);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x4934A0 BlitTransLucent25ZReadWarp<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493470 BlitTransLucent25ZReadWarp<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4934D0 BlitTransLucent25ZReadWarp<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Copies every pixel in front of the depth buffer through the palette table;
+// a pixel drawn stores the depth's low BYTE in the depth buffer (movzx di,
+// cl: the other ...ZReadWrite classes store its low word; quirk kept).
+// Vtable: unsigned short at 0x7E58A0.
+template <typename T>
+class BlitPlainXlatZReadWrite final : public Blitter
+{
+public:
+	explicit BlitPlainXlatZReadWrite(T * data) : PaletteData(data) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A120 BlitPlainXlatZReadWrite<unsigned short>::~BlitPlainXlatZReadWrite() (deleting)
+	~BlitPlainXlatZReadWrite() override {}
+
+	// Runs for len > 0.
+	// gamemd 0x493500 BlitPlainXlatZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf)) {
+				out[i] = PaletteData[src[i]];
+				*zbuf = static_cast<unsigned short>(zval & 0xFF); // the low byte only
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x4935A0 BlitPlainXlatZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493570 BlitPlainXlatZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4935D0 BlitPlainXlatZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData; // +0x04
+};
+
+// Transparent copy through the palette table of the pixels in front of the
+// depth buffer; a pixel drawn stores the depth's low word in the depth
+// buffer. Vtable: unsigned short at 0x7E5888.
+template <typename T>
+class BlitTransXlatZReadWrite final : public Blitter
+{
+public:
+	explicit BlitTransXlatZReadWrite(T * data) : PaletteData(data) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A140 BlitTransXlatZReadWrite<unsigned short>::~BlitTransXlatZReadWrite() (deleting)
+	~BlitTransXlatZReadWrite() override {}
+
+	// Runs for len > 0.
+	// gamemd 0x493600 BlitTransXlatZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				out[i] = PaletteData[src[i]];
+				*zbuf = static_cast<unsigned short>(zval);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x4936B0 BlitTransXlatZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493680 BlitTransXlatZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4936E0 BlitTransXlatZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData; // +0x04
+};
+
+// Transparent copy through a byte table reached through a pointer and then
+// the palette table, of the pixels in front of the depth buffer; a pixel
+// drawn stores the depth's low word in the depth buffer. Vtable: unsigned
+// short at 0x7E5870.
+template <typename T>
+class BlitTransZRemapXlatZReadWrite final : public Blitter
+{
+public:
+	BlitTransZRemapXlatZReadWrite(unsigned char ** remap, T * data) : Remap(remap), PaletteData(data) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A160 BlitTransZRemapXlatZReadWrite<unsigned short>::~BlitTransZRemapXlatZReadWrite() (deleting)
+	~BlitTransZRemapXlatZReadWrite() override {}
+
+	// Runs for len > 0. The table pointer is fetched once, before the length is
+	// looked at.
+	// gamemd 0x493710 BlitTransZRemapXlatZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		unsigned char const * const remap = *Remap;
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				out[i] = PaletteData[remap[src[i]]];
+				*zbuf = static_cast<unsigned short>(zval);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x4937D0 BlitTransZRemapXlatZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4937A0 BlitTransZRemapXlatZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493800 BlitTransZRemapXlatZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	unsigned char ** Remap; // +0x04  the byte table is looked up at each call
+	T * PaletteData;        // +0x08
+};
+
+// Halves the pixel underneath (shifted right one bit and masked) wherever the
+// source byte is not zero and the pixel is in front of the depth buffer; a
+// pixel drawn stores the depth's low word in the depth buffer. Vtable:
+// unsigned short at 0x7E5858.
+template <typename T>
+class BlitTransDarkenZReadWrite final : public Blitter
+{
+public:
+	explicit BlitTransDarkenZReadWrite(unsigned short mask) : Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A180 BlitTransDarkenZReadWrite<unsigned short>::~BlitTransDarkenZReadWrite() (deleting)
+	~BlitTransDarkenZReadWrite() override {}
+
+	// Runs for len > 0.
+	// gamemd 0x493830 BlitTransDarkenZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				out[i] = static_cast<T>((out[i] >> 1) & Mask);
+				*zbuf = static_cast<unsigned short>(zval);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x4938D0 BlitTransDarkenZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4938A0 BlitTransDarkenZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493900 BlitTransDarkenZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	unsigned short Mask; // +0x04
+};
+
+// A quarter of the palette colour plus three quarters of the pixel
+// underneath, wherever the source byte is not zero and the pixel is in front
+// of the depth buffer; a pixel drawn stores the depth's low word in the depth
+// buffer. Vtable: unsigned short at 0x7E5840.
+template <typename T>
+class BlitTransLucent75ZReadWrite final : public Blitter
+{
+public:
+	BlitTransLucent75ZReadWrite(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A1A0 BlitTransLucent75ZReadWrite<unsigned short>::~BlitTransLucent75ZReadWrite() (deleting)
+	~BlitTransLucent75ZReadWrite() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x493930 BlitTransLucent75ZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 2) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i] >> 2) & Mask;
+				out[i] = static_cast<T>(color + under * 3);
+				*zbuf = static_cast<unsigned short>(zval);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x493A00 BlitTransLucent75ZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x4939D0 BlitTransLucent75ZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493A30 BlitTransLucent75ZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Half the palette colour plus half the pixel underneath, wherever the source
+// byte is not zero and the pixel is in front of the depth buffer; a pixel
+// drawn stores the depth's low word in the depth buffer. Vtable: unsigned
+// short at 0x7E5828.
+template <typename T>
+class BlitTransLucent50ZReadWrite final : public Blitter
+{
+public:
+	BlitTransLucent50ZReadWrite(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A1C0 BlitTransLucent50ZReadWrite<unsigned short>::~BlitTransLucent50ZReadWrite() (deleting)
+	~BlitTransLucent50ZReadWrite() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x493A60 BlitTransLucent50ZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 1) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i] >> 1) & Mask;
+				out[i] = static_cast<T>(color + under);
+				*zbuf = static_cast<unsigned short>(zval);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x493B30 BlitTransLucent50ZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493B00 BlitTransLucent50ZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493B60 BlitTransLucent50ZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
+	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, unsigned short tint) override
+	{
+		(void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	T * PaletteData;     // +0x04
+	unsigned short Mask; // +0x08
+};
+
+// Three quarters of the palette colour plus a quarter of the pixel
+// underneath, wherever the source byte is not zero and the pixel is in front
+// of the depth buffer; a pixel drawn stores the depth's low word in the depth
+// buffer. Vtable: unsigned short at 0x7E5810.
+template <typename T>
+class BlitTransLucent25ZReadWrite final : public Blitter
+{
+public:
+	BlitTransLucent25ZReadWrite(T * data, unsigned short mask) : PaletteData(data), Mask(mask) {}
+
+	// The deleting destructor: restores the base vtable, frees on flag 1.
+	// gamemd 0x49A1E0 BlitTransLucent25ZReadWrite<unsigned short>::~BlitTransLucent25ZReadWrite() (deleting)
+	~BlitTransLucent25ZReadWrite() override {}
+
+	// Runs for len > 0. The sum is cut to the pixel's 16 bits.
+	// gamemd 0x493B90 BlitTransLucent25ZReadWrite<unsigned short>::Blit_Copy(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int)
+	void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp) override
+	{
+		(void)abuf; (void)alvl; (void)warp;
+		T * out = static_cast<T *>(dst);
+		for (int i = 0; i < len; ++i) {
+			if (Blitter_In_Front(zval, zbuf) && src[i] != 0) {
+				unsigned const color = static_cast<unsigned>(PaletteData[src[i]] >> 2) & Mask;
+				unsigned const under = static_cast<unsigned>(out[i] >> 2) & Mask;
+				out[i] = static_cast<T>(color * 3 + under);
+				*zbuf = static_cast<unsigned short>(zval);
+			}
+			zbuf = Blitter_Next_Depth(zbuf);
+		}
+	}
+
+	// The three others call slot 1 with the first seven words and a zero
+	// warp; the caller's warp and tint are dropped.
+	// gamemd 0x493C60 BlitTransLucent25ZReadWrite<unsigned short>::Blit_Copy_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, int, unsigned short)
+	void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned short tint) override
+	{
+		(void)warp; (void)tint;
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493C30 BlitTransLucent25ZReadWrite<unsigned short>::Blit_Move(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int)
+	void Blit_Move(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
+		unsigned short * abuf, int alvl) override
+	{
+		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
+	}
+
+	// gamemd 0x493C90 BlitTransLucent25ZReadWrite<unsigned short>::Blit_Move_Tinted(void *, unsigned char *, int, int, unsigned short *, unsigned short *, int, unsigned short)
 	void Blit_Move_Tinted(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,
 		unsigned short * abuf, int alvl, unsigned short tint) override
 	{

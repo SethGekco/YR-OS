@@ -1047,3 +1047,134 @@ void MapClass::PointerGotInvalid(AbstractClass * object, bool /*removed*/)
 		}
 	}
 }
+
+#include "beacon/beaconmanagerclass.h"
+#include "game/typeselecting.h"
+#include "radar/radarclass.h"
+
+// gamemd 0x48DC90 MapClass::UnselectAll()
+void MapClass::UnselectAll()
+{
+	// Quirk kept: the first entry is asked again and again until the list
+	// is empty. Deselect (slot 84, +0x150) takes a selected object off the
+	// list; an entry whose IsSelected is already clear would stay first
+	// and be asked forever.
+	DynamicVectorClass<ObjectClass *> & selected = ObjectClass::CurrentObjects; // 0xA8ECB8
+	while (selected.Count != 0) {
+		selected.Items[0]->Deselect();
+	}
+	Game::SetLastSelectionCommand(0);
+	BeaconManagerClass::Instance.DeselectAll(); // a tail jump in the original
+}
+
+// gamemd 0x5865F0 MapClass::RevealCheck(CellClass *, HouseClass *, bool)
+void MapClass::RevealCheck(CellClass * cell, HouseClass * house, bool refreshRadar)
+{
+	CellStruct where = cell->MapCoords; // +0x24
+	for (int level = 1; level < 15; level += 2) {
+		// GetCellAt inlined on the map object (0x87F924): a cell off the
+		// 512 x 512 layout or not there is InvalidCell (0xABDC50), which is
+		// given these coordinates.
+		CellClass * const found = Instance.GetCellAt(where);
+		if (level - 2 <= found->Level && found->Level <= level) { // +0x11B, a signed byte
+			if (refreshRadar) {
+				RadarClass::Instance.RefreshCell(&found->MapCoords); // the map object as its radar layer
+			}
+			Point2D const corner{0, 0};
+			ObjectClass * const techno = found->FindTechnoNearestTo(corner, false, nullptr);
+			if (techno != nullptr) {
+				techno->DiscoveredBy(house); // slot 102 (+0x198), answer unused
+			}
+		}
+		// 16-bit increments, as the original's.
+		where.X = static_cast<short>(where.X + 1);
+		where.Y = static_cast<short>(where.Y + 1);
+	}
+}
+
+namespace {
+
+// 0x89E870: the height of one level as the start-up code works it out from
+// the view angle (see initialvalues.h); the water test of
+// SelectDamageAnimation reads this one, not Unsorted::LevelHeight.
+int & ComputedLevelHeight = InitialValues::g_89e870;
+
+} // namespace
+
+// gamemd 0x48A4F0 MapClass::SelectDamageAnimation(int, WarheadTypeClass *, LandType, CoordStruct const &)
+AnimTypeClass * MapClass::SelectDamageAnimation(int damage, WarheadTypeClass * warhead, LandType land, CoordStruct const & coords)
+{
+	if (damage == 0 || warhead == nullptr) {
+		return nullptr;
+	}
+	RulesClass * const rules = RulesClass::Instance; // 0x8871E0
+
+	// The tests run in this order and stop at the first that fails, so the
+	// cell lookups (which give InvalidCell the coordinates of a position
+	// off the map) happen only for a Conventional warhead on water. The
+	// original hands the coordinate itself to both callees, which read its
+	// first two fields.
+	if (land == LandType::Water && warhead->Conventional
+		&& (Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Flags & 0x100u) == 0 // +0x140, CellFlags BridgeHead
+		&& coords.Z < Instance.GetZPos(coords) + ComputedLevelHeight * 2) {
+		int const count = rules->SplashList.Count; // +0xBD0
+		if (count == 0) {
+			return nullptr;
+		}
+		int step = count * 35 - 1;
+		if (damage < step) {
+			step = damage;
+		}
+		// Signed division, toward zero: damage of -34 to -1 gives the
+		// first splash. Deliberate change: damage of -35 or less indexes
+		// before the list in the original (memory-unsafe); it gives null
+		// here.
+		int const index = step / 35;
+		if (index < 0) {
+			return nullptr;
+		}
+		return rules->SplashList.Items[index]; // +0xBC4
+	}
+
+	if (warhead == rules->LightningWarhead) { // +0x17B4
+		return rules->WeatherConBoltExplosion; // +0x2F4
+	}
+
+	int const count = warhead->AnimList.Count; // +0x114
+	if (count == 0) {
+		return nullptr;
+	}
+	if (warhead->EMEffect) { // +0x154
+		int const pick = ScenarioClass::Instance->Random.RandomRanged(0, count - 1); // +0x218
+		return warhead->AnimList.Items[pick]; // +0x108
+	}
+	int step = count * 25 - 1;
+	if (step > damage) {
+		step = damage;
+	}
+	// As above: -24 to -1 gives the first entry; -25 or less reads before
+	// the list in the original and gives null here (deliberate change).
+	int const index = step / 25;
+	if (index < 0) {
+		return nullptr;
+	}
+	return warhead->AnimList.Items[index];
+}
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to MapClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+class CellClass;
+// gamemd 0x589CE0 VectorClass<CellClass *>::SetCapacity(int, CellClass * *)
+template bool VectorClass<CellClass *>::SetCapacity(int, CellClass * *);
+// gamemd 0x589D90 VectorClass<CellClass *>::Clear()
+template void VectorClass<CellClass *>::Clear();
+// gamemd 0x5AD010 DynamicVectorClass<CellClass *>::SetCapacity(int, CellClass * *)
+template bool DynamicVectorClass<CellClass *>::SetCapacity(int, CellClass * *);
+// gamemd 0x5AC5A0 DynamicVectorClass<CellClass *>::Clear()
+template void DynamicVectorClass<CellClass *>::Clear();
+// gamemd 0x5AD0C0 DynamicVectorClass<CellClass *>::FindItemIndex(CellClass * const &) const
+template int DynamicVectorClass<CellClass *>::FindItemIndex(CellClass * const &) const;

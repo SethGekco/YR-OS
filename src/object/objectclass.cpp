@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "game/typeselecting.h"
 #include "anim/animclass.h"
 #include "bomb/bombclass.h"
 #include "display/displayclass.h"
@@ -1042,3 +1043,78 @@ void ObjectClass::Deselect()
 		DisplayClass::Instance.SetObjectToFollow(nullptr);
 	}
 }
+
+// gamemd 0x5F4520 ObjectClass::Select()
+bool ObjectClass::Select()
+{
+	if (!Unsorted::ArmageddonMode && (InLimbo || IsSelected || !CanBeSelected())) { // slot 78 (+0x138)
+		return false;
+	}
+	TechnoClass * const techno = AbstractClass::AsTechno(this);
+	// IsControllable (slot 40, +0xA0) is asked of a non-techno too.
+	if (!Unsorted::ArmageddonMode && IsControllable() && techno != nullptr && techno->Spawned) { // +0x3D4
+		return false;
+	}
+	if (techno != nullptr && techno->IsBeingWarpedOut()) { // slot 117 (+0x1D4)
+		return false;
+	}
+	if (DisplayClass::Instance.CurrentBuildingType != nullptr) { // 0x880990
+		return false;
+	}
+	DynamicVectorClass<ObjectClass *> & selected = CurrentObjects;
+	if (selected.Count > 0) {
+		// Order as the original: this object's house (slot 15, +0x3C), then
+		// the first selected object's; that one is asked first, and again
+		// when both answers agree. Neither house is checked for null.
+		HouseClass const * const mine = GetOwningHouse();
+		HouseClass const * const first = selected.Items[0]->GetOwningHouse();
+		bool const firstIsPlayers = first->IsControlledByCurrentPlayer();
+		if (firstIsPlayers != mine->IsControlledByCurrentPlayer() || !first->IsControlledByCurrentPlayer()) {
+			MapClass::UnselectAll();
+		}
+	}
+	// Both branches are DynamicVectorClass::AddItem inlined with its answer
+	// unused. Quirk kept: a full list that cannot grow still flags the
+	// object selected and answers true without listing it (Deselect then
+	// finds nothing to remove). The original's null test of `this` ahead
+	// of the flag is dropped: a null object faults on every path.
+	if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+		&& static_cast<TechnoTypeClass const *>(GetType())->HasPrimary) { // slot 34 (+0x88), not checked for null; +0xC9C
+		// To the FRONT of the list: the entries move up one (memmove
+		// 0x7CA090 of Count * 4 bytes, skipped for an empty list).
+		bool room = selected.Count < selected.Capacity;
+		if (!room && (selected.IsAllocated || selected.Capacity == 0) && selected.CapacityIncrement > 0) {
+			room = selected.SetCapacity(selected.Capacity + selected.CapacityIncrement, nullptr); // through the vtable
+		}
+		if (room) {
+			for (int i = selected.Count; i > 0; --i) {
+				selected.Items[i] = selected.Items[i - 1];
+			}
+			selected.Items[0] = this;
+			++selected.Count;
+		}
+	} else {
+		selected.AddItem(this);
+	}
+	Game::SetLastSelectionCommand(0);
+	IsSelected = true;
+	return true;
+}
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to ObjectClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+class ObjectTypeClass;
+// gamemd 0x5F9BC0 VectorClass<ObjectTypeClass *>::SetCapacity(int, ObjectTypeClass * *)
+template bool VectorClass<ObjectTypeClass *>::SetCapacity(int, ObjectTypeClass * *);
+// gamemd 0x5F9C70 VectorClass<ObjectTypeClass *>::Clear()
+template void VectorClass<ObjectTypeClass *>::Clear();
+// gamemd 0x5F9D00 DynamicVectorClass<ObjectTypeClass *>::SetCapacity(int, ObjectTypeClass * *)
+template bool DynamicVectorClass<ObjectTypeClass *>::SetCapacity(int, ObjectTypeClass * *);
+// gamemd 0x5F9B00 DynamicVectorClass<ObjectTypeClass *>::Clear()
+template void DynamicVectorClass<ObjectTypeClass *>::Clear();
+// gamemd 0x5F9DB0 DynamicVectorClass<ObjectTypeClass *>::FindItemIndex(ObjectTypeClass * const &) const
+template int DynamicVectorClass<ObjectTypeClass *>::FindItemIndex(ObjectTypeClass * const &) const;

@@ -6,9 +6,109 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
 #include "locomotion/locomotionclass.h"
+#include "map/waypointpathclass.h"
 
 CellStruct Jumpjet_NoCell = {0, 0};
+
+DynamicVectorClass<FootClass *> FootClass::Array;
+DynamicVectorClass<AbstractClass *> FootClass::NotifyInvalidTeam;
+
+// gamemd 0x4D31E0 FootClass::FootClass(HouseClass*)
+FootClass::FootClass(HouseClass * owner)
+	: TechnoClass(owner)
+{
+	// The field stores in the order of the original. The words at +0x52C,
+	// +0x574 and +0x5D0 and all of PathDirections but its first entry are
+	// not written (they keep what the allocation held; zero here).
+	int const frame = Unsorted::CurrentFrame;
+	PlanningPathIdx = -1;
+	WaypointNearbyAccessibleCellDelta = CellStruct{0, 0};
+	WaypointCell = CellStruct{0, 0};
+	unknown_530 = 0;
+	unknown_534 = 0;
+	WalkedFramesSoFar = 0;
+	IsMoveSoundPlaying = false;
+	MoveSoundDelay = 0;
+	CurrentMapCoords = CellStruct{0, 0};
+	LastMapCoords = CellStruct{0, 0};
+	LastFlightMapCoords = CellStruct{0, 0};
+	CurrentJumpjetMapCoords = CellStruct{0, 0};
+	CurrentTunnelCoords = CoordStruct{0, 0, 0};
+	SpeedPercentage = 0.0;
+	SpeedMultiplier = 1.0;
+	// The two vectors are built in place: VectorClass<AbstractClass *>'s
+	// constructor (0x4E0E80) with no capacity, then DynamicVectorClass's
+	// vtable (0x7E91EC), no count and a growth step of 10. The member
+	// constructors have done that here.
+	unknown_5A0 = nullptr;
+	Destination = nullptr;
+	LastDestination = nullptr;
+	MegaMission = Mission::None;
+	MegaDestination = nullptr;
+	MegaTarget = nullptr;
+	AttackMoveTargetHeld = false;
+	Team = nullptr;
+	NextTeamMember = nullptr;
+	unknown_5DC = 0;
+	PathDelayTimer.StartTime = frame;
+	PathDelayTimer.TimeLeft = 0;
+	PathWaitTimes = 10;
+	unknown_timer_650.StartTime = frame;
+	unknown_timer_650.TimeLeft = 0;
+	SightTimer.TimeLeft = 0;
+	SightTimer.StartTime = frame;
+	BlockagePathTimer.StartTime = frame;
+	BlockagePathTimer.TimeLeft = 0;
+	Locomotor = nullptr;
+	// Copied from the CoordStruct at 0x8B3DA8, which its initializer
+	// (0x4D3100) zeroes and nothing converted writes.
+	unknown_point3d_678 = CoordStruct{InitialValues::g_8b3da8, InitialValues::g_8b3dac, InitialValues::g_8b3db0};
+	TubeIndex = -1;
+	TubeFaceIndex = 0;
+	WaypointIndex = 0;
+	ShouldScatterInNextIdle = false;
+	IsScanLimited = false;
+	IsInitiated = false;
+	ShouldScanForTarget = false;
+	unknown_bool_68B = false;
+	IsDeploying = false;
+	IsFiring = false;
+	unknown_bool_68E = false;
+	ShouldEnterAbsorber = false;
+	ShouldEnterOccupiable = false;
+	ShouldGarrisonStructure = false;
+	ParasiteEatingMe = nullptr;
+	LastBeParasitedStartFrame = 0;
+	ParasiteImUsing = nullptr;
+	ParalysisTimer.StartTime = frame;
+	ParalysisTimer.TimeLeft = 0;
+	unknown_bool_6AC = false;
+	IsAttackedByLocomotor = false;
+	IsLetGoByLocomotor = false;
+	unknown_bool_6AF = false;
+	unknown_bool_6B0 = false;
+	NavQueueLoops = false;
+	unknown_bool_6B2 = false;
+	unknown_bool_6B3 = false;
+	unknown_bool_6B4 = false;
+	IsCrushingSomething = false;
+	FrozenStill = true;
+	IsWaitingBlockagePath = false;
+	unknown_bool_6B8 = false;
+	// After the vtables are stored: no path direction yet, and the move
+	// sound's handle is constructed (AudioController's constructor,
+	// 0x405BE0; the member constructor has run here).
+	PathDirections[0] = -1;
+	// DynamicVectorClass::AddItem, inlined twice in the original; a vector
+	// that cannot grow drops the object without a word.
+	Array.AddItem(this);
+	AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Foot);
+	// The list at 0xB0F5D8; see the header for why it is a list of its own.
+	NotifyInvalidTeam.AddItem(this);
+}
 
 // gamemd 0x4DF0D0 FootClass::AbortMotion()
 void FootClass::AbortMotion()
@@ -392,4 +492,97 @@ bool FootClass::Mission_Revert()
 		return true;
 	}
 	return false;
+}
+
+// gamemd 0x4DC810 FootClass::AssignPlanningPath(int, signed char)
+void FootClass::AssignPlanningPath(int pathIndex, signed char waypointIndex)
+{
+	if (pathIndex == -1) {
+		PlanningPathIdx = -1;
+		WaypointIndex = 0;
+		WaypointCell = CellStruct{0, 0};
+	} else {
+		PlanningPathIdx = pathIndex;
+		WaypointIndex = waypointIndex;
+		// The path is read from the player's house without a check of the
+		// index or of the path, and the waypoint without a check of what
+		// GetWaypoint answered: a path or waypoint that does not exist is
+		// read through a null pointer in the original. Here it gives the
+		// cell (0, 0).
+		WaypointPathClass const * path = nullptr;
+		if (HouseClass::CurrentPlayer != nullptr && pathIndex >= 0 && pathIndex < 12) {
+			path = HouseClass::CurrentPlayer->PlanningPaths[pathIndex];
+		}
+		WaypointClass const * const waypoint = path != nullptr ? path->GetWaypoint(waypointIndex) : nullptr;
+		if (waypoint != nullptr) {
+			// Leptons to cells, rounding toward zero (the cdq / and 0xFF /
+			// add / sar 8 sequence).
+			WaypointCell.X = static_cast<short>(waypoint->X / 256);
+			WaypointCell.Y = static_cast<short>(waypoint->Y / 256);
+		} else {
+			WaypointCell = CellStruct{0, 0};
+		}
+	}
+	WaypointNearbyAccessibleCellDelta = CellStruct{0, 0};
+}
+
+// gamemd 0x4DBDA0 FootClass::IsCloakable() const
+bool FootClass::IsCloakable() const
+{
+	if (!TechnoClass::IsCloakable()) {
+		return false;
+	}
+	if (GetTechnoType()->CloakStop) {
+		// The original raises a COM error (0x7DC720 with E_POINTER) for a
+		// foot without a locomotor; here such a foot is not moving.
+		if (Locomotor != nullptr && Locomotor->Is_Moving_Now()) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x4DBA50 FootClass::IsInSameZoneAs(AbstractClass *)
+bool FootClass::IsInSameZoneAs(AbstractClass * target)
+{
+	CoordStruct buffer{};
+	CoordStruct const * const destination = target->GetDestination(&buffer, this);
+	// The centre of the destination's cell at height 0. The cell numbers
+	// are leptons over 256 rounded toward zero, kept as 16 bits.
+	CoordStruct centre{};
+	centre.X = static_cast<short>(destination->X / 256) * 256 + 128;
+	centre.Y = static_cast<short>(destination->Y / 256) * 256 + 128;
+	centre.Z = 0;
+	return IsInSameZoneAsCoords(centre);
+}
+
+// gamemd 0x4DBFD0 FootClass::vt_entry_4E0() const
+bool FootClass::vt_entry_4E0() const
+{
+	// GetWeapon (slot 254) is not const in this tree.
+	if (const_cast<FootClass *>(this)->GetWeapon(0) == nullptr) {
+		return true;
+	}
+	if (GetTechnoType()->TechLevel == -1) {
+		return true;
+	}
+	if (GetTechnoType()->DeploysInto != nullptr) {
+		return true;
+	}
+	return GetTechnoType()->Speed <= 13;
+}
+
+// gamemd 0x4DB9B0 FootClass::TryEnterIdle()
+bool FootClass::TryEnterIdle()
+{
+	if (Destination != nullptr || Target != nullptr) {
+		return false;
+	}
+	TechnoClass * const contact = static_cast<RadioClass const *>(this)->GetNthLink(0);
+	BuildingClass * building = nullptr;
+	if (contact != nullptr && contact->WhatAmI() == AbstractType::Building) {
+		building = static_cast<BuildingClass *>(contact);
+	}
+	bool const atRepairDock = CurrentMission == Mission::Enter && building != nullptr && building->Type->UnitRepair;
+	return EnterIdleMode(false, !atRepairDock);
 }

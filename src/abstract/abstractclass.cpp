@@ -11,6 +11,7 @@
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
+#include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 
@@ -42,6 +43,14 @@ int AbstractClass::Fetch_ID() const
 	// The original reads the dword at +0x0C from the IRTTITypeInfo interface
 	// pointer it is called through (the object's +0x04), so the object's +0x10.
 	return UniqueID;
+}
+
+// gamemd 0x410230 AbstractClass::Create_ID()
+void AbstractClass::Create_ID()
+{
+	// Called through the interface pointer like Fetch_ID: the dword at +0x0C
+	// from it is the object's +0x10.
+	UniqueID = ScenarioClass::Instance != nullptr ? ScenarioClass::Instance->NextUniqueID() : 0;
 }
 
 // gamemd 0x40DD70 AbstractClass::AsTechno(AbstractClass *) (?)

@@ -173,3 +173,207 @@ void ToolTipManager::Hide()
 		MarkToRedraw(CurrentToolTipData);
 	}
 }
+
+#include "runtime/qsort.h"
+
+#include <new>
+
+ToolTipIndexClass::~ToolTipIndexClass()
+{
+	::operator delete(IndexTable);
+}
+
+int ToolTipIndexClass::Compare(void const * left, void const * right)
+{
+	// Signed, where the searches below compare unsigned: see the header.
+	int const a = static_cast<int>(static_cast<Node const *>(left)->ID);
+	int const b = static_cast<int>(static_cast<Node const *>(right)->ID);
+	if (a == b) {
+		return 0;
+	}
+	return a >= b ? 1 : -1;
+}
+
+// gamemd 0x724FA0 ToolTipIndexClass::Is_Archive_Same(unsigned const &) const (?)
+bool ToolTipIndexClass::Is_Archive_Same(unsigned const & id) const
+{
+	return Archive != nullptr && Archive->ID == id;
+}
+
+// gamemd 0x724FC0 ToolTipIndexClass::Search_For_Node(unsigned const &) (?)
+ToolTipIndexClass::Node * ToolTipIndexClass::Search_For_Node(unsigned const & id)
+{
+	if (IndexCount == 0) {
+		return nullptr;
+	}
+	if (!IsSorted) {
+		CRT_qsort(IndexTable, static_cast<std::size_t>(IndexCount), sizeof(Node), Compare);
+		Archive = nullptr;
+		IsSorted = true;
+	}
+	// The binary search is inlined here in the executable.
+	return Search_Sorted(IndexTable, IndexCount, id);
+}
+
+// gamemd 0x725070 ToolTipIndexClass::Search_Sorted(Node *, int, unsigned const &) (?)
+ToolTipIndexClass::Node * ToolTipIndexClass::Search_Sorted(Node * table, int count, unsigned const & id)
+{
+	Node * base = table;
+	int remaining = count;
+	while (remaining > 0) {
+		int const half = remaining / 2;
+		Node * const node = base + half;
+		if (node->ID <= id) { // unsigned (jbe)
+			if (node->ID == id) {
+				return node;
+			}
+			base = node + 1;
+			remaining = remaining - 1 - half;
+		} else {
+			remaining = half;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x7248C0 ToolTipManager::Find(unsigned int, ToolTip *)
+bool ToolTipManager::Find(unsigned id, ToolTip * out)
+{
+	ToolTipIndexClass & index = ToolTipIndex;
+	if (index.IndexCount == 0) {
+		return false;
+	}
+	// IndexClass::Is_Present inlined: the archive, or a search that
+	// becomes the archive.
+	if (!index.Is_Archive_Same(id)) {
+		ToolTipIndexClass::Node * const node = index.Search_For_Node(id);
+		if (node == nullptr) {
+			return false;
+		}
+		index.Archive = node;
+	}
+	if (out == nullptr) {
+		return true;
+	}
+	// IndexClass::operator[] inlined: the archive answers. (Its "absent"
+	// branch, a static null tip at 0xB78820 that would be read here, is
+	// not reachable: the id was just found.) All seven dwords are copied.
+	*out = *index.Archive->Data;
+	return true;
+}
+
+// gamemd 0x724730 ToolTipManager::Remove(unsigned int)
+void ToolTipManager::Remove(unsigned id)
+{
+	ToolTipIndexClass & index = ToolTipIndex;
+	if (index.IndexCount == 0) {
+		return;
+	}
+	if (!index.Is_Archive_Same(id)) {
+		ToolTipIndexClass::Node * const node = index.Search_For_Node(id);
+		if (node == nullptr) {
+			return;
+		}
+		index.Archive = node;
+	}
+	// operator[] inlined: the archive answers.
+	ToolTip * const tip = index.Archive->Data;
+	if (CurrentToolTip == tip && CurrentToolTip != nullptr) {
+		MarkToRedraw(CurrentToolTipData); // slot 2
+	}
+
+	// IndexClass::Remove_Index inlined, with the key read back from the
+	// tip itself (Add never stores a null tip; the executable does not
+	// check either).
+	if (index.IndexCount != 0) {
+		if (!index.IsSorted) {
+			CRT_qsort(index.IndexTable, static_cast<std::size_t>(index.IndexCount),
+				sizeof(ToolTipIndexClass::Node), ToolTipIndexClass::Compare);
+			index.Archive = nullptr;
+			index.IsSorted = true;
+		}
+		unsigned const key = tip->GadgetID;
+		ToolTipIndexClass::Node * const node
+			= ToolTipIndexClass::Search_Sorted(index.IndexTable, index.IndexCount, key);
+		if (node != nullptr) {
+			int const at = static_cast<int>(node - index.IndexTable);
+			for (int i = at + 1; i < index.IndexCount; ++i) {
+				index.IndexTable[i - 1] = index.IndexTable[i];
+			}
+			--index.IndexCount;
+			index.IndexTable[index.IndexCount].ID = 0;
+			index.IndexTable[index.IndexCount].Data = nullptr;
+			index.Archive = nullptr;
+		}
+	}
+
+	// DynamicVectorClass::RemoveItem by value, inlined.
+	int const position = ToolTips.FindItemIndex(tip); // slot 4
+	if (position != -1 && position < ToolTips.Count) {
+		--ToolTips.Count;
+		for (int i = position; i < ToolTips.Count; ++i) {
+			ToolTips.Items[i] = ToolTips.Items[i + 1];
+		}
+	}
+	delete tip;
+}
+
+// gamemd 0x724580 ToolTipManager::Add(ToolTip const &)
+bool ToolTipManager::Add(ToolTip const & tip)
+{
+	ToolTipIndexClass & index = ToolTipIndex;
+	unsigned const id = tip.GadgetID;
+	if (index.IndexCount != 0) {
+		if (index.Is_Archive_Same(id)) {
+			return false;
+		}
+		ToolTipIndexClass::Node * const node = index.Search_For_Node(id);
+		if (node != nullptr) {
+			index.Archive = node;
+			return false;
+		}
+	}
+
+	// The 0x1C-byte copy: the id, the bounds, the text and the flag byte.
+	ToolTip * const copy = new (std::nothrow) ToolTip(tip);
+	if (copy == nullptr) {
+		return false;
+	}
+	// DynamicVectorClass::AddItem inlined (grows by CapacityIncrement).
+	if (!ToolTips.AddItem(copy)) {
+		delete copy;
+		return false;
+	}
+
+	// IndexClass::Add_Index inlined: the table doubles, or starts at 10
+	// pairs. The executable runs the vector constructor (0x4068F0) with
+	// the pair's empty constructor (0x724F90) over the new table.
+	if (index.IndexSize < index.IndexCount + 1) {
+		int grow;
+		if (index.IndexSize == 0) {
+			grow = 10;
+		} else {
+			grow = index.IndexSize;
+			if (grow < 0) {
+				return true; // quirk: registered in ToolTips only
+			}
+		}
+		ToolTipIndexClass::Node * const table = static_cast<ToolTipIndexClass::Node *>(::operator new(
+			static_cast<std::size_t>(index.IndexSize + grow) * sizeof(ToolTipIndexClass::Node), std::nothrow));
+		if (table == nullptr) {
+			return true; // quirk: registered in ToolTips only
+		}
+		for (int i = 0; i < index.IndexCount; ++i) {
+			table[i] = index.IndexTable[i];
+		}
+		::operator delete(index.IndexTable);
+		index.IndexTable = table;
+		index.IndexSize += grow;
+		index.Archive = nullptr;
+	}
+	index.IndexTable[index.IndexCount].ID = copy->GadgetID;
+	index.IndexTable[index.IndexCount].Data = copy;
+	index.IsSorted = false;
+	++index.IndexCount;
+	return true;
+}

@@ -381,6 +381,43 @@ TechnoTypeClass::TechnoTypeClass(char const * id, int speedType)
 	Array.AddItem(this);
 }
 
+// The removal the destructor uses on Array: the instantiation the
+// executable holds for the techno types.
+// gamemd 0x717DB0 DynamicVectorClass<TechnoTypeClass *>::RemoveItem(int)
+template bool DynamicVectorClass<TechnoTypeClass *>::RemoveItem(int);
+
+// The destructor and, in the vtable (slot 8), its deleting variant
+// (destructor, then the block when bit 0 of the argument is set).
+// gamemd 0x711AE0 TechnoTypeClass::~TechnoTypeClass()
+// gamemd 0x7179A0 TechnoTypeClass::~TechnoTypeClass() (deleting)
+TechnoTypeClass::~TechnoTypeClass()
+{
+	if (CameoAllocated && Cameo != nullptr) {
+		::operator delete(Cameo);
+		Cameo = nullptr;
+		CameoAllocated = false;
+	}
+	if (AltCameoAllocated && AltCameo != nullptr) {
+		::operator delete(AltCameo);
+		AltCameo = nullptr;
+		AltCameoAllocated = false;
+	}
+	// Both removals search first (slot 4) and remove what was found.
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
+	AbstractClass * const asAbstract = this;
+	int index = listeners.FindItemIndex(asAbstract);
+	if (index != -1) {
+		listeners.RemoveItem(index); // 0x45ADD0
+	}
+	TechnoTypeClass * const self = this;
+	index = Array.FindItemIndex(self);
+	if (index != -1) {
+		Array.RemoveItem(index); // 0x717DB0
+	}
+	// The member vectors' destructors follow (inlined in the original),
+	// then ObjectTypeClass::~ObjectTypeClass (0x5F7400).
+}
+
 // gamemd 0x717880 TechnoTypeClass::HasMultipleTurrets() const
 bool TechnoTypeClass::HasMultipleTurrets() const
 {

@@ -1,5 +1,7 @@
 #include "types/objecttypeclass.h"
 
+#include "graphics/motlib.h"
+
 #include <cstring>
 
 DynamicVectorClass<ObjectTypeClass *> ObjectTypeClass::Array;
@@ -168,4 +170,70 @@ int ObjectTypeClass::IsBuildCat5(AbstractType kind, int index)
 		return 0;
 	}
 	return static_cast<BuildingTypeClass *>(type)->BuildCat;
+}
+
+// gamemd 0x5F8080 ObjectTypeClass::ReleaseChargerVoxels() (?)
+void ObjectTypeClass::ReleaseChargerVoxels()
+{
+	// Turret i, then barrel i, for the 18 of each; a pointer is only
+	// cleared when it was set (VoxelStruct::Release clears it always, with
+	// the same result).
+	for (int i = 0; i < 18; ++i) {
+		VoxelStruct & turret = ChargerTurrets[i];
+		if (turret.VXL != nullptr) {
+			delete turret.VXL;
+			turret.VXL = nullptr;
+		}
+		if (turret.HVA != nullptr) {
+			delete turret.HVA;
+			turret.HVA = nullptr;
+		}
+		VoxelStruct & barrel = ChargerBarrels[i];
+		if (barrel.VXL != nullptr) {
+			delete barrel.VXL;
+			barrel.VXL = nullptr;
+		}
+		if (barrel.HVA != nullptr) {
+			delete barrel.HVA;
+			barrel.HVA = nullptr;
+		}
+	}
+}
+
+// The destructor and, in the vtable (slot 8), its deleting variant
+// (destructor, then the block when bit 0 of the argument is set).
+// gamemd 0x5F7400 ObjectTypeClass::~ObjectTypeClass()
+// gamemd 0x5F9AE0 ObjectTypeClass::~ObjectTypeClass() (deleting)
+ObjectTypeClass::~ObjectTypeClass()
+{
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	ObjectTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	if (ImageAllocated && Image != nullptr) {
+		::operator delete(Image);
+		Image = nullptr;
+		ImageAllocated = false;
+	}
+	ReleaseChargerVoxels();
+	// IndexClass::Clear inlined for the four caches, the last first: the
+	// tables go, the cached entries they point at are not freed.
+	VoxelTurretBarrelCache.Clear();
+	VoxelShadowCache.Clear();
+	VoxelTurretWeaponCache.Clear();
+	VoxelMainCache.Clear();
+	// The voxel members' destructors (0x5F61A0 each), the last first; the
+	// charger voxels are already gone.
+	for (int i = 17; i >= 0; --i) {
+		ChargerBarrels[i].Release();
+	}
+	for (int i = 17; i >= 0; --i) {
+		ChargerTurrets[i].Release();
+	}
+	BarrelVoxel.Release();
+	TurretVoxel.Release();
+	MainVoxel.Release();
+	// AbstractTypeClass::~AbstractTypeClass (0x4109C0) follows.
 }

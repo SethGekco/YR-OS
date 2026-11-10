@@ -1391,3 +1391,194 @@ void CellClass::RecalcPassability()
 	}
 	Passability = 0;
 }
+
+// gamemd 0x47FF80 CellClass::GetTileRect(RectangleStruct *) const (?)
+RectangleStruct * CellClass::GetTileRect(RectangleStruct * result) const
+{
+	// From the disassembly. The centre of the cell at height 0; its
+	// coordinates go through the divide-by-256 idiom and back, which
+	// changes nothing for a centre.
+	CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+	Point2D client;
+	TacticalClass::Instance->CoordsToClient(&centre, &client);
+	int const x = client.X - 30;
+	int y = client.Y + DSurface::ViewBounds.Y - static_cast<signed char>(Level) * 15;
+	int height = 30;
+
+	if (IsoTileTypeIndex != 0xFFFF) {
+		if (IsoTileTypeIndex < 0 || IsoTileTypeIndex >= IsometricTileTypeClass::Array.Count) {
+			// "Invalid tile at (%d, %d)" to the compiled-out log
+			// (0x4068E0); the plain rectangle is answered.
+		} else {
+			IsoTileFile const * const file = IsometricTileTypeClass::Array.Items[IsoTileTypeIndex]->GetTileFile();
+			if (file == nullptr) {
+				// The original answers a rectangle it never filled in:
+				// the compiler laid it over the coordinates above, so X
+				// and Y are the centre's leptons, the width is 0 (the Z)
+				// and the height is whatever the stack held. An empty
+				// rectangle at that place here.
+				*result = RectangleStruct{centre.X, centre.Y, 0, 0};
+				return result;
+			}
+			// The sub-tile (an unsigned byte) is held to the tile's last
+			// cell, not taken modulo the count as 0x547150 does.
+			int subTile = static_cast<unsigned char>(Height);
+			int const last = file->CellsDown * file->CellsAcross - 1;
+			if (subTile >= last) {
+				subTile = last;
+			}
+			// A file without cells reads the header's last field as the
+			// pointer, and a tile without that cell reads through null;
+			// both count as a cell without an extra picture here.
+			IsoTileCellImage const * const image = subTile >= 0 ? file->Cell(subTile) : nullptr;
+			if (image != nullptr && (image->Flags & 1) != 0) {
+				int rise = image->Y - image->ExtraY;
+				if (rise < 0) {
+					rise = 0;
+				}
+				y -= rise;
+				height = rise + 30;
+			}
+		}
+	}
+	*result = RectangleStruct{x, y, 60, height};
+	return result;
+}
+
+#include "drawing/drawing.h"
+#include "graphics/shpstruct.h"
+#include "radar/radarclass.h"
+
+// gamemd 0x480110 CellClass::GetOverlayDrawOffset(Point2D *) const (?)
+Point2D * CellClass::GetOverlayDrawOffset(Point2D * result) const
+{
+	// From the disassembly.
+	Point2D offset;
+	OverlayClass::GetDrawOffset(&offset, OverlayTypeIndex);
+	int y = offset.Y;
+	if ((Flags & 0x80) != 0) { // BridgeOwner
+		y -= 16;
+		if (OverlayData >= 9 && OverlayData <= 17) {
+			y -= 15;
+		}
+	} else if (OverlayTypeIndex == 0xEF) {
+		y -= 15;
+	}
+	result->X = offset.X + 30;
+	result->Y = y + (DSurface::ViewBounds.Y - static_cast<signed char>(Level) * 15) + 15;
+	return result;
+}
+
+// gamemd 0x47FB90 CellClass::GetContainingRect(RectangleStruct*)
+RectangleStruct * CellClass::GetContainingRect(RectangleStruct * result)
+{
+	// From the pseudocode and the disassembly.
+	if (OverlayTypeIndex != -1) {
+		OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[OverlayTypeIndex];
+		int frame = OverlayData;
+		SHPStruct * image = nullptr;
+		if (type->Tiberium) {
+			int const kind = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+			if (kind != -1) {
+				// The picture of one of the ore's overlay types, chosen by
+				// the cell's position: among the flat ones, or among the
+				// quarter of the slope ones that belongs to the ramp. An
+				// ore without such types divides by zero, as the original
+				// does.
+				TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[kind];
+				int const spot = static_cast<int>(MapCoords.Y) * static_cast<int>(MapCoords.X);
+				int index;
+				if (SlopeIndex == 0) {
+					index = spot % tiberium->NumImages + tiberium->Image->ArrayIndex;
+				} else {
+					int const perRamp = tiberium->NumSlopes / 4;
+					index = spot % perRamp + (SlopeIndex - 1) * perRamp + tiberium->Image->ArrayIndex
+						+ tiberium->NumImages;
+				}
+				image = OverlayTypeClass::ArrayItems[index]->GetImage();
+			}
+		} else if (type->IsRubble) {
+			if (Rubble != nullptr) {
+				Rubble->GetRubbleImage(&image, &frame);
+			}
+		} else {
+			image = type->GetImage();
+		}
+
+		CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+		Point2D client;
+		TacticalClass::Instance->CoordsToClient(&centre, &client);
+		Point2D offset;
+		GetOverlayDrawOffset(&offset);
+		client.X += offset.X - 30;
+		client.Y += offset.Y;
+		if (image != nullptr) {
+			image->Load();
+			if (type->Crate) {
+				frame = 0;
+			}
+			int const x = client.X - image->Width / 2;
+			int const y = client.Y - image->Height / 2;
+			RectangleStruct bounds;
+			image->GetFrameBounds(&bounds, frame);
+			*result = RectangleStruct{bounds.X + x, bounds.Y + y, bounds.Width, bounds.Height};
+			return result;
+		}
+	}
+	*result = RectangleStruct{0, 0, 0, 0};
+	return result;
+}
+
+// gamemd 0x47FDE0 CellClass::ShapeRect(RectangleStruct*)
+RectangleStruct * CellClass::ShapeRect(RectangleStruct * result)
+{
+	if (OverlayTypeIndex != -1) {
+		OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[OverlayTypeIndex];
+		SHPStruct * const image = type->GetImage();
+		if (image != nullptr) {
+			int const frame = type->Crate ? 0 : OverlayData;
+			// The picture is not loaded here as GetContainingRect does.
+			int const frames = image->Frames;
+			CoordStruct const centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+			Point2D client;
+			TacticalClass::Instance->CoordsToClient(&centre, &client);
+			Point2D offset;
+			GetOverlayDrawOffset(&offset);
+			int x = client.X + offset.X - 30;
+			int y = client.Y + offset.Y;
+			if ((Flags & 0x80) != 0 && OverlayData > 8 && OverlayData < 18) { // BridgeOwner
+				x -= 15;
+				y += 7;
+			}
+			x -= image->Width / 2;
+			y -= image->Height / 2;
+			// The shadow's frame: half the frame count further on.
+			RectangleStruct bounds;
+			image->GetFrameBounds(&bounds, frames / 2 + frame);
+			*result = RectangleStruct{bounds.X + x, bounds.Y + y, bounds.Width, bounds.Height};
+			return result;
+		}
+	}
+	*result = RectangleStruct{0, 0, 0, 0};
+	return result;
+}
+
+// gamemd 0x486E70 CellClass::MarkForRedraw()
+void CellClass::MarkForRedraw()
+{
+	RectangleStruct tile;
+	GetTileRect(&tile);
+	RectangleStruct overlay;
+	GetContainingRect(&overlay);
+	// Two rectangle unions (0x487F40) inlined, with that function's
+	// one-pixel overshoot to the right and down.
+	RectangleStruct both;
+	Drawing::Union(&both, tile, overlay);
+	RectangleStruct shadow;
+	ShapeRect(&shadow);
+	RectangleStruct all;
+	Drawing::Union(&all, both, shadow);
+	TacticalClass::Instance->RegisterDirtyArea(
+		RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
+	RadarClass::Instance.QueueCell(&MapCoords);
+}

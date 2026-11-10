@@ -232,3 +232,20 @@ void MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam *> * teams)
 MPSiegeClass::~MPSiegeClass()
 {
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to MPGameModeClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+// gamemd 0x5D8590 VectorClass<MPGameModeClass *>::SetCapacity(int, MPGameModeClass * *)
+template bool VectorClass<MPGameModeClass *>::SetCapacity(int, MPGameModeClass * *);
+// gamemd 0x5D8640 VectorClass<MPGameModeClass *>::Clear()
+template void VectorClass<MPGameModeClass *>::Clear();
+// gamemd 0x5D8730 DynamicVectorClass<MPGameModeClass *>::SetCapacity(int, MPGameModeClass * *)
+template bool DynamicVectorClass<MPGameModeClass *>::SetCapacity(int, MPGameModeClass * *);
+// gamemd 0x5D8110 DynamicVectorClass<MPGameModeClass *>::Clear()
+template void DynamicVectorClass<MPGameModeClass *>::Clear();
+// gamemd 0x5D87E0 DynamicVectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * const &) const
+template int DynamicVectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * const &) const;

@@ -108,3 +108,56 @@ long AnimClass::GetClassID(ClassID * id) const
 	*id = ClassID{0x0E272DC3, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 	return 0;
 }
+
+#include "display/displayclass.h"
+#include "game/initialvalues.h"
+
+DynamicVectorClass<AnimClass *> & AnimClass::Array = InitialValues::AnimClass_Array;
+
+// gamemd 0x424B50 AnimClass::SetOwnerObject(ObjectClass*)
+void AnimClass::SetOwnerObject(ObjectClass * owner)
+{
+	// From the disassembly.
+	if (OwnerObject != nullptr) {
+		bool const onMap = IsOnMap;
+		if (onMap) {
+			DisplayClass::Instance.Remove(this);
+		}
+		// Whether another animation follows the same owner. The count is
+		// read once.
+		bool shared = false;
+		int const count = Array.Count;
+		for (int i = 0; i < count; ++i) {
+			AnimClass const * const other = Array.Items[i];
+			if (other != this && other->OwnerObject == OwnerObject) {
+				shared = true;
+				break;
+			}
+		}
+		if (!shared) {
+			OwnerObject->Extinguish();
+			OwnerObject->HasParachute = false;
+		}
+		// The position on the map, asked for while still attached (slot
+		// 18 adds the owner's), stored once detached.
+		CoordStruct absolute;
+		GetCoords(&absolute);
+		OwnerObject = nullptr;
+		SetLocation(absolute);
+		if (onMap) {
+			DisplayClass::Instance.Submit(this);
+		}
+	}
+	if (owner != nullptr) {
+		CoordStruct mine;
+		GetCoords(&mine);
+		// Taken out and put back whether on the map or not, unlike above.
+		DisplayClass::Instance.Remove(this);
+		owner->HasParachute = true;
+		OwnerObject = owner;
+		CoordStruct theirs;
+		owner->GetCoords(&theirs);
+		SetLocation(CoordStruct{mine.X - theirs.X, mine.Y - theirs.Y, mine.Z - theirs.Z});
+		DisplayClass::Instance.Submit(this);
+	}
+}

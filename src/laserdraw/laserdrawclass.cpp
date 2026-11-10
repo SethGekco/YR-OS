@@ -54,3 +54,20 @@ LaserDrawClass::~LaserDrawClass()
 		}
 	}
 }
+
+// w7b vector instantiations. The executable holds these members of the
+// vector templates as functions of their own next to LaserDrawClass; each
+// is, instruction for instruction after renaming, the template body
+// converted in runtime/vectorclass.h (SetCapacity 0x40B9A0 / 0x477E10,
+// Clear 0x477D20 / 0x40B640, FindItemIndex 0x40BB90, the constructor
+// 0x477BE0), compared mechanically on the pseudocode.
+// gamemd 0x551370 VectorClass<LaserDrawClass *>::SetCapacity(int, LaserDrawClass * *)
+template bool VectorClass<LaserDrawClass *>::SetCapacity(int, LaserDrawClass * *);
+// gamemd 0x551420 VectorClass<LaserDrawClass *>::Clear()
+template void VectorClass<LaserDrawClass *>::Clear();
+// gamemd 0x5514B0 DynamicVectorClass<LaserDrawClass *>::SetCapacity(int, LaserDrawClass * *)
+template bool DynamicVectorClass<LaserDrawClass *>::SetCapacity(int, LaserDrawClass * *);
+// gamemd 0x5512D0 DynamicVectorClass<LaserDrawClass *>::Clear()
+template void DynamicVectorClass<LaserDrawClass *>::Clear();
+// gamemd 0x551560 DynamicVectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const &) const
+template int DynamicVectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const &) const;

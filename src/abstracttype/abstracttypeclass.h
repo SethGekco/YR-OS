@@ -24,6 +24,11 @@ public:
 	// starts as a copy of the ID; the type is appended to Array.
 	explicit AbstractTypeClass(char const * id);
 
+	// Slot 8 (+0x20): the type leaves Array (the first entry that is this
+	// type, found through the vector's FindItemIndex slot); a type that
+	// never was in it (the loading path) changes nothing.
+	~AbstractTypeClass() override;
+
 	// Slot 24 (+0x60): loads the art a theater changes; nothing for the
 	// base (a bare `ret 4`).
 	// gamemd 0x410C20 AbstractTypeClass::LoadTheaterSpecificArt(TheaterType)

@@ -5,6 +5,7 @@
 #include "runtime/vectorclass.h"
 
 class AbstractClass;
+class AnimTypeClass;
 class HouseClass;
 class ObjectClass;
 class TagClass;
@@ -245,6 +246,37 @@ public:
 	// grid. With `center` the result is moved to the middle of its cell.
 	static CoordStruct * GetRandomCoordsNear(CoordStruct & result, CoordStruct const & coords, int distance,
 		bool center);
+
+	// Looks at `cell` and the six cells below it on the screen (one more in
+	// X and in Y each step, 16-bit sums): step k (0 to 6) counts when the
+	// Level of its cell is 2k - 1 to 2k + 1, ground tall enough to be drawn
+	// over `cell`. For each that counts, the radar is refreshed there when
+	// `refreshRadar` (named by behavior) and the techno nearest the cell's
+	// corner hears DiscoveredBy(house). A step off the map looks at
+	// InvalidCell, which gets the step's coordinates. The map object itself
+	// is not read: the cells and the radar are MapClass::Instance's.
+	void RevealCheck(CellClass * cell, HouseClass * house, bool refreshRadar);
+
+	// Deselects every selected object (ObjectClass::CurrentObjects, each
+	// through its Deselect), forgets the last selection command and
+	// deselects the beacons. Static as in YRpp.
+	static void UnselectAll();
+
+	// The explosion a hit of `damage` by `warhead` shows at `coords`, on
+	// ground of kind `land`; null for no damage, no warhead or an empty
+	// list. In order:
+	//  - a Conventional warhead on water, where the cell is no bridge head
+	//    and `coords` is less than two levels above the floor: the splash
+	//    of RulesClass::SplashList, one step per 35 points of damage up to
+	//    the last entry;
+	//  - RulesClass::LightningWarhead: RulesClass::WeatherConBoltExplosion;
+	//  - an EMEffect warhead: a random entry of its AnimList (the scenario's
+	//    generator);
+	//  - any other: the AnimList entry one step per 25 points of damage, up
+	//    to the last.
+	// A __fastcall free function in the executable (damage in ECX, warhead
+	// in EDX); static as in YRpp.
+	static AnimTypeClass * SelectDamageAnimation(int damage, WarheadTypeClass * warhead, LandType land, CoordStruct const & coords);
 
 	// The next selectable object after `current` in the ground, air and
 	// top layers (in that order), wrapping to the first one; the first one

@@ -138,3 +138,9 @@ void TEventClass::ComputeCRC(CRCEngine & crc) const
 	}
 	crc(Value);
 }
+
+// gamemd 0x71FA30 TEventClass::GetHouse() const (?)
+HouseClass * TEventClass::GetHouse() const
+{
+	return House;
+}

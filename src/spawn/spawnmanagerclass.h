@@ -34,7 +34,7 @@ struct SpawnControl
 // SpawnManagerClass.h; only the fields the converted methods touch are
 // declared (the two words of the embedded DynamicVectorClass<SpawnControl*>
 // SpawnedNodes at +0x38). Converted from gamemd 0x6B7B90 / 0x6B7D30 /
-// 0x6B7D50 / 0x6B7D80.
+// 0x6B7D50 / 0x6B7D80 / 0x6B7100 / 0x6B7BB0 / 0x6B7C60.
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3650 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7, 9 and 10
 // (PointerExpired, 0x410480: nothing). The slots it overrides with
@@ -81,9 +81,35 @@ public:
 	// Nodes taking off, plus preparing missiles that are on the map.
 	int CountLaunchingSpawns() const;
 
+	// Takes every spawn away (YRpp KillNodes): a docked or reloading one
+	// is destroyed (UnInit, slot 62), one taking off leaves the kamikaze
+	// list and is destroyed, any other is handed to the kamikaze list
+	// with the manager's target and forgotten. Each node becomes Dead and
+	// its respawn timer starts now: RegenRate frames when the carrier is
+	// dead (no health, or not alive), no time otherwise. Dead nodes are
+	// left alone. Goes from the last node to the first.
+	void KillNodes();
+
+	// Gives the target up (YRpp ResetTarget): a missile that is still
+	// preparing is handed to the kamikaze list with the old target, the
+	// list's own timer restarted with 2 frames, and unlinked (see below);
+	// then the status returns to 0 and both targets are dropped.
+	void ResetTarget();
+
+	// `object` is going away (YRpp UnlinkPointer). The target: dropped,
+	// and the whole target reset when no new target waits. The new
+	// target: dropped. A spawn (searched from the last node): the node
+	// becomes Dead with RegenRate frames on its timer, unless the spawn
+	// still has health, is not a kamikaze and the node is no missile
+	// (IsSpawnMissile other than 1), which leaves everything alone. The
+	// carrier: KillNodes and ResetTarget.
+	void UnlinkPointer(AbstractClass * object);
+
 	TechnoClass * Owner;                 // +0x24 the carrier
 	AircraftTypeClass * SpawnType;       // +0x28 what it spawns
 	int SpawnCount;                      // +0x2C
+	int RegenRate;                       // +0x30 frames until a lost spawn is replaced
+	int ReloadRate;                      // +0x34
 	SpawnControl ** SpawnedNodes_Items;  // +0x3C DynamicVectorClass::Items
 	int SpawnedNodes_Count;              // +0x48 DynamicVectorClass::Count
 	CDTimerClass UpdateTimer;            // +0x50

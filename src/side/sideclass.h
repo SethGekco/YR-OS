@@ -1,0 +1,42 @@
+#pragma once
+
+#include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
+
+// A side (YRpp SideClass.h): a named group of countries (GDI, Nod,
+// ThirdSide, ... in [Sides]), 0xB4 bytes in the executable: an
+// AbstractTypeClass (0x98) and the list of its house types. The default
+// constructor is the loading path (see AbstractTypeClass()). ComputeCRC
+// (0x6A4710), Load and Save are later conversions.
+class SideClass : public AbstractTypeClass
+{
+public:
+	// Every side, in creation order: the DynamicVectorClass<SideClass*> at
+	// 0x8B4120.
+	static DynamicVectorClass<SideClass *> Array;
+
+	// The index in Array of the side named `id` (compared without case),
+	// -1 when there is none.
+	static int FindIndex(char const * id);
+
+	// A side named `id`: an empty house list, a new unique id
+	// (AbstractClass::Create_ID), and the side is appended to Array. The
+	// word at +0xB0 is not written (0 here).
+	explicit SideClass(char const * id);
+
+	SideClass() = default;
+
+	// The death is announced (AbstractClass::AnnounceExpiredPointer with
+	// "removed"), the side leaves Array and the house list releases its
+	// storage. The executable has only the deleting variant (slot 8).
+	~SideClass() override;
+
+	// Slot 11: AbstractType::Side.
+	AbstractType WhatAmI() const override;
+
+	// Slot 12: 0xB4.
+	int Size() const override;
+
+	DynamicVectorClass<int> HouseTypes; // +0x98  YRpp TypeList: indices of the side's house types
+	int unknown_B0 = 0;                 // +0xB0  the word after the TypeList's vector
+};

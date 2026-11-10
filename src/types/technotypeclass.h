@@ -74,6 +74,13 @@ public:
 	// word after each TypeList; they are zero here.
 	TechnoTypeClass(char const * id, int speedType);
 
+	// A cameo and an alternate cameo of the type's own (CameoAllocated,
+	// AltCameoAllocated) are freed; the type leaves
+	// PointerExpiredNotification::NotifyInvalidType and Array; the vectors
+	// release their storage. The vtable's slot 8 (0x7179A0) is the deleting
+	// variant.
+	~TechnoTypeClass() override;
+
 	// Every type built by the INI constructor, in creation order: the
 	// executable's TechnoTypeClass::Array at 0xA8EB00 (the object is the
 	// generated TechnoTypeClass_Array of game/initialvalues).

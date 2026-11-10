@@ -22,4 +22,18 @@ extern DynamicVectorClass<ObjectClass *> * CommandSelection;  // 0xB0FE6C
 // (AbstractClass::AnnounceExpiredPointer calls it for every techno).
 void RemoveFromCommandSelection(ObjectClass * object);
 
+// (?) Which of the selection commands ran last: 0x732280 stores 1,
+// 0x732950 stores 2, 0x733380 stores 0 or 3, and everything that drops the
+// selection (MapClass::UnselectAll, 0x6DA740) stores 0.
+extern int LastSelectionCommand;  // 0xB0FE54
+
+// (?) Set by 0x731AF0 when every selected object passes its vtable slot
+// +0x4C0, cleared by 0x731CF0 and by SetLastSelectionCommand; 0x731BF0
+// tests it.
+extern bool SelectionCommandFlag;  // 0xB0FE58
+
+// Stores `command` in LastSelectionCommand and clears
+// SelectionCommandFlag.
+void SetLastSelectionCommand(int command);
+
 } // namespace Game

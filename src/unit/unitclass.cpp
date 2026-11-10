@@ -120,3 +120,36 @@ bool UnitClass::ShouldCrashIt(TechnoClass * target)
 #include "game/initialvalues.h"
 
 DynamicVectorClass<UnitClass *> & UnitClass::Array = InitialValues::UnitClass_Array;
+
+#include "locomotion/locomotionclass.h"
+#include "team/teamclass.h"
+
+// gamemd 0x740E80 UnitClass::APCOpenDoor()
+void UnitClass::APCOpenDoor()
+{
+	// Deliberate change: the original raises a COM error (E_POINTER) for a
+	// missing locomotor; here the door stays as it is.
+	if (Locomotor == nullptr) {
+		return;
+	}
+	if (!Locomotor->Is_Moving() && !unknown_bool_6AF) { // ILocomotion slot 4
+		UnloadTimer.StartTimer11(Type->DeployTime);
+	}
+}
+
+// gamemd 0x736C10 UnitClass::UpdateEdgeOfWorld()
+bool UnitClass::UpdateEdgeOfWorld()
+{
+	if (GetCurrentMission() == Mission::Guard) { // slot 97
+		CoordStruct const coords = Location;
+		if (!MapClass::Instance.CoordinatesLegal(coords) && IsInPlayfield) {
+			if (Team != nullptr) {
+				Team->IsLeavingMap = true;
+			}
+			Stun();   // slot 232
+			UnInit(); // slot 62
+			return true;
+		}
+	}
+	return false;
+}

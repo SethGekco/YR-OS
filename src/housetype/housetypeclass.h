@@ -12,10 +12,20 @@
 class HouseTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 0 (+0x00), IUnknown: answers the object for IUnknown, IPersist,
+	// IPersistStream and IRTTITypeInfo (the interface at +0x04; one object
+	// stands for both pointers here) and counts it (AddRef through the
+	// vtable); E_POINTER without `out`, E_NOINTERFACE for any other id.
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
+
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: a country is never counted.
+	// The second address of each is the entry of the interface at +0x04
+	// (`this` moved back four bytes, then a jump).
 	// gamemd 0x512740 HouseTypeClass::AddRef()
+	// gamemd 0x5139F0 HouseTypeClass::AddRef()
 	unsigned long AddRef() override { return 1; }
 	// gamemd 0x512750 HouseTypeClass::Release()
+	// gamemd 0x513A00 HouseTypeClass::Release()
 	unsigned long Release() override { return 1; }
 
 	// Slot 3 (+0x0C), IPersist: the class id

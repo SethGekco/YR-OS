@@ -13,6 +13,28 @@ class Surface;
 class ZBuffer
 {
 public:
+	// The buffer of a view of `bounds`: a new BSurface of the rectangle's
+	// width and height, filled with 0xFFFF (the farthest depth) through
+	// the surface's FillRect slot, the ring starting at its first word
+	// (BufferOffset 0) and the word at +0x24 0x8000. The surface is locked
+	// for its address and unlocked again. (The original goes on with a
+	// null surface when the allocation fails and faults at the fill; here
+	// the allocation throws.)
+	explicit ZBuffer(RectangleStruct bounds);
+
+	// The tests' own buffers (`ZBuffer buffer{}` is all zero).
+	ZBuffer() = default;
+
+	// Copies the view's first `width` by `height` words out of the ring
+	// to pixel (x, y) of `target`, row after row from the ring's start:
+	// the ring is read as one run of words (wrapping at BufferTail), so a
+	// `width` narrower than the view does not skip the rest of each view
+	// row. The target advances by its pitch (in words, halved toward
+	// zero). The target is locked for the copy and unlocked after; a
+	// target that cannot be locked (null from Lock) gets nothing. The
+	// same code as ABuffer's (0x410DC0).
+	void BlitTo(class Surface * target, int x, int y, int width, int height);
+
 	// The depth word of view pixel (x, y): the surface's pixel address plus
 	// BufferOffset, wrapped back by BufferSize when it runs past BufferTail.
 	void * GetBuffer(int x, int y);
@@ -46,7 +68,8 @@ public:
 	}
 
 	// The one depth buffer the blitters read (0x887644); null until the
-	// constructor (0x7BC970) is converted, tests point it at their own.
+	// code that builds the view's buffers is converted, tests point it at
+	// their own.
 	static ZBuffer * Instance;
 
 	RectangleStruct Bounds;  // +0x00
@@ -55,7 +78,7 @@ public:
 	void * BufferHead;       // +0x18
 	void * BufferTail;       // +0x1C
 	int BufferSize;          // +0x20
-	int Unknown24;           // +0x24  (?) the constructor (0x7BC970) sets it to 0x8000
-	int Width;               // +0x28  (?) the surface's width, from the constructor's rectangle
-	int Height;              // +0x2C  (?) and its height
+	int Unknown24;           // +0x24  (?) the constructor sets it to 0x8000 (ABuffer's MaxValue is at the same place)
+	int Width;               // +0x28  the surface's width, from the constructor's rectangle
+	int Height;              // +0x2C  and its height
 };

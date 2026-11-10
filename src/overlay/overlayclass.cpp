@@ -1,5 +1,6 @@
 #include "overlay/overlayclass.h"
 
+#include "cell/cellclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "types/tiberiumclass.h"
 #include "types/technotypeclass.h"
@@ -28,6 +29,27 @@ int OverlayClass::GetTiberiumType(int overlayIndex)
 	// to the stack) goes through the logging thunk at 0x4068E0; nothing to
 	// keep.
 	return 0;
+}
+
+// gamemd 0x5FDCC0 OverlayClass::GetDrawOffset(Point2D *, int) (?)
+Point2D * OverlayClass::GetDrawOffset(Point2D * result, int overlayIndex)
+{
+	OverlayTypeClass const * const type = OverlayTypeClass::Array.Items[overlayIndex]; // 0xA83D84
+	int y = 0;
+	// The type's own index (+0x294) is compared here, the argument below:
+	// type 0x7E listed at its own place is moved by both.
+	if (type->Tiberium || type->Wall || type->ArrayIndex == 0x7E || type->Crate) { // +0x2A9, +0x2A8, +0x294, +0x2AA
+		y = -12;
+	}
+	if (type->Land == LandType::Railroad) { // +0x298 == 9
+		--y;
+	}
+	if (overlayIndex == 0x7E) {
+		--y;
+	}
+	result->X = 0;
+	result->Y = y;
+	return result;
 }
 
 // gamemd 0x5FDF10 OverlayClass::GetClassID(CLSID *) const

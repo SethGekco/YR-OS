@@ -3,6 +3,7 @@
 #include "abstracttype/abstracttypeclass.h"
 
 class BulletTypeClass;
+class WarheadTypeClass;
 
 // A weapon's rules ([Weapons] in rulesmd.ini): an AbstractTypeClass
 // followed by the weapon keys. Only the fields the converted methods read
@@ -31,5 +32,6 @@ public:
 	int AmbientDamage = 0;                 // +0x98
 	BulletTypeClass * Projectile = nullptr; // +0xA0
 	int Damage = 0;                        // +0xA4
+	WarheadTypeClass * Warhead = nullptr;  // +0xAC
 	bool AreaFire = false;                 // +0x150
 };

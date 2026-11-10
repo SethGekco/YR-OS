@@ -27,6 +27,20 @@ public:
 	// checked against the eight rows.
 	bool CanPlaceBeacon(int houseIndex) const;
 
+	// Clears flag 2 of every beacon (MapClass::UnselectAll calls it, so
+	// the flag marks a selected beacon); nothing before any beacon was
+	// allocated. Named by behavior.
+	void DeselectAll();
+
+	// The first beacon (house by house) less than 128 leptons from the
+	// point, or null. Named by behavior.
+	BeaconClass * BeaconAt(int x, int y, int z) const;
+
+	// The first beacon with flag 2 (selected) that belongs to house
+	// `houseIndex`, or with -1 to any house; null when there is none.
+	// Named by behavior.
+	BeaconClass * SelectedBeacon(int houseIndex) const;
+
 	BeaconClass * Beacons[8][3] = {};  // +0x00
 	int AllocatedCount = 0;            // +0x60
 	Point2D BeaconSize{};              // +0x64

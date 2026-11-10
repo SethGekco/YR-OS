@@ -65,6 +65,21 @@ public:
 	// DeployTime (the transport's door, kept in TechnoClass::UnloadTimer).
 	void APCCloseDoor();
 
+	// Starts the door transition toward "open" over the type's
+	// DeployTime, unless the locomotor is moving or the flag at +0x6AF
+	// (FootClass) is set.
+	void APCOpenDoor();
+
+	// A vehicle on Guard whose position is outside the usable map while
+	// it counts as in the playfield leaves the game: its team is marked
+	// as leaving the map, it is stunned (slot 232) and destroyed (UnInit,
+	// slot 62). True when that happened.
+	bool UpdateEdgeOfWorld();
+
+	// Slot 195 (+0x30C). The entry is a jump to TechnoClass's body.
+	// gamemd 0x740EE0 UnitClass::GetCrew() const
+	InfantryTypeClass * GetCrew() const override { return TechnoClass::GetCrew(); }
+
 	// Whether the unit runs `target` over on its own: a crusher (by type
 	// or by veteran ability 0x11) facing something crushable within
 	// [General] Crush leptons, when its owner allows automatic crushing.

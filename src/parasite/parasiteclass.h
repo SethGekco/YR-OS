@@ -11,11 +11,11 @@ class FootClass;
 // (YRpp ParasiteClass.h), 0x58 bytes: an AbstractClass (0x24 bytes) followed
 // by the fields below. The vtable at 0x7EF890 has AbstractClass's 24 slots.
 // Converted from gamemd 0x6292B0 / 0x6296D0 / 0x6294D0 / 0x62AF50 / 0x62AF60
-// / 0x629720 / 0x62A8E0 / 0x62AB40. Not converted, answering AbstractClass's
-// bodies meanwhile (MERGE): Load 0x6295B0 (slot 5), Save 0x6296B0 (slot 6),
-// the destructor 0x62AF70 (slot 8), PointerExpired 0x62A260 (slot 10) and
-// Update 0x629FD0 (slot 23); UpdateSquid 0x6297F0, ExitUnit 0x62A4A0 and
-// TryInfect 0x62A980 wait for callees (see docs/PLAN.md).
+// / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70. Not converted, answering
+// AbstractClass's bodies meanwhile (MERGE): Load 0x6295B0 (slot 5), Save
+// 0x6296B0 (slot 6), PointerExpired 0x62A260 (slot 10) and Update 0x629FD0
+// (slot 23); UpdateSquid 0x6297F0, ExitUnit 0x62A4A0 and TryInfect 0x62A980
+// wait for callees (see docs/PLAN.md).
 class ParasiteClass : public AbstractClass
 {
 public:
@@ -25,6 +25,12 @@ public:
 	// A parasite of `owner` with no victim, both timers started now with
 	// no time on them, appended to Array.
 	explicit ParasiteClass(FootClass * owner = nullptr);
+
+	// Slot 8 (+0x20): the grapple state is zeroed, a grapple animation is
+	// destroyed (UnInit, slot 62), a parasite whose animation had died
+	// leaves the animation notification list, and the parasite leaves
+	// Array.
+	~ParasiteClass() override;
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.

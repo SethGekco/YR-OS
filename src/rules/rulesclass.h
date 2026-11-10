@@ -163,6 +163,12 @@ public:
 	// ObjectClass::ReceiveCommand compares the health fraction with it.
 	double unknown_double_16F8 = 0.0;  // +0x16F8
 
+	// [General] AmbientChangeRate and AmbientChangeStep (YRpp's names;
+	// the INI reader is not converted). Map actions 71 and 72 overwrite
+	// them.
+	double AmbientChangeRate = 0.0;  // +0x1668
+	double AmbientChangeStep = 0.0;  // +0x1670
+
 	// [WallModel] AlliedWallTransparency, read at 0x66D1F0: allies' walls
 	// do not stop shots.
 	bool AlliedWallTransparency = false;  // +0x1850

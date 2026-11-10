@@ -2,6 +2,7 @@
 
 #include "core/basicstructures.h"
 #include "runtime/randomizer.h"
+#include "runtime/structures.h"
 
 // The current scenario. Only the fields the converted functions touch are
 // declared; names from YRpp's ScenarioClass.h. Converted methods: gamemd
@@ -25,10 +26,20 @@ enum class ScenarioFlag : unsigned int
 	Visceroids = 0x40000,
 };
 
+// A trigger variable of the scenario (YRpp Variable): its name and whether
+// it is set. 0x29 bytes, unaligned.
+struct ScenarioVariable
+{
+	char Name[40] = {};  // +0x00
+	bool Value = false;  // +0x28
+};
+
 class ScenarioClass
 {
 public:
 	static int const WaypointCount = 702;
+	static int const GlobalVariableCount = 50;
+	static int const LocalVariableCount = 100;
 
 	// The one scenario; YRpp's ScenarioClass::Instance.
 	static ScenarioClass * Instance;  // 0xA8B230
@@ -40,6 +51,29 @@ public:
 	// cell.
 	bool IsDefinedWaypoint(int index) const;
 
+	// (?) Counts UniqueID up by one and returns the new value: the number
+	// AbstractClass's constructor gives each object (0x410230 stores it at
+	// +0x0C).
+	int NextUniqueID();
+
+	// Brings the three channels of a lighting tint (1000 = full) into
+	// range: at most 1000, nothing below 1 (those become 0), and at detail
+	// levels 0, 1 and 2 rounded down to a multiple of 128, 64 and 32 (so
+	// few distinct light levels are built at low detail).
+	static void ScenarioLighting(int * red, int * green, int * blue);
+
+	// (?) The value of global variable `index` (0 to 49) into `*value`;
+	// false, and `*value` untouched, for an index outside that range.
+	bool GetGlobalVariable(int index, bool * value) const;
+
+	// (?) The same for local variable `index` (0 to 99).
+	bool GetLocalVariable(int index, bool * value) const;
+
+	// (?) The world coordinates of the cell waypoint `index` holds, lifted
+	// by a bridge's height when the cell carries a bridge (cell flags
+	// 0x100 or 0x400). The index is not checked.
+	CoordStruct * GetWaypointCoords3D(CoordStruct * result, int index) const;
+
 	// The scenario's random number generator (trigger delays, ...). Seeded
 	// here with 0 only so the class stays default-constructible; the
 	// constructor that seeds it is not converted yet.
@@ -47,16 +81,21 @@ public:
 	// (YRpp ScenarioFlags, a bit-field struct there); ScenarioFlag names
 	// the bits.
 	unsigned SpecialFlags = 0;            // +0x00
+	int UniqueID = 0;                     // +0x214  YRpp: "defaults to 1,000,000" (by the constructor, not converted); the last number NextUniqueID gave out
 	Randomizer Random{0u};                // +0x218
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	int HouseIndices[16] = {};            // +0x1180  starting position -> index into HouseClass::Array
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
 	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
+	ScenarioVariable GlobalVariables[GlobalVariableCount];  // +0x1C88
+	ScenarioVariable LocalVariables[LocalVariableCount];    // +0x248A
 	bool TrainCrate = false;              // +0x34A5
 	bool TiberiumGrowthEnabled = false;   // +0x34A6
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
+	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
+	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward
 };
 
 // (?) The cell a waypoint holds when it is not set: a zero-initialized global

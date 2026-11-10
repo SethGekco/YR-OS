@@ -1,8 +1,10 @@
 #include "tactical/tacticalclass.h"
 
+#include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "graphics/matrix3dmath.h"
+#include "map/mapclass.h"
 #include "object/objectclass.h"
 
 TacticalSelectableStruct TacticalClass::TacticalSelectables[500];
@@ -216,4 +218,74 @@ long TacticalClass::GetClassID(ClassID * id) const
 	// The four dwords 0xCF56B38A, 0x11D2240D, 0x60007C81, 0xB55B0508.
 	*id = ClassID{0xCF56B38A, 0x240D, 0x11D2, {0x81, 0x7C, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+namespace {
+
+// The edge picture for each pattern of hidden neighbours (the 256 signed
+// bytes at 0x7F4194). Bit 0x40 is the neighbour at (-1, -1), 0x80 (0, -1),
+// 0x01 (+1, -1), 0x20 (-1, 0), 0x02 (+1, 0), 0x10 (-1, +1), 0x08 (0, +1),
+// 0x04 (+1, +1).
+signed char const OcclusionFrames[256] = {
+	-1, 33, 2, 2, 34, 37, 2, 2, 4, 26, 6, 6, 4, 26, 6, 6,
+	35, 45, 17, 17, 38, 41, 17, 17, 4, 26, 6, 6, 4, 26, 6, 6,
+	8, 21, 10, 10, 27, 31, 10, 10, 12, 23, 14, 14, 12, 23, 14, 14,
+	8, 21, 10, 10, 27, 31, 10, 10, 12, 23, 14, 14, 12, 23, 14, 14,
+	32, 36, 25, 25, 44, 40, 25, 25, 19, 30, 20, 20, 19, 30, 20, 20,
+	39, 43, 29, 29, 42, 46, 29, 29, 19, 30, 20, 20, 19, 30, 20, 20,
+	8, 21, 10, 10, 27, 31, 10, 10, 12, 23, 14, 14, 12, 23, 14, 14,
+	8, 21, 10, 10, 27, 31, 10, 10, 12, 23, 14, 14, 12, 23, 14, 14,
+	1, 1, 3, 3, 16, 16, 3, 3, 5, 5, 7, 7, 5, 5, 7, 7,
+	24, 24, 18, 18, 28, 28, 18, 18, 5, 5, 7, 7, 5, 5, 7, 7,
+	9, 9, 11, 11, 22, 22, 11, 11, 13, 13, -2, -2, 13, 13, -2, -2,
+	9, 9, 11, 11, 22, 22, 11, 11, 13, 13, -2, -2, 13, 13, -2, -2,
+	1, 1, 3, 3, 16, 16, 3, 3, 5, 5, 7, 7, 5, 5, 7, 7,
+	24, 24, 18, 18, 28, 28, 18, 18, 5, 5, 7, 7, 5, 5, 7, 7,
+	9, 9, 11, 11, 22, 22, 11, 11, 13, 13, -2, -2, 13, 13, -2, -2,
+	9, 9, 11, 11, 22, 22, 11, 11, 13, 13, -2, -2, 13, 13, -2, -2,
+};
+
+// The neighbours in the order the executable asks them, with the bit each
+// contributes when it is hidden.
+struct OcclusionNeighbour
+{
+	short X;
+	short Y;
+	unsigned Bit;
+};
+
+OcclusionNeighbour const OcclusionNeighbours[8] = {
+	{-1, -1, 0x40}, {0, -1, 0x80}, {1, -1, 0x01}, {-1, 0, 0x20},
+	{1, 0, 0x02}, {-1, 1, 0x10}, {0, 1, 0x08}, {1, 1, 0x04},
+};
+
+} // namespace
+
+// gamemd 0x6D8700 TacticalClass::GetOcclusion(CellStruct const &, bool) const
+char TacticalClass::GetOcclusion(CellStruct const & cell, bool fog) const
+{
+	// The two halves of the original differ only in the word they read
+	// (AltFlags for the shroud, Flags for the fog) and its bits. The map
+	// asked is the global one.
+	unsigned CellClass::* const word = fog ? &CellClass::Flags : &CellClass::AltFlags;
+	unsigned const anyBits = fog ? 0x3u : 0x18u;  // shroud: Mapped | NoFog
+	unsigned const seenBit = fog ? 0x2u : 0x8u;   // shroud: Mapped
+
+	CellClass const * const centre = MapClass::Instance.GetCellAt(cell);
+	char result = -1;
+	if ((centre->*word & anyBits) == 0) {
+		result = -2;
+	}
+	if ((centre->*word & seenBit) == 0) {
+		return result;
+	}
+	unsigned pattern = 0;
+	for (OcclusionNeighbour const & neighbour : OcclusionNeighbours) {
+		// The coordinates wrap as 16-bit values, as the original's do.
+		CellStruct const at{static_cast<short>(cell.X + neighbour.X), static_cast<short>(cell.Y + neighbour.Y)};
+		if ((MapClass::Instance.GetCellAt(at)->*word & seenBit) == 0) {
+			pattern |= neighbour.Bit;
+		}
+	}
+	return static_cast<char>(OcclusionFrames[pattern]);
 }

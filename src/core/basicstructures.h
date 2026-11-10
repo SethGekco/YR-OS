@@ -83,6 +83,12 @@ static_assert(sizeof(ClassID) == 0x10);
 // runtime/structures.h.
 bool operator==(Vector3D<int> const & left, Vector3D<int> const & right); // CoordStruct
 
+// (?) The cell a position in leptons lies in: X and Y divided by 256,
+// rounding toward zero, as 16-bit words. Named after YRpp's
+// CellClass::Coord2Cell helper; the executable has it as a member function
+// of the coordinate.
+CellStruct Coord2Cell(Vector3D<int> const & coords);
+
 // Point2D's comparison is inlined at every use in the executable (no
 // function of its own).
 inline bool operator==(Point2D const & left, Point2D const & right)

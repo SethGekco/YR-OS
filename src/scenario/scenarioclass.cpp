@@ -1,5 +1,10 @@
 #include "scenario/scenarioclass.h"
 
+#include "cell/cellclass.h"
+#include "game/gameoptionsclass.h"
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+
 CellStruct UndefinedWaypointCell = {0, 0};
 
 // gamemd 0x68BCC0 ScenarioClass::GetWaypointCoords(CellStruct * dest, int index) const
@@ -22,3 +27,88 @@ bool ScenarioClass::IsDefinedWaypoint(int index) const
 }
 
 ScenarioClass * ScenarioClass::Instance = nullptr;
+
+// gamemd 0x68BCB0 ScenarioClass::NextUniqueID() (?)
+int ScenarioClass::NextUniqueID()
+{
+	// The pseudocode shows no return value; the new count is left in EAX
+	// and the one caller (0x410230) stores it.
+	UniqueID = UniqueID + 1;
+	return UniqueID;
+}
+
+// gamemd 0x555AC0 ScenarioClass::ScenarioLighting(int *, int *, int *)
+void ScenarioClass::ScenarioLighting(int * red, int * green, int * blue)
+{
+	// A __fastcall: red in ECX, green in EDX, blue on the stack.
+	int * const channels[3] = {red, green, blue};
+	for (int * channel : channels) {
+		if (*channel > 999) {
+			*channel = 1000;
+		}
+	}
+	for (int * channel : channels) {
+		if (*channel < 1) {
+			*channel = 0;
+		}
+	}
+	// The low bits are masked away by the detail level; any other level
+	// (the executable only knows 0 to 2) leaves the values alone.
+	int mask;
+	switch (GameOptionsClass::Instance.DetailLevel) {
+	case 0:
+		mask = ~0x7F;
+		break;
+	case 1:
+		mask = ~0x3F;
+		break;
+	case 2:
+		mask = ~0x1F;
+		break;
+	default:
+		return;
+	}
+	for (int * channel : channels) {
+		*channel &= mask;
+	}
+}
+
+// gamemd 0x689760 ScenarioClass::GetGlobalVariable(int, bool *) const (?)
+bool ScenarioClass::GetGlobalVariable(int index, bool * value) const
+{
+	if (index >= 0 && index < GlobalVariableCount) {
+		*value = GlobalVariables[index].Value;
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x689A00 ScenarioClass::GetLocalVariable(int, bool *) const (?)
+bool ScenarioClass::GetLocalVariable(int index, bool * value) const
+{
+	if (index >= 0 && index < LocalVariableCount) {
+		*value = LocalVariables[index].Value;
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x68BD00 ScenarioClass::GetWaypointCoords3D(CoordStruct *, int) const (?)
+CoordStruct * ScenarioClass::GetWaypointCoords3D(CoordStruct * result, int index) const
+{
+	// No range check on the waypoint in the original either.
+	CellClass const * const cell = MapClass::Instance.GetCellAt(Waypoints[index]);
+	CoordStruct coords;
+	cell->GetCoords(&coords);
+	int z = coords.Z;
+	// The cell's own GetCoords (slot 18) is asked, not the bridge-aware
+	// slot 20; the bridge is added here from the height the executable
+	// keeps at 0xB054BC (the cell level height times four).
+	if ((cell->Flags & 0x500u) != 0) {
+		z += InitialValues::g_b054bc;
+	}
+	result->X = coords.X;
+	result->Y = coords.Y;
+	result->Z = z;
+	return result;
+}

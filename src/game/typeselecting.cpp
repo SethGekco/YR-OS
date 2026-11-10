@@ -6,6 +6,10 @@ bool TypeSelecting = false;
 
 DynamicVectorClass<ObjectClass *> * CommandSelection = nullptr;
 
+int LastSelectionCommand = 0;
+
+bool SelectionCommandFlag = false;
+
 // gamemd 0x732D00 Game::IsTypeSelecting()
 bool IsTypeSelecting()
 {
@@ -28,6 +32,15 @@ void RemoveFromCommandSelection(ObjectClass * object)
 			return;
 		}
 	}
+}
+
+// gamemd 0x731D00 Game::SetLastSelectionCommand(int) (?)
+void SetLastSelectionCommand(int command)
+{
+	// A __fastcall with the value in ECX; the pseudocode shows no
+	// parameter.
+	LastSelectionCommand = command;
+	SelectionCommandFlag = false;
 }
 
 } // namespace Game

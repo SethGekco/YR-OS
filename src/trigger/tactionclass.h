@@ -6,6 +6,7 @@
 
 class HouseClass;
 class ObjectClass;
+struct ActionText;
 class TagTypeClass;
 class TeamTypeClass;
 class TriggerClass;
@@ -14,9 +15,9 @@ class TriggerTypeClass;
 // One action of a trigger type: an AbstractClass (0x24 bytes) followed by
 // the chain link and the action's kind and arguments. Names from YRpp's
 // TActionClass.h; only the fields the converted code reads are declared.
-// Converted from gamemd 0x6E3B60 / 0x6E3EE0. The constructor (0x6DD000)
-// and destructor are not converted yet; TriggerTypeClass::RemoveAction
-// deletes an action through the virtual destructor.
+// Converted from gamemd 0x6E3B60 / 0x6E3EE0 and the handlers below.
+// TriggerTypeClass::RemoveAction deletes an action through the virtual
+// destructor.
 class TActionClass : public AbstractClass
 {
 public:
@@ -53,6 +54,11 @@ public:
 	// NotifyInvalidActionOrEvent.
 	TActionClass();
 
+	// Slot 8 (+0x20), the executable's deleting destructor with the body
+	// inline: the action is announced as gone (to the actions and events),
+	// then leaves NotifyInvalidType, NotifyInvalidActionOrEvent and Array.
+	~TActionClass() override;
+
 	// The action handlers the executable dispatches by kind (YRpp names;
 	// the arguments are the acting house, the attached object, the trigger
 	// and the trigger's cell). Each answers whether it was carried out.
@@ -72,6 +78,64 @@ public:
 	bool SetTiberiumGrowth(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 	bool SetIceGrowth(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 	bool ToggleTrainCrate(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// WakeupAttachedObjects: every techno but the buildings whose tag holds
+	// `trigger`, alive and on the map, sleeping or harmless, goes to Guard.
+	bool WakeupAttachedObjects(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// WakeupAllHarmless: every harmless foot of `house` goes to Guard.
+	bool WakeupAllHarmless(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// WakeupGroup: every sleeping or harmless techno of group Value goes
+	// to Guard.
+	bool WakeupGroup(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SellAttachedBuildings: every placed building whose tag holds
+	// `trigger` is sold (slot 104 with 1); whether there was one.
+	bool SellAttachedBuildings(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// BerserkAttachedInfantry: the same for the infantry, who go berserk
+	// (slot 325).
+	bool BerserkAttachedInfantry(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetTargetCell (the ledger's name): the house's PreferredTargetType
+	// (+0x54EC) takes Value; nothing without a house, true either way.
+	bool SetTargetCell(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// DestroyAllInstancesOfTeam: every team of TeamType is disbanded.
+	bool DestroyAllInstancesOfTeam(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// LightningStormStop: asks a running storm to stop; false without one.
+	bool LightningStormStop(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetAmbientChangeStep / SetAmbientChangeRate: the rule takes Value's
+	// four bytes read as a float (the map writes these two as floats).
+	bool SetAmbientChangeStep(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetAmbientChangeRate(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetAmbientLevel: the scenario's AmbientOriginal takes Value, and its
+	// AmbientTarget too unless a lightning storm is running.
+	bool SetAmbientLevel(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// IonBlastAtWP: an ion blast on the ground at the centre of the
+	// waypoint's cell.
+	bool IonBlastAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetTechLevelOfTechnoType: the last techno type whose ID is TechnoID
+	// (case matters) takes Value as its TechLevel; every house rechecks
+	// its tech tree, found or not.
+	bool SetTechLevelOfTechnoType(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetSWChargeLevel / SetSWRechargeTime / ResetSWRechargeTime: the
+	// house's superweapon number Value. The charge (Value2, 0 to 100
+	// percent) is only set on a superweapon the house has.
+	bool SetSWChargeLevel(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetSWRechargeTime(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ResetSWRechargeTime(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetPreferredTargetCell / SetDefenseCell / SetBaseCenter: the house
+	// takes the waypoint's cell; false without a house or for a waypoint
+	// at cell (0, 0). The Reset handlers clear what these set.
+	bool SetPreferredTargetCell(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ResetTargetCell(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetDefenseCell(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ResetDefenseCell(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetBaseCenter(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ResetBaseCenter(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// FlashBuildingsOfType: every building of the house whose type's ID is
+	// TechnoID (case matters) flashes for Value frames.
+	bool FlashBuildingsOfType(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// (?) The building on the cell under `coords`, else its terrain object
+	// (a tree); null for none and for cell (0, 0). A __fastcall with the
+	// coordinates in ECX; action 99 asks it what to damage.
+	static ObjectClass * FindBuildingOrTerrainAt(CoordStruct const & coords);
 
 	// Action kinds the converted code names (YRpp TriggerAction).
 	enum : int
@@ -103,4 +167,19 @@ public:
 	char TechnoID[0x19] = {};             // +0x54
 	char Text[0x20] = {};                 // +0x6D
 	int Value = 0;                        // +0x90  multipurpose
+};
+
+// (?) A 32-byte text the action code hands around by value (the theme and
+// movie names of TActionClass::Execute). Named by behavior.
+struct ActionText
+{
+	// (?) At most 31 characters of `text`, the rest zero-filled as strncpy
+	// does; null empties the text (only its first byte is written).
+	void Set(char const * text);
+
+	// (?) Takes `source`'s 32 bytes (unless it is this object) and hands a
+	// copy of the result back in `result`.
+	ActionText * Assign(ActionText * result, ActionText const * source);
+
+	char Text[0x20];  // +0x00
 };

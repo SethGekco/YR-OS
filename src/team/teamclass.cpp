@@ -401,3 +401,13 @@ void TeamClass::ComputeCRC(CRCEngine & crc) const
 	crc(IsSuspended);
 	crc(CountObjects, 0x18);
 }
+
+// gamemd 0x6EC3A0 TeamClass::ScanLimit()
+void TeamClass::ScanLimit()
+{
+	AssignMissionTarget(nullptr);
+	for (FootClass * member = FirstUnit; member != nullptr; member = member->NextTeamMember) {
+		member->SetTarget(nullptr); // slot 242
+		member->IsScanLimited = true;
+	}
+}

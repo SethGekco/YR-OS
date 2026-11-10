@@ -191,6 +191,12 @@ public:
 	// that receives the interface pointer; here it is a plain virtual.
 	virtual int Fetch_ID() const;
 
+	// Slot 5 (+0x14) of the same interface vtable: gives the object a new
+	// id, the scenario's next number (0 while there is no scenario). Every
+	// class's interface vtable holds this one function, so it is a plain
+	// method here.
+	void Create_ID();
+
 	// Slot 15 (+0x3C): the house that owns the object. AbstractClass's own
 	// entry is `xor eax, eax; ret`: no house. TechnoClass answers its Owner.
 	// gamemd 0x4104A0 AbstractClass::GetOwningHouse() const
