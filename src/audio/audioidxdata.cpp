@@ -5,6 +5,8 @@
 
 #include <cstdlib>
 
+AudioIDXData * AudioIDXData::Instance = nullptr;
+
 // gamemd 0x401580 AudioIDXData::~AudioIDXData()
 AudioIDXData::~AudioIDXData()
 {

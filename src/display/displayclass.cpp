@@ -68,6 +68,50 @@ void DisplayClass::MarkFoundation(CellStruct const * center, bool mark)
 	}
 }
 
+CellStruct DisplayClass::FoundationBuffer[120];
+
+// gamemd 0x4A8BF0 DisplayClass::SetActiveFoundation(const CellStruct*)
+void DisplayClass::SetActiveFoundation(CellStruct const * foundation)
+{
+	if (CurrentFoundation_Data != nullptr) {
+		CellStruct const old = CurrentFoundation_TopLeftOffset + CurrentFoundation_CenterCell; // 16-bit sums
+		MarkFoundation(&old, false);
+	}
+	// The zero cell at 0x8A03F8.
+	CurrentFoundation_TopLeftOffset = CellStruct{0, 0};
+	if (foundation == nullptr) {
+		CurrentFoundation_Data = nullptr;
+		return;
+	}
+	// The original registers the buffer's (empty) destructor 0x4A8D40 with
+	// atexit on the first call, then copies 120 cells whatever the length
+	// of the list, reading past the end of a shorter one. Nothing reads the
+	// buffer beyond the end marker, so the copy stops there here; a list
+	// with no marker in its first 119 cells gets one in the last slot
+	// (deliberate: the original's readers would run off the buffer).
+	int count = 0;
+	for (; count < 119; ++count) {
+		FoundationBuffer[count] = foundation[count];
+		if (foundation[count].X == 0x7FFF && foundation[count].Y == 0x7FFF) {
+			break;
+		}
+	}
+	if (count == 119) {
+		FoundationBuffer[119] = CellStruct{0x7FFF, 0x7FFF};
+	}
+	CurrentFoundation_Data = FoundationBuffer;
+
+	CellStruct size;
+	FoundationBoundsSize(&size, FoundationBuffer);
+	// Minus (size - 1), as a 16-bit value, halved toward zero.
+	short const negWidth = static_cast<short>(-(size.X - 1));
+	short const negHeight = static_cast<short>(-(size.Y - 1));
+	CurrentFoundation_TopLeftOffset.X = static_cast<short>(negWidth / 2);
+	CurrentFoundation_TopLeftOffset.Y = static_cast<short>(negHeight / 2);
+	CellStruct const topLeft = CurrentFoundation_CenterCell + CurrentFoundation_TopLeftOffset;
+	MarkFoundation(&topLeft, true);
+}
+
 // gamemd 0x4A8EB0 DisplayClass::PassesProximityCheck(ObjectTypeClass*, int, CellStruct*, CellStruct*)
 bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, CellStruct const * foundation,
 	CellStruct const * center) const

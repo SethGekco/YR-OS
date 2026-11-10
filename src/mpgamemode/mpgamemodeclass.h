@@ -17,9 +17,48 @@ class HouseClass;
 // address and what it waits for. The constructor (0x5D5B60, reads the
 // mode's INI file) is not converted, so the class is built with default
 // members for now.
+//
+// A player's team number is NodeNameType::SpectatorFlag (+0x6B) of his
+// entry in the lobby's list NodeNameType::Array (0xA8DA74): 0xFFFFFFFF for
+// an observer, otherwise what the mode's slots 4 to 6 and the teams' slot 2
+// put there.
 class MPGameModeClass
 {
 public:
+	// The makers of the modes (RTTI names MultiplayerGameMode::
+	// InitializerBase, vtable 0x7EEE74, and MultiplayerGameMode::
+	// Initializer<Mode>, six vtables 0x7EEE80 to 0x7EEEBC; YRpp shows only
+	// a struct Initializer). Two slots each.
+	class InitializerBase
+	{
+	public:
+		// Slot 0 (+0x00): nothing to release.
+		virtual ~InitializerBase();
+
+		// Slot 1 (+0x04): the new mode; the base makes none (the vtable's
+		// entry is the shared "return 0" at 0x4C9150).
+		virtual MPGameModeClass * Allocate(WideWstring * name, WideWstring * tooltip,
+			Wstring * iniFilename, Wstring * mapFilter, bool aiAllowed, int index)
+		{
+			(void)name; (void)tooltip; (void)iniFilename; (void)mapFilter; (void)aiAllowed; (void)index;
+			return nullptr;
+		}
+	};
+
+	// One per mode. Slot 1 (0x5D8170, 0x5D81B0, 0x5D81F0, 0x5D8230,
+	// 0x5D8270, 0x5D82B0) is `new Mode(the six arguments)` and waits for
+	// the modes' constructors (0x5C0DD0 and its siblings over 0x5D5B60),
+	// so it is pure here.
+	template<class Mode>
+	class Initializer : public InitializerBase
+	{
+	public:
+		~Initializer() override;
+
+		MPGameModeClass * Allocate(WideWstring * name, WideWstring * tooltip,
+			Wstring * iniFilename, Wstring * mapFilter, bool aiAllowed, int index) override = 0;
+	};
+
 	// Slot 0 (+0x00): deletes the teams and the INI.
 	virtual ~MPGameModeClass();
 
@@ -35,14 +74,18 @@ public:
 	// gamemd 0x5C0E50 MPGameModeClass::vt_entry_0C(DWORD)
 	virtual bool vt_entry_0C(unsigned unknown) { (void)unknown; return true; }
 
-	// Slot 4 (+0x10): 0x5D62C0, gives every player his own team number
-	// (-1 for observers). Waits for NodeNameType::Array (0xA8DA74) and
-	// NodeNameType +0x6B.
-	virtual bool vt_entry_10() = 0;
+	// Slot 4 (+0x10): gives every player his own team number, his index in
+	// the lobby's list, and 0xFFFFFFFF to those whose country is -3 (the
+	// observers). True.
+	virtual bool vt_entry_10();
 
-	// Slot 5 (+0x14).
+	// Slot 5 (+0x14): whether the teams as the players chose them make a
+	// legal game. `message` is the string the siege mode's override writes
+	// its complaint to (the object it calls WideWstring's assignment
+	// 0x7B6880 on; YRpp's DWORD); the base accepts everything and leaves
+	// it alone.
 	// gamemd 0x5D6310 MPGameModeClass::vt_entry_14(DWORD)
-	virtual bool vt_entry_14(unsigned unknown) { (void)unknown; return true; }
+	virtual bool vt_entry_14(WideWstring * message) { (void)message; return true; }
 
 	// Slot 6 (+0x18).
 	// gamemd 0x5D6340 MPGameModeClass::vt_entry_18()
@@ -142,9 +185,9 @@ public:
 	// gamemd 0x5C0F00 MPGameModeClass::vt_entry_78(DWORD)
 	virtual void vt_entry_78(unsigned unknown) { (void)unknown; }
 
-	// Slot 31 (+0x7C): 0x5D6790, clears bit 10 of the scenario's special
-	// flags. Waits for ScenarioClass +0x00 (SpecialFlags).
-	virtual bool UnfixAlliances() = 0;
+	// Slot 31 (+0x7C): clears bit 10 (0x400) of the scenario's special
+	// flags. True.
+	virtual bool UnfixAlliances();
 
 	// Slots 32 to 34 (+0x80, +0x84, +0x88): 0x5D6BE0, 0x5D6C70, 0x5D74A0,
 	// not converted.
@@ -252,17 +295,23 @@ public:
 	~MPManBattleClass() override;
 };
 
-// Free for all (RTTI name FreeForAll, vtable 0x7EE424). Slots 4 to 6 and 20
-// (0x5C5D30, 0x5C5D40, 0x5C5D90, 0x5C5DD0) wait with the base's slot 4 and
-// the dropdown.
+// Free for all (RTTI name FreeForAll, vtable 0x7EE424). Slot 20 (0x5C5DD0)
+// is the dropdown, not converted.
 class MPFreeForAllClass : public MPGameModeClass
 {
 public:
 	~MPFreeForAllClass() override;
 
-	// Slots 5 and 6 (+0x14, +0x18): 0x5C5D40, 0x5C5D90, not converted.
-	bool vt_entry_14(unsigned unknown) override = 0;
-	bool vt_entry_18() override = 0;
+	// Slot 4 (+0x10): the base's, as a function of its own (a jump to
+	// 0x5D62C0).
+	// gamemd 0x5C5D30 MPFreeForAllClass::vt_entry_10()
+	bool vt_entry_10() override { return MPGameModeClass::vt_entry_10(); }
+
+	// Slots 5 and 6 (+0x14, +0x18): after the base's answer (false is
+	// passed on), every player who is not an observer is alone in his team
+	// again: his team number is his index. True.
+	bool vt_entry_14(WideWstring * message) override;
+	bool vt_entry_18() override;
 
 	// Slot 16 (+0x40).
 	// gamemd 0x5C5E30 MPFreeForAllClass::vt_entry_40()
@@ -280,31 +329,46 @@ public:
 	bool vt_entry_8C() override = 0;
 };
 
-// Unholy alliance (RTTI name UnholyAlliance, vtable 0x7EE814). Slots 4 to 6
-// (0x5CB3F0, 0x5CB400, 0x5CB430) set and test the session's Bases option
-// (0xA8B258), which src/session does not declare yet; slot 50 (0x5CB440) is
-// not converted.
+// Unholy alliance (RTTI name UnholyAlliance, vtable 0x7EE814): the mode is
+// played with bases. Slot 50 (0x5CB440) is not converted.
 class MPUnholyAllianceClass : public MPGameModeClass
 {
 public:
 	~MPUnholyAllianceClass() override;
 
-	// Slots 5 and 6 (+0x14, +0x18): 0x5CB400, 0x5CB430, not converted.
-	bool vt_entry_14(unsigned unknown) override = 0;
-	bool vt_entry_18() override = 0;
+	// Slots 4 and 6 (+0x10, +0x18): turn the session's Bases option
+	// (0xA8B258) on, nothing else: the base's slot 4 is not called, so the
+	// players' team numbers stay as they are. The original returns with
+	// AL = 1, the byte it stored.
+	bool vt_entry_10() override;
+	bool vt_entry_18() override;
+
+	// Slot 5 (+0x14): legal only with bases on (and when the base agrees).
+	bool vt_entry_14(WideWstring * message) override;
 };
 
-// Siege (RTTI name MultiplayerSiege, vtable 0x7EE6FC). Slots 4, 5, 33, 48
-// and 50 (0x5CA680, 0x5CA6D0, 0x5CA800, 0x5CA9B0, 0x5CAAC0) are not
-// converted; slot 31 (0x5CA7F0) jumps to the base's UnfixAlliances and
-// waits with it.
+// Siege (RTTI name MultiplayerSiege, vtable 0x7EE6FC): one defender (team
+// number 1) against the attackers (team number 2); team number 0 is the
+// observers' as the mode reads it. Slots 33 and 50 (0x5CA800, 0x5CAAC0)
+// are not converted.
 class MPSiegeClass : public MPGameModeClass
 {
 public:
 	~MPSiegeClass() override;
 
-	// Slot 5 (+0x14): 0x5CA6D0, not converted.
-	bool vt_entry_14(unsigned unknown) override = 0;
+	// Slot 4 (+0x10): after the base's numbering, the first player is the
+	// defender and the second an attacker. The loop meant for "everyone
+	// else attacks" writes the second player's entry every time, so the
+	// third and later players keep the numbers the base gave them (their
+	// indices, 2 and up).
+	bool vt_entry_10() override;
+
+	// Slot 5 (+0x14): the base's answer first; then exactly one defender
+	// and at least one attacker are required, and nobody may be in another
+	// team but 0. Each failure puts its string table text in `*message`
+	// (MP:OnlyOneBeseiged, MP:IllegalTeam, MP:NoDefender, MP:NoAttackers)
+	// and answers false.
+	bool vt_entry_14(WideWstring * message) override;
 
 	// Slot 6 (+0x18): the base's answer, coded as its own function (a jump
 	// to 0x5D6340).
@@ -314,6 +378,16 @@ public:
 	// Slot 15 (+0x3C): no computer players, whatever the INI says.
 	// gamemd 0x5CA7E0 MPSiegeClass::IsAIAllowed()
 	bool IsAIAllowed() override { return false; }
+
+	// Slot 31 (+0x7C): the base's, as a function of its own (a jump to
+	// 0x5D6790).
+	// gamemd 0x5CA7F0 MPSiegeClass::UnfixAlliances() (?)
+	bool UnfixAlliances() override { return MPGameModeClass::UnfixAlliances(); }
+
+	// Slot 48 (+0xC0): the mode's three teams appended to `teams`, in the
+	// order observers, defender, attackers. A team the list cannot take
+	// (full and unable to grow) is neither listed nor freed.
+	void CreateMPTeams(DynamicVectorClass<MPTeam *> * teams) override;
 };
 
 // (?) Cooperative campaign (RTTI name MPCooperative, vtable 0x7EE27C; YRpp
@@ -357,7 +431,7 @@ public:
 	// 0x5C30C0, 0x5C35F0, 0x5C2A60, 0x5C21A0, 0x5C3F80, 0x5C4110, 0x5C3F30,
 	// 0x5C3710, 0x5C44E0, 0x5C42D0, 0x5C46E0, 0x5C4CA0, 0x5C4E90, 0x5C4670).
 	// Pure again here so that the base's answers do not stand in for them.
-	bool vt_entry_14(unsigned unknown) override = 0;
+	bool vt_entry_14(WideWstring * message) override = 0;
 	bool vt_entry_18() override = 0;
 	bool vt_entry_1C(unsigned unknown) override = 0;
 	void vt_entry_20() override = 0;
@@ -384,3 +458,16 @@ public:
 
 	bool Unknown_340 = false;  // +0x340  (?) raised by slot 9 and by slot 22 (0x5C2040) when the list changed
 };
+
+// The seven deleting destructors (the ledger's "Deallocate" names) restore
+// the base's vtable and free the object when asked: nothing of their own.
+// gamemd 0x5D7FF0 MPGameModeClass::Initializer<MPBattleClass>::~Initializer() (?)
+// gamemd 0x5D8010 MPGameModeClass::Initializer<MPManBattleClass>::~Initializer() (?)
+// gamemd 0x5D8030 MPGameModeClass::Initializer<MPSiegeClass>::~Initializer() (?)
+// gamemd 0x5D8050 MPGameModeClass::Initializer<MPUnholyAllianceClass>::~Initializer() (?)
+// gamemd 0x5D8070 MPGameModeClass::Initializer<MPFreeForAllClass>::~Initializer() (?)
+// gamemd 0x5D8090 MPGameModeClass::Initializer<MPCooperativeClass>::~Initializer() (?)
+template<class Mode>
+MPGameModeClass::Initializer<Mode>::~Initializer()
+{
+}

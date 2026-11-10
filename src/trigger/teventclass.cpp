@@ -121,3 +121,20 @@ void TEventClass::PointerExpired(AbstractClass * object, bool removed)
 		TeamType = nullptr;
 	}
 }
+
+#include "runtime/crc.h"
+#include "team/teamtypeclass.h"
+
+// gamemd 0x71F820 TEventClass::ComputeCRC(CRCEngine &) const
+void TEventClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	if (NextEvent != nullptr) {
+		crc(NextEvent->Fetch_ID());
+	}
+	crc(EventKind);
+	if (TeamType != nullptr) {
+		crc(TeamType->Fetch_ID());
+	}
+	crc(Value);
+}

@@ -98,9 +98,14 @@ public:
 	// is not full.
 	bool CanBeRepaired() const override;
 
-	// Slot 44 (+0xB0). Pure: TechnoClass's body (0x6F3AD0, 653 bytes) is not
-	// converted.
-	CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const override = 0;
+	// Slot 44 (+0xB0): where a weapon's muzzle is in the world. The type's
+	// offset (the weapon's FLH; for a negative index the type's
+	// AlternativeFLH[-index - 1], nothing past the fifth) plus `base`, turned
+	// by the turret facing on the body's draw matrix (a foot with a
+	// locomotor) or on the identity (anything else), and added to the
+	// render coordinates. Every second shot of a burst mirrors the lateral
+	// offset.
+	CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const override;
 
 	// Slot 63 (+0xFC). 0x703850 is vtable-only: Uncloak(false).
 	void Reveal() override;
@@ -298,6 +303,12 @@ public:
 	// Slot 194 (+0x308): the direction the turret points (slot 170).
 	virtual DirStruct * GetRealFacing(DirStruct * buffer) const;
 
+	// Slot 196 (+0x310), YRpp's name: true for everything but a vehicle.
+	// A vehicle answers false while it is in a tunnel (TubeIndex 0 or
+	// more) and its CanDeployNow (slot 313) holds, or while its EMP lock
+	// counts down (slot 223).
+	virtual bool vt_entry_310() const;
+
 	// Slot 212 (+0x350): false for a TechnoClass; BuildingClass answers
 	// for its power.
 	// gamemd 0x701190 TechnoClass::IsPowerOnline() const
@@ -384,6 +395,112 @@ public:
 	virtual bool CanUseWaypoint() const;
 	virtual bool CanAttackOnTheMove() const;
 
+	// Slot 14 (+0x38): the owner's index in HouseClass::Array. The owner is
+	// not checked for null.
+	int GetOwningHouseIndex() const override;
+
+	// Slot 24 (+0x60): forgets `anim` where it is this object's BehindAnim,
+	// DrainAnim, MindControlRingAnim or DeployAnim, then ObjectClass's.
+	void AnimPointerExpired(AnimClass * anim) override;
+
+	// Slot 25 (+0x64): alive, placed, in the playfield, not a building,
+	// discovered by the player, of a Selectable type and owned by a house
+	// the player controls.
+	bool IsSelectable() const override;
+
+	// Slot 35 (+0x8C): the type's GetOwners.
+	unsigned GetTypeOwners() const override;
+
+	// Slot 39 (+0x9C): not deactivated, owned by a house the player
+	// controls, with a turret weapon that has a type, and not under EMP.
+	bool IsActive() const override;
+
+	// Slot 40 (+0xA0): whether the player may give this object orders.
+	bool IsControllable() const override;
+
+	// Slot 71 (+0x11C): an object the player discovered is forgotten again
+	// unless a human controls its owner.
+	void Undiscover() override;
+
+	// Slot 79 (+0x13C): never for a slave, a deactivated object, one in a
+	// bunker, or a tethered one standing on a building; else ObjectClass's.
+	bool CanBeSelectedNow() const override;
+
+	// Slot 82 (+0x148): starts the flash, unless the object is disguised
+	// for the player without a disguise house.
+	void Flash(int duration) override;
+
+	// Slots 86 and 87 (+0x158, +0x15C): the airstrike tint timer.
+	void StopAirstrikeTimer() override;
+	void StartAirstrikeTimer(int duration) override;
+
+	// Slot 120 (+0x1E0): neither being warped out nor warping out itself.
+	bool IsNotWarping() const override;
+
+	// Slot 165 (+0x294): whether a self-healing object (the type's
+	// SelfHealing, or the veteran/elite SELF_HEAL ability) gains a point
+	// this frame: every RepairRate minutes' worth of frames, while damaged
+	// and alive.
+	virtual bool ShouldSelfHealOneStep() const;
+
+	// Slot 175 (+0x2BC): what selling the object pays, the type's GetRefund
+	// for the owner.
+	virtual int GetRefund() const;
+
+	// Slots 181 to 183 (+0x2D4, +0x2D8, +0x2DC): the threat values a
+	// building's weapons give; 0 for a TechnoClass. BuildingClass overrides
+	// them.
+	virtual int GetAntiAirValue() const;
+	virtual int GetAntiArmorValue() const;
+	virtual int GetAntiInfantryValue() const;
+
+	// Slot 191 (+0x2FC): the cell of the dock coordinates for `docker`
+	// (slot 42). The third argument is not read.
+	virtual CellStruct * vt_entry_2FC(CellStruct * result, TechnoClass * docker, unsigned unused) const;
+
+	// Slot 193 (+0x304): writes the empty cell (0, 0) and answers 0; the
+	// first argument is not read. FootClass and BuildingClass override it.
+	virtual int vt_entry_304(unsigned unused, CellStruct * cell);
+
+	// Slots 202 and 203 (+0x328, +0x32C): whether the cell the object is in
+	// is sensed by the player's house, or by `house`. False without a house.
+	virtual bool IsSensorVisibleToPlayer() const;
+	virtual bool IsSensorVisibleToHouse(HouseClass * house) const;
+
+	// Slots 214 to 218 (+0x358 ... +0x368): the voice responses. Each plays
+	// (QueueVoice) the type's sound for the event; VoiceEnter and
+	// VoiceHarvest fall back on VoiceMove, VoiceCapture on VoiceEnter.
+	// VoiceSelect and VoiceMove pick one of the type's list at random
+	// (nothing for an empty list); VoiceSelect uses the enslaved list for a
+	// slave and the deactivated list for a deactivated object.
+	virtual void VoiceEnter();
+	virtual void VoiceHarvest();
+	virtual void VoiceSelect();
+	virtual void VoiceCapture();
+	virtual void VoiceMove();
+
+	// Slots 224 and 225 (+0x380, +0x384): false for a TechnoClass (the
+	// shared stubs 0x459E40 and 0x41BF80). FootClass overrides 224.
+	virtual bool IsParalyzed() const;
+	virtual bool CanCheer() const;
+
+	// Slot 255 (+0x3FC): the type's Turret. BuildingClass overrides it.
+	virtual bool HasTurret() const;
+
+	// Slot 265 (+0x424): one round of ammunition back when the reload timer
+	// has run out and the magazine is not full, then the next reload.
+	virtual void Reload();
+
+	// Slot 267 (+0x42C): the target's center while attacking, else the
+	// object's own location.
+	virtual CoordStruct * GetAttackCoordinates(CoordStruct * result) const;
+
+	// Slot 271 (+0x43C): the draw flags of a disguise that blinks: while
+	// the blink timer runs for an object the player does not control the
+	// flags pass unchanged, otherwise bits 2 or 4 are added by the phase of
+	// a 256-frame cycle since the disguise was made.
+	virtual unsigned GetDisguiseFlags(unsigned existingFlags) const;
+
 	// YRpp's Unsorted::MoveFeedback (the [Options] MoveFeedback switch;
 	// the executable's data starts it at 1). MERGE: lives here until the
 	// options globals have a home.
@@ -417,6 +534,11 @@ public:
 	// Whether a veteran or elite ability applies: veterans have the type's
 	// VeteranAbilities, elites both lists. The ability index is not checked.
 	bool HasAbility(int ability) const;
+
+	// Takes this object's recorded ThreatPosed out of `cell`'s threat for
+	// its house and puts the current GetThreatValue() in; nothing for a null
+	// cell.
+	void UpdateThreatInCell(CellClass * cell);
 
 	// Damage plus AmbientDamage of weapon `which`; with -1, of the current
 	// weapon on a multi-turret non-gattling type, otherwise the average of

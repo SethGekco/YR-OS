@@ -10,7 +10,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 51 globals
+// defined in initialvalues.cpp in the executable's order, as are the 60 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -20,6 +20,7 @@
 #include <limits>
 #include "runtime/vectorclass.h"
 #include "runtime/wstring.h"
+#include "ui/shapebuttonclass.h"
 
 // The element classes of the constructed vectors (pointers only, so a
 // declaration is enough; their headers are not pulled in here).
@@ -37,6 +38,7 @@ class InfantryClass;
 class MixFileClass;
 class ObjectClass;
 class OverlayClass;
+class SlaveManagerClass;
 class SpawnManagerClass;
 class SuperClass;
 class TagClass;
@@ -1367,7 +1369,7 @@ inline constexpr short g_89e748 = 0; // gamemd 0x47b2f0
 inline constexpr short g_89e74a = 0; // gamemd 0x47b2f0
 // 0x89e758 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e4eb0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89e758 = 0x1.0c152382d7365p+0; // gamemd 0x47b1e0
-// 0x89e778
+// 0x89e778: also declared in src/cell/cellclass.cpp
 inline constexpr int g_89e778 = 0; // gamemd 0x47b300
 // 0x89e77c
 inline constexpr int g_89e77c = 0; // gamemd 0x47b300
@@ -1527,7 +1529,7 @@ inline constexpr short g_89e9d0 = 0; // gamemd 0x48e430
 inline constexpr short g_89e9d2 = 0; // gamemd 0x48e430
 // 0x89e9e0 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e5208]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89e9e0 = 0x1.0c152382d7365p+0; // gamemd 0x48e320
-// 0x89e9f0
+// 0x89e9f0: also declared in src/cell/cellclass.cpp
 inline constexpr int g_89e9f0 = 128; // gamemd 0x48e480
 // 0x89e9f4
 inline constexpr int g_89e9f4 = 128; // gamemd 0x48e480
@@ -3587,7 +3589,7 @@ inline constexpr short g_abcb30 = 0; // gamemd 0x556930
 inline constexpr short g_abcb32 = 0; // gamemd 0x556930
 // 0xabcb40 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7ed0c0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_abcb40 = 0x1.0c152382d7365p+0; // gamemd 0x556820
-// 0xabcb50
+// 0xabcb50: also declared in src/linetrail/linetrail.cpp, src/linetrail/linetrail.h
 inline constexpr int g_abcb50 = 0; // gamemd 0x556940
 // 0xabcb54
 inline constexpr int g_abcb54 = 0; // gamemd 0x556940
@@ -6031,7 +6033,7 @@ inline constexpr int g_b0b5ac = 0; // gamemd 0x6af100
 inline constexpr int g_b0b5b0 = 0; // gamemd 0x6af100
 // 0xb0b5b4
 inline constexpr int g_b0b5b4 = 0; // gamemd 0x6af100
-// 0xb0b5b8
+// 0xb0b5b8: also declared in src/spawn/slavemanagerclass.cpp
 inline constexpr short g_b0b5b8 = 0; // gamemd 0x6af0b0
 // 0xb0b5ba
 inline constexpr short g_b0b5ba = 0; // gamemd 0x6af0b0
@@ -6735,7 +6737,7 @@ inline constexpr int g_b0ea44 = 0; // gamemd 0x6f2a90
 inline constexpr int g_b0ea48 = 0; // gamemd 0x6f2a90
 // 0xb0ea4c
 inline constexpr int g_b0ea4c = 0; // gamemd 0x6f2a90
-// 0xb0ea50
+// 0xb0ea50: also declared in src/techno/technoclass.cpp
 inline constexpr short g_b0ea50 = 0; // gamemd 0x6f2a40
 // 0xb0ea52
 inline constexpr short g_b0ea52 = 0; // gamemd 0x6f2a40
@@ -10482,7 +10484,7 @@ extern double g_ac13f0;
 extern double g_ac1468;
 // 0xac1448 = (1.0 / [0xac1468]) (0x5f6e30)
 extern double g_ac1448;
-// 0xac1474 = ftol(((Math::tan(([0xac13d0]=1.5707963267948966 - [0xac13f8]=1.0471975511965976)) * [0xac13f0]) * 0.5)) (0x5f6eb0)
+// 0xac1474 = ftol(((Math::tan(([0xac13d0]=1.5707963267948966 - [0xac13f8]=1.0471975511965976)) * [0xac13f0]) * 0.5)) (0x5f6eb0); also declared in src/types/objecttypeclass.cpp
 extern int g_ac1474;
 // 0xac1400 = Math::atan(((double)[0xac1474] * 0.00390625)) (0x5f6ef0)
 extern double g_ac1400;
@@ -11608,7 +11610,7 @@ extern double g_b1d0e0;
 extern double g_b1d130;
 // 0xb1d118 = (1.0 / [0xb1d130]) (0x746f30)
 extern double g_b1d118;
-// 0xb1d138 = ftol(((Math::tan(([0xb1d0c0]=1.5707963267948966 - [0xb1d0e8]=1.0471975511965976)) * [0xb1d0e0]) * 0.5)) (0x746fb0)
+// 0xb1d138 = ftol(((Math::tan(([0xb1d0c0]=1.5707963267948966 - [0xb1d0e8]=1.0471975511965976)) * [0xb1d0e0]) * 0.5)) (0x746fb0); also declared in src/unittype/unittypeclass.h
 extern int g_b1d138;
 // 0xb1d0f0 = Math::atan(((double)[0xb1d138] * 0.00390625)) (0x746ff0)
 extern double g_b1d0f0;
@@ -12065,7 +12067,7 @@ extern double g_b780f0;
 // 0xb78114 = ftol(((double)([0xb78120] * 4) + 0.5)) (0x7b2d10)
 extern int g_b78114;
 
-// Globals constructed by their class's (converted) constructor, 51 of the 236;
+// Globals constructed by their class's (converted) constructor, 60 of the 236;
 // defined in initialvalues.cpp in the executable's order. The rest are listed
 // there as a comment table.
 // 0x884d90 MixFileClass::Array: DynamicVectorClass<MixFileClass *>() (0x40d340)
@@ -12132,10 +12134,28 @@ extern DynamicVectorClass<AnimClass const *> LightningStorm_BoltsPresent;
 extern DynamicVectorClass<EventClass *> g_ac4b48;
 // 0xac4c40: DynamicVectorClass<TechnoClass *>() (0x633720)
 extern DynamicVectorClass<TechnoClass *> g_ac4c40;
+// 0xb04978: ShapeButtonClass::ShapeButtonClass() (0x6528d0)
+extern ShapeButtonClass g_b04978;
+// 0xb04910: ShapeButtonClass::ShapeButtonClass() (0x652920)
+extern ShapeButtonClass g_b04910;
+// 0xb07df8: ShapeButtonClass::ShapeButtonClass() (0x6a4c60)
+extern ShapeButtonClass g_b07df8;
+// 0xb0b3a0 SidebarClass::ToggleRepairButton: ShapeButtonClass::ShapeButtonClass() (0x6a4ca0)
+extern ShapeButtonClass SidebarClass_ToggleRepairButton;
+// 0xb0b328: ShapeButtonClass::ShapeButtonClass() (0x6a4d40)
+extern ShapeButtonClass g_b0b328;
+// 0xb0b408: ShapeButtonClass::ShapeButtonClass() (0x6a4d80)
+extern ShapeButtonClass g_b0b408;
+// 0xb0b5f0 SlaveManagerClass::Array: DynamicVectorClass<SlaveManagerClass *>() (0x6af120)
+extern DynamicVectorClass<SlaveManagerClass *> SlaveManagerClass_Array;
 // 0xb0b880 SpawnManagerClass::Array: DynamicVectorClass<SpawnManagerClass *>() (0x6b6c10)
 extern DynamicVectorClass<SpawnManagerClass *> SpawnManagerClass_Array;
 // 0xb0bc88 Game::COMClasses: DynamicVectorClass<unsigned long>() (0x6bb260)
 extern DynamicVectorClass<unsigned long> Game_COMClasses;
+// 0xb0ccb0: ShapeButtonClass::ShapeButtonClass() (0x6cfc00)
+extern ShapeButtonClass g_b0ccb0;
+// 0xb0cc40: ShapeButtonClass::ShapeButtonClass() (0x6cfc40)
+extern ShapeButtonClass g_b0cc40;
 // 0xb73590: Wstring::Wstring("_Default_") (0x7786e0)
 extern Wstring g_b73590;
 // 0xb73ae0: Wstring::Wstring() (0x77b8d0)

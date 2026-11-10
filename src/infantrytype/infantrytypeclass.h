@@ -25,6 +25,8 @@ public:
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
 	int ArrayIndex = -1;       // +0xDF8  index in InfantryTypeClass::Array
+	bool Occupier = false;     // +0xEB4  may garrison a building (BuildingClass::CanBeOccupiedBy)
+	bool Assaulter = false;    // +0xEB5  may storm a garrisoned building
 	bool Engineer = false;     // +0xEC3  InfantryClass::IsEngineer reads it
 	bool VehicleThief = false; // +0xEC6  hijacks vehicles; one inside a vehicle still counts toward the BuildLimit (HouseClass::CanBuild)
 };

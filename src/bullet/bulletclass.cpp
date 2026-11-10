@@ -1,8 +1,10 @@
 #include "bullet/bulletclass.h"
 
 #include "game/globals.h"
+#include "house/houseclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
+#include "techno/technoclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x468430 BulletClass::LoseTarget()
@@ -88,4 +90,27 @@ unsigned long BulletClass::Release()
 		delete this; // slot 8 with 1: the deleting destructor
 	}
 	return static_cast<unsigned long>(count);
+}
+
+// gamemd 0x4664C0 BulletClass::Construct(BulletTypeClass*, AbstractClass*, TechnoClass*, int, WarheadTypeClass*, int, bool)
+void BulletClass::Construct(BulletTypeClass * type, AbstractClass * target, TechnoClass * owner, int damage,
+	WarheadTypeClass * warhead, int speed, bool bright)
+{
+	Target = target;
+	Speed = speed;
+	WH = warhead;
+	Bright = bright;
+	Health = damage;
+	Type = type;
+	Owner = owner;
+	AnimFrame = 0;
+	AnimRateCounter = type->AnimRate;
+	if (type->FirersPalette && owner != nullptr) {
+		InheritedColor = owner->Owner->ColorSchemeIndex;
+	} else {
+		InheritedColor = -1;
+	}
+	DamageMultiplier = 0x100;
+	NextAnim = nullptr;
+	SpawnNextAnim = false;
 }

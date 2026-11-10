@@ -23,6 +23,10 @@ public:
 	// a dead team type is forgotten. `removed` is not read.
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
+	// Slot 13 (+0x34): the base's words, then the next event's id, the
+	// kind, the team type's id and the value.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x71FA50 TEventClass::Size() const
 	int Size() const override { return 0x58; }

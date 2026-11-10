@@ -4,6 +4,10 @@
 #include "object/objectclass.h"
 #include "runtime/vectorclass.h"
 
+class AnimClass;
+class TechnoClass;
+class WarheadTypeClass;
+
 // A projectile in flight (YRpp BulletClass.h): an ObjectClass followed by
 // its type, firer, flight data and target. Only the type and the target are
 // declared (MERGE: the rest; the vtable at 0x7E46E4 has 125 slots, three of
@@ -60,10 +64,29 @@ public:
 	// of those beyond the first five.
 	void InitScalable();
 
+	// What the firing code fills a new bullet with (the constructor only
+	// links it in): type, target, firer, damage (kept as the bullet's
+	// Health), warhead, speed and whether it lights up; the animation
+	// starts at frame 0 with the type's rate, the color is the firer's
+	// house's for a FirersPalette type (-1 otherwise or without a firer),
+	// the damage multiplier is 256 (one), no follow-up animation.
+	void Construct(BulletTypeClass * type, AbstractClass * target, TechnoClass * owner, int damage,
+		WarheadTypeClass * warhead, int speed, bool bright);
+
 	// Every bullet of a Scalable type in flight (YRpp: ScalableBullets,
 	// the DynamicVectorClass at 0x89DE18).
 	static DynamicVectorClass<BulletClass *> ScalableBullets;
 
 	BulletTypeClass * Type = nullptr; // +0xAC
+	TechnoClass * Owner = nullptr;    // +0xB0   who fired it
+	bool Bright = false;              // +0xE0
 	AbstractClass * Target = nullptr; // +0x10C
+	int Speed = 0;                    // +0x110
+	int InheritedColor = 0;           // +0x114  a ColorScheme index, -1 for none
+	WarheadTypeClass * WH = nullptr;  // +0x128
+	unsigned char AnimFrame = 0;       // +0x12C
+	unsigned char AnimRateCounter = 0; // +0x12D
+	int DamageMultiplier = 0;         // +0x150  in 256ths
+	AnimClass * NextAnim = nullptr;   // +0x154
+	bool SpawnNextAnim = false;       // +0x158
 };

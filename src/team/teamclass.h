@@ -29,6 +29,20 @@ public:
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 10 (+0x28): `object` has died. Whichever of the tag, the owner,
+	// the script, the focus, the queued focus, the spawn cell, the type,
+	// the closest member, the +0x44 word and the target house is `object`
+	// is forgotten. A dead first member is skipped over, but only when it
+	// is `removed` from the game.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): the base's words, then the ids of the type, the
+	// owner and the closest member, the two totals, the first member's
+	// id, what is left on the two timers, the tag's id, twelve of the
+	// flags (+0x77..+0x80, +0x82, +0x83) and the six member counts as raw
+	// bytes.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// gamemd 0x6F0440 TeamClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Team; }
 

@@ -1,0 +1,104 @@
+#pragma once
+
+#include "abstract/abstractclass.h"
+#include "runtime/timer.h"
+
+class InfantryClass;
+class InfantryTypeClass;
+class TechnoClass;
+
+// One slave of a slave miner. Names from YRpp's SlaveManagerClass.h.
+struct SlaveControl
+{
+	// YRpp SlaveControlStatus.
+	enum : int
+	{
+		Unknown = 0,
+		ScanningForTiberium = 1,
+		MovingToTiberium = 2,
+		Harvesting = 3,
+		BringingItBack = 4,
+		Respawning = 5,
+		Dead = 6,
+	};
+
+	// 0x14 bytes in the executable (32-bit pointers).
+	InfantryClass * Slave;      // +0x00
+	int State;                  // +0x04
+	CDTimerClass RespawnTimer;  // +0x08
+};
+
+// The slaves of a slave miner (YRpp SlaveManagerClass.h), 0x64 bytes: an
+// AbstractClass (0x24 bytes) followed by the fields below; of the embedded
+// DynamicVectorClass<SlaveControl*> SlaveNodes at +0x38 only Items and
+// Count are declared. The vtable at 0x7F31F8 has AbstractClass's 24 slots.
+// Not converted, answering AbstractClass's bodies meanwhile (MERGE): Load
+// 0x6B1170 (slot 5), Save 0x6B1300 (slot 6), the destructor 0x6B1390
+// (slot 8) and Update 0x6AF5F0 (slot 23, waits for 0x6AF6C0 and 0x6AFD60).
+// The constructor (0x6AF1A0) is not converted either: a test
+// value-initializes the object.
+class SlaveManagerClass : public AbstractClass
+{
+public:
+	// YRpp SlaveManagerStatus.
+	enum : int
+	{
+		Ready = 0,
+		Scanning = 1,
+		Travelling = 2,
+		Deploying = 3,
+		Working = 4,
+		ScanningAgain = 5,
+		PackingUp = 6,
+	};
+
+	// Slot 11 (+0x2C): 72, YRpp AbstractType::SlaveManager.
+	// gamemd 0x6B1380 SlaveManagerClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::SlaveManager; }
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6B1370 SlaveManagerClass::Size() const
+	int Size() const override { return 0x64; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 13 (+0x34): AbstractClass's, then the manager's state and every
+	// node's, last node first.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Builds the slave of `node` from SlaveType for the owner's house and
+	// takes it off the map; the node keeps whatever CreateObject answered,
+	// null included.
+	void CreateSlave(SlaveControl * node);
+
+	// Marks the node holding `slave` dead and starts its respawn countdown
+	// (RegenRate frames); the slave forgets its owner.
+	void LostSlave(InfantryClass * slave);
+
+	// The miner packs up: the manager turns Ready and every living slave
+	// is told to guard.
+	void AllGuard();
+
+	// The miner deploys: a Ready manager turns Working and every living
+	// slave is told to guard.
+	void Deploy2();
+
+	// Whether a Ready miner should deploy now: always for a house no
+	// human plays, when it stands on ore, or when ore lies within
+	// [General] SlaveMinerShortScan and the last look is
+	// SlaveMinerKickFrameDelay frames old.
+	bool ShouldWakeUpNow();
+
+	TechnoClass * Owner;               // +0x24
+	InfantryTypeClass * SlaveType;     // +0x28
+	int SlaveCount;                    // +0x2C
+	int RegenRate;                     // +0x30  frames a dead slave takes to come back
+	int ReloadRate;                    // +0x34
+	SlaveControl ** SlaveNodes_Items;  // +0x3C DynamicVectorClass::Items
+	int SlaveNodes_Count;              // +0x48 DynamicVectorClass::Count
+	CDTimerClass RespawnTimer;         // +0x50
+	int State;                         // +0x5C  SlaveManagerStatus
+	int LastScanFrame;                 // +0x60
+};

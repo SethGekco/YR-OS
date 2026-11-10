@@ -519,6 +519,115 @@ Foundation pass, 21 functions, all pinned in `tests/w6afoundation_test.cpp`.
   `TeamTypeClass::DestroyAllInstances`.
 - Convertible now: `FindFactory` 0x5F7900 (slot 37).
 
+## Decisions of wave 6b (2026-11-09)
+
+Three range agents, 401 functions (lower 145, middle 115, upper 141), every
+one pinned in `tests/w6l_*`, `tests/w6m_*` or `tests/w6u_*`.
+
+- `// VERIFIES` and its address sit on one line; the ledger reads a line at
+  a time.
+- Every direct callee of `AbstractClass::AnnounceExpiredPointer` 0x7258D0 is
+  now converted: `DisplayClass::SetActiveFoundation` 0x4A8BF0 (the copy stops
+  at the end marker), `CellClass::PointerGotInvalid` (?) 0x485130 (named by
+  behavior, null guard), `LogicClass::PointerGotInvalid` 0x55B880,
+  `MapClass::PointerGotInvalid` 0x577920 (handles an object listed twice),
+  `RulesClass::PointerGotInvalid` 0x678850 (4,531 bytes; 0x67C360 and
+  0x67C3F0 are explicit `DynamicVectorClass` instantiations in
+  `rulesclass.cpp`), `Game::RemoveFromCommandSelection` (?) 0x733160. The
+  `PointerExpired` bodies of TeamClass, TeamTypeClass, TriggerTypeClass,
+  TagClass, TagTypeClass, ScriptTypeClass and TiberiumClass exist.
+- Memory-unsafe originals answered by their observable result: the
+  `ComputeCRC` bodies of TeamClass, TriggerClass, TerrainClass and TagClass
+  leave out the id of a null pointer; the `PointerExpired` bodies of the
+  trigger family leave an empty chain alone for a null object;
+  `TechnoClass::GetOwningHouseIndex` answers -1 without an owner;
+  `ParasiteClass::CanExistOnVictimCell` treats an ownerless parasite as not
+  naval and not a unit; `RadSiteClass::Deactivate` treats a zero
+  `RadLevelDelay` as no steps left (the original divides by zero);
+  `CellClass::CanThisExistHere` reads a null type as not naval;
+  `GameOptionsClass::GetAnimSpeed` answers 0 outside its table;
+  `MapSeedClass::LoadDescription` (?) copies at most 127 characters; a
+  wrapped-negative alpha row in the table blitters reads row 0 and an alpha
+  word past the table reads 0.
+- Quirks kept: `CellClass::FindInfantrySubposition` skips positions 0 and 1;
+  `BuildingClass::CanBeOccupiedBy` keeps the not-equal room test;
+  `BuildingClass::GetShapeNumber` reverses a gate being sold twice;
+  `ABuffer::Blitter` loses a single word and writes nothing for a negative
+  count; `BlitTransLucent50` draws one pixel even for a length of zero or
+  less; `BlitTranslucentWriteAlpha` dims at alpha 0; `LineTrail::DeleteAll`
+  skips an element after each removal; `SpotlightClass::Update` deletes
+  itself; `MapClass::MakeTraversable` answers true for any non-allied
+  visitor; `MapClass::IsAreaFree` keeps its house-index shift mask; the
+  siege mode's slot 4 makes only the second player an attacker; Unholy
+  Alliance slots 4 and 6 do not call the base; `IPXAddressClass::AsString`
+  reads the port from `this`; `TiberiumClass::GetSizeMax` adds to the low
+  dword only; `ScriptTypeClass::PointerExpired` looks the team index up at
+  the first action 18 only; `TriggerTypeClass::PointerExpired` passes
+  `removed` = true whatever the caller gave; `BulletTypeClass::PointerExpired`
+  ignores `removed`; BulletTypeClass slot 27 asks the floor twice.
+- Table blitters (`graphics/xlatblitters.h`): one template per class, one
+  marker per instantiation; 115 functions are 23 distinct bodies. The 31
+  ZRead/ZReadWrite/ZReadWarp classes wait for `ZBuffer::Instance` 0x887644.
+- Locomotors use a single-object COM model; the interface thunks are stacked
+  markers on one definition. `src/platform/com` is a small class registry
+  standing in for the system COM calls. `long` is 64-bit on the host: an
+  HRESULT's sign is tested through `int`.
+- `LogicTags`/`MapTags` are references bound to generated globals; MapClass
+  +0x115C is `CellClass::TaggedCells`. `TickStopwatch` 0x887338 is named by
+  behavior. `LightSourceClass` has no converted destructor yet, so instances
+  stay in `Array`. `TemporalClass` has its destructor and leaves `Array`.
+- `VeinholeMonsterClass` derives from `ObjectClass` (not TerrainClass);
+  0xB1D2F0 is `SharedVeinMap` by behavior.
+- Multiplayer modes: slot 5 takes a `WideWstring *` (YRpp says DWORD); the
+  initializer classes are nested in `MPGameModeClass`, slot 1 pure in the
+  template. `IPXAddressClass` lives in `src/ipx`; all its names are by
+  behavior; `Protocol` 0x828140 starts at 1.
+- `MessageListClass`: the constructor zeroes all buffers; `height` is
+  ignored (always 19); `Init` drops, does not delete, a stray `EditLabel`
+  whose `IsEdit` is false.
+- `ObjectTypeClass::FindFactory(bool allowOccupied, bool requirePower, bool
+  requireCanBuild, HouseClass const * house)` is slot 37. Type-class slots
+  29-31 of BuildingTypeClass, AircraftTypeClass and InfantryTypeClass answer
+  the base body until their owners convert them.
+- `TechnoClass::vt_entry_310` (slot 196) casts a Unit to FootClass: a
+  `FakeTechno` of kind Unit must not call it. `AirstrikeClass::ResetTarget`
+  reads `EliteAirstrikeTeamTypeIndex` +0x30 as the aircraft count.
+  `FootClass::TubeIndex` +0x684 defaults to -1 and is tested as a signed
+  byte. `SHPStruct` has a real destructor; `SHPReference::First` is
+  0xB077B0. `AudioController` has its constructor; `ABuffer::Instance`
+  0x87E8A4 stays null until the ABuffer constructor is converted.
+- `tools/initializers.py` keeps an unnamed generated global too when a
+  source binds it as `InitialValues::g_<address>` (`LogicTags`, `MapTags`).
+- Owed to the next foundation pass:
+  - `AnnounceExpiredPointer` 0x7258D0, then the Tag 0x6E4F60 and Team
+    0x6E8DE0 destructors, `TagClass::DeleteAll` 0x6E5570,
+    `TeamTypeClass::DestroyAllInstances` 0x6F0A70, `TActionClass::DeleteTag`.
+  - ObjectClass slots 55 `Disappear`, 62 `UnInit`, 84 `Deselect` and the
+    slot 89 signature `(CoordStruct const *, int)`; TechnoClass slots
+    181-183, 187, 255 and ObjectTypeClass slot 32 declared virtual.
+  - Fields: `RulesClass::MaxDamage` +0x16C8, `MaxVeinholeGrowth` +0xDC,
+    +0xBC0 `SplashList`, +0x17B4, +0x2F4; `FootClass::LastMapCoords` +0x55C,
+    bytes +0x688 and +0x6AF; `AnimClass` byte +0x195; `BuildingTypeClass`
+    +0x1575, +0x1577, +0xDF8; `InfantryClass` +0x661; `HouseClass::SideIndex`
+    +0x1E8; `ScenarioClass::HouseIndices` +0x1180; `WarheadTypeClass` +0x14D,
+    +0x104 `AnimList`, +0x154; `SuperWeaponTypeClass::Type` +0xB4 and +0xC8;
+    `SuperClass::Type` +0x28 and the SuperClass array 0xA83CBC;
+    `PriorityQueueClass::LMost`/`RMost`.
+  - `ZBuffer::Instance` 0x887644; `Surface::GetPitch` (+0x74); a `BSurface`
+    class (vtable 0x7E2070); `IHouse::Available_Money`; the
+    `Blitter::~Blitter` 0x499CC0 marker; the ToolTipIndex `IndexClass` at
+    ToolTipManager +0x248; `TacticalClass` deriving from `AbstractClass`.
+  - Lower reads `rules.PadAircraft` (0x45EDD0/0x45ED50) and
+    `rules.TeamDelays` (0x4F6EC0) through the fields upper declared;
+    `ObjectClass::FindFactory` 0x5F5C20 calls slot 37 directly;
+    `MapClass::GetTotalDamage` 0x489180 gains its cap once `MaxDamage`
+    exists; the FootClass constructor sets `AbstractFlag::Foot`.
+- Convertible next: `CellClass::RecalcAttributes` 0x47D2B0 once its ten
+  callees are in; `TacticalClass::RegisterDirtyArea` 0x6D2790 (blocks
+  0x4852D0, 0x486E70, `BuildingClass::Mark` 0x43F180, `ObjectClass::Limbo`);
+  FootClass slots 0x4DBDA0, 0x4DBFD0, 0x4DB9B0, 0x4DBA50, 0x4DC810; the
+  Hover/Mech/Jumpjet locomotor slots.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

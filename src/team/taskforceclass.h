@@ -21,6 +21,14 @@ struct TaskForceEntryStruct
 class TaskForceClass : public AbstractTypeClass
 {
 public:
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6E87E0 TaskForceClass::Size() const
+	int Size() const override { return 0xD4; }
+
 	// gamemd 0x6E87D0 TaskForceClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TaskForce; }
 

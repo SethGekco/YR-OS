@@ -12,9 +12,9 @@ class HouseClass;
 // One house's instance of a superweapon. Names from YRpp's SuperClass.h;
 // only the fields the converted methods touch are declared. Converted from
 // gamemd 0x6CB820 / 0x6CC1E0 / 0x6CC260 / 0x6CC280 / 0x6CC290 / 0x6CC360 /
-// 0x6CDE90 / 0x6CE1A0 / 0x6CB4D0 / 0x6CB7B0 / 0x6CC2B0. AnimStage (0x6CBEE0)
-// waits for RulesClass::ChargeToDrainRatio (+0x760); Reset (0x6CE0B0) and
-// StopPreclickAnim (0x6CB830) for an AnimClass field (+0x195).
+// 0x6CDE90 / 0x6CE1A0 / 0x6CB4D0 / 0x6CB7B0 / 0x6CC2B0 / 0x6CBEE0. Reset
+// (0x6CE0B0), StopPreclickAnim (0x6CB830) and ComputeCRC (0x6CE020) wait
+// for an AnimClass field (+0x195).
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3FE8 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
 // overrides with unconverted code are not declared and answer
@@ -87,6 +87,13 @@ public:
 	// for a charge-drain weapon TXT_CHARGING, TXT_READY or TXT_FIRESTORM_ON
 	// by ChargeDrainState; else TXT_READY when ready; else null.
 	WideChar const * NameReadiness() const;
+
+	// The frame of the sidebar's clock overlay for this weapon: 0 when not
+	// present, 54 when ready (not charge-drain), else the charged share of
+	// the recharge time times 54, truncated and capped at 53. A charge-drain
+	// weapon that is draining (state 2) counts down instead: 1 - (time *
+	// ChargeToDrainRatio - left) / (time * ChargeToDrainRatio).
+	int AnimStage() const;
 
 	// The superweapons whose timers the sidebar shows: the
 	// DynamicVectorClass<SuperClass*> at 0xA83D50.

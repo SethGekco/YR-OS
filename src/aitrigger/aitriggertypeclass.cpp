@@ -134,3 +134,126 @@ long AITriggerTypeClass::GetClassID(ClassID * id) const
 	*id = ClassID{0xBA093524, 0x4CF4, 0x11D2, {0xBC, 0x26, 0x00, 0x10, 0x4B, 0x8F, 0xB0, 0x4D}};
 	return 0;
 }
+
+#include "house/houseclass.h"
+#include "session/sessionclass.h"
+#include "text/stricmp.h"
+#include "types/technotypeclass.h"
+
+namespace {
+
+// The count of `object` among what `house` has on the map: the Active
+// counter of its kind (HouseClass +0x558C aircraft, +0x5550 buildings,
+// +0x5578 infantry, +0x5564 vehicles) at the type's array index, which is
+// fetched (slot 16) before the kind is looked at (slot 11).
+int Active_Count(HouseClass * house, TechnoTypeClass const * object)
+{
+	if (object == nullptr) {
+		return 0;
+	}
+	int const index = object->GetArrayIndex();
+	switch (object->WhatAmI()) {
+	case AbstractType::AircraftType:
+		return house->ActiveAircraftTypes.GetItemCount(index);
+	case AbstractType::BuildingType:
+		return house->ActiveBuildingTypes.GetItemCount(index);
+	case AbstractType::InfantryType:
+		return house->ActiveInfantryTypes.GetItemCount(index);
+	case AbstractType::UnitType:
+		return house->ActiveUnitTypes.GetItemCount(index);
+	default:
+		return 0;
+	}
+}
+
+// The comparison both tests end with (a jump table over the operator).
+bool Compare(int count, int operand, int comparator)
+{
+	switch (comparator) {
+	case 0:
+		return count < operand;
+	case 1:
+		return count <= operand;
+	case 2:
+		return count == operand;
+	case 3:
+		return count >= operand;
+	case 4:
+		return count > operand;
+	case 5:
+		return count != operand;
+	default:
+		return false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x41EAF0 AITriggerTypeClass::EnemyHouseOwns(HouseClass*, HouseClass*)
+bool AITriggerTypeClass::EnemyHouseOwns(HouseClass *, HouseClass * enemy) const
+{
+	if (enemy == nullptr) {
+		return false;
+	}
+	return Compare(Active_Count(enemy, ConditionObject), Conditions[0], Conditions[1]);
+}
+
+// gamemd 0x41EE90 AITriggerTypeClass::OwnerHouseOwns(HouseClass*, HouseClass*)
+bool AITriggerTypeClass::OwnerHouseOwns(HouseClass * owner, HouseClass *) const
+{
+	if (owner == nullptr) {
+		return false;
+	}
+	return Compare(Active_Count(owner, ConditionObject), Conditions[0], Conditions[1]);
+}
+
+// gamemd 0x41F2E0 AITriggerTypeClass::LoadFromINIList(CCINIClass*)
+void AITriggerTypeClass::LoadFromINIList(INIClass * ini, int global)
+{
+	char const * const section = "AITriggerTypes";
+	int const keys = ini->GetKeyCount(section);
+	for (int i = 0; i < keys; ++i) {
+		char const * const id = ini->GetKeyName(section, i);
+		// FindOrAllocate, inlined.
+		AITriggerTypeClass * trigger = nullptr;
+		if (Game_stricmp("<none>", id) != 0 && Game_stricmp("none", id) != 0) {
+			for (int k = 0; k < Array.Count; ++k) {
+				if (Game_stricmp(Array.Items[k]->ID, id) == 0) {
+					trigger = Array.Items[k];
+					break;
+				}
+			}
+			if (trigger == nullptr) {
+				trigger = new AITriggerTypeClass(id);
+			}
+			trigger->LoadFromINI(ini); // vtable slot 25
+			trigger->IsGlobal = global;
+		}
+		// The original sets IsEnabled without looking at the pointer: a
+		// global list with a key named "<none>" or "none" writes to address
+		// 0xA4 and crashes. Nothing is written here.
+		if (global == 1 && trigger != nullptr) {
+			trigger->IsEnabled = true;
+		}
+	}
+	if (global != 0) {
+		return;
+	}
+	char const * const enable = "AITriggerTypesEnable";
+	int const enables = ini->GetKeyCount(enable);
+	for (int i = 0; i < enables; ++i) {
+		char const * const id = ini->GetKeyName(enable, i);
+		for (int k = 0; k < Array.Count; ++k) {
+			if (Game_stricmp(Array.Items[k]->ID, id) == 0) {
+				AITriggerTypeClass * const trigger = Array.Items[k];
+				if (trigger != nullptr) {
+					// Outside a campaign (GameMode 0) the value is read and
+					// ignored: every listed trigger is switched on.
+					bool const on = ini->ReadBool(enable, id, false);
+					trigger->IsEnabled = on || SessionClass::Instance.GameMode != 0;
+				}
+				break;
+			}
+		}
+	}
+}

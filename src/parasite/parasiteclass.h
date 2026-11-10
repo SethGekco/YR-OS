@@ -1,0 +1,74 @@
+#pragma once
+
+#include "abstract/abstractclass.h"
+#include "runtime/timer.h"
+#include "runtime/vectorclass.h"
+
+class AnimClass;
+class FootClass;
+
+// What a terror drone or a squid uses to get into, hold and eat its victim
+// (YRpp ParasiteClass.h), 0x58 bytes: an AbstractClass (0x24 bytes) followed
+// by the fields below. The vtable at 0x7EF890 has AbstractClass's 24 slots.
+// Converted from gamemd 0x6292B0 / 0x6296D0 / 0x6294D0 / 0x62AF50 / 0x62AF60
+// / 0x629720 / 0x62A8E0 / 0x62AB40. Not converted, answering AbstractClass's
+// bodies meanwhile (MERGE): Load 0x6295B0 (slot 5), Save 0x6296B0 (slot 6),
+// the destructor 0x62AF70 (slot 8), PointerExpired 0x62A260 (slot 10) and
+// Update 0x629FD0 (slot 23); UpdateSquid 0x6297F0, ExitUnit 0x62A4A0 and
+// TryInfect 0x62A980 wait for callees (see docs/PLAN.md).
+class ParasiteClass : public AbstractClass
+{
+public:
+	// Every parasite: the DynamicVectorClass<ParasiteClass*> at 0xAC4910.
+	static DynamicVectorClass<ParasiteClass *> Array;
+
+	// A parasite of `owner` with no victim, both timers started now with
+	// no time on them, appended to Array.
+	explicit ParasiteClass(FootClass * owner = nullptr);
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 11 (+0x2C): 67, YRpp AbstractType::Parasite.
+	// gamemd 0x62AF60 ParasiteClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::Parasite; }
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x62AF50 ParasiteClass::Size() const
+	int Size() const override { return 0x58; }
+
+	// Slot 13 (+0x34): the base's part, the grapple animation's id when
+	// there is one, the grapple state, frame and delay, and
+	// GrappleAnimGotInvalid.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// One frame of the squid's grapple animation: every third frame (state
+	// 0 or 1) or fourth frame (any other state) the animation moves on one
+	// picture; true once ten pictures are through. The picture shown is
+	// the counter plus ten per facing of the victim (8 facings) plus the
+	// state's block (0 for states 0 and 1, 80 for state 2, 160 otherwise).
+	// The victim is not checked for null.
+	bool UpdateGrapple();
+
+	// Whether `target` can be entered: on the map, alive, with health, not
+	// already eaten, of a Parasiteable type and not in a tank bunker; a
+	// Naval owner also needs the target's cell to be a water tile.
+	bool CanInfect(FootClass * target) const;
+
+	// Whether the parasite may stay in its victim where the victim stands:
+	// never in the air or on a building's cell; an owner that is not Naval
+	// also leaves on a cell with terrain (a UnitClass owner only) and on
+	// water, beach or rock outside a bridge.
+	bool CanExistOnVictimCell() const;
+
+	FootClass * Owner;                 // +0x24
+	FootClass * Victim;                // +0x28
+	CDTimerClass SuppressionTimer;     // +0x2C
+	CDTimerClass DamageDeliveryTimer;  // +0x38
+	AnimClass * GrappleAnim;           // +0x44
+	int GrappleState;                  // +0x48  YRpp ParasiteState
+	int GrappleAnimFrame;              // +0x4C
+	int GrappleAnimDelay;              // +0x50
+	bool GrappleAnimGotInvalid;        // +0x54
+};

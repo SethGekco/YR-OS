@@ -495,3 +495,117 @@ bool TechnoTypeClass::CanAttackMove() const
 	}
 	return false;
 }
+
+#include "rules/rulesclass.h"
+#include "types/weapontypeclass.h"
+
+// gamemd 0x716290 TechnoTypeClass::GetPipMax() const
+int TechnoTypeClass::GetPipMax() const
+{
+	switch (PipScale) {
+	case 1: // Ammo
+		return Ammo;
+	case 2: // Tiberium
+		return WhatAmI() != AbstractType::InfantryType ? 5 : 3;
+	case 3: // Passengers
+		return Passengers;
+	case 4: // Power
+		return 10;
+	case 5: // MindControl
+		// The primary weapon is read without a null check: a type with
+		// PipScale=MindControl and no Primary faults in the executable.
+		// Here it shows no pips.
+		return Weapon[0].WeaponType != nullptr ? Weapon[0].WeaponType->Damage : 0;
+	default:
+		return 0;
+	}
+}
+
+// gamemd 0x711EE0 TechnoTypeClass::GetBuildSpeed() const
+int TechnoTypeClass::GetBuildSpeed() const
+{
+	// fild Cost; fmul BuildSpeed; fmul 0.9 (the double at 0x7F4E80); _ftol.
+	return FPU::Ftol(FPU::Chop_Multiply(
+		FPU::Chop_Multiply(static_cast<double>(Cost), RulesClass::Instance->BuildSpeed), 0.9));
+}
+
+// gamemd 0x712040 TechnoTypeClass::GetCameo() const
+SHPStruct * TechnoTypeClass::GetCameo() const
+{
+	// The player is tested for null before each of the two flags.
+	HouseClass const * const player = HouseClass::CurrentPlayer;
+	if (player != nullptr && player->BarracksInfiltrated
+		&& WhatAmI() == AbstractType::InfantryType && AltCameo != nullptr && Trainable) {
+		return AltCameo;
+	}
+	if (player != nullptr && player->WarFactoryInfiltrated
+		&& (WhatAmI() == AbstractType::UnitType
+			|| (WhatAmI() == AbstractType::BuildingType && UndeploysInto != nullptr))
+		&& AltCameo != nullptr && Trainable) {
+		return AltCameo;
+	}
+	return Cameo;
+}
+
+// gamemd 0x7120D0 TechnoTypeClass::GetRepairStepCost() const
+int TechnoTypeClass::GetRepairStepCost() const
+{
+	// Two integer divisions, then the percentage through the x87:
+	// cost / (Strength / RepairStep). A type weaker than one repair step
+	// (Strength < RepairStep, or RepairStep 0) divides by zero in the
+	// executable; here it pays the minimum, 1.
+	RulesClass const & rules = *RulesClass::Instance;
+	int const cost = GetCost();
+	if (rules.RepairStep == 0) {
+		return 1;
+	}
+	int const steps = Strength / rules.RepairStep;
+	if (steps == 0) {
+		return 1;
+	}
+	int const perStep = cost / steps;
+	int const result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(perStep), rules.RepairPercent));
+	return result > 1 ? result : 1;
+}
+
+// gamemd 0x712120 TechnoTypeClass::GetRepairStep() const
+int TechnoTypeClass::GetRepairStep() const
+{
+	return RulesClass::Instance->RepairStep;
+}
+
+// gamemd 0x711F60 TechnoTypeClass::GetRefund(HouseClass *, bool) const
+int TechnoTypeClass::GetRefund(HouseClass * house, bool fullPrice) const
+{
+	// RefundPercent is a double narrowed to a float local (fstp dword).
+	float rate = FPU::Chop_To_Float(RulesClass::Instance->RefundPercent);
+	if (fullPrice) {
+		rate = 1.0f;
+	}
+	if (house == nullptr) {
+		return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(GetCost()), rate));
+	}
+	// Both multipliers are fetched (country first) before Soylent is
+	// looked at, each narrowed to a float local.
+	float const country = FPU::Chop_To_Float(house->GetCountryCostMultiplier(this));
+	float const plant = FPU::Chop_To_Float(house->GetFactoryPlantCostMultiplier(this));
+	if (Soylent != 0) {
+		// A type with a Soylent value refunds that, scaled by the country
+		// only: neither the factory plants nor RefundPercent apply.
+		return FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(Soylent), country));
+	}
+	int result = FPU::Ftol(FPU::Chop_Multiply(
+		FPU::Chop_Multiply(static_cast<double>(GetCost()), plant), country));
+	// Only a human-controlled house loses the percentage; a computer house
+	// gets its whole cost back.
+	if (house->IsControlledByHuman()) {
+		result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(result), rate));
+	}
+	return result;
+}
+
+// gamemd 0x717800 TechnoTypeClass::GetFlightLevel() const
+int TechnoTypeClass::GetFlightLevel() const
+{
+	return FlightLevel == -1 ? RulesClass::Instance->FlightLevel : FlightLevel;
+}

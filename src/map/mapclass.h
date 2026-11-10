@@ -4,8 +4,11 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class AbstractClass;
 class HouseClass;
 class ObjectClass;
+class TagClass;
+class WarheadTypeClass;
 
 // A link between two path-finding zones (YRpp MapClass.h,
 // ZoneConnectionClass), 0x10 bytes: the cells on either side.
@@ -91,6 +94,9 @@ public:
 	CellClass ** CellItems = nullptr;            // +0x13C  Cells.Items (VectorClass<CellClass*> Cells at +0x138)
 	int CellCapacity = 0;                        // +0x140  Cells.Capacity
 	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
+	// +0x115C: DynamicVectorClass<CellStruct>, the cells that have a tag
+	// attached. It is declared as the static CellClass::TaggedCells (the
+	// address 0x880944 is Instance + 0x115C); the functions here use that.
 
 	// Asks for the screen to be redrawn: the tactical view is flagged as
 	// redrawing (when it exists); a non-zero `mode` is recorded as the
@@ -253,6 +259,45 @@ public:
 	// position when there is none or both ends are the same.
 	CoordStruct * FindFirstFirestorm(CoordStruct * result, CoordStruct const & start, CoordStruct const & end,
 		HouseClass const * house) const;
+
+	// The damage `damage` does through `warhead` to armor `armor` (an index
+	// into the warhead's Verses) `distance` leptons from the blast: 0 for no
+	// damage, no warhead or an inert scenario (ScenarioFlag::Inert); a
+	// negative damage (healing) is returned whole within 8 leptons and is 0
+	// from there on. Else the damage falls off linearly from the full value
+	// at the centre to PercentAtMax of it at CellSpread cells (256 leptons
+	// each), is clamped at 0, multiplied by the armor's Verses and capped at
+	// RulesClass::MaxDamage, every step with the x87's truncation. Beyond
+	// the spread the line keeps falling (down to the clamp). The cap is
+	// applied when the upper range's header declares MaxDamage (MERGE).
+	static int GetTotalDamage(int damage, WarheadTypeClass const * warhead, int armor, int distance);
+
+	// Whether every cell of the rectangle `cells` (in cells) can take a new
+	// building of house `houseIndex`: no terrain object, not a base-spacing
+	// cell of that house (no house for -1; the index is taken modulo 32),
+	// no overlay, passable (Passability 0), flat, no building; and the
+	// rectangle's four corners are usable map (InLocalRadar with the level
+	// check). The cells are looked up on the global map.
+	bool IsAreaFree(RectangleStruct const * cells, int houseIndex) const;
+
+	// Whether `visitor` may walk on at `cell` (YRpp: false when it should
+	// wait for a gate to open). Each gate building on the cell other than
+	// the visitor is asked: one of a house allied with the visitor is told
+	// to open (BuildingClass::MakeTraversable) and its answer returned; one
+	// that is open already answers true; a closed gate of anybody else is
+	// passed over. True when no gate decides.
+	bool MakeTraversable(ObjectClass const * visitor, CellStruct const & cell) const;
+
+	// The tags that listen to the whole map (a tag whose type's flags have
+	// bit 4 is listed). The generated vector at 0x8B41A8, under a name
+	// chosen by behavior.
+	static DynamicVectorClass<TagClass *> & MapTags; // 0x8B41A8
+
+	// MapClass vtable slot 25 (YRpp's name; this model has no virtuals in
+	// the map classes): a tag that is going away is taken off every cell
+	// that has it and out of MapTags. Any other kind of object changes
+	// nothing. `removed` is not read.
+	void PointerGotInvalid(AbstractClass * object, bool removed);
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

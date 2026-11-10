@@ -866,3 +866,29 @@ void ObjectClass::ComputeCRC(CRCEngine & crc) const
 	crc(Location.Y);
 	crc(Location.Z);
 }
+
+namespace
+{
+	// ObjectTypeClass::FindFactory (slot 37, 0x5F7900) is the upper range's:
+	// called once its header declares it under YRpp's name (MERGE); until
+	// then no factory is found.
+	template <typename Type>
+	BuildingClass * Type_FindFactory(Type const * type, bool allowOccupied, bool requirePower, HouseClass const * house)
+	{
+		if constexpr (requires { type->FindFactory(allowOccupied, requirePower, false, house); }) {
+			return type->FindFactory(allowOccupied, requirePower, false, house);
+		} else {
+			(void)type; (void)allowOccupied; (void)requirePower; (void)house;
+			return nullptr;
+		}
+	}
+}
+
+// gamemd 0x5F5C20 ObjectClass::FindFactory(bool, bool) const
+BuildingClass * ObjectClass::FindFactory(bool allowOccupied, bool requirePower) const
+{
+	// The type first (slot 34), then the owner (slot 15), as the original.
+	ObjectTypeClass const * const type = GetType();
+	HouseClass const * const owner = GetOwningHouse();
+	return Type_FindFactory(type, allowOccupied, requirePower, owner);
+}

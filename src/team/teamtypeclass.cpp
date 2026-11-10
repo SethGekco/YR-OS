@@ -94,3 +94,36 @@ TeamTypeClass::TeamTypeClass(char const * id)
 	ArrayIndex = Array.FindItemIndex(this); // slot 4 of the vector
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
 }
+
+#include "team/scripttypeclass.h"
+
+// gamemd 0x6F1030 TeamTypeClass::PointerExpired(AbstractClass *, bool)
+void TeamTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	if (reinterpret_cast<AbstractClass *>(Tag) == object) {
+		Tag = nullptr;
+	}
+	if (reinterpret_cast<AbstractClass *>(Owner) == object) {
+		Owner = nullptr;
+	}
+	if (static_cast<AbstractClass *>(TaskForce) == object) {
+		TaskForce = nullptr;
+	}
+	if (static_cast<AbstractClass *>(ScriptType) == object) {
+		ScriptType = nullptr;
+	}
+	if (ScriptType != nullptr) {
+		ScriptType->PointerExpired(object, removed);
+	}
+}
+
+// gamemd 0x6F1C40 TeamTypeClass::GetClassID(ClassID *) const
+long TeamTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0xD1DBA64E, 0x11D20778, 0x6000A5AC, 0xB55B0508.
+	*id = ClassID{0xD1DBA64E, 0x0778, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}

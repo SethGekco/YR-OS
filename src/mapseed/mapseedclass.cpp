@@ -29,3 +29,19 @@ WideChar const * MapSeedClass::GetUIString_GameSaved()
 {
 	return StringTable::LoadString("GUI:MapSaved", nullptr, "D:\\ra2mdpost\\MapGen.cpp", 0x15D6);
 }
+
+MapSeedClass MapSeedClass::Instance;
+
+// gamemd 0x595710 MapSeedClass::LoadDescription() (?)
+void MapSeedClass::LoadDescription()
+{
+	WideChar const * const text = StringTable::LoadString("TXT_RANDOM_MAP_DESCRIPTION", nullptr,
+		"D:\\ra2mdpost\\MapGen.cpp", 0xF5E);
+	// wcscpy in the original, which writes past the 128 characters of the
+	// buffer for a longer text; here the copy stops at 127.
+	int i = 0;
+	for (; i < 0x7F && text[i] != 0; ++i) {
+		DescriptionBuffer[i] = text[i];
+	}
+	DescriptionBuffer[i] = 0;
+}

@@ -50,8 +50,7 @@ int main()
 	Check("empty array", VeinholeMonsterClass::GetVeinholeMonsterFrom(&cell) == nullptr);
 	VeinholeMonsterClass::ArrayItems = nullptr;
 
-	Check("kinds", a.WhatAmI() == AbstractType::VeinholeMonster && a.TerrainClass::WhatAmI() == AbstractType::Terrain
-		&& FakeTerrain().WhatAmI() == AbstractType::Terrain);
+	Check("kinds", a.WhatAmI() == AbstractType::VeinholeMonster && FakeTerrain().WhatAmI() == AbstractType::Terrain);
 
 	if (failures == 0) {
 		std::printf("ok\n");

@@ -38,6 +38,10 @@ static_assert(sizeof(AudioSampleData) == 0x20);
 class AudioIDXData
 {
 public:
+	// The one index (the pointer at 0x87E294), set when the sound system
+	// starts (0x403ED0). Every AudioController points at this pointer.
+	static AudioIDXData * Instance;
+
 	AudioIDXData() = default;
 
 	// Deletes the two files and the entries. The executable's function

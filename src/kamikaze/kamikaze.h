@@ -10,9 +10,7 @@ class CellClass;
 // The missiles and aircraft that fly into a cell (YRpp Kamikaze.h): one
 // node per aircraft with the cell it dives at, re-aimed twice a second.
 //
-// Add (0x54E3B0) is not converted: it needs AircraftClass +0x6CA and
-// TechnoClass slot 247. Save and Load (0x54E750, 0x54E7B0) wait for an
-// IStream model.
+// Save and Load (0x54E750, 0x54E7B0) wait for an IStream model.
 class Kamikaze
 {
 public:
@@ -24,6 +22,11 @@ public:
 
 	Kamikaze();
 	~Kamikaze();
+
+	// Starts the dive of `aircraft`: one that is not a spawned missile
+	// just crashes; a missile gets a node aimed at the cell under `target`
+	// (null: the cell ahead of it as it faces now) and one round.
+	void Add(AircraftClass * aircraft, AbstractClass * target);
 
 	// Every 30 frames: each aircraft is given one round and sent to attack
 	// its cell.

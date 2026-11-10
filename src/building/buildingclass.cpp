@@ -2,7 +2,13 @@
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
+#include "rules/rulesclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -449,6 +455,102 @@ int BuildingClass::GetFlashingIntensity(int intensity) const
 		intensity += 500;
 	}
 	return intensity;
+}
+
+// gamemd 0x457CE0 BuildingClass::CanBeOccupiedBy(InfantryClass*)
+bool BuildingClass::CanBeOccupiedBy(InfantryClass const * infantry) const
+{
+	if (infantry == nullptr || !Type->CanBeOccupied
+		|| CurrentMission == Mission::Construction || CurrentMission == Mission::Selling) {
+		return false;
+	}
+	CoordStruct center;
+	if (!MapClass::Instance.IsWithinUsableArea(*GetCoords(&center)) || IsBeingWarpedOut()) {
+		return false;
+	}
+	InfantryTypeClass const * const soldier = infantry->Type;
+	if (soldier->Occupier) {
+		// Room is tested with "not equal", so a building that somehow holds
+		// more than MaxNumberOccupants would still let people in.
+		return (Owner == infantry->Owner || Owner->Type->MultiplayPassive)
+			&& GetOccupantCount() != Type->MaxNumberOccupants
+			&& !IsRedHP()
+			&& !infantry->IsMindControlled();
+	}
+	if (soldier->Assaulter) {
+		return !Owner->IsAlliedWith(infantry) && GetOccupantCount() != 0;
+	}
+	return false;
+}
+
+// gamemd 0x43EF90 BuildingClass::GetShapeNumber()
+int BuildingClass::GetShapeNumber() const
+{
+	BuildingTypeClass const * const type = Type;
+	int frame = Animation.Value;
+	if (type->LaserFence) {
+		return static_cast<int>(LaserFenceFrame);
+	}
+	if (type->FirestormWall) {
+		return static_cast<int>(FirestormWallFrame);
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	if (BState == 0) {
+		// The construction animation (state 0). A gate's runs backward, and
+		// so does the one of a building that is being sold; a gate being
+		// sold is therefore reversed twice and plays forward again.
+		auto const & buildup = type->BuildingAnimFrame[0];
+		if (type->Gate) {
+			frame = buildup.Count + buildup.Start - frame - 1;
+		}
+		if (GetCurrentMission() != Mission::Selling) {
+			return frame;
+		}
+		// The original indexes the frames by BState here, which is 0.
+		return buildup.Count + buildup.Start - frame - 1;
+	}
+	if (type->CanBeOccupied) {
+		// A garrisonable building has four frames: empty, empty and
+		// damaged, garrisoned, garrisoned and damaged. Damaged is red
+		// health, or yellow for a type with a positive TechLevel.
+		frame = GetOccupantCount() > 0 ? 2 : 0;
+		if (GetHealthPercentage() <= rules->ConditionRed
+			|| (GetTechnoType()->TechLevel > 0 && GetHealthPercentage() <= rules->ConditionYellow)) {
+			++frame;
+		}
+		// A type nobody can build (TechLevel -1) has no fourth frame.
+		if (type->TechLevel == -1 && frame == 3) {
+			return 1;
+		}
+		return frame;
+	}
+	if (type->Gate) {
+		// A gate at rest: the first frame, or the first of the damaged
+		// set that follows the GateStages + 1 frames of the healthy one.
+		if (rules->ConditionYellow < GetHealthPercentage()) {
+			return 0;
+		}
+		return type->GateStages + 1;
+	}
+	if (rules->ConditionYellow < GetHealthPercentage()) {
+		return frame;
+	}
+	if (BState != 1) {
+		// The damaged frames follow the last frame of the idle, active,
+		// and the two auxiliary animations (states 1, 2, 4 and 5; 3 is
+		// not looked at).
+		int last = type->BuildingAnimFrame[1].Start + type->BuildingAnimFrame[1].Count;
+		static int const Others[] = {2, 4, 5};
+		for (int const state : Others) {
+			int const end = type->BuildingAnimFrame[state].Start + type->BuildingAnimFrame[state].Count;
+			if (last <= end) {
+				last = end;
+			}
+		}
+		return frame + last;
+	}
+	// Idle (state 1) and damaged: the next frame.
+	return frame + 1;
 }
 
 // gamemd 0x459870 BuildingClass::GetAntiAirValue() const

@@ -88,3 +88,103 @@ void RadSiteClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
 }
+
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+namespace {
+
+// The body the four functions below share (inlined in each): the share of
+// the site's level that reaches the cell at `cell`. The two cells are asked
+// for their coordinates (slot 18), the base cell first; the distance is
+// truncated; the share is (spread - distance) / spread * level, in that
+// order, each step chopped as the x87 does.
+double ShareAt(RadSiteClass const & site, CellStruct const & cell)
+{
+	CellClass * base = MapClass::Instance.GetCellAt(site.BaseCell);
+	CellClass * other = MapClass::Instance.GetCellAt(cell);
+	CoordStruct from{};
+	base->GetCoords(&from);
+	CoordStruct to{};
+	other->GetCoords(&to);
+	double const dx = static_cast<double>(from.X - to.X);
+	double const dy = static_cast<double>(from.Y - to.Y);
+	double const dz = static_cast<double>(from.Z - to.Z);
+	int const distance = FPU::Ftol(Math::sqrt(dx * dx + dz * dz + dy * dy));
+	int const spread = site.SpreadInLeptons;
+	if (distance > spread) {
+		return 0.0;
+	}
+	return FPU::Chop_Multiply(
+		FPU::Chop_Divide(static_cast<double>(spread - distance), static_cast<double>(spread)),
+		static_cast<double>(site.RadLevel));
+}
+
+} // namespace
+
+// gamemd 0x65B8F0 RadSiteClass::GetRadLevelAt(CellStruct*)
+double RadSiteClass::GetRadLevelAt(CellStruct const * cell) const
+{
+	return ShareAt(*this, *cell);
+}
+
+// gamemd 0x65B9C0 RadSiteClass::Radiate()
+// Rows first (y outside, x inside), from BaseCell - Spread to BaseCell +
+// Spread inclusive; the counters are ints, cut to shorts for the cell.
+void RadSiteClass::Radiate()
+{
+	int const firstX = BaseCell.X - Spread;
+	int const endX = firstX + 1 + Spread * 2;
+	int const firstY = BaseCell.Y - Spread;
+	int const endY = firstY + 1 + Spread * 2;
+	for (int y = firstY; y < endY; ++y) {
+		for (int x = firstX; x < endX; ++x) {
+			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
+			double const amount = ShareAt(*this, cell);
+			MapClass::Instance.GetCellAt(cell)->RadLevel_Increase(amount);
+		}
+	}
+}
+
+// gamemd 0x65BB50 RadSiteClass::Deactivate()
+// RadTimeLeft / RadLevelDelay is an integer division done once before the
+// loops, also for a site without cells; a zero [Radiation] RadLevelDelay
+// faults in the original (division by zero) and counts as no steps left
+// here.
+void RadSiteClass::Deactivate()
+{
+	int const delay = RulesClass::Instance->RadLevelDelay;
+	double const stepsLeft = static_cast<double>((delay != 0 ? RadTimeLeft / delay : 0) + 1);
+	int const firstX = BaseCell.X - Spread;
+	int const endX = firstX + 1 + Spread * 2;
+	int const firstY = BaseCell.Y - Spread;
+	int const endY = firstY + 1 + Spread * 2;
+	for (int y = firstY; y < endY; ++y) {
+		for (int x = firstX; x < endX; ++x) {
+			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
+			double const share = ShareAt(*this, cell);
+			double const amount = FPU::Chop_Multiply(
+				FPU::Chop_Divide(share, static_cast<double>(LevelSteps)), stepsLeft);
+			MapClass::Instance.GetCellAt(cell)->RadLevel_Decrease(amount);
+		}
+	}
+}
+
+// gamemd 0x65BD00 RadSiteClass::DecreaseRadiation()
+void RadSiteClass::DecreaseRadiation()
+{
+	int const firstX = BaseCell.X - Spread;
+	int const endX = firstX + 1 + Spread * 2;
+	int const firstY = BaseCell.Y - Spread;
+	int const endY = firstY + 1 + Spread * 2;
+	for (int y = firstY; y < endY; ++y) {
+		for (int x = firstX; x < endX; ++x) {
+			CellStruct const cell{static_cast<short>(x), static_cast<short>(y)};
+			double const share = ShareAt(*this, cell);
+			MapClass::Instance.GetCellAt(cell)->RadLevel_Decrease(
+				FPU::Chop_Divide(share, static_cast<double>(LevelSteps)));
+		}
+	}
+}

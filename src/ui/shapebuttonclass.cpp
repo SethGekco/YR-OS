@@ -97,3 +97,101 @@ void ShapeButtonClass::SetLoadedStatus(bool loaded)
 {
 	IsShapeLoaded = loaded;
 }
+
+#include "graphics/shpstruct.h"
+
+#include <new>
+
+ConvertClass * ShapeButtonClass::PalettePal = nullptr;
+
+// gamemd 0x69DCF0 ShapeButtonClass::ShapeButtonClass()
+// IsDrawn (+0x54) and ShapeData (+0x58) are not written here: the
+// executable's buttons are statics, so both start as zero; they do here too.
+ShapeButtonClass::ShapeButtonClass()
+	: ToggleClass(0, 0, 0, 0, 0)
+{
+	IsToFlash = false;
+	FlashDelay = 0;
+	FlashCounter = 0;
+	UseFlash = false;
+	DrawPosition.X = 0;
+	DrawPosition.Y = 0;
+	UseSidebarSurface = false;
+	Drawer = PalettePal;
+	IsAlpha = false;
+	IsShapeLoaded = false;
+}
+
+// gamemd 0x69DD30 ShapeButtonClass::ShapeButtonClass(unsigned int, SHPStruct*, int, int, int, int, bool)
+// The second argument is the shape (YRpp's declaration has six arguments;
+// the function pops seven). FlashCounter (+0x3C) and IsDrawn (+0x54) are not
+// written: zero here.
+ShapeButtonClass::ShapeButtonClass(unsigned id, SHPStruct * shape, int x, int y, int width, int height, bool isAlpha)
+	: ToggleClass(id, x, y, 0, 0)
+{
+	IsToFlash = false;
+	FlashDelay = 0;
+	UseFlash = false;
+	DrawPosition.X = 0;
+	DrawPosition.Y = 0;
+	UseSidebarSurface = false;
+	Drawer = PalettePal;
+	IsAlpha = isAlpha;
+	IsShapeLoaded = false;
+	ShapeData = shape;
+	if (shape != nullptr) {
+		Width = shape->Width;
+		Height = shape->Height;
+	} else {
+		Width = 0;
+		Height = 0;
+	}
+	if (width != 0) {
+		Width = width;
+	}
+	if (height != 0) {
+		Height = height;
+	}
+}
+
+// gamemd 0x69DDC0 ShapeButtonClass::~ShapeButtonClass() (?)
+// ClearShape's body inline, then GadgetClass's destructor (the base chain
+// here).
+ShapeButtonClass::~ShapeButtonClass()
+{
+	ClearShape();
+}
+
+// gamemd 0x69DE00 ShapeButtonClass::SetShape(SHPStruct*, int, int) (?)
+void ShapeButtonClass::SetShape(SHPStruct * shape, int width, int height)
+{
+	ClearShape();
+	ShapeData = shape;
+	if (shape != nullptr) {
+		Width = shape->Width;
+		Height = shape->Height;
+	} else {
+		Width = 0;
+		Height = 0;
+	}
+	if (width != 0) {
+		Width = width;
+	}
+	if (height != 0) {
+		Height = height;
+	}
+}
+
+// gamemd 0x69DE70 ShapeButtonClass::ClearShape()
+// The memory is handed to operator delete as it is: no SHPStruct destructor
+// runs.
+void ShapeButtonClass::ClearShape()
+{
+	if (IsShapeLoaded && ShapeData != nullptr) {
+		::operator delete(ShapeData);
+		ShapeData = nullptr;
+		IsShapeLoaded = false;
+		Width = 0;
+		Height = 0;
+	}
+}

@@ -50,6 +50,24 @@ public:
 	// (integer division), 0 when there is no duration.
 	int GetRadLevel() const;
 
+	// The share of RadLevel that reaches `cell`: falling off in a straight
+	// line with the distance between the cells' coordinates, 0 beyond
+	// SpreadInLeptons. A site without spread divides 0 by 0 for its own
+	// cell (NaN), as the original does.
+	double GetRadLevelAt(CellStruct const * cell) const;
+
+	// Adds each cell's share to the cells of the square of Spread cells
+	// around BaseCell (CellClass::RadLevel_Increase).
+	void Radiate();
+
+	// Takes one step (the share divided by LevelSteps) off every cell of
+	// the square.
+	void DecreaseRadiation();
+
+	// Takes what is left off every cell of the square: the step times
+	// RadTimeLeft / [Radiation] RadLevelDelay + 1.
+	void Deactivate();
+
 	LightSourceClass * LightSource = nullptr; // +0x24
 	CDTimerClass RadLevelTimer;  // +0x28 counts down RadLevelDelay
 	CDTimerClass RadLightTimer;  // +0x34 counts down RadLightDelay

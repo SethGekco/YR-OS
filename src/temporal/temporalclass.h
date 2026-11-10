@@ -12,8 +12,8 @@ class TechnoClass;
 // (YRpp TemporalClass.h), 0x50 bytes in the executable: an AbstractClass
 // (0x24) followed by the fields below. Converted: the constructor
 // (0x71A4E0), Detach (0x71ADE0), GetWarpPerStep (0x71AB10), WhatAmI
-// (0x71B1A0), LetGo (0x71ABC0). CanWarpTarget (0x71AE50) waits for a
-// BuildingTypeClass field (+0x16BD).
+// (0x71B1A0), LetGo (0x71ABC0), JustLetGo (0x71AD40), CanWarpTarget
+// (0x71AE50).
 class TemporalClass : public AbstractClass
 {
 public:
@@ -39,6 +39,10 @@ public:
 	// The loading path and the tests.
 	TemporalClass() = default;
 
+	// Slot 8 (+0x20): takes the weapon out of Array (nothing when it is not
+	// in it).
+	~TemporalClass() override;
+
 	// gamemd 0x71B1A0 TemporalClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Temporal; }
 
@@ -56,6 +60,16 @@ public:
 	// head is unlinked from its neighbours. Target, the links, SourceSW
 	// and the +0x38 pointer are cleared in every case.
 	void LetGo();
+
+	// Detach without the owner's idle mode: the target is released when
+	// there is one, and each neighbour forgets this weapon and detaches
+	// itself (which does send its own owner idle).
+	void JustLetGo();
+
+	// Whether a temporal weapon may erase `target`: its type is Warpable,
+	// it is not iron-curtained, and it is not a vehicle standing in the
+	// weapons factory it is in radio contact with (a unit being built).
+	bool CanWarpTarget(TechnoClass * target);
 
 	// The warp dealt per step: the owner's selected weapon's Damage,
 	// recorded in WarpPerStep, plus that of the weapons before it in the

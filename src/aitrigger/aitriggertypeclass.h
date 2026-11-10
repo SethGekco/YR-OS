@@ -2,6 +2,7 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
+class HouseClass;
 class INIClass;
 class TeamTypeClass;
 class TechnoTypeClass;
@@ -54,6 +55,23 @@ public:
 	// scaled by AITriggerTrackRecordCoefficient (never above zero), clamped
 	// the same way; only TimesCompleted advances.
 	void RegisterFailure();
+
+	// Reads the triggers the INI lists under [AITriggerTypes]: each key's
+	// name is a trigger's ID; "<none>" and "none" name no trigger; one not
+	// in Array yet is made; each loads itself (slot 25) and takes `global`
+	// as its IsGlobal, and a global one is enabled. For a local list (a
+	// map's) the [AITriggerTypesEnable] section then switches the listed
+	// triggers on or off; outside a campaign every listed one goes on.
+	static void LoadFromINIList(INIClass * ini, int global);
+
+	// Two of the condition tests (YRpp AITriggerCondition 0 and 1): how
+	// many of ConditionObject the enemy house (the second argument), or
+	// the owning house (the first), has on the map, compared with the
+	// first comparator's operand by its operator (0 <, 1 <=, 2 ==, 3 >=,
+	// 4 >, 5 !=; anything else: no). No house: no. No object, or one that
+	// is not an aircraft, building, infantry or vehicle type: a count of 0.
+	bool EnemyHouseOwns(HouseClass * owner, HouseClass * enemy) const;
+	bool OwnerHouseOwns(HouseClass * owner, HouseClass * enemy) const;
 
 	int ConditionType = -1;       // +0x98  YRpp: AITriggerCondition
 	int IsGlobal = 0;             // +0x9C  belongs to the global AI INI list, not a map's

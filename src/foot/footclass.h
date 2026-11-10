@@ -22,9 +22,18 @@ class TeamClass;
 class FootClass : public TechnoClass
 {
 public:
+	// Slot 47 (+0xBC): a foot in a tunnel (TubeIndex 0 or more) is on no
+	// bridge; otherwise ObjectClass's answer.
+	bool IsOnBridge(TechnoClass * docker) const override;
+
 	// Slot 48 (+0xC0).
 	// gamemd 0x41C070 FootClass::IsStandingStill() const
 	bool IsStandingStill() const override { return FrozenStill; }
+
+	// Slot 126 (+0x1F8): when TechnoClass brings the suspended mission (and
+	// the last target) back, LastDestination is the destination again
+	// (SetDestination, slot 288, with true).
+	bool Mission_Revert() override;
 
 	// Slots 189 and 190 (+0x2F4, +0x2F8): the field at +0x560.
 	// gamemd 0x41C150 FootClass::GetLastFlightMapCoords(CellStruct *) const
@@ -256,6 +265,7 @@ public:
 	TeamClass * Team = nullptr;             // +0x5D4
 	FootClass * NextTeamMember = nullptr;   // +0x5D8  the team's members are a list threaded through them
 	LocomotionClass * Locomotor = nullptr;  // +0x674  YRpp: ILocomotionPtr
+	signed char TubeIndex = -1;             // +0x684  the tunnel the foot is in; -1 (the constructor's value, 0x4D338F) for none
 	bool IsInitiated = false;               // +0x689  a fully joined member of its team
 	FootClass * ParasiteEatingMe = nullptr; // +0x694  the terror drone or squid inside this object
 	ParasiteClass * ParasiteImUsing = nullptr; // +0x69C  this object's own parasite half

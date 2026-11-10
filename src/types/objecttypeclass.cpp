@@ -74,3 +74,98 @@ CellStruct * ObjectTypeClass::GetFoundationData(bool includeBib) const
 	static CellStruct data[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
 	return data;
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "mission/missioncontrolclass.h"
+#include "types/technotypeclass.h"
+
+// gamemd 0x5F75C0 ObjectTypeClass::vt_entry_78(CoordStruct *) const
+CoordStruct * ObjectTypeClass::vt_entry_78(CoordStruct * result) const
+{
+	*result = CoordStruct{10, 10, 10};
+	return result;
+}
+
+// gamemd 0x5F75E0 ObjectTypeClass::Dimension2(CoordStruct *) const
+CoordStruct * ObjectTypeClass::Dimension2(CoordStruct * result) const
+{
+	// 0xAC1474 is a level's height in leptons, set when the scenario's
+	// theater is read.
+	*result = CoordStruct{0x100, 0x100, InitialValues::g_ac1474 * 2};
+	return result;
+}
+
+// gamemd 0x5F7900 ObjectTypeClass::FindFactory(bool, bool, bool, HouseClass const *) const
+BuildingClass * ObjectTypeClass::FindFactory(bool allowOccupied, bool requirePower, bool requireCanBuild,
+	HouseClass const * house) const
+{
+	BuildingClass * found = nullptr;
+	unsigned const owners = GetOwners();
+	// The count is read once, before the loop.
+	int const count = house->Buildings.Count;
+	for (int i = 0; i < count; ++i) {
+		BuildingClass * const building = house->Buildings.Items[i];
+		if (building->InLimbo) {
+			continue;
+		}
+		if (building->Type->Factory != WhatAmI()) {
+			continue;
+		}
+		if (requirePower && !building->HasPower) {
+			continue;
+		}
+		if (building->GetCurrentMission() == Mission::Selling || building->QueuedMission == Mission::Selling) {
+			continue;
+		}
+		// CanBuild is asked for every candidate (it is the same question
+		// each time); the type is passed as a TechnoTypeClass whatever it
+		// is, as every caller's type is one. Only Buildable (1) passes.
+		if (requireCanBuild && static_cast<int>(const_cast<HouseClass *>(house)->CanBuild(
+				static_cast<TechnoTypeClass const *>(this), true, true)) <= 0) {
+			continue;
+		}
+		if ((owners & building->Type->GetOwners()) == 0) {
+			continue;
+		}
+
+		if (!allowOccupied && building->HasAnyLink() && WhatAmI() == AbstractType::AircraftType) {
+			// An aircraft type and a factory with radio contacts (an
+			// airfield with docked aircraft): only while a dock is free.
+			if (!building->HasFreeLink()) {
+				continue;
+			}
+		} else if (WhatAmI() == AbstractType::UnitType && static_cast<TechnoTypeClass const *>(this)->Naval) {
+			if (!building->Type->Naval) {
+				continue;
+			}
+		} else if (building->Type->Naval) {
+			continue;
+		}
+
+		// The primary factory ends the search; any other candidate is
+		// remembered, so the last one in the house's list wins.
+		if (building->IsPrimaryFactory) {
+			return building;
+		}
+		found = building;
+	}
+	return found;
+}
+
+// gamemd 0x5004E0 ObjectTypeClass::IsBuildCat5(AbstractType, int)
+int ObjectTypeClass::IsBuildCat5(AbstractType kind, int index)
+{
+	if (index < 0) {
+		return 0;
+	}
+	// The lookup comes first and its answer is used only for the two
+	// building kinds (both give the building type).
+	TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index);
+	if (kind != AbstractType::Building && kind != AbstractType::BuildingType) {
+		return 0;
+	}
+	return static_cast<BuildingTypeClass *>(type)->BuildCat;
+}

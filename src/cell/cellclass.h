@@ -4,11 +4,15 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class BuildingTypeClass;
+class FoggedObjectClass;
 class FootClass;
+class HouseClass;
 class ObjectClass;
 class TagClass;
 class TiberiumClass;
 class TubeClass;
+enum class MovementZone : int;
 
 // Ground kinds (YRpp LandType), in the order of the executable's name table
 // at 0x81DA28 ("Clear", "Road", ...); None is what a name lookup fails with.
@@ -105,6 +109,9 @@ public:
 	CoordStruct * GetCenterCoords(CoordStruct * result) const override;
 
 	CellStruct MapCoords{};                     // +0x24
+	DynamicVectorClass<FoggedObjectClass *> * FoggedObjects = nullptr; // +0x28  what the fog hides here; null until something is
+	CellClass * BridgeOwnerCell = nullptr;      // +0x2C
+	AbstractClass * unknown_30 = nullptr;       // +0x30  YRpp: unknown_30; some object the cell points at (PointerGotInvalid clears it)
 	int IsoTileTypeIndex = 0;                   // +0x38
 	TagClass * AttachedTag = nullptr;           // +0x3C
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
@@ -250,6 +257,38 @@ public:
 	// Replaces the attached tag: the old one loses an instance, `tag`
 	// gains one and this cell's position joins TaggedCells.
 	void ReplaceTag(TagClass * tag);
+
+	// (?) An object is going away: the cell forgets it where it is the
+	// attached tag (the tag loses an instance and the cell leaves
+	// TaggedCells), the bridge owner cell, the +0x30 pointer or, for a
+	// fogged object, an entry of FoggedObjects. Named by behavior; slot 5
+	// (PointerExpired, 0x4839F0) is a different function.
+	void PointerGotInvalid(AbstractClass * pointer);
+
+	// Where an infantry heading for `coords` may stand in this cell (on the
+	// bridge with `alt`): the cell's corner (of `coords`, or of the cell's
+	// own position with `useCellCoords`) plus the offset of a free
+	// sub-position, at the map's height under `coords`; (0, 0, 0) when
+	// there is none. With `ignoreContents` the sub-position nearest to
+	// `coords` is given whatever stands there. See the definition for the
+	// search order.
+	CoordStruct * FindInfantrySubposition(CoordStruct * result, CoordStruct const & coords, bool ignoreContents, bool alt, bool useCellCoords);
+
+	// Whether something moving as `speedType` (YRpp SpeedType; 4, Winged,
+	// always may) can enter this cell: the path-finder zone must be `zone`
+	// (-1: any) for `movementZone`, the level `level` (-1: any) must be the
+	// ground's or the bridge's, nothing may occupy it (infantry positions
+	// are not looked at with `ignoreInfantry`, vehicles and buildings not
+	// with `ignoreVehicles`), a wall must be one that movement zone goes
+	// through, and off a bridge the ground must not be impassable for the
+	// speed type.
+	bool IsClearToMove(int speedType, bool ignoreInfantry, bool ignoreVehicles, int zone, MovementZone movementZone, int level, bool isBridge) const;
+
+	// Whether a building of `type` owned by `house` (or, with a null type,
+	// anything moving as `speedType`) may be put on this cell. `speedType`
+	// -1 asks about buildable ground (water for a naval type). Always yes
+	// while a scenario is being set up.
+	bool CanThisExistHere(int speedType, BuildingTypeClass const * type, HouseClass const * house) const;
 
 	// Makes `jumpjet` the occupant of this cell: true when the slot was
 	// free or already its own (the jumpjet is told the cell it occupies);

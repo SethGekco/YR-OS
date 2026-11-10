@@ -5,6 +5,7 @@
 
 class InfantryTypeClass;
 class IsometricTileTypeClass;
+class OverlayTypeClass;
 
 // Building footprints (YRpp GeneralDefinitions.h). The value indexes the
 // width and height tables in buildingtypeclass.cpp.
@@ -89,6 +90,7 @@ public:
 	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
 	bool BuildupLoaded = false;          // +0xE04
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
+	OverlayTypeClass * ToOverlay = nullptr; // +0xE54  the overlay the building turns into (a wall)
 	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
 	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
 	char PowersUpBuilding[0x18] = {};    // +0xE88  the ID of the building this one is an upgrade of (the PowersUpBuilding key, read at 0x45FE50); empty for an ordinary building
@@ -130,6 +132,7 @@ public:
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
 	bool WeaponsFactory = false;         // +0x16BD
+	bool LaserFencePost = false;         // +0x16BE
 	bool LaserFence = false;             // +0x16BF
 	bool FirestormWall = false;          // +0x16C0
 	bool TurretAnimIsVoxel = false;      // +0x16C5

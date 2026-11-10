@@ -10,12 +10,12 @@ The `.CRT$XCU` list at 0x812004 holds 3944 function pointers, run in order by th
 |---|---:|---:|---|
 | constant | 1862 | 4206 | `inline constexpr` in initialvalues.h |
 | computed | 1767 | 1799 | dynamic initializers in initialvalues.cpp (the game's math at startup) |
-| constructor | 236 | 236 | 51 defined in initialvalues.cpp, 185 listed there as a comment table |
+| constructor | 236 | 236 | 60 defined in initialvalues.cpp, 176 listed there as a comment table |
 | other | 61 | 71 | not generated (notes in the TSV) |
 | empty | 18 | 18 | a marker each (nothing to convert) |
 | **total** | **3944** | **6330** | |
 
-Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 51 (24 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
+Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 60 (26 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
 
 Types of the constants: int 2883, double 758, short 507, unsigned char 30, bool 28.
 
@@ -51,6 +51,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | Constructor | Globals |
 |---|---:|
 | `Wstring::Wstring` | 16 |
+| `ShapeButtonClass::ShapeButtonClass` | 8 |
 | `DynamicVectorClass<MixFileClass *>` | 4 |
 | `DynamicVectorClass<AnimClass const *>` | 3 |
 | `DynamicVectorClass<BuildingClass *>` | 2 |
@@ -74,6 +75,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | `DynamicVectorClass<TechnoTypeClass *>` | 1 |
 | `DynamicVectorClass<ObjectClass *>` | 1 |
 | `DynamicVectorClass<EventClass *>` | 1 |
+| `DynamicVectorClass<SlaveManagerClass *>` | 1 |
 | `DynamicVectorClass<SpawnManagerClass *>` | 1 |
 | `DynamicVectorClass<unsigned long>` | 1 |
 | `WideWstring::WideWstring` | 1 |
@@ -82,11 +84,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 67 |
+| declared in src/ already | 75 |
 | inlined constructor of an unnamed class | 27 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 17 |
-| the constructor is not named (FUN_) | 16 |
-| constructor A ShapeButtonClass::ShapeButtonClass not converted | 8 |
+| the constructor is not named (FUN_) | 14 |
 | element class PlanningNodeClass not defined under src/ | 3 |
 | inlined constructor of IndexClass<unsigned short, CommandClass*> | 1 |
 | element class CommandClass not defined under src/ | 1 |
@@ -110,24 +111,17 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | inlined constructor of TiberianSunClassFactory | 1 |
 | constructor A CDDriveManagerClass::CDDriveManagerClass not converted | 1 |
 | element class HouseClass::BuildChoiceClass is nested or a template; a forward declaration cannot name it | 1 |
-| element class IonBlastClass not defined under src/ | 1 |
 | element class IsometricTileTypeClass::TileInsertType is nested or a template; a forward declaration cannot name it | 1 |
-| element class LaserDrawClass not defined under src/ | 1 |
-| element class LightSourceClass not defined under src/ | 1 |
 | element class LightSourceClass::PendingCellClass is nested or a template; a forward declaration cannot name it | 1 |
-| element class LineTrail not defined under src/ | 1 |
 | element class MapRegionClass not defined under src/ | 1 |
 | YRpp declares it a DynamicVectorClass<MovieInfo> (the vtable is DynamicVectorClass<char const *>'s) | 1 |
 | element class HWND__ not defined under src/ | 1 |
 | element AcceleratorTracker is held by value and needs its complete type (game headers are not included here) | 1 |
-| YRpp declares it a DynamicVectorClass<SpotlightClass*> (the vtable is DynamicVectorClass<SpotLightClass *>'s) | 1 |
-| element class ParasiteClass not defined under src/ | 1 |
 | element class PlanningTokenClass not defined under src/ | 1 |
 | element class RadBeam not defined under src/ | 1 |
 | element class RadarEventClass not defined under src/ | 1 |
 | fields differ from the default constructor's: +A=0 +A=0 +A=1 +A=0 +A=0 +A=10 +A=0 +A=0 | 1 |
 | element class ColorScheme not defined under src/ | 1 |
-| element class SlaveManagerClass not defined under src/ | 1 |
 | element UndoInfoStruct is held by value and needs its complete type (game headers are not included here) | 1 |
 | element DirtyAreaStruct is held by value and needs its complete type (game headers are not included here) | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
@@ -138,7 +132,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-72 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 35 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+82 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 42 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x887850 (constant): src/aircraft/aircrafttrackerclass.h
@@ -149,8 +143,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89ddb8 (computed): src/buildingtype/buildingtypeclass.cpp
 - 0x89ddf0 (constant): src/bullet/bulletclass.cpp
 - 0x89e748 (constant): src/cell/cellclass.cpp
+- 0x89e778 (constant): src/cell/cellclass.cpp
 - 0x89e7b4 (computed): src/game/globals.h
 - 0x89e7c0 (computed): src/game/globals.h
+- 0x89e9f0 (constant): src/cell/cellclass.cpp
 - 0x89f688 (constant Unsorted::AdjacentCell): src/cell/cellclass.cpp, src/cell/cellclass.h
 - 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h
 - 0x8a03f8 (constant): src/display/displayclass.cpp
@@ -159,13 +155,16 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xa8ef98 (constant): src/house/houseclass.cpp
 - 0xa8eff8 (constant): src/house/houseclass.cpp
 - 0xa8f234 (computed): src/infantry/infantryclass.cpp
+- 0xabcb50 (constant): src/linetrail/linetrail.cpp, src/linetrail/linetrail.h
 - 0xabcc78 (constant): src/locomotion/locomotionclass.h
 - 0xabdc10 (constant): src/map/mapclass.cpp
 - 0xabde88 (computed): src/map/mapclass.h
 - 0xac1380 (constant): src/object/objectclass.cpp
 - 0xac13bc (computed): src/game/globals.h
 - 0xac13c8 (computed): src/game/globals.h, src/map/mapclass.h
+- 0xac1474 (computed): src/types/objecttypeclass.cpp
 - 0xb05458 (constant): src/scenario/scenarioclass.h
+- 0xb0b5b8 (constant): src/spawn/slavemanagerclass.cpp
 - 0xb0cd48 (computed): src/tactical/tacticalclass.h
 - 0xb0ce08 (constant): src/tactical/tacticalclass.h
 - 0xb0ce28 (constant TacticalClass::view_bound): src/tactical/tacticalclass.h
@@ -173,8 +172,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0e830 (constant): src/target/targetclass.h
 - 0xb0e948 (constant): src/team/teamclass.cpp
 - 0xb0e9c8 (constant): src/team/teamtypeclass.h
+- 0xb0ea50 (constant): src/techno/technoclass.cpp
 - 0xb0ea90 (constant): src/techno/technoclass.cpp
 - 0xb1d0ac (computed): src/unit/unitclass.cpp
+- 0xb1d138 (computed): src/unittype/unittypeclass.h
 
 ## The 20 most common constructors
 
@@ -215,7 +216,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).
 - 18 initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).
-- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 10 of them reach a global declared under src/ already (the header notes it).
+- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 12 of them reach a global declared under src/ already (the header notes it).
 
 ## Other initializers by the reason they are not generated
 

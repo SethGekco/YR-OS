@@ -21,6 +21,19 @@ public:
 	// height over the ground, else the ground's.
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
 
+	// Slot 60 (+0xF0): sets the vehicle bit (0x20) of the cell under
+	// `coords`: the bridge's when the position is at least the bridge
+	// height over the ground and the cell is a bridge head, else the
+	// ground's.
+	void MarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slots 303 and 304 (+0x4AC, +0x4B0): the class's own vtable entries
+	// are five-byte jumps to TechnoClass's bodies (0x70F070, 0x70F090).
+	// gamemd 0x746CB0 UnitClass::CanUseWaypoint() const (?)
+	bool CanUseWaypoint() const override { return TechnoClass::CanUseWaypoint(); }
+	// gamemd 0x746CC0 UnitClass::CanAttackOnTheMove() const (?)
+	bool CanAttackOnTheMove() const override { return TechnoClass::CanAttackOnTheMove(); }
+
 	// Slot 73 (+0x124). Pure: the Unit vtable holds FootClass's body
 	// (0x4D3780), not converted.
 	bool Mark(MarkType mark) override = 0;
@@ -41,6 +54,21 @@ public:
 
 	// Slot 310 (+0x4D8). Pure: 0x7464E0 (vtable-only) is not written.
 	void RemoveGunner(FootClass * gunner) override = 0;
+
+	// Gives the unit the flag of house `index` (capture the flag): false
+	// when `index` is -1 or the unit already carries one. FlagRemove takes
+	// it away again. Both redraw the unit.
+	bool FlagAttach(int index);
+	bool FlagRemove();
+
+	// Starts the door transition toward "closed" over the type's
+	// DeployTime (the transport's door, kept in TechnoClass::UnloadTimer).
+	void APCCloseDoor();
+
+	// Whether the unit runs `target` over on its own: a crusher (by type
+	// or by veteran ability 0x11) facing something crushable within
+	// [General] Crush leptons, when its owner allows automatic crushing.
+	bool ShouldCrashIt(TechnoClass * target);
 
 	// All vehicles: the DynamicVectorClass<UnitClass*> at 0x8B4108 (Items
 	// at 0x8B410C, Count at 0x8B4118), bound to the generated initial

@@ -1,0 +1,48 @@
+#pragma once
+
+#include "runtime/structures.h"
+#include "runtime/vectorclass.h"
+
+class ObjectClass;
+
+// One remembered position of a trail (YRpp LineTrailNode), 0x10 bytes.
+struct LineTrailNode
+{
+	CoordStruct Position; // +0x00
+	int Value = 0;        // +0x0C
+};
+
+// The fading line a flying object drags behind it (YRpp LineTrail.h), 0x210
+// bytes: 32 remembered positions. Converted from gamemd 0x556A20 / 0x556B30
+// / 0x556B50 / 0x556DF0; the per-frame update and the drawing are later
+// conversions.
+class LineTrail
+{
+public:
+	// Grey, no owner, a decrement of 16, every node at the zero position
+	// (the CoordStruct at 0xABCB50) with value 0; appended to Array (when
+	// the vector takes it).
+	LineTrail();
+
+	// Unlinks the owner: its LineTrailer is cleared. The trail stays in
+	// Array.
+	~LineTrail();
+
+	// The amount a node's value drops per step; doubled at the lowest
+	// detail level.
+	void SetDecrement(int value);
+
+	// Destroys the trails in Array and frees its storage. Quirk kept: each
+	// trail is taken out of the array while the index still advances, so
+	// only every second one is destroyed; the others are forgotten with
+	// their owners still pointing at them.
+	static void DeleteAll();
+
+	static DynamicVectorClass<LineTrail *> Array; // 0xABCB78
+
+	ColorStruct Color{0x80, 0x80, 0x80};  // +0x00
+	ObjectClass * Owner = nullptr;        // +0x04
+	int Decrement = 16;                   // +0x08
+	int ActiveSlot = 0;                   // +0x0C
+	LineTrailNode Trails[32] = {};        // +0x10
+};

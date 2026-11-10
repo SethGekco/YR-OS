@@ -12,7 +12,7 @@ class TechnoClass;
 // fly again and what it is aimed at. 0x60 bytes; vtable 0x7E29A8 (24 slots,
 // AbstractClass's). Names and offsets from YRpp's AirstrikeClass.h. The
 // constructor, the destructor, ClearTarget and the small slots are converted
-// (MERGE: StartMission 0x41D830, ResetTarget 0x41DA20, InvalidatePointer
+// and ResetTarget too (MERGE: StartMission 0x41D830, InvalidatePointer
 // 0x41D540, Load/Save).
 class AirstrikeClass : public AbstractClass
 {
@@ -56,10 +56,21 @@ public:
 	// happens while the game is not active (Game::IsActive).
 	void ClearTarget();
 
+	// Aims the flight at `target` (null: at nothing). A flight whose
+	// aircraft do not all carry the first one's Ammo is called off instead
+	// (ClearTarget). Otherwise a building that was the target loses the
+	// marker, has its airstrike timer stopped and is redrawn; a building
+	// that becomes the target gets this air strike as its marker, a timer
+	// of 100000 frames and a redraw; and of the first
+	// EliteAirstrikeTeamTypeIndex (+0x30) aircraft of the flight each one
+	// that has ammunition is given the target and Mission::Attack, which
+	// also sets unknown_bool_3D.
+	void ResetTarget(ObjectClass * target);
+
 	int AirstrikeTeam = 0;                   // +0x24  the type's AirstrikeTeam=
 	int EliteAirstrikeTeam = 0;              // +0x28
 	int AirstrikeTeamTypeIndex = 0;          // +0x2C
-	int EliteAirstrikeTeamTypeIndex = 0;     // +0x30
+	int EliteAirstrikeTeamTypeIndex = 0;     // +0x30  YRpp's name; ResetTarget reads it as the number of aircraft to send
 	int unknown_34 = 0;                      // +0x34  YRpp: unknown_34
 	int unknown_38 = 0;                      // +0x38  YRpp: unknown_38
 	bool IsOnMission = false;                // +0x3C  the aircraft are on their way

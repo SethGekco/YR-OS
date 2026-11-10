@@ -1,7 +1,9 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
 
+class AnimTypeClass;
 class OverlayTypeClass;
 
 // An ore type ([Tiberiums] in rulesmd.ini): an AbstractTypeClass followed
@@ -20,6 +22,16 @@ public:
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 7 (+0x1C), IPersistStream: AbstractClass's answer plus four
+	// bytes for each debris animation and four for their count. The sum is
+	// added to the low half of `size` only (no carry into the high half).
+	long GetSizeMax(unsigned long long * size) const override;
+
+	// Slot 10 (+0x28): `object` has died. It is taken out of the debris
+	// list (every entry that is it) and forgotten as the image. `removed`
+	// is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
 	// gamemd 0x7236F0 TiberiumClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Tiberium; }
 
@@ -36,6 +48,7 @@ public:
 	static int ArrayCount;               // 0xB0F4F8
 
 	int Value = 0;  // +0xB8 credits per unit of ore
+	DynamicVectorClass<AnimTypeClass *> Debris;  // +0xC4  YRpp TypeList (Items +0xC8, Count +0xD4)
 	OverlayTypeClass * Image = nullptr;  // +0xE0  the first of the ore's overlay types
 	int NumFrames = 0;                   // +0xE4
 	int NumImages = 0;                   // +0xE8  overlay types from Image on that are this ore

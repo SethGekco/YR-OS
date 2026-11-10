@@ -4,6 +4,7 @@
 #include "graphics/voxlib.h"
 #include "runtime/structures.h"
 
+class BuildingClass;
 class HouseClass;
 class ObjectClass;
 struct SHPStruct;
@@ -33,15 +34,14 @@ public:
 
 	// The vtable at 0x7EF2D8 has 40 slots, 13 after AbstractTypeClass's 27;
 	// the slots declared are those converted code calls, with their
-	// offsets. Slot 37 (+0x94, FindFactory, 0x5F7900 in every type class)
-	// is not declared yet: its body is not converted (its callees are:
-	// HouseClass::CanBuild 0x4F7870, RadioClass::HasFreeLink 0x65ADC0 and
-	// HasAnyLink 0x65AE30), and the type classes stay concrete here (the
-	// tests and the INI constructors instantiate them), so a slot cannot
-	// be left pure; the same holds for the GetImage overrides that load
-	// files on demand (BuildingTypeClass 0x45F040, AnimTypeClass 0x428C30,
-	// OverlayTypeClass 0x5FEDE0, IsometricTileTypeClass 0x544CB0), which
-	// answer the base body below until they are converted.
+	// offsets. The type classes stay concrete here (the tests and the INI
+	// constructors instantiate them), so a slot cannot be left pure: an
+	// override that is not converted answers the base body meanwhile. That
+	// holds for the GetImage overrides that load files on demand
+	// (BuildingTypeClass 0x45F040, AnimTypeClass 0x428C30, OverlayTypeClass
+	// 0x5FEDE0, IsometricTileTypeClass 0x544CB0) and for the slots 29 to 31
+	// of BuildingTypeClass (0x45ECE0, 0x45EBD0, 0x464AF0), AircraftTypeClass
+	// (0x41CBF0) and InfantryTypeClass (0x524760).
 	//
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: the position an object of the
 	// type takes when asked to stand at `source`, written to `dest` and
@@ -63,10 +63,30 @@ public:
 	// overrides it.
 	virtual unsigned int GetOwners() const { return 0xFFFFFFFFu; }
 
+	// Slot 29 (+0x74): how many pips an object of the type can show; none
+	// for an ObjectTypeClass. TechnoTypeClass overrides it.
+	// gamemd 0x5F75B0 ObjectTypeClass::GetPipMax() const
+	virtual int GetPipMax() const { return 0; }
+
+	// Slot 30 (+0x78), YRpp vt_entry_78: the type's extent in pixels for
+	// redrawing: 10 each way for an ObjectTypeClass. UnitTypeClass
+	// overrides it.
+	virtual CoordStruct * vt_entry_78(CoordStruct * result) const;
+
+	// Slot 31 (+0x7C): the type's extent in leptons: one cell wide and
+	// long, two levels high. UnitTypeClass overrides it with the same
+	// numbers from its own copy of the level height.
+	virtual CoordStruct * Dimension2(CoordStruct * result) const;
+
 	// Slot 33 (+0x84): what the type costs `house`; nothing for an
 	// ObjectTypeClass. TechnoTypeClass and BuildingTypeClass override it.
 	// gamemd 0x5F7610 ObjectTypeClass::GetActualCost(HouseClass *) const
 	virtual int GetActualCost(HouseClass * house) const { (void)house; return 0; }
+
+	// Slot 34 (+0x88): the frames the type takes to build; none for an
+	// ObjectTypeClass. TechnoTypeClass overrides it.
+	// gamemd 0x5F7620 ObjectTypeClass::GetBuildSpeed() const
+	virtual int GetBuildSpeed() const { return 0; }
 
 	// Slot 35 (+0x8C): a new object of the type, owned by `owner`. The
 	// entry of ObjectTypeClass and TechnoTypeClass is the shared
@@ -89,6 +109,29 @@ public:
 	// own) AircraftTypeClass, InfantryTypeClass and OverlayTypeClass
 	// override it; IsometricTileTypeClass's (0x544D30) is not converted.
 	virtual CellStruct * GetFoundationData(bool includeBib) const;
+
+	// Slot 37 (+0x94), the same body in every type class: the building of
+	// `house` that produces this type: one of the house's buildings that is
+	// placed, whose type's Factory is this type's kind, powered when
+	// `requirePower`, not being sold, whose type shares an owner bit with
+	// this type, and (`requireCanBuild`) only when the house may build the
+	// type at all. A naval vehicle type takes naval factories only, every
+	// other type only the rest; an aircraft type takes a factory that has
+	// radio contacts only while it has a free one, unless `allowOccupied`.
+	// The primary factory wins; otherwise the last one found.
+	virtual BuildingClass * FindFactory(bool allowOccupied, bool requirePower, bool requireCanBuild,
+		HouseClass const * house) const;
+
+	// Slot 38 (+0x98): the sidebar picture; none for an ObjectTypeClass.
+	// TechnoTypeClass overrides it.
+	// gamemd 0x5F7630 ObjectTypeClass::GetCameo() const
+	virtual SHPStruct * GetCameo() const { return nullptr; }
+
+	// The BuildCat of building type `index` (YRpp BuildCat; the ledger's
+	// name says what the one caller compares it with); 0 for a negative
+	// index and for every kind that is not Building or BuildingType. The
+	// type is looked up for every kind before the kind is tested.
+	static int IsBuildCat5(AbstractType kind, int index);
 
 	// Slot 39 (+0x9C): the shape, Image.
 	// gamemd 0x41CFA0 ObjectTypeClass::GetImage() const

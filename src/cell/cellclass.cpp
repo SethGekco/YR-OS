@@ -9,9 +9,11 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlay/overlayclass.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
@@ -715,6 +717,315 @@ void CellClass::ReplaceTag(TagClass * tag)
 		TaggedCells.AddItem(MapCoords); // inlined in the original
 		++AttachedTag->InstanceCount;
 	}
+}
+
+// gamemd 0x485130 CellClass::PointerGotInvalid(AbstractClass*) (?)
+void CellClass::PointerGotInvalid(AbstractClass * pointer)
+{
+	if (static_cast<AbstractClass *>(AttachedTag) == pointer) {
+		if (AttachedTag != nullptr) {
+			--AttachedTag->InstanceCount;
+		}
+		AttachedTag = nullptr;
+		// Also with a null `pointer` on a cell without a tag: the cell's
+		// position leaves the list if it is in it. The removal is inlined
+		// in the original.
+		int const index = TaggedCells.FindItemIndex(MapCoords);
+		if (index != -1) {
+			TaggedCells.RemoveItem(index);
+		}
+	}
+	if (static_cast<AbstractClass *>(BridgeOwnerCell) == pointer) {
+		BridgeOwnerCell = nullptr;
+	}
+	if (unknown_30 == pointer) {
+		unknown_30 = nullptr;
+	}
+	// The original asks a null `pointer` for its kind here (a crash); a
+	// null pointer is no fogged object.
+	if (FoggedObjects != nullptr && pointer != nullptr && pointer->WhatAmI() == AbstractType::FoggedObject) {
+		FoggedObjectClass * const fogged = reinterpret_cast<FoggedObjectClass *>(pointer);
+		int const index = FoggedObjects->FindItemIndex(fogged);
+		if (index != -1) {
+			FoggedObjects->RemoveItem(index);
+		}
+	}
+}
+
+namespace {
+
+// The offset of each infantry sub-position from the cell's corner (the five
+// CoordStructs at 0x89E9F0, stored by the static initializer 0x48E480): the
+// centre, then the four quarters' centres in the order north-west,
+// north-east, south-west, south-east.
+CoordStruct const SubpositionOffset[5] = {
+	{128, 128, 0}, {64, 64, 0}, {192, 64, 0}, {64, 192, 0}, {192, 192, 0},
+};
+
+// The order the other sub-positions are tried in when the wanted one is
+// taken, by wanted sub-position (the bytes at 0x81CC84) ...
+unsigned char const SubpositionFallback[5][4] = {
+	{1, 2, 3, 4}, {0, 2, 3, 4}, {0, 1, 4, 3}, {0, 1, 4, 2}, {0, 2, 3, 1},
+};
+
+// ... and the four orders one is picked from at random for a position near
+// the centre (the bytes at 0x81CC98).
+unsigned char const SubpositionRandom[4][4] = {
+	{1, 2, 3, 4}, {2, 3, 4, 1}, {3, 4, 1, 2}, {4, 1, 2, 3},
+};
+
+} // namespace
+
+// gamemd 0x481180 CellClass::FindInfantrySubposition(CoordStruct*, const CoordStruct&, bool, bool, bool)
+CoordStruct * CellClass::FindInfantrySubposition(CoordStruct * result, CoordStruct const & coords, bool ignoreContents,
+	bool alt, bool useCellCoords)
+{
+	// The wanted sub-position: the same arithmetic as OccupationBitOfPosition
+	// (0x4810A0), inlined in the original.
+	int const wanted = OccupationBitOfPosition(coords);
+
+	// The corner the offsets are added to. The height stored here is never
+	// used: the result's comes from the map under `coords` below.
+	int cornerX;
+	int cornerY;
+	if (useCellCoords) {
+		CoordStruct own;
+		CoordStruct const * const position = GetCoords(&own);
+		cornerX = position->X - static_cast<int>(static_cast<unsigned>(position->X) & 0xFF);
+		cornerY = position->Y - static_cast<int>(static_cast<unsigned>(position->Y) & 0xFF);
+	} else {
+		cornerX = coords.X - static_cast<int>(static_cast<unsigned>(coords.X) & 0xFF);
+		cornerY = coords.Y - static_cast<int>(static_cast<unsigned>(coords.Y) & 0xFF);
+	}
+	unsigned const occupied = alt ? AltOccupationFlags : OccupationFlags;
+
+	int spot = wanted;
+	if (!ignoreContents) {
+		// A vehicle here (on the bridge with `alt`): no room.
+		if ((occupied & 0x20) != 0) {
+			*result = CoordStruct{0, 0, 0}; // the zero CoordStruct at 0x89E778
+			return result;
+		}
+		// An object on the ground (the ground's flags even with `alt`):
+		// only an open gate lets infantry in.
+		if ((OccupationFlags & 0x40) != 0) {
+			ObjectClass * const object = FindObjectOfType(AbstractType::Building, false);
+			if (object == nullptr || !static_cast<BuildingClass *>(object)->Type->Gate
+				|| !static_cast<BuildingClass *>(object)->IsTraversable()) {
+				*result = CoordStruct{0, 0, 0};
+				return result;
+			}
+		}
+		unsigned char const * order;
+		bool search = true;
+		if (wanted == 0) {
+			order = SubpositionRandom[ScenarioClass::Instance->Random.RandomRanged(0, 3)];
+		} else if (wanted == 1) {
+			// Quirk: unreachable in practice (OccupationBitOfPosition gives
+			// 0 or 2..4); it would search without looking at position 1.
+			order = SubpositionFallback[1];
+		} else if ((occupied & 0xFF & (1u << wanted)) == 0) {
+			search = false; // the wanted position is free
+			order = nullptr;
+		} else {
+			order = SubpositionFallback[wanted];
+		}
+		if (search) {
+			// Quirk: positions 0 (the centre) and 1 are skipped wherever
+			// they come in the order, so only 2, 3 and 4 are ever given
+			// out by a search.
+			int index = 0;
+			for (;; ++index) {
+				if (index >= 4) {
+					*result = CoordStruct{0, 0, 0};
+					return result;
+				}
+				spot = order[index];
+				if (spot != 0 && spot != 1 && (occupied & 0xFF & (1u << spot)) == 0) {
+					break;
+				}
+			}
+		}
+	}
+	int height = MapClass::Instance.GetZPos(coords);
+	if (alt) {
+		height += Unsorted::BridgeHeight;
+	}
+	result->X = SubpositionOffset[spot].X + cornerX;
+	result->Y = SubpositionOffset[spot].Y + cornerY;
+	result->Z = height;
+	return result;
+}
+
+// gamemd 0x4834A0 CellClass::IsClearToMove(SpeedType, bool, bool, int, MovementZone, int, bool)
+bool CellClass::IsClearToMove(int speedType, bool ignoreInfantry, bool ignoreVehicles, int zone,
+	MovementZone movementZone, int level, bool isBridge) const
+{
+	if (speedType == 4) { // Winged
+		return true;
+	}
+	if (zone != -1 && zone != MapClass::Instance.GetMovementZoneType(MapCoords, movementZone, isBridge)) {
+		return false;
+	}
+	bool const bridgeHead = (Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0;
+	if (level != -1) {
+		if (level == Level) {
+			if (bridgeHead && !isBridge) {
+				return false;
+			}
+		} else if (!bridgeHead || level != Level + 4) {
+			return false;
+		}
+	}
+	bool const onBridge = (level == -1 || level == Level + 4) && bridgeHead;
+	// The low byte of the flags only.
+	unsigned occupied = (onBridge ? AltOccupationFlags : OccupationFlags) & 0xFF;
+	if (ignoreInfantry) {
+		occupied &= 0xE0;
+	}
+	if (ignoreVehicles) {
+		occupied &= 0x5F;
+	}
+	if (occupied != 0) {
+		return false;
+	}
+	int land = static_cast<int>(Land);
+	if (OverlayTypeIndex != -1) {
+		OverlayTypeClass const * const overlay = OverlayTypeClass::Array.Items[OverlayTypeIndex];
+		if (overlay != nullptr && overlay->Wall) {
+			// A wall: the destroyers and CrusherAll go through any, the
+			// crushers through a crushable one; the ground then counts as
+			// clear.
+			bool const crusher = movementZone == MovementZone::Crusher || movementZone == MovementZone::AmphibiousCrusher;
+			if (movementZone != MovementZone::Destroyer && movementZone != MovementZone::AmphibiousDestroyer
+				&& movementZone != MovementZone::InfantryDestroyer && !(crusher && overlay->Crushable)
+				&& movementZone != MovementZone::CrusherAll) {
+				return false;
+			}
+			land = 0;
+		}
+	}
+	// Exactly zero: an integer-free comparison, so no x87 mode matters.
+	if (GroundType::Array[land].Cost[speedType] == 0.0f && !onBridge) {
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x47C620 CellClass::CanThisExistHere(SpeedType, BuildingTypeClass*, HouseClass*)
+bool CellClass::CanThisExistHere(int speedType, BuildingTypeClass const * type, HouseClass const * house) const
+{
+	if (Unsorted::ScenarioInit != 0) {
+		return true;
+	}
+	unsigned const bridge = static_cast<unsigned>(CellFlag::BridgeHead) | static_cast<unsigned>(CellFlag::BridgeBody);
+	if (type != nullptr) {
+		if (type->LaserFence) {
+			// A laser fence section: no building and no terrain object
+			// (both seen only during a game).
+			if (Find_Kind(*this, AbstractType::Building, false) != nullptr
+				|| Find_Kind(*this, AbstractType::Terrain, false) != nullptr) {
+				return false;
+			}
+		} else if (!type->LaserFencePost && !type->Gate && type->ToTile != nullptr) {
+			// A building that turns into a tile: the tile here must be
+			// replaceable and no building may stand here. Quirk: nothing
+			// else on the cell is looked at.
+			int const tile = IsoTileTypeIndex;
+			if (tile >= 0 && tile < IsometricTileTypeClass::Array.Count && !IsometricTileTypeClass::Array.Items[tile]->Morphable) {
+				return false;
+			}
+			if (Find_Kind(*this, AbstractType::Building, false) != nullptr) {
+				return false;
+			}
+		} else {
+			// What stands here: an aircraft, else the techno nearest the
+			// cell's corner, else a terrain object.
+			ObjectClass * object = Find_Kind(*this, AbstractType::Aircraft, false);
+			if (object == nullptr) {
+				object = FindTechnoNearestTo(Point2D{0, 0}, false, nullptr);
+			}
+			if (object == nullptr) {
+				object = FindObjectOfType(AbstractType::Terrain, false);
+			}
+			if (object != nullptr) {
+				// Only a fence post or a gate may share the cell, and only
+				// with a laser fence section of the same house.
+				if (!type->LaserFencePost && !type->Gate) {
+					return false;
+				}
+				if (object->WhatAmI() != AbstractType::Building
+					|| !static_cast<BuildingClass const *>(object)->Type->LaserFence
+					|| object->GetOwningHouse() != house) {
+					return false;
+				}
+			}
+			// Nothing but a building's or an object's bit may be set.
+			if ((OccupationFlags & 0x3F) != 0) {
+				return false;
+			}
+		}
+	}
+
+	// Inside the map: the usable area, or with the armageddon switch
+	// (0xA8ED6B) any legal cell.
+	if (!Unsorted::ArmageddonMode) {
+		if (!MapClass::Instance.IsWithinUsableArea(this, true)) {
+			return false;
+		}
+	} else if (!MapClass::Instance.CoordinatesLegal(MapCoords)) {
+		return false;
+	}
+
+	int const overlay = OverlayTypeIndex;
+	if (overlay != -1) {
+		HouseClass const * const wallOwner = WallOwnerIndex >= 0 ? HouseClass::ArrayItems[WallOwnerIndex] : nullptr;
+		RulesClass const * const rules = RulesClass::Instance;
+		// On the house's own wall of the first or third kind (overlays 0
+		// and 2): the building that turns into that very wall where the
+		// overlay's frame is above 15, a wall tower, or one of the GDI
+		// gates.
+		if ((overlay == 2 || overlay == 0) && type != nullptr
+			&& ((type->ToOverlay != nullptr && type->ToOverlay->ArrayIndex == overlay && OverlayData > 0xF)
+				|| type == rules->WallTower || type == rules->GDIGateOne || type == rules->GDIGateTwo)
+			&& wallOwner == house) {
+			return true;
+		}
+		// The same for the wall of overlay 26 and the Nod gates.
+		if (overlay == 0x1A && type != nullptr
+			&& ((type->ToOverlay != nullptr && type->ToOverlay->ArrayIndex == 0x1A && OverlayData > 0xF)
+				|| type == rules->NodGateOne || type == rules->NodGateTwo)
+			&& wallOwner == house) {
+			return true;
+		}
+		// A laser fence section goes over overlay 126 and over ore, on
+		// flat ground that is no bridge.
+		if (type != nullptr && type->LaserFence && (overlay == 0x7E || OverlayClass::GetTiberiumType(overlay) != -1)) {
+			return (Flags & bridge) == 0 && SlopeIndex == 0;
+		}
+		// Any other overlay is in the way, but with the armageddon switch
+		// only a wall is.
+		if (!Unsorted::ArmageddonMode) {
+			return false;
+		}
+		if (OverlayTypeClass::Array.Items[OverlayTypeIndex]->Wall) {
+			return false;
+		}
+	}
+
+	if (speedType != -1) {
+		return GroundType::Array[static_cast<int>(Land)].Cost[speedType] != 0.0f;
+	}
+	if ((Flags & bridge) != 0 || SlopeIndex != 0) {
+		return false;
+	}
+	// The original reads the type's Naval flag without checking for a null
+	// type (a crash); no type counts as not naval here.
+	if (type == nullptr || !type->Naval) {
+		return GroundType::Array[static_cast<int>(Land)].Buildable;
+	}
+	// A naval building: one of the 14 tiles of the water set.
+	return IsometricTileTypeClass::WaterSet <= IsoTileTypeIndex && IsoTileTypeIndex < IsometricTileTypeClass::WaterSet + 14;
 }
 
 // gamemd 0x487D70 CellClass::TryAssignJumpjet(FootClass*)

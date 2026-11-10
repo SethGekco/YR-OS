@@ -48,3 +48,21 @@ void TerrainClass::PointerExpired(AbstractClass * object, bool removed)
 		Type = nullptr;
 	}
 }
+
+#include "runtime/crc.h"
+
+// gamemd 0x71CF50 TerrainClass::ComputeCRC(CRCEngine &) const
+// The type is read without a check: a terrain object without a type
+// faults in the original; here its kind and id are left out.
+void TerrainClass::ComputeCRC(CRCEngine & crc) const
+{
+	ObjectClass::ComputeCRC(crc);
+	if (Type != nullptr) {
+		crc(static_cast<int>(Type->WhatAmI()));
+		crc(Type->Fetch_ID());
+	}
+	crc(IsBurning);
+	crc(IsCrumbling);
+	crc(unknown_rect_D0.X);
+	crc(unknown_rect_D0.Y);
+}

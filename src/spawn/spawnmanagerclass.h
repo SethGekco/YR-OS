@@ -4,6 +4,8 @@
 #include "runtime/timer.h"
 
 class AircraftClass;
+class AircraftTypeClass;
+class TechnoClass;
 
 // One spawned aircraft (or missile) of a carrier. Names from YRpp's
 // SpawnManagerClass.h.
@@ -37,10 +39,10 @@ struct SpawnControl
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7, 9 and 10
 // (PointerExpired, 0x410480: nothing). The slots it overrides with
 // unconverted code are not declared and answer AbstractClass's bodies
-// meanwhile (MERGE): Load 0x6B7F10 (slot 5), Save 0x6B80B0 (slot 6), the
-// destructor 0x6B8140 (slot 8) and ComputeCRC 0x6B7DE0 (slot 13, 226
-// bytes). The constructor (0x6B6C90) is not converted either: the implicit
-// one runs AbstractClass's and leaves this class's fields alone, so a test
+// meanwhile (MERGE): Load 0x6B7F10 (slot 5), Save 0x6B80B0 (slot 6) and
+// the destructor 0x6B8140 (slot 8). The constructor (0x6B6C90) is not
+// converted either: the implicit one runs AbstractClass's and leaves this
+// class's fields alone (the two timers start stopped), so a test
 // value-initializes the object.
 class SpawnManagerClass : public AbstractClass
 {
@@ -56,6 +58,12 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 13 (+0x34): the base's words, then the status, the ids of the
+	// queued and the current target, what is left on the spawn and the
+	// update timer, the node count, the spawn count and the ids of the
+	// spawned type and the owner.
+	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Queues `target` as the next target unless it is the current one.
 	void SetTarget(AbstractClass * target);
@@ -73,8 +81,14 @@ public:
 	// Nodes taking off, plus preparing missiles that are on the map.
 	int CountLaunchingSpawns() const;
 
+	TechnoClass * Owner;                 // +0x24 the carrier
+	AircraftTypeClass * SpawnType;       // +0x28 what it spawns
+	int SpawnCount;                      // +0x2C
 	SpawnControl ** SpawnedNodes_Items;  // +0x3C DynamicVectorClass::Items
 	int SpawnedNodes_Count;              // +0x48 DynamicVectorClass::Count
+	CDTimerClass UpdateTimer;            // +0x50
+	CDTimerClass SpawnTimer;             // +0x5C
 	AbstractClass * Target;              // +0x68
 	AbstractClass * NewTarget;           // +0x6C
+	int Status;                          // +0x70 YRpp SpawnManagerStatus
 };

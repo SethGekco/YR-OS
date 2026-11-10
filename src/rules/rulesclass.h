@@ -2,10 +2,19 @@
 
 #include "runtime/vectorclass.h"
 
+class AbstractClass;
+class AircraftTypeClass;
+class AnimTypeClass;
 class BuildingTypeClass;
+class BulletTypeClass;
+class InfantryTypeClass;
+class ParticleSystemTypeClass;
+class SmudgeTypeClass;
 class TerrainTypeClass;
-class WarheadTypeClass;
 class UnitTypeClass;
+class VoxelAnimTypeClass;
+class WarheadTypeClass;
+class WeaponTypeClass;
 
 // One of the [Easy]/[Normal]/[Difficult] sections (YRpp DifficultyStruct),
 // 0x50 bytes; read at 0x66D270 in this order.
@@ -26,6 +35,25 @@ struct DifficultyStruct
 };
 static_assert(sizeof(DifficultyStruct) == 0x50);
 
+// The flight of one of the three missile aircraft ([General] V3Rocket...,
+// DMisl..., CMisl... keys; YRpp RocketStruct), 0x34 bytes.
+struct RocketStruct
+{
+	int PauseFrames = 0;                 // +0x00
+	int TiltFrames = 0;                  // +0x04
+	float PitchInitial = 0.0f;           // +0x08
+	float PitchFinal = 0.0f;             // +0x0C
+	float TurnRate = 0.0f;               // +0x10
+	int RaiseRate = 0;                   // +0x14
+	float Acceleration = 0.0f;           // +0x18
+	int Altitude = 0;                    // +0x1C
+	int Damage = 0;                      // +0x20
+	int EliteDamage = 0;                 // +0x24
+	int BodyLength = 0;                  // +0x28
+	bool LazyCurve = false;              // +0x2C
+	AircraftTypeClass * Type = nullptr;  // +0x30
+};
+
 // The game rules read from rulesmd.ini. Only the fields the converted
 // functions read are declared, each named from YRpp's RulesClass.h and
 // checked against the offset the INI reader stores the key at (the reader
@@ -36,6 +64,11 @@ class RulesClass
 {
 public:
 	static RulesClass * Instance;  // 0x8871E0
+
+	// Forgets a type object that is being deleted: every pointer field that
+	// holds it is cleared and it is taken out of every type list (0x678850;
+	// AbstractClass::AnnounceExpiredPointer calls it for type classes).
+	void PointerGotInvalid(AbstractClass * ptr, bool removed);
 
 	// [General] self-healing, read at 0x66D530.
 	int SelfHealInfantryAmount = 0;  // +0x34
@@ -94,10 +127,14 @@ public:
 	double ConditionYellow = 0.0;  // +0x1700  health fraction at or below which an object shows yellow
 	double ConditionRed = 0.0;     // +0x1708  the same for red
 
-	// [AI] (?) the per-difficulty delays before the AI turns hostile; YRpp's
-	// name, the offset from HouseClass::AssignHandicap (0x4F6EC0), which
-	// indexes Items by AIDifficulty. A TypeList<int> in the executable.
-	DynamicVectorClass<int> AIHateDelays;  // +0x1158
+	// [General] TeamDelays and AIHateDelays, one entry per difficulty
+	// (TypeList<int>), stored by Read_General at 0x66FD71 and 0x66FDB1.
+	// MERGE: HouseClass::AssignHandicap (0x4F6EC0) indexes the list at
+	// +0x1158, which is TeamDelays; its conversion reads the field named
+	// AIHateDelays (the name this header gave +0x1158 before the reader's
+	// offsets were checked) and has to be moved to TeamDelays.
+	DynamicVectorClass<int> TeamDelays;    // +0x1158
+	DynamicVectorClass<int> AIHateDelays;  // +0x1174
 
 	// [General] GameSpeedBias, read at 0x66D530.
 	double GameSpeedBias = 1.0;  // +0x1418
@@ -105,14 +142,23 @@ public:
 	// [General] VeteranSpeed, read at 0x66D530: the speed multiplier of a
 	// veteran with the FASTER ability.
 	double VeteranSpeed = 1.0;   // +0x678
+	double ChargeToDrainRatio = 0.0;  // +0x760  [General] ChargeToDrainRatio
 
 	// [General] ThreatPerOccupant, read at 0x66D530: a garrisoned
 	// building's threat per occupant.
 	int ThreatPerOccupant = 0;   // +0xDF4
 
-	// [General] BaseUnit (0x675210 fills it), the construction vehicles;
-	// a TypeList in the executable.
-	DynamicVectorClass<UnitTypeClass *> BaseUnit;  // +0xB58
+	// [General] BaseUnit (the construction vehicles), HarvesterUnit and
+	// PadAircraft, stored by Read_General at 0x66F870, 0x66F973 and
+	// 0x66F9D1; TypeLists in the executable. MERGE:
+	// BuildingTypeClass::GetActualCost (0x45EDD0) and 0x45ED50 read the
+	// list at +0xB58, which is PadAircraft; the conversion of 0x45EDD0
+	// reads the field named BaseUnit (this header called +0xB58 BaseUnit
+	// before the reader's offsets were checked) and has to be moved to
+	// PadAircraft.
+	DynamicVectorClass<UnitTypeClass *> BaseUnit;         // +0xB20
+	DynamicVectorClass<UnitTypeClass *> HarvesterUnit;    // +0xB3C
+	DynamicVectorClass<AircraftTypeClass *> PadAircraft;  // +0xB58
 
 	// [General] SeparateAircraft, read at 0x66D530.
 	bool SeparateAircraft = false;  // +0x17E8
@@ -135,6 +181,7 @@ public:
 	// [Radiation], read at 0x66CF70.
 	int RadDurationMultiple = 0;   // +0x1804  frames a radiation site lasts per level
 	int RadLevelMax = 0;           // +0x180C  the level a cell reports at most
+	int RadLevelDelay = 0;         // +0x1810  frames between two steps down of a site's level
 
 	// [CombatDamage] C4Warhead, read at 0x66BBB0.
 	WarheadTypeClass * C4Warhead = nullptr;  // +0xFA8
@@ -147,6 +194,168 @@ public:
 	// sale refunds, and the minutes a 1000-credit item takes to build.
 	int RepairStep = 0;          // +0x16CC
 	double RepairPercent = 0.0;  // +0x16D0
+	double RepairRate = 0.0;     // +0x16E0  minutes between two self-heal steps
+	int FlightLevel = 0;         // +0x7B4   the height aircraft fly at when their type gives none
 	double RefundPercent = 0.0;  // +0x1738
 	double BuildSpeed = 0.0;     // +0x1748
+
+	// Crushing: [IQ] AutoCrush is the level a computer house needs to run
+	// things over on its own, [General] Crush the reach in leptons, and
+	// PlayerAutoCrush whether a human's vehicles do it unasked.
+	int AutoCrush = 0;             // +0x1448
+	int Crush = 0;                 // +0x1728
+	bool PlayerAutoCrush = false;  // +0x17EB
+
+	// The slave miner: the cell radius (in leptons) it looks for ore in
+	// before waking, and the frames between two such looks.
+	int SlaveMinerShortScan = 0;       // +0x1780
+	int SlaveMinerKickFrameDelay = 0;  // +0x1790
+
+	// The remaining type pointers and type lists PointerGotInvalid
+	// (0x678850) forgets, by offset; names and element types are YRpp's
+	// (offsets from its declaration order, checked against the readers'
+	// offsets of the fields declared above). The lists are TypeLists of
+	// 0x1C bytes like the ones above. Smoke_ is YRpp's name for the second
+	// copy of Smoke.
+	RocketStruct V3Rocket;  // +0x4B0  (Type at +0x4E0)
+	RocketStruct DMisl;     // +0x4E4  (Type at +0x514)
+	RocketStruct CMisl;     // +0x518  (Type at +0x548)
+
+	UnitTypeClass * LargeVisceroid = nullptr;                         // +0x10
+	UnitTypeClass * SmallVisceroid = nullptr;                         // +0x14
+	AnimTypeClass * DropPodPuff = nullptr;                            // +0x4C
+	AnimTypeClass * BarrelExplode = nullptr;                          // +0x54
+	ParticleSystemTypeClass * BarrelParticle = nullptr;               // +0x74
+	AnimTypeClass * Wake = nullptr;                                   // +0x94
+	AnimTypeClass * NukeTakeOff = nullptr;                            // +0x98
+	AnimTypeClass * InfantryExplode = nullptr;                        // +0x9C
+	AnimTypeClass * FlamingInfantry = nullptr;                        // +0xA0
+	AnimTypeClass * InfantryHeadPop = nullptr;                        // +0xA4
+	AnimTypeClass * InfantryNuked = nullptr;                          // +0xA8
+	AnimTypeClass * InfantryVirus = nullptr;                          // +0xAC
+	AnimTypeClass * InfantryBrute = nullptr;                          // +0xB0
+	AnimTypeClass * InfantryMutate = nullptr;                         // +0xB4
+	AnimTypeClass * Behind = nullptr;                                 // +0xB8
+	AnimTypeClass * VeinAttack = nullptr;                             // +0xE8
+	AnimTypeClass * Dig = nullptr;                                    // +0x294
+	AnimTypeClass * IonBlast = nullptr;                               // +0x298
+	AnimTypeClass * IonBeam = nullptr;                                // +0x29C
+	AnimTypeClass * WeatherConBoltExplosion = nullptr;                // +0x2F4
+	WarheadTypeClass * DominatorWarhead = nullptr;                    // +0x2F8
+	AnimTypeClass * DominatorFirstAnim = nullptr;                     // +0x2FC
+	AnimTypeClass * DominatorSecondAnim = nullptr;                    // +0x300
+	AnimTypeClass * DrainAnimationType = nullptr;                     // +0x31C
+	AnimTypeClass * ControlledAnimationType = nullptr;                // +0x320
+	AnimTypeClass * PermaControlledAnimationType = nullptr;           // +0x324
+	AnimTypeClass * ChronoBlast = nullptr;                            // +0x328
+	AnimTypeClass * ChronoBlastDest = nullptr;                        // +0x32C
+	AnimTypeClass * ChronoPlacement = nullptr;                        // +0x330
+	AnimTypeClass * ChronoBeam = nullptr;                             // +0x334
+	AnimTypeClass * WarpIn = nullptr;                                 // +0x338
+	AnimTypeClass * WarpOut = nullptr;                                // +0x33C
+	AnimTypeClass * WarpAway = nullptr;                               // +0x340
+	AnimTypeClass * ChronoSparkle1 = nullptr;                         // +0x344
+	AnimTypeClass * IronCurtainInvokeAnim = nullptr;                  // +0x348
+	AnimTypeClass * ForceShieldInvokeAnim = nullptr;                  // +0x34C
+	AnimTypeClass * WeaponNullifyAnim = nullptr;                      // +0x350
+	AnimTypeClass * AtmosphereEntry = nullptr;                        // +0x354
+	WeaponTypeClass * DropPodWeapon = nullptr;                        // +0x5A4
+	VoxelAnimTypeClass * TireVoxelDebris = nullptr;                   // +0x61C
+	VoxelAnimTypeClass * ScrapVoxelDebris = nullptr;                  // +0x620
+	BuildingTypeClass * GDIPowerPlant = nullptr;                      // +0x89C
+	BuildingTypeClass * NodRegularPower = nullptr;                    // +0x8A0
+	BuildingTypeClass * NodAdvancedPower = nullptr;                   // +0x8A4
+	BuildingTypeClass * ThirdPowerPlant = nullptr;                    // +0x8A8
+	AnimTypeClass * Smoke = nullptr;                                  // +0xBAC
+	AnimTypeClass * Smoke_ = nullptr;                                 // +0xBB0
+	AnimTypeClass * MoveFlash = nullptr;                              // +0xBB4
+	AnimTypeClass * BombParachute = nullptr;                          // +0xBB8
+	AnimTypeClass * Parachute = nullptr;                              // +0xBBC
+	AnimTypeClass * SmallFire = nullptr;                              // +0xBDC
+	AnimTypeClass * LargeFire = nullptr;                              // +0xBE0
+	InfantryTypeClass * Paratrooper = nullptr;                        // +0xBE4
+	InfantryTypeClass * AlliedDisguise = nullptr;                     // +0xD58
+	InfantryTypeClass * SovietDisguise = nullptr;                     // +0xD5C
+	InfantryTypeClass * ThirdDisguise = nullptr;                      // +0xD60
+	InfantryTypeClass * Technician = nullptr;                         // +0xF6C
+	InfantryTypeClass * Engineer = nullptr;                           // +0xF70
+	InfantryTypeClass * Pilot = nullptr;                              // +0xF74
+	InfantryTypeClass * AlliedCrew = nullptr;                         // +0xF78
+	InfantryTypeClass * SovietCrew = nullptr;                         // +0xF7C
+	InfantryTypeClass * ThirdCrew = nullptr;                          // +0xF80
+	WarheadTypeClass * FlameDamage = nullptr;                         // +0xF84
+	WarheadTypeClass * FlameDamage2 = nullptr;                        // +0xF88
+	WarheadTypeClass * NukeWarhead = nullptr;                         // +0xF8C
+	BulletTypeClass * NukeProjectile = nullptr;                       // +0xF90
+	BulletTypeClass * NukeDown = nullptr;                             // +0xF94
+	WarheadTypeClass * MutateWarhead = nullptr;                       // +0xF98
+	WarheadTypeClass * MutateExplosionWarhead = nullptr;              // +0xF9C
+	WarheadTypeClass * EMPulseWarhead = nullptr;                      // +0xFA0
+	WarheadTypeClass * EMPulseProjectile = nullptr;                   // +0xFA4
+	WarheadTypeClass * CrushWarhead = nullptr;                        // +0xFAC
+	WarheadTypeClass * V3Warhead = nullptr;                           // +0xFB0
+	WarheadTypeClass * DMislWarhead = nullptr;                        // +0xFB4
+	WarheadTypeClass * V3EliteWarhead = nullptr;                      // +0xFB8
+	WarheadTypeClass * DMislEliteWarhead = nullptr;                   // +0xFBC
+	WarheadTypeClass * CMislWarhead = nullptr;                        // +0xFC0
+	WarheadTypeClass * CMislEliteWarhead = nullptr;                   // +0xFC4
+	WarheadTypeClass * IvanWarhead = nullptr;                         // +0xFC8
+	WeaponTypeClass * DeathWeapon = nullptr;                          // +0xFDC
+	WarheadTypeClass * IonCannonWarhead = nullptr;                    // +0xFF0
+	ParticleSystemTypeClass * DefaultLargeGreySmokeSystem = nullptr;  // +0x1018
+	ParticleSystemTypeClass * DefaultSmallGreySmokeSystem = nullptr;  // +0x101C
+	ParticleSystemTypeClass * DefaultSparkSystem = nullptr;           // +0x1020
+	ParticleSystemTypeClass * DefaultLargeRedSmokeSystem = nullptr;   // +0x1024
+	ParticleSystemTypeClass * DefaultSmallRedSmokeSystem = nullptr;   // +0x1028
+	ParticleSystemTypeClass * DefaultDebrisSmokeSystem = nullptr;     // +0x102C
+	ParticleSystemTypeClass * DefaultFireStreamSystem = nullptr;      // +0x1030
+	ParticleSystemTypeClass * DefaultTestParticleSystem = nullptr;    // +0x1034
+	ParticleSystemTypeClass * DefaultRepairParticleSystem = nullptr;  // +0x1038
+	UnitTypeClass * UnitCrateType = nullptr;                          // +0x1148
+	AnimTypeClass * DropZoneAnim = nullptr;                           // +0x147C
+	WarheadTypeClass * LightningWarhead = nullptr;                    // +0x17B4
+	AnimTypeClass * EMPulseSparkles = nullptr;                        // +0x17F4
+	WarheadTypeClass * RadSiteWarhead = nullptr;                      // +0x1834
+	AnimTypeClass * OreTwinkle = nullptr;                             // +0x1870
+
+	DynamicVectorClass<VoxelAnimTypeClass *> BarrelDebris;          // +0x58
+	DynamicVectorClass<AnimTypeClass *> DropPod;                    // +0x104
+	DynamicVectorClass<AnimTypeClass *> DeadBodies;                 // +0x120
+	DynamicVectorClass<AnimTypeClass *> MetallicDebris;             // +0x13C
+	DynamicVectorClass<AnimTypeClass *> BridgeExplosions;           // +0x158
+	DynamicVectorClass<AnimTypeClass *> DamageFireTypes;            // +0x2A0
+	DynamicVectorClass<AnimTypeClass *> WeatherConClouds;           // +0x2BC
+	DynamicVectorClass<AnimTypeClass *> WeatherConBolts;            // +0x2D8
+	DynamicVectorClass<SmudgeTypeClass *> Scorches;                 // +0x7C4
+	DynamicVectorClass<SmudgeTypeClass *> Scorches1;                // +0x7E0
+	DynamicVectorClass<SmudgeTypeClass *> Scorches2;                // +0x7FC
+	DynamicVectorClass<SmudgeTypeClass *> Scorches3;                // +0x818
+	DynamicVectorClass<SmudgeTypeClass *> Scorches4;                // +0x834
+	DynamicVectorClass<BuildingTypeClass *> RepairBay;              // +0x850
+	DynamicVectorClass<BuildingTypeClass *> Shipyard;               // +0x880
+	DynamicVectorClass<BuildingTypeClass *> AlliedBaseDefenses;     // +0x954
+	DynamicVectorClass<BuildingTypeClass *> SovietBaseDefenses;     // +0x970
+	DynamicVectorClass<BuildingTypeClass *> ThirdBaseDefenses;      // +0x98C
+	DynamicVectorClass<BuildingTypeClass *> BuildDefense;           // +0x9C4
+	DynamicVectorClass<BuildingTypeClass *> BuildPDefense;          // +0x9E0
+	DynamicVectorClass<BuildingTypeClass *> BuildAA;                // +0x9FC
+	DynamicVectorClass<BuildingTypeClass *> BuildHelipad;           // +0xA18
+	DynamicVectorClass<BuildingTypeClass *> ConcreteWalls;          // +0xA50
+	DynamicVectorClass<BuildingTypeClass *> NSGates;                // +0xA6C
+	DynamicVectorClass<BuildingTypeClass *> EWGates;                // +0xA88
+	DynamicVectorClass<BuildingTypeClass *> BuildNavalYard;         // +0xAA4
+	DynamicVectorClass<BuildingTypeClass *> BuildDummy;             // +0xAC0
+	DynamicVectorClass<BuildingTypeClass *> NeutralTechBuildings;   // +0xADC
+	DynamicVectorClass<AnimTypeClass *> OnFire;                     // +0xB74
+	DynamicVectorClass<AnimTypeClass *> TreeFire;                   // +0xB90
+	DynamicVectorClass<AnimTypeClass *> SplashList;                 // +0xBC0
+	DynamicVectorClass<InfantryTypeClass *> AmerParaDropInf;        // +0xC04
+	DynamicVectorClass<InfantryTypeClass *> AllyParaDropInf;        // +0xC3C
+	DynamicVectorClass<InfantryTypeClass *> SovParaDropInf;         // +0xC74
+	DynamicVectorClass<InfantryTypeClass *> YuriParaDropInf;        // +0xCAC
+	DynamicVectorClass<InfantryTypeClass *> AnimToInfantry;         // +0xCE4
+	DynamicVectorClass<InfantryTypeClass *> SecretInfantry;         // +0xD00
+	DynamicVectorClass<UnitTypeClass *> SecretUnits;                // +0xD1C
+	DynamicVectorClass<BuildingTypeClass *> SecretBuildings;        // +0xD38
+	DynamicVectorClass<TerrainTypeClass *> DefaultMirageDisguises;  // +0xFF8
 };

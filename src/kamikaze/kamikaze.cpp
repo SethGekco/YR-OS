@@ -1,6 +1,7 @@
 #include "kamikaze/kamikaze.h"
 
 #include "aircraft/aircraftclass.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "map/mapclass.h"
@@ -117,4 +118,38 @@ void Kamikaze::Clear()
 	// Due at the next frame. (The clock word as in Update.)
 	UpdateTimer.StartTime = Unsorted::CurrentFrame;
 	UpdateTimer.TimeLeft = 1;
+}
+
+// gamemd 0x54E3B0 Kamikaze::Add(AircraftClass*, AbstractClass*)
+void Kamikaze::Add(AircraftClass * aircraft, AbstractClass * target)
+{
+	// Only spawned missiles are steered; any other aircraft starts its
+	// crash and gets no node.
+	if (!aircraft->Type->MissileSpawn) {
+		aircraft->Crash(nullptr);
+		return;
+	}
+	KamikazeControl * const node = new KamikazeControl;
+	node->Item = aircraft;
+	if (target == nullptr) {
+		// Without a target the node holds the cell ahead of the aircraft
+		// as it faces now (Update only picks a new one for a null cell).
+		DirStruct const facing = aircraft->PrimaryFacing.Current();
+		unsigned const direction = (((static_cast<unsigned>(facing.Raw) >> 12) + 1) >> 1) & 7;
+		node->Cell = aircraft->GetCell()->GetNeighbourCell(static_cast<FacingType>(direction));
+	} else {
+		// The cell under the target: each coordinate divided by 256
+		// toward zero.
+		CoordStruct coords;
+		target->GetCoords(&coords);
+		CellStruct cell;
+		cell.X = static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8);
+		cell.Y = static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8);
+		node->Cell = MapClass::Instance.GetCellAt(cell);
+	}
+	aircraft->IsKamikaze = true;
+	aircraft->Ammo = 1;
+	// AddItem inlined. When the list cannot grow the node is neither kept
+	// nor freed, as in the original; the aircraft stays flagged.
+	Nodes.AddItem(node);
 }

@@ -175,3 +175,38 @@ TriggerTypeClass::TriggerTypeClass(char const * id)
 	ArrayIndex = Array.Count;
 	Array.AddItem(this);
 }
+
+// gamemd 0x727090 TriggerTypeClass::PointerExpired(AbstractClass *, bool)
+void TriggerTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (NextTrigger != nullptr && static_cast<AbstractClass *>(NextTrigger) == object) {
+		NextTrigger = NextTrigger->NextTrigger;
+	}
+	// Each action is told first (the dead one included, when it is in the
+	// chain), then the head moves on. The executable reads address 0x28
+	// for a null object with no action (no event); the null stays here.
+	for (TActionClass * action = FirstAction; action != nullptr; action = action->NextAction) {
+		action->PointerExpired(object, true);
+	}
+	if (FirstAction != nullptr && static_cast<AbstractClass *>(FirstAction) == object) {
+		FirstAction = FirstAction->NextAction;
+	}
+	for (TEventClass * event = FirstEvent; event != nullptr; event = event->NextEvent) {
+		event->PointerExpired(object, true);
+	}
+	if (FirstEvent != nullptr && static_cast<AbstractClass *>(FirstEvent) == object) {
+		FirstEvent = FirstEvent->NextEvent;
+	}
+}
+
+// gamemd 0x727BB0 TriggerTypeClass::GetClassID(ClassID *) const
+long TriggerTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0xC02D1591, 0x11D20A2A, 0x6000A7AC, 0xB55B0508.
+	*id = ClassID{0xC02D1591, 0x0A2A, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}

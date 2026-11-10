@@ -3,9 +3,10 @@
 #include "core/basicstructures.h"
 
 // The random-map generator's dialog (YRpp MapSeedClass, a LoadOptionsClass).
-// Only the four string slots of its vtable are converted (slots 5 to 8,
-// the texts the load/save dialog shows); the class itself, its base and
-// its other members are later conversions (MERGE: MapSeedClass).
+// The four string slots of its vtable are converted (slots 5 to 8, the
+// texts the load/save dialog shows) and the description text (0x595710);
+// the class itself, its base and its other members are later conversions
+// (MERGE: MapSeedClass).
 class MapSeedClass
 {
 public:
@@ -16,4 +17,16 @@ public:
 	static WideChar const * GetUIString_Save();
 	static WideChar const * GetUIString_Delete();
 	static WideChar const * GetUIString_GameSaved();
+
+	// (?) Copies the string table's TXT_RANDOM_MAP_DESCRIPTION into
+	// DescriptionBuffer (StringTable::LoadFile calls it on Instance once
+	// the table is in memory). Named by behavior.
+	void LoadDescription();
+
+	static MapSeedClass Instance; // 0xABDFD8
+
+	// The fields before +0x78 (the LoadOptionsClass base and the sixteen
+	// generator settings from Theater to Seed) come with the functions
+	// that read them.
+	WideChar DescriptionBuffer[0x80] = {}; // +0x78
 };

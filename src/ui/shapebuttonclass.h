@@ -1,14 +1,44 @@
 #pragma once
 
+#include "core/basicstructures.h"
 #include "ui/toggleclass.h"
+
+class ConvertClass;
+struct SHPStruct;
 
 // A sidebar button drawn from a shape file, flashing when asked to. Names
 // from YRpp's ShapeButtonClass.h; only the members the converted methods
 // touch are declared. Converted from gamemd 0x69DFF0 / 0x69E050 / 0x69E060 /
-// 0x69DEA0 / 0x69DFC0 / 0x69E010 / 0x6CFCC0 / 0x6CFD40.
+// 0x69DEA0 / 0x69DFC0 / 0x69E010 / 0x6CFCC0 / 0x6CFD40 / 0x69DCF0 /
+// 0x69DD30 / 0x69DDC0 / 0x69DE00 / 0x69DE70. MERGE: slot 27 (Draw,
+// 0x69DEB0) needs CC_Draw_Shape 0x4AED70; until then ControlClass's draws.
 class ShapeButtonClass : public ToggleClass
 {
 public:
+	// (?) 0x87F6C4, YRpp FileSystem::PALETTE_PAL: the palette every new
+	// button draws with. It lives here until the file system's globals have
+	// a home (MERGE).
+	static ConvertClass * PalettePal;
+
+	// A button with id 0 at 0,0 with no shape.
+	ShapeButtonClass();
+
+	// A button showing `shape`: as large as one frame of it (0 x 0 without
+	// a shape) unless `width` / `height` are nonzero. The shape is not owned
+	// (IsShapeLoaded stays false). YRpp's declaration lacks the shape.
+	ShapeButtonClass(unsigned id, SHPStruct * shape, int x, int y, int width, int height, bool isAlpha);
+
+	// Frees an owned shape (ClearShape), then GadgetClass's.
+	~ShapeButtonClass() override;
+
+	// Slot 34 (+0x88), the class's own: ClearShape(), then shows `shape`
+	// sized as the constructor does. IsShapeLoaded stays false.
+	virtual void SetShape(SHPStruct * shape, int width, int height);
+
+	// Frees the shape when it is owned (IsShapeLoaded) and there is one:
+	// ShapeData, IsShapeLoaded, Width and Height zeroed. Nothing otherwise.
+	void ClearShape();
+
 	// The number of command buttons the game keeps, and their names in
 	// the order FindIndex answers (the table at 0x8427D0).
 	static int const ButtonCount = 11;
@@ -51,6 +81,13 @@ public:
 
 	bool IsToFlash;       // +0x34
 	int FlashDelay;       // +0x38 frames between flips; 0 when not flashing
-	int FlashCounter;     // +0x3C
-	bool IsShapeLoaded;   // +0x5C
+	int FlashCounter = 0; // +0x3C  the shape constructor leaves it unwritten
+	bool UseFlash;        // +0x40
+	Point2D DrawPosition; // +0x44
+	bool UseSidebarSurface;  // +0x4C
+	ConvertClass * Drawer;   // +0x50
+	bool IsDrawn = false;    // +0x54  no constructor writes it
+	bool IsAlpha;            // +0x55
+	SHPStruct * ShapeData = nullptr;  // +0x58  the default constructor leaves it unwritten
+	bool IsShapeLoaded;   // +0x5C  ShapeData is owned: freed by ClearShape
 };

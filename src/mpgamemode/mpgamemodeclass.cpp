@@ -1,6 +1,10 @@
 #include "mpgamemode/mpgamemodeclass.h"
 
 #include "ini/cciniclass.h"
+#include "scenario/scenarioclass.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
+#include "text/stringtable.h"
 
 // The deleting destructor of the vtable and the plain one the modes'
 // destructors call (the same body twice): every team is deleted, the list
@@ -20,6 +24,29 @@ MPGameModeClass::~MPGameModeClass()
 	if (INI != nullptr) {
 		delete INI;
 	}
+}
+
+// gamemd 0x5D7FD0 MPGameModeClass::InitializerBase::~InitializerBase() (?)
+MPGameModeClass::InitializerBase::~InitializerBase()
+{
+}
+
+// gamemd 0x5D62C0 MPGameModeClass::vt_entry_10()
+bool MPGameModeClass::vt_entry_10()
+{
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i];
+		// Country -3 is the observer's choice.
+		node->SpectatorFlag = node->GetCountry() == -3 ? 0xFFFFFFFFu : static_cast<unsigned>(i);
+	}
+	return true;
+}
+
+// gamemd 0x5D6790 MPGameModeClass::UnfixAlliances()
+bool MPGameModeClass::UnfixAlliances()
+{
+	ScenarioClass::Instance->SpecialFlags &= 0xFFFFFBFFu;
+	return true;
 }
 
 // gamemd 0x5D5DE0 MPGameModeClass::CanAllyWith(int)
@@ -74,6 +101,36 @@ MPFreeForAllClass::~MPFreeForAllClass()
 {
 }
 
+// gamemd 0x5C5D40 MPFreeForAllClass::vt_entry_14(DWORD)
+bool MPFreeForAllClass::vt_entry_14(WideWstring * message)
+{
+	if (!MPGameModeClass::vt_entry_14(message)) {
+		return false;
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i];
+		if (node->SpectatorFlag != 0xFFFFFFFFu) {
+			node->SpectatorFlag = static_cast<unsigned>(i);
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5C5D90 MPFreeForAllClass::vt_entry_18()
+bool MPFreeForAllClass::vt_entry_18()
+{
+	if (!MPGameModeClass::vt_entry_18()) {
+		return false;
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		NodeNameType * const node = NodeNameType::Array.Items[i];
+		if (node->SpectatorFlag != 0xFFFFFFFFu) {
+			node->SpectatorFlag = static_cast<unsigned>(i);
+		}
+	}
+	return true;
+}
+
 // gamemd 0x5C9440 MPMegawealthClass::~MPMegawealthClass()
 MPMegawealthClass::~MPMegawealthClass()
 {
@@ -82,6 +139,93 @@ MPMegawealthClass::~MPMegawealthClass()
 // gamemd 0x5CB540 MPUnholyAllianceClass::~MPUnholyAllianceClass()
 MPUnholyAllianceClass::~MPUnholyAllianceClass()
 {
+}
+
+// gamemd 0x5CB3F0 MPUnholyAllianceClass::vt_entry_10()
+bool MPUnholyAllianceClass::vt_entry_10()
+{
+	SessionClass::Instance.Config.Bases = true;
+	return true;
+}
+
+// gamemd 0x5CB400 MPUnholyAllianceClass::vt_entry_14(DWORD)
+bool MPUnholyAllianceClass::vt_entry_14(WideWstring * message)
+{
+	return SessionClass::Instance.Config.Bases && MPGameModeClass::vt_entry_14(message);
+}
+
+// gamemd 0x5CB430 MPUnholyAllianceClass::vt_entry_18()
+bool MPUnholyAllianceClass::vt_entry_18()
+{
+	SessionClass::Instance.Config.Bases = true;
+	return true;
+}
+
+// gamemd 0x5CA680 MPSiegeClass::vt_entry_10()
+bool MPSiegeClass::vt_entry_10()
+{
+	if (!MPGameModeClass::vt_entry_10()) {
+		return false;
+	}
+	if (NodeNameType::Array.Count > 0) {
+		NodeNameType::Array.Items[0]->SpectatorFlag = 1;
+		// Quirk: the counter runs over the remaining players, but the
+		// entry written is Items[1] on every pass.
+		for (int i = 1; i < NodeNameType::Array.Count; ++i) {
+			NodeNameType::Array.Items[1]->SpectatorFlag = 2;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5CA6D0 MPSiegeClass::vt_entry_14(DWORD)
+bool MPSiegeClass::vt_entry_14(WideWstring * message)
+{
+	if (!MPGameModeClass::vt_entry_14(message)) {
+		return false;
+	}
+	bool defender = false;
+	int attackers = 0;
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		unsigned const team = NodeNameType::Array.Items[i]->SpectatorFlag;
+		if (team == 0) {
+			continue;
+		}
+		if (team == 1) {
+			if (defender) {
+				*message = StringTable::LoadString("MP:OnlyOneBeseiged", nullptr, "D:\\ra2mdpost\\MPSiege.cpp", 0x33);
+				return false;
+			}
+			defender = true;
+		} else if (team == 2) {
+			++attackers;
+		} else {
+			// An observer (0xFFFFFFFF) lands here as well.
+			*message = StringTable::LoadString("MP:IllegalTeam", nullptr, "D:\\ra2mdpost\\MPSiege.cpp", 0x3C);
+			return false;
+		}
+	}
+	if (!defender) {
+		*message = StringTable::LoadString("MP:NoDefender", nullptr, "D:\\ra2mdpost\\MPSiege.cpp", 0x41);
+		return false;
+	}
+	if (attackers < 1) {
+		*message = StringTable::LoadString("MP:NoAttackers", nullptr, "D:\\ra2mdpost\\MPSiege.cpp", 0x46);
+		return false;
+	}
+	return true;
+}
+
+// The three appends are DynamicVectorClass::AddItem inlined.
+// gamemd 0x5CA9B0 MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)
+void MPSiegeClass::CreateMPTeams(DynamicVectorClass<MPTeam *> * teams)
+{
+	MPTeam * team = new MPObserverTeam;
+	teams->AddItem(team);
+	team = new MPSiegeDefenderTeam;
+	teams->AddItem(team);
+	team = new MPSiegeAttackerTeam;
+	teams->AddItem(team);
 }
 
 // gamemd 0x5CABD0 MPSiegeClass::~MPSiegeClass()

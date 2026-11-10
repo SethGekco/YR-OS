@@ -1,5 +1,7 @@
 #include "team/scripttypeclass.h"
 
+#include "team/teamtypeclass.h"
+
 #include "text/stricmp.h"
 
 DynamicVectorClass<ScriptTypeClass *> ScriptTypeClass::Array;
@@ -33,4 +35,52 @@ ScriptTypeClass * ScriptTypeClass::FindOrAllocate(char const * id)
 	}
 	// Out of memory answers null in the original; new throws here.
 	return new ScriptTypeClass(id);
+}
+
+// gamemd 0x691D50 ScriptTypeClass::GetClassID(ClassID *) const
+long ScriptTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x42F3A647, 0x11D20789, 0x6000A5AC, 0xB55B0508.
+	*id = ClassID{0x42F3A647, 0x0789, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x691E30 ScriptTypeClass::PointerExpired(AbstractClass *, bool)
+// The dead type's index is looked up at the first action 18 only, by a
+// forward scan of the array, and the function returns as soon as the scan
+// fails (the later actions are then left alone).
+void ScriptTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (object == nullptr || object->WhatAmI() != AbstractType::TeamType) {
+		return;
+	}
+	int index = -1;
+	for (int i = 0; i < ActionsCount; ++i) {
+		ScriptActionNode & node = ScriptActions[i];
+		if (node.Action != 18) {
+			continue;
+		}
+		if (index == -1) {
+			int const count = TeamTypeClass::Array.Count;
+			int found = 0;
+			for (;; ++found) {
+				if (found >= count) {
+					return;
+				}
+				if (TeamTypeClass::Array.Items[found] == object) {
+					break;
+				}
+			}
+			index = found;
+		}
+		if (node.Argument > index) {
+			--node.Argument;
+		} else if (node.Argument == index) {
+			node.Argument = 0;
+		}
+	}
 }

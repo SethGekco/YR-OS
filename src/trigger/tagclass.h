@@ -25,6 +25,16 @@ public:
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 10 (+0x28): `object` has died. A dead type is forgotten; a dead
+	// first trigger hands the chain to the next one. A tag without a type
+	// (also one that had none before) is then marked destroyed and queued
+	// in DestroyedObjects, once per call. `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): the base's part, the type's id, the first trigger's
+	// id when there is one, and Destroyed.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// gamemd 0x6E58A0 TagClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Tag; }
 
@@ -84,6 +94,10 @@ public:
 	// in the executable).
 	static void NotifyGlobalChanged(int variable);
 	static void NotifyLocalChanged(int variable);
+
+	// The tag made from `type`: the first one in the array with that type,
+	// else a new one (static; the type is in ECX in the original).
+	static TagClass * GetInstance(TagTypeClass * type);
 
 	TagTypeClass * Type = nullptr;          // +0x24
 	TriggerClass * FirstTrigger = nullptr;  // +0x28

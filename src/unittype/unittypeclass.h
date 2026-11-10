@@ -16,6 +16,25 @@ public:
 	// gamemd 0x748180 UnitTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slot 30 (+0x78), YRpp vt_entry_78: the type's extent in pixels for
+	// redrawing: three quarters of MaxDimension each way, at most 60.
+	CoordStruct * vt_entry_78(CoordStruct * result) const override;
+
+	// Slot 31 (+0x7C): one cell wide and long, two levels high, the level
+	// height read from the class's own copy (0xB1D138).
+	CoordStruct * Dimension2(CoordStruct * result) const override;
+
+	// Slot 45 (+0xB4): the same body as TechnoTypeClass's, [General]
+	// RepairStep.
+	int GetRepairStep() const override;
+
+	// Slots 40 and 41 (+0xA0, +0xA4): the class's own vtable entries are
+	// five-byte jumps to TechnoTypeClass's bodies (0x711E80, 0x711E90).
+	// gamemd 0x7473C0 UnitTypeClass::CanUseWaypoint() const (?)
+	bool CanUseWaypoint() const override { return TechnoTypeClass::CanUseWaypoint(); }
+	// gamemd 0x7473D0 UnitTypeClass::CanAttackMove() const (?)
+	bool CanAttackMove() const override { return TechnoTypeClass::CanAttackMove(); }
+
 	int ArrayIndex = -1; // +0xDF8  index in UnitTypeClass::Array
 
 	// All vehicle types: the DynamicVectorClass<UnitTypeClass*> at 0xA83CE0.

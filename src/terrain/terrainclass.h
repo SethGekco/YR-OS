@@ -29,6 +29,11 @@ public:
 	// Slot 10 (+0x28): ObjectClass's handling, then a dead type is forgotten.
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
+	// Slot 13 (+0x34): ObjectClass's words, then the type's kind and id,
+	// the burning and crumbling flags and the first two words of the
+	// rectangle at +0xD0.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 61 (+0xF4): clears the type's occupation bits (Temperate or
 	// Snow, by the scenario's theater: 1 -> 0x4, 2 -> 0x8, 4 -> 0x10) from
 	// the ground flags of the cell under `coords` (MapClass::GetCellAt).
@@ -40,4 +45,7 @@ public:
 	bool Mark(MarkType mark) override = 0;
 
 	TerrainTypeClass * Type = nullptr; // +0xC8
+	bool IsBurning = false;            // +0xCC  the terrain object has been ignited
+	bool IsCrumbling = false;          // +0xCD  finish the animation, then go
+	RectangleStruct unknown_rect_D0{}; // +0xD0  YRpp's name; zero until the unconverted constructor (MERGE)
 };

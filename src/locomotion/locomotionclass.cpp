@@ -4,6 +4,7 @@
 #include "foot/footclass.h"
 #include "graphics/matrix3dmath.h"
 #include "map/mapclass.h"
+#include "platform/com.h"
 #include "runtime/fpu.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -31,7 +32,145 @@ LocomotionClass::LocomotionClass(NoInit)
 {
 }
 
+// {00000000-0000-0000-C000-000000000046}
+ClassID const LocomotionClass::IID_IUnknown{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+// {00000109-0000-0000-C000-000000000046}
+ClassID const LocomotionClass::IID_IPersistStream{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+// {070F3290-9841-11D1-B709-00A024DDAFD1}
+ClassID const LocomotionClass::IID_ILocomotion{0x070F3290u, 0x9841, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+// {0000010C-0000-0000-C000-000000000046}
+ClassID const LocomotionClass::IID_IPersist{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+// {92FEA800-A184-11D1-B70A-00A024DDAFD1}
+ClassID const LocomotionClass::IID_IPiggyback{0x92FEA800u, 0xA184, 0x11D1, {0xB7, 0x0A, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+// gamemd 0x5172F0 LocomotionClass::~LocomotionClass()
+// The scalar deleting destructor. Its body is 0x55A6F0 (converted above as
+// the NoInit constructor, the same bytes: both vtables, LinkedTo cleared);
+// the memory is the language's part here.
+LocomotionClass::~LocomotionClass()
+{
+	LinkedTo = nullptr;
+}
+
+// gamemd 0x55A9B0 LocomotionClass::QueryInterface(REFIID, LPVOID*)
+// gamemd 0x4D0510 LocomotionClass::QueryInterface(REFIID, void**)
+// The second address is the ILocomotion-side entry (`this` moved back four
+// bytes, then a jump to the first).
+long LocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	*out = nullptr;
+	// The four ids are compared in this order, each as four dwords; the
+	// first and third answer the ILocomotion pointer, the second and fourth
+	// the IPersistStream one. One object stands for both here.
+	if (Platform_SameId(interfaceId, IID_IUnknown)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IID_IPersistStream)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IID_ILocomotion)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IID_IPersist)) {
+		*out = this;
+	}
+	if (*out == nullptr) {
+		return static_cast<long>(0x80004002u); // E_NOINTERFACE
+	}
+	AddRef(); // through the vtable
+	return 0; // S_OK
+}
+
+// gamemd 0x4B4C30 LocomotionClass::IsDirty()
+long LocomotionClass::IsDirty()
+{
+	return Dirty ? 0 : 1; // S_OK / S_FALSE
+}
+
+// gamemd 0x55AB40 LocomotionClass::GetSizeMax(ULARGE_INTEGER*)
+long LocomotionClass::GetSizeMax(unsigned long long * size)
+{
+	if (size == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The low dword is Size() + 4 (wrapping as a 32-bit sum), the high one 0.
+	*size = static_cast<unsigned int>(Size() + 4);
+	return 0; // S_OK
+}
+
+// gamemd 0x41C250 LocomotionClass::CreateInstance(ILocomotion**, const CLSID*, LPUNKNOWN, DWORD)
+long LocomotionClass::CreateInstance(LocomotionClass ** holder, ClassID const * classId, void * outer, unsigned context)
+{
+	if (*holder != nullptr) {
+		(*holder)->Release();
+	}
+	if ((context & 0x14) == 0) {
+		void * made = nullptr;
+		long const result = Platform_CoCreateInstance(*classId, outer, context, IID_ILocomotion, &made);
+		*holder = static_cast<LocomotionClass *>(made);
+		return result;
+	}
+	// A server context: the object as IUnknown first (the original reuses
+	// the `outer` parameter's stack word for it), run, then asked for
+	// ILocomotion into the holder, and the IUnknown reference dropped.
+	// Deliberate change: the original does not write the holder when a step
+	// before QueryInterface fails, leaving the pointer released above in
+	// it; here the holder is null then.
+	*holder = nullptr;
+	void * made = nullptr;
+	long result = Platform_CoCreateInstance(*classId, outer, context, IID_IUnknown, &made);
+	if (static_cast<int>(result) >= 0) {
+		// Every class the registry makes is a locomotor, whose IUnknown is
+		// the object itself in this model.
+		LocomotionClass * const unknown = static_cast<LocomotionClass *>(made);
+		result = Platform_OleRun(unknown);
+		if (static_cast<int>(result) >= 0) {
+			void * locomotion = nullptr;
+			result = unknown->QueryInterface(IID_ILocomotion, &locomotion);
+			*holder = static_cast<LocomotionClass *>(locomotion);
+		}
+		unknown->Release();
+	}
+	return result;
+}
+
+// gamemd 0x45AF20 LocomotionClass::TryPiggyback(IPiggyback**, ILocomotion**)
+long LocomotionClass::TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locomotor)
+{
+	LocomotionClass * const source = *locomotor;
+	if (source == nullptr) {
+		IPiggyback * const held = *piggy;
+		if (held != nullptr) {
+			*piggy = nullptr;
+			held->Release();
+		}
+		return static_cast<long>(0x80004002u); // E_NOINTERFACE
+	}
+	void * found = nullptr;
+	long const result = source->QueryInterface(IID_IPiggyback, &found);
+	IPiggyback * const held = *piggy;
+	if (held != nullptr) {
+		held->Release();
+	}
+	// Failure stores null, success the interface QueryInterface gave.
+	*piggy = static_cast<int>(result) < 0 ? nullptr : static_cast<IPiggyback *>(found);
+	return result;
+}
+
+// gamemd 0x45A170 LocomotionClass::AddRef1(LocomotionClass**)
+void LocomotionClass::AddRef1(LocomotionClass ** locomotor)
+{
+	if (*locomotor != nullptr) {
+		(*locomotor)->AddRef();
+	}
+}
+
 // gamemd 0x55A950 LocomotionClass::AddRef()
+// gamemd 0x4D0520 LocomotionClass::AddRef()
+// The second address is the ILocomotion-side entry, as for QueryInterface.
 unsigned long LocomotionClass::AddRef()
 {
 	// InterlockedIncrement in the original; the result is not returned
@@ -41,6 +180,8 @@ unsigned long LocomotionClass::AddRef()
 }
 
 // gamemd 0x55A970 LocomotionClass::Release()
+// gamemd 0x4D0530 LocomotionClass::Release()
+// The second address is the ILocomotion-side entry, as for QueryInterface.
 unsigned long LocomotionClass::Release()
 {
 	--LocomotorCount;
@@ -279,4 +420,88 @@ Matrix3D LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 		key->Value |= Facing32(LinkedTo);
 	}
 	return matrix;
+}
+
+// gamemd 0x4B6610 LocomotionClass::Is_Moving_Now()
+bool LocomotionClass::Is_Moving_Now()
+{
+	return Is_Moving(); // ILocomotion slot 4, through the vtable
+}
+
+// gamemd 0x4B4C60 LocomotionClass::Get_Status()
+int LocomotionClass::Get_Status()
+{
+	return 0;
+}
+
+// gamemd 0x4B4C70 LocomotionClass::Acquire_Hunter_Seeker_Target()
+void LocomotionClass::Acquire_Hunter_Seeker_Target()
+{
+}
+
+// gamemd 0x4B4C80 LocomotionClass::Is_Surfacing()
+bool LocomotionClass::Is_Surfacing()
+{
+	return false;
+}
+
+// gamemd 0x4B6620 LocomotionClass::Mark_All_Occupation_Bits(MarkType)
+void LocomotionClass::Mark_All_Occupation_Bits(MarkType /*mark*/)
+{
+}
+
+// gamemd 0x4B6630 LocomotionClass::Is_Moving_Here(CoordStruct)
+bool LocomotionClass::Is_Moving_Here(CoordStruct /*to*/)
+{
+	return false;
+}
+
+// gamemd 0x4B6640 LocomotionClass::Will_Jump_Tracks()
+bool LocomotionClass::Will_Jump_Tracks()
+{
+	return false;
+}
+
+// gamemd 0x4B4C50 LocomotionClass::Is_Really_Moving_Now()
+bool LocomotionClass::Is_Really_Moving_Now()
+{
+	return Is_Moving_Now(); // ILocomotion slot 32, through the vtable
+}
+
+// gamemd 0x4B4C90 LocomotionClass::Stop_Movement_Animation()
+void LocomotionClass::Stop_Movement_Animation()
+{
+}
+
+// gamemd 0x4B4CA0 LocomotionClass::Limbo()
+void LocomotionClass::Limbo()
+{
+}
+
+// gamemd 0x4B6650 LocomotionClass::Lock()
+void LocomotionClass::Lock()
+{
+}
+
+// gamemd 0x4B6660 LocomotionClass::Unlock()
+void LocomotionClass::Unlock()
+{
+}
+
+// gamemd 0x4B6670 LocomotionClass::Get_Track_Number()
+int LocomotionClass::Get_Track_Number()
+{
+	return -1;
+}
+
+// gamemd 0x4B6680 LocomotionClass::Get_Track_Index()
+int LocomotionClass::Get_Track_Index()
+{
+	return -1;
+}
+
+// gamemd 0x4B6690 LocomotionClass::Get_Speed_Accum()
+int LocomotionClass::Get_Speed_Accum()
+{
+	return -1;
 }

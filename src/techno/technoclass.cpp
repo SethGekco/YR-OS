@@ -1135,3 +1135,575 @@ void TechnoClass::ReleaseLocomotor(bool setTarget)
 		SetTarget(nullptr);
 	}
 }
+
+#include "cell/cellclass.h"
+#include "graphics/matrix3dmath.h"
+#include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+#include "runtime/randomizer.h"
+#include "spawn/spawnmanagerclass.h"
+
+namespace {
+
+// A facing as one of 32 directions counted from east: the nearest of the
+// 32, less 8 (the code reads the facing's whole dword; the padding word
+// cannot reach the five bits kept).
+int Direction32FromEast(DirStruct const & facing)
+{
+	return static_cast<int>((((static_cast<unsigned>(facing.Raw) >> 10) + 1) >> 1) & 0x1F) - 8;
+}
+
+// An int stored as a float (fild, fstp DWORD) under the game's rounding.
+float IntToFloat(int value)
+{
+	return FPU::Chop_To_Float(static_cast<double>(value));
+}
+
+} // namespace
+
+// gamemd 0x6F3AD0 TechnoClass::GetFLH(CoordStruct *, int, CoordStruct) const
+// (Ghidra's FUN_006F3AD0; the name is the slot's in YRpp's ObjectClass.h)
+CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const
+{
+	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+	int forward = 0;
+	int lateral = 0;
+	int height = 0;
+	if (weaponIndex < 0) {
+		// The original tests -weaponIndex <= 5 and reads AlternativeFLH
+		// [-weaponIndex - 1]; for the one index whose negation is itself
+		// (0x80000000) that is a read far outside the type. Nothing is
+		// added for it here.
+		if (weaponIndex >= -5) {
+			CoordStruct const & flh = GetTechnoType()->AlternativeFLH[-weaponIndex - 1];
+			forward = flh.X;
+			lateral = flh.Y;
+			height = flh.Z;
+		}
+	} else {
+		WeaponStruct const * const weapon = const_cast<TechnoClass *>(this)->GetWeapon(weaponIndex); // slot 254
+		forward = weapon->FLH.X;
+		lateral = weapon->FLH.Y;
+		height = weapon->FLH.Z;
+	}
+	forward += base.X;
+	lateral += base.Y;
+	height += base.Z;
+
+	// The turn of the turret about Z: -pi/16 (the double at 0x7E4408) per
+	// direction from east. On a locomotor's draw matrix, which already
+	// carries the body's turn, the body's share is taken off again. The
+	// products and the difference are formed on the x87 stack and the
+	// result picks sine and cosine table entries, so they chop.
+	Matrix3D matrix;
+	double angle;
+	DirStruct buffer;
+	FootClass const * const foot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+		? static_cast<FootClass const *>(this) : nullptr;
+	if (foot != nullptr && foot->Locomotor != nullptr) {
+		matrix = foot->Locomotor->Draw_Matrix(nullptr);
+		int const turret = Direction32FromEast(*TurretFacing(&buffer)); // slot 170
+		int const body = Direction32FromEast(PrimaryFacing.Current());
+		angle = FPU::Chop_Subtract(
+			FPU::Chop_Multiply(static_cast<double>(turret), -0.19634954084936207),
+			FPU::Chop_Multiply(static_cast<double>(body), -0.19634954084936207));
+	} else {
+		Matrix3D_MakeIdentity(&matrix);
+		int const turret = Direction32FromEast(*TurretFacing(&buffer));
+		angle = FPU::Chop_Multiply(static_cast<double>(turret), -0.19634954084936207);
+	}
+	Matrix3D_Translate(&matrix, IntToFloat(type->TurretOffset), 0.0f, 0.0f);
+	Matrix3D_RotateZ(&matrix, FPU::Chop_To_Float(angle));
+	// Every second shot of a burst leaves from the other side.
+	int const side = CurrentBurstIndex % 2 != 0 ? -1 : 1;
+	Matrix3D_Translate(&matrix, IntToFloat(forward), IntToFloat(side * lateral), IntToFloat(height));
+
+	Vector3D<float> const origin(0.0f, 0.0f, 0.0f);
+	Vector3D<float> muzzle;
+	Matrix3D_MatrixApply(&muzzle, &matrix, &origin);
+	// The matrix's Y points the other way from the map's.
+	int const x = FPU::Ftol(static_cast<double>(muzzle.X));
+	int const y = FPU::Ftol(-static_cast<double>(muzzle.Y));
+	int const z = FPU::Ftol(static_cast<double>(muzzle.Z));
+	CoordStruct coordBuffer;
+	CoordStruct const * const coords = GetRenderCoords(&coordBuffer); // slot 43
+	int const cx = coords->X;
+	int const cy = coords->Y;
+	int const cz = coords->Z;
+	result->X = cx + x;
+	result->Y = cy + y;
+	result->Z = cz + z;
+	return result;
+}
+
+// gamemd 0x6F9DB0 TechnoClass::GetOwningHouseIndex() const
+// (Ghidra's FUN_006F9DB0; the name is the slot's in YRpp's AbstractClass.h)
+int TechnoClass::GetOwningHouseIndex() const
+{
+	// The original reads through Owner unchecked; an ownerless techno (a
+	// fault in the game) answers the base class's "no house" here.
+	if (Owner == nullptr) {
+		return -1;
+	}
+	return Owner->ArrayIndex;
+}
+
+// gamemd 0x710410 TechnoClass::AnimPointerExpired(AnimClass *)
+// (Ghidra's FUN_00710410; the name is the slot's in YRpp's ObjectClass.h)
+void TechnoClass::AnimPointerExpired(AnimClass * anim)
+{
+	if (BehindAnim == anim) {
+		BehindAnim = nullptr;
+	}
+	if (DrainAnim == anim) {
+		DrainAnim = nullptr;
+	}
+	if (MindControlRingAnim == anim) {
+		MindControlRingAnim = nullptr;
+	}
+	if (DeployAnim == anim) {
+		DeployAnim = nullptr;
+	}
+	ObjectClass::AnimPointerExpired(anim);
+}
+
+// gamemd 0x6F32D0 TechnoClass::IsSelectable() const
+// (Ghidra's FUN_006F32D0; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::IsSelectable() const
+{
+	if (Health > 0 && !InLimbo && IsInPlayfield && WhatAmI() != AbstractType::Building
+		&& DiscoveredByCurrentPlayer && GetTechnoType()->Selectable) {
+		return Owner->IsControlledByCurrentPlayer();
+	}
+	return false;
+}
+
+// gamemd 0x708B30 TechnoClass::GetTypeOwners() const
+// (Ghidra's FUN_00708B30; the name is the slot's in YRpp's ObjectClass.h)
+unsigned TechnoClass::GetTypeOwners() const
+{
+	return GetTechnoType()->GetOwners(); // type slot 28
+}
+
+// gamemd 0x7010D0 TechnoClass::IsActive() const
+// (Ghidra's FUN_007010D0; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::IsActive() const
+{
+	if (Deactivated || !Owner->IsControlledByCurrentPlayer()) {
+		return false;
+	}
+	WeaponStruct const * const weapon = const_cast<TechnoClass *>(this)->GetTurretWeapon(); // slot 253
+	if (weapon == nullptr || weapon->WeaponType == nullptr) {
+		return false;
+	}
+	return !IsUnderEMP(); // slot 223
+}
+
+// gamemd 0x700C40 TechnoClass::IsControllable() const
+// (Ghidra's FUN_00700C40; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::IsControllable() const
+{
+	if (!Owner->IsControlledByCurrentPlayer()) {
+		return false;
+	}
+	if (IsUnderEMP()) { // slot 223
+		return false;
+	}
+	if (BunkerLinkedItem != nullptr) {
+		return false;
+	}
+	if (GetTechnoType()->Spawned) {
+		return false;
+	}
+	if (IsParalyzed()) { // slot 224
+		return false;
+	}
+	if (!IsNotWarping()) { // slot 120
+		return false;
+	}
+	if (SlaveOwner != nullptr) {
+		return false;
+	}
+	if (Deactivated) {
+		return false;
+	}
+	// A carrier with spawns on their way out but fewer of them than the
+	// type's SpawnsNumber takes no orders.
+	if (SpawnManager != nullptr && SpawnManager->CountLaunchingSpawns() > 0) {
+		TechnoTypeClass const * const type = GetTechnoType();
+		if (SpawnManager->CountLaunchingSpawns() < type->SpawnsNumber) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6F4A40 TechnoClass::Undiscover()
+// (Ghidra's FUN_006F4A40; the name is the slot's in YRpp's ObjectClass.h)
+void TechnoClass::Undiscover()
+{
+	if (DiscoveredByCurrentPlayer && !Owner->IsControlledByHuman()) {
+		DiscoveredByCurrentPlayer = false;
+	}
+}
+
+// gamemd 0x6FC030 TechnoClass::CanBeSelectedNow() const
+// (Ghidra's FUN_006FC030; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::CanBeSelectedNow() const
+{
+	if (SlaveOwner != nullptr || Deactivated || BunkerLinkedItem != nullptr) {
+		return false;
+	}
+	if (IsTether && GetCell()->GetBuilding() != nullptr) { // slot 111
+		return false;
+	}
+	return ObjectClass::CanBeSelectedNow();
+}
+
+// gamemd 0x6F9DD0 TechnoClass::Flash(int)
+// (Ghidra's FUN_006F9DD0; the name is the slot's in YRpp's ObjectClass.h)
+void TechnoClass::Flash(int duration)
+{
+	if (IsDisguisedAs(HouseClass::CurrentPlayer)   // slot 50
+		&& GetDisguiseHouse(true) == nullptr) {    // slot 52
+		return;
+	}
+	Flashing.DurationRemaining = duration;
+}
+
+// gamemd 0x70E340 TechnoClass::StopAirstrikeTimer()
+// (Ghidra's FUN_0070E340; the name is the slot's in YRpp's ObjectClass.h)
+void TechnoClass::StopAirstrikeTimer()
+{
+	AirstrikeTimer.StartTime = Unsorted::CurrentFrame;
+	AirstrikeTimer.TimeLeft = 0;
+}
+
+// gamemd 0x70E300 TechnoClass::StartAirstrikeTimer(int)
+// (Ghidra's FUN_0070E300; the name is the slot's in YRpp's ObjectClass.h)
+void TechnoClass::StartAirstrikeTimer(int duration)
+{
+	AirstrikeTintStage = 0;
+	AirstrikeTimer.StartTime = Unsorted::CurrentFrame;
+	AirstrikeTimer.TimeLeft = duration;
+}
+
+// gamemd 0x70C5F0 TechnoClass::IsNotWarping() const
+// (Ghidra's FUN_0070C5F0; the name is the slot's in YRpp's ObjectClass.h)
+bool TechnoClass::IsNotWarping() const
+{
+	return !BeingWarpedOut && !WarpingOut;
+}
+
+// gamemd 0x70BE80 TechnoClass::ShouldSelfHealOneStep() const
+// (Ghidra's FUN_0070BE80; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::ShouldSelfHealOneStep() const
+{
+	TechnoTypeClass const * type = GetTechnoType();
+	if (!type->SelfHealing) {
+		// HasAbility(SELF_HEAL) written out: ability 9 of the lists.
+		if (!Veterancy.IsVeteran() && !Veterancy.IsElite()) {
+			return false;
+		}
+		type = GetTechnoType();
+		bool const veteran = Veterancy.IsVeteran() && type->VeteranAbilities.Flags[9];
+		if (!veteran) {
+			if (!Veterancy.IsElite()
+				|| (!type->VeteranAbilities.Flags[9] && !type->EliteAbilities.Flags[9])) {
+				return false;
+			}
+		}
+	}
+	// One step every RepairRate minutes (900 frames each; the double at
+	// 0x7E27F8). The count decides a remainder, so the product chops.
+	int const interval = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->RepairRate, 900.0));
+	if (interval == 0) {
+		// The original divides by it: a divide fault. No step here.
+		return false;
+	}
+	if (interval == -1) {
+		// idiv by -1 leaves remainder 0 (and faults only for a frame
+		// number the game never reaches).
+	} else if (Unsorted::CurrentFrame % interval != 0) {
+		return false;
+	}
+	int const health = Health;
+	if (health != GetTechnoType()->Strength) {
+		return health != 0;
+	}
+	return false;
+}
+
+// gamemd 0x70ADA0 TechnoClass::GetRefund() const
+// (Ghidra's FUN_0070ADA0; the name is the slot's in YRpp's TechnoClass.h)
+int TechnoClass::GetRefund() const
+{
+	return GetTechnoType()->GetRefund(Owner, false); // type slot 46
+}
+
+// gamemd 0x41BF00 TechnoClass::GetAntiAirValue() const
+// (Ghidra's FUN_0041BF00; the name is the slot's in YRpp's TechnoClass.h.
+// The three bodies lie in the lower range; they are this class's slots.)
+int TechnoClass::GetAntiAirValue() const
+{
+	return 0;
+}
+
+// gamemd 0x41BF10 TechnoClass::GetAntiArmorValue() const
+int TechnoClass::GetAntiArmorValue() const
+{
+	return 0;
+}
+
+// gamemd 0x41BF20 TechnoClass::GetAntiInfantryValue() const
+int TechnoClass::GetAntiInfantryValue() const
+{
+	return 0;
+}
+
+// gamemd 0x70AD50 TechnoClass::vt_entry_2FC(CellStruct *, TechnoClass *, unsigned) const
+// (Ghidra's FUN_0070AD50; YRpp gives the slot no name)
+CellStruct * TechnoClass::vt_entry_2FC(CellStruct * result, TechnoClass * docker, unsigned unused) const
+{
+	(void)unused;
+	CoordStruct buffer;
+	CoordStruct const * const coords = GetDockCoords(&buffer, docker); // slot 42
+	// Leptons to cells, toward zero.
+	short const x = static_cast<short>(ShiftTowardZero(coords->X, 8));
+	short const y = static_cast<short>(ShiftTowardZero(coords->Y, 8));
+	result->X = x;
+	result->Y = y;
+	return result;
+}
+
+// gamemd 0x708C10 TechnoClass::vt_entry_304(unsigned, CellStruct *)
+// (Ghidra's FUN_00708C10; YRpp gives the slot no name)
+int TechnoClass::vt_entry_304(unsigned unused, CellStruct * cell)
+{
+	(void)unused;
+	// The executable copies its empty cell at 0xB0EA50.
+	*cell = CellStruct{0, 0};
+	return 0;
+}
+
+// gamemd 0x70D420 TechnoClass::IsSensorVisibleToPlayer() const
+// (Ghidra's FUN_0070D420; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::IsSensorVisibleToPlayer() const
+{
+	if (HouseClass::CurrentPlayer == nullptr) {
+		return false;
+	}
+	CoordStruct buffer;
+	CoordStruct const * const coords = GetCoords(&buffer); // slot 18
+	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{coords->X, coords->Y});
+	return cell->IsSensedByHouse(HouseClass::CurrentPlayer->ArrayIndex);
+}
+
+// gamemd 0x70D460 TechnoClass::IsSensorVisibleToHouse(HouseClass *) const
+// (Ghidra's FUN_0070D460; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::IsSensorVisibleToHouse(HouseClass * house) const
+{
+	if (house == nullptr) {
+		return false;
+	}
+	CoordStruct buffer;
+	CoordStruct const * const coords = GetCoords(&buffer);
+	CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{coords->X, coords->Y});
+	return cell->IsSensedByHouse(house->ArrayIndex);
+}
+
+// gamemd 0x709020 TechnoClass::VoiceEnter()
+// (Ghidra's FUN_00709020; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::VoiceEnter()
+{
+	int const voice = GetTechnoType()->VoiceEnter;
+	if (voice != -1) {
+		QueueVoice(voice); // slot 213
+	} else {
+		VoiceMove(); // slot 218
+	}
+}
+
+// gamemd 0x709060 TechnoClass::VoiceHarvest()
+// (Ghidra's FUN_00709060; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::VoiceHarvest()
+{
+	int const voice = GetTechnoType()->VoiceHarvest;
+	if (voice != -1) {
+		QueueVoice(voice);
+	} else {
+		VoiceMove();
+	}
+}
+
+namespace {
+
+// One of a voice list at random; the original takes the generator's
+// number as unsigned for the remainder.
+int RandomVoice(DynamicVectorClass<int> const & voices)
+{
+	unsigned const number = static_cast<unsigned>(Randomizer::Global.Random());
+	return voices.Items[number % static_cast<unsigned>(voices.Count)];
+}
+
+} // namespace
+
+// gamemd 0x708EB0 TechnoClass::VoiceSelect()
+// (Ghidra's FUN_00708EB0; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::VoiceSelect()
+{
+	TechnoTypeClass const * const type = GetTechnoType();
+	DynamicVectorClass<int> const * voices = &type->VoiceSelect;
+	if (SlaveOwner != nullptr) {
+		voices = &type->VoiceSelectEnslaved;
+	} else if (Deactivated) {
+		voices = &type->VoiceSelectDeactivated;
+	}
+	if (voices->Count == 0) {
+		return;
+	}
+	QueueVoice(RandomVoice(*voices));
+}
+
+// gamemd 0x708DC0 TechnoClass::VoiceCapture()
+// (Ghidra's FUN_00708DC0; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::VoiceCapture()
+{
+	int const voice = GetTechnoType()->VoiceCapture;
+	if (voice != -1) {
+		QueueVoice(voice);
+	} else {
+		VoiceEnter(); // slot 214
+	}
+}
+
+// gamemd 0x708FC0 TechnoClass::VoiceMove()
+// (Ghidra's FUN_00708FC0; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::VoiceMove()
+{
+	TechnoTypeClass const * const type = GetTechnoType();
+	if (type->VoiceMove.Count == 0) {
+		return;
+	}
+	QueueVoice(RandomVoice(type->VoiceMove));
+}
+
+// gamemd 0x459E40 TechnoClass::IsParalyzed() const
+// (Ghidra's FUN_00459E40; the name is the slot's in YRpp's TechnoClass.h.
+// The body lies in the lower range; it is this class's slot 224.)
+bool TechnoClass::IsParalyzed() const
+{
+	return false;
+}
+
+// gamemd 0x41BF80 TechnoClass::CanCheer() const
+// (Ghidra's FUN_0041BF80; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::CanCheer() const
+{
+	return false;
+}
+
+// gamemd 0x41BFA0 TechnoClass::HasTurret() const
+// (Ghidra's FUN_0041BFA0; the name is the slot's in YRpp's TechnoClass.h)
+bool TechnoClass::HasTurret() const
+{
+	return GetTechnoType()->Turret;
+}
+
+// gamemd 0x6FB010 TechnoClass::Reload()
+// (Ghidra's FUN_006FB010; the name is the slot's in YRpp's TechnoClass.h)
+void TechnoClass::Reload()
+{
+	TechnoTypeClass const * const type = GetTechnoType();
+	if (type->Ammo == -1 || type->Ammo <= Ammo) {
+		return;
+	}
+	if (FramesLeft(ReloadTimer) != 0) {
+		return;
+	}
+	++Ammo;
+	Mark(MarkType::Change); // slot 73
+	StartReloading();
+}
+
+// gamemd 0x705CA0 TechnoClass::GetAttackCoordinates(CoordStruct *) const
+// (Ghidra's FUN_00705CA0; the name is the slot's in YRpp's TechnoClass.h)
+CoordStruct * TechnoClass::GetAttackCoordinates(CoordStruct * result) const
+{
+	if (GetCurrentMission() == Mission::Attack && Target != nullptr) { // slot 97
+		CoordStruct buffer;
+		*result = *Target->GetCenterCoords(&buffer); // slot 22
+		return result;
+	}
+	*result = Location;
+	return result;
+}
+
+// gamemd 0x70ED80 TechnoClass::GetDisguiseFlags(unsigned) const
+// (Ghidra's FUN_0070ED80; the name is the slot's in YRpp's TechnoClass.h)
+unsigned TechnoClass::GetDisguiseFlags(unsigned existingFlags) const
+{
+	if (FramesLeft(DisguiseBlinkTimer) != 0 && !Owner->IsControlledByCurrentPlayer()) {
+		return existingFlags;
+	}
+	// The place in a 256-frame cycle that began 64 frames before the
+	// disguise was made (a signed remainder: negative before that).
+	int const phase = (Unsorted::CurrentFrame - DisguiseCreationFrame + 0x40) % 256;
+	if (phase < 0x40) {
+		return existingFlags;
+	}
+	if (phase > 0x43) {
+		if (phase < 0x4C) {
+			return existingFlags | 4;
+		}
+		if (phase > 0x4F) {
+			if (phase < 0x70) {
+				return existingFlags;
+			}
+			if (phase > 0x73) {
+				if (phase < 0x7C) {
+					return existingFlags | 4;
+				}
+				if (phase > 0x7F) {
+					return existingFlags;
+				}
+			}
+		}
+	}
+	return existingFlags | 2;
+}
+
+// gamemd 0x70F6E0 TechnoClass::UpdateThreatInCell(CellClass*)
+// The recorded amount is taken out first, the field is zeroed before slot
+// 176 is asked (an override could read it), and the new amount goes in.
+void TechnoClass::UpdateThreatInCell(CellClass * cell)
+{
+	if (cell == nullptr) {
+		return;
+	}
+	int amount = -static_cast<int>(ThreatPosed);
+	cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), amount);
+	ThreatPosed = 0;
+	amount = GetThreatValue();
+	ThreatPosed = static_cast<unsigned>(amount);
+	cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), amount);
+}
+
+// gamemd 0x700D10 TechnoClass::vt_entry_310() const
+// The executable also answers true for a null `this`.
+bool TechnoClass::vt_entry_310() const
+{
+	if (WhatAmI() != AbstractType::Unit) {
+		return true;
+	}
+	// A unit is a FootClass: the tunnel index is FootClass's byte at +0x684
+	// and CanDeployNow its slot 313.
+	FootClass const * const foot = static_cast<FootClass const *>(this);
+	if (foot->TubeIndex >= 0 && foot->CanDeployNow()) {
+		return false;
+	}
+	if (IsUnderEMP()) {
+		return false;
+	}
+	return true;
+}

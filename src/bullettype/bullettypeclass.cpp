@@ -1,6 +1,30 @@
 #include "bullettype/bullettypeclass.h"
 
+#include "animtype/animtypeclass.h"
+#include "map/mapclass.h"
 #include "types/technotypeclass.h"  // ClassID
+
+// gamemd 0x46C820 BulletTypeClass::PointerExpired(AbstractClass *, bool)
+void BulletTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (object == Trailer) {
+		Trailer = nullptr;
+	}
+}
+
+// gamemd 0x46C4F0 BulletTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+CoordStruct * BulletTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
+{
+	// On the global map (0x87F7E8). The floor is asked a second time when
+	// the height is not above it.
+	CoordStruct coord = *source;
+	if (coord.Z <= MapClass::Instance.GetZPos(coord)) {
+		coord.Z = MapClass::Instance.GetZPos(coord) + 1;
+	}
+	*dest = coord;
+	return dest;
+}
 
 // gamemd 0x46C840 BulletTypeClass::SetScaledSpawnDelay(int)
 void BulletTypeClass::SetScaledSpawnDelay(int delay)

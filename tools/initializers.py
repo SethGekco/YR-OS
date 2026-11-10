@@ -1973,7 +1973,10 @@ def plan_constructed(ctx, targets, infos, rows_of, sources, resolver):
         plan = None
         reason = None
         yrpp_name = ctx['names'].get(base)
-        bound = bool(yrpp_name) and '(' not in yrpp_name and identifier(yrpp_name) in sources['uses']
+        if yrpp_name and '(' not in yrpp_name:
+            bound = identifier(yrpp_name) in sources['uses']
+        else:
+            bound = 'g_%x' % base in sources['uses']
         if base in mentions and not bound:
             reason = 'declared in %s; not redefined (wire the constructor there)' % ', '.join(mentions[base])
         elif ctor['target'] is not None:

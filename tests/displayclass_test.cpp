@@ -1,5 +1,7 @@
 // VERIFIES 0x4A94F0 (DisplayClass::FoundationBoundsSize), VERIFIES 0x4A95A0
-// (MarkFoundation) and VERIFIES 0x4A8EB0 (PassesProximityCheck). Expected
+// (MarkFoundation), VERIFIES 0x4A8EB0 (PassesProximityCheck) and
+// VERIFIES 0x4A8BF0 (SetActiveFoundation: the top-left offset is minus
+// (size - 1) halved toward zero, so (-1, 0) for a 4 x 2 footprint). Expected
 // values worked out by hand: the extent of the listed offsets plus one in
 // each direction, at least 1 x 1 for an empty list, 0 x 0 for none; the
 // marked cells; the proximity rule's reach of Adjacent + 1 around the
@@ -101,6 +103,50 @@ int main()
 		CellStruct const none{0, 0};
 		display.MarkFoundation(&none, false);
 		Check("the zero cell marks nothing", storage[0].AltFlags == flag);
+
+		// SetActiveFoundation: a 4 x 2 footprint placed at (9, 8) starts at
+		// (8, 8) and covers the three cells (8, 8), (9, 8), (8, 9) of its
+		// list; (11, 8) has no cell.
+		{
+			for (CellClass & cell : storage) {
+				cell.AltFlags = 0;
+			}
+			DisplayClass placing;
+			placing.CurrentFoundation_CenterCell = CellStruct{9, 8};
+			CellStruct const wide[] = {{0, 0}, {1, 0}, {0, 1}, {3, 0}, End};
+			placing.SetActiveFoundation(wide);
+			Check("the list is copied", placing.CurrentFoundation_Data == DisplayClass::FoundationBuffer
+				&& DisplayClass::FoundationBuffer[0] == CellStruct{0, 0} && DisplayClass::FoundationBuffer[3] == CellStruct{3, 0}
+				&& DisplayClass::FoundationBuffer[4] == End);
+			Check("4 x 2: the offset is (-1, 0)", placing.CurrentFoundation_TopLeftOffset == CellStruct{-1, 0});
+			Check("the footprint is marked from the top left", (storage[0].AltFlags & flag) != 0 && (storage[1].AltFlags & flag) != 0
+				&& (storage[2].AltFlags & flag) != 0 && storage[3].AltFlags == 0);
+
+			// A 1 x 1 footprint next: the old cells are unmarked, the new
+			// one marked at the centre itself.
+			CellStruct const one[] = {{0, 0}, End};
+			placing.SetActiveFoundation(one);
+			Check("1 x 1: no offset", placing.CurrentFoundation_TopLeftOffset == CellStruct{0, 0});
+			Check("the old footprint is unmarked, the new one marked", storage[0].AltFlags == 0 && (storage[1].AltFlags & flag) != 0
+				&& storage[2].AltFlags == 0);
+
+			// 3 x 3 around the centre: the offset (-1, -1).
+			placing.CurrentFoundation_CenterCell = CellStruct{9, 9};
+			storage[1].AltFlags = 0;
+			CellStruct const big[] = {{0, 0}, {2, 2}, {0, 1}, End};
+			placing.CurrentFoundation_Data = nullptr; // nothing to unmark
+			placing.SetActiveFoundation(big);
+			Check("3 x 3: the offset is (-1, -1)", placing.CurrentFoundation_TopLeftOffset == CellStruct{-1, -1});
+			Check("marked from (8, 8)", (storage[0].AltFlags & flag) != 0 && (storage[2].AltFlags & flag) != 0 && storage[1].AltFlags == 0);
+
+			placing.SetActiveFoundation(nullptr);
+			Check("none: unmarked and forgotten", placing.CurrentFoundation_Data == nullptr
+				&& placing.CurrentFoundation_TopLeftOffset == CellStruct{0, 0} && storage[0].AltFlags == 0 && storage[2].AltFlags == 0);
+			placing.SetActiveFoundation(nullptr);
+			Check("none twice is harmless", placing.CurrentFoundation_Data == nullptr);
+			storage[0].AltFlags = flag;
+			storage[3].AltFlags = flag;
+		}
 
 		// PassesProximityCheck (GetBuilding finds nothing outside a game)
 		Game::IsActive = true;

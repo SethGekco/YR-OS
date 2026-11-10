@@ -15,13 +15,14 @@ public:
 	// Slot 0 (+0x00).
 	virtual ~MPTeam();
 
-	// Slot 1 (+0x04): 0x5D8C90, whether `index` is a player slot. Waits for
-	// NodeNameType::Array (0xA8DA74) in src/session.
-	virtual bool IsTeamIncluded(int index) = 0;
+	// Slot 1 (+0x04): whether the player may take this team: here, whether
+	// `index` is a player of the lobby's list (NodeNameType::Array).
+	virtual bool IsTeamIncluded(int index);
 
-	// Slot 2 (+0x08): 0x5D8CB0, puts the player in this team. Waits for
-	// NodeNameType::Array and NodeNameType +0x6B.
-	virtual bool SetPlayerTeam(int playerIndex) = 0;
+	// Slot 2 (+0x08): puts the player in this team when slot 1 (through
+	// the vtable) allows it: the player's team number (NodeNameType +0x6B)
+	// becomes this team's index. False and nothing done otherwise.
+	virtual bool SetPlayerTeam(int playerIndex);
 
 	WideWstring Title;  // +0x04
 	int Index;          // +0x08
@@ -29,33 +30,50 @@ public:
 
 // The "everyone for himself" style teams of the battle modes (RTTI name
 // MultiplayerBattleTeam, vtable 0x7EE258; YRpp MPCombatTeam). Slots 1 and 2
-// (0x5C1090, 0x5C10B0) forward to MPTeam's and wait with them.
+// are functions of their own that only call MPTeam's.
 class MPCombatTeam : public MPTeam
 {
 public:
 	using MPTeam::MPTeam;
 	~MPCombatTeam() override;
+
+	// gamemd 0x5C1090 MPCombatTeam::IsTeamIncluded(int) (?)
+	bool IsTeamIncluded(int index) override { return MPTeam::IsTeamIncluded(index); }
+	// The call is direct, but MPTeam's body asks slot 1 through the vtable,
+	// so it is this class's.
+	// gamemd 0x5C10B0 MPCombatTeam::SetPlayerTeam(int) (?)
+	bool SetPlayerTeam(int playerIndex) override { return MPTeam::SetPlayerTeam(playerIndex); }
 };
 
-// The observers' team (RTTI name MultiplayerObserverTeam, vtable 0x7EE6C8).
-// Slot 1 (0x5C94C0) forwards to MPTeam's and waits with it.
+// The observers' team (RTTI name MultiplayerObserverTeam, vtable 0x7EE6C8):
+// index -1, the team number an observer has, titled by the string table's
+// MP:ObserverTeam.
 class MPObserverTeam : public MPTeam
 {
 public:
 	using MPTeam::MPTeam;
+	MPObserverTeam();
 	~MPObserverTeam() override;
+
+	// Slot 1: MPTeam's answer, as a function of its own.
+	// gamemd 0x5C94C0 MPObserverTeam::IsTeamIncluded(int) (?)
+	bool IsTeamIncluded(int index) override { return MPTeam::IsTeamIncluded(index); }
 };
 
 // The two sides of the siege mode (RTTI names MultiplayerSiegeDefenderTeam
 // and MultiplayerSiegeAttackerTeam, vtables 0x7EE7E4 and 0x7EE7F4): team
 // index 1 both, titled by the string table's MP:DefenderTeam and
-// MP:AttackerTeam. The defenders' slot 1 (0x5CAE70) waits for
-// NodeNameType::Array.
+// MP:AttackerTeam. The attackers use MPTeam's slots.
 class MPSiegeDefenderTeam : public MPTeam
 {
 public:
 	MPSiegeDefenderTeam();
 	~MPSiegeDefenderTeam() override;
+
+	// Slot 1: there is one defender. False when a player other than
+	// `index` has team number 1 already; `index` itself is not checked
+	// against the list.
+	bool IsTeamIncluded(int index) override;
 };
 
 class MPSiegeAttackerTeam : public MPTeam

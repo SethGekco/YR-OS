@@ -20,6 +20,10 @@ public:
 	// IsoTileTypeIndex).
 	static DynamicVectorClass<IsometricTileTypeClass *> Array; // 0xA8ED28
 
+	// Whether the tile may be replaced by another (the tile set's Morphable
+	// key): a building that turns into a tile (ToTile) goes only on such.
+	bool Morphable = false; // +0x2E0
+
 	// Whether ore may spread onto this tile (the tile set's AllowTiberium
 	// key). YRpp's name; its layout puts the field at +0x304, the
 	// executable reads +0x306 (CellClass::CanTiberiumGerminate).

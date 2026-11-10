@@ -6,10 +6,27 @@ class ObjectClass;
 
 // One drawing layer: the objects drawn in it, kept in GetYSort order (YRpp
 // LayerClass.h, a DynamicVectorClass<ObjectClass*>). Converted: Sort
-// (0x551A30); Save and Load (0x551B20, 0x551B90) wait for IStream.
+// (0x551A30), AddObject (0x5519B0) with its sorted insertion (0x551A90) and
+// the two small slots; Save and Load (0x551B20, 0x551B90) wait for IStream.
 class LayerClass : public DynamicVectorClass<ObjectClass *>
 {
 public:
+	// Slot 7 (+0x1C): appends `object`, or with `sorted` inserts it in
+	// front of the first object that sorts after it. False when the vector
+	// is full and cannot grow.
+	virtual bool AddObject(ObjectClass * object, bool sorted);
+
+	// Slot 8 (+0x20): empties the layer through the Clear slot.
+	virtual void RemoveAll();
+
+	// Slot 9 (+0x24): does nothing in either class (YRpp's name).
+	virtual void vt_entry_24();
+
+	// AddObject's sorted half: grows the vector when it is full, then puts
+	// `object` at the index of the first entry whose SortsAfter(object)
+	// holds (the end when none does), moving the tail up by one.
+	bool AddSorted(ObjectClass * object);
+
 	// One bubble pass from the front: every neighbouring pair whose later
 	// object sorts lower is swapped, so one pass moves an object by at most
 	// one place.

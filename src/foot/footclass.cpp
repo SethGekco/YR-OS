@@ -373,3 +373,23 @@ bool FootClass::CanBeRecruited(HouseClass const * house) const
 	}
 	return RecruitableA;
 }
+
+// gamemd 0x4DDC40 FootClass::IsOnBridge(TechnoClass *) const
+bool FootClass::IsOnBridge(TechnoClass * docker) const
+{
+	// A signed test of the byte: any tunnel index from 0 up.
+	if (TubeIndex >= 0) {
+		return false;
+	}
+	return ObjectClass::IsOnBridge(docker);
+}
+
+// gamemd 0x4D8F80 FootClass::Mission_Revert()
+bool FootClass::Mission_Revert()
+{
+	if (TechnoClass::Mission_Revert()) {
+		SetDestination(LastDestination, true);  // slot 288
+		return true;
+	}
+	return false;
+}

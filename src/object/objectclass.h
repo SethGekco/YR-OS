@@ -8,6 +8,7 @@
 
 class AnimClass;
 class BombClass;
+class BuildingClass;
 class CellClass;
 class HouseClass;
 class LightConvertClass;
@@ -358,6 +359,13 @@ public:
 	virtual void RestoreMission(Mission mission) { (void)mission; }
 	// gamemd 0x4264B0 ObjectClass::UpdatePosition(int)
 	virtual void UpdatePosition(int how) { (void)how; }
+
+	// Slot 100 (+0x190): the factory that can build an object of this
+	// object's type for its owner: the type's FindFactory (ObjectTypeClass
+	// slot 37) asked with the two flags, "does not need CanBuild" and the
+	// owning house (slot 15). The type is not checked for null. Null until
+	// the upper range's header declares that slot (MERGE).
+	virtual BuildingClass * FindFactory(bool allowOccupied, bool requirePower) const;
 
 	// Slot 101 (+0x194): the answer to a radio message from `from`, `data`
 	// carried both ways (YRpp's signature; this body reads neither).

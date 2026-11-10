@@ -125,3 +125,72 @@ void TemporalClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
 }
+
+// gamemd 0x71AD40 TemporalClass::JustLetGo()
+void TemporalClass::JustLetGo()
+{
+	if (Target != nullptr) {
+		Target->BeingWarpedOut = false;
+		Target->TemporalTargetingMe = nullptr;
+		Target = nullptr;
+	}
+	if (PrevTemporal != nullptr) {
+		if (PrevTemporal->NextTemporal == this) {
+			PrevTemporal->NextTemporal = nullptr;
+		}
+		PrevTemporal->Detach();
+		PrevTemporal = nullptr;
+	}
+	if (NextTemporal != nullptr) {
+		if (NextTemporal->PrevTemporal == this) {
+			NextTemporal->PrevTemporal = nullptr;
+		}
+		NextTemporal->Detach();
+		NextTemporal = nullptr;
+	}
+	PrevTemporal = nullptr;
+	NextTemporal = nullptr;
+	SourceSW = nullptr;
+	unknown_pointer_38 = nullptr;
+}
+
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
+
+// gamemd 0x71AE50 TemporalClass::CanWarpTarget(TechnoClass*)
+bool TemporalClass::CanWarpTarget(TechnoClass * target)
+{
+	if (target == nullptr) {
+		return false;
+	}
+	if (!target->GetTechnoType()->Warpable) {
+		return false;
+	}
+	if (target->IsIronCurtained()) {
+		return false;
+	}
+	if (target->WhatAmI() == AbstractType::Unit) {
+		TechnoClass * const contact = target->GetNthLink(0);
+		if (contact != nullptr && contact->WhatAmI() == AbstractType::Building
+			&& static_cast<BuildingClass *>(contact)->Type->WeaponsFactory) {
+			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{target->Location.X, target->Location.Y});
+			if (cell->GetBuilding() == contact) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x71B1B0 TemporalClass::~TemporalClass() (deleting)
+TemporalClass::~TemporalClass()
+{
+	// DynamicVectorClass::Remove inlined: the first entry that is this
+	// object goes, the later ones move down. AbstractClass's destructor
+	// (0x4101F0) and the delete under the flag are the compiler's.
+	int const index = Array.FindItemIndex(this);
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+}

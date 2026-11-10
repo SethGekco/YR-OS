@@ -201,3 +201,45 @@ void TriggerClass::PointerExpired(AbstractClass * object, bool removed)
 		House = nullptr;
 	}
 }
+
+// gamemd 0x726630 TriggerClass::GetInstance(TriggerTypeClass*)
+TriggerClass * TriggerClass::GetInstance(TriggerTypeClass * type)
+{
+	if (type == nullptr) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i]->Type == type) {
+			return Array.Items[i];
+		}
+	}
+	// The original answers null when the 0x48-byte allocation fails.
+	return new TriggerClass(type);
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x726790 TriggerClass::ComputeCRC(CRCEngine &) const
+// The type's id is read without a check: a trigger without a type faults
+// in the original; here its id is left out.
+void TriggerClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	if (Type != nullptr) {
+		crc(Type->Fetch_ID());
+	}
+	if (NextTrigger != nullptr) {
+		crc(NextTrigger->Fetch_ID());
+	}
+	crc(Destroyed);
+	crc(Enabled);
+	// CDTimerClass::GetTimeLeft inlined: the frames left, none once the
+	// timer has run out; the stored count while it is stopped.
+	int remaining = Timer.TimeLeft;
+	if (Timer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - Timer.StartTime;
+		remaining = elapsed < remaining ? remaining - elapsed : 0;
+	}
+	crc(remaining);
+	crc(static_cast<int>(OccuredEvents));
+}

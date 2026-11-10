@@ -20,6 +20,19 @@ class TeamClass;
 class TeamTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 10 (+0x28): `object` has died. A dead tag type, owner, task
+	// force or script type is forgotten; the script type that is left is
+	// told as well (with the same `removed`).
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6F20B0 TeamTypeClass::Size() const
+	int Size() const override { return 0xF8; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x6F20A0 TeamTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TeamType; }
 

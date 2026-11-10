@@ -5,7 +5,7 @@
 
 // Voxel (.vxl) data as the game keeps it in memory. Names from YRpp's
 // FileFormats/VXL.h; in-memory layouts from the pseudocode's strides (a
-// header is 12 bytes, a tailer 0xA4). Converted method: gamemd 0x7564B0.
+// header is 12 bytes, a tailer 0xA4). Converted methods: gamemd 0x7564A0 / 0x7564B0.
 
 class VoxLib;
 class MotLib;
@@ -47,6 +47,9 @@ public:
 	// &TailerData[HeaderData[headerIndex].limb_number + offset]; neither index
 	// is checked.
 	VoxelSectionTailer * leaSectionTailer(int headerIndex, int offset) const;
+
+	// &HeaderData[index]; the index is not checked.
+	VoxelSectionHeader * leaSectionHeader(int index) const;
 
 	bool Initialized;                 // +0x00
 	unsigned CountHeaders;            // +0x04

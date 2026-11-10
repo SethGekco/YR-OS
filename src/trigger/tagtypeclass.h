@@ -37,6 +37,23 @@ public:
 	// (TriggerTypeClass::GetFlags).
 	unsigned GetFlags() const;
 
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 10 (+0x28): a dead first trigger type hands the chain to the
+	// next one. `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6E64A0 TagTypeClass::Size() const
+	int Size() const override { return 0xA4; }
+
+	// Slot 26 (+0x68): writes the tag's line into [Tags] of `ini`, keyed by
+	// the ID: "persistence,name,first trigger's ID", or "name,<none>"
+	// (without the persistence) when the chain is empty. Always true.
+	bool SaveToINI(INIClass * ini) override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x6E64B0 TagTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
@@ -51,5 +68,6 @@ public:
 	bool HasZoneEntryByEvent() const;
 
 	int ArrayIndex = -1;                        // +0x98
+	int Persistence = 0;                        // +0x9C  YRpp TriggerPersistence
 	TriggerTypeClass * FirstTrigger = nullptr;  // +0xA0
 };

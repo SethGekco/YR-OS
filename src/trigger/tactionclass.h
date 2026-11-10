@@ -29,6 +29,11 @@ public:
 	// tag type is forgotten. `removed` is not read.
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
+	// Slot 13 (+0x34): the base's words, then the next action's id, the
+	// kind, the ids of the team type, the tag type and the trigger type,
+	// and the value at +0x90.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6E4630 TActionClass::Size() const
 	int Size() const override { return 0x94; }

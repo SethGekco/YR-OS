@@ -165,7 +165,8 @@ public:
 	// Slot 281 (+0x464): the brightness the building is drawn with while
 	// it flashes: on every other pair of frames (bit 1 of the flash count)
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
-	int GetFlashingIntensity(int intensity) const;
+	// TechnoClass declares this slot, so this one is a real override.
+	int GetFlashingIntensity(int intensity) const override;
 	// Slot 321 (+0x504), the last of BuildingClass's own (YRpp:
 	// AlwaysZero).
 	// gamemd 0x452250 BuildingClass::AlwaysZero()
@@ -218,6 +219,18 @@ public:
 	// when flagged, plus the upgrades' Drain when upgraded; nothing while
 	// unpowered or being warped out.
 	int GetPowerDrain() const;
+
+	// Whether `infantry` may walk in: never into a building that cannot
+	// be occupied, is being built or sold, stands outside the playable
+	// area or is being warped out. An Occupier gets in when the building
+	// is its owner's or a passive country's, has room left, is not in the
+	// red and the soldier is not mind controlled; an Assaulter when the
+	// building is not an ally's and somebody is inside. Nobody else.
+	bool CanBeOccupiedBy(InfantryClass const * infantry) const;
+
+	// The frame of the type's shape the building is drawn with (see the
+	// definition for the cases).
+	int GetShapeNumber() const;
 
 	// What a secret lab lets its owner build: the type's SecretInfantry,
 	// else its SecretUnit, else its SecretBuilding, else the boon this

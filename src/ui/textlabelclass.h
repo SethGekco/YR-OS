@@ -14,6 +14,12 @@ public:
 	// off. `style` is YRpp's TextPrintType bit set.
 	TextLabelClass(WideChar * text, int x, int y, int colorSchemeIndex, unsigned style);
 
+	// Slot 33 (+0x84), the one slot the class adds to GadgetClass's 33:
+	// the label shows `text` from now on (the pointer is kept, not a copy).
+	// Named by behavior.
+	// gamemd 0x72A660 TextLabelClass::SetText(WideChar *) (?)
+	virtual void SetText(WideChar * text) { Text = text; }
+
 	void * UserData1 = nullptr;  // +0x24
 	void * UserData2 = nullptr;  // +0x28
 	unsigned Style = 0;          // +0x2C  YRpp TextPrintType

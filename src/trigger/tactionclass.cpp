@@ -223,3 +223,28 @@ void TActionClass::PointerExpired(AbstractClass * object, bool removed)
 		TagType = nullptr;
 	}
 }
+
+#include "runtime/crc.h"
+#include "team/teamtypeclass.h"
+#include "trigger/tagtypeclass.h"
+#include "trigger/triggertypeclass.h"
+
+// gamemd 0x6E3E50 TActionClass::ComputeCRC(CRCEngine &) const
+void TActionClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	if (NextAction != nullptr) {
+		crc(NextAction->Fetch_ID());
+	}
+	crc(ActionKind);
+	if (TeamType != nullptr) {
+		crc(TeamType->Fetch_ID());
+	}
+	if (TagType != nullptr) {
+		crc(TagType->Fetch_ID());
+	}
+	if (TriggerType != nullptr) {
+		crc(TriggerType->Fetch_ID());
+	}
+	crc(Value);
+}

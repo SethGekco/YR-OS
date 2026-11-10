@@ -147,7 +147,7 @@ struct Playable : Base
 // gives so that a converted slot falling through to them would show.
 struct FreeForAll : Playable<MPFreeForAllClass>
 {
-	bool vt_entry_14(unsigned) override { return false; }
+	bool vt_entry_14(WideWstring *) override { return false; }
 	bool vt_entry_18() override { return false; }
 };
 
@@ -158,18 +158,18 @@ struct Megawealth : Playable<MPMegawealthClass>
 
 struct UnholyAlliance : Playable<MPUnholyAllianceClass>
 {
-	bool vt_entry_14(unsigned) override { return false; }
+	bool vt_entry_14(WideWstring *) override { return false; }
 	bool vt_entry_18() override { return false; }
 };
 
 struct Siege : Playable<MPSiegeClass>
 {
-	bool vt_entry_14(unsigned) override { return false; }
+	bool vt_entry_14(WideWstring *) override { return false; }
 };
 
 struct Cooperative : Playable<MPCooperativeClass>
 {
-	bool vt_entry_14(unsigned) override { return false; }
+	bool vt_entry_14(WideWstring *) override { return false; }
 	bool vt_entry_18() override { return false; }
 	bool vt_entry_1C(unsigned) override { return false; }
 	void vt_entry_20() override {}
@@ -231,7 +231,9 @@ void BaseSlots()
 	Check("slot 1 is false", !mode.vt_entry_04());
 	Check("slot 2 is false", !mode.vt_entry_08());
 	Check("slot 3 is true", mode.vt_entry_0C(0) && mode.vt_entry_0C(0xFFFFFFFFu));
-	Check("slot 5 is true", mode.vt_entry_14(0) && mode.vt_entry_14(9));
+	WideWstring slot5Message(u"untouched");
+	Check("slot 5 is true", mode.vt_entry_14(nullptr) && mode.vt_entry_14(&slot5Message));
+	Check("slot 5 leaves the message alone", slot5Message == u"untouched");
 	Check("slot 6 is true", mode.vt_entry_18());
 	Check("slot 7 is true", mode.vt_entry_1C(0) && mode.vt_entry_1C(3));
 	mode.vt_entry_20();

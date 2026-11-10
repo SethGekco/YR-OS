@@ -29,3 +29,113 @@ long VeinholeMonsterClass::GetClassID(ClassID * id) const
 	*id = ClassID{0x5192D06A, 0xC632, 0x11D2, {0xB9, 0x0B, 0x00, 0x60, 0x08, 0xC8, 0x09, 0xED}};
 	return 0;
 }
+
+#include "cell/cellclass.h"
+#include "game/globals.h"
+#include "map/mapclass.h"
+#include "rules/rulesclass.h"
+#include "terraintype/terraintypeclass.h"
+
+#include <new>
+
+unsigned char * VeinholeMonsterClass::SharedVeinMap = nullptr;
+
+// gamemd 0x74EF00 VeinholeMonsterClass::GetTerrainType()
+ObjectTypeClass * VeinholeMonsterClass::GetType() const
+{
+	return RulesClass::Instance->VeinholeTypeClass;
+}
+
+// gamemd 0x74CDB0 VeinholeMonsterClass::GetVeinholeMonsterAt(CellStruct*)
+VeinholeMonsterClass * VeinholeMonsterClass::GetVeinholeMonsterAt(CellStruct const * cell)
+{
+	for (int i = ArrayCount - 1; i >= 0; --i) {
+		// The index is worked out anew for every monster, as the original
+		// does.
+		int const index = ToSurfaceIndex(*cell);
+		if (ArrayItems[i]->CellIndexesWithVeins[index] != 0) {
+			return ArrayItems[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x74D670 VeinholeMonsterClass::IsCellEligibleForVeinHole(CellStruct&)
+bool VeinholeMonsterClass::IsCellEligibleForVeinHole(CellStruct const & cell)
+{
+	if (Unsorted::ScenarioInit >= 1) {
+		return true;
+	}
+	for (int i = ArrayCount - 1; i >= 0; --i) {
+		VeinholeMonsterClass const * const monster = ArrayItems[i];
+		int dx = cell.X - monster->Position.X;
+		if (dx < 0) {
+			dx = -dx;
+		}
+		if (dx < 3) {
+			int dy = cell.Y - monster->Position.Y;
+			if (dy < 0) {
+				dy = -dy;
+			}
+			if (dy < 3) {
+				return false;
+			}
+		}
+	}
+	char const level = MapClass::Instance.GetCellAt(cell)->Level;
+	if (level < 1) {
+		return false;
+	}
+	for (int dy = -1; dy < 2; ++dy) {
+		for (int dx = -1; dx < 2; ++dx) {
+			// 16-bit sums, as the original's.
+			CellStruct const where{static_cast<short>(cell.X + static_cast<short>(dx)),
+				static_cast<short>(cell.Y + static_cast<short>(dy))};
+			CellClass const * const near = MapClass::Instance.GetCellAt(where);
+			if (near->SlopeIndex != 0 || near->Land != LandType::Clear || near->Level != level) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x74E100 VeinholeMonsterClass::ClearVeinGrowthData()
+void VeinholeMonsterClass::ClearVeinGrowthData()
+{
+	for (int i = ArrayCount - 1; i >= 0; --i) {
+		VeinholeMonsterClass * const monster = ArrayItems[i];
+		if (PriorityQueueClass * const queue = monster->Queue) {
+			// The heap is emptied (slots 0 to Count) before it goes.
+			for (int n = 0; n <= queue->Count; ++n) {
+				queue->Nodes[n] = nullptr;
+			}
+			queue->Count = 0;
+			::operator delete(queue->Nodes);
+			::operator delete(queue);
+			monster->Queue = nullptr;
+		}
+		if (monster->Nodes != nullptr) {
+			::operator delete(monster->Nodes);
+			monster->Nodes = nullptr;
+		}
+		if (monster->CellIndexesWithVeins != nullptr) {
+			::operator delete(monster->CellIndexesWithVeins);
+			monster->CellIndexesWithVeins = nullptr;
+		}
+		monster->NextFreeNodeIndex = 0;
+	}
+	if (SharedVeinMap != nullptr) {
+		::operator delete(SharedVeinMap);
+		SharedVeinMap = nullptr;
+	}
+}
+
+// gamemd 0x74E880 VeinholeMonsterClass::DeleteVeinholeGrowthData()
+void VeinholeMonsterClass::DeleteVeinholeGrowthData()
+{
+	if (SharedVeinMap != nullptr) {
+		::operator delete(SharedVeinMap);
+		SharedVeinMap = nullptr;
+	}
+}

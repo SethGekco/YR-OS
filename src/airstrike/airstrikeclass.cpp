@@ -108,3 +108,54 @@ void AirstrikeClass::ClearTarget()
 	}
 	Target = nullptr;
 }
+
+// gamemd 0x41DA20 AirstrikeClass::ResetTarget(ObjectClass*)
+void AirstrikeClass::ResetTarget(ObjectClass * target)
+{
+	// A flight that has not the same ammunition all over is called off.
+	if (FirstObject != nullptr) {
+		for (FootClass * member = FirstObject->NextTeamMember; member != nullptr; member = member->NextTeamMember) {
+			if (member->Ammo != FirstObject->Ammo) {
+				ClearTarget();
+				return;
+			}
+		}
+	}
+
+	TechnoClass * oldBuilding = nullptr;
+	if (Target != nullptr && Target->WhatAmI() == AbstractType::Building) {
+		oldBuilding = static_cast<TechnoClass *>(Target);
+	}
+	TechnoClass * newBuilding = nullptr;
+	if (target != nullptr && target->WhatAmI() == AbstractType::Building) {
+		newBuilding = static_cast<TechnoClass *>(target);
+	}
+
+	// Quirk kept: the old building loses its marker whichever air strike
+	// the marker belonged to.
+	if (oldBuilding != nullptr) {
+		oldBuilding->Airstrike = nullptr;
+		oldBuilding->StopAirstrikeTimer();
+		oldBuilding->Mark(MarkType::Change);
+	}
+	Target = nullptr;
+	if (newBuilding != nullptr) {
+		newBuilding->Airstrike = this;
+		newBuilding->StartAirstrikeTimer(100000);
+		newBuilding->Mark(MarkType::Change);
+	}
+	Target = target;
+
+	// The count runs on when the list is shorter: nothing more happens.
+	FootClass * member = FirstObject;
+	for (int i = 0; i < EliteAirstrikeTeamTypeIndex; ++i) {
+		if (member != nullptr) {
+			if (member->Ammo > 0) {
+				member->SetTarget(target);
+				member->QueueMission(Mission::Attack, false);
+				unknown_bool_3D = true;
+			}
+			member = member->NextTeamMember;
+		}
+	}
+}

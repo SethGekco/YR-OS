@@ -3,6 +3,8 @@
 #include "types/technotypeclass.h"
 
 #include "game/globals.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
 
 // gamemd 0x6CC260 SuperClass::GetRechargeTime() const
 int SuperClass::GetRechargeTime() const
@@ -195,4 +197,38 @@ void SuperClass::PointerExpired(AbstractClass * object, bool removed)
 		Animation = nullptr;
 		AnimationGotInvalid = true;
 	}
+}
+
+// gamemd 0x6CBEE0 SuperClass::AnimStage()
+// From the disassembly (the pseudocode lost the x87 work). The recharge
+// time is not checked for zero: the division then yields an infinity or a
+// NaN, which _ftol turns into 0 (the low half of the x87's 64-bit
+// indefinite), so a weapon with no recharge time is at stage 0.
+int SuperClass::AnimStage() const
+{
+	if (!IsPresent) {
+		return 0;
+	}
+	if (!Type->UseChargeDrain && IsReady) {
+		return 54;
+	}
+	int const total = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime;
+	// The timer's frames left, inlined.
+	int left = RechargeTimer.TimeLeft;
+	if (RechargeTimer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - RechargeTimer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+	}
+	double share;
+	if (Type->UseChargeDrain && ChargeDrainState == 2) {
+		double const ratio = RulesClass::Instance->ChargeToDrainRatio;
+		double const drained = FPU::Chop_Subtract(
+			FPU::Chop_Multiply(static_cast<double>(total), ratio), static_cast<double>(left));
+		share = FPU::Chop_Subtract(1.0,
+			FPU::Chop_Divide(drained, FPU::Chop_Multiply(static_cast<double>(total), ratio)));
+	} else {
+		share = FPU::Chop_Divide(static_cast<double>(total - left), static_cast<double>(total));
+	}
+	int const stage = FPU::Ftol(FPU::Chop_Multiply(share, 54.0));
+	return stage >= 53 ? 53 : stage;
 }

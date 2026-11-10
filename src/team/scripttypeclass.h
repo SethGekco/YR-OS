@@ -20,6 +20,20 @@ public:
 	// gamemd 0x691F70 ScriptTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::ScriptType; }
 
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 10 (+0x28): a team type has died. Every action 18 holds an index
+	// into TeamTypeClass::Array as its argument: indexes above the dead
+	// type's move down by one, its own index becomes 0. Nothing happens
+	// when the type is not in the array. `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x691F80 ScriptTypeClass::Size() const
+	int Size() const override { return 0x234; }
+
 	// Slot 16 (+0x40).
 	// gamemd 0x691F90 ScriptTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

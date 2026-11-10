@@ -919,3 +919,146 @@ CoordStruct * MapClass::FindFirstFirestorm(CoordStruct * result, CoordStruct con
 	*result = none;
 	return result;
 }
+
+#include "rules/rulesclass.h"
+#include "types/warheadtypeclass.h"
+
+namespace
+{
+	// RulesClass::MaxDamage (+0x16C8) is the upper range's member: the cap
+	// is applied once its header declares it under YRpp's name (MERGE);
+	// until then the damage is returned uncapped.
+	template <typename Rules>
+	int CapAtMaxDamage(Rules const * rules, int damage)
+	{
+		if constexpr (requires { rules->MaxDamage; }) {
+			int const cap = rules->MaxDamage;
+			return damage < cap ? damage : cap;
+		} else {
+			(void)rules;
+			return damage;
+		}
+	}
+}
+
+// gamemd 0x489180 MapClass::GetTotalDamage(int, const WarheadTypeClass*, Armor, int)
+int MapClass::GetTotalDamage(int damage, WarheadTypeClass const * warhead, int armor, int distance)
+{
+	if (damage == 0 || (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::Inert)) != 0
+		|| warhead == nullptr) {
+		return 0;
+	}
+	if (damage < 0) {
+		return distance >= 8 ? 0 : damage;
+	}
+	// The damage as a float, and the part of it left at the edge of the
+	// spread: the product is formed from the exact integer and stored as a
+	// float.
+	float const full = static_cast<float>(damage);
+	float const atMax = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(damage), static_cast<double>(warhead->PercentAtMax)));
+	int const spread = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(warhead->CellSpread), 256.0));
+	// fcomp, C3 tested: skipped when the two are equal (or unordered).
+	if (atMax != full && !(atMax != atMax) && !(full != full) && spread != 0) {
+		double value = FPU::Chop_Subtract(static_cast<double>(full), static_cast<double>(atMax));
+		value = FPU::Chop_Multiply(value, static_cast<double>(spread - distance));
+		value = FPU::Chop_Divide(value, static_cast<double>(spread));
+		value = FPU::Chop_Add(value, static_cast<double>(atMax));
+		damage = FPU::Ftol(value);
+	}
+	if (damage <= 0) {
+		damage = 0;
+	}
+	// Quirk: `armor` indexes Verses unchecked in the original.
+	int const result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage), warhead->Verses[armor]));
+	return CapAtMaxDamage(RulesClass::Instance, result);
+}
+
+// gamemd 0x586780 MapClass::IsAreaFree(RectangleStruct*, int)
+bool MapClass::IsAreaFree(RectangleStruct const * cells, int houseIndex) const
+{
+	unsigned const houseBit = houseIndex == -1 ? 0u : 1u << (static_cast<unsigned>(houseIndex) & 31u);
+	for (int x = cells->X; x < cells->X + cells->Width; ++x) {
+		for (int y = cells->Y; y < cells->Y + cells->Height; ++y) {
+			// The coordinates are used as shorts; the global map's cells.
+			CellClass const * const cell = Instance.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			if (cell->GetTerrain(false) != nullptr
+				|| (houseBit & cell->BaseSpacerOfHouses) != 0
+				|| cell->OverlayTypeIndex != -1   // +0x44
+				|| cell->Passability != 0         // +0x4C
+				|| cell->SlopeIndex != 0          // +0x11C
+				|| cell->GetBuilding() != nullptr) {
+				return false;
+			}
+		}
+	}
+	return InLocalRadar(cells, true);
+}
+
+// gamemd 0x578AD0 MapClass::MakeTraversable(ObjectClass const*, CellStruct const&)
+bool MapClass::MakeTraversable(ObjectClass const * visitor, CellStruct const & cell) const
+{
+	// The global map's cell, not this object's.
+	CellClass const * const where = Instance.GetCellAt(cell);
+	for (ObjectClass * object = where->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+		if (object == visitor || object->WhatAmI() != AbstractType::Building) {
+			continue;
+		}
+		BuildingClass * const building = static_cast<BuildingClass *>(object);
+		if (!building->Type->Gate) { // +0x520, +0x16B7
+			continue;
+		}
+		// The building's owner (+0x21C) is not checked for null.
+		if (building->Owner->IsAlliedWith(visitor)) {
+			return building->MakeTraversable();
+		}
+		if (building->IsTraversable()) {
+			return true;
+		}
+	}
+	return true;
+}
+
+#include "game/initialvalues.h"
+#include "trigger/tagclass.h"
+
+// (?) The tags of the cell kind (trigger type flag 4), named by behavior.
+DynamicVectorClass<TagClass *> & MapClass::MapTags = InitialValues::g_8b41a8;
+
+// gamemd 0x577920 MapClass::PointerGotInvalid(AbstractClass*, bool)
+void MapClass::PointerGotInvalid(AbstractClass * object, bool /*removed*/)
+{
+	// The kind is asked twice; a null `object` is not expected (the
+	// original calls through it).
+	if (object->WhatAmI() == AbstractType::Tag) {
+		// The list at this + 0x115C (see the header).
+		DynamicVectorClass<CellStruct> & tagged = CellClass::TaggedCells;
+		for (int i = 0; i < tagged.Count; ++i) {
+			CellClass * const cell = GetCellAt(tagged.Items[i]); // inlined
+			if (static_cast<AbstractClass *>(cell->AttachedTag) == object) {
+				cell->ReplaceTag(nullptr);
+				// The cell's position leaves the list (the first entry
+				// that equals it), and the same index is looked at again
+				// whether or not an entry was found.
+				int const index = tagged.FindItemIndex(cell->MapCoords); // through the vtable
+				if (index != -1 && index < tagged.Count) {
+					--tagged.Count;
+					for (int k = index; k < tagged.Count; ++k) {
+						tagged.Items[k] = tagged.Items[k + 1];
+					}
+				}
+				--i;
+			}
+		}
+		InvalidCell.PointerGotInvalid(object);
+	}
+	if (object->WhatAmI() == AbstractType::Tag) {
+		TagClass * const tag = static_cast<TagClass *>(object);
+		int const index = MapTags.FindItemIndex(tag); // through the vtable
+		if (index != -1 && index < MapTags.Count) {
+			--MapTags.Count;
+			for (int k = index; k < MapTags.Count; ++k) {
+				MapTags.Items[k] = MapTags.Items[k + 1];
+			}
+		}
+	}
+}

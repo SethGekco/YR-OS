@@ -1,5 +1,10 @@
 #include "trigger/tagtypeclass.h"
 
+#include "ini/iniclass.h"
+#include "trigger/triggertypeclass.h"
+
+#include <cstdio>
+
 #include "platform/stricmp.h"
 
 TagTypeClass ** TagTypeClass::ArrayItems = nullptr;
@@ -117,4 +122,42 @@ unsigned TagTypeClass::GetFlags() const
 		flags |= trigger->GetFlags();
 	}
 	return flags;
+}
+
+// gamemd 0x6E63A0 TagTypeClass::GetClassID(ClassID *) const
+long TagTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u);  // E_POINTER
+	}
+	// The four dwords 0x54F6E433, 0x11D209ED, 0x6000A5AC, 0xB55B0508.
+	*id = ClassID{0x54F6E433, 0x09ED, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x6E5E50 TagTypeClass::PointerExpired(AbstractClass *, bool)
+void TagTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	// A null object with an empty chain also compares equal; the original
+	// then reads the next link through null. Here the chain stays empty.
+	if (static_cast<AbstractClass *>(FirstTrigger) == object && FirstTrigger != nullptr) {
+		FirstTrigger = FirstTrigger->NextTrigger;
+	}
+}
+
+// gamemd 0x6E6160 TagTypeClass::SaveToINI(INIClass *)
+// The section name is the string the pointer at 0x7F4550 holds ("Tags");
+// the line is built with wsprintfA in a 128-byte buffer, which the longest
+// name (48), ID (24) and number always fit.
+bool TagTypeClass::SaveToINI(INIClass * ini)
+{
+	char line[128];
+	if (FirstTrigger == nullptr) {
+		std::snprintf(line, sizeof line, "%s,<none>", Name);
+	} else {
+		std::snprintf(line, sizeof line, "%d,%s,%s", Persistence, Name, FirstTrigger->ID);
+	}
+	ini->WriteString("Tags", ID, line);
+	return true;
 }

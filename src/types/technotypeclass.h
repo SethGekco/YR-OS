@@ -102,6 +102,43 @@ public:
 	// gamemd 0x711EB0 TechnoTypeClass::GetCost() const
 	virtual int GetCost() const { return Cost; }
 
+	// Slot 29 (+0x74): how many pips the type's PipScale shows: Ammo for
+	// ammo, 5 for tiberium (3 for an infantry type), Passengers for
+	// passengers, 10 for power, the primary weapon's Damage for mind
+	// control (the weapon is not checked for null), else 0.
+	// BuildingTypeClass overrides it (0x45ECE0).
+	int GetPipMax() const override;
+
+	// Slot 34 (+0x88): the frames the type takes to build before the
+	// house's modifiers: Cost times [General] BuildSpeed times 0.9,
+	// truncated.
+	int GetBuildSpeed() const override;
+
+	// Slot 38 (+0x98): the sidebar picture: AltCameo for a Trainable type
+	// that has one when the player infiltrated a barracks (infantry types)
+	// or a war factory (vehicle types, and building types that undeploy
+	// into a vehicle), else Cameo.
+	SHPStruct * GetCameo() const override;
+
+	// Slots 44 and 45 (+0xB0, +0xB4): what one repair step costs (the cost
+	// spread over Strength / RepairStep steps, times RepairPercent, at
+	// least 1) and how much health it gives ([General] RepairStep).
+	// InfantryTypeClass overrides both (0x5247A0, 0x524790), UnitTypeClass
+	// slot 45 with the same body.
+	virtual int GetRepairStepCost() const;
+	virtual int GetRepairStep() const;
+
+	// Slot 46 (+0xB8): what selling an object of the type pays `house`:
+	// the house's cost (see GetActualCost; Soylent times the country
+	// multiplier for a type that has one) times [General] RefundPercent
+	// for a human-controlled house. Without a house, the Cost times
+	// RefundPercent. `fullPrice` makes the percentage 1.
+	virtual int GetRefund(HouseClass * house, bool fullPrice) const;
+
+	// Slot 47 (+0xBC): FlightLevel, or [General] FlightLevel for a type
+	// without one (-1).
+	virtual int GetFlightLevel() const;
+
 	// TurretCount > 0: the type's art has per-turret voxels (%sTUR, %sBARL).
 	bool HasMultipleTurrets() const;
 

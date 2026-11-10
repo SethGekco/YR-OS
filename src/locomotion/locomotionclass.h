@@ -5,7 +5,23 @@
 #include "runtime/structures.h"
 
 class ObjectClass;
-enum class Layer : int;  // object/objectclass.h
+enum class Layer : int;     // object/objectclass.h
+enum class MarkType : int;  // object/objectclass.h
+
+// The interface of a locomotor that can sit on top of another one and hand
+// control back to it (YRpp Interfaces.h, {92FEA800-A184-11D1-B70A-
+// 00A024DDAFD1}). Only the reference a holder gives up is declared: the
+// interface's own methods (Begin_Piggyback, End_Piggyback, ...) wait for
+// the first locomotor that implements it. A locomotor that does derives
+// from both classes and answers this interface from QueryInterface.
+class IPiggyback
+{
+public:
+	virtual unsigned long Release() = 0;
+
+protected:
+	~IPiggyback() = default;
+};
 
 // The key a drawn voxel frame is cached under (YRpp Drawing.h, where it is
 // a union of bit-field views over one int); -1 says "do not cache". Only
@@ -21,11 +37,15 @@ union VoxelIndexKey
 // +0x00 (0x7EAEC0) and ILocomotion at +0x04 (0x7EADF4), and the ILocomotion
 // methods are __stdcall functions that receive the interface pointer. That
 // layout is not reproduced (docs/PLAN.md): the ILocomotion methods are
-// ordinary virtuals here, in the interface's order, and the IPersistStream
-// methods (QueryInterface, GetClassID, IsDirty, Load, Save, GetSizeMax) are
+// ordinary virtuals here, in the interface's order, and one object stands
+// for both interface pointers: QueryInterface answers `this` for all four
+// interfaces it knows, and the ILocomotion-side entries of QueryInterface,
+// AddRef and Release (0x4D0510, 0x4D0520, 0x4D0530: `this` moved back four
+// bytes, then a jump) are the same functions. GetClassID, Load and Save are
 // not declared (MERGE: LocomotionClass persistence). The fields keep their
-// offsets. Converted from gamemd 0x55A6C0-0x55AD10; the methods not listed
-// belong to the derived locomotors.
+// offsets. Converted from gamemd 0x55A6C0-0x55AD10 and the small entries at
+// 0x4B4C30-0x4B6690; the methods not listed belong to the derived
+// locomotors.
 class LocomotionClass
 {
 public:
@@ -35,13 +55,44 @@ public:
 
 	LocomotionClass();
 	explicit LocomotionClass(NoInit);
-	virtual ~LocomotionClass() = default;
+
+	// IPersistStream slot 8, the deleting destructor: the vtables again and
+	// LinkedTo cleared (0x55A6F0), then the memory.
+	virtual ~LocomotionClass();
+
+	// The interface ids QueryInterface knows, and the one TryPiggyback asks
+	// for (read from the executable's data).
+	static ClassID const IID_IUnknown;        // 0x7F7C90 (and 0x817BC0)
+	static ClassID const IID_IPersistStream;  // 0x7F7C80
+	static ClassID const IID_ILocomotion;     // 0x7ED358 (and 0x817BB0)
+	static ClassID const IID_IPersist;        // 0x7F7C70
+	static ClassID const IID_IPiggyback;      // 0x819088
+
+	// IUnknown slot 0: 0x80004003 (E_POINTER) without `out`; `*out` is
+	// cleared, then set to the object for IUnknown, IPersistStream,
+	// ILocomotion or IPersist, with one more reference (through the AddRef
+	// slot), answering 0; any other id answers 0x80004002 (E_NOINTERFACE)
+	// and leaves `*out` null.
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
 
 	// IUnknown on the IPersistStream interface: the object's reference
 	// count, mirrored in a global count of live locomotors; Release
 	// deletes the object when the count reaches zero.
 	virtual unsigned long AddRef();
 	virtual unsigned long Release();
+
+	// IPersistStream slot 4: 0 (S_OK) while Dirty is set, 1 (S_FALSE) when
+	// it is clear.
+	virtual long IsDirty();
+
+	// IPersistStream slot 7: the most bytes Save writes: Size() plus the
+	// four-byte prefix, as a 64-bit count; 0x80004003 without `size`.
+	virtual long GetSizeMax(unsigned long long * size);
+
+	// IPersistStream slot 9: the object's size in bytes. LocomotionClass's
+	// entry is the shared stub 0x4C9150 (xor eax, eax); every derived
+	// locomotor answers its own size.
+	virtual int Size() { return 0; }
 
 	// ILocomotion, in the interface's order (slot 3 onward; the first three
 	// are IUnknown).
@@ -94,8 +145,23 @@ public:
 
 	virtual void Force_Immediate_Destination(CoordStruct coord); // slot 30: nothing
 	virtual void Force_New_Slope(int ramp);           // slot 31: nothing
+	virtual bool Is_Moving_Now();                     // slot 32: what Is_Moving (slot 4) answers
 	virtual int Drawing_Code();                       // slot 34: 0
 	virtual int Can_Fire();                           // slot 35: 0 (YRpp FireError::OK)
+	virtual int Get_Status();                         // slot 36: 0
+	virtual void Acquire_Hunter_Seeker_Target();      // slot 37: nothing
+	virtual bool Is_Surfacing();                      // slot 38: false
+	virtual void Mark_All_Occupation_Bits(MarkType mark); // slot 39: nothing
+	virtual bool Is_Moving_Here(CoordStruct to);      // slot 40: false
+	virtual bool Will_Jump_Tracks();                  // slot 41: false
+	virtual bool Is_Really_Moving_Now();              // slot 42: what Is_Moving_Now (slot 32) answers
+	virtual void Stop_Movement_Animation();           // slot 43: nothing
+	virtual void Limbo();                             // slot 44: nothing
+	virtual void Lock();                              // slot 45: nothing
+	virtual void Unlock();                            // slot 46: nothing
+	virtual int Get_Track_Number();                   // slot 47: -1
+	virtual int Get_Track_Index();                    // slot 48: -1
+	virtual int Get_Speed_Accum();                    // slot 49: -1
 
 	// Slot 12: where the shadow is drawn relative to the body: straight
 	// below, by the owner's height adjusted for the view (TacticalClass::
@@ -104,6 +170,28 @@ public:
 
 	// Slot 33: the owner's current speed (its FootClass::GetCurrentSpeed).
 	virtual int Apparent_Speed();
+
+	// Makes a locomotor of class `classId` and puts it in `*holder`
+	// (YRpp's ILocomotionPtr, this-call on the holder), through the
+	// platform's class registry (src/platform/com.h). What the holder held
+	// is released first and NOT cleared by this function: the registry
+	// clears it, as CoCreateInstance does. With either server bit of
+	// `context` (0x14: local or remote server) the object is asked for as
+	// IUnknown, run, asked for ILocomotion, and the first reference dropped.
+	// The HRESULT is returned as it comes.
+	static long CreateInstance(LocomotionClass ** holder, ClassID const * classId, void * outer, unsigned context);
+
+	// Fills `*piggy` (a holder of an IPiggyback) from the locomotor in
+	// `*locomotor`: no locomotor releases and clears the holder and answers
+	// 0x80004002 (E_NOINTERFACE); else the locomotor is asked for
+	// IPiggyback, the holder's old interface is released, and the holder
+	// gets the answer (null when the locomotor has no such interface, the
+	// failure HRESULT returned).
+	static long TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locomotor);
+
+	// One more reference on the locomotor in `*locomotor`, if there is one
+	// (the copy of an ILocomotionPtr).
+	static void AddRef1(LocomotionClass ** locomotor);
 
 	// Set by the constructors (the NoInit one sets only LinkedTo).
 	// YRpp's names and order. Every converted method reads LinkedTo (the

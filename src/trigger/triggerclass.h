@@ -21,6 +21,11 @@ public:
 	// a dead next trigger is skipped over. `removed` is not read.
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
+	// Slot 13 (+0x34): the base's words, then the type's id, the next
+	// trigger's id, the destroyed and enabled flags, what is left on the
+	// timer and the occurred-event bits.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x726930 TriggerClass::Size() const
 	int Size() const override { return 0x48; }
@@ -69,6 +74,11 @@ public:
 	// Resets the timers of every trigger down the chain whose type watches
 	// global (local) variable `variable`.
 	void NotifyGlobalChanged(int variable);
+
+	// The trigger made from `type`: the first one in the array with that
+	// type, else a new one; null for a null type (static; the type is in ECX
+	// in the original).
+	static TriggerClass * GetInstance(TriggerTypeClass * type);
 	void NotifyLocalChanged(int variable);
 
 	// Marks the trigger destroyed and queues it in DestroyedObjects (when

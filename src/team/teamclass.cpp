@@ -237,3 +237,108 @@ long TeamClass::GetClassID(ClassID * id) const
 	*id = ClassID{0x0E272DCF, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 	return 0;
 }
+
+#include "runtime/crc.h"
+
+#include <cstdint>
+
+// gamemd 0x6EAE60 TeamClass::PointerExpired(AbstractClass *, bool)
+void TeamClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	if (static_cast<AbstractClass *>(Tag) == object) {
+		Tag = nullptr;
+	}
+	// A null `object` with no members and `removed` set reads address 0x5D8
+	// in the executable; the null stays here.
+	if (FirstUnit != nullptr && static_cast<AbstractClass *>(FirstUnit) == object && removed) {
+		FirstUnit = FirstUnit->NextTeamMember;
+	}
+	if (static_cast<AbstractClass *>(Owner) == object) {
+		Owner = nullptr;
+	}
+	if (static_cast<AbstractClass *>(CurrentScript) == object) {
+		CurrentScript = nullptr;
+	}
+	if (Focus == object) {
+		Focus = nullptr;
+	}
+	if (QueuedFocus == object) {
+		QueuedFocus = nullptr;
+	}
+	if (static_cast<AbstractClass *>(SpawnCell) == object) {
+		SpawnCell = nullptr;
+	}
+	if (static_cast<AbstractClass *>(Type) == object) {
+		Type = nullptr;
+	}
+	if (static_cast<AbstractClass *>(ClosestMember) == object) {
+		ClosestMember = nullptr;
+	}
+	// The word at +0x44 is compared with the pointer like its neighbors
+	// (YRpp types it int; every caller of the constructor passes 0).
+	if (static_cast<std::uintptr_t>(static_cast<unsigned>(unknown_44)) == reinterpret_cast<std::uintptr_t>(object)) {
+		unknown_44 = 0;
+	}
+	if (static_cast<AbstractClass *>(Target) == object) {
+		Target = nullptr;
+	}
+}
+
+namespace
+{
+
+// CDTimerClass::GetTimeLeft, inlined at each use in the executable: the
+// frames left, none once the timer has run out; the stored count while
+// the timer is stopped (StartTime -1).
+int TeamTimeLeft(CDTimerClass const & timer)
+{
+	int remaining = timer.TimeLeft;
+	if (timer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - timer.StartTime;
+		remaining = elapsed < remaining ? remaining - elapsed : 0;
+	}
+	return remaining;
+}
+
+} // namespace
+
+// gamemd 0x6EC5A0 TeamClass::ComputeCRC(CRCEngine &) const
+// The type and the owner are read without a check: a team without one
+// faults in the original; here its id is left out.
+void TeamClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	if (Type != nullptr) {
+		crc(Type->Fetch_ID());
+	}
+	if (Owner != nullptr) {
+		crc(Owner->Fetch_ID());
+	}
+	if (ClosestMember != nullptr) {
+		crc(ClosestMember->Fetch_ID());
+	}
+	crc(TotalObjects);
+	crc(TotalThreatValue);
+	if (FirstUnit != nullptr) {
+		crc(FirstUnit->Fetch_ID());
+	}
+	crc(TeamTimeLeft(GuardAreaTimer));
+	crc(TeamTimeLeft(SuspendTimer));
+	if (Tag != nullptr) {
+		crc(Tag->Fetch_ID());
+	}
+	crc(IsForcedActive);
+	crc(IsHasBeen);
+	crc(IsFullStrength);
+	crc(IsUnderStrength);
+	crc(IsReforming);
+	crc(IsLagging);
+	crc(NeedsToDisappear);
+	crc(JustDisappeared);
+	crc(IsMoving);
+	crc(StepCompleted);
+	// TargetNotAssigned (+0x81) is not part of the checksum.
+	crc(IsLeavingMap);
+	crc(IsSuspended);
+	crc(CountObjects, 0x18);
+}

@@ -17,6 +17,20 @@ class TActionClass;
 class TriggerTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 10 (+0x28): `object` has died. A dead next type is skipped
+	// over; every action, then every event, is told (as removed), and a
+	// dead first action or first event is skipped over. `removed` is not
+	// read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x727CB0 TriggerTypeClass::Size() const
+	int Size() const override { return 0xB4; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
 	// gamemd 0x727CA0 TriggerTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TriggerType; }
 

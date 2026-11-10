@@ -131,7 +131,7 @@ initializer	kind	global	type	value	name	notes
 0x40d170	constant	0x884d68	int	128	128	one of 3 stores, +0x0 of 0x884d68
 0x40d170	constant	0x884d6c	int	128	128	one of 3 stores, +0x4 of 0x884d68
 0x40d170	constant	0x884d70	int	0	0	one of 3 stores, +0x8 of 0x884d68
-0x40d190	constructor	0x87f7e8	DisplayClass	0x5bda40 FUN_005bda40()		constructor presumed (unnamed function); YRpp declares DisplayClass; atexit destructor 0x40d1b0 (not a ledger function); not generated: declared in src/map/mapclass.h, src/radar/radarclass.h; not redefined (wire the constructor there)
+0x40d190	constructor	0x87f7e8	DisplayClass	0x5bda40 FUN_005bda40()		constructor presumed (unnamed function); YRpp declares DisplayClass; atexit destructor 0x40d1b0 (not a ledger function); not generated: declared in src/bullettype/bullettypeclass.cpp, src/map/mapclass.h, src/radar/radarclass.h; not redefined (wire the constructor there)
 0x40d200	constructor	0x87f7b8		inline (no vtable)		fields +0x0=0; atexit destructor 0x40d220 (not a ledger function); not generated: inlined constructor of an unnamed class
 0x40d310	constructor	0x884d88		0x5b1d90 FUN_005b1d90()		constructor presumed (unnamed function); atexit destructor 0x40d330 (not a ledger function); not generated: the constructor is not named (FUN_)
 0x40d340	constructor	0x884d90	DynamicVectorClass<MixFileClass*>	inline DynamicVectorClass<MixFileClass*>	DynamicVectorClass<MixFileClass *> MixFileClass_Array	YRpp declares DynamicVectorClass<MixFileClass*>; vtable 0x7e1a44 DynamicVectorClass<MixFileClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x40d380 (not a ledger function); defined in initialvalues.cpp
@@ -1953,7 +1953,7 @@ initializer	kind	global	type	value	name	notes
 0x4e7d40	constructor	0xa8ecb8	DynamicVectorClass<ObjectClass*>	inline DynamicVectorClass<ObjectClass*>	DynamicVectorClass<ObjectClass *> ObjectClass_CurrentObjects	YRpp declares DynamicVectorClass<ObjectClass*>; vtable 0x7e4f64 DynamicVectorClass<ObjectClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7d80 (not a ledger function); defined in initialvalues.cpp
 0x4e7dc0	constructor	0xa8ece0	VersionClass	0x74f730 VersionClass::VersionClass()		YRpp declares VersionClass; atexit destructor 0x4e7de0 (VersionClass::~VersionClass()); not generated: declared in src/game/versionclass.h; not redefined (wire the constructor there)
 0x4e7df0	constructor	0xa8ecd8		inline (no vtable)		fields +0x0=0 +0x4=0; atexit destructor 0x4e7e10 (not a ledger function); not generated: inlined constructor of an unnamed class
-0x4e7e20	constructor	0xa8eb60	GameOptionsClass	0x5fa350 FUN_005fa350()		constructor presumed (unnamed function); tail call; YRpp declares GameOptionsClass; not generated: the constructor is not named (FUN_)
+0x4e7e20	constructor	0xa8eb60	GameOptionsClass	0x5fa350 FUN_005fa350()		constructor presumed (unnamed function); tail call; YRpp declares GameOptionsClass; not generated: declared in src/game/gameoptionsclass.h; not redefined (wire the constructor there)
 0x4e7e30	constructor	0xa83d10	ThemeClass	0x720960 FUN_00720960()		constructor presumed (unnamed function); YRpp declares ThemeClass; atexit destructor 0x4e7e50 (not a ledger function); not generated: declared in src/theme/themeclass.h; not redefined (wire the constructor there)
 0x4e7e90	constructor	0xa83e18		0x4a2350 FUN_004a2350()		constructor presumed (unnamed function); tail call; not generated: the constructor is not named (FUN_)
 0x4e7ea0	other					unsupported: addressing [eax]; pseudocode: undefined1 *puVar1; int iVar2; puVar1 = &DAT_00a802d4; iVar2 = 0x80; do { *puVar1 = 0; puVar1 = puVar1 + 0x6f; iVar2 = iVar2 + -1; } while (iVar2 != 0); DAT_00a
@@ -2296,7 +2296,7 @@ initializer	kind	global	type	value	name	notes
 0x53ca10	constant	0xa9ff7c	int	0	0	one of 4 stores, +0xc of 0xa9ff70
 0x53ca30	constant	0xa9ff80	double	7.112500000000001	0x1.c733333333334p+2	bits 0x401c733333333334; from [0x7ec050]=512.0 - [0x7ec020]=0.0 + [0x7ec028]=57.0 * [0x7ec048]=0.0125
 0x53ca50	constant	0xa9ffa8	double	7.112500000000001	0x1.c733333333334p+2	bits 0x401c733333333334; from [0xa9ff80]=7.112500000000001
-0x53ca70	constructor	0xaa0118	DynamicVectorClass<IonBlastClass*>	inline DynamicVectorClass<IonBlastClass*>		YRpp declares DynamicVectorClass<IonBlastClass*>; vtable 0x7ec05c DynamicVectorClass<IonBlastClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x53cab0 (not a ledger function); not generated: element class IonBlastClass not defined under src/
+0x53ca70	constructor	0xaa0118	DynamicVectorClass<IonBlastClass*>	inline DynamicVectorClass<IonBlastClass*>		YRpp declares DynamicVectorClass<IonBlastClass*>; vtable 0x7ec05c DynamicVectorClass<IonBlastClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x53cab0 (not a ledger function); not generated: declared in src/ionblast/ionblastclass.h; not redefined (wire the constructor there)
 0x53dde0	constant	0xaa0158	int	0	0	one of 4 stores, +0x0 of 0xaa0158
 0x53dde0	constant	0xaa015c	int	0	0	one of 4 stores, +0x4 of 0xaa0158
 0x53dde0	constant	0xaa0160	int	0	0	one of 4 stores, +0x8 of 0xaa0158
@@ -2547,7 +2547,7 @@ initializer	kind	global	type	value	name	notes
 0x54fda0	constant	0xabc72c	int	0	0	one of 4 stores, +0x4 of 0xabc728
 0x54fda0	constant	0xabc730	int	0	0	one of 4 stores, +0x8 of 0xabc728
 0x54fda0	constant	0xabc734	int	0	0	one of 4 stores, +0xc of 0xabc728
-0x54fdc0	constructor	0xabc878	DynamicVectorClass<LaserDrawClass*>	inline DynamicVectorClass<LaserDrawClass*>		vtable 0x7ecedc DynamicVectorClass<LaserDrawClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x54fe00 (not a ledger function); not generated: element class LaserDrawClass not defined under src/
+0x54fdc0	constructor	0xabc878	DynamicVectorClass<LaserDrawClass*>	inline DynamicVectorClass<LaserDrawClass*>		vtable 0x7ecedc DynamicVectorClass<LaserDrawClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x54fe00 (not a ledger function); not generated: declared in src/laserdraw/laserdrawclass.h; not redefined (wire the constructor there)
 0x5517a0	computed	0xabc8e0	double	Math::sqrt(131072.0)	g_abc8e0 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x5517d0	computed	0xabc930	double	([0xabc8e0] / 60.0)	g_abc930 = g_abc8e0 / 0x1.ep+5	reads 0xabc8e0
 0x5517f0	computed	0xabc918	double	(1.0 / [0xabc930])	g_abc918 = 0x1p+0 / g_abc930	reads 0xabc930
@@ -2614,7 +2614,7 @@ initializer	kind	global	type	value	name	notes
 0x554620	constant	0xabc9d4	int	0	0	one of 4 stores, +0x4 of 0xabc9d0
 0x554620	constant	0xabc9d8	int	0	0	one of 4 stores, +0x8 of 0xabc9d0
 0x554620	constant	0xabc9dc	int	0	0	one of 4 stores, +0xc of 0xabc9d0
-0x554640	constructor	0xabca10	DynamicVectorClass<LightSourceClass*>	inline DynamicVectorClass<LightSourceClass*>		YRpp declares DynamicVectorClass<LightSourceClass*>; vtable 0x7ecf7c DynamicVectorClass<LightSourceClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x554680 (not a ledger function); not generated: element class LightSourceClass not defined under src/
+0x554640	constructor	0xabca10	DynamicVectorClass<LightSourceClass*>	inline DynamicVectorClass<LightSourceClass*>		YRpp declares DynamicVectorClass<LightSourceClass*>; vtable 0x7ecf7c DynamicVectorClass<LightSourceClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x554680 (not a ledger function); not generated: declared in src/lighting/lightsourceclass.h; not redefined (wire the constructor there)
 0x5546c0	constructor	0xabca40	DynamicVectorClass<LightSourceClass::PendingCellClass*>	inline DynamicVectorClass<LightSourceClass::PendingCellClass*>		vtable 0x7ecfbc DynamicVectorClass<LightSourceClass::PendingCellClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x554700 (not a ledger function); not generated: element class LightSourceClass::PendingCellClass is nested or a template; a forward declaration cannot name it
 0x5558c0	constant	0xabca88	int	0	0	one of 4 stores, +0x0 of 0xabca88
 0x5558c0	constant	0xabca8c	int	0	0	one of 4 stores, +0x4 of 0xabca88
@@ -2664,7 +2664,7 @@ initializer	kind	global	type	value	name	notes
 0x556980	constant	0xabcb24	int	0	0	one of 4 stores, +0x4 of 0xabcb20
 0x556980	constant	0xabcb28	int	0	0	one of 4 stores, +0x8 of 0xabcb20
 0x556980	constant	0xabcb2c	int	0	0	one of 4 stores, +0xc of 0xabcb20
-0x5569a0	constructor	0xabcb78	DynamicVectorClass<LineTrail*>	inline DynamicVectorClass<LineTrail*>		YRpp declares DynamicVectorClass<LineTrail*>; vtable 0x7ed0cc DynamicVectorClass<LineTrail*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5569e0 (not a ledger function); not generated: element class LineTrail not defined under src/
+0x5569a0	constructor	0xabcb78	DynamicVectorClass<LineTrail*>	inline DynamicVectorClass<LineTrail*>		YRpp declares DynamicVectorClass<LineTrail*>; vtable 0x7ed0cc DynamicVectorClass<LineTrail*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5569e0 (not a ledger function); not generated: declared in src/linetrail/linetrail.h; not redefined (wire the constructor there)
 0x557210	constant	0xabcbb0	int	0	0	one of 4 stores, +0x0 of 0xabcbb0
 0x557210	constant	0xabcbb4	int	0	0	one of 4 stores, +0x4 of 0xabcbb0
 0x557210	constant	0xabcbb8	int	0	0	one of 4 stores, +0x8 of 0xabcbb0
@@ -2877,7 +2877,7 @@ initializer	kind	global	type	value	name	notes
 0x58b720	constant	0xabe2f4	int	0	0	one of 4 stores, +0x4 of 0xabe2f0
 0x58b720	constant	0xabe2f8	int	0	0	one of 4 stores, +0x8 of 0xabe2f0
 0x58b720	constant	0xabe2fc	int	0	0	one of 4 stores, +0xc of 0xabe2f0
-0x58b740	constructor	0xabdfd8	MapSeedClass	0x595740 FUN_00595740()		constructor presumed (unnamed function); YRpp declares MapSeedClass; atexit destructor 0x58b760 (not a ledger function); not generated: the constructor is not named (FUN_)
+0x58b740	constructor	0xabdfd8	MapSeedClass	0x595740 FUN_00595740()		constructor presumed (unnamed function); YRpp declares MapSeedClass; atexit destructor 0x58b760 (not a ledger function); not generated: declared in src/mapseed/mapseedclass.h; not redefined (wire the constructor there)
 0x58b770	constructor	0xabe890	Randomizer	0x65c6d0 Randomizer::Randomizer(0)		not generated: declared in src/mapseed/mapseedrandom.h; not redefined (wire the constructor there)
 0x58b780	constant	0xabdfb8	bool	0	false	one of 4 stores, +0x0 of 0xabdfb8
 0x58b780	constant	0xabdfc0	int	0	0	one of 4 stores, +0x8 of 0xabdfb8
@@ -3676,7 +3676,7 @@ initializer	kind	global	type	value	name	notes
 0x5ff1b0	constant	0xac17c4	int	0	0	one of 4 stores, +0x4 of 0xac17c0
 0x5ff1b0	constant	0xac17c8	int	0	0	one of 4 stores, +0x8 of 0xac17c0
 0x5ff1b0	constant	0xac17cc	int	0	0	one of 4 stores, +0xc of 0xac17c0
-0x5ff1d0	constructor	0xac1678	DynamicVectorClass<SpotlightClass*>	inline DynamicVectorClass<SpotLightClass*>		YRpp declares DynamicVectorClass<SpotlightClass*>; vtable 0x7ef6bc DynamicVectorClass<SpotLightClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5ff210 (not a ledger function); not generated: YRpp declares it a DynamicVectorClass<SpotlightClass*> (the vtable is DynamicVectorClass<SpotLightClass *>'s)
+0x5ff1d0	constructor	0xac1678	DynamicVectorClass<SpotlightClass*>	inline DynamicVectorClass<SpotLightClass*>		YRpp declares DynamicVectorClass<SpotlightClass*>; vtable 0x7ef6bc DynamicVectorClass<SpotLightClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5ff210 (not a ledger function); not generated: declared in src/spotlight/spotlightclass.h; not redefined (wire the constructor there)
 0x600320	constant	0xac18b0	int	0	0	one of 4 stores, +0x0 of 0xac18b0
 0x600320	constant	0xac18b4	int	0	0	one of 4 stores, +0x4 of 0xac18b0
 0x600320	constant	0xac18b8	int	0	0	one of 4 stores, +0x8 of 0xac18b0
@@ -3734,7 +3734,7 @@ initializer	kind	global	type	value	name	notes
 0x629170	constant	0xac4904	int	0	0	one of 4 stores, +0x4 of 0xac4900
 0x629170	constant	0xac4908	int	0	0	one of 4 stores, +0x8 of 0xac4900
 0x629170	constant	0xac490c	int	0	0	one of 4 stores, +0xc of 0xac4900
-0x629190	constructor	0xac4910	DynamicVectorClass<ParasiteClass*>	inline DynamicVectorClass<ParasiteClass*>		YRpp declares DynamicVectorClass<ParasiteClass*>; vtable 0x7ef824 DynamicVectorClass<ParasiteClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6291d0 (not a ledger function); not generated: element class ParasiteClass not defined under src/
+0x629190	constructor	0xac4910	DynamicVectorClass<ParasiteClass*>	inline DynamicVectorClass<ParasiteClass*>		YRpp declares DynamicVectorClass<ParasiteClass*>; vtable 0x7ef824 DynamicVectorClass<ParasiteClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6291d0 (not a ledger function); not generated: declared in src/parasite/parasiteclass.h; not redefined (wire the constructor there)
 0x62b3d0	computed	0xac49b8	double	Math::sqrt(131072.0)	g_ac49b8 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x62b400	computed	0xac4a10	double	([0xac49b8] / 60.0)	g_ac4a10 = g_ac49b8 / 0x1.ep+5	reads 0xac49b8
 0x62b420	computed	0xac49f8	double	(1.0 / [0xac4a10])	g_ac49f8 = 0x1p+0 / g_ac4a10	reads 0xac4a10
@@ -3987,9 +3987,9 @@ initializer	kind	global	type	value	name	notes
 0x652850	constant	0xb049f0	int	0	0	one of 3 stores, +0x8 of 0xb049e8
 0x652870	constructor	0xb04a10	RadarClass::RTacticalClass	0x4e12f0 GadgetClass::GadgetClass(0, 0, 0, 0, 0x9f, 1)		vtable 0x7f02bc RadarClass::RTacticalClass at +0x0; atexit destructor 0x6528a0 (not a ledger function); not generated: the constructor builds a base or member of the object; the object's own constructor is inlined
 0x6528c0	empty					ret only
-0x6528d0	constructor	0xb04978	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x6528f0 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
+0x6528d0	constructor	0xb04978	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b04978	atexit destructor 0x6528f0 (not a ledger function); defined in initialvalues.cpp
 0x652910	empty					ret only
-0x652920	constructor	0xb04910	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x652940 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
+0x652920	constructor	0xb04910	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b04910	atexit destructor 0x652940 (not a ledger function); defined in initialvalues.cpp
 0x658e80	computed	0xb04a78	double	Math::sqrt(131072.0)	g_b04a78 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x658eb0	computed	0xb04ac8	double	([0xb04a78] / 60.0)	g_b04ac8 = g_b04a78 / 0x1.ep+5	reads 0xb04a78
 0x658ed0	computed	0xb04ab0	double	(1.0 / [0xb04ac8])	g_b04ab0 = 0x1p+0 / g_b04ac8	reads 0xb04ac8
@@ -4447,11 +4447,11 @@ initializer	kind	global	type	value	name	notes
 0x6a4bf0	constant	0xb0b38c	int	128	128	one of 3 stores, +0x4 of 0xb0b388
 0x6a4bf0	constant	0xb0b390	int	0	0	one of 3 stores, +0x8 of 0xb0b388
 0x6a4c10	constructor	0xb07e58	SidebarClass::SBGadgetClass	0x4e12f0 GadgetClass::GadgetClass(0, 0, 1, 1, 8, 0)		vtable 0x7f2f44 SidebarClass::SBGadgetClass at +0x0; atexit destructor 0x6a4c40 (not a ledger function); not generated: the constructor builds a base or member of the object; the object's own constructor is inlined
-0x6a4c60	constructor	0xb07df8	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x6a4c80 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
-0x6a4ca0	constructor	0xb0b3a0	ToggleClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		YRpp declares ToggleClass; atexit destructor 0x6a4cc0 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
+0x6a4c60	constructor	0xb07df8	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b07df8	atexit destructor 0x6a4c80 (not a ledger function); defined in initialvalues.cpp
+0x6a4ca0	constructor	0xb0b3a0	ToggleClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass SidebarClass_ToggleRepairButton	YRpp declares ToggleClass; atexit destructor 0x6a4cc0 (not a ledger function); defined in initialvalues.cpp
 0x6a4ce0	other					unsupported: branch (jne    0x6a4cec); pseudocode: int iVar1; iVar1 = 4; do { FUN_0069dcf0(); iVar1 = iVar1 + -1; } while (iVar1 != 0); FUN_007c978a(&LAB_006a4d10); return;
-0x6a4d40	constructor	0xb0b328	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x6a4d60 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
-0x6a4d80	constructor	0xb0b408	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x6a4da0 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
+0x6a4d40	constructor	0xb0b328	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b0b328	atexit destructor 0x6a4d60 (not a ledger function); defined in initialvalues.cpp
+0x6a4d80	constructor	0xb0b408	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b0b408	atexit destructor 0x6a4da0 (not a ledger function); defined in initialvalues.cpp
 0x6a4dc0	other					unsupported: addressing [esi+0x2c]; pseudocode: int iVar1; undefined4 *puVar2; puVar2 = &DAT_00b07e80; iVar1 = 0xf0; do { FUN_0048e520(0,0,0,0x3c,0x30,0x19,0); puVar2[0xb] = 0; puVar2[0xc] = 0; *puVar2 = &PTR
 0x6ac950	constant	0xb0b528	int	0	0	one of 4 stores, +0x0 of 0xb0b528
 0x6ac950	constant	0xb0b52c	int	0	0	one of 4 stores, +0x4 of 0xb0b528
@@ -4497,7 +4497,7 @@ initializer	kind	global	type	value	name	notes
 0x6af100	constant	0xb0b5ac	int	0	0	one of 4 stores, +0x4 of 0xb0b5a8
 0x6af100	constant	0xb0b5b0	int	0	0	one of 4 stores, +0x8 of 0xb0b5a8
 0x6af100	constant	0xb0b5b4	int	0	0	one of 4 stores, +0xc of 0xb0b5a8
-0x6af120	constructor	0xb0b5f0	DynamicVectorClass<SlaveManagerClass*>	inline DynamicVectorClass<SlaveManagerClass*>		YRpp declares DynamicVectorClass<SlaveManagerClass*>; vtable 0x7f315c DynamicVectorClass<SlaveManagerClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6af160 (not a ledger function); not generated: element class SlaveManagerClass not defined under src/
+0x6af120	constructor	0xb0b5f0	DynamicVectorClass<SlaveManagerClass*>	inline DynamicVectorClass<SlaveManagerClass*>	DynamicVectorClass<SlaveManagerClass *> SlaveManagerClass_Array	YRpp declares DynamicVectorClass<SlaveManagerClass*>; vtable 0x7f315c DynamicVectorClass<SlaveManagerClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6af160 (not a ledger function); defined in initialvalues.cpp
 0x6b1b00	constant	0xb0b638	int	0	0	one of 4 stores, +0x0 of 0xb0b638
 0x6b1b00	constant	0xb0b63c	int	0	0	one of 4 stores, +0x4 of 0xb0b638
 0x6b1b00	constant	0xb0b640	int	0	0	one of 4 stores, +0x8 of 0xb0b638
@@ -4802,8 +4802,8 @@ initializer	kind	global	type	value	name	notes
 0x6cfb80	constant	0xb0cd1c	int	128	128	one of 3 stores, +0x4 of 0xb0cd18
 0x6cfb80	constant	0xb0cd20	int	0	0	one of 3 stores, +0x8 of 0xb0cd18
 0x6cfba0	other					unsupported: branch (jne    0x6cfbac); pseudocode: int iVar1; iVar1 = 0x19; do { FUN_0069dcf0(); iVar1 = iVar1 + -1; } while (iVar1 != 0); FUN_007c978a(&LAB_006cfbd0); return;
-0x6cfc00	constructor	0xb0ccb0	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x6cfc20 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
-0x6cfc40	constructor	0xb0cc40	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()		atexit destructor 0x6cfc60 (not a ledger function); not generated: constructor 0x69dcf0 ShapeButtonClass::ShapeButtonClass not converted
+0x6cfc00	constructor	0xb0ccb0	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b0ccb0	atexit destructor 0x6cfc20 (not a ledger function); defined in initialvalues.cpp
+0x6cfc40	constructor	0xb0cc40	ShapeButtonClass	0x69dcf0 ShapeButtonClass::ShapeButtonClass()	ShapeButtonClass g_b0cc40	atexit destructor 0x6cfc60 (not a ledger function); defined in initialvalues.cpp
 0x6d1830	computed	0xb0cd78	double	Math::sqrt(131072.0)	g_b0cd78 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x6d1860	computed	0xb0ceb8	double	([0xb0cd78] / 60.0)	g_b0ceb8 = g_b0cd78 / 0x1.ep+5	reads 0xb0cd78
 0x6d1880	computed	0xb0cea0	double	(1.0 / [0xb0ceb8])	g_b0cea0 = 0x1p+0 / g_b0ceb8	reads 0xb0ceb8

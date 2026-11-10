@@ -6,6 +6,7 @@
 #include "trigger/triggertypeclass.h"
 
 #include "object/pointerexpirednotification.h"
+#include "runtime/crc.h"
 #include "trigger/tagtypeclass.h"
 
 DynamicVectorClass<TagClass *> TagClass::Array;
@@ -182,4 +183,54 @@ long TagClass::GetClassID(ClassID * id) const
 	// The four dwords 0x54F6E432, 0x11D209ED, 0x6000A5AC, 0xB55B0508.
 	*id = ClassID{0x54F6E432, 0x09ED, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+// gamemd 0x6E52A0 TagClass::GetInstance(TagTypeClass*)
+// A null type is not refused here (TriggerClass::GetInstance refuses it): a
+// tag whose Type is null answers, else a tag is built from the null type.
+TagClass * TagClass::GetInstance(TagTypeClass * type)
+{
+	for (int i = 0; i < ArrayCount; ++i) {
+		if (ArrayItems[i]->Type == type) {
+			return ArrayItems[i];
+		}
+	}
+	// The original answers null when the 0x38-byte allocation fails.
+	return new TagClass(type);
+}
+
+// gamemd 0x6E5610 TagClass::PointerExpired(AbstractClass *, bool)
+void TagClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (static_cast<AbstractClass *>(Type) == object) {
+		Type = nullptr;
+	}
+	// Also for a null object and no trigger: the comparison holds, and the
+	// original then reads the next link through the null trigger; here the
+	// chain stays empty.
+	if (static_cast<AbstractClass *>(FirstTrigger) == object && FirstTrigger != nullptr) {
+		FirstTrigger = FirstTrigger->NextTrigger;
+	}
+	if (Type != nullptr) {
+		return;
+	}
+	Destroyed = true;
+	// The inlined DynamicVectorClass::AddItem, as Destroy.
+	DestroyedObjects.AddItem(this);
+}
+
+// gamemd 0x6E56E0 TagClass::ComputeCRC(CRCEngine &) const
+// The type's id is read without a check: a tag without a type faults in
+// the original; here its id is left out.
+void TagClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	if (Type != nullptr) {
+		crc(Type->Fetch_ID());
+	}
+	if (FirstTrigger != nullptr) {
+		crc(FirstTrigger->Fetch_ID());
+	}
+	crc(Destroyed);
 }
