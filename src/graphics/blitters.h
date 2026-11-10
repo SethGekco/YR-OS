@@ -18,8 +18,10 @@
 class Blitter
 {
 public:
-	// Slot 0 (+0x00).
-	virtual ~Blitter() = default;
+	// Slot 0 (+0x00). The deleting destructor: restores the base vtable,
+	// frees on flag 1.
+	// gamemd 0x499CC0 Blitter::~Blitter() (deleting)
+	virtual ~Blitter() {}
 
 	// Slot 1 (+0x04).
 	virtual void Blit_Copy(void * dst, unsigned char * src, int len, int zval, unsigned short * zbuf,

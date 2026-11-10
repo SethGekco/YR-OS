@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "audio/audiocontroller.h"
 
 class HouseClass;
 class ObjectClass;
@@ -8,8 +9,7 @@ class TechnoClass;
 
 // A planted Ivan bomb (YRpp BombClass.h). Only the members the converted
 // functions touch are declared, with their original offsets (the
-// AbstractClass base takes the first 0x24 bytes; the AudioController at
-// +0x3C is a later conversion).
+// AbstractClass base takes the first 0x24 bytes).
 class BombClass : public AbstractClass
 {
 public:
@@ -41,12 +41,18 @@ public:
 	// is on; 12 for a death bomb.
 	int GetCurrentFlickerFrame() const;
 
+	// Takes the bomb off its target (the target forgets it and its
+	// BombVisible) and makes it harmless: no owner, no house, no target,
+	// the ticking sound ended (fading out) and not to be played again.
+	void Disarm();
+
 	TechnoClass * Owner = nullptr;      // +0x24  who planted it
 	HouseClass * OwnerHouse = nullptr;  // +0x28
 	ObjectClass * Target = nullptr;     // +0x2C  what it is attached to
 	int DeathBomb = 0;                  // +0x30  BOOL
 	int PlantingFrame = 0;              // +0x34
 	int DetonationFrame = 0;            // +0x38
+	AudioController Audio;              // +0x3C  the ticking sound
 	int TickSound = 0;                  // +0x50
 	int ShouldPlayTickingSound = 0;     // +0x54  BOOL
 	bool Harmless = false;              // +0x58  set once detonated or removed

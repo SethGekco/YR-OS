@@ -1,9 +1,9 @@
 #include "disklaser/disklaserclass.h"
 
+#include "trigger/destroyedobjects.h"
 #include "types/technotypeclass.h"  // ClassID
 
 DynamicVectorClass<DiskLaserClass *> DiskLaserClass::Array;
-DynamicVectorClass<DiskLaserClass *> DiskLaserClass::Expired;
 
 // gamemd 0x4A7A30 DiskLaserClass::DiskLaserClass()
 DiskLaserClass::DiskLaserClass()
@@ -29,11 +29,11 @@ void DiskLaserClass::PointerGotInvalid(AbstractClass * object)
 	void const * const address = object;
 	if (address == Owner) {
 		Progress = -1;
-		Expired.AddItem(this); // inlined; a failure to grow is ignored
+		DestroyedObjects.AddItem(this); // inlined; a failure to grow is ignored
 	}
 	if (address == Target) {
 		Progress = -1;
-		Expired.AddItem(this);
+		DestroyedObjects.AddItem(this);
 	}
 }
 

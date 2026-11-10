@@ -2,6 +2,9 @@
 
 #include "graphics/surface.h"
 
+// 0x887644
+ZBuffer * ZBuffer::Instance = nullptr;
+
 // gamemd 0x7BD130 ZBuffer::GetBuffer(int x, int y)
 void * ZBuffer::GetBuffer(int x, int y)
 {

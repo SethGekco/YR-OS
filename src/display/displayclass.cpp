@@ -5,6 +5,9 @@
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 
+DisplayClass DisplayClass::Instance;
+MapClass & MapClass::Instance = DisplayClass::Instance;
+
 // gamemd 0x4A94F0 DisplayClass::FoundationBoundsSize(CellStruct &, CellStruct const * const)
 void DisplayClass::FoundationBoundsSize(CellStruct * result, CellStruct const * foundation)
 {
@@ -112,6 +115,72 @@ void DisplayClass::SetActiveFoundation(CellStruct const * foundation)
 	MarkFoundation(&topLeft, true);
 }
 
+// gamemd 0x4A9650 DisplayClass::MarkFoundationCopy(CellStruct*, bool) (?)
+void DisplayClass::MarkFoundationCopy(CellStruct const * center, bool mark)
+{
+	// The zero cell at 0x8A03F8 marks "no placement", as in MarkFoundation.
+	if (center->X == 0 && center->Y == 0) {
+		return;
+	}
+	for (CellStruct const * offset = CurrentFoundationCopy_Data; offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+		CellStruct const cell = *center + *offset; // 16-bit sums
+		if (!MapClass::Instance.CoordinatesLegal(cell)) {
+			continue;
+		}
+		CellClass * const target = MapClass::Instance.GetCellAt(cell);
+		if (mark) {
+			target->AltFlags |= static_cast<unsigned>(AltCellFlag::Unknown_4);
+		} else {
+			target->AltFlags &= ~static_cast<unsigned>(AltCellFlag::Unknown_4);
+		}
+	}
+}
+
+CellStruct DisplayClass::FoundationCopyBuffer[50];
+
+// gamemd 0x4A8D50 DisplayClass::SetActiveFoundationCopy(const CellStruct*) (?)
+void DisplayClass::SetActiveFoundationCopy(CellStruct const * foundation)
+{
+	if (CurrentFoundationCopy_Data != nullptr) {
+		CellStruct const old = CurrentFoundationCopy_TopLeftOffset + CurrentFoundationCopy_CenterCell; // 16-bit sums
+		MarkFoundationCopy(&old, false);
+	}
+	// The zero cell at 0x8A03F8.
+	CurrentFoundationCopy_TopLeftOffset = CellStruct{0, 0};
+	if (foundation == nullptr) {
+		CurrentFoundationCopy_Data = nullptr;
+		return;
+	}
+	// The original registers the buffer's (empty) destructor 0x4A8EA0 with
+	// atexit on the first call, then copies 50 cells whatever the length of
+	// the list, reading past the end of a shorter one. Nothing reads the
+	// buffer beyond the end marker, so the copy stops there here; a list
+	// with no marker in its first 49 cells gets one in the last slot
+	// (deliberate, as in SetActiveFoundation: the original's readers would
+	// run off the buffer).
+	int count = 0;
+	for (; count < 49; ++count) {
+		FoundationCopyBuffer[count] = foundation[count];
+		if (foundation[count].X == 0x7FFF && foundation[count].Y == 0x7FFF) {
+			break;
+		}
+	}
+	if (count == 49) {
+		FoundationCopyBuffer[49] = CellStruct{0x7FFF, 0x7FFF};
+	}
+	CurrentFoundationCopy_Data = FoundationCopyBuffer;
+
+	CellStruct size;
+	FoundationBoundsSize(&size, FoundationCopyBuffer);
+	// Minus (size - 1), as a 16-bit value, halved toward zero.
+	short const negWidth = static_cast<short>(-(size.X - 1));
+	short const negHeight = static_cast<short>(-(size.Y - 1));
+	CurrentFoundationCopy_TopLeftOffset.X = static_cast<short>(negWidth / 2);
+	CurrentFoundationCopy_TopLeftOffset.Y = static_cast<short>(negHeight / 2);
+	CellStruct const topLeft = CurrentFoundationCopy_CenterCell + CurrentFoundationCopy_TopLeftOffset;
+	MarkFoundationCopy(&topLeft, true);
+}
+
 // gamemd 0x4A8EB0 DisplayClass::PassesProximityCheck(ObjectTypeClass*, int, CellStruct*, CellStruct*)
 bool DisplayClass::PassesProximityCheck(ObjectTypeClass * type, int houseIndex, CellStruct const * foundation,
 	CellStruct const * center) const
@@ -189,4 +258,20 @@ void DisplayClass::Remove(ObjectClass * object)
 		}
 		object->LastLayer = Layer::None;
 	}
+}
+
+// gamemd 0x4AEB10 DisplayClass::GetObjectToFollow() const (?)
+ObjectClass * DisplayClass::GetObjectToFollow() const
+{
+	if (!FollowObject || ObjectToFollow == nullptr) {
+		return nullptr;
+	}
+	return ObjectToFollow;
+}
+
+// gamemd 0x4AEB30 DisplayClass::SetObjectToFollow(ObjectClass*) (?)
+void DisplayClass::SetObjectToFollow(ObjectClass * object)
+{
+	ObjectToFollow = object;
+	FollowObject = object != nullptr;
 }

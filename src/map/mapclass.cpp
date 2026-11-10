@@ -2,7 +2,6 @@
 
 #include "house/houseclass.h"
 
-MapClass MapClass::Instance;
 CellClass MapClass::InvalidCell;
 int MapClass::LevelHeight = 104;
 
@@ -923,24 +922,6 @@ CoordStruct * MapClass::FindFirstFirestorm(CoordStruct * result, CoordStruct con
 #include "rules/rulesclass.h"
 #include "types/warheadtypeclass.h"
 
-namespace
-{
-	// RulesClass::MaxDamage (+0x16C8) is the upper range's member: the cap
-	// is applied once its header declares it under YRpp's name (MERGE);
-	// until then the damage is returned uncapped.
-	template <typename Rules>
-	int CapAtMaxDamage(Rules const * rules, int damage)
-	{
-		if constexpr (requires { rules->MaxDamage; }) {
-			int const cap = rules->MaxDamage;
-			return damage < cap ? damage : cap;
-		} else {
-			(void)rules;
-			return damage;
-		}
-	}
-}
-
 // gamemd 0x489180 MapClass::GetTotalDamage(int, const WarheadTypeClass*, Armor, int)
 int MapClass::GetTotalDamage(int damage, WarheadTypeClass const * warhead, int armor, int distance)
 {
@@ -970,7 +951,10 @@ int MapClass::GetTotalDamage(int damage, WarheadTypeClass const * warhead, int a
 	}
 	// Quirk: `armor` indexes Verses unchecked in the original.
 	int const result = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(damage), warhead->Verses[armor]));
-	return CapAtMaxDamage(RulesClass::Instance, result);
+	// Capped at [CombatDamage] MaxDamage (signed compare; the rules are
+	// read unchecked).
+	int const cap = RulesClass::Instance->MaxDamage;   // +0x16C8
+	return cap <= result ? cap : result;
 }
 
 // gamemd 0x586780 MapClass::IsAreaFree(RectangleStruct*, int)
@@ -1023,6 +1007,7 @@ bool MapClass::MakeTraversable(ObjectClass const * visitor, CellStruct const & c
 
 // (?) The tags of the cell kind (trigger type flag 4), named by behavior.
 DynamicVectorClass<TagClass *> & MapClass::MapTags = InitialValues::g_8b41a8;
+int MapClass::MapTagIndex = 0;
 
 // gamemd 0x577920 MapClass::PointerGotInvalid(AbstractClass*, bool)
 void MapClass::PointerGotInvalid(AbstractClass * object, bool /*removed*/)

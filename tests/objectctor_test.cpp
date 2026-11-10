@@ -207,7 +207,7 @@ int main()
 	Check("CanBeSold, IsActive, IsControllable false", !o.CanBeSold() && !o.IsActive() && !o.IsControllable());
 	Check("KickOutUnit fails", o.KickOutUnit(nullptr, CellStruct{0, 0}) == 0);
 	Check("clicks do nothing", !o.CellClickedAction(0, nullptr, nullptr, false) && !o.ObjectClickedAction(0, nullptr, false));
-	Check("IsCloseEnough3D false, GetWeaponRange 0", !o.IsCloseEnough3D(0, 0) && o.GetWeaponRange(0) == 0);
+	Check("IsCloseEnough3D false, GetWeaponRange 0", !o.IsCloseEnough3D(nullptr, 0) && o.GetWeaponRange(0) == 0);
 	Check("Ignite false, GetPointsValue 0", !o.Ignite() && o.GetPointsValue() == 0);
 	o.Reveal();
 	o.RegisterDestruction(nullptr);

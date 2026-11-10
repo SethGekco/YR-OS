@@ -1291,3 +1291,103 @@ void CellClass::SetWallOwner()
 	}
 	WallOwnerIndex = owner;
 }
+
+#include "graphics/surface.h"
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x4852D0 CellClass::MarkDiamondDirty() const (?)
+void CellClass::MarkDiamondDirty() const
+{
+	// The cell's centre, then rounded down (toward zero) to a multiple of
+	// 256: the cell's corner at height 0.
+	int const x = MapCoords.X * 256 + 128;
+	int const y = MapCoords.Y * 256 + 128;
+	CoordStruct corner;
+	corner.X = ((x + ((x >> 31) & 0xFF)) >> 8) << 8;
+	corner.Y = ((y + ((y >> 31) & 0xFF)) >> 8) << 8;
+	corner.Z = 0;
+	Point2D point;
+	TacticalClass * const tactical = TacticalClass::Instance;
+	tactical->CoordsToClient(&corner, &point); // whether it is in view is not asked
+	point.X -= 30;
+	point.Y += DSurface::ViewBounds.Y - Level * 15 - 15;
+	tactical->RegisterDirtyArea(RectangleStruct{point.X, point.Y, 60, 30}, false);
+}
+
+// gamemd 0x483C80 CellClass::RecalcPassability() (?)
+void CellClass::RecalcPassability()
+{
+	if (!MapClass::Instance.IsWithinUsableArea(MapCoords, true)) {
+		Passability = 7;
+		return;
+	}
+	bool searchOccupants = true;
+	if (OverlayTypeIndex != -1) {
+		OverlayTypeClass const * const overlay = OverlayTypeClass::ArrayItems[OverlayTypeIndex];
+		if (overlay->Crushable) {
+			Passability = 1;
+			return;
+		}
+		if (overlay->Wall) {
+			Passability = 2;
+			return;
+		}
+		// The third speed type's multiplier on the overlay's ground kind
+		// (the entry's float at +8); an unordered compare counts as equal
+		// (fcomps, C3 tested).
+		float const overlayCost = GroundType::Array[static_cast<int>(overlay->Land)].Cost[2];
+		if (overlayCost == 0.0f || overlayCost != overlayCost) {
+			Passability = 6;
+			return;
+		}
+		if (overlay->IsARock) {
+			Passability = 6;
+			return;
+		}
+		// Rubble: neither the ground nor the occupants are looked at.
+		searchOccupants = !overlay->IsRubble;
+	}
+	if (searchOccupants) {
+		if (Land == LandType::Water) {
+			Passability = 4;
+			return;
+		}
+		if (Land == LandType::Beach) {
+			Passability = 3;
+			return;
+		}
+		// Against the double 0.01 (fcompl, C0 and C3 tested: below, equal
+		// or unordered).
+		double const cost = GroundType::Array[static_cast<int>(Land)].Cost[2];
+		if (!(cost > 0.01)) {
+			Passability = 6;
+			return;
+		}
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) {
+			AbstractType const kind = object->WhatAmI();
+			if (kind == AbstractType::Building) {
+				BuildingClass const * const building = static_cast<BuildingClass *>(object);
+				if (building->Type->FirestormWall) {
+					if (building->Owner->FirestormActive) {
+						Passability = 6;
+						return;
+					}
+				} else if (building->Type->LaserFence && building->LaserFenceFrame != 12
+					&& building->LaserFenceFrame != 8) {
+					// Written, and the search goes on: the 0 below (or a
+					// later occupant) replaces it.
+					Passability = 6;
+				}
+			} else if (kind == AbstractType::Terrain) {
+				TerrainTypeClass const * const type = static_cast<TerrainClass *>(object)->Type;
+				// The theater is asked twice; the second answer cannot
+				// differ.
+				int const bits = ScenarioClass::Instance->Theater != 1 ? type->TemperateOccupationBits
+					: type->SnowOccupationBits;
+				Passability = bits == 7 ? 2 : 5;
+				return;
+			}
+		}
+	}
+	Passability = 0;
+}

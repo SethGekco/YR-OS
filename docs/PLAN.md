@@ -628,6 +628,85 @@ one pinned in `tests/w6l_*`, `tests/w6m_*` or `tests/w6u_*`.
   FootClass slots 0x4DBDA0, 0x4DBFD0, 0x4DB9B0, 0x4DBA50, 0x4DC810; the
   Hover/Mech/Jumpjet locomotor slots.
 
+## Decisions of wave 7a (2026-11-09)
+
+Foundation pass, 62 functions, all pinned in `tests/w7a_*_test.cpp`.
+
+- `AbstractClass::AnnounceExpiredPointer` 0x7258D0 is converted. Quirks
+  kept: the kind decides before the object flag (an anim reaches only the
+  anim list, a house only the house list plus LogicClass); TacticalClass is
+  always told `removed` = true; the list count is re-read each step, so a
+  listener that leaves makes the next one be skipped; a disk laser naming
+  the dying techno as owner and target is queued twice;
+  `RulesClass::PointerGotInvalid` never reads `removed`.
+- Real Tag 0x6E4F60, Team 0x6E8DE0 and Object 0x5F3B80 destructors run in
+  every test and unregister from the notify lists. Tag: announces twice,
+  walks `CellClass::TaggedCells`, queues its triggers in `DestroyedObjects`
+  in chain order; only the first chain trigger's house counts for the
+  allow-win step; the walk index always steps back. Team: a typeless team
+  scores on the AI trigger with no first team type; a transient team deletes
+  its type; an inactive game frees no member; teams never free their script.
+  Object: removes only its first `DestroyedObjects` entry and announces
+  nothing.
+- Memory-unsafe originals answered by their result: `TagClass::DeleteAll`
+  stops at a null first entry (the original loops forever);
+  `TActionClass::DeleteTag` walks to the live count.
+- `ObjectClass` `Limbo`, `Disappear`, `UnInit`, `Deselect` are converted;
+  RadioClass, AnimClass, TerrainClass and BuildingLightClass redeclare
+  `Limbo` pure, FootClass/BuildingClass `Disappear` and FootClass/AnimClass
+  `UnInit` are pure. The fakes count and forward `Disappear`/`UnInit`; the
+  fake `Limbo()` stays a counting stub. OverlayClass is concrete.
+- `TacticalClass` derives from `AbstractClass`; `RegisterDirtyArea` 0x6D2790
+  keeps the `Drawing::Union` +1 quirk. `MapClass::Instance` is a reference
+  to `DisplayClass::Instance`. `DiskLaserClass::Expired` is merged into
+  `DestroyedObjects`, `TeamClass::NotifyInvalidNeuron` into
+  `PointerExpiredNotification::NotifyInvalidNeuron`.
+- `TechnoClass::NotifyInvalidHouse` 0xB0F6C8 stays a separate vector until
+  the TechnoClass destructor 0x6F4500 exists (a techno leaves the list only
+  there): until then a house announcement does not reach technos.
+- `graphics/surface.h` holds `Surface`, `XSurface`, `BSurface` (vtable
+  0x7E2070); `BSurface::FillRect` fills nothing until XSurface's drawing
+  slots exist; `ZBuffer::Instance` 0x887644 and `ABuffer::Instance` stay
+  null until their constructors. DSurface still derives from Surface (its
+  vtable says XSurface).
+- `BuildingTypeClass::GetCost` 0x45ED50 is an override now, so
+  `GetActualCost` answers change for buildings. `AudioController` has its
+  destructor. Isotile `GetImage` answers the base `Image` until
+  0x544CB0/0x547020.
+- Corrections to YRpp readings: +0x661 is `BuildingClass::IsOverpowered`;
+  the ToolTipIndex `IndexClass<ToolTip *>` is at ToolTipManager +0x24C.
+  IHouse methods are plain HouseClass members.
+- For tests: every ObjectClass registers in four notify lists, so any
+  announcement calls `PointerExpired` on every live object; classes that
+  never unregister (TriggerClass, TEventClass, TActionClass, the type
+  classes) must be `static` in tests. A typeless tag queues itself in
+  `DestroyedObjects` on a type or trigger announcement: save and restore
+  `DestroyedObjects.Count`. A class deriving from TechnoClass outside
+  `Concrete<>` provides the pure slots 187 and 234. `RulesClass::MaxDamage`
+  defaults to 0: damage tests set it. A default TeamTypeClass has
+  `Waypoint` 0; tests set -1. With `-Wuse-after-free`, take a
+  `std::uintptr_t` of an address before `delete`.
+- A class's global is bound to the generated one by reference
+  (`InitialValues::<name>`); defining it by value makes
+  `tools/initializers.py` drop the generated global.
+- Still blocked: `CellClass::RecalcAttributes` 0x47D2B0 (0x421EA0, 0x47CA80,
+  0x547370, 0x544C20 via 0x547020/0x549E90, 0x727FD0); 0x486E70 (0x47FB90,
+  0x47FDE0, 0x47FF80, 0x6551C0); `BuildingClass::Mark` 0x43F180 (0x5678E0,
+  0x5FC380); the FootClass constructor 0x4D31E0 (sets the Foot flag; needs
+  0x4E0E80) and destructor 0x4D3590 behind the TechnoClass destructor
+  0x6F4500 (0x4E0410, 0x636310, 0x63F000, 0x6B0AE0, 0x74FF40); the type
+  destructors behind 0x711AE0 (0x45A270, 0x45ADD0, 0x477D20, 0x5251C0,
+  0x5F7400, 0x717DB0); `FootClass::Crash` 0x4DEBB0 behind
+  `TagClass::RaiseEvent` 0x6E53A0; slot 234 behind 0x6F7220; slot 187
+  0x704350/0x4DAFC0; `LightSourceClass` destructor 0x555150 (0x554AF0).
+- Convertible now: SuperClass 0x6CE0B0, 0x6CB830, 0x6CE020;
+  `VeinholeMonsterClass::RecalculateSpread` 0x74E6B0; ABuffer 0x410CE0,
+  0x410DC0; ZBuffer 0x7BC970, 0x7BCA50; the ZRead table blitters
+  0x492A10-0x493C90 and 0x494B60-0x496070; ToolTipManager 0x724580,
+  0x724730, 0x7248C0; `IHouse::Available_Storage` 0x4F69D0; XSurface drawing
+  slots 0x7BA5E0-0x7BBCF0; ObjectTypeClass slot 32 overrides 0x644940,
+  0x645930, 0x74BA10.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

@@ -1,7 +1,11 @@
 #include "tactical/tacticalclass.h"
 
+#include "display/displayclass.h"
+#include "drawing/drawing.h"
 #include "graphics/matrix3dmath.h"
+#include "object/objectclass.h"
 
+TacticalSelectableStruct TacticalClass::TacticalSelectables[500];
 RectangleStruct TacticalClass::view_bound = {0, 0, 0, 0};
 TacticalClass * TacticalClass::Instance = nullptr;
 double TacticalClass::HeightToPixelFactor = 0.0;
@@ -100,4 +104,116 @@ Point2D * TacticalClass::AdjustForZShapeMove(Point2D * result, Point2D const * o
 	result->X = (x + ((x >> 31) & 0xFF)) >> 8;
 	result->Y = (y + ((y >> 31) & 0xFF)) >> 8;
 	return result;
+}
+
+// gamemd 0x6D2360 TacticalClass::PixelToCoords(CoordStruct*, Point2D const&) (?)
+CoordStruct * TacticalClass::PixelToCoords(CoordStruct * result, Point2D const & pixel) const
+{
+	// As ClientToCoords, but the camera position is not added and the
+	// bottom test does not add the view's Y either. The left and top edges
+	// are not checked.
+	if (pixel.X < view_bound.Width && pixel.Y < view_bound.Height) {
+		Vector3D<float> vector;
+		vector.X = static_cast<float>(pixel.X);
+		vector.Y = static_cast<float>(pixel.Y);
+		vector.Z = 0.0f;
+		Vector3D<float> transformed;
+		Matrix3D_MatrixApply(&transformed, &IsoTransformMatrix, &vector);
+		result->X = static_cast<int>(transformed.X);
+		result->Y = static_cast<int>(transformed.Y);
+		result->Z = 0;
+		return result;
+	}
+	*result = OffViewCoords;
+	return result;
+}
+
+// gamemd 0x6D2790 TacticalClass::RegisterDirtyArea(RectangleStruct, bool)
+void TacticalClass::RegisterDirtyArea(RectangleStruct rect, bool alpha)
+{
+	DynamicVectorClass<DirtyAreaStruct> & areas = Drawing::DirtyAreas;
+	int bestIndex = -1;
+	int bestArea = 0x7FFFFFFF;
+	// The count is read again on every pass: areas leave the list on the way.
+	for (int i = 0; i < areas.Count; ++i) {
+		RectangleStruct const entry = areas.Items[i].Rect;
+		RectangleStruct overlap;
+		Drawing::Intersect(&overlap, entry, rect, nullptr, nullptr);
+		// The rectangle enclosing both, computed in place by the original
+		// exactly as Drawing::Union does (its one-pixel quirk included).
+		RectangleStruct enclosing;
+		Drawing::Union(&enclosing, entry, rect);
+		if (overlap.Width <= 0 || overlap.Height <= 0) {
+			continue;
+		}
+		if (overlap.X == rect.X && overlap.Y == rect.Y && overlap.Width == rect.Width && overlap.Height == rect.Height) {
+			// The new rect lies within this area: nothing to add, unless
+			// it wants alpha and the area has none (then the walk goes on).
+			if (!alpha) {
+				return;
+			}
+			if (areas.Items[i].alphabool10) {
+				return;
+			}
+		} else if (overlap.X == entry.X && overlap.Y == entry.Y && overlap.Width == entry.Width
+			&& overlap.Height == entry.Height) {
+			// This area lies within the new rect: it leaves the list,
+			// unless it has alpha and the rect does not.
+			if (alpha || !areas.Items[i].alphabool10) {
+				areas.RemoveItem(i);
+				--i;
+			}
+		} else {
+			// Partial overlap: a candidate to merge with when the union is
+			// smaller than the two areas added up. Quirk: the first of two
+			// equally small unions wins (a strict comparison).
+			int const area = enclosing.Width * enclosing.Height;
+			if (area < rect.Height * rect.Width + entry.Height * entry.Width && area < bestArea) {
+				bestIndex = i;
+				bestArea = area;
+			}
+		}
+	}
+	if (bestIndex != -1) {
+		bool const merged = alpha || areas.Items[bestIndex].alphabool10;
+		// Here the rect is Union's first argument and the listed area its
+		// second (the other way round from the measuring above), so the
+		// extra pixel of Union's quirk can differ from the measured one.
+		RectangleStruct grown;
+		Drawing::Union(&grown, rect, areas.Items[bestIndex].Rect);
+		areas.Items[bestIndex] = DirtyAreaStruct{grown, merged};
+		return;
+	}
+	// An AddItem in place; a vector that cannot grow drops the rect.
+	areas.AddItem(DirtyAreaStruct{rect, alpha});
+}
+
+// gamemd 0x6DA560 TacticalClass::PointerExpired(AbstractClass*, bool)
+void TacticalClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed; // not read
+	for (TacticalSelectableStruct & entry : TacticalSelectables) {
+		if (static_cast<AbstractClass *>(entry.Object) == object) {
+			entry.Object = nullptr;
+		}
+	}
+	DisplayClass & display = DisplayClass::Instance;
+	// Quirk: a null `object` matches an empty copy and resets it again.
+	if (object == static_cast<AbstractClass *>(display.CurrentBuildingCopy)) {
+		display.SetActiveFoundationCopy(nullptr);
+		display.CurrentBuildingCopy = nullptr;
+		display.CurrentBuildingTypeCopy = nullptr;
+		display.CurrentBuildingOwnerArrayIndexCopy = -1;
+	}
+}
+
+// gamemd 0x6DBCE0 TacticalClass::GetClassID(ClassID*) const
+long TacticalClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords 0xCF56B38A, 0x11D2240D, 0x60007C81, 0xB55B0508.
+	*id = ClassID{0xCF56B38A, 0x240D, 0x11D2, {0x81, 0x7C, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
 }

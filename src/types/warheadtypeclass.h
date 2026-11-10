@@ -1,6 +1,9 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
+
+class AnimTypeClass;
 
 // A warhead's rules ([Warheads] in rulesmd.ini): an AbstractTypeClass (0x98
 // bytes) followed by the warhead keys, 0x1D0 bytes in all. Only the fields
@@ -30,6 +33,9 @@ public:
 	double Deform = 0.0;       // +0x98
 	double Verses[11] = {};    // +0xA0  damage multiplier per armor (YRpp Armor order)
 	double ProneDamage = 1.0;  // +0xF8
+	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
+	bool Conventional = false; // +0x14D
+	bool EMEffect = false;     // +0x154
 };

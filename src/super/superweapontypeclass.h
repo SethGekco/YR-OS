@@ -2,6 +2,8 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
+class BuildingTypeClass;
+
 // A superweapon's rules ([SuperWeaponTypes] in rulesmd.ini): an
 // AbstractTypeClass followed by the superweapon keys. Only the fields the
 // converted methods read are declared; names from YRpp's
@@ -36,7 +38,9 @@ public:
 
 	int ArrayIndex = -1;              // +0x98
 	int RechargeTime = 0;             // +0xB0 in frames
+	int Type = 0;                     // +0xB4 YRpp SuperWeaponType: which effect the weapon has
 	int Action = 0;                   // +0xBC YRpp Action: the mouse action its targeting uses
+	BuildingTypeClass * AuxBuilding = nullptr; // +0xC8 the building the weapon needs besides its own
 	bool UseChargeDrain = false;      // +0xE5
 	bool DisableableFromShell = false; // +0xE7 the "superweapons" game option may switch it off
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never

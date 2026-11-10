@@ -1,6 +1,18 @@
 #pragma once
 
 #include "runtime/structures.h"
+#include "runtime/vectorclass.h"
+
+// One area of the view to redraw (YRpp Drawing.h), 0x14 bytes.
+struct DirtyAreaStruct
+{
+	RectangleStruct Rect{};   // +0x00  in view pixels
+	bool alphabool10 = false; // +0x10  the alpha layer needs redrawing there too (YRpp's name)
+};
+
+// Equal in all five fields, as the vector's own FindItemIndex (0x6DC970)
+// compares them.
+bool operator==(DirtyAreaStruct const & left, DirtyAreaStruct const & right);
 
 // Rectangle arithmetic of the drawing code (YRpp Drawing.h). Both write
 // their result through `result` and return nothing; YRpp declares them
@@ -29,5 +41,10 @@ extern int GreenShiftRight; // 0x8A0DE4
 
 // Packs an 8-bit-per-component colour into a pixel with the shifts above.
 unsigned RGB_To_Int(int red, int green, int blue);
+
+// The areas of the view to redraw this frame (YRpp Drawing::DirtyAreas);
+// TacticalClass::RegisterDirtyArea fills it. Its initializer (0x6D1A60)
+// builds the empty vector growing by 10.
+extern DynamicVectorClass<DirtyAreaStruct> DirtyAreas; // 0xB0CE78
 
 } // namespace Drawing

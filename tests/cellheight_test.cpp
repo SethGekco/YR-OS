@@ -116,6 +116,9 @@ int main()
 		cell.ReplaceTag(nullptr);
 		Check("null detaches without a list entry", fresh.InstanceCount == 0 && cell.AttachedTag == nullptr
 			&& CellClass::TaggedCells.Count == before + 1);
+		// The entry is taken back before the tags go: a dying tag has the
+		// map look at every tagged cell, and no map exists here.
+		CellClass::TaggedCells.Count = before;
 	}
 
 	// TryAssignJumpjet (the jumpjet's old cell is looked up on the map when

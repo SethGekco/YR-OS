@@ -1,17 +1,74 @@
 #pragma once
 
+#include "abstract/abstractclass.h"
 #include "graphics/matrix3d.h"
 #include "runtime/structures.h"
 
+class ObjectClass;
+
+// One object drawn in the view and where (YRpp TacticalClass.h), 12 bytes.
+struct TacticalSelectableStruct
+{
+	ObjectClass * Object = nullptr; // +0x00
+	int X = 0;                      // +0x04
+	int Y = 0;                      // +0x08
+};
+
 // The tactical (battlefield) view: where the camera is and how leptons map
 // to pixels. Names from YRpp's TacticalClass.h; only the fields the
-// converted methods touch are declared. Converted from gamemd 0x6D1F10 /
-// 0x6D2070 / 0x6D20E0 / 0x6D2140 / 0x6D2280.
-// MERGE: the AbstractClass base (0x24 bytes) belongs to the
-// 0x401000-0x5fffff conversion; the one instance is at 0x887324.
-class TacticalClass
+// converted methods touch are declared. An AbstractClass (0x24 bytes; the
+// vtable 0x7F4348 has its 24 slots and one more, 0x6DBB60), 0xE18 bytes in
+// all; the one instance is at 0x887324. Converted from gamemd 0x6D1F10 /
+// 0x6D2070 / 0x6D20E0 / 0x6D2140 / 0x6D2280 / 0x6D2360 / 0x6D2790 /
+// 0x6DA560 / 0x6DBCE0 / 0x6DC450 / 0x6DC460.
+//
+// Not converted, AbstractClass's bodies answer: slots 5 and 6 (Load
+// 0x6DBD20, Save 0x6DBE00), slot 23 (Update 0x6D2540) and the class's own
+// slot 24 (0x6DBB60, not declared); the destructor (0x6DC470) is the
+// compiler's.
+class TacticalClass : public AbstractClass
 {
 public:
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 10 (+0x28): `object` has died. Every entry of TacticalSelectables
+	// that shows it is cleared; when it is the building of the display's
+	// placement copy, that copy is dropped (no foundation, no building, no
+	// type, owner index -1). `removed` is not read.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 11 (+0x2C).
+	// gamemd 0x6DC450 TacticalClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::TacticalMap; }
+
+	// Slot 12 (+0x30): the object's size in bytes.
+	// gamemd 0x6DC460 TacticalClass::Size() const
+	int Size() const override { return 0xE18; }
+
+	// (?) ClientToCoords for a position that already includes the camera:
+	// through IsoTransformMatrix (Z 0), truncated; a position right of the
+	// view's width or below its height (neither edge offset added, and
+	// nothing checked on the left and top) yields OffViewCoords. Returns
+	// `result`. Named by behavior.
+	CoordStruct * PixelToCoords(CoordStruct * result, Point2D const & pixel) const;
+
+	// Adds `rect` (in view pixels) to Drawing::DirtyAreas, `alpha` telling
+	// whether the alpha layer needs redrawing there too. A rect lying
+	// within a listed area is dropped (unless it asks for alpha and the
+	// area does not have it); listed areas lying within the rect leave the
+	// list (unless they have alpha and the rect does not); otherwise the
+	// overlapping area whose union with the rect is smallest, and smaller
+	// than the two areas together, grows to that union and takes alpha
+	// from either. With none of these the rect is appended (when the
+	// vector takes it). Reads nothing of `this`.
+	void RegisterDirtyArea(RectangleStruct rect, bool alpha);
+
+	// The objects drawn this frame and where (YRpp Unsorted.h:
+	// TacticalSelectables, 500 entries at 0xB0CEC8).
+	static TacticalSelectableStruct TacticalSelectables[500]; // 0xB0CEC8
+
 	// The on-screen rise of a height in leptons: height * HeightToPixelFactor
 	// + 0.5, plus one more pixel from 728 leptons (a cell height is 104)
 	// up, truncated. A __fastcall static in the original (height in ECX).

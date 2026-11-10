@@ -17,7 +17,9 @@
 // Declared here: the table blitters without depth test, with and without
 // the alpha buffer. The ones that read or write the depth buffer (the
 // ...ZRead, ...ZReadWarp and ...ZReadWrite classes, 0x492A10 to 0x493C90
-// and 0x494B60 to 0x496070) wait for ZBuffer::Instance (0x887644).
+// and 0x494B60 to 0x496070) are not converted yet; ZBuffer::Instance
+// (0x887644) and ZBuffer::AdjustPointer, which they read, are declared in
+// graphics/zbuffer.h.
 
 // The row of the alpha table for the brightness word of a call (`alvl`):
 // nothing below zero, times 261, divided by 2048, 254 at most. Inline at

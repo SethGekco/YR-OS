@@ -11,9 +11,7 @@ class TriggerClass;
 // AbstractClass (0x24 bytes) followed by its type and the chain's head.
 // Names from YRpp's TagClass.h; only the fields the converted methods touch
 // are declared. Converted from gamemd 0x6E5380 / 0x6E57C0 / 0x6E5850 /
-// 0x6E55C0 / 0x6E55D0 / 0x6E5230 / 0x6E4DE0. DeleteAll (0x6E5570) waits for
-// the destructor (it deletes Array[0] until the array is empty), which
-// waits for AbstractClass::AnnounceExpiredPointer (0x7258D0).
+// 0x6E55C0 / 0x6E55D0 / 0x6E5230 / 0x6E4DE0 / 0x6E4F60 / 0x6E5570.
 class TagClass : public AbstractClass
 {
 public:
@@ -52,6 +50,20 @@ public:
 
 	// The loading path and the tests.
 	TagClass() = default;
+
+	// Slot 8 (+0x20). The death is announced (AnnounceExpiredPointer, which
+	// takes the tag off the cells, out of MapTags and LogicTags and tells
+	// the teams); in a running game a tag of a type listed for the logic
+	// (flags bit 0x10) or the map (bit 4) pulls the matching walk index
+	// back, and a tag whose type has an "allow win" action releases its
+	// first trigger's house: one block less (not below 0) and BorrowedTime
+	// restarted with 60 frames. Every trigger of the chain is queued in
+	// DestroyedObjects, the tag leaves NotifyInvalidType,
+	// NotifyInvalidTrigger and Array, and the death is announced again.
+	~TagClass() override;
+
+	// Deletes every tag: Array's first entry until the array is empty.
+	static void DeleteAll();
 
 	// Whether `trigger` is in this tag's chain.
 	bool ContainsTrigger(TriggerClass const * trigger) const;

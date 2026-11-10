@@ -109,8 +109,10 @@ public:
 	static int LevelHeight; // 0xABDE88
 
 	// The one map. In the game this object is the most derived of the
-	// GScreen/Display/Radar/... hierarchy (MERGE when those exist).
-	static MapClass Instance; // 0x87F7E8
+	// GScreen/Display/Radar/... hierarchy; here it is DisplayClass::Instance
+	// (display/displayclass.h, which defines the reference) seen as its
+	// MapClass part.
+	static MapClass & Instance; // 0x87F7E8
 
 	// Returned for positions off the map; its MapCoords are set to the
 	// position asked for.
@@ -292,6 +294,10 @@ public:
 	// bit 4 is listed). The generated vector at 0x8B41A8, under a name
 	// chosen by behavior.
 	static DynamicVectorClass<TagClass *> & MapTags; // 0x8B41A8
+
+	// (?) Where the walk over MapTags (0x4D85D0) stands; the tag destructor
+	// pulls it back as it does LogicClass::LogicTagIndex. Named by behavior.
+	static int MapTagIndex; // 0xA83DBC
 
 	// MapClass vtable slot 25 (YRpp's name; this model has no virtuals in
 	// the map classes): a tag that is going away is taken off every cell

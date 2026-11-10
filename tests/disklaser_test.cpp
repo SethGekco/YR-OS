@@ -1,6 +1,7 @@
 // VERIFIES 0x4A7A30 (DiskLaserClass::DiskLaserClass) and VERIFIES 0x4A7900
 // (PointerGotInvalid). Expected states worked out by hand from the
 // pseudocode.
+#include "trigger/destroyedobjects.h"
 #include "disklaser/disklaserclass.h"
 
 #include <cstdio>
@@ -39,16 +40,16 @@ int main()
 	laser->Target = reinterpret_cast<TechnoClass *>(&target);
 	laser->Progress = 5;
 	laser->PointerGotInvalid(&other);
-	Check("an unrelated object changes nothing", laser->Progress == 5 && DiskLaserClass::Expired.Count == 0);
+	Check("an unrelated object changes nothing", laser->Progress == 5 && DestroyedObjects.Count == 0);
 	laser->PointerGotInvalid(&owner);
-	Check("the firer expiring marks the laser done", laser->Progress == -1 && DiskLaserClass::Expired.Count == 1
-		&& DiskLaserClass::Expired.Items[0] == laser);
+	Check("the firer expiring marks the laser done", laser->Progress == -1 && DestroyedObjects.Count == 1
+		&& DestroyedObjects.Items[0] == laser);
 	laser->Progress = 5;
 	laser->PointerGotInvalid(&target);
-	Check("the target expiring too (listed again)", laser->Progress == -1 && DiskLaserClass::Expired.Count == 2);
+	Check("the target expiring too (listed again)", laser->Progress == -1 && DestroyedObjects.Count == 2);
 	laser->Target = laser->Owner;
 	laser->PointerGotInvalid(&owner);
-	Check("an object that is both is listed twice more", DiskLaserClass::Expired.Count == 4);
+	Check("an object that is both is listed twice more", DestroyedObjects.Count == 4);
 
 	if (failures == 0) {
 		std::printf("ok\n");

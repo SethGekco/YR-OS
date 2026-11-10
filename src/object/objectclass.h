@@ -94,6 +94,12 @@ public:
 	// ObjectClass.
 	ObjectClass();
 
+	// Disarms an attached bomb, leaves DestroyedObjects and the four
+	// pointer-expiry lists, forgets NextObject, is no longer alive, stops
+	// both sounds, lets go of its line trail and leaves the logic list.
+	// Nobody is told (the derived destructors announce the pointer).
+	~ObjectClass() override;
+
 	// Slot 10 (+0x28): `object` has died. Drops it as the attached tag
 	// (giving the tag back an instance), unlinks it from NextObject when
 	// `removed`, and forgets it as the parachute. AbstractClass does not
@@ -238,9 +244,25 @@ public:
 		return nullptr;
 	}
 
-	// Slot 53 (+0xD4): takes the object off the map. Pure here: ObjectClass's
-	// own body (0x5F4D30, 398 bytes) and every override are not converted.
-	virtual bool Limbo() = 0;
+	// Slot 53 (+0xD4): takes the object off the map; false when the game
+	// is not active or the object is in limbo already. Deselects it
+	// (slot 84), makes it disappear for good (slot 55), takes it off the
+	// cells (Mark Up) and out of the display's layers, stops the ambient
+	// sound and ends the custom one, takes an object of an IsLogic type
+	// out of the logic list (see the definition for the multiplayer
+	// exception), asks for a redraw of where its type's alpha image was,
+	// calls slot 71 and sets InLimbo (NeedsRedraw cleared). RadioClass,
+	// TechnoClass and the concrete classes override it.
+	virtual bool Limbo();
+
+	// Slot 55 (+0xDC): the object goes out of sight (`permanently`: for
+	// good). Lets go of its line trail, deselects it (slot 84) unless it
+	// only goes away for a moment and its owner is the player at this
+	// computer or (a techno) its cell is sensed by the player, stops the
+	// view following it and announces the pointer
+	// (AnnounceExpiredPointer with `permanently`). FootClass and
+	// BuildingClass override it.
+	virtual void Disappear(bool permanently);
 
 	// Slots 56 and 57 (+0xE0, +0xE4): bookkeeping when destroyed by / when
 	// having destroyed something: nothing for an ObjectClass.
@@ -257,6 +279,13 @@ public:
 	// ground's. AnimClass, InfantryClass, UnitClass, BuildingClass and
 	// TerrainClass override it.
 	virtual void UnmarkAllOccupationBits(CoordStruct const & coords);
+
+	// Slot 62 (+0xF8): the object is gone for good (YRpp UnInit): disarms
+	// an attached bomb, kills a techno's passengers (no source), announces
+	// the pointer as removed, limbos the object (slot 53), marks it dead
+	// and lists it in DestroyedObjects for deletion. FootClass, AnimClass
+	// and ParticleSystemClass override it.
+	virtual void UnInit();
 
 	// Slot 63 (+0xFC): the object is bumped, damaged or detected. ObjectClass's
 	// entry is a bare `ret`; TechnoClass uncloaks.
@@ -322,6 +351,11 @@ public:
 	virtual bool ObjectClickedAction(int action, ObjectClass * target, bool unknown);
 	virtual void Flash(int duration);
 
+	// Slot 84 (+0x150): a selected object leaves CurrentObjects, is no
+	// longer selected, and the view stops following it. No class overrides
+	// it.
+	virtual void Deselect();
+
 	// Slots 85 to 87 (+0x154 to +0x15C): the iron curtain and the airstrike
 	// timer mean nothing to an ObjectClass. TechnoClass overrides them.
 	// gamemd 0x426460 ObjectClass::IronCurtain(int, HouseClass *, bool)
@@ -335,7 +369,9 @@ public:
 	virtual bool IsIronCurtained() const { return false; }
 
 	// Slots 89 and 90 (+0x164, +0x168): never close enough; no range.
-	virtual bool IsCloseEnough3D(unsigned unknown1, unsigned unknown2) const;
+	// Slot 89 asks whether weapon `weaponIndex` reaches the coordinates
+	// (TechnoClass's override shows the arguments; ObjectClass reads none).
+	virtual bool IsCloseEnough3D(CoordStruct const * coords, int weaponIndex) const;
 	virtual int GetWeaponRange(int weaponIndex) const;
 
 	// Slot 92 (+0x170): nothing for an ObjectClass.
@@ -511,6 +547,10 @@ public:
 	// divides by the count unguarded (a fault on an empty vector); here an
 	// empty vector gives (0, 0, 0).
 	static CoordStruct * AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
+
+	// The objects the player has selected (initializer 0x4E7D40): the
+	// generated ObjectClass_CurrentObjects of game/initialvalues.h.
+	static DynamicVectorClass<ObjectClass *> & CurrentObjects; // 0xA8ECB8
 
 	int unknown_24 = 0;                 // +0x24  YRpp's name
 	int unknown_28 = 0;                 // +0x28  YRpp's name

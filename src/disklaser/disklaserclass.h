@@ -17,10 +17,10 @@ public:
 	// The constructor appends to it.
 	static DynamicVectorClass<DiskLaserClass *> Array;
 
-	// (?) The lasers whose firer or target went away, the
-	// DynamicVectorClass at 0xB0F698 that PointerGotInvalid (and Fire, when
-	// given nothing to fire at) adds them to; named by behavior.
-	static DynamicVectorClass<DiskLaserClass *> Expired;
+	// The lasers whose firer or target went away are appended to
+	// DestroyedObjects (trigger/destroyedobjects.h, the DynamicVectorClass
+	// at 0xB0F698), by PointerGotInvalid and by Fire when given nothing to
+	// fire at.
 
 	// Nothing set, appended to Array.
 	DiskLaserClass();
@@ -41,7 +41,7 @@ public:
 	long GetClassID(ClassID * id) const override;
 
 	// YRpp's name for this class's slot 10 (PointerExpired): a laser whose
-	// firer or target is `object` is marked done and listed in Expired
+	// firer or target is `object` is marked done and listed in DestroyedObjects
 	// (twice when the object is both).
 	void PointerGotInvalid(AbstractClass * object);
 

@@ -98,7 +98,8 @@ public:
 	// Slot 41 (+0xA4): has a primary weapon and no PreventAttackMove.
 	virtual bool CanAttackMove() const;
 
-	// Slot 43 (+0xAC): the Cost key. BuildingTypeClass does not override it.
+	// Slot 43 (+0xAC): the Cost key. BuildingTypeClass overrides it
+	// (0x45ED50).
 	// gamemd 0x711EB0 TechnoTypeClass::GetCost() const
 	virtual int GetCost() const { return Cost; }
 

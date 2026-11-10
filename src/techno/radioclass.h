@@ -18,6 +18,12 @@ public:
 	// block) and no commands heard.
 	RadioClass();
 
+	// Slot 53 (+0xD4). Pure: RadioClass's body (0x65AA80) and those of
+	// TechnoClass (0x6F6AC0), FootClass (0x4DB260), BuildingClass
+	// (0x445880), InfantryClass (0x51DF10) and UnitClass (0x7440B0) are
+	// not converted.
+	bool Limbo() override = 0;
+
 	// Slot 101 (+0x194): records a new command in LastCommands (the three
 	// most recent, newest first); NotifyUnlink from a linked object drops
 	// the link (ObjectClass's body hears it first) and is accepted;

@@ -96,9 +96,11 @@ bool SuperClass::ShouldFlashTab() const
 	return frames != 0 && Unsorted::CurrentFrame < ReadyFrame + frames;
 }
 
+#include "game/initialvalues.h"
 #include "text/stringtable.h"
 
 DynamicVectorClass<SuperClass *> SuperClass::ShowTimers;
+DynamicVectorClass<SuperClass *> & SuperClass::Array = InitialValues::SuperClass_Array;
 
 // gamemd 0x6CB4D0 SuperClass::SetOnHold(bool)
 bool SuperClass::SetOnHold(bool hold)

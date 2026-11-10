@@ -2,6 +2,8 @@
 
 #include "core/basicstructures.h"
 
+#include <cstdint>
+
 class Surface;
 
 // The depth buffer the voxel and shape drawers test against: a 16-bit
@@ -29,6 +31,23 @@ public:
 	// word is skipped when no dword pair was written and the leading word
 	// did not run: quirk kept.)
 	static void Blitter(unsigned short * dest, unsigned count, unsigned value);
+
+	// A pointer into the ring after it was advanced: back by BufferSize
+	// bytes once it reaches BufferTail (an unsigned compare of addresses).
+	// Inline in every blitter that walks the depth buffer (the ...ZRead
+	// classes, 0x492A10 on: cmp [Instance+0x1C] / sub [Instance+0x20]); the
+	// name is YRpp's.
+	unsigned short * AdjustPointer(unsigned short * word) const
+	{
+		if (reinterpret_cast<std::uintptr_t>(word) >= reinterpret_cast<std::uintptr_t>(BufferTail)) {
+			word = reinterpret_cast<unsigned short *>(reinterpret_cast<char *>(word) - BufferSize);
+		}
+		return word;
+	}
+
+	// The one depth buffer the blitters read (0x887644); null until the
+	// constructor (0x7BC970) is converted, tests point it at their own.
+	static ZBuffer * Instance;
 
 	RectangleStruct Bounds;  // +0x00
 	int BufferOffset;        // +0x10

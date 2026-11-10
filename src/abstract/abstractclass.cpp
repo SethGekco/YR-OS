@@ -1,5 +1,17 @@
 #include "abstract/abstractclass.h"
 
+#include "abstracttype/abstracttypeclass.h"
+#include "bomb/bomblistclass.h"
+#include "disklaser/disklaserclass.h"
+#include "display/displayclass.h"
+#include "game/globals.h"
+#include "game/typeselecting.h"
+#include "kamikaze/kamikaze.h"
+#include "layer/logicclass.h"
+#include "object/objectclass.h"
+#include "object/pointerexpirednotification.h"
+#include "rules/rulesclass.h"
+#include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 
 // gamemd 0x410170 AbstractClass::AbstractClass()
@@ -234,4 +246,107 @@ DirStruct * AbstractClass::GetTargetDirection(DirStruct * result, AbstractClass 
 	result->Raw = static_cast<unsigned short>(raw);
 	result->Padding = static_cast<unsigned short>(static_cast<unsigned>(theirs.X) >> 16);
 	return result;
+}
+
+namespace {
+
+// The loop AnnounceExpiredPointer has inline for each of its lists: every
+// entry's slot 10, from the first, the count read again each step.
+void Announce(PointerExpiredNotification & list, AbstractClass * object, bool removed)
+{
+	for (int i = 0; i < list.Array.Count; ++i) {
+		list.Array.Items[i]->PointerExpired(object, removed);
+	}
+}
+
+} // namespace
+
+// gamemd 0x7258D0 AbstractClass::AnnounceExpiredPointer(AbstractClass*, bool)
+void AbstractClass::AnnounceExpiredPointer(AbstractClass * object, bool removed)
+{
+	// The kind is asked first, through the object, before the null test
+	// further down: a null `object` is not expected.
+	AbstractType const kind = object->WhatAmI(); // slot 11
+
+	DisplayClass & display = DisplayClass::Instance;
+	if (static_cast<AbstractClass *>(display.CurrentBuilding) == object) {
+		display.CurrentBuilding = nullptr;
+	}
+	if (static_cast<AbstractClass *>(display.CurrentBuildingType) == object) {
+		display.CurrentBuildingType = nullptr;
+		display.SetActiveFoundation(nullptr);
+	}
+
+	if (kind == AbstractType::ParticleSystem) {
+		if (object == Game::ScenarioParticleSystem) {
+			Game::ScenarioParticleSystem = nullptr;
+		}
+	} else if (kind == AbstractType::House) {
+		Announce(PointerExpiredNotification::NotifyInvalidHouse, object, removed);
+		LogicClass::Instance.PointerGotInvalid(object, removed);
+		return;
+	} else if (kind == AbstractType::Anim) {
+		// Quirk: an anim is an object, but only the anim list hears of it;
+		// the object list and the rest below are skipped.
+		Announce(PointerExpiredNotification::NotifyInvalidAnim, object, removed);
+		return;
+	}
+
+	if (object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) {
+		Announce(PointerExpiredNotification::NotifyInvalidObject, object, removed);
+		BombListClass::Instance.PointerGotInvalid(object);
+		Kamikaze::Instance.Remove(object);
+		// From the last disk laser down.
+		for (int i = DiskLaserClass::Array.Count - 1; i >= 0; --i) {
+			DiskLaserClass::Array.Items[i]->PointerGotInvalid(object);
+		}
+		// For an infantry, unit or aircraft the original calls 0x413490 on
+		// the aircraft tracker (0x887888) here: an empty function
+		// (ledger/library.tsv), nothing to do.
+		Game::RemoveFromCommandSelection(static_cast<ObjectClass *>(object));
+		if (TacticalClass::Instance != nullptr) {
+			// Slot 10; always told `removed`, whatever this call was given.
+			TacticalClass::Instance->PointerExpired(object, true);
+		}
+		LogicClass::Instance.PointerGotInvalid(object, removed);
+		return;
+	}
+
+	// __RTDynamicCast from AbstractClass to AbstractTypeClass.
+	if (dynamic_cast<AbstractTypeClass *>(object) != nullptr) {
+		Announce(PointerExpiredNotification::NotifyInvalidType, object, removed);
+		RulesClass::Instance->PointerGotInvalid(object, removed);
+		return;
+	}
+
+	// The jump table at 0x725C10 (kinds 0x0C..0x3C).
+	switch (kind) {
+	case AbstractType::Factory:
+		Announce(PointerExpiredNotification::NotifyInvalidFactory, object, removed);
+		MapClass::Instance.PointerGotInvalid(object, true); // always `removed`
+		break;
+	case AbstractType::Team:
+		Announce(PointerExpiredNotification::NotifyInvalidTeam, object, removed);
+		break;
+	case AbstractType::Trigger:
+		Announce(PointerExpiredNotification::NotifyInvalidTrigger, object, removed);
+		break;
+	case AbstractType::Tag:
+		Announce(PointerExpiredNotification::NotifyInvalidTag, object, removed);
+		MapClass::Instance.PointerGotInvalid(object, true); // always `removed`
+		LogicClass::Instance.PointerGotInvalid(object, removed);
+		break;
+	case AbstractType::Action:
+	case AbstractType::Event:
+		Announce(PointerExpiredNotification::NotifyInvalidActionOrEvent, object, removed);
+		break;
+	case AbstractType::Waypoint:
+		Announce(PointerExpiredNotification::NotifyInvalidWaypoint, object, removed);
+		break;
+	case AbstractType::Neuron:
+		Announce(PointerExpiredNotification::NotifyInvalidNeuron, object, removed);
+		break;
+	default:
+		break;
+	}
 }

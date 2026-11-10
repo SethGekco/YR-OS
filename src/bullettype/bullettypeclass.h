@@ -32,6 +32,10 @@ public:
 	// becomes one lepton above it.
 	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;
 
+	// Slot 32 (+0x80): nor placed through it (xor al, al; ret 8).
+	// gamemd 0x46C870 BulletTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override { (void)mapCoords; (void)owner; return false; }
+
 	// Slot 35 (+0x8C): projectiles are not made through their type (xor
 	// eax, eax; ret 4).
 	// gamemd 0x46C880 BulletTypeClass::CreateObject(HouseClass *)

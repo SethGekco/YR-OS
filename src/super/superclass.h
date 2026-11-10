@@ -13,8 +13,9 @@ class HouseClass;
 // only the fields the converted methods touch are declared. Converted from
 // gamemd 0x6CB820 / 0x6CC1E0 / 0x6CC260 / 0x6CC280 / 0x6CC290 / 0x6CC360 /
 // 0x6CDE90 / 0x6CE1A0 / 0x6CB4D0 / 0x6CB7B0 / 0x6CC2B0 / 0x6CBEE0. Reset
-// (0x6CE0B0), StopPreclickAnim (0x6CB830) and ComputeCRC (0x6CE020) wait
-// for an AnimClass field (+0x195).
+// (0x6CE0B0), StopPreclickAnim (0x6CB830) and ComputeCRC (0x6CE020) are not
+// converted yet; the field they waited for (AnimClass::RemainingIterations,
+// +0x195) is declared now.
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3FE8 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
 // overrides with unconverted code are not declared and answer
@@ -98,6 +99,11 @@ public:
 	// The superweapons whose timers the sidebar shows: the
 	// DynamicVectorClass<SuperClass*> at 0xA83D50.
 	static DynamicVectorClass<SuperClass *> ShowTimers;
+
+	// Every superweapon instance: the DynamicVectorClass<SuperClass*> at
+	// 0xA83CB8 (the Items word a reader loads is 0xA83CBC), bound to the
+	// generated initial value.
+	static DynamicVectorClass<SuperClass *> & Array;
 
 	int CustomChargeTime;          // +0x24 -1 for the type's
 	SuperWeaponTypeClass * Type;   // +0x28

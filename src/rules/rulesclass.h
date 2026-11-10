@@ -129,12 +129,12 @@ public:
 
 	// [General] TeamDelays and AIHateDelays, one entry per difficulty
 	// (TypeList<int>), stored by Read_General at 0x66FD71 and 0x66FDB1.
-	// MERGE: HouseClass::AssignHandicap (0x4F6EC0) indexes the list at
-	// +0x1158, which is TeamDelays; its conversion reads the field named
-	// AIHateDelays (the name this header gave +0x1158 before the reader's
-	// offsets were checked) and has to be moved to TeamDelays.
+	// HouseClass::AssignHandicap (0x4F6EC0) indexes TeamDelays.
 	DynamicVectorClass<int> TeamDelays;    // +0x1158
 	DynamicVectorClass<int> AIHateDelays;  // +0x1174
+
+	// [General] MaxVeinholeGrowth, read at 0x66D530.
+	int MaxVeinholeGrowth = 0;   // +0xDC
 
 	// [General] GameSpeedBias, read at 0x66D530.
 	double GameSpeedBias = 1.0;  // +0x1418
@@ -150,12 +150,8 @@ public:
 
 	// [General] BaseUnit (the construction vehicles), HarvesterUnit and
 	// PadAircraft, stored by Read_General at 0x66F870, 0x66F973 and
-	// 0x66F9D1; TypeLists in the executable. MERGE:
-	// BuildingTypeClass::GetActualCost (0x45EDD0) and 0x45ED50 read the
-	// list at +0xB58, which is PadAircraft; the conversion of 0x45EDD0
-	// reads the field named BaseUnit (this header called +0xB58 BaseUnit
-	// before the reader's offsets were checked) and has to be moved to
-	// PadAircraft.
+	// 0x66F9D1; TypeLists in the executable. BuildingTypeClass's
+	// GetActualCost (0x45EDD0) and GetCost (0x45ED50) read PadAircraft.
 	DynamicVectorClass<UnitTypeClass *> BaseUnit;         // +0xB20
 	DynamicVectorClass<UnitTypeClass *> HarvesterUnit;    // +0xB3C
 	DynamicVectorClass<AircraftTypeClass *> PadAircraft;  // +0xB58
@@ -192,6 +188,8 @@ public:
 	// [General], read at 0x66D530: the repair of a building (health per
 	// step, and the fraction of the cost a full repair takes), what a
 	// sale refunds, and the minutes a 1000-credit item takes to build.
+	int MaxDamage = 0;           // +0x16C8  [CombatDamage] MaxDamage, read at 0x66BBB0: the most one hit does
+	                             //          (the unconverted constructor 0x665650 stores 1000; zero here, so a test sets it)
 	int RepairStep = 0;          // +0x16CC
 	double RepairPercent = 0.0;  // +0x16D0
 	double RepairRate = 0.0;     // +0x16E0  minutes between two self-heal steps

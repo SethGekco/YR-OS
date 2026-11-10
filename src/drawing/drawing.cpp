@@ -1,5 +1,13 @@
 #include "drawing/drawing.h"
 
+DynamicVectorClass<DirtyAreaStruct> Drawing::DirtyAreas;
+
+bool operator==(DirtyAreaStruct const & left, DirtyAreaStruct const & right)
+{
+	return left.alphabool10 == right.alphabool10 && left.Rect.X == right.Rect.X && left.Rect.Y == right.Rect.Y
+		&& left.Rect.Width == right.Rect.Width && left.Rect.Height == right.Rect.Height;
+}
+
 // gamemd 0x421B60 Drawing::Intersect(RectangleStruct *, RectangleStruct const &, RectangleStruct const &, int *, int *)
 void Drawing::Intersect(RectangleStruct * result, RectangleStruct const & rect1, RectangleStruct const & rect2,
 	int * deltaLeft, int * deltaTop)

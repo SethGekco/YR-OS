@@ -19,6 +19,12 @@ extern LayerClass LayerArray[5];
 class DisplayClass : public MapClass
 {
 public:
+	// The one map object (YRpp: MapClass::Instance, a MouseClass; this tree
+	// declares the hierarchy as far as DisplayClass). MapClass::Instance is
+	// a reference to it, so the cells and the placement state are one
+	// object as in the executable.
+	static DisplayClass Instance; // 0x87F7E8
+
 	// Marks (or unmarks) the cells of the foundation being placed, centred
 	// on `center`, as holding a building; cells off the map are skipped and
 	// the zero cell means no placement.
@@ -50,9 +56,44 @@ public:
 	// cells at 0x8A041C; YRpp: "limited to 120 cells").
 	static CellStruct FoundationBuffer[120];
 
+	// (?) SetActiveFoundation for the second placement state (YRpp: "All
+	// the Copies are used in the time between clicking and actual
+	// execution"): the cells of the old copy are unmarked, the list is
+	// copied into FoundationCopyBuffer, the top-left offset is recomputed
+	// and the cells of the new one marked around the copy's centre cell.
+	// Named by behavior.
+	void SetActiveFoundationCopy(CellStruct const * foundation);
+
+	// (?) MarkFoundation for the copy: sets or clears AltCellFlag::Unknown_4
+	// on the cells of CurrentFoundationCopy_Data around `center`. Named by
+	// behavior.
+	void MarkFoundationCopy(CellStruct const * center, bool mark);
+
+	// (?) The object the view follows: ObjectToFollow while FollowObject is
+	// set, else null. Named by behavior.
+	ObjectClass * GetObjectToFollow() const;
+
+	// (?) Makes the view follow `object`; null stops following. Named by
+	// behavior.
+	void SetObjectToFollow(ObjectClass * object);
+
+	// The copy SetActiveFoundationCopy keeps (the 50 cells at 0x8A0298;
+	// YRpp: "limited to 50 [!] cells").
+	static CellStruct FoundationCopyBuffer[50];
+
 	CellStruct CurrentFoundation_CenterCell{};          // +0x1174
 	CellStruct CurrentFoundation_TopLeftOffset{};       // +0x1178
 	CellStruct * CurrentFoundation_Data = nullptr;      // +0x117C  offsets ended by (0x7FFF, 0x7FFF)
+	CellStruct CurrentFoundationCopy_CenterCell{};      // +0x1182
+	CellStruct CurrentFoundationCopy_TopLeftOffset{};   // +0x1186
+	CellStruct * CurrentFoundationCopy_Data = nullptr;  // +0x118C  offsets ended by (0x7FFF, 0x7FFF)
+	ObjectClass * CurrentBuildingCopy = nullptr;        // +0x1190
+	ObjectTypeClass * CurrentBuildingTypeCopy = nullptr; // +0x1194
+	int CurrentBuildingOwnerArrayIndexCopy = 0;         // +0x1198
+	bool FollowObject = false;                          // +0x119C
+	ObjectClass * ObjectToFollow = nullptr;             // +0x11A0
+	ObjectClass * CurrentBuilding = nullptr;            // +0x11A4  the building being placed
+	ObjectTypeClass * CurrentBuildingType = nullptr;    // +0x11A8  and its type
 
 	// The width and height in cells of a building foundation: a list of
 	// cell offsets ended by (0x7FFF, 0x7FFF). An empty list gives 1 x 1, a

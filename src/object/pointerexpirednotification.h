@@ -34,8 +34,9 @@ struct PointerExpiredNotification
 	static PointerExpiredNotification NotifyInvalidActionOrEvent; // 0xB0F658
 	static PointerExpiredNotification NotifyInvalidTrigger;       // 0xB0F708
 
-	// Objects that hold HouseClass and NeuronClass pointers (YRpp's names;
-	// nothing converted registers in them yet).
+	// Objects that hold HouseClass and NeuronClass pointers (YRpp's names).
+	// TeamClass registers in the neuron list; nothing converted registers
+	// in the house list yet.
 	static PointerExpiredNotification NotifyInvalidHouse;   // 0xB0F6C8
 	static PointerExpiredNotification NotifyInvalidNeuron;  // 0xB0F6F0
 

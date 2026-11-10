@@ -181,6 +181,9 @@ int main()
 		Check("TeamClass: a timer on its last frame has nothing left", Sum(team) == bare());
 		team.GuardAreaTimer.StartTime = 976;  // 24 gone: 1 left
 		Check("TeamClass: one frame left counts", Sum(team) != bare());
+		// A transient team deletes its type when it goes; this one's is
+		// a static.
+		team.IsTransient = false;
 	}
 
 	// 0x726790.

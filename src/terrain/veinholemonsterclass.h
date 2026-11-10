@@ -14,8 +14,9 @@
 // cells that hold a full vein, ordered by closeness to the monster.
 // Not converted: the destructor (0x74C9F0), so DestroyAll (0x74EA30),
 // DeleteAll (0x74D760) and UpdateAllVeinholes (0x74CDF0), which delete
-// monsters, wait; RecalculateSpread (0x74E6B0) needs PriorityQueueClass's
-// LMost / RMost (+0x0C, +0x10).
+// monsters, wait; RecalculateSpread (0x74E6B0) is not converted yet (the
+// PriorityQueueClass LMost / RMost fields and RulesClass::MaxVeinholeGrowth
+// it reads are declared now).
 class VeinholeMonsterClass : public ObjectClass
 {
 public:

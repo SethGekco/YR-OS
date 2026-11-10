@@ -211,7 +211,7 @@ int HouseClass::AssignHandicap(int difficulty)
 	// The timer's middle word is written from an uninitialized stack slot
 	// in the original; it is left alone here.
 	TeamDelayTimer.StartTime = Unsorted::CurrentFrame;
-	TeamDelayTimer.TimeLeft = rules.AIHateDelays.Items[difficulty] + ArrayIndex * 175;
+	TeamDelayTimer.TimeLeft = rules.TeamDelays.Items[difficulty] + ArrayIndex * 175;
 	return previous;
 }
 
@@ -1144,6 +1144,17 @@ void HouseClass::RecordStartingForces()
 		techno->GetMapCoords(&cell);
 		AddStartingUnit(techno->GetTechnoType(), cell);
 	}
+}
+
+// gamemd 0x4F6990 HouseClass::Available_Money() const
+// The stored ore's value (an integer already) times the country's
+// IncomeMult, a float, plus Balance, truncated toward zero. Type is read
+// unchecked, as in the original.
+long HouseClass::Available_Money() const
+{
+	double const value = FPU::Chop_Multiply(static_cast<double>(OwnedTiberium.GetTotalValue()),
+		static_cast<double>(Type->IncomeMult));
+	return FPU::Ftol(FPU::Chop_Add(value, static_cast<double>(Balance)));
 }
 
 // gamemd 0x5013A0 HouseClass::Fire_Sale()

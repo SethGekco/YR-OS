@@ -116,6 +116,8 @@ public:
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
+	bool Overpowerable = false;          // +0x1575
+	bool CanC4 = false;                  // +0x1577
 	bool Unsellable = false;             // +0x1579
 	bool ClickRepairable = false;        // +0x157A the player may toggle repair on it
 	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
@@ -164,18 +166,23 @@ public:
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
 	// Slot 33 (+0x84): TechnoTypeClass's cost; when this is the first dock
-	// of the first [General] BaseUnit and SeparateAircraft is off, plus
+	// of the first [General] PadAircraft and SeparateAircraft is off, plus
 	// half the sum (truncated) of the costs of the second and the first
-	// base unit; plus the FreeUnit's cost, the total then held at zero or
-	// more. The original reads the base units unchecked; here a missing
-	// base unit or dock skips that addition.
+	// pad aircraft; plus the FreeUnit's cost, the total then held at zero
+	// or more. The original reads the pad aircraft unchecked; here a
+	// missing aircraft or dock skips that addition.
 	int GetActualCost(HouseClass * house) const override;
+
+	// Slot 43 (+0xAC): the Cost key less what GetActualCost adds: half the
+	// two pad aircraft's Cost for their first dock (SeparateAircraft off),
+	// and the FreeUnit's Cost, the result then held at zero or more.
+	int GetCost() const override;
 
 	// The size of the building in leptons: the foundation's width and
 	// height in cells times 256, and Height levels times LevelHeight. Slot
 	// 31 (+0x7C) of ObjectTypeClass's vtable (Dimension2 in YRpp); a plain
 	// method here for the same reason.
-	CoordStruct * Dimension2(CoordStruct * result) const;
+	CoordStruct * Dimension2(CoordStruct * result) const override;
 
 	// A one-cell building that unpacks into a vehicle (a deployed tank).
 	bool IsVehicle() const;

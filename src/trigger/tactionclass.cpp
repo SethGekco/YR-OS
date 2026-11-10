@@ -105,6 +105,7 @@ int TActionClass::GetFlags(int actionKind)
 #include "house/houseclass.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
+#include "trigger/tagclass.h"
 #include "trigger/triggerclass.h"
 
 DynamicVectorClass<TActionClass *> TActionClass::Array;
@@ -145,6 +146,27 @@ bool TActionClass::DeleteTrigger(HouseClass *, ObjectClass *, TriggerClass *, Ce
 		for (int i = TriggerClass::Array.Count - 1; i >= 0; --i) {
 			if (TriggerClass::Array.Items[i]->Type == TriggerType) {
 				TriggerClass::Array.Items[i]->Destroy();
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E2A50 TActionClass::DeleteTag(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DeleteTag(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (TagType != nullptr) {
+		// The original reads the count once and walks up to it although
+		// every deletion shortens the array: past the live count it reads
+		// stale slots, which hold a live tag already examined or one just
+		// deleted (a read of freed memory, then a second delete when the
+		// freed tag still shows the type). Here the walk ends at the live
+		// count, which examines every tag exactly once.
+		for (int i = 0; i < TagClass::Array.Count; ++i) {
+			TagClass * const tag = TagClass::Array.Items[i];
+			if (tag->Type == TagType) {
+				delete tag; // slot 8; takes itself out of Array
+				--i;
 			}
 		}
 	}

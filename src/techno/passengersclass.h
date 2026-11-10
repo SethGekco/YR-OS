@@ -12,6 +12,10 @@ public:
 	// chain up to its first non-foot link.
 	void AddPassenger(FootClass * passenger);
 
+	// The first passenger, null when empty.
+	// gamemd 0x473450 PassengersClass::GetFirstPassenger() const
+	FootClass * GetFirstPassenger() const { return FirstPassenger; }
+
 	// Unlinks and returns the first passenger, or null when empty.
 	FootClass * RemoveFirstPassenger();
 

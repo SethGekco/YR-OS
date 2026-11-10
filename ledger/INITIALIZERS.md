@@ -84,7 +84,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 75 |
+| declared in src/ already | 76 |
 | inlined constructor of an unnamed class | 27 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 17 |
 | the constructor is not named (FUN_) | 14 |
@@ -123,7 +123,6 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | fields differ from the default constructor's: +A=0 +A=0 +A=1 +A=0 +A=0 +A=10 +A=0 +A=0 | 1 |
 | element class ColorScheme not defined under src/ | 1 |
 | element UndoInfoStruct is held by value and needs its complete type (game headers are not included here) | 1 |
-| element DirtyAreaStruct is held by value and needs its complete type (game headers are not included here) | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
 | element class VocClass not defined under src/ | 1 |
 | element class VoxClass not defined under src/ | 1 |
@@ -132,8 +131,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-82 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 42 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+85 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 43 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
+- 0x886fa0 (constant DSurface::ViewBounds): src/graphics/surface.h
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x887850 (constant): src/aircraft/aircrafttrackerclass.h
 - 0x89a1b4 (computed): src/anim/animclass.cpp

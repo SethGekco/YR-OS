@@ -231,7 +231,7 @@ inline constexpr int g_886f94 = 0; // gamemd 0x40da80
 inline constexpr int g_886f98 = 0; // gamemd 0x40da80
 // 0x886f9c
 inline constexpr int g_886f9c = 0; // gamemd 0x40da80
-// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct
+// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/graphics/surface.h
 inline constexpr int DSurface_ViewBounds = 0; // gamemd 0x40da20
 // 0x886fa4
 inline constexpr int g_886fa4 = 0; // gamemd 0x40da20

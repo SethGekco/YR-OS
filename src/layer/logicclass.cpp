@@ -7,6 +7,7 @@
 LogicClass LogicClass::Instance;
 
 DynamicVectorClass<TagClass *> & LogicClass::LogicTags = InitialValues::g_8b40c8;
+int LogicClass::LogicTagIndex = 0;
 
 // gamemd 0x55BAE0 LogicClass::RemoveObject(ObjectClass*)
 void LogicClass::RemoveObject(ObjectClass * object)

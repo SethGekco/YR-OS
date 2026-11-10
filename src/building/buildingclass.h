@@ -83,11 +83,15 @@ public:
 	// is a voxel, 16 less for a gate.
 	int GetYSort() const override;
 
+	// Slot 55 (+0xDC). Pure: BuildingClass's body (0x44EBF0) is not
+	// converted.
+	void Disappear(bool permanently) override = 0;
+
 	// Slot 60 (+0xF0): marks the cell under `coords` as holding a building
 	// (bit 0x80 of its OccupationFlags). Slot 60 of ObjectClass's vtable is
 	// not declared in src/object/objectclass.h yet, so a plain method here
 	// (MERGE).
-	void MarkAllOccupationBits(CoordStruct const & coords);
+	void MarkAllOccupationBits(CoordStruct const & coords) override;
 
 	// Slot 61 (+0xF4): clears that bit.
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
@@ -140,10 +144,10 @@ public:
 	// yet; plain methods here (MERGE).
 	//
 	// Slot 41 (+0xA4): the position plus the type's TargetCoordOffset.
-	CoordStruct * GetTargetCoords(CoordStruct * result) const;
+	CoordStruct * GetTargetCoords(CoordStruct * result) const override;
 	// Slot 45 (+0xB4): the position plus the type's ExitCoord, or the
 	// position itself when the type has none.
-	CoordStruct * GetExitCoords(CoordStruct * result, int unused) const;
+	CoordStruct * GetExitCoords(CoordStruct * result, int unused) const override;
 	// Slot 256 (+0x400): garrisoned by someone and allowed to fire.
 	bool CanOccupyFire() const override;
 	// Slot 257 (+0x404): half the smaller side of the foundation.
@@ -151,17 +155,17 @@ public:
 	// Slots 181 to 183 (+0x2D4 .. +0x2DC): what the AI's threat sums count
 	// the building as against aircraft, armor and infantry: the type's
 	// three values.
-	int GetAntiAirValue() const;
-	int GetAntiArmorValue() const;
-	int GetAntiInfantryValue() const;
+	int GetAntiAirValue() const override;
+	int GetAntiArmorValue() const override;
+	int GetAntiInfantryValue() const override;
 	// Slot 187 (+0x2EC): what is added to the building's depth when it is
 	// drawn: less the screen height of its altitude (TacticalClass::
 	// AdjustForZ of slot 116, GetZ), plus the turret animation's ZAdjust
 	// for a type whose turret is a voxel.
-	int GetZAdjustment() const;
+	int GetZAdjustment() const override;
 	// Slot 255 (+0x3FC): the type has a turret, or one of the placed
 	// upgrades does.
-	bool HasTurret() const;
+	bool HasTurret() const override;
 	// Slot 281 (+0x464): the brightness the building is drawn with while
 	// it flashes: on every other pair of frames (bit 1 of the flash count)
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
@@ -250,6 +254,7 @@ public:
 	unsigned LaserFenceFrame = 0;          // +0x618
 	unsigned FirestormWallFrame = 0;       // +0x61C
 	bool HasPower = false;                 // +0x660
+	bool IsOverpowered = false;            // +0x661
 	bool HasExtraPowerBonus = false;       // +0x668
 	bool HasExtraPowerDrain = false;       // +0x669
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry

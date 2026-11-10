@@ -1,14 +1,17 @@
-// VERIFIES 0x5F7610 (ObjectTypeClass::GetActualCost), VERIFIES 0x5F7640
-// (GetFoundationData), VERIFIES 0x41CFA0 (GetImage), VERIFIES 0x711EB0
-// (TechnoTypeClass::GetCost), VERIFIES 0x711F00 (GetActualCost), VERIFIES
-// 0x45EDD0 (BuildingTypeClass::GetActualCost), VERIFIES 0x41CB70
-// (AircraftTypeClass::GetFoundationData), VERIFIES 0x523C20
-// (InfantryTypeClass::GetFoundationData), VERIFIES 0x71DE40
-// (TerrainTypeClass::GetFoundationData), VERIFIES 0x71E330
-// (TerrainTypeClass::WhatAmI) and VERIFIES 0x4C9FF0
-// (FactoryClass::AbandonProduction). Expected values worked out by hand
-// from the pseudocode and the disassembly; the cost products run through
-// floats in the x87's chop mode.
+// VERIFIES 0x5F7610 (ObjectTypeClass::GetActualCost)
+// VERIFIES 0x5F7640 (GetFoundationData)
+// VERIFIES 0x41CFA0 (GetImage)
+// VERIFIES 0x711EB0 (TechnoTypeClass::GetCost)
+// VERIFIES 0x711F00 (GetActualCost)
+// VERIFIES 0x45EDD0 (BuildingTypeClass::GetActualCost)
+// VERIFIES 0x45ED50 (BuildingTypeClass::GetCost)
+// VERIFIES 0x41CB70 (AircraftTypeClass::GetFoundationData)
+// VERIFIES 0x523C20 (InfantryTypeClass::GetFoundationData)
+// VERIFIES 0x71DE40 (TerrainTypeClass::GetFoundationData)
+// VERIFIES 0x71E330 (TerrainTypeClass::WhatAmI)
+// VERIFIES 0x4C9FF0 (FactoryClass::AbandonProduction)
+// Expected values worked out by hand from the pseudocode and the
+// disassembly; the cost products run through floats in the x87's chop mode.
 #include "fakes.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -84,37 +87,77 @@ int main()
 		Check("the float 0.9 truncates 675 to 674", unit.GetActualCost(&house) == 674);
 	}
 
-	// BuildingTypeClass::GetActualCost.
+	// BuildingTypeClass::GetActualCost and GetCost (expected values by hand).
+	// GetCost (slot 43) takes the pad aircraft and the free unit off the
+	// Cost key; GetActualCost starts from TechnoTypeClass's, which asks
+	// slot 43, and adds their actual costs back: without a house the two
+	// cancel, with one the house's multipliers show each part.
 	{
-		BuildingTypeClass conyard;
-		conyard.Cost = 3000;
-		UnitTypeClass mcv;
-		mcv.Cost = 3000;
-		mcv.Dock.AddItem(&conyard);
-		UnitTypeClass amcv;
-		amcv.Cost = 1000;
-		Check("no base units: the cost", conyard.GetActualCost(nullptr) == 3000);
-		rules.BaseUnit.AddItem(&mcv);
-		rules.BaseUnit.AddItem(&amcv);
-		Check("the base unit's dock: plus half the two units", conyard.GetActualCost(nullptr) == 5000);
-		amcv.Cost = 1001;
-		Check("the half truncated", conyard.GetActualCost(nullptr) == 5000);
+		BuildingTypeClass airfield;
+		airfield.Cost = 3000;
+		AircraftTypeClass harrier;
+		harrier.Cost = 3000;
+		harrier.Dock.AddItem(&airfield);
+		AircraftTypeClass mig;
+		mig.Cost = 1000;
+		UnitTypeClass drone;
+		drone.Cost = 1001;
+		HouseTypeClass country;
+		HouseClass house;
+		house.Type = &country;
+		Check("no pad aircraft: the cost", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 3000);
+		rules.PadAircraft.AddItem(&harrier);
+		rules.PadAircraft.AddItem(&mig);
+		// 3000 - (3000 + 1000) / 2.
+		Check("GetCost takes half the two aircraft off", airfield.GetCost() == 1000);
+		// 1000 + (1000 + 3000) / 2.
+		Check("the pad aircraft's dock: half the two aircraft back", airfield.GetActualCost(nullptr) == 3000);
+		// Aircraft at half price for this country: 1000 + (500 + 1500) / 2.
+		country.CostAircraftMult = 0.5f;
+		Check("the aircraft at the house's price", airfield.GetActualCost(&house) == 2000);
+		// Buildings at half price too: 500 + 1000.
+		country.CostBuildingsMult = 0.5f;
+		Check("the building at the house's price", airfield.GetActualCost(&house) == 1500);
+		country.CostAircraftMult = 1.0f;
+		country.CostBuildingsMult = 1.0f;
+		// 4001 / 2 = 2000 both ways.
+		mig.Cost = 1001;
+		Check("the half truncated", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 1000);
 		rules.SeparateAircraft = true;
-		Check("not with SeparateAircraft", conyard.GetActualCost(nullptr) == 3000);
+		Check("not with SeparateAircraft", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 3000);
 		rules.SeparateAircraft = false;
 		BuildingTypeClass factory;
 		factory.Cost = 2000;
-		factory.FreeUnit = &amcv;
-		Check("plus the free unit", factory.GetActualCost(nullptr) == 3001);
+		factory.FreeUnit = &drone;
+		Check("GetCost less the free unit", factory.GetCost() == 999);
+		// 999 + 1001.
+		Check("plus the free unit", factory.GetActualCost(nullptr) == 2000);
+		// Units at half price: 999 + 500 (1001 * 0.5 = 500.5, truncated).
+		country.CostUnitsMult = 0.5f;
+		Check("the free unit at the house's price", factory.GetActualCost(&house) == 1499);
+		country.CostUnitsMult = 1.0f;
+		factory.Cost = 1001;
+		Check("GetCost held at zero", factory.GetCost() == 0);
+		factory.Cost = 500;
+		Check("GetCost never negative with a free unit", factory.GetCost() == 0);
+		// GetCost answers 0 (held), plus the unit's 1001.
 		factory.Cost = -5000;
-		Check("held at zero", factory.GetActualCost(nullptr) == 0);
+		Check("the held GetCost plus the free unit", factory.GetActualCost(nullptr) == 1001);
+		// A free unit of negative cost: GetCost is -200 + 100 held at 0,
+		// GetActualCost 0 - 100 held at 0.
+		drone.Cost = -100;
+		factory.Cost = -200;
+		Check("held at zero", factory.GetCost() == 0 && factory.GetActualCost(nullptr) == 0);
+		drone.Cost = 1001;
+		factory.Cost = -5000;
 		factory.FreeUnit = nullptr;
-		Check("without a free unit a negative cost stays", factory.GetActualCost(nullptr) == -5000);
-		rules.BaseUnit.Clear();
-		rules.BaseUnit.AddItem(&mcv);
-		Check("a missing second base unit counts as free", conyard.GetActualCost(nullptr) == 4500);
-		rules.BaseUnit.Clear();
-		mcv.Dock.Clear();
+		Check("without a free unit a negative cost stays", factory.GetActualCost(nullptr) == -5000 && factory.GetCost() == -5000);
+		rules.PadAircraft.Clear();
+		rules.PadAircraft.AddItem(&harrier);
+		// 3000 - 3000 / 2, and back.
+		Check("a missing second pad aircraft counts as free", airfield.GetActualCost(nullptr) == 3000 && airfield.GetCost() == 1500);
+		rules.PadAircraft.Clear();
+		harrier.Dock.Clear();
 	}
 
 	// The foundation slots of the other type classes.

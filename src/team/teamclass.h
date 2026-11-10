@@ -16,8 +16,7 @@ class TechnoTypeClass;
 // AbstractClass (0x24 bytes) followed by its type, script, focus, the
 // member list (threaded through FootClass::NextTeamMember) and the
 // bookkeeping flags, 0xA0 bytes in all; names and offsets from YRpp. The
-// destructor (0x6E8DE0) waits for AbstractClass::AnnounceExpiredPointer
-// (0x7258D0). The vtable (0x7F4730) has AbstractClass's 24 slots.
+// vtable (0x7F4730) has AbstractClass's 24 slots.
 class TeamClass : public AbstractClass
 {
 public:
@@ -52,11 +51,6 @@ public:
 	static TeamClass **& ArrayItems;               // 0x8B40EC
 	static int & ArrayCount;                       // 0x8B40F8
 
-	// (?) The list at 0xB0F6F0 (YRpp: PointerExpiredNotification::
-	// NotifyInvalidNeuron). MERGE into object/pointerexpirednotification.h,
-	// which is shared and does not declare it.
-	static DynamicVectorClass<AbstractClass *> NotifyInvalidNeuron;  // 0xB0F6F0
-
 	// A team of `type` for `owner` (the third word is kept in unknown_44):
 	// no members, created on the current frame, both timers started on it
 	// with nothing left, under strength, NeedsToDisappear and StepCompleted
@@ -69,6 +63,15 @@ public:
 
 	// The loading path and the tests.
 	TeamClass() = default;
+
+	// Slot 8 (+0x20). Every AI trigger type whose first team type is this
+	// team's records a success (AchievedGreatSuccess) or a failure; a base
+	// defense team counts off its owner. In a running game, with a type,
+	// every member is liberated, the type counts one instance less and the
+	// tag is destroyed when nothing else is attached to it. The death is
+	// announced, the team leaves the neuron, object, type and tag expiry
+	// lists and Array, and a transient team deletes its type.
+	~TeamClass() override;
 
 	// Takes `member` out of the team: its unknown_bool_6B8 is set; nothing
 	// more for a foot of another team (true all the same). The team's tag

@@ -115,11 +115,17 @@ public:
 	bool Mark(MarkType mark) override;
 
 	// Slot 101 (+0x194). Pure: TechnoClass's body (0x6F4AB0, 938 bytes)
-	// needs HouseClass::TakeMoney (0x4F9790), ParasiteClass::ExitUnit
-	// (0x62A4A0) and ObjectClass::UnInit (slot 62), none converted. The
+	// needs HouseClass::TakeMoney (0x4F9790) and ParasiteClass::ExitUnit
+	// (0x62A4A0), not converted. The
 	// concrete classes' own bodies (Aircraft 0x4190B0, Building 0x43C2D0,
 	// Foot 0x4D8FB0, Unit 0x737430) are not converted either.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+
+	// Empties the transport for good: every passenger leaves its team, is
+	// taken out of the chain, has its own passengers killed (with itself
+	// as their source: what the executable passes), registers its
+	// destruction by `source` (slot 56) and goes away (UnInit, slot 62).
+	void KillPassengers(TechnoClass * source);
 
 	// Slot 85 (+0x154), ObjectClass's slot (objectclass.h does not declare
 	// it yet, so it is a new virtual here): puts the object under the iron
@@ -133,6 +139,10 @@ public:
 	// Slot 88 (+0x160). 0x41BF40 is vtable-only: frames left on the iron
 	// curtain timer.
 	bool IsIronCurtained() const override;
+
+	// Slot 89 (+0x164): whether weapon `weaponIndex` reaches the cell at
+	// the coordinates: slot 234 asked about that cell.
+	bool IsCloseEnough3D(CoordStruct const * coords, int weaponIndex) const override;
 
 	// Slot 117 (+0x1D4). 0x70C5B0 is vtable-only: mov al, [ecx+0x270].
 	bool IsBeingWarpedOut() const override { return BeingWarpedOut; }
@@ -171,6 +181,12 @@ public:
 	// Underwater_Never) whether it is cloaked; -1 for a non-techno.
 	virtual int SelectNavalTargeting(AbstractClass * target) const;
 
+	// Slot 187 (+0x2EC): how far the object's image is moved along the
+	// depth axis when drawn. Pure: TechnoClass's body (0x704350, 1645
+	// bytes) and the FootClass family's (0x4DAFC0) are not converted;
+	// BuildingClass's (0x43E900) is.
+	virtual int GetZAdjustment() const = 0;
+
 	// Slot 189 (+0x2F4). 0x459DB0 is vtable-only: copies the CellStruct at
 	// 0x89C818, storage nothing initializes, so (0, 0). FootClass keeps a
 	// real one.
@@ -194,6 +210,11 @@ public:
 	// SpawnManagerClass resets 0x6B7100 / 0x6B7BB0, none converted.
 	// FootClass overrides it.
 	virtual void Stun() = 0;
+
+	// Slot 234 (+0x3A8): whether weapon `weaponIndex` reaches `target`.
+	// Pure: the body (0x6F77B0, every class of the chain uses it) needs
+	// 0x6F7220, which is not converted.
+	virtual bool IsCloseEnough(AbstractClass * target, int weaponIndex) const = 0;
 
 	// Slot 242 (+0x3C8). Pure: TechnoClass's body (0x6FCDB0) is not
 	// converted.
@@ -615,8 +636,12 @@ public:
 
 	// (?) The list at 0xB0F6C8 (YRpp: PointerExpiredNotification::
 	// NotifyInvalidHouse) every techno joins: the objects told when a
-	// house goes away. Declared here because the shared header
-	// object/pointerexpirednotification.h does not carry it yet (MERGE).
+	// house goes away. Still a list of its own (MERGE): the list in
+	// object/pointerexpirednotification.h is the one
+	// AbstractClass::AnnounceExpiredPointer 0x7258D0 walks for a house,
+	// and a techno only leaves it in its destructor 0x6F4500, which is
+	// not converted. Joining that list before then would leave every
+	// dead techno in it.
 	static DynamicVectorClass<AbstractClass *> NotifyInvalidHouse;
 
 	// Items and Count of the vector at 0x8B3DC0. That vector is YRpp's

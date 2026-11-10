@@ -55,6 +55,11 @@ public:
 	// The group, or the task force's when it is -1 and there is a task force.
 	int GetGroup() const;
 
+	// Deletes every live team of this type (each takes itself out of
+	// TeamClass::Array, so the walk stays on the index). A transient team
+	// deletes this type with it; the walk goes on comparing the address.
+	void DestroyAllInstances();
+
 	// The waypoint's cell from the scenario, or UndefinedTeamWaypointCell for
 	// waypoint -1.
 	void GetWaypoint(CellStruct * dest) const;

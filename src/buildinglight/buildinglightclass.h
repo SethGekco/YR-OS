@@ -31,6 +31,10 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 53 (+0xD4). Pure: BuildingLightClass's body (0x437030) is not
+	// converted.
+	bool Limbo() override = 0;
+
 	// Slot 10 (+0x28): ObjectClass's body, then the followed object and
 	// the owning building are forgotten when either is the expired pointer
 	// (whatever "removed" says).

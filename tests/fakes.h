@@ -43,6 +43,23 @@ public:
 		++Limbos;
 		return false;
 	}
+	// Slots 55 and 62: ObjectClass's converted bodies, except where a
+	// class of the chain has its own unconverted one (pure there).
+	virtual void Disappear(bool permanently)
+	{
+		++Disappears;
+		LastDisappearPermanent = permanently;
+		if constexpr (!std::is_base_of_v<FootClass, Base> && !std::is_base_of_v<BuildingClass, Base>) {
+			this->ObjectClass::Disappear(permanently);
+		}
+	}
+	virtual void UnInit()
+	{
+		++UnInits;
+		if constexpr (!std::is_base_of_v<FootClass, Base> && !std::is_base_of_v<AnimClass, Base>) {
+			this->ObjectClass::UnInit();
+		}
+	}
 	virtual void UnmarkAllOccupationBits(CoordStruct const & coords)
 	{
 		++Unmarks;
@@ -57,6 +74,23 @@ public:
 		return result;
 	}
 	virtual bool vt_entry_2B0() const { return false; }
+	// Slot 187: BuildingClass's converted body; ZAdjustment elsewhere.
+	virtual int GetZAdjustment() const
+	{
+		if constexpr (std::is_base_of_v<BuildingClass, Base>) {
+			return this->BuildingClass::GetZAdjustment();
+		} else {
+			return ZAdjustment;
+		}
+	}
+	// Slot 234: records what was asked and answers CloseEnough.
+	virtual bool IsCloseEnough(AbstractClass * target, int weaponIndex) const
+	{
+		++CloseEnoughAsked;
+		LastCloseEnoughTarget = target;
+		LastCloseEnoughWeapon = weaponIndex;
+		return CloseEnough;
+	}
 	virtual int SelectWeapon(AbstractClass *) const { return 0; }
 	virtual CellStruct * ScanForTiberium(CellStruct * result, int, int) const
 	{
@@ -171,8 +205,16 @@ public:
 	}
 
 	int Height = 0;
+	int ZAdjustment = 0;
+	bool CloseEnough = false;
+	mutable int CloseEnoughAsked = 0;
+	mutable AbstractClass * LastCloseEnoughTarget = nullptr;
+	mutable int LastCloseEnoughWeapon = 0;
 	bool Ready = true;
 	int Limbos = 0;
+	int Disappears = 0;
+	bool LastDisappearPermanent = false;
+	int UnInits = 0;
 	int Unmarks = 0;
 	CoordStruct LastUnmarked{};
 	int TargetsSet = 0;

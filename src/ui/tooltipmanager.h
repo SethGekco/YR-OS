@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/indexclass.h"
 #include "runtime/vectorclass.h"
 
 // One tool tip the manager knows about: a gadget id, where it applies and
@@ -33,7 +34,9 @@ struct ToolTipManagerData
 // 0x724AB0, 0x724B80, 0x724BB0, 0x724BD0). MERGE: the constructor 0x724000,
 // the destructor 0x724C10, SetState 0x7241A0 (KillTimer) and ProcessMessage
 // 0x724200 are window code; Add 0x724580, Remove 0x724730 and Find 0x7248C0
-// need the ToolTipIndex (IndexClass at +0x248).
+// are not converted yet (the ToolTipIndex they use is declared now: the
+// IndexClass at +0x24C, right after ToolTips, whose CapacityIncrement is
+// the word at +0x248).
 class ToolTipManager
 {
 public:
@@ -97,4 +100,5 @@ public:
 	int LastToolTipDelay;      // +0x22C
 	int ToolTipLifeTime;       // +0x230
 	DynamicVectorClass<ToolTip *> ToolTips;  // +0x234 (Count at +0x244)
+	IndexClass<ToolTip *> ToolTipIndex;      // +0x24C the registered tips by gadget id (table +0x24C, count +0x250, size +0x254, sorted +0x258, archive +0x25C)
 };

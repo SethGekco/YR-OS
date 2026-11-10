@@ -1,5 +1,6 @@
 #include "team/teamclass.h"
 
+#include "aitrigger/aitriggertypeclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "game/globals.h"
@@ -16,7 +17,6 @@
 DynamicVectorClass<TeamClass *> TeamClass::Array;
 TeamClass **& TeamClass::ArrayItems = TeamClass::Array.Items;
 int & TeamClass::ArrayCount = TeamClass::Array.Count;
-DynamicVectorClass<AbstractClass *> TeamClass::NotifyInvalidNeuron;
 
 // gamemd 0x6E8A90 TeamClass::TeamClass(TeamTypeClass*, HouseClass*, int)
 TeamClass::TeamClass(TeamTypeClass * type, HouseClass * owner, int unknown)
@@ -64,7 +64,7 @@ TeamClass::TeamClass(TeamTypeClass * type, HouseClass * owner, int unknown)
 	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);
 	PointerExpiredNotification::NotifyInvalidTag.Array.AddItem(this);
 	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this);
-	NotifyInvalidNeuron.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidNeuron.Array.AddItem(this);
 	for (int & count : CountObjects) {
 		count = 0;
 	}
@@ -90,6 +90,65 @@ TeamClass::TeamClass(TeamTypeClass * type, HouseClass * owner, int unknown)
 	}
 	// operator new(0x30); a failed allocation leaves no script.
 	CurrentScript = new ScriptClass(Type->ScriptType);
+}
+
+namespace {
+
+// DynamicVectorClass::Remove in place: the first equal entry leaves.
+template<class T>
+void RemoveFrom(DynamicVectorClass<T *> & list, TeamClass * team)
+{
+	int const index = list.FindItemIndex(team);
+	if (index != -1) {
+		list.RemoveItem(index);
+	}
+}
+
+} // namespace
+
+// The destructor and its deleting form (vtable slot 8).
+// gamemd 0x6E8DE0 TeamClass::~TeamClass()
+// gamemd 0x6F0450 TeamClass::~TeamClass()
+TeamClass::~TeamClass()
+{
+	// The count is read again on every pass. A team without a type scores
+	// on every AI trigger type without a first team type (quirk kept).
+	for (int i = 0; i < AITriggerTypeClass::Array.Count; ++i) {
+		AITriggerTypeClass * const trigger = AITriggerTypeClass::Array.Items[i];
+		if (trigger->Team1 == Type) {
+			if (AchievedGreatSuccess) {
+				trigger->RegisterSuccess();
+			} else {
+				trigger->RegisterFailure();
+			}
+		}
+	}
+	if (Owner != nullptr && Type != nullptr && Type->IsBaseDefense) {
+		--Owner->BaseDefenseTeamCount;
+	}
+	if (Game::IsActive && Type != nullptr) {
+		// LiberateMember unlinks the first member; one that belongs to
+		// another team would be asked forever, in the original as well.
+		while (FirstUnit != nullptr) {
+			LiberateMember(FirstUnit, -1, false);
+		}
+		--Type->cntInstances;
+		if (Tag != nullptr) {
+			if (Tag->InstanceCount == 0) {
+				Tag->Destroy();
+			}
+			Tag = nullptr;
+		}
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidNeuron.Array, this);
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidObject.Array, this);
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidType.Array, this);
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidTag.Array, this);
+	RemoveFrom(Array, this);
+	if (IsTransient && Type != nullptr) {
+		delete Type; // slot 8 of the type
+	}
 }
 
 // gamemd 0x6EA870 TeamClass::LiberateMember(FootClass*, int, byte)

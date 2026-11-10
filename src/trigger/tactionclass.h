@@ -61,6 +61,8 @@ public:
 	bool RadarBlackout(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 	// DeleteTrigger: destroys every live trigger of TriggerType.
 	bool DeleteTrigger(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// DeleteTag: deletes every live tag of TagType.
+	bool DeleteTag(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 	// WakeupAllIdle: every live, placed techno sleeping (mission Sleep)
 	// that is not `house`'s is sent to Guard.
 	bool WakeupAllIdle(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);

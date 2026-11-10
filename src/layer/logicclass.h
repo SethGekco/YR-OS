@@ -19,6 +19,11 @@ public:
 	// generated vector at 0x8B40C8, under a name chosen by behavior.
 	static DynamicVectorClass<TagClass *> & LogicTags; // 0x8B40C8
 
+	// (?) Where LogicClass::Update (0x55AFB0) stands in LogicTags while it
+	// walks them; the tag destructor pulls it back so that the walk does
+	// not skip a tag. Named by behavior.
+	static int LogicTagIndex; // 0xA83CDC
+
 	// Slot 7 (+0x1C): true at once for an object already in the list (its
 	// IsInLogic flag); else LayerClass::AddObject, setting the flag when
 	// that succeeds.

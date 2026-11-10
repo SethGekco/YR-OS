@@ -29,8 +29,9 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// A static: zeroed before its constructor runs (it has virtual slots,
+	// so it is not wiped afterwards).
 	static TacticalClass tactical;
-	std::memset(&tactical, 0, sizeof(tactical));
 
 	// AdjustForZ with 1/8 pixel per lepton.
 	TacticalClass::HeightToPixelFactor = 0.125;

@@ -234,3 +234,103 @@ void TagClass::ComputeCRC(CRCEngine & crc) const
 	}
 	crc(Destroyed);
 }
+
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "layer/logicclass.h"
+#include "map/mapclass.h"
+
+namespace {
+
+// The tag destructor's adjustment of a walk index over `tags`: when the
+// tag's first position (-1 when it is not listed) is not past the index,
+// the index steps back; an index that went below 0 over an empty list is
+// put back to 0.
+void PullWalkBack(int & walkIndex, DynamicVectorClass<TagClass *> const & tags, TagClass const * tag)
+{
+	int position = -1;
+	for (int i = 0; i < tags.Count; ++i) {
+		if (tags.Items[i] == tag) {
+			position = i;
+			break;
+		}
+	}
+	if (position <= walkIndex) {
+		--walkIndex;
+		if (walkIndex < 0 && tags.Count == 0) {
+			walkIndex = 0;
+		}
+	}
+}
+
+// DynamicVectorClass::Remove in place: the first equal entry leaves.
+template<class T, class U>
+void RemoveFrom(DynamicVectorClass<T *> & list, U * item)
+{
+	int const index = list.FindItemIndex(item);
+	if (index != -1) {
+		list.RemoveItem(index);
+	}
+}
+
+} // namespace
+
+// The destructor and its deleting form (vtable slot 8).
+// gamemd 0x6E4F60 TagClass::~TagClass()
+// gamemd 0x6E58B0 TagClass::~TagClass()
+TagClass::~TagClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	if (Game::IsActive) {
+		// Quirk: the announcement above already took the tag out of
+		// LogicTags and MapTags, so its position is -1 here and the walk
+		// index steps back whenever the type's flag is set, wherever the
+		// tag stood.
+		if (Game::ScenarioStarted && Type != nullptr && (Type->GetFlags() & 0x10) != 0) {
+			PullWalkBack(LogicClass::LogicTagIndex, LogicClass::LogicTags, this);
+		}
+		if (Game::ScenarioStarted && Type != nullptr && (Type->GetFlags() & 4) != 0) {
+			PullWalkBack(MapClass::MapTagIndex, MapClass::MapTags, this);
+		}
+		// The original asks the tag's type without testing it (a tag
+		// without a type but with a housed trigger reads through null) and
+		// writes through the house it looks up without testing that
+		// either; here both do nothing.
+		if (Game::ScenarioStarted && FirstTrigger != nullptr && FirstTrigger->Type != nullptr
+			&& FirstTrigger->Type->House != nullptr && Type != nullptr && Type->HasAllowWinAction()) {
+			HouseClass * const house = HouseClass::FindByCountryIndex(FirstTrigger->Type->House->ArrayIndex);
+			if (house != nullptr) {
+				if (house->AllowWinBlocks != 0) {
+					--house->AllowWinBlocks;
+				}
+				// The timer's clock word gets an uninitialized stack word;
+				// it is left alone (it carries no data).
+				house->BorrowedTime.StartTime = Unsorted::CurrentFrame;
+				house->BorrowedTime.TimeLeft = 60;
+			}
+		}
+	}
+	// The chain's triggers are queued for deletion (AddItem in place).
+	for (TriggerClass * trigger = FirstTrigger; trigger != nullptr; trigger = trigger->NextTrigger) {
+		DestroyedObjects.AddItem(trigger);
+	}
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidType.Array, this);
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidTrigger.Array, this);
+	RemoveFrom(Array, this);
+	AbstractClass::AnnounceExpiredPointer(this, true);
+}
+
+// gamemd 0x6E5570 TagClass::DeleteAll()
+void TagClass::DeleteAll()
+{
+	while (Array.Count > 0) {
+		TagClass * const first = Array.Items[0];
+		if (first == nullptr) {
+			// The original never gets past a null first entry (it tests
+			// the same entry forever); here the walk ends.
+			return;
+		}
+		delete first;
+	}
+}

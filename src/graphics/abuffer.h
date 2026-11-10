@@ -11,7 +11,8 @@ class Surface;
 // view moves the ring's start and not the words. The twin of ZBuffer (the
 // depth buffer, 0x7BC970 on). Names from YRpp's Drawing.h; the constructor
 // (0x410CE0, which makes a BSurface) and BlitTo (0x410DC0, which asks the
-// target surface's pitch) wait for those surface members.
+// target surface's pitch) are not converted yet: BSurface and
+// Surface::GetPitch, which they waited for, are in graphics/surface.h.
 class ABuffer
 {
 public:

@@ -1,4 +1,5 @@
 #include "bomb/bombclass.h"
+#include "object/objectclass.h"
 
 #include "game/globals.h"
 #include "house/houseclass.h"
@@ -71,4 +72,19 @@ void BombClass::ComputeCRC(CRCEngine & crc) const
 		crc(Target->Fetch_ID());
 	}
 	crc(Harmless);
+}
+
+// gamemd 0x4389B0 BombClass::Disarm()
+void BombClass::Disarm()
+{
+	if (Target != nullptr) {
+		Target->AttachedBomb = nullptr;
+		Target->BombVisible = false;
+	}
+	Harmless = true;
+	Owner = nullptr;
+	Target = nullptr;
+	OwnerHouse = nullptr;
+	Audio.End();
+	ShouldPlayTickingSound = 0;
 }

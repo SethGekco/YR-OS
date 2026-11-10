@@ -25,6 +25,11 @@ public:
 	// gamemd 0x428E60 AnimTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slot 32 (+0x80): animations are not placed through their type (xor
+	// al, al; ret 8).
+	// gamemd 0x428E80 AnimTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override { (void)mapCoords; (void)owner; return false; }
+
 	int ArrayIndex = -1;             // +0x294
 	int End = 0;                     // +0x2C0  the last frame (End=)
 	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn

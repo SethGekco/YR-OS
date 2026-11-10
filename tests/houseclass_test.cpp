@@ -301,8 +301,8 @@ int main()
 	normal.BuildDelay = 0.2;
 	rules.GameSpeedBias = 2.0;
 	int delays[3] = {100, 200, 300};
-	rules.AIHateDelays.Items = delays;
-	rules.AIHateDelays.Count = 3;
+	rules.TeamDelays.Items = delays;
+	rules.TeamDelays.Count = 3;
 	Unsorted::CurrentFrame = 77;
 	SessionClass::Instance.GameMode = 0;
 	a.AIDifficulty = 0;
@@ -328,8 +328,8 @@ int main()
 		&& a.AirspeedMultiplier == 1.5 && a.ArmorMultiplier == 2.0 && a.ROFMultiplier == 1.5
 		&& a.CostMultiplier == 0.625 && a.BuildTimeMultiplier == 1.25 && a.RepairDelay == 0.1 && a.BuildDelay == 0.2);
 	SessionClass::Instance.GameMode = 0;
-	rules.AIHateDelays.Items = nullptr;
-	rules.AIHateDelays.Count = 0;
+	rules.TeamDelays.Items = nullptr;
+	rules.TeamDelays.Count = 0;
 	Unsorted::CurrentFrame = 0;
 
 	// HouseTypeClass::FindIndexOfName: Name or ID, case ignored.

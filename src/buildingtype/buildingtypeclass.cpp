@@ -98,6 +98,7 @@ CoordStruct * BuildingTypeClass::Dimension2(CoordStruct * result) const
 	return result;
 }
 
+#include "aircrafttype/aircrafttypeclass.h"
 #include "rules/rulesclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -106,16 +107,38 @@ int BuildingTypeClass::GetActualCost(HouseClass * house) const
 {
 	int cost = TechnoTypeClass::GetActualCost(house);
 	RulesClass const & rules = *RulesClass::Instance;
-	// BaseUnit.Items[0] and [1] and the first unit's Dock.Items[0] are read
-	// without a count check in the original.
-	UnitTypeClass const * const first = rules.BaseUnit.Count > 0 ? rules.BaseUnit.Items[0] : nullptr;
+	// PadAircraft.Items[0] and [1] and the first aircraft's Dock.Items[0]
+	// are read without a count check in the original.
+	AircraftTypeClass const * const first = rules.PadAircraft.Count > 0 ? rules.PadAircraft.Items[0] : nullptr;
 	if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
-		int const second = rules.BaseUnit.Count > 1 ? rules.BaseUnit.Items[1]->GetActualCost(house) : 0;
+		int const second = rules.PadAircraft.Count > 1 ? rules.PadAircraft.Items[1]->GetActualCost(house) : 0;
 		int const firstCost = first->GetActualCost(house);
 		cost += (second + firstCost) / 2; // cdq / sub / sar: toward zero
 	}
 	if (FreeUnit != nullptr) {
 		cost += FreeUnit->GetActualCost(house);
+		if (cost <= 0) {
+			cost = 0;
+		}
+	}
+	return cost;
+}
+
+// gamemd 0x45ED50 BuildingTypeClass::GetCost() const
+int BuildingTypeClass::GetCost() const
+{
+	int cost = TechnoTypeClass::GetCost();
+	RulesClass const & rules = *RulesClass::Instance;
+	// The same unchecked reads as GetActualCost; here the aircraft that
+	// come with the pad are taken off the price, and so is the free unit.
+	AircraftTypeClass const * const first = rules.PadAircraft.Count > 0 ? rules.PadAircraft.Items[0] : nullptr;
+	if (first != nullptr && first->Dock.Count > 0 && first->Dock.Items[0] == this && !rules.SeparateAircraft) {
+		int const second = rules.PadAircraft.Count > 1 ? rules.PadAircraft.Items[1]->GetCost() : 0;
+		int const firstCost = first->GetCost();
+		cost -= (firstCost + second) / 2; // cdq / sub / sar: toward zero
+	}
+	if (FreeUnit != nullptr) {
+		cost -= FreeUnit->GetCost();
 		if (cost <= 0) {
 			cost = 0;
 		}

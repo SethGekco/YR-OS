@@ -16,6 +16,8 @@ bool SWAllowed = false;
 namespace Game {
 
 bool IsActive = false;
+bool ScenarioStarted = false;
+AbstractClass * ScenarioParticleSystem = nullptr;
 unsigned long long (*AudioGetTimeCallback)() = nullptr;
 int RequiredCD = -1;
 

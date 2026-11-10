@@ -1707,3 +1707,31 @@ bool TechnoClass::vt_entry_310() const
 	}
 	return true;
 }
+
+#include "team/teamclass.h"
+
+// gamemd 0x707CB0 TechnoClass::KillPassengers(TechnoClass*)
+void TechnoClass::KillPassengers(TechnoClass * source)
+{
+	while (Passengers.FirstPassenger != nullptr) {
+		FootClass * const first = Passengers.GetFirstPassenger();
+		if (first->Team != nullptr) {
+			first->Team->LiberateMember(first, -1, false);
+		}
+		FootClass * const passenger = Passengers.RemoveFirstPassenger();
+		if (passenger != nullptr) {
+			passenger->KillPassengers(passenger);
+			passenger->RegisterDestruction(source);
+			passenger->UnInit();
+		}
+	}
+}
+
+// gamemd 0x6F7970 TechnoClass::IsCloseEnough3D(CoordStruct const *, int) const
+// The cell is looked up from the X and Y of the coordinates; a cell the
+// map does not hold is whatever MapClass::GetTargetCell answers for it.
+bool TechnoClass::IsCloseEnough3D(CoordStruct const * coords, int weaponIndex) const
+{
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords->X, coords->Y});
+	return IsCloseEnough(cell, weaponIndex);
+}

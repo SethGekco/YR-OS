@@ -4,6 +4,8 @@
 // executable's; names are YRpp's (Fundamentals.h, Unsorted.h) unless marked
 // (?), which are named by behavior.
 
+class AbstractClass;
+
 namespace Unsorted {
 
 // The logic frame counter.
@@ -44,6 +46,16 @@ namespace Game {
 
 // Set while a game is in progress (as opposed to the menus).
 extern bool IsActive; // 0xA8E9A0
+
+// Set once the scenario has started playing (YRpp Unsorted.h:
+// ScenarioStarted).
+extern bool ScenarioStarted; // 0xA8ED5C
+
+// (?) The particle system the scenario start (0x684C30) creates at the
+// map's corner and the scenario clear (0x6851F0) deletes; a
+// ParticleSystemClass, not declared yet. AbstractClass::
+// AnnounceExpiredPointer forgets it when it expires. Named by behavior.
+extern AbstractClass * ScenarioParticleSystem; // 0xA8ED78
 
 // (?) The audio driver's clock, installed by the sound system; null when
 // no sound is running. Named by behavior (Game::AudioGetTime calls it).

@@ -8,10 +8,11 @@
 // bytes) followed by its strength, tint and position, 0x4C bytes. Converted
 // from gamemd 0x554760 / 0x555080 / 0x555070 / 0x555130 / 0x555140.
 //
-// Not converted: the destructor (0x555150: it leaves Array and switches an
-// active light off, through 0x554AF0 and AbstractClass::
-// AnnounceExpiredPointer 0x7258D0), Activate, Deactivate and ChangeLevels
-// (0x554A60, 0x554A80, 0x554AA0, all through 0x554AF0), Load and Save.
+// Not converted: the destructor (0x555150: it leaves Array, announces
+// itself through the converted AbstractClass::AnnounceExpiredPointer and
+// switches an active light off through 0x554AF0, not converted), Activate,
+// Deactivate and ChangeLevels (0x554A60, 0x554A80, 0x554AA0, all through
+// 0x554AF0), Load and Save.
 // Until then an object that goes away stays listed in Array.
 class LightSourceClass : public AbstractClass
 {

@@ -34,6 +34,10 @@ public:
 	// rectangle at +0xD0.
 	void ComputeCRC(CRCEngine & crc) const override;
 
+	// Slot 53 (+0xD4). Pure: TerrainClass's body (0x71C930) is not
+	// converted.
+	bool Limbo() override = 0;
+
 	// Slot 61 (+0xF4): clears the type's occupation bits (Temperate or
 	// Snow, by the scenario's theater: 1 -> 0x4, 2 -> 0x8, 4 -> 0x10) from
 	// the ground flags of the cell under `coords` (MapClass::GetCellAt).

@@ -63,6 +63,7 @@ enum class CellFlag : unsigned int
 enum class AltCellFlag : unsigned int
 {
 	ContainsBuilding = 0x2,
+	Unknown_4 = 0x4, // YRpp's name: the cells of DisplayClass's foundation copy
 	Mapped = 0x8,
 	NoFog = 0x10,
 };
@@ -323,6 +324,24 @@ public:
 
 	// The level as an integer, capped at RulesClass::Instance->RadLevelMax.
 	int GetRadLevel() const;
+
+	// (?) Registers the cell's diamond on the screen as a dirty area: the
+	// 60 x 30 pixel rectangle around the cell's centre at ground height 0,
+	// raised 15 pixels per level (and 15 more), offset by the view's top on
+	// the screen. Named by behavior.
+	void MarkDiamondDirty() const;
+
+	// (?) Works out Passability from the cell's overlay, ground and
+	// occupants: 7 outside the map's usable area; with an overlay 1
+	// (crushable), 2 (wall), 6 (its ground kind has no speed for the third
+	// speed type, or a rock) and rubble ends the search with 0; then water
+	// 4, beach 3, ground hardly passable to the third speed type (at most
+	// 0.01) 6; then the occupants: a firestorm wall of a house whose
+	// firestorm is on 6, the first terrain object 2 when it takes all
+	// three sub-cell bits of the theater (the snow bits in snow) and 5
+	// otherwise; else 0. A laser fence post writes 6 and the search goes
+	// on, so the 6 never survives (quirk kept). Named by behavior.
+	void RecalcPassability();
 
 	// Stores the X and Y of a lepton position as the cell's map position
 	// without conversion (?). Named by YRpp.

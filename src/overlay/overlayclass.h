@@ -6,9 +6,9 @@ class OverlayTypeClass;
 
 // An overlay placed on a cell (YRpp OverlayClass.h): an ObjectClass
 // followed by its type. The vtable (0x7EF3D4) has ObjectClass's 122
-// slots; only the kind and the type are declared, and the class stays
-// abstract (ObjectClass's Limbo pure) until its methods (0x5FD000-0x5FE000)
-// are converted.
+// slots; only the kind and the type are declared: its other methods
+// (0x5FD000-0x5FE000) are not converted, so every slot it overrides in the
+// executable still runs ObjectClass's body here.
 class OverlayClass : public ObjectClass
 {
 public:

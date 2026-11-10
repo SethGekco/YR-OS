@@ -101,7 +101,8 @@ int main()
 			&& PointerExpiredNotification::NotifyInvalidTag.Array.Count == tags + 1
 			&& PointerExpiredNotification::NotifyInvalidObject.Array.Count == objects + 1
 			&& Last(PointerExpiredNotification::NotifyInvalidObject.Array, &bare)
-			&& TeamClass::NotifyInvalidNeuron.Count == 1 && TeamClass::NotifyInvalidNeuron.Items[0] == &bare);
+			&& PointerExpiredNotification::NotifyInvalidNeuron.Array.Count == 1
+			&& PointerExpiredNotification::NotifyInvalidNeuron.Array.Items[0] == &bare);
 	}
 
 	// A typed team: no waypoint, no tag, not a base defense.

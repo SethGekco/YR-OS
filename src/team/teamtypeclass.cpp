@@ -127,3 +127,17 @@ long TeamTypeClass::GetClassID(ClassID * id) const
 	*id = ClassID{0xD1DBA64E, 0x0778, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+// gamemd 0x6F0A70 TeamTypeClass::DestroyAllInstances()
+void TeamTypeClass::DestroyAllInstances()
+{
+	// The count is read again on every pass; entries are read through
+	// without a null check, as in the original.
+	for (int i = 0; i < TeamClass::Array.Count; ++i) {
+		TeamClass * const team = TeamClass::Array.Items[i];
+		if (team->Type == this) {
+			delete team; // slot 8
+			--i;
+		}
+	}
+}

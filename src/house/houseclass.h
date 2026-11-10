@@ -115,6 +115,7 @@ public:
 	int TechLevel = 1;                   // +0x1D4  1 from the constructor; a type above it cannot be built
 	int StartingCredits = 0;             // +0x1DC
 	int StartingEdge = 0;                // +0x1E0  YRpp Edge: 0 north, 1 east, 2 south, 3 west
+	int SideIndex = 0;                   // +0x1E8  YRpp SideIndex: the side the house plays as
 	bool IsHumanPlayer = false;          // +0x1EC  controlled by a human (any computer)
 	bool IsInPlayerControl = false;      // +0x1ED  controlled by the player at this computer
 	bool Production = false;             // +0x1EE  YRpp: AI production has begun
@@ -294,8 +295,9 @@ public:
 	// Sets AIDifficulty and the multipliers from the matching
 	// [Easy]/[Normal]/[Difficult] biases (times GameSpeedBias for the
 	// speeds and build time; times the country's own multipliers outside
-	// the campaign) and restarts TeamDelayTimer with AIHateDelays plus 175
-	// frames per ArrayIndex. Returns the previous difficulty.
+	// the campaign) and restarts TeamDelayTimer with the difficulty's
+	// [General] TeamDelays entry plus 175 frames per ArrayIndex. Returns
+	// the previous difficulty.
 	int AssignHandicap(int difficulty);
 
 	// The primary factory for a kind of object (AbstractType of the object
@@ -485,6 +487,11 @@ public:
 	// (?) Appends a StartingUnits entry (type and cell) for every techno
 	// the house owns, last techno first. Named by behavior.
 	void RecordStartingForces();
+
+	// IHouse::Available_Money (slot 6 of the interface at +0x24, whose
+	// vtable is at 0x7EA834): the credits the house can spend: the value
+	// of the ore it stores times its country's IncomeMult, plus Balance.
+	long Available_Money() const;
 
 	// IHouse::Fire_Sale (slot 13 of the interface at +0x24): sells every
 	// building that is on the map and alive and answers 0 (S_OK); a house

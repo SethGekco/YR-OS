@@ -23,6 +23,11 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slots 53 and 62 (+0xD4, +0xF8). Pure: AnimClass's bodies (0x425530,
+	// 0x4255B0) are not converted.
+	bool Limbo() override = 0;
+	void UnInit() override = 0;
+
 	// Slot 61 (+0xF4): the same as InfantryClass's: clears the animation's
 	// sub-cell bit (CellClass::OccupationBitOfPosition) from the ground's
 	// or the bridge's flags and, with none of bits 2..4 left, forgets the
@@ -75,4 +80,5 @@ public:
 	bool Paused = false;              // +0x11A  does not advance or deal damage
 	bool Unpaused = false;            // +0x11B  set when unpaused
 	int PausedAnimFrame = 0;          // +0x11C  the frame it was paused at
+	unsigned char RemainingIterations = 0; // +0x195  loops left before the animation removes itself
 };

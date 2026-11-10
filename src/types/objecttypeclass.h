@@ -48,9 +48,9 @@ public:
 	// returned: `source` unchanged here. OverlayTypeClass's override
 	// (0x5FEA30) is the same copy; the overrides of BuildingTypeClass
 	// (0x464A70), UnitTypeClass (0x747EB0), InfantryTypeClass (0x5247D0),
-	// TerrainTypeClass (0x71E0D0), BulletTypeClass (0x46C4F0) and
-	// IsometricTileTypeClass (0x549B50) are not converted and answer this
-	// body meanwhile.
+	// TerrainTypeClass (0x71E0D0) and IsometricTileTypeClass (0x549B50)
+	// are not converted and answer this body meanwhile. BulletTypeClass's
+	// (0x46C4F0) is converted.
 	// gamemd 0x41CF80 ObjectTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
 	virtual CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
 	{
@@ -78,6 +78,21 @@ public:
 	// numbers from its own copy of the level height.
 	virtual CoordStruct * Dimension2(CoordStruct * result) const;
 
+	// Slot 32 (+0x80), YRpp SpawnAtMapCoords: puts a new object of the
+	// type on the map at `mapCoords` for `owner` and says whether that
+	// worked. The entry of ObjectTypeClass and TechnoTypeClass is the
+	// shared return-zero stub 0x4C9150 (false), which is the body here.
+	// AircraftTypeClass (0x41CBE0), AnimTypeClass (0x428E80) and
+	// BulletTypeClass (0x46C870) answer false with bodies of their own
+	// (converted), as ParticleTypeClass (0x645930),
+	// ParticleSystemTypeClass (0x644940) and VoxelAnimTypeClass
+	// (0x74BA10) do. The overrides that make an object are not converted
+	// and answer this body meanwhile: BuildingTypeClass 0x45E800,
+	// UnitTypeClass 0x7474B0, InfantryTypeClass 0x523B40, OverlayTypeClass
+	// 0x5FE530, TerrainTypeClass 0x71DDD0, SmudgeTypeClass 0x6B5550,
+	// IsometricTileTypeClass 0x549AA0.
+	virtual bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) { (void)mapCoords; (void)owner; return false; }
+
 	// Slot 33 (+0x84): what the type costs `house`; nothing for an
 	// ObjectTypeClass. TechnoTypeClass and BuildingTypeClass override it.
 	// gamemd 0x5F7610 ObjectTypeClass::GetActualCost(HouseClass *) const
@@ -95,11 +110,13 @@ public:
 	// converted (the object constructors are not): BuildingTypeClass
 	// 0x45E880, UnitTypeClass 0x747560, InfantryTypeClass 0x523B10,
 	// AircraftTypeClass 0x41CB20, OverlayTypeClass 0x5FE570,
-	// TerrainTypeClass 0x71DE10, AnimTypeClass 0x428E90, BulletTypeClass
-	// 0x46C880, ParticleTypeClass 0x645940, ParticleSystemTypeClass
-	// 0x644950, SmudgeTypeClass 0x6B55C0, VoxelAnimTypeClass 0x74BA20,
-	// IsometricTileTypeClass 0x549AE0. Until then they answer null too, so
-	// a caller must be tested against a type that overrides the slot.
+	// TerrainTypeClass 0x71DE10, AnimTypeClass 0x428E90, ParticleTypeClass
+	// 0x645940, ParticleSystemTypeClass 0x644950, SmudgeTypeClass
+	// 0x6B55C0, VoxelAnimTypeClass 0x74BA20, IsometricTileTypeClass
+	// 0x549AE0. Until then they answer null too, so a caller must be
+	// tested against a type that overrides the slot. BulletTypeClass's
+	// (0x46C880) is converted: projectiles are not made through their
+	// type, so it answers null for good.
 	virtual ObjectClass * CreateObject(HouseClass * owner) { (void)owner; return nullptr; }
 
 	// Slot 36 (+0x90): the footprint's cell offsets, ended by (0x7FFF,

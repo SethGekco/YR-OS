@@ -1,7 +1,15 @@
 #include "object/objectclass.h"
 
 #include "game/globals.h"
+#include "game/initialvalues.h"
 #include "anim/animclass.h"
+#include "bomb/bombclass.h"
+#include "display/displayclass.h"
+#include "graphics/shpstruct.h"
+#include "layer/logicclass.h"
+#include "linetrail/linetrail.h"
+#include "tactical/tacticalclass.h"
+#include "trigger/destroyedobjects.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
@@ -490,8 +498,8 @@ void ObjectClass::Flash(int)
 {
 }
 
-// gamemd 0x5F4380 ObjectClass::IsCloseEnough3D(unsigned, unsigned) const
-bool ObjectClass::IsCloseEnough3D(unsigned, unsigned) const
+// gamemd 0x5F4380 ObjectClass::IsCloseEnough3D(CoordStruct const *, int) const
+bool ObjectClass::IsCloseEnough3D(CoordStruct const *, int) const
 {
 	return false;
 }
@@ -867,28 +875,170 @@ void ObjectClass::ComputeCRC(CRCEngine & crc) const
 	crc(Location.Z);
 }
 
-namespace
-{
-	// ObjectTypeClass::FindFactory (slot 37, 0x5F7900) is the upper range's:
-	// called once its header declares it under YRpp's name (MERGE); until
-	// then no factory is found.
-	template <typename Type>
-	BuildingClass * Type_FindFactory(Type const * type, bool allowOccupied, bool requirePower, HouseClass const * house)
-	{
-		if constexpr (requires { type->FindFactory(allowOccupied, requirePower, false, house); }) {
-			return type->FindFactory(allowOccupied, requirePower, false, house);
-		} else {
-			(void)type; (void)allowOccupied; (void)requirePower; (void)house;
-			return nullptr;
-		}
-	}
-}
-
 // gamemd 0x5F5C20 ObjectClass::FindFactory(bool, bool) const
 BuildingClass * ObjectClass::FindFactory(bool allowOccupied, bool requirePower) const
 {
-	// The type first (slot 34), then the owner (slot 15), as the original.
+	// The type first (slot 34), then the owner (slot 15), then the type's
+	// slot 37 with a false third argument, as the original. The type is
+	// used unchecked.
 	ObjectTypeClass const * const type = GetType();
 	HouseClass const * const owner = GetOwningHouse();
-	return Type_FindFactory(type, allowOccupied, requirePower, owner);
+	return type->FindFactory(allowOccupied, requirePower, false, owner);
+}
+
+DynamicVectorClass<ObjectClass *> & ObjectClass::CurrentObjects = InitialValues::ObjectClass_CurrentObjects;
+
+// DynamicVectorClass::Remove, inlined in the original at each use: the
+// first entry equal to `item` is taken out (FindItemIndex through the
+// vector's vtable), the rest move down.
+template<class T, class U>
+static void RemoveFrom(DynamicVectorClass<T *> & list, U * item)
+{
+	int const index = list.FindItemIndex(item);
+	if (index != -1) {
+		list.RemoveItem(index);
+	}
+}
+
+// gamemd 0x5F3B80 ObjectClass::~ObjectClass()
+// gamemd 0x5F6DC0 ObjectClass::~ObjectClass()
+ObjectClass::~ObjectClass()
+{
+	if (AttachedBomb != nullptr) {
+		AttachedBomb->Disarm();
+	}
+	RemoveFrom(DestroyedObjects, static_cast<AbstractClass *>(this));
+	RemoveFrom(PointerExpiredNotification::NotifyInvalid_A8E360.Array, static_cast<AbstractClass *>(this));
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidObject.Array, static_cast<AbstractClass *>(this));
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidType.Array, static_cast<AbstractClass *>(this));
+	RemoveFrom(PointerExpiredNotification::NotifyInvalidTag.Array, static_cast<AbstractClass *>(this));
+	NextObject = nullptr;
+	IsAlive = false;
+	AmbientSoundController.Stop();
+	CustomSoundController.Stop();
+	// The executable runs the two controllers' destructors (0x405C00) here;
+	// C++ runs them after this body. Nothing below touches them, so the
+	// result is the same.
+	if (LineTrailer != nullptr) {
+		// 0x556B30, the trail's destructor, called on a trail that is not
+		// freed (it stays in LineTrail::Array until DeleteAll): the trail
+		// forgets its owner, the owner its trail. Written out so the trail
+		// is not destroyed twice.
+		// The trail is held aside: its owner is normally this object, whose
+		// LineTrailer the first assignment clears.
+		LineTrail * const trail = LineTrailer;
+		if (trail->Owner != nullptr) {
+			trail->Owner->LineTrailer = nullptr;
+			trail->Owner = nullptr;
+		}
+		LineTrailer = nullptr;
+	}
+	if (IsInLogic) {
+		LogicClass::Instance.RemoveObject(this);
+	}
+}
+
+// gamemd 0x5F4D30 ObjectClass::Limbo()
+bool ObjectClass::Limbo()
+{
+	if (!Game::IsActive || InLimbo) {
+		return false;
+	}
+	Deselect();
+	Disappear(true);
+	Mark(MarkType::Up);
+	DisplayClass::Instance.Remove(this);
+	AmbientSoundController.Stop();
+	CustomSoundController.End();
+	// An object of a logic type leaves the logic list, except in a
+	// multiplayer game (any mode but Campaign 0 and Skirmish 5) an object
+	// whose Fetch_ID is -2. The type is asked for again at every use.
+	if (GetType() != nullptr && GetType()->IsLogic) {
+		int const mode = SessionClass::Instance.GameMode;
+		if (mode == 0 || mode == 5 || Fetch_ID() != -2) {
+			LogicClass::Instance.RemoveObject(this);
+		}
+	}
+	if (GetType() != nullptr && GetType()->AlphaImage != nullptr) {
+		CoordStruct buffer;
+		CoordStruct coords = *GetCoords(&buffer);
+		Point2D point;
+		TacticalClass::Instance->CoordsToClient(&coords, &point);
+		SHPStruct const * const image = GetType()->AlphaImage;
+		// Halves round toward zero (cdq / sub / sar).
+		RectangleStruct rect;
+		rect.X = point.X - image->Width / 2;
+		rect.Y = point.Y - image->Height / 2;
+		rect.Width = image->Width;
+		rect.Height = image->Height;
+		TacticalClass::Instance->RegisterDirtyArea(rect, true);
+	}
+	Undiscover();
+	InLimbo = true;
+	NeedsRedraw = false;
+	return true;
+}
+
+// gamemd 0x5F5280 ObjectClass::Disappear(bool)
+void ObjectClass::Disappear(bool permanently)
+{
+	if (LineTrailer != nullptr) {
+		// 0x556B30 on a trail that is not freed; see the destructor.
+		// The trail is held aside: its owner is normally this object, whose
+		// LineTrailer the first assignment clears.
+		LineTrail * const trail = LineTrailer;
+		if (trail->Owner != nullptr) {
+			trail->Owner->LineTrailer = nullptr;
+			trail->Owner = nullptr;
+		}
+		LineTrailer = nullptr;
+	}
+	HouseClass * const owner = GetOwningHouse();
+	bool keepSelected = false;
+	if (!permanently) {
+		bool sensed = false;
+		if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+			&& static_cast<TechnoClass *>(this)->IsSensorVisibleToPlayer()) {
+			sensed = true;
+		}
+		// The sensed answer only counts for an object with an owner.
+		if (owner != nullptr && (owner->IsControlledByCurrentPlayer() || sensed)) {
+			keepSelected = true;
+		}
+	}
+	if (!keepSelected) {
+		Deselect();
+	}
+	if (DisplayClass::Instance.GetObjectToFollow() == this) {
+		DisplayClass::Instance.SetObjectToFollow(nullptr);
+	}
+	AbstractClass::AnnounceExpiredPointer(this, permanently);
+}
+
+// gamemd 0x5F65F0 ObjectClass::UnInit()
+void ObjectClass::UnInit()
+{
+	if (AttachedBomb != nullptr) {
+		AttachedBomb->Disarm();
+	}
+	if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+		static_cast<TechnoClass *>(this)->KillPassengers(nullptr);
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	Limbo();
+	IsAlive = false;
+	DestroyedObjects.AddItem(this); // inlined in the original
+}
+
+// gamemd 0x5F44A0 ObjectClass::Deselect()
+void ObjectClass::Deselect()
+{
+	if (!IsSelected) {
+		return;
+	}
+	RemoveFrom(CurrentObjects, this);
+	IsSelected = false;
+	if (DisplayClass::Instance.GetObjectToFollow() == this) {
+		DisplayClass::Instance.SetObjectToFollow(nullptr);
+	}
 }

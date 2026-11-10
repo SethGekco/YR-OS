@@ -79,29 +79,15 @@ struct Board
 	int Used = 0;
 };
 
-// The cap of the result (RulesClass::MaxDamage, +0x16C8) is applied once
-// the upper range's header declares the field.
-template <typename Rules>
-void CapChecks(Rules & rules, WarheadTypeClass const & warhead)
-{
-	if constexpr (requires { rules.MaxDamage; }) {
-		rules.MaxDamage = 60;
-		Check("damage: capped at MaxDamage", MapClass::GetTotalDamage(100, &warhead, 0, 0) == 60);
-		Check("damage: below the cap", MapClass::GetTotalDamage(59, &warhead, 0, 0) == 59);
-		rules.MaxDamage = 100000;
-	} else {
-		(void)rules;
-		std::printf("note: the MaxDamage cap is not checked (RulesClass::MaxDamage is not declared)\n");
-		Check("damage: uncapped while the field is absent", MapClass::GetTotalDamage(50000, &warhead, 0, 0) == 50000);
-	}
-}
-
 void TotalDamage()
 {
 	static ScenarioClass scenario;
 	static RulesClass rules;
 	ScenarioClass::Instance = &scenario;
 	RulesClass::Instance = &rules;
+	// The rules constructor (0x665650, not converted) stores 1000; the
+	// checks below use more room.
+	rules.MaxDamage = 100000;
 
 	WarheadTypeClass warhead;
 	warhead.Verses[0] = 1.0;
@@ -161,7 +147,14 @@ void TotalDamage()
 
 	warhead.PercentAtMax = 1.0f;
 	warhead.CellSpread = 0.0f;
-	CapChecks(rules, warhead);
+	// The cap of the result (RulesClass::MaxDamage, +0x16C8); by hand.
+	rules.MaxDamage = 60;
+	Check("damage: capped at MaxDamage", MapClass::GetTotalDamage(100, &warhead, 0, 0) == 60);
+	Check("damage: the cap itself", MapClass::GetTotalDamage(60, &warhead, 0, 0) == 60);
+	Check("damage: below the cap", MapClass::GetTotalDamage(59, &warhead, 0, 0) == 59);
+	// The cap is not applied to the early returns (negative damage).
+	Check("damage: negative damage is not capped", MapClass::GetTotalDamage(-5, &warhead, 0, 0) == -5);
+	rules.MaxDamage = 100000;
 
 	ScenarioClass::Instance = nullptr;
 	RulesClass::Instance = nullptr;

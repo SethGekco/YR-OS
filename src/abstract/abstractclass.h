@@ -242,6 +242,21 @@ public:
 	// building, infantry), otherwise null. Null in gives null out (?).
 	static TechnoClass * AsTechno(AbstractClass * object);
 
+	// Tells everything that may hold a pointer to `object` that it is
+	// going away (`removed`: for good, as opposed to leaving the map). The
+	// building being placed is forgotten when it is the object or its
+	// type. Then, by kind: a house goes to the house list and the logic
+	// layer, an anim to the anim list and no further; any other object
+	// (AbstractFlag::Object) to the object list, the bombs, the kamikaze
+	// tracker, the disk lasers, the command selection, the tactical view
+	// and the logic layer; a type class to the type list and the rules;
+	// a factory, team, trigger, tag, action, event, waypoint or neuron to
+	// the list of its kind (a factory and a tag to the map as well, a tag
+	// to the logic layer too). Each list is walked from its first entry
+	// with the count read again every step, calling slot 10. A __fastcall
+	// static in the original (object in ECX, `removed` in DL).
+	static void AnnounceExpiredPointer(AbstractClass * object, bool removed);
+
 	// The distance in leptons to `that` (both positions through slot 18,
 	// the other's first), the square root truncated; 0 for null. A
 	// building's footprint shrinks it by 64 per cell of width plus height

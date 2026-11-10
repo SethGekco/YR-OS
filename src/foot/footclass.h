@@ -65,7 +65,7 @@ public:
 	// AbortMotion clears (YRpp unknown_5A0). MERGE: TechnoClass does not
 	// declare the slot yet, so this is a plain method.
 	// gamemd 0x4D94A0 FootClass::vt_entry_47C(AbstractClass *) (?)
-	void vt_entry_47C(AbstractClass * value) { unknown_5A0 = value; }
+	void vt_entry_47C(AbstractClass * value) override { unknown_5A0 = value; }
 
 	// Slot 316 (+0x4F0), YRpp vt_entry_4F0: the position to aim at, a copy
 	// of GetTargetCoords (slot 41).
@@ -87,9 +87,14 @@ public:
 
 	// Slot 247 (+0x3DC). Pure: FootClass's body (0x4DEBB0, 434 bytes; also
 	// Unit, Infantry and Aircraft's entry) needs TagClass::RaiseEvent
-	// (0x6E53A0), TechnoClass::KillPassengers (0x707CB0) and
-	// AbstractClass::AnnounceExpiredPointer (0x7258D0), none converted.
+	// (0x6E53A0), not converted.
 	bool Crash(ObjectClass * killer) override = 0;
+
+	// Slots 55 and 62 (+0xDC, +0xF8). Pure: FootClass's bodies (0x4D9720,
+	// 0x4DE5D0; also Unit, Infantry and Aircraft's entries) are not
+	// converted.
+	void Disappear(bool permanently) override = 0;
+	void UnInit() override = 0;
 
 	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
 	// converted.
@@ -179,9 +184,9 @@ public:
 	//
 	// Slots 49 and 50 (+0xC4, +0xC8): the Disguised flag, whoever asks.
 	// gamemd 0x41C010 FootClass::IsDisguised() const
-	bool IsDisguised() const { return Disguised; }
+	bool IsDisguised() const override { return Disguised; }
 	// gamemd 0x41C020 FootClass::IsDisguisedAs(HouseClass *) const
-	bool IsDisguisedAs(HouseClass * target) const { (void)target; return Disguised; }
+	bool IsDisguisedAs(HouseClass * target) const override { (void)target; return Disguised; }
 	// Slot 107 (+0x1AC): what the locomotor says of entering `destination`
 	// (its Can_Enter_Cell), but only when `alt` is set; 0 otherwise.
 	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
@@ -191,24 +196,24 @@ public:
 	// Slot 188 (+0x2F0): the locomotor's Z gradient, Ground (2) without one.
 	int GetZGradient() const;
 	// Slot 224 (+0x380): the paralysis timer still runs.
-	bool IsParalyzed() const;
+	bool IsParalyzed() const override;
 	// Slot 284 (+0x470).
 	// gamemd 0x41C030 FootClass::ClearDisguise()
 	void ClearDisguise() { Disguised = false; }
 	// Slot 298 (+0x4A8): no mega mission, no destination or target for it.
-	void ClearMegaMissionData();
+	void ClearMegaMissionData() override;
 	// Slots 299..302 (+0x4AC..+0x4B8).
-	bool HaveMegaMission() const;
-	bool HaveAttackMoveTarget() const;
-	Mission GetMegaMission() const;
+	bool HaveMegaMission() const override;
+	bool HaveAttackMoveTarget() const override;
+	Mission GetMegaMission() const override;
 	// The mega destination's position, else the mega target's, else
 	// (-1, -1, -1).
-	CoordStruct * GetAttackMoveCoords(CoordStruct * result) const;
+	CoordStruct * GetAttackMoveCoords(CoordStruct * result) const override;
 	// Slot 305 (+0x4C4).
-	bool MegaMissionIsAttackMove() const;
+	bool MegaMissionIsAttackMove() const override;
 	// Slot 306 (+0x4C8): resumes the mega mission: Move to the mega
 	// destination, or Attack on the mega target; with neither, clears it.
-	bool ContinueMegaMission();
+	bool ContinueMegaMission() override;
 	// Slot 308 (+0x4D0): an attack-move that lost its fight target (or
 	// whose foot fell back to Guard) continues; otherwise it is cleared.
 	bool RefreshMegaMission() override;
@@ -250,6 +255,7 @@ public:
 	// one was found) becomes the destination and the answer is false.
 	bool MoveToTiberium(int range, bool unknown);
 
+	CellStruct LastMapCoords{};             // +0x55C  the cell the foot last occupied (its threat is taken off that cell)
 	CellStruct LastFlightMapCoords{};       // +0x560  the cell the aircraft tracker last saw
 	CellStruct CurrentJumpjetMapCoords{};   // +0x564  the cell this jumpjet occupies
 	double SpeedPercentage = 0.0;           // +0x578
@@ -266,12 +272,14 @@ public:
 	FootClass * NextTeamMember = nullptr;   // +0x5D8  the team's members are a list threaded through them
 	LocomotionClass * Locomotor = nullptr;  // +0x674  YRpp: ILocomotionPtr
 	signed char TubeIndex = -1;             // +0x684  the tunnel the foot is in; -1 (the constructor's value, 0x4D338F) for none
+	bool IsScanLimited = false;             // +0x688
 	bool IsInitiated = false;               // +0x689  a fully joined member of its team
 	FootClass * ParasiteEatingMe = nullptr; // +0x694  the terror drone or squid inside this object
 	ParasiteClass * ParasiteImUsing = nullptr; // +0x69C  this object's own parasite half
 	CDTimerClass ParalysisTimer;            // +0x6A0  for a squid's victim
 	bool IsAttackedByLocomotor = false;     // +0x6AD  held by a magnetron
 	bool IsLetGoByLocomotor = false;        // +0x6AE  dropped by a magnetron: falling, landing or on the ground
+	bool unknown_bool_6AF = false;          // +0x6AF  YRpp's name
 	bool NavQueueLoops = false;             // +0x6B1  YRpp: unknown_bool_6B1; set when the queue is told to end at the foot itself
 	bool FrozenStill = false;               // +0x6B6  frozen in place (magnetron, warping)
 	bool unknown_bool_6B8 = false;          // +0x6B8  YRpp's name; TeamClass::LiberateMember sets it

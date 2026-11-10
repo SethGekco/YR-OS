@@ -25,6 +25,11 @@ public:
 	// gamemd 0x41CFD0 AircraftTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slot 32 (+0x80): aircraft are not placed through their type (xor al,
+	// al; ret 8).
+	// gamemd 0x41CBE0 AircraftTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override { (void)mapCoords; (void)owner; return false; }
+
 	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
 	// own (0x889F20 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
