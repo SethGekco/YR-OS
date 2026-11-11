@@ -114,3 +114,19 @@ template int DynamicVectorClass<VoxelAnimClass *>::FindItemIndex(VoxelAnimClass 
 template int VectorClass<VoxelAnimClass *>::GetItemIndex(VoxelAnimClass * const *) const;
 // gamemd 0x40EF10 VectorClass<VoxelAnimClass *>::GetItem(int) const
 template VoxelAnimClass * VectorClass<VoxelAnimClass *>::GetItem(int) const;
+
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
+
+// gamemd 0x749B20 VoxelAnimClass::DrawIfVisible(RectangleStruct *, bool, DWORD)
+// (Ghidra's FUN_00749B20; slot 65 of VoxelAnimClass's vtable.)
+bool VoxelAnimClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+{
+	(void)unknown; // 0 is handed on in its place
+	CoordStruct where;
+	GetCoords(&where); // slot 18
+	if ((MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->AltFlags & static_cast<unsigned>(AltCellFlag::NoFog)) != 0) { // +0x12C, 0x10
+		NeedsRedraw = true; // +0x80
+	}
+	return ObjectClass::DrawIfVisible(bounds, force, 0);
+}

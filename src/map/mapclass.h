@@ -10,6 +10,7 @@ class AnimTypeClass;
 class HouseClass;
 class ObjectClass;
 class TagClass;
+class TechnoClass;
 class WarheadTypeClass;
 
 // A link between two path-finding zones (YRpp MapClass.h,
@@ -185,6 +186,14 @@ enum class MovementZone : int
 	Water = 10,
 	WaterBeach = 11,
 	CrusherAll = 12,
+};
+
+// What MapClass::DamageArea answers (YRpp DamageAreaResult).
+enum class DamageAreaResult : int
+{
+	Hit = 0,
+	Missed = 1,
+	Nullified = 2,
 };
 
 // One entry of MapClass::LevelAndPassability (YRpp MapClass.h), 4 bytes.
@@ -551,6 +560,19 @@ public:
 	// applied when the upper range's header declares MaxDamage (MERGE).
 	static int GetTotalDamage(int damage, WarheadTypeClass const * warhead, int armor, int distance);
 
+	// The damage of an explosion at `coords` dealt to everything around
+	// (YRpp's name and signature; a __fastcall free function in the
+	// executable with the coordinates in ECX and the damage in EDX).
+	// Pending (0x489280, 4,710 bytes): it is part of the call cycle
+	// through the AnimClass constructor, CellClass::RecalcAttributes,
+	// ObjectClass::ReceiveDamage, TagClass::RaiseEvent and
+	// TActionClass::Execute, so its definition is the seam of
+	// runtime/pending.h until it is converted. A handler has the
+	// signature DamageAreaResult(CoordStruct const *, int, TechnoClass *,
+	// WarheadTypeClass *, bool, HouseClass *).
+	static DamageAreaResult DamageArea(CoordStruct const & coords, int damage, TechnoClass * source,
+		WarheadTypeClass * warhead, bool affectsTiberium, HouseClass * sourceHouse);
+
 	// Whether every cell of the rectangle `cells` (in cells) can take a new
 	// building of house `houseIndex`: no terrain object, not a base-spacing
 	// cell of that house (no house for -1; the index is taken modulo 32),
@@ -631,6 +653,20 @@ public:
 	// of the zone with the most cells of the fills' own counts (0xFFFFFFFF
 	// with no zone); YRpp declares no result.
 	unsigned Update_Pathfinding_1();
+
+	// The ground of the cells listed changed (YRpp's name): going from the
+	// last to the first, every cell inside the usable area has its
+	// bottom-level subzone number cleared and is worked out afresh
+	// (CellClass::RecalcAttributes(-1)); then, again from the last, the
+	// subzones are recalculated (RecalculateSubZones) around every such
+	// cell whose number is still 0: a recalculation numbers the cells
+	// around it too, so neighbours are done once.
+	void Update_Pathfinding_2(DynamicVectorClass<CellStruct> const & cells);
+
+	// (?) Update_Pathfinding_2 for every cell of a rectangle of cells
+	// (X, Y, Width, Height in cells), listed column by column. Named by
+	// behavior.
+	void Update_Pathfinding_In(RectangleStruct const & cells);
 
 	// Called when what stands at `cell` has gone (YRpp: "when the wall HAS
 	// been removed"). Nothing happens for an OutsideMap entry. Otherwise

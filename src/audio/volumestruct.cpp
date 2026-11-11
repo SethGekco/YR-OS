@@ -142,3 +142,31 @@ int AudioLevelsTag::ScaleByMiddle(int percent) const
 	int const product = static_cast<int>(whole * static_cast<unsigned>(percent));
 	return product / 100;
 }
+
+// gamemd 0x4010C0 AudioLevelsTag::Combine(AudioLevelsTag const &) (?)
+void AudioLevelsTag::Combine(AudioLevelsTag const & other)
+{
+	// Whole parts by logical shifts; the products wrap in 32 bits.
+	unsigned const volume = ((static_cast<unsigned>(Volume.Current) >> 16) * (static_cast<unsigned>(other.Volume.Current) >> 16)) >> 14;
+	Volume.Set(static_cast<int>(volume));
+	Volume.Update();
+	// A signed division by 100 toward zero.
+	int const middle = static_cast<int>((static_cast<unsigned>(unknown_28.Current) >> 16)
+		* (static_cast<unsigned>(other.unknown_28.Current) >> 16));
+	unknown_28.Set(middle / 100);
+	unknown_28.Update();
+	int pan = static_cast<int>((static_cast<unsigned>(other.Pan.Current) >> 16) - 0x2000u);
+	if (pan != 0) {
+		pan = static_cast<int>(static_cast<unsigned>(pan) + (static_cast<unsigned>(Pan.Current) >> 16));
+		if (pan < 0) {
+			Pan.Set(0);
+			Pan.Update();
+			return;
+		}
+		if (static_cast<unsigned>(pan) > 0x4000) {
+			pan = 0x4000;
+		}
+		Pan.Set(pan);
+	}
+	Pan.Update(); // a tail jump
+}

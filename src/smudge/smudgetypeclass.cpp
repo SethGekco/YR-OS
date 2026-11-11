@@ -22,34 +22,6 @@ namespace {
 // Theater::Array once it carries them.
 char const * const TheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
 
-// CellClass::SmudgeTypeIndex (+0x48) and SmudgeData (+0x11F) belong to the
-// lower range's header, which does not declare them yet. They are read
-// and written only when it does, under YRpp's names (MERGE): until then a
-// cell holds no smudge and takes none.
-template<class Cell>
-int Cell_SmudgeTypeIndex(Cell const * cell)
-{
-	if constexpr (requires { cell->SmudgeTypeIndex; }) {
-		return cell->SmudgeTypeIndex;
-	} else {
-		(void)cell;
-		return -1;
-	}
-}
-
-template<class Cell>
-void Cell_SetSmudge(Cell * cell, int typeIndex, unsigned char data)
-{
-	if constexpr (requires { cell->SmudgeTypeIndex; cell->SmudgeData; }) {
-		cell->SmudgeTypeIndex = typeIndex;
-		cell->SmudgeData = data;
-	} else {
-		(void)cell;
-		(void)typeIndex;
-		(void)data;
-	}
-}
-
 // A lepton coordinate's cell: divided by 256 toward zero (cdq / and 0xFF
 // / add / sar 8), cut to a word.
 short CellOf(int leptons)
@@ -209,7 +181,7 @@ bool SmudgeTypeClass::CanPlaceHere(CellStruct const * cell, bool ignoreBuildings
 			CellClass const * const place = MapClass::Instance.GetCellAt(at);
 			// Quirk kept: the legality test is given `cell`, not `at`.
 			if (!MapClass::Instance.CoordinatesLegal(*cell) || place->SlopeIndex != 0 // +0x11C
-				|| Cell_SmudgeTypeIndex(place) != -1                                  // +0x48
+				|| place->SmudgeTypeIndex != -1                                       // +0x48
 				|| place->OverlayTypeIndex != -1) {                                   // +0x44
 				return false;
 			}
@@ -237,9 +209,9 @@ void SmudgeTypeClass::PlaceAt(CellStruct const * cell) const
 				static_cast<short>(cell->Y + static_cast<short>(row))};
 			CellClass * const place = MapClass::Instance.GetCellAt(at);
 			// imul of the two low bytes, plus the column's low byte.
-			Cell_SetSmudge(place, ArrayIndex,
-				static_cast<unsigned char>(static_cast<unsigned char>(row) * static_cast<unsigned char>(Width)
-					+ static_cast<unsigned char>(column)));
+			place->SmudgeTypeIndex = ArrayIndex; // +0x48
+			place->SmudgeData = static_cast<unsigned char>(static_cast<unsigned char>(row) * static_cast<unsigned char>(Width)
+				+ static_cast<unsigned char>(column)); // +0x11F
 			place->MarkForRedraw();
 		}
 	}

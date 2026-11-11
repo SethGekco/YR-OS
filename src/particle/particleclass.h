@@ -2,10 +2,11 @@
 
 #include "core/basicstructures.h"
 #include "object/objectclass.h"
+#include "particle/particletypeclass.h"
 #include "runtime/vectorclass.h"
 
 class ParticleSystemClass;
-class ParticleTypeClass;
+// (ParticleTypeClass is defined in particle/particletypeclass.h, included above.)
 
 // One particle of a particle system (YRpp ParticleClass.h): an ObjectClass
 // (0xAC bytes) and its own data, 0x138 bytes in all. A minimal
@@ -103,11 +104,7 @@ public:
 	// body (0x62D830) is not converted.
 	virtual int vt_entry_1E8() = 0;
 
-	// A ParticleTypeClass (YRpp). MERGE: still declared as the base class
-	// because tests/w8a_particle_test.cpp (not this range's file) assigns
-	// another object type to it; the constructor stores a
-	// ParticleTypeClass and reads it as one.
-	ObjectTypeClass * Type = nullptr;        // +0xAC
+	ParticleTypeClass * Type = nullptr;      // +0xAC
 	ColorStruct Color{};                     // +0xB0  (?) YRpp unknown_B0..B2: the colour picked by the constructor
 	int unknown_B4 = 0;                      // +0xB4
 	int unknown_B8 = 0;                      // +0xB8

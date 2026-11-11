@@ -173,3 +173,11 @@ RectangleStruct * RadarClass::GetCellRect(RectangleStruct * result, CellStruct c
 	*result = RectangleStruct{column, row, 1, 1};
 	return result;
 }
+
+#include "runtime/pending.h"
+
+// pending 0x657CE0 RadarClass::sub_657CE0()
+void RadarClass::sub_657CE0()
+{
+	Pending::Call<void>(0x657CE0, this);
+}

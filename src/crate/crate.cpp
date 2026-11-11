@@ -17,65 +17,6 @@
 
 namespace
 {
-	// The upper range's RulesClass members the crate code reads, each
-	// reached only when rules/rulesclass.h declares it under YRpp's name
-	// (MERGE). Until then: no crate picture (so PutOverlay makes no
-	// overlay and RemoveOverlay finds none) and a CrateRegen of 0.
-
-	// RulesClass::WoodCrateImg (+0xF8).
-	template <typename Rules>
-	OverlayTypeClass * Rules_WoodCrateImg(Rules const * rules)
-	{
-		if constexpr (requires { rules->WoodCrateImg; }) {
-			return rules->WoodCrateImg;
-		} else {
-			(void)rules;
-			return nullptr;
-		}
-	}
-
-	// RulesClass::CrateImg (+0xFC).
-	template <typename Rules>
-	OverlayTypeClass * Rules_CrateImg(Rules const * rules)
-	{
-		if constexpr (requires { rules->CrateImg; }) {
-			return rules->CrateImg;
-		} else {
-			(void)rules;
-			return nullptr;
-		}
-	}
-
-	// RulesClass::WaterCrateImg (+0x100).
-	template <typename Rules>
-	OverlayTypeClass * Rules_WaterCrateImg(Rules const * rules)
-	{
-		if constexpr (requires { rules->WaterCrateImg; }) {
-			return rules->WaterCrateImg;
-		} else {
-			(void)rules;
-			return nullptr;
-		}
-	}
-
-	// RulesClass::CrateRegen (+0x1678, a double).
-	template <typename Rules>
-	double Rules_CrateRegen(Rules const * rules)
-	{
-		if constexpr (requires { rules->CrateRegen; }) {
-			return rules->CrateRegen;
-		} else {
-			(void)rules;
-			return 0.0;
-		}
-	}
-
-	template <typename Rules>
-	constexpr bool Rules_HasCrateImages(Rules const * rules)
-	{
-		return requires { rules->WoodCrateImg; rules->CrateImg; rules->WaterCrateImg; };
-	}
-
 	// The cell's picture rectangles joined: GetContainingRect with
 	// ShapeRect, the rectangle union of 0x487F40 inlined in both callers.
 	RectangleStruct Cell_Redraw_Rect(CellClass * cell)
@@ -102,12 +43,7 @@ bool Crate::RemoveOverlay(CellStruct const & cell)
 	}
 	RulesClass const * const rules = RulesClass::Instance;
 	OverlayTypeClass const * const overlay = OverlayTypeClass::ArrayItems[where->OverlayTypeIndex];
-	if (overlay != Rules_WoodCrateImg(rules) && overlay != Rules_CrateImg(rules) && overlay != Rules_WaterCrateImg(rules)) {
-		return false;
-	}
-	if (!Rules_HasCrateImages(rules)) {
-		// MERGE: without the three fields nothing is a crate picture (a
-		// null entry of the overlay array must not count as one).
+	if (overlay != rules->WoodCrateImg && overlay != rules->CrateImg && overlay != rules->WaterCrateImg) {
 		return false;
 	}
 	RectangleStruct const rect = Cell_Redraw_Rect(where);
@@ -135,15 +71,12 @@ bool Crate::PutOverlay(CellStruct const & cell)
 	}
 	RulesClass const * const rules = RulesClass::Instance;
 	OverlayTypeClass * const type = MapClass::Instance.GetCellAt(cell)->Land == LandType::Water
-		? Rules_WaterCrateImg(rules) : Rules_WoodCrateImg(rules);
-	if (Rules_HasCrateImages(rules)) {
-		// The overlay registers itself (OverlayClass::Array) and goes on
-		// the map in its constructor; a failed allocation is passed over
-		// as in the executable. (MERGE: no overlay at all until
-		// RulesClass declares the crate pictures.)
-		OverlayClass * const overlay = new (std::nothrow) OverlayClass(type, cell, -1);
-		(void)overlay;
-	}
+		? rules->WaterCrateImg : rules->WoodCrateImg;
+	// The overlay registers itself (OverlayClass::Array) and goes on the
+	// map in its constructor; a failed allocation is passed over as in the
+	// executable.
+	OverlayClass * const overlay = new (std::nothrow) OverlayClass(type, cell, -1);
+	(void)overlay;
 	RectangleStruct const rect = Cell_Redraw_Rect(where);
 	TacticalClass::Instance->RegisterDirtyArea(
 		RectangleStruct{rect.X - DSurface::ViewBounds.X, rect.Y - DSurface::ViewBounds.Y, rect.Width, rect.Height}, false);
@@ -193,7 +126,7 @@ bool Crate::Place(CellStruct const & cell)
 	// number 0 .. 0x7FFFFFFE is drawn and scaled by 1 / 0x7FFFFFFE (the
 	// double at 0x7E3570, bits 0x3E00000000400000), and the time is
 	// low + (high - low) * fraction, truncated.
-	double const regen = Rules_CrateRegen(RulesClass::Instance);
+	double const regen = RulesClass::Instance->CrateRegen;
 	double const high = FPU::Chop_Multiply(regen, 1800.0);
 	double const low = FPU::Chop_Multiply(regen, 450.0);
 	int const drawn = ScenarioClass::Instance->Random.RandomRanged(0, 0x7FFFFFFE);

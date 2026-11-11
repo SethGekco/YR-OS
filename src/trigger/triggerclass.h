@@ -98,6 +98,12 @@ public:
 	// destroyed trigger. YRpp's names.
 	bool RegisterEvent(int event, ObjectClass * object, bool forceFire, bool persistent, TechnoClass * source);
 
+	// Runs every action of the type's chain (TActionClass::Execute) for
+	// the house of the type's country, `object` and `cell`; true when one
+	// of them answered true. Nothing (false) for a disabled or destroyed
+	// trigger. YRpp's name.
+	bool FireActions(ObjectClass * object, CellStruct cell);
+
 	// (?) Switches the trigger off (Enabled false). Named by behavior.
 	// gamemd 0x726900 TriggerClass::Disable() (?)
 	void Disable() { Enabled = false; }

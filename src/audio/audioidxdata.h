@@ -19,6 +19,23 @@ static_assert(sizeof(AudioIDXEntry) == 0x24);
 // AudioSampleData), 32 bytes.
 struct AudioSampleData
 {
+	// All eight words zero.
+	void Clear();
+
+	// Works ByteRate out again: BytesPerSample x NumChannels x SampleRate,
+	// a quarter of that (an arithmetic shift) for Format 1 or 2.
+	void UpdateByteRate();
+
+	// How many bytes `ticks` thousandths of a second of sound are:
+	// ByteRate times the low half of `ticks` (a 32-bit product that
+	// wraps), over 1000, signed and toward zero.
+	int BytesForTime(long long ticks) const;
+
+	// How many thousandths of a second `bytes` bytes of sound are (the
+	// bytes arrive in EDX): `bytes` times 1000 as a signed 64-bit product,
+	// divided unsigned by ByteRate (sign-extended); 0 for a ByteRate of 0.
+	unsigned long long TimeForBytes(int bytes) const;
+
 	unsigned int Data = 0;           // +0x00
 	unsigned int Format = 0;         // +0x04  0 PCM, 1 IMA ADPCM
 	unsigned int SampleRate = 0;     // +0x08

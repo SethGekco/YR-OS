@@ -5,6 +5,7 @@
 #include "runtime/vectorclass.h"
 
 class TagTypeClass;
+class ObjectClass;
 class TriggerClass;
 
 // A live tag: the link between map objects and a chain of triggers, an
@@ -12,6 +13,8 @@ class TriggerClass;
 // Names from YRpp's TagClass.h; only the fields the converted methods touch
 // are declared. Converted from gamemd 0x6E5380 / 0x6E57C0 / 0x6E5850 /
 // 0x6E55C0 / 0x6E55D0 / 0x6E5230 / 0x6E4DE0 / 0x6E4F60 / 0x6E5570.
+class TechnoClass;
+
 class TagClass : public AbstractClass
 {
 public:
@@ -85,6 +88,24 @@ public:
 	// Marks the tag destroyed and queues it in DestroyedObjects (when the
 	// vector takes it).
 	void Destroy();
+
+	// `event` happened to the object or cell carrying this tag (YRpp's
+	// name and arguments: `object` the tagged object or null, `cell` the
+	// tagged cell or the zero cell, `forceFire` passes for "every event
+	// occurred", `source` what caused it). Nothing (false) in Armageddon
+	// mode, for a tag that is destroyed or already in here, and without a
+	// type. Each trigger of the chain registers the event
+	// (TriggerClass::RegisterEvent, persistent for a tag type of
+	// persistence 2); one that is then complete fires its actions,
+	// depending on the type's persistence: 0 (volatile) fires, destroys
+	// the trigger and lets go of the tag; 1 fires and destroys the trigger
+	// only when this is the tag's last instance (InstanceCount 1), and
+	// otherwise just lets go of the tag without firing; 2 fires and keeps
+	// everything. "Letting go": `object`, when it carries this tag, loses
+	// it, and a `cell` other than the zero cell loses its tag. When a
+	// trigger was destroyed the tag is announced as gone and queues
+	// itself in DestroyedObjects. True when a trigger fired.
+	bool RaiseEvent(int event, ObjectClass * object, CellStruct cell, bool forceFire, TechnoClass * source);
 
 	// Whether the first trigger's chain has the event or action (through
 	// TriggerClass); false without a type (the first trigger itself is not

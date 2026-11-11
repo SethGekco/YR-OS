@@ -5,6 +5,7 @@
 
 class AudioStream;
 class INIClass;
+struct IStream;
 
 // How an announcement is played (YRpp VoxType, the Type= key of eva(md).ini).
 enum class VoxType : int
@@ -162,6 +163,111 @@ public:
 	static void PauseSecondStream();
 	static void ResumeSecondStream();
 
+	// (?) Sets the announcer up: no disables, no pauses, the six queue
+	// heads made heads, no reserved request, QueuesReady set; a stream of
+	// 3000 ticks is made on the sound device when there is none yet
+	// (false when that fails), named "EVA Stream" and given the two speech
+	// level sets (Audio::SpeechLevels at +0x94 of its channel,
+	// SpeechLevels2 at +0x9C). Named by behavior; the sound system's start
+	// (0x406B10) calls it.
+	static bool Init();
+
+	// (?) Forgets every waiting announcement, then halts and destroys the
+	// stream. Named by behavior; the sound system's shutdown calls it.
+	static void Shutdown();
+
+	// (?) Makes the taunt stream (AudioStream::Instance, 3000 ticks on the
+	// sound device) when there is none yet (false when that fails), names
+	// it "Taunt Stream" and allows taunts (TauntsOff clear). Named by
+	// behavior.
+	//
+	// Quirk kept: the two speech level sets are then given to the
+	// announcer's stream again, not to the taunt stream. (That stream is
+	// not tested for null in the executable; without one nothing is given
+	// here.)
+	static bool InitTauntStream();
+
+	// (?) Halts and destroys the taunt stream. Named by behavior.
+	static void ShutdownTauntStream();
+
+	// (?) Plays a taunt through the taunt stream (the code arrives in
+	// ECX; YRpp's TauntDataStruct): its low four bits are the taunt's
+	// number (1 .. 8), the next four the speaker's country (0 .. 9: am,
+	// ko, fr, ge, br, li, ir, cu, ru, yu), and the file is "taunts\tau<cc><nn>.wav", looked for as a
+	// plain file first. False, with nothing played, without a taunt
+	// stream, while TauntsOff is set, or for a number or country outside
+	// those; else what AudioStream::PlayWAV answers. Named by behavior.
+	static bool PlayTaunt(int code);
+
+	// Stops the speaker, clears the queues and deletes every announcement
+	// (YRpp). A null entry at the front of the array, which the
+	// executable would look at for ever, ends the deleting here.
+	static void DeleteAll();
+
+	// (?) Starts the next waiting announcement when the stream is free:
+	// nothing while ThemeClass::MusicOff (0xA8ED64) is set, without a
+	// sound device or a stream, while the stream plays, until more than
+	// Delay ticks have passed since the stream last started or stopped, or
+	// while paused. The announcement that was playing is idle. The next
+	// request is the first queued interrupt, else the first critical one
+	// (either frees the reserved request), else the reserved one, else the
+	// first of the highest priority queue that has one. Its announcement's
+	// file (GetFilename plus ".WAV") is played through the stream
+	// (AudioStream::PlayWAV, archives only); when that starts, the
+	// announcement is Current and Playing, its type and priority are noted
+	// and Delay is 500. Named by behavior.
+	//
+	// Quirks kept: a reserved request freed by a queued interrupt or a
+	// critical request leaves its announcement Waiting; an announcement
+	// whose file does not play is simply dropped (idle).
+	static void PlayNext();
+
+	// Asks for announcement `index` (YRpp; the index arrives in ECX,
+	// `type` in EDX): nothing without a stream, for an index outside the
+	// array, while disabled, or for the announcement being spoken. -1 for
+	// `type` or `priority` means the announcement's own. An Interrupt
+	// (type 2) while something is being spoken empties the
+	// queued-interrupt queue, stops the speaker and clears every queue and
+	// the delay. Unless the announcement already waits with this type it
+	// is queued (Enqueue); then PlayNext.
+	static void PlayIndex(int index, int type = -1, int priority = -1);
+
+	// PlayIndex for the announcement named `name` (YRpp; compared without
+	// case): nothing for a null name, and nothing for a name that is not
+	// there (PlayIndex(-1)).
+	static void Play(char const * name, int type = -1, int priority = -1);
+
+	// (?) PlayNext, then whether the announcer still has something to say:
+	// the stream plays, or any queue or the reserved request holds one.
+	// False without a stream. Named by behavior.
+	static bool IsBusy();
+
+	// (?) Reads eva(md).ini's [DialogList] from `ini`: every value names
+	// an announcement, which is made unless one of that name exists
+	// (compared without case) and then reads its own section
+	// (LoadFromINI). Nothing without the section; a key without a value is
+	// passed over. Named by behavior.
+	static void ReadDialogList(INIClass * ini);
+
+	// (?) Writes the announcer's part of a saved game to `stream`: the
+	// two markers "SxoV" and "ExoV" and nothing between them (the queues
+	// are not saved). Answers the HRESULT of the last write made. Named by
+	// behavior.
+	static long Save(IStream * stream);
+
+	// (?) Reads what Save wrote: the speaker is stopped and the queues
+	// cleared first. After "SxoV", every "IxoV" record (an index, a type
+	// and a priority) is queued when there is a stream and the index is in
+	// the array; "ExoV" ends the reading. Answers the HRESULT of the last
+	// read, also when the first marker is not "SxoV"; 0x80004005 for any
+	// other marker. Named by behavior.
+	static long Load(IStream * stream);
+
+	// (?) Stores `level` in VolumeLevel, 255 when it is 255 or more (the
+	// level arrives in ECX). Named by behavior; the options call it with
+	// the voice volume times 255.
+	static void SetVolumeLevel(int level);
+
 	// Every announcement (YRpp VoxClass::Array, 0xB1D4A0; its initializer
 	// 0x752210 gives it a step of 10).
 	static DynamicVectorClass<VoxClass *> Array;
@@ -171,7 +277,7 @@ public:
 	static int EVAIndex;
 
 	// The queues (?), all named by behavior. The heads are made heads
-	// (AudioListNode::InitHead) by the unconverted start of the announcer.
+	// (AudioListNode::InitHead) by Init.
 	static AudioListNode QueuedInterrupts;  // 0xB1D3C8  VoxType::QueuedInterrupt requests
 	static AudioListNode Criticals;         // 0xB1D3F0  other requests at VoxPriority::Critical
 	static AudioListNode PriorityQueues[4]; // 0xB1D450  VoxType::Queue requests, by priority
@@ -183,6 +289,10 @@ public:
 	static long long Delay;                 // 0xB1D4D0  ticks to wait after the stream's last start
 	static int DisableCount;                // 0xB1D3D8
 	static int PauseCount;                  // 0xB1D428
+	static int CurrentType;                 // 0xB1D3B8  the type the current announcement was asked for with
+	static int CurrentPriority;             // 0xB1D3E0  and the priority
+	static int TauntsOff;                   // 0xB1D480  the taunt player (0x752B70) plays nothing while it is not 0
+	static int VolumeLevel;                 // 0x846614  0 .. 255, starts at 255; nothing converted reads it
 
 	char Name[0x28] = {};                        // +0x00
 	float Volume = 1.0f;                         // +0x28  as in eva.ini

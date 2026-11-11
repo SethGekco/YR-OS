@@ -20,6 +20,7 @@
 
 #include "particle/particleclass.h"
 #include "particle/particlesystemclass.h"
+#include "particle/particletypeclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
@@ -74,7 +75,7 @@ void TestSmallSlots()
 	ClassID const wantParticle{0x0E272DCCu, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 	Check("particle: class id", particle.GetClassID(&id) == 0 && std::memcmp(&id, &wantParticle, sizeof id) == 0);
 	Check("particle: class id without a pointer", particle.GetClassID(nullptr) == static_cast<long>(0x80004003u));
-	static TestSystemType particleType; // any object type will do as the particle's
+	static ParticleTypeClass particleType;
 	Check("particle: no type yet", particle.ParticleClass::GetType() == nullptr);
 	particle.Type = &particleType;
 	Check("particle: its type", particle.ParticleClass::GetType() == &particleType);
@@ -130,18 +131,22 @@ void TestSystemSlots()
 	system.ParticleSystemClass::ComputeCRC(got);
 	CRCEngine want;
 	system.ObjectClass::ComputeCRC(want);
-	for (int value : {101, 102, 103, 201, 202, 7, 90}) {
+	for (int value : {101, 102, 103, 201, 202}) {
 		want(value);
 	}
+	want(7.0f); // SpawnFrames is a float
+	want(90);
 	Check("crc: all parts", got() == want());
 	system.Owner = nullptr;
 	CRCEngine noOwner;
 	system.ParticleSystemClass::ComputeCRC(noOwner);
 	CRCEngine wantNoOwner;
 	system.ObjectClass::ComputeCRC(wantNoOwner);
-	for (int value : {101, 102, 103, 202, 7, 90}) {
+	for (int value : {101, 102, 103, 202}) {
 		wantNoOwner(value);
 	}
+	wantNoOwner(7.0f);
+	wantNoOwner(90);
 	Check("crc: without an owner", noOwner() == wantNoOwner());
 	Check("crc: the owner counted", noOwner() != want());
 	system.Owner = &owner;

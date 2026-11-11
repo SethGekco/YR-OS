@@ -336,6 +336,22 @@ public:
 	// ObjectClass refuses (0, YRpp KickOutResult::Failed).
 	virtual int KickOutUnit(TechnoClass * techno, CellStruct cell);
 
+	// Slot 65 (+0x104), YRpp DrawIfVisible: draws the object when it needs
+	// it and answers whether it did. With a window (Game::hWnd) and outside
+	// Armageddon mode nothing is drawn for an object that is not flagged
+	// for a redraw (unless `force`; YRpp calls the argument EvenIfCloaked)
+	// or is in limbo. NeedsRedraw is cleared; an object whose render
+	// position (slot 43) is off the view is not drawn either, except a
+	// particle system. `*bounds` is cut down to its overlap with the
+	// battlefield's rectangle (DSurface::ViewBounds; all zero without
+	// one), and the object is drawn (slot 69) at its client position,
+	// moved left and up by what the cut took off the view's corner. The
+	// third argument is not read. AnimClass (0x422C70) and VoxelAnimClass
+	// (0x749B20) override it; BuildingClass (0x43CEA0), TerrainClass
+	// (0x71CC50) and UnitClass (0x73B0B0) do too, with bodies that are not
+	// converted (pure there; tests/fakes.h answers).
+	virtual bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown);
+
 	// Slot 66 (+0x108): the cells the object covers, as offsets from its
 	// own cell ending in (0x7FFF, 0x7FFF): the type's list (ObjectTypeClass
 	// slot 36), or a lone terminator for an object without a type.
@@ -419,7 +435,7 @@ public:
 	// player's (the first selected object's house or this one's) is
 	// dropped first. A techno whose type has HasPrimary goes to the front
 	// of CurrentObjects, anything else to the end. TechnoClass and its
-	// descendants override it (0x6FBFA0, not converted).
+	// descendants override it (0x6FBFA0).
 	virtual bool Select();
 
 	// Slot 84 (+0x150): a selected object leaves CurrentObjects, is no
@@ -448,15 +464,38 @@ public:
 	// Slot 91 (+0x16C), YRpp ReceiveDamage: the object takes `*damage`
 	// points from `warhead` (the amount dealt is written back), `distance`
 	// leptons from the blast's centre; the answer says what became of it.
-	// Seven argument words (every body ends in `ret 0x1C`). Pure: the
-	// body (0x5F5390, 1,213 bytes) waits for the AnimClass constructor and
-	// TagClass::RaiseEvent; TechnoClass (0x701900), FootClass (0x4D7330),
-	// BuildingClass (0x442230), InfantryClass (0x517FA0), UnitClass
-	// (0x737C90), AircraftClass (0x4165C0), TerrainClass (0x71B920) and
-	// VeinholeMonsterClass (0x74D5D0) override it; tests/fakes.h records
-	// the call.
+	// Seven argument words (every body ends in `ret 0x1C`).
+	//
+	// ObjectClass's body: nothing (Unaffected) for an object without
+	// health, for no damage, and - unless `ignoreDefenses` - for an Immune
+	// type. Unless `ignoreDefenses` the damage is first scaled by the
+	// warhead against the type's Armor at that distance
+	// (MapClass::GetTotalDamage); a building whose type is not CanC4
+	// always takes at least 1. A negative amount heals up to the type's
+	// Strength and flashes the object (still Unaffected). Otherwise the
+	// health goes down (the amount dealt is capped at the health left)
+	// and the answer is Unchanged, NowYellow when the health crossed half
+	// the Strength, NowRed when it crossed [AudioVisual] ConditionRed, or
+	// NowDead: at health 0 the kill is registered (slot 56 with the
+	// attacker, or slot 57 with `attackingHouse` when that is another
+	// house than the attacker's) and the object disappears for good (slot
+	// 55). An infantry of a Cyborg type that would die and is not legless
+	// yet instead leaves [AudioVisual] InfantryExplode, keeps a quarter of
+	// its Strength, becomes legless and crawls (NowRed). The attached tag
+	// hears the events 0x27 / 0x2A (yellow), 0x28 / 0x2B (red), 0x26 /
+	// 0x29 (first damage from full health), 6 and 0x2C (attacked by an
+	// attacker, not when it died); an object that stops being alive on
+	// the way answers PostMortem. A selected object is redrawn.
+	// `preventPassengerEscape` is not read. `attacker` is read as a
+	// TechnoClass (its Owner) at the kill.
+	//
+	// TechnoClass (0x701900), FootClass (0x4D7330), BuildingClass
+	// (0x442230), InfantryClass (0x517FA0), UnitClass (0x737C90),
+	// AircraftClass (0x4165C0) and TerrainClass (0x71B920) override it
+	// with bodies that are not converted (pure there; tests/fakes.h
+	// records the call).
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse);
 
 	// Slot 92 (+0x170): nothing for an ObjectClass.
 	// gamemd 0x4264A0 ObjectClass::Destroy()

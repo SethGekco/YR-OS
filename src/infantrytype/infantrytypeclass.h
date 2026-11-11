@@ -52,6 +52,7 @@ public:
 	SequenceStruct * Sequence = nullptr; // +0xE3C  the art's sequences (InfantryClass::PlayAnim)
 	int EnterWaterSound = 0;   // +0xEA4  VocClass index, played when an amphibious infantry starts to swim
 	int LeaveWaterSound = 0;   // +0xEA8  and when it is back on land
+	bool Cyborg = false;       // +0xEAC  survives a killing hit once, legless (ObjectClass::ReceiveDamage)
 	bool Occupier = false;     // +0xEB4  may garrison a building (BuildingClass::CanBeOccupiedBy)
 	bool Assaulter = false;    // +0xEB5  may storm a garrisoned building
 	bool Fearless = false;     // +0xEBC  never panics

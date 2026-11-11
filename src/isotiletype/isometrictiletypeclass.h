@@ -79,6 +79,20 @@ public:
 	// YRpp unk_2A4 (a vector of Color16Struct pointers). Named by behavior.
 	DynamicVectorClass<unsigned short *> CellColors; // +0x2A4
 
+	// The tile's index in Array (YRpp's name; the constructor's first
+	// argument).
+	int ArrayIndex = -1; // +0x294
+
+	// The animation that plays on the tile (the tile set's Tile%02dAnim
+	// keys; YRpp's names): the animation type's index in
+	// AnimTypeClass::Array (-1 for none), its offset on the screen in
+	// pixels, which cell of the tile it is attached to (-1 for none) and
+	// its ZAdjust. CellClass::RecalcAttributes makes the animation.
+	int TileAnimIndex = -1;  // +0x2C8
+	Point2D TileOffset{};    // +0x2CC  YRpp: TileXOffset, TileYOffset
+	int TileAttachesTo = -1; // +0x2D4
+	int TileZAdjust = 0;     // +0x2D8
+
 	// (?) The next tile of a chain of look-alikes that starts at this tile
 	// (YRpp unk_2BC), and how many tiles the chain has (YRpp unk_2F0,
 	// "default 1"). Named by behavior: GetVariant walks the chain.
@@ -88,6 +102,10 @@ public:
 	// Whether the tile may be replaced by another (the tile set's Morphable
 	// key): a building that turns into a tile (ToTile) goes only on such.
 	bool Morphable = false; // +0x2E0
+
+	// Whether the tile darkens what flies over the cells behind it (the
+	// tile set's ShadowCaster key; YRpp's name).
+	bool ShadowCaster = false; // +0x2E1
 
 	// (?) The low byte of the tile file's two cell counts, as the loader
 	// last read them (YRpp unk_2E4, unk_2E8). Named by behavior.
@@ -206,6 +224,22 @@ public:
 	// executable) the count is used as it is. Named by behavior.
 	IsometricTileTypeClass * GetVariant(int variant);
 
+	// (?) For a tile of a ShadowCaster set: the cells, as offsets from a
+	// cell holding this tile, that it darkens for things in the air
+	// (CellClass::RecalcAttributes sets CellFlag::DrawDarkenIfInAir on
+	// them): entry ArrayIndex - first of a table of 40 lists for the first
+	// of ShadowCasterSets whose first tile is at most 39 before this one.
+	// A list ends at (0x7FFF, 0x7FFF); its unused places hold the zero
+	// cell, at which the reader stops as well. Null for a tile that casts
+	// no shadow or belongs to no such set. Named by behavior.
+	CellStruct const * GetShadowCells() const;
+
+	// (?) The first tile of each tile set with ShadowCaster=yes, in the
+	// theater INI's order, 0 for the places not used (five ints at
+	// 0xAA102C; the tile loader 0x545150, not converted, fills them).
+	// Named by behavior.
+	static int ShadowCasterSets[5]; // 0xAA102C
+
 	// (?) The LandType of each ground kind a tile file names (16 ints at
 	// 0x8288E4). Named by behavior.
 	static LandType const LandKinds[16]; // 0x8288E4
@@ -243,4 +277,8 @@ public:
 	static int ClearToRoughLat;   // 0xAA1134
 	static int ClearToPaveLat;    // 0xAA10A8
 	static int WaterBridge;       // 0xAA1090
+	static int Tunnels;           // 0xAA1054
+	static int TrackTunnels;      // 0xABB108
+	static int DirtTunnels;       // 0xAA10B4
+	static int DirtTrackTunnels;  // 0xABAD2C
 };

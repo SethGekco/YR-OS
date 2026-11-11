@@ -227,3 +227,29 @@ long VeinholeMonsterClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
 }
+
+// gamemd 0x74D5D0 VeinholeMonsterClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)
+DamageState VeinholeMonsterClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
+{
+	DamageState const result = ObjectClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
+		preventPassengerEscape, attackingHouse);
+	if (result == DamageState::Unaffected) {
+		return result;
+	}
+	if (result == DamageState::NowDead) {
+		NextState = 3; // +0xCC
+		AbstractClass::AnnounceExpiredPointer(this, false);
+		return result;
+	}
+	if (result == DamageState::PostMortem) {
+		return DamageState::PostMortem;
+	}
+	// Hurt: state 2 next, held for 120 frames. (The timer's clock word,
+	// +0xF0, takes an uninitialized stack word in the original; it is left
+	// alone.)
+	NextState = 2;
+	UpdateStateTimer.StartTime = Unsorted::CurrentFrame; // +0xEC
+	UpdateStateTimer.TimeLeft = 0x78;                    // +0xF4
+	return result;
+}

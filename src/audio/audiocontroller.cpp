@@ -1,7 +1,10 @@
 #include "audio/audiocontroller.h"
 
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
 #include "game/game.h"
 #include "platform/stricmp.h"
+#include "super/chronoscreeneffect.h"
 
 #include <cstring>
 #include <new>
@@ -598,4 +601,372 @@ void AudioChannelTag::SetFlag10()
 	Driver->Lock(this);
 	Flags |= 0x10;
 	Driver->Unlock(this);
+}
+
+// gamemd 0x401F80 AudioSampleTag::Use() (?)
+void AudioSampleTag::Use()
+{
+	++UseCount;
+}
+
+// gamemd 0x402030 AudioSampleTag::GetSound() (?)
+AudioSoundTag * AudioSampleTag::GetSound()
+{
+	return &Sound;
+}
+
+AudioLevelsTag * Audio::ChannelLevels = nullptr;   // 0x87DE30
+AudioLevelsTag * Audio::SpeechLevels = nullptr;    // 0x87E740
+AudioLevelsTag * Audio::SpeechLevels2 = nullptr;   // 0x87E750
+unsigned long long Audio::StreamInterval = 0;      // 0x87E780
+
+// What SetSound (0x402790) and SoundDone (0x402330) both do with a sound
+// that is there: the same instructions in the executable.
+static void StandAtStart(AudioChannelTag * channel, AudioSoundTag * sound)
+{
+	AudioSoundFragmentTag * const first = sound->FirstFragment();
+	channel->Fragment = first;
+	if (first != nullptr) {
+		channel->Data = first->Data;
+		channel->DataSize = first->Size;
+		channel->DataLeft = first->Size;
+		sound->Data = nullptr; // quirk: the sound loses its own block
+		return;
+	}
+	channel->Data = sound->Data;
+	channel->DataSize = sound->Size;
+	channel->DataLeft = sound->Size;
+}
+
+// gamemd 0x402790 AudioChannelTag::SetSound(AudioSoundTag *) (?)
+void AudioChannelTag::SetSound(AudioSoundTag * sound)
+{
+	unknown_168 = reinterpret_cast<std::intptr_t>(sound);
+	if (sound != nullptr) {
+		StandAtStart(this, sound);
+	}
+}
+
+// gamemd 0x402220 AudioChannelTag::MixLevels() (?)
+void AudioChannelTag::MixLevels()
+{
+	AudioDeviceTag * const device = Device; // read first
+	Mixed.Init();
+	Mixed.Combine(Levels);
+	Levels.ClearChanged();
+	if (unknown_90 != 0) {
+		Mixed.Combine(*LevelsAt(unknown_90));
+		LevelsAt(unknown_90)->ClearChanged();
+	}
+	if (unknown_94 != 0) {
+		Mixed.Combine(*LevelsAt(unknown_94));
+	}
+	if (unknown_98 != 0) {
+		Mixed.Combine(*LevelsAt(unknown_98));
+	}
+	if (unknown_9C != 0) {
+		Mixed.Combine(*LevelsAt(unknown_9C));
+	}
+	if (device == nullptr) {
+		// Not tested in the executable, which reads the device's levels
+		// at address 0x68.
+		return;
+	}
+	Mixed.Combine(device->Levels);
+	if (device->unknown_E8 != nullptr) {
+		Mixed.Combine(*device->unknown_E8);
+	}
+}
+
+// gamemd 0x402720 AudioChannelTag::Start() (?)
+int AudioChannelTag::Start()
+{
+	if ((Flags & 5) != 0) {
+		return static_cast<int>(0x800F0000u);
+	}
+	if (unknown_168 == 0) {
+		return static_cast<int>(0x80070000u);
+	}
+	Levels.Update();
+	MixLevels();
+	Driver->Lock(this);
+	int const result = Driver->Start(this);
+	if (result == 0) {
+		Flags |= 1;
+	}
+	Driver->Unlock(this);
+	return result;
+}
+
+// gamemd 0x402440 AudioChannelTag::Take(int) (?)
+void AudioChannelTag::Take(int group)
+{
+	Group = group;
+	// Halt (0x4025B0), inline.
+	Driver->Lock(this);
+	if ((Flags & 5) != 0) {
+		Driver->Stop(this);
+	}
+	Driver->Unlock(this);
+	if (Callback != nullptr) {
+		Callback(this);
+	}
+	unknown_168 = 0;
+	Flags |= 8;
+}
+
+// gamemd 0x402190 AudioChannelTag::Reset() (?)
+void AudioChannelTag::Reset()
+{
+	PieceDoneHandler = &PieceDone;   // 0x4022C0
+	SoundDoneHandler = &SoundDone;   // 0x402330
+	FinishedHandler = &Finished;     // 0x4023F0
+	Fill = nullptr;
+	unknown_B4 = 0;
+	unknown_B8 = 0;
+	Callback = nullptr;
+	Event = nullptr;
+	Group = 1;
+	Repeats = 0;
+	Flags = 0;
+	Priority = 0;
+	unknown_94 = reinterpret_cast<std::intptr_t>(Audio::ChannelLevels);
+	unknown_90 = 0;
+	unknown_98 = 0;
+	unknown_9C = 0;
+	Levels.Init();
+	unknown_168 = 0;
+}
+
+// gamemd 0x4024A0 AudioChannelTag::Release() (?)
+void AudioChannelTag::Release()
+{
+	if ((Flags & 8) == 0) {
+		return;
+	}
+	Flags &= ~8u;
+	Reset(); // the same stores, inline
+}
+
+// gamemd 0x4022C0 AudioChannelTag::PieceDone(AudioChannelTag *) (?)
+int AudioChannelTag::PieceDone(AudioChannelTag * channel)
+{
+	if (channel->Fill != nullptr) {
+		int const result = channel->Fill(channel);
+		if (result == 0) {
+			return 0;
+		}
+		channel->DataSize = 0;
+		channel->DataLeft = 0;
+		channel->Data = nullptr;
+		return result;
+	}
+	if (channel->Fragment != nullptr) {
+		// The entry after the fragment, null when that is the ring's head.
+		AudioSoundFragmentTag * const next = static_cast<AudioSoundFragmentTag *>(channel->Fragment->GetFirst());
+		channel->Fragment = next;
+		if (next != nullptr) {
+			channel->Data = next->Data;
+			channel->DataSize = next->Size;
+			channel->DataLeft = next->Size;
+			return 0;
+		}
+	}
+	channel->DataSize = 0;
+	return 0;
+}
+
+// gamemd 0x402330 AudioChannelTag::SoundDone(AudioChannelTag *) (?)
+int AudioChannelTag::SoundDone(AudioChannelTag * channel)
+{
+	if (channel->Repeats != 0) {
+		if (channel->Repeats != -1) {
+			--channel->Repeats;
+		}
+		AudioSoundTag * const sound = channel->GetSound();
+		if (sound != nullptr) {
+			StandAtStart(channel, sound);
+		}
+	} else {
+		channel->unknown_168 = 0;
+	}
+	if (channel->unknown_B4 != 0) {
+		reinterpret_cast<int (*)(AudioChannelTag *)>(channel->unknown_B4)(channel);
+	}
+	if (channel->unknown_168 != 0) {
+		channel->Driver->Again(channel);
+	}
+	return 0;
+}
+
+// gamemd 0x4023F0 AudioChannelTag::Finished(AudioChannelTag *) (?)
+int AudioChannelTag::Finished(AudioChannelTag * channel)
+{
+	channel->unknown_168 = 0;
+	channel->Flags &= ~5u;
+	channel->Repeats = 0;
+	channel->Levels.Init();
+	if (channel->unknown_B8 != 0) {
+		return reinterpret_cast<int (*)(AudioChannelTag *)>(channel->unknown_B8)(channel); // a tail jump
+	}
+	return 0;
+}
+
+// gamemd 0x4035F0 AudioDeviceTag::FindChannel(int) (?)
+AudioChannelTag * AudioDeviceTag::FindChannel(int group)
+{
+	if (group == -1) {
+		group = 1;
+	}
+	int lowestPlaying = 0x7F;
+	AudioChannelTag * playing = nullptr;
+	unsigned playingVolume = 0xFFFFFFFFu;
+	int lowestIdle = 0x7F;
+	AudioChannelTag * idle = nullptr;
+	for (AudioListNode * node = AudioListNode::First(&Channels); node != nullptr; node = AudioListNode::Next_(node)) {
+		AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+		if (channel->Group != group) {
+			continue;
+		}
+		if ((channel->Flags & 0x15) == 0) {
+			return channel;
+		}
+		int const priority = channel->Priority;
+		if ((channel->Flags & 1) != 0) {
+			// The mixed volume as it stands (+0xDC, unsigned).
+			unsigned const volume = static_cast<unsigned>(channel->Mixed.Volume.Current);
+			if (priority < lowestPlaying) {
+				playingVolume = volume;
+				lowestPlaying = priority;
+				playing = channel;
+			} else if (priority == lowestPlaying && volume < playingVolume && playingVolume - volume >= 0x666) {
+				lowestPlaying = priority;
+				playing = channel;
+				playingVolume = volume;
+			}
+		} else if (priority < lowestIdle) {
+			lowestIdle = priority;
+			idle = channel;
+		}
+	}
+	if (idle != nullptr && lowestIdle <= lowestPlaying) {
+		return idle;
+	}
+	return playing;
+}
+
+// gamemd 0x4036C0 AudioDeviceTag::TakeChannel(int) (?)
+AudioChannelTag * AudioDeviceTag::TakeChannel(int group)
+{
+	AudioChannelTag * const channel = FindChannel(1);
+	if (channel != nullptr) {
+		channel->Take(group);
+	}
+	return channel;
+}
+
+// gamemd 0x403730 AudioDeviceTag::HaltChannels(int) (?)
+void AudioDeviceTag::HaltChannels(int group)
+{
+	// The next channel is read before this one is halted.
+	for (AudioListNode * node = AudioListNode::First(&Channels); node != nullptr;) {
+		AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+		node = AudioListNode::Next_(node);
+		if (group == -1 || channel->Group == group) {
+			channel->Halt();
+		}
+	}
+}
+
+// gamemd 0x403770 AudioDeviceTag::PauseChannels(int) (?)
+void AudioDeviceTag::PauseChannels(int group)
+{
+	for (AudioListNode * node = AudioListNode::First(&Channels); node != nullptr; node = AudioListNode::Next_(node)) {
+		AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+		if ((channel->Flags & 1) != 0 && (group == -1 || channel->Group == group)) {
+			channel->Pause();
+		}
+	}
+}
+
+// gamemd 0x4037C0 AudioDeviceTag::ResumeChannels(int) (?)
+void AudioDeviceTag::ResumeChannels(int group)
+{
+	for (AudioListNode * node = AudioListNode::First(&Channels); node != nullptr; node = AudioListNode::Next_(node)) {
+		AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+		if ((channel->Flags & 4) != 0 && (group == -1 || channel->Group == group)) {
+			channel->Resume();
+		}
+	}
+}
+
+// gamemd 0x404FD0 AudioEventTag::PauseAll() (?)
+void AudioEventTag::PauseAll()
+{
+	if (AudioController::SystemStarted == 0) {
+		return;
+	}
+	for (AudioListNode * node = List.Next; node != &List; node = node->Next) {
+		static_cast<AudioEventTag *>(node)->Pause(); // 0x4053E0, inline
+	}
+}
+
+// gamemd 0x405040 AudioEventTag::ResumeAll() (?)
+void AudioEventTag::ResumeAll()
+{
+	if (AudioController::SystemStarted == 0) {
+		return;
+	}
+	for (AudioListNode * node = List.Next; node != &List; node = node->Next) {
+		static_cast<AudioEventTag *>(node)->Resume(); // 0x405430, inline
+	}
+}
+
+// gamemd 0x406EA0 Audio::PauseEffects() (?)
+void Audio::PauseEffects()
+{
+	if (Device != nullptr) {
+		Device->PauseChannels(1);
+	}
+	AudioEventTag::PauseAll();
+	VocClass::PauseAllTracked(); // a tail jump
+}
+
+// gamemd 0x406EC0 Audio::ResumeEffects() (?)
+void Audio::ResumeEffects()
+{
+	VocClass::ResumeAllTracked();
+	AudioEventTag::ResumeAll();
+	if (Device != nullptr) {
+		Device->ResumeChannels(1); // a tail jump
+	}
+}
+
+// gamemd 0x406F00 Audio::Pause() (?)
+void Audio::Pause()
+{
+	if (!ChronoScreenEffect::Active()) {
+		// PauseEffects (0x406EA0), inline.
+		if (Device != nullptr) {
+			Device->PauseChannels(1);
+		}
+		AudioEventTag::PauseAll();
+		VocClass::PauseAllTracked();
+	}
+	VoxClass::Pause();
+	VoxClass::PauseSecondStream(); // a tail jump
+}
+
+// gamemd 0x406F40 Audio::Resume() (?)
+void Audio::Resume()
+{
+	VoxClass::ResumeSecondStream();
+	VoxClass::Resume();
+	// ResumeEffects (0x406EC0), inline; the chrono screen effect is not
+	// asked here.
+	VocClass::ResumeAllTracked();
+	AudioEventTag::ResumeAll();
+	if (Device != nullptr) {
+		Device->ResumeChannels(1); // a tail jump
+	}
 }

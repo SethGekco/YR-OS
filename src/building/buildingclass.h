@@ -219,6 +219,9 @@ public:
 	// Slot 75 (+0x12C). Pure: BuildingClass's body (0x455C20) waits for
 	// 0x465570.
 	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
+	// Slot 65 (+0x104). Pure: BuildingClass's body (0x43CEA0) is not
+	// converted.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override = 0;
 	// Slot 91 (+0x16C). Pure: BuildingClass's body (0x442230) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,

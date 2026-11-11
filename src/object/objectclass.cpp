@@ -1341,3 +1341,240 @@ template int DynamicVectorClass<ObjectClass *>::FindItemIndex(ObjectClass * cons
 template int VectorClass<ObjectClass *>::GetItemIndex(ObjectClass * const *) const;
 // gamemd 0x40CCC0 VectorClass<ObjectClass *>::GetItem(int) const
 template ObjectClass * VectorClass<ObjectClass *>::GetItem(int) const;
+
+#include "animtype/animtypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x5F5390 ObjectClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)
+DamageState ObjectClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
+{
+	(void)preventPassengerEscape; // never read
+	int const health = Health; // +0x6C
+	if (health <= 0 || *damage == 0) {
+		return DamageState::Unaffected;
+	}
+	if (!ignoreDefenses && GetType()->Immune) { // slot 34; +0x233
+		return DamageState::Unaffected;
+	}
+	int const strength = GetType()->Strength; // +0xA0
+	if (!ignoreDefenses) {
+		*damage = MapClass::GetTotalDamage(*damage, warhead, GetType()->Armor, distance); // +0x9C
+	}
+	// A building that cannot be blown up with C4 always takes something.
+	if (WhatAmI() == AbstractType::Building && !static_cast<BuildingClass *>(this)->Type->CanC4) { // +0x520; +0x1577
+		if (*damage < 1) {
+			*damage = 1;
+		}
+	}
+	if (*damage == 0) {
+		return DamageState::Unaffected;
+	}
+	if (*damage < 0) {
+		// Healing, up to the type's Strength.
+		int const before = Health;
+		Health = before - *damage;
+		if (Health > strength) {
+			Health = strength;
+		}
+		if (before != Health) {
+			Flash(7); // slot 82
+		}
+		return DamageState::Unaffected;
+	}
+
+	DamageState result = DamageState::Unchanged;
+	if (health <= *damage) {
+		*damage = health;
+	} else {
+		int const half = strength >> 1;
+		if (health >= half && health - *damage < half) {
+			result = DamageState::NowYellow;
+		}
+	}
+	// fild, fmul QWORD: the red line, chopped; fcomp with C0 / C3 tested.
+	double const red = FPU::Chop_Multiply(static_cast<double>(strength), RulesClass::Instance->ConditionRed); // +0x1708
+	if (static_cast<double>(health) > red && static_cast<double>(health - *damage) < red) {
+		result = DamageState::NowRed;
+	}
+	Health = health - *damage;
+
+	if (Health <= 0 && WhatAmI() == AbstractType::Infantry && !ignoreDefenses) {
+		InfantryClass * const infantry = static_cast<InfantryClass *>(this);
+		if (infantry->Type->Cyborg && !infantry->Crawling) { // +0x6C0, +0xEAC; +0x6DB
+			// A cyborg loses its legs instead of dying.
+			CoordStruct const here = Location; // +0x9C
+			GameNew<AnimClass>(RulesClass::Instance->InfantryExplode, here, 0, 1, 0x600u, 0, false); // +0x9C
+			// A quarter of the type's Strength (the double 0.25 at
+			// 0x7EF250), truncated, at least 1.
+			int left = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(infantry->Type->Strength), 0.25));
+			if (left <= 1) {
+				left = 1;
+			}
+			Health = left;
+			infantry->Crawling = true;
+			infantry->PlayAnim(Sequence::Crawl, true, false); // slot 342
+			result = DamageState::NowRed;
+		}
+	}
+
+	CellStruct const none{InitialValues::g_ac1360, InitialValues::g_ac1362}; // the zero cell at 0xAC1360
+	int const left = Health;
+	if (result == DamageState::NowYellow) {
+		if (attacker != nullptr && AttachedTag != nullptr) { // +0x34
+			AttachedTag->RaiseEvent(0x27, this, none, false, nullptr);
+		}
+		if (!IsAlive) { // +0x90
+			return DamageState::PostMortem;
+		}
+		if (AttachedTag != nullptr) {
+			AttachedTag->RaiseEvent(0x2A, this, none, false, nullptr);
+		}
+	}
+	if (!IsAlive) {
+		return DamageState::PostMortem;
+	}
+	if (result == DamageState::NowRed) {
+		if (attacker != nullptr && AttachedTag != nullptr) {
+			AttachedTag->RaiseEvent(0x28, this, none, false, nullptr);
+		}
+		if (!IsAlive) {
+			return DamageState::PostMortem;
+		}
+		if (AttachedTag != nullptr) {
+			AttachedTag->RaiseEvent(0x2B, this, none, false, nullptr);
+		}
+	}
+	if (!IsAlive) {
+		return DamageState::PostMortem;
+	}
+	// The first damage to an object at full strength.
+	if (Health != health && GetType() != nullptr && health == GetType()->Strength) {
+		if (attacker != nullptr && AttachedTag != nullptr) {
+			AttachedTag->RaiseEvent(0x26, this, none, false, nullptr);
+		}
+		if (AttachedTag != nullptr && IsAlive) {
+			AttachedTag->RaiseEvent(0x29, this, none, false, nullptr);
+		}
+		if (AttachedTag != nullptr) {
+			if (!IsAlive) {
+				return DamageState::PostMortem;
+			}
+			if (attacker != nullptr) {
+				// Quirk kept: event 0x29 a second time, now naming the
+				// attacker.
+				AttachedTag->RaiseEvent(0x29, this, none, false, static_cast<TechnoClass *>(attacker));
+			}
+		}
+	}
+	if (!IsAlive) {
+		return DamageState::PostMortem;
+	}
+	// An event that took the rest of the health.
+	if (left > 0 && Health <= 0) {
+		return DamageState::PostMortem;
+	}
+
+	if (Health == 0) {
+		// The attacker is read as a techno here (its Owner, +0x21C).
+		HouseClass * const attackerOwner = attacker != nullptr ? static_cast<TechnoClass *>(attacker)->Owner : nullptr;
+		if (attackingHouse == nullptr || (attacker != nullptr && attackingHouse == attackerOwner)) {
+			RegisterDestruction(static_cast<TechnoClass *>(attacker)); // slot 56
+		} else {
+			RegisterKill(attackingHouse); // slot 57
+		}
+		result = DamageState::NowDead;
+		Disappear(true); // slot 55
+	}
+	if (!IsAlive) {
+		return result;
+	}
+	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead) {
+		AttachedTag->RaiseEvent(6, this, none, false, static_cast<TechnoClass *>(attacker));
+	}
+	if (!IsAlive) {
+		return result;
+	}
+	if (attacker != nullptr && AttachedTag != nullptr && result != DamageState::NowDead) {
+		AttachedTag->RaiseEvent(0x2C, this, none, false, static_cast<TechnoClass *>(attacker));
+	}
+	if (!IsAlive) {
+		return result;
+	}
+	// (The answer is also compared with 0, which it never is here.)
+	if (IsSelected) { // +0x83
+		Mark(MarkType::Change); // slot 73
+	}
+	return result;
+}
+
+// gamemd 0x5F4B10 ObjectClass::DrawIfVisible(RectangleStruct *, bool, DWORD)
+// (Ghidra's FUN_005F4B10; slot 65 of ObjectClass's vtable, YRpp's name.)
+bool ObjectClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+{
+	(void)unknown; // never read
+	if (!Unsorted::ArmageddonMode && Game::hWnd != nullptr) { // 0xA8ED6B, 0xB73550
+		if (!force && !NeedsRedraw) { // +0x80
+			return false;
+		}
+		if (InLimbo) { // +0x81
+			return false;
+		}
+	}
+	NeedsRedraw = false;
+	CoordStruct where;
+	Point2D point;
+	// A particle system (kind 0x18) is drawn wherever it is.
+	if (!TacticalClass::Instance->CoordsToClient(GetRenderCoords(&where), &point) // slot 43
+		&& WhatAmI() != AbstractType::ParticleSystem) {
+		return false;
+	}
+
+	// `*bounds` becomes its overlap with the battlefield's rectangle (the
+	// rectangle intersection, inlined): all zero when either is empty or
+	// they do not meet.
+	RectangleStruct const view = DSurface::ViewBounds; // 0x886FA0
+	RectangleStruct cut{0, 0, 0, 0};
+	if (bounds->Width > 0 && bounds->Height > 0 && view.Width > 0 && view.Height > 0) {
+		int x = view.X;
+		int y = view.Y;
+		int width = view.Width;
+		int height = view.Height;
+		if (view.X < bounds->X) {
+			width = view.Width + (view.X - bounds->X);
+			x = bounds->X;
+		}
+		if (width >= 1) {
+			if (view.Y < bounds->Y) {
+				height = view.Height + (view.Y - bounds->Y);
+				y = bounds->Y;
+			}
+			if (height >= 1) {
+				if (bounds->X + bounds->Width < width + x) {
+					width = (bounds->X - x) + bounds->Width;
+				}
+				if (width >= 1) {
+					if (bounds->Y + bounds->Height < y + height) {
+						height = (bounds->Y + bounds->Height) - y;
+					}
+					if (height >= 1) {
+						cut = RectangleStruct{x, y, width, height};
+					}
+				}
+			}
+		}
+	}
+	*bounds = cut;
+	// What the cut took off the view's left and top comes off the
+	// position.
+	if (bounds->X > view.X) {
+		point.X += view.X - bounds->X;
+	}
+	if (bounds->Y > view.Y) {
+		point.Y += view.Y - bounds->Y;
+	}
+	DrawIt(&point, bounds); // slot 69
+	return true;
+}

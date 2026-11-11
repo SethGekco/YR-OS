@@ -68,6 +68,10 @@ public:
 	// qualified name.
 	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override;
 
+	// Slot 65 (+0x104). Pure: TerrainClass's body (0x71CC50) is not
+	// converted.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override = 0;
+
 	// Slot 91 (+0x16C). Pure: TerrainClass's body (0x71B920) waits for
 	// the AnimClass constructor and MapClass::DamageArea.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,

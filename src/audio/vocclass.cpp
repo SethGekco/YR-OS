@@ -5,6 +5,7 @@
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "platform/com.h"
 #include "platform/stricmp.h"
 #include "runtime/fpu.h"
 #include "tactical/tacticalclass.h"
@@ -461,4 +462,33 @@ int VocClass::IndexOf(VocClass const * voc)
 void VocClass::SetVoicesEnabled(bool enabled)
 {
 	VoicesEnabled = enabled;
+}
+
+// gamemd 0x751620 VocClass::SaveTracked(IStream *) (?)
+long VocClass::SaveTracked(IStream * stream)
+{
+	int const count = TrackedList.Count();
+	long result = stream->Write(&count, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (AudioListNode * node = AudioListNode::First(&TrackedList); node != nullptr; node = AudioListNode::Next_(node)) {
+		VocTrackedSound const * const sound = static_cast<VocTrackedSound *>(node);
+		int record[4]; // index, X, Y, Z
+		record[0] = -1;
+		AudioEventClassTag const * const type = sound->Controller.EventType; // read without the handle's checks
+		if (type != nullptr) {
+			// FindIndex (0x7514D0), inline. (The name is tested for null,
+			// which GetName never answers.)
+			record[0] = FindIndex(type->GetName());
+		}
+		record[1] = sound->Coords.X;
+		record[2] = sound->Coords.Y;
+		record[3] = sound->Coords.Z;
+		result = stream->Write(record, 16, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	return result;
 }

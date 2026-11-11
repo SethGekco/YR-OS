@@ -31,6 +31,14 @@ public:
 	// behavior; CellClass::MarkForRedraw calls it.
 	void QueueCell(CellStruct const * cell);
 
+	// Draws the whole radar picture afresh (YRpp lists it as
+	// MapClass::sub_657CE0). Pending (0x657CE0): its callees, the per-cell
+	// radar drawing 0x655C50 and 0x656150, are not converted, so its
+	// definition is the seam of runtime/pending.h; TechnoClass::CreateGap
+	// and DestroyGap call it. A handler has the signature
+	// void(RadarClass *).
+	void sub_657CE0();
+
 	// (?) Queues the radar pixels `cell` covers: its position in the
 	// radar's own coordinates (two wide, one at either edge of the
 	// playable area), clipped to the radar's rectangle, scaled by

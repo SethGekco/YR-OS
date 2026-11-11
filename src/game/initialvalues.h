@@ -241,7 +241,7 @@ inline constexpr int g_886f98 = 0; // gamemd 0x40da80
 inline constexpr int g_886f9c = 0; // gamemd 0x40da80
 // 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/graphics/surface.h, src/object/objectclass.cpp
 inline constexpr int DSurface_ViewBounds = 0; // gamemd 0x40da20
-// 0x886fa4
+// 0x886fa4: also declared in src/cell/cellclass.cpp
 inline constexpr int g_886fa4 = 0; // gamemd 0x40da20
 // 0x886fa8: also declared in src/audio/vocclass.cpp
 inline constexpr int g_886fa8 = 640; // gamemd 0x40da20
@@ -691,7 +691,7 @@ inline constexpr short g_89a150 = 0; // gamemd 0x421e50
 inline constexpr short g_89a152 = 0; // gamemd 0x421e50
 // 0x89a168 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e3310]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89a168 = 0x1.0c152382d7365p+0; // gamemd 0x421d40
-// 0x89a178
+// 0x89a178: also declared in src/anim/animclass.cpp
 inline constexpr int g_89a178 = 0; // gamemd 0x421e60
 // 0x89a17c
 inline constexpr int g_89a17c = 0; // gamemd 0x421e60
@@ -3225,7 +3225,7 @@ inline constexpr int g_aa1044 = 0; // gamemd 0x543c40
 inline constexpr int g_aa1048 = 0; // gamemd 0x543c40
 // 0xaa104c
 inline constexpr int g_aa104c = 0; // gamemd 0x543c40
-// 0xaa105c
+// 0xaa105c: also declared in src/isotiletype/isometrictiletypeclass.cpp
 inline constexpr short g_aa105c = 0; // gamemd 0x543e00
 // 0xaa105e
 inline constexpr short g_aa105e = 0; // gamemd 0x543e00
@@ -4819,7 +4819,7 @@ inline constexpr int g_ac1354 = 0; // gamemd 0x5f38e0
 inline constexpr int g_ac1358 = 0; // gamemd 0x5f38e0
 // 0xac135c
 inline constexpr int g_ac135c = 0; // gamemd 0x5f38e0
-// 0xac1360
+// 0xac1360: also declared in src/object/objectclass.cpp
 inline constexpr short g_ac1360 = 0; // gamemd 0x5f3890
 // 0xac1362
 inline constexpr short g_ac1362 = 0; // gamemd 0x5f3890
@@ -9056,7 +9056,7 @@ extern double g_89e750;
 extern double g_89e7b8;
 // 0x89e7a0 = (1.0 / [0x89e7b8]) (0x47b1a0)
 extern double g_89e7a0;
-// 0x89e7c0 = ftol(((Math::tan(([0x89e728]=1.5707963267948966 - [0x89e758]=1.0471975511965976)) * [0x89e750]) * 0.5)) (0x47b220); also declared in src/game/globals.h
+// 0x89e7c0 = ftol(((Math::tan(([0x89e728]=1.5707963267948966 - [0x89e758]=1.0471975511965976)) * [0x89e750]) * 0.5)) (0x47b220); also declared in src/cell/cellclass.cpp, src/game/globals.h
 extern int g_89e7c0;
 // 0x89e768 = Math::atan(((double)[0x89e7c0] * 0.00390625)) (0x47b260)
 extern double g_89e768;

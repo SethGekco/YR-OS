@@ -1510,3 +1510,12 @@ void MapClass::AllocateCells()
 		}
 	}
 }
+
+#include "runtime/pending.h"
+
+// pending 0x489280 MapClass::DamageArea(CoordStruct const &, int, TechnoClass *, WarheadTypeClass *, bool, HouseClass *)
+DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, TechnoClass * source,
+	WarheadTypeClass * warhead, bool affectsTiberium, HouseClass * sourceHouse)
+{
+	return Pending::Call<DamageAreaResult>(0x489280, &coords, damage, source, warhead, affectsTiberium, sourceHouse);
+}

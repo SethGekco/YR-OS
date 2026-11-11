@@ -1,9 +1,15 @@
 #include "audio/voxclass.h"
 
+#include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
+#include "game/game.h"
 #include "ini/iniclass.h"
+#include "platform/com.h"
 #include "platform/stricmp.h"
 #include "runtime/fpu.h"
+#include "theme/themeclass.h"
+
+#include <cstdio>
 
 #include <cstring>
 
@@ -20,6 +26,10 @@ AudioStream * VoxClass::Stream = nullptr;       // 0xB1D4CC
 long long VoxClass::Delay = 0;                  // 0xB1D4D0
 int VoxClass::DisableCount = 0;                 // 0xB1D3D8
 int VoxClass::PauseCount = 0;                   // 0xB1D428
+int VoxClass::CurrentType = 0;                  // 0xB1D3B8
+int VoxClass::CurrentPriority = 0;              // 0xB1D3E0
+int VoxClass::TauntsOff = 0;                    // 0xB1D480
+int VoxClass::VolumeLevel = 0xFF;               // 0x846614
 
 // gamemd 0x752CB0 VoxClass::VoxClass(char*)
 VoxClass::VoxClass(char const * name)
@@ -384,6 +394,354 @@ void VoxClass::ResumeSecondStream()
 {
 	if (AudioStream::Instance != nullptr) {
 		AudioStream::Instance->Resume();
+	}
+}
+
+// gamemd 0x752290 VoxClass::Init() (?)
+bool VoxClass::Init()
+{
+	DisableCount = 0;
+	PauseCount = 0;
+	for (AudioListNode & queue : PriorityQueues) {
+		queue.InitHead();
+	}
+	Criticals.InitHead();
+	QueuedInterrupts.InitHead();
+	Reserved = nullptr;
+	QueuesReady = 1;
+	if (Stream == nullptr) {
+		Stream = AudioStream::Create(Audio::GetDevice(), 3000);
+		if (Stream == nullptr) {
+			return false;
+		}
+	}
+	Stream->SetName("EVA Stream"); // 0x84667C
+	Stream->SetChannel94(reinterpret_cast<std::intptr_t>(Audio::SpeechLevels));
+	Stream->SetChannel9C(reinterpret_cast<std::intptr_t>(Audio::SpeechLevels2));
+	return true;
+}
+
+// gamemd 0x752340 VoxClass::Shutdown() (?)
+void VoxClass::Shutdown()
+{
+	ClearQueues();
+	if (Stream != nullptr) {
+		Stream->Halt();
+		Stream->Destroy();
+		Stream = nullptr;
+	}
+}
+
+// gamemd 0x752AD0 VoxClass::InitTauntStream() (?)
+bool VoxClass::InitTauntStream()
+{
+	if (AudioStream::Instance == nullptr) {
+		AudioStream::Instance = AudioStream::Create(Audio::GetDevice(), 3000);
+		if (AudioStream::Instance == nullptr) {
+			return false;
+		}
+	}
+	AudioStream::Instance->SetName("Taunt Stream"); // 0x846688
+	// Quirk: the announcer's stream (0xB1D4CC), not the taunt stream, is
+	// given the level sets; it is not tested for null in the executable.
+	if (Stream != nullptr) {
+		Stream->SetChannel94(reinterpret_cast<std::intptr_t>(Audio::SpeechLevels));
+		Stream->SetChannel9C(reinterpret_cast<std::intptr_t>(Audio::SpeechLevels2));
+	}
+	TauntsOff = 0;
+	return true;
+}
+
+// gamemd 0x752B40 VoxClass::ShutdownTauntStream() (?)
+void VoxClass::ShutdownTauntStream()
+{
+	if (AudioStream::Instance != nullptr) {
+		AudioStream::Instance->Halt();
+		AudioStream::Instance->Destroy();
+		AudioStream::Instance = nullptr;
+	}
+}
+
+// gamemd 0x752B70 VoxClass::PlayTaunt(int) (?)
+bool VoxClass::PlayTaunt(int code)
+{
+	if (AudioStream::Instance == nullptr || TauntsOff != 0) {
+		return false;
+	}
+	int const number = code & 0xF;
+	if (number < 1 || number > 8) {
+		return false;
+	}
+	// By country: an arithmetic shift, then four bits.
+	static char const * const formats[10] = {
+		"taunts\\tauam%02i.wav", // 0x846770
+		"taunts\\tauko%02i.wav", // 0x846758
+		"taunts\\taufr%02i.wav", // 0x846740
+		"taunts\\tauge%02i.wav", // 0x846728
+		"taunts\\taubr%02i.wav", // 0x846710
+		"taunts\\tauli%02i.wav", // 0x8466F8
+		"taunts\\tauir%02i.wav", // 0x8466E0
+		"taunts\\taucu%02i.wav", // 0x8466C8
+		"taunts\\tauru%02i.wav", // 0x8466B0
+		"taunts\\tauyu%02i.wav", // 0x846698
+	};
+	unsigned const country = static_cast<unsigned>(code >> 4) & 0xF;
+	if (country > 9) {
+		return false;
+	}
+	char fileName[20];
+	std::snprintf(fileName, sizeof fileName, formats[country], number); // sprintf
+	return AudioStream::Instance->PlayWAV(fileName, false);
+}
+
+// gamemd 0x7531A0 VoxClass::DeleteAll()
+void VoxClass::DeleteAll()
+{
+	// Stop(true) (0x7529A0), inline.
+	if (Current != nullptr) {
+		Current->State = Idle;
+		Current = nullptr;
+	}
+	if (Stream != nullptr) {
+		Stream->Halt();
+	}
+	ClearQueues();
+	// The first announcement is deleted (its destructor, inline, takes it
+	// out of the array) until none is left.
+	while (Array.Count > 0) {
+		VoxClass * const vox = Array.Items[0];
+		if (vox == nullptr) {
+			// The executable passes a null entry over and looks at it
+			// again, for ever.
+			break;
+		}
+		delete vox;
+	}
+}
+
+// gamemd 0x752760 VoxClass::PlayNext() (?)
+void VoxClass::PlayNext()
+{
+	if (ThemeClass::MusicOff || !Audio::HasDevice() || Stream == nullptr || Stream->IsPlaying() != 0) {
+		return;
+	}
+	// An unsigned 64-bit comparison: the clock must be past the due time.
+	unsigned long long const due = static_cast<unsigned long long>(Stream->GetValue20()) + static_cast<unsigned long long>(Delay);
+	if (!(Game::AudioGetTime() > due)) {
+		return;
+	}
+	if (PauseCount != 0) {
+		return;
+	}
+	if (Current != nullptr) {
+		Current->State = Idle;
+		Current = nullptr;
+	}
+	VoxQueueNode * node = static_cast<VoxQueueNode *>(AudioListNode::First(&QueuedInterrupts));
+	if (node == nullptr) {
+		node = static_cast<VoxQueueNode *>(AudioListNode::First(&Criticals));
+	}
+	if (node != nullptr) {
+		node->Remove();
+		if (Reserved != nullptr) {
+			// Quirk: the reserved request's announcement stays Waiting.
+			delete Reserved;
+			Reserved = nullptr;
+		}
+	} else if (Reserved != nullptr) {
+		node = Reserved;
+		Reserved = nullptr;
+	} else {
+		for (int priority = 3; priority >= 0 && node == nullptr; --priority) {
+			node = static_cast<VoxQueueNode *>(AudioListNode::First(&PriorityQueues[priority]));
+		}
+		if (node == nullptr) {
+			return;
+		}
+		node->Remove();
+	}
+	VoxClass * const vox = node->Vox;
+	int const type = node->Type;
+	int const priority = node->Priority;
+	delete node;
+	if (vox == nullptr) {
+		return;
+	}
+	vox->State = Idle;
+	// strcpy and strcat into a 256-byte local; a file name is 8
+	// characters at most.
+	char fileName[0x100];
+	std::strcpy(fileName, vox->GetFilename()); // inlined
+	std::strcat(fileName, ".WAV");             // 0x844768
+	if (Stream->PlayWAV(fileName, true)) {
+		Delay = 500;
+		Current = vox;
+		CurrentType = type;
+		CurrentPriority = priority;
+		vox->State = Playing;
+	}
+}
+
+// gamemd 0x752480 VoxClass::PlayIndex(int, int, int)
+void VoxClass::PlayIndex(int index, int type, int priority)
+{
+	if (Stream == nullptr || index < 0 || index >= Array.Count || DisableCount != 0) {
+		return;
+	}
+	VoxClass * const vox = Array.Items[index];
+	if (vox == Current) {
+		return;
+	}
+	if (type == -1) {
+		type = static_cast<int>(vox->Type);
+	}
+	if (priority == -1) {
+		priority = static_cast<int>(vox->Priority);
+	}
+	if (Current != nullptr && type == static_cast<int>(VoxType::Interrupt)) {
+		Drain(QueuedInterrupts);
+		// Stop(true) (0x7529A0), inline.
+		if (Current != nullptr) {
+			Current->State = Idle;
+			Current = nullptr;
+		}
+		if (Stream != nullptr) {
+			Stream->Halt();
+		}
+		ClearQueues();
+		Delay = 0;
+	}
+	VoxQueueNode const * const queued = FindQueued(vox);
+	if (queued == nullptr || queued->Type != type) {
+		Enqueue(vox, type, priority);
+	}
+	PlayNext();
+}
+
+// gamemd 0x752700 VoxClass::Play(const char*, int, int)
+void VoxClass::Play(char const * name, int type, int priority)
+{
+	if (name == nullptr) {
+		return;
+	}
+	// FindIndex (0x753250), inline: the count is read again every step.
+	int index = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Platform_Stricmp(name, Array.Items[i]->Name) == 0) {
+			index = i;
+			break;
+		}
+	}
+	PlayIndex(index, type, priority);
+}
+
+// gamemd 0x7529E0 VoxClass::IsBusy() (?)
+bool VoxClass::IsBusy()
+{
+	PlayNext();
+	if (Stream == nullptr) {
+		return false;
+	}
+	// A queue is empty when its head's Prev is the head itself.
+	if (Stream->IsPlaying() != 0 || QueuedInterrupts.Prev != &QueuedInterrupts || Criticals.Prev != &Criticals
+		|| Reserved != nullptr) {
+		return true;
+	}
+	for (AudioListNode const & queue : PriorityQueues) {
+		if (queue.Prev != &queue) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x753000 VoxClass::ReadDialogList(INIClass *) (?)
+void VoxClass::ReadDialogList(INIClass * ini)
+{
+	static char const section[] = "DialogList"; // 0x8467D4
+	if (ini->GetSection(section) == nullptr) {
+		return;
+	}
+	int const count = ini->GetKeyCount(section);
+	for (int i = 0; i < count; ++i) {
+		char name[200];
+		if (ini->ReadString(section, ini->GetKeyName(section, i), "", name, sizeof name) == 0) {
+			continue;
+		}
+		// Find (0x7532D0 without the "<none>" test), inline.
+		VoxClass * vox = nullptr;
+		for (int j = 0; j < Array.Count; ++j) {
+			if (Platform_Stricmp(name, Array.Items[j]->Name) == 0) {
+				vox = Array.Items[j];
+				break;
+			}
+		}
+		if (vox == nullptr) {
+			// The constructor (0x752CB0), inline. (A failed operator new
+			// goes on to LoadFromINI with a null object in the
+			// executable.)
+			vox = new VoxClass(name);
+		}
+		vox->LoadFromINI(ini);
+	}
+}
+
+// gamemd 0x7533B0 VoxClass::Save(IStream *) (?)
+long VoxClass::Save(IStream * stream)
+{
+	unsigned marker = 0x566F7853; // "SxoV"
+	long result = stream->Write(&marker, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	marker = 0x566F7845; // "ExoV"
+	return stream->Write(&marker, 4, nullptr);
+}
+
+// gamemd 0x7533F0 VoxClass::Load(IStream *) (?)
+long VoxClass::Load(IStream * stream)
+{
+	// Stop(true) (0x7529A0), inline.
+	if (Current != nullptr) {
+		Current->State = Idle;
+		Current = nullptr;
+	}
+	if (Stream != nullptr) {
+		Stream->Halt();
+	}
+	ClearQueues();
+	unsigned marker = 0;
+	long result = stream->Read(&marker, 4, nullptr);
+	if (static_cast<int>(result) < 0 || marker != 0x566F7853) { // "SxoV"
+		return result;
+	}
+	result = stream->Read(&marker, 4, nullptr);
+	while (static_cast<int>(result) >= 0) {
+		if (marker == 0x566F7845) { // "ExoV"
+			return result;
+		}
+		if (marker != 0x566F7849) { // "IxoV"
+			return static_cast<long>(static_cast<int>(0x80004005u));
+		}
+		int record[3] = {}; // index, type, priority
+		result = stream->Read(record, 12, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		if (Stream != nullptr && record[0] >= 0 && record[0] < Array.Count) {
+			Enqueue(Array.Items[record[0]], record[1], record[2]);
+		}
+		result = stream->Read(&marker, 4, nullptr);
+	}
+	return result;
+}
+
+// gamemd 0x752AB0 VoxClass::SetVolumeLevel(int) (?)
+void VoxClass::SetVolumeLevel(int level)
+{
+	VolumeLevel = level;
+	if (level >= 0xFF) {
+		VolumeLevel = 0xFF;
 	}
 }
 

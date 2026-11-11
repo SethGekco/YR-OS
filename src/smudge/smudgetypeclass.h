@@ -103,17 +103,12 @@ public:
 	// Quirk kept: the map-legality test (MapClass::CoordinatesLegal) is
 	// made for `cell` itself on every pass, never for the cell being
 	// looked at.
-	// MERGE: the smudge a cell holds is CellClass::SmudgeTypeIndex
-	// (+0x48), which the lower range's header does not declare yet; until
-	// it does every cell counts as holding none.
 	bool CanPlaceHere(CellStruct const * cell, bool ignoreBuildings) const;
 
 	// (?) Writes the smudge into its Width x Height cells from `cell` on:
 	// each cell's SmudgeTypeIndex becomes ArrayIndex and its SmudgeData
 	// the cell's number within the smudge (row * Width + column, as a
 	// byte), and the cell is marked for redraw. Named by behavior.
-	// MERGE: CellClass::SmudgeTypeIndex (+0x48) and SmudgeData (+0x11F)
-	// are not declared yet; until they are only the redraw happens.
 	void PlaceAt(CellStruct const * cell) const;
 
 	// (?) Lays one random smudge at `coords`: of the Burn types

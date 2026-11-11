@@ -9,6 +9,7 @@ class AnimTypeClass;
 class BuildingTypeClass;
 class BulletTypeClass;
 class InfantryTypeClass;
+class OverlayTypeClass;
 class ParticleSystemTypeClass;
 class SmudgeTypeClass;
 class TerrainTypeClass;
@@ -432,4 +433,27 @@ public:
 	int CloakingStages = 0;          // +0x628
 	int RevealTriggerRadius = 0;     // +0x62C  [General], 0x66D530: the radius the reveal-around-waypoint action uncovers
 	int CloakSound = 0;              // +0x6A0  an index into VocClass::Array
+
+	// [CrateRules] WoodCrateImg, CrateImg, WaterCrateImg (overlay types)
+	// and [MultiplayerDefaults] CrateRegen (minutes): the crate code
+	// (src/crate) reads them.
+	OverlayTypeClass * WoodCrateImg = nullptr;   // +0xF8
+	OverlayTypeClass * CrateImg = nullptr;       // +0xFC
+	OverlayTypeClass * WaterCrateImg = nullptr;  // +0x100
+	double CrateRegen = 0.0;                     // +0x1678
+
+	// [General] CliffBackImpassability, read at 0x66D530 as an integer and
+	// kept as a byte: 0 off; otherwise a cell with a cell four or more
+	// levels higher behind it is looked at, and with 2 its open ground
+	// becomes rock (CellClass::RecalcAttributes).
+	signed char CliffBackImpassability = 0;      // +0x664
+
+	// [CombatDamage] TiberiumExplosionDamage, read at 0x66BBB0: what ore
+	// set off by a TiberiumChainReaction animation does around it
+	// (AnimClass::Start).
+	int TiberiumExplosionDamage = 0;             // +0x568
+
+	// [AudioVisual] DropZoneRadius, read at 0x6691E0 (leptons): the area
+	// the drop zone animation uncovers (the AnimClass constructor).
+	int DropZoneRadius = 0;                      // +0x14BC
 };

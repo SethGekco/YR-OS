@@ -1359,3 +1359,59 @@ void MapClass::RecalculateSubZones(CellStruct const & cell)
 	}
 	AStarClass::Instance.AllocateLevelTables();
 }
+
+// gamemd 0x586990 MapClass::Update_Pathfinding_2(DynamicVectorClass<CellStruct> const &)
+void MapClass::Update_Pathfinding_2(DynamicVectorClass<CellStruct> const & cells)
+{
+	// The cell's entry of the two per-cell arrays (0x56D3F0 inlined: this
+	// map's row length and count). Deliberate change, as elsewhere in the
+	// zone code: a map without the array has no entry.
+	auto const entryOf = [this](CellStruct const & cell) -> LevelAndPassabilityStruct2 * {
+		if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
+			return nullptr;
+		}
+		int index = (MapRect.Height + 1 + MapRect.Width) * cell.Y + cell.X; // +0xF8, +0xF4
+		if (index < 0) {
+			index = 0;
+		} else if (index >= ValidMapCellCount) { // +0x6C
+			index = ValidMapCellCount - 1;
+		}
+		return &LevelAndPassabilityStruct2pointer_70[index];
+	};
+	for (int i = cells.Count - 1; i >= 0; --i) {
+		if (!IsWithinUsableArea(cells.Items[i], true)) {
+			continue;
+		}
+		if (LevelAndPassabilityStruct2 * const entry = entryOf(cells.Items[i])) {
+			entry->word_0[0] = 0;
+		}
+		// GetCellAt inlined on the global map's array: a position without
+		// a cell is the invalid cell, which RecalcAttributes passes over.
+		Instance.GetCellAt(cells.Items[i])->RecalcAttributes(-1);
+	}
+	for (int i = cells.Count - 1; i >= 0; --i) {
+		CellStruct const cell = cells.Items[i];
+		if (!IsWithinUsableArea(cell, true)) {
+			continue;
+		}
+		LevelAndPassabilityStruct2 const * const entry = entryOf(cell);
+		if (entry != nullptr && entry->word_0[0] == 0) {
+			RecalculateSubZones(cell);
+		}
+	}
+}
+
+// gamemd 0x5868A0 MapClass::Update_Pathfinding_In(RectangleStruct const &) (?)
+void MapClass::Update_Pathfinding_In(RectangleStruct const & cells)
+{
+	// A local DynamicVectorClass<CellStruct> (vtable 0x7E3890, growing by
+	// 10), its AddItem inlined; freed at the end.
+	DynamicVectorClass<CellStruct> list;
+	for (int x = cells.X; x < cells.Width + cells.X; ++x) {
+		// The bounds are read again each time round.
+		for (int y = cells.Y; y < cells.Height + cells.Y; ++y) {
+			list.AddItem(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+		}
+	}
+	Update_Pathfinding_2(list);
+}

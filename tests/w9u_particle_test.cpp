@@ -142,13 +142,6 @@ int Listed(DynamicVectorClass<AbstractClass *> const & list, AbstractClass const
 	return count;
 }
 
-float FloatOfBits(int bits)
-{
-	float value;
-	std::memcpy(&value, &bits, sizeof value);
-	return value;
-}
-
 void TestParticleType()
 {
 	TheWorld();
@@ -519,7 +512,7 @@ void TestSystemClass()
 		Check("system: listed", ParticleSystemClass::Array.Count == before + 1
 			&& ParticleSystemClass::Array.Items[before] == system);
 		CheckIs("system: twice among the object listeners", Listed(objects, system), 2);
-		Check("system: from the type", system->Type == &type && FloatOfBits(system->SpawnFrames) == 7.0f
+		Check("system: from the type", system->Type == &type && system->SpawnFrames == 7.0f
 			&& system->Lifetime == 90 && system->SparkSpawnFrames == 4 && system->SpotlightRadius == 29);
 		Check("system: the given target coordinates", system->TargetCoords.X == 5000 && system->TargetCoords.Y == 6000
 			&& system->TargetCoords.Z == 70);

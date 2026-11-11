@@ -17,18 +17,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x40c0e0	38	0x7e182c	4	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x40c110	73	0x7e184c	0	VectorClass<CommandClass const*>	CommandClass const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x40c160	73	0x7e182c	0	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x40c230	42	0x7e186c	3	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x40c260	27	0x7e186c	5	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x40c280	13	0x7e188c	6	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e186c:6	-
-0x40c290	62	0x7e188c	1	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e186c:1	-
-0x40c2d0	174	0x7e188c	2	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x40c380	39	0x7e188c	3	VectorClass<LightConvertClass*>	LightConvertClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x40c3b0	51	0x7e188c	4	VectorClass<LightConvertClass*>	LightConvertClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x40c3f0	27	0x7e188c	5	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x40c410	176	0x7e186c	2	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x40c4c0	38	0x7e186c	4	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x40c4f0	73	0x7e188c	0	VectorClass<LightConvertClass*>	LightConvertClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x40c540	73	0x7e186c	0	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x40c820	42	0x7e18bc	3	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
 0x40c850	27	0x7e18bc	5	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
 0x40c870	13	0x7e18dc	6	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e18bc:6	-
@@ -112,18 +100,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x48afa0	38	0x7e5170	4	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x48afd0	73	0x7e5144	0	VectorClass<DamageGroup*>	DamageGroup*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x48b020	73	0x7e5170	0	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x491390	42	0x7e5318	3	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x4913c0	27	0x7e5318	5	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x4913e0	13	0x7e5338	6	VectorClass<ConvertClass*>	ConvertClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e5318:6	-
-0x49ae80	62	0x7e5338	1	VectorClass<ConvertClass*>	ConvertClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e5318:1	-
-0x49aec0	174	0x7e5338	2	VectorClass<ConvertClass*>	ConvertClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x49af70	39	0x7e5338	3	VectorClass<ConvertClass*>	ConvertClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x49afa0	51	0x7e5338	4	VectorClass<ConvertClass*>	ConvertClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x49afe0	27	0x7e5338	5	VectorClass<ConvertClass*>	ConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x49b000	176	0x7e5318	2	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x49b0b0	38	0x7e5318	4	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x49b0e0	73	0x7e5338	0	VectorClass<ConvertClass*>	ConvertClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x49b130	73	0x7e5318	0	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x4a0e10	73	0x7e5cc4	0	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
 0x4a0e60	73	0x7e5d48	0	DynamicVectorClass<IConnectionPoint*>	IConnectionPoint*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x4a0eb0	42	0x7e5cc4	3	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40b640	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
@@ -502,19 +478,9 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x5eee90	38	0x7eef70	4	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x5eeec0	73	0x7eef50	0	VectorClass<MultiMission const*>	MultiMission const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x5eef10	73	0x7eef70	0	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x627d20	42	0x7ef790	3	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x627d50	27	0x7ef790	5	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x627d70	13	0x7ef7b0	6	VectorClass<ColorScheme*>	ColorScheme*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ef790:6	-
 0x627d80	42	0x7ef750	3	DynamicVectorClass<HSVClass>	HSVClass	0x40b640	no	-	DynamicVectorClass::Clear	-	-	3	-	-	-
 0x627db0	35	0x7ef750	5	DynamicVectorClass<HSVClass>	HSVClass	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	3	-	-	-
 0x627de0	37	0x7ef7f0	6	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::GetItem	-	-	3	-	0x7ef750:6	-
-0x627e10	62	0x7ef7b0	1	VectorClass<ColorScheme*>	ColorScheme*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ef790:1	-
-0x627e50	174	0x7ef7b0	2	VectorClass<ColorScheme*>	ColorScheme*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x627f00	39	0x7ef7b0	3	VectorClass<ColorScheme*>	ColorScheme*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x627f30	51	0x7ef7b0	4	VectorClass<ColorScheme*>	ColorScheme*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x627f70	27	0x7ef7b0	5	VectorClass<ColorScheme*>	ColorScheme*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x627f90	176	0x7ef790	2	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x628040	38	0x7ef790	4	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x6281f0	77	0x7ef7f0	1	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::operator==	-	-	3	-	0x7ef750:1	-
 0x6282e0	242	0x7ef7f0	2	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::SetCapacity	-	-	3	-	-	-
 0x6283e0	39	0x7ef7f0	3	VectorClass<HSVClass>	HSVClass	0x40ba50	no	-	VectorClass::Clear	-	-	3	-	-	-
@@ -522,8 +488,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x628470	35	0x7ef7f0	5	VectorClass<HSVClass>	HSVClass	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	3	-	-	-
 0x6284a0	248	0x7ef750	2	DynamicVectorClass<HSVClass>	HSVClass	differs	no	-	DynamicVectorClass::SetCapacity	-	-	3	-	-	-
 0x6285a0	67	0x7ef750	4	DynamicVectorClass<HSVClass>	HSVClass	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	3	-	-	-
-0x6285f0	73	0x7ef7b0	0	VectorClass<ColorScheme*>	ColorScheme*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x628640	73	0x7ef790	0	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x628690	163	0x7ef770	0	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	260	-	-	-
 0x628760	73	0x7ef7f0	0	VectorClass<HSVClass>	HSVClass	0x40bc60	no	-	VectorClass::~VectorClass	-	-	3	-	-	-
 0x6287b0	73	0x7ef750	0	DynamicVectorClass<HSVClass>	HSVClass	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	3	-	-	-

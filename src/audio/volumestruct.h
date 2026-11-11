@@ -79,6 +79,15 @@ struct AudioLevelsTag
 	// (?) Clears the Changed flag of all three. Named by behavior.
 	void ClearChanged();
 
+	// (?) Scales these levels by `other`'s, at once (each new target is
+	// Set and Updated): the volume becomes the product of the two whole
+	// parts shifted right by 14 (0x4000 is full), the middle level the
+	// product of the two whole parts over 100, and the panning moves by
+	// `other`'s distance from the centre (0x2000), held to 0 .. 0x4000.
+	// `other` arrives in EDX. Named by behavior. With `other`'s panning at
+	// the centre this one's is only Updated.
+	void Combine(AudioLevelsTag const & other);
+
 	// (?) `percent` hundredths of the middle level's whole part (its
 	// Current, shifted right by 16, times `percent`, over 100, signed).
 	// Named by behavior; the percentage arrives in EDX.

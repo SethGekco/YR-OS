@@ -77,6 +77,12 @@ public:
 	// Slot 34 (+0x88): the animation's type.
 	ObjectTypeClass * GetType() const override;
 
+	// Slot 65 (+0x104): a voxel animation over a cell the player sees
+	// without fog (AltCellFlag::NoFog on the cell under its position) is
+	// flagged for a redraw first; then ObjectClass's body, with 0 for the
+	// third argument.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
+
 	// Slot 66 (+0x108): no foundation at all (xor eax, eax): null, not a
 	// terminator list.
 	// gamemd 0x74AB40 VoxelAnimClass::GetFoundationData(bool) const

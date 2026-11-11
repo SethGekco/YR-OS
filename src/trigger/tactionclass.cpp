@@ -1238,3 +1238,11 @@ bool TActionClass::RadarEventAdd(HouseClass *, ObjectClass *, TriggerClass *, Ce
 	RadarEventClass::Create(Value, where); // +0x90; the answer is not read
 	return true;
 }
+
+#include "runtime/pending.h"
+
+// pending 0x6DD8B0 TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell)
+{
+	return Pending::Call<bool>(0x6DD8B0, this, house, object, trigger, &cell);
+}

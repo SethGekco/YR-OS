@@ -49,6 +49,16 @@ public:
 	// Every action: the DynamicVectorClass<TActionClass*> at 0xB0E658.
 	static DynamicVectorClass<TActionClass *> Array;
 
+	// Performs the action for `house`, on behalf of `trigger`, with the
+	// object and cell the event came from; true when it did something
+	// (YRpp's name and signature). Pending (0x6DD8B0, 9,530 bytes, 138
+	// callees): its handlers make animations and deal damage, which leads
+	// back here through TagClass::RaiseEvent, so its definition is the
+	// seam of runtime/pending.h until it is converted. A handler has the
+	// signature bool(TActionClass *, HouseClass *, ObjectClass *,
+	// TriggerClass *, CellStruct const *).
+	bool Execute(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
 	// An empty action (kind 0, no arguments), appended to Array (its
 	// ArrayIndex found by searching it), NotifyInvalidType and
 	// NotifyInvalidActionOrEvent.

@@ -63,6 +63,7 @@ enum class CellFlag : unsigned int
 	BridgeHead = 0x100,
 	BridgeBody = 0x400,
 	DrawDarkenIfInAir = 0x10000, // YRpp's name
+	AnimAttached = 0x20000,      // YRpp's name: the tile's animation has been made
 	Fogged = 0x400000,
 };
 
@@ -124,6 +125,7 @@ public:
 	TagClass * AttachedTag = nullptr;           // +0x3C
 	BuildingTypeClass * Rubble = nullptr;       // +0x40  the building type whose rubble lies here (YRpp: Rubble)
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
+	int SmudgeTypeIndex = -1;                   // +0x48  the smudge type lying here (SmudgeTypeClass ArrayIndex), -1 for none
 	int Passability = 0;                        // +0x4C  YRpp PassabilityType: 0 passable .. 6 impassable
 	int WallOwnerIndex = -1;                    // +0x50  the house owning the wall here (ArrayIndex)
 	int InfantryOwnerIndex = -1;                // +0x54  the house of the infantry here; -1 when none occupies the three outer positions
@@ -140,11 +142,14 @@ public:
 	double RadLevel = 0.0;                      // +0xF0
 	RadSiteClass * RadSite = nullptr;           // +0xF8
 	int OccupyHeightsCoveringMe = 0;            // +0x100 buildings up the screen tall enough to hide what stands here (MapClass::AddContentAt counts them)
+	unsigned short Intensity_Normal = 0;        // +0x10A YRpp's name; a brightness of the cell's lighting
 	short TubeIndex = -1;                       // +0x116
 	char Height = 0;                            // +0x11A
 	char Level = 0;                             // +0x11B
 	unsigned char SlopeIndex = 0;               // +0x11C  0 flat, 1..20 the ramp kind (see GetFloorHeight)
-	unsigned char OverlayData = 0;              // +0x11E  the overlay's frame: for ore, how much lies here less one
+	char unknown_11D = 0;                       // +0x11D  YRpp's name; (?) how many 15-pixel steps the tile's picture is taller than 30 pixels (RecalcAttributes)
+	unsigned char OverlayData = 0;              // +0x11E  the overlay's frame: for ore, how much lies here less one; for a wall, the damage stage in the high four bits and the joins in the low four
+	unsigned char SmudgeData = 0;               // +0x11F  which cell of the smudge type's picture lies here
 	char Visibility = 0;                        // +0x120  the shroud picture: -2 covered completely, -1 clear, else the edge frame (TacticalClass::GetOcclusion without fog)
 	char Foggedness = 0;                        // +0x121  the same for the fog
 	unsigned char BlockedNeighbours = 0;        // +0x122  how many of the eight cells around hold a terrain object (TerrainClass::Unlimbo counts them)
@@ -154,6 +159,7 @@ public:
 	int ShroudCounter = 0;                      // +0x130 gap generators covering this cell; -1 when none ever did
 	int GapsCoveringThisCell = 0;               // +0x134 the ceiling the counter is held to
 	bool VisibilityChanged = false;             // +0x138
+	int unknown_13C = 0;                        // +0x13C YRpp's name; (?) gap generators of the player's side covering this cell (TechnoClass::CreateGap)
 	unsigned Flags = 0;                         // +0x140 CellFlag bits
 
 	// The building standing on this cell, or null. The result is a
@@ -500,6 +506,66 @@ public:
 	// with nothing standing on the cell. Named by behavior; TiberiumClass
 	// 0x722AF0 and 0x7228B0 ask it.
 	bool CanTiberiumSpread() const;
+
+	// (?) The growth twin of CanTiberiumSpread: only with the scenario's
+	// TiberiumGrowthEnabled, on a cell holding ore, on flat ground, with
+	// less ore than the ore type's last frame shows (OverlayData below
+	// NumFrames - 1) and of an ore whose GrowthPercentage is at least
+	// 0.00001. Named by behavior; TiberiumClass 0x7233A0 asks it.
+	bool CanTiberiumGrow() const;
+
+	// Works the cell's ground kind, ramp, passability and the path
+	// finder's level entries out afresh from its overlay and tile; `level`
+	// other than -1 also becomes the cell's Level (only on the path that
+	// reads the tile). See the definition for the steps: an overlay that
+	// decides the land by itself, a tile that is gone, the tile's land
+	// with ore on top, a tunnel tile's tube, the tile's animation and the
+	// cells a shadow-casting tile darkens, and [General]
+	// CliffBackImpassability. Nothing happens for MapClass::InvalidCell.
+	// YRpp's name.
+	void RecalcAttributes(int level);
+
+	// Takes up to `amount` units of the ore lying here: with more ore than
+	// that OverlayData drops by `amount`; otherwise the overlay goes, the
+	// cell is worked out afresh (RecalcAttributes), the radar is told, the
+	// cell leaves every ore's spread bytes and the eight neighbours that
+	// are on the map and not queued are queued for spreading. Before
+	// either, a cell holding exactly 12 units is offered for growing
+	// (TiberiumClass::RegisterForGrowth, which refuses a cell that still
+	// holds 12: quirk kept). The overlay's old screen rectangle is
+	// redrawn. Answers how much was
+	// taken: `amount`, or, when the ore went, the old OverlayData (one
+	// less than what lay here: quirk kept); 0 without ore or for an
+	// `amount` below 1. YRpp's name.
+	int ReduceTiberium(int amount);
+
+	// (?) A wall next to this cell changed: for the north, east, south and
+	// west neighbours and then this cell itself, the cell is redrawn and,
+	// when it holds a wall overlay, its four join bits (the low four bits
+	// of OverlayData: north 1, east 2, south 4, west 8) are worked out
+	// again from its own neighbours (ConnectsToOverlay). Five overlay
+	// kinds the executable knows by index disappear at certain stages (2
+	// and 0x1A at 0x20 or 0x30; 0 and 0x16 at 0x10 or 0x20; 1 at 0x20; 3
+	// at 0x10), which is announced as the cell's "pointer" having expired;
+	// then the cell is worked out afresh and, when its passability
+	// changed, so are the path finder's zones. `skipSelf` only keeps a
+	// computation without effect from being made for this cell. Named by
+	// behavior.
+	void UpdateWallConnections(bool skipSelf);
+
+	// Damages the wall overlay here by `damage` (YRpp: ReduceWall): no
+	// wall, or a damage other than -1 that is below the wall type's
+	// Strength and, outside scenario setup, not above a number drawn
+	// between 0 and that Strength, does nothing (false). Else the wall
+	// moves on one damage stage; a wall of more than two stages that
+	// reaches its last one passes 200 points of damage on to each of its
+	// four orthogonal neighbours of the same kind still at their first
+	// stage. Unless `damage` is -1, a wall that has not reached its last
+	// stage with no joins left stays (false). Otherwise it goes: the cell
+	// is worked out afresh, zones recalculated, the four orthogonal
+	// neighbours told (UpdateWallConnections), the removal announced and
+	// the eight neighbours' BlockedNeighbours counted down. True then.
+	bool DamageWall(int damage);
 
 	// (?) When something stands on the bridge over this cell (the low
 	// byte of AltOccupationFlags): every FootClass in the 5 x 5 cells

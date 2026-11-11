@@ -1779,6 +1779,288 @@ were not reached.
   0x406F00 <- 0x403770, 0x404FD0); `ParticleSystemClass::Update` 0x62FD60
   (five callees); the locomotor `Process` / `Move_To` bodies.
 
+## Decisions of wave 10a (2026-11-11)
+
+Pending seams, then three agents at once: the foundation pass (25
+functions, `tests/w10a_*`), the palette-conversion classes (62,
+`tests/w10x_*`) and the audio stream layer (79, `tests/w10y_*`). An earlier
+step of the same day claimed 122 vector functions of the wave 9b classes
+(`tests/w10v_*`).
+
+- Pending seams. The AnimClass constructor, `CellClass::RecalcAttributes`,
+  `MapClass::DamageArea`, `ObjectClass::ReceiveDamage`,
+  `TagClass::RaiseEvent` and `TActionClass::Execute` call each other in
+  one strongly connected group, so no order of whole conversions can enter
+  it. A function that converted code must call before it can be converted
+  itself is declared in its class header with the signature read from its
+  pseudocode; its definition is the single call
+  `Pending::Call<R>(0xADDRESS, args...)` under a marker that says
+  `pending` where a conversion says `gamemd`. The call aborts with
+  `unconverted function 0x...... called` unless a test installed a handler
+  of the exact signature (`Pending::Handler guard(address, callable);`,
+  `src/runtime/pending.h`); a wrong signature aborts too. Nothing is
+  invented. `tools/ledger.py` keeps such a function at `pseudocode` with
+  `seam` = `pending`; `tools/frontier.py` lets its callers onto the
+  frontier and lists the seam itself as convertible once its own callees
+  are settled. A seam is added only for a callee that cannot enter the
+  frontier without one (it is in a call cycle or blocked behind one), and
+  every seam is reported. A doc comment must not contain a literal pending
+  marker line: the ledger would read it as one.
+- Seams at the end of the wave: `MapClass::DamageArea` 0x489280 (called by
+  `AnimClass::Start`; handler
+  `DamageAreaResult(CoordStruct const *, int, TechnoClass *,
+  WarheadTypeClass *, bool, HouseClass *)`), `TActionClass::Execute`
+  0x6DD8B0 (called by `TriggerClass::FireActions`; handler
+  `bool(TActionClass *, HouseClass *, ObjectClass *, TriggerClass *,
+  CellStruct const *)`), `RadarClass::sub_657CE0` 0x657CE0 (called by
+  `TechnoClass::CreateGap` / `DestroyGap`; handler `void(RadarClass *)`;
+  its callees 0x655C50, 0x656150 are unconverted).
+- The three invented slot 91 placeholders are gone: OverlayClass and
+  SmudgeClass inherit `ObjectClass::ReceiveDamage` 0x5F5390,
+  VeinholeMonsterClass has its own converted body 0x74D5D0.
+- AnimClass is concrete (constructor, `Start`, `Middle`, `Limbo`, `UnInit`
+  and slot 91 are in), so `GameNew<AnimClass>` makes real animations: tile
+  animations in `RecalcAttributes`, the cyborg's InfantryExplode in
+  `ReceiveDamage`, ore debris in `Start`. AnimClass has no converted
+  destructor: animations stay in `AnimClass::Array` (and, after `UnInit`,
+  in `DestroyedObjects`) until a test takes them out and deletes them.
+- `MapClass::AddContentAt` / `RemoveContentAt` reach `RecalcAttributes`
+  through their `requires` helpers, so every Mark Down / Up in a test runs
+  it. Deliberate change: a map without the two path-finder arrays
+  (`LevelAndPassability`, +0x70) has no entries to write (the executable
+  would write through null).
+- `TechnoClass::Select` 0x6FBFA0 is every techno's slot 83. Deliberate: a
+  techno without an owner counts as not the player's, an owner without a
+  country as not passive (`ObjectClass::Select` still reads the owner
+  unchecked later, as the executable).
+- Quirks kept: `ReduceTiberium` answers the old OverlayData (one less than
+  the units) when all ore goes, makes only Y of its redraw rectangle
+  view-relative, and its offer of a 12-unit cell to `RegisterForGrowth` is
+  always refused by that function's own test; `RecalcAttributes` stores the
+  overlay's land first, so ore whose overlay type names a land keeps that
+  land, with a flat-or-ramp-1-to-4 rule for ore;
+  `CellClass::UpdateWallConnections` (?) 0x480630 knows wall kinds by index
+  (2 and 0x1A vanish at 0x20 / 0x30 without resetting the owner; 0 and
+  0x16 at 0x10 / 0x20; 1 at 0x20; 3 at 0x10) and `skipSelf` only guards a
+  computation without effect; `DamageWall` passes 200 on to whole
+  orthogonal neighbours only for walls of more than two stages;
+  `ReceiveDamage` turns a healing amount on a non-CanC4 building into 1
+  point of damage, raises event 0x29 twice from full health (second time
+  with the attacker), answers NowDead (4) at health 0 and PostMortem when
+  an event ends the object; `RaiseEvent` with persistence 1 fires only for
+  the last instance and otherwise only detaches;
+  `IsometricTileTypeClass::GetShadowCells` (?) 0x547370 treats the unused
+  set places (0) as a set starting at tile 0.
+- Deliberate changes, each commented: a velocity range of 0 in the
+  AnimClass constructor gives remainder 0 (division fault in the original);
+  End -1 without a picture stays -1; the stage timer's and the veinhole
+  timer's clock word are left alone (uninitialized stack words); nothing is
+  written through a null animation after a failed allocation; a trigger
+  type without a country passes no house to `Execute`.
+- Slots: ObjectClass 65 `DrawIfVisible` converted with the AnimClass and
+  VoxelAnimClass overrides (BuildingClass 0x43CEA0, TerrainClass 0x71CC50,
+  UnitClass 0x73B0B0 pure with the recording filler `DrawIfVisibleResult`);
+  TechnoClass 261 `CreateGap`, 262 `DestroyGap`; InfantryClass 325-328,
+  338, 339 are overrides. The `requires` guards of the crate, smudge,
+  tiberium-spread and sight code are gone.
+  `ParticleSystemClass::SpawnFrames`
+  is a float and `ParticleClass::Type` a `ParticleTypeClass *`.
+- Not pinned by a test: the zone calls of `UpdateWallConnections` /
+  `DamageWall` (run, effects not pinned); the DropZoneAnim reveal in the
+  AnimClass constructor; the particle loop of `Middle` (ParticleClass is
+  still abstract); `persistent` for persistence 2 in `RaiseEvent`; an
+  allied (not own) gap generator and `RedrawSidebar(2)`; a listed position
+  without a cell and the "already numbered" skip in `Update_Pathfinding_2`.
+- For tests: `tests/w10a_world.h` gives a 16 x 16 cell map (MapRect 4 x 11,
+  so cells around (5, 5) are legal), rules, scenario, tactical view
+  (`view_bound` must be set or CoordsToClient calls everything off-view)
+  and both path-finder arrays; its Reset() gives the rim passability 7 and
+  runs `Update_Pathfinding_1` plus `RebuildSubzones(0..2)`, without which
+  `RecalculateSubZones` recurses without end. Fixtures holding game objects
+  are made in main, not as namespace-scope statics. Houses compared by
+  IsAlliedWith need distinct ArrayIndex values. Test tile indices should be
+  20 or more (`SetupLAT` treats 0..18 as members of the missing sets). Any
+  path into `AnimClass::Start` with a TiberiumChainReaction type, into
+  `FireActions` with actions, or into `CreateGap` / `DestroyGap` of a
+  powered generator needs a seam handler. Code that makes animations really
+  makes them: clean `AnimClass::Array` and `DestroyedObjects.Count`. A test
+  that calls `Select()` on a techno through the vtable runs
+  `TechnoClass::Select`. A class deriving from BuildingClass, TerrainClass
+  or UnitClass outside `Concrete<>` fills slot 65.
+- Palette-conversion classes (62 functions: 26 by hand, 36 vector claims
+  of `ConvertClass *`, `LightConvertClass *`, `ColorScheme *`):
+  - New: `src/convert/convertclass.*` (`ConvertClass`, 0x188 bytes, one
+    vtable slot; `enum class BlitterFlags`; the index-to-class map of both
+    blitter tables is in the class comment), `src/convert/bytepalette.*`
+    (`BytePalette`, 0x300), `src/lighting/lightconvertclass.*`
+    (`LightConvertClass`, 0x1B4), `src/convert/colorscheme.*`
+    (`ColorScheme`,
+    0x33C, and `SchemeNode`; the old `src/color/colorscheme.h` player-colour
+    table is untouched), an abstract `RLEBlitter` base in
+    `graphics/blitters.h` (vtable 0x7E5BA0; Copy takes 10 words, Copy_Tinted
+    11).
+  - Stand-ins marked MERGE: `ScreenSurface::Primary` / `Alternate` for
+    `DSurface::Primary` 0x887308 / `Alternate` 0x887310;
+    `Drawing::HalfbrightMask` / `QuarterbrightMask` 0x8A0DE8 / 0x8A0DEA
+    (belong in drawing.h); `FileSystem::TEMPERAT_PAL` 0x885780 and
+    `ISOx_PAL`
+    0xABBED0 (belong in a FileSystem header). The three `Array` statics are
+    defined by value until the generator emits their initializers 0x48E6A0,
+    0x40C1B0, 0x68C330.
+  - The LightConvertClass constructor 0x555DA0 reads
+    `ScenarioClass::IonLighting` +0x354C, `NukeLighting` +0x3564,
+    `DominatorLighting` +0x3580 (YRpp `LightingStruct`, 0x14 bytes, tint
+    first) through `requires` helpers: until the fields exist, a constructor
+    call during a screen effect stops the program with a message naming
+    them.
+  - All 57 non-RLE blitter classes that `ConvertClass::AllocateBlitters` (?)
+    0x48EBF0 stores are declared with converted slots (50 plain entries,
+    7 on
+    an 8-bit surface). No RLE class is declared: none of the 45 class
+    templates (51 vtables, 0x7E5360 to 0x7E5B00) has converted slots, so
+    `RLEBlitters[]` stays null with a MERGE note (18 entries on 8-bit,
+    all 39
+    on 16-bit) and `SelectRLEBlitter` answers null for now. Missing:
+    `RLEBlitTransXlat`, `RLEBlitTransZRemapXlat`, `RLEBlitTransDarken`,
+    `RLEBlitTransLucent75/50/25`, each also with `ZRead` and `ZReadWrite`;
+    `RLEBlitTransLucent75/50/25ZReadWarp`; the same families with `Alpha`;
+    8-bit only `RLEBlitTransRemapDest` and `RLEBlitTransRemapXlat` (plain,
+    `ZRead`, `ZReadWrite`).
+  - `LightConvertClass::UpdateColors` 0x556090 is from the disassembly (the
+    pseudocode drops the x87 part and misreads the red = -1 case). A
+    light of
+    1000 is the factor 65535, not 65536: the double 0.065536 is just below
+    the number and the product is chopped. Red -1 reuses the remembered
+    colour of that kind (Color1 untinted, Color2 tinted).
+  - Deliberate changes: with 2 to 13 rows the fade length is 0 and the
+    executable divides 0 by 0 for row 0; here that row's plain factor is
+    0x10000 (the game only uses 1, 27 and 53 rows). On an 8-bit surface
+    `UpdateColors` writes 512 bytes a row into a block of 256 a row; here
+    only the bytes that fit are written.
+  - ColorScheme's `BaseColor` bytes are hue, saturation, value, not RGB.
+    Shade i (entries 16 to 31): saturation x sin(50 deg + i x 2 2/3 deg),
+    value x cos(20 deg + i x 4 2/3 deg), with shade 0 using pi/16 for the
+    value; shade 15 is black. `RemapTinted` (?) lights every colour but 240
+    to 254. `ColorScheme::FindByName` answers an index (YRpp declares a
+    pointer); its endless loop (allocation failed, list full, null name)
+    answers -1 and frees the scheme. Null names match nothing in `Find` /
+    `FindIndex`.
+  - Quirks kept: `SelectPlainBlitter` never answers entries 7, 17, 35, 44 (a
+    plain draw with a depth test gets the transparent blitter); entries 24,
+    35 and 44 are all `BlitPlainXlatAlpha`; `DeleteBlitters` frees 33 and 34
+    before 30 to 32; `RepackAll` (?) repacks only row 0; `InitLightConvert`
+    never compares the first entry's colour, and only the first object gets
+    blitters; `~LightConvertClass` leaves `LightConvertClass::Array`;
+    `ColorScheme::ArrayIndex` is one more than the index; 8-bit shade values
+    wrap past the middle row.
+  - Other replaced faults: an effect with no scenario applies the light
+    untinted; `CreateFromFile` with a file under 768 bytes leaves the rest
+    black; a 16-bit table built with `skipBlitters` starts zeroed.
+  - For CellClass 0x47BDB0: the names are
+    `ColorScheme::Array.Items[i]->LightConvert`, `->unknown_314`,
+    `ConvertClass::BytesPerPixel` (+0x04) and `PaletteData` (+0x174).
+  - For tests: set `ScreenSurface::Primary` to a surface that answers
+    `GetBytesPerPixel` before making a ColorScheme (`InitLightConvert`
+    answers null without one); reset `LightConvertClass::ColorMode` and
+    `Drawing::ColorMode` to -1; clear `LightConvertClass::Array` by hand; a
+    16-bit ConvertClass with blitters holds 21 references to the
+    `AlphaLightingRemapClass` of its shade count; `InitLightConvert` masks
+    the light by `GameOptionsClass::Instance.DetailLevel`. The selectors'
+    oracle and the Python model are kept in `re/briefs/w10x-tools/`.
+- Audio stream layer (79 functions: everything under
+  `AudioStream::PlayWAV`, `VoxClass::PlayIndex` / `Play`, `Audio::Pause`):
+  - New `src/audio/audiobuffer.*`: `AudioSoundTag`, `AudioSoundFragmentTag`,
+    `AudioBufferItemTag`, `AudioBufferCursorTag`, `AudioBufferTag`. The
+    stream buffer is a ring of blocks with two cursors: cursor 0 puts in
+    ("Write"), cursor 1 takes out ("Read"); both start at 0xFFFFFC17. The
+    streamer thread uses it too (0x53DE00, 0x53E1D0, 0x53E550, 0x53E6B0,
+    0x53E770), not audio only.
+  - Integer words on the channel: +0x90..+0x9C (level sets), +0xB4 / +0xB8
+    (callbacks) and +0x168 (the sound) are `std::intptr_t`, because
+    `w7a_audio_test` and `w9l_first_test` store plain numbers in them;
+    MERGE:
+    typed pointers once those tests are changed. `Volume` is a reference
+    into
+    `Levels`, so the channel is not copyable. `Event` (+0xC0) is an
+    `AudioListNode *`, since a stream stores itself there.
+  - `AudioStream::Destroy` (?) ends in `delete this`: streams come from
+    `Create` or `new` plus `InitNode()`; the class has no C++
+    destructor. The
+    stream's two channel callbacks 0x407A30 / 0x407A60 are not ledger
+    functions (stored as immediates); they are written from the disassembly
+    without marker as `AudioStream::ChannelFinished` / `ChannelHalted`.
+  - Quirks kept: `PlayWAV` sets flag 4 again on a successful start even when
+    the whole file was already read; a refused start or a non-WAV file stays
+    open in `File`; `InitTauntStream` (?) gives the two speech level sets to
+    the announcer's stream, not the taunt stream; a reserved request
+    freed by
+    a queued interrupt or critical request leaves its announcement Waiting;
+    `VoxClass::Save` writes only the markers "SxoV" and "ExoV";
+    `ReadWAVFile` stores the data size before looking at the format tag and
+    needs an open file.
+  - Faults replaced by a result, each commented: `Create` without a free
+    channel fails (the original writes through null first); a stream without
+    a channel plays nothing; `MixLevels` without a device stops after the
+    channel's own sets; a cursor with no item moves nothing and a zero-size
+    buffer skips the modulo; `Open` with a number outside 0..1 is refused;
+    `AddItems` with a negative count makes nothing; `ReadWAVFile` skips a
+    null size pointer, fails on a format block of 2 GB or more, and
+    frees the
+    block of an earlier "fmt " chunk (the original leaks it);
+    `VoxClass::DeleteAll` stops at a null first entry.
+  - For tests: a fake driver's `Stop` must clear channel flags 1 and 4, as
+    the device does; `AudioStream::List` and the device's `Channels` need
+    `InitHead()`; `PlayWAV` needs `channel.Device` set; `CCFileClass` finds
+    loose files in the working directory (taunt file names contain a literal
+    backslash); tests that fake a device from an int must not call the new
+    device functions.
+- Owed to the next foundation pass:
+  - `ScenarioClass::IonLighting` +0x354C, `NukeLighting` +0x3564,
+    `DominatorLighting` +0x3580 (`LightingStruct`); `DSurface::Primary`
+    0x887308 / `Alternate` 0x887310 in `graphics/surface.h`;
+    `Drawing::HalfbrightMask` / `QuarterbrightMask` in drawing.h; a
+    FileSystem header for the palettes.
+  - The 45 RLE blitter class templates (51 vtables, 0x7E5360 to 0x7E5B00)
+    so that `ConvertClass::RLEBlitters[]` can be filled.
+  - A proper (int, T *) constructor and `operator=` for
+    `DynamicVectorClass<SubzoneConnectionStruct>` (0x589100, 0x58ABD0 stay
+    static helpers); the struct element types the vector generator's
+    storage test does not cover (34 matched functions).
+  - Typed pointers for the audio channel's integer words once
+    `w7a_audio_test` and `w9l_first_test` are changed.
+- Convertible now: `CellClass::BlowUpBridge` 0x47DD70, then 0x47E040 and
+  0x47E470; 0x56EB80; `HouseClass::SellWall` 0x4FCE80 (its refund call
+  needs the disassembly, the pseudocode drops it); the VoxelAnimClass
+  constructor 0x7493B0; 0x487A10; 0x575EE0;
+  `CellClass::ProcessColourComponents` 0x484180, then 0x484050, 0x483E30
+  and the LightSourceClass chain 0x554D50, 0x554AF0, 0x554A60, 0x555150;
+  CellClass 0x47BDB0; `DisplayClass::ProcessClickCoords` 0x692300;
+  0x465570; `BuildingClass::Mark` 0x43F180; the BuildingLightClass
+  constructor 0x435820; AnimTypeClass 0x427B50 and `GetImage` 0x428C30;
+  `GScreenClass::UpdatePrimarySurface` 0x4F4780; `MapClass::NearByLocation`
+  0x56DC20; `MessageListClass::AddMessage` 0x5D3BA0;
+  `TechnoClass::GetFireError` 0x6FC0B0; the VeinholeMonsterClass
+  constructor 0x74C5B0; 0x6CC080 then `SuperClass::Grant` 0x6CB560;
+  0x49FA70 then `HouseClass::RemoveTracking` 0x4FF550;
+  `TActionClass::PlayEVA`
+  0x6E1BB0; `ThemeClass::Scan` 0x7207F0; 0x404E70 then 0x406E80, 0x406EE0;
+  `GadgetClass::GetColorScheme` 0x4E12D0.
+- Still blocked: `MapClass::DamageArea` (the bridge damage helpers
+  0x57BAA0, 0x57CCF0, 0x587180 and their two dozen callees);
+  `TActionClass::Execute` (dozens of handlers and callees); BuildingClass
+  slots 54 and 311; `HouseClass::RegisterLoss` 0x5025F0 (<-
+  `SidebarClass::OnTechnoDestroyed` 0x6A5F20 <- 0x50B370) and so
+  `TechnoClass::SetOwningHouse` 0x7014A0; `HouseClass::Win` / `Lose` (<-
+  0x684240 <- `InputManagerClass::DoSomething` 0x54F720 <- the message pump
+  0x5D4D50 <- 0x53E730, 0x53E770); `MakeAlly` (<- 0x501640);
+  `OverlayClass::Mark` 0x5FC570 (<- 0x485AF0);
+  `FootClass::UpdatePathfinding`
+  0x4D3920 (<- 0x42D170, 0x4CBBA0, 0x500200) and with it the locomotor
+  `Process` / `Move_To` bodies; `ParticleSystemClass::Update` 0x62FD60; the
+  palette-scheme hash table (0x6263D0, 0x626690, 0x626C60 and the HashString
+  functions 0x4F4C30..0x4F4CE0); audio start 0x406B10 and shutdown
+  0x406D40.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

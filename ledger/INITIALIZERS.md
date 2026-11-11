@@ -92,16 +92,14 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 86 |
+| declared in src/ already | 89 |
 | inlined constructor of an unnamed class | 26 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 17 |
 | the constructor is not named (FUN_) | 13 |
 | inlined constructor of IndexClass<unsigned short, CommandClass*> | 1 |
 | element class CommandClass not defined under src/ | 1 |
-| element class LightConvertClass not defined under src/ | 1 |
 | element class IsometricTileClass not defined under src/ | 1 |
 | inlined constructor of ApplicationClass | 1 |
-| element class ConvertClass not defined under src/ | 1 |
 | element class EgoClass not defined under src/ | 1 |
 | element class EMPulseClass not defined under src/ | 1 |
 | inlined constructor of TiberianSunClassFactory | 1 |
@@ -115,7 +113,6 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | element AcceleratorTracker is held by value and needs its complete type (game headers are not included here) | 1 |
 | element class RadBeam not defined under src/ | 1 |
 | fields differ from the default constructor's: +A=0 +A=0 +A=1 +A=0 +A=0 +A=10 +A=0 +A=0 | 1 |
-| element class ColorScheme not defined under src/ | 1 |
 | element UndoInfoStruct is held by value and needs its complete type (game headers are not included here) | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
 | element class MovieHandle not defined under src/ | 1 |
@@ -123,13 +120,15 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-114 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 82 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+117 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 86 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886fa0 (constant DSurface::ViewBounds): src/graphics/surface.h, src/object/objectclass.cpp
+- 0x886fa4 (constant): src/cell/cellclass.cpp
 - 0x886fa8 (constant): src/audio/vocclass.cpp
 - 0x886fac (constant): src/audio/vocclass.cpp
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x887850 (constant): src/aircraft/aircrafttrackerclass.h
+- 0x89a178 (constant): src/anim/animclass.cpp
 - 0x89a1b4 (computed): src/anim/animclass.cpp
 - 0x89c430 (constant): src/beacon/beaconclass.cpp
 - 0x89c818 (constant): src/building/buildingclass.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
@@ -139,7 +138,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89e748 (constant): src/cell/cellclass.cpp
 - 0x89e778 (constant): src/cell/cellclass.cpp
 - 0x89e7b4 (computed): src/cell/cellclass.cpp, src/game/globals.h
-- 0x89e7c0 (computed): src/game/globals.h
+- 0x89e7c0 (computed): src/cell/cellclass.cpp, src/game/globals.h
 - 0x89e870 (computed): src/map/mapclass.cpp
 - 0x89e9f0 (constant): src/cell/cellclass.cpp
 - 0x89f688 (constant Unsorted::AdjacentCell): src/astar/astarclass.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h
@@ -159,6 +158,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xa8f1c0 (computed): src/locomotion/hoverlocomotionclass.cpp
 - 0xa8f200 (constant): src/infantry/infantryclass.cpp
 - 0xa8f234 (computed): src/infantry/infantryclass.cpp
+- 0xaa105c (constant): src/isotiletype/isometrictiletypeclass.cpp
 - 0xabc5a8 (constant): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabc5dc (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabc5e8 (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
@@ -169,6 +169,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabee10 (constant): src/locomotion/mechlocomotionclass.cpp, src/locomotion/mechlocomotionclass.h
 - 0xabee50 (computed): src/locomotion/mechlocomotionclass.cpp
 - 0xac1350 (constant): src/object/objectclass.cpp
+- 0xac1360 (constant): src/object/objectclass.cpp
 - 0xac1380 (constant): src/object/objectclass.cpp
 - 0xac13bc (computed): src/game/globals.h
 - 0xac13c8 (computed): src/game/globals.h, src/map/mapclass.h

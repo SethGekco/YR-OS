@@ -363,3 +363,70 @@ template int DynamicVectorClass<TagClass *>::FindItemIndex(TagClass * const &) c
 template int VectorClass<TagClass *>::GetItemIndex(TagClass * const *) const;
 // gamemd 0x4E82E0 VectorClass<TagClass *>::GetItem(int) const
 template TagClass * VectorClass<TagClass *>::GetItem(int) const;
+
+#include "cell/cellclass.h"
+#include "game/initialvalues.h"
+#include "object/objectclass.h"
+
+// gamemd 0x6E53A0 TagClass::RaiseEvent(TriggerEvent, ObjectClass *, CellStruct, bool, TechnoClass *)
+bool TagClass::RaiseEvent(int event, ObjectClass * object, CellStruct cell, bool forceFire, TechnoClass * source)
+{
+	if (Unsorted::ArmageddonMode || IsExecuting || Destroyed) { // 0xA8ED6B; +0x35, +0x34
+		return false;
+	}
+	if (Type == nullptr) { // +0x24
+		return false;
+	}
+	bool fired = false;
+	bool destroyed = false;
+	bool letGo = false;
+	IsExecuting = true;
+	// The next trigger is read after the current one was handled (a
+	// destroyed trigger is only flagged, not freed, here).
+	for (TriggerClass * trigger = FirstTrigger; trigger != nullptr; trigger = trigger->NextTrigger) { // +0x28
+		if (!trigger->RegisterEvent(event, object, forceFire, Type->Persistence == 2, source)) { // +0x9C
+			continue;
+		}
+		switch (Type->Persistence) {
+		case 0: // volatile
+			trigger->FireActions(object, cell);
+			trigger->Destroy();
+			fired = true;
+			destroyed = true;
+			letGo = true;
+			break;
+		case 1: // semi-persistent: only the last instance fires
+			if (InstanceCount == 1) { // +0x2C
+				trigger->FireActions(object, cell);
+				trigger->Destroy();
+				destroyed = true;
+				fired = true;
+			} else {
+				letGo = true;
+			}
+			break;
+		case 2: // persistent
+			trigger->FireActions(object, cell);
+			fired = true;
+			break;
+		default:
+			break;
+		}
+	}
+	IsExecuting = false;
+
+	if (letGo) {
+		if (object != nullptr && object->AttachedTag == this) { // +0x34
+			object->AttachTrigger(nullptr);
+		}
+		// Any cell but the zero cell (the CellStruct at 0xB0E700).
+		if (cell.X != InitialValues::g_b0e700 || cell.Y != InitialValues::g_b0e702) {
+			MapClass::Instance.GetCellAt(cell)->ReplaceTag(nullptr);
+		}
+	}
+	if (destroyed) {
+		AbstractClass::AnnounceExpiredPointer(this, true);
+		DestroyedObjects.AddItem(this); // 0xB0F698: the vector's own growth rule, inlined
+	}
+	return fired;
+}

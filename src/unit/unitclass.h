@@ -74,6 +74,10 @@ public:
 	// generator) stepping every frame.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 65 (+0x104). Pure: UnitClass's body (0x73B0B0) is not
+	// converted.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override = 0;
+
 	// Slot 91 (+0x16C). Pure: UnitClass's body (0x737C90) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,

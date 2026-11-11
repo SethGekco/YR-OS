@@ -1,5 +1,7 @@
 #pragma once
 
+#include "audio/audiocontroller.h"
+#include "bounce/bounceclass.h"
 #include "object/objectclass.h"
 #include "runtime/vectorclass.h"
 #include "stage/stageclass.h"
@@ -7,11 +9,13 @@
 class AnimTypeClass;
 class HouseClass;
 class BulletClass;
+class LightConvertClass;
 
 // A playing animation (YRpp AnimClass.h): an ObjectClass (0xAC bytes)
-// followed by its stage counter and state. Only the fields the converted
-// functions touch are declared, with their original offsets (MERGE: the
-// constructor, Update, the vtable; the ObjectClass virtuals stay pure).
+// followed by its stage counter and state, with the original offsets. The
+// class is concrete: the slots its vtable (0x7E3354) overrides with bodies
+// that are not converted yet (Update 0x423AC0, DrawIt 0x422CA0, the
+// destructor and others) run ObjectClass's bodies meanwhile (MERGE).
 class AnimClass : public ObjectClass
 {
 public:
@@ -26,10 +30,80 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
-	// Slots 53 and 62 (+0xD4, +0xF8). Pure: AnimClass's bodies (0x425530,
-	// 0x4255B0) are not converted.
-	bool Limbo() override = 0;
-	void UnInit() override = 0;
+	// The loading path and the tests' doubles: nothing but ObjectClass's
+	// construction and the fields' defaults below (not the executable's
+	// constructor; the animation is not listed in Array).
+	AnimClass() = default;
+
+	// An animation of `type` at `coords` (YRpp's constructor). It gets a
+	// new unique id, joins Array, is flagged alive and takes the type's
+	// YSortAdjust; `zAdjust` 0 means the type's ZAdjust. A type with End
+	// -1 learns its frame count from its picture here (halved for a type
+	// with Shadow), and LoopEnd -1 becomes End. The frame timer starts
+	// now at the type's Rate - a number drawn between RandomRate's two
+	// ends when those are set and in order - scaled by the game speed for
+	// a Normalized type. An Air or Top type is put at [General]
+	// FlightLevel, any other on the ground. `reverse`, or the type's
+	// Reverse, starts it on the frame before LoopEnd running backwards.
+	//
+	// Then it goes on the map at `coords` (Unlimbo). A Bouncer type
+	// starts a tumble (Bounce) from where it is, 10 leptons up, with a
+	// random velocity inside MaxXYVel sideways and between MinZVel and
+	// the type's +0x320 upwards; an IsMeteor type instead starts 51 to 70
+	// velocity steps back along a random velocity (Z speed MinZVel) and
+	// tumbles in from there. Both set HasExtras. The type [General]
+	// DropZoneAnim names uncovers DropZoneRadius cells around `coords`
+	// for the player at this computer. RemainingIterations is the type's
+	// LoopCount times `loopCount` (at least 1 each; the product is kept
+	// as a byte and at least 1). With `loopDelay` 0 the animation starts
+	// at once (Start).
+	//
+	// Without a type the animation removes itself again (the body of
+	// UnInit, inlined).
+	AnimClass(AnimTypeClass * type, CoordStruct const & coords, int loopDelay, int loopCount, unsigned flags,
+		int zAdjust, bool reverse);
+
+	// Slot 53 (+0xD4): an animation of an IsVeins type first clears
+	// CellFlag::AnimAttached on the cell under it; then ObjectClass's
+	// Limbo, and when that worked the map forgets the animation
+	// (DisplayClass::Remove). The answer is ObjectClass's.
+	bool Limbo() override;
+
+	// Slot 62 (+0xF8): the object the animation follows is told it is
+	// leaving (the owner's slot 24, AbstractClass's "pointer expired"
+	// family; see the definition), the animation lets go of it
+	// (SetOwnerObject(null)), its start sound stops looping, the type's
+	// StopSound is played where the animation is unless it is inert, and
+	// ObjectClass's UnInit removes it.
+	void UnInit() override;
+
+	// The animation begins playing (YRpp's name): it is redrawn
+	// (Mark(Change)), the type's Report sound plays at its place (an
+	// inert animation, or a type without one, silences the start sound
+	// instead) and the stop sound is silenced. A type whose
+	// MiddleFrameIndex is 0 has its Middle now. Unless inert, a
+	// TiberiumChainReaction type on a cell holding ore takes all the ore
+	// there (CellClass::ReduceTiberium), one time in three leaves one of
+	// the ore's Debris animations 10 leptons up, damages the area with
+	// [CombatDamage] TiberiumExplosionDamage and C4Warhead
+	// (MapClass::DamageArea) and has the cell and the zones around it
+	// worked out afresh.
+	void Start();
+
+	// The animation reaches its middle frame (YRpp's name): the type's
+	// particles are spawned at its place (SpawnsParticle, NumParticles
+	// times, through ParticleSystemClass::Instance), and an animation
+	// less than 30 leptons above the ground leaves its mark: a Scorch
+	// type a burn (always, or one time in two when the type is also
+	// Crater), a Crater type takes 6 units of the ore under it and
+	// leaves a crater (a 300-lepton big one with ForceBigCraters). The
+	// mark's size is that of the type's middle frame, measured on first
+	// use (30 x 30 without a picture).
+	void Middle();
+
+	// Slot 65 (+0x104): nothing (false) while the animation waits out its
+	// LoopDelay; else ObjectClass's body.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
 
 	// Slot 61 (+0xF4): the same as InfantryClass's: clears the animation's
 	// sub-cell bit (CellClass::OccupationBitOfPosition) from the ground's
@@ -90,8 +164,8 @@ public:
 	// gamemd 0x425270 AnimClass::PowerUp() (?)
 	void PowerUp() { PowerOff = false; }
 
-	// Every animation in play (YRpp AnimClass::Array). The constructor
-	// that enters them is not converted.
+	// Every animation in play (YRpp AnimClass::Array): the constructor
+	// enters them; the destructor that takes them out is not converted.
 	static DynamicVectorClass<AnimClass *> & Array; // 0xA8E9A8
 
 	// (?) Stores the bullet the animation belongs to (AttachedBullet) and
@@ -99,19 +173,44 @@ public:
 	void SetAttachedBullet(BulletClass * bullet);
 	void SetOwnerHouse(HouseClass * house);
 
+	// Names from YRpp's AnimClass.h.
 	StageClass Animation;             // +0xAC  Value is the current frame
 	AnimTypeClass * Type = nullptr;   // +0xC8
 	ObjectClass * OwnerObject = nullptr; // +0xCC  the object the animation follows
+	int unknown_D0 = 0;               // +0xD0  YRpp: only set in the constructor (-1) and destructor
+	LightConvertClass * LightConvert = nullptr; // +0xD4  the palette it is drawn with (a building's, an ore's)
+	int LightConvertIndex = 0;        // +0xD8  the constructor stores -1
+	char PaletteName[0x20] = {};      // +0xDC
+	int TintColor = 0;                // +0xFC  the constructor stores 1000
 	int ZAdjust = 0;                  // +0x100
 	int YSortAdjust = 0;              // +0x104  the type's YSortAdjust
+	CoordStruct FlamingGuyCoords{};   // +0x108
+	int FlamingGuyRetries = 0;        // +0x114
 	bool IsBuildingAnim = false;      // +0x118
 	bool UnderTemporal = false;       // +0x119  the building it belongs to is being warped out
 	bool Paused = false;              // +0x11A  does not advance or deal damage
 	bool Unpaused = false;            // +0x11B  set when unpaused
 	int PausedAnimFrame = 0;          // +0x11C  the frame it was paused at
+	bool Reverse = false;             // +0x120  played from the end to the start
+	BounceClass Bounce;               // +0x128  the tumble of a Bouncer or IsMeteor type
+	unsigned char TranslucencyLevel = 0; // +0x178
+	bool TimeToDie = false;           // +0x179
 	BulletClass * AttachedBullet = nullptr; // +0x17C
 	HouseClass * Owner = nullptr;      // +0x180  the house whose colours it is drawn in (YRpp: used for remap)
+	int LoopDelay = 0;                // +0x184  the constructor's `loopDelay`; 0 starts the animation at once
+	double Accum = 0.0;               // +0x188  the constructor stores 1.0
+	unsigned AnimFlags = 0;           // +0x190  the constructor's `flags` (blitter flags)
+	bool HasExtras = false;           // +0x194  a Bouncer or IsMeteor type: Bounce is in use
 	unsigned char RemainingIterations = 0; // +0x195  loops left before the animation removes itself
+	bool UseCellLightConvert = false; // +0x196  set on tile animations
+	bool DeleteOnMapCleanup = false;  // +0x197  set on tile animations
+	bool IsInert = false;             // +0x198  YRpp's name: no sounds, no damage, no chain reaction
 	bool IsFogged = false;            // +0x199  its building is shown by a FoggedObjectClass
+	bool FlamingGuyExpire = false;    // +0x19A
+	bool UnableToContinue = false;    // +0x19B
+	bool SkipProcessOnce = false;     // +0x19C  the constructor sets it
+	bool Invisible = false;           // +0x19D
 	bool PowerOff = false;            // +0x19E  a powered animation without power
+	AudioController StartSoundAudioController; // +0x1A0
+	AudioController StopSoundAudioController;  // +0x1B4
 };

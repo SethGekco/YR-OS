@@ -65,8 +65,8 @@ void ParticleSystemClass::ComputeCRC(CRCEngine & crc) const
 	if (Target != nullptr) {
 		crc(Target->Fetch_ID());
 	}
-	// SpawnFrames goes through the float overload (0x4A1D70) in the
-	// original and Lifetime through the int one: the same four bytes each.
+	// SpawnFrames goes through the float overload (0x4A1D70), Lifetime
+	// through the int one.
 	crc(SpawnFrames); // +0xE8
 	crc(Lifetime);    // +0xEC
 }
@@ -100,9 +100,8 @@ ParticleSystemClass::ParticleSystemClass(ParticleSystemTypeClass * type, CoordSt
 	TargetCoords = CoordStruct{InitialValues::g_ac4a58, InitialValues::g_ac4a5c, InitialValues::g_ac4a60}; // the zero coordinates at 0xAC4A58
 	Owner = nullptr;
 	Target = nullptr;
-	// fild / fstp: the type's int as a float (see the field's note).
-	float const frames = static_cast<float>(type->SpawnFrames); // type +0x29C
-	std::memcpy(&SpawnFrames, &frames, sizeof frames);
+	// fild / fstp: the type's int as a float.
+	SpawnFrames = static_cast<float>(type->SpawnFrames); // type +0x29C
 	Lifetime = type->Lifetime;                 // type +0x2B8
 	SparkSpawnFrames = type->SparkSpawnFrames; // type +0x300
 	SpotlightRadius = 29;

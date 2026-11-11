@@ -86,6 +86,7 @@ template TiberiumClass * VectorClass<TiberiumClass *>::GetItem(int) const;
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
+#include "runtime/fpu.h"
 #include "runtime/priorityqueue.h"
 #include "scenario/scenarioclass.h"
 
@@ -186,4 +187,46 @@ void TiberiumClass::RegisterForSpread(CellStruct const * cell)
 	QueueInsert(SpreadLogic.Queue, node);
 	// The index is worked out a second time.
 	SpreadLogic.CellIndexesWithTiberium[ToSurfaceIndex(*cell)] = true;
+}
+
+// gamemd 0x7233A0 TiberiumClass::RebuildGrowthQueue() (?)
+void TiberiumClass::RebuildGrowthQueue()
+{
+	EmptyLogic(GrowthLogic); // +0x10C
+	MapClass::Instance.CellIteratorReset();
+	for (CellClass * cell = MapClass::Instance.CellIteratorNext(); cell != nullptr;
+		cell = MapClass::Instance.CellIteratorNext()) {
+		if (cell->GetContainedTiberiumIndex() == ArrayIndex && cell->CanTiberiumGrow()) {
+			PriorityQueueNode * const node = &GrowthLogic.Nodes[GrowthLogic.Count];
+			node->Unknown00 = CellWord(cell->MapCoords); // +0x24
+			node->Key = 0.0f;
+			++GrowthLogic.Count;
+			QueueInsert(GrowthLogic.Queue, node);
+			GrowthLogic.CellIndexesWithTiberium[ToSurfaceIndex(cell->MapCoords)] = true;
+		}
+	}
+}
+
+// gamemd 0x7235A0 TiberiumClass::RegisterForGrowth(CellStruct const *)
+void TiberiumClass::RegisterForGrowth(CellStruct const * cell)
+{
+	int const index = ToSurfaceIndex(*cell);
+	if (MapClass::Instance.GetCellAt(*cell)->OverlayData >= 11) { // +0x11E
+		return;
+	}
+	if (SurfaceDataCount() - 10 < GrowthLogic.Count) {
+		RebuildGrowthQueue();
+	}
+	PriorityQueueNode * const node = &GrowthLogic.Nodes[GrowthLogic.Count];
+	node->Unknown00 = CellWord(*cell);
+	// cdq / xor / sub: the absolute value (the most negative draw stays
+	// negative, and its remainder with it), then idiv 50; fild, fstp
+	// DWORD.
+	int draw = ScenarioClass::Instance->Random.Random(); // +0x218
+	int const sign = draw >> 31;
+	draw = static_cast<int>((static_cast<unsigned>(draw) ^ static_cast<unsigned>(sign)) - static_cast<unsigned>(sign));
+	node->Key = FPU::Chop_To_Float(static_cast<double>(draw % 50 + Unsorted::CurrentFrame));
+	++GrowthLogic.Count;
+	QueueInsert(GrowthLogic.Queue, node);
+	GrowthLogic.CellIndexesWithTiberium[index] = true;
 }

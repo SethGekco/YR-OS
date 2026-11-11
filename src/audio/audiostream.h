@@ -1,16 +1,89 @@
 #pragma once
 
+#include "audio/audiobuffer.h"
+#include "audio/audioidxdata.h"
+#include "audio/audiolist.h"
+
+#include <cstdint>
+
 struct AudioChannelTag;
+struct AudioDeviceTag;
+struct AudioLevelsTag;
+class FileClass;
+
+namespace Audio {
+
+// Reads the header of the WAV file `file` (YRpp Audio.h; the file arrives
+// in ECX, `sample` in EDX): true when `sample` describes its data, with
+// the file standing at the first data byte and `*dataSize` the number of
+// data bytes. The file is rewound first; a RIFF / WAVE header is followed
+// by chunks, of which "fmt " is kept, any other skipped, and "data" ends
+// the reading. Format tag 1 (PCM) gives Format 0 and the sample width from
+// the bits per sample; tag 0x11 (IMA ADPCM) Format 1, two bytes per sample
+// and the block alignment; any other tag fails. The Data word is 4,
+// ByteRate is BytesPerSample x NumChannels x SampleRate, a quarter of that
+// for ADPCM. `*dataSize` is 0 on every failure before a data chunk.
+//
+// Quirks kept: the reading goes on only while the file is open
+// (HasHandle), so the caller opens it first; of several "fmt " chunks the
+// last one counts; a format chunk shorter than 18 bytes is read into 18
+// zero bytes; the word after the 16 format bytes is overwritten with the
+// low word of the chunk's size; the data size is stored before the format
+// tag is looked at.
+// Changed: `dataSize` is written without a null check at the data chunk
+// in the executable, a null one is skipped here; a format chunk whose
+// block cannot be had (malloc is not checked) fails; the block of an
+// earlier "fmt " chunk, which the executable leaks, is freed.
+bool ReadWAVFile(FileClass * file, AudioSampleData * sample, int * dataSize);
+
+} // namespace Audio
 
 // A sound streamed from a file: the music and the spoken announcements
 // (YRpp Audio.h, class AudioStream; the one the announcer speaks through is
-// AudioStream::Instance, the theme player holds its own at ThemeClass
-// +0x2C). YRpp declares only PlayWAV; the fields the converted functions
-// touch are declared here with their original offsets, named by what the
-// code does with them (?).
-class AudioStream
+// VoxClass::Stream, the theme player holds its own at ThemeClass +0x2C),
+// 0xF8 bytes, one entry of the ring `List`. YRpp declares only PlayWAV;
+// the fields the converted functions touch are declared here with their
+// original offsets, named by what the code does with them (?).
+class AudioStream : public AudioListNode // +0x00  the ring's node
 {
 public:
+	// (?) A new stream on `device` (it arrives in ECX) that buffers
+	// `bufferTime` ticks of sound (less than 7000 means 7000): zero-filled,
+	// named "Audio Stream", with a channel taken from the device for group
+	// 0x1000 whose owner, Fill, +0xB8 and +0xBC callbacks are the stream's,
+	// and an empty buffer; it joins the front of `List`. Null without a
+	// device, without a free channel or when the buffer cannot be made (the
+	// half-made stream is destroyed). Named by behavior.
+	//
+	// The executable clears the four level words of the channel before it
+	// tests the channel for null; here a missing channel is only the
+	// failure.
+	static AudioStream * Create(AudioDeviceTag * device, unsigned long long bufferTime);
+
+	// (?) Ends the stream and frees it (`delete this`): it leaves the ring
+	// (when it is in one), its channel is halted (unless the stream is
+	// busy) and given back, the two cursors are closed, the buffer and the
+	// file freed. Named by behavior.
+	void Destroy();
+
+	// Starts playing the WAV file `fileName` (YRpp; the name arrives in
+	// EDX): true when the channel took it. Nothing, and false, for a busy
+	// stream. Whatever played is halted and its file closed. The file is
+	// looked for as a plain file first unless `skipRawFile`, then through
+	// CCFileClass; it must exist, open and hold a WAV header. The buffer is
+	// made BufferTime long (one block, replacing any of another size), up
+	// to max(2 x the channel's AheadTime, 4 x Audio::StreamInterval, 4000)
+	// ticks of data are read into it at once, and the channel is handed
+	// the first piece (at most its ChunkTime) at full volume. Flag 1 is
+	// set while it plays, flag 4 after the start.
+	//
+	// Quirks kept: flag 4 is cleared when the first read took the whole
+	// file or met its end or an error, and set again by the successful
+	// start; a start the device refuses leaves the file open. A stream
+	// without a channel, which the executable reads through, plays
+	// nothing.
+	bool PlayWAV(char const * fileName, bool skipRawFile);
+
 	// (?) Halts the stream's channel (AudioChannelTag::Halt) unless the
 	// stream is busy (the count at +0x88) or has no channel. The
 	// executable does it inside the mixer's critical section (0x87E7F8),
@@ -42,9 +115,10 @@ public:
 	int IsFading() const;
 
 	// (?) Stores `value` in the channel's words at +0x94 and +0x9C (the
-	// value arrives in EDX). Named by behavior.
-	void SetChannel94(int value);
-	void SetChannel9C(int value);
+	// value arrives in EDX): the address of a level set. Named by
+	// behavior.
+	void SetChannel94(std::intptr_t value);
+	void SetChannel9C(std::intptr_t value);
 
 	// (?) Copies up to 0x50 characters of `name` into Name (strncpy: the
 	// rest is zero-filled) and ends the buffer's last byte with NUL. Named
@@ -54,14 +128,66 @@ public:
 	// (?) The 64-bit number at +0x20. Named by behavior.
 	long long GetValue20() const;
 
-	// The announcer's stream (YRpp AudioStream::Instance, the pointer at
-	// 0xB1D4D8).
+	// (?) The channel's Fill callback of a stream (the channel arrives in
+	// ECX; its owner is the stream): the piece that was played is taken
+	// out of the buffer, and the next piece (what lies in one stretch, at
+	// most MaxChunk bytes) becomes the channel's data. Answers 0. Named by
+	// behavior.
+	static int FillChannel(AudioChannelTag * channel);
+
+	// (?) The two callbacks a stream gives its channel at +0xB8 (0x407A30,
+	// the channel finished) and +0xBC (0x407A60, the channel was halted):
+	// the same instructions twice. A stream that played or was paused
+	// (flag 1 or 2) notes the time at +0x20; flags 1, 2 and 4 and the
+	// pause count are cleared. Neither address is a function of the
+	// ledger; written from the disassembly.
+	static int ChannelFinished(AudioChannelTag * channel);
+	static void ChannelHalted(AudioChannelTag * channel);
+
+	// (?) For every stream of `List`, while ListReady: HaltAll halts the
+	// channel as Halt does; HoldAll and UnholdAll count Busy up and down
+	// (never below 0); PauseAll and ResumeAll are Pause and Resume;
+	// FadeOutAll and FadeInAll let the channel's level fade to 0 and to
+	// 0x4000 (the channel is not checked for null); AllSettled answers 0
+	// when a playing stream's level is still on its way, else 1. Named
+	// by behavior.
+	static void HaltAll();
+	static void HoldAll();
+	static void UnholdAll();
+	static void PauseAll();
+	static void ResumeAll();
+	static void FadeOutAll();
+	static void FadeInAll();
+	static int AllSettled();
+
+	// The taunt stream (YRpp AudioStream::Instance, the pointer at
+	// 0xB1D4D8; the executable names it "Taunt Stream").
 	static AudioStream * Instance;
 
-	unsigned Flags = 0;                  // +0x0C  (?) 1: playing, 2: paused while playing
+	// Every stream (the ring head at 0x87E810) and whether the stream
+	// service is started (0x87E81C, set by the unconverted 0x407550, which
+	// also makes the head a head). Named by behavior (?).
+	static AudioListNode List;
+	static int ListReady;
+
+	unsigned Flags = 0;                  // +0x0C  (?) 1: playing, 2: paused while playing, 4: set by a successful start
+	AudioDeviceTag * Device = nullptr;   // +0x10
 	AudioChannelTag * Channel = nullptr; // +0x14  (?) the mixer channel it plays through
-	long long unknown_20 = 0;            // +0x20
+	unsigned long long BufferTime = 0;   // +0x18  (?) how many ticks of sound the buffer holds
+	long long unknown_20 = 0;            // +0x20  (?) when it last started or stopped
+	unsigned long long StartTime = 0;    // +0x28  (?) when it last started
+	AudioBufferTag * Buffer = nullptr;   // +0x30
+	AudioBufferCursorTag * In = nullptr; // +0x34  (?) the buffer's cursor 0: the file is read in here
+	AudioBufferCursorTag * Out = nullptr; // +0x38 (?) the buffer's cursor 1: the channel plays from here
+	AudioSoundTag Sound;                 // +0x3C  (?) what the channel is handed
+	AudioSampleData Format;              // +0x5C  (?) the file's format
+	FileClass * File = nullptr;          // +0x7C
 	int PauseCount = 0;                  // +0x80  (?)
-	int Busy = 0;                        // +0x88  (?) Halt does nothing while it is not 0
+	int Busy = 0;                        // +0x88  (?) Halt and PlayWAV do nothing while it is not 0
+	int ChunkSize = 0;                   // +0x90  (?) the bytes the channel was handed last
+	int DataSize = 0;                    // +0x94  (?) the file's data bytes
+	int DataStart = 0;                   // +0x98  (?) where they start in the file
+	int DataLeft = 0;                    // +0x9C  (?) how many are not read in yet
+	int MaxChunk = 0;                    // +0xA0  (?) the bytes of two ChunkTimes
 	char Name[0x50] = {};                // +0xA4  (?) SetName's copy
 };

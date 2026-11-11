@@ -82,20 +82,6 @@ public:
 	// True then.
 	bool Mark(MarkType mark) override;
 
-	// Slot 91 (+0x16C). MERGE: SmudgeClass's vtable holds ObjectClass's
-	// entry (0x5F5390), which is not converted and pure on ObjectClass.
-	// SmudgeTypeClass makes smudge objects (CreateObject, the random
-	// creators), so the class stays concrete: until that body exists a
-	// smudge object takes no damage (nothing is changed, the answer is
-	// Unaffected). Invented behavior, as for OverlayClass.
-	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override
-	{
-		(void)damage; (void)distance; (void)warhead; (void)attacker;
-		(void)ignoreDefenses; (void)preventPassengerEscape; (void)attackingHouse;
-		return DamageState::Unaffected;
-	}
-
 	// Not game functions: AbstractClass's image plus the type's id at
 	// +0xAC. (ObjectClass packs nothing of its own yet: MERGE.)
 	void Pack_Image(unsigned char * image) const override;

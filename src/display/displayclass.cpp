@@ -423,33 +423,6 @@ ObjectClass * DisplayClass::GetObjectAt(CellStruct const & cell, CoordStruct con
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
-namespace
-{
-	// TechnoClass slots 261 and 262 (+0x414, +0x418; YRpp CreateGap and
-	// DestroyGap, 0x6FB170 and 0x6FB470), called only when the upper
-	// range's header declares them under YRpp's names (MERGE: until then
-	// a gap generator's shroud is neither made nor removed here).
-	template <typename Techno>
-	void Techno_CreateGap(Techno * techno)
-	{
-		if constexpr (requires { techno->CreateGap(); }) {
-			techno->CreateGap();
-		} else {
-			(void)techno;
-		}
-	}
-
-	template <typename Techno>
-	void Techno_DestroyGap(Techno * techno)
-	{
-		if constexpr (requires { techno->DestroyGap(); }) {
-			techno->DestroyGap();
-		} else {
-			(void)techno;
-		}
-	}
-}
-
 // gamemd 0x4ADCD0 DisplayClass::UpdateAllSight(bool, bool) (?)
 void DisplayClass::UpdateAllSight(bool skipBuildings, bool unused)
 {
@@ -472,7 +445,7 @@ void DisplayClass::UpdateAllSight(bool skipBuildings, bool unused)
 			// (The map object by its address, 0x87F7E8, not `this`.)
 			MapClass::Instance.RevealArea3(&coords, 0, techno->LastSightRange + 3, false);
 			if (techno->GetTechnoType()->GapGenerator) {
-				Techno_CreateGap(techno);
+				techno->CreateGap(); // slot 261
 			}
 			continue;
 		}
@@ -491,7 +464,7 @@ void DisplayClass::UpdateAllSight(bool skipBuildings, bool unused)
 			continue;
 		}
 		if (techno->GetTechnoType()->GapGenerator) {
-			Techno_CreateGap(techno);
+			techno->CreateGap(); // slot 261
 		}
 	}
 }
@@ -512,7 +485,7 @@ void DisplayClass::RemoveAllSight(bool skipBuildings, bool unused)
 			if (techno->DiscoveredByCurrentPlayer) {
 				techno->vt_entry_48C(false, false, false, nullptr);
 				if (techno->GetTechnoType()->GapGenerator) {
-					Techno_DestroyGap(techno);
+					techno->DestroyGap(); // slot 262
 				}
 			}
 			continue;
@@ -523,7 +496,7 @@ void DisplayClass::RemoveAllSight(bool skipBuildings, bool unused)
 			continue;
 		}
 		if (techno->GetTechnoType()->GapGenerator) {
-			Techno_DestroyGap(techno);
+			techno->DestroyGap(); // slot 262
 		}
 	}
 }

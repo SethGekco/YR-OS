@@ -157,8 +157,10 @@ public:
 	// TechnoClass's, 0x6F3F40, AircraftClass's, InfantryClass's, 0x517CC0,
 	// and BuildingClass's, 0x442C40, are tested by their qualified names.)
 	virtual void Init() { ++Inits; }
-	// ObjectClass slot 91 (no body is converted): records what was asked
-	// and answers DamageResult; nothing is damaged.
+	// ObjectClass slot 91: records what was asked and answers
+	// DamageResult; nothing is damaged. (ObjectClass's converted body,
+	// 0x5F5390, and VeinholeMonsterClass's, 0x74D5D0, are tested by their
+	// qualified names; the technos' and TerrainClass's are not converted.)
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 	{
@@ -171,6 +173,23 @@ public:
 		LastDamagePreventedEscape = preventPassengerEscape;
 		LastDamageHouse = attackingHouse;
 		return DamageResult;
+	}
+	// ObjectClass slot 65: BuildingClass's (0x43CEA0), TerrainClass's
+	// (0x71CC50) and UnitClass's (0x73B0B0) bodies are not converted:
+	// those record the call and answer DrawIfVisibleResult; everything
+	// else runs the nearest converted body (ObjectClass's, AnimClass's).
+	virtual bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+	{
+		if constexpr (std::is_base_of_v<BuildingClass, Base> || std::is_base_of_v<TerrainClass, Base>
+			|| std::is_base_of_v<UnitClass, Base>) {
+			++DrawsIfVisible;
+			LastDrawForced = force;
+			(void)bounds;
+			(void)unknown;
+			return DrawIfVisibleResult;
+		} else {
+			return this->Base::DrawIfVisible(bounds, force, unknown);
+		}
 	}
 	// ObjectClass slot 75: BuildingClass's (0x455C20) and TerrainClass's
 	// (0x71D160) bodies are not converted: those answer RenderDimensions;
@@ -379,6 +398,9 @@ public:
 	HouseClass * LastDamageHouse = nullptr;
 	DamageState DamageResult = DamageState::Unaffected;
 	RectangleStruct RenderDimensions{0, 0, 0, 0};
+	int DrawsIfVisible = 0;
+	bool LastDrawForced = false;
+	bool DrawIfVisibleResult = false;
 	int RadarFlashes = 0;
 	int SensorsAdded = 0;
 	int SensorsRemoved = 0;

@@ -274,6 +274,7 @@ public:
 	BaseClass Base;                      // +0x5700  the AI's base plan (0x78 bytes)
 	bool RecheckPower = false;           // +0x5778
 	bool RecheckRadar = false;           // +0x5779
+	bool SpySatActive = false;           // +0x577A  YRpp's name: a spy satellite lifts the shroud for this house
 	bool IsBeingDrained = false;         // +0x577B
 	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)

@@ -156,27 +156,26 @@ public:
 	// FootClass's body stops the locomotor.
 	void StopMoving() override;
 
-	// FootClass slots that src/foot/footclass.h does not declare yet;
-	// plain methods here (MERGE), with YRpp's names.
+	// FootClass slots (YRpp's names), nothing in FootClass's own bodies.
 	//
 	// Slot 325 (+0x514), GoBerzerk: sets PermanentBerzerk.
-	void GoBerzerk();
+	void GoBerzerk() override;
 	// Slot 326 (+0x518), Panic: a type that is not Fearless, unless the
 	// soldier has ability 13 (TechnoClass::HasAbility), panics for 300
 	// frames (PanicDurationLeft).
-	void Panic();
+	void Panic() override;
 	// Slot 327 (+0x51C), UnPanic: the panic of a type that is not
 	// Fearless ends (PanicDurationLeft 0).
-	void UnPanic();
+	void UnPanic() override;
 	// Slot 328 (+0x520), PlayIdleAnim: plays Idle2 for number 1 and Idle1
 	// for any other (PlayAnim, slot 342, not forced).
-	void PlayIdleAnim(int number);
+	void PlayIdleAnim(int number) override;
 	// Slot 338 (+0x548), vt_entry_548: a soldier playing Walk, Crawl or
 	// Swim plays nothing from now on (SequenceAnim -1).
-	void vt_entry_548();
+	void vt_entry_548() override;
 	// Slot 339 (+0x54C), vt_entry_54C: when unknown_bool_6E4 is set it is
 	// cleared and the Deploy sequence started (PlayAnim, not forced).
-	void vt_entry_54C();
+	void vt_entry_54C() override;
 
 	// (?) Whether one of the four deployed sequences plays (Deploy,
 	// Deployed, DeployedFire, DeployedIdle), whatever the type. Named by

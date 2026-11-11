@@ -184,3 +184,31 @@ public:
 		Blit_Copy(dst, src, len, zval, zbuf, abuf, alvl, 0);
 	}
 };
+
+// The base of the run-length blitters, which draw one line of a compressed
+// shape (YRpp Blitters/Blitter.h gives the name and the parameters). Its
+// vtable (0x7E5BA0) has three slots: the destructor and two copies. The
+// parameter counts are the executable's (the `ret` of each slot): Copy takes
+// ten words, Copy_Tinted eleven.
+//
+// Only the base is declared: ConvertClass (convert/convertclass.h) keeps a
+// table of these and frees them through slot 0. None of the 45 class
+// templates that derive from it (the 51 RLEBlit... vtables 0x7E5360 to
+// 0x7E5B00) has its slots converted yet.
+class RLEBlitter
+{
+public:
+	// Slot 0 (+0x00). The deleting destructor: restores the base vtable,
+	// frees on flag 1.
+	// gamemd 0x499DA0 RLEBlitter::~RLEBlitter() (deleting)
+	virtual ~RLEBlitter() {}
+
+	// Slot 1 (+0x04).
+	virtual void Blit_Copy(void * dst, unsigned char * src, int len, int line, int zbase, unsigned short * zbuf,
+		unsigned short * abuf, int alvl, int warp, unsigned char * zadjust) = 0;
+
+	// Slot 2 (+0x08).
+	virtual void Blit_Copy_Tinted(void * dst, unsigned char * src, int len, int line, int zbase,
+		unsigned short * zbuf, unsigned short * abuf, int alvl, int warp, unsigned char * zadjust,
+		unsigned short tint) = 0;
+};

@@ -229,3 +229,429 @@ void AnimClass::SetOwnerHouse(HouseClass * house)
 {
 	Owner = house;
 }
+
+#include "audio/vocclass.h"
+#include "cell/cellclass.h"
+#include "convert/colorscheme.h"
+#include "display/displayclass.h"
+#include "game/gameoptionsclass.h"
+#include "game/globals.h"
+#include "graphics/shpstruct.h"
+#include "house/houseclass.h"
+#include "map/mapclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particletypeclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
+#include "smudge/smudgetypeclass.h"
+#include "types/tiberiumclass.h"
+
+#include <bit>
+
+namespace {
+
+// cdq / xor / sub: the absolute value of a draw (the most negative number
+// stays as it is).
+int Abs_Draw(int draw)
+{
+	int const sign = draw >> 31;
+	return static_cast<int>((static_cast<unsigned>(draw) ^ static_cast<unsigned>(sign)) - static_cast<unsigned>(sign));
+}
+
+// `value % divisor` as idiv gives it. Deliberate change: a divisor of 0
+// (a velocity range below one half, which stops the executable with a
+// division fault) gives 0.
+int Remainder(int value, int divisor)
+{
+	if (divisor == 0) {
+		return 0;
+	}
+	if (divisor == -1) {
+		return 0; // the one quotient idiv cannot hold aside, every remainder by -1 is 0
+	}
+	return value % divisor;
+}
+
+// The gravity both tumbles are started with: the double 0x3FF6666660000000
+// (the float 1.4 widened).
+double const TumbleGravity = std::bit_cast<double>(0x3FF6666660000000ull);
+
+} // namespace
+
+// gamemd 0x421EA0 AnimClass::AnimClass(AnimTypeClass *, CoordStruct const &, int, int, unsigned, int, bool)
+AnimClass::AnimClass(AnimTypeClass * type, CoordStruct const & coords, int loopDelay, int loopCount, unsigned flags,
+	int zAdjust, bool reverse)
+{
+	// ObjectClass's constructor (0x5F3900) has run. The members, in the
+	// executable's words:
+	Animation.Value = 0;                              // +0xAC
+	Animation.HasChanged = false;                     // +0xB0
+	Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0xB4
+	Animation.Timer.TimeLeft = 0;                     // +0xBC
+	Animation.Rate = 0;                               // +0xC0
+	Animation.Step = 1;                               // +0xC4
+	Type = type;                                      // +0xC8
+	OwnerObject = nullptr;                            // +0xCC
+	unknown_D0 = -1;                                  // +0xD0
+	LightConvert = nullptr;                           // +0xD4
+	LightConvertIndex = -1;                           // +0xD8
+	TintColor = 1000;                                 // +0xFC
+	ZAdjust = 0;                                      // +0x100
+	YSortAdjust = 0;                                  // +0x104
+	FlamingGuyCoords = CoordStruct{0, 0, 0};          // +0x108  the zero coordinates at 0x89A178
+	FlamingGuyRetries = 0;                            // +0x114
+	IsBuildingAnim = false;                           // +0x118
+	UnderTemporal = false;                            // +0x119
+	Paused = false;                                   // +0x11A
+	Unpaused = false;                                 // +0x11B
+	PausedAnimFrame = 0;                              // +0x11C
+	Reverse = false;                                  // +0x120
+	// BounceClass's construction, inlined: three zero doubles and two
+	// identity quaternions (0x645C30 with 0, 0, 0, 1.0); the position and
+	// velocity are not written.
+	Bounce.Elasticity = 0.0;                          // +0x128
+	Bounce.Gravity = 0.0;
+	Bounce.MaxVelocity = 0.0;
+	Bounce.CurrentAngle = Quaternion{0.0f, 0.0f, 0.0f, 1.0f};    // +0x158
+	Bounce.AngularVelocity = Quaternion{0.0f, 0.0f, 0.0f, 1.0f}; // +0x168
+	Accum = 1.0;                                      // +0x188
+	TranslucencyLevel = 0;                            // +0x178
+	TimeToDie = false;                                // +0x179
+	AttachedBullet = nullptr;                         // +0x17C
+	Owner = nullptr;                                  // +0x180
+	LoopDelay = loopDelay;                            // +0x184
+	AnimFlags = flags;                                // +0x190
+	HasExtras = false;                                // +0x194
+	RemainingIterations = 1;                          // +0x195
+	UseCellLightConvert = false;                      // +0x196
+	DeleteOnMapCleanup = false;                       // +0x197
+	IsInert = false;                                  // +0x198
+	IsFogged = false;                                 // +0x199
+	FlamingGuyExpire = false;                         // +0x19A
+	UnableToContinue = false;                         // +0x19B
+	SkipProcessOnce = true;                           // +0x19C
+	Invisible = false;                                // +0x19D
+	PowerOff = false;                                 // +0x19E
+	PaletteName[0] = '\0';                            // +0xDC
+	Create_ID();
+	// The two sound handles' constructors (0x405BE0) have run as members.
+	Array.AddItem(this); // 0xA8E9A8: the vector's own growth rule, inlined
+	IsAlive = true;      // +0x90
+
+	if (Type == nullptr) {
+		// AnimClass::UnInit (0x4255B0), inlined: without a type the sound
+		// part does nothing.
+		if (OwnerObject != nullptr) {
+			OwnerObject->AnimPointerExpired(this); // slot 24
+		}
+		SetOwnerObject(nullptr);
+		StartSoundAudioController.EndLooping(); // +0x1A0
+		if (!IsInert && Type != nullptr && Type->StopSound != -1) {
+			CoordStruct at;
+			GetCoords(&at); // slot 18
+			VocClass::PlayAt(Type->StopSound, at, &StopSoundAudioController);
+		}
+		ObjectClass::UnInit();
+		return;
+	}
+
+	YSortAdjust = Type->YSortAdjust; // +0x340
+	if (Type->End == -1) { // +0x2C0
+		// The picture's frame count (the word at +6). Without a picture
+		// the original reads through a null pointer; End stays -1 here.
+		if (SHPStruct const * const image = Type->GetImage()) { // slot 39
+			Type->End = image->Frames;
+			if (Type->Shadow) { // +0x372: half the frames are shadows
+				Type->End /= 2;
+			}
+		}
+	}
+	if (Type->LoopEnd == -1) { // +0x2BC
+		Type->LoopEnd = Type->End;
+	}
+	ZAdjust = zAdjust != 0 ? zAdjust : Type->ZAdjust; // +0x348
+
+	int rate = Type->Rate; // +0x2B0
+	if ((Type->RandomRateMin != 0 || Type->RandomRateMax != 0) && Type->RandomRateMin <= Type->RandomRateMax) { // +0x2E4, +0x2E8
+		rate = ScenarioClass::Instance->Random.RandomRanged(Type->RandomRateMin, Type->RandomRateMax);
+	}
+	if (Type->Normalized) { // +0x362
+		rate = GameOptionsClass::Instance.GetAnimSpeed(rate);
+	}
+	// The stage timer starts now. (The timer's clock word, +0xB8, takes
+	// an uninitialized stack word in the original; it is left alone.)
+	Animation.Timer.StartTime = Unsorted::CurrentFrame;
+	Animation.Timer.TimeLeft = rate;
+	Animation.Rate = rate;
+	Animation.Value = 0;
+
+	if (Type->Layer == Layer::Air || Type->Layer == Layer::Top) { // +0x364: 3 or 4
+		SetZ(RulesClass::Instance->FlightLevel); // +0x7B4
+	} else {
+		ObjectClass::SetHeight(0);
+	}
+
+	if (reverse) {
+		Reverse = true;
+	}
+	if (Type->Reverse || Reverse) { // +0x371
+		Animation.Value = Type->LoopEnd - 1;
+		Animation.Step = -Animation.Step;
+	}
+
+	Randomizer & random = ScenarioClass::Instance->Random; // +0x218
+	if (!Type->Bouncer && !Type->IsMeteor) { // +0x35A, +0x356
+		ObjectClass::Unlimbo(coords, DirType::North);
+	} else {
+		HasExtras = true;
+		CoordStruct start;
+		Vector3D<float> velocity;
+		if (Type->IsMeteor) {
+			int const first = random.Random();
+			int const second = random.Random();
+			// 2 * MaxXYVel, truncated: the range of each sideways speed.
+			int const range = FPU::Ftol(FPU::Chop_Add(Type->MaxXYVel, Type->MaxXYVel)); // +0x328
+			float y = FPU::Chop_To_Float(FPU::Chop_Subtract(static_cast<double>(Remainder(Abs_Draw(first), range)), Type->MaxXYVel));
+			float x = FPU::Chop_To_Float(FPU::Chop_Subtract(static_cast<double>(Remainder(Abs_Draw(second), range)), Type->MaxXYVel));
+			float const z = FPU::Chop_To_Float(Type->MinZVel); // +0x318
+			// fcomp with C0 tested: X below -Y (or not a number) turns
+			// both sideways speeds around.
+			if (!(x >= -y)) {
+				x = -x;
+				y = -y;
+			}
+			velocity.X = x;
+			velocity.Y = y;
+			velocity.Z = z;
+			// It starts 51 to 70 steps back along that velocity.
+			int const steps = 70 - Abs_Draw(random.Random() % 20);
+			start.X = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords.X),
+				FPU::Chop_Multiply(static_cast<double>(steps), static_cast<double>(x))));
+			start.Y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords.Y),
+				FPU::Chop_Multiply(static_cast<double>(steps), static_cast<double>(y))));
+			start.Z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords.Z),
+				FPU::Chop_Multiply(static_cast<double>(steps), static_cast<double>(z))));
+			ObjectClass::Unlimbo(start, DirType::North);
+			// Where it is now (AnimClass::GetCoords, inlined).
+			CoordStruct own;
+			ObjectClass::GetCoords(&own);
+			if (OwnerObject != nullptr) {
+				CoordStruct owner;
+				OwnerObject->GetCoords(&owner); // slot 18
+				start = CoordStruct{own.X + owner.X, own.Y + owner.Y, own.Z + owner.Z};
+			} else {
+				start = own;
+			}
+		} else {
+			ObjectClass::Unlimbo(coords, DirType::North);
+			CoordStruct own;
+			ObjectClass::GetCoords(&own);
+			if (OwnerObject != nullptr) {
+				CoordStruct owner;
+				OwnerObject->GetCoords(&owner); // slot 18
+				start = CoordStruct{owner.X + own.X, owner.Y + own.Y, owner.Z + own.Z};
+			} else {
+				start = own;
+			}
+			start.Z += 10;
+			int const first = random.Random();
+			int const second = random.Random();
+			int const third = random.Random();
+			int const range = FPU::Ftol(FPU::Chop_Add(Type->MaxXYVel, Type->MaxXYVel));
+			double const sideY = FPU::Chop_Subtract(static_cast<double>(Remainder(Abs_Draw(second), range)), Type->MaxXYVel);
+			// The upward speed: MinZVel plus a whole number below
+			// (+0x320) - MinZVel + 1.
+			int const rise = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Subtract(Type->unknown_double_320, Type->MinZVel), 1.0)); // 0x7E1718
+			velocity.Z = FPU::Chop_To_Float(FPU::Chop_Add(static_cast<double>(Remainder(Abs_Draw(first), rise)), Type->MinZVel));
+			velocity.X = FPU::Chop_To_Float(FPU::Chop_Subtract(static_cast<double>(Remainder(Abs_Draw(third), range)), Type->MaxXYVel));
+			velocity.Y = FPU::Chop_To_Float(sideY);
+		}
+		Bounce.Initialize(start, Type->Elasticity, TumbleGravity, 0.0, velocity, 0.0); // +0x128; type +0x310
+	}
+
+	if (Type == RulesClass::Instance->DropZoneAnim) { // +0x147C
+		// cdq / and 0xFF / add / sar 8: the radius in cells, toward zero.
+		// (Read again for the second call.)
+		MapClass::Instance.RevealArea2(&coords, RulesClass::Instance->DropZoneRadius / 256, HouseClass::CurrentPlayer, // +0x14BC; 0xA83D4C
+			false, false, false, true, false);
+		MapClass::Instance.RevealArea2(&coords, RulesClass::Instance->DropZoneRadius / 256, HouseClass::CurrentPlayer,
+			false, false, false, true, true);
+	}
+
+	// imul cl on the low bytes: the product is kept as a byte.
+	int const loops = loopCount > 1 ? loopCount : 1;
+	unsigned char iterations = static_cast<unsigned char>(
+		static_cast<signed char>(static_cast<unsigned char>(Type->LoopCount)) * static_cast<signed char>(static_cast<unsigned char>(loops))); // +0x2C4
+	if (iterations <= 1) {
+		iterations = 1;
+	}
+	RemainingIterations = iterations; // +0x195
+
+	if (LoopDelay == 0) {
+		Start();
+	}
+}
+
+// gamemd 0x425530 AnimClass::Limbo()
+bool AnimClass::Limbo()
+{
+	if (Type != nullptr && Type->IsVeins) { // +0x355
+		// The position's X and Y are handed over as the lepton pair.
+		Point2D const where{Location.X, Location.Y}; // +0x9C
+		MapClass::Instance.GetTargetCell(where)->Flags &= ~static_cast<unsigned>(CellFlag::AnimAttached);
+	}
+	if (ObjectClass::Limbo()) {
+		DisplayClass::Instance.Remove(this);
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x4255B0 AnimClass::UnInit()
+void AnimClass::UnInit()
+{
+	if (OwnerObject != nullptr) { // +0xCC
+		OwnerObject->AnimPointerExpired(this); // slot 24
+	}
+	SetOwnerObject(nullptr);
+	StartSoundAudioController.EndLooping(); // +0x1A0
+	if (!IsInert && Type != nullptr && Type->StopSound != -1) { // +0x198; +0x2FC
+		CoordStruct at;
+		GetCoords(&at); // slot 18
+		VocClass::PlayAt(Type->StopSound, at, &StopSoundAudioController); // +0x1B4
+	}
+	ObjectClass::UnInit();
+}
+
+// gamemd 0x424CE0 AnimClass::Start()
+void AnimClass::Start()
+{
+	Mark(MarkType::Change); // slot 73
+	if (!IsInert && Type->Report != -1) { // +0x198; +0x2F8
+		CoordStruct at;
+		GetCoords(&at); // slot 18
+		VocClass::PlayAt(Type->Report, at, &StartSoundAudioController); // +0x1A0
+	} else {
+		StartSoundAudioController.Stop();
+	}
+	StopSoundAudioController.Stop(); // +0x1B4
+
+	if (Type->MiddleFrameIndex == 0) { // +0x298
+		Middle();
+	}
+
+	if (IsInert || !Type->TiberiumChainReaction) { // +0x357
+		return;
+	}
+	CoordStruct at;
+	GetCoords(&at);
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y});
+	int const tiberium = cell->GetContainedTiberiumIndex();
+	if (tiberium == -1) {
+		return;
+	}
+	TiberiumClass const * const ore = TiberiumClass::ArrayItems[tiberium];
+	cell->ReduceTiberium(cell->OverlayData + 1); // +0x11E
+	if (ore->Debris.Count > 0) { // +0xD4
+		Randomizer & random = ScenarioClass::Instance->Random;
+		if (Abs_Draw(random.Random()) % 3 == 0) {
+			// One of the ore's debris animations, 10 leptons up. (The
+			// position is asked for and the pick drawn after the block
+			// was had; a failed allocation skips both and the original
+			// then writes the two fields through a null pointer. Nothing
+			// is written here without an animation.)
+			CoordStruct up;
+			GetCoords(&up);
+			up.Z += 10;
+			int const pick = random.RandomRanged(0, ore->Debris.Count - 1);
+			AnimClass * const debris = GameNew<AnimClass>(ore->Debris.Items[pick], up, 0, 1, 0x600u, 0, false); // +0xC8
+			if (debris != nullptr) {
+				debris->LightConvert = ColorScheme::Array.Items[ore->Color]->LightConvert; // +0xD4; ore +0xC0, scheme +0x30C (items 0xB054D4)
+				debris->TintColor = static_cast<short>(cell->Intensity_Normal);           // +0xFC; cell +0x10A, sign-extended
+			}
+		}
+	}
+	CoordStruct const here = Location; // +0x9C
+	MapClass::DamageArea(here, RulesClass::Instance->TiberiumExplosionDamage, nullptr, RulesClass::Instance->C4Warhead, // +0x568, +0xFA8
+		false, nullptr);
+	cell->RecalcAttributes(-1);
+	MapClass::Instance.ResetZones(cell->MapCoords);
+	MapClass::Instance.RecalculateSubZones(cell->MapCoords);
+}
+
+// gamemd 0x424F00 AnimClass::Middle()
+void AnimClass::Middle()
+{
+	CoordStruct at;
+	GetCoords(&at); // slot 18
+	// cdq / and 0xFF / add / sar 8: each coordinate over 256 toward zero.
+	CellStruct const position{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
+	CellClass * const cell = MapClass::Instance.GetCellAt(position);
+
+	int width = 30;
+	int height = 30;
+	if (SHPStruct * const image = GetImage()) { // slot 27
+		if (Type->MiddleFrameWidth == -1) { // +0x29C
+			RectangleStruct bounds;
+			Type->MiddleFrameWidth = image->GetFrameBounds(&bounds, Type->MiddleFrameIndex)->Width; // +0x298
+		}
+		if (Type->MiddleFrameHeight == -1) { // +0x2A0
+			RectangleStruct bounds;
+			Type->MiddleFrameHeight = image->GetFrameBounds(&bounds, Type->MiddleFrameIndex)->Height;
+		}
+		width = Type->MiddleFrameWidth;
+		height = Type->MiddleFrameHeight;
+	}
+
+	if (Type->SpawnsParticle != -1) { // +0x2CC
+		// The count is read again each time round.
+		for (int i = 0; i < Type->NumParticles; ++i) { // +0x2D0
+			CoordStruct const here = Location; // +0x9C
+			static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem) // 0xA8ED78
+				->SpawnParticle(ParticleTypeClass::Array.Items[Type->SpawnsParticle], &here);
+		}
+	}
+
+	if (GetHeight() >= 30) { // slot 114
+		return;
+	}
+	bool burn = false;
+	if (Type->Scorch) { // +0x36B
+		if (!Type->Crater) { // +0x36D
+			burn = true;
+		} else {
+			// A draw from 0 to 0x7FFFFFFE times the double at 0x7E3570
+			// (one over 0x7FFFFFFE), compared with one half.
+			int const draw = ScenarioClass::Instance->Random.RandomRanged(0, 0x7FFFFFFE);
+			burn = FPU::Chop_Multiply(static_cast<double>(draw), 4.656612877414201e-10) < 0.5;
+		}
+	}
+	if (burn) {
+		CoordStruct where;
+		GetCoords(&where);
+		SmudgeTypeClass::CreateRandomBurn(where, width, height, false);
+		return;
+	}
+	if (Type->Crater) {
+		cell->ReduceTiberium(6);
+		CoordStruct where;
+		GetCoords(&where);
+		if (Type->ForceBigCraters) { // +0x36E
+			SmudgeTypeClass::CreateRandomCrater(where, 300, 300, true);
+		} else {
+			SmudgeTypeClass::CreateRandomCrater(where, width, height, false);
+		}
+	}
+}
+
+// gamemd 0x422C70 AnimClass::DrawIfVisible(RectangleStruct *, bool, DWORD)
+// (Ghidra's FUN_00422C70; slot 65 of AnimClass's vtable.)
+bool AnimClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+{
+	if (LoopDelay != 0) { // +0x184
+		return false;
+	}
+	return ObjectClass::DrawIfVisible(bounds, force, unknown);
+}

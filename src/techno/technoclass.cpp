@@ -3377,3 +3377,142 @@ void TechnoClass::ForgetPlannedPath()
 	path->field_98 = false;
 	path->field_99 = false;
 }
+
+#include "trigger/tagclass.h"
+
+// gamemd 0x6FBFA0 TechnoClass::Select()
+// (Ghidra's FUN_006FBFA0; slot 83 of TechnoClass's vtable.)
+bool TechnoClass::Select()
+{
+	// The owner and its country are read without a null test in the
+	// original; a techno without an owner counts as not the player's, and
+	// an owner without a country as not passive, here.
+	if (!DiscoveredByCurrentPlayer && !(Owner != nullptr && Owner->IsControlledByCurrentPlayer()) // +0x41B, +0x21C
+		&& Game::hWnd != nullptr) { // 0xB73550
+		return false;
+	}
+	if (!ObjectClass::Select()) {
+		return false;
+	}
+	if (AttachedTag != nullptr) { // +0x34
+		// The zero cell at 0xB0EA50.
+		AttachedTag->RaiseEvent(0x21, this, CellStruct{InitialValues::g_b0ea50, InitialValues::g_b0ea52}, false, nullptr);
+	}
+	if (Owner != nullptr
+		&& (Owner->IsControlledByCurrentPlayer() || (Owner->Type != nullptr && Owner->Type->MultiplayPassive)) // +0x34, +0x1A6
+		&& MoveFeedback) { // 0x822CF2
+		VoiceSelect(); // slot 216
+	}
+	SelectPlanningNodeMembers();
+	return true;
+}
+
+#include "radar/radarclass.h"
+
+namespace {
+
+// (Not a game function.) The cell a gap generator at `location` is centred
+// on: each coordinate moved by a cell for every 30 pixels its height lifts
+// it on the screen (TacticalClass::AdjustForZ over -30, toward zero; asked
+// once per axis), then divided by 256 toward zero.
+CellStruct Gap_Centre(CoordStruct const & location)
+{
+	int const x = location.X + (TacticalClass::AdjustForZ(location.Z) / -30) * 256;
+	int const y = location.Y + (TacticalClass::AdjustForZ(location.Z) / -30) * 256;
+	return CellStruct{static_cast<short>(x / 256), static_cast<short>(y / 256)};
+}
+
+} // namespace
+
+// gamemd 0x6FB170 TechnoClass::CreateGap()
+// (Ghidra's FUN_006FB170; slot 261 of TechnoClass's vtable, YRpp's name.)
+void TechnoClass::CreateGap()
+{
+	if (HouseClass::CurrentPlayer == nullptr || GeneratingGap || !IsPowerOnline()) { // 0xA83D4C; +0x269; slot 212
+		return;
+	}
+	if (GapRadius == 0) { // +0x26C
+		GapRadius = static_cast<signed char>(GetTechnoType()->GapRadiusInCells); // slot 33; +0xCD2
+	}
+	GeneratingGap = true;
+	CellStruct const centre = Gap_Centre(Location); // +0x9C
+	int const radius = GapRadius;
+	for (int dx = -2 - radius; dx < radius + 2; ++dx) {
+		for (int dy = -2 - radius; dy < radius + 2; ++dy) {
+			if (dy * dy + dx * dx >= (radius + 1) * (radius + 1)) {
+				continue;
+			}
+			CellStruct const at{static_cast<short>(dx + centre.X), static_cast<short>(dy + centre.Y)};
+			MapClass & map = MapClass::Instance;
+			// The owner is asked through slot 15 for "the player's" and
+			// read from the field for "allied"; both tests are made twice.
+			if (!GetOwningHouse()->IsControlledByCurrentPlayer() && !Owner->IsAlliedWith(HouseClass::CurrentPlayer) // +0x21C
+				&& !HouseClass::CurrentPlayer->Defeated) { // +0x1F5
+				// The cell is looked up afresh for every access.
+				if (map.GetCellAt(at)->ShroudCounter != 1 && map.GetCellAt(at)->ShroudCounter >= 0) { // +0x130
+					++map.GetCellAt(at)->ShroudCounter;
+				}
+				++map.GetCellAt(at)->GapsCoveringThisCell; // +0x134
+				if (map.GetCellAt(at)->ShroudCounter > 0) {
+					map.GetCellAt(at)->AltFlags &= ~static_cast<unsigned>(AltCellFlag::NoFog);  // +0x12C, 0x10
+					map.GetCellAt(at)->AltFlags &= ~static_cast<unsigned>(AltCellFlag::Mapped); // 0x8
+				}
+			}
+			if (GetOwningHouse()->IsControlledByCurrentPlayer() || Owner->IsAlliedWith(HouseClass::CurrentPlayer)
+				|| HouseClass::CurrentPlayer->Defeated) {
+				++map.GetCellAt(at)->unknown_13C; // +0x13C
+			}
+		}
+	}
+	if (HouseClass::CurrentPlayer != nullptr) {
+		HouseClass::CurrentPlayer->Visionary = 0; // +0x240
+	}
+	RadarClass::Instance.sub_657CE0();
+	MapClass::Instance.RedrawSidebar(2);
+}
+
+// gamemd 0x6FB470 TechnoClass::DestroyGap()
+// (Ghidra's FUN_006FB470; slot 262 of TechnoClass's vtable, YRpp's name.)
+void TechnoClass::DestroyGap()
+{
+	if (HouseClass::CurrentPlayer == nullptr || !GeneratingGap) {
+		return;
+	}
+	if (GapRadius == 0) {
+		GapRadius = static_cast<signed char>(GetTechnoType()->GapRadiusInCells);
+	}
+	GeneratingGap = false;
+	CellStruct const centre = Gap_Centre(Location);
+	int const radius = GapRadius;
+	for (int dx = -2 - radius; dx < radius + 2; ++dx) {
+		for (int dy = -2 - radius; dy < radius + 2; ++dy) {
+			if (dy * dy + dx * dx >= (radius + 1) * (radius + 1)) {
+				continue;
+			}
+			CellStruct const at{static_cast<short>(dx + centre.X), static_cast<short>(dy + centre.Y)};
+			MapClass & map = MapClass::Instance;
+			if (!GetOwningHouse()->IsControlledByCurrentPlayer() && !Owner->IsAlliedWith(HouseClass::CurrentPlayer)
+				&& !HouseClass::CurrentPlayer->Defeated) {
+				--map.GetCellAt(at)->GapsCoveringThisCell;
+				// Only a player with a spy satellite gets the cell back
+				// here.
+				if (HouseClass::CurrentPlayer->SpySatActive && map.GetCellAt(at)->GapsCoveringThisCell < 1) { // +0x577A
+					--map.GetCellAt(at)->ShroudCounter;
+					if (map.GetCellAt(at)->ShroudCounter < 1) {
+						map.GetCellAt(at)->AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+						map.GetCellAt(at)->AltFlags |= static_cast<unsigned>(AltCellFlag::NoFog);
+					}
+				}
+			}
+			if (GetOwningHouse()->IsControlledByCurrentPlayer() || Owner->IsAlliedWith(HouseClass::CurrentPlayer)
+				|| HouseClass::CurrentPlayer->Defeated) {
+				--map.GetCellAt(at)->unknown_13C;
+			}
+		}
+	}
+	if (HouseClass::CurrentPlayer != nullptr) {
+		HouseClass::CurrentPlayer->Visionary = 0;
+	}
+	RadarClass::Instance.sub_657CE0();
+	MapClass::Instance.RedrawSidebar(2);
+}

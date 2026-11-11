@@ -1,15 +1,18 @@
 #pragma once
 
+#include "audio/audiobuffer.h"
 #include "audio/audioidxdata.h"
 #include "audio/audiolist.h"
 #include "audio/volumestruct.h"
+
+#include <cstdint>
 
 struct AudioController;
 
 struct AudioChannelTag;
 
 // (?) The table of device functions a mixer channel points at (+0xD4 of the
-// channel). Each entry takes the channel in ECX. Only the three entries the
+// channel). Each entry takes the channel in ECX. Only the entries the
 // converted functions call are declared, named by behavior.
 struct AudioDriverTag
 {
@@ -21,15 +24,29 @@ struct AudioDriverTag
 	int (*Start)(AudioChannelTag * channel) = nullptr;   // +0x0C  (?) 0 when the device took the channel
 	void (*Pause)(AudioChannelTag * channel) = nullptr;  // +0x14  (?) called for a channel with flag 1
 	void (*Resume)(AudioChannelTag * channel) = nullptr; // +0x18  (?) called for a channel with flag 4
+	void (*Again)(AudioChannelTag * channel) = nullptr;  // +0x24  (?) called when a channel's sound ended and starts over or goes on
 };
 
 struct AudioEventTag;
+struct AudioDeviceTag;
 
-// (?) A mixer channel: what an AudioEventTag plays through (+0xB0 of the
-// event). YRpp does not declare it; only the fields the converted functions
-// touch are declared, named by behavior.
-struct AudioChannelTag
+// (?) A mixer channel: what an AudioEventTag or an AudioStream plays
+// through (+0xB0 of the event, +0x14 of the stream), 0x1C0 bytes, one entry
+// of its device's ring of channels. YRpp does not declare it; only the
+// fields the converted functions touch are declared, named by behavior.
+//
+// The words at +0x90 .. +0x9C, +0xB4, +0xB8 and +0x168 hold addresses in the
+// executable (level sets, two callbacks, the sound). They are integers of
+// pointer size here because the tests of waves 7a and 9b store plain
+// numbers in them (MERGE: typed pointers once those tests set real
+// objects); LevelsAt and GetSound read them as what they are.
+struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 {
+	AudioChannelTag() = default;
+	// Volume refers into the object itself.
+	AudioChannelTag(AudioChannelTag const &) = delete;
+	AudioChannelTag & operator=(AudioChannelTag const &) = delete;
+
 	// (?) Stops the channel's device (only when flag 1 or 4 is set) between
 	// Lock and Unlock, calls the completion callback when there is one, and
 	// clears the word at +0x168. Named by behavior.
@@ -56,28 +73,124 @@ struct AudioChannelTag
 	void Lock();
 	void Unlock();
 
-	VolumeStruct Volume;                                    // +0x10  (?) the channel's own level (the stream fades it)
-	int unknown_90 = 0;                                     // +0x90
-	int unknown_94 = 0;                                     // +0x94
-	int unknown_98 = 0;                                     // +0x98
-	int unknown_9C = 0;                                     // +0x9C
-	unsigned Flags = 0;                                     // +0xA4
-	int unknown_B4 = 0;                                     // +0xB4
-	int unknown_B8 = 0;                                     // +0xB8
+	// (?) Starts the device on the sound that was set: 0x800F0000 for a
+	// channel that plays or is paused (flag 1 or 4), 0x80070000 without a
+	// sound; otherwise the channel's levels are brought up to date and
+	// mixed (MixLevels) and the driver's Start entry is called between
+	// Lock and Unlock. Its answer is this function's; 0 sets flag 1.
+	// Named by behavior.
+	int Start();
+
+	// (?) Gives the channel `sound` to play (it arrives in EDX; null only
+	// clears the word): the channel stands at the sound's first fragment,
+	// or at its one block when it has no fragments. Named by behavior.
+	//
+	// Quirk kept: a sound with fragments has its own Data pointer cleared.
+	void SetSound(AudioSoundTag * sound);
+
+	// (?) Works out Mixed, the levels the device plays at: the channel's
+	// own levels combined (AudioLevelsTag::Combine) with the level sets at
+	// +0x90 .. +0x9C that are there, the device's, and the device's extra
+	// set when there is one. The Changed flags of the channel's levels and
+	// of the set at +0x90 are cleared. Named by behavior. A channel
+	// without a device, which the executable reads through, stops after
+	// its own four sets.
+	void MixLevels();
+
+	// (?) Marks the channel as taken by `group` (it arrives in EDX): the
+	// device is stopped as in Halt, the completion callback called, the
+	// sound forgotten, flag 8 set. Named by behavior.
+	void Take(int group);
+
+	// (?) Gives a taken channel (flag 8) back: every flag, callback and
+	// level is as on a new channel again (Reset). Nothing for a channel
+	// without flag 8. Named by behavior.
+	void Release();
+
+	// (?) A new channel's state: the three handlers below, no callbacks,
+	// no owner, group 1, no flags, the level set at +0x94 the mixer's
+	// (Audio::ChannelLevels) and the other three none, the own levels
+	// started afresh, no sound. Named by behavior.
+	void Reset();
+
+	// (?) The three handlers a channel starts with (+0x15C, +0x160,
+	// +0x164), each taking the channel in ECX and answering 0 unless
+	// noted. Named by behavior; the mixer (not converted) calls them.
+	//
+	// PieceDone: the piece at Data is used up. A channel with a Fill
+	// callback asks it; a non-zero answer (which is this function's
+	// answer too) leaves the channel without data. Otherwise the next
+	// fragment becomes the piece, or DataSize is cleared when there is
+	// none.
+	static int PieceDone(AudioChannelTag * channel);
+	// SoundDone: the whole sound is used up. With repeats left (one less,
+	// unless the count is -1) the channel stands at the sound's start
+	// again as in SetSound; without, the sound is forgotten. The callback
+	// at +0xB4 is called when there is one, then the driver's Again entry
+	// when the channel still has a sound.
+	static int SoundDone(AudioChannelTag * channel);
+	// Finished: the sound is forgotten, flags 1 and 4 and the repeat
+	// count cleared, the levels started afresh; the answer is that of the
+	// callback at +0xB8 when there is one.
+	static int Finished(AudioChannelTag * channel);
+
+	// The level set a word at +0x90 .. +0x9C holds (null for 0).
+	static AudioLevelsTag * LevelsAt(std::intptr_t word)
+	{
+		return reinterpret_cast<AudioLevelsTag *>(word);
+	}
+
+	// The sound the word at +0x168 holds.
+	AudioSoundTag * GetSound() const
+	{
+		return reinterpret_cast<AudioSoundTag *>(unknown_168);
+	}
+
+	int Group = 0;                                          // +0x0C  (?) 1 on a free channel; a stream takes its channel with 0x1000
+	AudioLevelsTag Levels;                                  // +0x10  (?) the channel's own levels
+	VolumeStruct & Volume = Levels.Volume;                  // +0x10  (the stream fades it)
+	std::intptr_t unknown_90 = 0;                           // +0x90  an AudioLevelsTag *
+	std::intptr_t unknown_94 = 0;                           // +0x94  an AudioLevelsTag *
+	std::intptr_t unknown_98 = 0;                           // +0x98  an AudioLevelsTag *
+	std::intptr_t unknown_9C = 0;                           // +0x9C  an AudioLevelsTag *
+	int Priority = 0;                                       // +0xA0  (?) FindChannel gives up the lowest
+	unsigned Flags = 0;                                     // +0xA4  1: playing, 4: paused, 8: taken (Take), 0x10: held by an event
+	int Repeats = 0;                                        // +0xA8  (?) how often the sound starts over, -1 for ever
+	AudioDeviceTag * Device = nullptr;                      // +0xAC
+	int (*Fill)(AudioChannelTag * channel) = nullptr;       // +0xB0  (?) asked for the next piece by PieceDone
+	std::intptr_t unknown_B4 = 0;                           // +0xB4  a callback SoundDone calls
+	std::intptr_t unknown_B8 = 0;                           // +0xB8  a callback Finished calls
 	void (*Callback)(AudioChannelTag * channel) = nullptr;  // +0xBC  (?) called by Halt, channel in ECX
-	AudioEventTag * Event = nullptr;                        // +0xC0  (?) the event playing through it
+	AudioListNode * Event = nullptr;                        // +0xC0  (?) what plays through it: an AudioEventTag, or an AudioStream
 	AudioDriverTag * Driver = nullptr;                      // +0xD4
-	int unknown_168 = 0;                                    // +0x168
+	AudioLevelsTag Mixed;                                   // +0xD8  (?) what MixLevels worked out
+	int (*PieceDoneHandler)(AudioChannelTag * channel) = nullptr; // +0x15C
+	int (*SoundDoneHandler)(AudioChannelTag * channel) = nullptr; // +0x160
+	int (*FinishedHandler)(AudioChannelTag * channel) = nullptr;  // +0x164
+	std::intptr_t unknown_168 = 0;                          // +0x168 an AudioSoundTag *: the sound it plays
+	AudioSoundFragmentTag * Fragment = nullptr;             // +0x16C (?) the fragment Data is
+	void * Data = nullptr;                                  // +0x170 (?) the piece being played
+	int DataSize = 0;                                       // +0x174 (?) its size
+	int DataLeft = 0;                                       // +0x178 (?) set with DataSize
+	long long ChunkTime = 0;                                // +0x1A8 (?) ticks of sound a stream hands over at a time
+	long long AheadTime = 0;                                // +0x1B0 (?) a stream reads at least twice this many ticks ahead at its start
 };
 
 // (?) A loaded sample an event refers to (the pointers at +0x28 of the
-// event). Only its use count is declared.
+// event). Only its use count and its sound are declared.
 struct AudioSampleTag
 {
+	// One user more.
+	void Use();
+
 	// One user less; the count does not go below 0.
 	void Release();
 
-	int UseCount = 0; // +0x0C (?)
+	// The sound to hand a channel (the address of Sound).
+	AudioSoundTag * GetSound();
+
+	int UseCount = 0;    // +0x0C (?)
+	AudioSoundTag Sound; // +0x1C (?)
 };
 
 // (?) What the sound system knows about one sound of sound(md).ini: the
@@ -212,6 +325,11 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	// event turns the time left back into a due time.
 	void Resume();
 
+	// (?) Pause and Resume for every event of `List`, while the sound
+	// system is started. Named by behavior.
+	static void PauseAll();
+	static void ResumeAll();
+
 	// Every event (the ring head at 0x87E180; the sound system's start
 	// makes it a head).
 	static AudioListNode List;
@@ -240,9 +358,34 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	AudioController * Controller = nullptr; // +0x278 (?) the handle that holds it
 };
 
-// (?) The sound device the system's start (0x406B10) opens. Nothing of it
-// is declared: the converted code only asks whether there is one.
-struct AudioDeviceTag;
+// (?) The sound device the system's start (0x406B10) opens. Only the
+// fields the converted functions touch are declared, named by behavior.
+struct AudioDeviceTag
+{
+	// (?) A channel of `group` (-1 means 1; it arrives in EDX) to play
+	// something new through: the first one that neither plays nor is
+	// paused nor held (flags 1, 4, 0x10); else, of the ones that do not
+	// play, the one with the lowest Priority, when that is no higher than
+	// the lowest of the playing ones; else the playing one with the lowest
+	// Priority (of several, a later one only when its mixed volume is
+	// 0x666 or more below). Null when the group has no channel.
+	AudioChannelTag * FindChannel(int group);
+
+	// (?) FindChannel(1), and the channel found is taken for `group`
+	// (AudioChannelTag::Take). Null when there is none.
+	AudioChannelTag * TakeChannel(int group);
+
+	// (?) Halts, pauses and resumes every channel of `group` (-1 for all;
+	// it arrives in EDX); only playing channels (flag 1) are paused and
+	// only paused ones (flag 4) resumed.
+	void HaltChannels(int group);
+	void PauseChannels(int group);
+	void ResumeChannels(int group);
+
+	AudioLevelsTag Levels;                 // +0x68  (?) the device's own levels (the pointer at 0x87E73C points here once it is open)
+	AudioLevelsTag * unknown_E8 = nullptr; // +0xE8  (?) one more level set for every channel
+	AudioListNode Channels;                // +0xF8  a ring head
+};
 
 // The sound system as a whole (YRpp's Audio.h has a class Audio of static
 // functions).
@@ -258,6 +401,38 @@ bool HasDevice();
 
 // (?) The device itself. Named by behavior.
 AudioDeviceTag * GetDevice();
+
+// (?) The level set every new channel gets at +0x94 (the pointer at
+// 0x87DE30; the mixer's start 0x402940 points it at its own set). Named
+// by behavior.
+extern AudioLevelsTag * ChannelLevels;
+
+// (?) Two of the eight level sets the system's start (0x406B10) makes: the
+// ones the announcer's stream gets at +0x94 (the pointer at 0x87E740, the
+// set at 0x87E578) and at +0x9C (0x87E750, the set at 0x87E5F8). Null
+// until the unconverted start points them at their sets. Named by
+// behavior.
+extern AudioLevelsTag * SpeechLevels;
+extern AudioLevelsTag * SpeechLevels2;
+
+// (?) How many ticks pass between two services of the streams (the 64-bit
+// number at 0x87E780; the stream service's start 0x407550 stores 1000).
+// Named by behavior.
+extern unsigned long long StreamInterval;
+
+// (?) Pauses the sound effects: the device's channels of group 1, every
+// event (AudioEventTag::PauseAll) and the tracked sounds
+// (VocClass::PauseAllTracked); and resumes them, in the opposite order.
+// Named by behavior.
+void PauseEffects();
+void ResumeEffects();
+
+// (?) Pauses the sound effects as PauseEffects does, though not while the
+// chrono screen effect runs (ChronoScreenEffect::Active), then the
+// announcer (VoxClass::Pause) and the taunt stream. Resume undoes it, the
+// taunt stream first and the effects in every case. Named by behavior.
+void Pause();
+void Resume();
 
 } // namespace Audio
 

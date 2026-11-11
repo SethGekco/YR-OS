@@ -81,6 +81,22 @@ public:
 	// would be left (Count >= SurfaceDataCount() - 20). Named by behavior.
 	void RegisterForSpread(CellStruct const * cell);
 
+	// (?) The growth twin of RebuildSpreadQueue: GrowthLogic's count,
+	// queue and cell bytes are emptied, then every cell of the map that
+	// holds this ore and can grow more of it (CellClass::CanTiberiumGrow)
+	// is queued with key 0 and its byte set. The same full-queue quirk.
+	// Named by behavior.
+	void RebuildGrowthQueue();
+
+	// Queues `cell` for growing when less than 12 units of ore lie on it
+	// (CellClass::OverlayData below 11; whether the cell holds ore at all
+	// is not asked): key = this frame plus 0..49 frames drawn from the
+	// scenario's generator (the absolute value of a draw, modulo 50). The
+	// queue is built afresh first when more than SurfaceDataCount() - 10
+	// node slots are used. Unlike RegisterForSpread it does not ask
+	// whether the cell is queued already. YRpp's name.
+	void RegisterForGrowth(CellStruct const * cell);
+
 	int ArrayIndex = -1;  // +0x98
 	int Spread = 0;                // +0x9C
 	double SpreadPercentage = 0.0; // +0xA0

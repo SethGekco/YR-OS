@@ -30,10 +30,41 @@ public:
 	// gamemd 0x428E80 AnimTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
 	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override { (void)mapCoords; (void)owner; return false; }
 
+	// Names from YRpp's AnimTypeClass.h; the defaults are the ones the
+	// unconverted INI constructor (0x427530) stores where converted code
+	// depends on them (-1 for "none").
 	int ArrayIndex = -1;             // +0x294
+	int MiddleFrameIndex = 0;        // +0x298  the frame at which the animation does its damage and marks (AnimClass::Middle)
+	int MiddleFrameWidth = 0;        // +0x29C  that frame's width and height; -1 until AnimClass::Middle measures them
+	int MiddleFrameHeight = 0;       // +0x2A0
+	int Rate = 0;                    // +0x2B0  frames of game time per animation frame
 	int Start = 0;                   // +0x2B4  the first frame (Start=)
-	int End = 0;                     // +0x2C0  the last frame (End=)
+	int LoopEnd = 0;                 // +0x2BC  -1 until the AnimClass constructor copies End
+	int End = 0;                     // +0x2C0  the last frame (End=); -1 until the AnimClass constructor counts the picture's frames
+	int LoopCount = 0;               // +0x2C4
+	int SpawnsParticle = -1;         // +0x2CC  an index into ParticleTypeClass::Array, -1 for none
+	int NumParticles = 0;            // +0x2D0
+	int RandomRateMin = 0;           // +0x2E4  YRpp: RandomRate (a RandomStruct)
+	int RandomRateMax = 0;           // +0x2E8
+	int Report = -1;                 // +0x2F8  the sound it starts with (VocClass index)
+	int StopSound = -1;              // +0x2FC  the sound it ends with
+	double Elasticity = 0.0;         // +0x310
+	double MinZVel = 0.0;            // +0x318
+	double unknown_double_320 = 0.0; // +0x320  YRpp's name; (?) the highest starting Z speed of a Bouncer
+	double MaxXYVel = 0.0;           // +0x328
+	int YSortAdjust = 0;             // +0x340
+	int ZAdjust = 0;                 // +0x348
+	bool IsVeins = false;            // +0x355
+	bool IsMeteor = false;           // +0x356
+	bool TiberiumChainReaction = false; // +0x357
+	bool Bouncer = false;            // +0x35A
+	bool Normalized = false;         // +0x362
 	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn
+	bool Scorch = false;             // +0x36B
+	bool Crater = false;             // +0x36D
+	bool ForceBigCraters = false;    // +0x36E
+	bool Reverse = false;            // +0x371
+	bool Shadow = false;             // +0x372
 
 	// The index in AnimTypeClass::Array of the type with this ID
 	// (case-insensitive), or -1 (also for a null ID).

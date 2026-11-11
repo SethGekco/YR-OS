@@ -4,6 +4,8 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 // (?) A sound playing at a place that the game keeps up with the view
 // (VocClass::PlayAtPos makes one, UpdateTracked revisits them), 0x34 bytes
 // out of a pool: the sound system's list node, the handle on the event,
@@ -138,6 +140,14 @@ public:
 
 	// (?) Sets VoicesEnabled. Named by behavior.
 	static void SetVoicesEnabled(bool enabled);
+
+	// (?) Writes the tracked sounds to `stream` for a saved game: their
+	// number, then for each one 16 bytes: the index in `Array` of the
+	// sound its handle holds (found by name as FindIndex does; -1 for a
+	// handle without a sound or a name that is not there) and the three
+	// coordinates. Answers the HRESULT of the last write made; a failed
+	// write ends the writing. Named by behavior.
+	static long SaveTracked(IStream * stream);
 
 	// The tracked sounds (the ring head at 0xB1D320; the sound system's
 	// start makes it a head), the pool their blocks come out of (0xB1D3A4,

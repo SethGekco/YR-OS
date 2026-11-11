@@ -298,6 +298,83 @@ int IsometricTileTypeClass::SandTile = -1;
 int IsometricTileTypeClass::ClearToRoughLat = -1;
 int IsometricTileTypeClass::ClearToPaveLat = -1;
 int IsometricTileTypeClass::WaterBridge = -1;
+int IsometricTileTypeClass::Tunnels = -1;
+int IsometricTileTypeClass::TrackTunnels = -1;
+int IsometricTileTypeClass::DirtTunnels = -1;
+int IsometricTileTypeClass::DirtTrackTunnels = -1;
+
+int IsometricTileTypeClass::ShadowCasterSets[5] = {0, 0, 0, 0, 0};
+
+namespace {
+
+// The table GetShadowCells hands out (40 lists of six cells at 0xABAD34).
+// The executable fills it on the first call (bit 0 of the flags at
+// 0xABBEB8) with the constants below; Z is a copy of the CellStruct at
+// 0xAA105C, which only its own initializer (0x543E00) writes, with zero
+// (InitialValues::g_aa105c), so the table is a constant here. The atexit
+// registration that goes with it (0x7C978A with the do-nothing 0x547CE0)
+// has nothing to do.
+CellStruct const Z{0, 0};
+CellStruct const E{0x7FFF, 0x7FFF};
+CellStruct const ShadowCells[40][6] = {
+	{Z, Z, Z, Z, Z, E}, // 0
+	{Z, Z, Z, Z, Z, E}, // 1
+	{Z, Z, Z, Z, Z, E}, // 2
+	{Z, Z, Z, Z, Z, E}, // 3
+	{Z, Z, Z, Z, Z, E}, // 4
+	{Z, Z, Z, Z, Z, E}, // 5
+	{Z, Z, Z, Z, Z, E}, // 6
+	{Z, Z, Z, Z, Z, E}, // 7
+	{Z, Z, Z, Z, Z, E}, // 8
+	{Z, Z, Z, Z, Z, E}, // 9
+	{Z, Z, Z, Z, Z, E}, // 10
+	{Z, Z, Z, Z, Z, E}, // 11
+	{Z, Z, Z, Z, Z, E}, // 12
+	{Z, Z, Z, Z, Z, E}, // 13
+	{Z, Z, Z, Z, Z, E}, // 14
+	{Z, Z, Z, Z, Z, E}, // 15
+	{Z, Z, Z, Z, Z, E}, // 16
+	{Z, Z, Z, Z, Z, E}, // 17
+	{Z, Z, Z, Z, Z, E}, // 18
+	{Z, Z, Z, Z, Z, E}, // 19
+	{{0, -1}, {0, -1}, {-1, -2}, Z, Z, E}, // 20
+	{{0, -1}, {0, -1}, {-1, -2}, Z, Z, E}, // 21
+	{{-1, -3}, {0, -3}, Z, Z, Z, E}, // 22
+	{{-1, -3}, {0, -3}, Z, Z, Z, E}, // 23
+	{{-1, -3}, {0, -3}, Z, Z, Z, E}, // 24
+	{{0, -3}, Z, Z, Z, Z, E}, // 25
+	{{0, -3}, {1, -3}, {-1, -3}, {-2, -3}, Z, E}, // 26
+	{{0, -3}, {-1, -3}, {-2, -3}, {-3, -2}, Z, E}, // 27
+	{{0, -3}, {-1, -3}, {-2, -3}, Z, Z, E}, // 28
+	{{0, -3}, {-1, -3}, {-2, -3}, Z, Z, E}, // 29
+	{{-2, -3}, Z, Z, Z, Z, E}, // 30
+	{{-2, -3}, Z, Z, Z, Z, E}, // 31
+	{{0, -3}, Z, Z, Z, Z, E}, // 32
+	{Z, Z, Z, Z, Z, E}, // 33
+	{Z, Z, Z, Z, Z, E}, // 34
+	{Z, Z, Z, Z, Z, E}, // 35
+	{Z, Z, Z, Z, Z, E}, // 36
+	{Z, Z, Z, Z, Z, E}, // 37
+	{Z, Z, Z, Z, Z, E}, // 38
+	{Z, Z, Z, Z, Z, E}, // 39
+};
+
+} // namespace
+
+// gamemd 0x547370 IsometricTileTypeClass::GetShadowCells() const (?)
+CellStruct const * IsometricTileTypeClass::GetShadowCells() const
+{
+	if (!ShadowCaster) { // +0x2E1
+		return nullptr;
+	}
+	for (int const first : ShadowCasterSets) { // 0xAA102C .. 0xAA103C
+		int const index = ArrayIndex - first; // +0x294
+		if (index >= 0 && index < 40) {
+			return ShadowCells[index];
+		}
+	}
+	return nullptr;
+}
 
 // gamemd 0x5471F0 IsometricTileTypeClass::GetCellFlag4(int) const (?)
 bool IsometricTileTypeClass::GetCellFlag4(int subTile) const

@@ -2026,23 +2026,6 @@ template CellClass * VectorClass<CellClass *>::GetItem(int) const;
 
 #include "locomotion/locomotionclass.h"
 
-namespace
-{
-	// TiberiumClass::SpreadPercentage (+0xA0, a double), read only when
-	// the upper range's header declares it under YRpp's name (MERGE: until
-	// then no ore spreads, which is what a zero percentage gives).
-	template <typename Tiberium>
-	double Tiberium_SpreadPercentage(Tiberium const * tiberium)
-	{
-		if constexpr (requires { tiberium->SpreadPercentage; }) {
-			return tiberium->SpreadPercentage;
-		} else {
-			(void)tiberium;
-			return 0.0;
-		}
-	}
-}
-
 // gamemd 0x483690 CellClass::CanTiberiumSpread() const (?)
 bool CellClass::CanTiberiumSpread() const
 {
@@ -2063,7 +2046,7 @@ bool CellClass::CanTiberiumSpread() const
 	}
 	// fcomp against the double 0.00001 at 0x7E3810 with C0 tested: below
 	// the constant, or not a number, refuses.
-	double const spread = Tiberium_SpreadPercentage(TiberiumClass::ArrayItems[tiberium]);
+	double const spread = TiberiumClass::ArrayItems[tiberium]->SpreadPercentage; // +0xA0
 	if (!(spread >= 0.00001)) {
 		return false;
 	}
@@ -2148,5 +2131,496 @@ bool CellClass::RemoveFlag()
 	}
 	WallOwnerIndex = -1;
 	Flags &= ~static_cast<unsigned>(CellFlag::FlagPresent);
+	return true;
+}
+
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x483620 CellClass::CanTiberiumGrow() const (?)
+bool CellClass::CanTiberiumGrow() const
+{
+	if (!ScenarioClass::Instance->TiberiumGrowthEnabled) { // +0x34A6
+		return false;
+	}
+	int const tiberium = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (tiberium == -1) {
+		return false;
+	}
+	TiberiumClass const * const ore = TiberiumClass::ArrayItems[tiberium];
+	if (SlopeIndex != 0) {
+		return false;
+	}
+	if (static_cast<int>(OverlayData) >= ore->NumFrames - 1) { // +0xE4
+		return false;
+	}
+	// fcomp against the double 0.00001 at 0x7E3810 with C0 tested: below
+	// the constant, or not a number, refuses.
+	return ore->GrowthPercentage >= 0.00001; // +0xB0
+}
+
+namespace {
+
+// (Not a game function.) The test RecalcAttributes makes three times for
+// [General] CliffBackImpassability: whether one of six cells around - one
+// row up, one column left, two and one down the diagonal, and the two
+// cells beside it on the other diagonal - stands four or more levels above
+// `cell`. The search stops at the first such cell.
+bool Cliff_Behind(CellClass const & cell)
+{
+	static CellStruct const Offsets[6] = {{0, -1}, {-1, 0}, {2, 2}, {1, 1}, {-1, 1}, {1, -1}};
+	int const ceiling = static_cast<signed char>(cell.Level) + 4; // +0x11B
+	for (CellStruct const & offset : Offsets) {
+		CellStruct const at{static_cast<short>(cell.MapCoords.X + offset.X), static_cast<short>(cell.MapCoords.Y + offset.Y)};
+		if (static_cast<signed char>(MapClass::Instance.GetCellAt(at)->Level) >= ceiling) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// The exit face of the tube a tunnel tile makes, by the tile's place in
+// its set of four (four ints at 0x81CC20).
+constexpr int TunnelExitFaces[4] = {2, 4, 6, 0};
+
+} // namespace
+
+// gamemd 0x47D2B0 CellClass::RecalcAttributes(int)
+void CellClass::RecalcAttributes(int level)
+{
+	if (this == &MapClass::InvalidCell) { // 0xABDC50
+		return;
+	}
+	MapClass & map = MapClass::Instance;
+	// The cell's entries in the path finder's two arrays; the index is
+	// worked out once for each. Deliberate change: a map whose arrays are
+	// not allocated (the executable makes them with the map and would
+	// write through a null pointer) has no entries to write.
+	CellLevelPassabilityStruct * const entry = map.LevelAndPassability != nullptr
+		? &map.LevelAndPassability[map.GetLevelAndPassabilityIndex(MapCoords)] : nullptr; // +0x68
+	LevelAndPassabilityStruct2 * const entry2 = map.LevelAndPassabilityStruct2pointer_70 != nullptr
+		? &map.LevelAndPassabilityStruct2pointer_70[map.GetLevelAndPassabilityIndex(MapCoords)] : nullptr; // +0x70
+	// The three stores every way out ends with (the order of the stores
+	// differs between the ways out; nothing can see it).
+	auto const store = [this, entry, entry2] {
+		if (entry != nullptr) {
+			entry->CellLevel = Level;                                // +0x01
+			entry->CellPassability = static_cast<char>(Passability); // +0x00; cell +0x4C
+		}
+		if (entry2 != nullptr) {
+			entry2->CellLevel = static_cast<unsigned char>(Level);   // +0x08
+		}
+	};
+	RulesClass const * const rules = RulesClass::Instance;
+
+	int const overlay = OverlayTypeIndex; // +0x44
+	if (overlay != -1) {
+		OverlayTypeClass const * const type = OverlayTypeClass::ArrayItems[overlay];
+		Land = type->Land; // +0x298
+		if (Land == LandType::Wall || Land == LandType::Railroad || type->NoUseTileLandType) { // +0x2AC
+			// The overlay decides the ground by itself.
+			if (IsoTileTypeIndex != 0xFFFF && IsoTileTypeIndex < IsometricTileTypeClass::Array.Count) {
+				SlopeIndex = static_cast<unsigned char>(
+					IsometricTileTypeClass::Array.Items[IsoTileTypeIndex]->GetRampKind(static_cast<unsigned char>(Height)));
+			}
+			if (SlopeIndex != 0 && type->Tiberium) { // +0x2A9
+				OverlayTypeIndex = -1;
+				OverlayData = 0;
+			}
+			if (rules->CliffBackImpassability != 0 && Cliff_Behind(*this) && rules->CliffBackImpassability == 2) { // +0x664
+				Land = LandType::Rock;
+			}
+			SetupLAT();
+			RecalcPassability();
+			store();
+			return;
+		}
+	}
+
+	if (IsoTileTypeIndex >= IsometricTileTypeClass::Array.Count) {
+		IsoTileTypeIndex = 0xFFFF;
+	}
+	if (IsoTileTypeIndex == 0xFFFF) {
+		// No tile: the overlay's land, or clear ground.
+		if (overlay == -1 || OverlayTypeClass::ArrayItems[overlay]->NoUseTileLandType) {
+			Land = LandType::Clear;
+		} else {
+			Land = OverlayTypeClass::ArrayItems[overlay]->Land;
+		}
+		SlopeIndex = 0;
+	} else {
+		// The tile as it is now; SetupLAT below may give the cell another
+		// one, but everything after it still asks this one.
+		IsometricTileTypeClass * const tile = IsometricTileTypeClass::Array.Items[IsoTileTypeIndex];
+		bool has = tile->HasCell(static_cast<unsigned char>(Height), false);
+		if (SlopeIndex != 0 && !has) {
+			has = tile->HasCell(static_cast<unsigned char>(Height), true);
+		}
+		if (!has) {
+			// The tile has no such cell: the cell loses its tile.
+			IsoTileTypeIndex = 0xFFFF;
+			Height = 0;
+			Land = LandType::Clear;
+			SlopeIndex = 0;
+			if (rules->CliffBackImpassability != 0 && Cliff_Behind(*this) && rules->CliffBackImpassability == 2
+				&& Land == LandType::Clear) {
+				Land = LandType::Rock;
+			}
+			RecalcPassability();
+			store();
+			return;
+		}
+		SlopeIndex = static_cast<unsigned char>(tile->GetRampKind(static_cast<unsigned char>(Height)));
+		SetupLAT();
+		if (OverlayTypeIndex == -1) {
+			Land = tile->GetLandType(static_cast<unsigned char>(Height));
+		} else {
+			int const tiberium = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+			if (tiberium == -1) {
+				if (!OverlayTypeClass::ArrayItems[OverlayTypeIndex]->NoUseTileLandType) {
+					Land = tile->GetLandType(static_cast<unsigned char>(Height));
+				}
+			} else if (SlopeIndex < 5) {
+				// Ore on flat ground or one of the four plain ramps: the
+				// land is Tiberium when the ore's overlay calls itself
+				// clear, and stays the overlay's own (stored above)
+				// otherwise.
+				if (OverlayTypeClass::ArrayItems[OverlayTypeIndex]->Land == LandType::Clear) {
+					Land = LandType::Tiberium;
+				}
+			} else {
+				// Ore does not lie on the other ramps: it goes.
+				Land = tile->GetLandType(static_cast<unsigned char>(Height));
+				OverlayTypeIndex = -1;
+				OverlayData = 0;
+			}
+		}
+
+		// A tunnel tile without a tube gets one: the four tiles of each
+		// tunnel set face four ways.
+		if (Land == LandType::Tunnel && (TubeIndex < 0 || TubeIndex >= TubeClass::ArrayCount)) { // +0x116; 0x8B4148
+			int const index = IsoTileTypeIndex;
+			int first = 0;
+			bool found = true;
+			if (index >= IsometricTileTypeClass::Tunnels && index <= IsometricTileTypeClass::Tunnels + 3) {
+				first = IsometricTileTypeClass::Tunnels; // 0xAA1054
+			} else if (index >= IsometricTileTypeClass::TrackTunnels && index <= IsometricTileTypeClass::TrackTunnels + 3) {
+				first = IsometricTileTypeClass::TrackTunnels; // 0xABB108
+			} else if (index >= IsometricTileTypeClass::DirtTunnels && index <= IsometricTileTypeClass::DirtTunnels + 3) {
+				first = IsometricTileTypeClass::DirtTunnels; // 0xAA10B4
+			} else if (index >= IsometricTileTypeClass::DirtTrackTunnels
+				&& index <= IsometricTileTypeClass::DirtTrackTunnels + 3) {
+				first = IsometricTileTypeClass::DirtTrackTunnels; // 0xABAD2C
+			} else {
+				found = false;
+			}
+			// (The difference is also compared with -1, which it never is.)
+			if (found && index - first != -1) {
+				new (std::nothrow) TubeClass(&MapCoords, TunnelExitFaces[index - first]); // lists itself in TubeClass::Array
+			}
+		}
+
+		if (level != -1) {
+			Level = static_cast<char>(level);
+		}
+
+		int width = 0;
+		int height = 0;
+		tile->GetCellSize(static_cast<unsigned char>(Height), &width, &height);
+		unknown_11D = static_cast<char>((height - 30) / 15); // +0x11D
+
+		// The tile's animation, made once per cell.
+		if ((Flags & static_cast<unsigned>(CellFlag::AnimAttached)) == 0 && tile->TileAnimIndex != -1 // +0x2C8
+			&& tile->TileAttachesTo == static_cast<int>(static_cast<unsigned char>(Height))) {       // +0x2D4
+			int const z = static_cast<signed char>(Level) * Unsorted::LevelHeight; // 0x89E7C0
+			int const x = MapCoords.X * 256 + 128;
+			int const y = MapCoords.Y * 256 + 128;
+			CoordStruct offset;
+			TacticalClass::Instance->PixelToCoords(&offset, tile->TileOffset); // +0x2CC
+			CoordStruct const at{offset.X + x, offset.Y + y, offset.Z + z};
+			AnimClass * const anim =
+				GameNew<AnimClass>(AnimTypeClass::ArrayItems[tile->TileAnimIndex], at, 0, -1, 0x1600u, 0, false);
+			// The original writes the three fields through the pointer
+			// whether or not the allocation gave one; nothing is written
+			// here without an animation.
+			if (anim != nullptr) {
+				anim->UseCellLightConvert = true;   // +0x196
+				anim->ZAdjust = tile->TileZAdjust;  // +0x100; tile +0x2D8
+				anim->DeleteOnMapCleanup = true;    // +0x197
+			}
+			Flags |= static_cast<unsigned>(CellFlag::AnimAttached);
+		}
+
+		// The cells a shadow-casting tile darkens for what flies over
+		// them. The list ends at (0x7FFF, 0x7FFF) or at the zero cell (the
+		// CellStruct at 0x89E748).
+		if (tile->ShadowCaster) { // +0x2E1
+			if (CellStruct const * cells = tile->GetShadowCells()) {
+				for (; !(cells->X == 0x7FFF && cells->Y == 0x7FFF) && !(cells->X == 0 && cells->Y == 0); ++cells) {
+					CellStruct const at{static_cast<short>(cells->X + MapCoords.X), static_cast<short>(cells->Y + MapCoords.Y)};
+					map.GetCellAt(at)->Flags |= static_cast<unsigned>(CellFlag::DrawDarkenIfInAir);
+				}
+			}
+		}
+	}
+
+	if (rules->CliffBackImpassability != 0 && Cliff_Behind(*this) && rules->CliffBackImpassability == 2
+		&& (Land == LandType::Clear || Land == LandType::Water || Land == LandType::Beach || Land == LandType::Ice)) {
+		Land = LandType::Rock;
+	}
+	RecalcPassability();
+	store();
+}
+
+// gamemd 0x480A80 CellClass::ReduceTiberium(int)
+int CellClass::ReduceTiberium(int amount)
+{
+	// The overlay's shadow and picture rectangles, joined (the rectangle
+	// union 0x487F40 inlined, with its one-pixel overshoot). Quirk kept:
+	// only Y is made relative to the view.
+	RectangleStruct shadow;
+	ShapeRect(&shadow);
+	RectangleStruct picture;
+	GetContainingRect(&picture);
+	RectangleStruct dirty;
+	Drawing::Union(&dirty, picture, shadow);
+	dirty.Y -= DSurface::ViewBounds.Y; // 0x886FA4
+
+	int const tiberium = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (amount <= 0 || tiberium == -1) {
+		return 0;
+	}
+	TiberiumClass * const ore = TiberiumClass::ArrayItems[tiberium];
+	// Quirk kept: a cell holding exactly 12 units is offered for growing
+	// before anything is taken, and RegisterForGrowth refuses a cell with
+	// 12 units, so the offer comes to nothing.
+	if (OverlayData == 11) {
+		ore->RegisterForGrowth(&MapCoords);
+	}
+	int taken = OverlayData;
+	if (amount < static_cast<int>(OverlayData) + 1) {
+		OverlayData = static_cast<unsigned char>(OverlayData - amount);
+		taken = amount;
+	} else {
+		// All of it. (The answer stays the old OverlayData, one less than
+		// the units that lay here.)
+		OverlayTypeIndex = -1;
+		OverlayData = 0;
+		RecalcAttributes(-1);
+		RadarClass::Instance.QueueCell(&MapCoords);
+		TiberiumClass::ClearSpreadCell(MapCoords);
+		for (int facing = 0; facing < 8; ++facing) {
+			CellStruct const & step = Unsorted::AdjacentCell[facing & 7];
+			CellStruct neighbour{static_cast<short>(step.X + MapCoords.X), static_cast<short>(step.Y + MapCoords.Y)};
+			if (MapClass::Instance.CoordinatesLegal(neighbour)
+				&& !ore->SpreadLogic.CellIndexesWithTiberium[ToSurfaceIndex(neighbour)]) { // +0xF8
+				ore->RegisterForSpread(&neighbour);
+			}
+		}
+	}
+	TacticalClass::Instance->RegisterDirtyArea(dirty, false);
+	return taken;
+}
+
+namespace {
+
+// The neighbours UpdateWallConnections visits and asks about, as
+// FacingType numbers (five ints at 0x81CC70): north, east, south, west and
+// -1 for the cell itself. The join bits are in the order of the first
+// four.
+constexpr int WallFacings[5] = {0, 2, 4, 6, -1};
+
+// (Not a game function.) The cell `facing` steps to from `cell`; the cell
+// itself for a number that is no facing (the unsigned compare with 8 the
+// executable makes).
+CellClass * Wall_Neighbour(CellClass * cell, int facing)
+{
+	if (static_cast<unsigned>(facing) >= 8) {
+		return cell;
+	}
+	return MapClass::Instance.GetCellAt(cell->MapCoords + Unsorted::AdjacentCell[facing & 7]);
+}
+
+} // namespace
+
+// gamemd 0x480630 CellClass::UpdateWallConnections(bool) (?)
+void CellClass::UpdateWallConnections(bool skipSelf)
+{
+	MapClass & map = MapClass::Instance;
+	for (int const which : WallFacings) {
+		CellClass * const cell = Wall_Neighbour(this, which);
+		if (!skipSelf || which != -1) {
+			// The two overlay rectangles are asked for and partly joined,
+			// and the result is dropped: nothing but the calls remains.
+			RectangleStruct unusedPicture;
+			cell->GetContainingRect(&unusedPicture);
+			RectangleStruct unusedShadow;
+			cell->ShapeRect(&unusedShadow);
+		}
+
+		// CellClass::MarkForRedraw (0x486E70) inlined, the rectangles
+		// asked for in another order.
+		RectangleStruct shadow;
+		cell->ShapeRect(&shadow);
+		RectangleStruct picture;
+		cell->GetContainingRect(&picture);
+		RectangleStruct tile;
+		cell->GetTileRect(&tile);
+		RectangleStruct both;
+		Drawing::Union(&both, tile, picture);
+		RectangleStruct all;
+		Drawing::Union(&all, both, shadow);
+		TacticalClass::Instance->RegisterDirtyArea(
+			RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
+		RadarClass::Instance.QueueCell(&cell->MapCoords);
+
+		if (cell->OverlayTypeIndex == -1 || !OverlayTypeClass::ArrayItems[cell->OverlayTypeIndex]->Wall) { // +0x2A8
+			continue;
+		}
+
+		unsigned joins = 0;
+		for (int bit = 0; bit < 4; ++bit) {
+			CellClass const * const neighbour = Wall_Neighbour(cell, WallFacings[bit]);
+			if (neighbour->ConnectsToOverlay(cell->OverlayTypeIndex, WallFacings[bit])) {
+				joins |= 1u << bit;
+			}
+		}
+		int const oldPassability = cell->Passability; // +0x4C
+		cell->OverlayData = static_cast<unsigned char>((cell->OverlayData & 0xF0) | static_cast<unsigned char>(joins));
+
+		// The overlay kinds that vanish at certain stages. Each test reads
+		// the cell as the one before left it. The first does not reset the
+		// wall's owner.
+		bool removed = false;
+		if ((cell->OverlayTypeIndex == 2 || cell->OverlayTypeIndex == 0x1A)
+			&& (cell->OverlayData == 0x30 || cell->OverlayData == 0x20)) {
+			cell->OverlayTypeIndex = -1;
+			cell->OverlayData = 0;
+			AbstractClass::AnnounceExpiredPointer(cell, true);
+			removed = true;
+		}
+		if (cell->OverlayTypeIndex == 0 && (cell->OverlayData == 0x10 || cell->OverlayData == 0x20)) {
+			cell->OverlayTypeIndex = -1;
+			cell->OverlayData = 0;
+			cell->WallOwnerIndex = -1; // +0x50
+			AbstractClass::AnnounceExpiredPointer(cell, true);
+			removed = true;
+		}
+		if (cell->OverlayTypeIndex == 1 && cell->OverlayData == 0x20) {
+			cell->OverlayTypeIndex = -1;
+			cell->OverlayData = 0;
+			cell->WallOwnerIndex = -1;
+			AbstractClass::AnnounceExpiredPointer(cell, true);
+			removed = true;
+		}
+		if (cell->OverlayTypeIndex == 0x16 && (cell->OverlayData == 0x10 || cell->OverlayData == 0x20)) {
+			cell->OverlayTypeIndex = -1;
+			cell->OverlayData = 0;
+			cell->WallOwnerIndex = -1;
+			AbstractClass::AnnounceExpiredPointer(cell, true);
+			removed = true;
+		}
+		if (cell->OverlayTypeIndex == 3 && cell->OverlayData == 0x10) {
+			cell->OverlayTypeIndex = -1;
+			cell->OverlayData = 0;
+			cell->WallOwnerIndex = -1;
+			AbstractClass::AnnounceExpiredPointer(cell, true);
+			removed = true;
+		}
+
+		cell->RecalcAttributes(-1);
+		if (cell->Passability != oldPassability) {
+			if (removed) {
+				map.ResetZones(cell->MapCoords);
+				map.RecalculateSubZones(cell->MapCoords);
+				for (unsigned facing = 0; facing < 8; ++facing) {
+					CellStruct const & step = Unsorted::AdjacentCell[facing & 7];
+					CellStruct const at{static_cast<short>(cell->MapCoords.X + step.X),
+						static_cast<short>(cell->MapCoords.Y + step.Y)};
+					--map.GetCellAt(at)->BlockedNeighbours; // +0x122
+				}
+			} else {
+				map.RecalculateZones(cell->MapCoords);
+				map.RecalculateSubZones(cell->MapCoords);
+			}
+		}
+	}
+}
+
+// gamemd 0x480CB0 CellClass::DamageWall(int)
+bool CellClass::DamageWall(int damage)
+{
+	if (OverlayTypeIndex == -1) {
+		return false;
+	}
+	OverlayTypeClass const * const type = OverlayTypeClass::ArrayItems[OverlayTypeIndex];
+	if (!type->Wall) { // +0x2A8
+		return false;
+	}
+	// Too weak a hit only sometimes gets through: a number drawn from 0
+	// to the wall's Strength must be below the damage. Not during
+	// scenario setup, and not for -1 ("remove").
+	if (damage != -1 && damage < type->Strength && Unsorted::ScenarioInit == 0 // +0x2A4; 0xA8E7AC
+		&& !(ScenarioClass::Instance->Random.RandomRanged(0, type->Strength) < damage)) {
+		return false;
+	}
+
+	// As in ReduceTiberium: shadow and picture joined, only Y made
+	// relative to the view.
+	RectangleStruct shadow;
+	ShapeRect(&shadow);
+	RectangleStruct picture;
+	GetContainingRect(&picture);
+	RectangleStruct dirty;
+	Drawing::Union(&dirty, picture, shadow);
+	dirty.Y -= DSurface::ViewBounds.Y;
+	TacticalClass::Instance->RegisterDirtyArea(dirty, false);
+
+	OverlayData = static_cast<unsigned char>(OverlayData + 0x10);
+	if (static_cast<int>(OverlayData >> 4) == type->DamageLevels - 1 && type->DamageLevels > 2) { // +0x2A0
+		// The last stage of a wall with more than two: its orthogonal
+		// neighbours of the same kind that are still whole take 200.
+		for (int facing = 0; facing < 8; facing += 2) {
+			CellClass * const neighbour = Wall_Neighbour(this, facing);
+			int const other = neighbour->OverlayTypeIndex;
+			if (other != -1 && OverlayTypeClass::ArrayItems[other]->Wall && other == OverlayTypeIndex
+				&& neighbour->OverlayData < 0x10) {
+				neighbour->DamageWall(200);
+			}
+		}
+	}
+
+	if (damage != -1) {
+		int const stage = OverlayData >> 4;
+		if (stage < type->DamageLevels) {
+			if (stage != type->DamageLevels - 1) {
+				return false;
+			}
+			if ((OverlayData & 0xF) != 0) {
+				return false;
+			}
+		}
+	}
+
+	// The wall goes.
+	WallOwnerIndex = -1; // +0x50
+	OverlayTypeIndex = -1;
+	OverlayData = 0;
+	RecalcAttributes(-1);
+	MapClass & map = MapClass::Instance;
+	map.ResetZones(MapCoords);
+	map.RecalculateSubZones(MapCoords);
+	RadarClass::Instance.QueueCell(&MapCoords);
+	map.GetCellAt(MapCoords + Unsorted::AdjacentCell[0])->UpdateWallConnections(false); // north
+	map.GetCellAt(MapCoords + Unsorted::AdjacentCell[6])->UpdateWallConnections(false); // west
+	map.GetCellAt(MapCoords + Unsorted::AdjacentCell[4])->UpdateWallConnections(false); // south
+	map.GetCellAt(MapCoords + Unsorted::AdjacentCell[2])->UpdateWallConnections(false); // east
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	for (int facing = 0; facing < 8; ++facing) {
+		CellStruct const & step = Unsorted::AdjacentCell[facing & 7];
+		CellStruct const at{static_cast<short>(MapCoords.X + step.X), static_cast<short>(MapCoords.Y + step.Y)};
+		--map.GetCellAt(at)->BlockedNeighbours; // +0x122
+	}
 	return true;
 }

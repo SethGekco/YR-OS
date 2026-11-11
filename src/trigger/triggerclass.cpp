@@ -328,3 +328,28 @@ void TriggerClass::Enable()
 	Enabled = true;
 	ResetTimers();
 }
+
+#include "trigger/tactionclass.h"
+
+// gamemd 0x7265C0 TriggerClass::FireActions(ObjectClass *, CellStruct)
+bool TriggerClass::FireActions(ObjectClass * object, CellStruct cell)
+{
+	if (!Enabled || Destroyed) { // +0x44, +0x30
+		return false;
+	}
+	bool fired = false;
+	for (TActionClass * action = Type->FirstAction; action != nullptr; action = action->NextAction) { // +0xB0, +0x28
+		// The house of the type's country (HouseTypeClass +0xB4), looked
+		// up again for every action. As in RegisterEvent: the original
+		// reads the index through the type's house without a null test
+		// and faults on a type that has none; such a type has no house
+		// here.
+		HouseClass * const house = Type->House != nullptr // +0xA4
+			? HouseClass::FindByCountryIndex(Type->House->TypeIndex)
+			: nullptr;
+		if (action->Execute(house, object, this, cell)) {
+			fired = true;
+		}
+	}
+	return fired;
+}

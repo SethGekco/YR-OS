@@ -432,6 +432,31 @@ public:
 	// (0x7463A0) override it. tests/fakes.h records the call.
 	virtual bool SetOwningHouse(HouseClass * house, bool announce) = 0;
 
+	// Slots 261 and 262 (+0x414, +0x418), YRpp CreateGap / DestroyGap: a
+	// gap generator starts and stops covering the cells around it for
+	// the player at this computer.
+	//
+	// CreateGap: only with a current player, for an object that is not
+	// generating yet and has power (slot 212). GapRadius is taken from
+	// the type's GapRadiusInCells on first use; the centre is the
+	// object's cell, moved down the screen by its height as
+	// MapClass::RevealArea2 does. Every cell within radius + 1 of it (a
+	// squared distance below (radius + 1) squared) of a generator that is
+	// not the player's, not an ally's and while the player is not
+	// defeated is covered once more (ShroudCounter up unless it is 1 or
+	// negative, GapsCoveringThisCell up, and a covered cell loses
+	// AltCellFlag::Mapped and NoFog); for the player's own, an ally's or
+	// a defeated player the cell's +0x13C count goes up instead. The
+	// player's Visionary flag is cleared, the radar is redrawn
+	// (RadarClass::sub_657CE0) and the sidebar flagged for a redraw.
+	//
+	// DestroyGap: the reverse for an object that is generating:
+	// GapsCoveringThisCell down, and - only while the player has a spy
+	// satellite (SpySatActive) - a cell no gap covers any more gets
+	// ShroudCounter down and, at 0 or below, Mapped and NoFog back.
+	virtual void CreateGap();
+	virtual void DestroyGap();
+
 	// Slot 264 (+0x420): something that senses came or went on the
 	// object's cell. A cloaked object of another house than the player's
 	// whose cell the player does not sense is deselected (slot 84). An
@@ -853,6 +878,17 @@ public:
 	// lists it as FootClass::UpdatePassengerCoords; it reads only
 	// TechnoClass's fields.
 	void UpdatePassengerCoords();
+
+	// Slot 83 (+0x14C): refused (false) for an object the player has not
+	// discovered and whose owner the player does not control - but only
+	// while the game has a window (Game::hWnd; without one everything may
+	// be selected) - and when ObjectClass's Select refuses. Otherwise the
+	// attached tag hears event 0x21 ("selected by player"), the object
+	// answers with its select voice (slot 216) when the player controls
+	// its owner or the owner's country is MultiplayPassive and [Options]
+	// MoveFeedback is on, and the objects sharing its last planning node
+	// are selected too (SelectPlanningNodeMembers). True then.
+	bool Select() override;
 
 	// (?) In planning mode, selects (slot 83) every member of the last
 	// node of this object's planned path that is not selected yet: the

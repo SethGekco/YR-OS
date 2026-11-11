@@ -123,12 +123,9 @@ public:
 	CoordStruct TargetCoords{};                      // +0xD4
 	ObjectClass * Owner = nullptr;                   // +0xE0  what the system belongs to; it dies with it
 	AbstractClass * Target = nullptr;                // +0xE4  YRpp: a cell or a techno
-	// MERGE: +0xE8 holds a float in the executable (the constructor
-	// converts the type's int with fild / fstp, ComputeCRC goes through
-	// the float overload). It is still declared int because
-	// tests/w8a_particle_test.cpp (not this range's file) pins the
-	// checksum with an int; the constructor stores the float's bits.
-	int SpawnFrames = 0;                             // +0xE8  from the type (YRpp)
+	// The type's SpawnFrames as a float (the constructor converts it; the
+	// checksum takes it through the float overload).
+	float SpawnFrames = 0.0f;                        // +0xE8
 	int Lifetime = 0;                                // +0xEC  from the type (YRpp)
 	int SparkSpawnFrames = 0;                        // +0xF0  from the type (YRpp)
 	int SpotlightRadius = 0;                         // +0xF4  29 from the constructor
