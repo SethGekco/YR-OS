@@ -110,3 +110,32 @@ void SmudgeClass::Unpack_Image(unsigned char const * image)
 	// The type's id cannot be turned back into a pointer here; Load (slot
 	// 5, 0x6B4EA0, not converted) hands it to the swizzle manager.
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SmudgeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFD50 VectorClass<SmudgeClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFDA0 DynamicVectorClass<SmudgeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<SmudgeClass *>::~VectorClass();
+// gamemd 0x4EB260 VectorClass<SmudgeClass *>::operator==(VectorClass<SmudgeClass *> const &) const
+template bool VectorClass<SmudgeClass *>::operator==(VectorClass<SmudgeClass *> const &) const;
+// gamemd 0x4EB2A0 VectorClass<SmudgeClass *>::SetCapacity(int, SmudgeClass * *)
+template bool VectorClass<SmudgeClass *>::SetCapacity(int, SmudgeClass * *);
+// gamemd 0x4EB3E0 DynamicVectorClass<SmudgeClass *>::SetCapacity(int, SmudgeClass * *)
+template bool DynamicVectorClass<SmudgeClass *>::SetCapacity(int, SmudgeClass * *);
+// gamemd 0x4EB350 VectorClass<SmudgeClass *>::Clear()
+template void VectorClass<SmudgeClass *>::Clear();
+// gamemd 0x4E8780 DynamicVectorClass<SmudgeClass *>::Clear()
+template void DynamicVectorClass<SmudgeClass *>::Clear();
+// gamemd 0x4EB380 VectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * const &) const
+template int VectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * const &) const;
+// gamemd 0x4EB490 DynamicVectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * const &) const
+template int DynamicVectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * const &) const;
+// gamemd 0x4EB3C0 VectorClass<SmudgeClass *>::GetItemIndex(SmudgeClass * const *) const
+// gamemd 0x4E87B0 VectorClass<SmudgeClass *>::GetItemIndex(SmudgeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SmudgeClass *>::GetItemIndex(SmudgeClass * const *) const;
+// gamemd 0x4E87D0 VectorClass<SmudgeClass *>::GetItem(int) const
+template SmudgeClass * VectorClass<SmudgeClass *>::GetItem(int) const;

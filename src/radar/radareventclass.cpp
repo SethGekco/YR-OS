@@ -92,3 +92,32 @@ RadarEventClass::RadarEventClass(int type, CellStruct cell)
 	LastEventCells[slot] = cell;
 	Array.AddItem(this);
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for RadarEventClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x660F80 VectorClass<RadarEventClass *>::~VectorClass() (deleting)
+// gamemd 0x660FD0 DynamicVectorClass<RadarEventClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<RadarEventClass *>::~VectorClass();
+// gamemd 0x660CE0 VectorClass<RadarEventClass *>::operator==(VectorClass<RadarEventClass *> const &) const
+template bool VectorClass<RadarEventClass *>::operator==(VectorClass<RadarEventClass *> const &) const;
+// gamemd 0x660D20 VectorClass<RadarEventClass *>::SetCapacity(int, RadarEventClass * *)
+template bool VectorClass<RadarEventClass *>::SetCapacity(int, RadarEventClass * *);
+// gamemd 0x660E60 DynamicVectorClass<RadarEventClass *>::SetCapacity(int, RadarEventClass * *)
+template bool DynamicVectorClass<RadarEventClass *>::SetCapacity(int, RadarEventClass * *);
+// gamemd 0x660DD0 VectorClass<RadarEventClass *>::Clear()
+template void VectorClass<RadarEventClass *>::Clear();
+// gamemd 0x660C80 DynamicVectorClass<RadarEventClass *>::Clear()
+template void DynamicVectorClass<RadarEventClass *>::Clear();
+// gamemd 0x660E00 VectorClass<RadarEventClass *>::FindItemIndex(RadarEventClass * const &) const
+template int VectorClass<RadarEventClass *>::FindItemIndex(RadarEventClass * const &) const;
+// gamemd 0x660F50 DynamicVectorClass<RadarEventClass *>::FindItemIndex(RadarEventClass * const &) const
+template int DynamicVectorClass<RadarEventClass *>::FindItemIndex(RadarEventClass * const &) const;
+// gamemd 0x660E40 VectorClass<RadarEventClass *>::GetItemIndex(RadarEventClass * const *) const
+// gamemd 0x660CB0 VectorClass<RadarEventClass *>::GetItemIndex(RadarEventClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<RadarEventClass *>::GetItemIndex(RadarEventClass * const *) const;
+// gamemd 0x660CD0 VectorClass<RadarEventClass *>::GetItem(int) const
+template RadarEventClass * VectorClass<RadarEventClass *>::GetItem(int) const;

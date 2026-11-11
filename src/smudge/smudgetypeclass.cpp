@@ -311,3 +311,60 @@ bool SmudgeTypeClass::CreateRandomCrater(CoordStruct const & coords, int width, 
 // local lists above (and RulesClass's smudge lists).
 // gamemd 0x67C3A0 VectorClass<SmudgeTypeClass const *>::VectorClass(int, SmudgeTypeClass const * *)
 template VectorClass<SmudgeTypeClass const *>::VectorClass(int, SmudgeTypeClass const * *);
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SmudgeTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0610 VectorClass<SmudgeTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0660 DynamicVectorClass<SmudgeTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<SmudgeTypeClass *>::~VectorClass();
+// gamemd 0x4ED3A0 VectorClass<SmudgeTypeClass *>::operator==(VectorClass<SmudgeTypeClass *> const &) const
+template bool VectorClass<SmudgeTypeClass *>::operator==(VectorClass<SmudgeTypeClass *> const &) const;
+// gamemd 0x4ED3E0 VectorClass<SmudgeTypeClass *>::SetCapacity(int, SmudgeTypeClass * *)
+template bool VectorClass<SmudgeTypeClass *>::SetCapacity(int, SmudgeTypeClass * *);
+// gamemd 0x4ED520 DynamicVectorClass<SmudgeTypeClass *>::SetCapacity(int, SmudgeTypeClass * *)
+template bool DynamicVectorClass<SmudgeTypeClass *>::SetCapacity(int, SmudgeTypeClass * *);
+// gamemd 0x4ED490 VectorClass<SmudgeTypeClass *>::Clear()
+template void VectorClass<SmudgeTypeClass *>::Clear();
+// gamemd 0x4E8CC0 DynamicVectorClass<SmudgeTypeClass *>::Clear()
+template void DynamicVectorClass<SmudgeTypeClass *>::Clear();
+// gamemd 0x4ED4C0 VectorClass<SmudgeTypeClass *>::FindItemIndex(SmudgeTypeClass * const &) const
+template int VectorClass<SmudgeTypeClass *>::FindItemIndex(SmudgeTypeClass * const &) const;
+// gamemd 0x4ED5D0 DynamicVectorClass<SmudgeTypeClass *>::FindItemIndex(SmudgeTypeClass * const &) const
+template int DynamicVectorClass<SmudgeTypeClass *>::FindItemIndex(SmudgeTypeClass * const &) const;
+// gamemd 0x4ED500 VectorClass<SmudgeTypeClass *>::GetItemIndex(SmudgeTypeClass * const *) const
+// gamemd 0x4E8CF0 VectorClass<SmudgeTypeClass *>::GetItemIndex(SmudgeTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SmudgeTypeClass *>::GetItemIndex(SmudgeTypeClass * const *) const;
+// gamemd 0x4E8D10 VectorClass<SmudgeTypeClass *>::GetItem(int) const
+template SmudgeTypeClass * VectorClass<SmudgeTypeClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for SmudgeTypeClass const *: each
+// is a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x67C0B0 VectorClass<SmudgeTypeClass const *>::~VectorClass() (deleting)
+// gamemd 0x67C100 DynamicVectorClass<SmudgeTypeClass const *>::~DynamicVectorClass() (deleting)
+// gamemd 0x67A9E0 TypeList<SmudgeTypeClass const *>::~TypeList() (deleting)
+template VectorClass<SmudgeTypeClass const *>::~VectorClass();
+// gamemd 0x67AE70 VectorClass<SmudgeTypeClass const *>::operator==(VectorClass<SmudgeTypeClass const *> const &) const
+template bool VectorClass<SmudgeTypeClass const *>::operator==(VectorClass<SmudgeTypeClass const *> const &) const;
+// gamemd 0x67AEB0 VectorClass<SmudgeTypeClass const *>::SetCapacity(int, SmudgeTypeClass const * *)
+template bool VectorClass<SmudgeTypeClass const *>::SetCapacity(int, SmudgeTypeClass const * *);
+// gamemd 0x67B050 DynamicVectorClass<SmudgeTypeClass const *>::SetCapacity(int, SmudgeTypeClass const * *)
+template bool DynamicVectorClass<SmudgeTypeClass const *>::SetCapacity(int, SmudgeTypeClass const * *);
+// gamemd 0x67AF60 VectorClass<SmudgeTypeClass const *>::Clear()
+template void VectorClass<SmudgeTypeClass const *>::Clear();
+// gamemd 0x67A680 DynamicVectorClass<SmudgeTypeClass const *>::Clear()
+template void DynamicVectorClass<SmudgeTypeClass const *>::Clear();
+// gamemd 0x67AF90 VectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTypeClass const * const &) const
+template int VectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTypeClass const * const &) const;
+// gamemd 0x67B150 DynamicVectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTypeClass const * const &) const
+template int DynamicVectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTypeClass const * const &) const;
+// gamemd 0x67AFD0 VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const
+// gamemd 0x67A6B0 VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const;
+// gamemd 0x67A6D0 VectorClass<SmudgeTypeClass const *>::GetItem(int) const
+template SmudgeTypeClass const * VectorClass<SmudgeTypeClass const *>::GetItem(int) const;

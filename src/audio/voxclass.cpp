@@ -386,3 +386,32 @@ void VoxClass::ResumeSecondStream()
 		AudioStream::Instance->Resume();
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for VoxClass *: each is a template
+// body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x753910 VectorClass<VoxClass *>::~VectorClass() (deleting)
+// gamemd 0x753960 DynamicVectorClass<VoxClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<VoxClass *>::~VectorClass();
+// gamemd 0x7536B0 VectorClass<VoxClass *>::operator==(VectorClass<VoxClass *> const &) const
+template bool VectorClass<VoxClass *>::operator==(VectorClass<VoxClass *> const &) const;
+// gamemd 0x7536F0 VectorClass<VoxClass *>::SetCapacity(int, VoxClass * *)
+template bool VectorClass<VoxClass *>::SetCapacity(int, VoxClass * *);
+// gamemd 0x753830 DynamicVectorClass<VoxClass *>::SetCapacity(int, VoxClass * *)
+template bool DynamicVectorClass<VoxClass *>::SetCapacity(int, VoxClass * *);
+// gamemd 0x7537A0 VectorClass<VoxClass *>::Clear()
+template void VectorClass<VoxClass *>::Clear();
+// gamemd 0x753650 DynamicVectorClass<VoxClass *>::Clear()
+template void DynamicVectorClass<VoxClass *>::Clear();
+// gamemd 0x7537D0 VectorClass<VoxClass *>::FindItemIndex(VoxClass * const &) const
+template int VectorClass<VoxClass *>::FindItemIndex(VoxClass * const &) const;
+// gamemd 0x7538E0 DynamicVectorClass<VoxClass *>::FindItemIndex(VoxClass * const &) const
+template int DynamicVectorClass<VoxClass *>::FindItemIndex(VoxClass * const &) const;
+// gamemd 0x753810 VectorClass<VoxClass *>::GetItemIndex(VoxClass * const *) const
+// gamemd 0x753680 VectorClass<VoxClass *>::GetItemIndex(VoxClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<VoxClass *>::GetItemIndex(VoxClass * const *) const;
+// gamemd 0x7536A0 VectorClass<VoxClass *>::GetItem(int) const
+template VoxClass * VectorClass<VoxClass *>::GetItem(int) const;

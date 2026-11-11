@@ -118,3 +118,32 @@ bool WaveClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	return true;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for WaveClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFC10 VectorClass<WaveClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFC60 DynamicVectorClass<WaveClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<WaveClass *>::~VectorClass();
+// gamemd 0x4EADA0 VectorClass<WaveClass *>::operator==(VectorClass<WaveClass *> const &) const
+template bool VectorClass<WaveClass *>::operator==(VectorClass<WaveClass *> const &) const;
+// gamemd 0x4EADE0 VectorClass<WaveClass *>::SetCapacity(int, WaveClass * *)
+template bool VectorClass<WaveClass *>::SetCapacity(int, WaveClass * *);
+// gamemd 0x4EAF20 DynamicVectorClass<WaveClass *>::SetCapacity(int, WaveClass * *)
+template bool DynamicVectorClass<WaveClass *>::SetCapacity(int, WaveClass * *);
+// gamemd 0x4EAE90 VectorClass<WaveClass *>::Clear()
+template void VectorClass<WaveClass *>::Clear();
+// gamemd 0x4E86C0 DynamicVectorClass<WaveClass *>::Clear()
+template void DynamicVectorClass<WaveClass *>::Clear();
+// gamemd 0x4EAEC0 VectorClass<WaveClass *>::FindItemIndex(WaveClass * const &) const
+template int VectorClass<WaveClass *>::FindItemIndex(WaveClass * const &) const;
+// gamemd 0x4EAFD0 DynamicVectorClass<WaveClass *>::FindItemIndex(WaveClass * const &) const
+template int DynamicVectorClass<WaveClass *>::FindItemIndex(WaveClass * const &) const;
+// gamemd 0x4EAF00 VectorClass<WaveClass *>::GetItemIndex(WaveClass * const *) const
+// gamemd 0x4E86F0 VectorClass<WaveClass *>::GetItemIndex(WaveClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<WaveClass *>::GetItemIndex(WaveClass * const *) const;
+// gamemd 0x4E8710 VectorClass<WaveClass *>::GetItem(int) const
+template WaveClass * VectorClass<WaveClass *>::GetItem(int) const;

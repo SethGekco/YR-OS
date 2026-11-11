@@ -564,18 +564,18 @@ address	size	name	status	file	callee_count	callees
 0x40ee00	26	FUN_0040ee00	converted	src/game/initialvalues.h	0	
 0x40ee20	23	FUN_0040ee20	converted	src/game/initialvalues.h	0	
 0x40ee40	61	FUN_0040ee40	pseudocode		1	0x7c978a
-0x40eec0	42	FUN_0040eec0	pseudocode		1	0x7c8b3d
-0x40eef0	27	FUN_0040eef0	pseudocode		0	
-0x40ef10	13	FUN_0040ef10	pseudocode		0	
-0x40ef20	62	FUN_0040ef20	pseudocode		0	
-0x40ef60	174	FUN_0040ef60	pseudocode		1	0x7c8b3d
-0x40f010	39	FUN_0040f010	pseudocode		1	0x7c8b3d
-0x40f040	51	FUN_0040f040	pseudocode		0	
-0x40f080	27	FUN_0040f080	pseudocode		0	
-0x40f0a0	176	FUN_0040f0a0	pseudocode		1	0x7c8b3d
-0x40f150	38	FUN_0040f150	pseudocode		0	
-0x40f180	73	FUN_0040f180	pseudocode		1	0x7c8b3d
-0x40f1d0	73	FUN_0040f1d0	pseudocode		1	0x7c8b3d
+0x40eec0	42	DynamicVectorClass<VoxelAnimClass *>::Clear()	verified	src/voxelanim/voxelanimclass.cpp	1	0x7c8b3d
+0x40eef0	27	VectorClass<VoxelAnimClass *>::GetItemIndex(VoxelAnimClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/voxelanim/voxelanimclass.cpp	0	
+0x40ef10	13	VectorClass<VoxelAnimClass *>::GetItem(int) const	verified	src/voxelanim/voxelanimclass.cpp	0	
+0x40ef20	62	VectorClass<VoxelAnimClass *>::operator==(VectorClass<VoxelAnimClass *> const &) const	verified	src/voxelanim/voxelanimclass.cpp	0	
+0x40ef60	174	VectorClass<VoxelAnimClass *>::SetCapacity(int, VoxelAnimClass * *)	verified	src/voxelanim/voxelanimclass.cpp	1	0x7c8b3d
+0x40f010	39	VectorClass<VoxelAnimClass *>::Clear()	verified	src/voxelanim/voxelanimclass.cpp	1	0x7c8b3d
+0x40f040	51	VectorClass<VoxelAnimClass *>::FindItemIndex(VoxelAnimClass * const &) const	verified	src/voxelanim/voxelanimclass.cpp	0	
+0x40f080	27	VectorClass<VoxelAnimClass *>::GetItemIndex(VoxelAnimClass * const *) const	verified	src/voxelanim/voxelanimclass.cpp	0	
+0x40f0a0	176	DynamicVectorClass<VoxelAnimClass *>::SetCapacity(int, VoxelAnimClass * *)	verified	src/voxelanim/voxelanimclass.cpp	1	0x7c8b3d
+0x40f150	38	DynamicVectorClass<VoxelAnimClass *>::FindItemIndex(VoxelAnimClass * const &) const	verified	src/voxelanim/voxelanimclass.cpp	0	
+0x40f180	73	VectorClass<VoxelAnimClass *>::~VectorClass() (deleting)	verified	src/voxelanim/voxelanimclass.cpp	1	0x7c8b3d
+0x40f1d0	73	DynamicVectorClass<VoxelAnimClass *>::~DynamicVectorClass() (deleting)	verified	src/voxelanim/voxelanimclass.cpp	1	0x7c8b3d
 0x40f220	23	FUN_0040f220	converted	src/game/initialvalues.h	0	
 0x40f240	1	FUN_0040f240	converted	src/game/initialvalues.cpp	0	
 0x40f250	1	FUN_0040f250	converted	src/game/initialvalues.cpp	0	
@@ -4873,15 +4873,15 @@ address	size	name	status	file	callee_count	callees
 0x4e8660	42	DynamicVectorClass<ParticleSystemClass *>::Clear()	verified	src/particle/particlesystemclass.cpp	1	0x7c8b3d
 0x4e8690	27	VectorClass<ParticleSystemClass *>::GetItemIndex(ParticleSystemClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/particle/particlesystemclass.cpp	0	
 0x4e86b0	13	VectorClass<ParticleSystemClass *>::GetItem(int) const	verified	src/particle/particlesystemclass.cpp	0	
-0x4e86c0	42	FUN_004e86c0	pseudocode		1	0x7c8b3d
-0x4e86f0	27	FUN_004e86f0	pseudocode		0	
-0x4e8710	13	FUN_004e8710	pseudocode		0	
+0x4e86c0	42	DynamicVectorClass<WaveClass *>::Clear()	verified	src/wave/waveclass.cpp	1	0x7c8b3d
+0x4e86f0	27	VectorClass<WaveClass *>::GetItemIndex(WaveClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/wave/waveclass.cpp	0	
+0x4e8710	13	VectorClass<WaveClass *>::GetItem(int) const	verified	src/wave/waveclass.cpp	0	
 0x4e8720	42	DynamicVectorClass<OverlayClass *>::Clear()	verified	src/overlay/overlayclass.cpp	1	0x7c8b3d
 0x4e8750	27	VectorClass<OverlayClass *>::GetItemIndex(OverlayClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/overlay/overlayclass.cpp	0	
 0x4e8770	13	VectorClass<OverlayClass *>::GetItem(int) const	verified	src/overlay/overlayclass.cpp	0	
-0x4e8780	42	FUN_004e8780	pseudocode		1	0x7c8b3d
-0x4e87b0	27	FUN_004e87b0	pseudocode		0	
-0x4e87d0	13	FUN_004e87d0	pseudocode		0	
+0x4e8780	42	DynamicVectorClass<SmudgeClass *>::Clear()	verified	src/smudge/smudgeclass.cpp	1	0x7c8b3d
+0x4e87b0	27	VectorClass<SmudgeClass *>::GetItemIndex(SmudgeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/smudge/smudgeclass.cpp	0	
+0x4e87d0	13	VectorClass<SmudgeClass *>::GetItem(int) const	verified	src/smudge/smudgeclass.cpp	0	
 0x4e87e0	42	DynamicVectorClass<TerrainClass *>::Clear()	verified	src/terrain/terrainclass.cpp	1	0x7c8b3d
 0x4e8810	27	VectorClass<TerrainClass *>::GetItemIndex(TerrainClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/terrain/terrainclass.cpp	0	
 0x4e8830	13	VectorClass<TerrainClass *>::GetItem(int) const	verified	src/terrain/terrainclass.cpp	0	
@@ -4921,9 +4921,9 @@ address	size	name	status	file	callee_count	callees
 0x4e8c60	42	DynamicVectorClass<OverlayTypeClass *>::Clear()	verified	src/overlaytype/overlaytypeclass.cpp	1	0x7c8b3d
 0x4e8c90	27	VectorClass<OverlayTypeClass *>::GetItemIndex(OverlayTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/overlaytype/overlaytypeclass.cpp	0	
 0x4e8cb0	13	VectorClass<OverlayTypeClass *>::GetItem(int) const	verified	src/overlaytype/overlaytypeclass.cpp	0	
-0x4e8cc0	42	FUN_004e8cc0	pseudocode		1	0x7c8b3d
-0x4e8cf0	27	FUN_004e8cf0	pseudocode		0	
-0x4e8d10	13	FUN_004e8d10	pseudocode		0	
+0x4e8cc0	42	DynamicVectorClass<SmudgeTypeClass *>::Clear()	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x4e8cf0	27	VectorClass<SmudgeTypeClass *>::GetItemIndex(SmudgeTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/smudge/smudgetypeclass.cpp	0	
+0x4e8d10	13	VectorClass<SmudgeTypeClass *>::GetItem(int) const	verified	src/smudge/smudgetypeclass.cpp	0	
 0x4e8d20	42	DynamicVectorClass<TerrainTypeClass *>::Clear()	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x4e8d50	27	VectorClass<TerrainTypeClass *>::GetItemIndex(TerrainTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/terraintype/terraintypeclass.cpp	0	
 0x4e8d70	13	VectorClass<TerrainTypeClass *>::GetItem(int) const	verified	src/terraintype/terraintypeclass.cpp	0	
@@ -4945,15 +4945,15 @@ address	size	name	status	file	callee_count	callees
 0x4e8f60	42	DynamicVectorClass<BulletTypeClass *>::Clear()	verified	src/bullettype/bullettypeclass.cpp	1	0x7c8b3d
 0x4e8f90	27	VectorClass<BulletTypeClass *>::GetItemIndex(BulletTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/bullettype/bullettypeclass.cpp	0	
 0x4e8fb0	13	VectorClass<BulletTypeClass *>::GetItem(int) const	verified	src/bullettype/bullettypeclass.cpp	0	
-0x4e8fc0	42	FUN_004e8fc0	pseudocode		1	0x7c8b3d
-0x4e8ff0	27	FUN_004e8ff0	pseudocode		0	
-0x4e9010	13	FUN_004e9010	pseudocode		0	
+0x4e8fc0	42	DynamicVectorClass<VoxelAnimTypeClass *>::Clear()	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x4e8ff0	27	VectorClass<VoxelAnimTypeClass *>::GetItemIndex(VoxelAnimTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x4e9010	13	VectorClass<VoxelAnimTypeClass *>::GetItem(int) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
 0x4e9020	42	DynamicVectorClass<IsometricTileTypeClass *>::Clear()	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8b3d
 0x4e9050	27	VectorClass<IsometricTileTypeClass *>::GetItemIndex(IsometricTileTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/isotiletype/isometrictiletypeclass.cpp	0	
 0x4e9070	13	VectorClass<IsometricTileTypeClass *>::GetItem(int) const	verified	src/isotiletype/isometrictiletypeclass.cpp	0	
-0x4e9080	42	FUN_004e9080	pseudocode		1	0x7c8b3d
-0x4e90b0	27	FUN_004e90b0	pseudocode		0	
-0x4e90d0	13	FUN_004e90d0	pseudocode		0	
+0x4e9080	42	DynamicVectorClass<ParticleTypeClass *>::Clear()	verified	src/particle/particletypeclass.cpp	1	0x7c8b3d
+0x4e90b0	27	VectorClass<ParticleTypeClass *>::GetItemIndex(ParticleTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/particle/particletypeclass.cpp	0	
+0x4e90d0	13	VectorClass<ParticleTypeClass *>::GetItem(int) const	verified	src/particle/particletypeclass.cpp	0	
 0x4e90e0	42	DynamicVectorClass<ParticleSystemTypeClass *>::Clear()	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d
 0x4e9110	27	VectorClass<ParticleSystemTypeClass *>::GetItemIndex(ParticleSystemTypeClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/particle/particlesystemtypeclass.cpp	0	
 0x4e9130	13	VectorClass<ParticleSystemTypeClass *>::GetItem(int) const	verified	src/particle/particlesystemtypeclass.cpp	0	
@@ -5045,13 +5045,13 @@ address	size	name	status	file	callee_count	callees
 0x4eaca0	27	VectorClass<ParticleSystemClass *>::GetItemIndex(ParticleSystemClass * const *) const	verified	src/particle/particlesystemclass.cpp	0	
 0x4eacc0	176	DynamicVectorClass<ParticleSystemClass *>::SetCapacity(int, ParticleSystemClass * *)	verified	src/particle/particlesystemclass.cpp	1	0x7c8b3d
 0x4ead70	38	DynamicVectorClass<ParticleSystemClass *>::FindItemIndex(ParticleSystemClass * const &) const	verified	src/particle/particlesystemclass.cpp	0	
-0x4eada0	62	FUN_004eada0	pseudocode		0	
-0x4eade0	174	FUN_004eade0	pseudocode		1	0x7c8b3d
-0x4eae90	39	FUN_004eae90	pseudocode		1	0x7c8b3d
-0x4eaec0	51	FUN_004eaec0	pseudocode		0	
-0x4eaf00	27	FUN_004eaf00	pseudocode		0	
-0x4eaf20	176	FUN_004eaf20	pseudocode		1	0x7c8b3d
-0x4eafd0	38	FUN_004eafd0	pseudocode		0	
+0x4eada0	62	VectorClass<WaveClass *>::operator==(VectorClass<WaveClass *> const &) const	verified	src/wave/waveclass.cpp	0	
+0x4eade0	174	VectorClass<WaveClass *>::SetCapacity(int, WaveClass * *)	verified	src/wave/waveclass.cpp	1	0x7c8b3d
+0x4eae90	39	VectorClass<WaveClass *>::Clear()	verified	src/wave/waveclass.cpp	1	0x7c8b3d
+0x4eaec0	51	VectorClass<WaveClass *>::FindItemIndex(WaveClass * const &) const	verified	src/wave/waveclass.cpp	0	
+0x4eaf00	27	VectorClass<WaveClass *>::GetItemIndex(WaveClass * const *) const	verified	src/wave/waveclass.cpp	0	
+0x4eaf20	176	DynamicVectorClass<WaveClass *>::SetCapacity(int, WaveClass * *)	verified	src/wave/waveclass.cpp	1	0x7c8b3d
+0x4eafd0	38	DynamicVectorClass<WaveClass *>::FindItemIndex(WaveClass * const &) const	verified	src/wave/waveclass.cpp	0	
 0x4eb000	62	VectorClass<OverlayClass *>::operator==(VectorClass<OverlayClass *> const &) const	verified	src/overlay/overlayclass.cpp	0	
 0x4eb040	174	VectorClass<OverlayClass *>::SetCapacity(int, OverlayClass * *)	verified	src/overlay/overlayclass.cpp	1	0x7c8b3d
 0x4eb0f0	39	VectorClass<OverlayClass *>::Clear()	verified	src/overlay/overlayclass.cpp	1	0x7c8b3d
@@ -5059,13 +5059,13 @@ address	size	name	status	file	callee_count	callees
 0x4eb160	27	VectorClass<OverlayClass *>::GetItemIndex(OverlayClass * const *) const	verified	src/overlay/overlayclass.cpp	0	
 0x4eb180	176	DynamicVectorClass<OverlayClass *>::SetCapacity(int, OverlayClass * *)	verified	src/overlay/overlayclass.cpp	1	0x7c8b3d
 0x4eb230	38	DynamicVectorClass<OverlayClass *>::FindItemIndex(OverlayClass * const &) const	verified	src/overlay/overlayclass.cpp	0	
-0x4eb260	62	FUN_004eb260	pseudocode		0	
-0x4eb2a0	174	FUN_004eb2a0	pseudocode		1	0x7c8b3d
-0x4eb350	39	FUN_004eb350	pseudocode		1	0x7c8b3d
-0x4eb380	51	FUN_004eb380	pseudocode		0	
-0x4eb3c0	27	FUN_004eb3c0	pseudocode		0	
-0x4eb3e0	176	FUN_004eb3e0	pseudocode		1	0x7c8b3d
-0x4eb490	38	FUN_004eb490	pseudocode		0	
+0x4eb260	62	VectorClass<SmudgeClass *>::operator==(VectorClass<SmudgeClass *> const &) const	verified	src/smudge/smudgeclass.cpp	0	
+0x4eb2a0	174	VectorClass<SmudgeClass *>::SetCapacity(int, SmudgeClass * *)	verified	src/smudge/smudgeclass.cpp	1	0x7c8b3d
+0x4eb350	39	VectorClass<SmudgeClass *>::Clear()	verified	src/smudge/smudgeclass.cpp	1	0x7c8b3d
+0x4eb380	51	VectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * const &) const	verified	src/smudge/smudgeclass.cpp	0	
+0x4eb3c0	27	VectorClass<SmudgeClass *>::GetItemIndex(SmudgeClass * const *) const	verified	src/smudge/smudgeclass.cpp	0	
+0x4eb3e0	176	DynamicVectorClass<SmudgeClass *>::SetCapacity(int, SmudgeClass * *)	verified	src/smudge/smudgeclass.cpp	1	0x7c8b3d
+0x4eb490	38	DynamicVectorClass<SmudgeClass *>::FindItemIndex(SmudgeClass * const &) const	verified	src/smudge/smudgeclass.cpp	0	
 0x4eb4c0	62	VectorClass<TerrainClass *>::operator==(VectorClass<TerrainClass *> const &) const	verified	src/terrain/terrainclass.cpp	0	
 0x4eb500	174	VectorClass<TerrainClass *>::SetCapacity(int, TerrainClass * *)	verified	src/terrain/terrainclass.cpp	1	0x7c8b3d
 0x4eb5b0	39	VectorClass<TerrainClass *>::Clear()	verified	src/terrain/terrainclass.cpp	1	0x7c8b3d
@@ -5157,13 +5157,13 @@ address	size	name	status	file	callee_count	callees
 0x4ed2a0	27	VectorClass<OverlayTypeClass *>::GetItemIndex(OverlayTypeClass * const *) const	verified	src/overlaytype/overlaytypeclass.cpp	0	
 0x4ed2c0	176	DynamicVectorClass<OverlayTypeClass *>::SetCapacity(int, OverlayTypeClass * *)	verified	src/overlaytype/overlaytypeclass.cpp	1	0x7c8b3d
 0x4ed370	38	DynamicVectorClass<OverlayTypeClass *>::FindItemIndex(OverlayTypeClass * const &) const	verified	src/overlaytype/overlaytypeclass.cpp	0	
-0x4ed3a0	62	FUN_004ed3a0	pseudocode		0	
-0x4ed3e0	174	FUN_004ed3e0	pseudocode		1	0x7c8b3d
-0x4ed490	39	FUN_004ed490	pseudocode		1	0x7c8b3d
-0x4ed4c0	51	FUN_004ed4c0	pseudocode		0	
-0x4ed500	27	FUN_004ed500	pseudocode		0	
-0x4ed520	176	FUN_004ed520	pseudocode		1	0x7c8b3d
-0x4ed5d0	38	FUN_004ed5d0	pseudocode		0	
+0x4ed3a0	62	VectorClass<SmudgeTypeClass *>::operator==(VectorClass<SmudgeTypeClass *> const &) const	verified	src/smudge/smudgetypeclass.cpp	0	
+0x4ed3e0	174	VectorClass<SmudgeTypeClass *>::SetCapacity(int, SmudgeTypeClass * *)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x4ed490	39	VectorClass<SmudgeTypeClass *>::Clear()	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x4ed4c0	51	VectorClass<SmudgeTypeClass *>::FindItemIndex(SmudgeTypeClass * const &) const	verified	src/smudge/smudgetypeclass.cpp	0	
+0x4ed500	27	VectorClass<SmudgeTypeClass *>::GetItemIndex(SmudgeTypeClass * const *) const	verified	src/smudge/smudgetypeclass.cpp	0	
+0x4ed520	176	DynamicVectorClass<SmudgeTypeClass *>::SetCapacity(int, SmudgeTypeClass * *)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x4ed5d0	38	DynamicVectorClass<SmudgeTypeClass *>::FindItemIndex(SmudgeTypeClass * const &) const	verified	src/smudge/smudgetypeclass.cpp	0	
 0x4ed600	62	VectorClass<TerrainTypeClass *>::operator==(VectorClass<TerrainTypeClass *> const &) const	verified	src/terraintype/terraintypeclass.cpp	0	
 0x4ed640	174	VectorClass<TerrainTypeClass *>::SetCapacity(int, TerrainTypeClass * *)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x4ed6f0	39	VectorClass<TerrainTypeClass *>::Clear()	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
@@ -5213,13 +5213,13 @@ address	size	name	status	file	callee_count	callees
 0x4ee5a0	27	VectorClass<BulletTypeClass *>::GetItemIndex(BulletTypeClass * const *) const	verified	src/bullettype/bullettypeclass.cpp	0	
 0x4ee5c0	176	DynamicVectorClass<BulletTypeClass *>::SetCapacity(int, BulletTypeClass * *)	verified	src/bullettype/bullettypeclass.cpp	1	0x7c8b3d
 0x4ee670	38	DynamicVectorClass<BulletTypeClass *>::FindItemIndex(BulletTypeClass * const &) const	verified	src/bullettype/bullettypeclass.cpp	0	
-0x4ee6a0	62	FUN_004ee6a0	pseudocode		0	
-0x4ee6e0	174	FUN_004ee6e0	pseudocode		1	0x7c8b3d
-0x4ee790	39	FUN_004ee790	pseudocode		1	0x7c8b3d
-0x4ee7c0	51	FUN_004ee7c0	pseudocode		0	
-0x4ee800	27	FUN_004ee800	pseudocode		0	
-0x4ee820	176	FUN_004ee820	pseudocode		1	0x7c8b3d
-0x4ee8d0	38	FUN_004ee8d0	pseudocode		0	
+0x4ee6a0	62	VectorClass<VoxelAnimTypeClass *>::operator==(VectorClass<VoxelAnimTypeClass *> const &) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x4ee6e0	174	VectorClass<VoxelAnimTypeClass *>::SetCapacity(int, VoxelAnimTypeClass * *)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x4ee790	39	VectorClass<VoxelAnimTypeClass *>::Clear()	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x4ee7c0	51	VectorClass<VoxelAnimTypeClass *>::FindItemIndex(VoxelAnimTypeClass * const &) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x4ee800	27	VectorClass<VoxelAnimTypeClass *>::GetItemIndex(VoxelAnimTypeClass * const *) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x4ee820	176	DynamicVectorClass<VoxelAnimTypeClass *>::SetCapacity(int, VoxelAnimTypeClass * *)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x4ee8d0	38	DynamicVectorClass<VoxelAnimTypeClass *>::FindItemIndex(VoxelAnimTypeClass * const &) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
 0x4ee900	62	VectorClass<IsometricTileTypeClass *>::operator==(VectorClass<IsometricTileTypeClass *> const &) const	verified	src/isotiletype/isometrictiletypeclass.cpp	0	
 0x4ee940	174	VectorClass<IsometricTileTypeClass *>::SetCapacity(int, IsometricTileTypeClass * *)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8b3d
 0x4ee9f0	39	VectorClass<IsometricTileTypeClass *>::Clear()	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8b3d
@@ -5227,13 +5227,13 @@ address	size	name	status	file	callee_count	callees
 0x4eea60	27	VectorClass<IsometricTileTypeClass *>::GetItemIndex(IsometricTileTypeClass * const *) const	verified	src/isotiletype/isometrictiletypeclass.cpp	0	
 0x4eea80	176	DynamicVectorClass<IsometricTileTypeClass *>::SetCapacity(int, IsometricTileTypeClass * *)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8b3d
 0x4eeb30	38	DynamicVectorClass<IsometricTileTypeClass *>::FindItemIndex(IsometricTileTypeClass * const &) const	verified	src/isotiletype/isometrictiletypeclass.cpp	0	
-0x4eeb60	62	FUN_004eeb60	pseudocode		0	
-0x4eeba0	174	FUN_004eeba0	pseudocode		1	0x7c8b3d
-0x4eec50	39	FUN_004eec50	pseudocode		1	0x7c8b3d
-0x4eec80	51	FUN_004eec80	pseudocode		0	
-0x4eecc0	27	FUN_004eecc0	pseudocode		0	
-0x4eece0	176	FUN_004eece0	pseudocode		1	0x7c8b3d
-0x4eed90	38	FUN_004eed90	pseudocode		0	
+0x4eeb60	62	VectorClass<ParticleTypeClass *>::operator==(VectorClass<ParticleTypeClass *> const &) const	verified	src/particle/particletypeclass.cpp	0	
+0x4eeba0	174	VectorClass<ParticleTypeClass *>::SetCapacity(int, ParticleTypeClass * *)	verified	src/particle/particletypeclass.cpp	1	0x7c8b3d
+0x4eec50	39	VectorClass<ParticleTypeClass *>::Clear()	verified	src/particle/particletypeclass.cpp	1	0x7c8b3d
+0x4eec80	51	VectorClass<ParticleTypeClass *>::FindItemIndex(ParticleTypeClass * const &) const	verified	src/particle/particletypeclass.cpp	0	
+0x4eecc0	27	VectorClass<ParticleTypeClass *>::GetItemIndex(ParticleTypeClass * const *) const	verified	src/particle/particletypeclass.cpp	0	
+0x4eece0	176	DynamicVectorClass<ParticleTypeClass *>::SetCapacity(int, ParticleTypeClass * *)	verified	src/particle/particletypeclass.cpp	1	0x7c8b3d
+0x4eed90	38	DynamicVectorClass<ParticleTypeClass *>::FindItemIndex(ParticleTypeClass * const &) const	verified	src/particle/particletypeclass.cpp	0	
 0x4eedc0	62	VectorClass<ParticleSystemTypeClass *>::operator==(VectorClass<ParticleSystemTypeClass *> const &) const	verified	src/particle/particlesystemtypeclass.cpp	0	
 0x4eee00	174	VectorClass<ParticleSystemTypeClass *>::SetCapacity(int, ParticleSystemTypeClass * *)	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d
 0x4eeeb0	39	VectorClass<ParticleSystemTypeClass *>::Clear()	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d
@@ -5278,12 +5278,12 @@ address	size	name	status	file	callee_count	callees
 0x4efb20	73	DynamicVectorClass<TubeClass *>::~DynamicVectorClass() (deleting)	verified	src/tube/tubeclass.cpp	1	0x7c8b3d
 0x4efb70	73	VectorClass<ParticleSystemClass *>::~VectorClass() (deleting)	verified	src/particle/particlesystemclass.cpp	1	0x7c8b3d
 0x4efbc0	73	DynamicVectorClass<ParticleSystemClass *>::~DynamicVectorClass() (deleting)	verified	src/particle/particlesystemclass.cpp	1	0x7c8b3d
-0x4efc10	73	FUN_004efc10	pseudocode		1	0x7c8b3d
-0x4efc60	73	FUN_004efc60	pseudocode		1	0x7c8b3d
+0x4efc10	73	VectorClass<WaveClass *>::~VectorClass() (deleting)	verified	src/wave/waveclass.cpp	1	0x7c8b3d
+0x4efc60	73	DynamicVectorClass<WaveClass *>::~DynamicVectorClass() (deleting)	verified	src/wave/waveclass.cpp	1	0x7c8b3d
 0x4efcb0	73	VectorClass<OverlayClass *>::~VectorClass() (deleting)	verified	src/overlay/overlayclass.cpp	1	0x7c8b3d
 0x4efd00	73	DynamicVectorClass<OverlayClass *>::~DynamicVectorClass() (deleting)	verified	src/overlay/overlayclass.cpp	1	0x7c8b3d
-0x4efd50	73	FUN_004efd50	pseudocode		1	0x7c8b3d
-0x4efda0	73	FUN_004efda0	pseudocode		1	0x7c8b3d
+0x4efd50	73	VectorClass<SmudgeClass *>::~VectorClass() (deleting)	verified	src/smudge/smudgeclass.cpp	1	0x7c8b3d
+0x4efda0	73	DynamicVectorClass<SmudgeClass *>::~DynamicVectorClass() (deleting)	verified	src/smudge/smudgeclass.cpp	1	0x7c8b3d
 0x4efdf0	73	VectorClass<TerrainClass *>::~VectorClass() (deleting)	verified	src/terrain/terrainclass.cpp	1	0x7c8b3d
 0x4efe40	73	DynamicVectorClass<TerrainClass *>::~DynamicVectorClass() (deleting)	verified	src/terrain/terrainclass.cpp	1	0x7c8b3d
 0x4efe90	73	VectorClass<AircraftClass *>::~VectorClass() (deleting)	verified	src/aircraft/aircraftclass.cpp	1	0x7c8b3d
@@ -5310,8 +5310,8 @@ address	size	name	status	file	callee_count	callees
 0x4f0520	73	DynamicVectorClass<ScriptTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/team/scripttypeclass.cpp	1	0x7c8b3d
 0x4f0570	73	VectorClass<OverlayTypeClass *>::~VectorClass() (deleting)	verified	src/overlaytype/overlaytypeclass.cpp	1	0x7c8b3d
 0x4f05c0	73	DynamicVectorClass<OverlayTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/overlaytype/overlaytypeclass.cpp	1	0x7c8b3d
-0x4f0610	73	FUN_004f0610	pseudocode		1	0x7c8b3d
-0x4f0660	73	FUN_004f0660	pseudocode		1	0x7c8b3d
+0x4f0610	73	VectorClass<SmudgeTypeClass *>::~VectorClass() (deleting)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x4f0660	73	DynamicVectorClass<SmudgeTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
 0x4f06b0	73	VectorClass<TerrainTypeClass *>::~VectorClass() (deleting)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x4f0700	73	DynamicVectorClass<TerrainTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x4f0750	73	VectorClass<BuildingTypeClass *>::~VectorClass() (deleting)	verified	src/buildingtype/buildingtypeclass.cpp	1	0x7c8b3d
@@ -5326,12 +5326,12 @@ address	size	name	status	file	callee_count	callees
 0x4f0a20	73	DynamicVectorClass<InfantryTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/infantrytype/infantrytypeclass.cpp	1	0x7c8b3d
 0x4f0a70	73	VectorClass<BulletTypeClass *>::~VectorClass() (deleting)	verified	src/bullettype/bullettypeclass.cpp	1	0x7c8b3d
 0x4f0ac0	73	DynamicVectorClass<BulletTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/bullettype/bullettypeclass.cpp	1	0x7c8b3d
-0x4f0b10	73	FUN_004f0b10	pseudocode		1	0x7c8b3d
-0x4f0b60	73	FUN_004f0b60	pseudocode		1	0x7c8b3d
+0x4f0b10	73	VectorClass<VoxelAnimTypeClass *>::~VectorClass() (deleting)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x4f0b60	73	DynamicVectorClass<VoxelAnimTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
 0x4f0bb0	73	VectorClass<IsometricTileTypeClass *>::~VectorClass() (deleting)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8b3d
 0x4f0c00	73	DynamicVectorClass<IsometricTileTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/isotiletype/isometrictiletypeclass.cpp	1	0x7c8b3d
-0x4f0c50	73	FUN_004f0c50	pseudocode		1	0x7c8b3d
-0x4f0ca0	73	FUN_004f0ca0	pseudocode		1	0x7c8b3d
+0x4f0c50	73	VectorClass<ParticleTypeClass *>::~VectorClass() (deleting)	verified	src/particle/particletypeclass.cpp	1	0x7c8b3d
+0x4f0ca0	73	DynamicVectorClass<ParticleTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/particle/particletypeclass.cpp	1	0x7c8b3d
 0x4f0cf0	73	VectorClass<ParticleSystemTypeClass *>::~VectorClass() (deleting)	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d
 0x4f0d40	73	DynamicVectorClass<ParticleSystemTypeClass *>::~DynamicVectorClass() (deleting)	verified	src/particle/particlesystemtypeclass.cpp	1	0x7c8b3d
 0x4f0d90	73	VectorClass<SuperWeaponTypeClass *>::~VectorClass() (deleting)	verified	src/super/superweapontypeclass.cpp	1	0x7c8b3d
@@ -11078,19 +11078,19 @@ address	size	name	status	file	callee_count	callees
 0x660bb0	38	FUN_00660bb0	pseudocode		0	
 0x660be0	106	FUN_00660be0	pseudocode		0	
 0x660c50	33	FUN_00660c50	pseudocode		0	
-0x660c80	42	FUN_00660c80	pseudocode		1	0x7c8b3d
-0x660cb0	27	FUN_00660cb0	pseudocode		0	
-0x660cd0	13	FUN_00660cd0	pseudocode		0	
-0x660ce0	62	FUN_00660ce0	pseudocode		0	
-0x660d20	174	FUN_00660d20	pseudocode		1	0x7c8b3d
-0x660dd0	39	FUN_00660dd0	pseudocode		1	0x7c8b3d
-0x660e00	51	FUN_00660e00	pseudocode		0	
-0x660e40	27	FUN_00660e40	pseudocode		0	
-0x660e60	176	FUN_00660e60	pseudocode		1	0x7c8b3d
+0x660c80	42	DynamicVectorClass<RadarEventClass *>::Clear()	verified	src/radar/radareventclass.cpp	1	0x7c8b3d
+0x660cb0	27	VectorClass<RadarEventClass *>::GetItemIndex(RadarEventClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/radar/radareventclass.cpp	0	
+0x660cd0	13	VectorClass<RadarEventClass *>::GetItem(int) const	verified	src/radar/radareventclass.cpp	0	
+0x660ce0	62	VectorClass<RadarEventClass *>::operator==(VectorClass<RadarEventClass *> const &) const	verified	src/radar/radareventclass.cpp	0	
+0x660d20	174	VectorClass<RadarEventClass *>::SetCapacity(int, RadarEventClass * *)	verified	src/radar/radareventclass.cpp	1	0x7c8b3d
+0x660dd0	39	VectorClass<RadarEventClass *>::Clear()	verified	src/radar/radareventclass.cpp	1	0x7c8b3d
+0x660e00	51	VectorClass<RadarEventClass *>::FindItemIndex(RadarEventClass * const &) const	verified	src/radar/radareventclass.cpp	0	
+0x660e40	27	VectorClass<RadarEventClass *>::GetItemIndex(RadarEventClass * const *) const	verified	src/radar/radareventclass.cpp	0	
+0x660e60	176	DynamicVectorClass<RadarEventClass *>::SetCapacity(int, RadarEventClass * *)	verified	src/radar/radareventclass.cpp	1	0x7c8b3d
 0x660f10	49	FUN_00660f10	pseudocode		0	
-0x660f50	38	FUN_00660f50	pseudocode		0	
-0x660f80	73	FUN_00660f80	pseudocode		1	0x7c8b3d
-0x660fd0	73	FUN_00660fd0	pseudocode		1	0x7c8b3d
+0x660f50	38	DynamicVectorClass<RadarEventClass *>::FindItemIndex(RadarEventClass * const &) const	verified	src/radar/radareventclass.cpp	0	
+0x660f80	73	VectorClass<RadarEventClass *>::~VectorClass() (deleting)	verified	src/radar/radareventclass.cpp	1	0x7c8b3d
+0x660fd0	73	DynamicVectorClass<RadarEventClass *>::~DynamicVectorClass() (deleting)	verified	src/radar/radareventclass.cpp	1	0x7c8b3d
 0x661020	355	ColorStruct::Blend(ColorStruct const * from, ColorStruct const * to, float amount)	verified	src/color/colorstruct.cpp	1	0x7c5f00
 0x661190	290	ColorStruct::Scale(ColorStruct const * color, float factor)	verified	src/color/colorstruct.cpp	1	0x7c5f00
 0x6612c0	134	ColorStruct::Adjust(int ratio, ColorStruct const & toward)	verified	src/color/colorstruct.cpp	0	
@@ -11257,9 +11257,9 @@ address	size	name	status	file	callee_count	callees
 0x67a310	121	FUN_0067a310	pseudocode		0	
 0x67a390	34	FUN_0067a390	pseudocode		0	
 0x67a3c0	75	FUN_0067a3c0	pseudocode		0	
-0x67a410	42	FUN_0067a410	pseudocode		1	0x7c8b3d
-0x67a440	27	FUN_0067a440	pseudocode		0	
-0x67a460	13	FUN_0067a460	pseudocode		0	
+0x67a410	42	DynamicVectorClass<VoxelAnimTypeClass const *>::Clear()	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x67a440	27	VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x67a460	13	VectorClass<VoxelAnimTypeClass const *>::GetItem(int) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
 0x67a470	34	FUN_0067a470	pseudocode		0	
 0x67a4a0	75	FUN_0067a4a0	pseudocode		0	
 0x67a4f0	34	FUN_0067a4f0	pseudocode		0	
@@ -11267,9 +11267,9 @@ address	size	name	status	file	callee_count	callees
 0x67a570	132	FUN_0067a570	pseudocode		0	
 0x67a600	34	FUN_0067a600	pseudocode		0	
 0x67a630	75	FUN_0067a630	pseudocode		0	
-0x67a680	42	FUN_0067a680	pseudocode		1	0x7c8b3d
-0x67a6b0	27	FUN_0067a6b0	pseudocode		0	
-0x67a6d0	13	FUN_0067a6d0	pseudocode		0	
+0x67a680	42	DynamicVectorClass<SmudgeTypeClass const *>::Clear()	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x67a6b0	27	VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/smudge/smudgetypeclass.cpp	0	
+0x67a6d0	13	VectorClass<SmudgeTypeClass const *>::GetItem(int) const	verified	src/smudge/smudgetypeclass.cpp	0	
 0x67a6e0	75	FUN_0067a6e0	pseudocode		0	
 0x67a730	4	FUN_0067a730	pseudocode		0	
 0x67a740	34	FUN_0067a740	pseudocode		0	
@@ -11284,29 +11284,29 @@ address	size	name	status	file	callee_count	callees
 0x67a930	42	DynamicVectorClass<TerrainTypeClass const *>::Clear()	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x67a960	27	VectorClass<TerrainTypeClass const *>::GetItemIndex(TerrainTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/terraintype/terraintypeclass.cpp	0	
 0x67a980	13	VectorClass<TerrainTypeClass const *>::GetItem(int) const	verified	src/terraintype/terraintypeclass.cpp	0	
-0x67a990	73	FUN_0067a990	pseudocode		1	0x7c8b3d
-0x67a9e0	73	FUN_0067a9e0	pseudocode		1	0x7c8b3d
+0x67a990	73	TypeList<VoxelAnimTypeClass const *>::~TypeList() (deleting)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x67a9e0	73	TypeList<SmudgeTypeClass const *>::~TypeList() (deleting)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
 0x67aa30	73	TypeList<TerrainTypeClass const *>::~TypeList() (deleting)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x67aa80	108	FUN_0067aa80	pseudocode		0	
-0x67aaf0	62	FUN_0067aaf0	pseudocode		0	
-0x67ab30	174	FUN_0067ab30	pseudocode		1	0x7c8b3d
-0x67abe0	39	FUN_0067abe0	pseudocode		1	0x7c8b3d
-0x67ac10	51	FUN_0067ac10	pseudocode		0	
-0x67ac50	27	FUN_0067ac50	pseudocode		0	
+0x67aaf0	62	VectorClass<VoxelAnimTypeClass const *>::operator==(VectorClass<VoxelAnimTypeClass const *> const &) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x67ab30	174	VectorClass<VoxelAnimTypeClass const *>::SetCapacity(int, VoxelAnimTypeClass const * *)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x67abe0	39	VectorClass<VoxelAnimTypeClass const *>::Clear()	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x67ac10	51	VectorClass<VoxelAnimTypeClass const *>::FindItemIndex(VoxelAnimTypeClass const * const &) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
+0x67ac50	27	VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
 0x67ac70	93	FUN_0067ac70	pseudocode		0	
-0x67acd0	176	FUN_0067acd0	pseudocode		1	0x7c8b3d
+0x67acd0	176	DynamicVectorClass<VoxelAnimTypeClass const *>::SetCapacity(int, VoxelAnimTypeClass const * *)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
 0x67ad80	80	FUN_0067ad80	pseudocode		0	
-0x67add0	38	FUN_0067add0	pseudocode		0	
+0x67add0	38	DynamicVectorClass<VoxelAnimTypeClass const *>::FindItemIndex(VoxelAnimTypeClass const * const &) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0	
 0x67ae00	108	FUN_0067ae00	pseudocode		0	
-0x67ae70	62	FUN_0067ae70	pseudocode		0	
-0x67aeb0	174	FUN_0067aeb0	pseudocode		1	0x7c8b3d
-0x67af60	39	FUN_0067af60	pseudocode		1	0x7c8b3d
-0x67af90	51	FUN_0067af90	pseudocode		0	
-0x67afd0	27	FUN_0067afd0	pseudocode		0	
+0x67ae70	62	VectorClass<SmudgeTypeClass const *>::operator==(VectorClass<SmudgeTypeClass const *> const &) const	verified	src/smudge/smudgetypeclass.cpp	0	
+0x67aeb0	174	VectorClass<SmudgeTypeClass const *>::SetCapacity(int, SmudgeTypeClass const * *)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x67af60	39	VectorClass<SmudgeTypeClass const *>::Clear()	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x67af90	51	VectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTypeClass const * const &) const	verified	src/smudge/smudgetypeclass.cpp	0	
+0x67afd0	27	VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const	verified	src/smudge/smudgetypeclass.cpp	0	
 0x67aff0	93	FUN_0067aff0	pseudocode		0	
-0x67b050	176	FUN_0067b050	pseudocode		1	0x7c8b3d
+0x67b050	176	DynamicVectorClass<SmudgeTypeClass const *>::SetCapacity(int, SmudgeTypeClass const * *)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
 0x67b100	80	FUN_0067b100	pseudocode		0	
-0x67b150	38	FUN_0067b150	pseudocode		0	
+0x67b150	38	DynamicVectorClass<SmudgeTypeClass const *>::FindItemIndex(SmudgeTypeClass const * const &) const	verified	src/smudge/smudgetypeclass.cpp	0	
 0x67b180	108	FUN_0067b180	pseudocode		0	
 0x67b1f0	62	VectorClass<TerrainTypeClass const *>::operator==(VectorClass<TerrainTypeClass const *> const &) const	verified	src/terraintype/terraintypeclass.cpp	0	
 0x67b230	174	VectorClass<TerrainTypeClass const *>::SetCapacity(int, TerrainTypeClass const * *)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
@@ -11328,10 +11328,10 @@ address	size	name	status	file	callee_count	callees
 0x67bd80	73	FUN_0067bd80	pseudocode		2	0x528a10 0x71e2a0
 0x67bdd0	464	FUN_0067bdd0	pseudocode		7	0x528a10 0x67b2e0 0x67bfa0 0x67c430 0x71e2a0 0x7c8b3d 0x7c9cc2
 0x67bfa0	108	FUN_0067bfa0	pseudocode		0	
-0x67c010	73	FUN_0067c010	pseudocode		1	0x7c8b3d
-0x67c060	73	FUN_0067c060	pseudocode		1	0x7c8b3d
-0x67c0b0	73	FUN_0067c0b0	pseudocode		1	0x7c8b3d
-0x67c100	73	FUN_0067c100	pseudocode		1	0x7c8b3d
+0x67c010	73	VectorClass<VoxelAnimTypeClass const *>::~VectorClass() (deleting)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x67c060	73	DynamicVectorClass<VoxelAnimTypeClass const *>::~DynamicVectorClass() (deleting)	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d
+0x67c0b0	73	VectorClass<SmudgeTypeClass const *>::~VectorClass() (deleting)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
+0x67c100	73	DynamicVectorClass<SmudgeTypeClass const *>::~DynamicVectorClass() (deleting)	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d
 0x67c150	73	VectorClass<TerrainTypeClass const *>::~VectorClass() (deleting)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x67c1a0	73	DynamicVectorClass<TerrainTypeClass const *>::~DynamicVectorClass() (deleting)	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d
 0x67c1f0	136	FUN_0067c1f0	pseudocode		1	0x67abe0
@@ -15296,18 +15296,18 @@ address	size	name	status	file	callee_count	callees
 0x7535b0	27	VoxClass::Pause() (?)	verified	src/audio/voxclass.cpp	1	0x407fb0
 0x7535d0	67	VoxClass::Reset() (?)	verified	src/audio/voxclass.cpp	2	0x407f40 0x752370
 0x753620	48	VoxClass::Resume() (?)	verified	src/audio/voxclass.cpp	1	0x408000
-0x753650	42	FUN_00753650	pseudocode		1	0x7c8b3d
-0x753680	27	FUN_00753680	pseudocode		0	
-0x7536a0	13	FUN_007536a0	pseudocode		0	
-0x7536b0	62	FUN_007536b0	pseudocode		0	
-0x7536f0	174	FUN_007536f0	pseudocode		1	0x7c8b3d
-0x7537a0	39	FUN_007537a0	pseudocode		1	0x7c8b3d
-0x7537d0	51	FUN_007537d0	pseudocode		0	
-0x753810	27	FUN_00753810	pseudocode		0	
-0x753830	176	FUN_00753830	pseudocode		1	0x7c8b3d
-0x7538e0	38	FUN_007538e0	pseudocode		0	
-0x753910	73	FUN_00753910	pseudocode		1	0x7c8b3d
-0x753960	73	FUN_00753960	pseudocode		1	0x7c8b3d
+0x753650	42	DynamicVectorClass<VoxClass *>::Clear()	verified	src/audio/voxclass.cpp	1	0x7c8b3d
+0x753680	27	VectorClass<VoxClass *>::GetItemIndex(VoxClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/audio/voxclass.cpp	0	
+0x7536a0	13	VectorClass<VoxClass *>::GetItem(int) const	verified	src/audio/voxclass.cpp	0	
+0x7536b0	62	VectorClass<VoxClass *>::operator==(VectorClass<VoxClass *> const &) const	verified	src/audio/voxclass.cpp	0	
+0x7536f0	174	VectorClass<VoxClass *>::SetCapacity(int, VoxClass * *)	verified	src/audio/voxclass.cpp	1	0x7c8b3d
+0x7537a0	39	VectorClass<VoxClass *>::Clear()	verified	src/audio/voxclass.cpp	1	0x7c8b3d
+0x7537d0	51	VectorClass<VoxClass *>::FindItemIndex(VoxClass * const &) const	verified	src/audio/voxclass.cpp	0	
+0x753810	27	VectorClass<VoxClass *>::GetItemIndex(VoxClass * const *) const	verified	src/audio/voxclass.cpp	0	
+0x753830	176	DynamicVectorClass<VoxClass *>::SetCapacity(int, VoxClass * *)	verified	src/audio/voxclass.cpp	1	0x7c8b3d
+0x7538e0	38	DynamicVectorClass<VoxClass *>::FindItemIndex(VoxClass * const &) const	verified	src/audio/voxclass.cpp	0	
+0x753910	73	VectorClass<VoxClass *>::~VectorClass() (deleting)	verified	src/audio/voxclass.cpp	1	0x7c8b3d
+0x753960	73	DynamicVectorClass<VoxClass *>::~DynamicVectorClass() (deleting)	verified	src/audio/voxclass.cpp	1	0x7c8b3d
 0x7539b0	23	FUN_007539b0	converted	src/game/initialvalues.h	0	
 0x7539d0	87	FUN_007539d0	pseudocode		2	0x43ad00 0x7c978a
 0x753a50	87	FUN_00753a50	pseudocode		2	0x43ad00 0x7c978a

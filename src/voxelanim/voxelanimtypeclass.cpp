@@ -132,3 +132,60 @@ void VoxelAnimTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(DamageRadius);       // +0x2F4
 	crc(IsTiberium);         // +0x300
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for VoxelAnimTypeClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0B10 VectorClass<VoxelAnimTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0B60 DynamicVectorClass<VoxelAnimTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<VoxelAnimTypeClass *>::~VectorClass();
+// gamemd 0x4EE6A0 VectorClass<VoxelAnimTypeClass *>::operator==(VectorClass<VoxelAnimTypeClass *> const &) const
+template bool VectorClass<VoxelAnimTypeClass *>::operator==(VectorClass<VoxelAnimTypeClass *> const &) const;
+// gamemd 0x4EE6E0 VectorClass<VoxelAnimTypeClass *>::SetCapacity(int, VoxelAnimTypeClass * *)
+template bool VectorClass<VoxelAnimTypeClass *>::SetCapacity(int, VoxelAnimTypeClass * *);
+// gamemd 0x4EE820 DynamicVectorClass<VoxelAnimTypeClass *>::SetCapacity(int, VoxelAnimTypeClass * *)
+template bool DynamicVectorClass<VoxelAnimTypeClass *>::SetCapacity(int, VoxelAnimTypeClass * *);
+// gamemd 0x4EE790 VectorClass<VoxelAnimTypeClass *>::Clear()
+template void VectorClass<VoxelAnimTypeClass *>::Clear();
+// gamemd 0x4E8FC0 DynamicVectorClass<VoxelAnimTypeClass *>::Clear()
+template void DynamicVectorClass<VoxelAnimTypeClass *>::Clear();
+// gamemd 0x4EE7C0 VectorClass<VoxelAnimTypeClass *>::FindItemIndex(VoxelAnimTypeClass * const &) const
+template int VectorClass<VoxelAnimTypeClass *>::FindItemIndex(VoxelAnimTypeClass * const &) const;
+// gamemd 0x4EE8D0 DynamicVectorClass<VoxelAnimTypeClass *>::FindItemIndex(VoxelAnimTypeClass * const &) const
+template int DynamicVectorClass<VoxelAnimTypeClass *>::FindItemIndex(VoxelAnimTypeClass * const &) const;
+// gamemd 0x4EE800 VectorClass<VoxelAnimTypeClass *>::GetItemIndex(VoxelAnimTypeClass * const *) const
+// gamemd 0x4E8FF0 VectorClass<VoxelAnimTypeClass *>::GetItemIndex(VoxelAnimTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<VoxelAnimTypeClass *>::GetItemIndex(VoxelAnimTypeClass * const *) const;
+// gamemd 0x4E9010 VectorClass<VoxelAnimTypeClass *>::GetItem(int) const
+template VoxelAnimTypeClass * VectorClass<VoxelAnimTypeClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for VoxelAnimTypeClass const *:
+// each is a template body of runtime/vectorclass.h again (tools/vectors.py
+// compared its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x67C010 VectorClass<VoxelAnimTypeClass const *>::~VectorClass() (deleting)
+// gamemd 0x67C060 DynamicVectorClass<VoxelAnimTypeClass const *>::~DynamicVectorClass() (deleting)
+// gamemd 0x67A990 TypeList<VoxelAnimTypeClass const *>::~TypeList() (deleting)
+template VectorClass<VoxelAnimTypeClass const *>::~VectorClass();
+// gamemd 0x67AAF0 VectorClass<VoxelAnimTypeClass const *>::operator==(VectorClass<VoxelAnimTypeClass const *> const &) const
+template bool VectorClass<VoxelAnimTypeClass const *>::operator==(VectorClass<VoxelAnimTypeClass const *> const &) const;
+// gamemd 0x67AB30 VectorClass<VoxelAnimTypeClass const *>::SetCapacity(int, VoxelAnimTypeClass const * *)
+template bool VectorClass<VoxelAnimTypeClass const *>::SetCapacity(int, VoxelAnimTypeClass const * *);
+// gamemd 0x67ACD0 DynamicVectorClass<VoxelAnimTypeClass const *>::SetCapacity(int, VoxelAnimTypeClass const * *)
+template bool DynamicVectorClass<VoxelAnimTypeClass const *>::SetCapacity(int, VoxelAnimTypeClass const * *);
+// gamemd 0x67ABE0 VectorClass<VoxelAnimTypeClass const *>::Clear()
+template void VectorClass<VoxelAnimTypeClass const *>::Clear();
+// gamemd 0x67A410 DynamicVectorClass<VoxelAnimTypeClass const *>::Clear()
+template void DynamicVectorClass<VoxelAnimTypeClass const *>::Clear();
+// gamemd 0x67AC10 VectorClass<VoxelAnimTypeClass const *>::FindItemIndex(VoxelAnimTypeClass const * const &) const
+template int VectorClass<VoxelAnimTypeClass const *>::FindItemIndex(VoxelAnimTypeClass const * const &) const;
+// gamemd 0x67ADD0 DynamicVectorClass<VoxelAnimTypeClass const *>::FindItemIndex(VoxelAnimTypeClass const * const &) const
+template int DynamicVectorClass<VoxelAnimTypeClass const *>::FindItemIndex(VoxelAnimTypeClass const * const &) const;
+// gamemd 0x67AC50 VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const
+// gamemd 0x67A440 VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const;
+// gamemd 0x67A460 VectorClass<VoxelAnimTypeClass const *>::GetItem(int) const
+template VoxelAnimTypeClass const * VectorClass<VoxelAnimTypeClass const *>::GetItem(int) const;
