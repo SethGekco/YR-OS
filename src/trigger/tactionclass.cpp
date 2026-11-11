@@ -193,8 +193,8 @@ bool TActionClass::DeleteTag(HouseClass *, ObjectClass *, TriggerClass *, CellSt
 // gamemd 0x6E02B0 TActionClass::WakeupAllIdle(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::WakeupAllIdle(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	for (int i = 0; i < TechnoClass::ArrayCount; ++i) {
-		TechnoClass * const techno = TechnoClass::ArrayItems[i];
+	for (int i = 0; i < FootClass::Array.Count; ++i) { // 0x8B3DD0
+		FootClass * const techno = FootClass::Array.Items[i]; // 0x8B3DC4
 		if (techno->GetCurrentMission() == Mission::Sleep && techno->Health > 0 && techno->IsAlive
 			&& techno->IsOnMap && !techno->InLimbo && techno->Owner != house) {
 			techno->QueueMission(Mission::Guard, false); // slot 122
@@ -318,8 +318,8 @@ TActionClass::~TActionClass()
 // gamemd 0x6E01C0 TActionClass::WakeupAttachedObjects(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::WakeupAttachedObjects(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
 {
-	for (int i = 0; i < TechnoClass::ArrayCount; ++i) {
-		TechnoClass * const techno = TechnoClass::ArrayItems[i];
+	for (int i = 0; i < FootClass::Array.Count; ++i) { // 0x8B3DD0
+		FootClass * const techno = FootClass::Array.Items[i]; // 0x8B3DC4
 		if (techno->WhatAmI() != AbstractType::Building && techno->IsAlive && techno->IsOnMap
 			&& techno->AttachedTag != nullptr && techno->AttachedTag->ContainsTrigger(trigger)
 			&& (techno->GetCurrentMission() == Mission::Sleep || techno->GetCurrentMission() == Mission::Harmless)) {
@@ -347,8 +347,8 @@ bool TActionClass::WakeupAllHarmless(HouseClass * house, ObjectClass *, TriggerC
 // gamemd 0x6E03B0 TActionClass::WakeupGroup(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::WakeupGroup(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	for (int i = 0; i < TechnoClass::ArrayCount; ++i) {
-		TechnoClass * const techno = TechnoClass::ArrayItems[i];
+	for (int i = 0; i < FootClass::Array.Count; ++i) { // 0x8B3DD0
+		FootClass * const techno = FootClass::Array.Items[i]; // 0x8B3DC4
 		if (techno->Group == Value
 			&& (techno->GetCurrentMission() == Mission::Sleep || techno->GetCurrentMission() == Mission::Harmless)
 			&& techno->Health > 0 && techno->IsAlive && techno->IsOnMap && !techno->InLimbo) {
@@ -773,5 +773,61 @@ bool TActionClass::SpawnBuilding(HouseClass * house, ObjectClass *, TriggerClass
 		return false;
 	}
 	building->Place(false);
+	return true;
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TActionClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x6E4AB0 VectorClass<TActionClass *>::~VectorClass() (deleting)
+// gamemd 0x6E4B00 DynamicVectorClass<TActionClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TActionClass *>::~VectorClass();
+// gamemd 0x6E4850 VectorClass<TActionClass *>::operator==(VectorClass<TActionClass *> const &) const
+template bool VectorClass<TActionClass *>::operator==(VectorClass<TActionClass *> const &) const;
+// gamemd 0x6E4890 VectorClass<TActionClass *>::SetCapacity(int, TActionClass * *)
+template bool VectorClass<TActionClass *>::SetCapacity(int, TActionClass * *);
+// gamemd 0x6E49D0 DynamicVectorClass<TActionClass *>::SetCapacity(int, TActionClass * *)
+template bool DynamicVectorClass<TActionClass *>::SetCapacity(int, TActionClass * *);
+// gamemd 0x6E4940 VectorClass<TActionClass *>::Clear()
+template void VectorClass<TActionClass *>::Clear();
+// gamemd 0x6E4970 VectorClass<TActionClass *>::FindItemIndex(TActionClass * const &) const
+template int VectorClass<TActionClass *>::FindItemIndex(TActionClass * const &) const;
+// gamemd 0x6E4A80 DynamicVectorClass<TActionClass *>::FindItemIndex(TActionClass * const &) const
+template int DynamicVectorClass<TActionClass *>::FindItemIndex(TActionClass * const &) const;
+// gamemd 0x6E49B0 VectorClass<TActionClass *>::GetItemIndex(TActionClass * const *) const
+// gamemd 0x6E4820 VectorClass<TActionClass *>::GetItemIndex(TActionClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TActionClass *>::GetItemIndex(TActionClass * const *) const;
+// gamemd 0x6E4840 VectorClass<TActionClass *>::GetItem(int) const
+template TActionClass * VectorClass<TActionClass *>::GetItem(int) const;
+
+#include "game/initialvalues.h"
+
+// gamemd 0x6E0FE0 TActionClass::RevealAroundWaypoint(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::RevealAroundWaypoint(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// The player (0xA83D4C) is read unchecked.
+	if (HouseClass::CurrentPlayer->Visionary != 0) { // +0x240
+		return true;
+	}
+	CellStruct at;
+	ScenarioClass::Instance->GetWaypointCoords(&at, Value); // 0xA8B230; +0x90
+	// The cell is looked up three times.
+	int const bridge = (MapClass::Instance.GetCellAt(at)->Flags & 0x100) != 0 // +0x140
+		|| (MapClass::Instance.GetCellAt(at)->Flags & 0x400) != 0 ? 4 : 0;
+	int const level = static_cast<signed char>(MapClass::Instance.GetCellAt(at)->Level) + bridge; // +0x11B
+	short const half = static_cast<short>(level / 2); // toward zero
+	for (int pass = 0; pass < 2; ++pass) {
+		// 16-bit differences, then the middle of the cell; the height is
+		// the level times the word at 0xB0E6E0.
+		CoordStruct where;
+		where.X = static_cast<short>(at.X - half) * 256 + 128;
+		where.Y = static_cast<short>(at.Y - half) * 256 + 128;
+		where.Z = InitialValues::g_b0e6e0 * level;
+		MapClass::Instance.RevealArea2(&where, RulesClass::Instance->RevealTriggerRadius, HouseClass::CurrentPlayer, // rules +0x62C
+			false, false, false, true, pass == 1);
+	}
 	return true;
 }

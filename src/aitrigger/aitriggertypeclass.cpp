@@ -323,3 +323,32 @@ bool AITriggerTypeClass::ChronoSphereCharged(HouseClass * owner, HouseClass *) c
 {
 	return Super_Nearly_Ready(owner, 3);
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AITriggerTypeClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF6C0 VectorClass<AITriggerTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF710 DynamicVectorClass<AITriggerTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AITriggerTypeClass *>::~VectorClass();
+// gamemd 0x4E9920 VectorClass<AITriggerTypeClass *>::operator==(VectorClass<AITriggerTypeClass *> const &) const
+template bool VectorClass<AITriggerTypeClass *>::operator==(VectorClass<AITriggerTypeClass *> const &) const;
+// gamemd 0x4E9960 VectorClass<AITriggerTypeClass *>::SetCapacity(int, AITriggerTypeClass * *)
+template bool VectorClass<AITriggerTypeClass *>::SetCapacity(int, AITriggerTypeClass * *);
+// gamemd 0x4E9AA0 DynamicVectorClass<AITriggerTypeClass *>::SetCapacity(int, AITriggerTypeClass * *)
+template bool DynamicVectorClass<AITriggerTypeClass *>::SetCapacity(int, AITriggerTypeClass * *);
+// gamemd 0x4E9A10 VectorClass<AITriggerTypeClass *>::Clear()
+template void VectorClass<AITriggerTypeClass *>::Clear();
+// gamemd 0x4E83B0 DynamicVectorClass<AITriggerTypeClass *>::Clear()
+template void DynamicVectorClass<AITriggerTypeClass *>::Clear();
+// gamemd 0x4E9A40 VectorClass<AITriggerTypeClass *>::FindItemIndex(AITriggerTypeClass * const &) const
+template int VectorClass<AITriggerTypeClass *>::FindItemIndex(AITriggerTypeClass * const &) const;
+// gamemd 0x4E9B50 DynamicVectorClass<AITriggerTypeClass *>::FindItemIndex(AITriggerTypeClass * const &) const
+template int DynamicVectorClass<AITriggerTypeClass *>::FindItemIndex(AITriggerTypeClass * const &) const;
+// gamemd 0x4E9A80 VectorClass<AITriggerTypeClass *>::GetItemIndex(AITriggerTypeClass * const *) const
+// gamemd 0x4E83E0 VectorClass<AITriggerTypeClass *>::GetItemIndex(AITriggerTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AITriggerTypeClass *>::GetItemIndex(AITriggerTypeClass * const *) const;
+// gamemd 0x4E8400 VectorClass<AITriggerTypeClass *>::GetItem(int) const
+template AITriggerTypeClass * VectorClass<AITriggerTypeClass *>::GetItem(int) const;

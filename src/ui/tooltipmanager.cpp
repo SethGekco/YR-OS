@@ -377,3 +377,32 @@ bool ToolTipManager::Add(ToolTip const & tip)
 	++index.IndexCount;
 	return true;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ToolTip const *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x724EF0 VectorClass<ToolTip const *>::~VectorClass() (deleting)
+// gamemd 0x724F40 DynamicVectorClass<ToolTip const *>::~DynamicVectorClass() (deleting)
+template VectorClass<ToolTip const *>::~VectorClass();
+// gamemd 0x724C90 VectorClass<ToolTip const *>::operator==(VectorClass<ToolTip const *> const &) const
+template bool VectorClass<ToolTip const *>::operator==(VectorClass<ToolTip const *> const &) const;
+// gamemd 0x724CD0 VectorClass<ToolTip const *>::SetCapacity(int, ToolTip const * *)
+template bool VectorClass<ToolTip const *>::SetCapacity(int, ToolTip const * *);
+// gamemd 0x724E10 DynamicVectorClass<ToolTip const *>::SetCapacity(int, ToolTip const * *)
+template bool DynamicVectorClass<ToolTip const *>::SetCapacity(int, ToolTip const * *);
+// gamemd 0x724D80 VectorClass<ToolTip const *>::Clear()
+template void VectorClass<ToolTip const *>::Clear();
+// gamemd 0x724C30 DynamicVectorClass<ToolTip const *>::Clear()
+template void DynamicVectorClass<ToolTip const *>::Clear();
+// gamemd 0x724DB0 VectorClass<ToolTip const *>::FindItemIndex(ToolTip const * const &) const
+template int VectorClass<ToolTip const *>::FindItemIndex(ToolTip const * const &) const;
+// gamemd 0x724EC0 DynamicVectorClass<ToolTip const *>::FindItemIndex(ToolTip const * const &) const
+template int DynamicVectorClass<ToolTip const *>::FindItemIndex(ToolTip const * const &) const;
+// gamemd 0x724DF0 VectorClass<ToolTip const *>::GetItemIndex(ToolTip const * const *) const
+// gamemd 0x724C60 VectorClass<ToolTip const *>::GetItemIndex(ToolTip const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ToolTip const *>::GetItemIndex(ToolTip const * const *) const;
+// gamemd 0x724C80 VectorClass<ToolTip const *>::GetItem(int) const
+template ToolTip const * VectorClass<ToolTip const *>::GetItem(int) const;

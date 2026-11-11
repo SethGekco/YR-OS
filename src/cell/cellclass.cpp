@@ -1998,3 +1998,28 @@ void CellClass::DisguiseSensors_RemOfHouse(unsigned index)
 		--DisguiseSensorsOfHouses[index];
 	}
 }
+
+// gamemd 0x4870B0 CellClass::CloakGen_InclHouse(unsigned) const
+bool CellClass::CloakGen_InclHouse(unsigned index) const
+{
+	return (CloakedByHouses & (1u << (index & 31))) != 0; // +0x78
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for CellClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x589060 VectorClass<CellClass *>::~VectorClass() (deleting)
+// gamemd 0x5AD570 DynamicVectorClass<CellClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<CellClass *>::~VectorClass();
+// gamemd 0x589CA0 VectorClass<CellClass *>::operator==(VectorClass<CellClass *> const &) const
+template bool VectorClass<CellClass *>::operator==(VectorClass<CellClass *> const &) const;
+// gamemd 0x589DC0 VectorClass<CellClass *>::FindItemIndex(CellClass * const &) const
+template int VectorClass<CellClass *>::FindItemIndex(CellClass * const &) const;
+// gamemd 0x589E00 VectorClass<CellClass *>::GetItemIndex(CellClass * const *) const
+// gamemd 0x5AC5D0 VectorClass<CellClass *>::GetItemIndex(CellClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<CellClass *>::GetItemIndex(CellClass * const *) const;
+// gamemd 0x588EF0 VectorClass<CellClass *>::GetItem(int) const
+template CellClass * VectorClass<CellClass *>::GetItem(int) const;

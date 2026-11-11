@@ -249,3 +249,22 @@ template bool DynamicVectorClass<MPGameModeClass *>::SetCapacity(int, MPGameMode
 template void DynamicVectorClass<MPGameModeClass *>::Clear();
 // gamemd 0x5D87E0 DynamicVectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * const &) const
 template int DynamicVectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for MPGameModeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5D88B0 VectorClass<MPGameModeClass *>::~VectorClass() (deleting)
+// gamemd 0x5D8900 DynamicVectorClass<MPGameModeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<MPGameModeClass *>::~VectorClass();
+// gamemd 0x5D8550 VectorClass<MPGameModeClass *>::operator==(VectorClass<MPGameModeClass *> const &) const
+template bool VectorClass<MPGameModeClass *>::operator==(VectorClass<MPGameModeClass *> const &) const;
+// gamemd 0x5D8670 VectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * const &) const
+template int VectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * const &) const;
+// gamemd 0x5D86B0 VectorClass<MPGameModeClass *>::GetItemIndex(MPGameModeClass * const *) const
+// gamemd 0x5D8140 VectorClass<MPGameModeClass *>::GetItemIndex(MPGameModeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<MPGameModeClass *>::GetItemIndex(MPGameModeClass * const *) const;
+// gamemd 0x5D8160 VectorClass<MPGameModeClass *>::GetItem(int) const
+template MPGameModeClass * VectorClass<MPGameModeClass *>::GetItem(int) const;

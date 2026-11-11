@@ -231,3 +231,32 @@ TechnoClass * FactoryClass::GetObject() const
 {
 	return Object;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for FactoryClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0110 VectorClass<FactoryClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0160 DynamicVectorClass<FactoryClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<FactoryClass *>::~VectorClass();
+// gamemd 0x4EC0A0 VectorClass<FactoryClass *>::operator==(VectorClass<FactoryClass *> const &) const
+template bool VectorClass<FactoryClass *>::operator==(VectorClass<FactoryClass *> const &) const;
+// gamemd 0x4EC0E0 VectorClass<FactoryClass *>::SetCapacity(int, FactoryClass * *)
+template bool VectorClass<FactoryClass *>::SetCapacity(int, FactoryClass * *);
+// gamemd 0x4EC220 DynamicVectorClass<FactoryClass *>::SetCapacity(int, FactoryClass * *)
+template bool DynamicVectorClass<FactoryClass *>::SetCapacity(int, FactoryClass * *);
+// gamemd 0x4EC190 VectorClass<FactoryClass *>::Clear()
+template void VectorClass<FactoryClass *>::Clear();
+// gamemd 0x4E89C0 DynamicVectorClass<FactoryClass *>::Clear()
+template void DynamicVectorClass<FactoryClass *>::Clear();
+// gamemd 0x4EC1C0 VectorClass<FactoryClass *>::FindItemIndex(FactoryClass * const &) const
+template int VectorClass<FactoryClass *>::FindItemIndex(FactoryClass * const &) const;
+// gamemd 0x4EC2D0 DynamicVectorClass<FactoryClass *>::FindItemIndex(FactoryClass * const &) const
+template int DynamicVectorClass<FactoryClass *>::FindItemIndex(FactoryClass * const &) const;
+// gamemd 0x4EC200 VectorClass<FactoryClass *>::GetItemIndex(FactoryClass * const *) const
+// gamemd 0x4E89F0 VectorClass<FactoryClass *>::GetItemIndex(FactoryClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<FactoryClass *>::GetItemIndex(FactoryClass * const *) const;
+// gamemd 0x4E8A10 VectorClass<FactoryClass *>::GetItem(int) const
+template FactoryClass * VectorClass<FactoryClass *>::GetItem(int) const;

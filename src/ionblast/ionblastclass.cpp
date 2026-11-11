@@ -40,3 +40,22 @@ template bool DynamicVectorClass<IonBlastClass *>::SetCapacity(int, IonBlastClas
 template void DynamicVectorClass<IonBlastClass *>::Clear();
 // gamemd 0x53DCD0 DynamicVectorClass<IonBlastClass *>::FindItemIndex(IonBlastClass * const &) const
 template int DynamicVectorClass<IonBlastClass *>::FindItemIndex(IonBlastClass * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for IonBlastClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x53DD00 VectorClass<IonBlastClass *>::~VectorClass() (deleting)
+// gamemd 0x53DD50 DynamicVectorClass<IonBlastClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<IonBlastClass *>::~VectorClass();
+// gamemd 0x53DAA0 VectorClass<IonBlastClass *>::operator==(VectorClass<IonBlastClass *> const &) const
+template bool VectorClass<IonBlastClass *>::operator==(VectorClass<IonBlastClass *> const &) const;
+// gamemd 0x53DBC0 VectorClass<IonBlastClass *>::FindItemIndex(IonBlastClass * const &) const
+template int VectorClass<IonBlastClass *>::FindItemIndex(IonBlastClass * const &) const;
+// gamemd 0x53DC00 VectorClass<IonBlastClass *>::GetItemIndex(IonBlastClass * const *) const
+// gamemd 0x53DA70 VectorClass<IonBlastClass *>::GetItemIndex(IonBlastClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<IonBlastClass *>::GetItemIndex(IonBlastClass * const *) const;
+// gamemd 0x53DA90 VectorClass<IonBlastClass *>::GetItem(int) const
+template IonBlastClass * VectorClass<IonBlastClass *>::GetItem(int) const;

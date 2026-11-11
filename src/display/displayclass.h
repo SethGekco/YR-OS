@@ -2,10 +2,12 @@
 
 #include "layer/layerclass.h"
 #include "map/mapclass.h"
+#include "runtime/timer.h"
 
 class HouseClass;
 class ObjectClass;
 class ObjectTypeClass;
+struct SHPStruct;
 
 // The five drawing layers in Layer order (YRpp LayerClass::Array, the
 // LayerClass array at 0x8A0360); declared here until
@@ -113,6 +115,62 @@ public:
 	// YRpp: "limited to 50 [!] cells").
 	static CellStruct FoundationCopyBuffer[50];
 
+	// (?) Slot 18 of the map object's vtable (MouseClass 0x5BDA80; YRpp
+	// SetCursor): makes `cursor` the cursor asked for (MouseCursorLastIndex)
+	// and shows it (slot 19). The hierarchy has no virtuals in this tree,
+	// so the three cursor slots are plain members here.
+	bool SetCursor(int cursor, bool miniMap);
+
+	// Slot 19 (MouseClass 0x5BDC80; YRpp UpdateCursor): shows cursor
+	// `cursor` of the cursor table, its minimap form when `miniMap` and the
+	// cursor has one. False, with nothing done, when a cursor was shown
+	// before and either there is no mouse shape or this very cursor in
+	// this very form is showing. Otherwise the animation timer is started
+	// over the cursor's Interval, the frame counter is cleared, and the
+	// mouse is given the cursor's first frame with its hot spot (0, half
+	// or all of the shape's width and height by the table's two codes);
+	// the cursor and the form are remembered; true.
+	bool UpdateCursor(int cursor, bool miniMap);
+
+	// Slot 20 (MouseClass 0x5BDAA0; YRpp RestoreCursor): shows the cursor
+	// asked for last (MouseCursorLastIndex), in its normal form.
+	bool RestoreCursor();
+
+	// The sell cursor mode: -1 toggles it, 0 switches it off, 1 on; any
+	// other value leaves it. Nothing happens when that changes nothing or
+	// while a building is being placed (CurrentBuildingType). Otherwise
+	// the default cursor is set (slot 18), the other modes are switched
+	// off, and the mode goes on only when the player owns a building: then
+	// everything is deselected (MapClass::UnselectAll); else it is off and
+	// the cursor is restored (slot 20).
+	void SetSellMode(int mode);
+
+	// The repair cursor mode, likewise (the other modes are switched off
+	// before the default cursor is set).
+	void SetRepairMode(int mode);
+
+	// One entry of the cursor table (YRpp MouseCursor), 0x1C bytes.
+	struct MouseCursor
+	{
+		int Frame;      // +0x00  the first frame in the mouse shape
+		int Count;      // +0x04
+		int Interval;   // +0x08  frames (of the system timer) per step
+		int MiniFrame;  // +0x0C  the first frame of the minimap form, -1 for none
+		int MiniCount;  // +0x10
+		int HotX;       // +0x14  0 left, 0x3039 centre, 0xD431 right
+		int HotY;       // +0x18  0 top, 0x3039 middle, 0xD431 bottom
+	};
+	// The 86 cursors (YRpp MouseCursor::Cursors, 0x82D028), as the
+	// executable's data has them.
+	static MouseCursor const Cursors[86];
+
+	// (?) The mouse shape the cursors are frames of (0xABF294), whether a
+	// cursor was shown yet (0xABF2DD) and the cursor animation's timer on
+	// the system clock (0xABF2A0). Named by behavior.
+	static SHPStruct * MouseShape;
+	static bool CursorShown;
+	static CDTimerClass CursorTimer;
+
 	CellStruct CurrentFoundation_CenterCell{};          // +0x1174
 	CellStruct CurrentFoundation_TopLeftOffset{};       // +0x1178
 	CellStruct * CurrentFoundation_Data = nullptr;      // +0x117C  offsets ended by (0x7FFF, 0x7FFF)
@@ -126,6 +184,17 @@ public:
 	ObjectClass * ObjectToFollow = nullptr;             // +0x11A0
 	ObjectClass * CurrentBuilding = nullptr;            // +0x11A4  the building being placed
 	ObjectTypeClass * CurrentBuildingType = nullptr;    // +0x11A8  and its type
+	bool RepairMode = false;                            // +0x11B0  the cursor modes of the sidebar's buttons
+	bool SellMode = false;                              // +0x11B1
+	bool PowerToggleMode = false;                       // +0x11B2
+	bool PlanningMode = false;                          // +0x11B3
+	bool PlaceBeaconMode = false;                       // +0x11B4
+	// The MouseClass part (YRpp's names; the offsets are the code's, four
+	// bytes above the ones YRpp's layout gives).
+	bool MouseCursorIsMini = false;                     // +0x555C
+	int MouseCursorIndex = 0;                           // +0x5560  the cursor showing
+	int MouseCursorLastIndex = 0;                       // +0x5564  the cursor asked for last (SetCursor)
+	int MouseCursorCurrentFrame = 0;                    // +0x5568
 
 	// The width and height in cells of a building foundation: a list of
 	// cell offsets ended by (0x7FFF, 0x7FFF). An empty list gives 1 x 1, a

@@ -1385,34 +1385,6 @@ void MapClass::RevealArea3(CoordStruct const * coords, int inner, int radius, bo
 	}
 }
 
-namespace {
-
-// MERGE: WarheadTypeClass::Bright (+0x150, bool) and CombatLightSize
-// (+0x13C, float) belong to the upper range's header; each is read as soon
-// as that header declares it under YRpp's name. Until then a warhead is
-// not bright and has no light size of its own.
-template <typename Warhead>
-bool WarheadIsBright(Warhead const * warhead)
-{
-	if constexpr (requires { warhead->Bright; }) {
-		return warhead->Bright;
-	} else {
-		return false;
-	}
-}
-
-template <typename Warhead>
-float WarheadCombatLightSize(Warhead const * warhead)
-{
-	if constexpr (requires { warhead->CombatLightSize; }) {
-		return warhead->CombatLightSize;
-	} else {
-		return 0.0f;
-	}
-}
-
-} // namespace
-
 // gamemd 0x48A620 MapClass::FlashbangWarheadAt(int, WarheadTypeClass*, CoordStruct, bool, SpotlightFlags)
 void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, CoordStruct coords, bool force,
 	unsigned disableFlags)
@@ -1422,11 +1394,11 @@ void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, 
 		&& (disableFlags & 0xFu) == 0) {
 		return;
 	}
-	if (!force && (warhead == nullptr || !WarheadIsBright(warhead))) { // +0x150
+	if (!force && (warhead == nullptr || !warhead->Bright)) { // +0x150
 		return;
 	}
 
-	float const lightSize = warhead != nullptr ? WarheadCombatLightSize(warhead) : 0.0f; // +0x13C
+	float const lightSize = warhead != nullptr ? warhead->CombatLightSize : 0.0f; // +0x13C
 	int size;
 	if (lightSize > 0.0f) { // 0x7E1748
 		// At most 1.0 (0x7E2AC8), times 63.0 (0x7E518C), through _ftol.
@@ -1501,4 +1473,40 @@ bool MapClass::AreCellsInSameZone(CellStruct const * from, CellStruct const * to
 	int const toZone = GetMovementZoneType(*to, static_cast<MovementZone>(movementZone), toOnBridge);
 	int const fromZone = GetMovementZoneType(*from, static_cast<MovementZone>(movementZone), fromOnBridge);
 	return fromZone == toZone;
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ZoneConnectionClass: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x58A3D0 VectorClass<ZoneConnectionClass>::~VectorClass() (deleting)
+// gamemd 0x58A420 DynamicVectorClass<ZoneConnectionClass>::~DynamicVectorClass() (deleting)
+template VectorClass<ZoneConnectionClass>::~VectorClass();
+// gamemd 0x5894A0 VectorClass<ZoneConnectionClass>::Clear()
+template void VectorClass<ZoneConnectionClass>::Clear();
+// gamemd 0x588CE0 DynamicVectorClass<ZoneConnectionClass>::Clear()
+template void DynamicVectorClass<ZoneConnectionClass>::Clear();
+// gamemd 0x589530 VectorClass<ZoneConnectionClass>::GetItemIndex(ZoneConnectionClass const *) const
+// gamemd 0x588D10 VectorClass<ZoneConnectionClass>::GetItemIndex(ZoneConnectionClass const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ZoneConnectionClass>::GetItemIndex(ZoneConnectionClass const *) const;
+
+// gamemd 0x565AA0 MapClass::AllocateCells()
+void MapClass::AllocateCells()
+{
+	// The vector's constructor run over it again: no storage, nothing
+	// owned. (What it held before is not freed.)
+	Cells.Items = nullptr;        // +0x13C
+	Cells.Capacity = 0;           // +0x140
+	Cells.IsInitialized = true;   // +0x144
+	Cells.IsAllocated = false;    // +0x145
+	Cells.SetCapacity(MaxNumCells, nullptr); // slot 2; +0x154
+	// The entries are cleared without looking at whether the block was
+	// had; a failed allocation leaves nothing to clear here.
+	if (Cells.Items != nullptr) {
+		for (int i = 0; i < MaxNumCells; ++i) {
+			Cells.Items[i] = nullptr;
+		}
+	}
 }

@@ -188,3 +188,32 @@ EventClass::EventClass(int houseIndex, EventType type, AbstractType rttiType, in
 		Produce.HeapID = id;
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for EventClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x63EE30 VectorClass<EventClass *>::~VectorClass() (deleting)
+// gamemd 0x63EE80 DynamicVectorClass<EventClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<EventClass *>::~VectorClass();
+// gamemd 0x63E650 VectorClass<EventClass *>::operator==(VectorClass<EventClass *> const &) const
+template bool VectorClass<EventClass *>::operator==(VectorClass<EventClass *> const &) const;
+// gamemd 0x63E690 VectorClass<EventClass *>::SetCapacity(int, EventClass * *)
+template bool VectorClass<EventClass *>::SetCapacity(int, EventClass * *);
+// gamemd 0x63E7D0 DynamicVectorClass<EventClass *>::SetCapacity(int, EventClass * *)
+template bool DynamicVectorClass<EventClass *>::SetCapacity(int, EventClass * *);
+// gamemd 0x63E740 VectorClass<EventClass *>::Clear()
+template void VectorClass<EventClass *>::Clear();
+// gamemd 0x63DC80 DynamicVectorClass<EventClass *>::Clear()
+template void DynamicVectorClass<EventClass *>::Clear();
+// gamemd 0x63E770 VectorClass<EventClass *>::FindItemIndex(EventClass * const &) const
+template int VectorClass<EventClass *>::FindItemIndex(EventClass * const &) const;
+// gamemd 0x63E8D0 DynamicVectorClass<EventClass *>::FindItemIndex(EventClass * const &) const
+template int DynamicVectorClass<EventClass *>::FindItemIndex(EventClass * const &) const;
+// gamemd 0x63E7B0 VectorClass<EventClass *>::GetItemIndex(EventClass * const *) const
+// gamemd 0x63DCB0 VectorClass<EventClass *>::GetItemIndex(EventClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<EventClass *>::GetItemIndex(EventClass * const *) const;
+// gamemd 0x63DCD0 VectorClass<EventClass *>::GetItem(int) const
+template EventClass * VectorClass<EventClass *>::GetItem(int) const;

@@ -55,6 +55,19 @@ public:
 	// Slot 34 (+0x88): the overlay type.
 	ObjectTypeClass * GetType() const override;
 
+	// Slot 91 (+0x16C). MERGE: OverlayClass's vtable holds ObjectClass's
+	// entry (0x5F5390), which is not converted and pure on ObjectClass.
+	// OverlayTypeClass::CreateObject makes overlay objects, so the class
+	// stays concrete: until that body exists an overlay object takes no
+	// damage (nothing is changed, the answer is Unaffected).
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override
+	{
+		(void)damage; (void)distance; (void)warhead; (void)attacker;
+		(void)ignoreDefenses; (void)preventPassengerEscape; (void)attackingHouse;
+		return DamageState::Unaffected;
+	}
+
 	// Slot 69 (+0x114): an overlay is drawn by its cell; nothing here
 	// (ret 8).
 	// gamemd 0x5FDF60 OverlayClass::DrawIt(Point2D *, RectangleStruct *) const

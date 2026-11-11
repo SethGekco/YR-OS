@@ -71,3 +71,22 @@ template bool DynamicVectorClass<LaserDrawClass *>::SetCapacity(int, LaserDrawCl
 template void DynamicVectorClass<LaserDrawClass *>::Clear();
 // gamemd 0x551560 DynamicVectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const &) const
 template int DynamicVectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for LaserDrawClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x551590 VectorClass<LaserDrawClass *>::~VectorClass() (deleting)
+// gamemd 0x5515E0 DynamicVectorClass<LaserDrawClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<LaserDrawClass *>::~VectorClass();
+// gamemd 0x551330 VectorClass<LaserDrawClass *>::operator==(VectorClass<LaserDrawClass *> const &) const
+template bool VectorClass<LaserDrawClass *>::operator==(VectorClass<LaserDrawClass *> const &) const;
+// gamemd 0x551450 VectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const &) const
+template int VectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const &) const;
+// gamemd 0x551490 VectorClass<LaserDrawClass *>::GetItemIndex(LaserDrawClass * const *) const
+// gamemd 0x551300 VectorClass<LaserDrawClass *>::GetItemIndex(LaserDrawClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<LaserDrawClass *>::GetItemIndex(LaserDrawClass * const *) const;
+// gamemd 0x551320 VectorClass<LaserDrawClass *>::GetItem(int) const
+template LaserDrawClass * VectorClass<LaserDrawClass *>::GetItem(int) const;

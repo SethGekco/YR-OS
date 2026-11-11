@@ -131,9 +131,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-99 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 69 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+102 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 71 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
-- 0x886fa0 (constant DSurface::ViewBounds): src/graphics/surface.h
+- 0x886fa0 (constant DSurface::ViewBounds): src/graphics/surface.h, src/object/objectclass.cpp
 - 0x886fa8 (constant): src/audio/vocclass.cpp
 - 0x886fac (constant): src/audio/vocclass.cpp
 - 0x887680 (constant): src/abstract/abstractclass.h
@@ -151,7 +151,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89e870 (computed): src/map/mapclass.cpp
 - 0x89e9f0 (constant): src/cell/cellclass.cpp
 - 0x89f688 (constant Unsorted::AdjacentCell): src/cell/cellclass.cpp, src/cell/cellclass.h
-- 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h
+- 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h, src/locomotion/hoverlocomotionclass.cpp
 - 0x8a03f8 (constant): src/display/displayclass.cpp
 - 0x8a0790 (constant): src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h
 - 0x8a07c4 (computed): src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h
@@ -174,6 +174,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabde88 (computed): src/map/mapclass.cpp, src/map/mapclass.h
 - 0xabee10 (constant): src/locomotion/mechlocomotionclass.cpp, src/locomotion/mechlocomotionclass.h
 - 0xabee50 (computed): src/locomotion/mechlocomotionclass.cpp
+- 0xac1350 (constant): src/object/objectclass.cpp
 - 0xac1380 (constant): src/object/objectclass.cpp
 - 0xac13bc (computed): src/game/globals.h
 - 0xac13c8 (computed): src/game/globals.h, src/map/mapclass.h
@@ -191,6 +192,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0ce08 (constant): src/tactical/tacticalclass.h
 - 0xb0ce28 (constant TacticalClass::view_bound): src/tactical/tacticalclass.h
 - 0xb0e680 (constant): src/trigger/tactionclass.cpp
+- 0xb0e6e0 (computed): src/trigger/tactionclass.cpp
 - 0xb0e700 (constant): src/trigger/tagclass.cpp
 - 0xb0e830 (constant): src/target/targetclass.h
 - 0xb0e948 (constant): src/team/teamclass.cpp
@@ -242,7 +244,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).
 - 18 initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).
-- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 25 of them reach a global declared under src/ already (the header notes it).
+- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 26 of them reach a global declared under src/ already (the header notes it).
 
 ## Other initializers by the reason they are not generated
 

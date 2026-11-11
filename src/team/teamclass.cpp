@@ -455,3 +455,32 @@ bool TeamClass::AreAllMembersInPlayfield() const
 	}
 	return true;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TeamClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF8A0 VectorClass<TeamClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF8F0 DynamicVectorClass<TeamClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TeamClass *>::~VectorClass();
+// gamemd 0x4EA040 VectorClass<TeamClass *>::operator==(VectorClass<TeamClass *> const &) const
+template bool VectorClass<TeamClass *>::operator==(VectorClass<TeamClass *> const &) const;
+// gamemd 0x4EA080 VectorClass<TeamClass *>::SetCapacity(int, TeamClass * *)
+template bool VectorClass<TeamClass *>::SetCapacity(int, TeamClass * *);
+// gamemd 0x4EA1C0 DynamicVectorClass<TeamClass *>::SetCapacity(int, TeamClass * *)
+template bool DynamicVectorClass<TeamClass *>::SetCapacity(int, TeamClass * *);
+// gamemd 0x4EA130 VectorClass<TeamClass *>::Clear()
+template void VectorClass<TeamClass *>::Clear();
+// gamemd 0x4E84D0 DynamicVectorClass<TeamClass *>::Clear()
+template void DynamicVectorClass<TeamClass *>::Clear();
+// gamemd 0x4EA160 VectorClass<TeamClass *>::FindItemIndex(TeamClass * const &) const
+template int VectorClass<TeamClass *>::FindItemIndex(TeamClass * const &) const;
+// gamemd 0x4EA270 DynamicVectorClass<TeamClass *>::FindItemIndex(TeamClass * const &) const
+template int DynamicVectorClass<TeamClass *>::FindItemIndex(TeamClass * const &) const;
+// gamemd 0x4EA1A0 VectorClass<TeamClass *>::GetItemIndex(TeamClass * const *) const
+// gamemd 0x4E8500 VectorClass<TeamClass *>::GetItemIndex(TeamClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TeamClass *>::GetItemIndex(TeamClass * const *) const;
+// gamemd 0x4E8520 VectorClass<TeamClass *>::GetItem(int) const
+template TeamClass * VectorClass<TeamClass *>::GetItem(int) const;

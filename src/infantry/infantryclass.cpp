@@ -377,3 +377,32 @@ bool InfantryClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	unknown_int_6E8 = 2; // +0x6E8
 	return true;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for InfantryClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x45AA60 VectorClass<InfantryClass *>::~VectorClass() (deleting)
+// gamemd 0x45AAB0 DynamicVectorClass<InfantryClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<InfantryClass *>::~VectorClass();
+// gamemd 0x45A3E0 VectorClass<InfantryClass *>::operator==(VectorClass<InfantryClass *> const &) const
+template bool VectorClass<InfantryClass *>::operator==(VectorClass<InfantryClass *> const &) const;
+// gamemd 0x45A420 VectorClass<InfantryClass *>::SetCapacity(int, InfantryClass * *)
+template bool VectorClass<InfantryClass *>::SetCapacity(int, InfantryClass * *);
+// gamemd 0x45A560 DynamicVectorClass<InfantryClass *>::SetCapacity(int, InfantryClass * *)
+template bool DynamicVectorClass<InfantryClass *>::SetCapacity(int, InfantryClass * *);
+// gamemd 0x45A4D0 VectorClass<InfantryClass *>::Clear()
+template void VectorClass<InfantryClass *>::Clear();
+// gamemd 0x459FF0 DynamicVectorClass<InfantryClass *>::Clear()
+template void DynamicVectorClass<InfantryClass *>::Clear();
+// gamemd 0x45A500 VectorClass<InfantryClass *>::FindItemIndex(InfantryClass * const &) const
+template int VectorClass<InfantryClass *>::FindItemIndex(InfantryClass * const &) const;
+// gamemd 0x45A610 DynamicVectorClass<InfantryClass *>::FindItemIndex(InfantryClass * const &) const
+template int DynamicVectorClass<InfantryClass *>::FindItemIndex(InfantryClass * const &) const;
+// gamemd 0x45A540 VectorClass<InfantryClass *>::GetItemIndex(InfantryClass * const *) const
+// gamemd 0x45A020 VectorClass<InfantryClass *>::GetItemIndex(InfantryClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<InfantryClass *>::GetItemIndex(InfantryClass * const *) const;
+// gamemd 0x45A040 VectorClass<InfantryClass *>::GetItem(int) const
+template InfantryClass * VectorClass<InfantryClass *>::GetItem(int) const;

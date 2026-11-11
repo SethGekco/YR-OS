@@ -74,3 +74,32 @@ void AlphaLightingRemapClass::Release(AlphaLightingRemapClass * remap)
 		::operator delete(remap);
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AlphaLightingRemapClass *:
+// each is a template body of runtime/vectorclass.h again (tools/vectors.py
+// compared its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x420630 VectorClass<AlphaLightingRemapClass *>::~VectorClass() (deleting)
+// gamemd 0x420680 DynamicVectorClass<AlphaLightingRemapClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AlphaLightingRemapClass *>::~VectorClass();
+// gamemd 0x4203D0 VectorClass<AlphaLightingRemapClass *>::operator==(VectorClass<AlphaLightingRemapClass *> const &) const
+template bool VectorClass<AlphaLightingRemapClass *>::operator==(VectorClass<AlphaLightingRemapClass *> const &) const;
+// gamemd 0x420410 VectorClass<AlphaLightingRemapClass *>::SetCapacity(int, AlphaLightingRemapClass * *)
+template bool VectorClass<AlphaLightingRemapClass *>::SetCapacity(int, AlphaLightingRemapClass * *);
+// gamemd 0x420550 DynamicVectorClass<AlphaLightingRemapClass *>::SetCapacity(int, AlphaLightingRemapClass * *)
+template bool DynamicVectorClass<AlphaLightingRemapClass *>::SetCapacity(int, AlphaLightingRemapClass * *);
+// gamemd 0x4204C0 VectorClass<AlphaLightingRemapClass *>::Clear()
+template void VectorClass<AlphaLightingRemapClass *>::Clear();
+// gamemd 0x420370 DynamicVectorClass<AlphaLightingRemapClass *>::Clear()
+template void DynamicVectorClass<AlphaLightingRemapClass *>::Clear();
+// gamemd 0x4204F0 VectorClass<AlphaLightingRemapClass *>::FindItemIndex(AlphaLightingRemapClass * const &) const
+template int VectorClass<AlphaLightingRemapClass *>::FindItemIndex(AlphaLightingRemapClass * const &) const;
+// gamemd 0x420600 DynamicVectorClass<AlphaLightingRemapClass *>::FindItemIndex(AlphaLightingRemapClass * const &) const
+template int DynamicVectorClass<AlphaLightingRemapClass *>::FindItemIndex(AlphaLightingRemapClass * const &) const;
+// gamemd 0x420530 VectorClass<AlphaLightingRemapClass *>::GetItemIndex(AlphaLightingRemapClass * const *) const
+// gamemd 0x4203A0 VectorClass<AlphaLightingRemapClass *>::GetItemIndex(AlphaLightingRemapClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AlphaLightingRemapClass *>::GetItemIndex(AlphaLightingRemapClass * const *) const;
+// gamemd 0x4203C0 VectorClass<AlphaLightingRemapClass *>::GetItem(int) const
+template AlphaLightingRemapClass * VectorClass<AlphaLightingRemapClass *>::GetItem(int) const;

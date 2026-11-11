@@ -33,20 +33,6 @@ bool Same(CoordStruct const & left, CoordStruct const & right)
 	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
 }
 
-// MERGE: RulesClass::TurnRate (+0x40C, int; [General] TurnRate) belongs to
-// the upper range's header; read as soon as it is declared under YRpp's
-// name. Until then the constructor's facing does not turn. The original
-// reads the rules unchecked; without rules the rate is 0 as well.
-template <typename Rules>
-int RulesTurnRate(Rules const * rules)
-{
-	if constexpr (requires { rules->TurnRate; }) {
-		return rules != nullptr ? rules->TurnRate : 0;
-	} else {
-		return 0;
-	}
-}
-
 } // namespace
 
 // gamemd 0x54AC40 JumpjetLocomotionClass::JumpjetLocomotionClass()
@@ -56,7 +42,8 @@ JumpjetLocomotionClass::JumpjetLocomotionClass()
 	DestinationCoords = ZeroCoord; // +0x40
 	IsMoving = false;              // +0x4C
 	State = Grounded;              // +0x50
-	LocomotionFacing = FacingClass(RulesTurnRate(RulesClass::Instance)); // +0x54; rules +0x40C
+	// The original reads the rules unchecked; without rules the rate is 0.
+	LocomotionFacing = FacingClass(RulesClass::Instance != nullptr ? RulesClass::Instance->TurnRate : 0); // +0x54; rules +0x40C
 	CurrentSpeed = 0.0;            // +0x70
 	MaxSpeed = 0.0;                // +0x78
 	CurrentWobbles = 0.0;          // +0x88
@@ -367,4 +354,16 @@ void JumpjetLocomotionClass::Unpack_Image(unsigned char const * image)
 	DestinationReached = image[0x90] != 0;
 	unknown_bool_91 = image[0x91] != 0;
 	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x94)));
+}
+
+// gamemd 0x54B7E0 JumpjetLocomotionClass::Save(IStream *, BOOL)
+long JumpjetLocomotionClass::Save(IStream * stream, int clearDirty)
+{
+	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x94
+}
+
+// gamemd 0x54DB50 JumpjetLocomotionClass::Piggyback_CLSID(CLSID *)
+long JumpjetLocomotionClass::Piggyback_CLSID(ClassID * classId)
+{
+	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x94
 }

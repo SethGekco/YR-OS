@@ -260,3 +260,50 @@ SHPStruct * BuildingTypeClass::LoadBuildup()
 	}
 	return Buildup;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for BuildingTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0750 VectorClass<BuildingTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F07A0 DynamicVectorClass<BuildingTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<BuildingTypeClass *>::~VectorClass();
+// gamemd 0x4ED860 VectorClass<BuildingTypeClass *>::operator==(VectorClass<BuildingTypeClass *> const &) const
+template bool VectorClass<BuildingTypeClass *>::operator==(VectorClass<BuildingTypeClass *> const &) const;
+// gamemd 0x4ED8A0 VectorClass<BuildingTypeClass *>::SetCapacity(int, BuildingTypeClass * *)
+template bool VectorClass<BuildingTypeClass *>::SetCapacity(int, BuildingTypeClass * *);
+// gamemd 0x4ED9E0 DynamicVectorClass<BuildingTypeClass *>::SetCapacity(int, BuildingTypeClass * *)
+template bool DynamicVectorClass<BuildingTypeClass *>::SetCapacity(int, BuildingTypeClass * *);
+// gamemd 0x4ED950 VectorClass<BuildingTypeClass *>::Clear()
+template void VectorClass<BuildingTypeClass *>::Clear();
+// gamemd 0x4E8D80 DynamicVectorClass<BuildingTypeClass *>::Clear()
+template void DynamicVectorClass<BuildingTypeClass *>::Clear();
+// gamemd 0x4ED980 VectorClass<BuildingTypeClass *>::FindItemIndex(BuildingTypeClass * const &) const
+template int VectorClass<BuildingTypeClass *>::FindItemIndex(BuildingTypeClass * const &) const;
+// gamemd 0x4EDA90 DynamicVectorClass<BuildingTypeClass *>::FindItemIndex(BuildingTypeClass * const &) const
+template int DynamicVectorClass<BuildingTypeClass *>::FindItemIndex(BuildingTypeClass * const &) const;
+// gamemd 0x4ED9C0 VectorClass<BuildingTypeClass *>::GetItemIndex(BuildingTypeClass * const *) const
+// gamemd 0x4E8DB0 VectorClass<BuildingTypeClass *>::GetItemIndex(BuildingTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BuildingTypeClass *>::GetItemIndex(BuildingTypeClass * const *) const;
+// gamemd 0x4E8DD0 VectorClass<BuildingTypeClass *>::GetItem(int) const
+template BuildingTypeClass * VectorClass<BuildingTypeClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for BuildingTypeClass const *:
+// each is a template body of runtime/vectorclass.h again (tools/vectors.py
+// compared its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x50FFF0 VectorClass<BuildingTypeClass const *>::~VectorClass() (deleting)
+// gamemd 0x510040 DynamicVectorClass<BuildingTypeClass const *>::~DynamicVectorClass() (deleting)
+// gamemd 0x5AC650 TypeList<BuildingTypeClass const *>::~TypeList() (deleting)
+template VectorClass<BuildingTypeClass const *>::~VectorClass();
+// gamemd 0x50E910 VectorClass<BuildingTypeClass const *>::operator==(VectorClass<BuildingTypeClass const *> const &) const
+template bool VectorClass<BuildingTypeClass const *>::operator==(VectorClass<BuildingTypeClass const *> const &) const;
+// gamemd 0x50EA30 VectorClass<BuildingTypeClass const *>::FindItemIndex(BuildingTypeClass const * const &) const
+template int VectorClass<BuildingTypeClass const *>::FindItemIndex(BuildingTypeClass const * const &) const;
+// gamemd 0x50EA70 VectorClass<BuildingTypeClass const *>::GetItemIndex(BuildingTypeClass const * const *) const
+// gamemd 0x50E4D0 VectorClass<BuildingTypeClass const *>::GetItemIndex(BuildingTypeClass const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BuildingTypeClass const *>::GetItemIndex(BuildingTypeClass const * const *) const;
+// gamemd 0x50E4F0 VectorClass<BuildingTypeClass const *>::GetItem(int) const
+template BuildingTypeClass const * VectorClass<BuildingTypeClass const *>::GetItem(int) const;

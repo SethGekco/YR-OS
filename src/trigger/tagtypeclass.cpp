@@ -183,7 +183,7 @@ template int VectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) 
 // gamemd 0x6E6770 DynamicVectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) const
 template int DynamicVectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) const;
 // gamemd 0x6E66A0 VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const
-// gamemd 0x6E6510 VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const (the DynamicVectorClass vtable's copy)
+// gamemd 0x6E6510 VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const;
 // gamemd 0x6E6530 VectorClass<TagTypeClass *>::GetItem(int) const
 template TagTypeClass * VectorClass<TagTypeClass *>::GetItem(int) const;

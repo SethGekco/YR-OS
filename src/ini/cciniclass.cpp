@@ -216,3 +216,32 @@ int CCINIClass::ReadSWAction(char const * section, char const * key, int default
 	}
 	return 0;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for CCINIClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x538A90 VectorClass<CCINIClass *>::~VectorClass() (deleting)
+// gamemd 0x538AE0 DynamicVectorClass<CCINIClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<CCINIClass *>::~VectorClass();
+// gamemd 0x538520 VectorClass<CCINIClass *>::operator==(VectorClass<CCINIClass *> const &) const
+template bool VectorClass<CCINIClass *>::operator==(VectorClass<CCINIClass *> const &) const;
+// gamemd 0x538560 VectorClass<CCINIClass *>::SetCapacity(int, CCINIClass * *)
+template bool VectorClass<CCINIClass *>::SetCapacity(int, CCINIClass * *);
+// gamemd 0x5386A0 DynamicVectorClass<CCINIClass *>::SetCapacity(int, CCINIClass * *)
+template bool DynamicVectorClass<CCINIClass *>::SetCapacity(int, CCINIClass * *);
+// gamemd 0x538610 VectorClass<CCINIClass *>::Clear()
+template void VectorClass<CCINIClass *>::Clear();
+// gamemd 0x5384C0 DynamicVectorClass<CCINIClass *>::Clear()
+template void DynamicVectorClass<CCINIClass *>::Clear();
+// gamemd 0x538640 VectorClass<CCINIClass *>::FindItemIndex(CCINIClass * const &) const
+template int VectorClass<CCINIClass *>::FindItemIndex(CCINIClass * const &) const;
+// gamemd 0x538750 DynamicVectorClass<CCINIClass *>::FindItemIndex(CCINIClass * const &) const
+template int DynamicVectorClass<CCINIClass *>::FindItemIndex(CCINIClass * const &) const;
+// gamemd 0x538680 VectorClass<CCINIClass *>::GetItemIndex(CCINIClass * const *) const
+// gamemd 0x5384F0 VectorClass<CCINIClass *>::GetItemIndex(CCINIClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<CCINIClass *>::GetItemIndex(CCINIClass * const *) const;
+// gamemd 0x538510 VectorClass<CCINIClass *>::GetItem(int) const
+template CCINIClass * VectorClass<CCINIClass *>::GetItem(int) const;

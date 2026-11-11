@@ -173,14 +173,14 @@ void TestWakeupAttachedObjects()
 {
 	World & w = TheWorld();
 	static TActionClass action;
-	static FakeTechno sleeper;
-	static FakeTechno harmless;
-	static FakeTechno mover;
-	static FakeTechno building(AbstractType::Building);
-	static FakeTechno untagged;
-	static FakeTechno otherTag;
-	static FakeTechno dead;
-	static FakeTechno offMap;
+	static FakeFoot sleeper;
+	static FakeFoot harmless;
+	static FakeFoot mover;
+	static FakeFoot building(AbstractType::Building);
+	static FakeFoot untagged;
+	static FakeFoot otherTag;
+	static FakeFoot dead;
+	static FakeFoot offMap;
 	// The handler does not ask about limbo: the sleeper stays there.
 	Placed(sleeper, Mission::Sleep).AttachedTag = &w.Tag;
 	sleeper.InLimbo = true;
@@ -193,10 +193,12 @@ void TestWakeupAttachedObjects()
 	dead.IsAlive = false;
 	Placed(offMap, Mission::Sleep).AttachedTag = &w.Tag;
 	offMap.IsOnMap = false;
-	TechnoClass * technos[8] = {&sleeper, &harmless, &mover, &building, &untagged, &otherTag, &dead, &offMap};
-	TechnoClass::ArrayItems = technos;
-	TechnoClass::ArrayCount = 8;
-	Check("WakeupAttachedObjects answers true", action.WakeupAttachedObjects(nullptr, nullptr, &w.Trigger, NoCell));
+	// The list is FootClass::Array (0x8B3DC0).
+	FootClass * feet[8] = {&sleeper, &harmless, &mover, &building, &untagged, &otherTag, &dead, &offMap};
+	{
+		Borrowed<FootClass *> list(FootClass::Array, feet, 8);
+		Check("WakeupAttachedObjects answers true", action.WakeupAttachedObjects(nullptr, nullptr, &w.Trigger, NoCell));
+	}
 	Check("the tagged sleeper and the tagged harmless one go to guard",
 		sleeper.QueuedMission == Mission::Guard && harmless.QueuedMission == Mission::Guard);
 	Check("a moving one, a building, an untagged one, another tag's: left alone",
@@ -204,8 +206,6 @@ void TestWakeupAttachedObjects()
 		&& untagged.QueuedMission == Mission::None && otherTag.QueuedMission == Mission::None);
 	Check("the dead and the one off the map: left alone",
 		dead.QueuedMission == Mission::None && offMap.QueuedMission == Mission::None);
-	TechnoClass::ArrayItems = nullptr;
-	TechnoClass::ArrayCount = 0;
 }
 
 void TestWakeupAllHarmless()
@@ -245,14 +245,14 @@ void TestWakeupAllHarmless()
 void TestWakeupGroup()
 {
 	static TActionClass action;
-	static FakeTechno sleeper;
-	static FakeTechno harmless;
-	static FakeTechno otherGroup;
-	static FakeTechno mover;
-	static FakeTechno limbo;
-	static FakeTechno hurt;
-	FakeTechno * all[6] = {&sleeper, &harmless, &otherGroup, &mover, &limbo, &hurt};
-	for (FakeTechno * techno : all) {
+	static FakeFoot sleeper;
+	static FakeFoot harmless;
+	static FakeFoot otherGroup;
+	static FakeFoot mover;
+	static FakeFoot limbo;
+	static FakeFoot hurt;
+	FakeFoot * all[6] = {&sleeper, &harmless, &otherGroup, &mover, &limbo, &hurt};
+	for (FakeFoot * techno : all) {
 		Placed(*techno, Mission::Sleep).Group = 3;
 	}
 	harmless.CurrentMission = Mission::Harmless;
@@ -260,18 +260,17 @@ void TestWakeupGroup()
 	mover.CurrentMission = Mission::Move;
 	limbo.InLimbo = true;
 	hurt.Health = 0;
-	TechnoClass * technos[6] = {&sleeper, &harmless, &otherGroup, &mover, &limbo, &hurt};
-	TechnoClass::ArrayItems = technos;
-	TechnoClass::ArrayCount = 6;
+	FootClass * feet[6] = {&sleeper, &harmless, &otherGroup, &mover, &limbo, &hurt};
 	action.Value = 3;
-	Check("WakeupGroup answers true", action.WakeupGroup(nullptr, nullptr, nullptr, NoCell));
+	{
+		Borrowed<FootClass *> list(FootClass::Array, feet, 6);
+		Check("WakeupGroup answers true", action.WakeupGroup(nullptr, nullptr, nullptr, NoCell));
+	}
 	Check("the group's sleeper and harmless one go to guard",
 		sleeper.QueuedMission == Mission::Guard && harmless.QueuedMission == Mission::Guard);
 	Check("another group, a mover, one in limbo, one without health: left alone",
 		otherGroup.QueuedMission == Mission::None && mover.QueuedMission == Mission::None
 		&& limbo.QueuedMission == Mission::None && hurt.QueuedMission == Mission::None);
-	TechnoClass::ArrayItems = nullptr;
-	TechnoClass::ArrayCount = 0;
 }
 
 void TestSellAndBerserk()

@@ -79,7 +79,7 @@ template int VectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &
 // gamemd 0x7239C0 DynamicVectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &) const
 template int DynamicVectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &) const;
 // gamemd 0x7238F0 VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const
-// gamemd 0x723760 VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const (the DynamicVectorClass vtable's copy)
+// gamemd 0x723760 VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const;
 // gamemd 0x723780 VectorClass<TiberiumClass *>::GetItem(int) const
 template TiberiumClass * VectorClass<TiberiumClass *>::GetItem(int) const;

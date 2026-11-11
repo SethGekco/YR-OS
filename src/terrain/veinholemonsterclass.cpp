@@ -192,3 +192,32 @@ void VeinholeMonsterClass::UpdateAllVeinholes()
 		}
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for VeinholeMonsterClass *: each
+// is a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x74F650 VectorClass<VeinholeMonsterClass *>::~VectorClass() (deleting)
+// gamemd 0x74F6A0 DynamicVectorClass<VeinholeMonsterClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<VeinholeMonsterClass *>::~VectorClass();
+// gamemd 0x74F3C0 VectorClass<VeinholeMonsterClass *>::operator==(VectorClass<VeinholeMonsterClass *> const &) const
+template bool VectorClass<VeinholeMonsterClass *>::operator==(VectorClass<VeinholeMonsterClass *> const &) const;
+// gamemd 0x74F400 VectorClass<VeinholeMonsterClass *>::SetCapacity(int, VeinholeMonsterClass * *)
+template bool VectorClass<VeinholeMonsterClass *>::SetCapacity(int, VeinholeMonsterClass * *);
+// gamemd 0x74F540 DynamicVectorClass<VeinholeMonsterClass *>::SetCapacity(int, VeinholeMonsterClass * *)
+template bool DynamicVectorClass<VeinholeMonsterClass *>::SetCapacity(int, VeinholeMonsterClass * *);
+// gamemd 0x74F4B0 VectorClass<VeinholeMonsterClass *>::Clear()
+template void VectorClass<VeinholeMonsterClass *>::Clear();
+// gamemd 0x74F360 DynamicVectorClass<VeinholeMonsterClass *>::Clear()
+template void DynamicVectorClass<VeinholeMonsterClass *>::Clear();
+// gamemd 0x74F4E0 VectorClass<VeinholeMonsterClass *>::FindItemIndex(VeinholeMonsterClass * const &) const
+template int VectorClass<VeinholeMonsterClass *>::FindItemIndex(VeinholeMonsterClass * const &) const;
+// gamemd 0x74F5F0 DynamicVectorClass<VeinholeMonsterClass *>::FindItemIndex(VeinholeMonsterClass * const &) const
+template int DynamicVectorClass<VeinholeMonsterClass *>::FindItemIndex(VeinholeMonsterClass * const &) const;
+// gamemd 0x74F520 VectorClass<VeinholeMonsterClass *>::GetItemIndex(VeinholeMonsterClass * const *) const
+// gamemd 0x74F390 VectorClass<VeinholeMonsterClass *>::GetItemIndex(VeinholeMonsterClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<VeinholeMonsterClass *>::GetItemIndex(VeinholeMonsterClass * const *) const;
+// gamemd 0x74F3B0 VectorClass<VeinholeMonsterClass *>::GetItem(int) const
+template VeinholeMonsterClass * VectorClass<VeinholeMonsterClass *>::GetItem(int) const;

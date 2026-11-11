@@ -120,3 +120,157 @@ Layer AircraftClass::InWhichLayer() const
 	}
 	return Locomotor->In_Which_Layer(); // ILocomotion slot 29
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AircraftClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFE90 VectorClass<AircraftClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFEE0 DynamicVectorClass<AircraftClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AircraftClass *>::~VectorClass();
+// gamemd 0x4EB720 VectorClass<AircraftClass *>::operator==(VectorClass<AircraftClass *> const &) const
+template bool VectorClass<AircraftClass *>::operator==(VectorClass<AircraftClass *> const &) const;
+// gamemd 0x4EB760 VectorClass<AircraftClass *>::SetCapacity(int, AircraftClass * *)
+template bool VectorClass<AircraftClass *>::SetCapacity(int, AircraftClass * *);
+// gamemd 0x4EB8A0 DynamicVectorClass<AircraftClass *>::SetCapacity(int, AircraftClass * *)
+template bool DynamicVectorClass<AircraftClass *>::SetCapacity(int, AircraftClass * *);
+// gamemd 0x4EB810 VectorClass<AircraftClass *>::Clear()
+template void VectorClass<AircraftClass *>::Clear();
+// gamemd 0x4E8840 DynamicVectorClass<AircraftClass *>::Clear()
+template void DynamicVectorClass<AircraftClass *>::Clear();
+// gamemd 0x4EB840 VectorClass<AircraftClass *>::FindItemIndex(AircraftClass * const &) const
+template int VectorClass<AircraftClass *>::FindItemIndex(AircraftClass * const &) const;
+// gamemd 0x4EB950 DynamicVectorClass<AircraftClass *>::FindItemIndex(AircraftClass * const &) const
+template int DynamicVectorClass<AircraftClass *>::FindItemIndex(AircraftClass * const &) const;
+// gamemd 0x4EB880 VectorClass<AircraftClass *>::GetItemIndex(AircraftClass * const *) const
+// gamemd 0x4E8870 VectorClass<AircraftClass *>::GetItemIndex(AircraftClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AircraftClass *>::GetItemIndex(AircraftClass * const *) const;
+// gamemd 0x4E8890 VectorClass<AircraftClass *>::GetItem(int) const
+template AircraftClass * VectorClass<AircraftClass *>::GetItem(int) const;
+
+#include "game/globals.h"
+#include "map/mapclass.h"
+#include "types/weapontypeclass.h"
+
+// gamemd 0x414310 AircraftClass::Unlimbo(CoordStruct const &, DirType)
+bool AircraftClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	CoordStruct where = coords;
+	if (!Type->MissileSpawn) { // +0x6C4; type +0xD68
+		if (!Spawned && MapClass::Instance.IsWithinUsableArea(coords)) { // +0x3D4; 0x5785F0
+			where.Z = MapClass::Instance.GetZPos(coords); // 0x578080
+		} else {
+			int const ground = MapClass::Instance.GetZPos(coords);
+			where.Z = ground + Type->GetFlightLevel(); // type slot 47
+		}
+	}
+	if (!FootClass::Unlimbo(where, facing)) { // 0x4D7170
+		return false;
+	}
+	if (Type->Selectable && Type->Landable) { // type +0x230, +0xE0A
+		// Weapon 0 is asked for twice; the slot is not checked for null.
+		if (GetWeapon(0)->WeaponType != nullptr && GetWeapon(0)->WeaponType->Camera) { // slot 254; weapon +0x147
+			Spawned = true;
+		}
+	} else {
+		Spawned = true; // +0x3D4
+	}
+	if (Passengers.FirstPassenger != nullptr) { // +0x118
+		HasPassengers = true; // +0x6C9
+	}
+	DirStruct dir;
+	dir.Raw = static_cast<unsigned short>(static_cast<unsigned>(facing) << 8);
+	SecondaryFacing.SetCurrent(dir); // +0x3A0
+	Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0x100
+	Animation.Rate = 1;                                 // +0x10C
+	// (The clock word +0x104 takes an uninitialized stack word in the
+	// original; left alone here.)
+	Animation.Timer.TimeLeft = 1;                       // +0x108
+	Animation.Value = 0;                                // +0xF8
+	int const flightLevel = Type->GetFlightLevel(); // type slot 47
+	if (GetHeight() == flightLevel) { // slot 114
+		SetSpeedPercentage(1.0); // slot 337
+	} else {
+		SetSpeedPercentage(0.0);
+	}
+	return true;
+}
+
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "target/targetindex.h"
+
+DynamicVectorClass<AircraftClass *> & AircraftClass::Array = InitialValues::AircraftClass_Array; // 0xA8E390
+
+// gamemd 0x413F80 AircraftClass::Init()
+void AircraftClass::Init()
+{
+	TechnoClass::Init(); // 0x6F3F40
+	if (Type != nullptr) { // +0x6C4
+		if (Owner != nullptr) { // +0x21C
+			// The country (+0x34) is read unchecked.
+			DynamicVectorClass<AircraftTypeClass *> const & veterans = Owner->Type->VeteranAircraft; // +0x184
+			for (int i = 0; i < veterans.Count; ++i) {
+				if (veterans.Items[i] == Type) {
+					Veterancy.SetVeteran(true); // +0x150
+					break;
+				}
+			}
+		}
+		PrimaryFacing.SetROT(Type->ROT);   // +0x388; type +0x71C
+		SecondaryFacing.SetROT(Type->ROT); // +0x3A0
+		SecondaryFacing.SetCurrent(PrimaryFacing.Current()); // 0x4C93D0
+		SetHeight(Type->GetFlightLevel()); // slot 115; type slot 47
+		Ammo = Type->InitialAmmo == -1 ? Type->Ammo : Type->InitialAmmo; // +0x2FC; type +0x680, +0x684
+		Health = Type->Strength;          // +0x6C; type +0xA0
+		EstimatedHealth = Type->Strength; // +0x70
+	}
+	if (Owner != nullptr) {
+		Owner->AddTracking(this); // 0x4FF700
+	}
+}
+
+// gamemd 0x413D20 AircraftClass::AircraftClass(AircraftTypeClass*, HouseClass*)
+AircraftClass::AircraftClass(AircraftTypeClass * type, HouseClass * owner)
+	: FootClass(owner) // 0x4D31E0
+{
+	Type = type;                     // +0x6C4
+	ShouldLoseAmmo = false;          // +0x6C8
+	HasPassengers = false;           // +0x6C9
+	IsKamikaze = false;              // +0x6CA
+	DockNowHeadingTo = nullptr;      // +0x6CC
+	unknown_bool_6D0 = false;        // +0x6D0
+	unknown_bool_6D1 = false;        // +0x6D1
+	IsLocked = false;                // +0x6D2
+	NumParadropsLeft = 5;            // +0x6D3
+	IsCarryallNotLanding = true;     // +0x6D4
+	IsReturningFromAttackRun = true; // +0x6D5
+	Create_ID(); // 0x410230
+	if (Type != nullptr) {
+		// LocomotionClass::CreateInstance inlined on the holder (+0x674):
+		// what it held is released, a locomotor of the type's class is
+		// made, run and asked for ILocomotion. An empty holder raises a
+		// COM error (E_POINTER) in the original; here the aircraft is
+		// then left without a locomotor.
+		LocomotionClass::CreateInstance(&Locomotor, &Type->Locomotor, nullptr, 7); // type +0x34C
+		if (Locomotor != nullptr) {
+			Locomotor->Link_To_Object(this); // ILocomotion slot 3
+		}
+	}
+	AircraftClass::Init(); // 0x413F80, called directly
+	Array.AddItem(this); // 0xA8E390, inlined
+	// IndexClass::Add_Index inlined on the table at 0xB0E840; a table that
+	// cannot grow leaves the aircraft out.
+	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
+}
+
+#include "rules/rulesclass.h"
+
+// gamemd 0x417FD0 AircraftClass::GetPoseDir() (?)
+int AircraftClass::GetPoseDir()
+{
+	return RulesClass::Instance->PoseDir; // 0x8871E0; +0x44
+}

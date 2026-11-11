@@ -338,7 +338,7 @@ int main()
 		manager.SpawnTimer.TimeLeft = 100;
 		manager.UpdateTimer.StartTime = -1;  // stopped: the stored 7
 		manager.UpdateTimer.TimeLeft = 7;
-		manager.SpawnedNodes_Count = 4;      // the nodes themselves are not read
+		manager.SpawnedNodes.Count = 4;      // the nodes themselves are not read
 		manager.SpawnCount = 5;
 		manager.SpawnType = &spawnType;
 		manager.Owner = &carrier;
@@ -370,7 +370,7 @@ int main()
 		bare(4);
 		bare(5);
 		Check("SpawnManagerClass checksum without the optional ids", Sum(manager) == bare());
-		manager.SpawnedNodes_Count = 0;
+		manager.SpawnedNodes.Count = 0;
 	}
 
 	// 0x71CF50.

@@ -210,3 +210,32 @@ AudioEventTag * VocClass::PlayGlobal(int index, int panning, float volume, Audio
 	}
 	return event;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for VocClass *: each is a template
+// body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x751B90 VectorClass<VocClass *>::~VectorClass() (deleting)
+// gamemd 0x751BE0 DynamicVectorClass<VocClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<VocClass *>::~VectorClass();
+// gamemd 0x751930 VectorClass<VocClass *>::operator==(VectorClass<VocClass *> const &) const
+template bool VectorClass<VocClass *>::operator==(VectorClass<VocClass *> const &) const;
+// gamemd 0x751970 VectorClass<VocClass *>::SetCapacity(int, VocClass * *)
+template bool VectorClass<VocClass *>::SetCapacity(int, VocClass * *);
+// gamemd 0x751AB0 DynamicVectorClass<VocClass *>::SetCapacity(int, VocClass * *)
+template bool DynamicVectorClass<VocClass *>::SetCapacity(int, VocClass * *);
+// gamemd 0x751A20 VectorClass<VocClass *>::Clear()
+template void VectorClass<VocClass *>::Clear();
+// gamemd 0x7518D0 DynamicVectorClass<VocClass *>::Clear()
+template void DynamicVectorClass<VocClass *>::Clear();
+// gamemd 0x751A50 VectorClass<VocClass *>::FindItemIndex(VocClass * const &) const
+template int VectorClass<VocClass *>::FindItemIndex(VocClass * const &) const;
+// gamemd 0x751B60 DynamicVectorClass<VocClass *>::FindItemIndex(VocClass * const &) const
+template int DynamicVectorClass<VocClass *>::FindItemIndex(VocClass * const &) const;
+// gamemd 0x751A90 VectorClass<VocClass *>::GetItemIndex(VocClass * const *) const
+// gamemd 0x751900 VectorClass<VocClass *>::GetItemIndex(VocClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<VocClass *>::GetItemIndex(VocClass * const *) const;
+// gamemd 0x751920 VectorClass<VocClass *>::GetItem(int) const
+template VocClass * VectorClass<VocClass *>::GetItem(int) const;

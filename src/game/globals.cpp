@@ -20,5 +20,6 @@ bool ScenarioStarted = false;
 AbstractClass * ScenarioParticleSystem = nullptr;
 unsigned long long (*AudioGetTimeCallback)() = nullptr;
 int RequiredCD = -1;
+void * hWnd = nullptr;
 
 } // namespace Game

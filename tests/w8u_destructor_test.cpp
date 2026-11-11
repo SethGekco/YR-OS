@@ -188,8 +188,9 @@ void TestKilled()
 	nodes[3].Slave = &last;
 	SlaveControl * list[4] = {&nodes[0], &nodes[1], &nodes[2], &nodes[3]};
 	SlaveManagerClass manager{};
-	manager.SlaveNodes_Items = list;
-	manager.SlaveNodes_Count = 4;
+	LentNodes lentManager(manager.SlaveNodes);
+	manager.SlaveNodes.Items = list;
+	manager.SlaveNodes.Count = 4;
 	auto const arm = [&]() {
 		for (FakeInfantry * slave : {&placed, &inLimbo, &last}) {
 			slave->SlaveOwner = &owner;
@@ -269,8 +270,8 @@ void TestKilled()
 	for (FakeInfantry * slave : {&placed, &inLimbo, &last}) {
 		slave->SlaveOwner = nullptr;
 	}
-	manager.SlaveNodes_Items = nullptr;
-	manager.SlaveNodes_Count = 0;
+	manager.SlaveNodes.Items = nullptr;
+	manager.SlaveNodes.Count = 0;
 	HouseClass::ArrayItems = savedHouses;
 	HouseClass::ArrayCount = savedHouseCount;
 	RulesClass::Instance = savedRules;

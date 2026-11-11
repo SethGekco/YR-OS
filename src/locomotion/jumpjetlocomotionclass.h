@@ -11,8 +11,7 @@
 // of the object.
 //
 // Not yet converted, and pure here: Process (16, 0x54AEC0), Move_To (17,
-// 0x54B1C0), Stop_Moving (18, 0x54B4D0), the stream's Save (0x54B7E0) and
-// Piggyback_CLSID (0x54DB50).
+// 0x54B1C0) and Stop_Moving (18, 0x54B4D0).
 class JumpjetLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -56,9 +55,12 @@ public:
 	// whose HRESULT is the answer then.
 	long Load(IStream * stream) override;
 
-	// IPersistStream slot 6 (0x54B7E0, not converted: the base's Save, a
-	// byte saying whether a locomotor is underneath, and that locomotor).
-	long Save(IStream * stream, int clearDirty) override = 0;
+	// IPersistStream slot 6: the base's Save, whose failure is the answer;
+	// then one byte saying whether a locomotor is underneath, and that
+	// locomotor through Platform_OleSaveToStream (its class id, then its
+	// own Save), whose HRESULT is the answer then. Without one the answer
+	// is the base's.
+	long Save(IStream * stream, int clearDirty) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x54DF90 JumpjetLocomotionClass::Size()
@@ -130,8 +132,11 @@ public:
 	// byte at +0x91 clear, and the linked object not held or already
 	// dropped (IsAttackedByLocomotor clear or IsLetGoByLocomotor set).
 	bool Is_Ok_To_End() override;
-	// IPiggyback slot 6 (0x54DB50, not converted).
-	long Piggyback_CLSID(ClassID * classId) override = 0;
+	// IPiggyback slot 6: the class id of the locomotor underneath, or this
+	// one's own without one, asked through IPersist; 0x80004003
+	// (E_POINTER) without `classId`, 0x80004005 (E_FAIL) when the object
+	// asked does not answer for IPersist.
+	long Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
 	bool Is_Piggybacking() override;
 

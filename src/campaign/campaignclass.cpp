@@ -77,3 +77,32 @@ long CampaignClass::GetClassID(ClassID * id) const
 	*id = ClassID{0xFFDAC848, 0x1517, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for CampaignClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F01B0 VectorClass<CampaignClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0200 DynamicVectorClass<CampaignClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<CampaignClass *>::~VectorClass();
+// gamemd 0x4EC300 VectorClass<CampaignClass *>::operator==(VectorClass<CampaignClass *> const &) const
+template bool VectorClass<CampaignClass *>::operator==(VectorClass<CampaignClass *> const &) const;
+// gamemd 0x4EC340 VectorClass<CampaignClass *>::SetCapacity(int, CampaignClass * *)
+template bool VectorClass<CampaignClass *>::SetCapacity(int, CampaignClass * *);
+// gamemd 0x4EC480 DynamicVectorClass<CampaignClass *>::SetCapacity(int, CampaignClass * *)
+template bool DynamicVectorClass<CampaignClass *>::SetCapacity(int, CampaignClass * *);
+// gamemd 0x4EC3F0 VectorClass<CampaignClass *>::Clear()
+template void VectorClass<CampaignClass *>::Clear();
+// gamemd 0x4E8A20 DynamicVectorClass<CampaignClass *>::Clear()
+template void DynamicVectorClass<CampaignClass *>::Clear();
+// gamemd 0x4EC420 VectorClass<CampaignClass *>::FindItemIndex(CampaignClass * const &) const
+template int VectorClass<CampaignClass *>::FindItemIndex(CampaignClass * const &) const;
+// gamemd 0x4EC530 DynamicVectorClass<CampaignClass *>::FindItemIndex(CampaignClass * const &) const
+template int DynamicVectorClass<CampaignClass *>::FindItemIndex(CampaignClass * const &) const;
+// gamemd 0x4EC460 VectorClass<CampaignClass *>::GetItemIndex(CampaignClass * const *) const
+// gamemd 0x4E8A50 VectorClass<CampaignClass *>::GetItemIndex(CampaignClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<CampaignClass *>::GetItemIndex(CampaignClass * const *) const;
+// gamemd 0x4E8A70 VectorClass<CampaignClass *>::GetItem(int) const
+template CampaignClass * VectorClass<CampaignClass *>::GetItem(int) const;

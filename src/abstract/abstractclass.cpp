@@ -101,6 +101,10 @@ void AbstractClass::Create_ID()
 	UniqueID = ScenarioClass::Instance != nullptr ? ScenarioClass::Instance->NextUniqueID() : 0;
 }
 
+// The executable has this body twice (0x40DD20 and 0x40DD70: the same
+// instructions, each with its own copy of the fifteen-entry kind table and
+// the two-entry jump table); one definition stands for both.
+// gamemd 0x40DD20 AbstractClass::AsTechno(AbstractClass *) (?)
 // gamemd 0x40DD70 AbstractClass::AsTechno(AbstractClass *) (?)
 TechnoClass * AbstractClass::AsTechno(AbstractClass * object)
 {
@@ -497,3 +501,30 @@ long AbstractClass::Internal_Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AbstractClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4E02D0 VectorClass<AbstractClass *>::~VectorClass() (deleting)
+// gamemd 0x4E0270 DynamicVectorClass<AbstractClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AbstractClass *>::~VectorClass();
+// gamemd 0x4E0320 VectorClass<AbstractClass *>::operator==(VectorClass<AbstractClass *> const &) const
+template bool VectorClass<AbstractClass *>::operator==(VectorClass<AbstractClass *> const &) const;
+// gamemd 0x4E0360 VectorClass<AbstractClass *>::SetCapacity(int, AbstractClass * *)
+template bool VectorClass<AbstractClass *>::SetCapacity(int, AbstractClass * *);
+// gamemd 0x4E04A0 DynamicVectorClass<AbstractClass *>::SetCapacity(int, AbstractClass * *)
+template bool DynamicVectorClass<AbstractClass *>::SetCapacity(int, AbstractClass * *);
+// gamemd 0x4E0190 DynamicVectorClass<AbstractClass *>::Clear()
+template void DynamicVectorClass<AbstractClass *>::Clear();
+// gamemd 0x4E0440 VectorClass<AbstractClass *>::FindItemIndex(AbstractClass * const &) const
+template int VectorClass<AbstractClass *>::FindItemIndex(AbstractClass * const &) const;
+// gamemd 0x4E0550 DynamicVectorClass<AbstractClass *>::FindItemIndex(AbstractClass * const &) const
+template int DynamicVectorClass<AbstractClass *>::FindItemIndex(AbstractClass * const &) const;
+// gamemd 0x4E0480 VectorClass<AbstractClass *>::GetItemIndex(AbstractClass * const *) const
+// gamemd 0x4E01C0 VectorClass<AbstractClass *>::GetItemIndex(AbstractClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AbstractClass *>::GetItemIndex(AbstractClass * const *) const;
+// gamemd 0x4E01E0 VectorClass<AbstractClass *>::GetItem(int) const
+template AbstractClass * VectorClass<AbstractClass *>::GetItem(int) const;

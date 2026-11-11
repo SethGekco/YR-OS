@@ -124,3 +124,32 @@ template bool DynamicVectorClass<UnitTypeClass const *>::SetCapacity(int, UnitTy
 template void DynamicVectorClass<UnitTypeClass const *>::Clear();
 // gamemd 0x513340 DynamicVectorClass<UnitTypeClass const *>::FindItemIndex(UnitTypeClass const * const &) const
 template int DynamicVectorClass<UnitTypeClass const *>::FindItemIndex(UnitTypeClass const * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for HouseTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F02F0 VectorClass<HouseTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0340 DynamicVectorClass<HouseTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<HouseTypeClass *>::~VectorClass();
+// gamemd 0x4EC7C0 VectorClass<HouseTypeClass *>::operator==(VectorClass<HouseTypeClass *> const &) const
+template bool VectorClass<HouseTypeClass *>::operator==(VectorClass<HouseTypeClass *> const &) const;
+// gamemd 0x4EC800 VectorClass<HouseTypeClass *>::SetCapacity(int, HouseTypeClass * *)
+template bool VectorClass<HouseTypeClass *>::SetCapacity(int, HouseTypeClass * *);
+// gamemd 0x4EC940 DynamicVectorClass<HouseTypeClass *>::SetCapacity(int, HouseTypeClass * *)
+template bool DynamicVectorClass<HouseTypeClass *>::SetCapacity(int, HouseTypeClass * *);
+// gamemd 0x4EC8B0 VectorClass<HouseTypeClass *>::Clear()
+template void VectorClass<HouseTypeClass *>::Clear();
+// gamemd 0x4E8AE0 DynamicVectorClass<HouseTypeClass *>::Clear()
+template void DynamicVectorClass<HouseTypeClass *>::Clear();
+// gamemd 0x4EC8E0 VectorClass<HouseTypeClass *>::FindItemIndex(HouseTypeClass * const &) const
+template int VectorClass<HouseTypeClass *>::FindItemIndex(HouseTypeClass * const &) const;
+// gamemd 0x4EC9F0 DynamicVectorClass<HouseTypeClass *>::FindItemIndex(HouseTypeClass * const &) const
+template int DynamicVectorClass<HouseTypeClass *>::FindItemIndex(HouseTypeClass * const &) const;
+// gamemd 0x4EC920 VectorClass<HouseTypeClass *>::GetItemIndex(HouseTypeClass * const *) const
+// gamemd 0x4E8B10 VectorClass<HouseTypeClass *>::GetItemIndex(HouseTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<HouseTypeClass *>::GetItemIndex(HouseTypeClass * const *) const;
+// gamemd 0x4E8B30 VectorClass<HouseTypeClass *>::GetItem(int) const
+template HouseTypeClass * VectorClass<HouseTypeClass *>::GetItem(int) const;

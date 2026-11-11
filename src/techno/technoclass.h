@@ -375,9 +375,87 @@ public:
 	// overrides it.
 	virtual bool IsNotWarpingIn() const;
 
-	// Slot 279 (+0x45C). Pure: the body (0x7036C0) has no pseudocode and is
-	// not written.
-	virtual void Uncloak(bool playSound) = 0;
+	// Slot 9 (+0x24): what an object gets once its type and owner are
+	// known. IsOwnedByCurrentPlayer is set from the owner (left alone
+	// without one). Nothing more without a type (slot 33). Otherwise: a
+	// planning token unless it has one (CreatePlanningToken); a
+	// SpawnManager for a type with Spawns and a SlaveManager for one with
+	// Enslaves; from weapon 0's warhead a CaptureManager (MindControl; the
+	// weapon's Damage is the number of victims, InfiniteMindControl is
+	// handed on), for anything but a building a ParasiteClass (Parasite)
+	// and a TemporalClass (Temporal; its WarpPerStep is the weapon's
+	// Damage); an AirstrikeClass for a type with an AirstrikeTeam above
+	// 0; a CanDisguise + PermaDisguise type is disguised as its owner's
+	// side's disguise infantry of the rules (side 0 Allied, 1 Soviet,
+	// else Third); the turret and barrel recoil settings are the type's;
+	// IsTurretRotateSoundPlaying becomes 1 and TurretIsRotating 0.
+	// AircraftClass (0x413F80), BuildingClass (0x442C40), InfantryClass
+	// (0x517CC0) and UnitClass (0x746810) override it; the constructors
+	// call this body directly.
+	void Init() override;
+
+	// (?) Picks weapon `index` of a multi-weapon type as the current one:
+	// CurrentWeaponNumber and the type's TurretWeapon for it as
+	// CurrentTurretNumber; an index outside 0 .. 17 picks weapon 0.
+	// Nothing for an IsChargeTurret type. Named by behavior.
+	void SetCurrentWeaponNumber(int index);
+
+	// (?) Makes the object's planning token: a new PlanningTokenClass for
+	// it, listed in PlanningTokenClass::Array (when the vector takes it)
+	// and stored through SetPlanningToken. Named by behavior.
+	void CreatePlanningToken();
+
+	// Slot 91 (+0x16C). Pure: TechnoClass's body (0x701900, 5,154 bytes)
+	// is not converted.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
+	// Slot 168 (+0x2A0): whether the object may start to cloak now. It
+	// must be able to cloak at all: IsCloakable (slot 162), or a veteran
+	// of a type with the veteran CLOAK ability, or an elite of a type
+	// with the veteran or the elite one, or stand on a cell under its
+	// owner's cloak generator (CellClass::CloakGen_InclHouse; the
+	// Cloakable flag is asked once more there). Then: not cloaked
+	// already; RearmTimer run out; no target in reach (slot 235); for
+	// anything but a building CloakProgress at stage 0; CloakDelayTimer
+	// run out; not a foot held by a locomotor warhead (LocomotorSource
+	// with IsAttackedByLocomotor); and not above the ground (slot 114).
+	// BuildingClass overrides it (0x457770).
+	virtual bool IsReadyToCloak() const;
+
+	// Slot 245 (+0x3D4): the object changes hands to `house`; whether it
+	// did. Pure: TechnoClass's body (0x7014A0) waits for
+	// HouseClass::RemoveTracking 0x4FF550, RegisterLoss 0x5025F0, 0x638840
+	// and 0x746DB0; FootClass (0x4DBED0), BuildingClass (0x448260) and
+	// UnitClass (0x7463A0) override it. tests/fakes.h records the call.
+	virtual bool SetOwningHouse(HouseClass * house, bool announce) = 0;
+
+	// Slot 264 (+0x420): something that senses came or went on the
+	// object's cell. A cloaked object of another house than the player's
+	// whose cell the player does not sense is deselected (slot 84). An
+	// object under its owner's cloak generator that is ready to cloak
+	// (slot 168) cloaks at once (slot 280, with the sound): the technos
+	// aiming at it whose house senses its cell, or that belong to its own
+	// house, are collected from TechnoClass::Array (walked from the end)
+	// before and are given it as target again (slot 242) afterwards, last
+	// collected first. No class overrides it.
+	virtual void Sensed();
+
+	// Slot 279 (+0x45C): a cloaked or cloaking object starts to uncloak:
+	// CloakState 3, CloakProgress at stage [General] CloakingStages - 1
+	// stepping down by one every CloakingSpeed frames of its type. The
+	// cloak sound plays at its position unless `silent` (YRpp calls the
+	// argument bPlaySound; the sound plays when it is false). No class
+	// overrides it.
+	virtual void Uncloak(bool silent);
+
+	// Slot 280 (+0x460): an uncloaked or uncloaking object starts to
+	// cloak: it disappears for the moment (slot 55, not for good),
+	// CloakState 1, CloakProgress at stage 0 stepping up by one every
+	// CloakingSpeed frames; the sound as in Uncloak; an object that is
+	// selected and not the player's is deselected (slot 84). No class
+	// overrides it.
+	virtual void Cloak(bool silent);
 
 	// Slot 288 (+0x480). TechnoClass's own body (0x709A30) does nothing;
 	// FootClass and BuildingClass override it.
@@ -924,13 +1002,6 @@ public:
 	// object/pointerexpirednotification.h, which
 	// AbstractClass::AnnounceExpiredPointer 0x7258D0 walks for a house.
 	static DynamicVectorClass<AbstractClass *> & NotifyInvalidHouse;
-
-	// Items and Count of the vector at 0x8B3DC0. That vector is YRpp's
-	// FootClass::Array (every unit, infantry and aircraft), not
-	// TechnoClass::Array (0xA8EC78, above); the names here are from an
-	// earlier wave (MERGE into FootClass when the vector exists there).
-	static TechnoClass ** ArrayItems;  // 0x8B3DC4
-	static int ArrayCount;             // 0x8B3DD0
 
 	FlashData Flashing;                                    // +0xF0
 	StageClass Animation;                                  // +0xF8

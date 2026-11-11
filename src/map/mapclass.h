@@ -77,6 +77,11 @@ public:
 	DynamicVectorClass<ZoneConnectionClass> ZoneConnections;  // +0x50
 	CellLevelPassabilityStruct * LevelAndPassability = nullptr;  // +0x68  one entry per cell, see GetLevelAndPassabilityIndex
 	int ValidMapCellCount = 0;                   // +0x6C  entries of the per-cell level/passability array
+	// YRpp's names. The path finder (0x42C1C0) allocates, for each of
+	// three levels, three tables of as many words as the count here.
+	int unknown_74 = 0;                          // +0x74
+	int unknown_78 = 0;                          // +0x78
+	int unknown_7C = 0;                          // +0x7C
 	RectangleStruct MapRect{};                   // +0xEC
 	RectangleStruct VisibleRect{};               // +0xFC
 	int CellIterator_NextX = 0;                  // +0x10C
@@ -92,8 +97,13 @@ public:
 	// YRpp's MaxWidth and MaxHeight are other fields (+0x14C, +0x150, not
 	// declared: nothing converted reads them).
 	LTRBStruct MapCoordBounds{};                 // +0x124
-	CellClass ** CellItems = nullptr;            // +0x13C  Cells.Items (VectorClass<CellClass*> Cells at +0x138)
-	int CellCapacity = 0;                        // +0x140  Cells.Capacity
+	// The map's cells (YRpp: Cells), indexed y * 512 + x. CellItems and
+	// CellCapacity are its Items and Capacity, kept as references for the
+	// code and the tests written before the vector was declared.
+	VectorClass<CellClass *> Cells;              // +0x138
+	CellClass **& CellItems = Cells.Items;       // +0x13C
+	int & CellCapacity = Cells.Capacity;         // +0x140
+	int MaxNumCells = 0;                         // +0x154  how many entries AllocateCells makes
 	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
 	// +0x115C: DynamicVectorClass<CellStruct>, the cells that have a tag
 	// attached. It is declared as the static CellClass::TaggedCells (the
@@ -118,6 +128,12 @@ public:
 	// Returned for positions off the map; its MapCoords are set to the
 	// position asked for.
 	static CellClass InvalidCell; // 0xABDC50
+
+	// Slot 22 of the map object's vtable (0x565AA0; a plain member here):
+	// the Cells vector is made anew in place (what it held is not freed),
+	// given room for MaxNumCells entries (slot 2), and every entry is
+	// cleared.
+	void AllocateCells();
 
 	// The cell at a map position, or InvalidCell.
 	CellClass * GetCellAt(CellStruct const & cell) const;

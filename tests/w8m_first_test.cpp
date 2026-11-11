@@ -471,20 +471,13 @@ void TestSmall()
 	Check("same xy: other Y", !SameXY(CoordStruct{5, -7, 1}, CoordStruct{5, 7, 1}));
 }
 
-// Whether the warhead header has the two fields FlashbangWarheadAt reads.
-template <typename Warhead>
-bool SetLight(Warhead & warhead, bool bright, float size)
+// Sets the two fields FlashbangWarheadAt reads (declared in wave 9a; the
+// answer kept the checks off before that).
+bool SetLight(WarheadTypeClass & warhead, bool bright, float size)
 {
-	if constexpr (requires { warhead.Bright; warhead.CombatLightSize; }) {
-		warhead.Bright = bright;
-		warhead.CombatLightSize = size;
-		return true;
-	} else {
-		(void)warhead;
-		(void)bright;
-		(void)size;
-		return false;
-	}
+	warhead.Bright = bright;
+	warhead.CombatLightSize = size;
+	return true;
 }
 
 void TestFlashbang()
@@ -781,18 +774,13 @@ void TestPower()
 	Unsorted::ScenarioInit = savedInit;
 }
 
-// Whether the infantry header has Technician.
+// Sets Technician (declared in wave 9a; the answer kept the checks off
+// before that).
 template <typename Infantry>
 bool SetTechnician(Infantry & infantry, bool value)
 {
-	if constexpr (requires { infantry.Technician; }) {
-		infantry.Technician = value;
-		return true;
-	} else {
-		(void)infantry;
-		(void)value;
-		return false;
-	}
+	infantry.Technician = value;
+	return true;
 }
 
 void TestRegisterGain()

@@ -1,0 +1,979 @@
+address	size	vtable	slot	instantiation	element	reference	declared	header	member	copy	type	elementsize	owner	also	claimed
+0x40b120	28	0x7e177c	6	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7ed5a0:6	-
+0x40b140	62	0x7e177c	1	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	differs	no	-	VectorClass::operator==	-	-	8	-	0x7ed5a0:1	-
+0x40b180	240	0x7e177c	2	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x40b270	39	0x7e177c	3	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40ba50	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x40b2a0	51	0x7e177c	4	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x40b2e0	27	0x7e177c	5	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x40b300	73	0x7e177c	0	VectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40bc60	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x40be50	42	0x7e182c	3	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x40be80	27	0x7e182c	5	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x40bea0	13	0x7e184c	6	VectorClass<CommandClass const*>	CommandClass const*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e182c:6	-
+0x40beb0	62	0x7e184c	1	VectorClass<CommandClass const*>	CommandClass const*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e182c:1	-
+0x40bef0	174	0x7e184c	2	VectorClass<CommandClass const*>	CommandClass const*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x40bfa0	39	0x7e184c	3	VectorClass<CommandClass const*>	CommandClass const*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x40bfd0	51	0x7e184c	4	VectorClass<CommandClass const*>	CommandClass const*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x40c010	27	0x7e184c	5	VectorClass<CommandClass const*>	CommandClass const*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x40c030	176	0x7e182c	2	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x40c0e0	38	0x7e182c	4	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x40c110	73	0x7e184c	0	VectorClass<CommandClass const*>	CommandClass const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x40c160	73	0x7e182c	0	DynamicVectorClass<CommandClass const*>	CommandClass const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x40c230	42	0x7e186c	3	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x40c260	27	0x7e186c	5	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x40c280	13	0x7e188c	6	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e186c:6	-
+0x40c290	62	0x7e188c	1	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e186c:1	-
+0x40c2d0	174	0x7e188c	2	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x40c380	39	0x7e188c	3	VectorClass<LightConvertClass*>	LightConvertClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x40c3b0	51	0x7e188c	4	VectorClass<LightConvertClass*>	LightConvertClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x40c3f0	27	0x7e188c	5	VectorClass<LightConvertClass*>	LightConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x40c410	176	0x7e186c	2	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x40c4c0	38	0x7e186c	4	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x40c4f0	73	0x7e188c	0	VectorClass<LightConvertClass*>	LightConvertClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x40c540	73	0x7e186c	0	DynamicVectorClass<LightConvertClass*>	LightConvertClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x40c820	42	0x7e18bc	3	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x40c850	27	0x7e18bc	5	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x40c870	13	0x7e18dc	6	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e18bc:6	-
+0x40c880	62	0x7e18dc	1	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e18bc:1	-
+0x40c8c0	174	0x7e18dc	2	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x40c970	39	0x7e18dc	3	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x40c9a0	51	0x7e18dc	4	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x40c9e0	27	0x7e18dc	5	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x40ca00	176	0x7e18bc	2	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x40cab0	38	0x7e18bc	4	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x40cae0	73	0x7e18dc	0	VectorClass<IsometricTileClass*>	IsometricTileClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x40cb30	73	0x7e18bc	0	DynamicVectorClass<IsometricTileClass*>	IsometricTileClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x40eec0	42	0x7e1e2c	3	DynamicVectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x40eef0	27	0x7e1e2c	5	DynamicVectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x40ef10	13	0x7e1e4c	6	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e1e2c:6	-
+0x40ef20	62	0x7e1e4c	1	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e1e2c:1	-
+0x40ef60	174	0x7e1e4c	2	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x40f010	39	0x7e1e4c	3	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x40f040	51	0x7e1e4c	4	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x40f080	27	0x7e1e4c	5	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x40f0a0	176	0x7e1e2c	2	DynamicVectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x40f150	38	0x7e1e2c	4	DynamicVectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x40f180	73	0x7e1e4c	0	VectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x40f1d0	73	0x7e1e2c	0	DynamicVectorClass<VoxelAnimClass*>	VoxelAnimClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x42d5f0	14	0x7e3824	6	VectorClass<unsigned short>	unsigned short	differs	yes	builtin	VectorClass::GetItem	-	unsigned short	2	src/runtime/vectorclass.cpp	0x7e3844:6	-
+0x42d8b0	59	0x7e3824	1	VectorClass<unsigned short>	unsigned short	differs	yes	builtin	VectorClass::operator==	-	unsigned short	2	src/runtime/vectorclass.cpp	0x7e3844:1	-
+0x42d9d0	53	0x7e3824	4	VectorClass<unsigned short>	unsigned short	differs	yes	builtin	VectorClass::FindItemIndex	-	unsigned short	2	src/runtime/vectorclass.cpp	-	-
+0x42dae0	40	0x7e3844	4	DynamicVectorClass<unsigned short>	unsigned short	differs	yes	builtin	DynamicVectorClass::FindItemIndex	-	unsigned short	2	src/runtime/vectorclass.cpp	-	-
+0x42f3f0	41	0x7e38f0	6	VectorClass<BaseNodeClass>	BaseNodeClass	differs	yes	src/base/baseclass.h	VectorClass::GetItem	-	BaseNodeClass	16	src/base/baseclass.cpp	0x7e38b0:6	-
+0x42f420	42	0x7e3890	3	DynamicVectorClass<Cell>	Cell	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x42f450	27	0x7e3890	5	DynamicVectorClass<Cell>	Cell	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x42f470	19	0x7e38d0	6	VectorClass<Cell>	Cell	differs	no	-	VectorClass::GetItem	-	-	4	-	0x7e3890:6	-
+0x42f490	92	0x7e38f0	1	VectorClass<BaseNodeClass>	BaseNodeClass	differs	yes	src/base/baseclass.h	VectorClass::operator==	-	BaseNodeClass	16	src/base/baseclass.cpp	0x7e38b0:1	-
+0x42f4f0	235	0x7e38b0	2	DynamicVectorClass<BaseNodeClass>	BaseNodeClass	differs	yes	src/base/baseclass.h	DynamicVectorClass::SetCapacity	-	BaseNodeClass	16	src/base/baseclass.cpp	-	-
+0x42f5e0	62	0x7e38b0	4	DynamicVectorClass<BaseNodeClass>	BaseNodeClass	differs	yes	src/base/baseclass.h	DynamicVectorClass::FindItemIndex	-	BaseNodeClass	16	src/base/baseclass.cpp	-	-
+0x42f620	79	0x7e38d0	1	VectorClass<Cell>	Cell	differs	no	-	VectorClass::operator==	-	-	4	-	0x7e3890:1	-
+0x42f6f0	196	0x7e38d0	2	VectorClass<Cell>	Cell	differs	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x42f7f0	69	0x7e38d0	4	VectorClass<Cell>	Cell	differs	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x42f840	27	0x7e38d0	5	VectorClass<Cell>	Cell	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x42f860	202	0x7e3890	2	DynamicVectorClass<Cell>	Cell	differs	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x42f930	54	0x7e3890	4	DynamicVectorClass<Cell>	Cell	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x42f9c0	226	0x7e38f0	2	VectorClass<BaseNodeClass>	BaseNodeClass	differs	yes	src/base/baseclass.h	VectorClass::SetCapacity	-	BaseNodeClass	16	src/base/baseclass.cpp	-	-
+0x42fae0	77	0x7e38f0	4	VectorClass<BaseNodeClass>	BaseNodeClass	differs	yes	src/base/baseclass.h	VectorClass::FindItemIndex	-	BaseNodeClass	16	src/base/baseclass.cpp	-	-
+0x42fba0	73	0x7e38d0	0	VectorClass<Cell>	Cell	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x42fbf0	73	0x7e3890	0	DynamicVectorClass<Cell>	Cell	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x43ab20	13	0x7e3e54	6	VectorClass<NeuronClass*>	NeuronClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	-	-
+0x43ab30	62	0x7e3e54	1	VectorClass<NeuronClass*>	NeuronClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	-	-
+0x43ab70	174	0x7e3e54	2	VectorClass<NeuronClass*>	NeuronClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x43ac20	39	0x7e3e54	3	VectorClass<NeuronClass*>	NeuronClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x43ac50	51	0x7e3e54	4	VectorClass<NeuronClass*>	NeuronClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x43ac90	27	0x7e3e54	5	VectorClass<NeuronClass*>	NeuronClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x43acb0	73	0x7e3e54	0	VectorClass<NeuronClass*>	NeuronClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x45a0d0	42	0x7e4488	3	DynamicVectorClass<Reestablish*>	Reestablish*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x45a100	27	0x7e4488	5	DynamicVectorClass<Reestablish*>	Reestablish*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x45a120	13	0x7e4468	6	VectorClass<Reestablish*>	Reestablish*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e4488:6	-
+0x45a760	62	0x7e4468	1	VectorClass<Reestablish*>	Reestablish*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e4488:1	-
+0x45a7a0	174	0x7e4468	2	VectorClass<Reestablish*>	Reestablish*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x45a850	39	0x7e4468	3	VectorClass<Reestablish*>	Reestablish*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x45a880	51	0x7e4468	4	VectorClass<Reestablish*>	Reestablish*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x45a8c0	27	0x7e4468	5	VectorClass<Reestablish*>	Reestablish*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x45a8e0	176	0x7e4488	2	DynamicVectorClass<Reestablish*>	Reestablish*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x45a990	38	0x7e4488	4	DynamicVectorClass<Reestablish*>	Reestablish*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x45ace0	73	0x7e4468	0	VectorClass<Reestablish*>	Reestablish*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x45ad30	73	0x7e4488	0	DynamicVectorClass<Reestablish*>	Reestablish*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x465de0	40	0x7e4638	6	VectorClass<TPoint3D<int>>	TPoint3D<int>	differs	no	-	VectorClass::GetItem	-	-	12	-	-	-
+0x465e10	92	0x7e4638	1	VectorClass<TPoint3D<int>>	TPoint3D<int>	differs	no	-	VectorClass::operator==	-	-	12	-	-	-
+0x465e70	221	0x7e4638	2	VectorClass<TPoint3D<int>>	TPoint3D<int>	differs	no	-	VectorClass::SetCapacity	-	-	12	-	-	-
+0x465f50	39	0x7e4638	3	VectorClass<TPoint3D<int>>	TPoint3D<int>	0x40ba50	no	-	VectorClass::Clear	-	-	12	-	-	-
+0x465f80	80	0x7e4638	4	VectorClass<TPoint3D<int>>	TPoint3D<int>	differs	no	-	VectorClass::FindItemIndex	-	-	12	-	-	-
+0x465fd0	36	0x7e4638	5	VectorClass<TPoint3D<int>>	TPoint3D<int>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	12	-	-	-
+0x466080	73	0x7e4638	0	VectorClass<TPoint3D<int>>	TPoint3D<int>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	12	-	-	-
+0x477900	42	0x7f022c	3	DynamicVectorClass<RGBClass>	RGBClass	0x40b640	no	-	DynamicVectorClass::Clear	-	-	3	-	0x7e4e58:3	-
+0x477930	35	0x7f022c	5	DynamicVectorClass<RGBClass>	RGBClass	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	3	-	0x7e4e58:5	-
+0x477960	37	0x7e4e38	6	VectorClass<RGBClass>	RGBClass	differs	no	-	VectorClass::GetItem	-	-	3	-	0x7f022c:6 0x7e4e58:6	-
+0x477ac0	73	0x7e4e58	0	TypeList<RGBClass>	RGBClass	0x40bc60	no	-	TypeList::~TypeList	-	-	3	-	-	-
+0x4782e0	94	0x7e4e38	1	VectorClass<RGBClass>	RGBClass	differs	no	-	VectorClass::operator==	-	-	3	-	0x7f022c:1 0x7e4e58:1	-
+0x478340	242	0x7e4e38	2	VectorClass<RGBClass>	RGBClass	differs	no	-	VectorClass::SetCapacity	-	-	3	-	-	-
+0x478440	39	0x7e4e38	3	VectorClass<RGBClass>	RGBClass	0x40ba50	no	-	VectorClass::Clear	-	-	3	-	-	-
+0x478470	73	0x7e4e38	4	VectorClass<RGBClass>	RGBClass	differs	no	-	VectorClass::FindItemIndex	-	-	3	-	-	-
+0x4784c0	35	0x7e4e38	5	VectorClass<RGBClass>	RGBClass	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	3	-	-	-
+0x4784f0	248	0x7f022c	2	DynamicVectorClass<RGBClass>	RGBClass	differs	no	-	DynamicVectorClass::SetCapacity	-	-	3	-	0x7e4e58:2	-
+0x4785f0	58	0x7f022c	4	DynamicVectorClass<RGBClass>	RGBClass	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	3	-	0x7e4e58:4	-
+0x4786d0	73	0x7e4e38	0	VectorClass<RGBClass>	RGBClass	0x40bc60	no	-	VectorClass::~VectorClass	-	-	3	-	-	-
+0x48ad10	42	0x7e5170	3	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x48ad40	27	0x7e5170	5	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x48ad60	13	0x7e5144	6	VectorClass<DamageGroup*>	DamageGroup*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e5170:6	-
+0x48ad70	62	0x7e5144	1	VectorClass<DamageGroup*>	DamageGroup*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e5170:1	-
+0x48adb0	174	0x7e5144	2	VectorClass<DamageGroup*>	DamageGroup*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x48ae60	39	0x7e5144	3	VectorClass<DamageGroup*>	DamageGroup*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x48ae90	51	0x7e5144	4	VectorClass<DamageGroup*>	DamageGroup*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x48aed0	27	0x7e5144	5	VectorClass<DamageGroup*>	DamageGroup*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x48aef0	176	0x7e5170	2	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x48afa0	38	0x7e5170	4	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x48afd0	73	0x7e5144	0	VectorClass<DamageGroup*>	DamageGroup*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x48b020	73	0x7e5170	0	DynamicVectorClass<DamageGroup*>	DamageGroup*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x491390	42	0x7e5318	3	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4913c0	27	0x7e5318	5	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4913e0	13	0x7e5338	6	VectorClass<ConvertClass*>	ConvertClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e5318:6	-
+0x49ae80	62	0x7e5338	1	VectorClass<ConvertClass*>	ConvertClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e5318:1	-
+0x49aec0	174	0x7e5338	2	VectorClass<ConvertClass*>	ConvertClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x49af70	39	0x7e5338	3	VectorClass<ConvertClass*>	ConvertClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x49afa0	51	0x7e5338	4	VectorClass<ConvertClass*>	ConvertClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x49afe0	27	0x7e5338	5	VectorClass<ConvertClass*>	ConvertClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x49b000	176	0x7e5318	2	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x49b0b0	38	0x7e5318	4	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x49b0e0	73	0x7e5338	0	VectorClass<ConvertClass*>	ConvertClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x49b130	73	0x7e5318	0	DynamicVectorClass<ConvertClass*>	ConvertClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4a0e10	73	0x7e5cc4	0	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x4a0e60	73	0x7e5d48	0	DynamicVectorClass<IConnectionPoint*>	IConnectionPoint*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4a0eb0	42	0x7e5cc4	3	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40b640	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x4a0ee0	27	0x7e5cc4	5	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x4a0f00	28	0x7e5c84	6	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7e5cc4:6	-
+0x4a0f20	42	0x7e5d48	3	DynamicVectorClass<IConnectionPoint*>	IConnectionPoint*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4a0f50	27	0x7e5d48	5	DynamicVectorClass<IConnectionPoint*>	IConnectionPoint*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4a0f70	13	0x7e5d08	6	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e5d48:6	-
+0x4a0f80	82	0x7e5c84	1	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	differs	no	-	VectorClass::operator==	-	-	8	-	0x7e5cc4:1	-
+0x4a0fe0	186	0x7e5c84	2	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x4a10a0	39	0x7e5c84	3	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40ba50	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x4a10d0	70	0x7e5c84	4	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x4a1120	27	0x7e5c84	5	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x4a1140	192	0x7e5cc4	2	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x4a1200	54	0x7e5cc4	4	DynamicVectorClass<tagCONNECTDATA>	tagCONNECTDATA	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x4a1240	62	0x7e5d08	1	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e5d48:1	-
+0x4a1280	174	0x7e5d08	2	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4a1330	39	0x7e5d08	3	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4a1360	51	0x7e5d08	4	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4a13a0	27	0x7e5d08	5	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4a13c0	176	0x7e5d48	2	DynamicVectorClass<IConnectionPoint*>	IConnectionPoint*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4a1470	38	0x7e5d48	4	DynamicVectorClass<IConnectionPoint*>	IConnectionPoint*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4a14a0	73	0x7e5c84	0	VectorClass<tagCONNECTDATA>	tagCONNECTDATA	0x40bc60	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x4a14f0	73	0x7e5d08	0	VectorClass<IConnectionPoint*>	IConnectionPoint*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4a4ad0	42	0x7e5e0c	3	DynamicVectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4a4b00	27	0x7e5e0c	5	DynamicVectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4a4b20	13	0x7e5dec	6	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e5e0c:6	-
+0x4a4b30	62	0x7e5dec	1	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e5e0c:1	-
+0x4a4b70	174	0x7e5dec	2	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4a4c20	39	0x7e5dec	3	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4a4c50	51	0x7e5dec	4	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4a4c90	27	0x7e5dec	5	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4a4cb0	176	0x7e5e0c	2	DynamicVectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4a4d60	38	0x7e5e0c	4	DynamicVectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4a4d90	73	0x7e5dec	0	VectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4a4de0	73	0x7e5e0c	0	DynamicVectorClass<_DDSURFACEDESC*>	_DDSURFACEDESC*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4b9be0	42	0x7e856c	3	DynamicVectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4b9c10	27	0x7e856c	5	DynamicVectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4b9c30	13	0x7e8500	6	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e856c:6	-
+0x4b9c40	42	0x7e854c	3	DynamicVectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4b9c70	27	0x7e854c	5	DynamicVectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4b9c90	13	0x7e8520	6	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e854c:6	-
+0x4b9ca0	62	0x7e8500	1	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e856c:1	-
+0x4b9ce0	174	0x7e8500	2	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4b9d90	39	0x7e8500	3	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4b9dc0	51	0x7e8500	4	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4b9e00	27	0x7e8500	5	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4b9e20	176	0x7e856c	2	DynamicVectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4b9ed0	38	0x7e856c	4	DynamicVectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4b9f00	62	0x7e8520	1	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e854c:1	-
+0x4b9f40	174	0x7e8520	2	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4b9ff0	39	0x7e8520	3	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4ba020	51	0x7e8520	4	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4ba060	27	0x7e8520	5	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4ba080	176	0x7e854c	2	DynamicVectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4ba130	38	0x7e854c	4	DynamicVectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4ba1b0	73	0x7e8500	0	VectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4ba200	73	0x7e856c	0	DynamicVectorClass<ButtonFadeEffect*>	ButtonFadeEffect*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4ba250	73	0x7e8520	0	VectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4ba2a0	73	0x7e854c	0	DynamicVectorClass<CrossDissolveEffect*>	CrossDissolveEffect*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4c49a0	42	0x7e86dc	3	DynamicVectorClass<EgoClass*>	EgoClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4c49d0	27	0x7e86dc	5	DynamicVectorClass<EgoClass*>	EgoClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4c49f0	13	0x7e86fc	6	VectorClass<EgoClass*>	EgoClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e86dc:6	-
+0x4c4a00	62	0x7e86fc	1	VectorClass<EgoClass*>	EgoClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e86dc:1	-
+0x4c4a40	174	0x7e86fc	2	VectorClass<EgoClass*>	EgoClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4c4af0	39	0x7e86fc	3	VectorClass<EgoClass*>	EgoClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4c4b20	51	0x7e86fc	4	VectorClass<EgoClass*>	EgoClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4c4b60	27	0x7e86fc	5	VectorClass<EgoClass*>	EgoClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4c4b80	176	0x7e86dc	2	DynamicVectorClass<EgoClass*>	EgoClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4c4c30	38	0x7e86dc	4	DynamicVectorClass<EgoClass*>	EgoClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4c4c60	73	0x7e86fc	0	VectorClass<EgoClass*>	EgoClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4c4cb0	73	0x7e86dc	0	DynamicVectorClass<EgoClass*>	EgoClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4c5b60	42	0x7e873c	3	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4c5b90	27	0x7e873c	5	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4c5bb0	13	0x7e875c	6	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e873c:6	-
+0x4c5bc0	62	0x7e875c	1	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e873c:1	-
+0x4c5c00	174	0x7e875c	2	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4c5cb0	39	0x7e875c	3	VectorClass<EMPulseClass*>	EMPulseClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4c5ce0	51	0x7e875c	4	VectorClass<EMPulseClass*>	EMPulseClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4c5d20	27	0x7e875c	5	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4c5d40	176	0x7e873c	2	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4c5df0	38	0x7e873c	4	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4c5e20	73	0x7e875c	0	VectorClass<EMPulseClass*>	EMPulseClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4c5e70	73	0x7e873c	0	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4d2980	41	0x7e8bc0	6	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	VectorClass::GetItem	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	0x7e8ba0:6	-
+0x4d29b0	82	0x7e8bc0	1	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	VectorClass::operator==	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	0x7e8ba0:1	-
+0x4d2a10	259	0x7e8bc0	2	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	VectorClass::SetCapacity	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	-	-
+0x4d2b50	70	0x7e8bc0	4	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	VectorClass::FindItemIndex	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	-	-
+0x4d2bc0	269	0x7e8ba0	2	DynamicVectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	DynamicVectorClass::SetCapacity	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	-	-
+0x4d2cd0	54	0x7e8ba0	4	DynamicVectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	DynamicVectorClass::FindItemIndex	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	-	-
+0x4e0250	28	0x7e9264	6	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7e928c:6	-
+0x4e07e0	82	0x7e9264	1	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7e928c:1	-
+0x4e0840	257	0x7e9264	2	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x4e0950	50	0x7e9264	3	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x4e0990	70	0x7e9264	4	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x4e09e0	27	0x7e9264	5	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x4e0ab0	53	0x7e928c	3	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x4e0af0	27	0x7e928c	5	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x4e0b10	285	0x7e928c	2	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x4e0ca0	54	0x7e928c	4	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x4e0d80	84	0x7e9264	0	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x4e0e20	84	0x7e928c	0	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>>	DiscreteDistributionClass<CellClass>::DistributionObject<CellClass*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x4e86c0	42	0x7e9ce4	3	DynamicVectorClass<WaveClass*>	WaveClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4e86f0	27	0x7e9ce4	5	DynamicVectorClass<WaveClass*>	WaveClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4e8710	13	0x7e9d04	6	VectorClass<WaveClass*>	WaveClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e9ce4:6	-
+0x4e8780	42	0x7e9da4	3	DynamicVectorClass<SmudgeClass*>	SmudgeClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4e87b0	27	0x7e9da4	5	DynamicVectorClass<SmudgeClass*>	SmudgeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4e87d0	13	0x7e9dc4	6	VectorClass<SmudgeClass*>	SmudgeClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e9da4:6	-
+0x4e8cc0	42	0x7ea1a4	3	DynamicVectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4e8cf0	27	0x7ea1a4	5	DynamicVectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4e8d10	13	0x7ea1c4	6	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ea1a4:6	-
+0x4e8fc0	42	0x7ea3a4	3	DynamicVectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4e8ff0	27	0x7ea3a4	5	DynamicVectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4e9010	13	0x7ea3c4	6	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ea3a4:6	-
+0x4e9080	42	0x7ea424	3	DynamicVectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4e90b0	27	0x7ea424	5	DynamicVectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4e90d0	13	0x7ea444	6	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ea424:6	-
+0x4eada0	62	0x7e9d04	1	VectorClass<WaveClass*>	WaveClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e9ce4:1	-
+0x4eade0	174	0x7e9d04	2	VectorClass<WaveClass*>	WaveClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4eae90	39	0x7e9d04	3	VectorClass<WaveClass*>	WaveClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4eaec0	51	0x7e9d04	4	VectorClass<WaveClass*>	WaveClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4eaf00	27	0x7e9d04	5	VectorClass<WaveClass*>	WaveClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4eaf20	176	0x7e9ce4	2	DynamicVectorClass<WaveClass*>	WaveClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4eafd0	38	0x7e9ce4	4	DynamicVectorClass<WaveClass*>	WaveClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4eb260	62	0x7e9dc4	1	VectorClass<SmudgeClass*>	SmudgeClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e9da4:1	-
+0x4eb2a0	174	0x7e9dc4	2	VectorClass<SmudgeClass*>	SmudgeClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4eb350	39	0x7e9dc4	3	VectorClass<SmudgeClass*>	SmudgeClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4eb380	51	0x7e9dc4	4	VectorClass<SmudgeClass*>	SmudgeClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4eb3c0	27	0x7e9dc4	5	VectorClass<SmudgeClass*>	SmudgeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4eb3e0	176	0x7e9da4	2	DynamicVectorClass<SmudgeClass*>	SmudgeClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4eb490	38	0x7e9da4	4	DynamicVectorClass<SmudgeClass*>	SmudgeClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4ed3a0	62	0x7ea1c4	1	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ea1a4:1	-
+0x4ed3e0	174	0x7ea1c4	2	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4ed490	39	0x7ea1c4	3	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4ed4c0	51	0x7ea1c4	4	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4ed500	27	0x7ea1c4	5	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4ed520	176	0x7ea1a4	2	DynamicVectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4ed5d0	38	0x7ea1a4	4	DynamicVectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4ee6a0	62	0x7ea3c4	1	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ea3a4:1	-
+0x4ee6e0	174	0x7ea3c4	2	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4ee790	39	0x7ea3c4	3	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4ee7c0	51	0x7ea3c4	4	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4ee800	27	0x7ea3c4	5	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4ee820	176	0x7ea3a4	2	DynamicVectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4ee8d0	38	0x7ea3a4	4	DynamicVectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4eeb60	62	0x7ea444	1	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ea424:1	-
+0x4eeba0	174	0x7ea444	2	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4eec50	39	0x7ea444	3	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4eec80	51	0x7ea444	4	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4eecc0	27	0x7ea444	5	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4eece0	176	0x7ea424	2	DynamicVectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4eed90	38	0x7ea424	4	DynamicVectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4efc10	73	0x7e9d04	0	VectorClass<WaveClass*>	WaveClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4efc60	73	0x7e9ce4	0	DynamicVectorClass<WaveClass*>	WaveClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4efd50	73	0x7e9dc4	0	VectorClass<SmudgeClass*>	SmudgeClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4efda0	73	0x7e9da4	0	DynamicVectorClass<SmudgeClass*>	SmudgeClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4f0610	73	0x7ea1c4	0	VectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4f0660	73	0x7ea1a4	0	DynamicVectorClass<SmudgeTypeClass*>	SmudgeTypeClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4f0b10	73	0x7ea3c4	0	VectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4f0b60	73	0x7ea3a4	0	DynamicVectorClass<VoxelAnimTypeClass*>	VoxelAnimTypeClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4f0c50	73	0x7ea444	0	VectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4f0ca0	73	0x7ea424	0	DynamicVectorClass<ParticleTypeClass*>	ParticleTypeClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4f2850	42	0x7ea604	3	DynamicVectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x4f2880	27	0x7ea604	5	DynamicVectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x4f28a0	13	0x7ea624	6	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ea604:6	-
+0x4f28e0	62	0x7ea624	1	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ea604:1	-
+0x4f2920	174	0x7ea624	2	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x4f29d0	39	0x7ea624	3	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x4f2a00	51	0x7ea624	4	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x4f2a40	27	0x7ea624	5	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x4f2a60	176	0x7ea604	2	DynamicVectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x4f2b10	38	0x7ea604	4	DynamicVectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x4f2b60	73	0x7ea624	0	VectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x4f2bb0	73	0x7ea604	0	DynamicVectorClass<GraphicMenuItem*>	GraphicMenuItem*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x50e5b0	28	0x7ea984	6	VectorClass<AngerStruct>	AngerStruct	differs	yes	src/house/houseclass.h	VectorClass::GetItem	-	AngerStruct	8	src/house/houseclass.cpp	0x7ea924:6	-
+0x50e620	28	0x7ea9a4	6	VectorClass<ScoutStruct>	ScoutStruct	differs	yes	src/house/houseclass.h	VectorClass::GetItem	-	ScoutStruct	8	src/house/houseclass.cpp	0x7ea904:6	-
+0x50e730	24	0x7eaa7c	5	DynamicVectorClass<bool>	bool	differs	yes	builtin	VectorClass::GetItemIndex	copy	bool	1	src/runtime/vectorclass.cpp	-	-
+0x50e750	13	0x7eaa5c	6	VectorClass<bool>	bool	differs	yes	builtin	VectorClass::GetItem	-	bool	1	src/runtime/vectorclass.cpp	0x7eaa7c:6	-
+0x50e760	53	0x7eaac4	3	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x50e7a0	27	0x7eaac4	5	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x50e7c0	28	0x7eaaa4	6	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7eaac4:6	-
+0x50ee80	82	0x7ea984	1	VectorClass<AngerStruct>	AngerStruct	differs	yes	src/house/houseclass.h	VectorClass::operator==	-	AngerStruct	8	src/house/houseclass.cpp	0x7ea924:1	-
+0x50eee0	240	0x7ea984	2	VectorClass<AngerStruct>	AngerStruct	differs	yes	src/house/houseclass.h	VectorClass::SetCapacity	-	AngerStruct	8	src/house/houseclass.cpp	-	-
+0x50f000	70	0x7ea984	4	VectorClass<AngerStruct>	AngerStruct	differs	yes	src/house/houseclass.h	VectorClass::FindItemIndex	-	AngerStruct	8	src/house/houseclass.cpp	-	-
+0x50f070	250	0x7ea924	2	DynamicVectorClass<AngerStruct>	AngerStruct	differs	yes	src/house/houseclass.h	DynamicVectorClass::SetCapacity	-	AngerStruct	8	src/house/houseclass.cpp	-	-
+0x50f170	54	0x7ea924	4	DynamicVectorClass<AngerStruct>	AngerStruct	differs	yes	src/house/houseclass.h	DynamicVectorClass::FindItemIndex	-	AngerStruct	8	src/house/houseclass.cpp	-	-
+0x50f1b0	84	0x7ea9a4	1	VectorClass<ScoutStruct>	ScoutStruct	differs	yes	src/house/houseclass.h	VectorClass::operator==	-	ScoutStruct	8	src/house/houseclass.cpp	0x7ea904:1	-
+0x50f210	240	0x7ea9a4	2	VectorClass<ScoutStruct>	ScoutStruct	differs	yes	src/house/houseclass.h	VectorClass::SetCapacity	-	ScoutStruct	8	src/house/houseclass.cpp	-	-
+0x50f330	70	0x7ea9a4	4	VectorClass<ScoutStruct>	ScoutStruct	differs	yes	src/house/houseclass.h	VectorClass::FindItemIndex	-	ScoutStruct	8	src/house/houseclass.cpp	-	-
+0x50f3a0	250	0x7ea904	2	DynamicVectorClass<ScoutStruct>	ScoutStruct	differs	yes	src/house/houseclass.h	DynamicVectorClass::SetCapacity	-	ScoutStruct	8	src/house/houseclass.cpp	-	-
+0x50f4a0	54	0x7ea904	4	DynamicVectorClass<ScoutStruct>	ScoutStruct	differs	yes	src/house/houseclass.h	DynamicVectorClass::FindItemIndex	-	ScoutStruct	8	src/house/houseclass.cpp	-	-
+0x50f9a0	60	0x7eaa5c	1	VectorClass<bool>	bool	differs	yes	builtin	VectorClass::operator==	-	bool	1	src/runtime/vectorclass.cpp	0x7eaa7c:1	-
+0x50f9e0	167	0x7eaa5c	2	VectorClass<bool>	bool	differs	yes	builtin	VectorClass::SetCapacity	-	bool	1	src/runtime/vectorclass.cpp	-	-
+0x50fac0	49	0x7eaa5c	4	VectorClass<bool>	bool	differs	yes	builtin	VectorClass::FindItemIndex	-	bool	1	src/runtime/vectorclass.cpp	-	-
+0x50fb00	24	0x7eaa5c	5	VectorClass<bool>	bool	differs	yes	builtin	VectorClass::GetItemIndex	-	bool	1	src/runtime/vectorclass.cpp	-	-
+0x50fb20	169	0x7eaa7c	2	DynamicVectorClass<bool>	bool	differs	yes	builtin	DynamicVectorClass::SetCapacity	-	bool	1	src/runtime/vectorclass.cpp	-	-
+0x50fbd0	36	0x7eaa7c	4	DynamicVectorClass<bool>	bool	differs	yes	builtin	DynamicVectorClass::FindItemIndex	-	bool	1	src/runtime/vectorclass.cpp	-	-
+0x50fc00	82	0x7eaaa4	1	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7eaac4:1	-
+0x50fc60	257	0x7eaaa4	2	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x50fd70	50	0x7eaaa4	3	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x50fdb0	70	0x7eaaa4	4	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x50fe00	27	0x7eaaa4	5	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x50fe20	285	0x7eaac4	2	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x50ffb0	54	0x7eaac4	4	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x510400	84	0x7eaaa4	0	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x5104a0	84	0x7eaac4	0	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>>	DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x54a1f0	42	0x7ecbdc	3	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x54a220	27	0x7ecbdc	5	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x54a240	13	0x7ecbfc	6	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ecbdc:6	-
+0x54a4b0	62	0x7ecbfc	1	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ecbdc:1	-
+0x54a4f0	174	0x7ecbfc	2	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x54a5a0	39	0x7ecbfc	3	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x54a5d0	51	0x7ecbfc	4	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x54a610	27	0x7ecbfc	5	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x54a630	176	0x7ecbdc	2	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x54a6e0	38	0x7ecbdc	4	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x54a7b0	73	0x7ecbfc	0	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x54a800	73	0x7ecbdc	0	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x55a150	42	0x7ed30c	3	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x55a180	27	0x7ed30c	5	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x55a1a0	13	0x7ed32c	6	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed30c:6	-
+0x55a1b0	62	0x7ed32c	1	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed30c:1	-
+0x55a1f0	174	0x7ed32c	2	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x55a2a0	39	0x7ed32c	3	VectorClass<FileEntryClass*>	FileEntryClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x55a2d0	51	0x7ed32c	4	VectorClass<FileEntryClass*>	FileEntryClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x55a310	27	0x7ed32c	5	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x55a330	176	0x7ed30c	2	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x55a3e0	38	0x7ed30c	4	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x55a410	73	0x7ed32c	0	VectorClass<FileEntryClass*>	FileEntryClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x55a460	73	0x7ed30c	0	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x588c90	42	0x7ed5a0	3	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40b640	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x588cc0	27	0x7ed5a0	5	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x588d30	41	0x7ed4e0	6	VectorClass<ZoneConnectionClass>	ZoneConnectionClass	differs	yes	src/map/mapclass.h	VectorClass::GetItem	-	ZoneConnectionClass	16	src/map/mapclass.cpp	0x7ed4c0:6	-
+0x588d60	120	0x7ed4a0	3	DynamicVectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	DynamicVectorClass::Clear	-	-	36	-	-	-
+0x588de0	36	0x7ed4a0	5	DynamicVectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	36	-	-	-
+0x588e10	212	0x7ed500	6	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	VectorClass::GetItem	-	-	36	-	0x7ed4a0:6	-
+0x588f00	42	0x7ed580	3	DynamicVectorClass<PassabilityType>	PassabilityType	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x588f30	27	0x7ed580	5	DynamicVectorClass<PassabilityType>	PassabilityType	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x588f50	13	0x7ed560	6	VectorClass<PassabilityType>	PassabilityType	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed580:6	-
+0x588f60	42	0x7ed540	3	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x588f90	27	0x7ed540	5	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x588fb0	28	0x7ed5c0	6	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7ed540:6	-
+0x588fd0	42	0x7ed520	3	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	12	-	-	-
+0x589000	36	0x7ed520	5	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	12	-	-	-
+0x589030	37	0x7ed5e0	6	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	VectorClass::GetItem	-	-	12	-	0x7ed520:6	-
+0x5890b0	73	0x7ed5a0	0	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x589190	250	0x7ed5a0	2	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x5892d0	38	0x7ed5a0	4	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x589300	99	0x7ed4e0	1	VectorClass<ZoneConnectionClass>	ZoneConnectionClass	differs	yes	src/map/mapclass.h	VectorClass::operator==	-	ZoneConnectionClass	16	src/map/mapclass.cpp	0x7ed4c0:1	-
+0x589370	303	0x7ed4e0	2	VectorClass<ZoneConnectionClass>	ZoneConnectionClass	differs	yes	src/map/mapclass.h	VectorClass::SetCapacity	-	ZoneConnectionClass	16	src/map/mapclass.cpp	-	-
+0x5894d0	89	0x7ed4e0	4	VectorClass<ZoneConnectionClass>	ZoneConnectionClass	differs	yes	src/map/mapclass.h	VectorClass::FindItemIndex	-	ZoneConnectionClass	16	src/map/mapclass.cpp	-	-
+0x589550	298	0x7ed4c0	2	DynamicVectorClass<ZoneConnectionClass>	ZoneConnectionClass	differs	yes	src/map/mapclass.h	DynamicVectorClass::SetCapacity	-	ZoneConnectionClass	16	src/map/mapclass.cpp	-	-
+0x5896a0	74	0x7ed4c0	4	DynamicVectorClass<ZoneConnectionClass>	ZoneConnectionClass	differs	yes	src/map/mapclass.h	DynamicVectorClass::FindItemIndex	-	ZoneConnectionClass	16	src/map/mapclass.cpp	-	-
+0x5896f0	80	0x7ed500	1	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	VectorClass::operator==	-	-	36	-	0x7ed4a0:1	-
+0x589740	529	0x7ed500	2	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	VectorClass::SetCapacity	-	-	36	-	-	-
+0x589960	117	0x7ed500	3	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	VectorClass::Clear	-	-	36	-	-	-
+0x5899e0	76	0x7ed500	4	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	VectorClass::FindItemIndex	-	-	36	-	-	-
+0x589a30	36	0x7ed500	5	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	36	-	-	-
+0x589a60	360	0x7ed4a0	2	DynamicVectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	DynamicVectorClass::SetCapacity	-	-	36	-	-	-
+0x589c10	60	0x7ed4a0	4	DynamicVectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	36	-	-	-
+0x589eb0	62	0x7ed560	1	VectorClass<PassabilityType>	PassabilityType	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed580:1	-
+0x589ef0	174	0x7ed560	2	VectorClass<PassabilityType>	PassabilityType	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x589fa0	39	0x7ed560	3	VectorClass<PassabilityType>	PassabilityType	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x589fd0	51	0x7ed560	4	VectorClass<PassabilityType>	PassabilityType	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x58a010	27	0x7ed560	5	VectorClass<PassabilityType>	PassabilityType	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x58a030	176	0x7ed580	2	DynamicVectorClass<PassabilityType>	PassabilityType	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x58a0e0	38	0x7ed580	4	DynamicVectorClass<PassabilityType>	PassabilityType	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x58a110	62	0x7ed5c0	1	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7ed540:1	-
+0x58a150	214	0x7ed540	2	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x58a230	38	0x7ed540	4	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x58a260	62	0x7ed5e0	1	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	VectorClass::operator==	-	-	12	-	0x7ed520:1	-
+0x58a2a0	247	0x7ed520	2	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	12	-	-	-
+0x58a3a0	38	0x7ed520	4	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	12	-	-	-
+0x58a470	144	0x7ed500	0	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	VectorClass::~VectorClass	-	-	36	-	-	-
+0x58a5b0	120	0x7ed4a0	0	DynamicVectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	36	-	-	-
+0x58a630	163	0x7ed540	0	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x58a6e0	208	0x7ed5c0	2	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x58a7b0	39	0x7ed5c0	3	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40ba50	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x58a7e0	51	0x7ed5c0	4	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x58a820	27	0x7ed5c0	5	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x58a840	163	0x7ed520	0	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
+0x58a8f0	241	0x7ed5e0	2	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	VectorClass::SetCapacity	-	-	12	-	-	-
+0x58a9f0	39	0x7ed5e0	3	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40ba50	no	-	VectorClass::Clear	-	-	12	-	-	-
+0x58aa20	51	0x7ed5e0	4	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	VectorClass::FindItemIndex	-	-	12	-	-	-
+0x58aa60	36	0x7ed5e0	5	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	12	-	-	-
+0x58aa90	73	0x7ed560	0	VectorClass<PassabilityType>	PassabilityType	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x58aae0	73	0x7ed580	0	DynamicVectorClass<PassabilityType>	PassabilityType	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x58ab30	73	0x7ed5c0	0	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x58ab80	73	0x7ed5e0	0	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	12	-	-	-
+0x5ac3a0	42	0x7ed858	3	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5ac3d0	27	0x7ed858	5	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5ac3f0	13	0x7ed878	6	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed858:6	-
+0x5ac4c0	42	0x7ed94c	3	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5ac4f0	27	0x7ed94c	5	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5ac510	13	0x7ed92c	6	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed94c:6	-
+0x5ac520	42	0x7ed99c	3	DynamicVectorClass<TRect<int>>	TRect<int>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	16	-	-	-
+0x5ac550	27	0x7ed99c	5	DynamicVectorClass<TRect<int>>	TRect<int>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	16	-	-	-
+0x5ac570	47	0x7ed970	6	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::GetItem	-	-	16	-	0x7ed99c:6	-
+0x5ac640	13	0x7eda4c	6	VectorClass<double>	double	differs	yes	builtin	VectorClass::GetItem	-	double	8	src/runtime/vectorclass.cpp	0x7eda6c:6	-
+0x5ac6a0	62	0x7ed878	1	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed858:1	-
+0x5ac6e0	174	0x7ed878	2	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5ac790	39	0x7ed878	3	VectorClass<MapRegionClass*>	MapRegionClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5ac7c0	51	0x7ed878	4	VectorClass<MapRegionClass*>	MapRegionClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5ac800	27	0x7ed878	5	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5ac820	176	0x7ed858	2	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5ac8d0	38	0x7ed858	4	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5aca60	62	0x7ed92c	1	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed94c:1	-
+0x5acaa0	174	0x7ed92c	2	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5acb50	39	0x7ed92c	3	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5acb80	51	0x7ed92c	4	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5acbc0	27	0x7ed92c	5	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5acbe0	176	0x7ed94c	2	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5acc90	38	0x7ed94c	4	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5accc0	102	0x7ed970	1	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::operator==	-	-	16	-	0x7ed99c:1	-
+0x5acd30	226	0x7ed970	2	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::SetCapacity	-	-	16	-	-	-
+0x5ace20	39	0x7ed970	3	VectorClass<TRect<int>>	TRect<int>	0x40ba50	no	-	VectorClass::Clear	-	-	16	-	-	-
+0x5ace50	90	0x7ed970	4	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::FindItemIndex	-	-	16	-	-	-
+0x5aceb0	27	0x7ed970	5	VectorClass<TRect<int>>	TRect<int>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	16	-	-	-
+0x5aced0	235	0x7ed99c	2	DynamicVectorClass<TRect<int>>	TRect<int>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	16	-	-	-
+0x5acfc0	74	0x7ed99c	4	DynamicVectorClass<TRect<int>>	TRect<int>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	16	-	-	-
+0x5ad0f0	62	0x7eda4c	1	VectorClass<double>	double	differs	yes	builtin	VectorClass::operator==	-	double	8	src/runtime/vectorclass.cpp	0x7eda6c:1	-
+0x5ad130	182	0x7eda4c	2	VectorClass<double>	double	differs	yes	builtin	VectorClass::SetCapacity	-	double	8	src/runtime/vectorclass.cpp	-	-
+0x5ad220	66	0x7eda4c	4	VectorClass<double>	double	differs	yes	builtin	VectorClass::FindItemIndex	-	double	8	src/runtime/vectorclass.cpp	-	-
+0x5ad290	189	0x7eda6c	2	DynamicVectorClass<double>	double	differs	yes	builtin	DynamicVectorClass::SetCapacity	-	double	8	src/runtime/vectorclass.cpp	-	-
+0x5ad350	52	0x7eda6c	4	DynamicVectorClass<double>	double	differs	yes	builtin	DynamicVectorClass::FindItemIndex	-	double	8	src/runtime/vectorclass.cpp	-	-
+0x5ad390	73	0x7ed878	0	VectorClass<MapRegionClass*>	MapRegionClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5ad3e0	73	0x7ed858	0	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5ad430	73	0x7ed92c	0	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5ad480	73	0x7ed94c	0	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5ad4d0	73	0x7ed970	0	VectorClass<TRect<int>>	TRect<int>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	16	-	-	-
+0x5ad520	73	0x7ed99c	0	DynamicVectorClass<TRect<int>>	TRect<int>	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	16	-	-	-
+0x5c4fc0	73	0x7ee3f0	0	DynamicVectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5c5010	42	0x7ee3f0	3	DynamicVectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5c5040	27	0x7ee3f0	5	DynamicVectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5c5060	13	0x7ee3d0	6	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ee3f0:6	-
+0x5c50d0	42	0x7ee350	3	DynamicVectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5c5100	27	0x7ee350	5	DynamicVectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5c5120	13	0x7ee3b0	6	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ee350:6	-
+0x5c5130	62	0x7ee3d0	1	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ee3f0:1	-
+0x5c5170	174	0x7ee3d0	2	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5c5220	39	0x7ee3d0	3	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5c5250	51	0x7ee3d0	4	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5c5290	27	0x7ee3d0	5	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5c52b0	176	0x7ee3f0	2	DynamicVectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5c5360	38	0x7ee3f0	4	DynamicVectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5c55f0	62	0x7ee3b0	1	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ee350:1	-
+0x5c5630	174	0x7ee3b0	2	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5c56e0	39	0x7ee3b0	3	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5c5710	51	0x7ee3b0	4	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5c5750	27	0x7ee3b0	5	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5c5770	176	0x7ee350	2	DynamicVectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5c5820	38	0x7ee350	4	DynamicVectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5c5850	73	0x7ee3d0	0	VectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5c5940	73	0x7ee3b0	0	VectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5c5990	73	0x7ee350	0	DynamicVectorClass<CoopCampaignClass*>	CoopCampaignClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d05f0	28	0x7eeb74	6	VectorClass<Point2D>	Point2D	differs	yes	src/core/basicstructures.h	VectorClass::GetItem	-	Point2D	8	src/core/basicstructures.cpp	0x7eeb54:6	-
+0x5d0610	42	0x7eeb34	3	DynamicVectorClass<MSTextEntry*>	MSTextEntry*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d0640	27	0x7eeb34	5	DynamicVectorClass<MSTextEntry*>	MSTextEntry*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d0660	13	0x7eeb94	6	VectorClass<MSTextEntry*>	MSTextEntry*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eeb34:6	-
+0x5d0670	42	0x7eeb14	3	DynamicVectorClass<MapSelection*>	MapSelection*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d06a0	27	0x7eeb14	5	DynamicVectorClass<MapSelection*>	MapSelection*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d06c0	13	0x7eebb4	6	VectorClass<MapSelection*>	MapSelection*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eeb14:6	-
+0x5d06d0	42	0x7eea94	3	DynamicVectorClass<MapStage*>	MapStage*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d0700	27	0x7eea94	5	DynamicVectorClass<MapStage*>	MapStage*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d0720	13	0x7eeab4	6	VectorClass<MapStage*>	MapStage*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eea94:6	-
+0x5d0730	42	0x7eea74	3	DynamicVectorClass<MSAnimEntry*>	MSAnimEntry*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d0760	27	0x7eea74	5	DynamicVectorClass<MSAnimEntry*>	MSAnimEntry*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d0780	13	0x7eead4	6	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eea74:6	-
+0x5d0790	42	0x7eea54	3	DynamicVectorClass<MSSfxEntry*>	MSSfxEntry*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d07c0	27	0x7eea54	5	DynamicVectorClass<MSSfxEntry*>	MSSfxEntry*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d07e0	13	0x7eeaf4	6	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eea54:6	-
+0x5d07f0	82	0x7eeb74	1	VectorClass<Point2D>	Point2D	differs	yes	src/core/basicstructures.h	VectorClass::operator==	-	Point2D	8	src/core/basicstructures.cpp	0x7eeb54:1	-
+0x5d0850	208	0x7eeb74	2	VectorClass<Point2D>	Point2D	differs	yes	src/core/basicstructures.h	VectorClass::SetCapacity	-	Point2D	8	src/core/basicstructures.cpp	-	-
+0x5d0950	70	0x7eeb74	4	VectorClass<Point2D>	Point2D	differs	yes	src/core/basicstructures.h	VectorClass::FindItemIndex	-	Point2D	8	src/core/basicstructures.cpp	-	-
+0x5d09c0	214	0x7eeb54	2	DynamicVectorClass<Point2D>	Point2D	differs	yes	src/core/basicstructures.h	DynamicVectorClass::SetCapacity	-	Point2D	8	src/core/basicstructures.cpp	-	-
+0x5d0aa0	54	0x7eeb54	4	DynamicVectorClass<Point2D>	Point2D	differs	yes	src/core/basicstructures.h	DynamicVectorClass::FindItemIndex	-	Point2D	8	src/core/basicstructures.cpp	-	-
+0x5d0ae0	62	0x7eeb94	1	VectorClass<MSTextEntry*>	MSTextEntry*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eeb34:1	-
+0x5d0b20	174	0x7eeb94	2	VectorClass<MSTextEntry*>	MSTextEntry*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d0bd0	39	0x7eeb94	3	VectorClass<MSTextEntry*>	MSTextEntry*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d0c00	51	0x7eeb94	4	VectorClass<MSTextEntry*>	MSTextEntry*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d0c40	27	0x7eeb94	5	VectorClass<MSTextEntry*>	MSTextEntry*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d0c60	176	0x7eeb34	2	DynamicVectorClass<MSTextEntry*>	MSTextEntry*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d0d10	38	0x7eeb34	4	DynamicVectorClass<MSTextEntry*>	MSTextEntry*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d0d40	62	0x7eebb4	1	VectorClass<MapSelection*>	MapSelection*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eeb14:1	-
+0x5d0d80	174	0x7eebb4	2	VectorClass<MapSelection*>	MapSelection*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d0e30	39	0x7eebb4	3	VectorClass<MapSelection*>	MapSelection*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d0e60	51	0x7eebb4	4	VectorClass<MapSelection*>	MapSelection*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d0ea0	27	0x7eebb4	5	VectorClass<MapSelection*>	MapSelection*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d0ec0	176	0x7eeb14	2	DynamicVectorClass<MapSelection*>	MapSelection*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d0f70	38	0x7eeb14	4	DynamicVectorClass<MapSelection*>	MapSelection*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d0fa0	62	0x7eeab4	1	VectorClass<MapStage*>	MapStage*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eea94:1	-
+0x5d0fe0	174	0x7eeab4	2	VectorClass<MapStage*>	MapStage*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d1090	39	0x7eeab4	3	VectorClass<MapStage*>	MapStage*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d10c0	51	0x7eeab4	4	VectorClass<MapStage*>	MapStage*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d1100	27	0x7eeab4	5	VectorClass<MapStage*>	MapStage*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d1120	176	0x7eea94	2	DynamicVectorClass<MapStage*>	MapStage*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d11d0	38	0x7eea94	4	DynamicVectorClass<MapStage*>	MapStage*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d1200	62	0x7eead4	1	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eea74:1	-
+0x5d1240	174	0x7eead4	2	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d12f0	39	0x7eead4	3	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d1320	51	0x7eead4	4	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d1360	27	0x7eead4	5	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d1380	176	0x7eea74	2	DynamicVectorClass<MSAnimEntry*>	MSAnimEntry*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d1430	38	0x7eea74	4	DynamicVectorClass<MSAnimEntry*>	MSAnimEntry*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d1460	62	0x7eeaf4	1	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eea54:1	-
+0x5d14a0	174	0x7eeaf4	2	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d1550	39	0x7eeaf4	3	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d1580	51	0x7eeaf4	4	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d15c0	27	0x7eeaf4	5	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d15e0	176	0x7eea54	2	DynamicVectorClass<MSSfxEntry*>	MSSfxEntry*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d1690	38	0x7eea54	4	DynamicVectorClass<MSSfxEntry*>	MSSfxEntry*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d1760	73	0x7eeb94	0	VectorClass<MSTextEntry*>	MSTextEntry*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d17b0	73	0x7eeb34	0	DynamicVectorClass<MSTextEntry*>	MSTextEntry*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d1800	73	0x7eebb4	0	VectorClass<MapSelection*>	MapSelection*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d1850	73	0x7eeb14	0	DynamicVectorClass<MapSelection*>	MapSelection*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d18a0	73	0x7eeab4	0	VectorClass<MapStage*>	MapStage*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d18f0	73	0x7eea94	0	DynamicVectorClass<MapStage*>	MapStage*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d1940	73	0x7eead4	0	VectorClass<MSAnimEntry*>	MSAnimEntry*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d1990	73	0x7eea74	0	DynamicVectorClass<MSAnimEntry*>	MSAnimEntry*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d19e0	73	0x7eeaf4	0	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d1a30	73	0x7eea54	0	DynamicVectorClass<MSSfxEntry*>	MSSfxEntry*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d2720	42	0x7eec04	3	DynamicVectorClass<MSAnim*>	MSAnim*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d2750	27	0x7eec04	5	DynamicVectorClass<MSAnim*>	MSAnim*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d2770	13	0x7eec24	6	VectorClass<MSAnim*>	MSAnim*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eec04:6	-
+0x5d2780	42	0x7eebe4	3	DynamicVectorClass<MSSfx*>	MSSfx*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d27b0	27	0x7eebe4	5	DynamicVectorClass<MSSfx*>	MSSfx*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d27d0	13	0x7eec44	6	VectorClass<MSSfx*>	MSSfx*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eebe4:6	-
+0x5d27e0	62	0x7eec24	1	VectorClass<MSAnim*>	MSAnim*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eec04:1	-
+0x5d2820	174	0x7eec24	2	VectorClass<MSAnim*>	MSAnim*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d28d0	39	0x7eec24	3	VectorClass<MSAnim*>	MSAnim*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d2900	51	0x7eec24	4	VectorClass<MSAnim*>	MSAnim*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d2940	27	0x7eec24	5	VectorClass<MSAnim*>	MSAnim*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d2960	176	0x7eec04	2	DynamicVectorClass<MSAnim*>	MSAnim*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d2a10	38	0x7eec04	4	DynamicVectorClass<MSAnim*>	MSAnim*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d2a40	62	0x7eec44	1	VectorClass<MSSfx*>	MSSfx*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eebe4:1	-
+0x5d2a80	174	0x7eec44	2	VectorClass<MSSfx*>	MSSfx*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d2b30	39	0x7eec44	3	VectorClass<MSSfx*>	MSSfx*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d2b60	51	0x7eec44	4	VectorClass<MSSfx*>	MSSfx*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d2ba0	27	0x7eec44	5	VectorClass<MSSfx*>	MSSfx*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d2bc0	176	0x7eebe4	2	DynamicVectorClass<MSSfx*>	MSSfx*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d2c70	38	0x7eebe4	4	DynamicVectorClass<MSSfx*>	MSSfx*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d2ca0	73	0x7eec24	0	VectorClass<MSAnim*>	MSAnim*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d2cf0	73	0x7eec04	0	DynamicVectorClass<MSAnim*>	MSAnim*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d2d40	73	0x7eec44	0	VectorClass<MSSfx*>	MSSfx*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d2d90	73	0x7eebe4	0	DynamicVectorClass<MSSfx*>	MSSfx*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d5080	42	0x7eec8c	3	DynamicVectorClass<HWND__*>	HWND__*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5d50b0	27	0x7eec8c	5	DynamicVectorClass<HWND__*>	HWND__*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5d50d0	13	0x7eecac	6	VectorClass<HWND__*>	HWND__*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eec8c:6	-
+0x5d50e0	42	0x7eeccc	3	DynamicVectorClass<AcceleratorTracker>	AcceleratorTracker	0x40b640	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x5d5110	27	0x7eeccc	5	DynamicVectorClass<AcceleratorTracker>	AcceleratorTracker	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x5d5130	28	0x7eecec	6	VectorClass<AcceleratorTracker>	AcceleratorTracker	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7eeccc:6	-
+0x5d5150	62	0x7eecac	1	VectorClass<HWND__*>	HWND__*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eec8c:1	-
+0x5d5190	174	0x7eecac	2	VectorClass<HWND__*>	HWND__*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5d5240	39	0x7eecac	3	VectorClass<HWND__*>	HWND__*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5d5270	51	0x7eecac	4	VectorClass<HWND__*>	HWND__*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d52b0	27	0x7eecac	5	VectorClass<HWND__*>	HWND__*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5d52d0	176	0x7eec8c	2	DynamicVectorClass<HWND__*>	HWND__*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5d5380	38	0x7eec8c	4	DynamicVectorClass<HWND__*>	HWND__*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5d53b0	82	0x7eecec	1	VectorClass<AcceleratorTracker>	AcceleratorTracker	differs	no	-	VectorClass::operator==	-	-	8	-	0x7eeccc:1	-
+0x5d5410	240	0x7eecec	2	VectorClass<AcceleratorTracker>	AcceleratorTracker	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x5d5500	39	0x7eecec	3	VectorClass<AcceleratorTracker>	AcceleratorTracker	0x40ba50	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x5d5530	70	0x7eecec	4	VectorClass<AcceleratorTracker>	AcceleratorTracker	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x5d5580	27	0x7eecec	5	VectorClass<AcceleratorTracker>	AcceleratorTracker	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x5d55a0	250	0x7eeccc	2	DynamicVectorClass<AcceleratorTracker>	AcceleratorTracker	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x5d56a0	54	0x7eeccc	4	DynamicVectorClass<AcceleratorTracker>	AcceleratorTracker	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x5d56e0	73	0x7eecac	0	VectorClass<HWND__*>	HWND__*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5d5730	73	0x7eec8c	0	DynamicVectorClass<HWND__*>	HWND__*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x5d5780	73	0x7eecec	0	VectorClass<AcceleratorTracker>	AcceleratorTracker	0x40bc60	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x5d57d0	73	0x7eeccc	0	DynamicVectorClass<AcceleratorTracker>	AcceleratorTracker	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x5eebb0	42	0x7eef70	3	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x5eebe0	27	0x7eef70	5	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x5eec00	13	0x7eef50	6	VectorClass<MultiMission const*>	MultiMission const*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eef70:6	-
+0x5eec10	62	0x7eef50	1	VectorClass<MultiMission const*>	MultiMission const*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eef70:1	-
+0x5eec50	174	0x7eef50	2	VectorClass<MultiMission const*>	MultiMission const*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x5eed00	39	0x7eef50	3	VectorClass<MultiMission const*>	MultiMission const*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x5eed30	51	0x7eef50	4	VectorClass<MultiMission const*>	MultiMission const*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x5eed70	27	0x7eef50	5	VectorClass<MultiMission const*>	MultiMission const*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x5eed90	176	0x7eef70	2	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x5eee90	38	0x7eef70	4	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x5eeec0	73	0x7eef50	0	VectorClass<MultiMission const*>	MultiMission const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x5eef10	73	0x7eef70	0	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x627d20	42	0x7ef790	3	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x627d50	27	0x7ef790	5	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x627d70	13	0x7ef7b0	6	VectorClass<ColorScheme*>	ColorScheme*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ef790:6	-
+0x627d80	42	0x7ef750	3	DynamicVectorClass<HSVClass>	HSVClass	0x40b640	no	-	DynamicVectorClass::Clear	-	-	3	-	-	-
+0x627db0	35	0x7ef750	5	DynamicVectorClass<HSVClass>	HSVClass	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	3	-	-	-
+0x627de0	37	0x7ef7f0	6	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::GetItem	-	-	3	-	0x7ef750:6	-
+0x627e10	62	0x7ef7b0	1	VectorClass<ColorScheme*>	ColorScheme*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ef790:1	-
+0x627e50	174	0x7ef7b0	2	VectorClass<ColorScheme*>	ColorScheme*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x627f00	39	0x7ef7b0	3	VectorClass<ColorScheme*>	ColorScheme*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x627f30	51	0x7ef7b0	4	VectorClass<ColorScheme*>	ColorScheme*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x627f70	27	0x7ef7b0	5	VectorClass<ColorScheme*>	ColorScheme*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x627f90	176	0x7ef790	2	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x628040	38	0x7ef790	4	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x6281f0	77	0x7ef7f0	1	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::operator==	-	-	3	-	0x7ef750:1	-
+0x6282e0	242	0x7ef7f0	2	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::SetCapacity	-	-	3	-	-	-
+0x6283e0	39	0x7ef7f0	3	VectorClass<HSVClass>	HSVClass	0x40ba50	no	-	VectorClass::Clear	-	-	3	-	-	-
+0x628410	83	0x7ef7f0	4	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::FindItemIndex	-	-	3	-	-	-
+0x628470	35	0x7ef7f0	5	VectorClass<HSVClass>	HSVClass	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	3	-	-	-
+0x6284a0	248	0x7ef750	2	DynamicVectorClass<HSVClass>	HSVClass	differs	no	-	DynamicVectorClass::SetCapacity	-	-	3	-	-	-
+0x6285a0	67	0x7ef750	4	DynamicVectorClass<HSVClass>	HSVClass	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	3	-	-	-
+0x6285f0	73	0x7ef7b0	0	VectorClass<ColorScheme*>	ColorScheme*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x628640	73	0x7ef790	0	DynamicVectorClass<ColorScheme*>	ColorScheme*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x628690	163	0x7ef770	0	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	260	-	-	-
+0x628760	73	0x7ef7f0	0	VectorClass<HSVClass>	HSVClass	0x40bc60	no	-	VectorClass::~VectorClass	-	-	3	-	-	-
+0x6287b0	73	0x7ef750	0	DynamicVectorClass<HSVClass>	HSVClass	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	3	-	-	-
+0x628800	42	0x7ef770	3	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	260	-	-	-
+0x628830	36	0x7ef770	5	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	260	-	-	-
+0x628860	50	0x7ef7d0	6	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::GetItem	-	-	260	-	0x7ef770:6	-
+0x6288a0	79	0x7ef7d0	1	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::operator==	-	-	260	-	0x7ef770:1	-
+0x6288f0	332	0x7ef7d0	2	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::SetCapacity	-	-	260	-	-	-
+0x628a40	39	0x7ef7d0	3	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40ba50	no	-	VectorClass::Clear	-	-	260	-	-	-
+0x628a70	86	0x7ef7d0	4	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::FindItemIndex	-	-	260	-	-	-
+0x628ad0	36	0x7ef7d0	5	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	260	-	-	-
+0x628bb0	339	0x7ef770	2	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	260	-	-	-
+0x628d80	70	0x7ef770	4	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	260	-	-	-
+0x628e80	73	0x7ef7d0	0	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	260	-	-	-
+0x645b10	73	0x7f022c	0	DynamicVectorClass<RGBClass>	RGBClass	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	3	-	-	-
+0x658890	42	0x7f042c	3	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	16	-	-	-
+0x6588c0	27	0x7f042c	5	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	16	-	-	-
+0x6588e0	41	0x7f044c	6	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	VectorClass::GetItem	-	-	16	-	0x7f042c:6	-
+0x658910	92	0x7f044c	1	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	VectorClass::operator==	-	-	16	-	0x7f042c:1	-
+0x658970	253	0x7f044c	2	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	VectorClass::SetCapacity	-	-	16	-	-	-
+0x658a70	39	0x7f044c	3	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40ba50	no	-	VectorClass::Clear	-	-	16	-	-	-
+0x658aa0	80	0x7f044c	4	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	VectorClass::FindItemIndex	-	-	16	-	-	-
+0x658af0	27	0x7f044c	5	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	16	-	-	-
+0x658b10	263	0x7f042c	2	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	16	-	-	-
+0x658c20	64	0x7f042c	4	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	16	-	-	-
+0x658c60	163	0x7f042c	0	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	16	-	-	-
+0x658d10	73	0x7f044c	0	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	16	-	-	-
+0x65a1e0	42	0x7f0484	3	DynamicVectorClass<RadBeam*>	RadBeam*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x65a210	27	0x7f0484	5	DynamicVectorClass<RadBeam*>	RadBeam*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x65a230	13	0x7f04a4	6	VectorClass<RadBeam*>	RadBeam*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0484:6	-
+0x65a240	62	0x7f04a4	1	VectorClass<RadBeam*>	RadBeam*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f0484:1	-
+0x65a280	174	0x7f04a4	2	VectorClass<RadBeam*>	RadBeam*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x65a330	39	0x7f04a4	3	VectorClass<RadBeam*>	RadBeam*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x65a360	51	0x7f04a4	4	VectorClass<RadBeam*>	RadBeam*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x65a3a0	27	0x7f04a4	5	VectorClass<RadBeam*>	RadBeam*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x65a3c0	176	0x7f0484	2	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x65a470	38	0x7f0484	4	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x65a4a0	73	0x7f04a4	0	VectorClass<RadBeam*>	RadBeam*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x65a4f0	73	0x7f0484	0	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x660c80	42	0x7f0aac	3	DynamicVectorClass<RadarEventClass*>	RadarEventClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x660cb0	27	0x7f0aac	5	DynamicVectorClass<RadarEventClass*>	RadarEventClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x660cd0	13	0x7f0acc	6	VectorClass<RadarEventClass*>	RadarEventClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0aac:6	-
+0x660ce0	62	0x7f0acc	1	VectorClass<RadarEventClass*>	RadarEventClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f0aac:1	-
+0x660d20	174	0x7f0acc	2	VectorClass<RadarEventClass*>	RadarEventClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x660dd0	39	0x7f0acc	3	VectorClass<RadarEventClass*>	RadarEventClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x660e00	51	0x7f0acc	4	VectorClass<RadarEventClass*>	RadarEventClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x660e40	27	0x7f0acc	5	VectorClass<RadarEventClass*>	RadarEventClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x660e60	176	0x7f0aac	2	DynamicVectorClass<RadarEventClass*>	RadarEventClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x660f50	38	0x7f0aac	4	DynamicVectorClass<RadarEventClass*>	RadarEventClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x660f80	73	0x7f0acc	0	VectorClass<RadarEventClass*>	RadarEventClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x660fd0	73	0x7f0aac	0	DynamicVectorClass<RadarEventClass*>	RadarEventClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x6647b0	42	0x7f0c2c	3	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x6647e0	27	0x7f0c2c	5	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x664800	13	0x7f0c4c	6	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0c2c:6	-
+0x664810	62	0x7f0c4c	1	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f0c2c:1	-
+0x664850	174	0x7f0c4c	2	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x664900	39	0x7f0c4c	3	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x664930	51	0x7f0c4c	4	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x664970	27	0x7f0c4c	5	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x664990	176	0x7f0c2c	2	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x664a40	38	0x7f0c2c	4	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x664a70	73	0x7f0c4c	0	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x664ac0	73	0x7f0c2c	0	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x67a410	42	0x7f0dcc	3	DynamicVectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	0x7f0d3c:3	-
+0x67a440	27	0x7f0dcc	5	DynamicVectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	0x7f0d3c:5	-
+0x67a460	13	0x7f0d5c	6	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0dcc:6 0x7f0d3c:6	-
+0x67a680	42	0x7f0dec	3	DynamicVectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	0x7f0d1c:3	-
+0x67a6b0	27	0x7f0dec	5	DynamicVectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	0x7f0d1c:5	-
+0x67a6d0	13	0x7f0d7c	6	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0dec:6 0x7f0d1c:6	-
+0x67a990	73	0x7f0d3c	0	TypeList<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40bc60	no	-	TypeList::~TypeList	-	-	4	-	-	-
+0x67a9e0	73	0x7f0d1c	0	TypeList<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40bc60	no	-	TypeList::~TypeList	-	-	4	-	-	-
+0x67aaf0	62	0x7f0d5c	1	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f0dcc:1 0x7f0d3c:1	-
+0x67ab30	174	0x7f0d5c	2	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x67abe0	39	0x7f0d5c	3	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x67ac10	51	0x7f0d5c	4	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x67ac50	27	0x7f0d5c	5	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x67acd0	176	0x7f0dcc	2	DynamicVectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	0x7f0d3c:2	-
+0x67add0	38	0x7f0dcc	4	DynamicVectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	0x7f0d3c:4	-
+0x67ae70	62	0x7f0d7c	1	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f0dec:1 0x7f0d1c:1	-
+0x67aeb0	174	0x7f0d7c	2	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x67af60	39	0x7f0d7c	3	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x67af90	51	0x7f0d7c	4	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x67afd0	27	0x7f0d7c	5	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x67b050	176	0x7f0dec	2	DynamicVectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	0x7f0d1c:2	-
+0x67b150	38	0x7f0dec	4	DynamicVectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	0x7f0d1c:4	-
+0x67c010	73	0x7f0d5c	0	VectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x67c060	73	0x7f0dcc	0	DynamicVectorClass<VoxelAnimTypeClass const*>	VoxelAnimTypeClass const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x67c0b0	73	0x7f0d7c	0	VectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x67c100	73	0x7f0dec	0	DynamicVectorClass<SmudgeTypeClass const*>	SmudgeTypeClass const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x69c4a0	42	0x7f12d4	3	TypeList<DiskID>	DiskID	0x40b640	no	-	DynamicVectorClass::Clear	copy	-	4	-	-	-
+0x69c4d0	27	0x7f12d4	5	TypeList<DiskID>	DiskID	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x69c4f0	13	0x7f1274	6	VectorClass<DiskID>	DiskID	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f12d4:6	-
+0x69c500	83	0x7f12b4	3	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::Clear	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69c580	29	0x7f1294	6	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::GetItem	-	Wstring	4	src/runtime/wstring.cpp	0x7f12b4:6	-
+0x69c5a0	42	0x7f11f4	3	DynamicVectorClass<MultiMission*>	MultiMission*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x69c5d0	27	0x7f11f4	5	DynamicVectorClass<MultiMission*>	MultiMission*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x69c5f0	13	0x7f1214	6	VectorClass<MultiMission*>	MultiMission*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f11f4:6	-
+0x69c600	42	0x7f11d4	3	DynamicVectorClass<GlobalPacketType*>	GlobalPacketType*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x69c630	27	0x7f11d4	5	DynamicVectorClass<GlobalPacketType*>	GlobalPacketType*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x69c650	13	0x7f1234	6	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f11d4:6	-
+0x69c660	42	0x7f11b4	3	DynamicVectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x69c690	27	0x7f11b4	5	DynamicVectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x69c6b0	13	0x7f1254	6	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f11b4:6	-
+0x69c6c0	73	0x7f12d4	0	TypeList<DiskID>	DiskID	0x40bc60	no	-	TypeList::~TypeList	-	-	4	-	-	-
+0x69c710	62	0x7f1274	1	VectorClass<DiskID>	DiskID	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f12d4:1	-
+0x69c750	174	0x7f1274	2	VectorClass<DiskID>	DiskID	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x69c800	39	0x7f1274	3	VectorClass<DiskID>	DiskID	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x69c830	51	0x7f1274	4	VectorClass<DiskID>	DiskID	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x69c870	27	0x7f1274	5	VectorClass<DiskID>	DiskID	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x69c890	176	0x7f12d4	2	TypeList<DiskID>	DiskID	0x40bae0	no	-	DynamicVectorClass::SetCapacity	copy	-	4	-	-	-
+0x69c940	38	0x7f12d4	4	TypeList<DiskID>	DiskID	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	copy	-	4	-	-	-
+0x69c970	76	0x7f1294	1	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::operator==	-	Wstring	4	src/runtime/wstring.cpp	0x7f12b4:1	-
+0x69c9c0	320	0x7f1294	2	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::SetCapacity	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69cb00	80	0x7f1294	3	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::Clear	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69cb50	74	0x7f1294	4	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::FindItemIndex	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69cbc0	313	0x7f12b4	2	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::SetCapacity	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69cd00	59	0x7f12b4	4	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::FindItemIndex	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69cd40	62	0x7f1214	1	VectorClass<MultiMission*>	MultiMission*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f11f4:1	-
+0x69cd80	174	0x7f1214	2	VectorClass<MultiMission*>	MultiMission*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x69ce30	39	0x7f1214	3	VectorClass<MultiMission*>	MultiMission*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x69ce60	51	0x7f1214	4	VectorClass<MultiMission*>	MultiMission*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x69cea0	27	0x7f1214	5	VectorClass<MultiMission*>	MultiMission*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x69cec0	176	0x7f11f4	2	DynamicVectorClass<MultiMission*>	MultiMission*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x69cf70	38	0x7f11f4	4	DynamicVectorClass<MultiMission*>	MultiMission*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x69cfa0	62	0x7f1234	1	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f11d4:1	-
+0x69cfe0	174	0x7f1234	2	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x69d090	39	0x7f1234	3	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x69d0c0	51	0x7f1234	4	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x69d100	27	0x7f1234	5	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x69d120	176	0x7f11d4	2	DynamicVectorClass<GlobalPacketType*>	GlobalPacketType*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x69d1d0	38	0x7f11d4	4	DynamicVectorClass<GlobalPacketType*>	GlobalPacketType*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x69d200	62	0x7f1254	1	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f11b4:1	-
+0x69d240	174	0x7f1254	2	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x69d2f0	39	0x7f1254	3	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x69d320	51	0x7f1254	4	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x69d360	27	0x7f1254	5	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x69d380	176	0x7f11b4	2	DynamicVectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x69d430	38	0x7f11b4	4	DynamicVectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x69d460	73	0x7f1274	0	VectorClass<DiskID>	DiskID	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x69d4b0	111	0x7f1294	0	VectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	VectorClass::~VectorClass	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69d520	111	0x7f12b4	0	DynamicVectorClass<Wstring>	Wstring	differs	yes	src/runtime/wstring.h	DynamicVectorClass::~DynamicVectorClass	-	Wstring	4	src/runtime/wstring.cpp	-	-
+0x69d590	73	0x7f1214	0	VectorClass<MultiMission*>	MultiMission*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x69d5e0	73	0x7f11f4	0	DynamicVectorClass<MultiMission*>	MultiMission*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x69d630	73	0x7f1234	0	VectorClass<GlobalPacketType*>	GlobalPacketType*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x69d680	73	0x7f11d4	0	DynamicVectorClass<GlobalPacketType*>	GlobalPacketType*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x69d6d0	73	0x7f1254	0	VectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x69d720	73	0x7f11b4	0	DynamicVectorClass<PhoneEntryClass*>	PhoneEntryClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x6b43b0	42	0x7f327c	3	DynamicVectorClass<UndoInfoStruct>	UndoInfoStruct	0x40b640	no	-	DynamicVectorClass::Clear	-	-	12	-	-	-
+0x6b43e0	36	0x7f327c	5	DynamicVectorClass<UndoInfoStruct>	UndoInfoStruct	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	12	-	-	-
+0x6b4410	40	0x7f329c	6	VectorClass<UndoInfoStruct>	UndoInfoStruct	differs	no	-	VectorClass::GetItem	-	-	12	-	0x7f327c:6	-
+0x6b4440	92	0x7f329c	1	VectorClass<UndoInfoStruct>	UndoInfoStruct	differs	no	-	VectorClass::operator==	-	-	12	-	0x7f327c:1	-
+0x6b44a0	253	0x7f329c	2	VectorClass<UndoInfoStruct>	UndoInfoStruct	differs	no	-	VectorClass::SetCapacity	-	-	12	-	-	-
+0x6b45a0	39	0x7f329c	3	VectorClass<UndoInfoStruct>	UndoInfoStruct	0x40ba50	no	-	VectorClass::Clear	-	-	12	-	-	-
+0x6b45d0	80	0x7f329c	4	VectorClass<UndoInfoStruct>	UndoInfoStruct	differs	no	-	VectorClass::FindItemIndex	-	-	12	-	-	-
+0x6b4620	36	0x7f329c	5	VectorClass<UndoInfoStruct>	UndoInfoStruct	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	12	-	-	-
+0x6b4650	259	0x7f327c	2	DynamicVectorClass<UndoInfoStruct>	UndoInfoStruct	differs	no	-	DynamicVectorClass::SetCapacity	-	-	12	-	-	-
+0x6b4760	64	0x7f327c	4	DynamicVectorClass<UndoInfoStruct>	UndoInfoStruct	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	12	-	-	-
+0x6b47a0	73	0x7f329c	0	VectorClass<UndoInfoStruct>	UndoInfoStruct	0x40bc60	no	-	VectorClass::~VectorClass	-	-	12	-	-	-
+0x6b47f0	73	0x7f327c	0	DynamicVectorClass<UndoInfoStruct>	UndoInfoStruct	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
+0x6ca7c0	42	0x7f3f6c	3	DynamicVectorClass<SubTitle*>	SubTitle*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x6ca7f0	27	0x7f3f6c	5	DynamicVectorClass<SubTitle*>	SubTitle*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x6ca810	13	0x7f3f8c	6	VectorClass<SubTitle*>	SubTitle*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f3f6c:6	-
+0x6ca820	62	0x7f3f8c	1	VectorClass<SubTitle*>	SubTitle*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f3f6c:1	-
+0x6ca860	176	0x7f3f6c	2	DynamicVectorClass<SubTitle*>	SubTitle*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x6ca910	38	0x7f3f6c	4	DynamicVectorClass<SubTitle*>	SubTitle*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x6ca9c0	73	0x7f3f6c	0	DynamicVectorClass<SubTitle*>	SubTitle*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x6caa10	174	0x7f3f8c	2	VectorClass<SubTitle*>	SubTitle*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x6caac0	39	0x7f3f8c	3	VectorClass<SubTitle*>	SubTitle*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x6caaf0	51	0x7f3f8c	4	VectorClass<SubTitle*>	SubTitle*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x6cab30	27	0x7f3f8c	5	VectorClass<SubTitle*>	SubTitle*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x6cab50	73	0x7f3f8c	0	VectorClass<SubTitle*>	SubTitle*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x6cf540	28	0x7f4154	6	VectorClass<SwizzlePointerClass>	SwizzlePointerClass	differs	yes	src/swizzle/swizzlemanagerclass.h	VectorClass::GetItem	-	SwizzlePointerClass	8	src/swizzle/swizzlemanagerclass.cpp	0x7f4134:6	-
+0x6cf560	62	0x7f4154	1	VectorClass<SwizzlePointerClass>	SwizzlePointerClass	differs	yes	src/swizzle/swizzlemanagerclass.h	VectorClass::operator==	-	SwizzlePointerClass	8	src/swizzle/swizzlemanagerclass.cpp	0x7f4134:1	-
+0x6cf5a0	240	0x7f4154	2	VectorClass<SwizzlePointerClass>	SwizzlePointerClass	differs	yes	src/swizzle/swizzlemanagerclass.h	VectorClass::SetCapacity	-	SwizzlePointerClass	8	src/swizzle/swizzlemanagerclass.cpp	-	-
+0x6cf6c0	51	0x7f4154	4	VectorClass<SwizzlePointerClass>	SwizzlePointerClass	differs	yes	src/swizzle/swizzlemanagerclass.h	VectorClass::FindItemIndex	-	SwizzlePointerClass	8	src/swizzle/swizzlemanagerclass.cpp	-	-
+0x6cf720	250	0x7f4134	2	DynamicVectorClass<SwizzlePointerClass>	SwizzlePointerClass	differs	yes	src/swizzle/swizzlemanagerclass.h	DynamicVectorClass::SetCapacity	-	SwizzlePointerClass	8	src/swizzle/swizzlemanagerclass.cpp	-	-
+0x6cf820	38	0x7f4134	4	DynamicVectorClass<SwizzlePointerClass>	SwizzlePointerClass	differs	yes	src/swizzle/swizzlemanagerclass.h	DynamicVectorClass::FindItemIndex	-	SwizzlePointerClass	8	src/swizzle/swizzlemanagerclass.cpp	-	-
+0x6dc540	56	0x7f42bc	6	VectorClass<DirtyAreaStruct>	DirtyAreaStruct	differs	yes	src/drawing/drawing.h	VectorClass::GetItem	-	DirtyAreaStruct	20	src/drawing/drawing.cpp	0x7f429c:6	-
+0x6dc580	42	0x7f42dc	3	DynamicVectorClass<ShadowControlClass*>	ShadowControlClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x6dc5b0	27	0x7f42dc	5	DynamicVectorClass<ShadowControlClass*>	ShadowControlClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x6dc5d0	13	0x7f42fc	6	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f42dc:6	-
+0x6dc5e0	114	0x7f42bc	1	VectorClass<DirtyAreaStruct>	DirtyAreaStruct	differs	yes	src/drawing/drawing.h	VectorClass::operator==	-	DirtyAreaStruct	20	src/drawing/drawing.cpp	0x7f429c:1	-
+0x6dc660	274	0x7f42bc	2	VectorClass<DirtyAreaStruct>	DirtyAreaStruct	differs	yes	src/drawing/drawing.h	VectorClass::SetCapacity	-	DirtyAreaStruct	20	src/drawing/drawing.cpp	-	-
+0x6dc7b0	111	0x7f42bc	4	VectorClass<DirtyAreaStruct>	DirtyAreaStruct	differs	yes	src/drawing/drawing.h	VectorClass::FindItemIndex	-	DirtyAreaStruct	20	src/drawing/drawing.cpp	-	-
+0x6dc850	286	0x7f429c	2	DynamicVectorClass<DirtyAreaStruct>	DirtyAreaStruct	differs	yes	src/drawing/drawing.h	DynamicVectorClass::SetCapacity	-	DirtyAreaStruct	20	src/drawing/drawing.cpp	-	-
+0x6dc970	95	0x7f429c	4	DynamicVectorClass<DirtyAreaStruct>	DirtyAreaStruct	differs	yes	src/drawing/drawing.h	DynamicVectorClass::FindItemIndex	-	DirtyAreaStruct	20	src/drawing/drawing.cpp	-	-
+0x6dc9d0	62	0x7f42fc	1	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f42dc:1	-
+0x6dca10	174	0x7f42fc	2	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x6dcac0	39	0x7f42fc	3	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x6dcaf0	51	0x7f42fc	4	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x6dcb30	27	0x7f42fc	5	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x6dcb50	176	0x7f42dc	2	DynamicVectorClass<ShadowControlClass*>	ShadowControlClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x6dcc00	38	0x7f42dc	4	DynamicVectorClass<ShadowControlClass*>	ShadowControlClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x6dccd0	73	0x7f42fc	0	VectorClass<ShadowControlClass*>	ShadowControlClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x6dcd20	73	0x7f42dc	0	DynamicVectorClass<ShadowControlClass*>	ShadowControlClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x6f21b0	53	0x7f4860	3	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x6f21f0	27	0x7f4860	5	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x6f2210	28	0x7f4840	6	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f4860:6	-
+0x6f2290	82	0x7f4840	1	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f4860:1	-
+0x6f22f0	257	0x7f4840	2	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x6f2400	50	0x7f4840	3	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x6f2440	70	0x7f4840	4	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x6f2490	27	0x7f4840	5	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x6f24b0	285	0x7f4860	2	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x6f2640	54	0x7f4860	4	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x6f2680	84	0x7f4840	0	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x6f2720	84	0x7f4860	0	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>>	DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x74bf90	13	0x7f65f4	6	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::GetItem	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
+0x74bff0	60	0x7f65f4	1	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::operator==	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
+0x74c030	167	0x7f65f4	2	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::SetCapacity	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
+0x74c110	49	0x7f65f4	4	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::FindItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
+0x74c150	24	0x7f65f4	5	VectorClass<unsigned char>	unsigned char	differs	yes	builtin	VectorClass::GetItemIndex	-	unsigned char	1	src/runtime/vectorclass.cpp	-	-
+0x753650	42	0x7f6904	3	DynamicVectorClass<VoxClass*>	VoxClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x753680	27	0x7f6904	5	DynamicVectorClass<VoxClass*>	VoxClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x7536a0	13	0x7f6924	6	VectorClass<VoxClass*>	VoxClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f6904:6	-
+0x7536b0	62	0x7f6924	1	VectorClass<VoxClass*>	VoxClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f6904:1	-
+0x7536f0	174	0x7f6924	2	VectorClass<VoxClass*>	VoxClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x7537a0	39	0x7f6924	3	VectorClass<VoxClass*>	VoxClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x7537d0	51	0x7f6924	4	VectorClass<VoxClass*>	VoxClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x753810	27	0x7f6924	5	VectorClass<VoxClass*>	VoxClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x753830	176	0x7f6904	2	DynamicVectorClass<VoxClass*>	VoxClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x7538e0	38	0x7f6904	4	DynamicVectorClass<VoxClass*>	VoxClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x753910	73	0x7f6924	0	VectorClass<VoxClass*>	VoxClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x753960	73	0x7f6904	0	DynamicVectorClass<VoxClass*>	VoxClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x75a430	42	0x7f6984	3	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x75a460	27	0x7f6984	5	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x75a480	13	0x7f69a4	6	VectorClass<MovieHandle*>	MovieHandle*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f6984:6	-
+0x75a490	62	0x7f69a4	1	VectorClass<MovieHandle*>	MovieHandle*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f6984:1	-
+0x75a4d0	174	0x7f69a4	2	VectorClass<MovieHandle*>	MovieHandle*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x75a580	39	0x7f69a4	3	VectorClass<MovieHandle*>	MovieHandle*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x75a5b0	51	0x7f69a4	4	VectorClass<MovieHandle*>	MovieHandle*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x75a5f0	27	0x7f69a4	5	VectorClass<MovieHandle*>	MovieHandle*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x75a610	176	0x7f6984	2	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x75a6c0	38	0x7f6984	4	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x75a6f0	73	0x7f69a4	0	VectorClass<MovieHandle*>	MovieHandle*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x75a740	73	0x7f6984	0	DynamicVectorClass<MovieHandle*>	MovieHandle*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x763ef0	53	0x7f6ed4	3	DynamicVectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	DynamicVectorClass::Clear	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x763f60	40	0x7f6ef4	6	VectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	VectorClass::GetItem	-	WaypointClass	12	src/map/waypointpathclass.cpp	0x7f6ed4:6	-
+0x763ff0	84	0x7f6ed4	0	DynamicVectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	DynamicVectorClass::~DynamicVectorClass	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x764050	84	0x7f6ef4	0	VectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	VectorClass::~VectorClass	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x7640b0	92	0x7f6ef4	1	VectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	VectorClass::operator==	-	WaypointClass	12	src/map/waypointpathclass.cpp	0x7f6ed4:1	-
+0x764110	270	0x7f6ef4	2	VectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	VectorClass::SetCapacity	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x764220	50	0x7f6ef4	3	VectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	VectorClass::Clear	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x764260	80	0x7f6ef4	4	VectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	VectorClass::FindItemIndex	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x7642e0	306	0x7f6ed4	2	DynamicVectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	DynamicVectorClass::SetCapacity	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x764420	64	0x7f6ed4	4	DynamicVectorClass<WaypointClass>	WaypointClass	differs	yes	src/map/waypointpathclass.h	DynamicVectorClass::FindItemIndex	-	WaypointClass	12	src/map/waypointpathclass.cpp	-	-
+0x765680	43	0x7f6f4c	3	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x7656b0	27	0x7f6f4c	5	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x7656d0	47	0x7f6f7c	6	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f6f4c:6	-
+0x7657f0	70	0x7f6f7c	1	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f6f4c:1	-
+0x765840	282	0x7f6f7c	2	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x765960	40	0x7f6f7c	3	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x765990	55	0x7f6f7c	4	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x7659d0	27	0x7f6f7c	5	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x7659f0	285	0x7f6f4c	2	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x765b10	42	0x7f6f4c	4	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x765b60	74	0x7f6f7c	0	VectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x765c20	74	0x7f6f4c	0	DynamicVectorClass<rc_ptr<WorldDominationTour::Conflict>>	rc_ptr<WorldDominationTour::Conflict>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x766800	43	0x7f6fd4	3	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x766830	27	0x7f6fd4	5	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x766850	47	0x7f6ff4	6	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f6fd4:6	-
+0x766bc0	70	0x7f6ff4	1	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f6fd4:1	-
+0x766c10	282	0x7f6ff4	2	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x766d30	40	0x7f6ff4	3	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x766d60	55	0x7f6ff4	4	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x766da0	27	0x7f6ff4	5	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x766dc0	285	0x7f6fd4	2	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x766f40	42	0x7f6fd4	4	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x766fc0	74	0x7f6ff4	0	VectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x767080	74	0x7f6fd4	0	DynamicVectorClass<rc_ptr<WorldDominationTour::GameOption>>	rc_ptr<WorldDominationTour::GameOption>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x769c50	43	0x7f7164	3	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x769c80	27	0x7f7164	5	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x769ca0	47	0x7f7184	6	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f7164:6	-
+0x769cd0	42	0x7f7144	3	DynamicVectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x769d00	27	0x7f7144	5	DynamicVectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x769d20	13	0x7f71a4	6	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f7144:6	-
+0x769d30	40	0x7f71e0	6	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	differs	no	-	VectorClass::GetItem	-	-	12	-	-	-
+0x769de0	70	0x7f7184	1	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f7164:1	-
+0x769e30	282	0x7f7184	2	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x769f50	40	0x7f7184	3	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x769f80	55	0x7f7184	4	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x769fc0	27	0x7f7184	5	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x769fe0	285	0x7f7164	2	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x76a100	42	0x7f7164	4	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x76a130	62	0x7f71a4	1	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f7144:1	-
+0x76a170	174	0x7f71a4	2	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x76a220	39	0x7f71a4	3	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x76a250	51	0x7f71a4	4	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x76a290	27	0x7f71a4	5	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x76a2b0	176	0x7f7144	2	DynamicVectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x76a360	38	0x7f7144	4	DynamicVectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x76a390	92	0x7f71e0	1	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	differs	no	-	VectorClass::operator==	-	-	12	-	-	-
+0x76a3f0	249	0x7f71e0	2	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	differs	no	-	VectorClass::SetCapacity	-	-	12	-	-	-
+0x76a4f0	39	0x7f71e0	3	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	0x40ba50	no	-	VectorClass::Clear	-	-	12	-	-	-
+0x76a520	80	0x7f71e0	4	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	differs	no	-	VectorClass::FindItemIndex	-	-	12	-	-	-
+0x76a570	36	0x7f71e0	5	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	12	-	-	-
+0x76a5c0	74	0x7f7184	0	VectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x76a680	74	0x7f7164	0	DynamicVectorClass<rc_ptr<WorldDominationTour::Territory>>	rc_ptr<WorldDominationTour::Territory>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x76a6d0	73	0x7f71a4	0	VectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x76a720	73	0x7f7144	0	DynamicVectorClass<WorldDominationTour::Map::AnimationPalette*>	WorldDominationTour::Map::AnimationPalette*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x76a770	73	0x7f71e0	0	VectorClass<WorldDominationTour::Centroid>	WorldDominationTour::Centroid	0x40bc60	no	-	VectorClass::~VectorClass	-	-	12	-	-	-
+0x76b710	43	0x7f7260	3	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
+0x76b740	27	0x7f7260	5	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
+0x76b760	47	0x7f7230	6	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::GetItem	-	-	8	-	0x7f7260:6	-
+0x76b870	70	0x7f7230	1	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::operator==	-	-	8	-	0x7f7260:1	-
+0x76b8c0	282	0x7f7230	2	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::SetCapacity	-	-	8	-	-	-
+0x76b9e0	40	0x7f7230	3	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::Clear	-	-	8	-	-	-
+0x76ba10	55	0x7f7230	4	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::FindItemIndex	-	-	8	-	-	-
+0x76ba50	27	0x7f7230	5	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
+0x76ba70	285	0x7f7260	2	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	8	-	-	-
+0x76bb90	42	0x7f7260	4	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	8	-	-	-
+0x76bbc0	74	0x7f7230	0	VectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
+0x76bc10	74	0x7f7260	0	DynamicVectorClass<rc_ptr<WDTTerritory>>	rc_ptr<WDTTerritory>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
+0x7ac970	42	0x7f78c4	3	DynamicVectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x7ac9a0	27	0x7f78c4	5	DynamicVectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x7ac9c0	13	0x7f78a4	6	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f78c4:6	-
+0x7ad090	62	0x7f78a4	1	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f78c4:1	-
+0x7ad0d0	174	0x7f78a4	2	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x7ad180	39	0x7f78a4	3	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x7ad1b0	51	0x7f78a4	4	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x7ad1f0	27	0x7f78a4	5	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x7ad210	176	0x7f78c4	2	DynamicVectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x7ad2c0	38	0x7f78c4	4	DynamicVectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x7ad370	73	0x7f78a4	0	VectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x7ad3c0	73	0x7f78c4	0	DynamicVectorClass<tConnInfoStruct*>	tConnInfoStruct*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x7b2840	42	0x7f7a1c	3	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
+0x7b2870	27	0x7f7a1c	5	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
+0x7b2890	13	0x7f7a3c	6	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f7a1c:6	-
+0x7b28a0	62	0x7f7a3c	1	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f7a1c:1	-
+0x7b28e0	174	0x7f7a3c	2	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
+0x7b2990	39	0x7f7a3c	3	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
+0x7b29c0	51	0x7f7a3c	4	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
+0x7b2a00	27	0x7f7a3c	5	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
+0x7b2a20	176	0x7f7a1c	2	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
+0x7b2ad0	38	0x7f7a1c	4	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
+0x7b2b00	73	0x7f7a3c	0	VectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
+0x7b2b50	73	0x7f7a1c	0	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType*>	WinsockInterfaceClass::WinsockBufferType*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-

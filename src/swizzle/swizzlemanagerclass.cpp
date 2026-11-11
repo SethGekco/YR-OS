@@ -165,3 +165,20 @@ void SwizzleManagerClass::ResolvePointers()
 	Swizzles_Old.Clear(); // through the vectors' vtables (slot 3)
 	Swizzles_New.Clear();
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SwizzlePointerClass: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x6CF850 VectorClass<SwizzlePointerClass>::~VectorClass() (deleting)
+// gamemd 0x6CF8A0 DynamicVectorClass<SwizzlePointerClass>::~DynamicVectorClass() (deleting)
+template VectorClass<SwizzlePointerClass>::~VectorClass();
+// gamemd 0x6CF690 VectorClass<SwizzlePointerClass>::Clear()
+template void VectorClass<SwizzlePointerClass>::Clear();
+// gamemd 0x6CF4F0 DynamicVectorClass<SwizzlePointerClass>::Clear()
+template void DynamicVectorClass<SwizzlePointerClass>::Clear();
+// gamemd 0x6CF700 VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const
+// gamemd 0x6CF520 VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const;

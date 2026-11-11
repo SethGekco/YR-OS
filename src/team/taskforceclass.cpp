@@ -28,3 +28,32 @@ long TaskForceClass::GetClassID(ClassID * id) const
 	*id = ClassID{0x61DE341E, 0x0774, 0x11D2, {0xAC, 0xA5, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TaskForceClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0390 VectorClass<TaskForceClass *>::~VectorClass() (deleting)
+// gamemd 0x4F03E0 DynamicVectorClass<TaskForceClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TaskForceClass *>::~VectorClass();
+// gamemd 0x4ECA20 VectorClass<TaskForceClass *>::operator==(VectorClass<TaskForceClass *> const &) const
+template bool VectorClass<TaskForceClass *>::operator==(VectorClass<TaskForceClass *> const &) const;
+// gamemd 0x4ECA60 VectorClass<TaskForceClass *>::SetCapacity(int, TaskForceClass * *)
+template bool VectorClass<TaskForceClass *>::SetCapacity(int, TaskForceClass * *);
+// gamemd 0x4ECBA0 DynamicVectorClass<TaskForceClass *>::SetCapacity(int, TaskForceClass * *)
+template bool DynamicVectorClass<TaskForceClass *>::SetCapacity(int, TaskForceClass * *);
+// gamemd 0x4ECB10 VectorClass<TaskForceClass *>::Clear()
+template void VectorClass<TaskForceClass *>::Clear();
+// gamemd 0x4E8B40 DynamicVectorClass<TaskForceClass *>::Clear()
+template void DynamicVectorClass<TaskForceClass *>::Clear();
+// gamemd 0x4ECB40 VectorClass<TaskForceClass *>::FindItemIndex(TaskForceClass * const &) const
+template int VectorClass<TaskForceClass *>::FindItemIndex(TaskForceClass * const &) const;
+// gamemd 0x4ECC50 DynamicVectorClass<TaskForceClass *>::FindItemIndex(TaskForceClass * const &) const
+template int DynamicVectorClass<TaskForceClass *>::FindItemIndex(TaskForceClass * const &) const;
+// gamemd 0x4ECB80 VectorClass<TaskForceClass *>::GetItemIndex(TaskForceClass * const *) const
+// gamemd 0x4E8B70 VectorClass<TaskForceClass *>::GetItemIndex(TaskForceClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TaskForceClass *>::GetItemIndex(TaskForceClass * const *) const;
+// gamemd 0x4E8B90 VectorClass<TaskForceClass *>::GetItem(int) const
+template TaskForceClass * VectorClass<TaskForceClass *>::GetItem(int) const;

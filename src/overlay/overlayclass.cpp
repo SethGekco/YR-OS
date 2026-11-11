@@ -101,3 +101,32 @@ bool OverlayClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	return ObjectClass::Unlimbo(coords, facing);
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for OverlayClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFCB0 VectorClass<OverlayClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFD00 DynamicVectorClass<OverlayClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<OverlayClass *>::~VectorClass();
+// gamemd 0x4EB000 VectorClass<OverlayClass *>::operator==(VectorClass<OverlayClass *> const &) const
+template bool VectorClass<OverlayClass *>::operator==(VectorClass<OverlayClass *> const &) const;
+// gamemd 0x4EB040 VectorClass<OverlayClass *>::SetCapacity(int, OverlayClass * *)
+template bool VectorClass<OverlayClass *>::SetCapacity(int, OverlayClass * *);
+// gamemd 0x4EB180 DynamicVectorClass<OverlayClass *>::SetCapacity(int, OverlayClass * *)
+template bool DynamicVectorClass<OverlayClass *>::SetCapacity(int, OverlayClass * *);
+// gamemd 0x4EB0F0 VectorClass<OverlayClass *>::Clear()
+template void VectorClass<OverlayClass *>::Clear();
+// gamemd 0x4E8720 DynamicVectorClass<OverlayClass *>::Clear()
+template void DynamicVectorClass<OverlayClass *>::Clear();
+// gamemd 0x4EB120 VectorClass<OverlayClass *>::FindItemIndex(OverlayClass * const &) const
+template int VectorClass<OverlayClass *>::FindItemIndex(OverlayClass * const &) const;
+// gamemd 0x4EB230 DynamicVectorClass<OverlayClass *>::FindItemIndex(OverlayClass * const &) const
+template int DynamicVectorClass<OverlayClass *>::FindItemIndex(OverlayClass * const &) const;
+// gamemd 0x4EB160 VectorClass<OverlayClass *>::GetItemIndex(OverlayClass * const *) const
+// gamemd 0x4E8750 VectorClass<OverlayClass *>::GetItemIndex(OverlayClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<OverlayClass *>::GetItemIndex(OverlayClass * const *) const;
+// gamemd 0x4E8770 VectorClass<OverlayClass *>::GetItem(int) const
+template OverlayClass * VectorClass<OverlayClass *>::GetItem(int) const;

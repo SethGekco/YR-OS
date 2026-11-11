@@ -107,40 +107,44 @@ int main()
 	Check("DeleteTrigger without a type", action.DeleteTrigger(nullptr, nullptr, nullptr, cell) && !disabled.Destroyed);
 
 	// A fresh ObjectClass starts in limbo; the placed ones leave it.
-	FakeTechno sleeper;
+	FakeFoot sleeper;
 	sleeper.CurrentMission = Mission::Sleep;
 	sleeper.Health = 10;
 	sleeper.IsAlive = true;
 	sleeper.IsOnMap = true;
 	sleeper.InLimbo = false;
-	FakeTechno own;
+	FakeFoot own;
 	own.CurrentMission = Mission::Sleep;
 	own.Health = 10;
 	own.IsAlive = true;
 	own.IsOnMap = true;
 	own.InLimbo = false;
 	own.Owner = &house;
-	FakeTechno awake;
+	FakeFoot awake;
 	awake.CurrentMission = Mission::Guard;
 	awake.Health = 10;
 	awake.IsAlive = true;
 	awake.IsOnMap = true;
 	awake.InLimbo = false;
-	FakeTechno limbo;
+	FakeFoot limbo;
 	limbo.CurrentMission = Mission::Sleep;
 	limbo.Health = 10;
 	limbo.IsAlive = true;
 	limbo.IsOnMap = true;
 	limbo.InLimbo = true;
-	TechnoClass * technos[4] = {&sleeper, &own, &awake, &limbo};
-	TechnoClass::ArrayItems = technos;
-	TechnoClass::ArrayCount = 4;
+	// The list is FootClass::Array (0x8B3DC0); the four feet stand in for
+	// its contents while the handler runs.
+	FootClass * feet[4] = {&sleeper, &own, &awake, &limbo};
+	FootClass ** const savedItems = FootClass::Array.Items;
+	int const savedCount = FootClass::Array.Count;
+	FootClass::Array.Items = feet;
+	FootClass::Array.Count = 4;
 	Check("WakeupAllIdle", action.WakeupAllIdle(&house, nullptr, nullptr, cell));
 	Check("the sleeper is sent to guard", sleeper.QueuedMission == Mission::Guard);
 	Check("the house's own, the awake and the limboed are not", own.QueuedMission == Mission::None
 		&& awake.QueuedMission == Mission::None && limbo.QueuedMission == Mission::None);
-	TechnoClass::ArrayItems = nullptr;
-	TechnoClass::ArrayCount = 0;
+	FootClass::Array.Items = savedItems;
+	FootClass::Array.Count = savedCount;
 
 	action.Value = 1;
 	Check("SetVeinGrowth", action.SetVeinGrowth(nullptr, nullptr, nullptr, cell) && scenario.VeinGrowthEnabled);

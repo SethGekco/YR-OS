@@ -188,3 +188,32 @@ void RadSiteClass::DecreaseRadiation()
 		}
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for RadSiteClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x65C1B0 VectorClass<RadSiteClass *>::~VectorClass() (deleting)
+// gamemd 0x65C200 DynamicVectorClass<RadSiteClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<RadSiteClass *>::~VectorClass();
+// gamemd 0x65BF50 VectorClass<RadSiteClass *>::operator==(VectorClass<RadSiteClass *> const &) const
+template bool VectorClass<RadSiteClass *>::operator==(VectorClass<RadSiteClass *> const &) const;
+// gamemd 0x65BF90 VectorClass<RadSiteClass *>::SetCapacity(int, RadSiteClass * *)
+template bool VectorClass<RadSiteClass *>::SetCapacity(int, RadSiteClass * *);
+// gamemd 0x65C0D0 DynamicVectorClass<RadSiteClass *>::SetCapacity(int, RadSiteClass * *)
+template bool DynamicVectorClass<RadSiteClass *>::SetCapacity(int, RadSiteClass * *);
+// gamemd 0x65C040 VectorClass<RadSiteClass *>::Clear()
+template void VectorClass<RadSiteClass *>::Clear();
+// gamemd 0x65BEF0 DynamicVectorClass<RadSiteClass *>::Clear()
+template void DynamicVectorClass<RadSiteClass *>::Clear();
+// gamemd 0x65C070 VectorClass<RadSiteClass *>::FindItemIndex(RadSiteClass * const &) const
+template int VectorClass<RadSiteClass *>::FindItemIndex(RadSiteClass * const &) const;
+// gamemd 0x65C180 DynamicVectorClass<RadSiteClass *>::FindItemIndex(RadSiteClass * const &) const
+template int DynamicVectorClass<RadSiteClass *>::FindItemIndex(RadSiteClass * const &) const;
+// gamemd 0x65C0B0 VectorClass<RadSiteClass *>::GetItemIndex(RadSiteClass * const *) const
+// gamemd 0x65BF20 VectorClass<RadSiteClass *>::GetItemIndex(RadSiteClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<RadSiteClass *>::GetItemIndex(RadSiteClass * const *) const;
+// gamemd 0x65BF40 VectorClass<RadSiteClass *>::GetItem(int) const
+template RadSiteClass * VectorClass<RadSiteClass *>::GetItem(int) const;

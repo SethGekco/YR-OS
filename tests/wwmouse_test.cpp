@@ -29,7 +29,12 @@ void Check(char const * what, bool ok)
 
 int main()
 {
-	WWMouseClass mouse{};
+	// Slot 1 (0x7B8A00, not converted) is pure.
+	struct Mouse : WWMouseClass
+	{
+		void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	};
+	Mouse mouse{};
 	Check("ref count zero", mouse.GetRefCount() == 0 && !mouse.IsRefCountNegative());
 	mouse.RefCount = -2;
 	Check("ref count negative", mouse.GetRefCount() == -2 && mouse.IsRefCountNegative());

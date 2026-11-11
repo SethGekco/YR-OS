@@ -170,3 +170,22 @@ template bool DynamicVectorClass<Kamikaze::KamikazeControl *>::SetCapacity(int, 
 template void DynamicVectorClass<Kamikaze::KamikazeControl *>::Clear();
 // gamemd 0x54EB20 DynamicVectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::KamikazeControl * const &) const
 template int DynamicVectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::KamikazeControl * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for Kamikaze::KamikazeControl *:
+// each is a template body of runtime/vectorclass.h again (tools/vectors.py
+// compared its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x54EB50 VectorClass<Kamikaze::KamikazeControl *>::~VectorClass() (deleting)
+// gamemd 0x54EBA0 DynamicVectorClass<Kamikaze::KamikazeControl *>::~DynamicVectorClass() (deleting)
+template VectorClass<Kamikaze::KamikazeControl *>::~VectorClass();
+// gamemd 0x54E8F0 VectorClass<Kamikaze::KamikazeControl *>::operator==(VectorClass<Kamikaze::KamikazeControl *> const &) const
+template bool VectorClass<Kamikaze::KamikazeControl *>::operator==(VectorClass<Kamikaze::KamikazeControl *> const &) const;
+// gamemd 0x54EA10 VectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::KamikazeControl * const &) const
+template int VectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::KamikazeControl * const &) const;
+// gamemd 0x54EA50 VectorClass<Kamikaze::KamikazeControl *>::GetItemIndex(Kamikaze::KamikazeControl * const *) const
+// gamemd 0x54E8C0 VectorClass<Kamikaze::KamikazeControl *>::GetItemIndex(Kamikaze::KamikazeControl * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<Kamikaze::KamikazeControl *>::GetItemIndex(Kamikaze::KamikazeControl * const *) const;
+// gamemd 0x54E8E0 VectorClass<Kamikaze::KamikazeControl *>::GetItem(int) const
+template Kamikaze::KamikazeControl * VectorClass<Kamikaze::KamikazeControl *>::GetItem(int) const;

@@ -192,3 +192,32 @@ void * MixFileClass::Retrieve(char const * filename, bool asShape)
 	}
 	return data;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for MixFileClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x40D800 VectorClass<MixFileClass *>::~VectorClass() (deleting)
+// gamemd 0x40D850 DynamicVectorClass<MixFileClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<MixFileClass *>::~VectorClass();
+// gamemd 0x40D5A0 VectorClass<MixFileClass *>::operator==(VectorClass<MixFileClass *> const &) const
+template bool VectorClass<MixFileClass *>::operator==(VectorClass<MixFileClass *> const &) const;
+// gamemd 0x40D5E0 VectorClass<MixFileClass *>::SetCapacity(int, MixFileClass * *)
+template bool VectorClass<MixFileClass *>::SetCapacity(int, MixFileClass * *);
+// gamemd 0x40D720 DynamicVectorClass<MixFileClass *>::SetCapacity(int, MixFileClass * *)
+template bool DynamicVectorClass<MixFileClass *>::SetCapacity(int, MixFileClass * *);
+// gamemd 0x40D690 VectorClass<MixFileClass *>::Clear()
+template void VectorClass<MixFileClass *>::Clear();
+// gamemd 0x40D540 DynamicVectorClass<MixFileClass *>::Clear()
+template void DynamicVectorClass<MixFileClass *>::Clear();
+// gamemd 0x40D6C0 VectorClass<MixFileClass *>::FindItemIndex(MixFileClass * const &) const
+template int VectorClass<MixFileClass *>::FindItemIndex(MixFileClass * const &) const;
+// gamemd 0x40D7D0 DynamicVectorClass<MixFileClass *>::FindItemIndex(MixFileClass * const &) const
+template int DynamicVectorClass<MixFileClass *>::FindItemIndex(MixFileClass * const &) const;
+// gamemd 0x40D700 VectorClass<MixFileClass *>::GetItemIndex(MixFileClass * const *) const
+// gamemd 0x40D570 VectorClass<MixFileClass *>::GetItemIndex(MixFileClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<MixFileClass *>::GetItemIndex(MixFileClass * const *) const;
+// gamemd 0x40D590 VectorClass<MixFileClass *>::GetItem(int) const
+template MixFileClass * VectorClass<MixFileClass *>::GetItem(int) const;

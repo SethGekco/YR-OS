@@ -92,3 +92,22 @@ template bool DynamicVectorClass<LineTrail *>::SetCapacity(int, LineTrail * *);
 template void DynamicVectorClass<LineTrail *>::Clear();
 // gamemd 0x557140 DynamicVectorClass<LineTrail *>::FindItemIndex(LineTrail * const &) const
 template int DynamicVectorClass<LineTrail *>::FindItemIndex(LineTrail * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for LineTrail *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x557170 VectorClass<LineTrail *>::~VectorClass() (deleting)
+// gamemd 0x5571C0 DynamicVectorClass<LineTrail *>::~DynamicVectorClass() (deleting)
+template VectorClass<LineTrail *>::~VectorClass();
+// gamemd 0x556F10 VectorClass<LineTrail *>::operator==(VectorClass<LineTrail *> const &) const
+template bool VectorClass<LineTrail *>::operator==(VectorClass<LineTrail *> const &) const;
+// gamemd 0x557030 VectorClass<LineTrail *>::FindItemIndex(LineTrail * const &) const
+template int VectorClass<LineTrail *>::FindItemIndex(LineTrail * const &) const;
+// gamemd 0x557070 VectorClass<LineTrail *>::GetItemIndex(LineTrail * const *) const
+// gamemd 0x556EE0 VectorClass<LineTrail *>::GetItemIndex(LineTrail * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<LineTrail *>::GetItemIndex(LineTrail * const *) const;
+// gamemd 0x556F00 VectorClass<LineTrail *>::GetItem(int) const
+template LineTrail * VectorClass<LineTrail *>::GetItem(int) const;

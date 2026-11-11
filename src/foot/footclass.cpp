@@ -747,3 +747,102 @@ bool FootClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	return true;
 }
+
+#include "building/buildingclass.h"
+
+namespace {
+
+// What both sensor slots share: the walk over the circle of `range` cells
+// around `cell` (the foot's own cell for the zero cell at 0x8B3D88).
+template<class Visit>
+void AroundFoot(FootClass const * foot, CellStruct cell, int range, Visit visit)
+{
+	if (cell.X == InitialValues::g_8b3d88 && cell.Y == InitialValues::g_8b3d8a) {
+		CoordStruct where;
+		foot->GetCoords(&where); // slot 18
+		cell.X = static_cast<short>((where.X + ((where.X >> 31) & 0xFF)) >> 8);
+		cell.Y = static_cast<short>((where.Y + ((where.Y >> 31) & 0xFF)) >> 8);
+	}
+	for (int dy = -range; dy < range; ++dy) {
+		for (int dx = -range; dx < range; ++dx) {
+			if (dx * dx + dy * dy < range * range) {
+				// 16-bit sums.
+				CellStruct const at{static_cast<short>(cell.X + dx), static_cast<short>(cell.Y + dy)};
+				visit(MapClass::Instance.GetCellAt(at));
+			}
+		}
+	}
+}
+
+// Every foot standing on the cell hears of the change, and a building
+// there that is not the player's and is not drawn the normal way is
+// redrawn.
+void TellSensed(CellClass * under)
+{
+	for (ObjectClass * object = under->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4; +0x30
+		AbstractType const kind = object->WhatAmI();
+		if (kind == AbstractType::Unit || kind == AbstractType::Infantry || kind == AbstractType::Aircraft) {
+			static_cast<TechnoClass *>(object)->Sensed(); // slot 264
+		}
+	}
+	BuildingClass * const building = static_cast<BuildingClass *>(under->GetBuilding());
+	if (building != nullptr && building->Owner != HouseClass::CurrentPlayer // +0x21C; 0xA83D4C
+		&& building->VisualCharacter(0, nullptr) != 0) { // slot 26
+		building->NeedsRedraw = true; // +0x80
+	}
+}
+
+} // namespace
+
+// gamemd 0x4DE7B0 FootClass::AddSensorsAt(CellStruct)
+void FootClass::AddSensorsAt(CellStruct cell)
+{
+	int const range = GetTechnoType()->SensorsSight;                 // slot 33; +0x5F0
+	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex); // +0x21C, +0x30
+	AroundFoot(this, cell, range, [owner](CellClass * under) {
+		under->Sensors_AddOfHouse(owner);
+		TellSensed(under);
+	});
+}
+
+// gamemd 0x4DE940 FootClass::RemoveSensorsAt(CellStruct)
+void FootClass::RemoveSensorsAt(CellStruct cell)
+{
+	int const range = GetTechnoType()->SensorsSight;
+	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);
+	AroundFoot(this, cell, range, [owner](CellClass * under) {
+		if (under->IsSensedByHouse(static_cast<int>(owner))) {
+			under->Sensors_RemOfHouse(owner);
+			TellSensed(under);
+		}
+	});
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for FootClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4E0CE0 VectorClass<FootClass *>::~VectorClass() (deleting)
+// gamemd 0x4E0D30 DynamicVectorClass<FootClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<FootClass *>::~VectorClass();
+// gamemd 0x4E0580 VectorClass<FootClass *>::operator==(VectorClass<FootClass *> const &) const
+template bool VectorClass<FootClass *>::operator==(VectorClass<FootClass *> const &) const;
+// gamemd 0x4E05C0 VectorClass<FootClass *>::SetCapacity(int, FootClass * *)
+template bool VectorClass<FootClass *>::SetCapacity(int, FootClass * *);
+// gamemd 0x4E0700 DynamicVectorClass<FootClass *>::SetCapacity(int, FootClass * *)
+template bool DynamicVectorClass<FootClass *>::SetCapacity(int, FootClass * *);
+// gamemd 0x4E0670 VectorClass<FootClass *>::Clear()
+template void VectorClass<FootClass *>::Clear();
+// gamemd 0x4E01F0 DynamicVectorClass<FootClass *>::Clear()
+template void DynamicVectorClass<FootClass *>::Clear();
+// gamemd 0x4E06A0 VectorClass<FootClass *>::FindItemIndex(FootClass * const &) const
+template int VectorClass<FootClass *>::FindItemIndex(FootClass * const &) const;
+// gamemd 0x4E07B0 DynamicVectorClass<FootClass *>::FindItemIndex(FootClass * const &) const
+template int DynamicVectorClass<FootClass *>::FindItemIndex(FootClass * const &) const;
+// gamemd 0x4E06E0 VectorClass<FootClass *>::GetItemIndex(FootClass * const *) const
+// gamemd 0x4E0220 VectorClass<FootClass *>::GetItemIndex(FootClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<FootClass *>::GetItemIndex(FootClass * const *) const;
+// gamemd 0x4E0240 VectorClass<FootClass *>::GetItem(int) const
+template FootClass * VectorClass<FootClass *>::GetItem(int) const;

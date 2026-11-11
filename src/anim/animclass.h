@@ -95,6 +95,7 @@ public:
 	StageClass Animation;             // +0xAC  Value is the current frame
 	AnimTypeClass * Type = nullptr;   // +0xC8
 	ObjectClass * OwnerObject = nullptr; // +0xCC  the object the animation follows
+	int ZAdjust = 0;                  // +0x100
 	int YSortAdjust = 0;              // +0x104  the type's YSortAdjust
 	bool IsBuildingAnim = false;      // +0x118
 	bool UnderTemporal = false;       // +0x119  the building it belongs to is being warped out

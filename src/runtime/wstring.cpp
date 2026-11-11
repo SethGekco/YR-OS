@@ -1163,3 +1163,13 @@ void WideWstring::FromNarrow(Wstring const & narrow)
 	WideCopy(Buffer, wide);
 	delete[] wide;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for Wstring: each is a template
+// body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x69CBA0 VectorClass<Wstring>::GetItemIndex(Wstring const *) const
+// gamemd 0x69C560 VectorClass<Wstring>::GetItemIndex(Wstring const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<Wstring>::GetItemIndex(Wstring const *) const;

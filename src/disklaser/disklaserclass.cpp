@@ -53,3 +53,32 @@ void DiskLaserClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for DiskLaserClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4A8030 VectorClass<DiskLaserClass *>::~VectorClass() (deleting)
+// gamemd 0x4A8080 DynamicVectorClass<DiskLaserClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<DiskLaserClass *>::~VectorClass();
+// gamemd 0x4A7D80 VectorClass<DiskLaserClass *>::operator==(VectorClass<DiskLaserClass *> const &) const
+template bool VectorClass<DiskLaserClass *>::operator==(VectorClass<DiskLaserClass *> const &) const;
+// gamemd 0x4A7DC0 VectorClass<DiskLaserClass *>::SetCapacity(int, DiskLaserClass * *)
+template bool VectorClass<DiskLaserClass *>::SetCapacity(int, DiskLaserClass * *);
+// gamemd 0x4A7F00 DynamicVectorClass<DiskLaserClass *>::SetCapacity(int, DiskLaserClass * *)
+template bool DynamicVectorClass<DiskLaserClass *>::SetCapacity(int, DiskLaserClass * *);
+// gamemd 0x4A7E70 VectorClass<DiskLaserClass *>::Clear()
+template void VectorClass<DiskLaserClass *>::Clear();
+// gamemd 0x4A7D20 DynamicVectorClass<DiskLaserClass *>::Clear()
+template void DynamicVectorClass<DiskLaserClass *>::Clear();
+// gamemd 0x4A7EA0 VectorClass<DiskLaserClass *>::FindItemIndex(DiskLaserClass * const &) const
+template int VectorClass<DiskLaserClass *>::FindItemIndex(DiskLaserClass * const &) const;
+// gamemd 0x4A7FB0 DynamicVectorClass<DiskLaserClass *>::FindItemIndex(DiskLaserClass * const &) const
+template int DynamicVectorClass<DiskLaserClass *>::FindItemIndex(DiskLaserClass * const &) const;
+// gamemd 0x4A7EE0 VectorClass<DiskLaserClass *>::GetItemIndex(DiskLaserClass * const *) const
+// gamemd 0x4A7D50 VectorClass<DiskLaserClass *>::GetItemIndex(DiskLaserClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<DiskLaserClass *>::GetItemIndex(DiskLaserClass * const *) const;
+// gamemd 0x4A7D70 VectorClass<DiskLaserClass *>::GetItem(int) const
+template DiskLaserClass * VectorClass<DiskLaserClass *>::GetItem(int) const;

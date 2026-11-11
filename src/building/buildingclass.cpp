@@ -765,3 +765,109 @@ void BuildingClass::DisguiseDetectorDeactivate(CellStruct cell)
 	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);
 	AroundBuilding(this, cell, range, [owner](CellClass * under) { under->DisguiseSensors_RemOfHouse(owner); });
 }
+
+#include "foggedobject/foggedobjectclass.h"
+
+// gamemd 0x457AA0 BuildingClass::FreezeInFog(DynamicVectorClass<FoggedObjectClass*>*, CellClass*, bool)
+void BuildingClass::FreezeInFog(DynamicVectorClass<FoggedObjectClass *> * list, CellClass * cell, bool flag)
+{
+	CellStruct const * foundation = Type->GetFoundationData(false); // +0x520; type slot 36
+	Deselect(); // slot 84
+	// A failed allocation leaves a null entry in the lists, as in the
+	// original.
+	FoggedObjectClass * const fogged = new (std::nothrow) FoggedObjectClass(this, flag);
+	CellStruct origin;
+	GetMapCoords(&origin); // slot 110
+	for (; !(foundation->X == 0x7FFF && foundation->Y == 0x7FFF); ++foundation) {
+		// 16-bit sums.
+		CellStruct const at{static_cast<short>(foundation->X + origin.X), static_cast<short>(foundation->Y + origin.Y)};
+		CellClass * const here = MapClass::Instance.GetCellAt(at); // 0x87F7E8
+		if (cell != nullptr && here == cell) {
+			list->AddItem(fogged); // inlined
+			continue;
+		}
+		if (here->FoggedObjects == nullptr) { // +0x28
+			// The original calls through the null pointer when this
+			// allocation fails; here the cell is skipped then.
+			here->FoggedObjects = new (std::nothrow) DynamicVectorClass<FoggedObjectClass *>();
+			if (here->FoggedObjects == nullptr) {
+				continue;
+			}
+			here->FoggedObjects->SetCapacity(1, nullptr); // slot 2
+			here->FoggedObjects->CapacityIncrement = 1;    // +0x14
+		}
+		here->FoggedObjects->AddItem(fogged); // inlined
+	}
+}
+
+namespace {
+
+// Every unit, infantry and aircraft standing on the cell hears of the
+// change in sensing (TechnoClass slot 264).
+void TellFeetSensed(CellClass * under)
+{
+	for (ObjectClass * object = under->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4; +0x30
+		AbstractType const kind = object->WhatAmI();
+		if (kind == AbstractType::Unit || kind == AbstractType::Infantry || kind == AbstractType::Aircraft) {
+			static_cast<TechnoClass *>(object)->Sensed();
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x455820 BuildingClass::SensorArrayActivate(CellStruct)
+void BuildingClass::SensorArrayActivate(CellStruct cell)
+{
+	if (!IsPowerOnline()) { // slot 212
+		return;
+	}
+	int const range = Type->SensorsSight;                             // +0x520, +0x5F0
+	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);  // +0x21C, +0x30
+	AroundBuilding(this, cell, range, [owner](CellClass * under) {
+		under->Sensors_AddOfHouse(owner);
+		TellFeetSensed(under);
+	});
+}
+
+// gamemd 0x4556D0 BuildingClass::SensorArrayDeactivate(CellStruct)
+void BuildingClass::SensorArrayDeactivate(CellStruct cell)
+{
+	// Quirk: the radius is the type's CloakRadiusInCells, read as a signed
+	// byte, where Activate used SensorsSight.
+	int const range = static_cast<signed char>(Type->CloakRadiusInCells); // type +0x1707
+	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);
+	AroundBuilding(this, cell, range, [owner](CellClass * under) {
+		under->Sensors_RemOfHouse(owner);
+		TellFeetSensed(under);
+	});
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for BuildingClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF580 VectorClass<BuildingClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF5D0 DynamicVectorClass<BuildingClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<BuildingClass *>::~VectorClass();
+// gamemd 0x4E9460 VectorClass<BuildingClass *>::operator==(VectorClass<BuildingClass *> const &) const
+template bool VectorClass<BuildingClass *>::operator==(VectorClass<BuildingClass *> const &) const;
+// gamemd 0x4E94A0 VectorClass<BuildingClass *>::SetCapacity(int, BuildingClass * *)
+template bool VectorClass<BuildingClass *>::SetCapacity(int, BuildingClass * *);
+// gamemd 0x4E95E0 DynamicVectorClass<BuildingClass *>::SetCapacity(int, BuildingClass * *)
+template bool DynamicVectorClass<BuildingClass *>::SetCapacity(int, BuildingClass * *);
+// gamemd 0x4E9550 VectorClass<BuildingClass *>::Clear()
+template void VectorClass<BuildingClass *>::Clear();
+// gamemd 0x4E82F0 DynamicVectorClass<BuildingClass *>::Clear()
+template void DynamicVectorClass<BuildingClass *>::Clear();
+// gamemd 0x4E9580 VectorClass<BuildingClass *>::FindItemIndex(BuildingClass * const &) const
+template int VectorClass<BuildingClass *>::FindItemIndex(BuildingClass * const &) const;
+// gamemd 0x4E9690 DynamicVectorClass<BuildingClass *>::FindItemIndex(BuildingClass * const &) const
+template int DynamicVectorClass<BuildingClass *>::FindItemIndex(BuildingClass * const &) const;
+// gamemd 0x4E95C0 VectorClass<BuildingClass *>::GetItemIndex(BuildingClass * const *) const
+// gamemd 0x4E8320 VectorClass<BuildingClass *>::GetItemIndex(BuildingClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BuildingClass *>::GetItemIndex(BuildingClass * const *) const;
+// gamemd 0x4E8340 VectorClass<BuildingClass *>::GetItem(int) const
+template BuildingClass * VectorClass<BuildingClass *>::GetItem(int) const;

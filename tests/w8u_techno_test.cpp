@@ -110,6 +110,8 @@ class Smoke : public ParticleSystemClass
 public:
 	void Update() override {}
 	void DrawIt(Point2D const *, RectangleStruct const *) const override {}
+	// ObjectClass slot 91 is pure (no body is converted yet).
+	DamageState ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *) override { return DamageState::Unaffected; }
 	void UnInit() override { ++Gone; }
 	int Gone = 0;
 };

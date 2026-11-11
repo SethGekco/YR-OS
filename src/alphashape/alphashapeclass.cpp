@@ -70,3 +70,32 @@ void AlphaShapeClass::ComputeCRC(CRCEngine & crc) const
 	crc(Rect.Width);
 	crc(Rect.Height);
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AlphaShapeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x421AC0 VectorClass<AlphaShapeClass *>::~VectorClass() (deleting)
+// gamemd 0x421B10 DynamicVectorClass<AlphaShapeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AlphaShapeClass *>::~VectorClass();
+// gamemd 0x421860 VectorClass<AlphaShapeClass *>::operator==(VectorClass<AlphaShapeClass *> const &) const
+template bool VectorClass<AlphaShapeClass *>::operator==(VectorClass<AlphaShapeClass *> const &) const;
+// gamemd 0x4218A0 VectorClass<AlphaShapeClass *>::SetCapacity(int, AlphaShapeClass * *)
+template bool VectorClass<AlphaShapeClass *>::SetCapacity(int, AlphaShapeClass * *);
+// gamemd 0x4219E0 DynamicVectorClass<AlphaShapeClass *>::SetCapacity(int, AlphaShapeClass * *)
+template bool DynamicVectorClass<AlphaShapeClass *>::SetCapacity(int, AlphaShapeClass * *);
+// gamemd 0x421950 VectorClass<AlphaShapeClass *>::Clear()
+template void VectorClass<AlphaShapeClass *>::Clear();
+// gamemd 0x421800 DynamicVectorClass<AlphaShapeClass *>::Clear()
+template void DynamicVectorClass<AlphaShapeClass *>::Clear();
+// gamemd 0x421980 VectorClass<AlphaShapeClass *>::FindItemIndex(AlphaShapeClass * const &) const
+template int VectorClass<AlphaShapeClass *>::FindItemIndex(AlphaShapeClass * const &) const;
+// gamemd 0x421A90 DynamicVectorClass<AlphaShapeClass *>::FindItemIndex(AlphaShapeClass * const &) const
+template int DynamicVectorClass<AlphaShapeClass *>::FindItemIndex(AlphaShapeClass * const &) const;
+// gamemd 0x4219C0 VectorClass<AlphaShapeClass *>::GetItemIndex(AlphaShapeClass * const *) const
+// gamemd 0x421830 VectorClass<AlphaShapeClass *>::GetItemIndex(AlphaShapeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AlphaShapeClass *>::GetItemIndex(AlphaShapeClass * const *) const;
+// gamemd 0x421850 VectorClass<AlphaShapeClass *>::GetItem(int) const
+template AlphaShapeClass * VectorClass<AlphaShapeClass *>::GetItem(int) const;

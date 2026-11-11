@@ -59,3 +59,13 @@ protected:
 // for all its interfaces, so the new object is loaded as a
 // LocomotionClass.
 long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, void ** out);
+
+class LocomotionClass;
+
+// OleSaveToStream: writes the class id the object names (its GetClassID,
+// 16 bytes) and has the object save itself to the stream with the dirty
+// flag cleared (Save(stream, TRUE)). 0x80070057 (E_INVALIDARG) without an
+// object or a stream; a failed GetClassID or write is the answer as it
+// comes; otherwise the Save's HRESULT. Like Platform_OleLoadFromStream it
+// takes every object for a locomotor.
+long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream);

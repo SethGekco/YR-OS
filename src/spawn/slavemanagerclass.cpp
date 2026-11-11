@@ -25,8 +25,8 @@ void SlaveManagerClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
 	crc(State);
-	for (int i = SlaveNodes_Count - 1; i >= 0; --i) {
-		crc(SlaveNodes_Items[i]->State);
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {
+		crc(SlaveNodes.Items[i]->State);
 	}
 }
 
@@ -53,11 +53,11 @@ void SlaveManagerClass::CreateSlave(SlaveControl * node)
 void SlaveManagerClass::LostSlave(InfantryClass * slave)
 {
 	// The last node holding the slave; every node is dereferenced.
-	for (int i = SlaveNodes_Count - 1; i >= 0; --i) {
-		if (SlaveNodes_Items[i]->Slave != slave) {
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {
+		if (SlaveNodes.Items[i]->Slave != slave) {
 			continue;
 		}
-		SlaveControl * const node = SlaveNodes_Items[i];
+		SlaveControl * const node = SlaveNodes.Items[i];
 		// Asking about a null slave finds the first empty node from the
 		// end and restarts its countdown.
 		if (node->Slave != nullptr) {
@@ -78,8 +78,8 @@ void SlaveManagerClass::AllGuard()
 {
 	State = Ready;
 	LastScanFrame = Unsorted::CurrentFrame;
-	for (int i = SlaveNodes_Count - 1; i >= 0; --i) {
-		SlaveControl const * const node = SlaveNodes_Items[i];
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {
+		SlaveControl const * const node = SlaveNodes.Items[i];
 		InfantryClass * const slave = node->Slave;
 		if (node->State != SlaveControl::Dead && slave != nullptr) {
 			slave->Guard();
@@ -96,8 +96,8 @@ void SlaveManagerClass::Deploy2()
 	State = Working;
 	// No further look for ore while deployed.
 	LastScanFrame = 0x7FFFFFFF;
-	for (int i = SlaveNodes_Count - 1; i >= 0; --i) {
-		SlaveControl const * const node = SlaveNodes_Items[i];
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {
+		SlaveControl const * const node = SlaveNodes.Items[i];
 		InfantryClass * const slave = node->Slave;
 		if (node->State != SlaveControl::Dead && slave != nullptr) {
 			slave->Guard();
@@ -134,40 +134,6 @@ bool SlaveManagerClass::ShouldWakeUpNow()
 #include "housetype/housetypeclass.h"
 #include "side/sideclass.h"
 
-namespace
-{
-
-// TechnoClass slot 245 (+0x3D4), SetOwningHouse(HouseClass *, bool): not
-// declared yet (TechnoClass's body 0x7014A0 and FootClass's 0x4DBED0 are
-// not converted, and the slot cannot be left pure from this range). The
-// call is made as soon as the slot exists; until then a freed slave keeps
-// its house.
-template <typename Slave>
-void Slave_SetOwningHouse(Slave * slave, HouseClass * house)
-{
-	if constexpr (requires { slave->SetOwningHouse(house, true); }) {
-		slave->SetOwningHouse(house, true);
-	} else {
-		(void)slave; (void)house;
-	}
-}
-
-// ObjectClass slot 91 (+0x16C), ReceiveDamage: not declared yet (another
-// range's header; its bodies wait for TagClass::RaiseEvent). The call is
-// made as soon as the slot exists; until then a slave with no house to go
-// to is left as it is.
-template <typename Slave>
-void Slave_TakeDamage(Slave * slave, int * damage, WarheadTypeClass * warhead)
-{
-	if constexpr (requires { slave->ReceiveDamage(damage, 0, warhead, nullptr, false, false, nullptr); }) {
-		slave->ReceiveDamage(damage, 0, warhead, nullptr, false, false, nullptr);
-	} else {
-		(void)slave; (void)damage; (void)warhead;
-	}
-}
-
-} // namespace
-
 // gamemd 0x6B0AE0 SlaveManagerClass::Killed(TechnoClass*, HouseClass*)
 void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 {
@@ -186,8 +152,8 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 		}
 	}
 	InfantryClass * firstFreed = nullptr;
-	for (int i = SlaveNodes_Count - 1; i >= 0; --i) {
-		InfantryClass * const slave = SlaveNodes_Items[i]->Slave;
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {
+		InfantryClass * const slave = SlaveNodes.Items[i]->Slave;
 		if (slave == nullptr || !Game::IsActive) {
 			continue;
 		}
@@ -204,14 +170,14 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 				house = civilian;
 				if (civilian == nullptr) {
 					int damage = slave->Health;
-					Slave_TakeDamage(slave, &damage, RulesClass::Instance->C4Warhead);
+					slave->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, false, false, nullptr); // slot 91
 					continue;
 				}
 			}
 		} else {
 			house = killer->Owner;
 		}
-		Slave_SetOwningHouse(slave, house);
+		slave->SetOwningHouse(house, true); // slot 245
 		slave->Guard();
 		slave->Cheer(true);
 		if (firstFreed == nullptr) {
@@ -224,4 +190,133 @@ void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
 		VocClass::PlayAt(RulesClass::Instance->SlavesFreeSound, where, nullptr);
 	}
 	Owner = nullptr;
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SlaveControl *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x6B1930 VectorClass<SlaveControl *>::~VectorClass() (deleting)
+// gamemd 0x6B1980 DynamicVectorClass<SlaveControl *>::~DynamicVectorClass() (deleting)
+template VectorClass<SlaveControl *>::~VectorClass();
+// gamemd 0x6B1470 VectorClass<SlaveControl *>::operator==(VectorClass<SlaveControl *> const &) const
+template bool VectorClass<SlaveControl *>::operator==(VectorClass<SlaveControl *> const &) const;
+// gamemd 0x6B14B0 VectorClass<SlaveControl *>::SetCapacity(int, SlaveControl * *)
+template bool VectorClass<SlaveControl *>::SetCapacity(int, SlaveControl * *);
+// gamemd 0x6B15F0 DynamicVectorClass<SlaveControl *>::SetCapacity(int, SlaveControl * *)
+template bool DynamicVectorClass<SlaveControl *>::SetCapacity(int, SlaveControl * *);
+// gamemd 0x6B1560 VectorClass<SlaveControl *>::Clear()
+template void VectorClass<SlaveControl *>::Clear();
+// gamemd 0x6B13B0 DynamicVectorClass<SlaveControl *>::Clear()
+template void DynamicVectorClass<SlaveControl *>::Clear();
+// gamemd 0x6B1590 VectorClass<SlaveControl *>::FindItemIndex(SlaveControl * const &) const
+template int VectorClass<SlaveControl *>::FindItemIndex(SlaveControl * const &) const;
+// gamemd 0x6B16A0 DynamicVectorClass<SlaveControl *>::FindItemIndex(SlaveControl * const &) const
+template int DynamicVectorClass<SlaveControl *>::FindItemIndex(SlaveControl * const &) const;
+// gamemd 0x6B15D0 VectorClass<SlaveControl *>::GetItemIndex(SlaveControl * const *) const
+// gamemd 0x6B13E0 VectorClass<SlaveControl *>::GetItemIndex(SlaveControl * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SlaveControl *>::GetItemIndex(SlaveControl * const *) const;
+// gamemd 0x6B1400 VectorClass<SlaveControl *>::GetItem(int) const
+template SlaveControl * VectorClass<SlaveControl *>::GetItem(int) const;
+
+// The vector functions the executable holds for SlaveManagerClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x6B19D0 VectorClass<SlaveManagerClass *>::~VectorClass() (deleting)
+// gamemd 0x6B1A20 DynamicVectorClass<SlaveManagerClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<SlaveManagerClass *>::~VectorClass();
+// gamemd 0x6B16D0 VectorClass<SlaveManagerClass *>::operator==(VectorClass<SlaveManagerClass *> const &) const
+template bool VectorClass<SlaveManagerClass *>::operator==(VectorClass<SlaveManagerClass *> const &) const;
+// gamemd 0x6B1710 VectorClass<SlaveManagerClass *>::SetCapacity(int, SlaveManagerClass * *)
+template bool VectorClass<SlaveManagerClass *>::SetCapacity(int, SlaveManagerClass * *);
+// gamemd 0x6B1850 DynamicVectorClass<SlaveManagerClass *>::SetCapacity(int, SlaveManagerClass * *)
+template bool DynamicVectorClass<SlaveManagerClass *>::SetCapacity(int, SlaveManagerClass * *);
+// gamemd 0x6B17C0 VectorClass<SlaveManagerClass *>::Clear()
+template void VectorClass<SlaveManagerClass *>::Clear();
+// gamemd 0x6B1410 DynamicVectorClass<SlaveManagerClass *>::Clear()
+template void DynamicVectorClass<SlaveManagerClass *>::Clear();
+// gamemd 0x6B17F0 VectorClass<SlaveManagerClass *>::FindItemIndex(SlaveManagerClass * const &) const
+template int VectorClass<SlaveManagerClass *>::FindItemIndex(SlaveManagerClass * const &) const;
+// gamemd 0x6B1900 DynamicVectorClass<SlaveManagerClass *>::FindItemIndex(SlaveManagerClass * const &) const
+template int DynamicVectorClass<SlaveManagerClass *>::FindItemIndex(SlaveManagerClass * const &) const;
+// gamemd 0x6B1830 VectorClass<SlaveManagerClass *>::GetItemIndex(SlaveManagerClass * const *) const
+// gamemd 0x6B1440 VectorClass<SlaveManagerClass *>::GetItemIndex(SlaveManagerClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SlaveManagerClass *>::GetItemIndex(SlaveManagerClass * const *) const;
+// gamemd 0x6B1460 VectorClass<SlaveManagerClass *>::GetItem(int) const
+template SlaveManagerClass * VectorClass<SlaveManagerClass *>::GetItem(int) const;
+
+#include "game/initialvalues.h"
+#include "infantrytype/infantrytypeclass.h"
+
+#include <new>
+
+DynamicVectorClass<SlaveManagerClass *> & SlaveManagerClass::Array = InitialValues::SlaveManagerClass_Array; // 0xB0B5F0
+
+// gamemd 0x6B1AB0 VectorClass<SlaveControl *>::VectorClass(int, SlaveControl **)
+template VectorClass<SlaveControl *>::VectorClass(int, SlaveControl **);
+
+// gamemd 0x6AF1A0 SlaveManagerClass::SlaveManagerClass(TechnoClass*, InfantryTypeClass*, int, int, int)
+SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * slaveType, int slaveCount, int regenRate,
+	int reloadRate)
+{
+	// (SlaveNodes: no storage, a step of 10.)
+	RespawnTimer.StartTime = Unsorted::CurrentFrame; // +0x50
+	RespawnTimer.TimeLeft = 0;                       // +0x58
+	Owner = owner;           // +0x24
+	SlaveType = slaveType;   // +0x28
+	SlaveCount = slaveCount; // +0x2C
+	RegenRate = regenRate;   // +0x30
+	ReloadRate = reloadRate; // +0x34
+	for (int i = 0; i < SlaveCount; ++i) {
+		// A node's own construction: its timer stamped with the frame,
+		// nothing left. The original writes through the null pointer when
+		// the allocation fails; here that node is left out.
+		SlaveControl * const node = new (std::nothrow) SlaveControl;
+		if (node == nullptr) {
+			continue;
+		}
+		node->RespawnTimer.TimeLeft = 0;                       // +0x10
+		node->RespawnTimer.StartTime = Unsorted::CurrentFrame; // +0x08
+		// Neither the type nor the owner is checked.
+		node->Slave = static_cast<InfantryClass *>(SlaveType->CreateObject(Owner->GetOwningHouse())); // type slot 35; slot 15
+		if (node->Slave != nullptr) {
+			node->Slave->Limbo(); // slot 53
+			node->Slave->SlaveOwner = Owner; // +0x2DC
+			node->State = SlaveControl::Unknown; // +0x04
+			node->RespawnTimer.StartTime = Unsorted::CurrentFrame;
+			// (The clock word +0x0C takes an uninitialized stack word in
+			// the original; left alone here.)
+			node->RespawnTimer.TimeLeft = 0;
+		}
+		SlaveNodes.AddItem(node); // inlined
+	}
+	RespawnTimer.StartTime = Unsorted::CurrentFrame;
+	RespawnTimer.TimeLeft = 10;
+	State = Ready;      // +0x5C
+	LastScanFrame = 0;  // +0x60
+	Array.AddItem(this); // inlined
+}
+
+// gamemd 0x6AF4A0 SlaveManagerClass::~SlaveManagerClass()
+SlaveManagerClass::~SlaveManagerClass()
+{
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {
+		if (SlaveNodes.Items[i] != nullptr) {
+			delete SlaveNodes.Items[i];
+		}
+	}
+	// The vector is cleared and then given its old capacity back (slots 3
+	// and 2) before its own destructor frees it.
+	int const capacity = SlaveNodes.Capacity; // +0x40
+	SlaveNodes.Clear();
+	SlaveNodes.SetCapacity(capacity, nullptr);
+	SlaveManagerClass * self = this;
+	int const listed = Array.FindItemIndex(self); // slot 4
+	if (listed != -1) {
+		Array.RemoveItem(listed); // inlined
+	}
+	// (The vector's destructor and AbstractClass's 0x4101F0 follow.)
 }

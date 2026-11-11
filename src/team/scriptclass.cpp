@@ -90,3 +90,32 @@ void ScriptClass::ComputeCRC(CRCEngine & crc) const
 	AbstractClass::ComputeCRC(crc);
 	crc(CurrentMission);
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ScriptClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x40EAB0 VectorClass<ScriptClass *>::~VectorClass() (deleting)
+// gamemd 0x40EB00 DynamicVectorClass<ScriptClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ScriptClass *>::~VectorClass();
+// gamemd 0x40E850 VectorClass<ScriptClass *>::operator==(VectorClass<ScriptClass *> const &) const
+template bool VectorClass<ScriptClass *>::operator==(VectorClass<ScriptClass *> const &) const;
+// gamemd 0x40E890 VectorClass<ScriptClass *>::SetCapacity(int, ScriptClass * *)
+template bool VectorClass<ScriptClass *>::SetCapacity(int, ScriptClass * *);
+// gamemd 0x40E9D0 DynamicVectorClass<ScriptClass *>::SetCapacity(int, ScriptClass * *)
+template bool DynamicVectorClass<ScriptClass *>::SetCapacity(int, ScriptClass * *);
+// gamemd 0x40E940 VectorClass<ScriptClass *>::Clear()
+template void VectorClass<ScriptClass *>::Clear();
+// gamemd 0x40E7F0 DynamicVectorClass<ScriptClass *>::Clear()
+template void DynamicVectorClass<ScriptClass *>::Clear();
+// gamemd 0x40E970 VectorClass<ScriptClass *>::FindItemIndex(ScriptClass * const &) const
+template int VectorClass<ScriptClass *>::FindItemIndex(ScriptClass * const &) const;
+// gamemd 0x40EA80 DynamicVectorClass<ScriptClass *>::FindItemIndex(ScriptClass * const &) const
+template int DynamicVectorClass<ScriptClass *>::FindItemIndex(ScriptClass * const &) const;
+// gamemd 0x40E9B0 VectorClass<ScriptClass *>::GetItemIndex(ScriptClass * const *) const
+// gamemd 0x40E820 VectorClass<ScriptClass *>::GetItemIndex(ScriptClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ScriptClass *>::GetItemIndex(ScriptClass * const *) const;
+// gamemd 0x40E840 VectorClass<ScriptClass *>::GetItem(int) const
+template ScriptClass * VectorClass<ScriptClass *>::GetItem(int) const;

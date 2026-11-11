@@ -16,3 +16,32 @@ bool ParticleClass::Mark(MarkType mark)
 {
 	return ObjectClass::Mark(mark) != false; // 0x5F5850; test al, al; setne al
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ParticleClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF800 VectorClass<ParticleClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF850 DynamicVectorClass<ParticleClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ParticleClass *>::~VectorClass();
+// gamemd 0x4E9DE0 VectorClass<ParticleClass *>::operator==(VectorClass<ParticleClass *> const &) const
+template bool VectorClass<ParticleClass *>::operator==(VectorClass<ParticleClass *> const &) const;
+// gamemd 0x4E9E20 VectorClass<ParticleClass *>::SetCapacity(int, ParticleClass * *)
+template bool VectorClass<ParticleClass *>::SetCapacity(int, ParticleClass * *);
+// gamemd 0x4E9F60 DynamicVectorClass<ParticleClass *>::SetCapacity(int, ParticleClass * *)
+template bool DynamicVectorClass<ParticleClass *>::SetCapacity(int, ParticleClass * *);
+// gamemd 0x4E9ED0 VectorClass<ParticleClass *>::Clear()
+template void VectorClass<ParticleClass *>::Clear();
+// gamemd 0x4E8470 DynamicVectorClass<ParticleClass *>::Clear()
+template void DynamicVectorClass<ParticleClass *>::Clear();
+// gamemd 0x4E9F00 VectorClass<ParticleClass *>::FindItemIndex(ParticleClass * const &) const
+template int VectorClass<ParticleClass *>::FindItemIndex(ParticleClass * const &) const;
+// gamemd 0x4EA010 DynamicVectorClass<ParticleClass *>::FindItemIndex(ParticleClass * const &) const
+template int DynamicVectorClass<ParticleClass *>::FindItemIndex(ParticleClass * const &) const;
+// gamemd 0x4E9F40 VectorClass<ParticleClass *>::GetItemIndex(ParticleClass * const *) const
+// gamemd 0x4E84A0 VectorClass<ParticleClass *>::GetItemIndex(ParticleClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ParticleClass *>::GetItemIndex(ParticleClass * const *) const;
+// gamemd 0x4E84C0 VectorClass<ParticleClass *>::GetItem(int) const
+template ParticleClass * VectorClass<ParticleClass *>::GetItem(int) const;

@@ -52,12 +52,28 @@ public:
 	// skipped (and the locomotor counts as not ion sensitive).
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 91 (+0x16C). Pure: FootClass's body (0x4D7330) is not
+	// converted.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
+	// Slot 245 (+0x3D4). Pure: FootClass's body (0x4DBED0) calls
+	// TechnoClass's, which is not converted.
+	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
+
 	// Slots 314 and 315 (+0x4E8, +0x4EC), YRpp's names: count the
-	// object's sensors on (and off) the cells around `cell` (its own cell
-	// for the "no cell" value). Pure: the bodies (0x4DE7B0, 0x4DE940) tell
-	// every unit they sense (TechnoClass slot 264), which is not declared.
-	virtual void AddSensorsAt(CellStruct cell) = 0;
-	virtual void RemoveSensorsAt(CellStruct cell) = 0;
+	// object's sensors, for its owner, on (and off) every cell less than
+	// the type's SensorsSight cells from `cell` (the cell of its own
+	// position, slot 18, when `cell` is the zero cell): a square of
+	// offsets -range .. range - 1 in X and Y, of which those inside the
+	// circle are taken. Every unit, infantry and aircraft standing on
+	// such a cell is told (TechnoClass::Sensed, slot 264), and a building
+	// there that is not the player's and is not drawn the normal way
+	// (slot 26) is flagged for redrawing. RemoveSensorsAt leaves a cell
+	// alone that the owner does not sense. tests/fakes.h keeps recording
+	// fakes; the bodies are tested by their qualified names.
+	virtual void AddSensorsAt(CellStruct cell);
+	virtual void RemoveSensorsAt(CellStruct cell);
 
 	// Slot 105 (+0x1A4): follows planning path `pathIndex` of the player's
 	// house from its waypoint `waypointIndex` on: both are stored and the

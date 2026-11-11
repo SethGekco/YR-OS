@@ -37,6 +37,8 @@ public:
 
 	int ArrayIndex = -1; // +0xDF8  index in UnitTypeClass::Array
 	bool Harvester = false; // +0xE0E
+	bool SmallVisceroid = false; // +0xE18
+	bool LargeVisceroid = false; // +0xE19
 
 	// All vehicle types: the DynamicVectorClass<UnitTypeClass*> at 0xA83CE0.
 	static DynamicVectorClass<UnitTypeClass *> Array;

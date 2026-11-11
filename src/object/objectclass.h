@@ -18,6 +18,18 @@ struct SHPStruct;
 class TagClass;
 class TechnoClass;
 class TechnoTypeClass;
+class WarheadTypeClass;
+
+// What ReceiveDamage (slot 91) answers (YRpp DamageState).
+enum class DamageState : int
+{
+	Unaffected = 0,
+	Unchanged = 1,
+	NowYellow = 2,
+	NowRed = 3,
+	NowDead = 4,
+	PostMortem = 5,
+};
 
 // The three health bands (YRpp HealthState), as GetHealthStatus numbers
 // them.
@@ -359,6 +371,26 @@ public:
 	// and the concrete classes override it.
 	virtual bool Mark(MarkType mark);
 
+	// Slot 74 (+0x128), YRpp GetDimensions: the rectangle the object's
+	// picture covers in the tactical view, in view pixels: the bounds of
+	// frame 0 of its image (slot 27), moved by the screen position of
+	// where it is drawn (slot 43 through TacticalClass::CoordsToClient)
+	// less half the image's width and height. The empty rectangle (all
+	// zero) without an image, or when that rectangle (moved by the
+	// surface's ViewBounds corner) lies outside ViewBounds. No class
+	// overrides it.
+	virtual RectangleStruct * GetDimensions(RectangleStruct * result) const;
+
+	// Slot 75 (+0x12C), YRpp GetRenderDimensions: the rectangle to redraw
+	// for the object, in view pixels: the union (Drawing::Union's, with
+	// its extra pixel) of the bounds of the first and the middle frame of
+	// its type's image (ObjectTypeClass slot 39), for a building also of
+	// frame 0 of its type's BibShape, moved like slot 74's but not tested
+	// against the view. A building of a FirestormWall type uses frames 15
+	// and 15 + half the count. The empty rectangle without an image.
+	// BuildingClass (0x455C20) and TerrainClass (0x71D160) override it.
+	virtual RectangleStruct * GetRenderDimensions(RectangleStruct * result);
+
 	// Slot 76 (+0x130): nothing for an ObjectClass.
 	// gamemd 0x41BE80 ObjectClass::DrawRadialIndicator(DWORD)
 	virtual void DrawRadialIndicator(unsigned unknown) { (void)unknown; }
@@ -412,6 +444,19 @@ public:
 	// (TechnoClass's override shows the arguments; ObjectClass reads none).
 	virtual bool IsCloseEnough3D(CoordStruct const * coords, int weaponIndex) const;
 	virtual int GetWeaponRange(int weaponIndex) const;
+
+	// Slot 91 (+0x16C), YRpp ReceiveDamage: the object takes `*damage`
+	// points from `warhead` (the amount dealt is written back), `distance`
+	// leptons from the blast's centre; the answer says what became of it.
+	// Seven argument words (every body ends in `ret 0x1C`). Pure: the
+	// body (0x5F5390, 1,213 bytes) waits for the AnimClass constructor and
+	// TagClass::RaiseEvent; TechnoClass (0x701900), FootClass (0x4D7330),
+	// BuildingClass (0x442230), InfantryClass (0x517FA0), UnitClass
+	// (0x737C90), AircraftClass (0x4165C0), TerrainClass (0x71B920) and
+	// VeinholeMonsterClass (0x74D5D0) override it; tests/fakes.h records
+	// the call.
+	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) = 0;
 
 	// Slot 92 (+0x170): nothing for an ObjectClass.
 	// gamemd 0x4264A0 ObjectClass::Destroy()

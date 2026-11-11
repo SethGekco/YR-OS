@@ -165,9 +165,18 @@ public:
 	};
 	static SequenceControl const SequenceControls[42]; // 0x7EAF7C
 
+	// Slot 9 (+0x24). Pure: InfantryClass's body (0x517CC0) is not converted.
+	void Init() override = 0;
+
+	// Slot 91 (+0x16C). Pure: InfantryClass's body (0x517FA0) is not
+	// converted.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
 	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing
 	int PanicDurationLeft = 0;           // +0x6D4  frames of panic left (compared signed)
+	bool Technician = false;             // +0x6D9  a technician (HouseClass::AddTracking does not count it)
 	bool Crawling = false;               // +0x6DB
 	bool unknown_bool_6DC = false;       // +0x6DC  YRpp's name: StopMoving found its own cell blocked
 	int unknown_int_6E8 = 0;             // +0x6E8  YRpp's name: 1 while an amphibious infantry was last seen on land, 0 in the water

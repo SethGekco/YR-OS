@@ -88,3 +88,30 @@ void BombClass::Disarm()
 	Audio.End();
 	ShouldPlayTickingSound = 0;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for BombClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x40BBC0 VectorClass<BombClass *>::~VectorClass() (deleting)
+// gamemd 0x40BC10 DynamicVectorClass<BombClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<BombClass *>::~VectorClass();
+// gamemd 0x40B700 VectorClass<BombClass *>::operator==(VectorClass<BombClass *> const &) const
+template bool VectorClass<BombClass *>::operator==(VectorClass<BombClass *> const &) const;
+// gamemd 0x40B740 VectorClass<BombClass *>::SetCapacity(int, BombClass * *)
+template bool VectorClass<BombClass *>::SetCapacity(int, BombClass * *);
+// gamemd 0x40B880 DynamicVectorClass<BombClass *>::SetCapacity(int, BombClass * *)
+template bool DynamicVectorClass<BombClass *>::SetCapacity(int, BombClass * *);
+// gamemd 0x40B7F0 VectorClass<BombClass *>::Clear()
+template void VectorClass<BombClass *>::Clear();
+// gamemd 0x40B820 VectorClass<BombClass *>::FindItemIndex(BombClass * const &) const
+template int VectorClass<BombClass *>::FindItemIndex(BombClass * const &) const;
+// gamemd 0x40B930 DynamicVectorClass<BombClass *>::FindItemIndex(BombClass * const &) const
+template int DynamicVectorClass<BombClass *>::FindItemIndex(BombClass * const &) const;
+// gamemd 0x40B860 VectorClass<BombClass *>::GetItemIndex(BombClass * const *) const
+// gamemd 0x40B670 VectorClass<BombClass *>::GetItemIndex(BombClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BombClass *>::GetItemIndex(BombClass * const *) const;
+// gamemd 0x40B690 VectorClass<BombClass *>::GetItem(int) const
+template BombClass * VectorClass<BombClass *>::GetItem(int) const;

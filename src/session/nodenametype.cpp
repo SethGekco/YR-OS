@@ -95,3 +95,32 @@ void NodeNameType::SetTeam(int team)
 	Team = team;
 	InitialTeam = -1;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for NodeNameType *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5C58A0 VectorClass<NodeNameType *>::~VectorClass() (deleting)
+// gamemd 0x5C58F0 DynamicVectorClass<NodeNameType *>::~DynamicVectorClass() (deleting)
+template VectorClass<NodeNameType *>::~VectorClass();
+// gamemd 0x5C5390 VectorClass<NodeNameType *>::operator==(VectorClass<NodeNameType *> const &) const
+template bool VectorClass<NodeNameType *>::operator==(VectorClass<NodeNameType *> const &) const;
+// gamemd 0x5C53D0 VectorClass<NodeNameType *>::SetCapacity(int, NodeNameType * *)
+template bool VectorClass<NodeNameType *>::SetCapacity(int, NodeNameType * *);
+// gamemd 0x5C5510 DynamicVectorClass<NodeNameType *>::SetCapacity(int, NodeNameType * *)
+template bool DynamicVectorClass<NodeNameType *>::SetCapacity(int, NodeNameType * *);
+// gamemd 0x5C5480 VectorClass<NodeNameType *>::Clear()
+template void VectorClass<NodeNameType *>::Clear();
+// gamemd 0x5C5070 DynamicVectorClass<NodeNameType *>::Clear()
+template void DynamicVectorClass<NodeNameType *>::Clear();
+// gamemd 0x5C54B0 VectorClass<NodeNameType *>::FindItemIndex(NodeNameType * const &) const
+template int VectorClass<NodeNameType *>::FindItemIndex(NodeNameType * const &) const;
+// gamemd 0x5C55C0 DynamicVectorClass<NodeNameType *>::FindItemIndex(NodeNameType * const &) const
+template int DynamicVectorClass<NodeNameType *>::FindItemIndex(NodeNameType * const &) const;
+// gamemd 0x5C54F0 VectorClass<NodeNameType *>::GetItemIndex(NodeNameType * const *) const
+// gamemd 0x5C50A0 VectorClass<NodeNameType *>::GetItemIndex(NodeNameType * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<NodeNameType *>::GetItemIndex(NodeNameType * const *) const;
+// gamemd 0x5C50C0 VectorClass<NodeNameType *>::GetItem(int) const
+template NodeNameType * VectorClass<NodeNameType *>::GetItem(int) const;

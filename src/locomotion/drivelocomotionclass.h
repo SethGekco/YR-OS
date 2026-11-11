@@ -10,11 +10,11 @@
 // interface pointers, as in LocomotionClass; the field offsets are the
 // executable's, from the start of the object.
 //
-// Not yet converted, and pure here: the stream's Save (0x4AF800),
+// Not yet converted, and pure here:
 // Draw_Matrix (9, 0x4AFF60), Process (16, 0x4B0500), Stop_Moving (18,
 // 0x4AFE00), Force_Track (28, 0x4B0C40), Mark_All_Occupation_Bits (39,
 // 0x4B48D0), Is_Moving_Here (40, 0x4B4920), Will_Jump_Tracks (41,
-// 0x4B4B00) and Piggyback_CLSID (0x4AF610).
+// 0x4B4B00).
 class DriveLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -47,9 +47,12 @@ public:
 	// whose HRESULT is the answer then.
 	long Load(IStream * stream) override;
 
-	// IPersistStream slot 6 (not converted: the base's Save, a byte saying
-	// whether a locomotor is underneath, and that locomotor).
-	long Save(IStream * stream, int clearDirty) override = 0;
+	// IPersistStream slot 6: the base's Save, whose failure is the answer;
+	// then one byte saying whether a locomotor is underneath, and that
+	// locomotor through Platform_OleSaveToStream (its class id, then its
+	// own Save), whose HRESULT is the answer then. Without one the answer
+	// is the base's.
+	long Save(IStream * stream, int clearDirty) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x4B4CF0 DriveLocomotionClass::Size()
@@ -128,8 +131,11 @@ public:
 	// UnLocked, and the linked object not held (IsAttackedByLocomotor
 	// clear).
 	bool Is_Ok_To_End() override;
-	// IPiggyback slot 6 (not converted).
-	long Piggyback_CLSID(ClassID * classId) override = 0;
+	// IPiggyback slot 6: the class id of the locomotor underneath, or this
+	// one's own without one, asked through IPersist; 0x80004003
+	// (E_POINTER) without `classId`, 0x80004005 (E_FAIL) when the object
+	// asked does not answer for IPersist.
+	long Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
 	bool Is_Piggybacking() override;
 

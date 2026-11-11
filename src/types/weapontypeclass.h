@@ -37,6 +37,8 @@ public:
 	int MinimumRange = 0;                  // +0xB8   in leptons; 0 is none
 	bool CellRangefinding = false;         // +0x134  ranges are measured from the middle of the firer's cell
 	bool NeverUse = false;                 // +0x136
+	bool InfiniteMindControl = false;      // +0x140
 	bool DrainWeapon = false;              // +0x142
+	bool Camera = false;                   // +0x147  the weapon only looks (a spy plane's camera)
 	bool AreaFire = false;                 // +0x150
 };

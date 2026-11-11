@@ -39,13 +39,14 @@ int main()
 	nodes[6].Unit = &plane;
 	SpawnControl * items[7] = {&nodes[0], &nodes[1], &nodes[2], &nodes[3], &nodes[4], &nodes[5], &nodes[6]};
 	SpawnManagerClass manager{};
-	manager.SpawnedNodes_Items = items;
-	manager.SpawnedNodes_Count = 7;
+	LentNodes lentManager(manager.SpawnedNodes);
+	manager.SpawnedNodes.Items = items;
+	manager.SpawnedNodes.Count = 7;
 	if (manager.CountLaunchingSpawns() != 3) {
 		std::printf("FAIL launching: %d\n", manager.CountLaunchingSpawns());
 		++failures;
 	}
-	manager.SpawnedNodes_Count = 0;
+	manager.SpawnedNodes.Count = 0;
 	if (manager.CountLaunchingSpawns() != 0) {
 		std::printf("FAIL empty\n");
 		++failures;

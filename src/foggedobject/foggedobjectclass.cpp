@@ -324,3 +324,115 @@ CellStruct * FoggedObjectClass::GetFoundationData() const
 	}
 	return DrawRecords.Items[0].Type->GetFoundationData(false); // slot 36
 }
+
+#include "animtype/animtypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "drawing/drawing.h"
+
+// gamemd 0x4D0EF0 FoggedObjectClass::FoggedObjectClass(BuildingClass *, bool) (?)
+FoggedObjectClass::FoggedObjectClass(BuildingClass * building, bool flag)
+{
+	unknown_24 = -1;                       // +0x24
+	Owner = building->Owner;               // +0x28; building +0x21C
+	unknown_2C = 0;                        // +0x2C
+	CoveredType = AbstractType::Building;  // +0x30
+	Location = building->Location;         // +0x34; building +0x9C
+	CoordStruct const where = building->Location;
+	Level = static_cast<signed char>(MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->Level); // +0x50; 0x565730; cell +0x11B, sign-extended
+	unknown_54 = -1;                       // +0x54
+	unknown_58 = 0;                        // +0x58
+	// (DrawRecords: no storage, a step of 10.)
+	unknown_74 = flag;                     // +0x74
+	RectangleStruct picture;
+	Bounds = *building->GetRenderDimensions(&picture); // +0x40; slot 75
+	Array.AddItem(this); // inlined
+	// IndexClass::Add_Index inlined; a table that cannot grow leaves the
+	// object out.
+	Index.Add_Index(IndexKey(CellStruct{CellOf(Location.X), CellOf(Location.Y)}, CoveredType), this);
+
+	building->IsFogged = true; // +0x6E7
+	int const shape = building->GetShapeNumber(); // 0x43EF90
+	BuildingTypeClass * const type = building->Type; // +0x520
+	bool mark = false;
+	if ((type->LaserFence && (building->LaserFenceFrame == 12 || building->LaserFenceFrame == 8)) // +0x16BF; +0x618
+		|| type->FirestormWall) { // +0x16C0
+		mark = true;
+	}
+	DrawRecord own;
+	own.Type = type;
+	own.Frame = shape;
+	own.Flag08 = mark;
+	own.Unknown0C = 0;
+	DrawRecords.AddItem(own); // inlined
+
+	for (AnimClass * anim : building->Anims) { // +0x55C, 21 of them
+		if (anim == nullptr) {
+			continue;
+		}
+		anim->IsFogged = true; // +0x199
+		AnimTypeClass * const animType = anim->Type; // +0xC8
+		RectangleStruct animBounds;
+		anim->GetDimensions(&animBounds); // slot 74
+		// Drawing::Union inlined.
+		RectangleStruct const before = Bounds;
+		Drawing::Union(&Bounds, before, animBounds);
+		DrawRecord record;
+		record.Type = animType;
+		record.Frame = anim->Animation.Value + animType->Start; // +0xAC; type +0x2B4
+		record.Flag08 = false;
+		record.Unknown0C = anim->ZAdjust; // +0x100
+		DrawRecords.AddItem(record); // inlined
+	}
+
+	// The view (0x887324) is read unchecked in the original; without one
+	// nothing is registered and the rectangle stays in view pixels.
+	if (TacticalClass::Instance != nullptr) {
+		TacticalClass::Instance->RegisterDirtyArea(Bounds, false);
+		Bounds.X += TacticalClass::Instance->TacticalPos.X; // +0xB0
+		Bounds.Y += TacticalClass::Instance->TacticalPos.Y; // +0xB4
+	}
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for FoggedObjectClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x45AC90 VectorClass<FoggedObjectClass *>::~VectorClass() (deleting)
+// gamemd 0x45AB00 DynamicVectorClass<FoggedObjectClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<FoggedObjectClass *>::~VectorClass();
+// gamemd 0x45A640 VectorClass<FoggedObjectClass *>::operator==(VectorClass<FoggedObjectClass *> const &) const
+template bool VectorClass<FoggedObjectClass *>::operator==(VectorClass<FoggedObjectClass *> const &) const;
+// gamemd 0x45AB50 VectorClass<FoggedObjectClass *>::SetCapacity(int, FoggedObjectClass * *)
+template bool VectorClass<FoggedObjectClass *>::SetCapacity(int, FoggedObjectClass * *);
+// gamemd 0x45A680 DynamicVectorClass<FoggedObjectClass *>::SetCapacity(int, FoggedObjectClass * *)
+template bool DynamicVectorClass<FoggedObjectClass *>::SetCapacity(int, FoggedObjectClass * *);
+// gamemd 0x45AC00 VectorClass<FoggedObjectClass *>::Clear()
+template void VectorClass<FoggedObjectClass *>::Clear();
+// gamemd 0x45A070 DynamicVectorClass<FoggedObjectClass *>::Clear()
+template void DynamicVectorClass<FoggedObjectClass *>::Clear();
+// gamemd 0x45AC30 VectorClass<FoggedObjectClass *>::FindItemIndex(FoggedObjectClass * const &) const
+template int VectorClass<FoggedObjectClass *>::FindItemIndex(FoggedObjectClass * const &) const;
+// gamemd 0x45A730 DynamicVectorClass<FoggedObjectClass *>::FindItemIndex(FoggedObjectClass * const &) const
+template int DynamicVectorClass<FoggedObjectClass *>::FindItemIndex(FoggedObjectClass * const &) const;
+// gamemd 0x45AC70 VectorClass<FoggedObjectClass *>::GetItemIndex(FoggedObjectClass * const *) const
+// gamemd 0x45A0A0 VectorClass<FoggedObjectClass *>::GetItemIndex(FoggedObjectClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<FoggedObjectClass *>::GetItemIndex(FoggedObjectClass * const *) const;
+// gamemd 0x45A0C0 VectorClass<FoggedObjectClass *>::GetItem(int) const
+template FoggedObjectClass * VectorClass<FoggedObjectClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for FoggedObjectClass::DrawRecord:
+// each is a template body of runtime/vectorclass.h again (tools/vectors.py
+// compared its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4D2D10 VectorClass<FoggedObjectClass::DrawRecord>::~VectorClass() (deleting)
+// gamemd 0x4D2D60 DynamicVectorClass<FoggedObjectClass::DrawRecord>::~DynamicVectorClass() (deleting)
+template VectorClass<FoggedObjectClass::DrawRecord>::~VectorClass();
+// gamemd 0x4D2B20 VectorClass<FoggedObjectClass::DrawRecord>::Clear()
+template void VectorClass<FoggedObjectClass::DrawRecord>::Clear();
+// gamemd 0x4D2930 DynamicVectorClass<FoggedObjectClass::DrawRecord>::Clear()
+template void DynamicVectorClass<FoggedObjectClass::DrawRecord>::Clear();
+// gamemd 0x4D2BA0 VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const
+// gamemd 0x4D2960 VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const;

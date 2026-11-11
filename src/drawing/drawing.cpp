@@ -99,3 +99,20 @@ void Drawing::Union(RectangleStruct * result, RectangleStruct const & rect1, Rec
 	}
 	*result = rect1;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for DirtyAreaStruct: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x6DCC30 VectorClass<DirtyAreaStruct>::~VectorClass() (deleting)
+// gamemd 0x6DCC80 DynamicVectorClass<DirtyAreaStruct>::~DynamicVectorClass() (deleting)
+template VectorClass<DirtyAreaStruct>::~VectorClass();
+// gamemd 0x6DC780 VectorClass<DirtyAreaStruct>::Clear()
+template void VectorClass<DirtyAreaStruct>::Clear();
+// gamemd 0x6DC4E0 DynamicVectorClass<DirtyAreaStruct>::Clear()
+template void DynamicVectorClass<DirtyAreaStruct>::Clear();
+// gamemd 0x6DC820 VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const
+// gamemd 0x6DC510 VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const;

@@ -121,6 +121,23 @@ public:
 	// path is dropped. Named by behavior.
 	bool CutPathShort();
 
+	// (?) One frame of hovering height. The linked object is put (slot
+	// 115, with IsOnMap cleared meanwhile) at its height plus
+	// CurrentWobbles, truncated, plus twice the sine of where the frame
+	// (offset by twice the object's id) stands in the bobbing period
+	// ([General] HoverBob times 900 frames, 1.1 times as long for an even
+	// id), truncated again; a negative height becomes 0 and stops the
+	// vertical speed. Then CurrentWobbles, the vertical speed, changes:
+	// while the height (taken [General] HoverHeight lower when the ground
+	// of the cell the object moves to next is higher than the ground
+	// under it) is below HoverHeight, a powered locomotor adds
+	// (2 HoverHeight - height) / HoverHeight times [AudioVisual] Gravity,
+	// and below a quarter of HoverHeight a third of Gravity is added;
+	// last Gravity is taken off and the rest multiplied by HoverDampen.
+	// Deliberate change: a period of no frames (a division fault in the
+	// original) gives no bobbing. Named by behavior.
+	void UpdateHeight();
+
 	// YRpp's names.
 	CoordStruct MovingDestination{0, 0, 0}; // +0x18  YRpp: Destination (the name of slot 5 here)
 	CoordStruct HeadToCoord{0, 0, 0};       // +0x24

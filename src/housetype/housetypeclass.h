@@ -1,6 +1,11 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
+
+class AircraftTypeClass;
+class InfantryTypeClass;
+class UnitTypeClass;
 
 // A country (YRpp HouseTypeClass): an AbstractTypeClass followed by the
 // side, colour and multiplayer keys. Only the fields the converted
@@ -93,6 +98,12 @@ public:
 	float BuildtimeBuildingsMult = 1.0f; // +0x140
 	float BuildtimeDefensesMult = 1.0f;  // +0x144
 	float IncomeMult = 1.0f;      // +0x148
+	// The types whose objects this country builds as veterans (each a
+	// TypeList, 0x1C bytes; the constructors of UnitClass and
+	// AircraftClass's Init walk theirs).
+	DynamicVectorClass<InfantryTypeClass *> VeteranInfantry; // +0x14C
+	DynamicVectorClass<UnitTypeClass *> VeteranUnits;        // +0x168  (Items at +0x16C, Count at +0x178)
+	DynamicVectorClass<AircraftTypeClass *> VeteranAircraft; // +0x184  (Items at +0x188, Count at +0x194)
 	bool MultiplayPassive = false;  // +0x1A6  MultiplayPassive=: a country that takes no part in a multiplayer game
 	bool WallOwner = true;          // +0x1A7  WallOwner=: the country walls without an owner are given to (on in the constructor, 0x5113F0)
 };

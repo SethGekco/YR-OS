@@ -177,3 +177,32 @@ ParasiteClass::~ParasiteClass()
 	}
 	// The AbstractClass destructor (0x4101F0) follows.
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ParasiteClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x62B330 VectorClass<ParasiteClass *>::~VectorClass() (deleting)
+// gamemd 0x62B380 DynamicVectorClass<ParasiteClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ParasiteClass *>::~VectorClass();
+// gamemd 0x62B0D0 VectorClass<ParasiteClass *>::operator==(VectorClass<ParasiteClass *> const &) const
+template bool VectorClass<ParasiteClass *>::operator==(VectorClass<ParasiteClass *> const &) const;
+// gamemd 0x62B110 VectorClass<ParasiteClass *>::SetCapacity(int, ParasiteClass * *)
+template bool VectorClass<ParasiteClass *>::SetCapacity(int, ParasiteClass * *);
+// gamemd 0x62B250 DynamicVectorClass<ParasiteClass *>::SetCapacity(int, ParasiteClass * *)
+template bool DynamicVectorClass<ParasiteClass *>::SetCapacity(int, ParasiteClass * *);
+// gamemd 0x62B1C0 VectorClass<ParasiteClass *>::Clear()
+template void VectorClass<ParasiteClass *>::Clear();
+// gamemd 0x62B070 DynamicVectorClass<ParasiteClass *>::Clear()
+template void DynamicVectorClass<ParasiteClass *>::Clear();
+// gamemd 0x62B1F0 VectorClass<ParasiteClass *>::FindItemIndex(ParasiteClass * const &) const
+template int VectorClass<ParasiteClass *>::FindItemIndex(ParasiteClass * const &) const;
+// gamemd 0x62B300 DynamicVectorClass<ParasiteClass *>::FindItemIndex(ParasiteClass * const &) const
+template int DynamicVectorClass<ParasiteClass *>::FindItemIndex(ParasiteClass * const &) const;
+// gamemd 0x62B230 VectorClass<ParasiteClass *>::GetItemIndex(ParasiteClass * const *) const
+// gamemd 0x62B0A0 VectorClass<ParasiteClass *>::GetItemIndex(ParasiteClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ParasiteClass *>::GetItemIndex(ParasiteClass * const *) const;
+// gamemd 0x62B0C0 VectorClass<ParasiteClass *>::GetItem(int) const
+template ParasiteClass * VectorClass<ParasiteClass *>::GetItem(int) const;

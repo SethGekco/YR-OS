@@ -239,7 +239,7 @@ inline constexpr int g_886f94 = 0; // gamemd 0x40da80
 inline constexpr int g_886f98 = 0; // gamemd 0x40da80
 // 0x886f9c
 inline constexpr int g_886f9c = 0; // gamemd 0x40da80
-// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/graphics/surface.h
+// 0x886fa0 DSurface::ViewBounds: YRpp declares RectangleStruct; also declared in src/graphics/surface.h, src/object/objectclass.cpp
 inline constexpr int DSurface_ViewBounds = 0; // gamemd 0x40da20
 // 0x886fa4
 inline constexpr int g_886fa4 = 0; // gamemd 0x40da20
@@ -1659,7 +1659,7 @@ inline constexpr short g_89f6b8 = 0; // gamemd 0x49f280
 inline constexpr short g_89f6ba = 0; // gamemd 0x49f280
 // 0x89f6c8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e5c48]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89f6c8 = 0x1.0c152382d7365p+0; // gamemd 0x49f170
-// 0x89f6d8 Unsorted::AdjacentCoord: YRpp declares Point2D[]; also declared in src/cell/cellclass.cpp, src/cell/cellclass.h
+// 0x89f6d8 Unsorted::AdjacentCoord: YRpp declares Point2D[]; also declared in src/cell/cellclass.cpp, src/cell/cellclass.h, src/locomotion/hoverlocomotionclass.cpp
 inline constexpr int Unsorted_AdjacentCoord = 0; // gamemd 0x49f3a0
 // 0x89f6dc
 inline constexpr int g_89f6dc = static_cast<int>(0xffffff00); // gamemd 0x49f3a0
@@ -4811,7 +4811,7 @@ inline constexpr int g_ac132c = 128; // gamemd 0x5f15a0
 inline constexpr int g_ac1330 = 0; // gamemd 0x5f15a0
 // 0xac1348 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7ef028]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_ac1348 = 0x1.921fb54442d18p+0; // gamemd 0x5f37a0
-// 0xac1350
+// 0xac1350: also declared in src/object/objectclass.cpp
 inline constexpr int g_ac1350 = 0; // gamemd 0x5f38e0
 // 0xac1354
 inline constexpr int g_ac1354 = 0; // gamemd 0x5f38e0
@@ -11240,7 +11240,7 @@ extern double g_b0e688;
 extern double g_b0e6d8;
 // 0xb0e6c0 = (1.0 / [0xb0e6d8]) (0x6dcdc0)
 extern double g_b0e6c0;
-// 0xb0e6e0 = ftol(((Math::tan(([0xb0e650]=1.5707963267948966 - [0xb0e690]=1.0471975511965976)) * [0xb0e688]) * 0.5)) (0x6dce40)
+// 0xb0e6e0 = ftol(((Math::tan(([0xb0e650]=1.5707963267948966 - [0xb0e690]=1.0471975511965976)) * [0xb0e688]) * 0.5)) (0x6dce40); also declared in src/trigger/tactionclass.cpp
 extern int g_b0e6e0;
 // 0xb0e698 = Math::atan(((double)[0xb0e6e0] * 0.00390625)) (0x6dce80)
 extern double g_b0e698;

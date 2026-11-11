@@ -99,3 +99,22 @@ template bool DynamicVectorClass<MPTeam *>::SetCapacity(int, MPTeam * *);
 template void DynamicVectorClass<MPTeam *>::Clear();
 // gamemd 0x5D8520 DynamicVectorClass<MPTeam *>::FindItemIndex(MPTeam * const &) const
 template int DynamicVectorClass<MPTeam *>::FindItemIndex(MPTeam * const &) const;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for MPTeam *: each is a template
+// body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5D8810 VectorClass<MPTeam *>::~VectorClass() (deleting)
+// gamemd 0x5D8860 DynamicVectorClass<MPTeam *>::~DynamicVectorClass() (deleting)
+template VectorClass<MPTeam *>::~VectorClass();
+// gamemd 0x5D82F0 VectorClass<MPTeam *>::operator==(VectorClass<MPTeam *> const &) const
+template bool VectorClass<MPTeam *>::operator==(VectorClass<MPTeam *> const &) const;
+// gamemd 0x5D8410 VectorClass<MPTeam *>::FindItemIndex(MPTeam * const &) const
+template int VectorClass<MPTeam *>::FindItemIndex(MPTeam * const &) const;
+// gamemd 0x5D8450 VectorClass<MPTeam *>::GetItemIndex(MPTeam * const *) const
+// gamemd 0x5D80E0 VectorClass<MPTeam *>::GetItemIndex(MPTeam * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<MPTeam *>::GetItemIndex(MPTeam * const *) const;
+// gamemd 0x5D8100 VectorClass<MPTeam *>::GetItem(int) const
+template MPTeam * VectorClass<MPTeam *>::GetItem(int) const;

@@ -240,6 +240,10 @@ public:
 	// not checked, so an index of 24 or more counts in whatever follows
 	// (the sensors' in the disguise counters, those in the fields after
 	// them); here such an index does nothing.
+	// Whether the house with ArrayIndex `index` has a cloak generator over
+	// the cell: its bit (five bits of the index) in CloakedByHouses.
+	// YRpp's inline helper of that name.
+	bool CloakGen_InclHouse(unsigned index) const;
 	void CloakGen_AddHouse(unsigned index);
 	void CloakGen_RemHouse(unsigned index);
 	void Sensors_AddOfHouse(unsigned index);

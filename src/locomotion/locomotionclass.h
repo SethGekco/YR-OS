@@ -248,6 +248,27 @@ public:
 	// failure HRESULT returned).
 	static long TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locomotor);
 
+	// (?) What an interface holder (YRpp's ILocomotionPtr and its kin)
+	// does when it lets go: what `*holder` holds is released; the pointer
+	// itself is left as it is. The executable has the body twice (two
+	// holder types). Named by behavior.
+	static void ReleaseHolder(LocomotionClass ** holder);
+
+	// (?) Assigns to an IPersist holder from another holder: what
+	// `*source` holds is asked for IPersist ({0000010C-0000-0000-C000-
+	// 000000000046}, the id at 0x818858) and the answer takes the place of
+	// what `*holder` held, which is released. Without a source object the
+	// holder is emptied and the answer is 0x80004002 (E_NOINTERFACE); a
+	// failed query empties it too and is the answer. Named by behavior.
+	static long AssignPersist(LocomotionClass ** holder, LocomotionClass * const * source);
+
+	// What the piggy-back locomotors' Save (IPersistStream slot 6) and
+	// Piggyback_CLSID (IPiggyback slot 6) share; not game functions: each
+	// class has its own copy of both bodies, differing only in where its
+	// Piggybackee holder lies.
+	long Save_With_Piggybackee(IStream * stream, int clearDirty, LocomotionClass * piggybackee);
+	long Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * const * piggybackee);
+
 	// One more reference on the locomotor in `*locomotor`, if there is one
 	// (the copy of an ILocomotionPtr).
 	static void AddRef1(LocomotionClass ** locomotor);

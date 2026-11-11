@@ -36,10 +36,15 @@ public:
 	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
+	float CombatLightSize = 0.0f; // +0x13C the size of the blast's flash, as a fraction of the damage's own (MapClass::FlashbangWarheadAt)
 	bool Wall = false;         // +0x144 the blast destroys walls
 	bool Conventional = false; // +0x14D
+	bool Bright = false;       // +0x150 the blast lights the ground up
 	bool EMEffect = false;     // +0x154
+	bool MindControl = false;  // +0x155  the weapon takes its target over (TechnoClass::Init gives the object a CaptureManager)
 	bool ElectricAssault = false; // +0x158  the weapon overpowers a tesla coil
+	bool Parasite = false;     // +0x159  the weapon is a parasite (a foot gets its ParasiteClass)
+	bool Temporal = false;     // +0x15A  the weapon warps its target out (the object gets a TemporalClass)
 	bool IsLocomotor = false;  // +0x15B  the weapon moves its target (a locomotor warhead)
 	bool Airstrike = false;    // +0x16C  the weapon calls an air strike
 };

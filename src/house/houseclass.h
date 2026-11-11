@@ -150,6 +150,7 @@ public:
 	bool RecheckTechTree = false;        // +0x1FC
 	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
+	char Visionary = 0;                  // +0x240  YRpp's name ("exe says so"); TActionClass 0x6E0FE0 sets it
 	bool MapIsClear = false;             // +0x241
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
 	int IQLevel2 = 0;                    // +0x24C  YRpp's name: a second IQ level beside the one at +0x1D0
@@ -506,6 +507,31 @@ public:
 	// (?) Adds `count` units of weed of a kind, one at a time, while the
 	// weed held is under [General] WeedCapacity. Named by behavior.
 	void GiveWeed(int count, int tiberiumIndex);
+
+	// Every techno of the house (TechnoClass::Array, slot 226 with false)
+	// cheers, and the rules' CheerSound plays (VocClass::PlayGlobal, panning
+	// 0x2000, full volume).
+	void Cheer();
+
+	// Kills what the house owns (TechnoClass::GetOriginalOwner) and is on
+	// the map: every building / everything that is not a building and not
+	// of a Naval type / everything that is not a building and of a Naval
+	// type. Each takes its own health as damage from the rules'
+	// C4Warhead, defenses ignored and passengers kept from escaping (slot
+	// 91), after a temporal weapon on it has let go. The walk stays on an
+	// index whose object was killed (it is expected to leave the list) and
+	// moves on only when the same object comes up twice.
+	void DestroyAllBuildings();
+	void DestroyAllNonBuildingsNonNaval();
+	void DestroyAllNonBuildingsNaval();
+
+	// Goes through StartingUnits from the last entry: for each building
+	// type, a building of that type and of this house standing on the
+	// entry's cell is healed (damage of minus its type's Strength from the
+	// C4Warhead, slot 91); otherwise a new one is made (type slot 35) and
+	// forced onto the map at the cell's position (slot 292), and destroyed
+	// again (slot 62) when that fails.
+	void RespawnStartingBuildings();
 
 	// (?) StartingUnits bookkeeping: appends an entry; frees them all.
 	void AddStartingUnit(TechnoTypeClass * type, CellStruct cell);

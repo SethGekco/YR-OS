@@ -1226,3 +1226,118 @@ template bool DynamicVectorClass<ObjectTypeClass *>::SetCapacity(int, ObjectType
 template void DynamicVectorClass<ObjectTypeClass *>::Clear();
 // gamemd 0x5F9DB0 DynamicVectorClass<ObjectTypeClass *>::FindItemIndex(ObjectTypeClass * const &) const
 template int DynamicVectorClass<ObjectTypeClass *>::FindItemIndex(ObjectTypeClass * const &) const;
+
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
+
+// gamemd 0x5F4730 ObjectClass::GetDimensions(RectangleStruct *) const
+RectangleStruct * ObjectClass::GetDimensions(RectangleStruct * result) const
+{
+	// The view is read unchecked in the original; without one the screen
+	// position stays (0, 0) here.
+	Point2D point{0, 0};
+	CoordStruct where;
+	GetRenderCoords(&where); // slot 43
+	if (TacticalClass::Instance != nullptr) { // 0x887324
+		TacticalClass::Instance->CoordsToClient(&where, &point);
+	}
+	SHPStruct * const image = GetImage(); // slot 27
+	if (image == nullptr) {
+		// The rectangle at 0xAC1350 (initializer 0x5F38E0: all zero).
+		*result = RectangleStruct{0, 0, 0, 0};
+		return result;
+	}
+	RectangleStruct bounds;
+	image->GetFrameBounds(&bounds, 0);
+	// Half the image's size, toward zero (cdq / sub / sar).
+	int const x = bounds.X - image->Width / 2 + point.X;
+	int const y = bounds.Y - image->Height / 2 + point.Y;
+	// Kept only when it reaches into the battlefield's rectangle on the
+	// screen (0x886FA0); the rectangle answered is the one in view
+	// pixels, not moved by that corner.
+	RectangleStruct const & view = DSurface::ViewBounds;
+	int const left = view.X + x;
+	int const top = view.Y + y;
+	if (view.X < left + bounds.Width && view.Y < bounds.Height + top
+		&& left < view.Width + view.X && top < view.Y + view.Height) {
+		*result = RectangleStruct{x, y, bounds.Width, bounds.Height};
+		return result;
+	}
+	*result = RectangleStruct{0, 0, 0, 0};
+	return result;
+}
+
+// gamemd 0x5F4870 ObjectClass::GetRenderDimensions(RectangleStruct *)
+RectangleStruct * ObjectClass::GetRenderDimensions(RectangleStruct * result)
+{
+	Point2D point{0, 0};
+	CoordStruct where;
+	GetRenderCoords(&where); // slot 43
+	if (TacticalClass::Instance != nullptr) { // 0x887324, unchecked in the original
+		TacticalClass::Instance->CoordsToClient(&where, &point);
+	}
+	// The type is not checked.
+	SHPStruct * const image = GetType()->GetImage(); // slot 34, then the type's slot 39
+	if (image == nullptr) {
+		*result = RectangleStruct{0, 0, 0, 0}; // 0xAC1350
+		return result;
+	}
+	int first = 0;
+	if (WhatAmI() == AbstractType::Building
+		&& static_cast<BuildingClass const *>(this)->Type->FirestormWall) { // +0x520; type +0x16C0
+		first = 15;
+	}
+	RectangleStruct start;
+	image->GetFrameBounds(&start, first);
+	RectangleStruct middle;
+	image->GetFrameBounds(&middle, image->Frames / 2 + first); // +0x06, halved toward zero
+	int const width = image->Width;   // +0x02
+	int const height = image->Height; // +0x04
+	// Drawing::Union inlined twice, with its extra pixel when the second
+	// rectangle reaches further right or down.
+	RectangleStruct both;
+	Drawing::Union(&both, start, middle);
+	if (WhatAmI() == AbstractType::Building) {
+		SHPStruct * const bib = static_cast<BuildingClass const *>(this)->Type->BibShape; // type +0x1518
+		if (bib != nullptr) {
+			RectangleStruct bibBounds;
+			bib->GetFrameBounds(&bibBounds, 0);
+			RectangleStruct const before = both;
+			Drawing::Union(&both, before, bibBounds);
+		}
+	}
+	result->X = both.X - width / 2 + point.X;
+	result->Y = both.Y - height / 2 + point.Y;
+	result->Width = both.Width;
+	result->Height = both.Height;
+	return result;
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ObjectClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x40CF30 VectorClass<ObjectClass *>::~VectorClass() (deleting)
+// gamemd 0x488030 DynamicVectorClass<ObjectClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ObjectClass *>::~VectorClass();
+// gamemd 0x40CCD0 VectorClass<ObjectClass *>::operator==(VectorClass<ObjectClass *> const &) const
+template bool VectorClass<ObjectClass *>::operator==(VectorClass<ObjectClass *> const &) const;
+// gamemd 0x40CD10 VectorClass<ObjectClass *>::SetCapacity(int, ObjectClass * *)
+template bool VectorClass<ObjectClass *>::SetCapacity(int, ObjectClass * *);
+// gamemd 0x40CE50 DynamicVectorClass<ObjectClass *>::SetCapacity(int, ObjectClass * *)
+template bool DynamicVectorClass<ObjectClass *>::SetCapacity(int, ObjectClass * *);
+// gamemd 0x40CDC0 VectorClass<ObjectClass *>::Clear()
+template void VectorClass<ObjectClass *>::Clear();
+// gamemd 0x40CC70 DynamicVectorClass<ObjectClass *>::Clear()
+template void DynamicVectorClass<ObjectClass *>::Clear();
+// gamemd 0x40CDF0 VectorClass<ObjectClass *>::FindItemIndex(ObjectClass * const &) const
+template int VectorClass<ObjectClass *>::FindItemIndex(ObjectClass * const &) const;
+// gamemd 0x40CF00 DynamicVectorClass<ObjectClass *>::FindItemIndex(ObjectClass * const &) const
+template int DynamicVectorClass<ObjectClass *>::FindItemIndex(ObjectClass * const &) const;
+// gamemd 0x40CE30 VectorClass<ObjectClass *>::GetItemIndex(ObjectClass * const *) const
+// gamemd 0x40CCA0 VectorClass<ObjectClass *>::GetItemIndex(ObjectClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ObjectClass *>::GetItemIndex(ObjectClass * const *) const;
+// gamemd 0x40CCC0 VectorClass<ObjectClass *>::GetItem(int) const
+template ObjectClass * VectorClass<ObjectClass *>::GetItem(int) const;

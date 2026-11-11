@@ -56,6 +56,15 @@ public:
 	// (0x5683C0), not converted.
 	bool Mark(MarkType mark) override = 0;
 
+	// Slot 75 (+0x12C). Pure: TerrainClass's body (0x71D160) is not
+	// converted.
+	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
+
+	// Slot 91 (+0x16C). Pure: TerrainClass's body (0x71B920) waits for
+	// the AnimClass constructor and MapClass::DamageArea.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
 	TerrainTypeClass * Type = nullptr; // +0xC8
 	bool IsBurning = false;            // +0xCC  the terrain object has been ignited
 	bool IsCrumbling = false;          // +0xCD  finish the animation, then go

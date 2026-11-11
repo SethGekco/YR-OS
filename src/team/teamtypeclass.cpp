@@ -188,3 +188,50 @@ void TeamTypeClass::FlashAllInstances(int duration)
 		}
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TeamTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0430 VectorClass<TeamTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0480 DynamicVectorClass<TeamTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TeamTypeClass *>::~VectorClass();
+// gamemd 0x4ECC80 VectorClass<TeamTypeClass *>::operator==(VectorClass<TeamTypeClass *> const &) const
+template bool VectorClass<TeamTypeClass *>::operator==(VectorClass<TeamTypeClass *> const &) const;
+// gamemd 0x4ECCC0 VectorClass<TeamTypeClass *>::SetCapacity(int, TeamTypeClass * *)
+template bool VectorClass<TeamTypeClass *>::SetCapacity(int, TeamTypeClass * *);
+// gamemd 0x4ECE00 DynamicVectorClass<TeamTypeClass *>::SetCapacity(int, TeamTypeClass * *)
+template bool DynamicVectorClass<TeamTypeClass *>::SetCapacity(int, TeamTypeClass * *);
+// gamemd 0x4ECD70 VectorClass<TeamTypeClass *>::Clear()
+template void VectorClass<TeamTypeClass *>::Clear();
+// gamemd 0x4E8BA0 DynamicVectorClass<TeamTypeClass *>::Clear()
+template void DynamicVectorClass<TeamTypeClass *>::Clear();
+// gamemd 0x4ECDA0 VectorClass<TeamTypeClass *>::FindItemIndex(TeamTypeClass * const &) const
+template int VectorClass<TeamTypeClass *>::FindItemIndex(TeamTypeClass * const &) const;
+// gamemd 0x4ECEB0 DynamicVectorClass<TeamTypeClass *>::FindItemIndex(TeamTypeClass * const &) const
+template int DynamicVectorClass<TeamTypeClass *>::FindItemIndex(TeamTypeClass * const &) const;
+// gamemd 0x4ECDE0 VectorClass<TeamTypeClass *>::GetItemIndex(TeamTypeClass * const *) const
+// gamemd 0x4E8BD0 VectorClass<TeamTypeClass *>::GetItemIndex(TeamTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TeamTypeClass *>::GetItemIndex(TeamTypeClass * const *) const;
+// gamemd 0x4E8BF0 VectorClass<TeamTypeClass *>::GetItem(int) const
+template TeamTypeClass * VectorClass<TeamTypeClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for TeamTypeClass const *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x510310 VectorClass<TeamTypeClass const *>::~VectorClass() (deleting)
+// gamemd 0x50E8C0 DynamicVectorClass<TeamTypeClass const *>::~DynamicVectorClass() (deleting)
+// gamemd 0x50E7E0 TypeList<TeamTypeClass const *>::~TypeList() (deleting)
+template VectorClass<TeamTypeClass const *>::~VectorClass();
+// gamemd 0x50F740 VectorClass<TeamTypeClass const *>::operator==(VectorClass<TeamTypeClass const *> const &) const
+template bool VectorClass<TeamTypeClass const *>::operator==(VectorClass<TeamTypeClass const *> const &) const;
+// gamemd 0x50F860 VectorClass<TeamTypeClass const *>::FindItemIndex(TeamTypeClass const * const &) const
+template int VectorClass<TeamTypeClass const *>::FindItemIndex(TeamTypeClass const * const &) const;
+// gamemd 0x50F8A0 VectorClass<TeamTypeClass const *>::GetItemIndex(TeamTypeClass const * const *) const
+// gamemd 0x50E6D0 VectorClass<TeamTypeClass const *>::GetItemIndex(TeamTypeClass const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TeamTypeClass const *>::GetItemIndex(TeamTypeClass const * const *) const;
+// gamemd 0x50E6F0 VectorClass<TeamTypeClass const *>::GetItem(int) const
+template TeamTypeClass const * VectorClass<TeamTypeClass const *>::GetItem(int) const;

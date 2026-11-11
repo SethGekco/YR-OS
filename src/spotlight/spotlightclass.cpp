@@ -44,3 +44,30 @@ void SpotlightClass::Update()
 // 0x477BE0), compared mechanically on the pseudocode.
 // gamemd 0x5FFFC0 DynamicVectorClass<SpotlightClass *>::Clear()
 template void DynamicVectorClass<SpotlightClass *>::Clear();
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SpotlightClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x600280 VectorClass<SpotlightClass *>::~VectorClass() (deleting)
+// gamemd 0x6002D0 DynamicVectorClass<SpotlightClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<SpotlightClass *>::~VectorClass();
+// gamemd 0x600020 VectorClass<SpotlightClass *>::operator==(VectorClass<SpotlightClass *> const &) const
+template bool VectorClass<SpotlightClass *>::operator==(VectorClass<SpotlightClass *> const &) const;
+// gamemd 0x600060 VectorClass<SpotlightClass *>::SetCapacity(int, SpotlightClass * *)
+template bool VectorClass<SpotlightClass *>::SetCapacity(int, SpotlightClass * *);
+// gamemd 0x6001A0 DynamicVectorClass<SpotlightClass *>::SetCapacity(int, SpotlightClass * *)
+template bool DynamicVectorClass<SpotlightClass *>::SetCapacity(int, SpotlightClass * *);
+// gamemd 0x600110 VectorClass<SpotlightClass *>::Clear()
+template void VectorClass<SpotlightClass *>::Clear();
+// gamemd 0x600140 VectorClass<SpotlightClass *>::FindItemIndex(SpotlightClass * const &) const
+template int VectorClass<SpotlightClass *>::FindItemIndex(SpotlightClass * const &) const;
+// gamemd 0x600250 DynamicVectorClass<SpotlightClass *>::FindItemIndex(SpotlightClass * const &) const
+template int DynamicVectorClass<SpotlightClass *>::FindItemIndex(SpotlightClass * const &) const;
+// gamemd 0x600180 VectorClass<SpotlightClass *>::GetItemIndex(SpotlightClass * const *) const
+// gamemd 0x5FFFF0 VectorClass<SpotlightClass *>::GetItemIndex(SpotlightClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SpotlightClass *>::GetItemIndex(SpotlightClass * const *) const;
+// gamemd 0x600010 VectorClass<SpotlightClass *>::GetItem(int) const
+template SpotlightClass * VectorClass<SpotlightClass *>::GetItem(int) const;

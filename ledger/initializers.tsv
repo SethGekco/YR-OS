@@ -131,7 +131,7 @@ initializer	kind	global	type	value	name	notes
 0x40d170	constant	0x884d68	int	128	128	one of 3 stores, +0x0 of 0x884d68
 0x40d170	constant	0x884d6c	int	128	128	one of 3 stores, +0x4 of 0x884d68
 0x40d170	constant	0x884d70	int	0	0	one of 3 stores, +0x8 of 0x884d68
-0x40d190	constructor	0x87f7e8	DisplayClass	0x5bda40 FUN_005bda40()		constructor presumed (unnamed function); YRpp declares DisplayClass; atexit destructor 0x40d1b0 (not a ledger function); not generated: declared in src/bullettype/bullettypeclass.cpp, src/display/displayclass.cpp, src/display/displayclass.h, src/map/mapclass.cpp, src/map/mapclass.h, src/radar/radarclass.h, src/sidebar/sidebarclass.h; not redefined (wire the constructor there)
+0x40d190	constructor	0x87f7e8	DisplayClass	0x5bda40 FUN_005bda40()		constructor presumed (unnamed function); YRpp declares DisplayClass; atexit destructor 0x40d1b0 (not a ledger function); not generated: declared in src/building/buildingclass.cpp, src/bullettype/bullettypeclass.cpp, src/display/displayclass.cpp, src/display/displayclass.h, src/map/mapclass.cpp, src/map/mapclass.h, src/radar/radarclass.h, src/sidebar/sidebarclass.h; not redefined (wire the constructor there)
 0x40d200	constructor	0x87f7b8		inline (no vtable)		fields +0x0=0; atexit destructor 0x40d220 (not a ledger function); not generated: inlined constructor of an unnamed class
 0x40d310	constructor	0x884d88		0x5b1d90 FUN_005b1d90()		constructor presumed (unnamed function); atexit destructor 0x40d330 (not a ledger function); not generated: the constructor is not named (FUN_)
 0x40d340	constructor	0x884d90	DynamicVectorClass<MixFileClass*>	inline DynamicVectorClass<MixFileClass*>	DynamicVectorClass<MixFileClass *> MixFileClass_Array	YRpp declares DynamicVectorClass<MixFileClass*>; vtable 0x7e1a44 DynamicVectorClass<MixFileClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x40d380 (not a ledger function); defined in initialvalues.cpp
@@ -1805,7 +1805,7 @@ initializer	kind	global	type	value	name	notes
 0x4d3140	constant	0x8b3d7c	int	0	0	one of 4 stores, +0x4 of 0x8b3d78
 0x4d3140	constant	0x8b3d80	int	0	0	one of 4 stores, +0x8 of 0x8b3d78
 0x4d3140	constant	0x8b3d84	int	0	0	one of 4 stores, +0xc of 0x8b3d78
-0x4d3160	constructor	0x8b3dc0	DynamicVectorClass<FootClass*>	inline DynamicVectorClass<FootClass*>		YRpp declares DynamicVectorClass<FootClass*>; vtable 0x7e8c28 DynamicVectorClass<FootClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4d31a0 (not a ledger function); not generated: declared in src/foot/footclass.h, src/techno/technoclass.h; not redefined (wire the constructor there)
+0x4d3160	constructor	0x8b3dc0	DynamicVectorClass<FootClass*>	inline DynamicVectorClass<FootClass*>		YRpp declares DynamicVectorClass<FootClass*>; vtable 0x7e8c28 DynamicVectorClass<FootClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4d31a0 (not a ledger function); not generated: declared in src/foot/footclass.h; not redefined (wire the constructor there)
 0x4e0f10	computed	0x8b3e18	double	Math::sqrt(131072.0)	g_8b3e18 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x4e0f40	computed	0x8b3e68	double	([0x8b3e18] / 60.0)	g_8b3e68 = g_8b3e18 / 0x1.ep+5	reads 0x8b3e18
 0x4e0f60	computed	0x8b3e50	double	(1.0 / [0x8b3e68])	g_8b3e50 = 0x1p+0 / g_8b3e68	reads 0x8b3e68
@@ -4927,7 +4927,7 @@ initializer	kind	global	type	value	name	notes
 0x6e6a30	constant	0xb0e824	int	0	0	one of 4 stores, +0x4 of 0xb0e820
 0x6e6a30	constant	0xb0e828	int	0	0	one of 4 stores, +0x8 of 0xb0e820
 0x6e6a30	constant	0xb0e82c	int	0	0	one of 4 stores, +0xc of 0xb0e820
-0x6e6a50	constructor	0xb0e840	IndexClass<int, int>	inline (no vtable)		YRpp declares IndexClass<int, int>; fields +0x0=0 +0x4=0 +0x8=0 +0xc=0b +0x10=0; atexit destructor 0x6e6a80 (not a ledger function); not generated: declared in src/target/targetindex.h; not redefined (wire the constructor there)
+0x6e6a50	constructor	0xb0e840	IndexClass<int, int>	inline (no vtable)		YRpp declares IndexClass<int, int>; fields +0x0=0 +0x4=0 +0x8=0 +0xc=0b +0x10=0; atexit destructor 0x6e6a80 (not a ledger function); not generated: declared in src/aircraft/aircraftclass.cpp, src/target/targetindex.h, src/unit/unitclass.cpp; not redefined (wire the constructor there)
 0x6e7c70	computed	0xb0e8d0	double	Math::sqrt(131072.0)	g_b0e8d0 = Math::sqrt(0x1p+17)	calls 0x4cac40 Math::sqrt, 0x7c8fb0 FUN_007c8fb0
 0x6e7ca0	computed	0xb0e920	double	([0xb0e8d0] / 60.0)	g_b0e920 = g_b0e8d0 / 0x1.ep+5	reads 0xb0e8d0
 0x6e7cc0	computed	0xb0e908	double	(1.0 / [0xb0e920])	g_b0e908 = 0x1p+0 / g_b0e920	reads 0xb0e920

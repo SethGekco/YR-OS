@@ -157,3 +157,32 @@ char const * ThemeClass::GetFilename(unsigned index) const
 	}
 	return EmptyText;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ThemeControl *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF940 VectorClass<ThemeControl *>::~VectorClass() (deleting)
+// gamemd 0x7213E0 DynamicVectorClass<ThemeControl *>::~DynamicVectorClass() (deleting)
+template VectorClass<ThemeControl *>::~VectorClass();
+// gamemd 0x4EA2A0 VectorClass<ThemeControl *>::operator==(VectorClass<ThemeControl *> const &) const
+template bool VectorClass<ThemeControl *>::operator==(VectorClass<ThemeControl *> const &) const;
+// gamemd 0x4EA2E0 VectorClass<ThemeControl *>::SetCapacity(int, ThemeControl * *)
+template bool VectorClass<ThemeControl *>::SetCapacity(int, ThemeControl * *);
+// gamemd 0x721300 DynamicVectorClass<ThemeControl *>::SetCapacity(int, ThemeControl * *)
+template bool DynamicVectorClass<ThemeControl *>::SetCapacity(int, ThemeControl * *);
+// gamemd 0x4EA390 VectorClass<ThemeControl *>::Clear()
+template void VectorClass<ThemeControl *>::Clear();
+// gamemd 0x7212B0 DynamicVectorClass<ThemeControl *>::Clear()
+template void DynamicVectorClass<ThemeControl *>::Clear();
+// gamemd 0x4EA3C0 VectorClass<ThemeControl *>::FindItemIndex(ThemeControl * const &) const
+template int VectorClass<ThemeControl *>::FindItemIndex(ThemeControl * const &) const;
+// gamemd 0x7213B0 DynamicVectorClass<ThemeControl *>::FindItemIndex(ThemeControl * const &) const
+template int DynamicVectorClass<ThemeControl *>::FindItemIndex(ThemeControl * const &) const;
+// gamemd 0x4EA400 VectorClass<ThemeControl *>::GetItemIndex(ThemeControl * const *) const
+// gamemd 0x7212E0 VectorClass<ThemeControl *>::GetItemIndex(ThemeControl * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ThemeControl *>::GetItemIndex(ThemeControl * const *) const;
+// gamemd 0x4E8530 VectorClass<ThemeControl *>::GetItem(int) const
+template ThemeControl * VectorClass<ThemeControl *>::GetItem(int) const;

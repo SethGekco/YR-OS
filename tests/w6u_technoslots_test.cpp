@@ -331,10 +331,11 @@ int main()
 
 		// A carrier: no orders while some, but not all, spawns take off.
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		SpawnControl nodes[3] = {};
 		SpawnControl * items[3] = {&nodes[0], &nodes[1], &nodes[2]};
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 3;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 3;
 		techno.SpawnManager = &manager;
 		type.SpawnsNumber = 3;
 		Check("IsControllable carrier, all docked", techno.IsControllable());

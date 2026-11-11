@@ -379,3 +379,64 @@ bool HoverLocomotionClass::CutPathShort()
 	}
 	return false;
 }
+
+#include "game/globals.h"
+#include "rules/rulesclass.h"
+
+// gamemd 0x513D20 HoverLocomotionClass::UpdateHeight() (?)
+void HoverLocomotionClass::UpdateHeight()
+{
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	// The linked object (+0x0C) is a foot in the game.
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo);
+	int const height = LinkedTo->GetHeight(); // slot 114
+	int probe = height;
+	if (foot->PathDirections[0] != -1) { // +0x5E0
+		CoordStruct const here = LinkedTo->Location; // +0x9C
+		int const ground = MapClass::Instance.GetZPos(here); // 0x578080
+		unsigned const direction = static_cast<unsigned>(foot->PathDirections[0]) & 7;
+		CoordStruct const ahead{LinkedTo->Location.X + Unsorted::AdjacentCoord[direction].X, // 0x89F6D8
+			LinkedTo->Location.Y + Unsorted::AdjacentCoord[direction].Y, LinkedTo->Location.Z};
+		if (MapClass::Instance.GetZPos(ahead) > ground) {
+			probe = height - rules->HoverHeight; // +0x5CC
+		}
+	}
+	// fild / fadd / _ftol.
+	int const base = FPU::Ftol(FPU::Chop_Add(static_cast<double>(height), CurrentWobbles)); // +0x60
+	int const id = LinkedTo->Fetch_ID(); // the interface at +0x04, slot 4
+	// 1.0 (0x7E1718) for an odd id, 1.1 (0x7E9258) for an even one; times
+	// HoverBob (+0x5D0), times 900.0 (0x7E27F8).
+	double const period = FPU::Chop_Multiply(FPU::Chop_Multiply((id & 1) != 0 ? 1.0 : 1.1, rules->HoverBob), 900.0);
+	int const frames = FPU::Ftol(period);
+	double bob = 0.0;
+	if (frames != 0) {
+		int const phase = (Unsorted::CurrentFrame + id * 2) % frames; // 0xA8ED84; cdq / idiv
+		// The remainder times 2 pi (0x7E3CC0), over the period.
+		bob = Math::sin(FPU::Chop_Divide(FPU::Chop_Multiply(static_cast<double>(phase), 6.283185307179586), period)); // 0x4CACB0
+	}
+	// Twice the sine (fadd st(0), st), plus the height (fiadd), _ftol.
+	int newHeight = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Add(bob, bob), static_cast<double>(base)));
+	if (newHeight < 0) {
+		CurrentWobbles = 0.0;
+		newHeight = 0;
+	}
+	bool const onMap = LinkedTo->IsOnMap; // +0x74
+	LinkedTo->IsOnMap = false;
+	LinkedTo->SetHeight(newHeight); // slot 115
+	LinkedTo->IsOnMap = onMap;
+
+	if (probe < rules->HoverHeight) {
+		// The base's body, called directly (not HoverLocomotionClass's own
+		// slot 24).
+		if (LocomotionClass::Is_Powered()) { // 0x55A930
+			double const hover = static_cast<double>(rules->HoverHeight);
+			double const share = FPU::Chop_Divide(FPU::Chop_Subtract(FPU::Chop_Add(hover, hover), static_cast<double>(probe)), hover);
+			CurrentWobbles = FPU::Chop_Add(FPU::Chop_Multiply(share, static_cast<double>(rules->Gravity)), CurrentWobbles); // +0x16B8
+		}
+		if (probe < rules->HoverHeight / 4) { // toward zero
+			CurrentWobbles = FPU::Chop_Add(static_cast<double>(rules->Gravity / 3), CurrentWobbles); // toward zero
+		}
+	}
+	CurrentWobbles = FPU::Chop_Subtract(CurrentWobbles, static_cast<double>(rules->Gravity));
+	CurrentWobbles = FPU::Chop_Multiply(CurrentWobbles, rules->HoverDampen); // +0x5F0
+}

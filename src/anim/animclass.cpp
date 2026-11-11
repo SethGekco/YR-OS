@@ -161,3 +161,59 @@ void AnimClass::SetOwnerObject(ObjectClass * owner)
 		DisplayClass::Instance.Submit(this);
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AnimClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0070 VectorClass<AnimClass *>::~VectorClass() (deleting)
+// gamemd 0x4F00C0 DynamicVectorClass<AnimClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AnimClass *>::~VectorClass();
+// gamemd 0x4EBE40 VectorClass<AnimClass *>::operator==(VectorClass<AnimClass *> const &) const
+template bool VectorClass<AnimClass *>::operator==(VectorClass<AnimClass *> const &) const;
+// gamemd 0x4EBE80 VectorClass<AnimClass *>::SetCapacity(int, AnimClass * *)
+template bool VectorClass<AnimClass *>::SetCapacity(int, AnimClass * *);
+// gamemd 0x4EBFC0 DynamicVectorClass<AnimClass *>::SetCapacity(int, AnimClass * *)
+template bool DynamicVectorClass<AnimClass *>::SetCapacity(int, AnimClass * *);
+// gamemd 0x4EBF30 VectorClass<AnimClass *>::Clear()
+template void VectorClass<AnimClass *>::Clear();
+// gamemd 0x4E8960 DynamicVectorClass<AnimClass *>::Clear()
+template void DynamicVectorClass<AnimClass *>::Clear();
+// gamemd 0x4EBF60 VectorClass<AnimClass *>::FindItemIndex(AnimClass * const &) const
+template int VectorClass<AnimClass *>::FindItemIndex(AnimClass * const &) const;
+// gamemd 0x4EC070 DynamicVectorClass<AnimClass *>::FindItemIndex(AnimClass * const &) const
+template int DynamicVectorClass<AnimClass *>::FindItemIndex(AnimClass * const &) const;
+// gamemd 0x4EBFA0 VectorClass<AnimClass *>::GetItemIndex(AnimClass * const *) const
+// gamemd 0x4E8990 VectorClass<AnimClass *>::GetItemIndex(AnimClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AnimClass *>::GetItemIndex(AnimClass * const *) const;
+// gamemd 0x4E89B0 VectorClass<AnimClass *>::GetItem(int) const
+template AnimClass * VectorClass<AnimClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for AnimClass const *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x53C780 VectorClass<AnimClass const *>::~VectorClass() (deleting)
+// gamemd 0x53C7D0 DynamicVectorClass<AnimClass const *>::~DynamicVectorClass() (deleting)
+template VectorClass<AnimClass const *>::~VectorClass();
+// gamemd 0x53C520 VectorClass<AnimClass const *>::operator==(VectorClass<AnimClass const *> const &) const
+template bool VectorClass<AnimClass const *>::operator==(VectorClass<AnimClass const *> const &) const;
+// gamemd 0x53C560 VectorClass<AnimClass const *>::SetCapacity(int, AnimClass const * *)
+template bool VectorClass<AnimClass const *>::SetCapacity(int, AnimClass const * *);
+// gamemd 0x53C6A0 DynamicVectorClass<AnimClass const *>::SetCapacity(int, AnimClass const * *)
+template bool DynamicVectorClass<AnimClass const *>::SetCapacity(int, AnimClass const * *);
+// gamemd 0x53C610 VectorClass<AnimClass const *>::Clear()
+template void VectorClass<AnimClass const *>::Clear();
+// gamemd 0x53C4C0 DynamicVectorClass<AnimClass const *>::Clear()
+template void DynamicVectorClass<AnimClass const *>::Clear();
+// gamemd 0x53C640 VectorClass<AnimClass const *>::FindItemIndex(AnimClass const * const &) const
+template int VectorClass<AnimClass const *>::FindItemIndex(AnimClass const * const &) const;
+// gamemd 0x53C750 DynamicVectorClass<AnimClass const *>::FindItemIndex(AnimClass const * const &) const
+template int DynamicVectorClass<AnimClass const *>::FindItemIndex(AnimClass const * const &) const;
+// gamemd 0x53C680 VectorClass<AnimClass const *>::GetItemIndex(AnimClass const * const *) const
+// gamemd 0x53C4F0 VectorClass<AnimClass const *>::GetItemIndex(AnimClass const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AnimClass const *>::GetItemIndex(AnimClass const * const *) const;
+// gamemd 0x53C510 VectorClass<AnimClass const *>::GetItem(int) const
+template AnimClass const * VectorClass<AnimClass const *>::GetItem(int) const;

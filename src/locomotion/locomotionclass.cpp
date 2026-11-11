@@ -732,3 +732,99 @@ long LocomotionClass::Load_Image(IStream * stream)
 	}
 	return result;
 }
+
+// gamemd 0x4B4D50 LocomotionClass::ReleaseHolder(LocomotionClass **) (?)
+// gamemd 0x4B4D60 LocomotionClass::ReleaseHolder(LocomotionClass **) (?)
+void LocomotionClass::ReleaseHolder(LocomotionClass ** holder)
+{
+	if (*holder != nullptr) {
+		(*holder)->Release(); // +0x08
+	}
+}
+
+// gamemd 0x45AEA0 LocomotionClass::AssignPersist(LocomotionClass **, LocomotionClass * const *) (?)
+long LocomotionClass::AssignPersist(LocomotionClass ** holder, LocomotionClass * const * source)
+{
+	LocomotionClass * const from = *source;
+	if (from == nullptr) {
+		LocomotionClass * const old = *holder;
+		if (old != nullptr) {
+			*holder = nullptr;
+			old->Release();
+		}
+		return static_cast<long>(0x80004002u); // E_NOINTERFACE
+	}
+	void * got = nullptr;
+	long const result = from->QueryInterface(IID_IPersist, &got); // 0x818858
+	if (static_cast<int>(result) < 0) {
+		if (*holder != nullptr) {
+			(*holder)->Release();
+		}
+		*holder = nullptr;
+		return result;
+	}
+	if (*holder != nullptr) {
+		(*holder)->Release();
+	}
+	*holder = static_cast<LocomotionClass *>(got);
+	return result;
+}
+
+long LocomotionClass::Save_With_Piggybackee(IStream * stream, int clearDirty, LocomotionClass * piggybackee)
+{
+	long const result = LocomotionClass::Save(stream, clearDirty); // 0x55AA60
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// One byte: whether a locomotor is underneath.
+	if (piggybackee == nullptr) {
+		unsigned char const none = 0;
+		stream->Write(&none, 1, nullptr); // the answer is dropped
+		return result;
+	}
+	unsigned char const present = 1;
+	stream->Write(&present, 1, nullptr);
+	// An IPersistStream holder filled by asking the locomotor underneath
+	// ({00000109-0000-0000-C000-000000000046}, the id at 0x820270). A
+	// failure other than E_NOINTERFACE raises a COM error in the
+	// original; here the holder just stays empty.
+	LocomotionClass * persist = nullptr;
+	void * got = nullptr;
+	long const asked = piggybackee->QueryInterface(IID_IPersistStream, &got);
+	if (static_cast<int>(asked) < 0) {
+		ReleaseHolder(&persist); // 0x4B4D60
+		persist = nullptr;
+	} else {
+		persist = static_cast<LocomotionClass *>(got);
+	}
+	long const saved = Platform_OleSaveToStream(persist, stream); // the import at 0x7E15F4
+	if (persist != nullptr) {
+		persist->Release();
+	}
+	return saved;
+}
+
+long LocomotionClass::Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * const * piggybackee)
+{
+	if (classId == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// An IPersist holder: of the locomotor underneath when there is one,
+	// else of this object itself. A failed query other than E_NOINTERFACE
+	// raises a COM error in the original; here the holder stays empty.
+	LocomotionClass * persist = nullptr;
+	if (*piggybackee != nullptr) {
+		AssignPersist(&persist, piggybackee); // 0x45AEA0
+	} else {
+		void * got = nullptr;
+		long const asked = QueryInterface(IID_IPersist, &got); // 0x818858
+		ReleaseHolder(&persist); // 0x4B4D50, on the empty holder
+		persist = static_cast<int>(asked) < 0 ? nullptr : static_cast<LocomotionClass *>(got);
+	}
+	if (persist == nullptr) {
+		return static_cast<long>(0x80004005u); // E_FAIL
+	}
+	long const result = persist->GetClassID(classId); // +0x0C
+	persist->Release();
+	return result;
+}

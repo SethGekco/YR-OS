@@ -103,3 +103,32 @@ bool TerrainClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	return true;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TerrainClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFDF0 VectorClass<TerrainClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFE40 DynamicVectorClass<TerrainClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TerrainClass *>::~VectorClass();
+// gamemd 0x4EB4C0 VectorClass<TerrainClass *>::operator==(VectorClass<TerrainClass *> const &) const
+template bool VectorClass<TerrainClass *>::operator==(VectorClass<TerrainClass *> const &) const;
+// gamemd 0x4EB500 VectorClass<TerrainClass *>::SetCapacity(int, TerrainClass * *)
+template bool VectorClass<TerrainClass *>::SetCapacity(int, TerrainClass * *);
+// gamemd 0x4EB640 DynamicVectorClass<TerrainClass *>::SetCapacity(int, TerrainClass * *)
+template bool DynamicVectorClass<TerrainClass *>::SetCapacity(int, TerrainClass * *);
+// gamemd 0x4EB5B0 VectorClass<TerrainClass *>::Clear()
+template void VectorClass<TerrainClass *>::Clear();
+// gamemd 0x4E87E0 DynamicVectorClass<TerrainClass *>::Clear()
+template void DynamicVectorClass<TerrainClass *>::Clear();
+// gamemd 0x4EB5E0 VectorClass<TerrainClass *>::FindItemIndex(TerrainClass * const &) const
+template int VectorClass<TerrainClass *>::FindItemIndex(TerrainClass * const &) const;
+// gamemd 0x4EB6F0 DynamicVectorClass<TerrainClass *>::FindItemIndex(TerrainClass * const &) const
+template int DynamicVectorClass<TerrainClass *>::FindItemIndex(TerrainClass * const &) const;
+// gamemd 0x4EB620 VectorClass<TerrainClass *>::GetItemIndex(TerrainClass * const *) const
+// gamemd 0x4E8810 VectorClass<TerrainClass *>::GetItemIndex(TerrainClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TerrainClass *>::GetItemIndex(TerrainClass * const *) const;
+// gamemd 0x4E8830 VectorClass<TerrainClass *>::GetItem(int) const
+template TerrainClass * VectorClass<TerrainClass *>::GetItem(int) const;

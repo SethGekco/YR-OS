@@ -50,3 +50,20 @@ int Magnitude(Point2D const & point)
 	double const x = static_cast<double>(point.X);
 	return FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(y, y), FPU::Chop_Multiply(x, x))));
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for Point2D: each is a template
+// body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5D16C0 VectorClass<Point2D>::~VectorClass() (deleting)
+// gamemd 0x5D1710 DynamicVectorClass<Point2D>::~DynamicVectorClass() (deleting)
+template VectorClass<Point2D>::~VectorClass();
+// gamemd 0x5D0920 VectorClass<Point2D>::Clear()
+template void VectorClass<Point2D>::Clear();
+// gamemd 0x5D05A0 DynamicVectorClass<Point2D>::Clear()
+template void DynamicVectorClass<Point2D>::Clear();
+// gamemd 0x5D09A0 VectorClass<Point2D>::GetItemIndex(Point2D const *) const
+// gamemd 0x5D05D0 VectorClass<Point2D>::GetItemIndex(Point2D const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<Point2D>::GetItemIndex(Point2D const *) const;

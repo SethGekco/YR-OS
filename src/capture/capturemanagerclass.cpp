@@ -162,3 +162,59 @@ void CaptureManagerClass::ComputeCRC(CRCEngine & crc) const
 		crc(Owner->Fetch_ID());
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for CaptureManagerClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4730A0 VectorClass<CaptureManagerClass *>::~VectorClass() (deleting)
+// gamemd 0x4730F0 DynamicVectorClass<CaptureManagerClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<CaptureManagerClass *>::~VectorClass();
+// gamemd 0x472DA0 VectorClass<CaptureManagerClass *>::operator==(VectorClass<CaptureManagerClass *> const &) const
+template bool VectorClass<CaptureManagerClass *>::operator==(VectorClass<CaptureManagerClass *> const &) const;
+// gamemd 0x472DE0 VectorClass<CaptureManagerClass *>::SetCapacity(int, CaptureManagerClass * *)
+template bool VectorClass<CaptureManagerClass *>::SetCapacity(int, CaptureManagerClass * *);
+// gamemd 0x472F20 DynamicVectorClass<CaptureManagerClass *>::SetCapacity(int, CaptureManagerClass * *)
+template bool DynamicVectorClass<CaptureManagerClass *>::SetCapacity(int, CaptureManagerClass * *);
+// gamemd 0x472E90 VectorClass<CaptureManagerClass *>::Clear()
+template void VectorClass<CaptureManagerClass *>::Clear();
+// gamemd 0x472AE0 DynamicVectorClass<CaptureManagerClass *>::Clear()
+template void DynamicVectorClass<CaptureManagerClass *>::Clear();
+// gamemd 0x472EC0 VectorClass<CaptureManagerClass *>::FindItemIndex(CaptureManagerClass * const &) const
+template int VectorClass<CaptureManagerClass *>::FindItemIndex(CaptureManagerClass * const &) const;
+// gamemd 0x472FD0 DynamicVectorClass<CaptureManagerClass *>::FindItemIndex(CaptureManagerClass * const &) const
+template int DynamicVectorClass<CaptureManagerClass *>::FindItemIndex(CaptureManagerClass * const &) const;
+// gamemd 0x472F00 VectorClass<CaptureManagerClass *>::GetItemIndex(CaptureManagerClass * const *) const
+// gamemd 0x472B10 VectorClass<CaptureManagerClass *>::GetItemIndex(CaptureManagerClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<CaptureManagerClass *>::GetItemIndex(CaptureManagerClass * const *) const;
+// gamemd 0x472B30 VectorClass<CaptureManagerClass *>::GetItem(int) const
+template CaptureManagerClass * VectorClass<CaptureManagerClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for ControlNode *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x473000 VectorClass<ControlNode *>::~VectorClass() (deleting)
+// gamemd 0x473050 DynamicVectorClass<ControlNode *>::~DynamicVectorClass() (deleting)
+template VectorClass<ControlNode *>::~VectorClass();
+// gamemd 0x472B40 VectorClass<ControlNode *>::operator==(VectorClass<ControlNode *> const &) const
+template bool VectorClass<ControlNode *>::operator==(VectorClass<ControlNode *> const &) const;
+// gamemd 0x472B80 VectorClass<ControlNode *>::SetCapacity(int, ControlNode * *)
+template bool VectorClass<ControlNode *>::SetCapacity(int, ControlNode * *);
+// gamemd 0x472CC0 DynamicVectorClass<ControlNode *>::SetCapacity(int, ControlNode * *)
+template bool DynamicVectorClass<ControlNode *>::SetCapacity(int, ControlNode * *);
+// gamemd 0x472C30 VectorClass<ControlNode *>::Clear()
+template void VectorClass<ControlNode *>::Clear();
+// gamemd 0x472A80 DynamicVectorClass<ControlNode *>::Clear()
+template void DynamicVectorClass<ControlNode *>::Clear();
+// gamemd 0x472C60 VectorClass<ControlNode *>::FindItemIndex(ControlNode * const &) const
+template int VectorClass<ControlNode *>::FindItemIndex(ControlNode * const &) const;
+// gamemd 0x472D70 DynamicVectorClass<ControlNode *>::FindItemIndex(ControlNode * const &) const
+template int DynamicVectorClass<ControlNode *>::FindItemIndex(ControlNode * const &) const;
+// gamemd 0x472CA0 VectorClass<ControlNode *>::GetItemIndex(ControlNode * const *) const
+// gamemd 0x472AB0 VectorClass<ControlNode *>::GetItemIndex(ControlNode * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ControlNode *>::GetItemIndex(ControlNode * const *) const;
+// gamemd 0x472AD0 VectorClass<ControlNode *>::GetItem(int) const
+template ControlNode * VectorClass<ControlNode *>::GetItem(int) const;

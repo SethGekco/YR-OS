@@ -159,3 +159,32 @@ void AirstrikeClass::ResetTarget(ObjectClass * target)
 		}
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AirstrikeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x41E0A0 VectorClass<AirstrikeClass *>::~VectorClass() (deleting)
+// gamemd 0x41E0F0 DynamicVectorClass<AirstrikeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AirstrikeClass *>::~VectorClass();
+// gamemd 0x41DE40 VectorClass<AirstrikeClass *>::operator==(VectorClass<AirstrikeClass *> const &) const
+template bool VectorClass<AirstrikeClass *>::operator==(VectorClass<AirstrikeClass *> const &) const;
+// gamemd 0x41DE80 VectorClass<AirstrikeClass *>::SetCapacity(int, AirstrikeClass * *)
+template bool VectorClass<AirstrikeClass *>::SetCapacity(int, AirstrikeClass * *);
+// gamemd 0x41DFC0 DynamicVectorClass<AirstrikeClass *>::SetCapacity(int, AirstrikeClass * *)
+template bool DynamicVectorClass<AirstrikeClass *>::SetCapacity(int, AirstrikeClass * *);
+// gamemd 0x41DF30 VectorClass<AirstrikeClass *>::Clear()
+template void VectorClass<AirstrikeClass *>::Clear();
+// gamemd 0x41DDE0 DynamicVectorClass<AirstrikeClass *>::Clear()
+template void DynamicVectorClass<AirstrikeClass *>::Clear();
+// gamemd 0x41DF60 VectorClass<AirstrikeClass *>::FindItemIndex(AirstrikeClass * const &) const
+template int VectorClass<AirstrikeClass *>::FindItemIndex(AirstrikeClass * const &) const;
+// gamemd 0x41E070 DynamicVectorClass<AirstrikeClass *>::FindItemIndex(AirstrikeClass * const &) const
+template int DynamicVectorClass<AirstrikeClass *>::FindItemIndex(AirstrikeClass * const &) const;
+// gamemd 0x41DFA0 VectorClass<AirstrikeClass *>::GetItemIndex(AirstrikeClass * const *) const
+// gamemd 0x41DE10 VectorClass<AirstrikeClass *>::GetItemIndex(AirstrikeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AirstrikeClass *>::GetItemIndex(AirstrikeClass * const *) const;
+// gamemd 0x41DE30 VectorClass<AirstrikeClass *>::GetItem(int) const
+template AirstrikeClass * VectorClass<AirstrikeClass *>::GetItem(int) const;

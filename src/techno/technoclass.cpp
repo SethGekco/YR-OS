@@ -450,8 +450,6 @@ void TechnoClass::ExitedOpenTopped(TechnoClass * passenger) const
 
 #include "temporal/temporalclass.h"
 
-TechnoClass ** TechnoClass::ArrayItems = nullptr;
-int TechnoClass::ArrayCount = 0;
 
 #include "game/initialvalues.h"
 #include "object/pointerexpirednotification.h"
@@ -3046,4 +3044,269 @@ int TechnoClass::SelectWeapon(AbstractClass * target) const
 		}
 	}
 	return 0;
+}
+
+#include "audio/vocclass.h"
+
+namespace {
+
+// CDTimerClass::GetTimeLeft as the executable inlines it.
+int TimeLeftOf(CDTimerClass const & timer)
+{
+	int left = timer.TimeLeft;
+	if (timer.StartTime != -1) {
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed >= left) {
+			return 0;
+		}
+		left -= passed;
+	}
+	return left;
+}
+
+// The cell of a position: each coordinate over 256 toward zero, cut to a
+// word.
+CellStruct CellOfCoords(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
+}
+
+} // namespace
+
+// gamemd 0x6FBDC0 TechnoClass::IsReadyToCloak() const
+bool TechnoClass::IsReadyToCloak() const
+{
+	if (!IsCloakable()) { // slot 162
+		bool byRank = false;
+		if (Veterancy.IsVeteran() || Veterancy.IsElite()) { // +0x150
+			TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+			if (Veterancy.IsVeteran() && type->VeteranAbilities.Flags[6]) { // CLOAK, +0x2A2
+				byRank = true;
+			} else if (Veterancy.IsElite() && (type->VeteranAbilities.Flags[6] || type->EliteAbilities.Flags[6])) { // +0x2B4
+				byRank = true;
+			}
+		}
+		if (!byRank) {
+			CoordStruct where;
+			GetCoords(&where); // slot 18
+			CellStruct const at = CellOfCoords(where);
+			// The owner is read unchecked.
+			if (!MapClass::Instance.GetCellAt(at)->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)) // +0x21C, +0x30
+				&& !Cloakable) { // +0x3D2
+				return false;
+			}
+		}
+	}
+	if (CloakState == 2) { // +0x220
+		return false;
+	}
+	if (TimeLeftOf(RearmTimer) != 0) { // +0x2EC
+		return false;
+	}
+	if (Target != nullptr && IsCloseEnoughToAttack(Target)) { // +0x2B4; slot 235
+		return false;
+	}
+	if (WhatAmI() != AbstractType::Building && CloakProgress.Value != 0) { // +0x224
+		return false;
+	}
+	if (TimeLeftOf(CloakDelayTimer) != 0) { // +0x240
+		return false;
+	}
+	if (LocomotorSource != nullptr // +0x2B0
+		&& (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0 // +0x14
+		&& static_cast<FootClass const *>(this)->IsAttackedByLocomotor) { // +0x6AD
+		return false;
+	}
+	return GetHeight() <= 0; // slot 114
+}
+
+// gamemd 0x7036C0 TechnoClass::Uncloak(bool)
+void TechnoClass::Uncloak(bool silent)
+{
+	if (CloakState != 2 && CloakState != 1) { // +0x220
+		return;
+	}
+	CloakState = 3;
+	CloakProgress.Value = RulesClass::Instance->CloakingStages - 1; // +0x224; rules +0x628
+	int const rate = GetTechnoType()->CloakingSpeed; // slot 33; +0x310
+	CloakProgress.Rate = rate;                               // +0x238
+	CloakProgress.Timer.StartTime = Unsorted::CurrentFrame;  // +0x22C
+	// (+0x230, the timer's clock word, takes an uninitialized stack word
+	// in the original; left alone here.)
+	CloakProgress.Timer.TimeLeft = rate;                     // +0x234
+	CloakProgress.Step = -1;                                 // +0x23C
+	if (!silent) {
+		CoordStruct const where = Location; // +0x9C
+		VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
+	}
+}
+
+// gamemd 0x703770 TechnoClass::Cloak(bool)
+void TechnoClass::Cloak(bool silent)
+{
+	if (CloakState != 0 && CloakState != 3) { // +0x220
+		return;
+	}
+	Disappear(false); // slot 55
+	CloakState = 1;
+	CloakProgress.Value = 0; // +0x224
+	int const rate = GetTechnoType()->CloakingSpeed; // slot 33; +0x310
+	CloakProgress.Rate = rate;                               // +0x238
+	CloakProgress.Timer.StartTime = Unsorted::CurrentFrame;  // +0x22C
+	// (The clock word +0x230 as in Uncloak.)
+	CloakProgress.Timer.TimeLeft = rate;                     // +0x234
+	CloakProgress.Step = 1;                                  // +0x23C
+	if (!silent) {
+		CoordStruct const where = Location; // +0x9C
+		VocClass::PlayAt(RulesClass::Instance->CloakSound, where, nullptr); // rules +0x6A0
+	}
+	if (Owner != HouseClass::CurrentPlayer && IsSelected) { // +0x21C, 0xA83D4C; +0x83
+		Deselect(); // slot 84
+	}
+}
+
+// gamemd 0x6F4EB0 TechnoClass::Sensed()
+void TechnoClass::Sensed()
+{
+	CoordStruct where;
+	GetCoords(&where); // slot 18
+	CellClass * const cell = MapClass::Instance.GetCellAt(CellOfCoords(where));
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (CloakState == 2 && player != nullptr && Owner != player // +0x220, +0x21C
+		&& !cell->IsSensedByHouse(player->ArrayIndex)) { // +0x30
+		Deselect(); // slot 84
+	}
+	// The owner is read unchecked.
+	if (!cell->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)) || !IsReadyToCloak()) { // slot 168
+		return;
+	}
+	DynamicVectorClass<TechnoClass *> aimers; // no storage, a step of 10
+	for (int i = Array.Count - 1; i >= 0; --i) { // 0xA8EC88, 0xA8EC7C
+		TechnoClass * const techno = Array.Items[i];
+		if (techno->Target != this) { // +0x2B4
+			continue;
+		}
+		// The aimer's owner is read unchecked.
+		int const index = techno->Owner->ArrayIndex;
+		CoordStruct here;
+		GetCoords(&here);
+		if (MapClass::Instance.GetTargetCell(Point2D{here.X, here.Y})->IsSensedByHouse(index) || techno->Owner == Owner) { // 0x565730
+			aimers.AddItem(techno); // inlined
+		}
+	}
+	Cloak(false); // slot 280
+	for (int i = aimers.Count - 1; i >= 0; --i) {
+		aimers.Items[i]->SetTarget(this); // slot 242
+	}
+}
+
+#include "airstrike/airstrikeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "parasite/parasiteclass.h"
+#include "planning/planningtokenclass.h"
+#include "spawn/slavemanagerclass.h"
+#include "spawn/spawnmanagerclass.h"
+#include "temporal/temporalclass.h"
+
+#include <new>
+
+// gamemd 0x638A80 TechnoClass::CreatePlanningToken() (?)
+void TechnoClass::CreatePlanningToken()
+{
+	// The token's constructor (0x635F20) inlined; a failed allocation
+	// gives a null token, which is listed and stored all the same.
+	PlanningTokenClass * const token = new (std::nothrow) PlanningTokenClass(this);
+	PlanningTokenClass::Array.AddItem(token); // 0xAC4C78, inlined
+	SetPlanningToken(token); // 0x705D10
+}
+
+// gamemd 0x6F3F40 TechnoClass::Init()
+void TechnoClass::Init()
+{
+	if (Owner != nullptr) { // +0x21C
+		IsOwnedByCurrentPlayer = HouseClass::CurrentPlayer == Owner; // +0x41A; 0xA83D4C
+	}
+	if (GetTechnoType() == nullptr) { // slot 33, asked again for every field below
+		return;
+	}
+	if (PlanningToken == nullptr) { // +0x514
+		CreatePlanningToken();
+	}
+	if (GetTechnoType()->Spawns != nullptr) { // +0xD58
+		TechnoTypeClass const * const type = GetTechnoType();
+		SpawnManager = new (std::nothrow) SpawnManagerClass(this, type->Spawns, type->SpawnsNumber, // +0x2D0; +0xD5C
+			type->SpawnRegenRate, type->SpawnReloadRate); // +0xD60, +0xD64
+	}
+	if (GetTechnoType()->Enslaves != nullptr) { // +0xD40
+		TechnoTypeClass const * const type = GetTechnoType();
+		SlaveManager = new (std::nothrow) SlaveManagerClass(this, type->Enslaves, type->SlavesNumber, // +0x2D8; +0xD44
+			type->SlaveRegenRate, type->SlaveReloadRate); // +0xD48, +0xD4C
+	}
+	// Weapon 0 (slot 254) is asked for again at every step; its warhead
+	// is not checked for null.
+	if (GetWeapon(0)->WeaponType != nullptr && GetWeapon(0)->WeaponType->Warhead->MindControl) { // +0xAC, +0x155
+		bool const infinite = GetWeapon(0)->WeaponType->InfiniteMindControl; // +0x140
+		int const victims = GetWeapon(0)->WeaponType->Damage; // +0xA4
+		CaptureManager = new (std::nothrow) CaptureManagerClass(this, victims, infinite); // +0x2BC
+	}
+	if (WhatAmI() != AbstractType::Building) {
+		if (GetWeapon(0)->WeaponType != nullptr && GetWeapon(0)->WeaponType->Warhead->Parasite) { // +0x159
+			// Everything but a building is a foot.
+			FootClass * const foot = static_cast<FootClass *>(this);
+			foot->ParasiteImUsing = new (std::nothrow) ParasiteClass(foot); // +0x69C
+		}
+	}
+	if (GetWeapon(0)->WeaponType != nullptr && GetWeapon(0)->WeaponType->Warhead->Temporal) { // +0x15A
+		TemporalImUsing = new (std::nothrow) TemporalClass(this); // +0x274
+		// The original writes through the null pointer when the
+		// allocation fails; here nothing is stored then.
+		if (TemporalImUsing != nullptr) {
+			TemporalImUsing->WarpPerStep = GetWeapon(0)->WeaponType->Damage; // +0x4C
+		}
+	}
+	if (GetTechnoType()->AirstrikeTeam > 0) { // +0x61C
+		Airstrike = new (std::nothrow) AirstrikeClass(this); // +0x294
+	}
+	if (GetTechnoType()->CanDisguise && GetTechnoType()->PermaDisguise) { // +0xD2F, +0xD30
+		Disguised = true;         // +0x1D8
+		DisguisedAsHouse = Owner; // +0x51C; the owner is read unchecked
+		int const side = Owner->SideIndex; // +0x1E8
+		RulesClass const * const rules = RulesClass::Instance;
+		if (side == 0) {
+			Disguise = rules->AlliedDisguise; // +0x518; rules +0xD58
+		} else if (side == 1) {
+			Disguise = rules->SovietDisguise; // +0xD5C
+		} else {
+			Disguise = rules->ThirdDisguise; // +0xD60
+		}
+	}
+	TurretControl const & turret = GetTechnoType()->TurretAnimData; // +0xCA4
+	TurretRecoil.Travel = turret.Travel;                 // +0x3D8
+	TurretRecoil.CompressFrames = turret.CompressFrames; // +0x3DC
+	TurretRecoil.RecoverFrames = turret.RecoverFrames;   // +0x3E0
+	TurretRecoil.HoldFrames = turret.HoldFrames;         // +0x3E4
+	TurretControl const & barrel = GetTechnoType()->BarrelAnimData; // +0xCB8
+	BarrelRecoil.Travel = barrel.Travel;                 // +0x3F8
+	BarrelRecoil.CompressFrames = barrel.CompressFrames; // +0x3FC
+	BarrelRecoil.RecoverFrames = barrel.RecoverFrames;   // +0x400
+	BarrelRecoil.HoldFrames = barrel.HoldFrames;         // +0x404
+	IsTurretRotateSoundPlaying = 1; // +0x49C
+	TurretIsRotating = 0;           // +0x4A0
+}
+
+// gamemd 0x70DC70 TechnoClass::SetCurrentWeaponNumber(int) (?)
+void TechnoClass::SetCurrentWeaponNumber(int index)
+{
+	if (GetTechnoType()->IsChargeTurret) { // slot 33; +0x810
+		return;
+	}
+	if (index >= 0 && index < 18) {
+		int const turret = GetTechnoType()->GetTurretWeapon(index); // 0x7178B0
+		CurrentWeaponNumber = index;  // +0x138
+		CurrentTurretNumber = turret; // +0x124
+		return;
+	}
+	CurrentTurretNumber = GetTechnoType()->GetTurretWeapon(0);
+	CurrentWeaponNumber = 0;
 }

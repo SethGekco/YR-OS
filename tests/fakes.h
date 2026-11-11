@@ -22,9 +22,12 @@
 #include "foot/footclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "locomotion/drivelocomotionclass.h"
 #include "locomotion/hoverlocomotionclass.h"
+#include "locomotion/jumpjetlocomotionclass.h"
 #include "locomotion/locomotionclass.h"
 #include "locomotion/mechlocomotionclass.h"
+#include "locomotion/shiplocomotionclass.h"
 #include "mission/missionclass.h"
 #include "object/objectclass.h"
 #include "techno/radioclass.h"
@@ -121,6 +124,66 @@ public:
 		LastTargetSet = target;
 	}
 	virtual void Uncloak(bool) { ++Uncloaks; }
+	// Slot 280: a recorder like Uncloak. (The converted bodies, 0x703770
+	// and 0x7036C0, are tested by their qualified names.)
+	virtual void Cloak(bool silent)
+	{
+		++Cloaks;
+		LastCloakSilent = silent;
+	}
+	// Slot 168: BuildingClass's body (0x457770) is not converted: a
+	// building answers ReadyToCloak; other technos TechnoClass's converted
+	// body.
+	virtual bool IsReadyToCloak() const
+	{
+		if constexpr (std::is_base_of_v<BuildingClass, Base>) {
+			return ReadyToCloak;
+		} else if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			return this->TechnoClass::IsReadyToCloak();
+		} else {
+			return ReadyToCloak;
+		}
+	}
+	// Slot 245 (no body is converted): records what was asked and answers
+	// SetOwningHouseResult; the owner is left alone.
+	virtual bool SetOwningHouse(HouseClass * house, bool announce)
+	{
+		++OwningHousesSet;
+		LastOwningHouseSet = house;
+		LastOwningHouseAnnounce = announce;
+		return SetOwningHouseResult;
+	}
+	// AbstractClass slot 9: counts. (UnitClass, InfantryClass and
+	// BuildingClass have unconverted bodies; TechnoClass's, 0x6F3F40, and
+	// AircraftClass's are tested by their qualified names.)
+	virtual void Init() { ++Inits; }
+	// ObjectClass slot 91 (no body is converted): records what was asked
+	// and answers DamageResult; nothing is damaged.
+	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
+	{
+		++DamagesReceived;
+		LastDamage = damage != nullptr ? *damage : 0;
+		LastDamageDistance = distance;
+		LastDamageWarhead = warhead;
+		LastDamageAttacker = attacker;
+		LastDamageIgnoredDefenses = ignoreDefenses;
+		LastDamagePreventedEscape = preventPassengerEscape;
+		LastDamageHouse = attackingHouse;
+		return DamageResult;
+	}
+	// ObjectClass slot 75: BuildingClass's (0x455C20) and TerrainClass's
+	// (0x71D160) bodies are not converted: those answer RenderDimensions;
+	// everything else ObjectClass's converted body.
+	virtual RectangleStruct * GetRenderDimensions(RectangleStruct * result)
+	{
+		if constexpr (std::is_base_of_v<BuildingClass, Base> || std::is_base_of_v<TerrainClass, Base>) {
+			*result = RenderDimensions;
+			return result;
+		} else {
+			return this->ObjectClass::GetRenderDimensions(result);
+		}
+	}
 	// Slot 289: records what was asked and answers EnterIdleResult.
 	virtual bool EnterIdleMode(bool initial, bool unused)
 	{
@@ -140,8 +203,9 @@ public:
 		LastSameZoneCoords = coords;
 		return SameZone;
 	}
-	// FootClass slots 314 and 315 (0x4DE7B0, 0x4DE940, not converted):
-	// record the cell asked about.
+	// FootClass slots 314 and 315: record the cell asked about. (The
+	// converted bodies, 0x4DE7B0 and 0x4DE940, are tested by their
+	// qualified names.)
 	virtual void AddSensorsAt(CellStruct cell)
 	{
 		++SensorsAdded;
@@ -297,6 +361,24 @@ public:
 	int TargetsSet = 0;
 	AbstractClass * LastTargetSet = nullptr;  // what SetTarget was told (TechnoClass::LastTarget is the game's field)
 	int Uncloaks = 0;
+	int Cloaks = 0;
+	bool LastCloakSilent = false;
+	bool ReadyToCloak = false;
+	int OwningHousesSet = 0;
+	HouseClass * LastOwningHouseSet = nullptr;
+	bool LastOwningHouseAnnounce = false;
+	bool SetOwningHouseResult = true;
+	int Inits = 0;
+	int DamagesReceived = 0;
+	int LastDamage = 0;
+	int LastDamageDistance = 0;
+	WarheadTypeClass * LastDamageWarhead = nullptr;
+	ObjectClass * LastDamageAttacker = nullptr;
+	bool LastDamageIgnoredDefenses = false;
+	bool LastDamagePreventedEscape = false;
+	HouseClass * LastDamageHouse = nullptr;
+	DamageState DamageResult = DamageState::Unaffected;
+	RectangleStruct RenderDimensions{0, 0, 0, 0};
 	int RadarFlashes = 0;
 	int SensorsAdded = 0;
 	int SensorsRemoved = 0;
@@ -322,6 +404,23 @@ public:
 	int IronCurtains = 0;
 	int RadioCommandsReceived = 0;
 	RadioCommand LastRadioCommandReceived = RadioCommand::AnswerInvalid;
+};
+
+// Lends a manager's node vector (SlaveNodes, SpawnedNodes) to a test that
+// points it at an array of its own: declared after the manager, it empties
+// the vector again before the manager's destructor, which frees the nodes
+// of the vector, runs.
+template<class T>
+struct LentNodes
+{
+	explicit LentNodes(DynamicVectorClass<T> & vector) : Vector(vector) {}
+	~LentNodes()
+	{
+		Vector.Items = nullptr;
+		Vector.Capacity = 0;
+		Vector.Count = 0;
+	}
+	DynamicVectorClass<T> & Vector;
 };
 
 // The abstract bases need a kind, a type and an owner from the test.
@@ -420,3 +519,86 @@ public:
 	int Moves = 0;
 	CoordStruct MovedTo{0, 0, 0};
 };
+
+// Jumpjet: Process, Move_To and Stop_Moving are not converted. Save
+// (above) and Piggyback_CLSID stay recorders; the converted bodies
+// (0x54B7E0, 0x54DB50) are tested by their qualified names.
+class FakeJumpjet : public ConcreteLocomotion<JumpjetLocomotionClass>
+{
+public:
+	bool Process() override
+	{
+		++Processes;
+		return true;
+	}
+	void Move_To(CoordStruct to) override
+	{
+		++Moves;
+		MovedTo = to;
+	}
+	void Stop_Moving() override { ++Stops; }
+	long Piggyback_CLSID(ClassID *) override
+	{
+		++ClsidAsked;
+		return 0;
+	}
+	int Processes = 0;
+	int Moves = 0;
+	CoordStruct MovedTo{0, 0, 0};
+	int Stops = 0;
+	int ClsidAsked = 0;
+};
+
+// Drive and Ship (the same slots in both): Draw_Matrix (the base's
+// entry), Process, Stop_Moving, Force_Track, Mark_All_Occupation_Bits,
+// Is_Moving_Here and Will_Jump_Tracks are not converted. Save (above) and
+// Piggyback_CLSID stay recorders; the converted bodies are tested by their
+// qualified names.
+template<class Base>
+class FakeTracked : public ConcreteLocomotion<Base>
+{
+public:
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
+	bool Process() override
+	{
+		++Processes;
+		return true;
+	}
+	void Stop_Moving() override { ++Stops; }
+	void Force_Track(int track, CoordStruct coord) override
+	{
+		++TracksForced;
+		LastForcedTrack = track;
+		LastForcedCoord = coord;
+	}
+	void Mark_All_Occupation_Bits(MarkType mark) override
+	{
+		++OccupationMarks;
+		LastOccupationMark = mark;
+	}
+	bool Is_Moving_Here(CoordStruct to) override
+	{
+		LastMovingHereAsked = to;
+		return MovingHere;
+	}
+	bool Will_Jump_Tracks() override { return JumpsTracks; }
+	long Piggyback_CLSID(ClassID *) override
+	{
+		++ClsidAsked;
+		return 0;
+	}
+	int Processes = 0;
+	int Stops = 0;
+	int TracksForced = 0;
+	int LastForcedTrack = 0;
+	CoordStruct LastForcedCoord{0, 0, 0};
+	int OccupationMarks = 0;
+	MarkType LastOccupationMark = MarkType::Up;
+	CoordStruct LastMovingHereAsked{0, 0, 0};
+	bool MovingHere = false;
+	bool JumpsTracks = false;
+	int ClsidAsked = 0;
+};
+
+using FakeDrive = FakeTracked<DriveLocomotionClass>;
+using FakeShip = FakeTracked<ShipLocomotionClass>;

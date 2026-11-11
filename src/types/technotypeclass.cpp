@@ -646,3 +646,66 @@ int TechnoTypeClass::GetFlightLevel() const
 {
 	return FlightLevel == -1 ? RulesClass::Instance->FlightLevel : FlightLevel;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TechnoTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x478680 VectorClass<TechnoTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4BA160 DynamicVectorClass<TechnoTypeClass *>::~DynamicVectorClass() (deleting)
+// gamemd 0x477A70 TypeList<TechnoTypeClass *>::~TypeList() (deleting)
+template VectorClass<TechnoTypeClass *>::~VectorClass();
+// gamemd 0x477FC0 VectorClass<TechnoTypeClass *>::operator==(VectorClass<TechnoTypeClass *> const &) const
+template bool VectorClass<TechnoTypeClass *>::operator==(VectorClass<TechnoTypeClass *> const &) const;
+// gamemd 0x478000 VectorClass<TechnoTypeClass *>::SetCapacity(int, TechnoTypeClass * *)
+template bool VectorClass<TechnoTypeClass *>::SetCapacity(int, TechnoTypeClass * *);
+// gamemd 0x478140 DynamicVectorClass<TechnoTypeClass *>::SetCapacity(int, TechnoTypeClass * *)
+template bool DynamicVectorClass<TechnoTypeClass *>::SetCapacity(int, TechnoTypeClass * *);
+// gamemd 0x4780B0 VectorClass<TechnoTypeClass *>::Clear()
+template void VectorClass<TechnoTypeClass *>::Clear();
+// gamemd 0x4778A0 DynamicVectorClass<TechnoTypeClass *>::Clear()
+template void DynamicVectorClass<TechnoTypeClass *>::Clear();
+// gamemd 0x4780E0 VectorClass<TechnoTypeClass *>::FindItemIndex(TechnoTypeClass * const &) const
+template int VectorClass<TechnoTypeClass *>::FindItemIndex(TechnoTypeClass * const &) const;
+// gamemd 0x4781F0 DynamicVectorClass<TechnoTypeClass *>::FindItemIndex(TechnoTypeClass * const &) const
+template int DynamicVectorClass<TechnoTypeClass *>::FindItemIndex(TechnoTypeClass * const &) const;
+// gamemd 0x478120 VectorClass<TechnoTypeClass *>::GetItemIndex(TechnoTypeClass * const *) const
+// gamemd 0x4778D0 VectorClass<TechnoTypeClass *>::GetItemIndex(TechnoTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TechnoTypeClass *>::GetItemIndex(TechnoTypeClass * const *) const;
+// gamemd 0x4778F0 VectorClass<TechnoTypeClass *>::GetItem(int) const
+template TechnoTypeClass * VectorClass<TechnoTypeClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for TechnoTypeClass const *: each
+// is a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4CAB50 VectorClass<TechnoTypeClass const *>::~VectorClass() (deleting)
+// gamemd 0x4CABA0 DynamicVectorClass<TechnoTypeClass const *>::~DynamicVectorClass() (deleting)
+template VectorClass<TechnoTypeClass const *>::~VectorClass();
+// gamemd 0x4CA8F0 VectorClass<TechnoTypeClass const *>::operator==(VectorClass<TechnoTypeClass const *> const &) const
+template bool VectorClass<TechnoTypeClass const *>::operator==(VectorClass<TechnoTypeClass const *> const &) const;
+// gamemd 0x4CA930 VectorClass<TechnoTypeClass const *>::SetCapacity(int, TechnoTypeClass const * *)
+template bool VectorClass<TechnoTypeClass const *>::SetCapacity(int, TechnoTypeClass const * *);
+// gamemd 0x4CAA70 DynamicVectorClass<TechnoTypeClass const *>::SetCapacity(int, TechnoTypeClass const * *)
+template bool DynamicVectorClass<TechnoTypeClass const *>::SetCapacity(int, TechnoTypeClass const * *);
+// gamemd 0x4CA9E0 VectorClass<TechnoTypeClass const *>::Clear()
+template void VectorClass<TechnoTypeClass const *>::Clear();
+// gamemd 0x4CA890 DynamicVectorClass<TechnoTypeClass const *>::Clear()
+template void DynamicVectorClass<TechnoTypeClass const *>::Clear();
+// gamemd 0x4CAA10 VectorClass<TechnoTypeClass const *>::FindItemIndex(TechnoTypeClass const * const &) const
+template int VectorClass<TechnoTypeClass const *>::FindItemIndex(TechnoTypeClass const * const &) const;
+// gamemd 0x4CAB20 DynamicVectorClass<TechnoTypeClass const *>::FindItemIndex(TechnoTypeClass const * const &) const
+template int DynamicVectorClass<TechnoTypeClass const *>::FindItemIndex(TechnoTypeClass const * const &) const;
+// gamemd 0x4CAA50 VectorClass<TechnoTypeClass const *>::GetItemIndex(TechnoTypeClass const * const *) const
+// gamemd 0x4CA8C0 VectorClass<TechnoTypeClass const *>::GetItemIndex(TechnoTypeClass const * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TechnoTypeClass const *>::GetItemIndex(TechnoTypeClass const * const *) const;
+// gamemd 0x4CA8E0 VectorClass<TechnoTypeClass const *>::GetItem(int) const
+template TechnoTypeClass const * VectorClass<TechnoTypeClass const *>::GetItem(int) const;
+
+// gamemd 0x7178B0 TechnoTypeClass::GetTurretWeapon(int) const (?)
+int TechnoTypeClass::GetTurretWeapon(int index) const
+{
+	return TurretWeapon[index]; // +0x814
+}

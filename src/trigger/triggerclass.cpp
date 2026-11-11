@@ -292,3 +292,32 @@ bool TriggerClass::RegisterEvent(int event, ObjectClass * object, bool forceFire
 	}
 	return all;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TriggerClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF990 VectorClass<TriggerClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF9E0 DynamicVectorClass<TriggerClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TriggerClass *>::~VectorClass();
+// gamemd 0x4EA420 VectorClass<TriggerClass *>::operator==(VectorClass<TriggerClass *> const &) const
+template bool VectorClass<TriggerClass *>::operator==(VectorClass<TriggerClass *> const &) const;
+// gamemd 0x4EA460 VectorClass<TriggerClass *>::SetCapacity(int, TriggerClass * *)
+template bool VectorClass<TriggerClass *>::SetCapacity(int, TriggerClass * *);
+// gamemd 0x4EA5A0 DynamicVectorClass<TriggerClass *>::SetCapacity(int, TriggerClass * *)
+template bool DynamicVectorClass<TriggerClass *>::SetCapacity(int, TriggerClass * *);
+// gamemd 0x4EA510 VectorClass<TriggerClass *>::Clear()
+template void VectorClass<TriggerClass *>::Clear();
+// gamemd 0x4E8540 DynamicVectorClass<TriggerClass *>::Clear()
+template void DynamicVectorClass<TriggerClass *>::Clear();
+// gamemd 0x4EA540 VectorClass<TriggerClass *>::FindItemIndex(TriggerClass * const &) const
+template int VectorClass<TriggerClass *>::FindItemIndex(TriggerClass * const &) const;
+// gamemd 0x4EA650 DynamicVectorClass<TriggerClass *>::FindItemIndex(TriggerClass * const &) const
+template int DynamicVectorClass<TriggerClass *>::FindItemIndex(TriggerClass * const &) const;
+// gamemd 0x4EA580 VectorClass<TriggerClass *>::GetItemIndex(TriggerClass * const *) const
+// gamemd 0x4E8570 VectorClass<TriggerClass *>::GetItemIndex(TriggerClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TriggerClass *>::GetItemIndex(TriggerClass * const *) const;
+// gamemd 0x4E8590 VectorClass<TriggerClass *>::GetItem(int) const
+template TriggerClass * VectorClass<TriggerClass *>::GetItem(int) const;

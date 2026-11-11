@@ -124,6 +124,7 @@ int main()
 	// The small slots.
 	{
 		SlaveManagerClass manager{};
+		LentNodes lentManager(manager.SlaveNodes);
 		Check("kind", manager.WhatAmI() == AbstractType::SlaveManager);
 		Check("size", manager.Size() == 0x64);
 		ClassID id{};
@@ -135,8 +136,9 @@ int main()
 	// state from the last node to the first.
 	{
 		SlaveManagerClass manager{};
-		manager.SlaveNodes_Items = nodes;
-		manager.SlaveNodes_Count = 3;
+		LentNodes lentManager(manager.SlaveNodes);
+		manager.SlaveNodes.Items = nodes;
+		manager.SlaveNodes.Count = 3;
 		manager.State = SlaveManagerClass::Working;
 		n0.State = SlaveControl::Harvesting;
 		n1.State = SlaveControl::Dead;
@@ -161,7 +163,7 @@ int main()
 		forward(1);
 		Check("not forward", forward() != expected);
 
-		manager.SlaveNodes_Count = 0;
+		manager.SlaveNodes.Count = 0;
 		CRCEngine none;
 		manager.ComputeCRC(none);
 		CRCEngine noneModel;
@@ -178,6 +180,7 @@ int main()
 		SlaveType type;
 		CountingSlave slave;
 		SlaveManagerClass manager{};
+		LentNodes lentManager(manager.SlaveNodes);
 		manager.Owner = &miner;
 		manager.SlaveType = &type;
 
@@ -206,9 +209,10 @@ int main()
 		CountingSlave b;
 		CountingSlave stranger;
 		SlaveManagerClass manager{};
+		LentNodes lentManager(manager.SlaveNodes);
 		manager.Owner = &miner;
-		manager.SlaveNodes_Items = nodes;
-		manager.SlaveNodes_Count = 3;
+		manager.SlaveNodes.Items = nodes;
+		manager.SlaveNodes.Count = 3;
 		manager.RegenRate = 30;
 		a.SlaveOwner = &miner;
 		b.SlaveOwner = &miner;
@@ -246,8 +250,9 @@ int main()
 		CountingSlave a;
 		CountingSlave b;
 		SlaveManagerClass manager{};
-		manager.SlaveNodes_Items = nodes;
-		manager.SlaveNodes_Count = 3;
+		LentNodes lentManager(manager.SlaveNodes);
+		manager.SlaveNodes.Items = nodes;
+		manager.SlaveNodes.Count = 3;
 		n0.Slave = &a;
 		n0.State = SlaveControl::Harvesting;
 		n1.Slave = &b;

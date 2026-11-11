@@ -52,6 +52,26 @@ public:
 	// Slot 128 (+0x200). Pure: 0x744270 (vtable-only) is not written.
 	bool ReadyToNextMission() const override = 0;
 
+	// Slot 9 (+0x24). Pure: UnitClass's body (0x746810) is not converted.
+	void Init() override = 0;
+
+	// Slot 54 (+0xD8): FootClass's Unlimbo; when that worked, the turret
+	// (SecondaryFacing) is turned to `facing` at once, a Cloakable unit
+	// that is not in the playfield yet starts out cloaked, and the body
+	// animation is set: stopped at stage 0, or, for a SmallVisceroid or
+	// LargeVisceroid type, at a random stage 0 .. 29 (the scenario's
+	// generator) stepping every frame.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slot 91 (+0x16C). Pure: UnitClass's body (0x737C90) is not
+	// converted.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
+	// Slot 245 (+0x3D4). Pure: UnitClass's body (0x7463A0) is not
+	// converted.
+	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
+
 	// Slot 310 (+0x4D8). Pure: 0x7464E0 (vtable-only) is not written.
 	void RemoveGunner(FootClass * gunner) override = 0;
 
@@ -90,7 +110,35 @@ public:
 	// value.
 	static DynamicVectorClass<UnitClass *> & Array;
 
+	// The loading path and the tests: a FootClass without owner or type.
+	UnitClass() = default;
+
+	// A vehicle of `type` for `owner` (either may be null): a new unique
+	// id; listed in Array; the turret looks where the body does; a
+	// locomotor of the type's class is made and linked to the unit; both
+	// facings turn at the type's ROT; Ammo is the type's InitialAmmo (its
+	// Ammo when that is -1), Cloakable the type's, Health and
+	// EstimatedHealth its Strength; the reload timer is stamped; the
+	// owner counts the unit (HouseClass::AddTracking); TechnoClass::Init
+	// runs; a unit of one of the owner's country's VeteranUnits types, or
+	// a Trainable non-naval one of an owner whose war factory was
+	// infiltrated, starts as a veteran; a Gunner type takes weapon 0; and
+	// the unit is entered in TargetIndex under its id.
+	UnitClass(UnitTypeClass * type, HouseClass * owner);
+
+	int CurrentFiringFrame = -1;     // +0x6C0
 	UnitTypeClass * Type = nullptr;  // +0x6C4
+	UnitClass * FollowerCar = nullptr; // +0x6C8  the vehicle that follows this one (a train's next car)
 	int FlagHouseIndex = -1;         // +0x6CC  the house whose flag it carries
+	bool IsFollowerCar = false;      // +0x6D0  this vehicle is another one's FollowerCar
+	bool Unloading = false;          // +0x6D1
+	bool IsHarvesting = false;       // +0x6D2
+	bool TerrainPalette = false;     // +0x6D3
+	int unknown_int_6D4 = -1;        // +0x6D4  YRpp's name
+	int DeathFrameCounter = -1;      // +0x6D8
+	bool Deployed = false;           // +0x6E0
+	bool Deploying = false;          // +0x6E1
+	bool Undeploying = false;        // +0x6E2
+	int NonPassengerCount = 0;       // +0x6E4
 	EBolt * ElectricBolt = nullptr;  // +0x6DC  the tesla bolt this unit owns
 };

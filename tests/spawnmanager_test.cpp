@@ -20,8 +20,20 @@ int main()
 	nodes[4].Status = SpawnControl::Dead;
 	SpawnControl * items[5] = {&nodes[0], &nodes[1], &nodes[2], &nodes[3], &nodes[4]};
 	SpawnManagerClass manager{};
-	manager.SpawnedNodes_Items = items;
-	manager.SpawnedNodes_Count = 5;
+	// The vector is only lent the test's array: emptied again before the
+	// manager's destructor (which frees the nodes it finds) runs.
+	struct Lender
+	{
+		~Lender()
+		{
+			Vector.Items = nullptr;
+			Vector.Capacity = 0;
+			Vector.Count = 0;
+		}
+		DynamicVectorClass<SpawnControl *> & Vector;
+	} lender{manager.SpawnedNodes};
+	manager.SpawnedNodes.Items = items;
+	manager.SpawnedNodes.Count = 5;
 	if (manager.CountAliveSpawns() != 3) {
 		std::printf("FAIL alive\n");
 		++failures;
@@ -30,7 +42,7 @@ int main()
 		std::printf("FAIL docked\n");
 		++failures;
 	}
-	manager.SpawnedNodes_Count = 0;
+	manager.SpawnedNodes.Count = 0;
 	if (manager.CountAliveSpawns() != 0 || manager.CountDockedSpawns() != 0) {
 		std::printf("FAIL empty\n");
 		++failures;

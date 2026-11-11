@@ -216,7 +216,7 @@ template int VectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &
 // gamemd 0x71B4D0 DynamicVectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &) const
 template int DynamicVectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &) const;
 // gamemd 0x71B400 VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const
-// gamemd 0x71B270 VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const (the DynamicVectorClass vtable's copy)
+// gamemd 0x71B270 VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const;
 // gamemd 0x71B290 VectorClass<TemporalClass *>::GetItem(int) const
 template TemporalClass * VectorClass<TemporalClass *>::GetItem(int) const;

@@ -88,9 +88,63 @@ public:
 	// gamemd 0x41B9E0 AircraftClass::IsNotWarpingIn() const
 	bool IsNotWarpingIn() const override { return IsReturningFromAttackRun; }
 
+	// Slot 54 (+0xD8): FootClass's Unlimbo at `coords` with the height
+	// replaced (not for a MissileSpawn type): the ground's height there
+	// for an aircraft that is not Spawned and is put inside the usable
+	// map, else the ground's height plus the type's flight level (type
+	// slot 47). When that worked: Spawned is set unless the type is
+	// Selectable and Landable and its weapon 0 is missing or not a
+	// Camera; HasPassengers is set when it carries someone; the
+	// SecondaryFacing is turned to `facing` at once; the body animation
+	// starts at stage 0 stepping every frame; and the speed is full
+	// (slot 337) when the aircraft is exactly at its flight level (slot
+	// 114), else zero.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slot 91 (+0x16C). Pure: AircraftClass's body (0x4165C0) is not
+	// converted.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
+	// The loading path and the tests: a FootClass without owner or type,
+	// the flags below as declared.
+	AircraftClass() = default;
+
+	// An aircraft of `type` for `owner` (either may be null): five
+	// paradrops left, IsCarryallNotLanding and IsReturningFromAttackRun
+	// set; a new unique id; a locomotor of the type's class is made
+	// (what the holder held is released first) and linked to the
+	// aircraft; Init (below); listed in Array; entered in TargetIndex
+	// under its id.
+	AircraftClass(AircraftTypeClass * type, HouseClass * owner);
+
+	// Slot 9 (+0x24): TechnoClass's Init; then, with a type: an aircraft
+	// of one of the owner's country's VeteranAircraft types starts as a
+	// veteran; both facings turn at the type's ROT and the second looks
+	// where the first does; the aircraft is put at the type's flight
+	// level (slot 115); Ammo is the type's InitialAmmo (its Ammo when
+	// that is -1); Health and EstimatedHealth are its Strength. Last the
+	// owner counts the aircraft (HouseClass::AddTracking).
+	void Init() override;
+
+	// (?) [AudioVisual] PoseDir of the rules: the facing an aircraft takes
+	// on its pad (BuildingClass code asks through this). A free function
+	// among AircraftClass's in the executable; named by behavior.
+	static int GetPoseDir();
+
+	// All aircraft: the DynamicVectorClass<AircraftClass*> at 0xA8E390
+	// (the generated AircraftClass_Array of game/initialvalues.h).
+	static DynamicVectorClass<AircraftClass *> & Array;
+
 	AircraftTypeClass * Type = nullptr;      // +0x6C4
+	bool ShouldLoseAmmo = false;             // +0x6C8
+	bool HasPassengers = false;              // +0x6C9  set by Unlimbo for an aircraft that carries someone (YRpp: parachutes)
 	bool IsKamikaze = false;                 // +0x6CA  crashing into its target (Kamikaze::Add sets it)
+	BuildingClass * DockNowHeadingTo = nullptr; // +0x6CC
+	bool unknown_bool_6D0 = false;           // +0x6D0  YRpp's name
+	bool unknown_bool_6D1 = false;           // +0x6D1  YRpp's name
 	bool IsLocked = false;                   // +0x6D2
-	bool IsCarryallNotLanding = false;       // +0x6D4
-	bool IsReturningFromAttackRun = false;   // +0x6D5
+	signed char NumParadropsLeft = 0;        // +0x6D3  the constructor sets 5
+	bool IsCarryallNotLanding = false;       // +0x6D4  the constructor sets it
+	bool IsReturningFromAttackRun = false;   // +0x6D5  the constructor sets it
 };

@@ -409,9 +409,10 @@ void TestStun()
 		node.Unit = &docked;
 		SpawnControl * items[1] = {&node};
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		manager.Owner = &techno;
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 1;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 1;
 		manager.Target = &target;
 		manager.Status = 3;
 		techno.SpawnManager = &manager;
@@ -454,9 +455,10 @@ void TestStun()
 		node.Unit = &docked;
 		SpawnControl * items[1] = {&node};
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		manager.Owner = &held;
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 1;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 1;
 		manager.Target = &target;
 		manager.Status = 3;
 		held.SpawnManager = &manager;
@@ -657,10 +659,11 @@ void TestSpawnManager()
 			items[i] = &nodes[i];
 		}
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		manager.Owner = &carrier;
 		manager.RegenRate = 77;
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 8;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 8;
 		manager.Target = &target;
 		manager.Status = 3;
 		// The aircraft taking off is in the kamikaze list already.
@@ -718,16 +721,17 @@ void TestSpawnManager()
 		nodes[1].Unit = &other;
 		SpawnControl * items[2] = {&nodes[0], &nodes[1]};
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		manager.Owner = &carrier;
 		manager.RegenRate = 77;
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 1;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 1;
 		manager.KillNodes();
 		Check("kill: no health gives RegenRate", TimerIs(nodes[0].SpawnTimer, 500, 77) && docked.UnInits == 1);
 		Check("kill: only the counted nodes", nodes[1].Unit == &other && other.UnInits == 0);
 		carrier.Health = 10;
 		carrier.IsAlive = false;
-		manager.SpawnedNodes_Items = &items[1];
+		manager.SpawnedNodes.Items = &items[1];
 		manager.KillNodes();
 		Check("kill: not alive gives RegenRate", TimerIs(nodes[1].SpawnTimer, 500, 77) && other.UnInits == 1);
 		// Nothing left to kill.
@@ -761,10 +765,11 @@ void TestSpawnManager()
 		nodes[3].Unit = &attackingMissile;
 		SpawnControl * items[4] = {&nodes[0], &nodes[1], &nodes[2], &nodes[3]};
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		manager.Owner = &carrier;
 		manager.RegenRate = 77;
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 4;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 4;
 		manager.Target = &target;
 		manager.NewTarget = &queued;
 		manager.Status = 3;
@@ -791,7 +796,7 @@ void TestSpawnManager()
 		kamikaze.Remove(&missile);
 
 		// Without nodes only the three words change.
-		manager.SpawnedNodes_Count = 0;
+		manager.SpawnedNodes.Count = 0;
 		manager.Target = &target;
 		manager.NewTarget = &queued;
 		manager.Status = 2;
@@ -840,10 +845,11 @@ void TestSpawnManager()
 			items[i] = &nodes[i];
 		}
 		SpawnManagerClass manager{};
+		LentNodes lentManager(manager.SpawnedNodes);
 		manager.Owner = &carrier;
 		manager.RegenRate = 77;
-		manager.SpawnedNodes_Items = items;
-		manager.SpawnedNodes_Count = 6;
+		manager.SpawnedNodes.Items = items;
+		manager.SpawnedNodes.Count = 6;
 		manager.Target = &target;
 		manager.NewTarget = &queued;
 		manager.Status = 3;

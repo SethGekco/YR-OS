@@ -324,3 +324,32 @@ IsometricTileTypeClass * IsometricTileTypeClass::GetVariant(int variant)
 	}
 	return tile;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for IsometricTileTypeClass *: each
+// is a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0BB0 VectorClass<IsometricTileTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0C00 DynamicVectorClass<IsometricTileTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<IsometricTileTypeClass *>::~VectorClass();
+// gamemd 0x4EE900 VectorClass<IsometricTileTypeClass *>::operator==(VectorClass<IsometricTileTypeClass *> const &) const
+template bool VectorClass<IsometricTileTypeClass *>::operator==(VectorClass<IsometricTileTypeClass *> const &) const;
+// gamemd 0x4EE940 VectorClass<IsometricTileTypeClass *>::SetCapacity(int, IsometricTileTypeClass * *)
+template bool VectorClass<IsometricTileTypeClass *>::SetCapacity(int, IsometricTileTypeClass * *);
+// gamemd 0x4EEA80 DynamicVectorClass<IsometricTileTypeClass *>::SetCapacity(int, IsometricTileTypeClass * *)
+template bool DynamicVectorClass<IsometricTileTypeClass *>::SetCapacity(int, IsometricTileTypeClass * *);
+// gamemd 0x4EE9F0 VectorClass<IsometricTileTypeClass *>::Clear()
+template void VectorClass<IsometricTileTypeClass *>::Clear();
+// gamemd 0x4E9020 DynamicVectorClass<IsometricTileTypeClass *>::Clear()
+template void DynamicVectorClass<IsometricTileTypeClass *>::Clear();
+// gamemd 0x4EEA20 VectorClass<IsometricTileTypeClass *>::FindItemIndex(IsometricTileTypeClass * const &) const
+template int VectorClass<IsometricTileTypeClass *>::FindItemIndex(IsometricTileTypeClass * const &) const;
+// gamemd 0x4EEB30 DynamicVectorClass<IsometricTileTypeClass *>::FindItemIndex(IsometricTileTypeClass * const &) const
+template int DynamicVectorClass<IsometricTileTypeClass *>::FindItemIndex(IsometricTileTypeClass * const &) const;
+// gamemd 0x4EEA60 VectorClass<IsometricTileTypeClass *>::GetItemIndex(IsometricTileTypeClass * const *) const
+// gamemd 0x4E9050 VectorClass<IsometricTileTypeClass *>::GetItemIndex(IsometricTileTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<IsometricTileTypeClass *>::GetItemIndex(IsometricTileTypeClass * const *) const;
+// gamemd 0x4E9070 VectorClass<IsometricTileTypeClass *>::GetItem(int) const
+template IsometricTileTypeClass * VectorClass<IsometricTileTypeClass *>::GetItem(int) const;

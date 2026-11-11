@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "runtime/timer.h"
+#include "runtime/vectorclass.h"
 
 class InfantryClass;
 class InfantryTypeClass;
@@ -23,9 +24,9 @@ struct SlaveControl
 	};
 
 	// 0x14 bytes in the executable (32-bit pointers).
-	InfantryClass * Slave;      // +0x00
-	int State;                  // +0x04
-	CDTimerClass RespawnTimer;  // +0x08
+	InfantryClass * Slave = nullptr;  // +0x00
+	int State = 0;                    // +0x04
+	CDTimerClass RespawnTimer;        // +0x08
 };
 
 // The slaves of a slave miner (YRpp SlaveManagerClass.h), 0x64 bytes: an
@@ -104,14 +105,32 @@ public:
 	// list), outside scenario set-up.
 	void Killed(TechnoClass * killer, HouseClass * houseKiller);
 
-	TechnoClass * Owner;               // +0x24
-	InfantryTypeClass * SlaveType;     // +0x28
-	int SlaveCount;                    // +0x2C
-	int RegenRate;                     // +0x30  frames a dead slave takes to come back
-	int ReloadRate;                    // +0x34
-	SlaveControl ** SlaveNodes_Items;  // +0x3C DynamicVectorClass::Items
-	int SlaveNodes_Count;              // +0x48 DynamicVectorClass::Count
-	CDTimerClass RespawnTimer;         // +0x50
-	int State;                         // +0x5C  SlaveManagerStatus
-	int LastScanFrame;                 // +0x60
+	// The loading path and the tests: everything zero, no nodes, not in
+	// Array.
+	SlaveManagerClass() = default;
+
+	// The slaves of `owner`: `slaveCount` nodes, each with a new object of
+	// `slaveType` made for the owner's house (type slot 35), put in limbo
+	// and told who owns it; a node whose object could not be made is kept
+	// with a null slave. The respawn timer starts at 10 frames; the
+	// manager joins Array.
+	SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * slaveType, int slaveCount, int regenRate, int reloadRate);
+
+	// Slot 8 (+0x20): frees the nodes (last first; the slaves are not
+	// touched), empties the vector and leaves Array.
+	~SlaveManagerClass() override;
+
+	// Every slave manager: the vector at 0xB0B5F0 (the generated
+	// SlaveManagerClass_Array of game/initialvalues.h).
+	static DynamicVectorClass<SlaveManagerClass *> & Array;
+
+	TechnoClass * Owner = nullptr;               // +0x24
+	InfantryTypeClass * SlaveType = nullptr;     // +0x28
+	int SlaveCount = 0;                          // +0x2C
+	int RegenRate = 0;                           // +0x30  frames a dead slave takes to come back
+	int ReloadRate = 0;                          // +0x34
+	DynamicVectorClass<SlaveControl *> SlaveNodes; // +0x38  (Items at +0x3C, Count at +0x48)
+	CDTimerClass RespawnTimer;                   // +0x50
+	int State = 0;                               // +0x5C  SlaveManagerStatus
+	int LastScanFrame = 0;                       // +0x60
 };

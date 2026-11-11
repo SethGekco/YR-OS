@@ -583,7 +583,7 @@ template int VectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) co
 // gamemd 0x71FE30 DynamicVectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) const
 template int DynamicVectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) const;
 // gamemd 0x71FD60 VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const
-// gamemd 0x71FBD0 VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const (the DynamicVectorClass vtable's copy)
+// gamemd 0x71FBD0 VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const;
 // gamemd 0x71FBF0 VectorClass<TEventClass *>::GetItem(int) const
 template TEventClass * VectorClass<TEventClass *>::GetItem(int) const;

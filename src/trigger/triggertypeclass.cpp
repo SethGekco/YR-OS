@@ -210,3 +210,32 @@ long TriggerTypeClass::GetClassID(ClassID * id) const
 	*id = ClassID{0xC02D1591, 0x0A2A, 0x11D2, {0xAC, 0xA7, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TriggerTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFA30 VectorClass<TriggerTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFA80 DynamicVectorClass<TriggerTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TriggerTypeClass *>::~VectorClass();
+// gamemd 0x4EA680 VectorClass<TriggerTypeClass *>::operator==(VectorClass<TriggerTypeClass *> const &) const
+template bool VectorClass<TriggerTypeClass *>::operator==(VectorClass<TriggerTypeClass *> const &) const;
+// gamemd 0x4EA6C0 VectorClass<TriggerTypeClass *>::SetCapacity(int, TriggerTypeClass * *)
+template bool VectorClass<TriggerTypeClass *>::SetCapacity(int, TriggerTypeClass * *);
+// gamemd 0x4EA800 DynamicVectorClass<TriggerTypeClass *>::SetCapacity(int, TriggerTypeClass * *)
+template bool DynamicVectorClass<TriggerTypeClass *>::SetCapacity(int, TriggerTypeClass * *);
+// gamemd 0x4EA770 VectorClass<TriggerTypeClass *>::Clear()
+template void VectorClass<TriggerTypeClass *>::Clear();
+// gamemd 0x4E85A0 DynamicVectorClass<TriggerTypeClass *>::Clear()
+template void DynamicVectorClass<TriggerTypeClass *>::Clear();
+// gamemd 0x4EA7A0 VectorClass<TriggerTypeClass *>::FindItemIndex(TriggerTypeClass * const &) const
+template int VectorClass<TriggerTypeClass *>::FindItemIndex(TriggerTypeClass * const &) const;
+// gamemd 0x4EA8B0 DynamicVectorClass<TriggerTypeClass *>::FindItemIndex(TriggerTypeClass * const &) const
+template int DynamicVectorClass<TriggerTypeClass *>::FindItemIndex(TriggerTypeClass * const &) const;
+// gamemd 0x4EA7E0 VectorClass<TriggerTypeClass *>::GetItemIndex(TriggerTypeClass * const *) const
+// gamemd 0x4E85D0 VectorClass<TriggerTypeClass *>::GetItemIndex(TriggerTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TriggerTypeClass *>::GetItemIndex(TriggerTypeClass * const *) const;
+// gamemd 0x4E85F0 VectorClass<TriggerTypeClass *>::GetItem(int) const
+template TriggerTypeClass * VectorClass<TriggerTypeClass *>::GetItem(int) const;

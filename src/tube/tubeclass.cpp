@@ -144,3 +144,32 @@ long TubeClass::Save(IStream * stream, int clearDirty)
 	}
 	return 0;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TubeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFAD0 VectorClass<TubeClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFB20 DynamicVectorClass<TubeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TubeClass *>::~VectorClass();
+// gamemd 0x4EA8E0 VectorClass<TubeClass *>::operator==(VectorClass<TubeClass *> const &) const
+template bool VectorClass<TubeClass *>::operator==(VectorClass<TubeClass *> const &) const;
+// gamemd 0x4EA920 VectorClass<TubeClass *>::SetCapacity(int, TubeClass * *)
+template bool VectorClass<TubeClass *>::SetCapacity(int, TubeClass * *);
+// gamemd 0x4EAA60 DynamicVectorClass<TubeClass *>::SetCapacity(int, TubeClass * *)
+template bool DynamicVectorClass<TubeClass *>::SetCapacity(int, TubeClass * *);
+// gamemd 0x4EA9D0 VectorClass<TubeClass *>::Clear()
+template void VectorClass<TubeClass *>::Clear();
+// gamemd 0x4E8600 DynamicVectorClass<TubeClass *>::Clear()
+template void DynamicVectorClass<TubeClass *>::Clear();
+// gamemd 0x4EAA00 VectorClass<TubeClass *>::FindItemIndex(TubeClass * const &) const
+template int VectorClass<TubeClass *>::FindItemIndex(TubeClass * const &) const;
+// gamemd 0x4EAB10 DynamicVectorClass<TubeClass *>::FindItemIndex(TubeClass * const &) const
+template int DynamicVectorClass<TubeClass *>::FindItemIndex(TubeClass * const &) const;
+// gamemd 0x4EAA40 VectorClass<TubeClass *>::GetItemIndex(TubeClass * const *) const
+// gamemd 0x4E8630 VectorClass<TubeClass *>::GetItemIndex(TubeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TubeClass *>::GetItemIndex(TubeClass * const *) const;
+// gamemd 0x4E8650 VectorClass<TubeClass *>::GetItem(int) const
+template TubeClass * VectorClass<TubeClass *>::GetItem(int) const;

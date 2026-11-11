@@ -114,3 +114,32 @@ void BulletClass::Construct(BulletTypeClass * type, AbstractClass * target, Tech
 	NextAnim = nullptr;
 	SpawnNextAnim = false;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for BulletClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x46B8C0 VectorClass<BulletClass *>::~VectorClass() (deleting)
+// gamemd 0x46B910 DynamicVectorClass<BulletClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<BulletClass *>::~VectorClass();
+// gamemd 0x46B660 VectorClass<BulletClass *>::operator==(VectorClass<BulletClass *> const &) const
+template bool VectorClass<BulletClass *>::operator==(VectorClass<BulletClass *> const &) const;
+// gamemd 0x46B6A0 VectorClass<BulletClass *>::SetCapacity(int, BulletClass * *)
+template bool VectorClass<BulletClass *>::SetCapacity(int, BulletClass * *);
+// gamemd 0x46B7E0 DynamicVectorClass<BulletClass *>::SetCapacity(int, BulletClass * *)
+template bool DynamicVectorClass<BulletClass *>::SetCapacity(int, BulletClass * *);
+// gamemd 0x46B750 VectorClass<BulletClass *>::Clear()
+template void VectorClass<BulletClass *>::Clear();
+// gamemd 0x46B5E0 DynamicVectorClass<BulletClass *>::Clear()
+template void DynamicVectorClass<BulletClass *>::Clear();
+// gamemd 0x46B780 VectorClass<BulletClass *>::FindItemIndex(BulletClass * const &) const
+template int VectorClass<BulletClass *>::FindItemIndex(BulletClass * const &) const;
+// gamemd 0x46B890 DynamicVectorClass<BulletClass *>::FindItemIndex(BulletClass * const &) const
+template int DynamicVectorClass<BulletClass *>::FindItemIndex(BulletClass * const &) const;
+// gamemd 0x46B7C0 VectorClass<BulletClass *>::GetItemIndex(BulletClass * const *) const
+// gamemd 0x46B610 VectorClass<BulletClass *>::GetItemIndex(BulletClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BulletClass *>::GetItemIndex(BulletClass * const *) const;
+// gamemd 0x46B630 VectorClass<BulletClass *>::GetItem(int) const
+template BulletClass * VectorClass<BulletClass *>::GetItem(int) const;

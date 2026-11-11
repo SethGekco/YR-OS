@@ -90,3 +90,32 @@ bool BuildingLightClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	}
 	return false;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for BuildingLightClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF760 VectorClass<BuildingLightClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF7B0 DynamicVectorClass<BuildingLightClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<BuildingLightClass *>::~VectorClass();
+// gamemd 0x4E9B80 VectorClass<BuildingLightClass *>::operator==(VectorClass<BuildingLightClass *> const &) const
+template bool VectorClass<BuildingLightClass *>::operator==(VectorClass<BuildingLightClass *> const &) const;
+// gamemd 0x4E9BC0 VectorClass<BuildingLightClass *>::SetCapacity(int, BuildingLightClass * *)
+template bool VectorClass<BuildingLightClass *>::SetCapacity(int, BuildingLightClass * *);
+// gamemd 0x4E9D00 DynamicVectorClass<BuildingLightClass *>::SetCapacity(int, BuildingLightClass * *)
+template bool DynamicVectorClass<BuildingLightClass *>::SetCapacity(int, BuildingLightClass * *);
+// gamemd 0x4E9C70 VectorClass<BuildingLightClass *>::Clear()
+template void VectorClass<BuildingLightClass *>::Clear();
+// gamemd 0x4E8410 DynamicVectorClass<BuildingLightClass *>::Clear()
+template void DynamicVectorClass<BuildingLightClass *>::Clear();
+// gamemd 0x4E9CA0 VectorClass<BuildingLightClass *>::FindItemIndex(BuildingLightClass * const &) const
+template int VectorClass<BuildingLightClass *>::FindItemIndex(BuildingLightClass * const &) const;
+// gamemd 0x4E9DB0 DynamicVectorClass<BuildingLightClass *>::FindItemIndex(BuildingLightClass * const &) const
+template int DynamicVectorClass<BuildingLightClass *>::FindItemIndex(BuildingLightClass * const &) const;
+// gamemd 0x4E9CE0 VectorClass<BuildingLightClass *>::GetItemIndex(BuildingLightClass * const *) const
+// gamemd 0x4E8440 VectorClass<BuildingLightClass *>::GetItemIndex(BuildingLightClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BuildingLightClass *>::GetItemIndex(BuildingLightClass * const *) const;
+// gamemd 0x4E8460 VectorClass<BuildingLightClass *>::GetItem(int) const
+template BuildingLightClass * VectorClass<BuildingLightClass *>::GetItem(int) const;

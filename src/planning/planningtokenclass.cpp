@@ -644,3 +644,109 @@ void PlanningNodeClass::SelectMembers()
 		}
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for PlanningBranchClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x63ECF0 VectorClass<PlanningBranchClass *>::~VectorClass() (deleting)
+// gamemd 0x63ED40 DynamicVectorClass<PlanningBranchClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<PlanningBranchClass *>::~VectorClass();
+// gamemd 0x63E050 VectorClass<PlanningBranchClass *>::operator==(VectorClass<PlanningBranchClass *> const &) const
+template bool VectorClass<PlanningBranchClass *>::operator==(VectorClass<PlanningBranchClass *> const &) const;
+// gamemd 0x63E090 VectorClass<PlanningBranchClass *>::SetCapacity(int, PlanningBranchClass * *)
+template bool VectorClass<PlanningBranchClass *>::SetCapacity(int, PlanningBranchClass * *);
+// gamemd 0x63E230 DynamicVectorClass<PlanningBranchClass *>::SetCapacity(int, PlanningBranchClass * *)
+template bool DynamicVectorClass<PlanningBranchClass *>::SetCapacity(int, PlanningBranchClass * *);
+// gamemd 0x63DBC0 DynamicVectorClass<PlanningBranchClass *>::Clear()
+template void DynamicVectorClass<PlanningBranchClass *>::Clear();
+// gamemd 0x63E170 VectorClass<PlanningBranchClass *>::FindItemIndex(PlanningBranchClass * const &) const
+template int VectorClass<PlanningBranchClass *>::FindItemIndex(PlanningBranchClass * const &) const;
+// gamemd 0x63E2E0 DynamicVectorClass<PlanningBranchClass *>::FindItemIndex(PlanningBranchClass * const &) const
+template int DynamicVectorClass<PlanningBranchClass *>::FindItemIndex(PlanningBranchClass * const &) const;
+// gamemd 0x63E1B0 VectorClass<PlanningBranchClass *>::GetItemIndex(PlanningBranchClass * const *) const
+// gamemd 0x63DBF0 VectorClass<PlanningBranchClass *>::GetItemIndex(PlanningBranchClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<PlanningBranchClass *>::GetItemIndex(PlanningBranchClass * const *) const;
+// gamemd 0x63DC10 VectorClass<PlanningBranchClass *>::GetItem(int) const
+template PlanningBranchClass * VectorClass<PlanningBranchClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for PlanningMemberClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x63EC50 VectorClass<PlanningMemberClass *>::~VectorClass() (deleting)
+// gamemd 0x63ECA0 DynamicVectorClass<PlanningMemberClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<PlanningMemberClass *>::~VectorClass();
+// gamemd 0x63DD40 VectorClass<PlanningMemberClass *>::operator==(VectorClass<PlanningMemberClass *> const &) const
+template bool VectorClass<PlanningMemberClass *>::operator==(VectorClass<PlanningMemberClass *> const &) const;
+// gamemd 0x63DD80 VectorClass<PlanningMemberClass *>::SetCapacity(int, PlanningMemberClass * *)
+template bool VectorClass<PlanningMemberClass *>::SetCapacity(int, PlanningMemberClass * *);
+// gamemd 0x63DF20 DynamicVectorClass<PlanningMemberClass *>::SetCapacity(int, PlanningMemberClass * *)
+template bool DynamicVectorClass<PlanningMemberClass *>::SetCapacity(int, PlanningMemberClass * *);
+// gamemd 0x63DB60 DynamicVectorClass<PlanningMemberClass *>::Clear()
+template void DynamicVectorClass<PlanningMemberClass *>::Clear();
+// gamemd 0x63DE60 VectorClass<PlanningMemberClass *>::FindItemIndex(PlanningMemberClass * const &) const
+template int VectorClass<PlanningMemberClass *>::FindItemIndex(PlanningMemberClass * const &) const;
+// gamemd 0x63E020 DynamicVectorClass<PlanningMemberClass *>::FindItemIndex(PlanningMemberClass * const &) const
+template int DynamicVectorClass<PlanningMemberClass *>::FindItemIndex(PlanningMemberClass * const &) const;
+// gamemd 0x63DEA0 VectorClass<PlanningMemberClass *>::GetItemIndex(PlanningMemberClass * const *) const
+// gamemd 0x63DB90 VectorClass<PlanningMemberClass *>::GetItemIndex(PlanningMemberClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<PlanningMemberClass *>::GetItemIndex(PlanningMemberClass * const *) const;
+// gamemd 0x63DBB0 VectorClass<PlanningMemberClass *>::GetItem(int) const
+template PlanningMemberClass * VectorClass<PlanningMemberClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for PlanningNodeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x63ED90 VectorClass<PlanningNodeClass *>::~VectorClass() (deleting)
+// gamemd 0x63EDE0 DynamicVectorClass<PlanningNodeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<PlanningNodeClass *>::~VectorClass();
+// gamemd 0x63E310 VectorClass<PlanningNodeClass *>::operator==(VectorClass<PlanningNodeClass *> const &) const
+template bool VectorClass<PlanningNodeClass *>::operator==(VectorClass<PlanningNodeClass *> const &) const;
+// gamemd 0x63E350 VectorClass<PlanningNodeClass *>::SetCapacity(int, PlanningNodeClass * *)
+template bool VectorClass<PlanningNodeClass *>::SetCapacity(int, PlanningNodeClass * *);
+// gamemd 0x63E490 DynamicVectorClass<PlanningNodeClass *>::SetCapacity(int, PlanningNodeClass * *)
+template bool DynamicVectorClass<PlanningNodeClass *>::SetCapacity(int, PlanningNodeClass * *);
+// gamemd 0x63E400 VectorClass<PlanningNodeClass *>::Clear()
+template void VectorClass<PlanningNodeClass *>::Clear();
+// gamemd 0x63DC20 DynamicVectorClass<PlanningNodeClass *>::Clear()
+template void DynamicVectorClass<PlanningNodeClass *>::Clear();
+// gamemd 0x63E430 VectorClass<PlanningNodeClass *>::FindItemIndex(PlanningNodeClass * const &) const
+template int VectorClass<PlanningNodeClass *>::FindItemIndex(PlanningNodeClass * const &) const;
+// gamemd 0x63E620 DynamicVectorClass<PlanningNodeClass *>::FindItemIndex(PlanningNodeClass * const &) const
+template int DynamicVectorClass<PlanningNodeClass *>::FindItemIndex(PlanningNodeClass * const &) const;
+// gamemd 0x63E470 VectorClass<PlanningNodeClass *>::GetItemIndex(PlanningNodeClass * const *) const
+// gamemd 0x63DC50 VectorClass<PlanningNodeClass *>::GetItemIndex(PlanningNodeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<PlanningNodeClass *>::GetItemIndex(PlanningNodeClass * const *) const;
+// gamemd 0x63DC70 VectorClass<PlanningNodeClass *>::GetItem(int) const
+template PlanningNodeClass * VectorClass<PlanningNodeClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for PlanningTokenClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x63EED0 VectorClass<PlanningTokenClass *>::~VectorClass() (deleting)
+// gamemd 0x63EF20 DynamicVectorClass<PlanningTokenClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<PlanningTokenClass *>::~VectorClass();
+// gamemd 0x63E950 VectorClass<PlanningTokenClass *>::operator==(VectorClass<PlanningTokenClass *> const &) const
+template bool VectorClass<PlanningTokenClass *>::operator==(VectorClass<PlanningTokenClass *> const &) const;
+// gamemd 0x63E990 VectorClass<PlanningTokenClass *>::SetCapacity(int, PlanningTokenClass * *)
+template bool VectorClass<PlanningTokenClass *>::SetCapacity(int, PlanningTokenClass * *);
+// gamemd 0x63EAD0 DynamicVectorClass<PlanningTokenClass *>::SetCapacity(int, PlanningTokenClass * *)
+template bool DynamicVectorClass<PlanningTokenClass *>::SetCapacity(int, PlanningTokenClass * *);
+// gamemd 0x63EA40 VectorClass<PlanningTokenClass *>::Clear()
+template void VectorClass<PlanningTokenClass *>::Clear();
+// gamemd 0x63DCE0 DynamicVectorClass<PlanningTokenClass *>::Clear()
+template void DynamicVectorClass<PlanningTokenClass *>::Clear();
+// gamemd 0x63EA70 VectorClass<PlanningTokenClass *>::FindItemIndex(PlanningTokenClass * const &) const
+template int VectorClass<PlanningTokenClass *>::FindItemIndex(PlanningTokenClass * const &) const;
+// gamemd 0x63EC20 DynamicVectorClass<PlanningTokenClass *>::FindItemIndex(PlanningTokenClass * const &) const
+template int DynamicVectorClass<PlanningTokenClass *>::FindItemIndex(PlanningTokenClass * const &) const;
+// gamemd 0x63EAB0 VectorClass<PlanningTokenClass *>::GetItemIndex(PlanningTokenClass * const *) const
+// gamemd 0x63DD10 VectorClass<PlanningTokenClass *>::GetItemIndex(PlanningTokenClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<PlanningTokenClass *>::GetItemIndex(PlanningTokenClass * const *) const;
+// gamemd 0x63DD30 VectorClass<PlanningTokenClass *>::GetItem(int) const
+template PlanningTokenClass * VectorClass<PlanningTokenClass *>::GetItem(int) const;

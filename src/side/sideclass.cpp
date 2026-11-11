@@ -62,3 +62,32 @@ void SideClass::ComputeCRC(CRCEngine & crc) const
 	AbstractTypeClass::ComputeCRC(crc);
 	crc(HouseTypes.Count); // +0xA8
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SideClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0250 VectorClass<SideClass *>::~VectorClass() (deleting)
+// gamemd 0x4F02A0 DynamicVectorClass<SideClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<SideClass *>::~VectorClass();
+// gamemd 0x4EC560 VectorClass<SideClass *>::operator==(VectorClass<SideClass *> const &) const
+template bool VectorClass<SideClass *>::operator==(VectorClass<SideClass *> const &) const;
+// gamemd 0x4EC5A0 VectorClass<SideClass *>::SetCapacity(int, SideClass * *)
+template bool VectorClass<SideClass *>::SetCapacity(int, SideClass * *);
+// gamemd 0x4EC6E0 DynamicVectorClass<SideClass *>::SetCapacity(int, SideClass * *)
+template bool DynamicVectorClass<SideClass *>::SetCapacity(int, SideClass * *);
+// gamemd 0x4EC650 VectorClass<SideClass *>::Clear()
+template void VectorClass<SideClass *>::Clear();
+// gamemd 0x4E8A80 DynamicVectorClass<SideClass *>::Clear()
+template void DynamicVectorClass<SideClass *>::Clear();
+// gamemd 0x4EC680 VectorClass<SideClass *>::FindItemIndex(SideClass * const &) const
+template int VectorClass<SideClass *>::FindItemIndex(SideClass * const &) const;
+// gamemd 0x4EC790 DynamicVectorClass<SideClass *>::FindItemIndex(SideClass * const &) const
+template int DynamicVectorClass<SideClass *>::FindItemIndex(SideClass * const &) const;
+// gamemd 0x4EC6C0 VectorClass<SideClass *>::GetItemIndex(SideClass * const *) const
+// gamemd 0x4E8AB0 VectorClass<SideClass *>::GetItemIndex(SideClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SideClass *>::GetItemIndex(SideClass * const *) const;
+// gamemd 0x4E8AD0 VectorClass<SideClass *>::GetItem(int) const
+template SideClass * VectorClass<SideClass *>::GetItem(int) const;

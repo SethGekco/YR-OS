@@ -58,11 +58,11 @@ public:
 	// runs over the object (the default one, not the loading one), so the
 	// tube ends up with UniqueID -1, Unknown18 and RefCount 0, Dirty clear
 	// and the low three AbstractFlags bits clear, whatever was saved.
-	long Load(IStream * stream);
+	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); a success of
 	// any value answers 0.
-	long Save(IStream * stream, int clearDirty);
+	long Save(IStream * stream, int clearDirty) override;
 
 	// The memory image (see AbstractClass): the base's part and the
 	// fields below.

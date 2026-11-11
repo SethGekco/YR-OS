@@ -1374,6 +1374,171 @@ one pinned in `tests/w8l_*`, `tests/w8m_*` or `tests/w8u_*`.
     `AllyAIHouses`, `MakeAlly`; slots 239/240 `GetFireError` (0x6FC090 <-
     0x6FC0B0); 0x70BE50, 0x70D180, 0x70D150 (unknown globals).
 
+## Decisions of wave 9a (2026-11-11)
+
+Two agents at once: a vector-claim agent (1,248 functions, pinned in
+`tests/w9v_vectors_1..9_test.cpp`) and the foundation pass (52, pinned in
+`tests/w9a_*`). Four wave 8b markers the ledger had skipped were reworded.
+
+- `tools/vectors.py` reads the 410 vector vtables of `ledger/vtables.tsv`
+  and compares the normalized pseudocode of every slot function still at
+  `pseudocode` with the functions already claimed for the same slot of
+  another instantiation; it writes `ledger/vectors.tsv`. At wave 9a: 2,230
+  slot functions, 1,975 matched a reference (1,248 claimed, 723 over 75
+  element types not declared in the tree), 255 differ. Same-size matches
+  were also compared byte for byte in the executable: identical except for
+  call displacements and the vtable immediate.
+- Beyond plain address normalization: element-size normalization
+  (`unsigned short` SetCapacity, GetItemIndex of 1- to 260-byte elements);
+  a destructor must store the vtable of `VectorClass<T>` for its own T,
+  otherwise it is `differs`.
+- Marker conventions: destructors of DynamicVectorClass and TypeList
+  vtables are markers stacked above
+  `template VectorClass<T>::~VectorClass();`
+  (10 `TypeList<T>::~TypeList() (deleting)` markers although the tree has
+  no TypeList class); a derived vtable's own copy of a base member is a
+  second marker above the same instantiation. A marker's name must not
+  contain an apostrophe: `ledger.py` skips the whole marker (four wave 8b
+  markers were lost that way: 0x6E6510, 0x71B270, 0x71FBD0, 0x723760).
+- Built-in element types (`int`, `unsigned int`, `unsigned long`,
+  `unsigned short`, `unsigned char`, `bool`, `double`, `char *`,
+  `char const *`, `unsigned char *`, `unsigned short *`,
+  `unsigned short const *`, `DynamicVectorClass<char *> *`) are
+  instantiated in `src/runtime/vectorclass.cpp`.
+- Spellings: the tool learns the tree's spelling of an RTTI element type
+  from existing markers; RTTI `Outer::Inner` is the tree's `Inner` when
+  defined in Outer's header (`SlaveControl`, `SpawnControl`).
+- Waiting for headers, 723 matched functions: 51 pointer types (609
+  functions: ConvertClass, LightConvertClass, ColorScheme, VoxClass,
+  SmudgeClass, SmudgeTypeClass, VoxelAnimClass, VoxelAnimTypeClass,
+  WaveClass, RadBeam, RadarEventClass, ParticleTypeClass, EMPulseClass,
+  IsometricTileClass, DamageGroup, NeuronClass, CommandClass and the
+  UI/network ones) and 24 value types (114; `PassabilityType` and `DiskID`
+  12 each). Five value types exist under another name (Cell = CellStruct,
+  TPoint3D<int> = CoordStruct, RGBClass = ColorStruct, TRect<int> =
+  RectangleStruct, HSVClass = HSVColor; 27 functions): one hand-written
+  marker per type teaches the tool the spelling.
+- The 255 `differs` are element types that are not 4-byte scalars: struct
+  copies and compares, `new[]` count cookies, vector-deleting destructors,
+  the shift-less GetItemIndex of `bool` and `unsigned char`. They need hand
+  conversion or specializations.
+- For tests: include `tests/w9v_vectors.h` in one file per executable (it
+  replaces global operator new/delete); structs and `bool` use the
+  `Storage` checks (slots 0, 3, 5). A later wave writes its vector tests
+  under a new prefix: the generator rewrites `tests/w9v_*`. The generator
+  and its verifier are kept in `re/briefs/w9v-tools/` (not tracked).
+- Foundation pass, 52 functions (below the 70 to 110 aim; the lighting
+  chain and the map zone code were not started).
+- Declared: every field of the wave 8b "Owed" list under its YRpp name
+  (`RulesClass::CheerSound` +0x1C8, `HoverHeight` +0x5CC, `HoverBob`
+  +0x5D0, `HoverDampen` +0x5F0, `CloakingStages` +0x628,
+  `RevealTriggerRadius` +0x62C, `CloakSound` +0x6A0; `HouseClass::Visionary`
+  +0x240; `BuildingTypeClass::CloakRadiusInCells` +0x1707 and more). The
+  brief's "TechnoTypeClass +0x230" is `ObjectTypeClass::Selectable` and
+  "TechnoClass +0x118" is `Passengers.FirstPassenger`. `MapClass` has a
+  real `Cells` vector at +0x138 (`CellItems` / `CellCapacity` are
+  references into it, so MapClass cannot be copy-assigned). DisplayClass
+  cursor fields +0x555C..+0x5568 (YRpp's layout is 4 bytes lower than the
+  code); the 86-row cursor table 0x82D028 is copied from the executable's
+  data. `Game::hWnd` 0xB73550 lives in `game/globals.h`.
+- Slots: ObjectClass 74/75 converted (75 pure on BuildingClass 0x455C20
+  and TerrainClass 0x71D160); slot 91 `ReceiveDamage` pure with a recording
+  fake, repeated pure on the eight overriding classes; TechnoClass 168,
+  264, 279, 280 converted (168 pure on BuildingClass 0x457770); slot 245
+  `SetOwningHouse` pure with a recording fake (also Foot, Building, Unit);
+  AbstractClass 5/6 `Load` / `Save` are virtuals answering 0 (the stub
+  0x4C9150): a class whose own body is unconverted inherits that rather
+  than going pure; slot 9 `Init` converted for TechnoClass and
+  AircraftClass, pure on Unit 0x746810, Infantry 0x517CC0, Building
+  0x442C40; WWMouseClass slot 1 `SetCursor` pure (0x7B8A00). The map
+  object's slots 18/19/20 are `DisplayClass::SetCursor` / `UpdateCursor` /
+  `RestoreCursor` (?) in `display/mousecursor.cpp`.
+- Slot 91 placeholders: OverlayClass and VeinholeMonsterClass must stay
+  concrete, so each carries an override that changes nothing and answers
+  `Unaffected`, marked MERGE, until 0x5F5390 is converted. This is invented
+  behavior, flagged as such.
+- Merges done: the `requires` guards for Bright / CombatLightSize,
+  Technician, TurnRate and the two `Killed` helpers are gone;
+  `TechnoClass::ArrayItems/ArrayCount` is removed (`FootClass::Array`);
+  `FindByPlayerAt` calls `ScenarioClass::GetHouseIndex`; 0x40DD20 is a
+  stacked marker on `AbstractClass::AsTechno`; `Platform_OleSaveToStream`
+  exists. The piggyback `Save` / `Piggyback_CLSID` pairs of Drive, Ship and
+  Jumpjet share `LocomotionClass::Save_With_Piggybackee` and
+  `Piggyback_CLSID_Of` (helpers, no markers); the remaining copies (DropPod
+  0x4B62C0 / 0x4B64E0, 0x719D40 / 0x719F80, 0x75C700 / 0x75C920) can use
+  them.
+- `SlaveNodes` / `SpawnedNodes` are real vectors and the manager
+  destructors free the nodes. `UnitClass(type, owner)` and
+  `AircraftClass(type, owner)` are real; the default constructors remain.
+- `Uncloak` / `Cloak`: the argument YRpp calls `bPlaySound` plays the sound
+  when false; it is named `silent`. 0x513D20 `UpdateHeight` (?) calls the
+  base `LocomotionClass::Is_Powered` directly, not Hover's own slot.
+- Quirks kept: `SensorArrayDeactivate` walks `CloakRadiusInCells` (signed
+  byte), not `SensorsSight`, and does not ask whether the cell is sensed;
+  SpawnManagerClass's constructor neither lists nor frees a node whose
+  spawn could not be made, SlaveManagerClass keeps such a node with a null
+  slave; both manager destructors clear the vector and then give it its
+  old capacity back; the DestroyAll sweeps stay on an index until the same
+  object comes up twice.
+- Faults replaced by a result, each commented: no tactical view in slots
+  74/75 and the fog constructor; a failed node or temporal allocation; a
+  missing or unregistered locomotor class in the Unit / Aircraft
+  constructors (a COM error in the original); a hover period of 0 frames; a
+  null mouse or mouse shape in `UpdateCursor`; no building made in
+  `RespawnStartingBuildings`.
+- Not pinned by a test: the "ground ahead is higher" branch of 0x513D20 and
+  the temporal `JustLetGo` step of the DestroyAll sweeps.
+- For tests: a test that points a manager's `.Items` at its own array
+  declares `LentNodes lent(manager.SlaveNodes);` after the manager; the
+  real Unit / Aircraft constructors call `HouseClass::AddTracking` (a typed
+  unit needs `ArrayIndex` set), make the locomotor through
+  `Platform_RegisterComClass` and enter `TargetIndex` (nothing removes that
+  entry yet: tests call `TargetIndex.Remove_Index(id)`); `TechnoClass::Init`
+  allocates managers, token, temporal and airstrike, which the destructor
+  frees, but a parasite it makes must be deleted by the test;
+  `TechnoClass::Unlimbo` draws from the scenario generator; a test-local
+  subclass of an ObjectClass descendant outside `Concrete<>` fills slot 91,
+  a local WWMouseClass double fills `SetCursor`.
+- Owed to the next foundation pass:
+  - A `ConvertClass` and a `LightConvertClass` class (0x48EBF0 is regular:
+    about 114 blitter allocations by bytes per pixel, each vtable 0x7E5xxx
+    to be mapped to its blitter class), then 0x48E740, 0x556090, 0x555DA0,
+    0x544E70, 0x484050, 0x483E30 and LightSourceClass 0x554D50, 0x554AF0,
+    0x554A60, 0x555150. A ColorScheme class (items 0xB054D4, +0x30C,
+    +0x314) for CellClass 0x47BDB0 (decide the level 13/14 colour).
+  - An injectable CPUID / EFLAGS / RDTSC shim for the CPU tests 0x7C5F3D,
+    0x7C5FFF, 0x7C6064 (they set 0x84E860..0x84E864, where
+    `PaletteBlit::HasMMX` / `HasFastCMOV` live), then 0x4E6150 and
+    0x5B1E40.
+  - The path-finder class of 0x42C1C0 (three tables per level at +0x40,
+    +0x4C, +0x58, sized by MapClass +0x74..+0x7C) and
+    `SubzoneConnectionStruct` (dword + byte): 0x588C90 is its
+    `DynamicVectorClass::Clear`, 0x58AC70 its `VectorClass(int, T *)`
+    (constructs elements: a specialization like DrawRecord's), 0x58ABD0 its
+    `DynamicVectorClass::operator=` (the template's is `= default`, which
+    cannot carry a marker).
+  - Headers for the 75 element types `ledger/vectors.tsv` lists as not
+    declared (723 matched functions); hand conversion or specializations
+    for the 255 that differ.
+- Convertible now: `DisplayClass::ProcessClickCoords` 0x692300 then
+  0x4AE4F0; 0x465570 then BuildingClass slot 75 0x455C20; the `Init`
+  bodies 0x746810, 0x517CC0, 0x442C40; TerrainClass 0x71D160; BuildingClass
+  0x457770; `CellClass::ProcessColourComponents` 0x484180; isotile
+  0x547370; the zone code leaves 0x56CB90, 0x429780, 0x589E20, 0x58AF80,
+  0x40B270, 0x589100, 0x58A500, 0x5824A0; the ParticleSystemClass
+  constructor 0x62DC50 (then the VoxelAnimClass constructor 0x7493B0); the
+  DropPod and other piggyback pairs.
+- Still blocked, by the new ledger: the cycle group of wave 8b, unchanged
+  (now also seen: `TiberiumClass` 0x722AF0 <- 0x483690, 0x7228B0;
+  `RegisterForGrowth` 0x7235A0 <- 0x7233A0; `SpawnParticle` 0x62E380 /
+  0x62E430 <- 0x62B5E0; 0x6B59A0 / 0x6B5C90 <- 0x67C3A0, 0x6B4A50,
+  0x6B5F80; 0x57BAA0 <- 0x57BCF0, 0x57C2B0; 0x57CCF0 <- 0x57CF60,
+  0x57D530; 0x587180 <- 0x487720, 0x571490, 0x576BA0;
+  `CellClass::DamageWall` 0x480CB0 is itself part of the cycle);
+  `TActionClass::Execute`; `SetOwningHouse` 0x7014A0 <- 0x4FF550,
+  0x5025F0, 0x638840, 0x746DB0; BuildingClass slots 54 and 311;
+  `WWMouseClass::Draw` 0x7B8A00 <- 0x7B8C60, 0x7B8E80, 0x7B93F0.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

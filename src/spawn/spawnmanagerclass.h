@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "runtime/timer.h"
+#include "runtime/vectorclass.h"
 
 class AircraftClass;
 class AircraftTypeClass;
@@ -24,10 +25,10 @@ struct SpawnControl
 	};
 
 	// 0x18 bytes in the executable (32-bit pointers).
-	AircraftClass * Unit;    // +0x00
-	int Status;              // +0x04
-	CDTimerClass SpawnTimer; // +0x08
-	int IsSpawnMissile;      // +0x14 BOOL
+	AircraftClass * Unit = nullptr; // +0x00
+	int Status = 0;                 // +0x04
+	CDTimerClass SpawnTimer;        // +0x08
+	int IsSpawnMissile = 0;         // +0x14 BOOL
 };
 
 // The aircraft a carrier or missile launcher spawns. Names from YRpp's
@@ -105,16 +106,37 @@ public:
 	// carrier: KillNodes and ResetTarget.
 	void UnlinkPointer(AbstractClass * object);
 
-	TechnoClass * Owner;                 // +0x24 the carrier
-	AircraftTypeClass * SpawnType;       // +0x28 what it spawns
-	int SpawnCount;                      // +0x2C
-	int RegenRate;                       // +0x30 frames until a lost spawn is replaced
-	int ReloadRate;                      // +0x34
-	SpawnControl ** SpawnedNodes_Items;  // +0x3C DynamicVectorClass::Items
-	int SpawnedNodes_Count;              // +0x48 DynamicVectorClass::Count
-	CDTimerClass UpdateTimer;            // +0x50
-	CDTimerClass SpawnTimer;             // +0x5C
-	AbstractClass * Target;              // +0x68
-	AbstractClass * NewTarget;           // +0x6C
-	int Status;                          // +0x70 YRpp SpawnManagerStatus
+	// The loading path and the tests: everything zero, no nodes, not in
+	// Array.
+	SpawnManagerClass() = default;
+
+	// The spawns of `owner`: up to `spawnCount` nodes, each with a new
+	// object of `spawnType` made for the owner's house (type slot 35), put
+	// in limbo and told who spawned it; IsSpawnMissile is 1 for the type
+	// of one of the three rockets of the rules (V3Rocket, DMisl, CMisl).
+	// Quirk kept: a node whose object could not be made is not listed
+	// (and not freed). The update timer starts at 20 frames; the manager
+	// joins Array.
+	SpawnManagerClass(TechnoClass * owner, AircraftTypeClass * spawnType, int spawnCount, int regenRate, int reloadRate);
+
+	// Slot 8 (+0x20): during a game the spawns are killed (KillNodes);
+	// then the nodes are freed (last first), the vector is emptied and the
+	// manager leaves Array.
+	~SpawnManagerClass() override;
+
+	// Every spawn manager: the vector at 0xB0B880 (the generated
+	// SpawnManagerClass_Array of game/initialvalues.h).
+	static DynamicVectorClass<SpawnManagerClass *> & Array;
+
+	TechnoClass * Owner = nullptr;                 // +0x24 the carrier
+	AircraftTypeClass * SpawnType = nullptr;       // +0x28 what it spawns
+	int SpawnCount = 0;                            // +0x2C
+	int RegenRate = 0;                             // +0x30 frames until a lost spawn is replaced
+	int ReloadRate = 0;                            // +0x34
+	DynamicVectorClass<SpawnControl *> SpawnedNodes; // +0x38  (Items at +0x3C, Count at +0x48)
+	CDTimerClass UpdateTimer;                      // +0x50
+	CDTimerClass SpawnTimer;                       // +0x5C
+	AbstractClass * Target = nullptr;              // +0x68
+	AbstractClass * NewTarget = nullptr;           // +0x6C
+	int Status = 0;                                // +0x70 YRpp SpawnManagerStatus
 };

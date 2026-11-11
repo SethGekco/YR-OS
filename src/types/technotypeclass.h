@@ -143,6 +143,10 @@ public:
 	// RefundPercent. `fullPrice` makes the percentage 1.
 	virtual int GetRefund(HouseClass * house, bool fullPrice) const;
 
+	// (?) The turret that carries weapon `index`: TurretWeapon[index], not
+	// range-checked. Named by behavior.
+	int GetTurretWeapon(int index) const;
+
 	// Slot 47 (+0xBC): FlightLevel, or [General] FlightLevel for a type
 	// without one (-1).
 	virtual int GetFlightLevel() const;

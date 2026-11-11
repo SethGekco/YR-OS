@@ -6,6 +6,8 @@
 
 class AnimClass;
 class BuildingLightClass;
+class CellClass;
+class FoggedObjectClass;
 class BuildingTypeClass;
 class InfantryClass;
 
@@ -203,11 +205,38 @@ public:
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
 	// TechnoClass declares this slot, so this one is a real override.
 	int GetFlashingIntensity(int intensity) const override;
+	// Slot 9 (+0x24). Pure: BuildingClass's body (0x442C40) is not
+	// converted.
+	void Init() override = 0;
+	// Slot 75 (+0x12C). Pure: BuildingClass's body (0x455C20) waits for
+	// 0x465570.
+	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
+	// Slot 91 (+0x16C). Pure: BuildingClass's body (0x442230) is not
+	// converted.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+	// Slot 168 (+0x2A0). Pure: BuildingClass's body (0x457770) is not
+	// converted.
+	bool IsReadyToCloak() const override = 0;
+	// Slot 245 (+0x3D4). Pure: BuildingClass's body (0x448260) is not
+	// converted.
+	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
 	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
 	// building does once it stands on the map (`captured` for one that
 	// changed hands). Pure: the body (0x445F80, 4160 bytes) is not
 	// converted; map action 0x6E4200 calls it after ForceCreate.
 	virtual void Place(bool captured) = 0;
+	// Slots 317 and 318 (+0x4F4, +0x4F8), YRpp's names: a building counts
+	// its sensors, for its owner, on (and off) the cells around `cell`
+	// (walked like the disguise detector's, below), and every unit,
+	// infantry and aircraft standing on such a cell is told
+	// (TechnoClass::Sensed, slot 264). Activate only when the building
+	// works (IsPowerOnline, slot 212), over the type's SensorsSight.
+	// Quirk kept: Deactivate walks the type's CloakRadiusInCells (the byte
+	// at +0x1707, sign-extended), not SensorsSight, and does not ask
+	// whether the owner senses the cell.
+	virtual void SensorArrayActivate(CellStruct cell);
+	virtual void SensorArrayDeactivate(CellStruct cell);
 	// Slots 319 and 320 (+0x4FC, +0x500), YRpp's names: a building whose
 	// type detects disguises (DetectDisguiseRange) counts itself, for its
 	// owner, on every cell less than that many cells from `cell` (the cell
@@ -300,6 +329,15 @@ public:
 	// The same for the second weapon (Type->SuperWeapon2).
 	int SecondActiveSWIdx() const;
 
+	// The building goes under the fog: it is deselected (slot 84) and a
+	// FoggedObjectClass is made of it (0x4D0EF0, with `flag`). For every
+	// cell of the type's foundation (without the bib) around the
+	// building's own cell, the fogged object is added to `list` when the
+	// cell is `cell` (and `cell` is given), else to the cell's
+	// FoggedObjects, a vector made on demand with room for one and a step
+	// of one.
+	void FreezeInFog(DynamicVectorClass<FoggedObjectClass *> * list, CellClass * cell, bool flag);
+
 	// Every building alive (YRpp BuildingClass::Array, 0xA8EB40): the
 	// generated BuildingClass_Array of game/initialvalues.h.
 	static DynamicVectorClass<BuildingClass *> & Array;
@@ -325,6 +363,7 @@ public:
 	bool HasBeenCaptured = false;          // +0x6E3  changed hands at least once
 	bool ActuallyPlacedOnMap = false;      // +0x6E4
 	bool IsFogged = false;                 // +0x6E7  a FoggedObjectClass stands in for it
+	char Translucency = 0;                 // +0x6ED  YRpp's name
 	TechnoTypeClass * SecretProduction = nullptr; // +0x6F4  the boon a secret lab was given
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed
 };

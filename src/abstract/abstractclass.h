@@ -103,9 +103,7 @@ enum class AbstractFlag : unsigned char
 // The root of the game object hierarchy, 0x24 bytes in the executable: the
 // main vtable at +0x00, three COM interface vtables (IRTTITypeInfo at +0x04,
 // then +0x08, +0x0C), then the fields the constructor at 0x410170 sets. The
-// main vtable has 24 slots (0x7E1F50); slots 5, 6 and 8 (Load, Save, the
-// deleting destructor) are not modelled yet (MERGE: AbstractClass
-// vtable). The slots declared here are the ones converted code calls; a
+// main vtable has 24 slots (0x7E1F50). The slots declared here are the ones converted code calls; a
 // slot whose function has no pseudocode (vtable-only) is written from its
 // disassembly without a marker.
 class AbstractClass
@@ -154,6 +152,26 @@ public:
 	// since it was saved, 1 (S_FALSE) when not.
 	// gamemd 0x410450 AbstractClass::IsDirty() const
 	virtual long IsDirty() const { return Dirty ? 0 : 1; }
+
+	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: reads the object from
+	// a saved game / writes it to one. AbstractClass's own vtable, like
+	// ObjectClass's and MissionClass's for Save, holds the shared
+	// return-zero stub 0x4C9150 in both; answering 0 is its effect.
+	// Converted overrides: TubeClass, FoggedObjectClass. A class whose own
+	// Load / Save exists in the executable but is not converted yet
+	// inherits this answer meanwhile (not pure: those classes are made by
+	// converted code and all over the tests); MERGE as each is converted.
+	virtual long Load(IStream * stream)
+	{
+		(void)stream;
+		return 0;
+	}
+	virtual long Save(IStream * stream, int clearDirty)
+	{
+		(void)stream;
+		(void)clearDirty;
+		return 0;
+	}
 
 	// Slot 7 (+0x1C), IPersistStream: the most bytes a save of the object
 	// takes, its Size() and the four bytes of the id in front (the sum

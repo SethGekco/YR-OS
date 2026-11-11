@@ -334,3 +334,32 @@ void TagClass::DeleteAll()
 		delete first;
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for TagClass *: each is a template
+// body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF4E0 VectorClass<TagClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF530 DynamicVectorClass<TagClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TagClass *>::~VectorClass();
+// gamemd 0x4E9200 VectorClass<TagClass *>::operator==(VectorClass<TagClass *> const &) const
+template bool VectorClass<TagClass *>::operator==(VectorClass<TagClass *> const &) const;
+// gamemd 0x4E9240 VectorClass<TagClass *>::SetCapacity(int, TagClass * *)
+template bool VectorClass<TagClass *>::SetCapacity(int, TagClass * *);
+// gamemd 0x4E9380 DynamicVectorClass<TagClass *>::SetCapacity(int, TagClass * *)
+template bool DynamicVectorClass<TagClass *>::SetCapacity(int, TagClass * *);
+// gamemd 0x4E92F0 VectorClass<TagClass *>::Clear()
+template void VectorClass<TagClass *>::Clear();
+// gamemd 0x4E8290 DynamicVectorClass<TagClass *>::Clear()
+template void DynamicVectorClass<TagClass *>::Clear();
+// gamemd 0x4E9320 VectorClass<TagClass *>::FindItemIndex(TagClass * const &) const
+template int VectorClass<TagClass *>::FindItemIndex(TagClass * const &) const;
+// gamemd 0x4E9430 DynamicVectorClass<TagClass *>::FindItemIndex(TagClass * const &) const
+template int DynamicVectorClass<TagClass *>::FindItemIndex(TagClass * const &) const;
+// gamemd 0x4E9360 VectorClass<TagClass *>::GetItemIndex(TagClass * const *) const
+// gamemd 0x4E82C0 VectorClass<TagClass *>::GetItemIndex(TagClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<TagClass *>::GetItemIndex(TagClass * const *) const;
+// gamemd 0x4E82E0 VectorClass<TagClass *>::GetItem(int) const
+template TagClass * VectorClass<TagClass *>::GetItem(int) const;

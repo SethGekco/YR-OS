@@ -112,6 +112,7 @@ public:
 	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
 	BuildingAnimData BuildingAnim[21] = {}; // +0xF4C  one per BuildingAnimSlot
 	SHPStruct * Rubble = nullptr;        // +0x14F4  the shape of what a destroyed building leaves
+	SHPStruct * BibShape = nullptr;      // +0x1518  the picture of the building's bib
 	int AntiAirValue = 0;                // +0x1524
 	int AntiArmorValue = 0;              // +0x1528
 	int AntiInfantryValue = 0;           // +0x152C
@@ -161,6 +162,7 @@ public:
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
 	bool InvisibleInGame = false;        // +0x1701
+	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
 	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
 	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use

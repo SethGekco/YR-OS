@@ -86,6 +86,14 @@ public:
 	// WakeupGroup: every sleeping or harmless techno of group Value goes
 	// to Guard.
 	bool WakeupGroup(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// Uncovers the map around waypoint `Value` for the player:
+	// MapClass::RevealArea2 twice (first lifting the shroud, then counting
+	// the reveal) with the rules' RevealTriggerRadius, from the cell moved
+	// up-left by half its level (four more for a bridge cell), at that
+	// level's height. Nothing while the player's house is Visionary.
+	// Always true.
+	bool RevealAroundWaypoint(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 	// SellAttachedBuildings: every placed building whose tag holds
 	// `trigger` is sold (slot 104 with 1); whether there was one.
 	bool SellAttachedBuildings(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);

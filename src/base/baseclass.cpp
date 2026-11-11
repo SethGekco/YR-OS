@@ -62,3 +62,20 @@ void BaseClass::MarkNodePlaced(BuildingClass * building)
 	found->Placed = true; // +0x08
 	found->Attempts = 0;  // +0x0C
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for BaseNodeClass: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x42FB50 VectorClass<BaseNodeClass>::~VectorClass() (deleting)
+// gamemd 0x42F970 DynamicVectorClass<BaseNodeClass>::~DynamicVectorClass() (deleting)
+template VectorClass<BaseNodeClass>::~VectorClass();
+// gamemd 0x42FAB0 VectorClass<BaseNodeClass>::Clear()
+template void VectorClass<BaseNodeClass>::Clear();
+// gamemd 0x42F3A0 DynamicVectorClass<BaseNodeClass>::Clear()
+template void DynamicVectorClass<BaseNodeClass>::Clear();
+// gamemd 0x42FB30 VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const
+// gamemd 0x42F3D0 VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const;

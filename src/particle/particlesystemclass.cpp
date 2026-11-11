@@ -78,3 +78,32 @@ ObjectTypeClass * ParticleSystemClass::GetType() const
 }
 
 DynamicVectorClass<ParticleSystemClass *> & ParticleSystemClass::Array = InitialValues::ParticleSystemClass_Array;
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ParticleSystemClass *: each is
+// a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFB70 VectorClass<ParticleSystemClass *>::~VectorClass() (deleting)
+// gamemd 0x4EFBC0 DynamicVectorClass<ParticleSystemClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ParticleSystemClass *>::~VectorClass();
+// gamemd 0x4EAB40 VectorClass<ParticleSystemClass *>::operator==(VectorClass<ParticleSystemClass *> const &) const
+template bool VectorClass<ParticleSystemClass *>::operator==(VectorClass<ParticleSystemClass *> const &) const;
+// gamemd 0x4EAB80 VectorClass<ParticleSystemClass *>::SetCapacity(int, ParticleSystemClass * *)
+template bool VectorClass<ParticleSystemClass *>::SetCapacity(int, ParticleSystemClass * *);
+// gamemd 0x4EACC0 DynamicVectorClass<ParticleSystemClass *>::SetCapacity(int, ParticleSystemClass * *)
+template bool DynamicVectorClass<ParticleSystemClass *>::SetCapacity(int, ParticleSystemClass * *);
+// gamemd 0x4EAC30 VectorClass<ParticleSystemClass *>::Clear()
+template void VectorClass<ParticleSystemClass *>::Clear();
+// gamemd 0x4E8660 DynamicVectorClass<ParticleSystemClass *>::Clear()
+template void DynamicVectorClass<ParticleSystemClass *>::Clear();
+// gamemd 0x4EAC60 VectorClass<ParticleSystemClass *>::FindItemIndex(ParticleSystemClass * const &) const
+template int VectorClass<ParticleSystemClass *>::FindItemIndex(ParticleSystemClass * const &) const;
+// gamemd 0x4EAD70 DynamicVectorClass<ParticleSystemClass *>::FindItemIndex(ParticleSystemClass * const &) const
+template int DynamicVectorClass<ParticleSystemClass *>::FindItemIndex(ParticleSystemClass * const &) const;
+// gamemd 0x4EACA0 VectorClass<ParticleSystemClass *>::GetItemIndex(ParticleSystemClass * const *) const
+// gamemd 0x4E8690 VectorClass<ParticleSystemClass *>::GetItemIndex(ParticleSystemClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ParticleSystemClass *>::GetItemIndex(ParticleSystemClass * const *) const;
+// gamemd 0x4E86B0 VectorClass<ParticleSystemClass *>::GetItem(int) const
+template ParticleSystemClass * VectorClass<ParticleSystemClass *>::GetItem(int) const;

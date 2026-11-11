@@ -97,6 +97,8 @@ struct TestParticles : ParticleSystemClass
 	void Update() override {}
 	ObjectTypeClass * GetType() const override { return nullptr; }
 	void DrawIt(Point2D const *, RectangleStruct const *) const override {}
+	// ObjectClass slot 91 is pure (no body is converted yet).
+	DamageState ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *) override { return DamageState::Unaffected; }
 };
 
 // A techno whose weapon choice (slot 185) the test sets.

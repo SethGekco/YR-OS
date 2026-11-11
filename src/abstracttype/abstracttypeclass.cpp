@@ -123,3 +123,32 @@ void AbstractTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(static_cast<char const *>(Name));        // +0x64
 	crc(static_cast<char const *>(UINameLabel)); // +0x3D
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AbstractTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F0E30 VectorClass<AbstractTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0E80 DynamicVectorClass<AbstractTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<AbstractTypeClass *>::~VectorClass();
+// gamemd 0x4EF280 VectorClass<AbstractTypeClass *>::operator==(VectorClass<AbstractTypeClass *> const &) const
+template bool VectorClass<AbstractTypeClass *>::operator==(VectorClass<AbstractTypeClass *> const &) const;
+// gamemd 0x4EF2C0 VectorClass<AbstractTypeClass *>::SetCapacity(int, AbstractTypeClass * *)
+template bool VectorClass<AbstractTypeClass *>::SetCapacity(int, AbstractTypeClass * *);
+// gamemd 0x4EF400 DynamicVectorClass<AbstractTypeClass *>::SetCapacity(int, AbstractTypeClass * *)
+template bool DynamicVectorClass<AbstractTypeClass *>::SetCapacity(int, AbstractTypeClass * *);
+// gamemd 0x4EF370 VectorClass<AbstractTypeClass *>::Clear()
+template void VectorClass<AbstractTypeClass *>::Clear();
+// gamemd 0x4E91A0 DynamicVectorClass<AbstractTypeClass *>::Clear()
+template void DynamicVectorClass<AbstractTypeClass *>::Clear();
+// gamemd 0x4EF3A0 VectorClass<AbstractTypeClass *>::FindItemIndex(AbstractTypeClass * const &) const
+template int VectorClass<AbstractTypeClass *>::FindItemIndex(AbstractTypeClass * const &) const;
+// gamemd 0x4EF4B0 DynamicVectorClass<AbstractTypeClass *>::FindItemIndex(AbstractTypeClass * const &) const
+template int DynamicVectorClass<AbstractTypeClass *>::FindItemIndex(AbstractTypeClass * const &) const;
+// gamemd 0x4EF3E0 VectorClass<AbstractTypeClass *>::GetItemIndex(AbstractTypeClass * const *) const
+// gamemd 0x4E91D0 VectorClass<AbstractTypeClass *>::GetItemIndex(AbstractTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AbstractTypeClass *>::GetItemIndex(AbstractTypeClass * const *) const;
+// gamemd 0x4E91F0 VectorClass<AbstractTypeClass *>::GetItem(int) const
+template AbstractTypeClass * VectorClass<AbstractTypeClass *>::GetItem(int) const;

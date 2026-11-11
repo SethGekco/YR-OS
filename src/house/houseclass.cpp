@@ -1961,23 +1961,6 @@ template VectorClass<TagClass *>::VectorClass(int, TagClass * *);
 #include "infantry/infantryclass.h"
 #include "scenario/scenarioclass.h"
 
-namespace {
-
-// MERGE: InfantryClass::Technician (+0x6D9, bool) belongs to the lower
-// range's header; read as soon as it is declared under YRpp's name. Until
-// then no infantry is a technician.
-template <typename Infantry>
-bool IsTechnician(Infantry const * infantry)
-{
-	if constexpr (requires { infantry->Technician; }) {
-		return infantry->Technician;
-	} else {
-		return false;
-	}
-}
-
-} // namespace
-
 // gamemd 0x4FF700 HouseClass::AddTracking(TechnoClass*)
 void HouseClass::AddTracking(TechnoClass * techno)
 {
@@ -2121,7 +2104,7 @@ void HouseClass::RegisterGain(TechnoClass * techno, bool /*ownerChange*/)
 		} else {
 			TotalOwnedAircraftCost += techno->GetTechnoType()->GetActualCost(this);
 		}
-		if (!IsTechnician(static_cast<InfantryClass *>(techno)) && !techno->GetTechnoType()->DontScore) { // +0x6D9
+		if (!static_cast<InfantryClass *>(techno)->Technician && !techno->GetTechnoType()->DontScore) { // +0x6D9
 			ActiveInfantryTypes.Increment(techno->GetTechnoType()->GetArrayIndex()); // +0x5578
 		}
 		break;
@@ -2138,17 +2121,12 @@ HouseClass * HouseClass::FindByPlayerAt(int playerAt)
 		return nullptr;
 	}
 	int const position = playerAt - 0x117B;
-	// MERGE: ScenarioClass's lookup 0x68C030 (the upper range's, not
-	// converted) copied in, unmarked: HouseIndices[position] for a
-	// position in 0..15, else -1. The scenario pointer (0xA8B230) is read
-	// unchecked in the original; without a scenario there is no house.
+	// The scenario pointer (0xA8B230) is read unchecked in the original;
+	// without a scenario there is no house.
 	if (ScenarioClass::Instance == nullptr) {
 		return nullptr;
 	}
-	int index = -1;
-	if (position >= 0 && position < 16) {
-		index = ScenarioClass::Instance->HouseIndices[position]; // +0x1180
-	}
+	int const index = ScenarioClass::Instance->GetHouseIndex(position); // 0x68C030
 	if (index >= 0 && index < ArrayCount) { // 0xA80238
 		return ArrayItems[index]; // 0xA8022C
 	}
@@ -2197,4 +2175,189 @@ bool HouseClass::CanAlly(HouseClass const * other) const
 		}
 	}
 	return active != allied + 1;
+}
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for AngerStruct: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x510130 VectorClass<AngerStruct>::~VectorClass() (deleting)
+// gamemd 0x510180 DynamicVectorClass<AngerStruct>::~DynamicVectorClass() (deleting)
+template VectorClass<AngerStruct>::~VectorClass();
+// gamemd 0x50F050 VectorClass<AngerStruct>::GetItemIndex(AngerStruct const *) const
+// gamemd 0x50E590 VectorClass<AngerStruct>::GetItemIndex(AngerStruct const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AngerStruct>::GetItemIndex(AngerStruct const *) const;
+
+// The vector functions the executable holds for HouseClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EFFD0 VectorClass<HouseClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0020 DynamicVectorClass<HouseClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<HouseClass *>::~VectorClass();
+// gamemd 0x4EBBE0 VectorClass<HouseClass *>::operator==(VectorClass<HouseClass *> const &) const
+template bool VectorClass<HouseClass *>::operator==(VectorClass<HouseClass *> const &) const;
+// gamemd 0x4EBC20 VectorClass<HouseClass *>::SetCapacity(int, HouseClass * *)
+template bool VectorClass<HouseClass *>::SetCapacity(int, HouseClass * *);
+// gamemd 0x4EBD60 DynamicVectorClass<HouseClass *>::SetCapacity(int, HouseClass * *)
+template bool DynamicVectorClass<HouseClass *>::SetCapacity(int, HouseClass * *);
+// gamemd 0x4EBCD0 VectorClass<HouseClass *>::Clear()
+template void VectorClass<HouseClass *>::Clear();
+// gamemd 0x4E8900 DynamicVectorClass<HouseClass *>::Clear()
+template void DynamicVectorClass<HouseClass *>::Clear();
+// gamemd 0x4EBD00 VectorClass<HouseClass *>::FindItemIndex(HouseClass * const &) const
+template int VectorClass<HouseClass *>::FindItemIndex(HouseClass * const &) const;
+// gamemd 0x4EBE10 DynamicVectorClass<HouseClass *>::FindItemIndex(HouseClass * const &) const
+template int DynamicVectorClass<HouseClass *>::FindItemIndex(HouseClass * const &) const;
+// gamemd 0x4EBD40 VectorClass<HouseClass *>::GetItemIndex(HouseClass * const *) const
+// gamemd 0x4E8930 VectorClass<HouseClass *>::GetItemIndex(HouseClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<HouseClass *>::GetItemIndex(HouseClass * const *) const;
+// gamemd 0x4E8950 VectorClass<HouseClass *>::GetItem(int) const
+template HouseClass * VectorClass<HouseClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for HouseClass::BuildChoiceClass
+// *: each is a template body of runtime/vectorclass.h again (tools/vectors.py
+// compared its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x510270 VectorClass<HouseClass::BuildChoiceClass *>::~VectorClass() (deleting)
+// gamemd 0x5102C0 DynamicVectorClass<HouseClass::BuildChoiceClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<HouseClass::BuildChoiceClass *>::~VectorClass();
+// gamemd 0x50F4E0 VectorClass<HouseClass::BuildChoiceClass *>::operator==(VectorClass<HouseClass::BuildChoiceClass *> const &) const
+template bool VectorClass<HouseClass::BuildChoiceClass *>::operator==(VectorClass<HouseClass::BuildChoiceClass *> const &) const;
+// gamemd 0x50F600 VectorClass<HouseClass::BuildChoiceClass *>::FindItemIndex(HouseClass::BuildChoiceClass * const &) const
+template int VectorClass<HouseClass::BuildChoiceClass *>::FindItemIndex(HouseClass::BuildChoiceClass * const &) const;
+// gamemd 0x50F640 VectorClass<HouseClass::BuildChoiceClass *>::GetItemIndex(HouseClass::BuildChoiceClass * const *) const
+// gamemd 0x50E670 VectorClass<HouseClass::BuildChoiceClass *>::GetItemIndex(HouseClass::BuildChoiceClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<HouseClass::BuildChoiceClass *>::GetItemIndex(HouseClass::BuildChoiceClass * const *) const;
+// gamemd 0x50E690 VectorClass<HouseClass::BuildChoiceClass *>::GetItem(int) const
+template HouseClass::BuildChoiceClass * VectorClass<HouseClass::BuildChoiceClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for ScoutStruct: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5101D0 VectorClass<ScoutStruct>::~VectorClass() (deleting)
+// gamemd 0x510220 DynamicVectorClass<ScoutStruct>::~DynamicVectorClass() (deleting)
+template VectorClass<ScoutStruct>::~VectorClass();
+// gamemd 0x50F380 VectorClass<ScoutStruct>::GetItemIndex(ScoutStruct const *) const
+// gamemd 0x50E600 VectorClass<ScoutStruct>::GetItemIndex(ScoutStruct const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ScoutStruct>::GetItemIndex(ScoutStruct const *) const;
+
+// The vector functions the executable holds for StartingTechnoStruct *: each
+// is a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x510090 VectorClass<StartingTechnoStruct *>::~VectorClass() (deleting)
+// gamemd 0x5100E0 DynamicVectorClass<StartingTechnoStruct *>::~DynamicVectorClass() (deleting)
+template VectorClass<StartingTechnoStruct *>::~VectorClass();
+// gamemd 0x50EC20 VectorClass<StartingTechnoStruct *>::operator==(VectorClass<StartingTechnoStruct *> const &) const
+template bool VectorClass<StartingTechnoStruct *>::operator==(VectorClass<StartingTechnoStruct *> const &) const;
+// gamemd 0x50ED40 VectorClass<StartingTechnoStruct *>::FindItemIndex(StartingTechnoStruct * const &) const
+template int VectorClass<StartingTechnoStruct *>::FindItemIndex(StartingTechnoStruct * const &) const;
+// gamemd 0x50ED80 VectorClass<StartingTechnoStruct *>::GetItemIndex(StartingTechnoStruct * const *) const
+// gamemd 0x50E530 VectorClass<StartingTechnoStruct *>::GetItemIndex(StartingTechnoStruct * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<StartingTechnoStruct *>::GetItemIndex(StartingTechnoStruct * const *) const;
+// gamemd 0x50E550 VectorClass<StartingTechnoStruct *>::GetItem(int) const
+template StartingTechnoStruct * VectorClass<StartingTechnoStruct *>::GetItem(int) const;
+
+#include "audio/vocclass.h"
+#include "temporal/temporalclass.h"
+
+// gamemd 0x50C8C0 HouseClass::Cheer()
+void HouseClass::Cheer()
+{
+	int const count = TechnoClass::Array.Count; // 0xA8EC88, read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C
+		if (techno != nullptr && techno->Owner == this) { // +0x21C
+			techno->Cheer(false); // slot 226
+		}
+	}
+	VocClass::PlayGlobal(RulesClass::Instance->CheerSound, 0x2000, 1.0f, nullptr); // rules +0x1C8; 0x750920
+}
+
+namespace {
+
+// What the three DestroyAll functions share; `wanted` picks the objects.
+template<class Wanted>
+void DestroyOwned(HouseClass * house, Wanted wanted)
+{
+	TechnoClass * last = nullptr;
+	int i = 0;
+	while (i < TechnoClass::Array.Count) { // 0xA8EC88
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C
+		if (techno->GetOriginalOwner() == house && wanted(techno) && techno != last) { // 0x70F820
+			int damage = techno->Health; // +0x6C
+			if (techno->TemporalTargetingMe != nullptr) { // +0x278
+				techno->TemporalTargetingMe->JustLetGo(); // 0x71AD40
+			}
+			techno->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, true, nullptr); // slot 91; rules +0xFA8
+			last = techno;
+		} else {
+			++i;
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x4FC790 HouseClass::DestroyAllBuildings()
+void HouseClass::DestroyAllBuildings()
+{
+	DestroyOwned(this, [](TechnoClass * techno) {
+		return techno->WhatAmI() == AbstractType::Building && !techno->InLimbo; // +0x81
+	});
+}
+
+// gamemd 0x4FC820 HouseClass::DestroyAllNonBuildingsNonNaval()
+void HouseClass::DestroyAllNonBuildingsNonNaval()
+{
+	DestroyOwned(this, [](TechnoClass * techno) {
+		return techno->WhatAmI() != AbstractType::Building && !techno->InLimbo
+			&& !techno->GetTechnoType()->Naval; // slot 33; +0xCCE
+	});
+}
+
+// gamemd 0x4FC8D0 HouseClass::DestroyAllNonBuildingsNaval()
+void HouseClass::DestroyAllNonBuildingsNaval()
+{
+	DestroyOwned(this, [](TechnoClass * techno) {
+		return techno->WhatAmI() != AbstractType::Building && !techno->InLimbo
+			&& techno->GetTechnoType()->Naval;
+	});
+}
+
+// gamemd 0x50D320 HouseClass::RespawnStartingBuildings()
+void HouseClass::RespawnStartingBuildings()
+{
+	for (int i = StartingUnits.Count - 1; i >= 0; --i) { // +0x17C
+		StartingTechnoStruct * const entry = StartingUnits.Items[i]; // +0x170
+		TechnoTypeClass * const type = entry->Unit;
+		if (type->WhatAmI() != AbstractType::BuildingType) { // 7
+			continue;
+		}
+		BuildingClass * const standing = static_cast<BuildingClass *>(MapClass::Instance.GetCellAt(entry->Cell)->GetBuilding()); // 0x47C520
+		if (standing != nullptr && standing->Type == type && standing->Owner == this) { // +0x520, +0x21C
+			// The one that stands is healed by its full strength.
+			int damage = -standing->Type->Strength; // +0xA0
+			standing->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, false, false, nullptr); // slot 91
+			continue;
+		}
+		ObjectClass * const made = type->CreateObject(this); // type slot 35
+		BuildingClass * const building = made != nullptr && made->WhatAmI() == AbstractType::Building
+			? static_cast<BuildingClass *>(made) : nullptr;
+		CoordStruct where;
+		MapClass::Instance.GetCellAt(entry->Cell)->GetCoords(&where); // slot 18
+		// The original calls through the null pointer when nothing (or
+		// something that is no building) was made; here the entry is
+		// skipped then.
+		if (building == nullptr) {
+			continue;
+		}
+		if (!building->ForceCreate(where, 0)) { // slot 292
+			building->UnInit(); // slot 62
+		}
+	}
 }

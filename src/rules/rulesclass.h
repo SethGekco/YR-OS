@@ -406,4 +406,26 @@ public:
 	DynamicVectorClass<UnitTypeClass *> SecretUnits;                // +0xD1C
 	DynamicVectorClass<BuildingTypeClass *> SecretBuildings;        // +0xD38
 	DynamicVectorClass<TerrainTypeClass *> DefaultMirageDisguises;  // +0xFF8
+
+	// [AudioVisual], read at 0x6691E0: the facing a unit takes when it
+	// stands idle (0x417FD0 answers it) and the sound of a cheering house
+	// (HouseClass::Cheer).
+	int PoseDir = 0;                 // +0x44
+	int CheerSound = 0;              // +0x1C8  an index into VocClass::Array
+
+	// [General], read at 0x66D530: the turn rate of the facings the
+	// locomotors make (the Jumpjet constructor), and the hover locomotor's
+	// height over the ground and the share of its vertical speed that
+	// survives a frame (HoverLocomotionClass 0x513D20).
+	int TurnRate = 0;                // +0x40C
+	int HoverHeight = 0;             // +0x5CC
+	double HoverBob = 0.0;           // +0x5D0  [General], 0x66D530: the bobbing's period, in units of 900 frames
+	double HoverDampen = 0.0;        // +0x5F0
+
+	// [General] CloakingStages (0x66D530) and [AudioVisual] CloakSound
+	// (0x6691E0): the stage an uncloaking object starts from is one below
+	// the count; the sound both TechnoClass::Cloak and Uncloak play.
+	int CloakingStages = 0;          // +0x628
+	int RevealTriggerRadius = 0;     // +0x62C  [General], 0x66D530: the radius the reveal-around-waypoint action uncovers
+	int CloakSound = 0;              // +0x6A0  an index into VocClass::Array
 };

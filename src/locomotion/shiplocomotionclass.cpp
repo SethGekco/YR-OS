@@ -378,3 +378,15 @@ void ShipLocomotionClass::Unpack_Image(unsigned char const * image)
 	UnLocked = image[0x65] != 0;
 	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x68)));
 }
+
+// gamemd 0x69EF10 ShipLocomotionClass::Save(IStream *, BOOL)
+long ShipLocomotionClass::Save(IStream * stream, int clearDirty)
+{
+	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x68
+}
+
+// gamemd 0x69ED20 ShipLocomotionClass::Piggyback_CLSID(CLSID *)
+long ShipLocomotionClass::Piggyback_CLSID(ClassID * classId)
+{
+	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x68
+}

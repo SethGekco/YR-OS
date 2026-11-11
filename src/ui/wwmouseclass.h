@@ -2,6 +2,8 @@
 
 #include "core/basicstructures.h"
 
+struct SHPStruct;
+
 // The mouse cursor: its position, image and capture state. Names from
 // YRpp's WWMouseClass.h; only the members the converted methods touch are
 // declared, the virtuals by their vtable offset (Draw and the cursor
@@ -12,6 +14,14 @@ class WWMouseClass
 {
 public:
 	virtual ~WWMouseClass() = default;                     // +0x00
+
+	// Slot 1 (+0x04; YRpp calls it Draw): makes frame `frame` of `image`
+	// the cursor, its hot spot at `hotSpot` within the frame. Pure: the
+	// body (0x7B8A00) is not converted.
+	virtual void SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame) = 0;
+
+	// The mouse (YRpp: WWMouseClass::Instance); null until it is made.
+	static WWMouseClass * Instance; // 0x887640
 
 	// Whether more releases than captures have happened.
 	virtual bool IsRefCountNegative() const;               // +0x08

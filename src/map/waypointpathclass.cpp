@@ -61,3 +61,40 @@ bool WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 	}
 	return false;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for WaypointClass: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x7642B0 VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const
+// gamemd 0x763F30 VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const;
+
+// The vector functions the executable holds for WaypointPathClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x7646C0 VectorClass<WaypointPathClass *>::~VectorClass() (deleting)
+// gamemd 0x764710 DynamicVectorClass<WaypointPathClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<WaypointPathClass *>::~VectorClass();
+// gamemd 0x764460 VectorClass<WaypointPathClass *>::operator==(VectorClass<WaypointPathClass *> const &) const
+template bool VectorClass<WaypointPathClass *>::operator==(VectorClass<WaypointPathClass *> const &) const;
+// gamemd 0x7644A0 VectorClass<WaypointPathClass *>::SetCapacity(int, WaypointPathClass * *)
+template bool VectorClass<WaypointPathClass *>::SetCapacity(int, WaypointPathClass * *);
+// gamemd 0x7645E0 DynamicVectorClass<WaypointPathClass *>::SetCapacity(int, WaypointPathClass * *)
+template bool DynamicVectorClass<WaypointPathClass *>::SetCapacity(int, WaypointPathClass * *);
+// gamemd 0x764550 VectorClass<WaypointPathClass *>::Clear()
+template void VectorClass<WaypointPathClass *>::Clear();
+// gamemd 0x763F90 DynamicVectorClass<WaypointPathClass *>::Clear()
+template void DynamicVectorClass<WaypointPathClass *>::Clear();
+// gamemd 0x764580 VectorClass<WaypointPathClass *>::FindItemIndex(WaypointPathClass * const &) const
+template int VectorClass<WaypointPathClass *>::FindItemIndex(WaypointPathClass * const &) const;
+// gamemd 0x764690 DynamicVectorClass<WaypointPathClass *>::FindItemIndex(WaypointPathClass * const &) const
+template int DynamicVectorClass<WaypointPathClass *>::FindItemIndex(WaypointPathClass * const &) const;
+// gamemd 0x7645C0 VectorClass<WaypointPathClass *>::GetItemIndex(WaypointPathClass * const *) const
+// gamemd 0x763FC0 VectorClass<WaypointPathClass *>::GetItemIndex(WaypointPathClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<WaypointPathClass *>::GetItemIndex(WaypointPathClass * const *) const;
+// gamemd 0x763FE0 VectorClass<WaypointPathClass *>::GetItem(int) const
+template WaypointPathClass * VectorClass<WaypointPathClass *>::GetItem(int) const;

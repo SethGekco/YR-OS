@@ -92,3 +92,30 @@ long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, v
 	}
 	return static_cast<LocomotionClass *>(*out)->Load(stream);
 }
+
+long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream)
+{
+	if (object == nullptr || stream == nullptr) {
+		return static_cast<long>(0x80070057u); // E_INVALIDARG
+	}
+	ClassID id{};
+	long result = object->GetClassID(&id);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	unsigned char raw[16];
+	raw[0] = static_cast<unsigned char>(id.Data1);
+	raw[1] = static_cast<unsigned char>(id.Data1 >> 8);
+	raw[2] = static_cast<unsigned char>(id.Data1 >> 16);
+	raw[3] = static_cast<unsigned char>(id.Data1 >> 24);
+	raw[4] = static_cast<unsigned char>(id.Data2);
+	raw[5] = static_cast<unsigned char>(id.Data2 >> 8);
+	raw[6] = static_cast<unsigned char>(id.Data3);
+	raw[7] = static_cast<unsigned char>(id.Data3 >> 8);
+	std::memcpy(raw + 8, id.Data4, 8);
+	result = stream->Write(raw, 16, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	return object->Save(stream, 1);
+}

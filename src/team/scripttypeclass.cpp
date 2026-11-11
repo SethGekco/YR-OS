@@ -84,3 +84,32 @@ void ScriptTypeClass::PointerExpired(AbstractClass * object, bool removed)
 		}
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ScriptTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4F04D0 VectorClass<ScriptTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x4F0520 DynamicVectorClass<ScriptTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ScriptTypeClass *>::~VectorClass();
+// gamemd 0x4ECEE0 VectorClass<ScriptTypeClass *>::operator==(VectorClass<ScriptTypeClass *> const &) const
+template bool VectorClass<ScriptTypeClass *>::operator==(VectorClass<ScriptTypeClass *> const &) const;
+// gamemd 0x4ECF20 VectorClass<ScriptTypeClass *>::SetCapacity(int, ScriptTypeClass * *)
+template bool VectorClass<ScriptTypeClass *>::SetCapacity(int, ScriptTypeClass * *);
+// gamemd 0x4ED060 DynamicVectorClass<ScriptTypeClass *>::SetCapacity(int, ScriptTypeClass * *)
+template bool DynamicVectorClass<ScriptTypeClass *>::SetCapacity(int, ScriptTypeClass * *);
+// gamemd 0x4ECFD0 VectorClass<ScriptTypeClass *>::Clear()
+template void VectorClass<ScriptTypeClass *>::Clear();
+// gamemd 0x4E8C00 DynamicVectorClass<ScriptTypeClass *>::Clear()
+template void DynamicVectorClass<ScriptTypeClass *>::Clear();
+// gamemd 0x4ED000 VectorClass<ScriptTypeClass *>::FindItemIndex(ScriptTypeClass * const &) const
+template int VectorClass<ScriptTypeClass *>::FindItemIndex(ScriptTypeClass * const &) const;
+// gamemd 0x4ED110 DynamicVectorClass<ScriptTypeClass *>::FindItemIndex(ScriptTypeClass * const &) const
+template int DynamicVectorClass<ScriptTypeClass *>::FindItemIndex(ScriptTypeClass * const &) const;
+// gamemd 0x4ED040 VectorClass<ScriptTypeClass *>::GetItemIndex(ScriptTypeClass * const *) const
+// gamemd 0x4E8C30 VectorClass<ScriptTypeClass *>::GetItemIndex(ScriptTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ScriptTypeClass *>::GetItemIndex(ScriptTypeClass * const *) const;
+// gamemd 0x4E8C50 VectorClass<ScriptTypeClass *>::GetItem(int) const
+template ScriptTypeClass * VectorClass<ScriptTypeClass *>::GetItem(int) const;

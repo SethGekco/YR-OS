@@ -364,3 +364,32 @@ bool SuperClass::RemoveItem(DynamicVectorClass<SuperClass *> & vector, SuperClas
 	}
 	return false;
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for SuperClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4EF620 VectorClass<SuperClass *>::~VectorClass() (deleting)
+// gamemd 0x4EF670 DynamicVectorClass<SuperClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<SuperClass *>::~VectorClass();
+// gamemd 0x4E96C0 VectorClass<SuperClass *>::operator==(VectorClass<SuperClass *> const &) const
+template bool VectorClass<SuperClass *>::operator==(VectorClass<SuperClass *> const &) const;
+// gamemd 0x4E9700 VectorClass<SuperClass *>::SetCapacity(int, SuperClass * *)
+template bool VectorClass<SuperClass *>::SetCapacity(int, SuperClass * *);
+// gamemd 0x4E9840 DynamicVectorClass<SuperClass *>::SetCapacity(int, SuperClass * *)
+template bool DynamicVectorClass<SuperClass *>::SetCapacity(int, SuperClass * *);
+// gamemd 0x4E97B0 VectorClass<SuperClass *>::Clear()
+template void VectorClass<SuperClass *>::Clear();
+// gamemd 0x4E8350 DynamicVectorClass<SuperClass *>::Clear()
+template void DynamicVectorClass<SuperClass *>::Clear();
+// gamemd 0x4E97E0 VectorClass<SuperClass *>::FindItemIndex(SuperClass * const &) const
+template int VectorClass<SuperClass *>::FindItemIndex(SuperClass * const &) const;
+// gamemd 0x4E98F0 DynamicVectorClass<SuperClass *>::FindItemIndex(SuperClass * const &) const
+template int DynamicVectorClass<SuperClass *>::FindItemIndex(SuperClass * const &) const;
+// gamemd 0x4E9820 VectorClass<SuperClass *>::GetItemIndex(SuperClass * const *) const
+// gamemd 0x4E8380 VectorClass<SuperClass *>::GetItemIndex(SuperClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SuperClass *>::GetItemIndex(SuperClass * const *) const;
+// gamemd 0x4E83A0 VectorClass<SuperClass *>::GetItem(int) const
+template SuperClass * VectorClass<SuperClass *>::GetItem(int) const;

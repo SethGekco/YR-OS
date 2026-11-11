@@ -378,3 +378,15 @@ void DriveLocomotionClass::Unpack_Image(unsigned char const * image)
 	UnLocked = image[0x65] != 0;
 	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x68)));
 }
+
+// gamemd 0x4AF800 DriveLocomotionClass::Save(IStream *, BOOL)
+long DriveLocomotionClass::Save(IStream * stream, int clearDirty)
+{
+	return Save_With_Piggybackee(stream, clearDirty, Piggybackee); // +0x68
+}
+
+// gamemd 0x4AF610 DriveLocomotionClass::Piggyback_CLSID(CLSID *)
+long DriveLocomotionClass::Piggyback_CLSID(ClassID * classId)
+{
+	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x68
+}

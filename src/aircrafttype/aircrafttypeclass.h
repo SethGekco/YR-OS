@@ -35,6 +35,7 @@ public:
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
 	int ArrayIndex = -1; // +0xDF8
+	bool Landable = false; // +0xE0A
 
 	// All aircraft types: the DynamicVectorClass<AircraftTypeClass*> at
 	// 0xA8B218.

@@ -129,3 +129,39 @@ void Lighting::NormalizeTint(int * scale, int * intensity, int * red, int * gree
 		*intensity = 2000;
 	}
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for LightSourceClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x555780 VectorClass<LightSourceClass *>::~VectorClass() (deleting)
+// gamemd 0x5557D0 DynamicVectorClass<LightSourceClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<LightSourceClass *>::~VectorClass();
+// gamemd 0x5552C0 VectorClass<LightSourceClass *>::operator==(VectorClass<LightSourceClass *> const &) const
+template bool VectorClass<LightSourceClass *>::operator==(VectorClass<LightSourceClass *> const &) const;
+// gamemd 0x5553E0 VectorClass<LightSourceClass *>::FindItemIndex(LightSourceClass * const &) const
+template int VectorClass<LightSourceClass *>::FindItemIndex(LightSourceClass * const &) const;
+// gamemd 0x555420 VectorClass<LightSourceClass *>::GetItemIndex(LightSourceClass * const *) const
+// gamemd 0x555230 VectorClass<LightSourceClass *>::GetItemIndex(LightSourceClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<LightSourceClass *>::GetItemIndex(LightSourceClass * const *) const;
+// gamemd 0x555250 VectorClass<LightSourceClass *>::GetItem(int) const
+template LightSourceClass * VectorClass<LightSourceClass *>::GetItem(int) const;
+
+// The vector functions the executable holds for
+// LightSourceClass::PendingCellClass *: each is a template body of
+// runtime/vectorclass.h again (tools/vectors.py compared its normalized
+// pseudocode with a converted instantiation, which ledger/vectors.tsv names).
+// gamemd 0x555820 VectorClass<LightSourceClass::PendingCellClass *>::~VectorClass() (deleting)
+// gamemd 0x555870 DynamicVectorClass<LightSourceClass::PendingCellClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<LightSourceClass::PendingCellClass *>::~VectorClass();
+// gamemd 0x555520 VectorClass<LightSourceClass::PendingCellClass *>::operator==(VectorClass<LightSourceClass::PendingCellClass *> const &) const
+template bool VectorClass<LightSourceClass::PendingCellClass *>::operator==(VectorClass<LightSourceClass::PendingCellClass *> const &) const;
+// gamemd 0x555640 VectorClass<LightSourceClass::PendingCellClass *>::FindItemIndex(LightSourceClass::PendingCellClass * const &) const
+template int VectorClass<LightSourceClass::PendingCellClass *>::FindItemIndex(LightSourceClass::PendingCellClass * const &) const;
+// gamemd 0x555680 VectorClass<LightSourceClass::PendingCellClass *>::GetItemIndex(LightSourceClass::PendingCellClass * const *) const
+// gamemd 0x555290 VectorClass<LightSourceClass::PendingCellClass *>::GetItemIndex(LightSourceClass::PendingCellClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<LightSourceClass::PendingCellClass *>::GetItemIndex(LightSourceClass::PendingCellClass * const *) const;
+// gamemd 0x5552B0 VectorClass<LightSourceClass::PendingCellClass *>::GetItem(int) const
+template LightSourceClass::PendingCellClass * VectorClass<LightSourceClass::PendingCellClass *>::GetItem(int) const;

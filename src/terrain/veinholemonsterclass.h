@@ -66,6 +66,18 @@ public:
 	// VeinholeTypeClass names (YRpp calls this GetTerrainType).
 	ObjectTypeClass * GetType() const override;
 
+	// Slot 91 (+0x16C). MERGE: the monster's body (0x74D5D0) calls
+	// ObjectClass's (0x5F5390), which is not converted. The class is made
+	// directly by tests and stays concrete, so until then a monster takes
+	// no damage: nothing is changed and the answer is Unaffected.
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override
+	{
+		(void)damage; (void)distance; (void)warhead; (void)attacker;
+		(void)ignoreDefenses; (void)preventPassengerEscape; (void)attackingHouse;
+		return DamageState::Unaffected;
+	}
+
 	// The last monster in the array whose vein map marks `cell`, or null.
 	// The map is read at the cell's surface index without a range check,
 	// as in the original.

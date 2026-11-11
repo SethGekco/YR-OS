@@ -6,6 +6,7 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class BuildingClass;
 class HouseClass;
 class ObjectTypeClass;
 struct IStream;
@@ -15,9 +16,8 @@ struct IStream;
 // its 24 slots and one more). YRpp only names the class, so every field
 // name here is chosen by behavior (?).
 //
-// Not converted: the constructors from an object (0x4D0EF0 from a building
-// and its siblings; they need ObjectClass slots 74 and 75, the picture
-// rectangles) and the drawing.
+// Not converted: the constructors from the other kinds of object (the
+// siblings of 0x4D0EF0) and the drawing.
 class FoggedObjectClass : public AbstractClass
 {
 public:
@@ -27,9 +27,9 @@ public:
 	struct DrawRecord
 	{
 		ObjectTypeClass * Type = nullptr; // +0x00 the type whose picture it is
-		int Frame = 0;                    // +0x04 (?) a building's shape number
-		bool Flag08 = false;              // +0x08 (?)
-		int Unknown0C = 0;                // +0x0C
+		int Frame = 0;                    // +0x04 (?) a building's shape number; an animation's frame
+		bool Flag08 = false;              // +0x08 (?) set for a firestorm wall and for a laser fence in frame 8 or 12
+		int Unknown0C = 0;                // +0x0C an animation's ZAdjust; 0 for the building's own picture
 
 		friend bool operator==(DrawRecord const & left, DrawRecord const & right)
 		{
@@ -42,6 +42,20 @@ public:
 	// object is listed in `Array` (when the vector takes it) but not in
 	// `Index`.
 	FoggedObjectClass();
+
+	// (?) What the fog keeps of `building`: its owner, kind (Building),
+	// position, the level of its cell and its redraw rectangle
+	// (ObjectClass slot 75), with `flag` kept at +0x74. The object is
+	// listed in `Array` and entered in `Index` under its key. The
+	// building is marked IsFogged; its type and shape number are the
+	// first picture (flagged for a FirestormWall type, or a LaserFence
+	// type in fence frame 8 or 12), and every animation of the building
+	// is marked IsFogged, widens the rectangle by its own (slot 74,
+	// Drawing::Union's rule) and adds a picture: its type, its frame
+	// (the animation's stage plus the type's Start) and its ZAdjust. Last
+	// the rectangle is registered as dirty with the view and moved by the
+	// view's position. Named by behavior.
+	FoggedObjectClass(BuildingClass * building, bool flag);
 
 	// Slot 8 (+0x20): the object leaves `Array` (found through the
 	// vector's FindItemIndex slot) and one entry of `Index` is removed:
@@ -69,13 +83,13 @@ public:
 	// vector refuses makes the executable swizzle the record before the
 	// end again (with an empty vector the word before the block); here
 	// only a record that was added is swizzled.
-	long Load(IStream * stream);
+	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass's part, the number of
 	// pictures, each record. A failed first or second write is answered
 	// as it is; quirk kept: a record that fails to write ends the writing
 	// and the answer is still 0.
-	long Save(IStream * stream, int clearDirty);
+	long Save(IStream * stream, int clearDirty) override;
 
 	// Slot 11 (+0x2C). 0x4D27B0: mov eax, 0x3D.
 	// gamemd 0x4D27B0 FoggedObjectClass::WhatAmI() const

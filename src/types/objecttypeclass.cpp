@@ -237,3 +237,22 @@ ObjectTypeClass::~ObjectTypeClass()
 	MainVoxel.Release();
 	// AbstractTypeClass::~AbstractTypeClass (0x4109C0) follows.
 }
+
+#include "runtime/vectorclass.h"
+
+// The vector functions the executable holds for ObjectTypeClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5F9DE0 VectorClass<ObjectTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x5F9E30 DynamicVectorClass<ObjectTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<ObjectTypeClass *>::~VectorClass();
+// gamemd 0x5F9B80 VectorClass<ObjectTypeClass *>::operator==(VectorClass<ObjectTypeClass *> const &) const
+template bool VectorClass<ObjectTypeClass *>::operator==(VectorClass<ObjectTypeClass *> const &) const;
+// gamemd 0x5F9CA0 VectorClass<ObjectTypeClass *>::FindItemIndex(ObjectTypeClass * const &) const
+template int VectorClass<ObjectTypeClass *>::FindItemIndex(ObjectTypeClass * const &) const;
+// gamemd 0x5F9CE0 VectorClass<ObjectTypeClass *>::GetItemIndex(ObjectTypeClass * const *) const
+// gamemd 0x5F9B30 VectorClass<ObjectTypeClass *>::GetItemIndex(ObjectTypeClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<ObjectTypeClass *>::GetItemIndex(ObjectTypeClass * const *) const;
+// gamemd 0x5F9B50 VectorClass<ObjectTypeClass *>::GetItem(int) const
+template ObjectTypeClass * VectorClass<ObjectTypeClass *>::GetItem(int) const;

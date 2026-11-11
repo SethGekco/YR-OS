@@ -43,3 +43,5 @@ void WWMouseClass::SetCoords(Point2D coords)
 	XY1.X = coords.X;
 	XY1.Y = coords.Y;
 }
+
+WWMouseClass * WWMouseClass::Instance = nullptr; // 0x887640
