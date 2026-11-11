@@ -5,10 +5,10 @@
 class BulletTypeClass;
 class CellClass;
 class HouseClass;
+class WeaponTypeClass;
 
 // Helpers of the projectile path code (YRpp's TrajectoryHelper); free
-// functions in the executable. FindFirstImpenetrableObstacle (0x4CC310)
-// waits for WeaponTypeClass::Warhead and WarheadTypeClass::Wall.
+// functions in the executable.
 namespace TrajectoryHelper {
 
 // Whether a shot that started over `source` runs into a cliff going from
@@ -41,5 +41,11 @@ CellClass * GetObstacle(CellClass const * source, CellClass const * target, Cell
 // reached.
 CellClass * FindFirstObstacle(CoordStruct const & source, CoordStruct const & target,
                               BulletTypeClass const * type, HouseClass const * owner);
+
+// FindFirstObstacle for the projectile of `weapon`, except that a cell
+// that connects to an overlay (CellClass::ConnectsToOverlay(-1, -1): a
+// wall piece) is no obstacle to a warhead that destroys walls.
+CellClass * FindFirstImpenetrableObstacle(CoordStruct const & source, CoordStruct const & target,
+                                          WeaponTypeClass const * weapon, HouseClass const * owner);
 
 } // namespace TrajectoryHelper

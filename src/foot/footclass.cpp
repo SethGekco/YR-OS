@@ -257,6 +257,15 @@ void FootClass::StopMoving()
 	}
 }
 
+// gamemd 0x4D5660 FootClass::Stun()
+void FootClass::Stun()
+{
+	SetDestination(nullptr, true); // slot 288
+	PathDirections[0] = -1;
+	StopMoving();                  // slot 320
+	TechnoClass::Stun();
+}
+
 // gamemd 0x4DEE50 FootClass::FindNearestDockBuilding(BuildingTypeClass *, int, int) const
 BuildingClass * FootClass::FindNearestDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3) const
 {
@@ -274,6 +283,32 @@ int FootClass::IsCellOccupied(CellClass * destination, FacingType facing, int le
 		return Locomotor->Can_Enter_Cell(destination->MapCoords); // ILocomotion slot 7
 	}
 	return 0;
+}
+
+// gamemd 0x4DAFC0 FootClass::GetZAdjustment() const
+int FootClass::GetZAdjustment() const
+{
+	int locomotor = 0;
+	if (Locomotor != nullptr) {
+		locomotor = Locomotor->Z_Adjust(); // ILocomotion slot 14
+	}
+	// The type is asked anew (slot 33) for each value.
+	int const column = GetTechnoType()->ZFudgeColumn * CountBridgeTilesBehind();
+	int const tunnel = GetTechnoType()->ZFudgeTunnel * (IsAtTunnelMouth() ? 1 : 0);
+	int const cliff = GetTechnoType()->ZFudgeCliff * GetCliffBehind();
+	// The bridge value starts as 0, so the largest is never negative.
+	int const bridge = IsAtBridgeHead() ? GetTechnoType()->ZFudgeBridge : 0;
+	int fudge = column;
+	if (fudge <= tunnel) {
+		fudge = tunnel;
+	}
+	if (fudge <= cliff) {
+		fudge = cliff;
+	}
+	if (fudge <= bridge) {
+		fudge = bridge;
+	}
+	return TechnoClass::GetZAdjustment() + fudge + locomotor;
 }
 
 // gamemd 0x4DB0A0 FootClass::GetZGradient() const
@@ -585,4 +620,25 @@ bool FootClass::TryEnterIdle()
 	}
 	bool const atRepairDock = CurrentMission == Mission::Enter && building != nullptr && building->Type->UnitRepair;
 	return EnterIdleMode(false, !atRepairDock);
+}
+
+// gamemd 0x4D3810 FootClass::IsInSameZoneAsCoords(CoordStruct const &)
+bool FootClass::IsInSameZoneAsCoords(CoordStruct const & coords)
+{
+	int const zone = GetTechnoType()->MovementZone; // slot 33; +0x5B4
+	if (zone == -1) {
+		return true;
+	}
+	// (Signed division by 256, toward zero.)
+	CellStruct const there{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	if (there.X == Jumpjet_NoCell.X && there.Y == Jumpjet_NoCell.Y) { // 0x8B3D88
+		return false;
+	}
+	CoordStruct buffer;
+	CoordStruct const * const mine = GetDestination(&buffer, nullptr); // slot 19
+	CellStruct const here{static_cast<short>(mine->X / 256), static_cast<short>(mine->Y / 256)};
+	bool const mayLeave = vt_entry_320(); // slot 200
+	bool const thereOnBridge = (MapClass::Instance.GetCellAt(there)->Flags & 0x100u) != 0; // +0x140: a bridge head
+	bool const hereOnBridge = IsOnBridge(nullptr); // slot 47
+	return MapClass::Instance.AreCellsInSameZone(&here, &there, zone, hereOnBridge, thereOnBridge, mayLeave);
 }

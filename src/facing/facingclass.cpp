@@ -100,3 +100,44 @@ bool FacingClass::IsRotatingCCW() const
 	}
 	return static_cast<short>(DesiredFacing.Raw - StartFacing.Raw) < 0;
 }
+
+// gamemd 0x4C91E0 FacingClass::FacingClass(int)
+FacingClass::FacingClass(int rateOfTurn)
+{
+	DesiredFacing.Raw = 0;                              // +0x00
+	StartFacing.Raw = 0;                                // +0x04
+	RotationTimer.StartTime = Unsorted::CurrentFrame;   // +0x08
+	// (The timer's clock slot, +0x0C, is not written.)
+	RotationTimer.TimeLeft = 0;                         // +0x10
+	if (rateOfTurn >= 0x7F) {
+		rateOfTurn = 0x7F;
+	}
+	// xor edx, edx; mov dh, cl: the rate's low byte, times 256.
+	ROT.Raw = static_cast<unsigned short>((rateOfTurn & 0xFF) << 8); // +0x14
+}
+
+// gamemd 0x4C9300 FacingClass::SetCurrent(DirStruct const &)
+bool FacingClass::SetCurrent(DirStruct const & facing)
+{
+	// Current (0x4C93D0) inlined: the same 16-bit arithmetic, with the
+	// timer's own function (0x426630) for the first look at the time left.
+	unsigned short now = DesiredFacing.Raw; // +0x00
+	if (static_cast<short>(ROT.Raw) > 0 && RotationTimer.GetTimeLeft() != 0) { // +0x14, +0x08
+		short const difference = static_cast<short>(DesiredFacing.Raw - StartFacing.Raw); // +0x04
+		short const steps = static_cast<short>(std::abs(static_cast<int>(difference)) / static_cast<short>(ROT.Raw));
+		if (steps >= 1) {
+			short const left = static_cast<short>(Frames_Left(RotationTimer));
+			now = static_cast<unsigned short>(
+				static_cast<short>(DesiredFacing.Raw) - static_cast<short>(difference / steps) * left);
+		}
+	}
+	bool const changed = now != facing.Raw;
+	if (changed) {
+		DesiredFacing = facing; // whole dwords, the padding word with them
+		StartFacing = facing;
+	}
+	RotationTimer.StartTime = Unsorted::CurrentFrame;
+	// (The clock slot, +0x0C, gets an uninitialized stack word: no data.)
+	RotationTimer.TimeLeft = 0;
+	return changed;
+}

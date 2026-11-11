@@ -48,9 +48,17 @@ public:
 	// `target` can be reached: the cell centre (height 0) of where a unit
 	// heading for it should go (its slot 19) is asked of slot 179.
 	virtual bool IsInSameZoneAs(AbstractClass * target);
-	// Pure: FootClass's body (0x4D3810, also the Unit, Infantry and
-	// Aircraft entry) asks MapClass's zone test 0x56D100, not converted.
-	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords) = 0;
+	// FootClass's body (also the Unit, Infantry and Aircraft entry):
+	// whether the type's MovementZone lets the object get from the cell
+	// it is heading for (its own slot 19) to the cell of `coords`
+	// (MapClass::AreCellsInSameZone, with the object's bridge state, the
+	// destination's bridge-head flag and slot 200). A type without a
+	// zone (-1) always can; the "no cell" cell (Jumpjet_NoCell) never.
+	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords);
+
+	// Slot 200 (+0x320). Pure: FootClass's body (0x4DA1D0) asks its team
+	// (TeamClass 0x6EC300, behind 0x6915D0), not converted.
+	bool vt_entry_320() const override = 0;
 
 	// Slot 312 (+0x4E0), YRpp's name. True for an object without a first
 	// weapon slot, a type with TechLevel -1, one that DeploysInto a
@@ -121,10 +129,10 @@ public:
 	// not converted.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
 
-	// Slot 232 (+0x3A0). Pure: FootClass's body (0x4D5660, 44 bytes; also
-	// Unit, Infantry and Aircraft's entry) calls TechnoClass's (0x6FCD40),
-	// which is not converted.
-	void Stun() override = 0;
+	// Slot 232 (+0x3A0); also Unit, Infantry and Aircraft's entry: drops
+	// the destination (slot 288, with true) and the next step of the path,
+	// stops the locomotor (slot 320), then TechnoClass's body.
+	void Stun() override;
 
 	// Slot 247 (+0x3DC). Pure: FootClass's body (0x4DEBB0, 434 bytes; also
 	// Unit, Infantry and Aircraft's entry) needs TagClass::RaiseEvent
@@ -234,6 +242,12 @@ public:
 	// Slot 164 (+0x290): in a team.
 	// gamemd 0x41C050 FootClass::BelongsToATeam() const
 	bool BelongsToATeam() const { return Team != nullptr; }
+	// Slot 187 (+0x2EC): TechnoClass's answer plus the locomotor's
+	// Z_Adjust and the largest of the type's fudges that apply here:
+	// ZFudgeColumn per bridge tile behind, ZFudgeTunnel at a tunnel mouth,
+	// ZFudgeCliff times GetCliffBehind, ZFudgeBridge at a bridge head (0
+	// when none applies and the others are negative).
+	int GetZAdjustment() const override;
 	// Slot 188 (+0x2F0): the locomotor's Z gradient, Ground (2) without one.
 	int GetZGradient() const;
 	// Slot 224 (+0x380): the paralysis timer still runs.

@@ -44,10 +44,15 @@ public:
 	// gamemd 0x4369E0 BuildingLightClass::GetType() const
 	ObjectTypeClass * GetType() const override { return nullptr; }
 
-	// Slot 30 (+0x78) of ObjectClass's vtable, not declared in
-	// src/object/objectclass.h yet; a plain method here (MERGE): always Air.
+	// Slot 30 (+0x78): always Air.
 	// gamemd 0x4369F0 BuildingLightClass::InWhichLayer() const
-	Layer InWhichLayer() const { return Layer::Air; }
+	Layer InWhichLayer() const override { return Layer::Air; }
+
+	// Slot 54 (+0xD8): ObjectClass's body; a light that came out of limbo
+	// then joins the logic list (LogicClass::AddObject, unsorted). An
+	// alive light reaches ObjectClass::Unlimbo's unchecked type read (see
+	// there).
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
 	// Starts a behaviour: the speed is zeroed; Follow picks the nearest
 	// enemy infantry or vehicle in the 3x3 cells around the light (the

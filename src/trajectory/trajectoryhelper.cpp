@@ -8,6 +8,8 @@
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
 
 namespace {
 
@@ -219,4 +221,15 @@ bool TrajectoryHelper::IsWallHit(CellClass const * source, CellClass const * cel
 		return true;
 	}
 	return false;
+}
+
+// gamemd 0x4CC310 TrajectoryHelper::FindFirstImpenetrableObstacle(CoordStruct const &, CoordStruct const &, WeaponTypeClass const *, HouseClass const *)
+CellClass * TrajectoryHelper::FindFirstImpenetrableObstacle(CoordStruct const & source, CoordStruct const & target,
+	WeaponTypeClass const * weapon, HouseClass const * owner)
+{
+	CellClass * const cell = FindFirstObstacle(source, target, weapon->Projectile, owner); // +0xA0
+	if (cell != nullptr && cell->ConnectsToOverlay(-1, -1) && weapon->Warhead->Wall) { // +0xAC, +0x144
+		return nullptr;
+	}
+	return cell;
 }

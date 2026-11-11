@@ -466,6 +466,9 @@ void TestUnInit()
 
 void TestLimbo(TacticalClass & tactical)
 {
+	// The objects here are of a non-techno kind (Bullet): ObjectClass::Mark
+	// calls TechnoClass slot 176 on the four techno kinds, which a
+	// FakeObject is not.
 	Globals globals;
 	Listener listener;
 	DisplayClass & display = DisplayClass::Instance;
@@ -477,7 +480,7 @@ void TestLimbo(TacticalClass & tactical)
 	Drawing::DirtyAreas.Count = 0;
 
 	{
-		FakeObject object;
+		FakeObject object(AbstractType::Bullet);
 		object.InLimbo = false;
 		object.IsOnMap = true;
 		object.NeedsRedraw = true;
@@ -530,7 +533,7 @@ void TestLimbo(TacticalClass & tactical)
 		};
 		bool allRight = true;
 		for (Case const & each : cases) {
-			FakeObject object;
+			FakeObject object(AbstractType::Bullet);
 			object.TypePtr = &type;
 			object.InLimbo = false;
 			object.UniqueID = each.Id;
@@ -551,7 +554,7 @@ void TestLimbo(TacticalClass & tactical)
 		// A type that is not a logic type: the object stays listed.
 		type.IsLogic = false;
 		{
-			FakeObject object;
+			FakeObject object(AbstractType::Bullet);
 			object.TypePtr = &type;
 			object.InLimbo = false;
 			LogicClass::Instance.AddObject(&object, false);
@@ -573,7 +576,7 @@ void TestLimbo(TacticalClass & tactical)
 		Point2D const oldPos = tactical.TacticalPos;
 		tactical.TacticalPos = Point2D{10, 5};
 		{
-			FakeObject object;
+			FakeObject object(AbstractType::Bullet);
 			object.TypePtr = &type;
 			object.InLimbo = false;
 			object.Location = CoordStruct{1024, 512, 0};
@@ -586,7 +589,7 @@ void TestLimbo(TacticalClass & tactical)
 			// Even sizes halve exactly: 20 x 8 around client (50, 85).
 			image.Width = 20;
 			image.Height = 8;
-			FakeObject object;
+			FakeObject object(AbstractType::Bullet);
 			object.TypePtr = &type;
 			object.InLimbo = false;
 			object.Location = CoordStruct{1024, 512, 0};

@@ -9,7 +9,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 62 globals
+// defined in initialvalues.cpp in the executable's order, as are the 70 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -2231,6 +2231,10 @@ DynamicVectorClass<BuildingLightClass *> BuildingLightClass_Array;
 // gamemd 0x4e66e0
 DynamicVectorClass<ParticleSystemClass *> ParticleSystemClass_Array;
 
+// 0x8b4138 TubeClass::Array: DynamicVectorClass<TubeClass *>()
+// gamemd 0x4e6760
+DynamicVectorClass<TubeClass *> TubeClass_Array;
+
 // 0xa8ed40 BulletClass::Array: DynamicVectorClass<BulletClass *>()
 // gamemd 0x4e6860
 DynamicVectorClass<BulletClass *> BulletClass_Array;
@@ -2238,6 +2242,10 @@ DynamicVectorClass<BulletClass *> BulletClass_Array;
 // 0xa8ec50 OverlayClass::Array: DynamicVectorClass<OverlayClass *>()
 // gamemd 0x4e68e0
 DynamicVectorClass<OverlayClass *> OverlayClass_Array;
+
+// 0xa83dc8 VeinholeMonsterClass::IsCurrentPosAffected: DynamicVectorClass<ParticleClass *>()
+// gamemd 0x4e6960
+DynamicVectorClass<ParticleClass *> VeinholeMonsterClass_IsCurrentPosAffected;
 
 // 0xa8e988 TerrainClass::Array: DynamicVectorClass<TerrainClass *>()
 // gamemd 0x4e6a60
@@ -2267,6 +2275,10 @@ DynamicVectorClass<AnimClass *> AnimClass_Array;
 // gamemd 0x4e6e60
 DynamicVectorClass<FactoryClass *> FactoryClass_Array;
 
+// 0x8b4120: DynamicVectorClass<SideClass *>()
+// gamemd 0x4e6f60
+DynamicVectorClass<SideClass *> g_8b4120;
+
 // 0xa8e318: DynamicVectorClass<TerrainTypeClass *>()
 // gamemd 0x4e72e0
 DynamicVectorClass<TerrainTypeClass *> g_a8e318;
@@ -2274,6 +2286,10 @@ DynamicVectorClass<TerrainTypeClass *> g_a8e318;
 // 0xa83c80: DynamicVectorClass<BulletTypeClass *>()
 // gamemd 0x4e75e0
 DynamicVectorClass<BulletTypeClass *> g_a83c80;
+
+// 0xa83d68: DynamicVectorClass<ParticleSystemTypeClass *>()
+// gamemd 0x4e77e0
+DynamicVectorClass<ParticleSystemTypeClass *> g_a83d68;
 
 // 0xa83cb8 SuperClass::Array: DynamicVectorClass<SuperClass *>()
 // gamemd 0x4e78e0
@@ -4423,9 +4439,25 @@ int g_ac4ce4 = FPU::Ftol(static_cast<double>(g_ac4cf0 * 4) + 0x1p-1);
 // gamemd 0x6335e0
 DynamicVectorClass<EventClass *> g_ac4b48;
 
+// 0xac4c98 PlanningNodeClass::Unknown3: DynamicVectorClass<PlanningNodeClass *>()
+// gamemd 0x633680
+DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass_Unknown3;
+
 // 0xac4c40: DynamicVectorClass<TechnoClass *>()
 // gamemd 0x633720
 DynamicVectorClass<TechnoClass *> g_ac4c40;
+
+// 0xac4b30 PlanningNodeClass::Unknown1: DynamicVectorClass<PlanningNodeClass *>()
+// gamemd 0x6337c0
+DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass_Unknown1;
+
+// 0xac4c18 PlanningNodeClass::Unknown2: DynamicVectorClass<PlanningNodeClass *>()
+// gamemd 0x633860
+DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass_Unknown2;
+
+// 0xac4c78 PlanningTokenClass::Array: DynamicVectorClass<PlanningTokenClass *>()
+// gamemd 0x633900
+DynamicVectorClass<PlanningTokenClass *> PlanningTokenClass_Array;
 
 // 0xac4d18 = Math::sqrt(131072.0)
 // gamemd 0x63f4c0
@@ -7412,7 +7444,7 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 } // namespace InitialValues
 
 // Globals constructed by their class's constructor that are not defined above
-// (174 of 236 initializers): the constructor is not converted, is a base or
+// (166 of 236 initializers): the constructor is not converted, is a base or
 // member constructor (the object's own is inlined), takes a pointer, or the
 // global is declared by its owner already (wire the constructor there). "inline"
 // means the compiler inlined the constructor: the class is read from the vtable
@@ -7429,7 +7461,7 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 // 0x87f750    DynamicVectorClass<IsometricTileClass*>   inline DynamicVectorClass<IsometricTileClass*> | initializer 0x40c7a0; YRpp declares DynamicVectorClass<IsometricTileClass*>; vtable 0x7e18bc DynamicVectorClass<IsometricTileClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x40c7e0 (not a ledger function); not generated: element class IsometricTileClass not defined under src/
 // 0x87f778    LogicClass                                inline LogicClass | initializer 0x40cb80; YRpp declares LogicClass; vtable 0x7e18fc LogicClass at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x40cbc0 (not a ledger function); not generated: declared in src/layer/logicclass.h; not redefined (wire the constructor there)
 // 0x87f7b8    ?                                         inline (no vtable) | initializer 0x40d200; fields +0x0=0; atexit destructor 0x40d220 (not a ledger function); not generated: inlined constructor of an unnamed class
-// 0x87f7e8    DisplayClass                              0x5bda40 FUN_005bda40() | initializer 0x40d190; constructor presumed (unnamed function); YRpp declares DisplayClass; atexit destructor 0x40d1b0 (not a ledger function); not generated: declared in src/bullettype/bullettypeclass.cpp, src/display/displayclass.h, src/map/mapclass.h, src/radar/radarclass.h; not redefined (wire the constructor there)
+// 0x87f7e8    DisplayClass                              0x5bda40 FUN_005bda40() | initializer 0x40d190; constructor presumed (unnamed function); YRpp declares DisplayClass; atexit destructor 0x40d1b0 (not a ledger function); not generated: declared in src/bullettype/bullettypeclass.cpp, src/display/displayclass.cpp, src/display/displayclass.h, src/map/mapclass.cpp, src/map/mapclass.h, src/radar/radarclass.h; not redefined (wire the constructor there)
 // 0x884d88    ?                                         0x5b1d90 FUN_005b1d90() | initializer 0x40d310; constructor presumed (unnamed function); atexit destructor 0x40d330 (not a ledger function); not generated: the constructor is not named (FUN_)
 // 0x884e80    ?                                         0x626020 FUN_00626020(&{0b, 0b, 0b}) | initializer 0x40d900; constructor presumed (unnamed function); not generated: the constructor is not named (FUN_)
 // 0x885d80    ?                                         0x626020 FUN_00626020(&{0xffb, 0xffb, 0xffb}) | initializer 0x40d920; constructor presumed (unnamed function); not generated: the constructor is not named (FUN_)
@@ -7457,12 +7489,10 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 // 0x8a06f8    DisplayClass::TacticalClass               0x4e12f0 GadgetClass::GadgetClass(0, 0, 0, 0, 0x7f, 1) | initializer 0x4a86e0; vtable 0x7e608c DisplayClass::TacticalClass at +0x0; atexit destructor 0x4a8710 (not a ledger function); not generated: the constructor builds a base or member of the object; the object's own constructor is inlined
 // 0x8a3770    DynamicVectorClass<EgoClass*>             inline DynamicVectorClass<EgoClass*> | initializer 0x4c3c10; vtable 0x7e86dc DynamicVectorClass<EgoClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4c3c50 (not a ledger function); not generated: element class EgoClass not defined under src/
 // 0x8a3870    DynamicVectorClass<EMPulseClass*>         inline DynamicVectorClass<EMPulseClass*> | initializer 0x4c5210; YRpp declares DynamicVectorClass<EMPulseClass*>; vtable 0x7e873c DynamicVectorClass<EMPulseClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4c5250 (not a ledger function); not generated: element class EMPulseClass not defined under src/
-// 0x8b3cc0    ?                                         inline (no vtable) | initializer 0x4d07f0; fields +0x0=0 +0x4=0 +0x8=0 +0xc=0b +0x10=0; atexit destructor 0x4d0820 (not a ledger function); not generated: inlined constructor of an unnamed class
-// 0x8b3d10    DynamicVectorClass<FoggedObjectClass*>    inline DynamicVectorClass<FoggedObjectClass*> | initializer 0x4d0750; vtable 0x7e44f4 DynamicVectorClass<FoggedObjectClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4d0790 (not a ledger function); not generated: element class FoggedObjectClass not defined under src/
+// 0x8b3cc0    ?                                         inline (no vtable) | initializer 0x4d07f0; fields +0x0=0 +0x4=0 +0x8=0 +0xc=0b +0x10=0; atexit destructor 0x4d0820 (not a ledger function); not generated: declared in src/foggedobject/foggedobjectclass.h; not redefined (wire the constructor there)
+// 0x8b3d10    DynamicVectorClass<FoggedObjectClass*>    inline DynamicVectorClass<FoggedObjectClass*> | initializer 0x4d0750; vtable 0x7e44f4 DynamicVectorClass<FoggedObjectClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4d0790 (not a ledger function); not generated: declared in src/foggedobject/foggedobjectclass.h; not redefined (wire the constructor there)
 // 0x8b3dc0    DynamicVectorClass<FootClass*>            inline DynamicVectorClass<FootClass*> | initializer 0x4d3160; YRpp declares DynamicVectorClass<FootClass*>; vtable 0x7e8c28 DynamicVectorClass<FootClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4d31a0 (not a ledger function); not generated: declared in src/foot/footclass.h, src/techno/technoclass.h; not redefined (wire the constructor there)
 // 0x8b40e8    DynamicVectorClass<TeamClass*>            inline DynamicVectorClass<TeamClass*> | initializer 0x4e6de0; YRpp declares DynamicVectorClass<TeamClass*>; vtable 0x7e9f64 DynamicVectorClass<TeamClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6e20 (not a ledger function); not generated: declared in src/team/teamclass.h; not redefined (wire the constructor there)
-// 0x8b4120    DynamicVectorClass<SideClass*>            inline DynamicVectorClass<SideClass*> | initializer 0x4e6f60; vtable 0x7ea024 DynamicVectorClass<SideClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6fa0 (not a ledger function); not generated: declared in src/side/sideclass.h; not redefined (wire the constructor there)
-// 0x8b4138    DynamicVectorClass<TubeClass*>            inline DynamicVectorClass<TubeClass*> | initializer 0x4e6760; YRpp declares DynamicVectorClass<TubeClass*>; vtable 0x7e9ca4 DynamicVectorClass<TubeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e67a0 (not a ledger function); not generated: declared in src/tube/tubeclass.h; not redefined (wire the constructor there)
 // 0x8b4150    DynamicVectorClass<AnimTypeClass*>        inline DynamicVectorClass<AnimTypeClass*> | initializer 0x4e74e0; vtable 0x7ea2e4 DynamicVectorClass<AnimTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7520 (not a ledger function); not generated: declared in src/animtype/animtypeclass.h; not redefined (wire the constructor there)
 // 0x8b4178    DynamicVectorClass<TriggerTypeClass*>     inline DynamicVectorClass<TriggerTypeClass*> | initializer 0x4e6560; vtable 0x7e9ba4 DynamicVectorClass<TriggerTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e65a0 (not a ledger function); not generated: declared in src/trigger/triggertypeclass.h; not redefined (wire the constructor there)
 // 0x8b41c8    DynamicVectorClass<ScriptTypeClass*>      inline DynamicVectorClass<ScriptTypeClass*> | initializer 0x4e7160; vtable 0x7ea124 DynamicVectorClass<ScriptTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e71a0 (not a ledger function); not generated: declared in src/team/scripttypeclass.h; not redefined (wire the constructor there)
@@ -7473,10 +7503,8 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 // 0xa83cf8    DynamicVectorClass<CampaignClass*>        inline DynamicVectorClass<CampaignClass*> | initializer 0x4e6ee0; vtable 0x7e9fe4 DynamicVectorClass<CampaignClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6f20 (not a ledger function); not generated: declared in src/campaign/campaignclass.h; not redefined (wire the constructor there)
 // 0xa83d10    ThemeClass                                0x720960 FUN_00720960() | initializer 0x4e7e30; constructor presumed (unnamed function); YRpp declares ThemeClass; atexit destructor 0x4e7e50 (not a ledger function); not generated: declared in src/theme/themeclass.h; not redefined (wire the constructor there)
 // 0xa83d50    DynamicVectorClass<SuperClass*>           inline DynamicVectorClass<SuperClass*> | initializer 0x4e7960; YRpp declares DynamicVectorClass<SuperClass*>; vtable 0x7ea4e4 DynamicVectorClass<SuperClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e79a0 (not a ledger function); not generated: declared in src/super/superclass.h; not redefined (wire the constructor there)
-// 0xa83d68    DynamicVectorClass<ParticleSystemTypeClass*> inline DynamicVectorClass<ParticleSystemTypeClass*> | initializer 0x4e77e0; vtable 0x7ea464 DynamicVectorClass<ParticleSystemTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7820 (not a ledger function); not generated: element class ParticleSystemTypeClass not defined under src/
 // 0xa83d80    DynamicVectorClass<OverlayTypeClass*>     inline DynamicVectorClass<OverlayTypeClass*> | initializer 0x4e71e0; vtable 0x7ea164 DynamicVectorClass<OverlayTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e7220 (not a ledger function); not generated: declared in src/overlaytype/overlaytypeclass.h; not redefined (wire the constructor there)
 // 0xa83d98    DynamicVectorClass<ParticleTypeClass*>    inline DynamicVectorClass<ParticleTypeClass*> | initializer 0x4e7760; vtable 0x7ea424 DynamicVectorClass<ParticleTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e77a0 (not a ledger function); not generated: element class ParticleTypeClass not defined under src/
-// 0xa83dc8    DynamicVectorClass<ParticleClass*>        inline DynamicVectorClass<ParticleClass*> | initializer 0x4e6960; YRpp declares DynamicVectorClass<ParticleClass*>; vtable 0x7e9d64 DynamicVectorClass<ParticleClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e69a0 (not a ledger function); not generated: element class ParticleClass not defined under src/
 // 0xa83e18    ?                                         0x4a2350 FUN_004a2350() | initializer 0x4e7e90; constructor presumed (unnamed function); tail call; not generated: the constructor is not named (FUN_)
 // 0xa8b1e0    DynamicVectorClass<SmudgeClass*>          inline DynamicVectorClass<SmudgeClass*> | initializer 0x4e69e0; YRpp declares DynamicVectorClass<SmudgeClass*>; vtable 0x7e9da4 DynamicVectorClass<SmudgeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6a20 (not a ledger function); not generated: element class SmudgeClass not defined under src/
 // 0xa8b200    DynamicVectorClass<AITriggerTypeClass*>   inline DynamicVectorClass<AITriggerTypeClass*> | initializer 0x4e64e0; vtable 0x7e9b64 DynamicVectorClass<AITriggerTypeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x4e6520 (not a ledger function); not generated: declared in src/aitrigger/aitriggertypeclass.h; not redefined (wire the constructor there)
@@ -7523,10 +7551,6 @@ int g_b78114 = FPU::Ftol(static_cast<double>(g_b78120 * 4) + 0x1p-1);
 // 0xac1678    DynamicVectorClass<SpotlightClass*>       inline DynamicVectorClass<SpotLightClass*> | initializer 0x5ff1d0; YRpp declares DynamicVectorClass<SpotlightClass*>; vtable 0x7ef6bc DynamicVectorClass<SpotLightClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x5ff210 (not a ledger function); not generated: declared in src/spotlight/spotlightclass.h; not redefined (wire the constructor there)
 // 0xac4848    PCX                                       0x6b9450 FUN_006b9450() | initializer 0x600530; constructor presumed (unnamed function); YRpp declares PCX; atexit destructor 0x600550 (not a ledger function); not generated: the constructor is not named (FUN_)
 // 0xac4910    DynamicVectorClass<ParasiteClass*>        inline DynamicVectorClass<ParasiteClass*> | initializer 0x629190; YRpp declares DynamicVectorClass<ParasiteClass*>; vtable 0x7ef824 DynamicVectorClass<ParasiteClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6291d0 (not a ledger function); not generated: declared in src/parasite/parasiteclass.h; not redefined (wire the constructor there)
-// 0xac4b30    DynamicVectorClass<PlanningNodeClass*>    inline DynamicVectorClass<PlanningNodeClass*> | initializer 0x6337c0; YRpp declares DynamicVectorClass<PlanningNodeClass*>; vtable 0x7efe44 DynamicVectorClass<PlanningNodeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x633800 (not a ledger function); not generated: declared in src/planning/planningtokenclass.h; not redefined (wire the constructor there)
-// 0xac4c18    DynamicVectorClass<PlanningNodeClass*>    inline DynamicVectorClass<PlanningNodeClass*> | initializer 0x633860; YRpp declares DynamicVectorClass<PlanningNodeClass*>; vtable 0x7efe44 DynamicVectorClass<PlanningNodeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6338a0 (not a ledger function); not generated: declared in src/planning/planningtokenclass.h; not redefined (wire the constructor there)
-// 0xac4c78    DynamicVectorClass<PlanningTokenClass*>   inline DynamicVectorClass<PlanningTokenClass*> | initializer 0x633900; YRpp declares DynamicVectorClass<PlanningTokenClass*>; vtable 0x7efe84 DynamicVectorClass<PlanningTokenClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x633940 (not a ledger function); not generated: declared in src/planning/planningtokenclass.h; not redefined (wire the constructor there)
-// 0xac4c98    DynamicVectorClass<PlanningNodeClass*>    inline DynamicVectorClass<PlanningNodeClass*> | initializer 0x633680; YRpp declares DynamicVectorClass<PlanningNodeClass*>; vtable 0x7efe44 DynamicVectorClass<PlanningNodeClass*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6336c0 (not a ledger function); not generated: declared in src/planning/planningtokenclass.h; not redefined (wire the constructor there)
 // 0xac4f58    ProgressScreenClass                       0x6429e0 FUN_006429e0() | initializer 0x642980; constructor presumed (unnamed function); YRpp declares ProgressScreenClass; atexit destructor 0x6429a0 (not a ledger function); not generated: declared in src/ui/progressscreenclass.h; not redefined (wire the constructor there)
 // 0xb04a10    RadarClass::RTacticalClass                0x4e12f0 GadgetClass::GadgetClass(0, 0, 0, 0, 0x9f, 1) | initializer 0x652870; vtable 0x7f02bc RadarClass::RTacticalClass at +0x0; atexit destructor 0x6528a0 (not a ledger function); not generated: the constructor builds a base or member of the object; the object's own constructor is inlined
 // 0xb04a60    DynamicVectorClass<RadBeam*>              inline DynamicVectorClass<RadBeam*> | initializer 0x659090; YRpp declares DynamicVectorClass<RadBeam*>; vtable 0x7f0484 DynamicVectorClass<RadBeam*> at +0x0; fields +0x4=0 +0x8=0 +0xc=1b +0xd=0b +0x10=0 +0x14=0xa; atexit destructor 0x6590d0 (not a ledger function); not generated: element class RadBeam not defined under src/

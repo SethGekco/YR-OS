@@ -9,21 +9,31 @@
 // LocomotionClass; the field offsets are the executable's, from the start
 // of the object.
 //
-// The constructor (0x513C20) waits for FacingClass::FacingClass 0x4C91E0;
-// the default member initializers below give what it stores. Not yet
-// converted, so the base's entries still answer for them: Link_To_Object
-// (slot 3, 0x513CB0), Draw_Matrix (9, 0x513F40), Process (16, 0x514310),
-// Move_To (17, 0x514D90), Is_Ion_Sensitive (25, 0x516CA0), Push (26,
-// 0x516E10) and the stream's Load (0x5170B0).
+// Not yet converted, and pure here: Draw_Matrix (9, 0x513F40), Process
+// (16, 0x514310), Move_To (17, 0x514D90) and the stream's Load (0x5170B0).
 class HoverLocomotionClass : public LocomotionClass
 {
 public:
+	// The base's part, both coordinates the zero coordinate (0xA8F180), a
+	// facing that does not turn (FacingClass(0), stamped with the current
+	// frame), the speeds 0 but BoostSpeed 1.0, no kick.
+	HoverLocomotionClass();
+
+	// Slot 3: the base's link, then LocomotionFacing becomes a fresh
+	// facing turning at twice the linked object's type's ROT. Answers what
+	// the base answers.
+	int Link_To_Object(void * object) override;
+
 	// IPersistStream slot 8, the deleting destructor: the vtables, the
 	// base's part (0x55A6F0), then the memory.
 	~HoverLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	virtual long GetClassID(ClassID * id);
+	long GetClassID(ClassID * id) override;
+
+	// IPersistStream slot 5 (0x5170B0, not converted: the base's worker
+	// 0x55AAC0, then FacingClass 0x4C91C0 over LocomotionFacing).
+	long Load(IStream * stream) override = 0;
 
 	// IPersistStream slot 9.
 	// gamemd 0x5172B0 HoverLocomotionClass::Size()
@@ -37,9 +47,15 @@ public:
 	CoordStruct Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
 	CoordStruct Head_To_Coord() override;
+	// Slot 9 (0x513F40, not converted).
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override = 0;
 	// Slot 10: the base's matrix; a tilted object (either angle at least
 	// 0.005 radians either way) first voids the cache key.
 	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
+	// Slot 16 (0x514310, not converted).
+	bool Process() override = 0;
+	// Slot 17 (0x514D90, not converted).
+	void Move_To(CoordStruct to) override = 0;
 	// Slot 18: a craft whose destination is not the coordinate it is
 	// heading to gives the destination up (the zero coordinate) and
 	// forgets the linked object's path (FootClass::PathDirections[0] = -1);
@@ -55,6 +71,18 @@ public:
 	// Slot 24: powered, or still in the air (the linked object's GetHeight
 	// over 0).
 	bool Is_Powered() override;
+	// Slot 25: false for a craft in radio contact with a weapons factory
+	// (its first link), or standing in one of three cells of the weapons
+	// factory under it: the building's own column, or two or three columns
+	// east of it, one row south of the building's cell. True otherwise.
+	bool Is_Ion_Sensitive() override;
+	// Slot 26: pushes a powered craft one cell in the direction (as one of
+	// eight), once: false when it has no power, was pushed before
+	// (unknown_bool_70) or the linked object may not enter that cell. A
+	// craft on its way gets the cell's center as the coordinate it heads
+	// to (the occupation bit moved along, the path forgotten); a resting
+	// one is told to move there (slot 17).
+	bool Push(DirStruct direction) override;
 	// Slot 27: asks Push (slot 26); when that takes it, the craft gets a
 	// kick: unknown_bool_68 set and unknown_int_6C drawn from 20..30 with
 	// an even chance of the opposite sign (two draws from the scenario's
@@ -83,5 +111,5 @@ public:
 	double CurrentWobbles = 0.0;            // +0x60
 	bool unknown_bool_68 = false;           // +0x68  set by a kick
 	int unknown_int_6C = 0;                 // +0x6C  the kick's size and sign
-	bool unknown_bool_70 = false;           // +0x70
+	bool unknown_bool_70 = false;           // +0x70  set by the first Push that took
 };

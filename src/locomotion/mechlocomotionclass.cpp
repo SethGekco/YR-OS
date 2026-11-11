@@ -2,6 +2,8 @@
 
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
+#include "map/mapclass.h"
+#include "tactical/tacticalclass.h"
 #include "object/objectclass.h"
 #include "techno/technoclass.h"
 
@@ -122,4 +124,19 @@ bool MechLocomotionClass::Is_Moving_Here(CoordStruct to)
 		difference = static_cast<int>(0u - static_cast<unsigned>(difference));
 	}
 	return difference <= LevelHeightCopy;
+}
+
+// gamemd 0x5B0080 MechLocomotionClass::Move_To(CoordStruct)
+void MechLocomotionClass::Move_To(CoordStruct to)
+{
+	// Slots 223, 224, 117 and 118 of the linked object (a FootClass).
+	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo); // +0x0C
+	if (linked->IsUnderEMP() || linked->IsParalyzed() || linked->IsBeingWarpedOut() || linked->IsWarpingIn()) {
+		return;
+	}
+	MovingDestination = to; // +0x18
+	if ((MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y})->Flags & 0x100u) != 0) { // +0x140: a bridge head
+		MovingDestination.Z += TacticalClass::HeightFromPixels(0x3C);
+	}
+	IsMoving = true; // +0x30
 }

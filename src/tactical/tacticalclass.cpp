@@ -1,9 +1,14 @@
 #include "tactical/tacticalclass.h"
 
+#include "game/initialvalues.h"
+#include "runtime/fpu.h"
+
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
+#include "game/globals.h"
 #include "graphics/matrix3dmath.h"
+#include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 
@@ -11,6 +16,7 @@ TacticalSelectableStruct TacticalClass::TacticalSelectables[500];
 RectangleStruct TacticalClass::view_bound = {0, 0, 0, 0};
 TacticalClass * TacticalClass::Instance = nullptr;
 double TacticalClass::HeightToPixelFactor = 0.0;
+double & TacticalClass::PixelToHeightFactor = InitialValues::LightningStorm_CloudHeightFactor;
 CoordStruct TacticalClass::OffViewCoords = {0, 0, 0};
 
 namespace {
@@ -261,6 +267,43 @@ OcclusionNeighbour const OcclusionNeighbours[8] = {
 
 } // namespace
 
+// gamemd 0x6DA7D0 TacticalClass::RegisterCellAsVisible(CellClass *)
+void TacticalClass::RegisterCellAsVisible(CellClass * cell)
+{
+	// 0x87F7F4 is the map object's +0x0C.
+	if (MapClass::Instance.RedrawBitfield != 0) {
+		return;
+	}
+	if (cell->VisibleFrame == Unsorted::CurrentFrame) {
+		return;
+	}
+	if ((cell->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) == 0 && !cell->VisibilityChanged) {
+		return;
+	}
+	cell->VisibleFrame = Unsorted::CurrentFrame;
+	CoordStruct temporary;
+	CoordStruct const centre = *cell->GetCellCoords(&temporary);
+	// The original has the projection twice, in two identical branches
+	// (one for a cell both Mapped and NoFog, one for the others). The
+	// centre's height is copied to the stack and never used: AdjustForZ is
+	// called with 0, so a raised cell is tested where its foot would be.
+	int const x = (centre.X * 60) / 2 + (centre.Y * -60) / 2;
+	int const y = (centre.X * 30) / 2 + (centre.Y * 30) / 2;
+	int const column = Div256TowardZero(x) - TacticalPos.X;
+	int const row = Div256TowardZero(y) - AdjustForZ(0) - TacticalPos.Y;
+	RectangleStruct const & view = DSurface::ViewBounds;
+	if (column < view.X - 30 || row < -30 || column > view.Width + 30 + view.X || row > view.Height + 15 + view.Y) {
+		return;
+	}
+	// 799, not 800: the last entry is never used.
+	if (VisibleCellCount < 799) {
+		VisibleCells[VisibleCellCount] = cell;
+		++VisibleCellCount;
+	}
+	cell->VisibilityChanged = false;
+	Redrawing = true;
+}
+
 // gamemd 0x6D8700 TacticalClass::GetOcclusion(CellStruct const &, bool) const
 char TacticalClass::GetOcclusion(CellStruct const & cell, bool fog) const
 {
@@ -288,4 +331,11 @@ char TacticalClass::GetOcclusion(CellStruct const & cell, bool fog) const
 		}
 	}
 	return static_cast<char>(OcclusionFrames[pattern]);
+}
+
+// gamemd 0x6D2120 TacticalClass::HeightFromPixels(int) (?)
+int TacticalClass::HeightFromPixels(int pixels)
+{
+	// fild pixels; fsub 0.5 (0x7E1738); fmul factor; _ftol.
+	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(static_cast<double>(pixels), 0.5), PixelToHeightFactor));
 }

@@ -16,7 +16,7 @@ public:
 	// IPersistStream and IRTTITypeInfo (the interface at +0x04; one object
 	// stands for both pointers here) and counts it (AddRef through the
 	// vtable); E_POINTER without `out`, E_NOINTERFACE for any other id.
-	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
+	long QueryInterface(ClassID const & interfaceId, void ** out) override;
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: a country is never counted.
 	// The second address of each is the entry of the interface at +0x04

@@ -68,3 +68,36 @@ ObjectTypeClass * OverlayClass::GetType() const
 {
 	return Type;
 }
+
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+
+DynamicVectorClass<OverlayClass *> & OverlayClass::Array = InitialValues::OverlayClass_Array;
+int OverlayClass::PlacingOwnerIndex = -1; // 0x8333BC
+
+// gamemd 0x5FC380 OverlayClass::OverlayClass(OverlayTypeClass *, CellStruct const &, int)
+OverlayClass::OverlayClass(OverlayTypeClass * type, CellStruct const & mapCoords, int ownerIndex)
+	: Type(type)
+{
+	Create_ID();
+	Array.AddItem(this);
+	if (mapCoords.X != 0 || mapCoords.Y != 0) {
+		PlacingOwnerIndex = ownerIndex;
+		CoordStruct const coords{mapCoords.X * 256 + 128, mapCoords.Y * 256 + 128, 0};
+		// OverlayClass::Unlimbo, inlined in the executable (the cell's
+		// terrain check, then ObjectClass's body with facing 0); the
+		// answer is dropped.
+		OverlayClass::Unlimbo(coords, DirType::North);
+		PlacingOwnerIndex = -1;
+	}
+}
+
+// gamemd 0x5FD270 OverlayClass::Unlimbo(CoordStruct const &, DirType)
+bool OverlayClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	if (MapClass::Instance.GetCellAt(cell)->GetTerrain(false) != nullptr) {
+		return false;
+	}
+	return ObjectClass::Unlimbo(coords, facing);
+}

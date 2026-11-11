@@ -54,6 +54,10 @@ public:
 	void GetPacketOf(EventClass * packet, TechnoClass const * techno) const;
 	// The owner of the first selected member, null when none is.
 	TechnoClass * GetSelectedOwner() const;
+	// (?) Selects (slot 83) the owner of every member that is not
+	// selected by the player yet; the member count is read once, before
+	// the first selection. Named by behavior.
+	void SelectMembers();
 	// The branch of `techno`'s member, null when it has none.
 	PlanningBranchClass * GetBranchOf(TechnoClass const * techno) const;
 	// Where this node stands in `techno`'s token (-1: not in it).
@@ -85,11 +89,13 @@ public:
 	int unknown_B0 = -1;                                        // +0xB0
 	int unknown_B4 = -1;                                        // +0xB4
 
-	// YRpp Unknown1 (0xAC4B30) and Unknown2 (0xAC4C18).
-	static DynamicVectorClass<PlanningNodeClass *> Unknown1;
-	static DynamicVectorClass<PlanningNodeClass *> Unknown2;
-	// (?) YRpp Unknown3 (0xAC4C98): the nodes a branch of which emptied.
-	static DynamicVectorClass<PlanningNodeClass *> PendingNodes;
+	// YRpp Unknown1 (0xAC4B30) and Unknown2 (0xAC4C18): the generated
+	// PlanningNodeClass_Unknown1 and _Unknown2 of game/initialvalues.h.
+	static DynamicVectorClass<PlanningNodeClass *> & Unknown1;
+	static DynamicVectorClass<PlanningNodeClass *> & Unknown2;
+	// (?) YRpp Unknown3 (0xAC4C98): the nodes a branch of which emptied
+	// (the generated PlanningNodeClass_Unknown3).
+	static DynamicVectorClass<PlanningNodeClass *> & PendingNodes;
 	// 0xAC4CCC, 0xAC4C38, 0xAC4BF0: three nodes the mode points at; a node
 	// that goes away is taken out of each.
 	static PlanningNodeClass * unknown_AC4CCC;
@@ -135,8 +141,9 @@ public:
 	bool field_98 = false;                                  // +0x98
 	bool field_99 = false;                                  // +0x99
 
-	// Every token (YRpp, 0xAC4C78).
-	static DynamicVectorClass<PlanningTokenClass *> Array;
+	// Every token (YRpp, 0xAC4C78): the generated PlanningTokenClass_Array
+	// of game/initialvalues.h.
+	static DynamicVectorClass<PlanningTokenClass *> & Array;
 	// (?) 0xAC4CF5: set while Array is torn down as a whole; a token then
 	// does not take itself out of it.
 	static bool ArrayClearing;

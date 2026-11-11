@@ -32,6 +32,7 @@ class TechnoTypeClass;
 class TemporalClass;
 class WaveClass;
 struct WeaponStruct;
+class WeaponTypeClass;
 
 // The recoil of a turret or barrel when its weapon fires: compress, hold,
 // recover. Names from YRpp's TechnoClass.h (RecoilData); converted from
@@ -115,6 +116,12 @@ public:
 	// object is tethered, the first radio link is asked to redraw.
 	bool Mark(MarkType mark) override;
 
+	// Slot 54 (+0xD8). Pure: TechnoClass's body (0x6F6CA0; waits for
+	// 0x4C9300, 0x502A80, 0x567DA0, 0x6557F0) and those of FootClass
+	// (0x4D7170), BuildingClass (0x440580), InfantryClass (0x51DFF0),
+	// UnitClass (0x737BA0) and AircraftClass (0x414310) are not converted.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override = 0;
+
 	// Slot 101 (+0x194). Pure: TechnoClass's body (0x6F4AB0, 938 bytes)
 	// needs HouseClass::TakeMoney (0x4F9790) and ParasiteClass::ExitUnit
 	// (0x62A4A0), not converted. The
@@ -182,10 +189,18 @@ public:
 	virtual int SelectNavalTargeting(AbstractClass * target) const;
 
 	// Slot 187 (+0x2EC): how far the object's image is moved along the
-	// depth axis when drawn. Pure: TechnoClass's body (0x704350, 1645
-	// bytes) and the FootClass family's (0x4DAFC0) are not converted;
-	// BuildingClass's (0x43E900) is.
-	virtual int GetZAdjustment() const = 0;
+	// depth axis when drawn: the height's share (TacticalClass::AdjustForZ,
+	// negated) plus a fudge of -1 on plain ground, -3 for a vehicle
+	// tethered to an unloading building, -14 for a harvester on a
+	// refinery's cell, ZAdjustBehindRock - 1 on a slope in front of a rock
+	// overlay, ZAdjustNearSlope beside a slope, ZAdjustOnSlope on one, -2
+	// in front of a tall tile picture. FootClass (0x4DAFC0) adds the
+	// type's ZFudge values and the locomotor's; BuildingClass (0x43E900)
+	// has its own.
+	virtual int GetZAdjustment() const;
+	static int ZAdjustBehindRock; // 0x843124 (?)
+	static int ZAdjustNearSlope;  // 0x843120 (?)
+	static int ZAdjustOnSlope;    // 0x84311C (?)
 
 	// Slot 189 (+0x2F4). 0x459DB0 is vtable-only: copies the CellStruct at
 	// 0x89C818, storage nothing initializes, so (0, 0). FootClass keeps a
@@ -209,13 +224,44 @@ public:
 	// weapon holds (IsAttackedByLocomotor), has its spawn manager kill
 	// its nodes and reset its target and takes itself off the map
 	// (Disappear(true), slot 55); deselects itself last (slot 84). Also
-	// BuildingClass's entry; FootClass overrides it (0x4D5660).
+	// BuildingClass's entry; FootClass overrides it (0x4D5660: destination
+	// and locomotor first).
 	virtual void Stun();
 
-	// Slot 234 (+0x3A8): whether weapon `weaponIndex` reaches `target`.
-	// Pure: the body (0x6F77B0, every class of the chain uses it) needs
-	// 0x6F7220, which is not converted.
-	virtual bool IsCloseEnough(AbstractClass * target, int weaponIndex) const = 0;
+	// Slot 234 (+0x3A8): whether weapon `weaponIndex` reaches `target`
+	// from where the object is (InRange below); true without a target,
+	// false without a weapon in the slot. A weapon with CellRangefinding
+	// measures from the middle of the object's cell (a bridge higher when
+	// the object is on one); an object in the air measures from the
+	// target's height. Every class of the chain uses this body.
+	virtual bool IsCloseEnough(AbstractClass * target, int weaponIndex) const;
+
+	// (?) Whether `weapon`, fired from `from`, reaches `target`: the
+	// weapon's Range (a Range of -512 reaches everything), more against
+	// a flying target (the type's AirRangeBonus), replaced for a garrison
+	// that may fire ((slot 257 + OccupyWeaponRange) cells), more for a
+	// vehicle in a bunker and for a passenger of an open-topped
+	// transport, and more from higher ground for a projectile
+	// SubjectToElevation; not nearer than MinimumRange; and nothing
+	// impenetrable in the way (TrajectoryHelper). A target on the ground
+	// is aimed at the ground under it (the bridge on a bridge head). A
+	// building target adds a quarter cell for each cell of its width and
+	// height. An Arcing projectile is measured flat and must be able to
+	// fly the arc (Ballistics::CanReach). False without target or weapon.
+	// Named by behavior.
+	bool InRange(CoordStruct const * from, AbstractClass * target, WeaponTypeClass * weapon) const;
+
+	// (?) The range, in leptons, that standing higher than `target`
+	// adds: the level difference of the two cells (0 when lower) divided
+	// by ElevationIncrement, times ElevationIncrementBonus, capped at
+	// ElevationBonusCap, in whole cells times 256; 0 unless both stand on
+	// the ground. Named by behavior.
+	int GetElevationRangeBonus(AbstractClass * target) const;
+
+	// (?) The same bonus as a slant distance: the square root of the
+	// squares of that bonus and of the height difference (levels times
+	// the level height). Named by behavior.
+	int GetElevationReachBonus(AbstractClass * target) const;
 
 	// Slot 235 (+0x3AC), YRpp IsCloseEnoughToAttack: whether the weapon
 	// this object would pick against `target` (slot 185) reaches it (slot
@@ -239,7 +285,7 @@ public:
 	// burst starts over; the fire particle system is told to die when the
 	// new target is not close enough to attack (slot 235). Also
 	// FootClass's, UnitClass's and AircraftClass's entry; BuildingClass
-	// (0x443B90) and InfantryClass (0x51B1F0) override it.
+	// (0x443B90) and InfantryClass (0x51B1F0) override it (converted).
 	virtual void SetTarget(AbstractClass * target);
 
 	// Slot 244 (+0x3D0): drops destination, target and archive target and
@@ -261,8 +307,20 @@ public:
 	// -1 gives null.
 	virtual WeaponStruct * GetWeapon(int index);
 
+	// Slot 200 (+0x320), YRpp vt_entry_320: no for a techno. FootClass
+	// has its own answer (an object on the playfield that is a train,
+	// was spawned, is entering something or whose team says so), which
+	// its zone test hands to MapClass::AreCellsInSameZone as `mayLeave`.
+	// gamemd 0x459DD0 TechnoClass::vt_entry_320() const
+	virtual bool vt_entry_320() const { return false; }
+
 	// Slot 256 (+0x400). 0x41BFB0 answers false; BuildingClass overrides it.
 	virtual bool CanOccupyFire() const;
+
+	// Slot 257 (+0x404): cells a garrison's weapons reach beyond
+	// [CombatDamage] OccupyWeaponRange: none. BuildingClass overrides it.
+	// gamemd 0x41BFC0 TechnoClass::GetOccupyRangeBonus() const
+	virtual int GetOccupyRangeBonus() const { return 0; }
 
 	// Slot 258 (+0x408). 0x41BFD0 is vtable-only: xor eax, eax.
 	virtual int GetOccupantCount() const { return 0; }

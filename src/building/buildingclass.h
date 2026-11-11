@@ -5,6 +5,7 @@
 #include "techno/technoclass.h"
 
 class AnimClass;
+class BuildingLightClass;
 class BuildingTypeClass;
 class InfantryClass;
 
@@ -127,6 +128,33 @@ public:
 	// the occupants' weapons) is not written.
 	WeaponStruct * GetWeapon(int index) override = 0;
 
+	// Slot 195 (+0x30C): a building that never changed hands gives an
+	// Engineer ([General] Engineer) 25 times in 100 when its type is a
+	// structure factory (Factory=BuildingType, a construction yard); the
+	// number 0..99 is drawn from the scenario's generator before the type
+	// is looked at, so every unchanged building costs one number.
+	// Otherwise TechnoClass's crew.
+	InfantryTypeClass * GetCrew() const override;
+
+	// Slot 212 (+0x350): whether the building works. Not without power
+	// (HasPower) unless two or more infantry overpower it; not while an
+	// EMP holds it, with no health left, while a Powered type that drains
+	// power stands in a house short of power (again unless overpowered
+	// twice), while a PoweredSpecial type's house is blacked out or being
+	// drained, while a NeedsEngineer type has none, and not while being
+	// built or sold (GetCurrentMission, slot 97, is asked twice).
+	bool IsPowerOnline() const override;
+
+	// Slot 242 (+0x3C8): a building being sold or without power drops its
+	// target. Otherwise a null target, a building without a weapon 0, one
+	// whose weapon 0 fires an AA projectile and one close enough to attack
+	// `target` (slot 235) take it through TechnoClass's body. A target out
+	// of reach is dropped instead, and a TickTank or Artillary type
+	// (a deployed vehicle) of a house no human controls that is not under
+	// an EMP then sells itself to go after it (QueueMission(Selling) and
+	// NextMission, slots 122 and 123).
+	void SetTarget(AbstractClass * target) override;
+
 	// gamemd 0x4581F0 BuildingClass::GetOccupantCount() const
 	int GetOccupantCount() const override { return Occupants.Count; }
 
@@ -151,7 +179,11 @@ public:
 	// Slot 256 (+0x400): garrisoned by someone and allowed to fire.
 	bool CanOccupyFire() const override;
 	// Slot 257 (+0x404): half the smaller side of the foundation.
-	int GetOccupyRangeBonus() const;
+	int GetOccupyRangeBonus() const override;
+	// Slot 27 (+0x6C): the type's shape once the building is past its
+	// build-up state and placed on the map (ActuallyPlacedOnMap), else
+	// the type's build-up shape (which may be read from its file now).
+	SHPStruct * GetImage() const override;
 	// Slots 181 to 183 (+0x2D4 .. +0x2DC): what the AI's threat sums count
 	// the building as against aircraft, armor and infantry: the type's
 	// three values.
@@ -171,6 +203,11 @@ public:
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
 	// TechnoClass declares this slot, so this one is a real override.
 	int GetFlashingIntensity(int intensity) const override;
+	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
+	// building does once it stands on the map (`captured` for one that
+	// changed hands). Pure: the body (0x445F80, 4160 bytes) is not
+	// converted; map action 0x6E4200 calls it after ForceCreate.
+	virtual void Place(bool captured) = 0;
 	// Slot 321 (+0x504), the last of BuildingClass's own (YRpp:
 	// AlwaysZero).
 	// gamemd 0x452250 BuildingClass::AlwaysZero()
@@ -263,15 +300,20 @@ public:
 	InfantryClass * C4AppliedBy = nullptr; // +0x540
 	AnimClass * Anims[21] = {};            // +0x55C  one per BuildingAnimSlot
 	BuildingTypeClass * Upgrades[3] = {};  // +0x5EC
+	BuildingLightClass * Spotlight = nullptr; // +0x600  the searchlight of a HasSpotlight type
 	unsigned LaserFenceFrame = 0;          // +0x618
 	unsigned FirestormWallFrame = 0;       // +0x61C
 	bool HasPower = false;                 // +0x660
 	bool IsOverpowered = false;            // +0x661
 	bool HasExtraPowerBonus = false;       // +0x668
 	bool HasExtraPowerDrain = false;       // +0x669
+	DynamicVectorClass<InfantryClass *> Overpowerers; // +0x66C  the infantry overpowering it (two or more: powered whatever the house has)
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry
+	bool HasEngineer = false;              // +0x6CC  passes the type's NeedsEngineer test
 	bool IsReadyToCommence = false;        // +0x6DD
 	bool C4Applied = false;                // +0x6DF
+	bool HasBeenCaptured = false;          // +0x6E3  changed hands at least once
+	bool ActuallyPlacedOnMap = false;      // +0x6E4
 	TechnoTypeClass * SecretProduction = nullptr; // +0x6F4  the boon a secret lab was given
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed
 };

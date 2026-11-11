@@ -1009,7 +1009,7 @@ void TestEdgeOfWorld()
 	MapClass::Instance.MapRect = savedRect;
 }
 
-struct MovingLocomotor : LocomotionClass
+struct MovingLocomotor : FakeLocomotion
 {
 	bool Is_Moving() override { return Moving; }
 	bool Moving = false;

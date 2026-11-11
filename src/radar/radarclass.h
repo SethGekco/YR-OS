@@ -4,6 +4,7 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class HouseClass;
 class Surface;
 
 // The radar layer of the map object (YRpp RadarClass.h: RadarClass derives
@@ -36,6 +37,13 @@ public:
 	// RadarSizeFactor and widened by a pixel on every side. Nothing
 	// without the radar's surface. Named by behavior.
 	void RefreshCell(CellStruct const * cell);
+
+	// Slot 37 of the map object's vtable as RadarClass and every layer
+	// above it (PowerClass, SidebarClass, TabClass, ScrollClass,
+	// MouseClass) have it: hands on to DisplayClass's body and answers
+	// whether it changed the cell. (MERGE: the same object as
+	// DisplayClass::Instance, which the call goes to here.)
+	bool RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase);
 
 	// A queued pixel: a Point2D with the equality the vector's search
 	// needs (MERGE: Point2D has no operator== in the shared structure

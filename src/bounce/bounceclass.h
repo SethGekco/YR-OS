@@ -9,10 +9,20 @@ struct Matrix3D;
 // The physics of a tumbling, bouncing object (YRpp BounceClass.h), 0x50
 // bytes: three doubles of parameters, a float position and velocity, two
 // quaternions. Only what the converted functions touch is declared (MERGE:
-// Initialize, Update).
+// Update).
 class BounceClass
 {
 public:
+	// Starts the tumble: the three parameters, the position (the integer
+	// coordinates as floats) and the velocity as given; the angle that of
+	// the identity matrix; the angular velocity a turn of
+	// `angularVelocity` radians (as a float) a frame about a random axis:
+	// three draws of the scenario's random numbers from -65535 to 65535,
+	// each times 1/65535 (the first draw is the axis's Z, the third its
+	// X), normalized unless all three are 0.
+	void Initialize(CoordStruct const & coords, double elasticity, double gravity, double maxVelocity,
+		Vector3D<float> const & velocity, double angularVelocity);
+
 	// The position as integer leptons, each float truncated.
 	CoordStruct * GetCoords(CoordStruct * result) const;
 

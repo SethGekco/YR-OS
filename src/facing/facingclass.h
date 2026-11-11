@@ -9,6 +9,16 @@
 class FacingClass
 {
 public:
+	// The tests' and the member initializers' facing: everything zero,
+	// the timer never started.
+	FacingClass() = default;
+
+	// A facing looking north that turns `rateOfTurn` steps of 256 a
+	// frame: 127 at most; the low byte of the rate becomes the high byte
+	// of ROT (a negative rate so gives a negative ROT). The timer is
+	// stamped with the current frame, nothing left on it.
+	explicit FacingClass(int rateOfTurn);
+
 	DirStruct DesiredFacing{};  // +0x00
 	DirStruct StartFacing{};    // +0x04  where the current turn began
 	CDTimerClass RotationTimer; // +0x08  frames left in the turn
@@ -19,6 +29,13 @@ public:
 
 	// Sets a new target; false when it is already the target.
 	bool SetDesired(DirStruct const & facing);
+
+	// Turns to `facing` at once: target and start both become it. False,
+	// with both left alone, when the facing right now (Current's
+	// arithmetic) already is `facing`. The timer is restarted on the
+	// current frame with nothing left either way, which ends a turn in
+	// progress where it would have ended: at the target.
+	bool SetCurrent(DirStruct const & facing);
 
 	// Whether a turn is in progress.
 	bool IsRotating() const;

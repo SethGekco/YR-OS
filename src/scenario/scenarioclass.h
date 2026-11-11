@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 #include "runtime/randomizer.h"
 #include "runtime/structures.h"
+#include "runtime/timer.h"
 
 // The current scenario. Only the fields the converted functions touch are
 // declared; names from YRpp's ScenarioClass.h. Converted methods: gamemd
@@ -86,6 +87,7 @@ public:
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	int HouseIndices[16] = {};            // +0x1180  starting position -> index into HouseClass::Array
+	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
 	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
 	ScenarioVariable GlobalVariables[GlobalVariableCount];  // +0x1C88
@@ -95,6 +97,7 @@ public:
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
 	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
+	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
 	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward
 };
 

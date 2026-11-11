@@ -26,15 +26,15 @@ template void VectorClass<PlanningBranchClass *>::Clear();
 // gamemd 0x63DE30 VectorClass<PlanningMemberClass *>::Clear()
 template void VectorClass<PlanningMemberClass *>::Clear();
 
-DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass::Unknown1;
-DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass::Unknown2;
-DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass::PendingNodes;
+DynamicVectorClass<PlanningNodeClass *> & PlanningNodeClass::Unknown1 = InitialValues::PlanningNodeClass_Unknown1;
+DynamicVectorClass<PlanningNodeClass *> & PlanningNodeClass::Unknown2 = InitialValues::PlanningNodeClass_Unknown2;
+DynamicVectorClass<PlanningNodeClass *> & PlanningNodeClass::PendingNodes = InitialValues::PlanningNodeClass_Unknown3;
 PlanningNodeClass * PlanningNodeClass::unknown_AC4CCC = nullptr;
 PlanningNodeClass * PlanningNodeClass::unknown_AC4C38 = nullptr;
 PlanningNodeClass * PlanningNodeClass::unknown_AC4BF0 = nullptr;
 bool PlanningNodeClass::PlanningModeActive = false;
 
-DynamicVectorClass<PlanningTokenClass *> PlanningTokenClass::Array;
+DynamicVectorClass<PlanningTokenClass *> & PlanningTokenClass::Array = InitialValues::PlanningTokenClass_Array;
 bool PlanningTokenClass::ArrayClearing = false;
 DynamicVectorClass<TechnoClass *> & PlanningTokenClass::PlannedTechnos = InitialValues::g_ac4c40;
 int PlanningTokenClass::PlannedCount[24] = {};
@@ -630,4 +630,16 @@ PlanningTokenClass::~PlanningTokenClass()
 	StepsToClosedLoop = -1;
 	field_99 = false;
 	// The node vector's storage goes with its destructor.
+}
+
+// gamemd 0x6352D0 PlanningNodeClass::SelectMembers() (?)
+void PlanningNodeClass::SelectMembers()
+{
+	int const count = PlanningMembers.Count; // +0x10, read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const owner = PlanningMembers.Items[i]->Owner; // +0x04; +0x00
+		if (!owner->IsSelected) { // +0x83
+			owner->Select(); // slot 83; the answer is not read
+		}
+	}
 }

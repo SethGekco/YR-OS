@@ -50,6 +50,19 @@ enum class MarkType : int
 	OverlapUp = 5,
 };
 
+// A direction as one byte, a full turn being 256 (YRpp DirType).
+enum class DirType : unsigned char
+{
+	North = 0,
+	NorthEast = 32,
+	East = 64,
+	SouthEast = 96,
+	South = 128,
+	SouthWest = 160,
+	West = 192,
+	NorthWest = 224,
+};
+
 // The messages objects send each other over the radio (YRpp RadioCommand,
 // its names and comments); only the values the converted code names are
 // listed. ReceiveCommand (slot 101) answers one of them.
@@ -254,6 +267,21 @@ public:
 	// calls slot 71 and sets InLimbo (NeedsRedraw cleared). RadioClass,
 	// TechnoClass and the concrete classes override it.
 	virtual bool Limbo();
+
+	// Slot 54 (+0xD8): puts an object that is in limbo on the map at
+	// `coords` (moved to where its type wants it, ObjectTypeClass slot
+	// 27); `facing` is not used by this body. False for the zero position,
+	// outside an active game, for an object not in limbo or already on the
+	// map, when (outside scenario setup) the cell is occupied for it
+	// (slot 107), or when it cannot be marked down (it stays in limbo
+	// then). A live object is then handed to the display's layers (unless
+	// slot 30 answers no layer), an object of an IsLogic type joins the
+	// logic list (see the definition for the terrain and multiplayer
+	// exceptions), an alpha image gets its AlphaShapeClass and a redraw,
+	// and a type with UseLineTrail gets a new trail. BuildingLightClass,
+	// OverlayClass and TerrainClass have converted overrides; TechnoClass
+	// and the classes below it have bodies that are not converted.
+	virtual bool Unlimbo(CoordStruct const & coords, DirType facing);
 
 	// Slot 55 (+0xDC): the object goes out of sight (`permanently`: for
 	// good). Lets go of its line trail, deselects it (slot 84) unless it

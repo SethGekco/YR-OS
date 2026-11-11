@@ -21,6 +21,12 @@ struct Quaternion
 	// FromAxis.
 	static Quaternion * Slerp(Quaternion * result, Quaternion const & a, Quaternion const & b, float t);
 
+	// (?) The assignment that answers by value: this quaternion becomes
+	// `other`, and a copy of it is written to `result` (returned). The
+	// four floats travel through the x87 into this quaternion and as
+	// plain words into `result`. Named by behavior.
+	Quaternion * Assign(Quaternion * result, Quaternion const & other);
+
 	float X;  // +0x00
 	float Y;  // +0x04
 	float Z;  // +0x08

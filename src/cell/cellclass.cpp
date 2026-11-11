@@ -2,6 +2,7 @@
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "foggedobject/foggedobjectclass.h"
 #include "game/globals.h"
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
@@ -744,7 +745,7 @@ void CellClass::PointerGotInvalid(AbstractClass * pointer)
 	// The original asks a null `pointer` for its kind here (a crash); a
 	// null pointer is no fogged object.
 	if (FoggedObjects != nullptr && pointer != nullptr && pointer->WhatAmI() == AbstractType::FoggedObject) {
-		FoggedObjectClass * const fogged = reinterpret_cast<FoggedObjectClass *>(pointer);
+		FoggedObjectClass * const fogged = static_cast<FoggedObjectClass *>(pointer);
 		int const index = FoggedObjects->FindItemIndex(fogged);
 		if (index != -1) {
 			FoggedObjects->RemoveItem(index);
@@ -1581,4 +1582,64 @@ void CellClass::MarkForRedraw()
 	TacticalClass::Instance->RegisterDirtyArea(
 		RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
 	RadarClass::Instance.QueueCell(&MapCoords);
+}
+
+// gamemd 0x486C50 CellClass::ClearFoggedObjects()
+void CellClass::ClearFoggedObjects()
+{
+	if (FoggedObjects == nullptr) {
+		return;
+	}
+	for (int i = FoggedObjects->Count - 1; i >= 0; --i) {
+		FoggedObjectClass * const fogged = FoggedObjects->Items[i];
+		// A fogged building is listed on every cell of its foundation: the
+		// other cells forget it before it goes. (The foundation is asked
+		// for twice, as in the original.)
+		if (fogged->GetFoundationData() != nullptr) {
+			for (CellStruct const * offset = fogged->GetFoundationData(); offset->X != 0x7FFF || offset->Y != 0x7FFF; ++offset) {
+				// (Signed division by 256, toward zero.)
+				CellStruct const base{static_cast<short>(fogged->Location.X / 256), static_cast<short>(fogged->Location.Y / 256)};
+				CellStruct const where{static_cast<short>(offset->X + base.X), static_cast<short>(offset->Y + base.Y)};
+				CellClass * const other = MapClass::Instance.GetCellAt(where);
+				if (other == this) {
+					continue;
+				}
+				DynamicVectorClass<FoggedObjectClass *> * const list = other->FoggedObjects;
+				if (list == nullptr) {
+					continue;
+				}
+				int const index = list->FindItemIndex(fogged);
+				if (index != -1 && index < list->Count) {
+					list->RemoveItem(index);
+				}
+			}
+		}
+		// The original tests the pointer only here, after using it.
+		if (fogged != nullptr) {
+			delete fogged;
+		}
+	}
+	FoggedObjects->Clear();
+	delete FoggedObjects;
+	FoggedObjects = nullptr;
+}
+
+// gamemd 0x486BF0 CellClass::CleanFog()
+void CellClass::CleanFog()
+{
+	CellStruct cell = MapCoords;
+	// Seven cells, one step south-east each: the cell `n` steps down the
+	// screen is drawn over this one when it stands 2n levels higher, so
+	// each is cleared only when its level is 2n-1 or 2n ... the test is
+	// level - 2 <= Level <= level with level = 1, 3, ... 13, which for the
+	// first cell (this one) means a level of -1, 0 or 1.
+	for (int level = 1; level < 15; level += 2) {
+		CellClass * const other = MapClass::Instance.GetCellAt(cell);
+		if (level - 2 <= other->Level && other->Level <= level) {
+			other->Flags &= ~static_cast<unsigned>(CellFlag::Fogged);
+			other->ClearFoggedObjects();
+		}
+		++cell.X;
+		++cell.Y;
+	}
 }

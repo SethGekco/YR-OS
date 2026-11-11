@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
 class AbstractClass;
@@ -159,6 +160,12 @@ public:
 	// [General] SeparateAircraft, read at 0x66D530.
 	bool SeparateAircraft = false;  // +0x17E8
 
+	// YRpp's names. AllyReveal: what an ally uncovers is uncovered for the
+	// player too. RevealByHeight: an area reveal stops at ground more than
+	// three levels above the revealer (MapClass::RevealArea2 reads both).
+	bool AllyReveal = false;      // +0x17E7
+	bool RevealByHeight = false;  // +0x17EE
+
 	// YRpp's name: a double no INI reader stores (YRpp notes 1.875);
 	// ObjectClass::ReceiveCommand compares the health fraction with it.
 	double unknown_double_16F8 = 0.0;  // +0x16F8
@@ -172,6 +179,16 @@ public:
 	// [WallModel] AlliedWallTransparency, read at 0x66D1F0: allies' walls
 	// do not stop shots.
 	bool AlliedWallTransparency = false;  // +0x1850
+
+	// [General] BuildupTime (YRpp's name; the INI reader is not
+	// converted): the minutes a building's build-up animation takes;
+	// BuildingTypeClass::LoadBuildup turns it into a frame rate.
+	double BuildupTime = 0.0;  // +0x1518
+
+	// [AudioVisual] LineTrailColorOverride (YRpp's name; the INI reader is
+	// not converted): when not black, every line trail gets this color
+	// instead of its type's (ObjectClass::Unlimbo).
+	ColorStruct LineTrailColorOverride{};  // +0x1863
 
 	// [Easy], [Normal], [Difficult] in that order (Read_Difficulties,
 	// 0x674500); HouseClass::AssignHandicap indexes them by AIDifficulty.
@@ -320,6 +337,17 @@ public:
 	WarheadTypeClass * LightningWarhead = nullptr;                    // +0x17B4
 	AnimTypeClass * EMPulseSparkles = nullptr;                        // +0x17F4
 	WarheadTypeClass * RadSiteWarhead = nullptr;                      // +0x1834
+
+	// Range rules the reach test of a weapon reads (TechnoClass 0x6F7220
+	// and its two elevation helpers); YRpp's names. The three bonuses are
+	// in cells. Firing from higher ground adds ElevationIncrementBonus
+	// cells for every ElevationIncrement levels, ElevationBonusCap at most.
+	int OccupyWeaponRange = 0;             // +0xF48
+	int BunkerWeaponRangeBonus = 0;        // +0xF54
+	int OpenToppedRangeBonus = 0;          // +0xF5C
+	int ElevationIncrement = 0;            // +0x1838
+	double ElevationIncrementBonus = 0.0;  // +0x1840
+	double ElevationBonusCap = 0.0;        // +0x1848
 	AnimTypeClass * OreTwinkle = nullptr;                             // +0x1870
 
 	DynamicVectorClass<VoxelAnimTypeClass *> BarrelDebris;          // +0x58

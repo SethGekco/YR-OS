@@ -23,6 +23,15 @@ public:
 	// gamemd 0x41C170 AircraftClass::Size() const
 	int Size() const override { return 0x6D8; }
 
+	// Slot 0 (+0x00), IUnknown: AbstractClass's answer when that succeeds;
+	// otherwise the object for IFlyControl (the interface at +0x6C0; the
+	// same object here) with one more reference. Quirk kept: any other id
+	// the base refused still counts a reference and answers 0 (S_OK) with
+	// `*out` null. Without `out` the original writes through null when
+	// asked for IFlyControl; E_POINTER here, and the quirk's counted S_OK
+	// for the other ids.
+	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 

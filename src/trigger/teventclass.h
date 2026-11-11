@@ -4,7 +4,10 @@
 #include "runtime/vectorclass.h"
 
 class HouseClass;
+class ObjectClass;
 class TeamTypeClass;
+class TechnoClass;
+struct CDTimerClass;
 
 // One event of a trigger type: an AbstractClass (0x24 bytes) followed by
 // the chain link, the kind and its argument. Names from YRpp's
@@ -73,6 +76,22 @@ public:
 	// (?) The house the event was made for (TriggerClass::RegisterEvent
 	// hands it to the event's test).
 	HouseClass * GetHouse() const;
+
+	// Whether the event has come true. `eventKind` is what just happened
+	// (the kinds something must raise are true only when it is their own
+	// and the Armageddon mode is off); `house` the house of the trigger's
+	// type (the counters of the house kinds are read from it, and the
+	// kinds are skipped without it); `object` what it happened to;
+	// `timer` the trigger's timer (ElapsedTime, RandomDelay); `source`
+	// who did it (AttackedByHouse; YRpp's declaration lacks this sixth
+	// parameter). `*persistent` (YRpp: isRepeating) is set by the kinds
+	// that stay true once seen. After the kind's own test, the house
+	// whose country index is Value, when there is one, is asked the
+	// kinds about a house's state (thieved, discovered, destroyed,
+	// power). The kinds entered by an object remember its owner in
+	// House. Kinds the function does not know are true.
+	bool HasOccured(int eventKind, HouseClass * house, ObjectClass * object, CDTimerClass * timer,
+		bool * persistent, TechnoClass * source);
 
 	int ArrayIndex = -1;                // +0x24
 	TEventClass * NextEvent = nullptr;  // +0x28

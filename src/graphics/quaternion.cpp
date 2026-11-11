@@ -63,3 +63,14 @@ Quaternion * Quaternion::Slerp(Quaternion * result, Quaternion const & a, Quater
 	result->W = out[3];
 	return result;
 }
+
+// gamemd 0x645D20 Quaternion::Assign(Quaternion *, Quaternion const &) (?)
+Quaternion * Quaternion::Assign(Quaternion * result, Quaternion const & other)
+{
+	X = other.X; // fld / fstp, float to float: the value is unchanged
+	Y = other.Y;
+	Z = other.Z;
+	W = other.W;
+	*result = *this;
+	return result;
+}

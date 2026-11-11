@@ -33,5 +33,8 @@ public:
 	BulletTypeClass * Projectile = nullptr; // +0xA0
 	int Damage = 0;                        // +0xA4
 	WarheadTypeClass * Warhead = nullptr;  // +0xAC
+	int Range = 0;                         // +0xB4   in leptons (256 times the INI value); -512 (Range=-2) reaches everything
+	int MinimumRange = 0;                  // +0xB8   in leptons; 0 is none
+	bool CellRangefinding = false;         // +0x134  ranges are measured from the middle of the firer's cell
 	bool AreaFire = false;                 // +0x150
 };

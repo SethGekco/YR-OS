@@ -130,7 +130,7 @@ int main()
 
 	FakeFoot owner;
 	owner.Location = CoordStruct{10 * 256 + 128, 12 * 256 + 128, 0};
-	LocomotionClass locomotor;
+	FakeLocomotion locomotor;
 	locomotor.Link_To_Object(&owner);
 
 	// Every direction: the matrix, and the direction in the low five bits of

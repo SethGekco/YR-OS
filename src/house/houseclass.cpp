@@ -11,6 +11,7 @@
 #include "map/mapclass.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
+#include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/crc.h"
 #include "runtime/fpu.h"
@@ -409,8 +410,57 @@ double HouseClass::GetArmorMultiplier(TechnoTypeClass const * type) const
 
 // The four entries below it are the same function reached through the
 // interface vtables at +0x04, +0x24, +0x28 and +0x2C (`this` moved back,
-// then a jump); one object stands for all of them here. The same for
-// Release.
+// then a jump); one object stands for all of them here.
+// gamemd 0x4F6830 HouseClass::QueryInterface(REFIID, void **)
+// gamemd 0x510A20 HouseClass::QueryInterface(REFIID, void **)
+// gamemd 0x510A50 HouseClass::QueryInterface(REFIID, void **)
+// gamemd 0x510A80 HouseClass::QueryInterface(REFIID, void **)
+// gamemd 0x510AD0 HouseClass::QueryInterface(REFIID, void **)
+long HouseClass::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	// The ids at 0x7F7C90, 0x7EA768, 0x7E9B00, 0x7F7CD0, 0x7F7C70 and
+	// 0x7F7C80.
+	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IHouseId{0x941582E0u, 0x86DA, 0x11D1, {0xB7, 0x06, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	static ClassID const IPublicHouseId{0xCAACF210u, 0x86E3, 0x11D1, {0xB7, 0x06, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	static ClassID const IConnectionPointContainerId{0xB196B284u, 0xBAB4, 0x101A, {0xB6, 0x9C, 0x00, 0xAA, 0x00, 0x34, 0x1D, 0x07}};
+	static ClassID const IPersistId{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IPersistStreamId{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	*out = nullptr;
+	// All six are compared, in this order, each as four dwords. The
+	// original answers the object, then the interfaces at +0x24, +0x28 and
+	// +0x2C (null for a null `this`, which no caller has), then the object
+	// twice more; the same object here.
+	if (Platform_SameId(interfaceId, IUnknownId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IHouseId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPublicHouseId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IConnectionPointContainerId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPersistId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPersistStreamId)) {
+		*out = this;
+	}
+	if (*out == nullptr) {
+		return static_cast<long>(0x80004002u); // E_NOINTERFACE
+	}
+	AddRef(); // slot 1, through the vtable
+	return 0; // S_OK
+}
+
+// The same for AddRef and Release.
 // gamemd 0x50E340 HouseClass::AddRef()
 // gamemd 0x510A30 HouseClass::AddRef()
 // gamemd 0x510A60 HouseClass::AddRef()

@@ -8,9 +8,8 @@
 // fields these are. One object stands for both interface pointers, as in
 // LocomotionClass; the offsets are from the start of the object.
 //
-// Not yet converted, so the base's entries still answer for them: Process
-// (slot 16, 0x5B0060, with its worker 0x5B01C0), Move_To (17, 0x5B0080)
-// and the stream's Load (0x5B19A0).
+// Not yet converted, and pure here: Process (slot 16, 0x5B0060, with its
+// worker 0x5B01C0) and the stream's Load (0x5B19A0).
 class MechLocomotionClass : public LocomotionClass
 {
 public:
@@ -21,7 +20,11 @@ public:
 	~MechLocomotionClass() override;
 
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
-	virtual long GetClassID(ClassID * id);
+	long GetClassID(ClassID * id) override;
+
+	// IPersistStream slot 5 (0x5B19A0, not converted: the base's worker
+	// 0x55AAC0, then the vtables again).
+	long Load(IStream * stream) override = 0;
 
 	// IPersistStream slot 9.
 	// gamemd 0x5B1B40 MechLocomotionClass::Size()
@@ -35,6 +38,13 @@ public:
 	CoordStruct Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
 	CoordStruct Head_To_Coord() override;
+	// Slot 16 (0x5B0060, not converted).
+	bool Process() override = 0;
+	// Slot 17: takes `to` as MovingDestination and starts moving, unless
+	// the linked object is under EMP, paralyzed, being warped out or
+	// warping in. A destination whose cell is a bridge head is raised by
+	// the height of 60 pixels (TacticalClass::HeightFromPixels).
+	void Move_To(CoordStruct to) override;
 	// Slot 18: forgets MovingDestination; with no HeadToCoord either the
 	// walker is no longer moving. A walker in mid-step keeps IsMoving until
 	// it arrives.

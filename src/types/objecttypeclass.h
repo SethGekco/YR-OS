@@ -51,10 +51,11 @@ public:
 	// constructors instantiate them), so a slot cannot be left pure: an
 	// override that is not converted answers the base body meanwhile. That
 	// holds for the GetImage overrides that load files on demand
-	// (BuildingTypeClass 0x45F040, AnimTypeClass 0x428C30, OverlayTypeClass
-	// 0x5FEDE0, IsometricTileTypeClass 0x544CB0) and for the slots 29 to 31
-	// of BuildingTypeClass (0x45ECE0, 0x45EBD0, 0x464AF0), AircraftTypeClass
-	// (0x41CBF0) and InfantryTypeClass (0x524760).
+	// (AnimTypeClass 0x428C30, OverlayTypeClass 0x5FEDE0; BuildingTypeClass
+	// 0x45F040 and IsometricTileTypeClass 0x544CB0 are converted) and for
+	// the slots 29 to 31 of BuildingTypeClass (0x45ECE0, 0x45EBD0; its
+	// slot 31, 0x464AF0, is converted), AircraftTypeClass (0x41CBF0) and
+	// InfantryTypeClass (0x524760).
 	//
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: the position an object of the
 	// type takes when asked to stand at `source`, written to `dest` and
@@ -99,11 +100,11 @@ public:
 	// BulletTypeClass (0x46C870) answer false with bodies of their own
 	// (converted), as ParticleTypeClass (0x645930),
 	// ParticleSystemTypeClass (0x644940) and VoxelAnimTypeClass
-	// (0x74BA10) do. The overrides that make an object are not converted
-	// and answer this body meanwhile: BuildingTypeClass 0x45E800,
-	// UnitTypeClass 0x7474B0, InfantryTypeClass 0x523B40, OverlayTypeClass
-	// 0x5FE530, TerrainTypeClass 0x71DDD0, SmudgeTypeClass 0x6B5550,
-	// IsometricTileTypeClass 0x549AA0.
+	// (0x74BA10) do. OverlayTypeClass's (0x5FE530) is converted. The
+	// other overrides that make an object are not converted and answer
+	// this body meanwhile: BuildingTypeClass 0x45E800, UnitTypeClass
+	// 0x7474B0, InfantryTypeClass 0x523B40, TerrainTypeClass 0x71DDD0,
+	// SmudgeTypeClass 0x6B5550, IsometricTileTypeClass 0x549AA0.
 	virtual bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) { (void)mapCoords; (void)owner; return false; }
 
 	// Slot 33 (+0x84): what the type costs `house`; nothing for an

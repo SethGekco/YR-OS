@@ -3,6 +3,8 @@
 #include "types/technotypeclass.h"
 
 #include "game/globals.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "scenario/scenarioclass.h"
 #include "trigger/teventclass.h"
 #include "trigger/triggertypeclass.h"
@@ -242,4 +244,51 @@ void TriggerClass::ComputeCRC(CRCEngine & crc) const
 	}
 	crc(remaining);
 	crc(static_cast<int>(OccuredEvents));
+}
+
+// gamemd 0x7264C0 TriggerClass::RegisterEvent(TriggerEvent, ObjectClass *, bool, bool, TechnoClass *)
+bool TriggerClass::RegisterEvent(int event, ObjectClass * object, bool forceFire, bool persistent, TechnoClass * source)
+{
+	if (!Enabled || Destroyed) { // +0x44, +0x30
+		return false;
+	}
+	bool all = true;
+	if (!forceFire) {
+		int index = 0;
+		for (TEventClass * item = Type->FirstEvent; item != nullptr; item = item->NextEvent, ++index) { // +0xAC, +0x28
+			// (The shift count is masked to five bits, as x86's is.)
+			unsigned const bit = 1u << (index & 0x1F);
+			bool occurred = (OccuredEvents & bit) != 0; // +0x40
+			if (!occurred) {
+				// The house of the type's country (HouseTypeClass +0xB4).
+				// The original reads the index through the type's house
+				// without a null test and faults on a type that has none;
+				// such a type has no house here.
+				HouseClass * const house = Type->House != nullptr // +0xA4
+					? HouseClass::FindByCountryIndex(Type->House->TypeIndex)
+					: nullptr;
+				// `persistent` goes by address: the event's test may set it,
+				// for this event and every later one.
+				occurred = item->HasOccured(event, house, object, &Timer, &persistent, source); // +0x34
+				if (!occurred) {
+					all = false;
+				}
+			}
+			if (occurred) {
+				if (item->GetHouse() != nullptr) {
+					House = item->GetHouse(); // +0x2C
+				}
+				if (persistent && item->GetStateA() && item->GetStateB()) {
+					OccuredEvents |= bit;
+				}
+			}
+		}
+		if (!all) {
+			return false;
+		}
+	}
+	if (persistent) {
+		ResetTimers();
+	}
+	return all;
 }

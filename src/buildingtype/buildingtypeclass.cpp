@@ -160,6 +160,8 @@ long BuildingTypeClass::GetClassID(ClassID * id) const
 #include "file/ccfileclass.h"
 #include "graphics/shpstruct.h"
 #include "object/imagename.h"
+#include "runtime/fpu.h"
+#include "scenario/scenarioclass.h"
 
 #include <cstring>
 
@@ -212,4 +214,49 @@ bool BuildingTypeClass::GetRubbleImage(SHPStruct ** image, int * frame)
 		return true;
 	}
 	return false;
+}
+
+// gamemd 0x465960 BuildingTypeClass::LoadBuildup()
+SHPStruct * BuildingTypeClass::LoadBuildup()
+{
+	if (Buildup == nullptr && DemandLoadBuildup) { // +0xE00, +0x1761
+		if (BuildupFile[0] != '\0') { // +0xE5C; strlen inlined
+			// _makepath(name, null, null, BuildupFile, ".SHP"): the name, a
+			// dot and the extension.
+			char name[260] = {};
+			std::strcpy(name, BuildupFile);
+			std::strcat(name, ".SHP");
+			ImageName_SetTheaterLetter(name, ScenarioClass::Instance->Theater); // +0x1258
+			// The first file object lives to the end of the block; the
+			// second only for its read.
+			CCFileClass file(name);
+			SHPStruct * shape = static_cast<SHPStruct *>(file.ReadWholeFile());
+			if (shape == nullptr) {
+				ImageName_SetGenericLetter(name);
+				CCFileClass generic(name);
+				shape = static_cast<SHPStruct *>(generic.ReadWholeFile());
+			}
+			Buildup = shape;
+			if (shape != nullptr) {
+				BuildupLoaded = true; // +0xE04
+				// Half the frames (the other half are the shadows),
+				// toward zero; a gate has its own count.
+				int count = shape->Frames / 2; // +0x06
+				if (Gate) { // +0x16B7
+					count = GateStages + 1; // +0x16F8
+				}
+				int duration = 1;
+				if (count > 0) {
+					// fld BuildupTime; fmul 900.0 (0x7E27F8); fidiv count.
+					duration = FPU::Ftol(FPU::Chop_Divide(
+						FPU::Chop_Multiply(RulesClass::Instance->BuildupTime, 900.0), // +0x1518
+						static_cast<double>(count)));
+				}
+				BuildingAnimFrame[0].Start = 0;           // +0xF04
+				BuildingAnimFrame[0].Count = count;       // +0xF08
+				BuildingAnimFrame[0].Duration = duration; // +0xF0C
+			}
+		}
+	}
+	return Buildup;
 }

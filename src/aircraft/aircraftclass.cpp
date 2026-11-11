@@ -3,6 +3,7 @@
 #include "aircrafttype/aircrafttypeclass.h"
 #include "locomotion/locomotionclass.h"
 #include "mission/missioncontrolclass.h"
+#include "platform/com.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x41C200 AircraftClass::GetType() const
@@ -16,6 +17,39 @@ ObjectTypeClass * AircraftClass::GetType() const
 WideChar const * AircraftClass::GetUIName() const
 {
 	return Type->UIName;
+}
+
+// The other two addresses are the entries of the interfaces at +0x04 and
+// +0x6C0 (`this` moved back, then a jump).
+// gamemd 0x414290 AircraftClass::QueryInterface(REFIID, void **)
+// gamemd 0x41C640 AircraftClass::QueryInterface(REFIID, void **)
+// gamemd 0x41C670 AircraftClass::QueryInterface(REFIID, void **)
+long AircraftClass::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	// The id at 0x7E9B40.
+	static ClassID const IFlyControlId{0x820F501Cu, 0x4F39, 0x11D2, {0x9B, 0x70, 0x00, 0x10, 0x4B, 0x97, 0x2F, 0xE8}};
+
+	long const result = AbstractClass::QueryInterface(interfaceId, out);
+	// The HRESULT's sign (long is 64-bit on the host).
+	if (static_cast<int>(result) >= 0) {
+		return result;
+	}
+	if (Platform_SameId(interfaceId, IFlyControlId)) {
+		if (out == nullptr) {
+			// The original stores through the null pointer here.
+			return static_cast<long>(0x80004003u); // E_POINTER
+		}
+		// The interface at +0x6C0; a null `this` (no caller has one) would
+		// clear `*out` and fall into the quirk below.
+		*out = this;
+		AddRef(); // slot 1
+		return 0;
+	}
+	// Quirk kept: an id nobody knows (and E_POINTER from the base) still
+	// counts a reference and answers S_OK; `*out`, when there is one, was
+	// cleared by the base.
+	AddRef(); // slot 1
+	return 0;
 }
 
 // gamemd 0x41C190 AircraftClass::GetClassID(ClassID *) const

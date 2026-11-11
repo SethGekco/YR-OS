@@ -43,6 +43,7 @@
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdio>
 #include <initializer_list>
@@ -105,9 +106,16 @@ struct Board
 	int Used = 0;
 };
 
+// (The hover locomotor's Link_To_Object reads the linked object's type
+// for its rate of turn: the owner has one.)
 class SpeedyFoot : public FakeFoot
 {
 public:
+	SpeedyFoot()
+	{
+		static UnitTypeClass type;
+		TypePtr = &type;
+	}
 	int GetCurrentSpeed() const override { return Speed; }
 	int Speed = 0;
 };
@@ -116,7 +124,7 @@ int destroyed = 0;
 
 // A hover locomotor whose unconverted slots 18 and 26 count and answer
 // what the test says.
-class TestHover : public HoverLocomotionClass
+class TestHover : public FakeHover
 {
 public:
 	~TestHover() override { ++destroyed; }
@@ -131,7 +139,7 @@ public:
 	bool PushResult = false;
 };
 
-class TestMech : public MechLocomotionClass
+class TestMech : public FakeMech
 {
 public:
 	~TestMech() override { ++destroyed; }

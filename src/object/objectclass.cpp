@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "game/typeselecting.h"
+#include "alphashape/alphashapeclass.h"
 #include "anim/animclass.h"
 #include "bomb/bombclass.h"
 #include "display/displayclass.h"
@@ -10,6 +11,7 @@
 #include "layer/logicclass.h"
 #include "linetrail/linetrail.h"
 #include "tactical/tacticalclass.h"
+#include "terraintype/terraintypeclass.h"
 #include "trigger/destroyedobjects.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
@@ -977,6 +979,103 @@ bool ObjectClass::Limbo()
 	Undiscover();
 	InLimbo = true;
 	NeedsRedraw = false;
+	return true;
+}
+
+// gamemd 0x5F4EC0 ObjectClass::Unlimbo(CoordStruct const &, DirType)
+bool ObjectClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	(void)facing;
+	// The zero CoordStruct at 0xAC1380 means "nowhere".
+	if (coords.X == 0 && coords.Y == 0 && coords.Z == 0) {
+		return false;
+	}
+	if (!Game::IsActive || !InLimbo || IsOnMap) {
+		return false;
+	}
+	if (Unsorted::ScenarioInit == 0) {
+		Point2D const leptons{coords.X, coords.Y};
+		CellClass * const cell = MapClass::Instance.GetTargetCell(leptons);
+		if (IsCellOccupied(cell, static_cast<FacingType>(-1), -1, nullptr, false) != 0) {
+			return false;
+		}
+	}
+	InLimbo = false;
+	NeedsRedraw = false;
+	ObjectTypeClass * const type = GetType();
+	CoordStruct place = coords;
+	if (type != nullptr) {
+		// The type is handed the caller's own position (not a copy).
+		CoordStruct buffer;
+		place = *type->vt_entry_6C(&buffer, const_cast<CoordStruct *>(&coords));
+	}
+	SetLocation(place);
+	if (!Mark(MarkType::Down)) {
+		InLimbo = true;
+		return false;
+	}
+	if (!IsAlive) {
+		return true;
+	}
+	if (InWhichLayer() != Layer::None) {
+		DisplayClass::Instance.Submit(this);
+	}
+	if (type != nullptr) {
+		// An object of a logic type joins the logic list: a terrain object
+		// only when its type spawns ore (the kind is asked for twice), and
+		// in a multiplayer game (any mode but Campaign 0 and Skirmish 5)
+		// not an object whose Fetch_ID is -2.
+		if (type->IsLogic
+			&& (WhatAmI() != AbstractType::Terrain
+				|| (WhatAmI() == AbstractType::Terrain && static_cast<TerrainTypeClass *>(type)->SpawnsTiberium))) {
+			int const mode = SessionClass::Instance.GameMode;
+			if (mode == 0 || mode == 5 || Fetch_ID() != -2) {
+				LogicClass::Instance.AddObject(this, false);
+			}
+		}
+		if (type->AlphaImage != nullptr) {
+			CoordStruct buffer;
+			CoordStruct where = *GetCoords(&buffer);
+			Point2D point;
+			TacticalClass::Instance->CoordsToClient(&where, &point);
+			// The alpha shape is kept in map pixels: the view's corner is
+			// added, and taken off again for the redraw. The type is asked
+			// for again; halves round toward zero (cdq / sub / sar).
+			point.X += TacticalClass::Instance->TacticalPos.X;
+			point.Y += TacticalClass::Instance->TacticalPos.Y;
+			SHPStruct const * const image = GetType()->AlphaImage;
+			int const x = point.X - image->Width / 2;
+			int const y = point.Y - image->Height / 2;
+			// The shape registers itself (AlphaShapeClass::Array).
+			new AlphaShapeClass(this, x, y);
+			if (Unsorted::ScenarioInit == 0) {
+				RectangleStruct rect;
+				rect.X = x - TacticalClass::Instance->TacticalPos.X;
+				rect.Y = y - TacticalClass::Instance->TacticalPos.Y;
+				rect.Width = image->Width;
+				rect.Height = image->Height;
+				TacticalClass::Instance->RegisterDirtyArea(rect, true);
+			}
+		}
+	}
+	// The executable asks the type again here without checking it: an
+	// object without a type (a BuildingLightClass) reads +0x23A of a null
+	// pointer there, which on the original's first page is a fault. Such
+	// an object has no trail here.
+	ObjectTypeClass * const trailType = GetType();
+	if (trailType != nullptr && trailType->UseLineTrail) {
+		LineTrailer = new LineTrail();
+		// [General] LineTrailColorOverride when it is not black, else the
+		// type's own color.
+		ColorStruct const & forced = RulesClass::Instance->LineTrailColorOverride;
+		if (forced.R == 0 && forced.G == 0 && forced.B == 0) {
+			LineTrailer->Color = GetType()->LineTrailColor;
+		} else {
+			LineTrailer->Color = forced;
+		}
+		LineTrailer->SetDecrement(GetType()->LineTrailColorDecrement);
+		LineTrailer->Owner = this;
+	}
 	return true;
 }
 

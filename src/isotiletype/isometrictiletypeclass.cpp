@@ -292,3 +292,4 @@ int IsometricTileTypeClass::DirtRoadJunction = -1;
 int IsometricTileTypeClass::DirtRoadCurve = -1;
 int IsometricTileTypeClass::DirtRoadStraight = -1;
 int IsometricTileTypeClass::PavedRoadSlopes = -1;
+int IsometricTileTypeClass::ClearTile = -1;

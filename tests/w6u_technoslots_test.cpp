@@ -105,7 +105,7 @@ public:
 };
 
 // A locomotor whose draw matrix is a plain shift.
-class ShiftLocomotor : public LocomotionClass
+class ShiftLocomotor : public FakeLocomotion
 {
 public:
 	Matrix3D Draw_Matrix(VoxelIndexKey * key) override

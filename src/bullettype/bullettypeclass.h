@@ -44,8 +44,11 @@ public:
 	// The spawn delay after scaling by the firer's ROF multipliers.
 	void SetScaledSpawnDelay(int delay);
 
+	bool Floater = false;         // +0x295  falls under the floater gravity
 	bool SubjectToCliffs = false; // +0x296  stopped by a cliff face in its path
+	bool SubjectToElevation = false; // +0x297  higher ground adds range
 	bool SubjectToWalls = false;  // +0x298  stopped by a wall in its path
+	bool Arcing = false;          // +0x29B  thrown in an arc
 	bool AA = false;          // +0x2A4  may be fired at aircraft
 	bool AG = false;          // +0x2A5  may be fired at ground targets
 	bool FirersPalette = false; // +0x2A9  drawn in the firer's house color

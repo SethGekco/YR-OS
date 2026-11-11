@@ -26,7 +26,10 @@ int HouseTypeClass::FindIndexOfName(char const * name)
 	return -1;
 }
 
+// The second address is the entry of the interface at +0x04 (`this` moved
+// back four bytes, then a jump).
 // gamemd 0x5125A0 HouseTypeClass::QueryInterface(REFIID, void **)
+// gamemd 0x5139E0 HouseTypeClass::QueryInterface(REFIID, void **)
 long HouseTypeClass::QueryInterface(ClassID const & interfaceId, void ** out)
 {
 	// The ids at 0x7F7C90, 0x7F7C70, 0x7F7C80 and 0x7E9AE0.

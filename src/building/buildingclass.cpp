@@ -621,3 +621,100 @@ int BuildingClass::SecondActiveSWIdx() const
 	}
 	return Type->SuperWeapon2;
 }
+
+#include "bullettype/bullettypeclass.h"
+#include "scenario/scenarioclass.h"
+#include "types/weapontypeclass.h"
+
+// gamemd 0x44EB10 BuildingClass::GetCrew() const
+InfantryTypeClass * BuildingClass::GetCrew() const
+{
+	// The number is drawn before the type is looked at (kept: every
+	// building that never changed hands advances the generator).
+	if (!HasBeenCaptured
+		&& ScenarioClass::Instance->Random.RandomRanged(0, 99) < 25
+		&& Type->Factory == AbstractType::BuildingType) {
+		return RulesClass::Instance->Engineer;
+	}
+	return TechnoClass::GetCrew();
+}
+
+// gamemd 0x4555D0 BuildingClass::IsPowerOnline() const
+bool BuildingClass::IsPowerOnline() const
+{
+	if (!HasPower && Overpowerers.Count < 2) {
+		return false;
+	}
+	if (static_cast<int>(EMPLockRemaining) > 0) {
+		return false;
+	}
+	if (Health == 0) {
+		return false;
+	}
+	// fcomp against 1.0 (0x7E1718) with the C0 flag: less than, or not a
+	// number. GetPowerPercentage answers exactly 1.0 for a house with
+	// enough power.
+	if (Type->Powered && Type->Drain > 0 && !(Owner->GetPowerPercentage() >= 1.0) && Overpowerers.Count < 2) {
+		return false;
+	}
+	if (Type->PoweredSpecial) {
+		// What is left of the house's blackout (the timer read in line).
+		CDTimerClass const & blackout = Owner->PowerBlackoutTimer;
+		int left = blackout.TimeLeft;
+		if (blackout.StartTime != -1) {
+			int const passed = Unsorted::CurrentFrame - blackout.StartTime;
+			left = passed < left ? left - passed : 0;
+		}
+		if (left != 0) {
+			return false;
+		}
+		if (Owner->IsBeingDrained) {
+			return false;
+		}
+	}
+	if (Type->NeedsEngineer && !HasEngineer) {
+		return false;
+	}
+	if (GetCurrentMission() == Mission::Construction) { // slot 97
+		return false;
+	}
+	return GetCurrentMission() != Mission::Selling; // asked again
+}
+
+// gamemd 0x443B90 BuildingClass::SetTarget(AbstractClass*)
+void BuildingClass::SetTarget(AbstractClass * target)
+{
+	if (CurrentMission == Mission::Selling || !IsPowerOnline()) { // slot 212
+		TechnoClass::SetTarget(nullptr);
+		return;
+	}
+	if (target == nullptr
+		|| GetWeapon(0)->WeaponType == nullptr                 // slot 254
+		|| GetWeapon(0)->WeaponType->Projectile->AA            // asked again
+		|| IsCloseEnoughToAttack(target)) {                    // slot 235
+		TechnoClass::SetTarget(target);
+		return;
+	}
+	TechnoClass::SetTarget(nullptr);
+	if (!Type->TickTank && !Type->Artillary) {
+		return;
+	}
+	if (Owner->IsControlledByHuman()) {
+		return;
+	}
+	if (IsUnderEMP()) { // slot 223
+		return;
+	}
+	QueueMission(Mission::Selling, false); // slot 122
+	NextMission();                         // slot 123
+}
+
+// gamemd 0x4513D0 BuildingClass::GetImage() const
+SHPStruct * BuildingClass::GetImage() const
+{
+	// Both are tail jumps through the type's vtable.
+	if (BState != 0 && ActuallyPlacedOnMap) { // +0x534, +0x6E4
+		return Type->GetImage(); // +0x520; slot 39
+	}
+	return Type->LoadBuildup(); // slot 48
+}

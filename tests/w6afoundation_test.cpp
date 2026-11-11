@@ -528,7 +528,7 @@ void TestHouseCRC()
 	Unsorted::CurrentFrame = oldFrame;
 }
 
-class LayerLocomotor : public LocomotionClass
+class LayerLocomotor : public FakeLocomotion
 {
 public:
 	Layer In_Which_Layer() override

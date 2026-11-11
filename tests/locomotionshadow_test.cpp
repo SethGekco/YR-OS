@@ -35,7 +35,7 @@ int main()
 {
 	TacticalClass::HeightToPixelFactor = 0.5;
 	SpeedyFoot owner;
-	LocomotionClass locomotor;
+	FakeLocomotion locomotor;
 	locomotor.Link_To_Object(&owner);
 
 	owner.Height = 100;

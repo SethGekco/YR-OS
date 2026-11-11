@@ -1,5 +1,6 @@
 #include "radar/radarclass.h"
 
+#include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
@@ -112,4 +113,12 @@ void RadarClass::RefreshCell(CellStruct const * cell)
 			RefreshCrd(&pixel);
 		}
 	}
+}
+
+// gamemd 0x653830 RadarClass::RevealFogShroud(CellStruct *, HouseClass *, bool)
+bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase)
+{
+	// DisplayClass's body, called by address (not through the vtable) on
+	// the same object; the answer is normalized to a bool.
+	return DisplayClass::Instance.RevealFogShroud(cell, house, increase) != false;
 }

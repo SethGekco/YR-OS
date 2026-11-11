@@ -1,8 +1,9 @@
 #include "side/sideclass.h"
 
+#include "game/initialvalues.h"
 #include "text/stricmp.h"
 
-DynamicVectorClass<SideClass *> SideClass::Array;
+DynamicVectorClass<SideClass *> & SideClass::Array = InitialValues::g_8b4120;
 
 // gamemd 0x6A46D0 SideClass::FindIndex(char const *) (?)
 int SideClass::FindIndex(char const * id)

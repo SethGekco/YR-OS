@@ -88,11 +88,19 @@ public:
 	// gamemd 0x50E370 HouseClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// Slot 0 (+0x00), IUnknown: E_POINTER without `out`; `*out` is cleared,
+	// then set for IUnknown, IHouse (the interface at +0x24), IPublicHouse
+	// (+0x28), IConnectionPointContainer (+0x2C), IPersist or
+	// IPersistStream, with one more reference (through the AddRef slot),
+	// answering 0; E_NOINTERFACE for any other id. One object stands for
+	// every interface pointer here. Quirk kept: a house does not answer
+	// IRTTITypeInfo, which AbstractClass's body does.
+	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+
 	// Slots 1 and 2 (+0x04, +0x08): the IUnknown reference count of the
-	// main vtable; a house is never counted, both answer 1. AbstractClass
-	// does not declare the slots yet, so these are new virtuals here.
-	virtual unsigned long AddRef();
-	virtual unsigned long Release();
+	// main vtable; a house is never counted, both answer 1.
+	unsigned long AddRef() override;
+	unsigned long Release() override;
 
 	// Slot 12 (+0x30): the object's size for saving, 0x160B8 bytes.
 	// AbstractClass does not declare the slot yet.
@@ -126,19 +134,26 @@ public:
 	bool Production = false;             // +0x1EE  YRpp: AI production has begun
 	bool AutocreateAllowed = false;      // +0x1EF
 	bool AITriggersActive = false;       // +0x1F2
+	bool DiscoveredByPlayer = false;     // +0x1F4
 	bool Defeated = false;               // +0x1F5
 	bool IsGameOver = false;             // +0x1F6
 	bool IsWinner = false;               // +0x1F7
 	bool IsLoser = false;                // +0x1F8
+	bool CiviliansEvacuated = false;     // +0x1F9  the CivEvac triggers' flag
 	bool FirestormActive = false;        // +0x1FA  the firestorm defense is switched on
 	bool HasThreatNode = false;          // +0x1FB
 	bool RecheckTechTree = false;        // +0x1FC
 	int SelectedPathIndex = 0;           // +0x20C  the planning path being edited
 	WaypointPathClass * PlanningPaths[12] = {};  // +0x210  made on demand
 	bool MapIsClear = false;             // +0x241
+	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
 	int IQLevel2 = 0;                    // +0x24C  YRpp's name: a second IQ level beside the one at +0x1D0
 	int AIMode = 0;                      // +0x250  YRpp enum AIMode
 	DynamicVectorClass<SuperClass *> Supers;  // +0x254  one per superweapon type (Items at +0x258, Count at +0x264)
+	int LastBuiltBuildingType = -1;      // +0x26C  type indexes of what the house built last, per kind
+	int LastBuiltInfantryType = -1;      // +0x270
+	int LastBuiltAircraftType = -1;      // +0x274
+	int LastBuiltVehicleType = -1;       // +0x278
 	int AllowWinBlocks = 0;              // +0x27C
 	CDTimerClass RepairTimer;            // +0x280  YRpp: for the AI
 	CDTimerClass AlertTimer;             // +0x28C
@@ -157,6 +172,7 @@ public:
 	int PoweredUnitCenters = 0;          // +0x2D8
 	int CreditsSpent = 0;                // +0x2DC  everything TakeMoney took
 	int OwnedUnits = 0;                  // +0x2E8
+	int OwnedNavy = 0;                   // +0x2EC  the naval part of OwnedUnits
 	int OwnedBuildings = 0;              // +0x2F0  buildings the house has on the map
 	int OwnedInfantry = 0;               // +0x2F4
 	int OwnedAircraft = 0;               // +0x2F8
@@ -191,9 +207,12 @@ public:
 	unsigned char ShipType_53D3 = 0;      // +0x53D3
 	unsigned char BuildingType_53D4 = 0;  // +0x53D4
 	unsigned char DefenseType_53D8 = 0;   // +0x53D8
+	int TotalKilledUnits = 0;            // +0x5434  for the score screen
+	int TotalKilledBuildings = 0;        // +0x5488
 	int WhoLastHurtMe = -1;              // +0x548C  a house index
 	CellStruct BaseSpawnCell{};          // +0x5490
 	CellStruct BaseCenter{};             // +0x5494  set by map actions 137 and 138
+	unsigned RadarVisibleTo = 0;         // +0x54E4  one bit per house ArrayIndex (YRpp IndexBitfield): the houses that see what this one reveals
 	int PointTotal = 0;                  // +0x54E8  (?) the running score; the offset is GiveTiberium's, the name YRpp's for it
 	int PreferredTargetType = 0;         // +0x54EC  YRpp QuarryType
 	CellStruct PreferredTargetCell{};    // +0x54F0  where targetable superweapons fire
@@ -223,10 +242,15 @@ public:
 	int ProducingUnitTypeIndex = -1;     // +0x5650
 	int ProducingInfantryTypeIndex = -1; // +0x5654
 	int ProducingAircraftTypeIndex = -1; // +0x5658
+	int RatioAITriggerTeam = 0;          // +0x565C  set by map actions (TActionClass 0x6E3300 .. 0x6E3360)
+	int RatioTeamAircraft = 0;           // +0x5660
+	int RatioTeamInfantry = 0;           // +0x5664
+	int RatioTeamBuildings = 0;          // +0x5668
 	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
 	BaseClass Base;                      // +0x5700  the AI's base plan (0x78 bytes)
 	bool RecheckPower = false;           // +0x5778
 	bool RecheckRadar = false;           // +0x5779
+	bool IsBeingDrained = false;         // +0x577B
 	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)
 	CDTimerClass TeamDelayTimer;         // +0x5798

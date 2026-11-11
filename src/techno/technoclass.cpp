@@ -1,7 +1,12 @@
 #include "techno/technoclass.h"
 
+#include "bullettype/bullettypeclass.h"
+#include "game/game.h"
 #include "game/globals.h"
 #include "graphics/voxlib.h"
+#include "runtime/math.h"
+#include "trajectory/ballistics.h"
+#include "trajectory/trajectoryhelper.h"
 #include "runtime/fpu.h"
 #include "event/eventclass.h"
 #include "house/houseclass.h"
@@ -1983,6 +1988,143 @@ int TechnoClass::GetCliffBehind() const
 	return result;
 }
 
+#include "overlaytype/overlaytypeclass.h"
+#include "tactical/tacticalclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+// (?) The three depth fudges of GetZAdjustment: plain ints nothing in the
+// executable writes; named by behavior.
+int TechnoClass::ZAdjustBehindRock = 3;  // 0x843124
+int TechnoClass::ZAdjustNearSlope = -1;  // 0x843120
+int TechnoClass::ZAdjustOnSlope = -1;    // 0x84311C
+
+// gamemd 0x704350 TechnoClass::GetZAdjustment() const
+int TechnoClass::GetZAdjustment() const
+{
+	int const base = -TacticalClass::AdjustForZ(GetZ()); // slot 116
+	CellStruct temporary;
+	CellStruct const cell = *GetMapCoords(&temporary); // slot 110
+	CellClass const * const under = MapClass::Instance.GetCellAt(cell);
+	if (WhatAmI() == AbstractType::Unit) {
+		// A vehicle tethered to a building that is unloading (a harvester
+		// in its refinery, a vehicle leaving the factory).
+		if (IsTether) {
+			// The original asks the contact without looking whether there
+			// is one; none counts as "not a building" here.
+			TechnoClass const * const contact = GetNthLink(0);
+			if (contact != nullptr && contact->WhatAmI() == AbstractType::Building
+			    && contact->GetCurrentMission() == Mission::Unload) { // slot 97
+				return base - 3;
+			}
+		}
+		// A harvester standing on a refinery's cell. The type is read from
+		// the unit's own field (+0x6C4), not through slot 33.
+		if (static_cast<UnitClass const *>(this)->Type->Harvester) {
+			ObjectClass const * const building = GetCell()->GetBuilding(); // slot 111
+			if (building != nullptr && static_cast<BuildingClass const *>(building)->Type->Refinery) {
+				return base - 14;
+			}
+		}
+	}
+	// On a slope: a rock overlay south, east or south-east. Only the
+	// first of the three cells holding any overlay is asked; when that
+	// overlay is no rock the other cells are not looked at.
+	if (under->SlopeIndex != 0) {
+		CellClass const * const south = NeighbourOf(cell, 4);
+		CellClass const * const east = NeighbourOf(cell, 2);
+		CellClass const * const southEast = NeighbourOf(cell, 3);
+		CellClass const * holder = nullptr;
+		if (south->OverlayTypeIndex != -1) {
+			holder = south;
+		} else if (east->OverlayTypeIndex != -1) {
+			holder = east;
+		} else if (southEast->OverlayTypeIndex != -1) {
+			holder = southEast;
+		}
+		if (holder != nullptr && OverlayTypeClass::ArrayItems[holder->OverlayTypeIndex]->IsARock) {
+			return ZAdjustBehindRock - 1 + base;
+		}
+	}
+	// The six cells around the way the body faces: three ahead, three
+	// behind. The original asks the facing anew for each cell (and up to
+	// four times more below); nothing changes it in between.
+	unsigned const sixteenth = static_cast<unsigned>(PrimaryFacing.Current().Raw) >> 12;
+	int const facing = static_cast<int>((sixteenth + 1) >> 1);
+	CellClass const * const ahead[3] = {
+		NeighbourOf(cell, (facing + 1) & 7),
+		NeighbourOf(cell, (facing - 1) & 7),
+		NeighbourOf(cell, facing & 7),
+	};
+	CellClass const * const behind[3] = {
+		NeighbourOf(cell, (facing - 4) & 7),
+		NeighbourOf(cell, (facing + 3) & 7),
+		NeighbourOf(cell, (facing - 3) & 7),
+	};
+	for (CellClass const * const neighbour : ahead) {
+		if (neighbour->SlopeIndex != 0) {
+			return base + ZAdjustNearSlope;
+		}
+	}
+	for (CellClass const * const neighbour : behind) {
+		if (neighbour->SlopeIndex != 0) {
+			return base + ZAdjustNearSlope;
+		}
+	}
+	if (under->SlopeIndex != 0) {
+		return ZAdjustOnSlope + base;
+	}
+	// Flat ground all around. Facing north or west the cells behind are
+	// looked at, facing south or east the cells ahead; any diagonal is
+	// done here.
+	unsigned const compass = (sixteenth + 1) & 0xE;
+	CellClass const * const * looked = nullptr;
+	if (compass == 0xC || compass == 0) {
+		looked = behind;
+	} else if (compass == 8 || compass == 4) {
+		looked = ahead;
+	} else {
+		return base - 1;
+	}
+	unsigned const darken = static_cast<unsigned>(CellFlag::DrawDarkenIfInAir); // 0x10000
+	if ((under->Flags & darken) != 0) {
+		return base - 1;
+	}
+	for (int index = 0; index < 3; ++index) {
+		if ((looked[index]->Flags & darken) != 0) {
+			return base - 1;
+		}
+	}
+	// A tall tile picture among the three (a cliff face drawn over the
+	// cell) moves the object one step further back. A cell without a
+	// tile shows the theater's ClearTile, first cell.
+	//
+	// The height is not set when the tile has no file: the original then
+	// compares what the previous cell answered, and for the first cell
+	// whatever the stack held; 0 stands for that here. A tile index
+	// outside the array (ClearTile is -1 before a theater is loaded)
+	// reads through a wild pointer in the original and counts as a tile
+	// without a file here.
+	int width = 0;
+	int height = 0;
+	for (int index = 0; index < 3; ++index) {
+		CellClass const * const neighbour = looked[index];
+		int tile = neighbour->IsoTileTypeIndex;
+		int subTile = static_cast<unsigned char>(neighbour->Height); // +0x11A
+		if (tile == 0xFFFF || tile == 0xFF) {
+			tile = IsometricTileTypeClass::ClearTile;
+			subTile = 0;
+		}
+		if (tile >= 0 && tile < IsometricTileTypeClass::Array.Count) {
+			IsometricTileTypeClass::Array.Items[tile]->GetCellSize(subTile, &width, &height);
+		}
+		if (height > 0x24) {
+			return base - 2;
+		}
+	}
+	return base - 1;
+}
+
 #include "housetype/housetypeclass.h"
 
 // gamemd 0x6FCD40 TechnoClass::Stun()
@@ -2131,4 +2273,219 @@ void TechnoClass::SetTarget(AbstractClass * target)
 		FireParticleSystem->UnInit(); // slot 62
 		FireParticleSystem = nullptr;
 	}
+}
+
+namespace {
+
+// What the two elevation helpers share: how many levels the cell under
+// `self` lies above the cell under `target` (0 when it lies lower; the
+// original asks both levels a second time for the difference), ...
+int LevelsAbove(TechnoClass const * self, AbstractClass * target)
+{
+	CoordStruct buffer;
+	CoordStruct const * const mine = self->GetCoords(&buffer); // slot 18
+	// (Signed division by 256, toward zero.)
+	CellStruct const myCell{static_cast<short>(mine->X / 256), static_cast<short>(mine->Y / 256)};
+	CoordStruct otherBuffer;
+	CoordStruct const * const theirs = target->GetCoords(&otherBuffer);
+	CellStruct const theirCell{static_cast<short>(theirs->X / 256), static_cast<short>(theirs->Y / 256)};
+	CellClass const * const here = MapClass::Instance.GetCellAt(myCell);
+	CellClass const * const there = MapClass::Instance.GetCellAt(theirCell);
+	int const difference = here->GetLevel() - there->GetLevel();
+	return difference < 0 ? 0 : difference;
+}
+
+// ... and the whole cells of range those levels are worth: one
+// ElevationIncrementBonus for every full ElevationIncrement, at most
+// ElevationBonusCap (a bonus not below the cap is the cap), truncated.
+int ElevationBonusCells(int levels)
+{
+	RulesClass const & rules = *RulesClass::Instance;
+	// The original divides unchecked: an ElevationIncrement of 0 is a
+	// division fault there; no bonus here.
+	if (rules.ElevationIncrement == 0) { // +0x1838
+		return 0;
+	}
+	int const steps = levels / rules.ElevationIncrement;
+	double bonus = FPU::Chop_Multiply(static_cast<double>(steps), rules.ElevationIncrementBonus); // +0x1840
+	if (bonus >= rules.ElevationBonusCap) { // +0x1848
+		bonus = rules.ElevationBonusCap;
+	}
+	return FPU::Ftol(bonus);
+}
+
+} // namespace
+
+// gamemd 0x6F70E0 TechnoClass::GetElevationRangeBonus(AbstractClass *) const (?)
+int TechnoClass::GetElevationRangeBonus(AbstractClass * target) const
+{
+	if (!IsOnFloor() || !target->IsOnFloor()) { // slot 20
+		return 0;
+	}
+	// (shl 8: bits above 32 are dropped.)
+	return static_cast<int>(static_cast<unsigned>(ElevationBonusCells(LevelsAbove(this, target))) << 8);
+}
+
+// gamemd 0x6F6F60 TechnoClass::GetElevationReachBonus(AbstractClass *) const (?)
+int TechnoClass::GetElevationReachBonus(AbstractClass * target) const
+{
+	if (!IsOnFloor() || !target->IsOnFloor()) {
+		return 0;
+	}
+	int const levels = LevelsAbove(this, target);
+	unsigned const flat = static_cast<unsigned>(ElevationBonusCells(levels)) << 8;
+	// 0xB0EB34: the height of a level as this code's start-up works it out.
+	unsigned const height = static_cast<unsigned>(InitialValues::g_b0eb34) * static_cast<unsigned>(levels);
+	// The sum of the squares is a 32-bit integer (it wraps) before it
+	// becomes the root's argument.
+	int const sum = static_cast<int>(flat * flat + height * height);
+	return FPU::Ftol(Math::sqrt(static_cast<double>(sum)));
+}
+
+// gamemd 0x6F7220 TechnoClass::InRange(CoordStruct *, AbstractClass *, WeaponTypeClass *) const (?)
+bool TechnoClass::InRange(CoordStruct const * from, AbstractClass * target, WeaponTypeClass * weapon) const
+{
+	if (target == nullptr || weapon == nullptr) {
+		return false;
+	}
+	RulesClass const & rules = *RulesClass::Instance;
+	int range = weapon->Range; // +0xB4
+	if (range == -512) {
+		return true;
+	}
+	if (target->IsInAir()) { // slot 21
+		range += GetTechnoType()->AirRangeBonus; // slot 33; +0x68C
+	}
+	if (CanOccupyFire()) { // slot 256
+		// Replaces the weapon's range (and the air bonus).
+		range = (GetOccupyRangeBonus() + rules.OccupyWeaponRange) * 256; // slot 257; +0xF48
+	}
+	if (BunkerLinkedItem != nullptr && WhatAmI() != AbstractType::Building) { // +0x2E4
+		range += rules.BunkerWeaponRangeBonus * 256; // +0xF54
+	}
+	if (InOpenToppedTransport) { // +0x82
+		range += rules.OpenToppedRangeBonus * 256; // +0xF5C
+	}
+	BulletTypeClass const * const bullet = weapon->Projectile; // +0xA0
+	int reach = range;
+	if (bullet->SubjectToElevation) { // +0x297
+		reach = GetElevationReachBonus(target) + range;
+	}
+
+	// Where the target is: on the ground, the ground's height there (the
+	// bridge's on a bridge head).
+	CoordStruct buffer;
+	CoordStruct aim = *target->GetCoords(&buffer); // slot 18
+	if (target->IsOnFloor()) { // slot 20
+		aim.Z = MapClass::Instance.GetZPos(aim);
+		if ((MapClass::Instance.GetTargetCell(Point2D{aim.X, aim.Y})->Flags & 0x100u) != 0) {
+			aim.Z += InitialValues::g_b0eb24; // 0xB0EB24: the height of a bridge
+		}
+	}
+
+	int const minimum = weapon->MinimumRange; // +0xB8
+	if (minimum != 0) {
+		double const dx = from->X - aim.X;
+		double const dy = from->Y - aim.Y;
+		double const dz = from->Z - aim.Z;
+		if (FPU::Ftol(Math::sqrt(dx * dx + dz * dz + dy * dy)) < minimum) {
+			return false;
+		}
+	}
+
+	if (bullet->Arcing) { // +0x29B
+		// Measured flat, against the range and the flat elevation bonus;
+		// the slant bonus above is not used.
+		int const height = aim.Z - from->Z;
+		double const dx = aim.X - from->X;
+		double const dy = aim.Y - from->Y;
+		int const distance = FPU::Ftol(Math::sqrt(dx * dx + dy * dy));
+		int limit = range;
+		if (bullet->SubjectToElevation) {
+			limit = GetElevationRangeBonus(target) + range;
+		}
+		if (distance > limit) {
+			return false;
+		}
+		// The arc: the speed the weapon would need for its full range,
+		// and whether a throw at that speed gets there.
+		double const gravity = weapon->Projectile->Floater // +0x295
+			? Game::GetFloaterGravity()
+			: static_cast<double>(rules.Gravity); // +0x16B8
+		int const speed = Ballistics::SpeedForRange(limit, gravity);
+		if (!Ballistics::CanReach(speed, distance, height, gravity)) {
+			return false;
+		}
+		// A target on a bridge head three levels or more above is out.
+		if ((MapClass::Instance.GetTargetCell(Point2D{aim.X, aim.Y})->Flags & 0x100u) != 0
+			&& aim.Z - from->Z >= InitialValues::g_b0eb34 * 3) { // 0xB0EB34: the height of a level
+			return false;
+		}
+		return TrajectoryHelper::FindFirstImpenetrableObstacle(*from, aim, weapon, Owner) == nullptr; // +0x21C
+	}
+
+	// A building is reached a quarter cell sooner for every cell of its
+	// foundation's height and width.
+	if (target->WhatAmI() == AbstractType::Building) { // slot 11
+		BuildingTypeClass const * const type = static_cast<BuildingClass const *>(target)->Type; // +0x520
+		int const foundationHeight = type->GetFoundationHeight(false);
+		int const foundationWidth = type->GetFoundationWidth();
+		reach += (foundationHeight + foundationWidth) * 64;
+	}
+	int distance;
+	// Quirk: the flat distance is for an object whose kind is 3, which is
+	// AircraftType in this executable: never a techno, so every object
+	// measures in three dimensions.
+	if (static_cast<int>(WhatAmI()) == 3) {
+		double const dx = from->X - aim.X;
+		double const dy = from->Y - aim.Y;
+		distance = FPU::Ftol(Math::sqrt(dx * dx + dy * dy));
+	} else {
+		double const dx = from->X - aim.X;
+		double const dy = from->Y - aim.Y;
+		double const dz = from->Z - aim.Z;
+		distance = FPU::Ftol(Math::sqrt(dx * dx + dz * dz + dy * dy));
+	}
+	if (distance > reach) {
+		return false;
+	}
+	// From under a bridge (a bridge head's cell, below the bridge) nothing
+	// on or above the bridge is reached.
+	if ((MapClass::Instance.GetTargetCell(Point2D{from->X, from->Y})->Flags & 0x100u) != 0) {
+		int const deck = MapClass::Instance.GetZPos(*from) + InitialValues::g_b0eb24;
+		if (from->Z < deck && aim.Z >= deck) {
+			return false;
+		}
+	}
+	return TrajectoryHelper::FindFirstImpenetrableObstacle(*from, aim, weapon, Owner) == nullptr;
+}
+
+// gamemd 0x6F77B0 TechnoClass::IsCloseEnough(AbstractClass *, int) const
+bool TechnoClass::IsCloseEnough(AbstractClass * target, int weaponIndex) const
+{
+	if (target == nullptr) {
+		return true;
+	}
+	CoordStruct buffer;
+	CoordStruct from = *GetCoords(&buffer); // slot 18
+	// The original reads the weapon through the slot's answer unchecked
+	// (a fault for index -1, whose slot is null); no slot is no weapon
+	// here, which InRange answers with false.
+	WeaponStruct const * const slot = const_cast<TechnoClass *>(this)->GetWeapon(weaponIndex); // slot 254
+	WeaponTypeClass * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+	if (weapon != nullptr && weapon->CellRangefinding) { // +0x134
+		CoordStruct mine;
+		GetCoords(&mine);
+		CellStruct const cell{static_cast<short>(mine.X / 256), static_cast<short>(mine.Y / 256)};
+		CoordStruct centre;
+		from = *MapClass::Instance.GetCellAt(cell)->GetCoords(&centre); // the cell's slot 18
+		if (OnBridge) { // +0x8C
+			from.Z += InitialValues::g_b0eb24;
+		}
+	}
+	if (IsInAir()) { // slot 21
+		CoordStruct theirs;
+		from.Z = target->GetCoords(&theirs)->Z;
+	}
+	return InRange(&from, target, weapon);
 }

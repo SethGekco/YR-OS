@@ -62,7 +62,7 @@ public:
 	BuildingClass * Dock = nullptr;
 };
 
-class RecordingLocomotor : public LocomotionClass
+class RecordingLocomotor : public FakeLocomotion
 {
 public:
 	void Move_To(CoordStruct to) override { Moved = to; ++Moves; }

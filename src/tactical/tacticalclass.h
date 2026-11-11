@@ -4,6 +4,7 @@
 #include "graphics/matrix3d.h"
 #include "runtime/structures.h"
 
+class CellClass;
 class ObjectClass;
 
 // One object drawn in the view and where (YRpp TacticalClass.h), 12 bytes.
@@ -20,7 +21,7 @@ struct TacticalSelectableStruct
 // vtable 0x7F4348 has its 24 slots and one more, 0x6DBB60), 0xE18 bytes in
 // all; the one instance is at 0x887324. Converted from gamemd 0x6D1F10 /
 // 0x6D2070 / 0x6D20E0 / 0x6D2140 / 0x6D2280 / 0x6D2360 / 0x6D2790 /
-// 0x6DA560 / 0x6DBCE0 / 0x6DC450 / 0x6DC460.
+// 0x6DA560 / 0x6DA7D0 / 0x6DBCE0 / 0x6DC450 / 0x6DC460.
 //
 // Not converted, AbstractClass's bodies answer: slots 5 and 6 (Load
 // 0x6DBD20, Save 0x6DBE00), slot 23 (Update 0x6D2540) and the class's own
@@ -73,6 +74,19 @@ public:
 	// nor NoFog (fog: 0x1) is hidden completely. Reads nothing of `this`.
 	char GetOcclusion(CellStruct const & cell, bool fog) const;
 
+	// Notes `cell` as one to draw this frame, at most once per frame
+	// (CellClass::VisibleFrame holds the frame of the last look) and only
+	// a cell that is mapped or whose visibility changed. Nothing at all
+	// while the map object's redraw mode (MapClass::RedrawBitfield, the
+	// dword at 0x87F7F4) is not 0. The cell's centre is projected as
+	// CoordsToScreen does, but with no rise for its height; when that lies
+	// within the view (DSurface::ViewBounds widened by 30 pixels left and
+	// right, from 30 above the screen's top to 15 below the view's bottom)
+	// the cell joins VisibleCells (which takes 799 of its 800 entries),
+	// its VisibilityChanged is cleared and Redrawing set, also when the
+	// list was full.
+	void RegisterCellAsVisible(CellClass * cell);
+
 	// The objects drawn this frame and where (YRpp Unsorted.h:
 	// TacticalSelectables, 500 entries at 0xB0CEC8).
 	static TacticalSelectableStruct TacticalSelectables[500]; // 0xB0CEC8
@@ -115,11 +129,25 @@ public:
 	// behavior.
 	static double HeightToPixelFactor;  // 0xB0CD48
 
+	// The other way: leptons of height per pixel, computed by the static
+	// initializer 0x6D1BF0 as [0xB0CD78] / (sin 60 degrees * 60). YRpp
+	// knows it as LightningStorm::CloudHeightFactor; it is the generated
+	// LightningStorm_CloudHeightFactor of game/initialvalues.h, under the
+	// name of what the tactical code uses it for (?).
+	static double & PixelToHeightFactor;  // 0xB0CDD8
+
+	// (?) The height in leptons that rises `pixels` on the screen:
+	// (pixels - 0.5) * PixelToHeightFactor, truncated. A __fastcall
+	// static in the original (pixels in ECX). Named by behavior.
+	static int HeightFromPixels(int pixels);
+
 	// (?) The coordinates ClientToCoords returns for a position outside the
 	// view. Named by behavior.
 	static CoordStruct OffViewCoords;  // 0xB0CE08
 
 	Point2D TacticalPos;          // +0xB0 the view's top-left on the map, in pixels
+	int VisibleCellCount = 0;     // +0xE0
+	CellClass * VisibleCells[800] = {}; // +0xE4 the cells RegisterCellAsVisible noted
 	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)
 	Matrix3D IsoTransformMatrix;  // +0xDE4 pixels to leptons
 };

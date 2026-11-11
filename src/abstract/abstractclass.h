@@ -102,8 +102,8 @@ enum class AbstractFlag : unsigned char
 // The root of the game object hierarchy, 0x24 bytes in the executable: the
 // main vtable at +0x00, three COM interface vtables (IRTTITypeInfo at +0x04,
 // then +0x08, +0x0C), then the fields the constructor at 0x410170 sets. The
-// main vtable has 24 slots (0x7E1F50); the eleven before WhatAmI (COM
-// interfaces, Detach, ...) are not modelled yet (MERGE: AbstractClass
+// main vtable has 24 slots (0x7E1F50); slots 5, 6 and 8 (Load, Save, the
+// deleting destructor) are not modelled yet (MERGE: AbstractClass
 // vtable). The slots declared here are the ones converted code calls; a
 // slot whose function has no pseudocode (vtable-only) is written from its
 // disassembly without a marker.
@@ -118,6 +118,15 @@ public:
 	explicit AbstractClass(NoInit);
 
 	virtual ~AbstractClass() = default;
+
+	// Slot 0 (+0x00), IUnknown: 0x80004003 (E_POINTER) without `out`;
+	// `*out` is cleared, then set to the object for IUnknown,
+	// IPersistStream, IPersist or IRTTITypeInfo (the interface at +0x04;
+	// one object stands for both pointers here), with one more reference
+	// (through the AddRef slot), answering 0; any other id answers
+	// 0x80004002 (E_NOINTERFACE) and leaves `*out` null. HouseClass,
+	// HouseTypeClass and AircraftClass have their own bodies.
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out);
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: game objects are not reference
 	// counted through COM; both answer 1 and change nothing. (BulletClass

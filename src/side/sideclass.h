@@ -12,8 +12,8 @@ class SideClass : public AbstractTypeClass
 {
 public:
 	// Every side, in creation order: the DynamicVectorClass<SideClass*> at
-	// 0x8B4120.
-	static DynamicVectorClass<SideClass *> Array;
+	// 0x8B4120 (the generated g_8b4120 of game/initialvalues.h).
+	static DynamicVectorClass<SideClass *> & Array;
 
 	// The index in Array of the side named `id` (compared without case),
 	// -1 when there is none.

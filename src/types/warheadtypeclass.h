@@ -36,6 +36,7 @@ public:
 	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
+	bool Wall = false;         // +0x144 the blast destroys walls
 	bool Conventional = false; // +0x14D
 	bool EMEffect = false;     // +0x154
 	bool IsLocomotor = false;  // +0x15B  the weapon moves its target (a locomotor warhead)

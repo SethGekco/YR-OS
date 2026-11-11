@@ -78,7 +78,7 @@ public:
 		Point2D Position{};          // +0x30
 		int ZAdjust = 0;             // +0x38
 		int YSort = 0;               // +0x3C
-		bool Powered = false;        // +0x40
+		bool Powered = false;       // +0x40
 		bool PoweredLight = false;   // +0x41
 		bool PoweredEffect = false;  // +0x42
 		bool PoweredSpecial = false; // +0x43
@@ -89,6 +89,7 @@ public:
 
 	SHPStruct * Buildup = nullptr;       // +0xE00  the build-up animation's shape
 	bool BuildupLoaded = false;          // +0xE04
+	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
 	OverlayTypeClass * ToOverlay = nullptr; // +0xE54  the overlay the building turns into (a wall)
 	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
@@ -114,10 +115,16 @@ public:
 	int AntiAirValue = 0;                // +0x1524
 	int AntiArmorValue = 0;              // +0x1528
 	int AntiInfantryValue = 0;           // +0x152C
+	bool HasSpotlight = false;           // +0x154B
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
+	bool NeedsEngineer = false;          // +0x1552 dead until an engineer walks in (BuildingClass::HasEngineer)
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
+	bool Capturable = false;             // +0x1572 an engineer may take it
+	bool Powered = false;                // +0x1573 stops working without power
+	bool PoweredSpecial = false;         // +0x1574 stops working during a power blackout or drain
 	bool Overpowerable = false;          // +0x1575
+	bool Spyable = false;                // +0x1576 a spy may walk in
 	bool CanC4 = false;                  // +0x1577
 	bool Unsellable = false;             // +0x1579
 	bool ClickRepairable = false;        // +0x157A the player may toggle repair on it
@@ -134,11 +141,14 @@ public:
 	bool InfantryAbsorb = false;         // +0x16AF
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
+	bool Refinery = false;               // +0x16BB
 	bool WeaponsFactory = false;         // +0x16BD
 	bool LaserFencePost = false;         // +0x16BE
 	bool LaserFence = false;             // +0x16BF
 	bool FirestormWall = false;          // +0x16C0
+	bool TickTank = false;               // +0x16C4
 	bool TurretAnimIsVoxel = false;      // +0x16C5
+	bool Artillary = false;              // +0x16CA YRpp's spelling
 	bool Helipad = false;                // +0x16CB
 	bool OrePurifier = false;            // +0x16CC
 	bool FactoryPlant = false;           // +0x16CD  owning it scales the house's costs by the five bonuses below
@@ -152,6 +162,7 @@ public:
 	int GateStages = 0;                  // +0x16F8
 	bool InvisibleInGame = false;        // +0x1701
 	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
+	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
 	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
 	bool LeaveRubble = false;            // +0x1768
@@ -159,6 +170,17 @@ public:
 
 	// Frees the build-up shape when FreeBuildup allows it.
 	void ClearBuildUp();
+
+	// Slot 48 (+0xC0), the class's own last slot: the build-up shape,
+	// read on demand. With no Buildup yet, DemandLoadBuildup set and a
+	// BuildupFile, the file "<BuildupFile>.SHP" with the theater's letter
+	// (ImageName_SetTheaterLetter, the scenario's theater) is read whole;
+	// when that gives nothing, the generic name. A shape read this way is
+	// marked BuildupLoaded and sets the build-up state's frames
+	// (BuildingAnimFrame[0]): from 0, half the shape's frames (a Gate:
+	// GateStages + 1), each shown [General] BuildupTime * 900 / count
+	// frames (1 without frames).
+	virtual SHPStruct * LoadBuildup();
 
 	// Slot 39 (+0x9C): the shape, read on demand. With no Image yet and
 	// DemandLoad set, the file TheaterSpecificID names is read whole

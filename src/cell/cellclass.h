@@ -52,11 +52,15 @@ enum class FacingType : char
 // functions touch are listed.
 enum class CellFlag : unsigned int
 {
+	CenterRevealed = 0x1, // YRpp's name: no fog covers any part of the cell
+	EdgeRevealed = 0x2,   // YRpp's name: the cell has been uncovered at least once
 	Explored = 0x8,
 	FlagToShroud = 0x20,
+	IsPlot = 0x40,        // YRpp's name; cleared whenever the cell is revealed
 	BridgeOwner = 0x80, // YRpp's name ("where the repair hut should be put")
 	BridgeHead = 0x100,
 	BridgeBody = 0x400,
+	DrawDarkenIfInAir = 0x10000, // YRpp's name
 	Fogged = 0x400000,
 };
 
@@ -122,6 +126,7 @@ public:
 	int WallOwnerIndex = -1;                    // +0x50  the house owning the wall here (ArrayIndex)
 	int InfantryOwnerIndex = -1;                // +0x54  the house of the infantry here; -1 when none occupies the three outer positions
 	int AltInfantryOwnerIndex = -1;             // +0x58  the same on the bridge
+	int VisibleFrame = 0;                       // +0x5C  (?) YRpp: unknown_5C; the frame TacticalClass::RegisterCellAsVisible last looked at the cell
 	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
 	unsigned BaseSpacerOfHouses = 0;            // +0xDC  one bit per house ArrayIndex: a base-spacing cell of that house
@@ -136,11 +141,15 @@ public:
 	char Level = 0;                             // +0x11B
 	unsigned char SlopeIndex = 0;               // +0x11C  0 flat, 1..20 the ramp kind (see GetFloorHeight)
 	unsigned char OverlayData = 0;              // +0x11E  the overlay's frame: for ore, how much lies here less one
+	char Visibility = 0;                        // +0x120  the shroud picture: -2 covered completely, -1 clear, else the edge frame (TacticalClass::GetOcclusion without fog)
+	char Foggedness = 0;                        // +0x121  the same for the fog
+	unsigned char BlockedNeighbours = 0;        // +0x122  how many of the eight cells around hold a terrain object (TerrainClass::Unlimbo counts them)
 	unsigned OccupationFlags = 0;               // +0x124  one bit per occupied sub-cell position; 0x80 is a building's, 0x40 an object's, 0x20 a vehicle's
 	unsigned AltOccupationFlags = 0;            // +0x128  the same for what stands on the bridge over this cell
 	unsigned AltFlags = 0;                      // +0x12C AltCellFlag bits
 	int ShroudCounter = 0;                      // +0x130 gap generators covering this cell; -1 when none ever did
 	int GapsCoveringThisCell = 0;               // +0x134 the ceiling the counter is held to
+	bool VisibilityChanged = false;             // +0x138
 	unsigned Flags = 0;                         // +0x140 CellFlag bits
 
 	// The building standing on this cell, or null. The result is a
@@ -357,6 +366,17 @@ public:
 	void IncreaseShroudCounter();
 	void ReduceShroudCounter();
 	void Unshroud();
+
+	// Destroys every fogged object listed on this cell (taking each one off
+	// the lists of the other cells its foundation covers first) and then
+	// the list itself.
+	void ClearFoggedObjects();
+
+	// The fog lifts here: this cell and the six cells down the screen from
+	// it (one step south-east each) whose level puts them in the same
+	// screen column stop being fogged and lose their fogged objects. See
+	// the definition for the level test.
+	void CleanFog();
 
 	// Radiation on the cell; a decrease stops at zero.
 	void RadLevel_Increase(double amount);

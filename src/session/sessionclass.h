@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 
 class HouseClass;
+class MPGameModeClass;
 
 // The kinds of game (YRpp GameMode); SessionClass::GameMode holds one.
 enum class GameMode : int
@@ -46,6 +47,7 @@ public:
 	static SessionClass Instance; // 0xA8B238
 
 	int GameMode;                 // +0x00    a GameMode value; 0 is Campaign, which the house functions test
+	MPGameModeClass * MPGameMode; // +0x04    the multiplayer game mode being played, null without one
 	GameOptionsType Config;       // +0x18
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8

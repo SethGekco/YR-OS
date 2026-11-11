@@ -10,6 +10,7 @@
 #include "layer/logicclass.h"
 #include "object/objectclass.h"
 #include "object/pointerexpirednotification.h"
+#include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -35,6 +36,44 @@ AbstractClass::AbstractClass(NoInit)
 {
 	// Sets the four vtable pointers and nothing else; the fields keep their
 	// memory (a loading constructor). Here the compiler sets the vtable.
+}
+
+// The second address is the entry of the interface at +0x04 (`this` moved
+// back four bytes, then a jump).
+// gamemd 0x410260 AbstractClass::QueryInterface(REFIID, void **)
+// gamemd 0x4105E0 AbstractClass::QueryInterface(REFIID, void **)
+long AbstractClass::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	// The ids at 0x7F7C90, 0x7F7C80, 0x7F7C70 and 0x7E9AE0.
+	static ClassID const IUnknownId{0x00000000u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IPersistStreamId{0x00000109u, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IPersistId{0x0000010Cu, 0x0000, 0x0000, {0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46}};
+	static ClassID const IRTTITypeInfoId{0x170DAC82u, 0x12E4, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	*out = nullptr;
+	// All four are compared, in this order, each as four dwords; the first
+	// three answer the object, the fourth the interface at +0x04 (the same
+	// object here).
+	if (Platform_SameId(interfaceId, IUnknownId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPersistStreamId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IPersistId)) {
+		*out = this;
+	}
+	if (Platform_SameId(interfaceId, IRTTITypeInfoId)) {
+		*out = this;
+	}
+	if (*out == nullptr) {
+		return static_cast<long>(0x80004002u); // E_NOINTERFACE
+	}
+	AddRef(); // slot 1, through the vtable
+	return 0; // S_OK
 }
 
 // gamemd 0x410220 AbstractClass::Fetch_ID() const

@@ -32,3 +32,13 @@ long OverlayTypeClass::GetClassID(ClassID * id) const
 	*id = ClassID{0x5AF2CE79u, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
 }
+
+#include "overlay/overlayclass.h"
+
+// gamemd 0x5FE530 OverlayTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+bool OverlayTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
+{
+	(void)owner;
+	new OverlayClass(this, *mapCoords, -1);
+	return true;
+}

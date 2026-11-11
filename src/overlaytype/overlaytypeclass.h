@@ -44,6 +44,11 @@ public:
 	// own (0xAC1640 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
+	// Slot 32 (+0x80): makes an overlay of this type at `mapCoords` for no
+	// house (owner index -1; `owner` is not used): always true (the
+	// executable only answers false when the allocation fails).
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override;
+
 	// All overlay types: the DynamicVectorClass<OverlayTypeClass*> at
 	// 0xA83D80. ArrayItems and ArrayCount are references into it, kept for
 	// the code written against the pair (the wall and ore tests index

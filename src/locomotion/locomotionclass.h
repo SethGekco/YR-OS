@@ -5,6 +5,7 @@
 #include "runtime/structures.h"
 
 class ObjectClass;
+struct IStream;             // the platform's stream interface; only passed along
 enum class Layer : int;     // object/objectclass.h
 enum class MarkType : int;  // object/objectclass.h
 
@@ -41,8 +42,10 @@ union VoxelIndexKey
 // for both interface pointers: QueryInterface answers `this` for all four
 // interfaces it knows, and the ILocomotion-side entries of QueryInterface,
 // AddRef and Release (0x4D0510, 0x4D0520, 0x4D0530: `this` moved back four
-// bytes, then a jump) are the same functions. GetClassID, Load and Save are
-// not declared (MERGE: LocomotionClass persistence). The fields keep their
+// bytes, then a jump) are the same functions. Save (0x55AA60) and the
+// worker of the derived Loads (0x55AAC0) move the object's raw memory image
+// through an IStream; they wait for a stream model (MERGE: LocomotionClass
+// persistence), so Save is a pure slot here. The fields keep their
 // offsets. Converted from gamemd 0x55A6C0-0x55AD10 and the small entries at
 // 0x4B4C30-0x4B6690; the methods not listed belong to the derived
 // locomotors.
@@ -81,9 +84,32 @@ public:
 	virtual unsigned long AddRef();
 	virtual unsigned long Release();
 
+	// IPersist slot 3: the class id. LocomotionClass's entry is the shared
+	// stub 0x4C9150 (xor eax, eax); every derived locomotor answers its
+	// own id.
+	virtual long GetClassID(ClassID * id)
+	{
+		(void)id;
+		return 0;
+	}
+
 	// IPersistStream slot 4: 0 (S_OK) while Dirty is set, 1 (S_FALSE) when
 	// it is clear.
 	virtual long IsDirty();
+
+	// IPersistStream slot 5. LocomotionClass's entry is the shared stub
+	// 0x4C9150 as well; each derived locomotor's entry calls the base's
+	// worker 0x55AAC0 and stores its own vtables again.
+	virtual long Load(IStream * stream)
+	{
+		(void)stream;
+		return 0;
+	}
+
+	// IPersistStream slot 6 (0x55AA60, the one entry of every locomotor):
+	// writes the object's address, then its memory image (Size() bytes),
+	// and clears Dirty when asked. Not converted.
+	virtual long Save(IStream * stream, int clearDirty) = 0;
 
 	// IPersistStream slot 7: the most bytes Save writes: Size() plus the
 	// four-byte prefix, as a 64-bit count; 0x80004003 without `size`.

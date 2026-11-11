@@ -42,7 +42,7 @@ public:
 };
 
 // A locomotor whose slot 32 answers what the test says.
-class Mover : public LocomotionClass
+class Mover : public FakeLocomotion
 {
 public:
 	bool Is_Moving_Now() override

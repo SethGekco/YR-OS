@@ -3,12 +3,11 @@
 #include <cstddef>
 #include <new>
 
-// The game's array containers (names from YRpp ArrayClasses.h). Only the
-// members the converted functions touch are declared; the remaining virtual
-// functions of the original (operator==, VectorClass's own SetCapacity, ...)
-// are not yet (MERGE when they are converted). Each template function below
-// is converted from one of its instantiations in the executable (the
-// element types are all 4 bytes wide there).
+// The game's array containers (names from YRpp ArrayClasses.h). All seven
+// vtable slots are declared. Each template function below is converted from
+// one of its instantiations in the executable (the element types are all
+// 4 bytes wide there); further markers on one definition are other
+// instantiations with the same bytes (but for the call offsets).
 
 template<class T>
 class VectorClass
@@ -20,19 +19,35 @@ public:
 	// executable has it only inlined into DynamicVectorClass's copy
 	// constructor (0x4779E0).
 	VectorClass(VectorClass const & other);
-	// Slot 0 of the vtable. The original frees `Items` when IsAllocated; that
-	// destructor is not converted here.
-	virtual ~VectorClass() = default;
+	// Slot 0 of the vtable. Frees `Items` when the storage is the vector's
+	// own.
+	virtual ~VectorClass();
+
+	// Slot 1 (+0x04). Equal capacities and every one of the `Capacity`
+	// items equal (a DynamicVectorClass's Count is not looked at).
+	virtual bool operator==(VectorClass const & other) const;
 
 	// Slot 2 (+0x08). Resizes the storage to `capacity` elements, keeping
 	// the ones that fit; with `items` the caller's buffer is used instead
 	// of a new block. Zero clears the vector. False when the block could
-	// not be had. (Slot 1, operator==, is not declared.)
+	// not be had.
 	virtual bool SetCapacity(int capacity, T * items = nullptr);
 
 	// Slot 3 (+0x0C). Frees the storage when it is owned and forgets the
 	// capacity. Storage the caller supplied is kept pointed at.
 	virtual void Clear();
+
+	// Slot 4 (+0x10). The index of the first equal item among all
+	// `Capacity` of them, or -1. Quirk: 0 for a vector that is not
+	// initialized.
+	virtual int FindItemIndex(T const & item) const;
+
+	// Slot 5 (+0x14). The index of the item `item` points at (which must
+	// lie in the storage). Quirk: 0 for a vector that is not initialized.
+	virtual int GetItemIndex(T const * item) const;
+
+	// Slot 6 (+0x18). The item at `index`, unchecked.
+	virtual T GetItem(int index) const;
 
 	// Takes a copy of the other vector's storage (its whole capacity).
 	VectorClass & operator=(VectorClass const & other);
@@ -64,8 +79,9 @@ public:
 	// Slot 3 (+0x0C).
 	void Clear() override;
 
-	// Slot 4 (+0x10). The index of the first equal item, or -1.
-	virtual int FindItemIndex(T const & item) const;
+	// Slot 4 (+0x10). The index of the first equal item among the first
+	// `Count`, or -1 (the initialized flag is not looked at here).
+	int FindItemIndex(T const & item) const override;
 
 	// Appends, growing by CapacityIncrement when full. False when the vector
 	// is full and may not grow (storage not its own, no increment, or no
@@ -82,7 +98,7 @@ public:
 // Counts by index with their sum (YRpp ArrayClasses.h, CounterClass), 0x14
 // bytes; HouseClass keeps twelve, indexed by a type's ArrayIndex. The vtable
 // (0x7E5C54, 7 slots) has VectorClass<int>'s entries but for the destructor
-// (0x49FCE0, not converted, as VectorClass's) and Clear.
+// (0x49FCE0: VectorClass's body again, the marker is on that one) and Clear.
 class CounterClass : public VectorClass<int>
 {
 public:
@@ -167,8 +183,85 @@ DynamicVectorClass<T>::DynamicVectorClass(DynamicVectorClass<T> const & other)
 {
 }
 
+// The deleting destructors of the vtables 0x7E180C (VectorClass of a
+// pointer), 0x7E17AC (its DynamicVectorClass) and 0x7E5C54 (CounterClass):
+// the three have the same body, the derived ones with VectorClass's
+// inlined and nothing of their own. Clear's work, not a call of it.
+// gamemd 0x40BC60 VectorClass<T>::~VectorClass()
+// gamemd 0x40BCB0 DynamicVectorClass<T>::~DynamicVectorClass()
+// gamemd 0x49FCE0 CounterClass::~CounterClass()
+template<class T>
+VectorClass<T>::~VectorClass()
+{
+	if (Items != nullptr && IsAllocated) {
+		::operator delete(Items);
+		Items = nullptr;
+	}
+	IsAllocated = false;
+	Capacity = 0;
+}
+
+// gamemd 0x40B960 VectorClass<T>::operator==(VectorClass<T> const &) const
+// gamemd 0x477C30 VectorClass<T>::operator==(VectorClass<T> const &) const
+template<class T>
+bool VectorClass<T>::operator==(VectorClass<T> const & other) const
+{
+	if (Capacity != other.Capacity) {
+		return false;
+	}
+	for (int i = 0; i < Capacity; ++i) {
+		if (Items[i] != other.Items[i]) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// gamemd 0x40BA80 VectorClass<T>::FindItemIndex(T const &) const
+// gamemd 0x477D50 VectorClass<T>::FindItemIndex(T const &) const
+template<class T>
+int VectorClass<T>::FindItemIndex(T const & item) const
+{
+	if (!IsInitialized) {
+		return 0;
+	}
+	for (int i = 0; i < Capacity; ++i) {
+		if (Items[i] == item) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// The original shifts the unsigned byte distance from `Items` right by two
+// (4-byte elements); for a pointer into the storage, the only kind with a
+// meaning, that is the element index. 0x40B6D0 is the entry in
+// DynamicVectorClass's vtable (0x7E17AC), 0x477D90 the one of
+// VectorClass<int>.
+// gamemd 0x40BAC0 VectorClass<T>::GetItemIndex(T const *) const
+// gamemd 0x40B6D0 VectorClass<T>::GetItemIndex(T const *) const
+// gamemd 0x477D90 VectorClass<T>::GetItemIndex(T const *) const
+template<class T>
+int VectorClass<T>::GetItemIndex(T const * item) const
+{
+	if (!IsInitialized) {
+		return 0;
+	}
+	return static_cast<int>(item - Items);
+}
+
+// gamemd 0x40B6F0 VectorClass<T>::GetItem(int) const
+// gamemd 0x477890 VectorClass<T>::GetItem(int) const
+template<class T>
+T VectorClass<T>::GetItem(int index) const
+{
+	return Items[index];
+}
+
 // gamemd 0x40B9A0 VectorClass<T>::SetCapacity(int, T *)
-// (the instantiation behind RadioClass::RadioLinks' vtable at 0x7E180C)
+// gamemd 0x477C70 VectorClass<T>::SetCapacity(int, T *)
+// (the first is the instantiation behind RadioClass::RadioLinks' vtable at
+// 0x7E180C, the second VectorClass<int>'s)
 template<class T>
 bool VectorClass<T>::SetCapacity(int capacity, T * items)
 {
@@ -246,6 +339,7 @@ VectorClass<T> & VectorClass<T>::operator=(VectorClass<T> const & other)
 }
 
 // gamemd 0x477E10 DynamicVectorClass<T>::SetCapacity(int, T *)
+// gamemd 0x40BAE0 DynamicVectorClass<T>::SetCapacity(int, T *)
 template<class T>
 bool DynamicVectorClass<T>::SetCapacity(int capacity, T * items)
 {
@@ -284,6 +378,7 @@ bool DynamicVectorClass<T>::SetCapacity(int capacity, T * items)
 }
 
 // gamemd 0x40B640 DynamicVectorClass<T>::Clear()
+// gamemd 0x40B6A0 DynamicVectorClass<T>::Clear()
 template<class T>
 void DynamicVectorClass<T>::Clear()
 {

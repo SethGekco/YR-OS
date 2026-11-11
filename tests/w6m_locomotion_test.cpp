@@ -26,6 +26,7 @@
 // Expected values by hand: the HRESULTs and constants of the pseudocode,
 // and the reference counts followed step by step. The class registry is
 // the platform shim (src/platform/com.h).
+#include "fakes.h"
 #include "locomotion/locomotionclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
@@ -48,7 +49,7 @@ int destroyed = 0;
 
 // A locomotor that counts its destruction and can be told what slot 4
 // answers.
-class Loco : public LocomotionClass
+class Loco : public FakeLocomotion
 {
 public:
 	~Loco() override { ++destroyed; }
@@ -155,7 +156,7 @@ void Unknown()
 	Check("the live count is back", LocomotionClass::LocomotorCount == live);
 
 	// IsDirty and GetSizeMax.
-	LocomotionClass plain;
+	FakeLocomotion plain;
 	Check("dirty is S_OK", plain.IsDirty() == 0);
 	plain.Dirty = false;
 	Check("clean is S_FALSE", plain.IsDirty() == 1);

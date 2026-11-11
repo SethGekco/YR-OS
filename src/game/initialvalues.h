@@ -10,7 +10,7 @@
 // values themselves: one constant per global, named from YRpp (ledger/names.tsv)
 // when it names the address, else g_<address>. The 1767 that need the game's own
 // math at startup (its table-driven sqrt, tan, atan, sin, cos, and _ftol) are
-// defined in initialvalues.cpp in the executable's order, as are the 62 globals
+// defined in initialvalues.cpp in the executable's order, as are the 70 globals
 // whose constructor is converted; both are declared below. The initializer's
 // marker is on each definition, so tools/ledger.py counts it as converted; the
 // comment before it gives the global's address, the value and where it came from.
@@ -38,7 +38,12 @@ class InfantryClass;
 class MixFileClass;
 class ObjectClass;
 class OverlayClass;
+class ParticleClass;
 class ParticleSystemClass;
+class ParticleSystemTypeClass;
+class PlanningNodeClass;
+class PlanningTokenClass;
+class SideClass;
 class SlaveManagerClass;
 class SpawnManagerClass;
 class SuperClass;
@@ -47,6 +52,7 @@ class TechnoClass;
 class TechnoTypeClass;
 class TerrainClass;
 class TerrainTypeClass;
+class TubeClass;
 class UnitClass;
 class VocClass;
 class WeaponTypeClass;
@@ -2449,7 +2455,7 @@ inline constexpr int g_8b3d7c = 0; // gamemd 0x4d3140
 inline constexpr int g_8b3d80 = 0; // gamemd 0x4d3140
 // 0x8b3d84
 inline constexpr int g_8b3d84 = 0; // gamemd 0x4d3140
-// 0x8b3d88: also declared in src/foot/footclass.h
+// 0x8b3d88: also declared in src/foot/footclass.cpp, src/foot/footclass.h
 inline constexpr short g_8b3d88 = 0; // gamemd 0x4d30f0
 // 0x8b3d8a
 inline constexpr short g_8b3d8a = 0; // gamemd 0x4d30f0
@@ -4903,7 +4909,7 @@ inline constexpr int g_ac151c = 0; // gamemd 0x5fc360
 inline constexpr int g_ac1520 = 0; // gamemd 0x5fc360
 // 0xac1524
 inline constexpr int g_ac1524 = 0; // gamemd 0x5fc360
-// 0xac1528
+// 0xac1528: also declared in src/overlay/overlayclass.h
 inline constexpr short g_ac1528 = 0; // gamemd 0x5fc310
 // 0xac152a
 inline constexpr short g_ac152a = 0; // gamemd 0x5fc310
@@ -9666,7 +9672,7 @@ extern int g_a8f1c0;
 extern double g_a8f178;
 // 0xa8f190 = Math::atan(((double)([0xa8f1c0] + [0xa8f1c0]) / [0xa8f168])) (0x513b50)
 extern double g_a8f190;
-// 0xa8f1b4 = ftol(((double)([0xa8f1c0] * 4) + 0.5)) (0x513b80)
+// 0xa8f1b4 = ftol(((double)([0xa8f1c0] * 4) + 0.5)) (0x513b80); also declared in src/locomotion/hoverlocomotionclass.cpp
 extern int g_a8f1b4;
 // 0xa8f1e8 = Math::sqrt(131072.0) (0x517840)
 extern double g_a8f1e8;
@@ -10024,7 +10030,7 @@ extern double g_abd488;
 extern double g_abdda0;
 // 0xabdc38 = (1.0 / [0xabdda0]) (0x561760)
 extern double g_abdc38;
-// 0xabde88 = ftol(((Math::tan(([0xabd458]=1.5707963267948966 - [0xabda58]=1.0471975511965976)) * [0xabd488]) * 0.5)) (0x5617e0); also declared in src/map/mapclass.h
+// 0xabde88 = ftol(((Math::tan(([0xabd458]=1.5707963267948966 - [0xabda58]=1.0471975511965976)) * [0xabd488]) * 0.5)) (0x5617e0); also declared in src/map/mapclass.cpp, src/map/mapclass.h
 extern int g_abde88;
 // 0xabda60 = Math::atan(((double)[0xabde88] * 0.00390625)) (0x561820)
 extern double g_abda60;
@@ -11208,7 +11214,7 @@ extern double g_b0cb70;
 extern double g_b0cc30;
 // 0xb0cd2c = ftol(((double)([0xb0cd3c] * 4) + 0.5)) (0x6cfb20)
 extern int g_b0cd2c;
-// 0xb0cd78 = Math::sqrt(131072.0) (0x6d1830)
+// 0xb0cd78 = Math::sqrt(131072.0) (0x6d1830); also declared in src/tactical/tacticalclass.h
 extern double g_b0cd78;
 // 0xb0ceb8 = ([0xb0cd78] / 60.0) (0x6d1860)
 extern double g_b0ceb8;
@@ -11226,7 +11232,7 @@ extern int g_b0ceb4;
 extern double g_b0ce18;
 // 0xb0cd48 = (Math::sin([0xb0cd88]=1.0471975511965976) * (60.0 / [0xb0cd78])) (0x6d1bb0); also declared in src/tactical/tacticalclass.h
 extern double g_b0cd48;
-// 0xb0cdd8 LightningStorm::CloudHeightFactor = ([0xb0cd78] / (Math::sin([0xb0cd88]=1.0471975511965976) * 60.0)) (0x6d1bf0)
+// 0xb0cdd8 LightningStorm::CloudHeightFactor = ([0xb0cd78] / (Math::sin([0xb0cd88]=1.0471975511965976) * 60.0)) (0x6d1bf0); also declared in src/tactical/tacticalclass.h
 extern double LightningStorm_CloudHeightFactor;
 // 0xb0e688 = Math::sqrt(131072.0) (0x6dcd70)
 extern double g_b0e688;
@@ -11332,13 +11338,13 @@ extern double g_b0ea58;
 extern double g_b0eb28;
 // 0xb0eb10 = (1.0 / [0xb0eb28]) (0x6f28f0)
 extern double g_b0eb10;
-// 0xb0eb34 = ftol(((Math::tan(([0xb0ea30]=1.5707963267948966 - [0xb0ea60]=1.0471975511965976)) * [0xb0ea58]) * 0.5)) (0x6f2970)
+// 0xb0eb34 = ftol(((Math::tan(([0xb0ea30]=1.5707963267948966 - [0xb0ea60]=1.0471975511965976)) * [0xb0ea58]) * 0.5)) (0x6f2970); also declared in src/techno/technoclass.cpp
 extern int g_b0eb34;
 // 0xb0ea68 = Math::atan(((double)[0xb0eb34] * 0.00390625)) (0x6f29b0)
 extern double g_b0ea68;
 // 0xb0eaa0 = Math::atan(((double)([0xb0eb34] + [0xb0eb34]) / [0xb0ea58])) (0x6f29e0)
 extern double g_b0eaa0;
-// 0xb0eb24 = ftol(((double)([0xb0eb34] * 4) + 0.5)) (0x6f2a10)
+// 0xb0eb24 = ftol(((double)([0xb0eb34] * 4) + 0.5)) (0x6f2a10); also declared in src/techno/technoclass.cpp
 extern int g_b0eb24;
 // 0xb0eb60 = Math::sqrt(131072.0) (0x7108e0)
 extern double g_b0eb60;
@@ -12069,7 +12075,7 @@ extern double g_b780f0;
 // 0xb78114 = ftol(((double)([0xb78120] * 4) + 0.5)) (0x7b2d10)
 extern int g_b78114;
 
-// Globals constructed by their class's (converted) constructor, 62 of the 236;
+// Globals constructed by their class's (converted) constructor, 70 of the 236;
 // defined in initialvalues.cpp in the executable's order. The rest are listed
 // there as a comment table.
 // 0x884d90 MixFileClass::Array: DynamicVectorClass<MixFileClass *>() (0x40d340)
@@ -12090,10 +12096,14 @@ extern DynamicVectorClass<EBolt *> EBolt_Array;
 extern DynamicVectorClass<BuildingLightClass *> BuildingLightClass_Array;
 // 0xa80208 ParticleSystemClass::Array: DynamicVectorClass<ParticleSystemClass *>() (0x4e66e0)
 extern DynamicVectorClass<ParticleSystemClass *> ParticleSystemClass_Array;
+// 0x8b4138 TubeClass::Array: DynamicVectorClass<TubeClass *>() (0x4e6760)
+extern DynamicVectorClass<TubeClass *> TubeClass_Array;
 // 0xa8ed40 BulletClass::Array: DynamicVectorClass<BulletClass *>() (0x4e6860)
 extern DynamicVectorClass<BulletClass *> BulletClass_Array;
 // 0xa8ec50 OverlayClass::Array: DynamicVectorClass<OverlayClass *>() (0x4e68e0)
 extern DynamicVectorClass<OverlayClass *> OverlayClass_Array;
+// 0xa83dc8 VeinholeMonsterClass::IsCurrentPosAffected: DynamicVectorClass<ParticleClass *>() (0x4e6960)
+extern DynamicVectorClass<ParticleClass *> VeinholeMonsterClass_IsCurrentPosAffected;
 // 0xa8e988 TerrainClass::Array: DynamicVectorClass<TerrainClass *>() (0x4e6a60)
 extern DynamicVectorClass<TerrainClass *> TerrainClass_Array;
 // 0xa83de8 InfantryClass::Array: DynamicVectorClass<InfantryClass *>() (0x4e6ae0)
@@ -12108,10 +12118,14 @@ extern DynamicVectorClass<UnitClass *> UnitClass_Array;
 extern DynamicVectorClass<AnimClass *> AnimClass_Array;
 // 0xa83e30 FactoryClass::Array: DynamicVectorClass<FactoryClass *>() (0x4e6e60)
 extern DynamicVectorClass<FactoryClass *> FactoryClass_Array;
+// 0x8b4120: DynamicVectorClass<SideClass *>() (0x4e6f60)
+extern DynamicVectorClass<SideClass *> g_8b4120;
 // 0xa8e318: DynamicVectorClass<TerrainTypeClass *>() (0x4e72e0)
 extern DynamicVectorClass<TerrainTypeClass *> g_a8e318;
 // 0xa83c80: DynamicVectorClass<BulletTypeClass *>() (0x4e75e0)
 extern DynamicVectorClass<BulletTypeClass *> g_a83c80;
+// 0xa83d68: DynamicVectorClass<ParticleSystemTypeClass *>() (0x4e77e0)
+extern DynamicVectorClass<ParticleSystemTypeClass *> g_a83d68;
 // 0xa83cb8 SuperClass::Array: DynamicVectorClass<SuperClass *>() (0x4e78e0)
 extern DynamicVectorClass<SuperClass *> SuperClass_Array;
 // 0xa8ec78 TechnoClass::Array: DynamicVectorClass<TechnoClass *>() (0x4e79e0)
@@ -12136,8 +12150,16 @@ extern DynamicVectorClass<AnimClass const *> LightningStorm_CloudsPresent;
 extern DynamicVectorClass<AnimClass const *> LightningStorm_BoltsPresent;
 // 0xac4b48: DynamicVectorClass<EventClass *>() (0x6335e0)
 extern DynamicVectorClass<EventClass *> g_ac4b48;
+// 0xac4c98 PlanningNodeClass::Unknown3: DynamicVectorClass<PlanningNodeClass *>() (0x633680)
+extern DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass_Unknown3;
 // 0xac4c40: DynamicVectorClass<TechnoClass *>() (0x633720)
 extern DynamicVectorClass<TechnoClass *> g_ac4c40;
+// 0xac4b30 PlanningNodeClass::Unknown1: DynamicVectorClass<PlanningNodeClass *>() (0x6337c0)
+extern DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass_Unknown1;
+// 0xac4c18 PlanningNodeClass::Unknown2: DynamicVectorClass<PlanningNodeClass *>() (0x633860)
+extern DynamicVectorClass<PlanningNodeClass *> PlanningNodeClass_Unknown2;
+// 0xac4c78 PlanningTokenClass::Array: DynamicVectorClass<PlanningTokenClass *>() (0x633900)
+extern DynamicVectorClass<PlanningTokenClass *> PlanningTokenClass_Array;
 // 0xb04978: ShapeButtonClass::ShapeButtonClass() (0x6528d0)
 extern ShapeButtonClass g_b04978;
 // 0xb04910: ShapeButtonClass::ShapeButtonClass() (0x652920)

@@ -22,6 +22,9 @@
 #include "foot/footclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
+#include "locomotion/hoverlocomotionclass.h"
+#include "locomotion/locomotionclass.h"
+#include "locomotion/mechlocomotionclass.h"
 #include "mission/missionclass.h"
 #include "object/objectclass.h"
 #include "techno/radioclass.h"
@@ -42,6 +45,21 @@ public:
 	{
 		++Limbos;
 		return false;
+	}
+	// Slot 54: counts and remembers what was asked. A techno's bodies are
+	// not converted (pure from TechnoClass down): UnlimboResult there;
+	// elsewhere the class's converted body (ObjectClass's, or the override
+	// of BuildingLightClass, OverlayClass or TerrainClass).
+	virtual bool Unlimbo(CoordStruct const & coords, DirType facing)
+	{
+		++Unlimbos;
+		LastUnlimboCoords = coords;
+		LastUnlimboFacing = facing;
+		if constexpr (std::is_base_of_v<TechnoClass, Base>) {
+			return UnlimboResult;
+		} else {
+			return this->Base::Unlimbo(coords, facing);
+		}
 	}
 	// Slots 55 and 62: ObjectClass's converted bodies, except where a
 	// class of the chain has its own unconverted one (pure there).
@@ -111,8 +129,11 @@ public:
 		LastEnterIdleUnused = unused;
 		return EnterIdleResult;
 	}
-	// Slot 179 (pure on FootClass: its body needs MapClass 0x56D100):
-	// records the position asked about and answers SameZone.
+	// Slot 200 (pure on FootClass: its body asks the team): answers
+	// MayLeave.
+	virtual bool vt_entry_320() const { return MayLeave; }
+	// Slot 179 (FootClass's body is converted; call it by its qualified
+	// name): records the position asked about and answers SameZone.
 	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords)
 	{
 		++SameZoneAsked;
@@ -157,6 +178,22 @@ public:
 		++ForceCreates;
 		LastForceCreate = coord;
 		return ForceCreateResult;
+	}
+	// BuildingClass slot 311 (0x445F80, not converted).
+	virtual void Place(bool captured)
+	{
+		++Places;
+		LastPlaceCaptured = captured;
+	}
+	// InfantryClass slot 342 (0x51D6F0, not converted): records the
+	// sequence asked for; the sequence playing is left alone.
+	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame)
+	{
+		++AnimsPlayed;
+		LastAnimPlayed = index;
+		LastAnimForced = force;
+		LastAnimRandomStart = randomStartFrame;
+		return true;
 	}
 	virtual void RemoveGunner(FootClass * gunner)
 	{
@@ -225,6 +262,7 @@ public:
 	int EnterIdles = 0;
 	bool LastEnterIdleInitial = false;
 	bool LastEnterIdleUnused = false;
+	bool MayLeave = false;
 	bool SameZone = false;
 	int SameZoneAsked = 0;
 	CoordStruct LastSameZoneCoords{};
@@ -234,6 +272,10 @@ public:
 	mutable int LastCloseEnoughWeapon = 0;
 	bool Ready = true;
 	int Limbos = 0;
+	int Unlimbos = 0;
+	CoordStruct LastUnlimboCoords{};
+	DirType LastUnlimboFacing = DirType::North;
+	bool UnlimboResult = true;
 	int Disappears = 0;
 	bool LastDisappearPermanent = false;
 	int UnInits = 0;
@@ -245,6 +287,12 @@ public:
 	int RadarFlashes = 0;
 	int DestinationsSet = 0;
 	AbstractClass * LastDestinationSet = nullptr;
+	int AnimsPlayed = 0;
+	Sequence LastAnimPlayed = Sequence::Nothing;
+	bool LastAnimForced = false;
+	bool LastAnimRandomStart = false;
+	int Places = 0;
+	bool LastPlaceCaptured = false;
 	int GunnersRemoved = 0;
 	FootClass * LastGunnerRemoved = nullptr;
 	int Stuns = 0;
@@ -297,3 +345,62 @@ using FakeAnim = Concrete<AnimClass>;
 using FakeBuildingLight = Concrete<BuildingLightClass>;
 
 using FakeTerrain = Concrete<TerrainClass>;
+
+// Locomotors. LocomotionClass's Save (0x55AA60) is a pure slot, and the
+// derived locomotors have more of them (their Load, and the slots whose
+// bodies are not converted). The fakes answer each with the simplest value
+// (the base's entry where there is one) and record what a test may want to
+// see.
+template<class Base>
+class ConcreteLocomotion : public Base
+{
+public:
+	using Base::Base;
+	long Save(IStream *, int) override
+	{
+		++Saves;
+		return 0;
+	}
+	int Saves = 0;
+};
+
+using FakeLocomotion = ConcreteLocomotion<LocomotionClass>;
+
+class FakeHover : public ConcreteLocomotion<HoverLocomotionClass>
+{
+public:
+	long Load(IStream *) override { return 0; }
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override { return LocomotionClass::Draw_Matrix(key); }
+	bool Process() override
+	{
+		++Processes;
+		return true;
+	}
+	void Move_To(CoordStruct to) override
+	{
+		++Moves;
+		MovedTo = to;
+	}
+	int Processes = 0;
+	int Moves = 0;
+	CoordStruct MovedTo{0, 0, 0};
+};
+
+class FakeMech : public ConcreteLocomotion<MechLocomotionClass>
+{
+public:
+	long Load(IStream *) override { return 0; }
+	bool Process() override
+	{
+		++Processes;
+		return true;
+	}
+	void Move_To(CoordStruct to) override
+	{
+		++Moves;
+		MovedTo = to;
+	}
+	int Processes = 0;
+	int Moves = 0;
+	CoordStruct MovedTo{0, 0, 0};
+};

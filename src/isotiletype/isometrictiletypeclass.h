@@ -213,4 +213,5 @@ public:
 	static int DirtRoadCurve;     // 0xABC1D4
 	static int DirtRoadStraight;  // 0xAA10AC
 	static int PavedRoadSlopes;   // 0xAA1094
+	static int ClearTile;         // 0xAA10B0
 };

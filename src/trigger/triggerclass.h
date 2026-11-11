@@ -5,6 +5,8 @@
 #include "runtime/vectorclass.h"
 
 class HouseClass;
+class ObjectClass;
+class TechnoClass;
 class TriggerTypeClass;
 
 // A live map trigger: an AbstractClass (0x24 bytes) followed by its type,
@@ -84,6 +86,17 @@ public:
 	// Marks the trigger destroyed and queues it in DestroyedObjects (when
 	// the vector takes it).
 	void Destroy();
+
+	// `event` happened (to `object`, by `source`): asks every event of
+	// the type that has not occurred yet (TEventClass::HasOccured, with
+	// the house of the type's country). An event that has occurred, now
+	// or before, hands its house to the trigger when it has one, and its
+	// bit is kept when `persistent` (which an event's test may set) and
+	// the kind's two state flags allow. True when all events have
+	// occurred, or at once with `forceFire`, which asks none; the timers
+	// are then reset when `persistent`. False for a disabled or
+	// destroyed trigger. YRpp's names.
+	bool RegisterEvent(int event, ObjectClass * object, bool forceFire, bool persistent, TechnoClass * source);
 
 	TriggerTypeClass * Type = nullptr;     // +0x24
 	TriggerClass * NextTrigger = nullptr;  // +0x28

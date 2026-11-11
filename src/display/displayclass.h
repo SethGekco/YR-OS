@@ -3,6 +3,7 @@
 #include "layer/layerclass.h"
 #include "map/mapclass.h"
 
+class HouseClass;
 class ObjectClass;
 class ObjectTypeClass;
 
@@ -82,6 +83,26 @@ public:
 	// (?) Makes the view follow `object`; null stops following. Named by
 	// behavior.
 	void SetObjectToFollow(ObjectClass * object);
+
+	// Slot 37 of the map object's vtable as DisplayClass has it (the
+	// layers above answer through RadarClass::RevealFogShroud, which
+	// forwards here; the hierarchy has no virtuals in this tree): the
+	// cell at `cell` is uncovered for `house`. It loses IsPlot and gains
+	// EdgeRevealed, its gap-generator count goes up (`increase`) or down,
+	// and its shroud and fog pictures are worked out again; a clear shroud
+	// picture sets AltFlags NoFog and a clear fog picture CenterRevealed.
+	// When anything changed, or the cell was not uncovered and mapped
+	// before, it is noted for drawing and MapClass::RevealCheck runs.
+	// With fog of war on, a cell uncovered for the first time loses its
+	// fog (CellClass::CleanFog). Answers whether anything changed.
+	bool RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase);
+
+	// Slot 38: the fog lifts from the cell at `cell`. The cell gains
+	// EdgeRevealed (and loses IsPlot), its fog picture is worked out
+	// again, and so are those of the eight cells around it; see the
+	// definition for what happens to each neighbour. Answers whether the
+	// cell's own picture changed or it was fogged before.
+	bool MapCellFoggedness(CellStruct const * cell, HouseClass * house);
 
 	// The copy SetActiveFoundationCopy keeps (the 50 cells at 0x8A0298;
 	// YRpp: "limited to 50 [!] cells").

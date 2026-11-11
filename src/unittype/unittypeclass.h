@@ -36,6 +36,7 @@ public:
 	bool CanAttackMove() const override { return TechnoTypeClass::CanAttackMove(); }
 
 	int ArrayIndex = -1; // +0xDF8  index in UnitTypeClass::Array
+	bool Harvester = false; // +0xE0E
 
 	// All vehicle types: the DynamicVectorClass<UnitTypeClass*> at 0xA83CE0.
 	static DynamicVectorClass<UnitTypeClass *> Array;

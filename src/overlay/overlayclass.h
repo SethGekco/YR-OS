@@ -1,17 +1,46 @@
 #pragma once
 
 #include "object/objectclass.h"
+#include "runtime/vectorclass.h"
 
 class OverlayTypeClass;
 
 // An overlay placed on a cell (YRpp OverlayClass.h): an ObjectClass
 // followed by its type. The vtable (0x7EF3D4) has ObjectClass's 122
-// slots; only the kind and the type are declared: its other methods
-// (0x5FD000-0x5FE000) are not converted, so every slot it overrides in the
-// executable still runs ObjectClass's body here.
+// slots; the kind, the type, the constructor and Unlimbo are declared: its
+// other methods (0x5FC570-0x5FE000) are not converted, so every other slot
+// it overrides in the executable still runs ObjectClass's body here. That
+// includes Mark (slot 73, 0x5FC570), which is where the executable writes
+// the overlay into its cell: an overlay made by the constructor is only
+// marked down the way a plain object is until that body is converted.
 class OverlayClass : public ObjectClass
 {
 public:
+	// Every overlay object, in creation order: the
+	// DynamicVectorClass<OverlayClass*> at 0xA8EC50.
+	static DynamicVectorClass<OverlayClass *> & Array;
+
+	// (?) The house index the overlay being placed by the constructor is
+	// for, -1 outside it (0x8333BC). Only the unconverted Mark (0x5FC570)
+	// reads it: any value but -1 makes the cell take the wall owner.
+	static int PlacingOwnerIndex;
+
+	// The loading path: nothing but ObjectClass's construction.
+	OverlayClass() = default;
+
+	// An overlay of `type`: a new unique id (AbstractClass::Create_ID),
+	// appended to Array; unless `mapCoords` is the zero cell (the
+	// CellStruct at 0xAC1528) it is put on the map at the middle of that
+	// cell at height 0 (Unlimbo below), with PlacingOwnerIndex holding
+	// `ownerIndex` meanwhile and -1 afterwards.
+	OverlayClass(OverlayTypeClass * type, CellStruct const & mapCoords, int ownerIndex);
+
+	// Slot 54 (+0xD8): false when the cell under `coords` (each
+	// coordinate divided by 256 toward zero; MapClass::GetCellAt) holds a
+	// terrain object (CellClass::GetTerrain(false)); else ObjectClass's
+	// body.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DC7-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

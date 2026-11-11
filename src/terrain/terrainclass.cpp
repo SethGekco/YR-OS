@@ -66,3 +66,40 @@ void TerrainClass::ComputeCRC(CRCEngine & crc) const
 	crc(unknown_rect_D0.X);
 	crc(unknown_rect_D0.Y);
 }
+
+#include "overlaytype/overlaytypeclass.h"
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x71D000 TerrainClass::Unlimbo(CoordStruct const &, DirType)
+bool TerrainClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	if (!ObjectClass::Unlimbo(coords, facing)) {
+		return false;
+	}
+	// The cell under `coords`: each coordinate divided by 256 toward zero,
+	// read once.
+	short const cellX = static_cast<short>(coords.X / 256);
+	short const cellY = static_cast<short>(coords.Y / 256);
+	for (int i = 0; i < 8; ++i) {
+		CellStruct cell;
+		cell.X = static_cast<short>(Unsorted::AdjacentCell[i & 7].X + cellX);
+		cell.Y = static_cast<short>(Unsorted::AdjacentCell[i & 7].Y + cellY);
+		// A byte: it wraps.
+		++MapClass::Instance.GetCellAt(cell)->BlockedNeighbours;
+	}
+	// CoordsToClient writes straight into the object (+0xD8), then the
+	// view's corner is added.
+	CoordStruct buffer;
+	Point2D point{unknown_rect_D0.Width, unknown_rect_D0.Height};
+	TacticalClass::Instance->CoordsToClient(GetRenderCoords(&buffer), &point);
+	unknown_rect_D0.Width = point.X + TacticalClass::Instance->TacticalPos.X;
+	unknown_rect_D0.Height = point.Y + TacticalClass::Instance->TacticalPos.Y;
+	// The cell is looked up again for every read and write.
+	Point2D const leptons{coords.X, coords.Y};
+	CellClass * const under = MapClass::Instance.GetTargetCell(leptons);
+	if (under->OverlayTypeIndex != -1 && OverlayTypeClass::ArrayItems[under->OverlayTypeIndex]->Tiberium) {
+		under->OverlayTypeIndex = -1;
+		under->OverlayData = 0;
+	}
+	return true;
+}

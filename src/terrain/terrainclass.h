@@ -38,6 +38,14 @@ public:
 	// converted.
 	bool Limbo() override = 0;
 
+	// Slot 54 (+0xD8): ObjectClass's body; when that worked, each of the
+	// eight cells around the one under `coords` counts one more blocked
+	// neighbour, the words at +0xD8/+0xDC take where the object is drawn
+	// in map pixels (the client position of GetRenderCoords plus the
+	// view's corner), and ore under the object goes (a cell whose overlay
+	// type is Tiberium loses its overlay).
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
 	// Slot 61 (+0xF4): clears the type's occupation bits (Temperate or
 	// Snow, by the scenario's theater: 1 -> 0x4, 2 -> 0x8, 4 -> 0x10) from
 	// the ground flags of the cell under `coords` (MapClass::GetCellAt).
@@ -51,5 +59,5 @@ public:
 	TerrainTypeClass * Type = nullptr; // +0xC8
 	bool IsBurning = false;            // +0xCC  the terrain object has been ignited
 	bool IsCrumbling = false;          // +0xCD  finish the animation, then go
-	RectangleStruct unknown_rect_D0{}; // +0xD0  YRpp's name; zero until the unconverted constructor (MERGE)
+	RectangleStruct unknown_rect_D0{}; // +0xD0  YRpp's name; zero until the unconverted constructor (MERGE). Unlimbo keeps a point in its last two words (+0xD8, +0xDC)
 };

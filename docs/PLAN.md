@@ -965,6 +965,146 @@ one pinned in `tests/w7l_*`, `tests/w7m_*` or `tests/w7u_*`.
   drawing slots 1-3 and 7-22; the rest of ParticleSystemClass and
   SlaveManagerClass.
 
+## Decisions of wave 8a (2026-11-10)
+
+Foundation pass, 100 functions, every one pinned in `tests/w8a_*`. Chains
+(a) to (g) and (i) of the brief are in; the audio chain under the
+TechnoClass destructor was not started.
+
+- Declared: every field of the wave 7b "Owed" list (YRpp names; `(?)`
+  where chosen by behavior: `CellClass::VisibleFrame` +0x5C,
+  `TechnoClass::ZAdjustBehindRock` / `ZAdjustNearSlope` / `ZAdjustOnSlope`
+  0x843124 / 0x843120 / 0x84311C). The brief's "TechnoTypeClass +0xEB8" is
+  `BuildingTypeClass::Factory`; HouseClass +0x24 is the IHouse interface;
+  BuildingClass +0x4DC is the vtable offset of slot 311 `Place(bool)`
+  (pure with a fake). New enum `DirType` in `objectclass.h`.
+- New classes: `FoggedObjectClass` (`src/foggedobject/`), `ParticleClass`
+  and `ParticleSystemTypeClass` (`src/particle/`), all minimal; `TubeClass`
+  is a real class with constructor, destructor and `Array`;
+  `src/map/cellspread.*`; `src/runtime/timer.cpp`
+  (`CDTimerClass::GetTimeLeft` 0x426630 is the one out-of-line copy; other
+  code keeps its inlined arithmetic).
+- Slots: AbstractClass `QueryInterface` is a virtual with the House,
+  HouseType and Aircraft overrides (Aircraft with an unknown id does AddRef
+  and answers S_OK with a null out; House does not answer IRTTITypeInfo).
+  VectorClass has all seven slots and its real destructor. Base
+  LocomotionClass `GetClassID`/`Load` answer 0; `Save` 0x55AA60 is pure.
+  TechnoClass slot 54 `Unlimbo` is pure for technos (the fake counts and
+  answers `UnlimboResult`); slot 187 has TechnoClass and FootClass bodies;
+  slot 234 is a body; slot 257 is a virtual (BuildingClass 0x458E00 is its
+  override); slot 200 `vt_entry_320` is declared (TechnoClass false,
+  FootClass 0x4DA1D0 pure, fake `MayLeave`). FootClass slot 179 is a body.
+  BuildingClass slots 27, 195, 212, 242 and InfantryClass slots 242, 341
+  are converted; InfantryClass slot 342 `PlayAnim` is pure with a fake.
+  `BuildingTypeClass::LoadBuildup` is slot 48.
+- Recorder fakes stay recorders: slots 54, 179, 187, 234, 242, `Stun`,
+  Mech `Move_To` keep their recording fakes; converted bodies are tested
+  with qualified calls such as `techno.TechnoClass::IsCloseEnough(...)`.
+- Globals now bound to `InitialValues::…`: the planning globals,
+  `PlanningTokenClass::Array`, `SideClass::Array`, `TubeClass::Array`,
+  `OverlayClass::Array`, `TacticalClass::PixelToHeightFactor`.
+  `TacticalClass::HeightToPixelFactor` 0xB0CD48 is still a by-value 0.0
+  although the generator computes `InitialValues::g_b0cd48`; existing tests
+  rely on 0.0 (owed). The vector at 0xA83DC8 is
+  `DynamicVectorClass<ParticleClass *>` but is generated under the name
+  `VeinholeMonsterClass_IsCurrentPosAffected` (the name list looks wrong).
+- The game's square root `Math::sqrt` 0x4CAC40 is not exact: range tests
+  keep clear of boundaries or ask it for the root of a hand-computed sum.
+  Chopped arithmetic is visible: `LoadBuildup` with BuildupTime 0.06 and 3
+  frames gives 17, not 18 (pinned).
+- The map hierarchy has no virtuals: `DisplayClass::RevealFogShroud` (slot
+  37) and `MapCellFoggedness` (slot 38) are plain members;
+  `RadarClass::RevealFogShroud` forwards to `DisplayClass::Instance`
+  (MERGE). The two recursive calls in `MapCellFoggedness` are unreachable
+  with `GetOcclusion` as it is, and are kept.
+- The cell-spread tables (0x561910, 0x5638D0) are hand-converted; the
+  generator classes their initializers as `other`. Quirks kept: entries 319
+  and 322 are both (-3, 11), with (3, -11) missing; step 101 points
+  outward.
+- `MapClass::RevealArea2` quirks kept: radius capped at 10; outer-rings
+  mode skips `NumCells[radius-3]` entries; three fixed cells are never
+  revealed in LAN/Internet games unless the mode answers slot 1; a house is
+  replaced by the player through `RadarVisibleTo` or an alliance plus
+  `AllyReveal`; the fifth parameter is unread.
+- `TacticalClass::RegisterCellAsVisible` acts only with
+  `MapClass::RedrawBitfield == 0` (the tree default is 2), projects with
+  `AdjustForZ(0)`, and uses 799 of the 800 entries.
+- `TEventClass::HasOccured` takes a sixth parameter `source` that YRpp
+  lacks. A variable event on a variable that does not exist answers the low
+  byte of the `persistent` pointer, reproduced as such. Kind 0x14
+  (BuildUnitType) reads +0x274 and kind 0x16 (BuildAircraftType) reads
+  +0x278, so the YRpp names `LastBuiltAircraftType` / `LastBuiltVehicleType`
+  look swapped; the offsets are right. Unknown kinds answer true.
+- `TechnoClass::InRange` (?) 0x6F7220: the flat-distance branch tests
+  `WhatAmI() == 3`, which is AircraftType, so it is dead for technos; kept
+  literally. The arcing branch uses the flat elevation bonus (0x6F70E0),
+  the straight branch the slant one (0x6F6F60).
+- Faults replaced by an observable result, each commented: SpyAsInfantry
+  with no disguise gives false; `RegisterEvent` with a type that has no
+  house passes no house; `ElevationIncrement` 0 gives no bonus;
+  `IsCloseEnough` with a null weapon slot gives false; a fogged building
+  without a picture has no foundation; a typeless object's trail is "no
+  trail".
+- `FacingClass` has both a default constructor (tests, initializers) and
+  the converted `FacingClass(int)`. 0xA8F1B4 is `BridgeHeightCopy` (?).
+- For tests: a test that links a hover locomotor needs a typed owner
+  (`Link_To_Object` reads the type unchecked); fog tests set
+  `MapClass::Instance.RedrawBitfield = 0`; the default `OverlayTypeClass`
+  constructor does not list itself in `Array`; concrete `ParticleClass`
+  and `ParticleSystemTypeClass` need local subclasses (3 and 2 pure
+  slots), a concrete `ParticleSystemClass` only `Update` and `DrawIt`;
+  `ParticleClass::Type` is an `ObjectTypeClass *` until ParticleTypeClass
+  exists; tests that watch frees replace global operator new/delete in
+  their own executable; `w8a_buildup_test` writes and removes small `.SHP`
+  files in its working directory.
+- Still blocked, by the new ledger:
+  - The audio chain: 0x4052F0, 0x407150, 0x407170, 0x4071C0, 0x4071A0,
+    0x405130, 0x405140, 0x405160, 0x4072D0, 0x407420, 0x407450, 0x407520,
+    0x407530 are convertible; then 0x407100, 0x401000, 0x4061D0, 0x406270,
+    0x750AC0, 0x405190, then `VocClass::PlayAt` 0x7509E0, then
+    `SlaveManagerClass::Killed` 0x6B0AE0, the TechnoClass destructor
+    0x6F4500 and the FootClass destructor 0x4D3590 (with the
+    `NotifyInvalidTeam` and `ArrayItems/ArrayCount` merges). InfantryClass
+    slot 342 0x51D6F0 also waits on 0x7509E0.
+  - A cycle to convert as one group once `PlayAt` exists: the AnimClass
+    constructor 0x421EA0 <-> `AnimClass::Start` 0x424CE0 <->
+    `CellClass::RecalcAttributes` 0x47D2B0 (with 0x424F00, 0x480A80,
+    0x489280, 0x56D460, 0x584550, `SetupLAT` 0x47CA80, isotile 0x547370).
+    The AnimClass constructor blocks `ObjectClass::ReceiveDamage` 0x5F5390,
+    Hover `Process` 0x514310 and `OverlayClass::Mark` 0x5FC570.
+  - `TagClass::RaiseEvent` 0x6E53A0 <- `FireActions` 0x7265C0 <-
+    `TActionClass::Execute` 0x6DD8B0 (0x452260, 0x452360, 0x457DE0,
+    0x46B640, 0x48A620, 0x4AC660, 0x4AC8C0, 0x4ACAC0, 0x4F4480, 0x4F9B70
+    and more; the handlers 0x6E2970, 0x6E3300.., 0x6E4200, 0x6E0080 are
+    convertible now). `RaiseEvent` blocks `TechnoClass::Select` 0x6FBFA0
+    (0x637840 is convertible).
+  - Slot 54 `Unlimbo` bodies: TechnoClass 0x6F6CA0 <- 0x502A80, 0x567DA0,
+    0x6557F0; Foot 0x4D7170, Infantry 0x51DFF0, Unit 0x737BA0, Aircraft
+    0x414310 and Building 0x440580 chain behind it. BuildingClass slot 311
+    0x445F80 misses thirteen callees. FootClass slot 200 0x4DA1D0 <-
+    0x6EC300 <- 0x6915D0.
+  - Lighting, unchanged: 0x555DA0 (<- 0x48E740, 0x48EBF0, 0x4BBC90,
+    0x556090) -> 0x544E70; 0x5558E0 (convertible) -> 0x484180 -> 0x484050,
+    0x483E30 -> LightSourceClass 0x554D50 -> 0x554AF0 -> 0x555150.
+  - Locomotors: Hover `Move_To` 0x514D90 <- 0x514F70, 0x5164D0; Hover
+    `Load` 0x5170B0 <- 0x4C91C0, 0x55AAC0; Mech `Process` 0x5B0060 <-
+    0x5B01C0; Mech `Load` 0x5B19A0 <- 0x55AAC0. TubeClass Load 0x7281A0 <-
+    0x410380, Save 0x7281E0 <- 0x410320. FoggedObjectClass constructors
+    0x4D08B0, 0x4D0EF0 <- 0x4D2DB0, 0x4D2E40; destructor 0x4D1650 <-
+    0x4D2F00.
+- Convertible now: the Jumpjet constructor 0x54AC40 (no
+  `JumpjetLocomotionClass` exists yet: Persist vtable 0x7ECE34,
+  ILocomotion vtable 0x7ECD68, third interface vtable 0x7ECD44 at +0x18; a
+  CoordStruct at +0x40, `FacingClass(Rules +0x40C)` at +0x54 followed by
+  `SetDesired(0x4000)` and `SetCurrent(0x4000)`); Hover `Draw_Matrix`
+  0x513F40; `BuildingClass::Mark` 0x43F180; InfantryClass slot 320
+  0x51DAF0; `MixFileClass::Retrieve` 0x5B40B0 (then 0x5F9070, AnimTypeClass
+  0x427B50); 0x4A1DB0 (then 0x410BE0, `SideClass::ComputeCRC` 0x6A4710);
+  `AssignStartingPositionsToHouse` 0x5D6890; `RespawnStartingBuildings`
+  0x50D320; `GScreenClass::UpdatePrimarySurface` 0x4F4780;
+  `TechnoClass::SelectWeapon` 0x6F3330;
+  `VeinholeMonsterClass::RecalculateSpread` 0x74E6B0.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

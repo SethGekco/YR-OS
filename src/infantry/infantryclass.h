@@ -91,6 +91,30 @@ public:
 	// Slot 128 (+0x200). Pure: 0x521B60 is not converted.
 	bool ReadyToNextMission() const override = 0;
 
+	// Slot 242 (+0x3C8). For a new target a living infantry stops firing
+	// and goes back to its rest sequence (PlayAnim, slot 342: Deployed
+	// when it plays one of the four deployed sequences, Prone when
+	// Crawling, else Ready), and the rocker link (DirectRockerLinkedUnit)
+	// is cut on both sides. Then, unless it is deployed with a type that
+	// does not DeployFire: the next step of the path is dropped,
+	// TechnoClass's body takes the target, and an Infiltrate type with no
+	// destination is sent into a building it may enter (SetDestination,
+	// slot 288, with true): an Agent into a Spyable one, anyone else into
+	// a Capturable one. unknown_bool_68E is cleared at the end. A
+	// deployed infantry that does not DeployFire keeps its target.
+	void SetTarget(AbstractClass * target) override;
+
+	// Slot 341 (+0x554), the first of InfantryClass's own (YRpp
+	// IsDeployed): a Deployer type playing Deploy, Deployed, DeployedFire
+	// or DeployedIdle.
+	virtual bool IsDeployed() const;
+
+	// Slot 342 (+0x558), the second (YRpp PlayAnim): starts a sequence.
+	// Pure: the body (0x51D6F0, 1,013 bytes) needs VocClass::PlayAt
+	// (0x7509E0).
+	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame) = 0;
+
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
 	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing
+	bool Crawling = false;               // +0x6DB
 };

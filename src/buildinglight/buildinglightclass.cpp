@@ -78,3 +78,15 @@ void BuildingLightClass::PointerExpired(AbstractClass * object, bool removed)
 		OwnerObject = nullptr;
 	}
 }
+
+#include "layer/logicclass.h"
+
+// gamemd 0x437050 BuildingLightClass::Unlimbo(CoordStruct const &, DirType)
+bool BuildingLightClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	if (ObjectClass::Unlimbo(coords, facing)) {
+		LogicClass::Instance.AddObject(this, false);
+		return true;
+	}
+	return false;
+}

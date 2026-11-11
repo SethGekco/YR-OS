@@ -30,7 +30,7 @@ void Check(char const * what, bool ok)
 	}
 }
 
-class RecordingLocomotor : public LocomotionClass
+class RecordingLocomotor : public FakeLocomotion
 {
 public:
 	bool Power_On() override

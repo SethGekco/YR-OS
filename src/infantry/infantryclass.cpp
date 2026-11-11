@@ -62,3 +62,62 @@ bool InfantryClass::IsDying() const
 		return false;
 	}
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+
+// The four sequences of a deployed infantry (0x1B..0x1E), tested in line
+// by the functions below.
+static bool Is_Deployed_Sequence(Sequence sequence)
+{
+	return sequence == Sequence::Deploy || sequence == Sequence::Deployed
+		|| sequence == Sequence::DeployedFire || sequence == Sequence::DeployedIdle;
+}
+
+// gamemd 0x5228D0 InfantryClass::IsDeployed() const
+bool InfantryClass::IsDeployed() const
+{
+	return Type->Deployer && Is_Deployed_Sequence(SequenceAnim);
+}
+
+// gamemd 0x51B1F0 InfantryClass::SetTarget(AbstractClass*)
+void InfantryClass::SetTarget(AbstractClass * target)
+{
+	if (target != Target) {
+		if (Health > 0) {
+			IsFiring = false;
+			// slot 342
+			if (Is_Deployed_Sequence(SequenceAnim)) {
+				PlayAnim(Sequence::Deployed, false, false);
+			} else if (Crawling) {
+				PlayAnim(Sequence::Prone, false, false);
+			} else {
+				PlayAnim(Sequence::Ready, false, false);
+			}
+		}
+		// Target is read again: PlayAnim is a virtual call.
+		if (target != Target && DirectRockerLinkedUnit != nullptr) {
+			DirectRockerLinkedUnit->DirectRockerLinkedUnit = nullptr;
+			DirectRockerLinkedUnit = nullptr;
+		}
+	}
+	if (Is_Deployed_Sequence(SequenceAnim) && !Type->DeployFire) {
+		return;
+	}
+	PathDirections[0] = -1;
+	TechnoClass::SetTarget(target);
+	if (Destination == nullptr && Type->Infiltrate) {
+		BuildingClass * const building = target != nullptr && target->WhatAmI() == AbstractType::Building
+			? static_cast<BuildingClass *>(target) : nullptr;
+		if (!Type->Agent) {
+			if (building != nullptr && building->Type->Capturable) {
+				SetDestination(target, true); // slot 288
+				unknown_bool_68E = false;
+				return;
+			}
+		} else if (building != nullptr && building->Type->Spyable) {
+			SetDestination(target, true);
+		}
+	}
+	unknown_bool_68E = false;
+}

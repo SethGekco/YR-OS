@@ -47,14 +47,14 @@ public:
 
 // A locomotor that answers Is_Powered through its own override, to show
 // Power_On goes through the vtable.
-class Stubborn : public LocomotionClass
+class Stubborn : public FakeLocomotion
 {
 public:
 	bool Is_Powered() override { return !Powered; }
 };
 
 // Counts destructions for the Release test.
-class Counted : public LocomotionClass
+class Counted : public FakeLocomotion
 {
 public:
 	explicit Counted(int & deaths) : Deaths(deaths) {}
@@ -66,7 +66,7 @@ public:
 
 int main()
 {
-	LocomotionClass loco;
+	FakeLocomotion loco;
 	Check("constructor", loco.LinkedTo == nullptr && loco.Owner == nullptr && loco.Powered && loco.Dirty && loco.RefCount == 0);
 
 	Thing thing;
@@ -111,11 +111,11 @@ int main()
 	Check("the empty stubs leave the fields alone", loco.LinkedTo == &thing && loco.Owner == &thing && loco.Powered);
 
 	// The no-init constructor clears only LinkedTo (+0x0C).
-	alignas(LocomotionClass) unsigned char raw[sizeof(LocomotionClass)];
+	alignas(FakeLocomotion) unsigned char raw[sizeof(FakeLocomotion)];
 	for (unsigned char & byte : raw) {
 		byte = 0xAB;
 	}
-	LocomotionClass * noinit = new (raw) LocomotionClass(LocomotionClass::NoInit{});
+	LocomotionClass * noinit = new (raw) FakeLocomotion(LocomotionClass::NoInit{});
 	Check("noinit clears LinkedTo", noinit->LinkedTo == nullptr);
 	Check("noinit leaves the rest", noinit->RefCount == static_cast<int>(0xABABABABu));
 	noinit->~LocomotionClass();

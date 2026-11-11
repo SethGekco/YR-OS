@@ -45,7 +45,7 @@ public:
 };
 
 // A locomotor that answers the air layer (ILocomotion slot 29).
-class Airborne : public LocomotionClass
+class Airborne : public FakeLocomotion
 {
 public:
 	Layer In_Which_Layer() override { return Layer::Air; }

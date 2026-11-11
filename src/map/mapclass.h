@@ -240,6 +240,16 @@ public:
 	// on the global map, the tables on `this`.
 	int GetMovementZoneType(CellStruct const & cell, MovementZone movementZone, bool isBridge) const;
 
+	// (?) Whether something moving by `movementZone` can get from the
+	// cell `from` to the cell `to`: both lie in the same zone
+	// (GetMovementZoneType, each with its own bridge flag). No zone (-1)
+	// always can. So can a start outside the usable area but on the map
+	// (IsWithinUsableArea / the CoordinatesLegal test, both on the global
+	// map), and, with `mayLeave`, a way from inside the usable area to a
+	// cell outside it but on the map. Named by behavior.
+	bool AreCellsInSameZone(CellStruct const * from, CellStruct const * to, int movementZone,
+		bool fromOnBridge, bool toOnBridge, bool mayLeave) const;
+
 	// A position `distance` leptons from `coords` in a random direction
 	// (one of 256, from the scenario's random numbers), at the same
 	// height; `coords` itself when that falls outside the 512 x 512 cell
@@ -256,6 +266,30 @@ public:
 	// InvalidCell, which gets the step's coordinates. The map object itself
 	// is not read: the cells and the radar are MapClass::Instance's.
 	void RevealCheck(CellClass * cell, HouseClass * house, bool refreshRadar);
+
+	// Uncovers the cells within `radius` cells (at most 10) of `coords`
+	// for `house`, walking Unsorted::CellSpreadTable. The centre is not
+	// the cell under `coords` but the one drawn there: raised ground
+	// moves it down the screen by one cell for every 30 pixels of rise.
+	// Parameters after the house (YRpp gives them no names but the fifth,
+	// "RevealByHeight", which the function never reads):
+	//   outerRingsOnly (?)  with [General] RevealByHeight off and a radius
+	//                       above 2, only the cells of the outer three
+	//                       rings are visited (a revealer that moved);
+	//   fogOnly (?)         lift the fog (MapCellFoggedness) from mapped
+	//                       cells instead of the shroud (RevealFogShroud);
+	//   heightCheck (?)     with [General] RevealByHeight on, a cell is
+	//                       skipped when the ground one step toward the
+	//                       centre is more than three levels above
+	//                       `coords`;
+	//   increase            handed to RevealFogShroud.
+	// Nothing happens unless the centre is on the map, the radius is not
+	// 0, and the house is the player at this computer or reveals for it:
+	// one whose RadarVisibleTo lists the player, or an ally of the player
+	// when [General] AllyReveal is on (the calls then name the player).
+	// Without a house only a game without a player reveals.
+	void RevealArea2(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
+		bool unused, bool fogOnly, bool heightCheck, bool increase);
 
 	// Deselects every selected object (ObjectClass::CurrentObjects, each
 	// through its Deselect), forgets the last selection command and

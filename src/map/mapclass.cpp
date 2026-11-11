@@ -1,6 +1,16 @@
 #include "map/mapclass.h"
 
+#include "display/displayclass.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "map/cellspread.h"
+#include "mpgamemode/mpgamemodeclass.h"
+#include "radar/radarclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "session/sessionclass.h"
+#include "tactical/tacticalclass.h"
 
 CellClass MapClass::InvalidCell;
 int MapClass::LevelHeight = 104;
@@ -1178,3 +1188,159 @@ template bool DynamicVectorClass<CellClass *>::SetCapacity(int, CellClass * *);
 template void DynamicVectorClass<CellClass *>::Clear();
 // gamemd 0x5AD0C0 DynamicVectorClass<CellClass *>::FindItemIndex(CellClass * const &) const
 template int DynamicVectorClass<CellClass *>::FindItemIndex(CellClass * const &) const;
+
+// gamemd 0x5678E0 MapClass::RevealArea2(CoordStruct *, int, HouseClass *, DWORD, BYTE, BYTE, BYTE, BYTE)
+void MapClass::RevealArea2(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
+	bool /*unused*/, bool fogOnly, bool heightCheck, bool increase)
+{
+	int const level = coords->Z / LevelHeight; // 0xABDE88
+
+	// The centre: one cell down the screen for every 30 pixels the height
+	// lifts the point (the division is toward zero; AdjustForZ is asked
+	// twice, once per axis).
+	int const x = coords->X + (TacticalClass::AdjustForZ(coords->Z) / -30) * 256;
+	int const y = coords->Y + (TacticalClass::AdjustForZ(coords->Z) / -30) * 256;
+	CellStruct const centre{static_cast<short>(x / 256), static_cast<short>(y / 256)};
+	CellStruct const real{static_cast<short>(coords->X / 256), static_cast<short>(coords->Y / 256)};
+	// What the height check subtracts again, two cells more than the
+	// centre was moved by.
+	CellStruct const shift{static_cast<short>(centre.X - real.X - 2), static_cast<short>(centre.Y - real.Y - 2)};
+
+	// A LAN or internet game whose mode does not answer slot 1 (only the
+	// cooperative mode does).
+	bool online = false;
+	if ((SessionClass::Instance.GameMode == 3 || SessionClass::Instance.GameMode == 4)
+		&& SessionClass::Instance.MPGameMode != nullptr) { // +0x04
+		online = !SessionClass::Instance.MPGameMode->vt_entry_04();
+	}
+
+	// CoordinatesLegal inlined, on this map's rectangle.
+	if (!CoordinatesLegal(centre)) {
+		return;
+	}
+	if (radius == 0) {
+		return;
+	}
+	if (radius > 10) {
+		radius = 10;
+	}
+
+	int count = CellSpread::NumCells[radius];
+	CellStruct const * offsets = Unsorted::CellSpreadTable;
+	CellStruct const * steps = Unsorted::CellSpreadInwardStep;
+	if (!RulesClass::Instance->RevealByHeight && outerRingsOnly && radius > 2) { // +0x17EE
+		int const skip = CellSpread::NumCells[radius - 3];
+		count -= skip;
+		offsets += skip;
+		steps += skip;
+	}
+
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (house != nullptr && player != nullptr && house != player) {
+		if ((house->RadarVisibleTo & (1u << (player->Type->ArrayIndex & 0x1F))) != 0) { // +0x54E4
+			house = player;
+		}
+		if (house != player && house->IsAlliedWith(player) && RulesClass::Instance->AllyReveal) { // +0x17E7
+			house = player;
+		}
+	}
+	if (house != player) {
+		return;
+	}
+
+	for (; count != 0; --count, ++offsets, ++steps) {
+		// 16-bit sums.
+		CellStruct cell{static_cast<short>(centre.X + offsets->X), static_cast<short>(centre.Y + offsets->Y)};
+		if (!CoordinatesLegal(cell)) {
+			continue;
+		}
+		int const across = cell.X - centre.X;
+		if ((across < 0 ? -across : across) > radius) {
+			continue;
+		}
+		// The distance in whole cells, cut to 16 bits: sqrt(dy * dy +
+		// dx * dx) through _ftol.
+		short const dx = static_cast<short>(cell.X - centre.X);
+		short const dy = static_cast<short>(cell.Y - centre.Y);
+		short const distance = static_cast<short>(FPU::Ftol(Math::sqrt(
+			static_cast<double>(dy) * static_cast<double>(dy) + static_cast<double>(dx) * static_cast<double>(dx))));
+		if (distance > radius) {
+			continue;
+		}
+
+		// GetCellAt inlined on this map's cells (+0x13C).
+		CellClass * const target = GetCellAt(cell);
+
+		if (heightCheck && RulesClass::Instance->RevealByHeight) {
+			// The cell one step toward the centre, taken back by `shift`;
+			// looked up on the global map (0x87F924), not on `this`.
+			CellStruct const inward{static_cast<short>(steps->X + (cell.X - shift.X)),
+				static_cast<short>(steps->Y + (cell.Y - shift.Y))};
+			if (Instance.GetCellAt(inward)->Level > level + 3) { // +0x11B
+				continue;
+			}
+		}
+
+		unsigned const flags = target->Flags; // +0x140
+		int const mapX = target->MapCoords.X; // +0x24
+		target->Flags = flags & ~static_cast<unsigned>(CellFlag::IsPlot);
+
+		if (fogOnly) {
+			// Only cells still fogged somewhere, and only mapped ones.
+			if (((flags & static_cast<unsigned>(CellFlag::CenterRevealed)) == 0
+					|| (flags & static_cast<unsigned>(CellFlag::EdgeRevealed)) == 0)
+				&& (target->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0) { // +0x12C
+				// Slot 38's one body, called by address on the map object.
+				DisplayClass::Instance.MapCellFoggedness(&cell, house);
+			}
+			continue;
+		}
+
+		if (online) {
+			// Quirk: three fixed cells are never uncovered in such a game,
+			// (7, width + 5), (13, width + 11) and (height + 13, height +
+			// width - 15). A cell with X 7 or 13 and the other Y still
+			// goes on to the third test.
+			int const mapY = target->MapCoords.Y; // +0x26
+			if (mapX == 7) {
+				if (mapY == MapRect.Width + 5) {
+					continue;
+				}
+			} else if (mapX == 13) {
+				if (mapY == MapRect.Width + 11) {
+					continue;
+				}
+			}
+			if (mapX == MapRect.Height + 13 && mapY == MapRect.Height - 15 + MapRect.Width) {
+				continue;
+			}
+		}
+		// RadarClass's slot 37 body, called by address on the map object.
+		RadarClass::Instance.RevealFogShroud(&cell, house, increase);
+	}
+}
+
+// gamemd 0x56D100 MapClass::AreCellsInSameZone(CellStruct *, CellStruct *, int, bool, bool, bool) const (?)
+bool MapClass::AreCellsInSameZone(CellStruct const * from, CellStruct const * to, int movementZone,
+	bool fromOnBridge, bool toOnBridge, bool mayLeave) const
+{
+	if (movementZone == -1) {
+		return true;
+	}
+	// Both area tests are the global map's (0x87F7E8; its rectangle at
+	// 0x87F8DC), CoordinatesLegal inlined.
+	bool const fromUsable = Instance.IsWithinUsableArea(*from, true);
+	bool const fromLegal = Instance.CoordinatesLegal(*from);
+	if (!fromUsable && fromLegal) {
+		return true;
+	}
+	bool const toUsable = Instance.IsWithinUsableArea(*to, true);
+	bool const toLegal = Instance.CoordinatesLegal(*to);
+	if (mayLeave && fromUsable && !toUsable && toLegal) {
+		return true;
+	}
+	// The zones are asked of `this`, the destination's first.
+	int const toZone = GetMovementZoneType(*to, static_cast<MovementZone>(movementZone), toOnBridge);
+	int const fromZone = GetMovementZoneType(*from, static_cast<MovementZone>(movementZone), fromOnBridge);
+	return fromZone == toZone;
+}
