@@ -70,6 +70,20 @@ struct AudioLevelsTag
 	// (which makes it Immediate).
 	void Init();
 
+	// (?) Updates the three levels, one after the other. Named by behavior.
+	void Update();
+
+	// (?) Whether any of the three is flagged Changed. Named by behavior.
+	bool AnyChanged() const;
+
+	// (?) Clears the Changed flag of all three. Named by behavior.
+	void ClearChanged();
+
+	// (?) `percent` hundredths of the middle level's whole part (its
+	// Current, shifted right by 16, times `percent`, over 100, signed).
+	// Named by behavior; the percentage arrives in EDX.
+	int ScaleByMiddle(int percent) const;
+
 	VolumeStruct Volume;     // +0x00  0 .. 0x4000
 	VolumeStruct unknown_28; // +0x28  starts at 100
 	VolumeStruct Pan;        // +0x50  0 (left) .. 0x4000 (right)

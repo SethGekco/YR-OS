@@ -7,6 +7,7 @@
 class AnimClass;
 class TechnoClass;
 class WarheadTypeClass;
+class WeaponTypeClass;
 
 // A projectile in flight (YRpp BulletClass.h): an ObjectClass followed by
 // its type, firer, flight data and target. Only the type and the target are
@@ -22,6 +23,15 @@ public:
 	// code writes that many bytes of (0x160).
 	// gamemd 0x46B540 BulletClass::Size() const
 	int Size() const override { return 0x160; }
+
+	// The weapon the projectile was fired from (YRpp SetWeaponType /
+	// GetWeaponType).
+	void SetWeaponType(WeaponTypeClass * weapon);
+	WeaponTypeClass * GetWeaponType() const;
+
+	// Slot 6 (+0x18), IPersistStream: AbstractClass's part
+	// (Internal_Save) and nothing more.
+	long Save(IStream * stream, int clearDirty) override;
 
 	// Slots 1 and 2 (+0x04, +0x08), IUnknown: bullets, unlike every other
 	// game object, are reference counted for real (the projectile
@@ -86,6 +96,7 @@ public:
 	WarheadTypeClass * WH = nullptr;  // +0x128
 	unsigned char AnimFrame = 0;       // +0x12C
 	unsigned char AnimRateCounter = 0; // +0x12D
+	WeaponTypeClass * WeaponType = nullptr; // +0x130
 	int DamageMultiplier = 0;         // +0x150  in 256ths
 	AnimClass * NextAnim = nullptr;   // +0x154
 	bool SpawnNextAnim = false;       // +0x158

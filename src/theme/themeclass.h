@@ -23,6 +23,8 @@ static_assert(sizeof(ThemeControl) == 0x290);
 // +0x14) that the converted methods read are declared; names from YRpp's
 // ThemeClass.h. Converted from gamemd 0x720940 / 0x7209B0 / 0x720E50 /
 // 0x721210 / 0x721270 / 0x721140 / 0x7211E0.
+class AudioStream;
+
 class ThemeClass
 {
 public:
@@ -69,8 +71,30 @@ public:
 	// known from the pseudocode (a path's 260 is assumed).
 	static char FilenameBuffer[260];
 
+	// Asks for theme `index` to be played next (QueuedTheme). Nothing
+	// happens without music files (ScoresPresent), without a sound device
+	// (Audio::HasDevice) or with the music switched off (MusicOff). For an
+	// index other than -1, -2 and the last theme, and with a stream: a
+	// fade that had been asked for and has finished halts the stream;
+	// then a stream that is (still) playing is told to fade out and
+	// IsFading is set.
+	void Queue(int index);
+
+	// Whether the music files were found (YRpp ScoresPresen[t], 0xA8EC74).
+	static bool ScoresPresent;
+	// (?) Set by the command-line parser (0x52F620): the theme player and
+	// the announcer (0x752760) do nothing while it is set (0xA8ED64).
+	// Named by behavior.
+	static bool MusicOff;
+
 	bool IsScoreRepeat;            // +0x10 the current theme repeats
 	bool IsScoreShuffle;           // +0x12 themes play in random order
 	ThemeControl ** Themes_Items;  // +0x18 DynamicVectorClass::Items
 	int Themes_Count;              // +0x24 DynamicVectorClass::Count
+	// (Declared after the older members so that the tests' aggregate
+	// initializers keep their meaning; the offsets are the executable's.)
+	int LastTheme = 0;             // +0x04 YRpp: the theme that cannot be selected randomly
+	int QueuedTheme = 0;           // +0x08 the next theme to be played
+	bool IsFading = false;         // +0x11 a fade-out of the stream has been asked for
+	AudioStream * Stream = nullptr; // +0x2C
 };

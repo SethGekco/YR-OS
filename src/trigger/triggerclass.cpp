@@ -321,3 +321,10 @@ template int DynamicVectorClass<TriggerClass *>::FindItemIndex(TriggerClass * co
 template int VectorClass<TriggerClass *>::GetItemIndex(TriggerClass * const *) const;
 // gamemd 0x4E8590 VectorClass<TriggerClass *>::GetItem(int) const
 template TriggerClass * VectorClass<TriggerClass *>::GetItem(int) const;
+
+// gamemd 0x7268F0 TriggerClass::Enable() (?)
+void TriggerClass::Enable()
+{
+	Enabled = true;
+	ResetTimers();
+}

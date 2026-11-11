@@ -1,5 +1,7 @@
 #pragma once
 
+#include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
 #include "types/objecttypeclass.h"
 
 // The type of a particle system (YRpp ParticleSystemTypeClass.h): an
@@ -9,12 +11,40 @@
 // is ObjectTypeClass's 40 slots with ten entries of its own: 3, 5, 6, 8,
 // 11, 12, 13, 25, 32 and 35.
 //
-// Not converted: the constructor (0x6440A0), the destructor (0x644960; the
-// compiler's stands in), Load 0x6447E0 and Save 0x644830 (not declared),
-// and the pure slots below. No field of its own is declared yet.
+// Not converted: Load 0x6447E0 and Save 0x644830 (they answer
+// AbstractClass's 0) and LoadFromINI (slot 25, pure below). Field names
+// and offsets from YRpp, checked against the constructor and the checksum
+// body.
 class ParticleSystemTypeClass : public ObjectTypeClass
 {
 public:
+	// Every particle system type (0xA83D68): the generated g_a83d68 of
+	// game/initialvalues.h.
+	static DynamicVectorClass<ParticleSystemTypeClass *> & Array;
+
+	// The loading path and the tests (see AbstractTypeClass()): not in
+	// Array.
+	ParticleSystemTypeClass() = default;
+
+	// A type named `id`: ObjectTypeClass's defaults; holds no particle
+	// type (-1), does not spawn, one spawn frame, a particle cap of 50, no
+	// behaviour and no lifetime (-1 each), 0.1 particles per coordinate, a
+	// spiral delta of 0.025 and radius of 25, everything else zero; a new
+	// unique id; appended to Array; and a logic type (IsLogic).
+	explicit ParticleSystemTypeClass(char const * id);
+
+	// Slot 8 (+0x20), the deleting destructor with the body inline: the
+	// type is announced as gone and leaves Array; then ObjectTypeClass's
+	// destructor.
+	~ParticleSystemTypeClass() override;
+
+	// (?) The BehavesLike number of a name: "Smoke" 0, "Gas" 1, "Fire" 2,
+	// "Spark" 3, "Railgun" 4 (case-insensitive; the table at 0x836EE0,
+	// whose first two names are the other way round from the particle
+	// types' table), -1 for any other. A __fastcall static with the name
+	// in ECX. Named by behavior.
+	static int FindBehavesLike(char const * name);
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044A-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
@@ -27,8 +57,10 @@ public:
 	// gamemd 0x644920 ParticleSystemTypeClass::Size() const
 	int Size() const override { return 0x310; }
 
-	// Slot 13 (+0x34). Pure: the body (0x644700) is not converted.
-	void ComputeCRC(CRCEngine & crc) const override = 0;
+	// Slot 13 (+0x34): AbstractTypeClass's part, then HoldsWhat, Spawns,
+	// SpawnFrames, Slowdown, ParticleCap, SpawnRadius, SpawnCutoff,
+	// SpawnTranslucencyCutoff, BehavesLike and Lifetime.
+	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 25 (+0x64). Pure: the body (0x6442D0) is not converted.
 	bool LoadFromINI(INIClass * ini) override = 0;
@@ -50,4 +82,28 @@ public:
 		(void)owner;
 		return nullptr;
 	}
+
+	int HoldsWhat = 0;                    // +0x294  index into ParticleTypeClass::Array, -1 for none
+	bool Spawns = false;                  // +0x298
+	int SpawnFrames = 0;                  // +0x29C
+	float Slowdown = 0.0f;                // +0x2A0
+	int ParticleCap = 0;                  // +0x2A4
+	int SpawnRadius = 0;                  // +0x2A8
+	float SpawnCutoff = 0.0f;             // +0x2AC
+	float SpawnTranslucencyCutoff = 0.0f; // +0x2B0
+	int BehavesLike = 0;                  // +0x2B4  YRpp enum BehavesLike
+	int Lifetime = 0;                     // +0x2B8
+	float SpawnDirection[3] = {};         // +0x2BC  YRpp Vector3D<float>
+	double ParticlesPerCoord = 0.0;       // +0x2C8
+	double SpiralDeltaPerCoord = 0.0;     // +0x2D0
+	double SpiralRadius = 0.0;            // +0x2D8
+	double PositionPerturbationCoefficient = 0.0; // +0x2E0
+	double MovementPerturbationCoefficient = 0.0; // +0x2E8
+	double VelocityPerturbationCoefficient = 0.0; // +0x2F0
+	double SpawnSparkPercentage = 0.0;    // +0x2F8
+	int SparkSpawnFrames = 0;             // +0x300
+	int LightSize = 0;                    // +0x304
+	ColorStruct LaserColor{};             // +0x308
+	bool Laser = false;                   // +0x30B
+	bool OneFrameLight = false;           // +0x30C
 };

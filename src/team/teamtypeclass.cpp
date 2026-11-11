@@ -235,3 +235,15 @@ template int VectorClass<TeamTypeClass const *>::FindItemIndex(TeamTypeClass con
 template int VectorClass<TeamTypeClass const *>::GetItemIndex(TeamTypeClass const * const *) const;
 // gamemd 0x50E6F0 VectorClass<TeamTypeClass const *>::GetItem(int) const
 template TeamTypeClass const * VectorClass<TeamTypeClass const *>::GetItem(int) const;
+
+// gamemd 0x6F2070 TeamTypeClass::GetHouse()
+HouseClass * TeamTypeClass::GetHouse() const
+{
+	if (Owner != nullptr) { // +0xC4
+		return Owner;
+	}
+	if (HouseClass::Index_IsMP(idxHouse)) { // +0xC8
+		return HouseClass::FindByPlayerAt(idxHouse);
+	}
+	return nullptr;
+}

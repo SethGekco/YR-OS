@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cell/cellclass.h"
+#include "runtime/hashtable.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
@@ -15,19 +16,155 @@ class WarheadTypeClass;
 // ZoneConnectionClass), 0x10 bytes: the cells on either side.
 struct ZoneConnectionClass
 {
+	// Both cells 0,0, the flag clear, and -1 in the word at +0x0C (not a
+	// null pointer: FindZoneConnection passes over such an entry).
+	ZoneConnectionClass();
+	// In line in the executable (no marker); keeps brace initialization
+	// working.
+	ZoneConnectionClass(CellStruct const & from, CellStruct const & to, bool flag, CellClass * cell)
+		: FromMapCoords(from), ToMapCoords(to), unknown_bool_08(flag), Cell(cell) {}
+
 	CellStruct FromMapCoords;  // +0x00
 	CellStruct ToMapCoords;    // +0x04
 	bool unknown_bool_08;      // +0x08  YRpp's name
-	CellClass * Cell;          // +0x0C
+	CellClass * Cell;          // +0x0C  YRpp's name and type; the constructor stores -1 here
 };
 
-// Equality for DynamicVectorClass<ZoneConnectionClass>::FindItemIndex
-// (YRpp defines it as a member); every field must match.
+// Equality as the executable's vector members have it (0x5896A0, 0x5894D0,
+// 0x589300): the two cells; the flag and the last word are not compared.
+// (YRpp's operator compares all four fields.)
 inline bool operator==(ZoneConnectionClass const & left, ZoneConnectionClass const & right)
 {
-	return left.FromMapCoords == right.FromMapCoords && left.ToMapCoords == right.ToMapCoords
-		&& left.unknown_bool_08 == right.unknown_bool_08 && left.Cell == right.Cell;
+	return left.FromMapCoords.X == right.FromMapCoords.X && left.FromMapCoords.Y == right.FromMapCoords.Y
+		&& left.ToMapCoords.X == right.ToMapCoords.X && left.ToMapCoords.Y == right.ToMapCoords.Y;
 }
+
+// The vector members the executable has of its own for this element type:
+// SetCapacity builds every new element with the constructor above. Defined
+// in map/mapzones.cpp.
+template<>
+bool VectorClass<ZoneConnectionClass>::SetCapacity(int capacity, ZoneConnectionClass * items);
+template<>
+bool DynamicVectorClass<ZoneConnectionClass>::SetCapacity(int capacity, ZoneConnectionClass * items);
+
+// What stands in a cell's way (YRpp GeneralDefinitions.h, PassabilityType):
+// the value of CellLevelPassabilityStruct::CellPassability and the column of
+// MapClass::MovementAdjustArray.
+enum class PassabilityType : unsigned
+{
+	Passable = 0,
+	Crushable = 1,
+	Destroyable = 2, // tree or wall
+	Beach = 3,
+	Water = 4,
+	HasFreeSpots = 5,
+	Impassable = 6,
+	OutsideMap = 7,
+};
+
+// One neighbour of a subzone (YRpp MapClass.h), 8 bytes: the neighbour's
+// number and a flag. The executable builds every element of a vector of
+// these as {0, 0} (0x58AC70, 0x589190) and compares two by the number
+// alone (0x5892D0, 0x40B140, 0x40B2A0).
+struct SubzoneConnectionStruct
+{
+	unsigned unknown_dword_0 = 0;     // +0x00  the neighbouring subzone
+	unsigned char unknown_byte_4 = 0; // +0x04  set when the two meet outside the block being rebuilt (0x5824A0)
+};
+static_assert(sizeof(SubzoneConnectionStruct) == 8);
+
+inline bool operator==(SubzoneConnectionStruct const & left, SubzoneConnectionStruct const & right)
+{
+	return left.unknown_dword_0 == right.unknown_dword_0;
+}
+
+// The vector members the executable has of its own for this element type
+// (the template's bodies do not build the elements); defined in
+// mapclass.cpp.
+template<>
+VectorClass<SubzoneConnectionStruct>::VectorClass(int capacity, SubzoneConnectionStruct * items);
+template<>
+VectorClass<SubzoneConnectionStruct> & VectorClass<SubzoneConnectionStruct>::operator=(
+	VectorClass<SubzoneConnectionStruct> const & other);
+template<>
+bool DynamicVectorClass<SubzoneConnectionStruct>::SetCapacity(int capacity, SubzoneConnectionStruct * items);
+
+// The buckets of the subzone tables (HashTable<unsigned,
+// SubzoneConnectionStruct>): their SetCapacity builds the value of every
+// new entry as {0, 0}. Defined in mapclass.cpp's companion mapzones.cpp.
+template<>
+bool VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::SetCapacity(int capacity,
+	HashObject<unsigned, SubzoneConnectionStruct> * items);
+template<>
+bool DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::SetCapacity(int capacity,
+	HashObject<unsigned, SubzoneConnectionStruct> * items);
+
+// One subzone of a level of the path finder's hierarchy (YRpp MapClass.h),
+// 0x24 bytes: its neighbours and three numbers. Two are equal when the word
+// and the first dword are (0x589C10, 0x5899E0, 0x5896F0; YRpp's operator
+// differs).
+struct SubzoneTrackingStruct
+{
+	// No neighbours (no storage, a step of 10), all three numbers 0.
+	SubzoneTrackingStruct();
+	// What 0x588E10 (VectorClass::GetItem) has in line: a copy with storage
+	// of its own.
+	SubzoneTrackingStruct(SubzoneTrackingStruct const & other) = default;
+	// The neighbours through the vector's own assignment (0x58ABD0), then
+	// the three numbers.
+	SubzoneTrackingStruct & operator=(SubzoneTrackingStruct const & other);
+
+	// Two members the executable has of DynamicVectorClass<
+	// SubzoneConnectionStruct> that the template (another range's header)
+	// declares defaulted or not at all, written out here as functions on
+	// the vector:
+	// its constructor (capacity, buffer): VectorClass's (0x58AC70), then
+	// no items and a step of 10. Builds the vector in the storage `self`
+	// points at.
+	static void ConstructConnections(DynamicVectorClass<SubzoneConnectionStruct> * self, int capacity,
+		SubzoneConnectionStruct * items);
+	// and its assignment: VectorClass's (0x58AD10, in line), then the
+	// count and the step, which are copied on a self-assignment too.
+	static DynamicVectorClass<SubzoneConnectionStruct> & AssignConnections(
+		DynamicVectorClass<SubzoneConnectionStruct> & to, DynamicVectorClass<SubzoneConnectionStruct> const & from);
+
+	DynamicVectorClass<SubzoneConnectionStruct> SubzoneConnections; // +0x00
+	unsigned short unknown_word_18 = 0; // +0x18  the subzone of the level above that holds this one
+	unsigned unknown_dword_1C = 0;      // +0x1C  the PassabilityType of its cells
+	unsigned unknown_dword_20 = 0;      // +0x20  MapClass::GetThreatPosedIndex of the cell it was started from
+};
+
+inline bool operator==(SubzoneTrackingStruct const & left, SubzoneTrackingStruct const & right)
+{
+	return left.unknown_word_18 == right.unknown_word_18 && left.unknown_dword_1C == right.unknown_dword_1C;
+}
+
+// The vector members the executable has of its own for this element type:
+// they build and destroy the elements (an array new with its count in
+// front, here new[] and delete[]); defined in mapclass.cpp. A vector of
+// these must start empty (capacity 0) and be filled through SetCapacity or
+// AddItem: the constructors are the template's, which do not build
+// elements.
+template<>
+VectorClass<SubzoneTrackingStruct>::~VectorClass();
+template<>
+bool VectorClass<SubzoneTrackingStruct>::SetCapacity(int capacity, SubzoneTrackingStruct * items);
+template<>
+void VectorClass<SubzoneTrackingStruct>::Clear();
+template<>
+bool DynamicVectorClass<SubzoneTrackingStruct>::SetCapacity(int capacity, SubzoneTrackingStruct * items);
+template<>
+void DynamicVectorClass<SubzoneTrackingStruct>::Clear();
+
+// The path finder's own view of a cell (YRpp MapClass.h), 10 bytes: one
+// entry per CellLevelPassabilityStruct, in the same order.
+struct LevelAndPassabilityStruct2
+{
+	short word_0[4];          // +0x00  [0..2] the cell's subzone at each of the three levels; [3] its zone (ZoneArrayIndex)
+	unsigned char CellLevel;  // +0x08
+	char field_9;             // +0x09
+};
+static_assert(sizeof(LevelAndPassabilityStruct2) == 10);
 
 // How a unit type moves, for the path finder's zones (YRpp
 // GeneralDefinitions.h, MovementZone): the index into MapClass::
@@ -70,18 +207,32 @@ public:
 	// RedrawSidebar records while it is not 2. The map object begins with
 	// the GScreenClass part in the executable.
 	int RedrawBitfield = 2;                      // +0x0C
+	// YRpp's name. Which zones touch: one entry per pair, its key and its
+	// value both (lower zone << 16 | higher zone), in the bucket
+	// ZoneConnectionBucket names (256 buckets). Update_Pathfinding_1
+	// rebuilds it.
+	HashTable<unsigned, unsigned> * unknown_pointer_14 = nullptr;  // +0x14
 	// The zone number of every passability zone, one array per
 	// MovementZone (YRpp declares void *[13]; the code reads 16-bit
 	// entries).
 	unsigned short * MovementZones[13] = {};     // +0x18
+	int somecount_4C = 0;                        // +0x4C  YRpp's name: the zones Update_Pathfinding_1 numbered, plus one (zone 0 is no zone)
 	DynamicVectorClass<ZoneConnectionClass> ZoneConnections;  // +0x50
 	CellLevelPassabilityStruct * LevelAndPassability = nullptr;  // +0x68  one entry per cell, see GetLevelAndPassabilityIndex
 	int ValidMapCellCount = 0;                   // +0x6C  entries of the per-cell level/passability array
-	// YRpp's names. The path finder (0x42C1C0) allocates, for each of
-	// three levels, three tables of as many words as the count here.
+	LevelAndPassabilityStruct2 * LevelAndPassabilityStruct2pointer_70 = nullptr;  // +0x70  YRpp's name; one entry per cell, as LevelAndPassability
+	// YRpp's names: the subzones of each of the three levels, plus one
+	// (RebuildSubzones). The path finder (0x42C1C0) allocates, for each
+	// level, three tables of as many words as the count here.
 	int unknown_74 = 0;                          // +0x74
 	int unknown_78 = 0;                          // +0x78
 	int unknown_7C = 0;                          // +0x7C
+	// YRpp's names. Per level: which subzones touch (the key and the
+	// value's number both (subzone << 16 | subzone), 256 buckets as
+	// unknown_pointer_14), and every subzone with its neighbours, indexed
+	// by its number.
+	HashTable<unsigned, SubzoneConnectionStruct> * unknown_80[3] = {};  // +0x80
+	DynamicVectorClass<SubzoneTrackingStruct> SubzoneTracking[3];       // +0x8C
 	RectangleStruct MapRect{};                   // +0xEC
 	RectangleStruct VisibleRect{};               // +0xFC
 	int CellIterator_NextX = 0;                  // +0x10C
@@ -424,6 +575,155 @@ public:
 	// (?) Where the walk over MapTags (0x4D85D0) stands; the tag destructor
 	// pulls it back as it does LogicClass::LogicTagIndex. Named by behavior.
 	static int MapTagIndex; // 0xA83DBC
+
+	// The cost class of each PassabilityType (column) for each MovementZone
+	// (row): 1 where that kind of mover passes, 2 or 3 where it does not
+	// (YRpp's name; the table at 0x82A594, copied from the executable's
+	// data).
+	static int const MovementAdjustArray[13][8]; // 0x82A594
+
+	// (?) The zone the flood fill last linked the zone being filled with,
+	// so that a run of cells along one neighbour searches the table once.
+	// Update_Pathfinding_1 and RebuildSubzones clear it before each fill.
+	// Named by behavior.
+	static unsigned LastConnectedZone; // 0xABDE8C
+
+	// (?) The bucket of unknown_pointer_14 (and of unknown_80) that holds
+	// the pair of zones `first` and `second`: the low four bits of each.
+	// In line everywhere in the executable. Named by behavior.
+	static unsigned ZoneConnectionBucket(unsigned first, unsigned second)
+	{
+		return (first & 0xF) << 4 | (second & 0xF);
+	}
+
+	// (?) Gives the cells of one zone the number `zone` (its low 16 bits),
+	// starting at the entry `start` of LevelAndPassability, whose
+	// ZoneArrayIndex must be 0: a scan-line flood fill over entries of
+	// start's CellPassability. Along the row it runs left while each level
+	// is within 1 of the one before, then right from `start` again while
+	// each level is within 3 (so written in the executable); the rows
+	// above and below are then walked from one entry left of the run to
+	// one right of it, and every unnumbered entry of the same kind whose
+	// level is within 1 of its neighbour in the run (the one diagonally
+	// right of it, except at the right end) is filled in turn. An entry
+	// that already has another number, at a level within 1 (any level for
+	// kind 6, Impassable), is recorded as touching: an entry (other << 16
+	// | zone) of unknown_pointer_14 unless it is there already;
+	// LastConnectedZone then skips that neighbour until another one comes
+	// up. Answers the number of cells of this row's run plus those of the
+	// rows filled from it; `runLength` receives how far the run reaches
+	// right of `start`. The row length is this map's MapRect.Width +
+	// Height + 1. An entry outside the array (which the original reads,
+	// and would write) counts as one of no kind and no zone. Named by
+	// behavior.
+	int FloodZone(CellLevelPassabilityStruct * start, unsigned zone, int * runLength);
+
+	// Numbers the zones anew: empties unknown_pointer_14 and frees
+	// MovementZones, clears every ZoneArrayIndex, then flood-fills
+	// (FloodZone) each entry that is not OutsideMap and has no number yet,
+	// counting from 1; somecount_4C is the next unused number. Each
+	// ZoneConnections entry whose unknown_bool_08 is set links the zones
+	// of its two ends. Then, for each of the 13 MovementZones, a table of
+	// somecount_4C words is made: 1 for a zone whose kind that mover
+	// cannot pass (MovementAdjustArray other than 1), otherwise a group
+	// number from 2 up shared by the passable zones that are linked
+	// through other passable zones; entry 0 is 0xFFFF. Answers the number
+	// of the zone with the most cells of the fills' own counts (0xFFFFFFFF
+	// with no zone); YRpp declares no result.
+	unsigned Update_Pathfinding_1();
+
+	// Called when what stands at `cell` has gone (YRpp: "when the wall HAS
+	// been removed"). Nothing happens for an OutsideMap entry. Otherwise
+	// the eight neighbours are looked at, north first and clockwise: at
+	// the first Passable one the walk stops, and the entry takes that
+	// neighbour's zone when it is Passable itself and the neighbours' zone
+	// groups (MovementZones[0], OutsideMap neighbours left out) change
+	// fewer than four times around the ring, counted from group 0xFFFF's
+	// zone 0. In every other case the zones are numbered anew
+	// (Update_Pathfinding_1). The entry is this map's; the neighbours' row
+	// length is the global map's. A neighbour outside the array counts as
+	// OutsideMap; without MovementZones[0] the zones are numbered anew
+	// (the original reads through the null table).
+	void ResetZones(CellStruct const & cell);
+
+	// Called when what stands at `cell` has changed but not gone. As
+	// ResetZones, except that the neighbour looked for is the first whose
+	// CellPassability is the entry's own, and the entry need not be
+	// Passable to take its zone.
+	void RecalculateZones(CellStruct const & cell);
+
+	// (?) Adds `object` to bucket `bucket` of `table` unless an entry with
+	// its key is there. Answers false only when the key was there: a
+	// bucket that is full and cannot grow drops the entry and still
+	// answers true. A __thiscall of the table in the executable. Named by
+	// behavior.
+	static bool AddSubzoneConnection(HashTable<unsigned, SubzoneConnectionStruct> * table, int bucket,
+		HashObject<unsigned, SubzoneConnectionStruct> const * object);
+
+	// (?) Gives the cells of one subzone of level `level` (0 to 2) the
+	// number `subzone`: FloodZone's scan-line fill over
+	// LevelAndPassabilityStruct2pointer_70, with these differences. The
+	// entries filled are those whose zone (word_0[3]) is start's and whose
+	// word_0[level] is 0; `bounds` (X, Y, Width, Height in cells) keeps the
+	// fill inside one block: the run stops at its left and right edges and
+	// rows outside it are not entered; both walks along the row allow one
+	// level of difference, and the entries of the rows above and below
+	// are compared with the one straight below (above) them, the first
+	// and the last with the one diagonally inside. `position` is start's
+	// cell. An entry that has another number (above 0 at the two ends of
+	// the run, any other than 0 in the rows) at a level within 1 is
+	// recorded as touching in unknown_80[level] (key and number (other <<
+	// 16 | subzone)) when both it and the cell beside it in the run's row
+	// are within the usable area (IsWithinUsableArea with the level
+	// check); in the rows above and below, an entry outside the block's
+	// columns gets unknown_byte_4 set. The last neighbour linked is kept
+	// in a local of each call, not in LastConnectedZone. Answers how far
+	// the run reaches right of `start`. Named by behavior.
+	int FloodSubzone(LevelAndPassabilityStruct2 * start, int level, unsigned subzone, RectangleStruct const * bounds,
+		CellStruct const * position);
+
+	// (?) Links, at level `level`, the subzones a zone connection (a
+	// bridge or a tunnel) joins: the subzones of its two ends, and those
+	// of the cells on either side of each end. For a bridge the sides are
+	// the cells across the bridge's direction (a table by tile, 0x82A944);
+	// for a tunnel they are the cells left and right of the entrance and
+	// where their own tunnels lead. Nothing happens when a side cell of a
+	// tunnel has no tunnel. A connection whose first cell is neither a
+	// bridge tile nor a tunnel entrance does nothing (the original reads
+	// through the null tube). Named by behavior.
+	void LinkSubzonesAcross(ZoneConnectionClass const * connection, int level);
+
+	// (?) Numbers the subzones of level `level` anew over the whole map:
+	// unknown_80[level] is emptied, every entry's word_0[level] cleared and
+	// its zone and level copied from LevelAndPassability; subzone 0 is an
+	// OutsideMap placeholder; then every entry that is not OutsideMap and
+	// has no number is filled (FloodSubzone) within the block of 2 << level
+	// cells a side it lies in, each new subzone recording the subzone of
+	// the level above at its first cell (0 for the top level), its
+	// PassabilityType and the threat index of its first cell. The zone
+	// connections are linked (LinkSubzonesAcross) and every pair of
+	// unknown_80[level] is entered in both subzones' neighbour lists.
+	// unknown_74[level] is the next unused number. SubzoneTracking[level]
+	// must be empty. Named by behavior.
+	void RebuildSubzones(int level);
+
+	// Called when the passability of `cell` changed. Nothing happens for a
+	// cell outside the usable area. For each level, top first: the block
+	// of 2 << level cells a side the cell lies in is taken; unknown_80 of
+	// the level is emptied; every cell of the block loses its number and
+	// takes its zone again; each subzone the block's cells were in leaves
+	// its neighbours' lists and forgets its own (its entry stays, unused);
+	// the block's usable cells that are not OutsideMap are numbered anew
+	// (FloodSubzone) from the level's next number, each new subzone
+	// appended with the fields RebuildSubzones gives; the open zone
+	// connections with an end in the block are linked again
+	// (LinkSubzonesAcross) and the level's pairs entered in the neighbour
+	// lists. Last, in the 8 x 8 block of the cell, the subzones of the two
+	// lower levels take the number of the subzone above them, and the path
+	// finder's tables are sized anew (AStarClass::AllocateLevelTables). A
+	// full rebuild of all three levels (RebuildSubzones) is written for a
+	// count the code cannot reach; see the function.
+	void RecalculateSubZones(CellStruct const & cell);
 
 	// MapClass vtable slot 25 (YRpp's name; this model has no virtuals in
 	// the map classes): a tag that is going away is taken off every cell

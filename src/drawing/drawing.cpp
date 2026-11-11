@@ -116,3 +116,11 @@ template void DynamicVectorClass<DirtyAreaStruct>::Clear();
 // gamemd 0x6DC820 VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const
 // gamemd 0x6DC510 VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const;
+
+#include "bitfont/bitfont.h"
+
+// gamemd 0x4A60D0 Drawing::GetFont() (?)
+BitFont * Drawing::GetFont()
+{
+	return BitFont::Instance;
+}

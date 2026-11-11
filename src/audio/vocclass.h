@@ -1,11 +1,21 @@
 #pragma once
 
+#include "audio/audiocontroller.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
-struct AudioController;
-struct AudioEventClassTag;
-struct AudioEventTag;
+// (?) A sound playing at a place that the game keeps up with the view
+// (VocClass::PlayAtPos makes one, UpdateTracked revisits them), 0x34 bytes
+// out of a pool: the sound system's list node, the handle on the event,
+// where it plays, the flags the caller gave and a pause count. Named by
+// behavior; YRpp does not declare it.
+struct VocTrackedSound : AudioListNode // +0x00
+{
+	AudioController Controller; // +0x0C
+	CoordStruct Coords{};       // +0x20
+	unsigned Flags = 0;         // +0x2C  what PlayAtPos was given (EndTrackedAt tests a mask against it)
+	int PauseCount = 0;         // +0x30  UpdateTracked passes a paused sound over
+};
 
 // A sound effect of sound(md).ini as the game keeps it: four bytes, a
 // pointer to the sound system's description of the sound (AudioEventClassTag
@@ -63,6 +73,80 @@ public:
 	// is silence. The panning is the horizontal offset, held to one view
 	// width either side, times 0x2000 over that width, plus 0x2000.
 	static float VolumeAt(CoordStruct const & coords, int * panning, AudioEventClassTag * type);
+
+	// Plays sound `index` at `coords` as PlayAt does and keeps track of it
+	// (YRpp declares this address as VoxClass::PlayAtPos and
+	// VocClass::PlayAtPos; it is the sound effects' own): a
+	// VocTrackedSound from TrackedPool takes the position and `flags`,
+	// joins the end of TrackedList and holds the event, and TrackedCount
+	// (and its peak) go up. Null, with nothing played, for a negative
+	// index or when the pool has no block left. Answers PlayAt's event.
+	static AudioEventTag * PlayAtPos(int index, CoordStruct const & coords, unsigned flags);
+
+	// (?) Brings the sound `controller` holds up to date with the view,
+	// for a sound playing at `coords` (which arrives in ECX, the handle in
+	// EDX): null for no handle. Volume and panning come from VolumeAt for
+	// the handle's sound. When it can be heard, the handle's event takes
+	// them; a handle without an event gets a new one (marked with flag 8)
+	// only for a sound that loops until it is ended, and only while
+	// VoicesEnabled. When it cannot be heard, the event is stopped. The
+	// handle then takes the event (or none) and keeps its sound. Answers
+	// the event. Named by behavior.
+	static AudioEventTag * UpdateAt(CoordStruct const & coords, AudioController * controller);
+
+	// (?) Revisits every tracked sound: one that is not paused is brought
+	// up to date (UpdateAt); one whose handle then holds no event leaves
+	// the list and goes back to the pool, unless its sound loops until it
+	// is ended (such a sound waits to be heard again). Named by behavior.
+	static void UpdateTracked();
+
+	// (?) Ends (AudioController::End: lets it fade) every tracked sound at
+	// exactly `coords` whose flags share a bit with `mask`. The sounds
+	// stay in the list until UpdateTracked finds them without an event.
+	// Named by behavior.
+	static void EndTrackedAt(CoordStruct const & coords, unsigned mask);
+
+	// (?) Stops every tracked sound at once and gives all of them back to
+	// the pool. Named by behavior.
+	static void StopAllTracked();
+
+	// (?) One more pause for every tracked sound (and for its event, when
+	// the handle still holds one), and one less (never below none; only
+	// sounds that are paused). Named by behavior.
+	static void PauseAllTracked();
+	static void ResumeAllTracked();
+
+	// (?) Deletes every sound of `Array` and empties it, then stops and
+	// returns every tracked sound and frees TrackedPool. Named by
+	// behavior. A null entry at the front of the array, which the
+	// executable would look at forever, ends the first part here.
+	static void DeleteAll();
+
+	// (?) The sound named `name` (compared without case, like FindIndex),
+	// null for none, for a null name and for the name "<none>". Named by
+	// behavior.
+	static VocClass * Find(char const * name);
+
+	// (?) The name of sound `index`: its description's (or "Invalid Voc"
+	// without one); "<none>" for an index outside `Array`. Named by
+	// behavior.
+	static char const * GetName(int index);
+
+	// (?) The index of `voc` in `Array`, -1 when it is not there. Named
+	// by behavior.
+	static int IndexOf(VocClass const * voc);
+
+	// (?) Sets VoicesEnabled. Named by behavior.
+	static void SetVoicesEnabled(bool enabled);
+
+	// The tracked sounds (the ring head at 0xB1D320; the sound system's
+	// start makes it a head), the pool their blocks come out of (0xB1D3A4,
+	// made by the unconverted reader of sound(md).ini 0x7510D0), how many
+	// there are (0xB1D3A8) and the most there ever were (0xB1D3AC).
+	static AudioListNode TrackedList;
+	static AudioPoolTag * TrackedPool;
+	static int TrackedCount;
+	static int TrackedPeak;
 
 	// Every sound (YRpp VocClass::Array, 0xB1D378): the generated
 	// VocClass_Array of game/initialvalues.h.

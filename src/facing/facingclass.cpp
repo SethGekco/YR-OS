@@ -161,3 +161,10 @@ void FacingClass::SetROT(int rate)
 	// xor edx, edx; mov dh, al: the rate's low byte, times 256.
 	ROT.Raw = static_cast<unsigned short>((rate & 0xFF) << 8); // +0x14
 }
+
+// gamemd 0x4C9470 FacingClass::GetDesired(DirStruct *) const (?)
+DirStruct * FacingClass::GetDesired(DirStruct * result) const
+{
+	*result = DesiredFacing; // the whole dword at +0x00
+	return result;
+}

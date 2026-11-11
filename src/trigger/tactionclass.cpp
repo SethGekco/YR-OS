@@ -831,3 +831,410 @@ bool TActionClass::RevealAroundWaypoint(HouseClass *, ObjectClass *, TriggerClas
 	}
 	return true;
 }
+
+#include "audio/vocclass.h"
+#include "game/globals.h"
+#include "sidebar/sidebarclass.h"
+#include "text/stringtable.h"
+
+namespace {
+
+// The empty wide string at 0x887734.
+WideChar const EmptyCaption[1] = {0};
+
+// ScenarioClass::MissionTimer's frames left (CDTimerClass::GetTimeLeft,
+// inlined in every handler below).
+int MissionFramesLeft()
+{
+	CDTimerClass const & timer = ScenarioClass::Instance->MissionTimer; // +0x11E8
+	int left = timer.TimeLeft;
+	if (timer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - timer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+	}
+	return left;
+}
+
+} // namespace
+
+// gamemd 0x6E45E0 TActionClass::FindHouseByIndex(TriggerClass*, int)
+HouseClass * TActionClass::FindHouseByIndex(TriggerClass * trigger, int index)
+{
+	if (trigger == nullptr) {
+		return nullptr;
+	}
+	if (index == 0x2325) {
+		return trigger->GetHouse();
+	}
+	if (index == -1) {
+		return nullptr;
+	}
+	if (HouseClass::Index_IsMP(index)) {
+		return HouseClass::FindByPlayerAt(index);
+	}
+	return HouseClass::FindByCountryIndex(index);
+}
+
+// gamemd 0x6E1E40 TActionClass::EnableProductionForHouse(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::EnableProductionForHouse(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->Production = true; // +0x1EE
+	return true;
+}
+
+// gamemd 0x6E1EA0 TActionClass::FireSale(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::FireSale(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->AIMode = 4; // +0x250  sell everything
+	return true;
+}
+
+// gamemd 0x6E1F00 TActionClass::EnableAutocreateForHouse(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::EnableAutocreateForHouse(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->AutocreateAllowed = true; // +0x1EF
+	return true;
+}
+
+// gamemd 0x6E2FA0 TActionClass::EnableAITriggers(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::EnableAITriggers(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->AITriggersActive = true; // +0x1F2
+	return true;
+}
+
+// gamemd 0x6E3000 TActionClass::DisableAITriggers(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DisableAITriggers(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->AITriggersActive = false; // +0x1F2
+	return true;
+}
+
+// gamemd 0x6E3060 TActionClass::Cheer(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::Cheer(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->Cheer();
+	return true;
+}
+
+// gamemd 0x6E30C0 TActionClass::RestoreStartingUnitsOf(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::RestoreStartingUnitsOf(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->RespawnStartingForces();
+	return true;
+}
+
+// gamemd 0x6E3120 TActionClass::RestoreStartingBuildingsOf(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::RestoreStartingBuildingsOf(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->RespawnStartingBuildings();
+	return true;
+}
+
+// gamemd 0x6E31E0 TActionClass::DestroyAllBuildingsOf(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DestroyAllBuildingsOf(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->DestroyAllBuildings();
+	return true;
+}
+
+// gamemd 0x6E3240 TActionClass::DestroyAllNonNavalUnitsOf(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DestroyAllNonNavalUnitsOf(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->DestroyAllNonBuildingsNonNaval();
+	return true;
+}
+
+// gamemd 0x6E32A0 TActionClass::DestroyAllNavalUnitsOf(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::DestroyAllNavalUnitsOf(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	house->DestroyAllNonBuildingsNaval();
+	return true;
+}
+
+// gamemd 0x6E0AA0 TActionClass::SwitchAttachedObjectsToHouse(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SwitchAttachedObjectsToHouse(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	HouseClass * const house = FindHouseByIndex(trigger, Value); // inlined
+	if (house == nullptr) {
+		return false;
+	}
+	bool done = false;
+	// The count is read again on every pass.
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C
+		if (techno->IsAlive && techno->IsOnMap && !techno->InLimbo && techno->AttachedTag != nullptr
+			&& techno->AttachedTag->ContainsTrigger(trigger)) {
+			techno->SetOwningHouse(house, false); // slot 245; the answer is not read
+			done = true;
+		}
+	}
+	return done;
+}
+
+// gamemd 0x6E0790 TActionClass::SmallLightFlashAt(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SmallLightFlashAt(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// The warhead is read before the waypoint is looked up.
+	WarheadTypeClass * const warhead = RulesClass::Instance->C4Warhead; // +0xFA8
+	CoordStruct coords;
+	ScenarioClass::Instance->GetWaypointCoords3D(&coords, Value);
+	MapClass::FlashbangWarheadAt(50, warhead, coords, false, 0);
+	return true;
+}
+
+// gamemd 0x6E07F0 TActionClass::MediumLightFlashAt(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MediumLightFlashAt(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	WarheadTypeClass * const warhead = RulesClass::Instance->C4Warhead; // +0xFA8
+	CoordStruct coords;
+	ScenarioClass::Instance->GetWaypointCoords3D(&coords, Value);
+	MapClass::FlashbangWarheadAt(100, warhead, coords, false, 0);
+	return true;
+}
+
+// gamemd 0x6E0850 TActionClass::LargeLightFlashAt(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::LargeLightFlashAt(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	WarheadTypeClass * const warhead = RulesClass::Instance->C4Warhead; // +0xFA8
+	CoordStruct coords;
+	ScenarioClass::Instance->GetWaypointCoords3D(&coords, Value);
+	MapClass::FlashbangWarheadAt(300, warhead, coords, false, 0);
+	return true;
+}
+
+// gamemd 0x6E0FA0 TActionClass::GlobalSet(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::GlobalSet(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->SetGlobalVariable(static_cast<unsigned>(Value), true);
+	return true;
+}
+
+// gamemd 0x6E0FC0 TActionClass::GlobalClear(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::GlobalClear(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->SetGlobalVariable(static_cast<unsigned>(Value), false);
+	return true;
+}
+
+// gamemd 0x6E2BE0 TActionClass::LocalSet(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::LocalSet(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->SetLocalVariable(static_cast<unsigned>(Value), true);
+	return true;
+}
+
+// gamemd 0x6E2C00 TActionClass::LocalClear(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::LocalClear(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass::Instance->SetLocalVariable(static_cast<unsigned>(Value), false);
+	return true;
+}
+
+// gamemd 0x6E13A0 TActionClass::MissionTimerStart(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MissionTimerStart(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CDTimerClass & timer = ScenarioClass::Instance->MissionTimer; // +0x11E8
+	if (timer.StartTime == -1) {
+		timer.StartTime = Unsorted::CurrentFrame;
+		TabClass::Instance.PingMissionTimer();
+	}
+	return true;
+}
+
+// gamemd 0x6E13E0 TActionClass::MissionTimerStop(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MissionTimerStop(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CDTimerClass & timer = ScenarioClass::Instance->MissionTimer;
+	if (timer.StartTime != -1) {
+		// The timer's Pause, inlined: what is left is kept.
+		timer.TimeLeft = MissionFramesLeft();
+		timer.StartTime = -1;
+		TabClass::Instance.PingMissionTimer();
+	}
+	return true;
+}
+
+// gamemd 0x6E1440 TActionClass::MissionTimerExtend(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MissionTimerExtend(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CDTimerClass & timer = ScenarioClass::Instance->MissionTimer;
+	int const left = MissionFramesLeft();
+	timer.StartTime = Unsorted::CurrentFrame;
+	// (+0x11EC, the clock word, gets an uninitialized stack word in the
+	// original; left alone here.)
+	timer.TimeLeft = left + Value * 15;
+	TabClass::Instance.PingMissionTimer();
+	return true;
+}
+
+// gamemd 0x6E14A0 TActionClass::MissionTimerShorten(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MissionTimerShorten(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CDTimerClass & timer = ScenarioClass::Instance->MissionTimer;
+	int left = 0;
+	// What is left is worked out twice: for the test and for the result.
+	if (Value * 15 < MissionFramesLeft()) {
+		left = MissionFramesLeft() - Value * 15;
+	}
+	timer.StartTime = Unsorted::CurrentFrame;
+	timer.TimeLeft = left;
+	TabClass::Instance.PingMissionTimer();
+	return true;
+}
+
+// gamemd 0x6E1530 TActionClass::MissionTimerStartWithText(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MissionTimerStartWithText(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance;
+	scenario->MissionTimer.StartTime = Unsorted::CurrentFrame;
+	scenario->MissionTimer.TimeLeft = Value * 15;
+	// The timer's Start, inlined after the stores above: only a frame
+	// count of -1 could leave it stopped.
+	if (scenario->MissionTimer.StartTime == -1) {
+		scenario->MissionTimer.StartTime = Unsorted::CurrentFrame;
+	}
+	scenario->MissionTimerTextCSF = EmptyCaption; // +0x11F4
+	// strncpy of the empty string (0x889F64) into a 32-byte local, then
+	// all 32 bytes over the label.
+	std::memset(scenario->MissionTimerText, 0, sizeof scenario->MissionTimerText); // +0x11F8
+	TabClass::Instance.PingMissionTimer();
+	return true;
+}
+
+// gamemd 0x6E15F0 TActionClass::MissionTimerSetText(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::MissionTimerSetText(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance;
+	char label[0x20];
+	if (Text[0] == '\0') { // +0x6D
+		scenario->MissionTimerTextCSF = EmptyCaption;
+		std::memset(label, 0, sizeof label);
+	} else {
+		std::strncpy(label, Text, 0x1F);
+		label[0x1F] = '\0';
+		scenario->MissionTimerTextCSF = StringTable::LoadString(Text, nullptr, "D:\\ra2mdpost\\TAction.CPP", 0x8C2);
+	}
+	std::memcpy(scenario->MissionTimerText, label, sizeof label);
+	TabClass::Instance.PingMissionTimer();
+	return true;
+}
+
+// gamemd 0x6E1760 TActionClass::PlayAudio(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::PlayAudio(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	VocClass::PlayGlobal(Value, 0x2000, 1.0f, nullptr);
+	return true;
+}
+
+// gamemd 0x6E1F60 TActionClass::CreateTeam(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::CreateTeam(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	++Unsorted::ScenarioInit; // 0xA8E7AC
+	if (TeamType != nullptr) { // +0x30
+		TeamType->CreateTeam(nullptr);
+	}
+	--Unsorted::ScenarioInit;
+	return true;
+}
+
+// gamemd 0x6E4020 TActionClass::FlashTeamFor(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::FlashTeamFor(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (TeamType != nullptr) {
+		TeamType->FlashAllInstances(Value);
+	}
+	return true;
+}
+
+// gamemd 0x6E2AF0 TActionClass::EnableTrigger(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::EnableTrigger(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (TriggerType != nullptr) { // +0x50
+		// The count is read again on every pass.
+		for (int i = 0; i < TriggerClass::Array.Count; ++i) { // 0xA8EAF8
+			TriggerClass * const trigger = TriggerClass::Array.Items[i]; // 0xA8EAEC
+			TriggerTypeClass const * const type = trigger->Type; // +0x24
+			if (type != TriggerType) {
+				continue;
+			}
+			// Each difficulty is tested on its own; a number outside
+			// 0..2 fails none of the three.
+			int const difficulty = ScenarioClass::Instance->Difficulty1; // +0x60C
+			if ((difficulty != 0 || type->Difficulty[0]) && (difficulty != 1 || type->Difficulty[1])
+				&& (difficulty != 2 || type->Difficulty[2])) { // +0x9C..+0x9E
+				trigger->Enable();
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E2B70 TActionClass::DisableTrigger(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&) (?)
+bool TActionClass::DisableTrigger(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (TriggerType != nullptr) {
+		for (int i = 0; i < TriggerClass::Array.Count; ++i) {
+			TriggerClass * const trigger = TriggerClass::Array.Items[i];
+			if (trigger->Type == TriggerType) {
+				trigger->Disable();
+			}
+		}
+	}
+	return true;
+}
+
+#include "radar/radareventclass.h"
+
+// gamemd 0x6E2BB0 TActionClass::RadarEventAdd(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::RadarEventAdd(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CellStruct where;
+	ScenarioClass::Instance->GetWaypointCoords(&where, Waypoint); // +0x44
+	RadarEventClass::Create(Value, where); // +0x90; the answer is not read
+	return true;
+}

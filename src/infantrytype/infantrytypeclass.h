@@ -54,6 +54,7 @@ public:
 	int LeaveWaterSound = 0;   // +0xEA8  and when it is back on land
 	bool Occupier = false;     // +0xEB4  may garrison a building (BuildingClass::CanBeOccupiedBy)
 	bool Assaulter = false;    // +0xEB5  may storm a garrisoned building
+	bool Fearless = false;     // +0xEBC  never panics
 	bool Crawls = false;       // +0xEBD  may go prone (the Down sequence)
 	bool Infiltrate = false;   // +0xEBE  walks into the buildings it is sent at
 	bool Engineer = false;     // +0xEC3  InfantryClass::IsEngineer reads it

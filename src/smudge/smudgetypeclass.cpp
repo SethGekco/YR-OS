@@ -1,0 +1,313 @@
+#include "smudge/smudgetypeclass.h"
+
+#include "cell/cellclass.h"
+#include "file/ccfileclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "map/mapclass.h"
+#include "platform/stricmp.h"
+#include "runtime/crc.h"
+#include "scenario/scenarioclass.h"
+#include "smudge/smudgeclass.h"
+
+#include <cstring>
+#include <new>
+
+DynamicVectorClass<SmudgeTypeClass *> SmudgeTypeClass::Array; // 0xA8EC18
+
+namespace {
+
+// Theater::Array[n].Extension, the bytes at 0x7E1BC6 + 0x70 * n in the
+// executable. theater/theater.cpp (the lower range's) fills only the IDs
+// of that table so far, so they are repeated here. MERGE: read
+// Theater::Array once it carries them.
+char const * const TheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
+
+// CellClass::SmudgeTypeIndex (+0x48) and SmudgeData (+0x11F) belong to the
+// lower range's header, which does not declare them yet. They are read
+// and written only when it does, under YRpp's names (MERGE): until then a
+// cell holds no smudge and takes none.
+template<class Cell>
+int Cell_SmudgeTypeIndex(Cell const * cell)
+{
+	if constexpr (requires { cell->SmudgeTypeIndex; }) {
+		return cell->SmudgeTypeIndex;
+	} else {
+		(void)cell;
+		return -1;
+	}
+}
+
+template<class Cell>
+void Cell_SetSmudge(Cell * cell, int typeIndex, unsigned char data)
+{
+	if constexpr (requires { cell->SmudgeTypeIndex; cell->SmudgeData; }) {
+		cell->SmudgeTypeIndex = typeIndex;
+		cell->SmudgeData = data;
+	} else {
+		(void)cell;
+		(void)typeIndex;
+		(void)data;
+	}
+}
+
+// A lepton coordinate's cell: divided by 256 toward zero (cdq / and 0xFF
+// / add / sar 8), cut to a word.
+short CellOf(int leptons)
+{
+	return static_cast<short>((leptons + ((leptons >> 31) & 0xFF)) >> 8);
+}
+
+} // namespace
+
+// gamemd 0x6B5260 SmudgeTypeClass::SmudgeTypeClass(char const *)
+SmudgeTypeClass::SmudgeTypeClass(char const * id)
+	: ObjectTypeClass(id)
+{
+	ArrayIndex = -1;
+	Width = 1;
+	Height = 1;
+	Crater = false;
+	Burn = false;
+	Create_ID();
+	RadarInvisible = true;    // +0x22F
+	Selectable = false;       // +0x230
+	LegalTarget = false;      // +0x231
+	Insignificant = true;     // +0x232
+	Immune = true;            // +0x233
+	AllowCellContent = false; // +0x235
+	Array.AddItem(this);
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+}
+
+// gamemd 0x6B6160 SmudgeTypeClass::~SmudgeTypeClass() (deleting)
+SmudgeTypeClass::~SmudgeTypeClass()
+{
+	// Freed whether or not the type says the image is its own.
+	if (Image != nullptr) { // +0xA4
+		::operator delete(Image);
+		Image = nullptr;
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	SmudgeTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// ObjectTypeClass::~ObjectTypeClass (0x5F7400) follows.
+}
+
+// gamemd 0x6B58D0 SmudgeTypeClass::GetClassID(CLSID *) const
+long SmudgeTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: 5AF2CE78, 11D20634, 6000A4AC, B55B0508.
+	*id = ClassID{0x5AF2CE78u, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x6B57F0 SmudgeTypeClass::ComputeCRC(CRCEngine &) const
+void SmudgeTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(ArrayIndex); // +0x294
+	crc(Crater);     // +0x2A0
+	crc(Burn);       // +0x2A1
+	crc(Width);      // +0x298
+	crc(Height);     // +0x29C
+}
+
+// gamemd 0x6B5550 SmudgeTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+bool SmudgeTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
+{
+	(void)owner;
+	// The middle of the cell at height 0.
+	CoordStruct const coords{mapCoords->X * 256 + 128, mapCoords->Y * 256 + 128, 0};
+	SmudgeClass const * const smudge = new (std::nothrow) SmudgeClass(this, coords, -1); // 0xB0 bytes
+	return smudge != nullptr;
+}
+
+// gamemd 0x6B55C0 SmudgeTypeClass::CreateObject(HouseClass *)
+ObjectClass * SmudgeTypeClass::CreateObject(HouseClass * owner)
+{
+	(void)owner;
+	// The zero coordinates at 0xB0B7A8: the smudge is put nowhere.
+	return new (std::nothrow) SmudgeClass(this, CoordStruct{0, 0, 0}, -1);
+}
+
+// gamemd 0x6B5440 SmudgeTypeClass::FindIndex(char const *) (?)
+int SmudgeTypeClass::FindIndex(char const * id)
+{
+	if (id != nullptr) {
+		// The count is read again on every pass.
+		for (int i = 0; i < Array.Count; ++i) {
+			if (Platform_Stricmp(Array.Items[i]->ID, id) == 0) { // +0x24
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x6B5910 SmudgeTypeClass::FindOrAllocate(char const *) (?)
+SmudgeTypeClass * SmudgeTypeClass::FindOrAllocate(char const * id)
+{
+	if (Platform_Stricmp("<none>", id) == 0 || Platform_Stricmp("none", id) == 0) { // 0x817474, 0x817694
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Platform_Stricmp(Array.Items[i]->ID, id) == 0) {
+			return Array.Items[i];
+		}
+	}
+	return new (std::nothrow) SmudgeTypeClass(id); // 0x2A4 bytes
+}
+
+// gamemd 0x6B5490 SmudgeTypeClass::LoadFromIniList(int)
+void SmudgeTypeClass::LoadFromIniList(int theater)
+{
+	// The count is read again on every pass.
+	for (int i = 0; i < Array.Count; ++i) {
+		SmudgeTypeClass * const type = Array.Items[i];
+		if (!type->Theater) { // +0x22C
+			continue;
+		}
+		// _makepath(name, null, null, ID, extension): the ID, a dot and
+		// the theater's extension (0x7E1BC6 + theater * 0x70). An index
+		// outside the six theaters reads foreign bytes there in the
+		// original; no file is read for it here.
+		if (theater < 0 || theater >= 6) {
+			continue;
+		}
+		char name[260] = {};
+		std::strcpy(name, type->ID);
+		std::strcat(name, ".");
+		std::strcat(name, TheaterExtensions[theater]);
+		CCFileClass file(name);
+		// The image the type had is overwritten, not freed.
+		type->Image = static_cast<SHPStruct *>(file.ReadWholeFile()); // +0xA4
+	}
+}
+
+// gamemd 0x6B5F80 SmudgeTypeClass::CanPlaceHere(CellStruct const *, bool) const (?)
+bool SmudgeTypeClass::CanPlaceHere(CellStruct const * cell, bool ignoreBuildings) const
+{
+	for (int row = 0; row < Height; ++row) { // +0x29C, read again on every pass
+		for (int column = 0; column < Width; ++column) { // +0x298
+			// 16-bit sums.
+			CellStruct const at{static_cast<short>(cell->X + static_cast<short>(column)),
+				static_cast<short>(cell->Y + static_cast<short>(row))};
+			CellClass const * const place = MapClass::Instance.GetCellAt(at);
+			// Quirk kept: the legality test is given `cell`, not `at`.
+			if (!MapClass::Instance.CoordinatesLegal(*cell) || place->SlopeIndex != 0 // +0x11C
+				|| Cell_SmudgeTypeIndex(place) != -1                                  // +0x48
+				|| place->OverlayTypeIndex != -1) {                                   // +0x44
+				return false;
+			}
+			if (!ignoreBuildings && place->GetBuilding() != nullptr) {
+				return false;
+			}
+			int tile = place->IsoTileTypeIndex; // +0x38
+			if (tile < 0 || tile >= IsometricTileTypeClass::Array.Count) {
+				tile = 0;
+			}
+			if (!IsometricTileTypeClass::Array.Items[tile]->Morphable) { // +0x2E0
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6B6080 SmudgeTypeClass::PlaceAt(CellStruct const *) const (?)
+void SmudgeTypeClass::PlaceAt(CellStruct const * cell) const
+{
+	for (int row = 0; row < Height; ++row) {
+		for (int column = 0; column < Width; ++column) {
+			CellStruct const at{static_cast<short>(cell->X + static_cast<short>(column)),
+				static_cast<short>(cell->Y + static_cast<short>(row))};
+			CellClass * const place = MapClass::Instance.GetCellAt(at);
+			// imul of the two low bytes, plus the column's low byte.
+			Cell_SetSmudge(place, ArrayIndex,
+				static_cast<unsigned char>(static_cast<unsigned char>(row) * static_cast<unsigned char>(Width)
+					+ static_cast<unsigned char>(column)));
+			place->MarkForRedraw();
+		}
+	}
+}
+
+namespace {
+
+// The body 0x6B59A0 and 0x6B5C90 share: they differ only in the flag that
+// picks the types (Burn +0x2A1 against Crater +0x2A0).
+bool CreateRandomSmudge(bool SmudgeTypeClass::* flag, CoordStruct const & coords, int width, int height, bool big)
+{
+	CellStruct cell{CellOf(coords.X), CellOf(coords.Y)};
+	if (cell.X == 0 && cell.Y == 0) { // the zero cell at 0xB0B788
+		return false;
+	}
+	// Every type of the kind that can be laid here.
+	DynamicVectorClass<SmudgeTypeClass const *> placeable;
+	for (int i = 0; i < SmudgeTypeClass::Array.Count; ++i) {
+		SmudgeTypeClass const * const type = SmudgeTypeClass::Array.Items[i];
+		if (type->*flag) {
+			cell = CellStruct{CellOf(coords.X), CellOf(coords.Y)}; // worked out again for each
+			if (type->CanPlaceHere(&cell, big)) {
+				placeable.AddItem(type);
+			}
+		}
+	}
+	// Of those, the ones of the wanted size.
+	DynamicVectorClass<SmudgeTypeClass const *> fitting;
+	for (int i = 0; i < placeable.Count; ++i) {
+		SmudgeTypeClass const * const type = placeable.Items[i];
+		if (!big) {
+			if ((type->Width == 1 && type->Height == 1) || (width > 60 && height > 50)) {
+				fitting.AddItem(type);
+			}
+		} else if (type->Width > 1 && type->Height > 1) {
+			fitting.AddItem(type);
+		}
+	}
+	// The block is asked for before the draw: without memory nothing is
+	// drawn from the generator.
+	DynamicVectorClass<SmudgeTypeClass const *> const * const pool =
+		fitting.Count > 0 ? &fitting : placeable.Count > 0 ? &placeable : nullptr;
+	if (pool != nullptr) {
+		void * const block = ::operator new(sizeof(SmudgeClass), std::nothrow); // 0xB0 bytes
+		if (block != nullptr) {
+			int const pick = ScenarioClass::Instance->Random.RandomRanged(0, pool->Count - 1); // +0x218
+			new (block) SmudgeClass(const_cast<SmudgeTypeClass *>(pool->Items[pick]), coords, -1);
+		}
+	}
+	// (Both vectors free their storage.)
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x6B59A0 SmudgeTypeClass::CreateRandomBurn(CoordStruct const &, int, int, bool) (?)
+bool SmudgeTypeClass::CreateRandomBurn(CoordStruct const & coords, int width, int height, bool big)
+{
+	return CreateRandomSmudge(&SmudgeTypeClass::Burn, coords, width, height, big);
+}
+
+// gamemd 0x6B5C90 SmudgeTypeClass::CreateRandomCrater(CoordStruct const &, int, int, bool) (?)
+bool SmudgeTypeClass::CreateRandomCrater(CoordStruct const & coords, int width, int height, bool big)
+{
+	return CreateRandomSmudge(&SmudgeTypeClass::Crater, coords, width, height, big);
+}
+
+// The executable's instantiation of the vector constructor for the two
+// local lists above (and RulesClass's smudge lists).
+// gamemd 0x67C3A0 VectorClass<SmudgeTypeClass const *>::VectorClass(int, SmudgeTypeClass const * *)
+template VectorClass<SmudgeTypeClass const *>::VectorClass(int, SmudgeTypeClass const * *);

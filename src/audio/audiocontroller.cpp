@@ -553,3 +553,49 @@ char const * AudioEventClassTag::GetName() const
 	}
 	return Name;
 }
+
+AudioDeviceTag * Audio::Device = nullptr; // 0x87E728
+
+// gamemd 0x407000 Audio::HasDevice() (?)
+bool Audio::HasDevice()
+{
+	return Device != nullptr;
+}
+
+// gamemd 0x407010 Audio::GetDevice() (?)
+AudioDeviceTag * Audio::GetDevice()
+{
+	return Device;
+}
+
+// gamemd 0x402600 AudioChannelTag::Pause() (?)
+void AudioChannelTag::Pause()
+{
+	Driver->Lock(this);
+	if ((Flags & 1) != 0) {
+		Flags &= ~1u;
+		Driver->Pause(this);
+		Flags |= 4;
+	}
+	Driver->Unlock(this);
+}
+
+// gamemd 0x402650 AudioChannelTag::Resume() (?)
+void AudioChannelTag::Resume()
+{
+	Driver->Lock(this);
+	if ((Flags & 4) != 0) {
+		Driver->Resume(this);
+		Flags &= ~4u;
+		Flags |= 1;
+	}
+	Driver->Unlock(this);
+}
+
+// gamemd 0x4026C0 AudioChannelTag::SetFlag10() (?)
+void AudioChannelTag::SetFlag10()
+{
+	Driver->Lock(this);
+	Flags |= 0x10;
+	Driver->Unlock(this);
+}

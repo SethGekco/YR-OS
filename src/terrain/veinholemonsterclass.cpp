@@ -221,3 +221,9 @@ template int DynamicVectorClass<VeinholeMonsterClass *>::FindItemIndex(VeinholeM
 template int VectorClass<VeinholeMonsterClass *>::GetItemIndex(VeinholeMonsterClass * const *) const;
 // gamemd 0x74F3B0 VectorClass<VeinholeMonsterClass *>::GetItem(int) const
 template VeinholeMonsterClass * VectorClass<VeinholeMonsterClass *>::GetItem(int) const;
+
+// gamemd 0x74EEE0 VeinholeMonsterClass::Save(IStream*, BOOL)
+long VeinholeMonsterClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}

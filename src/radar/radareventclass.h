@@ -1,0 +1,72 @@
+#pragma once
+
+#include "core/basicstructures.h"
+#include "runtime/timer.h"
+#include "runtime/vectorclass.h"
+
+// A ping on the radar (YRpp RadarEventClass.h): 0x40 bytes, no vtable.
+// Field names from YRpp; the constructor and Create are converted, the
+// drawing and updating code (0x65FCA0 ..) is not.
+class RadarEventClass
+{
+public:
+	// What Create and the constructor know of each of the six event
+	// kinds (the table at 0x7F0998, 0x10 bytes a kind): events of the
+	// same kind closer than MinDistance cells suppress a new one when the
+	// kind says so. The two middle words (200, and 400 or 600) are read by
+	// the unconverted update code.
+	struct KindData
+	{
+		int MinDistance;       // +0x00
+		int unknown_04;        // +0x04
+		int unknown_08;        // +0x08
+		bool SuppressNear;     // +0x0C
+	};
+	static KindData const Kinds[6]; // 0x7F0998
+
+	// Every event: the DynamicVectorClass<RadarEventClass*> at 0xB04DA8.
+	// MERGE: defined here by value until tools/initializers.py generates
+	// the global (it skipped it while the class did not exist).
+	static DynamicVectorClass<RadarEventClass *> Array;
+
+	// The cells of the last eight events, a ring (0xB04D48), and where
+	// the newest sits (0xB04D88; the constructor stores the same number
+	// at 0xB04DD8, which the unconverted "jump to last event" code moves
+	// on its own). Names by behavior (?).
+	static CellStruct LastEventCells[8];
+	static int LastEventIndex;
+	static int LastEventCursor;
+
+	// An event of kind `type` on `cell`, unless the kind suppresses near
+	// events (Kinds[type].SuppressNear) and an event of this kind lies
+	// fewer than its MinDistance cells away (the game's square root of
+	// dx * dx + dy * dy, truncated to a 16-bit number): false then. True
+	// otherwise, also when there was no memory for the event. A
+	// __fastcall static in the executable (the kind in ECX). The kind is
+	// not checked against the table's six entries.
+	static bool Create(int type, CellStruct cell);
+
+	// The constructor: rotation at pi / 4 turning by the rules'
+	// RadarEventRotationSpeed, colour at 0 changing by
+	// RadarEventColorSpeed, both timers started now with nothing on them,
+	// rotating and visible. RadarX / RadarY are the cell's radar pixel
+	// (RadarClass::GetCellRect) within the radar picture, and Speed the
+	// largest of the four distances from there to the picture's edges
+	// (the two coordinates, and width and height less them). The cell is
+	// noted in the ring of last events and the event joins Array.
+	RadarEventClass(int type, CellStruct cell);
+
+	int Type = 0;                  // +0x00  YRpp RadarEventType
+	int RadarX = 0;                // +0x04
+	int RadarY = 0;                // +0x08
+	float Speed = 0.0f;            // +0x0C
+	float RotationValue = 0.0f;    // +0x10
+	float RotationSpeed = 0.0f;    // +0x14
+	float ColorValue = 0.0f;       // +0x18
+	float ColorSpeed = 0.0f;       // +0x1C
+	CellStruct MapCoords{};        // +0x20
+	CDTimerClass DurationTimer;    // +0x24
+	CDTimerClass VisibilityTimer;  // +0x30
+	bool Rotating = false;         // +0x3C
+	bool Visible = false;          // +0x3D
+};

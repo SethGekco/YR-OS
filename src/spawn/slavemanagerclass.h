@@ -105,6 +105,13 @@ public:
 	// list), outside scenario set-up.
 	void Killed(TechnoClass * killer, HouseClass * houseKiller);
 
+	// Hands the manager, with its slaves, to `owner`: the old owner
+	// forgets it; a slave manager `owner` had of its own is told its
+	// owner died (Killed(null, null)) and deleted; `owner` takes this
+	// one; and every slave that exists gets `owner` as its SlaveOwner.
+	// Neither owner is checked for null.
+	void SetOwner(TechnoClass * owner);
+
 	// The loading path and the tests: everything zero, no nodes, not in
 	// Array.
 	SlaveManagerClass() = default;

@@ -65,3 +65,85 @@ template int DynamicVectorClass<ParticleSystemTypeClass const *>::FindItemIndex(
 template int VectorClass<ParticleSystemTypeClass const *>::GetItemIndex(ParticleSystemTypeClass const * const *) const;
 // gamemd 0x459FE0 VectorClass<ParticleSystemTypeClass const *>::GetItem(int) const
 template ParticleSystemTypeClass const * VectorClass<ParticleSystemTypeClass const *>::GetItem(int) const;
+
+#include "game/initialvalues.h"
+#include "platform/stricmp.h"
+#include "runtime/crc.h"
+
+DynamicVectorClass<ParticleSystemTypeClass *> & ParticleSystemTypeClass::Array = InitialValues::g_a83d68;
+
+// gamemd 0x6440A0 ParticleSystemTypeClass::ParticleSystemTypeClass(char const *)
+ParticleSystemTypeClass::ParticleSystemTypeClass(char const * id)
+	: ObjectTypeClass(id)
+{
+	HoldsWhat = -1;
+	BehavesLike = -1;
+	Lifetime = -1;
+	Spawns = false;
+	SpawnFrames = 1;
+	Slowdown = 0.0f;
+	ParticleCap = 50;
+	SpawnRadius = 0;
+	SpawnCutoff = 0.0f;
+	SpawnTranslucencyCutoff = 0.0f;
+	SpawnDirection[0] = 0.0f;
+	SpawnDirection[1] = 0.0f;
+	SpawnDirection[2] = 0.0f;
+	ParticlesPerCoord = 0.1;        // 0x3FB999999999999A
+	SpiralDeltaPerCoord = 0.025;    // 0x3F9999999999999A
+	SpiralRadius = 25.0;            // 0x4039000000000000
+	PositionPerturbationCoefficient = 0.0;
+	MovementPerturbationCoefficient = 0.0;
+	VelocityPerturbationCoefficient = 0.0;
+	SpawnSparkPercentage = 0.0;
+	SparkSpawnFrames = 0;
+	LightSize = 0;
+	LaserColor = ColorStruct{0, 0, 0};
+	Laser = false;
+	OneFrameLight = false;
+	Create_ID();
+	Array.AddItem(this);
+	IsLogic = true; // +0x234
+}
+
+// gamemd 0x644960 ParticleSystemTypeClass::~ParticleSystemTypeClass() (deleting)
+ParticleSystemTypeClass::~ParticleSystemTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	ParticleSystemTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// ObjectTypeClass::~ObjectTypeClass (0x5F7400) follows.
+}
+
+// gamemd 0x644700 ParticleSystemTypeClass::ComputeCRC(CRCEngine &) const
+void ParticleSystemTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(HoldsWhat);               // +0x294
+	crc(Spawns);                  // +0x298
+	crc(SpawnFrames);             // +0x29C
+	crc(Slowdown);                // +0x2A0  the float overload
+	crc(ParticleCap);             // +0x2A4
+	crc(SpawnRadius);             // +0x2A8
+	crc(SpawnCutoff);             // +0x2AC
+	crc(SpawnTranslucencyCutoff); // +0x2B0
+	crc(BehavesLike);             // +0x2B4
+	crc(Lifetime);                // +0x2B8
+}
+
+// gamemd 0x644850 ParticleSystemTypeClass::FindBehavesLike(char const *) (?)
+int ParticleSystemTypeClass::FindBehavesLike(char const * name)
+{
+	// The five names at 0x836EE0, in this order.
+	static char const * const Names[5] = {"Smoke", "Gas", "Fire", "Spark", "Railgun"};
+	for (int i = 0; i < 5; ++i) {
+		if (Platform_Stricmp(name, Names[i]) == 0) {
+			return i;
+		}
+	}
+	return -1;
+}

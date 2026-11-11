@@ -152,3 +152,11 @@ template int DynamicVectorClass<AbstractTypeClass *>::FindItemIndex(AbstractType
 template int VectorClass<AbstractTypeClass *>::GetItemIndex(AbstractTypeClass * const *) const;
 // gamemd 0x4E91F0 VectorClass<AbstractTypeClass *>::GetItem(int) const
 template AbstractTypeClass * VectorClass<AbstractTypeClass *>::GetItem(int) const;
+
+#include "platform/stricmp.h"
+
+// gamemd 0x410A40 AbstractTypeClass::IsNamed(char const *) const (?)
+bool AbstractTypeClass::IsNamed(char const * id) const
+{
+	return Platform_Stricmp(id, ID) == 0;
+}

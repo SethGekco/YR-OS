@@ -1629,7 +1629,7 @@ inline constexpr int g_89f664 = 128; // gamemd 0x49b350
 inline constexpr int g_89f668 = 0; // gamemd 0x49b350
 // 0x89f680 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e5c48]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89f680 = 0x1.921fb54442d18p+0; // gamemd 0x49f190
-// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/cell/cellclass.cpp, src/cell/cellclass.h
+// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/astar/astarclass.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h
 inline constexpr int Unsorted_AdjacentCell = static_cast<int>(0xffff0000); // gamemd 0x49f2f0
 // 0x89f68c
 inline constexpr int g_89f68c = static_cast<int>(0xffff0001); // gamemd 0x49f2f0
@@ -1745,7 +1745,7 @@ inline constexpr int g_89f7ec = 0; // gamemd 0x4a1540
 inline constexpr int g_89f7f0 = 0; // gamemd 0x4a1540
 // 0x89f7f4
 inline constexpr int g_89f7f4 = 0; // gamemd 0x4a1540
-// 0x89f7f8
+// 0x89f7f8: also declared in src/crate/crate.cpp, src/crate/crate.h
 inline constexpr short g_89f7f8 = 0; // gamemd 0x4a1700
 // 0x89f7fa
 inline constexpr short g_89f7fa = 0; // gamemd 0x4a1700
@@ -1987,7 +1987,7 @@ inline constexpr short g_8a0800 = 0; // gamemd 0x4b5a40
 inline constexpr short g_8a0802 = 0; // gamemd 0x4b5a40
 // 0x8a0810 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e8248]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_8a0810 = 0x1.0c152382d7365p+0; // gamemd 0x4b5930
-// 0x8a0820
+// 0x8a0820: also declared in src/locomotion/droppodlocomotionclass.cpp, src/locomotion/droppodlocomotionclass.h
 inline constexpr int g_8a0820 = 0; // gamemd 0x4b5a50
 // 0x8a0824
 inline constexpr int g_8a0824 = 0; // gamemd 0x4b5a50
@@ -5083,7 +5083,7 @@ inline constexpr short g_ac49b0 = 0; // gamemd 0x62b570
 inline constexpr short g_ac49b2 = 0; // gamemd 0x62b570
 // 0xac49c0 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7ef908]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_ac49c0 = 0x1.0c152382d7365p+0; // gamemd 0x62b460
-// 0xac49d8
+// 0xac49d8: also declared in src/particle/particleclass.cpp, src/particle/particleclass.h
 inline constexpr int g_ac49d8 = 0; // gamemd 0x62b580
 // 0xac49dc
 inline constexpr int g_ac49dc = 0; // gamemd 0x62b580
@@ -5113,7 +5113,7 @@ inline constexpr short g_ac4a38 = 0; // gamemd 0x62dbe0
 inline constexpr short g_ac4a3a = 0; // gamemd 0x62dbe0
 // 0xac4a48 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7efb60]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_ac4a48 = 0x1.0c152382d7365p+0; // gamemd 0x62dad0
-// 0xac4a58
+// 0xac4a58: also declared in src/particle/particlesystemclass.cpp, src/particle/particlesystemclass.h
 inline constexpr int g_ac4a58 = 0; // gamemd 0x62dbf0
 // 0xac4a5c
 inline constexpr int g_ac4a5c = 0; // gamemd 0x62dbf0
@@ -6115,7 +6115,7 @@ inline constexpr short g_b0b708 = 0; // gamemd 0x6b49e0
 inline constexpr short g_b0b70a = 0; // gamemd 0x6b49e0
 // 0xb0b718 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f32c0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b0b718 = 0x1.0c152382d7365p+0; // gamemd 0x6b48d0
-// 0xb0b728
+// 0xb0b728: also declared in src/smudge/smudgeclass.cpp, src/smudge/smudgeclass.h
 inline constexpr int g_b0b728 = 0; // gamemd 0x6b49f0
 // 0xb0b72c
 inline constexpr int g_b0b72c = 0; // gamemd 0x6b49f0
@@ -6139,13 +6139,13 @@ inline constexpr int g_b0b77c = 0; // gamemd 0x6b5050
 inline constexpr int g_b0b780 = 0; // gamemd 0x6b5050
 // 0xb0b784
 inline constexpr int g_b0b784 = 0; // gamemd 0x6b5050
-// 0xb0b788
+// 0xb0b788: also declared in src/smudge/smudgetypeclass.cpp
 inline constexpr short g_b0b788 = 0; // gamemd 0x6b5210
 // 0xb0b78a
 inline constexpr short g_b0b78a = 0; // gamemd 0x6b5210
 // 0xb0b798 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f34f0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b0b798 = 0x1.0c152382d7365p+0; // gamemd 0x6b5100
-// 0xb0b7a8
+// 0xb0b7a8: also declared in src/smudge/smudgetypeclass.cpp, src/smudge/smudgetypeclass.h
 inline constexpr int g_b0b7a8 = 0; // gamemd 0x6b5220
 // 0xb0b7ac
 inline constexpr int g_b0b7ac = 0; // gamemd 0x6b5220
@@ -6811,7 +6811,7 @@ inline constexpr short g_b0ebd8 = 0; // gamemd 0x717f90
 inline constexpr short g_b0ebda = 0; // gamemd 0x717f90
 // 0xb0ebe8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f4fd0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b0ebe8 = 0x1.0c152382d7365p+0; // gamemd 0x717e80
-// 0xb0ebf8
+// 0xb0ebf8: also declared in src/locomotion/teleportlocomotionclass.cpp, src/locomotion/teleportlocomotionclass.h
 inline constexpr int g_b0ebf8 = 0; // gamemd 0x717fa0
 // 0xb0ebfc
 inline constexpr int g_b0ebfc = 0; // gamemd 0x717fa0
@@ -6857,7 +6857,7 @@ inline constexpr int g_b0ecbc = 128; // gamemd 0x71a390
 inline constexpr int g_b0ecc0 = 0; // gamemd 0x71a390
 // 0xb0ecd8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7f51e8]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_b0ecd8 = 0x1.921fb54442d18p+0; // gamemd 0x71b650
-// 0xb0ece0
+// 0xb0ece0: also declared in src/terrain/terrainclass.cpp
 inline constexpr int g_b0ece0 = 0; // gamemd 0x71b790
 // 0xb0ece4
 inline constexpr int g_b0ece4 = 0; // gamemd 0x71b790
@@ -7693,7 +7693,7 @@ inline constexpr short g_b45bc8 = 0; // gamemd 0x75aa40
 inline constexpr short g_b45bca = 0; // gamemd 0x75aa40
 // 0xb45bd8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f69c8]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b45bd8 = 0x1.0c152382d7365p+0; // gamemd 0x75a930
-// 0xb45be8
+// 0xb45be8: also declared in src/locomotion/walklocomotionclass.cpp, src/locomotion/walklocomotionclass.h
 inline constexpr int g_b45be8 = 0; // gamemd 0x75aa50
 // 0xb45bec
 inline constexpr int g_b45bec = 0; // gamemd 0x75aa50
@@ -9062,7 +9062,7 @@ extern int g_89e7c0;
 extern double g_89e768;
 // 0x89e788 = Math::atan(((double)([0x89e7c0] + [0x89e7c0]) / [0x89e750])) (0x47b290)
 extern double g_89e788;
-// 0x89e7b4 = ftol(((double)([0x89e7c0] * 4) + 0.5)) (0x47b2c0); also declared in src/game/globals.h
+// 0x89e7b4 = ftol(((double)([0x89e7c0] * 4) + 0.5)) (0x47b2c0); also declared in src/cell/cellclass.cpp, src/game/globals.h
 extern int g_89e7b4;
 // 0x89e818 = Math::sqrt(131072.0) (0x488f90)
 extern double g_89e818;
@@ -10610,7 +10610,7 @@ extern int g_ac4a98;
 extern double g_ac4a50;
 // 0xac4a68 = Math::atan(((double)([0xac4a98] + [0xac4a98]) / [0xac4a40])) (0x62db80)
 extern double g_ac4a68;
-// 0xac4a8c = ftol(((double)([0xac4a98] * 4) + 0.5)) (0x62dbb0)
+// 0xac4a8c = ftol(((double)([0xac4a98] * 4) + 0.5)) (0x62dbb0); also declared in src/particle/particlesystemclass.h
 extern int g_ac4a8c;
 // 0xac4ad0 = Math::sqrt(131072.0) (0x6309a0)
 extern double g_ac4ad0;

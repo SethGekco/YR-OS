@@ -302,3 +302,36 @@ UnitClass::UnitClass(UnitTypeClass * type, HouseClass * owner)
 	// cannot grow leaves the unit out.
 	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
 }
+
+#include "housetype/housetypeclass.h"
+
+// gamemd 0x746810 UnitClass::Init()
+void UnitClass::Init()
+{
+	TechnoClass::Init(); // 0x6F3F40
+	if (Type == nullptr) { // +0x6C4
+		return;
+	}
+	if (Owner != nullptr) { // +0x21C
+		// The country's veteran units (+0x168; inlined search).
+		DynamicVectorClass<UnitTypeClass *> const & veterans = Owner->Type->VeteranUnits; // +0x34
+		for (int i = 0; i < veterans.Count; ++i) {
+			if (veterans.Items[i] == Type) {
+				Veterancy.SetVeteran(true); // +0x150
+				break;
+			}
+		}
+	}
+	if (Owner != nullptr && Owner->WarFactoryInfiltrated && !Type->Naval && Type->Trainable) { // +0x2C0, +0xCCE, +0xC8E
+		Veterancy.SetVeteran(true);
+	}
+	if (Type->Gunner) { // +0x805
+		SetCurrentWeaponNumber(0);
+	}
+}
+
+// gamemd 0x746DB0 UnitClass::IsDeployingOrUndeploying() const (?)
+bool UnitClass::IsDeployingOrUndeploying() const
+{
+	return Deploying || Undeploying; // +0x6E1, +0x6E2
+}

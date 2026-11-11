@@ -29,3 +29,18 @@ unsigned long long Game::AudioGetTime()
 	}
 	return 0;
 }
+
+#include "platform/cpu.h"
+
+#include <cstring>
+
+// gamemd 0x4E6150 Game::IdentifyProcessor(int *, bool *, char *, int) (?)
+void Game::IdentifyProcessor(int * family, bool * hasMMX, char * vendor, int size)
+{
+	*hasMMX = CPU::DetectMMX();
+	CPU::DetectCMOV();
+	*family = static_cast<signed char>(CPU::Family); // movsx
+	if (vendor != nullptr) {
+		std::strncpy(vendor, CPU::Vendor, static_cast<std::size_t>(size));
+	}
+}

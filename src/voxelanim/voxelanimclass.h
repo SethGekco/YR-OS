@@ -1,0 +1,103 @@
+#pragma once
+
+#include "audio/audiocontroller.h"
+#include "bounce/bounceclass.h"
+#include "object/objectclass.h"
+#include "runtime/vectorclass.h"
+
+class HouseClass;
+class ParticleSystemClass;
+class VoxelAnimTypeClass;
+
+// A piece of voxel debris tumbling through the air (YRpp
+// VoxelAnimClass.h): an ObjectClass (0xAC bytes) and its own data, 0x148
+// bytes in all. Field names and offsets from YRpp. The vtable (0x7F6318)
+// is ObjectClass's 122 slots with thirteen entries of its own: 3, 5, 6, 8,
+// 11, 12, 13, 23, 30, 34, 65, 66 and 69.
+//
+// Not converted: the constructor (0x7493B0; the default constructor is
+// the loading path and the tests'), Load (slot 5, 0x74A970; AbstractClass's
+// answer 0 meanwhile), Update (slot 23, 0x749F30) and DrawIt (slot 69,
+// 0x749B70), both pure below, and slot 65 (0x749B20), which ObjectClass's
+// header does not declare yet. The class is abstract until Update and
+// DrawIt exist.
+class VoxelAnimClass : public ObjectClass
+{
+public:
+	// Every voxel animation: the DynamicVectorClass<VoxelAnimClass*> at
+	// 0x887388. MERGE: defined here by value until tools/initializers.py
+	// generates the global (it skipped it while the class did not exist).
+	static DynamicVectorClass<VoxelAnimClass *> Array;
+
+	// The loading path and the tests: nothing but ObjectClass's
+	// construction.
+	VoxelAnimClass() = default;
+
+	// The destructor (0x7499F0) and, in the vtable (slot 8, 0x74AB50), its
+	// deleting variant. The animation is announced as gone and leaves
+	// Array; an attached particle system is told to die (its UnInit, slot
+	// 62) and forgotten; while the game runs (Game::IsActive) the object
+	// is taken off the map (ObjectClass::Limbo, called directly); the two
+	// sounds stop looping and their controllers are destroyed; the object
+	// leaves the type listeners (NotifyInvalidType, one entry) and forgets
+	// its type; then ObjectClass's destructor.
+	~VoxelAnimClass() override;
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {0E272DC1-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
+	// nothing else. (No class of the chain packs fields of its own yet:
+	// MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 11 (+0x2C). 0x74AB20: mov eax, 0x29.
+	// gamemd 0x74AB20 VoxelAnimClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::VoxelAnim; }
+
+	// Slot 12 (+0x30): the object's size, 0x148 bytes.
+	// gamemd 0x74AB10 VoxelAnimClass::Size() const
+	int Size() const override { return 0x148; }
+
+	// Slot 13 (+0x34): ObjectClass's words, then the int at +0x100, the
+	// type's id, the attached system's when there is one, the owner
+	// house's, TimeToDie, Invisible and Duration. The original reads the
+	// type's and the house's id unchecked; a null one is left out here.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 23 (+0x5C). Pure: VoxelAnimClass's body (0x749F30) is not
+	// converted.
+	void Update() override = 0;
+
+	// Slot 30 (+0x78): always the Air layer (mov eax, 3).
+	// gamemd 0x74A960 VoxelAnimClass::InWhichLayer() const
+	Layer InWhichLayer() const override { return Layer::Air; }
+
+	// Slot 34 (+0x88): the animation's type.
+	ObjectTypeClass * GetType() const override;
+
+	// Slot 66 (+0x108): no foundation at all (xor eax, eax): null, not a
+	// terminator list.
+	// gamemd 0x74AB40 VoxelAnimClass::GetFoundationData(bool) const
+	CellStruct * GetFoundationData(bool includeBib) const override
+	{
+		(void)includeBib;
+		return nullptr;
+	}
+
+	// Slot 69 (+0x114). Pure: VoxelAnimClass's body (0x749B70) is not
+	// converted.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override = 0;
+
+	BounceClass Bounce;                            // +0xB0
+	int unknown_int_100 = 0;                       // +0x100 YRpp's name
+	VoxelAnimTypeClass * Type = nullptr;           // +0x104
+	ParticleSystemClass * AttachedSystem = nullptr; // +0x108
+	HouseClass * OwnerHouse = nullptr;             // +0x10C
+	bool TimeToDie = false;                        // +0x110 remove on the next update
+	AudioController Audio3;                        // +0x114 YRpp's name
+	AudioController Audio4;                        // +0x128 YRpp's name
+	bool Invisible = false;                        // +0x13C not drawn, but updated
+	int Duration = 0;                              // +0x140 counting down to zero
+};

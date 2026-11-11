@@ -42,6 +42,13 @@ enum class Foundation : int
 class BuildingTypeClass : public TechnoTypeClass
 {
 public:
+	// Slots 40 and 41 (+0xA0, +0xA4): a building is neither sent along
+	// waypoints nor on attack moves.
+	// gamemd 0x465910 BuildingTypeClass::CanUseWaypoint() const
+	bool CanUseWaypoint() const override { return false; }
+	// gamemd 0x465920 BuildingTypeClass::CanAttackMove() const
+	bool CanAttackMove() const override { return false; }
+
 	// gamemd 0x465D90 BuildingTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BuildingType; }
 
@@ -140,6 +147,7 @@ public:
 	bool Cloning = false;                // +0x16AC
 	bool UnitAbsorb = false;             // +0x16AE  a vehicle inside powers it (bio reactor)
 	bool InfantryAbsorb = false;         // +0x16AF
+	bool SecretLab = false;              // +0x16B0
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
 	bool Refinery = false;               // +0x16BB

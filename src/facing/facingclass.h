@@ -20,6 +20,11 @@ public:
 	// stamped with the current frame, nothing left on it.
 	explicit FacingClass(int rateOfTurn);
 
+	// (?) The direction asked for, as it stands (no turning is worked
+	// out): DesiredFacing copied into `result`, which is answered. Named
+	// by behavior.
+	DirStruct * GetDesired(DirStruct * result) const;
+
 	DirStruct DesiredFacing{};  // +0x00
 	DirStruct StartFacing{};    // +0x04  where the current turn began
 	CDTimerClass RotationTimer; // +0x08  frames left in the turn

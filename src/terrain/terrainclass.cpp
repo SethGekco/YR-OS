@@ -132,3 +132,40 @@ template int DynamicVectorClass<TerrainClass *>::FindItemIndex(TerrainClass * co
 template int VectorClass<TerrainClass *>::GetItemIndex(TerrainClass * const *) const;
 // gamemd 0x4E8830 VectorClass<TerrainClass *>::GetItem(int) const
 template TerrainClass * VectorClass<TerrainClass *>::GetItem(int) const;
+
+#include "drawing/drawing.h"
+#include "graphics/shpstruct.h"
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x71D160 TerrainClass::GetRenderDimensions(RectangleStruct *)
+RectangleStruct * TerrainClass::GetRenderDimensions(RectangleStruct * result)
+{
+	// The view's corner (TacticalClass::Instance +0xB0, read unchecked in
+	// the original) off the noted point (+0xD8, +0xDC).
+	Point2D corner{0, 0};
+	if (TacticalClass::Instance != nullptr) { // 0x887324
+		corner = TacticalClass::Instance->TacticalPos;
+	}
+	int const x = unknown_rect_D0.Width - corner.X;
+	int const y = unknown_rect_D0.Height - corner.Y;
+	SHPStruct * const image = ObjectClass::GetImage(); // a direct call of 0x5F3E30
+	if (image == nullptr) {
+		*result = RectangleStruct{0, 0, 0, 0}; // 0xB0ECE0
+		return result;
+	}
+	RectangleStruct start;
+	image->GetFrameBounds(&start, 0);
+	RectangleStruct middle;
+	image->GetFrameBounds(&middle, image->Frames / 2); // +0x06, halved toward zero
+	int const width = image->Width;   // +0x02
+	int const height = image->Height; // +0x04
+	// Drawing::Union inlined, with its extra pixel when the middle frame
+	// reaches further right or down.
+	RectangleStruct both;
+	Drawing::Union(&both, start, middle);
+	result->X = both.X - width / 2 + x;
+	result->Y = both.Y - height / 2 + y;
+	result->Width = both.Width;
+	result->Height = both.Height;
+	return result;
+}

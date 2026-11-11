@@ -63,8 +63,12 @@ public:
 	// WetDie1, WetDie2 or the three AirDeath ones. Named by behavior.
 	bool IsDying() const;
 
-	// 0x523340: mov eax, 0xF.
+	// gamemd 0x523340 InfantryClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Infantry; }
+
+	// Slot 12 (+0x30): the object's size in the executable (0x6F0).
+	// gamemd 0x5232F0 InfantryClass::Size() const
+	int Size() const override { return 0x6F0; }
 
 	// Slot 61 (+0xF4): clears this infantry's sub-cell bit (CellClass::
 	// OccupationBitOfPosition) from the cell under `coords`: the ground's
@@ -81,7 +85,7 @@ public:
 	// Slot 204 (+0x330): the type's Engineer flag.
 	bool IsEngineer() const override;
 
-	// Slot 34 (+0x88). 0x51FAF0 is vtable-only: mov eax, [ecx+0x6C0].
+	// Slot 34 (+0x88): the type.
 	ObjectTypeClass * GetType() const override;
 
 	// Slot 36 (+0x90). Pure: InfantryClass's body (0x51F2C0) is not
@@ -152,6 +156,45 @@ public:
 	// FootClass's body stops the locomotor.
 	void StopMoving() override;
 
+	// FootClass slots that src/foot/footclass.h does not declare yet;
+	// plain methods here (MERGE), with YRpp's names.
+	//
+	// Slot 325 (+0x514), GoBerzerk: sets PermanentBerzerk.
+	void GoBerzerk();
+	// Slot 326 (+0x518), Panic: a type that is not Fearless, unless the
+	// soldier has ability 13 (TechnoClass::HasAbility), panics for 300
+	// frames (PanicDurationLeft).
+	void Panic();
+	// Slot 327 (+0x51C), UnPanic: the panic of a type that is not
+	// Fearless ends (PanicDurationLeft 0).
+	void UnPanic();
+	// Slot 328 (+0x520), PlayIdleAnim: plays Idle2 for number 1 and Idle1
+	// for any other (PlayAnim, slot 342, not forced).
+	void PlayIdleAnim(int number);
+	// Slot 338 (+0x548), vt_entry_548: a soldier playing Walk, Crawl or
+	// Swim plays nothing from now on (SequenceAnim -1).
+	void vt_entry_548();
+	// Slot 339 (+0x54C), vt_entry_54C: when unknown_bool_6E4 is set it is
+	// cleared and the Deploy sequence started (PlayAnim, not forced).
+	void vt_entry_54C();
+
+	// (?) Whether one of the four deployed sequences plays (Deploy,
+	// Deployed, DeployedFire, DeployedIdle), whatever the type. Named by
+	// behavior.
+	bool IsInDeploySequence() const;
+
+	// (?) The type's Deployer flag. Named by behavior.
+	bool IsDeployer() const;
+
+	// (?) Sends the soldier harvesting: mission Harvest is queued (slot
+	// 122, not started at once) unless it is the current one (the field,
+	// not the slot); the second queues Guard unconditionally; the third
+	// answers whether the current mission (slot 97) is Harvest. Named by
+	// behavior.
+	void QueueHarvest();
+	void QueueGuard();
+	bool IsHarvesting() const;
+
 	// (?) What PlayAnim knows about each sequence (four bytes each at
 	// 0x7EAF7C): whether one that is playing may be replaced without
 	// `force`, and the frames per step. Named by behavior; the two bytes
@@ -165,8 +208,14 @@ public:
 	};
 	static SequenceControl const SequenceControls[42]; // 0x7EAF7C
 
-	// Slot 9 (+0x24). Pure: InfantryClass's body (0x517CC0) is not converted.
-	void Init() override = 0;
+	// Slot 9 (+0x24): TechnoClass's body, then the owner counts the
+	// soldier (HouseClass::AddTracking). With a type: a soldier whose type
+	// is in the owning country's VeteranInfantry list starts veteran, and
+	// so does a Trainable one of a house whose barracks a spy entered
+	// (BarracksInfiltrated); Health and EstimatedHealth take the type's
+	// Strength, Ammo the type's InitialAmmo (its Ammo when that is -1),
+	// and Cloakable the type's.
+	void Init() override;
 
 	// Slot 91 (+0x16C). Pure: InfantryClass's body (0x517FA0) is not
 	// converted.
@@ -176,8 +225,10 @@ public:
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
 	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing
 	int PanicDurationLeft = 0;           // +0x6D4  frames of panic left (compared signed)
+	bool PermanentBerzerk = false;       // +0x6D8  set by GoBerzerk
 	bool Technician = false;             // +0x6D9  a technician (HouseClass::AddTracking does not count it)
 	bool Crawling = false;               // +0x6DB
 	bool unknown_bool_6DC = false;       // +0x6DC  YRpp's name: StopMoving found its own cell blocked
+	bool unknown_bool_6E4 = false;       // +0x6E4  (?) vt_entry_54C starts the Deploy sequence when it is set
 	int unknown_int_6E8 = 0;             // +0x6E8  YRpp's name: 1 while an amphibious infantry was last seen on land, 0 in the water
 };

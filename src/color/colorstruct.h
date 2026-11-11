@@ -8,6 +8,18 @@
 // functions.
 #include "runtime/structures.h"
 
+// Not functions of the executable: the three channels compared, which its
+// vector code for three-byte colours (the instantiations over RGBClass,
+// ParticleTypeClass::ColorList among them) does inline.
+inline bool operator==(ColorStruct const & left, ColorStruct const & right)
+{
+	return left.R == right.R && left.G == right.G && left.B == right.B;
+}
+inline bool operator!=(ColorStruct const & left, ColorStruct const & right)
+{
+	return !(left == right);
+}
+
 // Moves `color` ratio/256 of the way toward `toward`, each channel rounded
 // toward zero; only the low byte of `ratio` counts. (?) Named by behavior.
 void AdjustColor(ColorStruct & color, int ratio, ColorStruct const & toward);

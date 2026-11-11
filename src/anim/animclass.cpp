@@ -217,3 +217,15 @@ template int DynamicVectorClass<AnimClass const *>::FindItemIndex(AnimClass cons
 template int VectorClass<AnimClass const *>::GetItemIndex(AnimClass const * const *) const;
 // gamemd 0x53C510 VectorClass<AnimClass const *>::GetItem(int) const
 template AnimClass const * VectorClass<AnimClass const *>::GetItem(int) const;
+
+// gamemd 0x424C90 AnimClass::SetAttachedBullet(BulletClass *) (?)
+void AnimClass::SetAttachedBullet(BulletClass * bullet)
+{
+	AttachedBullet = bullet;
+}
+
+// gamemd 0x424CA0 AnimClass::SetOwnerHouse(HouseClass *) (?)
+void AnimClass::SetOwnerHouse(HouseClass * house)
+{
+	Owner = house;
+}

@@ -156,3 +156,97 @@ unsigned short BitFont::SetColor(unsigned short color)
 	Color = color;
 	return previous;
 }
+
+BitFont * BitFont::Instance = nullptr; // 0x89C4D0
+
+// gamemd 0x433ED0 BitFont::GetTextWidth(wchar_t const *, int) const (?)
+int BitFont::GetTextWidth(WideChar const * text, int maxWidth) const
+{
+	// The executable passes the address of its own `maxWidth` argument as
+	// the width to fill in and returns it.
+	int width = maxWidth;
+	GetTextDimension(text, &width, nullptr, maxWidth);
+	return width;
+}
+
+// gamemd 0x433F50 BitFont::FitTextLength(wchar_t const *, int, int, int) const (?)
+int BitFont::FitTextLength(WideChar const * text, int maxWidth, int maxChars, int wholeWords) const
+{
+	InternalData const * const data = InternalPTR;
+	if (data == nullptr || text == nullptr) {
+		return 0;
+	}
+	int x = 0;
+	int count = 0;
+	WideChar const * at = text;
+	WideChar c = *at;
+	if (c == 0) {
+		return 0;
+	}
+	for (;;) {
+		if (c == 9) {
+			x += TabWidth;
+			x -= x % TabWidth;
+		} else if (c != 10 && c != 13) {
+			unsigned char const * glyph = nullptr;
+			unsigned const number = data->SymbolTable[c];
+			if (number != 0) {
+				glyph = data->Bitmaps + data->SymbolDataSize * (number - 1);
+			}
+			if (glyph == nullptr) {
+				glyph = DefaultGlyph;
+			}
+			if (glyph != nullptr) {
+				x += CharSpacing + *glyph;
+			}
+		}
+		int const next = count + 1;
+		if (maxWidth < x) {
+			break;
+		}
+		if (maxChars != 0 && next == maxChars) {
+			return next;
+		}
+		if (wholeWords != 0 && (c == 13 || c == 10)) {
+			return next;
+		}
+		++at;
+		c = *at;
+		count = next;
+		if (c == 0) {
+			return next;
+		}
+	}
+	// The character at `at` did not fit; `count` characters before it did.
+	if (wholeWords != 0 && c > 0x20 && count != 0) {
+		int back = count;
+		for (;;) {
+			--at;
+			if (*at <= 0x20) {
+				break;
+			}
+			--back;
+			if (back == 0) {
+				return count; // no break on the line: cut inside the word
+			}
+		}
+		if (back != 0) {
+			count = back;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x434110 BitFont::SetField20(int)
+void BitFont::SetField20(int value)
+{
+	field_20 = value;
+}
+
+// gamemd 0x433C90 BitFont::SetField41(bool) (?)
+bool BitFont::SetField41(bool value)
+{
+	bool const old = field_41;
+	field_41 = value;
+	return old;
+}

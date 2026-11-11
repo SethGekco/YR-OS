@@ -249,11 +249,35 @@ public:
 	// gamemd 0x5C0FD0 MPGameModeClass::vt_entry_BC()
 	virtual bool vt_entry_BC() { return true; }
 
-	// Slots 48 to 51 (+0xC0 to +0xCC): 0x5D6690, 0x5D6890, 0x5D7030,
+	// Slots 48, 50 and 51 (+0xC0, +0xC8, +0xCC): 0x5D6690, 0x5D7030,
 	// 0x5D70F0, not converted.
 	virtual void CreateMPTeams(DynamicVectorClass<MPTeam *> * teams) = 0;
+	// Slot 49 (+0xC4): the starting cell of house `houseIndex` (an index
+	// into HouseClass::Array) among `cells`; `taken` has one flag per cell.
+	// ScenarioClass::HouseIndices records which house got which cell.
+	//  - No cell given out yet: a random one (the scenario's generator).
+	//    For an observer (a human house whose UIName is the name of a node
+	//    with SpectatorFlag -1) ObserverHoldsCell is set as well.
+	//  - Otherwise, when an observer holds a cell that was not handed on
+	//    yet (ObserverHoldsCell without ObserverCellHandedOn), this house
+	//    takes the first given cell over: the entry of HouseIndices is
+	//    overwritten and the flags are left as they are.
+	//  - An observer coming later gets the first given cell too, without
+	//    being recorded; both statics are set.
+	//  - Any other house gets the free cell whose distances to the taken
+	//    cells add up to the most (each distance the game's square root,
+	//    truncated to a short), the first such on a tie, and is recorded.
+	// With every cell taken the original reads and writes entry -1 of the
+	// three arrays; here `result` is then left alone. YRpp's name; `this`
+	// is not read.
 	virtual CellStruct * AssignStartingPositionsToHouse(CellStruct * result, int houseIndex,
-		DynamicVectorClass<CellStruct> * cells, unsigned char * housesSatisfied) = 0;
+		DynamicVectorClass<CellStruct> * cells, unsigned char * taken);
+
+	// (?) Set when an observer was given the first cell of a round; and
+	// set when that cell went on to a player, or when an observer was
+	// shown a taken cell. Named by behavior.
+	static bool ObserverHoldsCell;    // 0xABFDD4
+	static bool ObserverCellHandedOn; // 0xABFDD5
 	virtual bool SpawnBaseUnits(HouseClass * house, unsigned unused) = 0;
 	virtual bool GenerateStartingUnits(HouseClass * house, int & amountToSpend) = 0;
 

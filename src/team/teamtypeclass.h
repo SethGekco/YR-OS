@@ -65,6 +65,11 @@ public:
 	void GetWaypoint(CellStruct * dest) const;
 	void GetTransportWaypoint(CellStruct * dest) const;
 
+	// The house the type's teams are made for: Owner, else the house
+	// playing multiplayer slot idxHouse (HouseClass::FindByPlayerAt) when
+	// idxHouse is a slot number, else none.
+	HouseClass * GetHouse() const;
+
 	// A new team of this type for `owner`; without one, for the type's
 	// Owner; without that, for the house of multiplayer slot idxHouse
 	// (null when that is no multiplayer slot or no house holds it). Outside

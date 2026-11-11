@@ -131,9 +131,9 @@ public:
 		++Cloaks;
 		LastCloakSilent = silent;
 	}
-	// Slot 168: BuildingClass's body (0x457770) is not converted: a
-	// building answers ReadyToCloak; other technos TechnoClass's converted
-	// body.
+	// Slot 168: a building answers ReadyToCloak (its converted body,
+	// 0x457770, scans the map around it and is tested by its qualified
+	// name); other technos TechnoClass's converted body.
 	virtual bool IsReadyToCloak() const
 	{
 		if constexpr (std::is_base_of_v<BuildingClass, Base>) {
@@ -153,9 +153,9 @@ public:
 		LastOwningHouseAnnounce = announce;
 		return SetOwningHouseResult;
 	}
-	// AbstractClass slot 9: counts. (UnitClass, InfantryClass and
-	// BuildingClass have unconverted bodies; TechnoClass's, 0x6F3F40, and
-	// AircraftClass's are tested by their qualified names.)
+	// AbstractClass slot 9: counts. (UnitClass has an unconverted body;
+	// TechnoClass's, 0x6F3F40, AircraftClass's, InfantryClass's, 0x517CC0,
+	// and BuildingClass's, 0x442C40, are tested by their qualified names.)
 	virtual void Init() { ++Inits; }
 	// ObjectClass slot 91 (no body is converted): records what was asked
 	// and answers DamageResult; nothing is damaged.

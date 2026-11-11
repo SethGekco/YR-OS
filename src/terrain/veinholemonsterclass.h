@@ -62,6 +62,11 @@ public:
 	// member in YRpp (__fastcall with the cell in ECX); a static here.
 	static VeinholeMonsterClass * GetVeinholeMonsterFrom(CellStruct const * cell);
 
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
+	// nothing else. (No class of the chain packs fields of its own yet:
+	// MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 34 (+0x88): every monster is of the one terrain type [General]
 	// VeinholeTypeClass names (YRpp calls this GetTerrainType).
 	ObjectTypeClass * GetType() const override;

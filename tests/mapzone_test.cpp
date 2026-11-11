@@ -160,6 +160,7 @@ void TestMovementZone()
 	ZoneConnectionClass vertical{};
 	vertical.FromMapCoords = CellStruct{20, 2};
 	vertical.ToMapCoords = CellStruct{20, 9};
+	vertical.Cell = nullptr; // a new connection holds -1 there (0x589680)
 	zones->ZoneConnections.AddItem(vertical);
 	CellClass & southHead = board.Put(20, 5);
 	southHead.Flags = static_cast<unsigned>(CellFlag::BridgeHead);

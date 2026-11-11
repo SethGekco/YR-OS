@@ -2,8 +2,7 @@
 
 #include "infantrytype/infantrytypeclass.h"
 
-// InfantryClass::GetType() const at 0x51FAF0: no pseudocode (vtable-only);
-// mov eax, [ecx+0x6C0]; ret.
+// gamemd 0x51FAF0 InfantryClass::GetType() const
 ObjectTypeClass * InfantryClass::GetType() const
 {
 	return Type;
@@ -406,3 +405,126 @@ template int DynamicVectorClass<InfantryClass *>::FindItemIndex(InfantryClass * 
 template int VectorClass<InfantryClass *>::GetItemIndex(InfantryClass * const *) const;
 // gamemd 0x45A040 VectorClass<InfantryClass *>::GetItem(int) const
 template InfantryClass * VectorClass<InfantryClass *>::GetItem(int) const;
+
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+
+// gamemd 0x517CC0 InfantryClass::Init()
+// (Ghidra's FUN_00517CC0; slot 9 of InfantryClass's vtable.)
+void InfantryClass::Init()
+{
+	TechnoClass::Init();
+	if (Owner != nullptr) {
+		Owner->AddTracking(this);
+	}
+	InfantryTypeClass const * const type = Type;
+	if (type == nullptr) {
+		return;
+	}
+	if (Owner != nullptr) {
+		// The country's list, walked up to the first match.
+		DynamicVectorClass<InfantryTypeClass *> const & veterans = Owner->Type->VeteranInfantry;
+		for (int i = 0; i < veterans.Count; ++i) {
+			if (veterans.Items[i] == Type) {
+				Veterancy.SetVeteran(true);
+				break;
+			}
+		}
+	}
+	if (Owner != nullptr && Owner->BarracksInfiltrated && Type->Trainable) {
+		Veterancy.SetVeteran(true);
+	}
+	Health = type->Strength;
+	EstimatedHealth = type->Strength;
+	Ammo = type->InitialAmmo == -1 ? type->Ammo : type->InitialAmmo;
+	Cloakable = type->Cloakable;
+}
+
+// gamemd 0x5220F0 InfantryClass::GoBerzerk()
+// (Ghidra's FUN_005220F0; slot 325 of InfantryClass's vtable.)
+void InfantryClass::GoBerzerk()
+{
+	PermanentBerzerk = true;
+}
+
+// gamemd 0x521C40 InfantryClass::UnPanic()
+// (Ghidra's FUN_00521C40; slot 327.)
+void InfantryClass::UnPanic()
+{
+	if (!Type->Fearless) {
+		PanicDurationLeft = 0;
+	}
+}
+
+// gamemd 0x521C60 InfantryClass::PlayIdleAnim(int)
+// (Ghidra's FUN_00521C60; slot 328.)
+void InfantryClass::PlayIdleAnim(int number)
+{
+	if (number != 1) {
+		PlayAnim(Sequence::Idle1, false, false); // slot 342
+		return;
+	}
+	PlayAnim(Sequence::Idle2, false, false);
+}
+
+// gamemd 0x521B20 InfantryClass::vt_entry_548()
+// (Ghidra's FUN_00521B20; slot 338.)
+void InfantryClass::vt_entry_548()
+{
+	if (SequenceAnim == Sequence::Crawl || SequenceAnim == Sequence::Walk || SequenceAnim == Sequence::Swim) {
+		SequenceAnim = Sequence::Nothing;
+	}
+}
+
+// gamemd 0x521B40 InfantryClass::vt_entry_54C()
+// (Ghidra's FUN_00521B40; slot 339.)
+void InfantryClass::vt_entry_54C()
+{
+	if (unknown_bool_6E4) {
+		unknown_bool_6E4 = false;
+		PlayAnim(Sequence::Deploy, false, false); // slot 342
+	}
+}
+
+// gamemd 0x522510 InfantryClass::IsInDeploySequence() const (?)
+bool InfantryClass::IsInDeploySequence() const
+{
+	return SequenceAnim == Sequence::Deploy || SequenceAnim == Sequence::Deployed
+		|| SequenceAnim == Sequence::DeployedFire || SequenceAnim == Sequence::DeployedIdle;
+}
+
+// gamemd 0x5224E0 InfantryClass::IsDeployer() const (?)
+bool InfantryClass::IsDeployer() const
+{
+	return Type->Deployer;
+}
+
+// gamemd 0x522D00 InfantryClass::QueueHarvest() (?)
+void InfantryClass::QueueHarvest()
+{
+	if (CurrentMission != Mission::Harvest) { // +0xAC
+		QueueMission(Mission::Harvest, false); // slot 122
+	}
+}
+
+// gamemd 0x522D20 InfantryClass::QueueGuard() (?)
+void InfantryClass::QueueGuard()
+{
+	QueueMission(Mission::Guard, false); // slot 122
+}
+
+// gamemd 0x522FC0 InfantryClass::IsHarvesting() const (?)
+bool InfantryClass::IsHarvesting() const
+{
+	return GetCurrentMission() == Mission::Harvest; // slot 97
+}
+
+// gamemd 0x521C10 InfantryClass::Panic()
+// (Ghidra's FUN_00521C10; slot 326.)
+void InfantryClass::Panic()
+{
+	if (!Type->Fearless && !HasAbility(13)) {
+		PanicDurationLeft = 300;
+	}
+}

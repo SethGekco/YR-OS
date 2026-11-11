@@ -78,6 +78,10 @@ public:
 	void DeselectOwners();
 	// Removes `techno`'s member; a node left without members deletes itself.
 	void RemoveMember(TechnoClass * techno);
+	// (?) Lists the node in PendingNodes unless it is listed already
+	// (IsPending). Named by behavior. The executable also returns for a
+	// null node; that test is dropped here.
+	void MarkPending();
 
 	DynamicVectorClass<PlanningMemberClass *> PlanningMembers;  // +0x00
 	int field_18 = 0;                                           // +0x18

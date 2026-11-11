@@ -1,0 +1,94 @@
+#include "radar/radareventclass.h"
+
+#include "game/globals.h"
+#include "radar/radarclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+#include <new>
+
+// The executable's data at 0x7F0998.
+RadarEventClass::KindData const RadarEventClass::Kinds[6] = {
+	{8, 200, 400, true},
+	{8, 200, 400, false},
+	{8, 200, 400, false},
+	{8, 200, 600, true},
+	{8, 200, 400, true},
+	{6, 200, 400, true},
+};
+
+DynamicVectorClass<RadarEventClass *> RadarEventClass::Array; // 0xB04DA8
+CellStruct RadarEventClass::LastEventCells[8] = {};            // 0xB04D48
+int RadarEventClass::LastEventIndex = 0;                       // 0xB04D88
+int RadarEventClass::LastEventCursor = 0;                      // 0xB04DD8
+
+// gamemd 0x65FA70 RadarEventClass::Create(RadarEventType, CellStruct)
+bool RadarEventClass::Create(int type, CellStruct cell)
+{
+	if (Kinds[type].SuppressNear) { // 0x7F09A4 + type * 0x10
+		// The count is read again on every pass.
+		for (int i = 0; i < Array.Count; ++i) {
+			RadarEventClass const * const event = Array.Items[i];
+			if (event->Type != type) {
+				continue;
+			}
+			// 16-bit differences, sign-extended; dx * dx + dy * dy on the
+			// x87, the game's square root, _ftol, kept as a word.
+			double const dy = static_cast<short>(cell.Y - event->MapCoords.Y);
+			double const dx = static_cast<short>(cell.X - event->MapCoords.X);
+			double const sum = FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dy, dy));
+			int const distance = static_cast<short>(FPU::Ftol(Math::sqrt(sum)));
+			// The event's own kind is looked up again for the distance.
+			if (distance < Kinds[Array.Items[i]->Type].MinDistance) {
+				return false;
+			}
+		}
+	}
+	new (std::nothrow) RadarEventClass(type, cell); // 0x40 bytes; the event lists itself
+	return true;
+}
+
+// gamemd 0x65FB80 RadarEventClass::RadarEventClass(int, CellStruct)
+RadarEventClass::RadarEventClass(int type, CellStruct cell)
+{
+	Type = type;
+	RotationValue = 0x1.921fb6p-1f; // 0x3F490FDB: pi / 4
+	RotationSpeed = RulesClass::Instance->RadarEventRotationSpeed; // rules +0x84
+	ColorValue = 0.0f;
+	ColorSpeed = RulesClass::Instance->RadarEventColorSpeed; // rules +0x78
+	MapCoords = cell;
+	DurationTimer.StartTime = Unsorted::CurrentFrame; // +0x24
+	DurationTimer.TimeLeft = 0;                       // +0x2C
+	VisibilityTimer.StartTime = Unsorted::CurrentFrame; // +0x30
+	VisibilityTimer.TimeLeft = 0;                       // +0x38
+	Rotating = true;
+	Visible = true;
+	// The picture's corner (0x880C84, 0x880C88) is read before the cell
+	// is looked up.
+	RadarClass const & radar = RadarClass::Instance;
+	int const left = radar.unknown_rect_149C.X;
+	int const top = radar.unknown_rect_149C.Y;
+	RectangleStruct rect;
+	radar.GetCellRect(&rect, &cell);
+	RadarX = rect.X - left;
+	RadarY = rect.Y - top;
+	// The largest of the four distances to the picture's edges.
+	int const right = radar.unknown_rect_149C.Width - RadarX;   // 0x880C8C
+	int const bottom = radar.unknown_rect_149C.Height - RadarY; // 0x880C90
+	int largest = right <= bottom ? bottom : right;
+	if (RadarY > largest) {
+		largest = RadarY;
+	}
+	if (RadarX > largest) {
+		largest = RadarX;
+	}
+	Speed = static_cast<float>(largest);
+	// The ring of last events: the next of eight slots (the signed
+	// remainder by 8).
+	int const slot = (LastEventIndex + 1) % 8;
+	LastEventCursor = slot;
+	LastEventIndex = slot;
+	LastEventCells[slot] = cell;
+	Array.AddItem(this);
+}

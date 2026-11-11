@@ -16,6 +16,11 @@ struct AudioDriverTag
 	void (*Stop)(AudioChannelTag * channel) = nullptr;   // +0x10  (?) called for a channel with flag 1 or 4
 	void (*Lock)(AudioChannelTag * channel) = nullptr;   // +0x28  (?) called before the channel is changed
 	void (*Unlock)(AudioChannelTag * channel) = nullptr; // +0x2C  (?) and after
+	// (Declared after the three above, out of offset order, so that code
+	// which fills those three in order keeps working.)
+	int (*Start)(AudioChannelTag * channel) = nullptr;   // +0x0C  (?) 0 when the device took the channel
+	void (*Pause)(AudioChannelTag * channel) = nullptr;  // +0x14  (?) called for a channel with flag 1
+	void (*Resume)(AudioChannelTag * channel) = nullptr; // +0x18  (?) called for a channel with flag 4
 };
 
 struct AudioEventTag;
@@ -33,12 +38,27 @@ struct AudioChannelTag
 	// (?) Clears flag 0x10 between Lock and Unlock. Named by behavior.
 	void ClearFlag10();
 
+	// (?) Pauses a playing channel (flag 1): the flag is cleared, the
+	// device's Pause entry called and flag 4 set, between Lock and Unlock.
+	// Named by behavior.
+	void Pause();
+
+	// (?) Resumes a paused channel (flag 4): the device's Resume entry is
+	// called, flag 4 cleared and flag 1 set, between Lock and Unlock.
+	// Named by behavior.
+	void Resume();
+
+	// (?) Sets flag 0x10 between Lock and Unlock. Named by behavior.
+	void SetFlag10();
+
 	// The driver's Lock and Unlock entries for this channel (two tail jumps
 	// in the executable). Named by behavior (?).
 	void Lock();
 	void Unlock();
 
+	VolumeStruct Volume;                                    // +0x10  (?) the channel's own level (the stream fades it)
 	int unknown_90 = 0;                                     // +0x90
+	int unknown_94 = 0;                                     // +0x94
 	int unknown_98 = 0;                                     // +0x98
 	int unknown_9C = 0;                                     // +0x9C
 	unsigned Flags = 0;                                     // +0xA4
@@ -219,6 +239,27 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	int unknown_268 = 0;                   // +0x268
 	AudioController * Controller = nullptr; // +0x278 (?) the handle that holds it
 };
+
+// (?) The sound device the system's start (0x406B10) opens. Nothing of it
+// is declared: the converted code only asks whether there is one.
+struct AudioDeviceTag;
+
+// The sound system as a whole (YRpp's Audio.h has a class Audio of static
+// functions).
+namespace Audio {
+
+// (?) The device (the pointer at 0x87E728): null until the start made
+// one, and again after the shutdown (0x406D40). Named by behavior.
+extern AudioDeviceTag * Device;
+
+// (?) Whether there is a device. Named by behavior; the theme player and
+// the main loop ask before they touch the music stream.
+bool HasDevice();
+
+// (?) The device itself. Named by behavior.
+AudioDeviceTag * GetDevice();
+
+} // namespace Audio
 
 // The handle an object keeps on a sound it is playing (YRpp Audio.h,
 // AudioController), 0x14 bytes. ObjectClass carries two (the ambient

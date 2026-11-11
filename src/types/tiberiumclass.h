@@ -63,7 +63,29 @@ public:
 	// Named by behavior.
 	static void ClearSpreadCell(CellStruct const & cell);
 
+	// (?) Builds the spreading queue afresh: SpreadLogic's count, queue
+	// and cell bytes are emptied (the queue's first Count + 1 node slots
+	// are nulled, the bytes of every map cell cleared), then every cell
+	// of the map (MapClass's cell iterator) that holds this ore and can
+	// spread it (CellClass::CanTiberiumSpread) is queued with key 0 and
+	// its byte set. Named by behavior.
+	// Quirk kept (it is the queue's insert, inlined): a queue with no room
+	// left takes no node, but the node's slot is used up and the cell's
+	// byte is set all the same.
+	void RebuildSpreadQueue();
+
+	// (?) Queues `cell` for spreading unless it cannot spread or its byte
+	// says it is queued already: key = this frame plus 0..49 frames drawn
+	// from the scenario's generator (the absolute value of a draw, modulo
+	// 50). The queue is built afresh first when fewer than 20 node slots
+	// would be left (Count >= SurfaceDataCount() - 20). Named by behavior.
+	void RegisterForSpread(CellStruct const * cell);
+
 	int ArrayIndex = -1;  // +0x98
+	int Spread = 0;                // +0x9C
+	double SpreadPercentage = 0.0; // +0xA0
+	int Growth = 0;                // +0xA8
+	double GrowthPercentage = 0.0; // +0xB0
 
 	// Items and Count of the DynamicVectorClass<TiberiumClass*>
 	// TiberiumClass::Array at 0xB0F4E8 (MERGE when the vector exists); the
@@ -72,6 +94,8 @@ public:
 	static int ArrayCount;               // 0xB0F4F8
 
 	int Value = 0;  // +0xB8 credits per unit of ore
+	int Power = 0;  // +0xBC
+	int Color = 0;  // +0xC0
 	DynamicVectorClass<AnimTypeClass *> Debris;  // +0xC4  YRpp TypeList (Items +0xC8, Count +0xD4)
 	OverlayTypeClass * Image = nullptr;  // +0xE0  the first of the ore's overlay types
 	int NumFrames = 0;                   // +0xE4

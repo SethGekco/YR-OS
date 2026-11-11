@@ -52,8 +52,19 @@ public:
 	// Slot 128 (+0x200). Pure: 0x744270 (vtable-only) is not written.
 	bool ReadyToNextMission() const override = 0;
 
-	// Slot 9 (+0x24). Pure: UnitClass's body (0x746810) is not converted.
-	void Init() override = 0;
+	// Slot 9 (+0x24): TechnoClass's Init; then, for a unit with a type: a
+	// unit whose type is among its owner's country's VeteranUnits starts
+	// veteran; so does a Trainable, non-Naval one of an owner whose war
+	// factory was infiltrated (WarFactoryInfiltrated); and a Gunner type
+	// starts on weapon 0 (SetCurrentWeaponNumber). The owner's country
+	// (HouseClass::Type) is read unchecked. tests/fakes.h keeps its
+	// counting recorder; the body is tested by its qualified name.
+	void Init() override;
+
+	// (?) Whether the unit is in the middle of deploying or undeploying
+	// (Deploying or Undeploying). Named by behavior; TechnoClass's
+	// SetOwningHouse (0x7014A0) and GetFireError (0x6FC0B0) ask it.
+	bool IsDeployingOrUndeploying() const;
 
 	// Slot 54 (+0xD8): FootClass's Unlimbo; when that worked, the turret
 	// (SecondaryFacing) is turned to `facing` at once, a Cloakable unit

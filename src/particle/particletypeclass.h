@@ -1,0 +1,120 @@
+#pragma once
+
+#include "color/colorstruct.h"
+#include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
+#include "types/objecttypeclass.h"
+
+class WarheadTypeClass;
+
+// The type of a particle ([Particles] in rulesmd.ini; YRpp
+// ParticleTypeClass.h): an ObjectTypeClass (0x294 bytes) and its own
+// data, 0x318 bytes in all. Field names and offsets from YRpp, checked
+// against the checksum body and the ParticleClass constructor. The vtable
+// (0x7F0188) is ObjectTypeClass's 40 slots with eleven entries of its own:
+// 3, 5, 6, 8, 10, 11, 12, 13, 25, 32 and 35.
+//
+// Not converted: the INI constructor (the default constructor is the
+// loading path and the tests'), Load 0x645660 and Save 0x6457A0 (they
+// answer AbstractClass's 0) and LoadFromINI 0x644F50 (slot 25;
+// ObjectTypeClass's answer meanwhile, as the type classes stay concrete).
+class ParticleTypeClass : public ObjectTypeClass
+{
+public:
+	// Every particle type: the DynamicVectorClass<ParticleTypeClass*> at
+	// 0xA83D98. MERGE: defined here by value until tools/initializers.py
+	// generates the global (it skipped it while the class did not exist).
+	static DynamicVectorClass<ParticleTypeClass *> Array;
+
+	// The loading path and the tests (see AbstractTypeClass()): not in
+	// Array.
+	ParticleTypeClass() = default;
+
+	// Slot 8 (+0x20), the deleting destructor with the body inline: the
+	// type is announced as gone, leaves the type listeners
+	// (NotifyInvalidType, its first entry there) and Array; the colour
+	// list gives its storage back; then ObjectTypeClass's destructor.
+	~ParticleTypeClass() override;
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {703E044B-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 10 (+0x28): a dead warhead is forgotten. `removed` is not
+	// read, and nothing of the base classes is called.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 11 (+0x2C). 0x645920: mov eax, 0x17.
+	// gamemd 0x645920 ParticleTypeClass::WhatAmI() const
+	AbstractType WhatAmI() const override { return AbstractType::ParticleType; }
+
+	// Slot 12 (+0x30): the object's size, 0x318 bytes.
+	// gamemd 0x645910 ParticleTypeClass::Size() const
+	int Size() const override { return 0x318; }
+
+	// Slot 13 (+0x34): AbstractTypeClass's part, then MaxDC, MaxEC,
+	// Damage, StartFrame, NumLoopFrames, Translucency, WindEffect,
+	// Velocity, Deacc, Radius, DeleteOnStateLimit, the three state bytes
+	// EndStateAI, StartStateAI and StateAIAdvance as bytes, the two
+	// translucency states as ints, Normalized, NextParticle, BehavesLike
+	// and last ColorSpeed. FinalDamageState is left out.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 32 (+0x80): a particle is not put on the map this way (xor al,
+	// al).
+	// gamemd 0x645930 ParticleTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override
+	{
+		(void)mapCoords;
+		(void)owner;
+		return false;
+	}
+
+	// Slot 35 (+0x8C): nor made this way (xor eax, eax).
+	// gamemd 0x645940 ParticleTypeClass::CreateObject(HouseClass *)
+	ObjectClass * CreateObject(HouseClass * owner) override
+	{
+		(void)owner;
+		return nullptr;
+	}
+
+	// (?) The BehavesLike number of a name: "Gas" 0, "Smoke" 1, "Fire" 2,
+	// "Spark" 3, "Railgun" 4 (case-insensitive; the table at 0x8370BC),
+	// -1 for any other. A __fastcall static with the name in ECX. Named
+	// by behavior.
+	static int FindBehavesLike(char const * name);
+
+	CoordStruct NextParticleOffset{};      // +0x294
+	int XVelocity = 0;                     // +0x2A0
+	int YVelocity = 0;                     // +0x2A4
+	int MinZVelocity = 0;                  // +0x2A8
+	int ZVelocityRange = 0;                // +0x2AC
+	double ColorSpeed = 0.0;               // +0x2B0
+	// YRpp says TypeList<RGBClass*>; the executable's vector (vtable
+	// 0x7F022C) holds three-byte colours, and the ParticleClass
+	// constructor reads the first one's bytes straight from Items.
+	DynamicVectorClass<ColorStruct> ColorList; // +0x2B8  (Items +0x2BC, Count +0x2C8)
+	ColorStruct StartColor1{};             // +0x2D4
+	ColorStruct StartColor2{};             // +0x2D7
+	int MaxDC = 0;                         // +0x2DC
+	int MaxEC = 0;                         // +0x2E0
+	WarheadTypeClass * Warhead = nullptr;  // +0x2E4
+	int Damage = 0;                        // +0x2E8
+	int StartFrame = 0;                    // +0x2EC
+	int NumLoopFrames = 0;                 // +0x2F0
+	int Translucency = 0;                  // +0x2F4
+	int WindEffect = 0;                    // +0x2F8
+	float Velocity = 0.0f;                 // +0x2FC
+	float Deacc = 0.0f;                    // +0x300
+	int Radius = 0;                        // +0x304
+	bool DeleteOnStateLimit = false;       // +0x308
+	unsigned char EndStateAI = 0;          // +0x309
+	unsigned char StartStateAI = 0;        // +0x30A
+	unsigned char StateAIAdvance = 0;      // +0x30B
+	unsigned char FinalDamageState = 0;    // +0x30C
+	unsigned char Translucent25State = 0;  // +0x30D
+	unsigned char Translucent50State = 0;  // +0x30E
+	bool Normalized = false;               // +0x30F
+	int NextParticle = -1;                 // +0x310  index into Array, -1 for none
+	int BehavesLike = 0;                   // +0x314  YRpp enum BehavesLike: 0 gas, 1 smoke, 2 fire, 3 spark, 4 railgun
+};

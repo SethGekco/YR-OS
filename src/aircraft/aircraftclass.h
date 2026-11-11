@@ -32,6 +32,11 @@ public:
 	// for the other ids.
 	long QueryInterface(ClassID const & interfaceId, void ** out) override;
 
+	// Slots 1 and 2 (+0x04, +0x08), IUnknown: AircraftClass's own entries
+	// forward to AbstractClass's (which count nothing and answer 1).
+	unsigned long AddRef() override;
+	unsigned long Release() override;
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 

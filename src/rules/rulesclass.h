@@ -263,6 +263,10 @@ public:
 	AnimTypeClass * DropPodPuff = nullptr;                            // +0x4C
 	AnimTypeClass * BarrelExplode = nullptr;                          // +0x54
 	ParticleSystemTypeClass * BarrelParticle = nullptr;               // +0x74
+	float RadarEventColorSpeed = 0.0f;                                // +0x78
+	int RadarEventMinRadius = 0;                                      // +0x7C
+	float RadarEventSpeed = 0.0f;                                     // +0x80
+	float RadarEventRotationSpeed = 0.0f;                             // +0x84
 	AnimTypeClass * Wake = nullptr;                                   // +0x94
 	AnimTypeClass * NukeTakeOff = nullptr;                            // +0x98
 	AnimTypeClass * InfantryExplode = nullptr;                        // +0x9C

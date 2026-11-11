@@ -63,6 +63,15 @@ public:
 		bool operator==(Pixel const & other) const { return X == other.X && Y == other.Y; }
 	};
 
+	// (?) The radar pixel of cell `cell` as a 1 x 1 rectangle, in the
+	// surface's coordinates: column (unknown_1490 - Y + X) and row (X + Y
+	// - unknown_1498), each times RadarSizeFactor plus the picture's
+	// corner (unknown_rect_149C), truncated. Named by behavior;
+	// RadarEventClass asks it where an event is.
+	// Quirk kept: a column that lands exactly one left of the picture's
+	// left edge is moved onto the edge.
+	RectangleStruct * GetCellRect(RectangleStruct * result, CellStruct const * cell) const;
+
 	Surface * unknown_121C = nullptr;                  // +0x121C  the radar's surface (?): asked its width and height
 	DynamicVectorClass<CellStruct> unknown_cells_1224; // +0x1224  the cells waiting for a redraw (YRpp misnames it unknown_cells_1124)
 	int unknown_1240 = 0;                              // +0x1240  width (?) of the radar's rectangle in its own coordinates

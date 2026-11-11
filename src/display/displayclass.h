@@ -149,6 +149,33 @@ public:
 	// before the default cursor is set).
 	void SetRepairMode(int mode);
 
+	// (?) Every techno on the map looks around again, for the player.
+	// TechnoClass::Array is walked up to the count it had at the start;
+	// null entries, objects in limbo and (with `skipBuildings`) buildings
+	// are passed over. Named by behavior; HouseClass::MakeAlly / MakeEnemy
+	// and MapClass::Reveal / Reshroud call it. `this` is not read.
+	// - One whose house the player controls, once the player has
+	//   discovered it: UpdateSight (slot 290) with nothing set, the shroud
+	//   pictures around its position are worked out again
+	//   (MapClass::RevealArea3 over LastSightRange + 3), and a
+	//   GapGenerator type makes its gap (CreateGap, slot 261).
+	// - A building of a house allied with the player, when [General]
+	//   AllyReveal is on: UpdateSight with `unused` as its second
+	//   argument, then the same RevealArea3; no gap.
+	// - A building of a RevealToAll type: UpdateSight for the player
+	//   (forHouse), then the same RevealArea3; no gap.
+	// - Anything else: only the gap of a GapGenerator type.
+	void UpdateAllSight(bool skipBuildings, bool unused);
+
+	// (?) The reverse: every techno takes its recorded sight back
+	// (vt_entry_48C, slot 291) and a GapGenerator type removes its gap
+	// (DestroyGap, slot 262), walked and filtered like UpdateAllSight.
+	// The player's own discovered technos call slot 291 with nothing set,
+	// then DestroyGap; an allied building under AllyReveal calls slot 291
+	// with `unused` as its second argument and keeps its gap; everything
+	// else only loses its gap. Named by behavior.
+	void RemoveAllSight(bool skipBuildings, bool unused);
+
 	// One entry of the cursor table (YRpp MouseCursor), 0x1C bytes.
 	struct MouseCursor
 	{

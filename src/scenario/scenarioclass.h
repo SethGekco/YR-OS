@@ -90,6 +90,8 @@ public:
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	int HouseIndices[16] = {};            // +0x1180  starting position -> index into HouseClass::Array
 	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
+	WideChar const * MissionTimerTextCSF = nullptr; // +0x11F4  the timer's caption as shown (the string table's value)
+	char MissionTimerText[0x20] = {};     // +0x11F8  the caption's label
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
 	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
 	// (?) Waypoint helpers, named by behavior: the map's cell at waypoint

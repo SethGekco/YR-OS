@@ -418,3 +418,112 @@ ObjectClass * DisplayClass::GetObjectAt(CellStruct const & cell, CoordStruct con
 {
 	return GetCellAt(cell)->GetSomeObject(coords, false);
 }
+
+#include "rules/rulesclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+namespace
+{
+	// TechnoClass slots 261 and 262 (+0x414, +0x418; YRpp CreateGap and
+	// DestroyGap, 0x6FB170 and 0x6FB470), called only when the upper
+	// range's header declares them under YRpp's names (MERGE: until then
+	// a gap generator's shroud is neither made nor removed here).
+	template <typename Techno>
+	void Techno_CreateGap(Techno * techno)
+	{
+		if constexpr (requires { techno->CreateGap(); }) {
+			techno->CreateGap();
+		} else {
+			(void)techno;
+		}
+	}
+
+	template <typename Techno>
+	void Techno_DestroyGap(Techno * techno)
+	{
+		if constexpr (requires { techno->DestroyGap(); }) {
+			techno->DestroyGap();
+		} else {
+			(void)techno;
+		}
+	}
+}
+
+// gamemd 0x4ADCD0 DisplayClass::UpdateAllSight(bool, bool) (?)
+void DisplayClass::UpdateAllSight(bool skipBuildings, bool unused)
+{
+	int const count = TechnoClass::Array.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		if (techno == nullptr || techno->InLimbo) {
+			continue;
+		}
+		if (techno->WhatAmI() == AbstractType::Building && skipBuildings) {
+			continue;
+		}
+		// The owner is read without a null check throughout.
+		if (techno->Owner->IsControlledByCurrentPlayer()) {
+			if (!techno->DiscoveredByCurrentPlayer) {
+				continue;
+			}
+			techno->UpdateSight(false, false, false, nullptr, 0);
+			CoordStruct const coords = techno->Location;
+			// (The map object by its address, 0x87F7E8, not `this`.)
+			MapClass::Instance.RevealArea3(&coords, 0, techno->LastSightRange + 3, false);
+			if (techno->GetTechnoType()->GapGenerator) {
+				Techno_CreateGap(techno);
+			}
+			continue;
+		}
+		if (techno->WhatAmI() == AbstractType::Building && RulesClass::Instance->AllyReveal
+			&& techno->Owner->IsAlliedWith(HouseClass::CurrentPlayer)) {
+			techno->UpdateSight(false, unused, false, nullptr, 0);
+			CoordStruct const coords = techno->Location;
+			MapClass::Instance.RevealArea3(&coords, 0, techno->LastSightRange + 3, false);
+			continue;
+		}
+		if (techno->WhatAmI() == AbstractType::Building && techno->GetTechnoType()->RevealToAll
+			&& !techno->Owner->IsControlledByCurrentPlayer()) {
+			techno->UpdateSight(false, false, true, HouseClass::CurrentPlayer, 0);
+			CoordStruct const coords = techno->Location;
+			MapClass::Instance.RevealArea3(&coords, 0, techno->LastSightRange + 3, false);
+			continue;
+		}
+		if (techno->GetTechnoType()->GapGenerator) {
+			Techno_CreateGap(techno);
+		}
+	}
+}
+
+// gamemd 0x4ADEE0 DisplayClass::RemoveAllSight(bool, bool) (?)
+void DisplayClass::RemoveAllSight(bool skipBuildings, bool unused)
+{
+	int const count = TechnoClass::Array.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i];
+		if (techno == nullptr || techno->InLimbo) {
+			continue;
+		}
+		if (techno->WhatAmI() == AbstractType::Building && skipBuildings) {
+			continue;
+		}
+		if (techno->Owner->IsControlledByCurrentPlayer()) {
+			if (techno->DiscoveredByCurrentPlayer) {
+				techno->vt_entry_48C(false, false, false, nullptr);
+				if (techno->GetTechnoType()->GapGenerator) {
+					Techno_DestroyGap(techno);
+				}
+			}
+			continue;
+		}
+		if (techno->WhatAmI() == AbstractType::Building && RulesClass::Instance->AllyReveal
+			&& techno->Owner->IsAlliedWith(HouseClass::CurrentPlayer)) {
+			techno->vt_entry_48C(false, unused, false, nullptr);
+			continue;
+		}
+		if (techno->GetTechnoType()->GapGenerator) {
+			Techno_DestroyGap(techno);
+		}
+	}
+}

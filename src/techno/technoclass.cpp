@@ -3310,3 +3310,70 @@ void TechnoClass::SetCurrentWeaponNumber(int index)
 	CurrentTurretNumber = GetTechnoType()->GetTurretWeapon(0);
 	CurrentWeaponNumber = 0;
 }
+
+// gamemd 0x638840 TechnoClass::ForgetPlannedPath() (?)
+void TechnoClass::ForgetPlannedPath()
+{
+	PlanningTokenClass * const path = GetPlanningToken(); // 0x705D20
+	if (path == nullptr) {
+		return;
+	}
+	int const count = path->PlanningNodes.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		PlanningNodeClass * const node = path->PlanningNodes.Items[i];
+		int const index = node->FindMemberIndex(path->OwnerUnit);
+		PlanningMemberClass * const member = index == -1 ? nullptr : node->PlanningMembers.Items[index];
+		if (member == nullptr) {
+			continue;
+		}
+		// PlanningNodeClass::DetachMember's steps, made here through the
+		// three functions of their own.
+		if (member->Selected) {
+			node->DeselectMember(member);
+		}
+		if (member->Branch != -1) {
+			PlanningBranchClass * const branch = node->PlanningBranches.Items[member->Branch];
+			branch->unknown_74 = -1;
+			node->ResetCurrent(false);
+			if (--branch->MemberCount == 0) {
+				node->MarkPending();
+			}
+		}
+		member->Branch = -1;
+		::operator delete(member->Packet);
+		PlanningMemberClass * const key = member;
+		int const at = node->PlanningMembers.FindItemIndex(key); // slot 4
+		if (at != -1) {
+			node->PlanningMembers.RemoveItem(at);
+		}
+		::operator delete(member);
+		if (node->PlanningMembers.Count == 0) {
+			delete node; // the destructor 0x633D30, then the block
+		}
+	}
+	if (count != 0) {
+		// TechnoClass::GetControllingHouse inlined.
+		TechnoClass * const owner = path->OwnerUnit;
+		int house = owner->Owner->ArrayIndex; // +0x21C, +0x30
+		if (owner->Owner->IsControlledByCurrentPlayer() && HouseClass::CurrentPlayer != nullptr) { // 0xA83D4C
+			house = HouseClass::CurrentPlayer->ArrayIndex;
+		}
+		// Planning::DecrementPlannedCount and the removal from the planned
+		// technos, both inlined.
+		if (house >= 0 && house < 24) {
+			int const lowered = PlanningTokenClass::PlannedCount[house] - 1; // 0xAC4B84
+			PlanningTokenClass::PlannedCount[house] = lowered < 0 ? 0 : lowered;
+		}
+		DynamicVectorClass<TechnoClass *> & planned = PlanningTokenClass::PlannedTechnos; // 0xAC4C40
+		int const at = planned.FindItemIndex(owner); // slot 4
+		if (at != -1 && at < planned.Count) {
+			planned.RemoveItem(at);
+		}
+	}
+	path->PlanningNodes.Clear(); // slot 3
+	path->field_8C = -1;
+	path->ClosedLoopNodeCount = -1;
+	path->StepsToClosedLoop = -1;
+	path->field_98 = false;
+	path->field_99 = false;
+}

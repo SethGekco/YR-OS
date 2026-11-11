@@ -255,6 +255,28 @@ template SlaveManagerClass * VectorClass<SlaveManagerClass *>::GetItem(int) cons
 
 DynamicVectorClass<SlaveManagerClass *> & SlaveManagerClass::Array = InitialValues::SlaveManagerClass_Array; // 0xB0B5F0
 
+// gamemd 0x6AF580 SlaveManagerClass::SetOwner(TechnoClass*)
+void SlaveManagerClass::SetOwner(TechnoClass * owner)
+{
+	Owner->SlaveManager = nullptr; // +0x24; techno +0x2D8
+	Owner = owner;
+	if (owner->SlaveManager != nullptr) {
+		owner->SlaveManager->Killed(nullptr, nullptr); // 0x6B0AE0
+		// The pointer is read again before the deleting destructor
+		// (slot 8).
+		if (owner->SlaveManager != nullptr) {
+			delete owner->SlaveManager;
+		}
+	}
+	owner->SlaveManager = this;
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) { // +0x48, +0x3C
+		TechnoClass * const slave = SlaveNodes.Items[i]->Slave;
+		if (slave != nullptr) {
+			slave->SlaveOwner = Owner; // techno +0x2DC
+		}
+	}
+}
+
 // gamemd 0x6B1AB0 VectorClass<SlaveControl *>::VectorClass(int, SlaveControl **)
 template VectorClass<SlaveControl *>::VectorClass(int, SlaveControl **);
 

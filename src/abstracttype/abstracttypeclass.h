@@ -58,6 +58,10 @@ public:
 	// Twenty-four characters of INI section name; a full-length ID has its
 	// terminator in the byte at +0x3C (YRpp: zero_3C), declared here as the
 	// array's last element so the ID is always a C string.
+	// (?) Whether the type's ID is `id`, compared without case. Named by
+	// behavior.
+	bool IsNamed(char const * id) const;
+
 	char ID[0x18 + 1] = {};         // +0x24
 	char UINameLabel[0x20] = {};    // +0x3D  the CSF label of the UI name (UIName= key)
 	WideChar const * UIName = nullptr; // +0x60  what the label resolved to; the constructor points it at an empty string

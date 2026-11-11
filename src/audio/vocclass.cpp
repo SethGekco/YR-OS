@@ -9,6 +9,8 @@
 #include "runtime/fpu.h"
 #include "tactical/tacticalclass.h"
 
+#include <new>
+
 DynamicVectorClass<VocClass *> & VocClass::Array = InitialValues::VocClass_Array; // 0xB1D378
 bool VocClass::VoicesEnabled = true; // 0x8464AC
 
@@ -239,3 +241,224 @@ template int DynamicVectorClass<VocClass *>::FindItemIndex(VocClass * const &) c
 template int VectorClass<VocClass *>::GetItemIndex(VocClass * const *) const;
 // gamemd 0x751920 VectorClass<VocClass *>::GetItem(int) const
 template VocClass * VectorClass<VocClass *>::GetItem(int) const;
+
+AudioListNode VocClass::TrackedList;           // 0xB1D320
+AudioPoolTag * VocClass::TrackedPool = nullptr; // 0xB1D3A4
+int VocClass::TrackedCount = 0;                // 0xB1D3A8
+int VocClass::TrackedPeak = 0;                 // 0xB1D3AC
+
+// gamemd 0x750D40 VocClass::UpdateAt(CoordStruct const &, AudioController *) (?)
+AudioEventTag * VocClass::UpdateAt(CoordStruct const & coords, AudioController * controller)
+{
+	if (controller == nullptr) {
+		return nullptr;
+	}
+	AudioEventTag * event = controller->GetEvent();
+	AudioEventClassTag * const type = controller->GetEventType();
+	if (type != nullptr) {
+		int panning = 0;
+		float const volume = VolumeAt(coords, &panning, type);
+		if (volume > 0.0f) {
+			if (event == nullptr) {
+				if (type->LoopsForever() && VoicesEnabled) {
+					event = AudioEventTag::Create(type);
+					if (event != nullptr) {
+						event->SetFlag8();
+					}
+				}
+			}
+			if (event != nullptr) {
+				unsigned level = static_cast<unsigned>(FPU::Ftol(FPU::Chop_Multiply(volume, 16384.0)));
+				if (level >= 0x4000) {
+					level = 0x4000;
+				}
+				AudioController::AdjustAudioEventVolume(event, level);
+				AudioController::AdjustAudioEventPanning(event, static_cast<unsigned>(panning));
+			}
+		} else if (event != nullptr) {
+			event->Stop();
+			event = nullptr;
+		}
+	}
+	controller->SetEvent(event, type);
+	return event;
+}
+
+// gamemd 0x750E20 VocClass::PlayAtPos(int, CoordStruct const &, unsigned)
+AudioEventTag * VocClass::PlayAtPos(int index, CoordStruct const & coords, unsigned flags)
+{
+	if (index < 0) {
+		return nullptr;
+	}
+	// The pool is not checked for null in the executable (the reader of
+	// sound(md).ini makes it); without one nothing is tracked here.
+	void * const block = TrackedPool != nullptr ? TrackedPool->Take() : nullptr;
+	if (block == nullptr) {
+		return nullptr;
+	}
+	// The handle's constructor and the node's set-up run over the pool's
+	// block; here the whole object is built there.
+	VocTrackedSound * const sound = new (block) VocTrackedSound;
+	sound->InitNode();
+	sound->PauseCount = 0;
+	sound->Coords = coords;
+	sound->Flags = flags;
+	AudioEventTag * const event = PlayAt(index, coords, &sound->Controller);
+	TrackedList.AddTail(sound);
+	++TrackedCount;
+	if (TrackedPeak < TrackedCount) {
+		TrackedPeak = TrackedCount;
+	}
+	return event;
+}
+
+// gamemd 0x750EC0 VocClass::UpdateTracked() (?)
+void VocClass::UpdateTracked()
+{
+	AudioListNode * node = AudioListNode::First(&TrackedList);
+	while (node != nullptr) {
+		VocTrackedSound * const sound = static_cast<VocTrackedSound *>(node);
+		AudioListNode * const next = AudioListNode::Next_(node);
+		if (sound->PauseCount == 0) {
+			UpdateAt(sound->Coords, &sound->Controller);
+		}
+		if (sound->Controller.GetEvent() == nullptr) {
+			AudioEventClassTag const * const type = sound->Controller.GetEventType();
+			if (type == nullptr || !type->LoopsForever()) {
+				sound->Remove();
+				TrackedPool->Give(sound);
+				--TrackedCount;
+			}
+		}
+		node = next;
+	}
+}
+
+// gamemd 0x750F40 VocClass::EndTrackedAt(CoordStruct const &, unsigned) (?)
+void VocClass::EndTrackedAt(CoordStruct const & coords, unsigned mask)
+{
+	for (AudioListNode * node = AudioListNode::First(&TrackedList); node != nullptr; node = AudioListNode::Next_(node)) {
+		VocTrackedSound * const sound = static_cast<VocTrackedSound *>(node);
+		if ((sound->Flags & mask) != 0 && sound->Coords.X == coords.X && sound->Coords.Y == coords.Y
+			&& sound->Coords.Z == coords.Z) {
+			sound->Controller.End();
+		}
+	}
+}
+
+// gamemd 0x750FA0 VocClass::StopAllTracked() (?)
+void VocClass::StopAllTracked()
+{
+	AudioListNode * node = AudioListNode::First(&TrackedList);
+	while (node != nullptr) {
+		VocTrackedSound * const sound = static_cast<VocTrackedSound *>(node);
+		AudioListNode * const next = AudioListNode::Next_(node);
+		sound->Controller.Stop();
+		sound->Remove();
+		TrackedPool->Give(sound);
+		--TrackedCount;
+		node = next;
+	}
+}
+
+// gamemd 0x751040 VocClass::PauseAllTracked() (?)
+void VocClass::PauseAllTracked()
+{
+	for (AudioListNode * node = AudioListNode::First(&TrackedList); node != nullptr; node = AudioListNode::Next_(node)) {
+		VocTrackedSound * const sound = static_cast<VocTrackedSound *>(node);
+		++sound->PauseCount;
+		if (AudioEventTag * const event = sound->Controller.GetEvent()) {
+			event->Pause();
+		}
+	}
+}
+
+// gamemd 0x751080 VocClass::ResumeAllTracked() (?)
+void VocClass::ResumeAllTracked()
+{
+	for (AudioListNode * node = AudioListNode::First(&TrackedList); node != nullptr; node = AudioListNode::Next_(node)) {
+		VocTrackedSound * const sound = static_cast<VocTrackedSound *>(node);
+		if (sound->PauseCount != 0) {
+			--sound->PauseCount;
+			if (sound->PauseCount < 0) {
+				sound->PauseCount = 0;
+			}
+			if (AudioEventTag * const event = sound->Controller.GetEvent()) {
+				event->Resume();
+			}
+		}
+	}
+}
+
+// gamemd 0x7513F0 VocClass::DeleteAll() (?)
+void VocClass::DeleteAll()
+{
+	while (Array.Count > 0) {
+		VocClass * const voc = Array.Items[0];
+		if (voc == nullptr) {
+			// The executable tests the count again with nothing changed
+			// and never ends.
+			break;
+		}
+		// DynamicVectorClass::RemoveItem inlined after the search (slot
+		// 4); a sound the search does not find is freed all the same.
+		int const index = Array.FindItemIndex(voc);
+		if (index != -1 && index < Array.Count) {
+			--Array.Count;
+			for (int i = index; i < Array.Count; ++i) {
+				Array.Items[i] = Array.Items[i + 1];
+			}
+		}
+		delete voc;
+	}
+	if (TrackedPool != nullptr) {
+		StopAllTracked(); // the same loop, inlined
+		AudioPoolTag::Destroy(TrackedPool);
+		TrackedPool = nullptr;
+	}
+}
+
+// gamemd 0x751520 VocClass::Find(char const *) (?)
+VocClass * VocClass::Find(char const * name)
+{
+	if (name == nullptr || Platform_Stricmp(name, "<none>") == 0) { // 0x817474
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		AudioEventClassTag const * const type = Array.Items[i]->EventClass;
+		char const * const known = type != nullptr ? type->GetName() : "Invalid Voc"; // 0x846574
+		if (Platform_Stricmp(name, known) == 0) {
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x751590 VocClass::GetName(int) (?)
+char const * VocClass::GetName(int index)
+{
+	if (index < 0 || index >= Array.Count) {
+		return "<none>"; // 0x817474
+	}
+	AudioEventClassTag const * const type = Array.Items[index]->EventClass;
+	return type != nullptr ? type->GetName() : "Invalid Voc"; // 0x846574
+}
+
+// gamemd 0x7515C0 VocClass::IndexOf(VocClass const *) (?)
+int VocClass::IndexOf(VocClass const * voc)
+{
+	// The count is read once here.
+	int const count = Array.Count;
+	for (int i = 0; i < count; ++i) {
+		if (Array.Items[i] == voc) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x7518C0 VocClass::SetVoicesEnabled(bool) (?)
+void VocClass::SetVoicesEnabled(bool enabled)
+{
+	VoicesEnabled = enabled;
+}

@@ -387,9 +387,12 @@ void PlanningNodeClass::RemoveMember(TechnoClass * techno)
 	}
 }
 
+// gamemd 0x633D30 PlanningNodeClass::~PlanningNodeClass() (the destructor itself)
 // gamemd 0x63D9C0 PlanningNodeClass::~PlanningNodeClass()
 // The scalar deleting destructor: the body below, then operator delete when
-// bit 0 of its argument is set.
+// bit 0 of its argument is set. 0x633D30 is the same body without the
+// delete (TechnoClass::ForgetPlannedPath calls it and frees the block
+// itself).
 PlanningNodeClass::~PlanningNodeClass()
 {
 	ClearBranches();
@@ -750,3 +753,13 @@ template int DynamicVectorClass<PlanningTokenClass *>::FindItemIndex(PlanningTok
 template int VectorClass<PlanningTokenClass *>::GetItemIndex(PlanningTokenClass * const *) const;
 // gamemd 0x63DD30 VectorClass<PlanningTokenClass *>::GetItem(int) const
 template PlanningTokenClass * VectorClass<PlanningTokenClass *>::GetItem(int) const;
+
+// gamemd 0x6378B0 PlanningNodeClass::MarkPending() (?)
+void PlanningNodeClass::MarkPending()
+{
+	if (IsPending) { // +0x1C
+		return;
+	}
+	IsPending = true;
+	PendingNodes.AddItem(this); // inline in the original
+}

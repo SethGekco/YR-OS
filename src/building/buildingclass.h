@@ -205,9 +205,17 @@ public:
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
 	// TechnoClass declares this slot, so this one is a real override.
 	int GetFlashingIntensity(int intensity) const override;
-	// Slot 9 (+0x24). Pure: BuildingClass's body (0x442C40) is not
-	// converted.
-	void Init() override = 0;
+	// Slot 9 (+0x24): TechnoClass's body; the owner's country index is
+	// noted (OwnerCountryIndex) and the owner counts the building
+	// (HouseClass::AddTracking). With a type: Health and EstimatedHealth
+	// take its Strength, Ammo its InitialAmmo (its Ammo when that is -1),
+	// the facing its ROT; when the type has a build-up shape (slot 48,
+	// which may read it from its file) the shape is dropped again
+	// (BuildingTypeClass::ClearBuildUp) and HasBuildUp set, otherwise
+	// AI_Sellable is cleared; a Trainable type that unpacks into a vehicle
+	// and is not Naval starts veteran in a house whose war factory a spy
+	// entered. A SecretLab type joins SecretLabs.
+	void Init() override;
 	// Slot 75 (+0x12C). Pure: BuildingClass's body (0x455C20) waits for
 	// 0x465570.
 	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
@@ -215,9 +223,14 @@ public:
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
-	// Slot 168 (+0x2A0). Pure: BuildingClass's body (0x457770) is not
-	// converted.
-	bool IsReadyToCloak() const override = 0;
+	// Slot 168 (+0x2A0): TechnoClass's test, and no Sensors type of
+	// another house on the foundation or the ring of cells around it: on
+	// each cell from one before the building's own cell to its width and
+	// height past it, the techno nearest the cell's corner
+	// (CellClass::FindTechnoNearestTo; the cell's infantry instead when
+	// that is the building itself) must not be a sensing techno of another
+	// house.
+	bool IsReadyToCloak() const override;
 	// Slot 245 (+0x3D4). Pure: BuildingClass's body (0x448260) is not
 	// converted.
 	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
@@ -342,9 +355,14 @@ public:
 	// generated BuildingClass_Array of game/initialvalues.h.
 	static DynamicVectorClass<BuildingClass *> & Array;
 
+	// (?) Every building of a SecretLab type (the vector at 0x8B41E0, the
+	// generated g_8b41e0 of game/initialvalues.h). Named by behavior.
+	static DynamicVectorClass<BuildingClass *> & SecretLabs;
+
 	BuildingTypeClass * Type = nullptr;    // +0x520
 	CDTimerClass C4Timer;                  // +0x528  until a planted C4 goes off
 	int BState = 0;                        // +0x534  the state animation playing (YRpp BStateType)
+	int OwnerCountryIndex = 0;             // +0x53C  the owning country's ArrayIndex when Init ran
 	InfantryClass * C4AppliedBy = nullptr; // +0x540
 	AnimClass * Anims[21] = {};            // +0x55C  one per BuildingAnimSlot
 	BuildingTypeClass * Upgrades[3] = {};  // +0x5EC
@@ -358,11 +376,13 @@ public:
 	DynamicVectorClass<InfantryClass *> Overpowerers; // +0x66C  the infantry overpowering it (two or more: powered whatever the house has)
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry
 	bool HasEngineer = false;              // +0x6CC  passes the type's NeedsEngineer test
+	bool AI_Sellable = false;              // +0x6DC  YRpp's name (AI_SELLABLE under [Structures])
 	bool IsReadyToCommence = false;        // +0x6DD
 	bool C4Applied = false;                // +0x6DF
 	bool HasBeenCaptured = false;          // +0x6E3  changed hands at least once
 	bool ActuallyPlacedOnMap = false;      // +0x6E4
 	bool IsFogged = false;                 // +0x6E7  a FoggedObjectClass stands in for it
+	bool HasBuildUp = false;               // +0x6E9
 	char Translucency = 0;                 // +0x6ED  YRpp's name
 	TechnoTypeClass * SecretProduction = nullptr; // +0x6F4  the boon a secret lab was given
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed

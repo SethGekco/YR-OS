@@ -6,6 +6,7 @@
 
 class BuildingTypeClass;
 class FoggedObjectClass;
+class RadSiteClass;
 class FootClass;
 class HouseClass;
 class ObjectClass;
@@ -55,6 +56,7 @@ enum class CellFlag : unsigned int
 	CenterRevealed = 0x1, // YRpp's name: no fog covers any part of the cell
 	EdgeRevealed = 0x2,   // YRpp's name: the cell has been uncovered at least once
 	Explored = 0x8,
+	FlagPresent = 0x10,   // YRpp's name: a house's flag stands here
 	FlagToShroud = 0x20,
 	IsPlot = 0x40,        // YRpp's name; cleared whenever the cell is revealed
 	BridgeOwner = 0x80, // YRpp's name ("where the repair hut should be put")
@@ -136,6 +138,7 @@ public:
 	ObjectClass * AltObject = nullptr;          // +0xE8  the same for the objects on the bridge over this cell
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
 	double RadLevel = 0.0;                      // +0xF0
+	RadSiteClass * RadSite = nullptr;           // +0xF8
 	int OccupyHeightsCoveringMe = 0;            // +0x100 buildings up the screen tall enough to hide what stands here (MapClass::AddContentAt counts them)
 	short TubeIndex = -1;                       // +0x116
 	char Height = 0;                            // +0x11A
@@ -487,6 +490,46 @@ public:
 	// been drawn (0x89E7C7).
 	static int VariantTable[64];
 	static bool VariantTableBuilt;
+
+	// (?) Whether the ore here may spread to a neighbour: only with the
+	// scenario's TiberiumSpreads flag, on a cell holding ore (an overlay
+	// that OverlayClass::GetTiberiumType knows) of which more lies than
+	// half the ore's type index (OverlayData against the index of the ore
+	// in TiberiumClass::Array, halved toward zero: quirk kept), on flat
+	// ground, of an ore whose SpreadPercentage is at least 0.00001, and
+	// with nothing standing on the cell. Named by behavior; TiberiumClass
+	// 0x722AF0 and 0x7228B0 ask it.
+	bool CanTiberiumSpread() const;
+
+	// (?) When something stands on the bridge over this cell (the low
+	// byte of AltOccupationFlags): every FootClass in the 5 x 5 cells
+	// around (not this cell's own), first those on the bridge lists, then
+	// those on the ground lists, whose locomotor says it is moving to this
+	// cell's centre at bridge height (Is_Moving_Here, slot 40, with the
+	// centre's floor height plus Unsorted::BridgeHeight) takes its whole
+	// health as damage from [CombatDamage] C4Warhead, defenses ignored and
+	// passengers kept in (ReceiveDamage, slot 91). Named by behavior; the
+	// bridge code (0x587180) calls it.
+	void KillFeetMovingHere();
+
+	// The radiation site covering the cell (YRpp SetRadSite / GetRadSite).
+	void SetRadSite(RadSiteClass * site);
+	RadSiteClass * GetRadSite() const;
+
+	// Whether house `index` has a disguise detector counting on this cell
+	// (YRpp DisguiseSensors_InclHouse): its counter is above 0 (a signed
+	// word). The index is not checked against the 24 counters in the
+	// executable; one outside them answers false here.
+	bool DisguiseSensors_InclHouse(unsigned index) const;
+
+	// (?) Whether the cell's land is LandType::Tiberium. Named by behavior.
+	bool IsTiberiumLand() const;
+
+	// (?) Takes a house's flag off the cell: with CellFlag::FlagPresent set,
+	// the flag is cleared, WallOwnerIndex (which holds the flag's house
+	// while it stands) becomes -1, and the answer is true; false without a
+	// flag. Named by behavior.
+	bool RemoveFlag();
 
 	// Stores the X and Y of a lepton position as the cell's map position
 	// without conversion (?). Named by YRpp.

@@ -186,3 +186,33 @@ template int DynamicVectorClass<ThemeControl *>::FindItemIndex(ThemeControl * co
 template int VectorClass<ThemeControl *>::GetItemIndex(ThemeControl * const *) const;
 // gamemd 0x4E8530 VectorClass<ThemeControl *>::GetItem(int) const
 template ThemeControl * VectorClass<ThemeControl *>::GetItem(int) const;
+
+#include "audio/audiocontroller.h"
+#include "audio/audiostream.h"
+
+bool ThemeClass::ScoresPresent = false; // 0xA8EC74
+bool ThemeClass::MusicOff = false;      // 0xA8ED64
+
+// gamemd 0x720B20 ThemeClass::Queue(int)
+void ThemeClass::Queue(int index)
+{
+	if (!ScoresPresent || !Audio::HasDevice() || MusicOff) {
+		return;
+	}
+	QueuedTheme = index; // +0x08
+	if (index == -1 || index == -2 || index == LastTheme) { // +0x04
+		return;
+	}
+	// ("Theme::QueueSong(%d)" goes to the debug log, a no-op.)
+	if (Stream == nullptr) { // +0x2C
+		return;
+	}
+	if (IsFading && Stream->IsFading() == 0) { // +0x11
+		Stream->Halt();
+	}
+	if (Stream->IsPlaying() != 0) {
+		// The stream is tested for null a second time here.
+		Stream->FadeOut();
+		IsFading = true;
+	}
+}

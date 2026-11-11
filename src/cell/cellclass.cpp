@@ -2023,3 +2023,130 @@ template int VectorClass<CellClass *>::FindItemIndex(CellClass * const &) const;
 template int VectorClass<CellClass *>::GetItemIndex(CellClass * const *) const;
 // gamemd 0x588EF0 VectorClass<CellClass *>::GetItem(int) const
 template CellClass * VectorClass<CellClass *>::GetItem(int) const;
+
+#include "locomotion/locomotionclass.h"
+
+namespace
+{
+	// TiberiumClass::SpreadPercentage (+0xA0, a double), read only when
+	// the upper range's header declares it under YRpp's name (MERGE: until
+	// then no ore spreads, which is what a zero percentage gives).
+	template <typename Tiberium>
+	double Tiberium_SpreadPercentage(Tiberium const * tiberium)
+	{
+		if constexpr (requires { tiberium->SpreadPercentage; }) {
+			return tiberium->SpreadPercentage;
+		} else {
+			(void)tiberium;
+			return 0.0;
+		}
+	}
+}
+
+// gamemd 0x483690 CellClass::CanTiberiumSpread() const (?)
+bool CellClass::CanTiberiumSpread() const
+{
+	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::TiberiumSpreads)) == 0) {
+		return false;
+	}
+	int const tiberium = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (tiberium == -1) {
+		return false;
+	}
+	// Quirk kept: the amount of ore is compared with half the ore's index
+	// in TiberiumClass::Array (signed division).
+	if (static_cast<int>(OverlayData) <= tiberium / 2) {
+		return false;
+	}
+	if (SlopeIndex != 0) {
+		return false;
+	}
+	// fcomp against the double 0.00001 at 0x7E3810 with C0 tested: below
+	// the constant, or not a number, refuses.
+	double const spread = Tiberium_SpreadPercentage(TiberiumClass::ArrayItems[tiberium]);
+	if (!(spread >= 0.00001)) {
+		return false;
+	}
+	return FirstObject == nullptr;
+}
+
+// gamemd 0x487720 CellClass::KillFeetMovingHere() (?)
+void CellClass::KillFeetMovingHere()
+{
+	if (static_cast<unsigned char>(AltOccupationFlags) == 0) {
+		return;
+	}
+	CoordStruct centre{MapCoords.X * 256 + 128, MapCoords.Y * 256 + 128, 0};
+	centre.Z = MapClass::Instance.GetZPos(centre) + Unsorted::BridgeHeight; // 0x89E7B4
+
+	auto const sweep = [&centre](ObjectClass * first) {
+		ObjectClass * next = first;
+		while (ObjectClass * const object = next) {
+			// The next link is read before the object is hurt.
+			next = object->NextObject;
+			if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+				continue;
+			}
+			FootClass * const foot = static_cast<FootClass *>(object);
+			// A foot without a locomotor raises E_POINTER in the
+			// executable; here it is passed over.
+			if (foot->Locomotor == nullptr) {
+				continue;
+			}
+			if (foot->Locomotor->Is_Moving_Here(centre)) {
+				int damage = foot->Health;
+				foot->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, true, nullptr);
+			}
+		}
+	};
+
+	for (int dx = -2; dx < 3; ++dx) {
+		for (int dy = -2; dy < 3; ++dy) {
+			CellStruct const where{static_cast<short>(MapCoords.X + dx), static_cast<short>(MapCoords.Y + dy)};
+			CellClass * const cell = MapClass::Instance.GetCellAt(where);
+			if (cell == this) {
+				continue;
+			}
+			sweep(cell->AltObject);
+			sweep(cell->FirstObject);
+		}
+	}
+}
+
+// gamemd 0x487C70 CellClass::SetRadSite(RadSiteClass *)
+void CellClass::SetRadSite(RadSiteClass * site)
+{
+	RadSite = site;
+}
+
+// gamemd 0x487C80 CellClass::GetRadSite() const
+RadSiteClass * CellClass::GetRadSite() const
+{
+	return RadSite;
+}
+
+// gamemd 0x4870F0 CellClass::DisguiseSensors_InclHouse(unsigned) const
+bool CellClass::DisguiseSensors_InclHouse(unsigned index) const
+{
+	if (index >= 0x18) {
+		return false; // past the 24 counters (the next field in the executable)
+	}
+	return static_cast<short>(DisguiseSensorsOfHouses[index]) > 0; // +0xAC
+}
+
+// gamemd 0x487DF0 CellClass::IsTiberiumLand() const (?)
+bool CellClass::IsTiberiumLand() const
+{
+	return Land == LandType::Tiberium;
+}
+
+// gamemd 0x483460 CellClass::RemoveFlag() (?)
+bool CellClass::RemoveFlag()
+{
+	if ((Flags & static_cast<unsigned>(CellFlag::FlagPresent)) == 0) {
+		return false;
+	}
+	WallOwnerIndex = -1;
+	Flags &= ~static_cast<unsigned>(CellFlag::FlagPresent);
+	return true;
+}

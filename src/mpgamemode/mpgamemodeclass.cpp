@@ -268,3 +268,122 @@ template int VectorClass<MPGameModeClass *>::FindItemIndex(MPGameModeClass * con
 template int VectorClass<MPGameModeClass *>::GetItemIndex(MPGameModeClass * const *) const;
 // gamemd 0x5D8160 VectorClass<MPGameModeClass *>::GetItem(int) const
 template MPGameModeClass * VectorClass<MPGameModeClass *>::GetItem(int) const;
+
+#include "house/houseclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+bool MPGameModeClass::ObserverHoldsCell = false;    // 0xABFDD4
+bool MPGameModeClass::ObserverCellHandedOn = false; // 0xABFDD5
+
+namespace {
+
+// The C runtime's wcscmp (0x7CA5D3) on the game's 16-bit characters: only
+// equality is asked here.
+bool SameWide(WideChar const * a, WideChar const * b)
+{
+	while (*a == *b) {
+		if (*a == 0) {
+			return true;
+		}
+		++a;
+		++b;
+	}
+	return false;
+}
+
+// Whether the house is an observer: a human's house whose display name is
+// that of a session node marked as spectator (SpectatorFlag -1). The first
+// node with the name decides. The same loop stands twice in the function.
+bool Is_Observer(HouseClass const * house)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) {
+		NodeNameType const * const node = NodeNameType::Array.Items[i];
+		if (house->IsControlledByHuman() && SameWide(house->UIName, node->Name)) { // house +0x1602A
+			return node->SpectatorFlag == 0xFFFFFFFFu; // +0x6B
+		}
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x5D6890 MPGameModeClass::AssignStartingPositionsToHouse(CellStruct*, int, DynamicVectorClass<CellStruct>*, byte*)
+CellStruct * MPGameModeClass::AssignStartingPositionsToHouse(CellStruct * result, int houseIndex,
+	DynamicVectorClass<CellStruct> * cells, unsigned char * taken)
+{
+	ScenarioClass * const scenario = ScenarioClass::Instance;
+	// The first cell that has a house already (HouseIndices, +0x1180).
+	int given = 0;
+	while (given < cells->Count && scenario->HouseIndices[given] == -1) {
+		++given;
+	}
+	HouseClass const * const house = HouseClass::ArrayItems[houseIndex]; // unchecked
+
+	if (given == cells->Count) {
+		// The first house of the round: a random cell. (The debug print of
+		// the choice is compiled out.)
+		ObserverHoldsCell = false;
+		ObserverCellHandedOn = false;
+		bool const observer = Is_Observer(house);
+		int const pick = scenario->Random.RandomRanged(0, cells->Count - 1); // +0x218
+		taken[pick] = 1;
+		scenario->HouseIndices[pick] = houseIndex;
+		if (observer) {
+			ObserverHoldsCell = true;
+		}
+		*result = cells->Items[pick];
+		return result;
+	}
+
+	if (ObserverHoldsCell && !ObserverCellHandedOn) {
+		// The observer's cell goes to this house.
+		ObserverCellHandedOn = true;
+		scenario->HouseIndices[given] = houseIndex;
+		*result = cells->Items[given];
+		return result;
+	}
+	if (Is_Observer(house)) {
+		// An observer coming later watches the first given cell.
+		ObserverCellHandedOn = true;
+		ObserverHoldsCell = true;
+		*result = cells->Items[given];
+		return result;
+	}
+
+	// The free cell farthest from the taken ones: the sum of its distances
+	// to them, each the game's square root truncated to a short.
+	int best = -1;
+	int bestSum = -1;
+	for (int i = 0; i < cells->Count; ++i) {
+		if (taken[i] != 0) {
+			continue;
+		}
+		int sum = 0;
+		for (int k = 0; k < cells->Count; ++k) {
+			if (taken[k] == 0) {
+				continue;
+			}
+			// The differences as shorts, squared and summed as doubles.
+			double const dx = static_cast<short>(cells->Items[i].X - cells->Items[k].X);
+			double const dy = static_cast<short>(cells->Items[i].Y - cells->Items[k].Y);
+			sum += static_cast<short>(FPU::Ftol(Math::sqrt(dx * dx + dy * dy))); // 0x4CAC40, 0x7C5F00
+		}
+		if (bestSum < sum) {
+			best = i;
+			bestSum = sum;
+		}
+	}
+	if (best < 0) {
+		// Deliberate: with no free cell the original writes taken[-1] and
+		// HouseIndices[-1] and answers the cell before the array.
+		return result;
+	}
+	taken[best] = 1;
+	scenario->HouseIndices[best] = houseIndex;
+	*result = cells->Items[best];
+	return result;
+}

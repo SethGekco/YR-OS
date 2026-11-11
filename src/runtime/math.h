@@ -29,4 +29,21 @@ double atan2(double y, double x);
 // FUN_0041C380; named by behavior.
 int Length(Vector3D<int> const & vector);
 
+// (?) The lengths of double and float vectors: the game's table square
+// root of the sum of the squares (x * x + y * y, then + z * z), each
+// product and sum rounded toward zero as the x87 does. The two-component
+// body exists twice in the executable. Named by behavior.
+double Length(Vector2D<double> const & vector);
+double Length(Vector3D<double> const & vector);
+double Length(Vector3D<float> const & vector);
+
+// (?) A vector that is all zeroes gets an X of 100. Named by behavior.
+void MakeNonZero(Vector2D<double> & vector);
+void MakeNonZero(Vector3D<double> & vector);
+
+// (?) vector *= factor and vector += other for float vectors, each
+// component stored as a float under the x87's rounding. Named by behavior.
+void Scale(Vector3D<float> & vector, float factor);
+void Add(Vector3D<float> & vector, Vector3D<float> const & other);
+
 } // namespace Math

@@ -83,3 +83,107 @@ template int DynamicVectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * 
 template int VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const;
 // gamemd 0x723780 VectorClass<TiberiumClass *>::GetItem(int) const
 template TiberiumClass * VectorClass<TiberiumClass *>::GetItem(int) const;
+
+#include "cell/cellclass.h"
+#include "game/globals.h"
+#include "runtime/priorityqueue.h"
+#include "scenario/scenarioclass.h"
+
+namespace {
+
+// A queue node's first word holds the cell (the four bytes of a
+// CellStruct).
+int CellWord(CellStruct const & cell)
+{
+	return static_cast<int>(static_cast<unsigned short>(cell.X)
+		| static_cast<unsigned>(static_cast<unsigned short>(cell.Y)) << 16);
+}
+
+// The priority queue's insert, inlined in each of the functions below:
+// the node rises while its parent's key is larger (an unordered compare
+// stops the climb); LMost / RMost follow the highest and lowest node
+// address. A full queue (Count + 1 not below Capacity, unsigned) takes
+// nothing.
+void QueueInsert(PriorityQueueClass * queue, PriorityQueueNode * node)
+{
+	float const key = node->Key;
+	unsigned index = static_cast<unsigned>(queue->Count) + 1;
+	if (index >= static_cast<unsigned>(queue->Capacity)) {
+		return;
+	}
+	while (index > 1) {
+		PriorityQueueNode * const parent = queue->Nodes[index >> 1];
+		if (!(parent->Key > key)) {
+			break;
+		}
+		queue->Nodes[index] = parent;
+		index >>= 1;
+	}
+	queue->Nodes[index] = node;
+	++queue->Count;
+	if (queue->LMost < node) {
+		queue->LMost = node;
+	}
+	if (node < queue->RMost) {
+		queue->RMost = node;
+	}
+}
+
+// The first half of both rebuilds: the count, the queue's node slots 0
+// to Count inclusive, the queue's count and every map cell's byte.
+void EmptyLogic(TiberiumLogic & logic)
+{
+	logic.Count = 0;
+	PriorityQueueClass * const queue = logic.Queue;
+	for (int i = 0; i <= queue->Count; ++i) {
+		queue->Nodes[i] = nullptr;
+	}
+	queue->Count = 0;
+	for (int i = SurfaceDataCount() - 1; i >= 0; --i) {
+		logic.CellIndexesWithTiberium[i] = false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x7228B0 TiberiumClass::RebuildSpreadQueue() (?)
+void TiberiumClass::RebuildSpreadQueue()
+{
+	EmptyLogic(SpreadLogic); // +0xF0
+	MapClass::Instance.CellIteratorReset();
+	for (CellClass * cell = MapClass::Instance.CellIteratorNext(); cell != nullptr;
+		cell = MapClass::Instance.CellIteratorNext()) {
+		if (cell->GetContainedTiberiumIndex() == ArrayIndex && cell->CanTiberiumSpread()) {
+			PriorityQueueNode * const node = &SpreadLogic.Nodes[SpreadLogic.Count];
+			node->Unknown00 = CellWord(cell->MapCoords); // +0x24
+			node->Key = 0.0f;
+			++SpreadLogic.Count;
+			QueueInsert(SpreadLogic.Queue, node);
+			SpreadLogic.CellIndexesWithTiberium[ToSurfaceIndex(cell->MapCoords)] = true;
+		}
+	}
+}
+
+// gamemd 0x722AF0 TiberiumClass::RegisterForSpread(CellStruct const *) (?)
+void TiberiumClass::RegisterForSpread(CellStruct const * cell)
+{
+	int const index = ToSurfaceIndex(*cell);
+	if (!MapClass::Instance.GetCellAt(*cell)->CanTiberiumSpread() || SpreadLogic.CellIndexesWithTiberium[index]) {
+		return;
+	}
+	if (SpreadLogic.Count >= SurfaceDataCount() - 20) {
+		RebuildSpreadQueue();
+	}
+	PriorityQueueNode * const node = &SpreadLogic.Nodes[SpreadLogic.Count];
+	node->Unknown00 = CellWord(*cell);
+	// cdq / xor / sub: the absolute value (the most negative draw stays
+	// negative, and its remainder with it), then idiv 50.
+	int draw = ScenarioClass::Instance->Random.Random(); // +0x218
+	int const sign = draw >> 31;
+	draw = static_cast<int>((static_cast<unsigned>(draw) ^ static_cast<unsigned>(sign)) - static_cast<unsigned>(sign));
+	node->Key = static_cast<float>(draw % 50 + Unsorted::CurrentFrame);
+	++SpreadLogic.Count;
+	QueueInsert(SpreadLogic.Queue, node);
+	// The index is worked out a second time.
+	SpreadLogic.CellIndexesWithTiberium[ToSurfaceIndex(*cell)] = true;
+}

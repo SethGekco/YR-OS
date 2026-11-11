@@ -109,3 +109,36 @@ void AudioLevelsTag::Init()
 	Pan.SetRate(0x4000, 1000, 0);
 	Volume.Set(0x4000); // a tail jump
 }
+
+// gamemd 0x401080 AudioLevelsTag::Update() (?)
+void AudioLevelsTag::Update()
+{
+	Volume.Update();
+	unknown_28.Update();
+	Pan.Update();
+}
+
+// gamemd 0x4010A0 AudioLevelsTag::AnyChanged() const (?)
+bool AudioLevelsTag::AnyChanged() const
+{
+	return (Volume.Flags & VolumeStruct::Changed) != 0 || (unknown_28.Flags & VolumeStruct::Changed) != 0
+		|| (Pan.Flags & VolumeStruct::Changed) != 0;
+}
+
+// gamemd 0x401170 AudioLevelsTag::ClearChanged() (?)
+void AudioLevelsTag::ClearChanged()
+{
+	Volume.Flags &= ~static_cast<unsigned>(VolumeStruct::Changed);
+	Pan.Flags &= ~static_cast<unsigned>(VolumeStruct::Changed);
+	unknown_28.Flags &= ~static_cast<unsigned>(VolumeStruct::Changed);
+}
+
+// gamemd 0x401190 AudioLevelsTag::ScaleByMiddle(int) const (?)
+int AudioLevelsTag::ScaleByMiddle(int percent) const
+{
+	// (Current >> 16, a logical shift) * percent as a wrapping product,
+	// then a signed division by 100 toward zero.
+	unsigned const whole = static_cast<unsigned>(unknown_28.Current) >> 16;
+	int const product = static_cast<int>(whole * static_cast<unsigned>(percent));
+	return product / 100;
+}

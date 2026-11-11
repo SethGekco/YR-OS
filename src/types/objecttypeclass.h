@@ -45,6 +45,26 @@ public:
 	// LoadVoxel calls it too).
 	void ReleaseChargerVoxels();
 
+	// (?) Named by behavior. Fetches the type's shape for the scenario's
+	// theater and stores it in Image; MaxDimension becomes the larger of
+	// the shape's width and height, at least 8, when there is a shape.
+	// - AlternateArcticArt in the snow theater (1), for a type whose image
+	//   is not its own, appends "A" to ImageFile once (the result cut to 24
+	//   characters) and sets ArcticArtInUse; otherwise the flag is cleared
+	//   (the name keeps its "A").
+	// - The file is ImageFile + ".SHP"; for a Theater type ImageFile + "."
+	//   + the theater's extension; for a NewTheater type the second letter
+	//   of names starting g, n, c or y followed by a or t becomes the
+	//   theater's letter (ImageName_SetTheaterLetter's test, inlined).
+	// - An image of the type's own (ImageAllocated) is freed first; the
+	//   flag is cleared either way.
+	// - OverlayType and AnimType fetch a shape reference
+	//   (MixFileClass::Retrieve with asShape), SmudgeType and TerrainType
+	//   fetch nothing (Image stays null), every other kind fetches the
+	//   file's contents. When nothing was found the second letter becomes
+	//   'G' and the fetch is tried once more.
+	void LoadTheaterImage();
+
 	// The vtable at 0x7EF2D8 has 40 slots, 13 after AbstractTypeClass's 27;
 	// the slots declared are those converted code calls, with their
 	// offsets. The type classes stay concrete here (the tests and the INI

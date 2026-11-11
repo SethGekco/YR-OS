@@ -57,6 +57,18 @@ inline bool operator==(AngerStruct const & left, AngerStruct const & right)
 	return left.House == right.House && left.AngerLevel == right.AngerLevel;
 }
 
+// The vector members the executable has of its own for these two element
+// types: SetCapacity builds every element as zeroes (the template's body
+// leaves new storage raw). Defined in house/housevectors.cpp.
+template<>
+bool VectorClass<AngerStruct>::SetCapacity(int capacity, AngerStruct * items);
+template<>
+bool DynamicVectorClass<AngerStruct>::SetCapacity(int capacity, AngerStruct * items);
+template<>
+bool VectorClass<ScoutStruct>::SetCapacity(int capacity, ScoutStruct * items);
+template<>
+bool DynamicVectorClass<ScoutStruct>::SetCapacity(int capacity, ScoutStruct * items);
+
 // What HouseClass::CanBuild answers (YRpp CanBuildResult).
 enum class CanBuildResult : int
 {

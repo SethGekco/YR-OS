@@ -56,9 +56,17 @@ public:
 	// (0x5683C0), not converted.
 	bool Mark(MarkType mark) override = 0;
 
-	// Slot 75 (+0x12C). Pure: TerrainClass's body (0x71D160) is not
-	// converted.
-	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
+	// Slot 75 (+0x12C): the rectangle the object is drawn in, in view
+	// pixels: the bounds of the shape's first frame joined with those of
+	// its middle frame (Frames / 2; Drawing::Union with its extra pixel),
+	// moved by half the shape's width and height up and left of the point
+	// Unlimbo noted (the last two words of the rectangle at +0xD0, map
+	// pixels) less the view's corner. An object without a shape
+	// (ObjectClass::GetImage) answers the empty rectangle. The original
+	// reads the tactical view unchecked; without one the corner is (0, 0)
+	// here. tests/fakes.h keeps its recorder; the body is tested by its
+	// qualified name.
+	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override;
 
 	// Slot 91 (+0x16C). Pure: TerrainClass's body (0x71B920) waits for
 	// the AnimClass constructor and MapClass::DamageArea.

@@ -425,9 +425,11 @@ public:
 
 	// Slot 245 (+0x3D4): the object changes hands to `house`; whether it
 	// did. Pure: TechnoClass's body (0x7014A0) waits for
-	// HouseClass::RemoveTracking 0x4FF550, RegisterLoss 0x5025F0, 0x638840
-	// and 0x746DB0; FootClass (0x4DBED0), BuildingClass (0x448260) and
-	// UnitClass (0x7463A0) override it. tests/fakes.h records the call.
+	// HouseClass::RemoveTracking 0x4FF550 and RegisterLoss 0x5025F0 (its
+	// other two callees, ForgetPlannedPath 0x638840 and
+	// UnitClass::IsDeployingOrUndeploying 0x746DB0, are converted);
+	// FootClass (0x4DBED0), BuildingClass (0x448260) and UnitClass
+	// (0x7463A0) override it. tests/fakes.h records the call.
 	virtual bool SetOwningHouse(HouseClass * house, bool announce) = 0;
 
 	// Slot 264 (+0x420): something that senses came or went on the
@@ -884,6 +886,16 @@ public:
 	// stops waiting for an order in every case. A __fastcall in the
 	// executable (ECX the techno, EDX the event).
 	static void ClearPlanningTokens(TechnoClass * techno, EventClass * event);
+
+	// (?) Forgets this object's planned path, the block ClearPlanningTokens
+	// carries inlined: the object leaves every node of its path (its
+	// member is deselected, taken off its branch and freed with its order;
+	// a branch that empties lists the node as pending; a node that
+	// empties is destroyed), its house's planned count drops and it leaves
+	// the planned technos when the path had nodes, and the path is
+	// emptied. Nothing without a token. Named by behavior; SetOwningHouse
+	// (0x7014A0) calls it.
+	void ForgetPlannedPath();
 
 	// (?) The five cell scans GetZAdjustment's callers (the drawing code)
 	// use, named by behavior. Each reads the cell the object stands in

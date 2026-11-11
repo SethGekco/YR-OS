@@ -362,3 +362,10 @@ template int DynamicVectorClass<unsigned short const *>::FindItemIndex(unsigned 
 template int VectorClass<unsigned short const *>::GetItemIndex(unsigned short const * const *) const;
 // gamemd 0x558230 VectorClass<unsigned short const *>::GetItem(int) const
 template unsigned short const * VectorClass<unsigned short const *>::GetItem(int) const;
+
+#include "map/mapclass.h"
+
+// The zone code's connection list (MapClass 0x581F90 and after clear it):
+// the template's body again (tools/vectors.py matched it with 0x40BA50).
+// gamemd 0x40B270 VectorClass<SubzoneConnectionStruct>::Clear()
+template void VectorClass<SubzoneConnectionStruct>::Clear();

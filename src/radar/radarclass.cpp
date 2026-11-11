@@ -150,3 +150,26 @@ bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bo
 	// the same object; the answer is normalized to a bool.
 	return DisplayClass::Instance.RevealFogShroud(cell, house, increase) != false;
 }
+
+#include "runtime/fpu.h"
+
+// gamemd 0x6550C0 RadarClass::GetCellRect(RectangleStruct *, CellStruct const *) const (?)
+// From the disassembly; named by behavior.
+RectangleStruct * RadarClass::GetCellRect(RectangleStruct * result, CellStruct const * cell) const
+{
+	int const x = cell->X; // sign-extended words
+	int const y = cell->Y;
+	int const left = unknown_rect_149C.X; // +0x149C
+	// fild, fmul by the float factor (+0x1488), fiadd, _ftol.
+	int column = FPU::Ftol(FPU::Chop_Add(
+		FPU::Chop_Multiply(static_cast<double>(unknown_1490 - y + x), static_cast<double>(RadarSizeFactor)), // +0x1490
+		static_cast<double>(left)));
+	int const row = FPU::Ftol(FPU::Chop_Add(
+		FPU::Chop_Multiply(static_cast<double>(y - unknown_1498 + x), static_cast<double>(RadarSizeFactor)), // +0x1498
+		static_cast<double>(unknown_rect_149C.Y))); // +0x14A0
+	if (column == left - 1) {
+		++column;
+	}
+	*result = RectangleStruct{column, row, 1, 1};
+	return result;
+}

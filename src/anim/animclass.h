@@ -5,6 +5,8 @@
 #include "stage/stageclass.h"
 
 class AnimTypeClass;
+class HouseClass;
+class BulletClass;
 
 // A playing animation (YRpp AnimClass.h): an ObjectClass (0xAC bytes)
 // followed by its stage counter and state. Only the fields the converted
@@ -92,6 +94,11 @@ public:
 	// that enters them is not converted.
 	static DynamicVectorClass<AnimClass *> & Array; // 0xA8E9A8
 
+	// (?) Stores the bullet the animation belongs to (AttachedBullet) and
+	// the house it is drawn for (Owner). Named by behavior.
+	void SetAttachedBullet(BulletClass * bullet);
+	void SetOwnerHouse(HouseClass * house);
+
 	StageClass Animation;             // +0xAC  Value is the current frame
 	AnimTypeClass * Type = nullptr;   // +0xC8
 	ObjectClass * OwnerObject = nullptr; // +0xCC  the object the animation follows
@@ -102,6 +109,8 @@ public:
 	bool Paused = false;              // +0x11A  does not advance or deal damage
 	bool Unpaused = false;            // +0x11B  set when unpaused
 	int PausedAnimFrame = 0;          // +0x11C  the frame it was paused at
+	BulletClass * AttachedBullet = nullptr; // +0x17C
+	HouseClass * Owner = nullptr;      // +0x180  the house whose colours it is drawn in (YRpp: used for remap)
 	unsigned char RemainingIterations = 0; // +0x195  loops left before the animation removes itself
 	bool IsFogged = false;            // +0x199  its building is shown by a FoggedObjectClass
 	bool PowerOff = false;            // +0x19E  a powered animation without power

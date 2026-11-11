@@ -143,3 +143,22 @@ template int DynamicVectorClass<BulletClass *>::FindItemIndex(BulletClass * cons
 template int VectorClass<BulletClass *>::GetItemIndex(BulletClass * const *) const;
 // gamemd 0x46B630 VectorClass<BulletClass *>::GetItem(int) const
 template BulletClass * VectorClass<BulletClass *>::GetItem(int) const;
+
+// gamemd 0x46AFB0 BulletClass::Save(IStream *, int)
+// (Ghidra's FUN_0046AFB0; slot 6 of BulletClass's vtable.)
+long BulletClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty);
+}
+
+// gamemd 0x46B260 BulletClass::SetWeaponType(WeaponTypeClass *)
+void BulletClass::SetWeaponType(WeaponTypeClass * weapon)
+{
+	WeaponType = weapon;
+}
+
+// gamemd 0x46B270 BulletClass::GetWeaponType() const
+WeaponTypeClass * BulletClass::GetWeaponType() const
+{
+	return WeaponType;
+}

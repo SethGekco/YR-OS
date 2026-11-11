@@ -1,0 +1,1361 @@
+// The map's path-finding zones: the zone numbers of the cells
+// (LevelAndPassability), which zones touch, the per-mover zone groups
+// (MovementZones) and the three levels of subzones the hierarchical path
+// finder walks. MapClass is declared in map/mapclass.h.
+#include "map/mapclass.h"
+
+#include "astar/astarclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "runtime/vectorbuilt.h"
+#include "tube/tubeclass.h"
+
+#include <cstdint>
+#include <new>
+
+// The table at 0x82A594, copied from the executable's data: one row per
+// MovementZone, one column per PassabilityType.
+int const MapClass::MovementAdjustArray[13][8] = {
+	{1, 2, 2, 2, 2, 2, 2, 3}, // Normal
+	{1, 1, 2, 2, 2, 2, 2, 3}, // Crusher
+	{1, 1, 1, 2, 2, 2, 2, 3}, // Destroyer
+	{1, 1, 1, 1, 1, 1, 2, 3}, // AmphibiousDestroyer
+	{1, 1, 2, 1, 1, 2, 2, 3}, // AmphibiousCrusher
+	{1, 2, 2, 1, 1, 2, 2, 3}, // Amphibious
+	{1, 1, 1, 2, 2, 2, 1, 3}, // Subterrannean
+	{1, 2, 2, 2, 2, 1, 2, 3}, // Infantry
+	{1, 1, 1, 2, 2, 1, 2, 3}, // InfantryDestroyer
+	{1, 1, 1, 1, 1, 1, 1, 3}, // Fly
+	{2, 2, 2, 2, 1, 2, 2, 3}, // Water
+	{2, 2, 2, 1, 1, 2, 2, 3}, // WaterBeach
+	{1, 1, 1, 2, 2, 2, 2, 3}, // CrusherAll
+};
+
+unsigned MapClass::LastConnectedZone = 0; // 0xABDE8C
+
+// ---------------------------------------------------------------------------
+// ZoneConnectionClass and its vectors.
+
+// gamemd 0x589680 ZoneConnectionClass::ZoneConnectionClass()
+ZoneConnectionClass::ZoneConnectionClass()
+	: FromMapCoords{0, 0}
+	, ToMapCoords{0, 0}
+	, unknown_bool_08(false)
+	, Cell(reinterpret_cast<CellClass *>(static_cast<std::intptr_t>(-1))) // 0xFFFFFFFF
+{
+}
+
+// SetCapacity builds every element of the new storage first
+// (runtime/vectorbuilt.h); the DynamicVectorClass one calls the
+// constructor, the VectorClass one has it in line.
+// gamemd 0x589370 VectorClass<ZoneConnectionClass>::SetCapacity(int, ZoneConnectionClass *)
+template<>
+bool VectorClass<ZoneConnectionClass>::SetCapacity(int capacity, ZoneConnectionClass * items)
+{
+	return Vector_SetCapacityBuilt(*this, capacity, items);
+}
+
+// gamemd 0x589550 DynamicVectorClass<ZoneConnectionClass>::SetCapacity(int, ZoneConnectionClass *)
+template<>
+bool DynamicVectorClass<ZoneConnectionClass>::SetCapacity(int capacity, ZoneConnectionClass * items)
+{
+	return DynamicVector_SetCapacityBuilt(*this, capacity, items);
+}
+
+// The template's bodies: GetItem copies the two cells, the flag byte and
+// the last word; the comparisons are the struct's (the two cells).
+// gamemd 0x588D30 VectorClass<ZoneConnectionClass>::GetItem(int) const
+template ZoneConnectionClass VectorClass<ZoneConnectionClass>::GetItem(int) const;
+// gamemd 0x589300 VectorClass<ZoneConnectionClass>::operator==(VectorClass<ZoneConnectionClass> const &) const
+template bool VectorClass<ZoneConnectionClass>::operator==(VectorClass<ZoneConnectionClass> const &) const;
+// gamemd 0x5894D0 VectorClass<ZoneConnectionClass>::FindItemIndex(ZoneConnectionClass const &) const
+template int VectorClass<ZoneConnectionClass>::FindItemIndex(ZoneConnectionClass const &) const;
+// gamemd 0x5896A0 DynamicVectorClass<ZoneConnectionClass>::FindItemIndex(ZoneConnectionClass const &) const
+template int DynamicVectorClass<ZoneConnectionClass>::FindItemIndex(ZoneConnectionClass const &) const;
+
+// ---------------------------------------------------------------------------
+// Vectors of SubzoneConnectionStruct. The executable's members differ from
+// the template's in building every element as {0, 0}.
+
+// gamemd 0x58AC70 VectorClass<SubzoneConnectionStruct>::VectorClass(int, SubzoneConnectionStruct *)
+template<>
+VectorClass<SubzoneConnectionStruct>::VectorClass(int capacity, SubzoneConnectionStruct * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity != 0) {
+		if (items != nullptr) {
+			// The caller's buffer is built over as well.
+			for (int i = 0; i < capacity; ++i) {
+				items[i] = SubzoneConnectionStruct{};
+			}
+			Items = items;
+			return;
+		}
+		void * const block = ::operator new(static_cast<std::size_t>(capacity) * sizeof(SubzoneConnectionStruct), std::nothrow);
+		if (block != nullptr) {
+			Items = static_cast<SubzoneConnectionStruct *>(block);
+			for (int i = 0; i < capacity; ++i) {
+				new (&Items[i]) SubzoneConnectionStruct{};
+			}
+		}
+		// Recorded as owned even when the block was not had.
+		IsAllocated = true;
+	}
+}
+
+// gamemd 0x58AD10 VectorClass<SubzoneConnectionStruct>::operator=(VectorClass<SubzoneConnectionStruct> const &)
+template<>
+VectorClass<SubzoneConnectionStruct> & VectorClass<SubzoneConnectionStruct>::operator=(
+	VectorClass<SubzoneConnectionStruct> const & other)
+{
+	if (this != &other) {
+		Clear(); // through the vtable: a DynamicVectorClass also drops its Count
+		Capacity = other.Capacity;
+		if (Capacity == 0) {
+			Items = nullptr;
+			IsAllocated = false;
+		} else {
+			void * const block = ::operator new(static_cast<std::size_t>(Capacity) * sizeof(SubzoneConnectionStruct), std::nothrow);
+			Items = static_cast<SubzoneConnectionStruct *>(block);
+			if (Items != nullptr) {
+				for (int i = 0; i < Capacity; ++i) {
+					new (&Items[i]) SubzoneConnectionStruct{};
+				}
+				IsAllocated = true;
+				for (int i = 0; i < Capacity; ++i) {
+					Items[i] = other.Items[i];
+				}
+			}
+			// Quirk, as in the template: with no memory, Capacity keeps the
+			// other's value over a null, unowned Items.
+		}
+	}
+	return *this;
+}
+
+// The template declares only a default constructor, so the executable's
+// (capacity, buffer) constructor is a function that builds the vector in
+// place. Its one caller (0x581F90) passes (0, null), which is what the
+// default constructor gives.
+// gamemd 0x589100 DynamicVectorClass<SubzoneConnectionStruct>::DynamicVectorClass(int, SubzoneConnectionStruct *)
+void SubzoneTrackingStruct::ConstructConnections(DynamicVectorClass<SubzoneConnectionStruct> * self, int capacity,
+	SubzoneConnectionStruct * items)
+{
+	::new (static_cast<void *>(self)) DynamicVectorClass<SubzoneConnectionStruct>();
+	// VectorClass's constructor (0x58AC70); its storage is handed over.
+	VectorClass<SubzoneConnectionStruct> base(capacity, items);
+	self->Items = base.Items;
+	self->Capacity = base.Capacity;
+	self->IsInitialized = base.IsInitialized;
+	self->IsAllocated = base.IsAllocated;
+	base.Items = nullptr;
+	base.Capacity = 0;
+	base.IsAllocated = false;
+	self->CapacityIncrement = 10;
+	self->Count = 0;
+}
+
+// The template's assignment is defaulted (memberwise over VectorClass's),
+// which does the same; written out so that the executable's function has
+// its place.
+// gamemd 0x58ABD0 DynamicVectorClass<SubzoneConnectionStruct>::operator=(DynamicVectorClass<SubzoneConnectionStruct> const &)
+DynamicVectorClass<SubzoneConnectionStruct> & SubzoneTrackingStruct::AssignConnections(
+	DynamicVectorClass<SubzoneConnectionStruct> & to, DynamicVectorClass<SubzoneConnectionStruct> const & from)
+{
+	to.VectorClass<SubzoneConnectionStruct>::operator=(from); // 0x58AD10's body, in line
+	to.Count = from.Count;
+	to.CapacityIncrement = from.CapacityIncrement;
+	return to;
+}
+
+// gamemd 0x589190 DynamicVectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *)
+template<>
+bool DynamicVectorClass<SubzoneConnectionStruct>::SetCapacity(int capacity, SubzoneConnectionStruct * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+	} else {
+		IsInitialized = false;
+		SubzoneConnectionStruct * block = items;
+		if (items == nullptr) {
+			block = static_cast<SubzoneConnectionStruct *>(
+				::operator new(static_cast<std::size_t>(capacity) * sizeof(SubzoneConnectionStruct), std::nothrow));
+		}
+		if (block != nullptr) {
+			// New block or the caller's: every element is built.
+			for (int i = 0; i < capacity; ++i) {
+				new (&block[i]) SubzoneConnectionStruct{};
+			}
+		}
+		IsInitialized = true;
+		if (block == nullptr) {
+			return false;
+		}
+		if (Items != nullptr) {
+			int const kept = (capacity < Capacity) ? capacity : Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = Items[i];
+			}
+			if (IsAllocated) {
+				::operator delete(Items);
+				Items = nullptr;
+			}
+		}
+		Items = block;
+		Capacity = capacity;
+		IsAllocated = (items == nullptr);
+	}
+	if (Capacity < Count) {
+		Count = Capacity;
+	}
+	return true;
+}
+
+// The template's bodies again (the comparison is the struct's: the number
+// alone).
+// gamemd 0x588C90 DynamicVectorClass<SubzoneConnectionStruct>::Clear()
+template void DynamicVectorClass<SubzoneConnectionStruct>::Clear();
+// gamemd 0x5892D0 DynamicVectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const
+template int DynamicVectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const;
+
+// ---------------------------------------------------------------------------
+// SubzoneTrackingStruct and its vectors.
+
+// gamemd 0x589BD0 SubzoneTrackingStruct::SubzoneTrackingStruct()
+SubzoneTrackingStruct::SubzoneTrackingStruct()
+{
+	// The vector is built empty with a step of 10 (in line), then cleared
+	// by a direct call of 0x588C90.
+	SubzoneConnections.DynamicVectorClass<SubzoneConnectionStruct>::Clear();
+	unknown_word_18 = 0;
+	unknown_dword_1C = 0;
+	unknown_dword_20 = 0;
+}
+
+// gamemd 0x58A500 SubzoneTrackingStruct::operator=(SubzoneTrackingStruct const &)
+SubzoneTrackingStruct & SubzoneTrackingStruct::operator=(SubzoneTrackingStruct const & other)
+{
+	AssignConnections(SubzoneConnections, other.SubzoneConnections); // 0x58ABD0's body, in line
+	unknown_word_18 = other.unknown_word_18;
+	unknown_dword_1C = other.unknown_dword_1C;
+	unknown_dword_20 = other.unknown_dword_20;
+	return *this;
+}
+
+// The executable allocates the elements as an array with its count in
+// front, builds each one (0x589BD0, or the same in line) and destroys each
+// before the block is freed: new[] and delete[] here.
+
+// gamemd 0x58A470 VectorClass<SubzoneTrackingStruct>::~VectorClass() (deleting)
+// gamemd 0x58A5B0 DynamicVectorClass<SubzoneTrackingStruct>::~DynamicVectorClass() (deleting)
+template<>
+VectorClass<SubzoneTrackingStruct>::~VectorClass()
+{
+	if (Items != nullptr && IsAllocated) {
+		delete[] Items;
+		Items = nullptr;
+	}
+	IsAllocated = false;
+	Capacity = 0;
+}
+
+// gamemd 0x589960 VectorClass<SubzoneTrackingStruct>::Clear()
+template<>
+void VectorClass<SubzoneTrackingStruct>::Clear()
+{
+	if (Items != nullptr && IsAllocated) {
+		delete[] Items;
+		Items = nullptr;
+	}
+	// Quirk, as in the template: a caller-supplied block stays in Items.
+	IsAllocated = false;
+	Capacity = 0;
+}
+
+// gamemd 0x588D60 DynamicVectorClass<SubzoneTrackingStruct>::Clear()
+template<>
+void DynamicVectorClass<SubzoneTrackingStruct>::Clear()
+{
+	Count = 0;
+	// VectorClass::Clear in line.
+	if (Items != nullptr && IsAllocated) {
+		delete[] Items;
+		Items = nullptr;
+	}
+	IsAllocated = false;
+	Capacity = 0;
+}
+
+namespace {
+
+// The new storage of the two SetCapacity bodies. With a caller's buffer the
+// executable stores the element count in the buffer's first four bytes and
+// builds the elements behind it (the array form of placement new, so the
+// buffer must be four bytes longer than its elements); here the elements
+// are built in the buffer itself.
+SubzoneTrackingStruct * NewTrackingBlock(int capacity, SubzoneTrackingStruct * items)
+{
+	if (items == nullptr) {
+		return new (std::nothrow) SubzoneTrackingStruct[static_cast<std::size_t>(capacity)];
+	}
+	for (int i = 0; i < capacity; ++i) {
+		new (&items[i]) SubzoneTrackingStruct();
+	}
+	return items;
+}
+
+} // namespace
+
+// gamemd 0x589740 VectorClass<SubzoneTrackingStruct>::SetCapacity(int, SubzoneTrackingStruct *)
+template<>
+bool VectorClass<SubzoneTrackingStruct>::SetCapacity(int capacity, SubzoneTrackingStruct * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+		return true;
+	}
+	IsInitialized = false;
+	// A negative capacity (an allocation the original could not get) is no
+	// block.
+	SubzoneTrackingStruct * const block = capacity > 0 ? NewTrackingBlock(capacity, items) : nullptr;
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) {
+		int const kept = (capacity < Capacity) ? capacity : Capacity;
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i]; // 0x58AD10, then the count, the step and the numbers
+		}
+		if (IsAllocated) {
+			delete[] Items;
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
+
+// gamemd 0x589A60 DynamicVectorClass<SubzoneTrackingStruct>::SetCapacity(int, SubzoneTrackingStruct *)
+template<>
+bool DynamicVectorClass<SubzoneTrackingStruct>::SetCapacity(int capacity, SubzoneTrackingStruct * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+	} else {
+		IsInitialized = false;
+		SubzoneTrackingStruct * const block = capacity > 0 ? NewTrackingBlock(capacity, items) : nullptr;
+		IsInitialized = true;
+		if (block == nullptr) {
+			return false;
+		}
+		if (Items != nullptr) {
+			int const kept = (capacity < Capacity) ? capacity : Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = Items[i]; // 0x58ABD0, then the numbers
+			}
+			if (IsAllocated) {
+				delete[] Items; // 0x40B070
+				Items = nullptr;
+			}
+		}
+		Items = block;
+		Capacity = capacity;
+		IsAllocated = (items == nullptr);
+	}
+	if (Capacity < Count) {
+		Count = Capacity;
+	}
+	return true;
+}
+
+// The template's bodies: the copy GetItem returns is the struct's copy
+// constructor in line, the comparisons are the struct's (the word and the
+// first dword).
+// gamemd 0x588E10 VectorClass<SubzoneTrackingStruct>::GetItem(int) const
+template SubzoneTrackingStruct VectorClass<SubzoneTrackingStruct>::GetItem(int) const;
+// gamemd 0x5896F0 VectorClass<SubzoneTrackingStruct>::operator==(VectorClass<SubzoneTrackingStruct> const &) const
+template bool VectorClass<SubzoneTrackingStruct>::operator==(VectorClass<SubzoneTrackingStruct> const &) const;
+// gamemd 0x5899E0 VectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const
+template int VectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const;
+// gamemd 0x589C10 DynamicVectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const
+template int DynamicVectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const;
+
+// ---------------------------------------------------------------------------
+// The hash buckets. The template's bodies with the entry's comparison (the
+// key alone); GetItem copies the whole entry.
+
+// SetCapacity of the subzone buckets builds every entry of the new storage
+// (runtime/vectorbuilt.h). The executable builds only the value (number
+// and flag 0) and leaves the key raw; here the key is 0 as well.
+// gamemd 0x58A8F0 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::SetCapacity(int, HashObject<unsigned int, SubzoneConnectionStruct> *)
+template<>
+bool VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::SetCapacity(int capacity,
+	HashObject<unsigned, SubzoneConnectionStruct> * items)
+{
+	return Vector_SetCapacityBuilt(*this, capacity, items);
+}
+
+// gamemd 0x58A2A0 DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::SetCapacity(int, HashObject<unsigned int, SubzoneConnectionStruct> *)
+template<>
+bool DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::SetCapacity(int capacity,
+	HashObject<unsigned, SubzoneConnectionStruct> * items)
+{
+	return DynamicVector_SetCapacityBuilt(*this, capacity, items);
+}
+
+// The zone table's buckets hold two plain dwords: the template's bodies
+// (raw storage, both dwords copied).
+// gamemd 0x58A6E0 VectorClass<HashObject<unsigned int, unsigned int>>::SetCapacity(int, HashObject<unsigned int, unsigned int> *)
+template bool VectorClass<HashObject<unsigned, unsigned>>::SetCapacity(int, HashObject<unsigned, unsigned> *);
+// gamemd 0x58A150 DynamicVectorClass<HashObject<unsigned int, unsigned int>>::SetCapacity(int, HashObject<unsigned int, unsigned int> *)
+template bool DynamicVectorClass<HashObject<unsigned, unsigned>>::SetCapacity(int, HashObject<unsigned, unsigned> *);
+
+// gamemd 0x58AF80 DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::AddItem(HashObject<unsigned int, SubzoneConnectionStruct> const &)
+template bool DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::AddItem(
+	HashObject<unsigned, SubzoneConnectionStruct> const &);
+// gamemd 0x589030 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::GetItem(int) const
+template HashObject<unsigned, SubzoneConnectionStruct> VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::GetItem(int) const;
+// gamemd 0x58A260 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::operator==(VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>> const &) const
+template bool VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::operator==(
+	VectorClass<HashObject<unsigned, SubzoneConnectionStruct>> const &) const;
+// gamemd 0x58AA20 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::FindItemIndex(HashObject<unsigned int, SubzoneConnectionStruct> const &) const
+template int VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::FindItemIndex(
+	HashObject<unsigned, SubzoneConnectionStruct> const &) const;
+// gamemd 0x58A3A0 DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::FindItemIndex(HashObject<unsigned int, SubzoneConnectionStruct> const &) const
+template int DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::FindItemIndex(
+	HashObject<unsigned, SubzoneConnectionStruct> const &) const;
+// gamemd 0x588FB0 VectorClass<HashObject<unsigned int, unsigned int>>::GetItem(int) const
+template HashObject<unsigned, unsigned> VectorClass<HashObject<unsigned, unsigned>>::GetItem(int) const;
+// gamemd 0x58A110 VectorClass<HashObject<unsigned int, unsigned int>>::operator==(VectorClass<HashObject<unsigned int, unsigned int>> const &) const
+template bool VectorClass<HashObject<unsigned, unsigned>>::operator==(VectorClass<HashObject<unsigned, unsigned>> const &) const;
+// gamemd 0x58A7E0 VectorClass<HashObject<unsigned int, unsigned int>>::FindItemIndex(HashObject<unsigned int, unsigned int> const &) const
+template int VectorClass<HashObject<unsigned, unsigned>>::FindItemIndex(HashObject<unsigned, unsigned> const &) const;
+// gamemd 0x58A230 DynamicVectorClass<HashObject<unsigned int, unsigned int>>::FindItemIndex(HashObject<unsigned int, unsigned int> const &) const
+template int DynamicVectorClass<HashObject<unsigned, unsigned>>::FindItemIndex(HashObject<unsigned, unsigned> const &) const;
+
+// gamemd 0x589E20 MapClass::AddSubzoneConnection(HashTable<unsigned int, SubzoneConnectionStruct> *, int, HashObject<unsigned int, SubzoneConnectionStruct> const *) (?)
+bool MapClass::AddSubzoneConnection(HashTable<unsigned, SubzoneConnectionStruct> * table, int bucket,
+	HashObject<unsigned, SubzoneConnectionStruct> const * object)
+{
+	DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>> & entries = table->Buckets[bucket];
+	for (int i = 0; i < entries.Count; ++i) {
+		if (entries.Items[i].Key == object->Key) {
+			return false;
+		}
+	}
+	// AddItem in line; its failure is not reported.
+	entries.AddItem(*object);
+	return true;
+}
+
+// ---------------------------------------------------------------------------
+// Zones.
+
+namespace {
+
+int Distance(int a, int b)
+{
+	int const d = a - b;
+	return d < 0 ? -d : d;
+}
+
+} // namespace
+
+// gamemd 0x56CB90 MapClass::FloodZone(CellLevelPassabilityStruct *, unsigned, int *) (?)
+int MapClass::FloodZone(CellLevelPassabilityStruct * start, unsigned zone, int * runLength)
+{
+	// The original walks raw pointers; here the entries are indices, and
+	// one outside the array is of no kind (-1), in no zone and at level 0,
+	// and is never written.
+	CellLevelPassabilityStruct * const entries = LevelAndPassability;
+	int const count = ValidMapCellCount;
+	auto const inside = [count](int at) { return at >= 0 && at < count; };
+	auto const kindAt = [&](int at) -> int {
+		return inside(at) ? static_cast<unsigned char>(entries[at].CellPassability) : -1;
+	};
+	auto const levelAt = [&](int at) -> int {
+		return inside(at) ? static_cast<unsigned char>(entries[at].CellLevel) : 0;
+	};
+	auto const zoneAt = [&](int at) -> unsigned { return inside(at) ? entries[at].ZoneArrayIndex : 0u; };
+
+	unsigned const id = zone & 0xFFFF;
+	// Records that zone `other` touches the one being filled, unless the
+	// pair is in the table already; `other` is the last one linked either
+	// way (and also when a full bucket could not grow).
+	auto const connect = [&](unsigned other) {
+		unsigned const key = other << 16 | id;
+		DynamicVectorClass<HashObject<unsigned, unsigned>> & bucket =
+			unknown_pointer_14->Buckets[ZoneConnectionBucket(other, zone)];
+		LastConnectedZone = other;
+		for (int i = 0; i < bucket.Count; ++i) {
+			if (bucket.Items[i].Key == key) {
+				return;
+			}
+		}
+		bucket.AddItem(HashObject<unsigned, unsigned>{key, key}); // in line
+	};
+
+	int const origin = static_cast<int>(start - entries);
+	int const kind = kindAt(origin);
+	bool const anyLevel = kind == 6; // Impassable: its neighbours are linked whatever their level
+	int level = levelAt(origin);
+
+	// Left, from the start itself: each level within 1 of the one before.
+	int left = origin;
+	do {
+		if (Distance(levelAt(left), level) >= 2) {
+			break;
+		}
+		entries[left].ZoneArrayIndex = static_cast<unsigned short>(zone);
+		level = levelAt(left);
+		--left;
+	} while (kindAt(left) == kind);
+	// `left` is the first entry not taken. One that has a zone already is a
+	// neighbour.
+	unsigned other = zoneAt(left);
+	if (other != 0 && (Distance(levelAt(left), level) < 2 || anyLevel) && other != LastConnectedZone && other != id) {
+		connect(other);
+	}
+
+	// Right, from the start again. Quirk kept: the level left over from the
+	// walk to the left (the leftmost cell's) is the first one compared, and
+	// the tolerance here is 3 levels, not 1.
+	int right = origin;
+	while (kindAt(right) == kind && Distance(levelAt(right), level) < 4) {
+		entries[right].ZoneArrayIndex = static_cast<unsigned short>(zone);
+		level = levelAt(right);
+		++right;
+	}
+	other = zoneAt(right);
+	if (other != 0 && (Distance(levelAt(right), level) < 2 || anyLevel) && other != LastConnectedZone && other != id) {
+		connect(other);
+	}
+
+	int filled = right - left - 1;
+	*runLength = right - origin - 1;
+
+	// The rows above and below, from the entry over (under) `left` to the
+	// one over (under) `right`. The level of each is compared with an entry
+	// of this row: the one diagonally right of it, the one straight below
+	// (above) for the last but one, the one diagonally left for the last.
+	int const stride = MapRect.Height + 1 + MapRect.Width;
+	int const upEnd = right - stride - 1;
+	for (int up = left - stride; up <= upEnd + 1;) {
+		other = zoneAt(up);
+		int const beside = up < upEnd ? up + stride + 1 : (up == upEnd ? up + stride : up + stride - 1);
+		if (other != 0) {
+			if (other != id && other != LastConnectedZone
+				&& (Distance(levelAt(up), levelAt(beside)) < 2 || anyLevel)) {
+				connect(other);
+			}
+			++up;
+		} else if (kindAt(up) != kind || Distance(levelAt(up), levelAt(beside)) > 1) {
+			++up;
+		} else {
+			// The fill gives the entry its zone; it is looked at once more
+			// (as a filled one) where the run it started ends.
+			int run = 0;
+			filled += FloodZone(entries + up, zone, &run);
+			up += run;
+		}
+	}
+	int const downEnd = right + stride;
+	for (int down = left + stride; down <= downEnd;) {
+		other = zoneAt(down);
+		int const beside = down < downEnd - 1 ? down - stride + 1 : (down == downEnd - 1 ? down - stride : down - stride - 1);
+		if (other == 0) {
+			if (kindAt(down) == kind && Distance(levelAt(down), levelAt(beside)) < 2) {
+				int run = 0;
+				filled += FloodZone(entries + down, zone, &run);
+				down += run;
+			} else {
+				++down;
+			}
+		} else {
+			if (other != id && other != LastConnectedZone
+				&& (Distance(levelAt(down), levelAt(beside)) < 2 || anyLevel)) {
+				connect(other);
+			}
+			++down;
+		}
+	}
+	return filled;
+}
+
+// gamemd 0x56C510 MapClass::Update_Pathfinding_1()
+unsigned MapClass::Update_Pathfinding_1()
+{
+	unsigned largest = 0xFFFFFFFF;
+	int largestCells = -1;
+	// The PassabilityType of each zone, by zone number (a
+	// DynamicVectorClass<PassabilityType> with a step of 300 in the
+	// executable; the template instantiation for int has the same bytes).
+	DynamicVectorClass<int> kinds;
+	kinds.CapacityIncrement = 300;
+
+	for (int i = 0; i < unknown_pointer_14->BucketCount; ++i) {
+		unknown_pointer_14->Buckets[i].Clear(); // slot 3
+	}
+	for (unsigned short *& zones : MovementZones) {
+		if (zones != nullptr) {
+			delete[] zones;
+			zones = nullptr;
+		}
+	}
+	for (int i = 0; i < ValidMapCellCount; ++i) {
+		LevelAndPassability[i].ZoneArrayIndex = 0;
+	}
+
+	// Zone 0 is no zone: OutsideMap.
+	unsigned zone = 1;
+	kinds.AddItem(7);
+	int run = 0;
+	for (int at = 0; at < ValidMapCellCount;) {
+		int const kind = static_cast<unsigned char>(LevelAndPassability[at].CellPassability);
+		if (kind == 7 || LevelAndPassability[at].ZoneArrayIndex != 0) {
+			++at;
+			continue;
+		}
+		LastConnectedZone = 0;
+		int const cells = FloodZone(LevelAndPassability + at, zone, &run);
+		if (largestCells < cells) {
+			largest = zone & 0xFFFF;
+			largestCells = cells;
+		}
+		kinds.AddItem(kind);
+		++zone;
+		at += run;
+	}
+	somecount_4C = static_cast<int>(zone & 0xFFFF);
+
+	// The zone connections (bridges and tunnels) that are open link the
+	// zones of their two ends, last connection first.
+	for (int i = ZoneConnections.Count - 1; i >= 0; --i) {
+		ZoneConnectionClass const & connection = ZoneConnections.Items[i];
+		if (!connection.unknown_bool_08) {
+			continue;
+		}
+		unsigned const from = LevelAndPassability[GetLevelAndPassabilityIndex(connection.FromMapCoords)].ZoneArrayIndex;
+		unsigned const to = LevelAndPassability[GetLevelAndPassabilityIndex(connection.ToMapCoords)].ZoneArrayIndex;
+		if (to == from) {
+			continue;
+		}
+		unsigned const low = to < from ? to : from;
+		unsigned const high = to < from ? from : to;
+		unsigned const key = low << 16 | high;
+		DynamicVectorClass<HashObject<unsigned, unsigned>> & bucket =
+			unknown_pointer_14->Buckets[ZoneConnectionBucket(low, high)];
+		bool found = false;
+		for (int k = 0; k < bucket.Count; ++k) {
+			if (bucket.Items[k].Key == key) {
+				found = true;
+				break;
+			}
+		}
+		if (!found) {
+			bucket.AddItem(HashObject<unsigned, unsigned>{key, key}); // in line
+		}
+	}
+
+	// The neighbours of each zone, from the pairs of all 256 buckets: first
+	// counted, then listed.
+	int const zones = somecount_4C;
+	unsigned short * const counts = new unsigned short[static_cast<std::size_t>(zones)];
+	for (int i = 0; i < zones; ++i) {
+		counts[i] = 0;
+	}
+	for (int b = 0; b < 256; ++b) {
+		DynamicVectorClass<HashObject<unsigned, unsigned>> const & bucket = unknown_pointer_14->Buckets[b];
+		for (int k = 0; k < bucket.Count; ++k) {
+			unsigned const pair = bucket.Items[k].Value;
+			++counts[pair & 0xFFFF];
+			++counts[pair >> 16];
+		}
+	}
+	unsigned short ** const neighbours = new unsigned short *[static_cast<std::size_t>(zones)];
+	for (int i = 0; i < zones; ++i) {
+		neighbours[i] = new unsigned short[counts[i]];
+	}
+	for (int i = 0; i < zones; ++i) {
+		counts[i] = 0;
+	}
+	for (int b = 0; b < 256; ++b) {
+		DynamicVectorClass<HashObject<unsigned, unsigned>> const & bucket = unknown_pointer_14->Buckets[b];
+		for (int k = 0; k < bucket.Count; ++k) {
+			unsigned const pair = bucket.Items[k].Value;
+			unsigned const low = pair & 0xFFFF;
+			unsigned const high = pair >> 16;
+			neighbours[low][counts[low]] = static_cast<unsigned short>(high);
+			neighbours[high][counts[high]] = static_cast<unsigned short>(low);
+			++counts[low];
+			++counts[high];
+		}
+	}
+	unsigned char * const kindOf = new unsigned char[static_cast<std::size_t>(zones)];
+	for (int i = 0; i < zones; ++i) {
+		kindOf[i] = static_cast<unsigned char>(kinds.Items[i]);
+	}
+
+	// One table per MovementZone: 1 for a zone that mover cannot pass,
+	// otherwise the number (from 2) of the group of passable zones it is
+	// linked with.
+	unsigned short * const pending = new unsigned short[static_cast<std::size_t>(zones)];
+	for (int mover = 0; mover < 13; ++mover) {
+		int const * const adjust = MovementAdjustArray[mover];
+		unsigned short group = 2;
+		unsigned short * const table = new unsigned short[static_cast<std::size_t>(zones)];
+		MovementZones[mover] = table;
+		for (int i = 0; i < zones; ++i) {
+			table[i] = adjust[kindOf[i]] != 1 ? 1 : 0;
+		}
+		for (int i = 0; i < zones; ++i) {
+			if (table[i] != 0) {
+				continue;
+			}
+			int waiting = 1;
+			pending[0] = static_cast<unsigned short>(i);
+			table[i] = group;
+			int const cost = adjust[kindOf[i]];
+			do {
+				--waiting;
+				unsigned short * slot = pending + waiting;
+				unsigned const current = *slot;
+				// The neighbours last to first; each new one goes on the
+				// stack, the first over the entry just taken off.
+				for (int k = counts[current] - 1; k >= 0; --k) {
+					unsigned const next = neighbours[current][k];
+					if (adjust[kindOf[next]] == cost && table[next] == 0) {
+						*slot = static_cast<unsigned short>(next);
+						++waiting;
+						++slot;
+						table[next] = group;
+					}
+				}
+			} while (waiting != 0);
+			++group;
+		}
+		table[0] = 0xFFFF;
+	}
+
+	for (int i = 0; i < zones; ++i) {
+		delete[] neighbours[i];
+	}
+	delete[] kindOf;
+	delete[] neighbours;
+	delete[] counts;
+	delete[] pending;
+	return largest;
+}
+
+namespace {
+
+// The eight neighbours of an entry, north first and clockwise, for a row
+// of `stride` entries (the order of the executable's stack array).
+void RingOffsets(int stride, int offsets[8])
+{
+	offsets[0] = -stride;
+	offsets[1] = 1 - stride;
+	offsets[2] = 1;
+	offsets[3] = stride + 1;
+	offsets[4] = stride;
+	offsets[5] = stride - 1;
+	offsets[6] = -1;
+	offsets[7] = -1 - stride;
+}
+
+} // namespace
+
+// gamemd 0x56D460 MapClass::ResetZones(CellStruct const &)
+void MapClass::ResetZones(CellStruct const & cell)
+{
+	int const index = GetLevelAndPassabilityIndex(cell); // in line
+	CellLevelPassabilityStruct & entry = LevelAndPassability[index];
+	// The neighbours' row length is the global map's.
+	int offsets[8];
+	RingOffsets(Instance.MapRect.Height + 1 + Instance.MapRect.Width, offsets);
+	if (entry.CellPassability == 7) {
+		return;
+	}
+	// A neighbour outside the array (which the original reads) counts as
+	// OutsideMap, in zone 0.
+	auto const kindAt = [&](int at) -> int {
+		return at >= 0 && at < ValidMapCellCount ? static_cast<unsigned char>(LevelAndPassability[at].CellPassability) : 7;
+	};
+	auto const zoneAt = [&](int at) -> unsigned {
+		return at >= 0 && at < ValidMapCellCount ? LevelAndPassability[at].ZoneArrayIndex : 0u;
+	};
+	unsigned short const * const groups = MovementZones[0];
+	for (int i = 0; i < 8 && groups != nullptr; ++i) {
+		if (kindAt(index + offsets[i]) != 0) {
+			continue;
+		}
+		// The first Passable neighbour decides.
+		int changes = 0;
+		unsigned last = 0;
+		for (int k = 0; k < 8; ++k) {
+			unsigned const zone = zoneAt(index + offsets[k]);
+			if (groups[zone] != groups[last] && kindAt(index + offsets[k]) != 7) {
+				++changes;
+				last = zone;
+			}
+		}
+		if (changes < 4 && entry.CellPassability == 0) {
+			entry.ZoneArrayIndex = static_cast<unsigned short>(zoneAt(index + offsets[i]));
+			return;
+		}
+		break;
+	}
+	Update_Pathfinding_1();
+}
+
+// gamemd 0x56D5A0 MapClass::RecalculateZones(CellStruct const &)
+void MapClass::RecalculateZones(CellStruct const & cell)
+{
+	int const index = GetLevelAndPassabilityIndex(cell); // in line
+	CellLevelPassabilityStruct & entry = LevelAndPassability[index];
+	int offsets[8];
+	RingOffsets(Instance.MapRect.Height + 1 + Instance.MapRect.Width, offsets);
+	if (entry.CellPassability == 7) {
+		return;
+	}
+	auto const kindAt = [&](int at) -> int {
+		return at >= 0 && at < ValidMapCellCount ? static_cast<unsigned char>(LevelAndPassability[at].CellPassability) : 7;
+	};
+	auto const zoneAt = [&](int at) -> unsigned {
+		return at >= 0 && at < ValidMapCellCount ? LevelAndPassability[at].ZoneArrayIndex : 0u;
+	};
+	unsigned short const * const groups = MovementZones[0];
+	int const own = static_cast<unsigned char>(entry.CellPassability);
+	for (int i = 0; i < 8 && groups != nullptr; ++i) {
+		if (kindAt(index + offsets[i]) != own) {
+			continue;
+		}
+		// The first neighbour of the entry's own kind decides.
+		int changes = 0;
+		unsigned last = 0;
+		for (int k = 0; k < 8; ++k) {
+			unsigned const zone = zoneAt(index + offsets[k]);
+			if (groups[zone] != groups[last] && kindAt(index + offsets[k]) != 7) {
+				++changes;
+				last = zone;
+			}
+		}
+		if (changes < 4) {
+			entry.ZoneArrayIndex = static_cast<unsigned short>(zoneAt(index + offsets[i]));
+			return;
+		}
+		break;
+	}
+	Update_Pathfinding_1();
+}
+
+// ---------------------------------------------------------------------------
+// Subzones.
+
+// gamemd 0x5824A0 MapClass::FloodSubzone(LevelAndPassabilityStruct2 *, int, unsigned, RectangleStruct const *, CellStruct const *) (?)
+int MapClass::FloodSubzone(LevelAndPassabilityStruct2 * start, int level, unsigned subzone, RectangleStruct const * bounds,
+	CellStruct const * position)
+{
+	// As in FloodZone the entries are indices here: one outside the array
+	// is in no zone (a value no entry has), has no subzone and level 0, and
+	// is never written.
+	LevelAndPassabilityStruct2 * const entries = LevelAndPassabilityStruct2pointer_70;
+	int const count = ValidMapCellCount;
+	auto const inside = [count](int at) { return at >= 0 && at < count; };
+	auto const zoneAt = [&](int at) -> int { return inside(at) ? entries[at].word_0[3] : 0x10000; };
+	auto const levelAt = [&](int at) -> int { return inside(at) ? entries[at].CellLevel : 0; };
+	auto const numberAt = [&](int at) -> int { return inside(at) ? entries[at].word_0[level] : 0; };
+
+	int const origin = static_cast<int>(start - entries);
+	int const zone = start->word_0[3];
+	int const y = position->Y;
+	int x = position->X;
+	int const left = bounds->X;
+	int const top = bounds->Y;
+	int const right = bounds->Width - 1 + left;
+	int const bottom = bounds->Height - 1 + top;
+	int const id = static_cast<int>(subzone & 0xFFFF);
+	// The neighbour linked last, a local of each call.
+	int last = -1;
+	HashTable<unsigned, SubzoneConnectionStruct> * const table = unknown_80[level];
+
+	// Records that subzone `other` touches this one, unless the pair is in
+	// the table already. `outside` is the value's flag.
+	auto const connect = [&](int other, bool outside) {
+		unsigned const key = static_cast<unsigned>(other) << 16 | static_cast<unsigned>(id);
+		DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>> & bucket =
+			table->Buckets[ZoneConnectionBucket(static_cast<unsigned>(other), subzone)];
+		last = other;
+		for (int i = 0; i < bucket.Count; ++i) {
+			if (bucket.Items[i].Key == key) {
+				return;
+			}
+		}
+		HashObject<unsigned, SubzoneConnectionStruct> entry;
+		entry.Key = key;
+		entry.Value.unknown_dword_0 = key;
+		entry.Value.unknown_byte_4 = outside ? 1 : 0;
+		bucket.AddItem(entry); // in line
+	};
+	auto const usable = [&](int cellX, int cellY) {
+		return IsWithinUsableArea(CellStruct{static_cast<short>(cellX), static_cast<short>(cellY)}, true);
+	};
+
+	// Left, from the start itself, not past the block's left edge.
+	int levelNow = levelAt(origin);
+	int at = origin;
+	int atX = x;
+	do {
+		if (atX < left || Distance(levelAt(at), levelNow) > 1) {
+			break;
+		}
+		entries[at].word_0[level] = static_cast<short>(subzone);
+		levelNow = levelAt(at);
+		--at;
+		--atX;
+	} while (zoneAt(at) == zone);
+	int const leftEnd = at;
+	int const leftX = atX;
+	int other = numberAt(leftEnd);
+	if (other > 0 && Distance(levelAt(leftEnd), levelNow) < 2 && other != last) {
+		if (usable(leftX, y) && usable(leftX + 1, y)) {
+			connect(other, false);
+		}
+	}
+
+	// Right, from the start again and from the start's own level, not
+	// past the block's right edge.
+	levelNow = levelAt(origin);
+	at = origin;
+	while (zoneAt(at) == zone && x <= right && Distance(levelAt(at), levelNow) < 2) {
+		entries[at].word_0[level] = static_cast<short>(subzone);
+		levelNow = levelAt(at);
+		++x;
+		++at;
+	}
+	int const rightEnd = at;
+	other = numberAt(rightEnd);
+	if (other > 0 && Distance(levelAt(rightEnd), levelNow) < 2 && other != last) {
+		if (usable(x, y) && usable(x - 1, y)) {
+			connect(other, false);
+		}
+	}
+	int const run = rightEnd - origin - 1;
+
+	if (leftX > x) {
+		return run;
+	}
+	int const stride = MapRect.Height + 1 + MapRect.Width;
+
+	// The row above, from over `leftEnd` to over `rightEnd`. Each entry is
+	// compared with one of this row: the one diagonally right of the first,
+	// the one straight below the middle ones, the one diagonally left of
+	// the last.
+	at = leftEnd - stride;
+	for (int cellX = leftX; cellX <= x;) {
+		other = numberAt(at);
+		int beside;
+		int besideX;
+		if (cellX == leftX) {
+			beside = at + stride + 1;
+			besideX = cellX + 1;
+		} else if (cellX < x) {
+			beside = at + stride;
+			besideX = cellX;
+		} else {
+			beside = at + stride - 1;
+			besideX = cellX - 1;
+		}
+		if (other == 0 && top < y && left <= cellX && cellX <= right) {
+			if (zoneAt(at) == zone && Distance(levelAt(beside), levelAt(at)) < 2) {
+				// The fill numbers the entry; it is looked at once more.
+				CellStruct const above{static_cast<short>(cellX), static_cast<short>(y - 1)};
+				FloodSubzone(entries + at, level, subzone, bounds, &above);
+				continue;
+			}
+		} else if (other != id && other != last && other != 0 && Distance(levelAt(beside), levelAt(at)) < 2
+			&& usable(besideX, y) && usable(cellX, y - 1)) {
+			connect(other, cellX < left || right < cellX);
+		}
+		++at;
+		++cellX;
+	}
+
+	// The row below, the same way.
+	at = leftEnd + stride;
+	for (int cellX = leftX; cellX <= x;) {
+		other = numberAt(at);
+		int beside;
+		int besideX;
+		if (cellX == leftX) {
+			beside = at - stride + 1;
+			besideX = cellX + 1;
+		} else if (cellX < x) {
+			beside = at - stride;
+			besideX = cellX;
+		} else {
+			beside = at - stride - 1;
+			besideX = cellX - 1;
+		}
+		if (other == 0 && y < bottom && left <= cellX && cellX <= right) {
+			if (zoneAt(at) == zone && Distance(levelAt(at), levelAt(beside)) < 2) {
+				CellStruct const below{static_cast<short>(cellX), static_cast<short>(y + 1)};
+				FloodSubzone(entries + at, level, subzone, bounds, &below);
+				continue;
+			}
+		} else if (other != id && other != last && other != 0 && Distance(levelAt(beside), levelAt(at)) < 2
+			&& usable(besideX, y) && usable(cellX, y + 1)) {
+			connect(other, cellX < left || right < cellX);
+		}
+		++at;
+		++cellX;
+	}
+	return run;
+}
+
+namespace {
+
+// The table at 0x82A944, copied from the executable's data: for each of the
+// 16 tiles of a bridge set, the direction (FacingType) of one of the two
+// cells beside the bridge; the other one is opposite. -1 reads as 7 and 3.
+int const BridgeSideFaces[16] = {0, 0, -1, 2, 2, -1, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2};
+
+CellStruct Neighbour(CellStruct const & cell, unsigned face)
+{
+	return cell + Unsorted::AdjacentCell[face & 7]; // 0x42D510
+}
+
+} // namespace
+
+// gamemd 0x582D70 MapClass::LinkSubzonesAcross(ZoneConnectionClass const *, int) (?)
+void MapClass::LinkSubzonesAcross(ZoneConnectionClass const * connection, int level)
+{
+	HashTable<unsigned, SubzoneConnectionStruct> * const table = unknown_80[level];
+	CellStruct const from = connection->FromMapCoords;
+	CellStruct const to = connection->ToMapCoords;
+	// The cells are the global map's (GetCellAt in line).
+	CellClass const * const cell = Instance.GetCellAt(from);
+
+	// The two cells beside the first end, and where each leads.
+	CellStruct sideA;
+	CellStruct sideB;
+	CellStruct farA;
+	CellStruct farB;
+	if (!cell->Tile_Is_Bridge() && !cell->Tile_Is_WoodBridge()) {
+		// A tunnel: left and right of the way out, and the far ends of the
+		// tunnels that start there.
+		TubeClass const * const tube = cell->GetTunnel();
+		if (tube == nullptr) {
+			return; // deliberate: the original reads the facing through the null tube
+		}
+		unsigned const face = static_cast<unsigned>(tube->ExitFace);
+		sideA = Neighbour(from, face + 2);
+		sideB = Neighbour(from, face - 2); // added in line
+		TubeClass const * const tubeA = Instance.GetCellAt(sideA)->GetTunnel();
+		TubeClass const * const tubeB = Instance.GetCellAt(sideB)->GetTunnel();
+		if (tubeA == nullptr || tubeB == nullptr) {
+			return;
+		}
+		AStarClass::FollowFaces(&farA, sideA, tubeA->FaceCount, tubeA->Faces);
+		AStarClass::FollowFaces(&farB, sideB, tubeB->FaceCount, tubeB->Faces);
+	} else {
+		// A bridge: the cells across its direction, at both ends.
+		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+		unsigned const face = static_cast<unsigned>(BridgeSideFaces[cell->IsoTileTypeIndex - first]);
+		sideA = Neighbour(from, face);
+		sideB = Neighbour(from, face - 4);
+		farA = Neighbour(to, face);
+		farB = Neighbour(to, face - 4);
+	}
+
+	// The subzone of a cell at this level (the index clamped as in
+	// GetLevelAndPassabilityIndex), sign-extended as the original reads it.
+	auto const numberOf = [&](CellStruct const & at) -> int {
+		return LevelAndPassabilityStruct2pointer_70[GetLevelAndPassabilityIndex(at)].word_0[level];
+	};
+	// The entry for a pair: key and number (first << 16 | second), the
+	// flag clear.
+	auto const pairOf = [](int first, int second) {
+		HashObject<unsigned, SubzoneConnectionStruct> entry;
+		entry.Key = static_cast<unsigned>(first) << 16 | static_cast<unsigned>(second);
+		entry.Value.unknown_dword_0 = entry.Key;
+		entry.Value.unknown_byte_4 = 0;
+		return entry;
+	};
+	auto const bucketOf = [](int first, int second) {
+		return static_cast<int>(ZoneConnectionBucket(static_cast<unsigned>(first), static_cast<unsigned>(second)));
+	};
+	// The first two pairs are searched for and added in line (0x58AF80).
+	auto const link = [&](int first, int second) {
+		HashObject<unsigned, SubzoneConnectionStruct> const entry = pairOf(first, second);
+		DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>> & bucket = table->Buckets[bucketOf(first, second)];
+		for (int i = 0; i < bucket.Count; ++i) {
+			if (bucket.Items[i].Key == entry.Key) {
+				return;
+			}
+		}
+		bucket.AddItem(entry);
+	};
+	int first = numberOf(from);
+	int second = numberOf(to);
+	link(first, second);
+	first = numberOf(sideA);
+	second = numberOf(farA);
+	link(first, second);
+	first = numberOf(sideB);
+	second = numberOf(farB);
+	HashObject<unsigned, SubzoneConnectionStruct> const last = pairOf(first, second);
+	AddSubzoneConnection(table, bucketOf(first, second), &last);
+}
+
+namespace {
+
+// The count of a level's subzones: unknown_74, unknown_78 or unknown_7C
+// (one array of three in the executable).
+int & SubzoneCount(MapClass & map, int level)
+{
+	return level == 0 ? map.unknown_74 : (level == 1 ? map.unknown_78 : map.unknown_7C);
+}
+
+// Enters every pair of a level's table in the neighbour lists of both its
+// subzones, with the pair's flag. (The same loop closes RebuildSubzones and
+// each level of RecalculateSubZones.)
+void EnterNeighbours(HashTable<unsigned, SubzoneConnectionStruct> const * table,
+	DynamicVectorClass<SubzoneTrackingStruct> & tracking)
+{
+	for (int b = 0; b < 256; ++b) {
+		DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>> const & bucket = table->Buckets[b];
+		for (int k = 0; k < bucket.Count; ++k) {
+			unsigned const pair = bucket.Items[k].Value.unknown_dword_0;
+			unsigned char const flag = bucket.Items[k].Value.unknown_byte_4;
+			unsigned const low = pair & 0xFFFF;
+			unsigned const high = pair >> 16;
+			SubzoneConnectionStruct link;
+			link.unknown_dword_0 = high;
+			link.unknown_byte_4 = flag;
+			tracking.Items[low].SubzoneConnections.AddItem(link); // in line
+			link.unknown_dword_0 = low;
+			tracking.Items[high].SubzoneConnections.AddItem(link); // in line
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x581F90 MapClass::RebuildSubzones(int) (?)
+void MapClass::RebuildSubzones(int level)
+{
+	HashTable<unsigned, SubzoneConnectionStruct> * const table = unknown_80[level];
+	DynamicVectorClass<SubzoneTrackingStruct> & tracking = SubzoneTracking[level];
+	LevelAndPassabilityStruct2 * const entries = LevelAndPassabilityStruct2pointer_70;
+	int const count = ValidMapCellCount;
+
+	for (int i = 0; i < table->BucketCount; ++i) {
+		table->Buckets[i].Clear(); // slot 3
+	}
+	for (int i = 0; i < count; ++i) {
+		entries[i].word_0[level] = 0;
+		entries[i].word_0[3] = static_cast<short>(LevelAndPassability[i].ZoneArrayIndex);
+		entries[i].CellLevel = static_cast<unsigned char>(LevelAndPassability[i].CellLevel);
+	}
+
+	// Subzone 0: the OutsideMap placeholder.
+	unsigned next = 1;
+	tracking.AddItem(SubzoneTrackingStruct()); // in line (0x589100, 0x58A500)
+	if (tracking.Items != nullptr) { // the original writes through a null block
+		tracking.Items[0].unknown_word_18 = 0;
+		tracking.Items[0].unknown_dword_1C = 7;
+	}
+
+	// The block the fill is kept in: 2 << level cells a side, moved along
+	// with the walk. The row length is the global map's.
+	int const block = 1 << ((level + 1) & 0x1F);
+	int const mask = block - 1;
+	int const stride = Instance.MapRect.Width + 1 + Instance.MapRect.Height;
+	RectangleStruct bounds{0, 0, block, block};
+	int x = 0;
+	int y = 0;
+	for (int at = 0; at < count;) {
+		unsigned const kind = static_cast<unsigned char>(LevelAndPassability[at].CellPassability);
+		// The subzone of the level above at this cell; the top level has
+		// none.
+		short const above = level + 1 < 3 ? entries[at].word_0[level + 1] : static_cast<short>(0);
+		if (kind == 7 || entries[at].word_0[level] != 0) {
+			++at;
+			++x;
+		} else {
+			LastConnectedZone = 0;
+			CellStruct const position{static_cast<short>(x), static_cast<short>(y)};
+			int const run = FloodSubzone(entries + at, level, next, &bounds, &position);
+			tracking.AddItem(SubzoneTrackingStruct()); // in line (0x58AC70, 0x588C90, 0x58A500)
+			// The fields go to the entry the number names, whether or not
+			// the vector took the new one.
+			SubzoneTrackingStruct & made = tracking.Items[next & 0xFFFF];
+			made.unknown_dword_1C = kind;
+			made.unknown_word_18 = static_cast<unsigned short>(above);
+			made.SubzoneConnections.CapacityIncrement = 0x10;
+			made.unknown_dword_20 = static_cast<unsigned>(GetThreatPosedIndex(position)); // in line
+			++next;
+			at += run;
+			x += run;
+		}
+		if (x == stride) {
+			++y;
+			x = 0;
+			bounds.Y = y - (y & mask);
+			bounds.X = 0;
+		} else if ((mask & x) == 0) {
+			bounds.X = x;
+		}
+	}
+	SubzoneCount(*this, level) = static_cast<int>(next & 0xFFFF);
+
+	for (int i = 0; i < ZoneConnections.Count; ++i) {
+		ZoneConnectionClass const & connection = ZoneConnections.Items[i];
+		if (connection.unknown_bool_08) {
+			LinkSubzonesAcross(&connection, level);
+		}
+	}
+	EnterNeighbours(table, tracking);
+}
+
+// gamemd 0x584550 MapClass::RecalculateSubZones(CellStruct const &)
+void MapClass::RecalculateSubZones(CellStruct const & cell)
+{
+	if (!IsWithinUsableArea(cell, true)) {
+		return;
+	}
+	LevelAndPassabilityStruct2 * const entries = LevelAndPassabilityStruct2pointer_70;
+	for (int level = 2; level >= 0; --level) {
+		// The block of this level the cell lies in (C remainders: a
+		// negative coordinate rounds toward zero).
+		int const block = 1 << ((level + 1) & 0x1F);
+		int const blockX = cell.X - cell.X % block;
+		int const blockY = cell.Y - cell.Y % block;
+		RectangleStruct const bounds{blockX, blockY, block, block};
+		HashTable<unsigned, SubzoneConnectionStruct> * const table = unknown_80[level];
+		DynamicVectorClass<SubzoneTrackingStruct> & tracking = SubzoneTracking[level];
+		// The subzones the block's cells were in.
+		DynamicVectorClass<unsigned short> old;
+
+		for (int i = 0; i < table->BucketCount; ++i) {
+			table->Buckets[i].Clear(); // slot 3
+		}
+		for (int y = blockY; y < blockY + block; ++y) {
+			for (int x = blockX; x < blockX + block; ++x) {
+				CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+				int const index = GetLevelAndPassabilityIndex(at);
+				LevelAndPassabilityStruct2 & entry = entries[index];
+				short const number = entry.word_0[level];
+				if (number != 0) {
+					int found = old.Count - 1;
+					while (found >= 0 && old.Items[found] != static_cast<unsigned short>(number)) {
+						--found;
+					}
+					if (found == -1) {
+						old.AddItem(static_cast<unsigned short>(number)); // in line
+					}
+				}
+				entry.word_0[level] = 0;
+				entry.word_0[3] = static_cast<short>(LevelAndPassability[index].ZoneArrayIndex);
+			}
+		}
+
+		// Each of them leaves its neighbours' lists and forgets its own.
+		for (int k = old.Count - 1; k >= 0; --k) {
+			unsigned const number = old.Items[k];
+			SubzoneTrackingStruct & gone = tracking.Items[number];
+			for (int j = gone.SubzoneConnections.Count - 1; j >= 0; --j) {
+				SubzoneTrackingStruct & neighbour = tracking.Items[gone.SubzoneConnections.Items[j].unknown_dword_0];
+				for (int m = neighbour.SubzoneConnections.Count - 1; m >= 0; --m) {
+					if (neighbour.SubzoneConnections.Items[m].unknown_dword_0 == number) {
+						neighbour.SubzoneConnections.RemoveItem(m); // in line
+						break;
+					}
+				}
+			}
+			gone.SubzoneConnections.Clear(); // slot 3
+		}
+
+		// The block's cells are numbered anew, from the level's next number.
+		int next = SubzoneCount(*this, level);
+		for (int y = blockY; y < blockY + block; ++y) {
+			for (int x = blockX; x < blockX + block; ++x) {
+				CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+				if (!IsWithinUsableArea(at, true)) {
+					continue;
+				}
+				int const index = GetLevelAndPassabilityIndex(at); // 0x56D430 and the clamp, twice
+				LevelAndPassabilityStruct2 & entry = entries[index];
+				unsigned const kind = static_cast<unsigned char>(LevelAndPassability[index].CellPassability);
+				if (kind == 7 || entry.word_0[level] != 0) {
+					continue;
+				}
+				FloodSubzone(&entry, level, static_cast<unsigned>(next), &bounds, &at);
+				tracking.AddItem(SubzoneTrackingStruct()); // in line (0x58AC70, 0x588C90, 0x58ABD0)
+				// As in RebuildSubzones the fields go to the entry the
+				// number names.
+				SubzoneTrackingStruct & made = tracking.Items[next];
+				made.unknown_word_18 = level == 2 ? static_cast<unsigned short>(0) : static_cast<unsigned short>(entry.word_0[level + 1]);
+				made.unknown_dword_1C = kind;
+				made.SubzoneConnections.CapacityIncrement = 0x10;
+				made.unknown_dword_20 = static_cast<unsigned>(GetThreatPosedIndex(at)); // in line
+				++next;
+				// The test the executable makes here is on the new entry's
+				// byte offset (36 times the number) wrapping to zero, which
+				// no real count reaches; kept as written. All three levels
+				// are then built from nothing.
+				if (static_cast<unsigned>(next) * 0x24u == 0) {
+					for (int all = 2; all >= 0; --all) {
+						SubzoneTracking[all].Clear(); // slot 3
+						RebuildSubzones(all);
+					}
+					AStarClass::Instance.AllocateLevelTables();
+					return;
+				}
+			}
+		}
+		SubzoneCount(*this, level) = next;
+
+		// The open zone connections with an end in the block, last first.
+		for (int i = ZoneConnections.Count - 1; i >= 0; --i) {
+			ZoneConnectionClass const & connection = ZoneConnections.Items[i];
+			CellStruct const & a = connection.FromMapCoords;
+			CellStruct const & b = connection.ToMapCoords;
+			bool const fromInside = blockX <= a.X && a.X < blockX + block && blockY <= a.Y && a.Y < blockY + block;
+			bool const toInside = blockX <= b.X && b.X < blockX + block && blockY <= b.Y && b.Y < blockY + block;
+			if ((fromInside || toInside) && connection.unknown_bool_08) {
+				LinkSubzonesAcross(&connection, level);
+			}
+		}
+		EnterNeighbours(table, tracking);
+	}
+
+	// The subzones of the 8 x 8 block take the subzone above them, for the
+	// two lower levels.
+	int const blockX = cell.X - cell.X % 8;
+	int const blockY = cell.Y - cell.Y % 8;
+	for (int y = blockY; y < blockY + 8; ++y) {
+		for (int x = blockX; x < blockX + 8; ++x) {
+			CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+			if (!IsWithinUsableArea(at, true)) {
+				continue;
+			}
+			LevelAndPassabilityStruct2 const & entry = entries[GetLevelAndPassabilityIndex(at)];
+			for (int level = 0; level < 2; ++level) {
+				int const number = entry.word_0[level];
+				// A number the vector does not have (which the original
+				// writes through) is skipped.
+				if (number >= 0 && number < SubzoneTracking[level].Capacity) {
+					SubzoneTracking[level].Items[number].unknown_word_18 = static_cast<unsigned short>(entry.word_0[level + 1]);
+				}
+			}
+		}
+	}
+	AStarClass::Instance.AllocateLevelTables();
+}

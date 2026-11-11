@@ -164,6 +164,105 @@ public:
 	// again (slot 62). False without a house, a type or an object.
 	bool SpawnBuilding(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 
+	// The house a house number of the map editor means for `trigger`'s
+	// actions: none without a trigger; for 0x2325 (8997) the trigger's own
+	// house (TriggerClass::GetHouse); none for -1; for a multiplayer slot
+	// number (HouseClass::Index_IsMP) the house playing that slot
+	// (FindByPlayerAt), else the house of that country
+	// (FindByCountryIndex). A __stdcall static in the executable; the
+	// handlers below carry it inlined, with Value as the number.
+	static HouseClass * FindHouseByIndex(TriggerClass * trigger, int index);
+
+	// The handlers that name a house by Value answer false when
+	// FindHouseByIndex finds none, else do their one thing and answer
+	// true:
+	// EnableProductionForHouse sets Production, EnableAutocreateForHouse
+	// AutocreateAllowed, EnableAITriggers / DisableAITriggers set and
+	// clear AITriggersActive, FireSale sets AIMode 4 (sell everything);
+	// Cheer, RestoreStartingUnitsOf (RespawnStartingForces),
+	// RestoreStartingBuildingsOf (RespawnStartingBuildings),
+	// DestroyAllBuildingsOf, DestroyAllNonNavalUnitsOf and
+	// DestroyAllNavalUnitsOf call the house's method of that name.
+	bool EnableProductionForHouse(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool FireSale(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool EnableAutocreateForHouse(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool EnableAITriggers(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DisableAITriggers(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool Cheer(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool RestoreStartingUnitsOf(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool RestoreStartingBuildingsOf(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DestroyAllBuildingsOf(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DestroyAllNonNavalUnitsOf(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DestroyAllNavalUnitsOf(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SwitchAttachedObjectsToHouse: every techno (TechnoClass::Array) that
+	// is alive, on the map and not in limbo and whose tag holds `trigger`
+	// is given to the house Value names (slot 245, without announcement).
+	// True when one was; false also when no house is found.
+	bool SwitchAttachedObjectsToHouse(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// SmallLightFlashAt / MediumLightFlashAt / LargeLightFlashAt: a flash
+	// (MapClass::FlashbangWarheadAt, not forced, no flags) at waypoint
+	// Value with the rules' C4Warhead and a damage of 50, 100 or 300.
+	// Always true.
+	bool SmallLightFlashAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MediumLightFlashAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool LargeLightFlashAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// GlobalSet / GlobalClear / LocalSet / LocalClear: scenario variable
+	// Value set or cleared. Always true.
+	bool GlobalSet(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool GlobalClear(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool LocalSet(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool LocalClear(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// The mission timer (ScenarioClass::MissionTimer), in units of Value *
+	// 15 frames; each tells the sidebar (TabClass::PingMissionTimer) and
+	// answers true.
+	// - MissionTimerStart: a stopped timer runs again from this frame; a
+	//   running one is left alone and nothing is told.
+	// - MissionTimerStop: a running timer keeps what is left and stops; a
+	//   stopped one is left alone and nothing is told.
+	// - MissionTimerExtend: what is left plus Value units, running from
+	//   this frame.
+	// - MissionTimerShorten: what is left less Value units, 0 when not
+	//   more than that is left, running from this frame.
+	// - MissionTimerStartWithText: Value units from this frame, and the
+	//   caption emptied.
+	// - MissionTimerSetText: the caption becomes Text (the label, at most
+	//   31 characters) and its string-table value; an empty Text empties
+	//   both.
+	// The timer's clock word (+0x11EC) is left alone (the original stores
+	// an uninitialized stack word there).
+	bool MissionTimerStart(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MissionTimerStop(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MissionTimerExtend(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MissionTimerShorten(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MissionTimerStartWithText(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MissionTimerSetText(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// PlayAudio: sound Value from the centre (panning 0x2000) at full
+	// volume. Always true.
+	bool PlayAudio(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// CreateTeam: a team of TeamType for no particular owner
+	// (TeamTypeClass::CreateTeam(null)), made with Unsorted::ScenarioInit
+	// raised by one for the call. Always true.
+	bool CreateTeam(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// FlashTeamFor: every team of TeamType flashes for Value frames.
+	// Always true.
+	bool FlashTeamFor(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// EnableTrigger: every trigger of TriggerType that exists at the
+	// scenario's difficulty (ScenarioClass::Difficulty1 against the
+	// type's three Difficulty flags; a difficulty outside 0..2 passes) is
+	// switched on and its timers are reset. DisableTrigger: every trigger
+	// of TriggerType is switched off, whatever the difficulty. Always
+	// true. (DisableTrigger, 0x6E2B70, is named after YRpp's action 54.)
+	bool EnableTrigger(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DisableTrigger(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// RadarEventAdd: a radar event of kind Value on the cell of waypoint
+	// Waypoint (RadarEventClass::Create). Always true.
+	bool RadarEventAdd(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
 	// (?) The building on the cell under `coords`, else its terrain object
 	// (a tree); null for none and for cell (0, 0). A __fastcall with the
 	// coordinates in ECX; action 99 asks it what to damage.

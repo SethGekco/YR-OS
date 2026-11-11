@@ -339,3 +339,63 @@ int Math::Length(Vector3D<int> const & vector)
 	double const x = static_cast<double>(vector.X);
 	return FPU::Ftol(Math::sqrt(z * z + y * y + x * x));
 }
+
+// gamemd 0x41C350 Math::Length(Vector2D<double> const &) (?)
+// gamemd 0x41C430 Math::Length(Vector2D<double> const &) (?)
+double Math::Length(Vector2D<double> const & vector)
+{
+	return Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(vector.X, vector.X), FPU::Chop_Multiply(vector.Y, vector.Y)));
+}
+
+// gamemd 0x41C3C0 Math::Length(Vector3D<double> const &) (?)
+double Math::Length(Vector3D<double> const & vector)
+{
+	double const xy = FPU::Chop_Add(FPU::Chop_Multiply(vector.X, vector.X), FPU::Chop_Multiply(vector.Y, vector.Y));
+	return Math::sqrt(FPU::Chop_Add(xy, FPU::Chop_Multiply(vector.Z, vector.Z)));
+}
+
+// gamemd 0x43A130 Math::Length(Vector3D<float> const &) (?)
+double Math::Length(Vector3D<float> const & vector)
+{
+	// The floats are loaded onto the x87 stack and squared there.
+	double const x = vector.X;
+	double const y = vector.Y;
+	double const z = vector.Z;
+	double const xy = FPU::Chop_Add(FPU::Chop_Multiply(x, x), FPU::Chop_Multiply(y, y));
+	return Math::sqrt(FPU::Chop_Add(xy, FPU::Chop_Multiply(z, z)));
+}
+
+// gamemd 0x41C460 Math::MakeNonZero(Vector2D<double> &) (?)
+void Math::MakeNonZero(Vector2D<double> & vector)
+{
+	// Each component compared with the double 0.0 at 0x7E2800 (C3 tested:
+	// equal, or not a number).
+	if (!(vector.X < 0.0 || vector.X > 0.0) && !(vector.Y < 0.0 || vector.Y > 0.0)) {
+		vector.X = 100.0; // the dwords 0 and 0x40590000
+	}
+}
+
+// gamemd 0x41C3F0 Math::MakeNonZero(Vector3D<double> &) (?)
+void Math::MakeNonZero(Vector3D<double> & vector)
+{
+	if (!(vector.X < 0.0 || vector.X > 0.0) && !(vector.Y < 0.0 || vector.Y > 0.0)
+		&& !(vector.Z < 0.0 || vector.Z > 0.0)) {
+		vector.X = 100.0;
+	}
+}
+
+// gamemd 0x43A0D0 Math::Scale(Vector3D<float> &, float) (?)
+void Math::Scale(Vector3D<float> & vector, float factor)
+{
+	vector.X = FPU::Chop_To_Float(FPU::Chop_Multiply(factor, vector.X));
+	vector.Y = FPU::Chop_To_Float(FPU::Chop_Multiply(factor, vector.Y));
+	vector.Z = FPU::Chop_To_Float(FPU::Chop_Multiply(factor, vector.Z));
+}
+
+// gamemd 0x43A100 Math::Add(Vector3D<float> &, Vector3D<float> const &) (?)
+void Math::Add(Vector3D<float> & vector, Vector3D<float> const & other)
+{
+	vector.X = FPU::Chop_To_Float(FPU::Chop_Add(other.X, vector.X));
+	vector.Y = FPU::Chop_To_Float(FPU::Chop_Add(other.Y, vector.Y));
+	vector.Z = FPU::Chop_To_Float(FPU::Chop_Add(other.Z, vector.Z));
+}

@@ -1539,6 +1539,246 @@ Two agents at once: a vector-claim agent (1,248 functions, pinned in
   0x5025F0, 0x638840, 0x746DB0; BuildingClass slots 54 and 311;
   `WWMouseClass::Draw` 0x7B8A00 <- 0x7B8C60, 0x7B8E80, 0x7B93F0.
 
+## Decisions of wave 9b (2026-11-11)
+
+Three range agents, 386 functions (lower 112, middle 146, upper 128), every
+one pinned in `tests/w9l_*`, `tests/w9m_*` or `tests/w9u_*`. The whole map
+zone code is in; the lighting chain and the BuildingClass placement pieces
+were not reached.
+
+- `VoxClass` is 0x54 bytes with YRpp's layout; +0x50 is its state (0
+  playing, 1 waiting, 2 idle). The announcer's stream is the pointer at
+  0xB1D4CC (`VoxClass::Stream`); YRpp's `AudioStream::Instance` 0xB1D4D8 is
+  a second stream. `VoxClass::Array` 0xB1D4A0 is defined by value until the
+  generator emits its initializer 0x752210.
+- Vox queues: queued interrupts 0xB1D3C8, critical 0xB1D3F0, four by
+  priority at 0xB1D450, one reserved request 0xB1D4B8. Quirk kept: a
+  replaced reserved request keeps its Waiting state and its node is not
+  freed. Changed: a Queue request with a priority outside 0..3 is dropped;
+  a name of 0x28 characters or more is cut.
+- 0x750E20 (YRpp lists it under both VoxClass and VocClass) is the sound
+  effects' `VocClass::PlayAtPos`: it tracks a 0x34-byte pool block per
+  positional sound.
+- `Crate` (`src/crate/`, YRpp MapClass.h's class, 0x10 bytes):
+  `RemoveOverlay` makes only Y of its redraw rectangle view-relative
+  (kept); `Place` stores the high half of the double `CrateRegen * 1800` in
+  the timer's clock word (kept); the crate time is drawn between CrateRegen
+  x 450 and x 1800 frames with the scale 1 / 0x7FFFFFFE.
+- `CellClass::CanTiberiumSpread` (?) compares the ore amount with half the
+  ore's index in `TiberiumClass::Array` (kept). `KillFeetMovingHere` (?)
+  passes over a foot without a locomotor (E_POINTER in the original).
+- `AStarClass` (`src/astar/`, `Instance` 0x87E8B8): `FollowFaces` (?) with
+  a face outside 0..8 moves nowhere and a tube index outside the array is
+  "no tube" (both read out of bounds in the original);
+  `AllocateLevelTables` (?) leaves a null table for a negative count or a
+  failed allocation.
+- `BuildingClass::Init`: a type without a build-up shape clears +0x6DC
+  (YRpp: AI_Sellable); one with a shape drops it again and sets HasBuildUp.
+  SecretLab types join the vector at 0x8B41E0, bound to
+  `InitialValues::g_8b41e0`.
+- InfantryClass slots 325 to 328, 338, 339 are plain methods with MERGE
+  notes until FootClass declares those slots.
+- The mixer's critical section 0x87E7F8 is not modelled (single thread).
+- For tests: CellClass's typed lookups (GetInfantry, GetTerrain, ..) answer
+  null unless `Game::IsActive`; VoxClass queue heads and
+  `VocClass::TrackedList` need `InitHead()`; AudioDriverTag's new entries
+  are declared after the three old ones so positional initializers keep
+  working; `VocClass::DeleteAll` deletes the sounds, so tests allocate them
+  with `new`.
+- Zone tables: MapClass +0x14 and +0x80[3] are `HashTable`s of 256 buckets
+  (`src/runtime/hashtable.h`), hashed in line by the low four bits of each
+  number (`ZoneConnectionBucket`). A zone pair's key and value are both
+  (lower << 16 | higher). The zone code is in `src/map/mapzones.cpp`; the
+  class stays in `mapclass.h`. `MovementAdjustArray` 0x82A594 is copied
+  from the executable's data.
+- Quirks kept in `MapClass::FloodZone` (?) 0x56CB90: the walk left allows 1
+  level of difference, the walk right allows 3 and starts from the leftmost
+  cell's level; the walk right takes cells that already have a zone; the
+  rows above and below are compared with the cell diagonally right in the
+  run; impassable (kind 6) is linked across any height.
+- `Update_Pathfinding_1` answers the largest zone's number (YRpp declares
+  void). `RecalculateSubZones`: the full-rebuild test is on the 32-bit byte
+  offset (36 x number) wrapping to zero, so it is dead in practice; kept as
+  written.
+- Memory-unsafe originals answered by a result, each commented: zone and
+  subzone entries outside the array read as "no kind, no zone" and are
+  never written; `ResetZones` / `RecalculateZones` without
+  `MovementZones[0]` renumber; `LinkSubzonesAcross` (?) with no tube at the
+  first end does nothing; a subzone number outside the tracking vector is
+  skipped in the final pass of `RecalculateSubZones`;
+  `AssignStartingPositionsToHouse` with every cell taken leaves the result
+  alone.
+- `ZoneConnectionClass` corrected against the executable: its constructor
+  stores -1 at +0x0C (YRpp: `CellClass * Cell`); equality compares only the
+  two cells (YRpp compares all four fields); a default-built connection is
+  therefore passed over by `FindZoneConnection`, so tests set `Cell`.
+  Element equality from the executable: `SubzoneConnectionStruct` by the
+  dword alone, `SubzoneTrackingStruct` by word +0x18 and dword +0x1C,
+  `HashObject` by key alone.
+- Vectors of element types with a constructor: SetCapacity builds every new
+  element, a caller's buffer included; `runtime/vectorbuilt.h` holds the
+  shared body and each element type's specialization carries the marker.
+  `VectorClass<SubzoneTrackingStruct>` uses `new[]` / `delete[]` (the
+  executable's array-new with a count in front) and must start empty; with
+  a caller's buffer the executable writes the count into its first four
+  bytes, here the elements are built in the buffer itself.
+  `HashObject<unsigned, SubzoneConnectionStruct>` SetCapacity zeroes the
+  key too (the executable leaves it raw).
+- A defaulted template member must not be explicitly specialized: GCC
+  emitted the defaulted body in other translation units (duplicate symbol).
+  So `DynamicVectorClass<SubzoneConnectionStruct>`'s (int, T *) constructor
+  0x589100 and `operator=` 0x58ABD0 are the static functions
+  `SubzoneTrackingStruct::ConstructConnections` / `AssignConnections`; a
+  proper constructor needs `runtime/vectorclass.h` (lower's).
+- New locomotor classes: `DropPodLocomotionClass` (26),
+  `TeleportLocomotionClass` (27), `WalkLocomotionClass` (32). Teleport
+  `Load` builds its timer afresh, so the saved countdown is lost (as
+  Hover's facing); Teleport `Do_Turn` is `SetDesired`, Walk's is
+  `SetCurrent`; DropPod is always moving, so its `Is_Ok_To_End` is never
+  true; Walk's field YRpp calls `Destination` is `MovingDestination`.
+  Slots left on the base body rather than pure: DropPod 16 0x4B5B70, 17
+  0x4B6040; Teleport 16 0x7192F0, 17 0x718100 and its own first-vtable slot
+  10 0x719BF0 (not declared); Walk 16 0x75AC80, 17 0x75ACB0, 30 0x75AE30,
+  40 0x75CA80.
+- `AssignStartingPositionsToHouse`: an observer placed first gets a random
+  cell that the next house takes over (the `HouseIndices` entry is
+  overwritten); an observer coming later is shown the first given cell and
+  not recorded.
+- For tests: `Update_Pathfinding_1` frees `MovementZones[]` with
+  `delete[]`, so tests must not point them at stack arrays before calling
+  it; subzone tests need a cell array (`IsWithinUsableArea` with the level
+  check reads the global map's cells) and a `VisibleRect` covering the test
+  cells.
+- Upper range (128 functions). New classes: `SmudgeClass`,
+  `SmudgeTypeClass` (`src/smudge/`), `ParticleTypeClass`, `VoxelAnimClass`,
+  `VoxelAnimTypeClass` (`src/voxelanim/`), `WaveClass` (`src/wave/`),
+  `RadarEventClass`; ParticleClass, ParticleSystemClass and
+  ParticleSystemTypeClass have their constructors and destructors.
+- `Platform::Processor` (`platform/cpu.*`) is the injectable shim for the
+  CPU tests 0x7C5F3D, 0x7C5FFF, 0x7C6064 (flippable EFLAGS bits, CPUID,
+  time stamp; the default is the host's processor). The `CPU` namespace
+  holds `Family` 0x84E863, `Model` 0x84E864, `HasCMOV` 0x84E861, `Vendor`
+  0x84E865. `PaletteBlit::HasMMX` stays false until something calls
+  `Game::IdentifyProcessor` (?) 0x4E6150.
+- `GameNew<T>` (`runtime/gamenew.h`) stands for "operator new plus
+  constructor" of a game class. For a class that is still abstract it
+  answers null, the out-of-memory answer every caller already handles: both
+  `SpawnParticle` bodies make nothing until ParticleClass's `DrawIt` and
+  slot 122 are converted (the test prints a note).
+- SmudgeClass is concrete and carries the same do-nothing slot 91
+  placeholder as OverlayClass (invented behavior, marked MERGE).
+- Debts: `ParticleSystemClass::SpawnFrames` +0xE8 is a float in the
+  executable but still declared `int` (the constructor stores the float's
+  bits), and `ParticleClass::Type` is still `ObjectTypeClass *`; both need
+  a small fix in `tests/w8a_particle_test.cpp`. Arrays defined by value
+  until the generator emits them: SmudgeClass 0xA8B1E0, SmudgeTypeClass
+  0xA8EC18, ParticleTypeClass 0xA83D98, VoxelAnimClass 0x887388,
+  VoxelAnimTypeClass 0xA8EB28, WaveClass 0xA8EC38, RadarEventClass
+  0xB04DA8. `ParticleClass::Array` is bound to the generated vector the
+  name list calls `VeinholeMonsterClass_IsCurrentPosAffected`. The theater
+  extension and letter tables are repeated locally in `objecttypeclass.cpp`
+  and `smudgetypeclass.cpp` until `Theater::Array` carries them.
+- Corrections to YRpp readings: `ParticleTypeClass::ColorList` holds
+  three-byte colours, not pointers; ParticleClass +0xD0 / +0xD4 are a dword
+  0 and the float -1, not a double; 0x880C84 is the radar picture's
+  rectangle inside the Map object (+0x149C).
+- Quirks kept: smudge `CanPlaceHere` (?) tests map legality for the origin
+  cell only, the constructor leaves `PlacingOwnerIndex` set when placing
+  fails, the type's destructor frees `Image` whatever `ImageAllocated`
+  says, `LoadFromIniList` overwrites `Image` without freeing it, and both
+  random creators always answer false; ParticleSystemClass registers twice
+  with the object listeners and its destructor's sweep deletes only every
+  second particle (the deleted one's announcement shifts the list first);
+  VoxelAnimTypeClass's constructor adds an extra type-listener entry and
+  its `MaxAngularVelocity` default is 0x3FC656ED1CE64946, not exactly 10
+  degrees; `WaveClass::Save` ignores the answer of the object's own part
+  and `Unlimbo` leaves the wave out of limbo when the mark fails;
+  `RadarEventClass::Create` answers false when suppressed, with 16-bit cell
+  differences; `RadarClass::GetCellRect` (?) moves a column one left of the
+  picture's edge onto it; the house-naming TActionClass handlers ignore
+  their `house` argument and use `Value`; `LoadTheaterImage` (?) 0x5F9070
+  asks `WhatAmI` anew for every comparison.
+- Faults replaced by a result, each commented: a `MaxEC` of 0 in the
+  ParticleClass constructor gives remainder 0; a theater index outside the
+  six reads no table entry; `WaveClass::Save` without a stream answers
+  E_POINTER; TerrainClass slot 75 without a tactical view uses corner
+  (0, 0); a null type or house is left out of
+  `VoxelAnimClass::ComputeCRC`; the mission-timer handlers leave the
+  timer's clock word alone.
+- For tests (upper): concrete doubles need local subclasses: ParticleClass
+  (`DrawIt`, slot 122, slot 91), ParticleSystemClass, VoxelAnimClass and
+  WaveClass (`Update`, `DrawIt`, slot 91), ParticleSystemTypeClass
+  (`LoadFromINI`); a placed smudge object ends in `DestroyedObjects`:
+  delete it and restore the count; count redrawn cells through the radar's
+  cell queue, not `Drawing::DirtyAreas`, which merges;
+  `CellClass::GetBuilding` finds nothing unless `Game::IsActive`.
+- The cycle is larger than waves 8a to 9a assumed. By the new ledger:
+  `AnimClass::Start` 0x424CE0 needs `MapClass::DamageArea` 0x489280, which
+  needs the bridge damage helpers 0x57BAA0 / 0x57CCF0 / 0x587180, which
+  reach 0x575EE0 and so `TagClass::RaiseEvent` 0x6E53A0 ->
+  `TriggerClass::FireActions` -> `TActionClass::Execute` 0x6DD8B0, whose
+  handlers make anims again. The AnimClass constructor, `RecalcAttributes`,
+  `DamageArea`, `ReceiveDamage`, `RaiseEvent` and `Execute` are one
+  strongly connected group that no order of whole conversions can enter.
+  Wave 10a therefore adds seams for unconverted callees (see "Decisions of
+  wave 10a").
+- Owed to the next foundation pass:
+  - Fields: `RulesClass::WoodCrateImg` +0xF8, `CrateImg` +0xFC,
+    `WaterCrateImg` +0x100, `CrateRegen` +0x1678 (the four Crate functions
+    go through `requires` helpers); `CellClass::SmudgeTypeIndex` +0x48 and
+    `SmudgeData` +0x11F (smudge `CanPlaceHere` / `PlaceAt`, also the smudge
+    INI code 0x6B4C80 / 0x6B4DD0); the guard in `CanTiberiumSpread` can go
+    (`TiberiumClass::SpreadPercentage` exists).
+  - Slots: TechnoClass 261 `CreateGap` 0x6FB170 and 262 `DestroyGap`
+    0x6FB470 (<- 0x657CE0; `DisplayClass::UpdateAllSight` /
+    `RemoveAllSight` skip the gap calls); ObjectClass slot 65 0x5F4B10 (the
+    VoxelAnimClass override 0x749B20); ObjectClass's load part 0x5F3B50 /
+    0x5F5E80 for the `Load` slots of SmudgeClass, VoxelAnimClass,
+    WaveClass; FootClass slots for InfantryClass 325-328, 338, 339 (plain
+    methods with MERGE notes now); a `Pack_Image` for TActionClass (`Load`
+    / `Save` 0x6E3DB0 / 0x6E3E30); the stale comments in `tests/fakes.h`
+    for `UnitClass::Init` and TerrainClass slot 75.
+  - A proper (int, T *) constructor and `operator=` for
+    `DynamicVectorClass<SubzoneConnectionStruct>` in `runtime/vectorclass.h`
+    (0x589100, 0x58ABD0 are static helpers now); the lower-address
+    `VectorClass<SubzoneConnectionStruct>` members 0x40B120, 0x40B140,
+    0x40B180, 0x40B2A0, 0x40B2E0, 0x40B300; the vector deleting destructors
+    0x58A630, 0x58A840.
+  - `ConvertClass` / `LightConvertClass` / ColorScheme classes and the
+    lighting chain (unchanged from wave 9a; 0x5B1E40 and
+    `CellClass::ProcessColourComponents` 0x484180 are convertible).
+  - The audio stream layer under `AudioStream::PlayWAV` 0x407B60 (0x402720,
+    0x402790, 0x408540, 0x408610, 0x408970, 0x408A70, 0x408B10, 0x408C30,
+    0x408D50, 0x408D80, 0x408E70, 0x408F80, 0x409310), then 0x752760,
+    `VoxClass::PlayIndex` 0x752480 and `Play` 0x752700, which unblock
+    `SuperClass::Grant`, `HouseClass::Win` / `Lose` / `MakeAlly` and
+    `HouseClass::RegisterLoss` 0x5025F0 (also 0x49FA70, 0x6C97E0,
+    `TechnoClass::Deactivate` 0x70FC90, `SidebarClass::OnTechnoDestroyed`
+    0x6A5F20 <- 0x50B370), then `RemoveTracking` 0x4FF550 and
+    `TechnoClass::SetOwningHouse` 0x7014A0.
+- Convertible now: isotile 0x547370; CellClass 0x483620 then 0x7233A0 and
+  `TiberiumClass::RegisterForGrowth` 0x7235A0; the VoxelAnimClass
+  constructor 0x7493B0; 0x487A10; `DisplayClass::ProcessClickCoords`
+  0x692300 then 0x4AE4F0; 0x465570 then BuildingClass slot 75 0x455C20;
+  `BuildingClass::Mark` 0x43F180; 0x452BB0 then `CreateEndPost` 0x4533A0;
+  the BuildingLightClass constructor 0x435820; AnimTypeClass 0x427B50 and
+  `GetImage` 0x428C30; `GScreenClass::UpdatePrimarySurface` 0x4F4780;
+  `MapClass::NearByLocation` 0x56DC20 then `PlacePowerupCrate` 0x56BEC0;
+  `MessageListClass::AddMessage` 0x5D3BA0; `TechnoClass::GetFireError`
+  0x6FC0B0 (3,208 bytes; slots 239/240); CellClass 0x47BDB0; 0x4AEAD0 then
+  0x6938C0; the VeinholeMonsterClass constructor 0x74C5B0 and
+  `RecalculateSpread` 0x74E6B0; Walk `Move_To` 0x75ACB0 and
+  `Is_Moving_Here` 0x75CA80.
+- Still blocked without seams: everything in the group above (also
+  `CellClass::BlowUpBridge` 0x47DD70 <- AnimClass constructor, then
+  0x47E040, 0x47E470 and the bridge helpers 0x571490, 0x576BA0;
+  `Update_Pathfinding_2` 0x586990, 0x5868A0, 0x56EB80,
+  `HouseClass::SellWall` 0x4FCE80 <- `RecalcAttributes`); BuildingClass
+  slots 54 and 311; 0x684240, 0x684060, 0x684290 (<-
+  `InputManagerClass::DoSomething` 0x54F720 <- the message pump 0x5D4D50;
+  0x406F00 <- 0x403770, 0x404FD0); `ParticleSystemClass::Update` 0x62FD60
+  (five callees); the locomotor `Process` / `Move_To` bodies.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

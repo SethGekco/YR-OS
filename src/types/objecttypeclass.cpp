@@ -1,10 +1,26 @@
 #include "types/objecttypeclass.h"
 
 #include "graphics/motlib.h"
+#include "graphics/shpstruct.h"
+#include "mix/mixfileclass.h"
+#include "scenario/scenarioclass.h"
+
+#include <cstdio>
 
 #include <cstring>
 
 DynamicVectorClass<ObjectTypeClass *> ObjectTypeClass::Array;
+
+namespace {
+
+// Theater::Array[n].Extension and .Letter[0], the bytes at 0x7E1BC6 and
+// 0x7E1BCE + 0x70 * n in the executable. theater/theater.cpp (the lower
+// range's) fills only the IDs of that table so far, so they are repeated
+// here. MERGE: read Theater::Array once it carries them.
+char const * const TheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
+char const TheaterLetters[6] = {'T', 'A', 'U', 'D', 'N', 'L'};
+
+} // namespace
 
 // gamemd 0x5F7090 ObjectTypeClass::ObjectTypeClass(char const *)
 ObjectTypeClass::ObjectTypeClass(char const * id)
@@ -197,6 +213,94 @@ void ObjectTypeClass::ReleaseChargerVoxels()
 			delete barrel.HVA;
 			barrel.HVA = nullptr;
 		}
+	}
+}
+
+// gamemd 0x5F9070 ObjectTypeClass::LoadTheaterImage() (?)
+// Named by behavior. The fetches' flag (DL) is read from the disassembly.
+void ObjectTypeClass::LoadTheaterImage()
+{
+	// The scenario's theater (+0x1258) is read only where a flag asks.
+	if (AlternateArcticArt && ScenarioClass::Instance->Theater == 1 && !ImageAllocated) {
+		if (!ArcticArtInUse) {
+			// sprintf(text, "%sA", ImageFile), strncpy of 0x18 characters
+			// into a 25-byte copy with the terminator set, then the 25
+			// bytes back over ImageFile.
+			char text[256];
+			std::snprintf(text, sizeof text, "%sA", ImageFile);
+			char copy[0x18 + 1];
+			std::strncpy(copy, text, 0x18);
+			copy[0x18] = '\0';
+			std::memcpy(ImageFile, copy, sizeof copy);
+			ArcticArtInUse = true;
+		}
+	} else {
+		ArcticArtInUse = false;
+	}
+
+	// _makepath(name, null, null, ImageFile, ".SHP"): the name, a dot and
+	// the extension.
+	char name[260] = {};
+	std::strcpy(name, ImageFile);
+	std::strcat(name, ".SHP");
+	if (Theater) {
+		// _makepath again with the theater's extension (0x7E1BC6 + theater
+		// * 0x70, no dot: _makepath supplies it). The original indexes the
+		// table with whatever the scenario holds; an index outside the six
+		// theaters reads foreign bytes there and keeps ".SHP" here.
+		int const theater = ScenarioClass::Instance->Theater;
+		if (theater >= 0 && theater < 6) {
+			std::strcpy(name, ImageFile);
+			std::strcat(name, ".");
+			std::strcat(name, TheaterExtensions[theater]);
+		}
+	} else if (NewTheater && ScenarioClass::Instance->Theater != -1) {
+		// ImageName_SetTheaterLetter (0x5F96B0) inlined, with the same
+		// out-of-range answer.
+		int const theater = ScenarioClass::Instance->Theater;
+		char first = name[0];
+		char second = name[1];
+		if (first > '@' && first < '[') {
+			first = static_cast<char>(first + ' ');
+		}
+		if (second > '@' && second < '[') {
+			second = static_cast<char>(second + ' ');
+		}
+		if ((first == 'g' || first == 'n' || first == 'c' || first == 'y') && (second == 'a' || second == 't')) {
+			if (theater >= 0 && theater < 6) {
+				name[1] = TheaterLetters[theater];
+			}
+		}
+	}
+
+	if (ImageAllocated && Image != nullptr) {
+		::operator delete(Image);
+	}
+	Image = nullptr;
+	ImageAllocated = false;
+
+	// WhatAmI is asked anew for every comparison (up to four times).
+	if (WhatAmI() == AbstractType::OverlayType || WhatAmI() == AbstractType::AnimType) {
+		Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true));
+		if (Image == nullptr) {
+			name[1] = 'G';
+			Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true));
+		}
+	} else if (WhatAmI() != AbstractType::SmudgeType && WhatAmI() != AbstractType::TerrainType) {
+		Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false));
+		if (Image == nullptr) {
+			name[1] = 'G';
+			Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false));
+		}
+	}
+
+	if (Image != nullptr) {
+		// The larger of the two signed words, at least 8.
+		int size = Image->Width > Image->Height ? Image->Width : Image->Height;
+		if (size <= 8) {
+			size = 8;
+		}
+		MaxDimension = size;
 	}
 }
 

@@ -871,3 +871,68 @@ template int DynamicVectorClass<BuildingClass *>::FindItemIndex(BuildingClass * 
 template int VectorClass<BuildingClass *>::GetItemIndex(BuildingClass * const *) const;
 // gamemd 0x4E8340 VectorClass<BuildingClass *>::GetItem(int) const
 template BuildingClass * VectorClass<BuildingClass *>::GetItem(int) const;
+
+#include "game/initialvalues.h"
+
+DynamicVectorClass<BuildingClass *> & BuildingClass::SecretLabs = InitialValues::g_8b41e0; // 0x8B41E0
+
+// gamemd 0x442C40 BuildingClass::Init()
+// (Ghidra's FUN_00442C40; slot 9 of BuildingClass's vtable.)
+void BuildingClass::Init()
+{
+	TechnoClass::Init();
+	if (Owner != nullptr) {
+		OwnerCountryIndex = Owner->Type->ArrayIndex;
+		Owner->AddTracking(this);
+	}
+	if (BuildingTypeClass const * const type = Type) {
+		Health = type->Strength;
+		EstimatedHealth = type->Strength;
+		Ammo = type->InitialAmmo == -1 ? type->Ammo : type->InitialAmmo;
+		PrimaryFacing.SetROT(type->ROT);
+		if (Type->LoadBuildup() == nullptr) { // slot 48
+			AI_Sellable = false; // the low byte of the null answer
+		} else {
+			Type->ClearBuildUp();
+			HasBuildUp = true;
+		}
+		if (Owner != nullptr && Owner->WarFactoryInfiltrated && !Type->Naval && Type->Trainable
+			&& Type->UndeploysInto != nullptr) {
+			Veterancy.SetVeteran(true);
+		}
+	}
+	if (Type == nullptr || !Type->SecretLab) {
+		return;
+	}
+	SecretLabs.AddItem(this); // inlined in the executable
+}
+
+// gamemd 0x457770 BuildingClass::IsReadyToCloak() const
+// (Ghidra's FUN_00457770; slot 168 of BuildingClass's vtable.)
+bool BuildingClass::IsReadyToCloak() const
+{
+	if (!TechnoClass::IsReadyToCloak()) {
+		return false;
+	}
+	CellStruct temporary;
+	CellStruct const base = *GetMapCoords(&temporary); // slot 110
+	int const width = Type->GetFoundationWidth();
+	int const height = Type->GetFoundationHeight(false);
+	for (int dx = -1; dx <= width; ++dx) {
+		for (int dy = -1; dy <= height; ++dy) {
+			CellStruct const where{static_cast<short>(base.X + dx), static_cast<short>(base.Y + dy)};
+			Point2D const corner{0, 0};
+			ObjectClass * found = MapClass::Instance.GetCellAt(where)->FindTechnoNearestTo(corner, false, nullptr);
+			if (found == this) {
+				found = MapClass::Instance.GetCellAt(where)->GetInfantry(false);
+			}
+			if (found != nullptr) {
+				TechnoClass * const techno = static_cast<TechnoClass *>(found);
+				if (techno->Owner != Owner && techno->GetTechnoType()->Sensors) { // slot 33
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}

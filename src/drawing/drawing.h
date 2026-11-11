@@ -3,6 +3,8 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class BitFont;
+
 // One area of the view to redraw (YRpp Drawing.h), 0x14 bytes.
 struct DirtyAreaStruct
 {
@@ -41,6 +43,10 @@ extern int GreenShiftRight; // 0x8A0DE4
 
 // Packs an 8-bit-per-component colour into a pixel with the shifts above.
 unsigned RGB_To_Int(int red, int green, int blue);
+
+// (?) The font text is drawn with: BitFont::Instance (0x89C4D0), through
+// the getter the text code calls. Named by behavior.
+BitFont * GetFont();
 
 // (?) The number the palette code asks for before it builds its tables
 // (the int at 0x8205D0, -1 in the executable's data until the display

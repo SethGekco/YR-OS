@@ -274,3 +274,15 @@ int AircraftClass::GetPoseDir()
 {
 	return RulesClass::Instance->PoseDir; // 0x8871E0; +0x44
 }
+
+// gamemd 0x4142F0 AircraftClass::AddRef()
+unsigned long AircraftClass::AddRef()
+{
+	return AbstractClass::AddRef();
+}
+
+// gamemd 0x414300 AircraftClass::Release()
+unsigned long AircraftClass::Release()
+{
+	return AbstractClass::Release();
+}
