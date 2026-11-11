@@ -1105,6 +1105,275 @@ TechnoClass destructor was not started.
   `TechnoClass::SelectWeapon` 0x6F3330;
   `VeinholeMonsterClass::RecalculateSpread` 0x74E6B0.
 
+## Decisions of wave 8b (2026-11-11)
+
+Three range agents, 436 functions (lower 171, middle 120, upper 145), every
+one pinned in `tests/w8l_*`, `tests/w8m_*` or `tests/w8u_*`.
+
+- Stream model: `IStream` lives in `src/platform/com.h` (Read at +0x0C,
+  Write at +0x10). A raw read or write of an object's memory is replaced by
+  a `Size()`-byte image in the executable's 32-bit layout, built and taken
+  apart field by field: the original vtable addresses, pointers as
+  four-byte ids (the low 32 bits of the host address), zero for undeclared
+  bytes. After a failed image read the object keeps its fields.
+  `Platform_OleLoadFromStream` reads a 16-byte class id, creates through
+  the class registry and calls `Load`; it assumes every registered class is
+  a locomotor. `OleSaveToStream` is still owed.
+- `LocomotionClass::Load` 0x55AAC0 is the C++ method `Load_Image`, because
+  the base vtable slot holds the stub 0x4C9150. `IPiggyback` has all eight
+  slots. `Pack_Image` / `Unpack_Image` and `Tilted_Draw_Matrix` (the Hover
+  and Jumpjet tilt branch) are helpers, not game functions; Hover's
+  unpowered branch is the inlined base `Shadow_Matrix`.
+- New locomotor classes, one file pair each under `src/locomotion/`:
+  `JumpjetLocomotionClass` (27 functions), `DriveLocomotionClass` and
+  `ShipLocomotionClass` (35 each; the two are instruction-identical after
+  renaming addresses, only the class id differs). The Ship functions at
+  0x69Exxx-0x6A4xxx belong to the middle range under class ownership.
+- Quirks kept: Hover `Load` constructs `LocomotionFacing` afresh, so the
+  saved facing is lost; `TubeClass::Load` runs the default AbstractClass
+  constructor over the loaded tube (UniqueID -1, RefCount 0, Dirty clear);
+  `Lighting::NormalizeTint` (?) 0x5558E0 divides by the unrounded product
+  when red leads but by the truncated scale when green or blue leads;
+  `OverlayTypeClass::GetFrameColor` (?) 0x5FED00 swaps green and blue for
+  overlay types 127 to 138 and 147 to 158; `MixFileClass::Retrieve`
+  re-adds a node on every call for a file that exists but gave null data;
+  `HouseClass::RegisterGain` counts vehicles even with DontScore; the float
+  0.005f is below the double 0.005 threshold, so it is not "tilted".
+- `TubeClass` `Load` / `Save` are plain methods until AbstractClass
+  declares slots 5 and 6.
+- `HouseClass::AdjustPowerDrain` (?) 0x5018C0 leaves out the COM
+  connection-point notification (low power / power restored): the model has
+  no connection points. MERGE when `IConnectionPointContainer` is modelled.
+- Faults replaced by a result, each commented: `RevealArea3` without a
+  tactical view does nothing; `FlashbangWarheadAt` forced with a null
+  warhead sizes by damage; `CanAlly(nullptr)` skips the Civilian test;
+  `FindByPlayerAt` without a scenario answers null;
+  `RedrawSelectedPowerPlants` (?) without a player redraws nothing;
+  `Retrieve` bounds the 260-byte name copy.
+- Names by behavior: `MapClass::IsCellMapped` 0x5656D0,
+  `MapClass::IsBlockClearToMove` 0x56E7C0, `ObjectClass::SetCustomSound`
+  0x5F6CB0, `SameXY` 0x517310, `HoverLocomotionClass::CutPathShort`
+  0x5163B0, `HouseClass::RedrawSelectedPowerPlants` 0x501A20.
+- `requires`-guarded reads with MERGE notes (they take effect once the
+  owner declares the field under the YRpp name; the test checks are off
+  and print a note): `WarheadTypeClass::Bright` +0x150 and
+  `CombatLightSize` +0x13C (`FlashbangWarheadAt`),
+  `InfantryClass::Technician` +0x6D9 (`RegisterGain`),
+  `RulesClass::TurnRate` +0x40C (Jumpjet constructor). `FindByPlayerAt`
+  carries the body of ScenarioClass 0x68C030 inline, unmarked, MERGE.
+- For tests: the spread table's 369 entries are 368 distinct cells;
+  `RegisterCellAsVisible` notes a cell once per frame, so bump
+  `Unsorted::CurrentFrame` between calls; a Jumpjet built with turn rate 0
+  keeps `StartFacing` north; tests that load locomotors clear
+  `SwizzleManagerClass::Instance`'s two lists afterwards.
+- The TechnoClass destructor 0x6F4500 is real and runs in every test: it
+  destroys the planning token, deletes `CaptureManager`, `SpawnManager`,
+  `SlaveManager` (after `Killed(null, null)`), `TemporalImUsing` and an
+  owned Airstrike, and leaves `Array` and the house list. Tests must not
+  leave stack or made-up objects in those fields. The three managers' own
+  destructors are not converted, so the compiler's run. Sound controllers:
+  `End()` on the first three and `Stop()` on the fourth in the body, then
+  the member destructors.
+- `TechnoClass::NotifyInvalidHouse` is a reference to
+  `PointerExpiredNotification::NotifyInvalidHouse.Array`: house
+  announcements now reach every live techno.
+- `SlaveManagerClass::Killed` reaches two undeclared slots through
+  `requires` helpers: ObjectClass slot 91 `ReceiveDamage` (expression
+  `slave->ReceiveDamage(&damage, 0, warhead, nullptr, false, false,
+  nullptr)`) and TechnoClass slot 245 `SetOwningHouse` 0x7014A0; both are
+  inert until declared, so freed slaves keep their house for now.
+- Palette tinters (`graphics/paletteblitters.*`, 0x7DE200, 0x7DE53A,
+  0x7DE87A, 0x7DEBBA): one shared body; the plain and CMOV paths give
+  identical pixels, the MMX path differs (low 4 factor bits lost, negative
+  factor gives 0, factor word saturates); chosen by `PaletteBlit::HasMMX` /
+  `HasFastCMOV` (both false as in the executable's data; nothing sets them
+  yet). Layout numbers 0..3 are 555, 556, 565, 655.
+- `TacticalClass::HeightToPixelFactor` is bound to
+  `InitialValues::g_b0cd48` (about 0.203); no test needed adjusting.
+- `TechnoClass::BecomeUntargetable` 0x70D4A0 (YRpp: AbstractClass) is a
+  TechnoClass static taking the object. `CDTimerClass::Pause` / `Resume`
+  (?) 0x6CE280 / 0x6CE2C0 and the `SuperClass *` vector `Remove` 0x6CE2D0
+  are SuperClass statics. `SidebarClass`, `StripClass`, `TabClass`,
+  `BuildType` live in `src/sidebar/sidebarclass.*` (standalone like
+  RadarClass, `TabClass::Instance`). `VeinholeMonsterClass::Array` is a
+  real vector (`ArrayItems/ArrayCount` are references into it).
+  `ParticleSystemClass::Array` is bound to
+  `InitialValues::ParticleSystemClass_Array`. New struct `TiberiumLogic`
+  (`TiberiumClass::SpreadLogic` +0xF0, `GrowthLogic` +0x10C); `HSVColor`.
+- 48 vector instantiations (TiberiumClass, TEventClass, TagTypeClass,
+  TemporalClass pointers; 12 each) claimed as in wave 7b. About 600 more
+  (58 element types) are convertible the same way.
+- Deliberate changes, commented: `SetScreenText` cuts at 63 characters;
+  `FocusOn` with a speed outside 0..4 gives 0; a zero
+  `LeptonsPerSightIncrease` gives no height bonus (the original divides by
+  zero); `ResetSW` treats Value == Count as out of range; `SpawnBuilding`
+  likewise for the type index; `DestroyAll` / `UpdateAllVeinholes` skip a
+  null entry before reading it.
+- Quirks kept: `SetScreenText(null)` stores -1 then the frame;
+  `SetRatioAITeam*` answer true without a house; `SelectWeapon`'s cell test
+  and the building casts as in the original; `Unlimbo` builds the facing
+  with a zero padding word; `CreateTeam` counts `cntInstances` only in the
+  campaign; `BuildType`'s constructor touches only the progress stage.
+- For tests: a type's destructor asks RulesClass (install a static
+  RulesClass before a static SideClass); `RedrawSidebar(0)` only sets
+  `TacticalClass::Instance->Redrawing`; a default TeamClass is not in
+  `TeamClass::Array`; a tag's triggers are a chain threaded through the
+  triggers; AirstrikeClass's constructor needs a typed owner;
+  `w8u_vectors_test` replaces global operator new/delete to watch the
+  deleting destructors.
+- Audio: `VocClass` is four bytes holding a pointer to the sound system's
+  description (the INI reader news 4 bytes; `Array[n]->EventClass`). The
+  layout YRpp gives under "VocClass" is that description, named
+  `AudioEventClassTag` (?) here; `AudioEventTag::Type` and
+  `AudioController::EventType` point at it. `VolumeStruct` is 0x28 bytes of
+  16.16 levels on the `Game::AudioGetTime` clock; `AudioListNode` is a ring
+  whose third word is the head's own address or a node's key (pointer-sized
+  on the host); `AudioPoolTag` uses 16-byte prefixes on the host and a
+  count of 0 gives an empty pool; events are value-initialized into pool
+  blocks. Globals defined in audiocontroller.cpp: 0x87E180, 0x87E250,
+  0x87E28C, 0x87E290, 0x87E2A4, 0x87E2A8, 0x816108, 0x81610C. The pool is
+  made by the unconverted start 0x403ED0, which must size blocks with
+  `sizeof(AudioEventTag)`.
+- `VocClass::VolumeAt` (?) 0x750AC0 is from the disassembly through fpu.h.
+  Quirks kept: a negative `PlayGlobal` volume is full volume; a Shroud
+  sound is silent on cell 0,0; `SetRate` with a zero duration keeps the
+  step (a division fault in the original).
+- `AbstractClass::Internal_Load` / `Internal_Save` (?) 0x410380 / 0x410320
+  move a `Size()`-byte image through virtual `Pack_Image` / `Unpack_Image`
+  (the pair LocomotionClass has): the base packs +0x10..+0x20, vtable words
+  are zero, pointers travel as 32-bit ids for the swizzle manager,
+  `RefCount` survives a load, a failed read leaves the fields.
+- 0x4101F0 is the AbstractClass destructor body (an earlier wave labelled
+  it the no-init constructor); 0x4101C0 is the no-init constructor,
+  0x4105A0 slot 8. `FacingClass()` is 0x4C91C0 and stamps its timer with
+  the current frame.
+- The FootClass destructor 0x4D3590 is real (`NotifyInvalidTeam` is merged
+  into `PointerExpiredNotification::NotifyInvalidTeam.Array`): tests that
+  leave a locomotor with a live reference, a Team during `Game::IsActive`,
+  or `CurrentJumpjetMapCoords` set must expect Release / LiberateMember / a
+  map lookup at destruction. At that point the object is only a FootClass
+  (the type slot answers null), so the team's per-type count and threat
+  total are not reduced: same in the executable.
+- `FoggedObjectClass` has its real constructor and destructor: a fogged
+  building needs a map when destroyed, and the destructor removes whichever
+  index entry has its key.
+- `FootClass::Unlimbo` 0x4D7170: a missing locomotor is skipped (E_POINTER
+  in the original); `HouseClass::IonSensitivesShouldBeOffline` answers
+  false, so the Power_Off branch is dead; `CellClass::BlockedNeighbours` is
+  also counted by feet.
+- `InfantryClass::PlayAnim` 0x51D6F0: the timer clock word is left alone
+  (an uninitialized stack word in the original); `unknown_int_6E8` is the
+  water state (2 after Unlimbo). InfantryClass overrides slot 320, which
+  needs map cells.
+- `CellClass::SetupLAT` quirks kept: the rough step is not guarded against
+  a missing set; a flat cell holding a ramp tile gets RampBase - 1.
+  Deliberate: a tile index outside the array is not loaded.
+  `AdjustTiberium(true)` (?) stores a number drawn between two addresses as
+  the overlay index (no caller passes true); kept with the host address cut
+  to 32 bits. Cell sensor counters have 24 slots; an index of 24 or more is
+  ignored (it counts in the next field in the original).
+- Alpha + depth table blitters (13 classes, 65 functions, expected values
+  from a small Python model): `BlitTransXlatAlphaZRead` alone has its own
+  Copy_Tinted loop (ors the tint) and its Move_Tinted forwards to it.
+- `AbstractTypeClass::ComputeCRC` is an override (ID, Name, UINameLabel
+  join every type's CRC). `CRCEngine` has a `char const *` overload: a
+  `char *` argument no longer converts to bool.
+- Findings: BuildingClass slot 318 0x4556D0 uses the signed byte at
+  BuildingTypeClass +0x1707 as its radius, not `SensorsSight`. About 970
+  vtable-slot functions of vector instantiations (371 over lower-owned
+  element types, about 600 over upper-owned ones) have pseudocode identical
+  to converted template bodies after normalizing addresses: cheap to claim
+  with explicit instantiations; the diff scripts were scratch only and
+  should become a tool.
+- Owed to the next foundation pass:
+  - Fields: `WarheadTypeClass::Bright` +0x150 and `CombatLightSize` +0x13C;
+    `InfantryClass::Technician` +0x6D9; `RulesClass::TurnRate` +0x40C,
+    +0x1C8 (`HouseClass::Cheer` 0x50C8C0), +0x5CC and +0x5F0 (Hover
+    0x513D20), `PoseDir` +0x44 (0x417FD0); `UnitClass` +0x6C8 and +0x6D0
+    (Drive/Ship `Stop_Moving`); `HouseClass` +0x240 (TAction 0x6E0FE0);
+    `BuildingClass::Translucency` +0x6ED and a home for `Game::hWnd`
+    0xB73550 (`DisplayClass::ProcessClickCoords` 0x692300, then 0x4AE4F0);
+    `TechnoTypeClass` +0x230, `WeaponTypeClass` +0x147, `TechnoClass`
+    +0x118 (AircraftClass slot 54 0x414310); `MapClass` +0x74, +0x78, +0x7C
+    (0x42C1C0) and a real `Cells` vector (0x565AA0); a ColorScheme class
+    (items 0xB054D4, +0x30C, +0x314) and ConvertClass +0x04, +0x174
+    (CellClass 0x47BDB0).
+  - Slots: ObjectClass slot 91 `ReceiveDamage` declared, pure with a fake
+    (the `requires` helper in `SlaveManagerClass::Killed`,
+    `RespawnStartingBuildings` 0x50D320, 0x4FC790, 0x4FC820, 0x4FC8D0);
+    ObjectClass slots 74/75 (0x5F4730, 0x5F4870) for the FoggedObjectClass
+    building constructor 0x4D0EF0 and `BuildingClass::FreezeInFog`
+    0x457AA0; TechnoClass slot 245 `SetOwningHouse` 0x7014A0 declared;
+    TechnoClass slot 264 `Sensed` 0x6F4EB0 (<- 0x4870B0) for BuildingClass
+    slots 317/318 (0x455820, 0x4556D0) and FootClass slots 314/315
+    (0x4DE7B0, 0x4DE940; pure with recorder fakes meanwhile); AbstractClass
+    slots 5 and 6 so TubeClass's `Load` / `Save` become overrides; the map
+    object's slots 18 and 20 (MouseClass 0x5BDA80, 0x5BDAA0) for
+    `SetSellMode` 0x4AC660 / `SetRepairMode` 0x4AC8C0; the pure locomotor
+    slots in `tests/fakes.h` (Jumpjet `Process`, `Move_To`, `Stop_Moving`,
+    `Save`, `Piggyback_CLSID`; Drive and Ship `Save`, `Draw_Matrix`,
+    `Process`, `Stop_Moving`, `Force_Track`, `Mark_All_Occupation_Bits`,
+    `Is_Moving_Here`, `Will_Jump_Tracks`, `Piggyback_CLSID`).
+  - Merges: the `TechnoClass::ArrayItems/ArrayCount` stand-in into
+    `FootClass::Array` 0x8B3DC0 (read by `tactionclass.cpp` and two
+    tests); a stacked marker for 0x40DD20 on `AbstractClass::AsTechno`;
+    `HouseClass::FindByPlayerAt`'s inline copy of 0x68C030 replaced by
+    `ScenarioClass::GetHouseIndex` (?); the `requires`-guarded reads once
+    their fields exist; the COM holder helpers 0x4B4D50, 0x4B4D60,
+    0x45AEA0 and `OleSaveToStream` (piggyback `Save`, `Piggyback_CLSID`).
+  - `SlaveNodes` / `SpawnedNodes` as real vectors, then the manager
+    constructors 0x6B6C90 (<- 0x6B8880) and 0x6AF1A0 (<- 0x6B1AB0), their
+    destructors 0x6AF4A0 / 0x6B7010, `TechnoClass::Init` 0x6F3F40 (slot 9;
+    also 0x638A80), then the UnitClass constructor 0x7353C0 (0x70DC70) and
+    AircraftClass 0x413F80 / 0x413D20.
+- Convertible now: UnitClass slot 54 0x737BA0; isotile 0x547370; 0x5824A0;
+  `MapClass::NearByLocation` 0x56DC20; `BuildingClass::Mark` 0x43F180;
+  0x452BB0 then `CreateEndPost` 0x4533A0; the BuildingLightClass
+  constructor 0x435820; 0x48EBF0, then `ConvertClass::ConvertClass`
+  0x48E740, `LightConvertClass::UpdateColors` 0x556090, the
+  LightConvertClass constructor 0x555DA0, `InitLightConvert` 0x544E70,
+  `CellClass::ProcessColourComponents` 0x484180, 0x484050, 0x483E30 and the
+  LightSourceClass chain 0x554D50, 0x554AF0, 0x554A60, 0x555150; the CPU
+  tests 0x7C5F3D, 0x7C5FFF, then 0x4E6150 and 0x5B1E40; 0x5F9070 then
+  AnimTypeClass 0x427B50 and `GetImage` 0x428C30; `VoxClass::PlayAtPos`
+  0x750E20 and the `PlayIndex` callees 0x407F40, 0x752370, 0x752590,
+  0x752680; the ThemeClass callees 0x407000, 0x408070, 0x4080C0, 0x4080D0;
+  `GScreenClass::UpdatePrimarySurface` 0x4F4780;
+  `AssignStartingPositionsToHouse` 0x5D6890; the ParticleSystemClass
+  constructor 0x62DC50; the VeinholeMonsterClass constructor 0x74C5B0 and
+  `RecalculateSpread` 0x74E6B0; 25 TActionClass handlers.
+- Still blocked, by the new ledger:
+  - The cycle AnimClass constructor 0x421EA0 <-> `AnimClass::Start`
+    0x424CE0 <-> `CellClass::RecalcAttributes` 0x47D2B0 (`PlayAt` is in).
+    `Start` still needs `AnimClass::Middle` 0x424F00 (<- 0x62E430,
+    0x6B59A0, 0x6B5C90), `CellClass::ReduceTiberium` 0x480A80 (<- 0x722AF0,
+    0x7235A0), `MapClass::DamageArea` 0x489280 (4,710 bytes; <- 0x480CB0,
+    0x57BAA0, 0x57CCF0, 0x587180, 0x62E380, 0x7493B0), `ResetZones`
+    0x56D460 (<- 0x56C510 <- 0x56CB90) and `RecalculateSubZones` 0x584550
+    (<- 0x581F90, 0x582D70 <- 0x429780, 0x589E20, 0x58AF80; also 0x40B270,
+    0x589100, 0x58A500 and the vector instantiations 0x588C90, 0x58ABD0,
+    0x58AC70). Several of these call the constructor back, so the group
+    lands in one pass.
+  - `TActionClass::Execute` 0x6DD8B0 -> `FireActions` 0x7265C0 ->
+    `TagClass::RaiseEvent` 0x6E53A0 -> `ObjectClass::ReceiveDamage`
+    0x5F5390 and `TechnoClass::Select` 0x6FBFA0.
+  - BuildingClass slot 54 0x440580 and slot 311 0x445F80 (a dozen callees
+    each); `SetOwningHouse` 0x7014A0 <- 0x4FF550, 0x5025F0, 0x638840,
+    0x746DB0.
+  - `VoxClass::PlayIndex` 0x752480 (<- 0x752760) -> `Play` 0x752700 ->
+    0x6CC080 -> `SuperClass::Grant` 0x6CB560; `ThemeClass::Queue` 0x720B20.
+  - Locomotor processes: Hover 0x514310 / 0x514D90 (0x514F70, 0x5164D0),
+    Mech 0x5B0060 (0x5B01C0), Jumpjet 0x54AEC0 / 0x54B1C0 / 0x54B4D0
+    (0x54B980..0x54D6D0), the remaining Drive/Ship slots (0x4B0AD0,
+    0x4B4780, track tables); Walk, Fly, Teleport, Tunnel, DropPod and
+    Rocket are not started.
+  - `MessageListClass::AddMessage` 0x5D3BA0 <- 0x433ED0, 0x433F50,
+    0x4A60D0; RadarEventClass 0x65FB80 <- 0x6550C0; `PlacePowerupCrate`
+    0x56BEC0 <- 0x4A17C0; the ParticleSystemClass destructor 0x630230 <-
+    0x62E070; HouseClass `ForceEnd` (needs `Win`), 0x50C210,
+    `AllyAIHouses`, `MakeAlly`; slots 239/240 `GetFireError` (0x6FC090 <-
+    0x6FC0B0); 0x70BE50, 0x70D180, 0x70D150 (unknown globals).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

@@ -12,6 +12,9 @@ struct CDTimerClass
 	// for a timer that was never started.
 	int GetTimeLeft() const;
 
+	// Starts the countdown now: `duration` frames from the current frame.
+	void Start(int duration);
+
 	int StartTime = -1; // +0x00
 	int Clock = 0;      // +0x04 YRpp: the clock object; carries no data of its own
 	int TimeLeft = 0;   // +0x08

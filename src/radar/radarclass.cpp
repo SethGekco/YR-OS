@@ -115,6 +115,34 @@ void RadarClass::RefreshCell(CellStruct const * cell)
 	}
 }
 
+// gamemd 0x6557F0 RadarClass::GetCrdOnRadar(Point2D*, CoordStruct*, bool)
+Point2D * RadarClass::GetCrdOnRadar(Point2D * result, CoordStruct const * coords, bool clamp) const
+{
+	// Each sum is loaded as an integer, multiplied by the factor (a float)
+	// and by 1 / 256 (the float at 0x7F0424) on the x87, and truncated.
+	// The second product is by a power of two and so exact.
+	double const factor = RadarSizeFactor;
+	int x = FPU::Ftol(FPU::Chop_Multiply((unknown_1490 << 8) - coords->Y + coords->X, factor) * 0.00390625);
+	int y = FPU::Ftol(FPU::Chop_Multiply(coords->Y - (unknown_1498 << 8) + coords->X, factor) * 0.00390625);
+	if (clamp) {
+		if (x < 0) {
+			x = 0;
+		}
+		if (x >= unknown_rect_149C.Width) {
+			x = unknown_rect_149C.Width - 1;
+		}
+		if (y < 0) {
+			y = 0;
+		}
+		if (y >= unknown_rect_149C.Height) {
+			y = unknown_rect_149C.Height - 1;
+		}
+	}
+	result->X = x;
+	result->Y = y;
+	return result;
+}
+
 // gamemd 0x653830 RadarClass::RevealFogShroud(CellStruct *, HouseClass *, bool)
 bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase)
 {

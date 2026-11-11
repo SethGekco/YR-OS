@@ -1,27 +1,23 @@
 #pragma once
 
 #include "abstract/abstractclass.h"
+#include "core/basicstructures.h"
+#include "runtime/indexclass.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class HouseClass;
 class ObjectTypeClass;
+struct IStream;
 
 // What the fog of war keeps showing of an object that stood where the
 // player can no longer see: 0x78 bytes, an AbstractClass (vtable 0x7E8B38,
 // its 24 slots and one more). YRpp only names the class, so every field
-// name here is chosen by behavior (?). A minimal declaration: the fields
-// CellClass::ClearFoggedObjects and GetFoundationData read, the kind, the
-// size and the class id.
+// name here is chosen by behavior (?).
 //
-// Not converted: the constructors (0x4D08B0 the plain one, 0x4D0EF0 from a
-// building and its siblings), which also list the object in the vector at
-// 0x8B3D10 and in the sorted table at 0x8B3CC0, and the destructor
-// (0x4D1650), which takes it out of both, clears the building's fogged
-// marks and dirties the picture's rectangle; Load 0x4D2510, Save 0x4D24A0,
-// ComputeCRC 0x4D2810 and the class's own slot 24 (0x4D28D0, the cell of
-// Location). The compiler's constructor and destructor stand in: an object
-// starts as the plain constructor leaves it (no kind, no pictures) and is
-// in no list.
+// Not converted: the constructors from an object (0x4D0EF0 from a building
+// and its siblings; they need ObjectClass slots 74 and 75, the picture
+// rectangles) and the drawing.
 class FoggedObjectClass : public AbstractClass
 {
 public:
@@ -41,9 +37,45 @@ public:
 		}
 	};
 
+	// The plain constructor: no kind, no owner, no pictures, the two
+	// unknown words at +0x24 and +0x54 at -1, the flag at +0x74 set; the
+	// object is listed in `Array` (when the vector takes it) but not in
+	// `Index`.
+	FoggedObjectClass();
+
+	// Slot 8 (+0x20): the object leaves `Array` (found through the
+	// vector's FindItemIndex slot) and one entry of `Index` is removed:
+	// the one the search for this object's key lands on, which among
+	// objects of the same kind on the same cell need not be this object's
+	// (quirk kept). A fogged building clears the fog marks of the
+	// building standing on its cell now (IsFogged, and each of its
+	// animations' IsFogged). With a tactical view the picture's rectangle
+	// (Bounds, moved back by the view's position) is registered as dirty.
+	~FoggedObjectClass() override;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {1C470B0E-69D7-11D2-B8F2-006008C809ED}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (the object's
+	// image), the owner's pointer handed to the swizzle manager, then the
+	// number of pictures (four bytes) and that many 16-byte records, each
+	// added to DrawRecords with its type pointer swizzled; last the object
+	// is entered in `Index` under its key. A failed read is answered as it
+	// is; otherwise the answer is that of the last read.
+	//
+	// The pictures the image carried are dropped (the vector is made
+	// anew) before the records are read. Deliberate change: a record the
+	// vector refuses makes the executable swizzle the record before the
+	// end again (with an empty vector the word before the block); here
+	// only a record that was added is swizzled.
+	long Load(IStream * stream);
+
+	// Slot 6 (+0x18), IPersistStream: AbstractClass's part, the number of
+	// pictures, each record. A failed first or second write is answered
+	// as it is; quirk kept: a record that fails to write ends the writing
+	// and the answer is still 0.
+	long Save(IStream * stream, int clearDirty);
 
 	// Slot 11 (+0x2C). 0x4D27B0: mov eax, 0x3D.
 	// gamemd 0x4D27B0 FoggedObjectClass::WhatAmI() const
@@ -53,12 +85,53 @@ public:
 	// gamemd 0x4D27C0 FoggedObjectClass::Size() const
 	int Size() const override { return 0x78; }
 
+	// Slot 13 (+0x34): AbstractClass's part, then the words at +0x24 and
+	// +0x2C, the kind, the position, the rectangle, the level, the words
+	// at +0x54 and +0x58 and the number of pictures. The owner is left
+	// out.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 24 (+0x60), the class's own: the cell of Location (each
+	// coordinate over 256 toward zero, cut to a word).
+	virtual CellStruct * GetMapCoords(CellStruct * result) const;
+
 	// (?) The cells a fogged building covers: the foundation list (cell
 	// offsets ended by (0x7FFF, 0x7FFF)) of the type of its first picture,
 	// without the bib; null for every other kind. Named by behavior.
 	CellStruct * GetFoundationData() const;
 
+	// (?) The key an object of `kind` at `cell` has in `Index`:
+	// 0x7FFFFFFF - 37962 * x - 37814 * y - kind, in wrapping arithmetic.
+	// Inlined wherever the executable needs it; named by behavior.
+	static int IndexKey(CellStruct cell, AbstractType kind);
+
+	// The object's image for AbstractClass::Internal_Save / Internal_Load.
+	// The vector's part of the image (+0x5C .. +0x73) carries only its
+	// capacity, flags, count and step; Load makes the vector anew.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// Every fogged object (the vector at 0x8B3D10), and the same objects
+	// by key (the table at 0x8B3CC0), which the fog code looks an object
+	// up in by cell and kind. Named by behavior.
+	static DynamicVectorClass<FoggedObjectClass *> Array;
+	static IndexClass<FoggedObjectClass *> Index;
+
+	int unknown_24 = -1;                           // +0x24
+	HouseClass * Owner = nullptr;                  // +0x28 (?) the covered object's house
+	int unknown_2C = 0;                            // +0x2C
 	AbstractType CoveredType = AbstractType::None; // +0x30 (?) the kind of the object under the fog
 	CoordStruct Location{};                        // +0x34 (?) where it stood
+	RectangleStruct Bounds{};                      // +0x40 (?) the picture's rectangle on the map, in pixels
+	int Level = 0;                                 // +0x50 (?) the level of the cell it stood on
+	int unknown_54 = -1;                           // +0x54
+	int unknown_58 = 0;                            // +0x58
 	DynamicVectorClass<DrawRecord> DrawRecords;    // +0x5C (?) its pictures
+	bool unknown_74 = true;                        // +0x74
 };
+
+// The vector of pictures constructs its records (all zero), in the
+// caller's buffer too; a block that could not be had is recorded as owned
+// and null.
+template<>
+VectorClass<FoggedObjectClass::DrawRecord>::VectorClass(int capacity, FoggedObjectClass::DrawRecord * items);

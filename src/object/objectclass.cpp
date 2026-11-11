@@ -1200,6 +1200,15 @@ bool ObjectClass::Select()
 	return true;
 }
 
+// gamemd 0x5F6CB0 ObjectClass::SetCustomSound(int) (?)
+void ObjectClass::SetCustomSound(int sound)
+{
+	CustomSound = sound; // +0x64
+	if (sound == -1) {
+		CustomSoundController.End(); // +0x50
+	}
+}
+
 // w7b vector instantiations. The executable holds these members of the
 // vector templates as functions of their own next to ObjectClass; each
 // is, instruction for instruction after renaming, the template body

@@ -454,10 +454,11 @@ TechnoClass ** TechnoClass::ArrayItems = nullptr;
 int TechnoClass::ArrayCount = 0;
 
 #include "game/initialvalues.h"
+#include "object/pointerexpirednotification.h"
 #include "scenario/scenarioclass.h"
 
 DynamicVectorClass<TechnoClass *> & TechnoClass::Array = InitialValues::TechnoClass_Array;
-DynamicVectorClass<AbstractClass *> TechnoClass::NotifyInvalidHouse;
+DynamicVectorClass<AbstractClass *> & TechnoClass::NotifyInvalidHouse = PointerExpiredNotification::NotifyInvalidHouse.Array;
 
 // gamemd 0x6F2B40 TechnoClass::TechnoClass(HouseClass*)
 TechnoClass::TechnoClass(HouseClass * owner)
@@ -2488,4 +2489,561 @@ bool TechnoClass::IsCloseEnough(AbstractClass * target, int weaponIndex) const
 		from.Z = target->GetCoords(&theirs)->Z;
 	}
 	return InRange(&from, target, weapon);
+}
+
+// gamemd 0x637840 TechnoClass::SelectPlanningNodeMembers() (?)
+void TechnoClass::SelectPlanningNodeMembers()
+{
+	if (PlanningNodeClass::SelectingMembers) {
+		return;
+	}
+	PlanningNodeClass::SelectingMembers = true;
+	if (PlanningNodeClass::PlanningModeActive) {
+		PlanningTokenClass const * const token = GetPlanningToken();
+		if (token != nullptr && token->PlanningNodes.Count - 1 >= 0) {
+			PlanningNodeClass const * const node = token->PlanningNodes.Items[token->PlanningNodes.Count - 1];
+			if (node != nullptr) {
+				// The member count is read once; the members are not
+				// checked for null.
+				int const count = node->PlanningMembers.Count;
+				for (int i = 0; i < count; ++i) {
+					TechnoClass * const member = node->PlanningMembers.Items[i]->Owner;
+					if (!member->IsSelected) {
+						member->Select();
+					}
+				}
+			}
+		}
+	}
+	PlanningNodeClass::SelectingMembers = false;
+}
+
+#include "aircraft/aircraftclass.h"
+
+// gamemd 0x70D4A0 AbstractClass::BecomeUntargetable()
+void TechnoClass::BecomeUntargetable(AbstractClass * object)
+{
+	// The object as a techno, when it is flagged as one.
+	TechnoClass const * const asTechno =
+		object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+		? static_cast<TechnoClass const *>(object) : nullptr;
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		TechnoClass * const techno = Array.Items[i];
+		bool letGo = true;
+		if (asTechno != nullptr && techno->Airstrike != nullptr && techno->Airstrike->Target == object
+			&& asTechno->Health > 0 && asTechno->IsAlive) {
+			letGo = false;
+		}
+		if (techno->Target == object && letGo) {
+			techno->Mission_Revert();
+			if (techno->WhatAmI() == AbstractType::Aircraft && techno->CurrentMission == Mission::Patrol) {
+				techno->MissionStatus = 0;
+				static_cast<AircraftClass *>(techno)->IsLocked = false;
+			}
+			if (techno->Target == object) {
+				techno->SetTarget(nullptr);
+			}
+		}
+	}
+	for (int i = TeamClass::Array.Count - 1; i >= 0; --i) {
+		TeamClass * const team = TeamClass::Array.Items[i];
+		if (team->QueuedFocus == object) {
+			team->QueuedFocus = nullptr;
+		}
+		if (team->Focus == object) {
+			team->Focus = nullptr;
+		}
+	}
+}
+
+#include "anim/animclass.h"
+#include "spawn/slavemanagerclass.h"
+
+// gamemd 0x6F4500 TechnoClass::~TechnoClass()
+// gamemd 0x7106E0 TechnoClass::~TechnoClass() (deleting)
+TechnoClass::~TechnoClass()
+{
+	if (PlanningToken != nullptr) {
+		PlanningToken->Destroy();
+		PlanningToken = nullptr;
+	}
+	// The managers are deleted through their own slot 8. (The capture,
+	// spawn and slave managers' destructors are not converted yet: the
+	// compiler's run here.)
+	if (CaptureManager != nullptr) {
+		delete CaptureManager;
+		CaptureManager = nullptr;
+	}
+	if (SpawnManager != nullptr) {
+		delete SpawnManager;
+		SpawnManager = nullptr;
+	}
+	if (SlaveManager != nullptr) {
+		SlaveManager->Killed(nullptr, nullptr);
+		// Tested again, as in the original.
+		if (SlaveManager != nullptr) {
+			delete SlaveManager;
+		}
+		SlaveManager = nullptr;
+	}
+	if (TemporalImUsing != nullptr) {
+		delete TemporalImUsing;
+		TemporalImUsing = nullptr;
+	}
+	// Only the air strike this object called is deleted; one it is merely
+	// attached to stays, and so does the pointer.
+	if (Airstrike != nullptr && Airstrike->Owner == this) {
+		delete Airstrike;
+		Airstrike = nullptr;
+	}
+	// The executable ends and destroys the first three sound controllers
+	// and destroys the fourth, here and in this order. After End a
+	// controller's destructor has nothing left to stop, and the fourth's
+	// destructor stops its event as Stop does; the members' own
+	// destructors (after this body) then only clear their index pointers.
+	TurretRotateSoundController.End();
+	GattlingSoundController.End();
+	UnusedGattlingSoundController.End();
+	QueuedVoiceSoundController.Stop();
+
+	Owner = nullptr;
+	IsOwnedByCurrentPlayer = false;
+
+	TechnoClass * const self = this;
+	int index = Array.FindItemIndex(self); // slot 4
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+	AbstractClass * const asAbstract = this;
+	index = NotifyInvalidHouse.FindItemIndex(asAbstract);
+	if (index != -1) {
+		NotifyInvalidHouse.RemoveItem(index);
+	}
+	if (BehindAnim != nullptr) {
+		BehindAnim->UnInit();
+		BehindAnim = nullptr;
+	}
+	if (DeployAnim != nullptr) {
+		DeployAnim->UnInit();
+		DeployAnim = nullptr;
+	}
+	// AttackedTargets, CurrentTargets and CurrentTargetThreatValues give
+	// their storage back; the veterancy's destructor (0x74FF40) is empty;
+	// RadioClass's part (its links) and MissionClass's are inlined in the
+	// original and ObjectClass's destructor is called last: all of that is
+	// the members' and bases' destruction here.
+}
+
+#include "bomb/bomblistclass.h"
+
+// gamemd 0x70AF50 TechnoClass::UpdateSight(DWORD, DWORD, DWORD, DWORD, DWORD)
+void TechnoClass::UpdateSight(bool outerRingsOnly, bool unused, bool forHouse, HouseClass * house, int range)
+{
+	if (!IsInPlayfield) {
+		return;
+	}
+	// Neither the owner nor its type is checked for null.
+	if (Owner->Type->MultiplayPassive) {
+		return;
+	}
+	if (GetTechnoType()->Sight == 0 && range == 0) {
+		return;
+	}
+	RulesClass const & rules = *RulesClass::Instance;
+	// The original divides by LeptonsPerSightIncrease unchecked (a fault
+	// when it is 0); no height counts here then.
+	int const increase = rules.LeptonsPerSightIncrease != 0 ? (Location.Z / rules.LeptonsPerSightIncrease) * 10 : 0;
+	if (increase > SightIncrease) {
+		outerRingsOnly = false;
+	}
+	SightIncrease = static_cast<signed char>(increase);
+	// fild Sight; fild SightIncrease; fmul 0.01; fadd 1.0; fmulp; _ftol.
+	int sight = FPU::Ftol(FPU::Chop_Multiply(GetTechnoType()->Sight,
+		FPU::Chop_Add(FPU::Chop_Multiply(SightIncrease, 0.01), 1.0)));
+	if (Veterancy.IsVeteran() || Veterancy.IsElite()) {
+		TechnoTypeClass const * const type = GetTechnoType();
+		int const SightAbility = 5;
+		if ((Veterancy.IsVeteran() && type->VeteranAbilities.Flags[SightAbility])
+			|| (Veterancy.IsElite()
+				&& (type->VeteranAbilities.Flags[SightAbility] || type->EliteAbilities.Flags[SightAbility]))) {
+			if (rules.VeteranSight != 0.0) {
+				sight = FPU::Ftol(FPU::Chop_Multiply(sight, rules.VeteranSight));
+			}
+		}
+	}
+	if (range != 0) {
+		sight = range;
+	}
+	if (!unknown_bool_250) {
+		unknown_bool_250 = true;
+		LastSightCoords = Location;
+		LastSightRange = sight;
+		if (sight != 0) {
+			CoordStruct const where = Location;
+			if (forHouse && house != nullptr) {
+				MapClass::Instance.RevealArea2(&where, sight, house, outerRingsOnly, unused, false, true, false);
+			} else {
+				MapClass::Instance.RevealArea2(&where, sight, Owner, outerRingsOnly, unused, false, true, false);
+			}
+		}
+	} else if (forHouse && sight != 0 && house != nullptr) {
+		CoordStruct const where = Location;
+		MapClass::Instance.RevealArea2(&where, sight, house, outerRingsOnly, unused, false, true, false);
+	}
+}
+
+// gamemd 0x70B1D0 TechnoClass::vt_entry_48C(DWORD, DWORD, DWORD, DWORD)
+void TechnoClass::vt_entry_48C(bool outerRingsOnly, bool unused, bool forHouse, HouseClass * house)
+{
+	if (!IsInPlayfield) {
+		return;
+	}
+	if (Owner->Type->MultiplayPassive) {
+		return;
+	}
+	int const recorded = LastSightRange;
+	HouseClass * who;
+	if (!unknown_bool_250) {
+		if (!forHouse || recorded == 0 || house == nullptr) {
+			return;
+		}
+		who = house;
+	} else {
+		unknown_bool_250 = false;
+		if (recorded == 0) {
+			return;
+		}
+		who = forHouse && house != nullptr ? house : Owner;
+	}
+	MapClass::Instance.RevealArea2(&LastSightCoords, recorded, who, outerRingsOnly, unused, false, true, true);
+}
+
+// gamemd 0x6F6CA0 TechnoClass::Unlimbo(CoordStruct const &, DirType)
+bool TechnoClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	if (!ObjectClass::Unlimbo(coords, facing)) {
+		return false;
+	}
+	// Leptons to cells: by 256 toward zero, kept as 16 bits.
+	auto const toCell = [](int leptons) {
+		return static_cast<short>((leptons + ((leptons >> 31) & 0xFF)) >> 8);
+	};
+	CellStruct const cell{toCell(coords.X), toCell(coords.Y)};
+	IsInPlayfield = MapClass::Instance.IsWithinUsableArea(cell, true);
+	if (!IsAlive) {
+		return true;
+	}
+	UpdateSight(false, false, false, nullptr, 0);
+	{
+		CoordStruct const where = Location;
+		MapClass::Instance.RevealArea3(&where, 0, LastSightRange + 3, false);
+	}
+	if (GetTechnoType()->BombSight != 0) {
+		BombListClass::Instance.AddDetector(this);
+	}
+	// The owner is not checked for null.
+	Owner->RegisterGain(this, false);
+
+	// The facing is built in the argument's own stack slot: its low byte
+	// becomes the high byte of the direction, and the padding word is the
+	// upper half of whatever the caller pushed (zero here).
+	DirStruct direction{static_cast<unsigned short>(static_cast<unsigned>(facing) << 8), 0};
+	PrimaryFacing.SetCurrent(direction);
+	direction.Raw = 0x4000;
+	BarrelFacing.SetCurrent(direction);
+	direction.Raw = static_cast<unsigned short>(0x4000 - ((GetTechnoType()->FireAngle & 0xFF) << 8));
+	BarrelFacing.SetDesired(direction);
+	IsTurretRotateSoundPlaying = 1;
+	TurretIsRotating = 0;
+
+	if (WhatAmI() == AbstractType::Infantry) {
+		UnlimboingInfantry = true;
+	}
+	EnterIdleMode(true, true);
+	UnlimboingInfantry = false;
+	if (ReadyToNextMission()) {
+		NextMission();
+	}
+	// The division is unchecked in the original (a fault for 0); no
+	// height counts here then. The quotient's low byte times 10, kept as
+	// a byte (imul dl).
+	int const perIncrease = RulesClass::Instance->LeptonsPerSightIncrease;
+	SightIncrease = static_cast<signed char>(
+		static_cast<signed char>(perIncrease != 0 ? coords.Z / perIncrease : 0) * 10);
+	CellStruct const again{toCell(coords.X), toCell(coords.Y)};
+	if (!MapClass::Instance.IsWithinUsableArea(again, true)) {
+		DiscoveredByCurrentPlayer = false;
+	}
+	CellClass * const under = GetCell();
+	if (under != nullptr) {
+		int const threat = GetThreatValue();
+		ThreatPosed = static_cast<unsigned>(threat);
+		under->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), threat);
+	}
+	CoordStruct const where = Location;
+	Point2D onRadar;
+	RadarPosition = *RadarClass::Instance.GetCrdOnRadar(&onRadar, &where, true);
+	return true;
+}
+
+#include "layer/logicclass.h"
+
+// gamemd 0x70DCF0 TechnoClass::GetCurrentTurretNumber() const (?)
+int TechnoClass::GetCurrentTurretNumber() const
+{
+	return CurrentTurretNumber;
+}
+
+// gamemd 0x70DCE0 TechnoClass::HasCurrentTurretNumber() const (?)
+bool TechnoClass::HasCurrentTurretNumber() const
+{
+	return CurrentTurretNumber != -1;
+}
+
+// gamemd 0x70DDC0 TechnoClass::GetCurrentGattlingStage() const (?)
+int TechnoClass::GetCurrentGattlingStage() const
+{
+	return CurrentGattlingStage;
+}
+
+// gamemd 0x70DDF0 TechnoClass::GetGattlingValue() const (?)
+int TechnoClass::GetGattlingValue() const
+{
+	return GattlingValue;
+}
+
+// gamemd 0x70DD20 TechnoClass::GetMultiTurretWeaponNumber() const (?)
+int TechnoClass::GetMultiTurretWeaponNumber() const
+{
+	if (GetTechnoType()->HasMultipleTurrets()) {
+		return CurrentWeaponNumber;
+	}
+	return 0;
+}
+
+// gamemd 0x70FEB0 TechnoClass::IsDraining() const (?)
+bool TechnoClass::IsDraining() const
+{
+	return DrainTarget != nullptr;
+}
+
+// gamemd 0x70DC50 TechnoClass::HasTurretTooltips() const (?)
+bool TechnoClass::HasTurretTooltips() const
+{
+	return GetTechnoType()->HasTurretTooltips;
+}
+
+// gamemd 0x70DE40 TechnoClass::DecreaseGattlingValue(int) (?)
+void TechnoClass::DecreaseGattlingValue(int amount)
+{
+	GattlingValue -= amount;
+	if (GattlingValue < 0 || amount == 0) {
+		GattlingValue = 0;
+	}
+}
+
+// gamemd 0x70E240 TechnoClass::IsWeaponSlotFilled(WeaponStruct const *) (?)
+bool TechnoClass::IsWeaponSlotFilled(WeaponStruct const * weapon)
+{
+	return weapon != nullptr && weapon->WeaponType != nullptr;
+}
+
+// gamemd 0x70F670 TechnoClass::AddThreatToCell(CellClass *) (?)
+void TechnoClass::AddThreatToCell(CellClass * cell)
+{
+	if (cell != nullptr) {
+		int const threat = GetThreatValue();
+		ThreatPosed = static_cast<unsigned>(threat);
+		cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), threat);
+	}
+}
+
+// gamemd 0x70F6A0 TechnoClass::RemoveThreatFromCell(CellClass *) (?)
+void TechnoClass::RemoveThreatFromCell(CellClass * cell)
+{
+	if (cell != nullptr) {
+		int const threat = -static_cast<int>(ThreatPosed);
+		cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), threat);
+		ThreatPosed = 0;
+	}
+}
+
+// gamemd 0x710600 TechnoClass::IsInorganicVehicle() const (?)
+bool TechnoClass::IsInorganicVehicle() const
+{
+	return WhatAmI() == AbstractType::Unit && !GetTechnoType()->Organic;
+}
+
+// gamemd 0x710630 TechnoClass::IsOrganic() const (?)
+bool TechnoClass::IsOrganic() const
+{
+	if (WhatAmI() == AbstractType::Infantry) {
+		return true;
+	}
+	return WhatAmI() == AbstractType::Unit && GetTechnoType()->Organic;
+}
+
+// gamemd 0x70D7A0 TechnoClass::StopDamageSmokeWhenHealthy() (?)
+void TechnoClass::StopDamageSmokeWhenHealthy()
+{
+	// The health fraction is compared on the x87 with the rules' double.
+	if (GetHealthPercentage() <= RulesClass::Instance->ConditionYellow && GetHeight() > -11) {
+		return;
+	}
+	if (DamageParticleSystem != nullptr) {
+		DamageParticleSystem->UnInit();
+	}
+}
+
+// gamemd 0x710550 TechnoClass::SetTargetForPassengers(AbstractClass*)
+void TechnoClass::SetTargetForPassengers(AbstractClass * target)
+{
+	ObjectClass * passenger = Passengers.GetFirstPassenger();
+	if (passenger == nullptr) {
+		return;
+	}
+	do {
+		// Every object of the chain is used as a techno (slot 242).
+		static_cast<TechnoClass *>(passenger)->SetTarget(target);
+		passenger = passenger->NextObject;
+	} while (passenger != nullptr
+		&& (passenger->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0);
+}
+
+// gamemd 0x710470 TechnoClass::EnteredOpenTopped(TechnoClass*)
+void TechnoClass::EnteredOpenTopped(TechnoClass * passenger) const
+{
+	if (passenger != nullptr) {
+		passenger->InOpenToppedTransport = true;
+		passenger->Guard();
+		LogicClass::Instance.AddObject(passenger, false);
+	}
+}
+
+// gamemd 0x7104C0 TechnoClass::MarkPassengersAsExited()
+void TechnoClass::MarkPassengersAsExited()
+{
+	ObjectClass * passenger = Passengers.GetFirstPassenger();
+	while (passenger != nullptr) {
+		passenger->InOpenToppedTransport = false;
+		passenger = passenger->NextObject;
+		if (passenger == nullptr
+			|| (passenger->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+			break;
+		}
+	}
+}
+
+// gamemd 0x7104F0 FootClass::UpdatePassengerCoords()
+void TechnoClass::UpdatePassengerCoords()
+{
+	ObjectClass * passenger = Passengers.GetFirstPassenger();
+	CoordStruct const where = Location;
+	if (passenger == nullptr) {
+		return;
+	}
+	do {
+		passenger->SetLocation(where);
+		passenger = passenger->NextObject;
+	} while (passenger != nullptr
+		&& (passenger->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0);
+}
+
+// gamemd 0x6F3330 TechnoClass::SelectWeapon(AbstractClass *) const
+int TechnoClass::SelectWeapon(AbstractClass * target) const
+{
+	// GetWeapon (slot 254) is not const here.
+	TechnoClass * const self = const_cast<TechnoClass *>(this);
+	if (GetTechnoType()->HasMultipleTurrets() && !GetTechnoType()->IsGattling) {
+		return CurrentWeaponNumber != -1 ? CurrentWeaponNumber : 0;
+	}
+	if (CanOccupyFire()) {
+		return 0;
+	}
+	WeaponTypeClass const * const secondary = self->GetWeapon(1)->WeaponType;
+	if (secondary == nullptr) {
+		return 0;
+	}
+	WeaponTypeClass const * const primary = self->GetWeapon(0)->WeaponType;
+	if (primary == nullptr || secondary->NeverUse || target == nullptr) {
+		return 0;
+	}
+	if (InOpenToppedTransport && GetTechnoType()->OpenTransportWeapon != -1) {
+		return GetTechnoType()->OpenTransportWeapon;
+	}
+	// The target as a techno, when it is flagged as one.
+	TechnoClass * const techno = (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+		? static_cast<TechnoClass *>(target) : nullptr;
+	if (GetTechnoType()->IsGattling) {
+		int const stage = CurrentGattlingStage;
+		if (secondary->Projectile->AA && techno != nullptr && techno->IsInAir()) {
+			return stage * 2 + 1;
+		}
+		return stage * 2;
+	}
+	if (secondary->Warhead->Airstrike) {
+		if (target->WhatAmI() == AbstractType::Building
+			&& static_cast<BuildingClass const *>(target)->Type->CanC4) {
+			TechnoTypeClass const * const type = static_cast<BuildingClass const *>(target)->GetTechnoType();
+			if (!type->ResourceDestination) {
+				return 1;
+			}
+			if (!static_cast<BuildingClass const *>(target)->GetTechnoType()->ResourceGatherer) {
+				return 1;
+			}
+		}
+		return 0;
+	}
+	if (primary->Warhead->IsLocomotor && techno != nullptr && techno->WhatAmI() == AbstractType::Building) {
+		return 1;
+	}
+	// The owner is not checked for null, here or below.
+	if (secondary->DrainWeapon && techno != nullptr && techno->GetTechnoType()->Drainable
+		&& DrainTarget == nullptr && !Owner->IsAlliedWith(techno)) {
+		return 1;
+	}
+	if (secondary->AreaFire && GetCurrentMission() == Mission::Unload) {
+		return 1;
+	}
+	if (WhatAmI() == AbstractType::Building && static_cast<BuildingClass const *>(this)->IsOverpowered) {
+		return 1;
+	}
+	if (target->WhatAmI() == AbstractType::Building && Owner->CanOverpower(static_cast<ObjectClass *>(target))
+		&& secondary->Warhead->ElectricAssault && static_cast<BuildingClass const *>(target)->Type->Overpowerable) {
+		return 1;
+	}
+	if (WhatAmI() == AbstractType::Aircraft && static_cast<AircraftClass const *>(this)->IsKamikaze) {
+		return 1;
+	}
+	if (target->WhatAmI() == AbstractType::Cell) {
+		CellClass const * const cell = static_cast<CellClass const *>(target);
+		if (((cell->Land != LandType::Water && cell->IsOnFloor())
+				|| ((cell->Flags & 0x100) != 0 && GetTechnoType()->Naval))
+			&& !cell->IsInAir() && GetTechnoType()->LandTargeting == 2) {
+			return 1;
+		}
+	}
+	if (techno != nullptr && secondary->Warhead->Verses[techno->GetTechnoType()->Armor] != 0.0) {
+		if (primary->Warhead->Verses[techno->GetTechnoType()->Armor] == 0.0) {
+			return 1;
+		}
+		bool onWater = techno->GetCell()->Land == LandType::Water || techno->GetCell()->Land == LandType::Beach;
+		if (techno->IsInAir()) {
+			onWater = false;
+		}
+		if (!techno->OnBridge && onWater) {
+			int const naval = SelectNavalTargeting(target);
+			if (naval != -1) {
+				return naval;
+			}
+		} else {
+			if (!techno->IsInAir() && GetTechnoType()->LandTargeting == 2) {
+				return 1;
+			}
+			if (secondary->Projectile->AA && techno->IsInAir()) {
+				return 1;
+			}
+		}
+	}
+	return 0;
 }

@@ -51,3 +51,25 @@ public:
 	int LightVisibility = 0;   // +0x44
 	bool Activated = false;    // +0x48
 };
+
+namespace Lighting {
+
+// (?) Brings a tint and the brightness that goes with it into the form the
+// light tables are built from: the largest of the three components becomes
+// 1000 (one, in thousandths) and the brightness takes up the difference.
+// Each component is first clamped to 0..2000. When all three are 1000
+// nothing more happens to them and `scale` is 0x10000. Otherwise `scale` is
+// the largest component as a 16.16 fraction of 1000 (truncated), the other
+// two are divided by it (truncated), and `intensity` is multiplied by it
+// (>> 16). A largest component under 0x42 / 65536 of 1000 (that is, 0)
+// gives the neutral tint instead: 1000 each, scale 0x10000, intensity 0.
+// At the end `intensity` is capped at 2000 (not clamped at 0).
+// Which one counts as the largest on a tie: red when it is no smaller than
+// both others; else green when it is no smaller than blue; else blue.
+// Quirk kept: with red the largest the other two are divided by the
+// unrounded product, with green or blue by the truncated `scale`.
+// A __fastcall free function in the executable (`scale` in ECX,
+// `intensity` in EDX). Named by behavior.
+void NormalizeTint(int * scale, int * intensity, int * red, int * green, int * blue);
+
+} // namespace Lighting

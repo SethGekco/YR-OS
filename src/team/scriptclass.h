@@ -46,6 +46,12 @@ public:
 	// "has one".
 	bool HasNextMission();
 
+	// (?) Whether the step the script is on is one of the type's actions:
+	// the mission compared unsigned against the action count, so a
+	// mission of -1 is not. Named by behavior (HasNextMission without
+	// the step).
+	bool IsOnAction() const;
+
 	// Both return true (the original returns 1).
 	bool ClearMission();
 	bool SetMission(int mission);

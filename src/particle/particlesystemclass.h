@@ -63,6 +63,10 @@ public:
 	// converted.
 	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override = 0;
 
+	// Every particle system (YRpp ParticleSystemClass::Array, 0xA80208):
+	// the generated ParticleSystemClass_Array of game/initialvalues.h.
+	static DynamicVectorClass<ParticleSystemClass *> & Array;
+
 	ParticleSystemTypeClass * Type = nullptr;        // +0xAC
 	DynamicVectorClass<ParticleClass *> Particles;   // +0xBC
 	ObjectClass * Owner = nullptr;                   // +0xE0  what the system belongs to; it dies with it

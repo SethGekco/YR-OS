@@ -10,11 +10,12 @@
 #include "house/houseclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/waypointpathclass.h"
+#include "object/pointerexpirednotification.h"
 
 CellStruct Jumpjet_NoCell = {0, 0};
 
 DynamicVectorClass<FootClass *> FootClass::Array;
-DynamicVectorClass<AbstractClass *> FootClass::NotifyInvalidTeam;
+DynamicVectorClass<AbstractClass *> & FootClass::NotifyInvalidTeam = PointerExpiredNotification::NotifyInvalidTeam.Array; // 0xB0F5D8
 
 // gamemd 0x4D31E0 FootClass::FootClass(HouseClass*)
 FootClass::FootClass(HouseClass * owner)
@@ -27,8 +28,7 @@ FootClass::FootClass(HouseClass * owner)
 	PlanningPathIdx = -1;
 	WaypointNearbyAccessibleCellDelta = CellStruct{0, 0};
 	WaypointCell = CellStruct{0, 0};
-	unknown_530 = 0;
-	unknown_534 = 0;
+	ThreatAvoidanceCoefficient = 0.0; // +0x530 and +0x534, two zero words
 	WalkedFramesSoFar = 0;
 	IsMoveSoundPlaying = false;
 	MoveSoundDelay = 0;
@@ -106,7 +106,7 @@ FootClass::FootClass(HouseClass * owner)
 	// that cannot grow drops the object without a word.
 	Array.AddItem(this);
 	AbstractFlags |= static_cast<unsigned char>(AbstractFlag::Foot);
-	// The list at 0xB0F5D8; see the header for why it is a list of its own.
+	// The list at 0xB0F5D8.
 	NotifyInvalidTeam.AddItem(this);
 }
 
@@ -641,4 +641,109 @@ bool FootClass::IsInSameZoneAsCoords(CoordStruct const & coords)
 	bool const thereOnBridge = (MapClass::Instance.GetCellAt(there)->Flags & 0x100u) != 0; // +0x140: a bridge head
 	bool const hereOnBridge = IsOnBridge(nullptr); // slot 47
 	return MapClass::Instance.AreCellsInSameZone(&here, &there, zone, hereOnBridge, thereOnBridge, mayLeave);
+}
+
+// gamemd 0x4DA2A0 FootClass::IsEntering() const (?)
+bool FootClass::IsEntering() const
+{
+	return GetCurrentMission() == Mission::Enter; // slot 97
+}
+
+#include "team/teamclass.h"
+
+// gamemd 0x4DA1D0 FootClass::vt_entry_320() const
+bool FootClass::vt_entry_320() const
+{
+	if (!IsInPlayfield) { // +0x3D5
+		return false;
+	}
+	// The type (slot 33) is read without a null check.
+	if (GetTechnoType()->IsTrain || Spawned || GetCurrentMission() == Mission::Retreat) { // +0xC94, +0x3D4, slot 97
+		return true;
+	}
+	return Team != nullptr && Team->IsMovingOffMap(); // +0x5D4
+}
+
+#include "parasite/parasiteclass.h"
+
+// Slot 8 (+0x20) is the second address: this body, and the memory freed
+// under the flag.
+// gamemd 0x4D3590 FootClass::~FootClass()
+// gamemd 0x4E0170 FootClass::~FootClass() (deleting)
+FootClass::~FootClass()
+{
+	// (By now the object is a FootClass and no more, here as in the
+	// executable: the team asks its type, slot 34, and gets null, so no
+	// task force entry is counted down and no threat taken off.)
+	if (Team != nullptr && Game::IsActive) { // +0x5D4, 0xA8E9A0
+		Team->LiberateMember(this, -1, false);
+	}
+	FootClass * const self = this;
+	int index = Array.FindItemIndex(self); // slot 4
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+	AbstractClass * const asAbstract = this;
+	index = NotifyInvalidTeam.FindItemIndex(asAbstract);
+	if (index != -1) {
+		NotifyInvalidTeam.RemoveItem(index);
+	}
+	if (ParasiteImUsing != nullptr) { // +0x69C
+		delete ParasiteImUsing; // slot 8
+		ParasiteImUsing = nullptr;
+	}
+	// A jumpjet's cell forgets it.
+	if (CurrentJumpjetMapCoords.X != Jumpjet_NoCell.X || CurrentJumpjetMapCoords.Y != Jumpjet_NoCell.Y) { // +0x564, 0x8B3D88
+		CellClass * const cell = MapClass::Instance.GetCellAt(CurrentJumpjetMapCoords);
+		if (cell->Jumpjet == this) { // +0xE0
+			cell->Jumpjet = nullptr;
+		}
+	}
+	// The move sound stops looping; its handle's destructor (0x405C00)
+	// follows at once in the executable, here with the members after this
+	// body (nothing in between touches the sound).
+	MoveSoundAudioController.EndLooping(); // +0x544
+	if (Locomotor != nullptr) { // +0x674
+		Locomotor->Release();
+	}
+	// NavQueue (+0x5AC) and unknown_abstract_array_588 give their storage
+	// back and TechnoClass's destructor (0x6F4500) follows: the members'
+	// and the base's destruction here.
+}
+
+#include "aircraft/aircrafttrackerclass.h"
+
+// gamemd 0x4D7170 FootClass::Unlimbo(CoordStruct const &, DirType)
+bool FootClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	if (!TechnoClass::Unlimbo(coords, facing)) {
+		return false;
+	}
+	// See the header for the missing locomotor.
+	if (Locomotor != nullptr) { // +0x674
+		Locomotor->Unlimbo(); // ILocomotion slot 20
+	}
+	if (Owner->IonSensitivesShouldBeOffline() && Locomotor != nullptr && Locomotor->Is_Ion_Sensitive()) { // +0x21C; slot 25
+		Locomotor->Power_Off(); // slot 23
+	} else if (Locomotor != nullptr) {
+		Locomotor->Power_On(); // slot 22
+	}
+	DiscoveredBy(Owner); // slot 102
+	PathDirections[0] = -1; // +0x5E0
+	CellStruct cell;
+	GetMapCoords(&cell); // slot 110
+	for (int i = 0; i < 8; ++i) {
+		CellStruct const around = cell + Unsorted::AdjacentCell[i];
+		++MapClass::Instance.GetCellAt(around)->BlockedNeighbours; // +0x122, a byte that wraps
+	}
+	if (!IsInAir()) { // slot 21
+		LastMapCoords = cell; // +0x55C
+	} else if (GetTechnoType()->ConsideredAircraft) { // slot 33, +0xD96
+		AircraftTrackerClass::Instance.Add(this);
+	}
+	ThreatAvoidanceCoefficient = GetTechnoType()->ThreatAvoidanceCoefficient; // +0x530 from +0x2F0
+	if (GetTechnoType()->SensorsSight != 0) { // +0x5F0
+		AddSensorsAt(Jumpjet_NoCell); // slot 314 with the "no cell" value (0x8B3D88)
+	}
+	return true;
 }

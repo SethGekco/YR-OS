@@ -1,5 +1,7 @@
 #include "particle/particlesystemclass.h"
 
+#include "game/initialvalues.h"
+
 #include "particle/particleclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "runtime/crc.h"
@@ -74,3 +76,5 @@ ObjectTypeClass * ParticleSystemClass::GetType() const
 {
 	return Type; // +0xAC
 }
+
+DynamicVectorClass<ParticleSystemClass *> & ParticleSystemClass::Array = InitialValues::ParticleSystemClass_Array;

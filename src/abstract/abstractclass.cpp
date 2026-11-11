@@ -31,12 +31,21 @@ AbstractClass::AbstractClass()
 	// is taken as zero here.
 }
 
-// gamemd 0x4101F0 AbstractClass::AbstractClass(NoInit)
+// gamemd 0x4101C0 AbstractClass::AbstractClass(NoInit)
 AbstractClass::AbstractClass(NoInit)
 {
 	// Sets the four vtable pointers and nothing else; the fields keep their
 	// memory (a loading constructor). Here the compiler sets the vtable.
 }
+
+// The destructor only puts the four vtable pointers back; the compiler
+// does that here. 0x4101F0 is the body the derived destructors end with
+// (the same four stores as the no-init constructor, which an earlier wave
+// took it for); 0x4105A0 is slot 8, the same and the memory freed under
+// the flag.
+// gamemd 0x4101F0 AbstractClass::~AbstractClass()
+// gamemd 0x4105A0 AbstractClass::~AbstractClass() (deleting)
+AbstractClass::~AbstractClass() = default;
 
 // The second address is the entry of the interface at +0x04 (`this` moved
 // back four bytes, then a jump).
@@ -397,4 +406,94 @@ void AbstractClass::AnnounceExpiredPointer(AbstractClass * object, bool removed)
 	default:
 		break;
 	}
+}
+
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace {
+
+void Put32(unsigned char * image, int offset, unsigned value)
+{
+	image[offset] = static_cast<unsigned char>(value);
+	image[offset + 1] = static_cast<unsigned char>(value >> 8);
+	image[offset + 2] = static_cast<unsigned char>(value >> 16);
+	image[offset + 3] = static_cast<unsigned char>(value >> 24);
+}
+
+unsigned Get32(unsigned char const * image, int offset)
+{
+	return static_cast<unsigned>(image[offset]) | static_cast<unsigned>(image[offset + 1]) << 8
+		| static_cast<unsigned>(image[offset + 2]) << 16 | static_cast<unsigned>(image[offset + 3]) << 24;
+}
+
+} // namespace
+
+void AbstractClass::Pack_Image(unsigned char * image) const
+{
+	Put32(image, 0x10, static_cast<unsigned>(UniqueID));
+	image[0x14] = AbstractFlags;
+	Put32(image, 0x18, static_cast<unsigned>(Unknown18));
+	Put32(image, 0x1C, static_cast<unsigned>(RefCount));
+	image[0x20] = Dirty ? 1 : 0;
+}
+
+void AbstractClass::Unpack_Image(unsigned char const * image)
+{
+	UniqueID = static_cast<int>(Get32(image, 0x10));
+	AbstractFlags = image[0x14];
+	Unknown18 = static_cast<int>(Get32(image, 0x18));
+	RefCount = static_cast<int>(Get32(image, 0x1C));
+	Dirty = image[0x20] != 0;
+}
+
+// gamemd 0x410380 AbstractClass::Internal_Load(IStream *) (?)
+long AbstractClass::Internal_Load(IStream * stream)
+{
+	if (stream == nullptr) {
+		return static_cast<long>(static_cast<int>(0x80004003u));
+	}
+	// The saved address arrives in the stack slot of the stream argument.
+	unsigned char id[4] = {};
+	long result = stream->Read(id, 4, nullptr);
+	if (static_cast<int>(result) >= 0) {
+		SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(Get32(id, 0)), this); // 0xB0C110
+		int const references = RefCount; // +0x1C
+		// The image: Size() bytes (slot 12). See the header for why it is
+		// not laid over the object.
+		int const size = Size();
+		std::vector<unsigned char> image(size > 0 ? static_cast<std::size_t>(size) : 0u, 0);
+		result = stream->Read(image.data(), static_cast<unsigned long>(static_cast<unsigned>(size)), nullptr);
+		if (size >= 0x24 && static_cast<int>(result) >= 0) {
+			Unpack_Image(image.data());
+		}
+		RefCount = references;
+	}
+	return result;
+}
+
+// gamemd 0x410320 AbstractClass::Internal_Save(IStream *, int) (?)
+long AbstractClass::Internal_Save(IStream * stream, int clearDirty)
+{
+	if (stream == nullptr) {
+		return static_cast<long>(static_cast<int>(0x80004003u));
+	}
+	unsigned char id[4];
+	Put32(id, 0, static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(this)));
+	long result = stream->Write(id, 4, nullptr);
+	if (static_cast<int>(result) >= 0) {
+		int const size = Size();
+		std::vector<unsigned char> image(size > 0 ? static_cast<std::size_t>(size) : 0u, 0);
+		if (size >= 0x24) {
+			Pack_Image(image.data());
+		}
+		result = stream->Write(image.data(), static_cast<unsigned long>(static_cast<unsigned>(size)), nullptr);
+		if (static_cast<int>(result) >= 0 && clearDirty != 0) {
+			Dirty = false; // +0x20
+		}
+	}
+	return result;
 }

@@ -39,5 +39,7 @@ public:
 	bool Wall = false;         // +0x144 the blast destroys walls
 	bool Conventional = false; // +0x14D
 	bool EMEffect = false;     // +0x154
+	bool ElectricAssault = false; // +0x158  the weapon overpowers a tesla coil
 	bool IsLocomotor = false;  // +0x15B  the weapon moves its target (a locomotor warhead)
+	bool Airstrike = false;    // +0x16C  the weapon calls an air strike
 };

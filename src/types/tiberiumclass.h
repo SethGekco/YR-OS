@@ -3,8 +3,25 @@
 #include "abstracttype/abstracttypeclass.h"
 #include "runtime/vectorclass.h"
 
+#include "runtime/structures.h"
+#include "runtime/timer.h"
+
 class AnimTypeClass;
 class OverlayTypeClass;
+class PriorityQueueClass;
+struct PriorityQueueNode;
+
+// The bookkeeping of one of an ore's two cell processes (spreading and
+// growing): a queue of cells, a byte per map cell and a timer. 0x1C bytes.
+// Names and offsets from YRpp's TiberiumClass.h (TiberiumLogic).
+struct TiberiumLogic
+{
+	int Count = 0;                                // +0x00
+	PriorityQueueClass * Queue = nullptr;         // +0x04
+	bool * CellIndexesWithTiberium = nullptr;     // +0x08  one byte per cell, indexed by ToSurfaceIndex
+	PriorityQueueNode * Nodes = nullptr;          // +0x0C
+	CDTimerClass Timer;                           // +0x10
+};
 
 // An ore type ([Tiberiums] in rulesmd.ini): an AbstractTypeClass followed
 // by the ore keys. Only the field StorageClass::GetTotalValue reads is
@@ -39,6 +56,13 @@ public:
 	// gamemd 0x723700 TiberiumClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
+	// (?) Marks `cell` as holding none of any ore: clears its byte in the
+	// SpreadLogic.CellIndexesWithTiberium array of every tiberium type
+	// (indexed by ToSurfaceIndex). The arrays are not checked for null.
+	// A function on the cell in the executable (ECX the CellStruct).
+	// Named by behavior.
+	static void ClearSpreadCell(CellStruct const & cell);
+
 	int ArrayIndex = -1;  // +0x98
 
 	// Items and Count of the DynamicVectorClass<TiberiumClass*>
@@ -53,4 +77,6 @@ public:
 	int NumFrames = 0;                   // +0xE4
 	int NumImages = 0;                   // +0xE8  overlay types from Image on that are this ore
 	int NumSlopes = 0;                   // +0xEC  the slope overlays after them
+	TiberiumLogic SpreadLogic;           // +0xF0
+	TiberiumLogic GrowthLogic;           // +0x10C
 };

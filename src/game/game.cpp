@@ -11,6 +11,12 @@ double GetFloaterGravity()
 	return static_cast<double>(RulesClass::Instance->Gravity) * 0.5;
 }
 
+// gamemd 0x544FF0 Game::AlwaysFalse() (?)
+bool AlwaysFalse()
+{
+	return false;
+}
+
 } // namespace Game
 
 // gamemd 0x4093B0 Game::AudioGetTime()

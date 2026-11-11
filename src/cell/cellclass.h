@@ -129,6 +129,7 @@ public:
 	int VisibleFrame = 0;                       // +0x5C  (?) YRpp: unknown_5C; the frame TacticalClass::RegisterCellAsVisible last looked at the cell
 	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
+	unsigned short DisguiseSensorsOfHouses[0x18] = {}; // +0xAC  the same for disguise detectors
 	unsigned BaseSpacerOfHouses = 0;            // +0xDC  one bit per house ArrayIndex: a base-spacing cell of that house
 	FootClass * Jumpjet = nullptr;              // +0xE0  the jumpjet occupying this cell
 	ObjectClass * FirstObject = nullptr;        // +0xE4  head of the objects standing here (ObjectClass::NextObject links them)
@@ -228,6 +229,31 @@ public:
 	// the disassembly; the pseudocode shows only the slope table's lazy
 	// initialization.
 	int GetFloorHeight(Point2D const & position) const;
+
+	// The per-house marks (YRpp's inline helpers; the executable has them
+	// out of line): the cloak-generator bit of house `index` set and
+	// cleared (the shift count is the index's low five bits), and the two
+	// counters of that house's sensor arrays and disguise detectors
+	// covering the cell, one up and one down.
+	//
+	// Deliberate change: the counters are 24 words each and the index is
+	// not checked, so an index of 24 or more counts in whatever follows
+	// (the sensors' in the disguise counters, those in the fields after
+	// them); here such an index does nothing.
+	void CloakGen_AddHouse(unsigned index);
+	void CloakGen_RemHouse(unsigned index);
+	void Sensors_AddOfHouse(unsigned index);
+	void Sensors_RemOfHouse(unsigned index);
+	void DisguiseSensors_AddOfHouse(unsigned index);
+	void DisguiseSensors_RemOfHouse(unsigned index);
+
+	// (?) Whether something may dig through the ground here: yes for a
+	// cell outside the usable map; otherwise not on a tile whose set
+	// forbids it (AllowBurrowing; a tile index outside the array is not
+	// asked), not on a ramp, not under a bridge head or bridge body, and,
+	// during a game, not where a building or a terrain object stands on
+	// the ground chain. Named by behavior.
+	bool CanBurrowHere() const;
 
 	// The object a click or a shot at `coords` means on this cell: the
 	// first aircraft standing here, else the nearest techno to the point
@@ -405,6 +431,58 @@ public:
 	// otherwise; else 0. A laser fence post writes 6 and the search goes
 	// on, so the 6 never survives (quirk kept). Named by behavior.
 	void RecalcPassability();
+
+	// Fits the cell's tile to its four neighbours (north, east, south,
+	// west) and answers whether the tile changed. Four kinds of ground
+	// blend into what lies around them through a set of 16 transition
+	// tiles (LAT): a cell holding the plain tile or one of its transitions
+	// gets the plain tile when all four neighbours are of the kind, else
+	// transition number (one bit per neighbour that is not) of the set.
+	// The kinds, tried in this order on the tile as the previous step
+	// left it: rough (RoughTile / ClearToRoughLat), sand (SandTile /
+	// ClearToSandLat), green (GreenTile / ClearToGreenLat; shore pieces
+	// and the water bridge count as green neighbours) and pavement
+	// (PaveTile / ClearToPaveLat; MiscPaveTile, Medians and PavedRoads
+	// count as paved neighbours). The last three are skipped when the
+	// theater has no such transition set (-1); the rough step is not
+	// (quirk kept). Then a ramp tile (RampBase or RampSmooth set) follows
+	// SlopeIndex: slopes 1 to 4 take a RampSmooth tile chosen by which of
+	// the two neighbours across the slope are flat, or else RampBase +
+	// SlopeIndex - 1 (for a flat cell that is the tile before RampBase,
+	// kept). A new tile whose file is not loaded is loaded.
+	bool SetupLAT();
+
+	// (?) What the ore here is worth, and its picture set to match: the
+	// ore's Value times one more than the frame that the count of the
+	// eight neighbours holding the same ore selects (0, 1, 3, 4, 6, 7, 8,
+	// 10, 11 for none to eight, taken modulo the ore's NumFrames), which
+	// becomes OverlayData. 0 without ore. Named by behavior.
+	//
+	// With `randomize` the overlay is first replaced by a number drawn
+	// from the scenario's generator between the address of the ore's
+	// first overlay type and that of its last (700 bytes apart each, as
+	// in the executable): an address stored as an overlay index. Kept as
+	// it is (with the host's address cut to 32 bits); no caller passes
+	// true.
+	int AdjustTiberium(bool randomize);
+
+	// (?) Which of a tile's look-alike variants this cell shows, from its
+	// position alone: with more than four to choose from, entry (x & 7,
+	// y & 7) of an 8 x 8 table of numbers 0 to 7 that is drawn from the
+	// game-wide generator on first use (each entry redrawn up to 64 times
+	// to differ from its eight neighbours so far, wrapping at the table's
+	// ends); otherwise entry (x & 3, y & 3) of a fixed 4 x 4 table of 0 to
+	// 3. For a cell that is not the first of its tile (the byte at +0x11A,
+	// the cell's index within the tile, is not 0) the position is that
+	// of the tile's first cell divided by the tile's size in cells, so
+	// every cell of one tile agrees; 0 when tile `tileIndex` has no file.
+	// Named by behavior.
+	int GetTileVariant(int tileIndex, int variants) const;
+
+	// The 8 x 8 table of GetTileVariant (0x89E620) and whether it has
+	// been drawn (0x89E7C7).
+	static int VariantTable[64];
+	static bool VariantTableBuilt;
 
 	// Stores the X and Y of a lepton position as the cell's map position
 	// without conversion (?). Named by YRpp.

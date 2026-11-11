@@ -381,6 +381,10 @@ void TestFoggedObject()
 	bare.CoveredType = AbstractType::Building;
 	Check("fogged: a building without a picture has none", bare.GetFoundationData() == nullptr);
 	type.FoundationData = nullptr;
+	// The destructor (0x4D1650) of a fogged building looks its cell up on
+	// the map, and there is none here: both leave as plain objects.
+	fogged.CoveredType = AbstractType::None;
+	bare.CoveredType = AbstractType::None;
 }
 
 void TestClearFoggedObjects()

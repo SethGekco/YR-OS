@@ -15,7 +15,7 @@
 TacticalSelectableStruct TacticalClass::TacticalSelectables[500];
 RectangleStruct TacticalClass::view_bound = {0, 0, 0, 0};
 TacticalClass * TacticalClass::Instance = nullptr;
-double TacticalClass::HeightToPixelFactor = 0.0;
+double & TacticalClass::HeightToPixelFactor = InitialValues::g_b0cd48;
 double & TacticalClass::PixelToHeightFactor = InitialValues::LightningStorm_CloudHeightFactor;
 CoordStruct TacticalClass::OffViewCoords = {0, 0, 0};
 
@@ -338,4 +338,324 @@ int TacticalClass::HeightFromPixels(int pixels)
 {
 	// fild pixels; fsub 0.5 (0x7E1738); fmul factor; _ftol.
 	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(static_cast<double>(pixels), 0.5), PixelToHeightFactor));
+}
+
+// gamemd 0x6D6410 TacticalClass::GetCoveringCell(CellStruct *, CoordStruct const *) const (?)
+CellStruct * TacticalClass::GetCoveringCell(CellStruct * result, CoordStruct const * coords) const
+{
+	// Leptons to cells the way the executable divides: by 256 toward zero,
+	// kept as 16 bits.
+	auto const toCell = [](int leptons) {
+		return static_cast<short>((leptons + ((leptons >> 31) & 0xFF)) >> 8);
+	};
+	CellStruct const start{toCell(coords->X), toCell(coords->Y)};
+	unsigned const startFlags = MapClass::Instance.GetCellAt(start)->Flags;
+	int const startLevel = MapClass::Instance.GetCellAt(start)->Level;
+	int x = start.X * 0x100 + 0x680;
+	int y = start.Y * 0x100 + 0x680;
+	for (;;) {
+		x -= 8;
+		y -= 8;
+		CellStruct const step{toCell(x), toCell(y)};
+		CellClass const * const cell = MapClass::Instance.GetCellAt(step);
+		int rise = cell->Level - startLevel;
+		if ((startFlags >> 12 & 1) != 0) {
+			rise += static_cast<int>(cell->Flags >> 8 & 1) * 4;
+		}
+		int const shownX = x + rise * -0x80;
+		int const shownY = y + rise * -0x80;
+		if (toCell(shownX) <= start.X && toCell(shownY) <= start.Y) {
+			*result = step;
+			return result;
+		}
+		if (step.X == start.X && step.Y == start.Y) {
+			*result = start;
+			return result;
+		}
+	}
+}
+
+// gamemd 0x6D4DB0 TacticalClass::SetScreenText(WideChar const *, int) (?)
+void TacticalClass::SetScreenText(WideChar const * text, int frame)
+{
+	if (text == nullptr) {
+		// The original stores -1 as the frame here and `frame` right
+		// after it.
+		ScreenText[0] = 0;
+		EndGameGraphicsFrame = -1;
+		EndGameGraphicsFrame = frame;
+		return;
+	}
+	// wcscpy (0x7CA489) in the original, which writes past the 64
+	// characters for a longer text (into the frame and the view's
+	// position); the copy is cut at 63 characters here.
+	int i = 0;
+	for (; i < 63 && text[i] != 0; ++i) {
+		ScreenText[i] = text[i];
+	}
+	ScreenText[i] = 0;
+	EndGameGraphicsFrame = frame;
+}
+
+#include "abstract/abstractclass.h"
+#include "house/houseclass.h"
+#include "techno/technoclass.h"
+#include "terraintype/terraintypeclass.h"
+
+namespace
+{
+
+// Leptons to a cell coordinate the way the executable divides: by 256
+// toward zero, kept as 16 bits.
+short LeptonsToCell(int leptons)
+{
+	return static_cast<short>((leptons + ((leptons >> 31) & 0xFF)) >> 8);
+}
+
+} // namespace
+
+// gamemd 0x6D6590 TacticalClass::CoordsToCell(CellStruct*, CoordStruct*)
+CellStruct * TacticalClass::CoordsToCell(CellStruct * result, Point2D const * client) const
+{
+	RectangleStruct const & view = DSurface::ViewBounds;
+	unsigned const BridgeHead = 0x100;
+	unsigned const BridgeDirection = 0x800;
+
+	// The flat answer.
+	Vector3D<float> vector;
+	vector.X = static_cast<float>(client->X + TacticalPos.X - view.X);
+	vector.Y = static_cast<float>(TacticalPos.Y + client->Y - view.Y);
+	vector.Z = 0.0f;
+	Vector3D<float> transformed;
+	Matrix3D_MatrixApply(&transformed, &IsoTransformMatrix, &vector);
+	int const flatX = FPU::Ftol(transformed.X);
+	int const flatY = FPU::Ftol(transformed.Y);
+	CellStruct const flat{LeptonsToCell(flatX), LeptonsToCell(flatY)};
+	{
+		// The executable projects the position inside the cell back to the
+		// screen here and never reads the answer.
+		CoordStruct const inCell{flatX & 0xFF, flatY & 0xFF, 0};
+		Point2D unused;
+		CoordsToScreen(&unused, &inCell);
+	}
+
+	int const relX = client->X - view.X;
+	int const relY = client->Y - view.Y;
+	int scanY = relY + 180;
+	for (int tries = 0; tries < 180; ++tries, --scanY) {
+		vector.X = static_cast<float>(TacticalPos.X + relX);
+		vector.Y = static_cast<float>(TacticalPos.Y + scanY);
+		vector.Z = 0.0f;
+		Matrix3D_MatrixApply(&transformed, &IsoTransformMatrix, &vector);
+		int const x = FPU::Ftol(transformed.X);
+		int const y = FPU::Ftol(transformed.Y);
+		CellStruct const at{LeptonsToCell(x), LeptonsToCell(y)};
+		CellClass const * const cell = MapClass::Instance.GetCellAt(at);
+		int lifted = scanY - cell->Level * 15;
+		if ((cell->Flags & BridgeHead) != 0) {
+			CellClass const * const east = cell->GetNeighbourCell(FacingType::East);
+			CellClass const * const south = cell->GetNeighbourCell(FacingType::South);
+			bool const along = (cell->Flags & BridgeDirection) != 0;
+			// The far end of the bridge: the cell before it (north, or west
+			// for the other direction) is no bridge head.
+			bool endNorth = false;
+			if (along) {
+				endNorth = (cell->GetNeighbourCell(FacingType::North)->Flags & BridgeHead) == 0;
+			}
+			bool endWest = false;
+			if (!along) {
+				endWest = (cell->GetNeighbourCell(FacingType::West)->Flags & BridgeHead) == 0;
+			}
+			// The near end: the cell after it is no bridge head.
+			bool const endSouth = along && (south->Flags & BridgeHead) == 0;
+			bool const endEast = !along && (east->Flags & BridgeHead) == 0;
+			// The cell beside the bridge, within a level of it, is none.
+			int levelToEast = cell->Level - east->Level;
+			if (levelToEast < 0) {
+				levelToEast = -levelToEast;
+			}
+			bool const besideEast = along && levelToEast <= 1 && (east->Flags & BridgeHead) == 0;
+			int levelToSouth = cell->Level - south->Level;
+			if (levelToSouth < 0) {
+				levelToSouth = -levelToSouth;
+			}
+			bool const besideSouth = !along && levelToSouth <= 1 && (south->Flags & BridgeHead) == 0;
+
+			// The cell's top corner on the screen, lifted by its level.
+			CoordStruct const corner{cell->MapCoords.X * 0x100, cell->MapCoords.Y * 0x100, 0};
+			Point2D screen;
+			CoordsToScreen(&screen, &corner);
+			int const cornerX = screen.X - TacticalPos.X;
+			int const cornerY = screen.Y - TacticalPos.Y + (cell->Level * -30) / 2;
+			if (cornerY <= relY) {
+				if (endSouth || besideSouth) {
+					result->X = at.X;
+					result->Y = static_cast<short>(at.Y + 1);
+					return result;
+				}
+				if (endEast || besideEast) {
+					result->X = static_cast<short>(at.X + 1);
+					result->Y = at.Y;
+					return result;
+				}
+			}
+			if (endNorth || endWest) {
+				int const dx = relX - cornerX;
+				int const dy = relY - cornerY;
+				if ((endNorth && dy - dx / 2 > 15) || (endWest && dx / 2 + dy > 15)) {
+					lifted -= 60;
+				}
+			} else {
+				lifted -= 60;
+			}
+		}
+		if (lifted <= relY) {
+			*result = at;
+			return result;
+		}
+	}
+	*result = flat;
+	return result;
+}
+
+// gamemd 0x6DA380 TacticalClass::GetObjectAt(Point2D const *) const (?)
+ObjectClass * TacticalClass::GetObjectAt(Point2D const * client) const
+{
+	int const atX = TacticalPos.X + client->X;
+	int const atY = TacticalPos.Y + client->Y;
+	ObjectClass * nearest = nullptr;
+	unsigned nearestDistance = 0xFFFFFFFFu;
+	for (int i = 0; i < SelectableCount; ++i) {
+		TacticalSelectableStruct const & entry = TacticalSelectables[i];
+		ObjectClass * const object = entry.Object;
+		if (object == nullptr) {
+			continue;
+		}
+		// The executable asks its second copy of AsTechno (0x40DD20, the
+		// same body as 0x40DD70).
+		TechnoClass * const techno = AbstractClass::AsTechno(object);
+		bool counts = false;
+		if (techno == nullptr) {
+			if (object->GetType() != nullptr && object->GetType()->WhatAmI() == AbstractType::TerrainType
+				&& static_cast<TerrainTypeClass const *>(object->GetType())->IsVeinhole) {
+				counts = true;
+			}
+		} else if (object->IsAlive && !techno->InLimbo) {
+			counts = true;
+			if (!techno->IsOwnedByCurrentPlayer && techno->CloakState == 2) {
+				// The player is not checked for null, as in the original.
+				int const player = HouseClass::CurrentPlayer->ArrayIndex;
+				CoordStruct coords;
+				techno->GetCoords(&coords);
+				Point2D const leptons{coords.X, coords.Y};
+				if (!MapClass::Instance.GetTargetCell(leptons)->IsSensedByHouse(player)) {
+					counts = false;
+				}
+			}
+		}
+		if (!counts) {
+			continue;
+		}
+		int const dy = entry.Y - atY;
+		int const dx = entry.X - atX;
+		// fild dy * dy; fmul 0.5 (the double at 0x7E1738); fild dx * dx;
+		// faddp; _ftol. The half is exact; the sum is of two integers.
+		unsigned const distance = static_cast<unsigned>(
+			FPU::Ftol(FPU::Chop_Add(static_cast<double>(dy * dy) * 0.5, static_cast<double>(dx * dx))));
+		if (distance < nearestDistance && distance < 200) {
+			nearestDistance = distance;
+			nearest = object;
+		}
+	}
+	if (nearest != nullptr) {
+		return nearest;
+	}
+	Point2D const screen{client->X + DSurface::ViewBounds.X, client->Y + DSurface::ViewBounds.Y};
+	CellStruct cell;
+	CoordsToCell(&cell, &screen);
+	return MapClass::Instance.GetCellAt(cell)->FirstObject;
+}
+
+// gamemd 0x6D2420 TacticalClass::FocusOn(CoordStruct*, int)
+void TacticalClass::FocusOn(CoordStruct const * coords, int speed)
+{
+	// The five floats at 0x8428EC.
+	static float const Speeds[5] = {0.0015f, 0.003f, 0.0075f, 0.03f, 0.06f};
+	field_DC = 0.0f;
+	// The index is not checked in the original (the table is followed by
+	// other data); an index outside it gives no speed here.
+	field_D8 = speed >= 0 && speed < 5 ? Speeds[speed] : 0.0f;
+	// CoordsToScreen inlined; the camera position is subtracted and added
+	// back.
+	Point2D target;
+	CoordsToScreen(&target, coords);
+	Point_D0 = target;
+	Point_C8 = TacticalCoord1;
+}
+
+#include "game/typeselecting.h"
+
+// gamemd 0x6DC420 TacticalClass::GetSelectableCount() const (?)
+int TacticalClass::GetSelectableCount() const
+{
+	return SelectableCount;
+}
+
+// gamemd 0x6DC430 TacticalClass::GetSelectable(int) (?)
+ObjectClass * TacticalClass::GetSelectable(int index)
+{
+	return TacticalSelectables[index].Object;
+}
+
+// gamemd 0x6D6170 TacticalClass::GetTacticalCoord1(Point2D *) const (?)
+void TacticalClass::GetTacticalCoord1(Point2D * result) const
+{
+	result->X = TacticalCoord1.X;
+	result->Y = TacticalCoord1.Y;
+}
+
+// gamemd 0x6D6190 TacticalClass::GetTacticalCoord1InView(Point2D *) const (?)
+void TacticalClass::GetTacticalCoord1InView(Point2D * result) const
+{
+	int const cameraY = TacticalPos.Y;
+	int const y = TacticalCoord1.Y;
+	result->X = TacticalCoord1.X - TacticalPos.X;
+	result->Y = y - cameraY;
+}
+
+// gamemd 0x6D6AD0 TacticalClass::GetSlopeIndexAt(CoordStruct const *) const (?)
+unsigned char TacticalClass::GetSlopeIndexAt(CoordStruct const * coords) const
+{
+	Point2D const leptons{coords->X, coords->Y};
+	return MapClass::Instance.GetTargetCell(leptons)->SlopeIndex;
+}
+
+// gamemd 0x6DA740 TacticalClass::UnselectAll() (?)
+void TacticalClass::UnselectAll()
+{
+	// The first selected object is asked to deselect itself until the
+	// list is empty: one that stays listed would hang here, as in the
+	// original.
+	while (ObjectClass::CurrentObjects.Count != 0) {
+		ObjectClass::CurrentObjects.Items[0]->Deselect();
+	}
+	Game::SetLastSelectionCommand(0);
+}
+
+// gamemd 0x6DA160 TacticalClass::ClearBand() (?)
+void TacticalClass::ClearBand()
+{
+	Band.Left = 0;
+	Band.Right = 0;
+	Band.Top = 0;
+	Band.Bottom = 0;
+}
+
+// gamemd 0x6D9FC0 TacticalClass::SetBandEnd(Point2D const *) (?)
+void TacticalClass::SetBandEnd(Point2D const * point)
+{
+	if (Band.Left != 0 || Band.Top != 0) {
+		Band.Right = point->X;
+		Band.Bottom = point->Y;
+	}
 }

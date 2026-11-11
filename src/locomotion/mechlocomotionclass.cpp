@@ -140,3 +140,27 @@ void MechLocomotionClass::Move_To(CoordStruct to)
 	}
 	IsMoving = true; // +0x30
 }
+
+// gamemd 0x5B19A0 MechLocomotionClass::Load(IStream *)
+long MechLocomotionClass::Load(IStream * stream)
+{
+	// The vtables (0x7EDC38, 0x7EDB6C) stored again after a successful
+	// load are the language's part here: the image never replaces them.
+	return Load_Image(stream);
+}
+
+void MechLocomotionClass::Pack_Image(unsigned char * image) const
+{
+	Pack_Base(image, 0x7EDC38u, 0x7EDB6Cu);
+	PutCoord(image, 0x18, MovingDestination);
+	PutCoord(image, 0x24, HeadToCoord);
+	image[0x30] = IsMoving ? 1 : 0;
+}
+
+void MechLocomotionClass::Unpack_Image(unsigned char const * image)
+{
+	LocomotionClass::Unpack_Image(image);
+	MovingDestination = GetCoord(image, 0x18);
+	HeadToCoord = GetCoord(image, 0x24);
+	IsMoving = image[0x30] != 0;
+}

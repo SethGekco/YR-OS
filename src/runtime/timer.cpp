@@ -15,3 +15,10 @@ int CDTimerClass::GetTimeLeft() const
 	}
 	return left;
 }
+
+// gamemd 0x46B640 CDTimerClass::Start(int)
+void CDTimerClass::Start(int duration)
+{
+	StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+	TimeLeft = duration;                // +0x08
+}

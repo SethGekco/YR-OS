@@ -35,6 +35,8 @@ struct ScenarioVariable
 	bool Value = false;  // +0x28
 };
 
+class CellClass;
+
 class ScenarioClass
 {
 public:
@@ -90,12 +92,39 @@ public:
 	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
 	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
+	// (?) Waypoint helpers, named by behavior: the map's cell at waypoint
+	// `index`; waypoint `index` set to `cell`; every waypoint set to
+	// UndefinedWaypointCell. The index is not checked.
+	CellClass * GetWaypointCell(int index) const;
+	void SetWaypoint(int index, CellStruct cell);
+	void ClearWaypoints();
+
+	// (?) The house index of starting position `position` (0..15), -1
+	// outside that. Named by behavior.
+	int GetHouseIndex(int position) const;
+
+	// (?) Takes `name` as the scenario's file name: at most 260 bytes,
+	// the last one always 0. Nothing for null. Named by behavior.
+	void SetFileName(char const * name);
+
+	// (?) Sets global variable `index` to `value` and answers what it was
+	// before; a change is flagged in VariablesChanged and told to the tags
+	// (TagClass::NotifyGlobalChanged). An index of 50 or more answers
+	// false and changes nothing. Named by behavior.
+	bool SetGlobalVariable(unsigned index, bool value);
+
+	// (?) The same for local variable `index` (below 100;
+	// TagClass::NotifyLocalChanged). Named by behavior.
+	bool SetLocalVariable(unsigned index, bool value);
+
+	char FileName[0x104] = {};            // +0x125C
 	ScenarioVariable GlobalVariables[GlobalVariableCount];  // +0x1C88
 	ScenarioVariable LocalVariables[LocalVariableCount];    // +0x248A
 	bool TrainCrate = false;              // +0x34A5
 	bool TiberiumGrowthEnabled = false;   // +0x34A6
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
+	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
 	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
 	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
 	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward

@@ -1,5 +1,6 @@
 #include "runtime/storageclass.h"
 
+#include "runtime/fpu.h"
 #include "types/tiberiumclass.h"
 
 // gamemd 0x6C95E0 StorageClass::StorageClass()
@@ -79,4 +80,18 @@ int StorageClass::GetTotalValue() const
 		}
 	}
 	return total;
+}
+
+// gamemd 0x6C9740 StorageClass::Add(StorageClass *, StorageClass const *) (?)
+StorageClass * StorageClass::Add(StorageClass * result, StorageClass const * other)
+{
+	// fld / fadd / fstp of floats: each sum is made on the x87 (chopped)
+	// and stored as a float (chopped again).
+	for (int i = 0; i < TiberiumCount; ++i) {
+		Tiberiums[i] = FPU::Chop_To_Float(FPU::Chop_Add(other->Tiberiums[i], Tiberiums[i]));
+	}
+	for (int i = 0; i < TiberiumCount; ++i) {
+		result->Tiberiums[i] = Tiberiums[i];
+	}
+	return result;
 }

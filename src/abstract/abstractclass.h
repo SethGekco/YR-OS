@@ -5,6 +5,7 @@
 class CRCEngine;
 class HouseClass;
 class TechnoClass;
+struct IStream;
 
 // RTTI kinds (YRpp AbstractType), the 74 values of the executable's name
 // table at 0x816EE0 (AbstractClass::GetRTTIName). The concrete classes'
@@ -117,7 +118,8 @@ public:
 	AbstractClass();
 	explicit AbstractClass(NoInit);
 
-	virtual ~AbstractClass() = default;
+	// Slot 8 (+0x20): nothing but the vtables (see the definition).
+	virtual ~AbstractClass();
 
 	// Slot 0 (+0x00), IUnknown: 0x80004003 (E_POINTER) without `out`;
 	// `*out` is cleared, then set to the object for IUnknown,
@@ -252,6 +254,44 @@ public:
 	// Slot 23 (+0x5C): one logic frame. Nothing here.
 	// gamemd 0x410570 AbstractClass::Update()
 	virtual void Update() {}
+
+	// (?) The part every class's Load (slot 5) starts with; not a vtable
+	// slot itself (a __stdcall taking the object and the stream), named
+	// by behavior. 0x80004003 (E_POINTER) without a stream. Reads four
+	// bytes, the address the object had when it was saved, and tells the
+	// swizzle manager that this object now stands for it (Here_I_Am);
+	// then reads Size() bytes (slot 12) of object image; RefCount is kept
+	// across that. A failed read is answered as it is (after the first,
+	// nothing more is done).
+	//
+	// Deliberate change: the executable reads the image straight over
+	// the object's memory (the caller then runs the no-init constructor
+	// to put the vtables back). An object here does not have the
+	// executable's layout, so the image is read into a block and handed
+	// to Unpack_Image, which takes the fields it knows out of it; after a
+	// failed read the object keeps its fields.
+	long Internal_Load(IStream * stream);
+
+	// (?) The part every class's Save (slot 6) starts with, likewise not
+	// a slot: 0x80004003 without a stream; writes four bytes, the
+	// object's address (cut to 32 bits here), then Size() bytes of object
+	// image, and with `clearDirty` and both writes done clears Dirty.
+	//
+	// Deliberate change, as in Internal_Load: the image written is the
+	// block Pack_Image fills, not the object's memory.
+	long Internal_Save(IStream * stream, int clearDirty);
+
+	// Not game functions: the object as the executable has it in memory,
+	// `Size()` bytes, for Internal_Save and Internal_Load (the same pair
+	// LocomotionClass has). Pack_Image fills a zeroed block with the
+	// fields at their original offsets; what a class does not declare
+	// stays zero, the four vtable pointers at +0x00 .. +0x0C included.
+	// Unpack_Image takes them back. A derived class extends both with its
+	// own fields and calls its base's. A class whose Size() is below
+	// AbstractClass's 0x24 bytes (the abstract ones answer 0) has no
+	// image and neither is called.
+	virtual void Pack_Image(unsigned char * image) const;
+	virtual void Unpack_Image(unsigned char const * image);
 
 	// `object` when it is one of the four TechnoClass kinds (unit, aircraft,
 	// building, infantry), otherwise null. Null in gives null out (?).

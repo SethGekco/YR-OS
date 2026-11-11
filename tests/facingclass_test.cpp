@@ -86,9 +86,14 @@ int main()
 	CheckRaw("short turn: at the target at once", small.Current(), 0x0800);
 
 	// No rate of turn: the facing is always the desired one, no timer.
+	// (The constructor, 0x4C91C0, stamps the timer with the frame it runs
+	// on and leaves nothing on it.)
 	FacingClass instant;
+	int const born = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = born + 5;
 	instant.SetDesired(DirStruct{0x2000, 0});
-	Check("no ROT: timer untouched", instant.RotationTimer.StartTime == -1);
+	Unsorted::CurrentFrame = born;
+	Check("no ROT: timer untouched", instant.RotationTimer.StartTime == born && instant.RotationTimer.TimeLeft == 0);
 	Check("no ROT: not rotating", !instant.IsRotating());
 	CheckRaw("no ROT: at the target", instant.Current(), 0x2000);
 
@@ -100,6 +105,7 @@ int main()
 	// Quirk: a stopped timer with a negative TimeLeft counts as rotating.
 	FacingClass odd;
 	odd.ROT.Raw = 0x1000;
+	odd.RotationTimer.StartTime = -1;
 	odd.RotationTimer.TimeLeft = -1;
 	Check("negative time left counts as rotating", odd.IsRotating());
 

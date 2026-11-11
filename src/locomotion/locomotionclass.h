@@ -4,21 +4,37 @@
 #include "graphics/matrix3d.h"
 #include "runtime/structures.h"
 
+class FacingClass;
 class ObjectClass;
-struct IStream;             // the platform's stream interface; only passed along
+struct IStream;             // the platform's stream interface (platform/com.h)
 enum class Layer : int;     // object/objectclass.h
 enum class MarkType : int;  // object/objectclass.h
 
+class LocomotionClass;
+
 // The interface of a locomotor that can sit on top of another one and hand
 // control back to it (YRpp Interfaces.h, {92FEA800-A184-11D1-B70A-
-// 00A024DDAFD1}). Only the reference a holder gives up is declared: the
-// interface's own methods (Begin_Piggyback, End_Piggyback, ...) wait for
-// the first locomotor that implements it. A locomotor that does derives
-// from both classes and answers this interface from QueryInterface.
+// 00A024DDAFD1}), in the interface's order. A locomotor that implements it
+// derives from both classes and answers this interface from
+// QueryInterface; its one QueryInterface, AddRef and Release serve both
+// bases (the executable's entries on this interface move `this` back and
+// jump to the main ones).
 class IPiggyback
 {
 public:
-	virtual unsigned long Release() = 0;
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // slot 0
+	virtual unsigned long AddRef() = 0;                                        // slot 1
+	virtual unsigned long Release() = 0;                                       // slot 2
+	// Slot 3: takes `pointer` as the locomotor to hand control back to.
+	virtual long Begin_Piggyback(LocomotionClass * pointer) = 0;
+	// Slot 4: gives that locomotor back in `*pointer`.
+	virtual long End_Piggyback(LocomotionClass ** pointer) = 0;
+	// Slot 5: whether the ride may end now.
+	virtual bool Is_Ok_To_End() = 0;
+	// Slot 6: the class id of the locomotor underneath.
+	virtual long Piggyback_CLSID(ClassID * classId) = 0;
+	// Slot 7: whether a locomotor is held underneath.
+	virtual bool Is_Piggybacking() = 0;
 
 protected:
 	~IPiggyback() = default;
@@ -44,11 +60,13 @@ union VoxelIndexKey
 // AddRef and Release (0x4D0510, 0x4D0520, 0x4D0530: `this` moved back four
 // bytes, then a jump) are the same functions. Save (0x55AA60) and the
 // worker of the derived Loads (0x55AAC0) move the object's raw memory image
-// through an IStream; they wait for a stream model (MERGE: LocomotionClass
-// persistence), so Save is a pure slot here. The fields keep their
-// offsets. Converted from gamemd 0x55A6C0-0x55AD10 and the small entries at
-// 0x4B4C30-0x4B6690; the methods not listed belong to the derived
-// locomotors.
+// through an IStream (src/platform/com.h). The host object is laid out
+// differently (wider pointers, one vtable pointer), so the image is built
+// and taken apart field by field at the executable's offsets by
+// Pack_Image / Unpack_Image, which every derived locomotor extends with
+// its own fields. The fields keep their offsets in the comments. Converted
+// from gamemd 0x55A6C0-0x55AD10 and the small entries at 0x4B4C30-0x4B6690;
+// the methods not listed belong to the derived locomotors.
 class LocomotionClass
 {
 public:
@@ -99,17 +117,31 @@ public:
 
 	// IPersistStream slot 5. LocomotionClass's entry is the shared stub
 	// 0x4C9150 as well; each derived locomotor's entry calls the base's
-	// worker 0x55AAC0 and stores its own vtables again.
+	// worker 0x55AAC0 (Load_Image below) and stores its own vtables again.
 	virtual long Load(IStream * stream)
 	{
 		(void)stream;
 		return 0;
 	}
 
-	// IPersistStream slot 6 (0x55AA60, the one entry of every locomotor):
-	// writes the object's address, then its memory image (Size() bytes),
-	// and clears Dirty when asked. Not converted.
-	virtual long Save(IStream * stream, int clearDirty) = 0;
+	// The worker of every derived Load (YRpp calls it LocomotionClass::Load;
+	// the base's vtable slot holds the stub above, so it has a name of its
+	// own here): 0x80004003 (E_POINTER) without a stream. Reads the four
+	// bytes the object was saved under and announces this object for that
+	// id (SwizzleManagerClass::Here_I_Am); a failed read answers its
+	// HRESULT and does nothing else. Then reads the image, Size() bytes,
+	// over the object: every field comes from the stream except RefCount,
+	// which is kept. Owner and LinkedTo hold saved ids then and are handed
+	// to the swizzle manager (LinkedTo first), also when the second read
+	// failed, whose HRESULT is the answer.
+	long Load_Image(IStream * stream);
+
+	// IPersistStream slot 6 (the one entry of every locomotor): 0x80004003
+	// without a stream; writes the object's id (its address, four bytes),
+	// then its memory image (Size() bytes), and clears Dirty when both
+	// writes succeeded and `clearDirty` is set. Answers the HRESULT of the
+	// last write made.
+	virtual long Save(IStream * stream, int clearDirty);
 
 	// IPersistStream slot 7: the most bytes Save writes: Size() plus the
 	// four-byte prefix, as a 64-bit count; 0x80004003 without `size`.
@@ -166,7 +198,8 @@ public:
 	// locomotor has a body of its own (Drive 0x4B4820, DropPod 0x4B64D0,
 	// Fly 0x4CFCF0, Hover 0x517100, Jumpjet 0x54B8D0, Mech 0x5B19D0,
 	// Rocket 0x663460, Ship 0x6A3E50, Teleport 0x719E20, Tunnel 0x72A1A0,
-	// Walk 0x75C7E0), none converted (no locomotor class exists yet).
+	// Walk 0x75C7E0); the ones of the classes that exist under
+	// src/locomotion/ are converted there.
 	virtual Layer In_Which_Layer() { return static_cast<Layer>(0); }
 
 	virtual void Force_Immediate_Destination(CoordStruct coord); // slot 30: nothing
@@ -227,6 +260,49 @@ public:
 	bool Powered;            // +0x10
 	bool Dirty;              // +0x11
 	int RefCount;            // +0x14
+
+	// Not a game function: the part the Hover and Jumpjet Draw_Matrix
+	// bodies (0x513F40, 0x54DCC0) share instruction for instruction, the
+	// matrix of a tilted body. The cache key is voided and the result is
+	// lift * base * tilt, where `base` is LocomotionClass::Draw_Matrix:
+	// `lift` raises the body by |sin sideways| * VoxelScaleX + |sin
+	// forwards| * VoxelScaleY (truncated), `tilt` moves it along X by
+	// VoxelScaleY - trunc(VoxelScaleY * cos forwards) and along Y by
+	// VoxelScaleX - trunc(VoxelScaleX * cos sideways) (each truncated
+	// again; the X shift negated for a forward angle below zero, the Y
+	// shift for a sideways angle above zero) and turns it about X by the
+	// sideways angle and about Y by the forward one (the linked object's
+	// AngleRotatedSideways / AngleRotatedForwards, its type's scales).
+	Matrix3D Tilted_Draw_Matrix(VoxelIndexKey * key);
+
+	// Not game functions: the object's memory image as the executable lays
+	// it out, `Size()` bytes (see the class comment). Pack_Image fills a
+	// zeroed block: the two vtable addresses of the class, pointers as
+	// four-byte ids (the low 32 bits of the host address: MERGE with the
+	// id scheme of the save path once it is whole), the fields at their
+	// offsets; what a class does not declare stays zero. Unpack_Image
+	// stores the fields back, pointers as their ids, and leaves RefCount
+	// alone. The base's part is the first 0x18 bytes; a derived class
+	// calls the base and adds its own. `vtables` are the addresses Pack
+	// writes at +0x00 and +0x04.
+	virtual void Pack_Image(unsigned char * image) const;
+	virtual void Unpack_Image(unsigned char const * image);
+	void Pack_Base(unsigned char * image, unsigned persistVtable, unsigned locomotionVtable) const;
+
+	// Little-endian access to an image, and a pointer's four-byte id.
+	static void Put32(unsigned char * image, int offset, unsigned value);
+	static unsigned Get32(unsigned char const * image, int offset);
+	static void Put64(unsigned char * image, int offset, unsigned long long value);
+	static unsigned long long Get64(unsigned char const * image, int offset);
+	static unsigned IdOf(void const * pointer);
+	static void PutDouble(unsigned char * image, int offset, double value);
+	static double GetDouble(unsigned char const * image, int offset);
+	static void PutCoord(unsigned char * image, int offset, CoordStruct const & value);
+	static CoordStruct GetCoord(unsigned char const * image, int offset);
+	// A FacingClass (0x18 bytes: the two facings, the timer's three words,
+	// the rate of turn).
+	static void PutFacing(unsigned char * image, int offset, FacingClass const & value);
+	static FacingClass GetFacing(unsigned char const * image, int offset);
 
 	// (?) Live locomotors, counted by AddRef and Release. Named by
 	// behavior.

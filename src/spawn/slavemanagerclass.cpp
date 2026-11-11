@@ -129,3 +129,99 @@ bool SlaveManagerClass::ShouldWakeUpNow()
 	}
 	return false;
 }
+
+#include "audio/vocclass.h"
+#include "housetype/housetypeclass.h"
+#include "side/sideclass.h"
+
+namespace
+{
+
+// TechnoClass slot 245 (+0x3D4), SetOwningHouse(HouseClass *, bool): not
+// declared yet (TechnoClass's body 0x7014A0 and FootClass's 0x4DBED0 are
+// not converted, and the slot cannot be left pure from this range). The
+// call is made as soon as the slot exists; until then a freed slave keeps
+// its house.
+template <typename Slave>
+void Slave_SetOwningHouse(Slave * slave, HouseClass * house)
+{
+	if constexpr (requires { slave->SetOwningHouse(house, true); }) {
+		slave->SetOwningHouse(house, true);
+	} else {
+		(void)slave; (void)house;
+	}
+}
+
+// ObjectClass slot 91 (+0x16C), ReceiveDamage: not declared yet (another
+// range's header; its bodies wait for TagClass::RaiseEvent). The call is
+// made as soon as the slot exists; until then a slave with no house to go
+// to is left as it is.
+template <typename Slave>
+void Slave_TakeDamage(Slave * slave, int * damage, WarheadTypeClass * warhead)
+{
+	if constexpr (requires { slave->ReceiveDamage(damage, 0, warhead, nullptr, false, false, nullptr); }) {
+		slave->ReceiveDamage(damage, 0, warhead, nullptr, false, false, nullptr);
+	} else {
+		(void)slave; (void)damage; (void)warhead;
+	}
+}
+
+} // namespace
+
+// gamemd 0x6B0AE0 SlaveManagerClass::Killed(TechnoClass*, HouseClass*)
+void SlaveManagerClass::Killed(TechnoClass * killer, HouseClass * houseKiller)
+{
+	if (Owner == nullptr) {
+		return;
+	}
+	// The first house of the Civilian side, looked for whether or not it
+	// is needed; the house count is read before the side is looked up.
+	int const houseCount = HouseClass::ArrayCount;
+	HouseClass * civilian = nullptr;
+	int const side = SideClass::FindIndex("Civilian");
+	for (int i = 0; i < houseCount; ++i) {
+		if (HouseClass::ArrayItems[i]->Type->SideIndex == side) {
+			civilian = HouseClass::ArrayItems[i];
+			break;
+		}
+	}
+	InfantryClass * firstFreed = nullptr;
+	for (int i = SlaveNodes_Count - 1; i >= 0; --i) {
+		InfantryClass * const slave = SlaveNodes_Items[i]->Slave;
+		if (slave == nullptr || !Game::IsActive) {
+			continue;
+		}
+		slave->SlaveOwner = nullptr;
+		if (slave->InLimbo) {
+			slave->RegisterDestruction(killer);
+			slave->UnInit();
+			continue;
+		}
+		HouseClass * house;
+		if (killer == nullptr) {
+			house = houseKiller;
+			if (houseKiller == nullptr) {
+				house = civilian;
+				if (civilian == nullptr) {
+					int damage = slave->Health;
+					Slave_TakeDamage(slave, &damage, RulesClass::Instance->C4Warhead);
+					continue;
+				}
+			}
+		} else {
+			house = killer->Owner;
+		}
+		Slave_SetOwningHouse(slave, house);
+		slave->Guard();
+		slave->Cheer(true);
+		if (firstFreed == nullptr) {
+			firstFreed = slave;
+		}
+	}
+	if (Game::IsActive && firstFreed != nullptr && Unsorted::ScenarioInit == 0
+		&& RulesClass::Instance->SlavesFreeSound != -1) {
+		CoordStruct const where = firstFreed->Location;
+		VocClass::PlayAt(RulesClass::Instance->SlavesFreeSound, where, nullptr);
+	}
+	Owner = nullptr;
+}

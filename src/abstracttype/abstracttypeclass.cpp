@@ -112,3 +112,14 @@ bool AbstractTypeClass::SaveToINI(INIClass * ini)
 	}
 	return true;
 }
+
+#include "runtime/crc.h"
+
+// gamemd 0x410BE0 AbstractTypeClass::ComputeCRC(CRCEngine &) const
+void AbstractTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc);
+	crc(static_cast<char const *>(ID));          // +0x24
+	crc(static_cast<char const *>(Name));        // +0x64
+	crc(static_cast<char const *>(UINameLabel)); // +0x3D
+}

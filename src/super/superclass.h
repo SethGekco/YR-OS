@@ -118,6 +118,22 @@ public:
 
 	// The superweapons whose timers the sidebar shows: the
 	// DynamicVectorClass<SuperClass*> at 0xA83D50.
+	// (?) The three small functions SuperClass's code keeps out of line,
+	// members of the timer and of the vector in the executable; statics
+	// here because those headers belong to the shared runtime. Named by
+	// behavior.
+	//
+	// Stops a running timer, keeping the frames it had left (none when it
+	// had run out). A stopped timer is left alone.
+	static void PauseTimer(CDTimerClass & timer);
+	// Starts a stopped timer from this frame with what it has left. A
+	// running timer is left alone.
+	static void ResumeTimer(CDTimerClass & timer);
+	// Takes the first entry equal to `item` out of `vector` (found through
+	// the vector's FindItemIndex slot), closing the gap; false when there
+	// is none.
+	static bool RemoveItem(DynamicVectorClass<SuperClass *> & vector, SuperClass * const & item);
+
 	static DynamicVectorClass<SuperClass *> ShowTimers;
 
 	// Every superweapon instance: the DynamicVectorClass<SuperClass*> at

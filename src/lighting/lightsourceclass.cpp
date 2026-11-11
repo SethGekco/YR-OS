@@ -1,5 +1,7 @@
 #include "lighting/lightsourceclass.h"
 
+#include "runtime/fpu.h"
+
 DynamicVectorClass<LightSourceClass *> LightSourceClass::Array;
 
 // gamemd 0x554760 LightSourceClass::LightSourceClass(int, int, int, int, int, int, int, int)
@@ -61,3 +63,69 @@ template bool DynamicVectorClass<LightSourceClass::PendingCellClass *>::SetCapac
 template void DynamicVectorClass<LightSourceClass::PendingCellClass *>::Clear();
 // gamemd 0x555750 DynamicVectorClass<LightSourceClass::PendingCellClass *>::FindItemIndex(LightSourceClass::PendingCellClass * const &) const
 template int DynamicVectorClass<LightSourceClass::PendingCellClass *>::FindItemIndex(LightSourceClass::PendingCellClass * const &) const;
+
+// gamemd 0x5558E0 Lighting::NormalizeTint(int *, int *, int *, int *, int *) (?)
+void Lighting::NormalizeTint(int * scale, int * intensity, int * red, int * green, int * blue)
+{
+	// Zero for anything not above zero, then at most 2000.
+	*red = *red <= 0 ? 0 : *red;
+	*green = *green <= 0 ? 0 : *green;
+	*blue = *blue <= 0 ? 0 : *blue;
+	*red = *red >= 2000 ? 2000 : *red;
+	*green = *green >= 2000 ? 2000 : *green;
+	*blue = *blue >= 2000 ? 2000 : *blue;
+
+	*scale = 0x10000;
+	int const r = *red;
+	int const g = *green;
+	if (!(r == 1000 && g == 1000 && *blue == 1000)) {
+		bool neutral = false;
+		if (g <= r && r >= *blue) {
+			// Red leads. component * 65536.0 (0x7ED088) * 0.001 (0x7E3818),
+			// each product chopped as the x87 does.
+			double const product = FPU::Chop_Multiply(static_cast<double>(r) * 65536.0, 0.001);
+			*scale = FPU::Ftol(product);
+			if (*scale < 0x42) {
+				neutral = true;
+			} else {
+				*red = 1000;
+				// Divided by the product itself, not by the truncated scale.
+				*green = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*green) * 65536.0, product));
+				*blue = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*blue) * 65536.0, product));
+			}
+		} else if (g > r && g >= *blue) {
+			// Green leads.
+			*scale = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(g) * 65536.0, 0.001));
+			if (*scale < 0x42) {
+				neutral = true;
+			} else {
+				*green = 1000;
+				*red = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*red) * 65536.0, static_cast<double>(*scale)));
+				*blue = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*blue) * 65536.0, static_cast<double>(*scale)));
+			}
+		} else {
+			// Blue leads.
+			*scale = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(*blue) * 65536.0, 0.001));
+			if (*scale < 0x42) {
+				neutral = true;
+			} else {
+				*blue = 1000;
+				*red = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*red) * 65536.0, static_cast<double>(*scale)));
+				*green = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*green) * 65536.0, static_cast<double>(*scale)));
+			}
+		}
+		if (neutral) {
+			*scale = 0x10000;
+			*red = 1000;
+			*green = 1000;
+			*blue = 1000;
+			*intensity = 0;
+		} else {
+			// A signed 32-bit product, shifted down arithmetically.
+			*intensity = static_cast<int>(static_cast<unsigned>(*scale) * static_cast<unsigned>(*intensity)) >> 16;
+		}
+	}
+	if (*intensity >= 2000) {
+		*intensity = 2000;
+	}
+}

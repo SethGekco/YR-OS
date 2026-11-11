@@ -561,3 +561,29 @@ bool TEventClass::HasOccured(int eventKind, HouseClass * house, ObjectClass * ob
 	}
 	return true;
 }
+
+// The vector functions the executable holds for TEventClass *: byte for byte the
+// template bodies of runtime/vectorclass.h (each compared with the
+// instantiation the template was converted from).
+// gamemd 0x71FE60 VectorClass<TEventClass *>::~VectorClass() (deleting)
+// gamemd 0x71FEB0 DynamicVectorClass<TEventClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TEventClass *>::~VectorClass();
+// gamemd 0x71FC00 VectorClass<TEventClass *>::operator==(VectorClass<TEventClass *> const &) const
+template bool VectorClass<TEventClass *>::operator==(VectorClass<TEventClass *> const &) const;
+// gamemd 0x71FC40 VectorClass<TEventClass *>::SetCapacity(int, TEventClass * *)
+template bool VectorClass<TEventClass *>::SetCapacity(int, TEventClass * *);
+// gamemd 0x71FD80 DynamicVectorClass<TEventClass *>::SetCapacity(int, TEventClass * *)
+template bool DynamicVectorClass<TEventClass *>::SetCapacity(int, TEventClass * *);
+// gamemd 0x71FCF0 VectorClass<TEventClass *>::Clear()
+template void VectorClass<TEventClass *>::Clear();
+// gamemd 0x71FBA0 DynamicVectorClass<TEventClass *>::Clear()
+template void DynamicVectorClass<TEventClass *>::Clear();
+// gamemd 0x71FD20 VectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) const
+template int VectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) const;
+// gamemd 0x71FE30 DynamicVectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) const
+template int DynamicVectorClass<TEventClass *>::FindItemIndex(TEventClass * const &) const;
+// gamemd 0x71FD60 VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const
+// gamemd 0x71FBD0 VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const (the DynamicVectorClass vtable's copy)
+template int VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const;
+// gamemd 0x71FBF0 VectorClass<TEventClass *>::GetItem(int) const
+template TEventClass * VectorClass<TEventClass *>::GetItem(int) const;

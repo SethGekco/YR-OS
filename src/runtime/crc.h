@@ -30,6 +30,9 @@ public:
 	void operator()(float datum);
 	void operator()(double datum);
 
+	// A C string's characters without the terminator; nothing for null.
+	void operator()(char const * string);
+
 private:
 	// Stages one byte; shared by the char and bool operators.
 	void Stage(unsigned char datum);

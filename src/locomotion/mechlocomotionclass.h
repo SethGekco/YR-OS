@@ -9,7 +9,7 @@
 // LocomotionClass; the offsets are from the start of the object.
 //
 // Not yet converted, and pure here: Process (slot 16, 0x5B0060, with its
-// worker 0x5B01C0) and the stream's Load (0x5B19A0).
+// worker 0x5B01C0).
 class MechLocomotionClass : public LocomotionClass
 {
 public:
@@ -22,9 +22,10 @@ public:
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
 	long GetClassID(ClassID * id) override;
 
-	// IPersistStream slot 5 (0x5B19A0, not converted: the base's worker
-	// 0x55AAC0, then the vtables again).
-	long Load(IStream * stream) override = 0;
+	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
+	// it gives; the executable stores the two vtables again after a load
+	// that succeeded.
+	long Load(IStream * stream) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x5B1B40 MechLocomotionClass::Size()
@@ -72,4 +73,9 @@ public:
 	CoordStruct MovingDestination; // +0x18  where the walker was told to go
 	CoordStruct HeadToCoord;       // +0x24  the cell center it is stepping to
 	bool IsMoving;                 // +0x30
+
+	// The memory image (see LocomotionClass): the base's part and the
+	// three fields above.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 };

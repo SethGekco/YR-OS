@@ -202,6 +202,22 @@ public:
 	int RadLevelMax = 0;           // +0x180C  the level a cell reports at most
 	int RadLevelDelay = 0;         // +0x1810  frames between two steps down of a site's level
 
+	// [General] VeteranRatio (the share of its own cost in kills that
+	// makes an object a veteran) and VeteranCap (the most experience an
+	// object holds), read at 0x66D530.
+	double VeteranRatio = 0.0;  // +0x668
+	double VeteranCap = 0.0;    // +0x698
+
+	// [General] VeteranSight (the factor on the sight of a veteran with the
+	// SIGHT ability; 0 for none) and LeptonsPerSightIncrease (the height
+	// that adds a tenth to an object's sight), read at 0x66D530.
+	double VeteranSight = 0.0;        // +0x680
+	int LeptonsPerSightIncrease = 0;  // +0x16BC
+
+	// [AudioVisual] SlavesFreeSound (a sound index, -1 none), read at
+	// 0x6691E0.
+	int SlavesFreeSound = -1;  // +0x234
+
 	// [CombatDamage] C4Warhead, read at 0x66BBB0.
 	WarheadTypeClass * C4Warhead = nullptr;  // +0xFA8
 

@@ -63,3 +63,83 @@ ColorStruct * ScaleColor(ColorStruct * result, ColorStruct const * color, float 
 	result->B = ClampChannel(FPU::Chop_Multiply(color->B, factor));
 	return result;
 }
+
+// gamemd 0x661350 ColorDistance(ColorStruct const &, ColorStruct const &) (?)
+int ColorDistance(ColorStruct const & color, ColorStruct const & other)
+{
+	int red = static_cast<int>(color.R) - static_cast<int>(other.R);
+	if (red < 0) {
+		red = -red;
+	}
+	int green = static_cast<int>(color.G) - static_cast<int>(other.G);
+	if (green < 0) {
+		green = -green;
+	}
+	int blue = static_cast<int>(color.B) - static_cast<int>(other.B);
+	if (blue < 0) {
+		blue = -blue;
+	}
+	return blue * 3 + (red + green * 2) * 2;
+}
+
+// gamemd 0x626200 ClosestPaletteIndex(ColorStruct const *, ColorStruct const &) (?)
+int ClosestPaletteIndex(ColorStruct const * palette, ColorStruct const & color)
+{
+	int best = 0;
+	int bestDistance = -1;
+	for (int i = 0; i < 256; ++i) {
+		int const distance = ColorDistance(color, palette[i]);
+		if (bestDistance == -1 || distance < bestDistance) {
+			bestDistance = distance;
+			best = i;
+		}
+	}
+	return best;
+}
+
+// gamemd 0x6613A0 ColorToHSV(ColorStruct const &, HSVColor *) (?)
+void ColorToHSV(ColorStruct const & color, HSVColor * result)
+{
+	unsigned const red = color.R;
+	unsigned const green = color.G;
+	unsigned const blue = color.B;
+	unsigned largest = red;
+	if (red <= green) {
+		largest = green;
+	}
+	if (largest < blue) {
+		largest = blue;
+	}
+	unsigned smallest = red;
+	if (green <= red) {
+		smallest = green;
+	}
+	if (blue < smallest) {
+		smallest = blue;
+	}
+	unsigned char hue = 0;
+	int saturation = 0;
+	if (largest != 0) {
+		unsigned const spread = largest - smallest;
+		saturation = static_cast<int>(spread * 0xFF) / static_cast<int>(largest);
+		if (saturation != 0) {
+			// How far each channel is below the largest, 0..255.
+			unsigned const top = largest * 0xFF;
+			unsigned const redPart = (top - red * 0xFF) / spread;
+			unsigned const greenPart = (top - green * 0xFF) / spread;
+			unsigned const bluePart = (top - blue * 0xFF) / spread;
+			unsigned angle;
+			if (largest == red) {
+				angle = smallest != green ? 0x100 - greenPart : bluePart + 0x500;
+			} else if (largest == green) {
+				angle = smallest == blue ? redPart + 0x100 : 0x300 - bluePart;
+			} else {
+				angle = smallest != red ? 0x500 - redPart : greenPart + 0x300;
+			}
+			hue = static_cast<unsigned char>(angle / 6);
+		}
+	}
+	result->Hue = hue;
+	result->Saturation = static_cast<unsigned char>(saturation);
+	result->Value = static_cast<unsigned char>(largest);
+}

@@ -145,6 +145,9 @@ int main()
 		notFlaggedAsFoot.CurrentJumpjetMapCoords = CellStruct{1, 1};
 		Check("without the Foot flag it is recorded but not told", cell.TryAssignJumpjet(&notFlaggedAsFoot)
 			&& cell.Jumpjet == &notFlaggedAsFoot && notFlaggedAsFoot.CurrentJumpjetMapCoords == CellStruct{1, 1});
+		// (A foot's destructor, 0x4D3590, looks the cell it occupies up on
+		// the map, which is gone by then: this one occupies none.)
+		notFlaggedAsFoot.CurrentJumpjetMapCoords = CellStruct{0, 0};
 		MapClass::Instance.CellItems = nullptr;
 		MapClass::Instance.CellCapacity = 0;
 	}

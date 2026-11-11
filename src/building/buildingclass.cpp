@@ -718,3 +718,50 @@ SHPStruct * BuildingClass::GetImage() const
 	}
 	return Type->LoadBuildup(); // slot 48
 }
+
+#include "game/initialvalues.h"
+
+namespace {
+
+// What both disguise-detector slots share: the cell to work from and the
+// walk over the circle.
+template<class Visit>
+void AroundBuilding(BuildingClass const * building, CellStruct cell, int range, Visit visit)
+{
+	// 0x89C818: this file's copy of the zero cell.
+	if (cell.X == InitialValues::g_89c818 && cell.Y == InitialValues::g_89c81a) {
+		CoordStruct where;
+		building->GetCoords(&where); // slot 18
+		cell.X = static_cast<short>((where.X + ((where.X >> 31) & 0xFF)) >> 8);
+		cell.Y = static_cast<short>((where.Y + ((where.Y >> 31) & 0xFF)) >> 8);
+	}
+	for (int dy = -range; dy < range; ++dy) {
+		for (int dx = -range; dx < range; ++dx) {
+			if (dx * dx + dy * dy < range * range) {
+				CellStruct const at{static_cast<short>(cell.X + dx), static_cast<short>(cell.Y + dy)};
+				visit(MapClass::Instance.GetCellAt(at));
+			}
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x455A80 BuildingClass::DisguiseDetectorActivate(CellStruct)
+void BuildingClass::DisguiseDetectorActivate(CellStruct cell)
+{
+	if (!IsPowerOnline()) { // slot 212
+		return;
+	}
+	int const range = Type->DetectDisguiseRange;                      // +0x520, +0x5F4
+	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);  // +0x21C, +0x30
+	AroundBuilding(this, cell, range, [owner](CellClass * under) { under->DisguiseSensors_AddOfHouse(owner); });
+}
+
+// gamemd 0x455980 BuildingClass::DisguiseDetectorDeactivate(CellStruct)
+void BuildingClass::DisguiseDetectorDeactivate(CellStruct cell)
+{
+	int const range = Type->DetectDisguiseRange;
+	unsigned const owner = static_cast<unsigned>(Owner->ArrayIndex);
+	AroundBuilding(this, cell, range, [owner](CellClass * under) { under->DisguiseSensors_RemOfHouse(owner); });
+}

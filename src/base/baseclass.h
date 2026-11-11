@@ -3,7 +3,9 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+class BuildingClass;
 class CRCEngine;
+class HouseClass;
 
 // One planned building of an AI base (YRpp HouseClass.h, class
 // BaseNodeClass), 16 bytes.
@@ -43,5 +45,14 @@ public:
 	// a null node.
 	int FailedToPlaceNode(BaseNodeClass * node);
 
+	// (?) Notes that `building` stands: a building of this base's house
+	// marks the node planned for its type at its cell (slot 110) as placed
+	// with no failed attempts. When there is no such node, or the
+	// building is another house's, a building whose type unpacks into a
+	// vehicle (UndeploysInto) marks the first unplaced node of its type
+	// instead. Named by behavior.
+	void MarkNodePlaced(BuildingClass * building);
+
 	DynamicVectorClass<BaseNodeClass> BaseNodes; // +0x04
+	HouseClass * Owner = nullptr;                // +0x74
 };

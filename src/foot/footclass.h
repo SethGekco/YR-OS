@@ -31,6 +31,34 @@ public:
 	// those told when a team goes away, and carries AbstractFlag::Foot.
 	explicit FootClass(HouseClass * owner = nullptr);
 
+	// Slot 8 (+0x20): during a game a foot in a team is taken out of it
+	// (TeamClass::LiberateMember); it leaves FootClass::Array and the list
+	// of those told about teams; its own parasite half is deleted; the
+	// cell a jumpjet occupied forgets it (when it still names this
+	// object); the move sound stops looping and its handle is destroyed;
+	// the locomotor is released; then TechnoClass's destructor.
+	~FootClass() override;
+
+	// Slot 54 (+0xD8): TechnoClass's Unlimbo, then the locomotor is told
+	// (ILocomotion slot 20) and switched off when the owner's ion-storm
+	// rule says so and the locomotor is ion sensitive, else switched on;
+	// the owner discovers the object (slot 102); the path is forgotten;
+	// each of the eight cells around counts one more occupied neighbour;
+	// on the ground LastMapCoords takes the cell, while in the air a type
+	// ConsideredAircraft joins the aircraft tracker; the type's
+	// ThreatAvoidanceCoefficient is copied; and a type with SensorsSight
+	// lays its sensors out (slot 314). Deliberate change: without a
+	// locomotor the executable raises E_POINTER; here those calls are
+	// skipped (and the locomotor counts as not ion sensitive).
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slots 314 and 315 (+0x4E8, +0x4EC), YRpp's names: count the
+	// object's sensors on (and off) the cells around `cell` (its own cell
+	// for the "no cell" value). Pure: the bodies (0x4DE7B0, 0x4DE940) tell
+	// every unit they sense (TechnoClass slot 264), which is not declared.
+	virtual void AddSensorsAt(CellStruct cell) = 0;
+	virtual void RemoveSensorsAt(CellStruct cell) = 0;
+
 	// Slot 105 (+0x1A4): follows planning path `pathIndex` of the player's
 	// house from its waypoint `waypointIndex` on: both are stored and the
 	// waypoint's cell becomes WaypointCell; -1 for the path forgets all
@@ -56,9 +84,12 @@ public:
 	// zone (-1) always can; the "no cell" cell (Jumpjet_NoCell) never.
 	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords);
 
-	// Slot 200 (+0x320). Pure: FootClass's body (0x4DA1D0) asks its team
-	// (TeamClass 0x6EC300, behind 0x6915D0), not converted.
-	bool vt_entry_320() const override = 0;
+	// Slot 200 (+0x320), YRpp vt_entry_320: whether the object may leave
+	// the map: never one that is not on the playfield (IsInPlayfield);
+	// otherwise a train (the type's IsTrain), a spawned object, one on
+	// the Retreat mission, or a member of a team that is moving off the
+	// map (TeamClass::IsMovingOffMap).
+	bool vt_entry_320() const override;
 
 	// Slot 312 (+0x4E0), YRpp's name. True for an object without a first
 	// weapon slot, a type with TechLevel -1, one that DeploysInto a
@@ -252,6 +283,10 @@ public:
 	int GetZGradient() const;
 	// Slot 224 (+0x380): the paralysis timer still runs.
 	bool IsParalyzed() const override;
+
+	// (?) Whether the current mission (slot 97) is Enter. Named by
+	// behavior.
+	bool IsEntering() const;
 	// Slot 284 (+0x470).
 	// gamemd 0x41C030 FootClass::ClearDisguise()
 	void ClearDisguise() { Disguised = false; }
@@ -311,27 +346,21 @@ public:
 	bool MoveToTiberium(int range, bool unknown);
 
 	// Every unit, infantry and aircraft that exists (YRpp: FootClass::Array).
-	// The constructor appends; a foot leaves only in its destructor
-	// (0x4D3590, not converted: it waits for the TechnoClass destructor
-	// 0x6F4500), so a destroyed foot stays listed until then.
+	// The constructor appends, the destructor takes the foot out.
 	static DynamicVectorClass<FootClass *> Array;  // 0x8B3DC0
 
-	// (?) The list at 0xB0F5D8 (YRpp: PointerExpiredNotification::
-	// NotifyInvalidTeam) every foot joins: the objects told when a team
-	// goes away. Still a list of its own (MERGE), as TechnoClass's
-	// NotifyInvalidHouse: the list in object/pointerexpirednotification.h is
-	// the one AbstractClass::AnnounceExpiredPointer walks for a team, and a
-	// foot only leaves it in its destructor 0x4D3590, which is not
-	// converted. Joining that list before then would leave every dead foot
-	// in it.
-	static DynamicVectorClass<AbstractClass *> NotifyInvalidTeam;
+	// The list at 0xB0F5D8 (YRpp: PointerExpiredNotification::
+	// NotifyInvalidTeam) every foot joins and its destructor leaves: the
+	// objects told when a team goes away. The list of
+	// object/pointerexpirednotification.h itself, which
+	// AbstractClass::AnnounceExpiredPointer walks for a team.
+	static DynamicVectorClass<AbstractClass *> & NotifyInvalidTeam;
 
 	int PlanningPathIdx = -1;               // +0x520  the planning path being followed
 	CellStruct WaypointNearbyAccessibleCellDelta{}; // +0x524
 	CellStruct WaypointCell{};              // +0x528  the current waypoint's cell
 	unsigned unknown_52C = 0;               // +0x52C  YRpp's name; the constructor leaves it as allocated
-	unsigned unknown_530 = 0;               // +0x530  YRpp's name
-	unsigned unknown_534 = 0;               // +0x534  YRpp's name
+	double ThreatAvoidanceCoefficient = 0.0; // +0x530 (?) YRpp: unknown_530 and unknown_534; Unlimbo copies the type's value here
 	int WalkedFramesSoFar = 0;              // +0x538
 	bool IsMoveSoundPlaying = false;        // +0x53C
 	int MoveSoundDelay = 0;                 // +0x540

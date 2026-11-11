@@ -30,6 +30,16 @@ template bool DynamicVectorClass<FootClass *>::RemoveItem(int);
 // gamemd 0x413A70 DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &)
 template bool DynamicVectorClass<TechnoClass *>::AddItem(TechnoClass * const &);
 
+// (The list MapClass::DamageArea collects its victims in; the element is a
+// pointer, so the type itself is not needed here.)
+struct DamageGroup;
+// gamemd 0x48B070 VectorClass<DamageGroup *>::VectorClass(int, DamageGroup * *)
+template VectorClass<DamageGroup *>::VectorClass(int, DamageGroup * *);
+// (The path finder's word lists; the one instantiation with a two-byte
+// element: the block is capacity * 2 bytes.)
+// gamemd 0x42DD60 VectorClass<unsigned short>::VectorClass(int, unsigned short *)
+template VectorClass<unsigned short>::VectorClass(int, unsigned short *);
+
 // gamemd 0x49FB40 CounterClass::Clear()
 void CounterClass::Clear()
 {
@@ -53,5 +63,22 @@ int CounterClass::GetItemCount(int index)
 		}
 	}
 	// Unchecked below 0, as in the original.
+	return Items[index];
+}
+
+// gamemd 0x49FA00 CounterClass::Increment(int)
+int CounterClass::Increment(int index)
+{
+	int count = Capacity;
+	if (count <= index) {
+		if (!SetCapacity(index + 10, nullptr)) { // slot 2
+			return 0;
+		}
+		for (; count < Capacity; ++count) {
+			Items[count] = 0;
+		}
+	}
+	++Items[index];
+	++Total;
 	return Items[index];
 }

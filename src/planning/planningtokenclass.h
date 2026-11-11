@@ -103,6 +103,11 @@ public:
 	static PlanningNodeClass * unknown_AC4BF0;
 	// 0xAC4CF4 (YRpp).
 	static bool PlanningModeActive;
+
+	// (?) 0xAC4CF6: set while TechnoClass::SelectPlanningNodeMembers runs,
+	// so that the selections it makes do not start it again. Named by
+	// behavior.
+	static bool SelectingMembers;
 };
 
 // The path of one techno. 0x9C bytes, no vtable.

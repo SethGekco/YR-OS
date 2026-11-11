@@ -40,6 +40,11 @@ struct StorageClass
 	// truncated to a whole number after every type.
 	int GetTotalValue() const;
 
+	// (?) Adds every amount of `other` to this storage and writes the new
+	// contents to `result` (the copy the executable returns by value).
+	// Returns `result`. Named by behavior.
+	StorageClass * Add(StorageClass * result, StorageClass const * other);
+
 	float Tiberiums[TiberiumCount];  // +0x00 YRpp: Tiberium1 .. Tiberium4
 };
 static_assert(sizeof(StorageClass) == 0x10);

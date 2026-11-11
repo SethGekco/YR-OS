@@ -16,6 +16,32 @@ void AdjustColor(ColorStruct & color, int ratio, ColorStruct const & toward);
 // held to 0..255 and truncated. Returns `result`. Named by behavior.
 ColorStruct * BlendColors(ColorStruct * result, ColorStruct const * from, ColorStruct const * to, float amount);
 
+// (?) A colour as hue, saturation and value, one byte each: what
+// ColorToHSV (0x6613A0) writes. Named by behavior.
+struct HSVColor
+{
+	unsigned char Hue;        // +0x00
+	unsigned char Saturation; // +0x01
+	unsigned char Value;      // +0x02
+};
+
+// (?) How far apart two colours are: 2 * |red| + 4 * |green| + 3 * |blue|
+// of the channel differences. Named by behavior.
+int ColorDistance(ColorStruct const & color, ColorStruct const & other);
+
+// (?) The index of the entry of the 256-colour `palette` nearest to
+// `color` by ColorDistance; the first one of several equally near.
+// Named by behavior; a member of the palette (256 ColorStructs) in the
+// executable.
+int ClosestPaletteIndex(ColorStruct const * palette, ColorStruct const & color);
+
+// (?) `color` as hue, saturation and value. Value is the largest channel;
+// saturation (largest - smallest) * 255 / largest; the hue runs 0..255
+// round the circle red, yellow, green, cyan, blue, magenta in six parts of
+// 256 / 6 each. Black and greys have hue 0 and saturation 0. Named by
+// behavior.
+void ColorToHSV(ColorStruct const & color, HSVColor * result);
+
 // (?) Sets `result` to `color` * `factor`, each channel held to 0..255 and
 // truncated. Returns `result`. Named by behavior.
 ColorStruct * ScaleColor(ColorStruct * result, ColorStruct const * color, float factor);

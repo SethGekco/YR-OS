@@ -1,5 +1,7 @@
 #include "platform/com.h"
 
+#include "locomotion/locomotionclass.h"
+
 #include <cstring>
 #include <vector>
 
@@ -61,4 +63,32 @@ long Platform_CoCreateInstance(ClassID const & classId, void * outer, unsigned /
 long Platform_OleRun(void * unknown)
 {
 	return unknown != nullptr ? 0 : static_cast<long>(0x80070057u); // S_OK / E_INVALIDARG
+}
+
+long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, void ** out)
+{
+	if (stream == nullptr || out == nullptr) {
+		return static_cast<long>(0x80070057u); // E_INVALIDARG
+	}
+	*out = nullptr;
+	unsigned char raw[16] = {};
+	unsigned long got = 0;
+	long result = stream->Read(raw, 16, &got);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	if (got != 16) {
+		return static_cast<long>(0x8003001Eu); // STG_E_READFAULT
+	}
+	ClassID id;
+	id.Data1 = static_cast<unsigned>(raw[0]) | static_cast<unsigned>(raw[1]) << 8 | static_cast<unsigned>(raw[2]) << 16
+		| static_cast<unsigned>(raw[3]) << 24;
+	id.Data2 = static_cast<unsigned short>(raw[4] | raw[5] << 8);
+	id.Data3 = static_cast<unsigned short>(raw[6] | raw[7] << 8);
+	std::memcpy(id.Data4, raw + 8, 8);
+	result = Platform_CoCreateInstance(id, nullptr, 1, interfaceId, out);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	return static_cast<LocomotionClass *>(*out)->Load(stream);
 }

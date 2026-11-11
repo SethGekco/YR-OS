@@ -13,4 +13,10 @@ double GetFloaterGravity();
 // answers, 0 while none is installed.
 unsigned long long AudioGetTime();
 
+// (?) A predicate that always answers no (`xor al, al; ret`); whatever it
+// once asked is compiled out. The map's cell allocation calls it and drops
+// the answer; the light sources' update chooses its next pause by it (50
+// rather than 1). Named by behavior.
+bool AlwaysFalse();
+
 } // namespace Game

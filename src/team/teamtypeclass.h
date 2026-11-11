@@ -65,6 +65,18 @@ public:
 	void GetWaypoint(CellStruct * dest) const;
 	void GetTransportWaypoint(CellStruct * dest) const;
 
+	// A new team of this type for `owner`; without one, for the type's
+	// Owner; without that, for the house of multiplayer slot idxHouse
+	// (null when that is no multiplayer slot or no house holds it). Outside
+	// scenario set-up a type with a Max of 0 or more makes no team beyond
+	// it: in the campaign by cntInstances, otherwise by the owner's count
+	// of teams of this type. Null when refused.
+	TeamClass * CreateTeam(HouseClass * owner);
+
+	// Every member of every live team of this type flashes for `duration`
+	// frames.
+	void FlashAllInstances(int duration);
+
 	// The first live team of this type in TeamClass::Array, or null.
 	TeamClass * FindFirstInstance() const;
 

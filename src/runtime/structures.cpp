@@ -25,3 +25,9 @@ Point2D operator-(Point2D const & left, Point2D const & right)
 {
 	return Point2D{left.X - right.X, left.Y - right.Y};
 }
+
+// gamemd 0x517310 SameXY(CoordStruct const &, CoordStruct const &) (?)
+bool SameXY(CoordStruct const & left, CoordStruct const & right)
+{
+	return left.X == right.X && left.Y == right.Y;
+}

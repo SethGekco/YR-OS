@@ -89,6 +89,18 @@ public:
 	// and for tests.
 	explicit TechnoClass(HouseClass * owner = nullptr);
 
+	// Slot 8 (+0x20). The planned path is destroyed
+	// (PlanningTokenClass::Destroy); the capture manager, the spawn
+	// manager, the slave manager (after SlaveManagerClass::Killed with no
+	// killer), this object's temporal weapon and the air strike it owns
+	// are deleted; the turret, gattling and unused-gattling sounds are
+	// ended and the queued voice stopped; the owner is forgotten; the
+	// object leaves TechnoClass::Array and the house-expiry list; the
+	// behind and deploy animations are told to go (slot 62). The three
+	// target vectors, the veterancy, the radio links and the ObjectClass
+	// part follow (the members' and bases' own destructors here).
+	~TechnoClass() override;
+
 	// Slot 15 (+0x3C). 0x6F9DC0 is vtable-only: mov eax, [ecx+0x21C].
 	HouseClass * GetOwningHouse() const override { return Owner; }
 
@@ -116,11 +128,25 @@ public:
 	// object is tethered, the first radio link is asked to redraw.
 	bool Mark(MarkType mark) override;
 
-	// Slot 54 (+0xD8). Pure: TechnoClass's body (0x6F6CA0; waits for
-	// 0x4C9300, 0x502A80, 0x567DA0, 0x6557F0) and those of FootClass
-	// (0x4D7170), BuildingClass (0x440580), InfantryClass (0x51DFF0),
-	// UnitClass (0x737BA0) and AircraftClass (0x414310) are not converted.
-	bool Unlimbo(CoordStruct const & coords, DirType facing) override = 0;
+	// Slot 54 (+0xD8): ObjectClass's Unlimbo, then the techno's own part.
+	// False when ObjectClass refuses. IsInPlayfield is set from the cell
+	// (usable map area, level check on); a dead object stops there (true).
+	// Otherwise the sight is updated (slot 290 with zeros) and the shroud
+	// picture around it redrawn (RevealArea3, LastSightRange + 3); a type
+	// with BombSight joins the bomb detectors; the owner registers the
+	// gain; the body faces `facing`, the barrel 0x4000 turning to 0x4000
+	// less the low byte of the type's FireAngle times 256; the turret
+	// sound flags are set to "playing" and "not rotating"; the object
+	// enters idle mode (slot 289 with true, true; UnlimboingInfantry set
+	// around the call for an infantry) and takes its queued mission when
+	// ready (slots 128, 123); SightIncrease is the height in
+	// LeptonsPerSightIncrease units times 10; outside the usable area it
+	// is no longer discovered by the player; its threat is entered in its
+	// cell; RadarPosition is where it is on the radar (clamped). The
+	// bodies of FootClass (0x4D7170), BuildingClass (0x440580),
+	// InfantryClass (0x51DFF0), UnitClass (0x737BA0) and AircraftClass
+	// (0x414310) build on this one.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
 	// Slot 101 (+0x194). Pure: TechnoClass's body (0x6F4AB0, 938 bytes)
 	// needs HouseClass::TakeMoney (0x4F9790) and ParasiteClass::ExitUnit
@@ -178,9 +204,29 @@ public:
 	// without a type. No class overrides it.
 	virtual int GetThreatValue() const;
 
-	// Slot 185 (+0x2E4): the weapon to use against `target`. Pure: the body
-	// (0x6F3330, 1,254 bytes) is not converted.
-	virtual int SelectWeapon(AbstractClass * target) const = 0;
+	// Slot 185 (+0x2E4): the weapon slot to use against `target`. A
+	// multi-turret type that is no gattling answers the current weapon
+	// number (0 for -1). A garrison that may fire (slot 256), a missing
+	// secondary or primary weapon, a secondary marked NeverUse or no
+	// target answer 0. A passenger of an open-topped transport answers
+	// the type's OpenTransportWeapon when it has one. A gattling answers
+	// twice its stage, plus one against a flying techno when the
+	// secondary's projectile is AA. Otherwise the secondary (1) is
+	// chosen: by a locomotor primary against a building; by a drain
+	// weapon against a Drainable techno that is not an ally while nothing
+	// is drained; by an AreaFire secondary while unloading; by an
+	// overpowered building; by an ElectricAssault secondary against a
+	// building the owner may overpower and whose type is Overpowerable;
+	// by a kamikaze aircraft; against a cell on land (or a bridge head,
+	// for a Naval type) when the type's LandTargeting is 2; against a
+	// techno the secondary can hurt and the primary cannot; against a
+	// techno on water (off any bridge, not flying) as slot 186 says;
+	// against one on land when LandTargeting is 2; against a flying one
+	// with an AA projectile. With an Airstrike secondary only a CanC4
+	// building that is not both a ResourceGatherer and a
+	// ResourceDestination gets the secondary. Every class uses this body
+	// (the fakes still answer 0).
+	virtual int SelectWeapon(AbstractClass * target) const;
 
 	// Slot 186 (+0x2E8): which weapon the type's NavalTargeting picks
 	// against `target` (0 primary, 1 secondary, -1 none), from whether the
@@ -343,6 +389,30 @@ public:
 	// neither argument is read. FootClass and BuildingClass override it.
 	virtual bool EnterIdleMode(bool initial, bool unused);
 
+	// Slot 290 (+0x488), YRpp UpdateSight: reveals the map around the
+	// object. Nothing outside the playfield, for a house whose country is
+	// MultiplayPassive, or with a type Sight of 0 and no `range`. The
+	// sight is the type's Sight times (1 + SightIncrease / 100), where
+	// SightIncrease is first set to the height in LeptonsPerSightIncrease
+	// units times 10 (`outerRingsOnly` is dropped when that grew), times
+	// [General] VeteranSight for a veteran or elite with the SIGHT ability
+	// (a factor of 0 is ignored), truncated; `range`, when not 0, replaces
+	// it. When no sight is on record (unknown_bool_250 clear) the place
+	// and the sight are recorded and the area revealed (RevealArea2,
+	// height check on) for `house` when `forHouse` and it is not null,
+	// else for the owner; with a sight on record only a `forHouse` reveal
+	// for `house` is made. No class overrides it.
+	virtual void UpdateSight(bool outerRingsOnly, bool unused, bool forHouse, HouseClass * house, int range);
+
+	// Slot 291 (+0x48C), YRpp vt_entry_48C: takes the recorded sight back
+	// (RevealArea2 at LastSightCoords with LastSightRange and the last
+	// flag set). Nothing outside the playfield, for a MultiplayPassive
+	// country or with a recorded range of 0. With a sight on record the
+	// record is cleared and the call made for `house` (when `forHouse` and
+	// it is not null) or for the owner; without one only a `forHouse` call
+	// for a non-null `house` is made. No class overrides it.
+	virtual void vt_entry_48C(bool outerRingsOnly, bool unused, bool forHouse, HouseClass * house);
+
 	// Slot 292 (+0x490), YRpp ForceCreate: puts the object on the map at
 	// `coord` whatever stands there. Pure as in the executable:
 	// TechnoClass's entry is the shared return-zero stub 0x4C9150, and
@@ -355,6 +425,11 @@ public:
 
 	// Slot 308 (+0x4D0). 0x70F110 answers false; FootClass overrides it.
 	virtual bool RefreshMegaMission();
+
+	// Slot 226 (+0x388), YRpp Cheer: nothing for a TechnoClass (one word
+	// is taken). InfantryClass overrides it (0x522C00, not declared yet).
+	// gamemd 0x41BF90 TechnoClass::Cheer(bool)
+	virtual void Cheer(bool force) { (void)force; }
 
 	// Slot 227 (+0x38C): the type's Speed, 0 without a type. No class
 	// overrides it.
@@ -643,6 +718,81 @@ public:
 	PlanningTokenClass * GetPlanningToken() const;
 	void SetPlanningToken(PlanningTokenClass * token);
 
+	// (?) Small accessors the game keeps out of line, named by behavior:
+	// the turret number, whether there is one (not -1), the gattling
+	// stage and value, the current weapon number of a multi-turret type
+	// (0 for any other), whether the object drains something, and the
+	// type's HasTurretTooltips.
+	int GetCurrentTurretNumber() const;
+	bool HasCurrentTurretNumber() const;
+	int GetCurrentGattlingStage() const;
+	int GetGattlingValue() const;
+	int GetMultiTurretWeaponNumber() const;
+	bool IsDraining() const;
+	bool HasTurretTooltips() const;
+
+	// (?) Takes `amount` off the gattling value; below zero, or with an
+	// amount of 0, the value becomes 0. Named by behavior.
+	void DecreaseGattlingValue(int amount);
+
+	// (?) Whether `weapon` is a slot with a weapon type in it; false for
+	// null. Reads nothing of `this`. Named by behavior.
+	static bool IsWeaponSlotFilled(WeaponStruct const * weapon);
+
+	// (?) Enters this object's current threat (slot 176) in `cell` for its
+	// house and records it in ThreatPosed; and takes the recorded threat
+	// out of `cell` again and forgets it. Nothing for a null cell. Named
+	// by behavior.
+	void AddThreatToCell(CellClass * cell);
+	void RemoveThreatFromCell(CellClass * cell);
+
+	// (?) Whether the object is a vehicle that is not Organic; and whether
+	// it is an infantry or an Organic vehicle. Named by behavior.
+	bool IsInorganicVehicle() const;
+	bool IsOrganic() const;
+
+	// (?) Tells the damage smoke (DamageParticleSystem) to go once the
+	// object is above [AudioVisual] ConditionYellow or 11 or more below
+	// the ground (slot 114). Named by behavior.
+	void StopDamageSmokeWhenHealthy();
+
+	// Every passenger (the chain of FootClass objects from the first)
+	// takes `target` as its target (slot 242).
+	void SetTargetForPassengers(AbstractClass * target);
+
+	// A passenger entered an open-topped transport: it is marked as riding
+	// one, sent to guard (slot 244) and joins the logic layer (unsorted).
+	// Nothing for null. Reads nothing of `this`.
+	void EnteredOpenTopped(TechnoClass * passenger) const;
+
+	// Every passenger is no longer marked as riding an open-topped
+	// transport.
+	void MarkPassengersAsExited();
+
+	// Every passenger is moved to this object's position (slot 109). YRpp
+	// lists it as FootClass::UpdatePassengerCoords; it reads only
+	// TechnoClass's fields.
+	void UpdatePassengerCoords();
+
+	// (?) In planning mode, selects (slot 83) every member of the last
+	// node of this object's planned path that is not selected yet: the
+	// objects that share its latest waypoint. Nothing while it is already
+	// at work (the selections come back here), outside planning mode,
+	// without a token or without a node. TechnoClass::Select calls it.
+	// Named by behavior.
+	void SelectPlanningNodeMembers();
+
+	// The object stops being a target: every techno aiming at it brings
+	// its suspended mission back (slot 126) and drops the target (slot
+	// 242) when it still has it; an aircraft on Patrol also restarts its
+	// mission status and unlocks. A techno whose air strike is aimed at
+	// the object keeps its target while the object is a techno that is
+	// still alive. Every team forgets it as its focus and queued focus.
+	// YRpp lists it as AbstractClass::BecomeUntargetable; the executable
+	// tests `this` for null, so it is a static here, declared on this
+	// class because AbstractClass's header belongs to another range.
+	static void BecomeUntargetable(AbstractClass * object);
+
 	// Takes the next order off the planned path: the mission becomes Wait,
 	// a copy of the order (a mega mission marked as a planning event, 2)
 	// joins PlanningTokenClass::TakenPackets and the token waits for it
@@ -768,15 +918,12 @@ public:
 	// 0xA8EC78): the generated TechnoClass_Array of game/initialvalues.h.
 	static DynamicVectorClass<TechnoClass *> & Array;
 
-	// (?) The list at 0xB0F6C8 (YRpp: PointerExpiredNotification::
-	// NotifyInvalidHouse) every techno joins: the objects told when a
-	// house goes away. Still a list of its own (MERGE): the list in
-	// object/pointerexpirednotification.h is the one
-	// AbstractClass::AnnounceExpiredPointer 0x7258D0 walks for a house,
-	// and a techno only leaves it in its destructor 0x6F4500, which is
-	// not converted. Joining that list before then would leave every
-	// dead techno in it.
-	static DynamicVectorClass<AbstractClass *> NotifyInvalidHouse;
+	// The list at 0xB0F6C8 (YRpp: PointerExpiredNotification::
+	// NotifyInvalidHouse) every techno joins and its destructor leaves:
+	// the objects told when a house goes away. The vector of the list in
+	// object/pointerexpirednotification.h, which
+	// AbstractClass::AnnounceExpiredPointer 0x7258D0 walks for a house.
+	static DynamicVectorClass<AbstractClass *> & NotifyInvalidHouse;
 
 	// Items and Count of the vector at 0x8B3DC0. That vector is YRpp's
 	// FootClass::Array (every unit, infantry and aircraft), not

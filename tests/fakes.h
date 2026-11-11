@@ -129,8 +129,8 @@ public:
 		LastEnterIdleUnused = unused;
 		return EnterIdleResult;
 	}
-	// Slot 200 (pure on FootClass: its body asks the team): answers
-	// MayLeave.
+	// Slot 200: answers MayLeave. (FootClass's converted body, 0x4DA1D0,
+	// is tested by its qualified name.)
 	virtual bool vt_entry_320() const { return MayLeave; }
 	// Slot 179 (FootClass's body is converted; call it by its qualified
 	// name): records the position asked about and answers SameZone.
@@ -139,6 +139,18 @@ public:
 		++SameZoneAsked;
 		LastSameZoneCoords = coords;
 		return SameZone;
+	}
+	// FootClass slots 314 and 315 (0x4DE7B0, 0x4DE940, not converted):
+	// record the cell asked about.
+	virtual void AddSensorsAt(CellStruct cell)
+	{
+		++SensorsAdded;
+		LastSensorsCell = cell;
+	}
+	virtual void RemoveSensorsAt(CellStruct cell)
+	{
+		++SensorsRemoved;
+		LastSensorsCell = cell;
 	}
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
 	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
@@ -185,8 +197,9 @@ public:
 		++Places;
 		LastPlaceCaptured = captured;
 	}
-	// InfantryClass slot 342 (0x51D6F0, not converted): records the
-	// sequence asked for; the sequence playing is left alone.
+	// InfantryClass slot 342: records the sequence asked for; the
+	// sequence playing is left alone. (The converted body, 0x51D6F0, is
+	// tested by its qualified name.)
 	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame)
 	{
 		++AnimsPlayed;
@@ -285,6 +298,9 @@ public:
 	AbstractClass * LastTargetSet = nullptr;  // what SetTarget was told (TechnoClass::LastTarget is the game's field)
 	int Uncloaks = 0;
 	int RadarFlashes = 0;
+	int SensorsAdded = 0;
+	int SensorsRemoved = 0;
+	CellStruct LastSensorsCell{};
 	int DestinationsSet = 0;
 	AbstractClass * LastDestinationSet = nullptr;
 	int AnimsPlayed = 0;

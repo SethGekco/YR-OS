@@ -599,6 +599,10 @@ public:
 	ObjectClass * NextObject = nullptr; // +0x30
 	TagClass * AttachedTag = nullptr;   // +0x34
 	BombClass * AttachedBomb = nullptr; // +0x38  an Ivan bomb
+	// (?) Sets CustomSound; -1 (none) also ends what CustomSoundController
+	// is playing. Named by behavior.
+	void SetCustomSound(int sound);
+
 	AudioController AmbientSoundController; // +0x3C
 	AudioController CustomSoundController;  // +0x50
 	int CustomSound = -1;               // +0x64

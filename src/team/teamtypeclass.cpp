@@ -141,3 +141,50 @@ void TeamTypeClass::DestroyAllInstances()
 		}
 	}
 }
+
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "session/sessionclass.h"
+
+#include <new>
+
+// gamemd 0x6F09C0 TeamTypeClass::CreateTeam(HouseClass*)
+TeamClass * TeamTypeClass::CreateTeam(HouseClass * owner)
+{
+	// (Two calls of the compiled-out debug print 0x4068E0, "Create One
+	// Of...." and "Creating a new team named '%s'.", are dropped.)
+	if (owner == nullptr) {
+		owner = Owner;
+		if (owner == nullptr) {
+			if (!HouseClass::Index_IsMP(idxHouse)) {
+				return nullptr;
+			}
+			owner = HouseClass::FindByPlayerAt(idxHouse);
+			if (owner == nullptr) {
+				return nullptr;
+			}
+		}
+	}
+	if (Unsorted::ScenarioInit == 0 && Max >= 0) {
+		if (SessionClass::Instance.GameMode == 0) {
+			if (cntInstances >= Max) {
+				return nullptr;
+			}
+		} else if (owner->CountTeamsOfType(this) >= Max) {
+			return nullptr;
+		}
+	}
+	return new (std::nothrow) TeamClass(this, owner, 0);
+}
+
+// gamemd 0x6F1F30 TeamTypeClass::FlashAllInstances(int)
+void TeamTypeClass::FlashAllInstances(int duration)
+{
+	// The count is read again on every pass.
+	for (int i = 0; i < TeamClass::Array.Count; ++i) {
+		TeamClass * const team = TeamClass::Array.Items[i];
+		if (team->Type == this) {
+			team->FlashMembers(duration);
+		}
+	}
+}

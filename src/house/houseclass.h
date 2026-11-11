@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "base/baseclass.h"
+#include "house/unittrackerclass.h"
 #include "runtime/storageclass.h"
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
@@ -15,6 +16,7 @@ class HouseTypeClass;
 class ObjectClass;
 class SuperClass;
 class TeamTypeClass;
+class TechnoClass;
 class TechnoTypeClass;
 class WaypointPathClass;
 struct WaypointClass;
@@ -111,6 +113,9 @@ public:
 	DynamicVectorClass<BuildingClass *> Buildings;  // +0x68  the house's placed buildings
 	DynamicVectorClass<BuildingClass *> SecretLabs;     // +0x110  its secret labs (Count at +0x120); CanBuild asks each what it gives
 	DynamicVectorClass<BuildingClass *> FactoryPlants;  // +0x140  its buildings with FactoryPlant=yes (Items at +0x144, Count at +0x150)
+	int CountResourceGatherers = 0;      // +0x158  owned technos of a ResourceGatherer type
+	int CountResourceDestinations = 0;   // +0x15C  the same for ResourceDestination types
+	int CountWarfactories = 0;           // +0x160  owned buildings of a WeaponsFactory type that is not Naval
 	int InfantrySelfHeal = 0;            // +0x164  hospitals owned (steps of self-healing)
 	int UnitsSelfHeal = 0;               // +0x168  the same for vehicles
 	DynamicVectorClass<StartingTechnoStruct *> StartingUnits;  // +0x16C
@@ -180,6 +185,12 @@ public:
 	int Balance = 0;                     // +0x30C  credits
 	int TotalStorage = 0;                // +0x310  the ore capacity of all buildings
 	StorageClass OwnedWeed{};            // +0x314
+	// What the house ever had of each type, per kind, for the score screen
+	// (YRpp's names; 0x808 bytes each).
+	UnitTrackerClass BuiltAircraftTypes; // +0x328
+	UnitTrackerClass BuiltInfantryTypes; // +0xB30
+	UnitTrackerClass BuiltUnitTypes;     // +0x1338
+	UnitTrackerClass BuiltBuildingTypes; // +0x1B40
 	int NumAirpads = 0;                  // +0x5378
 	int NumBarracks = 0;                 // +0x537C
 	int NumWarFactories = 0;             // +0x5380
@@ -261,6 +272,11 @@ public:
 	char PlainName[21] = {};             // +0x15FF4
 	WideChar UIName[21] = {};            // +0x1602A the display name (the UIName= string, or the country's)
 	int ColorSchemeIndex = 0;            // +0x16054
+	// What the technos the house has are worth (TechnoTypeClass::
+	// GetActualCost for this house), by kind; RegisterGain adds to them.
+	int TotalOwnedInfantryCost = 0;      // +0x160A8
+	int TotalOwnedVehicleCost = 0;       // +0x160AC
+	int TotalOwnedAircraftCost = 0;      // +0x160B0
 
 	// The house of the player at this computer.
 	static HouseClass * CurrentPlayer; // 0xA83D4C
@@ -591,6 +607,71 @@ public:
 	// placed is deleted again (UnInit). The original calls through a null
 	// pointer for a type that makes no techno; here the entry is skipped.
 	void RespawnStartingForces();
+
+	// Whether this house may take `other` as an ally: not itself, not a
+	// house it is allied with already, not a house of the Civilian side
+	// outside the campaign; while a scenario is being set up
+	// (ScenarioInit) any other house may be. In a running game a defeated
+	// house may not ally, and an alliance must leave an enemy: of the
+	// houses that are neither defeated nor MultiplayPassive, more than one
+	// must be outside this house's alliance (itself and its allies) as it
+	// stands. The original reads a null `other`'s country; here a null
+	// house skips the Civilian test.
+	bool CanAlly(HouseClass const * other) const;
+
+	// Counts a techno the house just got as owned: the techno's
+	// CountedAsOwned is set whatever follows; a type that is Insignificant
+	// or DontScore counts nowhere. Else, by kind: a vehicle counts in
+	// OwnedUnits (and in OwnedNavy when its type is Naval and carries no
+	// passengers), an aircraft in OwnedAircraft, a building in
+	// OwnedBuildings (in OwnedUnits instead when it is strange, slot 32,
+	// or undeploys into a ResourceGatherer), an infantry in OwnedInfantry
+	// once (its CountedAsOwnedSpecial is set; an Absorbed one is passed
+	// over). Every kind also adds one to its Owned...Types counter and to
+	// its Built...Types tracker at the type's index. Other kinds of
+	// object change nothing but the flag.
+	void AddTracking(TechnoClass * techno);
+
+	// Counts a techno into what the house has active (YRpp: "registering
+	// in prereq counters"): CountResourceGatherers / -Destinations by the
+	// type's flags; the type's cost for this house into
+	// TotalOwnedVehicleCost (a vehicle that is not ConsideredAircraft and
+	// spawns nothing), TotalOwnedInfantryCost (an infantry that is not
+	// ConsideredAircraft) or TotalOwnedAircraftCost (aircraft and the
+	// rest); one more in the kind's Active...Types counter unless the type
+	// is DontScore (vehicles count regardless; an infantry Technician does
+	// not count). A building also counts in CountWarfactories (a
+	// WeaponsFactory type that is not Naval), adds its power drain
+	// (AdjustPowerDrain), its type's Storage to TotalStorage and the ore
+	// it holds to OwnedTiberium. `ownerChange` is not read.
+	void RegisterGain(TechnoClass * techno, bool ownerChange);
+
+	// (?) Adds `delta` to PowerDrain and redraws the selected power plants
+	// (RedrawSelectedPowerPlants). When that takes the house into or out
+	// of low power (PowerOutput below PowerDrain) outside scenario setup
+	// (ScenarioInit 0), the executable tells every event sink connected
+	// to the house's connection point (the COM interface at +0x2C) so:
+	// slot 4 of the sink for low power, slot 3 for power restored. This
+	// model has no connection points (MERGE: IConnectionPointContainer),
+	// so there is never a sink to tell and that step is empty. Named by
+	// behavior.
+	void AdjustPowerDrain(int delta);
+
+	// (?) Marks for redraw (MarkType::Change) every selected building
+	// (ObjectClass::CurrentObjects) of a type that gives power, that is
+	// not IsOwnedByCurrentPlayer (+0x41A) and whose DisplayProductionTo
+	// has the bit of the player's country (5 bits of its ArrayIndex).
+	// Reads nothing of `this`; the original reads the player through
+	// null, here no player redraws nothing. Named by behavior.
+	void RedrawSelectedPowerPlants();
+
+	// The house of a multiplayer slot number (YRpp FindByPlayerAt /
+	// FindByIndex): 4475 ("<Player @ A>") to 4482 name the scenario's
+	// starting positions 0 to 7, whose house index is
+	// ScenarioClass::HouseIndices; null for any other number, for a
+	// position without a house and for an index outside the house array.
+	// A __fastcall free function in the executable (number in ECX).
+	static HouseClass * FindByPlayerAt(int playerAt);
 
 	// IHouse::Available_Storage (slot 7 of the interface at +0x24): the
 	// ore capacity left: TotalStorage less the ore held (truncated).

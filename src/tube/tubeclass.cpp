@@ -71,3 +71,76 @@ void TubeClass::ComputeCRC(CRCEngine & crc) const
 	}
 	crc(FaceCount);
 }
+
+namespace {
+
+void Put32At(unsigned char * image, int offset, unsigned value)
+{
+	image[offset] = static_cast<unsigned char>(value);
+	image[offset + 1] = static_cast<unsigned char>(value >> 8);
+	image[offset + 2] = static_cast<unsigned char>(value >> 16);
+	image[offset + 3] = static_cast<unsigned char>(value >> 24);
+}
+
+unsigned Get32At(unsigned char const * image, int offset)
+{
+	return static_cast<unsigned>(image[offset]) | static_cast<unsigned>(image[offset + 1]) << 8
+		| static_cast<unsigned>(image[offset + 2]) << 16 | static_cast<unsigned>(image[offset + 3]) << 24;
+}
+
+} // namespace
+
+// Not game functions: the image helpers of AbstractClass, extended with
+// the tube's fields.
+void TubeClass::Pack_Image(unsigned char * image) const
+{
+	AbstractClass::Pack_Image(image);
+	Put32At(image, 0x24, static_cast<unsigned short>(EnterCell.X) | static_cast<unsigned>(static_cast<unsigned short>(EnterCell.Y)) << 16);
+	Put32At(image, 0x28, static_cast<unsigned short>(ExitCell.X) | static_cast<unsigned>(static_cast<unsigned short>(ExitCell.Y)) << 16);
+	Put32At(image, 0x2C, static_cast<unsigned>(ExitFace));
+	for (int i = 0; i < 100; ++i) {
+		Put32At(image, 0x30 + i * 4, static_cast<unsigned>(Faces[i]));
+	}
+	Put32At(image, 0x1C0, static_cast<unsigned>(FaceCount));
+}
+
+void TubeClass::Unpack_Image(unsigned char const * image)
+{
+	AbstractClass::Unpack_Image(image);
+	unsigned word = Get32At(image, 0x24);
+	EnterCell = CellStruct{static_cast<short>(word), static_cast<short>(word >> 16)};
+	word = Get32At(image, 0x28);
+	ExitCell = CellStruct{static_cast<short>(word), static_cast<short>(word >> 16)};
+	ExitFace = static_cast<int>(Get32At(image, 0x2C));
+	for (int i = 0; i < 100; ++i) {
+		Faces[i] = static_cast<int>(Get32At(image, 0x30 + i * 4));
+	}
+	FaceCount = static_cast<int>(Get32At(image, 0x1C0));
+}
+
+// gamemd 0x7281A0 TubeClass::Load(IStream *)
+long TubeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The AbstractClass constructor 0x410170 in place, then the tube's
+	// vtables (the language's part here).
+	UniqueID = -1;          // +0x10
+	Unknown18 = 0;          // +0x18
+	RefCount = 0;           // +0x1C
+	Dirty = false;          // +0x20
+	AbstractFlags &= 0xF8;  // +0x14
+	return 0;
+}
+
+// gamemd 0x7281E0 TubeClass::Save(IStream *, BOOL)
+long TubeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	return 0;
+}

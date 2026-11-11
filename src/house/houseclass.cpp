@@ -1957,3 +1957,244 @@ template VectorClass<BuildingClass *>::VectorClass(int, BuildingClass * *);
 template VectorClass<SuperClass *>::VectorClass(int, SuperClass * *);
 // gamemd 0x510640 VectorClass<TagClass *>::VectorClass(int, TagClass * *)
 template VectorClass<TagClass *>::VectorClass(int, TagClass * *);
+
+#include "infantry/infantryclass.h"
+#include "scenario/scenarioclass.h"
+
+namespace {
+
+// MERGE: InfantryClass::Technician (+0x6D9, bool) belongs to the lower
+// range's header; read as soon as it is declared under YRpp's name. Until
+// then no infantry is a technician.
+template <typename Infantry>
+bool IsTechnician(Infantry const * infantry)
+{
+	if constexpr (requires { infantry->Technician; }) {
+		return infantry->Technician;
+	} else {
+		return false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x4FF700 HouseClass::AddTracking(TechnoClass*)
+void HouseClass::AddTracking(TechnoClass * techno)
+{
+	techno->CountedAsOwned = true; // +0x3CC
+	if (techno->GetTechnoType()->Insignificant || techno->GetTechnoType()->DontScore) { // +0x232, +0xC9F
+		return;
+	}
+	switch (techno->WhatAmI()) {
+	case AbstractType::Unit: {
+		++OwnedUnits; // +0x2E8
+		int const index = techno->GetTechnoType()->GetArrayIndex();
+		OwnedUnitTypes.Increment(index);    // +0x5514
+		BuiltUnitTypes.IncrementUnitCount(index);   // +0x1338
+		if (techno->GetTechnoType()->Naval && techno->GetTechnoType()->Passengers == 0) { // +0xCCE, +0x5E0
+			++OwnedNavy; // +0x2EC
+		}
+		break;
+	}
+	case AbstractType::Aircraft: {
+		++OwnedAircraft; // +0x2F8
+		int const index = techno->GetTechnoType()->GetArrayIndex();
+		OwnedAircraftTypes.Increment(index);    // +0x553C
+		BuiltAircraftTypes.IncrementUnitCount(index);   // +0x328
+		break;
+	}
+	case AbstractType::Building: {
+		// The building's own Type field (+0x520), not the slot.
+		BuildingTypeClass const * const type = static_cast<BuildingClass *>(techno)->Type;
+		if (!techno->IsStrange() // slot 32
+			&& (type->UndeploysInto == nullptr || !type->UndeploysInto->ResourceGatherer)) { // +0x408, +0x5EC
+			++OwnedBuildings; // +0x2F0
+		} else {
+			++OwnedUnits; // +0x2E8
+		}
+		int const index = techno->GetTechnoType()->GetArrayIndex();
+		OwnedBuildingTypes.Increment(index);    // +0x5500
+		BuiltBuildingTypes.IncrementUnitCount(index);   // +0x1B40
+		break;
+	}
+	case AbstractType::Infantry: {
+		int const index = techno->GetTechnoType()->GetArrayIndex();
+		if (!techno->CountedAsOwnedSpecial && !techno->Absorbed) { // +0x438, +0x439
+			++OwnedInfantry; // +0x2F4
+			techno->CountedAsOwnedSpecial = true;
+		}
+		OwnedInfantryTypes.Increment(index);    // +0x5528
+		BuiltInfantryTypes.IncrementUnitCount(index);   // +0xB30
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+// gamemd 0x501A20 HouseClass::RedrawSelectedPowerPlants() (?)
+void HouseClass::RedrawSelectedPowerPlants()
+{
+	// The count is read once (0xA8ECC8); the items each time.
+	int const count = ObjectClass::CurrentObjects.Count;
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (object == nullptr || object->WhatAmI() != AbstractType::Building) {
+			continue;
+		}
+		BuildingClass * const building = static_cast<BuildingClass *>(object);
+		if (building->IsOwnedByCurrentPlayer || building->Type->Power <= 0) { // +0x41A; type +0xEE0
+			continue;
+		}
+		if (CurrentPlayer == nullptr) { // 0xA83D4C, read unchecked in the original
+			continue;
+		}
+		if ((building->DisplayProductionTo & (1u << (CurrentPlayer->Type->ArrayIndex & 0x1F))) != 0) { // +0x210
+			building->Mark(MarkType::Change); // slot 73
+		}
+	}
+}
+
+// gamemd 0x5018C0 HouseClass::AdjustPowerDrain(int) (?)
+void HouseClass::AdjustPowerDrain(int delta)
+{
+	bool const wasLow = PowerOutput < PowerDrain; // +0x53A4, +0x53A8
+	PowerDrain += delta;
+	RedrawSelectedPowerPlants();
+	bool const isLow = PowerOutput < PowerDrain;
+	if (Unsorted::ScenarioInit == 0 && wasLow != isLow) { // 0xA8E7AC
+		// The executable asks itself for IConnectionPointContainer
+		// (0x7F7CD0), walks its connection points for the one whose
+		// interface id is the 16 bytes at 0x7E9550, and calls every sink
+		// connected there: slot 4 when the house is now low on power,
+		// slot 3 when it no longer is. No connection point exists in this
+		// model (see the header), so no sink is ever connected.
+	}
+}
+
+// gamemd 0x502A80 HouseClass::RegisterGain(TechnoClass*, bool)
+void HouseClass::RegisterGain(TechnoClass * techno, bool /*ownerChange*/)
+{
+	if (techno->GetTechnoType()->ResourceGatherer) { // +0x5EC
+		++CountResourceGatherers; // +0x158
+	}
+	if (techno->GetTechnoType()->ResourceDestination) { // +0x5ED
+		++CountResourceDestinations; // +0x15C
+	}
+	switch (techno->WhatAmI()) {
+	case AbstractType::Unit:
+		if (!techno->GetTechnoType()->ConsideredAircraft && techno->GetTechnoType()->Spawns == nullptr) { // +0xD96, +0xD58
+			TotalOwnedVehicleCost += techno->GetTechnoType()->GetActualCost(this); // +0x160AC
+		} else {
+			TotalOwnedAircraftCost += techno->GetTechnoType()->GetActualCost(this); // +0x160B0
+		}
+		// Vehicles count whatever DontScore says.
+		ActiveUnitTypes.Increment(techno->GetTechnoType()->GetArrayIndex()); // +0x5564
+		break;
+	case AbstractType::Aircraft:
+		TotalOwnedAircraftCost += techno->GetTechnoType()->GetActualCost(this);
+		if (!techno->GetTechnoType()->DontScore) { // +0xC9F
+			ActiveAircraftTypes.Increment(techno->GetTechnoType()->GetArrayIndex()); // +0x558C
+		}
+		break;
+	case AbstractType::Building: {
+		if (!techno->GetTechnoType()->DontScore) {
+			ActiveBuildingTypes.Increment(techno->GetTechnoType()->GetArrayIndex()); // +0x5550
+		}
+		// The kind is asked a second time, and the pointer tested, before
+		// the building's own fields are read.
+		if (techno != nullptr && techno->WhatAmI() == AbstractType::Building) {
+			BuildingClass * const building = static_cast<BuildingClass *>(techno);
+			if (building->Type->WeaponsFactory && !building->Type->Naval) { // +0x16BD, +0xCCE
+				++CountWarfactories; // +0x160
+			}
+			AdjustPowerDrain(building->GetPowerDrain());
+			TotalStorage += building->Type->Storage; // +0x310; type +0x800
+			StorageClass sum;
+			OwnedTiberium.Add(&sum, &techno->Tiberium); // +0x2FC; techno +0x33C
+		}
+		break;
+	}
+	case AbstractType::Infantry:
+		if (!techno->GetTechnoType()->ConsideredAircraft) {
+			TotalOwnedInfantryCost += techno->GetTechnoType()->GetActualCost(this); // +0x160A8
+		} else {
+			TotalOwnedAircraftCost += techno->GetTechnoType()->GetActualCost(this);
+		}
+		if (!IsTechnician(static_cast<InfantryClass *>(techno)) && !techno->GetTechnoType()->DontScore) { // +0x6D9
+			ActiveInfantryTypes.Increment(techno->GetTechnoType()->GetArrayIndex()); // +0x5578
+		}
+		break;
+	default:
+		break;
+	}
+}
+
+// gamemd 0x510ED0 HouseClass::FindByPlayerAt(int)
+HouseClass * HouseClass::FindByPlayerAt(int playerAt)
+{
+	// Eight equality tests in turn, 0x117B to 0x1182.
+	if (playerAt < 0x117B || playerAt > 0x1182) {
+		return nullptr;
+	}
+	int const position = playerAt - 0x117B;
+	// MERGE: ScenarioClass's lookup 0x68C030 (the upper range's, not
+	// converted) copied in, unmarked: HouseIndices[position] for a
+	// position in 0..15, else -1. The scenario pointer (0xA8B230) is read
+	// unchecked in the original; without a scenario there is no house.
+	if (ScenarioClass::Instance == nullptr) {
+		return nullptr;
+	}
+	int index = -1;
+	if (position >= 0 && position < 16) {
+		index = ScenarioClass::Instance->HouseIndices[position]; // +0x1180
+	}
+	if (index >= 0 && index < ArrayCount) { // 0xA80238
+		return ArrayItems[index]; // 0xA8022C
+	}
+	return nullptr;
+}
+
+#include "side/sideclass.h"
+
+// gamemd 0x501540 HouseClass::CanAlly(HouseClass*)
+bool HouseClass::CanAlly(HouseClass const * other) const
+{
+	if (other != nullptr) {
+		if (other == this) {
+			return false;
+		}
+		// IsAlliedWith inlined: the same index, or its bit (five bits of
+		// the index) in Allies.
+		int const index = other->ArrayIndex; // +0x30
+		if (index == ArrayIndex || (index != -1 && (Allies & (1u << (index & 0x1F))) != 0)) { // +0x5788
+			return false;
+		}
+		if (other->Type->SideIndex == SideClass::FindIndex("Civilian") // +0xBC; the string at 0x818164
+			&& SessionClass::Instance.GameMode != 0) { // 0xA8B238: not the campaign
+			return false;
+		}
+	} else {
+		// The side is looked up all the same.
+		SideClass::FindIndex("Civilian");
+	}
+	if (Unsorted::ScenarioInit != 0) { // 0xA8E7AC
+		return true;
+	}
+	if (Defeated) { // +0x1F5
+		return false;
+	}
+	int active = 0;
+	int allied = 0;
+	for (int i = 0; i < ArrayCount; ++i) { // 0xA80238
+		HouseClass const * const house = ArrayItems[i];
+		if (!house->Defeated && !house->Type->MultiplayPassive) { // country +0x1A6
+			++active;
+			int const index = house->ArrayIndex;
+			if (house == this || index == ArrayIndex || (index != -1 && (Allies & (1u << (index & 0x1F))) != 0)) {
+				++allied;
+			}
+		}
+	}
+	return active != allied + 1;
+}

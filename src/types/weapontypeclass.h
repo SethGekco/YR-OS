@@ -36,5 +36,7 @@ public:
 	int Range = 0;                         // +0xB4   in leptons (256 times the INI value); -512 (Range=-2) reaches everything
 	int MinimumRange = 0;                  // +0xB8   in leptons; 0 is none
 	bool CellRangefinding = false;         // +0x134  ranges are measured from the middle of the firer's cell
+	bool NeverUse = false;                 // +0x136
+	bool DrainWeapon = false;              // +0x142
 	bool AreaFire = false;                 // +0x150
 };

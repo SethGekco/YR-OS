@@ -208,6 +208,16 @@ public:
 	// changed hands). Pure: the body (0x445F80, 4160 bytes) is not
 	// converted; map action 0x6E4200 calls it after ForceCreate.
 	virtual void Place(bool captured) = 0;
+	// Slots 319 and 320 (+0x4FC, +0x500), YRpp's names: a building whose
+	// type detects disguises (DetectDisguiseRange) counts itself, for its
+	// owner, on every cell less than that many cells from `cell` (the cell
+	// of its own position, slot 18, when `cell` is the zero cell): a
+	// square of offsets -range .. range - 1 in X and Y, of which those
+	// inside the circle are taken. Activate only when the building works
+	// (IsPowerOnline, slot 212); Deactivate always. Cells off the map all
+	// count on the map's one stand-in cell.
+	virtual void DisguiseDetectorActivate(CellStruct cell);
+	virtual void DisguiseDetectorDeactivate(CellStruct cell);
 	// Slot 321 (+0x504), the last of BuildingClass's own (YRpp:
 	// AlwaysZero).
 	// gamemd 0x452250 BuildingClass::AlwaysZero()
@@ -314,6 +324,7 @@ public:
 	bool C4Applied = false;                // +0x6DF
 	bool HasBeenCaptured = false;          // +0x6E3  changed hands at least once
 	bool ActuallyPlacedOnMap = false;      // +0x6E4
+	bool IsFogged = false;                 // +0x6E7  a FoggedObjectClass stands in for it
 	TechnoTypeClass * SecretProduction = nullptr; // +0x6F4  the boon a secret lab was given
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed
 };

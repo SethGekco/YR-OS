@@ -22,8 +22,8 @@ void Check(char const * what, bool ok)
 
 int main()
 {
-	VocClass * const bang = reinterpret_cast<VocClass *>(0x1000);
-	VocClass * const hum = reinterpret_cast<VocClass *>(0x2000);
+	AudioEventClassTag * const bang = reinterpret_cast<AudioEventClassTag *>(0x1000);
+	AudioEventClassTag * const hum = reinterpret_cast<AudioEventClassTag *>(0x2000);
 
 	AudioController handle;
 	Check("constructor: idle and on the sound system's index", handle.Event == nullptr && handle.Stamp == 0

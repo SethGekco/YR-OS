@@ -1,0 +1,380 @@
+#include "locomotion/shiplocomotionclass.h"
+
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/globals.h"
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+#include "object/objectclass.h"
+#include "platform/com.h"
+#include "runtime/fpu.h"
+#include "techno/technoclass.h"
+
+#include <cmath>
+#include <cstdint>
+
+namespace {
+
+// The zero coordinate at 0xB077F8 (three constant zeros).
+const CoordStruct ZeroCoord{InitialValues::g_b077f8, InitialValues::g_b077fc, InitialValues::g_b07800};
+
+// This file's copy of the height of a bridge (0xB0782C, four levels once
+// the startup code has run).
+int & BridgeHeightCopy = InitialValues::g_b0782c;
+
+bool Same(CoordStruct const & left, CoordStruct const & right)
+{
+	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
+}
+
+} // namespace
+
+// gamemd 0x69EC50 ShipLocomotionClass::ShipLocomotionClass()
+ShipLocomotionClass::ShipLocomotionClass()
+	: LocomotionClass() // 0x55A6C0
+{
+	CurrentRamp = 0;                               // +0x1C
+	PreviousRamp = 0;                              // +0x20
+	SlopeTimer.StartTime = Unsorted::CurrentFrame; // +0x24
+	SlopeTimer.TimeLeft = 0;                       // +0x2C
+	SlopeRate = 0;                                 // +0x30
+	MovingDestination = ZeroCoord;                 // +0x34
+	HeadToCoord = ZeroCoord;                       // +0x40
+	movementspeed_50 = 0.0;                        // +0x50
+	SpeedAccum = 0;                                // +0x4C
+	TrackNumber = -1;                              // +0x58
+	TrackIndex = -1;                               // +0x5C
+	IsOnShortTrack = false;                        // +0x60
+	IsTurretLockedDown = false;                    // +0x61
+	IsRotating = false;                            // +0x62
+	IsDriving = false;                             // +0x63
+	IsRocking = false;                             // +0x64
+	UnLocked = true;                               // +0x65
+	Piggybackee = nullptr;                         // +0x68
+}
+
+// gamemd 0x6A42B0 ShipLocomotionClass::~ShipLocomotionClass()
+ShipLocomotionClass::~ShipLocomotionClass()
+{
+	if (Piggybackee != nullptr) {
+		Piggybackee->Release();
+	}
+}
+
+// gamemd 0x69EE30 ShipLocomotionClass::QueryInterface(REFIID, void **)
+// gamemd 0x6A4300 ShipLocomotionClass::QueryInterface(REFIID, void **)
+// gamemd 0x6A4330 ShipLocomotionClass::QueryInterface(REFIID, void **)
+// The second and third addresses are the entries on the ILocomotion and
+// IPiggyback interfaces (`this` moved back 4 or 0x18 bytes, then a jump to
+// the first).
+long ShipLocomotionClass::QueryInterface(ClassID const & interfaceId, void ** out)
+{
+	long result = LocomotionClass::QueryInterface(interfaceId, out); // 0x55A9B0
+	if (static_cast<int>(result) == static_cast<int>(0x80004002u)) { // E_NOINTERFACE
+		if (Platform_SameId(interfaceId, IID_IPiggyback)) { // 0x7E9B10
+			*out = static_cast<IPiggyback *>(this); // +0x18
+		}
+		if (*out == nullptr) {
+			return static_cast<long>(0x80004002u);
+		}
+		AddRef(); // slot 1
+		result = 0;
+	}
+	return result;
+}
+
+// gamemd 0x6A4260 ShipLocomotionClass::AddRef()
+// gamemd 0x6A4310 ShipLocomotionClass::AddRef()
+// gamemd 0x6A4340 ShipLocomotionClass::AddRef()
+unsigned long ShipLocomotionClass::AddRef()
+{
+	return LocomotionClass::AddRef(); // 0x55A950
+}
+
+// gamemd 0x6A4270 ShipLocomotionClass::Release()
+// gamemd 0x6A4320 ShipLocomotionClass::Release()
+// gamemd 0x6A4350 ShipLocomotionClass::Release()
+unsigned long ShipLocomotionClass::Release()
+{
+	return LocomotionClass::Release(); // 0x55A970
+}
+
+// gamemd 0x6A3E60 ShipLocomotionClass::GetClassID(CLSID *)
+long ShipLocomotionClass::GetClassID(ClassID * id)
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: 2BEA74E1, 11D37CCA, 100014BE, 6CA1624B.
+	*id = ClassID{0x2BEA74E1u, 0x7CCA, 0x11D3, {0xBE, 0x14, 0x00, 0x10, 0x4B, 0x62, 0xA1, 0x6C}};
+	return 0;
+}
+
+// gamemd 0x69EE90 ShipLocomotionClass::Load(IStream *)
+long ShipLocomotionClass::Load(IStream * stream)
+{
+	long const result = Load_Image(stream); // 0x55AAC0
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The image brought the saved pointer along; it means nothing here and
+	// is dropped without a release (the vtables stored again at this point
+	// are the language's part).
+	Piggybackee = nullptr;
+	// One byte: whether a locomotor was underneath. A read that fails
+	// leaves the byte as it was in the original (the low byte of the
+	// stream pointer's stack slot); no locomotor here.
+	unsigned char present = 0;
+	stream->Read(&present, 1, nullptr);
+	if (present != 0) {
+		// The holder is released and cleared first (it is null already).
+		void * loaded = nullptr;
+		long const loadResult = Platform_OleLoadFromStream(stream, IID_ILocomotion, &loaded); // 0x7ED358
+		Piggybackee = static_cast<LocomotionClass *>(loaded);
+		return loadResult;
+	}
+	return result;
+}
+
+// gamemd 0x69F290 ShipLocomotionClass::Is_Moving()
+bool ShipLocomotionClass::Is_Moving()
+{
+	if (!Same(MovingDestination, ZeroCoord)) { // +0x34
+		return true;
+	}
+	if (Same(HeadToCoord, ZeroCoord)) { // +0x40
+		return false;
+	}
+	// Only X and Y are compared with where the object stands.
+	if (HeadToCoord.X == LinkedTo->Location.X && HeadToCoord.Y == LinkedTo->Location.Y) { // +0x9C, +0xA0
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x69F3A0 ShipLocomotionClass::Destination()
+CoordStruct ShipLocomotionClass::Destination()
+{
+	return MovingDestination;
+}
+
+// gamemd 0x69F3D0 ShipLocomotionClass::Head_To_Coord()
+CoordStruct ShipLocomotionClass::Head_To_Coord()
+{
+	if (Same(HeadToCoord, ZeroCoord)) {
+		return LinkedTo->Location;
+	}
+	return HeadToCoord;
+}
+
+// gamemd 0x69FB20 ShipLocomotionClass::Shadow_Matrix(VoxelIndexKey *)
+Matrix3D ShipLocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
+{
+	// How far the body has tipped onto the new slope: 1 with no rate;
+	// else (rate - frames left) / rate, the frames left as CDTimerClass
+	// counts them (inlined).
+	double tipped = 1.0; // 0x7E1718
+	if (SlopeRate != 0) { // +0x30
+		int left = SlopeTimer.TimeLeft; // +0x2C
+		if (SlopeTimer.StartTime != -1) { // +0x24
+			int const elapsed = Unsorted::CurrentFrame - SlopeTimer.StartTime;
+			left = elapsed < left ? left - elapsed : 0;
+		}
+		tipped = FPU::Chop_Divide(static_cast<double>(SlopeRate - left), static_cast<double>(SlopeRate));
+	}
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
+	// Each angle as a float against the double 0.005 (0x7E44E8).
+	if ((tipped != 1.0 || std::fabs(static_cast<double>(techno->AngleRotatedSideways)) >= 0.005 // +0x328
+			|| std::fabs(static_cast<double>(techno->AngleRotatedForwards)) >= 0.005)         // +0x32C
+		&& key != nullptr) {
+		key->Value = -1;
+	}
+	return LocomotionClass::Shadow_Matrix(key); // 0x55A7D0, not through the vtable
+}
+
+// gamemd 0x6A3EB0 ShipLocomotionClass::Z_Gradient()
+int ShipLocomotionClass::Z_Gradient()
+{
+	return LocomotionClass::Z_Gradient(); // 0x55ABB0
+}
+
+// gamemd 0x69F450 ShipLocomotionClass::Move_To(CoordStruct)
+void ShipLocomotionClass::Move_To(CoordStruct to)
+{
+	// Slots 223, 224, 117 and 118 of the linked object (a FootClass).
+	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo); // +0x0C
+	if (linked->IsUnderEMP() || linked->IsParalyzed() || linked->IsBeingWarpedOut() || linked->IsWarpingIn()) {
+		return;
+	}
+	MovingDestination = to; // +0x34
+	if (!Same(to, ZeroCoord)) {
+		if ((MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y})->Flags & 0x100u) != 0) { // +0x140: a bridge head
+			MovingDestination.Z += BridgeHeightCopy;
+		}
+	}
+}
+
+// gamemd 0x6A05C0 ShipLocomotionClass::Do_Turn(DirStruct)
+void ShipLocomotionClass::Do_Turn(DirStruct facing)
+{
+	static_cast<TechnoClass *>(LinkedTo)->PrimaryFacing.SetDesired(facing); // +0x388
+}
+
+// gamemd 0x69FBE0 ShipLocomotionClass::Unlimbo()
+void ShipLocomotionClass::Unlimbo()
+{
+	CellClass const * const cell = LinkedTo->GetCell(); // slot 111
+	Force_New_Slope(cell->SlopeIndex);                  // slot 31; +0x11C, a byte widened
+}
+
+// gamemd 0x69F250 ShipLocomotionClass::Force_New_Slope(int)
+void ShipLocomotionClass::Force_New_Slope(int ramp)
+{
+	PreviousRamp = ramp; // +0x20
+	CurrentRamp = ramp;  // +0x1C
+	// The timer is replaced whole; its clock word (+0x28) gets an
+	// uninitialized stack word in the original and is left alone here.
+	SlopeTimer.StartTime = Unsorted::CurrentFrame; // +0x24
+	SlopeTimer.TimeLeft = 0;                       // +0x2C
+	SlopeRate = 0;                                 // +0x30
+}
+
+// gamemd 0x69F330 ShipLocomotionClass::Is_Moving_Now()
+bool ShipLocomotionClass::Is_Moving_Now()
+{
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo);
+	if (foot->PrimaryFacing.IsRotating()) { // +0x388
+		return true;
+	}
+	if (Is_Moving() && !Same(HeadToCoord, ZeroCoord)) { // slot 4
+		if (foot->GetCurrentSpeed() > 0) { // slot 334
+			return true;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x6A4210 ShipLocomotionClass::Lock()
+void ShipLocomotionClass::Lock()
+{
+	UnLocked = false; // +0x65
+}
+
+// gamemd 0x6A4220 ShipLocomotionClass::Unlock()
+void ShipLocomotionClass::Unlock()
+{
+	UnLocked = true; // +0x65
+}
+
+// gamemd 0x6A4230 ShipLocomotionClass::Get_Track_Number()
+int ShipLocomotionClass::Get_Track_Number()
+{
+	return TrackNumber; // +0x58
+}
+
+// gamemd 0x6A4240 ShipLocomotionClass::Get_Track_Index()
+int ShipLocomotionClass::Get_Track_Index()
+{
+	return TrackIndex; // +0x5C
+}
+
+// gamemd 0x6A4250 ShipLocomotionClass::Get_Speed_Accum()
+int ShipLocomotionClass::Get_Speed_Accum()
+{
+	return SpeedAccum; // +0x4C
+}
+
+// gamemd 0x69EFF0 ShipLocomotionClass::Begin_Piggyback(ILocomotion *)
+long ShipLocomotionClass::Begin_Piggyback(LocomotionClass * pointer)
+{
+	if (pointer == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	if (Piggybackee != nullptr) { // +0x68
+		return static_cast<long>(0x80004005u); // E_FAIL
+	}
+	Piggybackee = pointer;
+	pointer->AddRef();
+	return 0;
+}
+
+// gamemd 0x69F040 ShipLocomotionClass::End_Piggyback(ILocomotion **)
+long ShipLocomotionClass::End_Piggyback(LocomotionClass ** pointer)
+{
+	if (pointer == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	if (Piggybackee != nullptr) {
+		*pointer = Piggybackee;
+		Piggybackee = nullptr;
+		return 0;
+	}
+	return 1; // S_FALSE
+}
+
+// gamemd 0x69F080 ShipLocomotionClass::Is_Ok_To_End()
+bool ShipLocomotionClass::Is_Ok_To_End()
+{
+	if (Is_Moving() || Piggybackee == nullptr) { // slot 4
+		return false;
+	}
+	if (!UnLocked) { // +0x65
+		return false;
+	}
+	return !static_cast<FootClass const *>(LinkedTo)->IsAttackedByLocomotor; // +0x6AD
+}
+
+// gamemd 0x6A4280 ShipLocomotionClass::Is_Piggybacking()
+bool ShipLocomotionClass::Is_Piggybacking()
+{
+	return Piggybackee != nullptr;
+}
+
+void ShipLocomotionClass::Pack_Image(unsigned char * image) const
+{
+	Pack_Base(image, 0x7F2E58u, 0x7F2D8Cu);
+	Put32(image, 0x18, 0x7F2D68u);
+	Put32(image, 0x1C, static_cast<unsigned>(CurrentRamp));
+	Put32(image, 0x20, static_cast<unsigned>(PreviousRamp));
+	Put32(image, 0x24, static_cast<unsigned>(SlopeTimer.StartTime));
+	Put32(image, 0x28, static_cast<unsigned>(SlopeTimer.Clock));
+	Put32(image, 0x2C, static_cast<unsigned>(SlopeTimer.TimeLeft));
+	Put32(image, 0x30, static_cast<unsigned>(SlopeRate));
+	PutCoord(image, 0x34, MovingDestination);
+	PutCoord(image, 0x40, HeadToCoord);
+	Put32(image, 0x4C, static_cast<unsigned>(SpeedAccum));
+	PutDouble(image, 0x50, movementspeed_50);
+	Put32(image, 0x58, static_cast<unsigned>(TrackNumber));
+	Put32(image, 0x5C, static_cast<unsigned>(TrackIndex));
+	image[0x60] = IsOnShortTrack ? 1 : 0;
+	image[0x61] = IsTurretLockedDown ? 1 : 0;
+	image[0x62] = IsRotating ? 1 : 0;
+	image[0x63] = IsDriving ? 1 : 0;
+	image[0x64] = IsRocking ? 1 : 0;
+	image[0x65] = UnLocked ? 1 : 0;
+	Put32(image, 0x68, IdOf(Piggybackee));
+}
+
+void ShipLocomotionClass::Unpack_Image(unsigned char const * image)
+{
+	LocomotionClass::Unpack_Image(image);
+	CurrentRamp = static_cast<int>(Get32(image, 0x1C));
+	PreviousRamp = static_cast<int>(Get32(image, 0x20));
+	SlopeTimer.StartTime = static_cast<int>(Get32(image, 0x24));
+	SlopeTimer.Clock = static_cast<int>(Get32(image, 0x28));
+	SlopeTimer.TimeLeft = static_cast<int>(Get32(image, 0x2C));
+	SlopeRate = static_cast<int>(Get32(image, 0x30));
+	MovingDestination = GetCoord(image, 0x34);
+	HeadToCoord = GetCoord(image, 0x40);
+	SpeedAccum = static_cast<int>(Get32(image, 0x4C));
+	movementspeed_50 = GetDouble(image, 0x50);
+	TrackNumber = static_cast<int>(Get32(image, 0x58));
+	TrackIndex = static_cast<int>(Get32(image, 0x5C));
+	IsOnShortTrack = image[0x60] != 0;
+	IsTurretLockedDown = image[0x61] != 0;
+	IsRotating = image[0x62] != 0;
+	IsDriving = image[0x63] != 0;
+	IsRocking = image[0x64] != 0;
+	UnLocked = image[0x65] != 0;
+	Piggybackee = reinterpret_cast<LocomotionClass *>(static_cast<std::uintptr_t>(Get32(image, 0x68)));
+}

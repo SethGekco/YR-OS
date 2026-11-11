@@ -118,16 +118,89 @@ public:
 	// right of or below the view yield OffViewCoords. Returns `result`.
 	CoordStruct * ClientToCoords(CoordStruct * result, Point2D const & client) const;
 
+	// (?) The cell whose ground is drawn over the cell of `coords`, looked
+	// for along the line toward the viewer: from 6.5 cells south-east of
+	// the cell's corner back toward it in steps of 8 leptons, the first
+	// cell that stands high enough (half a cell of X and Y for each level
+	// above the starting cell; four levels more for a cell with the bridge
+	// head flag 0x100 when the starting cell has flag 0x1000) to reach
+	// back to the starting cell in both X and Y. The starting cell itself
+	// when the walk arrives there first. Reads nothing of `this`. Returns
+	// `result`. Named by behavior.
+	CellStruct * GetCoveringCell(CellStruct * result, CoordStruct const * coords) const;
+
+	// The cell drawn at `client`, a position on the screen (the view's
+	// corner, DSurface::ViewBounds, is taken off). YRpp declares the
+	// second parameter a CoordStruct; only two ints are read. The flat
+	// answer (the position through IsoTransformMatrix at height 0) is
+	// corrected for height: up to 180 screen rows below the position, one
+	// row at a time from the farthest, are turned into cells, and the
+	// first whose ground, lifted 15 rows per level, reaches the position
+	// is the answer; the flat answer when none does. A bridge head cell
+	// (flag 0x100) counts 60 rows higher, except on the ramp side of the
+	// bridge end (flag 0x800 gives the bridge's direction), where the
+	// position must be more than 15 rows past the cell's edge; where the
+	// position lies at or below such a cell's top corner and the next
+	// cell along the bridge is no bridge head, that next cell is the
+	// answer. Returns `result`.
+	CellStruct * CoordsToCell(CellStruct * result, Point2D const * client) const;
+
+	// (?) What the pointer at view position `client` is on: of the objects
+	// drawn this frame (TacticalSelectables) the one nearest to it, by
+	// x squared plus half of y squared, below 200. A techno counts when it
+	// is alive and not in limbo, and, cloaked and not the player's, only
+	// on a cell the player senses; anything else counts only when its
+	// type is a veinhole terrain type. With none, the first object of the
+	// cell at the position (CoordsToCell). Named by behavior.
+	ObjectClass * GetObjectAt(Point2D const * client) const;
+
+	// Starts moving the view toward `coords` at speed `speed` (0..4, an
+	// index into five fractions from 0.0015 to 0.06; not checked): the
+	// target position Point_D0 is where the coordinates are on the
+	// unscrolled map (CoordsToScreen), the start Point_C8 is
+	// TacticalCoord1, the progress field_DC starts at 0 and field_D8 is
+	// the fraction.
+	void FocusOn(CoordStruct const * coords, int speed);
+
+	// (?) Small accessors, named by behavior: the entries of
+	// TacticalSelectables in use; the object of entry `index` (not
+	// checked; reads nothing of `this`); TacticalCoord1; TacticalCoord1
+	// less the camera position; the SlopeIndex of the cell under `coords`.
+	// Each answer is written to `result` where there is one.
+	int GetSelectableCount() const;
+	static ObjectClass * GetSelectable(int index);
+	void GetTacticalCoord1(Point2D * result) const;
+	void GetTacticalCoord1InView(Point2D * result) const;
+	unsigned char GetSlopeIndexAt(CoordStruct const * coords) const;
+
+	// (?) Deselects every selected object (the first of
+	// ObjectClass::CurrentObjects until none is left) and forgets the last
+	// selection command (Game::SetLastSelectionCommand(0)). Reads nothing
+	// of `this`. Named by behavior.
+	void UnselectAll();
+
+	// (?) The selection band: emptied (all four edges 0); and its far
+	// corner moved to `point` while a band is being drawn (Left or Top
+	// not 0). Named by behavior.
+	void ClearBand();
+	void SetBandEnd(Point2D const * point);
+
+	// (?) Sets the text shown over the view and the frame that goes with
+	// it: `text` is copied into ScreenText (null empties it) and `frame`
+	// stored in EndGameGraphicsFrame. Named by behavior.
+	void SetScreenText(WideChar const * text, int frame);
+
 	// The view's rectangle on the screen (YRpp: view_bound).
 	// The tactical view the game draws through (YRpp TacticalClass::Instance).
 	static TacticalClass * Instance;  // 0x887324
 
 	static RectangleStruct view_bound;  // 0xB0CE28
 
-	// (?) Pixels per lepton of height, a double set at start-up (sin 60
-	// degrees times the pixels per lepton, per YRpp's comment). Named by
+	// (?) Pixels per lepton of height, computed by the static initializer
+	// 0x6D1BB0-range code as sin(60 degrees) * 60 / [0xB0CD78] (about
+	// 0.2030; the generated g_b0cd48 of game/initialvalues.h). Named by
 	// behavior.
-	static double HeightToPixelFactor;  // 0xB0CD48
+	static double & HeightToPixelFactor;  // 0xB0CD48
 
 	// The other way: leptons of height per pixel, computed by the static
 	// initializer 0x6D1BF0 as [0xB0CD78] / (sin 60 degrees * 60). YRpp
@@ -145,9 +218,18 @@ public:
 	// view. Named by behavior.
 	static CoordStruct OffViewCoords;  // 0xB0CE08
 
+	WideChar ScreenText[64] = {}; // +0x24
+	int EndGameGraphicsFrame = 0; // +0xA4
 	Point2D TacticalPos;          // +0xB0 the view's top-left on the map, in pixels
+	Point2D Point_C8{};           // +0xC8  YRpp's name: where a move of the view started (FocusOn)
+	Point2D Point_D0{};           // +0xD0  YRpp's name: where it is going
+	float field_D8 = 0.0f;        // +0xD8  YRpp's name: the fraction of the way taken per step (?)
+	float field_DC = 0.0f;        // +0xDC  YRpp's name: the fraction done (?)
 	int VisibleCellCount = 0;     // +0xE0
 	CellClass * VisibleCells[800] = {}; // +0xE4 the cells RegisterCellAsVisible noted
+	Point2D TacticalCoord1{};     // +0xD64
+	LTRBStruct Band{};            // +0xD90 the selection band's corners
+	int SelectableCount = 0;      // +0xDB0 entries of TacticalSelectables in use
 	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)
 	Matrix3D IsoTransformMatrix;  // +0xDE4 pixels to leptons
 };

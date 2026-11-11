@@ -73,6 +73,8 @@ int main()
 		techno.SetPlanningToken(token);
 		Check("planning token set", techno.PlanningToken == token);
 		Check("planning token get", techno.GetPlanningToken() == token);
+		// The destructor would destroy the made-up token.
+		techno.SetPlanningToken(nullptr);
 	}
 	// VeterancyStruct
 	{

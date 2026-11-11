@@ -291,6 +291,18 @@ public:
 	void RevealArea2(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
 		bool unused, bool fogOnly, bool heightCheck, bool increase);
 
+	// Recomputes the shroud picture (TacticalClass::GetOcclusion without
+	// fog) of the cells around `coords` and notes each cell whose picture
+	// changed as visible (CellClass::Visibility, VisibilityChanged,
+	// TacticalClass::RegisterCellAsVisible). The centre is the cell drawn
+	// at `coords`, as in RevealArea2. `radius` is clamped to 3..11; the
+	// cells are the entries of Unsorted::CellSpreadTable up to that
+	// spread, without the first NumCells[inner - 1] of them when `inner`
+	// (YRpp calls it Height) is above 0 (at most 8; negative reads as 0).
+	// Nothing happens with `skipReveal`. The cells come from this map; a
+	// position off it is InvalidCell.
+	void RevealArea3(CoordStruct const * coords, int inner, int radius, bool skipReveal);
+
 	// Deselects every selected object (ObjectClass::CurrentObjects, each
 	// through its Deselect), forgets the last selection command and
 	// deselects the beacons. Static as in YRpp.
@@ -311,6 +323,38 @@ public:
 	// A __fastcall free function in the executable (damage in ECX, warhead
 	// in EDX); static as in YRpp.
 	static AnimTypeClass * SelectDamageAnimation(int damage, WarheadTypeClass * warhead, LandType land, CoordStruct const & coords);
+
+	// (?) Whether the cell at `cell` (InvalidCell off the map) has been
+	// mapped for the player: bit 3 of its AltFlags (AltCellFlag::Mapped).
+	// Slot 3 of the map hierarchy's vtable in the executable (one body for
+	// every class); a plain member here. Named by behavior.
+	bool IsCellMapped(CellStruct cell) const;
+
+	// (?) Whether every cell of the block `width` by `height` cells whose
+	// corner is `origin` (16-bit sums; InvalidCell off the map) can be
+	// entered by something moving as `speedType`: CellClass::IsClearToMove
+	// with nothing ignored and the zone, movement zone, level and bridge
+	// flag given; with `noOverlay` a cell with an overlay fails at once.
+	// An empty block answers true. The cells are the global map's. Named
+	// by behavior.
+	bool IsBlockClearToMove(CellStruct const * origin, int width, int height, int speedType, int zone,
+		MovementZone movementZone, int level, bool isBridge, bool noOverlay) const;
+
+	// The combat light of a hit: a new spotlight (SpotlightClass) at
+	// `coords` whose DisableFlags take `disableFlags` (YRpp SpotlightFlags).
+	// Only when the detail level (GameOptionsClass::DetailLevel) is not 0
+	// and the frame rate holds (FPSCounter::CurrentFrameRate at least
+	// Detail::GetMinFrameRate()), or any of the low four bits of
+	// `disableFlags` is set; and only with `force` or for a warhead that
+	// is Bright. Its size: a warhead with a CombatLightSize above 0 gives
+	// 63 times that size (the size capped at 1), truncated; otherwise a
+	// quarter of the damage (damage * 64 / 256, an arithmetic shift),
+	// kept within 21..63. A __fastcall free function in the executable
+	// (damage in ECX, warhead in EDX); static as in YRpp. The original
+	// reads a null warhead's CombatLightSize when forced; here that
+	// warhead has none.
+	static void FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, CoordStruct coords, bool force,
+		unsigned disableFlags);
 
 	// The next selectable object after `current` in the ground, air and
 	// top layers (in that order), wrapping to the first one; the first one

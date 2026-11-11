@@ -325,3 +325,42 @@ void SuperClass::ComputeCRC(CRCEngine & crc) const
 		crc(Animation->Fetch_ID());
 	}
 }
+
+// gamemd 0x6CE280 CDTimerClass::Pause() (?)
+void SuperClass::PauseTimer(CDTimerClass & timer)
+{
+	if (timer.StartTime != -1) {
+		int left = timer.TimeLeft;
+		int const elapsed = Unsorted::CurrentFrame - timer.StartTime;
+		if (elapsed < left) {
+			timer.StartTime = -1;
+			timer.TimeLeft = left - elapsed;
+			return;
+		}
+		left = 0;
+		timer.TimeLeft = left;
+		timer.StartTime = -1;
+	}
+}
+
+// gamemd 0x6CE2C0 CDTimerClass::Resume() (?)
+void SuperClass::ResumeTimer(CDTimerClass & timer)
+{
+	if (timer.StartTime == -1) {
+		timer.StartTime = Unsorted::CurrentFrame;
+	}
+}
+
+// gamemd 0x6CE2D0 DynamicVectorClass<SuperClass *>::Remove(SuperClass * const &) (?)
+bool SuperClass::RemoveItem(DynamicVectorClass<SuperClass *> & vector, SuperClass * const & item)
+{
+	int index = vector.FindItemIndex(item);
+	if (index != -1 && index < vector.Count) {
+		--vector.Count;
+		for (; index < vector.Count; ++index) {
+			vector.Items[index] = vector.Items[index + 1];
+		}
+		return true;
+	}
+	return false;
+}

@@ -7,9 +7,10 @@
 // A tunnel tube (YRpp TubeClass.h): the way a unit takes from a tunnel's
 // entrance cell to its exit, 0x1C4 bytes: an AbstractClass, the two cells,
 // the facing at the exit and up to 100 steps. The constructor, the
-// destructor, the kind, the size, the class id and ComputeCRC are
-// converted; Load (0x7281A0, waits for 0x410380) and Save (0x7281E0, waits
-// for 0x410320) are not, and AbstractClass does not declare those slots.
+// destructor, the kind, the size, the class id, ComputeCRC, Load and Save
+// are converted. AbstractClass does not declare the Load and Save slots
+// (5 and 6) yet, so the two are plain methods here (MERGE: overrides once
+// the base has the slots).
 class TubeClass : public AbstractClass
 {
 public:
@@ -50,6 +51,23 @@ public:
 	// Slot 13 (+0x34): AbstractClass's words, then the two cells (four
 	// shorts), the exit facing, all 100 steps and the step count.
 	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part
+	// (Internal_Load), whose failure it answers; 0 otherwise. Quirk kept:
+	// after a load that succeeded the AbstractClass constructor 0x410170
+	// runs over the object (the default one, not the loading one), so the
+	// tube ends up with UniqueID -1, Unknown18 and RefCount 0, Dirty clear
+	// and the low three AbstractFlags bits clear, whatever was saved.
+	long Load(IStream * stream);
+
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); a success of
+	// any value answers 0.
+	long Save(IStream * stream, int clearDirty);
+
+	// The memory image (see AbstractClass): the base's part and the
+	// fields below.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	CellStruct EnterCell{};  // +0x24
 	CellStruct ExitCell{};   // +0x28

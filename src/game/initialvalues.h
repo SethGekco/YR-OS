@@ -243,9 +243,9 @@ inline constexpr int g_886f9c = 0; // gamemd 0x40da80
 inline constexpr int DSurface_ViewBounds = 0; // gamemd 0x40da20
 // 0x886fa4
 inline constexpr int g_886fa4 = 0; // gamemd 0x40da20
-// 0x886fa8
+// 0x886fa8: also declared in src/audio/vocclass.cpp
 inline constexpr int g_886fa8 = 640; // gamemd 0x40da20
-// 0x886fac
+// 0x886fac: also declared in src/audio/vocclass.cpp
 inline constexpr int g_886fac = 400; // gamemd 0x40da20
 // 0x886fb0 DSurface::WindowBounds: YRpp declares RectangleStruct
 inline constexpr int DSurface_WindowBounds = 0; // gamemd 0x40da50
@@ -1033,7 +1033,7 @@ inline constexpr int g_89c80c = 0; // gamemd 0x43b130
 inline constexpr int g_89c810 = 0; // gamemd 0x43b130
 // 0x89c814
 inline constexpr int g_89c814 = 0; // gamemd 0x43b130
-// 0x89c818: also declared in src/techno/technoclass.cpp, src/techno/technoclass.h
+// 0x89c818: also declared in src/building/buildingclass.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
 inline constexpr short g_89c818 = 0; // gamemd 0x43b0e0
 // 0x89c81a
 inline constexpr short g_89c81a = 0; // gamemd 0x43b0e0
@@ -1949,7 +1949,7 @@ inline constexpr short g_8a0770 = 0; // gamemd 0x4af4d0
 inline constexpr short g_8a0772 = 0; // gamemd 0x4af4d0
 // 0x8a0780 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e6238]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_8a0780 = 0x1.0c152382d7365p+0; // gamemd 0x4af3c0
-// 0x8a0790
+// 0x8a0790: also declared in src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h
 inline constexpr int g_8a0790 = 0; // gamemd 0x4af4e0
 // 0x8a0794
 inline constexpr int g_8a0794 = 0; // gamemd 0x4af4e0
@@ -2899,7 +2899,7 @@ inline constexpr short g_a8f1e0 = 0; // gamemd 0x5179e0
 inline constexpr short g_a8f1e2 = 0; // gamemd 0x5179e0
 // 0xa8f1f0 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7eaef0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_a8f1f0 = 0x1.0c152382d7365p+0; // gamemd 0x5178d0
-// 0xa8f200
+// 0xa8f200: also declared in src/infantry/infantryclass.cpp
 inline constexpr int g_a8f200 = 0; // gamemd 0x5179f0
 // 0xa8f204
 inline constexpr int g_a8f204 = 0; // gamemd 0x5179f0
@@ -3349,7 +3349,7 @@ inline constexpr short g_abc588 = 0; // gamemd 0x54abd0
 inline constexpr short g_abc58a = 0; // gamemd 0x54abd0
 // 0xabc598 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7ecd38]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_abc598 = 0x1.0c152382d7365p+0; // gamemd 0x54aac0
-// 0xabc5a8
+// 0xabc5a8: also declared in src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 inline constexpr int g_abc5a8 = 0; // gamemd 0x54abe0
 // 0xabc5ac
 inline constexpr int g_abc5ac = 0; // gamemd 0x54abe0
@@ -5935,7 +5935,7 @@ inline constexpr short g_b077d8 = 0; // gamemd 0x69ebe0
 inline constexpr short g_b077da = 0; // gamemd 0x69ebe0
 // 0xb077e8 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f1300]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b077e8 = 0x1.0c152382d7365p+0; // gamemd 0x69ead0
-// 0xb077f8
+// 0xb077f8: also declared in src/locomotion/shiplocomotionclass.cpp, src/locomotion/shiplocomotionclass.h
 inline constexpr int g_b077f8 = 0; // gamemd 0x69ebf0
 // 0xb077fc
 inline constexpr int g_b077fc = 0; // gamemd 0x69ebf0
@@ -7551,7 +7551,7 @@ inline constexpr int g_b1d304 = 0; // gamemd 0x7500f0
 inline constexpr int g_b1d308 = 0; // gamemd 0x7500f0
 // 0xb1d30c
 inline constexpr int g_b1d30c = 0; // gamemd 0x7500f0
-// 0xb1d310
+// 0xb1d310: also declared in src/audio/vocclass.cpp
 inline constexpr short g_b1d310 = 0; // gamemd 0x7502b0
 // 0xb1d312
 inline constexpr short g_b1d312 = 0; // gamemd 0x7502b0
@@ -9308,7 +9308,7 @@ extern int g_8a07d0;
 extern double g_8a0788;
 // 0x8a07a0 = Math::atan(((double)([0x8a07d0] + [0x8a07d0]) / [0x8a0778])) (0x4af470)
 extern double g_8a07a0;
-// 0x8a07c4 = ftol(((double)([0x8a07d0] * 4) + 0.5)) (0x4af4a0)
+// 0x8a07c4 = ftol(((double)([0x8a07d0] * 4) + 0.5)) (0x4af4a0); also declared in src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h
 extern int g_8a07c4;
 // 0x8a0808 = Math::sqrt(131072.0) (0x4b58a0)
 extern double g_8a0808;
@@ -9834,13 +9834,13 @@ extern double g_abc590;
 extern double g_abc5e0;
 // 0xabc5c8 = (1.0 / [0xabc5e0]) (0x54aa80)
 extern double g_abc5c8;
-// 0xabc5e8 = ftol(((Math::tan(([0xabc570]=1.5707963267948966 - [0xabc598]=1.0471975511965976)) * [0xabc590]) * 0.5)) (0x54ab00)
+// 0xabc5e8 = ftol(((Math::tan(([0xabc570]=1.5707963267948966 - [0xabc598]=1.0471975511965976)) * [0xabc590]) * 0.5)) (0x54ab00); also declared in src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 extern int g_abc5e8;
 // 0xabc5a0 = Math::atan(((double)[0xabc5e8] * 0.00390625)) (0x54ab40)
 extern double g_abc5a0;
 // 0xabc5b8 = Math::atan(((double)([0xabc5e8] + [0xabc5e8]) / [0xabc590])) (0x54ab70)
 extern double g_abc5b8;
-// 0xabc5dc = ftol(((double)([0xabc5e8] * 4) + 0.5)) (0x54aba0)
+// 0xabc5dc = ftol(((double)([0xabc5e8] * 4) + 0.5)) (0x54aba0); also declared in src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 extern int g_abc5dc;
 // 0xabc638 = Math::sqrt(131072.0) (0x54e050)
 extern double g_abc638;
@@ -10988,7 +10988,7 @@ extern int g_b07838;
 extern double g_b077f0;
 // 0xb07808 = Math::atan(((double)([0xb07838] + [0xb07838]) / [0xb077e0])) (0x69eb80)
 extern double g_b07808;
-// 0xb0782c = ftol(((double)([0xb07838] * 4) + 0.5)) (0x69ebb0)
+// 0xb0782c = ftol(((double)([0xb07838] * 4) + 0.5)) (0x69ebb0); also declared in src/locomotion/shiplocomotionclass.cpp, src/locomotion/shiplocomotionclass.h
 extern int g_b0782c;
 // 0xb07850 = Math::sqrt(131072.0) (0x6a4360)
 extern double g_b07850;

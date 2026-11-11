@@ -9,8 +9,8 @@
 // LocomotionClass; the field offsets are the executable's, from the start
 // of the object.
 //
-// Not yet converted, and pure here: Draw_Matrix (9, 0x513F40), Process
-// (16, 0x514310), Move_To (17, 0x514D90) and the stream's Load (0x5170B0).
+// Not yet converted, and pure here: Process (16, 0x514310) and Move_To
+// (17, 0x514D90).
 class HoverLocomotionClass : public LocomotionClass
 {
 public:
@@ -31,9 +31,11 @@ public:
 	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
 	long GetClassID(ClassID * id) override;
 
-	// IPersistStream slot 5 (0x5170B0, not converted: the base's worker
-	// 0x55AAC0, then FacingClass 0x4C91C0 over LocomotionFacing).
-	long Load(IStream * stream) override = 0;
+	// IPersistStream slot 5: the base's worker (Load_Image), whose answer
+	// it gives. Quirk kept: after a load that succeeded LocomotionFacing
+	// is constructed afresh (FacingClass's default constructor 0x4C91C0),
+	// so the facing that was saved is lost.
+	long Load(IStream * stream) override;
 
 	// IPersistStream slot 9.
 	// gamemd 0x5172B0 HoverLocomotionClass::Size()
@@ -47,8 +49,14 @@ public:
 	CoordStruct Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
 	CoordStruct Head_To_Coord() override;
-	// Slot 9 (0x513F40, not converted).
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override = 0;
+	// Slot 9: a tilted craft (either angle at least 0.005 radians either
+	// way) gets the tilted matrix (LocomotionClass::Tilted_Draw_Matrix,
+	// the key voided); an upright one with power (slot 24) the base's
+	// matrix; an upright one without power lies on the ground: the slope
+	// matrix of the cell under it turned to its facing, the key shifted
+	// up six bits for the slope and five for the direction (the body of
+	// the base's Shadow_Matrix, inlined in the executable).
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 10: the base's matrix; a tilted object (either angle at least
 	// 0.005 radians either way) first voids the cache key.
 	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
@@ -101,6 +109,18 @@ public:
 	// cell numbers) and no further than a level's height above or below.
 	bool Is_Moving_Here(CoordStruct to) override;
 
+	// (?) Cuts the linked object's path short when the craft is as good
+	// as there; true when it did. Only for a moving craft (slot 4) with a
+	// path (PathDirections[0] set). Heading for a vehicle or an infantry
+	// (the linked object's Destination): the distance from where the
+	// object is (its slot 18) to MovingDestination, in whole cells
+	// (the game's square root, truncated, divided by 256 toward zero),
+	// picks the path step that is ended (-1) when it is one of the 24.
+	// Otherwise, or when that distance is 24 cells or more: with a Target
+	// that the object is close enough to attack (its slot 235) the whole
+	// path is dropped. Named by behavior.
+	bool CutPathShort();
+
 	// YRpp's names.
 	CoordStruct MovingDestination{0, 0, 0}; // +0x18  YRpp: Destination (the name of slot 5 here)
 	CoordStruct HeadToCoord{0, 0, 0};       // +0x24
@@ -112,4 +132,9 @@ public:
 	bool unknown_bool_68 = false;           // +0x68  set by a kick
 	int unknown_int_6C = 0;                 // +0x6C  the kick's size and sign
 	bool unknown_bool_70 = false;           // +0x70  set by the first Push that took
+
+	// The memory image (see LocomotionClass): the base's part and the
+	// fields above.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 };

@@ -38,6 +38,13 @@ public:
 	// without the radar's surface. Named by behavior.
 	void RefreshCell(CellStruct const * cell);
 
+	// Where `coords` falls on the radar, in radar pixels: the column is
+	// ((unknown_1490 << 8) - Y + X) and the row (Y - (unknown_1498 << 8)
+	// + X), each times RadarSizeFactor / 256 and truncated. With `clamp`
+	// the point is held inside unknown_rect_149C's width and height
+	// (0 .. size - 1). Returns `result`.
+	Point2D * GetCrdOnRadar(Point2D * result, CoordStruct const * coords, bool clamp) const;
+
 	// Slot 37 of the map object's vtable as RadarClass and every layer
 	// above it (PowerClass, SidebarClass, TabClass, ScrollClass,
 	// MouseClass) have it: hands on to DisplayClass's body and answers
@@ -65,5 +72,6 @@ public:
 	float RadarSizeFactor = 0.0f;                      // +0x1488  radar pixels per radar coordinate
 	int unknown_1490 = 0;                              // +0x1490  added to a cell's X - Y for its radar column
 	int unknown_1498 = 0;                              // +0x1498  subtracted from a cell's X + Y for its radar row
+	RectangleStruct unknown_rect_149C{};               // +0x149C  the radar picture's rectangle (?): GetCrdOnRadar clamps to its size
 	bool unknown_bool_14D9 = false;                    // +0x14D9  something is queued
 };

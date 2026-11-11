@@ -34,8 +34,26 @@ public:
 
 	// Items and Count of the DynamicVectorClass<VeinholeMonsterClass*>
 	// VeinholeMonsterClass::Array at 0xB1D290 (MERGE when the vector exists).
-	static VeinholeMonsterClass ** ArrayItems;  // 0xB1D294
-	static int ArrayCount;                      // 0xB1D2A0
+	// Every monster: the DynamicVectorClass<VeinholeMonsterClass*> at
+	// 0xB1D290 (YRpp VeinholeMonsterClass::Array). ArrayItems and
+	// ArrayCount are references into it, kept for the code written
+	// against the pair.
+	static DynamicVectorClass<VeinholeMonsterClass *> Array;
+	static VeinholeMonsterClass **& ArrayItems;  // 0xB1D294
+	static int & ArrayCount;                     // 0xB1D2A0
+
+	// Deletes every monster (last first; null entries are skipped) and
+	// empties Array, giving its storage back.
+	static void DeleteAll();
+
+	// Every monster is updated (slot 23, last first); then every dead one
+	// whose vein queue is empty is deleted (DestroyAll's pass).
+	static void UpdateAllVeinholes();
+
+	// Deletes every monster that is dead (IsDead) and whose queue of vein
+	// cells is empty, last first. The entry is read before it is tested
+	// for null in the original; a null entry is skipped here.
+	static void DestroyAll();
 
 	// gamemd 0x74F310 VeinholeMonsterClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::VeinholeMonster; }

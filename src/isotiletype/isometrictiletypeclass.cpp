@@ -293,3 +293,34 @@ int IsometricTileTypeClass::DirtRoadCurve = -1;
 int IsometricTileTypeClass::DirtRoadStraight = -1;
 int IsometricTileTypeClass::PavedRoadSlopes = -1;
 int IsometricTileTypeClass::ClearTile = -1;
+int IsometricTileTypeClass::RoughTile = -1;
+int IsometricTileTypeClass::SandTile = -1;
+int IsometricTileTypeClass::ClearToRoughLat = -1;
+int IsometricTileTypeClass::ClearToPaveLat = -1;
+int IsometricTileTypeClass::WaterBridge = -1;
+
+// gamemd 0x5471F0 IsometricTileTypeClass::GetCellFlag4(int) const (?)
+bool IsometricTileTypeClass::GetCellFlag4(int subTile) const
+{
+	IsoTileFile const * const file = GetTileFile(); // slot 39
+	if (file != nullptr) {
+		IsoTileCellImage const * const cell = file->Cell(subTile % (file->CellsDown * file->CellsAcross));
+		if (cell != nullptr) {
+			return ((cell->Flags >> 2) & 1) != 0;
+		}
+	}
+	return false;
+}
+
+// gamemd 0x544E00 IsometricTileTypeClass::GetVariant(int) (?)
+IsometricTileTypeClass * IsometricTileTypeClass::GetVariant(int variant)
+{
+	if (variant > VariantCount - 1 && VariantCount != 0) {
+		variant %= VariantCount; // a signed remainder
+	}
+	IsometricTileTypeClass * tile = this;
+	for (; variant != 0; --variant) {
+		tile = tile->NextVariant; // not checked for null
+	}
+	return tile;
+}

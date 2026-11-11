@@ -76,6 +76,11 @@ public:
 	// behavior.
 	void MarkFoundationCopy(CellStruct const * center, bool mark);
 
+	// (?) What a click or a shot at `coords` means on the cell `cell`:
+	// CellClass::GetSomeObject of that cell, on the ground (`alt` false).
+	// Named by behavior.
+	ObjectClass * GetObjectAt(CellStruct const & cell, CoordStruct const & coords) const;
+
 	// (?) The object the view follows: ObjectToFollow while FollowObject is
 	// set, else null. Named by behavior.
 	ObjectClass * GetObjectToFollow() const;

@@ -1,6 +1,7 @@
 #include "display/displayclass.h"
 
 #include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "object/objectclass.h"
@@ -410,4 +411,10 @@ bool DisplayClass::MapCellFoggedness(CellStruct const * cell, HouseClass * house
 		target->CleanFog();
 	}
 	return changed;
+}
+
+// gamemd 0x4AA290 DisplayClass::GetObjectAt(CellStruct const &, CoordStruct const &) const (?)
+ObjectClass * DisplayClass::GetObjectAt(CellStruct const & cell, CoordStruct const & coords) const
+{
+	return GetCellAt(cell)->GetSomeObject(coords, false);
 }

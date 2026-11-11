@@ -42,6 +42,22 @@ extern int GreenShiftRight; // 0x8A0DE4
 // Packs an 8-bit-per-component colour into a pixel with the shifts above.
 unsigned RGB_To_Int(int red, int green, int blue);
 
+// (?) The number the palette code asks for before it builds its tables
+// (the int at 0x8205D0, -1 in the executable's data until the display
+// code stores one; the palettes' constructors call the getter). Named by
+// behavior: which pixel format each value stands for is not known from
+// the converted code.
+extern int ColorMode; // 0x8205D0
+int GetColorMode();
+
+// (?) Fills `levels` rows of 256 pixels at `table`: row i holds the 256
+// colours of `palette` scaled by i * 0x20000 / (levels - 1) sixty-five
+// thousandths (twice the colour in the last row; exactly the colour when
+// there is one row only), each component cut to 255 once it passes 254,
+// packed with the display's shifts (counts masked to five bits). Nothing
+// for a level count below 1. Named by behavior.
+void BuildShadedPalette(unsigned short * table, int levels, ColorStruct const * palette);
+
 // The areas of the view to redraw this frame (YRpp Drawing::DirtyAreas);
 // TacticalClass::RegisterDirtyArea fills it. Its initializer (0x6D1A60)
 // builds the empty vector growing by 10.

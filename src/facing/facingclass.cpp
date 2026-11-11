@@ -141,3 +141,23 @@ bool FacingClass::SetCurrent(DirStruct const & facing)
 	RotationTimer.TimeLeft = 0;
 	return changed;
 }
+
+// gamemd 0x4C91C0 FacingClass::FacingClass()
+FacingClass::FacingClass()
+{
+	DesiredFacing.Raw = 0;                            // +0x00
+	StartFacing.Raw = 0;                              // +0x04
+	RotationTimer.StartTime = Unsorted::CurrentFrame; // +0x08
+	RotationTimer.TimeLeft = 0;                       // +0x10
+	ROT.Raw = 0;                                      // +0x14
+}
+
+// gamemd 0x4C9680 FacingClass::SetROT(int)
+void FacingClass::SetROT(int rate)
+{
+	if (rate >= 0x7F) {
+		rate = 0x7F;
+	}
+	// xor edx, edx; mov dh, al: the rate's low byte, times 256.
+	ROT.Raw = static_cast<unsigned short>((rate & 0xFF) << 8); // +0x14
+}

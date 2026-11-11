@@ -91,6 +91,19 @@ public:
 	// SlaveMinerKickFrameDelay frames old.
 	bool ShouldWakeUpNow();
 
+	// The owner is gone (`killer` killed it, or `houseKiller` did): every
+	// slave is set free. Nothing without an owner, and the owner is
+	// forgotten at the end. In a running game each slave loses its
+	// SlaveOwner; one in limbo registers its destruction by `killer` (slot
+	// 56) and goes away (slot 62). The others change sides (slot 245) to
+	// the killer's owner, else to `houseKiller`, else to the first house
+	// whose type is of side "Civilian", then guard (slot 244) and cheer
+	// (slot 226, forced); with no house to go to a slave takes its whole
+	// health as damage from [CombatDamage] C4Warhead (slot 91) instead.
+	// SlavesFreeSound plays at the first slave freed (the last in the
+	// list), outside scenario set-up.
+	void Killed(TechnoClass * killer, HouseClass * houseKiller);
+
 	TechnoClass * Owner;               // +0x24
 	InfantryTypeClass * SlaveType;     // +0x28
 	int SlaveCount;                    // +0x2C

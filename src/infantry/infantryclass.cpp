@@ -121,3 +121,259 @@ void InfantryClass::SetTarget(AbstractClass * target)
 	}
 	unknown_bool_68E = false;
 }
+
+#include "audio/vocclass.h"
+#include "game/gameoptionsclass.h"
+#include "ground/groundtype.h"
+#include "scenario/scenarioclass.h"
+
+// 0x7EAF7C, read from the executable: one row per Sequence.
+InfantryClass::SequenceControl const InfantryClass::SequenceControls[42] = {
+	{true, 0, 0, 0},  // Ready
+	{true, 0, 0, 0},  // Guard
+	{true, 0, 0, 6},  // Prone
+	{true, 1, 1, 3},  // Walk
+	{true, 0, 0, 1},  // FireUp
+	{false, 1, 0, 1}, // Down
+	{true, 1, 1, 1},  // Crawl
+	{false, 0, 0, 1}, // Up
+	{true, 0, 0, 1},  // FireProne
+	{true, 0, 0, 3},  // Idle1
+	{true, 0, 0, 3},  // Idle2
+	{false, 0, 0, 1}, // Die1
+	{false, 0, 0, 1}, // Die2
+	{false, 0, 0, 1}, // Die3
+	{false, 0, 0, 1}, // Die4
+	{false, 0, 0, 1}, // Die5
+	{true, 0, 0, 3},  // Tread
+	{true, 1, 1, 1},  // Swim
+	{true, 0, 0, 3},  // WetIdle1
+	{true, 0, 0, 3},  // WetIdle2
+	{false, 0, 0, 1}, // WetDie1
+	{false, 0, 0, 1}, // WetDie2
+	{true, 0, 0, 1},  // WetAttack
+	{true, 1, 0, 2},  // Hover
+	{true, 1, 0, 1},  // Fly
+	{true, 1, 0, 1},  // Tumble
+	{true, 1, 0, 1},  // FireFly
+	{false, 0, 0, 1}, // Deploy
+	{true, 0, 0, 1},  // Deployed
+	{true, 0, 0, 1},  // DeployedFire
+	{true, 0, 0, 1},  // DeployedIdle
+	{false, 0, 0, 1}, // Undeploy
+	{false, 0, 0, 3}, // Cheer
+	{true, 0, 0, 1},  // Paradrop
+	{false, 0, 0, 3}, // AirDeathStart
+	{false, 0, 0, 1}, // AirDeathFalling
+	{false, 0, 0, 3}, // AirDeathFinish
+	{true, 1, 1, 4},  // Panic
+	{true, 0, 0, 6},  // Shovel
+	{true, 1, 1, 3},  // Carry
+	{true, 0, 0, 1},  // SecondaryFire
+	{true, 0, 0, 1},  // SecondaryProne
+};
+
+// gamemd 0x51D6F0 InfantryClass::PlayAnim(Sequence, bool, bool)
+bool InfantryClass::PlayAnim(Sequence index, bool force, bool randomStartFrame)
+{
+	int sequence = static_cast<int>(index);
+	if (sequence == -1) {
+		return false;
+	}
+	// The type and its sequence table are read without a null check, the
+	// index without a bound.
+	if (Type->Sequence->Sequences[sequence].CountFrames == 0) {
+		return false;
+	}
+	if (SequenceAnim == Sequence::Paradrop && IsFallingDown) { // +0x6C4, +0x8D
+		return false;
+	}
+	// A slave with a full load walks in the Carry sequence. (An unordered
+	// comparison counts as equal: the test is the x87's C3 flag.)
+	bool full = false;
+	if (SlaveOwner != nullptr && GetTechnoType()->Storage != 0) { // +0x2DC; slot 33, +0x800
+		double const load = GetStoragePercentage(); // slot 173
+		full = load == 1.0 || load != load;
+	}
+	if (full && sequence == static_cast<int>(Sequence::Walk)) {
+		sequence = static_cast<int>(Sequence::Carry);
+	} else if (sequence == static_cast<int>(Sequence::Down) && !Type->Crawls) { // +0xEBD
+		return false;
+	}
+
+	if (Type->MovementZone == 3) { // +0x5B4
+		CellStruct where;
+		CellClass const * const under = MapClass::Instance.GetCellAt(*GetMapCoords(&where)); // slot 110
+		int onLand = 1;
+		if ((under->Land == LandType::Beach || under->Land == LandType::Water) && !OnBridge) { // +0xEC, +0x8C
+			onLand = 0;
+			switch (static_cast<Sequence>(sequence)) {
+			case Sequence::Walk:
+			case Sequence::Crawl:
+				sequence = static_cast<int>(Sequence::Swim);
+				break;
+			case Sequence::Prone:
+			case Sequence::Ready:
+				sequence = static_cast<int>(Sequence::Tread);
+				break;
+			case Sequence::Idle1:
+				sequence = static_cast<int>(Sequence::WetIdle1);
+				break;
+			case Sequence::Idle2:
+				sequence = static_cast<int>(Sequence::WetIdle2);
+				break;
+			case Sequence::Die1:
+				sequence = static_cast<int>(Sequence::WetDie1);
+				break;
+			case Sequence::Die2:
+				sequence = static_cast<int>(Sequence::WetDie2);
+				break;
+			case Sequence::FireUp:
+			case Sequence::FireProne:
+				sequence = static_cast<int>(Sequence::WetAttack);
+				break;
+			default:
+				break;
+			}
+		}
+		if (unknown_int_6E8 == 0 && onLand == 1) {
+			CoordStruct const at = Location; // +0x9C, copied
+			VocClass::PlayAt(Type->LeaveWaterSound, at, nullptr); // +0xEA8
+		} else if (unknown_int_6E8 == 1 && onLand == 0) {
+			CoordStruct const at = Location;
+			VocClass::PlayAt(Type->EnterWaterSound, at, nullptr); // +0xEA4
+		}
+		unknown_int_6E8 = onLand; // +0x6E8
+	}
+
+	if (IsInAir() && !OnBridge && Type->Sequence->Sequences[static_cast<int>(Sequence::Hover)].StartFrame > 0
+		&& sequence == static_cast<int>(Sequence::Ready)) { // slot 21; the table's +0x33C
+		sequence = static_cast<int>(Sequence::Hover);
+	} else if (sequence == static_cast<int>(Sequence::Walk) && PanicDurationLeft >= 200) { // +0x6D4
+		sequence = static_cast<int>(Sequence::Panic);
+	}
+
+	int const playing = static_cast<int>(SequenceAnim);
+	if (sequence == playing) {
+		return false;
+	}
+	if (playing != -1 && !force && !SequenceControls[playing].Interrupt) {
+		return false;
+	}
+
+	if (sequence == static_cast<int>(Sequence::Deploy)) {
+		if (GetTechnoType()->DeploySound != -1) { // +0x56C
+			CoordStruct const at = Location;
+			VocClass::PlayAt(GetTechnoType()->DeploySound, at, nullptr);
+		}
+	} else if (sequence == static_cast<int>(Sequence::Undeploy)) {
+		if (GetTechnoType()->UndeploySound != -1) { // +0x570
+			CoordStruct const at = Location;
+			VocClass::PlayAt(GetTechnoType()->UndeploySound, at, nullptr);
+		}
+	}
+
+	SequenceAnim = static_cast<Sequence>(sequence);
+	int rate = SequenceControls[sequence].Rate;
+	switch (static_cast<Sequence>(sequence)) {
+	case Sequence::Idle1:
+	case Sequence::Idle2:
+	case Sequence::WetIdle1:
+	case Sequence::WetIdle2:
+	case Sequence::Hover:
+	case Sequence::Cheer:
+		rate = GameOptionsClass::Instance.GetAnimSpeed(rate); // 0xA8EB60
+		break;
+	default:
+		break;
+	}
+	// The animation's timer restarted at that rate. (The executable also
+	// stores an uninitialized stack word in the timer's clock slot,
+	// +0x104; it is left alone here.)
+	Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0x100
+	Animation.Timer.TimeLeft = rate;                    // +0x108
+	Animation.Rate = rate;                              // +0x10C
+	if (randomStartFrame) {
+		int frames = Type->Sequence->Sequences[sequence].CountFrames;
+		if (frames <= 1) {
+			frames = 1;
+		}
+		Animation.Value = ScenarioClass::Instance->Random.RandomRanged(0, frames - 1); // +0xF8
+	} else {
+		Animation.Value = 0;
+	}
+	if (Health == 0) { // +0x6C
+		StopMoving(); // slot 320
+	}
+	if (sequence == static_cast<int>(Sequence::Down)) {
+		Crawling = true; // +0x6DB
+	} else if (sequence == static_cast<int>(Sequence::Up) || sequence == static_cast<int>(Sequence::Deploy)) {
+		Crawling = false;
+	}
+	return true;
+}
+
+// gamemd 0x51DAF0 InfantryClass::StopMoving()
+void InfantryClass::StopMoving()
+{
+	Sequence const playing = SequenceAnim; // +0x6C4
+	if (playing == Sequence::Deploy || playing == Sequence::Deployed || playing == Sequence::DeployedFire
+		|| playing == Sequence::DeployedIdle) {
+		PlayAnim(Sequence::Deployed, false, false); // slot 342
+	} else if (Crawling) { // +0x6DB
+		PlayAnim(Sequence::Prone, false, false);
+	} else {
+		PlayAnim(Sequence::Ready, false, false);
+	}
+	// The facing it looks in, as one of eight: only the top four bits of
+	// the direction decide.
+	DirStruct const looking = PrimaryFacing.Current(); // +0x388
+	int const facing = (((looking.Raw >> 12) + 1) >> 1) & 7;
+	CoordStruct const at = Location; // +0x9C
+	int const level = GetCellLevel();
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y});
+	unknown_bool_6DC = IsCellOccupied(cell, static_cast<FacingType>(facing), level, nullptr, true) != 0; // slot 107
+	FootClass::StopMoving();
+}
+
+#include "game/initialvalues.h"
+
+// gamemd 0x51DFF0 InfantryClass::Unlimbo(CoordStruct const &, DirType)
+bool InfantryClass::Unlimbo(CoordStruct const & coords, DirType facing)
+{
+	int const ground = MapClass::Instance.GetZPos(coords);
+	CoordStruct at = coords;
+	if (at.Z == ground) {
+		bool anySpot = true;
+		if (Unsorted::ScenarioInit == 0) { // 0xA8E7AC
+			CellStruct const cell{
+				static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
+				static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
+			if (MapClass::Instance.IsWithinUsableArea(cell, true)) {
+				anySpot = false;
+			}
+		}
+		CoordStruct spot;
+		CellClass * const under = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+		CoordStruct const * const found = under->FindInfantrySubposition(&spot, coords, anySpot, false, false);
+		at.X = found->X;
+		at.Y = found->Y;
+		at.Z = ground;
+		// The zero position (this file's copy at 0xA8F200) is "no room".
+		if (found->X == InitialValues::g_a8f200 && found->Y == InitialValues::g_a8f204 && found->Z == InitialValues::g_a8f208) {
+			return false;
+		}
+	}
+	if (!FootClass::Unlimbo(at, facing)) {
+		return false;
+	}
+	if (Type->Sight == 0) { // +0x6C0, +0x5E8
+		DiscoveredByCurrentPlayer = false; // +0x41B
+	}
+	// The infantry code's own copy of the bridge height (0xA8F234).
+	if (at.Z <= Unsorted::BridgeHeight + ground) {
+		MarkAllOccupationBits(at); // slot 60
+	}
+	unknown_int_6E8 = 2; // +0x6E8
+	return true;
+}

@@ -194,3 +194,29 @@ TemporalClass::~TemporalClass()
 		Array.RemoveItem(index);
 	}
 }
+
+// The vector functions the executable holds for TemporalClass *: byte for byte the
+// template bodies of runtime/vectorclass.h (each compared with the
+// instantiation the template was converted from).
+// gamemd 0x71B500 VectorClass<TemporalClass *>::~VectorClass() (deleting)
+// gamemd 0x71B550 DynamicVectorClass<TemporalClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TemporalClass *>::~VectorClass();
+// gamemd 0x71B2A0 VectorClass<TemporalClass *>::operator==(VectorClass<TemporalClass *> const &) const
+template bool VectorClass<TemporalClass *>::operator==(VectorClass<TemporalClass *> const &) const;
+// gamemd 0x71B2E0 VectorClass<TemporalClass *>::SetCapacity(int, TemporalClass * *)
+template bool VectorClass<TemporalClass *>::SetCapacity(int, TemporalClass * *);
+// gamemd 0x71B420 DynamicVectorClass<TemporalClass *>::SetCapacity(int, TemporalClass * *)
+template bool DynamicVectorClass<TemporalClass *>::SetCapacity(int, TemporalClass * *);
+// gamemd 0x71B390 VectorClass<TemporalClass *>::Clear()
+template void VectorClass<TemporalClass *>::Clear();
+// gamemd 0x71B240 DynamicVectorClass<TemporalClass *>::Clear()
+template void DynamicVectorClass<TemporalClass *>::Clear();
+// gamemd 0x71B3C0 VectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &) const
+template int VectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &) const;
+// gamemd 0x71B4D0 DynamicVectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &) const
+template int DynamicVectorClass<TemporalClass *>::FindItemIndex(TemporalClass * const &) const;
+// gamemd 0x71B400 VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const
+// gamemd 0x71B270 VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const (the DynamicVectorClass vtable's copy)
+template int VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const;
+// gamemd 0x71B290 VectorClass<TemporalClass *>::GetItem(int) const
+template TemporalClass * VectorClass<TemporalClass *>::GetItem(int) const;

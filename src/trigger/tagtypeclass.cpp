@@ -161,3 +161,29 @@ bool TagTypeClass::SaveToINI(INIClass * ini)
 	ini->WriteString("Tags", ID, line);
 	return true;
 }
+
+// The vector functions the executable holds for TagTypeClass *: byte for byte the
+// template bodies of runtime/vectorclass.h (each compared with the
+// instantiation the template was converted from).
+// gamemd 0x6E67A0 VectorClass<TagTypeClass *>::~VectorClass() (deleting)
+// gamemd 0x6E67F0 DynamicVectorClass<TagTypeClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TagTypeClass *>::~VectorClass();
+// gamemd 0x6E6540 VectorClass<TagTypeClass *>::operator==(VectorClass<TagTypeClass *> const &) const
+template bool VectorClass<TagTypeClass *>::operator==(VectorClass<TagTypeClass *> const &) const;
+// gamemd 0x6E6580 VectorClass<TagTypeClass *>::SetCapacity(int, TagTypeClass * *)
+template bool VectorClass<TagTypeClass *>::SetCapacity(int, TagTypeClass * *);
+// gamemd 0x6E66C0 DynamicVectorClass<TagTypeClass *>::SetCapacity(int, TagTypeClass * *)
+template bool DynamicVectorClass<TagTypeClass *>::SetCapacity(int, TagTypeClass * *);
+// gamemd 0x6E6630 VectorClass<TagTypeClass *>::Clear()
+template void VectorClass<TagTypeClass *>::Clear();
+// gamemd 0x6E64E0 DynamicVectorClass<TagTypeClass *>::Clear()
+template void DynamicVectorClass<TagTypeClass *>::Clear();
+// gamemd 0x6E6660 VectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) const
+template int VectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) const;
+// gamemd 0x6E6770 DynamicVectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) const
+template int DynamicVectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * const &) const;
+// gamemd 0x6E66A0 VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const
+// gamemd 0x6E6510 VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const (the DynamicVectorClass vtable's copy)
+template int VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const;
+// gamemd 0x6E6530 VectorClass<TagTypeClass *>::GetItem(int) const
+template TagTypeClass * VectorClass<TagTypeClass *>::GetItem(int) const;

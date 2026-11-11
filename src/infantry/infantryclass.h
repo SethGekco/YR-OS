@@ -109,12 +109,66 @@ public:
 	// or DeployedIdle.
 	virtual bool IsDeployed() const;
 
-	// Slot 342 (+0x558), the second (YRpp PlayAnim): starts a sequence.
-	// Pure: the body (0x51D6F0, 1,013 bytes) needs VocClass::PlayAt
-	// (0x7509E0).
-	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame) = 0;
+	// Slot 342 (+0x558), the second (YRpp PlayAnim): starts sequence
+	// `index` and answers whether it did. Not for no sequence (-1), one
+	// the type's art has no frames for, anything while a paradrop is
+	// still falling, or Down for a type that does not crawl. The sequence
+	// asked for is replaced on the way: Walk by Carry for a slave whose
+	// load is full; the swimming sequences for an amphibious type
+	// (MovementZone 3) on water or beach and off a bridge (Walk and Crawl
+	// by Swim, Prone and Ready by Tread, Idle1/2 by WetIdle1/2, Die1/2 by
+	// WetDie1/2, FireUp and FireProne by WetAttack), with the type's
+	// LeaveWaterSound or EnterWaterSound played when that state changed
+	// since the last call; Ready by Hover in the air (off a bridge, a
+	// type with Hover frames); Walk by Panic with 200 or more frames of
+	// panic left. Nothing happens when the result is the sequence already
+	// playing, or when the one playing may not be interrupted
+	// (SequenceControls) and `force` is off. Deploy and Undeploy play the
+	// type's DeploySound / UndeploySound. Then the animation is restarted
+	// at the sequence's rate (the idle, hover and cheer sequences scale
+	// theirs by the game speed setting) from frame 0, or with
+	// `randomStartFrame` from a random frame of the sequence (the
+	// scenario's generator); an infantry with no health left stops its
+	// locomotor (slot 320); Down sets Crawling, Up and Deploy clear it.
+	// The sequence index is not checked against the 42 there are.
+	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame);
+
+	// Slot 54 (+0xD8): an infantry put at the ground's height is first
+	// moved to a free sub-position of its cell (FindInfantrySubposition;
+	// the position's own spot whatever stands there while a scenario is
+	// being set up or the cell lies outside the usable map) and stays in
+	// limbo when the cell has none; then FootClass's Unlimbo. A type
+	// without Sight is not marked as discovered by the player; at or
+	// below bridge height over the ground it takes its sub-cell bit (slot
+	// 60); the water state (unknown_int_6E8) becomes 2, neither land nor
+	// water, so the next PlayAnim plays no splash.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slot 320 (+0x500): back to the rest sequence (Deployed while one of
+	// the four deployed sequences plays, Prone when Crawling, else Ready;
+	// through PlayAnim, not forced), then whether the cell it stands on
+	// could be entered now (slot 107 with the facing it looks in, the
+	// cell's level and `alt` on) is kept in unknown_bool_6DC, and
+	// FootClass's body stops the locomotor.
+	void StopMoving() override;
+
+	// (?) What PlayAnim knows about each sequence (four bytes each at
+	// 0x7EAF7C): whether one that is playing may be replaced without
+	// `force`, and the frames per step. Named by behavior; the two bytes
+	// between are not read by converted code.
+	struct SequenceControl
+	{
+		bool Interrupt;          // +0x00
+		unsigned char unknown_1; // +0x01
+		unsigned char unknown_2; // +0x02
+		unsigned char Rate;      // +0x03
+	};
+	static SequenceControl const SequenceControls[42]; // 0x7EAF7C
 
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
 	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing
+	int PanicDurationLeft = 0;           // +0x6D4  frames of panic left (compared signed)
 	bool Crawling = false;               // +0x6DB
+	bool unknown_bool_6DC = false;       // +0x6DC  YRpp's name: StopMoving found its own cell blocked
+	int unknown_int_6E8 = 0;             // +0x6E8  YRpp's name: 1 while an amphibious infantry was last seen on land, 0 in the water
 };

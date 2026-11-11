@@ -82,8 +82,9 @@ public:
 	mutable TechnoClass * LastDocker = nullptr;
 };
 
-// The vectors every constructed foot joins are cut back when a block ends:
-// the destructor that takes a foot out of them (0x4D3590) is not converted.
+// The vectors every constructed foot joins are cut back when a block ends.
+// (Since wave 8b the destructor, 0x4D3590, takes a foot out of them itself;
+// the trimming then finds nothing left to do.)
 struct Trim
 {
 	int const Technos = TechnoClass::Array.Count;

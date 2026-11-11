@@ -7,6 +7,8 @@
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -276,4 +278,104 @@ bool HoverLocomotionClass::Is_Moving_Here(CoordStruct to)
 		difference = static_cast<int>(0u - static_cast<unsigned>(difference));
 	}
 	return difference <= LevelHeightCopy;
+}
+
+// gamemd 0x513F40 HoverLocomotionClass::Draw_Matrix(VoxelIndexKey *)
+Matrix3D HoverLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+{
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
+	// Each angle as a float against the double 0.005 (0x7E44E8); the
+	// forward angle is only looked at when the sideways one is small.
+	if (std::fabs(static_cast<double>(techno->AngleRotatedSideways)) >= 0.005     // +0x328
+		|| std::fabs(static_cast<double>(techno->AngleRotatedForwards)) >= 0.005) { // +0x32C
+		return Tilted_Draw_Matrix(key);
+	}
+	if (Is_Powered()) { // slot 24
+		return LocomotionClass::Draw_Matrix(key); // 0x55A730, not through the vtable
+	}
+	// The executable carries the instructions of LocomotionClass::
+	// Shadow_Matrix (0x55A7D0) here: the ramp matrix of the cell under the
+	// craft (0x7559B0), turned about Z to the facing, the key shifted up
+	// six bits for the slope and five for the direction.
+	return LocomotionClass::Shadow_Matrix(key);
+}
+
+// gamemd 0x5170B0 HoverLocomotionClass::Load(IStream *)
+long HoverLocomotionClass::Load(IStream * stream)
+{
+	long const result = Load_Image(stream); // 0x55AAC0
+	if (static_cast<int>(result) >= 0) {
+		// The base's vtables, the member's constructor, the class's own
+		// vtables again: only the constructor is visible here.
+		LocomotionFacing = FacingClass(); // +0x30, 0x4C91C0
+	}
+	return result;
+}
+
+void HoverLocomotionClass::Pack_Image(unsigned char * image) const
+{
+	Pack_Base(image, 0x7EADC8u, 0x7EACFCu);
+	PutCoord(image, 0x18, MovingDestination);
+	PutCoord(image, 0x24, HeadToCoord);
+	PutFacing(image, 0x30, LocomotionFacing);
+	PutDouble(image, 0x48, MaxSpeed);
+	PutDouble(image, 0x50, CurrentSpeed);
+	PutDouble(image, 0x58, BoostSpeed);
+	PutDouble(image, 0x60, CurrentWobbles);
+	image[0x68] = unknown_bool_68 ? 1 : 0;
+	Put32(image, 0x6C, static_cast<unsigned>(unknown_int_6C));
+	image[0x70] = unknown_bool_70 ? 1 : 0;
+}
+
+void HoverLocomotionClass::Unpack_Image(unsigned char const * image)
+{
+	LocomotionClass::Unpack_Image(image);
+	MovingDestination = GetCoord(image, 0x18);
+	HeadToCoord = GetCoord(image, 0x24);
+	LocomotionFacing = GetFacing(image, 0x30);
+	MaxSpeed = GetDouble(image, 0x48);
+	CurrentSpeed = GetDouble(image, 0x50);
+	BoostSpeed = GetDouble(image, 0x58);
+	CurrentWobbles = GetDouble(image, 0x60);
+	unknown_bool_68 = image[0x68] != 0;
+	unknown_int_6C = static_cast<int>(Get32(image, 0x6C));
+	unknown_bool_70 = image[0x70] != 0;
+}
+
+// gamemd 0x5163B0 HoverLocomotionClass::CutPathShort() (?)
+bool HoverLocomotionClass::CutPathShort()
+{
+	if (!Is_Moving()) { // slot 4
+		return false;
+	}
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	if (foot->PathDirections[0] == -1) { // +0x5E0
+		return false;
+	}
+	AbstractClass * const destination = foot->Destination; // +0x5A4
+	if (destination != nullptr
+		&& (destination->WhatAmI() == AbstractType::Unit || destination->WhatAmI() == AbstractType::Infantry)) {
+		CoordStruct coords;
+		LinkedTo->GetCoords(&coords); // slot 18
+		double const dz = static_cast<double>(coords.Z - MovingDestination.Z); // +0x20
+		double const dy = static_cast<double>(coords.Y - MovingDestination.Y); // +0x1C
+		double const dx = static_cast<double>(coords.X - MovingDestination.X); // +0x18
+		int const distance = FPU::Ftol(Math::sqrt(
+			FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dz, dz), FPU::Chop_Multiply(dy, dy)), FPU::Chop_Multiply(dx, dx))));
+		// Leptons to cells, toward zero.
+		int const cells = (distance + ((distance >> 31) & 0xFF)) >> 8;
+		if (cells < 0x18) {
+			// A negative count cannot come from a square root; the
+			// original would write in front of the path.
+			if (cells >= 0) {
+				foot->PathDirections[cells] = -1;
+			}
+			return true;
+		}
+	}
+	if (foot->Target != nullptr && foot->IsCloseEnoughToAttack(foot->Target)) { // +0x2B4; slot 235
+		foot->PathDirections[0] = -1;
+		return true;
+	}
+	return false;
 }

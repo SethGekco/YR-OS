@@ -39,3 +39,10 @@ CellStruct operator+(CellStruct const & left, CellStruct const & right);
 CellStruct operator-(CellStruct const & left, CellStruct const & right);
 bool operator==(CellStruct const & left, CellStruct const & right);
 Point2D operator-(Point2D const & left, Point2D const & right);
+
+// (?) Whether two positions have the same X and Y: the one out-of-line copy
+// of that comparison in the executable, a member function that reads the
+// first two ints of each side. Its callers hand it coordinates (a
+// CoordStruct's X and Y; the height that follows is not looked at). Named
+// by behavior.
+bool SameXY(CoordStruct const & left, CoordStruct const & right);

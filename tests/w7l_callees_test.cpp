@@ -505,12 +505,12 @@ int main()
 	{
 		int const oldStarted = AudioController::SystemStarted;
 		AudioController::SystemStarted = 1;
-		VocClass looping;
-		looping.Control = VocClass::ControlLoop | 0x8;
-		VocClass counted;
-		counted.Control = VocClass::ControlLoop;
+		AudioEventClassTag looping;
+		looping.Control = AudioEventClassTag::ControlLoop | 0x8;
+		AudioEventClassTag counted;
+		counted.Control = AudioEventClassTag::ControlLoop;
 		counted.Loop = 3;
-		VocClass once;
+		AudioEventClassTag once;
 		once.Control = 0x8;
 
 		AudioDriverTag driver;

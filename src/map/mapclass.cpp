@@ -1,6 +1,8 @@
 #include "map/mapclass.h"
 
 #include "display/displayclass.h"
+#include "game/fpscounter.h"
+#include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "map/cellspread.h"
@@ -10,7 +12,11 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "session/sessionclass.h"
+#include "spotlight/spotlightclass.h"
 #include "tactical/tacticalclass.h"
+#include "types/warheadtypeclass.h"
+
+#include <new>
 
 CellClass MapClass::InvalidCell;
 int MapClass::LevelHeight = 104;
@@ -1318,6 +1324,158 @@ void MapClass::RevealArea2(CoordStruct const * coords, int radius, HouseClass * 
 		// RadarClass's slot 37 body, called by address on the map object.
 		RadarClass::Instance.RevealFogShroud(&cell, house, increase);
 	}
+}
+
+// gamemd 0x567DA0 MapClass::RevealArea3(CoordStruct*, int, int, bool)
+void MapClass::RevealArea3(CoordStruct const * coords, int inner, int radius, bool skipReveal)
+{
+	if (radius > 11) {
+		radius = 11;
+	} else if (radius < 3) {
+		radius = 3;
+	}
+
+	int count = CellSpread::NumCells[radius]; // 0x7ED3D0
+	if (inner < 0) {
+		inner = 0;
+	} else {
+		if (inner > 8) {
+			inner = 8;
+		}
+		if (inner != 0) {
+			count -= CellSpread::NumCells[inner - 1];
+		}
+	}
+
+	if (skipReveal) {
+		return;
+	}
+
+	// The centre, as in RevealArea2: one cell down the screen for every 30
+	// pixels the height lifts the point (AdjustForZ is asked once per
+	// axis); leptons to cells toward zero.
+	int const x = coords->X + (TacticalClass::AdjustForZ(coords->Z) / -30) * 256;
+	int const y = coords->Y + (TacticalClass::AdjustForZ(coords->Z) / -30) * 256;
+	int const centreX = (x + ((x >> 31) & 0xFF)) >> 8;
+	int const centreY = (y + ((y >> 31) & 0xFF)) >> 8;
+
+	CellStruct const * offsets = Unsorted::CellSpreadTable; // 0xABD490
+	if (inner != 0) {
+		offsets += CellSpread::NumCells[inner - 1];
+	}
+
+	// The original calls through the tactical view's pointer unchecked;
+	// without a view there is nothing to recompute.
+	TacticalClass * const tactical = TacticalClass::Instance; // 0x887324
+	if (tactical == nullptr) {
+		return;
+	}
+
+	for (; count != 0; --count, ++offsets) {
+		// 16-bit sums.
+		CellStruct cell{static_cast<short>(offsets->X + centreX), static_cast<short>(offsets->Y + centreY)};
+		// GetCellAt inlined on this map's cells (+0x13C).
+		CellClass * const target = GetCellAt(cell);
+		char const picture = tactical->GetOcclusion(cell, false);
+		if (picture != target->Visibility) { // +0x120
+			target->Visibility = picture;
+			target->VisibilityChanged = true; // +0x138
+			tactical->RegisterCellAsVisible(target);
+		}
+	}
+}
+
+namespace {
+
+// MERGE: WarheadTypeClass::Bright (+0x150, bool) and CombatLightSize
+// (+0x13C, float) belong to the upper range's header; each is read as soon
+// as that header declares it under YRpp's name. Until then a warhead is
+// not bright and has no light size of its own.
+template <typename Warhead>
+bool WarheadIsBright(Warhead const * warhead)
+{
+	if constexpr (requires { warhead->Bright; }) {
+		return warhead->Bright;
+	} else {
+		return false;
+	}
+}
+
+template <typename Warhead>
+float WarheadCombatLightSize(Warhead const * warhead)
+{
+	if constexpr (requires { warhead->CombatLightSize; }) {
+		return warhead->CombatLightSize;
+	} else {
+		return 0.0f;
+	}
+}
+
+} // namespace
+
+// gamemd 0x48A620 MapClass::FlashbangWarheadAt(int, WarheadTypeClass*, CoordStruct, bool, SpotlightFlags)
+void MapClass::FlashbangWarheadAt(int damage, WarheadTypeClass const * warhead, CoordStruct coords, bool force,
+	unsigned disableFlags)
+{
+	if (!(GameOptionsClass::Instance.DetailLevel != 0 // 0xA8EB78
+			&& FPSCounter::CurrentFrameRate >= Detail::GetMinFrameRate()) // 0xABCD44
+		&& (disableFlags & 0xFu) == 0) {
+		return;
+	}
+	if (!force && (warhead == nullptr || !WarheadIsBright(warhead))) { // +0x150
+		return;
+	}
+
+	float const lightSize = warhead != nullptr ? WarheadCombatLightSize(warhead) : 0.0f; // +0x13C
+	int size;
+	if (lightSize > 0.0f) { // 0x7E1748
+		// At most 1.0 (0x7E2AC8), times 63.0 (0x7E518C), through _ftol.
+		float const capped = lightSize > 1.0f ? 1.0f : lightSize;
+		size = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(capped), 63.0));
+	} else {
+		// A 32-bit shift left by six, then an arithmetic shift right by
+		// eight.
+		size = static_cast<int>(static_cast<unsigned>(damage) << 6) >> 8;
+		if (size >= 0x3F) {
+			size = 0x3F;
+		} else if (size <= 0x15) {
+			size = 0x15;
+		}
+	}
+
+	// The original ORs the flags into a null pointer when the allocation
+	// fails; here nothing is made then.
+	SpotlightClass * const spot = new (std::nothrow) SpotlightClass(coords, size);
+	if (spot != nullptr) {
+		spot->DisableFlags |= disableFlags; // +0x14
+	}
+}
+
+// gamemd 0x5656D0 MapClass::IsCellMapped(CellStruct) const (?)
+bool MapClass::IsCellMapped(CellStruct cell) const
+{
+	// GetCellAt inlined on this map's cells (+0x13C).
+	return ((GetCellAt(cell)->AltFlags >> 3) & 1) != 0; // +0x12C
+}
+
+// gamemd 0x56E7C0 MapClass::IsBlockClearToMove(CellStruct const *, int, int, int, int, MovementZone, int, bool, bool) const (?)
+bool MapClass::IsBlockClearToMove(CellStruct const * origin, int width, int height, int speedType, int zone,
+	MovementZone movementZone, int level, bool isBridge, bool noOverlay) const
+{
+	for (int across = 0; across < width; ++across) {
+		for (int down = 0; down < height; ++down) {
+			// 16-bit sums; GetCellAt inlined on the global map (0x87F924).
+			CellStruct const at{static_cast<short>(origin->X + across), static_cast<short>(origin->Y + down)};
+			CellClass const * const cell = Instance.GetCellAt(at);
+			if (noOverlay && cell->OverlayTypeIndex != -1) { // +0x44
+				return false;
+			}
+			if (!cell->IsClearToMove(speedType, false, false, zone, movementZone, level, isBridge)) {
+				return false;
+			}
+		}
+	}
+	return true;
 }
 
 // gamemd 0x56D100 MapClass::AreCellsInSameZone(CellStruct *, CellStruct *, int, bool, bool, bool) const (?)

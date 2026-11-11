@@ -132,6 +132,30 @@ public:
 	// TechnoID (case matters) flashes for Value frames.
 	bool FlashBuildingsOfType(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 
+	// The house's AI team ratios take Value: SetRatioAITeam the trigger
+	// team ratio, the others the aircraft, infantry and (handler
+	// "Units") buildings ratios. True also without a house.
+	bool SetRatioAITeam(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetRatioAITeamAircraft(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetRatioAITeamInfantry(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetRatioAITeamUnits(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// ResetSW: superweapon Value of the house starts over
+	// (SuperClass::Reset); false without a house or with Value outside
+	// its superweapons.
+	bool ResetSW(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// RemoveParticleSystemsAt: every live particle system on the cell of
+	// waypoint Waypoint is told to go (slot 62). Always true.
+	bool RemoveParticleSystemsAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetAttachedSpotlightBehaviour: every placed, living building with a
+	// spotlight (the type's HasSpotlight and a light) whose tag holds
+	// `trigger` gives its light behaviour Value. True when one did.
+	bool SetAttachedSpotlightBehaviour(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SpawnBuilding: a new building of the type named TechnoID for
+	// `house`, forced onto the cell of waypoint Waypoint (slot 292) and
+	// placed (slot 311, false); one that cannot be put there goes away
+	// again (slot 62). False without a house, a type or an object.
+	bool SpawnBuilding(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
 	// (?) The building on the cell under `coords`, else its terrain object
 	// (a tree); null for none and for cell (0, 0). A __fastcall with the
 	// coordinates in ECX; action 99 asks it what to damage.

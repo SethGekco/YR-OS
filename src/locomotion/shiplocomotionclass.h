@@ -1,0 +1,163 @@
+#pragma once
+
+#include "locomotion/locomotionclass.h"
+#include "runtime/timer.h"
+
+// The locomotor of ships (YRpp ShipLocomotionClass.h; class id
+// {2BEA74E1-7CCA-11D3-BE14-00104B62A16C},
+// vtables 0x7F2E58 (IPersistStream), 0x7F2D8C (ILocomotion) and 0x7F2D68
+// (IPiggyback, at +0x18), 0x70 bytes). One object stands for all three
+// interface pointers, as in LocomotionClass; the field offsets are the
+// executable's, from the start of the object. Every converted function is,
+// instruction for instruction after renaming its addresses, the
+// DriveLocomotionClass function of the same slot (compared mechanically on
+// the pseudocode); only the class id differs.
+//
+// Not yet converted, and pure here: the stream's Save (0x69EF10),
+// Draw_Matrix (9, 0x69F670), Process (16, 0x69FC10), Stop_Moving (18,
+// 0x69F510), Force_Track (28, 0x6A0310), Mark_All_Occupation_Bits (39,
+// 0x6A3F00), Is_Moving_Here (40, 0x6A3F50), Will_Jump_Tracks (41,
+// 0x6A4130) and Piggyback_CLSID (0x69ED20).
+class ShipLocomotionClass : public LocomotionClass, public IPiggyback
+{
+public:
+	// The base's part; flat ground (both ramps 0), the slope timer stamped
+	// with the current frame with nothing on it; no destination and no
+	// coordinate headed to (the zero coordinate at 0xB077F8); no speed, no
+	// track (-1, -1), every flag clear but UnLocked; nothing underneath.
+	ShipLocomotionClass();
+
+	// IPersistStream slot 8, the deleting destructor: the locomotor
+	// underneath is released, then the base's part (0x55A6F0) and the
+	// memory.
+	~ShipLocomotionClass() override;
+
+	// IUnknown slot 0: the base's answer; an id the base does not know
+	// answers this object's IPiggyback part for IPiggyback, with one more
+	// reference, and 0x80004002 (E_NOINTERFACE) otherwise.
+	long QueryInterface(ClassID const & interfaceId, void ** out) override;
+	// Slots 1 and 2: the base's count.
+	unsigned long AddRef() override;
+	unsigned long Release() override;
+
+	// IPersist slot 3: the class id; 0x80004003 (E_POINTER) without `id`.
+	long GetClassID(ClassID * id) override;
+
+	// IPersistStream slot 5: the base's worker (Load_Image), then, after a
+	// load that succeeded, the locomotor underneath: none is held, one
+	// byte is read, and when it is not 0 the locomotor saved after it is
+	// made and loaded (Platform_OleLoadFromStream, asked for ILocomotion),
+	// whose HRESULT is the answer then.
+	long Load(IStream * stream) override;
+
+	// IPersistStream slot 6 (not converted: the base's Save, a byte saying
+	// whether a locomotor is underneath, and that locomotor).
+	long Save(IStream * stream, int clearDirty) override = 0;
+
+	// IPersistStream slot 9.
+	// gamemd 0x6A42A0 ShipLocomotionClass::Size()
+	int Size() override { return 0x70; }
+
+	// Slot 4: a destination is set, or the coordinate headed to is set and
+	// is not where the linked object stands (X and Y; the height is not
+	// compared).
+	bool Is_Moving() override;
+	// Slot 5: MovingDestination, set or not.
+	CoordStruct Destination() override;
+	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
+	CoordStruct Head_To_Coord() override;
+	// Slot 9 (not converted).
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override = 0;
+	// Slot 10: the base's matrix; the cache key is voided first while the
+	// body is still tipping onto a new slope (the slope timer has frames
+	// left) or is tilted (either angle at least 0.005 radians either way).
+	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
+	// Slot 14: xor eax, eax.
+	// gamemd 0x6A3EA0 ShipLocomotionClass::Z_Adjust()
+	int Z_Adjust() override { return 0; }
+	// Slot 15: the base's answer (2), through a call of its body.
+	int Z_Gradient() override;
+	// Slot 16 (not converted).
+	bool Process() override = 0;
+	// Slot 17: takes `to` as MovingDestination, unless the linked object
+	// is under EMP, paralyzed, being warped out or warping in. A set
+	// destination whose cell is a bridge head is raised by the bridge's
+	// height (four levels, this file's copy at 0xB0782C).
+	void Move_To(CoordStruct to) override;
+	// Slot 18 (not converted).
+	void Stop_Moving() override = 0;
+	// Slot 19: turns the linked object's body (PrimaryFacing) toward
+	// `facing`.
+	void Do_Turn(DirStruct facing) override;
+	// Slot 20: takes the slope of the cell the linked object stands in
+	// (its slot 111) through Force_New_Slope (slot 31).
+	void Unlimbo() override;
+	// Slot 28 (not converted).
+	void Force_Track(int track, CoordStruct coord) override = 0;
+	// Slot 29: mov eax, 2.
+	// gamemd 0x6A3E50 ShipLocomotionClass::In_Which_Layer()
+	Layer In_Which_Layer() override { return static_cast<Layer>(2); } // Layer::Ground
+	// Slot 31: both ramps become `ramp` at once: the slope timer is
+	// stamped with the current frame with nothing on it and its rate
+	// cleared.
+	void Force_New_Slope(int ramp) override;
+	// Slot 32: the body is still turning, or the vehicle is moving (slot
+	// 4) toward a set HeadToCoord at a speed over 0 (the linked object's
+	// GetCurrentSpeed).
+	bool Is_Moving_Now() override;
+	// Slot 39 (not converted).
+	void Mark_All_Occupation_Bits(MarkType mark) override = 0;
+	// Slot 40 (not converted).
+	bool Is_Moving_Here(CoordStruct to) override = 0;
+	// Slot 41 (not converted).
+	bool Will_Jump_Tracks() override = 0;
+	// Slots 45 and 46: clear and set UnLocked.
+	void Lock() override;
+	void Unlock() override;
+	// Slots 47 to 49: TrackNumber, TrackIndex, SpeedAccum.
+	int Get_Track_Number() override;
+	int Get_Track_Index() override;
+	int Get_Speed_Accum() override;
+
+	// IPiggyback slot 3: 0x80004003 without `pointer`; 0x80004005 (E_FAIL)
+	// when a locomotor is already underneath; else that locomotor is kept,
+	// with one more reference, answering 0.
+	long Begin_Piggyback(LocomotionClass * pointer) override;
+	// IPiggyback slot 4: 0x80004003 without `pointer`; the locomotor
+	// underneath is handed over in `*pointer` (its reference with it)
+	// answering 0, or 1 (S_FALSE) when there is none.
+	long End_Piggyback(LocomotionClass ** pointer) override;
+	// IPiggyback slot 5: at rest (slot 4), riding on a locomotor,
+	// UnLocked, and the linked object not held (IsAttackedByLocomotor
+	// clear).
+	bool Is_Ok_To_End() override;
+	// IPiggyback slot 6 (not converted).
+	long Piggyback_CLSID(ClassID * classId) override = 0;
+	// IPiggyback slot 7.
+	bool Is_Piggybacking() override;
+
+	// YRpp's names (its Destination is MovingDestination here, the name of
+	// slot 5; its RateTimer SlopeTimer is the timer and the rate).
+	int CurrentRamp = 0;                    // +0x1C
+	int PreviousRamp = 0;                   // +0x20
+	CDTimerClass SlopeTimer;                // +0x24  frames left of tipping onto a new slope
+	int SlopeRate = 0;                      // +0x30  the frames that tipping takes in all
+	CoordStruct MovingDestination{0, 0, 0}; // +0x34
+	CoordStruct HeadToCoord{0, 0, 0};       // +0x40
+	int SpeedAccum = 0;                     // +0x4C
+	double movementspeed_50 = 0.0;          // +0x50
+	int TrackNumber = -1;                   // +0x58
+	int TrackIndex = -1;                    // +0x5C
+	bool IsOnShortTrack = false;            // +0x60
+	bool IsTurretLockedDown = false;        // +0x61
+	bool IsRotating = false;                // +0x62
+	bool IsDriving = false;                 // +0x63
+	bool IsRocking = false;                 // +0x64
+	bool UnLocked = true;                   // +0x65
+	LocomotionClass * Piggybackee = nullptr; // +0x68 the locomotor underneath (an ILocomotion pointer)
+
+	// The memory image (see LocomotionClass): the base's part, the
+	// IPiggyback vtable at +0x18 and the fields above.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+};

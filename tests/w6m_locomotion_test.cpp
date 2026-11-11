@@ -79,13 +79,26 @@ public:
 		}
 		return LocomotionClass::QueryInterface(interfaceId, out);
 	}
+	unsigned long AddRef() override { return LocomotionClass::AddRef(); }
 	unsigned long Release() override { return LocomotionClass::Release(); }
+	long Begin_Piggyback(LocomotionClass *) override { return 0; }
+	long End_Piggyback(LocomotionClass **) override { return 0; }
+	bool Is_Ok_To_End() override { return false; }
+	long Piggyback_CLSID(ClassID *) override { return 0; }
+	bool Is_Piggybacking() override { return false; }
 };
 
 // A piggyback interface that only counts its releases.
 struct CountedPiggy : IPiggyback
 {
+	long QueryInterface(ClassID const &, void **) override { return 0; }
+	unsigned long AddRef() override { return 1; }
 	unsigned long Release() override { return static_cast<unsigned long>(++Releases); }
+	long Begin_Piggyback(LocomotionClass *) override { return 0; }
+	long End_Piggyback(LocomotionClass **) override { return 0; }
+	bool Is_Ok_To_End() override { return false; }
+	long Piggyback_CLSID(ClassID *) override { return 0; }
+	bool Is_Piggybacking() override { return false; }
 	int Releases = 0;
 };
 

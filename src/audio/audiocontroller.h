@@ -1,8 +1,9 @@
 #pragma once
 
 #include "audio/audioidxdata.h"
+#include "audio/audiolist.h"
+#include "audio/volumestruct.h"
 
-class VocClass;
 struct AudioController;
 
 struct AudioChannelTag;
@@ -59,19 +60,163 @@ struct AudioSampleTag
 	int UseCount = 0; // +0x0C (?)
 };
 
-// A sound the mixer is playing (the "AudioEventTag" of YRpp's Audio.h,
-// which does not declare it). Only the fields the converted
-// AudioController functions touch are declared, named by what they do with
-// them (?); the real structure is longer (at least 0x27C bytes).
-struct AudioEventTag
+// (?) What the sound system knows about one sound of sound(md).ini: the
+// structure YRpp's VocClass.h lays out under the name VocClass (the field
+// names are YRpp's). The game's own VocClass (audio/vocclass.h) is four
+// bytes holding a pointer to one of these, which the executable makes with
+// 0x4063B0; an event's type and a handle's EventType point here. 0x148
+// bytes; every description is in the ring `List`. The name is chosen by
+// behavior, after YRpp's "AudioEventTag".
+struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 {
-	unsigned Flags = 0;                    // +0x18   (?) 1: stopped, 2: its channel is halted on Stop, 0x20|0x40: ending
-	int State = 0;                         // +0x1C   (?) Stop stores 4
-	VocClass * Type = nullptr;             // +0x24   (?) the sound it plays
+	// Bits of Control (YRpp SoundControl); only the ones the converted
+	// code tests.
+	enum : unsigned
+	{
+		ControlLoop = 0x1,   // Control=loop
+		ControlAttack = 0x20, // Control=attack: the first sample is an intro
+		ControlDecay = 0x40,  // Control=decay: the last sample is an outro
+	};
+
+	// Bits of Type (YRpp SoundType); only the ones the converted code
+	// tests.
+	enum : unsigned
+	{
+		TypeGlobal = 0x10,   // never quieter than MinVolume
+		TypeLocal = 0x40,    // the distance counts from the screen's centre, not from its edge
+		TypeShroud = 0x800,  // silent on a cell the player has neither mapped nor unfogged
+	};
+
+	// The description named `name` (compared without case), or a new one
+	// with the defaults (usable, no Control bits, Type 0x20, Limit 3,
+	// Priority 2, Range 10, MinVolume 0.2, Volume at 0x4000, the name cut
+	// to 31 characters) added at the end of `List`. Null while the sound
+	// system is not started.
+	static AudioEventClassTag * FindOrCreate(char const * name);
+
+	// Adds the sample named `name` (leading '$' and '#' characters are
+	// skipped) from the sound system's index: false, with nothing done,
+	// when all 32 places are taken; otherwise true. A name the index does
+	// not have marks the whole sound unusable (SamplesOK 0); without a
+	// started system or an index nothing is added.
+	bool AddSample(char const * name);
+
+	// The setters the INI reader calls (0x406520 .. 0x406640), each a bare
+	// store but for the notes.
+	void SetAttack(int attack);
+	void SetDecay(int decay);
+	void SetPriority(int priority);
+	// The volume takes `level` at once (VolumeStruct::Set, then Update).
+	void SetVolume(int level);
+	// Control takes `control`; Attack and Decay follow its bits: with the
+	// bit a count of 0 becomes 1, without it the count becomes 0.
+	void SetControl(unsigned control);
+	void SetType(unsigned type);
+	void SetLimit(int limit);
+	void SetRange(int range);
+	void SetMinVolume(float minVolume);
+	void SetDelay(int minDelay, int maxDelay);
+	void SetFDelta(int minFDelta, int maxFDelta);
+	// Cut to 0 .. 100.
+	void SetVShift(int vshift);
+	void SetLoop(int loop);
+
+	// Whether the sound repeats until it is ended: Control=loop and no
+	// Loop= count.
+	bool LoopsForever() const;
+
+	// Range, MinVolume and Type, each 0 while the sound system is not
+	// started.
+	int GetRange() const;
+	float GetMinVolume() const;
+	unsigned GetType() const;
+
+	// The name; "no events" while the sound system is not started.
+	char const * GetName() const;
+
+	// Every description, in the order they were made (the ring head at
+	// 0x87E250; the sound system's start makes it a head).
+	static AudioListNode List;
+
+	int SamplesOK = 0;        // +0x0C  0 once a sample was not found
+	unsigned Control = 0;     // +0x10  the Control= keywords as SoundControl bits
+	unsigned Type = 0;        // +0x14  the Type= keywords as SoundType bits
+	VolumeStruct Volume;      // +0x18
+	int Priority = 0;         // +0x40
+	int Limit = 0;            // +0x48
+	int Loop = 0;             // +0x4C  Loop=: how many times a looping sound repeats, 0 for until it is ended
+	int Range = 0;            // +0x50
+	float MinVolume = 0.0f;   // +0x54
+	int MinDelay = 0;         // +0x58
+	int MaxDelay = 0;         // +0x5C
+	int MinFDelta = 0;        // +0x60
+	int MaxFDelta = 0;        // +0x64
+	int VShift = 0;           // +0x68
+	char Name[0x20] = {};     // +0x6C
+	int SampleIndex[0x20] = {}; // +0xB4  indexes into the sound system's index
+	int NumSamples = 0;       // +0x134
+	int Attack = 0;           // +0x138
+	int Decay = 0;            // +0x13C
+};
+
+// A sound the mixer is playing (the "AudioEventTag" of YRpp's Audio.h,
+// which does not declare it), 0x280 bytes; every one is in the ring
+// `List`. Only the fields the converted functions touch are declared,
+// named by what they do with them (?).
+struct AudioEventTag : AudioListNode // +0x00  the ring's node
+{
+	// A new event of `type`, linked at the end of `List` with the next
+	// stamp: null when the sound system is switched off or not ready, the
+	// type's samples are not all there, or the pool has no block left
+	// even after every stopped event (flag 1) was taken out of the list
+	// and given back (to the pool, or to the heap for one with flag 0x80).
+	// The block is zero-filled and its levels started (AudioLevelsTag::
+	// Init). `type` is read without a null check.
+	static AudioEventTag * Create(AudioEventClassTag * type);
+
+	// Stops the event unless it is stopped already (flag 1): its channel,
+	// when it is still playing this event, is halted (only an event with
+	// flag 2) and released and forgets the event; the samples are
+	// released; the event is marked stopped (flag 1, state 4, stamp 0, no
+	// controller).
+	void Stop();
+
+	// Sets flag 8.
+	void SetFlag8();
+
+	// (?) One more pause: the first one of a waiting event (state 2) turns
+	// its due time into the time that was left.
+	void Pause();
+
+	// (?) One pause less (never below none): the last one of a waiting
+	// event turns the time left back into a due time.
+	void Resume();
+
+	// Every event (the ring head at 0x87E180; the sound system's start
+	// makes it a head).
+	static AudioListNode List;
+	// The pool the events come out of (0x87E2A8), made by the sound
+	// system's start (0x403ED0, not converted).
+	static AudioPoolTag * Pool;
+	static int Count;        // 0x87E28C  events alive
+	static int Peak;         // 0x87E290  the most there ever were
+	static unsigned NextStamp; // 0x81610C  starts at 1
+	static int Enabled;      // 0x816108  (?) starts at 1
+	static int Ready;        // 0x87E2A4  (?) set once device, index, mixer and pool exist
+
+	unsigned Flags = 0;                    // +0x18   (?) 1: stopped, 2: its channel is halted on Stop, 0x20|0x40: ending, 0x80: its block came from the heap
+	int State = 0;                         // +0x1C   (?) 2: waiting, 3: playing, Stop stores 4
+	AudioEventClassTag * Type = nullptr;   // +0x24   (?) the sound it plays
 	AudioSampleTag * Samples[32] = {};     // +0x28   (?) SampleCount of them are in use
 	int SampleCount = 0;                   // +0xA8   (?)
 	AudioChannelTag * Channel = nullptr;   // +0xB0   (?) what it plays through
+	AudioLevelsTag Levels;                 // +0xB8   volume, +0xE0, panning (+0x108)
 	unsigned Stamp = 0;                    // +0x138  (?) which use of this slot it is
+	long long DueTime = 0;                 // +0x140  (?) when a waiting event starts; the time left while paused
+	int unknown_154 = 0;                   // +0x154
+	int PauseCount = 0;                    // +0x158  (?)
+	int unknown_1E0 = 0;                   // +0x1E0
+	int unknown_268 = 0;                   // +0x268
 	AudioController * Controller = nullptr; // +0x278 (?) the handle that holds it
 };
 
@@ -116,7 +261,7 @@ struct AudioController
 	// handle points at the sound system's index. From an event it copies
 	// the stamp, takes the event's own type when none was given, and
 	// writes itself into the event.
-	void SetEvent(AudioEventTag * event, VocClass * eventType);
+	void SetEvent(AudioEventTag * event, AudioEventClassTag * eventType);
 
 	// The event, when the sound system is up, this handle points at its
 	// index, and the event is still the one that was set: same type and
@@ -126,11 +271,23 @@ struct AudioController
 
 	// The event's type as it was set (not checked against the event), null
 	// when the sound system is down or the handle is not its own.
-	VocClass * GetEventType() const;
+	AudioEventClassTag * GetEventType() const;
 
 	// Not a member in the executable (ECX is the event): the type of an
 	// event.
-	static VocClass * GetEventType(AudioEventTag const * event);
+	static AudioEventClassTag * GetEventType(AudioEventTag const * event);
+
+	// Not a member in the executable either (the event in ECX, the level
+	// in EDX): sets an event's volume to `volume` (cut to 0 .. 0x4000)
+	// scaled by its type's own volume (the integer part of the type's
+	// current level, times `volume`, shifted right by 14). A playing event
+	// (state 3) fades to it; any other takes it at once.
+	static void AdjustAudioEventVolume(AudioEventTag * event, unsigned volume);
+
+	// The same for the panning (cut to 0 .. 0x4000, not scaled); an event
+	// that is not playing gets the target without the Update that the
+	// volume gets.
+	static void AdjustAudioEventPanning(AudioEventTag * event, unsigned pan);
 
 	// Set by the sound system's start (0x403ED0), cleared by its shutdown
 	// (0x403FA0): the int at 0x87E2A0, named by behavior (?).
@@ -138,7 +295,7 @@ struct AudioController
 
 	AudioEventTag * Event = nullptr;     // +0x00
 	unsigned Stamp = 0;                  // +0x04
-	VocClass * EventType = nullptr;      // +0x08
+	AudioEventClassTag * EventType = nullptr; // +0x08
 	AudioIDXData ** AudioIndex = nullptr; // +0x0C  &AudioIDXData::Instance
 	unsigned Unused = 0;                 // +0x10  not written by the constructor
 };

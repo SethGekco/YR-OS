@@ -17,6 +17,8 @@ class TechnoTypeClass;
 // member list (threaded through FootClass::NextTeamMember) and the
 // bookkeeping flags, 0xA0 bytes in all; names and offsets from YRpp. The
 // vtable (0x7F4730) has AbstractClass's 24 slots.
+class ObjectClass;
+
 class TeamClass : public AbstractClass
 {
 public:
@@ -103,6 +105,26 @@ public:
 	// times as it asks, then takes one entry off for each member's type
 	// that is found in it: what is still missing.
 	void GetTaskForceMissingMemberTypes(DynamicVectorClass<TechnoTypeClass *> & result) const;
+
+	// (?) Whether `object` can be used by a team: not null, alive, with
+	// health left, and on the map unless a scenario is being set up. A
+	// member function called on a possibly null object in the executable;
+	// a static here. Named by behavior.
+	static bool IsUsable(ObjectClass const * object);
+
+	// (?) Whether every member is in the playfield (true for a team
+	// without members). Named by behavior.
+	bool AreAllMembersInPlayfield() const;
+
+	// (?) Every member flashes for `duration` frames (its
+	// Flashing.DurationRemaining is set). Named by behavior.
+	void FlashMembers(int duration);
+
+	// (?) Whether the team is on its way off the map: it is moving, its
+	// script is on an action, that action is 3 (move to a waypoint) and
+	// the waypoint's cell lies outside the usable map area (level check
+	// on). FootClass slot 200 asks it. Named by behavior.
+	bool IsMovingOffMap() const;
 
 	TeamTypeClass * Type = nullptr;          // +0x24
 	ScriptClass * CurrentScript = nullptr;   // +0x28

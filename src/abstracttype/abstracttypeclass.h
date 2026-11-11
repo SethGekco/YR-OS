@@ -29,6 +29,11 @@ public:
 	// never was in it (the loading path) changes nothing.
 	~AbstractTypeClass() override;
 
+	// Slot 13 (+0x34): AbstractClass's part, then the three names as C
+	// strings (without their terminators): the ID, the display name, the
+	// UI name's label. ObjectTypeClass's vtable holds this body too.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 24 (+0x60): loads the art a theater changes; nothing for the
 	// base (a bare `ret 4`).
 	// gamemd 0x410C20 AbstractTypeClass::LoadTheaterSpecificArt(TheaterType)

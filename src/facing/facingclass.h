@@ -9,9 +9,10 @@
 class FacingClass
 {
 public:
-	// The tests' and the member initializers' facing: everything zero,
-	// the timer never started.
-	FacingClass() = default;
+	// A facing looking north that does not turn: both facings and the
+	// rate zero, the timer stamped with the current frame with nothing
+	// left on it (its clock slot, +0x0C, is not written).
+	FacingClass();
 
 	// A facing looking north that turns `rateOfTurn` steps of 256 a
 	// frame: 127 at most; the low byte of the rate becomes the high byte
@@ -39,6 +40,11 @@ public:
 
 	// Whether a turn is in progress.
 	bool IsRotating() const;
+
+	// Sets the rate of turn: `rate` steps of 256 a frame, 127 at most; the
+	// rate's low byte becomes the high byte of ROT (a negative rate so
+	// gives a negative ROT), as in the constructor.
+	void SetROT(int rate);
 
 	// Whether a turn is in progress and goes clockwise (the desired facing
 	// is ahead of the start, as a signed 16-bit difference) or

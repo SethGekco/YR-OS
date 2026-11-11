@@ -1,5 +1,7 @@
 #include "types/tiberiumclass.h"
 
+#include "map/mapclass.h"
+
 #include "types/technotypeclass.h"
 
 TiberiumClass ** TiberiumClass::ArrayItems = nullptr;
@@ -45,3 +47,39 @@ void TiberiumClass::PointerExpired(AbstractClass * object, bool removed)
 		Image = nullptr;
 	}
 }
+
+// gamemd 0x722AB0 TiberiumClass::ClearSpreadCell(CellStruct const &) (?)
+void TiberiumClass::ClearSpreadCell(CellStruct const & cell)
+{
+	int const index = ToSurfaceIndex(cell);
+	// The count is read again after every store, as in the original.
+	for (int i = 0; i < ArrayCount; ++i) {
+		ArrayItems[i]->SpreadLogic.CellIndexesWithTiberium[index] = false;
+	}
+}
+
+// The vector functions the executable holds for TiberiumClass *: byte for byte the
+// template bodies of runtime/vectorclass.h (each compared with the
+// instantiation the template was converted from).
+// gamemd 0x7239F0 VectorClass<TiberiumClass *>::~VectorClass() (deleting)
+// gamemd 0x723A40 DynamicVectorClass<TiberiumClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<TiberiumClass *>::~VectorClass();
+// gamemd 0x723790 VectorClass<TiberiumClass *>::operator==(VectorClass<TiberiumClass *> const &) const
+template bool VectorClass<TiberiumClass *>::operator==(VectorClass<TiberiumClass *> const &) const;
+// gamemd 0x7237D0 VectorClass<TiberiumClass *>::SetCapacity(int, TiberiumClass * *)
+template bool VectorClass<TiberiumClass *>::SetCapacity(int, TiberiumClass * *);
+// gamemd 0x723910 DynamicVectorClass<TiberiumClass *>::SetCapacity(int, TiberiumClass * *)
+template bool DynamicVectorClass<TiberiumClass *>::SetCapacity(int, TiberiumClass * *);
+// gamemd 0x723880 VectorClass<TiberiumClass *>::Clear()
+template void VectorClass<TiberiumClass *>::Clear();
+// gamemd 0x723730 DynamicVectorClass<TiberiumClass *>::Clear()
+template void DynamicVectorClass<TiberiumClass *>::Clear();
+// gamemd 0x7238B0 VectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &) const
+template int VectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &) const;
+// gamemd 0x7239C0 DynamicVectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &) const
+template int DynamicVectorClass<TiberiumClass *>::FindItemIndex(TiberiumClass * const &) const;
+// gamemd 0x7238F0 VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const
+// gamemd 0x723760 VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const (the DynamicVectorClass vtable's copy)
+template int VectorClass<TiberiumClass *>::GetItemIndex(TiberiumClass * const *) const;
+// gamemd 0x723780 VectorClass<TiberiumClass *>::GetItem(int) const
+template TiberiumClass * VectorClass<TiberiumClass *>::GetItem(int) const;

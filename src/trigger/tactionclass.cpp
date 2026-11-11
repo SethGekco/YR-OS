@@ -655,3 +655,123 @@ ActionText * ActionText::Assign(ActionText * result, ActionText const * source)
 	// by-value return of the executable.
 	return result;
 }
+
+#include "buildinglight/buildinglightclass.h"
+#include "particle/particlesystemclass.h"
+
+// gamemd 0x6E3300 TActionClass::SetRatioAITeam(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetRatioAITeam(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house != nullptr) {
+		house->RatioAITriggerTeam = Value;
+	}
+	return true;
+}
+
+// gamemd 0x6E3320 TActionClass::SetRatioAITeamAircraft(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetRatioAITeamAircraft(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house != nullptr) {
+		house->RatioTeamAircraft = Value;
+	}
+	return true;
+}
+
+// gamemd 0x6E3340 TActionClass::SetRatioAITeamInfantry(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetRatioAITeamInfantry(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house != nullptr) {
+		house->RatioTeamInfantry = Value;
+	}
+	return true;
+}
+
+// gamemd 0x6E3360 TActionClass::SetRatioAITeamUnits(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetRatioAITeamUnits(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house != nullptr) {
+		house->RatioTeamBuildings = Value;
+	}
+	return true;
+}
+
+// gamemd 0x6E43A0 TActionClass::ResetSW(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::ResetSW(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	// Deliberate change: Value == Count is out of range here (see
+	// SetSWChargeLevel).
+	if (house == nullptr || Value < 0 || Value >= house->Supers.Count) {
+		return false;
+	}
+	house->Supers.Items[Value]->Reset();
+	return true;
+}
+
+// gamemd 0x6E0080 TActionClass::RemoveParticleSystemsAt(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::RemoveParticleSystemsAt(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	CellStruct where;
+	ScenarioClass::Instance->GetWaypointCoords(&where, Waypoint);
+	// The count is read again on every pass.
+	for (int i = 0; i < ParticleSystemClass::Array.Count; ++i) {
+		ParticleSystemClass * const system = ParticleSystemClass::Array.Items[i];
+		if (system->IsAlive) {
+			CellStruct at;
+			CellStruct const * const cell = system->GetMapCoords(&at);
+			if (cell->X == where.X && cell->Y == where.Y) {
+				system->UnInit();
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6E2970 TActionClass::SetAttachedSpotlightBehaviour(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SetAttachedSpotlightBehaviour(HouseClass *, ObjectClass *, TriggerClass * trigger, CellStruct const &)
+{
+	bool done = false;
+	// The count is read again on every pass.
+	for (int i = 0; i < BuildingClass::Array.Count; ++i) {
+		BuildingClass * const building = BuildingClass::Array.Items[i];
+		if (building->Health > 0 && building->IsAlive && building->IsOnMap && !building->InLimbo
+			&& building->Type->HasSpotlight && building->Spotlight != nullptr
+			&& building->AttachedTag != nullptr && building->AttachedTag->ContainsTrigger(trigger)) {
+			building->Spotlight->SetBehaviour(static_cast<SpotlightBehaviour>(Value));
+			done = true;
+		}
+	}
+	return done;
+}
+
+// gamemd 0x6E4200 TActionClass::SpawnBuilding(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
+bool TActionClass::SpawnBuilding(HouseClass * house, ObjectClass *, TriggerClass *, CellStruct const &)
+{
+	if (house == nullptr) {
+		return false;
+	}
+	CellStruct where;
+	ScenarioClass::Instance->GetWaypointCoords(&where, Waypoint);
+	CoordStruct coords;
+	MapClass::Instance.GetCellAt(where)->GetCoords(&coords);
+	int const index = BuildingTypeClass::FindIndex(TechnoID);
+	// The original accepts index == Count as well (`jg`) and reads the
+	// pointer one past the last type; FindIndex never answers that.
+	if (index < 0 || index >= BuildingTypeClass::ArrayCount) {
+		return false;
+	}
+	BuildingTypeClass * const type = BuildingTypeClass::ArrayItems[index];
+	if (type == nullptr) {
+		return false;
+	}
+	// The new object is used as a building (slots 292 and 311).
+	BuildingClass * const building = static_cast<BuildingClass *>(type->CreateObject(house));
+	if (building == nullptr) {
+		return false;
+	}
+	if (!building->ForceCreate(coords, 0)) {
+		building->UnInit();
+		return false;
+	}
+	building->Place(false);
+	return true;
+}

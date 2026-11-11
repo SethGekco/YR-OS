@@ -66,6 +66,8 @@ int main()
 	node.Unit = nullptr;
 	Check("no record gives null", techno.GetOriginalOwner() == nullptr);
 	manager.ControlNodes.SetCapacity(0);
+	// The controller's destructor would delete the manager on the stack.
+	controller.CaptureManager = nullptr;
 
 	// GetEffectTintIntensity: the airstrike curve over the invulnerability
 	// one. Stage 2 of either is a flat 0x200/256 = 2x.

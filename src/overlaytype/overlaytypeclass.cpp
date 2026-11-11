@@ -1,6 +1,8 @@
 #include "overlaytype/overlaytypeclass.h"
 
+#include "animtype/animtypeclass.h"
 #include "cell/cellclass.h"
+#include "graphics/shpstruct.h"
 #include "types/technotypeclass.h"
 
 DynamicVectorClass<OverlayTypeClass *> OverlayTypeClass::Array;
@@ -41,4 +43,29 @@ bool OverlayTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * own
 	(void)owner;
 	new OverlayClass(this, *mapCoords, -1);
 	return true;
+}
+
+// gamemd 0x5FED00 OverlayTypeClass::GetFrameColor(ColorStruct *, int) (?)
+ColorStruct * OverlayTypeClass::GetFrameColor(ColorStruct * result, int frame)
+{
+	SHPStruct * image = GetImage(); // slot 39
+	if (image == nullptr) {
+		if (CellAnim != nullptr) { // +0x29C
+			image = CellAnim->GetImage();
+		}
+		if (image == nullptr) {
+			*result = ColorStruct{0, 0, 0};
+			return result;
+		}
+	}
+	ColorStruct color;
+	image->GetColor(&color, frame);
+	int const index = ArrayIndex; // +0x294
+	if ((index >= 0x7F && index <= 0x8A) || (index >= 0x93 && index <= 0x9E)) {
+		// Red stays, green and blue change places.
+		*result = ColorStruct{color.R, color.B, color.G};
+	} else {
+		*result = color;
+	}
+	return result;
 }

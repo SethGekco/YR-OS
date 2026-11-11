@@ -1,5 +1,7 @@
 #include "scenario/scenarioclass.h"
 
+#include "trigger/tagclass.h"
+
 #include "cell/cellclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/initialvalues.h"
@@ -111,4 +113,74 @@ CoordStruct * ScenarioClass::GetWaypointCoords3D(CoordStruct * result, int index
 	result->Y = coords.Y;
 	result->Z = z;
 	return result;
+}
+
+// gamemd 0x689670 ScenarioClass::SetGlobalVariable(unsigned, bool) (?)
+bool ScenarioClass::SetGlobalVariable(unsigned index, bool value)
+{
+	if (index >= static_cast<unsigned>(GlobalVariableCount)) {
+		return false;
+	}
+	bool const previous = GlobalVariables[index].Value;
+	if (previous != value) {
+		GlobalVariables[index].Value = value;
+		VariablesChanged = true;
+		TagClass::NotifyGlobalChanged(static_cast<int>(index));
+	}
+	return previous;
+}
+
+// gamemd 0x689910 ScenarioClass::SetLocalVariable(unsigned, bool) (?)
+bool ScenarioClass::SetLocalVariable(unsigned index, bool value)
+{
+	if (index >= static_cast<unsigned>(LocalVariableCount)) {
+		return false;
+	}
+	bool const previous = LocalVariables[index].Value;
+	if (previous != value) {
+		LocalVariables[index].Value = value;
+		VariablesChanged = true;
+		TagClass::NotifyLocalChanged(static_cast<int>(index));
+	}
+	return previous;
+}
+
+#include <cstring>
+
+// gamemd 0x68BCE0 ScenarioClass::GetWaypointCell(int) const (?)
+CellClass * ScenarioClass::GetWaypointCell(int index) const
+{
+	return MapClass::Instance.GetCellAt(Waypoints[index]);
+}
+
+// gamemd 0x68BF50 ScenarioClass::SetWaypoint(int, CellStruct) (?)
+void ScenarioClass::SetWaypoint(int index, CellStruct cell)
+{
+	Waypoints[index] = cell;
+}
+
+// gamemd 0x68BD60 ScenarioClass::ClearWaypoints() (?)
+void ScenarioClass::ClearWaypoints()
+{
+	for (int i = 0; i < WaypointCount; ++i) {
+		Waypoints[i] = UndefinedWaypointCell;
+	}
+}
+
+// gamemd 0x68C030 ScenarioClass::GetHouseIndex(int) const (?)
+int ScenarioClass::GetHouseIndex(int position) const
+{
+	if (position >= 0 && position < 16) {
+		return HouseIndices[position];
+	}
+	return -1;
+}
+
+// gamemd 0x686700 ScenarioClass::SetFileName(char const *) (?)
+void ScenarioClass::SetFileName(char const * name)
+{
+	if (name != nullptr) {
+		std::strncpy(FileName, name, sizeof(FileName));
+		FileName[sizeof(FileName) - 1] = 0;
+	}
 }

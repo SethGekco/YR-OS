@@ -1643,3 +1643,358 @@ void CellClass::CleanFog()
 		++cell.Y;
 	}
 }
+
+// gamemd 0x486FF0 CellClass::CanBurrowHere() const (?)
+bool CellClass::CanBurrowHere() const
+{
+	if (!MapClass::Instance.IsWithinUsableArea(this, true)) {
+		return true;
+	}
+	int const tile = IsoTileTypeIndex; // +0x38
+	if (tile >= 0 && tile < IsometricTileTypeClass::Array.Count
+		&& !IsometricTileTypeClass::Array.Items[tile]->AllowBurrowing) { // +0x305
+		return false;
+	}
+	if (SlopeIndex != 0) { // +0x11C
+		return false;
+	}
+	if ((static_cast<unsigned>(Flags) & 0x500u) != 0) { // bridge head or body
+		return false;
+	}
+	if (Game::IsActive) {
+		for (ObjectClass const * object = FirstObject; object != nullptr; object = object->NextObject) {
+			if (object->WhatAmI() == AbstractType::Building) {
+				return false;
+			}
+		}
+		// IsActive is read a second time before the second walk.
+		if (Game::IsActive) {
+			for (ObjectClass const * object = FirstObject; object != nullptr; object = object->NextObject) {
+				if (object->WhatAmI() == AbstractType::Terrain) {
+					return false;
+				}
+			}
+		}
+	}
+	return true;
+}
+
+#include "overlay/overlayclass.h"
+#include "runtime/randomizer.h"
+
+namespace {
+
+// What SetupLAT asks of each of the four neighbours.
+template<class Differs>
+unsigned LatNeighbours(CellClass const * cell, Differs differs)
+{
+	unsigned bits = 0;
+	for (int i = 0; i < 4; ++i) {
+		// North, east, south, west: every other entry of AdjacentCell.
+		CellStruct const where = cell->MapCoords + Unsorted::AdjacentCell[i * 2];
+		if (differs(MapClass::Instance.GetCellAt(where)->IsoTileTypeIndex)) {
+			bits |= 1u << i;
+		}
+	}
+	return bits;
+}
+
+bool FlatNeighbour(CellClass const * cell, int direction)
+{
+	CellStruct const where = cell->MapCoords + Unsorted::AdjacentCell[direction];
+	return MapClass::Instance.GetCellAt(where)->SlopeIndex == 0;
+}
+
+// The last tile of a set of `span` + 1, or -1 for a set the theater lacks.
+int LastOf(int first, int span)
+{
+	return first == -1 ? -1 : first + span;
+}
+
+} // namespace
+
+// gamemd 0x47CA80 CellClass::SetupLAT()
+bool CellClass::SetupLAT()
+{
+	int const rampBase = IsometricTileTypeClass::RampBase;             // 0xABC1D8
+	int const roughLat = IsometricTileTypeClass::ClearToRoughLat;      // 0xAA1134
+	int const paveLat = IsometricTileTypeClass::ClearToPaveLat;        // 0xAA10A8
+	int const rampSmooth = IsometricTileTypeClass::RampSmooth;         // 0xAA1058
+	int const sandLat = IsometricTileTypeClass::ClearToSandLat;        // 0xAA0E24
+	int const greenLat = IsometricTileTypeClass::ClearToGreenLat;      // 0xAA0748
+	int const waterBridge = IsometricTileTypeClass::WaterBridge;       // 0xAA1090
+	int const waterBridgeLast = LastOf(waterBridge, 1);
+	int const shore = IsometricTileTypeClass::ShorePieces;             // 0xABAD28
+	int const shoreLast = LastOf(shore, 0x29);
+	int const roughLatLast = LastOf(roughLat, 0xF);
+	int const sandLatLast = LastOf(sandLat, 0xF);
+	int const greenLatLast = LastOf(greenLat, 0xF);
+	int const paveLatLast = LastOf(paveLat, 0xF);
+	int const miscPave = IsometricTileTypeClass::MiscPaveTile;         // 0xAA10A4
+	int const miscPaveLast = LastOf(miscPave, 0xD);
+	int const pavedRoads = IsometricTileTypeClass::PavedRoads;         // 0xABBEC8
+	int const pavedRoadsLast = LastOf(pavedRoads, 0x14);
+	int const medians = IsometricTileTypeClass::Medians;               // 0xAA0E20
+	int const mediansLast = LastOf(medians, 0xD);
+	int const rampSmoothLast = LastOf(rampSmooth, 0xB);
+	int const rampBaseLast = LastOf(rampBase, 0x13);
+	int const before = IsoTileTypeIndex; // +0x38
+
+	// Rough ground. No test for a theater without the transition set.
+	if (before == IsometricTileTypeClass::RoughTile || (roughLat <= before && before <= roughLatLast)) {
+		int const plain = IsometricTileTypeClass::RoughTile; // 0xABC2B8
+		unsigned const bits = LatNeighbours(this, [&](int tile) {
+			return tile != plain && (tile < roughLat || roughLatLast < tile);
+		});
+		IsoTileTypeIndex = bits == 0 ? plain : static_cast<int>(bits) + roughLat;
+	}
+	// Sand.
+	if (sandLat != -1) {
+		int const tile = IsoTileTypeIndex;
+		if (tile == IsometricTileTypeClass::SandTile || (sandLat <= tile && tile <= sandLatLast)) {
+			int const plain = IsometricTileTypeClass::SandTile; // 0xABB104
+			unsigned const bits = LatNeighbours(this, [&](int other) {
+				return other != plain && (other < sandLat || sandLatLast < other);
+			});
+			IsoTileTypeIndex = bits == 0 ? plain : static_cast<int>(bits) + sandLat;
+		}
+	}
+	// Green: shore pieces and the water bridge count as green.
+	if (greenLat != -1) {
+		int const tile = IsoTileTypeIndex;
+		if (tile == IsometricTileTypeClass::GreenTile || (greenLat <= tile && tile <= greenLatLast)) {
+			int const plain = IsometricTileTypeClass::GreenTile; // 0xAA0E18
+			unsigned const bits = LatNeighbours(this, [&](int other) {
+				return other != plain && (other < greenLat || greenLatLast < other)
+					&& (other < shore || shoreLast < other) && (other < waterBridge || waterBridgeLast < other);
+			});
+			IsoTileTypeIndex = bits == 0 ? plain : static_cast<int>(bits) + greenLat;
+		}
+	}
+	// Pavement: the other paved sets count as paved.
+	if (paveLat != -1) {
+		int const tile = IsoTileTypeIndex;
+		if (tile == IsometricTileTypeClass::PaveTile || (paveLat <= tile && tile <= paveLatLast)) {
+			int const plain = IsometricTileTypeClass::PaveTile; // 0xABC2B0
+			unsigned const bits = LatNeighbours(this, [&](int other) {
+				return other != plain && (other < paveLat || paveLatLast < other)
+					&& (other < miscPave || miscPaveLast < other) && (other < medians || mediansLast < other)
+					&& (other < pavedRoads || pavedRoadsLast < other);
+			});
+			IsoTileTypeIndex = bits == 0 ? plain : static_cast<int>(bits) + paveLat;
+		}
+	}
+
+	// Ramps.
+	int const tile = IsoTileTypeIndex;
+	if ((rampBase <= tile && tile <= rampBaseLast) || (rampSmooth <= tile && tile <= rampSmoothLast)) {
+		unsigned bits = 0;
+		// AdjacentCell: 0 north, 2 east, 4 south, 6 west.
+		if (SlopeIndex == 1) { // +0x11C
+			bits = FlatNeighbour(this, 6) ? 1 : 0;
+			if (FlatNeighbour(this, 2)) {
+				bits |= 2;
+			}
+			if (bits != 0) {
+				IsoTileTypeIndex = static_cast<int>(bits) - 1 + rampSmooth;
+			}
+		}
+		if (SlopeIndex == 2) {
+			if (FlatNeighbour(this, 0)) {
+				bits |= 1;
+			}
+			if (FlatNeighbour(this, 4)) {
+				bits |= 2;
+			}
+			if (bits != 0) {
+				IsoTileTypeIndex = static_cast<int>(bits) + 2 + rampSmooth;
+			}
+		}
+		if (SlopeIndex == 3) {
+			if (FlatNeighbour(this, 2)) {
+				bits |= 1;
+			}
+			if (FlatNeighbour(this, 6)) {
+				bits |= 2;
+			}
+			if (bits != 0) {
+				IsoTileTypeIndex = static_cast<int>(bits) + 5 + rampSmooth;
+			}
+		}
+		if (SlopeIndex == 4) {
+			if (FlatNeighbour(this, 4)) {
+				bits |= 1;
+			}
+			if (FlatNeighbour(this, 0)) {
+				bits |= 2;
+			}
+			if (bits != 0) {
+				IsoTileTypeIndex = static_cast<int>(bits) + 8 + rampSmooth;
+			}
+		}
+		if (bits == 0) {
+			// Quirk: for a flat cell (slope 0) this is the tile before
+			// RampBase.
+			IsoTileTypeIndex = static_cast<int>(SlopeIndex) - 1 + rampBase;
+		}
+	}
+
+	if (before != IsoTileTypeIndex) {
+		// The new tile's file is read when it is not loaded. (The index is
+		// not checked in the executable; outside the array there is no
+		// type to ask here.)
+		int const now = IsoTileTypeIndex;
+		if (now >= 0 && now < IsometricTileTypeClass::Array.Count) {
+			IsometricTileTypeClass * const type = IsometricTileTypeClass::Array.Items[now];
+			if (type->GetImage() == nullptr) { // slot 39
+				type->HasTileFile();
+			}
+		}
+	}
+	return before != IsoTileTypeIndex;
+}
+
+// gamemd 0x4818E0 CellClass::AdjustTiberium(bool) (?)
+int CellClass::AdjustTiberium(bool randomize)
+{
+	if (OverlayTypeIndex == -1) { // +0x44
+		return 0;
+	}
+	int const ore = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (ore == -1) {
+		return 0;
+	}
+	TiberiumClass const * const type = TiberiumClass::ArrayItems[ore]; // 0xB0F4EC
+	int const value = type->Value; // +0xB8
+	if (randomize) {
+		// See the header: the two bounds are addresses in the executable.
+		int const first = static_cast<int>(reinterpret_cast<std::uintptr_t>(type->Image)); // +0xE0
+		int const last = static_cast<int>(static_cast<unsigned>(first) + static_cast<unsigned>(type->NumImages) * 700u - 700u); // +0xE8
+		OverlayTypeIndex = ScenarioClass::Instance->Random.RandomRanged(first, last);
+	}
+	int same = 0;
+	for (int i = 0; i < 8; ++i) {
+		CellStruct const where = MapCoords + Unsorted::AdjacentCell[i];
+		if (OverlayClass::GetTiberiumType(MapClass::Instance.GetCellAt(where)->OverlayTypeIndex) == ore) {
+			++same;
+		}
+	}
+	// 0x81CD28: the frame for each count of like neighbours.
+	static int const Frames[9] = {0, 1, 3, 4, 6, 7, 8, 10, 11};
+	// A signed remainder by the ore's NumFrames (+0xE4), which divides by
+	// zero for an ore without frames as the original does; the table is
+	// read at that index (0 to 8 for any NumFrames of 1 or more).
+	unsigned char const frame = static_cast<unsigned char>(Frames[same % TiberiumClass::ArrayItems[ore]->NumFrames]);
+	OverlayData = frame; // +0x11E
+	return (frame + 1) * value;
+}
+
+int CellClass::VariantTable[64];          // 0x89E620
+bool CellClass::VariantTableBuilt = false; // 0x89E7C7
+
+// gamemd 0x4814F0 CellClass::GetTileVariant(int, int) const (?)
+int CellClass::GetTileVariant(int tileIndex, int variants) const
+{
+	if (!VariantTableBuilt) {
+		VariantTableBuilt = true;
+		for (int & entry : VariantTable) {
+			entry = -1;
+		}
+		// 0x81CCE8: the eight neighbours as (x, y) steps.
+		static int const Around[8][2] = {{-1, -1}, {0, -1}, {1, -1}, {-1, 0}, {1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+		for (int i = 0; i < 64; ++i) {
+			int value = 0;
+			for (int tries = 0; tries < 64; ++tries) {
+				value = Randomizer::Global.Random() & 7; // 0x886B88
+				bool taken = false;
+				for (int const * step : Around) {
+					int at = i + step[1] * 8 + step[0];
+					if (at < 0) {
+						at += 64;
+					}
+					if (at >= 64) {
+						at -= 64;
+					}
+					if (VariantTable[at] == value) {
+						taken = true;
+						break;
+					}
+				}
+				if (!taken) {
+					break;
+				}
+			}
+			VariantTable[i] = value;
+		}
+	}
+
+	short x = MapCoords.X; // +0x24
+	short y = MapCoords.Y;
+	unsigned char const within = static_cast<unsigned char>(Height); // +0x11A: the cell's index within its tile
+	if (within != 0) {
+		IsometricTileTypeClass * const tile = IsometricTileTypeClass::Array.Items[tileIndex]; // not checked
+		if (tile->GetImage() == nullptr) { // slot 39, asked three times
+			return 0;
+		}
+		IsoTileFile const * const file = tile->GetTileFile();
+		int const across = file->CellsAcross; // +0x00
+		int const down = file->CellsDown;     // +0x04
+		// The tile's first cell (word arithmetic), then that position in
+		// whole tiles; a tile of no size divides by zero as the original
+		// does.
+		short const firstX = static_cast<short>(x - static_cast<short>(within % across));
+		short const firstY = static_cast<short>(y - static_cast<short>(within / across));
+		x = static_cast<short>(firstX / across);
+		y = static_cast<short>(firstY / down);
+	}
+	if (variants > 4) {
+		return VariantTable[(x & 7) + (y & 7) * 8];
+	}
+	// 0x81CCA8.
+	static int const Small[16] = {0, 1, 2, 3, 3, 2, 1, 0, 2, 3, 0, 1, 1, 0, 3, 2};
+	return Small[((y & 3) << 2) | (x & 3)];
+}
+
+// gamemd 0x487110 CellClass::CloakGen_AddHouse(unsigned)
+void CellClass::CloakGen_AddHouse(unsigned index)
+{
+	CloakedByHouses |= 1u << (index & 31); // +0x78
+}
+
+// gamemd 0x487130 CellClass::CloakGen_RemHouse(unsigned)
+void CellClass::CloakGen_RemHouse(unsigned index)
+{
+	CloakedByHouses &= ~(1u << (index & 31));
+}
+
+// gamemd 0x487150 CellClass::Sensors_AddOfHouse(unsigned)
+void CellClass::Sensors_AddOfHouse(unsigned index)
+{
+	if (index < 0x18) {
+		++SensorsOfHouses[index]; // +0x7C
+	}
+}
+
+// gamemd 0x487160 CellClass::Sensors_RemOfHouse(unsigned)
+void CellClass::Sensors_RemOfHouse(unsigned index)
+{
+	if (index < 0x18) {
+		--SensorsOfHouses[index];
+	}
+}
+
+// gamemd 0x487170 CellClass::DisguiseSensors_AddOfHouse(unsigned)
+void CellClass::DisguiseSensors_AddOfHouse(unsigned index)
+{
+	if (index < 0x18) {
+		++DisguiseSensorsOfHouses[index]; // +0xAC
+	}
+}
+
+// gamemd 0x487180 CellClass::DisguiseSensors_RemOfHouse(unsigned)
+void CellClass::DisguiseSensors_RemOfHouse(unsigned index)
+{
+	if (index < 0x18) {
+		--DisguiseSensorsOfHouses[index];
+	}
+}

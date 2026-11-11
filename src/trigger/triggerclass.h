@@ -98,6 +98,10 @@ public:
 	// destroyed trigger. YRpp's names.
 	bool RegisterEvent(int event, ObjectClass * object, bool forceFire, bool persistent, TechnoClass * source);
 
+	// (?) Switches the trigger off (Enabled false). Named by behavior.
+	// gamemd 0x726900 TriggerClass::Disable() (?)
+	void Disable() { Enabled = false; }
+
 	TriggerTypeClass * Type = nullptr;     // +0x24
 	TriggerClass * NextTrigger = nullptr;  // +0x28
 	HouseClass * House = nullptr;          // +0x2C

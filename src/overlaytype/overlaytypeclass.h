@@ -49,6 +49,14 @@ public:
 	// executable only answers false when the allocation fails).
 	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override;
 
+	// (?) The colour of frame `frame` of the overlay's picture (the frame
+	// header's colour, SHPStruct::GetColor), for the radar: the picture is
+	// GetImage's (slot 39), or CellAnim's when the type has none; black
+	// when neither has one. Quirk kept: for the overlay types numbered 127
+	// to 138 and 147 to 158 green and blue change places. Named by
+	// behavior.
+	ColorStruct * GetFrameColor(ColorStruct * result, int frame);
+
 	// All overlay types: the DynamicVectorClass<OverlayTypeClass*> at
 	// 0xA83D80. ArrayItems and ArrayCount are references into it, kept for
 	// the code written against the pair (the wall and ore tests index

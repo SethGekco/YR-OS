@@ -150,3 +150,15 @@ void CRCEngine::operator()(double datum)
 {
 	(*this)(&datum, 8);
 }
+
+// gamemd 0x4A1DB0 CRCEngine::operator()(char const *)
+void CRCEngine::operator()(char const * string)
+{
+	if (string != nullptr) {
+		int length = 0;
+		while (string[length] != '\0') {
+			++length;
+		}
+		(*this)(string, length);
+	}
+}

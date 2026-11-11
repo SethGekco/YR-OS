@@ -77,6 +77,8 @@ int main()
 	FakeTechno victim;
 	temporal.Target = &victim;
 	Check("with a target it does", techno.IsWarpingSomethingOut());
+	// The destructor would delete the temporal weapon on the stack.
+	techno.TemporalImUsing = nullptr;
 
 	// IsArmed through the (now virtual) turret weapon.
 	Check("unarmed", !techno.IsArmed());

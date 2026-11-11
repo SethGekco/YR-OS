@@ -82,6 +82,12 @@ public:
 	// owner.
 	void SetOwnerObject(ObjectClass * owner);
 
+	// (?) Sets and clears PowerOff. Named by behavior.
+	// gamemd 0x425260 AnimClass::PowerDown() (?)
+	void PowerDown() { PowerOff = true; }
+	// gamemd 0x425270 AnimClass::PowerUp() (?)
+	void PowerUp() { PowerOff = false; }
+
 	// Every animation in play (YRpp AnimClass::Array). The constructor
 	// that enters them is not converted.
 	static DynamicVectorClass<AnimClass *> & Array; // 0xA8E9A8
@@ -96,4 +102,6 @@ public:
 	bool Unpaused = false;            // +0x11B  set when unpaused
 	int PausedAnimFrame = 0;          // +0x11C  the frame it was paused at
 	unsigned char RemainingIterations = 0; // +0x195  loops left before the animation removes itself
+	bool IsFogged = false;            // +0x199  its building is shown by a FoggedObjectClass
+	bool PowerOff = false;            // +0x19E  a powered animation without power
 };

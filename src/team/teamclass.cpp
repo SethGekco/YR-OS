@@ -6,6 +6,7 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "scenario/scenarioclass.h"
 #include "team/taskforceclass.h"
 #include "team/teamtypeclass.h"
 #include "types/technotypeclass.h"
@@ -410,4 +411,47 @@ void TeamClass::ScanLimit()
 		member->SetTarget(nullptr); // slot 242
 		member->IsScanLimited = true;
 	}
+}
+
+// gamemd 0x6EC300 TeamClass::IsMovingOffMap() const (?)
+bool TeamClass::IsMovingOffMap() const
+{
+	// The script is not checked for null, as in the original.
+	if (!IsMoving || !CurrentScript->IsOnAction()) {
+		return false;
+	}
+	ScriptActionNode action;
+	CurrentScript->GetCurrentAction(&action);
+	if (action.Action != 3) {
+		return false;
+	}
+	CellStruct cell;
+	ScenarioClass::Instance->GetWaypointCoords(&cell, action.Argument);
+	return !MapClass::Instance.IsWithinUsableArea(cell, true);
+}
+
+// gamemd 0x6EF5F0 TeamClass::FlashMembers(int) (?)
+void TeamClass::FlashMembers(int duration)
+{
+	for (FootClass * member = FirstUnit; member != nullptr; member = member->NextTeamMember) {
+		member->Flashing.DurationRemaining = duration;
+	}
+}
+
+// gamemd 0x6EF9E0 TeamClass::IsUsable(ObjectClass const *) (?)
+bool TeamClass::IsUsable(ObjectClass const * object)
+{
+	return object != nullptr && object->IsAlive && object->Health != 0
+		&& (Unsorted::ScenarioInit != 0 || !object->InLimbo);
+}
+
+// gamemd 0x6EC370 TeamClass::AreAllMembersInPlayfield() const (?)
+bool TeamClass::AreAllMembersInPlayfield() const
+{
+	for (FootClass const * member = FirstUnit; member != nullptr; member = member->NextTeamMember) {
+		if (!member->IsInPlayfield) {
+			return false;
+		}
+	}
+	return true;
 }

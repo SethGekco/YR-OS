@@ -2,8 +2,9 @@
 
 #include "types/technotypeclass.h"
 
-VeinholeMonsterClass ** VeinholeMonsterClass::ArrayItems = nullptr;
-int VeinholeMonsterClass::ArrayCount = 0;
+DynamicVectorClass<VeinholeMonsterClass *> VeinholeMonsterClass::Array;
+VeinholeMonsterClass **& VeinholeMonsterClass::ArrayItems = VeinholeMonsterClass::Array.Items;
+int & VeinholeMonsterClass::ArrayCount = VeinholeMonsterClass::Array.Count;
 
 // gamemd 0x74CD60 VeinholeMonsterClass::GetVeinholeMonsterFrom(CellStruct*)
 VeinholeMonsterClass * VeinholeMonsterClass::GetVeinholeMonsterFrom(CellStruct const * cell)
@@ -137,5 +138,57 @@ void VeinholeMonsterClass::DeleteVeinholeGrowthData()
 	if (SharedVeinMap != nullptr) {
 		::operator delete(SharedVeinMap);
 		SharedVeinMap = nullptr;
+	}
+}
+
+#include "runtime/priorityqueue.h"
+
+// gamemd 0x74D760 VeinholeMonsterClass::DeleteAll()
+void VeinholeMonsterClass::DeleteAll()
+{
+	// Each monster goes through its own slot 8. (The class's destructor
+	// is not converted yet: the compiler's runs here, which leaves Array
+	// alone, as the count read once at the start assumes.)
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		VeinholeMonsterClass * const monster = Array.Items[i];
+		if (monster != nullptr) {
+			delete monster;
+		}
+	}
+	// DynamicVectorClass::Clear inlined.
+	Array.Count = 0;
+	if (Array.Items != nullptr && Array.IsAllocated) {
+		::operator delete(Array.Items);
+		Array.Items = nullptr;
+	}
+	Array.IsAllocated = false;
+	Array.Capacity = 0;
+}
+
+// gamemd 0x74EA30 VeinholeMonsterClass::DestroyAll()
+void VeinholeMonsterClass::DestroyAll()
+{
+	// The items pointer is fetched again after every deletion; the count
+	// only once.
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		VeinholeMonsterClass * const monster = Array.Items[i];
+		if (monster != nullptr && monster->IsDead && monster->Queue->Count == 0) {
+			delete monster;
+		}
+	}
+}
+
+// gamemd 0x74CDF0 VeinholeMonsterClass::UpdateAllVeinholes()
+void VeinholeMonsterClass::UpdateAllVeinholes()
+{
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		Array.Items[i]->Update();
+	}
+	// DestroyAll's loop, inlined (with the count as it is now).
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		VeinholeMonsterClass * const monster = Array.Items[i];
+		if (monster != nullptr && monster->IsDead && monster->Queue->Count == 0) {
+			delete monster;
+		}
 	}
 }

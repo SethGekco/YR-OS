@@ -60,10 +60,10 @@ void ChannelDone(AudioChannelTag * channel)
 
 AudioDriverTag driver{DriverStop, DriverLock, DriverUnlock};
 
-VocClass * Sound(std::uintptr_t which)
+AudioEventClassTag * Sound(std::uintptr_t which)
 {
 	// Never read: only compared.
-	return reinterpret_cast<VocClass *>(which * 0x100);
+	return reinterpret_cast<AudioEventClassTag *>(which * 0x100);
 }
 
 // An event that plays `type` through `channel` with two samples, and a

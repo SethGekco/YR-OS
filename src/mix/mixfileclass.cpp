@@ -1,9 +1,12 @@
 #include "mix/mixfileclass.h"
 
+#include "file/ccfileclass.h"
+#include "graphics/shpstruct.h"
 #include "runtime/crc.h"
 
 #include <cctype>
 #include <cstring>
+#include <new>
 
 List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
@@ -129,4 +132,63 @@ bool MixFileClass::Stub_5B43E0()
 bool MixFileClass::Stub_5B43F0(int)
 {
 	return true;
+}
+
+// gamemd 0x5B40B0 MixFileClass::Retrieve(char*, bool)
+void * MixFileClass::Retrieve(char const * filename, bool asShape)
+{
+	// The name is copied into a 260-byte buffer (strcpy, no bound in the
+	// original; a longer name overran it) and upper-cased (_strupr: the
+	// ASCII fold here), as in Offset.
+	char name[260];
+	std::strncpy(name, filename, sizeof(name) - 1);
+	name[sizeof(name) - 1] = '\0';
+	for (char * p = name; *p != '\0'; ++p) {
+		*p = static_cast<char>(std::toupper(static_cast<unsigned char>(*p)));
+	}
+	CRCEngine crc;
+	int const id = static_cast<int>(crc(name, static_cast<int>(std::strlen(name))));
+
+	// The tree: an equal id with data is the answer; otherwise right for
+	// a smaller id, left for the rest (an equal id without data goes
+	// left). Ids compare as signed numbers.
+	for (CacheNode * node = CacheRoot; node != nullptr; node = node->ID < id ? node->Right : node->Left) { // 0xABF00C
+		if (node->ID == id && node->Data != nullptr) {
+			return node->Data;
+		}
+	}
+
+	// The file is asked for under the name as given, not the upper-cased
+	// copy.
+	CCFileClass file(filename);
+	if (!file.Exists(false)) {
+		return nullptr;
+	}
+
+	// The original stores into the new node without a check; without
+	// memory the file is loaded for this caller and not remembered.
+	CacheNode * const node = static_cast<CacheNode *>(::operator new(sizeof(CacheNode), std::nothrow));
+	if (node != nullptr) {
+		node->ID = id;
+		if (CacheRoot == nullptr) {
+			CacheRoot = node;
+			node->Left = nullptr;
+			node->Right = nullptr;
+		} else {
+			// The first step is taken here: right of the root for a larger
+			// id, else left; CacheInsert walks on from that link.
+			CacheInsert(node, CacheRoot->ID < id ? &CacheRoot->Right : &CacheRoot->Left);
+		}
+	}
+
+	void * data;
+	if (!asShape && std::strstr(name, ".SHP") == nullptr) { // 0x81834C
+		data = file.ReadWholeFile();
+	} else {
+		data = new (std::nothrow) SHPReference(filename); // 0x24 bytes; null without memory
+	}
+	if (node != nullptr) {
+		node->Data = data;
+	}
+	return data;
 }

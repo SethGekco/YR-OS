@@ -53,3 +53,12 @@ int SideClass::Size() const
 {
 	return 0xB4;
 }
+
+#include "runtime/crc.h"
+
+// gamemd 0x6A4710 SideClass::ComputeCRC(CRCEngine &) const
+void SideClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc);
+	crc(HouseTypes.Count); // +0xA8
+}

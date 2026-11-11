@@ -79,6 +79,12 @@ public:
 	// YRpp unk_2A4 (a vector of Color16Struct pointers). Named by behavior.
 	DynamicVectorClass<unsigned short *> CellColors; // +0x2A4
 
+	// (?) The next tile of a chain of look-alikes that starts at this tile
+	// (YRpp unk_2BC), and how many tiles the chain has (YRpp unk_2F0,
+	// "default 1"). Named by behavior: GetVariant walks the chain.
+	IsometricTileTypeClass * NextVariant = nullptr; // +0x2BC
+	int VariantCount = 0;                           // +0x2F0
+
 	// Whether the tile may be replaced by another (the tile set's Morphable
 	// key): a building that turns into a tile (ToTile) goes only on such.
 	bool Morphable = false; // +0x2E0
@@ -96,6 +102,11 @@ public:
 	// The tile file's name (YRpp's name; its size there is 0xE, the next
 	// field the executable writes is +0x305).
 	char FileName[0x10] = {}; // +0x2F5
+
+	// Whether units may dig through this tile (the tile set's
+	// AllowBurrowing key). YRpp's name; the executable reads +0x305
+	// (CellClass::CanBurrowHere).
+	bool AllowBurrowing = false; // +0x305
 
 	// Whether ore may spread onto this tile (the tile set's AllowTiberium
 	// key). YRpp's name; its layout puts the field at +0x304, the
@@ -182,6 +193,19 @@ public:
 	// the cell has one. True with a file (also for an absent cell).
 	bool GetCellSize(int subTile, int * width, int * height) const;
 
+	// (?) Bit 2 of the flags of cell `subTile` (the index modulo the tile's
+	// cell count, as above); false without a file or without that cell.
+	// Named by behavior: what the bit means is not known from the
+	// converted code (the map preview asks it).
+	bool GetCellFlag4(int subTile) const;
+
+	// (?) The tile `variant` steps along the NextVariant chain from this
+	// one; a step count of VariantCount or more is first taken modulo
+	// VariantCount. The chain is not checked: a null link is followed.
+	// Deliberate change: with VariantCount 0 (a division fault in the
+	// executable) the count is used as it is. Named by behavior.
+	IsometricTileTypeClass * GetVariant(int variant);
+
 	// (?) The LandType of each ground kind a tile file names (16 ints at
 	// 0x8288E4). Named by behavior.
 	static LandType const LandKinds[16]; // 0x8288E4
@@ -214,4 +238,9 @@ public:
 	static int DirtRoadStraight;  // 0xAA10AC
 	static int PavedRoadSlopes;   // 0xAA1094
 	static int ClearTile;         // 0xAA10B0
+	static int RoughTile;         // 0xABC2B8
+	static int SandTile;          // 0xABB104
+	static int ClearToRoughLat;   // 0xAA1134
+	static int ClearToPaveLat;    // 0xAA10A8
+	static int WaterBridge;       // 0xAA1090
 };

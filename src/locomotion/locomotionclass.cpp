@@ -1,15 +1,24 @@
 #include "locomotion/locomotionclass.h"
 
 #include "cell/cellclass.h"
+#include "facing/facingclass.h"
 #include "foot/footclass.h"
 #include "graphics/matrix3dmath.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 
 #include "object/objectclass.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <vector>
 
 int LocomotionClass::LocomotorCount = 0;
 CoordStruct LocomotionClass::DefaultDestination{0, 0, 0};
@@ -422,6 +431,60 @@ Matrix3D LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 	return matrix;
 }
 
+// Not a game function (see the header): the tilted branch of the Hover and
+// Jumpjet Draw_Matrix bodies.
+Matrix3D LocomotionClass::Tilted_Draw_Matrix(VoxelIndexKey * key)
+{
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
+	if (key != nullptr) {
+		key->Value = -1;
+	}
+
+	Matrix3D lift;
+	Matrix3D tilt;
+	Matrix3D_MakeIdentity(&lift);
+	Matrix3D_MakeIdentity(&tilt);
+
+	// The two scales (the type through slot 33, asked twice) and three of
+	// the four sines and cosines are stored as floats before use; the sine
+	// of the sideways angle is used straight off the x87 stack, at full
+	// width.
+	float const scaleX = FPU::Chop_To_Float(LinkedTo->GetTechnoType()->VoxelScaleX); // +0x360
+	float const scaleY = FPU::Chop_To_Float(LinkedTo->GetTechnoType()->VoxelScaleY); // +0x368
+	float const cosForwards = FPU::Chop_To_Float(Math::cos(static_cast<double>(techno->AngleRotatedForwards))); // +0x32C
+	float const sinForwards = FPU::Chop_To_Float(Math::sin(static_cast<double>(techno->AngleRotatedForwards)));
+	float const cosSideways = FPU::Chop_To_Float(Math::cos(static_cast<double>(techno->AngleRotatedSideways))); // +0x328
+	double const sinSideways = Math::sin(static_cast<double>(techno->AngleRotatedSideways));
+
+	int const rise = FPU::Ftol(FPU::Chop_Add(
+		FPU::Chop_Multiply(std::fabs(sinSideways), static_cast<double>(scaleX)),
+		FPU::Chop_Multiply(std::fabs(static_cast<double>(sinForwards)), static_cast<double>(scaleY))));
+	// scale - trunc(cos * scale), truncated again.
+	int shiftX = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(scaleY), static_cast<double>(
+		FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(cosForwards), static_cast<double>(scaleY))))));
+	int shiftY = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(scaleX), static_cast<double>(
+		FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(cosSideways), static_cast<double>(scaleX))))));
+	if (techno->AngleRotatedForwards < 0.0f) { // 0x7E1748
+		shiftX = -shiftX;
+	}
+	if (techno->AngleRotatedSideways > 0.0f) {
+		shiftY = -shiftY;
+	}
+
+	Matrix3D_TranslateZ(&lift, static_cast<float>(rise));
+	Matrix3D_TranslateX(&tilt, static_cast<float>(shiftX));
+	Matrix3D_TranslateY(&tilt, static_cast<float>(shiftY));
+	Matrix3D_RotateX(&tilt, techno->AngleRotatedSideways);
+	Matrix3D_RotateY(&tilt, techno->AngleRotatedForwards);
+
+	Matrix3D const base = LocomotionClass::Draw_Matrix(key); // 0x55A730, not through the vtable (the key is -1 by now)
+	Matrix3D liftedBase;
+	Matrix3D result;
+	Matrix3D_MatrixMultiply(&liftedBase, &lift, &base);
+	Matrix3D_MatrixMultiply(&result, &liftedBase, &tilt);
+	return result;
+}
+
 // gamemd 0x4B6610 LocomotionClass::Is_Moving_Now()
 bool LocomotionClass::Is_Moving_Now()
 {
@@ -504,4 +567,168 @@ int LocomotionClass::Get_Track_Index()
 int LocomotionClass::Get_Speed_Accum()
 {
 	return -1;
+}
+
+// Image helpers, not game functions (see the header).
+void LocomotionClass::Put32(unsigned char * image, int offset, unsigned value)
+{
+	image[offset] = static_cast<unsigned char>(value);
+	image[offset + 1] = static_cast<unsigned char>(value >> 8);
+	image[offset + 2] = static_cast<unsigned char>(value >> 16);
+	image[offset + 3] = static_cast<unsigned char>(value >> 24);
+}
+
+unsigned LocomotionClass::Get32(unsigned char const * image, int offset)
+{
+	return static_cast<unsigned>(image[offset]) | static_cast<unsigned>(image[offset + 1]) << 8
+		| static_cast<unsigned>(image[offset + 2]) << 16 | static_cast<unsigned>(image[offset + 3]) << 24;
+}
+
+void LocomotionClass::Put64(unsigned char * image, int offset, unsigned long long value)
+{
+	Put32(image, offset, static_cast<unsigned>(value));
+	Put32(image, offset + 4, static_cast<unsigned>(value >> 32));
+}
+
+unsigned long long LocomotionClass::Get64(unsigned char const * image, int offset)
+{
+	return static_cast<unsigned long long>(Get32(image, offset))
+		| static_cast<unsigned long long>(Get32(image, offset + 4)) << 32;
+}
+
+unsigned LocomotionClass::IdOf(void const * pointer)
+{
+	return static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(pointer));
+}
+
+void LocomotionClass::PutDouble(unsigned char * image, int offset, double value)
+{
+	unsigned long long bits;
+	std::memcpy(&bits, &value, sizeof bits);
+	Put64(image, offset, bits);
+}
+
+double LocomotionClass::GetDouble(unsigned char const * image, int offset)
+{
+	unsigned long long const bits = Get64(image, offset);
+	double value;
+	std::memcpy(&value, &bits, sizeof value);
+	return value;
+}
+
+void LocomotionClass::PutCoord(unsigned char * image, int offset, CoordStruct const & value)
+{
+	Put32(image, offset, static_cast<unsigned>(value.X));
+	Put32(image, offset + 4, static_cast<unsigned>(value.Y));
+	Put32(image, offset + 8, static_cast<unsigned>(value.Z));
+}
+
+CoordStruct LocomotionClass::GetCoord(unsigned char const * image, int offset)
+{
+	return CoordStruct{static_cast<int>(Get32(image, offset)), static_cast<int>(Get32(image, offset + 4)),
+		static_cast<int>(Get32(image, offset + 8))};
+}
+
+void LocomotionClass::PutFacing(unsigned char * image, int offset, FacingClass const & value)
+{
+	Put32(image, offset + 0x00, static_cast<unsigned>(value.DesiredFacing.Raw) | static_cast<unsigned>(value.DesiredFacing.Padding) << 16);
+	Put32(image, offset + 0x04, static_cast<unsigned>(value.StartFacing.Raw) | static_cast<unsigned>(value.StartFacing.Padding) << 16);
+	Put32(image, offset + 0x08, static_cast<unsigned>(value.RotationTimer.StartTime));
+	Put32(image, offset + 0x0C, static_cast<unsigned>(value.RotationTimer.Clock));
+	Put32(image, offset + 0x10, static_cast<unsigned>(value.RotationTimer.TimeLeft));
+	Put32(image, offset + 0x14, static_cast<unsigned>(value.ROT.Raw) | static_cast<unsigned>(value.ROT.Padding) << 16);
+}
+
+FacingClass LocomotionClass::GetFacing(unsigned char const * image, int offset)
+{
+	FacingClass value;
+	unsigned word = Get32(image, offset + 0x00);
+	value.DesiredFacing = DirStruct{static_cast<unsigned short>(word), static_cast<unsigned short>(word >> 16)};
+	word = Get32(image, offset + 0x04);
+	value.StartFacing = DirStruct{static_cast<unsigned short>(word), static_cast<unsigned short>(word >> 16)};
+	value.RotationTimer.StartTime = static_cast<int>(Get32(image, offset + 0x08));
+	value.RotationTimer.Clock = static_cast<int>(Get32(image, offset + 0x0C));
+	value.RotationTimer.TimeLeft = static_cast<int>(Get32(image, offset + 0x10));
+	word = Get32(image, offset + 0x14);
+	value.ROT = DirStruct{static_cast<unsigned short>(word), static_cast<unsigned short>(word >> 16)};
+	return value;
+}
+
+void LocomotionClass::Pack_Base(unsigned char * image, unsigned persistVtable, unsigned locomotionVtable) const
+{
+	Put32(image, 0x00, persistVtable);
+	Put32(image, 0x04, locomotionVtable);
+	Put32(image, 0x08, IdOf(Owner));
+	Put32(image, 0x0C, IdOf(LinkedTo));
+	image[0x10] = Powered ? 1 : 0;
+	image[0x11] = Dirty ? 1 : 0;
+	Put32(image, 0x14, static_cast<unsigned>(RefCount));
+}
+
+void LocomotionClass::Pack_Image(unsigned char * image) const
+{
+	Pack_Base(image, 0x7EAEC0u, 0x7EADF4u);
+}
+
+void LocomotionClass::Unpack_Image(unsigned char const * image)
+{
+	Owner = reinterpret_cast<ObjectClass *>(static_cast<std::uintptr_t>(Get32(image, 0x08)));
+	LinkedTo = reinterpret_cast<ObjectClass *>(static_cast<std::uintptr_t>(Get32(image, 0x0C)));
+	Powered = image[0x10] != 0;
+	Dirty = image[0x11] != 0;
+}
+
+// gamemd 0x55AA60 LocomotionClass::Save(IStream*, BOOL)
+long LocomotionClass::Save(IStream * stream, int clearDirty)
+{
+	if (stream == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The object's address is its id: four bytes.
+	unsigned char id[4];
+	Put32(id, 0, IdOf(this));
+	long result = stream->Write(id, 4, nullptr);
+	if (static_cast<int>(result) >= 0) {
+		// The original writes Size() bytes of the object's own memory; the
+		// same bytes are built here (see Pack_Image). A class smaller than
+		// the base's part (the base itself answers 0) has no image.
+		int const size = Size(); // slot 9
+		std::vector<unsigned char> image(static_cast<std::size_t>(size > 0 ? size : 0), 0);
+		if (size >= 0x18) {
+			Pack_Image(image.data());
+		}
+		result = stream->Write(image.data(), static_cast<unsigned long>(size), nullptr);
+		if (static_cast<int>(result) >= 0 && clearDirty != 0) {
+			Dirty = false; // +0x11
+		}
+	}
+	return result;
+}
+
+// gamemd 0x55AAC0 LocomotionClass::Load(IStream*)
+long LocomotionClass::Load_Image(IStream * stream)
+{
+	if (stream == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	unsigned char id[4] = {};
+	long result = stream->Read(id, 4, nullptr);
+	if (static_cast<int>(result) >= 0) {
+		SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(Get32(id, 0)), this); // 0xB0C110
+		// The original reads Size() bytes straight over the object, vtable
+		// pointers included (the derived Load stores them again), and puts
+		// the reference count back. Here the bytes are read into a block
+		// and the fields taken from it; after a failed read the object
+		// keeps its fields (a stream that fails after moving some of the
+		// bytes would have changed that part in the original).
+		int const size = Size(); // slot 9
+		std::vector<unsigned char> image(static_cast<std::size_t>(size > 0 ? size : 0), 0);
+		result = stream->Read(image.data(), static_cast<unsigned long>(size), nullptr);
+		if (size >= 0x18 && static_cast<int>(result) >= 0) {
+			Unpack_Image(image.data());
+		}
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&LinkedTo)); // +0x0C
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));    // +0x08
+	}
+	return result;
 }

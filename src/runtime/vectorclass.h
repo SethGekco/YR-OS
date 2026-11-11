@@ -111,6 +111,12 @@ public:
 	// is not checked against 0.
 	int GetItemCount(int index);
 
+	// One more at `index` and in the total; answers the new count. A
+	// vector too short for the index is first grown to index + 10 counts,
+	// the new ones zeroed; 0, with nothing counted, when that fails. The
+	// index is not checked against 0.
+	int Increment(int index);
+
 	// The sum of the counts (a bare read of +0x10). Named by behavior.
 	// gamemd 0x49FB60 CounterClass::GetTotal() const (?)
 	int GetTotal() const { return Total; }

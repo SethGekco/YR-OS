@@ -53,6 +53,12 @@ bool ScriptClass::HasNextMission()
 	return next < static_cast<unsigned>(Type->ActionsCount);
 }
 
+// gamemd 0x6915D0 ScriptClass::IsOnAction() const (?)
+bool ScriptClass::IsOnAction() const
+{
+	return static_cast<unsigned>(CurrentMission) < static_cast<unsigned>(Type->ActionsCount);
+}
+
 DynamicVectorClass<ScriptClass *> ScriptClass::Array;
 
 // gamemd 0x6913C0 ScriptClass::ScriptClass(ScriptTypeClass*)

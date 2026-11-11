@@ -37,6 +37,10 @@ public:
 	// Slot 12: 0xB4.
 	int Size() const override;
 
+	// Slot 13 (+0x34): AbstractTypeClass's words, then the number of the
+	// side's house types.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	DynamicVectorClass<int> HouseTypes; // +0x98  YRpp TypeList: indices of the side's house types
 	int unknown_B0 = 0;                 // +0xB0  the word after the TypeList's vector
 };

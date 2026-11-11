@@ -131,14 +131,16 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-97 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 58 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+99 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 69 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886fa0 (constant DSurface::ViewBounds): src/graphics/surface.h
+- 0x886fa8 (constant): src/audio/vocclass.cpp
+- 0x886fac (constant): src/audio/vocclass.cpp
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x887850 (constant): src/aircraft/aircrafttrackerclass.h
 - 0x89a1b4 (computed): src/anim/animclass.cpp
 - 0x89c430 (constant): src/beacon/beaconclass.cpp
-- 0x89c818 (constant): src/techno/technoclass.cpp, src/techno/technoclass.h
+- 0x89c818 (constant): src/building/buildingclass.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
 - 0x89c848 (constant): src/building/buildingclass.cpp
 - 0x89ddb8 (computed): src/buildingtype/buildingtypeclass.cpp
 - 0x89ddf0 (constant): src/bullet/bulletclass.cpp
@@ -151,6 +153,8 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89f688 (constant Unsorted::AdjacentCell): src/cell/cellclass.cpp, src/cell/cellclass.h
 - 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h
 - 0x8a03f8 (constant): src/display/displayclass.cpp
+- 0x8a0790 (constant): src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h
+- 0x8a07c4 (computed): src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h
 - 0x8a0e50 (constant): src/ebolt/ebolt.cpp
 - 0x8b3d88 (constant): src/foot/footclass.cpp, src/foot/footclass.h
 - 0x8b3da8 (constant): src/foot/footclass.cpp
@@ -159,7 +163,11 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xa8f180 (constant): src/locomotion/hoverlocomotionclass.cpp, src/locomotion/hoverlocomotionclass.h
 - 0xa8f1b4 (computed): src/locomotion/hoverlocomotionclass.cpp
 - 0xa8f1c0 (computed): src/locomotion/hoverlocomotionclass.cpp
+- 0xa8f200 (constant): src/infantry/infantryclass.cpp
 - 0xa8f234 (computed): src/infantry/infantryclass.cpp
+- 0xabc5a8 (constant): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
+- 0xabc5dc (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
+- 0xabc5e8 (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabcb50 (constant): src/linetrail/linetrail.cpp, src/linetrail/linetrail.h
 - 0xabcc78 (constant): src/locomotion/locomotionclass.h
 - 0xabdc10 (constant): src/map/mapclass.cpp
@@ -174,6 +182,8 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb05458 (constant): src/scenario/scenarioclass.h
 - 0xb054bc (computed): src/scenario/scenarioclass.cpp
 - 0xb077a0 (constant): src/graphics/shpstruct.cpp
+- 0xb077f8 (constant): src/locomotion/shiplocomotionclass.cpp, src/locomotion/shiplocomotionclass.h
+- 0xb0782c (computed): src/locomotion/shiplocomotionclass.cpp, src/locomotion/shiplocomotionclass.h
 - 0xb0b5b8 (constant): src/spawn/slavemanagerclass.cpp
 - 0xb0cd48 (computed): src/tactical/tacticalclass.h
 - 0xb0cd78 (computed): src/tactical/tacticalclass.h
@@ -191,6 +201,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0eb34 (computed): src/techno/technoclass.cpp
 - 0xb1d0ac (computed): src/unit/unitclass.cpp
 - 0xb1d138 (computed): src/unittype/unittypeclass.h
+- 0xb1d310 (constant): src/audio/vocclass.cpp
 
 ## The 20 most common constructors
 
@@ -231,7 +242,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).
 - 18 initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).
-- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 21 of them reach a global declared under src/ already (the header notes it).
+- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 25 of them reach a global declared under src/ already (the header notes it).
 
 ## Other initializers by the reason they are not generated
 

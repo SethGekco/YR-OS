@@ -15,8 +15,8 @@ struct MixHeaderData
 // A .MIX archive that has been opened: its directory, and the file data when
 // the whole archive was read into memory. All open archives form one list
 // (MIXes) searched front to back. Names and offsets from YRpp; only what the
-// converted methods touch is declared (MERGE: constructor 0x5B3C20, Retrieve
-// 0x5B40B0 and Bootstrap 0x5301A0 wait for the file classes).
+// converted methods touch is declared (MERGE: constructor 0x5B3C20 and
+// Bootstrap 0x5301A0 wait for the file classes).
 class MixFileClass : public Node<MixFileClass>
 {
 public:
@@ -42,6 +42,20 @@ public:
 	// the offset then counts from the start of the file rather than of
 	// the body). False when no archive has it.
 	static bool Offset(char const * filename, void ** data, MixFileClass ** mixfile, int * offset, int * length);
+
+	// The contents of the file `filename` (a loose file or an archive
+	// member, through CCFileClass), loaded once and remembered by the CRC
+	// of the upper-cased name: a later call with the same name answers the
+	// same block. A name with ".SHP" in it (upper-cased), or any name with
+	// `asShape`, is not read: the answer is a new SHPReference of that
+	// name, which loads the picture when it is first used. Any other file
+	// is read whole (FileClass::ReadWholeFile). Null when the file does
+	// not exist; nothing is remembered then. A __fastcall free function in
+	// the executable (name in ECX, flag in DL).
+	// Quirks kept: a file that exists but could not be read is remembered
+	// with null data, and since a node without data never matches, every
+	// later call adds another node for it; the member data is never freed.
+	static void * Retrieve(char const * filename, bool asShape);
 
 	// Frees the Retrieve cache tree (the nodes, not the member data).
 	static void DestroyCache();

@@ -36,6 +36,7 @@ bool PlanningNodeClass::PlanningModeActive = false;
 
 DynamicVectorClass<PlanningTokenClass *> & PlanningTokenClass::Array = InitialValues::PlanningTokenClass_Array;
 bool PlanningTokenClass::ArrayClearing = false;
+bool PlanningNodeClass::SelectingMembers = false;
 DynamicVectorClass<TechnoClass *> & PlanningTokenClass::PlannedTechnos = InitialValues::g_ac4c40;
 int PlanningTokenClass::PlannedCount[24] = {};
 DynamicVectorClass<EventClass *> & PlanningTokenClass::TakenPackets = InitialValues::g_ac4b48;

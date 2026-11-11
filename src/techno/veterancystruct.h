@@ -21,5 +21,27 @@ struct VeterancyStruct
 	// Sets 2.0 (or 0.0 when `yes` is false).
 	void SetElite(bool yes);
 
+	// Experience for a kill: `victimCost` / (`ownerCost` * [General]
+	// VeteranRatio) is added, and the sum held to [General] VeteranCap.
+	// A division by zero gives the x87's infinity, which the cap holds.
+	void Add(int ownerCost, int victimCost);
+
+	// The ranks still to gain: 0 for an elite, 1 for a veteran, 2 below
+	// 1.0 (YRpp Rank: Elite 0, Veteran 1, Rookie 2).
+	int GetRemainingLevel() const;
+
+	bool IsNegative() const;  // Veterancy < 0.0
+	bool IsRookie() const;    // 0.0 <= Veterancy < 1.0
+
+	// Sets 0.0.
+	void Reset();
+	// Sets -0.25 (or 0.0 when `notReally` is false).
+	void SetRookie(bool notReally);
+
+	// (?) The experience in hundredths, truncated; and the experience set
+	// from hundredths. Named by behavior.
+	int GetPercent() const;
+	void SetPercent(int percent);
+
 	float Veterancy;  // +0x00
 };
