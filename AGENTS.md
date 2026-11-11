@@ -7,6 +7,12 @@
 - Every converted function keeps the marker `// gamemd 0xADDRESS` on the line
   before its definition. `tools/ledger.py` reads these markers to update
   `ledger/functions.tsv`; never edit the ledger by hand.
+- A function that converted code must call before it can be converted itself
+  (call cycles) gets a seam, never an invented body: it is declared, and its
+  definition is the single call `Pending::Call<R>(0xADDRESS, args...)` under
+  the marker `// pending 0xADDRESS Name` (`src/runtime/pending.h`). The call
+  aborts unless a test installed a handler. Converting the function replaces
+  the marker with `// gamemd` and the call with the body.
 - Behavior first: a conversion keeps what the pseudocode does, including its
   quirks, and notes a quirk in a comment. Cleanup of names and types is
   welcome; changing what the game does is a separate, recorded decision.

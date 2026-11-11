@@ -24,4 +24,6 @@ Named 235 (99987 bytes) belong to the 102 classes below (15 shown); 7 (231 bytes
 | UI | 5 | 972 |
 | UnitClass | 4 | 2383 |
 
+Pending seams: 0 functions are declared with a `Pending::Call` body; 0 of them are convertible now, and 0 functions on the frontier call through a seam.
+
 `ledger/frontier.tsv` lists every function, most-called first.

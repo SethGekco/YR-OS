@@ -6,13 +6,17 @@
 A function is on the frontier when, in ledger/functions.tsv, its status is
 `pseudocode`, it is not a runtime function (ledger/library.tsv), and every
 function it calls is already settled: converted or verified in the ledger, a
-runtime function that a library replaces, or without a pseudocode body (not
-in the ledger, or status `no-body`).
+runtime function that a library replaces, without a pseudocode body (not in
+the ledger, or status `no-body`), or declared behind a pending seam (the
+`seam` column of the ledger; see tools/ledger.py). A pending function is
+itself on the frontier as soon as its own callees are settled.
 
 frontier.tsv columns: address, size, name, callers (how many ledger functions
 call it), callee_count, callees_converted (callees converted or verified; the
-rest are runtime or bodiless), class (the name before its first `::` or `-`;
-empty for Ghidra's FUN_ names). Sorted by callers, most first, then address.
+rest are runtime, bodiless or pending), class (the name before its first `::`
+or `-`; empty for Ghidra's FUN_ names), callees_pending (callees reached
+through a seam), seam (`pending` when the function itself is one). Sorted by
+callers, most first, then address.
 """
 import csv
 import os
@@ -55,7 +59,7 @@ def main():
         row = by_address.get(callee)
         if row is None or row['status'] == 'no-body':
             return True                 # nothing to convert
-        return callee in library or row['status'] in DONE
+        return callee in library or row['status'] in DONE or row.get('seam') == 'pending'
 
     frontier = []
     for row in functions:
@@ -74,10 +78,15 @@ def main():
             'callee_count': len(callees),
             'callees_converted': converted,
             'class': class_of(row['name']),
+            'callees_pending': sum(1 for c in callees if c in by_address
+                                   and by_address[c]['status'] not in DONE
+                                   and by_address[c].get('seam') == 'pending'),
+            'seam': row.get('seam') or '',
         })
     frontier.sort(key=lambda r: (-r['callers'], int(r['address'], 16)))
 
-    columns = ('address', 'size', 'name', 'callers', 'callee_count', 'callees_converted', 'class')
+    columns = ('address', 'size', 'name', 'callers', 'callee_count', 'callees_converted', 'class',
+               'callees_pending', 'seam')
     with open(os.path.join(LEDGER, 'frontier.tsv'), 'w') as f:
         f.write('\t'.join(columns) + '\n')
         for r in frontier:
@@ -107,6 +116,11 @@ def main():
         f.write('| Class | Functions | Bytes |\n|---|---:|---:|\n')
         for name, (count, size) in ranked[:TOP]:
             f.write('| %s | %d | %d |\n' % (name, count, size))
+        seams = [row for row in functions if row.get('seam') == 'pending' and row['status'] not in DONE]
+        f.write('\nPending seams: %d functions are declared with a `Pending::Call` body; %d of them are '
+                'convertible now, and %d functions on the frontier call through a seam.\n'
+                % (len(seams), sum(1 for r in frontier if r['seam']),
+                   sum(1 for r in frontier if r['callees_pending'])))
         f.write('\n`ledger/frontier.tsv` lists every function, most-called first.\n')
 
     print('%d convertible (%d bytes, %d leaves) of %d open; %d classes, %d unnamed'
