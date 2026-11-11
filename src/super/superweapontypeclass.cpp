@@ -56,3 +56,13 @@ template int DynamicVectorClass<SuperWeaponTypeClass *>::FindItemIndex(SuperWeap
 template int VectorClass<SuperWeaponTypeClass *>::GetItemIndex(SuperWeaponTypeClass * const *) const;
 // gamemd 0x4E9190 VectorClass<SuperWeaponTypeClass *>::GetItem(int) const
 template SuperWeaponTypeClass * VectorClass<SuperWeaponTypeClass *>::GetItem(int) const;
+
+// gamemd 0x6CE8D0 SuperWeaponTypeClass::Save(IStream *, BOOL)
+long SuperWeaponTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

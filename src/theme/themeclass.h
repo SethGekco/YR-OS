@@ -80,6 +80,31 @@ public:
 	// IsFading is set.
 	void Queue(int index);
 
+	// Looks every theme's file up: Exists says whether the file (Sound
+	// plus ".WAV") is there, and for one that is, Length becomes its
+	// playing time in whole seconds (the WAV header's data size through
+	// AudioSampleData::TimeForBytes, in milliseconds, divided by 1000).
+	// Nothing without music files, without a sound device or with the
+	// music switched off. A file whose header cannot be read keeps its
+	// Length.
+	void Scan();
+
+	// Stops the music: nothing without music files, a sound device, with
+	// the music off, or when no theme plays (CurrentTheme -1). With
+	// `fade` and a stream that is still playing the stream fades out
+	// (after a finished earlier fade it is halted first) and IsFading is
+	// set; otherwise the stream is halted. Current, last and queued theme
+	// become -1.
+	void Stop(bool fade);
+
+	// Stops the music to pick it up again: under the same conditions the
+	// stream is halted, the last theme becomes the queued one, and
+	// current and last theme become -1.
+	void Suspend();
+
+	// The music player (YRpp: ThemeClass::Instance).
+	static ThemeClass Instance; // 0xA83D10
+
 	// Whether the music files were found (YRpp ScoresPresen[t], 0xA8EC74).
 	static bool ScoresPresent;
 	// (?) Set by the command-line parser (0x52F620): the theme player and
@@ -93,6 +118,7 @@ public:
 	int Themes_Count;              // +0x24 DynamicVectorClass::Count
 	// (Declared after the older members so that the tests' aggregate
 	// initializers keep their meaning; the offsets are the executable's.)
+	int CurrentTheme = 0;          // +0x00 the theme playing, -1 for none
 	int LastTheme = 0;             // +0x04 YRpp: the theme that cannot be selected randomly
 	int QueuedTheme = 0;           // +0x08 the next theme to be played
 	bool IsFading = false;         // +0x11 a fade-out of the stream has been asked for

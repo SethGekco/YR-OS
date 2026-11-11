@@ -239,3 +239,13 @@ template int DynamicVectorClass<TriggerTypeClass *>::FindItemIndex(TriggerTypeCl
 template int VectorClass<TriggerTypeClass *>::GetItemIndex(TriggerTypeClass * const *) const;
 // gamemd 0x4E85F0 VectorClass<TriggerTypeClass *>::GetItem(int) const
 template TriggerTypeClass * VectorClass<TriggerTypeClass *>::GetItem(int) const;
+
+// gamemd 0x727C80 TriggerTypeClass::Save(IStream *, BOOL)
+long TriggerTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

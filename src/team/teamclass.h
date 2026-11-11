@@ -4,6 +4,8 @@
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class CellClass;
 class FootClass;
 class HouseClass;
@@ -22,6 +24,11 @@ class ObjectClass;
 class TeamClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6F0430 TeamClass::Size() const
 	int Size() const override { return 0xA0; }
@@ -111,6 +118,12 @@ public:
 	// member function called on a possibly null object in the executable;
 	// a static here. Named by behavior.
 	static bool IsUsable(ObjectClass const * object);
+
+	// (?) How far a member may stray from the team: [General]
+	// RelaxedStray while the script's current action is 53 or 54 (the two
+	// gather actions), else [General] Stray. The script is not checked
+	// for null. Named by behavior.
+	int GetStrayDistance() const;
 
 	// (?) Whether every member is in the playfield (true for a team
 	// without members). Named by behavior.

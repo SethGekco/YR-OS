@@ -587,3 +587,13 @@ template int DynamicVectorClass<TEventClass *>::FindItemIndex(TEventClass * cons
 template int VectorClass<TEventClass *>::GetItemIndex(TEventClass * const *) const;
 // gamemd 0x71FBF0 VectorClass<TEventClass *>::GetItem(int) const
 template TEventClass * VectorClass<TEventClass *>::GetItem(int) const;
+
+// gamemd 0x71F930 TEventClass::Save(IStream *, BOOL)
+long TEventClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

@@ -219,9 +219,24 @@ public:
 	// Slot 75 (+0x12C). Pure: BuildingClass's body (0x455C20) waits for
 	// 0x465570.
 	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
-	// Slot 65 (+0x104). Pure: BuildingClass's body (0x43CEA0) is not
-	// converted.
-	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override = 0;
+	// Slot 65 (+0x104): draws the building when it has to be drawn.
+	// Outside Armageddon mode and with a game window, nothing happens (and
+	// false is answered) unless the building is flagged for redraw or
+	// `force` is set, and is on the map (IsOnMap) and not in limbo. Then
+	// the redraw flag is cleared and `*bounds` becomes its overlap with the
+	// battlefield's rectangle (Drawing::Intersect). False when that
+	// overlap misses the building's picture (slot 75, GetRenderDimensions,
+	// moved by the battlefield's corner). Otherwise the building's screen
+	// position (slot 43 through TacticalClass::CoordsToClient) is moved
+	// left and up by as much as `*bounds` starts right of and below the
+	// battlefield's corner, and the building is drawn there: with the low
+	// byte of `unknown` clear through slot 69 (DrawIt), with it set through
+	// BuildingClass's own slot 313 (Draw) unless the building is fogged;
+	// the answer is true either way.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
+	// Slot 313 (+0x4E4), one of BuildingClass's own (YRpp: Draw). Pure:
+	// the body (0x43DA80) is not converted.
+	virtual void Draw(Point2D const & point, RectangleStruct const & rect) = 0;
 	// Slot 91 (+0x16C). Pure: BuildingClass's body (0x442230) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,

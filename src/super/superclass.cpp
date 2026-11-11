@@ -393,3 +393,154 @@ template int DynamicVectorClass<SuperClass *>::FindItemIndex(SuperClass * const 
 template int VectorClass<SuperClass *>::GetItemIndex(SuperClass * const *) const;
 // gamemd 0x4E83A0 VectorClass<SuperClass *>::GetItem(int) const
 template SuperClass * VectorClass<SuperClass *>::GetItem(int) const;
+
+#include "audio/voxclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "runtime/fpu.h"
+
+// gamemd 0x6CB560 SuperClass::Grant(bool, bool, bool)
+bool SuperClass::Grant(bool oneTime, bool announce, bool onHold)
+{
+	if (IsPresent) { // +0x6D
+		return false;
+	}
+	IsPresent = true;
+	IsOneTime = oneTime;      // +0x6E
+	BlinkState = false;       // +0x40
+	UIName = Type->UIName;    // +0x3C; type +0x60
+	bool restarted = false;
+	if (!oneTime && IsSuspended && CanHold) { // +0x70, +0x60
+		if (!Type->ManualControl) { // type +0xF5
+			if (RechargeTimer.StartTime == -1) { // +0x30
+				RechargeTimer.StartTime = Unsorted::CurrentFrame;
+			}
+		} else if (RechargeTimer.StartTime != -1) {
+			RechargeTimer.TimeLeft = RechargeTimer.GetTimeLeft(); // 0x426630
+			RechargeTimer.StartTime = -1;
+		}
+		IsSuspended = false;
+	}
+	if (Type->ShowTimer && !Owner->Type->MultiplayPassive) { // type +0xF4; house +0x34, country +0x1A6
+		// DynamicVectorClass::AddItem inlined on the vector at 0xA83D50.
+		ShowTimers.AddItem(this);
+	}
+	if (!Type->ManualControl) {
+		// StopPreclickAnim (0x6CB830), inlined.
+		DropAnimation(this);
+		if (IsPresent && !IsReady && (!IsSuspended || Type->PreClick)) { // +0x6F; type +0xED
+			CameoChargeState = -1; // +0x78
+			ResumeTimer(RechargeTimer);                // 0x6CE2C0
+			RechargeTimer.Start(GetRechargeTime());    // 0x6CC260, 0x46B640
+			if (Type->UseChargeDrain) { // type +0xE5
+				ChargeDrainState = 0; // +0x7C
+			}
+			restarted = true;
+		}
+	} else {
+		int time = CustomChargeTime; // +0x24
+		CameoChargeState = -1;
+		if (time == -1) {
+			time = Type->RechargeTime; // type +0xB0
+		}
+		RechargeTimer.StartTime = Unsorted::CurrentFrame;
+		// (+0x34, the timer's clock word, takes an uninitialized stack
+		// word in the original; left alone here.)
+		RechargeTimer.TimeLeft = time;
+		// CDTimerClass::Pause, inlined: stopped with the frames it has
+		// left (none for a negative time).
+		if (RechargeTimer.StartTime != -1) {
+			int const elapsed = Unsorted::CurrentFrame - RechargeTimer.StartTime;
+			RechargeTimer.TimeLeft = elapsed < RechargeTimer.TimeLeft ? RechargeTimer.TimeLeft - elapsed : 0;
+			RechargeTimer.StartTime = -1;
+		}
+	}
+	if (onHold && IsPresent && !IsOneTime) {
+		if (!IsSuspended && CanHold) {
+			PauseTimer(RechargeTimer); // 0x6CE280
+			IsSuspended = true;
+		}
+	}
+	if (IsOneTime) {
+		SetCharged(announce); // 0x6CC080
+	}
+	return restarted;
+}
+
+// gamemd 0x6CC080 SuperClass::SetCharged(bool) (?)
+void SuperClass::SetCharged(bool announce)
+{
+	if (!IsPresent) { // +0x6D
+		return;
+	}
+	IsReady = true; // +0x6F
+	int time = CustomChargeTime; // +0x24
+	if (time == -1) {
+		time = Type->RechargeTime; // type +0xB0
+	}
+	// fild / _ftol of the time, taken off the time itself: nothing left.
+	// (A difference of 0 sets IsReady once more.)
+	int const left = time - FPU::Ftol(static_cast<double>(time));
+	if (left == 0) {
+		IsReady = true;
+	}
+	RechargeTimer.StartTime = Unsorted::CurrentFrame; // +0x30
+	// (+0x34, the timer's clock word, takes an uninitialized stack word
+	// in the original; left alone here.)
+	RechargeTimer.TimeLeft = left; // +0x38
+	if (announce) {
+		char const * line = nullptr;
+		switch (Type->Type) { // type +0xB4; the jump table at 0x6CC1A4
+		case 0:
+			line = "EVA_NuclearMissileReady";
+			break;
+		case 1:
+			line = "EVA_IronCurtainReady";
+			break;
+		case 2:
+			line = "EVA_LightningStormReady";
+			break;
+		case 3:
+			line = "EVA_ChronosphereReady";
+			break;
+		case 5:
+		case 6:
+			line = "EVA_ReinforcementsReady";
+			break;
+		case 7:
+			line = "EVA_PsychicDominatorReady";
+			break;
+		case 8:
+			line = "EVA_SpyPlaneReady";
+			break;
+		case 9:
+			line = "EVA_GeneticMutatorReady";
+			break;
+		case 10:
+			line = "EVA_ForceShieldReady";
+			break;
+		case 11:
+			line = "EVA_PsychicRevealReady";
+			break;
+		default:
+			break;
+		}
+		if (line != nullptr) {
+			VoxClass::Play(line, -1, -1); // 0x752700
+		}
+	}
+	ReadyFrame = Unsorted::CurrentFrame; // +0x74
+	if (Type->UseChargeDrain) { // type +0xE5
+		ChargeDrainState = 1; // +0x7C
+	}
+}
+
+// gamemd 0x6CDFD0 SuperClass::Save(IStream *, BOOL)
+long SuperClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

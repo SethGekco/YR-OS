@@ -181,3 +181,142 @@ void RadarClass::sub_657CE0()
 {
 	Pending::Call<void>(0x657CE0, this);
 }
+
+#include "house/houseclass.h"
+#include "techno/technoclass.h"
+
+#include <cstring>
+
+// gamemd 0x655560 RadarClass::TrackObject(TechnoClass *, int, int) (?)
+void RadarClass::TrackObject(TechnoClass * object, int x, int y)
+{
+	// See the header for the missing surface or table.
+	if (unknown_121C == nullptr || unknown_1258 == nullptr || unknown_1258->Buckets == nullptr) {
+		return;
+	}
+	RectangleStruct buffer;
+	RectangleStruct const rect = *unknown_121C->GetRect(&buffer); // +0x121C; slot 30
+	if (x < rect.X || rect.Width + rect.X <= x || y < rect.Y || rect.Y + rect.Height <= y) {
+		if (object->WhatAmI() == AbstractType::Building) { // slot 11
+			return;
+		}
+		if (x < rect.X) {
+			x = rect.X;
+		}
+		if (rect.X + rect.Width <= x) {
+			x = rect.X + rect.Width - 1;
+		}
+		if (y < rect.Y) {
+			y = rect.Y;
+		}
+		if (rect.Y + rect.Height <= y) {
+			y = rect.Y + rect.Height - 1;
+		}
+		object->RadarPosition.X = x; // +0x208
+		object->RadarPosition.Y = y; // +0x20C
+	}
+	DynamicVectorClass<TrackedObject> & bucket = unknown_1258->Buckets[(x - y * 5) & 0xFF]; // +0x1258
+	for (int i = 0; i < bucket.Count; ++i) {
+		TrackedObject const & entry = bucket.Items[i];
+		if (entry.Object == object && entry.Position.X == x && entry.Position.Y == y) {
+			return;
+		}
+	}
+	// DynamicVectorClass::AddItem's growth rule, inlined in both branches.
+	bool room = bucket.Count < bucket.Capacity;
+	if (!room && (bucket.IsAllocated || bucket.Capacity == 0) && bucket.CapacityIncrement > 0) {
+		room = bucket.SetCapacity(bucket.Capacity + bucket.CapacityIncrement, nullptr); // slot 2
+	}
+	if (room) {
+		TrackedObject const entry{object, Point2D{x, y}, object};
+		if (object->Owner == HouseClass::CurrentPlayer) { // +0x21C; 0xA83D4C
+			// The player's own objects go in front (memmove of the rest).
+			if (bucket.Count != 0) {
+				std::memmove(static_cast<void *>(bucket.Items + 1), bucket.Items,
+					static_cast<std::size_t>(bucket.Count) * sizeof(TrackedObject));
+			}
+			bucket.Items[0] = entry;
+			++bucket.Count;
+		} else {
+			bucket.Items[bucket.Count] = entry;
+			++bucket.Count;
+		}
+	}
+	Point2D const pixel{x, y};
+	RefreshCrd(&pixel); // 0x6562D0
+	unknown_bool_14D9 = true;
+}
+
+// gamemd 0x655740 RadarClass::UntrackObject(TechnoClass *, int, int) (?)
+void RadarClass::UntrackObject(TechnoClass * object, int x, int y)
+{
+	// The table is read unchecked in the original; nothing without one.
+	if (unknown_1258 == nullptr || unknown_1258->Buckets == nullptr) {
+		return;
+	}
+	DynamicVectorClass<TrackedObject> & bucket = unknown_1258->Buckets[(x - y * 5) & 0xFF]; // +0x1258
+	TrackedObject const probe{object, Point2D{x, y}, object};
+	int index = bucket.FindItemIndex(probe); // slot 4
+	if (index == -1 || index >= bucket.Count) {
+		return;
+	}
+	// DynamicVectorClass::RemoveItem, inlined.
+	--bucket.Count;
+	for (; index < bucket.Count; ++index) {
+		bucket.Items[index] = bucket.Items[index + 1];
+	}
+	Point2D const pixel{x, y};
+	RefreshCrd(&pixel); // 0x6562D0
+	unknown_bool_14D9 = true;
+}
+
+#include "convert/colorscheme.h"
+#include "lighting/lightconvertclass.h"
+
+// gamemd 0x656150 RadarClass::sub_656150() (?)
+void RadarClass::sub_656150()
+{
+	// See the header for the missing surface, bits or table.
+	if (unknown_121C == nullptr || unknown_1274 == nullptr || unknown_1258 == nullptr || unknown_1258->Buckets == nullptr) {
+		return;
+	}
+	int const height = unknown_121C->GetHeight(); // slot 32
+	int const width = unknown_121C->GetWidth();   // slot 31
+	int const pixels = width * height;
+	// (pixels / 8, toward zero) + 1 bytes of bits.
+	std::memset(unknown_1274, 0, static_cast<std::size_t>(((pixels + ((pixels >> 31) & 7)) >> 3) + 1)); // +0x1274
+	for (int index = 0; index < 256; ++index) {
+		DynamicVectorClass<TrackedObject> & bucket = unknown_1258->Buckets[index]; // +0x1258
+		for (int i = 0; i < bucket.Count; ++i) {
+			TrackedObject const & entry = bucket.Items[i];
+			TechnoClass * const object = entry.Object;
+			// The width is asked anew for every entry.
+			int const bit = unknown_121C->GetWidth() * entry.Position.Y + entry.Position.X;
+			unsigned char & bits = unknown_1274[bit >> 3];
+			unsigned char const mask = static_cast<unsigned char>(1 << (bit & 7));
+			if ((bits & mask) != 0) {
+				continue;
+			}
+			bits |= mask;
+			ColorScheme * scheme = ColorScheme::Array.Items[object->Owner->ColorSchemeIndex]; // +0x21C; house +0x16054
+			if (object->IsDisguised()) { // slot 49
+				if (object->GetDisguiseHouse(false) == nullptr) { // slot 52
+					scheme = ColorScheme::Find("LightGrey", 1); // 0x68CA50; the name at 0x836ECC
+				} else {
+					scheme = ColorScheme::Array.Items[object->GetDisguiseHouse(false)->ColorSchemeIndex];
+				}
+			}
+			int const shade = scheme->MainShadeIndex;                 // +0x330
+			ConvertClass const * const convert = scheme->LightConvert; // +0x30C
+			unsigned color;
+			if (convert->BytesPerPixel == 1) { // +0x04
+				color = static_cast<unsigned char const *>(convert->PaletteData)[shade]; // +0x174
+			} else {
+				unsigned short word;
+				std::memcpy(&word, static_cast<unsigned char const *>(convert->PaletteData) + shade * 2, sizeof word);
+				color = word;
+			}
+			unknown_121C->SetPixel(&entry.Position, color); // slot 9
+		}
+	}
+}

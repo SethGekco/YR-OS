@@ -4,6 +4,8 @@
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class AnimClass;
 class FootClass;
 
@@ -19,6 +21,11 @@ class FootClass;
 class ParasiteClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
+	// nothing else. (No class of the chain packs fields of its own yet:
+	// MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Every parasite: the DynamicVectorClass<ParasiteClass*> at 0xAC4910.
 	static DynamicVectorClass<ParasiteClass *> Array;
 

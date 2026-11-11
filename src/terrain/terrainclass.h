@@ -3,6 +3,8 @@
 #include "object/objectclass.h"
 #include "terraintype/terraintypeclass.h"
 
+struct IStream;
+
 // A terrain object (tree, rock): an ObjectClass followed by its type. Only
 // the kind, the type and the slots converted so far are declared; the rest
 // of its methods (0x71B000-0x71E000) are not converted yet, and it stays
@@ -10,6 +12,11 @@
 class TerrainClass : public ObjectClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
+	// nothing else. (No class of the chain packs fields of its own yet:
+	// MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x71D2F0 TerrainClass::Size() const
 	int Size() const override { return 0xE0; }
@@ -68,9 +75,18 @@ public:
 	// qualified name.
 	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override;
 
-	// Slot 65 (+0x104). Pure: TerrainClass's body (0x71CC50) is not
-	// converted.
-	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override = 0;
+	// Slot 65 (+0x104): draws the object when it needs it. Unless the
+	// game has no window or is in Armageddon mode, only an object that is
+	// on the map, not in limbo and either flagged for a redraw or
+	// `force`d goes on. NeedsRedraw is cleared and `*bounds` becomes its
+	// overlap with the battlefield's rectangle (Drawing::Intersect). When
+	// the object's render rectangle (slot 75, moved by the battlefield's
+	// corner) meets that, the object is drawn (slot 69) at its render
+	// position on the screen (slot 43 through CoordsToClient), moved left
+	// and up by what `bounds` starts beyond the battlefield's corner;
+	// true then. `unknown` is not read. tests/fakes.h keeps its recorder;
+	// the body is tested by its qualified name.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
 
 	// Slot 91 (+0x16C). Pure: TerrainClass's body (0x71B920) waits for
 	// the AnimClass constructor and MapClass::DamageArea.

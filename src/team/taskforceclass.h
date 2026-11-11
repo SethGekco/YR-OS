@@ -3,6 +3,8 @@
 #include "abstracttype/abstracttypeclass.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class TechnoTypeClass;
 
 // One line of a task force: how many of which type (YRpp
@@ -21,11 +23,20 @@ struct TaskForceEntryStruct
 class TaskForceClass : public AbstractTypeClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
 	// Slot 12 (+0x30): the object's size in bytes.
+	// Slot 13 (+0x34): AbstractTypeClass's part, then Group and the number
+	// of entries in use.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// gamemd 0x6E87E0 TaskForceClass::Size() const
 	int Size() const override { return 0xD4; }
 

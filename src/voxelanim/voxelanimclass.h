@@ -15,12 +15,9 @@ class VoxelAnimTypeClass;
 // is ObjectClass's 122 slots with thirteen entries of its own: 3, 5, 6, 8,
 // 11, 12, 13, 23, 30, 34, 65, 66 and 69.
 //
-// Not converted: the constructor (0x7493B0; the default constructor is
-// the loading path and the tests'), Load (slot 5, 0x74A970; AbstractClass's
-// answer 0 meanwhile), Update (slot 23, 0x749F30) and DrawIt (slot 69,
-// 0x749B70), both pure below, and slot 65 (0x749B20), which ObjectClass's
-// header does not declare yet. The class is abstract until Update and
-// DrawIt exist.
+// Not converted: Load (slot 5, 0x74A970; AbstractClass's answer 0
+// meanwhile), Update (slot 23, 0x749F30) and DrawIt (slot 69, 0x749B70),
+// both pure below. The class is abstract until Update and DrawIt exist.
 class VoxelAnimClass : public ObjectClass
 {
 public:
@@ -32,6 +29,28 @@ public:
 	// The loading path and the tests: nothing but ObjectClass's
 	// construction.
 	VoxelAnimClass() = default;
+
+	// A piece of debris of `type` for `owner`, thrown from `coords`. It
+	// joins Array and lasts the type's Duration frames.
+	// - An ordinary piece is put on the map at `coords` (ObjectClass's
+	//   Unlimbo) and starts 10 leptons higher with a random velocity: X
+	//   and Y each a whole number in 0 .. 2 MaxXYVel - 1 less MaxXYVel, Z
+	//   a whole number in 0 .. MaxZVel - MinZVel plus MinZVel.
+	// - A meteor (IsMeteor) falls instead: X and Y drawn the same way,
+	//   both negated when X is below -Y, Z the type's MinZVel; its
+	//   Duration is shortened by up to 19 frames, and it is put on the
+	//   map where it has to start to reach `coords` when the duration
+	//   ends: `coords` less Duration times the velocity (chopped).
+	// Either way the tumble starts (BounceClass::Initialize) with the
+	// type's Elasticity, a gravity of 1.4 (the float), no speed limit and
+	// a spin of a whole number in 0 .. MaxAngularVelocity -
+	// MinAngularVelocity plus MinAngularVelocity. The type's StartSound
+	// plays at `coords` on Audio3 (without one Audio3 stops looping) and
+	// Audio4 is ended; a type with an AttachedSystem gets a particle
+	// system at `coords`, aimed at the cell there and owned by this
+	// object. The random numbers are the scenario's. A range of 0 gives a
+	// remainder of 0 (a division fault in the executable).
+	VoxelAnimClass(VoxelAnimTypeClass * type, CoordStruct const * coords, HouseClass * owner);
 
 	// The destructor (0x7499F0) and, in the vtable (slot 8, 0x74AB50), its
 	// deleting variant. The animation is announced as gone and leaves

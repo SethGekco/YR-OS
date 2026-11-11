@@ -5,6 +5,8 @@
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class LightSourceClass;
 
 // A patch of radiation on the map (YRpp RadSiteClass.h): an AbstractClass
@@ -14,6 +16,11 @@ class LightSourceClass;
 class RadSiteClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
+	// nothing else. (No class of the chain packs fields of its own yet:
+	// MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 13 (+0x34): only the base's words.
 	void ComputeCRC(CRCEngine & crc) const override;
 

@@ -45,6 +45,13 @@ struct StorageClass
 	// Returns `result`. Named by behavior.
 	StorageClass * Add(StorageClass * result, StorageClass const * other);
 
+	// (?) Takes every amount of `other` off this storage (an amount may go
+	// below zero: nothing is clamped) and writes the new contents to
+	// `result` (the copy the executable returns by value). Returns
+	// `result`. Named by behavior; HouseClass::RegisterLoss takes a lost
+	// object's ore off the house's with it.
+	StorageClass * Subtract(StorageClass * result, StorageClass const * other);
+
 	float Tiberiums[TiberiumCount];  // +0x00 YRpp: Tiberium1 .. Tiberium4
 };
 static_assert(sizeof(StorageClass) == 0x10);

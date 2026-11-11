@@ -1,0 +1,335 @@
+// HouseClass: production lines, superweapons, build limits, selling walls.
+
+#include "house/houseclass.h"
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "factory/factoryclass.h"
+#include "game/globals.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "map/mapclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "pending/seams_middle.h"
+#include "radar/radarclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "sidebar/sidebarclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "unit/unitclass.h"
+
+namespace {
+
+// MERGE: members of other ranges' headers that are not declared yet, read
+// through `requires` so that each takes effect by itself once its header
+// declares it under YRpp's name.
+//
+// AircraftTypeClass::AirportBound (+0xE0D): nothing can have set a flag
+// that does not exist, so until then it reads as clear.
+template<class Type>
+bool IsAirportBound(Type const * type)
+{
+	if constexpr (requires { type->AirportBound; }) {
+		return type->AirportBound;
+	} else {
+		return false;
+	}
+}
+
+// RulesClass::SellSound (+0x6A4): until it exists the sound is left out.
+template<class Rules>
+void PlaySellSound(Rules const * rules)
+{
+	if constexpr (requires { rules->SellSound; }) {
+		VocClass::PlayGlobal(rules->SellSound, 0x2000, 1.0f, nullptr);
+	}
+}
+
+} // namespace
+
+// gamemd 0x509140 HouseClass::Update_FactoriesQueues(AbstractType, bool, BuildCat)
+void HouseClass::Update_FactoriesQueues(AbstractType kind, bool naval, int buildCat)
+{
+	FactoryClass * factory;
+	switch (kind) {
+	case AbstractType::AircraftType:
+		factory = Primary_ForAircraft; // +0x53AC
+		break;
+	case AbstractType::BuildingType:
+		factory = buildCat == 5 ? Primary_ForDefenses : Primary_ForBuildings; // +0x53CC, +0x53BC
+		break;
+	case AbstractType::InfantryType:
+		factory = Primary_ForInfantry; // +0x53B0
+		break;
+	case AbstractType::UnitType:
+		factory = naval ? Primary_ForShips : Primary_ForVehicles; // +0x53B8, +0x53B4
+		break;
+	default:
+		return;
+	}
+	if (factory == nullptr) {
+		return;
+	}
+
+	// Orders the house can no longer build (no factory for them, occupied
+	// ones counting, power not asked) leave the queue, from the last.
+	for (int i = factory->QueuedObjects.Count - 1; i >= 0; --i) { // +0x50
+		if (factory->QueuedObjects.Items[i]->FindFactory(true, false, true, this) != nullptr) { // slot 37
+			continue;
+		}
+		// RemoveItem in line.
+		if (i < factory->QueuedObjects.Count) {
+			--factory->QueuedObjects.Count;
+			for (int j = i; j < factory->QueuedObjects.Count; ++j) {
+				factory->QueuedObjects.Items[j] = factory->QueuedObjects.Items[j + 1];
+			}
+		}
+	}
+
+	if (factory->Object != nullptr) { // +0x58
+		if (factory->Object->GetTechnoType()->FindFactory(true, false, true, this) == nullptr) {
+			// Nothing can build it any more: given up, and the next order
+			// started.
+			factory->AbandonProduction();
+			Seam::FactoryClass_StartProduction(factory);
+		} else if (factory->Object->GetTechnoType()->FindFactory(true, true, true, this) == nullptr) {
+			// Only for want of power: put on hold.
+			factory->Suspend(false);
+			if (CurrentPlayer == this) { // 0xA83D4C
+				TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(kind, buildCat, naval));
+			}
+		} else if (factory->IsSuspended && !factory->IsManual) { // +0x70, +0x71
+			Seam::FactoryClass_Unsuspend(factory, false);
+		}
+	}
+
+	if (factory->Object == nullptr && factory->QueuedObjects.Count == 0) {
+		// Slot 8 with 1: the deleting destructor.
+		delete factory;
+	}
+}
+
+// gamemd 0x50B1D0 HouseClass::AISupers()
+void HouseClass::AISupers()
+{
+	if (Defeated) { // +0x1F5
+		return;
+	}
+	for (int index = 0; index < Supers.Count; ++index) { // +0x264
+		SuperClass * const super = Supers.Items[index]; // +0x258
+		// Only a superweapon the house has not got yet, or a one-time one.
+		if (super->IsPresent && !super->IsOneTime) { // +0x6D, +0x6E
+			continue;
+		}
+
+		// A building on the map that gives it: through an upgrade's type,
+		// or as its own first or second active superweapon. From the last
+		// building.
+		bool given = false;
+		for (int i = Buildings.Count - 1; i >= 0; --i) { // +0x78
+			BuildingClass * const building = Buildings.Items[i];
+			if (!building->IsAlive || building->InLimbo) { // +0x90, +0x81
+				continue;
+			}
+			for (BuildingTypeClass const * upgrade : building->Upgrades) { // +0x5EC, three
+				if (upgrade != nullptr && (upgrade->SuperWeapon == index || upgrade->SuperWeapon2 == index)) { // +0x16F0, +0x16F4
+					given = true;
+					break;
+				}
+			}
+			if (building->FirstActiveSWIdx() == index || building->SecondActiveSWIdx() == index) {
+				given = true;
+				break;
+			}
+			if (given) {
+				break;
+			}
+		}
+
+		SuperClass * const granted = Supers.Items[index];
+		if (granted->Type->DisableableFromShell && !Unsorted::SWAllowed) { // type +0xE7; 0xA8B263
+			continue;
+		}
+		if (!given) {
+			continue;
+		}
+
+		// On hold when the house is short of power (output below drain;
+		// the quotient through the x87 as GetPowerPercentage has it).
+		int const output = PowerOutput; // +0x53A4
+		int const drain = PowerDrain;   // +0x53A8
+		bool lowPower = false;
+		if (output < drain && drain != 0) {
+			lowPower = output == 0
+				|| FPU::Chop_Divide(static_cast<double>(output), static_cast<double>(drain)) < 1.0; // 0x7E1718
+		}
+		granted->Grant(false, this == CurrentPlayer, lowPower); // 0x6CB560
+
+		if (this == CurrentPlayer) {
+			Seam::SidebarClass_AddCameo(&TabClass::Instance, AbstractType::Special, index);
+			int const typeIndex = Supers.Items[index]->Type->GetArrayIndex(); // slot 16
+			TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(AbstractType::Super, typeIndex, 0));
+		}
+	}
+}
+
+// gamemd 0x50B370 HouseClass::IsAtBuildLimit(TechnoTypeClass *) (?)
+bool HouseClass::IsAtBuildLimit(TechnoTypeClass * type)
+{
+	if (type == nullptr) {
+		return true;
+	}
+	bool const naval = type->Naval; // +0xCCE
+
+	// The production line of the kind (an object's kind or its type's),
+	// and how many of the type it holds.
+	FactoryClass * factory = nullptr;
+	switch (type->WhatAmI()) {
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+		factory = naval ? Primary_ForShips : Primary_ForVehicles; // +0x53B8, +0x53B4
+		break;
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		factory = Primary_ForAircraft; // +0x53AC
+		break;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		factory = Primary_ForBuildings; // +0x53BC
+		break;
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		factory = Primary_ForInfantry; // +0x53B0
+		break;
+	default:
+		break;
+	}
+	int inProduction = 0;
+	if (factory != nullptr) {
+		inProduction = factory->CountTotal(type);
+	}
+
+	// The rule shared by aircraft, buildings and vehicles. A limit of zero
+	// or below counts what the factories ever produced against its
+	// magnitude; a limit above zero what the house owns.
+	auto const limited = [&](CounterClass & produced, CounterClass & owned) {
+		int const limit = type->BuildLimit; // +0x3B8
+		if (limit <= 0) {
+			int const magnitude = limit < 0 ? -limit : limit;
+			return produced.GetItemCount(type->GetArrayIndex()) + inProduction >= magnitude;
+		}
+		return owned.GetItemCount(type->GetArrayIndex()) + inProduction >= type->BuildLimit;
+	};
+
+	switch (type->WhatAmI()) {
+	case AbstractType::AircraftType: {
+		if (IsAirportBound(static_cast<AircraftTypeClass const *>(type))) { // +0xE0D
+			// An aircraft that needs a dock: every PadAircraft type the
+			// house has active or on order, against its docks.
+			RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+			int active = 0;
+			int ordered = 0;
+			for (int i = 0; i < rules->PadAircraft.Count; ++i) { // +0xB68
+				active += ActiveAircraftTypes.GetItemCount(rules->PadAircraft.Items[i]->GetArrayIndex()); // +0x558C
+				if (factory != nullptr) {
+					ordered += factory->CountTotal(rules->PadAircraft.Items[i]);
+				}
+			}
+			return ordered + active >= AirportDocks; // +0x2D4
+		}
+		return limited(FactoryProducedAircraftTypes, OwnedAircraftTypes); // +0x55DC, +0x553C
+	}
+	case AbstractType::BuildingType:
+		return limited(FactoryProducedBuildingTypes, OwnedBuildingTypes); // +0x55A0, +0x5500
+	case AbstractType::UnitType:
+		return limited(FactoryProducedUnitTypes, OwnedUnitTypes); // +0x55B4, +0x5514
+	case AbstractType::InfantryType: {
+		// Infantry: a limit of zero or below that the factories have not
+		// reached goes on to the owned count, which then answers "not at
+		// the limit" for it.
+		if (type->BuildLimit <= 0) {
+			int const limit = type->BuildLimit;
+			int const magnitude = limit < 0 ? -limit : limit;
+			if (FactoryProducedInfantryTypes.GetItemCount(type->GetArrayIndex()) + inProduction >= magnitude) { // +0x55C8
+				return true;
+			}
+		}
+		int owned = OwnedInfantryTypes.GetItemCount(type->GetArrayIndex()); // +0x5528
+		if (static_cast<InfantryTypeClass const *>(type)->VehicleThief) { // +0xEC6
+			// Hijackers inside the house's vehicles count too.
+			for (int i = 0; i < UnitClass::Array.Count; ++i) { // 0x8B4118
+				UnitClass const * const unit = UnitClass::Array.Items[i]; // 0x8B410C
+				if (unit->Owner == this && unit->HijackerInfantryType == type->GetArrayIndex()) { // +0x21C, +0x338
+					++owned;
+				}
+			}
+		}
+		if (type->BuildLimit <= 0) {
+			return false;
+		}
+		return owned + inProduction >= type->BuildLimit;
+	}
+	default:
+		return false;
+	}
+}
+
+// gamemd 0x4FCE80 HouseClass::SellWall(CellStruct&, bool)
+void HouseClass::SellWall(CellStruct const & cell, bool silent)
+{
+	if (cell.X == 0 && cell.Y == 0) { // the zero cell at 0xA8EF98
+		return;
+	}
+	CellClass const * const at = MapClass::Instance.GetCellAt(cell);
+	int const overlay = at->OverlayTypeIndex; // +0x44
+	if (overlay == -1) {
+		return;
+	}
+	int const owner = at->WallOwnerIndex; // +0x50
+	if (owner == -1) {
+		return;
+	}
+	// Quirk kept: the test is on the wall's owner (IsControlledByHuman in
+	// line), not on whether the wall is this house's.
+	if (!ArrayItems[owner]->IsControlledByHuman()) { // 0xA8022C
+		return;
+	}
+	OverlayTypeClass const * const type = OverlayTypeClass::ArrayItems[overlay]; // 0xA83D84
+	if (!type->Wall) { // +0x2A8
+		return;
+	}
+	// The building type that turns into this overlay.
+	BuildingTypeClass * wall = nullptr;
+	bool listed = false;
+	for (int i = 0; i < BuildingTypeClass::ArrayCount; ++i) { // 0xA83C78
+		if (BuildingTypeClass::ArrayItems[i]->ToOverlay == type) { // 0xA83C6C; +0xE54
+			wall = BuildingTypeClass::ArrayItems[i];
+			listed = true;
+			break;
+		}
+	}
+	if (!listed || wall == nullptr || wall->Unsellable) { // +0x1579
+		return;
+	}
+	if (CurrentPlayer == this && !silent) { // 0xA83D4C
+		PlaySellSound(RulesClass::Instance); // +0x6A4; panning 0x2000, full volume
+	}
+	// Quirk kept: the wall's cost for this house is asked (type slot 33)
+	// and the answer dropped; nothing is refunded here.
+	wall->GetActualCost(this);
+
+	MapClass::Instance.GetCellAt(cell)->OverlayTypeIndex = -1;
+	MapClass::Instance.GetCellAt(cell)->OverlayData = 0; // +0x11E
+	MapClass::Instance.GetCellAt(cell)->WallOwnerIndex = -1;
+	MapClass::Instance.GetCellAt(cell)->RecalcAttributes(-1);
+	MapClass::Instance.GetCellAt(cell)->UpdateWallConnections(false);
+	RadarClass::Instance.QueueCell(&cell);
+	TechnoClass::BecomeUntargetable(MapClass::Instance.GetCellAt(cell));
+	MapClass::Instance.ResetZones(cell);
+	MapClass::Instance.RecalculateSubZones(cell);
+}

@@ -73,6 +73,15 @@ public:
 	// executable.
 	static LightConvertClass * InitLightConvert(int red, int green, int blue);
 
+	// (?) Starts the terrain lights afresh: every object of Array is
+	// deleted and removed, a plain one (ISOx_PAL and TEMPERAT_PAL on
+	// ScreenSurface::Primary, light (1000, 1000, 1000), 53 rows, with
+	// blitters) is made and appended (a null one too), the map's stand-in
+	// cell (MapClass::InvalidCell) takes it with plain numbers
+	// (CellClass::InitLightConvert) and every cell of the map forgets its
+	// LightConvert. Defined in cell/celllighting.cpp. Named by behavior.
+	static void ResetAll();
+
 	// False while scenario/scenarioclass.h does not declare the three
 	// effect colours the constructor reads (see lightconvertclass.cpp):
 	// until then a constructor call during a screen effect stops the

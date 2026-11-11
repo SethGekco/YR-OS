@@ -13,8 +13,72 @@ class UnitTypeClass;
 class UnitClass : public FootClass
 {
 public:
-	// 0x746E20: mov eax, 1.
+	// Slot 11 (+0x2C): mov eax, 1.
+	// gamemd 0x746E20 UnitClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Unit; }
+
+	// Slot 12 (+0x30): the object's size, 0x8E8 bytes.
+	// gamemd 0x746DD0 UnitClass::Size() const
+	int Size() const override { return 0x8E8; }
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {0E272DCA-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 32 (+0x80): not for a NonVehicle type (the type is read
+	// unchecked).
+	bool IsStrange() const override;
+
+	// Slots 51 and 52 (+0xCC, +0xD0): what the unit shows as its type and
+	// its house: the real ones (Type, Owner) when the owner is an ally of
+	// the player at this computer and `disguisedAgainstAllies` is not
+	// set; otherwise the disguise (Disguise, DisguisedAsHouse), null
+	// without one.
+	ObjectTypeClass * GetDisguise(bool disguisedAgainstAllies) const override;
+	HouseClass * GetDisguiseHouse(bool disguisedAgainstAllies) const override;
+
+	// Slot 284 (+0x470): the disguise goes: Disguised is cleared, the
+	// radar pixel refreshed (slot 295) and Disguise and DisguisedAsHouse
+	// forgotten. MERGE: a plain method that hides FootClass's until the
+	// slot is a virtual there (FootClass::ClearDisguise 0x41C030 is
+	// TechnoClass's and FootClass's entry).
+	void ClearDisguise();
+
+	// Slot 223 (+0x37C): a unit in its death sequence (DeathFrameCounter
+	// not -1) counts as under EMP; else TechnoClass's answer.
+	bool IsUnderEMP() const override;
+
+	// Slot 185 (+0x2E4): a deployed unit of a DeployFire type uses the
+	// type's DeployFireWeapon; else TechnoClass's choice. tests/fakes.h
+	// still answers 0.
+	int SelectWeapon(AbstractClass * target) const override;
+
+	// Slot 170 (+0x2A8): the turret's direction (SecondaryFacing) for a
+	// type with a Turret, else the body's (PrimaryFacing).
+	DirStruct * TurretFacing(DirStruct * buffer) const override;
+
+	// Slot 194 (+0x308): the turret's direction for a type with a Turret,
+	// else TechnoClass's answer.
+	DirStruct * GetRealFacing(DirStruct * buffer) const override;
+
+	// Slot 173 (+0x2B4): the stored tiberium as a fraction of the type's
+	// Storage for a Harvester or Weeder type; 0.0 for any other.
+	double GetStoragePercentage() const override;
+
+	// (?) Slot 167 (+0x29C): whether the door transition (UnloadTimer) is
+	// in none of the states AreStates11, AreStates10 and AreStates01.
+	// MERGE: a plain method until TechnoClass declares the slot (its own
+	// entry, 0x41BEF0, lies in another range). Named by behavior.
+	bool IsDoorClosed() const;
+
+	// (?) Small questions the game keeps out of line, named by behavior:
+	// the type's DeployFire; whether a simple deployer may deploy where
+	// it is (an IsSimpleDeployer type, and on the ground unless the type
+	// has DeployToLand); the Deployed flag; Deployed or Deploying.
+	bool IsDeployFire() const;
+	bool CanSimpleDeployHere() const;
+	bool IsDeployed() const;
+	bool IsDeployedOrDeploying() const;
 
 	// Slot 61 (+0xF4): clears the vehicle bit (0x20) of the cell under
 	// `coords`: the bridge's when the position is at least the bridge
@@ -42,7 +106,7 @@ public:
 	// not converted.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
 
-	// Slot 34 (+0x88). 0x741490 is vtable-only: mov eax, [ecx+0x6C4].
+	// Slot 34 (+0x88): mov eax, [ecx+0x6C4].
 	ObjectTypeClass * GetType() const override;
 
 	// Slot 36 (+0x90). Pure: UnitClass's body (0x746B20, 357 bytes) is not
@@ -74,9 +138,15 @@ public:
 	// generator) stepping every frame.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
-	// Slot 65 (+0x104). Pure: UnitClass's body (0x73B0B0) is not
-	// converted.
-	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override = 0;
+	// Slot 65 (+0x104): a unit tethered to a building that is unloading
+	// (its mission, current or queued, is Unload) while that building's
+	// UnloadTimer is in any of its four states is not drawn (false): the
+	// building shows it. Otherwise ObjectClass's body, with 0 for the
+	// third argument. The first radio link of a tethered unit is read
+	// unchecked in the original; a missing one counts as no building
+	// here. tests/fakes.h keeps its recorder; the body is tested by its
+	// qualified name.
+	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
 
 	// Slot 91 (+0x16C). Pure: UnitClass's body (0x737C90) is not
 	// converted.

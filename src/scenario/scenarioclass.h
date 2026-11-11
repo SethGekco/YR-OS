@@ -37,6 +37,23 @@ struct ScenarioVariable
 
 class CellClass;
 
+// A lighting setting of the map (YRpp ScenarioClass.h: TintStruct and
+// LightingStruct, 0x14 bytes): the tint in thousandths of full light, then
+// the two values YRpp calls Ground and Level.
+struct LightingTint
+{
+	int Red = 0;    // +0x00
+	int Green = 0;  // +0x04
+	int Blue = 0;   // +0x08
+};
+struct LightingStruct
+{
+	LightingTint Tint;  // +0x00
+	int Ground = 0;     // +0x0C
+	int Level = 0;      // +0x10
+};
+static_assert(sizeof(LightingStruct) == 0x14);
+
 class ScenarioClass
 {
 public:
@@ -119,6 +136,53 @@ public:
 	// TagClass::NotifyLocalChanged). Named by behavior.
 	bool SetLocalVariable(unsigned index, bool value);
 
+	// (?) The four functions that stop and restart the game for a
+	// scripted pause, named by behavior. They read the scenario through
+	// Instance (statics in the executable too; PauseFor is a __fastcall
+	// with the seconds in ECX).
+	//
+	// LockUserInput: the player may not give orders: the band selection
+	// is cancelled (ScrollClass::CancelBand), the cursor hidden unless it
+	// already is (WWMouseClass slot 3 when its hide count is 0),
+	// UserInputLocked and InputLocked set, the input manager told
+	// (InputManagerClass::DoSomething, a seam) and InputUnlockFrame
+	// cleared.
+	//
+	// UnlockUserInput: the reverse: when UserInputLocked is set the cursor
+	// is shown until its hide count is 0 (slot 4), then both flags are
+	// cleared, the input manager told and InputUnlockFrame cleared.
+	//
+	// PauseFor: one more pause. With `seconds` the pause timer (on the
+	// SystemTimer clock) runs seconds x 60 ticks from now and IsGamePaused
+	// is set; nothing more when it was set already. The first pause
+	// (PauseCount 0) pauses the sound (Audio::Pause), stops the elapsed
+	// timer in campaign and skirmish games, remembers in
+	// InputWasLockedBeforePause whether the input was locked, and locks
+	// it (LockUserInput's steps) when it was not. PauseCount goes up.
+	//
+	// EndPause: one pause less; nothing at PauseCount 0. When the last one
+	// ends, the input is unlocked (UnlockUserInput's steps) unless it was
+	// locked before the pause, a stopped elapsed timer starts again and
+	// the sound resumes (Audio::Resume).
+	static void LockUserInput();
+	static void UnlockUserInput();
+	static void PauseFor(int seconds);
+	static void EndPause();
+
+	// YRpp Unsorted::UserInputLocked (0xA8ED9C): the global twin of
+	// UserInputLocked (MERGE: game/globals.h).
+	static bool InputLocked; // 0xA8ED9C
+	// (?) Whether the input was locked when the first pause began.
+	static bool InputWasLockedBeforePause; // 0xB054CC
+	// (?) The frame after which the main loop unlocks the input by itself
+	// (Game::MainLoop 0x55D360); 0 for none.
+	static int InputUnlockFrame; // 0xB07784
+
+	CDTimerClass ElapsedTimer;            // +0x614  on the SystemTimer clock: StartTime -1 while stopped, TimeLeft the ticks gathered so far
+	CDTimerClass PauseTimer;              // +0x620  on the SystemTimer clock
+	int PauseCount = 0;                   // +0x62C  YRpp unknown_62C: pauses outstanding (PauseFor / EndPause)
+	bool IsGamePaused = false;            // +0x630
+	bool UserInputLocked = false;         // +0x35A2
 	char FileName[0x104] = {};            // +0x125C
 	ScenarioVariable GlobalVariables[GlobalVariableCount];  // +0x1C88
 	ScenarioVariable LocalVariables[LocalVariableCount];    // +0x248A
@@ -130,6 +194,15 @@ public:
 	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
 	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
 	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward
+	LightingStruct NormalLighting;        // +0x3534
+	int IonAmbient = 0;                   // +0x3548  the ambient light during a lightning storm
+	LightingStruct IonLighting;           // +0x354C
+	int NukeAmbient = 0;                  // +0x3560  during a nuke flash
+	LightingStruct NukeLighting;          // +0x3564
+	int NukeAmbientChangeRate = 0;        // +0x3578
+	int DominatorAmbient = 0;             // +0x357C  during a psychic dominator
+	LightingStruct DominatorLighting;     // +0x3580
+	int DominatorAmbientChangeRate = 0;   // +0x3594
 };
 
 // (?) The cell a waypoint holds when it is not set: a zero-initialized global

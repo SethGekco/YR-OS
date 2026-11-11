@@ -6,6 +6,8 @@
 #include "runtime/vectorclass.h"
 #include "super/superweapontypeclass.h"
 
+struct IStream;
+
 class AnimClass;
 class HouseClass;
 
@@ -25,6 +27,11 @@ class HouseClass;
 class SuperClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 11 (+0x2C): 57, YRpp AbstractType::Super.
 	// gamemd 0x6CE200 SuperClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Super; }
@@ -116,6 +123,34 @@ public:
 	// ChargeToDrainRatio - left) / (time * ChargeToDrainRatio).
 	int AnimStage() const;
 
+	// The house gets the weapon; nothing (false) for one it already has.
+	// IsPresent is set, IsOneTime is `oneTime`, the blink state cleared and
+	// the type's UIName taken. A lasting weapon that was suspended and can
+	// be held leaves the hold (its timer runs again; a ManualControl
+	// type's is stopped with what it had left). A ShowTimer type of a
+	// house whose country is not MultiplayPassive joins ShowTimers. Then
+	// the recharge starts: for an ordinary type as StopPreclickAnim does
+	// it (and its answer is this function's); a ManualControl type's
+	// timer is set to the full time and stopped, the answer false.
+	// With `onHold` a lasting weapon that can be held is put on hold (its
+	// timer stopped). A one-time weapon is charged at once
+	// (SetCharged(announce)). YRpp says the answer tells whether the
+	// weapon was granted; it is whether the recharge was restarted.
+	bool Grant(bool oneTime, bool announce, bool onHold);
+
+	// (?) A weapon the house has becomes ready now: IsReady is set, the
+	// recharge timer restarted with nothing left (the original takes the
+	// recharge time, converted to a double and back, off itself),
+	// ReadyFrame is this frame and a charge-drain weapon goes to state 1.
+	// With `announce` the announcer says the line of the weapon's kind:
+	// EVA_NuclearMissileReady (0), EVA_IronCurtainReady (1),
+	// EVA_LightningStormReady (2), EVA_ChronosphereReady (3),
+	// EVA_ReinforcementsReady (5, 6), EVA_PsychicDominatorReady (7),
+	// EVA_SpyPlaneReady (8), EVA_GeneticMutatorReady (9),
+	// EVA_ForceShieldReady (10), EVA_PsychicRevealReady (11); nothing for
+	// kind 4 or any other. Named by behavior.
+	void SetCharged(bool announce);
+
 	// The superweapons whose timers the sidebar shows: the
 	// DynamicVectorClass<SuperClass*> at 0xA83D50.
 	// (?) The three small functions SuperClass's code keeps out of line,
@@ -145,6 +180,8 @@ public:
 	SuperWeaponTypeClass * Type;   // +0x28
 	HouseClass * Owner;            // +0x2C
 	CDTimerClass RechargeTimer;    // +0x30
+	WideChar const * UIName = nullptr; // +0x3C (?) the type's UIName, taken by Grant (YRpp: unused_3C)
+	bool BlinkState = false;       // +0x40
 	bool CanHold;                  // +0x60
 	AnimClass * Animation;         // +0x68
 	bool AnimationGotInvalid;      // +0x6C

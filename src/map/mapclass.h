@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cell/cellclass.h"
+#include "crate/crate.h"
 #include "runtime/hashtable.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
@@ -264,6 +265,7 @@ public:
 	CellClass **& CellItems = Cells.Items;       // +0x13C
 	int & CellCapacity = Cells.Capacity;         // +0x140
 	int MaxNumCells = 0;                         // +0x154  how many entries AllocateCells makes
+	Crate Crates[0x100];                         // +0x158  the powerup crates of the map (YRpp's name)
 	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
 	// +0x115C: DynamicVectorClass<CellStruct>, the cells that have a tag
 	// attached. It is declared as the static CellClass::TaggedCells (the
@@ -760,6 +762,148 @@ public:
 	// full rebuild of all three levels (RebuildSubzones) is written for a
 	// count the code cannot reach; see the function.
 	void RecalculateSubZones(CellStruct const & cell);
+
+	// Puts a powerup crate near `cell` (YRpp's name): a free place for one
+	// cell is looked for (NearByLocation: afloat when `cell` is water, on
+	// foot otherwise; any zone, bridges allowed), the first crate of
+	// Crates that lies nowhere is put there (Crate::Place) and, unless
+	// `powerup` is 0x14, the overlay's frame set to the powerup's number.
+	// False when all 256 crates are in use or the crate could not be put.
+	// The place is looked for even when no crate is free.
+	bool PlacePowerupCrate(CellStruct cell, int powerup);
+
+	// (?) The cell nearest `cell` inside the usable area, for a cell that
+	// is outside it: past the left or right edge it is first moved along
+	// its screen row by half the overshoot (rounded toward zero); then,
+	// above the top edge, it steps down the screen (X and Y one more each)
+	// until IsWithinUsableArea (with the level check) accepts it, and
+	// below the bottom edge up the screen likewise. A cell between the top
+	// and bottom edges is answered as the first step left it. The level of
+	// the cell (the global map's) raises the edges as in
+	// IsWithinUsableArea. Returns `result`. Named by behavior.
+	CellStruct * ClampToUsableArea(CellStruct * result, CellStruct const * cell) const;
+
+	// The nearest place to `position` where a block of `spaceSizeX` by
+	// `spaceSizeY` cells is free for something moving as `speedType` in
+	// zone `zone` (0xFFFF reads as -1, any) by `movementZone`
+	// (IsBlockClearToMove; with `disallowOverlay` a cell with an overlay
+	// fails), inside the usable area. Rings of cells around the position
+	// are searched outward, up to MapRect.Width + Height rings and at most
+	// 32, and at most 24 places are collected; the search stops after the
+	// first ring that gave a place in sight (one no higher ground is drawn
+	// over, TacticalClass::GetCoveringCell; with `alt`, the bridge level,
+	// any place counts). Options (YRpp's names where it has them):
+	//   sameLevel (?)       the place is within one level of the position
+	//                       (bridge heads count four levels up);
+	//   requireBurrowable   CellClass::CanBurrowHere;
+	//   allowBridge         without it a bridge-head cell is refused;
+	//   southEastOnly (?)   only the bottom row and the east column of each
+	//                       ring are searched;
+	//   buildable           IsAreaFree for the block.
+	// Of the places found, those in sight are preferred. With `closeTo`
+	// the zero cell, one is picked by the frame number; otherwise the one
+	// nearest `closeTo`. The zero cell when nothing was found. Returns
+	// &result.
+	CellStruct * NearByLocation(CellStruct & result, CellStruct const & position, int speedType, int zone,
+		MovementZone movementZone, bool alt, int spaceSizeX, int spaceSizeY, bool disallowOverlay, bool sameLevel,
+		bool requireBurrowable, bool allowBridge, CellStruct const & closeTo, bool southEastOnly, bool buildable) const;
+
+	// ---- Low bridges (map/mapbridges.cpp) ----
+	//
+	// A low bridge is three cells wide and made of overlays: the wood kind
+	// uses overlays 0x4A to 0x65, the concrete kind 0xCD to 0xE8 (the same
+	// numbers 0x83 higher). Counted from the kind's first overlay: 0 to 8
+	// are sections of a bridge along X, 9 to 17 of one along Y; 18 to 21
+	// the two ends of a bridge along X (whole and damaged each), 22 to 25
+	// of one along Y; 26 and 27 a destroyed section along X and Y. The
+	// executable has every function below four times, per kind and per
+	// direction. All names are chosen by behavior.
+
+	// (?) What the sections either side of the section at `cell` (along
+	// the bridge) are, as four bits. "Ahead" is toward higher X, or toward
+	// lower Y. 1: the section ahead is one of the pictures 4, 6, 8 or the
+	// damaged first end; 2: it is picture 7 or destroyed. 4: the section
+	// behind is picture 5, 6, 7 or the damaged second end (answered at
+	// once); 8: it is picture 8 or destroyed. __thiscall functions of the
+	// cell in the executable.
+	static int WoodBridgeStateX(CellStruct const * cell);
+	static int WoodBridgeStateY(CellStruct const * cell);
+	static int ConcreteBridgeStateX(CellStruct const * cell);
+	static int ConcreteBridgeStateY(CellStruct const * cell);
+
+	// (?) The section whose middle cell is `cell` (and the cells either
+	// side of it across the bridge) takes the picture that fits its
+	// neighbours' state: by a table for a section (1: 5, 2: 8, 4: 4, 5: 6,
+	// 6: 8, 8 and 9: 7, 10: destroyed; the other states no overlay at
+	// all), the damaged picture for a whole end. Nothing for a cell
+	// without an overlay of the kind, for state 0 and for a section that
+	// has the picture already. The cells are redrawn and worked out afresh
+	// (CellClass::RecalcAttributes); what cannot stay on them is killed
+	// (CellClass::KillStranded, jumpjets too when the section is now
+	// destroyed, in which case the radar is told as well).
+	void AdjustWoodBridgeSectionX(CellStruct const * cell);
+	void AdjustWoodBridgeSectionY(CellStruct const * cell);
+	void AdjustConcreteBridgeSectionX(CellStruct const * cell);
+	void AdjustConcreteBridgeSectionY(CellStruct const * cell);
+
+	// (?) Tells the tags of the cells from `from` to `to` (the second not
+	// included; a row when both have the same Y, else a column; walked
+	// from the lower end) that their bridge went: event 0x1F on each
+	// cell's tag and on the tags of three cells beside it (a row: the
+	// cell below and the two above; a column: the cell east and the two
+	// west). See the function for the ends of a column.
+	void RaiseBridgeEvents(CellStruct from, CellStruct to);
+
+	// (?) RaiseBridgeEvents for the whole bridge through `cell`: from the
+	// last cell with an overlay of the kind toward lower coordinates to
+	// the last toward higher ones.
+	void RaiseWoodBridgeEventsX(CellStruct cell);
+	void RaiseWoodBridgeEventsY(CellStruct cell);
+	void RaiseConcreteBridgeEventsX(CellStruct cell);
+	void RaiseConcreteBridgeEventsY(CellStruct cell);
+
+	// (?) The section whose middle cell is `cell` takes a hit: a whole
+	// first end becomes the damaged one and the section behind it adjusts;
+	// a whole second end likewise with the section ahead; a section below
+	// picture 6 becomes picture 6, pictures 6 to 8 are destroyed, in both
+	// cases with both neighbouring sections adjusting; anything above
+	// picture 8 is left alone (false). A destroyed section tells the radar
+	// and the bridge's tags (Raise...BridgeEvents), has the zones numbered
+	// anew (Update_Pathfinding_1) and the 3 x 3 cells around it worked out
+	// again (Update_Pathfinding_In). The cells are redrawn, worked out
+	// afresh and cleared of what cannot stay. True when the section was
+	// destroyed. Quirk kept: the concrete Y function always kills
+	// jumpjets over the cells; the other three only for a destroyed
+	// section.
+	bool DestroyWoodBridgeSectionX(CellStruct const * cell);
+	bool DestroyWoodBridgeSectionY(CellStruct const * cell);
+	bool DestroyConcreteBridgeSectionX(CellStruct const * cell);
+	bool DestroyConcreteBridgeSectionY(CellStruct const * cell);
+
+	// (?) A hit on a cell of a low bridge of the kind: the overlay there
+	// says which way the bridge runs; the section's middle cell is found
+	// (the cell after `cell` across the bridge when the one before has no
+	// bridge; the one before when the one two before has bridge as well;
+	// else `cell`) and takes the hit (Destroy...BridgeSection). False for
+	// a cell without an overlay of the kind.
+	bool DamageWoodBridge(CellStruct const * cell);
+	bool DamageConcreteBridge(CellStruct const * cell);
+
+	// (?) Gives the cell at `cell` the tile type `tile`, and with it every
+	// cell reached from there through neighbours (all eight) that have the
+	// tile type the first cell had. Each cell is worked out afresh
+	// (CellClass::RecalcAttributes(level)) and the radar told; the first
+	// cell's place on the screen is redrawn. `oldTile` and `spreading` are
+	// the function's own, for the neighbours: callers pass false.
+	void ReplaceTile(CellStruct const * cell, int tile, int oldTile, int level, bool spreading);
+
+	// (?) Sets or clears bit 0x2000 of the cell's Flags, and of every cell
+	// reached from there through neighbours on the same tile type. Only
+	// for a cell with a tile type (not 0xFFFF or 0xFF) whose tile cell has
+	// flag 4 (IsometricTileTypeClass::GetCellFlag4); the radar hears of
+	// each cell changed and the first cell's place on the screen is
+	// redrawn. `spreading` is the function's own, for the neighbours.
+	void SetTileFlag2000(CellStruct const * cell, bool value, bool spreading);
 
 	// MapClass vtable slot 25 (YRpp's name; this model has no virtuals in
 	// the map classes): a tag that is going away is taken off every cell

@@ -78,3 +78,12 @@ template int VectorClass<UnitTypeClass const *>::FindItemIndex(UnitTypeClass con
 template int VectorClass<UnitTypeClass const *>::GetItemIndex(UnitTypeClass const * const *) const;
 // gamemd 0x512950 VectorClass<UnitTypeClass const *>::GetItem(int) const
 template UnitTypeClass const * VectorClass<UnitTypeClass const *>::GetItem(int) const;
+
+#include "runtime/gamenew.h"
+#include "unit/unitclass.h"
+
+// gamemd 0x747560 UnitTypeClass::CreateObject(HouseClass *)
+ObjectClass * UnitTypeClass::CreateObject(HouseClass * owner)
+{
+	return GameNew<UnitClass>(this, owner); // operator new(0x8E8), 0x7353C0
+}

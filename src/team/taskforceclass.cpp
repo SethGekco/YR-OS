@@ -57,3 +57,23 @@ template int DynamicVectorClass<TaskForceClass *>::FindItemIndex(TaskForceClass 
 template int VectorClass<TaskForceClass *>::GetItemIndex(TaskForceClass * const *) const;
 // gamemd 0x4E8B90 VectorClass<TaskForceClass *>::GetItem(int) const
 template TaskForceClass * VectorClass<TaskForceClass *>::GetItem(int) const;
+
+// gamemd 0x6E8680 TaskForceClass::Save(IStream *, BOOL)
+long TaskForceClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x6E8750 TaskForceClass::ComputeCRC(CRCEngine &) const
+void TaskForceClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(Group);        // +0x98
+	crc(CountEntries); // +0x9C
+}

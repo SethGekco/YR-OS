@@ -12,14 +12,32 @@
 // the animation state, 0x108 bytes in all. The veins a monster has grown
 // are a byte map by surface index (ToSurfaceIndex), with a heap of the
 // cells that hold a full vein, ordered by closeness to the monster.
-// Not converted: the destructor (0x74C9F0), so DestroyAll (0x74EA30),
-// DeleteAll (0x74D760) and UpdateAllVeinholes (0x74CDF0), which delete
-// monsters, wait; RecalculateSpread (0x74E6B0) is not converted yet (the
-// PriorityQueueClass LMost / RMost fields and RulesClass::MaxVeinholeGrowth
-// it reads are declared now).
+// Not converted: the destructor (0x74C9F0); DestroyAll (0x74EA30),
+// DeleteAll (0x74D760) and UpdateAllVeinholes (0x74CDF0) delete monsters
+// through the compiler's meanwhile.
 class VeinholeMonsterClass : public ObjectClass
 {
 public:
+	// The loading path and the tests: nothing but ObjectClass's
+	// construction.
+	VeinholeMonsterClass() = default;
+
+	// A monster on `cell`. The fields are set (VeinTimer counts [General]
+	// VeinholeGrowthRate frames from now, the other two timers nothing)
+	// and the object gets its id; a cell that is not eligible
+	// (IsCellEligibleForVeinHole) ends it there, with the object neither
+	// listed nor placed. Otherwise it joins Array; outside scenario setup
+	// the nine cells around `cell` are dug into a crater (each one level
+	// lower, its slope and ramp tile from a fixed 3 x 3 table, the middle
+	// flat on tile 0); the animation timer runs 4 frames from now with
+	// MonsterFrameIdx -1; the growth data is allocated ([General]
+	// MaxVeinholeGrowth nodes, a heap of that capacity, the monster's vein
+	// map and - once - the shared one, each one byte per surface index);
+	// the object is put on the map at the cell's centre (ObjectClass's
+	// Unlimbo) with the Strength of the [General] VeinholeTypeClass type as
+	// its health, and entered in TargetIndex.
+	explicit VeinholeMonsterClass(CellStruct const * cell);
+
 	// Slot 30 (+0x78): no layer (-1): the monster is drawn by its own code.
 	// gamemd 0x74F330 VeinholeMonsterClass::InWhichLayer() const
 	Layer InWhichLayer() const override { return Layer::None; }
@@ -78,6 +96,18 @@ public:
 	// Unaffected and PostMortem change nothing.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
+
+	// Gathers the monster's full vein cells afresh: the node count, the
+	// heap and VeinCount start over, and every cell of the map (the map's
+	// cell iterator) that carries a full vein (overlay 0x7E with a stage
+	// above 0x2F) and that this monster's vein map marks gets a node,
+	// while nodes are left ([General] MaxVeinholeGrowth): the cell, keyed
+	// 1000 less its distance in cells from the monster (the game's square
+	// root, truncated), pushed onto the heap (smallest key on top; a full
+	// heap takes no more but the node stays used) with LMost and RMost
+	// following the highest and lowest node address. VeinCount counts
+	// the nodes made. A surface index outside the map's is skipped.
+	void RecalculateSpread();
 
 	// The last monster in the array whose vein map marks `cell`, or null.
 	// The map is read at the cell's surface index without a range check,

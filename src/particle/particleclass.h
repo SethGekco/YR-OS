@@ -5,6 +5,8 @@
 #include "particle/particletypeclass.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class ParticleSystemClass;
 // (ParticleTypeClass is defined in particle/particletypeclass.h, included above.)
 
@@ -24,6 +26,11 @@ class ParticleSystemClass;
 class ParticleClass : public ObjectClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer;
+	// the byte at +0x130 is set afterwards, whatever the answer. (No class
+	// of the chain packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Every particle (0xA83DC8): the generated vector of
 	// game/initialvalues.h, which the name list calls
 	// VeinholeMonsterClass_IsCurrentPosAffected (the name looks wrong; the

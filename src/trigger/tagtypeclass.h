@@ -2,6 +2,8 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
+struct IStream;
+
 class TriggerTypeClass;
 
 // A map tag's definition (YRpp TagTypeClass.h): an AbstractTypeClass
@@ -14,6 +16,11 @@ class TriggerTypeClass;
 class TagTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Items and Count of the DynamicVectorClass<TagTypeClass*>
 	// TagTypeClass::Array at 0xB0E780 (MERGE when the vector exists).
 	static TagTypeClass ** ArrayItems;  // 0xB0E784
@@ -46,6 +53,9 @@ public:
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Slot 12 (+0x30): the object's size in bytes.
+	// Slot 13 (+0x34): AbstractTypeClass's part, then Persistence.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// gamemd 0x6E64A0 TagTypeClass::Size() const
 	int Size() const override { return 0xA4; }
 

@@ -187,3 +187,22 @@ template int DynamicVectorClass<TagTypeClass *>::FindItemIndex(TagTypeClass * co
 template int VectorClass<TagTypeClass *>::GetItemIndex(TagTypeClass * const *) const;
 // gamemd 0x6E6530 VectorClass<TagTypeClass *>::GetItem(int) const
 template TagTypeClass * VectorClass<TagTypeClass *>::GetItem(int) const;
+
+// gamemd 0x6E6470 TagTypeClass::Save(IStream *, BOOL)
+long TagTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x6E63E0 TagTypeClass::ComputeCRC(CRCEngine &) const
+void TagTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(Persistence); // +0x9C
+}

@@ -330,6 +330,12 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	static void PauseAll();
 	static void ResumeAll();
 
+	// (?) Ends every event of `List`, while the sound system is started:
+	// each is stopped (Stop, in line), taken out of the list, loses its
+	// stamp and gives its block back (to the pool, or to the heap for one
+	// with flag 0x80); `Count` goes down with each. Named by behavior.
+	static void DestroyAll();
+
 	// Every event (the ring head at 0x87E180; the sound system's start
 	// makes it a head).
 	static AudioListNode List;
@@ -426,6 +432,13 @@ extern unsigned long long StreamInterval;
 // Named by behavior.
 void PauseEffects();
 void ResumeEffects();
+
+// (?) Stops the sound effects for good: the device's channels of group 1
+// are halted (when there is a device) and every event is ended
+// (AudioEventTag::DestroyAll). StopAll halts the streams as well
+// (AudioStream::HaltAll). Named by behavior.
+void StopEffects();
+void StopAll();
 
 // (?) Pauses the sound effects as PauseEffects does, though not while the
 // chrono screen effect runs (ChronoScreenEffect::Active), then the

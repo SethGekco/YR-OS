@@ -247,3 +247,13 @@ HouseClass * TeamTypeClass::GetHouse() const
 	}
 	return nullptr;
 }
+
+// gamemd 0x6F1B90 TeamTypeClass::Save(IStream *, BOOL)
+long TeamTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

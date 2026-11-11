@@ -456,6 +456,19 @@ bool TeamClass::AreAllMembersInPlayfield() const
 	return true;
 }
 
+#include "rules/rulesclass.h"
+
+// gamemd 0x6F03B0 TeamClass::GetStrayDistance() const (?)
+int TeamClass::GetStrayDistance() const
+{
+	ScriptActionNode action;
+	CurrentScript->GetCurrentAction(&action); // +0x28; 0x691500
+	if (action.Action == 0x36 || action.Action == 0x35) {
+		return RulesClass::Instance->RelaxedStray; // +0x1720
+	}
+	return RulesClass::Instance->Stray; // +0x171C
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for TeamClass *: each is a
@@ -484,3 +497,13 @@ template int DynamicVectorClass<TeamClass *>::FindItemIndex(TeamClass * const &)
 template int VectorClass<TeamClass *>::GetItemIndex(TeamClass * const *) const;
 // gamemd 0x4E8520 VectorClass<TeamClass *>::GetItem(int) const
 template TeamClass * VectorClass<TeamClass *>::GetItem(int) const;
+
+// gamemd 0x6EC540 TeamClass::Save(IStream *, BOOL)
+long TeamClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

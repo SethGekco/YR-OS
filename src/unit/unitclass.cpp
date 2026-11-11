@@ -2,8 +2,7 @@
 
 #include "unittype/unittypeclass.h"
 
-// UnitClass::GetType() const at 0x741490: no pseudocode (vtable-only);
-// mov eax, [ecx+0x6C4]; ret.
+// gamemd 0x741490 UnitClass::GetType() const
 ObjectTypeClass * UnitClass::GetType() const
 {
 	return Type;
@@ -334,4 +333,156 @@ void UnitClass::Init()
 bool UnitClass::IsDeployingOrUndeploying() const
 {
 	return Deploying || Undeploying; // +0x6E1, +0x6E2
+}
+
+// gamemd 0x73B0B0 UnitClass::DrawIfVisible(RectangleStruct *, bool, DWORD)
+bool UnitClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+{
+	(void)unknown;
+	if (IsTether) { // +0x418
+		TechnoClass * const link = GetNthLink(0); // 0x65AD40
+		// See the header for the missing link.
+		if (link != nullptr && link->WhatAmI() == AbstractType::Building
+			&& (link->GetCurrentMission() == Mission::Unload || link->QueuedMission == Mission::Unload)) { // slot 97; +0xB4
+			TransitionTimer const & timer = link->UnloadTimer; // +0x350
+			if (timer.AreStates11() || timer.AreStates10() || timer.AreStates01() || timer.AreStates00()) {
+				return false;
+			}
+		}
+	}
+	return ObjectClass::DrawIfVisible(bounds, force, 0); // a direct call of 0x5F4B10
+}
+
+// gamemd 0x746DE0 UnitClass::GetClassID(CLSID *) const
+long UnitClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: 0E272DCA, 11D19C0F, A00009B7, D1AFDD24.
+	*id = ClassID{0x0E272DCAu, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
+}
+
+// gamemd 0x746400 UnitClass::IsStrange() const
+bool UnitClass::IsStrange() const
+{
+	return !Type->NonVehicle; // +0x6C4; type +0xE1B
+}
+
+// gamemd 0x7465B0 UnitClass::GetDisguise(bool) const
+ObjectTypeClass * UnitClass::GetDisguise(bool disguisedAgainstAllies) const
+{
+	if (Owner->IsAlliedWith(HouseClass::CurrentPlayer) && !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
+		return Type; // +0x6C4
+	}
+	return Disguise; // +0x518
+}
+
+// gamemd 0x7465F0 UnitClass::GetDisguiseHouse(bool) const
+HouseClass * UnitClass::GetDisguiseHouse(bool disguisedAgainstAllies) const
+{
+	if (Owner->IsAlliedWith(HouseClass::CurrentPlayer) && !disguisedAgainstAllies) {
+		return Owner; // +0x21C
+	}
+	return DisguisedAsHouse; // +0x51C
+}
+
+// gamemd 0x746720 UnitClass::ClearDisguise()
+void UnitClass::ClearDisguise()
+{
+	Disguised = false;        // +0x1D8
+	RadarTrackingFlash();     // slot 295
+	Disguise = nullptr;       // +0x518
+	DisguisedAsHouse = nullptr; // +0x51C
+}
+
+// gamemd 0x746C90 UnitClass::IsUnderEMP() const
+bool UnitClass::IsUnderEMP() const
+{
+	if (DeathFrameCounter == -1) { // +0x6D8
+		return TechnoClass::IsUnderEMP(); // 0x70EFD0
+	}
+	return true;
+}
+
+// gamemd 0x746CD0 UnitClass::SelectWeapon(AbstractClass *) const
+int UnitClass::SelectWeapon(AbstractClass * target) const
+{
+	if (Deployed && Type->DeployFire) { // +0x6E0; type +0x6AC
+		return Type->DeployFireWeapon; // type +0x6A8
+	}
+	return TechnoClass::SelectWeapon(target); // 0x6F3330
+}
+
+// gamemd 0x746E30 UnitClass::TurretFacing(DirStruct *) const
+DirStruct * UnitClass::TurretFacing(DirStruct * buffer) const
+{
+	if (Type->Turret) { // type +0xCA1
+		*buffer = SecondaryFacing.Current(); // +0x3A0; 0x4C93D0
+	} else {
+		*buffer = PrimaryFacing.Current(); // +0x388
+	}
+	return buffer;
+}
+
+// gamemd 0x740F80 UnitClass::GetRealFacing(DirStruct *) const
+DirStruct * UnitClass::GetRealFacing(DirStruct * buffer) const
+{
+	if (Type->Turret) { // type +0xCA1
+		*buffer = SecondaryFacing.Current(); // +0x3A0; 0x4C93D0
+	} else {
+		DirStruct facing;
+		*buffer = *TechnoClass::GetRealFacing(&facing); // 0x708D70
+	}
+	return buffer;
+}
+
+// gamemd 0x7414A0 UnitClass::GetStoragePercentage() const
+double UnitClass::GetStoragePercentage() const
+{
+	if (!Type->Harvester && !Type->Weeder) { // type +0xE0E, +0xE0F
+		return 0.0; // the double at 0x7E2800
+	}
+	// The total stays on the x87 and is divided by the integer (fidiv)
+	// under the game's rounding. A Storage of 0 gives the x87's infinity
+	// or NaN, as there.
+	double const total = Tiberium.GetTotalAmount(); // +0x33C; 0x6C9650
+	return FPU::Chop_Divide(total, static_cast<double>(Type->Storage)); // type +0x800
+}
+
+// gamemd 0x744180 UnitClass::IsDoorClosed() const (?)
+bool UnitClass::IsDoorClosed() const
+{
+	return !(UnloadTimer.AreStates11() || UnloadTimer.AreStates10() || UnloadTimer.AreStates01()); // +0x350
+}
+
+// gamemd 0x746D00 UnitClass::IsDeployFire() const (?)
+bool UnitClass::IsDeployFire() const
+{
+	return Type->DeployFire; // type +0x6AC
+}
+
+// gamemd 0x746D10 UnitClass::CanSimpleDeployHere() const (?)
+bool UnitClass::CanSimpleDeployHere() const
+{
+	if (!Type->IsSimpleDeployer) { // type +0xE13
+		return false;
+	}
+	if (GetHeight() > 0 && !GetTechnoType()->DeployToLand) { // slot 114; slot 33, type +0x6AD
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x746D80 UnitClass::IsDeployed() const (?)
+bool UnitClass::IsDeployed() const
+{
+	return Deployed; // +0x6E0
+}
+
+// gamemd 0x746D90 UnitClass::IsDeployedOrDeploying() const (?)
+bool UnitClass::IsDeployedOrDeploying() const
+{
+	return Deployed || Deploying; // +0x6E0, +0x6E1
 }

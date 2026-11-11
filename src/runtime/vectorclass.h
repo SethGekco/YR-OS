@@ -117,6 +117,11 @@ public:
 	// index is not checked against 0.
 	int Increment(int index);
 
+	// (?) One less at `index` and in the total; answers the new count.
+	// Grows like Increment. Nothing stops a count, or the total, from
+	// going below zero. Named by behavior.
+	int Decrement(int index);
+
 	// The sum of the counts (a bare read of +0x10). Named by behavior.
 	// gamemd 0x49FB60 CounterClass::GetTotal() const (?)
 	int GetTotal() const { return Total; }

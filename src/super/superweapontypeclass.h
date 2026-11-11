@@ -2,6 +2,8 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
+struct IStream;
+
 class BuildingTypeClass;
 
 // A superweapon's rules ([SuperWeaponTypes] in rulesmd.ini): an
@@ -13,6 +15,11 @@ class BuildingTypeClass;
 class SuperWeaponTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6CE900 SuperWeaponTypeClass::Size() const
 	int Size() const override { return 0x100; }
@@ -45,5 +52,6 @@ public:
 	bool DisableableFromShell = false; // +0xE7 the "superweapons" game option may switch it off
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never
 	bool PreClick = false;            // +0xED the weapon is aimed in two clicks (chronosphere)
+	bool ShowTimer = false;           // +0xF4 the weapon's countdown shows on screen
 	bool ManualControl = false;       // +0xF5 a charge-drain weapon the player switches on and off
 };

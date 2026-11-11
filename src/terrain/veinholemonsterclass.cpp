@@ -143,6 +143,136 @@ void VeinholeMonsterClass::DeleteVeinholeGrowthData()
 
 #include "runtime/priorityqueue.h"
 
+#include "isotiletype/isometrictiletypeclass.h"
+#include "target/targetindex.h"
+
+#include <cstdint>
+#include <cstring>
+
+// gamemd 0x74C5B0 VeinholeMonsterClass::VeinholeMonsterClass(CellStruct*)
+VeinholeMonsterClass::VeinholeMonsterClass(CellStruct const * cell)
+{
+	// ObjectClass::ObjectClass() (0x5F3900) has run.
+	NextFreeNodeIndex = 0;                                     // +0xAC
+	Queue = nullptr;                                           // +0xB0
+	Nodes = nullptr;                                           // +0xB4
+	VeinTimer.StartTime = Unsorted::CurrentFrame;              // +0xB8
+	VeinTimer.TimeLeft = RulesClass::Instance->VeinholeGrowthRate; // +0xC0; rules +0xE0
+	CellIndexesWithVeins = nullptr;                            // +0xC4
+	CurrentState = 0;                                          // +0xC8
+	NextState = 0;                                             // +0xCC
+	MonsterFrameIdx = 0;                                       // +0xD0
+	IsAnimationUpToDate = false;                               // +0xD4
+	UpdateAnimationFrameTimer.StartTime = Unsorted::CurrentFrame; // +0xD8
+	UpdateAnimationFrameTimer.TimeLeft = 0;                    // +0xE0
+	AnimationUpdatePeriod = 0;                                 // +0xE4
+	MonsterFrameIdxChange = 1;                                 // +0xE8
+	UpdateStateTimer.StartTime = Unsorted::CurrentFrame;       // +0xEC
+	UpdateStateTimer.TimeLeft = 0;                             // +0xF4
+	Position = *cell;                                          // +0xF8
+	MonsterFrameToDraw = 0;                                    // +0xFC
+	IsDead = false;                                            // +0x100
+	DontPuffGas = false;                                       // +0x101
+	VeinCount = 0;                                             // +0x104
+	Create_ID(); // 0x410230
+	if (!IsCellEligibleForVeinHole(*cell)) { // 0x74D670
+		return;
+	}
+	// DynamicVectorClass::AddItem inlined on the vector at 0xB1D290.
+	Array.AddItem(this);
+	if (Unsorted::ScenarioInit == 0) {
+		// The crater: the table at 0x845F48, rows by Y, columns by X.
+		static unsigned char const Slopes[3][3] = {
+			{0x0B, 0x04, 0x0C},
+			{0x03, 0x00, 0x01},
+			{0x0A, 0x02, 0x09},
+		};
+		for (int dy = -1; dy < 2; ++dy) {
+			for (int dx = -1; dx < 2; ++dx) {
+				CellStruct const at{static_cast<short>(cell->X + dx), static_cast<short>(cell->Y + dy)};
+				CellClass * const around = MapClass::Instance.GetCellAt(at); // 0x5657A0
+				unsigned char const slope = Slopes[dy + 1][dx + 1];
+				around->SlopeIndex = slope; // +0x11C
+				if (slope == 0) {
+					around->IsoTileTypeIndex = 0; // +0x38
+				} else {
+					around->IsoTileTypeIndex = (slope - 1) + IsometricTileTypeClass::RampBase; // 0xABC1D8
+				}
+				around->Height = 0;                                        // +0x11A
+				around->Level = static_cast<char>(around->Level - 1);      // +0x11B
+			}
+		}
+	}
+	UpdateAnimationFrameTimer.StartTime = Unsorted::CurrentFrame; // +0xD8
+	AnimationUpdatePeriod = 4;                                    // +0xE4
+	// (+0xDC, the timer's clock word, takes an uninitialized stack word
+	// in the original; left alone here.)
+	UpdateAnimationFrameTimer.TimeLeft = 4;                       // +0xE0
+	MonsterFrameIdxChange = 0;                                    // +0xE8
+	MonsterFrameIdx = -1;                                         // +0xD0
+	int const growth = RulesClass::Instance->MaxVeinholeGrowth; // rules +0xDC
+	// The game's operator new answers null when it cannot serve a size
+	// (a negative count is a huge one); so does this.
+	Nodes = growth >= 0
+		? static_cast<PriorityQueueNode *>(::operator new(static_cast<std::size_t>(growth) * sizeof(PriorityQueueNode), std::nothrow))
+		: nullptr;
+	PriorityQueueClass * const queue = static_cast<PriorityQueueClass *>(::operator new(sizeof(PriorityQueueClass), std::nothrow));
+	if (queue != nullptr) {
+		// The heap's constructor, inlined: 1-based, so one pointer more
+		// than the capacity, all null.
+		queue->Count = 0;
+		queue->Capacity = growth;
+		queue->Nodes = growth >= 0
+			? static_cast<PriorityQueueNode **>(::operator new((static_cast<std::size_t>(growth) + 1) * sizeof(PriorityQueueNode *), std::nothrow))
+			: nullptr;
+		queue->LMost = nullptr;
+		queue->RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0}); // -1: every address is lower
+		// (The original writes the nulls without testing the block.)
+		if (queue->Nodes != nullptr) {
+			for (int i = 0; i <= queue->Capacity; ++i) {
+				queue->Nodes[i] = nullptr;
+			}
+		}
+	}
+	Queue = queue;
+	// The heap's Clear, inlined: entries 0 .. Count are nulled and the
+	// count reset. (The original does this through a null heap as well;
+	// nothing is written here then.)
+	if (queue != nullptr) {
+		if (queue->Nodes != nullptr) {
+			for (int i = 0; i <= queue->Count; ++i) {
+				queue->Nodes[i] = nullptr;
+			}
+		}
+		queue->Count = 0;
+	}
+	// The two byte maps are raw heap blocks in the original (the growth
+	// code fills them before it reads them); zeroed here.
+	if (SharedVeinMap == nullptr) { // 0xB1D2F0
+		std::size_t const size = static_cast<std::size_t>(SurfaceDataCount()); // 0x42B1F0
+		SharedVeinMap = static_cast<unsigned char *>(::operator new(size, std::nothrow));
+		if (SharedVeinMap != nullptr) {
+			std::memset(SharedVeinMap, 0, size);
+		}
+	}
+	{
+		std::size_t const size = static_cast<std::size_t>(SurfaceDataCount());
+		CellIndexesWithVeins = static_cast<unsigned char *>(::operator new(size, std::nothrow));
+		if (CellIndexesWithVeins != nullptr) {
+			std::memset(CellIndexesWithVeins, 0, size);
+		}
+	}
+	CoordStruct coords{cell->X * 256 + 128, cell->Y * 256 + 128, 0};
+	coords.Z = MapClass::Instance.GetZPos(coords); // 0x578080
+	// ObjectClass's body, called directly (0x5F4EC0).
+	ObjectClass::Unlimbo(coords, DirType::North);
+	// The type is not checked for null, as in the original.
+	Health = RulesClass::Instance->VeinholeTypeClass->Strength; // +0x6C; rules +0xFF4; type +0xA0
+	// IndexClass::Add_Index inlined on the table at 0xB0E840; a table
+	// that cannot grow leaves the monster out.
+	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
+}
+
 // gamemd 0x74D760 VeinholeMonsterClass::DeleteAll()
 void VeinholeMonsterClass::DeleteAll()
 {
@@ -252,4 +382,66 @@ DamageState VeinholeMonsterClass::ReceiveDamage(int * damage, int distance, Warh
 	UpdateStateTimer.StartTime = Unsorted::CurrentFrame; // +0xEC
 	UpdateStateTimer.TimeLeft = 0x78;                    // +0xF4
 	return result;
+}
+
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+
+// gamemd 0x74E6B0 VeinholeMonsterClass::RecalculateSpread()
+void VeinholeMonsterClass::RecalculateSpread()
+{
+	PriorityQueueClass * const queue = Queue; // +0xB0 (not checked for null)
+	NextFreeNodeIndex = 0; // +0xAC
+	// The heap's Clear, inlined.
+	for (int i = 0; i <= queue->Count; ++i) {
+		queue->Nodes[i] = nullptr;
+	}
+	queue->Count = 0;
+	VeinCount = 0; // +0x104
+	MapClass::Instance.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = MapClass::Instance.CellIteratorNext(); cell != nullptr; // 0x578290
+		cell = MapClass::Instance.CellIteratorNext()) {
+		if (cell->OverlayTypeIndex != 0x7E || cell->OverlayData < 0x30) { // +0x44, +0x11E
+			continue;
+		}
+		int const index = ToSurfaceIndex(cell->MapCoords); // +0x24; 0x42B1C0
+		if (index < 0 || index >= SurfaceDataCount() || CellIndexesWithVeins[index] == 0 // 0x42B1F0; +0xC4
+			|| NextFreeNodeIndex >= RulesClass::Instance->MaxVeinholeGrowth) { // rules +0xDC
+			continue;
+		}
+		PriorityQueueNode * const node = &Nodes[NextFreeNodeIndex]; // +0xB4
+		// The node's first word is the cell (X in the low half).
+		node->Unknown00 = static_cast<int>(static_cast<unsigned short>(cell->MapCoords.X)
+			| (static_cast<unsigned>(static_cast<unsigned short>(cell->MapCoords.Y)) << 16));
+		double const dy = static_cast<double>(static_cast<int>(cell->MapCoords.Y) - static_cast<int>(Position.Y)); // +0xFA
+		double const dx = static_cast<double>(static_cast<int>(cell->MapCoords.X) - static_cast<int>(Position.X)); // +0xF8
+		int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(dy, dy), FPU::Chop_Multiply(dx, dx)))); // 0x4CAC40
+		node->Key = static_cast<float>(1000 - distance);
+		++NextFreeNodeIndex;
+		// The heap's insert, inlined: 1-based, unsigned positions, the
+		// smaller key nearer the top; a heap at its capacity takes no
+		// more.
+		unsigned position = static_cast<unsigned>(queue->Count) + 1;
+		if (position < static_cast<unsigned>(queue->Capacity)) {
+			while (position > 1) {
+				unsigned const parent = position >> 1;
+				if (queue->Nodes[parent]->Key <= node->Key) {
+					break;
+				}
+				queue->Nodes[position] = queue->Nodes[parent];
+				position = parent;
+			}
+			queue->Nodes[position] = node;
+			++queue->Count;
+			// Addresses compared unsigned: the highest and the lowest
+			// node handed in so far.
+			if (reinterpret_cast<std::uintptr_t>(queue->LMost) < reinterpret_cast<std::uintptr_t>(node)) {
+				queue->LMost = node;
+			}
+			if (reinterpret_cast<std::uintptr_t>(node) < reinterpret_cast<std::uintptr_t>(queue->RMost)) {
+				queue->RMost = node;
+			}
+		}
+		++VeinCount;
+	}
 }

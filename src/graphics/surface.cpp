@@ -161,3 +161,79 @@ unsigned short XSurface::GetPixelClip(Point2D const & point, RectangleStruct con
 	Unlock(); // slot 24
 	return value;
 }
+
+#include "convert/convertclass.h"
+
+// MERGE: see the header; the pointers themselves are still
+// convert/convertclass.cpp's.
+Surface *& DSurface::Primary = ScreenSurface::Primary;     // 0x887308
+Surface *& DSurface::Alternate = ScreenSurface::Alternate; // 0x887310
+
+// gamemd 0x7BBAF0 XSurface::CopyFromWhole(Surface *, bool, bool)
+bool XSurface::CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
+{
+	RectangleStruct buffer;
+	RectangleStruct to = *GetRect(&buffer); // slot 30
+	to.X = 0;
+	to.Y = 0;
+	RectangleStruct from = *source->GetRect(&buffer);
+	from.X = 0;
+	from.Y = 0;
+	return CopyFromPart(&to, source, &from, unknown1, unknown2); // slot 2
+}
+
+// gamemd 0x7BAEB0 XSurface::SetPixel(Point2D *, COLORREF)
+bool XSurface::SetPixel(Point2D const * point, unsigned color)
+{
+	void * const pixel = Lock(point->X, point->Y); // slot 23
+	if (pixel == nullptr) {
+		return false;
+	}
+	if (GetBytesPerPixel() == 2) { // slot 28
+		unsigned short const word = static_cast<unsigned short>(color);
+		std::memcpy(pixel, &word, sizeof word);
+	} else {
+		*static_cast<unsigned char *>(pixel) = static_cast<unsigned char>(color);
+	}
+	Unlock(); // slot 24
+	return true;
+}
+
+// gamemd 0x7BAE60 XSurface::GetPixel(Point2D *)
+unsigned XSurface::GetPixel(Point2D const * point)
+{
+	unsigned short value = 0;
+	void const * const pixel = Lock(point->X, point->Y); // slot 23
+	if (pixel != nullptr) {
+		if (GetBytesPerPixel() == 2) { // slot 28
+			std::memcpy(&value, pixel, sizeof value);
+		} else {
+			value = *static_cast<unsigned char const *>(pixel);
+		}
+		Unlock(); // slot 24
+	}
+	return value;
+}
+
+// gamemd 0x7BADC0 XSurface::DrawRectEx(RectangleStruct *, RectangleStruct *, int)
+bool XSurface::DrawRectEx(RectangleStruct const * clip, RectangleStruct const * rect, unsigned color)
+{
+	int const right = rect->Width - 1 + rect->X;
+	int const bottom = rect->Height - 1 + rect->Y;
+	Point2D const topLeft{rect->X, rect->Y};
+	Point2D const topRight{right, rect->Y};
+	Point2D const bottomRight{right, bottom};
+	Point2D const bottomLeft{rect->X, bottom};
+	DrawLineEx(clip, &topLeft, &topRight, color);        // slot 11
+	DrawLineEx(clip, &topLeft, &bottomLeft, color);
+	DrawLineEx(clip, &topRight, &bottomRight, color);
+	DrawLineEx(clip, &bottomLeft, &bottomRight, color);
+	return true;
+}
+
+// gamemd 0x7BAD90 XSurface::DrawRect(RectangleStruct *, DWORD)
+bool XSurface::DrawRect(RectangleStruct const * rect, unsigned color)
+{
+	RectangleStruct whole;
+	return XSurface::DrawRectEx(GetRect(&whole), rect, color); // slot 30; a direct call of 0x7BADC0
+}

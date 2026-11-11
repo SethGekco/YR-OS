@@ -4,6 +4,8 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class TagTypeClass;
 class ObjectClass;
 class TriggerClass;
@@ -18,6 +20,11 @@ class TechnoClass;
 class TagClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6E5890 TagClass::Size() const
 	int Size() const override { return 0x38; }

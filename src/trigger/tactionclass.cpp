@@ -1246,3 +1246,13 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 {
 	return Pending::Call<bool>(0x6DD8B0, this, house, object, trigger, &cell);
 }
+
+// gamemd 0x6E3E30 TActionClass::Save(IStream *, BOOL)
+long TActionClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

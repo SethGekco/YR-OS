@@ -130,3 +130,130 @@ bool VoxelAnimClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigne
 	}
 	return ObjectClass::DrawIfVisible(bounds, force, 0);
 }
+
+#include "audio/vocclass.h"
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
+
+namespace {
+
+// |value| as the executable computes it ((v ^ sign) - sign: the most
+// negative number stays as it is), then the remainder by `divisor`. A
+// divisor of 0 (and the one overflowing division) is a fault in the
+// executable; 0 here.
+int AbsRemainder(int value, int divisor)
+{
+	unsigned const sign = value < 0 ? ~0u : 0u;
+	int const magnitude = static_cast<int>((static_cast<unsigned>(value) ^ sign) - sign);
+	if (divisor == 0 || (divisor == -1 && magnitude < 0)) {
+		return 0;
+	}
+	return magnitude % divisor;
+}
+
+// The zero coordinates at 0xB1D188 (initializer 0x749350).
+CoordStruct const ZeroCoords{InitialValues::g_b1d188, InitialValues::g_b1d18c, InitialValues::g_b1d190};
+
+} // namespace
+
+// gamemd 0x7493B0 VoxelAnimClass::VoxelAnimClass(VoxelAnimTypeClass*, CoordStruct*, HouseClass*)
+VoxelAnimClass::VoxelAnimClass(VoxelAnimTypeClass * type, CoordStruct const * coords, HouseClass * owner)
+{
+	// ObjectClass::ObjectClass() (0x5F3900) has run. The BounceClass part:
+	// the three parameters zeroed, the two quaternions the identity
+	// (0x645C30); position and velocity are left as they are.
+	Bounce.Elasticity = 0.0;                                   // +0xB0
+	Bounce.Gravity = 0.0;                                      // +0xB8
+	Bounce.MaxVelocity = 0.0;                                  // +0xC0
+	Bounce.CurrentAngle = Quaternion(0.0f, 0.0f, 0.0f, 1.0f);    // +0xE0
+	Bounce.AngularVelocity = Quaternion(0.0f, 0.0f, 0.0f, 1.0f); // +0xF0
+	Type = type;                                               // +0x104
+	unknown_int_100 = -1;                                      // +0x100
+	AttachedSystem = nullptr;                                  // +0x108
+	OwnerHouse = owner;                                        // +0x10C
+	TimeToDie = false;                                         // +0x110
+	Invisible = false;                                         // +0x13C
+	Duration = 0;                                              // +0x140
+	Create_ID(); // 0x410230
+	// (Audio3 and Audio4 are constructed here, 0x405BE0.)
+	Duration = Type->Duration; // type +0x29C
+	// DynamicVectorClass::AddItem inlined on the vector at 0x887388.
+	Array.AddItem(this);
+
+	Randomizer & random = ScenarioClass::Instance->Random; // scenario +0x218
+	Vector3D<float> velocity{};
+	double spin;
+	if (!Type->IsMeteor) { // type +0x2D0
+		ObjectClass::Unlimbo(*coords, DirType::North); // a direct call of 0x5F4EC0
+		CoordStruct start;
+		ObjectClass::GetCoords(&start); // 0x5F65A0
+		start.Z += 10;
+		int const r0 = random.Random();
+		int const r1 = random.Random();
+		int const r2 = random.Random();
+		int const r3 = random.Random();
+		VoxelAnimTypeClass const * const t = Type;
+		int const xyRange = FPU::Ftol(FPU::Chop_Add(t->MaxXYVel, t->MaxXYVel)); // type +0x2C8
+		double const y = FPU::Chop_Subtract(static_cast<double>(AbsRemainder(r2, xyRange)), t->MaxXYVel);
+		int const zRange = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Subtract(t->MaxZVel, t->MinZVel), 1.0)); // +0x2C0, +0x2B8
+		velocity.Z = FPU::Chop_To_Float(FPU::Chop_Add(static_cast<double>(AbsRemainder(r1, zRange)), t->MinZVel));
+		velocity.X = FPU::Chop_To_Float(FPU::Chop_Subtract(static_cast<double>(AbsRemainder(r3, xyRange)), t->MaxXYVel));
+		velocity.Y = FPU::Chop_To_Float(y);
+		int const spinRange = FPU::Ftol(
+			FPU::Chop_Add(FPU::Chop_Subtract(t->MaxAngularVelocity, t->MinAngularVelocity), 1.0)); // +0x2B0, +0x2A8
+		spin = FPU::Chop_Add(static_cast<double>(AbsRemainder(r0, spinRange)), t->MinAngularVelocity);
+		// The gravity is the float 1.4 widened (0x3FF6666660000000).
+		Bounce.Initialize(start, t->Elasticity, static_cast<double>(1.4f), 0.0, velocity, spin); // 0x4397E0; type +0x2A0
+	} else {
+		int const r0 = random.Random();
+		int const r1 = random.Random();
+		VoxelAnimTypeClass const * t = Type;
+		int const xyRange = FPU::Ftol(FPU::Chop_Add(t->MaxXYVel, t->MaxXYVel));
+		velocity.Y = FPU::Chop_To_Float(FPU::Chop_Subtract(static_cast<double>(AbsRemainder(r0, xyRange)), t->MaxXYVel));
+		velocity.X = FPU::Chop_To_Float(FPU::Chop_Subtract(static_cast<double>(AbsRemainder(r1, xyRange)), t->MaxXYVel));
+		velocity.Z = FPU::Chop_To_Float(t->MinZVel);
+		// fcomp of X against -Y, C0 tested: "below" and "unordered" both
+		// turn the two around.
+		if (!(velocity.X >= -velocity.Y)) {
+			velocity.X = -velocity.X;
+			velocity.Y = -velocity.Y;
+		}
+		int const r2 = random.Random();
+		int const cut = r2 % 20;
+		Duration -= cut < 0 ? -cut : cut; // +0x140
+		double const frames = static_cast<double>(Duration);
+		CoordStruct start;
+		start.X = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords->X),
+			FPU::Chop_Multiply(frames, static_cast<double>(velocity.X))));
+		start.Y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords->Y),
+			FPU::Chop_Multiply(frames, static_cast<double>(velocity.Y))));
+		start.Z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(coords->Z),
+			FPU::Chop_Multiply(frames, static_cast<double>(velocity.Z))));
+		ObjectClass::Unlimbo(start, DirType::North); // 0x5F4EC0
+		int const r3 = random.Random();
+		t = Type;
+		int const spinRange = FPU::Ftol(
+			FPU::Chop_Add(FPU::Chop_Subtract(t->MaxAngularVelocity, t->MinAngularVelocity), 1.0));
+		spin = FPU::Chop_Add(static_cast<double>(AbsRemainder(r3, spinRange)), t->MinAngularVelocity);
+		CoordStruct at;
+		ObjectClass::GetCoords(&at); // 0x5F65A0
+		Bounce.Initialize(at, t->Elasticity, static_cast<double>(1.4f), 0.0, velocity, spin);
+	}
+	if (Type->StartSound != -1) { // type +0x2DC
+		VocClass::PlayAt(Type->StartSound, *coords, &Audio3); // +0x114
+	} else {
+		Audio3.EndLooping(); // 0x406060
+	}
+	Audio4.End(); // +0x128; 0x405FD0
+	if (Type->AttachedSystem != nullptr) { // type +0x2FC
+		// operator new(0x100) and the constructor 0x62DC50; a failed
+		// allocation leaves no system.
+		Point2D const leptons{coords->X, coords->Y};
+		AttachedSystem = GameNew<ParticleSystemClass>(Type->AttachedSystem, *coords,
+			static_cast<AbstractClass *>(MapClass::Instance.GetTargetCell(leptons)), // 0x565730
+			static_cast<ObjectClass *>(this), ZeroCoords, static_cast<HouseClass *>(nullptr)); // +0x108
+	}
+}

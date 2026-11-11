@@ -3,6 +3,8 @@
 #include "abstracttype/abstracttypeclass.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 // One step of a team script. Names from YRpp's ScriptTypeClass.h.
 struct ScriptActionNode
 {
@@ -17,6 +19,11 @@ struct ScriptActionNode
 class ScriptTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// gamemd 0x691F70 ScriptTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::ScriptType; }
 
@@ -31,6 +38,10 @@ public:
 	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Slot 12 (+0x30): the object's size in bytes.
+	// Slot 13 (+0x34): AbstractTypeClass's part, then the number of
+	// actions in use.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// gamemd 0x691F80 ScriptTypeClass::Size() const
 	int Size() const override { return 0x234; }
 

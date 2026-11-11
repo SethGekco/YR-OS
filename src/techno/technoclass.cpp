@@ -346,9 +346,9 @@ void TechnoClass::ClearSidebarTabObject(TechnoClass * techno)
 
 #include "types/objecttypeclass.h"
 
-// TechnoClass::GetTechnoType() const at 0x6F3270: no pseudocode
-// (vtable-only); the disassembly is `mov eax, [ecx]; jmp [eax+0x88]`: the
-// type slot's answer, which the four concrete classes fill with their Type.
+// gamemd 0x6F3270 TechnoClass::GetTechnoType() const
+// `mov eax, [ecx]; jmp [eax+0x88]`: the type slot's answer, which the four
+// concrete classes fill with their Type.
 TechnoTypeClass * TechnoClass::GetTechnoType() const
 {
 	return static_cast<TechnoTypeClass *>(GetType());
@@ -370,8 +370,8 @@ bool TechnoClass::CanBeRepaired() const
 	return false;
 }
 
-// TechnoClass::Reveal() at 0x703850: no pseudocode (vtable-only); the
-// disassembly pushes 0 and calls slot 279: Uncloak(false).
+// gamemd 0x703850 TechnoClass::Reveal()
+// Pushes 0 and calls slot 279: Uncloak(false).
 void TechnoClass::Reveal()
 {
 	Uncloak(false);

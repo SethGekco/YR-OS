@@ -323,6 +323,7 @@ SlaveManagerClass::SlaveManagerClass(TechnoClass * owner, InfantryTypeClass * sl
 }
 
 // gamemd 0x6AF4A0 SlaveManagerClass::~SlaveManagerClass()
+// gamemd 0x6B1390 SlaveManagerClass::~SlaveManagerClass() (deleting)
 SlaveManagerClass::~SlaveManagerClass()
 {
 	for (int i = SlaveNodes.Count - 1; i >= 0; --i) {

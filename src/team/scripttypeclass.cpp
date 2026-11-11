@@ -113,3 +113,22 @@ template int DynamicVectorClass<ScriptTypeClass *>::FindItemIndex(ScriptTypeClas
 template int VectorClass<ScriptTypeClass *>::GetItemIndex(ScriptTypeClass * const *) const;
 // gamemd 0x4E8C50 VectorClass<ScriptTypeClass *>::GetItem(int) const
 template ScriptTypeClass * VectorClass<ScriptTypeClass *>::GetItem(int) const;
+
+// gamemd 0x691DE0 ScriptTypeClass::Save(IStream *, BOOL)
+long ScriptTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x691E00 ScriptTypeClass::ComputeCRC(CRCEngine &) const
+void ScriptTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(ActionsCount); // +0xA0
+}

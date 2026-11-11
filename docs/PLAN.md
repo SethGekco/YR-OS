@@ -2061,6 +2061,239 @@ step of the same day claimed 122 vector functions of the wave 9b classes
   functions 0x4F4C30..0x4F4CE0); audio start 0x406B10 and shutdown
   0x406D40.
 
+## Decisions of wave 10b (2026-11-11)
+
+Three range agents, 290 functions (lower 134, middle 37, upper 119), every
+one pinned in `tests/w10l_*`, `tests/w10m_*` or `tests/w10u_*`; 65,416
+bytes, the most of any wave. Ranges could add seams of their own.
+
+- CellClass 0x47BDB0 `GetColour` (?), levels 13/14: a level above 12 shows
+  the tile's level-12 colours, a level below 0 shows level 0, and a piece
+  the tile lacks is black (the executable reads the 8 bytes behind the
+  0x34-byte block).
+- RLE blitters (`graphics/rleblitters.h`, 27 class templates, 33
+  instantiations, 99 functions): every class is one of two walks
+  (`RLE_Copy`, `RLE_Copy_Depth`; helpers, not game functions) plus its
+  pixel operation. The 33 destructors are one body, and so are the 33
+  `Copy_Tinted` (they forward all ten words and drop the tint).
+  `ConvertClass::AllocateBlitters` fills RLE entries 0-20 on 16-bit and the
+  18 on 8-bit, in the executable's allocation order, and `SelectRLEBlitter`
+  answers them; `RLEBlitters[21..38]` (the alpha classes) stay null with a
+  MERGE note. The generator and model are kept in
+  `re/briefs/w10l-tools/rle_gen.py`.
+- RLE quirks kept: `ZRemapXlatZReadWrite` (8- and 16-bit) and
+  `RemapDestZReadWrite` use two depth-adjust bytes per opaque pixel (the
+  first is tested, the second is stored); `Lucent75ZReadWrite` and
+  `Lucent25ZReadWrite` move only the destination on a transparent run (the
+  depth word and adjust byte stay); the adjust bytes are never advanced for
+  the pixels skipped at the start of a line.
+- 0x47E040 and 0x47E470 are the same instructions twice (0x47E040 for
+  overlay types 0x18/0x19, 0x47E470 for the wooden bridge): two marked
+  methods `LayBridge` / `LayWoodBridge` (?) over one helper,
+  `LayBridgeSpan`.
+- Other quirks kept: `BlowUpBridge` hands each ground object's own Health
+  field as the damage pointer; `ProcessColourComponents` under the
+  dominator multiplies the first term by the nuke flash's Level;
+  `BitFont::Blit` draws the first column of a zero-width glyph and xors the
+  colour with 0x5555 for the default glyph; `PrintFaded` (?) does not draw
+  the character at which the fade ends, nor count its width;
+  `GadgetClass::GetColorScheme` answers the scheme's ArrayIndex (index +
+  1), not a pointer (`ColorScheme::Find("Grey", 1)`); `GrowVeins` (?) does
+  not recalculate a ramp neighbour.
+- Deliberate changes, each commented: `HashString` text is cut at 255
+  characters; a light source with reach 0 adds nothing (division by zero in
+  the original); an empty MetallicDebris list makes no debris; null font or
+  null text draws nothing in the text printers and the Fancy buffer is cut
+  at 511 characters; tab width 0 leaves the pen; a default glyph without
+  font data draws nothing; a foot without a locomotor is passed over in
+  `KillStranded` (?).
+- New: `runtime/hashstring.h`, `copyprotection/copyprotection.h`,
+  `drawing/textprint.h` (`Simple_Text_Print_Wide`, `Fancy_Text_Print_Wide`),
+  `cell/cellveins.cpp`, `cell/cellbridge.cpp`, `cell/celllighting.cpp`,
+  `cell/cellcolour.cpp`, the platform shims `platform/window.h`
+  (`Platform::Message` standing in for MSG, `Map_Shared_Section`) and
+  `platform/wprintf.h` (`Platform_Vswprintf` on 16-bit characters).
+  BuildingClass slot 65 is a body; its own slot 313 `Draw` 0x43DA80 is pure
+  with a recorder in `tests/fakes.h`; slot 69 `DrawIt` 0x43D290 still
+  inherits ObjectClass's empty body.
+- For tests: animations made by cell code get their Location only with
+  `Game::IsActive` and `ScenarioInit` set; `InitLightConvert` answers null
+  without `ScreenSurface::Primary`; the RLE depth tests need
+  `ZBuffer::Instance` with `BufferTail` / `BufferSize`.
+- Not pinned: `GrowVeins`' redraw rectangles (run only), `GetColour`'s
+  bridge colour from a picture, `BlowUpBridge`'s append to `CellStructs1`.
+- Low bridges are one body per family. Wood uses overlays 0x4A to 0x65,
+  concrete 0xCD to 0xE8 (the same numbers +0x83). Counted from the first: 0
+  to 8 are X sections, 9 to 17 Y sections, 18 to 21 X ends, 22 to 25 Y
+  ends, 26 / 27 destroyed. Eight of the nine concrete functions are
+  text-identical to the wood ones after shifting the constants; X against Y
+  was read side by side. "Ahead" is toward higher X but lower Y. Quirk
+  kept: the concrete Y destroy function 0x57D530 always passes true to
+  `KillStranded`; the other three pass whether the section was destroyed.
+- `MapClass::RaiseBridgeEvents` (?) 0x575EE0 raises event 0x1F on four rows
+  or columns (the cell, one on one side, two on the other). Deliberate
+  change: a column walk whose ends are not in one column stops at the far
+  end's Y, where the original never ends; the bridge-extent walk is capped
+  at one turn of the 16-bit coordinate.
+- `HouseClass::WhichZone` (?) 0x4FFB20 only ever answers 0, 1, 2, 4 or -1:
+  the comparisons as written give zone 1 for facings 0x21 to 0xDF, zone 2
+  for 0x20 and below, zone 4 for 0xE0 and above; zone 3 is unreachable.
+- `RegisterLoss` is not the mirror of `RegisterGain`: a DontScore vehicle
+  is not taken out of `ActiveUnitTypes`, a Technician is, power is only
+  flagged (`RecheckPower`), and the cash-in path does not reduce
+  `OwnedTiberium`.
+- `SellWall` tests the wall owner's human control, not whether the wall is
+  the seller's, and drops the cost it asks for: nothing is refunded.
+- `NearByLocation`: a bridge-head candidate counts four levels up; with the
+  south-east-only option the start cell itself is never considered; zone
+  0xFFFF reads as any zone, so a techno on a cell with no zone searches
+  every zone. Deliberate change: without a tactical view a candidate counts
+  as hidden.
+- `MessageListClass::AddMessage`: only 162 bytes (half) of the text buffer
+  are cleared; a text of which not one character fits beside the name
+  recurses until the buffers run out. Deliberate change: the 162-character
+  line is bounded where the original overflows.
+- `Update_FactoriesQueues` deletes an emptied production line with
+  `delete`, which runs the compiler's destructor until 0x4CA770 is
+  converted; the house's pointer to it is left dangling until then.
+  `AISupers`: whether a grant was announced cannot be pinned through the
+  real `Grant` (only one-time weapons speak, and it grants none).
+- `requires`-guarded reads with MERGE notes (inert until the owner declares
+  the field under the YRpp name; test checks off, a note is printed):
+  `BuildingClass::RegisteredAsPoweredUnitSource` +0x662 (`RegisterLoss`),
+  `AircraftTypeClass::AirportBound` +0xE0D (`IsAtBuildLimit` (?)),
+  `RulesClass::SellSound` +0x6A4 (`SellWall`), `RulesClass::IncomingMessage`
+  +0x6AC (`AddMessage`).
+- New files: `house/housetracking.cpp`, `houseproduction.cpp`,
+  `housezones.cpp`, `map/mapsearch.cpp`, `map/mapbridges.cpp`,
+  `messagelist/messagelistadd.cpp`. `MapClass::Crates[0x100]` +0x158.
+  `SessionClass` +0x1FC0 / +0x1FC1 are defined meanwhile as
+  `MessageListClass::AnimateLanMessages` / `AnimateInternetMessages` (?),
+  MERGE.
+- For tests: `OverlayClass::Mark` is not converted, so a placed crate's
+  cell does not show the overlay yet; `SidebarClass::OnTechnoDestroyed`
+  looks the building type up by index, so tests need it listed in
+  `BuildingTypeClass::Array`.
+- Upper range (119 functions). Quirks kept: `SuperClass::Grant` answers
+  whether the recharge was restarted (false for a ManualControl type), not
+  "granted" as YRpp says, and a one-time weapon is charged at once;
+  `SetCharged` (?) 0x6CC080 takes the recharge time, converted to a double
+  and back, off itself, so the timer always restarts with 0 left;
+  `UnitClass::DrawIfVisible`: the four `TransitionTimer` state tests cover
+  every state, so a unit tethered to a building whose mission (current or
+  queued) is Unload is never drawn; `RadarTrackingStart` sets
+  `IsRadarTracked` even when nothing was tracked, the player's own objects
+  go in front of a pixel's bucket, and `sub_656150` colours a shared pixel
+  by the first listed object; `SidebarClass::OnTechnoDestroyed` hands the
+  object's own array index to `IsBuildCat5` for a building, and a Helipad
+  building flags tab 3 whatever the limit; `INIClass::ReadDouble` scans a
+  float (`WobblesPerSecond=0.15` arrives as the float nearest 0.15,
+  pinned).
+- Deliberate changes, each commented: `PlayAudioAtRandomWP` gathers up to
+  400 cells in a buffer for 400 (the executable's holds 100);
+  `Read_ColorAdd` stores only 16 entries; the VoxelAnimClass constructor
+  gives remainder 0 for a range of 0; the VeinholeMonsterClass constructor
+  zeroes the two vein maps (raw heap in the original) and writes nothing
+  through a failed allocation; a foot without a locomotor is skipped in
+  `Deactivate` / `Reactivate`; `vt_entry_2B0` answers no without a tactical
+  view; the radar tracking functions and `sub_656150` do nothing without
+  the surface or the table; `UnitClass::DrawIfVisible` treats a missing
+  link as "no building"; animation handlers make nothing on a failed
+  allocation.
+- Modelling: the meteor start position is `coords - Duration x velocity`
+  (`de e9` is `fsubp`; objdump's AT&T spelling shows `fsubrp`). The radar's
+  tracked objects: +0x1258 points to a table of 256 vectors of 16-byte
+  entries {object, pixel, object}, bucket = low byte of X - 5 x Y.
+  `ScrollClass` is standalone like the other map layers; `CancelBand`
+  forwards to `DisplayClass::Instance`. The four pause / input-lock
+  functions 0x684240, 0x684290, 0x684060, 0x684180 are `ScenarioClass`
+  statics named by behavior (`Unsorted::UserInputLocked` 0xA8ED9C is
+  `ScenarioClass::InputLocked` for now). 0x645C30 is claimed as the
+  Quaternion constructor (Ghidra's library match calls it `CRect::CRect`).
+  The slot 6 `Save` bodies come in two shapes: four classes hand
+  `Internal_Save`'s answer on, thirteen turn any success into 0;
+  `ParticleClass::Save` also sets +0x130. `src/platform/mouse.*` covers the
+  system cursor's display count, the mouse mutex as a nesting depth, and
+  `GetCapture` / `ReleaseCapture`. `DSurface::Primary` / `Alternate` are
+  references to `ScreenSurface::Primary` / `Alternate`. The ScenarioClass
+  lighting structs exist, so the LightConvertClass guards are live.
+- Not pinned inside pinned functions: the announcer line of `PlayEVA`; the
+  sounds of `Deactivate`, `Reactivate` and `AddPassenger` (voices off); the
+  stream branches of `ThemeClass::Stop` / `Suspend`; the attached particle
+  system of the VoxelAnimClass constructor and `UnitTypeClass::CreateObject`
+  making a unit (both classes are still abstract, so `GameNew` gives null).
+- For tests (upper): `ObjectClass::Unlimbo` places nothing unless
+  `Game::IsActive`; an animation made while the game is active sits in the
+  display layers: `Limbo()` it before deleting it; a default `ColorScheme`
+  lists itself in `ColorScheme::Array`; `VocClass::PlayAtPos` is observable
+  through `TrackedList` once `TrackedPool` exists; a local `WWMouseClass`
+  double still needs only `SetCursor`.
+- Seams at the end of the wave (9): `MapClass::DamageArea` 0x489280,
+  `TActionClass::Execute` 0x6DD8B0 and `RadarClass::sub_657CE0` 0x657CE0
+  from wave 10a; `WWMouseClass::ShowCursor` 0x7B9750 (own header; callers
+  `ScenarioClass::UnlockUserInput`, `EndPause`, `WWMouseClass::CallFunc10`;
+  blocked behind 0x7B93F0 <- 0x4AF2A0 <- 0x4373B0); forwarding seams in
+  `src/pending/seams_<range>.*`: `ObjectClass::DropAsBomb` 0x5F4160 (caller
+  `CellClass::BlowUpBridge`; convertible), `FactoryClass::Unsuspend`
+  0x4C9EA0 (<- 0x6F47A0) and `StartProduction` 0x4CA5A0 (<- 0x4FA350)
+  (caller `Update_FactoriesQueues`), `SidebarClass::AddCameo` 0x6A6300
+  (caller `AISupers`; six callees), `InputManagerClass::DoSomething`
+  0x54F720 (callers: the four pause / input-lock functions; <- the message
+  pump 0x5D4D50; `Seam::InputManagerInstance` 0x87F770 stands in for the
+  instance pointer). Five forwarders written during the wave became real
+  calls when their owners landed the function.
+- A forwarding seam let a range convert a function whose callee another
+  range owns, but 110 to 150 functions per range was not reachable where
+  the functions are large: the middle range converted 37 functions of
+  27,634 bytes. The byte count per wave is the steadier measure.
+- Owed to the next foundation pass:
+  - Fields: `HouseClass::KilledUnitsOfHouses` +0x53E4 and
+    `KilledBuildingsOfHouses` +0x5438 (`TechnoClass::SetOwningHouse`
+    0x7014A0: every callee is converted); `HouseClass::Color` +0x56F9
+    (RadarClass
+    0x655C50, then 0x657CE0; also 0x5864A0);
+    `BuildingClass::RegisteredAsPoweredUnitSource` +0x662,
+    `AircraftTypeClass::AirportBound` +0xE0D, `RulesClass::SellSound`
+    +0x6A4 and `IncomingMessage` +0x6AC (four `requires` guards);
+    `MapClass::CellStructs1` +0xD4; the ten `IsometricTileTypeClass` bridge
+    statics (`BridgeTopLeft1` 0xABC2B4, `BridgeTopLeft2` 0xAA1130,
+    `BridgeBottomRight1` 0xABC1E8, `BridgeBottomRight2` 0xAA0E38,
+    `BridgeTopRight1` 0xAA1548, `BridgeTopRight2` 0xAA0740,
+    `BridgeBottomLeft1` 0xABC1D0, `BridgeBottomLeft2` 0xAA1540,
+    `BridgeMiddle1` 0xABAD30, `BridgeMiddle2` 0xAA1028; loader default -1);
+    `DSurface::Temp` 0x887314; `SessionClass` +0x1FC0 / +0x1FC1; an
+    `InputManagerClass` declaration with `Instance` 0x87F770;
+    `Unsorted::UserInputLocked` in `game/globals.h`.
+  - Slots: TechnoClass 284 as a virtual (`FootClass::ClearDisguise`
+    0x41C030 is a non-virtual, so `UnitClass::ClearDisguise` hides it,
+    MERGE); TechnoClass 167 (0x41BEF0; `UnitClass::IsDoorClosed` is a plain
+    method); BuildingClass 293 / 294 (0x456580, 0x4565E0); BuildingClass 69
+    `DrawIt` 0x43D290; `UnitTypeClass::Size` 0x748160 (`miscwave5b_test`
+    writes `UnitTypeClass::Size` meaning TechnoTypeClass's field); the
+    stale comments in `tests/fakes.h`.
+  - The tests `w10a_slots_test` (handler for 0x657CE0) and
+    `w10a_trigger_test` (handler for 0x6DD8B0) change in the same step as
+    the conversion of those functions.
+- Convertible now: `TechnoClass::SetOwningHouse` 0x7014A0 and
+  `GetFireError` 0x6FC0B0; `ObjectClass::DropAsBomb` 0x5F4160; 0x5864A0;
+  `HouseClass::Win` 0x4FC9E0 and `Lose` 0x4FCBD0; `MessageListClass::Draw`
+  0x5D49A0; `OverlayClass::Mark` 0x5FC570; LightSourceClass 0x5B1E40 (then
+  0x554D50, 0x554AF0, 0x554A60, 0x555150); `BuildingClass::Mark` 0x43F180;
+  0x452BB0 then `CreateEndPost` 0x4533A0; `DisplayClass::ProcessClickCoords`
+  0x692300; AnimTypeClass 0x427B50; `GScreenClass::UpdatePrimarySurface`
+  0x4F4780; 0x4CA770; the sixteen high-bridge helpers 0x56ED40 to 0x573170
+  once the bridge statics exist; the 18 RLE alpha blitter classes.
+- Still blocked: `MapClass::DamageArea` (only 0x587180 <- 0x571490,
+  0x576BA0 is missing; its pseudocode needs the whole disassembly);
+  `TActionClass::Execute` (48 callees); BuildingClass slots 54 and 311
+  (`PlayAnim` 0x451890 and 0x451750 call each other);
+  `FootClass::UpdatePathfinding` 0x4D3920 (<- `AStarClass::AttemptPath`
+  0x42D170, `FootClass::FindPath` 0x4CBBA0) and the locomotor `Process`
+  bodies; `HouseClass::MakeAlly` and `AllyAIHouses` (call each other); the
+  message pump 0x5D4D50 (<- 0x53E730, 0x53E770, 0x724200);
+  `ParticleSystemClass::Update` 0x62FD60; `ScenarioClass::RecalcLighting`
+  0x53AD00 and the palette-scheme table.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

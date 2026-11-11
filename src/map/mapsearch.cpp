@@ -1,0 +1,276 @@
+// MapClass: looking for a free place near a position.
+
+#include "map/mapclass.h"
+
+#include "game/globals.h"
+#include "game/initialvalues.h"
+#include "runtime/math.h"
+#include "tactical/tacticalclass.h"
+
+namespace {
+
+// The zero cell at 0xABD480 (static initializer 0x5618B0): "no place" as a
+// result and "no preference" as the cell to stay close to.
+const CellStruct NoCell{InitialValues::g_abd480, InitialValues::g_abd482};
+
+} // namespace
+
+// gamemd 0x586E50 MapClass::ClampToUsableArea(CellStruct *, CellStruct const *) const (?)
+CellStruct * MapClass::ClampToUsableArea(CellStruct * result, CellStruct const * cell) const
+{
+	int x = cell->X;
+	int y = cell->Y;
+	int const width = MapRect.Width;   // +0xF4
+	int const left = VisibleRect.X;    // +0xFC
+
+	// Past the right edge, or past the left one: slide along the row of
+	// the screen (X and Y in opposite directions) by half the overshoot,
+	// rounded toward zero.
+	if (x - y >= (VisibleRect.Width + left) * 2 - width) { // +0x104
+		int const half = ((1 - left - VisibleRect.Width) * 2 - y + width + x) / 2;
+		x -= half;
+		y += half;
+	} else if (y - x >= width - left * 2) {
+		int const half = (left * 2 + 2 - width - x + y) / 2;
+		y -= half;
+		x += half;
+	}
+
+	// The cell there, on the global map (GetCellAt in line; the two
+	// coordinates are cut to 16 bits).
+	CellStruct at{static_cast<short>(x), static_cast<short>(y)};
+	CellClass const * const found = Instance.GetCellAt(at);
+	int level = found->Level; // +0x11B
+	if (found->SlopeIndex != 0 && y + x < width + 4 + VisibleRect.Y * 2 + level) { // +0x11C; +0x100
+		++level;
+	}
+
+	// Above the top edge: down the screen (X and Y both up) until the
+	// usable area is reached; below the bottom edge: up the screen. A
+	// position between the two is answered as it is. Neither walk has an
+	// end other than IsWithinUsableArea (with the level check).
+	if (width + VisibleRect.Y * 2 + level >= y + x) {
+		do {
+			++x;
+			++y;
+			at = CellStruct{static_cast<short>(x), static_cast<short>(y)};
+		} while (!IsWithinUsableArea(at, true));
+	} else if (width + 2 + (VisibleRect.Height + VisibleRect.Y) * 2 + level < y + x) { // +0x108
+		do {
+			--x;
+			--y;
+			at = CellStruct{static_cast<short>(x), static_cast<short>(y)};
+		} while (!IsWithinUsableArea(at, true));
+	}
+	*result = CellStruct{static_cast<short>(x), static_cast<short>(y)};
+	return result;
+}
+
+// gamemd 0x56DC20 MapClass::NearByLocation(CellStruct&, const CellStruct&, SpeedType, int, MovementZone, bool, int, int, bool, bool, bool, bool, const CellStruct&, bool, bool)
+CellStruct * MapClass::NearByLocation(CellStruct & result, CellStruct const & position, int speedType, int zone,
+	MovementZone movementZone, bool alt, int spaceSizeX, int spaceSizeY, bool disallowOverlay, bool sameLevel,
+	bool requireBurrowable, bool allowBridge, CellStruct const & closeTo, bool southEastOnly, bool buildable) const
+{
+	int const centerX = position.X;
+	int const centerY = position.Y;
+	CellStruct found[24]; // at most 24 candidates are collected
+	int count = 0;
+	bool settled = false;
+
+	if (zone == 0xFFFF) {
+		zone = -1;
+	}
+
+	// The level candidates are compared with: the start cell's, four more
+	// when it is asked for on a bridge (`alt`) and has the bridge-head
+	// flag 0x100. (The cells are the global map's throughout.)
+	int baseLevel = Instance.GetCellAt(position)->Level; // +0x11B
+	if (alt && (Instance.GetCellAt(position)->Flags & 0x100) != 0) { // +0x140
+		baseLevel += 4;
+	}
+
+	// One candidate: usable map, room for the block, and the options.
+	// Every hit is listed; a hit ends the search after its ring when it is
+	// asked for on a bridge or is not hidden behind higher ground (the
+	// cell drawn over it is itself).
+	auto const consider = [&](int x, int y) {
+		CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+		CellClass * const cell = Instance.GetCellAt(at);
+		RectangleStruct const block{at.X, at.Y, spaceSizeX, spaceSizeY};
+		if (!IsWithinUsableArea(cell, true)) {
+			return;
+		}
+		if (!IsBlockClearToMove(&at, spaceSizeX, spaceSizeY, speedType, zone, movementZone, -1, alt, disallowOverlay)) {
+			return;
+		}
+		if (sameLevel) {
+			int difference = baseLevel - static_cast<int>(cell->Flags >> 8 & 1) * 4 - cell->Level;
+			if (difference < 0) {
+				difference = -difference;
+			}
+			if (difference >= 2) {
+				return;
+			}
+		}
+		if (requireBurrowable && !cell->CanBurrowHere()) {
+			return;
+		}
+		if (!allowBridge && (cell->Flags & 0x100) != 0) {
+			return;
+		}
+		if (buildable && !IsAreaFree(&block, -1)) {
+			return;
+		}
+		found[count++] = at;
+		if (!alt) {
+			// The view is only the object of a function that reads nothing
+			// of it (ECX = [0x887324]). Deliberate: without a view the
+			// candidate counts as hidden (the original passes the null
+			// view on).
+			if (TacticalClass::Instance == nullptr) {
+				return;
+			}
+			CoordStruct const centre{at.X * 0x100 + 0x80, at.Y * 0x100 + 0x80, 0};
+			CellStruct covering;
+			TacticalClass::Instance->GetCoveringCell(&covering, &centre);
+			if (at.X != covering.X || at.Y != covering.Y) {
+				return;
+			}
+		}
+		settled = true;
+	};
+
+	// Rings of growing radius around the start, up to the map's width
+	// plus height and at most 32: the top and bottom rows from west to
+	// east, a cell of the top row before the one below it; then the west
+	// and east columns between them. With `southEastOnly` (?) the top row
+	// and the west column are left out, and so is the bottom row's first
+	// cell.
+	int rings = MapRect.Width + MapRect.Height; // +0xF4, +0xF8
+	if (rings > 0x20) {
+		rings = 0x20;
+	}
+	for (int radius = 0; radius < rings; ++radius) {
+		bool full = false;
+		for (int i = -radius; i <= radius && !full; ++i) {
+			if (!southEastOnly) {
+				consider(centerX + i, centerY - radius);
+			}
+			if (count == 24) {
+				full = true;
+				break;
+			}
+			if (!southEastOnly || i > -radius) {
+				consider(centerX + i, centerY + radius);
+			}
+			if (count == 24) {
+				full = true;
+			}
+		}
+		if (full || count == 24) {
+			break;
+		}
+		for (int j = 1 - radius; j <= radius - 1 && !full; ++j) {
+			if (!southEastOnly) {
+				consider(centerX - radius, centerY + j);
+			}
+			if (count == 24) {
+				full = true;
+				break;
+			}
+			consider(centerX + radius, centerY + j);
+			if (count == 24) {
+				full = true;
+			}
+		}
+		if (full || count == 24 || settled) {
+			break;
+		}
+	}
+
+	if (count <= 0) {
+		result = NoCell;
+		return &result;
+	}
+
+	// The candidates in sight (not hidden behind higher ground) are
+	// preferred over the hidden ones.
+	CellStruct inSight[24];
+	CellStruct hidden[24];
+	int inSightCount = 0;
+	int hiddenCount = 0;
+	for (int i = 0; i < count; ++i) {
+		CellStruct covering = found[i];
+		bool same = false; // without a view: hidden, as above
+		if (TacticalClass::Instance != nullptr) {
+			CoordStruct const centre{found[i].X * 0x100 + 0x80, found[i].Y * 0x100 + 0x80, 0};
+			TacticalClass::Instance->GetCoveringCell(&covering, &centre);
+			same = covering.X == found[i].X && covering.Y == found[i].Y;
+		}
+		if (same) {
+			inSight[inSightCount++] = found[i];
+		} else {
+			hidden[hiddenCount++] = found[i];
+		}
+	}
+
+	if (closeTo.X == NoCell.X && closeTo.Y == NoCell.Y) {
+		// No preference: one by the frame number (a signed remainder).
+		if (inSightCount != 0) {
+			result = inSight[Unsorted::CurrentFrame % inSightCount]; // 0xA8ED84
+		} else {
+			result = hidden[Unsorted::CurrentFrame % hiddenCount];
+		}
+		return &result;
+	}
+
+	// The one nearest `closeTo` (the game's square root of the squared
+	// cell distance; the first of equals), which must be nearer than
+	// 100,000 cells.
+	CellStruct const * const list = inSightCount != 0 ? inSight : hidden;
+	int const listCount = inSightCount != 0 ? inSightCount : hiddenCount;
+	double best = 100000.0;
+	CellStruct nearest = NoCell;
+	for (int i = 0; i < listCount; ++i) {
+		int const dx = list[i].X - closeTo.X;
+		int const dy = list[i].Y - closeTo.Y;
+		double const distance = Math::sqrt(static_cast<double>(dy * dy + dx * dx));
+		if (distance < best) {
+			best = distance;
+			nearest = list[i];
+		}
+	}
+	result = nearest;
+	return &result;
+}
+
+// gamemd 0x56BEC0 MapClass::PlacePowerupCrate(CellStruct, Powerup)
+bool MapClass::PlacePowerupCrate(CellStruct cell, int powerup)
+{
+	// A free place near the cell: afloat (speed type 5) when the cell is
+	// water, on foot (1) otherwise. (The cells and the search are the
+	// global map's.)
+	int const speedType = Instance.GetCellAt(cell)->Land == LandType::Water ? 5 : 1; // +0xEC
+	CellStruct const noPreference{0, 0};
+	CellStruct place;
+	cell = *Instance.NearByLocation(place, cell, speedType, -1, MovementZone::Normal, false, 1, 1, false, false, false,
+		true, noPreference, false, false);
+
+	// The first crate that lies nowhere (its cell the zero cell at
+	// 0xABD480).
+	int index = 0;
+	while (index < 0x100 && !(Crates[index].Location.X == NoCell.X && Crates[index].Location.Y == NoCell.Y)) { // +0x164
+		++index;
+	}
+	if (index == 0x100) {
+		return false;
+	}
+	if (!Crates[index].Place(cell)) { // 0x4A17C0
+		return false;
+	}
+	// Powerup 0x14 leaves the overlay's frame as Place set it.
+	if (powerup != 0x14) {
+		Instance.GetCellAt(cell)->OverlayData = static_cast<unsigned char>(powerup); // +0x11E
+	}
+	return true;
+}

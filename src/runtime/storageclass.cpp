@@ -95,3 +95,17 @@ StorageClass * StorageClass::Add(StorageClass * result, StorageClass const * oth
 	}
 	return result;
 }
+
+// gamemd 0x6C97E0 StorageClass::Subtract(StorageClass *, StorageClass const *) (?)
+StorageClass * StorageClass::Subtract(StorageClass * result, StorageClass const * other)
+{
+	// fld / fsub / fstp of floats: each difference is made on the x87
+	// (chopped) and stored as a float (chopped again).
+	for (int i = 0; i < TiberiumCount; ++i) {
+		Tiberiums[i] = FPU::Chop_To_Float(FPU::Chop_Subtract(Tiberiums[i], other->Tiberiums[i]));
+	}
+	for (int i = 0; i < TiberiumCount; ++i) {
+		result->Tiberiums[i] = Tiberiums[i];
+	}
+	return result;
+}

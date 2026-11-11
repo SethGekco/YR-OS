@@ -216,3 +216,82 @@ void ThemeClass::Queue(int index)
 		IsFading = true;
 	}
 }
+
+ThemeClass ThemeClass::Instance{}; // 0xA83D10
+
+#include "audio/audioidxdata.h"
+#include "file/ccfileclass.h"
+
+// gamemd 0x7207F0 ThemeClass::Scan()
+void ThemeClass::Scan()
+{
+	if (!ScoresPresent || !Audio::HasDevice() || MusicOff) { // 0xA8EC74; 0x407000; 0xA8ED64
+		return;
+	}
+	for (int i = 0; i < Themes_Count; ++i) { // +0x24
+		// _makepath(buffer, null, null, Sound, ".WAV") into 512 bytes.
+		char name[512];
+		std::snprintf(name, sizeof(name), "%s.WAV", Themes_Items[i]->Sound); // +0x18; theme +0x100
+		CCFileClass file(name); // 0x4739F0
+		Themes_Items[i]->Exists = file.Exists(false); // theme +0x28A; 0x473C50
+		if (Themes_Items[i]->Exists) {
+			AudioSampleData sample;
+			sample.Clear(); // 0x4085A0
+			file.Open(FileAccessMode::Read); // 0x473D10
+			int dataSize = 0;
+			if (Audio::ReadWAVFile(&file, &sample, &dataSize)) { // 0x408610
+				// The time in milliseconds (64 bits) over 1000, its low
+				// dword as a whole number of seconds.
+				unsigned long long const milliseconds = sample.TimeForBytes(dataSize); // 0x408560
+				Themes_Items[i]->Length = static_cast<float>(static_cast<int>(milliseconds / 1000)); // theme +0x284
+			}
+		}
+		// (The file object is destroyed here.)
+	}
+}
+
+// gamemd 0x720EA0 ThemeClass::Stop(bool)
+void ThemeClass::Stop(bool fade)
+{
+	if (!ScoresPresent || !Audio::HasDevice() || MusicOff) {
+		return;
+	}
+	if (CurrentTheme == -1) { // +0x00
+		return;
+	}
+	bool fading = false;
+	if (fade && Stream != nullptr) { // +0x2C
+		if (IsFading && Stream->IsFading() == 0) { // +0x11; 0x4080D0
+			Stream->Halt(); // 0x407F40
+		}
+		if (Stream->IsPlaying() != 0) { // 0x408070
+			// ("Theme::Stop(%d) - Fading" goes to the debug log.) The
+			// stream is tested for null once more.
+			if (Stream != nullptr) {
+				Stream->FadeOut(); // 0x4080C0
+			}
+			IsFading = true;
+			fading = true;
+		}
+	}
+	if (!fading && Stream != nullptr) {
+		Stream->Halt();
+	}
+	CurrentTheme = -1;
+	LastTheme = -1;   // +0x04
+	QueuedTheme = -1; // +0x08
+}
+
+// gamemd 0x720F70 ThemeClass::Suspend()
+void ThemeClass::Suspend()
+{
+	if (!ScoresPresent || !Audio::HasDevice() || MusicOff || CurrentTheme == -1) {
+		return;
+	}
+	if (Stream != nullptr) { // +0x2C
+		Stream->Halt(); // 0x407F40
+	}
+	CurrentTheme = -1;
+	QueuedTheme = LastTheme; // +0x08 from +0x04
+	LastTheme = -1;
+}

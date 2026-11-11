@@ -5,6 +5,7 @@
 #include "runtime/vectorclass.h"
 
 class HouseClass;
+class TechnoClass;
 class Surface;
 
 // The radar layer of the map object (YRpp RadarClass.h: RadarClass derives
@@ -32,11 +33,12 @@ public:
 	void QueueCell(CellStruct const * cell);
 
 	// Draws the whole radar picture afresh (YRpp lists it as
-	// MapClass::sub_657CE0). Pending (0x657CE0): its callees, the per-cell
-	// radar drawing 0x655C50 and 0x656150, are not converted, so its
-	// definition is the seam of runtime/pending.h; TechnoClass::CreateGap
-	// and DestroyGap call it. A handler has the signature
-	// void(RadarClass *).
+	// MapClass::sub_657CE0). Pending (0x657CE0): of its callees the
+	// per-pixel radar drawing 0x655C50 is not converted (it reads
+	// HouseClass's colour bytes at +0x56F9, which that header does not
+	// declare; sub_656150 is in), so its definition is the seam of
+	// runtime/pending.h; TechnoClass::CreateGap and DestroyGap call it. A
+	// handler has the signature void(RadarClass *).
 	void sub_657CE0();
 
 	// (?) Queues the radar pixels `cell` covers: its position in the
@@ -80,6 +82,60 @@ public:
 	// left edge is moved onto the edge.
 	RectangleStruct * GetCellRect(RectangleStruct * result, CellStruct const * cell) const;
 
+	// An object the radar shows a pixel for: the object, the pixel, and
+	// the object once more (16 bytes). Equality is all four words.
+	struct TrackedObject
+	{
+		TechnoClass * Object;   // +0x00
+		Point2D Position;       // +0x04
+		TechnoClass * Object2;  // +0x0C  always the same object
+		bool operator==(TrackedObject const & other) const
+		{
+			return Object == other.Object && Position.X == other.Position.X && Position.Y == other.Position.Y
+				&& Object2 == other.Object2;
+		}
+	};
+
+	// (?) The tracked objects by pixel: 256 vectors, chosen by the low
+	// byte of X - 5 Y. The radar holds a pointer to this, which holds the
+	// pointer to the vectors. Named by behavior.
+	struct TrackTable
+	{
+		DynamicVectorClass<TrackedObject> * Buckets = nullptr; // +0x00
+	};
+
+	// (?) `object` is to be shown at radar pixel (x, y). A pixel outside
+	// the radar's surface is held inside it and becomes the object's
+	// RadarPosition - except for a building, which is not shown then.
+	// Nothing when the object is listed at that pixel already. Otherwise
+	// it joins the pixel's vector: at the front when it belongs to the
+	// player at this computer, else at the end (a vector that cannot grow
+	// takes none); the pixel is refreshed and the radar flagged in every
+	// case. The surface and the table are read unchecked in the original;
+	// without either nothing happens here. Named by behavior;
+	// TechnoClass::RadarTrackingStart calls it.
+	void TrackObject(TechnoClass * object, int x, int y);
+
+	// (?) The reverse: the entry of `object` at pixel (x, y) leaves its
+	// vector, the pixel is refreshed and the radar flagged; nothing when
+	// there is none. Named by behavior; TechnoClass::RadarTrackingStop
+	// calls it.
+	void UntrackObject(TechnoClass * object, int x, int y);
+
+	// (?) Draws every tracked object's pixel afresh: the "already queued"
+	// bits are cleared (one byte more than the picture's pixels over 8),
+	// and for each tracked object, bucket by bucket, whose pixel is not
+	// marked yet, the pixel is marked and set (the surface's slot 9) to
+	// the main shade of a colour scheme: its owner's, or for a disguised
+	// object (slot 49) its disguise house's (slot 52), or "LightGrey"
+	// (ColorScheme::Find with one shade) without one. So of several
+	// objects on one pixel the first listed gives the colour. The surface
+	// and the table are read unchecked in the original; without either
+	// nothing happens here. Named by address; sub_657CE0 (0x657CE0) calls
+	// it.
+	void sub_656150();
+
+	TrackTable * unknown_1258 = nullptr;               // +0x1258  the tracked objects
 	Surface * unknown_121C = nullptr;                  // +0x121C  the radar's surface (?): asked its width and height
 	DynamicVectorClass<CellStruct> unknown_cells_1224; // +0x1224  the cells waiting for a redraw (YRpp misnames it unknown_cells_1124)
 	int unknown_1240 = 0;                              // +0x1240  width (?) of the radar's rectangle in its own coordinates

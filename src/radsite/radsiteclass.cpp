@@ -217,3 +217,9 @@ template int DynamicVectorClass<RadSiteClass *>::FindItemIndex(RadSiteClass * co
 template int VectorClass<RadSiteClass *>::GetItemIndex(RadSiteClass * const *) const;
 // gamemd 0x65BF40 VectorClass<RadSiteClass *>::GetItem(int) const
 template RadSiteClass * VectorClass<RadSiteClass *>::GetItem(int) const;
+
+// gamemd 0x65B450 RadSiteClass::Save(IStream *, BOOL)
+long RadSiteClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}

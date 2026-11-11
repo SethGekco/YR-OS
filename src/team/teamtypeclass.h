@@ -4,6 +4,8 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class HouseClass;
 class ScriptTypeClass;
 class TagClass;
@@ -20,6 +22,11 @@ class TeamClass;
 class TeamTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 10 (+0x28): `object` has died. A dead tag type, owner, task
 	// force or script type is forgotten; the script type that is left is
 	// told as well (with the same `removed`).

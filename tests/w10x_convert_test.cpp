@@ -34,6 +34,7 @@
 #include "convert/convertclass.h"
 
 #include "drawing/drawing.h"
+#include "graphics/rleblitters.h"
 #include "graphics/surface.h"
 #include "graphics/xlatblitters.h"
 #include "lighting/alphalightingremapclass.h"
@@ -201,6 +202,20 @@ void Is(ConvertClass const & c, int index, Fields fields)
 	}
 }
 
+// The same for entry `index` of the run-length table.
+template <typename B, typename Fields>
+void IsRLE(ConvertClass const & c, int index, Fields fields)
+{
+	B * const blitter = dynamic_cast<B *>(c.RLEBlitters[index]);
+	char what[64];
+	std::snprintf(what, sizeof what, "run-length blitter %d class", index);
+	Check(what, blitter != nullptr);
+	if (blitter != nullptr) {
+		std::snprintf(what, sizeof what, "run-length blitter %d arguments", index);
+		Check(what, fields(blitter));
+	}
+}
+
 void TestConstructEightBit()
 {
 	BytePalette const p = MakeP();
@@ -246,9 +261,28 @@ void TestConstructEightBit()
 		Is<BlitTransRemapXlat<Byte>>(c, 4, [&](auto * b) { (void)b; return b->RemapData == bytes && b->PaletteData == table; });
 		Is<BlitTransRemapXlat<Byte>>(c, 5, [&](auto * b) { (void)b; return b->RemapData == bytes && b->PaletteData == table; });
 		Is<BlitTransRemapXlat<Byte>>(c, 6, [&](auto * b) { (void)b; return b->RemapData == bytes && b->PaletteData == table; });
-		// MERGE: 18 run-length blitters belong here once their classes
-		// exist (convertclass.cpp).
-		Check("8-bit x3: run-length entries still empty", CountRLE(c) == 0);
+		// The 18 run-length blitters (wave 10b; graphics/rleblitters.h).
+		Check("8-bit x3: 18 run-length entries", CountRLE(c) == 18);
+		IsRLE<RLEBlitTransXlat<Byte>>(c, 0, [&](auto * b) { return b->PaletteData == table; });
+		IsRLE<RLEBlitTransRemapDest<Byte>>(c, 1, [&](auto * b) { return b->RemapDest == bytes; });
+		IsRLE<RLEBlitTransZRemapXlat<Byte>>(c, 2, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
+		for (int i = 3; i < 6; ++i) {
+			IsRLE<RLEBlitTransRemapXlat<Byte>>(c, i, [&](auto * b) { return b->RemapData == bytes && b->PaletteData == table; });
+		}
+		IsRLE<RLEBlitTransXlatZRead<Byte>>(c, 6, [&](auto * b) { return b->PaletteData == table; });
+		IsRLE<RLEBlitTransZRemapXlatZRead<Byte>>(c, 7, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
+		IsRLE<RLEBlitTransRemapDestZRead<Byte>>(c, 8, [&](auto * b) { return b->RemapDest == bytes; });
+		for (int i = 9; i < 12; ++i) {
+			IsRLE<RLEBlitTransRemapXlatZRead<Byte>>(c, i, [&](auto * b) { return b->RemapData == bytes && b->PaletteData == table; });
+		}
+		Check("8-bit x3: no warp entries", c.RLEBlitters[12] == nullptr && c.RLEBlitters[13] == nullptr
+			&& c.RLEBlitters[14] == nullptr);
+		IsRLE<RLEBlitTransXlatZReadWrite<Byte>>(c, 15, [&](auto * b) { return b->PaletteData == table; });
+		IsRLE<RLEBlitTransZRemapXlatZReadWrite<Byte>>(c, 16, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
+		IsRLE<RLEBlitTransRemapDestZReadWrite<Byte>>(c, 17, [&](auto * b) { return b->RemapDest == bytes; });
+		for (int i = 18; i < 21; ++i) {
+			IsRLE<RLEBlitTransRemapXlatZReadWrite<Byte>>(c, i, [&](auto * b) { return b->RemapData == bytes && b->PaletteData == table; });
+		}
 	}
 	Check("8-bit x3: unlisted", ConvertClass::Array.Count == listed);
 }
@@ -335,9 +369,32 @@ void TestConstructSixteenBit()
 		Is<BlitTransLucent75AlphaZReadWrite<Word>>(c, 47, [&](auto * b) { (void)b; return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
 		Is<BlitTransLucent50AlphaZReadWrite<Word>>(c, 48, [&](auto * b) { (void)b; return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == half; });
 		Is<BlitTransLucent25AlphaZReadWrite<Word>>(c, 49, [&](auto * b) { (void)b; return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
-		// MERGE: all 39 run-length blitters belong here once their
-		// classes exist (convertclass.cpp).
-		Check("16-bit: run-length entries still empty", CountRLE(c) == 0);
+		// The 21 run-length blitters without the alpha buffer (wave 10b;
+		// graphics/rleblitters.h). MERGE: the 18 with it (entries 21 to
+		// 38) belong here once their classes exist (convertclass.cpp).
+		Check("16-bit: 21 run-length entries", CountRLE(c) == 21 && c.RLEBlitters[21] == nullptr
+			&& c.RLEBlitters[38] == nullptr);
+		IsRLE<RLEBlitTransXlat<Word>>(c, 0, [&](auto * b) { return b->PaletteData == table; });
+		IsRLE<RLEBlitTransDarken<Word>>(c, 1, [&](auto * b) { return b->Mask == half; });
+		IsRLE<RLEBlitTransZRemapXlat<Word>>(c, 2, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
+		IsRLE<RLEBlitTransLucent75<Word>>(c, 3, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50<Word>>(c, 4, [&](auto * b) { return b->PaletteData == table && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25<Word>>(c, 5, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransXlatZRead<Word>>(c, 6, [&](auto * b) { return b->PaletteData == table; });
+		IsRLE<RLEBlitTransZRemapXlatZRead<Word>>(c, 7, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
+		IsRLE<RLEBlitTransDarkenZRead<Word>>(c, 8, [&](auto * b) { return b->Mask == half; });
+		IsRLE<RLEBlitTransLucent75ZRead<Word>>(c, 9, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50ZRead<Word>>(c, 10, [&](auto * b) { return b->PaletteData == table && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25ZRead<Word>>(c, 11, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent75ZReadWarp<Word>>(c, 12, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50ZReadWarp<Word>>(c, 13, [&](auto * b) { return b->PaletteData == table && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25ZReadWarp<Word>>(c, 14, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransXlatZReadWrite<Word>>(c, 15, [&](auto * b) { return b->PaletteData == table; });
+		IsRLE<RLEBlitTransZRemapXlatZReadWrite<Word>>(c, 16, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
+		IsRLE<RLEBlitTransDarkenZReadWrite<Word>>(c, 17, [&](auto * b) { return b->Mask == half; });
+		IsRLE<RLEBlitTransLucent75ZReadWrite<Word>>(c, 18, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50ZReadWrite<Word>>(c, 19, [&](auto * b) { return b->PaletteData == table && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25ZReadWrite<Word>>(c, 20, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
 	}
 	// The destructor frees the blitters, and with the last reference the
 	// lighting table goes.

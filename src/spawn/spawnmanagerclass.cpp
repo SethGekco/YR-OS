@@ -351,6 +351,7 @@ SpawnManagerClass::SpawnManagerClass(TechnoClass * owner, AircraftTypeClass * sp
 }
 
 // gamemd 0x6B7010 SpawnManagerClass::~SpawnManagerClass()
+// gamemd 0x6B8140 SpawnManagerClass::~SpawnManagerClass() (deleting)
 SpawnManagerClass::~SpawnManagerClass()
 {
 	if (Game::IsActive) { // 0xA8E9A0

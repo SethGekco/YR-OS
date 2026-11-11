@@ -2,6 +2,7 @@
 
 #include "core/basicstructures.h"
 #include "runtime/buffer.h"
+#include "runtime/structures.h"
 
 // The drawing-surface interface (YRpp Surface.h; vtable 0x7E2198, 34
 // slots). Only the virtuals the converted code calls are declared, and the
@@ -45,6 +46,113 @@ public:
 	}
 	virtual bool Fill(unsigned color)
 	{
+		(void)color;
+		return false;
+	}
+
+	// Slot 2 (+0x08), YRpp CopyFromPart: copies `fromRect` of `source`
+	// to `toRect` of this surface. Surface's entry is the return-zero stub
+	// as well; XSurface's (0x7BB000 region) is not converted, so nothing
+	// is copied meanwhile (MERGE: the drawing slots 1 to 3).
+	virtual bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
+		bool unknown1, bool unknown2)
+	{
+		(void)toRect;
+		(void)source;
+		(void)fromRect;
+		(void)unknown1;
+		(void)unknown2;
+		return false;
+	}
+
+	// The other drawing slots XSurface's converted bodies fill (YRpp's
+	// names; Surface's entries are the return-zero stub): slot 1 (+0x04)
+	// CopyFromWhole, slot 7 (+0x1C) FillRectTrans, slots 9 and 10 (+0x24,
+	// +0x28) SetPixel and GetPixel, slot 11 (+0x2C) DrawLineEx (XSurface's
+	// body, 0x7BA610, is not converted: no line is drawn meanwhile,
+	// MERGE), slots 13 to 16 (+0x34 .. +0x40) the four "_AZ" line
+	// variants, slots 19 and 20 (+0x4C, +0x50) DrawDashedLine_ and
+	// DrawLine_, slots 21 and 22 (+0x54, +0x58) DrawRectEx and DrawRect.
+	virtual bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
+	{
+		(void)source;
+		(void)unknown1;
+		(void)unknown2;
+		return false;
+	}
+	virtual bool FillRectTrans(RectangleStruct const * clip, ColorStruct const * color, int opacity)
+	{
+		(void)clip;
+		(void)color;
+		(void)opacity;
+		return false;
+	}
+	virtual bool SetPixel(Point2D const * point, unsigned color)
+	{
+		(void)point;
+		(void)color;
+		return false;
+	}
+	virtual unsigned GetPixel(Point2D const * point)
+	{
+		(void)point;
+		return 0;
+	}
+	virtual bool DrawLineEx(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color)
+	{
+		(void)clip;
+		(void)start;
+		(void)end;
+		(void)color;
+		return false;
+	}
+	virtual bool DrawLineColor_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color,
+		unsigned unknown1, unsigned unknown2, bool unknown3)
+	{
+		(void)clip; (void)start; (void)end; (void)color; (void)unknown1; (void)unknown2; (void)unknown3;
+		return false;
+	}
+	virtual bool DrawMultiplyingLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		unsigned multiplier, unsigned unknown1, unsigned unknown2, bool unknown3)
+	{
+		(void)clip; (void)start; (void)end; (void)multiplier; (void)unknown1; (void)unknown2; (void)unknown3;
+		return false;
+	}
+	virtual bool DrawSubtractiveLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		ColorStruct const * color, unsigned unknown1, unsigned unknown2, bool unknown3, bool unknown4, bool unknown5,
+		bool unknown6, float unknown7)
+	{
+		(void)clip; (void)start; (void)end; (void)color; (void)unknown1; (void)unknown2; (void)unknown3; (void)unknown4;
+		(void)unknown5; (void)unknown6; (void)unknown7;
+		return false;
+	}
+	virtual bool DrawRGBMultiplyingLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		ColorStruct const * color, float intensity, unsigned unknown1, unsigned unknown2)
+	{
+		(void)clip; (void)start; (void)end; (void)color; (void)intensity; (void)unknown1; (void)unknown2;
+		return false;
+	}
+	virtual int DrawDashedLine_(Point2D const * start, Point2D const * end, int color, bool const * pattern, int offset,
+		bool unknown)
+	{
+		(void)start; (void)end; (void)color; (void)pattern; (void)offset; (void)unknown;
+		return 0;
+	}
+	virtual bool DrawLine_(Point2D const * start, Point2D const * end, int color, bool unknown)
+	{
+		(void)start; (void)end; (void)color; (void)unknown;
+		return false;
+	}
+	virtual bool DrawRectEx(RectangleStruct const * clip, RectangleStruct const * rect, unsigned color)
+	{
+		(void)clip;
+		(void)rect;
+		(void)color;
+		return false;
+	}
+	virtual bool DrawRect(RectangleStruct const * rect, unsigned color)
+	{
+		(void)rect;
 		(void)color;
 		return false;
 	}
@@ -109,10 +217,11 @@ public:
 
 // A surface that counts its locks (YRpp XSurface; vtable 0x7E2104, 36
 // slots, 0x14 bytes): the base of the memory and DirectDraw surfaces. Of
-// its drawing slots 1 to 22 (0x7BA5E0 to 0x7BBCF0) the three fills (4, 5
-// and 6) are converted, and its two own slots 34 and 35 (PutPixelClip,
-// GetPixelClip); the others are not declared, a call to one answers
-// Surface's meanwhile (MERGE).
+// its drawing slots 1 to 22 (0x7BA5E0 to 0x7BBCF0) these are converted:
+// 1, the three fills (4, 5 and 6), 7, 9, 10, 13 to 16, 19 to 22, and its
+// two own slots 34 and 35 (PutPixelClip, GetPixelClip). Slots 2, 3, 8, 11,
+// 12, 17 and 18 are not: a call to one answers Surface's meanwhile
+// (MERGE).
 class XSurface : public Surface
 {
 public:
@@ -152,6 +261,60 @@ public:
 	// Slot 33 (+0x84): no.
 	// gamemd 0x411590 XSurface::IsDSurface() const
 	bool IsDSurface() const override { return false; }
+
+	// Slot 1 (+0x04): the whole of `source` onto the whole of this
+	// surface: CopyFromPart (slot 2) with both surfaces' rectangles moved
+	// to (0, 0) and the two flags handed on.
+	bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2) override;
+
+	// Slots 7, 13 to 16, 19 and 20: an XSurface does none of these
+	// (xor al, al / xor eax, eax and a return that drops the arguments).
+	// gamemd 0x7BB340 XSurface::FillRectTrans(RectangleStruct *, ColorStruct *, int)
+	bool FillRectTrans(RectangleStruct const *, ColorStruct const *, int) override { return false; }
+	// gamemd 0x7BAB50 XSurface::DrawLineColor_AZ(RectangleStruct *, Point2D *, Point2D *, COLORREF, DWORD, DWORD, bool)
+	bool DrawLineColor_AZ(RectangleStruct const *, Point2D const *, Point2D const *, unsigned, unsigned, unsigned, bool) override
+	{
+		return false;
+	}
+	// gamemd 0x7BAB60 XSurface::DrawMultiplyingLine_AZ(RectangleStruct *, Point2D *, Point2D *, DWORD, DWORD, DWORD, bool)
+	bool DrawMultiplyingLine_AZ(RectangleStruct const *, Point2D const *, Point2D const *, unsigned, unsigned, unsigned,
+		bool) override
+	{
+		return false;
+	}
+	// gamemd 0x7BAB70 XSurface::DrawSubtractiveLine_AZ(RectangleStruct *, Point2D *, Point2D *, ColorStruct *, DWORD, DWORD, bool, bool, bool, bool, float)
+	bool DrawSubtractiveLine_AZ(RectangleStruct const *, Point2D const *, Point2D const *, ColorStruct const *, unsigned,
+		unsigned, bool, bool, bool, bool, float) override
+	{
+		return false;
+	}
+	// gamemd 0x7BAB80 XSurface::DrawRGBMultiplyingLine_AZ(RectangleStruct *, Point2D *, Point2D *, ColorStruct *, float, DWORD, DWORD)
+	bool DrawRGBMultiplyingLine_AZ(RectangleStruct const *, Point2D const *, Point2D const *, ColorStruct const *, float,
+		unsigned, unsigned) override
+	{
+		return false;
+	}
+	// gamemd 0x7BAB30 XSurface::DrawDashedLine_(Point2D *, Point2D *, int, bool *, int, bool)
+	int DrawDashedLine_(Point2D const *, Point2D const *, int, bool const *, int, bool) override { return 0; }
+	// gamemd 0x7BAB40 XSurface::DrawLine_(Point2D *, Point2D *, int, bool)
+	bool DrawLine_(Point2D const *, Point2D const *, int, bool) override { return false; }
+
+	// Slots 9 and 10 (+0x24, +0x28): writes / reads pixel `point` through
+	// Lock and Unlock: a 16-bit word on a surface of two bytes per pixel,
+	// one byte on any other. SetPixel answers false, GetPixel 0, when the
+	// surface gives no pointer (the failed lock is not given back).
+	bool SetPixel(Point2D const * point, unsigned color) override;
+	unsigned GetPixel(Point2D const * point) override;
+
+	// Slot 21 (+0x54): the outline of `rect` in `color`: four lines
+	// through slot 11 with `clip` - top, left, right, bottom - between the
+	// corners (X, Y), (X + Width - 1, Y), (X + Width - 1, Y + Height - 1)
+	// and (X, Y + Height - 1). Always true.
+	bool DrawRectEx(RectangleStruct const * clip, RectangleStruct const * rect, unsigned color) override;
+
+	// Slot 22 (+0x58): DrawRectEx with the surface's own rectangle (slot
+	// 30) as the clip.
+	bool DrawRect(RectangleStruct const * rect, unsigned color) override;
 
 	// Slot 4 (+0x10): fills with `color` the part of `rect` that is inside
 	// `clip` and inside the surface; `rect` is given relative to `clip`'s
@@ -241,4 +404,13 @@ public:
 	// The battlefield's rectangle on the screen (YRpp: ViewBounds); its
 	// initializer (0x40DA20) stores {0, 0, 640, 400}.
 	static RectangleStruct ViewBounds; // 0x886FA0
+
+	// The screen's two main surfaces (YRpp: DSurface::Primary, the one
+	// shown, and DSurface::Alternate, an off-screen one). References to
+	// the pointers convert/convertclass.h keeps as ScreenSurface::Primary
+	// and ScreenSurface::Alternate (declared there before these existed;
+	// MERGE: that namespace can go once its users name these). Null until
+	// the display code makes the surfaces.
+	static Surface *& Primary;   // 0x887308
+	static Surface *& Alternate; // 0x887310
 };

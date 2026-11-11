@@ -5,6 +5,7 @@
 
 class AbstractClass;
 class AircraftTypeClass;
+class CCINIClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class BulletTypeClass;
@@ -137,6 +138,82 @@ public:
 
 	// [General] MaxVeinholeGrowth, read at 0x66D530.
 	int MaxVeinholeGrowth = 0;   // +0xDC
+	// [General] VeinholeGrowthRate: frames between two growth steps of a
+	// veinhole monster (its VeinTimer).
+	int VeinholeGrowthRate = 0;  // +0xE0
+
+	// The section readers. Each takes the rules file and reads the keys
+	// of its section into the fields named after them, every key's
+	// default being the value the field has; all but Read_Maximums and
+	// Read_SmudgeTypes answer whether the section exists and read nothing
+	// when it does not.
+	//
+	// [ElevationModel]: ElevationIncrement, ElevationIncrementBonus,
+	// ElevationBonusCap.
+	bool Read_ElevationModel(CCINIClass * ini);
+	// [WallModel]: AlliedWallTransparency, WallPenetratorThreshold.
+	bool Read_WallModel(CCINIClass * ini);
+	// [Maximums]: Players. Always true.
+	bool Read_Maximums(CCINIClass * ini);
+	// [ColorAdd]: every key of the section, in file order, is three bytes
+	// (CCINIClass::Read3Bytes, default 0,0,0) for the next ColorAdd entry.
+	// The original stores as many entries as the section has keys; here
+	// only the sixteen the table holds.
+	bool Read_ColorAdd(CCINIClass * ini);
+	// [SmudgeTypes]: every value of the list (at most 31 characters) that
+	// is not empty names a smudge type, which is found or made
+	// (SmudgeTypeClass::FindOrAllocate). True when the list has entries.
+	bool Read_SmudgeTypes(CCINIClass * ini);
+	// [IQ]: MaxIQLevels, SuperWeapons, Production, GuardArea, RepairSell,
+	// AutoCrush, Scatter, ContentScan, Aircraft, Harvester, SellBack.
+	bool Read_IQ(CCINIClass * ini);
+	// [JumpjetControls]: TurnRate, Speed, Climb, CruiseHeight,
+	// Acceleration, WobblesPerSecond, WobbleDeviation.
+	bool Read_JumpjetControls(CCINIClass * ini);
+	// One difficulty section (`section`: Easy, Normal or Difficult) into
+	// `difficulty`; nothing when the section is missing. The defaults are
+	// fixed: 1.0 for FirePower, Groundspeed, Airspeed, Armor, ROF, Cost
+	// and BuildTime, 0.02 for RepairDelay, 0.03 for BuildDelay, no
+	// BuildSlowdown, DestroyWalls, no ContentScan. A __fastcall in the
+	// executable (the file in ECX, the struct in EDX).
+	static void Read_Difficulty(CCINIClass * ini, DifficultyStruct * difficulty, char const * section);
+
+	// [IQ]: the IQ level a computer house needs for each behaviour
+	// (AutoCrush is declared further down).
+	int MaxIQLevels = 0;         // +0x1434
+	int IQSuperWeapons = 0;      // +0x1438  YRpp: SuperWeapons
+	int IQProduction = 0;        // +0x143C  YRpp: Production
+	int IQGuardArea = 0;         // +0x1440  YRpp: GuardArea
+	int IQRepairSell = 0;        // +0x1444  YRpp: RepairSell
+	int IQScatter = 0;           // +0x144C  YRpp: Scatter
+	int IQContentScan = 0;       // +0x1450  YRpp: ContentScan
+	int IQAircraft = 0;          // +0x1454  YRpp: Aircraft
+	int IQHarvester = 0;         // +0x1458  YRpp: Harvester
+	int IQSellBack = 0;          // +0x145C  YRpp: SellBack
+
+	// [JumpjetControls] (TurnRate and JumpjetCruiseHeight are declared
+	// further down); YRpp's names without the prefix.
+	int JumpjetSpeed = 0;                // +0x410
+	double JumpjetClimb = 0.0;           // +0x418
+	double JumpjetAcceleration = 0.0;    // +0x428
+	double JumpjetWobblesPerSecond = 0.0; // +0x430
+	int JumpjetWobbleDeviation = 0;      // +0x438
+
+	// [Maximums] Players.
+	int Players = 0;                     // +0x14D0
+	// [WallModel] WallPenetratorThreshold.
+	double WallPenetratorThreshold = 0.0; // +0x1858
+	// [ColorAdd]: sixteen colours, three bytes each.
+	ColorStruct ColorAdd[16] = {};       // +0x1874
+
+	// [General] IronCurtainDuration: frames an iron curtain lasts.
+	int IronCurtainDuration = 0; // +0xFE8
+
+	// [General] Stray and RelaxedStray: how far (leptons) a team member
+	// may be from its team before it counts as straying; the relaxed one
+	// while the team's script gathers (TeamClass::GetStrayDistance).
+	int Stray = 0;               // +0x171C
+	int RelaxedStray = 0;        // +0x1720
 
 	// [General] GameSpeedBias, read at 0x66D530.
 	double GameSpeedBias = 1.0;  // +0x1418

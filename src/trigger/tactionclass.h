@@ -4,6 +4,8 @@
 #include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class HouseClass;
 class ObjectClass;
 struct ActionText;
@@ -21,6 +23,11 @@ class TriggerTypeClass;
 class TActionClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 16 (+0x40): the action's index in its array.
 	// gamemd 0x6E4650 TActionClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
@@ -253,6 +260,53 @@ public:
 	// PlayAudio: sound Value from the centre (panning 0x2000) at full
 	// volume. Always true.
 	bool PlayAudio(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// The handlers below read none of their four arguments and answer
+	// true always.
+	//
+	// PlayAudioAtRandomWP: sound Value at the middle of a defined
+	// waypoint's cell (height 0), tracked with flags 0
+	// (VocClass::PlayAtPos); the waypoint is picked by one draw of the
+	// scenario's generator among the defined ones, in index order. (The
+	// executable gathers up to 400 cells in a buffer for 100; here the
+	// buffer holds the 400. With no waypoint defined the draw is from 0 to
+	// -1 and the cell read is an unfilled one: (0, 0) here.)
+	bool PlayAudioAtRandomWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// PlayAudioAtSpecificWP: sound Value becomes the custom sound of the
+	// building on waypoint Waypoint's cell, else of the terrain object
+	// there (ObjectClass::SetCustomSound); with neither, or for the
+	// undefined waypoint cell, it plays at the waypoint's position
+	// (GetWaypointCoords3D), tracked with flags 1.
+	bool PlayAudioAtSpecificWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// StopAudioAtSpecificWP: the reverse: the building's or terrain
+	// object's custom sound is taken away (-1); otherwise the sounds
+	// tracked at the waypoint's position with flag 1 end
+	// (VocClass::EndTrackedAt).
+	bool StopAudioAtSpecificWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// PlayTheme: theme Value is asked for next (ThemeClass::Queue).
+	bool PlayTheme(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// PlayEVA: the announcer says line Value (VoxClass::PlayIndex, type 2,
+	// priority -1).
+	bool PlayEVA(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// DiplayDropFlare (YRpp's spelling): [General] DropZoneAnim plays once
+	// (flags 0x600) at the middle of waypoint Waypoint's cell, on the
+	// ground there (a bridge higher on a bridge cell), marked inert.
+	// PlayAnimAtWP: the same with animation type number Value (not
+	// checked against the array). A failed allocation makes nothing (the
+	// original writes the inert flag through the null pointer).
+	bool DiplayDropFlare(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PlayAnimAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// ForceTrigger: every trigger of TriggerType fires its actions
+	// (TriggerClass::FireActions with no object and the undefined waypoint
+	// cell); nothing without a TriggerType.
+	bool ForceTrigger(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// IronCurtainAtWP: [General] IronCurtainInvokeAnim plays once 5
+	// leptons above the middle of waypoint Waypoint's cell, and every
+	// object on that cell and its eight neighbours (the first nine
+	// entries of the cell-spread table) is put under the iron curtain for
+	// [General] IronCurtainDuration frames (slot 85, no source, not a
+	// force shield).
+	bool IronCurtainAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 	// CreateTeam: a team of TeamType for no particular owner
 	// (TeamTypeClass::CreateTeam(null)), made with Unsorted::ScenarioInit
 	// raised by one for the call. Always true.

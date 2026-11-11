@@ -83,6 +83,23 @@ int CounterClass::Increment(int index)
 	return Items[index];
 }
 
+// gamemd 0x49FA70 CounterClass::Decrement(int) (?)
+int CounterClass::Decrement(int index)
+{
+	int count = Capacity;
+	if (count <= index) {
+		if (!SetCapacity(index + 10, nullptr)) { // slot 2
+			return 0;
+		}
+		for (; count < Capacity; ++count) {
+			Items[count] = 0;
+		}
+	}
+	--Items[index];
+	--Total;
+	return Items[index];
+}
+
 // The vector functions the executable holds for DynamicVectorClass<char *> *:
 // each is a template body of runtime/vectorclass.h again (tools/vectors.py
 // compared its normalized pseudocode with a converted instantiation, which

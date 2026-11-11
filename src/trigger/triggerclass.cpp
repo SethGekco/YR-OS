@@ -353,3 +353,13 @@ bool TriggerClass::FireActions(ObjectClass * object, CellStruct cell)
 	}
 	return fired;
 }
+
+// gamemd 0x7268D0 TriggerClass::Save(IStream *, BOOL)
+long TriggerClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

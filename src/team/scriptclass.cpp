@@ -119,3 +119,13 @@ template int DynamicVectorClass<ScriptClass *>::FindItemIndex(ScriptClass * cons
 template int VectorClass<ScriptClass *>::GetItemIndex(ScriptClass * const *) const;
 // gamemd 0x40E840 VectorClass<ScriptClass *>::GetItem(int) const
 template ScriptClass * VectorClass<ScriptClass *>::GetItem(int) const;
+
+// gamemd 0x691690 ScriptClass::Save(IStream *, BOOL)
+long ScriptClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

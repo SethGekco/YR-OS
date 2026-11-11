@@ -500,3 +500,17 @@ void DisplayClass::RemoveAllSight(bool skipBuildings, bool unused)
 		}
 	}
 }
+
+bool DisplayClass::BandJustEnded = false; // 0xA8ED9D
+
+// gamemd 0x4AEAD0 DisplayClass::CancelBand() (?)
+void DisplayClass::CancelBand()
+{
+	if (TacticalClass::Instance != nullptr) {
+		TacticalClass::Instance->ClearBand();
+	}
+	DraggingRectangle = false;
+	unknown_bool_11D0 = false;
+	BandJustEnded = true;
+	SetCursor(0, false); // slot 18
+}

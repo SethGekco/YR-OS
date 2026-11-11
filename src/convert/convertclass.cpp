@@ -4,6 +4,7 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
+#include "graphics/rleblitters.h"
 #include "graphics/xlatblitters.h"
 #include "lighting/alphalightingremapclass.h"
 #include "runtime/color.h"
@@ -174,11 +175,10 @@ ConvertClass::~ConvertClass()
 // gamemd 0x48EBF0 ConvertClass::AllocateBlitters() (?)
 void ConvertClass::AllocateBlitters()
 {
-	// MERGE: the run-length entries (RLEBlitters, +0xD0 on) are left null
-	// in both branches. The executable fills 18 of them on an 8-bit
-	// surface and all 39 on a 16-bit one (the class comment in the header
-	// lists them, with the arguments of the class without "RLE"), but no
-	// RLEBlit... class is declared yet: their slots are not converted.
+	// The run-length entries (RLEBlitters, +0xD0 on) follow the plain ones
+	// in each branch: 18 on an 8-bit surface, 39 on a 16-bit one. MERGE:
+	// the 18 with the alpha buffer (entries 21 to 38, vtables 0x7E5470
+	// down to 0x7E5360) are left null: those classes are not converted.
 	if (BytesPerPixel == 1) {
 		unsigned char * const table = static_cast<unsigned char *>(PaletteData); // +0x174
 		Blitters[0] = new (std::nothrow) BlitPlainXlat<unsigned char>(table); // +0x08  0x7E5B70
@@ -188,6 +188,24 @@ void ConvertClass::AllocateBlitters()
 		Blitters[4] = new (std::nothrow) BlitTransRemapXlat<unsigned char>(ByteColorData, table); // +0x18  0x7E5B10
 		Blitters[5] = new (std::nothrow) BlitTransRemapXlat<unsigned char>(ByteColorData, table); // +0x1C  0x7E5B10
 		Blitters[6] = new (std::nothrow) BlitTransRemapXlat<unsigned char>(ByteColorData, table); // +0x20  0x7E5B10
+		RLEBlitters[0] = new (std::nothrow) RLEBlitTransXlat<unsigned char>(table); // +0xD0  0x7E5B00
+		RLEBlitters[2] = new (std::nothrow) RLEBlitTransZRemapXlat<unsigned char>(&CurrentZRemap, table); // +0xD8  0x7E5AF0
+		RLEBlitters[1] = new (std::nothrow) RLEBlitTransRemapDest<unsigned char>(ByteColorData); // +0xD4  0x7E5AE0
+		RLEBlitters[3] = new (std::nothrow) RLEBlitTransRemapXlat<unsigned char>(ByteColorData, table); // +0xDC  0x7E5AD0
+		RLEBlitters[4] = new (std::nothrow) RLEBlitTransRemapXlat<unsigned char>(ByteColorData, table); // +0xE0  0x7E5AD0
+		RLEBlitters[5] = new (std::nothrow) RLEBlitTransRemapXlat<unsigned char>(ByteColorData, table); // +0xE4  0x7E5AD0
+		RLEBlitters[6] = new (std::nothrow) RLEBlitTransXlatZRead<unsigned char>(table); // +0xE8  0x7E5AC0
+		RLEBlitters[7] = new (std::nothrow) RLEBlitTransZRemapXlatZRead<unsigned char>(&CurrentZRemap, table); // +0xEC  0x7E5AB0
+		RLEBlitters[8] = new (std::nothrow) RLEBlitTransRemapDestZRead<unsigned char>(ByteColorData); // +0xF0  0x7E5AA0
+		RLEBlitters[9] = new (std::nothrow) RLEBlitTransRemapXlatZRead<unsigned char>(ByteColorData, table); // +0xF4  0x7E5A90
+		RLEBlitters[10] = new (std::nothrow) RLEBlitTransRemapXlatZRead<unsigned char>(ByteColorData, table); // +0xF8  0x7E5A90
+		RLEBlitters[11] = new (std::nothrow) RLEBlitTransRemapXlatZRead<unsigned char>(ByteColorData, table); // +0xFC  0x7E5A90
+		RLEBlitters[15] = new (std::nothrow) RLEBlitTransXlatZReadWrite<unsigned char>(table); // +0x10C  0x7E5A80
+		RLEBlitters[16] = new (std::nothrow) RLEBlitTransZRemapXlatZReadWrite<unsigned char>(&CurrentZRemap, table); // +0x110  0x7E5A70
+		RLEBlitters[17] = new (std::nothrow) RLEBlitTransRemapDestZReadWrite<unsigned char>(ByteColorData); // +0x114  0x7E5A60
+		RLEBlitters[18] = new (std::nothrow) RLEBlitTransRemapXlatZReadWrite<unsigned char>(ByteColorData, table); // +0x118  0x7E5A50
+		RLEBlitters[19] = new (std::nothrow) RLEBlitTransRemapXlatZReadWrite<unsigned char>(ByteColorData, table); // +0x11C  0x7E5A50
+		RLEBlitters[20] = new (std::nothrow) RLEBlitTransRemapXlatZReadWrite<unsigned char>(ByteColorData, table); // +0x120  0x7E5A50
 		return;
 	}
 	unsigned short * const table = static_cast<unsigned short *>(PaletteData);   // +0x174
@@ -248,6 +266,27 @@ void ConvertClass::AllocateBlitters()
 	Blitters[47] = new (std::nothrow) BlitTransLucent75AlphaZReadWrite<unsigned short>(whole, alpha(), quarter); // +0xC4  0x7E5600
 	Blitters[48] = new (std::nothrow) BlitTransLucent50AlphaZReadWrite<unsigned short>(whole, alpha(), half); // +0xC8  0x7E55E8
 	Blitters[49] = new (std::nothrow) BlitTransLucent25AlphaZReadWrite<unsigned short>(whole, alpha(), quarter); // +0xCC  0x7E55D0
+	RLEBlitters[0] = new (std::nothrow) RLEBlitTransXlat<unsigned short>(table); // +0xD0  0x7E55C0
+	RLEBlitters[2] = new (std::nothrow) RLEBlitTransZRemapXlat<unsigned short>(&CurrentZRemap, table); // +0xD8  0x7E55B0
+	RLEBlitters[1] = new (std::nothrow) RLEBlitTransDarken<unsigned short>(half); // +0xD4  0x7E55A0
+	RLEBlitters[3] = new (std::nothrow) RLEBlitTransLucent75<unsigned short>(table, quarter); // +0xDC  0x7E5590
+	RLEBlitters[4] = new (std::nothrow) RLEBlitTransLucent50<unsigned short>(table, half); // +0xE0  0x7E5580
+	RLEBlitters[5] = new (std::nothrow) RLEBlitTransLucent25<unsigned short>(table, quarter); // +0xE4  0x7E5570
+	RLEBlitters[6] = new (std::nothrow) RLEBlitTransXlatZRead<unsigned short>(table); // +0xE8  0x7E5560
+	RLEBlitters[7] = new (std::nothrow) RLEBlitTransZRemapXlatZRead<unsigned short>(&CurrentZRemap, table); // +0xEC  0x7E5550
+	RLEBlitters[8] = new (std::nothrow) RLEBlitTransDarkenZRead<unsigned short>(half); // +0xF0  0x7E5540
+	RLEBlitters[9] = new (std::nothrow) RLEBlitTransLucent75ZRead<unsigned short>(table, quarter); // +0xF4  0x7E5530
+	RLEBlitters[10] = new (std::nothrow) RLEBlitTransLucent50ZRead<unsigned short>(table, half); // +0xF8  0x7E5520
+	RLEBlitters[11] = new (std::nothrow) RLEBlitTransLucent25ZRead<unsigned short>(table, quarter); // +0xFC  0x7E5510
+	RLEBlitters[12] = new (std::nothrow) RLEBlitTransLucent75ZReadWarp<unsigned short>(table, quarter); // +0x100  0x7E5500
+	RLEBlitters[13] = new (std::nothrow) RLEBlitTransLucent50ZReadWarp<unsigned short>(table, half); // +0x104  0x7E54F0
+	RLEBlitters[14] = new (std::nothrow) RLEBlitTransLucent25ZReadWarp<unsigned short>(table, quarter); // +0x108  0x7E54E0
+	RLEBlitters[15] = new (std::nothrow) RLEBlitTransXlatZReadWrite<unsigned short>(table); // +0x10C  0x7E54D0
+	RLEBlitters[16] = new (std::nothrow) RLEBlitTransZRemapXlatZReadWrite<unsigned short>(&CurrentZRemap, table); // +0x110  0x7E54C0
+	RLEBlitters[17] = new (std::nothrow) RLEBlitTransDarkenZReadWrite<unsigned short>(half); // +0x114  0x7E54B0
+	RLEBlitters[18] = new (std::nothrow) RLEBlitTransLucent75ZReadWrite<unsigned short>(table, quarter); // +0x118  0x7E54A0
+	RLEBlitters[19] = new (std::nothrow) RLEBlitTransLucent50ZReadWrite<unsigned short>(table, half); // +0x11C  0x7E5490
+	RLEBlitters[20] = new (std::nothrow) RLEBlitTransLucent25ZReadWrite<unsigned short>(table, quarter); // +0x120  0x7E5480
 }
 
 // Each entry through its slot 0 with flag 1, in the executable's order:

@@ -29,6 +29,16 @@ struct StartingTechnoStruct
 	CellStruct Cell;         // +0x04
 };
 
+// What a zone of the base (HouseClass::ZoneInfos) is worth against each
+// kind of attacker (YRpp ZoneInfoStruct).
+struct ZoneInfoStruct
+{
+	int Aircraft = 0;  // +0x00
+	int Armor = 0;     // +0x04
+	int Infantry = 0;  // +0x08
+};
+static_assert(sizeof(ZoneInfoStruct) == 0xC);
+
 // One entry of HouseClass::ScoutNodes (YRpp ScoutStruct).
 struct ScoutStruct
 {
@@ -187,6 +197,7 @@ public:
 	unsigned UnitAltOwner = 0;           // +0x2C8
 	unsigned AircraftAltOwner = 0;       // +0x2CC
 	unsigned BuildingAltOwner = 0;       // +0x2D0
+	int AirportDocks = 0;                // +0x2D4  YRpp's name: the aircraft the house's airports hold
 	int PoweredUnitCenters = 0;          // +0x2D8
 	int CreditsSpent = 0;                // +0x2DC  everything TakeMoney took
 	int OwnedUnits = 0;                  // +0x2E8
@@ -236,6 +247,8 @@ public:
 	int WhoLastHurtMe = -1;              // +0x548C  a house index
 	CellStruct BaseSpawnCell{};          // +0x5490
 	CellStruct BaseCenter{};             // +0x5494  set by map actions 137 and 138
+	int Radius = 0;                      // +0x5498  YRpp's name: the base's radius in leptons
+	ZoneInfoStruct ZoneInfos[5]{};       // +0x549C  the base and the zones north, east, south and west of it
 	unsigned RadarVisibleTo = 0;         // +0x54E4  one bit per house ArrayIndex (YRpp IndexBitfield): the houses that see what this one reveals
 	int PointTotal = 0;                  // +0x54E8  (?) the running score; the offset is GiveTiberium's, the name YRpp's for it
 	int PreferredTargetType = 0;         // +0x54EC  YRpp QuarryType
@@ -684,6 +697,136 @@ public:
 	// (AdjustPowerDrain), its type's Storage to TotalStorage and the ore
 	// it holds to OwnedTiberium. `ownerChange` is not read.
 	void RegisterGain(TechnoClass * techno, bool ownerChange);
+
+	// Takes a techno out of what the house owns (the mirror image of
+	// AddTracking): CountedAsOwned is cleared whatever follows; a type that
+	// is Insignificant or DontScore changes nothing else. By kind: a
+	// vehicle leaves OwnedUnits (and OwnedNavy when its type is Naval and
+	// carries no passengers), an aircraft OwnedAircraft, a building
+	// OwnedBuildings (OwnedUnits when it is strange or undeploys into a
+	// ResourceGatherer), an infantry OwnedInfantry when its
+	// CountedAsOwnedSpecial is set (which is cleared). Every kind takes one
+	// from its Owned...Types counter at the type's index (the Built...Types
+	// trackers keep their counts).
+	void RemoveTracking(TechnoClass * techno);
+
+	// (?) A random cell of one of five zones around the base centre
+	// (GetBaseCenter; the scenario's random numbers): zone 0 is the base
+	// itself, within Radius (kept between 0x300 and 0x800 leptons) of the
+	// centre in any direction (MapClass::GetRandomCoordsNear, centred on
+	// its cell); zones 1 to 4 lie Radius to twice Radius away, within an
+	// eighth of a turn either side of north, east, south and west. A
+	// result outside the usable area is moved into it
+	// (MapClass::ClampToUsableArea). With no base centre, or any other
+	// zone number, zone 0's cell is answered, and for zone 0 the unset
+	// centre itself. Returns `result`. Named by behavior.
+	CellStruct * RandomCellInZone(CellStruct * result, int zone);
+
+	// The house's production line of a kind of type is looked over
+	// (YRpp's name; `kind` is AircraftType, BuildingType (the defenses'
+	// line for BuildCat 5), InfantryType or UnitType (the ships' line with
+	// `naval`); nothing for any other kind or without a line): queued
+	// orders no building of the house can build any more (slot 37
+	// FindFactory, occupied factories counting, power not required) leave
+	// the queue. Then the object in production: when nothing can build it,
+	// production is abandoned and the next order started; when only
+	// unpowered factories can, it is put on hold (and the player's sidebar
+	// tab repainted); when it was on hold but not by hand, it resumes. A
+	// line left with no object and no orders is deleted.
+	void Update_FactoriesQueues(AbstractType kind, bool naval, int buildCat);
+
+	// Grants the house every superweapon one of its buildings gives
+	// (YRpp's name): for each superweapon that is not present yet (or is
+	// one-time), a building on the map that names it (the type of one of
+	// its upgrades, or its own first or second active superweapon) has it
+	// granted (SuperClass::Grant, announced for the player, on hold when
+	// the house's power output is below its drain) unless the type is
+	// DisableableFromShell and superweapons are switched off; the
+	// player's sidebar gets the cameo and a repaint. Nothing for a
+	// defeated house.
+	void AISupers();
+
+	// (?) Whether the house may not have another `type` for now: a type's
+	// BuildLimit above zero against what the house owns of it (infantry:
+	// VehicleThief types count hijackers inside the house's vehicles too),
+	// a limit of zero or below against what its factories ever produced;
+	// either way plus what the kind's production line holds of it
+	// (FactoryClass::CountTotal). An AirportBound aircraft type instead
+	// compares the active and ordered aircraft of every [General]
+	// PadAircraft type with AirportDocks. True for a null type; false for
+	// anything that is not an aircraft, building, infantry or unit type.
+	// Not const: reading a count may grow the house's counters. Named by
+	// behavior.
+	bool IsAtBuildLimit(TechnoTypeClass * type);
+
+	// Sells the wall at `cell` (YRpp's name): the overlay there must be a
+	// Wall owned by a house a human controls and be what a sellable
+	// building type turns into (ToOverlay). The player hears the rules'
+	// SellSound unless `silent` (?); the overlay, its frame and its owner
+	// are cleared, the cell worked out afresh, its neighbours' joins, the
+	// radar and the path-finder's zones updated, and whatever aimed at
+	// the cell told to stop. See the function for two quirks (whose wall
+	// it is; no refund). Nothing for the zero cell.
+	void SellWall(CellStruct const & cell, bool silent);
+
+	// (?) This house takes control of every building of `other` (from the
+	// last of its list): the building changes owner (slot 245, not
+	// announced) and remembers `other` as its original owner and this
+	// house as the one controlling it. Named by behavior (the map action
+	// 0x6E0CA0 calls it).
+	void TakeControlOfBuildings(HouseClass * other);
+
+	// (?) Gives back every building of this house (from the last of its
+	// list) whose original owner is `other`: it changes owner to `other`
+	// (slot 245, not announced) and forgets both houses. Named by behavior
+	// (the map action 0x6E0D00 calls it).
+	void ReturnControlOfBuildings(HouseClass * other);
+
+	// (?) The zone a position lies in: -1 for the zero position and for
+	// one more than four times Radius from the base centre, 0 within
+	// Radius of it, else by the direction from the centre (see the
+	// function for the quirk: the answers are 1, 2 and 4 only). Named by
+	// behavior.
+	int WhichZone(CoordStruct const & coords) const;
+
+	// (?) Works out the base centre and its radius from the buildings on
+	// the map: BaseSpawnCell becomes a free cell (MapClass::NearByLocation)
+	// near the average position of the buildings, each weighted by one
+	// more than its cost in thousands; Radius the summed distances of the
+	// buildings from the centre over the summed weights, at least 0x200
+	// (0x200 with one building's weight or less); ZoneInfos sum, per zone
+	// (WhichZone), what the buildings there are worth against armor, air
+	// and infantry. Without buildings (OwnedBuildings 0) all three are
+	// left cleared. Named by behavior.
+	void RecalcCenter();
+
+	// (?) Where a techno of the house should go to gather: a free cell
+	// (MapClass::NearByLocation, one cell, moving on foot, bridges
+	// allowed, in the movement zone of the techno's own cell) near a
+	// random cell of a zone (RandomCellInZone): the base (zone 0) for a
+	// techno worth nothing against air, armor and infantry (slots 181 to
+	// 183), a random one of zones 1 to 4 for any other. Returns `result`.
+	// Named by behavior.
+	CellStruct * WhereToGo(CellStruct * result, TechnoClass * techno);
+
+
+	// Takes a techno out of what the house has active (the mirror image of
+	// RegisterGain): CountResourceGatherers / -Destinations by the type's
+	// flags; the sidebar is told (SidebarClass::OnTechnoDestroyed); the
+	// type's cost for this house leaves the total RegisterGain added it to;
+	// one less in the kind's Active...Types counter unless the type is
+	// DontScore. A building also leaves CountWarfactories (a WeaponsFactory
+	// type that is not Naval), flags the house for a power recheck and
+	// takes its type's Storage from TotalStorage; the ore it holds leaves
+	// OwnedTiberium, or with `cashInStorage` (?) is taken out of the
+	// building and credited as GiveTiberium does, each kind's amount
+	// truncated to a whole number first. A building that powers a unit
+	// type (PowersUnit) and had registered as a source of that power is
+	// unregistered; when it was the house's last one (PoweredUnitCenters
+	// reaches 0), every techno of that type the house has on the map is
+	// deactivated, and if any was, the player whose house this is hears
+	// EVA_RobotTanksOffline (in a running game, outside scenario setup).
+	void RegisterLoss(TechnoClass * techno, bool cashInStorage);
 
 	// (?) Adds `delta` to PowerDrain and redraws the selected power plants
 	// (RedrawSelectedPowerPlants). When that takes the house into or out

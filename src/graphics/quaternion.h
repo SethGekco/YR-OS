@@ -7,6 +7,16 @@
 // (class Quaternion). Converted: FromAxis (0x646480), Slerp (0x646590).
 struct Quaternion
 {
+	// Nothing set (value-initialization gives zeros).
+	Quaternion() = default;
+
+	// (?) The four parts as given. The executable's one out-of-line copy
+	// stores four words (the identity (0, 0, 0, 1) of the BounceClass
+	// quaternions goes through it); Ghidra's library match calls it
+	// CRect::CRect.
+	// gamemd 0x645C30 Quaternion::Quaternion(float, float, float, float) (?)
+	Quaternion(float x, float y, float z, float w) : X(x), Y(y), Z(z), W(w) {}
+
 	// The rotation of `angle` radians about `axis` (normalized first; a
 	// zero axis is used as it is): (axis sin(angle/2), cos(angle/2)),
 	// written to `result`. Float policy: the x87 works in 80 bits and

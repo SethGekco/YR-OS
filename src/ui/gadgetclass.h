@@ -58,6 +58,17 @@ public:
 	// Slot 9: drops focus, then leaves the list; the list's head.
 	LinkClass * Remove() override;
 
+	// YRpp's name: the colour scheme the gadgets are drawn in. Finds the
+	// scheme named by ColorSchemeName ("Grey") with one shade row
+	// (ColorScheme::Find) and answers its ArrayIndex, the dword at its
+	// start (one more than its index in ColorScheme::Array); 0 when there
+	// is no such scheme. (YRpp declares a pointer.)
+	static int GetColorScheme();
+
+	// The name GetColorScheme looks for: the pointer at 0x822724, to the
+	// text "Grey" at 0x822728.
+	static char const * ColorSchemeName;
+
 	// Slot 11: draws every gadget from this one to the end of the list.
 	virtual void DrawAll(bool forced);
 	// Slot 12: deletes every gadget of the list, from its head.

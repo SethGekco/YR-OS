@@ -106,7 +106,8 @@ extern Surface * Alternate; // 0x887310
 // 4, 5 and 6 BlitTransRemapXlat(ByteColorData, table).
 //
 // The run-length table, 16-bit (the classes take the arguments of the
-// class without "RLE"; none of them is declared yet, see AllocateBlitters):
+// class without "RLE"; graphics/rleblitters.h has those without the alpha
+// buffer, 0 to 20; the rest stay null, see AllocateBlitters):
 //    0 RLEBlitTransXlat            13 ..Lucent50ZReadWarp        26 RLEBlitTransXlatAlphaZRead
 //    1 RLEBlitTransDarken          14 ..Lucent25ZReadWarp        27 ..ZRemapXlatAlphaZRead
 //    2 RLEBlitTransZRemapXlat      15 RLEBlitTransXlatZReadWrite 28 ..Lucent75AlphaZRead

@@ -936,3 +936,61 @@ bool BuildingClass::IsReadyToCloak() const
 	}
 	return true;
 }
+
+#include "drawing/drawing.h"
+#include "game/globals.h"
+#include "graphics/surface.h"
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x43CEA0 BuildingClass::DrawIfVisible(RectangleStruct *, bool, DWORD)
+// (Ghidra's FUN_0043CEA0; slot 65 of BuildingClass's vtable, YRpp's name.
+// From the disassembly: the pseudocode drops the arguments of the calls.)
+bool BuildingClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+{
+	if (!Unsorted::ArmageddonMode && Game::hWnd != nullptr) { // 0xA8ED6B, 0xB73550
+		if (!force && !NeedsRedraw) { // +0x80
+			return false;
+		}
+		if (!IsOnMap) { // +0x74
+			return false;
+		}
+		if (InLimbo) { // +0x81
+			return false;
+		}
+	}
+	NeedsRedraw = false;
+	RectangleStruct cut;
+	Drawing::Intersect(&cut, *bounds, DSurface::ViewBounds, nullptr, nullptr); // 0x886FA0
+	*bounds = cut;
+
+	int const viewX = DSurface::ViewBounds.X;
+	int const viewY = DSurface::ViewBounds.Y;
+	RectangleStruct picture;
+	GetRenderDimensions(&picture); // slot 75
+	int const left = picture.X + viewX;
+	int const top = picture.Y + viewY;
+	int const right = picture.Width + left;
+	int const bottom = picture.Height + top;
+	if (bounds->X >= right || bounds->Y >= bottom || bounds->X + bounds->Width <= left
+		|| bounds->Y + bounds->Height <= top) {
+		return false;
+	}
+
+	CoordStruct where;
+	Point2D point;
+	TacticalClass::Instance->CoordsToClient(GetRenderCoords(&where), &point); // slot 43
+	if (bounds->X > DSurface::ViewBounds.X) {
+		point.X += DSurface::ViewBounds.X - bounds->X;
+	}
+	if (bounds->Y > DSurface::ViewBounds.Y) {
+		point.Y += DSurface::ViewBounds.Y - bounds->Y;
+	}
+	if (static_cast<unsigned char>(unknown) != 0) {
+		if (!IsFogged) { // +0x6E7
+			Draw(point, *bounds); // slot 313
+		}
+	} else {
+		DrawIt(&point, bounds); // slot 69
+	}
+	return true;
+}

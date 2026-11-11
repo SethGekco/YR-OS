@@ -191,10 +191,11 @@ public:
 // parameter counts are the executable's (the `ret` of each slot): Copy takes
 // ten words, Copy_Tinted eleven.
 //
-// Only the base is declared: ConvertClass (convert/convertclass.h) keeps a
-// table of these and frees them through slot 0. None of the 45 class
-// templates that derive from it (the 51 RLEBlit... vtables 0x7E5360 to
-// 0x7E5B00) has its slots converted yet.
+// ConvertClass (convert/convertclass.h) keeps a table of these and frees
+// them through slot 0. Of the 45 class templates that derive from it (the
+// 51 RLEBlit... vtables 0x7E5360 to 0x7E5B00) graphics/rleblitters.h has
+// the 27 without the alpha buffer (33 vtables); the 18 with it are not
+// converted yet.
 class RLEBlitter
 {
 public:

@@ -970,3 +970,49 @@ void Audio::Resume()
 		Device->ResumeChannels(1); // a tail jump
 	}
 }
+
+#include "audio/audiostream.h"
+
+// gamemd 0x404E70 AudioEventTag::DestroyAll() (?)
+void AudioEventTag::DestroyAll()
+{
+	if (AudioController::SystemStarted == 0) { // 0x87E2A0
+		return;
+	}
+	// The next entry is read before the event goes.
+	for (AudioListNode * node = List.Next; node != &List;) { // 0x87E180
+		AudioListNode * const next = node->Next;
+		AudioEventTag * const event = static_cast<AudioEventTag *>(node);
+		event->Stop(); // 0x4052F0, in line
+		event->Remove();
+		event->Stamp = 0; // +0x138
+		if ((event->Flags & 0x80) != 0) {
+			::operator delete(static_cast<void *>(event));
+		} else if (Pool != nullptr) {
+			// The pool pointer is read without a null check; no pool
+			// takes nothing back here.
+			Pool->Give(event);
+		}
+		--Count; // 0x87E28C
+		node = next;
+	}
+}
+
+// gamemd 0x406E80 Audio::StopEffects() (?)
+void Audio::StopEffects()
+{
+	if (Device != nullptr) { // 0x87E728
+		Device->HaltChannels(1);
+	}
+	AudioEventTag::DestroyAll(); // a tail jump
+}
+
+// gamemd 0x406EE0 Audio::StopAll() (?)
+void Audio::StopAll()
+{
+	if (Device != nullptr) {
+		Device->HaltChannels(1);
+	}
+	AudioEventTag::DestroyAll();
+	AudioStream::HaltAll(); // a tail jump
+}

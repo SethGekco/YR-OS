@@ -10,7 +10,18 @@
 class UnitTypeClass : public TechnoTypeClass
 {
 public:
+	// gamemd 0x748170 UnitTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::UnitType; }
+
+	// (Slot 12, Size, 0x748160: mov eax, 0xE78. Not declared: the name
+	// would hide TechnoTypeClass's Size field, which
+	// tests/miscwave5b_test.cpp writes through UnitTypeClass objects.)
+
+	// Slot 35 (+0x8C): a new vehicle of this type for `owner` (operator
+	// new and the UnitClass constructor 0x7353C0); null when the
+	// allocation fails. While UnitClass is still abstract here nothing is
+	// made (GameNew, runtime/gamenew.h).
+	ObjectClass * CreateObject(HouseClass * owner) override;
 
 	// Slot 16 (+0x40): mov eax, [ecx+0xDF8].
 	// gamemd 0x748180 UnitTypeClass::GetArrayIndex() const
@@ -37,6 +48,9 @@ public:
 
 	int ArrayIndex = -1; // +0xDF8  index in UnitTypeClass::Array
 	bool Harvester = false; // +0xE0E
+	bool Weeder = false; // +0xE0F
+	bool IsSimpleDeployer = false; // +0xE13
+	bool NonVehicle = false; // +0xE1B
 	bool SmallVisceroid = false; // +0xE18
 	bool LargeVisceroid = false; // +0xE19
 

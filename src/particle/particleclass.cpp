@@ -211,3 +211,11 @@ CellStruct * ParticleClass::GetFoundationData(bool includeBib) const
 	static CellStruct terminator[1] = {{0x7FFF, 0x7FFF}};
 	return terminator;
 }
+
+// gamemd 0x62D810 ParticleClass::Save(IStream *, BOOL)
+long ParticleClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	unknown_130 = 1; // +0x130
+	return result;
+}

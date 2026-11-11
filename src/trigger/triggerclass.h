@@ -4,6 +4,8 @@
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class HouseClass;
 class ObjectClass;
 class TechnoClass;
@@ -19,6 +21,11 @@ class TriggerTypeClass;
 class TriggerClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 10 (+0x28): `object` has died. A dead type or house is forgotten;
 	// a dead next trigger is skipped over. `removed` is not read.
 	void PointerExpired(AbstractClass * object, bool removed) override;

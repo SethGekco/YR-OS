@@ -430,3 +430,13 @@ bool TagClass::RaiseEvent(int event, ObjectClass * object, CellStruct cell, bool
 	}
 	return fired;
 }
+
+// gamemd 0x6E57A0 TagClass::Save(IStream *, BOOL)
+long TagClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}

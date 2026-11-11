@@ -220,3 +220,9 @@ template int DynamicVectorClass<TemporalClass *>::FindItemIndex(TemporalClass * 
 template int VectorClass<TemporalClass *>::GetItemIndex(TemporalClass * const *) const;
 // gamemd 0x71B290 VectorClass<TemporalClass *>::GetItem(int) const
 template TemporalClass * VectorClass<TemporalClass *>::GetItem(int) const;
+
+// gamemd 0x71A700 TemporalClass::Save(IStream *, BOOL)
+long TemporalClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}

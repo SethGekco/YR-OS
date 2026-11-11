@@ -101,11 +101,12 @@ public:
 	// part follow (the members' and bases' own destructors here).
 	~TechnoClass() override;
 
-	// Slot 15 (+0x3C). 0x6F9DC0 is vtable-only: mov eax, [ecx+0x21C].
+	// Slot 15 (+0x3C): mov eax, [ecx+0x21C].
+	// gamemd 0x6F9DC0 TechnoClass::GetOwningHouse() const
 	HouseClass * GetOwningHouse() const override { return Owner; }
 
-	// Slot 33 (+0x84). 0x6F3270 is vtable-only: a jump through slot 34, so
-	// the type the concrete class answers.
+	// Slot 33 (+0x84): a jump through slot 34, so the type the concrete
+	// class answers.
 	TechnoTypeClass * GetTechnoType() const override;
 
 	// Slot 37 (+0x94): a building whose type is Repairable and whose health
@@ -121,7 +122,7 @@ public:
 	// offset.
 	CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const override;
 
-	// Slot 63 (+0xFC). 0x703850 is vtable-only: Uncloak(false).
+	// Slot 63 (+0xFC): Uncloak(false).
 	void Reveal() override;
 
 	// Slot 73 (+0x124): ObjectClass's Mark; when it did something and the
@@ -177,7 +178,8 @@ public:
 	// the coordinates: slot 234 asked about that cell.
 	bool IsCloseEnough3D(CoordStruct const * coords, int weaponIndex) const override;
 
-	// Slot 117 (+0x1D4). 0x70C5B0 is vtable-only: mov al, [ecx+0x270].
+	// Slot 117 (+0x1D4): mov al, [ecx+0x270].
+	// gamemd 0x70C5B0 TechnoClass::IsBeingWarpedOut() const
 	bool IsBeingWarpedOut() const override { return BeingWarpedOut; }
 
 	// Slots 118 and 119 (+0x1D8, +0x1DC), ObjectClass's slots: phasing
@@ -193,10 +195,13 @@ public:
 	// BuildingClass also counts a firing garrison.
 	virtual bool IsArmed() const;
 
-	// Slot 172 (+0x2B0), YRpp's name. Pure: the body (0x70C620, vtable-only)
-	// compares the object's cell with the tactical view through code that
-	// is not converted.
-	virtual bool vt_entry_2B0() const = 0;
+	// Slot 172 (+0x2B0), YRpp's name: whether the ground of another cell
+	// is drawn over the object: the cell TacticalClass::GetCoveringCell
+	// finds for its position is not the cell it stands in (slot 110).
+	// Without a tactical view the answer is no (the original hands the
+	// null view on; the callee reads nothing of it). No class overrides
+	// it; tests/fakes.h still answers false.
+	virtual bool vt_entry_2B0() const;
 
 	// Slot 176 (+0x2C0): the threat this object poses: the type's
 	// ThreatPosed; a garrisoned building's occupants times [General]
@@ -424,10 +429,10 @@ public:
 	virtual bool IsReadyToCloak() const;
 
 	// Slot 245 (+0x3D4): the object changes hands to `house`; whether it
-	// did. Pure: TechnoClass's body (0x7014A0) waits for
-	// HouseClass::RemoveTracking 0x4FF550 and RegisterLoss 0x5025F0 (its
-	// other two callees, ForgetPlannedPath 0x638840 and
-	// UnitClass::IsDeployingOrUndeploying 0x746DB0, are converted);
+	// did. Pure: every callee of TechnoClass's body (0x7014A0) is
+	// converted now, but it counts in HouseClass's KilledUnitsOfHouses
+	// (+0x53E4) and KilledBuildingsOfHouses (+0x5438), which that header
+	// does not declare;
 	// FootClass (0x4DBED0), BuildingClass (0x448260) and UnitClass
 	// (0x7463A0) override it. tests/fakes.h records the call.
 	virtual bool SetOwningHouse(HouseClass * house, bool announce) = 0;
@@ -523,6 +528,16 @@ public:
 	// TechnoClass's entry is the shared return-zero stub 0x4C9150, and
 	// FootClass and BuildingClass each hold an unconverted body.
 	virtual bool ForceCreate(CoordStruct & coord, unsigned unknown) = 0;
+
+	// Slots 293 and 294 (+0x494, +0x498), YRpp RadarTrackingStart /
+	// RadarTrackingStop: the radar starts (RadarClass::TrackObject) or
+	// stops (UntrackObject) showing the object at its RadarPosition, and
+	// IsRadarTracked says which. AircraftClass, FootClass, InfantryClass
+	// and UnitClass share the bodies; BuildingClass has its own
+	// (0x456580, 0x4565E0, not declared: a building runs these
+	// meanwhile).
+	virtual void RadarTrackingStart();
+	virtual void RadarTrackingStop();
 
 	// Slot 295 (+0x49C): asks the radar to redraw the pixel this object
 	// was last drawn at (RadarPosition). BuildingClass overrides it.
@@ -792,6 +807,72 @@ public:
 	// flags pass unchanged, otherwise bits 2 or 4 are added by the phase of
 	// a 256-frame cycle since the disguise was made.
 	virtual unsigned GetDisguiseFlags(unsigned existingFlags) const;
+
+	// (?) Whether the object is close enough to `target` for an attack
+	// it starts by itself: with a NeverUse weapon in the slot
+	// GetSecondaryWeaponIndex names (slot 250) that weapon must reach
+	// (slot 234); otherwise the weapon it would pick must (slot 235).
+	// Named by behavior.
+	bool IsCloseEnoughAuto(AbstractClass * target) const;
+
+	// (?) Whether the weapon the object would pick against the cell under
+	// `coords` (slot 185) reaches that cell (slot 234). Named by behavior.
+	bool IsCloseEnoughToAttackCoords(CoordStruct const * coords) const;
+
+	// (?) Whether `index` names a weapon slot of this object: -1, 0 and 1
+	// always; a higher one below the type's WeaponCount when the type has
+	// multiple turrets. Named by behavior.
+	bool IsValidWeaponIndex(int index) const;
+
+	// (?) A targeting timer with more than 10 frames left is restarted
+	// with 4 to 8 frames (one draw of the scenario's generator); nothing
+	// while a scenario is being set up. Named by behavior.
+	void HurryTargetingTimer();
+
+	// (?) Whether the object may drive into a tank bunker: a Bunkerable
+	// type with a Turret, a weapon in the turret's slot (slot 253), a
+	// SpeedType other than 3, and no parasite inside a foot. Named by
+	// behavior.
+	bool CanEnterBunker() const;
+
+	// (?) Stops draining: the drain animation is told to go (slot 62) and
+	// forgotten; the drained object no longer names this one, its owner is
+	// flagged to recheck its power, and it is forgotten. Named by
+	// behavior.
+	void StopDraining();
+
+	// (?) `passenger` joins the passengers (PassengersClass::AddPassenger),
+	// and for a passenger that is not null the type's EnterTransportSound
+	// plays at the object's position. Named by behavior.
+	void AddPassenger(FootClass * passenger);
+
+	// (?) A number from 0 to 399 that differs from object to object: the
+	// object's id plus WarpFactor (truncated), modulo 400 (the remainder
+	// keeps the sum's sign). UnitClass's drawing reads it. Named by
+	// behavior.
+	int GetWarpPhase() const;
+
+	// (?) Two statics that set globals nothing converted reads yet, named
+	// by address: the timer at 0xB0EA80 is started with 25 frames; the
+	// byte at 0x843108 takes `value` (a __fastcall with the byte in CL).
+	static void StartTimer_B0EA80();
+	static void Set_843108(bool value);
+	static CDTimerClass Timer_B0EA80;   // 0xB0EA80
+	static bool Flag_843108;            // 0x843108
+
+	// Switches the object off (an EMP, a power outage for robot tanks):
+	// it is sent to guard (slot 244) and deselected (slot 84), a foot's
+	// locomotor loses its power (ILocomotion slot 23), the type's
+	// DeactivateSound plays at its position when it was active and the
+	// type has one, and Deactivated is set. Nothing at all for an object
+	// that is tethered to a radio contact which is the building on the
+	// cell it stands on (a unit docked on its building).
+	void Deactivate();
+
+	// Switches it on again: sent to guard, a foot's locomotor gets its
+	// power back (slot 22), the type's ActivateSound plays when it was
+	// deactivated and the type has one, and Deactivated is cleared.
+	void Reactivate();
 
 	// YRpp's Unsorted::MoveFeedback (the [Options] MoveFeedback switch;
 	// the executable's data starts it at 1). MERGE: lives here until the

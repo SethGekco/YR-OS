@@ -206,3 +206,9 @@ template int DynamicVectorClass<ParasiteClass *>::FindItemIndex(ParasiteClass * 
 template int VectorClass<ParasiteClass *>::GetItemIndex(ParasiteClass * const *) const;
 // gamemd 0x62B0C0 VectorClass<ParasiteClass *>::GetItem(int) const
 template ParasiteClass * VectorClass<ParasiteClass *>::GetItem(int) const;
+
+// gamemd 0x6296B0 ParasiteClass::Save(IStream *, BOOL)
+long ParasiteClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}

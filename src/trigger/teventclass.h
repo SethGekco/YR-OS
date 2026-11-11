@@ -3,6 +3,8 @@
 #include "abstract/abstractclass.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class HouseClass;
 class ObjectClass;
 class TeamTypeClass;
@@ -18,6 +20,11 @@ struct CDTimerClass;
 class TEventClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 16 (+0x40): the event's index in its array.
 	// gamemd 0x71FA70 TEventClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

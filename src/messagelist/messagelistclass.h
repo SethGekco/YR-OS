@@ -83,6 +83,29 @@ public:
 	int TrimMessage(WideChar * dest, WideChar * source, int minCharacters, int maxCharacters,
 		int scanDirection);
 
+	// Adds a line: "name:" (when a name is given) and as much of `message`
+	// as fits the list's width less eight pixels (whole words, at most
+	// 111 characters); what is left over follows on lines of its own,
+	// added silently. A full list loses its first line. The line gets the
+	// colour scheme, `style` with bit 0x8000 set, the caller's `id`, a
+	// deadline `timeout` ticks from now on the tick stopwatch (-1: it
+	// stays) and one of the fourteen text buffers. Unless `silent` (YRpp:
+	// SinglePlayer) the rules' IncomingMessage sound plays and the line
+	// types itself out (in a LAN or Internet game only with that kind's
+	// flag below). Answers the label of the first line; null for no text,
+	// no font, no room beside the name, a full list without a first line,
+	// or no free buffer.
+	TextLabelClass * AddMessage(WideChar const * name, int id, WideChar const * message, int colorSchemeIndex,
+		unsigned style, int timeout, bool silent);
+
+	// (?) Whether a new line types itself out in a LAN game (GameMode 3)
+	// and in an Internet game (4): two bytes inside the session object
+	// (SessionClass::Instance + 0x1FC0 and + 0x1FC1) that YRpp does not
+	// name. Named by behavior. MERGE: SessionClass fields once the upper
+	// range's header declares them.
+	static bool AnimateLanMessages;      // 0xA8D1F8
+	static bool AnimateInternetMessages; // 0xA8D1F9
+
 	// Stacks the lines downwards from the list's Y, one line lower when a
 	// typed line sits at the top.
 	void ComputeY();

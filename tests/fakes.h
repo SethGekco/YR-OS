@@ -174,10 +174,12 @@ public:
 		LastDamageHouse = attackingHouse;
 		return DamageResult;
 	}
-	// ObjectClass slot 65: BuildingClass's (0x43CEA0), TerrainClass's
-	// (0x71CC50) and UnitClass's (0x73B0B0) bodies are not converted:
-	// those record the call and answer DrawIfVisibleResult; everything
-	// else runs the nearest converted body (ObjectClass's, AnimClass's).
+	// ObjectClass slot 65: TerrainClass's (0x71CC50) and UnitClass's
+	// (0x73B0B0) bodies are not converted: those record the call and
+	// answer DrawIfVisibleResult, and so does a building (a recorder;
+	// BuildingClass's converted body, 0x43CEA0, is tested by its qualified
+	// name); everything else runs the nearest converted body
+	// (ObjectClass's, AnimClass's).
 	virtual bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
 	{
 		if constexpr (std::is_base_of_v<BuildingClass, Base> || std::is_base_of_v<TerrainClass, Base>
@@ -190,6 +192,14 @@ public:
 		} else {
 			return this->Base::DrawIfVisible(bounds, force, unknown);
 		}
+	}
+	// BuildingClass slot 313 (0x43DA80, not converted): records what it
+	// was asked to draw.
+	virtual void Draw(Point2D const & point, RectangleStruct const & rect)
+	{
+		++BuildingDraws;
+		LastBuildingDrawPoint = point;
+		LastBuildingDrawRect = rect;
 	}
 	// ObjectClass slot 75: BuildingClass's (0x455C20) and TerrainClass's
 	// (0x71D160) bodies are not converted: those answer RenderDimensions;
@@ -399,6 +409,9 @@ public:
 	DamageState DamageResult = DamageState::Unaffected;
 	RectangleStruct RenderDimensions{0, 0, 0, 0};
 	int DrawsIfVisible = 0;
+	int BuildingDraws = 0;
+	Point2D LastBuildingDrawPoint{0, 0};
+	RectangleStruct LastBuildingDrawRect{0, 0, 0, 0};
 	bool LastDrawForced = false;
 	bool DrawIfVisibleResult = false;
 	int RadarFlashes = 0;

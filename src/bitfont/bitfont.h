@@ -70,6 +70,47 @@ public:
 	// Stores `value` at +0x20 (YRpp SetField20).
 	void SetField20(int value);
 
+	// (?) The overlap of two inclusive boxes: when `a` and `b` share at
+	// least one pixel `result` is `a` cut to `b` and the answer is true;
+	// otherwise `result` is (0, 0, -1, -1) and the answer false. `result`
+	// may be `a`. A member in the executable that never reads the font.
+	// Named by behavior.
+	static bool ClipBounds(LTRBStruct * result, LTRBStruct const * a, LTRBStruct const * b);
+
+	// Locks `surface` for drawing: its pixels at (0, 0) (slot 23) become
+	// pGraphBuffer and half its pitch (slot 29) PitchDiv2. Bounds that are
+	// all zero become the whole surface, (0, 0) to (width - 1, height - 1);
+	// others are cut to it (ClipBounds; bounds that miss the surface end as
+	// (0, 0, -1, -1)). YRpp declares a bool; the register holds leftovers
+	// (the height less one, or ClipBounds' answer), which no caller reads.
+	void Lock(Surface * surface);
+
+	// Draws one character with its top left at (`x`, `y`) of the locked
+	// surface and answers where the next one goes: `x` plus the glyph's
+	// width plus CharSpacing. `color` -1 draws in Color.
+	//  - A tab draws nothing: the answer is the next stop, the stops being
+	//    TabWidth apart counted from field_20 (where the text started).
+	//  - A character the symbol table lacks is drawn as DefaultGlyph in
+	//    the colour xor 0x5555; without a default glyph, and without a
+	//    locked surface, nothing happens and the answer is `x`.
+	//  - With field_41 set the glyph is cut to Bounds: one that misses
+	//    them is not drawn (the pen still moves on).
+	// A glyph is one byte of width, then FontHeight rows of GlyphRowBytes
+	// bytes, the leftmost pixel in bit 7. Quirk kept: a glyph of width 0
+	// still draws the first column of every row.
+	int Blit(WideChar character, int x, int y, int color);
+
+	// (?) Draws `text` from (`x`, `y`) character by character (CR and LF
+	// are skipped, the rest goes through Blit in Color) and answers the
+	// pen position after the last one; at most `maxChars` characters when
+	// that is not 0. With `fade` not 0 only the first `fade` characters
+	// are drawn, the last eight of them blended toward white (31/256 more
+	// with each character, the last one 248/256), and the answer for a
+	// longer text is the pen position plus the width of what was left out
+	// (GetTextDimension of the rest, unwrapped). Color is as before
+	// afterwards. Named by behavior.
+	int PrintFaded(WideChar const * text, int x, int y, int maxChars, int fade);
+
 	// (?) Stores `value` in the flag at +0x41 and answers what it held.
 	// Named after YRpp's field_41.
 	bool SetField41(bool value);
@@ -78,6 +119,7 @@ public:
 	unsigned char * DefaultGlyph = nullptr;   // +0x08  glyph used for characters the table lacks (?) YRpp: Pointer_8
 	short * pGraphBuffer = nullptr;           // +0x0C  the locked surface's pixels
 	int PitchDiv2 = 0;                        // +0x10  its pitch in 16-bit pixels
+	int GlyphRowBytes = 0;                    // +0x18  (?) YRpp: field_18; bytes in one row of a glyph
 	int LineHeight = 0;                       // +0x1C  (?) YRpp: field_1C
 	int field_20 = 0;                         // +0x20  YRpp's name
 	unsigned short Color = 0;                 // +0x24
@@ -85,4 +127,18 @@ public:
 	int CharSpacing = 0;                      // +0x2C  (?) YRpp: State_2C; pixels added to every glyph's width
 	LTRBStruct Bounds{};                      // +0x30
 	bool field_41 = false;                    // +0x41  YRpp's name
+};
+
+// The text printer (YRpp BitText, the object at 0x89C4B8): it has no state
+// the converted code reads.
+class BitText
+{
+public:
+	// Draws `text` on `surface` in `font` from (`x`, `y`): the font locks
+	// the surface, notes `x` as the start of the line (SetField20), draws
+	// (BitFont::PrintFaded with `maxChars` and `fade`) and unlocks; the
+	// answer is the pen position afterwards, `x` without a font.
+	int Print(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int maxChars, int fade);
+
+	static BitText Instance; // 0x89C4B8
 };

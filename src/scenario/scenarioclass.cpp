@@ -184,3 +184,109 @@ void ScenarioClass::SetFileName(char const * name)
 		FileName[sizeof(FileName) - 1] = 0;
 	}
 }
+
+#include "audio/audiocontroller.h"
+#include "pending/seams_upper.h"
+#include "runtime/systemtimer.h"
+#include "session/sessionclass.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/wwmouseclass.h"
+
+bool ScenarioClass::InputLocked = false;               // 0xA8ED9C
+bool ScenarioClass::InputWasLockedBeforePause = false; // 0xB054CC
+int ScenarioClass::InputUnlockFrame = 0;               // 0xB07784
+
+// gamemd 0x684240 ScenarioClass::LockUserInput() (?)
+void ScenarioClass::LockUserInput()
+{
+	ScrollClass::Instance.CancelBand(); // the Map object 0x87F7E8; 0x6938C0
+	if (WWMouseClass::Instance->GetRefCount() == 0) { // slot 10
+		WWMouseClass::Instance->HideCursor();          // slot 3
+	}
+	Instance->UserInputLocked = true; // +0x35A2
+	InputLocked = true;
+	Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance); // 0x54F720 on 0x87F770
+	InputUnlockFrame = 0;
+}
+
+// gamemd 0x684290 ScenarioClass::UnlockUserInput() (?)
+void ScenarioClass::UnlockUserInput()
+{
+	if (Instance->UserInputLocked) { // +0x35A2 (compared with 1)
+		while (WWMouseClass::Instance->GetRefCount() != 0) { // slot 10
+			WWMouseClass::Instance->ShowCursor();            // slot 4
+		}
+	}
+	Instance->UserInputLocked = false;
+	InputLocked = false;
+	Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance);
+	InputUnlockFrame = 0;
+}
+
+// gamemd 0x684060 ScenarioClass::PauseFor(int) (?)
+void ScenarioClass::PauseFor(int seconds)
+{
+	if (seconds != 0) {
+		Instance->PauseTimer.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0x620; 0x6C8C40
+		// (+0x624, the timer's clock word, takes an uninitialized stack
+		// word in the original; left alone here.)
+		Instance->PauseTimer.TimeLeft = seconds * 60; // +0x628
+		if (Instance->IsGamePaused) { // +0x630
+			return;
+		}
+		Instance->IsGamePaused = true;
+	}
+	if (Instance->PauseCount == 0) { // +0x62C
+		Audio::Pause(); // 0x406F00
+		int const mode = SessionClass::Instance.GameMode; // 0xA8B238: 0 campaign, 5 skirmish
+		if ((mode == 0 || mode == 5) && Instance->ElapsedTimer.StartTime != -1) { // +0x614
+			// The elapsed timer stops: the ticks since its start join
+			// the ones gathered.
+			int const now = static_cast<int>(SystemTimer::GetTime());
+			int const started = Instance->ElapsedTimer.StartTime;
+			Instance->ElapsedTimer.StartTime = -1;
+			Instance->ElapsedTimer.TimeLeft += now - started; // +0x61C
+		}
+		InputWasLockedBeforePause = Instance->UserInputLocked;
+		if (!InputWasLockedBeforePause) {
+			// LockUserInput (0x684240), inlined.
+			ScrollClass::Instance.CancelBand();
+			if (WWMouseClass::Instance->GetRefCount() == 0) {
+				WWMouseClass::Instance->HideCursor();
+			}
+			Instance->UserInputLocked = true;
+			InputLocked = true;
+			Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance);
+			InputUnlockFrame = 0;
+		}
+	}
+	++Instance->PauseCount;
+}
+
+// gamemd 0x684180 ScenarioClass::EndPause() (?)
+void ScenarioClass::EndPause()
+{
+	if (Instance->PauseCount == 0) { // +0x62C
+		return;
+	}
+	--Instance->PauseCount;
+	if (Instance->PauseCount != 0) {
+		return;
+	}
+	if (!InputWasLockedBeforePause) {
+		// UnlockUserInput (0x684290), inlined.
+		if (Instance->UserInputLocked) {
+			while (WWMouseClass::Instance->GetRefCount() != 0) {
+				WWMouseClass::Instance->ShowCursor();
+			}
+		}
+		Instance->UserInputLocked = false;
+		InputLocked = false;
+		Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance);
+		InputUnlockFrame = 0;
+	}
+	if (Instance->ElapsedTimer.StartTime == -1) { // +0x614
+		Instance->ElapsedTimer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	}
+	Audio::Resume(); // 0x406F40
+}

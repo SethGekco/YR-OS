@@ -4,6 +4,8 @@
 #include "runtime/vectorclass.h"
 #include "team/scripttypeclass.h"
 
+struct IStream;
+
 // A team's progress through its script: an AbstractClass (0x24 bytes)
 // followed by the type and the step, 0x30 bytes in all. Names from YRpp's
 // ScriptClass.h. Converted from gamemd 0x691500 / 0x691540 / 0x691590 /
@@ -11,6 +13,11 @@
 class ScriptClass : public AbstractClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 13 (+0x34): the base's words, then the mission line being run.
 	void ComputeCRC(CRCEngine & crc) const override;
 

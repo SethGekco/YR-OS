@@ -5,6 +5,7 @@
 #include "stage/stageclass.h"
 
 class FactoryClass;
+class TechnoClass;
 
 // One cameo of a sidebar strip: what can be built there and how far its
 // production is. 0x34 bytes. Names and offsets from YRpp's SidebarClass.h
@@ -77,6 +78,17 @@ public:
 	// (BuildingClass slot 311 calls it).
 	void RepaintSidebarSoon(int tab);
 
+	// A techno of the player's was destroyed: the cameo of its type may
+	// be buildable again. Nothing while the sidebar is not active, for a
+	// null techno or without a player. When the tab its kind belongs in
+	// (GetObjectTabIdx with its kind and array index) is the one showing
+	// and the player is at the type's build limit (HouseClass::IsAtBuildLimit),
+	// the sidebar and that tab's strip are flagged, a redraw is requested
+	// (mode 0) and the frame at +0x53A0 moved on to two frames from now
+	// unless it is later already. A building of a Helipad type flags tab
+	// 3's strip the same way while tab 3 shows (whatever the limit says).
+	void OnTechnoDestroyed(TechnoClass * techno);
+
 	// Which tab an object of kind `kind` with type index `index` belongs
 	// in: 2 for infantry, 3 for vehicles and aircraft, 0 for a building
 	// (1 when ObjectTypeClass::IsBuildCat5 answers 5: a defense), 1 for
@@ -117,4 +129,31 @@ public:
 
 	bool ThumbActive = false;         // +0x5544
 	bool MissionTimerPinged = false;  // +0x5545
+};
+
+// The layer above the tabs (YRpp MouseClass.h: ScrollClass; vtable
+// 0x7F1094). The one object is the Map object at 0x87F7E8 (MERGE as for
+// SidebarClass); its fields are YRpp's, at the code's offsets (YRpp's
+// names for the last three bytes repeat +0x5548..+0x554A).
+class ScrollClass : public TabClass
+{
+public:
+	// The Map object seen as its scroll layer.
+	static ScrollClass Instance; // 0x87F7E8
+
+	// (?) Slot 35 of the map object's vtable (ScrollClass and MouseClass;
+	// the layers below hold DisplayClass's 0x4AEAD0): DisplayClass's
+	// CancelBand (on DisplayClass::Instance, the same object in the
+	// executable), the byte at +0x555A cleared, and the mouse capture
+	// given back when the game's window (Game::hWnd) has it. Named after
+	// DisplayClass's.
+	void CancelBand();
+
+	unsigned unknown_int_5548 = 0;    // +0x5548
+	unsigned char unknown_byte_554C = 0; // +0x554C
+	unsigned unknown_int_5550 = 0;    // +0x5550
+	unsigned unknown_int_5554 = 0;    // +0x5554
+	bool unknown_byte_5558 = false;   // +0x5558
+	bool unknown_byte_5559 = false;   // +0x5559
+	bool unknown_byte_555A = false;   // +0x555A  cleared by CancelBand
 };

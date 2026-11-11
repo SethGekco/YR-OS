@@ -6,6 +6,7 @@
 
 class BuildingTypeClass;
 class FoggedObjectClass;
+class LightConvertClass;
 class RadSiteClass;
 class FootClass;
 class HouseClass;
@@ -121,6 +122,7 @@ public:
 	DynamicVectorClass<FoggedObjectClass *> * FoggedObjects = nullptr; // +0x28  what the fog hides here; null until something is
 	CellClass * BridgeOwnerCell = nullptr;      // +0x2C
 	AbstractClass * unknown_30 = nullptr;       // +0x30  YRpp: unknown_30; some object the cell points at (PointerGotInvalid clears it)
+	LightConvertClass * LightConvert = nullptr; // +0x34  the palette-under-light the cell is drawn through
 	int IsoTileTypeIndex = 0;                   // +0x38
 	TagClass * AttachedTag = nullptr;           // +0x3C
 	BuildingTypeClass * Rubble = nullptr;       // +0x40  the building type whose rubble lies here (YRpp: Rubble)
@@ -142,7 +144,14 @@ public:
 	double RadLevel = 0.0;                      // +0xF0
 	RadSiteClass * RadSite = nullptr;           // +0xF8
 	int OccupyHeightsCoveringMe = 0;            // +0x100 buildings up the screen tall enough to hide what stands here (MapClass::AddContentAt counts them)
+	unsigned Intensity = 0;                     // +0x104 YRpp's name; the tint scale as 16.16 (InitLightConvert)
+	unsigned short Ambient = 0;                 // +0x108 YRpp's name; the light sources' share
 	unsigned short Intensity_Normal = 0;        // +0x10A YRpp's name; a brightness of the cell's lighting
+	unsigned short Intensity_Terrain = 0;       // +0x10C YRpp's name
+	unsigned short Color1_Blue = 0;             // +0x10E YRpp's name; the brightness four levels up, scaled
+	unsigned short Color2_Red = 0;              // +0x110 YRpp's names: the light's colour
+	unsigned short Color2_Green = 0;            // +0x112
+	unsigned short Color2_Blue = 0;             // +0x114
 	short TubeIndex = -1;                       // +0x116
 	char Height = 0;                            // +0x11A
 	char Level = 0;                             // +0x11B
@@ -577,6 +586,178 @@ public:
 	// passengers kept in (ReceiveDamage, slot 91). Named by behavior; the
 	// bridge code (0x587180) calls it.
 	void KillFeetMovingHere();
+
+	// YRpp's name: the light the cell is drawn under. A cell at (0, 0) or
+	// (-1, -1) is lit plainly: `scale` 0x10000, `lights` 0, the six others
+	// 1000. Otherwise:
+	//  - `ambient` starts as the scenario's current ambient light times
+	//    ten, (`red`, `green`, `blue`) as its tint times ten;
+	//  - every LightSourceClass that is switched on, whose DetailLevel is
+	//    not above the game's and whose reach covers the cell's centre
+	//    adds, in thousandths falling linearly from all at the source to
+	//    none at its reach, its intensity to `lights` and its tint to the
+	//    three colours;
+	//  - `ambient` takes `lights` on top; `terrain` starts from the same
+	//    sum; then the ground and level terms of the lighting in force
+	//    (the lightning storm's, else the psychic dominator's, else the
+	//    nuclear flash's while it fades in, else the normal one) are added:
+	//    Level x the cell's level less Ground for `ambient`, and the same
+	//    four levels higher for `terrain`;
+	//  - `ambient` is capped at 2000 and copied to `normal`; the colours
+	//    are normalized (Lighting::NormalizeTint, which also gives `scale`
+	//    and rescales `normal`); `terrain` is multiplied by `scale`
+	//    (16.16) and capped at 2000; `ambient`, `normal` and `terrain` are
+	//    held at 0 or above.
+	// Quirk kept: under the dominator the first term uses the nuclear
+	// flash's Level. Deliberate: a light source with a reach of 0 adds
+	// nothing (a division by zero in the original).
+	// The parameter names are by behavior (YRpp: arg0, pIntensity,
+	// pAmbient, a5, a6, tintR, tintG, tintB).
+	void ProcessColourComponents(int * scale, int * lights, int * ambient, int * normal, int * terrain, int * red,
+		int * green, int * blue);
+
+	// False while scenario/scenarioclass.h does not declare the lighting
+	// ProcessColourComponents reads (NormalLighting, IonLighting,
+	// NukeLighting, DominatorLighting): until then a call for a cell
+	// other than (0, 0) and (-1, -1) stops the program with a message
+	// naming them.
+	static bool const HasScenarioLighting;
+
+	// (?) The LightConvertClass the cell would be drawn through now, into
+	// `result`, and the five numbers of ProcessColourComponents: the plain
+	// one (LightConvertClass::InitLightConvert(1000, 1000, 1000)) for a
+	// cell at (0, 0) or (-1, -1); else the cell's own LightConvert when
+	// its colour is still the light's (after ScenarioClass::
+	// ScenarioLighting), else the one InitLightConvert answers for the
+	// light. The cell is not changed. Named by behavior.
+	void GetLightConvert(LightConvertClass ** result, int * scale, int * lights, int * ambient, int * normal,
+		int * terrain);
+
+	// YRpp's name: gives the cell its LightConvert and lighting numbers.
+	// With `convert` the cell takes that object (the old one loses a
+	// reference while the game is active, the new one gains one) and its
+	// colour, and the five numbers as given. Without, a cell at (0, 0) or
+	// (-1, -1) takes the plain object and plain numbers; any other cell
+	// works the numbers out (ProcessColourComponents, the arguments are
+	// only storage then), drops a LightConvert whose colour no longer
+	// fits (its reference too, while the game is active) and asks
+	// LightConvertClass::InitLightConvert for one when it has none. The
+	// numbers go to Intensity (`scale`), Ambient (`lights`),
+	// Intensity_Normal (`ambient`), Intensity_Terrain (`normal`),
+	// Color1_Blue (`terrain`) and Color2_Red / Green / Blue (the light's
+	// colour), each but the first cut to 16 bits.
+	void InitLightConvert(LightConvertClass * convert, int scale, int lights, int ambient, int normal, int terrain);
+
+	// YRpp's name: the bridge over this cell goes up (nothing in Armageddon
+	// mode). Every object on the ground here takes its own health in
+	// damage from the C4 warhead (ignoring defenses, no crew escapes: the
+	// health field itself is handed over as the amount); every object on
+	// the bridge is dropped (ObjectClass slot 59); the cell is noted in the
+	// map's vector at +0xD4. Then, when the rules list BridgeExplosions,
+	// 95 times in 100: at the cell's centre at bridge height, moved up to
+	// 25 leptons either way in X and Y, every second time one of the
+	// MetallicDebris animations, and always one of the BridgeExplosions
+	// with a delay of 1 to 5. All numbers come from the scenario's
+	// generator, in that order.
+	void BlowUpBridge();
+
+	// (?) Marks a bridge section standing (`intact`) or down across this
+	// cell, the two cells after it along `direction` (0, 2 or 6 as the
+	// callers give it), the cell behind it and, for direction 6, the cell
+	// east of that one:
+	//  - the cell flags: BridgeOwner (0x80) on this cell only; BridgeHead
+	//    (0x100), 0x200 (not on the third cell), 0x1000 (not on the cell
+	//    behind, but also on a fourth cell along the direction) and
+	//    DrawDarkenIfInAir (0x10000) while standing; BridgeBody (0x400)
+	//    while down; 0x800 for direction 0;
+	//  - BridgeOwnerCell of the other cells: this cell while standing,
+	//    null while down;
+	//  - the overlay frame: 9 for a standing section in a direction other
+	//    than 0, else 0; a section that is down also blows up
+	//    (BlowUpBridge) cell by cell;
+	//  - each changed cell is queued for the radar.
+	// The executable holds the function twice: 0x47E040 for the overlay
+	// types 0x18 / 0x19, 0x47E470 for the others (0xED / 0xEE, the wooden
+	// bridge). Named by behavior.
+	void LayBridge(int direction, bool intact);
+	void LayWoodBridge(int direction, bool intact);
+	// Not a game function: the one body of the two.
+	void LayBridgeSpan(int direction, bool intact);
+
+	// (?) What the cell does to its contents when the bridge over it is
+	// gone: every object on the cell that cannot be here (slot 107 asked
+	// about this very cell, on the bridge, answers 7), every aircraft and,
+	// with `jumpjets`, every techno of a JumpJet type takes its whole
+	// health in damage from the C4 warhead (ignoring defenses, no crew
+	// escapes). Then every foot on the 5 x 5 cells around (this one left
+	// out) whose locomotor is moving to the centre of this cell at ground
+	// height, and which cannot be here either, gets the same. Named by
+	// behavior.
+	void KillStranded(bool jumpjets);
+
+	// (?) The cell's colour for the radar and the map preview: two 16-bit
+	// pixels, the first in the high word. `*flag` is always cleared.
+	//  - Unless `terrainOnly`: a building standing here whose type is
+	//    neither Invisible nor InvisibleInGame and which is not hidden
+	//    (slot 26, VisualCharacter(0, null), is not 5) gives its owner's
+	//    colour twice: the entry `unknown_314` of the palette of the
+	//    owner's colour scheme (ColorScheme::Array[ColorSchemeIndex]->
+	//    LightConvert, as a byte or a word by its BytesPerPixel).
+	//  - Else a bridge head (CellFlag::BridgeHead) gives twice the colour
+	//    of frame 0 of overlay type 0x18 (OverlayTypeClass::GetFrameColor,
+	//    packed for the screen), or that type's RadarColor when that is
+	//    black.
+	//  - Else the two colours the cell's tile has for the cell's piece
+	//    (the byte at +0x11A) at the cell's level (IsometricTileTypeClass::
+	//    GetCellColors): of the clear tile for a cell without a tile, of
+	//    the tile's variant otherwise (for a tile with more than one:
+	//    bit 13 of the flags when the piece has flag 4, else
+	//    GetTileVariant).
+	// Decision: a level above 12 shows the colours of level 12 and a
+	// level below 0 those of level 0 (the tile has 13 levels; the
+	// executable reads behind them); a piece the tile lacks is black.
+	// The building's owner, its scheme and the tile index are not checked.
+	// Named by behavior.
+	unsigned GetColour(bool * flag, bool terrainOnly);
+
+	// (?) Whether a building may stand on the cell as far as the ground
+	// goes: never on a ramp; not where a building stands already (the
+	// objects on the ground are looked through only while the game is
+	// active); otherwise what the cell's land says (GroundType Buildable).
+	// The land index is not checked. Named by behavior.
+	bool IsGroundBuildable() const;
+
+	// (?) One bit per orthogonal neighbour (bit 0 north, 1 east, 2 south,
+	// 3 west) that carries veins: the vein overlay (type 0x7E) from frame
+	// 0x30 on, or another overlay whose type is IsVeins; on a ramp only
+	// the latter kind's type counts. Named by behavior.
+	unsigned GetVeinNeighbours() const;
+
+	// (?) Whether veins may be put here: a flat cell or one of the four
+	// plain ramps (slope below 5), not water, rock, ice or beach, holding
+	// no overlay or a veins overlay, and none of the four orthogonal
+	// neighbours is a veinless steep ramp next to this flat cell, lies on
+	// such land or holds an overlay that is not veins. Named by behavior.
+	bool CanVeinsGrowHere() const;
+
+	// YRpp's name: when the cell is a flat centre of veins (overlay 0x7E
+	// from frame 0x30 on) whose tile animation flag is clear, every techno
+	// standing on it lower than 6 leptons whose type is not ImmuneToVeins
+	// and which lacks ability 8 gets a VeinAttack animation at the cell's
+	// corner (ground height at the centre), and the flag is set.
+	void ActivateVeins();
+
+	// (?) Puts veins here when CanVeinsGrowHere: the cell becomes overlay
+	// 0x7E. A flat cell draws one of the three centre pictures (0x30..0x32)
+	// and gives each orthogonal neighbour that is not a vein centre or
+	// another veins overlay its edge picture: a flat one frame
+	// 3 x GetVeinNeighbours plus a random 0..2 (unless it shows that mask
+	// already), a ramp 0x33 + 2 x slope plus a random 0..1; then
+	// ActivateVeins. A ramp gets its own ramp picture the same way. The
+	// changed cells are redrawn, queued for the radar and (this cell and
+	// the flat neighbours) worked out afresh (RecalcAttributes). The
+	// numbers come from the scenario's generator. Named by behavior.
+	void GrowVeins();
 
 	// The radiation site covering the cell (YRpp SetRadSite / GetRadSite).
 	void SetRadSite(RadSiteClass * site);

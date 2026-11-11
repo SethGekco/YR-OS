@@ -169,3 +169,52 @@ RectangleStruct * TerrainClass::GetRenderDimensions(RectangleStruct * result)
 	result->Height = both.Height;
 	return result;
 }
+
+#include "game/globals.h"
+#include "graphics/surface.h"
+
+// gamemd 0x71CC50 TerrainClass::DrawIfVisible(RectangleStruct *, bool, DWORD)
+bool TerrainClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
+{
+	(void)unknown; // never read
+	if (!Unsorted::ArmageddonMode && Game::hWnd != nullptr) { // 0xA8ED6B, 0xB73550
+		if (!force && !NeedsRedraw) { // +0x80
+			return false;
+		}
+		if (!IsOnMap || InLimbo) { // +0x74, +0x81
+			return false;
+		}
+	}
+	NeedsRedraw = false;
+	RectangleStruct cut;
+	Drawing::Intersect(&cut, *bounds, DSurface::ViewBounds, nullptr, nullptr); // 0x421B60; 0x886FA0
+	*bounds = cut;
+	int const viewX = DSurface::ViewBounds.X;
+	int const viewY = DSurface::ViewBounds.Y;
+	RectangleStruct size;
+	GetRenderDimensions(&size); // slot 75
+	int const left = size.X + viewX;
+	int const top = size.Y + viewY;
+	if (!(bounds->X < size.Width + left && bounds->Y < size.Height + top
+			&& left < bounds->Width + bounds->X && top < bounds->Height + bounds->Y)) {
+		return false;
+	}
+	CoordStruct where;
+	Point2D point;
+	// The view is read unchecked, as in the original.
+	TacticalClass::Instance->CoordsToClient(GetRenderCoords(&where), &point); // slot 43; 0x6D2140
+	if (bounds->X > DSurface::ViewBounds.X) {
+		point.X += DSurface::ViewBounds.X - bounds->X;
+	}
+	if (bounds->Y > DSurface::ViewBounds.Y) {
+		point.Y += DSurface::ViewBounds.Y - bounds->Y;
+	}
+	DrawIt(&point, bounds); // slot 69
+	return true;
+}
+
+// gamemd 0x71CF30 TerrainClass::Save(IStream *, BOOL)
+long TerrainClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}

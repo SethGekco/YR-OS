@@ -309,3 +309,17 @@ GadgetClass & GadgetClass::operator=(GadgetClass & other)
 	Flags = other.Flags;
 	return *this;
 }
+
+#include "convert/colorscheme.h"
+
+char const * GadgetClass::ColorSchemeName = "Grey"; // 0x822724
+
+// gamemd 0x4E12D0 GadgetClass::GetColorScheme()
+int GadgetClass::GetColorScheme()
+{
+	ColorScheme const * const scheme = ColorScheme::Find(ColorSchemeName, 1); // ECX, EDX
+	if (scheme != nullptr) {
+		return scheme->ArrayIndex; // +0x00
+	}
+	return 0;
+}

@@ -132,6 +132,18 @@ public:
 	// the cursor and the form are remembered; true.
 	bool UpdateCursor(int cursor, bool miniMap);
 
+	// (?) Gives up the selection band: the tactical view's band corners are
+	// zeroed (TacticalClass::ClearBand, when there is a view),
+	// DraggingRectangle and the byte after it are cleared, BandJustEnded is
+	// set and the default cursor is asked for (slot 18, SetCursor(0,
+	// false)). Named by behavior.
+	void CancelBand();
+
+	// (?) The byte at 0xA8ED9D: set when a band selection ends (CancelBand,
+	// 0x4AB9B0), cleared by the main loop (0x55D360) and read by the radar's
+	// click code (0x6539D0). Named by behavior.
+	static bool BandJustEnded;
+
 	// Slot 20 (MouseClass 0x5BDAA0; YRpp RestoreCursor): shows the cursor
 	// asked for last (MouseCursorLastIndex), in its normal form.
 	bool RestoreCursor();
@@ -216,6 +228,8 @@ public:
 	bool PowerToggleMode = false;                       // +0x11B2
 	bool PlanningMode = false;                          // +0x11B3
 	bool PlaceBeaconMode = false;                       // +0x11B4
+	bool DraggingRectangle = false;                     // +0x11CF  YRpp's name: a selection band is being dragged
+	bool unknown_bool_11D0 = false;                     // +0x11D0  YRpp's name
 	// The MouseClass part (YRpp's names; the offsets are the code's, four
 	// bytes above the ones YRpp's layout gives).
 	bool MouseCursorIsMini = false;                     // +0x555C

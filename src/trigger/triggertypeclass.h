@@ -3,6 +3,8 @@
 #include "abstracttype/abstracttypeclass.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 class HouseTypeClass;
 class TEventClass;
 class TActionClass;
@@ -17,6 +19,11 @@ class TActionClass;
 class TriggerTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK). (No class of the chain
+	// packs fields of its own yet: MERGE.)
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 10 (+0x28): `object` has died. A dead next type is skipped
 	// over; every action, then every event, is told (as removed), and a
 	// dead first action or first event is skipped over. `removed` is not
