@@ -1239,14 +1239,6 @@ bool TActionClass::RadarEventAdd(HouseClass *, ObjectClass *, TriggerClass *, Ce
 	return true;
 }
 
-#include "runtime/pending.h"
-
-// pending 0x6DD8B0 TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
-bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell)
-{
-	return Pending::Call<bool>(0x6DD8B0, this, house, object, trigger, &cell);
-}
-
 // gamemd 0x6E3E30 TActionClass::Save(IStream *, BOOL)
 long TActionClass::Save(IStream * stream, int clearDirty)
 {
@@ -1255,4 +1247,65 @@ long TActionClass::Save(IStream * stream, int clearDirty)
 		result = 0;
 	}
 	return result;
+}
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+void TActionClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x28, IdOf(NextAction));
+	Put32(image, 0x2C, static_cast<unsigned>(ActionKind));
+	Put32(image, 0x30, IdOf(TeamType));
+	Put32(image, 0x34, static_cast<unsigned>(Param3));
+	Put32(image, 0x38, static_cast<unsigned>(Param4));
+	Put32(image, 0x3C, static_cast<unsigned>(Param5));
+	Put32(image, 0x40, static_cast<unsigned>(Param6));
+	Put32(image, 0x44, static_cast<unsigned>(Waypoint));
+	Put32(image, 0x48, static_cast<unsigned>(Value2));
+	Put32(image, 0x4C, IdOf(TagType));
+	Put32(image, 0x50, IdOf(TriggerType));
+	std::memcpy(image + 0x54, TechnoID, sizeof TechnoID);
+	std::memcpy(image + 0x6D, Text, sizeof Text);
+	Put32(image, 0x90, static_cast<unsigned>(Value));
+}
+
+void TActionClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x24));
+	NextAction = FromId<TActionClass>(Get32(image, 0x28));
+	ActionKind = static_cast<int>(Get32(image, 0x2C));
+	TeamType = FromId<TeamTypeClass>(Get32(image, 0x30));
+	Param3 = static_cast<int>(Get32(image, 0x34));
+	Param4 = static_cast<int>(Get32(image, 0x38));
+	Param5 = static_cast<int>(Get32(image, 0x3C));
+	Param6 = static_cast<int>(Get32(image, 0x40));
+	Waypoint = static_cast<int>(Get32(image, 0x44));
+	Value2 = static_cast<int>(Get32(image, 0x48));
+	TagType = FromId<TagTypeClass>(Get32(image, 0x4C));
+	TriggerType = FromId<TriggerTypeClass>(Get32(image, 0x50));
+	std::memcpy(TechnoID, image + 0x54, sizeof TechnoID);
+	std::memcpy(Text, image + 0x6D, sizeof Text);
+	Value = static_cast<int>(Get32(image, 0x90));
+}
+
+// gamemd 0x6E3DB0 TActionClass::Load(IStream *)
+long TActionClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) runs in place here and the
+	// vtables are stored again: the language's part.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&NextAction));  // +0x28; 0x6CF240 on 0xB0C110
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&TeamType));    // +0x30
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&TagType));     // +0x4C
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&TriggerType)); // +0x50
+	return 0;
 }

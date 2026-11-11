@@ -528,3 +528,30 @@ void InfantryClass::Panic()
 		PanicDurationLeft = 300;
 	}
 }
+
+#include "rules/rulesclass.h"
+
+// gamemd 0x522780 InfantryClass::ClearDisguise()
+// (Ghidra's FUN_00522780; slot 284.)
+void InfantryClass::ClearDisguise()
+{
+	if (!Type->PermaDisguise) { // +0x6C0; type +0xD30
+		// Only the flag: Disguise and DisguisedAsHouse keep their values.
+		Disguised = false; // +0x1D8
+		return;
+	}
+	Disguised = true;
+	DisguisedAsHouse = Owner; // +0x51C; +0x21C (not checked for null)
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	switch (Owner->SideIndex) { // +0x1E8
+	case 0:
+		Disguise = rules->AlliedDisguise; // +0x518; +0xD58
+		break;
+	case 1:
+		Disguise = rules->SovietDisguise; // +0xD5C
+		break;
+	default:
+		Disguise = rules->ThirdDisguise; // +0xD60
+		break;
+	}
+}

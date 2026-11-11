@@ -1,13 +1,19 @@
 #pragma once
 
+#include "audio/audiocontroller.h"
 #include "runtime/timer.h"
+#include "stage/stageclass.h"
 #include "runtime/vectorclass.h"
 #include "techno/technoclass.h"
 
 class AnimClass;
 class BuildingLightClass;
 class CellClass;
+class FactoryClass;
 class FoggedObjectClass;
+class LightConvertClass;
+class LightSourceClass;
+struct SHPStruct;
 class BuildingTypeClass;
 class InfantryClass;
 
@@ -50,6 +56,21 @@ enum class BuildingAnimSlot : int
 class BuildingClass : public TechnoClass
 {
 public:
+	// The loading path and the tests': TechnoClass's fresh object with the
+	// fields below at rest; not listed in Array.
+	BuildingClass() = default;
+
+	// A building of `type` for `owner`: TechnoClass's fresh object, then the
+	// building's own state. No state animation yet (BState and QueueBState
+	// -1), power on, extras enabled, sellable by the AI, no superweapon
+	// firing, no wall-tower turret, the gate stage -1, the light on record
+	// 1000; the countdowns (C4, factory retry, gate, repair, cash) start
+	// on the current frame with nothing left. The barrel is turned to the
+	// type's BarrelStartPitch and then east. The building joins Array,
+	// runs BuildingClass::Init (called directly), joins the factory and
+	// animation listeners and the id table (TargetIndex), and gets one
+	// radio link per dock of the type (at least one).
+	BuildingClass(BuildingTypeClass * type, HouseClass * owner);
 	// gamemd 0x459EC0 BuildingClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Building; }
 
@@ -99,9 +120,103 @@ public:
 	// Slot 61 (+0xF4): clears that bit.
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
 
-	// Slot 73 (+0x124). Pure: BuildingClass's body (0x43F180, 2,443 bytes)
-	// is not converted.
-	bool Mark(MarkType mark) override = 0;
+	// Slot 73 (+0x124): TechnoClass's body first (false ends it), then by
+	// the kind of mark.
+	//
+	// Up: the building leaves the map's cells (MapClass::RemoveContentAt
+	// at its origin cell, slot 110).
+	//
+	// Down and ChangeRedraw: a type with a ToTile turns into ground: when
+	// the origin cell is free (slot 107), every cell of the footprint that
+	// could hold the building (CellClass::CanThisExistHere), does not show
+	// the tile already and is not a road loses its smudge and gets the
+	// tile's object (the type's slot 35, then Unlimbo at the cell's
+	// centre), the shroud and the fog are lifted one cell around it for
+	// the player's own house (MapClass::RevealArea2 twice), the footprint
+	// and the ring around it are redrawn, and when at least one cell took
+	// the tile the radio links are told (NotifyUnlink) and the building
+	// removes itself (UnInit); the answer is true. Otherwise TechnoClass's
+	// mark is taken back (Mark(Up)) and the answer is false. A Wall type
+	// makes its ToOverlay on the origin cell for the owner's country and
+	// removes itself the same way. Any other building, unless the mark is
+	// ChangeRedraw, answers false when the origin cell is not free;
+	// otherwise it enters the map's cells (MapClass::AddContentAt), takes
+	// the position its type gives the origin cell's centre (type slot 27),
+	// moves every animation to its place (the type's BuildingAnim
+	// position through TacticalClass::PixelToCoords, added to slot 43),
+	// takes the smudges off its footprint and redraws the footprint and
+	// the ring around it.
+	//
+	// Change: the light the building is drawn with (the cell's, through
+	// slot 281, tinted when iron-curtained or the target of the air strike
+	// on record) is noted in LightDrawn and, with the palette of slot 121,
+	// handed to the animations whose type asks for the cell drawer; every
+	// animation takes the building's Translucency (16 for a hidden one of
+	// 15).
+	bool Mark(MarkType mark) override;
+
+	// Slot 69 (+0x114): draws the building's shape at `location`, cut to
+	// `bounds`, through TechnoClass::DrawObject (0x705E00). Nothing
+	// without an image (slot 27) or for an InvisibleInGame type. A
+	// building being sold out of its build-up state first makes its
+	// animations invisible. The colour added is that of the [ColorAdd]
+	// entry [AudioVisual] LaserTargetColor names while an air strike is on
+	// record, of ForceShieldColor under a force shield, none on a shrouded
+	// centre cell. A gate on the move (mission Open with the transition
+	// under way) draws the stage the transition has reached, GateStages +
+	// 1 frames further when not above ConditionYellow, and nothing else.
+	// Otherwise: the image (the DeployingAnim, or RoofDeployingAnim for a
+	// hovering or jumpjet first link, while unloading) at the frame of
+	// GetShapeNumber held to the first half of the frames, with the depth
+	// shape BuildingZShape placed by the foundation and the type's
+	// ZShapePointMove; then the bib (frame GetShapeNumber) once past the
+	// build-up state; then, while unloading, the UnderDoorAnim (or
+	// UnderRoofDoorAnim), frame 1 when damaged.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
+
+	// Slot 54 (+0xD8): the building is put on the map at `coords`.
+	//
+	// Walls first: when the cell is free (slot 107) a wall tower sells the
+	// owner's wall under it (overlay types 2 and 0), a ToOverlay type the
+	// owner's wall of its own kind, and a gate the owner's walls and laser
+	// fences on its whole footprint (HouseClass::SellWall, silent;
+	// RemoveLaserFenceAt).
+	//
+	// A Wall type is placed as its overlay (the type's slot 35 and the
+	// overlay's Unlimbo); the cell notes the owner, the first radio link
+	// is told (NotifyUnlink), the shroud and fog are lifted for the owner
+	// around it by the type's Sight, and the building removes itself;
+	// false when the cell is taken or the overlay could not be placed.
+	//
+	// A type with a PowersUpBuilding goes into the owner's own building
+	// on the cell (DisplayClass::GetObjectAt) when its ID is that name
+	// and a level is free: PowersUpToLevel -1 takes the next free level,
+	// 1 to 3 only an untouched building. The target's animation name for
+	// the level becomes the upgrade's ImageFile, the target advances
+	// (AdvanceUpgrade, PowersUpToLevel times) and notes the upgrade type,
+	// the owner rechecks power, radar, superweapons and tech tree, and
+	// the upgrade removes itself. False otherwise.
+	//
+	// Any other building: a fence section takes its dark frame by the
+	// facing, a post replaces the owner's fence section on the cell;
+	// TechnoClass's body (false ends it); then the building is entered in
+	// the world's books: the owner's cloak note, the rebuild flag of a
+	// computer player in multiplayer, the fog (FreezeInFog when every cell
+	// is fogged under fog of war), the base spacing (0x455F10), the
+	// blocking count of the cells around, the owner's centre and factory
+	// counts, discovery by the player (or the light source of a lit type),
+	// the fences of a post (0x452DC0 four ways, CreateEndPost), the
+	// sidebar, the type's natural particle system, the wall connections
+	// beside a wall tower or gate, the spotlight, the primary factory, and
+	// the owner's lists of buildings by trait; the owner's production of
+	// the type's Factory kind is looked at again.
+	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slots 293 and 294 (+0x494, +0x498): the radar starts (stops) showing
+	// the building on every pixel of its foundation's pixel list (RadarClass
+	// 0x656580) around RadarPosition, and IsRadarTracked says which.
+	void RadarTrackingStart() override;
+	void RadarTrackingStop() override;
 
 	// Slot 85 (+0x154): a planted C4 is dropped (its timer restarted with
 	// nothing left, the planter forgotten) before TechnoClass's body.
@@ -126,9 +241,13 @@ public:
 	// unless it repairs or clones units.
 	bool IsUnitFactory() const override;
 
-	// Slot 254 (+0x3F8). Pure: BuildingClass's body (0x4526F0, vtable-only,
-	// the occupants' weapons) is not written.
-	WeaponStruct * GetWeapon(int index) override = 0;
+	// Slot 254 (+0x3F8): the weapon in slot `index`. An upgrade that has
+	// one comes first; a garrison that may fire (slot 256, with a firing
+	// occupant on record) answers that occupant's occupy weapon (the type's
+	// OccupyWeapon, EliteOccupyWeapon for an elite soldier), or the
+	// occupant's own weapon 0 when it has none; otherwise TechnoClass's
+	// answer.
+	WeaponStruct * GetWeapon(int index) override;
 
 	// Slot 195 (+0x30C): a building that never changed hands gives an
 	// Engineer ([General] Engineer) 25 times in 100 when its type is a
@@ -216,9 +335,13 @@ public:
 	// and is not Naval starts veteran in a house whose war factory a spy
 	// entered. A SecretLab type joins SecretLabs.
 	void Init() override;
-	// Slot 75 (+0x12C). Pure: BuildingClass's body (0x455C20) waits for
-	// 0x465570.
-	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override = 0;
+	// Slot 75 (+0x12C): the rectangle the building's pictures can cover
+	// on the screen: the type's GetImageBounds moved to the screen position
+	// of slot 43 (TacticalClass::CoordsToClient). The answer is kept with
+	// the position and the view's corner it was worked out for
+	// (RenderDimensionsDrawn, RenderCoordsDrawn, TacticalPosDrawn) and
+	// given again while neither changes.
+	RectangleStruct * GetRenderDimensions(RectangleStruct * result) override;
 	// Slot 65 (+0x104): draws the building when it has to be drawn.
 	// Outside Armageddon mode and with a game window, nothing happens (and
 	// false is answered) unless the building is flagged for redraw or
@@ -320,6 +443,185 @@ public:
 	// Deletes the animation in a slot (All: every slot) and clears it.
 	void DestroyNthAnim(BuildingAnimSlot slot);
 
+	// Starts the animation type `animName` in `slot`, at the type's
+	// position for the slot (BuildingAnim[slot].Position through
+	// TacticalClass::PixelToCoords, added to slot 43), delayed by
+	// `effectDelay`, one loop. A change of the damaged state (IsDamaged
+	// against `damaged`) first replays every animation there is in its
+	// other set (PlayAnimOfSlot). Nothing more for a name that is no
+	// animation type. The new animation takes the slot's ZAdjust and YSort,
+	// counts as a building animation, is fogged with the building, takes
+	// over the frame of the animation it replaces (which is deleted), is
+	// powered down when the building is not working and both the type and
+	// the slot are Powered, takes the building's palette and light when
+	// its type asks for the cell drawer, is invisible in the turret slot
+	// of a type with a voxel barrel, and paused while the building is
+	// being warped out. The animations already there take the building's
+	// Translucency.
+	void PlayAnim(char const * animName, BuildingAnimSlot slot, bool damaged, bool garrisoned, int effectDelay);
+
+	// (?) PlayAnim with the slot's own name: the Damaged one when
+	// `damaged`, else the Garrisoned one when `garrisoned`, else Anim;
+	// nothing for an empty name. Named by behavior.
+	void PlayAnimOfSlot(BuildingAnimSlot slot, bool damaged, bool garrisoned, int effectDelay);
+
+	// (?) What an upgrade does to the building. First, unless it is at
+	// full Strength already: Health becomes the type's Strength, a damaged
+	// building replays its animations undamaged, the damage smoke is
+	// removed when the health is above ConditionYellow, the four Active
+	// animations that are missing start, and the building is redrawn.
+	// Then the level goes up: false when UpgradeLevel is the type's
+	// Upgrades already; otherwise UpgradeLevel is counted up and the
+	// animation of that upgrade slot (its Damaged one when not above
+	// ConditionYellow) played. [General] WallTower instead takes the next
+	// of its three turrets (the animation "<ImageFile>_B", "_C", "_D" in
+	// the turret slot, unless the turret is a voxel) and counts
+	// UpgradeLevel up without limit. Named by behavior.
+	bool AdvanceUpgrade();
+
+	// (?) What the animations do when the power goes: a Powered one stops
+	// (AnimClass::PowerDown); a PoweredLight one is deleted, and when that
+	// was the Special animation of an IsAnimDelayedFire type whose Active
+	// animation is Powered, the Active one is played again; a
+	// PoweredEffect one is deleted and remembered in AnimStates, and
+	// SuperThree leaves the SuperLowPower animation behind. Named by
+	// behavior.
+	void PowerDownAnims();
+
+	// Switches the building's extras on (YRpp's names): StuffEnabled, the
+	// light source (LightSourceClass::Activate), a laser fence post's
+	// fences (CreateEndPost) and the Powered animations (PowerUp).
+	void EnableStuff();
+	// And off: also a cloak generator notes the radius to take back, a gap
+	// generator at work closes its gap (slot 262).
+	void DisableStuff();
+
+	// Power on (YRpp's name): only for a building without power that no
+	// EMP holds. HasPower, a redraw, the owner rechecks power, radar and
+	// tech tree, EnableStuff (in line), the owner's production of the
+	// type's Factory kind is looked at again, and the player hears
+	// EVA_BuildingOnLine for a building of his own.
+	void GoOnline();
+	// Power off: only for a building with power whose type drains power
+	// or is Powered. The reverse, with DisableStuff and
+	// EVA_BuildingOffLine.
+	void GoOffline();
+
+	// (?) Makes this the house's primary factory of its kind (the type's
+	// Factory; a naval and a land factory do not compete). Another placed
+	// primary factory of the kind is demoted when `takeOver`, and keeps the
+	// title otherwise. A construction yard then tells the house (0x50DB00).
+	// Answers whether IsPrimaryFactory changed; false for a type that
+	// produces nothing. Named by behavior.
+	bool MakePrimaryFactory(bool takeOver);
+
+	// (?) 0x455F10, behind a pending seam: marks the base-spacing cells
+	// around the building for the owner and widens the owner's base
+	// rectangle. Named by behavior; called by Unlimbo.
+	void MarkBaseSpacing(bool cellsOnly);
+
+	// (?) 0x452DC0, behind a pending seam: builds the fence sections from
+	// this post to the owner's post in `direction`. Named by behavior;
+	// called by Unlimbo.
+	void BuildLaserFence(int direction);
+
+	// (?) `object` as a building: itself when its kind is Building, else
+	// null (also for null). The executable's out-of-line copy of the cast.
+	// Named by behavior.
+	static BuildingClass * Cast(AbstractClass * object);
+
+	// Slot 79 (+0x13C): only a deployed vehicle (the type's IsVehicle) is
+	// selectable like a unit: TechnoClass's answer then, false otherwise.
+	bool CanBeSelectedNow() const override;
+
+	// (?) How full the building's ore storage is, in quarters of the
+	// type's Storage: 0 when nothing is stored. Named by behavior.
+	int GetStorageStage() const;
+
+	// (?) Makes an object of `type` for the owner (the type's slot 35) and
+	// lets it out (slot 64, KickOutUnit, with the zero cell); whether that
+	// answered anything but 0. Named by behavior.
+	bool CreateAndKickOut(ObjectTypeClass * type);
+
+	// (?) Every animation takes the translucency `level`, 16 for 15 on a
+	// building hidden from view (VisualCharacter 5). Named by behavior.
+	void SetAnimsTranslucency(int level);
+
+	// (?) Whether `upgrade` may go into this building for `house`: the
+	// owner's own building, named by the upgrade's PowersUpBuilding, with
+	// a level free (PowersUpToLevel -1: fewer levels than the type's
+	// Upgrades, or none yet; 1 to 3: none yet). The test Unlimbo makes in
+	// line. Named by behavior.
+	bool CanTakeUpgrade(BuildingTypeClass const * upgrade, HouseClass const * house) const;
+
+	// (?) Hands `palette` and `tint` to the animations whose type asks for
+	// the cell drawer; every animation takes the building's Translucency
+	// (16 for a hidden building of 15). Named by behavior.
+	void SetAnimsLight(LightConvertClass * palette, int tint);
+
+	// The radius of the circle drawn around the selected building, in
+	// cells (YRpp's name): the type's PsychicDetectionRadius when it has
+	// one; a gap generator's GapRadiusInCells (SuperGapRadiusInCells while
+	// supercharged); a sensor array's or cloak generator's
+	// CloakRadiusInCells; else the Range of the turret weapon; else 0.
+	int GetRadialIndicatorRange();
+
+	// (?) The light the building is drawn with for a cell light of
+	// `intensity`: the flashing one (slot 281), tinted when
+	// iron-curtained or the target of the air strike on record. Named by
+	// behavior.
+	int GetLightIntensity(int intensity) const;
+
+	// (?) Puts `infantry` at the end of Overpowerers, listed once. Named
+	// by behavior.
+	void ListOverpowerer(InfantryClass * infantry);
+
+	// (?) Whether anything but the building itself is on a cell of its
+	// footprint (slot 66). Named by behavior.
+	bool HasOthersOnFoundation() const;
+
+	// (?) Whether the building blocks `cell`: only a cell it stands on;
+	// then always for a type with NumberImpassableRows -1 and for a
+	// bunker holding a unit, else for the first NumberImpassableRows
+	// columns of the footprint. Named by behavior.
+	bool BlocksCell(CellClass const * cell) const;
+
+	// Slots 133 and 137 (+0x214, +0x224): BuildingClass's vtable holds
+	// jumps to MissionClass's bodies.
+	int Mission_Capture() override;
+	int Mission_Harvest() override;
+
+	// (?) The laser fence post of the owner found from this building's
+	// centre cell in `direction` (a FacingType), at most `range` cells
+	// away (negative: the type's GuardRange in cells for a post, one cell
+	// otherwise; at least one). The first building met ends the search
+	// unless `throughFence` and it is one of the owner's fence sections
+	// lying along `direction`. Null for none. Named by behavior.
+	BuildingClass * FindLaserFencePost(int direction, bool throughFence, int range) const;
+
+	// Lights or darkens the fences of a laser fence post (YRpp's name):
+	// only for a live LaserFencePost on the map. In each of the four
+	// directions, the owner's fence sections lying that way (at most
+	// GuardRange cells) get their frames: lit ones (first, middle and
+	// last section each its own) when this post and the post at the other
+	// end (FindLaserFencePost) both work, are switched on and are neither
+	// sold nor built; dark ones otherwise. Unless `force`, a fence already
+	// in the right state (frames 8 and up are dark) is left alone. A fence
+	// that lights up destroys every unit, aircraft and infantry standing
+	// in it.
+	void CreateEndPost(bool force);
+
+	// (?) Takes down the owner's fence sections from this post in
+	// `direction`, at most GuardRange cells: each is removed (UnInit), or
+	// with `explode` blown up ([CombatDamage] C4Warhead for its own
+	// health). Anything else in the way ends the walk. Named by behavior.
+	void RemoveLaserFence(int direction, bool explode);
+
+	// (?) The fence section on `cell` goes: the post at the end its
+	// facing points to takes down the fence back to it (RemoveLaserFence);
+	// a section without such a post is removed alone. Named by behavior.
+	static void RemoveLaserFenceAt(CellStruct const * cell);
+
 	// When the building is warped out by a temporal weapon: power off and
 	// every animation paused at its frame.
 	void DisableTemporal();
@@ -377,31 +679,83 @@ public:
 	// generated g_8b41e0 of game/initialvalues.h). Named by behavior.
 	static DynamicVectorClass<BuildingClass *> & SecretLabs;
 
+	// The depth shape buildings are drawn against (0x89DDBC, YRpp
+	// FileSystem::BUILDINGZ_SHA); null until the file loader sets it
+	// (MERGE: belongs with the other loaded files).
+	static SHPStruct * BuildingZShape;
+
 	BuildingTypeClass * Type = nullptr;    // +0x520
+	FactoryClass * Factory = nullptr;      // +0x524  what the building is producing
 	CDTimerClass C4Timer;                  // +0x528  until a planted C4 goes off
 	int BState = 0;                        // +0x534  the state animation playing (YRpp BStateType)
+	int QueueBState = 0;                   // +0x538  the state to play next
 	int OwnerCountryIndex = 0;             // +0x53C  the owning country's ArrayIndex when Init ran
 	InfantryClass * C4AppliedBy = nullptr; // +0x540
+	unsigned unknown_544 = 0;              // +0x544  YRpp's name; Unlimbo clears it
+	AnimClass * FirestormAnim = nullptr;   // +0x548
+	AnimClass * PsiWarnAnim = nullptr;     // +0x54C
+	CDTimerClass FactoryRetryTimer;        // +0x550
 	AnimClass * Anims[21] = {};            // +0x55C  one per BuildingAnimSlot
+	bool AnimStates[21] = {};              // +0x5B0  YRpp's name; PowerDownAnims notes the PoweredEffect animations it deleted
+	AnimClass * DamageFireAnims[8] = {};   // +0x5C8
+	bool RequiresDamageFires = false;      // +0x5E8
 	BuildingTypeClass * Upgrades[3] = {};  // +0x5EC
+	int FiringSWType = 0;                  // +0x5F8  the superweapon type being launched; -1 from the constructor
+	int WallTowerTurret = 0;               // +0x5FC  (?) YRpp unknown_5FC: which of the wall tower's three turrets is up
 	BuildingLightClass * Spotlight = nullptr; // +0x600  the searchlight of a HasSpotlight type
+	CDTimerClass GateTimer;                // +0x604  YRpp RateTimer GateTimer: the countdown,
+	int GateTimerRate = 0;                 // +0x610  and its rate
+	LightSourceClass * LightSource = nullptr; // +0x614  the light of a type with a LightIntensity
 	unsigned LaserFenceFrame = 0;          // +0x618
 	unsigned FirestormWallFrame = 0;       // +0x61C
+	StageClass RepairProgress;             // +0x620  for hospital, armory and unit repair
+	RectangleStruct RenderDimensionsDrawn{0, 0, 0, 0}; // +0x63C  (?) what slot 75 answered last
+	CoordStruct RenderCoordsDrawn{0, 0, 0}; // +0x64C  (?) the position that answer was for
+	Point2D TacticalPosDrawn{0, 0};        // +0x658  (?) and the view's corner
 	bool HasPower = false;                 // +0x660
 	bool IsOverpowered = false;            // +0x661
+	bool RegisteredAsPoweredUnitSource = false; // +0x662  YRpp's name
+	int SupportingPrisms = 0;              // +0x664
 	bool HasExtraPowerBonus = false;       // +0x668
 	bool HasExtraPowerDrain = false;       // +0x669
 	DynamicVectorClass<InfantryClass *> Overpowerers; // +0x66C  the infantry overpowering it (two or more: powered whatever the house has)
 	DynamicVectorClass<InfantryClass *> Occupants; // +0x684  garrisoned infantry
+	int FiringOccupantIndex = 0;           // +0x69C  which occupant fires
+	AudioController Audio7;                // +0x6A0
+	AudioController Audio8;                // +0x6B4
+	bool WasOnline = false;                // +0x6C8
+	bool ShowRealName = false;             // +0x6C9
+	bool BeingProduced = false;            // +0x6CA  YRpp's name (AI_REBUILDABLE under [Structures])
+	bool ShouldRebuild = false;            // +0x6CB  YRpp's name (AI_REPAIRABLE under [Structures]): a computer player rebuilds it
 	bool HasEngineer = false;              // +0x6CC  passes the type's NeedsEngineer test
+	CDTimerClass CashProductionTimer;      // +0x6D0
 	bool AI_Sellable = false;              // +0x6DC  YRpp's name (AI_SELLABLE under [Structures])
 	bool IsReadyToCommence = false;        // +0x6DD
+	bool NeedsRepairs = false;             // +0x6DE
 	bool C4Applied = false;                // +0x6DF
+	bool NoCrew = false;                   // +0x6E0
+	bool unknown_bool_6E1 = false;         // +0x6E1
+	bool unknown_bool_6E2 = false;         // +0x6E2
 	bool HasBeenCaptured = false;          // +0x6E3  changed hands at least once
 	bool ActuallyPlacedOnMap = false;      // +0x6E4
+	bool unknown_bool_6E5 = false;         // +0x6E5
+	bool IsDamaged = false;                // +0x6E6  YRpp's name: the damaged set of animations is playing
 	bool IsFogged = false;                 // +0x6E7  a FoggedObjectClass stands in for it
+	bool IsBeingRepaired = false;          // +0x6E8
 	bool HasBuildUp = false;               // +0x6E9
+	bool StuffEnabled = false;             // +0x6EA  YRpp's name: EnableStuff / DisableStuff
+	char HasCloakingData = 0;              // +0x6EB  YRpp's name; -1 when a cloak generator went off
+	unsigned char CloakRadius = 0;         // +0x6EC  the radius of the cloak to take back
 	char Translucency = 0;                 // +0x6ED  YRpp's name
+	int StorageFilledSlots = 0;            // +0x6F0  YRpp's name
 	TechnoTypeClass * SecretProduction = nullptr; // +0x6F4  the boon a secret lab was given
+	ColorStruct ColorAdd{};                // +0x6F8
+	int unknown_int_6FC = 0;               // +0x6FC
+	short LightDrawn = 0;                  // +0x700  (?) the light Mark(Change) worked out last
 	unsigned char UpgradeLevel = 0;        // +0x702  how many upgrades are placed
+	signed char GateStage = 0;             // +0x703  -1 from the constructor
+	int PrismStage = 0;                    // +0x704  YRpp PrismChargeState
+	CoordStruct PrismTargetCoords{};       // +0x708
+	int DelayBeforeFiring = 0;             // +0x714
+	int TankBunkerState = 0;               // +0x718
 };

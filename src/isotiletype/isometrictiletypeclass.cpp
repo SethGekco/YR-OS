@@ -302,6 +302,16 @@ int IsometricTileTypeClass::Tunnels = -1;
 int IsometricTileTypeClass::TrackTunnels = -1;
 int IsometricTileTypeClass::DirtTunnels = -1;
 int IsometricTileTypeClass::DirtTrackTunnels = -1;
+int IsometricTileTypeClass::BridgeTopLeft1 = -1;
+int IsometricTileTypeClass::BridgeTopLeft2 = -1;
+int IsometricTileTypeClass::BridgeBottomRight1 = -1;
+int IsometricTileTypeClass::BridgeBottomRight2 = -1;
+int IsometricTileTypeClass::BridgeTopRight1 = -1;
+int IsometricTileTypeClass::BridgeTopRight2 = -1;
+int IsometricTileTypeClass::BridgeBottomLeft1 = -1;
+int IsometricTileTypeClass::BridgeBottomLeft2 = -1;
+int IsometricTileTypeClass::BridgeMiddle1 = -1;
+int IsometricTileTypeClass::BridgeMiddle2 = -1;
 
 int IsometricTileTypeClass::ShadowCasterSets[5] = {0, 0, 0, 0, 0};
 

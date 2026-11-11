@@ -49,6 +49,12 @@ public:
 	int GameMode;                 // +0x00    a GameMode value; 0 is Campaign, which the house functions test
 	MPGameModeClass * MPGameMode; // +0x04    the multiplayer game mode being played, null without one
 	GameOptionsType Config;       // +0x18
+	// (?) Whether a new chat line types itself out in a LAN game
+	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
+	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.
+	// Named by behavior.
+	bool AnimateLanMessages;      // +0x1FC0  0xA8D1F8
+	bool AnimateInternetMessages; // +0x1FC1  0xA8D1F9
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
 	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none

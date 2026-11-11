@@ -144,7 +144,8 @@ public:
 	// LockUserInput: the player may not give orders: the band selection
 	// is cancelled (ScrollClass::CancelBand), the cursor hidden unless it
 	// already is (WWMouseClass slot 3 when its hide count is 0),
-	// UserInputLocked and InputLocked set, the input manager told
+	// UserInputLocked and its global twin Unsorted::UserInputLocked
+	// (0xA8ED9C) set, the input manager told
 	// (InputManagerClass::DoSomething, a seam) and InputUnlockFrame
 	// cleared.
 	//
@@ -169,9 +170,6 @@ public:
 	static void PauseFor(int seconds);
 	static void EndPause();
 
-	// YRpp Unsorted::UserInputLocked (0xA8ED9C): the global twin of
-	// UserInputLocked (MERGE: game/globals.h).
-	static bool InputLocked; // 0xA8ED9C
 	// (?) Whether the input was locked when the first pause began.
 	static bool InputWasLockedBeforePause; // 0xB054CC
 	// (?) The frame after which the main loop unlocks the input by itself

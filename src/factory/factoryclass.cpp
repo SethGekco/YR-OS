@@ -1,5 +1,6 @@
 #include "factory/factoryclass.h"
 
+#include "building/buildingclass.h"
 #include "game/globals.h"
 #include "techno/technoclass.h"
 
@@ -260,3 +261,163 @@ template int DynamicVectorClass<FactoryClass *>::FindItemIndex(FactoryClass * co
 template int VectorClass<FactoryClass *>::GetItemIndex(FactoryClass * const *) const;
 // gamemd 0x4E8A10 VectorClass<FactoryClass *>::GetItem(int) const
 template FactoryClass * VectorClass<FactoryClass *>::GetItem(int) const;
+
+#include "audio/vocclass.h"
+#include "object/pointerexpirednotification.h"
+#include "rules/rulesclass.h"
+
+// gamemd 0x4C98B0 FactoryClass::FactoryClass()
+FactoryClass::FactoryClass()
+{
+	// The members' own construction: the stage (value 0, unchanged, timer
+	// started now with nothing left, rate 0, step 1), the queue (empty,
+	// growing by 10) and the plain fields.
+	Production.Value = 0;                              // +0x24
+	Production.HasChanged = false;                     // +0x28
+	Production.Timer.StartTime = Unsorted::CurrentFrame; // +0x2C; 0xA8ED84
+	Production.Timer.TimeLeft = 0;                     // +0x34
+	Production.Rate = 0;                               // +0x38
+	Production.Step = 1;                               // +0x3C
+	IsManual = true;                                   // +0x71
+	Object = nullptr;                                  // +0x58
+	OnHold = false;                                    // +0x5C
+	IsDifferent = false;                               // +0x5D
+	Balance = 0;                                       // +0x60
+	OriginalBalance = 0;                               // +0x64
+	SpecialItem = -1;                                  // +0x68
+	Owner = nullptr;                                   // +0x6C
+	IsSuspended = false;                               // +0x70
+	Create_ID(); // 0x410230 through the interface at +0x04
+	FactoryClass * const self = this;
+	Array.AddItem(self); // 0xA83E30
+	// The stage is stopped once more (the timer's clock word takes an
+	// uninitialized stack word in the original, left alone here).
+	Production.Value = 0;
+	Stop_Stage(Production);
+	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this); // 0xB0F720
+}
+
+// gamemd 0x4CA770 FactoryClass::~FactoryClass() (deleting)
+FactoryClass::~FactoryClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	FactoryClass * const self = this;
+	int index = Array.FindItemIndex(self); // 0xA83E30
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	if (Game::IsActive) { // 0xA8E9A0
+		AbandonProduction();
+	}
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidObject.Array; // 0xB0F720
+	index = listeners.FindItemIndex(this);
+	if (index != -1 && index < listeners.Count) {
+		listeners.RemoveItem(index);
+	}
+	// The queue's destructor and AbstractClass's (0x4101F0) follow.
+}
+
+// gamemd 0x4C9C70 FactoryClass::DemandProduction(TechnoTypeClass const*, HouseClass*, bool)
+bool FactoryClass::DemandProduction(TechnoTypeClass * type, HouseClass * owner, bool now)
+{
+	if (type->WhatAmI() == AbstractType::BuildingType) { // slot 11
+		AbandonProduction();
+	}
+	// The kind is asked a second time.
+	bool begin = type->WhatAmI() == AbstractType::BuildingType;
+	if (!begin && (Production.Rate == 0 || IsSuspended) && QueuedObjects.Count <= 0) { // +0x38, +0x70, +0x50
+		begin = Object == nullptr || !IsSuspended; // +0x58
+	}
+	if (!begin && !now) {
+		if (QueuedObjects.Count >= RulesClass::Instance->MaximumQueuedObjects // +0xF0
+			|| Owner->IsAtBuildLimit(type)) { // +0x6C, not checked for null
+			if (owner->IsControlledByCurrentPlayer()) {
+				VocClass::PlayGlobal(RulesClass::Instance->ScoldSound, 0x2000, 1.0f, nullptr); // +0x700
+			}
+			return false;
+		}
+		// AddItem in line; a queue that cannot grow drops the order and
+		// the answer is true all the same.
+		QueuedObjects.AddItem(type);
+		return true;
+	}
+
+	IsDifferent = true;  // +0x5D
+	IsSuspended = true;
+	Stop_Stage(Production);
+	Production.Value = 0; // +0x24
+	Object = static_cast<TechnoClass *>(type->CreateObject(owner)); // type slot 35
+	if (!owner->IsControlledByHuman() && Object != nullptr && Object->WhatAmI() == AbstractType::Building) {
+		static_cast<BuildingClass *>(Object)->BeingProduced = true; // +0x6CA
+	}
+	if (Object != nullptr) {
+		Owner = Object->Owner; // +0x6C; +0x21C
+		Balance = type->GetActualCost(Object->Owner); // +0x60; type slot 33
+		Object->Value = Balance; // +0x300
+	}
+	return Object != nullptr;
+}
+
+// gamemd 0x4C9EA0 FactoryClass::Unsuspend(bool)
+bool FactoryClass::Unsuspend(bool hold)
+{
+	if ((Object == nullptr && SpecialItem == 0) || !IsSuspended) { // +0x58, +0x68, +0x70
+		return false;
+	}
+	if (Object != nullptr && Production.Value == StepCount) { // +0x24
+		return false;
+	}
+	if (SpecialItem != -1 && Production.Value == StepCount) {
+		return false;
+	}
+	IsSuspended = false;
+	int const time = Object != nullptr ? Object->TimeToBuild() : 0;
+	int rate = time / StepCount;
+	if (rate < 1) {
+		rate = 1;
+	} else if (rate > 255) {
+		rate = 255;
+	}
+	// The stage runs: its timer started now with one step left (the
+	// clock word takes an uninitialized stack word in the original, left
+	// alone here).
+	Production.Rate = rate;                              // +0x38
+	Production.Timer.StartTime = Unsorted::CurrentFrame; // +0x2C
+	Production.Timer.TimeLeft = rate;                    // +0x34
+	// GetCostPerStep, inlined.
+	int perStep = 0;
+	if (Object != nullptr) {
+		int const stepsLeft = StepCount - Production.Value;
+		perStep = stepsLeft == 0 ? Balance : Balance / stepsLeft; // +0x60
+	}
+	// Quirk kept: a house that cannot pay the step is answered false with
+	// the line already running.
+	if (Owner->Available_Money() < perStep) { // IHouse slot 6 on house +0x24
+		return false;
+	}
+	IsManual = true; // +0x71
+	if (hold && !IsSuspended) {
+		IsManual = true;
+		IsSuspended = true;
+		Stop_Stage(Production);
+	}
+	return true;
+}
+
+// gamemd 0x4CA5A0 FactoryClass::StartProduction()
+void FactoryClass::StartProduction()
+{
+	if (QueuedObjects.Count == 0 || Object != nullptr) { // +0x50, +0x58
+		return;
+	}
+	if (Production.Rate != 0 && !IsSuspended) { // +0x38, +0x70
+		return;
+	}
+	TechnoTypeClass * const type = QueuedObjects.Items[0]; // +0x44
+	QueuedObjects.RemoveItem(0); // in line
+	int const index = type->GetArrayIndex(); // slot 16
+	if (index >= 0) {
+		Owner->Begin_Production(type->WhatAmI(), index, type->Naval, true); // +0x6C; type +0xCCE
+	}
+}

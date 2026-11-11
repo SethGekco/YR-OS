@@ -1,0 +1,567 @@
+// The trigger actions that work on houses, teams and attached objects.
+// VERIFIES 0x6E0440 (TActionClass::PlayerWin)
+// VERIFIES 0x6E0460 (TActionClass::PlayerLose)
+// VERIFIES 0x6E0480 (TActionClass::EndScenario)
+// VERIFIES 0x6E1DC0 (TActionClass::WinnerIs)
+// VERIFIES 0x6E1E00 (TActionClass::LoserIs)
+// VERIFIES 0x6E0DF0 (TActionClass::MakeTwoHousesAlly)
+// VERIFIES 0x6E0E60 (TActionClass::MakeTwoHousesEnemy)
+// VERIFIES 0x6E0CA0 (TActionClass::MindControlBuildingsOfHouse)
+// VERIFIES 0x6E0D00 (TActionClass::RelinquishMindControlOfBuildingsOfHouse)
+// VERIFIES 0x6E3180 (TActionClass::DestroyAllObjectsOf)
+// VERIFIES 0x6E0B60 (TActionClass::SwitchAllObjectsToHouse)
+// VERIFIES 0x6E1A40 (TActionClass::TeleportAllHouseObjectTo)
+// VERIFIES 0x6E1BD0 (TActionClass::Grant1ShotSW)
+// VERIFIES 0x6E1C40 (TActionClass::GrantPermanentSW)
+// VERIFIES 0x6E1FB0 (TActionClass::SpawnTeam)
+// VERIFIES 0x6E1FD0 (TActionClass::SpawnTeamAtWP)
+// VERIFIES 0x6E3890 (TActionClass::ChronoInTeam)
+// VERIFIES 0x6E4040 (TActionClass::TalkBubble)
+// VERIFIES 0x6E09A0 (TActionClass::SendAttachedBuildingsOffline)
+// VERIFIES 0x6E0A20 (TActionClass::SendAttachedBuildingsOnline)
+// VERIFIES 0x6E4090 (TActionClass::EjectOccupantsOfFirstAttachedBuilding)
+// VERIFIES 0x6E2050 (TActionClass::DestroyAttached)
+// VERIFIES 0x6E0D60 (TActionClass::PrintMessage)
+// Expected values worked out by hand from the disassembly. The callees
+// that are not converted are pending seams: the tests record what each was
+// called with (w11x_world.h); the converted ones (HouseClass::Win, Lose,
+// ForceEnd, the buildings' GoOnline / GoOffline, MapClass::DamageBridgeAt)
+// are seen by what they do.
+#include "w11x_world.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bitfont/bitfont.h"
+#include "color/colorscheme.h"
+#include "messagelist/messagelistclass.h"
+#include "session/sessionclass.h"
+#include "text/stringtable.h"
+#include "ui/textlabelclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
+#include "types/warheadtypeclass.h"
+
+using namespace W11x;
+using W10a::LentArray;
+using W10a::World;
+
+namespace {
+
+World * worldPointer = nullptr;
+Houses * housesPointer = nullptr;
+#define world (*worldPointer)
+#define houses (*housesPointer)
+
+using Handler = bool (TActionClass::*)(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &);
+
+// A handler that names a house by Value answers false, and calls nothing,
+// without a trigger, for -1 and for a country nobody plays.
+void CheckRefusals(char const * what, Handler handler)
+{
+	static TActionClass action;
+	calls.clear();
+	action.Value = 7;
+	bool ok = !(action.*handler)(&houses.HouseA, nullptr, nullptr, NoCell);
+	action.Value = -1;
+	ok = ok && !(action.*handler)(&houses.HouseA, nullptr, &houses.Trigger, NoCell);
+	action.Value = 44;
+	ok = ok && !(action.*handler)(&houses.HouseA, nullptr, &houses.Trigger, NoCell);
+	Check(what, ok && calls.empty());
+}
+
+void TestWinLose()
+{
+	static TActionClass action;
+	// HouseClass::Win / Lose / ForceEnd are converted. The player here is
+	// a computer's house in the campaign, so only the house's own state
+	// shows: the won / lost flag and the grace period (BorrowedTime),
+	// SavourDelay minutes: 0.5 x 900 = 450 frames from frame 100.
+	HouseClass * const player = &houses.HouseA;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	world.Rules.SavourDelay = 0.5;
+	Unsorted::CurrentFrame = 100;
+	auto fresh = [&]() {
+		player->IsHumanPlayer = false;
+		player->IsInPlayerControl = false;
+		player->IsWinner = false;
+		player->IsLoser = false;
+		player->IsGameOver = false;
+		player->BorrowedTime = CDTimerClass{};
+	};
+	auto atOnce = [&]() { return player->BorrowedTime.StartTime == -1 && player->BorrowedTime.TimeLeft == 0; };
+	auto withGrace = [&]() { return player->BorrowedTime.StartTime == 100 && player->BorrowedTime.TimeLeft == 450; };
+
+	fresh();
+	Check("PlayerWin answers true", action.PlayerWin(nullptr, nullptr, nullptr, NoCell));
+	Check("PlayerWin: the player wins at once (no grace period)", player->IsWinner && !player->IsLoser && atOnce());
+	fresh();
+	Check("PlayerLose answers true", action.PlayerLose(nullptr, nullptr, nullptr, NoCell));
+	Check("PlayerLose: the player loses at once", player->IsLoser && !player->IsWinner && atOnce());
+
+	// EndScenario: a house that neither won nor lost wins with the grace
+	// period; one that lost only has its timer stamped with the frame.
+	fresh();
+	Check("EndScenario answers true", action.EndScenario(nullptr, nullptr, nullptr, NoCell));
+	Check("EndScenario: an undecided player wins with the grace period", player->IsWinner && !player->IsLoser && withGrace());
+	fresh();
+	player->IsLoser = true;
+	action.EndScenario(nullptr, nullptr, nullptr, NoCell);
+	Check("EndScenario: a loser stays one, its timer is stamped", player->IsLoser && !player->IsWinner
+		&& player->BorrowedTime.StartTime == 100 && player->BorrowedTime.TimeLeft == 0);
+
+	// Value is a country; the player's is 5.
+	fresh();
+	action.Value = 5;
+	Check("WinnerIs answers true", action.WinnerIs(nullptr, nullptr, nullptr, NoCell));
+	Check("WinnerIs the player's country: a win with the grace period", player->IsWinner && !player->IsLoser && withGrace());
+	fresh();
+	action.Value = 7;
+	action.WinnerIs(nullptr, nullptr, nullptr, NoCell);
+	Check("WinnerIs another country: a loss with the grace period", player->IsLoser && !player->IsWinner && withGrace());
+	fresh();
+	action.Value = 5;
+	Check("LoserIs answers true", action.LoserIs(nullptr, nullptr, nullptr, NoCell));
+	Check("LoserIs the player's country: a loss with the grace period", player->IsLoser && !player->IsWinner && withGrace());
+	fresh();
+	action.Value = 7;
+	action.LoserIs(nullptr, nullptr, nullptr, NoCell);
+	Check("LoserIs another country: a win with the grace period", player->IsWinner && !player->IsLoser && withGrace());
+	// Only the player's house is touched.
+	Check("the other houses are left alone", !houses.HouseB.IsWinner && !houses.HouseB.IsLoser && !houses.Owner.IsWinner
+		&& !houses.Owner.IsLoser && houses.HouseB.BorrowedTime.StartTime == -1);
+	fresh();
+	SessionClass::Instance.GameMode = savedMode;
+}
+
+void TestTwoHouses()
+{
+	static TActionClass action;
+	HouseClass * const a = &houses.HouseA;
+	HouseClass * const b = &houses.HouseB;
+
+	CheckRefusals("MakeTwoHousesAlly refuses without a house", &TActionClass::MakeTwoHousesAlly);
+	CheckRefusals("MakeTwoHousesEnemy refuses without a house", &TActionClass::MakeTwoHousesEnemy);
+	CheckRefusals("MindControlBuildingsOfHouse refuses without a house", &TActionClass::MindControlBuildingsOfHouse);
+	CheckRefusals("RelinquishMindControl refuses without a house", &TActionClass::RelinquishMindControlOfBuildingsOfHouse);
+	CheckRefusals("DestroyAllObjectsOf refuses without a house", &TActionClass::DestroyAllObjectsOf);
+	CheckRefusals("SwitchAllObjectsToHouse refuses without a house", &TActionClass::SwitchAllObjectsToHouse);
+
+	action.Value = 7; // country 7 is HouseB
+	calls.clear();
+	Check("MakeTwoHousesAlly answers true", action.MakeTwoHousesAlly(a, nullptr, &houses.Trigger, NoCell));
+	Check("MakeTwoHousesAlly: each way, unannounced, the acting house first", calls.size() == 2
+		&& Was(0, 0x4F9B70, {P(a), P(b), 0}) && Was(1, 0x4F9B70, {P(b), P(a), 0}));
+	calls.clear();
+	Check("MakeTwoHousesEnemy answers true", action.MakeTwoHousesEnemy(a, nullptr, &houses.Trigger, NoCell));
+	Check("MakeTwoHousesEnemy: each way, unannounced", calls.size() == 2
+		&& Was(0, 0x4F9F90, {P(a), P(b), 0}) && Was(1, 0x4F9F90, {P(b), P(a), 0}));
+
+	// 0x2325 names the trigger's own house.
+	calls.clear();
+	action.Value = 0x2325;
+	Check("DestroyAllObjectsOf answers true", action.DestroyAllObjectsOf(a, nullptr, &houses.Trigger, NoCell));
+	Check("DestroyAllObjectsOf: the named house, not the acting one", calls.size() == 1 && Was(0, 0x4FC6D0, {P(&houses.Owner)}));
+
+	// Mind control: the acting house takes the named house's buildings
+	// (HouseClass::TakeControlOfBuildings, converted) and gives them back.
+	action.Value = 7;
+	{
+		FakeBuilding building;
+		BuildingClass * theirs[1] = {&building};
+		LentArray<BuildingClass *> lentB(b->Buildings, theirs, 1);
+		Check("MindControlBuildingsOfHouse answers true", action.MindControlBuildingsOfHouse(a, nullptr, &houses.Trigger, NoCell));
+		Check("MindControl: the building is handed to the acting house", building.OwningHousesSet == 1
+			&& building.LastOwningHouseSet == a && building.MindControlledByHouse == a
+			&& building.OriginallyOwnedByHouse == b);
+		BuildingClass * mine[1] = {&building};
+		LentArray<BuildingClass *> lentA(a->Buildings, mine, 1);
+		Check("RelinquishMindControl answers true",
+			action.RelinquishMindControlOfBuildingsOfHouse(a, nullptr, &houses.Trigger, NoCell));
+		Check("Relinquish: the building goes back", building.OwningHousesSet == 2 && building.LastOwningHouseSet == b
+			&& building.MindControlledByHouse == nullptr && building.OriginallyOwnedByHouse == nullptr);
+	}
+}
+
+void TestSwitchAll()
+{
+	static TActionClass action;
+	HouseClass * const a = &houses.HouseA;
+	HouseClass * const b = &houses.HouseB;
+	static BuildingTypeClass plain, powered, special;
+	powered.Powered = true;
+	special.PoweredSpecial = true;
+
+	action.Value = 7;
+	calls.clear();
+	Check("SwitchAll: false when the house has nothing", !action.SwitchAllObjectsToHouse(a, nullptr, &houses.Trigger, NoCell));
+	{
+		FakeTechno unit, foreign;
+		FakeBuilding hut, plant, lab, typeless;
+		unit.Owner = a;
+		foreign.Owner = b;
+		hut.Owner = plant.Owner = lab.Owner = typeless.Owner = a;
+		hut.Type = &plain;
+		plant.Type = &powered;
+		lab.Type = &special;
+		typeless.Type = nullptr;
+		Check("SwitchAll answers true", action.SwitchAllObjectsToHouse(a, nullptr, &houses.Trigger, NoCell));
+		Check("SwitchAll: every techno of the house, unannounced", unit.OwningHousesSet == 1 && unit.LastOwningHouseSet == b
+			&& !unit.LastOwningHouseAnnounce && hut.OwningHousesSet == 1 && typeless.OwningHousesSet == 1
+			&& plant.OwningHousesSet == 1 && lab.OwningHousesSet == 1 && plant.LastOwningHouseSet == b);
+		Check("SwitchAll: not another house's", foreign.OwningHousesSet == 0);
+		// Only the buildings that need power get 0x4549B0, in array order.
+		Check("SwitchAll: 0x4549B0 for the Powered and the PoweredSpecial building only", calls.size() == 2
+			&& Was(0, 0x4549B0, {P(static_cast<BuildingClass *>(&plant))})
+			&& Was(1, 0x4549B0, {P(static_cast<BuildingClass *>(&lab))}));
+	}
+}
+
+void TestTeleportAndTeams()
+{
+	static TActionClass action;
+	world.Scenario.Waypoints[3] = CellStruct{6, 7};
+
+	calls.clear();
+	action.Waypoint = 3;
+	Check("TeleportAllHouseObjectTo answers true", action.TeleportAllHouseObjectTo(&houses.HouseB, nullptr, nullptr, NoCell));
+	Check("Teleport: the acting house, the waypoint's cell", calls.size() == 1 && Was(0, 0x50D6D0, {P(&houses.HouseB), 6, 7}));
+
+	static TeamTypeClass teamType;
+	action.TeamType = nullptr;
+	action.Waypoint = 3;
+	calls.clear();
+	Check("SpawnTeam / SpawnTeamAtWP / ChronoInTeam: false without a team type",
+		!action.SpawnTeam(nullptr, nullptr, nullptr, NoCell) && !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
+		&& !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	action.TeamType = &teamType;
+	action.Waypoint = -1;
+	Check("SpawnTeamAtWP / ChronoInTeam: false without a waypoint", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell)
+		&& !action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	answers.TeamArrives = true;
+	Check("SpawnTeam hands on the answer (true)", action.SpawnTeam(nullptr, nullptr, nullptr, NoCell));
+	Check("SpawnTeam: the type, waypoint -1", calls.size() == 1 && Was(0, 0x65D8E0, {P(&teamType), -1}));
+	answers.TeamArrives = false;
+	Check("SpawnTeam hands on the answer (false)", !action.SpawnTeam(nullptr, nullptr, nullptr, NoCell));
+	calls.clear();
+	action.Waypoint = 3;
+	Check("SpawnTeamAtWP hands on the answer (false)", !action.SpawnTeamAtWP(nullptr, nullptr, nullptr, NoCell));
+	Check("SpawnTeamAtWP: the type and the waypoint's number", calls.size() == 1 && Was(0, 0x65D8E0, {P(&teamType), 3}));
+	calls.clear();
+	answers.TeamArrives = true;
+	Check("ChronoInTeam hands on the answer (true)", action.ChronoInTeam(nullptr, nullptr, nullptr, NoCell));
+	Check("ChronoInTeam: 0x65EC30 with the type and the waypoint's number", calls.size() == 1
+		&& Was(0, 0x65EC30, {P(&teamType), 3}));
+
+	// TalkBubble: without a team type (null, 0); with one, over the first
+	// member of its first team; nothing when the type has no team.
+	calls.clear();
+	action.TeamType = nullptr;
+	action.Value = 2;
+	Check("TalkBubble answers true without a team type", action.TalkBubble(nullptr, nullptr, nullptr, NoCell));
+	Check("TalkBubble: null and 0 without a team type", calls.size() == 1 && Was(0, 0x70F120, {0, 0}));
+	calls.clear();
+	action.TeamType = &teamType;
+	Check("TalkBubble answers true without a team", action.TalkBubble(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	{
+		static TeamClass team;
+		FakeFoot member;
+		team.Type = &teamType;
+		team.FirstUnit = &member;
+		TeamClass * teams[1] = {&team};
+		LentArray<TeamClass *> lent(TeamClass::Array, teams, 1);
+		Check("TalkBubble answers true", action.TalkBubble(nullptr, nullptr, nullptr, NoCell));
+		Check("TalkBubble: the first member, bubble Value", calls.size() == 1
+			&& Was(0, 0x70F120, {P(static_cast<FootClass *>(&member)), 2}));
+		team.FirstUnit = nullptr;
+		team.Type = nullptr;
+	}
+	action.TeamType = nullptr;
+}
+
+void TestSupers()
+{
+	static TActionClass action;
+	HouseClass * const a = &houses.HouseA; // the player
+	HouseClass * const b = &houses.HouseB;
+	static SuperWeaponTypeClass type;
+	type.RechargeTime = 300;
+	static SuperClass first, second, bFirst, bSecond;
+	SuperClass * mine[2] = {&first, &second};
+	SuperClass * theirs[2] = {&bFirst, &bSecond};
+	for (SuperClass * each : {&first, &second}) {
+		each->Type = &type;
+		each->Owner = a;
+		each->IsPresent = false;
+		each->CanHold = true;
+		each->IsOneTime = false;
+	}
+	for (SuperClass * each : {&bFirst, &bSecond}) {
+		each->Type = &type;
+		each->Owner = b;
+		each->IsPresent = false;
+		each->CanHold = true;
+		each->IsOneTime = false;
+	}
+	LentArray<SuperClass *> lentA(a->Supers, mine, 2);
+	LentArray<SuperClass *> lentB(b->Supers, theirs, 2);
+	SidebarClass * const sidebar = &TabClass::Instance;
+	int const tab = SidebarClass::GetObjectTabIdx(AbstractType::Special, 1, 0);
+
+	// The player's superweapon number Value: granted one-time, its cameo
+	// added (kind 0x1F).
+	calls.clear();
+	action.Value = 1;
+	Check("Grant1ShotSW answers true", action.Grant1ShotSW(a, nullptr, nullptr, NoCell));
+	Check("Grant1ShotSW: superweapon Value, one-time", second.IsPresent && second.IsOneTime && !first.IsPresent);
+	Check("Grant1ShotSW leaves CanHold alone", second.CanHold);
+	Check("Grant1ShotSW: the player's sidebar gets the cameo", calls.size() == 1 && Was(0, 0x6A6300, {P(sidebar), 0x1F, 1}));
+	(void)tab;
+
+	// Another house's: granted, but no cameo.
+	calls.clear();
+	Check("Grant1ShotSW answers true for another house", action.Grant1ShotSW(b, nullptr, nullptr, NoCell));
+	Check("Grant1ShotSW: no cameo for another house", bSecond.IsPresent && bSecond.IsOneTime && calls.empty());
+
+	calls.clear();
+	action.Value = 0;
+	Check("GrantPermanentSW answers true", action.GrantPermanentSW(a, nullptr, nullptr, NoCell));
+	Check("GrantPermanentSW: granted for good and not holdable", first.IsPresent && !first.IsOneTime && !first.CanHold);
+	Check("GrantPermanentSW: the player's sidebar gets the cameo", calls.size() == 1 && Was(0, 0x6A6300, {P(sidebar), 0x1F, 0}));
+	calls.clear();
+	Check("GrantPermanentSW answers true for another house", action.GrantPermanentSW(b, nullptr, nullptr, NoCell));
+	Check("GrantPermanentSW: no cameo for another house", bFirst.IsPresent && !bFirst.CanHold && calls.empty());
+	SuperClass::ShowTimers.Count = 0;
+}
+
+void TestAttachedBuildings()
+{
+	static TActionClass action;
+	// BuildingClass::GoOffline / GoOnline are converted: a building that
+	// needs power (Powered) loses it, one without power gets it.
+	static BuildingTypeClass type;
+	type.Powered = true;
+	FakeBuilding on, off, otherTag, noTag, dead, offMap, limbo;
+	FakeBuilding * const all7[7] = {&on, &off, &otherTag, &noTag, &dead, &offMap, &limbo};
+	auto reset = [&]() {
+		for (FakeBuilding * one : all7) {
+			one->IsAlive = true;
+			one->IsOnMap = true;
+			one->InLimbo = false;
+			one->AttachedTag = &houses.Tag;
+			one->HasPower = true;
+			one->Type = &type;
+			one->Owner = &houses.HouseB;
+		}
+		off.HasPower = false;
+		otherTag.AttachedTag = &houses.OtherTag;
+		noTag.AttachedTag = nullptr;
+		dead.IsAlive = false;
+		offMap.IsOnMap = false;
+		limbo.InLimbo = true;
+	};
+	// Which of the seven have power, as bits in array order.
+	auto power = [&]() {
+		int bits = 0;
+		for (int i = 0; i < 7; ++i) {
+			bits |= all7[i]->HasPower ? 1 << i : 0;
+		}
+		return bits;
+	};
+	BuildingClass * all[7] = {&noTag, &on, &off, &otherTag, &dead, &offMap, &limbo};
+	LentArray<BuildingClass *> lent(BuildingClass::Array, all, 7);
+	auto B = [](FakeBuilding & building) { return P(static_cast<BuildingClass *>(&building)); };
+
+	reset();
+	int const before = power(); // everything but `off` (bit 1)
+	Check("the buildings start with power, but for one", before == 0x7D);
+	calls.clear();
+	Check("Offline answers true", action.SendAttachedBuildingsOffline(nullptr, nullptr, &houses.Trigger, NoCell));
+	Check("Offline: only the attached, placed building that has power loses it", power() == (before & ~1));
+	reset();
+	Check("Online answers true", action.SendAttachedBuildingsOnline(nullptr, nullptr, &houses.Trigger, NoCell));
+	Check("Online: only the attached, placed building without power gets it", power() == (before | 2));
+	reset();
+	Check("Offline / Online: false for a trigger nothing is attached to",
+		!action.SendAttachedBuildingsOffline(nullptr, nullptr, nullptr, NoCell)
+		&& !action.SendAttachedBuildingsOnline(nullptr, nullptr, nullptr, NoCell) && power() == before);
+	// The other tag's trigger: its building has power.
+	Check("Online: false when the attached building has power",
+		!action.SendAttachedBuildingsOnline(nullptr, nullptr, &houses.OtherTrigger, NoCell) && power() == before);
+	Check("Offline: true for the other tag's building",
+		action.SendAttachedBuildingsOffline(nullptr, nullptr, &houses.OtherTrigger, NoCell) && power() == (before & ~4));
+	reset();
+
+	// Eject: the first attached, placed building in array order, whatever
+	// its power.
+	calls.clear();
+	Check("Eject answers true", action.EjectOccupantsOfFirstAttachedBuilding(nullptr, nullptr, &houses.Trigger, NoCell));
+	Check("Eject: the first attached building only, with (0, 0)", calls.size() == 1 && Was(0, 0x457DE0, {B(on), 0, 0}));
+	calls.clear();
+	Check("Eject: false without an attached building",
+		!action.EjectOccupantsOfFirstAttachedBuilding(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	for (FakeBuilding * one : all7) {
+		one->AttachedTag = nullptr;
+		one->Owner = nullptr;
+	}
+}
+
+// A techno that dies of the damage it is dealt.
+struct Mortal : FakeTechno
+{
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override
+	{
+		FakeTechno::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses, preventPassengerEscape, attackingHouse);
+		Health -= *damage;
+		return DamageState::NowDead;
+	}
+};
+
+void TestDestroyAttached()
+{
+	static TActionClass action;
+	static WarheadTypeClass c4;
+	world.Rules.C4Warhead = &c4;
+	CellStruct const undefined{InitialValues::g_b0e680, InitialValues::g_b0e682};
+
+	calls.clear();
+	Drawing::DirtyAreas.Count = 0;
+	Check("DestroyAttached: false with nothing attached",
+		!action.DestroyAttached(nullptr, nullptr, &houses.Trigger, undefined) && calls.empty());
+	{
+		Mortal first, second, otherTag, noTag, dead, offMap, limbo, healthless;
+		for (Mortal * one : {&first, &second, &otherTag, &noTag, &dead, &offMap, &limbo, &healthless}) {
+			one->Health = 40;
+			one->IsAlive = true;
+			one->IsOnMap = true;
+			one->InLimbo = false;
+			one->AttachedTag = &houses.Tag;
+		}
+		second.Health = 75;
+		otherTag.AttachedTag = &houses.OtherTag;
+		noTag.AttachedTag = nullptr;
+		dead.IsAlive = false;
+		offMap.IsOnMap = false;
+		limbo.InLimbo = true;
+		healthless.Health = 0;
+		Check("DestroyAttached answers true", action.DestroyAttached(nullptr, nullptr, &houses.Trigger, undefined));
+		Check("DestroyAttached: each attached techno takes its own health once", first.DamagesReceived == 1
+			&& first.LastDamage == 40 && second.DamagesReceived == 1 && second.LastDamage == 75);
+		Check("DestroyAttached: from the C4 warhead, defenses ignored, by nobody", first.LastDamageWarhead == &c4
+			&& first.LastDamageDistance == 0 && first.LastDamageAttacker == nullptr && first.LastDamageIgnoredDefenses
+			&& !first.LastDamagePreventedEscape && first.LastDamageHouse == nullptr);
+		Check("DestroyAttached: nobody else", otherTag.DamagesReceived == 0 && noTag.DamagesReceived == 0
+			&& dead.DamagesReceived == 0 && offMap.DamagesReceived == 0 && limbo.DamagesReceived == 0
+			&& healthless.DamagesReceived == 0);
+		Check("DestroyAttached: the undefined cell asks for no redraw", Drawing::DirtyAreas.Count == 0);
+		for (Mortal * one : {&first, &second, &otherTag, &noTag, &dead, &offMap, &limbo, &healthless}) {
+			one->AttachedTag = nullptr;
+		}
+	}
+
+	// A trigger cell: the bridge there is hit (MapClass::DamageBridgeAt,
+	// converted; this plain cell has none, so nothing changes) and the
+	// 256 x 256 pixels around the cell's middle at bridge height are
+	// redrawn. (Not pinned: that the hits stop at the first one that
+	// changes the bridge, after four at most.)
+	CellStruct const cell{5, 5};
+	RectangleStruct const expected = RedrawAround(cell);
+	Check("the redraw around cell (5, 5) is on view", expected.Width > 0);
+	Check("DestroyAttached: false with a cell but nothing attached",
+		!action.DestroyAttached(nullptr, nullptr, &houses.Trigger, cell));
+	Check("DestroyAttached: the trigger's cell is redrawn at bridge height", Drawing::DirtyAreas.Count == 1
+		&& Same(World::Dirty(0), expected));
+	Check("DestroyAttached: the caller's cell is left as it was", cell.X == 5 && cell.Y == 5);
+	Drawing::DirtyAreas.Count = 0;
+	CellStruct const other{7, 6};
+	action.DestroyAttached(nullptr, nullptr, &houses.Trigger, other);
+	Check("DestroyAttached: another cell, another place", Drawing::DirtyAreas.Count == 1
+		&& Same(World::Dirty(0), RedrawAround(other)) && !Same(RedrawAround(other), expected));
+	Drawing::DirtyAreas.Count = 0;
+}
+
+void TestPrintMessage()
+{
+	static TActionClass action;
+	// A font whose every character is a glyph one pixel wide, and the
+	// game's message list with room for three lines.
+	static std::vector<unsigned short> symbols(0x10000, 1);
+	static unsigned char bitmaps[4] = {1, 1, 1, 1};
+	static BitFont::InternalData data{};
+	data.SymbolDataSize = 1;
+	data.SymbolTable = symbols.data();
+	data.Bitmaps = bitmaps;
+	static BitFont font;
+	font.InternalPTR = &data;
+	font.DefaultGlyph = nullptr;
+	font.LineHeight = 10;
+	font.TabWidth = 8;
+	font.CharSpacing = 1;
+	BitFont * const savedFont = BitFont::Instance;
+	BitFont::Instance = &font;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+	MessageListClass & list = MessageListClass::Instance;
+	list.Init(10, 20, 3, 100, 0, 5, 5, 0, 0, 0, 2000);
+
+	// No text: nothing is added.
+	action.Text[0] = '\0';
+	Check("PrintMessage answers true without a text", action.PrintMessage(nullptr, nullptr, nullptr, NoCell));
+	Check("PrintMessage: no text, no line", list.MessageList == nullptr);
+
+	// A text: its string-table value (here whatever the table answers for
+	// the label) becomes a line of id 0 without a name, style 0x4046 (the
+	// list adds 0x8000), in the colour scheme of the player's side: side 0
+	// is player colour 2.
+	std::strcpy(action.Text, "TXT_SOMETHING");
+	WideChar const * const expected = StringTable::LoadString("TXT_SOMETHING", nullptr, "", 0);
+	Check("PrintMessage answers true with a text", action.PrintMessage(nullptr, nullptr, nullptr, NoCell));
+	TextLabelClass * const line = list.MessageList;
+	Check("PrintMessage: one line", line != nullptr && line->GetNext() == nullptr);
+	if (line != nullptr) {
+		bool same = true;
+		for (int i = 0; i < 20 && same; ++i) {
+			same = line->Text[i] == expected[i];
+			if (expected[i] == 0) {
+				break;
+			}
+		}
+		Check("PrintMessage: the label's string-table value", same);
+		Check("PrintMessage: style 0x4046, id 0", line->Style == 0xC046u && line->UserData2 == nullptr);
+		CheckIs("PrintMessage: the scheme of player colour 2", line->ColorSchemeIndex, PlayerColorToColorScheme(2));
+	}
+	list.Init(10, 20, 3, 100, 0, 5, 5, 0, 0, 0, 2000);
+	action.Text[0] = '\0';
+	BitFont::Instance = savedFont;
+	SessionClass::Instance.GameMode = savedMode;
+}
+
+} // namespace
+
+int main()
+{
+	static World theWorld;
+	worldPointer = &theWorld;
+	static Houses theHouses;
+	housesPointer = &theHouses;
+	Seams seams;
+
+	TestWinLose();
+	TestTwoHouses();
+	TestSwitchAll();
+	TestTeleportAndTeams();
+	TestSupers();
+	TestAttachedBuildings();
+	TestDestroyAttached();
+	TestPrintMessage();
+
+	if (W10a::failures != 0) {
+		std::printf("%d failure(s)\n", W10a::failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

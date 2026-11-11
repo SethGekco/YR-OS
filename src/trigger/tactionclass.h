@@ -24,9 +24,18 @@ class TActionClass : public AbstractClass
 {
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); on success the
+	// four pointers (next action, team type, tag type, trigger type) are
+	// handed to the swizzle manager, which notes each saved value and
+	// clears the field until the objects are matched again; 0 then.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the 0x94 bytes of the executable's object.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 16 (+0x40): the action's index in its array.
 	// gamemd 0x6E4650 TActionClass::GetArrayIndex() const
@@ -58,12 +67,25 @@ public:
 
 	// Performs the action for `house`, on behalf of `trigger`, with the
 	// object and cell the event came from; true when it did something
-	// (YRpp's name and signature). Pending (0x6DD8B0, 9,530 bytes, 138
-	// callees): its handlers make animations and deal damage, which leads
-	// back here through TagClass::RaiseEvent, so its definition is the
-	// seam of runtime/pending.h until it is converted. A handler has the
-	// signature bool(TActionClass *, HouseClass *, ObjectClass *,
-	// TriggerClass *, CellStruct const *).
+	// (YRpp's name and signature). An object that is no longer alive is
+	// passed on as none. The dispatch by ActionKind (1 to 0x91): each kind
+	// runs the handler of the list below (the executable carries most of
+	// them inlined); kinds without a handler of their own:
+	// - 0x06: the house Value names goes all to hunt (IHouse slot 14);
+	//   false without one.
+	// - 0x10: the whole map is revealed to the player, once (Visionary).
+	// - 0x1E: automatic base building for `house` on or off (Value's low
+	//   byte); on, the first construction yard's cell becomes the base's
+	//   spawn cell and centre, and an empty base plan is made (0x50C210).
+	// - 0x2E: the player's input is locked: nothing is being placed any
+	//   more, the repair, sell and other cursor modes go off
+	//   (ScenarioClass::LockUserInput). 0x2F unlocks it.
+	// - 0x30: the view moves to waypoint Waypoint at speed Value
+	//   (TacticalClass::FocusOn); 0x70: it jumps there.
+	// - 0x33: 0x577C90 on the map with `house`.
+	// - 0x58: a particle system of type number Value at waypoint Waypoint.
+	// - 0x27, 0x5C, 0x5D, AllowWin (0x0F), 0 and everything above 0x91 do
+	//   nothing and answer true.
 	bool Execute(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
 
 	// An empty action (kind 0, no arguments), appended to Array (its
@@ -326,6 +348,142 @@ public:
 	// RadarEventAdd: a radar event of kind Value on the cell of waypoint
 	// Waypoint (RadarEventClass::Create). Always true.
 	bool RadarEventAdd(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// --- Handlers whose callees in other classes are partly unconverted:
+	// those calls go through the forwarding seams of
+	// pending/seams_execute.h (wave 11a). Converted from the disassembly.
+	//
+	// PlayerWin / PlayerLose: the player's house wins or loses at once
+	// (HouseClass::Win / Lose with true: no grace period). EndScenario: it
+	// is forced to end (HouseClass::ForceEnd). WinnerIs / LoserIs: Value
+	// is a country (HouseTypeClass::ArrayIndex); the player wins or loses,
+	// with the grace period, depending on whether it is the player's.
+	bool PlayerWin(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PlayerLose(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool EndScenario(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool WinnerIs(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool LoserIs(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// LightningStrikeAt: one bolt on the cell of waypoint Waypoint.
+	// LightningStormStart: a storm of Value frames with the rules'
+	// deferment, nowhere in particular; false while one is running.
+	// LightningStormAtWP: a storm of the rules' duration at waypoint
+	// Waypoint for `house`; false while one is running.
+	bool LightningStrikeAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool LightningStormStart(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool LightningStormAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// Apply100DamageAt: five blasts of 100 with the rules' C4Warhead at
+	// waypoint Value and a third of a cell off it on each diagonal; a
+	// defined waypoint then has its bridge hit (MapClass::DamageBridgeAt,
+	// until a hit changes it, four times at most) and the cell redrawn at
+	// bridge height.
+	// DestroyAttached: every living techno on the map whose tag holds
+	// `trigger` takes its health as damage until none is left; a trigger
+	// cell has its bridge hit the same way. True when one was hit.
+	bool Apply100DamageAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DestroyAttached(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SendAttachedBuildingsOffline / Online: every placed building whose
+	// tag holds `trigger` and that has (has no) power goes offline
+	// (online). True when one did.
+	// EjectOccupantsOfFirstAttachedBuilding: the first placed building
+	// whose tag holds `trigger` is emptied (0x457DE0); false without one.
+	bool SendAttachedBuildingsOffline(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SendAttachedBuildingsOnline(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool EjectOccupantsOfFirstAttachedBuilding(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// The handlers that name a second house by Value (FindHouseByIndex;
+	// false when there is none):
+	// SwitchAllObjectsToHouse gives every techno of `house` to it, the
+	// buildings that need power last (each followed by 0x4549B0); true
+	// when one changed hands. MindControlBuildingsOfHouse /
+	// RelinquishMindControlOfBuildingsOfHouse: `house` takes control of
+	// its buildings or gives it back. MakeTwoHousesAlly /
+	// MakeTwoHousesEnemy: both ways, unannounced. DestroyAllObjectsOf:
+	// HouseClass::DestroyAll on it.
+	bool SwitchAllObjectsToHouse(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MindControlBuildingsOfHouse(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool RelinquishMindControlOfBuildingsOfHouse(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MakeTwoHousesAlly(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool MakeTwoHousesEnemy(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool DestroyAllObjectsOf(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// PrintMessage: the string-table value of Text is added to the message
+	// list in the colour of the player's side, for the rules' MessageDelay
+	// minutes; nothing for an empty Text. Always true.
+	bool PrintMessage(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// GrowShroud, ReduceTiberiumAt (waypoint Value), ClearSmudges (then the
+	// sidebar is redrawn), JumpCameraHome: one call each on the map.
+	// RevealZoneOfWaypoint: every cell in the movement zone of waypoint
+	// Value is revealed to the player with radius 2 (nothing for a
+	// Visionary player). ReshroudMapAroundWaypoint: the shroud comes back
+	// around waypoint Value with the rules' RevealTriggerRadius.
+	// ResizePlayerView: the playable area becomes the action's four
+	// numbers and the map's attributes, zones, radar and buildings are
+	// worked out again.
+	bool GrowShroud(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ReduceTiberiumAt(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ClearSmudges(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool JumpCameraHome(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool RevealZoneOfWaypoint(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ReshroudMapAroundWaypoint(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ResizePlayerView(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// PlayMovie (the mouse is released for its length), PlayMovieInSidebar,
+	// PlayMovieInSidebarPauseGame: movie Value.
+	bool PlayMovie(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PlayMovieInSidebar(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PlayMovieInSidebarPauseGame(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// TeleportAllHouseObjectTo: 0x50D6D0 on `house` with waypoint
+	// Waypoint's cell. Grant1ShotSW / GrantPermanentSW: superweapon Value
+	// of `house` is granted (one-time, or for good and not holdable); the
+	// player's sidebar gets its cameo. SpawnTeam / SpawnTeamAtWP /
+	// ChronoInTeam: TeamType arrives (at waypoint Waypoint); false
+	// without a team type or, for the last two, without a waypoint.
+	// TalkBubble: a bubble of kind Value over the first member of
+	// TeamType's first team.
+	bool TeleportAllHouseObjectTo(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool Grant1ShotSW(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool GrantPermanentSW(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SpawnTeam(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SpawnTeamAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ChronoInTeam(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool TalkBubble(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// FireWeaponAtWP: weapon type number Value goes off at waypoint
+	// Waypoint: its damage animation, flash and blast. PlayVoxelAnimAtWP:
+	// voxel animation type number Value there. StartMeteorShower: 0 to 2
+	// meteors plus 1, 5, 9 or 15 (Value 0 to 3) around the waypoint.
+	// NukeAtWP / ChemLauncherAtWP: a NukePayload projectile from 20000
+	// leptons above the waypoint, or a ChemLauncher one from the launch
+	// cell 0x586AC0 names; false when no projectile was made. CrateAtWP:
+	// a crate of kind Value on the waypoint's cell
+	// (MapClass::PlacePowerupCrate's answer).
+	bool FireWeaponAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PlayVoxelAnimAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool StartMeteorShower(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool NukeAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ChemLauncherAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool CrateAtWP(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// ZoomIn: the view takes the rules' ZoomInFactor, input is locked, the
+	// cursor hidden, the screen drawn and the game sleeps a second.
+	// ZoomOut: factor 1, the input lock back to the scenario's own, the
+	// cursor shown, the screen drawn.
+	bool ZoomIn(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool ZoomOut(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SetTintRed / Green / Blue: the map's lighting is worked out with ten
+	// times Value for that colour, and the scenario remembers Value.
+	// SetChronoScreenEffectState: the chrono screen effect for Value.
+	// PauseScenarioFor: ScenarioClass::PauseFor(Value).
+	bool SetTintRed(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetTintGreen(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetTintBlue(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool SetChronoScreenEffectState(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool PauseScenarioFor(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	// SwitchToTab: sidebar tab Value (0 to 3) is shown if it has cameos.
+	// FlashCameo: the cameo of the last techno type whose ID is TechnoID
+	// flashes (0x6AC5F0 with Value); false without such a type.
+	bool SwitchToTab(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+	bool FlashCameo(HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const & cell);
+
+	// Not a game function: the system's Sleep (kernel32, import 0x7E11F0)
+	// as ZoomIn calls it. Tests point it at a recorder. MERGE: belongs to
+	// the platform layer.
+	static void (*SystemSleep)(unsigned milliseconds);
 
 	// (?) The building on the cell under `coords`, else its terrain object
 	// (a tree); null for none and for cell (0, 0). A __fastcall with the

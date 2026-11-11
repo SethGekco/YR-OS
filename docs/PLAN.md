@@ -2294,6 +2294,244 @@ bytes, the most of any wave. Ranges could add seams of their own.
   `ParticleSystemClass::Update` 0x62FD60; `ScenarioClass::RecalcLighting`
   0x53AD00 and the palette-scheme table.
 
+## Decisions of wave 11a (2026-11-11)
+
+Three agents at once, each on its own files: the foundation pass (47
+functions, 35,988 bytes, `tests/w11a_*`), the trigger actions (64, 18,094
+bytes, `tests/w11x_*`) and BuildingClass (58, 20,843 bytes,
+`tests/w11y_*`). `MapClass::DamageArea` and `TActionClass::Execute`, the
+two seams the cycle was opened with, are converted.
+
+- `MapClass::DamageArea` 0x489280 is converted from the disassembly. It is
+  nullified only by an iron-curtained, not force-shielded techno within
+  0x55 leptons of a blast of at most half a cell; a building's distance is
+  its reached cell's; the ion cannon's warhead retries a bridge up to three
+  more times; the stack flag for "crush warhead" is overwritten later by
+  "ion warhead" (same slot), which is why the retry test reads as it does.
+- High bridges are one body per family in `map/maphighbridges.cpp`. Tile S
+  + M - 1 is the whole middle piece, +1 / +2 damaged near / far, +3 both,
+  +4 the gap; overlay frames 0..8 along X, 9..17 along Y. The wood and
+  concrete 3.4 KB functions 0x571490 / 0x576BA0 were compiled separately
+  (different registers), so they were compared by key lines and by their
+  jump tables, not by instruction diff.
+- Quirks kept: the wood function weakens a Y piece's neighbours through the
+  concrete helpers (0x572B80, 0x572C90); `CollapseWoodBridgeNear` (?) stops
+  at this map's `MapCoordBounds` while the concrete twin uses the playable
+  diamond; a piece damaged only on the side being broken is left as it is;
+  `FactoryClass::Unsuspend` answers false with the line already running
+  when the owner cannot pay; `RadarClass::RedrawPixel` (?) 0x655C50 uses
+  the "LightGrey" scheme's shade index as a colour and widens the dirty
+  rectangle by 2; `HouseClass::Begin_Production`'s multiplayer head start
+  is reachable only when the queue could not grow.
+- Deliberate changes, each commented: bridge walks to a piece's centre give
+  up after 0x200 steps (endless in the original); kill counts for a house
+  index outside 0..19 are dropped; a spread ring outside 0..11 is clamped;
+  a group the vector refused is freed; `FlashFrameTime` 0 and build speed 0
+  skip the division; null tactical view, null owner cell, null locomotor
+  and missing radar surfaces do nothing; tiles outside a set's sixteen
+  start no zone connection.
+- Seams closed by conversion: `MapClass::DamageArea`,
+  `RadarClass::sub_657CE0`, `ObjectClass::DropAsBomb` (slot 59),
+  `FactoryClass::Unsuspend` and `StartProduction`. `seams_lower.*` and
+  `seams_upper.*` are deleted; `seams_middle.*` keeps only
+  `SidebarClass::AddCameo` 0x6A6300. `InputManagerClass::DoSomething`
+  0x54F720 is the class's own seam in `src/ui/inputmanagerclass.cpp`.
+- Slots: TechnoClass 167 and 284 are virtuals (UnitClass overrides both,
+  InfantryClass 284); 0x41C030 is `TechnoClass::ClearDisguise` (FootClass's
+  copy removed); TechnoClass 245 `SetOwningHouse` has a body; new pure slot
+  TechnoClass 246 `vt_entry_3D8(CoordStruct const *, float, bool)` (one
+  body 0x70B280, not converted) with a recorder in `tests/fakes.h`.
+  `WarheadTypeClass::Particle` +0x140 is a `ParticleSystemTypeClass *`
+  (YRpp says ParticleTypeClass). The ten `IsometricTileTypeClass::Bridge…`
+  statics default to -1 (the generator has none of them).
+- For tests: `FactoryClass()` registers in `FactoryClass::Array` and the
+  object listeners, starts with `IsManual` set, and its destructor
+  announces and (in a game) abandons the product; bridge tests need tile
+  files with sixteen cells (the world's `TileFile` holds four, and
+  `RecalcAttributes` drops a tile lacking the cell); `ThreatPosedEstimates`
+  has a floor at 0; `0.01f + 0.99` stays ring 0.
+- Not pinned: announcer lines of Win / Lose and all sounds; `RedrawPixel`'s
+  colour for a disguise without a house; the debris and particle systems of
+  the barrel and the warhead while VoxelAnimClass / ParticleSystemClass are
+  abstract (draws are pinned); the redraw rectangle of `Collapse…Span`
+  beyond "it grows"; the bridge events it raises; the unreachable second
+  branches of the destroyed middle piece; the low-bridge paths of
+  `DamageBridgeAt` (?) beyond dispatch.
+- `Execute` is a switch over kinds 1 to 0x91. Where the executable's
+  inlined case is the same instructions as a standalone handler, the
+  handler is called and the comment says "inlined"; the nine cases without
+  a handler (6, 0x10, 0x1E, 0x2E, 0x2F, 0x30, 0x33, 0x58, 0x70) are written
+  out. `FindHouseByIndex` is a real call in Execute and inlined in the
+  handlers.
+- How Execute is pinned: for each of 124 kinds a rich stage is set twice,
+  once the handler is called by name, once `Execute` with that kind; a
+  print of everything a handler can change, taken before and after, must
+  match, and no other handler may leave the same trace. Breaking three
+  cases on purpose made exactly those three kinds fail. Not told apart from
+  "nothing": kinds 0x13 PlayAudio and 0x15 PlayEVA (need a sound device),
+  0x2B and 0x58 (VoxelAnimClass / ParticleSystemClass are still abstract).
+  Not observable at all: that a dead attached object is passed on as none
+  (no handler reads its object argument).
+- Quirks kept: RevealZoneOfWaypoint moves each cell by a quarter of its
+  level, at half the level's height, radius 2; LightningStormAtWP, NukeAtWP
+  and ChemLauncherAtWP count only cell flag 0x100 as a bridge, the others
+  count 0x100 or 0x400; `TriggerTypeClass::SaveToINIList` looks the values
+  of [Events] and [Actions] up in [Triggers]; WinnerIs / LoserIs compare
+  Value with the player's country index; `Grant1ShotSW` /
+  `GrantPermanentSW` check neither the house nor the index.
+- Deliberate changes, each commented: StartMeteorShower with Value outside
+  0..3 adds no meteors (the executable reads past its 4-word table); a
+  meteor name that is no animation type makes no meteor; NukeAtWP with no
+  projectile skips `SetWeaponType` (the executable writes through null
+  first); no tactical view means no redraw in the bridge block;
+  `TriggerTypeClass::ComputeCRC` leaves out a null house's id; `wsprintfA`
+  is `std::sprintf` in `TEventClass::PrepareSaveToINI`.
+- Missile velocity: (cos yaw x cos pitch, sin yaw x cos pitch, sin pitch) x
+  speed, with the game's table sin/cos and chopped products. Nuke: both
+  angles 0x3FF921C90FE8FBDA, speed -100, start 20000 leptons above. Chem:
+  pitch 0xBF19222D989F5E57, speed 100, start at the middle of 0x586AC0's
+  cell.
+- Slot 5 `Load` overrides on TActionClass, TEventClass, TagClass,
+  TriggerClass with `Pack_Image` / `Unpack_Image` (0x94, 0x58, 0x38, 0x48
+  bytes); their `Save` now writes real fields. `TActionClass::SystemSleep`
+  is a hook for the system `Sleep` that ZoomIn calls (MERGE: platform
+  layer). Helpers, not game functions: `trigger/tactioncoords.h`,
+  `trigger/triggerimage.h`.
+- `requires`-guarded reads (inert until the owner declares the field under
+  the YRpp name): `RulesClass::MessageDelay` +0x14C0, `LightningDeferment`
+  +0x1794, `LightningStormDuration` +0x179C, `ZoomInFactor` +0x550;
+  `TacticalClass::ZoomInFactor` +0xC0; `ScenarioClass::PlayerSideIndex`
+  +0x34B8; `HouseClass::AutoBaseBuilding` +0x1F3, `ConYards` +0x50;
+  `BaseClass::Center` +0x50; `DisplayClass::CurrentBuildingOwnerArrayIndex`
+  +0x11AC.
+- Not pinned: the "hit the bridge until it changes, at most four times"
+  loop in Apply100DamageAt / DestroyAttached (on a plain cell the real
+  0x587180 leaves no trace); everything behind the guards above.
+- For tests: `tests/w11x_world.h` gives a recorder on every forwarding seam
+  plus three houses, a trigger and two tags. Tests that want to see what
+  reaches Execute use kind 7 (0x65D8E0 identifies the action and gives the
+  answer), kind 0x25 with 0x2325 (0x4F9B70 sees the acting house and the
+  trigger's own) and kind 0x20 (the cell shows as a redraw rectangle).
+  Attached technos need a `ReceiveDamage` that really kills them, or
+  DestroyAttached never ends.
+- BuildingClass: the whole YRpp layout from +0x520 to +0x718 is declared;
+  the constructor 0x43B740, `Mark` (slot 73), `DrawIt` (slot 69),
+  `Unlimbo` (slot 54), `PlayAnim`, the laser fence functions, `GoOnline` /
+  `GoOffline` are converted. Named by behavior: `WallTowerTurret` +0x5FC,
+  `RenderDimensionsDrawn` +0x63C, `RenderCoordsDrawn` +0x64C,
+  `TacticalPosDrawn` +0x658, `LightDrawn` +0x700. Still pure, so the class
+  stays abstract: 55 `Disappear` 0x44EBF0, 91 `ReceiveDamage` 0x442230, 101
+  `ReceiveCommand` 0x43C2D0, 245 `SetOwningHouse` 0x448260, 292
+  `ForceCreate` 0x458A80, 311 `Place` 0x445F80, 313 `Draw` 0x43DA80.
+  BuildingLightClass is concrete with a real destructor. `FakeBuilding` is
+  a class deriving from `Concrete<BuildingClass>` with recorders for slot
+  69 and slots 293 / 294.
+- Quirks kept: `DrawIt`'s colour-mode switch has no breaks (mode 2 ors
+  three packings, mode 1 two), and a moving gate is drawn with the cell's
+  light alone, without `ExtraLight`; `Mark(Down)` on a taken cell answers
+  false without taking TechnoClass's mark back (the ToTile path does take
+  it back); `Mark(Change)` rewrites every animation's translucency once per
+  animation and once more; `GetDamagedRubbleImage` (?) writes the Rubble
+  shape and its middle frame and still answers false; a lit laser fence
+  deals every unit, aircraft and infantry in it its own health as damage
+  (dark frames are 8 east-west and 12 north-south); in `Unlimbo` a lit type
+  gets its light source only when the player-discovery branch is not taken;
+  a wall tower's upgrade count has no limit and its turret animations are
+  `<ImageFile>_B/_C/_D`; the constructor turns the barrel to
+  `BarrelStartPitch` and then east anyway; a spotlight's `Direction` is the
+  oddness of its place in `Array` (-1 counts as odd).
+- Deliberate changes, each commented: the tint's bits above the word are
+  dropped (address leftovers in the executable); a null `CreateObject`
+  answer places nothing; a smudge type of width 0, a `Storage` of 0 and a
+  spotlight band under ten leptons answer 0 instead of dividing by zero; a
+  failed AnimClass or LightSourceClass allocation is passed over; `Unlimbo`
+  stores the upgrade type only for levels 1 to 3 and `GetWeapon` walks at
+  most the three upgrade slots; `LoadBuildingZShape` (?) stops when the
+  file is missing.
+- `requires`-guarded reads (inert until the owner declares the YRpp name):
+  RulesClass `LaserTargetColor` +0x18A4, `ForceShieldColor` +0x18B0,
+  `SpotlightMovementRadius` +0x788, `SpotlightLocationRadius` +0x78C;
+  `AnimTypeClass::ShouldUseCellDrawer` +0x35C; HouseClass `ConYards` +0x50,
+  `UnitRepairStations` +0x80, `Grinders` +0x98, `Absorbers` +0xB0,
+  `Bunkers` +0xC8, `Occupiables` +0xE0, `CloningVats` +0xF8,
+  `PsychicDetectionBuildings` +0x128, `HasCloakingRanges` +0x56F8;
+  InfantryTypeClass `OccupyWeapon` +0xE04, `EliteOccupyWeapon` +0xE20.
+  `Seam::MapByte_880CF4` stands in for the Map object's byte at +0x150C.
+- Run but not pinned: `Mark`'s tile-placed branch; in `Unlimbo` the placed
+  wall, the light source, the fence post's four `BuildLaserFence` calls,
+  the particle system, the wall-tower and gate connections, the fog freeze;
+  `DrawIt`'s force-shield tint; the `Update_FactoriesQueues` call and the
+  EVA line of `GoOnline` / `GoOffline`; `CreateObject` / `SpawnAtMapCoords`
+  making a building (`GameNew<BuildingClass>` answers null while the class
+  is abstract).
+- For tests (buildings): the fake's InfantryClass `PlayAnim` hides
+  `BuildingClass::PlayAnim` (call it qualified); a building type needs
+  `FoundationData` and `AllowCellContent` to enter cells; the wave 10a
+  world's cells are shrouded until `AltCellFlag::Mapped` is set, and
+  `DrawIt`'s centre cell is `GetCoords()`, not the origin; an animation the
+  code deletes stays in `AnimClass::Array`; the BuildingClass constructor
+  reads `Owner->Type` unchecked and leaves entries in
+  `BuildingClass::Array`, `NotifyInvalidFactory`, `NotifyInvalidAnim` and
+  `TargetIndex` (no destructor yet).
+- Reconciliation after the three agents finished: `DamageArea`, `Win`,
+  `Lose` and `ForceEnd` became real after the trigger agent's last build,
+  so its forwarders for the three house functions were turned into direct
+  calls and its tests now observe the real functions (a recording `Witness`
+  techno in the blast cell; the won / lost flag and `BorrowedTime`). The
+  house flag is `atOnce`: PlayerWin / PlayerLose end the game at once,
+  WinnerIs / LoserIs start the grace period.
+- Seams at the end of the wave: 53 (43 in `src/pending/seams_execute.*`, 5
+  forwarders in `seams_building.*` and 2 own BuildingClass seams,
+  `SidebarClass::AddCameo` in `seams_middle.*`,
+  `InputManagerClass::DoSomething`, `WWMouseClass::ShowCursor`). 20 of them
+  are convertible now: 0x422B20, 0x46B050, 0x48ACE0, 0x4F9F90, 0x501400,
+  0x50D6D0, 0x50DB00, 0x53A140, 0x567F70, 0x577C90, 0x578100, 0x578710,
+  0x57B790, 0x581F50, 0x586AC0, 0x588AC0, 0x656580, 0x6AC5F0, 0x70D990,
+  0x773030.
+- Owed to the next foundation pass:
+  - The guarded fields of the trigger and building code (RulesClass
+    `MessageDelay` +0x14C0, `LightningDeferment` +0x1794,
+    `LightningStormDuration` +0x179C, `ZoomInFactor` +0x550,
+    `LaserTargetColor` +0x18A4, `ForceShieldColor` +0x18B0,
+    `SpotlightMovementRadius` +0x788, `SpotlightLocationRadius` +0x78C;
+    `TacticalClass::ZoomInFactor` +0xC0; `ScenarioClass::PlayerSideIndex`
+    +0x34B8; HouseClass `AutoBaseBuilding` +0x1F3, `ConYards` +0x50 and the
+    other building lists +0x80..+0x128, `HasCloakingRanges` +0x56F8;
+    `BaseClass::Center` +0x50;
+    `DisplayClass::CurrentBuildingOwnerArrayIndex`
+    +0x11AC; `AnimTypeClass::ShouldUseCellDrawer` +0x35C; InfantryTypeClass
+    `OccupyWeapon` +0xE04, `EliteOccupyWeapon` +0xE20;
+    `WeaponTypeClass::AssaultAnim` +0x114).
+  - Members: TechnoClass slot 296 (0x70D990) and slot 273 (voxel draw),
+    BulletClass slot 124 `MoveTo` 0x468670, WWMouseClass slot 6
+    `CaptureMouse` 0x7B9A60, `HouseClass::AllToHunt` 0x501400 (IHouse slot
+    14), GadgetClass slots 11, 22, 27 (`MessageListClass::Draw`), a
+    platform home for `Sleep`, a FileSystem header (`BuildingZShape`
+    0x89DDBC and the palettes).
+  - The outgoing event queue (0xA802C8, 0xA802D0, 0xA802D4, 0xA83A54) and
+    0xA8B320 for `BuildingClass::SetRallypoint` 0x443860, then slot 311
+    `Place` 0x445F80 (also HouseClass +0x164, +0x168, +0x2D4, +0x538C and
+    BuildingTypeClass +0x1564, +0x1568).
+- Convertible now, besides the 20 seams: `HouseClass::MakeEnemy` 0x4F9F90
+  and `AllyAIHouses` 0x501640 (then `MakeAlly` 0x4F9B70 in the same step);
+  `OverlayClass::Mark` 0x5FC570; LightSourceClass 0x5B1E40 (then 0x554D50,
+  0x554AF0, `Activate` 0x554A60, `Deactivate` 0x554A80, 0x555150);
+  `MessageListClass::Draw` 0x5D49A0; `TechnoClass::GetFireError` 0x6FC0B0;
+  0x70B280 (slot 246); CellClass 0x486D90; the frontier functions the
+  trigger agent listed (`TagTypeClass::TagTypeClass(char const*)` 0x5447C0,
+  `TriggerTypeClass::LoadFromINIList` 0x7275D0, 0x544A70, 0x6E5B60,
+  0x6E5CA0, 0x726E00, the deleting destructors 0x71FA80, 0x726950).
+- Still blocked: BuildingClass slot 311 `Place` and slot 313 `Draw`
+  0x43DA80 (0x754BE0, 0x458810), `MarkBaseSpacing` (?) 0x455F10,
+  `BuildLaserFence` (?) 0x452DC0 (CellClass 0x486E30 <- 0x74EF10,
+  0x485590), 0x457DE0; `FootClass::UpdatePathfinding` 0x4D3920 (<-
+  `AStarClass::AttemptPath` 0x42D170, `FootClass::FindPath` 0x4CBBA0) and
+  the locomotor `Process` bodies; `ParticleSystemClass::Update` 0x62FD60;
+  `ScenarioClass::RecalcLighting` 0x53AD00 and the palette-scheme table;
+  the message pump 0x5D4D50; `HouseClass::PointerExpired` 0x4FB9B0;
+  `TActionClass::PrepareSaveToINI` 0x6DD300 (0x763610) and `LoadFromINI`
+  0x6DD5B0 (0x6E6310, 0x6F1920, 0x763690).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

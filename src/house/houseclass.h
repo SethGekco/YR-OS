@@ -242,7 +242,12 @@ public:
 	unsigned char ShipType_53D3 = 0;      // +0x53D3
 	unsigned char BuildingType_53D4 = 0;  // +0x53D4
 	unsigned char DefenseType_53D8 = 0;   // +0x53D8
-	int TotalKilledUnits = 0;            // +0x5434  for the score screen
+	// For the score screen: what this house destroyed, per victim house
+	// ArrayIndex (twenty houses only, as YRpp notes) and in all.
+	// TechnoClass::SetOwningHouse moves a captured object's count.
+	int KilledUnitsOfHouses[20] = {};    // +0x53E4
+	int TotalKilledUnits = 0;            // +0x5434
+	int KilledBuildingsOfHouses[20] = {}; // +0x5438
 	int TotalKilledBuildings = 0;        // +0x5488
 	int WhoLastHurtMe = -1;              // +0x548C  a house index
 	CellStruct BaseSpawnCell{};          // +0x5490
@@ -284,6 +289,10 @@ public:
 	int RatioTeamInfantry = 0;           // +0x5664
 	int RatioTeamBuildings = 0;          // +0x5668
 	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
+	// The house's colour on the radar and in drawing (YRpp: Color, then
+	// LaserColor), three bytes each.
+	ColorStruct Color{};                 // +0x56F9
+	ColorStruct LaserColor{};            // +0x56FC
 	BaseClass Base;                      // +0x5700  the AI's base plan (0x78 bytes)
 	bool RecheckPower = false;           // +0x5778
 	bool RecheckRadar = false;           // +0x5779
@@ -307,6 +316,10 @@ public:
 
 	// The house of the player at this computer.
 	static HouseClass * CurrentPlayer; // 0xA83D4C
+
+	// The house of the player who only watches (YRpp: HouseClass::Observer);
+	// null when the player takes part.
+	static HouseClass * Observer; // 0xAC1198
 
 	// All houses: Items and Count of the DynamicVectorClass<HouseClass*>
 	// HouseClass::Array at 0xA80228 (MERGE when the vector exists).
@@ -734,6 +747,62 @@ public:
 	// tab repainted); when it was on hold but not by hand, it resumes. A
 	// line left with no object and no orders is deleted.
 	void Update_FactoriesQueues(AbstractType kind, bool naval, int buildCat);
+
+	// The house has won (YRpp's name; its parameter there is
+	// bSavourSomething): nothing for a house that has won or lost
+	// already, or whose game is over; else IsWinner is set. Unless
+	// `atOnce`, the BorrowedTime timer starts with [General] SavourDelay
+	// minutes (x 900 frames, truncated); in a multiplayer game other than
+	// a skirmish the time left, or MaxAhead when that is not more, is
+	// then stretched so that it ends on a frame that is a multiple of 10.
+	// In the campaign, for a house the player controls, the input is
+	// locked, "TXT_SCENARIO_WON" shown (TacticalClass::SetScreenText,
+	// frame 0) and "EVA_MissionAccomplished" spoken; in any other game,
+	// for the player's own house, "TXT_VICTORIOUS" (frame 2) and
+	// "EVA_YouAreVictorious"; then the sidebar is redrawn. Answers
+	// IsWinner.
+	bool Win(bool atOnce);
+	// The house has lost: IsWinner is cleared first; nothing more when
+	// the game is over for it or it has lost already; else IsLoser is set
+	// and the same timer started. In the campaign, for a house the player
+	// controls: the input locked, "TXT_SCENARIO_LOST" (frame 1) and
+	// "EVA_MissionFailed"; otherwise, for the player's own house,
+	// "TXT_LOST" (frame 3) and, unless the player is the observer,
+	// "EVA_YouHaveLost". Answers IsLoser.
+	bool Lose(bool atOnce);
+	// A house that has neither won nor lost wins (with the timer); a
+	// BorrowedTime that never ran is stamped with the current frame
+	// (YRpp's name).
+	void ForceEnd();
+
+	// The house starts making, or queues, the type of kind `kind` with
+	// array index `index` (the name is the executable's own, from its log
+	// lines; `kind` may be the object's or the type's: Unit / UnitType,
+	// Aircraft / AircraftType, Building / BuildingType, Infantry /
+	// InfantryType; `naval` picks the ships' line for a unit). Answers 0
+	// when the order was taken and 3 when it was refused.
+	//
+	// The line's factory flag is cleared (SetFactoryKindFlag, with a
+	// building type's BuildCat). The order is refused when no building of
+	// the house can build the type now (slot 37 FindFactory, unoccupied,
+	// powered) - with `queued` an occupied or unpowered one will do, and
+	// the line is then put on hold after starting; when no line exists
+	// and none can be made; or for a building type while the line is
+	// running. A new line is made on demand and becomes the house's line
+	// for the kind. Unless the line holds an object of this very type on
+	// hold, the line takes the order (FactoryClass::DemandProduction with
+	// `queued` as its begin-now flag); a refusal there also deletes a
+	// line left with no object and no orders and clears the house's
+	// pointer to it. An order that went into the queue behind others
+	// (not `queued`, not the type on hold) only repaints the sidebar tab.
+	// Otherwise the line resumes (Unsuspend). When it was not suspended
+	// at that point (the line's own steps rule that out unless its queue
+	// could not take the order), the house is a human's in a multiplayer
+	// game and the factory flag was set before, the stage is set to
+	// MaxAhead x RequestedFPS / 60 x 54 / the type's build speed steps
+	// (at most 53), to make up for the order's delay. The player's
+	// sidebar cameo gets the line (SidebarClass::SetCameoFactory).
+	int Begin_Production(AbstractType kind, int index, bool naval, bool queued);
 
 	// Grants the house every superweapon one of its buildings gives
 	// (YRpp's name): for each superweapon that is not present yet (or is

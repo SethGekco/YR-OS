@@ -25,6 +25,21 @@ public:
 	// packs fields of its own yet: MERGE.)
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); on success the
+	// three pointers (next event, team type, house) are handed to the
+	// swizzle manager; 0 then.
+	long Load(IStream * stream) override;
+
+	// Appends the event's part of a map line to `buffer` (YRpp's name):
+	// "kind,1,team type's ID" with a team type; else "kind,2,Value,String"
+	// for the kinds whose arguments are a number and a text (0x3C, 0x3D),
+	// and "kind,0,Value" for the rest.
+	void PrepareSaveToINI(char * buffer) const;
+
+	// Not game functions: the 0x58 bytes of the executable's object.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 16 (+0x40): the event's index in its array.
 	// gamemd 0x71FA70 TEventClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

@@ -25,6 +25,20 @@ public:
 	// packs fields of its own yet: MERGE.)
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); on success the
+	// type and the first trigger are handed to the swizzle manager; 0
+	// then.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the 0x38 bytes of the executable's object.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// (?) The cell at +0x30 (DefaultCoords), written to `result`, which is
+	// answered; and the same cell set. Named by behavior.
+	CellStruct * GetDefaultCoords(CellStruct * result) const;
+	void SetDefaultCoords(CellStruct cell);
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6E5890 TagClass::Size() const
 	int Size() const override { return 0x38; }

@@ -440,3 +440,59 @@ long TagClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+void TagClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Type));
+	Put32(image, 0x28, IdOf(FirstTrigger));
+	Put32(image, 0x2C, static_cast<unsigned>(InstanceCount));
+	Put16(image, 0x30, static_cast<unsigned short>(DefaultCoords.X));
+	Put16(image, 0x32, static_cast<unsigned short>(DefaultCoords.Y));
+	image[0x34] = Destroyed ? 1 : 0;
+	image[0x35] = IsExecuting ? 1 : 0;
+}
+
+void TagClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	Type = FromId<TagTypeClass>(Get32(image, 0x24));
+	FirstTrigger = FromId<TriggerClass>(Get32(image, 0x28));
+	InstanceCount = static_cast<int>(Get32(image, 0x2C));
+	DefaultCoords.X = static_cast<short>(Get16(image, 0x30));
+	DefaultCoords.Y = static_cast<short>(Get16(image, 0x32));
+	Destroyed = image[0x34] != 0;
+	IsExecuting = image[0x35] != 0;
+}
+
+// gamemd 0x6E5730 TagClass::Load(IStream *)
+long TagClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) and the vtables again: the
+	// language's part.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type));         // +0x24
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstTrigger)); // +0x28
+	return 0;
+}
+
+// gamemd 0x6E52F0 TagClass::GetDefaultCoords(CellStruct *) const (?)
+CellStruct * TagClass::GetDefaultCoords(CellStruct * result) const
+{
+	*result = DefaultCoords; // +0x30
+	return result;
+}
+
+// gamemd 0x6E5560 TagClass::SetDefaultCoords(CellStruct) (?)
+void TagClass::SetDefaultCoords(CellStruct cell)
+{
+	DefaultCoords = cell; // +0x30
+}

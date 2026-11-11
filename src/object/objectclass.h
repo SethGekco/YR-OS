@@ -309,6 +309,17 @@ public:
 	virtual void RegisterDestruction(TechnoClass * destroyer);
 	virtual void RegisterKill(HouseClass * destroyer);
 
+	// Slot 59 (+0xEC), YRpp's name: the ground went from under the object
+	// (a bridge blown up): it starts to fall and explodes on landing
+	// (IsFallingDown and IsABomb set), is taken off the map's cells (slot
+	// 73, Up), moved from its display layer to the one of an object not on
+	// a bridge (DisplayClass::Remove, OnBridge cleared, Submit) and put
+	// back (Down). A foot then gives up its occupation bits: through its
+	// locomotor (ILocomotion slot 39, Up) when that says it is moving
+	// (slot 4), else slot 61 at its own position. One body for every
+	// class.
+	virtual void DropAsBomb();
+
 	// Slot 60 (+0xF0): sets the occupation bit (0x40) of the cell under
 	// `coords`, on the bridge's bits or the ground's as slot 61 picks them.
 	virtual void MarkAllOccupationBits(CoordStruct const & coords);

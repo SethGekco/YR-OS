@@ -9,7 +9,6 @@
 #include "game/globals.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_lower.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -18,21 +17,6 @@
 #include "scenario/scenarioclass.h"
 
 namespace {
-
-// MapClass +0xD4 (YRpp: CellStructs1), a DynamicVectorClass<CellStruct>
-// the bridge code appends blown-up cells to: map/mapclass.h (the middle
-// range's) does not declare it yet. MERGE: the append takes effect once it
-// does.
-template<class Map>
-void Note_Blown_Bridge_Cell(Map & map, CellStruct const & cell)
-{
-	if constexpr (requires { map.CellStructs1.AddItem(cell); }) {
-		map.CellStructs1.AddItem(cell);
-	} else {
-		(void)map;
-		(void)cell;
-	}
-}
 
 // 1 / 0x7FFFFFFE as the executable holds it (0x7E3570).
 constexpr double RandomScale = 4.656612877414201e-10;
@@ -56,9 +40,9 @@ void CellClass::BlowUpBridge()
 	next = AltObject;
 	while (ObjectClass * const object = next) {
 		next = object->NextObject;
-		Seam::ObjectClass_DropAsBomb(object);
+		object->DropAsBomb(); // slot 59
 	}
-	Note_Blown_Bridge_Cell(MapClass::Instance, MapCoords);
+	MapClass::Instance.CellStructs1.AddItem(MapCoords); // +0xD4
 
 	RulesClass const & rules = *RulesClass::Instance;
 	Randomizer & random = ScenarioClass::Instance->Random;

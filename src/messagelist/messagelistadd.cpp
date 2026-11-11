@@ -11,9 +11,6 @@
 
 #include <cstdint>
 
-bool MessageListClass::AnimateLanMessages = false;      // 0xA8D1F8
-bool MessageListClass::AnimateInternetMessages = false; // 0xA8D1F9
-
 namespace {
 
 // wcslen (0x7CA405).
@@ -24,17 +21,6 @@ int WideLength(WideChar const * text)
 		++length;
 	}
 	return length;
-}
-
-// MERGE: RulesClass::IncomingMessage (+0x6AC, YRpp's name) is not declared
-// in the upper range's header yet; the sound takes effect by itself once
-// it is. Until then it is left out.
-template<class Rules>
-void PlayIncomingMessage(Rules const * rules)
-{
-	if constexpr (requires { rules->IncomingMessage; }) {
-		VocClass::PlayGlobal(rules->IncomingMessage, 0x2000, 1.0f, nullptr);
-	}
 }
 
 } // namespace
@@ -120,9 +106,9 @@ TextLabelClass * MessageListClass::AddMessage(WideChar const * name, int id, Wid
 	// (3) or Internet (4) game only with that game kind's flag.
 	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
 	if (mode == 4) {
-		label->Animate = !silent && AnimateInternetMessages; // +0x41
+		label->Animate = !silent && SessionClass::Instance.AnimateInternetMessages; // +0x41; session +0x1FC1
 	} else if (mode == 3) {
-		label->Animate = !silent && AnimateLanMessages;
+		label->Animate = !silent && SessionClass::Instance.AnimateLanMessages; // session +0x1FC0
 	} else {
 		label->Animate = !silent;
 	}
@@ -162,7 +148,7 @@ TextLabelClass * MessageListClass::AddMessage(WideChar const * name, int id, Wid
 	label->Text = buffer; // +0x30
 
 	if (!silent) {
-		PlayIncomingMessage(RulesClass::Instance); // +0x6AC; panning 0x2000, full volume
+		VocClass::PlayGlobal(RulesClass::Instance->IncomingMessage, 0x2000, 1.0f, nullptr); // +0x6AC; panning 0x2000, full volume
 	}
 
 	if (MessageList != nullptr) {

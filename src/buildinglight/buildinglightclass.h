@@ -2,7 +2,10 @@
 
 #include "object/objectclass.h"
 
+#include "runtime/vectorclass.h"
+
 class TechnoClass;
+struct IStream;
 
 // What a building's spotlight does (YRpp SpotlightBehaviour).
 enum class SpotlightBehaviour : unsigned int
@@ -20,6 +23,23 @@ enum class SpotlightBehaviour : unsigned int
 class BuildingLightClass : public ObjectClass
 {
 public:
+	// The loading path and the tests': ObjectClass's fresh object with the
+	// fields below at rest; not listed in Array.
+	BuildingLightClass() = default;
+
+	// The spotlight of `owner` (YRpp: ObjectClass *; the facing read is a
+	// TechnoClass's): ObjectClass's fresh object, listed in Array. With an
+	// owner the light takes its two positions around it (MoveAround, in
+	// line), stands at the nearer one, leaves limbo through ObjectClass's
+	// own Unlimbo (not slot 54) and joins the logic list when that
+	// worked, starts sweeping (SetBehaviour) and turns the other way
+	// (Direction) when its place in Array is odd.
+	explicit BuildingLightClass(TechnoClass * owner);
+
+	// Slot 8 (+0x20), the deleting form: the light goes into limbo through
+	// ObjectClass's own Limbo (not slot 53) and leaves the logic list when
+	// that worked, leaves Array, then ObjectClass's destructor.
+	~BuildingLightClass() override;
 	// gamemd 0x4370B0 BuildingLightClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::BuildingLight; }
 
@@ -31,9 +51,18 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
-	// Slot 53 (+0xD4). Pure: BuildingLightClass's body (0x437030) is not
-	// converted.
-	bool Limbo() override = 0;
+	// Slot 53 (+0xD4): ObjectClass's body; a light that went into limbo
+	// then leaves the logic list (LogicClass::RemoveObject).
+	bool Limbo() override;
+
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save), whose answer
+	// is handed on.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 13 (+0x34): ObjectClass's part, then Speed, the two positions,
+	// Acceleration, Direction, BehaviourMode and the ids (Fetch_ID) of the
+	// followed object and of the owner, each left out when null.
+	void ComputeCRC(CRCEngine & crc) const override;
 
 	// Slot 10 (+0x28): ObjectClass's body, then the followed object and
 	// the owning building are forgotten when either is the expired pointer
@@ -59,7 +88,34 @@ public:
 	// owner's house decides who is an enemy) as the object to follow.
 	void SetBehaviour(SpotlightBehaviour mode);
 
+	// (?) Works out the two positions of the light around `owner`: both lie
+	// on the line the owner faces along (its PrimaryFacing, read as a
+	// signed word less 0x3FFF, times -2 pi / 65534), X by the cosine and Y
+	// against the sine, truncated, at the owner's height: Destination
+	// [AudioVisual] SpotlightLocationRadius leptons ahead of the owner's
+	// Location, Origin SpotlightMovementRadius leptons behind it. The
+	// light then stands at Destination (SetLocation, slot 109). Named by
+	// behavior.
+	void MoveAround(TechnoClass const * owner);
+
+	// (?) How far the light has strayed, in tenths of the band between the
+	// two radii: the distance between the light's and the owner's GetCoords
+	// (the table square root, truncated), less SpotlightLocationRadius,
+	// divided by a tenth of (SpotlightMovementRadius -
+	// SpotlightLocationRadius); 0 inside the nearer radius. Named by
+	// behavior.
+	int GetStrayStep() const;
+
+	// Every spotlight made by the game's constructor (YRpp
+	// BuildingLightClass::Array, 0x8B4190): the generated
+	// BuildingLightClass_Array of game/initialvalues.h.
+	static DynamicVectorClass<BuildingLightClass *> & Array;
+
 	double Speed = 0.0;                                    // +0xB0
+	CoordStruct Origin{0, 0, 0};                           // +0xB8  (?) YRpp field_B8: the far end of the sweep
+	CoordStruct Destination{0, 0, 0};                      // +0xC4  (?) YRpp field_C4: where the light is put first
+	double Acceleration = 0.0;                             // +0xD0
+	bool Direction = false;                                // +0xD8
 	SpotlightBehaviour BehaviourMode = SpotlightBehaviour::None; // +0xDC
 	ObjectClass * FollowingObject = nullptr;               // +0xE0
 	TechnoClass * OwnerObject = nullptr;                   // +0xE4  the building the light belongs to

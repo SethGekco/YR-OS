@@ -4,17 +4,28 @@
 // VERIFIES 0x74D5D0 (VeinholeMonsterClass::ReceiveDamage) and
 // VERIFIES 0x6FBFA0 (TechnoClass::Select).
 // Expected values worked out by hand from the pseudocode and the
-// disassembly. TActionClass::Execute (0x6DD8B0) is a pending seam: the
-// tests install a handler that records what it was called with.
+// disassembly. TActionClass::Execute (0x6DD8B0) is real: the test's
+// actions are of kind 7 (SpawnTeam), whose handler asks the pending
+// function 0x65D8E0 for its answer with the action's team type. Each
+// action has a team type of its own, so the handler installed here knows
+// which action ran, records it and gives the answer. What reaches Execute
+// besides is checked with other kinds: the house and the trigger with
+// kind 0x25 (MakeTwoHousesAlly with 0x2325: the pending 0x4F9B70 is handed
+// the acting house and the trigger's own), the cell with kind 0x20
+// (DestroyAttached redraws the 256 x 256 pixels around where that cell's
+// middle shows at bridge height). The object cannot be seen: no action of
+// the game reads it.
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "runtime/fpu.h"
 #include "session/sessionclass.h"
+#include "team/teamtypeclass.h"
 #include "terrain/veinholemonsterclass.h"
 #include "trigger/destroyedobjects.h"
 #include "trigger/tactionclass.h"
@@ -35,25 +46,69 @@ namespace {
 World * worldPointer = nullptr;
 #define world (*worldPointer)
 
-// What the Execute seam was called with.
+// What was seen of an action's Execute: the action, the trigger it is
+// wired to in this test, and whether the watched tag was at work.
 struct Call
 {
 	TActionClass * Action;
-	HouseClass * House;
-	ObjectClass * Object;
 	TriggerClass * Trigger;
-	CellStruct Cell;
 	bool TagExecuting;
 };
 std::vector<Call> calls;
 bool executeAnswer = true;
+
+// Whether the view's dirty list, `before` entries long earlier, gained the
+// one rectangle an action of kind 0x20 asks for with the cell `cell`: 256
+// x 256 pixels around where the cell's middle at bridge height shows. The
+// list is cut back to `before`.
+bool RedrawnAround(CellStruct cell, int before)
+{
+	bool const one = Drawing::DirtyAreas.Count == before + 1;
+	RectangleStruct const got = one ? Drawing::DirtyAreas.Items[before].Rect : RectangleStruct{0, 0, 0, 0};
+	Drawing::DirtyAreas.Count = before;
+	CoordStruct const middle{cell.X * 256 + 128, cell.Y * 256 + 128, InitialValues::g_b0e6d4};
+	Point2D client{0, 0};
+	TacticalClass::Instance->CoordsToClient(&middle, &client);
+	TacticalClass::Instance->RegisterDirtyArea(RectangleStruct{client.X - 128, client.Y - 128, 256, 256}, false);
+	bool const expectedOne = Drawing::DirtyAreas.Count == before + 1;
+	RectangleStruct const expected = expectedOne ? Drawing::DirtyAreas.Items[before].Rect : RectangleStruct{1, 1, 1, 1};
+	Drawing::DirtyAreas.Count = before;
+	return one && expectedOne && got.X == expected.X && got.Y == expected.Y && got.Width == expected.Width
+		&& got.Height == expected.Height;
+}
 TagClass * watchedTag = nullptr;
 // Run by the handler after it recorded the call.
 std::function<void(Call const &)> onExecute;
 
-bool ExecuteHandler(TActionClass * action, HouseClass * house, ObjectClass * object, TriggerClass * trigger, CellStruct const * cell)
+// The team types that tell the actions apart, and who has which.
+constexpr int PoolSize = 16;
+TeamTypeClass * Pool()
 {
-	Call const call{action, house, object, trigger, *cell, watchedTag != nullptr && watchedTag->IsExecuting};
+	static TeamTypeClass pool[PoolSize];
+	return pool;
+}
+struct Armed
+{
+	TActionClass * Action;
+	TriggerClass * Trigger;
+};
+Armed armed[PoolSize];
+int armedCount = 0;
+
+// Makes `action` one this test can watch: kind 7 with its own team type.
+void Arm(TActionClass & action, TriggerClass * trigger)
+{
+	action.ActionKind = 7;
+	action.TeamType = &Pool()[armedCount];
+	armed[armedCount++] = Armed{&action, trigger};
+}
+
+// The handler for 0x65D8E0 (what kind 7 asks): records the action and
+// answers executeAnswer.
+bool TeamHandler(TeamTypeClass * type, int)
+{
+	Armed const & who = armed[type - Pool()];
+	Call const call{who.Action, who.Trigger, watchedTag != nullptr && watchedTag->IsExecuting};
 	calls.push_back(call);
 	if (onExecute) {
 		onExecute(call);
@@ -77,6 +132,7 @@ struct Wired
 		Type.FirstAction = &Action;
 		Trigger.Type = &Type;
 		Trigger.Enabled = true;
+		Arm(Action, &Trigger);
 	}
 };
 
@@ -90,6 +146,8 @@ void TestFireActions()
 	type.FirstAction = &first;
 	static TriggerClass trigger;
 	trigger.Type = &type;
+	Arm(first, &trigger);
+	Arm(second, &trigger);
 	static FakeObject object;
 	CellStruct const cell{7, 9};
 
@@ -104,9 +162,35 @@ void TestFireActions()
 	executeAnswer = false;
 	Check("fire: no action did anything", !trigger.FireActions(&object, cell));
 	Check("fire: both actions ran, in chain order", calls.size() == 2 && calls[0].Action == &first && calls[1].Action == &second);
-	Check("fire: with the object, the trigger and the cell", calls.size() == 2 && calls[0].Object == &object && calls[0].Trigger == &trigger
-		&& calls[1].Cell.X == 7 && calls[1].Cell.Y == 9);
-	Check("fire: a type without a country passes no house", calls.size() == 2 && calls[0].House == nullptr);
+
+	// What reaches Execute. The trigger and the house: an action of kind
+	// 0x25 naming 0x2325 allies the acting house with the trigger's own,
+	// each way, through the pending 0x4F9B70. The cell: an action of kind
+	// 0x20 has the place of that cell redrawn. (The object reaches no
+	// action's code.)
+	struct Allied
+	{
+		HouseClass * Acting;
+		HouseClass * Other;
+	};
+	static std::vector<Allied> allied;
+	Pending::Handler ally(0x4F9B70, [](HouseClass * self, HouseClass * other, bool) { allied.push_back(Allied{self, other}); });
+	static HouseClass triggerHouse;
+	trigger.House = &triggerHouse;
+	first.NextAction = nullptr;
+	first.ActionKind = 0x25;
+	first.Value = 0x2325;
+	allied.clear();
+	Check("fire: an action that did something", trigger.FireActions(&object, cell));
+	Check("fire: with the trigger; a type without a country passes no house", allied.size() == 2
+		&& allied[0].Acting == nullptr && allied[0].Other == &triggerHouse && allied[1].Acting == &triggerHouse
+		&& allied[1].Other == nullptr);
+	first.ActionKind = 0x20;
+	int const savedDirty = Drawing::DirtyAreas.Count;
+	Check("fire: an action that did nothing", !trigger.FireActions(&object, cell));
+	Check("fire: with the cell", RedrawnAround(cell, savedDirty));
+	first.ActionKind = 7;
+	first.NextAction = &second;
 
 	// True as soon as one action answers true; the others still run.
 	calls.clear();
@@ -116,7 +200,7 @@ void TestFireActions()
 	calls.clear();
 	onExecute = [](Call const & call) { executeAnswer = call.Action != &first; };
 	executeAnswer = false;
-	Check("fire: only the second did", trigger.FireActions(nullptr, cell) && calls.size() == 2 && calls[0].Object == nullptr);
+	Check("fire: only the second did", trigger.FireActions(nullptr, cell) && calls.size() == 2);
 	onExecute = nullptr;
 	executeAnswer = true;
 
@@ -135,7 +219,16 @@ void TestFireActions()
 	type.House = &country;
 	calls.clear();
 	trigger.FireActions(nullptr, cell);
-	Check("fire: the house of the type's country", calls.size() == 2 && calls[0].House == &house && calls[1].House == &house);
+	Check("fire: both actions again", calls.size() == 2);
+	first.NextAction = nullptr;
+	first.ActionKind = 0x25;
+	allied.clear();
+	trigger.FireActions(nullptr, cell);
+	Check("fire: the house of the type's country", allied.size() == 2 && allied[0].Acting == &house
+		&& allied[0].Other == &triggerHouse);
+	first.ActionKind = 7;
+	first.NextAction = &second;
+	trigger.House = nullptr;
 	type.House = nullptr;
 	HouseClass::ArrayItems = savedHouses;
 	HouseClass::ArrayCount = savedHouseCount;
@@ -189,13 +282,22 @@ void TestRaiseEvent()
 		// Persistent: fires, keeps everything.
 		Check("persistent: another event does nothing", !tag.RaiseEvent(8, &object, CellStruct{5, 5}, false, nullptr) && calls.empty());
 		Check("persistent: the event fires the trigger", tag.RaiseEvent(6, &object, CellStruct{5, 5}, false, nullptr));
-		Check("persistent: the action ran with the object and the cell, the tag at work", calls.size() == 1
-			&& calls[0].Action == &attacked.Action && calls[0].Object == &object && calls[0].Cell.X == 5 && calls[0].Cell.Y == 5
-			&& calls[0].Trigger == &attacked.Trigger && calls[0].TagExecuting);
+		Check("persistent: the trigger's action ran, the tag at work", calls.size() == 1
+			&& calls[0].Action == &attacked.Action && calls[0].Trigger == &attacked.Trigger && calls[0].TagExecuting);
 		Check("persistent: nothing let go, nothing destroyed", !tag.IsExecuting && object.AttachedTag == &tag
 			&& cell.AttachedTag == &tag && !attacked.Trigger.Destroyed && !tag.Destroyed
 			&& DestroyedObjects.Count == savedDestroyed);
 		attacked.Trigger.OccuredEvents = 0;
+		// The event's cell reaches the action: one of kind 0x20 has the
+		// place of that cell redrawn.
+		{
+			int const savedDirty = Drawing::DirtyAreas.Count;
+			attacked.Action.ActionKind = 0x20;
+			tag.RaiseEvent(6, &object, CellStruct{5, 5}, false, nullptr);
+			Check("persistent: the event's cell reaches the action", RedrawnAround(CellStruct{5, 5}, savedDirty));
+			attacked.Action.ActionKind = 7;
+			attacked.Trigger.OccuredEvents = 0;
+		}
 		// forceFire passes for "all events occurred".
 		calls.clear();
 		Check("persistent: forced, any event fires", tag.RaiseEvent(8, &object, none, true, nullptr) && calls.size() == 1);
@@ -868,8 +970,7 @@ void TestSelect()
 		calls.clear();
 		Game::hWnd = nullptr;
 		Check("select: a tagged object", tagged.TechnoClass::Select());
-		Check("select: the tag heard event 0x21", calls.size() == 1 && calls[0].Action == &chosen.Action && calls[0].Object == &tagged
-			&& calls[0].Cell.X == 0 && calls[0].Cell.Y == 0);
+		Check("select: the tag heard event 0x21", calls.size() == 1 && calls[0].Action == &chosen.Action);
 		MapClass::UnselectAll();
 		// A refused selection raises nothing.
 		tagged.InLimbo = true;
@@ -903,7 +1004,7 @@ int main()
 {
 	static World theWorld;
 	worldPointer = &theWorld;
-	Pending::Handler seam(0x6DD8B0, &ExecuteHandler);
+	Pending::Handler seam(0x65D8E0, &TeamHandler);
 
 	TestFireActions();
 	TestRaiseEvent();

@@ -281,4 +281,19 @@ public:
 	static int TrackTunnels;      // 0xABB108
 	static int DirtTunnels;       // 0xAA10B4
 	static int DirtTrackTunnels;  // 0xABAD2C
+
+	// The theater INI's [General] BridgeTopLeft1 .. BridgeMiddle2: the
+	// tile sets the high bridges are laid and taken apart with (the loader
+	// 0x545150 reads each with the default -1). The four heads come in two
+	// variants, the middle pieces too.
+	static int BridgeTopLeft1;     // 0xABC2B4
+	static int BridgeTopLeft2;     // 0xAA1130
+	static int BridgeBottomRight1; // 0xABC1E8
+	static int BridgeBottomRight2; // 0xAA0E38
+	static int BridgeTopRight1;    // 0xAA1548
+	static int BridgeTopRight2;    // 0xAA0740
+	static int BridgeBottomLeft1;  // 0xABC1D0
+	static int BridgeBottomLeft2;  // 0xAA1540
+	static int BridgeMiddle1;      // 0xABAD30
+	static int BridgeMiddle2;      // 0xAA1028
 };

@@ -158,6 +158,13 @@ public:
 
 	// FootClass slots (YRpp's names), nothing in FootClass's own bodies.
 	//
+	// Slot 284 (+0x470): the disguise goes, except for a PermaDisguise
+	// type, which falls back to the disguise it was born with: Disguised
+	// stays set, DisguisedAsHouse is the owner and Disguise the rules'
+	// disguise infantry of the owner's side (0 AlliedDisguise, 1
+	// SovietDisguise, else ThirdDisguise).
+	void ClearDisguise() override;
+
 	// Slot 325 (+0x514), GoBerzerk: sets PermanentBerzerk.
 	void GoBerzerk() override;
 	// Slot 326 (+0x518), Panic: a type that is not Fearless, unless the

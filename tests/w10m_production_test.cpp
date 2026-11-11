@@ -2,10 +2,12 @@
 // VERIFIES 0x50B1D0 (HouseClass::AISupers).
 // Expected values worked out by hand from the disassembly.
 //
-// Three callees of other ranges are reached through the forwarding seams
-// of src/pending/seams_middle.h: FactoryClass::StartProduction (0x4CA5A0)
-// and Unsuspend (0x4C9EA0) and SidebarClass::AddCameo (0x6A6300). The
-// handlers record what they were told. SuperClass::Grant is the real one:
+// FactoryClass::StartProduction and Unsuspend are the real ones (pinned in
+// w11a_factory_test): a started order is seen by its leaving the queue (the
+// test types have no array index, so nothing more happens), a resumed line
+// by its stage running. SidebarClass::AddCameo (0x6A6300) is reached
+// through the forwarding seam of src/pending/seams_middle.h; its handler
+// records what it was told. SuperClass::Grant is the real one:
 // a granted weapon is seen by its IsPresent flag, one put on hold by
 // IsSuspended (the test weapons can be held); whether it was announced
 // cannot be seen (only a one-time weapon speaks, and AISupers grants none).
@@ -87,21 +89,6 @@ Things * thingsPointer = nullptr;
 
 void TestQueues()
 {
-	int started = 0;
-	FactoryClass * lastStarted = nullptr;
-	int resumed = 0;
-	bool lastResumeManual = true;
-	Pending::Handler start(0x4CA5A0, [&](FactoryClass * self) {
-		++started;
-		lastStarted = self;
-	});
-	Pending::Handler unsuspend(0x4C9EA0, [&](FactoryClass * self, bool manual) {
-		(void)self;
-		++resumed;
-		lastResumeManual = manual;
-		return true;
-	});
-
 	auto house = std::make_unique<HouseClass>();
 	house->Type = &things.Country;
 	BuildingClass * const someFactory = reinterpret_cast<BuildingClass *>(0x1000);
@@ -131,7 +118,7 @@ void TestQueues()
 		&& queue[1] == &things.Good);
 	Check("queues: each asked with occupied factories allowed, CanBuild required, for this house",
 		things.Gone.LastAllowOccupied && things.Gone.LastRequireCanBuild && things.Gone.LastHouse == house.get());
-	Check("queues: a line with orders stays", WatchedFactory::Destroyed == 0 && started == 0);
+	Check("queues: a line with orders stays", WatchedFactory::Destroyed == 0 && line->QueuedObjects.Count == 2);
 
 	// The ships' line is the one looked at with `naval`; the vehicles'
 	// line is left alone.
@@ -157,7 +144,8 @@ void TestQueues()
 	things.Gone.Cost = 300;
 	house->Update_FactoriesQueues(AbstractType::UnitType, false, 0);
 	Check("queues: an unbuildable object is abandoned", line->Object == nullptr && house->Balance == 300);
-	Check("queues: and the next order started", started == 1 && lastStarted == line);
+	Check("queues: and the next order started (it leaves the queue)", line->QueuedObjects.Count == 1
+		&& queue[0] == &things.Good);
 	Check("queues: the line stays for its orders", WatchedFactory::Destroyed == 1);
 
 	// Only unpowered factories can build it: on hold; the player's sidebar
@@ -186,14 +174,18 @@ void TestQueues()
 	product->Type = &things.Good;
 	line->IsSuspended = true;
 	line->IsManual = true;
+	line->Production.Rate = 0;
 	house->Update_FactoriesQueues(AbstractType::UnitType, false, 0);
-	Check("queues: held by hand stays held", resumed == 0);
+	Check("queues: held by hand stays held", line->IsSuspended && line->Production.Rate == 0);
 	line->IsManual = false;
 	house->Update_FactoriesQueues(AbstractType::UnitType, false, 0);
-	Check("queues: held for power resumes", resumed == 1 && !lastResumeManual);
-	line->IsSuspended = false;
+	// Unsuspend(false): the stage runs (a build time of 0 is one frame a
+	// step) and the line is not put on hold again.
+	Check("queues: held for power resumes", !line->IsSuspended && line->Production.Rate == 1
+		&& line->Production.Timer.TimeLeft == 1 && line->IsManual);
+	line->Production.Rate = 7;
 	house->Update_FactoriesQueues(AbstractType::UnitType, false, 0);
-	Check("queues: a running line is left alone", resumed == 1 && started == 1);
+	Check("queues: a running line is left alone", line->Production.Rate == 7 && line->QueuedObjects.Count == 1);
 
 	// The other kinds pick their own lines; a building type of BuildCat 5
 	// the defenses' line.

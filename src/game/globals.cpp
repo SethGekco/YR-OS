@@ -10,10 +10,16 @@ int ScenarioInit = 0;
 bool ArmageddonMode = false;
 bool BuildOffAlly = false;
 bool SWAllowed = false;
+bool UserInputLocked = false;
 
 } // namespace Unsorted
 
 namespace Game {
+
+namespace Network {
+int MaxAhead = 0;
+int RequestedFPS = 0;
+} // namespace Network
 
 bool IsActive = false;
 bool ScenarioStarted = false;

@@ -168,6 +168,7 @@ unsigned short XSurface::GetPixelClip(Point2D const & point, RectangleStruct con
 // convert/convertclass.cpp's.
 Surface *& DSurface::Primary = ScreenSurface::Primary;     // 0x887308
 Surface *& DSurface::Alternate = ScreenSurface::Alternate; // 0x887310
+Surface * DSurface::Temp = nullptr;                        // 0x887314
 
 // gamemd 0x7BBAF0 XSurface::CopyFromWhole(Surface *, bool, bool)
 bool XSurface::CopyFromWhole(Surface * source, bool unknown1, bool unknown2)

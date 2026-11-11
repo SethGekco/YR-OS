@@ -147,3 +147,37 @@ void ScrollClass::CancelBand()
 		Platform::Mouse_ReleaseCapture();
 	}
 }
+
+// gamemd 0x6A6140 SidebarClass::SetCameoFactory(FactoryClass *, AbstractType, int) (?)
+// (Ghidra's FUN_006A6140.)
+bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, int index)
+{
+	// GetObjectTabIdx (0x6ABC60), inlined.
+	int tab;
+	if (kind == AbstractType::Infantry || kind == AbstractType::InfantryType) { // 0xF, 0x10
+		tab = 2;
+	} else if (kind == AbstractType::Unit || kind == AbstractType::UnitType // 1, 0x28
+		|| kind == AbstractType::Aircraft || kind == AbstractType::AircraftType) { // 2, 3
+		tab = 3;
+	} else if (kind == AbstractType::Building || kind == AbstractType::BuildingType) { // 6, 7
+		tab = ObjectTypeClass::IsBuildCat5(kind, index) == 5 ? 1 : 0;
+	} else if (kind == AbstractType::Special || kind == AbstractType::SuperWeaponType || kind == AbstractType::Super) { // 0x39, 0x20, 0x1F
+		tab = 1;
+	} else {
+		// Memory-unsafe in the original (the strip before the first is
+		// read); here such a kind has no cameo.
+		return false;
+	}
+	StripClass & strip = Tabs[tab]; // +0x1544, 0xF94 each
+	for (int i = 0; i < strip.CameoCount; ++i) { // +0x54
+		BuildType & cameo = strip.Cameos[i]; // +0x58, 0x34 each
+		if (cameo.ItemType == kind && cameo.ItemIndex == index) {
+			cameo.CurrentFactory = factory; // +0x0C
+			strip.unknown_3D = 1;          // +0x3D
+			strip.NeedsRedraw = true;      // +0x3C
+			MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+			return true;
+		}
+	}
+	return false;
+}

@@ -199,6 +199,9 @@ public:
 	double JumpjetWobblesPerSecond = 0.0; // +0x430
 	int JumpjetWobbleDeviation = 0;      // +0x438
 
+	// [General] SavourDelay (minutes): how long the game runs on after a
+	// house has won or lost (HouseClass::Win / Lose).
+	double SavourDelay = 0.0;            // +0x14C8
 	// [Maximums] Players.
 	int Players = 0;                     // +0x14D0
 	// [WallModel] WallPenetratorThreshold.
@@ -510,6 +513,11 @@ public:
 	int CloakingStages = 0;          // +0x628
 	int RevealTriggerRadius = 0;     // +0x62C  [General], 0x66D530: the radius the reveal-around-waypoint action uncovers
 	int CloakSound = 0;              // +0x6A0  an index into VocClass::Array
+	// [AudioVisual] SellSound and IncomingMessage (YRpp's names, indices
+	// into VocClass::Array): HouseClass::SellWall plays the first, a new
+	// line of MessageListClass::AddMessage the second.
+	int SellSound = 0;               // +0x6A4
+	int IncomingMessage = 0;         // +0x6AC
 
 	// [CrateRules] WoodCrateImg, CrateImg, WaterCrateImg (overlay types)
 	// and [MultiplayerDefaults] CrateRegen (minutes): the crate code
@@ -529,6 +537,33 @@ public:
 	// set off by a TiberiumChainReaction animation does around it
 	// (AnimClass::Start).
 	int TiberiumExplosionDamage = 0;             // +0x568
+
+	// [General] MinLowPowerProductionSpeed, MaxLowPowerProductionSpeed,
+	// LowPowerPenaltyModifier and MultipleFactory (YRpp's names, floats):
+	// how fast a house short of power builds, and what each factory after
+	// the first does to the build time (TechnoClass::TimeToBuild).
+	float MinLowPowerProductionSpeed = 0.0f;     // +0x570
+	float MaxLowPowerProductionSpeed = 0.0f;     // +0x574
+	float LowPowerPenaltyModifier = 0.0f;        // +0x578
+	float MultipleFactory = 0.0f;                // +0x57C
+	// [General] WallBuildSpeedCoefficient: a wall's build time is
+	// multiplied by it.
+	double WallBuildSpeedCoefficient = 0.0;      // +0x758
+	// [General] MaximumQueuedObjects: the orders a production line holds
+	// behind the one in production (FactoryClass::DemandProduction).
+	int MaximumQueuedObjects = 0;                // +0xF0
+	// [AudioVisual] ScoldSound (an index into VocClass::Array): an order
+	// the line refuses.
+	int ScoldSound = 0;                          // +0x700
+	// [CrateRules] / [General] AmmoCrateDamage: the blast of an exploding
+	// barrel overlay (MapClass::DamageArea). [CombatDamage] BridgeStrength:
+	// a hit on a bridge counts when a number drawn from 1 to this is
+	// below the damage.
+	int AmmoCrateDamage = 0;                     // +0xC
+	int BridgeStrength = 0;                      // +0x1740
+	// [AudioVisual] FlashFrameTime: the frames one step of a radar flash
+	// lasts (RadarClass::RedrawPixel).
+	int FlashFrameTime = 0;                      // +0x88
 
 	// [AudioVisual] DropZoneRadius, read at 0x6691E0 (leptons): the area
 	// the drop zone animation uncovers (the AnimClass constructor).

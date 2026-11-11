@@ -13,9 +13,12 @@ public:
 	// gamemd 0x748170 UnitTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::UnitType; }
 
-	// (Slot 12, Size, 0x748160: mov eax, 0xE78. Not declared: the name
-	// would hide TechnoTypeClass's Size field, which
-	// tests/miscwave5b_test.cpp writes through UnitTypeClass objects.)
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0xE78). The name hides
+	// TechnoTypeClass's Size field (the room a passenger takes): through a
+	// UnitTypeClass that field is spelled TechnoTypeClass::Size.
+	// gamemd 0x748160 UnitTypeClass::Size() const
+	int Size() const override { return 0xE78; }
 
 	// Slot 35 (+0x8C): a new vehicle of this type for `owner` (operator
 	// new and the UnitClass constructor 0x7353C0); null when the

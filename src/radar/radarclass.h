@@ -33,13 +33,40 @@ public:
 	void QueueCell(CellStruct const * cell);
 
 	// Draws the whole radar picture afresh (YRpp lists it as
-	// MapClass::sub_657CE0). Pending (0x657CE0): of its callees the
-	// per-pixel radar drawing 0x655C50 is not converted (it reads
-	// HouseClass's colour bytes at +0x56F9, which that header does not
-	// declare; sub_656150 is in), so its definition is the seam of
-	// runtime/pending.h; TechnoClass::CreateGap and DestroyGap call it. A
-	// handler has the signature void(RadarClass *).
+	// MapClass::sub_657CE0). With a game window (Game::hWnd) every pixel
+	// of the radar's surface is drawn by RedrawPixel, row by row; without
+	// one the terrain picture (unknown_1220) is copied whole onto the
+	// surface (slot 2, CopyFromPart, with both surfaces' own rectangles)
+	// and the tracked objects are drawn over it (sub_656150).
+	// TechnoClass::CreateGap and DestroyGap call it. The surfaces are
+	// read unchecked in the original; without the radar's surface nothing
+	// happens here.
 	void sub_657CE0();
+
+	// (?) Draws radar pixel `point` afresh; nothing without a player at
+	// this computer or for a point outside the radar's surface. The
+	// pixel's cell is ((b + a) / 2 + 0.5, (b - a) / 2 + 0.5), truncated,
+	// with a = X / RadarSizeFactor - unknown_1490 and b = Y /
+	// RadarSizeFactor + unknown_1498; its centre at the ground's height is
+	// asked for the shroud (MapClass::IsLocationShrouded) and the player's
+	// gap generators (MapClass::IsLocationGapCovered) - both only with a
+	// game window. The first object tracked at the pixel that may be
+	// shown gives the colour: under the shroud only the player's own
+	// objects show; a RadarInvisible type only to its allies; an
+	// Insignificant type only when it is RadarVisible or its owner's
+	// country is not MultiplayPassive. The colour is the owner's Color
+	// (the disguise house's for a disguised object; without a house the
+	// MainShadeIndex of the "LightGrey" scheme, used as a colour), packed
+	// with the Drawing shifts, and inverted while the object's
+	// RadarFlashTimer is in an odd FlashFrameTime step and the object is
+	// the player's. With no object to show: the terrain picture's pixel
+	// (unknown_1220) at half brightness under the player's gap, black
+	// under the shroud, unchanged otherwise. Then the pixel, moved by the
+	// picture's corner (unknown_rect_149C), joins unknown_rect_120C.
+	// Quirk kept: a pixel right of or below that rectangle widens it one
+	// pixel further than the pixel. Named by behavior; sub_657CE0 calls
+	// it.
+	void RedrawPixel(Point2D const * point);
 
 	// (?) Queues the radar pixels `cell` covers: its position in the
 	// radar's own coordinates (two wide, one at either edge of the
@@ -135,6 +162,8 @@ public:
 	// it.
 	void sub_656150();
 
+	RectangleStruct unknown_rect_120C{};               // +0x120C  YRpp's name: the part of the radar picture drawn afresh, on the screen (?)
+	Surface * unknown_1220 = nullptr;                  // +0x1220  the terrain picture (?): the pixels under the objects
 	TrackTable * unknown_1258 = nullptr;               // +0x1258  the tracked objects
 	Surface * unknown_121C = nullptr;                  // +0x121C  the radar's surface (?): asked its width and height
 	DynamicVectorClass<CellStruct> unknown_cells_1224; // +0x1224  the cells waiting for a redraw (YRpp misnames it unknown_cells_1124)

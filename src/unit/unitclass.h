@@ -39,10 +39,8 @@ public:
 
 	// Slot 284 (+0x470): the disguise goes: Disguised is cleared, the
 	// radar pixel refreshed (slot 295) and Disguise and DisguisedAsHouse
-	// forgotten. MERGE: a plain method that hides FootClass's until the
-	// slot is a virtual there (FootClass::ClearDisguise 0x41C030 is
-	// TechnoClass's and FootClass's entry).
-	void ClearDisguise();
+	// forgotten.
+	void ClearDisguise() override;
 
 	// Slot 223 (+0x37C): a unit in its death sequence (DeathFrameCounter
 	// not -1) counts as under EMP; else TechnoClass's answer.
@@ -67,9 +65,8 @@ public:
 
 	// (?) Slot 167 (+0x29C): whether the door transition (UnloadTimer) is
 	// in none of the states AreStates11, AreStates10 and AreStates01.
-	// MERGE: a plain method until TechnoClass declares the slot (its own
-	// entry, 0x41BEF0, lies in another range). Named by behavior.
-	bool IsDoorClosed() const;
+	// Named by behavior.
+	bool IsDoorClosed() const override;
 
 	// (?) Small questions the game keeps out of line, named by behavior:
 	// the type's DeployFire; whether a simple deployer may deploy where

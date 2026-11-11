@@ -99,9 +99,6 @@ public:
 
 OverlayTypeClass * overlayItems[0x80];
 
-template<class Map>
-constexpr bool Has_CellStructs1 = requires(Map & map) { map.CellStructs1; };
-
 CellClass & Neighbour(int x, int y, int facing)
 {
 	CellStruct const & step = Unsorted::AdjacentCell[facing];
@@ -454,25 +451,38 @@ void Test_BlowUpBridge()
 	under1.Health = 30;
 	FakeTechno under2;
 	under2.Health = 31;
-	FakeTechno on1;
-	FakeTechno on2;
+	// What is on the bridge is told to fall (slot 59, ObjectClass::
+	// DropAsBomb 0x5F4160; its body is pinned in w11a_seams_test): these
+	// record the call.
+	static std::vector<ObjectClass *> dropped;
+	dropped.clear();
+	struct Dropped : FakeTechno
+	{
+		void DropAsBomb() override { dropped.push_back(this); }
+	};
+	Dropped on1;
+	Dropped on2;
 	cell.FirstObject = &under1;
 	under1.NextObject = &under2;
 	cell.AltObject = &on1;
 	on1.NextObject = &on2;
-	std::vector<ObjectClass *> dropped;
-	Pending::Handler guard(0x5F4160, [&dropped](ObjectClass * object) { dropped.push_back(object); });
 	int const before = AnimClass::Array.Count;
 
 	// Nothing in Armageddon mode.
 	Unsorted::ArmageddonMode = true;
 	cell.BlowUpBridge();
-	Check("BlowUpBridge: Armageddon", under1.DamagesReceived == 0 && dropped.empty());
+	Check("BlowUpBridge: Armageddon", under1.DamagesReceived == 0 && dropped.empty()
+		&& MapClass::Instance.CellStructs1.Count == 0);
 	Unsorted::ArmageddonMode = false;
 
 	// No explosions listed: the objects only, no number drawn.
 	Randomizer twin = world.Scenario.Random;
+	int const notedBefore = MapClass::Instance.CellStructs1.Count;
 	cell.BlowUpBridge();
+	Check("BlowUpBridge: the cell joins the blown-up list (MapClass +0xD4)",
+		MapClass::Instance.CellStructs1.Count == notedBefore + 1
+		&& MapClass::Instance.CellStructs1.Items[notedBefore].X == cell.MapCoords.X
+		&& MapClass::Instance.CellStructs1.Items[notedBefore].Y == cell.MapCoords.Y);
 	Check("BlowUpBridge: what is under takes its health in damage", under1.DamagesReceived == 1 && under1.LastDamage == 30
 		&& under2.DamagesReceived == 1 && under2.LastDamage == 31 && under1.LastDamageWarhead == &c4
 		&& under1.LastDamageIgnoredDefenses && under1.LastDamagePreventedEscape);
@@ -529,11 +539,8 @@ void Test_BlowUpBridge()
 	Check("BlowUpBridge: both kinds were seen", withDebris > 0 && withoutDebris > 0);
 	std::printf("note: BlowUpBridge over 60 seeds: %d with debris, %d without, %d skipped\n", withDebris, withoutDebris,
 		skipped);
-	if (Has_CellStructs1<MapClass>) {
-		std::printf("note: MapClass::CellStructs1 is declared: pin BlowUpBridge's append\n");
-	} else {
-		std::printf("note: MapClass::CellStructs1 (+0xD4) is not declared: BlowUpBridge's append is not checked\n");
-	}
+	Check("BlowUpBridge: one list entry per call", MapClass::Instance.CellStructs1.Count == 61);
+	MapClass::Instance.CellStructs1.Clear();
 	Unsorted::LevelHeight = savedLevelHeight;
 	Unsorted::BridgeHeight = savedBridgeHeight;
 	Game::IsActive = false;
@@ -546,7 +553,6 @@ void Test_LayBridge()
 	World::Forget();
 	static WarheadTypeClass c4;
 	world.Rules.C4Warhead = &c4;
-	Pending::Handler guard(0x5F4160, [](ObjectClass *) {});
 
 	// East (2), standing: this cell, two more to the east, a fourth, and
 	// the one behind (west).

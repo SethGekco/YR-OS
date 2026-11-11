@@ -2,9 +2,8 @@
 // Expected values by hand from the disassembly: with the test font every
 // letter is 5 pixels wide (4 and one of spacing), a blank 4, the colon 3.
 //
-// The sound a line makes reads RulesClass::IncomingMessage, which the upper
-// range's header may not declare yet; nothing here depends on it (no sound
-// system runs in a test).
+// The sound a line makes (RulesClass::IncomingMessage) is not pinned: no
+// sound system runs in a test.
 #include "messagelist/messagelistclass.h"
 
 #include "bitfont/bitfont.h"
@@ -132,14 +131,14 @@ void Test()
 	// In a LAN game (3) and an Internet game (4) the typing follows the
 	// two flags.
 	SessionClass::Instance.GameMode = 3;
-	MessageListClass::AnimateLanMessages = false;
-	MessageListClass::AnimateInternetMessages = true;
+	SessionClass::Instance.AnimateLanMessages = false;
+	SessionClass::Instance.AnimateInternetMessages = true;
 	TextLabelClass * const third = list.AddMessage(nullptr, 9, u"c", 0, 0, -1, false);
 	Check("LAN: not without the LAN flag", third != nullptr && !third->Animate && Lines(list) == 3);
 
 	// A fourth line: the list is full (three), the first line goes and its
 	// buffer is used again.
-	MessageListClass::AnimateLanMessages = true;
+	SessionClass::Instance.AnimateLanMessages = true;
 	TextLabelClass * const fourth = list.AddMessage(nullptr, 10, u"d", 0, 0, -1, false);
 	Check("full: the first line goes", fourth != nullptr && list.MessageList == second && Lines(list) == 3);
 	Check("full: its buffer is used again", fourth->Text == list.MessageBuffers[0] && Same(fourth->Text, u"d"));
@@ -150,11 +149,11 @@ void Test()
 	SessionClass::Instance.GameMode = 4;
 	TextLabelClass * const internet = list.AddMessage(nullptr, 12, u"f", 0, 0, -1, false);
 	Check("Internet: with the Internet flag", internet != nullptr && internet->Animate);
-	MessageListClass::AnimateInternetMessages = false;
+	SessionClass::Instance.AnimateInternetMessages = false;
 	TextLabelClass * const internetOff = list.AddMessage(nullptr, 13, u"g", 0, 0, -1, false);
 	Check("Internet: not without it", internetOff != nullptr && !internetOff->Animate);
 	SessionClass::Instance.GameMode = 0;
-	MessageListClass::AnimateLanMessages = false;
+	SessionClass::Instance.AnimateLanMessages = false;
 
 	// A text too long for the line is cut at a word and goes on in lines
 	// of its own. 58 wide stores 50; 42 are left for the text: "aaaa " is

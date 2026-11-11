@@ -49,10 +49,13 @@ public:
 		++Limbos;
 		return false;
 	}
-	// Slot 54: counts and remembers what was asked. A techno's bodies are
-	// not converted (pure from TechnoClass down): UnlimboResult there;
-	// elsewhere the class's converted body (ObjectClass's, or the override
-	// of BuildingLightClass, OverlayClass or TerrainClass).
+	// Slot 54: counts and remembers what was asked. For a techno a
+	// recorder that answers UnlimboResult (the converted bodies, TechnoClass
+	// 0x6F6CA0, FootClass 0x4D7170, InfantryClass 0x51DFF0, UnitClass
+	// 0x737BA0 and AircraftClass 0x414310, are tested by their qualified
+	// names; BuildingClass's, 0x440580, is not converted); elsewhere the
+	// class's converted body (ObjectClass's, or the override of
+	// BuildingLightClass, OverlayClass or TerrainClass).
 	virtual bool Unlimbo(CoordStruct const & coords, DirType facing)
 	{
 		++Unlimbos;
@@ -144,8 +147,10 @@ public:
 			return ReadyToCloak;
 		}
 	}
-	// Slot 245 (no body is converted): records what was asked and answers
-	// SetOwningHouseResult; the owner is left alone.
+	// Slot 245: records what was asked and answers SetOwningHouseResult;
+	// the owner is left alone. (TechnoClass's converted body, 0x7014A0, is
+	// tested by its qualified name; FootClass's, BuildingClass's and
+	// UnitClass's are not converted.)
 	virtual bool SetOwningHouse(HouseClass * house, bool announce)
 	{
 		++OwningHousesSet;
@@ -153,9 +158,18 @@ public:
 		LastOwningHouseAnnounce = announce;
 		return SetOwningHouseResult;
 	}
-	// AbstractClass slot 9: counts. (UnitClass has an unconverted body;
-	// TechnoClass's, 0x6F3F40, AircraftClass's, InfantryClass's, 0x517CC0,
-	// and BuildingClass's, 0x442C40, are tested by their qualified names.)
+	// TechnoClass slot 246 (0x70B280, not converted): records what the
+	// blast was.
+	virtual void vt_entry_3D8(CoordStruct const * from, float force, bool unknown)
+	{
+		++Rocks;
+		LastRockFrom = *from;
+		LastRockForce = force;
+		LastRockUnknown = unknown;
+	}
+	// AbstractClass slot 9: counts. (The converted bodies, TechnoClass
+	// 0x6F3F40, AircraftClass's, InfantryClass 0x517CC0, UnitClass 0x746810
+	// and BuildingClass 0x442C40, are tested by their qualified names.)
 	virtual void Init() { ++Inits; }
 	// ObjectClass slot 91: records what was asked and answers
 	// DamageResult; nothing is damaged. (ObjectClass's converted body,
@@ -174,12 +188,11 @@ public:
 		LastDamageHouse = attackingHouse;
 		return DamageResult;
 	}
-	// ObjectClass slot 65: TerrainClass's (0x71CC50) and UnitClass's
-	// (0x73B0B0) bodies are not converted: those record the call and
-	// answer DrawIfVisibleResult, and so does a building (a recorder;
-	// BuildingClass's converted body, 0x43CEA0, is tested by its qualified
-	// name); everything else runs the nearest converted body
-	// (ObjectClass's, AnimClass's).
+	// ObjectClass slot 65: a building, a terrain object and a unit record
+	// the call and answer DrawIfVisibleResult (recorders; the converted
+	// bodies, BuildingClass 0x43CEA0, TerrainClass 0x71CC50 and UnitClass
+	// 0x73B0B0, are tested by their qualified names); everything else
+	// runs the nearest converted body (ObjectClass's, AnimClass's).
 	virtual bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown)
 	{
 		if constexpr (std::is_base_of_v<BuildingClass, Base> || std::is_base_of_v<TerrainClass, Base>
@@ -201,9 +214,10 @@ public:
 		LastBuildingDrawPoint = point;
 		LastBuildingDrawRect = rect;
 	}
-	// ObjectClass slot 75: BuildingClass's (0x455C20) and TerrainClass's
-	// (0x71D160) bodies are not converted: those answer RenderDimensions;
-	// everything else ObjectClass's converted body.
+	// ObjectClass slot 75: a building and a terrain object answer
+	// RenderDimensions (BuildingClass's body, 0x455C20, is not converted;
+	// TerrainClass's converted body, 0x71D160, is tested by its qualified
+	// name); everything else ObjectClass's converted body.
 	virtual RectangleStruct * GetRenderDimensions(RectangleStruct * result)
 	{
 		if constexpr (std::is_base_of_v<BuildingClass, Base> || std::is_base_of_v<TerrainClass, Base>) {
@@ -397,6 +411,10 @@ public:
 	HouseClass * LastOwningHouseSet = nullptr;
 	bool LastOwningHouseAnnounce = false;
 	bool SetOwningHouseResult = true;
+	int Rocks = 0;
+	CoordStruct LastRockFrom{};
+	float LastRockForce = 0.0f;
+	bool LastRockUnknown = false;
 	int Inits = 0;
 	int DamagesReceived = 0;
 	int LastDamage = 0;
@@ -489,18 +507,41 @@ using FakeFoot = FakeAbstract<FootClass>;
 using FakeUnit = Concrete<UnitClass>;
 using FakeInfantry = Concrete<InfantryClass>;
 using FakeAircraft = Concrete<AircraftClass>;
-using FakeBuilding = Concrete<BuildingClass>;
+// A building: Concrete<BuildingClass> with recorders for BuildingClass's own
+// converted slots, which reach unconverted code (the drawing and radar
+// seams): slot 69 records what it was asked to draw (the converted body,
+// 0x43D290, is tested by its qualified name), slots 293 and 294 count the
+// calls (0x456580 and 0x4565E0 likewise).
+class FakeBuilding : public Concrete<BuildingClass>
+{
+public:
+	using Concrete<BuildingClass>::Concrete;
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override
+	{
+		++BuildingDrawIts;
+		LastBuildingDrawItPoint = *location;
+		LastBuildingDrawItRect = *bounds;
+	}
+	void RadarTrackingStart() override { ++BuildingRadarStarts; }
+	void RadarTrackingStop() override { ++BuildingRadarStops; }
+	mutable int BuildingDrawIts = 0;
+	mutable Point2D LastBuildingDrawItPoint{0, 0};
+	mutable RectangleStruct LastBuildingDrawItRect{0, 0, 0, 0};
+	int BuildingRadarStarts = 0;
+	int BuildingRadarStops = 0;
+};
 using FakeBullet = Concrete<BulletClass>;
 using FakeAnim = Concrete<AnimClass>;
 using FakeBuildingLight = Concrete<BuildingLightClass>;
 
 using FakeTerrain = Concrete<TerrainClass>;
 
-// Locomotors. LocomotionClass's Save (0x55AA60) is a pure slot, and the
-// derived locomotors have more of them (their Load, and the slots whose
-// bodies are not converted). The fakes answer each with the simplest value
-// (the base's entry where there is one) and record what a test may want to
-// see.
+// Locomotors. Save is a recorder for every locomotor (LocomotionClass's
+// converted body, 0x55AA60, and the derived ones are tested by their
+// qualified names), and so are Hover's and Mech's Load; the derived
+// locomotors also have pure slots, the ones whose bodies are not converted.
+// The fakes answer each with the simplest value (the base's entry where
+// there is one) and record what a test may want to see.
 template<class Base>
 class ConcreteLocomotion : public Base
 {

@@ -203,11 +203,11 @@ int main()
 	// PassengersClass::GetTotalSize
 	{
 		UnitTypeClass small;
-		small.Size = 1.5;
+		small.TechnoTypeClass::Size = 1.5; // the field: UnitTypeClass::Size() is slot 12
 		UnitTypeClass big;
-		big.Size = 3.0;
+		big.TechnoTypeClass::Size = 3.0;
 		UnitTypeClass tiny;
-		tiny.Size = 0.9;
+		tiny.TechnoTypeClass::Size = 0.9;
 		FakeFoot p1(AbstractType::Infantry);
 		FakeFoot p2(AbstractType::Infantry);
 		FakeFoot p3(AbstractType::Unit);

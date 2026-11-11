@@ -363,3 +363,51 @@ long TriggerClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+void TriggerClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Type));
+	Put32(image, 0x28, IdOf(NextTrigger));
+	Put32(image, 0x2C, IdOf(House));
+	image[0x30] = Destroyed ? 1 : 0;
+	Put32(image, 0x34, static_cast<unsigned>(Timer.StartTime));
+	Put32(image, 0x38, static_cast<unsigned>(Timer.Clock));
+	Put32(image, 0x3C, static_cast<unsigned>(Timer.TimeLeft));
+	Put32(image, 0x40, OccuredEvents);
+	image[0x44] = Enabled ? 1 : 0;
+}
+
+void TriggerClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	Type = FromId<TriggerTypeClass>(Get32(image, 0x24));
+	NextTrigger = FromId<TriggerClass>(Get32(image, 0x28));
+	House = FromId<HouseClass>(Get32(image, 0x2C));
+	Destroyed = image[0x30] != 0;
+	Timer.StartTime = static_cast<int>(Get32(image, 0x34));
+	Timer.Clock = static_cast<int>(Get32(image, 0x38));
+	Timer.TimeLeft = static_cast<int>(Get32(image, 0x3C));
+	OccuredEvents = Get32(image, 0x40);
+	Enabled = image[0x44] != 0;
+}
+
+// gamemd 0x726860 TriggerClass::Load(IStream *)
+long TriggerClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) and the vtables again: the
+	// language's part.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type));        // +0x24
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&NextTrigger)); // +0x28
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&House));       // +0x2C
+	return 0;
+}

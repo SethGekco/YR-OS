@@ -4,8 +4,9 @@
 // VERIFIES 0x422C70 (AnimClass::DrawIfVisible) and
 // VERIFIES 0x749B20 (VoxelAnimClass::DrawIfVisible).
 // Expected values worked out by hand from the pseudocode and the
-// disassembly. RadarClass::sub_657CE0 (0x657CE0) is a pending seam: the
-// tests install a handler that counts its calls.
+// disassembly. RadarClass::sub_657CE0 (0x657CE0) is converted (pinned in
+// w11a_seams_test): without a game window it copies the terrain picture
+// onto the radar's surface once, so the tests count those copies.
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
@@ -81,12 +82,28 @@ void TestGaps()
 	enemy.ArrayIndex = 1;
 	int const savedMode = SessionClass::Instance.GameMode;
 	SessionClass::Instance.GameMode = 3; // the player's house is CurrentPlayer
-	int redraws = 0;
-	Pending::Handler seam(0x657CE0, [&redraws](RadarClass * radar) {
-		if (radar == &RadarClass::Instance) {
+	// One whole-picture copy per radar redraw (RadarClass::sub_657CE0
+	// with no game window).
+	static int redraws;
+	redraws = 0;
+	struct RadarSurface : Surface
+	{
+		void * Lock(int, int) override { return nullptr; }
+		bool Unlock() override { return true; }
+		bool CopyFromPart(RectangleStruct const *, Surface *, RectangleStruct const *, bool, bool) override
+		{
 			++redraws;
+			return true;
 		}
-	});
+	};
+	static RadarSurface radarPicture;
+	static RadarSurface terrainPicture;
+	Surface * const savedRadarSurface = RadarClass::Instance.unknown_121C;
+	Surface * const savedTerrainSurface = RadarClass::Instance.unknown_1220;
+	void * const savedWindow = Game::hWnd;
+	RadarClass::Instance.unknown_121C = &radarPicture;
+	RadarClass::Instance.unknown_1220 = &terrainPicture;
+	Game::hWnd = nullptr;
 	unsigned const clear = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
 	unsigned const other = static_cast<unsigned>(AltCellFlag::ContainsBuilding);
 	auto const shroud = [](CellClass const & cell) { return cell.ShroudCounter; };
@@ -214,6 +231,9 @@ void TestGaps()
 
 	HouseClass::CurrentPlayer = nullptr;
 	SessionClass::Instance.GameMode = savedMode;
+	RadarClass::Instance.unknown_121C = savedRadarSurface;
+	RadarClass::Instance.unknown_1220 = savedTerrainSurface;
+	Game::hWnd = savedWindow;
 }
 
 // --- slot 65 ---------------------------------------------------------------

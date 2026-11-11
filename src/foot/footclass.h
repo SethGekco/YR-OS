@@ -303,9 +303,6 @@ public:
 	// (?) Whether the current mission (slot 97) is Enter. Named by
 	// behavior.
 	bool IsEntering() const;
-	// Slot 284 (+0x470).
-	// gamemd 0x41C030 FootClass::ClearDisguise()
-	void ClearDisguise() { Disguised = false; }
 	// Slot 298 (+0x4A8): no mega mission, no destination or target for it.
 	void ClearMegaMissionData() override;
 	// Slots 299..302 (+0x4AC..+0x4B8).

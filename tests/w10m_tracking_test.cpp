@@ -8,8 +8,7 @@
 // The powered-unit branch of RegisterLoss reads
 // BuildingClass::RegisteredAsPoweredUnitSource, which the lower range's
 // header may not declare yet: its checks run only when it does, and the
-// test says so otherwise. The same goes for AircraftTypeClass::AirportBound
-// in IsAtBuildLimit.
+// test says so otherwise.
 #include "fakes.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -412,18 +411,6 @@ void TestRegisterLoss()
 	}
 }
 
-template<class Type>
-bool SetAirportBound(Type & type, bool value)
-{
-	if constexpr (requires { type.AirportBound; }) {
-		type.AirportBound = value;
-		return true;
-	} else {
-		(void)value;
-		return false;
-	}
-}
-
 void TestBuildLimit()
 {
 	auto house = std::make_unique<HouseClass>();
@@ -547,7 +534,8 @@ void TestBuildLimit()
 
 	// An aircraft bound to airports: every PadAircraft type the house has
 	// active or on order, against its docks.
-	if (SetAirportBound(types.Aircraft, true)) {
+	{
+		types.Aircraft.AirportBound = true; // +0xE0D
 		static RulesClass rules;
 		RulesClass * const savedRules = RulesClass::Instance;
 		RulesClass::Instance = &rules;
@@ -567,9 +555,7 @@ void TestBuildLimit()
 		rules.PadAircraft.Capacity = 0;
 		rules.PadAircraft.Count = 0;
 		RulesClass::Instance = savedRules;
-		SetAirportBound(types.Aircraft, false);
-	} else {
-		std::printf("note: AircraftTypeClass::AirportBound is not declared; the airport checks are off\n");
+		types.Aircraft.AirportBound = false;
 	}
 
 	factory->QueuedObjects.Items = nullptr;

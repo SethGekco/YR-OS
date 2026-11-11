@@ -343,6 +343,12 @@ public:
 	// forces the Guard mission.
 	virtual void Guard();
 
+	// Slot 246 (+0x3D8), YRpp's name: a blast rocks the object (a voxel
+	// vehicle tilts away from `from`; `force` is the blast's damage / 100,
+	// at most 4). Pure: the one body every techno class has (0x70B280) is
+	// not converted. tests/fakes.h records the call.
+	virtual void vt_entry_3D8(CoordStruct const * from, float force, bool unknown) = 0;
+
 	// Slot 247 (+0x3DC), YRpp Crash: starts the object's crash to the
 	// ground, false when it does not crash. 0x459E50 (xor al, al; ret 4)
 	// is TechnoClass's and BuildingClass's entry; FootClass overrides it.
@@ -428,14 +434,34 @@ public:
 	// BuildingClass overrides it (0x457770).
 	virtual bool IsReadyToCloak() const;
 
-	// Slot 245 (+0x3D4): the object changes hands to `house`; whether it
-	// did. Pure: every callee of TechnoClass's body (0x7014A0) is
-	// converted now, but it counts in HouseClass's KilledUnitsOfHouses
-	// (+0x53E4) and KilledBuildingsOfHouses (+0x5438), which that header
-	// does not declare;
-	// FootClass (0x4DBED0), BuildingClass (0x448260) and UnitClass
-	// (0x7463A0) override it. tests/fakes.h records the call.
-	virtual bool SetOwningHouse(HouseClass * house, bool announce) = 0;
+	// Slot 245 (+0x3D4): the object changes hands to `house`; false, with
+	// nothing done, when it is the owner already (`announce` is not read
+	// by this body). The player's selected object is deselected (slot
+	// 84); target and destination go (slots 242, 288), and ArchiveTarget
+	// unless a unit is in the middle of deploying; the object is told to
+	// Guard (slot 122) unless it is Selling, or a deploying simple
+	// deployer unit that is Unloading; a spawn manager loses its spawns
+	// and the planned path is forgotten. The old owner registers the loss
+	// (on the map only) and stops tracking it; the new one gains the
+	// type's cost for the old owner in PointTotal, tracks it, and counts
+	// one more unit (unit, aircraft, infantry) or building of the old
+	// owner's ArrayIndex destroyed unless the type is DontScore; the old
+	// owner's WhoLastHurtMe becomes the new owner's country index. On the
+	// map the object is marked Up, made untargetable
+	// (BecomeUntargetable), marked ChangeRedraw, its threat taken off its
+	// cell (a foot's LastMapCoords, else the cell under it) and its sight
+	// taken back (slot 291). Then Owner changes (IsOwnedByCurrentPlayer
+	// with it); on the map the threat is put back for the new owner and
+	// the gain registered; OriginallyOwnedByHouse is cleared; a Rescue
+	// mission, current or queued, is replaced by Guard at once (slot
+	// 124). On the map, unless it is a WeaponsFactory building that is
+	// Unloading or its first radio link is a WeaponsFactory building,
+	// destination and target go once more and it enters idle mode (slot
+	// 289); a radar-tracked object is tracked afresh; the sight is
+	// updated (slot 290). FootClass (0x4DBED0), BuildingClass (0x448260)
+	// and UnitClass (0x7463A0) override it. tests/fakes.h records the
+	// call; the body is tested by its qualified name.
+	virtual bool SetOwningHouse(HouseClass * house, bool announce);
 
 	// Slots 261 and 262 (+0x414, +0x418), YRpp CreateGap / DestroyGap: a
 	// gap generator starts and stops covering the cells around it for
@@ -580,6 +606,12 @@ public:
 	// (the first byte of the VoxLib is clear).
 	virtual bool IsVoxel() const;
 
+	// (?) Slot 167 (+0x29C; YRpp: vt_entry_29C): true for every techno but
+	// a UnitClass, whose body (0x744180) answers whether its door
+	// transition is in none of its states; named after that body.
+	// gamemd 0x41BEF0 TechnoClass::IsDoorClosed() const (?)
+	virtual bool IsDoorClosed() const { return true; }
+
 	// Slot 170 (+0x2A8), YRpp's name: where the body points. 0x4E0150 is
 	// vtable-only: PrimaryFacing's current direction. UnitClass and
 	// BuildingClass answer the turret's.
@@ -662,6 +694,28 @@ public:
 	// count has bit 1 set, 2000 for a brightness up to 1500 and 500 above
 	// it; otherwise the brightness given.
 	virtual int GetFlashingIntensity(int currentIntensity) const;
+
+	// The frames the object takes to build (YRpp's name): the type's
+	// build speed (type slot 34) times the owner's country multiplier
+	// (HouseClass::GetCountryBuildTimeMultiplier), truncated, times the
+	// type's BuildTimeMultiplier, truncated, divided by the power factor,
+	// truncated. The power factor is 1 - (1 - power) x
+	// LowPowerPenaltyModifier with the owner's power fraction as a float;
+	// not above MinLowPowerProductionSpeed it is that value, and with the
+	// power below 1 it is at most MaxLowPowerProductionSpeed; a factor of
+	// exactly 0 becomes 0.01. With MultipleFactory above 0 the time is
+	// multiplied by it, truncating each time, once for every factory of
+	// the object's kind the owner has after the first
+	// (HouseClass::GetFactoryCount; a unit's type decides naval). A
+	// building of a Wall type takes WallBuildSpeedCoefficient times that.
+	int TimeToBuild() const;
+
+	// Slot 284 (+0x470; YRpp lists it under FootClass): the disguise goes:
+	// Disguised is cleared. The one body of TechnoClass, FootClass,
+	// AircraftClass and BuildingClass; UnitClass (0x746720) and
+	// InfantryClass (0x522780) have their own.
+	// gamemd 0x41C030 TechnoClass::ClearDisguise()
+	virtual void ClearDisguise() { Disguised = false; }
 
 	// Slot 285 (+0x474): IdleActionTimer has run out (or was never set).
 	virtual bool IsItTimeForIdleActionYet() const;

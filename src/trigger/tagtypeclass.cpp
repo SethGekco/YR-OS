@@ -206,3 +206,23 @@ void TagTypeClass::ComputeCRC(CRCEngine & crc) const
 	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
 	crc(Persistence); // +0x9C
 }
+
+#include "ini/iniclass.h"
+
+// gamemd 0x6E5FE0 TagTypeClass::SaveToINIList(CCINIClass*)
+void TagTypeClass::SaveToINIList(INIClass * ini)
+{
+	// The section's name is the string the pointer at 0x7F4550 names.
+	char const * const section = "Tags";
+	int const count = ini->GetKeyCount(section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char value[32];
+		ini->ReadString(section, ini->GetKeyName(section, i), "", value, 0x20); // 0x526CC0, 0x528A10
+		ini->Clear(value, nullptr); // 0x5257C0: the section the value names
+	}
+	ini->Clear(section, nullptr);
+	// The count is read again for every type.
+	for (int i = 0; i < ArrayCount; ++i) { // 0xB0E790
+		ArrayItems[i]->SaveToINI(ini); // slot 26 (+0x68)
+	}
+}

@@ -3,6 +3,7 @@
 #include "abstracttype/abstracttypeclass.h"
 #include "runtime/vectorclass.h"
 
+class ParticleSystemTypeClass;
 class AnimTypeClass;
 
 // A warhead's rules ([Warheads] in rulesmd.ini): an AbstractTypeClass (0x98
@@ -37,7 +38,14 @@ public:
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
 	float CombatLightSize = 0.0f; // +0x13C the size of the blast's flash, as a fraction of the damage's own (MapClass::FlashbangWarheadAt)
+	// YRpp declares it a ParticleTypeClass *; MapClass::DamageArea hands it
+	// to the ParticleSystemClass constructor as its type.
+	ParticleSystemTypeClass * Particle = nullptr; // +0x140 the particle system a blast starts
 	bool Wall = false;         // +0x144 the blast destroys walls
+	bool WallAbsoluteDestroyer = false; // +0x145 a wall hit goes at once, whatever its strength
+	bool Wood = false;         // +0x147 the blast damages wooden (armor 6) walls
+	bool Tiberium = false;     // +0x148 the blast sets off ore that needs it (see MapClass::DamageArea)
+	bool Rocker = false;       // +0x14E the blast rocks the vehicles around it
 	bool Conventional = false; // +0x14D
 	bool Bright = false;       // +0x150 the blast lights the ground up
 	bool EMEffect = false;     // +0x154

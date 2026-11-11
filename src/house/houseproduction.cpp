@@ -13,6 +13,7 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "pending/seams_middle.h"
+#include "session/sessionclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -23,34 +24,7 @@
 #include "types/technotypeclass.h"
 #include "unit/unitclass.h"
 
-namespace {
-
-// MERGE: members of other ranges' headers that are not declared yet, read
-// through `requires` so that each takes effect by itself once its header
-// declares it under YRpp's name.
-//
-// AircraftTypeClass::AirportBound (+0xE0D): nothing can have set a flag
-// that does not exist, so until then it reads as clear.
-template<class Type>
-bool IsAirportBound(Type const * type)
-{
-	if constexpr (requires { type->AirportBound; }) {
-		return type->AirportBound;
-	} else {
-		return false;
-	}
-}
-
-// RulesClass::SellSound (+0x6A4): until it exists the sound is left out.
-template<class Rules>
-void PlaySellSound(Rules const * rules)
-{
-	if constexpr (requires { rules->SellSound; }) {
-		VocClass::PlayGlobal(rules->SellSound, 0x2000, 1.0f, nullptr);
-	}
-}
-
-} // namespace
+#include <new>
 
 // gamemd 0x509140 HouseClass::Update_FactoriesQueues(AbstractType, bool, BuildCat)
 void HouseClass::Update_FactoriesQueues(AbstractType kind, bool naval, int buildCat)
@@ -96,7 +70,7 @@ void HouseClass::Update_FactoriesQueues(AbstractType kind, bool naval, int build
 			// Nothing can build it any more: given up, and the next order
 			// started.
 			factory->AbandonProduction();
-			Seam::FactoryClass_StartProduction(factory);
+			factory->StartProduction();
 		} else if (factory->Object->GetTechnoType()->FindFactory(true, true, true, this) == nullptr) {
 			// Only for want of power: put on hold.
 			factory->Suspend(false);
@@ -104,7 +78,7 @@ void HouseClass::Update_FactoriesQueues(AbstractType kind, bool naval, int build
 				TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(kind, buildCat, naval));
 			}
 		} else if (factory->IsSuspended && !factory->IsManual) { // +0x70, +0x71
-			Seam::FactoryClass_Unsuspend(factory, false);
+			factory->Unsuspend(false);
 		}
 	}
 
@@ -112,6 +86,144 @@ void HouseClass::Update_FactoriesQueues(AbstractType kind, bool naval, int build
 		// Slot 8 with 1: the deleting destructor.
 		delete factory;
 	}
+}
+
+// gamemd 0x4FA350 HouseClass::Begin_Production(AbstractType, int, bool, bool)
+// (Ghidra's FUN_004FA350; the name is the one its log lines use. From the
+// disassembly: the pseudocode loses the parameters.)
+int HouseClass::Begin_Production(AbstractType kind, int index, bool naval, bool queued)
+{
+	// The four switches of the original go through one table: Unit and
+	// UnitType, Aircraft and AircraftType, Building and BuildingType,
+	// Infantry and InfantryType; anything else is no line.
+	enum Line { Vehicles, Aircraft, Buildings, Infantry, None };
+	Line line;
+	switch (kind) {
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+		line = Vehicles;
+		break;
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		line = Aircraft;
+		break;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		line = Buildings;
+		break;
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		line = Infantry;
+		break;
+	default:
+		line = None;
+		break;
+	}
+
+	int buildCat = 0;
+	if (index >= 0) {
+		TechnoTypeClass * const found = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
+		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
+			buildCat = static_cast<BuildingTypeClass const *>(found)->BuildCat; // +0xE08
+		}
+	}
+	FactoryClass ** slot = nullptr;
+	bool wasFlagged = false;
+	switch (line) {
+	case Vehicles:
+		slot = naval ? &Primary_ForShips : &Primary_ForVehicles;        // +0x53B8, +0x53B4
+		wasFlagged = (naval ? ShipType_53D3 : VehicleType_53D2) != 0;   // +0x53D3, +0x53D2
+		break;
+	case Aircraft:
+		slot = &Primary_ForAircraft;         // +0x53AC
+		wasFlagged = AircraftType_53D0 != 0; // +0x53D0
+		break;
+	case Buildings:
+		slot = buildCat == 5 ? &Primary_ForDefenses : &Primary_ForBuildings;      // +0x53CC, +0x53BC
+		wasFlagged = (buildCat == 5 ? DefenseType_53D8 : BuildingType_53D4) != 0; // +0x53D8, +0x53D4
+		break;
+	case Infantry:
+		slot = &Primary_ForInfantry;         // +0x53B0
+		wasFlagged = InfantryType_53D1 != 0; // +0x53D1
+		break;
+	case None:
+		break;
+	}
+	SetFactoryKindFlag(kind, naval, buildCat, false); // 0x5007A0
+
+	// The type is looked up again, whatever the index.
+	TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index);
+	bool hold = false;
+	if (type->FindFactory(false, true, true, this) == nullptr) { // slot 37
+		if (!queued || type->FindFactory(true, false, true, this) == nullptr) {
+			// (Log: "Request to Begin_Production of '%s' was rejected.
+			// No-one can build.")
+			return 3;
+		}
+		hold = true;
+	}
+
+	FactoryClass * factory = slot != nullptr ? *slot : nullptr;
+	if (factory == nullptr) {
+		factory = new (std::nothrow) FactoryClass; // operator new(0x74) and 0x4C98B0
+		if (factory == nullptr) {
+			// (Log: "... Unable to create factory")
+			return 3;
+		}
+	}
+	// Quirk kept: a line made just above for another kind of refusal is
+	// not freed; it cannot happen here, since a new line has no rate.
+	if (factory->Production.Rate != 0 && !factory->IsSuspended && kind == AbstractType::BuildingType) { // +0x38, +0x70
+		// (Log: "... Cannot queue buildings.")
+		return 3;
+	}
+	if (slot != nullptr) {
+		*slot = factory;
+	}
+
+	bool sameOnHold = false;
+	if (factory->IsSuspended && factory->Object != nullptr && factory->Object->GetTechnoType() == type) { // +0x58; slot 33
+		sameOnHold = true;
+	} else if (!factory->DemandProduction(type, this, queued)) {
+		// (Log: "... Factory demand failed"; and the line's state when it
+		// is empty.)
+		if (factory->QueuedObjects.Count == 0 && factory->Object == nullptr) { // +0x50
+			delete factory; // slot 8 with 1
+			if (slot != nullptr) {
+				*slot = nullptr;
+			}
+		}
+		return 3;
+	}
+
+	if (factory->QueuedObjects.Count != 0 && !queued && !sameOnHold) {
+		TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(kind, index, 0)); // the Map object 0x87F7E8
+		return 0;
+	}
+
+	bool const wasSuspended = factory->IsSuspended;
+	factory->Unsuspend(hold);
+	if (!wasSuspended && SessionClass::Instance.GameMode != 0 && IsHumanPlayer) { // 0xA8B238; +0x1EC
+		// The order travelled MaxAhead frames: the stage starts that far
+		// along. (The object is read unchecked.)
+		int const buildSpeed = factory->Object->GetTechnoType()->GetBuildSpeed(); // type slot 34
+		unsigned const frames = static_cast<unsigned>(Game::Network::MaxAhead * Game::Network::RequestedFPS) / 60u; // 0xA8B550, 0xA8B558
+		// Deliberate change: a build speed of 0 leaves the stage alone
+		// (the original divides by zero).
+		if (buildSpeed != 0) {
+			int progress = static_cast<int>(frames * 54u) / buildSpeed;
+			if (progress >= 0x35) {
+				progress = 0x35;
+			}
+			if (wasFlagged) {
+				factory->Production.Value = progress; // +0x24
+			}
+		}
+	}
+	if (CurrentPlayer == this) { // 0xA83D4C
+		TabClass::Instance.SetCameoFactory(factory, kind, index);
+	}
+	return 0;
 }
 
 // gamemd 0x50B1D0 HouseClass::AISupers()
@@ -228,7 +340,7 @@ bool HouseClass::IsAtBuildLimit(TechnoTypeClass * type)
 
 	switch (type->WhatAmI()) {
 	case AbstractType::AircraftType: {
-		if (IsAirportBound(static_cast<AircraftTypeClass const *>(type))) { // +0xE0D
+		if (static_cast<AircraftTypeClass const *>(type)->AirportBound) { // +0xE0D
 			// An aircraft that needs a dock: every PadAircraft type the
 			// house has active or on order, against its docks.
 			RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
@@ -317,7 +429,7 @@ void HouseClass::SellWall(CellStruct const & cell, bool silent)
 		return;
 	}
 	if (CurrentPlayer == this && !silent) { // 0xA83D4C
-		PlaySellSound(RulesClass::Instance); // +0x6A4; panning 0x2000, full volume
+		VocClass::PlayGlobal(RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; panning 0x2000, full volume
 	}
 	// Quirk kept: the wall's cost for this house is asked (type slot 33)
 	// and the answer dropped; nothing is refunded here.

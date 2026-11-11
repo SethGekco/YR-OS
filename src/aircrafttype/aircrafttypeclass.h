@@ -36,6 +36,10 @@ public:
 
 	int ArrayIndex = -1; // +0xDF8
 	bool Landable = false; // +0xE0A
+	// AirportBound=: the aircraft needs a free dock on an airport, so the
+	// house counts its docks against the aircraft it has and is making
+	// (HouseClass::IsAtBuildLimit (?), 0x50B370's caller).
+	bool AirportBound = false; // +0xE0D
 
 	// All aircraft types: the DynamicVectorClass<AircraftTypeClass*> at
 	// 0xA8B218.

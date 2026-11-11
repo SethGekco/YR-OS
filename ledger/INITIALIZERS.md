@@ -121,7 +121,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-117 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 93 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+119 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 100 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886fa0 (constant DSurface::ViewBounds): src/building/buildingclass.cpp, src/graphics/surface.h, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/terrain/terrainclass.cpp
 - 0x886fa4 (constant): src/cell/cellclass.cpp
@@ -132,17 +132,22 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89a178 (constant): src/anim/animclass.cpp
 - 0x89a1b4 (computed): src/anim/animclass.cpp
 - 0x89c430 (constant): src/beacon/beaconclass.cpp
-- 0x89c818 (constant): src/building/buildingclass.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
-- 0x89c848 (constant): src/building/buildingclass.cpp
+- 0x89c510 (constant): src/buildinglight/buildinglightlife.cpp
+- 0x89c808 (constant): src/building/buildingctor.cpp
+- 0x89c818 (constant): src/building/buildingclass.cpp, src/building/buildingsmall.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
+- 0x89c848 (constant): src/building/buildingclass.cpp, src/building/buildingctor.cpp, src/building/buildingunlimbo.cpp
+- 0x89c8a0 (constant): src/buildingtype/buildingtypeimage.cpp
 - 0x89ddb8 (computed): src/buildingtype/buildingtypeclass.cpp
 - 0x89ddf0 (constant): src/bullet/bulletclass.cpp
 - 0x89e748 (constant): src/cell/cellclass.cpp
 - 0x89e778 (constant): src/cell/cellclass.cpp
 - 0x89e7b4 (computed): src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/game/globals.h
 - 0x89e7c0 (computed): src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/game/globals.h
+- 0x89e830 (constant): src/map/mapclass.cpp
+- 0x89e864 (computed): src/map/mapclass.cpp
 - 0x89e870 (computed): src/map/mapclass.cpp
 - 0x89e9f0 (constant): src/cell/cellclass.cpp
-- 0x89f688 (constant Unsorted::AdjacentCell): src/astar/astarclass.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/map/mapbridges.cpp
+- 0x89f688 (constant Unsorted::AdjacentCell): src/astar/astarclass.cpp, src/building/buildinglaserfence.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/map/mapbridges.cpp, src/map/maphighbridges.cpp
 - 0x89f690 (constant): src/map/mapbridges.cpp
 - 0x89f698 (constant): src/map/mapbridges.cpp
 - 0x89f6a0 (constant): src/map/mapbridges.cpp
@@ -169,9 +174,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xabc5e8 (computed): src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.h
 - 0xabcb50 (constant): src/linetrail/linetrail.cpp, src/linetrail/linetrail.h
 - 0xabcc78 (constant): src/locomotion/locomotionclass.h
-- 0xabd480 (constant): src/map/mapbridges.cpp, src/map/mapsearch.cpp
+- 0xabd470 (constant): src/map/maphighbridges.cpp
+- 0xabd480 (constant): src/map/mapbridges.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
 - 0xabdc10 (constant): src/map/mapclass.cpp
-- 0xabde88 (computed): src/map/mapclass.cpp, src/map/mapclass.h
+- 0xabde88 (computed): src/map/mapclass.cpp, src/map/mapclass.h, src/map/maphighbridges.cpp
 - 0xabee10 (constant): src/locomotion/mechlocomotionclass.cpp, src/locomotion/mechlocomotionclass.h
 - 0xabee50 (computed): src/locomotion/mechlocomotionclass.cpp
 - 0xac1350 (constant): src/object/objectclass.cpp
@@ -198,9 +204,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0cdd8 (computed LightningStorm::CloudHeightFactor): src/tactical/tacticalclass.h
 - 0xb0ce08 (constant): src/tactical/tacticalclass.h
 - 0xb0ce28 (constant TacticalClass::view_bound): src/tactical/tacticalclass.h
-- 0xb0e680 (constant): src/trigger/tactionclass.cpp, src/trigger/tactionhandlers.cpp
-- 0xb0e6d4 (computed): src/trigger/tactionhandlers.cpp
-- 0xb0e6e0 (computed): src/trigger/tactionclass.cpp
+- 0xb0e680 (constant): src/trigger/tactionclass.cpp, src/trigger/tactioncoords.h, src/trigger/tactionhandlers.cpp
+- 0xb0e6a0 (constant): src/trigger/tactionexecute.cpp
+- 0xb0e6d4 (computed): src/trigger/tactioncoords.h, src/trigger/tactionworld.cpp
+- 0xb0e6e0 (computed): src/trigger/tactionclass.cpp, src/trigger/tactionworld.cpp
 - 0xb0e700 (constant): src/trigger/tagclass.cpp
 - 0xb0e830 (constant): src/target/targetclass.h
 - 0xb0e948 (constant): src/team/teamclass.cpp
@@ -256,7 +263,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).
 - 18 initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).
-- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 28 of them reach a global declared under src/ already (the header notes it).
+- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 29 of them reach a global declared under src/ already (the header notes it).
 
 ## Other initializers by the reason they are not generated
 

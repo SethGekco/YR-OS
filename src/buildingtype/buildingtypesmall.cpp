@@ -1,0 +1,219 @@
+#include "buildingtype/buildingtypeclass.h"
+
+#include "building/buildingclass.h"
+#include "graphics/shpstruct.h"
+#include "mix/mixfileclass.h"
+#include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+
+// The six shapes a type may have read for itself go back to operator delete
+// when they are the type's own (the Loaded flag), like the build-up shape
+// in ClearBuildUp. Names by behavior.
+
+// gamemd 0x465B30 BuildingTypeClass::FreeBibShape() (?)
+void BuildingTypeClass::FreeBibShape()
+{
+	if (BibShapeLoaded && BibShape != nullptr) { // +0x151C, +0x1518
+		::operator delete(static_cast<void *>(BibShape));
+		BibShape = nullptr;
+		BibShapeLoaded = false;
+	}
+}
+
+// gamemd 0x465B70 BuildingTypeClass::FreeDeployingAnim() (?)
+void BuildingTypeClass::FreeDeployingAnim()
+{
+	if (DeployingAnimLoaded && DeployingAnim != nullptr) { // +0x14E8, +0x14E4
+		::operator delete(static_cast<void *>(DeployingAnim));
+		DeployingAnim = nullptr;
+		DeployingAnimLoaded = false;
+	}
+}
+
+// gamemd 0x465BB0 BuildingTypeClass::FreeUnderDoorAnim() (?)
+void BuildingTypeClass::FreeUnderDoorAnim()
+{
+	if (UnderDoorAnimLoaded && UnderDoorAnim != nullptr) { // +0x14F0, +0x14EC
+		::operator delete(static_cast<void *>(UnderDoorAnim));
+		UnderDoorAnim = nullptr;
+		UnderDoorAnimLoaded = false;
+	}
+}
+
+// gamemd 0x465BF0 BuildingTypeClass::FreeRubble() (?)
+void BuildingTypeClass::FreeRubble()
+{
+	if (RubbleLoaded && Rubble != nullptr) { // +0x14F8, +0x14F4
+		::operator delete(static_cast<void *>(Rubble));
+		Rubble = nullptr;
+		RubbleLoaded = false;
+	}
+}
+
+// gamemd 0x465C30 BuildingTypeClass::FreeRoofDeployingAnim() (?)
+void BuildingTypeClass::FreeRoofDeployingAnim()
+{
+	if (RoofDeployingAnimLoaded && RoofDeployingAnim != nullptr) { // +0x1500, +0x14FC
+		::operator delete(static_cast<void *>(RoofDeployingAnim));
+		RoofDeployingAnim = nullptr;
+		RoofDeployingAnimLoaded = false;
+	}
+}
+
+// gamemd 0x465C70 BuildingTypeClass::FreeUnderRoofDoorAnim() (?)
+void BuildingTypeClass::FreeUnderRoofDoorAnim()
+{
+	if (UnderRoofDoorAnimLoaded && UnderRoofDoorAnim != nullptr) { // +0x1508, +0x1504
+		::operator delete(static_cast<void *>(UnderRoofDoorAnim));
+		UnderRoofDoorAnim = nullptr;
+		UnderRoofDoorAnimLoaded = false;
+	}
+}
+
+// gamemd 0x465D70 BuildingTypeClass::GetDeployFacing() const (?)
+// (Ghidra's FUN_00465D70. Named by behavior.)
+int BuildingTypeClass::GetDeployFacing() const
+{
+	return DeployFacing; // +0xEDC
+}
+
+// gamemd 0x45EBD0 BuildingTypeClass::vt_entry_78(CoordStruct *) const
+// (Ghidra's FUN_0045EBD0; slot 30 of BuildingTypeClass's vtable.)
+CoordStruct * BuildingTypeClass::vt_entry_78(CoordStruct * result) const
+{
+	int width = 0;
+	int height = 0;
+	if (SHPStruct * const image = GetImage()) { // slot 39
+		RectangleStruct bounds;
+		image->GetFrameBounds(&bounds, 0);
+		width = bounds.Width;
+		height = bounds.Height;
+	}
+	// The width of the first frame both ways, its height upward.
+	result->X = width;
+	result->Y = width;
+	result->Z = height;
+	return result;
+}
+
+// gamemd 0x45ECE0 BuildingTypeClass::GetPipMax() const
+// (Ghidra's FUN_0045ECE0; slot 29 of BuildingTypeClass's vtable.)
+int BuildingTypeClass::GetPipMax() const
+{
+	// What fits under the building: 60 pixels a cell of width, 8 a pip
+	// (toward zero).
+	int const room = GetFoundationWidth() * 60 / 8; // 0x8192B8[Shape]
+	if (PipScale == 2) { // +0x3D4: ore
+		if (!Weeder) { // +0x16BC
+			if (Storage < 0) { // +0x800
+				return 0;
+			}
+			return Storage <= room ? Storage : room;
+		}
+		int const weeds = RulesClass::Instance->WeedCapacity; // +0x17D0
+		if (weeds < 0) {
+			return 0;
+		}
+		return weeds <= room ? weeds : room;
+	}
+	if (PipScale != 4) { // power
+		return TechnoTypeClass::GetPipMax(); // 0x716290
+	}
+	return room;
+}
+
+// gamemd 0x45E760 BuildingTypeClass::FindIndexByName(char const *) (?)
+// (Ghidra's FUN_0045E760. Named by behavior.)
+int BuildingTypeClass::FindIndexByName(char const * name)
+{
+	if (name == nullptr) {
+		return -1;
+	}
+	for (int i = 0; i < ArrayCount; ++i) { // 0xA83C78
+		if (Platform_Stricmp(ArrayItems[i]->Name, name) == 0) { // 0xA83C6C; +0x64
+			return i;
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x45E8F0 BuildingTypeClass::LoadBuildingZShape() (?)
+// (Ghidra's FUN_0045E8F0. Named by behavior.)
+void BuildingTypeClass::LoadBuildingZShape()
+{
+	if (BuildingClass::BuildingZShape != nullptr) { // 0x89DDBC
+		return;
+	}
+	SHPStruct * const shape = static_cast<SHPStruct *>(MixFileClass::Retrieve("BUILDNGZ.SHA", false)); // 0x8193F4
+	BuildingClass::BuildingZShape = shape;
+	// The original goes on with a file that was not found; here there is
+	// nothing to adjust then.
+	if (shape == nullptr) {
+		return;
+	}
+	RectangleStruct unused;
+	shape->GetFrameBounds(&unused, 0);
+	unsigned char * row = shape->GetPixels(0);
+	if (row == nullptr) {
+		return;
+	}
+	// Every pixel of the first frame that is not 0 goes down by 0x41: the
+	// file's depths become offsets.
+	int const width = shape->Width;   // +0x02
+	int const height = shape->Height; // +0x04
+	for (int y = 0; y < height; ++y) {
+		for (int x = 0; x < width; ++x) {
+			if (row[x] != 0) {
+				row[x] = static_cast<unsigned char>(row[x] - 0x41);
+			}
+		}
+		row += width;
+	}
+}
+
+// gamemd 0x45F1D0 BuildingTypeClass::GetDamagedRubbleImage(SHPStruct **, int *) (?)
+// (Ghidra's FUN_0045F1D0. Named by behavior.)
+bool BuildingTypeClass::GetDamagedRubbleImage(SHPStruct ** image, int * frame)
+{
+	if (!LeaveRubble || image == nullptr) { // +0x1768
+		return false;
+	}
+	if (Rubble != nullptr) { // +0x14F4
+		// Quirk kept: the Rubble shape and its middle frame are written,
+		// and the answer is still false.
+		*image = Rubble;
+		*frame = Rubble->Frames / 2; // +0x06, toward zero
+		return false;
+	}
+	SHPStruct * const shape = GetImage(); // slot 39
+	*image = shape;
+	if (shape != nullptr) {
+		int const half = shape->Frames / 2;
+		if (half > 3) {
+			*frame = half + 3;
+			return true;
+		}
+	}
+	return false;
+}
+
+#include "runtime/gamenew.h"
+
+// gamemd 0x45E880 BuildingTypeClass::CreateObject(HouseClass *)
+// (Ghidra's FUN_0045E880; slot 35 of BuildingTypeClass's vtable.)
+ObjectClass * BuildingTypeClass::CreateObject(HouseClass * owner)
+{
+	return GameNew<BuildingClass>(this, owner);
+}
+
+// gamemd 0x45E800 BuildingTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+// (Ghidra's FUN_0045E800; slot 32 of BuildingTypeClass's vtable.)
+bool BuildingTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
+{
+	BuildingClass * const building = GameNew<BuildingClass>(this, owner);
+	if (building == nullptr) {
+		return false;
+	}
+	CoordStruct const where{mapCoords->X * 256 + 128, mapCoords->Y * 256 + 128, 0};
+	return building->Unlimbo(where, static_cast<DirType>(0)); // slot 54
+}

@@ -3516,3 +3516,164 @@ void TechnoClass::DestroyGap()
 	RadarClass::Instance.sub_657CE0();
 	MapClass::Instance.RedrawSidebar(2);
 }
+
+// gamemd 0x6F47A0 TechnoClass::TimeToBuild()
+// (From the disassembly: the pseudocode drops the x87 part.)
+int TechnoClass::TimeToBuild() const
+{
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	int const speed = GetType()->GetBuildSpeed(); // slot 34; type slot 34
+	int time = FPU::Ftol(FPU::Chop_Multiply(Owner->GetCountryBuildTimeMultiplier(GetTechnoType()), speed)); // +0x21C; slot 33
+	time = FPU::Ftol(FPU::Chop_Multiply(time, GetTechnoType()->BuildTimeMultiplier)); // +0x608, a float
+
+	// The power fraction is stored to a float first.
+	float const power = FPU::Chop_To_Float(Owner->GetPowerPercentage());
+	double factor = FPU::Chop_Subtract(1.0, FPU::Chop_Multiply(FPU::Chop_Subtract(1.0, power), rules->LowPowerPenaltyModifier)); // +0x578
+	if (!(factor > rules->MinLowPowerProductionSpeed)) { // +0x570
+		factor = rules->MinLowPowerProductionSpeed;
+	}
+	if (!(power >= 1.0f) && factor >= rules->MaxLowPowerProductionSpeed) { // +0x574
+		factor = rules->MaxLowPowerProductionSpeed;
+	}
+	if (!(factor < 0.0) && !(factor > 0.0)) {
+		factor = 0.01f; // 0x7F4E34
+	}
+	time = FPU::Ftol(FPU::Chop_Divide(time, factor));
+
+	bool naval = false;
+	if (WhatAmI() == AbstractType::Unit) { // slot 11
+		TechnoTypeClass const * const type = GetTechnoType();
+		if (type != nullptr) {
+			naval = type->Naval; // +0xCCE
+		}
+	}
+	int const factories = Owner->GetFactoryCount(WhatAmI(), naval);
+	float const multiple = rules->MultipleFactory; // +0x57C
+	if (multiple > 0.0f) {
+		for (int extra = factories - 1; extra > 0; --extra) {
+			time = FPU::Ftol(FPU::Chop_Multiply(time, multiple));
+		}
+	}
+	if (WhatAmI() == AbstractType::Building && static_cast<BuildingClass const *>(this)->Type->Wall) { // +0x520; +0x1571
+		return FPU::Ftol(FPU::Chop_Multiply(time, rules->WallBuildSpeedCoefficient)); // +0x758
+	}
+	return time;
+}
+
+// gamemd 0x7014A0 TechnoClass::SetOwningHouse(HouseClass *, bool)
+// (Ghidra's FUN_007014A0; slot 245.)
+bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
+{
+	(void)announce; // not read
+	if (house == Owner) { // +0x21C
+		return false;
+	}
+	if (Owner == HouseClass::CurrentPlayer && IsSelected) { // 0xA83D4C; +0x83
+		Deselect(); // slot 84
+	}
+	SetTarget(nullptr);            // slot 242
+	SetDestination(nullptr, true); // slot 288
+	if (WhatAmI() != AbstractType::Unit || !static_cast<UnitClass const *>(this)->IsDeployingOrUndeploying()) { // slot 11, asked twice
+		ArchiveTarget = nullptr; // +0x218
+	}
+	if (CurrentMission != Mission::Selling // +0xAC, 0x13
+		&& !(WhatAmI() == AbstractType::Unit && static_cast<UnitClass const *>(this)->Type->IsSimpleDeployer // +0x6C4; +0xE13
+			&& CurrentMission == Mission::Unload)) { // 0x10
+		QueueMission(Mission::Guard, true); // slot 122 with 5, 1
+	}
+	if (SpawnManager != nullptr) { // +0x2D0
+		SpawnManager->KillNodes();
+	}
+	ForgetPlannedPath(); // 0x638840
+	if (!InLimbo) { // +0x81
+		Owner->RegisterLoss(this, false);
+	}
+	RegisterDestruction(nullptr); // slot 56
+	house->PointTotal += GetTechnoType()->GetActualCost(Owner); // +0x54E8; slot 33, type slot 33
+	Owner->RemoveTracking(this);
+	house->AddTracking(this);
+	// The score-screen counts, by the old owner's index (slot 14; the
+	// owner has not changed yet). Deliberate change: an index outside the
+	// twenty counted houses is not counted (the original writes past the
+	// array, into the fields behind it).
+	switch (WhatAmI()) {
+	case AbstractType::Unit:
+	case AbstractType::Aircraft:
+	case AbstractType::Infantry:
+		if (!GetTechnoType()->DontScore) { // +0xC9F
+			int const index = GetOwningHouseIndex();
+			if (index >= 0 && index < 20) {
+				++house->KilledUnitsOfHouses[index]; // +0x53E4
+			}
+		}
+		break;
+	case AbstractType::Building:
+		if (!GetTechnoType()->DontScore) {
+			int const index = GetOwningHouseIndex();
+			if (index >= 0 && index < 20) {
+				++house->KilledBuildingsOfHouses[index]; // +0x5438
+			}
+		}
+		break;
+	default:
+		break;
+	}
+	Owner->WhoLastHurtMe = house->Type->ArrayIndex; // +0x548C; house +0x34, +0xB8
+	if (!InLimbo) {
+		Mark(MarkType::Up); // slot 73
+	}
+	BecomeUntargetable(this); // 0x70D4A0
+	if (!InLimbo) {
+		Mark(MarkType::ChangeRedraw); // 3
+	}
+	CellClass * cell = nullptr;
+	if (!InLimbo) {
+		if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) { // +0x14, bit 2
+			cell = MapClass::Instance.GetCellAt(static_cast<FootClass const *>(this)->LastMapCoords); // +0x55C
+		} else {
+			CoordStruct const coords = Location; // +0x9C
+			cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y});
+		}
+		if (cell != nullptr) {
+			cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), -static_cast<int>(ThreatPosed)); // +0x508
+			ThreatPosed = 0;
+		}
+		vt_entry_48C(false, false, false, nullptr); // slot 291
+	}
+	Owner = house;
+	IsOwnedByCurrentPlayer = house == HouseClass::CurrentPlayer && HouseClass::CurrentPlayer != nullptr; // +0x41A
+	if (!InLimbo) {
+		if (cell != nullptr) {
+			ThreatPosed = static_cast<unsigned>(GetThreatValue()); // slot 176
+			cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), static_cast<int>(ThreatPosed));
+		}
+		Owner->RegisterGain(this, true);
+	}
+	OriginallyOwnedByHouse = nullptr; // +0x2E0
+	if (CurrentMission == Mission::Rescue || QueuedMission == Mission::Rescue) { // 0x15; +0xB4
+		ForceMission(Mission::Guard); // slot 124
+	}
+	if (InLimbo) {
+		return true;
+	}
+	// A war factory in the middle of delivering, or an object linked to
+	// one, keeps its orders.
+	bool keepOrders = WhatAmI() == AbstractType::Building && CurrentMission == Mission::Unload
+		&& static_cast<BuildingClass const *>(this)->Type->WeaponsFactory; // +0x520; +0x16BD
+	if (!keepOrders && GetNthLink(0) != nullptr) {
+		TechnoClass const * const link = GetNthLink(0); // asked twice
+		keepOrders = link->WhatAmI() == AbstractType::Building
+			&& static_cast<BuildingClass const *>(link)->Type->WeaponsFactory;
+	}
+	if (!keepOrders) {
+		SetDestination(nullptr, true);
+		SetTarget(nullptr);
+		EnterIdleMode(false, true); // slot 289
+	}
+	if (IsRadarTracked) { // +0x423
+		RadarTrackingStop();  // slot 294
+		RadarTrackingStart(); // slot 293
+	}
+	UpdateSight(false, false, false, nullptr, 0); // slot 290
+	return true;
+}

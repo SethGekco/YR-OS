@@ -18,6 +18,19 @@ class FactoryClass : public AbstractClass
 public:
 	static constexpr int StepCount = 54; // 0x36, the stage value of a finished product
 
+	// A production line with nothing in it: the stage at 0 with its timer
+	// started this frame and no rate, an empty queue that grows by 10, no
+	// object, no special item (-1), no owner, not suspended, IsManual
+	// set. It takes an id and joins FactoryClass::Array and the object
+	// listeners (PointerExpiredNotification::NotifyInvalidObject).
+	FactoryClass();
+
+	// Slot 8 (+0x20): announces the pointer (removed), leaves
+	// FactoryClass::Array, gives up what is in production while a game is
+	// in progress (AbandonProduction), leaves the object listeners and
+	// frees the queue.
+	~FactoryClass() override;
+
 	// gamemd 0x4CA750 FactoryClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Factory; }
 
@@ -38,6 +51,41 @@ public:
 	// Halts production (the stage's rate is set to 0 and its timer
 	// restarted); `manual` records who asked. False when already halted.
 	bool Suspend(bool manual);
+
+	// A line at rest takes an order (YRpp's name). A building type first
+	// makes the line give up what it is making. The order is begun at
+	// once - the stage reset and halted, the line suspended and flagged
+	// as changed, a new object of the type made for `owner` (slot 35), a
+	// building made for a house no human controls flagged BeingProduced,
+	// and Owner and Balance (the type's cost for the object's owner, also
+	// stored in the object's Value, +0x300) set from it -
+	// when the type is a building type, when the line is idle (no rate or
+	// suspended; nothing queued; no object, or one not on hold), or with
+	// `now`; the answer is then whether an object was made. Otherwise the
+	// order is queued: refused, with the rules' ScoldSound for the player
+	// at this computer (asked of `owner`), when the queue holds
+	// MaximumQueuedObjects or the line's Owner is at the type's build
+	// limit; else appended (true even when the queue could not grow).
+	bool DemandProduction(TechnoTypeClass * type, HouseClass * owner, bool now);
+
+	// Resumes a suspended line that has something to make and is not
+	// finished (YRpp's name): the stage runs at one step per
+	// TimeToBuild / 54 frames (1 .. 255; 1 without an object). Answers
+	// false - although the line now runs - when the owner cannot pay the
+	// next step (IHouse::Available_Money below GetCostPerStep); else
+	// IsManual is set, with `hold` the line is put on hold again at once
+	// (Suspend's steps), and the answer is true. False, with nothing
+	// changed, for a line that is not suspended, has neither object nor
+	// special item, or is finished.
+	bool Unsuspend(bool hold);
+
+	// Starts the first queued order when the line is free (YRpp's name):
+	// with orders waiting, no object and the stage at rest or the line
+	// suspended, the first order leaves the queue and, when its type has
+	// an array index, the owner begins its production
+	// (HouseClass::Begin_Production with the type's kind, index and
+	// Naval, as a queued order).
+	void StartProduction();
 
 	// The stage value, 0 .. 54.
 	int GetProgress() const;

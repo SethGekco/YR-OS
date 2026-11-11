@@ -4,6 +4,7 @@
 
 #include "cell/cellclass.h"
 #include "game/gameoptionsclass.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
 
@@ -186,13 +187,12 @@ void ScenarioClass::SetFileName(char const * name)
 }
 
 #include "audio/audiocontroller.h"
-#include "pending/seams_upper.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
+#include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
-bool ScenarioClass::InputLocked = false;               // 0xA8ED9C
 bool ScenarioClass::InputWasLockedBeforePause = false; // 0xB054CC
 int ScenarioClass::InputUnlockFrame = 0;               // 0xB07784
 
@@ -204,8 +204,8 @@ void ScenarioClass::LockUserInput()
 		WWMouseClass::Instance->HideCursor();          // slot 3
 	}
 	Instance->UserInputLocked = true; // +0x35A2
-	InputLocked = true;
-	Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance); // 0x54F720 on 0x87F770
+	Unsorted::UserInputLocked = true;
+	InputManagerClass::Instance->DoSomething(); // 0x54F720 on 0x87F770
 	InputUnlockFrame = 0;
 }
 
@@ -218,8 +218,8 @@ void ScenarioClass::UnlockUserInput()
 		}
 	}
 	Instance->UserInputLocked = false;
-	InputLocked = false;
-	Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance);
+	Unsorted::UserInputLocked = false;
+	InputManagerClass::Instance->DoSomething();
 	InputUnlockFrame = 0;
 }
 
@@ -255,8 +255,8 @@ void ScenarioClass::PauseFor(int seconds)
 				WWMouseClass::Instance->HideCursor();
 			}
 			Instance->UserInputLocked = true;
-			InputLocked = true;
-			Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance);
+			Unsorted::UserInputLocked = true;
+			InputManagerClass::Instance->DoSomething();
 			InputUnlockFrame = 0;
 		}
 	}
@@ -281,8 +281,8 @@ void ScenarioClass::EndPause()
 			}
 		}
 		Instance->UserInputLocked = false;
-		InputLocked = false;
-		Seam::InputManagerClass_DoSomething(Seam::InputManagerInstance);
+		Unsorted::UserInputLocked = false;
+		InputManagerClass::Instance->DoSomething();
 		InputUnlockFrame = 0;
 	}
 	if (Instance->ElapsedTimer.StartTime == -1) { // +0x614

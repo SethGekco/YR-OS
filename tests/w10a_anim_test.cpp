@@ -612,17 +612,38 @@ void TestMiddle()
 
 // --- 0x424CE0 --------------------------------------------------------------
 
+// What the techno standing at the animation's place was told when the
+// blast reached it. MapClass::DamageArea (0x489280) is the real function
+// (pinned in w11a_damage_test): with the warhead's reach of one cell here,
+// a distance of 0 says the blast was at the techno's very position.
 struct Blast
 {
 	int Calls = 0;
-	CoordStruct Coords{};
+	int Distance = -1;
 	int Damage = 0;
-	TechnoClass * Source = nullptr;
+	ObjectClass * Source = nullptr;
 	WarheadTypeClass * Warhead = nullptr;
-	bool AffectsTiberium = true;
 	HouseClass * House = nullptr;
-	// What the cell under the blast looked like when the seam was called.
+	// What the cell under the blast looked like when the blast came.
 	int OverlayThen = 0;
+};
+
+struct Struck : FakeTechno
+{
+	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+		bool, bool, HouseClass * attackingHouse) override
+	{
+		++Record->Calls;
+		Record->Distance = distance;
+		Record->Damage = *damage;
+		Record->Source = attacker;
+		Record->Warhead = warhead;
+		Record->House = attackingHouse;
+		Record->OverlayThen = Under->OverlayTypeIndex;
+		return DamageState::Unaffected;
+	}
+	Blast * Record = nullptr;
+	CellClass * Under = nullptr;
 };
 
 void TestStart()
@@ -645,7 +666,7 @@ void TestStart()
 	ore.ArrayIndex = 0;
 	ore.Image = &oreType;
 	ore.NumImages = 1;
-	OverlayTypeClass * overlayItems[1] = {&oreType};
+	OverlayTypeClass * overlayItems[2] = {&oreType, nullptr};
 	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 1);
 	TiberiumClass * oreItems[1] = {&ore};
 	TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
@@ -669,18 +690,22 @@ void TestStart()
 	AudioEventClassTag * const marker = reinterpret_cast<AudioEventClassTag *>(&type);
 
 	Blast blast;
-	Pending::Handler seam(0x489280, [&blast, &under](CoordStruct const * coords, int damage, TechnoClass * source,
-			WarheadTypeClass * warheadType, bool affectsTiberium, HouseClass * house) {
-		++blast.Calls;
-		blast.Coords = *coords;
-		blast.Damage = damage;
-		blast.Source = source;
-		blast.Warhead = warheadType;
-		blast.AffectsTiberium = affectsTiberium;
-		blast.House = house;
-		blast.OverlayThen = under.OverlayTypeIndex;
-		return DamageAreaResult::Hit;
-	});
+	// The techno that takes the blast, and next door an overlay that would
+	// react to a blast with affectsTiberium (Start passes false).
+	Struck struck;
+	struck.Record = &blast;
+	struck.Under = &under;
+	struck.InLimbo = false;
+	struck.IsOnMap = true;
+	struck.Health = 100;
+	struck.Location = CoordStruct{Here.X, Here.Y, 33};
+	warhead.CellSpread = 1.0f;
+	static OverlayTypeClass reactive;
+	reactive.ChainReaction = true;
+	reactive.ArrayIndex = 1;
+	overlayItems[1] = &reactive;
+	OverlayTypeClass::Array.Count = 2;
+	CellClass & nextDoor = world.At(6, 5);
 
 	// Redrawn, both sound handles silenced (no Report).
 	anim->InLimbo = false;
@@ -737,13 +762,18 @@ void TestStart()
 	Check("chain reaction: not for an inert animation", blast.Calls == 0 && under.OverlayTypeIndex == 0);
 	anim->IsInert = false;
 	anim->Location.Z = 33;
+	under.FirstObject = &struck;
+	nextDoor.OverlayTypeIndex = 1;
+	nextDoor.OverlayData = 5;
 	anim->Start();
 	Check("chain reaction: the ore is gone", under.OverlayTypeIndex == -1 && under.OverlayData == 0 && under.Land == LandType::Clear);
-	Check("chain reaction: one blast at the animation", blast.Calls == 1 && blast.Coords.X == Here.X && blast.Coords.Y == Here.Y
-		&& blast.Coords.Z == 33);
+	Check("chain reaction: one blast at the animation", blast.Calls == 1 && blast.Distance == 0);
 	Check("chain reaction: TiberiumExplosionDamage with the C4 warhead, nobody's", blast.Damage == 150 && blast.Warhead == &warhead
-		&& blast.Source == nullptr && !blast.AffectsTiberium && blast.House == nullptr);
+		&& blast.Source == nullptr && blast.House == nullptr);
+	Check("chain reaction: the blast does not set off the ore around", nextDoor.OverlayTypeIndex == 1 && nextDoor.OverlayData == 5);
 	Check("chain reaction: the ore went before the blast", blast.OverlayThen == -1);
+	nextDoor.OverlayTypeIndex = -1;
+	nextDoor.OverlayData = 0;
 	Check("chain reaction: no debris types, no debris", AnimClass::Array.Count == cleanup.Anims + 1);
 	anim->Location.Z = 0;
 
@@ -783,6 +813,8 @@ void TestStart()
 	(void)twin.RandomRanged(0, 0);
 	Check("debris: the draws", scenario.Random.Random() == twin.Random());
 	scheme.LightConvert = nullptr;
+	under.FirstObject = nullptr;
+	warhead.CellSpread = 0.0f;
 
 	TiberiumClass::ArrayItems = savedOre;
 	TiberiumClass::ArrayCount = savedOreCount;

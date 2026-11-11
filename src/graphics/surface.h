@@ -413,4 +413,9 @@ public:
 	// the display code makes the surfaces.
 	static Surface *& Primary;   // 0x887308
 	static Surface *& Alternate; // 0x887310
+
+	// YRpp: DSurface::Temp, the surface the frame is composed on before it
+	// is shown (MessageListClass::Draw hands it to the gadgets). Null until
+	// the display code makes it.
+	static Surface * Temp; // 0x887314
 };

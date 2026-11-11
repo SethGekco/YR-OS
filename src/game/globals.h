@@ -40,9 +40,21 @@ extern bool BuildOffAlly; // 0xA8B264
 // the byte before BuildOffAlly in SessionClass::Config).
 extern bool SWAllowed; // 0xA8B263
 
+// YRpp Unsorted::UserInputLocked: set while the player may not give orders
+// (the global twin of ScenarioClass::UserInputLocked; the scripted
+// input-lock and pause functions of ScenarioClass set and clear both).
+extern bool UserInputLocked; // 0xA8ED9C
+
 } // namespace Unsorted
 
 namespace Game {
+
+// YRpp Game::Network: the frames an order is sent ahead of its execution
+// and the frame rate the game asks for.
+namespace Network {
+extern int MaxAhead;     // 0xA8B550
+extern int RequestedFPS; // 0xA8B558
+} // namespace Network
 
 // Set while a game is in progress (as opposed to the menus).
 extern bool IsActive; // 0xA8E9A0

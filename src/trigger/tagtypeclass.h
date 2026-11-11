@@ -64,6 +64,11 @@ public:
 	// (without the persistence) when the chain is empty. Always true.
 	bool SaveToINI(INIClass * ini) override;
 
+	// Writes every tag type into `ini` (a __fastcall with the file in
+	// ECX): first every section a value of [Tags] names is removed, then
+	// [Tags] itself, then each type writes its line (slot 26).
+	static void SaveToINIList(INIClass * ini);
+
 	// Slot 16 (+0x40).
 	// gamemd 0x6E64B0 TagTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

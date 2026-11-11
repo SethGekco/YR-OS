@@ -249,3 +249,64 @@ long TriggerTypeClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "housetype/housetypeclass.h"
+#include "runtime/crc.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x727B30 TriggerTypeClass::ComputeCRC(CRCEngine &) const
+void TriggerTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	// Each id through the object's second interface (+0x04, slot 4).
+	if (House != nullptr) { // +0xA4
+		crc(House->Fetch_ID());
+	}
+	if (NextTrigger != nullptr) { // +0xA8
+		crc(NextTrigger->Fetch_ID());
+	}
+	if (FirstEvent != nullptr) { // +0xAC
+		crc(FirstEvent->Fetch_ID());
+	}
+	if (FirstAction != nullptr) { // +0xB0
+		crc(FirstAction->Fetch_ID());
+	}
+}
+
+// gamemd 0x727AA0 TriggerTypeClass::FindOrAllocate(char const *) (?)
+TriggerTypeClass * TriggerTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < ArrayCount; ++i) { // 0x8B4188
+		if (Platform_Stricmp(ArrayItems[i]->ID, name) == 0) { // 0x8B417C; +0x24
+			return ArrayItems[i];
+		}
+	}
+	return GameNew<TriggerTypeClass>(name); // 0xB4 bytes; 0x726C80
+}
+
+#include "ini/iniclass.h"
+
+// gamemd 0x727880 TriggerTypeClass::SaveToINIList(CCINIClass*)
+void TriggerTypeClass::SaveToINIList(INIClass * ini)
+{
+	static char const * const sections[3] = {"Triggers", "Events", "Actions"}; // 0x844A3C, 0x844A2C, 0x844A34
+	for (char const * section : sections) {
+		int const count = ini->GetKeyCount(section); // 0x526960
+		for (int i = 0; i < count; ++i) {
+			char value[32];
+			// The key is this section's, the value [Triggers]'s.
+			ini->ReadString("Triggers", ini->GetKeyName(section, i), "", value, 0x20); // 0x526CC0, 0x528A10
+			ini->Clear(value, nullptr); // 0x5257C0
+		}
+		ini->Clear(section, nullptr);
+	}
+	// The count is read again for every type.
+	for (int i = 0; i < ArrayCount; ++i) { // 0x8B4188
+		ArrayItems[i]->SaveToINI(ini); // slot 26 (+0x68)
+	}
+}

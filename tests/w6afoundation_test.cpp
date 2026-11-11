@@ -83,11 +83,12 @@ void TestVectorCopy()
 void TestSmallSlots()
 {
 	CoordStruct source{100, 200, 300};
+	// (BuildingTypeClass has its own slot 27 since wave 11a, 0x464A70: the
+	// base body is called by name.)
 	BuildingTypeClass building;
-	ObjectTypeClass const & base = building;
 	CoordStruct dest{1, 2, 3};
 	Check("slot 27: the base body copies the position and answers dest",
-		base.vt_entry_6C(&dest, &source) == &dest && dest == source);
+		building.ObjectTypeClass::vt_entry_6C(&dest, &source) == &dest && dest == source);
 	OverlayTypeClass overlay;
 	ObjectTypeClass const & overlaySlot = overlay;
 	CoordStruct overlayDest{};
@@ -1020,8 +1021,8 @@ void TestCanBuild()
 	factory.Object = &product;
 	FactoryClass idle;
 	idle.Owner = house.get();
-	FactoryClass::Array.AddItem(&idle);
-	FactoryClass::Array.AddItem(&factory);
+	// (Both joined FactoryClass::Array when they were made, and leave it
+	// when they go.)
 	Check("another house's factory does not count", house->CanBuild(&tank, true, true) == notNow);
 	factory.Owner = house.get();
 	Check("its own factory is making one", house->CanBuild(&tank, true, true) == yes);
@@ -1413,10 +1414,8 @@ void TestCanBuild()
 	house->Supers.RemoveItem(0);
 	rules.PrerequisitePower.RemoveItem(1);
 	rules.PrerequisitePower.RemoveItem(0);
-	FactoryClass::Array.RemoveItem(FactoryClass::Array.Count - 1);
-	FactoryClass::Array.RemoveItem(FactoryClass::Array.Count - 1);
-	Check("the global lists are as they were",
-		FactoryClass::Array.Count == oldFactories && UnitClass::Array.Count == oldUnits);
+	Check("the global lists are as they were (but for the two factories still alive)",
+		FactoryClass::Array.Count == oldFactories + 2 && UnitClass::Array.Count == oldUnits);
 	BuildingTypeClass::ArrayItems = oldItems;
 	BuildingTypeClass::ArrayCount = oldCount;
 	SessionClass::Instance.GameMode = oldMode;

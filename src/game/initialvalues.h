@@ -919,7 +919,7 @@ inline constexpr short g_89c4f0 = 0; // gamemd 0x4357b0
 inline constexpr short g_89c4f2 = 0; // gamemd 0x4357b0
 // 0x89c500 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e3a90]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89c500 = 0x1.0c152382d7365p+0; // gamemd 0x4356a0
-// 0x89c510
+// 0x89c510: also declared in src/buildinglight/buildinglightlife.cpp
 inline constexpr int g_89c510 = 0; // gamemd 0x4357c0
 // 0x89c514
 inline constexpr int g_89c514 = 0; // gamemd 0x4357c0
@@ -1025,7 +1025,7 @@ inline constexpr int g_89c7d4 = 128; // gamemd 0x43a330
 inline constexpr int g_89c7d8 = 0; // gamemd 0x43a330
 // 0x89c7f8 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e3e80]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89c7f8 = 0x1.921fb54442d18p+0; // gamemd 0x43aff0
-// 0x89c808
+// 0x89c808: also declared in src/building/buildingctor.cpp
 inline constexpr int g_89c808 = 0; // gamemd 0x43b130
 // 0x89c80c
 inline constexpr int g_89c80c = 0; // gamemd 0x43b130
@@ -1033,13 +1033,13 @@ inline constexpr int g_89c80c = 0; // gamemd 0x43b130
 inline constexpr int g_89c810 = 0; // gamemd 0x43b130
 // 0x89c814
 inline constexpr int g_89c814 = 0; // gamemd 0x43b130
-// 0x89c818: also declared in src/building/buildingclass.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
+// 0x89c818: also declared in src/building/buildingclass.cpp, src/building/buildingsmall.cpp, src/techno/technoclass.cpp, src/techno/technoclass.h
 inline constexpr short g_89c818 = 0; // gamemd 0x43b0e0
 // 0x89c81a
 inline constexpr short g_89c81a = 0; // gamemd 0x43b0e0
 // 0x89c830 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e3e80]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89c830 = 0x1.0c152382d7365p+0; // gamemd 0x43afd0
-// 0x89c848: also declared in src/building/buildingclass.cpp
+// 0x89c848: also declared in src/building/buildingclass.cpp, src/building/buildingctor.cpp, src/building/buildingunlimbo.cpp
 inline constexpr int g_89c848 = 0; // gamemd 0x43b0f0
 // 0x89c84c
 inline constexpr int g_89c84c = 0; // gamemd 0x43b0f0
@@ -1055,7 +1055,7 @@ inline constexpr int g_89c874 = 128; // gamemd 0x43b110
 inline constexpr int g_89c878 = 0; // gamemd 0x43b110
 // 0x89c898 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e4538]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89c898 = 0x1.921fb54442d18p+0; // gamemd 0x45b050
-// 0x89c8a0
+// 0x89c8a0: also declared in src/buildingtype/buildingtypeimage.cpp
 inline constexpr int g_89c8a0 = 0; // gamemd 0x45b190
 // 0x89c8a4
 inline constexpr int g_89c8a4 = 0; // gamemd 0x45b190
@@ -1431,7 +1431,7 @@ inline constexpr short g_89e810 = 0; // gamemd 0x489130
 inline constexpr short g_89e812 = 0; // gamemd 0x489130
 // 0x89e820 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7e5130]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_89e820 = 0x1.0c152382d7365p+0; // gamemd 0x489020
-// 0x89e830
+// 0x89e830: also declared in src/map/mapclass.cpp
 inline constexpr int g_89e830 = 0; // gamemd 0x489140
 // 0x89e834
 inline constexpr int g_89e834 = 0; // gamemd 0x489140
@@ -1629,7 +1629,7 @@ inline constexpr int g_89f664 = 128; // gamemd 0x49b350
 inline constexpr int g_89f668 = 0; // gamemd 0x49b350
 // 0x89f680 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7e5c48]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_89f680 = 0x1.921fb54442d18p+0; // gamemd 0x49f190
-// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/astar/astarclass.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/map/mapbridges.cpp
+// 0x89f688 Unsorted::AdjacentCell: YRpp declares CellStruct[]; also declared in src/astar/astarclass.cpp, src/building/buildinglaserfence.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/map/mapbridges.cpp, src/map/maphighbridges.cpp
 inline constexpr int Unsorted_AdjacentCell = static_cast<int>(0xffff0000); // gamemd 0x49f2f0
 // 0x89f68c
 inline constexpr int g_89f68c = static_cast<int>(0xffff0001); // gamemd 0x49f2f0
@@ -3779,7 +3779,7 @@ inline constexpr int g_abd464 = 4; // gamemd 0x585ee0
 inline constexpr int g_abd468 = 262144; // gamemd 0x585ee0
 // 0xabd46c
 inline constexpr int g_abd46c = 262148; // gamemd 0x585ee0
-// 0xabd470
+// 0xabd470: also declared in src/map/maphighbridges.cpp
 inline constexpr int g_abd470 = 0; // gamemd 0x5616f0
 // 0xabd474
 inline constexpr int g_abd474 = 0; // gamemd 0x5616f0
@@ -3787,7 +3787,7 @@ inline constexpr int g_abd474 = 0; // gamemd 0x5616f0
 inline constexpr int g_abd478 = 0; // gamemd 0x5616f0
 // 0xabd47c
 inline constexpr int g_abd47c = 0; // gamemd 0x5616f0
-// 0xabd480: also declared in src/map/mapbridges.cpp, src/map/mapsearch.cpp
+// 0xabd480: also declared in src/map/mapbridges.cpp, src/map/mapsearch.cpp, src/map/mapzones.cpp
 inline constexpr short g_abd480 = 0; // gamemd 0x5618b0
 // 0xabd482
 inline constexpr short g_abd482 = 0; // gamemd 0x5618b0
@@ -6535,13 +6535,13 @@ inline constexpr int g_b0e674 = 0; // gamemd 0x6dcf60
 inline constexpr int g_b0e678 = 0; // gamemd 0x6dcf60
 // 0xb0e67c
 inline constexpr int g_b0e67c = 0; // gamemd 0x6dcf60
-// 0xb0e680: also declared in src/trigger/tactionclass.cpp, src/trigger/tactionhandlers.cpp
+// 0xb0e680: also declared in src/trigger/tactionclass.cpp, src/trigger/tactioncoords.h, src/trigger/tactionhandlers.cpp
 inline constexpr short g_b0e680 = 0; // gamemd 0x6dcf10
 // 0xb0e682
 inline constexpr short g_b0e682 = 0; // gamemd 0x6dcf10
 // 0xb0e690 = 1.0471975511965976: bits 0x3ff0c152382d7365; from [0x7f43c0]=0.017453292519943295 * [0x7e1728]=60.0
 inline constexpr double g_b0e690 = 0x1.0c152382d7365p+0; // gamemd 0x6dce00
-// 0xb0e6a0
+// 0xb0e6a0: also declared in src/trigger/tactionexecute.cpp
 inline constexpr int g_b0e6a0 = 0; // gamemd 0x6dcf20
 // 0xb0e6a4
 inline constexpr int g_b0e6a4 = 0; // gamemd 0x6dcf20
@@ -9076,7 +9076,7 @@ extern int g_89e870;
 extern double g_89e828;
 // 0x89e840 = Math::atan(((double)([0x89e870] + [0x89e870]) / [0x89e818])) (0x4890d0)
 extern double g_89e840;
-// 0x89e864 = ftol(((double)([0x89e870] * 4) + 0.5)) (0x489100)
+// 0x89e864 = ftol(((double)([0x89e870] * 4) + 0.5)) (0x489100); also declared in src/map/mapclass.cpp
 extern int g_89e864;
 // 0x89e8b8 = Math::sqrt(131072.0) (0x48bc70)
 extern double g_89e8b8;
@@ -10030,7 +10030,7 @@ extern double g_abd488;
 extern double g_abdda0;
 // 0xabdc38 = (1.0 / [0xabdda0]) (0x561760)
 extern double g_abdc38;
-// 0xabde88 = ftol(((Math::tan(([0xabd458]=1.5707963267948966 - [0xabda58]=1.0471975511965976)) * [0xabd488]) * 0.5)) (0x5617e0); also declared in src/map/mapclass.cpp, src/map/mapclass.h
+// 0xabde88 = ftol(((Math::tan(([0xabd458]=1.5707963267948966 - [0xabda58]=1.0471975511965976)) * [0xabd488]) * 0.5)) (0x5617e0); also declared in src/map/mapclass.cpp, src/map/mapclass.h, src/map/maphighbridges.cpp
 extern int g_abde88;
 // 0xabda60 = Math::atan(((double)[0xabde88] * 0.00390625)) (0x561820)
 extern double g_abda60;
@@ -11240,13 +11240,13 @@ extern double g_b0e688;
 extern double g_b0e6d8;
 // 0xb0e6c0 = (1.0 / [0xb0e6d8]) (0x6dcdc0)
 extern double g_b0e6c0;
-// 0xb0e6e0 = ftol(((Math::tan(([0xb0e650]=1.5707963267948966 - [0xb0e690]=1.0471975511965976)) * [0xb0e688]) * 0.5)) (0x6dce40); also declared in src/trigger/tactionclass.cpp
+// 0xb0e6e0 = ftol(((Math::tan(([0xb0e650]=1.5707963267948966 - [0xb0e690]=1.0471975511965976)) * [0xb0e688]) * 0.5)) (0x6dce40); also declared in src/trigger/tactionclass.cpp, src/trigger/tactionworld.cpp
 extern int g_b0e6e0;
 // 0xb0e698 = Math::atan(((double)[0xb0e6e0] * 0.00390625)) (0x6dce80)
 extern double g_b0e698;
 // 0xb0e6b0 = Math::atan(((double)([0xb0e6e0] + [0xb0e6e0]) / [0xb0e688])) (0x6dceb0)
 extern double g_b0e6b0;
-// 0xb0e6d4 = ftol(((double)([0xb0e6e0] * 4) + 0.5)) (0x6dcee0); also declared in src/trigger/tactionhandlers.cpp
+// 0xb0e6d4 = ftol(((double)([0xb0e6e0] * 4) + 0.5)) (0x6dcee0); also declared in src/trigger/tactioncoords.h, src/trigger/tactionworld.cpp
 extern int g_b0e6d4;
 // 0xb0e708 = Math::sqrt(131072.0) (0x6e4b50)
 extern double g_b0e708;

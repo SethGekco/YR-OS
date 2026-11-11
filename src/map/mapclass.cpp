@@ -262,6 +262,27 @@ bool MapClass::IsLocationShrouded(CoordStruct const & coords) const
 	return (found->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) == 0;
 }
 
+// gamemd 0x5864A0 MapClass::IsLocationGapCovered(CoordStruct const &) const (?)
+// (Ghidra's FUN_005864A0: IsLocationShrouded's instructions with the test
+// of the Mapped bit replaced by "unknown_13C < 1".)
+bool MapClass::IsLocationGapCovered(CoordStruct const & coords) const
+{
+	unsigned const levels = static_cast<unsigned>(coords.Z / LevelHeight); // 0xABDE88
+	short const back = static_cast<short>(static_cast<int>(levels) / 2) + ((levels & 1) != 0 ? 1 : 0);
+	CellStruct const cell{
+		static_cast<short>(static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8) - back),
+		static_cast<short>(static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8) - back)};
+	// GetCellAt inlined on the global map (not `this`).
+	CellClass const * found = Instance.GetCellAt(cell);
+	if ((levels & 1) != 0) {
+		if (found->unknown_13C < 1) { // +0x13C
+			return false;
+		}
+		found = found->GetNeighbourCell(FacingType::SouthEast); // 0x481810 with 3
+	}
+	return found->unknown_13C >= 1;
+}
+
 // gamemd 0x568350 MapClass::CoordinatesLegal(CoordStruct const &) const (?)
 bool MapClass::CoordinatesLegal(CoordStruct const & coords) const
 {
@@ -1511,11 +1532,402 @@ void MapClass::AllocateCells()
 	}
 }
 
-#include "runtime/pending.h"
+#include "aircraft/aircrafttrackerclass.h"
+#include "anim/animclass.h"
+#include "cell/cellclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "particle/particlesystemclass.h"
+#include "runtime/gamenew.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "unittype/unittypeclass.h"
+#include "voxelanim/voxelanimclass.h"
 
-// pending 0x489280 MapClass::DamageArea(CoordStruct const &, int, TechnoClass *, WarheadTypeClass *, bool, HouseClass *)
+// What an explosion found in its reach: the object and how far from the
+// blast it is, in leptons (the executable's DamageGroup, 8 bytes).
+struct DamageGroup
+{
+	ObjectClass * Target; // +0x00
+	int Distance;         // +0x04
+};
+
+namespace {
+
+// 0x89E864: the bridge height the start-up code works out with
+// ComputedLevelHeight (four levels, rounded).
+int & ComputedBridgeHeight = InitialValues::g_89e864;
+
+// The zero coordinates at 0x89E830.
+CoordStruct const NoOffset{0, 0, 0};
+
+} // namespace
+
+// gamemd 0x489280 MapClass::DamageArea(CoordStruct const &, int, TechnoClass *, WarheadTypeClass *, bool, HouseClass *)
+// (From the disassembly throughout: the pseudocode loses the x87 work, the
+// stack flags and most of the control flow.)
 DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, TechnoClass * source,
 	WarheadTypeClass * warhead, bool affectsTiberium, HouseClass * sourceHouse)
 {
-	return Pending::Call<DamageAreaResult>(0x489280, &coords, damage, source, warhead, affectsTiberium, sourceHouse);
+	// A local DynamicVectorClass<DamageGroup *> (vtable 0x7E5170, growing
+	// by 10), its AddItem in line.
+	DynamicVectorClass<DamageGroup *> groups;
+	if (damage == 0
+		|| (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::Inert)) != 0 // 0xA8B230, bit 0x20
+		|| warhead == nullptr) {
+		return DamageAreaResult::Missed;
+	}
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	// The reach in leptons: CellSpread x 256, truncated.
+	int const spread = FPU::Ftol(FPU::Chop_Multiply(warhead->CellSpread, 256.0)); // +0x124; 0x7E2224
+	bool const crush = warhead == rules->CrushWarhead; // +0xFAC
+	// Leptons to cells, divided toward zero, as shorts.
+	CellStruct const cell{static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
+	CellClass * const centre = Instance.GetCellAt(cell); // the Map object 0x87F7E8
+	bool nullified = false;
+	bool anyHit = false;
+	// A blast of at most half a cell on something iron-curtained is
+	// swallowed whole (see below).
+	bool const pinpoint = !(warhead->CellSpread > 0.5f); // 0x7E5168
+
+	// A helper for the in-line AddItem. Deliberate: a group the vector
+	// could not take is freed (the original leaks it).
+	auto const add = [&groups](ObjectClass * target, int distance) {
+		DamageGroup * const group = new DamageGroup{target, distance}; // operator new(8)
+		if (!groups.AddItem(group)) {
+			delete group;
+		}
+	};
+
+	// An explosion above the ground reaches aircraft: everything the
+	// tracker lists within CellSpread cells of the cell.
+	CoordStruct const cellCentre{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+	if (Instance.GetZPos(cellCentre) < coords.Z) {
+		AircraftTrackerClass::Instance.FillCurrentVector(centre, FPU::Ftol(warhead->CellSpread)); // 0x887888
+		for (TechnoClass * flyer = AircraftTrackerClass::Instance.Get(); flyer != nullptr;
+			flyer = AircraftTrackerClass::Instance.Get()) {
+			if (!flyer->IsAlive || !flyer->IsOnMap || flyer->Health <= 0) { // +0x90, +0x74, +0x6C
+				continue;
+			}
+			int const distance = Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
+				coords.Z - flyer->Location.Z)); // +0x9C; 0x41C380
+			if (distance > spread) {
+				continue;
+			}
+			if (pinpoint && distance < 0x55 && flyer->IsIronCurtained() && flyer->ForceShielded == 0) { // slot 88; +0x1C4
+				nullified = true;
+			}
+			// The distance is worked out a second time for the group.
+			add(flyer, Math::Length(Vector3D<int>(coords.X - flyer->Location.X, coords.Y - flyer->Location.Y,
+				coords.Z - flyer->Location.Z)));
+		}
+	}
+
+	// On a bridge cell, a blast more than half a bridge height above the
+	// ground strikes what is on the bridge.
+	bool useAlt = false;
+	if ((centre->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0 // +0x140, 0x100
+		&& coords.Z > Instance.GetZPos(coords) + ComputedBridgeHeight / 2) {
+		useAlt = true;
+	}
+
+	// The cells within CellSpread + 0.99 cells, truncated: overlays first,
+	// then the objects standing there are listed with their distance.
+	int ring = FPU::Ftol(FPU::Chop_Add(warhead->CellSpread, 0.99)); // 0x7E5160
+	// Deliberate: a spread outside the table's twelve rings (the original
+	// reads past it) uses the nearest ring.
+	if (ring < 0) {
+		ring = 0;
+	} else if (ring > 11) {
+		ring = 11;
+	}
+	for (int i = 0; i < CellSpread::NumCells[ring]; ++i) { // 0x7ED3D0
+		CellStruct const at{static_cast<short>(Unsorted::CellSpreadTable[i].X + cell.X),
+			static_cast<short>(Unsorted::CellSpreadTable[i].Y + cell.Y)}; // 0xABD490
+		CellClass * const here = Instance.GetCellAt(at);
+		if (here->OverlayTypeIndex != -1) { // +0x44
+			OverlayTypeClass const * const overlay = OverlayTypeClass::Array.Items[here->OverlayTypeIndex]; // 0xA83D84
+			// Ore that reacts: with affectsTiberium, a tenth of the
+			// damage; an overlay that is Tiberium needs a Tiberium
+			// warhead.
+			if (overlay->ChainReaction && (!overlay->Tiberium || warhead->Tiberium) && affectsTiberium) { // +0x2B1, +0x2A9; +0x148
+				here->ReduceTiberium(damage / 10);
+			}
+			if (overlay->Wall) { // +0x2A8
+				if (warhead->WallAbsoluteDestroyer) { // +0x145
+					here->DamageWall(-1);
+				} else if (warhead->Wall || (warhead->Wood && overlay->Armor == 6)) { // +0x144, +0x147; +0x9C
+					here->DamageWall(damage);
+				}
+			}
+			if (here->OverlayTypeIndex == -1) {
+				TechnoClass::BecomeUntargetable(here); // 0x70D4A0
+			}
+		}
+		for (ObjectClass * object = useAlt ? here->AltObject : here->FirstObject; object != nullptr; // +0xE8, +0xE4
+			object = object->NextObject) { // +0x30
+			// The source itself only when its type has DamageSelf, or for
+			// the crush warhead.
+			if (object == source && !source->GetTechnoType()->DamageSelf && !crush) { // slot 33; +0xCA0
+				continue;
+			}
+			if (!object->IsAlive) {
+				continue;
+			}
+			// With HarvesterImmune the rules' harvester types are spared.
+			if (object->WhatAmI() == AbstractType::Unit
+				&& (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::HarvesterImmune)) != 0) { // 0x800
+				ObjectTypeClass const * const type = object->GetType(); // slot 34
+				bool spared = false;
+				for (int k = 0; k < rules->HarvesterUnit.Count; ++k) { // +0xB3C
+					if (static_cast<ObjectTypeClass const *>(rules->HarvesterUnit.Items[k]) == type) {
+						spared = true;
+						break;
+					}
+				}
+				if (spared) {
+					continue;
+				}
+			}
+			int distance;
+			if (object->WhatAmI() == AbstractType::Building) {
+				// A building is as far away as the cell of it that was
+				// reached; in the blast's own cell it is at distance 0,
+				// unless the blast is more than two levels above the
+				// cell: then the distance less two levels.
+				CoordStruct ground;
+				here->GetCoords(&ground); // slot 18
+				if (i != 0) {
+					distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
+						+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
+						+ static_cast<double>(coords.Z - ground.Z) * (coords.Z - ground.Z)));
+				} else if (coords.Z - ground.Z > ComputedLevelHeight * 2) { // 0x89E870
+					here->GetCoords(&ground); // asked again
+					distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - ground.X) * (coords.X - ground.X)
+						+ static_cast<double>(coords.Y - ground.Y) * (coords.Y - ground.Y)
+						+ static_cast<double>(coords.Z - ground.Z) * (coords.Z - ground.Z)))
+						- ComputedLevelHeight * 2;
+				} else {
+					distance = 0;
+				}
+			} else {
+				CoordStruct where;
+				object->GetTargetCoords(&where); // slot 41
+				distance = FPU::Ftol(Math::sqrt(static_cast<double>(coords.X - where.X) * (coords.X - where.X)
+					+ static_cast<double>(coords.Y - where.Y) * (coords.Y - where.Y)
+					+ static_cast<double>(coords.Z - where.Z) * (coords.Z - where.Z)));
+			}
+			if (pinpoint && i == 0 && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 // +0x14, bit 0
+				&& object->IsIronCurtained() && static_cast<TechnoClass const *>(object)->ForceShielded == 0
+				&& distance < 0x55) {
+				nullified = true;
+			}
+			add(object, distance);
+		}
+	}
+
+	// The damage. A nullified blast reaches only the iron-curtained.
+	for (int i = 0; i < groups.Count; ++i) {
+		ObjectClass * const target = groups.Items[i]->Target;
+		int distance = groups.Items[i]->Distance;
+		if (!target->IsAlive) {
+			continue;
+		}
+		if (target->WhatAmI() == AbstractType::Building
+			&& static_cast<BuildingClass const *>(target)->Type->InvisibleInGame) { // +0x520; +0x1701
+			continue;
+		}
+		if (nullified && ((target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0
+			|| !target->IsIronCurtained())) {
+			continue;
+		}
+		// An aircraft in the air counts as half as far away.
+		if (target->WhatAmI() == AbstractType::Aircraft && target->IsInAir()) { // slot 21
+			distance /= 2;
+		}
+		if (target->Health > 0 && target->IsOnMap && !target->InLimbo && distance <= spread) { // +0x81
+			int amount = damage;
+			target->ReceiveDamage(&amount, distance, warhead, source, false, false, sourceHouse); // slot 91
+			anyHit = true;
+		}
+	}
+	for (int i = 0; i < groups.Count; ++i) {
+		delete groups.Items[i];
+	}
+	groups.Clear();
+	if (nullified) {
+		return DamageAreaResult::Nullified;
+	}
+
+	// A Rocker warhead rocks every techno within three cells: damage / 100,
+	// at most 4, and only above 0.3.
+	double power = FPU::Chop_Multiply(static_cast<double>(damage), 0.01); // 0x7E3808
+	if (!(power < 4.0)) { // 0x7E3CC8
+		power = 4.0;
+	}
+	if (warhead->Rocker && power > 0.3) { // +0x14E; 0x7E5138
+		float const force = FPU::Chop_To_Float(power);
+		for (int x = cell.X - 3; x <= cell.X + 3; ++x) {
+			for (int y = cell.Y - 3; y <= cell.Y + 3; ++y) {
+				CellClass const * const there = Instance.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+				for (ObjectClass * object = useAlt ? there->AltObject : there->FirstObject; object != nullptr;
+					object = object->NextObject) {
+					TechnoClass * const techno = AbstractClass::AsTechno(object); // 0x40DD70
+					if (techno == nullptr) {
+						continue;
+					}
+					if (static_cast<short>(x) == cell.X && static_cast<short>(y) == cell.Y && source != nullptr) {
+						// In the blast's own cell, with a source: rocked
+						// from a point ten leptons toward the source.
+						float const dx = FPU::Chop_To_Float(source->Location.X - techno->Location.X);
+						float const dy = FPU::Chop_To_Float(source->Location.Y - techno->Location.Y);
+						float const dz = FPU::Chop_To_Float(source->Location.Z - techno->Location.Z);
+						double const length = Math::sqrt(FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx),
+							FPU::Chop_Multiply(dy, dy)), FPU::Chop_Multiply(dz, dz)));
+						float nx = dx;
+						float ny = dy;
+						float nz = dz;
+						if (length < 0.0 || length > 0.0) { // not zero (0x7E2800), and not unordered
+							nx = FPU::Chop_To_Float(FPU::Chop_Divide(dx, length));
+							ny = FPU::Chop_To_Float(FPU::Chop_Divide(dy, length));
+							nz = FPU::Chop_To_Float(FPU::Chop_Divide(dz, length));
+						}
+						CoordStruct const from{
+							techno->Location.X + FPU::Ftol(FPU::Chop_To_Float(FPU::Chop_Multiply(nx, 10.0))), // 0x7E37B8
+							techno->Location.Y + FPU::Ftol(FPU::Chop_To_Float(FPU::Chop_Multiply(ny, 10.0))),
+							techno->Location.Z + FPU::Ftol(FPU::Chop_To_Float(FPU::Chop_Multiply(nz, 10.0)))};
+						techno->vt_entry_3D8(&from, force, false); // slot 246
+					} else if (warhead->CellSpread > 0.0f) { // 0x7E1748
+						techno->vt_entry_3D8(&coords, force, false);
+					}
+				}
+			}
+		}
+	}
+
+	// Bridges, with DestroyableBridges and a Wall warhead. A hit counts
+	// for the ion cannon's warhead always, otherwise when a number drawn
+	// from 1 to BridgeStrength is below the damage.
+	bool const ion = warhead == rules->IonCannonWarhead; // +0xFF0
+	CellClass * const ground = Instance.GetCellAt(cell);
+	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::DestroyableBridges)) != 0 // 0x8000
+		&& warhead->Wall) {
+		auto const counts = [&]() {
+			return ion || ScenarioClass::Instance->Random.RandomRanged(1, rules->BridgeStrength) < damage; // +0x218; +0x1740
+		};
+		int const middle1 = IsometricTileTypeClass::BridgeMiddle1; // 0xABAD30
+		int const middle2 = IsometricTileTypeClass::BridgeMiddle2; // 0xAA1028
+		auto const isMiddle = [&](int offset) {
+			return offset == middle1 || offset == middle1 + 1 || offset == middle1 + 2 || offset == middle1 + 3
+				|| offset == middle2 || offset == middle2 + 1 || offset == middle2 + 2 || offset == middle2 + 3;
+		};
+		// Under a bridge overlay the blast must be level with the bridge:
+		// above two levels below it and not more than one above.
+		auto const inReach = [&]() {
+			if ((ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) {
+				return true;
+			}
+			int const level = ground->Level; // +0x11B, signed
+			return coords.Z <= (level + 1) * ComputedLevelHeight + ComputedBridgeHeight
+				&& coords.Z > (level - 2) * ComputedLevelHeight + ComputedBridgeHeight;
+		};
+		// A high bridge takes the hit (MapClass::DamageBridgeAt); the ion
+		// cannon tries up to three more times while nothing comes down.
+		auto const strike = [&](int margin, int side) {
+			bool hit = Instance.DamageBridgeAt(&cell); // 0x587180
+			for (int tries = 3; !hit && ion && tries > 0; --tries) {
+				hit = Instance.DamageBridgeAt(&cell);
+			}
+			if (hit) {
+				TechnoClass::BecomeUntargetable(ground);
+			}
+			// Deliberate: no tactical view, nothing to redraw (the
+			// original calls through the null pointer).
+			if (TacticalClass::Instance != nullptr) { // 0x887324
+				Point2D screen{0, 0};
+				TacticalClass::Instance->CoordsToClient(&coords, &screen);
+				TacticalClass::Instance->RegisterDirtyArea(RectangleStruct{screen.X - margin, screen.Y - margin, side, side}, false);
+			}
+		};
+
+		// The overlay's owner cell, for a cell under a bridge overlay.
+		CellClass const * owner = nullptr;
+		if ((ground->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) {
+			if ((ground->Flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0) { // 0x80
+				owner = Instance.GetCellAt(ground->MapCoords); // +0x24
+			} else if (ground->BridgeOwnerCell != nullptr) { // +0x2C; read unchecked in the original
+				owner = Instance.GetCellAt(ground->BridgeOwnerCell->MapCoords);
+			}
+		}
+		// A concrete high bridge: overlay 0x18 or 0x19 on the owner cell,
+		// or a middle piece of the concrete set.
+		if ((owner != nullptr && (owner->OverlayTypeIndex == 0x18 || owner->OverlayTypeIndex == 0x19))
+			|| isMiddle(ground->IsoTileTypeIndex - IsometricTileTypeClass::BridgeSet + 1)) { // +0x38; 0xAA0E28
+			if (inReach() && warhead->Wall && counts()) {
+				strike(0x80, 0x100);
+			}
+		}
+		// A wooden one: overlay 0xED or 0xEE, or a middle piece of the wood
+		// set. (Both tests are made, one after the other.)
+		if ((owner != nullptr && (owner->OverlayTypeIndex == 0xED || owner->OverlayTypeIndex == 0xEE))
+			|| isMiddle(ground->IsoTileTypeIndex - IsometricTileTypeClass::WoodBridgeSet + 1)) { // 0xABAD1C
+			if (inReach() && warhead->Wall && counts()) {
+				strike(0x60, 0xC0);
+			}
+		}
+		// The low bridges, by their overlay.
+		if (ground->OverlayTypeIndex >= 0x4A && ground->OverlayTypeIndex <= 0x63 && counts()) {
+			if (Instance.DamageWoodBridge(&cell)) { // 0x57BAA0
+				TechnoClass::BecomeUntargetable(ground);
+			}
+		}
+		if (ground->OverlayTypeIndex >= 0xCD && ground->OverlayTypeIndex <= 0xE6 && counts()) {
+			if (Instance.DamageConcreteBridge(&cell)) { // 0x57CCF0
+				TechnoClass::BecomeUntargetable(ground);
+			}
+		}
+	}
+
+	// An overlay that Explodes (a barrel) goes off: the overlay is gone,
+	// the cell worked out afresh, the barrel's explosion made, and a blast
+	// of AmmoCrateDamage with the C4 warhead follows from here. At most
+	// one piece of debris flies (each type in turn has 15 chances in
+	// 100), and in 25 cases of 100 the barrel's particles rise.
+	if (ground->OverlayTypeIndex != -1 && OverlayTypeClass::Array.Items[ground->OverlayTypeIndex]->Explodes) { // +0x2B0
+		ground->MarkForRedraw();
+		ground->OverlayTypeIndex = -1;
+		ground->RecalcAttributes(-1);
+		Instance.ResetZones(ground->MapCoords);          // 0x56D460
+		Instance.RecalculateSubZones(ground->MapCoords); // 0x584550
+		TechnoClass::BecomeUntargetable(ground);
+		GameNew<AnimClass>(rules->BarrelExplode, coords, 0, 1, 0x600u, 0, false); // +0x54; operator new(0x1C8) and 0x421EA0
+		DamageArea(coords, rules->AmmoCrateDamage, nullptr, rules->C4Warhead, true, sourceHouse); // +0xC, +0xFA8
+		Randomizer & random = ScenarioClass::Instance->Random; // +0x218
+		for (int i = 0; i < rules->BarrelDebris.Count; ++i) { // +0x58
+			if (random.RandomRanged(0, 99) < 15) {
+				GameNew<VoxelAnimClass>(rules->BarrelDebris.Items[i], &coords, nullptr); // operator new(0x148) and 0x7493B0
+				break;
+			}
+		}
+		if (random.RandomRanged(0, 99) < 25) {
+			ParticleSystemClass * const system = GameNew<ParticleSystemClass>(rules->BarrelParticle, coords, nullptr, nullptr,
+				NoOffset, nullptr); // +0x74; operator new(0x100) and 0x62DC50
+			// The original spawns through a null system when the
+			// allocation failed.
+			if (system != nullptr) {
+				system->SpawnParticle(&coords, &coords); // 0x62E380
+			}
+		}
+	}
+
+	// The warhead's own particle system.
+	if (warhead->Particle != nullptr) { // +0x140
+		ParticleSystemClass * const system = GameNew<ParticleSystemClass>(warhead->Particle, coords, nullptr, nullptr,
+			NoOffset, sourceHouse);
+		if (system != nullptr) {
+			system->SpawnParticle(&coords, &coords);
+		}
+	}
+	return anyHit ? DamageAreaResult::Hit : DamageAreaResult::Missed;
 }

@@ -98,6 +98,11 @@ public:
 	bool BuildupLoaded = false;          // +0xE04
 	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
+	int LightVisibility = 0;             // +0xE30  the type's light: how far it reaches,
+	int LightIntensity = 0;              // +0xE34  how strong it is (0: no light),
+	int LightRedTint = 0;                // +0xE38  and its tint
+	int LightGreenTint = 0;              // +0xE3C
+	int LightBlueTint = 0;               // +0xE40
 	OverlayTypeClass * ToOverlay = nullptr; // +0xE54  the overlay the building turns into (a wall)
 	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
 	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
@@ -109,6 +114,7 @@ public:
 	AbstractType Factory = AbstractType::None; // +0xEB8  the kind of object it produces
 	CoordStruct TargetCoordOffset{};     // +0xEBC  added to the position for shots at it
 	CoordStruct ExitCoord{};             // +0xEC8  where produced units appear, relative to the position; (0, 0, 0) for none
+	int DeployFacing = 0;                // +0xEDC
 	int Power = 0;                       // +0xEE0  power produced (YRpp: PowerBonus)
 	int Drain = 0;                       // +0xEE4  power consumed (YRpp: PowerDrain)
 	int ExtraPowerBonus = 0;             // +0xEE8
@@ -118,16 +124,32 @@ public:
 	int OccupyHeight = 0;                // +0xEF8  in levels: how far up the screen it hides what stands behind it
 	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
 	BuildingAnimData BuildingAnim[21] = {}; // +0xF4C  one per BuildingAnimSlot
+	int Upgrades = 0;                    // +0x14E0  how many upgrades the type takes
+	SHPStruct * DeployingAnim = nullptr; // +0x14E4  drawn instead of the shape while a unit drives out
+	bool DeployingAnimLoaded = false;    // +0x14E8  the shape is the type's own, to free
+	SHPStruct * UnderDoorAnim = nullptr; // +0x14EC  what shows under the open door
+	bool UnderDoorAnimLoaded = false;    // +0x14F0
 	SHPStruct * Rubble = nullptr;        // +0x14F4  the shape of what a destroyed building leaves
+	bool RubbleLoaded = false;           // +0x14F8
+	SHPStruct * RoofDeployingAnim = nullptr;  // +0x14FC  the same two for a unit leaving through the roof
+	bool RoofDeployingAnimLoaded = false;     // +0x1500
+	SHPStruct * UnderRoofDoorAnim = nullptr;  // +0x1504
+	bool UnderRoofDoorAnimLoaded = false;     // +0x1508
 	SHPStruct * BibShape = nullptr;      // +0x1518  the picture of the building's bib
+	bool BibShapeLoaded = false;         // +0x151C
+	int NormalZAdjust = 0;               // +0x1520  added to the depth the shape is drawn at
 	int AntiAirValue = 0;                // +0x1524
 	int AntiArmorValue = 0;              // +0x1528
 	int AntiInfantryValue = 0;           // +0x152C
+	Point2D ZShapePointMove{};           // +0x1530  moves the depth shape under the picture
+	RectangleStruct ImageBounds{0, 0, 0, 0}; // +0x1538  (?) what GetImageBounds worked out; all zero until then
+	short ExtraLight = 0;                // +0x1548  added to the cell's light when the building is drawn
 	bool HasSpotlight = false;           // +0x154B
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool NeedsEngineer = false;          // +0x1552 dead until an engineer walks in (BuildingClass::HasEngineer)
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
+	bool Wall = false;                   // +0x1571 placed as its ToOverlay
 	bool Capturable = false;             // +0x1572 an engineer may take it
 	bool Powered = false;                // +0x1573 stops working without power
 	bool PoweredSpecial = false;         // +0x1574 stops working during a power blackout or drain
@@ -139,24 +161,31 @@ public:
 	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
 	bool CanOccupyFire = false;          // +0x157C the garrison may fire
 	int MaxNumberOccupants = 0;          // +0x1580
+	int NumberImpassableRows = 0;        // +0x1620  how many columns of the footprint block; -1: all
 	Point2D RemoveOccupy[8] = {};        // +0x1624 cells taken out of the hiding footprint (MapClass::AddContentAt)
 	Point2D AddOccupy[8] = {};           // +0x1664 cells added to it
+	bool IsAnimDelayedFire = false;      // +0x16A7
 	bool SiloDamage = false;             // +0x16A8  shows the house's ore storage in its damage frames
 	bool UnitRepair = false;             // +0x16A9
 	bool Bunker = false;                 // +0x16AB
 	bool Cloning = false;                // +0x16AC
+	bool Grinding = false;               // +0x16AD
 	bool UnitAbsorb = false;             // +0x16AE  a vehicle inside powers it (bio reactor)
 	bool InfantryAbsorb = false;         // +0x16AF
 	bool SecretLab = false;              // +0x16B0
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
 	bool Refinery = false;               // +0x16BB
+	bool Weeder = false;                 // +0x16BC
 	bool WeaponsFactory = false;         // +0x16BD
 	bool LaserFencePost = false;         // +0x16BE
 	bool LaserFence = false;             // +0x16BF
 	bool FirestormWall = false;          // +0x16C0
 	bool TickTank = false;               // +0x16C4
 	bool TurretAnimIsVoxel = false;      // +0x16C5
+	bool BarrelAnimIsVoxel = false;      // +0x16C6
+	bool CloakGenerator = false;         // +0x16C7
+	bool SensorArray = false;            // +0x16C8
 	bool Artillary = false;              // +0x16CA YRpp's spelling
 	bool Helipad = false;                // +0x16CB
 	bool OrePurifier = false;            // +0x16CC
@@ -169,14 +198,19 @@ public:
 	int SuperWeapon = -1;                // +0x16F0  the superweapon type the building grants, -1 for none
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
+	int PowersUpToLevel = 0;             // +0x16FC  the level an upgrade brings its building to; -1: the next
 	bool InvisibleInGame = false;        // +0x1701
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
+	int PsychicDetectionRadius = 0;      // +0x170C
+	int BarrelStartPitch = 0;            // +0x1710  its low byte is the high byte of the barrel's first facing
 	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
 	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
+	bool IsThreatRatingNode = false;     // +0x1763
 	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
 	bool LeaveRubble = false;            // +0x1768
 	char TheaterSpecificID[0x13] = {};   // +0x176A the shape file's name for the scenario's theater
+	int NumberOfDocks = 0;               // +0x1780
 
 	// Frees the build-up shape when FreeBuildup allows it.
 	void ClearBuildUp();
@@ -208,6 +242,73 @@ public:
 	// frames are more than 3. False otherwise, and then `frame` is not
 	// written. Named by behavior.
 	bool GetRubbleImage(SHPStruct ** image, int * frame);
+
+	// (?) The rectangle the type's pictures cover, relative to the middle
+	// of the image's frame area: the union (Drawing::Union, with its extra
+	// pixel) of every frame of the image (slot 39), of every frame of the
+	// build-up shape (slot 48; read for the occasion and freed again when
+	// FreeBuildup allows and the type had none in memory) and of the bib's
+	// first frame, moved left and up by half the image's Width and Height.
+	// Worked out once and kept in ImageBounds; an all-zero result is
+	// worked out again next time, and a type without an image answers
+	// the zero rectangle. Named by behavior. Returns `result`.
+	RectangleStruct * GetImageBounds(RectangleStruct * result);
+
+	// Slot 35 (+0x8C): a new building of the type for `owner` (operator
+	// new and BuildingClass's constructor); null when out of memory, and
+	// while BuildingClass still has slots without a body (GameNew).
+	ObjectClass * CreateObject(HouseClass * owner) override;
+
+	// Slot 32 (+0x80): a new building of the type for `owner` put on the
+	// map at the centre of `mapCoords` (its Unlimbo, facing 0); whether
+	// that worked, false when no building was made.
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override;
+
+	// (?) Each frees one of the type's shapes when the type read it for
+	// itself (its Loaded flag): the pointer is cleared and the flag with
+	// it. Named by behavior.
+	void FreeBibShape();
+	void FreeDeployingAnim();
+	void FreeUnderDoorAnim();
+	void FreeRubble();
+	void FreeRoofDeployingAnim();
+	void FreeUnderRoofDoorAnim();
+
+	// (?) DeployFacing. Named by behavior.
+	int GetDeployFacing() const;
+
+	// Slot 30 (+0x78): the extent in pixels for redrawing: the width of
+	// the image's first frame (slot 39, SHPStruct::GetFrameBounds) both
+	// ways and its height upward; all zero without an image.
+	CoordStruct * vt_entry_78(CoordStruct * result) const override;
+
+	// Slot 29 (+0x74): how many pips fit under the building: 60 pixels a
+	// cell of foundation width, 8 a pip. A type that shows ore (PipScale
+	// 2) at most its Storage (a Weeder: [General] WeedCapacity), none for
+	// a negative amount; one that shows power (PipScale 4) the full row;
+	// anything else TechnoTypeClass's answer.
+	int GetPipMax() const override;
+
+	// (?) The index in Array of the type whose Name (the display name)
+	// is `name`, compared without case; -1 for none or null. Named by
+	// behavior.
+	static int FindIndexByName(char const * name);
+
+	// (?) Reads the depth shape BUILDNGZ.SHA (MixFileClass::Retrieve) into
+	// BuildingClass::BuildingZShape, once, and takes 0x41 off every pixel
+	// of its first frame that is not 0. Named by behavior.
+	static void LoadBuildingZShape();
+
+	// (?) GetRubbleImage for the damaged look: without a Rubble shape the
+	// type's own shape at half its frames plus 3, provided half its
+	// frames are more than 3. Quirk kept: with a Rubble shape, the shape
+	// and its middle frame are written and the answer is still false.
+	// Named by behavior.
+	bool GetDamagedRubbleImage(SHPStruct ** image, int * frame);
+
+	// Slot 27 (+0x6C): `source` put on the ground: X and Y as given, Z the
+	// map's height there (MapClass::GetZPos).
+	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;
 
 	// Footprint size in cells. YRpp declares both as short; the executable
 	// returns a word.

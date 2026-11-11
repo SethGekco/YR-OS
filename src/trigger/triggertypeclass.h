@@ -54,6 +54,26 @@ public:
 	// The loading path (see AbstractTypeClass()).
 	TriggerTypeClass() = default;
 
+	// Slot 13 (+0x34): the type's own words (AbstractTypeClass), then the
+	// ids of the house, the next type, the first event and the first
+	// action, each when there is one. (The executable asks the house
+	// unchecked; a type without one leaves its id out here.)
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// (?) The type named `name` (case does not matter), a new one when no
+	// type has that name; null for "<none>", "none" and when no type can
+	// be made. A __fastcall with the name in ECX; the readers of the map's
+	// actions call it. Named by behavior.
+	static TriggerTypeClass * FindOrAllocate(char const * name);
+
+	// Writes every trigger type into `ini` (a __fastcall with the file in
+	// ECX): for each of [Triggers], [Events] and [Actions] every section
+	// a value names is removed and then the section itself; then each
+	// type writes its lines (slot 26). Quirk kept: the values of [Events]
+	// and [Actions] are looked up in [Triggers], under the keys of those
+	// two sections (trigger, event and action lines share their keys).
+	static void SaveToINIList(INIClass * ini);
+
 	// Every trigger type: the DynamicVectorClass<TriggerTypeClass*> at
 	// 0x8B4178. ArrayItems and ArrayCount are references into it, kept for
 	// the earlier conversions and tests.

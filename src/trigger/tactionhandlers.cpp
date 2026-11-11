@@ -1,5 +1,7 @@
 #include "trigger/tactionclass.h"
 
+#include "trigger/tactioncoords.h"
+
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
@@ -16,27 +18,8 @@
 
 namespace {
 
-// The middle of `cell` on the ground there, a bridge higher when the cell
-// carries one (cell flags 0x100 or 0x400; the word at 0xB0E6D4): the block
-// the two animation handlers share.
-CoordStruct GroundAt(CellStruct cell)
-{
-	CoordStruct coords{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
-	coords.Z = MapClass::Instance.GetZPos(coords); // 0x578080
-	if ((MapClass::Instance.GetCellAt(cell)->Flags & 0x100) != 0     // +0x140
-		|| (MapClass::Instance.GetCellAt(cell)->Flags & 0x400) != 0) {
-		coords.Z += InitialValues::g_b0e6d4;
-	}
-	return coords;
-}
-
-// The cell `coords` lies in, rounding toward zero (the two handlers'
-// (x + (x >> 31 & 0xFF)) >> 8).
-CellStruct CellOf(CoordStruct const & coords)
-{
-	return CellStruct{static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
-		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
-}
+using ActionCoords::CellOf;
+using ActionCoords::GroundAt;
 
 // The building on `cell`, else the terrain object there; null for the
 // undefined waypoint cell (0xB0E680) and when the cell holds neither.

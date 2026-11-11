@@ -243,6 +243,10 @@ public:
 	// by its number.
 	HashTable<unsigned, SubzoneConnectionStruct> * unknown_80[3] = {};  // +0x80
 	DynamicVectorClass<SubzoneTrackingStruct> SubzoneTracking[3];       // +0x8C
+	// YRpp's name: the cells of bridges that were blown up
+	// (CellClass::BlowUpBridge appends them; the bridge repair and
+	// destruction code walks them).
+	DynamicVectorClass<CellStruct> CellStructs1; // +0xD4
 	RectangleStruct MapRect{};                   // +0xEC
 	RectangleStruct VisibleRect{};               // +0xFC
 	int CellIterator_NextX = 0;                  // +0x10C
@@ -350,6 +354,13 @@ public:
 	// when the height is an odd number of levels); shrouded unless the
 	// cell is Mapped.
 	bool IsLocationShrouded(CoordStruct const & coords) const;
+
+	// (?) The same walk as IsLocationShrouded with another question:
+	// whether the cell under the position (and, at an odd number of
+	// levels, its south-eastern neighbour as well) is covered by a gap
+	// generator the player sees through (CellClass::unknown_13C above 0);
+	// the radar draws such a pixel at half brightness. Named by behavior.
+	bool IsLocationGapCovered(CoordStruct const & coords) const;
 
 	// (?) CoordinatesLegal for a lepton position (the cell under it).
 	bool CoordinatesLegal(CoordStruct const & coords) const;
@@ -565,13 +576,37 @@ public:
 	// The damage of an explosion at `coords` dealt to everything around
 	// (YRpp's name and signature; a __fastcall free function in the
 	// executable with the coordinates in ECX and the damage in EDX).
-	// Pending (0x489280, 4,710 bytes): it is part of the call cycle
-	// through the AnimClass constructor, CellClass::RecalcAttributes,
-	// ObjectClass::ReceiveDamage, TagClass::RaiseEvent and
-	// TActionClass::Execute, so its definition is the seam of
-	// runtime/pending.h until it is converted. A handler has the
-	// signature DamageAreaResult(CoordStruct const *, int, TechnoClass *,
-	// WarheadTypeClass *, bool, HouseClass *).
+	// Missed for no damage, an Inert scenario or no warhead. The reach is
+	// CellSpread x 256 leptons.
+	//  - An explosion above the ground lists the aircraft within
+	//    CellSpread cells (AircraftTrackerClass) that are in reach.
+	//  - On a bridge cell a blast more than half a bridge height above the
+	//    ground strikes what is on the bridge (the cells' AltObject lists).
+	//  - Every cell within CellSpread + 0.99 cells (the spread table): ore
+	//    that reacts loses a tenth of the damage (with `affectsTiberium`;
+	//    an overlay that is Tiberium needs a Tiberium warhead); a wall is
+	//    damaged by a Wall warhead, or a Wood one for armor 6, and goes at
+	//    once for a WallAbsoluteDestroyer; then the cell's objects are
+	//    listed with their distance: not the source (unless its type has
+	//    DamageSelf, or for the crush warhead), not the rules' harvesters
+	//    under HarvesterImmune. A building's distance is that of the cell
+	//    reached (0 in the blast's own cell unless the blast is more than
+	//    two levels above it).
+	//  - A blast of at most half a cell that finds an iron-curtained (not
+	//    force-shielded) techno within 0x55 leptons, in its own cell or in
+	//    the air, is Nullified: only the iron-curtained take it.
+	//  - Everything listed that is alive, on the map and in reach receives
+	//    the damage (slot 91) with its distance; an aircraft in the air
+	//    counts as half as far; InvisibleInGame buildings are passed over.
+	//  - A Rocker warhead rocks the technos within three cells (slot 246).
+	//  - With DestroyableBridges a Wall warhead damages the bridge at the
+	//    cell (DamageBridgeAt for the high ones, DamageWoodBridge /
+	//    DamageConcreteBridge for the low ones) when the hit counts: always
+	//    for the ion cannon's warhead, else when a number drawn from 1 to
+	//    BridgeStrength is below the damage.
+	//  - A barrel overlay (Explodes) goes off with its own blast, and the
+	//    warhead's Particle system is started.
+	// Hit when anything received damage, else Missed.
 	static DamageAreaResult DamageArea(CoordStruct const & coords, int damage, TechnoClass * source,
 		WarheadTypeClass * warhead, bool affectsTiberium, HouseClass * sourceHouse);
 
@@ -888,6 +923,113 @@ public:
 	// a cell without an overlay of the kind.
 	bool DamageWoodBridge(CellStruct const * cell);
 	bool DamageConcreteBridge(CellStruct const * cell);
+
+	// (?) The high bridges (the tile kind; map/maphighbridges.cpp has the
+	// tile and overlay-frame numbering). All named by behavior; "Wood" is
+	// the wood bridge set, the plain name the concrete one.
+	//
+	// Weaken...: the piece next to `cell` in `direction` shows damage on
+	// the side toward it: an owner cell's overlay frame steps on, a head
+	// tile gets flag 0x2000 (SetTileFlag2000), a middle piece that is
+	// whole or damaged on the other side gets this side's damage
+	// (ReplaceTile). BottomRight / TopLeft are the near and far side of a
+	// bridge along X, BottomLeft / TopRight of one along Y.
+	void WeakenWoodBridgeBottomRight(CellStruct const * cell, int direction);
+	void WeakenWoodBridgeTopLeft(CellStruct const * cell, int direction);
+	void WeakenWoodBridgeBottomLeft(CellStruct const * cell, int direction);
+	void WeakenWoodBridgeTopRight(CellStruct const * cell, int direction);
+	void WeakenBridgeBottomRight(CellStruct const * cell, int direction);
+	void WeakenBridgeTopLeft(CellStruct const * cell, int direction);
+	void WeakenBridgeBottomLeft(CellStruct const * cell, int direction);
+	void WeakenBridgeTopRight(CellStruct const * cell, int direction);
+	// Break...: the piece next to `cell` in `direction` breaks on the
+	// side toward it. An owner cell's overlay frame steps to "broken on
+	// this side"; one broken on the other side already comes down (the
+	// break runs on to the next piece, the span is laid down, the overlay
+	// removed). A head tile gets flag 0x2000; a middle piece that is whole
+	// or damaged on the other side becomes damaged on both; one damaged on
+	// both is destroyed: the break runs on, the three cells across blow
+	// up (CellClass::BlowUpBridge) and the tile becomes the gap.
+	void BreakWoodBridgeBottomRight(CellStruct const * cell, int direction);
+	void BreakWoodBridgeTopLeft(CellStruct const * cell, int direction);
+	void BreakWoodBridgeBottomLeft(CellStruct const * cell, int direction);
+	void BreakWoodBridgeTopRight(CellStruct const * cell, int direction);
+	void BreakBridgeBottomRight(CellStruct const * cell, int direction);
+	void BreakBridgeTopLeft(CellStruct const * cell, int direction);
+	void BreakBridgeBottomLeft(CellStruct const * cell, int direction);
+	void BreakBridgeTopRight(CellStruct const * cell, int direction);
+	// Collapse...Span: from `cell` in `direction` (2 along X, 4 along Y)
+	// to the centre cell of the next head or middle piece (given up after
+	// 29 cells: false). With `rect` the stretch's place on the screen,
+	// with a 64-pixel margin, is joined to it. The bridge events of the
+	// stretch are raised once at its first cell without the owner flag
+	// (RaiseBridgeEvents). A span of bridge overlay that hangs free - an
+	// owner cell after a free one, then a free one again - is laid down
+	// (CellClass::LayWoodBridge / LayBridge, not intact), its overlay
+	// removed, and the check run again: true. False otherwise.
+	bool CollapseWoodBridgeSpan(CellStruct const * cell, int direction, RectangleStruct * rect);
+	bool CollapseBridgeSpan(CellStruct const * cell, int direction, RectangleStruct * rect);
+	// Collapse...Near: the bridge beside `cell` (the first neighbour, from
+	// the north round, with a bridge overlay or a laid-down bridge) is
+	// walked from its owner cell (or from two cells before the end of a
+	// laid-down body) toward the north, or the west for a bridge with flag
+	// 0x800, while on the map; at the first head or middle piece met the
+	// stretch from there is checked (Collapse...Span) and, when a span
+	// came down, its place on the screen registered for a redraw. The wood
+	// function ends the walk at this map's MapCoordBounds, the concrete
+	// one at the global map's playable diamond.
+	void CollapseWoodBridgeNear(CellStruct const * cell);
+	void CollapseBridgeNear(CellStruct const * cell);
+	// DamageHigh...: a hit on a high bridge at `cell`; whether a span of
+	// bridge overlay came down. A bare middle piece (no bridge overlay on
+	// the cell) is found by its tile; from the cell hit the piece's centre
+	// cell is looked for (nothing for an odd tile cell along X or one
+	// above 4 along Y). The first hit makes the piece damaged on both
+	// sides and weakens the pieces either side (quirk kept: for a wooden
+	// piece along Y through the concrete bridge's two functions); a hit
+	// on a piece so damaged destroys it: its three cells blow up, the tile
+	// becomes the gap, the pieces either side break, the bridges beside
+	// are checked (Collapse...Near), the zone connection is taken apart
+	// (DisconnectBridgeAt, then Update_Pathfinding_1) and the ten cells
+	// around are worked out afresh (Update_Pathfinding_2). All this
+	// answers false. Under a bridge overlay the overlay's owner cell takes
+	// the hit by its frame: whole or damaged becomes damaged on both sides
+	// (false); damaged on both, or broken on one, breaks the neighbours on
+	// the sides still standing and the span comes down: laid down, the
+	// overlay removed, the bridges beside checked, the zone connection
+	// taken apart: true.
+	bool DamageHighWoodBridge(CellStruct const * cell);
+	bool DamageHighBridge(CellStruct const * cell);
+	// A hit on whatever bridge is at `cell`; whether it changed the
+	// bridge's overlay. The blown-up list (CellStructs1) is emptied; a low
+	// bridge overlay (0x4A to 0x63 wood, 0xCD to 0xE6 concrete) goes to
+	// DamageWoodBridge / DamageConcreteBridge; otherwise a high bridge:
+	// concrete when the overlay's owner cell holds overlay 0x18 or 0x19 or
+	// the tile is a middle piece of the concrete set, wood when that
+	// overlay is 0xED or 0xEE or the tile is a middle piece of the wood
+	// set. Then every foot moving onto a cell that blew up is killed
+	// (CellClass::KillFeetMovingHere) and the list emptied again.
+	bool DamageBridgeAt(CellStruct const * cell);
+
+	// (?) The zone connections (ZoneConnections) are made afresh from the
+	// map: one for every tunnel, from the mouth with the lower surface
+	// index to the tube's exit, flagged in use, with 1 in its last word
+	// (FindZoneConnection passes over those); one for every bridge, from
+	// the tile cell that starts it (three tables by tile, 0x82A734 ..)
+	// along its direction to the tile cell that ends it, flagged in use
+	// unless a cell on the way is neither a bridge tile nor under a bridge
+	// overlay. Named by behavior.
+	void RebuildZoneConnections();
+	// (?) The reverse of LinkSubzonesAcross for a bridge, at all three
+	// levels: the subzones of the connection's two ends forget each other
+	// as neighbours, and so do those of the cells on either side of each
+	// end. Named by behavior.
+	void UnlinkSubzonesAcross(ZoneConnectionClass const * connection);
+	// (?) The zone connections through `cell` (FindZoneConnection with
+	// tolerance 3; when there is none the connections are first rebuilt)
+	// that are in use are taken apart (UnlinkSubzonesAcross) and flagged
+	// out of use; whether there was one. Named by behavior.
+	bool DisconnectBridgeAt(CellStruct const * cell);
 
 	// (?) Gives the cell at `cell` the tile type `tile`, and with it every
 	// cell reached from there through neighbours (all eight) that have the

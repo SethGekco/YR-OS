@@ -26,6 +26,15 @@ public:
 	// packs fields of its own yet: MERGE.)
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); on success the
+	// type, the next trigger and the house are handed to the swizzle
+	// manager; 0 then.
+	long Load(IStream * stream) override;
+
+	// Not game functions: the 0x48 bytes of the executable's object.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 10 (+0x28): `object` has died. A dead type or house is forgotten;
 	// a dead next trigger is skipped over. `removed` is not read.
 	void PointerExpired(AbstractClass * object, bool removed) override;

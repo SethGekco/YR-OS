@@ -1415,3 +1415,198 @@ void MapClass::Update_Pathfinding_In(RectangleStruct const & cells)
 	}
 	Update_Pathfinding_2(list);
 }
+
+// ---------------------------------------------------------------------------
+// The zone connections of bridges and tunnels, rebuilt and taken apart when
+// a bridge breaks.
+
+// The template's body again (the elements are two dwords).
+// gamemd 0x589290 DynamicVectorClass<SubzoneConnectionStruct>::RemoveItem(int)
+template bool DynamicVectorClass<SubzoneConnectionStruct>::RemoveItem(int);
+
+namespace {
+
+// Three tables by tile of a bridge set (16 each), copied from the
+// executable's data: the tile cell (CellClass::Height, +0x11A) that starts
+// a bridge (0x82A734), the direction in which the bridge runs from there
+// (0x82A774), and the tile cell that ends one (0x82A7B4). -1: the tile is
+// no start or end.
+int const BridgeStartCells[16] = {7, 7, -1, 7, 7, -1, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2};
+int const BridgeWalkFaces[16] = {2, 2, -1, 4, 4, -1, 2, 2, 2, 2, 2, 4, 4, 4, 4, 4};
+int const BridgeEndCells[16] = {-1, -1, 4, -1, -1, 2, 4, 4, 4, 4, 4, 2, 2, 2, 2, 2};
+
+} // namespace
+
+// gamemd 0x56D6E0 MapClass::RebuildZoneConnections() (?)
+// (Ghidra's FUN_0056D6E0; from the disassembly.)
+void MapClass::RebuildZoneConnections()
+{
+	ZoneConnections.Clear(); // +0x50, slot 3
+	CellIteratorReset();     // in line
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) {
+		if (!cell->Tile_Is_Bridge() && !cell->Tile_Is_WoodBridge()) {
+			// A tunnel mouth: a tunnel tile with tunnel tiles on both
+			// sides along one of the two axes.
+			if (!cell->Tile_Is_Tunnel()) {
+				continue;
+			}
+			if (!cell->GetNeighbourCell(static_cast<FacingType>(2))->Tile_Is_Tunnel()
+				|| !cell->GetNeighbourCell(static_cast<FacingType>(6))->Tile_Is_Tunnel()) {
+				if (!cell->GetNeighbourCell(static_cast<FacingType>(4))->Tile_Is_Tunnel()
+					|| !cell->GetNeighbourCell(static_cast<FacingType>(0))->Tile_Is_Tunnel()) {
+					continue;
+				}
+			}
+			TubeClass const * tube = cell->GetTunnel();
+			if (tube == nullptr) {
+				continue; // deliberate: the original reads the exit through the null tube
+			}
+			// Each tunnel once: from the end with the lower surface index.
+			CellStruct const exit = tube->ExitCell; // +0x28
+			if (ToSurfaceIndex(cell->MapCoords) >= ToSurfaceIndex(exit)) { // +0x24
+				continue;
+			}
+			tube = cell->GetTunnel(); // asked again
+			// AddItem in line: the flag set, 1 in the last word.
+			ZoneConnections.AddItem(ZoneConnectionClass(cell->MapCoords, tube->ExitCell, true,
+				reinterpret_cast<CellClass *>(static_cast<std::uintptr_t>(1))));
+			continue;
+		}
+
+		int const set = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet; // 0xAA0E28, 0xABAD1C
+		int const tile = cell->IsoTileTypeIndex - set; // +0x38
+		// Deliberate: a tile outside the sixteen of the set starts nothing
+		// (the original reads past the tables).
+		if (tile < 0 || tile >= 16) {
+			continue;
+		}
+		if (BridgeStartCells[tile] != static_cast<unsigned char>(cell->Height)) { // +0x11A
+			continue;
+		}
+		FacingType const face = static_cast<FacingType>(BridgeWalkFaces[tile]);
+		bool found = false;
+		bool whole = true;
+		// Along the bridge until its end tile, or the edge of the map. A
+		// cell on the way that is neither a bridge tile nor carries a
+		// bridge overlay (BridgeHead) makes the connection one that is
+		// not in use.
+		CellClass * walk = cell->GetNeighbourCell(face);
+		for (;;) {
+			int const x = walk->MapCoords.X;
+			int const y = walk->MapCoords.Y;
+			int const width = MapRect.Width; // +0xF4
+			if (x + y <= width || x - y >= width || y - x >= width || x + y > width + MapRect.Height * 2) { // +0xF8
+				break;
+			}
+			if (found) {
+				break;
+			}
+			if (walk->Tile_Is_Bridge() || walk->Tile_Is_WoodBridge()) {
+				int const other = walk->IsoTileTypeIndex
+					- (walk->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet);
+				// (-1 is tested for; any other tile outside the set reads
+				// past the table in the original and ends nothing here.)
+				if (other >= 0 && other < 16 && BridgeEndCells[other] == static_cast<unsigned char>(walk->Height)) {
+					found = true;
+				}
+			} else if ((walk->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) { // +0x140, 0x100
+				whole = false;
+			}
+			walk = walk->GetNeighbourCell(face);
+		}
+		if (!found) {
+			continue;
+		}
+		// The end is one step back from where the walk stopped.
+		CellClass const * const end = walk->GetNeighbourCell(static_cast<FacingType>((static_cast<int>(face) - 4) & 7));
+		ZoneConnections.AddItem(ZoneConnectionClass(cell->MapCoords, end->MapCoords, whole, nullptr)); // in line; 0 in the last word
+	}
+}
+
+// gamemd 0x584E50 MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const *) (?)
+// (Ghidra's FUN_00584E50; from the disassembly.)
+void MapClass::UnlinkSubzonesAcross(ZoneConnectionClass const * connection)
+{
+	CellStruct const from = connection->FromMapCoords;
+	CellStruct const to = connection->ToMapCoords;
+	CellClass const * const cell = Instance.GetCellAt(from); // in line, the global map's
+
+	// The cells beside the two ends, across the bridge's direction; for a
+	// first cell that is no bridge tile all four stay the zero cell
+	// (0xABD480).
+	CellStruct sideA{0, 0};
+	CellStruct farA{0, 0};
+	CellStruct sideB{0, 0};
+	CellStruct farB{0, 0};
+	if (cell->Tile_Is_Bridge() || cell->Tile_Is_WoodBridge()) {
+		int const first = cell->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet;
+		int const tile = cell->IsoTileTypeIndex - first;
+		// Deliberate: a tile outside the set's sixteen reads as the first
+		// (the original reads past the table at 0x82A944).
+		unsigned const face = static_cast<unsigned>(BridgeSideFaces[tile >= 0 && tile < 16 ? tile : 0]);
+		sideA = Neighbour(from, face);
+		sideB = Neighbour(from, face - 4);
+		farA = Neighbour(to, face);
+		farB = Neighbour(to, face - 4);
+	}
+	if (LevelAndPassabilityStruct2pointer_70 == nullptr) { // +0x70
+		return; // deliberate: no entries, no subzones to part
+	}
+
+	for (int level = 0; level < 3; ++level) {
+		DynamicVectorClass<SubzoneTrackingStruct> & tracking = SubzoneTracking[level]; // +0x8C
+		auto const numberOf = [&](int index) -> int {
+			return LevelAndPassabilityStruct2pointer_70[index].word_0[level];
+		};
+		// Each subzone forgets the other as a neighbour. Deliberate: a
+		// number outside the tracking vector is passed over (the original
+		// indexes with it unchecked).
+		auto const part = [&](int first, int second) {
+			if (first < 0 || first >= tracking.Count || second < 0 || second >= tracking.Count) {
+				return;
+			}
+			SubzoneConnectionStruct key;
+			key.unknown_dword_0 = static_cast<unsigned>(second);
+			key.unknown_byte_4 = 0;
+			DynamicVectorClass<SubzoneConnectionStruct> & mine = tracking.Items[first].SubzoneConnections;
+			int index = mine.FindItemIndex(key); // slot 4
+			if (index != -1) {
+				mine.RemoveItem(index); // 0x589290
+			}
+			key.unknown_dword_0 = static_cast<unsigned>(first);
+			DynamicVectorClass<SubzoneConnectionStruct> & theirs = tracking.Items[second].SubzoneConnections;
+			index = theirs.FindItemIndex(key);
+			if (index != -1) {
+				theirs.RemoveItem(index);
+			}
+		};
+		part(numberOf(GetLevelAndPassabilityIndex(from)), numberOf(GetLevelAndPassabilityIndex(to)));
+		part(numberOf(GetLevelAndPassabilityIndex(sideA)), numberOf(GetLevelAndPassabilityIndex(farA)));
+		// The third pair has both the index clamp and the removal in line.
+		part(numberOf(GetLevelAndPassabilityIndex(sideB)), numberOf(GetLevelAndPassabilityIndex(farB)));
+	}
+}
+
+// gamemd 0x56DAE0 MapClass::DisconnectBridgeAt(CellStruct const *) (?)
+// (Ghidra's FUN_0056DAE0.)
+bool MapClass::DisconnectBridgeAt(CellStruct const * cell)
+{
+	int index = FindZoneConnection(*cell, 3, 0);
+	if (index == -1) {
+		RebuildZoneConnections();
+		index = FindZoneConnection(*cell, 3, 0);
+		if (index == -1) {
+			return false;
+		}
+	}
+	bool any = false;
+	for (; index != -1; index = FindZoneConnection(*cell, 3, index + 1)) {
+		ZoneConnectionClass & connection = ZoneConnections.Items[index]; // +0x54, 0x10 each
+		if (connection.unknown_bool_08) { // +0x08
+			UnlinkSubzonesAcross(&connection);
+			any = true;
+			ZoneConnections.Items[index].unknown_bool_08 = false;
+		}
+	}
+	return any;
+}

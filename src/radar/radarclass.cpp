@@ -174,12 +174,188 @@ RectangleStruct * RadarClass::GetCellRect(RectangleStruct * result, CellStruct c
 	return result;
 }
 
-#include "runtime/pending.h"
+#include "convert/colorscheme.h"
+#include "drawing/drawing.h"
+#include "game/globals.h"
+#include "graphics/surface.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "map/mapclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 
-// pending 0x657CE0 RadarClass::sub_657CE0()
+// gamemd 0x657CE0 RadarClass::sub_657CE0()
 void RadarClass::sub_657CE0()
 {
-	Pending::Call<void>(0x657CE0, this);
+	// See the header for the missing surface.
+	if (unknown_121C == nullptr) {
+		return;
+	}
+	if (Game::hWnd == nullptr) { // 0xB73550
+		if (unknown_1220 != nullptr) { // read unchecked in the original
+			RectangleStruct from;
+			RectangleStruct to;
+			RectangleStruct const * const fromRect = unknown_1220->GetRect(&from); // +0x1220, slot 30
+			RectangleStruct const * const toRect = unknown_121C->GetRect(&to);     // +0x121C
+			unknown_121C->CopyFromPart(toRect, unknown_1220, fromRect, false, true); // slot 2
+		}
+		sub_656150();
+		return;
+	}
+	int const width = unknown_121C->GetWidth();   // slot 31
+	int const height = unknown_121C->GetHeight(); // slot 32
+	for (int y = 0; y < height; ++y) {
+		for (int x = 0; x < width; ++x) {
+			Point2D const point{x, y};
+			RedrawPixel(&point);
+		}
+	}
+}
+
+// gamemd 0x655C50 RadarClass::RedrawPixel(Point2D const *) (?)
+// (Ghidra's FUN_00655C50; from the disassembly: the pseudocode drops the
+// x87 part.)
+void RadarClass::RedrawPixel(Point2D const * point)
+{
+	if (HouseClass::CurrentPlayer == nullptr) { // 0xA83D4C
+		return;
+	}
+	// The surfaces and the table are read unchecked in the original;
+	// without the radar's surface or the table nothing happens here.
+	if (unknown_121C == nullptr || unknown_1258 == nullptr || unknown_1258->Buckets == nullptr) {
+		return;
+	}
+	RectangleStruct whole;
+	RectangleStruct const * const rect = unknown_121C->GetRect(&whole); // +0x121C, slot 30
+	int const x = point->X;
+	int const y = point->Y;
+	if (x < rect->X || x >= rect->X + rect->Width || y < rect->Y || y >= rect->Y + rect->Height) {
+		return;
+	}
+
+	// The pixel's cell: fild, fdiv by the float factor, fisub / fiadd, then
+	// (b + a) * 0.5f + 0.5 and (b - a) * 0.5f + 0.5 through _ftol, of which
+	// the low words are kept.
+	double const factor = RadarSizeFactor; // +0x1488
+	double const a = FPU::Chop_Subtract(FPU::Chop_Divide(x, factor), unknown_1490); // +0x1490
+	double const b = FPU::Chop_Add(FPU::Chop_Divide(y, factor), unknown_1498);      // +0x1498
+	short const cellX = static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Add(b, a), 0.5), 0.5)));
+	short const cellY = static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Subtract(b, a), 0.5), 0.5)));
+	CoordStruct centre{cellX * 256 + 128, cellY * 256 + 128, 0};
+	centre.Z = MapClass::Instance.GetZPos(centre); // the Map object 0x87F7E8
+	bool const shrouded = Game::hWnd != nullptr && MapClass::Instance.IsLocationShrouded(centre); // 0xB73550
+	bool const gapped = Game::hWnd != nullptr && MapClass::Instance.IsLocationGapCovered(centre);
+
+	Surface * const surface = unknown_121C;
+	bool drawn = false;
+	DynamicVectorClass<TrackedObject> const & bucket = unknown_1258->Buckets[(x - y * 5) & 0xFF]; // +0x1258
+	int const count = bucket.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		TrackedObject const & entry = bucket.Items[i];
+		TechnoClass * const object = entry.Object;
+		if (entry.Position.X != point->X || entry.Position.Y != point->Y) {
+			continue;
+		}
+		if (shrouded && !object->Owner->IsControlledByCurrentPlayer()) { // +0x21C
+			continue;
+		}
+		if (object->GetTechnoType()->RadarInvisible // slot 33; +0x22F
+			&& !HouseClass::CurrentPlayer->IsAlliedWith(static_cast<ObjectClass const *>(object))) {
+			continue;
+		}
+		if (object->GetTechnoType()->Insignificant        // +0x232
+			&& !object->GetTechnoType()->RadarVisible     // +0xC9B
+			&& (object->Owner == nullptr || object->Owner->Type->MultiplayPassive)) { // house +0x34; +0x1A6
+			continue;
+		}
+		// (The original tests the object for null only here, after having
+		// read through it.)
+		HouseClass const * house = object->Owner;
+		if (object->IsDisguised()) {                 // slot 49
+			house = object->GetDisguiseHouse(false); // slot 52
+		}
+		unsigned color;
+		if (house != nullptr) {
+			color = static_cast<unsigned>(house->Color.B >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31) // +0x56FB
+				| static_cast<unsigned>(house->Color.G >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31) // +0x56FA
+				| static_cast<unsigned>(house->Color.R >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31);   // +0x56F9
+		} else {
+			// Quirk kept: the scheme's shade index itself is the colour.
+			color = static_cast<unsigned>(ColorScheme::Find("LightGrey", 1)->MainShadeIndex); // 0x836ECC; +0x330
+		}
+		// CDTimerClass::GetTimeLeft, inlined.
+		int left = object->RadarFlashTimer.TimeLeft; // +0x17C
+		bool flashing = true;
+		if (object->RadarFlashTimer.StartTime != -1) { // +0x174
+			int const elapsed = Unsorted::CurrentFrame - object->RadarFlashTimer.StartTime; // 0xA8ED84
+			if (elapsed >= left) {
+				flashing = false;
+			} else {
+				left -= elapsed;
+			}
+		}
+		// Deliberate change: a FlashFrameTime of 0 is no flash (the
+		// original divides by zero).
+		int const step = RulesClass::Instance->FlashFrameTime; // +0x88
+		if (flashing && left > 0 && step != 0 && ((left - 1) / step) % 2 == 1
+			&& object->Owner == HouseClass::CurrentPlayer) {
+			surface->SetPixel(point, ~color); // slot 9
+		} else {
+			surface->SetPixel(point, color);
+		}
+		drawn = true;
+		break;
+	}
+	if (!drawn) {
+		if (gapped) {
+			// The terrain's pixel with every component halved. Without the
+			// terrain picture (read unchecked in the original) it counts
+			// as black.
+			unsigned const pixel = unknown_1220 != nullptr ? unknown_1220->GetPixel(point) & 0xFFFFu : 0; // +0x1220, slot 10
+			unsigned const red = ((pixel >> (Drawing::RedShiftLeft & 31)) << (Drawing::RedShiftRight & 31)) & 0xFF;
+			unsigned const green = ((pixel >> (Drawing::GreenShiftLeft & 31)) << (Drawing::GreenShiftRight & 31)) & 0xFF;
+			unsigned const blue = ((pixel >> (Drawing::BlueShiftLeft & 31)) << (Drawing::BlueShiftRight & 31)) & 0xFF;
+			surface->SetPixel(point, ((blue >> 1) >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31)
+				| ((green >> 1) >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31)
+				| ((red >> 1) >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31));
+		} else if (shrouded) {
+			surface->SetPixel(point, 0);
+		} else {
+			surface->SetPixel(point, unknown_1220 != nullptr ? unknown_1220->GetPixel(point) : 0);
+		}
+	}
+
+	// The pixel on the screen joins the redrawn rectangle.
+	int const screenX = point->X + unknown_rect_149C.X; // +0x149C
+	int const screenY = point->Y + unknown_rect_149C.Y; // +0x14A0
+	RectangleStruct & dirty = unknown_rect_120C;        // +0x120C
+	if (dirty.Width <= 0 || dirty.Height <= 0) {
+		dirty = RectangleStruct{screenX, screenY, 1, 1};
+		return;
+	}
+	int left = dirty.X;
+	int top = dirty.Y;
+	int width = dirty.Width;
+	int height = dirty.Height;
+	if (left > screenX) {
+		width += left - screenX;
+		left = screenX;
+	}
+	if (top > screenY) {
+		height += top - screenY;
+		top = screenY;
+	}
+	// Quirk kept: one more than the pixel needs (+2, not +1); the test
+	// reads the width as it was after the step above.
+	if (width + left < screenX + 1) {
+		width = screenX - left + 2;
+	}
+	if (height + top < screenY + 1) {
+		height = screenY - top + 2;
+	}
+	dirty = RectangleStruct{left, top, width, height};
 }
 
 #include "house/houseclass.h"

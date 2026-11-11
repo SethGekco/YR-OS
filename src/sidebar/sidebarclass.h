@@ -102,6 +102,16 @@ public:
 	// in the executable; the third word is not read.
 	static int GetObjectTabIdx(AbstractType kind, int buildCat, bool unused);
 
+	// (?) The cameo of an object of kind `kind` and type index `index`,
+	// on the tab that kind belongs in (GetObjectTabIdx's rule, inlined),
+	// is given `factory` as its production line; the tab's strip is
+	// flagged (NeedsRedraw and the byte after it) and a redraw requested
+	// (mode 0). False when the tab lists no such cameo, or for a kind
+	// that belongs in no tab (the executable then reads the strip before
+	// the first). Named by behavior; HouseClass::Begin_Production calls
+	// it for the player at this computer.
+	bool SetCameoFactory(FactoryClass * factory, AbstractType kind, int index);
+
 	StripClass Tabs[4];                         // +0x1544
 	unsigned unknown_5394 = 0;                  // +0x5394
 	unsigned unknown_5398 = 0;                  // +0x5398

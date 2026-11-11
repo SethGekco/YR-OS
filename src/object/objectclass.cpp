@@ -1578,3 +1578,31 @@ bool ObjectClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned u
 	DrawIt(&point, bounds); // slot 69
 	return true;
 }
+
+#include "foot/footclass.h"
+#include "locomotion/locomotionclass.h"
+
+// gamemd 0x5F4160 ObjectClass::DropAsBomb()
+void ObjectClass::DropAsBomb()
+{
+	IsFallingDown = true; // +0x8D
+	IsABomb = true;       // +0x8F
+	Mark(MarkType::Up);   // slot 73
+	DisplayClass::Instance.Remove(this); // the Map object 0x87F7E8
+	OnBridge = false;     // +0x8C
+	DisplayClass::Instance.Submit(this);
+	Mark(MarkType::Down);
+	if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) { // +0x14, bit 2
+		return;
+	}
+	LocomotionClass * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
+	// Deliberate change: the original raises a COM error (0x7DC720 with
+	// E_POINTER) for a foot without a locomotor; such a foot counts as
+	// standing still here.
+	if (locomotor == nullptr || !locomotor->Is_Moving()) { // ILocomotion slot 4
+		CoordStruct const coords = Location; // +0x9C
+		UnmarkAllOccupationBits(coords);     // slot 61
+		return;
+	}
+	locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39 with 0
+}

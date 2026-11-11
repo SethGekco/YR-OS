@@ -597,3 +597,71 @@ long TEventClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+void TEventClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x28, IdOf(NextEvent));
+	Put32(image, 0x2C, static_cast<unsigned>(EventKind));
+	Put32(image, 0x30, IdOf(TeamType));
+	Put32(image, 0x34, static_cast<unsigned>(Value));
+	std::memcpy(image + 0x38, String, sizeof String);
+	Put32(image, 0x54, IdOf(House));
+}
+
+void TEventClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x24));
+	NextEvent = FromId<TEventClass>(Get32(image, 0x28));
+	EventKind = static_cast<int>(Get32(image, 0x2C));
+	TeamType = FromId<TeamTypeClass>(Get32(image, 0x30));
+	Value = static_cast<int>(Get32(image, 0x34));
+	std::memcpy(String, image + 0x38, sizeof String);
+	House = FromId<HouseClass>(Get32(image, 0x54));
+}
+
+// gamemd 0x71F8C0 TEventClass::Load(IStream *)
+long TEventClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) and the vtables again: the
+	// language's part.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&NextEvent)); // +0x28
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&TeamType));  // +0x30
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&House));     // +0x54
+	return 0;
+}
+
+#include "team/teamtypeclass.h"
+
+#include <cstdio>
+#include <cstring>
+
+// gamemd 0x71F390 TEventClass::PrepareSaveToINI(char*)
+void TEventClass::PrepareSaveToINI(char * buffer) const
+{
+	// The executable works out how the kind's arguments are written (the
+	// switch of the event kinds) and uses only one answer of it: 0x2B, a
+	// number and a text, for kinds 0x3C and 0x3D.
+	bool const numberAndText = EventKind == 0x3C || EventKind == 0x3D; // +0x2C
+	char * const end = buffer + std::strlen(buffer);
+	// wsprintfA (user32) in the executable; it writes at most 1,024
+	// characters, which these lines never reach.
+	if (TeamType != nullptr) { // +0x30
+		std::sprintf(end, "%d,%d,%s", EventKind, 1, TeamType->ID); // 0x844714; +0x24
+	} else if (numberAndText) {
+		std::sprintf(end, "%d,%d,%d,%s", EventKind, 2, Value, String); // 0x8258DC; +0x34, +0x38
+	} else {
+		std::sprintf(end, "%d,%d,%d", EventKind, 0, Value); // 0x8189B0
+	}
+}
