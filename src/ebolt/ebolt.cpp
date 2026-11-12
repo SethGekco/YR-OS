@@ -13,7 +13,26 @@ EBolt::EBolt()
 {
 }
 
+#include "game/initialvalues.h"
+#include "particle/particlesystemclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "runtime/randomizer.h"
 #include "unit/unitclass.h"
+
+// gamemd 0x4C2A60 EBolt::Fire(CoordStruct, CoordStruct, DWORD)
+void EBolt::Fire(CoordStruct from, CoordStruct to, int zAdjust)
+{
+	Point1 = from;          // +0x00
+	Point2 = to;            // +0x0C
+	unknown_18 = zAdjust;   // +0x18
+	Random = Randomizer::Global.RandomRanged(0, 0x100); // +0x1C; 0x65C7E0
+	InitialValues::EBolt_Array.AddItem(this); // 0x8A0E88, inlined
+	// The spark system at the far end; the system is not kept. The zero
+	// target coordinates are the CoordStruct at 0x8A0E50.
+	GameNew<ParticleSystemClass>(RulesClass::Instance->DefaultSparkSystem, to, nullptr, nullptr, // +0x1020; 0x62DC50
+		CoordStruct{0, 0, 0}, nullptr);
+}
 
 // gamemd 0x4C2BD0 EBolt::SetOwner(UnitClass*, int)
 void EBolt::SetOwner(UnitClass * unit, int weaponSlot)

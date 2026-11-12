@@ -280,6 +280,56 @@ bool CellClass::Tile_Is_Tunnel() const
 	return TubeIndex >= 0 && TubeIndex < TubeClass::ArrayCount && Land == LandType::Tunnel;
 }
 
+// gamemd 0x487EA0 Adjacent_Cell(CellStruct *, CellStruct const *, int) (?)
+CellStruct * Adjacent_Cell(CellStruct * result, CellStruct const * cell, int direction)
+{
+	CellStruct const & step = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+	*result = CellStruct{static_cast<short>(step.X + cell->X), static_cast<short>(step.Y + cell->Y)};
+	return result;
+}
+
+// gamemd 0x484AE0 CellClass::IsAtTunnelMouth() const (?)
+bool CellClass::IsAtTunnelMouth() const
+{
+	if (Tile_Is_Tunnel()) { // inlined: TubeIndex +0x116, 0x8B4148, Land +0xEC
+		return true;
+	}
+	// Northward, the first two steps through CellStruct::operator+
+	// (0x42D510), the third through Adjacent_Cell.
+	if (CellClass const * const first = MapClass::Instance.GetCellAt(MapCoords + Unsorted::AdjacentCell[0])) { // +0x24; 0x5657A0
+		if (CellClass const * const second = MapClass::Instance.GetCellAt(first->MapCoords + Unsorted::AdjacentCell[0])) {
+			if (first->Tile_Is_Tunnel() && !second->Tile_Is_Tunnel()) {
+				return true;
+			}
+			CellStruct step;
+			if (CellClass const * const third = MapClass::Instance.GetCellAt(*Adjacent_Cell(&step, &second->MapCoords, 0))) {
+				if (second->Tile_Is_Tunnel() && !third->Tile_Is_Tunnel()) {
+					return true;
+				}
+			}
+		}
+	}
+	// Westward.
+	CellStruct step;
+	CellClass const * const first = MapClass::Instance.GetCellAt(*Adjacent_Cell(&step, &MapCoords, 6));
+	if (first == nullptr) {
+		return false;
+	}
+	CellClass const * const second = MapClass::Instance.GetCellAt(*Adjacent_Cell(&step, &first->MapCoords, 6));
+	if (second == nullptr) {
+		return false;
+	}
+	if (first->Tile_Is_Tunnel() && !second->Tile_Is_Tunnel()) {
+		return true;
+	}
+	CellClass const * const third = MapClass::Instance.GetCellAt(*Adjacent_Cell(&step, &second->MapCoords, 6));
+	if (third == nullptr) {
+		return false;
+	}
+	// The last pair through the out-of-line Tile_Is_Tunnel (0x484AB0).
+	return second->Tile_Is_Tunnel() && !third->Tile_Is_Tunnel();
+}
+
 // gamemd 0x485060 CellClass::Tile_Is_Water() const
 bool CellClass::Tile_Is_Water() const
 {
@@ -3180,4 +3230,34 @@ int CellClass::GetCliffDirection(CoordStruct const * from) const
 		return secondHigh ? direction : (direction - 1) & 7;
 	}
 	return secondHigh ? direction + 1 : direction;
+}
+
+// gamemd 0x485080 CellClass::GetContentTopHeight() const (?)
+int CellClass::GetContentTopHeight() const
+{
+	int height = GetFloorHeight(Point2D{0x80, 0x80}); // 0x47B3A0: the centre
+	if (Game::IsActive) { // 0xA8E9A0
+		for (ObjectClass * object = FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+			if (object->WhatAmI() == AbstractType::Building) { // slot 11
+				CoordStruct extent;
+				return height + static_cast<BuildingClass *>(object)->Type->Dimension2(&extent)->Z; // +0x520; slot 31
+			}
+		}
+	}
+	if (FindTechnoNearestTo(Point2D{0, 0}, false, nullptr) != nullptr) { // 0x47C3D0
+		height += 85;
+	}
+	return height;
+}
+
+// gamemd 0x481130 CellClass::IsSpotFree(int, bool) const (?)
+bool CellClass::IsSpotFree(int spot, bool alt) const
+{
+	if (spot == 0 || spot == 1) {
+		return false;
+	}
+	// The bit is made in a byte (the shift count taken modulo 32 first).
+	unsigned char const bit = static_cast<unsigned char>(1u << (spot & 0x1F));
+	unsigned const flags = alt ? AltOccupationFlags : OccupationFlags; // +0x128, +0x124
+	return (static_cast<unsigned char>(flags) & bit) == 0;
 }

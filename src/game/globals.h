@@ -69,6 +69,11 @@ extern int CurrentSWType; // 0x8809A0
 // input-lock and pause functions of ScenarioClass set and clear both).
 extern bool UserInputLocked; // 0xA8ED9C
 
+// YRpp Unsorted::TacticalActive: whether the battlefield is updated and
+// drawn; cleared while a full-screen movie or dialog runs and restored
+// afterwards (Game::PlayMovieByIndex 0x5BF260 does).
+extern bool TacticalActive; // 0xA8E378
+
 } // namespace Unsorted
 
 namespace Game {

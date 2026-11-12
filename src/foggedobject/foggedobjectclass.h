@@ -114,6 +114,10 @@ public:
 	// without the bib; null for every other kind. Named by behavior.
 	CellStruct * GetFoundationData() const;
 
+	// (?) The type of the first picture (DrawRecords +0x5C, Count +0x6C),
+	// null without a picture. Named by behavior.
+	ObjectTypeClass * GetFirstPictureType() const;
+
 	// (?) The key an object of `kind` at `cell` has in `Index`:
 	// 0x7FFFFFFF - 37962 * x - 37814 * y - kind, in wrapping arithmetic.
 	// Inlined wherever the executable needs it; named by behavior.

@@ -15,6 +15,7 @@
 // Expected values worked out by hand from the pseudocode and the
 // disassembly; the cursor table's rows are the executable's data.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -599,11 +600,14 @@ void TestHover()
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	TestHover();
 	TestAllocateCells();
 	TestCursor();
 	TestHouse();
 	TestReveal();
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("w9a_small_test: all passed\n");
 	}

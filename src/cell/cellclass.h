@@ -95,6 +95,11 @@ extern Point2D const AdjacentCoord[8];
 
 } // namespace Unsorted
 
+// (?) `cell` moved one step toward `direction` (only its low three bits
+// count): AdjacentCell added word by word. Stores and answers `result`
+// (in ECX; `cell` in EDX, `direction` on the stack). Named by behavior.
+CellStruct * Adjacent_Cell(CellStruct * result, CellStruct const * cell, int direction);
+
 // One map cell. Only the fields the converted functions touch are declared
 // (names and original offsets from YRpp CellClass.h; the AbstractClass base
 // takes the first 0x24 bytes). A member's default here is the value the
@@ -295,6 +300,17 @@ public:
 	// the disassembly; the pseudocode shows only the slope table's lazy
 	// initialization.
 	int GetFloorHeight(Point2D const & position) const;
+
+	// (?) The height of what stands here: the floor at the cell's centre
+	// plus, in a running game, the height (slot 31's Z) of the type of the
+	// first building listed here; else 85 more when a techno stands here
+	// (FindTechnoNearestTo the corner, off the bridge). Named by behavior.
+	int GetContentTopHeight() const;
+
+	// (?) Whether sub-cell spot `spot` is free: false for spots 0 and 1;
+	// else its bit (1 << spot, as a byte) clear in OccupationFlags, or in
+	// AltOccupationFlags with `alt`. Named by behavior.
+	bool IsSpotFree(int spot, bool alt) const;
 
 	// The per-house marks (YRpp's inline helpers; the executable has them
 	// out of line): the cloak-generator bit of house `index` set and
@@ -912,6 +928,24 @@ public:
 	// Stores the X and Y of a lepton position as the cell's map position
 	// without conversion (?). Named by YRpp.
 	void SetMapCoords(CoordStruct const & coords);
+
+	// (?) Whether `foot` may enter the tunnel at this cell: always (mov
+	// al, 1; ret 4). The vehicle and soldier cursor code asks it after
+	// Tile_Is_Tunnel. Named by behavior.
+	// gamemd 0x484F10 CellClass::CanEnterTunnel(FootClass const *) const (?)
+	bool CanEnterTunnel(FootClass const * foot) const
+	{
+		(void)foot;
+		return true;
+	}
+
+	// (?) Whether a vehicle here stands in a tunnel or at a tunnel's
+	// mouth: this cell is a tunnel (Tile_Is_Tunnel, inlined); or, going
+	// north (AdjacentCell 0), the first cell is a tunnel and the second is
+	// not, or the second is and the third is not; or the same going west
+	// (direction 6). A missing cell ends that line (GetCellAt never
+	// answers null, so it does not happen). Named by behavior.
+	bool IsAtTunnelMouth() const;
 
 	// Tile set membership of IsoTileTypeIndex (YRpp Tile_Is_*).
 	bool Tile_Is_Tunnel() const;

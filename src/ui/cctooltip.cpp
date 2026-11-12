@@ -1,0 +1,191 @@
+#include "ui/cctooltip.h"
+
+#include "bitfont/bitfont.h"
+#include "display/displayclass.h"
+#include "drawing/drawing.h"
+#include "game/gameoptionsclass.h"
+#include "graphics/surface.h"
+#include "map/mapclass.h"
+#include "pending/seams_surface.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/wwmouseclass.h"
+
+ColorStruct CCToolTip::ToolTipTextColor = {}; // 0xB0FA1C
+bool CCToolTip::SidebarDirty = false;         // 0x884B8E
+
+// gamemd 0x478BA0 CCToolTip::Update(ToolTipManagerData&)
+bool CCToolTip::Update(ToolTipManagerData & from)
+{
+	if (WWMouseClass::Instance->GetRefCount() < 0) { // slot 10; 0x887640 unchecked
+		return false;
+	}
+	BitFont * const font = BitFont::Instance; // 0x89C4D0, unchecked as in the executable
+	RectangleStruct const * area;
+	// SidebarMode is compared with 1: the sidebar on the right.
+	if (GameOptionsClass::Instance.SidebarMode) { // 0xA8EB7C
+		if (from.Dimension.X > DSurface::ViewBounds.X + DSurface::ViewBounds.Width) {
+			area = &DSurface::SidebarBounds;
+			SidebarDirty = true;
+		} else {
+			area = &DSurface::ViewBounds;
+		}
+	} else if (from.Dimension.X > DSurface::SidebarBounds.X + DSurface::SidebarBounds.Width) {
+		area = &DSurface::ViewBounds;
+	} else {
+		area = &DSurface::SidebarBounds;
+		SidebarDirty = true;
+	}
+	// (The executable tests the area pointer for null; it never is.)
+	int width = 0;
+	int height = 0;
+	font->GetTextDimension(from.HelpText, &width, &height, area->Width);
+	width += 4;
+	height += 3;
+	if (width > from.Dimension.Width) {
+		from.Dimension.Width = width;
+	}
+	if (height > from.Dimension.Height) {
+		from.Dimension.Height = height;
+	}
+	if (from.Dimension.Width >= area->Width) {
+		font->GetTextDimension(from.HelpText, &width, &height, area->Width - 4);
+		width += 4;
+		height += 3;
+		if (width > from.Dimension.Width) {
+			from.Dimension.Width = width;
+		}
+		if (height > from.Dimension.Height) {
+			from.Dimension.Height = height;
+		}
+	}
+
+	ToolTip const * const tip = CurrentToolTip; // +0x04
+	if (tip != nullptr && tip->Unknown_18) {
+		// Beside the gadget, on the side towards the area's middle (the
+		// last measured size).
+		RectangleStruct const & gadget = tip->Bounds;
+		if (gadget.X < area->Width / 2 + area->X) {
+			from.Dimension.X = gadget.Width - 5 + gadget.X;
+		} else {
+			from.Dimension.X = gadget.X - width + 5;
+		}
+		if (from.Dimension.X < area->X) {
+			from.Dimension.X = area->X;
+		}
+		if (gadget.Y < area->Height / 2 + area->Y) {
+			from.Dimension.Y = gadget.Height - 5 + gadget.Y;
+		} else {
+			from.Dimension.Y = gadget.Y - height + 5;
+		}
+		if (from.Dimension.Y < area->Y) {
+			from.Dimension.Y = area->Y;
+		}
+		return true;
+	}
+	int const pastRight = from.Dimension.X - area->X - area->Width + from.Dimension.Width;
+	if (pastRight > 0) {
+		from.Dimension.X -= pastRight;
+	}
+	from.Dimension.Y += 16;
+	int const pastBottom = from.Dimension.Y - area->Height - area->Y + from.Dimension.Height;
+	if (pastBottom > 0) {
+		from.Dimension.Y = from.Dimension.Y - from.Dimension.Height - 16;
+	}
+	return true;
+}
+
+// gamemd 0x478DB0 CCToolTip::MarkToRedraw(ToolTipManagerData&)
+void CCToolTip::MarkToRedraw(ToolTipManagerData & from)
+{
+	bool overSidebar;
+	if (GameOptionsClass::Instance.SidebarMode) {
+		overSidebar = !(from.Dimension.X < DSurface::ViewBounds.X + DSurface::ViewBounds.Width);
+	} else {
+		overSidebar = !(from.Dimension.X > DSurface::SidebarBounds.X + DSurface::SidebarBounds.Width);
+	}
+	if (overSidebar) {
+		SidebarDirty = true;
+		SidebarClass::CameosChanged = true; // 0x884B8F
+	}
+	MapClass::Instance.RedrawSidebar(0); // 0x87F7E8
+	ToolTipManager::MarkToRedraw(from);
+}
+
+// gamemd 0x478E10 CCToolTip::Draw(bool)
+void CCToolTip::Draw(bool onSidebar)
+{
+	FullRedraw = onSidebar;
+	ToolTipManager::Draw(!onSidebar);
+}
+
+// gamemd 0x478E30 CCToolTip::DrawText(ToolTipManagerData&)
+void CCToolTip::DrawText(ToolTipManagerData & from)
+{
+	int x = from.Dimension.X;
+	int const y = from.Dimension.Y;
+	Surface * surface;
+	if (GameOptionsClass::Instance.SidebarMode) {
+		int const viewRight = DSurface::ViewBounds.X + DSurface::ViewBounds.Width;
+		if (x + from.Dimension.Width <= viewRight) {
+			surface = DSurface::Composite; // 0x88731C
+		} else {
+			if (!FullRedraw || x < viewRight) {
+				return;
+			}
+			surface = DSurface::Sidebar; // 0x887300
+			x -= viewRight;
+			SidebarClass::ActiveStripChanged = true; // 0xB0B518
+		}
+	} else {
+		int const sidebarRight = DSurface::SidebarBounds.X + DSurface::SidebarBounds.Width;
+		if (x >= sidebarRight) {
+			surface = DSurface::Composite;
+			x -= sidebarRight;
+		} else {
+			if (!FullRedraw || x + from.Dimension.Width >= sidebarRight) {
+				return;
+			}
+			surface = DSurface::Sidebar;
+			SidebarClass::ActiveStripChanged = true;
+		}
+	}
+	if (surface == nullptr) {
+		return;
+	}
+
+	BitFont * const font = BitFont::Instance;
+	WideChar const * const text = from.HelpText;
+	int width = 0;
+	int height = 0;
+	font->GetTextDimension(text, &width, &height, surface->GetWidth()); // slot 31
+	int const boxWidth = width + 8;
+	int const boxHeight = height + 4;
+	if (x + boxWidth > surface->GetWidth()) {
+		x = surface->GetWidth() - boxWidth;
+	}
+	int const right = x + boxWidth;
+	int const bottom = y + boxHeight;
+
+	// ToolTipTextColor packed with the Drawing shifts (0x8A0DD0 ..).
+	unsigned const color = (static_cast<unsigned>(ToolTipTextColor.B) >> Drawing::BlueShiftRight << Drawing::BlueShiftLeft)
+		| (static_cast<unsigned>(ToolTipTextColor.G) >> Drawing::GreenShiftRight << Drawing::GreenShiftLeft)
+		| (static_cast<unsigned>(ToolTipTextColor.R) >> Drawing::RedShiftRight << Drawing::RedShiftLeft);
+
+	RectangleStruct const box = {x, y, boxWidth, boxHeight};
+	surface->FillRect(box, 0);      // slot 5
+	surface->DrawRect(&box, color); // slot 22
+	font->SetField41(true);
+	LTRBStruct const bounds = {x, y, right, bottom};
+	font->SetBounds(&bounds);
+	font->SetColor(static_cast<unsigned short>(color));
+	Seam::BitText_DrawText(&BitText::Instance, font, surface, text, x + 4, y + 2, right - x, bottom - y, 0, 0, 0);
+}
+
+// gamemd 0x479050 CCToolTip::GetToolTipText(unsigned int)
+WideChar const * CCToolTip::GetToolTipText(unsigned id)
+{
+	if (WWMouseClass::Instance->GetRefCount() < 0) { // slot 10
+		return nullptr;
+	}
+	return Seam::DisplayClass_GetToolTip(&DisplayClass::Instance, id); // 0x87F7E8
+}

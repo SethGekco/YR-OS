@@ -195,3 +195,60 @@ void AircraftTrackerClass::Update(TechnoClass * entry, CellStruct oldCell, CellS
 	}
 	TrackerVectors[newIndex / 20][newIndex % 20].AddItem(entry);
 }
+
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x4136C0 AircraftTrackerClass::Load(IStream *) (?)
+long AircraftTrackerClass::Load(IStream * stream)
+{
+	for (int index = 0; index < 400; ++index) {
+		DynamicVectorClass<TechnoClass *> & list = TrackerVectors[index / 20][index % 20]; // 0x18 bytes each
+		// The executable reads the count over its argument's word; a
+		// stream that delivers fewer than 4 bytes leaves 0 here.
+		int count = 0;
+		long result = stream->Read(&count, 4, nullptr); // slot +0x0C
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		for (int i = 0; i < count; ++i) {
+			unsigned char bytes[4] = {};
+			result = stream->Read(bytes, 4, nullptr);
+			if (static_cast<int>(result) < 0) {
+				return result;
+			}
+			// AddItem inlined: an id the list cannot take is lost.
+			list.AddItem(TriggerImage::FromId<TechnoClass>(TriggerImage::Get32(bytes, 0)));
+		}
+		// The first `count` items to the swizzle manager (0x6CF240 on
+		// 0xB0C110). The executable walks them unchecked; here only those
+		// the list holds.
+		for (int i = 0; i < count && i < list.Count; ++i) {
+			SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x413850 AircraftTrackerClass::Save(IStream *) (?)
+long AircraftTrackerClass::Save(IStream * stream)
+{
+	for (int index = 0; index < 400; ++index) {
+		DynamicVectorClass<TechnoClass *> const & list = TrackerVectors[index / 20][index % 20];
+		int const count = list.Count; // +0x10
+		long result = stream->Write(&count, 4, nullptr); // slot +0x10
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		for (int i = 0; i < count; ++i) {
+			unsigned char bytes[4];
+			TriggerImage::Put32(bytes, 0, TriggerImage::IdOf(list.Items[i])); // the pointer's 32-bit id
+			result = stream->Write(bytes, 4, nullptr);
+			if (static_cast<int>(result) < 0) {
+				return result;
+			}
+		}
+	}
+	return 0;
+}

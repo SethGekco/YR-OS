@@ -25,6 +25,7 @@
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
+#include "runtime/math.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -638,7 +639,6 @@ void PsyDom::PrintMessage()
 
 #include "audio/audiocontroller.h"
 #include "graphics/surface.h"
-#include "pending/seams_upper.h"
 
 #include <new>
 
@@ -656,7 +656,7 @@ void ChronoScreenEffect::Start(int duration)
 	// composite surface's size (its height asked first), in system memory.
 	int const height = DSurface::Composite->GetHeight(); // 0x88731C; slot 32
 	int const width = DSurface::Composite->GetWidth();   // slot 31
-	Snapshot = Seam::DSurface_New(width, height, true, false);
+	Snapshot = GameNew<DSurface>(width, height, true, false);
 	// The original copies into the surface without testing it (null when
 	// the allocation failed); nothing is copied here then.
 	if (Snapshot != nullptr) {
@@ -730,8 +730,8 @@ void TwistSource(float x, float y, float yy, TwistFrame const & frame, bool angl
 	double const angle = angleFirst ? FPU::Chop_Multiply(FPU::Chop_Multiply(ChronoScreenEffect::TwistAngle, t), t)
 		: FPU::Chop_Multiply(FPU::Chop_Multiply(t, t), ChronoScreenEffect::TwistAngle); // 0xA9FAA0
 	float const a = FPU::Chop_To_Float(angle);
-	float const c = Seam::Math_CosF(a); // 0x4CB1A0
-	float const s = Seam::Math_SinF(a); // 0x4CB150
+	float const c = Math::cosf(a); // 0x4CB1A0
+	float const s = Math::sinf(a); // 0x4CB150
 	float const px = FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(c, x), FPU::Chop_Multiply(s, y)), frame.HalfWidth));
 	int column = FistpChop(px);
 	float const py = FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Subtract(FPU::Chop_Multiply(c, y), FPU::Chop_Multiply(s, x)), frame.HalfHeight));

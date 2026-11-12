@@ -63,7 +63,9 @@ void TestOverlayType()
 // --- 0x5F5940 ---------------------------------------------------------------
 
 // The animations made after construction are taken off the display and
-// deleted at the end of the scope.
+// deleted at the end of the scope. Declared after the object dropped, so
+// that the parachutes go while their owner still lives (a destroyed
+// object does not tell them; their destructors call the owner).
 struct Cleanup
 {
 	Cleanup() : Anims(AnimClass::Array.Count), Destroyed(DestroyedObjects.Count) {}
@@ -116,8 +118,8 @@ void TestSpawnParachuted()
 
 	// Outside the usable area: nothing at all.
 	{
-		Cleanup cleanup;
 		FakeTechno unit(AbstractType::Unit);
+		Cleanup cleanup;
 		unit.TypePtr = &type;
 		Check("outside: false", !unit.SpawnParachuted(CoordStruct{40, 40, 600}));
 		Check("outside: not falling, not placed", !unit.IsFallingDown && unit.Unlimbos == 0 && cleanup.Count() == 0);
@@ -125,8 +127,8 @@ void TestSpawnParachuted()
 	// A bridge head whose bridge is down (no flag 0x200): on the bridge,
 	// falling, but not placed.
 	{
-		Cleanup cleanup;
 		FakeTechno unit(AbstractType::Unit);
+		Cleanup cleanup;
 		unit.TypePtr = &type;
 		cell.Flags = static_cast<unsigned>(CellFlag::BridgeHead);
 		Check("bridge down: false", !unit.SpawnParachuted(where));
@@ -136,8 +138,8 @@ void TestSpawnParachuted()
 	}
 	// A techno over water: falling, not placed.
 	{
-		Cleanup cleanup;
 		FakeTechno unit(AbstractType::Unit);
+		Cleanup cleanup;
 		unit.TypePtr = &type;
 		cell.Land = LandType::Water;
 		Check("water: false for a techno that cannot stand there", !unit.SpawnParachuted(where));
@@ -152,8 +154,8 @@ void TestSpawnParachuted()
 	// A vehicle on clear ground: placed facing south, at `where`, under a
 	// parachute 75 leptons higher that follows it.
 	{
-		Cleanup cleanup;
 		FakeTechno unit(AbstractType::Unit);
+		Cleanup cleanup;
 		unit.TypePtr = &type;
 		// An owner of colour 0 (the plain scheme main makes): the
 		// palette, TechnoClass::GetRemapColour (0x705D70, wave 12b), reads
@@ -177,8 +179,8 @@ void TestSpawnParachuted()
 	}
 	// A failed Unlimbo: false, no parachute.
 	{
-		Cleanup cleanup;
 		FakeTechno unit(AbstractType::Unit);
+		Cleanup cleanup;
 		unit.TypePtr = &type;
 		unit.UnlimboResult = false;
 		Game::IsActive = true;
@@ -188,8 +190,8 @@ void TestSpawnParachuted()
 	// A bomb: a BombParachute at the place, not kept, palette and light
 	// left as the constructor made them.
 	{
-		Cleanup cleanup;
 		FakeTechno bomb(AbstractType::Bullet);
+		Cleanup cleanup;
 		bomb.TypePtr = &type;
 		Game::IsActive = true;
 		Check("bomb: true", bomb.SpawnParachuted(where));

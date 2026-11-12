@@ -1,0 +1,31 @@
+#pragma once
+
+// (?) A key of the public-key cipher the archives' Blowfish keys are sent
+// under (0x204 bytes): two numbers of 0x40 dwords and the precision in
+// bits. The block helpers are inlined everywhere in the executable. Named
+// by behavior; the two numbers' names follow the arguments the cipher's
+// exponentiation (0x5C8500) is given (?). MixFileClass::ArchiveKey
+// (0x886980) is the game's one key.
+class PKey
+{
+public:
+	// Enciphers `length` bytes from `source` into `dest`, a plain block
+	// at a time; the answer is the number of bytes written.
+	int Encrypt(void const * source, int length, void * dest) const;
+
+	// Deciphers `length` bytes from `source` into `dest`, a cipher block
+	// at a time; the answer is the number of bytes written (0 when
+	// `length` is shorter than one block).
+	int Decrypt(void const * source, int length, void * dest) const;
+
+	// Bytes of plain text per block: (bits - 1) / 8, rounded toward zero.
+	int PlainBlockSize() const { return (BitPrecision - 1) / 8; }
+
+	// Bytes of cipher text per block: one more.
+	int CryptBlockSize() const { return PlainBlockSize() + 1; }
+
+	unsigned char Modulus[0x100];  // +0x000 (?)
+	unsigned char Exponent[0x100]; // +0x100 (?)
+	int BitPrecision;              // +0x200 (?)
+};
+static_assert(sizeof(PKey) == 0x204);

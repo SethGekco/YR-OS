@@ -1,7 +1,12 @@
 #include "buildingtype/buildingtypeclass.h"
 
 #include "building/buildingclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/initialvalues.h"
 #include "graphics/shpstruct.h"
+#include "house/houseclass.h"
+#include "map/mapclass.h"
 #include "mix/mixfileclass.h"
 #include "pending/seams_lower.h"
 #include "platform/stricmp.h"
@@ -226,4 +231,61 @@ bool BuildingTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * ow
 	}
 	CoordStruct const where{mapCoords->X * 256 + 128, mapCoords->Y * 256 + 128, 0};
 	return building->Unlimbo(where, static_cast<DirType>(0)); // slot 54
+}
+
+// gamemd 0x45EE70 BuildingTypeClass::FlushForPlacement(CellStruct *, HouseClass *) (?)
+int BuildingTypeClass::FlushForPlacement(CellStruct const * cell, HouseClass * owner) const
+{
+	if (cell->X == InitialValues::g_89c8b0 && cell->Y == InitialValues::g_89c8b2) { // the zero cell, 0x89C8B0
+		return 0;
+	}
+	bool found = false;
+	for (CellStruct const * offset = GetFoundationData(true); !(offset->X == 0x7FFF && offset->Y == 0x7FFF); ++offset) { // slot 36
+		CellStruct const at{static_cast<short>(cell->X + offset->X), static_cast<short>(cell->Y + offset->Y)};
+		if (!MapClass::Instance.CoordinatesLegal(at)) { // 0x87F7E8; 0x568300
+			continue;
+		}
+		CellClass * const target = MapClass::Instance.GetCellAt(at); // 0x5657A0
+		if (target->OverlayTypeIndex != -1) { // +0x44
+			if (this != RulesClass::Instance->WallTower || target->OverlayTypeIndex != 2) { // 0x8871E0; +0x87C
+				return 2;
+			}
+		}
+		ObjectClass * const object = target->FirstObject; // +0xE4
+		if (object == nullptr) {
+			continue;
+		}
+		if (object->WhatAmI() == AbstractType::Terrain) { // slot 11
+			return 2;
+		}
+		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) { // +0x14
+			continue;
+		}
+		if (object->WhatAmI() == AbstractType::Building) {
+			if (!static_cast<BuildingClass *>(object)->CanTakeUpgrade(this, owner)) { // 0x452670
+				return 2;
+			}
+			continue;
+		}
+		TechnoClass * const techno = static_cast<TechnoClass *>(object);
+		if (!techno->Owner->IsAlliedWith(owner)) { // +0x21C; 0x4F9A50
+			return 2;
+		}
+		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+			return 2;
+		}
+		found = true;
+		FootClass * const foot = static_cast<FootClass *>(object);
+		if (foot->Destination != nullptr) { // +0x5A4
+			// Only a foot heading for the cell it stands in (X and Y of
+			// its position read as a point) is moved along.
+			Point2D const where{object->Location.X, object->Location.Y}; // +0x9C
+			if (MapClass::Instance.GetTargetCell(where) != foot->Destination) { // 0x565730
+				continue;
+			}
+		}
+		CoordStruct const zero{InitialValues::g_89c8d0, InitialValues::g_89c8d4, InitialValues::g_89c8d8}; // 0x89C8D0
+		MapClass::Instance.GetCellAt(at)->ScatterContent(zero, true, true, false); // 0x481670
+	}
+	return found ? 1 : 0;
 }

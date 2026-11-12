@@ -6,11 +6,13 @@
 // VERIFIES 0x534E50 (MixFileClass::LoadNeutral (?))
 //
 // Expected values by hand from the disassembly. The archive constructor
-// (0x5B3C20) is a pending seam: its handler records the name and the key,
-// names the archive (a _strdup copy, as the original) and links it into
-// MIXes.
+// (0x5B3C20, converted in wave 13a) opens two small enciphered archives
+// the test writes into the working directory; the public-key cipher
+// (0x632870, pending) is a handler that records the key it is asked with.
+#include "file/rawfileclass.h"
 #include "mix/mixfileclass.h"
 #include "runtime/pending.h"
+#include "runtime/pkey.h"
 
 #include <cstdio>
 #include <cstring>
@@ -73,12 +75,31 @@ void TestDestructor()
 	Check("dtor: the list empty", Listed() == 0);
 }
 
-struct Opened
+// A new-format archive with no members, its header enciphered: the flag
+// word (bit 17), a 64-byte ciphered key (the key below: 64 bits, 7 plain
+// bytes a block, 8 blocks of 8), then the 6-byte header and two bytes of
+// padding. No cipher class is registered, so the Blowfish straw passes the
+// bytes as they are.
+void WriteArchive(char const * name)
 {
-	MixFileClass * Archive;
-	std::string Name;
-	void const * Key;
-};
+	unsigned char bytes[4 + 64 + 8] = {};
+	bytes[2] = 0x02;
+	RawFileClass file(name);
+	file.Open(FileAccessMode::Write);
+	file.WriteBytes(bytes, sizeof(bytes));
+	file.Close();
+}
+
+void RemoveArchive(char const * name)
+{
+	RawFileClass file(name);
+	file.DeleteFile();
+}
+
+char const * NameOf(MixFileClass const * archive)
+{
+	return archive != nullptr && archive->FileName != nullptr ? archive->FileName : "";
+}
 
 void TestNeutral()
 {
@@ -91,27 +112,40 @@ void TestNeutral()
 	Check("release: both closed", MixFileClass::Neutral == nullptr && MixFileClass::NeutralMD == nullptr && Listed() == 0);
 	Check("release: none open, still true", MixFileClass::ReleaseNeutral());
 
-	std::vector<Opened> opened;
-	Pending::Handler open(0x5B3C20, [&opened](MixFileClass * self, char const * name, void const * key) {
-		opened.push_back(Opened{self, name, key});
-		self->FileName = strdup(name);
-		MixFileClass::MIXes.AddTail(self);
+	// The public key's precision: 64 bits.
+	MixFileClass::ArchiveKey.BitPrecision = 64;
+	WriteArchive("NTRLMD.MIX");
+	WriteArchive("NEUTRAL.MIX");
+	std::vector<PKey const *> keys;
+	Pending::Handler decipher(0x632870, [&keys](PKey const * key, void const *, int length, void * dest) {
+		keys.push_back(key);
+		std::memset(dest, 0, 56);
+		return length == 64 ? 56 : 0;
 	});
 	// Load: the old ones go, NTRLMD.MIX then NEUTRAL.MIX are opened with
 	// the public key.
 	MixFileClass::NeutralMD = new MixFileClass;
 	MixFileClass::MIXes.AddTail(MixFileClass::NeutralMD);
 	Check("load: answers true", MixFileClass::LoadNeutral());
-	Check("load: two opened in order, with the key", opened.size() == 2 && opened[0].Name == "NTRLMD.MIX"
-		&& opened[1].Name == "NEUTRAL.MIX" && opened[0].Key == MixFileClass::ArchiveKey
-		&& opened[1].Key == MixFileClass::ArchiveKey);
-	Check("load: the pointers", MixFileClass::NeutralMD == opened[0].Archive && MixFileClass::Neutral == opened[1].Archive);
-	Check("load: the old archive closed", Listed() == 2 && MixFileClass::MIXes.First() == opened[0].Archive);
+	Check("load: two opened, with the key", keys.size() == 2 && keys[0] == &MixFileClass::ArchiveKey
+		&& keys[1] == &MixFileClass::ArchiveKey);
+	Check("load: the names", std::strcmp(NameOf(MixFileClass::NeutralMD), "NTRLMD.MIX") == 0
+		&& std::strcmp(NameOf(MixFileClass::Neutral), "NEUTRAL.MIX") == 0);
+	// The old archive closed (its block may be the new one's): two listed.
+	Check("load: the old archive closed, NTRLMD.MIX first", Listed() == 2
+		&& MixFileClass::MIXes.First() == MixFileClass::NeutralMD && MixFileClass::MIXes.Last() == MixFileClass::Neutral);
 	// Loaded again: both closed first, two new ones.
-	Check("load again", MixFileClass::LoadNeutral() && opened.size() == 4 && Listed() == 2
-		&& MixFileClass::NeutralMD == opened[2].Archive);
+	Check("load again", MixFileClass::LoadNeutral() && keys.size() == 4 && Listed() == 2
+		&& MixFileClass::MIXes.First() == MixFileClass::NeutralMD);
 	MixFileClass::ReleaseNeutral();
 	Check("released at the end", Listed() == 0);
+
+	// Without the files the archives are made but stay out of MIXes.
+	RemoveArchive("NTRLMD.MIX");
+	RemoveArchive("NEUTRAL.MIX");
+	Check("load without the files: still true", MixFileClass::LoadNeutral() && MixFileClass::NeutralMD != nullptr
+		&& MixFileClass::Neutral != nullptr && Listed() == 0 && keys.size() == 4);
+	MixFileClass::ReleaseNeutral();
 }
 
 } // namespace

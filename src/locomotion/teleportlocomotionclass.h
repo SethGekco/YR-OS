@@ -11,9 +11,9 @@
 // pointers, as in LocomotionClass; the field offsets are the executable's,
 // from the start of the object.
 //
-// Not yet converted (the base's bodies answer meanwhile, and slot 10 is
-// not declared): Process (16, 0x7192F0), Move_To (17, 0x718100) and the
-// class's own slot 10 of the first vtable (YRpp vt_entry_28, 0x719BF0).
+// Not yet converted (the base's body answers meanwhile): Process (16,
+// 0x7192F0, with its helpers 0x718260 and 0x7187A0); the search behind
+// Move_To (Find_Destination, 0x718B70) is a pending call.
 class TeleportLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -51,6 +51,13 @@ public:
 	// IPersistStream slot 9.
 	// gamemd 0x71A120 TeleportLocomotionClass::Size()
 	int Size() override { return 0x4C; }
+	// (?) The class's own slot 10 of the first vtable (YRpp vt_entry_28;
+	// Process calls it): once the timer has run out the object is no
+	// longer warping out; one without a target hurries its targeting
+	// timer (TechnoClass::HurryTargetingTimer) and looks for one nearby
+	// (0x709480), going idle (slot 289) when it finds none; a State above
+	// 0 then moves on by one. Named by behavior.
+	virtual void Warp_Timer_AI();
 	// The class's own slot 11 of the first vtable (YRpp's name): not
 	// moving (ILocomotion slot 4).
 	virtual bool IsStill();
@@ -60,6 +67,14 @@ public:
 	// Slot 5: MovingDestination while moving (slot 4), else where the
 	// linked object is.
 	CoordStruct Destination() override;
+	// Slot 17: an object under EMP, paralyzed, being warped out or warping
+	// in only forgets its Destination (FootClass +0x5A4, written directly).
+	// Otherwise an infantry being unlimboed first has the content of the
+	// cell at `to` scattered (CellClass::ScatterContent toward the zero
+	// coordinate); then the spot is searched (Find_Destination, into
+	// LastCoords). None found: the object's destination is cleared (slot
+	// 288 with none, true); else it is moving toward that spot.
+	void Move_To(CoordStruct to) override;
 	// Slot 18: no destination (the zero coordinate), not moving, and
 	// unknown_bool_36 cleared.
 	void Stop_Moving() override;
@@ -92,6 +107,11 @@ public:
 	long Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
 	bool Is_Piggybacking() override;
+
+	// (?) Where the warp ends for `to` (1,870 bytes; the answer goes to
+	// LastCoords). Not converted yet: the pending call (0x718B70). Named
+	// by behavior.
+	bool Find_Destination(CoordStruct const & to);
 
 	// YRpp's names.
 	CoordStruct MovingDestination{0, 0, 0};  // +0x1C  current destination

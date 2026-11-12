@@ -1,9 +1,14 @@
 #include "mix/mixfileclass.h"
 
 #include "file/ccfileclass.h"
+#include "file/filestraw.h"
+#include "game/game.h"
+#include "game/globals.h"
 #include "graphics/shpstruct.h"
+#include "platform/cd.h"
 #include "runtime/crc.h"
-#include "runtime/pending.h"
+#include "runtime/pkstraw.h"
+#include "runtime/randomstraw.h"
 
 #include <cctype>
 #include <cstdlib>
@@ -14,12 +19,73 @@ List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
 MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
 MixFileClass * MixFileClass::Neutral = nullptr;   // 0x884E5C
-unsigned char MixFileClass::ArchiveKey[0x204] = {}; // 0x886980
+PKey MixFileClass::ArchiveKey = {}; // 0x886980
 
-// pending 0x5B3C20 MixFileClass::MixFileClass(char const *, void const *)
-MixFileClass::MixFileClass(char const * filename, void const * key)
+// gamemd 0x5B3C20 MixFileClass::MixFileClass(char const *, PKey const *)
+MixFileClass::MixFileClass(char const * filename, PKey const * key)
 {
-	Pending::Call<void>(0x5B3C20, this, filename, key);
+	// +0x04..+0x24 are cleared by the members' initializers (the links by
+	// GenericNode's constructor).
+	// The original builds a CD object (vtable 0x7E4C30) on the stack and
+	// calls its ForceAvailable (slot 0, 0x4790E0).
+	if (!Platform::CD_ForceAvailable(Game::RequiredCD)) { // 0x81C1D0
+		Game::ShutDown(); // 0x6BEC60
+		Game::Exit(1);    // 0x6BEC50
+	}
+	CCFileClass file(filename);                  // 0x4739F0
+	FileName = strdup(file.RawFileClass::FileName); // +0x18; 0x7D5408 _strdup
+	FileStraw fileStraw(&file);                  // vtable 0x7E4D90, inlined
+	{
+		PKStraw cipher(PKStraw::Decipher, &RandomStraw::CryptRandom); // 0x633050; 0xA8E7B0
+		Straw * straw = &fileStraw;
+		if (file.Exists(false)) { // 0x473C50
+			unsigned char first[4] = {};
+			fileStraw.Get(first, 4); // slot 2
+			unsigned char header[6] = {};
+			if (first[0] == 0 && first[1] == 0) {
+				// The new format: a flag word, then the header.
+				Blowfish = (first[2] & 1) != 0;        // bit 16
+				Encryption = ((first[2] >> 1) & 1) != 0; // bit 17
+				if (Encryption) {
+					cipher.Key(key); // 0x633110
+					cipher.Get_From(&fileStraw);                // 0x6330C0, called directly
+					straw = &cipher;
+				}
+				straw->Get(header, 6); // slot 2
+			} else {
+				// The old format: the four bytes read were the header's start.
+				std::memcpy(header, first, 4); // 0x7CA090
+				fileStraw.Get(header + 4, 2);
+			}
+			short count = 0;
+			std::memcpy(&count, header, 2);
+			CountFiles = count; // sign-extended
+			std::memcpy(&FileSize, header + 2, 4);
+			// operator new (0x7C8E17), which answers null when the block
+			// cannot be had. A negative count asks for nearly 4 GB (the
+			// size is unsigned), which a 32-bit process never gets: null
+			// here without asking (a 64-bit host might grant it).
+			int const size = CountFiles * 12; // a short's range: no overflow
+			Headers = size < 0 ? nullptr
+							   : static_cast<MixHeaderData *>(::operator new(static_cast<std::size_t>(size), std::nothrow));
+			if (Headers != nullptr) {
+				straw->Get(Headers, CountFiles * 12); // slot 2
+				FileStartOffset = file.Seek(0, FileSeekMode::Current) + file.FilePointer; // 0x473BA0; +0x0C
+				// The tail of the list (0xABEFF0) is read, this archive
+				// unlinked (0x5B4590) and linked after it: AddTail.
+				MIXes.AddTail(this);
+			}
+		}
+		// The cipher straw dies here (its Blowfish holder released
+		// through 0x5B4610, or 0x437FC0 and operator delete), then the
+		// file straw, then the file.
+	}
+	// Memory-unsafe behavior replaced by its observable result: when the
+	// header was enciphered, the dead cipher straw is left as the file
+	// straw's reader (its ChainFrom), and the file straw's destructor
+	// calls Straw::Get_From(null) on it, which does nothing (the dead
+	// straw's ChainTo is already null). The link is cleared instead.
+	fileStraw.ChainFrom = nullptr;
 }
 
 // gamemd 0x5B4630 MixFileClass::~MixFileClass() (deleting)
@@ -84,11 +150,11 @@ bool MixFileClass::LoadNeutral()
 	// 0x28 bytes each (0x7C8E17); a failed allocation leaves the pointer
 	// null and answers false. ("LOADED ..." goes to 0x4A4AC0, an empty
 	// function.)
-	NeutralMD = new (std::nothrow) MixFileClass("NTRLMD.MIX", ArchiveKey); // 0x827DA0
+	NeutralMD = new (std::nothrow) MixFileClass("NTRLMD.MIX", &ArchiveKey); // 0x827DA0
 	if (NeutralMD == nullptr) {
 		return false;
 	}
-	Neutral = new (std::nothrow) MixFileClass("NEUTRAL.MIX", ArchiveKey); // 0x827D80
+	Neutral = new (std::nothrow) MixFileClass("NEUTRAL.MIX", &ArchiveKey); // 0x827D80
 	if (Neutral == nullptr) {
 		return false;
 	}

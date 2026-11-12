@@ -4,6 +4,7 @@
 // Expected values are worked out by hand from the pseudocode and the
 // disassembly.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -74,6 +75,8 @@ struct Ground : CellClass
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	static PlainTechnoType type;
 	static PlainTechnoType victimType;
 	static WeaponTypeClass primary;
@@ -344,6 +347,7 @@ int main()
 
 	type.Weapon[0].WeaponType = nullptr;
 	type.Weapon[1].WeaponType = nullptr;
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

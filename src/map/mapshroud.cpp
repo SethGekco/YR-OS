@@ -11,11 +11,11 @@
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "tactical/tacticalclass.h"
@@ -248,7 +248,7 @@ void MapClass::ClearShroud(HouseClass * house)
 			continue;
 		}
 		// Each cell is mapped for the player through the display's slot 39.
-		Seam::DisplayClass_MapCellVisibility(&DisplayClass::Instance, &cell->MapCoords, HouseClass::CurrentPlayer);
+		DisplayClass::Instance.MapCellVisibility(&cell->MapCoords, HouseClass::CurrentPlayer); // 0x4AA050
 	}
 	RadarClass::Instance.sub_657CE0();
 	Instance.RedrawSidebar(1); // 0x4F42F0 on the global map
@@ -616,4 +616,69 @@ void MapClass::ClearAllSmudges()
 			}
 		}
 	}
+}
+
+// gamemd 0x580BC0 MapClass::ShroudedCellNear(AbstractClass *) (?)
+CellClass * MapClass::ShroudedCellNear(AbstractClass * object)
+{
+	CoordStruct where;
+	CoordStruct const * const at = object->GetCoords(&where); // slot 18
+	// Leptons to cells, rounding toward zero.
+	short const centreX = static_cast<short>(at->X / 256);
+	short const centreY = static_cast<short>(at->Y / 256);
+	int limit = 32;
+	int const span = MapRect.Width + MapRect.Height; // +0xF4, +0xF8
+	if (span <= 32) {
+		limit = span;
+	}
+
+	CellStruct found[24];
+	int count = 0;
+	// A spot is listed when it is in the usable area and its centre, at
+	// the floor's height, is shrouded.
+	auto const consider = [&](short x, short y) {
+		CellStruct const spot{x, y};
+		if (!IsWithinUsableArea(spot, true)) { // 0x578460
+			return;
+		}
+		CoordStruct coords{spot.X * 256 + 128, spot.Y * 256 + 128, 0};
+		Point2D const point{coords.X, coords.Y};
+		// The cell on the global map (0x87F7E8; the fourth test has
+		// GetTargetCell in line).
+		coords.Z = Instance.GetTargetCell(point)->GetFloorHeight(point); // 0x565730; 0x47B3A0
+		if (IsLocationShrouded(coords)) { // 0x586360
+			found[count] = spot;
+			++count;
+		}
+	};
+	for (int ring = 0, low = 0; ring < limit; ++ring, --low) {
+		for (int i = low; i <= ring; ++i) {
+			short const x = static_cast<short>(centreX + i);
+			consider(x, static_cast<short>(centreY - ring));
+			if (count == 24) {
+				goto chosen;
+			}
+			consider(x, static_cast<short>(centreY + ring));
+			if (count == 24) {
+				goto chosen;
+			}
+		}
+		for (int j = low + 1; j <= ring - 1; ++j) {
+			short const y = static_cast<short>(centreY + j);
+			consider(static_cast<short>(centreX - ring), y);
+			if (count == 24) {
+				goto chosen;
+			}
+			consider(static_cast<short>(centreX + ring), y);
+			if (count == 24) {
+				goto chosen;
+			}
+		}
+	}
+chosen:
+	if (count > 0) {
+		int const pick = ScenarioClass::Instance->Random.RandomRanged(0, count - 1); // 0xA8B230, +0x218; 0x65C7E0
+		return GetCellAt(found[pick]); // 0x5657A0 in line
+	}
+	return GetCellAt(CellStruct{centreX, centreY});
 }

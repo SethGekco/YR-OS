@@ -756,6 +756,12 @@ bool InfantryClass::IsDeployer() const
 	return Type->Deployer;
 }
 
+// gamemd 0x5224F0 InfantryClass::HasUndeployDelay() const (?)
+bool InfantryClass::HasUndeployDelay() const
+{
+	return Type->UndeployDelay >= 0; // +0x6C0, +0x6C4 (unsigned below 0x80000000)
+}
+
 // gamemd 0x522D00 InfantryClass::QueueHarvest() (?)
 void InfantryClass::QueueHarvest()
 {
@@ -823,6 +829,21 @@ bool InfantryClass::Limbo()
 	Crawling = false;               // +0x6DB
 	SequenceAnim = Sequence::Ready; // +0x6C4, 0
 	return FootClass::Limbo();      // 0x4DB260
+}
+
+// gamemd 0x51DF60 InfantryClass::Fire(AbstractClass *, int)
+BulletClass * InfantryClass::Fire(AbstractClass * target, int weaponIndex)
+{
+	IsFiring = false; // +0x68D
+	BulletClass * const bullet = TechnoClass::Fire(target, weaponIndex); // 0x6FDD50
+	if (bullet != nullptr && !InLimbo && Type->Fraidycat && Ammo == 0) { // +0x81; +0x6C0, +0xEBF; +0x2FC
+		PanicDurationLeft = 300; // +0x6D4
+		Mission const mission = GetCurrentMission(); // slot 97
+		if (mission == Mission::Attack || mission == Mission::Hunt) {
+			QueueMission(Mission::Guard, false); // slot 122
+		}
+	}
+	return bullet;
 }
 
 #include "text/stringtable.h"

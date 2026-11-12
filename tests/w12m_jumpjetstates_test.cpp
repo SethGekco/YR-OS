@@ -9,8 +9,10 @@
 //
 // Expected values by hand from the disassembly, on the wave 10a world (16 x
 // 16 cells of flat clear ground at level 0). The top of what stands in a
-// cell (CellClass 0x485080, a pending seam) is a table here. A level is 104
-// leptons and a bridge 416 (this file's copies, set by the test). Facings:
+// cell (CellClass 0x485080, converted in wave 13a) is its floor here: the
+// map's LevelHeight is set to 1 so that a cell's level is that height (a
+// negative level truncates one higher, so -31 is level -32). The jumpjet's
+// own copies make a level 104 leptons and a bridge 416 (set by the test). Facings:
 // toward a point due east the states compute 0x3FFF ((0 - pi/2) times
 // -10430.06, the executable's constant, truncated); a step along 0x3FFF is
 // the angle 0, where the sine table gives 0 and the cosine 1. The wobble
@@ -18,9 +20,10 @@
 // times 40 plus 200, 238.04) are from a Python model of the chopped
 // arithmetic. The linked object records its marks, notices and
 // discoveries, answers slot 107 with a set value and records slots 99,
-// 290 and 291. The turn left (FacingClass 0x4C9530) and whether a spot is
-// free (CellClass 0x481130) are pending seams answering set values, the
-// crate pick-up (0x481A00) is counted; Process's Crashing step is pending
+// 290 and 291. The turn left (FacingClass 0x4C9530) comes from a facing
+// set that far short of the way to the destination, turning one step a
+// frame, and a spot is taken by setting its bit (CellClass 0x481130; both
+// converted in wave 13a); the crate pick-up (0x481A00) is counted; Process's Crashing step is pending
 // here too (its handler counts it); the ion-sensitive crash
 // cannot happen (HouseClass 0x53A130 answers false). A cell is under the
 // shroud until its Mapped bit is set.
@@ -36,7 +39,6 @@
 #include "unittype/unittypeclass.h"
 
 #include <cmath>
-#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -136,14 +138,20 @@ struct Rig
 	Jumpjet Loco;
 };
 
-// The heights the seam answers, by cell; every other cell is 0.
-std::map<int, int> Tops;
-int TopsAsked = 0;
-
-int Top(int x, int y)
+// The top of a cell: its level, LevelHeight being 1 (a negative level is
+// truncated one higher).
+void SetTop(World & world, int x, int y, int top)
 {
-	auto const found = Tops.find(y * 16 + x);
-	return found == Tops.end() ? 0 : found->second;
+	world.At(x, y).Level = static_cast<char>(top < 0 ? top - 1 : top);
+}
+
+void ClearTops(World & world)
+{
+	for (int y = 0; y < 16; ++y) {
+		for (int x = 0; x < 16; ++x) {
+			world.At(x, y).Level = 0;
+		}
+	}
 }
 
 // --- 0x54D820 ---------------------------------------------------------------
@@ -151,7 +159,10 @@ int Top(int x, int y)
 void TestGroundHeightAhead(World & world)
 {
 	Rig rig;
-	Tops = {{5 * 16 + 5, 30}, {5 * 16 + 6, 80}, {4 * 16 + 5, 7}, {4 * 16 + 6, 50}};
+	SetTop(world, 5, 5, 30);
+	SetTop(world, 6, 5, 80);
+	SetTop(world, 5, 4, 7);
+	SetTop(world, 6, 4, 50);
 	// At rest: the cell underneath.
 	CheckIs("ahead: at rest", rig.Loco.Ground_Height_Ahead(), 30);
 	world.At(5, 5).Flags = 0x100;
@@ -162,16 +173,14 @@ void TestGroundHeightAhead(World & world)
 	// Moving east (0x4000, eighth 2): the next cell is higher.
 	rig.Loco.CurrentSpeed = 1.0;
 	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
-	TopsAsked = 0;
 	CheckIs("ahead: higher ahead", rig.Loco.Ground_Height_Ahead(), 80);
-	CheckIs("ahead: two cells asked", TopsAsked, 2);
 	// Lower ahead: the mean, halved toward zero.
-	Tops[5 * 16 + 6] = 11;
+	SetTop(world, 6, 5, 11);
 	CheckIs("ahead: lower ahead", rig.Loco.Ground_Height_Ahead(), 20);
-	Tops[5 * 16 + 5] = -31;
-	Tops[5 * 16 + 6] = -40;
+	SetTop(world, 5, 5, -31);
+	SetTop(world, 6, 5, -40);
 	CheckIs("ahead: negative mean toward zero", rig.Loco.Ground_Height_Ahead(), -35);
-	Tops[5 * 16 + 5] = 30;
+	SetTop(world, 5, 5, 30);
 	// North (0, and 0xF000 rounds up to it): the cell above.
 	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0;
 	CheckIs("ahead: north", rig.Loco.Ground_Height_Ahead(), (7 + 30) / 2);
@@ -181,12 +190,12 @@ void TestGroundHeightAhead(World & world)
 	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x1FFF;
 	CheckIs("ahead: north-east", rig.Loco.Ground_Height_Ahead(), 50);
 	// Quirk: a bridge head ahead raises the height underneath.
-	Tops[5 * 16 + 6] = 80;
+	SetTop(world, 6, 5, 80);
 	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
 	world.At(6, 5).Flags = 0x100;
 	CheckIs("ahead: a bridge ahead raises here", rig.Loco.Ground_Height_Ahead(), (80 + 30 + 416) / 2);
 	world.At(6, 5).Flags = 0;
-	Tops.clear();
+	ClearTops(world);
 }
 
 // --- 0x54BA30 ---------------------------------------------------------------
@@ -391,7 +400,6 @@ void TestMovement(World & world)
 		// speed up by Accel, the object 12 leptons on. Hovering and
 		// cruising never mark; the IsOnMap flag comes back.
 		Rig rig;
-		Tops.clear();
 		rig.Loco.State = JumpjetLocomotionClass::Cruising;
 		rig.Loco.MaxSpeed = 20.0;
 		rig.Loco.CurrentSpeed = 10.0;
@@ -400,10 +408,9 @@ void TestMovement(World & world)
 		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
 		rig.Unit.Location = Middle(5, 5, 98);
 		rig.Unit.Height = 98;
-		TopsAsked = 0;
 		rig.Loco.Movement_AI();
 		Check("movement: cruising speed", rig.Loco.CurrentSpeed == 12.0 && rig.Unit.SpeedPercentage == 0.6 && rig.Loco.CurrentWobbles == 0.0);
-		Check("movement: cruising step", Same(rig.Unit.Location, CoordStruct{5 * 256 + 128 + 12, 5 * 256 + 128, 100}) && TopsAsked == 2);
+		Check("movement: cruising step", Same(rig.Unit.Location, CoordStruct{5 * 256 + 128 + 12, 5 * 256 + 128, 100}));
 		Check("movement: cruising marks", rig.Unit.Marks.empty() && rig.Unit.IsOnMap && rig.Unit.Unmarks == 0
 			&& rig.Unit.PrimaryFacing.Current().Raw == 0x3FFF);
 	}
@@ -411,7 +418,7 @@ void TestMovement(World & world)
 		// Ascending from the ground under a higher cell ahead: off the
 		// cells, the occupation bits given up, Climb up; too low to move on.
 		Rig rig;
-		Tops = {{5 * 16 + 6, 60}};
+		SetTop(world, 6, 5, 60);
 		rig.Loco.State = JumpjetLocomotionClass::Ascending;
 		rig.Loco.MaxSpeed = 20.0;
 		rig.Loco.CurrentHeight = 100;
@@ -424,7 +431,7 @@ void TestMovement(World & world)
 		Check("movement: ascending climbs", Same(rig.Unit.Location, Middle(5, 5, 5)) && rig.Unit.Unmarks == 1
 			&& Same(rig.Unit.LastUnmarked, Middle(5, 5)) && !rig.Unit.OnBridge);
 		Check("movement: ascending marks", rig.Unit.Marks == "up up down " && rig.Unit.IsOnMap);
-		Tops.clear();
+		ClearTops(world);
 	}
 	{
 		// Hovering over the destination: the wobble, Climb down, slowing
@@ -439,9 +446,8 @@ void TestMovement(World & world)
 		rig.Loco.DestinationCoords = Middle(5, 5);
 		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
 		rig.Unit.Location = Middle(5, 5, 300);
-		TopsAsked = 0;
 		rig.Loco.Movement_AI();
-		Check("movement: hovering wobble", rig.Loco.CurrentWobbles == 0x1.41b2f769cf0e0p+0 && TopsAsked == 0);
+		Check("movement: hovering wobble", rig.Loco.CurrentWobbles == 0x1.41b2f769cf0e0p+0);
 		Check("movement: hovering slows", rig.Loco.CurrentSpeed == 3.0 && rig.Unit.SpeedPercentage == 0.15);
 		Check("movement: hovering sinks", Same(rig.Unit.Location, CoordStruct{5 * 256 + 128 + 3, 5 * 256 + 128, 295}) && rig.Unit.Marks.empty());
 		// Within Climb of the height (238): exactly onto it.
@@ -529,13 +535,21 @@ void TestMovement(World & world)
 
 // --- 0x54BFF0 ---------------------------------------------------------------
 
-// The turn the seam (FacingClass 0x4C9530) reports left.
-unsigned short RemainingRaw = 0;
-int RemainingAsked = 0;
+// Leaves `raw` of the turn toward due east (0x3FFF) to make: the facing
+// stands that far short of it, at rest, turning one step a frame, so that
+// right after the state's new desired facing it is still where it started
+// (FacingClass 0x4C9530 then answers `raw`).
+void Turned(Rig & rig, unsigned short raw)
+{
+	FacingClass & facing = rig.Loco.LocomotionFacing;
+	facing.ROT.Raw = 1;
+	facing.DesiredFacing.Raw = static_cast<unsigned short>(0x3FFF - raw);
+	facing.StartFacing = facing.DesiredFacing;
+	facing.RotationTimer.TimeLeft = 0;
+}
 
 void TestCruising(World & world)
 {
-	Tops.clear();
 	auto setup = [](Rig & rig, CoordStruct destination) {
 		rig.Loco.State = JumpjetLocomotionClass::Cruising;
 		rig.Loco.TurnRate = 4;
@@ -543,7 +557,7 @@ void TestCruising(World & world)
 		rig.Loco.CurrentHeight = 123;
 		rig.Loco.CurrentSpeed = 7.0;
 		rig.Loco.DestinationCoords = destination;
-		RemainingRaw = 0;
+		Turned(rig, 0);
 	};
 	{
 		// Far off: full speed at full height, turning toward it; the
@@ -551,24 +565,23 @@ void TestCruising(World & world)
 		Rig rig;
 		setup(rig, Middle(12, 5));
 		rig.Unit.LastFlightMapCoords = CellStruct{4, 4};
-		RemainingAsked = 0;
 		rig.Loco.Process_Cruising();
 		Check("cruising: far", rig.Loco.MaxSpeed == 20.0 && rig.Loco.CurrentHeight == 400 && rig.Loco.State == JumpjetLocomotionClass::Cruising
-			&& rig.Loco.LocomotionFacing.DesiredFacing.Raw == 0x3FFF && RemainingAsked == 1);
+			&& rig.Loco.LocomotionFacing.DesiredFacing.Raw == 0x3FFF);
 		Check("cruising: the tracker's cell", rig.Unit.LastFlightMapCoords.X == 5 && rig.Unit.LastFlightMapCoords.Y == 5);
 		// Within the turning distance (20 * 50 / 4 = 250): half the speed,
 		// three quarters of the height.
 		setup(rig, CoordStruct{5 * 256 + 128 + 200, 5 * 256 + 128, 0});
-		RemainingRaw = 0x0A00; // (20 + 1) / 2 = 10 of 256: not past 5 TurnRates
+		Turned(rig, 0x0A00); // (20 + 1) / 2 = 10 of 256: not past 5 TurnRates
 		rig.Loco.Process_Cruising();
 		Check("cruising: turning distance", rig.Loco.MaxSpeed == 10.0 && rig.Loco.CurrentHeight == 300);
-		RemainingRaw = 0x1600; // (44 + 1) / 2 = 22: past 20
+		Turned(rig, 0x1600); // (44 + 1) / 2 = 22: past 20
 		rig.Loco.Process_Cruising();
 		Check("cruising: turning distance, turning", rig.Loco.MaxSpeed == 4.0);
-		RemainingRaw = 0xFF00; // (510 + 1) / 2 = 255
+		Turned(rig, 0xFF00); // (510 + 1) / 2 = 255
 		rig.Loco.Process_Cruising();
 		Check("cruising: a small turn the other way is a big one", rig.Loco.MaxSpeed == 4.0);
-		RemainingRaw = 0xFFC0; // (511 + 1) / 2 = 256, kept to 8 bits: 0
+		Turned(rig, 0xFFC0); // (511 + 1) / 2 = 256, kept to 8 bits: 0
 		rig.Loco.Process_Cruising();
 		Check("cruising: the wrap to 0", rig.Loco.MaxSpeed == 10.0);
 		// With a target the height is kept.
@@ -580,10 +593,10 @@ void TestCruising(World & world)
 		// Within two steps (40): a quarter, half the height; a tenth while
 		// turning more than TurnRate.
 		setup(rig, CoordStruct{5 * 256 + 128 + 30, 5 * 256 + 128, 0});
-		RemainingRaw = 0x0300; // 3
+		Turned(rig, 0x0300); // 3
 		rig.Loco.Process_Cruising();
 		Check("cruising: within two steps", rig.Loco.MaxSpeed == 5.0 && rig.Loco.CurrentHeight == 200);
-		RemainingRaw = 0x0500; // 5
+		Turned(rig, 0x0500); // 5
 		rig.Loco.Process_Cruising();
 		Check("cruising: within two steps, turning", rig.Loco.MaxSpeed == 2.0);
 		// Within a step: an eighth.
@@ -604,10 +617,10 @@ void TestCruising(World & world)
 		setup(rig, CoordStruct{5 * 256 + 128 + 100, 5 * 256 + 128, 0});
 		rig.Loco.Speed = 4;
 		rig.Loco.TurnRate = 1;
-		RemainingRaw = 0x0400; // 4, past 5? no
+		Turned(rig, 0x0400); // 4, past 5? no
 		rig.Loco.Process_Cruising();
 		Check("cruising: slow", rig.Loco.MaxSpeed == 2.0);
-		RemainingRaw = 0x0600; // 6
+		Turned(rig, 0x0600); // 6
 		rig.Loco.Process_Cruising();
 		Check("cruising: slow, turning, at least 1", rig.Loco.MaxSpeed == 1.0);
 	}
@@ -671,24 +684,25 @@ void TestCruising(World & world)
 
 // --- 0x54C550 ---------------------------------------------------------------
 
-// What the spot seam (CellClass 0x481130) answers and was asked.
-bool SpotFree = true;
-int LastSpot = -1;
-bool LastSpotAlt = false;
 int Crates = 0;
 
 void TestDescending(World & world)
 {
-	auto setup = [](Rig & rig, CoordStruct destination) {
+	// The destination's spot starts free: no occupation bits in its cell.
+	auto setup = [&world](Rig & rig, CoordStruct destination) {
 		rig.Loco.State = JumpjetLocomotionClass::Descending;
 		rig.Loco.Height = 400;
 		rig.Loco.CurrentHeight = 123;
 		rig.Loco.DestinationCoords = destination;
 		rig.Loco.DestinationReached = false;
 		rig.Loco.IsMoving = true;
-		SpotFree = true;
+		world.At(5, 5).OccupationFlags = 0;
+		world.At(5, 5).AltOccupationFlags = 0;
 	};
-	CoordStruct const southEast{5 * 256 + 200, 5 * 256 + 200, 0}; // spot 4
+	// Spot 4; taken when bit 0x10 (1 << 4) of the cell's flags is set
+	// (0x481130).
+	CoordStruct const southEast{5 * 256 + 200, 5 * 256 + 200, 0};
+	unsigned const spot4 = 0x10;
 	{
 		// Over water: up again, taking its cell and hovering at Height.
 		Rig rig;
@@ -718,27 +732,32 @@ void TestDescending(World & world)
 		// Entering something: water does not matter, nor the spot.
 		setup(rig, southEast);
 		rig.Unit.QueuedMission = Mission::Enter;
-		SpotFree = false;
+		world.At(5, 5).OccupationFlags = spot4;
 		rig.Loco.Process_Descending();
 		Check("descending: entering", rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.Stops == 0 && !rig.Loco.DestinationReached
 			&& rig.Loco.CurrentHeight == 0);
 		rig.Unit.QueuedMission = Mission::None;
 		world.At(5, 5).Land = LandType::Clear;
+		world.At(5, 5).OccupationFlags = 0;
 	}
 	{
 		Rig rig;
 		rig.Unit.Height = 50;
 		// The spot taken and not claimed: it stops.
 		setup(rig, southEast);
-		SpotFree = false;
+		world.At(5, 5).OccupationFlags = spot4;
 		rig.Loco.Process_Descending();
-		Check("descending: spot taken, stops", rig.Loco.Stops == 1 && LastSpot == 4 && !LastSpotAlt && !rig.Loco.DestinationReached
+		Check("descending: spot taken, stops", rig.Loco.Stops == 1 && !rig.Loco.DestinationReached
 			&& rig.Loco.CurrentHeight == 123);
-		// Over a bridge head the bridge's bits are asked.
+		// Over a bridge head the bridge's bits are asked (the ground's spot
+		// is free, the bridge's taken).
 		world.At(5, 5).Flags = 0x100;
+		world.At(5, 5).OccupationFlags = 0;
+		world.At(5, 5).AltOccupationFlags = spot4;
 		rig.Loco.Process_Descending();
-		Check("descending: a bridge's spot", rig.Loco.Stops == 2 && LastSpotAlt);
+		Check("descending: a bridge's spot", rig.Loco.Stops == 2 && !rig.Loco.DestinationReached);
 		world.At(5, 5).Flags = 0;
+		world.At(5, 5).AltOccupationFlags = 0;
 		// Free: claimed once, the occupation bit set; still above the
 		// ground, so no more.
 		setup(rig, southEast);
@@ -747,12 +766,12 @@ void TestDescending(World & world)
 			&& rig.Loco.CurrentHeight == 0 && rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.Stops == 2);
 		world.At(5, 5).OccupationFlags = 0;
 		// Claimed: taken or not, no stop and no second claim.
-		SpotFree = false;
+		world.At(5, 5).OccupationFlags = spot4;
 		rig.Loco.Process_Descending();
-		Check("descending: already claimed", rig.Loco.Stops == 2 && world.At(5, 5).OccupationFlags == 0);
-		// A vehicle may always come down in the middle (spot 0).
+		Check("descending: already claimed", rig.Loco.Stops == 2 && world.At(5, 5).OccupationFlags == spot4);
+		// A vehicle may always come down in the middle (spot 0, which
+		// 0x481130 never calls free).
 		setup(rig, Middle(5, 5));
-		SpotFree = false;
 		rig.Loco.Process_Descending();
 		Check("descending: spot 0 for a vehicle", rig.Loco.Stops == 2 && rig.Loco.DestinationReached);
 		world.At(5, 5).OccupationFlags = 0;
@@ -826,9 +845,8 @@ void TestDescending(World & world)
 		setup(held, southEast);
 		held.Unit.IsAttackedByLocomotor = true;
 		held.Unit.Location = Middle(5, 5, 0);
-		LastSpot = -1;
 		held.Loco.Process_Descending();
-		Check("descending: held, not moved", Same(held.Unit.Location, Middle(5, 5, 0)) && LastSpot == -1 && !held.Loco.IsMoving);
+		Check("descending: held, not moved", Same(held.Unit.Location, Middle(5, 5, 0)) && !held.Loco.IsMoving);
 	}
 	{
 		// Under a bridge (not on it), the bridge's height is taken off:
@@ -860,7 +878,6 @@ void TestProcess(World & world)
 		}
 	});
 	HouseClass house;
-	Tops.clear();
 	{
 		// At rest: nothing at all.
 		Rig rig;
@@ -1018,26 +1035,13 @@ int main()
 	int const savedBridge = bridge;
 	level = 104;
 	bridge = 416;
-	Pending::Handler top(0x485080, [](CellClass const * cell) {
-		++TopsAsked;
-		return Top(cell->MapCoords.X, cell->MapCoords.Y);
-	});
+	int const savedLevelHeight = Unsorted::LevelHeight;
+	Unsorted::LevelHeight = 1;
 	TestGroundHeightAhead(world);
 	TestAscending(world);
 	TestHovering(world);
 	TestMovement(world);
-	Pending::Handler remaining(0x4C9530, [](FacingClass const *, DirStruct * result) {
-		++RemainingAsked;
-		result->Raw = RemainingRaw;
-		result->Padding = 0;
-		return result;
-	});
 	TestCruising(world);
-	Pending::Handler spot(0x481130, [](CellClass const *, int which, bool alt) {
-		LastSpot = which;
-		LastSpotAlt = alt;
-		return SpotFree;
-	});
 	Pending::Handler crate(0x481A00, [](CellClass *, FootClass *) {
 		++Crates;
 		return true;
@@ -1046,6 +1050,7 @@ int main()
 	TestProcess(world);
 	level = savedLevel;
 	bridge = savedBridge;
+	Unsorted::LevelHeight = savedLevelHeight;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

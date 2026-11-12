@@ -53,8 +53,8 @@ public:
 	// Slot 54: counts and remembers what was asked. For a techno a
 	// recorder that answers UnlimboResult (the converted bodies, TechnoClass
 	// 0x6F6CA0, FootClass 0x4D7170, InfantryClass 0x51DFF0, UnitClass
-	// 0x737BA0 and AircraftClass 0x414310, are tested by their qualified
-	// names; BuildingClass's, 0x440580, is not converted); elsewhere the
+	// 0x737BA0, AircraftClass 0x414310 and BuildingClass 0x440580, are
+	// tested by their qualified names); elsewhere the
 	// class's converted body (ObjectClass's, or the override of
 	// BuildingLightClass, OverlayClass or TerrainClass).
 	virtual bool Unlimbo(CoordStruct const & coords, DirType facing)
@@ -301,6 +301,15 @@ public:
 			return false;
 		}
 	}
+	// TechnoClass slot 238 (pure: TechnoClass's entry is the stub
+	// 0x4C9150): records who destroyed the object. (FootClass's and
+	// BuildingClass's converted bodies, 0x4D98C0 and 0x44D760, are tested
+	// by their qualified names.)
+	virtual void Destroyed(ObjectClass * killer)
+	{
+		++DestroyedCalls;
+		LastDestroyedBy = killer;
+	}
 	// Slot 292: records what was asked and answers ForceCreateResult.
 	// (BuildingClass's converted body, 0x458A80, is tested by its
 	// qualified name.)
@@ -467,6 +476,8 @@ public:
 	int Stuns = 0;
 	int Crashes = 0;
 	ObjectClass * LastCrashKiller = nullptr;
+	int DestroyedCalls = 0;
+	ObjectClass * LastDestroyedBy = nullptr;
 	int ForceCreates = 0;
 	CoordStruct LastForceCreate{};
 	bool ForceCreateResult = false;
@@ -530,8 +541,8 @@ using FakeAircraft = Concrete<AircraftClass>;
 // converted slots, which reach unconverted code (the drawing and radar
 // seams): slot 69 records what it was asked to draw (the converted body,
 // 0x43D290, is tested by its qualified name), slots 293 and 294 count the
-// calls (0x456580 and 0x4565E0 likewise); slot 315 (Destory, not
-// converted) records its arguments.
+// calls (0x456580 and 0x4565E0 likewise); slot 315 (Destory, 0x4415F0,
+// tested by its qualified name) records its arguments.
 class FakeBuilding : public Concrete<BuildingClass>
 {
 public:
@@ -544,7 +555,8 @@ public:
 	}
 	void RadarTrackingStart() override { ++BuildingRadarStarts; }
 	void RadarTrackingStop() override { ++BuildingRadarStops; }
-	// Slot 315 (pure: 0x4415F0 is not converted).
+	// Slot 315: the converted body (0x4415F0) is called by its qualified
+	// name; the callers' tests read the arguments.
 	void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell) override
 	{
 		++Destories;

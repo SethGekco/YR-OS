@@ -3,7 +3,11 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
+#include "pending/seams_flight.h"
 #include "platform/com.h"
+#include "runtime/pending.h"
 #include "techno/technoclass.h"
 
 #include <cstdint>
@@ -118,6 +122,54 @@ void TeleportLocomotionClass::Stop_Moving()
 	MovingDestination = ZeroCoord; // +0x1C
 	Moving = false;                // +0x34
 	unknown_bool_36 = false;       // +0x36
+}
+
+// gamemd 0x718100 TeleportLocomotionClass::Move_To(CoordStruct)
+void TeleportLocomotionClass::Move_To(CoordStruct to)
+{
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	// Slots 223, 224, 117 and 118.
+	if (foot->IsUnderEMP() || foot->IsParalyzed() || foot->IsBeingWarpedOut() || foot->IsWarpingIn()) {
+		foot->Destination = nullptr; // +0x5A4, written directly
+		return;
+	}
+	CoordStruct const spot = to;
+	if (foot->UnlimboingInfantry && foot->WhatAmI() == AbstractType::Infantry) { // +0x1F8; slot 11, 0xF
+		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y}); // 0x565730
+		cell->ScatterContent(ZeroCoord, true, true, false); // 0x481670, toward 0xB0EBF8
+	}
+	Find_Destination(spot); // 0x718B70
+	if (LastCoords.X == ZeroCoord.X && LastCoords.Y == ZeroCoord.Y && LastCoords.Z == ZeroCoord.Z) { // +0x28
+		foot->SetDestination(nullptr, true); // slot 288
+		return;
+	}
+	Moving = true;                  // +0x34
+	MovingDestination = LastCoords; // +0x1C
+}
+
+// pending 0x718B70 TeleportLocomotionClass::Find_Destination(CoordStruct const &) (?)
+bool TeleportLocomotionClass::Find_Destination(CoordStruct const & to)
+{
+	return Pending::Call<bool>(0x718B70, this, &to);
+}
+
+// gamemd 0x719BF0 TeleportLocomotionClass::Warp_Timer_AI() (?)
+void TeleportLocomotionClass::Warp_Timer_AI()
+{
+	if (Timer.GetTimeLeft() != 0) { // +0x3C, inlined
+		return;
+	}
+	TechnoClass * const techno = static_cast<TechnoClass *>(LinkedTo); // +0x0C
+	techno->WarpingOut = false; // +0x271
+	if (techno->Target == nullptr) { // +0x2B4
+		techno->HurryTargetingTimer(); // 0x70F770
+		if (!Seam::TechnoClass_Look_For_Target(techno)) { // 0x709480
+			techno->EnterIdleMode(false, true); // slot 289
+		}
+	}
+	if (State > 0) { // +0x38
+		++State;
+	}
 }
 
 // gamemd 0x7192C0 TeleportLocomotionClass::Do_Turn(DirStruct)

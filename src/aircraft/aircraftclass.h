@@ -3,14 +3,14 @@
 #include "foot/footclass.h"
 
 class AircraftTypeClass;
+class CCINIClass;
 
 // An aircraft (YRpp AircraftClass.h): a FootClass (0x6C0 bytes) followed by
-// the flight state. Only the type and the flags the converted slots read
-// are declared (MERGE: AircraftClass vtable and fields; the vtable at
-// 0x7E22A4 has FootClass's 341 slots). Of the mission slots AircraftClass
-// overrides, NextMission (0x41B870) and ReadyToNextMission (0x41B5E0) are
-// converted; QueueMission (0x41BA90) and ForceMission (0x41B9F0) are still
-// pure here (docs/PLAN.md, wave 4a).
+// the flight state. The vtable at 0x7E22A4 has FootClass's 341 slots; the
+// interfaces at +0x4 (IPersist), +0x8, +0xC and +0x6C0 (IFlyControl) are
+// this one object here (as in LocomotionClass), their entries the methods
+// below. Slots whose bodies are not converted are pure (docs/PLAN.md, wave
+// 4a) or, when no base declares them yet, listed in docs/PLAN.md.
 class AircraftClass : public FootClass
 {
 public:
@@ -60,9 +60,223 @@ public:
 	// Slot 36 (+0x90). 0x41C1D0 is vtable-only: the type's UIName.
 	WideChar const * GetUIName() const override;
 
-	// Slots 122 and 124 (+0x1E8, +0x1F0): see above.
-	void QueueMission(Mission mission, bool start) override = 0;
-	void ForceMission(Mission mission) override = 0;
+	// Slots 122 and 124 (+0x1E8, +0x1F0): MissionClass's bodies, except
+	// that an aircraft on a Retreat, a paradrop or a spy plane run (Retreat,
+	// ParadropApproach, ParadropOverfly, SpyplaneApproach, SpyplaneOverfly)
+	// without an Airstrike takes only another of those five.
+	void QueueMission(Mission mission, bool start) override;
+	void ForceMission(Mission mission) override;
+
+	// Slots 20 and 21 (+0x50, +0x54): ObjectClass's bodies, except for the
+	// two missile types of the rules (V3Rocket and DMisl): those are in the
+	// air while their locomotor moves (ILocomotion slot 32) and on the floor
+	// when it does not.
+	bool IsOnFloor() const override;
+	bool IsInAir() const override;
+
+	// IFlyControl (the interface at +0x6C0, vtable 0x7E2250; reached through
+	// QueryInterface, which answers this object): what the aircraft
+	// locomotor asks the aircraft. YRpp's names.
+	//
+	// Slot 3: 100 for a Carryall that carries something or is in radio
+	// contact, else 0; but 0 for an empty Carryall entering (Enter) the
+	// building it is in contact with when that is a UnitRepair or Helipad
+	// building.
+	int Landing_Altitude();
+	// Slot 4: the facing to land at, one of eight (the direction word's
+	// top three bits, rounded): the first radio contact's PrimaryFacing,
+	// else (carrying someone) the aircraft's own SecondaryFacing, else the
+	// rules' PoseDir as it stands.
+	int Landing_Direction();
+	// Slot 5: carrying someone.
+	long Is_Loaded();
+	// Slot 6: weapon 0 exists and its projectile turns at most 1 (ROT) and
+	// is not Inviso.
+	long Is_Strafe();
+	// Slot 7: the type's Fighter.
+	long Is_Fighter();
+	// Slot 8: IsLocked (the byte as it stands).
+	long Is_Locked();
+
+	// (?) Slot 311 (+0x4DC), YRpp FootClass::IsLeavingMap. FootClass does
+	// not declare the slot (MERGE: becomes its override): an aircraft
+	// without a target, or on SpyplaneOverfly, that is in the playfield and
+	// not on a paradrop run (slot 97) leaves the map when its team moves off
+	// the map, or without a team when it was Spawned.
+	bool IsLeavingMap() const;
+
+	// Slot 138 (+0x228): an aircraft out of ammunition leaves its team and
+	// goes idle (slot 289), back in Rate * 900 frames (the mission's
+	// control) plus 0 to 2; otherwise without a target it looks for one
+	// (GreatestThreat with 0x40 first in a multiplayer game, then with 0;
+	// SetTarget), goes idle when it finds none, and with one queues Attack.
+	// The answer then is 1.
+	int Mission_Hunt() override;
+
+	// Slot 136 (+0x220): at its type's flight level the aircraft goes idle
+	// unless it is in a team (answer 1). Otherwise an armed aircraft out of
+	// ammunition and without a radio link goes idle and carries on; with a
+	// target it queues Attack (1), without one FootClass's area guard
+	// (0x4D6AA0) answers.
+	int Mission_AreaGuard() override;
+
+	// Slot 152 (+0x260): without a target the aircraft drops its
+	// destination and queues Retreat; without a destination it heads for
+	// the target; within ParadropRadius of the target it queues
+	// ParadropOverfly and has one paradrop fewer left. Always 3.
+	int Mission_ParaDropApproach() override;
+	// Slot 153 (+0x264): the aircraft is locked meanwhile. With a target
+	// and passengers within ParadropRadius of it, one paratrooper jumps
+	// while the aircraft is inside the usable area (Drop_Paratrooper).
+	// Farther, it approaches again (ParadropApproach queued) while it has
+	// paradrops left. Otherwise, or without a target or passengers, it
+	// drops its target and destination and queues Retreat. Always 5.
+	int Mission_ParaDropOverfly() override;
+
+	// Slot 143 (+0x23C): putting the passengers down, by MissionStatus:
+	// 0, on the way: landed (height 0, no pitch, on its destination's
+	// coordinates when it has one) goes to 3. In the air with no destination
+	// a Dropship heads for a dock of its type's Dock list
+	// (TryNearestDockBuilding) or else a spot near one (Nearby_Dock_Spot);
+	// any other without a destination goes to 2. With a destination where
+	// it may not land (FootClass slot 340) it goes to 1 at its type's
+	// flight level, else to 4; where it may, it heads for a landing spot
+	// (Good_Landing_Spot) at the waypoint of the first passenger's team's
+	// type, or else at waypoint 700 of the scenario, which its own team
+	// then gets as its mission target. 1, landing: no longer moving goes to
+	// 2, a destination it may no longer land on back to 0. 2: no longer
+	// moving goes to 3 (answer 1). 3, on the ground (not tethered): with no
+	// passengers it goes idle; a Carryall sets its cargo down
+	// (Drop_Off_Cargo, the aircraft lifted off its cells meanwhile);
+	// otherwise the first passenger is let out (KickOutUnit, with the
+	// aircraft off its cell meanwhile; let out, it is no longer on a
+	// Carryall) and, off a Carryall and in a team, joins the aircraft's
+	// team; with none left the aircraft goes idle. 4: back to 0 (answer 1). Otherwise the answer is the mission's
+	// Rate times 900 frames plus 0 to 2.
+	int Mission_Unload() override;
+
+	// Slot 140 (+0x230): without a destination the aircraft heads for a
+	// cell on its house's starting edge (the house's edge, GetEdge, when
+	// that is not 0..3) picked for a Winged object; with none found it
+	// stays put. With a destination that is the cell under it, it has none
+	// any more. Always 3.
+	int Mission_Retreat() override;
+	// Slot 155 (+0x26C): without a target the aircraft drops its
+	// destination and queues Retreat; without a destination it heads for
+	// the target; within its first weapon's Range of the target its sight
+	// is taken back and given anew with the weapon's Damage as the range,
+	// the area around it redrawn, and the Rules' SpyPlaneCamera sound
+	// plays where it is. Then, within 0x300 leptons of the target (none counts
+	// as 0), it queues SpyplaneOverfly, is locked, and heads for a cell on
+	// the edge opposite its house's. The answer is the Rules'
+	// SpyPlaneCameraFrames.
+	int Mission_SpyPlaneApproach() override;
+	// Slot 156 (+0x270): within its first weapon's Range of the target
+	// (none counts as 0) its sight is taken back and given anew with the
+	// weapon's Damage as the range, the area around it redrawn; without a
+	// destination it heads for a cell on the edge opposite its house's.
+	// Always 3.
+	int Mission_SpyPlaneOverfly() override;
+
+	// (?) A Carryall's cargo set down (the log line says "Dropping off
+	// cargo"): the first passenger, at the aircraft's place on the ground
+	// (on a bridge there: on the bridge), gets a new locomotor of its
+	// type's class and is unlimboed facing north; when that fails it is
+	// put back on board. Put down, it is no longer on a Carryall, its sight
+	// is taken back and given anew, the map is revealed around the aircraft
+	// by its sight, the aircraft's radio contact with it is ended
+	// (RequestUntether, NotifyUnlink) and the aircraft heads for a nearby
+	// cell (TechnoClass::NearbyLocation), or nowhere without one. Named by
+	// behavior.
+	void Drop_Off_Cargo();
+	// (?) One paratrooper jumps: the first passenger, half a cell to the
+	// left or right of the aircraft's facing (by the parity of the
+	// ammunition left, which drops by one), on a free infantry spot of the
+	// cell there at the aircraft's height, by parachute (slot 58). Then the
+	// ChuteSound plays, the trooper leaves the aircraft's team, the
+	// aircraft has 5 paradrops again and its rearm timer starts now. When
+	// the cell is taken, no spot is free or the parachute fails, the
+	// trooper is back on board, undiscovered (slot 71), and the ammunition
+	// as it was. Named by behavior.
+	void Drop_Paratrooper();
+	// Where to fire at `target` from (YRpp's name): none without a target;
+	// the target itself for a strafing aircraft (IFlyControl slot 6).
+	// Otherwise rings around the target, from the weapon's range (weapon
+	// 0, slot 90) less a cell inward by a cell while more than a cell,
+	// each tried at 16 directions: a cell inside the usable area (with the
+	// level check) that is free to land on (Is_Landing_Spot_Free, the
+	// aircraft counted) and, in a campaign, for an aircraft that is not
+	// Spawned, has AltFlags bit 0x10. The first ring with such cells gives
+	// the one nearest (in X and Y) the destination of a moving target
+	// (a foot with one), or else the aircraft, and the one that was best
+	// before it; even odds pick between those two (the scenario's
+	// generator; the best alone when there is only one). None found:
+	// none.
+	AbstractClass * FindFireLocation(AbstractClass * target);
+
+	// The scenario's [Aircraft] section, one aircraft a line: house, type,
+	// health in 256ths, cell (x,y, or one packed number before
+	// NewINIFormat 4), facing in 256ths, mission, tag, veterancy, group and
+	// the two recruitable flags, comma separated. ReadINI makes an aircraft
+	// of each line with a known house and type (unlimboed at the cell's
+	// center; one that cannot be is deleted), its health the fraction of
+	// its Strength (full within 3, at least 1), and starts its mission at
+	// once. WriteINI replaces the section with every living aircraft on
+	// the map, keyed by its position in Array.
+	static void ReadINI(CCINIClass * ini);
+	static void WriteINI(CCINIClass * ini);
+
+	// Slot 64 (+0x100): `techno` (the passenger leaving) is put down next to
+	// the aircraft, in the first of eight neighbouring cells (in the order
+	// of the table at 0x817A58) it can take (slot 107 answers 0), facing
+	// that way; when it is placed it queues Move to the cell (0, 0) (the
+	// destination cell is never filled in: quirk kept), and when the
+	// aircraft's link request (RequestLink) is answered positively the
+	// aircraft asks its first link to unload. `cell` is not read. 1 when
+	// placed, else 0.
+	int KickOutUnit(TechnoClass * techno, CellStruct cell) override;
+
+	// Slot 72 (+0x120): reveals the map around the aircraft: on the ground
+	// one cell, in the air its type's Sight (twice, the second pass with
+	// the increase flag), passing both arguments' low bytes on. An aircraft
+	// in the air without Sight lifts the fog only (with FogOfWar on), by
+	// the rules' AircraftFogReveal, checking heights while below half the
+	// rules' FlightLevel.
+	void See(unsigned unknown1, unsigned unknown2) override;
+
+	// Slot 107 (+0x1AC): 0 (free) or 7 (no). A team aircraft moving off
+	// the map may fly anywhere off the usable area. The cell's first
+	// object, when it is a techno of a house not allied with the aircraft's
+	// that is cloaked, or any while the scenario is loading, or an
+	// Invisible building, does not block it; otherwise the cell must be
+	// clear for a Winged mover. In a campaign the player's aircraft, unless
+	// Spawned, does not enter a shrouded cell.
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
+
+	// Slot 240 (+0x3C0): TechnoClass's answer, when that is 0 (OK): 1 (AMMO)
+	// for an aircraft that had passengers and has none left; then, unless
+	// it is a Fighter (IFlyControl slot 7), 2 (FACING) when its body
+	// (SecondaryFacing) is more than 0x800 off the direction to `target`.
+	int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange) override;
+
+	// Slot 243 (+0x3CC): an aircraft with passengers drops one
+	// (Drop_Paratrooper) and fires nothing. Otherwise TechnoClass's shot;
+	// a straight projectile (ROT 0) flies level along the body
+	// (SecondaryFacing) at the apparent speed, one of ROT 1 straight at
+	// the target at weapon 0's Speed. When the player's aircraft fires
+	// from near a shrouded place, or at one, the ground around it is
+	// revealed (AttackingAircraftSightRange). A kamikaze goes away
+	// (UnInit) after the shot, made or not.
+	BulletClass * Fire(AbstractClass * target, int weaponIndex) override;
+
+	// The destructor and, in the vtable (slot 8), its deleting variant:
+	// during a game (Game::IsActive) an aircraft with a type tells its
+	// owner to recheck the tech tree when the type became temporarily
+	// unbuildable, kills its passengers, leaves its team, is no longer
+	// tracked by the owner and leaves the map (FootClass::Limbo); its type
+	// is then cleared. Always: it is announced gone, leaves Array and the
+	// target index, and is no longer alive. FootClass's destructor follows.
+	~AircraftClass() override;
 
 	// Slot 123 (+0x1EC): starting the queued mission drops the lock, except
 	// on a spy plane's approach; then MissionClass's body.
@@ -135,6 +349,50 @@ public:
 	// that is -1); Health and EstimatedHealth are its Strength. Last the
 	// owner counts the aircraft (HouseClass::AddTracking).
 	void Init() override;
+
+	// (?) A place to land at or near `target`: `target` itself for none,
+	// while the team moves off the map, when the aircraft may land there
+	// (FootClass slot 340) and its cell is free (Is_Landing_Spot_Free,
+	// the aircraft not counted), during the scenario's set-up, or when no
+	// ring around it offers one. The rings: up to the rules' word at
+	// +0x1478 in cells (32 by default), ring r tried at eight directions an
+	// eighth of a turn apart from a random start (the scenario's
+	// generator), each cell inside the usable area and other than the one
+	// tried before it taken when the aircraft may land there and it is
+	// free. Named by behavior.
+	AbstractClass * Good_Landing_Spot(AbstractClass * target);
+	// (?) Whether `cell` is free to land on: always outside the usable
+	// area, and for an AirportBound type; a Spawned type refuses the cell
+	// of a carrier (a techno with a spawn manager) or of another Spawned
+	// one. Otherwise no object on the map (in FootClass::Array, not in
+	// limbo; the aircraft itself only with `includeSelf`; a Carryall's
+	// unit it is heading for left out) stands on `cell` or heads for it.
+	// Named by behavior.
+	bool Is_Landing_Spot_Free(CellStruct const & cell, bool includeSelf) const;
+	// (?) A cell to wait at near a dock. With docks in the type's Dock list:
+	// among the owner's buildings on the map, the nearest (the first dock
+	// type's counting at a quarter of its distance) with a free cell near it
+	// (NearByLocation, 3 by 3, ground zone); within a cell of it, a free
+	// cell beside the aircraft instead (1 by 1, not checked). Otherwise the
+	// nearest other aircraft of the house on the map with a free cell near
+	// it (1 by 1), and failing that the cell under the aircraft. Named by
+	// behavior.
+	AbstractClass * Nearby_Dock_Spot();
+	// Slot 330 (+0x528), YRpp FootClass::TryNearestDockBuilding. FootClass
+	// does not declare the slot (MERGE: becomes its override; YRpp makes it
+	// const, but the aircraft's body writes DockNowHeadingTo). An
+	// AirportBound aircraft keeps the dock it heads for while that answers
+	// QueryCanEnter (15) with AnswerPositive (slot 158), and otherwise
+	// forgets it; then FootClass's search (0x4DF040, its second argument
+	// 0 whatever was asked) picks the dock it heads for now, the answer.
+	BuildingClass * TryNearestDockBuilding(DynamicVectorClass<BuildingTypeClass *> const * types, int unknown2, int unknown3);
+
+	// (?) The facing (16 bits) of the elevation of `vector`: atan2 of Z
+	// over the horizontal length (sqrt of X squared plus Y squared), less a
+	// quarter turn, in facing units, truncated; written into `result`,
+	// which is returned. A method of Vector3D<double> in the executable
+	// (MERGE: belongs with Vector3D<double>); named by behavior.
+	static DirStruct * Pitch_Facing(DirStruct * result, Vector3D<double> const & vector);
 
 	// (?) [AudioVisual] PoseDir of the rules: the facing an aircraft takes
 	// on its pad (BuildingClass code asks through this). A free function

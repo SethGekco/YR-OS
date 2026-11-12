@@ -79,6 +79,13 @@ template InfantryTypeClass const * VectorClass<InfantryTypeClass const *>::GetIt
 
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
+#include "rules/rulesclass.h"
+
+// gamemd 0x524790 InfantryTypeClass::GetRepairStep() const
+int InfantryTypeClass::GetRepairStep() const
+{
+	return RulesClass::Instance->IRepairStep; // 0x8871E0; +0x16D8
+}
 
 // gamemd 0x524C70 InfantryTypeClass::GetClassID(ClassID *) const
 long InfantryTypeClass::GetClassID(ClassID * id) const

@@ -10,7 +10,6 @@
 #include "house/houseclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_units.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
@@ -363,7 +362,7 @@ BulletClass * UnitClass::Fire(AbstractClass * target, int weaponIndex)
 	if (GetFireError(target, weaponIndex, true) != 0) { // slot 240
 		return nullptr;
 	}
-	BulletClass * const bullet = Seam::TechnoClass_Fire(this, target, weaponIndex); // 0x6FDD50
+	BulletClass * const bullet = TechnoClass::Fire(target, weaponIndex); // 0x6FDD50
 	if (bullet == nullptr) {
 		return nullptr;
 	}

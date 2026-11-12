@@ -27,6 +27,8 @@
 #include "team/teamtypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
@@ -52,6 +54,13 @@ public:
 	int ErrorsAsked = 0;
 	AbstractClass * LastErrorTarget = nullptr;
 	int LastErrorWeapon = -1;
+};
+
+// An infantry firer whose fire error (slot 239) is always none.
+class Sapper : public FakeInfantry
+{
+public:
+	int GetFireErrorWithoutRange(AbstractClass *, int) override { return 0; }
 };
 
 // A building whose weapon fires from `Rise` leptons above its Location.
@@ -334,6 +343,30 @@ void TestRetaliate()
 		Check("computer elite C4", me.CanRetaliateToAttacker(building, nullptr));
 		fx->mine->EliteAbilities.Flags[14] = false;
 		me.Veterancy.Veterancy = 0.0f;
+
+		// A human's infantry whose type plants C4 (InfantryTypeClass::C4,
+		// +0xEC2) leaves buildings alone, but not units; without the flag
+		// it answers the building (wave 13a: the field is declared).
+		static InfantryTypeClass * const sappers = new InfantryTypeClass;
+		sappers->CanRetaliate = true;
+		sappers->Strength = 100;
+		sappers->Weapon[0].WeaponType = &fx->gun;
+		Sapper sapper;
+		sapper.Type = sappers;
+		sapper.Owner = &fx->me;
+		sapper.IsAlive = true;
+		sapper.Health = 100;
+		sapper.InLimbo = false;
+		sapper.Location = Center(3, 3);
+		sapper.CurrentMission = Mission::Guard;
+		fx->me.IsHumanPlayer = true;
+		Check("human infantry against building", sapper.CanRetaliateToAttacker(building, nullptr));
+		sappers->C4 = true;
+		Check("human C4 infantry against building", !sapper.CanRetaliateToAttacker(building, nullptr));
+		Check("human C4 infantry against unit", sapper.CanRetaliateToAttacker(&them, nullptr));
+		fx->me.IsHumanPlayer = false;
+		Check("computer C4 infantry against building", sapper.CanRetaliateToAttacker(building, nullptr));
+		sappers->C4 = false;
 	}
 
 	// A human's unit that deploys into artillery holds its fire.

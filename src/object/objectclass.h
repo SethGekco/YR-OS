@@ -347,6 +347,18 @@ public:
 	virtual void RegisterDestruction(TechnoClass * destroyer);
 	virtual void RegisterKill(HouseClass * destroyer);
 
+	// Slot 58 (+0xE8): drops the object by parachute at `coords` (YRpp's
+	// name). False, with nothing placed, outside the usable area, on a
+	// bridge head whose bridge is down, for a techno that cannot stand in
+	// the cell (its movement zone and speed type, as on a bridge at any
+	// level) or when Unlimbo (facing south) fails; IsFallingDown is set
+	// from the area test on and OnBridge on a bridge head. Otherwise the
+	// object stands at `coords` under a parachute: a bullet under
+	// [General] BombParachute (not kept), anything else under Parachute 75
+	// leptons higher, kept in Parachute and drawn with the object's remap
+	// palette and its cell's light. True. InfantryClass overrides it.
+	virtual bool SpawnParachuted(CoordStruct const & coords);
+
 	// Slot 59 (+0xEC), YRpp's name: the ground went from under the object
 	// (a bridge blown up): it starts to fall and explodes on landing
 	// (IsFallingDown and IsABomb set), is taken off the map's cells (slot
@@ -538,11 +550,11 @@ public:
 	// `preventPassengerEscape` is not read. `attacker` is read as a
 	// TechnoClass (its Owner) at the kill.
 	//
-	// TechnoClass (0x701900), FootClass (0x4D7330), BuildingClass
-	// (0x442230), InfantryClass (0x517FA0), UnitClass (0x737C90),
-	// AircraftClass (0x4165C0) and TerrainClass (0x71B920) override it
-	// with bodies that are not converted (pure there; tests/fakes.h
-	// records the call).
+	// TechnoClass (0x701900) and BuildingClass (0x442230) override it
+	// with converted bodies; FootClass (0x4D7330), InfantryClass
+	// (0x517FA0), UnitClass (0x737C90), AircraftClass (0x4165C0) and
+	// TerrainClass (0x71B920) with bodies that are not converted (pure
+	// there; tests/fakes.h records the call).
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse);
 
@@ -673,18 +685,6 @@ public:
 	// behavior (YRpp does not list 0x5F5C60); the other health functions
 	// below inline the same quotient.
 	double GetHealthPercentage() const;
-
-	// Drops the object by parachute at `coords` (YRpp's name). False, with
-	// nothing placed, outside the usable area, on a bridge head whose
-	// bridge is down, for a techno that cannot stand in the cell (its
-	// movement zone and speed type, as on a bridge at any level) or when
-	// Unlimbo (facing south) fails; IsFallingDown is set from the area
-	// test on and OnBridge on a bridge head. Otherwise the object stands
-	// at `coords` under a parachute: a bullet under [General]
-	// BombParachute (not kept), anything else under Parachute 75 leptons
-	// higher, kept in Parachute and drawn with the object's remap palette
-	// and its cell's light. True.
-	bool SpawnParachuted(CoordStruct const & coords);
 
 	// Health = Strength * percentage truncated, at least 1; zero or less
 	// (or a NaN) empties it.

@@ -64,6 +64,9 @@ public:
 	// gamemd 0x5247A0 InfantryTypeClass::GetRepairStepCost() const
 	int GetRepairStepCost() const override { return 0; }
 
+	// Slot 45 (+0xB4): a soldier heals by the rules' IRepairStep.
+	int GetRepairStep() const override;
+
 	// Slot 16 (+0x40): mov eax, [ecx+0xDF8].
 	// gamemd 0x524D60 InfantryTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
@@ -94,9 +97,12 @@ public:
 	bool Fearless = false;     // +0xEBC  never panics
 	bool Crawls = false;       // +0xEBD  may go prone (the Down sequence)
 	bool Infiltrate = false;   // +0xEBE  walks into the buildings it is sent at
+	bool Fraidycat = false;    // +0xEBF  panics after firing (InfantryClass::Fire)
+	bool C4 = false;           // +0xEC2  YRpp's name; plants C4 on the buildings it is sent at
 	bool Engineer = false;     // +0xEC3  InfantryClass::IsEngineer reads it
 	bool Agent = false;        // +0xEC4  a spy: infiltrates Spyable buildings rather than Capturable ones
 	bool VehicleThief = false; // +0xEC6  hijacks vehicles; one inside a vehicle still counts toward the BuildLimit (HouseClass::CanBuild)
 	bool Deployer = false;     // +0xEC8  may deploy (InfantryClass::IsDeployed)
+	bool UseOwnName = false;   // +0xECA  YRpp's name; a unit with it as its driver is named after the infantry (UnitClass::GetUIName)
 	bool JumpJetTurn = false;  // +0xECB  YRpp's name; a jumpjet soldier that turns to fire cannot fire while its locomotor moves (InfantryClass::GetFireError)
 };

@@ -7,8 +7,10 @@
 // Expected values by hand from the disassembly; the cells the map's cell
 // walk visits on the 16 x 16 test map come from the small Python model
 // w11m_map_test.cpp names (84 cells, Walked below). The display's slot 39
-// (DisplayClass::MapCellVisibility 0x4AA050, the lower range's) is a
-// forwarding seam whose handler records the cells it is given.
+// (DisplayClass::MapCellVisibility 0x4AA050, converted in wave 13a) maps
+// each cell: a cell counts as mapped once its Mapped bit is set, and a
+// vehicle standing in a mapped cell is discovered by the house the cell is
+// mapped for (MapClass::RevealCheck), which shows that house.
 #include "w10a_world.h"
 
 #include "display/displayclass.h"
@@ -158,11 +160,44 @@ struct Mode : MPGameModeClass
 	bool Answer;
 };
 
-struct Mapped
+// Every cell unmapped again (the map bits and the shroud pictures).
+void Unmapped()
 {
-	std::vector<CellStruct> Cells;
-	bool AllOnDisplay = true;
-	bool AllForPlayer = true;
+	for (int y = 0; y < World::Side; ++y) {
+		for (int x = 0; x < World::Side; ++x) {
+			world.At(x, y).AltFlags &= ~MappedNoFog;
+			world.At(x, y).Visibility = -2;
+		}
+	}
+}
+
+int MappedCount()
+{
+	int count = 0;
+	for (int y = 0; y < World::Side; ++y) {
+		for (int x = 0; x < World::Side; ++x) {
+			count += (world.At(x, y).AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0 ? 1 : 0;
+		}
+	}
+	return count;
+}
+
+// A vehicle standing in the walked cell (6, 6) that records who discovered
+// it (slot 102).
+struct Witness : FakeUnit
+{
+	Witness()
+	{
+		Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 0};
+		world.At(6, 6).FirstObject = this;
+	}
+	~Witness() { world.At(6, 6).FirstObject = nullptr; }
+	bool DiscoveredBy(HouseClass * house) override
+	{
+		Finder = house;
+		return true;
+	}
+	HouseClass * Finder = nullptr;
 };
 
 // Clears the shroud for the player in a game of the given kind and mode
@@ -175,39 +210,24 @@ bool ClearedBut(HouseClass & player, int gameMode, MPGameModeClass * mode, std::
 	MPGameModeClass * const savedGame = session.MPGameMode;
 	session.GameMode = gameMode;
 	session.MPGameMode = mode;
-	Mapped mapped;
-	Pending::Handler visibility(0x4AA050, [&mapped, &player](DisplayClass * self, CellStruct const * cell, HouseClass * house) {
-		mapped.Cells.push_back(*cell);
-		mapped.AllOnDisplay = mapped.AllOnDisplay && self == &DisplayClass::Instance;
-		mapped.AllForPlayer = mapped.AllForPlayer && house == &player;
-		return true;
-	});
+	Unmapped();
+	Witness witness;
 	player.Visionary = 0;
 	Map().ClearShroud(&player);
 	session.GameMode = savedMode;
 	session.MPGameMode = savedGame;
-	int expected = 0;
+	bool ok = true;
 	for (int y = 0; y < World::Side; ++y) {
 		for (int x = 0; x < World::Side; ++x) {
 			bool keep = !Walked(x, y);
 			for (CellStruct const & cell : kept) {
 				keep = keep || (cell.X == x && cell.Y == y);
 			}
-			if (keep) {
-				continue;
-			}
-			++expected;
-			int seen = 0;
-			for (CellStruct const & cell : mapped.Cells) {
-				seen += cell.X == x && cell.Y == y ? 1 : 0;
-			}
-			if (seen != 1) {
-				return false;
-			}
+			bool const mapped = (world.At(x, y).AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0;
+			ok = ok && mapped == !keep;
 		}
 	}
-	return player.Visionary == 1 && mapped.AllOnDisplay && mapped.AllForPlayer
-		&& static_cast<int>(mapped.Cells.size()) == expected;
+	return player.Visionary == 1 && ok && witness.Finder == &player;
 }
 
 void TestClearShroud()
@@ -217,12 +237,7 @@ void TestClearShroud()
 	HouseClass & player = houses.player;
 	HouseClass & other = houses.other;
 	{
-		// (Handlers do not nest: each test installs and removes its own.)
-		int calls = 0;
-		Pending::Handler none(0x4AA050, [&calls](DisplayClass *, CellStruct const *, HouseClass *) {
-			++calls;
-			return true;
-		});
+		Unmapped();
 
 		// Another house: only its MapIsClear is set.
 		other.MapIsClear = false;
@@ -230,12 +245,12 @@ void TestClearShroud()
 		player.Visionary = 0;
 		Map().ClearShroud(&other);
 		Check("clear: another house gains MapIsClear only", other.MapIsClear && !player.MapIsClear
-			&& player.Visionary == 0 && calls == 0);
+			&& player.Visionary == 0 && MappedCount() == 0);
 
 		// A player who sees all already: MapIsClear, nothing mapped.
 		player.Visionary = 1;
 		Map().ClearShroud(&player);
-		Check("clear: a Visionary player, MapIsClear only", player.MapIsClear && player.Visionary == 1 && calls == 0);
+		Check("clear: a Visionary player, MapIsClear only", player.MapIsClear && player.Visionary == 1 && MappedCount() == 0);
 	}
 
 	// A campaign: every walked cell is mapped once.
@@ -257,15 +272,11 @@ void TestClearShroud()
 	// No house (the team script step): the map anyway, for the player.
 	player.MapIsClear = false;
 	Check("clear: no house, the map anyway", [&]() {
-		Mapped mapped;
-		Pending::Handler visibility(0x4AA050, [&mapped](DisplayClass *, CellStruct const * cell, HouseClass * house) {
-			mapped.Cells.push_back(*cell);
-			mapped.AllForPlayer = mapped.AllForPlayer && house == HouseClass::CurrentPlayer;
-			return false;
-		});
+		Unmapped();
+		Witness witness;
 		player.Visionary = 0;
 		Map().ClearShroud(nullptr);
-		return mapped.Cells.size() == 84 && mapped.AllForPlayer && player.Visionary == 1 && !player.MapIsClear;
+		return MappedCount() == 84 && witness.Finder == HouseClass::CurrentPlayer && player.Visionary == 1 && !player.MapIsClear;
 	}());
 }
 
@@ -291,18 +302,15 @@ void TestMegawealth()
 	world.Reset();
 	Houses houses;
 	HouseClass & player = houses.player;
-	int calls = 0;
-	Pending::Handler visibility(0x4AA050, [&calls, &player](DisplayClass *, CellStruct const *, HouseClass * house) {
-		calls += house == &player ? 1 : 0;
-		return true;
-	});
+	Unmapped();
+	Witness witness;
 	player.Visionary = 0;
 	player.MapIsClear = false;
 	Wealth mode;
 	// Slot 35: the map cleared with no house (the player's MapIsClear is
 	// not set), every walked cell mapped for the player; true.
 	Check("megawealth: true", mode.MPMegawealthClass::vt_entry_8C());
-	Check("megawealth: the map cleared for the player", calls == 84 && player.Visionary == 1 && !player.MapIsClear);
+	Check("megawealth: the map cleared for the player", MappedCount() == 84 && witness.Finder == &player && player.Visionary == 1 && !player.MapIsClear);
 }
 
 } // namespace

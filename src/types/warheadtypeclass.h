@@ -5,6 +5,7 @@
 
 class ParticleSystemTypeClass;
 class AnimTypeClass;
+class VoxelAnimTypeClass;
 
 // A warhead's rules ([Warheads] in rulesmd.ini): an AbstractTypeClass (0x98
 // bytes) followed by the warhead keys, 0x1D0 bytes in all. Only the fields
@@ -27,6 +28,12 @@ public:
 	// WarheadTypeClass::Array at 0x8874C0 (MERGE when the vector exists).
 	static WarheadTypeClass ** ArrayItems;  // 0x8874C4
 	static int ArrayCount;                  // 0x8874D0
+
+	// The destructor (slot 8, the deleting variant): the expired pointer
+	// is announced (AbstractClass::AnnounceExpiredPointer, `removed`), the
+	// type leaves Array and the invalid-type notification list, then the
+	// member lists and AbstractTypeClass's part go.
+	~WarheadTypeClass() override;
 
 	// gamemd 0x75E500 WarheadTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WarheadType; }
@@ -89,4 +96,11 @@ public:
 	int ShakeXhi = 0;          // +0x180
 	int ShakeYlo = 0;          // +0x184
 	int ShakeYhi = 0;          // +0x188
+	// YRpp TypeLists (their DynamicVectorClass bases): the voxel debris
+	// thrown and the most of each; read by the INI loader (not converted),
+	// freed by the destructor.
+	DynamicVectorClass<VoxelAnimTypeClass *> DebrisTypes; // +0x18C (Count +0x19C)
+	DynamicVectorClass<int> DebrisMaximums; // +0x1A8 (Count +0x1B8)
+	int MaxDebris = 0;         // +0x1C4
+	int MinDebris = 0;         // +0x1C8
 };

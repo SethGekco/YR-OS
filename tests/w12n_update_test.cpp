@@ -12,7 +12,8 @@
 // error scripted through slot 240), the visceroid's frames, merging and
 // wandering (0x737180, the cell question of slot 107 scripted), the death
 // blast's animations (Explode 0x738680) and the vehicle's shot (slot 243,
-// 0x741340, around the TechnoClass::Fire seam 0x6FDD50). Random draws are
+// 0x741340, around TechnoClass::Fire 0x6FDD50, whose projectile comes
+// from a recorded class factory and launches at once). Random draws are
 // predicted with a copy of the scenario's generator. Directions: east of a
 // unit is 0x3FFF (GetTargetDirection, converted: angle 0 chopped).
 #include "w12n_common.h"
@@ -22,7 +23,8 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
-#include "runtime/pending.h"
+#include "housetype/housetypeclass.h"
+#include "platform/com.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 
@@ -32,10 +34,39 @@ namespace {
 
 World * world = nullptr;
 
+// The projectiles TechnoClass::Fire makes: BulletTypeClass::CreateBullet
+// asks the class factory (0x46B050), which answers `nextShot` (a failure
+// while it is null); the launch (slot 124) is recorded and always taken.
+struct Shot : FakeBullet
+{
+	bool MoveTo(CoordStruct const &, Vector3D<double> const &) override
+	{
+		++Launches;
+		return true;
+	}
+	int Launches = 0;
+};
+
+ClassID const BulletClassId{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+Shot * nextShot = nullptr;
+int shotsMade = 0;
+
+long MakeShot(ClassID const &, void ** out)
+{
+	++shotsMade; // asked for, made or not
+	if (nextShot == nullptr) {
+		*out = nullptr;
+		return static_cast<long>(0x80004005u); // E_FAIL
+	}
+	*out = static_cast<BulletClass *>(nextShot);
+	return 0;
+}
+
 struct Things
 {
 	HouseClass House;
 	HouseClass Enemy;
+	HouseTypeClass Country; // the target's country (armor 1), for the shot's damage estimate
 	UnitTypeClass Type;
 	UnitTypeClass TargetType;
 	WeaponTypeClass Weapon;
@@ -252,13 +283,30 @@ void TestCanDeploy(Things & t)
 	t.Type.DeploysInto = nullptr;
 }
 
+// The real shot (TechnoClass::Fire) estimates its damage against the
+// target (EstimateDamage), which asks the target's country and the
+// firer's ArmorMultiplier; both are given for the firing tests and taken
+// away again after them.
+void GiveArmor(Things & t)
+{
+	t.Enemy.Type = &t.Country;
+	t.Unit.ArmorMultiplier = 1.0;
+}
+
+void TakeArmor(Things & t)
+{
+	t.Enemy.Type = nullptr;
+	t.Unit.ArmorMultiplier = 0.0;
+}
+
 void TestFiring(Things & t)
 {
-	int fired = 0;
-	Pending::Handler fire(0x6FDD50, [&fired](TechnoClass *, AbstractClass *, int) -> BulletClass * {
-		++fired;
-		return nullptr;
-	});
+	GiveArmor(t);
+	static Shot shot;
+	nextShot = &shot;
+	shotsMade = 0;
+	Platform_RegisterComClass(BulletClassId, MakeShot);
+	int & fired = shotsMade;
 
 	Arm(t);
 	t.Unit.ErrorScripted = true;
@@ -385,7 +433,7 @@ void TestFiring(Things & t)
 	t.Unit.TurretAnimFrame = 0;
 	t.Unit.UpdateFiring();
 	CheckIs("firing: no target, nothing", t.Unit.TurretAnimFrame, 0);
-	t.Unit.ErrorScripted = false;
+	t.Unit.ErrorScripted = false;	TakeArmor(t);
 }
 
 void TestVisceroid(Things & t)
@@ -532,26 +580,20 @@ void TestExplode(Things & t)
 void TestFire(Things & t)
 {
 	Arm(t);
-	static FakeBullet bullet;
-	bullet.Type = &t.Bullet;
-	int fired = 0;
-	TechnoClass * firer = nullptr;
-	AbstractClass * aimed = nullptr;
-	int weaponAsked = -1;
-	BulletClass * answer = &bullet;
-	Pending::Handler fire(0x6FDD50, [&](TechnoClass * self, AbstractClass * target, int weapon) -> BulletClass * {
-		++fired;
-		firer = self;
-		aimed = target;
-		weaponAsked = weapon;
-		return answer;
-	});
+	GiveArmor(t);
+	static Shot bullet;
+	nextShot = &bullet;
+	shotsMade = 0;
+	Platform_RegisterComClass(BulletClassId, MakeShot);
+	int & fired = shotsMade;
 	t.Unit.ErrorScripted = true;
 	t.Unit.FireError = 0;
 	t.Type.FiringFrames = 3;
 	t.Unit.CurrentFiringFrame = -1;
 	Check("fire: the bullet", t.Unit.Fire(&t.Target, 0) == &bullet);
-	Check("fire: TechnoClass's shot asked", fired == 1 && firer == &t.Unit && aimed == &t.Target && weaponAsked == 0);
+	Check("fire: TechnoClass's shot made and launched", fired == 1 && bullet.Owner == &t.Unit
+		&& bullet.Target == &t.Target && bullet.Type == &t.Bullet && bullet.WeaponType == &t.Weapon
+		&& bullet.Launches == 1);
 	CheckIs("fire: firing frames start", t.Unit.CurrentFiringFrame, 5);
 
 	// A sync frame due for the burst: the firing frame stays.
@@ -602,7 +644,7 @@ void TestFire(Things & t)
 	BulletClass::ScalableBullets.Clear();
 
 	fired = 0;
-	answer = nullptr;
+	nextShot = nullptr;
 	t.Unit.CurrentFiringFrame = -1;
 	Check("fire: no bullet", t.Unit.Fire(&t.Target, 0) == nullptr && fired == 1 && t.Unit.CurrentFiringFrame == -1);
 	t.Unit.FireError = 5;
@@ -611,6 +653,8 @@ void TestFire(Things & t)
 	t.Unit.FireError = 0;
 	Check("fire: no weapon: no shot", t.Unit.Fire(&t.Target, 1) == nullptr && fired == 0);
 	t.Unit.ErrorScripted = false;
+	TakeArmor(t);
+	Platform_ClearComClasses();
 }
 
 } // namespace

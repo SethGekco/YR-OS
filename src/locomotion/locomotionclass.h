@@ -300,7 +300,25 @@ public:
 	// shift for a sideways angle above zero) and turns it about X by the
 	// sideways angle and about Y by the forward one (the linked object's
 	// AngleRotatedSideways / AngleRotatedForwards, its type's scales).
-	Matrix3D Tilted_Draw_Matrix(VoxelIndexKey * key);
+	// With `ramp` (the Drive and Ship bodies) the result is lift * ramp *
+	// base * tilt, multiplied in that order from the left.
+	Matrix3D Tilted_Draw_Matrix(VoxelIndexKey * key, Matrix3D const * ramp = nullptr);
+
+	// Not a game function: the Draw_Matrix body Drive and Ship share
+	// (0x4AFF60, 0x69F670, instruction for instruction the same after
+	// renaming addresses), given their slope fields. How far the body has
+	// tipped onto its new slope is 1 with no `slopeRate`, else (rate -
+	// frames left on `slopeTimer`) / rate. The slope matrix is the
+	// identity, VoxelRampMatrix[currentRamp] for a ramp other than 0, or,
+	// while the body is still tipping, the blend from `previousRamp` to
+	// `currentRamp` (BlendVoxelRampMatrix). Fully tipped and upright
+	// (either angle under 0.005 radians either way): the cache key, unless
+	// -1, becomes key * 64 + currentRamp, and the result is slope * base
+	// (base: LocomotionClass::Draw_Matrix). Otherwise Tilted_Draw_Matrix
+	// with the slope matrix. Quirk kept: on the upright path the body is
+	// fully tipped, so the blend there is never taken.
+	Matrix3D Sloped_Draw_Matrix(VoxelIndexKey * key, int currentRamp, int previousRamp, CDTimerClass const & slopeTimer,
+		int slopeRate);
 
 	// Not game functions: the object's memory image as the executable lays
 	// it out, `Size()` bytes (see the class comment). Pack_Image fills a
@@ -339,3 +357,19 @@ public:
 	// pseudocode never writes. Named by behavior.
 	static CoordStruct DefaultDestination; // 0xABCC78
 };
+
+struct Quaternion;
+
+// (?) The 21 slope rotations as quaternions, beside VoxelRampMatrix: a
+// zero-initialized table at 0xB43188 that start-up code (0x754B70, not
+// converted) fills. Named by behavior. MERGE: belongs with VoxelRampMatrix
+// in graphics/matrix3d.
+extern Quaternion VoxelRampQuaternion[21];
+
+// (?) The slope matrix part way from ramp `from` to ramp `to`: for the same
+// ramp VoxelRampMatrix[to]; otherwise the rotation of the quaternion
+// VoxelRampQuaternion[from] slerped toward VoxelRampQuaternion[to] by
+// `ratio` (taken as a float). Written to `out` and returned. A __fastcall
+// free function in the original (out in ECX, from in EDX). Named by
+// behavior. MERGE: belongs with CopyVoxelRampMatrix in graphics/matrix3d.
+Matrix3D * BlendVoxelRampMatrix(Matrix3D * out, int from, int to, double ratio);

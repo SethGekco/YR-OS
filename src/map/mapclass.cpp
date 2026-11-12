@@ -913,6 +913,19 @@ CoordStruct * MapClass::GetRandomCoordsNear(CoordStruct & result, CoordStruct co
 	return &result;
 }
 
+// gamemd 0x49F550 MapClass::AdjacentCoordsAtHeight(CoordStruct &, CoordStruct const &, int) (?)
+CoordStruct * MapClass::AdjacentCoordsAtHeight(CoordStruct & result, CoordStruct const & coords, int direction)
+{
+	CoordStruct const there{coords.X + Unsorted::AdjacentCoord[direction].X, // 0x89F6D8
+		coords.Y + Unsorted::AdjacentCoord[direction].Y, coords.Z};
+	int const above = coords.Z - Instance.GetZPos(coords); // 0x578080
+	int const z = Instance.GetZPos(there) + above;
+	result.X = there.X;
+	result.Y = there.Y;
+	result.Z = z;
+	return &result;
+}
+
 // gamemd 0x4AA2B0 MapClass::NextObject(ObjectClass *)
 ObjectClass * MapClass::NextObject(ObjectClass * current) const
 {

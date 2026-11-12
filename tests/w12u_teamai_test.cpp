@@ -397,19 +397,31 @@ void TestRunForShroud()
 	Member a;
 	Ready(a, 6, 6);
 	Link(team, {&a});
-	AbstractClass * from = nullptr;
+	// Every cell mapped but (9, 9) (and the cell off the map): the
+	// shrouded cell found near the spawn cell (MapClass::ShroudedCellNear,
+	// converted in wave 13a) is that one.
+	unsigned const mapped = static_cast<unsigned>(AltCellFlag::Mapped);
+	for (int y = 0; y < World::Side; ++y) {
+		for (int x = 0; x < World::Side; ++x) {
+			theWorld->At(x, y).AltFlags |= mapped;
+		}
+	}
+	theWorld->At(9, 9).AltFlags &= ~mapped;
+	unsigned const invalidFlags = MapClass::InvalidCell.AltFlags;
+	MapClass::InvalidCell.AltFlags |= mapped;
 	CellClass * const answer = &theWorld->At(9, 9);
-	Pending::Handler h(0x580BC0, [&](MapClass * map, AbstractClass * object) -> CellClass * {
-		from = map == &MapClass::Instance ? object : nullptr;
-		return answer;
-	});
 	Run(team, 22, 0, true);
-	Check("22: a cell near the spawn cell is the target", from != nullptr && from == team.SpawnCell
+	Check("22: the shrouded cell near the spawn cell is the target", team.SpawnCell != nullptr
 		&& team.QueuedFocus == answer);
-	from = nullptr;
 	team.QueuedFocus = nullptr;
 	Run(team, 22, 0, false);
-	Check("22: not again after the first pass", from == nullptr);
+	Check("22: not again after the first pass", team.QueuedFocus == nullptr);
+	MapClass::InvalidCell.AltFlags = invalidFlags;
+	for (int y = 0; y < World::Side; ++y) {
+		for (int x = 0; x < World::Side; ++x) {
+			theWorld->At(x, y).AltFlags &= ~mapped;
+		}
+	}
 	Unlink(team);
 }
 

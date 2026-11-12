@@ -1185,6 +1185,7 @@ void TechnoClass::ReleaseLocomotor(bool setTarget)
 #include "graphics/matrix3dmath.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "runtime/randomizer.h"
 #include "spawn/spawnmanagerclass.h"
 
@@ -1279,6 +1280,79 @@ CoordStruct * TechnoClass::GetFLH(CoordStruct * result, int weaponIndex, CoordSt
 	result->Y = cy + y;
 	result->Z = cz + z;
 	return result;
+}
+
+// gamemd 0x6F3D60 TechnoClass::vt_entry_300(CoordStruct *, DWORD) const
+CoordStruct * TechnoClass::vt_entry_300(CoordStruct * result, int weaponIndex) const
+{
+	(void)weaponIndex; // not read
+	TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+	// GetFLH's turn without the FLH: the turret's facing about Z, on the
+	// locomotor's draw matrix less the body's turn for a foot that has
+	// one (the test of `this` against null is kept by the compiler, and
+	// nothing reaches it here).
+	Matrix3D matrix;
+	double angle;
+	DirStruct buffer;
+	FootClass const * const foot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0 // +0x14
+		? static_cast<FootClass const *>(this) : nullptr;
+	if (foot != nullptr && foot->Locomotor != nullptr) { // +0x674
+		matrix = foot->Locomotor->Draw_Matrix(nullptr); // ILocomotion slot 9; 0x5AE610
+		int const turret = Direction32FromEast(*TurretFacing(&buffer)); // slot 170
+		int const body = Direction32FromEast(PrimaryFacing.Current()); // +0x388; 0x4C93D0
+		angle = FPU::Chop_Subtract(
+			FPU::Chop_Multiply(static_cast<double>(turret), -0.19634954084936207), // 0x7E4408
+			FPU::Chop_Multiply(static_cast<double>(body), -0.19634954084936207));
+	} else {
+		Matrix3D_MakeIdentity(&matrix); // 0x5AE860
+		int const turret = Direction32FromEast(*TurretFacing(&buffer));
+		angle = FPU::Chop_Multiply(static_cast<double>(turret), -0.19634954084936207);
+	}
+	Matrix3D_Translate(&matrix, IntToFloat(type->TurretOffset), 0.0f, 0.0f); // +0x720; 0x5AE890
+	Matrix3D_RotateZ(&matrix, FPU::Chop_To_Float(angle)); // 0x5AF1A0
+	Vector3D<float> const origin(0.0f, 0.0f, 0.0f);
+	Vector3D<float> turret;
+	Matrix3D_MatrixApply(&turret, &matrix, &origin); // 0x5AFB80
+	// The matrix's Y points the other way from the map's.
+	int const x = FPU::Ftol(static_cast<double>(turret.X)); // 0x7C5F00
+	int const y = FPU::Ftol(-static_cast<double>(turret.Y));
+	int const z = FPU::Ftol(static_cast<double>(turret.Z));
+	CoordStruct coordBuffer;
+	CoordStruct const * const coords = GetRenderCoords(&coordBuffer); // slot 43
+	result->X = coords->X + x;
+	result->Y = coords->Y + y;
+	result->Z = coords->Z + z;
+	return result;
+}
+
+// gamemd 0x70EF00 TechnoClass::CanDisguiseAs(AbstractClass *) const
+bool TechnoClass::CanDisguiseAs(AbstractClass * target) const
+{
+	TechnoClass * const self = const_cast<TechnoClass *>(this);
+	WeaponTypeClass const * const weapon = self->GetWeapon(SelectWeapon(target))->WeaponType; // slots 185, 254
+	if (weapon == nullptr) {
+		return false;
+	}
+	// The target's kind is asked without a null check.
+	if (target->WhatAmI() == AbstractType::Terrain) { // slot 11
+		return RulesClass::Instance->TreeTargeting || weapon->TerrainFire; // 0x8871E0 +0x17E9; +0x138
+	}
+	if (!weapon->TerrainFire) {
+		return false;
+	}
+	if (target->WhatAmI() == AbstractType::Cell) {
+		int const overlay = static_cast<CellClass const *>(target)->OverlayTypeIndex; // +0x44
+		if (overlay != -1 && OverlayTypeClass::ArrayItems[overlay]->IsARock) { // 0xA83D84; +0x2B5
+			return true;
+		}
+	}
+	if (target != nullptr && (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) {
+		ObjectClass const * const object = static_cast<ObjectClass const *>(target);
+		if (object->IsDisguised() && object->GetDisguiseHouse(true) == nullptr) { // slots 49, 52
+			return true;
+		}
+	}
+	return false;
 }
 
 // gamemd 0x6F9DB0 TechnoClass::GetOwningHouseIndex() const

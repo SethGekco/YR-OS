@@ -2,6 +2,9 @@
 
 #include "game/globals.h"
 #include "rules/rulesclass.h"
+#include "runtime/pending.h"
+
+#include <cstdlib>
 
 namespace Game {
 
@@ -22,6 +25,18 @@ int GetExplosionZAdjust(CoordStruct coords)
 bool AlwaysFalse()
 {
 	return false;
+}
+
+// gamemd 0x6BEC50 Game::Exit(int) (?)
+void Exit(int code)
+{
+	std::exit(code); // 0x7CBDDC
+}
+
+// pending 0x6BEC60 Game::ShutDown() (?)
+void ShutDown()
+{
+	Pending::Call<void>(0x6BEC60);
 }
 
 } // namespace Game

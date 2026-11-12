@@ -50,4 +50,18 @@ public:
 	short Socket = 0;               // +0x4A
 	int LastUnlockedSovMovie = 0;   // +0x4C  the highest Soviet movie seen, -1 for none (?)
 	int LastUnlockedAllMovie = 0;   // +0x50  the highest Allied movie seen
+	int NetCard = 0;                // +0x54
+	char NetID[32] = {};            // +0x58
+	int unknown_78[8] = {};         // +0x78
+	// The modifier keys, two virtual-key codes each (YRpp's names; YRpp
+	// notes the defaults Alt, Ctrl and Shift). Zero (uninitialized
+	// storage) until the options are read. GadgetClass::Input (0x4E1640)
+	// turns ForceSelect, ForceFire and ForceMove into its modifier bits
+	// 1, 2 and 4.
+	int KeyForceMove1 = 0;          // +0x98  0xA8EBF8
+	int KeyForceMove2 = 0;          // +0x9C  0xA8EBFC
+	int KeyForceFire1 = 0;          // +0xA0  0xA8EC00
+	int KeyForceFire2 = 0;          // +0xA4  0xA8EC04
+	int KeyForceSelect1 = 0;        // +0xA8  0xA8EC08
+	int KeyForceSelect2 = 0;        // +0xAC  0xA8EC0C
 };

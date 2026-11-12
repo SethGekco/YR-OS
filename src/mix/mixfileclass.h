@@ -1,6 +1,7 @@
 #pragma once
 
 #include "runtime/list.h"
+#include "runtime/pkey.h"
 
 // One entry of an archive's directory: the CRC of the upper-cased member
 // name, and where the member lies in the archive body (YRpp
@@ -32,14 +33,17 @@ public:
 
 	MixFileClass() = default;
 
-	// Opens the archive `filename`: its header (the Blowfish key decrypted
-	// with `key`, the public key at 0x886980) and directory are read and
-	// the archive joins MIXes at the end. Not converted: it reads through
-	// the file and straw classes (CCFileClass, the key straws 0x633050..);
-	// a pending seam (runtime/pending.h) whose test handler has the
-	// signature void(MixFileClass *, char const *, void const *). The key
-	// is passed untyped: its class (constructor 0x5C6940) is not declared.
-	MixFileClass(char const * filename, void const * key);
+	// Opens the archive `filename` (asking for the required CD first; the
+	// program ends when it cannot be had): keeps a copy of the name, then,
+	// when the file exists, reads its header and directory and joins MIXes
+	// at the end. An old archive starts with the file count; a new one with
+	// a flag word (0 in its low half): bit 16 sets Blowfish, bit 17
+	// Encryption, and an enciphered archive's header and directory come
+	// through a PKStraw, the Blowfish key deciphered with `key` (the game
+	// passes ArchiveKey). An archive that does not exist, or whose
+	// directory cannot be allocated, keeps its name and stays out of
+	// MIXes.
+	MixFileClass(char const * filename, PKey const * key);
 
 	// Slot 0 (+0x00): frees the name (a _strdup copy, free), the body when
 	// the archive allocated it (BufferAllocated), and the directory
@@ -52,11 +56,11 @@ public:
 	static MixFileClass * NeutralMD; // 0x884E58
 	static MixFileClass * Neutral;   // 0x884E5C
 
-	// (?) The public key the archives' headers are decrypted with
-	// (0x886980, 0x204 bytes: two 0x100-byte numbers and an int). MERGE:
-	// a stand-in of its size; its class (constructor 0x5C6940) is not
-	// declared.
-	static unsigned char ArchiveKey[0x204]; // 0x886980
+	// (?) The public key the archives' Blowfish keys are deciphered with
+	// (0x886980). Its static initializer (0x40D9C0) clears it, as the
+	// definition here does; MERGE: where the game fills it in is not
+	// converted.
+	static PKey ArchiveKey; // 0x886980
 
 	// (?) Closes NEUTRAL.MIX, then NTRLMD.MIX (each deleted through its
 	// slot 0, the pointer cleared; the release log line is compiled out).

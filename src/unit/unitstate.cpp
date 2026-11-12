@@ -53,6 +53,256 @@ bool UnitClass::AStarAttempt(CellStruct const & from, CellStruct const & to)
 	return steps > 15;
 }
 
+#include "game/initialvalues.h"
+
+namespace {
+
+// NearByLocation's "nothing found": the file-static zero cell at 0xB1CFB8.
+bool IsNoCell(CellStruct const & cell)
+{
+	return cell.X == InitialValues::g_b1cfb8 && cell.Y == InitialValues::g_b1cfba;
+}
+
+bool SameCell(CellStruct const & left, CellStruct const & right)
+{
+	return left.X == right.X && left.Y == right.Y;
+}
+
+// A position's cell: each coordinate divided by 256, rounded toward zero
+// (cdq / and 0xFF / add / sar).
+CellStruct CellOf(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+}
+
+CellClass * CellAt(CellStruct const & cell)
+{
+	return MapClass::Instance.GetCellAt(cell); // 0x5657A0 on 0x87F7E8
+}
+
+// The zone of `cell` for the zone kind Normal.
+int ZoneOf(CellStruct const & cell, bool bridge)
+{
+	return MapClass::Instance.GetMovementZoneType(cell, MovementZone::Normal, bridge); // 0x56D230
+}
+
+// A cell near `position` as AssignDestination_7447B0 asks every time:
+// tracked speed (1), zone kind Normal, a 1 x 1 space, overlay allowed,
+// bridges allowed, no cell to be near (0, 0), any side, not for building.
+CellStruct NearbyCell(CellStruct const & position, int zone, bool alt, bool sameLevel, bool burrowable)
+{
+	CellStruct const anywhere{0, 0}; // the stack cell zeroed before each call
+	CellStruct result;
+	MapClass::Instance.NearByLocation(result, position, 1, zone, MovementZone::Normal, alt, 1, 1, false, sameLevel,
+		burrowable, true, anywhere, false, false); // 0x56DC20
+	return result;
+}
+
+} // namespace
+
+// gamemd 0x7447B0 UnitClass::AssignDestination_7447B0(AbstractClass *)
+// From the disassembly: the pseudocode loses the stack cells. The eight
+// cases below are the executable's eight blocks; its repeated tails (the
+// in-line DynamicVectorClass::AddItem, the last-resort search) are the
+// lambdas.
+AbstractClass * UnitClass::AssignDestination_7447B0(AbstractClass * target)
+{
+	DynamicVectorClass<AbstractClass *> & plan = unknown_abstract_array_588; // +0x588
+	plan.Clear(); // slot 3 of the vector
+	bool const onBridge = IsOnBridge(nullptr); // slot 47
+	CoordStruct coords;
+	CellStruct const here = CellOf(*GetDestination(&coords, nullptr)); // slot 19
+	bool const underground = CellAt(here)->CanBurrowHere() || GetHeight() < 0; // 0x486FF0; slot 114
+	CellStruct const there = CellOf(*target->GetCoords(&coords)); // slot 18
+	CellClass * const thereCell = CellAt(there);
+	bool const toBridgeHead = (thereCell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0; // +0x140, 0x100
+	bool const thereBurrowable = thereCell->CanBurrowHere(); // 0x486FF0
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+
+	// The last stop: the target, or a cell standing in for it.
+	AbstractClass * last = target;
+	// A cell near the target in the zone given, not where it must burrow,
+	// as the last stop; false (the caller answers null) when there is none
+	// or the unit is below the ground.
+	auto lastResort = [&](int zone, bool alt, bool sameLevel) {
+		CellStruct const cell = NearbyCell(there, zone, alt, sameLevel, false);
+		if (IsNoCell(cell) || GetHeight() < 0) { // slot 114
+			return false;
+		}
+		last = CellAt(cell);
+		return true;
+	};
+	// With a stop near the unit: a cell near the target in any zone where
+	// it can burrow, unless there is none or it is that same stop; then
+	// both are the plan.
+	auto viaNearHere = [&](CellStruct const & nearHere, bool alt, bool sameLevel) {
+		if (IsNoCell(nearHere)) {
+			return false;
+		}
+		CellStruct const other = NearbyCell(there, -1, alt, sameLevel, true);
+		if (IsNoCell(other) || SameCell(other, nearHere)) {
+			return false;
+		}
+		plan.AddItem(CellAt(nearHere));
+		last = CellAt(other);
+		return true;
+	};
+	// A bridge end, unless it is the unit's own cell.
+	auto addEndUnlessHere = [&](CellStruct const & end) {
+		if (!SameCell(end, here)) {
+			plan.AddItem(CellAt(end));
+		}
+	};
+
+	if (onBridge) {
+		CellStruct hereEnd;
+		if (toBridgeHead) {
+			// On a bridge, toward a bridge.
+			map.BridgeEndToward(&hereEnd, &here, &there); // 0x5833F0
+			CellStruct thereEnd;
+			map.BridgeEndToward(&thereEnd, &there, &there);
+			if (!AStarAttempt(hereEnd, thereEnd)) { // 0x746000
+				addEndUnlessHere(hereEnd);
+				plan.AddItem(CellAt(thereEnd));
+			} else {
+				int const zone = ZoneOf(hereEnd, false);
+				CellStruct const nearHere = NearbyCell(hereEnd, zone, false, true, true);
+				// Quirk kept: the stop near the target's end is looked for
+				// in the zone of the unit's end as well.
+				CellStruct const nearThere = NearbyCell(thereEnd, ZoneOf(hereEnd, false), false, true, true);
+				if (!IsNoCell(nearHere) && !IsNoCell(nearThere)) {
+					plan.AddItem(CellAt(nearHere));
+					plan.AddItem(CellAt(nearThere));
+				} else if (map.AreCellsInSameZone(&here, &there, 0, true, true, false)) { // 0x56D100
+					addEndUnlessHere(hereEnd);
+					plan.AddItem(CellAt(thereEnd));
+				} else if (!viaNearHere(nearHere, true, false) && !lastResort(ZoneOf(here, true), true, true)) {
+					return nullptr;
+				}
+			}
+		} else if (thereBurrowable) {
+			// On a bridge, toward ground it can dig into.
+			map.BridgeEndToward(&hereEnd, &here, &there);
+			if (!AStarAttempt(hereEnd, there)) {
+				addEndUnlessHere(hereEnd);
+			} else {
+				CellStruct const nearHere = NearbyCell(hereEnd, ZoneOf(hereEnd, false), false, true, true);
+				if (!IsNoCell(nearHere)) {
+					plan.AddItem(CellAt(nearHere));
+				} else if (map.AreCellsInSameZone(&here, &there, 0, true, false, false)) {
+					addEndUnlessHere(hereEnd);
+				} else if (!lastResort(ZoneOf(here, true), true, true)) {
+					return nullptr;
+				}
+			}
+		} else {
+			// On a bridge, toward ground it cannot dig into.
+			map.BridgeEndToward(&hereEnd, &here, &there);
+			if (!AStarAttempt(hereEnd, there)) {
+				addEndUnlessHere(hereEnd);
+			} else {
+				CellStruct const nearHere = NearbyCell(hereEnd, ZoneOf(hereEnd, false), false, true, true);
+				CellStruct const nearThere = NearbyCell(there, ZoneOf(there, false), false, true, true);
+				if (!IsNoCell(nearHere) && !IsNoCell(nearThere)) {
+					plan.AddItem(CellAt(nearHere));
+					plan.AddItem(CellAt(nearThere));
+				} else if (map.AreCellsInSameZone(&here, &there, 0, true, false, false)) {
+					addEndUnlessHere(hereEnd);
+				} else if (!viaNearHere(nearHere, true, true) && !lastResort(ZoneOf(here, true), true, true)) {
+					return nullptr;
+				}
+			}
+		}
+	} else if (underground) {
+		if (toBridgeHead) {
+			// Below the ground, toward a bridge.
+			CellStruct thereEnd;
+			map.BridgeEndToward(&thereEnd, &there, &there);
+			if (!AStarAttempt(here, thereEnd)) {
+				addEndUnlessHere(thereEnd);
+			} else {
+				CellStruct const nearThere = NearbyCell(thereEnd, ZoneOf(thereEnd, false), false, true, true);
+				if (!IsNoCell(nearThere)) {
+					plan.AddItem(CellAt(nearThere));
+				} else if (map.AreCellsInSameZone(&here, &there, 0, false, true, false)) {
+					addEndUnlessHere(thereEnd);
+				} else {
+					CellStruct const other = NearbyCell(there, -1, false, false, true);
+					if (!IsNoCell(other)) {
+						last = CellAt(other);
+					} else if (!lastResort(ZoneOf(here, false), false, true)) {
+						return nullptr;
+					}
+				}
+			}
+		} else if (!thereBurrowable && AStarAttempt(here, there)) {
+			// Below the ground, toward ground it cannot dig into (where it
+			// can, straight to the target).
+			CellStruct const nearThere = NearbyCell(there, ZoneOf(there, false), false, true, true);
+			if (!IsNoCell(nearThere)) {
+				plan.AddItem(CellAt(nearThere));
+			} else if (!map.AreCellsInSameZone(&here, &there, 0, true, true, false)) {
+				CellStruct const other = NearbyCell(there, -1, false, false, true);
+				if (!IsNoCell(other)) {
+					last = CellAt(other);
+				} else if (!lastResort(ZoneOf(here, false), false, false)) {
+					return nullptr;
+				}
+			}
+		}
+	} else if (toBridgeHead) {
+		// On the ground, toward a bridge.
+		CellStruct thereEnd;
+		map.BridgeEndToward(&thereEnd, &there, &there);
+		if (!AStarAttempt(here, thereEnd)) {
+			addEndUnlessHere(thereEnd);
+		} else {
+			CellStruct const nearHere = NearbyCell(here, ZoneOf(here, false), false, true, true);
+			CellStruct const nearThere = NearbyCell(thereEnd, ZoneOf(thereEnd, false), false, true, true);
+			if (!IsNoCell(nearHere) && !IsNoCell(nearThere)) {
+				plan.AddItem(CellAt(nearHere));
+				plan.AddItem(CellAt(nearThere));
+			} else if (map.AreCellsInSameZone(&here, &there, 0, false, true, false)) {
+				addEndUnlessHere(thereEnd);
+			} else if (!viaNearHere(nearHere, false, false) && !lastResort(ZoneOf(here, false), false, false)) {
+				return nullptr;
+			}
+		}
+	} else if (thereBurrowable) {
+		// On the ground, toward ground it can dig into.
+		if (AStarAttempt(here, there)) {
+			CellStruct const nearHere = NearbyCell(here, ZoneOf(here, false), false, true, true);
+			if (!IsNoCell(nearHere)) {
+				plan.AddItem(CellAt(nearHere));
+			} else if (!map.AreCellsInSameZone(&here, &there, 0, false, false, false)
+				&& !lastResort(ZoneOf(here, false), false, false)) {
+				return nullptr;
+			}
+		}
+	} else if (AStarAttempt(here, there)) {
+		// On the ground, toward ground it cannot dig into.
+		CellStruct const nearHere = NearbyCell(here, ZoneOf(here, false), false, true, true);
+		CellStruct const nearThere = NearbyCell(there, ZoneOf(there, false), false, true, true);
+		if (!IsNoCell(nearHere) && !IsNoCell(nearThere)) {
+			plan.AddItem(CellAt(nearHere));
+			plan.AddItem(CellAt(nearThere));
+		} else if (!map.AreCellsInSameZone(&here, &there, 0, true, true, false)
+			&& !viaNearHere(nearHere, false, false) && !lastResort(ZoneOf(here, false), false, false)) {
+			return nullptr;
+		}
+	}
+
+	plan.AddItem(last); // DynamicVectorClass::AddItem in line
+	// The first stop is read without a check (a vector that could not grow
+	// from nothing has no storage: null here), then taken off the plan
+	// (RemoveItem(0) in line).
+	AbstractClass * const first = plan.Items != nullptr ? plan.Items[0] : nullptr; // +0x58C
+	if (plan.Count > 0) {
+		plan.RemoveItem(0);
+	}
+	return first;
+}
+
 // gamemd 0x73D450 UnitClass::Harvesting()
 bool UnitClass::Harvesting()
 {

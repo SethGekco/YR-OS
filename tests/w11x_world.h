@@ -129,7 +129,6 @@ struct Witness : FakeTechno
 struct Answers
 {
 	bool TeamArrives = true;         // 0x65D8E0, 0x65EC30
-	Surface * Snapshot = nullptr;    // 0x4BA5A0
 };
 inline Answers answers;
 
@@ -167,13 +166,10 @@ struct Seams
 		// The message pump the input manager's DoSomething (0x54F720,
 		// converted in wave 12b) runs twice.
 		On(0x5D4D50, []() { Note(0x5D4D50u); });
-		// The DSurface constructor ChronoScreenEffect::Start (converted,
-		// wave 12a) makes its snapshot with: the surface it answers is
-		// answers.Snapshot.
-		On(0x4BA5A0, [](int width, int height, bool system, bool video) {
-			Note(0x4BA5A0u, width, height, system, video);
-			return answers.Snapshot;
-		});
+		// (The DSurface constructor ChronoScreenEffect::Start makes its
+		// snapshot with, 0x4BA5A0, is converted since wave 13a: without a
+		// DirectDraw object the surface has no pixels, and nothing is
+		// copied into it.)
 		// What the converted callees reach that is still pending: the
 		// map's Activate of SidebarClass::AddCameo. (The base plan of
 		// HouseClass::RestartBaseAtConYard, 0x5054B0, is converted since

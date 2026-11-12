@@ -4,6 +4,7 @@
 // Expected values by hand: sqrt(range * gravity * 1.2) truncated, the
 // floater gravity half of [AudioVisual] Gravity.
 #include "bullettype/bullettypeclass.h"
+#include "w13a_lastingrules.h"
 #include "rules/rulesclass.h"
 #include "types/weapontypeclass.h"
 
@@ -25,6 +26,8 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 	rules.Gravity = 6;
@@ -55,7 +58,7 @@ int main()
 	Check("no range: 0", weapon.Speed == 0);
 
 	weapon.Projectile = nullptr;
-	RulesClass::Instance = nullptr;
+	W13a::UseLastingRules();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

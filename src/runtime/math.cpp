@@ -224,6 +224,31 @@ double Math::cos(double radians)
 	return Trig().Sin[index];
 }
 
+// gamemd 0x4CB150 Math::sinf(float) (?)
+float Math::sinf(float radians)
+{
+	// flds 0x8223B0, fmuls the argument, _ftol: the product of two floats
+	// is exact.
+	int const scaled = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(radians), SinScale));
+	int index = Sin_Index(scaled);
+	if ((scaled & 1) != 0 && index < 0x1FFF) {
+		++index;
+	}
+	return Trig().Sin[index];
+}
+
+// gamemd 0x4CB1A0 Math::cosf(float) (?)
+float Math::cosf(float radians)
+{
+	// The scale at 0x8223B4 (the same value); a quarter turn on, as cos.
+	int const scaled = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(radians), SinScale));
+	int index = Sin_Index(scaled) + 0x800;
+	if ((scaled & 1) != 0 && index < 0x27FF) {
+		++index;
+	}
+	return Trig().Sin[index];
+}
+
 // gamemd 0x4CAD50 Math::tan(double)
 double Math::tan(double radians)
 {
@@ -323,6 +348,28 @@ double Math::atan2(double y, double x)
 		result = FPU::Chop_Subtract(M_PI, result); // the double at 0x7E44D0
 	}
 	if (yf < 0.0f) {
+		result = -result;
+	}
+	return result;
+}
+
+// gamemd 0x4CB3D0 Math::atan2f(float, float) (?)
+double Math::atan2f(float y, float x)
+{
+	// The constants: 0.0f (0x7E1748), +-pi/2 as floats (0x7E897C,
+	// 0x7E8980), pi as a double (0x7E44D0).
+	if (x == 0.0f) {
+		if (y == 0.0f) {
+			return 0.0;
+		}
+		return (y > 0.0f) ? HalfPiF : -HalfPiF;
+	}
+	// flds y; fdivs x; fdivs AtanStep; _ftol: Atan_Lookup's ratio.
+	double result = Atan_Lookup(FPU::Chop_Divide(y, x));
+	if (x < 0.0f) {
+		result = FPU::Chop_Subtract(M_PI, result);
+	}
+	if (y < 0.0f) {
 		result = -result;
 	}
 	return result;

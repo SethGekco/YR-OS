@@ -10,6 +10,7 @@
 // tests in their order, the tag bookkeeping and the cell arithmetic of the
 // dive.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -83,6 +84,7 @@ void TotalDamage()
 {
 	static ScenarioClass scenario;
 	static RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
 	ScenarioClass::Instance = &scenario;
 	RulesClass::Instance = &rules;
 	// The rules constructor (0x665650, not converted) stores 1000; the
@@ -157,7 +159,8 @@ void TotalDamage()
 	rules.MaxDamage = 100000;
 
 	ScenarioClass::Instance = nullptr;
-	RulesClass::Instance = nullptr;
+	// The rules in place before: the warhead's destructor tells them.
+	RulesClass::Instance = savedRules;
 }
 
 void AreaFree()
@@ -557,6 +560,8 @@ void Description()
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	TotalDamage();
 	AreaFree();
 	Traversable();
@@ -565,6 +570,7 @@ int main()
 	KamikazeAdd();
 	Description();
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

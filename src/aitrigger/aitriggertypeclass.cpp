@@ -378,33 +378,17 @@ namespace {
 
 // [General] UseMinDefenseRule (RulesClass +0x17F3) and the first entry of
 // MinimumAIDefensiveTeams for a difficulty (the TypeList<int> at +0x1390,
-// its items at +0x1394). MERGE: RulesClass declares neither yet; without
-// them the rule is off.
-template<class Rules>
-bool Min_Defense_Rule_Applies(Rules const * rules, HouseClass const * owner)
+// its items at +0x1394).
+bool Min_Defense_Rule_Applies(RulesClass const * rules, HouseClass const * owner)
 {
-	if constexpr (requires { rules->UseMinDefenseRule; rules->MinimumAIDefensiveTeams.Items; }) {
-		return rules->UseMinDefenseRule
-			&& owner->BaseDefenseTeamCount < rules->MinimumAIDefensiveTeams.Items[owner->AIDifficulty];
-	} else {
-		(void)rules;
-		(void)owner;
-		return false;
-	}
+	return rules->UseMinDefenseRule
+		&& owner->BaseDefenseTeamCount < rules->MinimumAIDefensiveTeams.Items[owner->AIDifficulty];
 }
 
 // ScenarioClass +0x34B4 (YRpp IgnoreGlobalAITriggers), compared with 1.
-// MERGE: ScenarioClass does not declare it yet; without it the global
-// triggers are not ignored.
-template<class Scenario>
-bool Ignores_Global_AI_Triggers(Scenario const * scenario)
+bool Ignores_Global_AI_Triggers(ScenarioClass const * scenario)
 {
-	if constexpr (requires { scenario->IgnoreGlobalAITriggers; }) {
-		return static_cast<int>(scenario->IgnoreGlobalAITriggers) == 1;
-	} else {
-		(void)scenario;
-		return false;
-	}
+	return static_cast<int>(scenario->IgnoreGlobalAITriggers) == 1;
 }
 
 // The x87 compare of a whole number against a double constant: exact, so

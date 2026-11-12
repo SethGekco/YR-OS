@@ -6,6 +6,7 @@
 // second generator given the same seed (no hand value: the generator has
 // its own test).
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
@@ -228,7 +229,10 @@ void TestSelectDamageAnimation()
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	TestSelectDamageAnimation();
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -37,7 +37,7 @@ int main()
 	Thing target;
 	Thing other;
 	laser->Owner = reinterpret_cast<TechnoClass *>(&owner);
-	laser->Target = reinterpret_cast<TechnoClass *>(&target);
+	laser->Target = &target;
 	laser->Progress = 5;
 	laser->PointerGotInvalid(&other);
 	Check("an unrelated object changes nothing", laser->Progress == 5 && DestroyedObjects.Count == 0);
@@ -47,7 +47,7 @@ int main()
 	laser->Progress = 5;
 	laser->PointerGotInvalid(&target);
 	Check("the target expiring too (listed again)", laser->Progress == -1 && DestroyedObjects.Count == 2);
-	laser->Target = laser->Owner;
+	laser->Target = &owner; // the firer's object
 	laser->PointerGotInvalid(&owner);
 	Check("an object that is both is listed twice more", DestroyedObjects.Count == 4);
 

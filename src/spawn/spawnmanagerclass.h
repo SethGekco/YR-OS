@@ -38,12 +38,9 @@ struct SpawnControl
 // 0x6B7D50 / 0x6B7D80 / 0x6B7100 / 0x6B7BB0 / 0x6B7C60.
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3650 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7, 9 and 10
-// (PointerExpired, 0x410480: nothing). The slots it overrides with
-// unconverted code are not declared and answer AbstractClass's bodies
-// meanwhile (MERGE): Load 0x6B7F10 (slot 5), Save 0x6B80B0 (slot 6) and
-// the destructor 0x6B8140 (slot 8). The constructor (0x6B6C90) is not
-// converted either: the implicit one runs AbstractClass's and leaves this
-// class's fields alone (the two timers start stopped), so a test
+// (PointerExpired, 0x410480: nothing); every slot of its own is converted
+// (Load, Save, the destructor, CRC, Update). The default constructor is
+// the tests' (no Array entry, the two timers stopped), so a test
 // value-initializes the object.
 class SpawnManagerClass : public AbstractClass
 {
@@ -123,6 +120,33 @@ public:
 	// then the nodes are freed (last first), the vector is emptied and the
 	// manager leaves Array.
 	~SpawnManagerClass() override;
+
+	// The class factory's object (TClassFactory<SpawnManagerClass>'s
+	// CreateInstance, 0x6C0A10, makes it before Load): no owner, type or
+	// nodes, both timers started now with no time, appended to Array. A
+	// constructor of its own here (the factory, locomotion/classfactory,
+	// asks for it by this tag) so the default one stays the tests'.
+	struct Registered {};
+	explicit SpawnManagerClass(Registered);
+
+	// Slot 23 (+0x5C), YRpp's AI: every 10 frames each node's spawn moves
+	// on through its states (launched from the carrier at its FLH when a
+	// target waits, attacking, returning, landing and reloading, made
+	// anew once its respawn time is up), then the manager's own state
+	// (0 waiting for a target in range, 1 launching, 2 attacking) moves
+	// on.
+	void Update() override;
+
+	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: the base's image, the
+	// node count and each node's 0x18 bytes; Load makes the nodes anew and
+	// has every spawn, the owner, the spawn type and both targets
+	// swizzled.
+	long Load(IStream * stream) override;
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the saved-game image (AbstractClass).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Every spawn manager: the vector at 0xB0B880 (the generated
 	// SpawnManagerClass_Array of game/initialvalues.h).

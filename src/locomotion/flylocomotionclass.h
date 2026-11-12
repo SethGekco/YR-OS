@@ -8,11 +8,11 @@
 // stands for both interface pointers, as in LocomotionClass; the field
 // offsets are the executable's, from the start of the object.
 //
-// Not yet converted (the base's bodies answer meanwhile, as for
-// TeleportLocomotionClass, and the slots are not declared): Draw_Matrix
-// (9, 0x4CF610), Shadow_Matrix (10, 0x4CFB00), Draw_Point (11, 0x4CF830),
-// Process (16, 0x4CCB40), Move_To (17, 0x4CCC80), Stop_Moving (18,
-// 0x4CCFD0) and Acquire_Hunter_Seeker_Target (37, 0x4CFE80).
+// Every slot of its own is converted but Stop_Moving (18, 0x4CCFD0), not
+// declared yet (the base's answers): its landing-spot road asks FootClass
+// slot 340 (0x4DDC60), which other tests leave unanswered until FootClass
+// declares it. Three helpers of Process are not converted yet (the pending
+// calls Landing_Step, Update_Flight and Fly_Toward).
 class FlyLocomotionClass : public LocomotionClass
 {
 public:
@@ -44,8 +44,55 @@ public:
 	// Slot 5: MovingDestination while moving (slot 4), else the zero
 	// coordinate.
 	CoordStruct Destination() override;
+	// Slot 9: the body turned about Z to the turret facing (one of 32;
+	// the key takes that direction above its low three bits). In the air
+	// a crashing aircraft also leans by its sideways angle and pitches by
+	// its forward one (plus the type's PitchAngle when faster than
+	// PitchSpeed; the key then -1); any other pitches by PitchAngle (key
+	// bit 2) and rolls by RollAngle toward the way the turret turns (bit
+	// 0 clockwise, bit 1 counterclockwise), both only when faster than
+	// PitchSpeed.
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	// Slot 10: the ramp of the cell under the object (flat for a
+	// Dropship type) turned to the turret facing; the key, unless -1,
+	// takes the ramp and the direction as LocomotionClass's does.
+	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
+	// Slot 11: (0, the bob): an aircraft above its landing altitude
+	// (IFlyControl), neither landing nor taking off and not a Dropship
+	// bobs by the sine of a twentieth of a turn per frame, truncated (so
+	// up one frame in 20, down one).
+	Point2D Draw_Point() override;
 	// Slot 12: (0, 0): the shadow is drawn right below the body.
 	Point2D Shadow_Point() override;
+	// Slot 16: once moving at full speed (TargetSpeed 1 or more), neither
+	// landing nor taking off, the flight level is the type's when it was
+	// 0; an object with health, neither landing nor taking off, starts its
+	// next mission when ready (slots 128, 123). Then the drift (Drift) and
+	// the flight (Update_Flight). Unpowered, or not alive: false. Otherwise
+	// an object with health flies toward its destination (Fly_Toward) when
+	// it has one, is in the air and neither lands nor takes off, then
+	// takes off or lands (Process_Landing_Takeoff); last the map's edge is
+	// minded (Check_Off_Map). The answer is then Is_Moving (slot 4).
+	bool Process() override;
+	// Slot 17: nothing for an object already landing on that cell, under
+	// EMP, paralyzed, warping, or without power. To the zero coordinate:
+	// an aircraft above its landing altitude (IFlyControl) or taking off
+	// lands where it is (Land), any other has no destination; not
+	// climbing. Elsewhere: the destination is `to` (at the flight level
+	// over the ground there while attacking with ammo), told to move; an
+	// object with health on the ground (or landing) and not taking off
+	// takes off; it climbs when the destination is over 0x78 leptons
+	// above its ground, when attacking with ammo or when locked, and
+	// always when it is an aircraft that cannot land.
+	void Move_To(CoordStruct to) override;
+	// Slot 37: an object without a target picks one at random among the
+	// living, selectable, visible legal targets that are not its own
+	// house's allies (in a multiplayer game against the computer's chosen
+	// enemy house: that house's only); Harvesters are left out under
+	// HarvesterImmune. Units, buildings, infantry and aircraft
+	// of non-passive houses come first when the owner is a human player
+	// in a multiplayer game.
+	void Acquire_Hunter_Seeker_Target() override;
 	// Slot 19: the linked object's turret facing (SecondaryFacing) is set
 	// to `facing` at once (FacingClass::SetCurrent).
 	void Do_Turn(DirStruct facing) override;
@@ -92,6 +139,49 @@ public:
 	// building under it goes idle (slot 289); otherwise landing, not taking
 	// off, flight level 0. Named by behavior.
 	void Land();
+
+	// (?) The landing or the take-off of an object with health that is
+	// doing either (Landing_Step, Takeoff_Step), the object off the map's
+	// cells and layers meanwhile. An aircraft that cannot land instead
+	// climbs back to its flight level at once. When that changed its
+	// layer: on the ground (not taking off) where it may not land
+	// (slot 340) it takes off again 10 leptons up; on the ground otherwise
+	// it has no destination, tells its first contact RequestTether (24),
+	// and its sight is taken back and given anew around it; in the air it
+	// tells RequestUntether (25), and NotifyUnlink (3) too when its
+	// destination is not its first contact. Always false. Named by
+	// behavior.
+	bool Process_Landing_Takeoff();
+	// (?) A take-off step: no longer taking off nor landing; above two
+	// thirds of the way from the landing altitude (IFlyControl) to the
+	// flight level the turret is to face where the body is to face; above
+	// half way the body is to face the destination, at full speed. The
+	// height counts from a bridge under it. Always true. Named by
+	// behavior.
+	bool Takeoff_Step();
+	// (?) A landing step. Not converted yet: the pending call (0x4CE840,
+	// 1,898 bytes).
+	bool Landing_Step();
+	// (?) The flight of the frame: height, speed, falling without power.
+	// Not converted yet: the pending call (0x4CD600, 3,754 bytes).
+	void Update_Flight();
+	// (?) The turn and the climb toward `to`. Not converted yet: the
+	// pending call (0x4CEFB0, 1,628 bytes).
+	int Fly_Toward(int unknown, CoordStruct to);
+	// (?) The map's edge (Process): an object outside the usable area on
+	// the Retreat mission leaves the game with its passengers (civilians
+	// that are not technicians count as evacuated for their house; every
+	// team concerned is leaving the map; each passenger deleted), Stun
+	// (slot 232) and UnInit (slot 62) for the object; true then. An object
+	// inside the usable area is in the playfield from now on. Named by
+	// behavior.
+	bool Check_Off_Map();
+	// (?) Whether the object may come down: not a locked aircraft (always
+	// false then); true when landing or not climbing; false for a FlyBy
+	// aircraft; a strafing or Fighter aircraft, or an object without
+	// IFlyControl, only once out of ammunition; any other true. Named by
+	// behavior.
+	bool Can_Descend();
 
 	// YRpp's names.
 	bool AirportBound = false;                 // +0x18

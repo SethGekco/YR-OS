@@ -21,12 +21,18 @@
 
 #include "map/mapclass.h"
 
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "radar/radarclass.h"
+#include "runtime/gamenew.h"
+#include "runtime/randomizer.h"
+#include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
+#include "techno/technoclass.h"
 #include "trigger/tagclass.h"
 
 namespace {
@@ -608,6 +614,173 @@ void MapClass::SetTileFlag2000(CellStruct const * cell, bool value, bool spreadi
 		CellStruct const neighbour = Moved(*cell, Unsorted::AdjacentCell[facing], 1);
 		if (Instance.GetCellAt(neighbour)->IsoTileTypeIndex == tile) {
 			SetTileFlag2000(&neighbour, value, true);
+		}
+	}
+}
+
+namespace {
+
+// The animation type with the ID `id`. The original reads
+// AnimTypeClass::Array's entry at FindIndex's answer unchecked: a name no
+// type has (-1) reads the word before the array (memory-unsafe); null here.
+AnimTypeClass * Debris(char const * id)
+{
+	int const index = AnimTypeClass::FindIndex(id); // 0x427CB0
+	return index >= 0 && index < AnimTypeClass::ArrayCount ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+}
+
+// Where a cell's centre shows in the tactical view, at its ground height.
+Point2D ClientOf(CellStruct const & cell)
+{
+	CellClass const * const under = MapClass::Instance.GetCellAt(cell); // the global map's cells (0x87F924)
+	CoordStruct const centre{cell.X * 256 + 128, cell.Y * 256 + 128, under->Level * MapClass::LevelHeight}; // +0x11B; 0xABDE88
+	Point2D client;
+	TacticalClass::Instance->CoordsToClient(&centre, &client); // 0x887324; 0x6D2140
+	return client;
+}
+
+} // namespace
+
+// gamemd 0x581140 MapClass::DestroyCliff(CellClass *)
+void MapClass::DestroyCliff(CellClass * cell)
+{
+	// The two destroyable cliffs: the first tile is 6 cells across, the
+	// second 4; the cell's number in its tile (+0x11A, unsigned) finds the
+	// tile's first cell. Any other tile is left alone.
+	int const tile = cell->IsoTileTypeIndex; // +0x38
+	int const cliffs = IsometricTileTypeClass::DestroyableCliffs; // 0xABC2C8
+	bool across;
+	if (tile == cliffs) {
+		across = true;
+	} else if (tile == cliffs + 1) {
+		across = false;
+	} else {
+		return;
+	}
+	int const subTile = static_cast<unsigned char>(cell->SubTileIndex);
+	int const width = across ? 6 : 4;
+	CellStruct const origin{static_cast<short>(cell->MapCoords.X - subTile % width),
+		static_cast<short>(cell->MapCoords.Y - subTile / width)}; // +0x24, +0x26
+	CoordStruct const originCentre{origin.X * 256 + 128, origin.Y * 256 + 128, 0};
+	IsometricTileTypeClass * const cliff = IsometricTileTypeClass::Array.Items[tile]; // 0xA8ED2C
+
+	// The cliff's cells are lifted: an object of the cliff tile, set at
+	// the tile's first cell and called on the map, is taken off it (Mark
+	// Up) and deleted. The original uses the object unchecked (only the
+	// delete is guarded); without one (CreateObject answers null until
+	// IsometricTileTypeClass's is converted) nothing is lifted here.
+	if (ObjectClass * const lifted = cliff->CreateObject(nullptr)) { // slot 35
+		lifted->SetLocation(originCentre); // slot 109
+		lifted->InLimbo = false;           // +0x81
+		lifted->IsOnMap = true;            // +0x74
+		lifted->Mark(MarkType::Up);        // slot 73
+		delete lifted;                     // slot 8 with 1
+	}
+
+	// The slope that takes its place, two pieces of the SlopeSetPieces set:
+	// for the wide cliff pieces 0 and 1 (the second three cells east), for
+	// the other pieces 3 and 2 (the second three cells south). The pieces
+	// are put down unchecked in the original; without an object nothing is
+	// put down here.
+	int const pieces = IsometricTileTypeClass::SlopeSetPieces; // 0xABC1F8
+	CellStruct const second = across ? CellStruct{static_cast<short>(origin.X + 3), origin.Y}
+		: CellStruct{origin.X, static_cast<short>(origin.Y + 3)};
+	if (ObjectClass * const piece = IsometricTileTypeClass::Array.Items[pieces + (across ? 0 : 3)]->CreateObject(nullptr)) {
+		piece->Unlimbo(originCentre, static_cast<DirType>(0)); // slot 54
+	}
+	if (ObjectClass * const piece = IsometricTileTypeClass::Array.Items[pieces + (across ? 1 : 2)]->CreateObject(nullptr)) {
+		piece->Unlimbo(CoordStruct{second.X * 256 + 128, second.Y * 256 + 128, 0}, static_cast<DirType>(0));
+	}
+	Update_Pathfinding_1(); // 0x56C510
+
+	// Over the cliff tile's cells (those its file has a picture for, inside
+	// the usable area): three passes, as the original. The tile file is
+	// read unchecked there; a type without one has no cells here.
+	IsoTileFile const * const file = cliff->GetTileFile(); // slot 39
+	auto const each = [&](auto && visit) {
+		if (file == nullptr) {
+			return;
+		}
+		for (int row = 0; row < cliff->CellsDown; ++row) { // +0x2E8, read each time
+			for (int column = 0; column < cliff->CellsAcross; ++column) { // +0x2E4, read each time
+				CellStruct const at{static_cast<short>(origin.X + column), static_cast<short>(origin.Y + row)};
+				if (file->Cell(cliff->CellsAcross * row + column) != nullptr && IsWithinUsableArea(at, true)) { // 0x578460
+					visit(at);
+				}
+			}
+		}
+	};
+	// The index into the level/passability entries: the wide cliff asks
+	// the clamping lookup (0x56D3F0), the other the unchecked one
+	// (0x56D430) and clamps it inline, to the same answer.
+	auto const entry = [&](CellStruct const & at) -> LevelAndPassabilityStruct2 & {
+		int index;
+		if (across) {
+			index = GetLevelAndPassabilityIndex(at);
+		} else {
+			index = GetLevelAndPassabilityIndexUnchecked(at);
+			if (index < 0) {
+				index = 0;
+			} else if (index >= ValidMapCellCount) { // +0x6C
+				index = ValidMapCellCount - 1;
+			}
+		}
+		return LevelAndPassabilityStruct2pointer_70[index]; // +0x70, 10 bytes each
+	};
+	// 1. Each cell's entry loses its subzone at level 0 and the cell's
+	// attributes are worked out anew.
+	each([&](CellStruct const & at) {
+		entry(at).word_0[0] = 0;
+		Instance.GetCellAt(at)->RecalcAttributes(-1); // 0x47D2B0
+	});
+	// 2. The subzones around each cell still without one are worked out.
+	each([&](CellStruct const & at) {
+		if (entry(at).word_0[0] == 0) {
+			RecalculateSubZones(at); // 0x584550
+		}
+	});
+	// 3. Nothing aims at the cell any more, and the radar redraws it.
+	each([&](CellStruct const & at) {
+		TechnoClass::BecomeUntargetable(Instance.GetCellAt(at)); // 0x70D4A0
+		RadarClass::Instance.QueueCell(&at); // 0x87F7E8; 0x6551C0
+	});
+
+	// The screen around the tile is redrawn: from its first cell to the
+	// cell five along and three across (wide: 5 east, 3 south; the other:
+	// 3 east, 5 south), with 120 pixels to the side and 60 above.
+	CellStruct const corner = across ? CellStruct{static_cast<short>(origin.X + 5), static_cast<short>(origin.Y + 3)}
+		: CellStruct{static_cast<short>(origin.X + 3), static_cast<short>(origin.Y + 5)};
+	Point2D const first = ClientOf(origin);
+	Point2D const last = ClientOf(corner);
+	// The wide cliff runs right and down from its first cell on the
+	// screen; the other runs left and down.
+	Point2D const & left = across ? first : last;
+	Point2D const & right = across ? last : first;
+	TacticalClass::Instance->RegisterDirtyArea(RectangleStruct{left.X - 120, first.Y - 60, right.X - left.X + 240,
+		last.Y - first.Y + 120}, false); // 0x6D2790
+
+	// Dust over the slope: two animations a cell, each one of XGRYMED1,
+	// XGRYMED2 and XGRYSML1 at random, up to 12 leptons off the cell's
+	// centre across and 8 down, at the cell's height, after 0 to 2 frames.
+	// The original makes the three draws after the type's only for a block
+	// operator new gave (an AnimClass of 0x1C8 bytes).
+	AnimTypeClass * const kinds[3] = {Debris("XGRYMED1"), Debris("XGRYMED2"), Debris("XGRYSML1")}; // 0x82ADC0, 0x82ADB4, 0x82ADA8
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230; +0x218
+	int const columns = across ? 5 : 3;
+	int const rows = across ? 3 : 5;
+	for (int y = origin.Y; y < origin.Y + rows; ++y) {
+		for (int x = origin.X; x < origin.X + columns; ++x) {
+			for (int k = 0; k < 2; ++k) {
+				AnimTypeClass * const kind = kinds[random.RandomRanged(0, 2)]; // 0x65C7E0
+				if (GameNewWorks<AnimClass>) {
+					int const down8 = random.RandomRanged(-8, 8);
+					int const across12 = random.RandomRanged(-12, 12);
+					CellClass const * const under = Instance.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+					CoordStruct const at{x * 256 + 128 + across12, y * 256 + 128 + down8, under->Level * LevelHeight};
+					int const delay = random.RandomRanged(0, 2);
+					GameNew<AnimClass>(kind, at, delay, 1, 0x600u, 0, false); // 0x421EA0
+				}
+			}
 		}
 	}
 }

@@ -8,8 +8,8 @@
 // fields these are. One object stands for both interface pointers, as in
 // LocomotionClass; the offsets are from the start of the object.
 //
-// Not yet converted, and pure here: Process (slot 16, 0x5B0060, with its
-// worker 0x5B01C0).
+// The walk step behind Process (Movement_AI, 0x5B01C0, 5,602 bytes) is a
+// pending call.
 class MechLocomotionClass : public LocomotionClass
 {
 public:
@@ -39,8 +39,9 @@ public:
 	CoordStruct Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
 	CoordStruct Head_To_Coord() override;
-	// Slot 16 (0x5B0060, not converted).
-	bool Process() override = 0;
+	// Slot 16: one step of the walk (Movement_AI(true)); the answer is
+	// Is_Moving (slot 4).
+	bool Process() override;
 	// Slot 17: takes `to` as MovingDestination and starts moving, unless
 	// the linked object is under EMP, paralyzed, being warped out or
 	// warping in. A destination whose cell is a bridge head is raised by
@@ -69,6 +70,23 @@ public:
 	// Slot 40: whether `to` is in the cell Head_To_Coord is in (as 16-bit
 	// cell numbers) and no further than a level's height above or below.
 	bool Is_Moving_Here(CoordStruct to) override;
+
+	// (?) The walk step itself (5,602 bytes; `unknown` is 1 from Process).
+	// Not converted yet: the pending call (0x5B01C0). Named after
+	// WalkLocomotionClass's.
+	void Movement_AI(bool unknown);
+	// (?) Heads for the cell center `to`: off the zero coordinate its Z is
+	// the ground's there (MapClass::GetZPos), raised by a bridge's height on
+	// a bridge cell (Flags 0x100) when the object stands more than three
+	// levels above that ground. The occupation bit at the old HeadToCoord
+	// is cleared (the object's slot 61) when there was one; the cell there
+	// gets the chance to hand a crate to the object
+	// (CellClass::CollectCrate). Collected by an object on the map: the
+	// cell is headed for; otherwise HeadToCoord is the zero coordinate, and
+	// a dead object answers false at once. Then the occupation bit is set
+	// (slot 60) at HeadToCoord, answering true, or at the object's Location
+	// with none, answering false. Named after WalkLocomotionClass's.
+	bool Set_Head_To_Coord(CoordStruct const & to);
 
 	CoordStruct MovingDestination; // +0x18  where the walker was told to go
 	CoordStruct HeadToCoord;       // +0x24  the cell center it is stepping to

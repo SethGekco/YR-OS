@@ -7,10 +7,10 @@
 // player's sidebar call of AbandonProduction (SidebarClass::AbandonCameo
 // 0x6ABAD0, converted and verified in w12u_sidebarstart_test) is seen by
 // its effect: the cameo of the kind's tab that listed the line forgets it.
-// BuildingTypeClass::AIBuildThis (the lower range's) and the rules' base
-// defence and refinery lists (the upper range's) are not declared yet:
-// until they are the plan has no candidates and no extra entries, and the
-// parts of the test that set them are compiled once they are.
+// BuildingTypeClass::AIBuildThis and the rules' base defence and refinery
+// lists are declared since wave 13a: where random places decide, the test
+// checks what holds for any roll (counts, the entries kept in order, no
+// gap among the first four).
 #include "w10a_world.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -42,18 +42,6 @@ void Buildable(BuildingTypeClass & type, char const * id, int index)
 	type.ArrayIndex = index;
 }
 
-template<class Type>
-bool SetAIBuildThis(Type & type)
-{
-	if constexpr (requires { type.AIBuildThis; }) {
-		type.AIBuildThis = true;
-		return true;
-	} else {
-		(void)type;
-		return false;
-	}
-}
-
 bool NodesAre(HouseClass const & house, std::initializer_list<int> indices)
 {
 	DynamicVectorClass<BaseNodeClass> const & nodes = house.Base.BaseNodes;
@@ -68,6 +56,52 @@ bool NodesAre(HouseClass const & house, std::initializer_list<int> indices)
 			return false;
 		}
 	}
+	return true;
+}
+
+// `count` nodes, `copies` of them of type index `index` (-1: a gap).
+bool NodesHave(HouseClass const & house, int count, int index, int copies)
+{
+	DynamicVectorClass<BaseNodeClass> const & nodes = house.Base.BaseNodes;
+	int found = 0;
+	for (int i = 0; i < nodes.Count; ++i) {
+		found += nodes.Items[i].BuildingTypeIndex == index ? 1 : 0;
+	}
+	return nodes.Count == count && found == copies;
+}
+
+bool NodesStartWith(HouseClass const & house, std::initializer_list<int> indices)
+{
+	DynamicVectorClass<BaseNodeClass> const & nodes = house.Base.BaseNodes;
+	int i = 0;
+	for (int index : indices) {
+		if (i >= nodes.Count || nodes.Items[i++].BuildingTypeIndex != index) {
+			return false;
+		}
+	}
+	return true;
+}
+
+// The nodes other than those of `inserted`, after the first
+// static_cast<int>(rest.size()) .. : the entries `rest` follow in order at
+// the end of the plan once the inserted copies are skipped.
+bool NodesKeepOrder(HouseClass const & house, int inserted, std::initializer_list<int> rest)
+{
+	DynamicVectorClass<BaseNodeClass> const & nodes = house.Base.BaseNodes;
+	int skipped = 0;
+	int i = nodes.Count - 1;
+	for (auto it = rest.end(); it != rest.begin();) {
+		--it;
+		while (i >= 0 && nodes.Items[i].BuildingTypeIndex == inserted) {
+			--i;
+			++skipped;
+		}
+		if (i < 0 || nodes.Items[i].BuildingTypeIndex != *it) {
+			return false;
+		}
+		--i;
+	}
+	(void)skipped;
 	return true;
 }
 
@@ -109,36 +143,82 @@ void TestBaseNodes()
 	BuildingTypeClass * all[8] = {&refinery, &gaplug, &power, &yard, &factory, &barracks, &foreign, &advanced};
 	LentArray<BuildingTypeClass *> lentAll(BuildingTypeClass::Array, all, 8);
 
-	// An old plan goes first. Without candidates: the power plant alone.
+	// An old plan goes first. Without candidates (no type AIBuildThis):
+	// the power plant alone.
 	house.Base.BaseNodes.AddItem(BaseNodeClass{3, CellStruct{4, 4}, true, 2});
 	house.GenerateBaseNodes();
-	bool const candidates = SetAIBuildThis(yard);
-	if (!candidates) {
-		Check("plan, no candidates: the power plant", NodesAre(house, {11}));
-		// No power plant the house can build: nothing (the original
-		// faults on the null entry).
-		power.OwnerFlags = 0;
-		house.GenerateBaseNodes();
-		Check("plan, no power plant: empty", house.Base.BaseNodes.Count == 0);
-		power.OwnerFlags = 0xFFFFFFFFu;
-	} else {
-		for (BuildingTypeClass * type : all) {
-			SetAIBuildThis(*type);
-		}
-		// Of another side, above the house's tech level: left out.
-		country.SideIndex = 0;
-		foreign.AIBasePlanningSide = 1;
-		advanced.TechLevel = 11;
-		// The war factory needs a barracks (the generic -3).
-		factory.Prerequisite.AddItem(-3);
-		house.GenerateBaseNodes();
-		// Candidates: refinery, GAPLUG, power, yard, factory, barracks;
-		// the yard first, then the power plant; the barracks and the
-		// factory swapped to the front. Pass 1 (two known): barracks,
-		// power (again), refinery; the factory waits for its barracks.
-		// Pass 2: the factory. Pass 3: nothing fits; the GAPLUG.
-		Check("plan: the order", NodesAre(house, {10, 11, 12, 11, 14, 13, 15}));
-		factory.Prerequisite.Clear();
+	Check("plan, no candidates: the power plant", NodesAre(house, {11}));
+	// No power plant the house can build: nothing (the original faults on
+	// the null entry).
+	power.OwnerFlags = 0;
+	house.GenerateBaseNodes();
+	Check("plan, no power plant: empty", house.Base.BaseNodes.Count == 0);
+	power.OwnerFlags = 0xFFFFFFFFu;
+
+	for (BuildingTypeClass * type : all) {
+		type->AIBuildThis = true; // +0x1705
+	}
+	// Of another side, above the house's tech level: left out.
+	country.SideIndex = 0;
+	foreign.AIBasePlanningSide = 1;
+	advanced.TechLevel = 11;
+	// The war factory needs a barracks (the generic -3).
+	factory.Prerequisite.AddItem(-3);
+	house.GenerateBaseNodes();
+	// Candidates: refinery, GAPLUG, power, yard, factory, barracks;
+	// the yard first, then the power plant; the barracks and the
+	// factory swapped to the front. Pass 1 (two known): barracks,
+	// power (again), refinery; the factory waits for its barracks.
+	// Pass 2: the factory. Pass 3: nothing fits; the GAPLUG.
+	Check("plan: the order", NodesAre(house, {10, 11, 12, 11, 14, 13, 15}));
+
+	// Difficulty 1, a country that can build no harvester: the
+	// AISlaveMinerNumber of 3 less one, two refineries more, each after an
+	// entry from the first refinery (index 4) on.
+	world.Rules.AISlaveMinerNumber.Items[1] = 3;
+	house.AIDifficulty = 1; // +0x184
+	house.GenerateBaseNodes();
+	Check("plan, slave miners: two refineries more", NodesHave(house, 9, 14, 3)
+		&& NodesStartWith(house, {10, 11, 12, 11, 14}) && NodesKeepOrder(house, 14, {13, 15}));
+
+	// One of the rules' harvesters the country can build: AIExtraRefineries.
+	static UnitTypeClass harvester;
+	harvester.OwnerFlags = 0xFFFFFFFFu;
+	UnitTypeClass * harvesters[1] = {&harvester};
+	LentArray<UnitTypeClass *> lentHarvesters(world.Rules.HarvesterUnit, harvesters, 1);
+	world.Rules.AIExtraRefineries.Items[1] = 1;
+	house.GenerateBaseNodes();
+	Check("plan, harvester: AIExtraRefineries", NodesHave(house, 8, 14, 2)
+		&& NodesStartWith(house, {10, 11, 12, 11, 14}) && NodesKeepOrder(house, 14, {13, 15}));
+	world.Rules.AIExtraRefineries.Items[1] = 0;
+	world.Rules.AISlaveMinerNumber.Items[1] = 1;
+
+	// The house's side 0: AlliedBaseDefenseCounts, a gap (-1) after a
+	// random entry from the fourth on; side 1 Soviet, 2 Third; another
+	// side none.
+	world.Rules.AlliedBaseDefenseCounts.Items[1] = 2;
+	world.Rules.SovietBaseDefenseCounts.Items[1] = 1;
+	world.Rules.ThirdBaseDefenseCounts.Items[1] = 3;
+	house.GenerateBaseNodes();
+	Check("plan, Allied: two defence gaps", NodesHave(house, 9, -1, 2) && NodesStartWith(house, {10, 11, 12, 11})
+		&& NodesKeepOrder(house, -1, {14, 13, 15}));
+	foreign.AIBasePlanningSide = -1;
+	country.SideIndex = 1;
+	house.GenerateBaseNodes();
+	Check("plan, Soviet: one defence gap", NodesHave(house, 9, -1, 1) && NodesHave(house, 9, 16, 1));
+	country.SideIndex = 2;
+	house.GenerateBaseNodes();
+	Check("plan, Third: three defence gaps", NodesHave(house, 11, -1, 3));
+	country.SideIndex = 3;
+	house.GenerateBaseNodes();
+	Check("plan, another side: no gap", NodesHave(house, 8, -1, 0));
+	world.Rules.AlliedBaseDefenseCounts.Items[1] = 0;
+	world.Rules.SovietBaseDefenseCounts.Items[1] = 0;
+	world.Rules.ThirdBaseDefenseCounts.Items[1] = 0;
+	house.AIDifficulty = 0;
+	factory.Prerequisite.Clear();
+	for (BuildingTypeClass * type : all) {
+		type->AIBuildThis = false;
 	}
 	house.Base.BaseNodes.Clear();
 }

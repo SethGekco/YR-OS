@@ -440,3 +440,9 @@ void ShipLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, MarkT
 {
 	DriveTrack::Mark_Track_Occupation(*this, coord, mark, ZeroCoord);
 }
+
+// gamemd 0x69F670 ShipLocomotionClass::Draw_Matrix(VoxelIndexKey *)
+Matrix3D ShipLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+{
+	return Sloped_Draw_Matrix(key, CurrentRamp, PreviousRamp, SlopeTimer, SlopeRate); // +0x1C, +0x20, +0x24, +0x30
+}

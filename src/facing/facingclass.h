@@ -46,6 +46,11 @@ public:
 	// Whether a turn is in progress.
 	bool IsRotating() const;
 
+	// (?) The turn still to make: DesiredFacing less Current() as 16 bits,
+	// with DesiredFacing's padding word, written through `result`, which
+	// is answered. Named by behavior.
+	DirStruct * Remaining(DirStruct * result) const;
+
 	// Sets the rate of turn: `rate` steps of 256 a frame, 127 at most; the
 	// rate's low byte becomes the high byte of ROT (a negative rate so
 	// gives a negative ROT), as in the constructor.

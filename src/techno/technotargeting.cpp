@@ -1,10 +1,16 @@
 #include "techno/technoclass.h"
 
+#include "cell/cellclass.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "game/globals.h"
 #include "runtime/fpu.h"
+#include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
+#include "scenario/scenarioclass.h"
+#include "spawn/spawnmanagerclass.h"
 #include "types/objecttypeclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -114,4 +120,70 @@ void TechnoClass::PickDistributedFireTarget()
 		}
 	}
 	SetTarget(best); // slot 242
+}
+
+// gamemd 0x707F60 TechnoClass::IsInSameZoneAsCoords(CoordStruct const &)
+bool TechnoClass::IsInSameZoneAsCoords(CoordStruct const & coords)
+{
+	int const zone = GetTechnoType()->MovementZone; // slot 33; +0x5B4
+	if (zone == -1) {
+		return true;
+	}
+	if (coords.X == 0 && coords.Y == 0 && coords.Z == 0) { // 0xB0EA90
+		return true;
+	}
+	// (Signed division by 256, toward zero.)
+	CellStruct const there{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	CoordStruct buffer;
+	CoordStruct const * const mine = GetDestination(&buffer, nullptr); // slot 19
+	CellStruct const here{static_cast<short>(mine->X / 256), static_cast<short>(mine->Y / 256)};
+	bool const mayLeave = vt_entry_320(); // slot 200
+	bool const thereOnBridge = (MapClass::Instance.GetCellAt(there)->Flags & 0x100u) != 0; // +0x140: a bridge head
+	bool const hereOnBridge = IsOnBridge(nullptr); // slot 47
+	return MapClass::Instance.AreCellsInSameZone(&here, &there, zone, hereOnBridge, thereOnBridge, mayLeave);
+}
+
+// gamemd 0x709820 TechnoClass::TargetAndEstimateDamage(CoordStruct *, unsigned)
+bool TechnoClass::TargetAndEstimateDamage(CoordStruct * coords, unsigned threat)
+{
+	unknown_4FC = static_cast<unsigned>(Unsorted::CurrentFrame); // +0x4FC; 0xA8ED84
+	int const extra = ScenarioClass::Instance->Random.RandomRanged(0, 2); // 0xA8B230, +0x218; 0x65C7E0
+	int const delay = CurrentMission == Mission::Area_Guard // +0xAC
+		? RulesClass::Instance->GuardAreaTargetingDelay  // +0xE04
+		: RulesClass::Instance->NormalTargetingDelay;    // +0xE08
+	// The original also stores a stale stack word into the timer's Clock;
+	// the Clock is left alone here.
+	TargetingTimer.Start(delay + extra); // +0x180
+	if (Target != nullptr && (ShouldLoseTargetNow & 0xFFu) != 0) { // +0x2B4; +0x50C, a byte test
+		int const error = GetFireError(Target, SelectWeapon(Target), true); // slots 240, 185
+		if (error == 6) { // CANT
+			if (SpawnManager != nullptr) { // +0x2D0
+				SpawnManager->ResetTarget(); // 0x6B7BB0
+			} else {
+				SetTarget(nullptr); // slot 242
+			}
+		} else if (error == 5 || error == 8) { // ILLEGAL, RANGE
+			SetTarget(nullptr);
+		}
+	}
+	if (Target == nullptr) {
+		AbstractClass * const found = GreatestThreat(threat & 3u, coords, false); // slot 241
+		if (GetTechnoType()->DistributedFire) { // slot 33; +0x6B0
+			PickDistributedFireTarget(); // 0x709550
+		} else {
+			if (found != nullptr) {
+				SetTarget(found);
+			}
+			int const weaponIndex = SelectWeapon(Target); // slot 185
+			// Only a techno has its health estimated.
+			TechnoClass * const techno = found != nullptr
+					&& (found->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 // +0x14
+				? static_cast<TechnoClass *>(found) : nullptr;
+			WeaponTypeClass * const weapon = GetWeapon(weaponIndex)->WeaponType; // slot 254
+			if (techno != nullptr && weapon != nullptr && !weapon->Projectile->Inaccurate) { // +0xA0, +0x2A2
+				techno->EstimatedHealth -= EstimateDamage(techno, weapon); // +0x70; 0x6FDB80
+			}
+		}
+	}
+	return Target != nullptr;
 }

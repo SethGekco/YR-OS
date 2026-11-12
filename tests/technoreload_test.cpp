@@ -6,6 +6,7 @@
 // 0x6F3820 (SelectNavalTargeting). Expected values worked out by hand from
 // the pseudocode.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "game/globals.h"
 #include "temporal/temporalclass.h"
@@ -30,6 +31,8 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	UnitTypeClass type;
 	FakeTechno techno(AbstractType::Unit);
 	techno.TypePtr = &type;
@@ -137,6 +140,7 @@ int main()
 	type.NavalTargeting = 7; // Naval_Primary
 	Check("primary: 0", techno.SelectNavalTargeting(&target) == 0);
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

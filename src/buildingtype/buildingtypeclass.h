@@ -219,6 +219,11 @@ public:
 	float AircraftCostBonus = 1.0f;      // +0x16D8
 	float BuildingsCostBonus = 1.0f;     // +0x16DC
 	float DefensesCostBonus = 1.0f;      // +0x16E0
+	// YRpp's names: the building counts as the Allied, Soviet or Yuri
+	// barracks for the jumpjet locomotor's barracks test.
+	bool GDIBarracks = false;            // +0x16E4
+	bool NODBarracks = false;            // +0x16E5
+	bool YuriBarracks = false;           // +0x16E6
 	float ChargedAnimTime = 999.0f;      // +0x16E8  minutes of charge left at which the superweapon anims switch (UpdateAnimations); above 990 never
 	int SuperWeapon = -1;                // +0x16F0  the superweapon type the building grants, -1 for none
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
@@ -228,6 +233,7 @@ public:
 	bool InvisibleInGame = false;        // +0x1701
 	bool TerrainPalette = false;         // +0x1702  YRpp's name; DrawObject draws such a building through its cell's light convert and terrain light
 	bool PlaceAnywhere = false;          // +0x1703  YRpp's name; CanPlaceHere answers yes at once
+	bool AIBuildThis = false;            // +0x1705  YRpp's name; a computer house may put it in its base plan (HouseClass::GenerateBaseNodes)
 	bool IsBaseDefense = false;          // +0x1706  YRpp's name; HouseClass::ForgetBaseNode drops such a building's node in a multiplayer game
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
 	int PsychicDetectionRadius = 0;      // +0x170C
@@ -237,6 +243,7 @@ public:
 	CoordStruct VoxelBarrelOffsetToPitchPivotPoint{};    // +0x1730
 	CoordStruct VoxelBarrelOffsetToRotatePivotPoint{};   // +0x173C
 	CoordStruct VoxelBarrelOffsetToBuildingPivotPoint{}; // +0x1748
+	CoordStruct VoxelBarrelOffsetToBarrelEnd{};          // +0x1754  where a shot leaves the barrel (BuildingClass::GetBarrelEndCoords)
 	int BarrelStartPitch = 0;            // +0x1710  its low byte is the high byte of the barrel's first facing
 	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
 	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
@@ -356,6 +363,20 @@ public:
 	// holding only the (0x7FFF, 0x7FFF) terminator when the type has none.
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
+	// (?) Named by behavior: makes room to place this type with its
+	// foundation (slot 36, with the bib) at `cell` for `owner`. Each
+	// foundation cell on the map is looked at: an overlay there (but the
+	// wall tower's own wall, overlay 2, for the rules' WallTower) or a tree
+	// is in the way (2 at once); of what stands there only the first object
+	// counts, and only when it is a techno: a building must be able to
+	// take this type as an upgrade (BuildingClass::CanTakeUpgrade), any
+	// other techno must be an ally's foot (else 2); such a foot has the
+	// cell's content scattered (CellClass::ScatterContent toward the zero
+	// coordinate, ignoring missions and destinations) unless it heads for
+	// a cell other than the one it stands in. 0 for the zero cell, then 1
+	// when an ally's foot was found in the way, else 0.
+	int FlushForPlacement(CellStruct const * cell, HouseClass * owner) const;
+
 	// Slot 33 (+0x84): TechnoTypeClass's cost; when this is the first dock
 	// of the first [General] PadAircraft and SeparateAircraft is off, plus
 	// half the sum (truncated) of the costs of the second and the first
@@ -384,6 +405,12 @@ public:
 
 	// A one-cell building that unpacks into a vehicle (a deployed tank).
 	bool IsVehicle() const;
+
+	// (?) Whether a building of the type may deploy or unload (asked by
+	// TechnoClass::CanDeploySlashUnload): never (xor al, al). Named by
+	// behavior.
+	// gamemd 0x465D30 BuildingTypeClass::CanDeploySlashUnload() const (?)
+	bool CanDeploySlashUnload() const { return false; }
 
 	// The index in BuildingTypeClass::Array of the type with this ID
 	// (case-insensitive), or -1 (also for a null ID).

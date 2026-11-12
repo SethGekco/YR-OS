@@ -39,13 +39,13 @@ void Check(char const * what, bool ok)
 	}
 }
 
-int Destroyed = 0;
+int BulletsDestroyed = 0;
 
 // A bullet that says when it is destroyed.
 class Counted : public FakeBullet
 {
 public:
-	~Counted() override { ++Destroyed; }
+	~Counted() override { ++BulletsDestroyed; }
 };
 
 } // namespace
@@ -162,9 +162,9 @@ int main()
 		Check("AddRef counts into the locomotor total", LocomotionClass::LocomotorCount == before + 1);
 		Check("AddRef again", bullet->AddRef() == 2 && LocomotionClass::LocomotorCount == before + 2);
 		Check("Release answers the count left", bullet->Release() == 1 && bullet->RefCount == 1);
-		Check("Release counts out of the total", LocomotionClass::LocomotorCount == before + 1 && Destroyed == 0);
+		Check("Release counts out of the total", LocomotionClass::LocomotorCount == before + 1 && BulletsDestroyed == 0);
 		Check("the last Release answers 0", bullet->Release() == 0);
-		Check("and deletes the bullet", Destroyed == 1 && LocomotionClass::LocomotorCount == before);
+		Check("and deletes the bullet", BulletsDestroyed == 1 && LocomotionClass::LocomotorCount == before);
 	}
 
 	// GadgetClass::GetNext / GetPrev / operator=

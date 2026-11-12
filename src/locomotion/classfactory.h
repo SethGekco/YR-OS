@@ -24,16 +24,64 @@
 //   Mech     0x7F3D50  ctor 0x6C4CC0  QI 0x6C4CD0  size 0x34
 //   Ship     0x7F3D68  ctor 0x6C4E40  QI 0x6C4E50  size 0x70
 //
-// The bodies are the same instruction for instruction but for the size
-// and the constructor CreateInstance calls (and the encoding of a size
-// over 0x7F, which makes Jumpjet's CreateInstance three bytes longer), so
-// they are this one template; every instantiation's address is marked on
-// its body. The other classes' factories (0x6C4FC0 on) are not converted.
+// and three of the flight classes' (wave 13a), their members at the same
+// distances from the constructor:
 //
-// T is a locomotor here: its QueryInterface (IPersistStream slot 0) and
-// deleting destructor (slot 8) are the ones CreateInstance calls. While
-// T is still abstract (pure slots, see runtime/gamenew.h) the allocation
+//   SpawnManager  0x7F3918  ctor 0x6C0940  QI 0x6C0950  size 0x74
+//   AircraftType  0x7F3B28  ctor 0x6C2A40  QI 0x6C2A50  size 0xE10
+//   Aircraft      0x7F3BE8  ctor 0x6C3640  QI 0x6C3650  size 0x6D8
+//
+// The bodies are the same instruction for instruction but for the size
+// and the constructor CreateInstance calls with its arguments (the
+// AircraftType constructor is given a null name, the Aircraft one a null
+// type and owner; and the encoding of a size over 0x7F, which makes
+// Jumpjet's CreateInstance three bytes longer), so they are this one
+// template (the constructor through TClassFactory_Make); every
+// instantiation's address is marked on its body. The other classes'
+// factories are not converted.
+//
+// T's QueryInterface (slot 0 of the object's first vtable: IPersistStream
+// for a locomotor, AbstractClass's for the others) and deleting
+// destructor (slot 8 there) are the ones CreateInstance calls. While T
+// is still abstract (pure slots, see runtime/gamenew.h) the allocation
 // answers null, which CreateInstance reports as out of memory.
+class AircraftClass;
+class AircraftTypeClass;
+class SpawnManagerClass;
+
+// Not a game function: the operator new and constructor CreateInstance
+// calls for T, through GameNew. The locomotors' constructors take
+// nothing; the three flight classes' are below (defined in
+// classfactory.cpp).
+template<class T>
+struct TClassFactory_Make
+{
+	static T * Make() { return GameNew<T>(); }
+};
+
+// SpawnManagerClass::SpawnManagerClass() 0x6B6EA0 (the Registered one
+// here).
+template<>
+struct TClassFactory_Make<SpawnManagerClass>
+{
+	static SpawnManagerClass * Make();
+};
+
+// AircraftTypeClass::AircraftTypeClass(char const *) 0x41C8B0 with null.
+template<>
+struct TClassFactory_Make<AircraftTypeClass>
+{
+	static AircraftTypeClass * Make();
+};
+
+// AircraftClass::AircraftClass(AircraftTypeClass *, HouseClass *) 0x413D20
+// with two nulls.
+template<>
+struct TClassFactory_Make<AircraftClass>
+{
+	static AircraftClass * Make();
+};
+
 template<class T>
 class TClassFactory final
 {
@@ -92,6 +140,9 @@ public:
 // gamemd 0x6C4B50 TClassFactory<TeleportLocomotionClass>::QueryInterface(REFIID, void **)
 // gamemd 0x6C4CD0 TClassFactory<MechLocomotionClass>::QueryInterface(REFIID, void **)
 // gamemd 0x6C4E50 TClassFactory<ShipLocomotionClass>::QueryInterface(REFIID, void **)
+// gamemd 0x6C0950 TClassFactory<SpawnManagerClass>::QueryInterface(REFIID, void **)
+// gamemd 0x6C2A50 TClassFactory<AircraftTypeClass>::QueryInterface(REFIID, void **)
+// gamemd 0x6C3650 TClassFactory<AircraftClass>::QueryInterface(REFIID, void **)
 template<class T>
 long TClassFactory<T>::QueryInterface(ClassID const & interfaceId, void ** out)
 {
@@ -121,6 +172,9 @@ long TClassFactory<T>::QueryInterface(ClassID const & interfaceId, void ** out)
 // gamemd 0x6C4BC0 TClassFactory<TeleportLocomotionClass>::AddRef()
 // gamemd 0x6C4D40 TClassFactory<MechLocomotionClass>::AddRef()
 // gamemd 0x6C4EC0 TClassFactory<ShipLocomotionClass>::AddRef()
+// gamemd 0x6C09C0 TClassFactory<SpawnManagerClass>::AddRef()
+// gamemd 0x6C2AC0 TClassFactory<AircraftTypeClass>::AddRef()
+// gamemd 0x6C36C0 TClassFactory<AircraftClass>::AddRef()
 template<class T>
 unsigned long TClassFactory<T>::AddRef()
 {
@@ -139,6 +193,9 @@ unsigned long TClassFactory<T>::AddRef()
 // gamemd 0x6C4BE0 TClassFactory<TeleportLocomotionClass>::Release()
 // gamemd 0x6C4D60 TClassFactory<MechLocomotionClass>::Release()
 // gamemd 0x6C4EE0 TClassFactory<ShipLocomotionClass>::Release()
+// gamemd 0x6C09E0 TClassFactory<SpawnManagerClass>::Release()
+// gamemd 0x6C2AE0 TClassFactory<AircraftTypeClass>::Release()
+// gamemd 0x6C36E0 TClassFactory<AircraftClass>::Release()
 template<class T>
 unsigned long TClassFactory<T>::Release()
 {
@@ -163,6 +220,9 @@ unsigned long TClassFactory<T>::Release()
 // gamemd 0x6C4C10 TClassFactory<TeleportLocomotionClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6C4D90 TClassFactory<MechLocomotionClass>::CreateInstance(IUnknown *, REFIID, void **)
 // gamemd 0x6C4F10 TClassFactory<ShipLocomotionClass>::CreateInstance(IUnknown *, REFIID, void **)
+// gamemd 0x6C0A10 TClassFactory<SpawnManagerClass>::CreateInstance(IUnknown *, REFIID, void **)
+// gamemd 0x6C2B10 TClassFactory<AircraftTypeClass>::CreateInstance(IUnknown *, REFIID, void **)
+// gamemd 0x6C3710 TClassFactory<AircraftClass>::CreateInstance(IUnknown *, REFIID, void **)
 template<class T>
 long TClassFactory<T>::CreateInstance(void * outer, ClassID const & interfaceId, void ** out)
 {
@@ -173,7 +233,7 @@ long TClassFactory<T>::CreateInstance(void * outer, ClassID const & interfaceId,
 	if (outer != nullptr) {
 		return static_cast<long>(0x80040110u); // CLASS_E_NOAGGREGATION
 	}
-	T * const object = GameNew<T>(); // operator new (0x7C8E17) and T's constructor
+	T * const object = TClassFactory_Make<T>::Make(); // operator new (0x7C8E17) and T's constructor
 	if (object == nullptr) {
 		return static_cast<long>(0x8007000Eu); // E_OUTOFMEMORY
 	}
@@ -195,6 +255,9 @@ long TClassFactory<T>::CreateInstance(void * outer, ClassID const & interfaceId,
 // gamemd 0x6C4C90 TClassFactory<TeleportLocomotionClass>::LockServer(BOOL)
 // gamemd 0x6C4E10 TClassFactory<MechLocomotionClass>::LockServer(BOOL)
 // gamemd 0x6C4F90 TClassFactory<ShipLocomotionClass>::LockServer(BOOL)
+// gamemd 0x6C0A90 TClassFactory<SpawnManagerClass>::LockServer(BOOL)
+// gamemd 0x6C2B90 TClassFactory<AircraftTypeClass>::LockServer(BOOL)
+// gamemd 0x6C3790 TClassFactory<AircraftClass>::LockServer(BOOL)
 template<class T>
 long TClassFactory<T>::LockServer(int lock)
 {
@@ -217,6 +280,9 @@ long TClassFactory<T>::LockServer(int lock)
 // gamemd 0x6C4B40 TClassFactory<TeleportLocomotionClass>::TClassFactory()
 // gamemd 0x6C4CC0 TClassFactory<MechLocomotionClass>::TClassFactory()
 // gamemd 0x6C4E40 TClassFactory<ShipLocomotionClass>::TClassFactory()
+// gamemd 0x6C0940 TClassFactory<SpawnManagerClass>::TClassFactory()
+// gamemd 0x6C2A40 TClassFactory<AircraftTypeClass>::TClassFactory()
+// gamemd 0x6C3640 TClassFactory<AircraftClass>::TClassFactory()
 template<class T>
 TClassFactory<T>::TClassFactory()
 	: RefCount(0)

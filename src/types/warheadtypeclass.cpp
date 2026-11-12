@@ -52,6 +52,40 @@ long WarheadTypeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+#include "object/pointerexpirednotification.h"
+
+// gamemd 0x75E510 WarheadTypeClass::~WarheadTypeClass() (deleting)
+WarheadTypeClass::~WarheadTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's search (its slot 4, an equality scan from the first) and
+	// DynamicVectorClass::RemoveItem inlined; Array is known here by its
+	// items and count only (MERGE).
+	int index = -1;
+	for (int i = 0; i < ArrayCount; ++i) { // 0x8874D0
+		if (ArrayItems[i] == this) { // 0x8874C4
+			index = i;
+			break;
+		}
+	}
+	if (index != -1 && index < ArrayCount) {
+		--ArrayCount;
+		for (int i = index; i < ArrayCount; ++i) {
+			ArrayItems[i] = ArrayItems[i + 1];
+		}
+	}
+	// The invalid-type notification list (0xB0F670) likewise.
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
+	AbstractClass * const self = this;
+	index = listeners.FindItemIndex(self);
+	if (index != -1 && index < listeners.Count) {
+		listeners.RemoveItem(index);
+	}
+	// DebrisMaximums, DebrisTypes and AnimList go next (their vector
+	// destructors inlined), then AbstractTypeClass::~AbstractTypeClass
+	// (0x4109C0).
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for WarheadTypeClass *: each is a

@@ -44,6 +44,15 @@ extern int GreenShiftRight; // 0x8A0DE4
 // Packs an 8-bit-per-component colour into a pixel with the shifts above.
 unsigned RGB_To_Int(int red, int green, int blue);
 
+// The box `text` takes in the game's font (BitFont::Instance), drawn at
+// `location` with text-printing style `flags` (YRpp's name; a __fastcall
+// with `result` in ECX and `text` in EDX): its width (GetTextWidth with
+// no limit) and the font's LineHeight, `paddingX` / `paddingY` more on
+// every side. Style 0x100 centres the box on the location (half the
+// width, toward zero), else 0x200 ends it there. Returns `result`.
+RectangleStruct * GetTextDimensions(RectangleStruct * result, WideChar const * text, Point2D location, unsigned flags,
+	int paddingX, int paddingY);
+
 // (?) The font text is drawn with: BitFont::Instance (0x89C4D0), through
 // the getter the text code calls. Named by behavior.
 BitFont * GetFont();

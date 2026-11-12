@@ -80,6 +80,21 @@ public:
 		return RadioCommand::AnswerPositive;
 	}
 	std::vector<int> Sent;
+	// Slot 278: records what it was asked (TechnoClass's body, 0x70AA60,
+	// is tested in w13a_extrainfo_test).
+	void DrawExtraInfo(Point2D const * location, Point2D const * original, RectangleStruct const * bounds) const override
+	{
+		++ExtraInfoCalls;
+		ExtraInfoSelf = this;
+		ExtraInfoLocation = *location;
+		ExtraInfoOriginal = original;
+		ExtraInfoBounds = bounds;
+	}
+	mutable int ExtraInfoCalls = 0;
+	mutable TechnoClass const * ExtraInfoSelf = nullptr;
+	mutable Point2D ExtraInfoLocation{};
+	mutable Point2D const * ExtraInfoOriginal = nullptr;
+	mutable RectangleStruct const * ExtraInfoBounds = nullptr;
 };
 
 // A vehicle whose scatter (slot 93) and destination (slot 288) are
@@ -469,25 +484,22 @@ void TestUpdateBunker(Things & t)
 	}
 }
 
+// The building's slot 278 recorder, from no call on.
 struct ExtraInfo
 {
-	ExtraInfo()
-		: Guard(0x70AA60, [this](TechnoClass * self, Point2D const * location, Point2D const * original,
-							  RectangleStruct const * bounds) {
-			  ++Calls;
-			  Self = self;
-			  Location = *location;
-			  Original = original;
-			  Bounds = bounds;
-		  })
+	explicit ExtraInfo(Bunker & building)
+		: Calls((building.ExtraInfoCalls = 0, building.ExtraInfoCalls))
+		, Self(building.ExtraInfoSelf)
+		, Location(building.ExtraInfoLocation)
+		, Original(building.ExtraInfoOriginal)
+		, Bounds(building.ExtraInfoBounds)
 	{
 	}
-	int Calls = 0;
-	TechnoClass * Self = nullptr;
-	Point2D Location{};
-	Point2D const * Original = nullptr;
-	RectangleStruct const * Bounds = nullptr;
-	Pending::Handler Guard;
+	int & Calls;
+	TechnoClass const *& Self;
+	Point2D & Location;
+	Point2D const *& Original;
+	RectangleStruct const *& Bounds;
 };
 
 void TestInfoTip(Things & t)
@@ -515,7 +527,7 @@ void TestInfoTip(Things & t)
 
 	// Not selected: nothing.
 	{
-		ExtraInfo info;
+		ExtraInfo info(building);
 		building.IsSelected = false;
 		building.DisplayProductionTo = 0xFFFFFFFFu;
 		building.BuildingClass::DrawInfoTipAndSpiedSelection(&where, &bounds);
@@ -523,7 +535,7 @@ void TestInfoTip(Things & t)
 	}
 	// Selected, neither allied nor spied: nothing.
 	{
-		ExtraInfo info;
+		ExtraInfo info(building);
 		building.IsSelected = true;
 		building.DisplayProductionTo = 0x1u;
 		building.BuildingClass::DrawInfoTipAndSpiedSelection(&where, &bounds);
@@ -532,7 +544,7 @@ void TestInfoTip(Things & t)
 	// Selected and spied by the player (bit 33 & 31): the extra information
 	// ten pixels left and down; no factory, no picture.
 	{
-		ExtraInfo info;
+		ExtraInfo info(building);
 		building.DisplayProductionTo = 0x2u;
 		building.BuildingClass::DrawInfoTipAndSpiedSelection(&where, &bounds);
 		Check("tip: spied: the extra information", info.Calls == 1 && info.Self == &building && info.Location.X == 90
@@ -540,7 +552,7 @@ void TestInfoTip(Things & t)
 	}
 	// The player's own: the extra information though not spied.
 	{
-		ExtraInfo info;
+		ExtraInfo info(building);
 		building.Owner = player;
 		building.DisplayProductionTo = 0;
 		building.BuildingClass::DrawInfoTipAndSpiedSelection(&where, &bounds);

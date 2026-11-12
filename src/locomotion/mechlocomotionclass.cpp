@@ -5,6 +5,9 @@
 #include "map/mapclass.h"
 #include "tactical/tacticalclass.h"
 #include "object/objectclass.h"
+#include "cell/cellclass.h"
+#include "pending/seams_middle.h"
+#include "runtime/pending.h"
 #include "techno/technoclass.h"
 
 namespace {
@@ -139,6 +142,56 @@ void MechLocomotionClass::Move_To(CoordStruct to)
 		MovingDestination.Z += TacticalClass::HeightFromPixels(0x3C);
 	}
 	IsMoving = true; // +0x30
+}
+
+// gamemd 0x5B0060 MechLocomotionClass::Process()
+bool MechLocomotionClass::Process()
+{
+	Movement_AI(true); // 0x5B01C0, on the object (the interface pointer less 4)
+	return Is_Moving(); // slot 4
+}
+
+// pending 0x5B01C0 MechLocomotionClass::Movement_AI(bool) (?)
+void MechLocomotionClass::Movement_AI(bool unknown)
+{
+	Pending::Call<void>(0x5B01C0, this, unknown);
+}
+
+// gamemd 0x5B17B0 MechLocomotionClass::Set_Head_To_Coord(CoordStruct const &) (?)
+bool MechLocomotionClass::Set_Head_To_Coord(CoordStruct const & to)
+{
+	CoordStruct head = to;
+	if (!Same(to, ZeroCoord)) {
+		head.Z = MapClass::Instance.GetZPos(head); // 0x578080
+		if ((MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y})->Flags & 0x100u) != 0) { // 0x565730; +0x140: a bridge
+			// Above a bridge (more than three levels over the ground): on
+			// it. The sum wraps as 32-bit arithmetic does.
+			int const limit = static_cast<int>(static_cast<unsigned>(head.Z) + 3u * static_cast<unsigned>(LevelHeightCopy));
+			if (LinkedTo->Location.Z > limit) { // +0x9C
+				head.Z += InitialValues::g_abee44; // this file's copy of the bridge's height (0xABEE44)
+			}
+		}
+	}
+	if (!Same(HeadToCoord, ZeroCoord)) { // +0x24
+		LinkedTo->UnmarkAllOccupationBits(HeadToCoord); // slot 61
+	}
+	ObjectClass * const object = LinkedTo; // +0x0C
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{head.X, head.Y}); // 0x565730
+	if (Seam::CellClass_CollectCrate(cell, static_cast<FootClass *>(object)) && !LinkedTo->InLimbo) { // 0x481A00; +0x81
+		HeadToCoord = head;
+	} else {
+		HeadToCoord = ZeroCoord;
+		if (!LinkedTo->IsAlive) { // +0x90
+			return false;
+		}
+	}
+	if (!Same(HeadToCoord, ZeroCoord)) {
+		LinkedTo->MarkAllOccupationBits(HeadToCoord); // slot 60
+		return true;
+	}
+	CoordStruct const where = LinkedTo->Location;
+	LinkedTo->MarkAllOccupationBits(where); // slot 60
+	return false;
 }
 
 // gamemd 0x5B19A0 MechLocomotionClass::Load(IStream *)

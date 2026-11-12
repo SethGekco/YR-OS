@@ -6,6 +6,7 @@
 #include "graphics/blitters.h"
 #include "game/initialvalues.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -181,8 +182,12 @@ unsigned short XSurface::GetPixelClip(Point2D const & point, RectangleStruct con
 Surface *& DSurface::Primary = ScreenSurface::Primary;     // 0x887308
 Surface *& DSurface::Alternate = ScreenSurface::Alternate; // 0x887310
 Surface * DSurface::Sidebar = nullptr;                     // 0x887300
+Surface * DSurface::Hidden = nullptr;                      // 0x88730C
 Surface * DSurface::Temp = nullptr;                        // 0x887314
 Surface * DSurface::Composite = nullptr;                   // 0x88731C
+
+int Drawing::RenderWidth = 0;  // 0x8A00A4
+int Drawing::RenderHeight = 0; // 0x8A00A8
 
 // gamemd 0x7BBAF0 XSurface::CopyFromWhole(Surface *, bool, bool)
 bool XSurface::CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
@@ -607,4 +612,568 @@ bool XSurface::DrawRect(RectangleStruct const * rect, unsigned color)
 {
 	RectangleStruct whole;
 	return XSurface::DrawRectEx(GetRect(&whole), rect, color); // slot 30; a direct call of 0x7BADC0
+}
+
+// ---------------------------------------------------------------------------
+// DSurface (vtable 0x7E85D4)
+// ---------------------------------------------------------------------------
+
+bool DSurface::AllowDirect3D = false;          // 0x8A0DEF
+bool DSurface::AllowSoftwareBlitFills = true;  // 0x8205D4, set in the executable's data
+bool DSurface::WindowedMode = false;           // 0x89F978
+bool DSurface::IsFocused = false;              // 0xA8ED80
+
+namespace {
+
+// The bytes per pixel and the video-memory flag a description gives (the
+// two stores that follow every GetSurfaceDesc and Lock).
+void TakeDescription(DSurface & surface, Platform::DDSurfaceDesc const & desc)
+{
+	surface.BytesPerPixel = static_cast<int>((desc.PixelFormat.RGBBitCount + 7) >> 3); // +0x54
+	surface.IsInVideoRam = ((desc.Caps >> 14) & 1) != 0;                              // +0x68
+}
+
+// A description as the executable starts one: zeroed, dwSize 0x6C.
+Platform::DDSurfaceDesc * NewDescription()
+{
+	auto * desc = new Platform::DDSurfaceDesc{};
+	desc->Size = 0x6C;
+	return desc;
+}
+
+} // namespace
+
+// gamemd 0x4BA5A0 DSurface::DSurface(int, int, bool, bool)
+DSurface::DSurface(int width, int height, bool system, bool video) : XSurface(width, height)
+{
+	// The original stores the XSurface fields itself (0x5FE020 inlined).
+	VideoSurfaceDescription = new Platform::DDSurfaceDesc{};
+	Platform::DDSurfaceDesc & desc = *VideoSurfaceDescription;
+	desc.Size = 0x6C;
+	desc.Flags = Platform::DDSD_CAPS | Platform::DDSD_HEIGHT | Platform::DDSD_WIDTH; // 7
+	desc.Width = static_cast<unsigned>(width);
+	desc.Height = static_cast<unsigned>(height);
+	if (system) {
+		desc.Caps = Platform::DDSCAPS_SYSTEMMEMORY; // 0x800
+	}
+	if (AllowDirect3D && video) {
+		desc.Caps = Platform::DDSCAPS_3DDEVICE | Platform::DDSCAPS_OFFSCREENPLAIN; // 0x2040
+	}
+	if (Platform::DirectDraw == nullptr) {
+		return; // deliberate: the original calls through the null object
+	}
+	Platform::DirectDraw->CreateSurface(&desc, &VideoSurfacePtr, nullptr); // +0x18; the answer is not read
+	if (VideoSurfacePtr != nullptr) {
+		desc = Platform::DDSurfaceDesc{};
+		desc.Size = 0x6C;
+		VideoSurfacePtr->GetSurfaceDesc(&desc); // +0x58; the answer is not read
+		TakeDescription(*this, desc);
+	}
+}
+
+// gamemd 0x4BA720 DSurface::DSurface() (?)
+DSurface::DSurface() : XSurface(0, 0)
+{
+	VideoSurfaceDescription = NewDescription();
+}
+
+// gamemd 0x4BAC60 DSurface::DSurface(IDirectDrawSurface *) (?)
+DSurface::DSurface(Platform::IDirectDrawSurface * surface) : XSurface(0, 0)
+{
+	VideoSurfacePtr = surface;
+	if (surface == nullptr) {
+		return;
+	}
+	VideoSurfaceDescription = NewDescription();
+	if (surface->GetSurfaceDesc(VideoSurfaceDescription) == Platform::DD_OK) { // +0x58
+		TakeDescription(*this, *VideoSurfaceDescription);
+		Width = static_cast<int>(VideoSurfaceDescription->Width);
+		Height = static_cast<int>(VideoSurfaceDescription->Height);
+	}
+}
+
+// gamemd 0x4BA6B0 DSurface::~DSurface()
+// gamemd 0x4C1AC0 DSurface::~DSurface() (deleting)
+DSurface::~DSurface()
+{
+	if (IsAllocated && VideoSurfacePtr != nullptr && Platform::Clipper != nullptr) {
+		VideoSurfacePtr->SetClipper(nullptr); // +0x70
+		Platform::Clipper->Release();         // +0x08
+		Platform::Clipper = nullptr;
+	}
+	delete VideoSurfaceDescription;
+	VideoSurfaceDescription = nullptr;
+	if (VideoSurfacePtr != nullptr) {
+		VideoSurfacePtr->Release(); // +0x08
+	}
+	VideoSurfacePtr = nullptr;
+}
+
+// gamemd 0x4BAD60 DSurface::GetBytesPerPixel() const
+int DSurface::GetBytesPerPixel() const
+{
+	return BytesPerPixel;
+}
+
+// gamemd 0x4BAD70 DSurface::GetPitch() const
+int DSurface::GetPitch() const
+{
+	return VideoSurfaceDescription->Pitch; // unchecked, as the original
+}
+
+// gamemd 0x4C1AB0 DSurface::IsDSurface() const
+bool DSurface::IsDSurface() const
+{
+	return true;
+}
+
+// gamemd 0x4BAFE0 DSurface::IsSurfaceLost() const (?)
+bool DSurface::IsSurfaceLost() const
+{
+	return VideoSurfacePtr != nullptr && VideoSurfacePtr->IsLost() == Platform::DDERR_SURFACELOST; // +0x60
+}
+
+// gamemd 0x4BB000 DSurface::RestoreIfLost() (?)
+bool DSurface::RestoreIfLost()
+{
+	if (!WindowedMode && !IsFocused) {
+		return false;
+	}
+	if (VideoSurfacePtr == nullptr || VideoSurfacePtr->IsLost() != Platform::DDERR_SURFACELOST) { // +0x60
+		return true;
+	}
+	if (VideoSurfacePtr->Restore() != Platform::DD_OK || VideoSurfacePtr->IsLost() != Platform::DD_OK) { // +0x6C
+		return false;
+	}
+	// A lost surface lost its lock as well: lock it again under the
+	// same count.
+	int const saved = LockLevel;
+	if (saved > 0) {
+		LockLevel = 0;
+		Lock(0, 0); // slot 23
+		++LockLevel;
+		Unlock(); // slot 24
+		LockLevel = saved;
+	}
+	return true;
+}
+
+// gamemd 0x4BAD80 DSurface::Lock(int, int)
+void * DSurface::Lock(int x, int y)
+{
+	// The lost check is RestoreIfLost (0x4BB000) inlined.
+	if (!RestoreIfLost()) {
+		return nullptr;
+	}
+	if (x < 0 || y < 0) {
+		return nullptr;
+	}
+	if (LockLevel == 0) {
+		if (VideoSurfacePtr == nullptr) {
+			return nullptr; // deliberate: the original calls through null
+		}
+		Platform::DDSurfaceDesc desc{};
+		desc.Size = 0x6C;
+		if (VideoSurfacePtr->Lock(nullptr, &desc, Platform::DDLOCK_WAIT, nullptr) != Platform::DD_OK) { // +0x64
+			return nullptr;
+		}
+		*VideoSurfaceDescription = desc;
+		TakeDescription(*this, *VideoSurfaceDescription);
+		Buffer = VideoSurfaceDescription->Surface; // +0x24
+	}
+	++LockLevel;
+	int const pitch = GetPitch();                 // slot 29
+	int const bytesPerPixel = GetBytesPerPixel(); // slot 28
+	return static_cast<char *>(Buffer) + pitch * y + bytesPerPixel * x;
+}
+
+// gamemd 0x4BAF40 DSurface::Unlock()
+bool DSurface::Unlock()
+{
+	// Unlike RestoreIfLost, a failed restore does not stop the unlock.
+	if ((WindowedMode || IsFocused) && VideoSurfacePtr != nullptr
+		&& VideoSurfacePtr->IsLost() == Platform::DDERR_SURFACELOST) { // +0x60
+		if (VideoSurfacePtr->Restore() == Platform::DD_OK && VideoSurfacePtr->IsLost() == Platform::DD_OK) {
+			int const saved = LockLevel;
+			if (saved > 0) {
+				LockLevel = 0;
+				Lock(0, 0); // slot 23
+				++LockLevel;
+				Unlock(); // slot 24
+				LockLevel = saved;
+			}
+		}
+	}
+	if (LockLevel <= 0) {
+		return false;
+	}
+	if (--LockLevel == 0) {
+		VideoSurfacePtr->Unlock(Buffer); // +0x80, unchecked as the original
+		Buffer = nullptr;
+	}
+	return true;
+}
+
+// gamemd 0x4BAEC0 DSurface::CanLock(unsigned, unsigned)
+bool DSurface::CanLock(unsigned unknown1, unsigned unknown2)
+{
+	(void)unknown1;
+	(void)unknown2;
+	if (LockLevel != 0) {
+		return true;
+	}
+	Platform::DDSurfaceDesc desc{};
+	desc.Size = 0x6C;
+	if (VideoSurfacePtr->Lock(nullptr, &desc, 0, nullptr) != Platform::DD_OK) { // +0x64, no wait
+		return false;
+	}
+	VideoSurfacePtr->Unlock(desc.Surface); // +0x80
+	return true;
+}
+
+// gamemd 0x4BAF20 DSurface::CanBlit()
+bool DSurface::CanBlit()
+{
+	return VideoSurfacePtr->GetBltStatus(Platform::DDGBS_CANBLT) == Platform::DD_OK; // +0x34
+}
+
+// gamemd 0x4C1A90 DSurface::CopyFromWhole(Surface *, bool, bool)
+bool DSurface::CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
+{
+	return XSurface::CopyFromWhole(source, unknown1, unknown2); // 0x7BBAF0
+}
+
+// gamemd 0x4BB080 DSurface::CopyFromPart(RectangleStruct *, Surface *, RectangleStruct *, bool, bool)
+bool DSurface::CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
+	bool transparent, bool unknown2)
+{
+	RectangleStruct sourceBuffer;
+	RectangleStruct const * const sourceWhole = source->GetRect(&sourceBuffer); // slot 30, asked first
+	RectangleStruct ownBuffer;
+	RectangleStruct const * const ownWhole = GetRect(&ownBuffer);
+	return CopyFrom(ownWhole, toRect, source, sourceWhole, fromRect, transparent, unknown2); // slot 3
+}
+
+namespace {
+
+// The rectangle cut inlined twice in DSurface::CopyFrom: `rect` kept
+// within `clip`, or a zero rectangle when either is empty or nothing is
+// left (Drawing::Intersect without its deltas).
+RectangleStruct CutTo(RectangleStruct const & rect, RectangleStruct const & clip)
+{
+	RectangleStruct const none{0, 0, 0, 0};
+	if (clip.Width <= 0 || clip.Height <= 0 || rect.Width <= 0 || rect.Height <= 0) {
+		return none;
+	}
+	RectangleStruct cut = rect;
+	if (cut.X < clip.X) {
+		cut.Width += cut.X - clip.X;
+		cut.X = clip.X;
+	}
+	if (cut.Width < 1) {
+		return none;
+	}
+	if (cut.Y < clip.Y) {
+		cut.Height += cut.Y - clip.Y;
+		cut.Y = clip.Y;
+	}
+	if (cut.Height < 1) {
+		return none;
+	}
+	if (cut.X + cut.Width > clip.X + clip.Width) {
+		cut.Width = clip.X - cut.X + clip.Width;
+	}
+	if (cut.Width < 1) {
+		return none;
+	}
+	if (cut.Y + cut.Height > clip.Y + clip.Height) {
+		cut.Height = clip.Y + clip.Height - cut.Y;
+	}
+	if (cut.Height < 1) {
+		return none;
+	}
+	return cut;
+}
+
+// A Windows RECT for `rect` moved by `corner`.
+Platform::DDRect ToDDRect(RectangleStruct const & rect, RectangleStruct const & corner)
+{
+	Platform::DDRect result;
+	result.Left = corner.X + rect.X;
+	result.Top = corner.Y + rect.Y;
+	result.Right = rect.Width + corner.X + rect.X;
+	result.Bottom = rect.Height + corner.Y + rect.Y;
+	return result;
+}
+
+} // namespace
+
+// gamemd 0x4BB0D0 DSurface::CopyFrom(RectangleStruct *, RectangleStruct *, Surface *, RectangleStruct *, RectangleStruct *, bool, bool)
+// (from the disassembly; the pseudocode loses the stack slots)
+bool DSurface::CopyFrom(RectangleStruct const * toClip, RectangleStruct const * toRect, Surface * source,
+	RectangleStruct const * fromClip, RectangleStruct const * fromRect, bool transparent, bool unknown2)
+{
+	if (toClip->Width <= 0 || toClip->Height <= 0 || fromClip->Width <= 0 || fromClip->Height <= 0
+		|| toRect->Width <= 0 || toRect->Height <= 0 || fromRect->Width <= 0 || fromRect->Height <= 0) {
+		return false;
+	}
+	bool software = false;
+	if (!source->IsDSurface() || source->IsLocked() || transparent) { // slots 33, 27
+		software = true;
+	} else if (source->GetBytesPerPixel() != GetBytesPerPixel()) { // slot 28, the source asked first
+		software = true;
+	}
+	bool const preferSoftware = (IsAllocated && WindowedMode) ? false : unknown2;
+	if (!software && preferSoftware) {
+		// Not both in video memory (a non-DSurface source never gets here),
+		// and no stretch: copied by hand.
+		auto const * const other = static_cast<DSurface const *>(source);
+		if ((!IsInVideoRam || (source->IsDSurface() && !other->IsInVideoRam)) && fromRect->Width == toRect->Width
+			&& fromRect->Height == toRect->Height) {
+			software = true;
+		}
+	}
+	if (!RestoreIfLost()) { // inlined in the original
+		return false;
+	}
+	if (software) {
+		return XSurface::CopyFromPart(toRect, source, fromRect, transparent, true); // 0x7BBB90
+	}
+	RectangleStruct to = *toRect;
+	RectangleStruct from = *fromRect;
+	RectangleStruct sourceBuffer;
+	RectangleStruct const fromArea = CutTo(*source->GetRect(&sourceBuffer), *fromClip); // slot 30
+	RectangleStruct ownBuffer;
+	RectangleStruct const toArea = CutTo(*GetRect(&ownBuffer), *toClip);
+	if (!Drawing::BlitClip(to, toArea, from, fromArea)) { // 0x7BBE20
+		return false;
+	}
+	Platform::DDRect destRect = ToDDRect(to, toArea);
+	Platform::DDRect sourceRect = ToDDRect(from, fromArea);
+	auto * const other = static_cast<DSurface *>(source);
+	return VideoSurfacePtr->Blt(&destRect, other->VideoSurfacePtr, &sourceRect, Platform::DDBLT_WAIT, nullptr) // +0x14
+		== Platform::DD_OK;
+}
+
+// gamemd 0x4BB5F0 DSurface::FillRect(RectangleStruct const &, unsigned)
+bool DSurface::FillRect(RectangleStruct const & rect, unsigned color)
+{
+	RectangleStruct whole;
+	return DSurface::FillRectEx(*GetRect(&whole), rect, color); // slot 30; a direct call of 0x4BB620
+}
+
+// gamemd 0x4BB620 DSurface::FillRectEx(RectangleStruct const &, RectangleStruct const &, unsigned)
+bool DSurface::FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color)
+{
+	if (VideoSurfacePtr == nullptr || rect.Width <= 0 || rect.Height <= 0) {
+		return false;
+	}
+	if (!AllowSoftwareBlitFills || IsLocked() // slot 27
+		|| VideoSurfacePtr->GetBltStatus(Platform::DDGBS_CANBLT) != Platform::DD_OK) { // +0x34
+		return XSurface::FillRectEx(clip, rect, color); // 0x7BB050
+	}
+	if (!RestoreIfLost()) { // inlined in the original
+		return false;
+	}
+	RectangleStruct whole;
+	RectangleStruct area;
+	Drawing::Intersect(&area, clip, *GetRect(&whole), nullptr, nullptr); // slot 30; 0x421B60
+	RectangleStruct const moved{clip.X + rect.X, clip.Y + rect.Y, rect.Width, rect.Height};
+	RectangleStruct fill;
+	Drawing::Intersect(&fill, moved, area, nullptr, nullptr);
+	if (fill.Width <= 0 || fill.Height <= 0) {
+		return false;
+	}
+	Platform::DDRect target{fill.X, fill.Y, fill.X + fill.Width, fill.Y + fill.Height};
+	Platform::DDBltFX fx;
+	fx.Size = 100;
+	fx.FillColor = color;
+	return VideoSurfacePtr->Blt(&target, nullptr, nullptr, Platform::DDBLT_WAIT | Platform::DDBLT_COLORFILL, &fx) // +0x14
+		== Platform::DD_OK;
+}
+
+// gamemd 0x4BB830 DSurface::FillRectTrans(RectangleStruct *, ColorStruct *, int)
+// (from the disassembly; the pseudocode loses the pixel loop)
+bool DSurface::FillRectTrans(RectangleStruct const * clip, ColorStruct const * color, int opacity)
+{
+	if (GetBytesPerPixel() < 2) { // slot 28
+		return false;
+	}
+	if (clip->Width <= 0 || clip->Height <= 0) {
+		return false;
+	}
+	RectangleStruct whole;
+	RectangleStruct area;
+	Drawing::Intersect(&area, *GetRect(&whole), *clip, nullptr, nullptr); // slot 30; 0x421B60
+	if (area.Width <= 0 || area.Height <= 0) {
+		return false;
+	}
+	// The component masks of the display's packing (the right shift on a
+	// 16-bit register, the left one on 32 bits).
+	unsigned const redMask = (0xFFu >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31);
+	unsigned const greenMask = (0xFFu >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31);
+	unsigned const blueMask = (0xFFu >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31);
+	Point2D const corner = area.TopLeft(); // 0x437F30
+	char * const pixels = static_cast<char *>(Lock(corner.X, corner.Y)); // slot 23
+	if (pixels == nullptr) {
+		return false;
+	}
+	// The opacity is compared unsigned: a negative one counts as 100.
+	unsigned const percent = static_cast<unsigned>(opacity) > 100 ? 100u : static_cast<unsigned>(opacity);
+	unsigned const alpha = percent * 255 / 100;
+	unsigned const rest = (255 - alpha) & 0xFFFF;
+	unsigned const packed = (((static_cast<unsigned>(color->B) >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31))
+		| ((static_cast<unsigned>(color->G) >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31))
+		| ((static_cast<unsigned>(color->R) >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31)))
+		& 0xFFFF;
+	unsigned const red16 = redMask & 0xFFFF;
+	unsigned const green16 = greenMask & 0xFFFF;
+	unsigned const blue16 = blueMask & 0xFFFF;
+	unsigned const redShare = (packed & red16) * alpha;
+	unsigned const greenShare = (packed & green16) * alpha;
+	unsigned const blueShare = (packed & blue16) * alpha;
+	for (int y = 0; y < area.Height; ++y) {
+		int const rowWords = GetPitch() / 2; // slot 29, asked every row
+		char * at = pixels + static_cast<std::ptrdiff_t>(rowWords) * y * 2;
+		for (int x = 0; x < area.Width; ++x) {
+			unsigned short word;
+			std::memcpy(&word, at, 2);
+			unsigned const pixel = word;
+			unsigned const red = (((pixel & red16) * rest + redShare) >> 8) & redMask;
+			unsigned const green = (((pixel & green16) * rest + greenShare) >> 8) & greenMask;
+			unsigned const blue = ((pixel & blue16) * rest + blueShare) >> 8; // not masked
+			unsigned short const result = static_cast<unsigned short>(red | green | blue);
+			std::memcpy(at, &result, 2);
+			at += 2;
+		}
+	}
+	Unlock(); // slot 24
+	return true;
+}
+
+// gamemd 0x4BBC30 Drawing::GetRedShiftLeft() (?)
+int Drawing::GetRedShiftLeft()
+{
+	return Drawing::RedShiftLeft;
+}
+
+// gamemd 0x4BBC40 Drawing::GetRedShiftRight() (?)
+int Drawing::GetRedShiftRight()
+{
+	return Drawing::RedShiftRight;
+}
+
+// gamemd 0x4BBC50 Drawing::GetGreenShiftLeft() (?)
+int Drawing::GetGreenShiftLeft()
+{
+	return Drawing::GreenShiftLeft;
+}
+
+// gamemd 0x4BBC60 Drawing::GetGreenShiftRight() (?)
+int Drawing::GetGreenShiftRight()
+{
+	return Drawing::GreenShiftRight;
+}
+
+// gamemd 0x4BBC70 Drawing::GetBlueShiftLeft() (?)
+int Drawing::GetBlueShiftLeft()
+{
+	return Drawing::BlueShiftLeft;
+}
+
+// gamemd 0x4BBC80 Drawing::GetBlueShiftRight() (?)
+int Drawing::GetBlueShiftRight()
+{
+	return Drawing::BlueShiftRight;
+}
+
+// gamemd 0x7BB350 XSurface::DrawEllipse(int, int, int, int, RectangleStruct, unsigned)
+// (from the disassembly; the pseudocode loses the loop state)
+bool XSurface::DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, RectangleStruct clip, unsigned color)
+{
+	// 32-bit sums and products as the original's registers keep them.
+	auto const add = [](int a, int b) { return static_cast<int>(static_cast<unsigned>(a) + static_cast<unsigned>(b)); };
+	auto const mul = [](int a, int b) { return static_cast<int>(static_cast<unsigned>(a) * static_cast<unsigned>(b)); };
+	int const rowWords = GetPitch() >> 1; // slot 29
+	auto const inside = [&](int x, int y) {
+		return x >= clip.X && x < clip.X + clip.Width && y >= clip.Y && y < clip.Y + clip.Height;
+	};
+	auto const setPixel = [&](int x, int y) {
+		if (inside(x, y)) {
+			Point2D point{x, y};
+			SetPixel(&point, color); // slot 9
+		}
+	};
+	setPixel(xOffset, add(yOffset, radiusY));
+	setPixel(xOffset, yOffset - radiusY);
+
+	int const ry2 = mul(radiusY, radiusY);
+	int const rx2 = mul(radiusX, radiusX);
+	auto * const base = static_cast<char *>(Lock(0, 0)); // slot 23; unchecked in the original
+	long long const limit = static_cast<long long>(rowWords) * 2 * Height;
+	auto const put = [&](int x, int y) {
+		if (!inside(x, y)) {
+			return;
+		}
+		long long const offset = (static_cast<long long>(y) * rowWords + x) * 2;
+		if (base != nullptr && offset >= 0 && offset + 2 <= limit) {
+			auto const word = static_cast<unsigned short>(color);
+			std::memcpy(base + offset, &word, 2);
+		}
+	};
+
+	// The region near the top and bottom: x steps every time.
+	int y = radiusY;
+	int stepX = 0;                      // 2 ry^2 x
+	int stepY = mul(mul(rx2, radiusY), 2); // 2 rx^2 y
+	int decision = rx2 / 4 - mul(rx2, radiusY);
+	int right = xOffset;
+	int left = xOffset;
+	for (;;) {
+		decision = add(decision, add(stepX, ry2));
+		if (decision >= 0) {
+			stepY = add(stepY, mul(rx2, -2));
+			decision = decision - stepY;
+			--y;
+		}
+		stepX = add(stepX, mul(ry2, 2));
+		++right;
+		--left;
+		if (stepX >= stepY) {
+			break;
+		}
+		put(right, yOffset + y);
+		put(left, yOffset - y);
+		put(right, yOffset - y);
+		put(left, yOffset + y);
+	}
+
+	// The region near the sides: y steps every time.
+	right = xOffset + radiusX;
+	left = xOffset - radiusX;
+	setPixel(right, yOffset);
+	setPixel(left, yOffset);
+	y = 0;
+	stepY = 0;                          // 2 rx^2 y
+	stepX = mul(mul(ry2, radiusX), 2);  // 2 ry^2 x
+	decision = ry2 / 4 - mul(ry2, radiusX);
+	for (;;) {
+		decision = add(decision, add(stepY, rx2));
+		if (decision >= 0) {
+			stepX = add(stepX, mul(ry2, -2));
+			decision = decision - stepX;
+			--right;
+			++left;
+		}
+		stepY = add(stepY, mul(rx2, 2));
+		++y;
+		if (stepY > stepX) {
+			break;
+		}
+		put(right, yOffset + y);
+		put(left, yOffset - y);
+		put(right, yOffset - y);
+		put(left, yOffset + y);
+	}
+	return Unlock(); // slot 24
 }

@@ -452,57 +452,18 @@ int HouseClass::UpdateEdgeFromBase(BuildingClass * building)
 
 namespace {
 
-// MERGE: BuildingTypeClass::AIBuildThis (+0x1705, the lower range's) and
-// the rules' TypeList<int> AlliedBaseDefenseCounts (+0xD80),
-// SovietBaseDefenseCounts (+0xD9C), ThirdBaseDefenseCounts (+0xDB8),
-// AISlaveMinerNumber (+0x133C) and AIExtraRefineries (+0x1374) (the upper
-// range's) are read once their headers declare them under YRpp's names.
-// Until then no building type is AIBuildThis, and no extra refinery or
-// defence gap is planned.
-template<class Type>
-bool AIBuildThisOf(Type const * type)
+// The rules' per-difficulty base defence count of a side (0 Allied,
+// 1 Soviet, 2 Third); any other side plans no defence gap.
+int BaseDefenseCountOf(RulesClass const * rules, int side, int difficulty)
 {
-	if constexpr (requires { type->AIBuildThis; }) {
-		return type->AIBuildThis;
-	} else {
-		(void)type;
-		return false;
-	}
-}
-
-template<class Rules>
-int BaseDefenseCountOf(Rules const * rules, int side, int difficulty)
-{
-	if constexpr (requires { rules->AlliedBaseDefenseCounts.Items; rules->SovietBaseDefenseCounts.Items;
-						  rules->ThirdBaseDefenseCounts.Items; }) {
-		switch (side) {
-		case 0:
-			return rules->AlliedBaseDefenseCounts.Items[difficulty]; // +0xD84
-		case 1:
-			return rules->SovietBaseDefenseCounts.Items[difficulty]; // +0xDA0
-		case 2:
-			return rules->ThirdBaseDefenseCounts.Items[difficulty];  // +0xDBC
-		default:
-			return 0;
-		}
-	} else {
-		(void)rules;
-		(void)side;
-		(void)difficulty;
-		return 0;
-	}
-}
-
-template<class Rules>
-int ExtraRefineriesOf(Rules const * rules, bool harvester, int difficulty)
-{
-	if constexpr (requires { rules->AIExtraRefineries.Items; rules->AISlaveMinerNumber.Items; }) {
-		return harvester ? rules->AIExtraRefineries.Items[difficulty] // +0x1378
-						 : rules->AISlaveMinerNumber.Items[difficulty] - 1; // +0x1340
-	} else {
-		(void)rules;
-		(void)harvester;
-		(void)difficulty;
+	switch (side) {
+	case 0:
+		return rules->AlliedBaseDefenseCounts.Items[difficulty]; // +0xD84
+	case 1:
+		return rules->SovietBaseDefenseCounts.Items[difficulty]; // +0xDA0
+	case 2:
+		return rules->ThirdBaseDefenseCounts.Items[difficulty];  // +0xDBC
+	default:
 		return 0;
 	}
 }
@@ -555,7 +516,7 @@ void HouseClass::GenerateBaseNodes()
 		if (type->AIBasePlanningSide != Type->SideIndex && type->AIBasePlanningSide != -1) { // +0x6D0
 			continue;
 		}
-		if (!AIBuildThisOf(type)) { // +0x1705
+		if (!type->AIBuildThis) { // +0x1705
 			continue;
 		}
 		if (type->TechLevel > TechLevel) { // +0x634, +0x1D4
@@ -682,7 +643,8 @@ void HouseClass::GenerateBaseNodes()
 			break;
 		}
 	}
-	int extra = ExtraRefineriesOf(RulesClass::Instance, harvester, AIDifficulty); // +0x184
+	int extra = harvester ? RulesClass::Instance->AIExtraRefineries.Items[AIDifficulty] // +0x1378, +0x184
+						  : RulesClass::Instance->AISlaveMinerNumber.Items[AIDifficulty] - 1; // +0x1340
 	for (int at = 0; at < order.Count - 1; ++at) {
 		if (order.Items[at] == refinery) {
 			for (; extra > 0; --extra) {

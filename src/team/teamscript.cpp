@@ -1265,7 +1265,7 @@ void TeamClass::Step_Deploy(ScriptActionNode * action, bool firstPass)
 				member->SetTarget(nullptr); // slot 242
 				member->QueueMission(Mission::Unload, false); // slot 122
 			} else {
-				Seam::BuildingTypeClass_FlushForPlacement(into, member->GetMapCoords(&cell), member->Owner); // 0x45EE70; +0x21C
+				into->FlushForPlacement(member->GetMapCoords(&cell), member->Owner); // 0x45EE70; +0x21C
 				member->Mark(MarkType::Down);
 			}
 		} else if ((simple || infantry) && member->GetCurrentMission() != Mission::Unload) {
@@ -1319,7 +1319,7 @@ void TeamClass::RegroupNearBase()
 		CellStruct const center = Cell_Of(SpawnCell);
 		FootClass * const leader = FetchLeader(); // 0x6EC3D0, inlined
 		CellStruct result;
-		CellStruct const found = *Seam::FootClass_sub_4CBC40(leader, &result, &center, &cell, 2, 4); // 0x4CBC40
+		CellStruct const found = *leader->FindCellPast(&result, &center, &cell, 2, 4); // 0x4CBC40
 		if (found.X != 0 || found.Y != 0) { // 0xB0E948
 			best = value;
 			where = found;

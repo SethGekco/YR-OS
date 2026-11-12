@@ -8,6 +8,7 @@
 // IsGattlingSoundPlaying and the game-wide generator having drawn once,
 // compared with a copy of it.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "audio/vocclass.h"
 #include "runtime/randomizer.h"
@@ -167,6 +168,8 @@ void TestDown(Gun & gun)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	static UnitTypeClass type;
 	type.WeaponStages = 3;
 	int const stages[6] = {100, 200, 300, 0, 0, 0};
@@ -199,6 +202,7 @@ int main()
 	loud.Report.Count = 0;
 	last.Report.Items = nullptr;
 	last.Report.Count = 0;
+	W13a::UseLastingRules();
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

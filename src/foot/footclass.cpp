@@ -8,6 +8,7 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "infantry/infantryclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
@@ -353,6 +354,171 @@ bool FootClass::EnterBioReactor()
 		SetDestination(nearest, true);       // slot 288
 	}
 	return true;
+}
+
+namespace {
+
+// The same distance with the squares added in the other order (dx, dy,
+// then dz), as EnterBattleBunker inlines it.
+int EnterDistanceXYZ(CoordStruct const & from, CoordStruct const & to)
+{
+	double const dx = static_cast<int>(static_cast<unsigned>(from.X) - static_cast<unsigned>(to.X));
+	double const dy = static_cast<int>(static_cast<unsigned>(from.Y) - static_cast<unsigned>(to.Y));
+	double const dz = static_cast<int>(static_cast<unsigned>(from.Z) - static_cast<unsigned>(to.Z));
+	return FPU::Ftol(Math::sqrt(dx * dx + dy * dy + dz * dz)); // 0x7C5F00
+}
+
+} // namespace
+
+// gamemd 0x4DFF40 FootClass::EnterTankBunker()
+bool FootClass::EnterTankBunker()
+{
+	if (!CanEnterBunker()) { // 0x70FB50
+		return false;
+	}
+	BuildingClass * nearest = nullptr;
+	int best = 0x7FFFFFFF;
+	auto const & bunkers = Owner->Bunkers; // +0x21C; +0xC8 (Items +0xCC, Count +0xD8)
+	for (int i = bunkers.Count - 1; i >= 0; --i) {
+		BuildingClass * const bunker = bunkers.Items[i];
+		CoordStruct there;
+		CoordStruct here;
+		bunker->GetCoords(&there); // slot 18
+		GetCoords(&here);          // slot 18
+		int const distance = EnterDistance(here, there);
+		// Only a bunker with no radio contact and nobody inside.
+		if (distance < best && static_cast<TechnoClass const *>(bunker)->GetNthLink(0) == nullptr // 0x65AD30
+			&& bunker->BunkerLinkedItem == nullptr) { // +0x2E4
+			best = distance;
+			nearest = bunker;
+		}
+	}
+	if (nearest == nullptr) {
+		return false;
+	}
+	SetDestination(nearest, true);                     // slot 288
+	SendCommand(RadioCommand::RequestLink, nearest);   // slot 158; the answer is not read
+	QueueMission(Mission::Enter, true);                // slot 122
+	return true;
+}
+
+// gamemd 0x4DFCB0 FootClass::EnterBattleBunker()
+bool FootClass::EnterBattleBunker()
+{
+	BuildingClass * nearest = nullptr;
+	int best = 0x7FFFFFFF;
+	auto const & occupiables = Owner->Occupiables; // +0x21C; +0xE0 (Items +0xE4, Count +0xF0)
+	for (int i = occupiables.Count - 1; i >= 0; --i) {
+		BuildingClass * const building = occupiables.Items[i];
+		CoordStruct there;
+		CoordStruct here;
+		building->GetCoords(&there); // slot 18
+		GetCoords(&here);            // slot 18
+		int const distance = EnterDistanceXYZ(here, there);
+		if (distance >= best) {
+			continue;
+		}
+		// Asked for this object as infantry, or for nobody (slot 11).
+		InfantryClass const * const soldier =
+			WhatAmI() == AbstractType::Infantry ? static_cast<InfantryClass const *>(this) : nullptr;
+		if (building->CanBeOccupiedBy(soldier)) { // 0x457CE0
+			best = distance;
+			nearest = building;
+		}
+	}
+	if (nearest == nullptr) {
+		ShouldEnterOccupiable = false; // +0x690
+		return false;
+	}
+	ShouldEnterOccupiable = true;
+	if (Destination != nearest || CurrentMission != Mission::Capture) { // +0x5A4, +0xAC
+		SetDestination(nearest, true);        // slot 288
+		QueueMission(Mission::Capture, true); // slot 122
+	}
+	return true;
+}
+
+// gamemd 0x4DFE00 FootClass::GarrisonStructure()
+bool FootClass::GarrisonStructure()
+{
+	BuildingClass * nearest = nullptr;
+	int best = 0x7FFFFFFF;
+	DynamicVectorClass<BuildingClass *> const & buildings = BuildingClass::Array; // 0xA8EB40
+	for (int i = buildings.Count - 1; i >= 0; --i) {
+		BuildingClass * const building = buildings.Items[i];
+		// Asked first here, for this object as infantry or for nobody.
+		InfantryClass const * const soldier =
+			WhatAmI() == AbstractType::Infantry ? static_cast<InfantryClass const *>(this) : nullptr;
+		if (!building->CanBeOccupiedBy(soldier)) { // 0x457CE0
+			continue;
+		}
+		CoordStruct there;
+		CoordStruct here;
+		building->GetCoords(&there); // slot 18
+		GetCoords(&here);            // slot 18
+		int const distance = EnterDistance(here, there);
+		if (distance < best) {
+			best = distance;
+			nearest = building;
+		}
+	}
+	if (nearest == nullptr) {
+		ShouldGarrisonStructure = false; // +0x691
+		return false;
+	}
+	ShouldGarrisonStructure = true;
+	if (Destination != nearest || CurrentMission != Mission::Capture) { // +0x5A4, +0xAC
+		SetDestination(nearest, true);        // slot 288
+		QueueMission(Mission::Capture, true); // slot 122
+	}
+	return true;
+}
+
+// gamemd 0x4DEE80 FootClass::FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const
+BuildingClass * FootClass::FindCloserDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3, int * distance) const
+{
+	(void)unknown2; // not read
+	if (Owner->OwnedBuildingTypes.GetItemCount(type->ArrayIndex) == 0) { // +0x21C; +0x5500; 0x49FAE0; +0xDF8
+		return nullptr;
+	}
+	BuildingClass * found = nullptr;
+	int const count = Owner->Buildings.Count; // +0x68 (Items +0x6C, Count +0x78), read once
+	for (int i = 0; i < count; ++i) {
+		BuildingClass * const building = Owner->Buildings.Items[i];
+		if (building == nullptr || building->InLimbo || building->Type != type) { // +0x81, +0x520
+			continue;
+		}
+		if (unknown3 != 1 && !building->HasFreeLink(this)) { // 0x65ADF0
+			continue;
+		}
+		if (WhatAmI() != AbstractType::Aircraft) { // slot 11
+			// Reachable: the cell this object is heading for (slot 19, no
+			// docker) and the dock's cell in one zone for its movement
+			// zone (from the techno type, slot 33), from a bridge when it
+			// will be on one (slot 47, no docker).
+			CoordStruct there;
+			building->GetCoords(&there); // slot 18
+			CellStruct const to{static_cast<short>(there.X / 256), static_cast<short>(there.Y / 256)};
+			CoordStruct here;
+			GetDestination(&here, nullptr); // slot 19
+			CellStruct const from{static_cast<short>(here.X / 256), static_cast<short>(here.Y / 256)};
+			bool const onBridge = IsOnBridge(nullptr); // slot 47
+			if (!MapClass::Instance.AreCellsInSameZone(&from, &to, GetTechnoType()->MovementZone, onBridge, false, false)) { // +0x5B4; 0x56D100
+				continue;
+			}
+		}
+		if (const_cast<FootClass *>(this)->SendCommand(RadioCommand::QueryCanEnter, building) != RadioCommand::AnswerPositive) { // slot 158
+			continue;
+		}
+		int const squared = DistanceFromSquared(building); // 0x5F6500
+		// The first one found, a nearer one, or a primary factory (the
+		// last of those wins).
+		if (*distance == -1 || squared < *distance || building->IsPrimaryFactory) { // +0x3D3
+			found = building;
+			*distance = squared;
+		}
+	}
+	return found;
 }
 
 // gamemd 0x4DEE50 FootClass::FindNearestDockBuilding(BuildingTypeClass *, int, int) const
@@ -1063,6 +1229,72 @@ void FootClass::RemovePassenger(FootClass * passenger)
 
 #include "anim/animclass.h"
 #include "runtime/math.h"
+#include "runtime/randomizer.h"
+#include "scenario/scenarioclass.h"
+#include "trigger/tagclass.h"
+
+#include <bit>
+#include <cstdint>
+
+// gamemd 0x4DEBB0 FootClass::Crash(ObjectClass *)
+bool FootClass::Crash(ObjectClass * killer)
+{
+	if (GetHeight() <= 0) { // slot 114
+		return false;
+	}
+	if (Health > 0) { // +0x6C
+		CellStruct const none = Jumpjet_NoCell; // 0x8B3D88
+		if (killer != nullptr && AttachedTag != nullptr) { // +0x34
+			AttachedTag->RaiseEvent(0x26, this, none, false, nullptr); // 0x6E53A0
+		}
+		if (AttachedTag != nullptr && IsAlive) { // +0x90
+			AttachedTag->RaiseEvent(0x29, this, none, false, nullptr);
+		}
+		if (AttachedTag != nullptr) {
+			if (!IsAlive) {
+				return true;
+			}
+			if (killer != nullptr) {
+				// Quirk kept: event 0x29 a second time, now naming the
+				// killer (read as a techno, as the executable passes it).
+				AttachedTag->RaiseEvent(0x29, this, none, false, static_cast<TechnoClass *>(killer));
+			}
+		}
+		if (!IsAlive) {
+			return true;
+		}
+		RegisterDestruction(static_cast<TechnoClass *>(killer)); // slot 56
+		if (!IsAlive) {
+			return true;
+		}
+		if (!IsAttackedByLocomotor) { // +0x6AD
+			Health = 0;
+		}
+	}
+	IsCrashing = true;                            // +0x425
+	SendToFirstLink(RadioCommand::NotifyUnlink);  // slot 157
+	Stun();                                       // slot 232
+	KillPassengers(static_cast<TechnoClass *>(killer)); // 0x707CB0
+	if (WhatAmI() != AbstractType::Infantry && Unsorted::ScenarioInit == 0) { // slot 11; 0xA8E7AC
+		// A random tumble: sideways 0.1..0.25 of the way (either side),
+		// forwards up to 0.1; the fraction is the number over 0x7FFFFFFE
+		// (the double at 0x7E3570).
+		double const perUnit = std::bit_cast<double>(std::uint64_t{0x3E00000000400000}); // 0x7E3570
+		Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230; +0x218
+		int const sideways = random.RandomRanged(0, 0x7FFFFFFE);
+		RockingSidewaysPerFrame = FPU::Chop_To_Float(FPU::Chop_Add(
+			FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(sideways), perUnit), 0.15), 0.1)); // +0x330; 0x7E9280, 0x7E3860
+		if (random.RandomRanged(0, 1) == 0) {
+			RockingSidewaysPerFrame = -RockingSidewaysPerFrame;
+		}
+		int const forwards = random.RandomRanged(0, 0x7FFFFFFE);
+		RockingForwardsPerFrame = FPU::Chop_To_Float(
+			FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(forwards), perUnit), 0.1)); // +0x334
+	}
+	AbstractClass::AnnounceExpiredPointer(this, false); // 0x7258D0
+	return true;
+}
+
 #include "scenario/scenarioclass.h"
 
 // gamemd 0x629E90 FootClass::CreateWakes(CoordStruct)
@@ -1124,4 +1356,106 @@ CellStruct * FootClass::sub_4DA020(CellStruct * result, CellStruct const * cell)
 bool FootClass::sub_4E0080() const
 {
 	return ShouldEnterAbsorber || ShouldEnterOccupiable || ShouldGarrisonStructure; // +0x68F, +0x690, +0x691
+}
+
+// gamemd 0x4CBC40 FootClass::FindCellPast(CellStruct *, CellStruct const *, CellStruct const *, int, int) (?)
+CellStruct * FootClass::FindCellPast(CellStruct * result, CellStruct const * from, CellStruct const * to, int nearest,
+	int farthest) const
+{
+	// atan2(from.Y - to.Y, to.X - from.X) as a facing's 16 bits: less
+	// pi / 2 (0x7E2820), times -65536 / (2 pi) (0x7E2818), truncated
+	// (0x7C5F00). The integer differences are exact in double.
+	double const angle = Math::atan2(static_cast<double>(from->Y) - static_cast<double>(to->Y),
+		static_cast<double>(to->X) - static_cast<double>(from->X)); // 0x4CAE30
+	double const quarterTurn = 0x1.921fb54442d18p+0;
+	double const unitsPerRadian = -0x1.45f07af68ecefp+13;
+	unsigned const raw = static_cast<unsigned short>(FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian)));
+	// The eighth (rounded, 8 wrapping to 0), plus four, less one. (The
+	// original stores the 16 bits over the low half of the `from` argument
+	// and reads the whole dword back; the high half cannot reach the three
+	// bits kept.)
+	unsigned const start = (((((raw >> 12) + 1) >> 1) ^ 0xFFFFFFFCu) - 1) & 7;
+
+	auto const step = [](CellStruct & spot, unsigned direction) {
+		CellStruct const & offset = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+		spot.X = static_cast<short>(spot.X + offset.X);
+		spot.Y = static_cast<short>(spot.Y + offset.Y);
+	};
+	for (int ring = nearest; ring < farthest; ++ring) {
+		CellStruct spot = *to;
+		for (int i = 0; i < ring; ++i) {
+			step(spot, start);
+		}
+		auto const walk = [&](unsigned direction, int count) {
+			for (int i = 0; i < count; ++i) {
+				step(spot, direction);
+				CellClass * const cell = MapClass::Instance.GetCellAt(spot); // 0x87F7E8; 0x5657A0
+				if (IsCellOccupied(cell, static_cast<FacingType>(direction), -1, nullptr, true) == 0) { // slot 107
+					return true;
+				}
+			}
+			return false;
+		};
+		bool found;
+		if ((start & 1) != 0) {
+			found = walk((start + 3) & 7, ring * 2);
+		} else {
+			found = walk((start + 2) & 7, ring) || walk((start - 4) & 7, ring);
+		}
+		if (found) {
+			*result = spot;
+			return result;
+		}
+	}
+	*result = CellStruct{InitialValues::g_8b3b48, InitialValues::g_8b3b4a}; // 0x8B3B48
+	return result;
+}
+
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
+
+// gamemd 0x4D97A0 FootClass::ValueAgainst(TechnoClass *) (?)
+int FootClass::ValueAgainst(TechnoClass * attacker) const
+{
+	if (attacker == nullptr) {
+		return 0;
+	}
+	if (Target == attacker) { // +0x2B4
+		return -GetThreatValue(); // slot 176
+	}
+	if (Target != nullptr && (Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 // +0x14
+		&& static_cast<TechnoClass *>(Target)->IsArmed()) { // slot 171
+		return 0;
+	}
+	bool const baseDefense = Team != nullptr && Team->Type->IsBaseDefense; // +0x5D4, +0x24, +0xF6
+	if (Team != nullptr && !baseDefense) {
+		return 0;
+	}
+	if (GetCurrentMission() == Mission::Harvest) { // slot 97
+		return 0;
+	}
+	if (GetThreatValue() == 0) {
+		return 0;
+	}
+	int const gap = DistanceFrom3D(attacker) - GetWeaponRange(0); // 0x5F6360; slot 90
+	int const threat = GetThreatValue() << 10;
+	if (gap <= 0) {
+		return threat;
+	}
+	// The first Speed is compared unsigned: a negative one passes, is read
+	// again and then counts as 1.
+	int time = 1;
+	if (static_cast<unsigned>(GetDefaultSpeed()) <= 1) { // slot 227
+		time = gap;
+	} else {
+		int const speed = GetDefaultSpeed();
+		if (speed > 0) {
+			time = gap / speed;
+		}
+	}
+	if (time <= 1) {
+		time = 1;
+	}
+	int const value = threat / time;
+	return value <= 1 ? 1 : value;
 }

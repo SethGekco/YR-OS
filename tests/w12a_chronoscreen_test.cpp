@@ -2,10 +2,11 @@
 // VERIFIES 0x53B460 (ChronoScreenEffect::Start)
 // VERIFIES 0x53B560 (ChronoScreenEffect::Update)
 //
-// Expected values by hand from the disassembly. The DSurface constructor
-// (0x4BA5A0) and GScreenClass::Render (0x4F4480) are pending seams: their
-// handlers record what they were given and the state they saw; the
-// DSurface handler makes a recording surface. The twist (0x53BBA0,
+// Expected values by hand from the disassembly. GScreenClass::Render
+// (0x4F4480) is a pending seam: its handler records what it was given
+// and the state it saw. The DSurface constructor (0x4BA5A0) is converted
+// (wave 13a): the snapshot is made through a fake DirectDraw object that
+// keeps the surfaces' pixels. The twist (0x53BBA0,
 // converted in wave 12b and verified in w12m_twist_test.cpp) is seen by
 // the unlocks of the snapshot and the twist it works out (a snapshot no
 // taller than the strip it leaves out draws no pixel). The audio,
@@ -19,13 +20,16 @@
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "drawing/drawing.h"
+#include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "platform/ddraw.h"
 #include "scenario/scenarioclass.h"
 #include "super/chronoscreeneffect.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
 #include <cmath>
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -113,12 +117,65 @@ struct Mouse : WWMouseClass
 	int Hidden = 0;
 };
 
-struct Made
+// A DirectDraw surface whose pixels are kept (16 bits, the pitch the
+// width's, each pixel 0x5555 to start with); its releases are counted.
+struct Video : Platform::IDirectDrawSurface
 {
-	int Width;
-	int Height;
-	bool System;
-	bool Video;
+	Video(Platform::DDSurfaceDesc const & asked)
+		: Width(asked.Width), Height(asked.Height), Caps(asked.Caps), Pixels(asked.Width * asked.Height, 0x5555)
+	{
+	}
+	unsigned Release() override { return static_cast<unsigned>(++Releases); }
+	int Blt(Platform::DDRect *, Platform::IDirectDrawSurface *, Platform::DDRect *, unsigned, Platform::DDBltFX *) override
+	{
+		++Blts;
+		return Platform::DD_OK;
+	}
+	int GetBltStatus(unsigned) override { return Platform::DD_OK; }
+	int GetSurfaceDesc(Platform::DDSurfaceDesc * desc) override
+	{
+		Describe(*desc);
+		return Platform::DD_OK;
+	}
+	int IsLost() override { return Platform::DD_OK; }
+	int Lock(Platform::DDRect *, Platform::DDSurfaceDesc * desc, unsigned, void *) override
+	{
+		Describe(*desc);
+		desc->Surface = Pixels.data();
+		return Platform::DD_OK;
+	}
+	int Restore() override { return Platform::DD_OK; }
+	int SetClipper(Platform::IDirectDrawClipper *) override { return Platform::DD_OK; }
+	int Unlock(void *) override { return Platform::DD_OK; }
+	void Describe(Platform::DDSurfaceDesc & desc) const
+	{
+		desc.Width = Width;
+		desc.Height = Height;
+		desc.Pitch = static_cast<int>(Width * 2);
+		desc.PixelFormat.RGBBitCount = 16;
+		desc.Caps = Caps;
+	}
+	unsigned Width;
+	unsigned Height;
+	unsigned Caps;
+	std::vector<unsigned short> Pixels;
+	int Releases = 0;
+	int Blts = 0;
+};
+
+// The DirectDraw object: the descriptions it was asked for and the
+// surfaces it made.
+struct Draw : Platform::IDirectDraw
+{
+	int CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface, void *) override
+	{
+		Asked.push_back(*desc);
+		Made.push_back(new Video(*desc));
+		*surface = Made.back();
+		return Platform::DD_OK;
+	}
+	std::vector<Platform::DDSurfaceDesc> Asked;
+	std::vector<Video *> Made;
 };
 
 } // namespace
@@ -132,19 +189,27 @@ int main()
 	InputManagerClass::Instance = &input;
 	int inputs = 0;
 	Pending::Handler pump(0x5D4D50, [&inputs]() { ++inputs; });
-	std::vector<Made> made;
-	bool fail = false;
-	Pending::Handler surfaces(0x4BA5A0, [&made, &fail](int width, int height, bool system, bool video) -> Surface * {
-		made.push_back(Made{width, height, system, video});
-		return fail ? nullptr : new Picture(width, height);
-	});
+	// The snapshot is a DSurface (0x4BA5A0, converted in wave 13a) made
+	// through this DirectDraw object; with the focus flag its copy from
+	// the composite surface (DSurface's slot 1, verified in
+	// w13s_dsurface_test.cpp, and the software blit) is read in its
+	// pixels.
+	static Draw draw;
+	Platform::DirectDraw = &draw;
+	DSurface::IsFocused = true;
 	Picture composite(300, 200);
+	// A pattern with one 0 (the first pixel): a plain copy, not a
+	// transparent one, writes it too.
+	composite.Pixels.resize(300 * 200);
+	for (std::size_t i = 0; i < composite.Pixels.size(); ++i) {
+		composite.Pixels[i] = static_cast<unsigned short>(i * 7);
+	}
 	DSurface::Composite = &composite;
 
 	// No duration: nothing.
 	ChronoScreenEffect::Start(0);
 	ChronoScreenEffect::Start(-5);
-	Check("start: nothing for no duration", made.empty() && ChronoScreenEffect::Status == 0 && order.empty()
+	Check("start: nothing for no duration", draw.Asked.empty() && ChronoScreenEffect::Status == 0 && order.empty()
 		&& mouse.Hidden == 0);
 
 	// A running start.
@@ -159,11 +224,13 @@ int main()
 	order.clear();
 	ChronoScreenEffect::Start(77);
 	Check("start: the old snapshot is deleted", deleted == 1);
-	Check("start: a surface of the composite's size, height asked first, in system memory", made.size() == 1
-		&& made[0].Width == 300 && made[0].Height == 200 && made[0].System && !made[0].Video && order == "HW");
-	Picture * const snapshot = static_cast<Picture *>(ChronoScreenEffect::Snapshot);
-	Check("start: it copies the composite surface", snapshot != nullptr && snapshot->Copies == 1
-		&& snapshot->Source == &composite && !snapshot->First && snapshot->Second);
+	Check("start: a surface of the composite's size, height asked first, in system memory", draw.Asked.size() == 1
+		&& draw.Asked[0].Size == 0x6C && draw.Asked[0].Flags == 7 && draw.Asked[0].Width == 300
+		&& draw.Asked[0].Height == 200 && draw.Asked[0].Caps == Platform::DDSCAPS_SYSTEMMEMORY && order == "HW");
+	auto * const snapshot = dynamic_cast<DSurface *>(ChronoScreenEffect::Snapshot);
+	Check("start: the snapshot is that surface", snapshot != nullptr && snapshot->VideoSurfacePtr == draw.Made[0]);
+	Check("start: it copies the composite surface, every pixel", draw.Made[0]->Pixels == composite.Pixels
+		&& draw.Made[0]->Blts == 0);
 	Check("start: the twist from 0", ChronoScreenEffect::TwistAngle == 0.0f && ChronoScreenEffect::TwistSpeed == 0.0f);
 	Check("start: the durations and the status", ChronoScreenEffect::Duration == 77 && ChronoScreenEffect::FullDuration == 77
 		&& ChronoScreenEffect::Status == 1 && ChronoScreenEffect::Active());
@@ -174,13 +241,19 @@ int main()
 		&& world.Scenario.UserInputLocked && mouse.Hidden == 1 && inputs == 2);
 	CheckIs("start: the announcer disabled", VoxClass::DisableCount, disabled + 1);
 
-	// Started again while locked: remembered as locked; the surface that
-	// could not be made is not copied into.
-	fail = true;
+	// Started again while locked: remembered as locked; the old snapshot
+	// deleted (its DirectDraw surface released), a new one made. (The
+	// out-of-memory null the original copies into without a test, kept
+	// as nothing copied, cannot happen here.)
 	ChronoScreenEffect::Start(10);
-	Check("start again: the snapshot deleted, none made", deleted == 2 && made.size() == 2
-		&& ChronoScreenEffect::Snapshot == nullptr && ChronoScreenEffect::Duration == 10);
+	Check("start again: the snapshot deleted, another made", draw.Made[0]->Releases == 1 && draw.Asked.size() == 2
+		&& dynamic_cast<DSurface *>(ChronoScreenEffect::Snapshot) != nullptr
+		&& static_cast<DSurface *>(ChronoScreenEffect::Snapshot)->VideoSurfacePtr == draw.Made[1]
+		&& ChronoScreenEffect::Duration == 10);
 	Check("start again: the lock was on", ChronoScreenEffect::InputWasLocked);
+	Platform::DirectDraw = nullptr;
+	DSurface::IsFocused = false;
+	composite.Unlocks = 0;
 
 	// --- Update ---
 	int renders = 0;

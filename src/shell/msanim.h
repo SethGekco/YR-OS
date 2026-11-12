@@ -1,0 +1,382 @@
+#pragma once
+
+#include "core/basicstructures.h"
+#include "runtime/timer.h"
+#include "runtime/vectorclass.h"
+#include "runtime/wstring.h"
+
+class ConvertClass;
+class Surface;
+struct SHPStruct;
+
+// The main menu's ("main shell") animations (RTTI MSAnim, MSShapeAnim,
+// MSFadeAnim, MSOverlayAnim; YRpp has none of them, so the field and slot
+// names are chosen by behavior). Each is an object with a nine-slot vtable
+// that the shell's engine updates on a wall-clock timer (SystemTimer, in
+// units of 16 ms) and draws on the screen: what it erases is copied back
+// from DSurface::Alternate, the off-screen copy of the menu's background.
+//
+// The timer is a CDTimerClass at +0x10 counted in SystemTimer::GetTime()
+// units instead of frames; the bodies inline its arithmetic.
+
+// The four translucency steps of a fade, in the order a fade-in shows them
+// (0x830078): 75 % (0x406), 50 % (0x404), 25 % (0x402) and solid (0x400),
+// each with the BlitterFlags bit 0x400 every shell drawing sets. A step of
+// 4 or more is solid.
+extern unsigned const MSFadeFlags[4]; // 0x830078
+
+// The base, 0x1C bytes (vtable 0x7EE8E8): a position, a shown flag and the
+// timer. Its slots 4 to 6 are the executable's shared return-zero stub
+// (0x4C9150).
+class MSAnim
+{
+public:
+	// The vtable only: the derived constructors set every field
+	// themselves (zero here).
+	MSAnim();
+
+	// Slot 0 (deleting destructor 0x5CEB60): nothing to release.
+	virtual ~MSAnim();
+
+	// Slot 1 (+0x04): shows or hides the animation.
+	virtual void SetVisible(bool visible);
+
+	// Slot 2 (+0x08): stops the timer, keeping the time it had left (0
+	// when it had run out).
+	virtual void Pause();
+
+	// Slot 3 (+0x0C): restarts a stopped timer from now with the time it
+	// kept; a running one is left alone.
+	virtual void Resume();
+
+	// Slot 4 (+0x10): when the animation is due, the next step is drawn on
+	// `surface`; `dirty` gets the screen rectangle that changed. True
+	// when the animation has finished. The base answers false and leaves
+	// `dirty` alone (the shared stub).
+	virtual bool Update(Surface * /*surface*/, RectangleStruct * /*dirty*/) { return false; }
+
+	// Slot 5 (+0x14): draws the current frame on `surface`, or nothing
+	// when it does not overlap `clip` (all of it for a null `clip`). The
+	// base draws nothing.
+	virtual void Draw(Surface * /*surface*/, RectangleStruct const * /*clip*/) {}
+
+	// Slot 6 (+0x18): the screen rectangle the current frame covers into
+	// `result`; answers `result`. The base answers null and writes
+	// nothing.
+	virtual RectangleStruct * GetRect(RectangleStruct * /*result*/) { return nullptr; }
+
+	// Slot 7 (+0x1C): whether the animation is over; the base says no.
+	virtual bool IsDone();
+
+	// Slot 8 (+0x20): draws the current frame onto the background
+	// (DSurface::Alternate) so it stays when the animation is gone; the
+	// argument is not read. The base does nothing.
+	virtual void DrawToBackground(int unused);
+
+	int X = 0;            // +0x04
+	int Y = 0;            // +0x08
+	bool Visible = false; // +0x0C
+	CDTimerClass Timer;   // +0x10  StartTime +0x10, Clock +0x14, TimeLeft +0x18; SystemTimer units
+};
+
+// A shape file played frame by frame (vtable 0x7EE910, 0x40 bytes): the
+// frames FirstFrame to LastFrame of Shape, one every Delay units, drawn
+// through Convert with Flags at (X, Y) (centred on it with the
+// BlitterFlags bit 0x200).
+class MSShapeAnim : public MSAnim
+{
+public:
+	// Plays the shape file `name` (loaded whole: from a mounted archive,
+	// or read from disk into a block of its own that the destructor frees)
+	// from its first frame to its last, shown, and due at once.
+	// Deliberate guard: the executable reads the frame count of a missing
+	// file through a null pointer; here a missing file is a shape of no
+	// frames (LastFrame 0xFFFFFFFF), and the slots draw nothing for it.
+	MSShapeAnim(Wstring const & name, int x, int y, ConvertClass * convert, int delay, bool loop, unsigned flags);
+
+	// Slot 0 (deleting 0x5CEB80, plain 0x5CB750 and 0x5CC2F0): frees the
+	// shape when it was read from disk.
+	~MSShapeAnim() override;
+
+	// Slot 4: when shown and due, the timer restarts with Delay, the old
+	// frame's rectangle is restored from the background (CopyFromPart,
+	// slot 2, from DSurface::Alternate) and the frame advances. Past
+	// LastFrame a looping animation goes back to FirstFrame; one that
+	// does not loop answers true with `dirty` the old rectangle (the
+	// frame index stays one past the end). Otherwise the new frame is
+	// drawn and `dirty` is the union of the two rectangles, false. Not
+	// shown or not due: `dirty` all zero, false.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: the current frame when shown.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 6: the frame's rectangle in the shape, moved to (X, Y) (and back
+	// by half the shape's size when centred).
+	RectangleStruct * GetRect(RectangleStruct * result) override;
+
+	// Shows frame `frame` (cut to the last frame of the shape): when the
+	// rectangle changes, the old one is restored on DSurface::Hidden from
+	// DSurface::Alternate.
+	void SetFrame(int frame);
+
+	// The first frame of the loop, cut to the last frame of the shape.
+	void SetFirstFrame(unsigned frame);
+
+	// The last frame of the loop, cut to the last frame of the shape.
+	void SetLastFrame(unsigned frame);
+
+	SHPStruct * Shape = nullptr;     // +0x1C
+	ConvertClass * Convert = nullptr; // +0x20
+	int Delay = 0;                    // +0x24  timer units between frames
+	unsigned Frame = 0;               // +0x28
+	unsigned FirstFrame = 0;          // +0x2C
+	unsigned LastFrame = 0;           // +0x30
+	bool Loop = false;                // +0x34
+	unsigned Flags = 0;               // +0x38  BlitterFlags
+	bool ShapeAllocated = false;      // +0x3C  Shape was read from disk (operator new)
+
+protected:
+	// The rectangle GetRect answers, for frame `frame` with `flags` deciding
+	// the centring (the bodies inline it each time). Deliberate guard: all
+	// zero for a missing shape.
+	RectangleStruct FrameRect(unsigned frame, unsigned flags) const;
+};
+
+// A shape that fades in over its first four steps (vtable 0x7EE938, 0x48
+// bytes) while the other animations of the menu are redrawn over the place
+// it erased.
+class MSFadeAnim : public MSShapeAnim
+{
+public:
+	// As MSShapeAnim's, not looping, at step 0; `others` is the menu's list
+	// of animations (this one among them).
+	MSFadeAnim(Wstring const & name, int x, int y, ConvertClass * convert, int delay, unsigned flags,
+		DynamicVectorClass<MSAnim *> * others);
+
+	// Slot 0 (deleting 0x5CEBD0): MSShapeAnim's destructor does the work.
+	~MSFadeAnim() override;
+
+	// Slot 4: as MSShapeAnim's, the frames drawn with the translucency of
+	// the step (MSFadeFlags), the step counted up after each restore; the
+	// other animations are redrawn over the restored rectangle. A finished
+	// animation that does not loop answers true with `dirty` all zero.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: the current frame with the step's translucency. Quirk: drawn
+	// whether shown or not.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	unsigned Step = 0;                              // +0x40  fade step, solid from 4
+	DynamicVectorClass<MSAnim *> * Others = nullptr; // +0x44
+};
+
+// One frame of a shape faded in over four steps and then left on the
+// background (vtable 0x7EE960, 0x4C bytes).
+class MSOverlayAnim : public MSShapeAnim
+{
+public:
+	// Frame `frame` of the shape file `name`, no flags, not looping; it
+	// fades in from step 0 when `fadeIn`, else it starts solid (step 4).
+	MSOverlayAnim(Wstring const & name, int x, int y, ConvertClass * convert, int delay,
+		DynamicVectorClass<MSAnim *> * others, bool keep, int frame, bool fadeIn);
+
+	// Slot 0 (deleting 0x5CEC20): MSShapeAnim's destructor does the work.
+	~MSOverlayAnim() override;
+
+	// Slot 4: when shown and due and still fading (step below 4): the
+	// rectangle is restored from the background, the frame drawn with the
+	// step's translucency, the other animations redrawn over it, the step
+	// counted up; at step 4 the solid frame is also drawn onto the
+	// background. Answers !Keep then (true: finished). Not shown or not
+	// due: `dirty` all zero, false. Quirk: when due with the fade over,
+	// false and `dirty` is not written.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: the frame with the step's translucency, when shown.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 7: hidden, or the fade is over.
+	bool IsDone() override;
+
+	// Slot 8: the frame, with the step's translucency, drawn onto the
+	// background when shown.
+	void DrawToBackground(int unused) override;
+
+	// Fades in again from step 0.
+	void Restart();
+
+	// Fades in frame `frame` from step 0.
+	void Restart(int frame);
+
+	unsigned Step = 0;                              // +0x40
+	DynamicVectorClass<MSAnim *> * Others = nullptr; // +0x44
+	bool Keep = false;                              // +0x48  Update answers false at the end
+};
+
+// A PCX picture shown once on the menu and on its background (vtable
+// 0x7EEA2C, 0x3C bytes); it has no timer of its own (the base's runs and is
+// never read).
+class MSPCXAnim : public MSAnim
+{
+public:
+	// The picture of `name` with its extension replaced by ".PCX" (the
+	// text up to the first '.' and ".PCX"; nothing for a null name or a
+	// file that is not there), centred on the background
+	// (DSurface::Alternate, taken here): the offset is half the
+	// difference of the sizes, rounded toward zero. Shown, not yet drawn.
+	MSPCXAnim(Wstring const & name, DynamicVectorClass<MSAnim *> * others, bool keep);
+
+	// As the other, the picture's corner at `position`; the background's
+	// rectangle is asked for and not used.
+	MSPCXAnim(Wstring const & name, DynamicVectorClass<MSAnim *> * others, Point2D const & position, bool keep);
+
+	// Slot 0 (deleting 0x5CED70, plain 0x5CE7B0): deletes the picture
+	// (its slot 0).
+	~MSPCXAnim() override;
+
+	// Slot 4: the first time it runs while shown, the picture is copied
+	// onto the background, drawn on `surface` (slot 5), `dirty` set to its
+	// rectangle and the other animations redrawn within it; then it counts
+	// as shown, with or without a picture (`dirty` not written without
+	// one). Answers whether it has been shown and is not kept. `dirty` is
+	// not written on the other calls.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: the picture on `surface` when there is one, it is shown and
+	// has not been shown yet, and its rectangle overlaps `clip` (any for a
+	// null `clip`); the whole picture is copied.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 6: the picture's rectangle.
+	RectangleStruct * GetRect(RectangleStruct * result) override;
+
+	// Slot 7: whether it has been shown.
+	bool IsDone() override;
+
+	// Slot 8: the picture copied onto the background when there is one and
+	// it is shown (shown before or not).
+	void DrawToBackground(int unused) override;
+
+	Surface * Background = nullptr;                  // +0x1C  DSurface::Alternate when made
+	DynamicVectorClass<MSAnim *> * Others = nullptr; // +0x20
+	Surface * Image = nullptr;                       // +0x24  owned
+	bool Keep = false;                               // +0x28  Update never answers true
+	bool Shown = false;                              // +0x29
+	RectangleStruct Rect{0, 0, 0, 0};                // +0x2C  where the picture goes
+
+private:
+	// The steps the two constructors share (inlined in each): the fields,
+	// then the picture read through Read_PCX_File (0x630310) with Rect its
+	// size at (0, 0). Whether a picture was read.
+	bool Load(Wstring const & name, DynamicVectorClass<MSAnim *> * others, bool keep);
+};
+
+// A text printed in the bit font within a box (vtable 0x7EE9D8, 0x34
+// bytes); it has no timer of its own (the base's runs and is never read).
+class MSBitPrintAnim : public MSAnim
+{
+public:
+	// `text` in the box `box` (X and Y are its corner), centred line by
+	// line when `centred`; shown, not kept.
+	MSBitPrintAnim(WideWstring const & text, RectangleStruct const & box, bool centred);
+
+	// Slot 0 (deleting 0x5CED10, plain 0x5CD3A0): the text goes.
+	~MSBitPrintAnim() override;
+
+	// Keeps the text (Update stops answering true) or lets it go.
+	void SetKeep(bool keep);
+
+	// Slot 4: the text printed on `surface` within its box (with the
+	// font's bounds set to the box) when the font is loaded; `dirty` is
+	// the box either way. Answers !Keep. Quirk: printed whether shown or
+	// not, on every call.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: the text printed on `surface`, the font's bounds set to
+	// `clip` (the box for a null `clip`), when the font is loaded; shown
+	// or not.
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 6: the box.
+	RectangleStruct * GetRect(RectangleStruct * result) override;
+
+	// Slot 7: Keep.
+	bool IsDone() override;
+
+	WideWstring Text;                // +0x1C
+	RectangleStruct Box{0, 0, 0, 0}; // +0x20
+	bool Keep = false;               // +0x30
+	bool Centred = false;            // +0x31  BitText::DrawText's flags bit 1
+};
+
+class MSFont;
+
+// Text typed out one character an update in the main menu's shape font
+// (vtable 0x7EEA00, 0x50 bytes), from (X, Y) within Rect, a line break
+// starting the next line one font height down (each line centred in Rect
+// when Centred). The constructor is not identified (no function but the
+// destructor stores the vtable; MERGE): the fields are set by whoever
+// makes one.
+class MSPrintAnim : public MSAnim
+{
+public:
+	MSPrintAnim() = default;
+
+	// Slot 0 (deleting 0x5CED40): the text goes.
+	~MSPrintAnim() override;
+
+	// Slot 4: `dirty` is cleared first. When shown and due the timer
+	// restarts with Delay; once the text is out (Index past its length)
+	// and three more updates have passed (EndCount above 2) the answer is
+	// !Keep. Otherwise, with Cursor, Rect is restored from the background
+	// (CopyFromPart, slot 2, from DSurface::Alternate); the characters from
+	// LineStart to Index are drawn (MSFont slot 4, frame offset 2, or with
+	// Cursor the distance to Index when below 2) and advanced over (slot
+	// 1); a line break moves down a line, and when the next line would
+	// pass Rect's height LineStart moves past the current line instead
+	// and the drawing stops; the text's end counts in EndCount and stops
+	// it. `dirty` is then Rect, Index moves on, false.
+	bool Update(Surface * surface, RectangleStruct * dirty) override;
+
+	// Slot 5: when `clip` (if any) overlaps Rect, the characters from
+	// LineStart up to Index (at most the text's length) at frame offset 2;
+	// a line break moves down a line and ends the drawing when the next
+	// line would reach the surface's height (slot 32).
+	void Draw(Surface * surface, RectangleStruct const * clip) override;
+
+	// Slot 6: Rect.
+	RectangleStruct * GetRect(RectangleStruct * result) override;
+
+	// Slot 7: Keep, once the text is out and three updates have passed.
+	bool IsDone() override;
+
+	WideWstring Text;                 // +0x1C
+	unsigned LineStart = 0;           // +0x20  the first character drawn
+	unsigned Index = 0;               // +0x24  the last character drawn
+	unsigned EndCount = 0;            // +0x28  updates since the text ran out
+	int Delay = 0;                    // +0x2C  timer units between characters
+	bool Cursor = false;              // +0x30  restore Rect, draw the newest characters faded in
+	MSFont * Font = nullptr;          // +0x34
+	RectangleStruct Rect{0, 0, 0, 0}; // +0x38
+	bool Keep = false;                // +0x48
+	bool Centred = false;             // +0x49
+	int CentreOffset = 0;             // +0x4C  the last line's centring offset
+
+private:
+	// (Not a game function.) The centring offset of the line at `start`
+	// as both slots compute it inline: a copy of the text without its
+	// first `start` characters, the widths of its characters up to a line
+	// break or its end (MSFont slot 1), and (Rect.Width less that less
+	// the font's Width) / 2; stored in CentreOffset.
+	int CentreLine(unsigned start);
+};
+
+// MERGE: belongs to file/filesystem.h (not this pass's file), beside the
+// char const * overload.
+namespace FileSystem {
+
+// The whole of the file named by `name`: LoadWholeFileEx of its text.
+void * LoadWholeFileEx(Wstring const & name, bool & allocated);
+
+} // namespace FileSystem

@@ -275,13 +275,19 @@ int AircraftClass::GetPoseDir()
 	return RulesClass::Instance->PoseDir; // 0x8871E0; +0x44
 }
 
+// The other two addresses are the entries of the interfaces at +0x04 and
+// +0x6C0 (`this` moved back, then a jump).
 // gamemd 0x4142F0 AircraftClass::AddRef()
+// gamemd 0x41C650 AircraftClass::AddRef()
+// gamemd 0x41C680 AircraftClass::AddRef()
 unsigned long AircraftClass::AddRef()
 {
 	return AbstractClass::AddRef();
 }
 
 // gamemd 0x414300 AircraftClass::Release()
+// gamemd 0x41C660 AircraftClass::Release()
+// gamemd 0x41C690 AircraftClass::Release()
 unsigned long AircraftClass::Release()
 {
 	return AbstractClass::Release();

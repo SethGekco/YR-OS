@@ -119,6 +119,7 @@ public:
 	double AITriggerSuccessWeightDelta = 0.0;      // +0xC0
 	double AITriggerFailureWeightDelta = 0.0;      // +0xC8
 	double AITriggerTrackRecordCoefficient = 0.0;  // +0xD0
+	bool AttackCursorOnDisguise = false;           // +0xD6C  read at 0x66FC43: the attack cursor shows over a disguised enemy
 	float AIMinorSuperReadyPercent = 0.0f;         // +0xD70
 	int AISafeDistance = 0;                        // +0xD74  cells between a base centre and a team's gather point
 	// The threat coefficients of a house without a threat node (Dumb*), and
@@ -137,6 +138,8 @@ public:
 
 	// [CombatDamage], read at 0x66BBB0.
 	int IvanTimedDelay = 0;        // +0xFD0  frames an Ivan bomb ticks
+	bool CanDetonateTimeBomb = false;  // +0xFD4  its planter's house may set off a timed bomb at will
+	bool CanDetonateDeathBomb = false; // +0xFD5  the same for a death bomb
 	int IvanIconFlickerRate = 0;   // +0xFD8  frames per half flicker of its icon
 
 	// [AudioVisual], read at 0x6691E0.
@@ -303,6 +306,9 @@ public:
 
 	// [General] SeparateAircraft, read at 0x66D530.
 	bool SeparateAircraft = false;  // +0x17E8
+	// [General] TreeTargeting (read at 0x66BBB0; the constructor clears
+	// it): any disguising weapon may take a tree's look.
+	bool TreeTargeting = false;     // +0x17E9
 
 	// YRpp's names. AllyReveal: what an ally uncovers is uncovered for the
 	// player too. RevealByHeight: an area reveal stops at ground more than
@@ -334,10 +340,20 @@ public:
 	// instead of its type's (ObjectClass::Unlimbo).
 	ColorStruct LineTrailColorOverride{};  // +0x1863
 
+	// [AudioVisual] ChronoBeamColor and MagnaBeamColor (YRpp's names; the
+	// INI reader is not converted): the colours of a Chrono Legionnaire's
+	// beam and of a magnetron's beam (TechnoClass::FireRadBeam).
+	ColorStruct ChronoBeamColor{};         // +0x1866
+	ColorStruct MagnaBeamColor{};          // +0x1869
+
 	// [Easy], [Normal], [Difficult] in that order (Read_Difficulties,
 	// 0x674500); HouseClass::AssignHandicap indexes them by AIDifficulty.
 	DifficultyStruct Difficulties[3] = {};  // +0x1538
 
+	// [General] CollapseChance (YRpp's name): the chance in 100 that a
+	// railgun shot ending at a destroyable cliff brings it down
+	// (TechnoClass::FireRailgun).
+	int CollapseChance = 0;                      // +0x17CC
 	// [General] WeedCapacity, read at 0x66D530.
 	int WeedCapacity = 0;  // +0x17D0
 
@@ -577,15 +593,9 @@ public:
 	// element types (TypeList<int> but for ExplosiveVoxelDebris, whose
 	// vtable is BarrelDebris's). No converted function reads them yet; the
 	// offsets follow from YRpp's order counted from the declared neighbours.
-	// MERGE: five more lists the destructor frees are left undeclared on
-	// purpose: AlliedBaseDefenseCounts (+0xD80), SovietBaseDefenseCounts
-	// (+0xD9C), ThirdBaseDefenseCounts (+0xDB8), AISlaveMinerNumber
-	// (+0x133C) and AIExtraRefineries (+0x1374), all TypeList<int>.
-	// Declaring them switches on the requires-guarded readers of
-	// house/housediplomacy.cpp (BaseDefenseCountOf, ExtraRefineriesOf),
-	// whose callers' tests (w11m_house, w12m_basenodes, w11x_execute) leave
-	// the lists empty and then read past them; declare them together with
-	// those tests filling the lists.
+	// Five more lists the destructor frees (AlliedBaseDefenseCounts,
+	// SovietBaseDefenseCounts, ThirdBaseDefenseCounts, AISlaveMinerNumber,
+	// AIExtraRefineries) are declared with the fields of wave 12b below.
 	DynamicVectorClass<int> RadarEventSuppressionDistances;         // +0x43C
 	DynamicVectorClass<int> RadarEventVisibilityDurations;          // +0x458
 	DynamicVectorClass<int> RadarEventDurations;                    // +0x474
@@ -876,6 +886,10 @@ public:
 	// guarding an area waits after its last shot before it looks for a
 	// target again. (The constructor stores 36.)
 	int GuardAreaTargetingDelay = 0;             // +0xE04
+	// [General] (0x66D530) NormalTargetingDelay: the frames any other
+	// object waits between looks for a target (TechnoClass's slot 231).
+	// (The constructor stores 27.)
+	int NormalTargetingDelay = 0;                // +0xE08
 	// [General] (0x66D530) InfantryBlinkDisguiseTime: the frames a disguised
 	// infantry shows through after giving itself away.
 	int InfantryBlinkDisguiseTime = 0;           // +0x1014
@@ -905,6 +919,25 @@ public:
 	// or elite with the FIREPOWER ability is multiplied by
 	// (TechnoClass::EstimateDamage).
 	double VeteranCombat = 0.0;                  // +0x670
+	// [General] VeteranROF (YRpp's name): what the frames between salvos
+	// of a veteran or elite with the ROF ability are multiplied by
+	// (TechnoClass::GetROF).
+	double VeteranROF = 0.0;                     // +0x690
+	// [CombatDamage] the occupied-building, bunker and open-topped
+	// multipliers (YRpp's names; floats): TechnoClass::Fire multiplies a
+	// shot's damage by the Damage ones, TechnoClass::GetROF divides the
+	// frames between salvos by the ROF ones.
+	float OccupyDamageMultiplier = 0.0f;         // +0xF40
+	float OccupyROFMultiplier = 0.0f;            // +0xF44
+	float BunkerDamageMultiplier = 0.0f;         // +0xF4C
+	float BunkerROFMultiplier = 0.0f;            // +0xF50
+	float OpenToppedDamageMultiplier = 0.0f;     // +0xF58
+	// [CombatDamage] RailgunDamageRadius (YRpp's name): how far from the
+	// line of a railgun shot objects are hit (TechnoClass::FireRailgun).
+	int RailgunDamageRadius = 0;                 // +0x494
+	// [General] PrismType (YRpp's name): the prism tower; TechnoClass::Fire
+	// lets a prism tower start a prism salvo.
+	BuildingTypeClass * PrismType = nullptr;     // +0x498
 	// [AI] BaseDefenseDelay (minutes, YRpp's name): how long an attacker
 	// that drew an AI base's defenders is left alone afterwards
 	// (BaseIsAttacked).
@@ -918,4 +951,60 @@ public:
 	int HarvesterLoadRate = 2;                   // +0x1520
 	// [General] (0x66D530) UseMinDefenseRule. (The constructor stores 1.)
 	bool UseMinDefenseRule = false;              // +0x17F3
+
+	// Fields owed by wave 12b, YRpp's names at the offsets the readers store
+	// them at. Where a `requires` guard read the field before, the default
+	// is that guard's fallback (the constructor 0x665650's value, or as
+	// noted); a field no guard read starts at the constructor's value.
+	//
+	// [AudioVisual] (0x6691E0) DeployDir: the facing a deploying unit turns
+	// to; the reader stores the INI's 0..7 shifted left by five (256 a
+	// turn) and reads the default back shifted right.
+	int DeployDir = 0;                           // +0x48
+	// [General] (0x66D530) DropPodHeight, DropPodSpeed (leptons) and
+	// DropPodAngle (radians, clamped to pi/8 .. 3 pi/8 by the reader): the
+	// drop pod's fall.
+	int DropPodHeight = 1500;                    // +0x5A8
+	int DropPodSpeed = 40;                       // +0x5AC
+	double DropPodAngle = 1.5707963267948966;    // +0x5B0  (the double 0x3FF921FB54442D18)
+	// [AudioVisual] (0x6691E0) sound indices into VocClass::Array, -1 none:
+	// GateUp / GateDown (a gate opening and closing), Construction (a
+	// building placed) and GenericClick (a click the sidebar takes).
+	int GateUp = -1;                             // +0x404
+	int GateDown = -1;                           // +0x408
+	int Construction = -1;                       // +0x6C8
+	int GenericClick = -1;                       // +0x70C
+	// [AudioVisual] (0x6691E0) BuildingDieSound: the sound of a destroyed
+	// building whose type has no DieSound (BuildingClass::Destory), -1
+	// none. ShakeScreen: the cost a destroyed building's screen shake is
+	// counted in (BuildingClass::Destory divides the cost by it; the shake
+	// itself is an empty function in this build).
+	int BuildingDieSound = -1;                   // +0x6E8
+	int ShakeScreen = 400;                       // +0x5C8
+	// [General] (0x66D530) AlliedBaseDefenseCounts, SovietBaseDefenseCounts,
+	// ThirdBaseDefenseCounts: per difficulty, the defence gaps a computer
+	// house of that side leaves in its base plan (TypeList<int>, 0x1C
+	// bytes; Items at +0xD84, +0xDA0, +0xDBC).
+	DynamicVectorClass<int> AlliedBaseDefenseCounts; // +0xD80
+	DynamicVectorClass<int> SovietBaseDefenseCounts; // +0xD9C
+	DynamicVectorClass<int> ThirdBaseDefenseCounts;  // +0xDB8
+	// [General] (0x66D530) AISuperDefenseDistance, read by
+	// INIClass::ReadLeptons (0x474620): an int of leptons in the executable
+	// (YRpp declares a float). The constructor stores 10.
+	int AISuperDefenseDistance = 0;              // +0xEE4
+	// [General] (0x66D530) AISlaveMinerNumber and AIExtraRefineries: per
+	// difficulty, the refineries a computer house adds to its plan, one less
+	// than the first for a country without harvesters (TypeList<int>; Items
+	// at +0x1340 and +0x1378).
+	DynamicVectorClass<int> AISlaveMinerNumber;  // +0x133C
+	DynamicVectorClass<int> AIExtraRefineries;   // +0x1374
+	// [General] (0x66D530) AlliedSurvivorDivisor, SovietSurvivorDivisor,
+	// ThirdSurvivorDivisor: a destroyed building's cost is divided by its
+	// side's divisor for the survivors it lets out.
+	int AlliedSurvivorDivisor = 200;             // +0x14F8
+	int SovietSurvivorDivisor = 100;             // +0x14FC
+	int ThirdSurvivorDivisor = 300;              // +0x1500
+	// [General] (0x66D530) IRepairStep: the health an infantry heals per
+	// repair step.
+	int IRepairStep = 1;                         // +0x16D8
 };

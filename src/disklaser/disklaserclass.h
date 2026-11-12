@@ -8,8 +8,8 @@ class WeaponTypeClass;
 
 // The ring laser of the Prism / disk weapons (YRpp DiskLaserClass.h), 0x40
 // bytes: an AbstractClass followed by who fires at whom. Only the
-// constructor and the expiry hook are converted (MERGE: Fire, Draw, Update;
-// Fire needs the TechnoClass base chain for GetCoords).
+// constructor, Fire and the expiry hook are converted (MERGE: Draw,
+// Update).
 class DiskLaserClass : public AbstractClass
 {
 public:
@@ -40,13 +40,24 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Starts the laser: `owner` fires `weapon` at `target` for `damage`.
+	// The firer, damage, target and weapon are kept, the effect starts
+	// from frame 0, and Facing is the 16-direction facing from the firer to
+	// the target, turned half round (+8). Without a firer, a target or a
+	// weapon the laser is marked done (Progress -1) and listed in
+	// DestroyedObjects instead.
+	// YRpp types the target TechnoClass *; TechnoClass::Fire hands over
+	// whatever it aims at (a cell for a ground shot) and only the target's
+	// coordinates (slot 18) are read, so any AbstractClass is taken here.
+	void Fire(TechnoClass * owner, AbstractClass * target, WeaponTypeClass * weapon, int damage);
+
 	// YRpp's name for this class's slot 10 (PointerExpired): a laser whose
 	// firer or target is `object` is marked done and listed in DestroyedObjects
 	// (twice when the object is both).
 	void PointerGotInvalid(AbstractClass * object);
 
 	TechnoClass * Owner = nullptr;      // +0x24
-	TechnoClass * Target = nullptr;     // +0x28
+	AbstractClass * Target = nullptr;   // +0x28  YRpp: TechnoClass *; whatever the firer aimed at
 	WeaponTypeClass * Weapon = nullptr; // +0x2C
 	int Progress = 0;                   // +0x30 (?) YRpp: unknown_30; frames into the effect, -1 once done
 	int Facing = 0;                     // +0x34 (?) YRpp: unknown_34; the 16-direction facing Fire computes

@@ -2,6 +2,7 @@
 // (Detach), VERIFIES 0x71AB10 (GetWarpPerStep) and VERIFIES 0x71B1A0
 // (WhatAmI). Expected values worked out by hand from the pseudocode.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "game/globals.h"
 #include "temporal/temporalclass.h"
@@ -26,6 +27,8 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	Unsorted::CurrentFrame = 77;
 	UnitTypeClass type;
 	WeaponTypeClass weapon;
@@ -71,6 +74,7 @@ int main()
 	lone.Detach();
 	Check("no target: no crash", lone.Target == nullptr);
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

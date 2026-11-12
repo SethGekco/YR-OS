@@ -33,6 +33,17 @@ CellStruct RadarEventClass::LastEventCells[8] = {};            // 0xB04D48
 int RadarEventClass::LastEventIndex = 0;                       // 0xB04D88
 int RadarEventClass::LastEventCursor = 0;                      // 0xB04DD8
 
+// gamemd 0x660B80 RadarEventClass::NoteLastEventCell(CellStruct const &) (?)
+void RadarEventClass::NoteLastEventCell(CellStruct const & cell)
+{
+	// (index + 1) & 0x80000007 with the sign fixed up: the remainder of
+	// a signed division by 8.
+	int const slot = (LastEventIndex + 1) % 8; // 0xB04D88
+	LastEventIndex = slot;
+	LastEventCells[slot] = cell;               // 0xB04D48
+	LastEventCursor = slot;                    // 0xB04DD8
+}
+
 // gamemd 0x65FA70 RadarEventClass::Create(RadarEventType, CellStruct)
 bool RadarEventClass::Create(int type, CellStruct cell)
 {

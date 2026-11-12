@@ -9,8 +9,8 @@
 // LocomotionClass; the field offsets are the executable's, from the start
 // of the object.
 //
-// Not yet converted, and pure here: Process (16, 0x514310) and Move_To
-// (17, 0x514D90).
+// Not yet converted, and pure here: Process (16, 0x514310). Move_To's two
+// helpers (0x5164D0, 0x514F70) are pending calls.
 class HoverLocomotionClass : public LocomotionClass
 {
 public:
@@ -62,8 +62,16 @@ public:
 	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
 	// Slot 16 (0x514310, not converted).
 	bool Process() override = 0;
-	// Slot 17 (0x514D90, not converted).
-	void Move_To(CoordStruct to) override = 0;
+	// Slot 17: `to` becomes MovingDestination. A paralyzed object stops
+	// there. A powered, ion-sensitive craft whose house has its
+	// ion-sensitive units offline powers off (slot 23). The destination
+	// takes the ground's height at `to` (a bridge's deck over a bridge
+	// cell). For `to` the zero coordinate, or without power, that is all.
+	// A craft that is not moving now gets full speed (the object's speed
+	// percentage 1.0), a path step (Path_Step) and its next cell
+	// (Head_To_Next_Cell); a moving one does the same, with MaxSpeed 1.0,
+	// only while it heads nowhere (HeadToCoord the zero coordinate).
+	void Move_To(CoordStruct to) override;
 	// Slot 18: a craft whose destination is not the coordinate it is
 	// heading to gives the destination up (the zero coordinate) and
 	// forgets the linked object's path (FootClass::PathDirections[0] = -1);
@@ -137,6 +145,15 @@ public:
 	// Deliberate change: a period of no frames (a division fault in the
 	// original) gives no bobbing. Named by behavior.
 	void UpdateHeight();
+
+	// (?) A path step, called with false by Move_To (1,809 bytes, after
+	// CutPathShort). Not converted yet: the pending call (0x5164D0). Named
+	// by behavior.
+	void Path_Step(bool unknown);
+	// (?) Picks the next cell the craft heads to (HeadToCoord), called
+	// with true by Move_To (3,730 bytes). Not converted yet: the pending
+	// call (0x514F70). Named by behavior.
+	bool Head_To_Next_Cell(bool unknown);
 
 	// (?) The kick of Power_Off and Shove (both write this body out):
 	// unknown_bool_68 set and unknown_int_6C drawn from 20..30, negated

@@ -5,10 +5,12 @@
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
+#include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -267,6 +269,58 @@ bool HoverLocomotionClass::Shove(DirStruct direction)
 		return true;
 	}
 	return false;
+}
+
+// gamemd 0x514D90 HoverLocomotionClass::Move_To(CoordStruct)
+void HoverLocomotionClass::Move_To(CoordStruct to)
+{
+	MovingDestination = to; // +0x18
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	if (foot->IsParalyzed()) { // slot 224
+		return;
+	}
+	if (Is_Powered() && Is_Ion_Sensitive() && foot->Owner->IonSensitivesShouldBeOffline()) { // slots 24, 25; +0x21C; 0x53A130
+		Power_Off(); // slot 23
+	}
+	MovingDestination.Z = MapClass::Instance.GetZPos(MovingDestination); // 0x578080
+	if ((MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y})->Flags & 0x100u) != 0) { // 0x565730; +0x140
+		MovingDestination.Z += BridgeHeightCopy; // 0xA8F1B4
+	}
+	if (Same(to, ZeroCoord)) {
+		return;
+	}
+	if (!Is_Powered()) { // slot 24
+		return;
+	}
+	if (!Is_Moving_Now()) { // slot 32
+		foot->SetSpeedPercentage(1.0); // slot 337
+		Path_Step(false);              // 0x5164D0
+		Head_To_Next_Cell(true);       // 0x514F70
+		return;
+	}
+	if (!Same(HeadToCoord, ZeroCoord)) { // +0x24
+		return;
+	}
+	// The executable then asks whether HeadToCoord is the zero coordinate
+	// again and, when it is not, whether the object stands in its cell
+	// (slot 110), to decide on the Head_To_Next_Cell call below: dead
+	// code after the test above, so the call is always made.
+	MaxSpeed = 1.0;                // +0x48
+	foot->SetSpeedPercentage(1.0); // slot 337
+	Path_Step(false);              // 0x5164D0
+	Head_To_Next_Cell(true);       // 0x514F70
+}
+
+// pending 0x5164D0 HoverLocomotionClass::Path_Step(bool) (?)
+void HoverLocomotionClass::Path_Step(bool unknown)
+{
+	Pending::Call<void>(0x5164D0, this, unknown);
+}
+
+// pending 0x514F70 HoverLocomotionClass::Head_To_Next_Cell(bool) (?)
+bool HoverLocomotionClass::Head_To_Next_Cell(bool unknown)
+{
+	return Pending::Call<bool>(0x514F70, this, unknown);
 }
 
 // gamemd 0x514C80 HoverLocomotionClass::Is_Moving_Now()

@@ -9,7 +9,6 @@
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
 #include "movie/movie.h"
-#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -234,7 +233,7 @@ void TeamClass::Update()
 		// member without one).
 		if (firstPass) {
 			AbstractClass * const from = SpawnCell != nullptr ? SpawnCell : FirstUnit;
-			AssignMissionTarget(Seam::MapClass_sub_580BC0(&MapClass::Instance, from)); // 0x580BC0
+			AssignMissionTarget(MapClass::Instance.ShroudedCellNear(from)); // 0x580BC0
 		}
 		CoordinateMove();
 		return;

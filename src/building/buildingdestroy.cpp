@@ -320,3 +320,367 @@ BuildingClass::~BuildingClass()
 	// and TechnoClass's destructor (0x6F4500) follows: the members' and the
 	// base's destruction here, with the two sound handles' (0x405C00).
 }
+
+#include "animtype/animtypeclass.h"
+#include "audio/vocclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "mission/missioncontrolclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particlesystemtypeclass.h"
+#include "runtime/gamenew.h"
+#include "runtime/randomizer.h"
+#include "runtime/vectorclass.h"
+#include "scenario/scenarioclass.h"
+#include "smudge/smudgetypeclass.h"
+
+#include <cstring>
+
+namespace {
+
+// The middle of `cell` on the ground (height 0), the 16-bit cell numbers
+// sign-extended and turned back into leptons as the executable inlines it.
+CoordStruct CellMiddle(CellStruct const & cell)
+{
+	return CoordStruct{static_cast<int>(cell.X) * 256 + 0x80, static_cast<int>(cell.Y) * 256 + 0x80, 0};
+}
+
+// The (0x7FFF, 0x7FFF) entry that ends a foundation list.
+bool IsListEnd(CellStruct const & cell)
+{
+	return cell.X == 0x7FFF && cell.Y == 0x7FFF;
+}
+
+} // namespace
+
+// gamemd 0x4415F0 BuildingClass::Destory(unsigned, TechnoClass *, bool, CellStruct const &)
+// (Ghidra's FUN_004415F0; slot 315 of BuildingClass's vtable. Read beside
+// the disassembly.)
+void BuildingClass::Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell)
+{
+	(void)unused;
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230; +0x218
+
+	for (AnimClass *& fire : DamageFireAnims) { // +0x5C8
+		if (fire != nullptr) {
+			fire->UnInit(); // slot 62
+			fire = nullptr;
+		}
+	}
+
+	if (DisplayProductionTo != 0) { // +0x210
+		DisplayProductionTo = 0;
+		if (Type->Radar) { // +0x16A4
+			Owner->RadarVisibleTo = 0; // +0x21C; +0x54E4
+			// The count is read once, the owner again for each building.
+			int const count = Owner->Buildings.Count; // +0x78
+			for (int i = 0; i < count; ++i) {
+				BuildingClass const * const building = Owner->Buildings.Items[i]; // +0x6C
+				if (building != nullptr && !building->InLimbo && building->Type->Radar) { // +0x81
+					Owner->RadarVisibleTo |= building->DisplayProductionTo;
+				}
+			}
+			MapClass::Instance.RedrawSidebar(2); // 0x87F7E8; 0x4F42F0
+		}
+	}
+
+	if (Type->CloakGenerator) { // +0x16C7
+		HasCloakingData = -1; // +0x6EB
+		if (CloakRadius == 0) { // +0x6EC
+			CloakRadius = Type->CloakRadiusInCells; // +0x1707, a dead store (kept)
+		}
+		NeedsRedraw = true; // +0x80
+		CloakRadius = 1;
+		UpdateCloak(true); // slot 260
+	}
+
+	if (Type->LaserFencePost) { // +0x16BE
+		RemoveLaserFences(1); // 0x452A40
+	}
+
+	if (Type->RevealToAll && !Owner->IsControlledByCurrentPlayer()) { // +0x5EE; 0x50B6F0
+		vt_entry_48C(false, false, true, HouseClass::CurrentPlayer); // slot 291; 0xA83D4C
+	}
+
+	if (GetTechnoType()->DieSound.Count == 0) { // slot 33; +0x520
+		CoordStruct const at = Location; // +0x9C
+		VocClass::PlayAtPos(RulesClass::Instance->BuildingDieSound, at, 0); // +0x6E8; 0x750E20
+	}
+
+	// A burn or a crater under a big foundation. The two draws over the
+	// width and the height beyond 2 are not used (kept).
+	if (Type->GetFoundationWidth() >= 2 && Type->GetFoundationHeight(false) >= 2) { // 0x45EC90, 0x45ECA0
+		if (Type->GetFoundationWidth() > 2) {
+			random.RandomRanged(0, Type->GetFoundationWidth() - 2);
+		}
+		if (Type->GetFoundationHeight(false) > 2) {
+			random.RandomRanged(0, Type->GetFoundationHeight(false) - 2);
+		}
+		int const roll = random.RandomRanged(0, 99);
+		CoordStruct const middle = CellMiddle(CellUnder(Location));
+		if (roll < 50) {
+			SmudgeTypeClass::CreateRandomBurn(middle, 100, 100, true); // 0x6B59A0
+		} else {
+			SmudgeTypeClass::CreateRandomCrater(middle, 100, 100, true); // 0x6B5C90
+		}
+	}
+
+	// One explosion near each foundation cell, the cell taken from where
+	// the building is drawn (slot 43, asked for every cell).
+	CellStruct const * offset = &cell;
+	while (!IsListEnd(*offset)) {
+		CellStruct const step = *offset;
+		++offset;
+		CoordStruct buffer;
+		CellStruct const drawn = CellUnder(*GetRenderCoords(&buffer)); // slot 43
+		CellStruct const at{static_cast<short>(drawn.X + step.X), static_cast<short>(drawn.Y + step.Y)};
+		if (Type->Explosion.Count <= 0) { // +0x73C
+			continue;
+		}
+		int const height = Location.Z;
+		CoordStruct near;
+		MapClass::GetRandomCoordsNear(near, CellMiddle(at), 0x40, false); // 0x49F420
+		CoordStruct const where{near.X, near.Y, near.Z + height};
+		// The two draws follow only a block operator new gave (an
+		// AnimClass of 0x1C8 bytes).
+		if (GameNewWorks<AnimClass>) {
+			int const delay = random.RandomRanged(0, 3);
+			unsigned const pick = static_cast<unsigned>(random.Random()) % static_cast<unsigned>(Type->Explosion.Count); // +0x72C
+			GameNew<AnimClass>(Type->Explosion.Items[pick], where, delay, 1, 0x600u, 0, false); // 0x421EA0
+		}
+	}
+
+	// An exploding building sets fire to exploding overlay beside it
+	// (north, east, south, west: the table at 0x818CB8).
+	if (Type->Explodes) { // +0xD15
+		static constexpr int Directions[4] = {0, 2, 4, 6};
+		for (int const direction : Directions) {
+			CoordStruct const from = Location;
+			CoordStruct beside;
+			MapClass::AdjacentCoordsAtHeight(beside, from, direction); // 0x49F550
+			Point2D const there{beside.X, beside.Y};
+			if (MapClass::Instance.GetTargetCell(there)->OverlayTypeIndex == -1) { // 0x565730; +0x44
+				continue;
+			}
+			int const overlay = MapClass::Instance.GetTargetCell(there)->OverlayTypeIndex;
+			if (!OverlayTypeClass::Array.Items[overlay]->Explodes || !GameNewWorks<AnimClass>) { // 0xA83D84; +0x2B0
+				continue;
+			}
+			int const delay = random.RandomRanged(1, 3);
+			int const index = AnimTypeClass::FindIndex("FIRE3"); // 0x818E00; 0x427CB0
+			// The original indexes AnimTypeClass's array with the answer
+			// unchecked; without a FIRE3 type it would read the word before
+			// the array. Here the animation gets no type (the constructor
+			// then removes it at once).
+			AnimTypeClass * const fire = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+			GameNew<AnimClass>(fire, beside, delay + 3, 1, 0x600u, 0, false);
+		}
+	}
+
+	// The stored ore spills, one unit at a time (the owner's storage loses
+	// it too), onto cells 256..768 leptons away. fcomp against 1.0f
+	// (0x7E2AC8) with the C0 flag: an amount that is not a number stops.
+	while (Tiberium.GetTotalAmount() >= 1.0f) { // +0x33C; 0x6C9650
+		int const slot = Tiberium.FirstUsedSlot(); // 0x6C9820
+		Tiberium.RemoveAmount(1.0f, slot); // 0x6C96B0
+		Owner->OwnedTiberium.RemoveAmount(1.0f, slot); // +0x2FC
+		int const distance = random.RandomRanged(0x100, 0x300);
+		CoordStruct const from = Location;
+		CoordStruct spill;
+		MapClass::GetRandomCoordsNear(spill, from, distance, true);
+		MapClass::Instance.GetTargetCell(Point2D{spill.X, spill.Y})->IncreaseTiberium(slot, 1); // 0x487190
+	}
+
+	// The screen shake: the cost (slot 33 of the type) over [AudioVisual]
+	// ShakeScreen goes to 0x48DED0 when above 0, an empty function in this
+	// build (dropped). With ShakeScreen 0 the game's division faults; the
+	// cost is asked for and nothing divided here.
+	(void)Type->GetActualCost(Owner);
+
+	// The C4 timer: at once for a building being sold or one that
+	// explodes, whose state animation also stops; otherwise 8 frames.
+	// (The timers' clock word takes an uninitialized stack word in the
+	// original; it is left alone.)
+	if (GetCurrentMission() == Mission::Selling || Type->Explodes) { // slot 97
+		C4Timer.Start(0); // +0x528; 0xA8ED84
+		Animation.Rate = 0; // +0x10C
+		Animation.Timer.Start(0); // +0x100
+	} else {
+		C4Timer.Start(8);
+	}
+
+	if (Type->DestroyAnim.Count > 0) { // +0x758
+		unsigned const pick = static_cast<unsigned>(random.Random()) % static_cast<unsigned>(Type->DestroyAnim.Count); // +0x748
+		AnimTypeClass * const kind = Type->DestroyAnim.Items[pick];
+		if (kind != nullptr) {
+			AnimClass * anim = nullptr;
+			if (GameNewWorks<AnimClass>) {
+				CoordStruct buffer;
+				anim = GameNew<AnimClass>(kind, *GetRenderCoords(&buffer), 0, 1, 0x600u, 0, false); // slot 43
+			}
+			// The original writes the palette into the animation unchecked
+			// (a null one when operator new failed); here nothing is written
+			// then.
+			if (GetTechnoType()->Palette != nullptr && anim != nullptr) { // +0xDF0
+				anim->LightConvert = GetRemapColour(); // slot 121; +0xD4
+				if (Type->PaletteFile[0] != '\0') { // +0xDD0
+					std::strncpy(anim->PaletteName, Type->PaletteFile, 0x20); // +0xDC; 0x7C91D0
+				}
+			}
+		}
+	}
+
+	// The smoke over the wreck: one of the type's Smoke particle systems
+	// (BehavesLike 0), gathered last first into a local vector (0x45AD80,
+	// growth step 10).
+	DynamicVectorClass<ParticleSystemTypeClass *> smokes;
+	for (int i = GetTechnoType()->DestroyParticleSystems.Count - 1; i >= 0; --i) { // +0x7A4
+		if (GetTechnoType()->DestroyParticleSystems.Items[i]->BehavesLike == 0) { // +0x798; +0x2B4
+			smokes.AddItem(GetTechnoType()->DestroyParticleSystems.Items[i]);
+		}
+	}
+	if (FiringParticleSystem == nullptr && smokes.Count > 0 && GetHeight() > -10) { // +0x320; slot 114
+		CoordStruct const offset = GetTechnoType()->DestroySmokeOffset; // +0x7C0
+		ParticleSystemClass * smoke = nullptr;
+		// The draw follows only a block operator new gave (0x100 bytes).
+		if (GameNewWorks<ParticleSystemClass>) {
+			CoordStruct const at{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z};
+			int const pick = random.RandomRanged(0, smokes.Count - 1);
+			smoke = GameNew<ParticleSystemClass>(smokes.Items[pick], at, nullptr, this, CoordStruct{0, 0, 0}, nullptr); // 0x62DC50; 0x89C848
+		}
+		FiringParticleSystem = smoke;
+	}
+
+	Health = 0; // +0x6C
+	if (noSurvivor) {
+		NoCrew = true; // +0x6E0
+	}
+	EjectSurvivors(C4AppliedBy); // +0x540; 0x442D90
+	KillPassengers(killer); // 0x707CB0
+}
+
+// gamemd 0x442D90 BuildingClass::EjectSurvivors(TechnoClass *) (?)
+// (Ghidra's FUN_00442D90. Read beside the disassembly.)
+void BuildingClass::EjectSurvivors(TechnoClass * source)
+{
+	static CoordStruct const Zero{0, 0, 0}; // 0x89C848
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230; +0x218
+
+	CellStruct buffer;
+	CellStruct const here = *GetMapCoords(&buffer); // slot 110
+	CellStruct const * offset = GetFoundationData(false); // slot 66
+	int weight = C4AppliedBy != nullptr ? 1 : 2; // +0x540
+	if (HasBeenCaptured) { // +0x6E3
+		weight += 6;
+	}
+	int survivors = GetCrewCount(); // slot 180
+
+	if ((Type->UnitAbsorb || Type->InfantryAbsorb) && Passengers.NumPassengers > 0) { // +0x16AE, +0x16AF; +0x114
+		for (FootClass * passenger = Passengers.RemoveFirstPassenger(); passenger != nullptr;
+			 passenger = Passengers.RemoveFirstPassenger()) { // 0x473430
+			// One foundation cell per passenger. The original steps on
+			// past the list's end when there are more passengers than
+			// cells (and the survivors below then read on beyond it); here
+			// the end entry is used again and the survivors find it.
+			CellStruct const step = *offset;
+			if (!IsListEnd(step)) {
+				++offset;
+			}
+			CellStruct const at{static_cast<short>(here.X + step.X), static_cast<short>(here.Y + step.Y)};
+			CoordStruct spot{static_cast<int>(at.X) * 256 + 0x80, static_cast<int>(at.Y) * 256 + 0xA4, 0};
+			// The place on that cell is worked out and not used (kept): the
+			// passenger comes out at the building's Location.
+			if (passenger->WhatAmI() == AbstractType::Unit) { // slot 11
+				CoordStruct centre;
+				spot = *MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->GetCoords(&centre); // cell slot 18
+			} else {
+				CoordStruct free;
+				spot = *MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})
+							->FindInfantrySubposition(&free, spot, false, false, false); // 0x481180
+			}
+			(void)spot;
+
+			++Unsorted::ScenarioInit; // 0xA8E7AC
+			passenger->OnBridge = OnBridge; // +0x8C
+			CoordStruct out = Location; // +0x9C
+			CoordStruct ground;
+			out.Z = GetCell()->GetCoords(&ground)->Z; // slot 111, cell slot 18
+			if (!NoCrew && passenger->Unlimbo(out, static_cast<DirType>((((PrimaryFacing.Current().Raw >> 7) + 1) >> 1) & 0xFF))) { // +0x6E0; +0x388; slot 54
+				if (!passenger->CountedAsOwnedSpecial) { // +0x438
+					// Counted as infantry whatever it is (kept).
+					++passenger->Owner->OwnedInfantry; // +0x2F4
+					passenger->CountedAsOwnedSpecial = true;
+				}
+				passenger->Absorbed = false; // +0x439
+				passenger->Scatter(Zero, true, false); // slot 93
+				if (!Owner->IsControlledByHuman()) { // 0x50B730
+					passenger->QueueMission(Mission::Hunt, false); // slot 122
+				}
+			} else {
+				TechnoClass * const destroyer = source != nullptr
+						&& (source->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0
+					? source
+					: nullptr; // +0x14
+				passenger->RegisterDestruction(destroyer); // slot 56
+				passenger->UnInit(); // slot 62
+			}
+			--Unsorted::ScenarioInit;
+		}
+	}
+
+	if (survivors == 0) {
+		return;
+	}
+	while (!IsListEnd(*offset)) {
+		CellStruct const at{static_cast<short>(here.X + offset->X), static_cast<short>(here.Y + offset->Y)};
+		++offset;
+		CellClass * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
+
+		if (!Owner->IsGameOver && survivors > 0 && random.RandomRanged(0, weight) == 1) { // +0x1F6
+			InfantryTypeClass * const crew = GetCrew(); // slot 195
+			InfantryClass * const soldier = crew != nullptr ? GameNew<InfantryClass>(crew, Owner) : nullptr; // 0x517A50
+			// A debug print (0x4068E0, empty) follows; it reads the
+			// soldier's type unchecked, so the original faults when no
+			// soldier was made. Dropped with the print.
+			if (soldier != nullptr) {
+				if (HasBuildUp && soldier->Type->Nominal) { // +0x6E9; +0x6C0, +0xC9E
+					soldier->Technician = true; // +0x6D9
+				}
+				++Unsorted::ScenarioInit;
+				CoordStruct const spot{static_cast<int>(at.X) * 256 + 0x80, static_cast<int>(at.Y) * 256 + 0xA4, 0};
+				CoordStruct free;
+				CoordStruct const place = *MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})
+												->FindInfantrySubposition(&free, spot, false, false, false);
+				bool const none = place.X == Zero.X && place.Y == Zero.Y && place.Z == Zero.Z;
+				if (none || !soldier->Unlimbo(place, static_cast<DirType>(0))) { // slot 54
+					delete soldier; // slot 8
+				} else {
+					--survivors;
+					soldier->Health = random.RandomRanged(5, soldier->Type->Strength); // +0x6C; +0xA0
+					soldier->Scatter(Zero, true, false); // slot 93
+					if (source != nullptr && !Owner->CanOverpower(source)) { // 0x4F9AF0
+						soldier->QueueMission(Mission::Attack, false); // slot 122
+						soldier->SetTarget(source); // slot 242
+					} else if (Owner->IsControlledByHuman()) {
+						soldier->QueueMission(Mission::Move, false);
+					} else {
+						soldier->QueueMission(Mission::Hunt, false);
+					}
+				}
+				--Unsorted::ScenarioInit;
+			}
+		}
+
+		if (cell->IsClearToMove(1, true, true, -1, static_cast<MovementZone>(0), -1, true)) { // 0x4834A0
+			int const roll = random.RandomRanged(0, 99);
+			CoordStruct near;
+			MapClass::GetRandomCoordsNear(near, CellMiddle(at), 0x80, false); // 0x49F420
+			CoordStruct const mark = CellMiddle(CellUnder(near));
+			if (roll < 50) {
+				SmudgeTypeClass::CreateRandomBurn(mark, 100, 100, false); // 0x6B59A0
+			} else {
+				SmudgeTypeClass::CreateRandomCrater(mark, 100, 100, false); // 0x6B5C90
+			}
+		}
+	}
+}

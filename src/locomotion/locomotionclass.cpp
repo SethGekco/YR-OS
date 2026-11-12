@@ -5,6 +5,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "graphics/matrix3dmath.h"
+#include "graphics/quaternion.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/fpu.h"
@@ -434,8 +435,8 @@ Matrix3D LocomotionClass::Shadow_Matrix(VoxelIndexKey * key)
 }
 
 // Not a game function (see the header): the tilted branch of the Hover and
-// Jumpjet Draw_Matrix bodies.
-Matrix3D LocomotionClass::Tilted_Draw_Matrix(VoxelIndexKey * key)
+// Jumpjet Draw_Matrix bodies, and of Drive's and Ship's (with a ramp).
+Matrix3D LocomotionClass::Tilted_Draw_Matrix(VoxelIndexKey * key, Matrix3D const * ramp)
 {
 	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
 	if (key != nullptr) {
@@ -482,9 +483,80 @@ Matrix3D LocomotionClass::Tilted_Draw_Matrix(VoxelIndexKey * key)
 	Matrix3D const base = LocomotionClass::Draw_Matrix(key); // 0x55A730, not through the vtable (the key is -1 by now)
 	Matrix3D liftedBase;
 	Matrix3D result;
-	Matrix3D_MatrixMultiply(&liftedBase, &lift, &base);
+	if (ramp == nullptr) {
+		Matrix3D_MatrixMultiply(&liftedBase, &lift, &base);
+	} else {
+		// Drive and Ship: ((lift * ramp) * base) * tilt (0x5AF980 three
+		// times).
+		Matrix3D liftedRamp;
+		Matrix3D_MatrixMultiply(&liftedRamp, &lift, ramp);
+		Matrix3D_MatrixMultiply(&liftedBase, &liftedRamp, &base);
+	}
 	Matrix3D_MatrixMultiply(&result, &liftedBase, &tilt);
 	return result;
+}
+
+Quaternion VoxelRampQuaternion[21] = {}; // 0xB43188
+
+// gamemd 0x755A40 BlendVoxelRampMatrix(Matrix3D *, int, int, double) (?)
+Matrix3D * BlendVoxelRampMatrix(Matrix3D * out, int from, int to, double ratio)
+{
+	if (from == to) {
+		*out = VoxelRampMatrix[to]; // 0xB45188, the index not checked
+		return out;
+	}
+	// The indices are not checked either.
+	Quaternion blend;
+	Quaternion::Slerp(&blend, VoxelRampQuaternion[from], VoxelRampQuaternion[to], static_cast<float>(ratio)); // 0x646590
+	Matrix3D rotation;
+	Matrix3D::FromQuaternion(&rotation, &blend); // 0x646980
+	*out = rotation;
+	return out;
+}
+
+// Not a game function (see the header): the Draw_Matrix body of Drive and
+// Ship.
+Matrix3D LocomotionClass::Sloped_Draw_Matrix(VoxelIndexKey * key, int currentRamp, int previousRamp,
+	CDTimerClass const & slopeTimer, int slopeRate)
+{
+	// How far the body has tipped: fild / fidiv against the double 1.0
+	// (0x7E1718), the timer's frames left inlined.
+	auto const tipped = [&]() {
+		if (slopeRate == 0) {
+			return 1.0;
+		}
+		return FPU::Chop_Divide(static_cast<double>(slopeRate - Timer_Left(slopeTimer)), static_cast<double>(slopeRate));
+	};
+	// The slope matrix (made after the base matrix in the executable; it
+	// reads no state the base changes).
+	auto const slope = [&](Matrix3D * ramp) {
+		Matrix3D_MakeIdentity(ramp); // 0x5AE860
+		if (slopeRate != 0 && tipped() < 1.0) {
+			// The tilted path asks the timer through 0x4B4D70 here.
+			BlendVoxelRampMatrix(ramp, previousRamp, currentRamp, tipped()); // 0x755A40
+		} else if (currentRamp != 0) {
+			CopyVoxelRampMatrix(ramp, currentRamp); // 0x7559B0
+		}
+	};
+	TechnoClass const * const techno = static_cast<TechnoClass const *>(LinkedTo);
+	// Each angle as a float against the double 0.005 (0x7E44E8).
+	if (tipped() == 1.0 && std::fabs(static_cast<double>(techno->AngleRotatedSideways)) < 0.005 // +0x328
+		&& std::fabs(static_cast<double>(techno->AngleRotatedForwards)) < 0.005) {             // +0x32C
+		if (key != nullptr && key->Value != -1) {
+			key->Value = static_cast<int>(static_cast<unsigned>(key->Value) << 6) + currentRamp;
+		}
+		Matrix3D const base = LocomotionClass::Draw_Matrix(key); // 0x55A730, not through the vtable
+		Matrix3D ramp;
+		slope(&ramp);
+		Matrix3D result;
+		Matrix3D_MatrixMultiply(&result, &ramp, &base); // 0x5AF980
+		return result;
+	}
+	// The executable writes Tilted_Draw_Matrix's instructions out here,
+	// the key voided just before the base matrix rather than first.
+	Matrix3D ramp;
+	slope(&ramp);
+	return Tilted_Draw_Matrix(key, &ramp);
 }
 
 // gamemd 0x4B6610 LocomotionClass::Is_Moving_Now()

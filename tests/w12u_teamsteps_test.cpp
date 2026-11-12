@@ -927,19 +927,15 @@ void TestShroudSteps()
 	HouseClass::CurrentPlayer = &fx->me;
 	ScriptActionNode node = Node(35, 0);
 	CellClass & cell = world.At(5, 5);
-	// The display's MapCellVisibility (slot 39, middle's seam), asked for
-	// each cell ClearShroud maps: counted.
-	int mapped = 0;
-	Pending::Handler visibility(0x4AA050, [&mapped](DisplayClass *, CellStruct const *, HouseClass * house) -> bool {
-		mapped += house == &fx->me ? 1 : 0;
-		return true;
-	});
+	// The display's MapCellVisibility (slot 39, converted in wave 13a) maps
+	// each cell ClearShroud walks: (5, 5) among them.
+	cell.AltFlags &= ~static_cast<unsigned>(AltCellFlag::Mapped);
 	TeamClass team;
 	Setup(team);
 	fx->me.Visionary = 0;
 	team.Step_RevealMap(&node, true);
-	Check("reveal: the player sees all, every cell mapped for it, done", fx->me.Visionary == 1 && mapped > 1
-		&& team.StepCompleted);
+	Check("reveal: the player sees all, the cells mapped, done", fx->me.Visionary == 1
+		&& (cell.AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0 && team.StepCompleted);
 	team.StepCompleted = false;
 	cell.AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
 	cell.Flags |= static_cast<unsigned>(CellFlag::CenterRevealed);
@@ -982,23 +978,29 @@ public:
 	std::vector<MarkType> MarksDone;
 };
 
-struct Flushed
+// A vehicle in the way of the building: records being scattered (slot 93).
+class Bystander : public Member
 {
-	BuildingTypeClass * Type;
-	CellStruct Cell;
-	HouseClass * Owner;
+public:
+	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override
+	{
+		++Scatters;
+		ScatteredRight = coords.X == 0 && coords.Y == 0 && coords.Z == 0 && ignoreMission && ignoreDestination;
+	}
+	int Scatters = 0;
+	bool ScatteredRight = false;
 };
 
 void TestDeploy()
 {
 	World & world = *theWorld;
 	world.Rules.Stray = 512;
-	std::vector<Flushed> flushed;
-	Pending::Handler flush(0x45EE70, [&flushed](BuildingTypeClass * type, CellStruct * cell, HouseClass * owner) -> int {
-		flushed.push_back(Flushed{type, *cell, owner});
-		return 1;
-	});
+	// The building covers its own cell only, so the room it is given
+	// (BuildingTypeClass::FlushForPlacement, converted in wave 13a) is
+	// that cell's: a bystander stands in (6, 6).
+	static CellStruct oneCell[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
 	static Placement * into = new Placement;
+	into->FoundationData = oneCell;
 	static UnitTypeClass * mcvType = new UnitTypeClass;
 	static UnitTypeClass * simpleType = new UnitTypeClass;
 	static UnitTypeClass * plainType = new UnitTypeClass;
@@ -1015,12 +1017,15 @@ void TestDeploy()
 		Deployer mcv;
 		Member simple;
 		Member plain;
+		Bystander bystander;
 		TeamClass team;
 		Setup(team);
 		team.SpawnCell = spawn;
 		Ready(mcv, 6, 6, mcvType);
 		Ready(simple, 7, 6, simpleType);
 		Ready(plain, 8, 6, plainType);
+		Ready(bystander, 6, 6, plainType);
+		world.At(6, 6).FirstObject = &bystander;
 		Link(team, {&mcv, &simple, &plain});
 		team.Step_Deploy(&node, true);
 		Check("deploy: the building asked at the vehicle's cell, no owner", into->Asked == 1 && into->LastCell.X == 6
@@ -1030,16 +1035,17 @@ void TestDeploy()
 			&& mcv.TargetsSet == 1 && mcv.LastTargetSet == nullptr && mcv.QueuedMission == Mission::Unload);
 		Check("deploy: the simple deployer unloads, the other is left", simple.QueuedMission == Mission::Unload
 			&& plain.QueuedMission == Mission::None && plain.TargetsSet == 0);
-		Check("deploy: not done while one unpacks", !team.StepCompleted && flushed.empty());
+		Check("deploy: not done while one unpacks", !team.StepCompleted && bystander.Scatters == 0);
 
-		// No room: what stands there is scattered (the seam), nothing more.
+		// No room: what stands there is scattered (an ally's vehicle, toward
+		// the zero coordinate, ignoring missions and destinations), nothing
+		// more.
 		into->Answer = false;
 		mcv.QueuedMission = Mission::None;
 		mcv.MarksDone.clear();
 		mcv.DestinationsSet = 0;
 		team.Step_Deploy(&node, false);
-		Check("deploy: no room: the cell flushed for the owner", flushed.size() == 1 && flushed[0].Type == into
-			&& flushed[0].Cell.X == 6 && flushed[0].Cell.Y == 6 && flushed[0].Owner == &fx->me);
+		Check("deploy: no room: the cell flushed for the owner", bystander.Scatters == 1 && bystander.ScatteredRight);
 		Check("deploy: no room: off and on, not unloading", mcv.MarksDone == upDown && mcv.QueuedMission == Mission::None
 			&& mcv.DestinationsSet == 0 && !team.StepCompleted);
 		into->Answer = true;
@@ -1054,6 +1060,7 @@ void TestDeploy()
 		Check("deploy: unloading already: left alone, not done", mcv.MarksDone.empty() && into->Asked == 0
 			&& simple.QueuedMission == Mission::None && !team.StepCompleted);
 		Unlink(team);
+		world.At(6, 6).FirstObject = nullptr;
 	}
 	{
 		// Only a simple deployer and a deploying infantryman: both unload,
@@ -1115,14 +1122,40 @@ void TestDeploy()
 
 // --- 0x6EA0D0 ---------------------------------------------------------------
 
-struct Searched
+// The leader: the cells it is asked whether it could enter with a facing
+// (slot 107, by FootClass::FindCellPast 0x4CBC40, converted in wave 13a)
+// are recorded with the facing given; it could enter only the cells listed
+// in Free. A question without a facing (another caller's) gets the fake's
+// own answer.
+class Seeker : public Member
 {
-	FootClass * Self;
-	CellStruct From;
-	CellStruct To;
-	int Nearest;
-	int Farthest;
+public:
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override
+	{
+		if (facing == FacingType::None) {
+			return Member::IsCellOccupied(destination, facing, level, source, alt);
+		}
+		Asked.push_back(destination->MapCoords);
+		Facings.push_back(static_cast<int>(facing));
+		bool const right = level == -1 && source == nullptr && alt;
+		AllRight = AllRight && right;
+		for (CellStruct const & cell : Free) {
+			if (cell.X == destination->MapCoords.X && cell.Y == destination->MapCoords.Y) {
+				return 0;
+			}
+		}
+		return 1;
+	}
+	mutable std::vector<CellStruct> Asked;
+	mutable std::vector<int> Facings;
+	mutable bool AllRight = true;
+	std::vector<CellStruct> Free;
 };
+
+bool Is(CellStruct const & cell, int x, int y)
+{
+	return cell.X == x && cell.Y == y;
+}
 
 CellStruct Cell_At(AbstractClass * object)
 {
@@ -1134,14 +1167,6 @@ void TestRegroupNearBase()
 {
 	World & world = *theWorld;
 	HouseClass & me = fx->me;
-	std::vector<Searched> searched;
-	std::vector<CellStruct> answers;
-	Pending::Handler search(0x4CBC40, [&](FootClass * self, CellStruct * result, CellStruct const * from,
-		CellStruct const * to, int nearest, int farthest) -> CellStruct * {
-		searched.push_back(Searched{self, *from, *to, nearest, farthest});
-		*result = answers.size() >= searched.size() ? answers[searched.size() - 1] : CellStruct{0, 0};
-		return result;
-	});
 	static BuildingTypeClass * plainType = new BuildingTypeClass;
 	static BuildingTypeClass * depotType = new BuildingTypeClass;
 	static BuildingTypeClass * armedType = new BuildingTypeClass;
@@ -1165,12 +1190,16 @@ void TestRegroupNearBase()
 	ScriptActionNode const unused = Node(0, 0);
 	(void)unused;
 	Member a;
-	Member b;
+	Seeker b;
 	{
 		// The unarmed building on the map nearest the centre is tried
 		// first (its distance less than INT_MAX), the leader searching 2
 		// to 4 cells past it; its place is taken. The farther one, not a
-		// depot, is not better and not tried.
+		// depot, is not better and not tried. The centre, (6, 6) or
+		// (7, 6), is due west of (10, 6): east rounds to eighth 2, so the
+		// search starts at eighth 5 (south-west), two steps out at (8, 8),
+		// and being diagonal walks north (eighth 0) four steps: (8, 7),
+		// (8, 6), (8, 5) taken.
 		TeamClass team;
 		Setup(team);
 		Ready(a, 6, 6, fx->follower);
@@ -1181,34 +1210,39 @@ void TestRegroupNearBase()
 		Link(team, {&a, &b});
 		team.IsMoving = true;
 		fx->script.CurrentMission = 0;
-		answers = {CellStruct{11, 8}};
+		b.Free = {CellStruct{8, 5}};
 		team.RegroupNearBase();
 		Check("regroup near base: no longer moving, the script's mission cleared", !team.IsMoving
 			&& fx->script.CurrentMission == -1);
 		Check("regroup near base: the centre is the spawn cell", team.SpawnCell != nullptr);
-		Check("regroup near base: one search, by the leader from the centre past the near building, 2 to 4",
-			searched.size() == 1 && searched[0].Self == &b && team.SpawnCell != nullptr
-				&& searched[0].From.X == Cell_At(team.SpawnCell).X && searched[0].From.Y == Cell_At(team.SpawnCell).Y
-				&& searched[0].To.X == 10 && searched[0].To.Y == 6 && searched[0].Nearest == 2 && searched[0].Farthest == 4);
-		Check("regroup near base: the place is the focus, the team moves there", team.Focus == &world.At(11, 8)
-			&& a.LastDestinationSet == &world.At(11, 8));
+		Check("regroup near base: one search, by the leader past the near building",
+			b.Asked.size() == 3 && Is(b.Asked[0], 8, 7) && Is(b.Asked[1], 8, 6) && Is(b.Asked[2], 8, 5)
+				&& b.Facings == std::vector<int>({0, 0, 0}) && b.AllRight && team.SpawnCell != nullptr
+				&& Cell_At(team.SpawnCell).Y == 6);
+		Check("regroup near base: the place is the focus, the team moves there", team.Focus == &world.At(8, 5)
+			&& a.LastDestinationSet == &world.At(8, 5));
 
 		// The farther one a repair depot: half its distance is less, it is
-		// tried after; its place (when found) wins.
-		searched.clear();
+		// tried after; its place (when found) wins. Past (12, 6) the walk
+		// starts at (10, 8): (10, 7), (10, 6), (10, 5) taken.
+		b.Asked.clear();
+		b.Facings.clear();
 		depot->Type = depotType;
-		answers = {CellStruct{11, 8}, CellStruct{13, 9}};
+		b.Free = {CellStruct{8, 5}, CellStruct{10, 5}};
 		team.RegroupNearBase();
-		Check("regroup near base: the depot at half its distance is tried and wins", searched.size() == 2
-			&& searched[1].To.X == 12 && searched[1].To.Y == 6 && team.Focus == &world.At(13, 9));
+		Check("regroup near base: the depot at half its distance is tried and wins", b.Asked.size() == 6
+			&& Is(b.Asked[3], 10, 7) && Is(b.Asked[5], 10, 5) && team.Focus == &world.At(10, 5));
 
-		// Searches that find nothing: the centre's own cell.
-		searched.clear();
-		answers.clear();
+		// Searches that find nothing (two rings each, of 4 and 6 cells;
+		// the third ring is not searched): the centre's own cell, the
+		// zero cell found.
+		b.Asked.clear();
+		b.Facings.clear();
+		b.Free.clear();
 		team.RegroupNearBase();
 		CellStruct const centre = team.SpawnCell != nullptr ? Cell_At(team.SpawnCell) : CellStruct{-1, -1};
-		Check("regroup near base: nothing found: the centre's cell", searched.size() == 2 && team.SpawnCell != nullptr
-			&& team.Focus == &world.At(centre.X, centre.Y));
+		Check("regroup near base: nothing found: the centre's cell", b.Asked.size() == 20 && Is(b.Asked[4], 7, 8)
+			&& Is(b.Asked[9], 7, 3) && team.SpawnCell != nullptr && team.Focus == &world.At(centre.X, centre.Y));
 		depot->Type = plainType;
 		a.IsInPlayfield = false;
 		b.IsInPlayfield = false;
@@ -1219,9 +1253,9 @@ void TestRegroupNearBase()
 		Setup(empty);
 		empty.SpawnCell = &world.At(3, 3);
 		empty.IsMoving = true;
-		searched.clear();
+		b.Asked.clear();
 		empty.RegroupNearBase();
-		Check("regroup near base: no members: no spawn cell, no search", empty.SpawnCell == nullptr && searched.empty()
+		Check("regroup near base: no members: no spawn cell, no search", empty.SpawnCell == nullptr && b.Asked.empty()
 			&& !empty.IsMoving && empty.Focus == nullptr);
 	}
 	fx->script.CurrentMission = -1;

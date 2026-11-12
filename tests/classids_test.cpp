@@ -17,6 +17,7 @@
 // Expected values: the four dwords each GetClassID stores and the constant
 // each Size returns, read off the pseudocode.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 #include "cell/cellclass.h"
 #include "map/mapclass.h"
 #include "radsite/radsiteclass.h"
@@ -71,6 +72,8 @@ public:
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	{
 		static ScriptClass object;
 		ClassID id{};
@@ -215,6 +218,7 @@ int main()
 		Check("through AbstractClass", base.Size() == 0xA0 && base.GetClassID(&id) == 0 && id.Data1 == 0x0E272DCFu);
 	}
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

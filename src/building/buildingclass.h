@@ -404,6 +404,14 @@ public:
 	// Otherwise TechnoClass's crew.
 	InfantryTypeClass * GetCrew() const override;
 
+	// Slot 180 (+0x2D0): how many survivors leave the wreck. None with
+	// NoCrew or a type that is not Crewed; otherwise the refund (the
+	// type's slot 46, not the full price) divided by [General]
+	// AlliedSurvivorDivisor, SovietSurvivorDivisor or ThirdSurvivorDivisor
+	// for the owner's side 0, 1 or 2 (none for any other side or a 0
+	// divisor; twice the divisor for a captured building), held to 1..5.
+	int GetCrewCount() const override;
+
 	// Slot 212 (+0x350): whether the building works. Not without power
 	// (HasPower) unless two or more infantry overpower it; not while an
 	// EMP holds it, with no health left, while a Powered type that drains
@@ -484,6 +492,37 @@ public:
 	// otherwise the direction the building fires at the target in (slot
 	// 314). The two rounded answers write only the low word of `buffer`.
 	DirStruct * GetRealFacing(DirStruct * buffer) const override;
+	// Slot 26 (+0x68): a building that is not Translucent draws as
+	// TechnoClass says. Translucency 10 or less (also below 0): indistinct
+	// (1) up to 5, darken (2) above. More: with `specificOwner` (its low
+	// byte) shadowy (3) when `whoIsAsking` senses the cell under the
+	// building (hidden, 5, without one); otherwise shadowy for the player's
+	// own, a cell the player senses (slot 202), no game window, or
+	// outside a campaign when owner and player are allied both ways;
+	// hidden else.
+	int VisualCharacter(short specificOwner, HouseClass * whoIsAsking) const override;
+	// Slot 192 (+0x300): where a shot of weapon `weaponIndex` leaves. A
+	// garrisoned building (CanBeOccupied, slot 258 above 0): the firing
+	// occupant's MuzzleFlash pixel offset; else the type's
+	// PrimaryFirePixelOffset when it has one: either through the tactical
+	// view's pixel matrix, added to X and Y of the render coordinates
+	// (slot 43). Without one: the barrel's end for a BarrelAnimIsVoxel
+	// type (GetBarrelEndCoords), else TechnoClass's turret position with,
+	// for a TurretAnimIsVoxel type, the turret animation's pixel offset
+	// added to X and Y.
+	CoordStruct * vt_entry_300(CoordStruct * result, int weaponIndex) const override;
+	// (?) Where the voxel barrel ends: the type's
+	// VoxelBarrelOffsetToBarrelEnd (its Y for the burst shot 0, negated
+	// for shot 1, none else; with `previousShot` the shot before the
+	// current one, the last of the salvo before the first) through the
+	// barrel's matrix (GetVoxelBarrelOffsetMatrix), added to the render
+	// coordinates with the turret animation's pixel offset on X and Y.
+	// Named by behavior.
+	CoordStruct * GetBarrelEndCoords(CoordStruct * result, int weaponIndex, bool previousShot) const;
+	// Slot 238 (+0x3B8), YRpp's name: a building of the player at this
+	// computer destroyed by someone notes its cell (from slot 19) in the
+	// ring of last radar events. Without a killer nothing happens.
+	void Destroyed(ObjectClass * killer) override;
 	// Slot 281 (+0x464): the brightness the building is drawn with while
 	// it flashes: on every other pair of frames (bit 1 of the flash count)
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
@@ -577,10 +616,33 @@ public:
 	// tactical view (ApplyMatrix_Pixel).
 	virtual DirStruct * FireAngleTo(DirStruct * buffer, AbstractClass * target) const;
 	// Slot 315 (+0x4EC), YRpp Destory: the building is destroyed by
-	// `killer` (`noSurvivor`: no one escapes), `cell` the first foundation
-	// cell offset. Pure: BuildingClass's body (0x4415F0) is not converted
-	// (tests/fakes.h records the call).
-	virtual void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell) = 0;
+	// `killer` (`noSurvivor`: no one escapes); `cell` is the first of the
+	// foundation's cell offsets, the list ending in (0x7FFF, 0x7FFF)
+	// (the caller hands GetFoundationData's answer). In order: the damage
+	// fires go out (UnInit); a building a spy had entered forgets the
+	// houses (DisplayProductionTo) and, for a Radar type, the owner's
+	// RadarVisibleTo is gathered again from its live Radar buildings and
+	// the sidebar redrawn (mode 2); a cloak generator takes its cloak back
+	// (HasCloakingData -1, radius 1, one UpdateCloak); a laser fence post
+	// blows its fences up; a RevealToAll building of a house the player
+	// does not control takes its sight back for the player (slot 291); a
+	// type without a DieSound plays [AudioVisual] BuildingDieSound; a
+	// foundation of at least 2 x 2 leaves a burn or a crater (one in two)
+	// at its cell; each foundation cell gets one of the type's Explosion
+	// animations near it (delay 0..3) when it has any; an Explodes type
+	// sets fire (FIRE3) to exploding overlay on the four cells beside it;
+	// the stored ore spills on the cells around (one unit per draw, the
+	// owner's storage losing it too); the C4 timer starts (0 frames for a
+	// building being sold or an Explodes type, whose state animation also
+	// stops; 8 otherwise); one of the type's DestroyAnim plays (in the
+	// owner's colours with a Palette type); a smoke system of the type's
+	// DestroyParticleSystems (Smoke ones) starts over the wreck unless a
+	// firing system is on or the building is sunk; health goes to 0
+	// (NoCrew with `noSurvivor`), the survivors leave (EjectSurvivors,
+	// for whoever planted C4) and the passengers die (KillPassengers).
+	// tests/fakes.h's FakeBuilding still records the call (its tests read
+	// the arguments); the body is tested by its qualified name.
+	virtual void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell);
 	// What is drawn over a selected building (YRpp's name). First the cell
 	// of the position is asked for (slot 110; the answer is not read).
 	// While selected, with the player at this computer allied to the owner
@@ -1064,6 +1126,24 @@ public:
 	// facing points to takes down the fence back to it (RemoveLaserFence);
 	// a section without such a post is removed alone. Named by behavior.
 	static void RemoveLaserFenceAt(CellStruct const * cell);
+
+	// (?) What leaves a destroyed building (Destory hands it C4AppliedBy
+	// as `source`). For a UnitAbsorb or InfantryAbsorb type each passenger
+	// comes out (first first, ScenarioInit raised) at the building's
+	// Location with the height of its cell, facing the building's way, and
+	// scatters (a computer house's goes hunting; it counts towards the
+	// owner's infantry once); with NoCrew, or when it cannot be put down,
+	// it dies to `source` instead. Then, when slot 180 gives survivors,
+	// each further foundation cell may give one (one draw 0..weight equal
+	// to 1, the weight 2, 1 with a C4 planter, 6 more when captured; not
+	// for a house whose game is over): a soldier of the crew type (slot
+	// 195) with 5..Strength health, a Technician when the building has its
+	// build-up and the type is Nominal, put at a free spot of the cell
+	// and scattered; it attacks `source` unless the owner can overpower
+	// it, otherwise moves (human owner) or hunts. Every such cell that is
+	// clear to move into gets a burn or a crater (one in two) near its
+	// centre. Named by behavior.
+	void EjectSurvivors(TechnoClass * source);
 
 	// When the building is warped out by a temporal weapon: power off and
 	// every animation paused at its frame.

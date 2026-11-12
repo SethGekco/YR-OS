@@ -179,22 +179,14 @@ public:
 	int GetBytesPerPixel() const override { return 2; }
 };
 
-// A surface of a given size whose copies from another are noted (the
-// chrono screen effect's snapshot and the composite surface it copies).
+// A surface of a given size without pixels (the composite surface the
+// chrono screen effect's snapshot is made after).
 class Picture : public Surface
 {
 public:
 	Picture(int width, int height) : Surface(width, height) {}
 	void * Lock(int, int) override { return nullptr; }
 	bool Unlock() override { return true; }
-	bool CopyFromWhole(Surface * source, bool, bool) override
-	{
-		Source = source;
-		++Copies;
-		return true;
-	}
-	Surface * Source = nullptr;
-	int Copies = 0;
 };
 
 struct Lights
@@ -368,15 +360,15 @@ void TestWeather()
 		&& world.Scenario.NormalLighting.Tint.Green == 8);
 
 	// ChronoScreenEffect::Start is converted (wave 12a): its effects are
-	// read. The snapshot is made (0x4BA5A0, recorded) at the composite
-	// surface's size in system memory and copied from it; the effect runs
-	// for Value frames; the input is locked (the cursor hidden and the
-	// input manager's two message pumps, 0x5D4D50, recorded).
+	// read. The snapshot is a DSurface (0x4BA5A0, converted in wave 13a)
+	// of the composite surface's size in system memory (without a
+	// DirectDraw object it has no pixels and the copy from the composite
+	// does nothing; the copy is read in w12a_chronoscreen_test.cpp); the
+	// effect runs for Value frames; the input is locked (the cursor hidden
+	// and the input manager's two message pumps, 0x5D4D50, recorded).
 	Picture composite(300, 200);
-	Picture * const snapshot = new Picture(1, 1);
 	Surface * const savedComposite = DSurface::Composite;
 	DSurface::Composite = &composite;
-	answers.Snapshot = snapshot;
 	bool const voices = VocClass::VoicesEnabled;
 	int const disabled = VoxClass::DisableCount;
 	bool const locked = world.Scenario.UserInputLocked;
@@ -387,16 +379,16 @@ void TestWeather()
 	Check("SetChronoScreenEffectState answers true", action.SetChronoScreenEffectState(nullptr, nullptr, nullptr, NoCell));
 	Check("SetChronoScreenEffectState: the effect runs for Value frames", ChronoScreenEffect::Status == 1
 		&& ChronoScreenEffect::Duration == 55 && ChronoScreenEffect::FullDuration == 55);
-	Check("SetChronoScreenEffectState: the snapshot made at the composite's size and copied from it", calls.size() == 4
-		&& Was(0, 0x4BA5A0, {300, 200, 1, 0}) && ChronoScreenEffect::Snapshot == snapshot && snapshot->Copies == 1
-		&& snapshot->Source == &composite);
+	auto const * const snapshot = dynamic_cast<DSurface const *>(ChronoScreenEffect::Snapshot);
+	Check("SetChronoScreenEffectState: the snapshot made at the composite's size in system memory", snapshot != nullptr
+		&& snapshot->GetWidth() == 300 && snapshot->GetHeight() == 200 && snapshot->VideoSurfaceDescription != nullptr
+		&& snapshot->VideoSurfaceDescription->Caps == Platform::DDSCAPS_SYSTEMMEMORY && calls.size() == 3);
 	Check("SetChronoScreenEffectState: the input locked", world.Scenario.UserInputLocked && !ChronoScreenEffect::InputWasLocked
-		&& Was(1, 0x7B9610, {}) && Was(2, 0x5D4D50, {}) && Was(3, 0x5D4D50, {}));
+		&& Was(0, 0x7B9610, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x5D4D50, {}));
 	CheckIs("SetChronoScreenEffectState: the announcer disabled", VoxClass::DisableCount, disabled + 1);
 	ChronoScreenEffect::Status = 0;
 	delete ChronoScreenEffect::Snapshot;
 	ChronoScreenEffect::Snapshot = nullptr;
-	answers.Snapshot = nullptr;
 	DSurface::Composite = savedComposite;
 	VocClass::VoicesEnabled = voices;
 	VoxClass::DisableCount = disabled;

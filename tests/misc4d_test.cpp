@@ -13,6 +13,7 @@
 // Expected values worked out by hand from the pseudocode (the quaternions
 // against the closed forms, within 1e-5).
 #include "game/globals.h"
+#include "w13a_lastingrules.h"
 #include "game/versionclass.h"
 #include "graphics/quaternion.h"
 #include "runtime/math.h"
@@ -52,6 +53,8 @@ bool Near(float a, double b)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	Unsorted::CurrentFrame = 300;
 
 	// ToggleClass and TextLabelClass constructors.
@@ -198,6 +201,7 @@ int main()
 		&& weapon.WhatAmI() == AbstractType::WeaponType && warhead.WhatAmI() == AbstractType::WarheadType
 		&& warhead.ProneDamage == 1.0 && warhead.Verses[3] == 0.0);
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

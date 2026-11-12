@@ -1,6 +1,9 @@
 #include "disklaser/disklaserclass.h"
 
 #include "trigger/destroyedobjects.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "techno/technoclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
 DynamicVectorClass<DiskLaserClass *> DiskLaserClass::Array;
@@ -35,6 +38,38 @@ void DiskLaserClass::PointerGotInvalid(AbstractClass * object)
 		Progress = -1;
 		DestroyedObjects.AddItem(this);
 	}
+}
+
+// gamemd 0x4A71A0 DiskLaserClass::Fire(TechnoClass *, AbstractClass *, WeaponTypeClass *, int)
+void DiskLaserClass::Fire(TechnoClass * owner, AbstractClass * target, WeaponTypeClass * weapon, int damage)
+{
+	if (owner == nullptr || target == nullptr || weapon == nullptr) {
+		Progress = -1; // +0x30
+		DestroyedObjects.AddItem(this); // inlined; a failure to grow is ignored
+		return;
+	}
+	Owner = owner;   // +0x24
+	Damage = damage; // +0x3C
+	Target = target; // +0x28
+	Weapon = weapon; // +0x2C
+	CoordStruct to;
+	target->GetCoords(&to); // slot 18
+	CoordStruct from;
+	owner->GetCoords(&from);
+	// The facing from the firer to the target (AbstractClass::
+	// GetTargetDirection's sum): atan2(firer Y - target Y, target X - firer
+	// X), less a quarter turn, in 1/65536 turns (the doubles at 0x7E2820,
+	// 0x7E2818); the differences are exact.
+	double const angle = Math::atan2(static_cast<double>(from.Y) - static_cast<double>(to.Y),
+		static_cast<double>(to.X) - static_cast<double>(from.X));
+	double const quarterTurn = 0x1.921fb54442d18p+0;
+	double const unitsPerRadian = -0x1.45f07af68ecefp+13;
+	unsigned const raw = static_cast<unsigned short>(FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian)));
+	// The 16-direction facing (rounded), turned half round; the remainder
+	// by 16 is never negative here.
+	Facing = static_cast<int>(((((raw >> 11) + 1) >> 1) & 0xF) + 8) % 16; // +0x34
+	Progress = 0;    // +0x30
+	unknown_38 = 0;  // +0x38
 }
 
 // gamemd 0x4A7C30 DiskLaserClass::GetClassID(ClassID *) const

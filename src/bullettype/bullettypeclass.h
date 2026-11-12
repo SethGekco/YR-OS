@@ -59,11 +59,14 @@ public:
 	bool SubjectToElevation = false; // +0x297  higher ground adds range
 	bool SubjectToWalls = false;  // +0x298  stopped by a wall in its path
 	bool Arcing = false;          // +0x29B  thrown in an arc
+	bool Dropping = false;        // +0x29C  YRpp's name: dropped (TechnoClass::Fire starts it at the firer's coordinates, not its FLH)
 	bool Inviso = false;          // +0x29E  never flies: it is at its target at once
+	bool Inaccurate = false;      // +0x2A2  YRpp's name; the shot lands off its target (BallisticScatter)
 	bool FlakScatter = false;     // +0x2A3  an Inviso shot lands off its target, farther the longer the shot
 	bool AA = false;          // +0x2A4  may be fired at aircraft
 	bool AG = false;          // +0x2A5  may be fired at ground targets
 	bool FirersPalette = false; // +0x2A9  drawn in the firer's house color
+	bool Vertical = false;    // +0x2C0  YRpp's name: flies straight up first (TechnoClass::Fire)
 	AnimTypeClass * Trailer = nullptr; // +0x2D8  the animation left along the flight
 	int ROT = 0;              // +0x2DC  the turn rate of a homing projectile, 0 for one that flies straight
 	int SpawnDelay = 0;       // +0x2E4

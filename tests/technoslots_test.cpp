@@ -39,6 +39,7 @@
 // storage fraction 300 / 700 is the chopped double quotient, compared
 // with the one FPU::Chop_Divide gives and bracketed by hand).
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 #include "event/eventclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
@@ -76,6 +77,8 @@ public:
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	int const savedMode = SessionClass::Instance.GameMode;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
 	int const savedFrame = Unsorted::CurrentFrame;
@@ -341,6 +344,7 @@ int main()
 		SessionClass::Instance.GameMode = savedMode;
 	}
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

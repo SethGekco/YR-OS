@@ -3,6 +3,8 @@
 #include "platform/stricmp.h"
 #include "types/technotypeclass.h"  // ClassID
 
+#include <new>
+
 DynamicVectorClass<AircraftTypeClass *> AircraftTypeClass::Array;
 
 // gamemd 0x41CAA0 AircraftTypeClass::FindIndex(char const *)
@@ -24,6 +26,102 @@ CellStruct * AircraftTypeClass::GetFoundationData(bool includeBib) const
 	(void)includeBib;
 	static CellStruct data[2] = {{0, 0}, {0x7FFF, 0x7FFF}};
 	return data;
+}
+
+void * AircraftTypeClass::LeftRotor = nullptr;  // 0x889F5C
+void * AircraftTypeClass::RightRotor = nullptr; // 0x889F60
+
+// gamemd 0x41C8B0 AircraftTypeClass::AircraftTypeClass(char const *)
+AircraftTypeClass::AircraftTypeClass(char const * id)
+	: TechnoTypeClass(id, 4) // 0x710AF0, Winged
+{
+	ArrayIndex = -1;        // +0xDF8
+	Carryall = false;       // +0xDFC
+	Rotors = false;         // +0xE08
+	CustomRotor = false;    // +0xE09
+	Landable = false;       // +0xE0A
+	FlyBy = false;          // +0xE0B
+	FlyBack = false;        // +0xE0C
+	AirportBound = false;   // +0xE0D
+	Fighter = false;        // +0xE0E
+	Create_ID(); // 0x410230
+	Array.AddItem(this); // 0xA8B218, inline AddItem
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+	Parasiteable = true;            // +0xD38
+	ConsideredAircraft = true;      // +0xD96
+	MoveToShroud = false;           // +0xC8D
+	RotCount = 0x20;                // +0x718
+	Trailer = nullptr;              // +0xE00
+	SpawnDelay = 3;                 // +0xE04
+	ImmuneToPsionics = false;       // +0xD35
+	ImmuneToPsionicWeapons = false; // +0xD36
+	ImmuneToPoison = false;         // +0xD3B
+	Organic = false;                // +0xD97
+	Bunkerable = false;             // +0xD2E
+}
+
+#include "mix/mixfileclass.h"
+
+// gamemd 0x41CAF0 AircraftTypeClass::Load_Rotors() (?)
+void AircraftTypeClass::Load_Rotors()
+{
+	LeftRotor = MixFileClass::Retrieve("LROTOR.SHP", false);  // 0x817FE4; 0x5B40B0
+	RightRotor = MixFileClass::Retrieve("RROTOR.SHP", false); // 0x817FD8
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x41CDB0 AircraftTypeClass::ComputeCRC(CRCEngine &) const
+void AircraftTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	TechnoTypeClass::ComputeCRC(crc); // 0x7171A0
+	crc(Rotors);        // +0xE08; 0x4A1CA0
+	crc(CustomRotor);   // +0xE09
+	crc(Landable);      // +0xE0A
+	crc(AirportBound);  // +0xE0D
+	crc(Fighter);       // +0xE0E
+	crc(ArrayIndex);    // +0xDF8; 0x4A1D50
+}
+
+#include "game/initialvalues.h"
+
+// gamemd 0x41CBF0 AircraftTypeClass::Dimension2(CoordStruct *) const
+CoordStruct * AircraftTypeClass::Dimension2(CoordStruct * result) const
+{
+	*result = CoordStruct{0x100, 0x100, InitialValues::g_889f58 * 2};
+	return result;
+}
+
+#include "aircraft/aircraftclass.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x41CB20 AircraftTypeClass::CreateObject(HouseClass *)
+ObjectClass * AircraftTypeClass::CreateObject(HouseClass * owner)
+{
+	return GameNew<AircraftClass>(this, owner); // operator new(0x6D8), 0x413D20
+}
+
+// gamemd 0x41CEF0 AircraftTypeClass::FindOrAllocate(char const *)
+AircraftTypeClass * AircraftTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8B228
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return new (std::nothrow) AircraftTypeClass(name); // 0xE10 bytes; 0x41C8B0
 }
 
 // gamemd 0x41CEB0 AircraftTypeClass::GetClassID(ClassID *) const

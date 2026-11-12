@@ -2,8 +2,10 @@
 
 #include "runtime/structures.h"
 
+class BitFont;
 class ConvertClass;
 class SHPStruct;
+class Surface;
 struct BytePalette;
 
 // The art of the owner-drawn shell dialogs (YRpp OwnerDraw.h). Only the
@@ -89,4 +91,152 @@ ConvertClass * GetShellConvert();
 ConvertClass * GetShell2Convert();
 ConvertClass * GetSmallButtonAnimConvert();
 
+// ---- The owner-drawn dialogs' painting (wave 13a, surface pass;
+// src/ui/ownerdrawpaint.cpp). Colours named COLORREF are Win32's
+// 0x00BBGGRR; the bodies turn them into pixels with the Drawing shifts
+// (0xFFFFFFFF stays as it is: "none").
+
+// The masks of the three channels in a 16-bit pixel (YRpp's names,
+// ColorShift*), set by InitUIColorShifts from the Drawing shifts.
+extern unsigned short ColorShiftRed;   // 0xAC48B8
+extern unsigned short ColorShiftGreen; // 0xAC48BA
+extern unsigned short ColorShiftBlue;  // 0xAC48BC
+
+// The weights of the last blended pixel (out of 255): the colour's and
+// the old pixel's. The blending bodies store them for every pixel.
+// MERGE: also written by 0x4C3E30 and 0x6214B0 (not converted).
+extern int BlendAlpha;   // 0xB78834
+extern int BlendInverse; // 0xB78838
+
+// COLORREFs of the dialog style (YRpp's names; zero until the style is
+// set up, which is not converted).
+extern unsigned DefaultBorderColor; // 0xAC4624
+extern unsigned BevelLightColor;    // 0xAC1B98
+extern unsigned BevelShadowColor;   // 0xAC1B94
+
+// The tooltip's saved background (YRpp OwnerDrawTooltipBlitState, 0x120
+// bytes; all zero from its initializer 0x6107A0).
+struct TooltipBlitStateStruct
+{
+	RectangleStruct Rect;        // +0x00  where the tooltip is on the screen
+	Surface * BackingSurface;    // +0x10  what was under it
+	WideChar Text[0x80];         // +0x14
+	int Active;                  // +0x114
+	int BackgroundRestored;      // +0x118
+	void * OwnerHwnd;            // +0x11C  HWND
+};
+extern TooltipBlitStateStruct TooltipBlitState; // 0xAC1CB8
+
+// Converts that the art loader sets (not converted): YRpp's getters
+// answer them.
+extern ConvertClass * CloseButtonConvert; // 0xB0FB78
+extern ConvertClass * SideButtonConvert;  // 0xB0FBE8
+ConvertClass * GetCloseButtonConvert();
+ConvertClass * GetSideButtonConvert();
+
+// What the IME's last composition answered (not converted), and its
+// getter (YRpp's name).
+extern int IMEResult; // 0xB73570
+int GetIMEResult();
+
+// (?) Halves the pixels (each channel shifted down by one) of two bands
+// of `rect` on `surface` (a __fastcall: `rect` in ECX, `surface` in EDX):
+// the `left` columns from its left edge over its whole height, then the
+// `top` rows from its top edge to the right of those columns. Nothing when
+// the surface cannot be locked. Named by behavior.
+void DimBands(RectangleStruct const * rect, Surface * surface, int left, int top);
+
+// (?) Blends `color` (a pixel) into every pixel of `rect` on `surface` at
+// `alpha` (its low byte) out of 255 (a __fastcall like DimBands). Named
+// by behavior.
+void BlendRect(RectangleStruct const * rect, Surface * surface, unsigned short color, int alpha);
+
+// `color` (a pixel) over the first `widthScale` / 65536 of each row of
+// `rect` on `surface` (at least one pixel; nothing for a negative share),
+// a __fastcall like DimBands: the middle half of the rows plainly, the
+// quarters above and below blended in from the left, pixel n (from 0) at
+// 255 (n + 1) / Width (its low byte) out of 255. Deliberate guard: the
+// executable divides by the rectangle's width for a blended pixel and
+// faults on 0; here the drawing stops there.
+void BlendGradientRect(RectangleStruct * rect, Surface * surface, unsigned short color, int widthScale);
+
+// Copies the tooltip's saved background back onto DSurface::Primary when
+// a tooltip is up, has a background and it was not restored yet; answers
+// whether it did.
+bool RestoreTooltipBackground();
+
+// `text` in `font` (BitFont::Instance for null) within `rect` on `surface`
+// (DSurface::Alternate for null), in `color` (a COLORREF), a __fastcall
+// with `color` in ECX and `font` in EDX: placed by `horizontalAlign` (1
+// centred, 2 centred on rect's left edge, 3 ending left of it, 4 ending at
+// its right edge; else from its left) and `verticalAlign` (1 centred, 2
+// centred on its top edge, 3 ending above it; else from its top), the
+// font's bounds set to the rectangle's edges (right and bottom one past)
+// and BitText::Print given `length` and `animPos`. Answers the width
+// printed; 0 at once when the game window has not the focus.
+int PrintTextFixedLength(unsigned color, BitFont * font, RectangleStruct * rect, WideChar const * text, int length,
+	int horizontalAlign, int verticalAlign, Surface * surface, int animPos);
+
+// A border `thickness` pixels wide around `rect` on `surface` (a
+// __fastcall: `surface` in ECX, `rect` in EDX), drawn as `thickness`
+// rectangles of four lines (slot 12) from the outside in. `color` is a
+// pixel; -1 takes DefaultBorderColor (unless that is -1 too). A border two
+// wide is bevelled instead: the outer ring light on its top and left and
+// shadowed on its bottom and right, the inner ring the other way round,
+// each ring's two remaining corners (slot 9) in the light and shadow
+// colours' average.
+void DrawBeveledBorder(Surface * surface, RectangleStruct * rect, int thickness, int color);
+
 } // namespace OwnerDraw
+
+// Sets OwnerDraw's channel masks from the Drawing shifts: each mask is
+// 0xFF shifted right by the channel's right shift and left by its left
+// shift, in 16 bits.
+void InitUIColorShifts();
+
+class WideWstring;
+
+// What the owner-drawn dialogs keep for each window (YRpp
+// OwnerDrawDialogElement, 0x200 bytes; the value of the table at 0xAC1B00
+// keyed by HWND). Only the fields the constructor and the destructor
+// touch are named; the byte arrays stand for the rest of the layout
+// (their names give the offset).
+struct OwnerDrawDialogElement
+{
+	// A node of the type-specific list at +0x34 (its next pointer first;
+	// the rest is the control type's).
+	struct ListNode
+	{
+		ListNode * Next; // +0x00
+	};
+
+	// All zero, then a control type of 0xB, the bit font
+	// (BitFont::Instance), an empty wide string for the edit text (null
+	// when it cannot be had) and no sound (-1).
+	OwnerDrawDialogElement();
+
+	// Frees the text buffer, every node of the list and the edit text.
+	// Quirk: NewEditText is not cleared after it is deleted.
+	~OwnerDrawDialogElement();
+
+	OwnerDrawDialogElement(OwnerDrawDialogElement const &) = delete;
+	OwnerDrawDialogElement & operator=(OwnerDrawDialogElement const &) = delete;
+
+	unsigned char Unknown_000[0x28] = {};     // +0x00
+	WideChar * TextBuffer = nullptr;          // +0x28  operator new
+	int HasText = 0;                          // +0x2C
+	int NewEditAsciiOnly = 0;                 // +0x30
+	ListNode * List = nullptr;                // +0x34  (?) YRpp: TypeSpecific_034
+	int HasFocus = 0;                         // +0x38
+	WideWstring * NewEditText = nullptr;      // +0x3C
+	int NewEditCaretIndex = 0;                // +0x40
+	unsigned char Unknown_044[0x18] = {};     // +0x44
+	int StaticLoopMovie = 0;                  // +0x5C
+	void * StaticMovieAuxHandle = nullptr;    // +0x60
+	BitFont * Font = nullptr;                 // +0x64
+	int ControlType = 0;                      // +0x68
+	int DialogID = 0;                         // +0x6C
+	unsigned char Unknown_070[0x20] = {};     // +0x70
+	int StaticSoundIndex = 0;                 // +0x90
+	unsigned char Unknown_094[0x16C] = {};    // +0x94
+};

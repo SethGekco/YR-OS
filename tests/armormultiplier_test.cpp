@@ -1,6 +1,7 @@
 // VERIFIES 0x50BD30 (HouseClass::GetArmorMultiplier). Expected values read
 // off the pseudocode's switch on the type's kind.
 #include "house/houseclass.h"
+#include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -27,6 +28,8 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	HouseTypeClass country;
 	country.ArmorInfantryMult = 1.5f;
 	country.ArmorUnitsMult = 2.0f;
@@ -53,6 +56,7 @@ int main()
 	// pointer is only read through its vtable.
 	Check("anything else: 1", house.GetArmorMultiplier(reinterpret_cast<TechnoTypeClass const *>(&weapon)) == 1.0);
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -160,7 +160,136 @@ bool WaveClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	return true;
 }
 
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
+
+namespace {
+
+// One component of a 16-bit pixel as 8 bits, as the shaders take it apart:
+// a 16-bit shift right by the component's left shift, then an 8-bit shift
+// left by its right shift (the bits that pass 8 are lost). x86 shifts
+// mask their count to five bits.
+int Unpack8(unsigned short pixel, int shiftLeft, int shiftRight)
+{
+	unsigned const word = static_cast<unsigned>(pixel) >> (shiftLeft & 31);
+	return static_cast<int>(static_cast<unsigned char>((word & 0xFFFFu) << (shiftRight & 31)));
+}
+
+// A component back into place: sar by its right shift, shl by its left.
+int Pack8(int value, int shiftLeft, int shiftRight)
+{
+	return static_cast<int>(static_cast<unsigned>(value >> (shiftRight & 31)) << (shiftLeft & 31));
+}
+
+// The ripple's size at (x, y) of row `row`: `sine` at the distance plus
+// the phase, made positive (cltd, xor, sub). DistanceTable is read as an
+// unsigned word, row by row: an x past 299 reads on into the next row, as
+// in the original.
+int RippleSize(WaveClass const & wave, short const * sine, int x, int y, int row)
+{
+	int const offset = x - wave.WaveStartMiddle.X - y; // +0xCC
+	int const across = offset < 0 ? -offset : offset;
+	short const * const distances = &WaveClass::DistanceTable[0][0];
+	unsigned const distance = static_cast<unsigned short>(distances[row * 300 + across]);
+	int const size = sine[distance + static_cast<unsigned>(wave.WaveEC)]; // +0x130
+	return size < 0 ? -size : size;
+}
+
+int Cut255(int value)
+{
+	return value > 0xFF ? 0xFF : value;
+}
+
+} // namespace
+
+// gamemd 0x75EDF0 WaveClass::ShadeSonicPixel(int, int, int, unsigned short*) (?)
+void WaveClass::ShadeSonicPixel(int x, int y, int row, unsigned short * pixel)
+{
+	int const size = RippleSize(*this, SineTable, x, y, row);
+	int const raise = RadiusTable[size];
+	unsigned short const source = pixel[ColorData[size]]; // +0x208
+	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);
+	int const green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight);
+	int const blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);
+	int const greener = Cut255(green + ((green * raise) >> 8));
+	int const bluer = Cut255(blue + ((blue * raise) >> 8));
+	*pixel = static_cast<unsigned short>(Pack8(greener, Drawing::GreenShiftLeft, Drawing::GreenShiftRight)
+		| Pack8(bluer, Drawing::BlueShiftLeft, Drawing::BlueShiftRight)
+		| Pack8(red, Drawing::RedShiftLeft, Drawing::RedShiftRight));
+}
+
+// gamemd 0x760190 WaveClass::ShadeMagneticPixel(int, int, int, unsigned short*) (?)
+void WaveClass::ShadeMagneticPixel(int x, int y, int row, unsigned short * pixel)
+{
+	int size = RippleSize(*this, SlowSineTable, x, y, row);
+	if (size >= 9) {
+		size = 9;
+	}
+	int const raise = RadiusTable[size];
+	unsigned short const source = pixel[ColorData[size]]; // +0x208
+	int const red = Unpack8(source, Drawing::RedShiftLeft, Drawing::RedShiftRight);
+	int const green = Unpack8(source, Drawing::GreenShiftLeft, Drawing::GreenShiftRight);
+	int const blue = Unpack8(source, Drawing::BlueShiftLeft, Drawing::BlueShiftRight);
+	int const bluer = Cut255(blue + ((blue * raise * 4) >> 8));
+	int const redder = Cut255(red + (((raise / 2) * red) >> 8));
+	*pixel = static_cast<unsigned short>(Pack8(redder, Drawing::RedShiftLeft, Drawing::RedShiftRight)
+		| Pack8(bluer, Drawing::BlueShiftLeft, Drawing::BlueShiftRight)
+		| Pack8(green, Drawing::GreenShiftLeft, Drawing::GreenShiftRight));
+}
+
+// gamemd 0x75F140 WaveClass::SetPixelOffsets() (?)
+void WaveClass::SetPixelOffsets()
+{
+	int const pitch = DSurface::Temp->GetPitch() >> 1; // 0x887314; slot 29, sar
+	PitchData[0] = -pitch;     // +0x1AC
+	PitchData[1] = 1 - pitch;
+	PitchData[3] = pitch + 1;
+	PitchData[4] = pitch;
+	PitchData[5] = pitch - 1;
+	ColorData[0] = 0; // +0x208
+	ColorData[1] = 0;
+	PitchData[2] = 1;
+	PitchData[6] = -1;
+	PitchData[7] = -1 - pitch;
+	int const step = PitchData[FacingIndex]; // +0x1CC
+	for (int i = 2; i <= 6; ++i) {
+		ColorData[i] = step;
+	}
+	for (int i = 7; i <= 9; ++i) {
+		ColorData[i] = step * 2;
+	}
+	for (int i = 10; i <= 12; ++i) {
+		ColorData[i] = step * 3;
+	}
+}
+
+// gamemd 0x75F4C0 WaveClass::AddCell(CellStruct const&) (?)
+void WaveClass::AddCell(CellStruct const & cell)
+{
+	CellClass * const found = MapClass::Instance.GetCellAt(cell); // 0x87F7E8; 0x5657A0
+	if (Cells.FindItemIndex(found) != -1) { // slot 4
+		return;
+	}
+	Cells.AddItem(found); // inlined in the original
+}
+
+// gamemd 0x75F5C0 LerpPoint(Point2D*, Point2D const*, Point2D const*, float) (?)
+Point2D * LerpPoint(Point2D * result, Point2D const * from, Point2D const * to, float t)
+{
+	double const rest = FPU::Chop_Subtract(1.0, static_cast<double>(t)); // 0x7E1718, fsubr
+	int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(to->X), static_cast<double>(t)),
+		FPU::Chop_Multiply(static_cast<double>(from->X), rest)));
+	int const y = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(to->Y), static_cast<double>(t)),
+		FPU::Chop_Multiply(static_cast<double>(from->Y), rest)));
+	result->X = x;
+	result->Y = y;
+	return result;
+}
+
 #include "runtime/vectorclass.h"
+
+// gamemd 0x763330 DynamicVectorClass<CellClass *>::AddItem(CellClass * const &)
+template bool DynamicVectorClass<CellClass *>::AddItem(CellClass * const &);
 
 // The vector functions the executable holds for WaveClass *: each is a
 // template body of runtime/vectorclass.h again (tools/vectors.py compared its

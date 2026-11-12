@@ -306,7 +306,6 @@ long TemporalClass::Save(IStream * stream, int clearDirty)
 
 #include "anim/animclass.h"
 #include "foot/footclass.h"
-#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -414,7 +413,7 @@ void TemporalClass::Update()
 			if (Target->SlaveManager != nullptr) { // +0x2D8
 				Target->SlaveManager->Killed(Owner, nullptr); // 0x6B0AE0
 			}
-			Seam::BuildingClass_Destroyed(static_cast<BuildingClass *>(Target), Owner); // slot 238
+			Target->Destroyed(Owner);           // slot 238
 			Target->RegisterDestruction(Owner); // slot 56
 			Target->UnInit();                   // slot 62
 			// Read through the building after UnInit (which only lists it
@@ -438,7 +437,7 @@ void TemporalClass::Update()
 				Target->SlaveManager->Killed(Owner, nullptr);
 			}
 			// Every kind but a building is a FootClass.
-			Seam::FootClass_Destroyed(static_cast<FootClass *>(Target), Owner); // slot 238
+			Target->Destroyed(Owner);           // slot 238
 			Target->RegisterDestruction(Owner);
 			Target->UnInit();
 		}

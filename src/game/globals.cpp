@@ -16,6 +16,7 @@ bool VPLRead = false;
 int BarrelTurretFacingBias = 28;
 bool ShowTurretAnimWithBarrel = true;
 bool UserInputLocked = false;
+bool TacticalActive = false;
 
 } // namespace Unsorted
 

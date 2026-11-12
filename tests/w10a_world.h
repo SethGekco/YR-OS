@@ -116,6 +116,16 @@ struct World
 		map.unknown_74 = map.unknown_78 = map.unknown_7C = 0;
 
 		RulesClass::Instance = &Rules;
+		// The per-difficulty lists the base planner (0x5054B0) reads at
+		// the house's difficulty: three zeros, no extra refinery or
+		// defence gap; the rules' destructor frees them.
+		for (int difficulty = 0; difficulty < 3; ++difficulty) {
+			Rules.AlliedBaseDefenseCounts.AddItem(0); // +0xD80
+			Rules.SovietBaseDefenseCounts.AddItem(0); // +0xD9C
+			Rules.ThirdBaseDefenseCounts.AddItem(0);  // +0xDB8
+			Rules.AISlaveMinerNumber.AddItem(1);      // +0x133C (one miner: no extra refinery)
+			Rules.AIExtraRefineries.AddItem(0);       // +0x1374
+		}
 		ScenarioClass::Instance = &Scenario;
 		Scenario.Random = Randomizer(1234u);
 		Tactical.TacticalPos = Point2D{0, 0};

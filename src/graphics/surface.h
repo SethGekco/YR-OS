@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/ddraw.h"
 #include "runtime/buffer.h"
 #include "runtime/structures.h"
 
@@ -17,6 +18,8 @@ class Surface
 {
 public:
 	Surface() = default;
+	// Stores the size; the vtable is Surface's (0x7E2198).
+	// gamemd 0x4AEC60 Surface::Surface(int, int)
 	Surface(int width, int height) : Width(width), Height(height) {}
 
 	// Slot 0 (+0x00). 0x4115D0 is vtable-only: it restores the vtable and
@@ -26,8 +29,8 @@ public:
 	// Slot 5 (+0x14): fills `rect` with `color`. A default that fills
 	// nothing (Surface's entry is the return-zero stub), which also lets
 	// the test doubles of the other graphics code compile; XSurface's
-	// (0x7BB020) fills, and with it a BSurface. DSurface's own (0x4BB5F0)
-	// is not converted: a DSurface fills nothing meanwhile.
+	// (0x7BB020) fills, and with it a BSurface; DSurface's own (0x4BB5F0)
+	// lets DirectDraw fill.
 	virtual bool FillRect(RectangleStruct const & rect, unsigned color)
 	{
 		(void)rect;
@@ -100,6 +103,13 @@ public:
 		(void)clip;
 		(void)color;
 		(void)opacity;
+		return false;
+	}
+	// Slot 8 (+0x20), YRpp DrawEllipse: Surface's entry is the return-zero
+	// stub; XSurface's (0x7BB350) draws.
+	virtual bool DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, RectangleStruct clip, unsigned color)
+	{
+		(void)xOffset; (void)yOffset; (void)radiusX; (void)radiusY; (void)clip; (void)color;
 		return false;
 	}
 	virtual bool SetPixel(Point2D const * point, unsigned color)
@@ -401,6 +411,22 @@ public:
 	// (slot 30) as the clip; its answer.
 	bool DrawLine(Point2D const * start, Point2D const * end, unsigned color) override;
 
+	// Slot 8 (+0x20, also BSurface's and DSurface's): the outline of an
+	// ellipse of radii `radiusX`, `radiusY` around (xOffset, yOffset) in
+	// `color`, only its points inside `clip` (a rectangle in surface
+	// coordinates, given by value). The top and bottom points go through
+	// SetPixel (slot 9); then the surface is locked at (0, 0) (slot 23)
+	// and the midpoint ellipse's two regions are written as 16-bit words
+	// four points a step at the row stride GetPitch() / 2 (slot 29, asked
+	// first): the region near the top and bottom with decision rx^2 / 4 -
+	// rx^2 ry (division toward zero) until ry^2-steps reach the rx^2-steps
+	// (that last point not drawn), then the left and right points through
+	// SetPixel and the region near the sides from (rx, 0) the same way.
+	// Answers Unlock's answer (slot 24). Deliberate guard: without a
+	// pointer from Lock, or for a point outside the surface's memory (the
+	// original writes there), the words are not written.
+	bool DrawEllipse(int xOffset, int yOffset, int radiusX, int radiusY, RectangleStruct clip, unsigned color) override;
+
 	// (?) A filled circle of `radius` around (x, y): the midpoint
 	// circle's rows drawn as lines through slot 11 (DrawLineEx, so given
 	// relative to the corner of `clip` and clipped to it), four a step
@@ -511,12 +537,224 @@ public:
 	class Buffer Buffer; // +0x14  YRpp: MemoryBuffer Buffer (member named as in YRpp)
 };
 
-// The DirectDraw surface class (YRpp Surface.h), a later conversion from
-// 0x4BA000-0x4BB000 and 0x7B8000-0x7BE000 (an XSurface there). Only the
-// statics the converted code reads are declared.
-class DSurface : public Surface
+// The DirectDraw surface class (YRpp Surface.h; vtable 0x7E85D4, 38 slots,
+// 0x24 bytes): an XSurface whose pixels belong to a DirectDraw surface
+// (platform/ddraw.h). Every drawing slot first makes sure the surface is
+// not lost: with neither GameOptionsClass::WindowedMode nor the focus
+// flag set it does nothing (false); a lost surface is restored and, when
+// it was locked, locked again at the same count (RestoreIfLost below).
+// Its own slots: 0, 2 to 5, 7, 13 to 16, 19, 20, 23 to 25, 28, 29, 33
+// and the two new ones 36 (DrawGradientLine) and 37 (CanBlit); slot 1 is
+// a thunk to XSurface's, the others are XSurface's entries.
+class DSurface : public XSurface
 {
 public:
+	// An off-screen surface of `width` x `height`: the description asks
+	// for system memory with `system`, or (when AllowDirect3D is set and
+	// `video` is) an off-screen 3D-device surface, otherwise nothing more;
+	// DirectDraw makes it, and its description gives the bytes per pixel
+	// (bit count + 7 >> 3) and IsInVideoRam (caps bit 0x4000). A failed
+	// creation leaves VideoSurfacePtr null; a failed allocation of the
+	// description leaves it null too. Deliberate change: without a
+	// DirectDraw object (Platform::DirectDraw null; the original calls
+	// through it) no surface is made.
+	DSurface(int width, int height, bool system, bool video);
+
+	// (?) A surface still to be made: no DirectDraw surface, a zeroed
+	// description of size 0x6C (unchecked allocation in the original).
+	DSurface();
+
+	// (?) A surface around an existing DirectDraw surface (an attached
+	// back buffer): its description gives the size, the bytes per pixel
+	// and IsInVideoRam; with a null surface there is no description.
+	explicit DSurface(Platform::IDirectDrawSurface * surface);
+
+	// Slot 0: drops the primary surface's clipper (IsAllocated set, a
+	// DirectDraw surface and a clipper: SetClipper(null), Release, the
+	// global cleared), frees the description and releases the DirectDraw
+	// surface.
+	~DSurface() override;
+
+	// Slot 1: XSurface's (a thunk).
+	bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2) override;
+
+	// Slot 2: CopyFrom (slot 3) with both surfaces' whole rectangles as
+	// the clips.
+	bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
+		bool transparent, bool unknown2) override;
+
+	// Slot 3: `fromRect` of `source` (within `fromClip`) to `toRect` (within
+	// `toClip`). False when any of the four is empty. The software copy
+	// (XSurface's CopyFromPart, called directly with the rectangles alone:
+	// the clips are dropped, the last flag true) when the source is no
+	// DSurface, is locked, the copy is `transparent`, the pixel sizes
+	// differ, or `unknown2` asks for it (forced off for the primary
+	// surface in a window) while either surface is not in video memory
+	// and the two rectangles have the same size. Otherwise, once the
+	// surface is not lost, a DirectDraw Blt (wait) of the clipped
+	// rectangles: each clip cut to its surface's rectangle (an empty cut
+	// is a zero rectangle), then Drawing::BlitClip; its answer.
+	bool CopyFrom(RectangleStruct const * toClip, RectangleStruct const * toRect, Surface * source,
+		RectangleStruct const * fromClip, RectangleStruct const * fromRect, bool transparent, bool unknown2) override;
+
+	// Slot 4: fills `rect` (relative to `clip`) with `color`. False
+	// without a DirectDraw surface or for an empty `rect`. With
+	// AllowSoftwareBlitFills set (the name is YRpp's; the flag lets
+	// DirectDraw fill), the surface not locked and DirectDraw ready to
+	// blit, a colour-fill Blt of `rect` moved by `clip`'s corner, cut to
+	// `clip` cut to the surface (false when nothing is left, after the
+	// lost check); otherwise XSurface's fill (called directly).
+	bool FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color) override;
+
+	// Slot 5: FillRectEx (called directly) with the whole surface as the
+	// clip: unlike XSurface's, no corner quirk.
+	bool FillRect(RectangleStruct const & rect, unsigned color) override;
+
+	// Slot 7: darkens `clip` toward `color` by `opacity` percent (at most
+	// 100) on a surface of two or more bytes per pixel.
+	bool FillRectTrans(RectangleStruct const * clip, ColorStruct const * color, int opacity) override;
+
+	// Slots 13, 14 and 16: lines through the view's depth buffer
+	// (ZBuffer::Instance) on a 16-bit surface, the shared frame of
+	// DrawBlendedLine_AZ below: `clip` cut to the surface (Drawing::
+	// Intersect; nothing and false when both its width and height are 0),
+	// the ends moved by its corner, swapped to run left to right with
+	// their depths, clipped (Line_In_Bounds; false when off it) and an end
+	// the clipping moved given its depth by the share of the line (the same
+	// x87 sums); the surface locked at the left end (slot 23; false when
+	// there is no ZBuffer, the lock left as it is, or when the lock fails);
+	// a Bresenham walk along the longest of x, y and depth that visits that
+	// many points (the far end not drawn), the depth one nearer (lower) per
+	// row down. A point is drawn when its depth, as a word, is below the
+	// ZBuffer's word. True after the Unlock.
+	//
+	// Slot 13: in `color` (16 bits) where the alpha buffer's word is not 0:
+	// alpha 0x7F the colour as it is, any other alpha each component of
+	// `color` (unpacked with the Drawing shifts) times alpha / 128, packed
+	// back unmasked; `writeDepth` also stores the depth into the ZBuffer.
+	bool DrawLineColor_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color,
+		unsigned startZ, unsigned endZ, bool writeDepth) override;
+	// Slot 14: brightens the pixels: each component c of the old pixel
+	// becomes c + c * multiplier / 256 (arithmetic shift), at most 255 (no
+	// floor); no alpha buffer; `writeDepth` as above.
+	bool DrawMultiplyingLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		unsigned multiplier, unsigned startZ, unsigned endZ, bool writeDepth) override;
+	// Slot 16: adds `color` times `intensity` (each channel through the x87,
+	// truncated; nothing and false when all three are below 8, before
+	// anything else) times the alpha word / 128 to each old pixel through
+	// Drawing::AddColorSpill (the overflow of a channel spread over the
+	// others). The depth is not written, and the alpha word is not 0-tested
+	// (alpha 0 repacks the old pixel). Quirk kept: the alpha pointer moves
+	// with the rows only, never to the right.
+	bool DrawRGBMultiplyingLine_AZ(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		ColorStruct const * color, float intensity, unsigned startZ, unsigned endZ) override;
+
+	// Slot 19: a dashed line from `start` to `end` in `color` (16 bits),
+	// drawn only where the alpha buffer's word is set (`unknown` false) or
+	// is 0 (`unknown` true), and only where `pattern[index]` is set: the
+	// index starts at `offset` and moves by one a point, kept within 0..15
+	// by one add or subtract of 16. The coordinates are not clipped (the
+	// callers clip). A line given right to left is drawn left to right with
+	// the index running down from (offset + its length) % 16 (C remainder;
+	// the length is the larger of the x span and the y span plus one).
+	// Answers the index after the last point (not normalized: -1 to 16 for
+	// a normal offset), the offset as computed without a drawing when the
+	// lock fails, 0 on a surface not of two bytes per pixel. The point
+	// counts: a horizontal line both ends, a vertical one both ends, any
+	// other one the longer span's count (the right or the far end not
+	// drawn).
+	int DrawDashedLine_(Point2D const * start, Point2D const * end, int color, bool const * pattern, int offset,
+		bool unknown) override;
+
+	// Slot 20: the same line without a pattern, clipped to the surface's
+	// rectangle (Line_In_Bounds) after both ends are moved by its corner;
+	// false on a surface not of two bytes per pixel, for a line off the
+	// surface or when the lock fails; true otherwise.
+	bool DrawLine_(Point2D const * start, Point2D const * end, int color, bool unknown) override;
+
+	// Slot 23: the address of pixel (x, y). Null with neither the window
+	// mode nor the focus flag, when a lost surface cannot be restored, for
+	// a negative x or y, or when the first lock fails. The first lock
+	// (count 0) locks the DirectDraw surface (wait), keeps its description
+	// and takes the pixel pointer, bytes per pixel and IsInVideoRam from
+	// it; every lock counts. Deliberate change: without a DirectDraw
+	// surface (the original calls through null) null.
+	void * Lock(int x, int y) override;
+
+	// Slot 24: after the lost check (only with the window mode or the
+	// focus flag and a DirectDraw surface), takes one lock off; the last
+	// one unlocks the DirectDraw surface and forgets the pointer. False
+	// when nothing was locked.
+	bool Unlock() override;
+
+	// Slot 25: whether the surface can be locked now: true while it is
+	// locked; otherwise a lock without waiting is tried and given back.
+	bool CanLock(unsigned unknown1 = 0, unsigned unknown2 = 0) override;
+
+	// Slots 28 and 29: the bytes per pixel (+0x10) and the pitch of the
+	// description (+0x10 of it).
+	int GetBytesPerPixel() const override;
+	int GetPitch() const override;
+
+	// Slot 33: yes.
+	bool IsDSurface() const override;
+
+	// Slot 36 (+0x90, YRpp's name): a line from `start` to `end` whose
+	// colour runs between `startColor` and `endColor`: each point is
+	// ColorStruct::Blend of the two at `*amount` (0x661020), packed with the
+	// Drawing shifts into 16 bits, then `*amount` moves by `*step` (an x87
+	// sum stored as a float) and bounces: a sum below 0 while `*step` is
+	// negative makes it 0, one above 1 while `*step` is positive makes it
+	// 1, and either turns `*step` round. Both are pointers the line
+	// updates (YRpp declares a float and an int). The ends are moved by
+	// the corner of `clip` cut to the surface (Drawing::Intersect) and
+	// clipped to that overlap (Line_In_Bounds); every walk visits both ends
+	// (a horizontal one dx + 1 points, a vertical one |dy| + 1, any other
+	// one the longer span plus one). False for a line off the overlap, a
+	// surface not of two bytes per pixel or a failed lock; true after the
+	// Unlock.
+	virtual bool DrawGradientLine(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		ColorStruct const * startColor, ColorStruct const * endColor, float * step, float * amount);
+
+	// Slot 37 (+0x94, YRpp's name): whether DirectDraw can blit to the
+	// surface now (GetBltStatus(DDGBS_CANBLT) is DD_OK).
+	virtual bool CanBlit();
+
+	// (?) Whether the DirectDraw surface is lost (false without one).
+	bool IsSurfaceLost() const;
+
+	// (?) The check every drawing slot starts with: false with neither
+	// the window mode nor the focus flag; true without a DirectDraw
+	// surface or when it is not lost; a lost one is restored (false when
+	// Restore fails or it is still lost) and, when it was locked, locked
+	// again: the count is set to 0, Lock(0, 0) and Unlock() run through
+	// the slots with the count raised by one between them, and the count
+	// is put back.
+	bool RestoreIfLost();
+
+	void * Buffer = nullptr;                                     // +0x14  the locked pixels
+	bool IsAllocated = false;                                    // +0x18  YRpp's name: the primary surface (it holds the clipper)
+	bool IsInVideoRam = false;                                   // +0x19
+	Platform::IDirectDrawSurface * VideoSurfacePtr = nullptr;    // +0x1C
+	Platform::DDSurfaceDesc * VideoSurfaceDescription = nullptr; // +0x20
+
+	// YRpp Unsorted::bAllowDirect3D: off-screen surfaces may be 3D-device
+	// surfaces in video memory. Zero until the display code sets it.
+	static bool AllowDirect3D; // 0x8A0DEF
+
+	// YRpp Drawing::AllowSoftwareBlitFills: FillRectEx may let DirectDraw
+	// fill (the executable's data has it set; Create_Primary clears it
+	// when the hardware cannot fill).
+	static bool AllowSoftwareBlitFills; // 0x8205D4
+
+	// Stand-ins, MERGE: YRpp GameOptionsClass::WindowedMode (0x89F978)
+	// and Unsorted::IsFocused (0xA8ED80, the game window has the focus)
+	// belong to the game options and the shared globals; declared here
+	// until their owners declare them. Zero until the display code sets
+	// them.
+	static bool WindowedMode; // 0x89F978
+	static bool IsFocused;    // 0xA8ED80
+
 	// The battlefield's rectangle on the screen (YRpp: ViewBounds); its
 	// initializer (0x40DA20) stores {0, 0, 640, 400}.
 	static RectangleStruct ViewBounds; // 0x886FA0
@@ -542,6 +780,11 @@ public:
 	// sidebar's shape buttons draw there). Null until the display code
 	// makes it.
 	static Surface * Sidebar; // 0x887300
+
+	// YRpp: DSurface::Hidden, an off-screen surface; the main-menu
+	// animations restore their old place on it from Alternate. Null until
+	// the display code makes it.
+	static Surface * Hidden; // 0x88730C
 
 	// YRpp: DSurface::Temp, the surface the frame is composed on before it
 	// is shown (MessageListClass::Draw hands it to the gadgets). Null until
@@ -581,3 +824,35 @@ public:
 	static bool DrawBlendedLine_AZ(Surface * surface, RectangleStruct const * clip, Point2D const * start,
 		Point2D const * end, ColorStruct const * color, int intensity, int startZ, int endZ);
 };
+
+namespace Drawing {
+
+// The display mode's size in pixels (YRpp Drawing::RenderWidth /
+// RenderHeight): stored by the mode switch 0x4A42F0 (width from EDX,
+// height from the stack), zeroed by 0x4A44F0; the dialog code asks
+// whether the width is 640 or above 799. No initializer: zero until the
+// display code stores them. MERGE: declared here by the surface pass of
+// wave 13a for the foundation pass; their home is drawing/drawing.h.
+extern int RenderWidth;  // 0x8A00A4
+extern int RenderHeight; // 0x8A00A8
+
+// (?) The six shift globals of drawing/drawing.h as functions (each
+// `mov eax, [global]; ret`). Named by behavior; the drawing code's own
+// home for them is drawing/drawing.h (MERGE).
+int GetRedShiftLeft();    // 0x8A0DD0
+int GetRedShiftRight();   // 0x8A0DD4
+int GetGreenShiftLeft();  // 0x8A0DE0
+int GetGreenShiftRight(); // 0x8A0DE4
+int GetBlueShiftLeft();   // 0x8A0DD8
+int GetBlueShiftRight();  // 0x8A0DDC
+
+// (?) `color` brightened by `red`, `green` and `blue` and packed with the
+// Drawing shifts (unmasked, arithmetic right shifts): each channel that
+// reaches 255 adds what it has over 255 to a spill, halved when only one
+// channel spills; with one or two spilling channels the spill is added to
+// each channel still below 255; then every channel is held to at most 255
+// (no floor). A __fastcall (color in ECX, red in EDX) in the original.
+// Named by behavior.
+unsigned AddColorSpill(ColorStruct const * color, int red, int green, int blue);
+
+} // namespace Drawing

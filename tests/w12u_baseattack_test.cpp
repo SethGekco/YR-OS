@@ -4,11 +4,15 @@
 //
 // Expected values by hand from the disassembly. The candidates are fakes
 // whose IsArmed, fire error (slot 239), GetDestination (their Location),
-// IsOnBridge (false), QueueMission, SetTarget and threat (slot 176) the
-// test answers or records; the foot's value (0x4D97A0, not converted) is
-// answered through its seam. The rescue-or-guard rolls are expected from
-// a copy of the scenario's randomizer. The world is the 16 x 16 one of
-// wave 10a, one zone inside the rim.
+// IsOnBridge (false), QueueMission, SetTarget, threat (slot 176) and weapon
+// range (slot 90, far enough to reach the enemy) the test answers or
+// records. The foot's value (FootClass::ValueAgainst 0x4D97A0, converted in
+// wave 13a) is then its threat times 1,024, or minus its threat for a foot
+// that targets the enemy already, so a candidate's threat stands for its
+// value. A candidate the base must not take has a threat (50) that would
+// send it first. The rescue-or-guard rolls are expected from a copy of the
+// scenario's randomizer. The world is the 16 x 16 one of wave 10a, one zone
+// inside the rim.
 #include "w10a_world.h"
 
 #include "house/houseclass.h"
@@ -16,7 +20,6 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "mission/missioncontrolclass.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
@@ -24,7 +27,6 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
-#include <map>
 #include <vector>
 
 using namespace W10a;
@@ -58,6 +60,7 @@ public:
 	}
 	void SetTarget(AbstractClass * target) override { Targeted = target; }
 	int GetThreatValue() const override { return Threat; }
+	int GetWeaponRange(int) const override { return 0x10000; }
 
 	bool Armed = true;
 	int FireError = 0;
@@ -128,23 +131,13 @@ void Ready(T & foot, HouseClass * owner, int x, int y, int threat)
 	}
 }
 
-// The values 0x4D97A0 answers, and what it was asked.
-struct Values
+// A candidate already after `enemy`: its value is minus its threat.
+template<class T>
+void Engaged(T & foot, TechnoClass & enemy, int threat)
 {
-	Values()
-		: Seam(0x4D97A0, [this](FootClass * self, TechnoClass * attacker) -> int {
-			  Asked.push_back(self);
-			  LastAttacker = attacker;
-			  auto const found = Of.find(self);
-			  return found == Of.end() ? 0 : found->second;
-		  })
-	{
-	}
-	std::map<FootClass *, int> Of;
-	std::vector<FootClass *> Asked;
-	TechnoClass * LastAttacker = nullptr;
-	Pending::Handler Seam;
-};
+	foot.Target = &enemy;
+	foot.Threat = threat;
+}
 
 // The attacked object and the attacker every case starts from.
 struct Scene
@@ -164,11 +157,6 @@ struct Scene
 	Tank enemy;
 };
 
-bool Asked(Values const & values, std::vector<FootClass *> const & expected)
-{
-	return values.Asked == expected;
-}
-
 // Mission a foot is sent on for a roll of the copied randomizer.
 Mission Sent(Randomizer & copy, bool baseDefense)
 {
@@ -179,40 +167,39 @@ Mission Sent(Randomizer & copy, bool baseDefense)
 void TestAnswer()
 {
 	Scene scene;
-	Values values;
 	SessionClass::Instance.GameMode = 1;
 	RulesClass & rules = *RulesClass::Instance;
-	rules.ComputerBaseDefenseResponse = 3; // 10 x 3 = 30 wanted
+	scene.enemy.Threat = 11;
+	rules.ComputerBaseDefenseResponse = 2; // 11 x 2 = 22 wanted
 	rules.BaseDefenseDelay = 0.5;          // 450 frames
 	rules.SuspendPriority = 4;
 	Unsorted::CurrentFrame = 200;
 
 	Soldier i1, i2, i3, iOther, iDead, iTeam, iBase, iProud, iUnarmed, iIllegal;
-	Ready(i1, &fx->me, 6, 5, 10);
-	Ready(i2, &fx->me, 6, 6, 10);
-	Ready(i3, &fx->me, 5, 6, 10);
-	Ready(iOther, &fx->them, 6, 7, 10);
-	Ready(iDead, &fx->me, 7, 6, 10);
+	Ready(i1, &fx->me, 6, 5, 5);
+	Ready(i2, &fx->me, 6, 6, 9);
+	Ready(i3, &fx->me, 5, 6, 0);
+	Ready(iOther, &fx->them, 6, 7, 50);
+	Ready(iDead, &fx->me, 7, 6, 50);
 	iDead.IsAlive = false;
-	Ready(iTeam, &fx->me, 7, 7, 10);
+	Ready(iTeam, &fx->me, 7, 7, 50);
 	iTeam.Team = &fx->plain;
-	Ready(iBase, &fx->me, 7, 5, 10);
+	Ready(iBase, &fx->me, 7, 5, 6);
 	iBase.Team = &fx->based;
-	Ready(iProud, &fx->me, 8, 7, 10);
+	Ready(iProud, &fx->me, 8, 7, 50);
 	iProud.RecruitableB = false;
-	Ready(iUnarmed, &fx->me, 7, 8, 10);
+	Ready(iUnarmed, &fx->me, 7, 8, 50);
 	iUnarmed.Armed = false;
-	Ready(iIllegal, &fx->me, 8, 8, 10);
+	Ready(iIllegal, &fx->me, 8, 8, 50);
 	iIllegal.FireError = 5;
 	Tank u1, uHarvester, uBunkered, uNegative;
-	Ready(u1, &fx->me, 8, 6, 10);
-	Ready(uHarvester, &fx->me, 6, 8, 10);
+	Ready(u1, &fx->me, 8, 6, 7);
+	Ready(uHarvester, &fx->me, 6, 8, 50);
 	uHarvester.Type = fx->harvester;
-	Ready(uBunkered, &fx->me, 9, 7, 10);
+	Ready(uBunkered, &fx->me, 9, 7, 50);
 	uBunkered.BunkerLinkedItem = &scene.self;
 	Ready(uNegative, &fx->me, 9, 8, 10);
-	values.Of = {{&i1, 5}, {&i2, 9}, {&i3, 0}, {&iBase, 6}, {&u1, 7}, {&uNegative, -4}, {&iOther, 50}, {&iDead, 50},
-		{&iTeam, 50}, {&iProud, 50}, {&iUnarmed, 50}, {&iIllegal, 50}, {&uHarvester, 50}, {&uBunkered, 50}};
+	Engaged(uNegative, scene.enemy, 4);
 
 	InfantryClass * soldiers[] = {&i1, nullptr, &i2, &i3, &iOther, &iDead, &iTeam, &iBase, &iProud, &iUnarmed, &iIllegal};
 	UnitClass * tanks[] = {&u1, &uHarvester, &uBunkered, &uNegative};
@@ -225,11 +212,11 @@ void TestAnswer()
 	scene.self.BaseIsAttacked(&scene.enemy);
 
 	Check("answer: the teams below SuspendPriority suspended", fx->low.IsSuspended);
-	Check("answer: the candidates valued, in order", Asked(values, {&i1, &i2, &i3, &iBase, &u1, &uNegative})
-		&& values.LastAttacker == &scene.enemy);
 	Check("answer: the fire error asked of weapon 0", i1.LastWeapon == 0 && iIllegal.LastWeapon == 0);
-	// Wanted 30 - 4 = 26; the best first: i2 (9), u1 (7), iBase (6), then
-	// i1 (5) after 30 > 26 is met.
+	// Wanted 22 - 4 = 18 (without the engaged vehicle's 4, i1 would be
+	// sent too); the best first: i2 (9 x 1,024), u1 (7), iBase (6), their
+	// threats answering 9, 16, then 22 > 18: i1 (5) is not sent; i3 (no
+	// threat) is worth nothing, the others are not taken.
 	Check("answer: the best first, until the threat is met",
 		dispatched == std::vector<TechnoClass *>{&i2, &u1, &iBase} && i1.Queues == 0 && i1.Targeted == nullptr);
 	Mission const m1 = Sent(copy, false);
@@ -244,33 +231,33 @@ void TestAnswer()
 	Check("answer: the enemy left alone for BaseDefenseDelay", timer.StartTime == 200 && timer.TimeLeft == 450);
 
 	// The same enemy again at once: its timer runs, nothing happens.
-	values.Asked.clear();
+	dispatched.clear();
 	fx->low.IsSuspended = false;
 	scene.self.BaseIsAttacked(&scene.enemy);
-	Check("answer: a running timer, nothing", values.Asked.empty() && !fx->low.IsSuspended);
+	Check("answer: a running timer, nothing", dispatched.empty() && !fx->low.IsSuspended);
 	// Run out (10 frames of 10): answered again.
 	scene.enemy.unknown_timer_650.StartTime = 190;
 	scene.enemy.unknown_timer_650.TimeLeft = 10;
 	scene.self.BaseIsAttacked(&scene.enemy);
-	Check("answer: a run-out timer, answered", !values.Asked.empty() && fx->low.IsSuspended);
+	Check("answer: a run-out timer, answered", !dispatched.empty() && fx->low.IsSuspended);
+	rules.ComputerBaseDefenseResponse = 3;
 }
 
 void TestMultipliers()
 {
 	Scene scene;
-	Values values;
 	SessionClass::Instance.GameMode = 1;
 	RulesClass::Instance->ComputerBaseDefenseResponse = 30; // 300 wanted
 	Soldier i1, i2;
-	Ready(i1, &fx->me, 6, 5, 10);
-	Ready(i2, &fx->me, 6, 6, 10);
+	Ready(i1, &fx->me, 6, 5, 5);
+	Ready(i2, &fx->me, 6, 6, 2);
 	Tank u1, u2;
-	Ready(u1, &fx->me, 8, 6, 10);
+	Ready(u1, &fx->me, 8, 6, 7);
 	Ready(u2, &fx->me, 7, 7, 10);
+	Engaged(u2, scene.enemy, 4);
 	// The base remembering itself: infantry values x 100, a vehicle's
 	// positive one x 10, its negative one as it is.
 	scene.self.ArchiveTarget = &scene.self;
-	values.Of = {{&i1, 5}, {&i2, 2}, {&u1, 7}, {&u2, -4}};
 	InfantryClass * soldiers[] = {&i1, &i2};
 	UnitClass * tanks[] = {&u1, &u2};
 	LentArray<InfantryClass *> lentSoldiers(InfantryClass::Array, soldiers, 2);
@@ -280,19 +267,19 @@ void TestMultipliers()
 	int const started = scene.enemy.unknown_timer_650.StartTime;
 	Unsorted::CurrentFrame = started + 50;
 	scene.self.BaseIsAttacked(&scene.enemy);
-	// i1 500, i2 200, u1 70: all sent (30 of 296), no timer.
-	Check("multiplied: 500, 200, 70", dispatched == std::vector<TechnoClass *>{&i1, &i2, &u1});
+	// i1 5 x 1,024 x 100, i2 2 x 1,024 x 100, u1 7 x 1,024 x 10: all sent
+	// (their threats answer 14 of 296), no timer. (Without the factors u1
+	// would go before i1.)
+	Check("multiplied: i1, i2, u1", dispatched == std::vector<TechnoClass *>{&i1, &i2, &u1});
 	Check("multiplied: wanted not passed, no timer", scene.enemy.unknown_timer_650.StartTime == started
 		&& scene.enemy.unknown_timer_650.TimeLeft == 0);
 
 	// With a SlaveOwner the base takes no vehicle, which is still valued.
 	dispatched.clear();
-	values.Asked.clear();
 	FakeUnit master;
 	scene.self.SlaveOwner = &master;
 	scene.self.BaseIsAttacked(&scene.enemy);
-	Check("slave owner: vehicles valued, not taken", Asked(values, {&i1, &i2, &u1, &u2})
-		&& dispatched == std::vector<TechnoClass *>{&i1, &i2});
+	Check("slave owner: vehicles not taken", dispatched == std::vector<TechnoClass *>{&i1, &i2});
 	scene.self.SlaveOwner = nullptr;
 	scene.self.ArchiveTarget = nullptr;
 	RulesClass::Instance->ComputerBaseDefenseResponse = 3;
@@ -301,15 +288,13 @@ void TestMultipliers()
 void TestFullList()
 {
 	Scene scene;
-	Values values;
 	SessionClass::Instance.GameMode = 1;
 	RulesClass::Instance->ComputerBaseDefenseResponse = 30;
 	Soldier feet[8];
 	InfantryClass * soldiers[8];
 	int const cells[8][2] = {{5, 6}, {6, 5}, {6, 6}, {6, 7}, {7, 6}, {7, 7}, {7, 8}, {8, 7}};
 	for (int i = 0; i < 8; ++i) {
-		Ready(feet[i], &fx->me, cells[i][0], cells[i][1], 1);
-		values.Of[&feet[i]] = i + 1;
+		Ready(feet[i], &fx->me, cells[i][0], cells[i][1], i + 1);
 		soldiers[i] = &feet[i];
 	}
 	LentArray<InfantryClass *> lentSoldiers(InfantryClass::Array, soldiers, 8);
@@ -326,15 +311,14 @@ void TestFullList()
 void TestOverwhelmed()
 {
 	Scene scene;
-	Values values;
 	SessionClass::Instance.GameMode = 1;
 	Unsorted::CurrentFrame = 300;
 	Soldier i1, i2;
 	Ready(i1, &fx->me, 6, 5, 10);
-	Ready(i2, &fx->me, 6, 6, 10);
+	Engaged(i1, scene.enemy, 40);
+	Ready(i2, &fx->me, 6, 6, 9);
 	Tank u1;
-	Ready(u1, &fx->me, 8, 6, 10);
-	values.Of = {{&i1, -40}, {&i2, 9}, {&u1, 7}};
+	Ready(u1, &fx->me, 8, 6, 7);
 	InfantryClass * soldiers[] = {&i1, &i2};
 	UnitClass * tanks[] = {&u1};
 	LentArray<InfantryClass *> lentSoldiers(InfantryClass::Array, soldiers, 2);
@@ -343,7 +327,7 @@ void TestOverwhelmed()
 	scene.self.BaseIsAttacked(&scene.enemy);
 	// 30 - 40: nothing more is valued and nobody sent, but 0 answered
 	// passes -10 wanted, so the timer starts (quirk kept).
-	Check("overwhelmed: valuing stops", Asked(values, {&i1}) && dispatched.empty());
+	Check("overwhelmed: nobody sent", dispatched.empty());
 	Check("overwhelmed: the timer starts all the same", scene.enemy.unknown_timer_650.StartTime == 300
 		&& scene.enemy.unknown_timer_650.TimeLeft == 450);
 }
@@ -351,14 +335,12 @@ void TestOverwhelmed()
 void TestGuards()
 {
 	Soldier i1;
-	Values values;
 	InfantryClass * soldiers[] = {&i1};
 	TeamClass * teams[] = {&fx->low};
 	LentArray<InfantryClass *> lentSoldiers(InfantryClass::Array, soldiers, 1);
 	LentArray<UnitClass *> lentTanks(UnitClass::Array, nullptr, 0);
 	LentArray<TeamClass *> lentTeams(TeamClass::Array, teams, 1);
-	values.Of = {{&i1, 5}};
-	auto const quiet = [&values]() { return values.Asked.empty() && !fx->low.IsSuspended && dispatched.empty(); };
+	auto const quiet = []() { return !fx->low.IsSuspended && dispatched.empty(); };
 	SessionClass::Instance.GameMode = 1;
 	{
 		Scene scene;
@@ -397,12 +379,11 @@ void TestGuards()
 		// Unarmed in a campaign: the guard mission must be recruitable.
 		MissionControlClass::Array[static_cast<int>(Mission::Guard)].Recruitable = false;
 		scene.self.BaseIsAttacked(&scene.enemy);
-		Check("campaign: an unrecruitable mission, not valued", values.Asked.empty() && fx->low.IsSuspended);
+		Check("campaign: an unrecruitable mission, not sent", dispatched.empty() && fx->low.IsSuspended);
 		fx->low.IsSuspended = false;
 		MissionControlClass::Array[static_cast<int>(Mission::Guard)].Recruitable = true;
 		scene.self.BaseIsAttacked(&scene.enemy);
-		Check("campaign: a recruitable mission, sent", Asked(values, {&i1})
-			&& dispatched == std::vector<TechnoClass *>{&i1});
+		Check("campaign: a recruitable mission, sent", dispatched == std::vector<TechnoClass *>{&i1});
 		MissionControlClass::Array[static_cast<int>(Mission::Guard)].Recruitable = false;
 		SessionClass::Instance.GameMode = 1;
 	}

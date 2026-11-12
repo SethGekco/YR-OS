@@ -2800,6 +2800,91 @@ code bytes, and 527 tests.
   `BuildingClass::Destory` 0x4415F0, UnitClass 0x7447B0, 0x73FD50, 0x7404B0,
   0x73B140, 0x73C5F0 and InfantryClass::Fire 0x51DF60.
 
+## Decisions of wave 13a (2026-11-12)
+
+Three agents at once, each on its own files: foundation (116 functions,
+50,866 bytes, `tests/w13a_*`), flight (97, 26,530 bytes, `tests/w13f_*`) and
+surface (147, 37,554 bytes, `tests/w13s_*`). Pending seams went from 37 to
+42. The ledger stands at 10,643 converted or verified functions, 35.1% of
+code bytes, and 565 tests.
+
+- Weapons: `TechnoClass::Fire` 0x6FDD50 is real with GetROF, the EBolt,
+  RadBeam, rad eruption and railgun firing, lead aim, high arc and draining;
+  `InfantryClass::Fire` and `AircraftClass::Fire` follow it.
+  AircraftClass::Fire on a straight shot with no locomotor does not rescale
+  the speed (the game raises a COM error there); ROT 1 always uses weapon
+  0's Speed and the shroud test asks one corner twice (kept); a kamikaze is
+  removed even when no shot was made, but not on the paratrooper road.
+- Destruction: `BuildingClass::Destory` 0x4415F0 with EjectSurvivors and
+  GetCrewCount; the Destroyed bodies 0x44D760 / 0x4D98C0; the WeaponType and
+  WarheadType destructors. A test building must be back in limbo before it
+  is destroyed, because ~BuildingClass Limbo()s it.
+- The mouse: TechnoClass, FootClass and UnitClass MouseOverCell and
+  MouseOverObject, CanDeploySlashUnload and the tunnel-mouth checks are
+  real. `UnitClass::AssignDestination_7447B0` (6,215 bytes) is converted
+  from the disassembly, because the pseudocode's NearByLocation arguments
+  are off by one push; its nearThere zone quirk is kept. Tracked units need
+  GroundType Clear Cost[1] set for NearByLocation in tests.
+- MIX files: the MixFileClass constructor with BlowStraw, PKStraw,
+  RandomStraw, HashRandom and the BlowfishEngine. The Blowfish COM class is
+  not registered by the platform, so its COM errors are no-ops (MERGE); the
+  constructor clears the dangling PKStraw reader; a negative MIX count
+  answers null. HRESULT is a 64-bit `long` on the host: tests check
+  `static_cast<int>(r) >= 0`. PKey Encrypt / Decrypt and Game::ShutDown are
+  seams; ArchiveKey 0x886980 is a PKey whose fill waits.
+- Surfaces: DSurface derives from XSurface over a DirectDraw shim
+  (`platform/ddraw.*`); its Lock, Unlock, copies, fills and line slots are
+  real, slot 15 DrawSubtractiveLine_AZ 0x4BC750 still answers XSurface's
+  body (it needs the falloff table 0x8A0980). ChronoScreenEffect::Start
+  makes a real DSurface through GameNew. The menu shell lives in
+  `src/shell/` (MSAnim family, MSFont); GaugeClass, TriColorGaugeClass and
+  CCToolTip are real; OwnerDraw's drawing helpers are in
+  `ui/ownerdrawpaint.cpp`, its HWND / Dictionary functions wait for Win32
+  shims. CharToOem is modelled as the identity.
+- Flight: AircraftClass missions, landing and docking, cargo and
+  paratroopers, INI and the destructor; AircraftTypeClass; SpawnManagerClass
+  Update, Load and Save; the TClassFactory_Make trait supplies constructor
+  arguments. Fly Process, Move_To and the draw matrices; Drive and Ship
+  Draw_Matrix; Hover Move_To; Mech Process; Teleport Move_To.
+  Sloped_Draw_Matrix is the shared body. Fly Stop_Moving 0x4CCFD0 is
+  converted and tested but held back until FootClass declares slot 340 (the
+  body is saved in `re/briefs/w13f_stop_moving_saved.txt`).
+- Deliberate guards, each commented: null DirectDraw or surface, null
+  ABuffer, null MS shape, PCX with null Others, MSFont with a null shape or
+  text, a null font or zero width in the OwnerDraw helpers; a null object or
+  weapon slot in the techno code; a missing locomotor gives a fixed answer
+  (not moving, length kept); a null passenger or aircraft team in Unload
+  ends the step; the spy plane with a null weapon type takes no picture.
+- Quirks kept: the RGB alpha quirk and the lock left held without a ZBuffer;
+  GaugeClass::DrawThumb clamps to X even when vertical;
+  TriColorGaugeClass::Draw's off-by-one bands; ControlClass::Action always
+  gets modifier 0; Stop_Moving sets the destination twice; Nearby_Dock_Spot
+  leaves its 1x1 result unchecked; the spy plane with no target queues
+  Retreat, then SpyplaneOverfly. GaugeClass's constructor compares its
+  inlined SetMaximum against 0, not the uninitialised field.
+- Merge notes: LoadWholeFileEx(Wstring) is declared in shell/msanim.h until
+  file/filesystem.h takes it; DSurface::Hidden, WindowedMode, IsFocused,
+  RenderWidth/Height and the colour-shift getters have homes elsewhere
+  (drawing/drawing.h, GameOptionsClass); the ScreenSurface namespace in
+  convertclass.h can go once its users name DSurface::Primary/Alternate;
+  CCToolTip::SidebarDirty 0x884B8E belongs to SidebarClass; WaveClass::Array
+  is defined by value until initializers.py generates it; technoclass.h:477
+  still calls 0x415EE0 unconverted; AircraftClass::TryNearestDockBuilding is
+  non-virtual until slot 330 is declared.
+- Owed to the next pass: FootClass slots 136, 311, 330 and 340 (then Fly
+  Stop_Moving back in); TechnoClass vt_entry_304's first parameter is a
+  pointer; Rules ParadropRadius +0x54C, AircraftFogReveal +0xF4, ChuteSound
+  +0x71C, LandingSearchRange, SpyPlaneCamera +0x280, SpyPlaneCameraFrames
+  +0x290, AttackingAircraftSightRange +0x18; InfantryTypeClass::Civilian
+  +0xEC1. Then DrawSubtractiveLine_AZ 0x4BC750, UnitClass DrawAsSHP
+  0x73C5F0, the FootClass / TechnoClass slot bodies 0x4D4B20, 0x4D9C60,
+  0x4DDF90, 0x6F64A0, 0x6FB740, 0x70B570, ForceCreate 0x4DF510, the Fly
+  Landing_Step, Update_Flight and Fly_Toward, Hover Path_Step and
+  Head_To_Next_Cell, Mech Movement_AI, Teleport Find_Destination, Rocket
+  Process 0x6622C0, Jumpjet Process_Crashing 0x54CA90, the rest of
+  WaveClass, ListClass with DropListClass and CheckListClass,
+  GScreenClass::Render 0x4F4480.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

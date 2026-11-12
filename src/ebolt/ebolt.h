@@ -5,8 +5,8 @@
 class UnitClass;
 
 // A Tesla bolt being drawn between two points (YRpp EBolt.h), 0x30 bytes.
-// Converted: the constructor, SetOwner and ClearOwner (MERGE: Fire, Draw,
-// GetSourceCoords and the destructor).
+// Converted: the constructor, Fire, SetOwner, ClearOwner, GetSourceCoords
+// and the destructor (MERGE: Draw).
 class EBolt
 {
 public:
@@ -20,6 +20,13 @@ public:
 	// Where the bolt starts: the owner's firing position for WeaponSlot,
 	// or, without an owner, the no-position value (0, 0, 0).
 	CoordStruct * GetSourceCoords(CoordStruct * result) const;
+
+	// Starts the bolt from `from` to `to`, `zAdjust` (stored at +0x18)
+	// the screen offset the drawing lifts it by. Random takes a number in
+	// [0, 256] (the game-wide generator), the bolt joins EBolt::Array (the
+	// DynamicVectorClass<EBolt *> at 0x8A0E88; a failure to grow leaves
+	// it out), and a DefaultSparkSystem particle system is made at `to`.
+	void Fire(CoordStruct from, CoordStruct to, int zAdjust);
 
 	// Takes `unit` as the owner, firing from its weapon `weaponSlot`, when
 	// it is a live vehicle on the map; anything else is ignored.

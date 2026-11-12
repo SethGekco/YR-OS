@@ -271,6 +271,10 @@ public:
 	static int PavedRoadEnds;     // 0xABBEC4
 	static int Medians;           // 0xAA0E20
 	static int DestroyableCliffs; // 0xABC2C8
+	// The first tile of the [General] SlopeSetPieces set (the tile loader
+	// 0x545150 reads the key): MapClass::DestroyCliff lays the collapsed
+	// cliff's slope from it.
+	static int SlopeSetPieces;    // 0xABC1F8
 	static int WaterCliffs;       // 0xAA101C
 	static int WaterCaves;        // 0xABAD24
 	static int DirtRoadJunction;  // 0xABAD20

@@ -75,13 +75,19 @@ int main()
 	rules->TeamDelays.AddItem(900);                       // +0x1158
 	rules->AIIonCannonTempleValue.AddItem(7);             // +0x12E4
 	rules->FillEarliestTeamProbability.AddItem(100);      // +0x13F0, the first one destroyed
-	Check("nine lists with storage of their own", blocksAlive == before + 10);
+	// The five per-difficulty lists declared by wave 13a.
+	rules->AlliedBaseDefenseCounts.AddItem(1);            // +0xD80
+	rules->SovietBaseDefenseCounts.AddItem(1);            // +0xD9C
+	rules->ThirdBaseDefenseCounts.AddItem(1);             // +0xDB8
+	rules->AISlaveMinerNumber.AddItem(2);                 // +0x133C
+	rules->AIExtraRefineries.AddItem(1);                  // +0x1374
+	Check("fourteen lists with storage of their own", blocksAlive == before + 15);
 
 	// Storage the caller lends is not freed.
 	int lent[4] = {};
 	rules->CreditTicks.SetCapacity(4, lent);
 	rules->CreditTicks.AddItem(1);
-	Check("lent storage: no block", blocksAlive == before + 10);
+	Check("lent storage: no block", blocksAlive == before + 15);
 
 	delete rules;
 	Check("the destructor freed every list's storage and nothing else", blocksAlive == before);

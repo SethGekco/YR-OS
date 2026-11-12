@@ -7,7 +7,6 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
@@ -139,7 +138,7 @@ void TechnoClass::BaseIsAttacked(TechnoClass * enemy)
 		if (!MapClass::Instance.AreCellsInSameZone(&at, &here, foot->Type->MovementZone, onBridge, false, false)) { // +0x6C0, +0x5B4; 0x56D100
 			continue;
 		}
-		int value = Seam::FootClass_sub_4D97A0(foot, enemy);
+		int value = foot->ValueAgainst(enemy); // 0x4D97A0
 		if (value == 0) {
 			continue;
 		}
@@ -181,7 +180,7 @@ void TechnoClass::BaseIsAttacked(TechnoClass * enemy)
 		if (!MapClass::Instance.AreCellsInSameZone(&at, &here, foot->Type->MovementZone, onBridge, false, false)) {
 			continue;
 		}
-		int value = Seam::FootClass_sub_4D97A0(foot, enemy);
+		int value = foot->ValueAgainst(enemy); // 0x4D97A0
 		if (value == 0) {
 			continue;
 		}

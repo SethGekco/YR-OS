@@ -4,12 +4,39 @@
 #include "types/technotypeclass.h"
 
 // An aircraft type ([AircraftTypes] in rulesmd.ini, YRpp
-// AircraftTypeClass.h): a TechnoTypeClass followed by the flight keys. Only
-// the array is declared (MERGE: the fields and the INI constructor); the
-// default constructor is the loading path (see AbstractTypeClass()).
+// AircraftTypeClass.h): a TechnoTypeClass followed by the flight keys. The
+// default constructor is the loading path (see AbstractTypeClass()). Not
+// converted yet: LoadFromINI (slot 25, 0x41CC20), Load (slot 5, 0x41CE20)
+// and Save (slot 6, 0x41CE90), whose TechnoTypeClass parts are not either;
+// the base's answers stand meanwhile. The destructor (0x41CFE0: announce
+// the type gone, leave Array, then TechnoTypeClass's) is left to the base's
+// meanwhile: its announcement reaches RulesClass::Instance, which tests of
+// earlier waves that make an AircraftTypeClass do not install (MERGE).
 class AircraftTypeClass : public TechnoTypeClass
 {
 public:
+	// The loading path and the tests: the fields as declared below.
+	AircraftTypeClass() = default;
+
+	// A new type named `id` (moves as Winged, SpeedType 4): no array
+	// index yet, every flag cleared, SpawnDelay 3; a new unique id; listed
+	// in Array, ArrayIndex then the first place it is listed at (-1 when
+	// the vector could not take it). Parasiteable and ConsideredAircraft
+	// are set, MoveToShroud, the three immunities, Organic and Bunkerable
+	// cleared; RotCount 32.
+	explicit AircraftTypeClass(char const * id);
+
+	// The type named `name` (compared without case), made when there is
+	// none; null for "<none>" and "none" (either case) and a failed
+	// allocation. YRpp's FindOrAllocate.
+	static AircraftTypeClass * FindOrAllocate(char const * name);
+
+	// (?) Loads the two rotor shapes, LROTOR.SHP and RROTOR.SHP, from the
+	// mix files (MixFileClass::Retrieve, not as shapes) into LeftRotor and
+	// RightRotor. Named by behavior (the one-time loader at 0x531680
+	// calls it).
+	static void Load_Rotors();
+
 	// gamemd 0x41CFB0 AircraftTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AircraftType; }
 
@@ -34,18 +61,51 @@ public:
 	// own (0x889F20 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
+	// Slot 13 (+0x34): TechnoTypeClass's part, then Rotors, CustomRotor,
+	// Landable, AirportBound and Fighter (one byte each) and ArrayIndex.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 31 (+0x7C): one cell wide and long, two of the heights at
+	// 0x889F58 (a constant of this file computed at start-up) high.
+	CoordStruct * Dimension2(CoordStruct * result) const override;
+
+	// Slot 35 (+0x8C): a new aircraft of the type for `owner`
+	// (operator new(0x6D8), AircraftClass(type, owner)). Null meanwhile:
+	// AircraftClass is still abstract here (GameNew).
+	ObjectClass * CreateObject(HouseClass * owner) override;
+
+	// Slots 40 and 41 (+0xA0, +0xA4): aircraft are neither sent along
+	// waypoints nor ordered to attack-move (xor al, al; ret).
+	// gamemd 0x41CB50 AircraftTypeClass::CanUseWaypoint() const
+	bool CanUseWaypoint() const override { return false; }
+	// gamemd 0x41CB60 AircraftTypeClass::CanAttackMove() const
+	bool CanAttackMove() const override { return false; }
+
 	// The index in Array of the type whose ID is `name` (compared without
 	// case), or -1; a null name answers -1.
 	static int FindIndex(char const * name);
 
-	int ArrayIndex = -1; // +0xDF8
-	bool Landable = false; // +0xE0A
+	// YRpp's names.
+	int ArrayIndex = -1;              // +0xDF8
+	bool Carryall = false;            // +0xDFC  picks up a vehicle and carries it (as its passenger)
+	AnimTypeClass * Trailer = nullptr; // +0xE00
+	int SpawnDelay = 3;               // +0xE04  the constructor's 3
+	bool Rotors = false;              // +0xE08
+	bool CustomRotor = false;         // +0xE09
+	bool Landable = false;            // +0xE0A
+	bool FlyBy = false;               // +0xE0B
+	bool FlyBack = false;             // +0xE0C
 	// AirportBound=: the aircraft needs a free dock on an airport, so the
 	// house counts its docks against the aircraft it has and is making
 	// (HouseClass::IsAtBuildLimit (?), 0x50B370's caller).
-	bool AirportBound = false; // +0xE0D
+	bool AirportBound = false;        // +0xE0D
+	bool Fighter = false;             // +0xE0E  fires in any direction (IFlyControl::Is_Fighter)
 
 	// All aircraft types: the DynamicVectorClass<AircraftTypeClass*> at
 	// 0xA8B218.
 	static DynamicVectorClass<AircraftTypeClass *> Array;
+
+	// The rotor shapes Load_Rotors loads (null until then).
+	static void * LeftRotor;  // 0x889F5C
+	static void * RightRotor; // 0x889F60
 };

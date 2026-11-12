@@ -39,12 +39,4 @@ void TechnoClass_DrawVoxel(TechnoClass * self, VoxelStruct const * voxel, int fr
 	IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const * bounds, Point2D const * location,
 	Matrix3D const * matrix, int intensity, int tint, int unknown10);
 
-// 0x70AA60 TechnoClass::DrawExtraInfo (YRpp's name; slot 278, +0x458,
-// which TechnoClass's header does not declare yet): the text and pips over
-// a selected techno at `location` (`original` the position it was asked
-// for), cut to `bounds`. BuildingClass's slot 278 is TechnoClass's body.
-// Called by BuildingClass::DrawInfoTipAndSpiedSelection.
-void TechnoClass_DrawExtraInfo(TechnoClass * self, Point2D const * location, Point2D const * original,
-	RectangleStruct const * bounds);
-
 } // namespace Seam

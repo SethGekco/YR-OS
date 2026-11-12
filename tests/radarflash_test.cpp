@@ -5,6 +5,7 @@
 // (x, y) of a surface `w` wide is bit (w * y + x) & 7 of byte
 // (w * y + x) >> 3.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
@@ -68,6 +69,8 @@ public:
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	// RefreshCrd on a 10 x 4 radar.
 	{
 		RadarClass radar;
@@ -249,6 +252,7 @@ int main()
 		type.CanPassiveAquire = false;
 	}
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

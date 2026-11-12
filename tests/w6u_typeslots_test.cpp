@@ -20,6 +20,7 @@
 // disassembly; the cost products run through floats in the x87's chop
 // mode (0.9f is 0.89999998, so 1000 * 0.9f truncates to 899).
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -59,6 +60,8 @@ bool Same(CoordStruct const & a, int x, int y, int z)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	auto rulesPtr = std::make_unique<RulesClass>();
 	RulesClass & rules = *rulesPtr;
 	RulesClass * const savedRules = RulesClass::Instance;
@@ -426,6 +429,7 @@ int main()
 	SessionClass::Instance.GameMode = savedMode;
 	RulesClass::Instance = savedRules;
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("w6u_typeslots_test: all checks passed\n");
 	}

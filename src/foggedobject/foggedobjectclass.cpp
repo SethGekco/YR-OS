@@ -325,6 +325,15 @@ CellStruct * FoggedObjectClass::GetFoundationData() const
 	return DrawRecords.Items[0].Type->GetFoundationData(false); // slot 36
 }
 
+// gamemd 0x4D28C0 FoggedObjectClass::GetFirstPictureType() const (?)
+ObjectTypeClass * FoggedObjectClass::GetFirstPictureType() const
+{
+	if (DrawRecords.Count > 0) { // +0x6C
+		return DrawRecords.Items[0].Type; // +0x60
+	}
+	return nullptr;
+}
+
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "drawing/drawing.h"

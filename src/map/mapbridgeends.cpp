@@ -153,6 +153,32 @@ CellStruct * MapClass::BridgeExitFor(CellStruct * result, CellClass * cell, bool
 	return result;
 }
 
+// gamemd 0x5833F0 MapClass::BridgeEndToward(CellStruct *, CellStruct const *, CellStruct const *) const (?)
+CellStruct * MapClass::BridgeEndToward(CellStruct * result, CellStruct const * cell, CellStruct const * from) const
+{
+	int const index = Instance.FindZoneConnection(*cell, 1, 0); // 0x56DA10 on 0x87F7E8
+	if (index == -1) {
+		CellStruct end;
+		NearerBridgeEnd(&end, cell, from); // 0x5835D0, on this map
+		*result = SameCell(end, NoBridgeEnd) ? *cell : end;
+		return result;
+	}
+	ZoneConnectionClass const & connection = Instance.ZoneConnections.Items[index]; // +0x54 on 0x87F7E8
+	if (connection.unknown_bool_08) { // +0x08
+		short const toFrom = CellDistance(*from, connection.FromMapCoords);
+		short const toTo = CellDistance(*from, connection.ToMapCoords);
+		*result = toFrom < toTo ? connection.FromMapCoords : connection.ToMapCoords;
+		return result;
+	}
+	int const direction = connection.FromMapCoords.X != connection.ToMapCoords.X ? 2 : 4;
+	CellClass * end = Instance.GetCellAt(*cell); // in line, the global map's cells
+	while (OnBridgeHead(end)) {
+		end = end->GetNeighbourCell(static_cast<FacingType>(direction)); // 0x481810
+	}
+	*result = IsBridgeEnd(end) ? connection.ToMapCoords : connection.FromMapCoords;
+	return result;
+}
+
 // gamemd 0x583820 MapClass::BridgeEndInZone(CellStruct *, CellStruct const *, int, int) const (?)
 CellStruct * MapClass::BridgeEndInZone(CellStruct * result, CellStruct const * cell, int index, int zone) const
 {

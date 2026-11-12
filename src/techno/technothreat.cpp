@@ -33,19 +33,6 @@ int Distance_Between(CoordStruct const & from, CoordStruct const & to)
 	return FPU::Ftol(Math::sqrt(x * x + z * z + y * y));
 }
 
-// MERGE: InfantryTypeClass::C4 (+0xEC2), YRpp's name, is not declared in
-// src/infantrytype/infantrytypeclass.h yet. Until it is, no infantry type
-// has it.
-template<class InfantryType>
-bool C4Of(InfantryType const * type)
-{
-	if constexpr (requires { type->C4; }) {
-		return type->C4;
-	} else {
-		return false;
-	}
-}
-
 // The C4 flag of the veteran and elite abilities (YRpp Ability C4).
 int const C4Ability = 14;
 
@@ -165,7 +152,7 @@ bool TechnoClass::CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClas
 		return false;
 	}
 	if (Owner->IsControlledByHuman() && attacker->WhatAmI() == AbstractType::Building) {
-		if (WhatAmI() == AbstractType::Infantry && C4Of(static_cast<InfantryTypeClass *>(type))) { // +0xEC2
+		if (WhatAmI() == AbstractType::Infantry && static_cast<InfantryTypeClass *>(type)->C4) { // +0xEC2
 			return false;
 		}
 		if (Veterancy.IsVeteran() || Veterancy.IsElite()) { // +0x150; 0x74FF90; 0x750010

@@ -36,8 +36,6 @@ MovieUnlockableInfo MovieUnlockableInfo::Soviet[9] = {
 	{nullptr, nullptr, 0},
 };
 
-bool Unsorted::TacticalActive = false;
-
 // pending 0x5BED40 Game::PlayMovie(const char*, int, char, char, char, char)
 void Game::PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, char stretchMovie, char useHiddenSurface2,
 	char setState1)

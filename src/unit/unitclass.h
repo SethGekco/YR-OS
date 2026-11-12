@@ -6,6 +6,7 @@ class BulletClass;
 class CCINIClass;
 class EBolt;
 class LightConvertClass;
+class Surface;
 class UnitTypeClass;
 
 // A vehicle (YRpp UnitClass.h): a FootClass (0x6C0 bytes) followed by the
@@ -31,6 +32,50 @@ public:
 	// Slot 32 (+0x80): not for a NonVehicle type (the type is read
 	// unchecked).
 	bool IsStrange() const override;
+
+	// Slot 28 (+0x70): None unless the player controls the vehicle; else
+	// FootClass's answer, Attack turned AttackSupport for a healer
+	// (negative CombatDamage). Under fog with `checkFog` the last fogged
+	// overlay's index stands in for the cell's. A Move at a cell that is
+	// not shrouded: Harvest at ore (Tiberium land, or a fogged Tiberium
+	// overlay) for a Harvester, at weeds (Weeds land, or fogged veins,
+	// overlay 126 with OverlayData 48 or more) for a Weeder, and at ore
+	// for a ResourceDestination ResourceGatherer. A Move at a tunnel cell
+	// gives EnterTunnel (CanEnterTunnel always agrees); a Move while
+	// deployed, deploying or undeploying becomes None. A deployed simple
+	// deployer of the player's: Move becomes NoMove; Attack needs
+	// DeployFire and the cell's middle in range of the weapon chosen
+	// against nothing, or NoMove. Attack also needs vt_entry_310, or None.
+	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
+
+	// Slot 29 (+0x74): FootClass's answer (ToggleSelect as it is), then:
+	// a healer of the player's (not deploying) offers nothing at an enemy,
+	// GRepair at a hurt ally (IsStrange, not itself, surfaced; for an
+	// aircraft only off a building; health below Rules +0x16F8) and Select
+	// at any other ally that is not a building. Attack from an object that
+	// is not active becomes Move to crush (Crusher type or veteran ability,
+	// a crushable object) or Select. Self_Deploy turns NoDeploy when
+	// planning mode forbids it, or by what the type deploys: a building
+	// that cannot be placed one cell up-left (for foundations over two
+	// cells) or where it stands (the vehicle lifted off its cells and its
+	// locomotor's marks meanwhile); a transport that is empty, or whose
+	// first passenger cannot stand on the land (speed below 0.01, not on
+	// water), or that is airborne without being amphibious; DeployFire is
+	// Self_Deploy; a bunkered vehicle asks CanDeploySlashUnload, anything
+	// else None. Every Self_Deploy left needs CanDeploySlashUnload. Select
+	// at an allied building that answers QueryCanEnter positively: NoEnter
+	// for a flying vehicle, Repair (Action 11) at a Grinding building,
+	// else Enter; Move to an empty UnitRepair or Bunker building. Attack
+	// without a weapon is AttackSupport. At an allied transport (a techno
+	// with Passengers, not itself, not warping, not on Attack, GRepair or
+	// GuardArea): NoEnter while it moves, else Enter or NoEnter as it
+	// answers QueryCanEnter. A deployed simple deployer: Move becomes
+	// NoMove, Attack needs DeployFire and range. None: NoMove for a
+	// controllable vehicle of the player's. Attack needs vt_entry_310 (or
+	// None) and becomes NoMove at an Immune object. NoMove (and Move from
+	// a deployed deployer) at a disguised object with no disguise house
+	// that looks like an overlay type is Move.
+	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
 	// Slots 51 and 52 (+0xCC, +0xD0): what the unit shows as its type and
 	// its house: the real ones (Type, Owner) when the owner is an ally of
@@ -108,9 +153,40 @@ public:
 	// Slot 34 (+0x88): mov eax, [ecx+0x6C4].
 	ObjectTypeClass * GetType() const override;
 
-	// Slot 36 (+0x90). Pure: UnitClass's body (0x746B20, 357 bytes) is not
-	// converted.
-	WideChar const * GetUIName() const override = 0;
+	// Slot 283 (+0x46C): a disguise taken from a tree (its type, no
+	// house), from a cell this unit can disguise as (slot 230: the
+	// overlay's type, no house) or from a disguised unit (its disguise
+	// and disguise house, slots 51 and 52), then TechnoClass's body.
+	// Nothing for anything else, an undisguised unit among it.
+	void DisguiseAs(AbstractClass * target) override;
+
+	// Slot 343 (+0x55C), YRpp DrawObject (the last of UnitClass's three
+	// own slots; 341 and 342, DrawAsVXL and DrawAsSHP, are its callers and
+	// are not declared): copies TerrainPaletteArea of DSurface::Temp to
+	// `location` less 128 pixels each way on `surface`, clipped by
+	// `bounds`, through the owner's colour scheme. No tint over a shrouded
+	// cell. Flags 0x2800, 0x2802 Indistinct, 0x2804 Darken or Shadowy,
+	// 0x280A Ripple (0x280C while cloaking), 4 more while warping; a
+	// disguised unit of the player's blinks (slot 271). Depth
+	// GetZAdjustment (slot 187) on FootClass's gradient. A unit
+	// TooBigToFitUnderBridge at a bridge head with no bridge tile behind,
+	// or heading somewhere while linked first to a WeaponsFactory, is drawn
+	// in two pieces when the area is taller than 16: all but the bottom 16
+	// rows at depth less 5 on gradient 0, then those rows on gradient 2.
+	virtual void DrawObject(Surface * surface, Point2D location, RectangleStruct bounds, int brightness, int tint);
+	using TechnoClass::DrawObject;
+
+	// Slot 36 (+0x90): the display name. Disguised to the current player
+	// as a type (slot 50, then slots 51 and 52 asked for allies): that
+	// type's UIName, or none without a disguise house. A unit with several
+	// turrets and turret tooltips whose first passenger is a soldier: the
+	// turret's name before the type's ("%s %s" into ToolTipText): by the
+	// turret number Tip:Rocket, Tip:MachineGun (or the soldier's type's
+	// UIName for a UseOwnName soldier), Tip:Repair, the soldier's type's
+	// UIName for turret 3 (and any other turret of a UseOwnName soldier),
+	// else, and for an empty name, Tip:Rocket. Otherwise the type's
+	// UIName.
+	WideChar const * GetUIName() const override;
 
 	// Slot 128 (+0x200): whether the unit may take its next mission now.
 	// Not while Sticky or Rescue is current, nor while it deploys,
@@ -247,6 +323,24 @@ public:
 	// neighbours.
 	bool AStarAttempt(CellStruct const & from, CellStruct const & to);
 
+	// The stops a unit that digs (burrows) makes on its way to `target`:
+	// they are planned into unknown_abstract_array_588 (cleared first),
+	// and the first is taken off it and answered. The unit's cell is the
+	// one it heads for (slot 19, no docker), the target's its GetCoords
+	// cell; a stop near a cell is NearByLocation for tracked speed (1),
+	// zone kind Normal, a 1 x 1 space, bridges allowed. The plan depends on
+	// whether the unit is on a bridge (slot 47), below the ground (its cell
+	// lets it burrow, or its height is negative), the target's cell is a
+	// bridge head and lets it burrow; bridge ends come from
+	// MapClass::BridgeEndToward, and only when AStarAttempt says a search
+	// is worth it are stops near the ends looked for. Typically: a stop
+	// near the unit's end, one near the target's end, then the target
+	// itself; when the two ends share no zone, a single cell near the
+	// target replaces the target. Null, with the plan empty, when no cell
+	// near the target is found or the unit is below the ground then.
+	// YRpp's name.
+	AbstractClass * AssignDestination_7447B0(AbstractClass * target);
+
 	// A harvester's work in a frame on the cell under it: true while it has
 	// a destination; otherwise, a Harvester that is not full on Tiberium
 	// ground takes what it can (a Weeder takes veins instead, one unit at
@@ -273,15 +367,12 @@ public:
 	// target is a vehicle and the cell it stands on could be built on.
 	bool CanDeployNow() const override;
 
-	// Slot 243 (+0x3CC), YRpp Fire: TechnoClass's shot (a seam until that
-	// is converted) when the fire error is OK; then the reload starts for
-	// a magazine type, the firing frames start (unless a sync frame is
-	// due), a Scalable bullet is scaled, and a DisguiseWhenStill type
-	// restarts its blink timer at the weapon's DisguiseFakeBlinkTime. The
-	// bullet, or null. MERGE: slot 243 is not declared on TechnoClass; this
-	// is a plain member until it is (no class derives from UnitClass, so
-	// the slot always reaches this body for a vehicle).
-	BulletClass * Fire(AbstractClass * target, int weaponIndex);
+	// Slot 243 (+0x3CC), YRpp Fire: TechnoClass's shot when the fire error
+	// is OK; then the reload starts for a magazine type, the firing frames
+	// start (unless a sync frame is due), a Scalable bullet is scaled, and
+	// a DisguiseWhenStill type restarts its blink timer at the weapon's
+	// DisguiseFakeBlinkTime. The bullet, or null.
+	BulletClass * Fire(AbstractClass * target, int weaponIndex) override;
 
 	// A SimpleDeployer's deploy, one step per call: a unit in the air
 	// stays as it is unless its type has DeployToLand; otherwise the
@@ -382,5 +473,8 @@ public:
 	bool Deploying = false;          // +0x6E1
 	bool Undeploying = false;        // +0x6E2
 	int NonPassengerCount = 0;       // +0x6E4
+	// YRpp's name: the turret tooltip GetUIName formats (slot 36, a const
+	// slot that writes it).
+	mutable WideChar ToolTipText[0x100] = {}; // +0x6E8
 	EBolt * ElectricBolt = nullptr;  // +0x6DC  the tesla bolt this unit owns
 };

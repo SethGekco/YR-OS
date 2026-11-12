@@ -207,6 +207,13 @@ public:
 	// deployed infantry that does not DeployFire keeps its target.
 	void SetTarget(AbstractClass * target) override;
 
+	// Slot 243 (+0x3CC), YRpp Fire: the soldier's firing pose ends
+	// (IsFiring), then TechnoClass's shot. A Fraidycat that fired with its
+	// last round (Ammo 0) while on the map panics for 300 frames, and one
+	// attacking or hunting is told to guard instead (QueueMission). The
+	// bullet, or null.
+	BulletClass * Fire(AbstractClass * target, int weaponIndex) override;
+
 	// Slot 341 (+0x554), the first of InfantryClass's own (YRpp
 	// IsDeployed): a Deployer type playing Deploy, Deployed, DeployedFire
 	// or DeployedIdle.
@@ -235,6 +242,30 @@ public:
 	// locomotor (slot 320); Down sets Crawling, Up and Deploy clear it.
 	// The sequence index is not checked against the 42 there are.
 	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame);
+
+	// Slot 58 (+0xE8): ObjectClass's parachute drop; when it worked the
+	// soldier is given Guard (a human's) or Hunt (a computer's) to start
+	// with (slot 122, not started) and plays Paradrop (slot 342, forced).
+	bool SpawnParachuted(CoordStruct const & coords) override;
+
+	// Slot 192 (+0x300): where weapon `weaponIndex`'s shots leave: its FLH
+	// (slot 44) over no base.
+	CoordStruct * vt_entry_300(CoordStruct * result, int weaponIndex) const override;
+
+	// Slot 266 (+0x428): the soldier looks for something to shoot. A
+	// target within reach of the weapon it would use (slot 185 with no
+	// target, slot 234) is kept. Otherwise the greatest threat around its
+	// position (slot 241, threat 1) becomes the target (slot 242) when
+	// there is one, or replaces a target out of reach with none; without
+	// one a soldier not on Guard that is not a JumpJet type goes idle
+	// (slot 289, not initial).
+	void vt_entry_428() override;
+
+	// Slot 283 (+0x46C): only another infantry is a disguise: TechnoClass's
+	// body, then the look: the other's own disguise and disguise house
+	// when it is disguised (slots 49, 51, 52), else its type (slot 34)
+	// and owner (slot 15).
+	void DisguiseAs(AbstractClass * target) override;
 
 	// Slot 54 (+0xD8): an infantry put at the ground's height is first
 	// moved to a free sub-position of its cell (FindInfantrySubposition;
@@ -308,6 +339,10 @@ public:
 
 	// (?) The type's Deployer flag. Named by behavior.
 	bool IsDeployer() const;
+
+	// (?) Whether the type's UndeployDelay is 0 or more. Named by
+	// behavior.
+	bool HasUndeployDelay() const;
 
 	// (?) Sends the soldier harvesting: mission Harvest is queued (slot
 	// 122, not started at once) unless it is the current one (the field,

@@ -16,7 +16,9 @@
 class AbstractClass;
 class AirstrikeClass;
 class AnimClass;
+class BulletClass;
 class CaptureManagerClass;
+class EBolt;
 class EventClass;
 class FootClass;
 class HouseClass;
@@ -78,8 +80,8 @@ static_assert(sizeof(RecoilData) == 0x20);
 // declared are those converted or frontier code calls, in vtable order with
 // their offsets. Destroyed (+0x3B8) and ForceCreate (+0x490) hold the
 // return-zero stub 0x4C9150 in TechnoClass's vtable (pure in the
-// executable): ForceCreate is declared pure, Destroyed not yet. A slot
-// whose body is not converted is pure here (docs/PLAN.md, wave 4a).
+// executable): both are declared pure. A slot whose body is not converted
+// is pure here (docs/PLAN.md, wave 4a).
 class TechnoClass : public RadioClass
 {
 public:
@@ -125,6 +127,58 @@ public:
 
 	// Slot 63 (+0xFC): Uncloak(false).
 	void Reveal() override;
+
+	// Slot 28 (+0x70): the action (an Action value) the cursor offers over
+	// `cell`. None for a berserk object, one a rocker holds (unless its
+	// type is Pushy), or one warping out or in. The modifier keys are read
+	// unless `ignoreForce` (force select with force fire cancels both).
+	// Under fog with `checkFog` the cell's fogged objects stand in for it:
+	// the last fogged overlay, and a fogged building of a house the player
+	// is not allied with whose picture may be targeted. For the player's
+	// objects: force fire with force move (or the planning flag +0x43A) on
+	// a controllable object that is active or an engineer gives GuardArea,
+	// or PatrolWaypoint where the player planned a waypoint (or with the
+	// flag). With a turret weapon: Attack when forced, at a targetable
+	// overlay, a destroyable cliff (not for a fire warhead) or a fogged
+	// building, provided the attack is forced, there is no overlay, a live
+	// veinhole monster stands there or the overlay is an enemy wall the
+	// warhead breaks (Wall, or Wood against armor 6), and the object is
+	// controllable or in range of the cell's middle (slot 89); likewise
+	// Attack where it can take the cell's look (slot 230). Otherwise, for
+	// a controllable object or a unit factory: NoMove outside the usable
+	// map, Move with force select, a factory's Move with force move,
+	// NoMove for a factory that is not controllable, Move under fog, Move
+	// where the cell takes it (slot 107 at most 1), Move for a building
+	// that unpacks into a ResourceGatherer, NoMove unless the type is
+	// IsSubterranean, then the cell asked again without the alternative
+	// check. The overrides of InfantryClass (0x51F800), BuildingClass
+	// (0x447540) and AircraftClass (0x417F80) are not converted and answer
+	// FootClass's or this body meanwhile.
+	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
+
+	// Slot 29 (+0x74): the action the cursor offers over `object`. None
+	// as for MouseOverCell and for no object. While being warped out only
+	// Select is left (not for an armed object of the player's over another
+	// house's object, a spawned object of the player's, an object that
+	// cannot be selected or is selected already). The only selected
+	// object, over itself with a bomb of the player's: Detonate when the
+	// rules allow that bomb's kind. Force select cancels force fire, or
+	// gives ToggleSelect for the player's own (not spawned) objects. Over
+	// itself alone: Self_Deploy for the player's, and in a campaign for a
+	// transport carrying someone of the house in player control. Force
+	// fire on an ally (not from an aircraft) with force move: GuardArea;
+	// force move: Move. Then, at a surfaced object: Attack when the
+	// player's object may attack it (forced, or a target that is hostile
+	// - not allied, or the type attacks friends, or a sonic warhead at a
+	// foot carrying a parasite - and not fooled by its disguise, and
+	// legal or a look to take), it is armed or an infiltrator, it is
+	// controllable or in range, and the fire error is not ILLEGAL (or the
+	// infiltrator's building suits it, or the attack is forced). Last
+	// Select, as above but asking whether the object is being warped out.
+	// The overrides of InfantryClass (0x51E3B0), BuildingClass (0x447210)
+	// and AircraftClass (0x417CC0) are not converted and answer
+	// FootClass's or this body meanwhile.
+	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
 	// Slot 73 (+0x124): ObjectClass's Mark; when it did something and the
 	// object is tethered, the first radio link is asked to redraw.
@@ -319,15 +373,30 @@ public:
 	// Slots 209 to 211 (+0x344 to +0x34C), YRpp EnterTankBunker,
 	// EnterBattleBunker and GarrisonStructure: heads for a tank bunker, a
 	// battle bunker or a structure to garrison; false when it did not.
-	// TechnoClass's entries answer false; FootClass overrides them (and
-	// UnitClass / InfantryClass after it; not converted yet, so a member
-	// answers false here).
+	// TechnoClass's entries answer false; FootClass overrides them (its
+	// bodies are every foot class's).
 	// gamemd 0x459E10 TechnoClass::EnterTankBunker()
 	virtual bool EnterTankBunker() { return false; }
 	// gamemd 0x459E20 TechnoClass::EnterBattleBunker()
 	virtual bool EnterBattleBunker() { return false; }
 	// gamemd 0x459E30 TechnoClass::GarrisonStructure()
 	virtual bool GarrisonStructure() { return false; }
+
+	// Slot 231 (+0x39C), YRpp TargetAndEstimateDamage: a look for a
+	// target. Notes the frame (+0x4FC) and restarts TargetingTimer
+	// ([General] GuardAreaTargetingDelay on the Area_Guard mission, else
+	// NormalTargetingDelay, plus 0-2 frames of the scenario's generator).
+	// A target kept while ShouldLoseTargetNow is set is dropped when the
+	// weapon for it is ILLEGAL or RANGE, or CANT without a spawn manager
+	// (with one, the spawn manager's target is reset instead). Without a
+	// target, slot 241 is asked for the best of the Range and Area kinds
+	// of `threat` around `coords`: a DistributedFire type picks among the
+	// scanned targets instead (0x709550, the answer unused); otherwise
+	// the answer is taken (slot 242) and, when it is a techno and the
+	// weapon for the target is not Inaccurate, its EstimatedHealth goes
+	// down by EstimateDamage. Whether the object has a target now. Every
+	// techno's entry.
+	virtual bool TargetAndEstimateDamage(CoordStruct * coords, unsigned threat);
 
 	// Slot 232 (+0x3A0), YRpp Stun: drops target (slot 242) and
 	// destination (slot 288, with `true`), tells every radio contact
@@ -445,6 +514,36 @@ public:
 	// (0x443B90) and InfantryClass (0x51B1F0) override it (converted).
 	virtual void SetTarget(AbstractClass * target);
 
+	// Slot 243 (+0x3CC), YRpp Fire: fires weapon slot `weaponIndex` at
+	// `target` (nothing in Armageddon mode, without a target or a weapon,
+	// at a target in limbo). The bullet made, or null. In order:
+	// - a Suicide weapon kills the firer (its type's Strength as damage
+	//   with [CombatDamage] C4Warhead, defenses ignored) and makes nothing;
+	// - a weapon firing through a particle system or wave this object
+	//   still has running makes nothing;
+	// - a Spawner weapon hands the target to the spawn manager and, for a
+	//   firer the player cannot see (or does not own), reveals as below;
+	// - a DrainWeapon starts draining a Drainable techno target (slot 242
+	//   drops the target afterwards);
+	// - otherwise the aim is the target's (a SprayAttack type walks eight
+	//   offsets around itself burst by burst; an AreaFire weapon aims at
+	//   its own cell and the target becomes that cell), the damage is
+	//   scaled by the house's and the object's firepower, veterancy and the
+	//   garrison, bunker and open-topped multipliers; a DiskLaser weapon
+	//   fires a floating disc's laser instead; else the projectile makes a
+	//   bullet with a speed for the distance, aimed at the target's lead
+	//   position, scattered when Inaccurate, launched by the arc ballistics
+	//   or a fan of RadialFireSegments, and the muzzle effects follow:
+	//   recoil, particle systems, the burst and rearm timer (GetROF, halved
+	//   when berzerk), the muzzle animation, the report sound, sonic or
+	//   magnetron wave, target laser, laser, tesla bolt, radiation beam or
+	//   eruption; one round less (slot 228), the firing frame is noted.
+	// - LimboLaunch puts the firer into the bullet; DistributedFire and
+	//   FireOnce let the target go.
+	// UnitClass (0x741340), InfantryClass (0x51DF60) and AircraftClass
+	// (0x415EE0, not converted) override it.
+	virtual BulletClass * Fire(AbstractClass * target, int weaponIndex);
+
 	// Slot 244 (+0x3D0): drops destination, target and archive target and
 	// forces the Guard mission.
 	virtual void Guard();
@@ -495,6 +594,42 @@ public:
 
 	// Slot 258 (+0x408). 0x41BFD0 is vtable-only: xor eax, eax.
 	virtual int GetOccupantCount() const { return 0; }
+
+	// Slot 192 (+0x300), YRpp vt_entry_300: where the turret sits: the
+	// type's TurretOffset ahead, turned by the turret facing (-pi/16 per
+	// direction from east) on the body's draw matrix less the body's turn
+	// (a foot with a locomotor) or on the identity (anything else), added
+	// to the render coordinates (slot 43). `weaponIndex` is not read here;
+	// InfantryClass answers its weapon's FLH, BuildingClass a fire point.
+	virtual CoordStruct * vt_entry_300(CoordStruct * result, int weaponIndex) const;
+
+	// Slot 230 (+0x398), YRpp CanDisguiseAs: whether the weapon this
+	// object would use against `target` (slot 185, slot 254) can take its
+	// look. No weapon: no. A tree (Terrain): with [General] (?) +0x17E9
+	// set or a disguising weapon (WeaponTypeClass +0x138). Anything else
+	// needs the disguising weapon and either a cell whose overlay IsARock
+	// or a disguised techno whose disguise house (slot 52) is none.
+	virtual bool CanDisguiseAs(AbstractClass * target) const;
+
+	// Slot 238 (+0x3B8), YRpp's name: the object was destroyed by
+	// `killer` (the player hears of a loss). TechnoClass's entry is the
+	// return-zero stub 0x4C9150; FootClass and BuildingClass have bodies.
+	virtual void Destroyed(ObjectClass * killer) = 0;
+
+	// Slot 278 (+0x458), YRpp's name: the text over a selected techno,
+	// drawn on DSurface::Temp at `original` (centred, style 0x149, the
+	// owner's colour) in a black box with an outline of that colour, both
+	// 4 x 2 pixels larger than the text and cut to `bounds`: a building
+	// with power output shows the owner's power output and drain
+	// (TXT_POWER_DRAIN2) unless it is a primary factory; a primary factory
+	// shows TXT_PRIMARY, TXT_PRI for a building one cell wide. `location`
+	// is not read.
+	virtual void DrawExtraInfo(Point2D const * location, Point2D const * original, RectangleStruct const * bounds) const;
+
+	// Slot 266 (+0x428), YRpp vt_entry_428: nothing for a TechnoClass.
+	// InfantryClass looks for something to shoot.
+	// gamemd 0x41BFE0 TechnoClass::vt_entry_428()
+	virtual void vt_entry_428() {}
 
 	// Slot 268 (+0x430): not phasing in (slot 118 negated). No class
 	// overrides it.
@@ -880,6 +1015,19 @@ public:
 	// Rounded to the nearest pip, at least one while anything is held.
 	virtual int GetPipFillLevel() const;
 
+	// Slot 177 (+0x2C4), YRpp's name: whether `target` can be reached. A
+	// techno that does not move always can; FootClass asks slot 179.
+	// gamemd 0x459D90 TechnoClass::IsInSameZoneAs(AbstractClass *)
+	virtual bool IsInSameZoneAs(AbstractClass * /*target*/) { return true; }
+
+	// Slot 179 (+0x2CC), YRpp's name: whether the type's MovementZone lets
+	// the object get from the cell it is heading for (slot 19) to the cell
+	// of `coords` (MapClass::AreCellsInSameZone, with the object's bridge
+	// state, the destination's bridge-head flag and slot 200). A type
+	// without a zone (-1) always can, and so can the zero coordinates
+	// (FootClass's body answers no for the "no cell" cell instead).
+	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords);
+
 	// Slot 180 (+0x2D0): 1 for a Crewed type, else 0.
 	virtual int GetCrewCount() const;
 
@@ -889,6 +1037,20 @@ public:
 
 	// Slot 194 (+0x308): the direction the turret points (slot 170).
 	virtual DirStruct * GetRealFacing(DirStruct * buffer) const;
+
+	// Slot 198 (+0x318), YRpp GetROF: the frames until weapon slot
+	// `weaponIndex` may fire again. 1 for a building with more than one
+	// round and without a weapon; a sonic weapon, or one whose spark,
+	// fire or railgun particle system is still running, waits its ROF.
+	// Within a burst a vehicle waits its type's BurstDelay for that shot
+	// (bursts 1 to 4, -1 for none), anything else 3 to 5 frames
+	// (scenario random). After the burst: ROF times the owner's
+	// ROFMultiplier plus 0 to 2 frames, times [General] VeteranROF for a
+	// veteran or elite with the ROF ability, divided among a garrison's
+	// occupants and by [CombatDamage] OccupyROFMultiplier (when above 0),
+	// and by BunkerROFMultiplier (when not 0) for a bunkered non-building.
+	// No class overrides it.
+	virtual int GetROF(int weaponIndex);
 
 	// Slot 195 (+0x30C), YRpp GetCrew: the infantry type that leaves the
 	// wreck. Null for a type that is not Crewed. Otherwise the crew of
@@ -906,6 +1068,23 @@ public:
 	// more) and its CanDeployNow (slot 313) holds, or while its EMP lock
 	// counts down (slot 223).
 	virtual bool vt_entry_310() const;
+
+	// Slot 197 (+0x314), YRpp's name: whether the object may deploy or
+	// unload now. Never at a tunnel's mouth (the cell of GetMapCoords,
+	// CellClass::IsAtTunnelMouth). A vehicle: not under EMP, not in a
+	// tunnel, of a type that deploys into something, carries passengers,
+	// is a simple deployer, is in a bunker or deploy-fires; not with a
+	// parasite inside when it deploys into a building, nor mind-controlled
+	// when that is a ConstructionYard; then yes without Passengers; a
+	// transport not on a bridge, with no bridge head at its cell or the
+	// four cells beside it, not on water for a human player's house, and
+	// with no building at its cell other than a Bunker. A building: its
+	// type's answer (never). A soldier: not while an UndeployDelay type is
+	// in its deploy sequence or plays sequence 31 (Undeploy), nor while
+	// such a type's RearmTimer runs; then the type's Deployer flag.
+	// Anything else: not under EMP, and a type with Passengers. No class
+	// overrides it.
+	virtual bool CanDeploySlashUnload() const;
 
 	// Slot 212 (+0x350): false for a TechnoClass; BuildingClass answers
 	// for its power.
@@ -1330,6 +1509,71 @@ public:
 	// AbstractClass is taken here.
 	LaserDrawClass * CreateLaser(AbstractClass * target, int weaponIndex, WeaponTypeClass * weapon, CoordStruct const & coords);
 
+	// (?) A new tesla bolt (EBolt) from `from` to `target` (its target
+	// coordinates when it is an ObjectClass, else its centre): null when
+	// none could be made. A building's bolt is drawn as far above as its
+	// muzzle shows above the building's drawn position on the screen
+	// (never below); the weapon's IsAlternateColor picks the other colours.
+	// The target is read unchecked. Named by behavior.
+	EBolt * CreateEBolt(AbstractClass * target, WeaponTypeClass * weapon, CoordStruct const & from);
+
+	// (?) Fires the weapon this object would use against `target` (slot
+	// 185) as a tesla bolt from its FLH; a living vehicle that has no bolt
+	// of its own yet keeps this one (ElectricBolt) and owns it. The bolt,
+	// or null. Named by behavior.
+	EBolt * FireEBolt(AbstractClass * target);
+
+	// (?) A radiation beam (RadBeam::Allocate, the RadBeam kind) from the
+	// FLH of weapon 0 to `target` (its target coordinates for an
+	// ObjectClass, else its centre), period 15, amplitude 40, in
+	// [AudioVisual] ChronoBeamColor (`kind` 1), MagnaBeamColor (2) or
+	// RadColor (anything else). Its Z adjustment is the screen height
+	// between the FLH and the drawn position when their Y (not Z) differ.
+	// Kind 2 also sets the beam's +0x54 and +0x58 and ties a techno target
+	// to it (the beam's Owner, the target's FiringRadBeam). The target is
+	// read unchecked. Named by behavior.
+	RadBeam * FireRadBeam(AbstractClass * target, int kind);
+
+	// (?) The rad eruption: eight beams (the Eruption kind) in RadColor
+	// from this object's coordinates to the cells `spread` cells away in
+	// the eight directions, each end moved by -128 to 128 leptons in X and
+	// Y, with period 5 to 20, amplitude 100 to 500 and +0x50 0 to 20 (the
+	// game-wide random). Named by behavior.
+	void FireRadEruption(int spread);
+
+	// (?) A railgun shot from `source` toward `target`'s coordinates: the
+	// line is walked in 50 steps (each a fiftieth (1/49 as a float) of the
+	// way); in every new cell each techno other than this one closer to
+	// the line than [CombatDamage] RailgunDamageRadius (a building counts
+	// as on it) is listed once, the target always. A step under the
+	// ground ends the shot there with nothing hit (a destroyable cliff may
+	// collapse, [General] CollapseChance in 100); otherwise every listed
+	// object takes the weapon's AmbientDamage with its warhead, a cell
+	// target's cliff may collapse, and the answer is the target's
+	// coordinates. Written into `result`. Named by behavior.
+	CoordStruct * FireRailgun(CoordStruct * result, CoordStruct const & source, AbstractClass * target,
+		WeaponTypeClass * weapon);
+
+	// (?) Where to aim at the current target: its centre, led ahead along
+	// its body's facing when it is a moving vehicle by its speed times the
+	// time the turret weapon's shot takes (the distance over 0.9 of the
+	// weapon's speed for that distance). The zero coordinates without a
+	// target. Written into `result`. Named by behavior.
+	CoordStruct * GetLeadAimCoords(CoordStruct * result);
+
+	// (?) Whether weapon slot `weaponIndex` should lob its shot (the high
+	// arc): without a weapon yes; a Lobber weapon yes; otherwise when the
+	// current target stands higher than this object by more than their
+	// flat distance. Named by behavior.
+	bool UseHighArc(int weaponIndex);
+
+	// (?) Starts draining `target` when it is the building in this
+	// object's cell: the two are linked (DrainTarget, DrainingMe), the
+	// target's owner rechecks its power, a captured target's mind control
+	// ends, the [AudioVisual] DrainAnimationType plays on this object, and
+	// a foot leaves its team (LiberateMember). Named by behavior.
+	void StartDraining(TechnoClass * target);
+
 	// Starts the reload timer when ammunition is missing: EmptyReload when
 	// the magazine is empty and the type has one, otherwise Reload plus
 	// ReloadIncrement times the square of the ammo count in PipWrap units
@@ -1557,10 +1801,11 @@ public:
 	// Both tints: the airstrike curve applied to the invulnerability one.
 	int GetEffectTintIntensity(int intensity) const;
 
-	// Puts on a disguise (the target is only tested for null here; YRpp
-	// declares a DWORD result the pseudocode does not show) and flashes the
-	// radar tracking.
-	void DisguiseAs(AbstractClass * target);
+	// Slot 283 (+0x46C), YRpp's name: puts on a disguise (the target is
+	// only tested for null here; YRpp declares a DWORD result the
+	// pseudocode does not show) and flashes the radar tracking. UnitClass
+	// and InfantryClass first take the disguise's look from `target`.
+	virtual void DisguiseAs(AbstractClass * target);
 
 	// A passenger left an open-topped transport: it is no longer marked as
 	// riding one. Reads nothing of `this`.

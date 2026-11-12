@@ -5,6 +5,7 @@
 // (FootClass::Unlimbo runs for real underneath); the random stage is
 // compared with a second generator on the same seed.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "cell/cellclass.h"
@@ -355,7 +356,10 @@ void TestUnlimbo()
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	TestUnlimbo();
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("w9a_unlimbo_test: all passed\n");
 	}

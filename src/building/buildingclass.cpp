@@ -639,6 +639,39 @@ InfantryTypeClass * BuildingClass::GetCrew() const
 	return TechnoClass::GetCrew();
 }
 
+// gamemd 0x451330 BuildingClass::GetCrewCount() const
+int BuildingClass::GetCrewCount() const
+{
+	if (NoCrew || !Type->Crewed) { // +0x6E0, +0xCCD
+		return 0;
+	}
+	int divisor;
+	switch (Owner->SideIndex) { // +0x1E8
+	case 0:
+		divisor = RulesClass::Instance->AlliedSurvivorDivisor; // +0x14F8
+		break;
+	case 1:
+		divisor = RulesClass::Instance->SovietSurvivorDivisor; // +0x14FC
+		break;
+	case 2:
+		divisor = RulesClass::Instance->ThirdSurvivorDivisor; // +0x1500
+		break;
+	default:
+		return 0;
+	}
+	if (divisor == 0) {
+		return 0;
+	}
+	if (HasBeenCaptured) { // +0x6E3
+		divisor += divisor;
+	}
+	int const crew = Type->GetRefund(Owner, false) / divisor; // slot 46 of the type
+	if (crew < 1) {
+		return 1;
+	}
+	return crew > 5 ? 5 : crew;
+}
+
 // gamemd 0x4555D0 BuildingClass::IsPowerOnline() const
 bool BuildingClass::IsPowerOnline() const
 {

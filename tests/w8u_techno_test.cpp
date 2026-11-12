@@ -31,6 +31,7 @@
 // the passenger helpers; VeterancyStruct. Expected values are worked out
 // by hand from the pseudocode and the disassembly.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -598,11 +599,14 @@ void TestUnlimboAndSight()
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	TestVeterancy();
 	TestAccessors();
 	TestThreatAndSmoke();
 	TestPassengers();
 	TestUnlimboAndSight();
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

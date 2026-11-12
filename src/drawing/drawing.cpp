@@ -124,3 +124,23 @@ BitFont * Drawing::GetFont()
 {
 	return BitFont::Instance;
 }
+
+// gamemd 0x4A59E0 Drawing::GetTextDimensions(RectangleStruct*, wchar_t const*, Point2D, WORD, int, int)
+RectangleStruct * Drawing::GetTextDimensions(RectangleStruct * result, WideChar const * text, Point2D location,
+	unsigned flags, int paddingX, int paddingY)
+{
+	BitFont const * const font = BitFont::Instance; // 0x89C4D0
+	int const width = font->GetTextWidth(text, 0); // 0x433ED0
+	int const height = font->LineHeight;           // +0x1C
+	int x = location.X;
+	if ((flags & 0x100) != 0) {
+		x -= width / 2; // cdq, sub, sar: toward zero
+	} else if ((flags & 0x200) != 0) {
+		x -= width;
+	}
+	result->X = x - paddingX;
+	result->Y = location.Y - paddingY;
+	result->Width = width + paddingX * 2;
+	result->Height = height + paddingY * 2;
+	return result;
+}

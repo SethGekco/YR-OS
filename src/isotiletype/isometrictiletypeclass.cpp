@@ -287,6 +287,7 @@ int IsometricTileTypeClass::PavedRoads = -1;
 int IsometricTileTypeClass::PavedRoadEnds = -1;
 int IsometricTileTypeClass::Medians = -1;
 int IsometricTileTypeClass::DestroyableCliffs = -2;
+int IsometricTileTypeClass::SlopeSetPieces = -1;
 int IsometricTileTypeClass::WaterCliffs = -1;
 int IsometricTileTypeClass::WaterCaves = -1;
 int IsometricTileTypeClass::DirtRoadJunction = -1;

@@ -334,6 +334,10 @@ public:
 	// `this`.
 	int GetZPos(CoordStruct const & coords) const;
 
+	// YRpp's name: the destroyable cliff in `cell` collapses (a railgun
+	// shot, TechnoClass::FireRailgun, at [General] CollapseChance).
+	void DestroyCliff(CellClass * cell);
+
 	// Whether the position lies inside the playable area (VisibleRect).
 	// With `checkLevel` the cell's height raises it on the map's far edge.
 	bool IsWithinUsableArea(CellStruct const & cell, bool checkLevel) const;
@@ -491,6 +495,13 @@ public:
 	// grid. With `center` the result is moved to the middle of its cell.
 	static CoordStruct * GetRandomCoordsNear(CoordStruct & result, CoordStruct const & coords, int distance,
 		bool center);
+
+	// (?) The position one step in `direction` (0..7, the lepton offsets
+	// of Unsorted::AdjacentCoord) from `coords`, as high over the ground
+	// as `coords` is: the ground height there (GetZPos) plus `coords`'s
+	// height over the ground under it (GetZPos of `coords`, asked first).
+	// Named by behavior (a __fastcall helper, `result` in ecx).
+	static CoordStruct * AdjacentCoordsAtHeight(CoordStruct & result, CoordStruct const & coords, int direction);
 
 	// Looks at `cell` and the six cells below it on the screen (one more in
 	// X and in Y each step, 16-bit sums): step k (0 to 6) counts when the
@@ -1330,6 +1341,19 @@ public:
 	// script step (0x6EE1D0) call it.
 	void ClearShroud(HouseClass * house);
 
+	// (?) Named by behavior: a cell under the shroud near `object` (its
+	// coordinates, slot 18), for a team running for the shroud (team
+	// script action 22). Rings of growing size (0 up to the map's width
+	// plus height, at most 32) around its cell are walked, the top and
+	// bottom rows of each ring then its sides (each spot of a row tested
+	// at the top, then at the bottom; the centre twice on ring 0); a spot
+	// in the usable area (with its level checked) whose centre, at the
+	// floor's height, is shrouded (IsLocationShrouded) is listed, up to
+	// 24. One of them at random (the scenario's randomizer), else the
+	// object's own cell (InvalidCell given its coordinates when off the
+	// layout).
+	CellClass * ShroudedCellNear(AbstractClass * object);
+
 	// Sets every cell up after the map was read and answers the worth of
 	// all its ore: first every animation flagged DeleteOnMapCleanup is
 	// deleted; then each cell loses the line-crossing marks (Flags
@@ -1436,6 +1460,19 @@ public:
 	// NoCell when none is. A cell not on a bridge head answers itself.
 	// Returns `result`. Named by behavior.
 	CellStruct * BridgeEndInZone(CellStruct * result, CellStruct const * cell, int index, int zone) const;
+
+	// (?) The end of the bridge under `cell` to head for, coming from
+	// `from`. The bridge's zone connection within one row of the cell
+	// (FindZoneConnection, tolerance 1): with its flag, the nearer of its
+	// From and To cells to `from` (From only when strictly nearer, measured
+	// as in NearerBridgeEnd); without, the bridge is walked from the cell
+	// along the From-To axis (East, or South when both have the same X) off
+	// the bridge heads, and a bridge tile not of Rock land there means To,
+	// else From. Unlike BridgeExitFor the cells are not moved into the
+	// cell's lane. With no connection, NearerBridgeEnd of the cell from
+	// `from`, or the cell itself when that finds no end. Returns `result`.
+	// Named by behavior.
+	CellStruct * BridgeEndToward(CellStruct * result, CellStruct const * cell, CellStruct const * from) const;
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

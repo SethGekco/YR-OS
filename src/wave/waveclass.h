@@ -1,10 +1,20 @@
 #pragma once
 
+#include "facing/facingclass.h"
 #include "object/objectclass.h"
 #include "runtime/vectorclass.h"
 
 class CellClass;
 class TechnoClass;
+
+// The kinds of wave (YRpp GeneralDefinitions.h WaveType): WaveClass::Type.
+enum class WaveType : int
+{
+	Sonic = 0,
+	BigLaser = 1,
+	Laser = 2,
+	Magnetron = 3
+};
 
 // A wave weapon's beam in flight (sonic, magnetron and laser waves; YRpp
 // WaveClass.h): an ObjectClass (0xAC bytes) and its own data, 0x240 bytes
@@ -101,7 +111,75 @@ public:
 	// converted.
 	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override = 0;
 
-	AbstractClass * Target = nullptr;       // +0xAC
-	TechnoClass * Owner = nullptr;          // +0x1D4
-	DynamicVectorClass<CellClass *> Cells;  // +0x1F0  (Items +0x1F4, Count +0x200)
+	// (?) A pixel of the sonic wave's ripple (Type Sonic; the drawer
+	// 0x75FA90 calls it for every pixel it touches): `pixel` takes the
+	// colour of the pixel ColorData[i] words away, its green and blue
+	// raised by RadiusTable[i] / 256 (each cut to 255), its red kept. i is
+	// the size of the ripple at that place: SineTable at the distance
+	// (DistanceTable[row][|x - WaveStartMiddle.X - y|]) plus WaveEC, made
+	// positive. The callers keep the indices within the tables. Named by
+	// behavior.
+	void ShadeSonicPixel(int x, int y, int row, unsigned short * pixel);
+
+	// (?) The same for the magnetron's wave (the drawer 0x7602E0): the
+	// slow table (SlowSineTable), the size cut to 9, blue raised by four
+	// times RadiusTable[i] / 256 and red by half of it, green kept. Named
+	// by behavior.
+	void ShadeMagneticPixel(int x, int y, int row, unsigned short * pixel);
+
+	// (?) The word offsets of the eight neighbours of a pixel of
+	// DSurface::Temp (its pitch, slot 29, halved), clockwise from north
+	// (PitchData), and the ripple's offsets (ColorData 0 to 12): none for
+	// the first two sizes, then one, two and three steps in the wave's
+	// direction (PitchData[FacingIndex], FacingIndex 0 to 7). ColorData[13]
+	// is left alone. Named by behavior.
+	void SetPixelOffsets();
+
+	// (?) The cell at `cell` (MapClass::GetCellAt) joins Cells unless it
+	// is there already (FindItemIndex, slot 4); a full list that cannot
+	// grow leaves it out. Named by behavior.
+	void AddCell(CellStruct const & cell);
+
+	AbstractClass * Target = nullptr;                  // +0xAC
+	WaveType Type = WaveType::Sonic;                   // +0xB0
+	CoordStruct LimboCoords{0, 0, 0};                  // +0xB4
+	CoordStruct Pos0{0, 0, 0};                         // +0xC0
+	Point2D WaveStartMiddle{0, 0};                     // +0xCC
+	Point2D WaveEndMiddle{0, 0};                       // +0xD4
+	Point2D WaveEndSide1{0, 0};                        // +0xDC
+	Point2D WaveEndSide2{0, 0};                        // +0xE4
+	Point2D WaveStartSide1{0, 0};                      // +0xEC
+	Point2D WaveStartSide2{0, 0};                      // +0xF4
+	CoordStruct WaveEndSide1Coord{0, 0, 0};            // +0xFC
+	CoordStruct WaveEndSide2Coord{0, 0, 0};            // +0x108
+	CoordStruct WaveStartSide1Coord{0, 0, 0};          // +0x114
+	CoordStruct WaveStartSide2Coord{0, 0, 0};          // +0x120
+	bool IsTraveling = true;                           // +0x12C
+	bool ShouldEnd = false;                            // +0x12D
+	unsigned char field_12E = 0;                       // +0x12E
+	unsigned char field_12F = 0;                       // +0x12F
+	int WaveEC = 100;                                  // +0x130  frames left (sonic, magnetron); the ripple's phase
+	int WaveCount = 0;                                 // +0x134
+	double MatrixScale1 = 0.0;                         // +0x138
+	double MatrixScale2 = 0.0;                         // +0x140
+	int PointData_Counter = 0;                         // +0x148
+	Point2D * PointData_Pointer = nullptr;             // +0x14C  SonicPoints, or MagPoints for a magnetron
+	Point2D SonicPoints[6] = {};                       // +0x150
+	Point2D MagPoints[4] = {};                         // +0x180
+	int PointData2_X = 0;                              // +0x1A0
+	int PointData2_Y = 0;                              // +0x1A4
+	int PointData2_Pointer = 0;                        // +0x1A8
+	int PitchData[8] = {};                             // +0x1AC  word offsets of the eight neighbours
+	int FacingIndex = 0;                               // +0x1CC
+	int LaserEC = 0;                                   // +0x1D0  lasers: 160 at the start, 6 less a frame
+	TechnoClass * Owner = nullptr;                     // +0x1D4
+	FacingClass Facing;                                // +0x1D8
+	DynamicVectorClass<CellClass *> Cells;             // +0x1F0  (Items +0x1F4, Count +0x200)
+	int ColorData[14] = {};                            // +0x208  word offsets of the ripple's sizes
 };
+
+// (?) The point at `t` of the way from `from` to `to` (to * t + from *
+// (1 - t) per component on the x87, truncated) into `result`, which is the
+// answer. A __fastcall (result in ECX, from in EDX). Named by behavior; the
+// 2-D form of LerpCoords (0x75F540).
+Point2D * LerpPoint(Point2D * result, Point2D const * from, Point2D const * to, float t);

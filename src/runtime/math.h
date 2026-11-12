@@ -25,6 +25,21 @@ double acos(double value);
 double atan(double value);
 double atan2(double y, double x);
 
+// (?) atan2 of two floats: the same tests, ratio and table as atan2 of
+// doubles (the arguments already floats). The result stays on the x87
+// stack in the executable and its caller goes on in double, so it is
+// answered as a double (pi minus the table's float, chopped, for a
+// negative x). Named by behavior.
+double atan2f(float y, float x);
+
+// (?) sin and cos of a float, with the same scale (8192 / pi as a float),
+// index logic and table as sin and cos of a double, the table's float
+// answered as it is. The float's product with the scale is exact, so each
+// answers what the double overload does for the same value. Named by
+// behavior.
+float sinf(float radians);
+float cosf(float radians);
+
 // The length of a lepton vector, rounded toward zero (?). Ghidra's
 // FUN_0041C380; named by behavior.
 int Length(Vector3D<int> const & vector);

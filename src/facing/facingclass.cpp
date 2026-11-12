@@ -168,3 +168,17 @@ DirStruct * FacingClass::GetDesired(DirStruct * result) const
 	*result = DesiredFacing; // the whole dword at +0x00
 	return result;
 }
+
+// gamemd 0x4C9530 FacingClass::Remaining() const (?)
+DirStruct * FacingClass::Remaining(DirStruct * result) const
+{
+	DirStruct const now = Current(); // 0x4C93D0, in line
+	// Quirk: when the facing is not turning (no rate, or no frames left),
+	// the word above the zero is the high half of the stack slot `push ecx`
+	// made (the object's address); DesiredFacing's padding here, as when
+	// it turns.
+	DirStruct turn = DesiredFacing;
+	turn.Raw = static_cast<unsigned short>(DesiredFacing.Raw - now.Raw);
+	*result = turn;
+	return result;
+}

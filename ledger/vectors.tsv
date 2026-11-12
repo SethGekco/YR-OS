@@ -356,19 +356,9 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x5d1990	73	0x7eea74	0	DynamicVectorClass<MSAnimEntry*>	MSAnimEntry*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x5d19e0	73	0x7eeaf4	0	VectorClass<MSSfxEntry*>	MSSfxEntry*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x5d1a30	73	0x7eea54	0	DynamicVectorClass<MSSfxEntry*>	MSSfxEntry*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x5d2720	42	0x7eec04	3	DynamicVectorClass<MSAnim*>	MSAnim*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x5d2750	27	0x7eec04	5	DynamicVectorClass<MSAnim*>	MSAnim*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x5d2770	13	0x7eec24	6	VectorClass<MSAnim*>	MSAnim*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eec04:6	-
 0x5d2780	42	0x7eebe4	3	DynamicVectorClass<MSSfx*>	MSSfx*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
 0x5d27b0	27	0x7eebe4	5	DynamicVectorClass<MSSfx*>	MSSfx*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
 0x5d27d0	13	0x7eec44	6	VectorClass<MSSfx*>	MSSfx*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7eebe4:6	-
-0x5d27e0	62	0x7eec24	1	VectorClass<MSAnim*>	MSAnim*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eec04:1	-
-0x5d2820	174	0x7eec24	2	VectorClass<MSAnim*>	MSAnim*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x5d28d0	39	0x7eec24	3	VectorClass<MSAnim*>	MSAnim*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x5d2900	51	0x7eec24	4	VectorClass<MSAnim*>	MSAnim*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x5d2940	27	0x7eec24	5	VectorClass<MSAnim*>	MSAnim*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x5d2960	176	0x7eec04	2	DynamicVectorClass<MSAnim*>	MSAnim*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x5d2a10	38	0x7eec04	4	DynamicVectorClass<MSAnim*>	MSAnim*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x5d2a40	62	0x7eec44	1	VectorClass<MSSfx*>	MSSfx*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7eebe4:1	-
 0x5d2a80	174	0x7eec44	2	VectorClass<MSSfx*>	MSSfx*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
 0x5d2b30	39	0x7eec44	3	VectorClass<MSSfx*>	MSSfx*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
@@ -376,8 +366,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x5d2ba0	27	0x7eec44	5	VectorClass<MSSfx*>	MSSfx*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
 0x5d2bc0	176	0x7eebe4	2	DynamicVectorClass<MSSfx*>	MSSfx*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
 0x5d2c70	38	0x7eebe4	4	DynamicVectorClass<MSSfx*>	MSSfx*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x5d2ca0	73	0x7eec24	0	VectorClass<MSAnim*>	MSAnim*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x5d2cf0	73	0x7eec04	0	DynamicVectorClass<MSAnim*>	MSAnim*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x5d2d40	73	0x7eec44	0	VectorClass<MSSfx*>	MSSfx*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x5d2d90	73	0x7eebe4	0	DynamicVectorClass<MSSfx*>	MSSfx*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x5d5080	42	0x7eec8c	3	DynamicVectorClass<HWND__*>	HWND__*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
@@ -442,18 +430,18 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x658c20	64	0x7f042c	4	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	16	-	-	-
 0x658c60	163	0x7f042c	0	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	16	-	-	-
 0x658d10	73	0x7f044c	0	VectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	16	-	-	-
-0x65a1e0	42	0x7f0484	3	DynamicVectorClass<RadBeam*>	RadBeam*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x65a210	27	0x7f0484	5	DynamicVectorClass<RadBeam*>	RadBeam*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x65a230	13	0x7f04a4	6	VectorClass<RadBeam*>	RadBeam*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0484:6	-
-0x65a240	62	0x7f04a4	1	VectorClass<RadBeam*>	RadBeam*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7f0484:1	-
-0x65a280	174	0x7f04a4	2	VectorClass<RadBeam*>	RadBeam*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x65a330	39	0x7f04a4	3	VectorClass<RadBeam*>	RadBeam*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x65a360	51	0x7f04a4	4	VectorClass<RadBeam*>	RadBeam*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x65a3a0	27	0x7f04a4	5	VectorClass<RadBeam*>	RadBeam*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x65a3c0	176	0x7f0484	2	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x65a470	38	0x7f0484	4	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x65a4a0	73	0x7f04a4	0	VectorClass<RadBeam*>	RadBeam*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x65a4f0	73	0x7f0484	0	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x65a1e0	42	0x7f0484	3	DynamicVectorClass<RadBeam*>	RadBeam*	0x40b640	yes	src/radbeam/radbeam.h	DynamicVectorClass::Clear	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a210	27	0x7f0484	5	DynamicVectorClass<RadBeam*>	RadBeam*	0x40b6d0	yes	src/radbeam/radbeam.h	VectorClass::GetItemIndex	copy	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a230	13	0x7f04a4	6	VectorClass<RadBeam*>	RadBeam*	0x40b6f0	yes	src/radbeam/radbeam.h	VectorClass::GetItem	-	RadBeam *	4	src/radbeam/radbeam.cpp	0x7f0484:6	-
+0x65a240	62	0x7f04a4	1	VectorClass<RadBeam*>	RadBeam*	0x40b960	yes	src/radbeam/radbeam.h	VectorClass::operator==	-	RadBeam *	4	src/radbeam/radbeam.cpp	0x7f0484:1	-
+0x65a280	174	0x7f04a4	2	VectorClass<RadBeam*>	RadBeam*	0x40b9a0	yes	src/radbeam/radbeam.h	VectorClass::SetCapacity	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a330	39	0x7f04a4	3	VectorClass<RadBeam*>	RadBeam*	0x40ba50	yes	src/radbeam/radbeam.h	VectorClass::Clear	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a360	51	0x7f04a4	4	VectorClass<RadBeam*>	RadBeam*	0x40ba80	yes	src/radbeam/radbeam.h	VectorClass::FindItemIndex	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a3a0	27	0x7f04a4	5	VectorClass<RadBeam*>	RadBeam*	0x40b6d0	yes	src/radbeam/radbeam.h	VectorClass::GetItemIndex	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a3c0	176	0x7f0484	2	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bae0	yes	src/radbeam/radbeam.h	DynamicVectorClass::SetCapacity	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a470	38	0x7f0484	4	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bb90	yes	src/radbeam/radbeam.h	DynamicVectorClass::FindItemIndex	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a4a0	73	0x7f04a4	0	VectorClass<RadBeam*>	RadBeam*	0x40bc60	yes	src/radbeam/radbeam.h	VectorClass::~VectorClass	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
+0x65a4f0	73	0x7f0484	0	DynamicVectorClass<RadBeam*>	RadBeam*	0x40bc60	yes	src/radbeam/radbeam.h	DynamicVectorClass::~DynamicVectorClass	-	RadBeam *	4	src/radbeam/radbeam.cpp	-	-
 0x6647b0	42	0x7f0c2c	3	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
 0x6647e0	27	0x7f0c2c	5	DynamicVectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
 0x664800	13	0x7f0c4c	6	VectorClass<OwnerTalkClass::ConnectionListStruct*>	OwnerTalkClass::ConnectionListStruct*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7f0c2c:6	-

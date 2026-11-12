@@ -10,8 +10,7 @@
 // interface pointers, as in LocomotionClass; the field offsets are the
 // executable's, from the start of the object.
 //
-// Not yet converted, and pure here: Draw_Matrix (9, 0x4AFF60) and Process
-// (16, 0x4B0500).
+// Not yet converted, and pure here: Process (16, 0x4B0500).
 class DriveLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -63,8 +62,11 @@ public:
 	CoordStruct Destination() override;
 	// Slot 6: HeadToCoord, or where the linked object is when it is unset.
 	CoordStruct Head_To_Coord() override;
-	// Slot 9 (not converted).
-	Matrix3D Draw_Matrix(VoxelIndexKey * key) override = 0;
+	// Slot 9: the slope matrix times the base's matrix, or the tilted
+	// matrix with the slope matrix in it (LocomotionClass::
+	// Sloped_Draw_Matrix with CurrentRamp, PreviousRamp, SlopeTimer and
+	// SlopeRate).
+	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
 	// Slot 10: the base's matrix; the cache key is voided first while the
 	// body is still tipping onto a new slope (the slope timer has frames
 	// left) or is tilted (either angle at least 0.005 radians either way).

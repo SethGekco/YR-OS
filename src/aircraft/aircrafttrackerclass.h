@@ -4,6 +4,7 @@
 #include "runtime/vectorclass.h"
 
 class CellClass;
+struct IStream;
 class TechnoClass;
 
 // Keeps track of everything in the air: the map is cut into 20 by 20
@@ -65,6 +66,19 @@ public:
 	// list `index`, column and row each clamped to 0..19. Named by
 	// behavior; the executable's function does not use its `this`.
 	static int NeighborIndex(int index, int columns, int rows);
+
+	// (?) The saved game's part (the game's load code calls it): for each
+	// of the 400 lists in memory order a count, then that many 4-byte
+	// object ids, appended (an id the list cannot take is lost); then the
+	// first `count` items of the list go to the swizzle manager. Quirk
+	// kept: those are the ones just read only when the list was empty. A
+	// failed read answers its error at once; 0 otherwise. Named by
+	// behavior.
+	long Load(IStream * stream);
+	// (?) The other way: per list its Count and each item's 4-byte id. A
+	// failed write answers its error at once; 0 otherwise. Named by
+	// behavior.
+	long Save(IStream * stream);
 
 	DynamicVectorClass<TechnoClass *> TrackerVectors[20][20]; // +0x00    [row][column]
 	DynamicVectorClass<TechnoClass *> CurrentVector;          // +0x2580  what the last FillCurrentVector gathered

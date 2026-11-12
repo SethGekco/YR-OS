@@ -158,6 +158,18 @@ public:
 	// cell's own picture changed or it was fogged before.
 	bool MapCellFoggedness(CellStruct const * cell, HouseClass * house);
 
+	// Slot 39 (YRpp MapCellVisibility): the cell at `cell` is mapped for
+	// `house` (AltFlags gains Mapped), its shroud picture is worked out
+	// again (NoFog once nothing around it is covered), and so are those of
+	// the eight cells around it, the way MapCell does for the shroud alone
+	// (a neighbour left with nothing covered around it is mapped in turn
+	// when it was not yet, else gets NoFog and the pictures of its own
+	// eight neighbours again; an edge picture on a neighbour not yet mapped
+	// maps it). When the cell's picture changed or it was not mapped
+	// before, MapClass::RevealCheck runs. Answers whether its picture
+	// changed or it was not mapped before.
+	bool MapCellVisibility(CellStruct const * cell, HouseClass * house);
+
 	// Slot 36 of the map object's vtable as DisplayClass has it (YRpp
 	// MapCell; the layers above answer through RadarClass::MapCell, which
 	// forwards here): the cell at `cell` is mapped for `house`. It gains

@@ -502,7 +502,7 @@ void BuildingClass::DrawInfoTipAndSpiedSelection(Point2D const * location, Recta
 		if (Owner->IsAlliedWith(player)
 			|| (DisplayProductionTo & (1u << (player->Type->ArrayIndex & 0x1F))) != 0) { // +0x210; +0x34, +0xB8
 			Point2D const corner{location->X - 10, location->Y + 10};
-			Seam::TechnoClass_DrawExtraInfo(this, &corner, location, bounds); // slot 278
+			DrawExtraInfo(&corner, location, bounds); // slot 278
 		}
 	}
 	if ((DisplayProductionTo & (1u << (player->Type->ArrayIndex & 0x1F))) == 0 || !IsSelected) {

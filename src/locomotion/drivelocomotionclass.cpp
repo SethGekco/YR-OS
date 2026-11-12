@@ -440,3 +440,9 @@ void DriveLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, Mark
 {
 	DriveTrack::Mark_Track_Occupation(*this, coord, mark, ZeroCoord);
 }
+
+// gamemd 0x4AFF60 DriveLocomotionClass::Draw_Matrix(VoxelIndexKey *)
+Matrix3D DriveLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
+{
+	return Sloped_Draw_Matrix(key, CurrentRamp, PreviousRamp, SlopeTimer, SlopeRate); // +0x1C, +0x20, +0x24, +0x30
+}

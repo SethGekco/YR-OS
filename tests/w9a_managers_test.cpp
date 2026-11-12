@@ -14,6 +14,7 @@
 // Expected values worked out by hand from the pseudocode and the
 // disassembly.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "airstrike/airstrikeclass.h"
@@ -688,9 +689,12 @@ void TestConstructors()
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	TestManagers();
 	TestInit();
 	TestConstructors();
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("w9a_managers_test: all passed\n");
 	}

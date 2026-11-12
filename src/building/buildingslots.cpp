@@ -241,3 +241,139 @@ DirStruct * BuildingClass::FireAngleTo(DirStruct * buffer, AbstractClass * targe
 	buffer->Padding = static_cast<unsigned short>(static_cast<unsigned>(theirs.X) >> 16);
 	return buffer;
 }
+
+#include "graphics/matrix3dmath.h"
+#include "radar/radareventclass.h"
+#include "types/weapontypeclass.h"
+
+// gamemd 0x4544A0 BuildingClass::VisualCharacter(VARIANT_BOOL, HouseClass *) const
+int BuildingClass::VisualCharacter(short specificOwner, HouseClass * whoIsAsking) const
+{
+	char const translucency = Translucency; // +0x6ED, compared signed
+	if (translucency == 0) {
+		return TechnoClass::VisualCharacter(specificOwner, whoIsAsking); // 0x703860
+	}
+	if (translucency <= 10) {
+		return translucency > 5 ? 2 : 1;
+	}
+	if (static_cast<unsigned char>(specificOwner) != 0) {
+		if (whoIsAsking == nullptr) {
+			return 5;
+		}
+		// The cell under Location (each coordinate divided by 256 toward
+		// zero) on the global map.
+		CellStruct const cell{static_cast<short>(Location.X / 256), static_cast<short>(Location.Y / 256)}; // +0x9C
+		return MapClass::Instance.GetCellAt(cell)->IsSensedByHouse(whoIsAsking->ArrayIndex) ? 3 : 5; // 0x5657A0; +0x30; 0x4870D0
+	}
+	if (IsOwnedByCurrentPlayer || IsSensorVisibleToPlayer()) { // +0x41A; slot 202
+		return 3;
+	}
+	if (Game::hWnd == nullptr) { // 0xB73550
+		return 3;
+	}
+	if (SessionClass::Instance.GameMode == 0 || Owner == nullptr || HouseClass::CurrentPlayer == nullptr) { // 0xA8B238; +0x21C; 0xA83D4C
+		return 5;
+	}
+	if (HouseClass::CurrentPlayer->IsAlliedWith(static_cast<HouseClass const *>(Owner)) // 0x4F9A50
+		&& Owner->IsAlliedWith(static_cast<HouseClass const *>(HouseClass::CurrentPlayer))) {
+		return 3;
+	}
+	return 5;
+}
+
+// gamemd 0x453A70 BuildingClass::vt_entry_300(CoordStruct *, DWORD) const
+CoordStruct * BuildingClass::vt_entry_300(CoordStruct * result, int weaponIndex) const
+{
+	Point2D pixel;
+	bool offset = false;
+	if (Type->CanBeOccupied && GetOccupantCount() > 0) { // +0x520, +0x157B; slot 258
+		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &Type->MuzzleFlash[FiringOccupantIndex]); // 0x887324; +0x1588, +0x69C; 0x6D2070
+		offset = true;
+	} else if (Type->PrimaryFirePixelOffset.X != 0xFFFF || Type->PrimaryFirePixelOffset.Y != 0xFFFF) { // +0xE44
+		TacticalClass::Instance->ApplyMatrix_Pixel(&pixel, &Type->PrimaryFirePixelOffset);
+		offset = true;
+	}
+	if (offset) {
+		// The pixel offset goes onto the leptons as it is; the height is
+		// left alone.
+		CoordStruct coordBuffer;
+		CoordStruct const * const coords = GetRenderCoords(&coordBuffer); // slot 43
+		result->X = coords->X + pixel.X;
+		result->Y = coords->Y + pixel.Y;
+		result->Z = coords->Z;
+		return result;
+	}
+	if (Type->BarrelAnimIsVoxel) { // +0x16C6
+		CoordStruct end;
+		*result = *GetBarrelEndCoords(&end, weaponIndex, false); // 0x453BF0
+		return result;
+	}
+	CoordStruct turret;
+	TechnoClass::vt_entry_300(&turret, weaponIndex); // 0x6F3D60
+	if (Type->TurretAnimIsVoxel) { // +0x16C5
+		Point2D const position = Type->BuildingAnim[static_cast<int>(BuildingAnimSlot::Turret)].Position; // +0x11E0
+		Point2D shift;
+		TacticalClass::Instance->ApplyMatrix_Pixel(&shift, &position);
+		turret.X += shift.X;
+		turret.Y += shift.Y;
+	}
+	*result = turret;
+	return result;
+}
+
+// gamemd 0x453BF0 BuildingClass::GetBarrelEndCoords(CoordStruct *, int, bool) const (?)
+CoordStruct * BuildingClass::GetBarrelEndCoords(CoordStruct * result, int weaponIndex, bool previousShot) const
+{
+	BuildingClass * const self = const_cast<BuildingClass *>(this);
+	WeaponTypeClass const * const weapon = self->GetWeapon(weaponIndex)->WeaponType; // slot 254
+	int shot = CurrentBurstIndex; // +0x3B8
+	if (previousShot) {
+		shot = CurrentBurstIndex == 0 ? weapon->Burst - 1 : CurrentBurstIndex - 1; // +0x9C
+	}
+	CoordStruct const & end = Type->VoxelBarrelOffsetToBarrelEnd; // +0x1754
+	int lateral = 0;
+	if (shot == 0) {
+		lateral = end.Y; // +0x1758
+	} else if (shot == 1) {
+		lateral = -end.Y;
+	}
+	// fild, fstp DWORD: each stored as a float.
+	Vector3D<float> const along(FPU::Chop_To_Float(static_cast<double>(end.X)),
+		FPU::Chop_To_Float(static_cast<double>(lateral)), FPU::Chop_To_Float(static_cast<double>(end.Z)));
+	Matrix3D matrix;
+	Matrix3D const * const barrel = self->GetVoxelBarrelOffsetMatrix(&matrix); // 0x458810
+	Vector3D<float> moved;
+	Matrix3D_MatrixApply(&moved, barrel, &along); // 0x5AFB80
+	// The matrix's Y points the other way from the map's.
+	int const x = FPU::Ftol(static_cast<double>(moved.X)); // 0x7C5F00
+	int const y = FPU::Ftol(-static_cast<double>(moved.Y));
+	int const z = FPU::Ftol(static_cast<double>(moved.Z));
+	CoordStruct coordBuffer;
+	CoordStruct const * const coords = GetRenderCoords(&coordBuffer); // slot 43
+	int const cx = coords->X + x;
+	int const cy = coords->Y + y;
+	int const cz = coords->Z + z;
+	Point2D const position = Type->BuildingAnim[static_cast<int>(BuildingAnimSlot::Turret)].Position; // +0x11E0
+	Point2D shift;
+	TacticalClass::Instance->ApplyMatrix_Pixel(&shift, &position); // 0x887324; 0x6D2070
+	result->X = cx + shift.X;
+	result->Y = cy + shift.Y;
+	result->Z = cz;
+	return result;
+}
+
+// gamemd 0x44D760 BuildingClass::Destroyed(ObjectClass *)
+void BuildingClass::Destroyed(ObjectClass * killer)
+{
+	if (killer == nullptr) {
+		return;
+	}
+	if (!Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+		return;
+	}
+	CoordStruct buffer;
+	CoordStruct const * const coords = GetDestination(&buffer, nullptr); // slot 19
+	// Each coordinate divided by 256 toward zero (cdq, and 0xFF, add, sar).
+	CellStruct const cell{static_cast<short>(coords->X / 256), static_cast<short>(coords->Y / 256)};
+	RadarEventClass::NoteLastEventCell(cell); // 0x660B80
+}

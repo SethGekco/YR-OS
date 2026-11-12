@@ -557,8 +557,8 @@ struct Stage
 		scenario.PauseCount = 0;
 		scenario.IsGamePaused = false;
 		// ChronoScreenEffect::Start (converted, wave 12a): the effect off,
-		// voices and the announcer as they were. Its snapshot is the null
-		// the DSurface constructor's recorder (0x4BA5A0) answers.
+		// voices and the announcer as they were. Its snapshot (a DSurface,
+		// 0x4BA5A0, converted in wave 13a) is left behind each time.
 		ChronoScreenEffect::Status = 0;
 		ChronoScreenEffect::Duration = 0;
 		ChronoScreenEffect::FullDuration = 0;

@@ -3,9 +3,9 @@
 // VERIFIES 0x71A760
 //
 // Expected values by hand from the disassembly. The fakes' slot 185 answers
-// weapon 0 and their slot 289 counts its calls; the target's slot 238 is
-// reached through the seams for BuildingClass's (0x44D760) and FootClass's
-// (0x4D98C0) bodies, recorded by handlers here. The erased building's
+// weapon 0 and their slot 289 counts its calls; the target's slot 238
+// (Destroyed) is the fakes' recorder since wave 13a (the bodies, 0x44D760
+// and 0x4D98C0, are tested in w13a_slots_test). The erased building's
 // UnInit is a counter (ObjectClass's would list it for deletion).
 #include "w10a_world.h"
 
@@ -26,13 +26,6 @@
 using namespace W10a;
 
 namespace {
-
-struct Destroyed
-{
-	int Calls = 0;
-	void * Self = nullptr;
-	ObjectClass * Killer = nullptr;
-};
 
 struct Erasable : FakeBuilding
 {
@@ -142,12 +135,6 @@ void TestOpenTopped(World & world)
 
 void TestEraseUnit(World & world)
 {
-	Destroyed foot;
-	Pending::Handler footSeam(0x4D98C0, [&foot](FootClass * self, ObjectClass * killer) {
-		++foot.Calls;
-		foot.Self = self;
-		foot.Killer = killer;
-	});
 	AnimTypeClass warp;
 	warp.End = 10;
 	warp.LoopEnd = 8;
@@ -176,8 +163,7 @@ void TestEraseUnit(World & world)
 	Check("erased: a WarpAway animation, one loop, flags 0x600", made != nullptr && made->Type == &warp
 		&& made->LoopDelay == 0 && made->AnimFlags == 0x600u && !made->Reverse);
 	Check("erased: the owner a veteran (300 / (100 * 3))", a.owner.Veterancy.IsVeteran());
-	Check("erased: the foot destroyed by the owner", foot.Calls == 1 && foot.Self == static_cast<FootClass *>(&target)
-		&& foot.Killer == &a.owner);
+	Check("erased: the foot destroyed by the owner", target.DestroyedCalls == 1 && target.LastDestroyedBy == &a.owner);
 	CheckIs("erased: the target removed", target.UnInits, 1);
 	CheckIs("erased: the owner sent idle twice", a.owner.EnterIdles, 2);
 	Check("erased: the weapon let go of everything", a.weapon.Target == nullptr && a.weapon.WarpRemaining == 0);
@@ -201,7 +187,8 @@ void TestEraseUnit(World & world)
 	Check("erased untrained: no experience", !b.owner.Veterancy.IsVeteran() && !b.owner.Veterancy.IsElite());
 	Check("erased in a bunker: the bunker cleared", bunker.BunkerLinkedItem == nullptr
 		&& bunkered.BunkerLinkedItem == nullptr);
-	CheckIs("erased in a bunker: destroyed", foot.Calls, 2);
+	Check("erased in a bunker: destroyed by the owner", bunkered.DestroyedCalls == 1
+		&& bunkered.LastDestroyedBy == &b.owner);
 	while (AnimClass::Array.Count > anims) {
 		AnimClass * const extra = AnimClass::Array.Items[AnimClass::Array.Count - 1];
 		AnimClass::Array.RemoveItem(AnimClass::Array.Count - 1);
@@ -222,12 +209,6 @@ void TestEraseUnit(World & world)
 
 void TestEraseBuilding(World & world)
 {
-	Destroyed building;
-	Pending::Handler buildingSeam(0x44D760, [&building](BuildingClass * self, ObjectClass * killer) {
-		++building.Calls;
-		building.Self = self;
-		building.Killer = killer;
-	});
 	world.Rules.WarpAway = nullptr; // no animation type: one is made all the same
 	HouseTypeClass country;
 	HouseClass house;
@@ -247,8 +228,7 @@ void TestEraseBuilding(World & world)
 	PassengersFreed = 0;
 	int const anims = AnimClass::Array.Count;
 	a.weapon.Update();
-	Check("building erased: destroyed by the owner", building.Calls == 1
-		&& building.Self == static_cast<BuildingClass *>(&target) && building.Killer == &a.owner);
+	Check("building erased: destroyed by the owner", target.DestroyedCalls == 1 && target.LastDestroyedBy == &a.owner);
 	CheckIs("building erased: its passengers deleted", PassengersFreed, 2);
 	Check("building erased: no passengers left", target.Passengers.FirstPassenger == nullptr
 		&& target.Passengers.NumPassengers == 0);
@@ -274,7 +254,8 @@ void TestEraseBuilding(World & world)
 	b.weapon.Update();
 	Unsorted::ScenarioInit = 0;
 	Check("building erased in set-up: the passenger kept", PassengersFreed == 0 && kept.Passengers.NumPassengers == 1);
-	CheckIs("building erased in set-up: destroyed", building.Calls, 2);
+	Check("building erased in set-up: destroyed by the owner", kept.DestroyedCalls == 1
+		&& kept.LastDestroyedBy == &b.owner);
 	kept.Passengers.RemoveFirstPassenger();
 	delete stays;
 	while (AnimClass::Array.Count > anims) {

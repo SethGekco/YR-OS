@@ -9,7 +9,12 @@ enum class FacingType : char;
 class AbstractClass;
 class BuildingClass;
 class BuildingTypeClass;
+template<class T> class IndexClass;
 class LocomotionClass;
+struct Matrix3D;
+struct SHPStruct;
+struct VoxelCacheStruct;
+struct VoxelStruct;
 class ParasiteClass;
 struct PathFinderData;
 class TeamClass;
@@ -52,6 +57,19 @@ public:
 	// locomotor the executable raises E_POINTER; here those calls are
 	// skipped (and the locomotor counts as not ion sensitive).
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slot 28 (+0x70): TechnoClass's answer, unless the middle of `cell`
+	// (on the floor there, raised by the bridge height over a bridge head)
+	// is shrouded and that answer is something: then Move for a
+	// MoveToShroud type inside the usable map (PatrolWaypoint stays), else
+	// NoMove.
+	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
+
+	// Slot 29 (+0x74): TechnoClass's answer, unless the object's position
+	// (on the floor there, raised over a bridge head) is shrouded, that
+	// answer is something and the game is a campaign: then Move for a
+	// MoveToShroud type, else NoMove.
+	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
 	// Slot 53 (+0xD4): a foot on the map with a type counts one occupied
 	// neighbour less on each of the eight cells around LastMapCoords (a
@@ -101,18 +119,17 @@ public:
 	// cloakable while its locomotor says it is moving now.
 	bool IsCloakable() const override;
 
-	// Slots 177 and 179 (+0x2C4, +0x2CC), YRpp's names; TechnoClass does not
-	// declare them yet (MERGE), so they are new virtuals here. Whether
-	// `target` can be reached: the cell centre (height 0) of where a unit
-	// heading for it should go (its slot 19) is asked of slot 179.
-	virtual bool IsInSameZoneAs(AbstractClass * target);
+	// Slots 177 and 179 (+0x2C4, +0x2CC), YRpp's names. Whether `target`
+	// can be reached: the cell centre (height 0) of where a unit heading
+	// for it should go (its slot 19) is asked of slot 179.
+	bool IsInSameZoneAs(AbstractClass * target) override;
 	// FootClass's body (also the Unit, Infantry and Aircraft entry):
 	// whether the type's MovementZone lets the object get from the cell
 	// it is heading for (its own slot 19) to the cell of `coords`
 	// (MapClass::AreCellsInSameZone, with the object's bridge state, the
 	// destination's bridge-head flag and slot 200). A type without a
 	// zone (-1) always can; the "no cell" cell (Jumpjet_NoCell) never.
-	virtual bool IsInSameZoneAsCoords(CoordStruct const & coords);
+	bool IsInSameZoneAsCoords(CoordStruct const & coords) override;
 
 	// Slot 200 (+0x320), YRpp vt_entry_320: whether the object may leave
 	// the map: never one that is not on the playfield (IsInPlayfield);
@@ -142,6 +159,31 @@ public:
 	// InfantryClass has its own.
 	virtual bool ChronoWarpTo(CoordStruct coords);
 
+	// Slot 323 (+0x50C), YRpp Draw_A_SHP: TechnoClass::DrawObject
+	// (0x705E00) with the same sixteen arguments.
+	virtual void Draw_A_SHP(SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
+		int unknown5, int unknown6, int zAdjust, int zGradient, bool zWrite, int brightness, int tint,
+		SHPStruct * zShape, int zFrame, int zOffsetX, int zOffsetY, unsigned removeFlags);
+
+	// Slot 324 (+0x510), YRpp Draw_A_VXL: TechnoClass::DrawVoxel (0x706640)
+	// at `location` moved by the locomotor's draw point (ILocomotion slot
+	// 11) when there is a locomotor, with copies of the location and the
+	// matrix; the last two arguments are handed on swapped.
+	virtual void Draw_A_VXL(VoxelStruct const * voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
+		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint,
+		int unknown10);
+
+	// Slot 26 (+0x68): the locomotor's visual character (ILocomotion slot
+	// 13, handed `specificOwner`) when there is a locomotor and it answers
+	// something other than normal (0); otherwise TechnoClass's.
+	int VisualCharacter(short specificOwner, HouseClass * whoIsAsking) const override;
+
+	// Slot 238 (+0x3B8), YRpp's name: a foot of the player at this computer
+	// that was not Spawned (its type's flag) shows a UnitLost radar event
+	// (7) on its cell (slot 110) and, when the event was made, EVA says
+	// "EVA_UnitLost". `killer` is not read.
+	void Destroyed(ObjectClass * killer) override;
+
 	// Slot 19 (+0x4C): where something heading for this foot should go. A
 	// foot in a tunnel (TubeIndex 0 or more): the centre of its tube's
 	// exit cell at height 0. Otherwise where the locomotor heads
@@ -155,6 +197,32 @@ public:
 	// YRpp sub_4DA020: copies `*cell` into `*result` and answers `result`;
 	// `this` is not read.
 	CellStruct * sub_4DA020(CellStruct * result, CellStruct const * cell) const;
+
+	// (?) Named by behavior: a cell this foot could enter (its slot 107
+	// answering 0) on a ring `nearest` up to (not including) `farthest`
+	// cells around `to`. The facing from `from` toward `to` (the x87 atan2
+	// of the cell differences) rounded to eight directions, turned three
+	// eighths clockwise, says where on each ring the search starts: that
+	// many steps out from `to` that way. From there a diagonal start walks
+	// twice the ring's size three eighths further round; a straight one
+	// walks the ring's size a quarter round, then the ring's size back the
+	// way it came out, each step tested. The first cell that answers is
+	// put in `result`; when none does, the zero cell (0x8B3B48). Answers
+	// `result`.
+	CellStruct * FindCellPast(CellStruct * result, CellStruct const * from, CellStruct const * to, int nearest,
+		int farthest) const;
+
+	// (?) Named by behavior: what sending this foot against `attacker`
+	// is worth to a base under attack (TechnoClass::BaseIsAttacked). 0
+	// for no attacker; minus its threat (slot 176) when it targets the
+	// attacker already (that much of the attacker's threat is met); 0 when
+	// it targets an armed techno (slot 171), belongs to a team that is not
+	// a base defense, harvests, or poses no threat. Otherwise its threat
+	// times 1,024, divided (when the attacker is out of its weapon 0's
+	// range, slot 90) by the frames it needs to close the gap at its
+	// type's Speed (slot 227; a Speed of 0 or 1, or a negative one,
+	// counts as 1), the time and the answer each at least 1.
+	int ValueAgainst(TechnoClass * attacker) const;
 
 	// YRpp sub_4E0080: whether the foot has been ordered into the nearest
 	// bio reactor, battle bunker or neutral building (ShouldEnterAbsorber,
@@ -224,10 +292,19 @@ public:
 	// stops the locomotor (slot 320), then TechnoClass's body.
 	void Stun() override;
 
-	// Slot 247 (+0x3DC). Pure: FootClass's body (0x4DEBB0, 434 bytes; also
-	// Unit, Infantry and Aircraft's entry) needs TagClass::RaiseEvent
-	// (0x6E53A0), not converted.
-	bool Crash(ObjectClass * killer) override = 0;
+	// Slot 247 (+0x3DC); also Unit, Infantry and Aircraft's entry. False,
+	// with nothing done, for an object on the ground (GetHeight, slot 114,
+	// not above 0). A living one first raises its tag's events 0x26 (with
+	// a killer) and 0x29 (twice with a killer, the second naming it),
+	// registers its destruction by the killer (slot 56) and, unless a
+	// magnetron holds it, loses all its health; it answers true at once
+	// when one of those killed it. Then it is crashing (IsCrashing),
+	// unlinks its radio contact (slot 157 with NotifyUnlink), is stunned
+	// (slot 232) and kills its passengers; a non-infantry object (outside
+	// the scenario's start) rocks: sideways 0.1 + 0.15 x a random
+	// fraction, to a random side, forwards 0.1 x another; and pointers to
+	// it are announced expired. True.
+	bool Crash(ObjectClass * killer) override;
 
 	// Slots 55 and 62 (+0xDC, +0xF8). Pure: FootClass's bodies (0x4D9720,
 	// 0x4DE5D0; also Unit, Infantry and Aircraft's entries) are not
@@ -239,6 +316,26 @@ public:
 	// Aircraft's entries.
 	bool EnterGrinder() override;
 	bool EnterBioReactor() override;
+
+	// Slots 209 to 211 (+0x344 to +0x34C). Also Unit, Infantry and
+	// Aircraft's entries. EnterTankBunker: an object that may enter a
+	// bunker (TechnoClass::CanEnterBunker) heads for the owner's nearest
+	// tank bunker (House +0xC8, walked from the last) with no radio
+	// contact and nobody inside: the destination (slot 288), a RequestLink
+	// to it (slot 158) and Enter queued (slot 122). EnterBattleBunker: the
+	// owner's nearest occupiable building (House +0xE0) that takes this
+	// object (BuildingClass::CanBeOccupiedBy, with it as infantry, else
+	// with null; asked only for one nearer than the best so far) raises
+	// ShouldEnterOccupiable and, unless it is the destination already on
+	// the Capture mission, becomes the destination with Capture queued;
+	// none clears the flag. GarrisonStructure: the same over every
+	// building (BuildingClass::Array, each asked first) with
+	// ShouldGarrisonStructure. False when nothing was found. The nearest
+	// counts as in EnterGrinder (EnterBattleBunker adds the squares in the
+	// order x, y, z; the others x, z, y).
+	bool EnterTankBunker() override;
+	bool EnterBattleBunker() override;
+	bool GarrisonStructure() override;
 
 	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
 	// converted.
@@ -309,8 +406,17 @@ public:
 	// gamemd 0x4D9C00 FootClass::vt_entry_524() const
 	virtual int vt_entry_524() const { return 0; }
 
-	// Slot 331 (+0x52C). Pure: FootClass's body (0x4DEE80) is not converted.
-	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3, int * distance) const = 0;
+	// Slot 331 (+0x52C); also Unit, Infantry and Aircraft's entry. Null
+	// when the owner has no building of `type` (OwnedBuildingTypes);
+	// otherwise the owner's buildings (in order) of that type, not in
+	// limbo, with a free radio link for this object (not asked when
+	// `unknown3` is 1), reachable (the cell this object heads for and the
+	// building's in one zone for its MovementZone; not asked for an
+	// aircraft) and answering QueryCanEnter with AnswerPositive (slot
+	// 158): one becomes the answer, its squared distance stored in
+	// `*distance`, when `*distance` is -1, when it is nearer than
+	// `*distance`, or when it is a primary factory. `unknown2` is not read.
+	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3, int * distance) const;
 
 	// Slot 332 (+0x530): FindCloserDockBuilding with no distance to beat.
 	virtual BuildingClass * FindNearestDockBuilding(BuildingTypeClass * type, int unknown2, int unknown3) const;

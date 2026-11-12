@@ -1,0 +1,54 @@
+#pragma once
+
+#include "runtime/straw.h"
+
+// (?) A random number generator without state of its own beyond a seed and
+// a counter: each number is the counter (then advanced) mixed with the seed
+// by four rounds of the mixing function the game's Randomizer constructor
+// (0x65C6D0) inlines. 8 bytes; the 32 of RandomStraw. Named by behavior.
+struct HashRandom
+{
+	HashRandom(unsigned seed, unsigned index);
+
+	// The next number.
+	unsigned Next();
+
+	unsigned Seed;  // +0x00 (?)
+	unsigned Index; // +0x04 (?) advanced by every number
+};
+
+// A straw that hands out random bytes, one number of its 32 generators per
+// byte, round robin (the source behind it is used only for a Get without a
+// buffer or a positive length). The game's one, CryptRandom, makes the
+// Blowfish keys of what the game enciphers. Class name from the
+// executable's RTTI (vtable 0x7F0AFC: the destructor, Straw::Get_From,
+// Get); the fields are named by behavior. Seeding (0x661770 and its
+// neighbours) is not converted.
+class RandomStraw : public Straw
+{
+public:
+	// The generators are made with seed and counter 0, then all their
+	// bytes cleared again.
+	RandomStraw();
+
+	// Clears the generators and the counts, then unchains.
+	~RandomStraw() override;
+
+	// `length` random bytes into `buffer`; the answer is `length`. Without
+	// a buffer or a positive length, the source's answer (Straw::Get).
+	int Get(void * buffer, int length) override;
+
+	// (?) The game's random straw, 0xA8E7B0 (made by the static
+	// initializer 0x4E7D10, destroyed at exit by 0x4E7D30). PKStraw's
+	// enciphering draws its keys from it.
+	static RandomStraw CryptRandom;
+
+	int SeedBits = 0;          // +0x0C (?) seed bits taken (the seeding code counts to 0x800)
+	int Current = 0;           // +0x10 (?) the generator the next byte comes from
+	HashRandom Random[32] = {  // +0x14
+		{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
+		{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
+		{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
+		{0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
+	};
+};

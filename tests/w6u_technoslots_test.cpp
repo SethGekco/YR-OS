@@ -38,6 +38,7 @@
 // 707.1) are far from an integer boundary, so the truncation is certain
 // whatever the last bit of the sine.
 #include "fakes.h"
+#include "w13a_lastingrules.h"
 #include "anim/animclass.h"
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -130,6 +131,8 @@ bool Same(CoordStruct const & a, int x, int y, int z)
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	int const savedMode = SessionClass::Instance.GameMode;
 	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
 	int const savedFrame = Unsorted::CurrentFrame;
@@ -697,6 +700,7 @@ int main()
 	HouseClass::CurrentPlayer = savedPlayer;
 	SessionClass::Instance.GameMode = savedMode;
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("w6u_technoslots_test: all checks passed\n");
 	}

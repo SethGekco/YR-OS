@@ -12,11 +12,4 @@ void TechnoClass_DrawVoxel(TechnoClass * self, VoxelStruct const * voxel, int fr
 	Pending::Call<void>(0x706640, self, voxel, frame, key, cache, bounds, location, matrix, intensity, tint, unknown10);
 }
 
-// pending 0x70AA60 TechnoClass::DrawExtraInfo(Point2D const *, Point2D const *, RectangleStruct const *)
-void TechnoClass_DrawExtraInfo(TechnoClass * self, Point2D const * location, Point2D const * original,
-	RectangleStruct const * bounds)
-{
-	Pending::Call<void>(0x70AA60, self, location, original, bounds);
-}
-
 } // namespace Seam

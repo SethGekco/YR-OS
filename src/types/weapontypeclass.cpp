@@ -100,6 +100,37 @@ void WeaponTypeClass::CalculateSpeed()
 	Speed = Ballistics::SpeedForRange(Range, gravity); // +0xB4; 0x48AB90; +0xA8
 }
 
+// gamemd 0x773070 WeaponTypeClass::GetSpeed(int) const (?)
+int WeaponTypeClass::GetSpeed(int range) const
+{
+	BulletTypeClass const * const projectile = Projectile; // +0xA0
+	if (projectile == nullptr || projectile->ROT != 0) { // +0x2DC
+		return Speed; // +0xA8
+	}
+	// fild Gravity, or the floater's double, stored as a double (exact).
+	double const gravity = projectile->Floater // +0x295
+		? Game::GetFloaterGravity() // 0x48ACF0
+		: static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
+	return Ballistics::SpeedForRange(range, gravity); // 0x48AB90
+}
+
+// gamemd 0x7730F0 WeaponTypeClass::~WeaponTypeClass() (deleting)
+WeaponTypeClass::~WeaponTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	Projectile = nullptr; // +0xA0
+	Warhead = nullptr;    // +0xAC
+	// Array's search (its slot 4) and DynamicVectorClass::RemoveItem
+	// inlined.
+	WeaponTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self); // 0x887568
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// Anim, DownReport and Report go next (their vector destructors
+	// inlined), then AbstractTypeClass::~AbstractTypeClass (0x4109C0).
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for WeaponTypeClass *: each is a

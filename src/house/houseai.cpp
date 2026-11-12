@@ -71,56 +71,6 @@ bool HouseClass::CanFillTaskForce(TeamTypeClass * type) const
 
 namespace {
 
-// MERGE: the upper range's fields SuperWeaponTypeClass::AIDefendAgainst
-// (+0xEC), PostClick (+0xEE), PreDependent (+0xF0) and RulesClass::
-// AISuperDefenseDistance (+0xEE4, leptons: the reader is INIClass::
-// ReadLeptons; YRpp declares a float, the executable compares an int) are
-// read only once their headers declare them under YRpp's names. Until then
-// a type is neither AIDefendAgainst nor PostClick, and the distance is 0.
-template<class Type>
-bool PostClickOf(Type const * type)
-{
-	if constexpr (requires { type->PostClick; }) {
-		return type->PostClick;
-	} else {
-		(void)type;
-		return false;
-	}
-}
-
-template<class Type>
-int PreDependentOf(Type const * type)
-{
-	if constexpr (requires { type->PreDependent; }) {
-		return type->PreDependent;
-	} else {
-		(void)type;
-		return -1;
-	}
-}
-
-template<class Type>
-bool AIDefendAgainstOf(Type const * type)
-{
-	if constexpr (requires { type->AIDefendAgainst; }) {
-		return type->AIDefendAgainst;
-	} else {
-		(void)type;
-		return false;
-	}
-}
-
-template<class Rules>
-int SuperDefenseDistanceOf(Rules const * rules)
-{
-	if constexpr (requires { rules->AISuperDefenseDistance; }) {
-		return static_cast<int>(rules->AISuperDefenseDistance);
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
-
 bool IsZeroCell(CellStruct const & cell)
 {
 	// CellStruct's operator== 0x50E470 against the zero cell at 0xA8EF98.
@@ -135,15 +85,15 @@ bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 	// The weapon is read from Supers unchecked, as the original.
 	SuperClass * const super = Supers.Items[index]; // +0x258
 	SuperClass * dependent = nullptr;
-	if (PostClickOf(super->Type)) { // +0x28, +0xEE
-		dependent = Supers.Items[PreDependentOf(super->Type)]; // +0xF0
+	if (super->Type->PostClick) { // +0x28, +0xEE
+		dependent = Supers.Items[super->Type->PreDependent]; // +0xF0
 		if (dependent != nullptr) {
 			super->ChronoMapCoords = dependent->ChronoMapCoords; // +0x62
 		}
 	}
 	Seam::SuperClass_ClickFire(super, this == CurrentPlayer, cell); // 0x6CB920
 	// The type is asked again after the launch.
-	if (PostClickOf(super->Type) && dependent != nullptr) {
+	if (super->Type->PostClick && dependent != nullptr) {
 		dependent->SetReadiness(false);                       // 0x6CB820
 		dependent->StopPreclickAnim(this == CurrentPlayer);   // 0x6CB830
 	}
@@ -160,7 +110,7 @@ bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 void HouseClass::DefendAgainstSuperWeapon(SuperClass * super, CellStruct const & cell)
 {
 	if (Type->MultiplayPassive || IsHumanPlayer || super == nullptr // +0x34 +0x1A6, +0x1EC
-		|| !AIDefendAgainstOf(super->Type)) { // +0x28, +0xEC
+		|| !super->Type->AIDefendAgainst) { // +0x28, +0xEC
 		return;
 	}
 	CellClass * const target = MapClass::Instance.GetCellAt(cell); // 0x5657A0
@@ -174,7 +124,7 @@ void HouseClass::DefendAgainstSuperWeapon(SuperClass * super, CellStruct const &
 	Vector3D<int> const offset(baseCoords.X - targetCoords.X, baseCoords.Y - targetCoords.Y,
 		baseCoords.Z - targetCoords.Z); // 0x41C230
 	int const distance = Math::Length(offset); // 0x41C380
-	if (distance > SuperDefenseDistanceOf(RulesClass::Instance)) { // +0xEE4, signed
+	if (distance > RulesClass::Instance->AISuperDefenseDistance) { // +0xEE4, signed
 		return;
 	}
 	int const probability = RulesClass::Instance->AISuperDefenseProbability.Items[AIDifficulty]; // +0xEC8[+0x184]

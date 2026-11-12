@@ -21,6 +21,7 @@
 // (RecoilData::Fire), 0x70ED10 (RecoilData::Update). Expected values worked
 // out by hand from the pseudocode (the tint curves in the comments).
 #include "game/globals.h"
+#include "w13a_lastingrules.h"
 #include "fakes.h"
 #include "house/houseclass.h"
 #include "techno/technoclass.h"
@@ -55,6 +56,8 @@ public:
 
 int main()
 {
+	// Type destructors tell the rules (w13a_lastingrules.h).
+	W13a::UseLastingRules();
 	static BuildingTypeClass type;  // TechnoTypeClass is abstract; a type is not copyable (its voxel caches)
 	TypedTechno techno{};  // value-initialized: every field starts at zero
 	techno.TypePtr = &type;
@@ -265,6 +268,7 @@ int main()
 	quick.Update();
 	Check("quick recoil over", quick.State == RecoilData::Inactive && quick.TravelSoFar == 0.0f);
 
+	W13a::UseLastingRules();
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

@@ -6,6 +6,7 @@
 // themselves (the Bink and VQA handles OwnerDraw::InitMovieHandle makes,
 // vtables 0x7EE0F4 and 0x7EE154) are not declared yet.
 
+#include "game/globals.h" // Unsorted::TacticalActive
 #include "runtime/vectorclass.h"
 
 // The movie names (YRpp MovieInfo::Array; the executable's vector is a
@@ -32,15 +33,6 @@ struct MovieUnlockableInfo
 	static MovieUnlockableInfo Allied[9]; // 0x832C30  eight and the end mark
 	static MovieUnlockableInfo Soviet[9]; // 0x832CA0  eight and the end mark
 };
-
-namespace Unsorted {
-
-// YRpp Unsorted::TacticalActive: whether the battlefield is updated and
-// drawn; cleared while a full-screen movie or dialog runs and restored
-// afterwards. MERGE: declared here until a shared header has it.
-extern bool TacticalActive; // 0xA8E378
-
-} // namespace Unsorted
 
 namespace Game {
 

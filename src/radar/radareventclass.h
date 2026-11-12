@@ -37,6 +37,11 @@ public:
 	static int LastEventIndex;
 	static int LastEventCursor;
 
+	// (?) Notes `cell` in the ring of last events as the newest (the
+	// cursor too), as the constructor does, without an event. A static
+	// with the cell's address in ECX. Named by behavior.
+	static void NoteLastEventCell(CellStruct const & cell);
+
 	// An event of kind `type` on `cell`, unless the kind suppresses near
 	// events (Kinds[type].SuppressNear) and an event of this kind lies
 	// fewer than its MinDistance cells away (the game's square root of

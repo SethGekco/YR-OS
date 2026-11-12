@@ -67,50 +67,18 @@ struct Two
 	int SavedCount;
 };
 
-// The upper range's fields, set where they are declared; each answers
-// whether it was.
-template<class Type>
-bool SetPostClick(Type & type, bool post, int dependent)
+void SetPostClick(SuperWeaponTypeClass & type, bool post, int dependent)
 {
-	if constexpr (requires { type.PostClick; type.PreDependent; }) {
-		type.PostClick = post;
-		type.PreDependent = dependent;
-		return true;
-	} else {
-		(void)type;
-		(void)post;
-		(void)dependent;
-		return false;
-	}
+	type.PostClick = post;         // +0xEE
+	type.PreDependent = dependent; // +0xF0
 }
 
-template<class Type>
-bool SetDefendAgainst(Type & type)
+void SetSuperDefense(RulesClass & rules, int distance, int probability)
 {
-	if constexpr (requires { type.AIDefendAgainst; }) {
-		type.AIDefendAgainst = true;
-		return true;
-	} else {
-		(void)type;
-		return false;
-	}
-}
-
-template<class Rules>
-bool SetSuperDefense(Rules & rules, int distance, int probability)
-{
-	if constexpr (requires { rules.AISuperDefenseDistance; rules.AISuperDefenseProbability; }) {
-		rules.AISuperDefenseDistance = distance;
-		rules.AISuperDefenseProbability.Clear();
-		for (int i = 0; i < 3; ++i) {
-			rules.AISuperDefenseProbability.AddItem(probability);
-		}
-		return true;
-	} else {
-		(void)rules;
-		(void)distance;
-		(void)probability;
-		return false;
+	rules.AISuperDefenseDistance = distance; // +0xEE4
+	rules.AISuperDefenseProbability.Clear();
+	for (int i = 0; i < 3; ++i) {
+		rules.AISuperDefenseProbability.AddItem(probability);
 	}
 }
 
@@ -234,7 +202,8 @@ void TestFireSW()
 		&& launch.Super == &supers[0] && !launch.IsPlayer);
 
 	// PostClick: the dependent weapon's readiness and animation.
-	if (SetPostClick(types[1], true, 0)) {
+	{
+		SetPostClick(types[1], true, 0);
 		supers[0].IsPresent = true;
 		supers[0].IsReady = true;
 		Unsorted::CurrentFrame = 300;
@@ -267,14 +236,16 @@ void TestDefend()
 	Unsorted::CurrentFrame = 400;
 	CellStruct const near{6, 5};
 
-	// Not AIDefendAgainst (or not declared yet): nothing.
+	// Not AIDefendAgainst: nothing.
 	computer.DefendAgainstSuperWeapon(&super, near);
 	Check("defend: a weapon not defended against", computer.PreferredDefensiveCellStartTime == -5);
 	// No weapon: nothing.
 	computer.DefendAgainstSuperWeapon(nullptr, near);
 	Check("defend: no weapon", computer.PreferredDefensiveCellStartTime == -5);
 
-	if (SetDefendAgainst(type) && SetSuperDefense(world.Rules, 256, 100)) {
+	{
+		type.AIDefendAgainst = true; // +0xEC
+		SetSuperDefense(world.Rules, 256, 100);
 		// A human house does nothing.
 		player.BaseCenter = CellStruct{5, 5};
 		player.DefendAgainstSuperWeapon(&super, near);

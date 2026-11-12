@@ -36,4 +36,16 @@ void IdentifyProcessor(int * family, bool * hasMMX, char * vendor, int size);
 // rather than 1). Named by behavior.
 bool AlwaysFalse();
 
+// (?) Ends the program with exit code `code` (the C runtime's exit,
+// 0x7CBDDC: atexit functions and static destructors run). A __fastcall
+// function (the code in ECX). Named by behavior.
+[[noreturn]] void Exit(int code);
+
+// (?) The shutdown before an emergency exit (239 bytes: quits the main
+// window, pumps its messages, closes what the session opened and frees the
+// game's data, through 0x5D4D50, 0x5DA720 and 0x6BE1C0). Not converted: a
+// pending seam (runtime/pending.h) whose test handler has the signature
+// void(). Named by behavior.
+void ShutDown();
+
 } // namespace Game

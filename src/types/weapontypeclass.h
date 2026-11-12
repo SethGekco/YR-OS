@@ -6,6 +6,7 @@
 
 class AnimTypeClass;
 class BulletTypeClass;
+class ParticleSystemTypeClass;
 class WarheadTypeClass;
 
 // A weapon's rules ([Weapons] in rulesmd.ini): an AbstractTypeClass
@@ -23,6 +24,12 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// The destructor (slot 8, the deleting variant): the expired pointer
+	// is announced (AbstractClass::AnnounceExpiredPointer, `removed`), the
+	// projectile and the warhead are cleared, the type leaves Array, then
+	// the member lists and AbstractTypeClass's part go.
+	~WeaponTypeClass() override;
 
 	// gamemd 0x7730E0 WeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WeaponType; }
@@ -53,6 +60,13 @@ public:
 	// (Ballistics::SpeedForRange). Nothing without a projectile.
 	void CalculateSpeed();
 
+	// (?) The speed a shot of this weapon flies at over `range`: for an
+	// arcing projectile (ROT 0) the speed it needs for that range under
+	// [AudioVisual] Gravity, or the floater gravity for a Floater
+	// (Ballistics::SpeedForRange), else the weapon's Speed. TechnoClass::Fire
+	// asks it with the distance to the target. Named by behavior.
+	int GetSpeed(int range) const;
+
 	int AmbientDamage = 0;                 // +0x98
 	int Burst = 0;                         // +0x9C   shots per salvo
 	BulletTypeClass * Projectile = nullptr; // +0xA0
@@ -65,7 +79,10 @@ public:
 	DynamicVectorClass<int> Report;        // +0xBC   YRpp TypeList<int>: the firing sounds (Items +0xC0, Count +0xCC)
 	DynamicVectorClass<int> DownReport;    // +0xD8   YRpp TypeList<int>: the sounds of a shot downwards (Count +0xE8)
 	DynamicVectorClass<AnimTypeClass *> Anim; // +0xF4  YRpp TypeList: the muzzle animations by facing (Count +0x104)
+	AnimTypeClass * OccupantAnim = nullptr; // +0x110  YRpp's name: the muzzle animation of a shot from a garrisoned building
 	AnimTypeClass * AssaultAnim = nullptr; // +0x114  YRpp's name: the animation an assaulting occupant's weapon shows
+	AnimTypeClass * OpenToppedAnim = nullptr; // +0x118  YRpp's name: the muzzle animation of a shot from an open-topped transport
+	ParticleSystemTypeClass * AttachedParticleSystem = nullptr; // +0x11C  YRpp's name: a particle system started with each shot
 	ColorStruct LaserInnerColor{};         // +0x120  a laser's colours (TechnoClass::CreateLaser)
 	ColorStruct LaserOuterColor{};         // +0x123
 	ColorStruct LaserOuterSpread{};        // +0x126
@@ -78,9 +95,13 @@ public:
 	bool Bright = false;                   // +0x12F  YRpp's name: its projectiles are bright
 	bool IsSonic = false;                  // +0x130  ... as the object's Wave
 	bool Spawner = false;                  // +0x131  the weapon launches the object's spawns
+	bool LimboLaunch = false;              // +0x132  YRpp's name: the firer itself becomes the projectile's payload
 	bool DecloakToFire = false;            // +0x133
 	bool CellRangefinding = false;         // +0x134  ranges are measured from the middle of the firer's cell
+	bool FireOnce = false;                 // +0x135  YRpp's name: the firer drops its target after one shot
 	bool NeverUse = false;                 // +0x136
+	bool RevealOnFire = false;             // +0x137  YRpp's name: the shot reveals the firer around itself
+	bool TerrainFire = false;              // +0x138  YRpp's name: the weapon can take a tree's or a rock's look (read at 0x772080)
 	int DisguiseFakeBlinkTime = 0;         // +0x13C  YRpp's name: frames a disguised firer shows through after a shot (read at 0x772080)
 	bool InfiniteMindControl = false;      // +0x140
 	bool FireWhileMoving = false;          // +0x141
@@ -92,10 +113,17 @@ public:
 	bool Camera = false;                   // +0x147  the weapon only looks (a spy plane's camera)
 	bool Charges = false;                  // +0x148
 	bool IsLaser = false;                  // +0x149
+	bool DiskLaser = false;                // +0x14A  YRpp's name: fires a floating disc's laser (DiskLaserClass::Fire)
 	bool IsBigLaser = false;               // +0x14C
 	bool IsHouseColor = false;             // +0x14D  a laser in the owner's LaserColor
 	char LaserDuration = 0;                // +0x14E  frames a laser shows
 	bool IonSensitive = false;             // +0x14F  the weapon is offline during an ion storm
 	bool AreaFire = false;                 // +0x150
+	bool IsElectricBolt = false;           // +0x151  fires a tesla bolt (TechnoClass::FireEBolt)
+	bool DrawBoltAsLaser = false;          // +0x152
+	bool IsAlternateColor = false;         // +0x153  the bolt's other colours
+	bool IsRadBeam = false;                // +0x154  fires a radiation beam (TechnoClass::FireRadBeam)
+	bool IsRadEruption = false;            // +0x155  fires the rad eruption (TechnoClass::FireRadEruption)
+	int RadLevel = 0;                      // +0x158
 	bool IsMagBeam = false;                // +0x15C  a magnetron's beam
 };
