@@ -142,13 +142,14 @@ void ScenarioClass::UpdateLighting()
 	}
 }
 
-// pending 0x4AE4C0 ScenarioClass::UpdateCellLighting()
-// Its body is a walk of the map's cells calling CellClass::UpdateCellLighting
-// (0x484680, converted); left a seam because every test that reaches
-// RecalcLighting would then walk a map those worlds do not have.
+// gamemd 0x4AE4C0 ScenarioClass::UpdateCellLighting()
 void ScenarioClass::UpdateCellLighting()
 {
-	Pending::Call<void>(0x4AE4C0);
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		cell->UpdateCellLighting(); // 0x484680
+	}
 }
 
 // gamemd 0x689760 ScenarioClass::GetGlobalVariable(int, bool *) const (?)
@@ -262,6 +263,8 @@ void ScenarioClass::SetFileName(char const * name)
 }
 
 #include "audio/audiocontroller.h"
+#include "graphics/surface.h"
+#include "pending/seams_upper.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
@@ -270,6 +273,7 @@ void ScenarioClass::SetFileName(char const * name)
 
 bool ScenarioClass::InputWasLockedBeforePause = false; // 0xB054CC
 int ScenarioClass::InputUnlockFrame = 0;               // 0xB07784
+int ScenarioClass::NewINIFormat = 0;                   // 0xA8ED7C
 
 // gamemd 0x684240 ScenarioClass::LockUserInput() (?)
 void ScenarioClass::LockUserInput()
@@ -296,6 +300,23 @@ void ScenarioClass::UnlockUserInput()
 	Unsorted::UserInputLocked = false;
 	InputManagerClass::Instance->DoSomething();
 	InputUnlockFrame = 0;
+}
+
+// gamemd 0x6842F0 ScenarioClass::ToggleDisplayMode(bool) (?)
+void ScenarioClass::ToggleDisplayMode(bool game)
+{
+	RectangleStruct const & window = DSurface::WindowBounds; // 0x886FB0
+	GameOptionsClass const & options = GameOptionsClass::Instance;
+	if (game) {
+		if (window.Width != options.ScreenWidth || window.Height != options.ScreenHeight) { // +0x24, +0x28
+			Seam::sub_560BF0(options.ScreenWidth, options.ScreenHeight); // tail call
+		}
+		return;
+	}
+	// Both sides must differ (&&, as in the original).
+	if (window.Width != options.ShellWidth && window.Height != options.ShellHeight) { // +0x2C, +0x30
+		Seam::sub_560BF0(options.ShellWidth, options.ShellHeight); // tail call
+	}
 }
 
 // gamemd 0x684060 ScenarioClass::PauseFor(int) (?)

@@ -10,8 +10,7 @@ struct SHPStruct;
 // from YRpp's ShapeButtonClass.h; only the members the converted methods
 // touch are declared. Converted from gamemd 0x69DFF0 / 0x69E050 / 0x69E060 /
 // 0x69DEA0 / 0x69DFC0 / 0x69E010 / 0x6CFCC0 / 0x6CFD40 / 0x69DCF0 /
-// 0x69DD30 / 0x69DDC0 / 0x69DE00 / 0x69DE70. MERGE: slot 27 (Draw,
-// 0x69DEB0) needs CC_Draw_Shape 0x4AED70; until then ControlClass's draws.
+// 0x69DD30 / 0x69DDC0 / 0x69DE00 / 0x69DE70 / 0x69DEB0 / 0x6D09C0.
 class ShapeButtonClass : public ToggleClass
 {
 public:
@@ -38,6 +37,22 @@ public:
 	// Frees the shape when it is owned (IsShapeLoaded) and there is one:
 	// ShapeData, IsShapeLoaded, Width and Height zeroed. Nothing otherwise.
 	void ClearShape();
+
+	// Slot 27 (+0x6C): ControlClass's draw first; false when it says no
+	// or there is no shape. Otherwise the shape's frame is drawn at the
+	// button's corner moved by DrawPosition, on the sidebar surface
+	// (UseSidebarSurface) or DSurface::Temp, clipped to the whole surface,
+	// through Drawer, translucent (flag 0x800) when IsAlpha: frame 2 while
+	// disabled; with UseFlash, 3 or 4 (IsOn) while IsToFlash shows, else
+	// 0 or 1 by IsOn; without, 0 or 1 by IsPressed. IsDrawn is set; true.
+	bool Draw(bool forced) override;
+
+	// (YRpp: SetToolTip) Registers `text` (a string table label) as the
+	// tool tip of `button` with the game's manager: the tip of the
+	// button's id is removed first, then one with the button's rectangle
+	// added. Nothing for a null button; the manager is not checked. A
+	// __fastcall static (button in ECX, text in EDX).
+	static void SetToolTip(ShapeButtonClass * button, char const * text);
 
 	// The number of command buttons the game keeps, and their names in
 	// the order FindIndex answers (the table at 0x8427D0).

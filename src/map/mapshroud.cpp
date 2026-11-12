@@ -11,6 +11,7 @@
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "pending/seams_middle.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -186,6 +187,71 @@ void MapClass::Reveal(HouseClass * house)
 	DisplayClass::Instance.UpdateAllSight(false, false); // 0x4ADCD0
 	RadarClass::Instance.sub_657CE0();
 	RedrawSidebar(2); // 0x4F42F0, called directly
+}
+
+// gamemd 0x577BB0 MapClass::ResetShroud(HouseClass *) (?)
+void MapClass::ResetShroud(HouseClass * house)
+{
+	if (house != nullptr) {
+		HouseClass::ArrayItems[house->ArrayIndex]->MapIsClear = false; // 0xA8022C; +0x241
+	}
+	// As in Reshroud: only for the player, or anyway without a house (the
+	// compiled-out complaint 0x4068E0, "We tried to reset the shroud
+	// without an owner", is dropped).
+	if (house != nullptr && house != HouseClass::CurrentPlayer) {
+		return;
+	}
+	// Unlike Reshroud, sight is neither taken back nor given again and the
+	// counters stay: only the flags go.
+	CellIteratorReset(); // in line, on this map
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) { // 0x578290
+		cell->AltFlags &= ~(static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog)); // +0x12C, & ~0x18
+		cell->Flags &= ~(static_cast<unsigned>(CellFlag::CenterRevealed) | static_cast<unsigned>(CellFlag::EdgeRevealed)); // +0x140, & ~3
+	}
+	DisplayClass::Instance.SeeGroundObjects(false, 0); // 0x4ADFF0
+	// The player is read unchecked, as in the executable.
+	HouseClass::CurrentPlayer->Visionary = 0; // 0xA83D4C; +0x240
+	RadarClass::Instance.sub_657CE0();
+	RedrawSidebar(2); // slot 14
+}
+
+// gamemd 0x577F30 MapClass::ClearShroud(HouseClass *) (?)
+void MapClass::ClearShroud(HouseClass * house)
+{
+	if (house != nullptr) {
+		HouseClass::ArrayItems[house->ArrayIndex]->MapIsClear = true; // 0xA8022C; +0x241
+	}
+	// As in Reveal: only for the player, or anyway without a house (the
+	// compiled-out complaint 0x4068E0, "We tried to clear the shroud
+	// without an owner", is dropped).
+	if (house != nullptr && house != HouseClass::CurrentPlayer) {
+		return;
+	}
+	// A network game (3 or 4) whose mode does not answer its slot 1 keeps
+	// three cells covered, as in Reveal.
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	bool const keep = (mode == 3 || mode == 4) && SessionClass::Instance.MPGameMode != nullptr // 0xA8B23C
+		&& !SessionClass::Instance.MPGameMode->vt_entry_04();
+	// The player is read unchecked; once Visionary nothing more happens.
+	if (HouseClass::CurrentPlayer->Visionary != 0) { // +0x240
+		return;
+	}
+	HouseClass::CurrentPlayer->Visionary = 1;
+	// The walk runs over the global map (its fields at 0x87F8DC on), the
+	// kept cells are this map's (+0xF4 and +0xF8 read for each cell).
+	Instance.CellIteratorReset(); // in line
+	for (CellClass * cell = Instance.CellIteratorNext(); cell != nullptr; cell = Instance.CellIteratorNext()) { // 0x578290
+		int const x = cell->MapCoords.X; // +0x24
+		int const y = cell->MapCoords.Y; // +0x26
+		if (keep && ((x == 7 && y == MapRect.Width + 5) || (x == 13 && y == MapRect.Width + 11)
+			|| (x == MapRect.Height + 13 && y == MapRect.Width - 15 + MapRect.Height))) {
+			continue;
+		}
+		// Each cell is mapped for the player through the display's slot 39.
+		Seam::DisplayClass_MapCellVisibility(&DisplayClass::Instance, &cell->MapCoords, HouseClass::CurrentPlayer);
+	}
+	RadarClass::Instance.sub_657CE0();
+	Instance.RedrawSidebar(1); // 0x4F42F0 on the global map
 }
 
 // gamemd 0x5673A0 MapClass::RevealArea1(CoordStruct *, int, HouseClass *, CellStruct, BYTE, BYTE, BYTE, BYTE)

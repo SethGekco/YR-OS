@@ -104,6 +104,107 @@ bool TerrainClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	return true;
 }
 
+#include "game/globals.h"
+#include "game/initialvalues.h"
+#include "radar/radarclass.h"
+#include "target/targetindex.h"
+
+DynamicVectorClass<TerrainClass *> & TerrainClass::Array = InitialValues::TerrainClass_Array; // 0xA8E988
+
+// gamemd 0x71BB90 TerrainClass::TerrainClass(TerrainTypeClass*, CellStruct)
+// The cell comes by address.
+TerrainClass::TerrainClass(TerrainTypeClass * type, CellStruct const & cell)
+	: ObjectClass() // 0x5F3900
+{
+	Animation.Value = 0;                                // +0xAC
+	Animation.HasChanged = false;                       // +0xB0
+	Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0xB4
+	Animation.Timer.TimeLeft = 0;                       // +0xBC
+	Animation.Rate = 0;                                 // +0xC0
+	Animation.Step = 1;                                 // +0xC4
+	Type = type;                                        // +0xC8
+	IsBurning = false;                                  // +0xCC
+	IsCrumbling = false;                                // +0xCD
+	unknown_rect_D0 = RectangleStruct{0, 0, 0, 0};      // +0xD0
+	Create_ID(); // 0x410230, through the interface at +0x04
+	Health = Type->Strength; // +0x6C; type +0xA0, unchecked
+	CellStruct const zero{InitialValues::g_b0ecf0, InitialValues::g_b0ecf2}; // 0xB0ECF0
+	if (cell.X != zero.X || cell.Y != zero.Y) {
+		CoordStruct const center{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+		if (!TerrainClass::Unlimbo(center, DirType(0))) { // 0x71D000, called directly
+			ObjectClass::UnInit(); // 0x5F65F0
+		}
+	}
+	// The timer again; its clock word (+0xB8) gets a stack word in the
+	// original (the centre's Y, or nothing set when no cell was given)
+	// and is left alone here.
+	Animation.Timer.StartTime = Unsorted::CurrentFrame;
+	Animation.Timer.TimeLeft = 0;
+	Animation.Rate = 0;
+	Array.AddItem(this); // inlined
+	// IndexClass::Add_Index inlined on the table at 0xB0E840; a table that
+	// cannot grow leaves the object out.
+	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
+}
+
+// gamemd 0x71BFB0 TerrainClass::Mark(MarkType)
+bool TerrainClass::Mark(MarkType mark)
+{
+	if (!ObjectClass::Mark(mark)) { // 0x5F5850
+		return false;
+	}
+	CellStruct buffer;
+	CellStruct cell = *GetMapCoords(&buffer); // slot 110
+	switch (mark) {
+	case MarkType::Up:
+		MapClass::Instance.RemoveContentAt(&cell, this); // 0x5687F0
+		break;
+	case MarkType::Down:
+	case MarkType::ChangeRedraw: {
+		MapClass::Instance.AddContentAt(&cell, this); // 0x5683C0
+		// As in Unlimbo: CoordsToClient straight into the object (+0xD8),
+		// then the view's corner added.
+		CoordStruct coords;
+		Point2D point{unknown_rect_D0.Width, unknown_rect_D0.Height};
+		TacticalClass::Instance->CoordsToClient(GetRenderCoords(&coords), &point); // slot 43; 0x6D2140
+		unknown_rect_D0.Width = point.X + TacticalClass::Instance->TacticalPos.X;   // +0xB0
+		unknown_rect_D0.Height = point.Y + TacticalClass::Instance->TacticalPos.Y;  // +0xB4
+		break;
+	}
+	default:
+		break;
+	}
+	return true;
+}
+
+// gamemd 0x71C930 TerrainClass::Limbo()
+bool TerrainClass::Limbo()
+{
+	if (!InLimbo) { // +0x81
+		CellStruct buffer;
+		CellStruct const at = *GetMapCoords(&buffer); // slot 110
+		for (int i = 0; i < 8; ++i) {
+			CellStruct around;
+			around.X = static_cast<short>(Unsorted::AdjacentCell[i & 7].X + at.X);
+			around.Y = static_cast<short>(Unsorted::AdjacentCell[i & 7].Y + at.Y);
+			// A byte: it wraps.
+			--MapClass::Instance.GetCellAt(around)->BlockedNeighbours; // +0x122
+		}
+		Point2D const leptons{Location.X, Location.Y}; // a copy of Location (+0x9C)
+		MapClass::Instance.GetTargetCell(leptons)->OccupationFlags &= ~0x40u; // +0x124
+	}
+	CellStruct buffer;
+	CellStruct const cell = *GetMapCoords(&buffer);
+	bool const result = ObjectClass::Limbo(); // 0x5F4D30
+	MapClass::Instance.GetCellAt(cell)->RecalcAttributes(-1); // 0x47D2B0
+	if (Unsorted::ScenarioInit == 0) { // 0xA8E7AC
+		MapClass::Instance.ResetZones(cell);           // 0x56D460
+		MapClass::Instance.RecalculateSubZones(cell);  // 0x584550
+		RadarClass::Instance.QueueCell(&cell);          // 0x6551C0
+	}
+	return result;
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for TerrainClass *: each is a
@@ -217,4 +318,87 @@ bool TerrainClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned 
 long TerrainClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+#include "drawing/shapedraw.h"
+#include "lighting/lightconvertclass.h"
+#include "techno/technoclass.h"
+
+ConvertClass * TerrainClass::TiberiumPalette = nullptr; // 0x87F6BC
+
+// gamemd 0x71C1B0 TerrainClass::DrawIt(Point2D const *, RectangleStruct const *) const
+void TerrainClass::DrawIt(Point2D const * location, RectangleStruct const * bounds) const
+{
+	CellStruct where;
+	CellClass * const cell = MapClass::Instance.GetCellAt(*GetMapCoords(&where)); // slot 110; 0x5657A0
+	SHPStruct * const image = GetImage(); // slot 27
+	if (image == nullptr) {
+		return;
+	}
+	int frame = 0;
+	if (Type->IsAnimated) { // +0xC8, +0x2B3
+		frame = Animation.Value; // +0xAC
+	} else if (IsCrumbling) { // +0xCD
+		frame = Animation.Value + 1; // the flag's byte added
+	} else if (Health < 2) { // +0x6C
+		frame = 1;
+	}
+	Point2D point = *location;
+	int const lift = TacticalClass::AdjustForZ(GetZ()); // slot 116; 0x6D20E0
+	if (cell->LightConvert == nullptr) { // +0x34
+		cell->InitLightConvert(nullptr, 0x10000, 0, 1000, 1000, 1000); // 0x483E30
+	}
+	ConvertClass * convert;
+	int brightness;
+	if (Type->SpawnsTiberium) { // +0x2B1
+		convert = TiberiumPalette; // 0x87F6BC
+		brightness = static_cast<short>(cell->Intensity_Normal); // +0x10A, a signed word
+		point.Y -= 0x10;
+	} else {
+		convert = cell->LightConvert;
+		brightness = static_cast<short>(cell->Intensity_Terrain); // +0x10C
+	}
+	unsigned const flags = Type->IsAnimated || IsCrumbling ? 0x2E00 : 0x4E00;
+	CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, bounds, flags, nullptr, -lift - 0xC, 2, // 0x4AED70; 0x887314
+		brightness, 0, nullptr, 0, 0, 0);
+	if (TechnoClass::DrawShadows) { // 0x822CF1
+		CC_Draw_Shape(DSurface::Temp, cell->LightConvert, image, image->Frames / 2 + frame, &point, bounds, flags | 1,
+			nullptr, -lift - 3, 0, 1000, 0, nullptr, 0, 0, 0);
+	}
+}
+
+// gamemd 0x71C360 TerrainClass::DrawAgain(Point2D const &, RectangleStruct const &) const
+void TerrainClass::DrawAgain(Point2D const & location, RectangleStruct const & bounds) const
+{
+	CellStruct where;
+	CellClass * const cell = MapClass::Instance.GetCellAt(*GetMapCoords(&where)); // slot 110; 0x5657A0
+	SHPStruct * const image = GetImage(); // slot 27
+	if (image == nullptr) {
+		return;
+	}
+	int frame = 0;
+	if (IsCrumbling) { // +0xCD
+		frame = Animation.Value + 1; // +0xAC, the flag's byte added
+	}
+	Point2D point = location;
+	int const lift = TacticalClass::AdjustForZ(GetZ()); // slot 116; 0x6D20E0
+	if (cell->LightConvert == nullptr) { // +0x34
+		cell->InitLightConvert(nullptr, 0x10000, 0, 1000, 1000, 1000); // 0x483E30
+	}
+	ConvertClass * convert;
+	int brightness;
+	if (Type->SpawnsTiberium) { // +0xC8, +0x2B1
+		convert = TiberiumPalette; // 0x87F6BC
+		brightness = static_cast<short>(cell->Intensity_Normal); // +0x10A
+		point.Y -= 0x10;
+	} else {
+		convert = cell->LightConvert;
+		brightness = static_cast<short>(cell->Intensity_Terrain); // +0x10C
+	}
+	CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, &bounds, 0xE00, nullptr, -lift - 4, 2, // 0x4AED70
+		brightness, 0, nullptr, 0, 0, 0);
+	if (TechnoClass::DrawShadows) { // 0x822CF1
+		CC_Draw_Shape(DSurface::Temp, cell->LightConvert, image, image->Frames / 2 + frame, &point, &bounds, 0x601,
+			nullptr, -lift - 2, 0, 1000, 0, nullptr, 0, 0, 0);
+	}
 }

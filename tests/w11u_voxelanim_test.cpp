@@ -1,9 +1,13 @@
 // A voxel debris piece's frame (VoxelAnimClass::Update): the countdown,
-// the tumble's answers (through the 0x439B00 seam), the bounce damage, the
-// meteor's gravity, and the ends on water and on land.
+// the tumble's answers (BounceClass::Update, 0x439B00, converted in wave
+// 12b and run as it is), the bounce damage, the meteor's gravity, and the
+// ends on water and on land.
 // VERIFIES 0x749F30 (VoxelAnimClass::Update)
 // Expected values worked out by hand from the disassembly; the bounce
-// damage's distance through the game's own TacticalClass::AdjustForZ.
+// damage's distance through the game's own TacticalClass::AdjustForZ. The
+// tumbles are set up for each answer: flat ground at level 0 whose slope
+// matrix (VoxelRampMatrix[0]) is the identity, no gravity unless a case
+// sets it, an elasticity of 1; every sum is exact in float.
 // Animations without a type stop at once but keep the loop delay and
 // flags they were given, which shows what was asked for.
 #include "fakes.h"
@@ -12,6 +16,7 @@
 #include "cell/cellclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "graphics/matrix3d.h"
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
@@ -147,44 +152,61 @@ void Test()
 	Check("told to die: gone, the duration untouched", !done->IsAlive && done->Duration == 5
 		&& DestroyedObjects.Count == destroyed + 1);
 
-	int answer = 0;
-	int tumbles = 0;
-	Pending::Handler bounce(0x439B00, [&answer, &tumbles](BounceClass * tumble) {
-		++tumbles;
-		tumble->Coords.X += 10.5f;
-		return answer;
-	});
+	// The slope matrix of flat ground: the identity, so a bounce keeps X
+	// and Y and reverses Z (times the elasticity).
+	Matrix3D & flat = VoxelRampMatrix[0];
+	Matrix3D const savedFlat = flat;
+	flat = Matrix3D{};
+	flat.row[0][0] = 1.0f;
+	flat.row[1][1] = 1.0f;
+	flat.row[2][2] = 1.0f;
 
-	// In flight: the duration counts down, the tumble moves on and the
-	// piece follows it (truncated).
+	// In flight: the duration counts down, the tumble moves on (10.5
+	// leptons east, 300 above the ground: no bounce, liveliness 10, the
+	// answer None) and the piece follows it (truncated).
 	TestPiece * const flying = MakePiece(type, here, 5);
-	answer = 0;
+	flying->Bounce.Velocity = Vector3D<float>{10.5f, 0.0f, 0.0f};
 	flying->Update();
-	Check("flight: one tumble, the duration down", tumbles == 1 && flying->Duration == 4 && flying->IsAlive);
+	Check("flight: the tumble moved once, the duration down", flying->Bounce.Coords.X == 1010.5f
+		&& flying->Duration == 4 && flying->IsAlive);
 	Check("flight: at the tumble's position", flying->Location == CoordStruct{1010, 2000, 300});
 
-	// A meteor gets the gravity back every frame.
+	// A meteor gets the gravity back every frame: the tumble takes 1.5 off
+	// the Z speed of -3, the meteor adds it again.
 	type.IsMeteor = true;
 	flying->Bounce.Gravity = 1.5;
 	flying->Bounce.Velocity.Z = -3.0f;
 	flying->Update();
-	Check("flight: a meteor's Z speed regains the gravity", flying->Bounce.Velocity.Z == -1.5f);
+	Check("flight: a meteor's Z speed regains the gravity", flying->Bounce.Velocity.Z == -3.0f);
 	type.IsMeteor = false;
 	flying->Bounce.Velocity.Z = -3.0f;
 	flying->Update();
-	Check("flight: an ordinary piece's does not", flying->Bounce.Velocity.Z == -3.0f);
+	Check("flight: an ordinary piece's does not", flying->Bounce.Velocity.Z == -4.5f);
 
-	// The tumble comes to rest: the duration ends.
-	answer = 2;
+	// The tumble comes to rest (no speed, no gravity: liveliness 0, the
+	// answer Impact): the duration ends.
+	flying->Bounce.Gravity = 0.0;
+	flying->Bounce.Velocity = Vector3D<float>{0.0f, 0.0f, 0.0f};
 	flying->Update();
 	Check("impact: the duration ends", flying->Duration == 0 && flying->IsAlive);
+
+	// A tumble 5 above the ground falling 10 goes under it: put on the
+	// ground, it bounces (the answer Bounce) going up at 10 and on at 10.5.
+	auto bouncer = [&here]() {
+		TestPiece * const piece = MakePiece(type, here, 5);
+		piece->Bounce.Coords.Z = 5.0f;
+		piece->Bounce.Velocity = Vector3D<float>{10.5f, 0.0f, -10.0f};
+		piece->Bounce.Elasticity = 1.0;
+		return piece;
+	};
 
 	// A bounce over water ends it too.
 	CellClass & cell = world.At(1000 / 256, 2000 / 256);
 	cell.Land = LandType::Water;
-	TestPiece * const skipping = MakePiece(type, here, 5);
-	answer = 1;
+	TestPiece * const skipping = bouncer();
 	skipping->Update();
+	Check("bounce on water: the tumble bounced", skipping->Bounce.Coords.Z == 0.0f
+		&& skipping->Bounce.Velocity.Z == 10.0f);
 	Check("bounce on water: the duration ends", skipping->Duration == 0);
 	cell.Land = LandType::Clear;
 
@@ -202,7 +224,7 @@ void Test()
 	cell.FirstObject = &nearOne;
 	nearOne.NextObject = &farOne;
 	farOne.NextObject = nullptr;
-	TestPiece * const bouncing = MakePiece(type, here, 5);
+	TestPiece * const bouncing = bouncer();
 	bouncing->Update();
 	// The tumble moved to 1010.5 first: 1010 against 1050 and 2030: 70.
 	Check("bounce: the near object hit with the type's own damage field", nearOne.Hits == 1
@@ -211,6 +233,7 @@ void Test()
 	Check("bounce: the far object not (90 + 40 = 130 away)", farOne.Hits == 0);
 	Check("bounce: the duration goes on", bouncing->Duration == 4);
 	cell.FirstObject = nullptr;
+	flat = savedFlat;
 
 	// The end on land: no ExpireAnim, no ore: it simply goes.
 	TestPiece * const landing = MakePiece(type, here, 1);

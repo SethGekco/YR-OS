@@ -11,7 +11,6 @@
 #include "display/displayclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
-#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "unit/unitclass.h"
 
@@ -165,7 +164,7 @@ void TacticalClass::JumpToPlayerBase()
 	}
 	if (DisplayClass::Instance.CurrentBuildingType != nullptr) { // 0x880990
 		CellStruct result;
-		Seam::DisplayClass_sub_4A91B0(&DisplayClass::Instance, &result, &CellZero); // 0x4A91B0 on 0x87F7E8
+		DisplayClass::Instance.SetCursorPos(&result, &CellZero); // 0x4A91B0 on 0x87F7E8
 	}
 	DisplayClass::Instance.SetObjectToFollow(nullptr); // 0x4AEB30
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0

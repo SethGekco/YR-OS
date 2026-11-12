@@ -558,7 +558,7 @@ void Test_CanLoad(World &)
 		site.Type.UnitAbsorb = false;
 		site.Type.InfantryAbsorb = true;
 		Check("absorb: a unit into an infantry absorber", site.Ask(&site.Unit, CanLoad) == Negative);
-		infantryType.Size = 1.0;
+		infantryType.TechnoTypeClass::Size = 1.0; // the field (InfantryTypeClass::Size() is slot 12)
 		Check("absorb: an infantry into one", site.Ask(&soldier, CanLoad) == Positive);
 		// A free link is not needed by an absorber.
 		UnitVisitor a;

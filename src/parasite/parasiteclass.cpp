@@ -293,6 +293,61 @@ void ParasiteClass::ExitUnit()
 	Victim = nullptr;
 }
 
+#include "locomotion/locomotionclass.h"
+
+// gamemd 0x62A980 ParasiteClass::TryInfect(FootClass*)
+// DamageDeliveryTimer's clock word (+0x3C) gets an uninitialized stack word
+// in the original, which carries no data; it is left alone here. The owner
+// is not checked for null.
+void ParasiteClass::TryInfect(FootClass * target)
+{
+	GrappleAnimFrame = 0; // +0x4C
+	GrappleAnimDelay = 0; // +0x50
+	GrappleState = 0;     // +0x48
+	if (GrappleAnim != nullptr) { // +0x44
+		GrappleAnim->UnInit(); // slot 62
+		GrappleAnim = nullptr;
+	}
+	if (GrappleAnimGotInvalid) { // +0x54
+		DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array; // 0xB0F5B8
+		int const index = watchers.FindItemIndex(this); // slot 4
+		if (index != -1) {
+			watchers.RemoveItem(index); // 0x45ADD0
+		}
+		GrappleAnimGotInvalid = false;
+	}
+	DamageDeliveryTimer.StartTime = Unsorted::CurrentFrame; // +0x38; 0xA8ED84
+	DamageDeliveryTimer.TimeLeft = 0;
+
+	if (CanInfect(target)) { // 0x62A8E0
+		CoordStruct const where = target->Location; // +0x9C
+		// The original raises a COM error (0x7DC720 with E_POINTER) for an
+		// owner without a locomotor; here such an owner is not moved.
+		if (Owner->Locomotor != nullptr) { // +0x674
+			Owner->Locomotor->Force_Track(-1, where); // ILocomotion slot 28
+		}
+		target->ParasiteEatingMe = Owner; // +0x694
+		Victim = target; // +0x28
+		return;
+	}
+
+	CoordStruct center;
+	CellClass * const cell = MapClass::Instance.GetCellAt(Owner->LastMapCoords); // 0x87F7E8; 0x5657A0; +0x55C
+	if (!Owner->Unlimbo(*cell->GetCoords(&center), static_cast<DirType>(0))) { // slot 54; cell slot 18
+		Owner->UnInit(); // slot 62
+		return;
+	}
+	Owner->vt_entry_48C(false, false, false, nullptr); // slot 291
+	CoordStruct location = Owner->Location;
+	int const range = Owner->LastSightRange; // +0x260
+	MapClass::Instance.RevealArea3(&location, range - 3, range + 2, false); // 0x567DA0
+	if (!Owner->HaveMegaMission()) { // slot 299
+		Owner->SetTarget(nullptr);              // slot 242
+		Owner->SetDestination(nullptr, true);   // slot 288
+	}
+	Owner->EnterIdleMode(false, true); // slot 289
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for ParasiteClass *: each is a

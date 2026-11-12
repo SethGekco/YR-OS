@@ -492,3 +492,60 @@ bool UnitClass::IsDeployedOrDeploying() const
 {
 	return Deployed || Deploying; // +0x6E0, +0x6E1
 }
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+
+// gamemd 0x744270 UnitClass::ReadyToNextMission() const
+bool UnitClass::ReadyToNextMission() const
+{
+	if (CurrentMission == Mission::Sticky || CurrentMission == Mission::Rescue) { // +0xAC
+		return false;
+	}
+	if (Deploying || Undeploying || Unloading) { // +0x6E1; +0x6E2; +0x6D1
+		return false;
+	}
+	if (QueuedMission != Mission::Enter) { // +0xB4
+		// Deliberate change: the original raises a COM error (0x7DC720 with
+		// E_POINTER) for a missing locomotor; here such a unit is not
+		// moving.
+		if (Locomotor != nullptr && Locomotor->Is_Moving_Now() // +0x674; ILocomotion slot 32
+			&& GetHeight() >= 0                                // slot 114
+			&& GetCurrentMission() != Mission::Guard           // slot 97, asked again for each test
+			&& (GetCurrentMission() != Mission::Attack || Target != nullptr) // +0x2B4
+			&& !unknown_bool_B8) {                             // +0xB8
+			return false;
+		}
+	}
+	if (!UnloadTimer.AreStates00()) { // +0x350; 0x4A51D0
+		return false;
+	}
+	// The non-const twin (0x65AD40) is what the executable calls.
+	TechnoClass * const link = const_cast<UnitClass *>(this)->GetNthLink(0);
+	if (link != nullptr) {
+		if (link->WhatAmI() == AbstractType::Building                       // slot 11
+			&& static_cast<BuildingClass *>(link)->Type->WeaponsFactory     // +0x520; +0x16BD
+			&& QueuedMission != Mission::Move && QueuedMission != Mission::Enter) {
+			return false;
+		}
+		return true;
+	}
+	// Leptons to a cell coordinate: divided by 256 toward zero, kept to
+	// 16 bits.
+	auto const cellOf = [](int leptons) {
+		return static_cast<short>((leptons + ((leptons >> 31) & 0xFF)) >> 8);
+	};
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x87F7E8; 0x565730
+	BuildingClass * const building = static_cast<BuildingClass *>(cell->GetBuilding()); // 0x47C520
+	if (building != nullptr && building->Type->WeaponsFactory) {
+		short const dx = static_cast<short>(cellOf(Location.X) - cellOf(building->Location.X)); // +0x9C
+		short const dy = static_cast<short>(cellOf(Location.Y) - cellOf(building->Location.Y)); // +0xA0
+		if (dx == 0 && dy == 1) {
+			return false;
+		}
+	}
+	return true;
+}

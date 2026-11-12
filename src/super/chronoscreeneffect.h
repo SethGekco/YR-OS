@@ -62,10 +62,45 @@ public:
 	static Surface * SavedComposite;
 
 	// (?) Twists the snapshot onto the composite surface for this frame of
-	// the effect (0x53BBA0; `back` is false in phase 1, true in phase 3).
-	// Not converted. Named by behavior; a __fastcall static with the flag
-	// in CL.
+	// the effect (`back` is false in phase 1, true in phase 3). The twist
+	// is worked out anew from 0: for `steps` frames (Duration when going
+	// back, else FullDuration - Duration) the speed grows by 0.002 and the
+	// angle by the speed (x87 doubles, chopped; stored as the floats
+	// TwistAngle and TwistSpeed). Both surfaces are locked at (0, 0); when
+	// both locks succeed every pixel of the composite surface's top
+	// Snapshot width x (Snapshot height - TopStripHeight) rectangle takes
+	// the snapshot pixel the twist brings there, faded toward white by
+	// alpha = steps * 255 / FullDuration (each 16-bit channel c becomes c
+	// + (max - c) * alpha >> 8). The twist of the pixel (x, y) from the
+	// centre (half the width and height, rounded toward zero): with t =
+	// (1 - (x * x + y * y) / (hw * hw + hh * hh)) * 5 and the angle a =
+	// t * t * TwistAngle, it reads the pixel at (cos a * x + sin a * y +
+	// hw, cos a * y - sin a * x + hh), truncated and clamped to the
+	// rectangle (Math's float-table sine and cosine). The pixel layout
+	// follows Drawing::GetColorMode(): 1 reads the pixel as 5-5-6 (red 5
+	// bits at 11, "green" 5 bits at 6, "blue" 6 bits; a quirk), 2 as
+	// 5-6-5 (DrawTwist565), anything else as 5-5-5. Both surfaces are
+	// unlocked at the end, whether or not the locks succeeded. Named by
+	// behavior; a __fastcall static with the flag in CL. The snapshot is
+	// read unchecked in the original; without one nothing happens here.
 	static void DrawTwist(bool back);
+
+	// (?) DrawTwist's 5-6-5 pixel walk: `height` rows of `width` pixels
+	// are written from `target` on (the row end skipping `targetSkip`
+	// pixels), each read from `source` (`sourcePitch` pixels to a row)
+	// where the twist brings it and faded by `alpha` (its low 16 bits) as
+	// DrawTwist describes, the angle multiplied in first: a = (TwistAngle
+	// * t) * t. A __fastcall (target in ECX, source in EDX). Named by
+	// behavior.
+	static void DrawTwist565(unsigned short * target, unsigned short const * source, unsigned alpha, int width,
+		int height, int targetSkip, int sourcePitch);
+
+	// (?) 0x7F5BFC, 32: the height of the strip of the screen the twist
+	// leaves out at the bottom of the snapshot (the tab bar's height:
+	// TabClass code at 0x6A5130 and 0x6D0680 reads it as well). MERGE: an
+	// initialized global of no declared class yet, kept here. Named by
+	// behavior.
+	static int TopStripHeight;
 
 	// One logic frame of the effect, by Status:
 	// 1: the twist (DrawTwist(false)); when Duration runs out, phase 2

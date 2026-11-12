@@ -5,6 +5,9 @@
 #include "runtime/structures.h"
 #include "runtime/timer.h"
 
+template<class T>
+class DynamicVectorClass;
+
 // The current scenario. Only the fields the converted functions touch are
 // declared; names from YRpp's ScenarioClass.h. Converted methods: gamemd
 // 0x68BCC0 / 0x68BD80.
@@ -36,6 +39,8 @@ struct ScenarioVariable
 };
 
 class CellClass;
+class INIClass;
+class ObjectClass;
 
 // A lighting setting of the map (YRpp ScenarioClass.h: TintStruct and
 // LightingStruct, 0x14 bytes): the tint in thousandths of full light, then
@@ -105,10 +110,26 @@ public:
 	// target and RecalcLighting gets -1, -1, -1, untinted.
 	static void UpdateLighting();
 
-	// The cells' lighting brought up to date (0x4AE4C0, a __fastcall
-	// static, still a seam): every cell of the map, in the cell walk's
-	// order, recomputes its own (CellClass::UpdateCellLighting).
+	// The cells' lighting brought up to date (a static in the executable,
+	// which never reads ECX): every cell of the map, in the cell walk's
+	// order (MapClass::CellIteratorReset / CellIteratorNext), recomputes its
+	// own (CellClass::UpdateCellLighting). The walk needs the map's cells.
 	static void UpdateCellLighting();
+
+	// (?) Puts `object` on the map at `cell` or as near it as it finds
+	// room: first `cell` itself, then, for each distance from `distance`
+	// up to 31, eight cells around it at that distance in turn (N, NE, E,
+	// SE, S, SW, W, NW, from a direction the scenario's randomizer picks;
+	// clamped into MapCoordBounds), then the same eight again each moved
+	// up to one cell either way at random. A cell is tried when it lies in
+	// the usable area (with the level), is not `cell` itself (after the
+	// first try) and holds no techno, or holds infantry and `object` is
+	// infantry: the object is unlimboed (slot 54, facing 0) at the cell's
+	// centre on the ground there. True once that worked; false when every
+	// distance up to 31 failed (or at once for a `distance` of 32 or more
+	// after the first try). A __fastcall free function in the executable
+	// (`object` in ECX, `cell` in EDX). Named by behavior.
+	static bool PlaceNear(ObjectClass * object, CellStruct const & cell, int distance);
 
 	// (?) The value of global variable `index` (0 to 49) into `*value`;
 	// false, and `*value` untouched, for an index outside that range.
@@ -122,6 +143,15 @@ public:
 	// 0x100 or 0x400). The index is not checked.
 	CoordStruct * GetWaypointCoords3D(CoordStruct * result, int index) const;
 
+	// (YRpp: ReadStartPoints) The map's [Header]: StartX, StartY, Width,
+	// Height and NumberStartingPoints (each -1 when the key is missing),
+	// NumCoopHumanStartSpots (its value kept when missing), and for each
+	// starting point n from 1 the point Waypoint<n> (0,0 when missing).
+	// Only eight points fit: the original writes further ones past the
+	// array (over HouseIndices and on); here they are read and dropped.
+	// Always true.
+	bool ReadStartPoints(INIClass & ini);
+
 	// The scenario's random number generator (trigger delays, ...). Seeded
 	// here with 0 only so the class stays default-constructible; the
 	// constructor that seeds it is not converted yet.
@@ -133,10 +163,19 @@ public:
 	Randomizer Random{0u};                // +0x218
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
+	// The map's [Header] (ReadStartPoints): the playable rectangle and the
+	// multiplayer starting points.
+	int StartX = 0;                       // +0x112C
+	int StartY = 0;                       // +0x1130
+	int Width = 0;                        // +0x1134
+	int Height = 0;                       // +0x1138
+	int NumberStartingPoints = 0;         // +0x113C
+	Point2D StartingPoints[8] = {};       // +0x1140
 	int HouseIndices[16] = {};            // +0x1180  starting position -> index into HouseClass::Array
 	// YRpp's name: the map's houses are played in teams (multiplayer
 	// alliances are then left alone, HouseClass::AllyAIHouses).
 	bool TeamsPresent = false;            // +0x11E0
+	int NumCoopHumanStartSpots = 0;       // +0x11E4  YRpp's name
 	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
 	WideChar const * MissionTimerTextCSF = nullptr; // +0x11F4  the timer's caption as shown (the string table's value)
 	char MissionTimerText[0x20] = {};     // +0x11F8  the caption's label
@@ -199,16 +238,51 @@ public:
 	// ends, the input is unlocked (UnlockUserInput's steps) unless it was
 	// locked before the pause, a stopped elapsed timer starts again and
 	// the sound resumes (Audio::Resume).
+	// (?) The multiplayer start cells, written to `out` (a vector built
+	// by this static in the original: the result in ECX). As many as the
+	// larger of the defined start waypoints (the first of waypoints 0..7
+	// that is unset ends them) and the lobby's players
+	// (NodeNameType::Array) less the observers plus the session's AI
+	// players: waypoint i for each i below that number that is set
+	// (waypoints past the eighth are read too, up to 701), then, while
+	// short, random cells: x in 10 .. Right - 10 plus the map's Left, y in
+	// 0 .. Bottom - 10 plus its Top plus 10 (MapCoordBounds; the y drawn
+	// first from Scenario's Random), each moved by MapClass::NearByLocation
+	// (wheeled, any zone, an 8 x 8 space, bridges allowed) and kept unless
+	// it comes back unset. A list that cannot grow keeps the loop going,
+	// as in the original. Named by behavior; the multiplayer modes place
+	// the houses' bases with it.
+	static void StartingCells(DynamicVectorClass<CellStruct> * out);
+
 	static void LockUserInput();
 	static void UnlockUserInput();
 	static void PauseFor(int seconds);
 	static void EndPause();
+
+	// (?) The display mode switched around a full-screen movie, named by
+	// behavior (its log lines: "Toggle display mode to %d x %d", "...back
+	// to shell"); a __fastcall with the flag in CL, kept here beside its
+	// neighbours. With `game` set, the game window
+	// (DSurface::WindowBounds) not already the options' ScreenWidth x
+	// ScreenHeight (either side different) is set to it; without, the
+	// window is set to ShellWidth x ShellHeight only when BOTH sides
+	// differ (a quirk: a window of the shell's width but another height,
+	// or the reverse, stays). The setting is 0x560BF0 (a seam), tail-called:
+	// its answer is passed on in EAX, which no caller reads. The log calls
+	// (0x4068E0) are compiled out and dropped. Called by
+	// TActionClass::PlayMovie (0x6E16D0): false before the movie, true
+	// after it.
+	static void ToggleDisplayMode(bool game);
 
 	// (?) Whether the input was locked when the first pause began.
 	static bool InputWasLockedBeforePause; // 0xB054CC
 	// (?) The frame after which the main loop unlocks the input by itself
 	// (Game::MainLoop 0x55D360); 0 for none.
 	static int InputUnlockFrame; // 0xB07784
+	// YRpp's name: the scenario file's [Basic] NewINIFormat. Below 4 a
+	// [Units] line gives its cell as one number (x + 128 * y); from 4 on
+	// as two (UnitClass::ReadINI).
+	static int NewINIFormat; // 0xA8ED7C
 
 	CDTimerClass ElapsedTimer;            // +0x614  on the SystemTimer clock: StartTime -1 while stopped, TimeLeft the ticks gathered so far
 	CDTimerClass PauseTimer;              // +0x620  on the SystemTimer clock
@@ -223,6 +297,7 @@ public:
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
 	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
+	bool IgnoreGlobalAITriggers = false;  // +0x34B4  YRpp's name: [Basic] IgnoreGlobalAITriggers (read at 0x689E90)
 	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
 	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
 	int AmbientCurrent = 0;               // +0x352C  the ambient light right now

@@ -15,8 +15,8 @@ struct MixHeaderData
 // A .MIX archive that has been opened: its directory, and the file data when
 // the whole archive was read into memory. All open archives form one list
 // (MIXes) searched front to back. Names and offsets from YRpp; only what the
-// converted methods touch is declared (MERGE: constructor 0x5B3C20 and
-// Bootstrap 0x5301A0 wait for the file classes).
+// converted methods touch is declared (MERGE: Bootstrap 0x5301A0 waits for
+// the file classes).
 class MixFileClass : public Node<MixFileClass>
 {
 public:
@@ -31,6 +31,45 @@ public:
 	};
 
 	MixFileClass() = default;
+
+	// Opens the archive `filename`: its header (the Blowfish key decrypted
+	// with `key`, the public key at 0x886980) and directory are read and
+	// the archive joins MIXes at the end. Not converted: it reads through
+	// the file and straw classes (CCFileClass, the key straws 0x633050..);
+	// a pending seam (runtime/pending.h) whose test handler has the
+	// signature void(MixFileClass *, char const *, void const *). The key
+	// is passed untyped: its class (constructor 0x5C6940) is not declared.
+	MixFileClass(char const * filename, void const * key);
+
+	// Slot 0 (+0x00): frees the name (a _strdup copy, free), the body when
+	// the archive allocated it (BufferAllocated), and the directory
+	// (operator delete), then leaves MIXes; GenericNode's part unlinks
+	// again (nothing left to do).
+	~MixFileClass() override;
+
+	// (?) The two archives of the neutral (movie-time) art: NTRLMD.MIX
+	// (0x884E58) and NEUTRAL.MIX (0x884E5C); null when not open.
+	static MixFileClass * NeutralMD; // 0x884E58
+	static MixFileClass * Neutral;   // 0x884E5C
+
+	// (?) The public key the archives' headers are decrypted with
+	// (0x886980, 0x204 bytes: two 0x100-byte numbers and an int). MERGE:
+	// a stand-in of its size; its class (constructor 0x5C6940) is not
+	// declared.
+	static unsigned char ArchiveKey[0x204]; // 0x886980
+
+	// (?) Closes NEUTRAL.MIX, then NTRLMD.MIX (each deleted through its
+	// slot 0, the pointer cleared; the release log line is compiled out).
+	// Answers true. Named by behavior (TActionClass's movie code calls it
+	// before a movie, 0x72DDB0).
+	static bool ReleaseNeutral();
+
+	// (?) Closes both neutral archives as ReleaseNeutral does, then opens
+	// NTRLMD.MIX and NEUTRAL.MIX again (new archives with the public key);
+	// false as soon as one cannot be allocated (its pointer null), true
+	// when both are open. Named by behavior (the movie code calls it
+	// after a movie, 0x72DEF0).
+	static bool LoadNeutral();
 
 	static List<MixFileClass> MIXes;  // 0xABEFD8
 	static CacheNode * CacheRoot;     // 0xABF00C (?)
@@ -75,6 +114,7 @@ public:
 	char const * FileName = nullptr;      // +0x0C
 	bool Blowfish = false;                // +0x10
 	bool Encryption = false;              // +0x11
+	bool BufferAllocated = false;         // +0x12 (?) the body in Buffer was allocated by the archive (the destructor frees it)
 	int CountFiles = 0;                   // +0x14
 	int FileSize = 0;                     // +0x18
 	int FileStartOffset = 0;              // +0x1C  where the body starts in the file

@@ -14,4 +14,10 @@ namespace Runtime {
 // executable the constructor is a thiscall function (the object in ECX).
 void ConstructArray(void * base, std::size_t size, int count, void (*construct)(void * object));
 
+// The matching "vector destructor iterator" (9 callers): calls `destroy`
+// on the `count` objects of `size` bytes at `base`, from the last one
+// down to the first; nothing for a count of zero or less. Also stdcall
+// with a thiscall destructor in the executable.
+void DestroyArray(void * base, std::size_t size, int count, void (*destroy)(void * object));
+
 } // namespace Runtime

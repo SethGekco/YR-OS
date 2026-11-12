@@ -167,3 +167,42 @@ unsigned VersionClass::Version_Number()
 	VersionInit = 1;
 	return Version;
 }
+
+#include <cstdio>
+
+VersionClass VersionClass::Instance; // 0xA8ECE0
+
+// gamemd 0x74FAE0 VersionClass::Version_Name()
+char const * VersionClass::Version_Name()
+{
+	// Minor_Version on this object, inlined.
+	if (!TextInit) {
+		ReadVersionText(VersionText);
+		TextInit = 1;
+	}
+	unsigned short minor;
+	if (!MinorInit) {
+		MinorVer = 1;
+		MinorInit = 1;
+		minor = 1;
+	} else {
+		minor = MinorVer;
+	}
+	// Major_Version on the global instance (0xA8ECE0), inlined.
+	VersionClass & global = Instance;
+	if (!global.TextInit) {
+		ReadVersionText(global.VersionText);
+		global.TextInit = 1;
+	}
+	unsigned short major;
+	if (!global.MajorInit) {
+		global.MajorVer = 1;
+		global.MajorInit = 1;
+		major = 1;
+	} else {
+		major = global.MajorVer;
+	}
+	// sprintf (0x7C8EF4) with "%d.%3.3d" (0x846368).
+	std::sprintf(VersionName, "%d.%3.3d", static_cast<int>(major), static_cast<int>(minor));
+	return VersionName;
+}

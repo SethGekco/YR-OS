@@ -2,8 +2,44 @@
 
 #include "types/technotypeclass.h"
 
+#include "runtime/crc.h"
+
 WarheadTypeClass ** WarheadTypeClass::ArrayItems = nullptr;
 int WarheadTypeClass::ArrayCount = 0;
+
+// gamemd 0x75DEC0 WarheadTypeClass::ComputeCRC(CRCEngine &) const
+void WarheadTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(Wall);             // +0x144
+	crc(Wood);             // +0x147
+	crc(Tiberium);         // +0x148
+	crc(unknown_bool_149); // +0x149
+	crc(Sparky);           // +0x14A
+	crc(Sonic);            // +0x14B
+	crc(Fire);             // +0x14C
+	crc(Conventional);     // +0x14D
+	crc(Rocker);           // +0x14E
+	crc(DirectRocker);     // +0x14F
+	crc(Bright);           // +0x150
+	crc(CLDisableRed);     // +0x151
+	crc(CLDisableGreen);   // +0x152
+	crc(CLDisableBlue);    // +0x153
+	crc(Deform);           // +0x98  the double overload
+	crc(DeformTreshold);   // +0x100
+	crc(ProneDamage);      // +0xF8
+	crc(Veinhole);         // +0x17B
+	crc(ShakeXlo);         // +0x17C
+	crc(ShakeXhi);         // +0x180
+	crc(ShakeYlo);         // +0x184
+	crc(ShakeYhi);         // +0x188
+	crc(&Locomotor, 0x10); // +0x15C  the bytes (0x4A1DE0)
+	for (double const verses : Verses) { // +0xA0, 11
+		crc(verses);
+	}
+	crc(AnimList.Count);   // +0x114
+	crc(InfDeath);         // +0x120
+}
 
 // gamemd 0x75E080 WarheadTypeClass::GetClassID(ClassID *) const
 long WarheadTypeClass::GetClassID(ClassID * id) const

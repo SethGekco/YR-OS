@@ -237,6 +237,9 @@ void BuildingClass::AfterDestruction()
 
 // gamemd 0x43BCF0 BuildingClass::~BuildingClass()
 // (from the disassembly)
+// gamemd 0x459F20 BuildingClass::~BuildingClass() (deleting)
+// (the vtable's entry: this destructor, then the memory freed when the
+// flag's low bit is set, which `delete` does here)
 BuildingClass::~BuildingClass()
 {
 	Audio8.EndLooping(); // +0x6B4; 0x406060

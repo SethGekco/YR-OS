@@ -34,7 +34,35 @@ struct SequenceStruct
 class InfantryTypeClass : public TechnoTypeClass
 {
 public:
+	// gamemd 0x524D40 InfantryTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::InfantryType; }
+
+	// Slot 12 (+0x30): the object's size in the executable, which the save
+	// code writes that many bytes of (0xED0).
+	// gamemd 0x524D50 InfantryTypeClass::Size() const
+	int Size() const override { return 0xED0; }
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source` with its height raised to
+	// the ground's (MapClass::GetZPos, asked again for the raise) when it
+	// lies below it.
+	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;
+
+	// Slot 31 (+0x7C): the type's extent in leptons: 0x55 wide and long,
+	// two levels high by the infantry code's own copy of the level height
+	// (0xA8F2CC).
+	CoordStruct * Dimension2(CoordStruct * result) const override;
+
+	// Slots 40 and 41 (+0xA0, +0xA4): InfantryTypeClass's vtable holds jump
+	// thunks (0x5247B0, 0x5247C0) to TechnoTypeClass's bodies.
+	bool CanUseWaypoint() const override;
+	bool CanAttackMove() const override;
+
+	// Slot 44 (+0xB0): a repair step of a soldier costs nothing.
+	// gamemd 0x5247A0 InfantryTypeClass::GetRepairStepCost() const
+	int GetRepairStepCost() const override { return 0; }
 
 	// Slot 16 (+0x40): mov eax, [ecx+0xDF8].
 	// gamemd 0x524D60 InfantryTypeClass::GetArrayIndex() const
@@ -43,6 +71,12 @@ public:
 	// All infantry types: the DynamicVectorClass<InfantryTypeClass*> at
 	// 0xA8E348.
 	static DynamicVectorClass<InfantryTypeClass *> Array;
+
+	// The index in Array of the type whose ID is `name` (compared without
+	// case), or -1. The names "<none>" and "none" (any case) answer -1
+	// before the search. Deliberate change: a null name answers -1 (the
+	// original compares it unchecked).
+	static int FindIndex(char const * name);
 
 	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
 	// own (0xA8F28C in the executable, made on the first call).
@@ -64,4 +98,5 @@ public:
 	bool Agent = false;        // +0xEC4  a spy: infiltrates Spyable buildings rather than Capturable ones
 	bool VehicleThief = false; // +0xEC6  hijacks vehicles; one inside a vehicle still counts toward the BuildLimit (HouseClass::CanBuild)
 	bool Deployer = false;     // +0xEC8  may deploy (InfantryClass::IsDeployed)
+	bool JumpJetTurn = false;  // +0xECB  YRpp's name; a jumpjet soldier that turns to fire cannot fire while its locomotor moves (InfantryClass::GetFireError)
 };

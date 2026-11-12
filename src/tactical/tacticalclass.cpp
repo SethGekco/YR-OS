@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/matrix3dmath.h"
 #include "graphics/surface.h"
@@ -675,4 +676,27 @@ void TacticalClass::SetBandEnd(Point2D const * point)
 		Band.Right = point->X;
 		Band.Bottom = point->Y;
 	}
+}
+
+// gamemd 0x72AD20 TacticalClass::ViewBounds(RectangleStruct*) (?)
+RectangleStruct * TacticalClass::ViewBounds(RectangleStruct * result)
+{
+	int left = 0;
+	if (!GameOptionsClass::Instance.SidebarMode && !Unsorted::ArmageddonMode) { // 0xA8EB7C (+0x1C); 0xA8ED6B
+		left = 0xA8;
+	}
+	result->X = left;
+	result->Y = 0;
+	result->Width = DSurface::WindowBounds.Width - 0xA8; // 0x886FB8
+	result->Height = DSurface::WindowBounds.Height - 0x20; // 0x886FBC
+	return result;
+}
+
+// gamemd 0x6DA360 TacticalClass::GetPlacementCell(CellStruct *, CellStruct const *, CellStruct const *) const (?)
+CellStruct * TacticalClass::GetPlacementCell(CellStruct * result, CellStruct const * cell,
+	CellStruct const * foundation) const
+{
+	(void)foundation;
+	*result = *cell;
+	return result;
 }

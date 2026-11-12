@@ -17,33 +17,6 @@
 
 #include <cstdlib>
 
-namespace {
-
-// MERGE: RulesClass::HarvesterLoadRate (+0x1520, [General], 2 from the
-// constructor 0x665650) and InfantryBlinkDisguiseTime (+0x1014, 0) are
-// not declared yet; until they are, the constructor's values are used.
-template<class Rules>
-int HarvesterLoadRateOf(Rules const * rules)
-{
-	if constexpr (requires { rules->HarvesterLoadRate; }) {
-		return rules->HarvesterLoadRate;
-	} else {
-		return 2;
-	}
-}
-
-template<class Rules>
-int InfantryBlinkDisguiseTimeOf(Rules const * rules)
-{
-	if constexpr (requires { rules->InfantryBlinkDisguiseTime; }) {
-		return rules->InfantryBlinkDisguiseTime;
-	} else {
-		return 0;
-	}
-}
-
-} // namespace
-
 // gamemd 0x746000 UnitClass::AStarAttempt(CellStruct const &, CellStruct const &)
 bool UnitClass::AStarAttempt(CellStruct const & from, CellStruct const & to)
 {
@@ -106,7 +79,7 @@ bool UnitClass::Harvesting()
 	if (Type->Weeder) { // +0xE0F
 		cell->ReduceVeins(); // 0x486E30
 		Tiberium.AddAmount(1.0f, 0); // +0x33C; 0x6C9690
-		restart(HarvesterLoadRateOf(RulesClass::Instance) * 3);
+		restart(RulesClass::Instance->HarvesterLoadRate * 3); // +0x1520;
 		return true;
 	}
 	int const tiberium = cell->GetContainedTiberiumIndex(); // 0x485010
@@ -120,7 +93,7 @@ bool UnitClass::Harvesting()
 		return false;
 	}
 	Tiberium.AddAmount(FPU::Chop_To_Float(static_cast<double>(taken)), tiberium);
-	restart(HarvesterLoadRateOf(RulesClass::Instance));
+	restart(RulesClass::Instance->HarvesterLoadRate); // +0x1520
 	return true;
 }
 
@@ -152,7 +125,7 @@ void UnitClass::UpdateDisguise()
 				// The clock word gets a stack word the executable never
 				// set; it is left as it is.
 				InfantryBlinkTimer.StartTime = Unsorted::CurrentFrame; // +0x1E0
-				InfantryBlinkTimer.TimeLeft = InfantryBlinkDisguiseTimeOf(RulesClass::Instance); // +0x1E8
+				InfantryBlinkTimer.TimeLeft = RulesClass::Instance->InfantryBlinkDisguiseTime; // +0x1E8; rules +0x1014
 				clear = true;
 				break;
 			}

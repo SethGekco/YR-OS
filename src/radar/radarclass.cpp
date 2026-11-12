@@ -6,7 +6,9 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "game/initialvalues.h"
 #include "runtime/fpu.h"
+#include "tactical/tacticalclass.h"
 
 RadarClass RadarClass::Instance;
 
@@ -142,6 +144,22 @@ Point2D * RadarClass::GetCrdOnRadar(Point2D * result, CoordStruct const * coords
 	}
 	result->X = x;
 	result->Y = y;
+	return result;
+}
+
+// gamemd 0x653760 RadarClass::CellAtPixel(CellStruct *, Point2D const *) const (?)
+CellStruct * RadarClass::CellAtPixel(CellStruct * result, Point2D const * pixel) const
+{
+	Point2D const point = *pixel;
+	CoordStruct coords;
+	CoordStruct const * const at = TacticalClass::Instance->ClientToCoords(&coords, point); // 0x6D2280
+	if (at->X == InitialValues::g_b04900 && at->Y == InitialValues::g_b04904 && at->Z == InitialValues::g_b04908) {
+		*result = CellStruct{InitialValues::g_b048c0, InitialValues::g_b048c2};
+		return result;
+	}
+	// ArmageddonMode (0xA8ED6B) is tested; both branches make the same call.
+	CellStruct cell;
+	*result = *TacticalClass::Instance->CoordsToCell(&cell, &point); // 0x6D6590
 	return result;
 }
 

@@ -8,15 +8,20 @@
 // Matrix3D functions (graphics/matrix3dmath.cpp, separately verified) in
 // the order the disassembly calls them, and screen positions come from
 // TacticalClass::CoordsToClient. The voxel draw (TechnoClass slot 273,
-// 0x706640) and CC_Draw_Shape (0x4AED70) are pending seams whose handlers
-// record the calls. The voxel camera's transform (0x754BE0, converted)
+// 0x706640) is a pending seam whose handler records the calls;
+// CC_Draw_Shape (0x4AED70) is converted (wave 12b) and draws for real,
+// read back through the spy of tests/w12u_shapespy.h (its palette is what
+// GetRemapColour answers while the seams are up). The voxel camera's transform (0x754BE0, converted)
 // copies VoxelDefaultMatrix, set to the identity here, so a recorded
 // transform is the part's own. The door goes through TechnoClass::DrawObject (0x705E00,
 // converted in wave 11b) to CC_Draw_Shape; what DrawObject does to it
 // (flags, depth less 2, light, tint) is worked out by hand from its
-// disassembly, with shadows switched off (TechnoClass::DrawShadows).
+// disassembly, with shadows switched off (TechnoClass::DrawShadows); the
+// depth it leaves through the spy's model of BitBlitClip's formula.
 #include "w11y_common.h"
+#include "w12u_shapespy.h"
 
+#include "convert/colorscheme.h"
 #include "airstrike/airstrikeclass.h"
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
@@ -66,36 +71,24 @@ void RecordVoxel(TechnoClass *, VoxelStruct const * voxel, int frame, int key, I
 	voxels.push_back(VoxelDraw{voxel, frame, key, cache, bounds, *location, *matrix, intensity, tint, unknown10});
 }
 
-// One CC_Draw_Shape call. The position is copied: DrawObject passes a
-// copy of its own.
-struct ShapeDraw
-{
-	Surface * Target;
-	ConvertClass * Convert;
-	SHPStruct * Shape;
-	int Frame;
-	Point2D Location;
-	RectangleStruct const * Bounds;
-	unsigned Flags;
-	int Remap;
-	int ZAdjust;
-	int ZGradient;
-	int Brightness;
-	int Tint;
-	SHPStruct * ZShape;
-	int ZFrame;
-	int ZOffsetX;
-	int ZOffsetY;
-};
-std::vector<ShapeDraw> shapes;
+// What CC_Draw_Shape drew while the seams are up (the spy's calls), and
+// the palette the building is drawn through.
+ShapeSpy::Spy * spy = nullptr;
+ShapeSpy::Palette * palette = nullptr;
 
-void RecordShape(Surface * surface, ConvertClass * convert, SHPStruct * shape, int frame, Point2D const * where,
-	RectangleStruct const * bounds, unsigned flags, int remap, int zAdjust, int zGradient, int brightness, int tint,
-	SHPStruct * zShape, int zFrame, int xOffset, int yOffset)
+std::vector<ShapeSpy::Drawn> Shapes()
 {
-	order.push_back('o');
-	shapes.push_back(ShapeDraw{surface, convert, shape, frame, *where, bounds, flags, remap, zAdjust, zGradient, brightness,
-		tint, zShape, zFrame, xOffset, yOffset});
+	return spy != nullptr ? spy->Draws() : std::vector<ShapeSpy::Drawn>{};
+}
+
+// What happened: `order`, then an 'o' for each shape drawn.
+std::vector<char> Order()
+{
+	std::vector<char> all = order;
+	if (spy != nullptr) {
+		all.insert(all.end(), spy->Count(), 'o');
+	}
+	return all;
 }
 
 struct Seams
@@ -104,23 +97,32 @@ struct Seams
 	{
 		TechnoClass::DrawShadows = false;
 		Matrix3D_MakeIdentity(&VoxelDefaultMatrix); // 0xB44318
+		spy = &Spy;
+		palette = &Palette;
+		ColorScheme::Array.Items[0]->LightConvert = Palette.Get();
 	}
 	~Seams()
 	{
 		TechnoClass::DrawShadows = SavedShadows;
 		VoxelDefaultMatrix = SavedCamera;
+		ColorScheme::Array.Items[0]->LightConvert = nullptr;
+		spy = nullptr;
+		palette = nullptr;
 	}
 	bool SavedShadows;
 	Matrix3D SavedCamera;
 	Pending::Handler Voxel{0x706640, &RecordVoxel};
-	Pending::Handler Shape{0x4AED70, &RecordShape};
+	ShapeSpy::Spy Spy;
+	ShapeSpy::Palette Palette;
 };
 
 void Clear()
 {
 	order.clear();
 	voxels.clear();
-	shapes.clear();
+	if (spy != nullptr) {
+		spy->Clear();
+	}
 }
 
 // The turret animation: records its draws and whether it was visible.
@@ -315,7 +317,7 @@ void Test_Tethered()
 	Check("tethered: at its screen position (CoordsToClient), cut to the rectangle", unit.At.X == client.X
 		&& unit.At.Y == client.Y && unit.Bounds == &Bounds);
 	Check("tethered: one in limbo and a building are not", away.Draws == 0 && other.BuildingDrawIts == 0);
-	Check("tethered: nothing else is drawn", order.empty());
+	Check("tethered: nothing else is drawn", Order().empty());
 
 	// Fog of war with a game window: MapClass::IsLocationFogged answers
 	// false, so the unit is still drawn.
@@ -345,8 +347,10 @@ void Test_Door()
 	Seams seams;
 	Site site;
 	FakeBuilding & building = site.Building;
-	Shape door(20, 20, 8);
+	ShapeSpy::Sprite door(20, 20, 8);
+	seams.Spy.Watch(door);
 	site.Type.DoorAnim = door.Get();
+	std::vector<ShapeSpy::Drawn> shapes;
 	site.Type.DoorStages = 4;
 	world.Rules.ConditionYellow = 0.5;
 	building.CurrentMission = Mission::Unload;
@@ -360,21 +364,21 @@ void Test_Door()
 	timer.ActionTimer.StartTime = Unsorted::CurrentFrame - 2;
 	timer.ActionTimer.TimeLeft = 8;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: one shape drawn", shapes.size() == 1);
 	if (shapes.size() == 1) {
-		ShapeDraw const & d = shapes[0];
+		ShapeSpy::Drawn const & d = shapes[0];
 		Check("door: the door at stage 1", d.Shape == door.Get() && d.Frame == 1);
-		Check("door: at the point, cut to the rectangle", d.Location.X == At.X && d.Location.Y == At.Y
-			&& d.Bounds == &Bounds);
-		// DrawObject: depth less 2, the temporary surface, no remap (the
-		// fake has no colour scheme), flags 0x600 | 0x800 | 0x2000 (depth
-		// gradient 0, not -1), the depth not written (no 0x4000).
-		CheckIs("door: 5 above the altitude, less 2", d.ZAdjust, -5 - altitude - 2);
+		Check("door: at the point (Bounds' corner is the origin)", d.Where.X == At.X && d.Where.Y == At.Y);
+		// DrawObject: depth less 2 on the Ground gradient, the temporary
+		// surface, the owner's palette (GetRemapColour), no remap, flags
+		// 0x600 | 0x800 | 0x2000 (depth gradient 0, not -1), the depth not
+		// written (no 0x4000).
+		CheckIs("door: 5 above the altitude, less 2", d.Depth, ShapeSpy::Spy::DepthAt(d.Pixel.Y, -5 - altitude - 2, 0));
 		CheckIs("door: the cell's light alone", d.Brightness, 600);
-		CheckIs("door: the flags", d.Flags, 0x600u | 0x800u | 0x2000u);
-		Check("door: the fixed words, no tint, no depth shape", d.Target == DSurface::Temp && d.Convert == nullptr
-			&& d.Remap == 0 && d.ZGradient == 0 && d.Tint == 0 && d.ZShape == nullptr && d.ZFrame == 0
-			&& d.ZOffsetX == 0 && d.ZOffsetY == 0);
+		CheckIs("door: the flags' blitter", d.Entry, palette->EntryFor(0x600u | 0x800u | 0x2000u));
+		Check("door: the fixed words, no tint, no depth shape", d.Target == DSurface::Temp
+			&& d.Convert == palette->Get() && d.Remap == nullptr && d.Tint == 0 && d.Column == 0 && d.Length == 1);
 	}
 	Check("door: no redraw asked while opening", !building.NeedsRedraw);
 	Clear();
@@ -382,10 +386,12 @@ void Test_Door()
 	// Damaged (40 of 100, yellow at 0.5): the damaged set with DamagedDoor.
 	building.Health = 40;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: damaged without DamagedDoor, the first set", shapes.size() == 1 && shapes[0].Frame == 1);
 	Clear();
 	site.Type.DamagedDoor = true;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: damaged with DamagedDoor, stage 1 of the second set", shapes.size() == 1 && shapes[0].Frame == 5);
 	Clear();
 	building.Health = 100;
@@ -393,11 +399,13 @@ void Test_Door()
 	// Closing (10), a quarter done: counted down, 4 - 1.
 	timer.State2 = false;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: closing, stage 3", shapes.size() == 1 && shapes[0].Frame == 3 && !building.NeedsRedraw);
 	Clear();
 	// Closing, done: stage 0 and a redraw asked.
 	timer.ActionTimer.StartTime = Unsorted::CurrentFrame - 8;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: closed, stage 0", shapes.size() == 1 && shapes[0].Frame == 0);
 	Check("door: closed, a redraw asked", building.NeedsRedraw);
 	Clear();
@@ -405,31 +413,29 @@ void Test_Door()
 	// Opening, done: 4 is held to 3.
 	timer.State2 = true;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: open, held to stage 3", shapes.size() == 1 && shapes[0].Frame == 3 && !building.NeedsRedraw);
 	Clear();
 	// At rest (00): stage 0, no redraw.
 	timer.State1 = false;
 	timer.State2 = false;
 	building.BuildingClass::Draw(At, Bounds);
+	shapes = Shapes();
 	Check("door: at rest, stage 0", shapes.size() == 1 && shapes[0].Frame == 0 && !building.NeedsRedraw);
 	Clear();
 	// Not unloading: no door.
 	building.CurrentMission = Mission::Guard;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("door: not unloading, nothing", order.empty());
+	shapes = Shapes();
+	Check("door: not unloading, nothing", Order().empty());
 }
 
 // The index into [ColorAdd] the air-strike tint uses: RulesClass's
-// LaserTargetColor when it is declared (set to 3 here), else entry 0.
-template<class Rules>
-int UseLaserTargetColor(Rules & rules)
+// LaserTargetColor (set to 3 here).
+int UseLaserTargetColor(RulesClass & rules)
 {
-	if constexpr (requires { rules.LaserTargetColor; }) {
-		rules.LaserTargetColor = 3;
-		return 3;
-	} else {
-		return 0;
-	}
+	rules.LaserTargetColor = 3; // +0x18A4
+	return 3;
 }
 
 struct Voxels
@@ -474,7 +480,7 @@ void Test_VoxelTurret()
 	// then the barrel (motion frame 0, the turret's key). Both moved out
 	// by TurretOffset / 8.
 	building.BuildingClass::Draw(At, Bounds);
-	Check("turret: turret, barrel", order == std::vector<char>{'v', 'v'});
+	Check("turret: turret, barrel", Order() == std::vector<char>{'v', 'v'});
 	if (voxels.size() == 2) {
 		VoxelDraw const & turret = voxels[0];
 		VoxelDraw const & barrel = voxels[1];
@@ -579,7 +585,7 @@ void Test_VoxelTurret()
 	type.BuildingAnimFrame[0].Count = 5;
 	building.Animation.Value = 3;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("build-up: nothing drawn", order.empty());
+	Check("build-up: nothing drawn", Order().empty());
 	type.Artillary = true;
 	building.BuildingClass::Draw(At, Bounds);
 	Check("build-up: Artillary draws", voxels.size() == 2);
@@ -593,12 +599,12 @@ void Test_VoxelTurret()
 	building.QueuedMission = Mission::Construction;
 	building.Animation.Value = 0;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("build-up: queued Construction counts", order.empty());
+	Check("build-up: queued Construction counts", Order().empty());
 	building.QueuedMission = Mission::None;
 	building.CurrentMission = Mission::Selling;
 	building.Animation.Value = 1;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("selling: nothing drawn past the first stage", order.empty());
+	Check("selling: nothing drawn past the first stage", Order().empty());
 	building.Animation.Value = 0;
 	building.BuildingClass::Draw(At, Bounds);
 	Check("selling: drawn at the first stage", voxels.size() == 2);
@@ -608,7 +614,7 @@ void Test_VoxelTurret()
 	// No turret voxel: the barrel alone, its own frame (5 % 4) and key.
 	type.TurretVoxel.VXL = nullptr;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel only: one draw", order == std::vector<char>{'v'});
+	Check("barrel only: one draw", Order() == std::vector<char>{'v'});
 	if (voxels.size() == 1) {
 		VoxelDraw const & barrel = voxels[0];
 		Check("barrel only: the barrel voxel, motion frame 1", barrel.Voxel == &type.BarrelVoxel && barrel.Frame == 1);
@@ -621,12 +627,12 @@ void Test_VoxelTurret()
 	// No barrel motion either: nothing.
 	type.BarrelVoxel.HVA = nullptr;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("no voxels: nothing drawn", order.empty());
+	Check("no voxels: nothing drawn", Order().empty());
 	type.TurretAnimIsVoxel = false;
 	type.TurretVoxel.VXL = reinterpret_cast<VoxLib *>(&parts.Marker);
 	type.BarrelVoxel.HVA = &parts.BarrelMotion;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("not a voxel turret: nothing drawn", order.empty());
+	Check("not a voxel turret: nothing drawn", Order().empty());
 }
 
 void Test_VoxelBarrel()
@@ -648,7 +654,7 @@ void Test_VoxelBarrel()
 
 	// Facing east: (8 + 28) % 32 = 4, the animation goes behind.
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim east: animation, then the barrel", order == std::vector<char>{'a', 'v'});
+	Check("barrel anim east: animation, then the barrel", Order() == std::vector<char>{'a', 'v'});
 	Check("barrel anim: drawn visible over the view, forced", anim.VisibleWhenDrawn
 		&& anim.Bounds == &DSurface::ViewBounds && anim.Forced && anim.Unknown == 0);
 	Check("barrel anim: hidden again", anim.Invisible);
@@ -665,7 +671,7 @@ void Test_VoxelBarrel()
 	// Facing west: (24 + 28) % 32 = 20, in front.
 	Face(building.PrimaryFacing, West);
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim west: the barrel, then the animation", order == std::vector<char>{'v', 'a'});
+	Check("barrel anim west: the barrel, then the animation", Order() == std::vector<char>{'v', 'a'});
 	Clear();
 
 	// 0x818CB4 clear: the animation is drawn as it is (hidden).
@@ -679,14 +685,14 @@ void Test_VoxelBarrel()
 	// Artillary.
 	building.Anims[static_cast<int>(BuildingAnimSlot::Turret)] = nullptr;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim: no animation, the barrel alone", order == std::vector<char>{'v'});
+	Check("barrel anim: no animation, the barrel alone", Order() == std::vector<char>{'v'});
 	Clear();
 	building.CurrentMission = Mission::Construction;
 	type.BuildingAnimFrame[0].Count = 5;
 	building.Animation.Value = 0;
 	type.Artillary = true;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim: being built up, nothing", order.empty());
+	Check("barrel anim: being built up, nothing", Order().empty());
 }
 
 } // namespace
@@ -695,6 +701,10 @@ int main()
 {
 	static World theWorld;
 	worldPointer = &theWorld;
+	// ColorScheme::Array[0], a scheme without a light convert: what
+	// TechnoClass::GetRemapColour (0x705D70, wave 12b) answers for an owner
+	// of colour 0 is null, as before.
+	new ColorScheme();
 	Test_BarrelMatrix();
 	Test_Tethered();
 	Test_Door();

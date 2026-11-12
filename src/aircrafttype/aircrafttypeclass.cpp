@@ -1,8 +1,22 @@
 #include "aircrafttype/aircrafttypeclass.h"
 
+#include "platform/stricmp.h"
 #include "types/technotypeclass.h"  // ClassID
 
 DynamicVectorClass<AircraftTypeClass *> AircraftTypeClass::Array;
+
+// gamemd 0x41CAA0 AircraftTypeClass::FindIndex(char const *)
+int AircraftTypeClass::FindIndex(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) { // 0xA8B228
+			if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24; 0x7C8D20
+				return i;
+			}
+		}
+	}
+	return -1;
+}
 
 // gamemd 0x41CB70 AircraftTypeClass::GetFoundationData(bool) const
 CellStruct * AircraftTypeClass::GetFoundationData(bool includeBib) const

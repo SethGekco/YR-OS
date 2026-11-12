@@ -14,6 +14,7 @@
 #include "foot/footclass.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
+#include "movie/movie.h"
 #include "pending/seams_execute.h"
 #include "sidebar/sidebarclass.h"
 #include "team/teamtypeclass.h"
@@ -163,10 +164,9 @@ struct Seams
 		// The radar's pictures, made anew by RadarClass::sub_655990
 		// (converted, wave 12a) for ResizePlayerView.
 		On(0x654650, [](RadarClass * self) { Note(0x654650u, self); });
-		On(0x54F720, [](InputManagerClass * self) { Note(0x54F720u, self); });
-		// ScenarioClass::RecalcLighting's last step but one (the cells'
-		// lighting), the lower range's.
-		On(0x4AE4C0, []() { Note(0x4AE4C0u); });
+		// The message pump the input manager's DoSomething (0x54F720,
+		// converted in wave 12b) runs twice.
+		On(0x5D4D50, []() { Note(0x5D4D50u); });
 		// The DSurface constructor ChronoScreenEffect::Start (converted,
 		// wave 12a) makes its snapshot with: the surface it answers is
 		// answers.Snapshot.
@@ -175,21 +175,16 @@ struct Seams
 			return answers.Snapshot;
 		});
 		// What the converted callees reach that is still pending: the
-		// map's Activate of SidebarClass::AddCameo, the base plan of
-		// HouseClass::RestartBaseAtConYard, the display call of
-		// TacticalClass::JumpToPlayerBase.
+		// map's Activate of SidebarClass::AddCameo. (The base plan of
+		// HouseClass::RestartBaseAtConYard, 0x5054B0, is converted since
+		// wave 12b; the tests read the plan.)
 		On(0x6D04F0, [](TabClass * self, int control) {
 			Note(0x6D04F0u, self, control);
 			return true;
 		});
-		On(0x5054B0, [](HouseClass * self) { Note(0x5054B0u, self); });
-		// TacticalClass::JumpToPlayerBase's call while a building is being
-		// placed (its answer is not read).
-		On(0x4A91B0, [](DisplayClass * self, CellStruct * result, CellStruct const * cell) {
-			Note(0x4A91B0u, self, int{cell->X}, int{cell->Y});
-			*result = *cell;
-			return result;
-		});
+		// (TacticalClass::JumpToPlayerBase's call while a building is being
+		// placed, DisplayClass::SetCursorPos 0x4A91B0, is converted since
+		// wave 12b and called directly; no test places a building there.)
 		// teams
 		On(0x65D8E0, [](TeamTypeClass * type, int waypoint) {
 			Note(0x65D8E0u, type, waypoint);
@@ -201,10 +196,20 @@ struct Seams
 		});
 		// movies
 		On(0x72DDB0, []() { Note(0x72DDB0u); });
-		On(0x72DEF0, []() { Note(0x72DEF0u); });
-		On(0x6842F0, [](bool flag) { Note(0x6842F0u, flag); });
-		On(0x5BF260, [](int movie, int theme, int first, int second, int third) {
-			Note(0x5BF260u, movie, theme, first, second, third);
+		// The display mode set by ScenarioClass::ToggleDisplayMode (0x6842F0,
+		// converted in wave 12b) around the movie: the size asked for (the
+		// window is left as it was, so a handler run twice leaves the same
+		// trace).
+		On(0x560BF0, [](int width, int height) {
+			Note(0x560BF0u, width, height);
+			return true;
+		});
+		// Game::PlayMovie, under Game::PlayMovieByIndex (0x5BF260, converted
+		// since wave 12b): the name, the theme, the four flags and whether
+		// the battlefield was running meanwhile.
+		On(0x5BED40, [](char const * name, int theme, char first, char second, char third, char fourth) {
+			Note(0x5BED40u, name, theme, int{first}, int{second}, int{third}, int{fourth},
+				Unsorted::TacticalActive ? 1 : 0);
 		});
 		On(0x5BF390, [](int movie, bool pause) { Note(0x5BF390u, movie, pause); });
 

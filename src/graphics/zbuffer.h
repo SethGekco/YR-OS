@@ -48,6 +48,24 @@ public:
 	void Fill(unsigned short value);
 	void FillRect(unsigned short value, RectangleStruct rect);
 
+	// Scrolls the view by (x, y) pixels: the ring's start (BufferOffset)
+	// moves x words and y rows; the columns that come into view are
+	// filled with the low word of `color` through the surface (whole
+	// surface columns, from the ring's old start column) and the rows
+	// that come into view are written directly (Blitter). A step longer
+	// than the view in either direction fills the whole surface and puts
+	// Unknown24 back to 0x8000; any other one lowers Unknown24 by y. The
+	// same code as ABuffer::BlitAt (0x410ED0), instruction for
+	// instruction.
+	void BlitAt(int x, int y, unsigned color);
+
+	// Sets the words of a view rectangle to 0xFFFF (the farthest depth),
+	// row by row, each row wrapping from BufferTail to BufferHead where it
+	// must (see Blitter for the words a short run loses). The rectangle's
+	// corner is found through the surface (Lock, then Unlock at once).
+	// ABuffer::BlitRect's code with 0xFFFF for 0x7F, the fills inlined.
+	void BlitRect(RectangleStruct rect);
+
 	// Writes `count` copies of `value` at `dest`: a leading word to align
 	// to a dword, then dword pairs, then a trailing word. (The trailing
 	// word is skipped when no dword pair was written and the leading word

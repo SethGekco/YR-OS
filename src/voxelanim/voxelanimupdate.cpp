@@ -2,6 +2,7 @@
 
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
+#include "bounce/bounceclass.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "game/globals.h"
@@ -10,7 +11,6 @@
 #include "map/mapclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_upper.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -98,7 +98,7 @@ void VoxelAnimClass::Update()
 					0.019245008972988385), 0.5))};
 			MakeAnim(Type->TrailerAnim, at, 1, 0x600u, 0);
 		}
-		int const bounce = Seam::BounceClass_Update(&Bounce); // 0x439B00, +0xB0
+		int const bounce = Bounce.Update(); // 0x439B00, +0xB0
 		if (Type->IsMeteor) { // +0x2D0
 			// A meteor gets its gravity back: it falls at its own speed.
 			Bounce.Velocity.Z = FPU::Chop_To_Float(FPU::Chop_Add(Bounce.Velocity.Z, Bounce.Gravity)); // +0xDC, +0xB8

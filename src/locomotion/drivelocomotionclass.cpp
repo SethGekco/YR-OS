@@ -4,6 +4,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "locomotion/drivetrack.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
@@ -21,6 +22,13 @@ const CoordStruct ZeroCoord{InitialValues::g_8a0790, InitialValues::g_8a0794, In
 // This file's copy of the height of a bridge (0x8A07C4, four levels once
 // the startup code has run).
 int & BridgeHeightCopy = InitialValues::g_8a07c4;
+
+// This file's copy of a level in leptons (0x8A07D0, set by the startup
+// code).
+int & LevelHeightCopy = InitialValues::g_8a07d0;
+
+// 0.3 as a float, widened (0x7E6240).
+double const SpeedLimit = 0.30000001192092896;
 
 bool Same(CoordStruct const & left, CoordStruct const & right)
 {
@@ -389,4 +397,46 @@ long DriveLocomotionClass::Save(IStream * stream, int clearDirty)
 long DriveLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x68
+}
+
+// gamemd 0x4AFE00 DriveLocomotionClass::Stop_Moving()
+void DriveLocomotionClass::Stop_Moving()
+{
+	DriveTrack::Stop_Moving(*this, ZeroCoord, SpeedLimit);
+}
+
+// gamemd 0x4B0C40 DriveLocomotionClass::Force_Track(int, CoordStruct)
+void DriveLocomotionClass::Force_Track(int track, CoordStruct coord)
+{
+	DriveTrack::Force_Track(*this, track, coord, ZeroCoord);
+}
+
+// gamemd 0x4B48D0 DriveLocomotionClass::Mark_All_Occupation_Bits(MarkType)
+void DriveLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+{
+	DriveTrack::Mark_All_Occupation_Bits(*this, mark, ZeroCoord);
+}
+
+// gamemd 0x4B4920 DriveLocomotionClass::Is_Moving_Here(CoordStruct)
+bool DriveLocomotionClass::Is_Moving_Here(CoordStruct to)
+{
+	return DriveTrack::Is_Moving_Here(*this, to, ZeroCoord, LevelHeightCopy);
+}
+
+// gamemd 0x4B4B00 DriveLocomotionClass::Will_Jump_Tracks()
+bool DriveLocomotionClass::Will_Jump_Tracks()
+{
+	return DriveTrack::Will_Jump_Tracks(*this);
+}
+
+// gamemd 0x4B4780 DriveLocomotionClass::Track_Point_Coord(Point2D const &, int &) (?)
+Point2D DriveLocomotionClass::Track_Point_Coord(Point2D const & offset, int & face) const
+{
+	return DriveTrack::Track_Point_Coord(*this, offset, face);
+}
+
+// gamemd 0x4B0AD0 DriveLocomotionClass::Mark_Track_Occupation(CoordStruct const &, MarkType) (?)
+void DriveLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, MarkType mark)
+{
+	DriveTrack::Mark_Track_Occupation(*this, coord, mark, ZeroCoord);
 }

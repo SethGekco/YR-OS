@@ -3,8 +3,13 @@
 #include "types/technotypeclass.h"
 
 #include "bullettype/bullettypeclass.h"
+#include "game/game.h"
 #include "game/initialvalues.h"
 #include "platform/stricmp.h"
+#include "rules/rulesclass.h"
+#include "runtime/crc.h"
+#include "trajectory/ballistics.h"
+#include "types/warheadtypeclass.h"
 
 DynamicVectorClass<WeaponTypeClass *> & WeaponTypeClass::Array = InitialValues::g_887568; // 0x887568
 
@@ -33,6 +38,43 @@ unsigned WeaponTypeClass::AllowedThreats() const
 	return threats;
 }
 
+// gamemd 0x772AE0 WeaponTypeClass::ComputeCRC(CRCEngine &) const
+void WeaponTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(AmbientDamage);   // +0x98
+	crc(IsSonic);         // +0x130
+	crc(TurboBoost);      // +0x145
+	crc(Supress);         // +0x146
+	crc(Camera);          // +0x147
+	crc(IsLaser);         // +0x149
+	crc(IsHouseColor);    // +0x14D
+	crc(Burst);           // +0x9C
+	if (Projectile != nullptr) {
+		crc(Projectile->Fetch_ID()); // the interface at +0x04, slot 4
+	}
+	crc(Damage);          // +0xA4
+	crc(Speed);           // +0xA8
+	if (Warhead != nullptr) {
+		crc(Warhead->Fetch_ID());
+	}
+	crc(ROF);             // +0xB0
+	crc(Range);           // +0xB4
+	crc(Report.Count);    // +0xCC
+	crc(DownReport.Count); // +0xE8
+	crc(Anim.Count);      // +0x104
+	crc(UseFireParticles); // +0x129
+	crc(Lobber);          // +0x12E
+	crc(LaserDuration);   // +0x14E  the char overload (0x4A1C10)
+	crc(IsBigLaser);      // +0x14C
+	crc(IsRailgun);       // +0x12D
+	crc(Charges);         // +0x148
+	crc(Bright);          // +0x12F
+	crc(UseSparkParticles); // +0x12A
+	crc(OmniFire);        // +0x12B
+	crc(DistributedWeaponFire); // +0x12C
+}
+
 // gamemd 0x772C90 WeaponTypeClass::GetClassID(ClassID *) const
 long WeaponTypeClass::GetClassID(ClassID * id) const
 {
@@ -42,6 +84,20 @@ long WeaponTypeClass::GetClassID(ClassID * id) const
 	// The four dwords 0x9FD219CA, 0x11D20F7B, 0x60007281, 0xB55B0508.
 	*id = ClassID{0x9FD219CA, 0x0F7B, 0x11D2, {0x81, 0x72, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+// gamemd 0x7729F0 WeaponTypeClass::CalculateSpeed()
+void WeaponTypeClass::CalculateSpeed()
+{
+	BulletTypeClass const * const projectile = Projectile; // +0xA0
+	if (projectile == nullptr || projectile->ROT != 0) { // +0x2DC
+		return;
+	}
+	double gravity = static_cast<double>(RulesClass::Instance->Gravity); // +0x16B8
+	if (projectile->Floater) { // +0x295
+		gravity = Game::GetFloaterGravity(); // 0x48ACF0
+	}
+	Speed = Ballistics::SpeedForRange(Range, gravity); // +0xB4; 0x48AB90; +0xA8
 }
 
 #include "runtime/vectorclass.h"

@@ -277,7 +277,7 @@ long ScriptTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	ConstructNoInit(); // 0x410960, then the vtables
 	return 0;
 }
 

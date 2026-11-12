@@ -11,7 +11,6 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_units.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -23,27 +22,6 @@
 #include "unittype/unittypeclass.h"
 
 namespace {
-
-// MERGE: HouseClass::ShipYardConst_1F1 (+0x1F1, YRpp's name) is not
-// declared in src/house/houseclass.h yet. Until it is, the flag reads false
-// and is not written: GotoClearSpot never takes the shipyard path.
-template<class House>
-bool ShipYardConstOf(House const * house)
-{
-	if constexpr (requires { house->ShipYardConst_1F1; }) {
-		return house->ShipYardConst_1F1;
-	} else {
-		return false;
-	}
-}
-
-template<class House>
-void ClearShipYardConst(House * house)
-{
-	if constexpr (requires { house->ShipYardConst_1F1; }) {
-		house->ShipYardConst_1F1 = false;
-	}
-}
 
 bool IsZeroCell(CellStruct const & cell)
 {
@@ -85,7 +63,7 @@ void StartDeployAnimation(UnitClass * unit, bool reverse)
 		AnimClass * const anim = GameNew<AnimClass>(unit->Type->DeployingAnim, unit->Location, 0, 1, 0x600u, 0, reverse); // +0x6BC
 		unit->DeployAnim = anim;
 		anim->SetOwnerObject(unit); // 0x424B50
-		anim->LightConvert = Seam::TechnoClass_GetRemapColour(unit); // slot 121; +0xD4
+		anim->LightConvert = unit->GetRemapColour(); // slot 121; +0xD4
 	}
 	AnimTypeClass * const type = unit->DeployAnim->Type; // +0xC8
 	unit->Animation.Value = type->Start; // +0xF8; type +0x2B4
@@ -184,7 +162,7 @@ bool UnitClass::GotoClearSpot()
 	bool shipyard = false;
 	for (int i = 0; i < rules->BuildConst.Count; ++i) { // +0x8AC (Items +0x8B0, Count +0x8BC)
 		if (rules->BuildConst.Items[i] == deploysInto) {
-			shipyard = ShipYardConstOf(GetOwningHouse()); // slot 15; house +0x1F1
+			shipyard = GetOwningHouse()->ShipYardConst_1F1; // slot 15; house +0x1F1
 			break;
 		}
 	}
@@ -214,13 +192,13 @@ bool UnitClass::GotoClearSpot()
 			if (!IsZeroCell(second)) {
 				SetDestination(MapClass::Instance.GetCellAt(second), true); // slot 288
 			}
-			ClearShipYardConst(GetOwningHouse());
+			GetOwningHouse()->ShipYardConst_1F1 = false; // slot 15; +0x1F1
 		}
 	} else if (Destination == nullptr) {
 		CoordStruct coords;
 		GetCoords(&coords); // slot 18
 		CellStruct here = Offset(CellOfCoords(coords), Unsorted::AdjacentCell[7]); // 0x42D510 with the cell at 0x89F6A4 (-1, -1)
-		if (Seam::BuildingTypeClass_CanPlaceHere(deploysInto, &here, nullptr)) { // slot 42
+		if (deploysInto->CanPlaceHere(&here, nullptr)) { // slot 42
 			Mark(MarkType::Down); // slot 73, 1
 			return true;
 		}
@@ -230,7 +208,7 @@ bool UnitClass::GotoClearSpot()
 				GetMapCoords(&mapCoords); // slot 110, asked anew each step
 				CellStruct const spot{static_cast<short>(offset[0] + mapCoords.X), static_cast<short>(offset[1] + mapCoords.Y)};
 				CellStruct corner = Offset(spot, Unsorted::AdjacentCell[7]);
-				if (Seam::BuildingTypeClass_CanPlaceHere(deploysInto, &corner, nullptr)) {
+				if (deploysInto->CanPlaceHere(&corner, nullptr)) {
 					// The building is tried with its corner one cell up and
 					// left; the unit heads for the spot itself.
 					SetDestination(MapClass::Instance.GetCellAt(spot), true);
@@ -287,7 +265,7 @@ void UnitClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool ign
 		// is going, for its speed type, on its bridge level.
 		CellStruct const anyCell{0, 0};
 		CoordStruct going;
-		Seam::FootClass_GetDestination(this, &going, nullptr); // slot 19
+		GetDestination(&going, nullptr); // slot 19
 		CellStruct const from = CellOfCoords(going);
 		CellStruct place;
 		MapClass::Instance.NearByLocation(place, from, Type->SpeedType, -1, static_cast<MovementZone>(0), OnBridge, 1, 1,
@@ -333,7 +311,7 @@ void UnitClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool ign
 	CellStruct fallback{0, 0};
 	CellStruct found{0, 0};
 	CoordStruct going;
-	Seam::FootClass_GetDestination(this, &going, nullptr); // slot 19
+	GetDestination(&going, nullptr); // slot 19
 	CellStruct const here = CellOfCoords(going);
 	CellClass * const hereCell = MapClass::Instance.GetCellAt(here);
 	// The height the covering-cell test looks from: four levels up on a
@@ -341,7 +319,7 @@ void UnitClass::Scatter(CoordStruct const & coords, bool ignoreMission, bool ign
 	// a buffer for this height.)
 	int const raised = (static_cast<unsigned char>(IsOnBridge(nullptr)) + static_cast<int>(hereCell->Level)) != 0 ? 4 : 0; // slot 47; +0x11B
 	CoordStruct buffer;
-	Seam::FootClass_GetDestination(this, &buffer, nullptr);
+	GetDestination(&buffer, nullptr);
 	int const height = InitialValues::g_b1d0b8 * raised; // 0xB1D0B8, one level's height in leptons
 	for (int i = 0; i < 8; ++i) {
 		int const direction = (i + start) & 7;

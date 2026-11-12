@@ -20,13 +20,44 @@ class HouseClass;
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
 // overrides with unconverted code are not declared and answer
 // AbstractClass's bodies meanwhile (MERGE): Load 0x6CDEF0 (slot 5), Save
-// 0x6CDFD0 (slot 6) and the destructor 0x6CE220 (slot 8). The constructor
-// (0x6CAF90) is not
-// converted either: the implicit one runs AbstractClass's and leaves this
-// class's fields alone, so a test value-initializes the object.
+// 0x6CDFD0 (slot 6) and the destructor 0x6CE220 (slot 8). The default
+// constructor runs AbstractClass's and leaves this class's fields alone
+// (a test value-initializes the object); the game's constructor (0x6CAF90)
+// is the one with a type and an owner.
 class SuperClass : public AbstractClass
 {
 public:
+	SuperClass() = default;
+
+	// A new instance of `type` for `owner`: no custom charge time, the
+	// recharge timer started now with nothing on it, no blink, no special
+	// sound pending (-1), able to be held, the chronosphere cell the zero
+	// cell, no animation, not present, one-time, ready or suspended, ready
+	// 100 frames before frame 0 (-100), no cameo charge state or charge
+	// drain state (-1). It gets an id and joins Array and the type and
+	// house notification lists.
+	SuperClass(SuperWeaponTypeClass * type, HouseClass * owner);
+
+	// YRpp HasChargeProgressed, a frame of the weapon's charge: a pending
+	// special sound counts down and plays at SpecialSoundLocation when it
+	// gets to 0; unless the player is aiming the superweapon type of index
+	// 4 (Unsorted::CurrentSWType) an animation is hidden and its start
+	// sound ended. False for a weapon that is not present, ready (not
+	// charge-drain), or suspended. A stopped timer answers whether the
+	// cameo charge state was set (it is then cleared). A running timer
+	// with time left answers whether the clock overlay picture (AnimStage)
+	// changed, keeping the new one. Time up: a charge-drain weapon that
+	// was draining starts charging again (state 0, the timer restarted
+	// with the full time), otherwise it is charging and ready (state 1);
+	// any other weapon becomes ready at this frame, with the announcer's
+	// line of its kind for the player (`isPlayer`). True in those cases.
+	bool HasChargeProgressed(bool isPlayer);
+
+	// (?) YRpp CreateChronoAnim: the weapon's animation is dropped (its
+	// loops run out, the notification entry goes) and [General]
+	// ChronoPlacement is played 5 leptons above `coords` instead, the
+	// weapon listed for the animation's death.
+	void CreateChronoAnim(CoordStruct coords);
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
 	// that is not a failure becomes 0 (S_OK). (No class of the chain
 	// packs fields of its own yet: MERGE.)
@@ -185,7 +216,11 @@ public:
 	CDTimerClass RechargeTimer;    // +0x30
 	WideChar const * UIName = nullptr; // +0x3C (?) the type's UIName, taken by Grant (YRpp: unused_3C)
 	bool BlinkState = false;       // +0x40
+	long long BlinkTimer = 0;      // +0x48 YRpp LARGE_INTEGER
+	int SpecialSoundDuration = 0;  // +0x50 frames until the type's SpecialSound plays, -1 for none
+	CoordStruct SpecialSoundLocation{}; // +0x54
 	bool CanHold;                  // +0x60
+	CellStruct ChronoMapCoords{};  // +0x62
 	AnimClass * Animation;         // +0x68
 	bool AnimationGotInvalid;      // +0x6C
 	bool IsPresent;                // +0x6D

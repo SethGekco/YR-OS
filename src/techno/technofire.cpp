@@ -7,11 +7,13 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
+#include "laserdraw/laserdrawclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missionclass.h"
 #include "parasite/parasiteclass.h"
 #include "spawn/spawnmanagerclass.h"
+#include "tactical/tacticalclass.h"
 #include "temporal/temporalclass.h"
 #include "types/technotypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -20,6 +22,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdlib>
+#include <new>
 
 // gamemd 0x6FC090 TechnoClass::GetFireErrorWithoutRange(AbstractClass *, int)
 int TechnoClass::GetFireErrorWithoutRange(AbstractClass * target, int weaponIndex)
@@ -430,4 +433,53 @@ void TechnoClass::GattlingRateDown(int count)
 		UnusedGattlingSoundController.Stop();
 		IsUnusedGattlingSoundPlaying = false;
 	}
+}
+
+// gamemd 0x6FD210 TechnoClass::CreateLaser(AbstractClass *, int, WeaponTypeClass *, CoordStruct const &)
+LaserDrawClass * TechnoClass::CreateLaser(AbstractClass * target, int weaponIndex, WeaponTypeClass * weapon,
+	CoordStruct const & coords)
+{
+	int const duration = weapon->LaserDuration; // +0x14E, sign-extended
+	ColorStruct inner;
+	ColorStruct outer{0, 0, 0};
+	if (weapon->IsHouseColor) { // +0x14D
+		ColorStruct const & house = Owner->LaserColor; // +0x21C; +0x56FC
+		outer = ColorStruct{static_cast<unsigned char>(house.R >> 1), static_cast<unsigned char>(house.G >> 1),
+			static_cast<unsigned char>(house.B >> 1)};
+		inner = house;
+	} else {
+		inner = weapon->LaserInnerColor; // +0x120
+		outer = weapon->LaserOuterColor; // +0x123
+	}
+	int zAdjust = 0;
+	CoordStruct source;
+	if (coords.X == 0 && coords.Y == 0 && coords.Z == 0) { // 0xB0EA90
+		CoordStruct flh;
+		source = *GetFLH(&flh, weaponIndex, CoordStruct{0, 0, 0}); // slot 44
+		if (WhatAmI() == AbstractType::Building) { // slot 11
+			// How far above its drawn position the building's FLH shows.
+			Point2D muzzle;
+			TacticalClass::Instance->CoordsToScreen(&muzzle, &source); // 0x887324; 0x6D1F10
+			CoordStruct drawn;
+			Point2D base;
+			TacticalClass::Instance->CoordsToScreen(&base, GetRenderCoords(&drawn)); // slot 43
+			zAdjust = muzzle.Y - base.Y;
+			if (zAdjust > 0) {
+				zAdjust = 0;
+			}
+		}
+	} else {
+		source = coords;
+	}
+	CoordStruct buffer;
+	CoordStruct const aim = (target != nullptr && (target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0)
+		? *static_cast<ObjectClass *>(target)->GetTargetCoords(&buffer) // slot 41
+		: *target->GetCenterCoords(&buffer); // slot 22
+	// operator new(0x5C) (0x7C8E17); the beam lists itself (0x54FE60).
+	LaserDrawClass * const laser = new (std::nothrow) LaserDrawClass(source, aim, zAdjust, 1, inner, outer,
+		weapon->LaserOuterSpread, duration, false, true, 1.0f, 0.0f); // +0x126
+	if (laser != nullptr && weapon->IsHouseColor) {
+		laser->IsHouseColor = true; // +0x20
+	}
+	return laser;
 }

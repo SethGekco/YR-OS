@@ -25,6 +25,15 @@ class Surface;
 //
 // (color/colorscheme.h holds PlayerColorToColorScheme, the table that maps
 // a player colour slot to an index into Array.)
+// (?) The theater's unit palette as read (UNIT<theater>.PAL, loaded and
+// widened to eight bits by Theater::Init, not converted): the palette the
+// [Colors] schemes are built over (RulesClass::Read_Colors). Named by
+// behavior; it lives here until the file system's palettes have a header
+// (MERGE, beside FileSystem::TEMPERAT_PAL).
+namespace FileSystem {
+extern BytePalette UnitPalette; // 0x886380
+} // namespace FileSystem
+
 class ColorScheme
 {
 public:

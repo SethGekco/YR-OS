@@ -189,6 +189,88 @@ void RadSiteClass::DecreaseRadiation()
 	}
 }
 
+#include "lighting/lightsourceclass.h"
+#include "scenario/scenarioclass.h"
+
+namespace {
+
+// A level times its factor, at most 2000 (the compare at 0x7EDAE0), then
+// _ftol.
+int Light_Level(int level, double factor)
+{
+	double value = FPU::Chop_Multiply(static_cast<double>(level), factor);
+	if (2000.0 < value) {
+		value = 2000.0;
+	}
+	return FPU::Ftol(value);
+}
+
+} // namespace
+
+// gamemd 0x65B580 RadSiteClass::Activate()
+// The timers' clock words (+0x2C, +0x38) get an uninitialized stack word
+// in the original, which carries no data; they are left alone here. A
+// zero delay faults in the original (division by zero); here it counts as
+// no steps, and no intensity step. A failed allocation of the light
+// source writes through null in the original; the allocation does not
+// fail here.
+void RadSiteClass::Activate()
+{
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	int const levelDelay = rules->RadLevelDelay; // +0x1810
+	int const lightDelay = rules->RadLightDelay; // +0x1814
+	RadLevelTimer.StartTime = Unsorted::CurrentFrame; // +0x28; 0xA8ED84
+	RadLevelTimer.TimeLeft = levelDelay;
+	RadLightTimer.StartTime = Unsorted::CurrentFrame; // +0x34
+	RadLightTimer.TimeLeft = lightDelay;
+
+	// The colour bytes (+0x1830..+0x1832), red and blue -128 in a snow
+	// theater, each times 1000 / 255 (signed, toward zero).
+	int red = rules->RadColor.R;
+	int const green = rules->RadColor.G;
+	int blue = rules->RadColor.B;
+	if (ScenarioClass::Instance->Theater == 1) { // 0xA8B230; +0x1258
+		red = -128;
+		blue = -128;
+	}
+	int const intensity = Light_Level(RadLevel, rules->RadLightFactor); // +0x4C; +0x1820
+	int const redLevel = Light_Level(red * 1000 / 255, rules->RadTintFactor); // +0x1828
+	int const greenLevel = Light_Level(green * 1000 / 255, rules->RadTintFactor);
+	int const blueLevel = Light_Level(blue * 1000 / 255, rules->RadTintFactor);
+	Tint[0] = redLevel;   // +0x58
+	Tint[1] = greenLevel; // +0x5C
+	Tint[2] = blueLevel;  // +0x60
+	Intensity = intensity; // +0x54
+	LevelSteps = levelDelay != 0 ? RadDuration / levelDelay : 0; // +0x50; +0x6C
+	IntensitySteps = lightDelay != 0 ? RadDuration / lightDelay : 0; // +0x64
+	IntensityDecrement = IntensitySteps != 0 ? intensity / IntensitySteps : 0; // +0x68
+
+	CoordStruct center;
+	MapClass::Instance.GetCellAt(BaseCell)->GetCoords(&center); // 0x5657A0; slot 18
+	if (LightSource == nullptr) { // +0x24
+		// operator new(0x4C).
+		LightSource = new LightSourceClass(center.X, center.Y, center.Z, SpreadInLeptons, intensity, redLevel,
+			greenLevel, blueLevel); // 0x554760; +0x48
+		LightSource->DetailLevel = 0; // +0x34
+		LightSource->Activate(false); // 0x554A60
+	} else {
+		LightSource->ChangeLevels(intensity, redLevel, greenLevel, blueLevel, false); // 0x554AA0
+	}
+	Radiate(); // 0x65B9C0
+}
+
+// gamemd 0x65BE90 RadSiteClass::DecreaseLight()
+// A zero RadDuration faults in the original (division by zero); here the
+// tint goes to 0.
+void RadSiteClass::DecreaseLight()
+{
+	int const left = RadTimeLeft; // +0x70
+	int const duration = RadDuration; // +0x6C
+	auto const scaled = [&](int tint) { return duration != 0 ? tint * left / duration : 0; };
+	LightSource->ChangeLevels(LightSource->LightIntensity - IntensityDecrement, scaled(Tint[0]), scaled(Tint[1]),
+		scaled(Tint[2]), false); // +0x24; +0x68; 0x554AA0
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for RadSiteClass *: each is a

@@ -475,11 +475,49 @@ public:
 	// Slot 255 (+0x3FC): the type has a turret, or one of the placed
 	// upgrades does.
 	bool HasTurret() const override;
+	// Slot 170 (+0x2A8): a building without a turret (slot 255) points at
+	// its target, from its centre; otherwise, and without a target, its
+	// facing (PrimaryFacing).
+	DirStruct * TurretFacing(DirStruct * buffer) const override;
+	// Slot 194 (+0x308): without a target the facing rounded to 1/256 of
+	// a turn; with a turret that is not a voxel the facing rounded to 1/32;
+	// otherwise the direction the building fires at the target in (slot
+	// 314). The two rounded answers write only the low word of `buffer`.
+	DirStruct * GetRealFacing(DirStruct * buffer) const override;
 	// Slot 281 (+0x464): the brightness the building is drawn with while
 	// it flashes: on every other pair of frames (bit 1 of the flash count)
 	// `intensity` goes up by 500, or down by 500 when it is over 1500.
 	// TechnoClass declares this slot, so this one is a real override.
 	int GetFlashingIntensity(int intensity) const override;
+	// Slot 19 (+0x4C): where a docker is sent: a helipad's, repair bay's
+	// or bunker's dock (slot 42), else the centre (slot 18).
+	CoordStruct * GetDestination(CoordStruct * result, TechnoClass * docker) const override;
+	// Slot 107 (+0x1AC): 0 (free) or 7 (no): the destination cell asked,
+	// for a building that can pack up and is on the map, whether its type
+	// can stand there (CellClass::CanThisExistHere with its SpeedType and
+	// owner), otherwise the type's placement question (slot 42).
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
+	// Slot 38 (+0x98): not while drained by a tower or Unsellable; yes
+	// for a built-up building playing a state animation, unless being built
+	// or sold; yes for a firestorm wall while its owner's firestorm is off.
+	bool CanBeSold() const override;
+	// Slot 40 (+0xA0): not while EMP-locked; yes for a unit factory
+	// (slot 161); a construction yard only for a human, outside the
+	// campaign, with MCVRedeploy and not mind controlled; then whether the
+	// type packs up into a vehicle.
+	bool IsControllable() const override;
+	// Slot 289 (+0x484): placed in a running game for the first time
+	// (`initial`, outside setup and Armageddon mode), the build-up state
+	// and Construction; otherwise the idle state and Guard. False.
+	bool EnterIdleMode(bool initial, bool unused) override;
+	// Slot 295 (+0x49C): the radar redraws the foundation's pixels.
+	void RadarTrackingFlash() override;
+	// Slot 184 (+0x2E0): every live unit heading for a point on this
+	// building, with no destination object or this one, scatters.
+	void GotHijacked() override;
+	// Slot 310 (+0x4D8), YRpp's name: the distance in leptons from the
+	// object (slot 18) to the dock it would use here (slot 42), truncated.
+	virtual int DistanceToDockingCoord(ObjectClass * object) const;
 	// Slot 9 (+0x24): TechnoClass's body; the owner's country index is
 	// noted (OwnerCountryIndex) and the owner counts the building
 	// (HouseClass::AddTracking). With a type: Health and EstimatedHealth
@@ -530,15 +568,62 @@ public:
 	// (GetVoxelBarrelOffsetMatrix), the turret animation drawn behind or
 	// in front of it.
 	virtual void Draw(Point2D const & point, RectangleStruct const & rect);
+	// Slot 314 (+0x4E8), one of BuildingClass's own (YRpp: FireAngleTo,
+	// which types the target ObjectClass; the caller hands it Target): the
+	// direction from the firing point to `target`'s centre. The firing
+	// point is the centre moved by the type's PrimaryFirePixelOffset,
+	// unless that is (0xFFFF, 0xFFFF), else by the turret animation's
+	// position unless that is (0, 0), each turned into leptons by the
+	// tactical view (ApplyMatrix_Pixel).
+	virtual DirStruct * FireAngleTo(DirStruct * buffer, AbstractClass * target) const;
+	// Slot 315 (+0x4EC), YRpp Destory: the building is destroyed by
+	// `killer` (`noSurvivor`: no one escapes), `cell` the first foundation
+	// cell offset. Pure: BuildingClass's body (0x4415F0) is not converted
+	// (tests/fakes.h records the call).
+	virtual void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell) = 0;
+	// What is drawn over a selected building (YRpp's name). First the cell
+	// of the position is asked for (slot 110; the answer is not read).
+	// While selected, with the player at this computer allied to the owner
+	// or among DisplayProductionTo (a spy went in): the extra information
+	// of slot 278 (BuildingClass's entry is TechnoClass's body, 0x70AA60)
+	// 10 pixels left of and below `location`. With the player in
+	// DisplayProductionTo, while selected: the sidebar picture (slot 38 of
+	// the slot-33 type) of what the factory makes (a human owner's primary
+	// factory of the type's Factory kind and Naval flag, else Factory) on
+	// DSurface::Temp through PALETTE_PAL at `location`, cut to `bounds`
+	// (flags 0xE00, brightness 1000). YRpp declares it const, answering an
+	// int: the executable leaves nothing meaningful in EAX.
+	void DrawInfoTipAndSpiedSelection(Point2D const * location, RectangleStruct const * bounds);
 	// (?) YRpp's name. The barrel voxel's transform for BarrelAnimIsVoxel:
 	// moved to the building's pivot, turned by the facing, moved to the
 	// rotate pivot, pitched by the barrel's facing, moved to the pitch
 	// pivot and scaled by VoxelBarrelScale; written to `result`.
 	Matrix3D * GetVoxelBarrelOffsetMatrix(Matrix3D * result);
-	// Slot 91 (+0x16C). Pure: BuildingClass's body (0x442230) is not
-	// converted.
+	// Slot 91 (+0x16C): a building hit by `attacker`. Hitting itself
+	// does nothing unless the attacker's type has DamageSelf; a laser
+	// fence (unless `ignoreDefenses`) and an Immune bridge repair hut take
+	// nothing. Before that the attacker is reported to the owner (LATime,
+	// LAEnemy, BaseIsAttacked) unless the building is a strange one, and
+	// the radio contacts are listed. With health left TechnoClass's body
+	// (0x701900) deals the damage; on NowYellow the natural particle
+	// system spawns half as slowly again, NowYellow and NowRed sound the
+	// rules' BuildingDamageSound (a type without its own DamageSound) and
+	// a Sparky warhead sets the rules' OnFire animations on the foundation
+	// cells at random; NowDead empties the bunker, the capture manager and
+	// the locomotor link, kills the docked units next to it (or on a
+	// helipad) with C4Warhead and sends the others away, ejects the
+	// occupants, puts the light out and destroys the building (slot 315),
+	// and a planted C4 finishes it off. A building no longer alive answers
+	// NowDead. A hit that did something has the owner told (not for an
+	// Insignificant type or a strange building), remembers the attacker's
+	// house in OwnerCountryIndex, and makes a building that is not being
+	// sold and has a weapon 0 without an AA projectile and no target in
+	// reach turn to a random facing (an aircraft attacker, or a human
+	// owner without PlayerReturnFire) or take the attacker as target; the
+	// damaged animations follow the health, and a change of picture asks
+	// for a redraw.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
 	// Slot 168 (+0x2A0): TechnoClass's test, and no Sensors type of
 	// another house on the foundation or the ring of cells around it: on
 	// each cell from one before the building's own cell to its width and
@@ -697,6 +782,16 @@ public:
 	// nothing for an empty name. Named by behavior.
 	void PlayAnimOfSlot(BuildingAnimSlot slot, bool damaged, bool garrisoned, int effectDelay);
 
+	// The building's frame step: the state animation (Animation) steps on
+	// its timer; the animations take the building's light and
+	// translucency; the repair depot's idle, the bio reactor's full and
+	// empty, the ore silo's fill, the refinery's storage and the
+	// superweapon's charged animations change with what they show; a
+	// state animation at its last frame makes the building ready to
+	// commence and one past it starts over; the turret animation follows
+	// PrimaryFacing.
+	void UpdateAnimations();
+
 	// Switches the animations between the damaged and the undamaged set:
 	// when that changes IsDamaged, every slot that has an animation plays
 	// the other set's name (Damaged or Anim) when the type has one, the
@@ -721,6 +816,28 @@ public:
 	// link, TankBunkerState goes back to 0 and the bunker guards (slot
 	// 122).
 	void ClearBunker();
+
+	// A tank bunker throws its vehicle out: the two lids go, the walls-down
+	// sound and the open lids come (whether a vehicle is inside or not).
+	// With no vehicle, TankBunkerState goes back to 0 and the bunker
+	// guards. With a unit: it forgets the link, its locomotor is switched
+	// on and pushed one cell toward the south-west, its speed restored,
+	// and it moves to a free cell near the cell south-west of the
+	// bunker's; then the bunker forgets it, goes back to state 0, guards
+	// and tells its first link NotifyUnlink. Another kind of object stays
+	// linked and nothing more happens.
+	void EmptyBunker();
+
+	// One step of a tank bunker taking in its vehicle (BunkerLinkedItem,
+	// else the first radio link; not a unit: back to state 0 and guard),
+	// by TankBunkerState: 0 once the unit rests on the bunker, scatter
+	// whatever else is on the foundation; 1 once nothing else is there,
+	// turn the unit to face the centre; 2 once turned, track it into the
+	// centre (a track by facing); 3 once at rest there, turn it south;
+	// 4 once turned, close the lids (Special, SpecialTwo); 5 link the two,
+	// take the unit out of its group and the selection, make it guard and
+	// play BunkerWallsUpSound. 6 and above do nothing.
+	void UpdateBunker();
 
 	// (?) What an upgrade does to the building. First, unless it is at
 	// full Strength already: Health becomes the type's Strength, a damaged

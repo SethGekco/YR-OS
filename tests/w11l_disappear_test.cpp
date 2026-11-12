@@ -2,8 +2,8 @@
 // VERIFIES 0x44EBF0 (BuildingClass::Disappear)
 //
 // Expected values by hand from the disassembly. HouseClass 0x4FAA10 (the
-// house abandoning a production) is a pending seam: the handler records
-// what it was asked and whether the building counted as off the map then.
+// house abandoning a production) is converted (wave 12b, middle range): the
+// tests see what it does to the house's factories.
 #include "w10a_world.h"
 
 #include "building/buildingclass.h"
@@ -14,21 +14,10 @@
 #include "trigger/destroyedobjects.h"
 #include "unittype/unittypeclass.h"
 
-#include <vector>
 
 using namespace W10a;
 
 namespace {
-
-struct Abandoned
-{
-	HouseClass * House;
-	AbstractType Kind;
-	int Index;
-	bool Naval;
-	bool All;
-	bool InLimbo; // the disappearing building's, at the time
-};
 
 struct Houses
 {
@@ -96,6 +85,7 @@ void Test_ConstructionYard(World &)
 {
 	Houses houses;
 	HouseClass & ours = houses.Ours;
+	HouseClass::CurrentPlayer = nullptr; // not the player: no sidebar
 	FakeBuilding yard;
 	yard.Type = &FactoryType(AbstractType::BuildingType);
 	yard.Owner = &ours;
@@ -111,53 +101,55 @@ void Test_ConstructionYard(World &)
 	tank->Type = &tankType;
 	tank->Owner = &ours;
 
-	// The house's building factories: two with a building in production,
-	// one without.
+	// The house's building factories (HouseClass::AbandonProduction, 0x4FAA10,
+	// is real): a wall in production on the building line, nothing on an
+	// unused line, a tower (a defense, BuildCat 5) on the defense line. The
+	// types stand at 0 and 1 of BuildingTypeClass::Array.
 	static BuildingTypeClass wallType;
-	wallType.ArrayIndex = 7;
+	wallType.ArrayIndex = 0;
 	wallType.OwnerFlags = 1;
+	wallType.Cost = 100;
 	static BuildingTypeClass towerType;
-	towerType.ArrayIndex = 9;
+	towerType.ArrayIndex = 1;
 	towerType.OwnerFlags = 1;
-	FakeBuilding wall;
-	wall.Type = &wallType;
-	FakeBuilding tower;
-	tower.Type = &towerType;
-	FactoryClass first;
-	first.Object = &wall;
-	FactoryClass empty;
-	FactoryClass defenses;
-	defenses.Object = &tower;
-	ours.Primary_ForBuildings = &first;
-	ours.Primary_Unused2 = &empty;
-	ours.Primary_ForDefenses = &defenses;
-
+	towerType.Cost = 50;
+	towerType.BuildCat = 5;
+	BuildingTypeClass * types[2] = {&wallType, &towerType};
+	LentArray<BuildingTypeClass *> lent(BuildingTypeClass::Array, types, 2);
+	auto const inProduction = [&ours](BuildingTypeClass & type) {
+		FakeBuilding * const object = new FakeBuilding;
+		object->Type = &type;
+		object->Owner = &ours;
+		FactoryClass * const factory = new FactoryClass;
+		factory->Owner = &ours;
+		factory->Object = object;
+		return factory;
+	};
 	int const factories = FactoryClass::Array.Count;
+	FactoryClass * const first = inProduction(wallType);
+	FactoryClass * const empty = new FactoryClass;
+	empty->Owner = &ours;
+	FactoryClass * const defenses = inProduction(towerType);
+	ours.Primary_ForBuildings = first;
+	ours.Primary_Unused2 = empty;
+	ours.Primary_ForDefenses = defenses;
+
 	FactoryClass * const own = new FactoryClass;
 	own->Owner = &ours;
 	own->Object = tank;
 	own->Balance = 200;
 	ours.Balance = 1000;
-	std::vector<Abandoned> asked;
 	int const destroyed = DestroyedObjects.Count;
-	{
-		Pending::Handler guard(0x4FAA10, [&](HouseClass * self, AbstractType kind, int index, bool naval, bool all) {
-			asked.push_back(Abandoned{self, kind, index, naval, all, yard.InLimbo});
-			return 0;
-		});
-		yard.Factory = own;
-		yard.BuildingClass::Disappear(true);
-	}
-	Check("for good: the own factory's production given up", ours.Balance == 1300);
-	Check("for good: the own factory deleted", yard.Factory == nullptr && FactoryClass::Array.Count == factories);
-	// The yard was the only one: it counts as off the map while asked.
-	Check("for good: both productions abandoned, in order", asked.size() == 2
-		&& asked[0].House == &ours && asked[0].Kind == AbstractType::BuildingType && asked[0].Index == 7
-		&& asked[1].House == &ours && asked[1].Kind == AbstractType::BuildingType && asked[1].Index == 9);
-	Check("for good: neither naval nor all", asked.size() == 2 && !asked[0].Naval && !asked[0].All && !asked[1].Naval
-		&& !asked[1].All);
-	Check("for good: off the map while asked, back after", asked.size() == 2 && asked[0].InLimbo && asked[1].InLimbo
-		&& !yard.InLimbo);
+	yard.Factory = own;
+	yard.BuildingClass::Disappear(true);
+	Check("for good: the own factory's production given up and the factory deleted", yard.Factory == nullptr);
+	// The yard was the only one (it counts as off the map while the
+	// factories are asked): both productions are abandoned, their prices
+	// back, their lines deleted; the empty line stays.
+	Check("for good: every price back (300 + 100 + 50)", ours.Balance == 1450);
+	Check("for good: both lines deleted", ours.Primary_ForBuildings == nullptr && ours.Primary_ForDefenses == nullptr
+		&& ours.Primary_Unused2 == empty && FactoryClass::Array.Count == factories + 1);
+	Check("for good, back on the map after", !yard.InLimbo);
 	Check("for good: every link told", links.Friend.RadioCommandsReceived == 1 && links.Enemy.RadioCommandsReceived == 1
 		&& links.Friend.LastRadioCommandReceived == RadioCommand::NotifyUnlink);
 
@@ -167,21 +159,21 @@ void Test_ConstructionYard(World &)
 	other.Owner = &ours;
 	other.InLimbo = false;
 	ours.Buildings.AddItem(&other);
-	asked.clear();
-	{
-		Pending::Handler guard(0x4FAA10, [&](HouseClass * self, AbstractType kind, int index, bool naval, bool all) {
-			asked.push_back(Abandoned{self, kind, index, naval, all, yard.InLimbo});
-			return 0;
-		});
-		yard.BuildingClass::Disappear(true);
-	}
-	Check("for good, another yard: nothing abandoned", asked.empty());
+	FactoryClass * const again = inProduction(wallType);
+	ours.Primary_ForBuildings = again;
+	TechnoClass * const wall = again->Object;
+	ours.Balance = 1000;
+	yard.BuildingClass::Disappear(true);
+	Check("for good, another yard: nothing abandoned", ours.Primary_ForBuildings == again && again->Object == wall
+		&& ours.Balance == 1000);
 
-	first.Object = nullptr;
-	defenses.Object = nullptr;
+	again->Object = nullptr;
+	delete wall;
+	delete again;
+	delete empty;
 	ours.Primary_ForBuildings = nullptr;
 	ours.Primary_Unused2 = nullptr;
-	ours.Primary_ForDefenses = nullptr;
+	Check("for good: the lines given back", FactoryClass::Array.Count == factories);
 	DestroyedObjects.Count = destroyed;
 }
 
@@ -189,39 +181,46 @@ void Test_Shipyard(World &)
 {
 	Houses houses;
 	HouseClass & ours = houses.Ours;
+	HouseClass::CurrentPlayer = nullptr;
 	FakeBuilding yard;
 	yard.Type = &FactoryType(AbstractType::UnitType, true);
 	yard.Owner = &ours;
 	yard.InLimbo = false;
 	ours.Buildings.AddItem(&yard);
+	// The boat type at 4 of UnitTypeClass::Array (only read here).
 	static UnitTypeClass boatType;
 	boatType.ArrayIndex = 4;
 	boatType.Naval = true;
 	boatType.OwnerFlags = 1;
-	FakeUnit boat;
-	boat.Type = &boatType;
-	FactoryClass ships;
-	ships.Object = &boat;
-	FactoryClass vehicles;
-	vehicles.Object = &boat;
-	ours.Primary_ForShips = &ships;
-	ours.Primary_ForVehicles = &vehicles;
-	std::vector<Abandoned> asked;
-	{
-		Pending::Handler guard(0x4FAA10, [&](HouseClass * self, AbstractType kind, int index, bool naval, bool all) {
-			asked.push_back(Abandoned{self, kind, index, naval, all, yard.InLimbo});
-			return 0;
-		});
-		yard.BuildingClass::Disappear(true);
-	}
-	// The house's primary factory for its kind (ships, by the type's
-	// Naval) only; the kind passed on, the naval flag not.
-	Check("shipyard: the ship factory's production abandoned", asked.size() == 1 && asked[0].Kind == AbstractType::UnitType
-		&& asked[0].Index == 4 && !asked[0].Naval && asked[0].InLimbo);
-	ships.Object = nullptr;
-	vehicles.Object = nullptr;
+	UnitTypeClass * types[5] = {&boatType, &boatType, &boatType, &boatType, &boatType};
+	LentArray<UnitTypeClass *> lent(UnitTypeClass::Array, types, 5);
+	auto const building = [&ours]() {
+		FakeUnit * const boat = new FakeUnit;
+		boat->Type = &boatType;
+		boat->Owner = &ours;
+		FactoryClass * const factory = new FactoryClass;
+		factory->Owner = &ours;
+		factory->Object = boat;
+		return factory;
+	};
+	FactoryClass * const ships = building();
+	FactoryClass * const vehicles = building();
+	TechnoClass * const boat = ships->Object;
+	ours.Primary_ForShips = ships;
+	ours.Primary_ForVehicles = vehicles;
+	int const factories = FactoryClass::Array.Count;
+	yard.BuildingClass::Disappear(true);
+	// The house's primary factory for its kind (ships, by the type's Naval)
+	// is asked; the kind is passed on but the naval flag is not, so the
+	// house gives up the vehicle line's boat (of the same type) and leaves
+	// the ship line alone (kept).
+	Check("shipyard: the vehicle line given up instead", ours.Primary_ForVehicles == nullptr
+		&& FactoryClass::Array.Count == factories - 1);
+	Check("shipyard: the ship line kept", ours.Primary_ForShips == ships && ships->Object == boat);
+	ships->Object = nullptr;
+	delete boat;
+	delete ships;
 	ours.Primary_ForShips = nullptr;
-	ours.Primary_ForVehicles = nullptr;
 
 	// Without an owner only the links are told.
 	FakeBuilding stray;

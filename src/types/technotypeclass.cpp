@@ -709,3 +709,114 @@ int TechnoTypeClass::GetTurretWeapon(int index) const
 {
 	return TurretWeapon[index]; // +0x814
 }
+
+#include "runtime/crc.h"
+
+// gamemd 0x7171A0 TechnoTypeClass::ComputeCRC(CRCEngine &) const
+void TechnoTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0 (ObjectTypeClass has no override)
+	crc(ThreatAvoidanceCoefficient);         // +0x2F0  the double overload
+	crc(SlowdownDistance);                   // +0x2F8
+	crc(DecelerationFactor);                 // +0x300  the double overload
+	crc(AccelerationFactor);                 // +0x308  the double overload
+	crc(CloakingSpeed);                      // +0x310
+	crc(DebrisTypes.Count);                  // +0x324  the list's count
+	crc(DebrisAnims.Count);                  // +0x5D4  the list's count
+	crc(Dock.Count);                         // +0x3F8  the list's count
+	crc(DebrisMaximums.Count);               // +0x340  the list's count
+	crc(&Locomotor, 0x10);                   // +0x34C  the bytes (0x4A1DE0)
+	crc(VoxelScaleX);                        // +0x360  the double overload
+	crc(VoxelScaleY);                        // +0x368  the double overload
+	crc(Weight);                             // +0x370  the double overload
+	crc(PhysicalSize);                       // +0x378  the double overload
+	crc(Size);                               // +0x380  the double overload
+	crc(SizeLimit);                          // +0x388  the double overload
+	crc(HoverAttack);                        // +0x390
+	crc(unknown_int_398);                    // +0x398
+	crc(ImmuneToVeins);                      // +0xC91
+	crc(TiberiumHeal);                       // +0xC92
+	crc(TargetLaser);                        // +0xC90
+	crc(RollAngle);                          // +0x3A0  the double overload
+	crc(PitchAngle);                         // +0x3B0  the double overload
+	crc(PitchSpeed);                         // +0x3A8  the double overload
+	crc(FlightLevel);                        // +0x618
+	crc(BuildLimit);                         // +0x3B8
+	crc(Category);                           // +0x3BC
+	crc(DeployTime);                         // +0x3C8  the double overload
+	crc(FireAngle);                          // +0x3D0
+	crc(PipScale);                           // +0x3D4
+	crc(VoiceSelect.Count);                  // +0x424  the list's count
+	crc(VoiceSelectEnslaved.Count);          // +0x440  the list's count
+	crc(VoiceMove.Count);                    // +0x478  the list's count
+	crc(VoiceAttack.Count);                  // +0x494  the list's count
+	crc(VoiceSpecialAttack.Count);           // +0x4B0  the list's count
+	crc(VoiceDie.Count);                     // +0x4CC  the list's count
+	crc(VoiceFeedback.Count);                // +0x4E8  the list's count
+	crc(MoveSound.Count);                    // +0x504  the list's count
+	crc(DieSound.Count);                     // +0x520  the list's count
+	crc(DamageParticleSystems.Count);        // +0x788  the list's count
+	crc(DestroyParticleSystems.Count);       // +0x7A4  the list's count
+	crc(MovementZone);                       // +0x5B4
+	crc(GuardRange);                         // +0x5B8
+	crc(MaxDebris);                          // +0x5BC
+	crc(MinDebris);                          // +0x5C0
+	crc(Passengers);                         // +0x5E0
+	crc(Sight);                              // +0x5E8
+	crc(Cost);                               // +0x610
+	crc(Soylent);                            // +0x614
+	crc(TechLevel);                          // +0x634
+	crc(Prerequisite.Count);                 // +0x648  the list's count
+	crc(PrerequisiteOverride.Count);         // +0x664  the list's count
+	crc(ThreatPosed);                        // +0x670
+	crc(Points);                             // +0x674
+	crc(Speed);                              // +0x678
+	crc(SpeedType);                          // +0x67C
+	crc(Ammo);                               // +0x684
+	crc(AirRangeBonus);                      // +0x68C
+	crc(static_cast<int>(OwnerFlags));       // +0x6CC
+	crc(AIBasePlanningSide);                 // +0x6D0
+	crc(RotCount);                           // +0x718
+	crc(ROT);                                // +0x71C
+	crc(TurretOffset);                       // +0x720
+	crc(Points2);                            // +0x728
+	crc(Explosion.Count);                    // +0x73C  the list's count
+	crc(DestroyAnim.Count);                  // +0x758  the list's count
+	crc(ShadowIndex);                        // +0x7FC
+	crc(Storage);                            // +0x800
+	crc(IsTrain);                            // +0xC94
+	crc(IsDropship);                         // +0xC95
+	crc(ToProtect);                          // +0xC96
+	crc(Disableable);                        // +0xC97
+	crc(Unbuildable);                        // +0xC98
+	crc(DoubleOwned);                        // +0xC99
+	crc(Invisible);                          // +0xC9A
+	crc(RadarVisible);                       // +0xC9B
+	crc(HasPrimary);                         // +0xC9C
+	crc(Sensors);                            // +0xC9D
+	crc(Nominal);                            // +0xC9E
+	crc(DontScore);                          // +0xC9F
+	crc(DamageSelf);                         // +0xCA0
+	crc(Turret);                             // +0xCA1
+	crc(Repairable);                         // +0xCCC
+	crc(Crewed);                             // +0xCCD
+	crc(Remapable);                          // +0xCCF
+	crc(Cloakable);                          // +0xCD0
+	crc(GapGenerator);                       // +0xCD1
+	crc(GapRadiusInCells);                   // +0xCD2  the char overload (0x4A1C10)
+	crc(SuperGapRadiusInCells);              // +0xCD3  the char overload (0x4A1C10)
+	crc(Teleporter);                         // +0xCD4
+	crc(SelfHealing);                        // +0xD14
+	crc(Explodes);                           // +0xD15
+	crc(NoAutoFire);                         // +0xD20
+	crc(TurretSpins);                        // +0xD21
+	crc(Normalized);                         // +0xD23
+	crc(ManualReload);                       // +0xD24
+	crc(VisibleLoad);                        // +0xD25
+	crc(LightningRod);                       // +0xD26
+	crc(DisableVoxelCache);                  // +0xDBE
+	crc(DisableShadowCache);                 // +0xDBF
+	crc(MobileFire);                         // +0x6AE
+	crc(OpportunityFire);                    // +0x6AF
+	crc(DistributedFire);                    // +0x6B0
+}

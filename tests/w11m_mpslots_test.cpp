@@ -4,9 +4,10 @@
 // VERIFIES 0x5D6C70 (MPGameModeClass::StartingPositionsToHouseBaseCells2)
 // VERIFIES 0x5D74A0 (MPGameModeClass::AllyTeams)
 //
-// Expected values by hand from the disassembly. The start-cell builder
-// 0x688380 is a pending seam whose handler fills the vector with cells the
-// test chooses; HouseClass::MakeAlly (separately verified) is called while
+// Expected values by hand from the disassembly. The start cells come from
+// ScenarioClass::StartingCells (0x688380, converted and verified in
+// w12u_sidebarstart_test): the scenario's first four waypoints, with no
+// lobby and no AI players asking for more; HouseClass::MakeAlly (separately verified) is called while
 // a scenario is set up, so each call sets the bit in Allies and AltAllies;
 // AssignStartingPositionsToHouse is the test mode's override, which
 // records what it was given (the executable calls it through the vtable).
@@ -15,9 +16,11 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
 
+#include <cstddef>
 #include <vector>
 
 using namespace W10a;
@@ -97,6 +100,19 @@ struct Mode : MPGameModeClass
 
 std::vector<CellStruct> const startCells{{10, 11}, {20, 21}, {30, 31}, {40, 41}};
 
+// The start cells as ScenarioClass::StartingCells (0x688380) builds them:
+// the four waypoints set, wanted by nobody else (no lobby, no AI players).
+void SetStartWaypoints()
+{
+	ScenarioClass & scenario = *ScenarioClass::Instance;
+	scenario.ClearWaypoints();
+	for (std::size_t i = 0; i < startCells.size(); ++i) {
+		scenario.Waypoints[i] = startCells[i];
+	}
+	NodeNameType::Array.Clear();
+	SessionClass::Instance.Config.AIPlayers = 0;
+}
+
 // --- 0x5D74A0 ---------------------------------------------------------------
 
 void TestAllyTeams()
@@ -159,13 +175,7 @@ void TestStartingPositions()
 	for (int k = 0; k < 16; ++k) {
 		scenario.HouseIndices[k] = -1;
 	}
-	int built = 0;
-	Pending::Handler cells(0x688380, [&](DynamicVectorClass<CellStruct> * out) {
-		++built;
-		for (CellStruct const & cell : startCells) {
-			out->AddItem(cell);
-		}
-	});
+	SetStartWaypoints();
 	h[0].StartPoint = 2;
 	h[1].StartPoint = -2;
 	h[2].StartPoint = 0;
@@ -176,7 +186,6 @@ void TestStartingPositions()
 	h[6].StartPoint = -2;
 	Mode mode;
 	Check("start positions: true", mode.StartingPositionsToHouseBaseCells(7));
-	Check("start positions: the cells built once", built == 1);
 	Check("start positions: each house at its start cell", Same(h[0].BaseSpawnCell, startCells[2])
 		&& Same(h[3].BaseSpawnCell, startCells[1]));
 	Check("start positions: recorded at the start points", scenario.HouseIndices[2] == 0
@@ -191,6 +200,7 @@ void TestStartingPositions()
 	for (int k = 0; k < 16; ++k) {
 		scenario.HouseIndices[k] = 0;
 	}
+	scenario.ClearWaypoints();
 }
 
 // --- 0x5D6C70 ---------------------------------------------------------------
@@ -209,16 +219,9 @@ void TestStartingPositions2()
 	scenario.HouseIndices[3] = 2; // the later point is the one used
 	scenario.HouseIndices[12] = 6; // recorded past the four cells
 	seven.Country[3].MultiplayPassive = true;
-	int built = 0;
-	Pending::Handler cells(0x688380, [&](DynamicVectorClass<CellStruct> * out) {
-		++built;
-		for (CellStruct const & cell : startCells) {
-			out->AddItem(cell);
-		}
-	});
+	SetStartWaypoints();
 	Mode mode;
 	Check("start positions 2: true", mode.StartingPositionsToHouseBaseCells2(true));
-	Check("start positions 2: the cells built once", built == 1);
 	Check("start positions 2: the recorded houses at their cells", Same(h[0].BaseSpawnCell, startCells[0])
 		&& Same(h[2].BaseSpawnCell, startCells[3]));
 	Check("start positions 2: the others assigned in order, the passive house skipped", mode.Calls.size() == 3
@@ -240,6 +243,7 @@ void TestStartingPositions2()
 	for (int k = 0; k < 16; ++k) {
 		scenario.HouseIndices[k] = 0;
 	}
+	scenario.ClearWaypoints();
 }
 
 } // namespace

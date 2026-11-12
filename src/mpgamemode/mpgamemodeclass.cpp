@@ -1,6 +1,7 @@
 #include "mpgamemode/mpgamemodeclass.h"
 
 #include "ini/cciniclass.h"
+#include "map/mapclass.h"
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
 #include "session/sessionclass.h"
@@ -209,6 +210,13 @@ bool MPFreeForAllClass::vt_entry_18()
 // gamemd 0x5C9440 MPMegawealthClass::~MPMegawealthClass()
 MPMegawealthClass::~MPMegawealthClass()
 {
+}
+
+// gamemd 0x5C9430 MPMegawealthClass::vt_entry_8C()
+bool MPMegawealthClass::vt_entry_8C()
+{
+	MapClass::Instance.ClearShroud(nullptr); // on 0x87F7E8
+	return true;
 }
 
 // gamemd 0x5CB540 MPUnholyAllianceClass::~MPUnholyAllianceClass()
@@ -476,14 +484,13 @@ CellStruct * MPGameModeClass::AssignStartingPositionsToHouse(CellStruct * result
 }
 
 #include "housetype/housetypeclass.h"
-#include "pending/seams_middle.h"
 
 // gamemd 0x5D6BE0 MPGameModeClass::StartingPositionsToHouseBaseCells(char)
 bool MPGameModeClass::StartingPositionsToHouseBaseCells(char unused)
 {
 	(void)unused; // loaded into DL for 0x688380, which does not read it
 	DynamicVectorClass<CellStruct> cells;
-	Seam::ScenarioClass_StartingCells(&cells);
+	ScenarioClass::StartingCells(&cells); // 0x688380
 	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
 		HouseClass * const house = HouseClass::ArrayItems[i];
 		if (house->Type->MultiplayPassive) { // +0x34 -> +0x1A6
@@ -511,7 +518,7 @@ bool MPGameModeClass::StartingPositionsToHouseBaseCells2(bool arg)
 {
 	(void)arg; // loaded into DL for 0x688380, which does not read it
 	DynamicVectorClass<CellStruct> cells;
-	Seam::ScenarioClass_StartingCells(&cells);
+	ScenarioClass::StartingCells(&cells); // 0x688380
 	unsigned char taken[16];
 	for (int k = 0; k < 16; ++k) {
 		taken[k] = ScenarioClass::Instance->HouseIndices[k] == -1 ? 0 : 1; // +0x1180

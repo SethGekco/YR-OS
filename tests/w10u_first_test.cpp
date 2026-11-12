@@ -17,8 +17,9 @@
 // VERIFIES 0x6CB560 (SuperClass::Grant)
 // VERIFIES 0x6CC080 (SuperClass::SetCharged)
 // Expected values by hand from the pseudocode and the disassembly. The
-// seam InputManagerClass::DoSomething (0x54F720) is answered by a handler
-// that records what it was given; WWMouseClass::ShowCursor (0x7B9750,
+// input manager's DoSomething (0x54F720, converted in wave 12b) runs the
+// message pump (0x5D4D50, a pending seam) twice each time - its handler
+// counts - and leaves the manager's read position at its write position; WWMouseClass::ShowCursor (0x7B9750,
 // converted since) and HouseClass::IsAtBuildLimit (0x50B370) are the real
 // ones, seen by their effects.
 #include "fakes.h"
@@ -309,13 +310,12 @@ void TestInput()
 	VoxClass::Stream = nullptr;
 	VoxClass::PauseCount = 0;
 
+	// Each DoSomething pumps twice: `told` counts the pumps.
 	int told = 0;
-	InputManagerClass * toldWhom = nullptr;
-	Pending::Handler input(0x54F720, [&told, &toldWhom](InputManagerClass * self) {
-		++told;
-		toldWhom = self;
-	});
-	InputManagerClass * const manager = reinterpret_cast<InputManagerClass *>(0x1234);
+	Pending::Handler input(0x5D4D50, [&told]() { ++told; });
+	static InputManagerClass inputManager;
+	InputManagerClass * const manager = &inputManager;
+	manager->field_318 = 5;
 	InputManagerClass::Instance = manager;
 
 	// CancelBand: the display's part, the byte, the capture.
@@ -347,10 +347,10 @@ void TestInput()
 	ScenarioClass::LockUserInput();
 	Check("lock: the band cancelled, the cursor hidden once", DisplayClass::BandJustEnded && mouse.RefCount == -1
 		&& Platform::Mouse_CursorDisplayCount == -1);
-	Check("lock: both flags, the input manager, the frame", scenario.UserInputLocked && Unsorted::UserInputLocked && told == 1
-		&& toldWhom == manager && ScenarioClass::InputUnlockFrame == 0);
+	Check("lock: both flags, the input manager, the frame", scenario.UserInputLocked && Unsorted::UserInputLocked && told == 2
+		&& manager->field_314 == 5 && ScenarioClass::InputUnlockFrame == 0);
 	ScenarioClass::LockUserInput();
-	Check("lock again: a hidden cursor is not hidden once more", mouse.RefCount == -1 && told == 2);
+	Check("lock again: a hidden cursor is not hidden once more", mouse.RefCount == -1 && told == 4);
 
 	// UnlockUserInput: the cursor is shown until its count is 0.
 	mouse.RefCount = -3;
@@ -359,12 +359,12 @@ void TestInput()
 	// ShowCursor (converted) three times; at 0 the system cursor, hidden
 	// once by the lock, is shown again.
 	Check("unlock: the cursor shown back to 0", mouse.RefCount == 0 && Platform::Mouse_CursorDisplayCount == 0);
-	Check("unlock: flags cleared", !scenario.UserInputLocked && !Unsorted::UserInputLocked && told == 3
+	Check("unlock: flags cleared", !scenario.UserInputLocked && !Unsorted::UserInputLocked && told == 6
 		&& ScenarioClass::InputUnlockFrame == 0);
 	mouse.RefCount = -2;
 	ScenarioClass::UnlockUserInput();
 	Check("unlock when not locked: the cursor is left alone", mouse.RefCount == -2 && Platform::Mouse_CursorDisplayCount == 0
-		&& told == 4);
+		&& told == 8);
 	mouse.RefCount = 0;
 
 	// PauseFor / EndPause.
@@ -377,19 +377,19 @@ void TestInput()
 	scenario.PauseTimer = CDTimerClass{};
 	ScenarioClass::PauseFor(0);
 	Check("pause(0): counted, the sound paused, the input locked", scenario.PauseCount == 1 && VoxClass::PauseCount == 1
-		&& scenario.UserInputLocked && Unsorted::UserInputLocked && told == 1 && !ScenarioClass::InputWasLockedBeforePause);
+		&& scenario.UserInputLocked && Unsorted::UserInputLocked && told == 2 && !ScenarioClass::InputWasLockedBeforePause);
 	Check("pause(0): no pause timer, not marked paused", !scenario.IsGamePaused && scenario.PauseTimer.TimeLeft == 0
 		&& scenario.ElapsedTimer.StartTime == -1 && scenario.ElapsedTimer.TimeLeft == 40);
 	ScenarioClass::PauseFor(0);
-	Check("pause again: only counted", scenario.PauseCount == 2 && VoxClass::PauseCount == 1 && told == 1);
+	Check("pause again: only counted", scenario.PauseCount == 2 && VoxClass::PauseCount == 1 && told == 2);
 	ScenarioClass::EndPause();
 	Check("end one of two: only counted", scenario.PauseCount == 1 && VoxClass::PauseCount == 1 && scenario.UserInputLocked);
 	ScenarioClass::EndPause();
 	Check("end the last: unlocked, the sound resumed, the elapsed timer started", scenario.PauseCount == 0
-		&& VoxClass::PauseCount == 0 && !scenario.UserInputLocked && !Unsorted::UserInputLocked && told == 2
+		&& VoxClass::PauseCount == 0 && !scenario.UserInputLocked && !Unsorted::UserInputLocked && told == 4
 		&& scenario.ElapsedTimer.StartTime != -1);
 	ScenarioClass::EndPause();
-	Check("end with none outstanding: nothing", scenario.PauseCount == 0 && VoxClass::PauseCount == 0 && told == 2);
+	Check("end with none outstanding: nothing", scenario.PauseCount == 0 && VoxClass::PauseCount == 0 && told == 4);
 
 	// With seconds: the pause timer; a running elapsed timer is stopped.
 	scenario.ElapsedTimer.StartTime = 10;

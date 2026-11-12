@@ -4,6 +4,9 @@
 // VERIFIES 0x75F230
 // VERIFIES 0x62D830
 // VERIFIES 0x62CEC0
+// The shape path's CC_Draw_Shape (0x4AED70) is converted and read back
+// through tests/w12u_shapespy.h; its depth through that file's model of
+// BitBlitClip's formula.
 // Expected values worked out by hand from the disassembly: screen points
 // from TacticalClass::CoordsToScreen with HeightToPixelFactor 0 (one cell
 // along X is 30 right and 15 down), slopes against tan(pi/8) = 0.41421 and
@@ -21,6 +24,7 @@
 #include "scenario/scenarioclass.h"
 #include "tactical/screendirection.h"
 #include "tactical/tacticalclass.h"
+#include "w12u_shapespy.h"
 
 #include <cstdio>
 #include <vector>
@@ -140,25 +144,6 @@ void TestFrame(ParticleTypeClass & type, ParticleClass & particle)
 	particle.TargetCoords = CoordStruct{0, 0, 0}; // (-30, -15): up-left
 	CheckIs("fire: up-left adds it three times", particle.vt_entry_1E8(), -1);
 }
-
-struct ShapeCall
-{
-	int Calls = 0;
-	Surface * Target = nullptr;
-	ConvertClass * Convert = nullptr;
-	SHPStruct * Shape = nullptr;
-	int Frame = 0;
-	Point2D const * Where = nullptr;
-	RectangleStruct const * Bounds = nullptr;
-	unsigned Flags = 0;
-	int Remap = -1;
-	int ZAdjust = 0;
-	int ZGradient = 0;
-	int Brightness = 0;
-	int Tint = -1;
-	SHPStruct * ZShape = nullptr;
-	int Rest = -1;
-};
 
 void TestDraw(ParticleTypeClass & type, ParticleClass & particle)
 {
@@ -298,79 +283,85 @@ void TestDraw(ParticleTypeClass & type, ParticleClass & particle)
 	Game::hWnd = savedWindow;
 	ScenarioClass::Instance = savedScenario;
 
-	// The shape path: frame vt_entry_1E8, the depth from GetZ.
-	ShapeCall call;
-	Pending::Handler handler(0x4AED70,
-		[&call](Surface * surface, ConvertClass * convert, SHPStruct * shape, int frame, Point2D const * where,
-			RectangleStruct const * clip, unsigned flags, int remap, int zAdjust, int zGradient, int brightness,
-			int tint, SHPStruct * zShape, int zFrame, int xOffset, int yOffset) {
-			++call.Calls;
-			call.Target = surface;
-			call.Convert = convert;
-			call.Shape = shape;
-			call.Frame = frame;
-			call.Where = where;
-			call.Bounds = clip;
-			call.Flags = flags;
-			call.Remap = remap;
-			call.ZAdjust = zAdjust;
-			call.ZGradient = zGradient;
-			call.Brightness = brightness;
-			call.Tint = tint;
-			call.ZShape = zShape;
-			call.Rest = zFrame | xOffset | yOffset;
-		});
-	static char shapeBytes[16];
-	static char paletteBytes[16];
-	ConvertClass * const savedPalette = ParticleClass::AnimPalette;
-	ParticleClass::AnimPalette = reinterpret_cast<ConvertClass *>(paletteBytes);
-	type.BehavesLike = 0;
-	particle.StartStateAI = 3;
-	particle.Location = CoordStruct{64, 0, 800}; // AdjustForZ(800) is 1 with the factor 0
-	Point2D const where{40, 50};
-	particle.DrawIt(&where, &bounds);
-	CheckIs("shape: no image, no draw", call.Calls, 0);
-	type.Image = reinterpret_cast<SHPStruct *>(shapeBytes);
-	particle.DrawIt(&where, &bounds);
-	CheckIs("shape: drawn once", call.Calls, 1);
-	Check("shape: onto DSurface::Temp through ANIM_PAL", call.Target == &screen
-		&& call.Convert == reinterpret_cast<ConvertClass *>(paletteBytes));
-	Check("shape: the type's image, frame vt_entry_1E8, at `location` within `bounds`",
-		call.Shape == reinterpret_cast<SHPStruct *>(shapeBytes) && call.Frame == 3 && call.Where == &where
-		&& call.Bounds == &bounds);
-	CheckIs("shape: the flags", call.Flags, 0x2E00);
-	CheckIs("shape: the depth -15 - AdjustForZ(GetZ())", call.ZAdjust, -16);
-	Check("shape: the fixed arguments", call.Remap == 0 && call.ZGradient == 2 && call.Brightness == 1000
-		&& call.Tint == 0 && call.ZShape == nullptr && call.Rest == 0);
+	// The shape path: frame vt_entry_1E8, the depth from GetZ. CC_Draw_Shape
+	// (0x4AED70) is converted and draws for real: the spy's screen and
+	// depth buffer stand in for the test's for this part (tests/w12u_shapespy.h),
+	// the shape is a spy sprite (20 x 10, so a centred point lands 10 left
+	// and 5 up), the palette a spy palette.
+	{
+		ShapeSpy::Spy spy;
+		ShapeSpy::Palette palette;
+		ShapeSpy::Sprite image(20, 10, 4);
+		spy.Watch(image);
+		ConvertClass * const savedPalette = ParticleClass::AnimPalette;
+		ParticleClass::AnimPalette = palette.Get();
+		type.BehavesLike = 0;
+		particle.StartStateAI = 3;
+		particle.Location = CoordStruct{64, 0, 800}; // AdjustForZ(800) is 1 with the factor 0
+		Point2D const where{40, 50};
+		RectangleStruct const view{0, 0, 640, 400};
+		particle.DrawIt(&where, &view);
+		CheckIs("shape: no image, no draw", static_cast<long long>(spy.Count()), 0);
+		type.Image = image.Get();
+		particle.DrawIt(&where, &view);
+		std::vector<ShapeSpy::Drawn> draws = spy.Draws();
+		CheckIs("shape: drawn once", static_cast<long long>(draws.size()), 1);
+		if (draws.size() == 1) {
+			ShapeSpy::Drawn const & d = draws[0];
+			Check("shape: onto DSurface::Temp through ANIM_PAL", d.Target == &spy.Screen && d.Convert == palette.Get());
+			Check("shape: the type's image, frame vt_entry_1E8, centred on `location`",
+				d.Shape == image.Get() && d.Frame == 3 && d.Where.X == 40 && d.Where.Y == 50
+				&& d.Pixel.X == 30 && d.Pixel.Y == 45);
+			CheckIs("shape: the flags' blitter (0x2E00)", d.Entry, palette.EntryFor(0x2E00));
+			CheckIs("shape: the depth -15 - AdjustForZ(GetZ()), gradient Deg90", d.Depth,
+				ShapeSpy::Spy::DepthAt(45, -16, 2));
+			Check("shape: the fixed arguments (no remap, light 1000, no tint, no depth shape)", d.Remap == nullptr
+				&& d.Brightness == 1000 && d.Tint == 0 && d.Column == 0 && d.Length == 1);
+		}
+		// Cut to the bounds: a rectangle that misses the point draws nothing.
+		spy.Clear();
+		RectangleStruct const elsewhere{0, 0, 16, 16};
+		particle.DrawIt(&where, &elsewhere);
+		CheckIs("shape: within `bounds`", static_cast<long long>(spy.Count()), 0);
 
-	GameOptionsClass::Instance.DetailLevel = 2;
-	struct Level {
-		unsigned char translucency;
-		unsigned flags;
-	};
-	Level const levels[] = {{0, 0x2E00}, {0x19, 0x2E02}, {0x32, 0x2E04}, {0x4B, 0x2E06}, {0x7F, 0x2E06},
-		{0x20, 0x2E00}, {0x80, 0x2E00}};
-	for (Level const & level : levels) {
-		particle.Translucency = level.translucency;
-		particle.DrawIt(&where, &bounds);
-		char what[64];
-		std::snprintf(what, sizeof what, "shape: detail 2, Translucency %d", level.translucency);
-		CheckIs(what, call.Flags, level.flags);
+		GameOptionsClass::Instance.DetailLevel = 2;
+		struct Level {
+			unsigned char translucency;
+			unsigned flags;
+		};
+		Level const levels[] = {{0, 0x2E00}, {0x19, 0x2E02}, {0x32, 0x2E04}, {0x4B, 0x2E06}, {0x7F, 0x2E06},
+			{0x20, 0x2E00}, {0x80, 0x2E00}};
+		Check("shape: the translucencies pick blitters of their own", palette.EntryFor(0x2E00) != palette.EntryFor(0x2E02)
+			&& palette.EntryFor(0x2E02) != palette.EntryFor(0x2E04) && palette.EntryFor(0x2E04) != palette.EntryFor(0x2E06)
+			&& palette.EntryFor(0x2E00) != palette.EntryFor(0x2E06));
+		for (Level const & level : levels) {
+			spy.Clear();
+			particle.Translucency = level.translucency;
+			particle.DrawIt(&where, &view);
+			draws = spy.Draws();
+			char what[64];
+			std::snprintf(what, sizeof what, "shape: detail 2, Translucency %d", level.translucency);
+			Check(what, draws.size() == 1 && draws[0].Entry == palette.EntryFor(level.flags));
+		}
+		GameOptionsClass::Instance.DetailLevel = 1;
+		particle.Translucency = 0x4B;
+		spy.Clear();
+		particle.DrawIt(&where, &view);
+		draws = spy.Draws();
+		Check("shape: below detail 2 the translucency is not used", draws.size() == 1
+			&& draws[0].Entry == palette.EntryFor(0x2E00));
+		std::size_t const shapes = spy.Count();
+		GameOptionsClass::Instance.DetailLevel = 0;
+		type.BehavesLike = 1;
+		particle.DrawIt(&where, &view);
+		CheckIs("detail 0: no smoke", static_cast<long long>(spy.Count()), static_cast<long long>(shapes));
+		type.BehavesLike = 2;
+		particle.DrawIt(&where, &view);
+		CheckIs("detail 0: fire is drawn", static_cast<long long>(spy.Count()), static_cast<long long>(shapes + 1));
+		type.Image = nullptr;
+		ParticleClass::AnimPalette = savedPalette;
 	}
-	GameOptionsClass::Instance.DetailLevel = 1;
-	particle.Translucency = 0x4B;
-	particle.DrawIt(&where, &bounds);
-	CheckIs("shape: below detail 2 the translucency is not used", call.Flags, 0x2E00);
-	int const shapes = call.Calls;
-	GameOptionsClass::Instance.DetailLevel = 0;
-	type.BehavesLike = 1;
-	particle.DrawIt(&where, &bounds);
-	CheckIs("detail 0: no smoke", call.Calls, shapes);
-	type.BehavesLike = 2;
-	particle.DrawIt(&where, &bounds);
-	CheckIs("detail 0: fire is drawn", call.Calls, shapes + 1);
 
-	ParticleClass::AnimPalette = savedPalette;
 	GameOptionsClass::Instance.DetailLevel = 0;
 	DSurface::ViewBounds.Y = savedViewY;
 	ABuffer::Instance = savedAlpha;

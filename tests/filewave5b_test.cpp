@@ -371,6 +371,11 @@ int main()
 		Check("read opens and closes", file.ReadBytes(got, 3) == 3 && std::memcmp(got, "abc", 3) == 0 && !file.HasHandle());
 		Check("and starts over", file.ReadBytes(got, 3) == 3 && std::memcmp(got, "abc", 3) == 0);
 		memory.Unlink();
+		// The MixFileClass destructor (0x5B4630, wave 12b) frees the name
+		// and the directory: these are the test's own.
+		memory.FileName = nullptr;
+		memory.Headers = nullptr;
+		memory.Buffer = nullptr;
 	}
 
 	// CCFileClass: a member of an archive on disk (the big scratch file,
@@ -396,6 +401,8 @@ int main()
 		file.Close();
 		Check("closed", file.Handle == -1 && !file.HasHandle());
 		disk.Unlink();
+		disk.FileName = nullptr;
+		disk.Headers = nullptr;
 
 		CCFileClass missing("nothere5b.bin");
 		Check("in no archive and not on disk", !missing.Open(FileAccessMode::Read) && !missing.HasHandle());

@@ -7,12 +7,12 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "display/displayclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "session/sessionclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
@@ -269,6 +269,126 @@ int HouseClass::Suspend_Production(AbstractType kind, int index, bool naval)
 	if (CurrentPlayer == this) { // 0xA83D4C
 		TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(kind, index, 0)); // 0x6ABC60, 0x6A60A0
 	}
+	return 0;
+}
+
+// gamemd 0x4FAA10 HouseClass::AbandonProduction(AbstractType, int, bool, bool) (?)
+int HouseClass::AbandonProduction(AbstractType kind, int index, bool naval, bool all)
+{
+	int buildCat = 0;
+	if (index >= 0) {
+		// The type is looked up for every kind; only a building's is read.
+		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
+		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
+			// An index with no type is taken as no defense (deliberate: the
+			// original reads +0xE08 of null).
+			if (type != nullptr) {
+				buildCat = static_cast<BuildingTypeClass *>(type)->BuildCat; // +0xE08
+			}
+		}
+	}
+	FactoryClass * factory = nullptr;
+	switch (kind) {
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+		factory = naval ? Primary_ForShips : Primary_ForVehicles; // +0x53B8, +0x53B4
+		break;
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		factory = Primary_ForAircraft; // +0x53AC
+		break;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		factory = buildCat == 5 ? Primary_ForDefenses : Primary_ForBuildings; // +0x53CC, +0x53BC
+		break;
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		factory = Primary_ForInfantry; // +0x53B0
+		break;
+	default:
+		return 3;
+	}
+	if (factory == nullptr) {
+		return 3;
+	}
+
+	bool checkObject = true;
+	if (factory->QueuedObjects.Count > 0 && index >= 0) { // +0x50
+		if (buildCat == 0) {
+			TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index);
+			bool const removed = factory->RemoveOneFromQueue(type); // 0x4CA620
+			if (all && removed) {
+				while (factory->RemoveOneFromQueue(type)) {
+				}
+			}
+			if (removed) {
+				TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(kind, index, 0)); // 0x6ABC60, 0x6A60A0
+				if (!all) {
+					return 0;
+				}
+			}
+		} else if (factory->Object == nullptr) { // +0x58
+			// A defense with nothing in production: the object is not asked.
+			checkObject = false;
+		}
+	} else if (buildCat != 0 && factory->Object == nullptr) {
+		checkObject = false;
+	}
+	if (checkObject && index != -1) {
+		if (factory->Object == nullptr) {
+			return 0;
+		}
+		// Slots 34 and 16: the object's type and its index.
+		if (index != factory->Object->GetTechnoType()->GetArrayIndex()) {
+			return 0;
+		}
+	}
+
+	if (CurrentPlayer == this) { // 0xA83D4C
+		TabClass::Instance.AbandonCameo(kind, index, factory); // 0x6ABAD0
+		if (kind == AbstractType::BuildingType || kind == AbstractType::Building) {
+			// The display's part of the same object (0x87F7E8).
+			DisplayClass::Instance.CurrentBuilding = nullptr;              // +0x11A4
+			DisplayClass::Instance.CurrentBuildingType = nullptr;          // +0x11A8
+			DisplayClass::Instance.CurrentBuildingOwnerArrayIndex = -1;    // +0x11AC
+			DisplayClass::Instance.SetActiveFoundation(nullptr);           // 0x4A8BF0
+		}
+	}
+	factory->AbandonProduction(); // 0x4C9FF0
+	if (factory->QueuedObjects.Count != 0) {
+		factory->StartProduction(); // 0x4CA5A0
+		return 0;
+	}
+	// The line is done: the house forgets it and it is deleted (slot 8).
+	switch (kind) {
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+		if (naval) {
+			Primary_ForShips = nullptr;
+		} else {
+			Primary_ForVehicles = nullptr;
+		}
+		break;
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		Primary_ForAircraft = nullptr;
+		break;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		if (buildCat == 5) {
+			Primary_ForDefenses = nullptr;
+		} else {
+			Primary_ForBuildings = nullptr;
+		}
+		break;
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		Primary_ForInfantry = nullptr;
+		break;
+	default:
+		break;
+	}
+	delete factory;
 	return 0;
 }
 

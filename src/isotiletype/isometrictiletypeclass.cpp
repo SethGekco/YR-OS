@@ -266,6 +266,7 @@ unsigned short const * IsometricTileTypeClass::GetCellColors(int subTile, int le
 
 // The values the loader resets them to before reading the theater.
 int IsometricTileTypeClass::RampBase = -1;
+SHPStruct * IsometricTileTypeClass::SlopeDepthShapes[4] = {nullptr, nullptr, nullptr, nullptr}; // 0xAA1060
 int IsometricTileTypeClass::RampSmooth = -1;
 int IsometricTileTypeClass::GreenTile = -1;
 int IsometricTileTypeClass::PaveTile = -1;

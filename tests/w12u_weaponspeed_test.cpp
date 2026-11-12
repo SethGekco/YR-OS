@@ -1,0 +1,65 @@
+// An arcing weapon's speed worked out from its range (wave 12b, upper range).
+// VERIFIES 0x7729F0
+//
+// Expected values by hand: sqrt(range * gravity * 1.2) truncated, the
+// floater gravity half of [AudioVisual] Gravity.
+#include "bullettype/bullettypeclass.h"
+#include "rules/rulesclass.h"
+#include "types/weapontypeclass.h"
+
+#include <cstdio>
+
+namespace {
+
+int failures = 0;
+
+void Check(char const * what, bool ok)
+{
+	if (!ok) {
+		std::printf("FAIL: %s\n", what);
+		++failures;
+	}
+}
+
+} // namespace
+
+int main()
+{
+	static RulesClass rules;
+	RulesClass::Instance = &rules;
+	rules.Gravity = 6;
+	BulletTypeClass projectile;
+	WeaponTypeClass weapon;
+	weapon.Range = 1280;
+	weapon.Speed = 7;
+
+	weapon.CalculateSpeed();
+	Check("no projectile: the speed is kept", weapon.Speed == 7);
+
+	weapon.Projectile = &projectile;
+	projectile.ROT = 10;
+	weapon.CalculateSpeed();
+	Check("a homing projectile: the speed is kept", weapon.Speed == 7);
+
+	projectile.ROT = 0;
+	weapon.CalculateSpeed();
+	Check("arcing: sqrt(1280 * 6 * 1.2) = 96", weapon.Speed == 96);
+
+	projectile.Floater = true;
+	weapon.CalculateSpeed();
+	Check("a floater: sqrt(1280 * 3 * 1.2) = 67.88, 67", weapon.Speed == 67);
+
+	projectile.Floater = false;
+	weapon.Range = 0;
+	weapon.CalculateSpeed();
+	Check("no range: 0", weapon.Speed == 0);
+
+	weapon.Projectile = nullptr;
+	RulesClass::Instance = nullptr;
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

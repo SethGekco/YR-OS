@@ -473,6 +473,54 @@ bool SuperClass::Grant(bool oneTime, bool announce, bool onHold)
 	return restarted;
 }
 
+namespace {
+
+// The announcer's line for a weapon of `kind` that has become ready
+// (SetCharged and HasChargeProgressed each hold the same jump table):
+// none for kind 4 or a kind above 11.
+char const * Ready_Line(int kind)
+{
+	char const * line = nullptr;
+	switch (kind) {
+	case 0:
+		line = "EVA_NuclearMissileReady";
+		break;
+	case 1:
+		line = "EVA_IronCurtainReady";
+		break;
+	case 2:
+		line = "EVA_LightningStormReady";
+		break;
+	case 3:
+		line = "EVA_ChronosphereReady";
+		break;
+	case 5:
+	case 6:
+		line = "EVA_ReinforcementsReady";
+		break;
+	case 7:
+		line = "EVA_PsychicDominatorReady";
+		break;
+	case 8:
+		line = "EVA_SpyPlaneReady";
+		break;
+	case 9:
+		line = "EVA_GeneticMutatorReady";
+		break;
+	case 10:
+		line = "EVA_ForceShieldReady";
+		break;
+	case 11:
+		line = "EVA_PsychicRevealReady";
+		break;
+	default:
+		break;
+	}
+	return line;
+}
+
+} // namespace
+
 // gamemd 0x6CC080 SuperClass::SetCharged(bool) (?)
 void SuperClass::SetCharged(bool announce)
 {
@@ -495,42 +543,8 @@ void SuperClass::SetCharged(bool announce)
 	// in the original; left alone here.)
 	RechargeTimer.TimeLeft = left; // +0x38
 	if (announce) {
-		char const * line = nullptr;
-		switch (Type->Type) { // type +0xB4; the jump table at 0x6CC1A4
-		case 0:
-			line = "EVA_NuclearMissileReady";
-			break;
-		case 1:
-			line = "EVA_IronCurtainReady";
-			break;
-		case 2:
-			line = "EVA_LightningStormReady";
-			break;
-		case 3:
-			line = "EVA_ChronosphereReady";
-			break;
-		case 5:
-		case 6:
-			line = "EVA_ReinforcementsReady";
-			break;
-		case 7:
-			line = "EVA_PsychicDominatorReady";
-			break;
-		case 8:
-			line = "EVA_SpyPlaneReady";
-			break;
-		case 9:
-			line = "EVA_GeneticMutatorReady";
-			break;
-		case 10:
-			line = "EVA_ForceShieldReady";
-			break;
-		case 11:
-			line = "EVA_PsychicRevealReady";
-			break;
-		default:
-			break;
-		}
+		// The jump table at 0x6CC1A4.
+		char const * const line = Ready_Line(Type->Type); // type +0xB4
 		if (line != nullptr) {
 			VoxClass::Play(line, -1, -1); // 0x752700
 		}
@@ -549,4 +563,115 @@ long SuperClass::Save(IStream * stream, int clearDirty)
 		result = 0;
 	}
 	return result;
+}
+
+#include "audio/audiocontroller.h"
+#include "audio/vocclass.h"
+
+// gamemd 0x6CAF90 SuperClass::SuperClass(SuperWeaponTypeClass*, HouseClass*)
+// The recharge timer's clock word (+0x34), SpecialSoundLocation (+0x54) and
+// the word at +0x3C are not written. The three appends are
+// DynamicVectorClass::AddItem inlined.
+SuperClass::SuperClass(SuperWeaponTypeClass * type, HouseClass * owner)
+	: AbstractClass() // 0x410170
+{
+	Type = type;            // +0x28
+	CustomChargeTime = -1;  // +0x24
+	Owner = owner;          // +0x2C
+	RechargeTimer.StartTime = Unsorted::CurrentFrame; // +0x30
+	RechargeTimer.TimeLeft = 0; // +0x38
+	BlinkTimer = 0;         // +0x48
+	BlinkState = false;     // +0x40
+	SpecialSoundDuration = -1; // +0x50
+	CanHold = true;         // +0x60
+	CameoChargeState = -1;  // +0x78
+	ChargeDrainState = -1;  // +0x7C
+	ChronoMapCoords = CellStruct{0, 0}; // +0x62; the zero cell at 0xB0C000
+	Animation = nullptr;    // +0x68
+	AnimationGotInvalid = false; // +0x6C
+	IsPresent = false;      // +0x6D
+	IsOneTime = false;      // +0x6E
+	IsReady = false;        // +0x6F
+	IsSuspended = false;    // +0x70
+	ReadyFrame = -100;      // +0x74
+	Create_ID(); // 0x410230
+	Array.AddItem(this); // 0xA83CB8
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this);  // 0xB0F670
+	PointerExpiredNotification::NotifyInvalidHouse.Array.AddItem(this); // 0xB0F6C8
+}
+
+// gamemd 0x6CBCA0 SuperClass::HasChargeProgressed(bool)
+// The recharge timer's clock word (+0x34) gets an uninitialized stack word
+// in the original when a draining weapon restarts it; left alone here.
+bool SuperClass::HasChargeProgressed(bool isPlayer)
+{
+	if (SpecialSoundDuration > 0) { // +0x50
+		--SpecialSoundDuration;
+	}
+	if (SpecialSoundDuration == 0) {
+		SpecialSoundDuration = -1;
+		VocClass::PlayAt(Type->SpecialSound, SpecialSoundLocation, nullptr); // type +0xC0; +0x54; 0x7509E0
+	}
+	if (Unsorted::CurrentSWType != 4 && Animation != nullptr) { // 0x8809A0; +0x68
+		Animation->Invisible = true; // +0x19D
+		Animation->StartSoundAudioController.End(); // +0x1A0; 0x405FD0
+	}
+	if (!IsPresent) { // +0x6D
+		return false;
+	}
+	if (IsReady && !Type->UseChargeDrain) { // +0x6F; type +0xE5
+		return false;
+	}
+	if (IsSuspended) { // +0x70
+		return false;
+	}
+	if (RechargeTimer.StartTime == -1) { // +0x30
+		if (CameoChargeState == -1) { // +0x78
+			return false;
+		}
+		CameoChargeState = -1;
+		return true;
+	}
+	// CDTimerClass::GetTimeLeft inlined (the timer is running here).
+	if (RechargeTimer.GetTimeLeft() != 0) {
+		if (AnimStage() == CameoChargeState) { // 0x6CBEE0
+			return false;
+		}
+		CameoChargeState = AnimStage();
+		return true;
+	}
+	if (Type->UseChargeDrain) {
+		if (ChargeDrainState != 2) { // +0x7C
+			ChargeDrainState = 1;
+			IsReady = true;
+			return true;
+		}
+		ChargeDrainState = 0;
+		int const time = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime; // +0x24; type +0xB0
+		RechargeTimer.StartTime = Unsorted::CurrentFrame;
+		RechargeTimer.TimeLeft = time; // +0x38
+		return true;
+	}
+	IsReady = true;
+	if (isPlayer) {
+		// The jump table at 0x6CBEA8.
+		char const * const line = Ready_Line(Type->Type); // type +0xB4
+		if (line != nullptr) {
+			VoxClass::Play(line, -1, -1); // 0x752700
+		}
+	}
+	ReadyFrame = Unsorted::CurrentFrame; // +0x74
+	return true;
+}
+
+// gamemd 0x6CB3A0 SuperClass::CreateChronoAnim(CoordStruct)
+// operator new(0x1C8); a failed allocation leaves the weapon without an
+// animation, as does a constructor answering null.
+void SuperClass::CreateChronoAnim(CoordStruct coords)
+{
+	DropAnimation(this);
+	CoordStruct const where{coords.X, coords.Y, coords.Z + 5};
+	AnimClass * const anim = new AnimClass(RulesClass::Instance->ChronoPlacement, where, 0, 1, 0x600, 0, false); // +0x330; 0x421EA0
+	Animation = anim; // +0x68
+	PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
 }

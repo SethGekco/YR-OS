@@ -343,3 +343,139 @@ SlaveManagerClass::~SlaveManagerClass()
 	}
 	// (The vector's destructor and AbstractClass's 0x4101F0 follow.)
 }
+
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x6B1170 SlaveManagerClass::Load(IStream *)
+long SlaveManagerClass::Load(IStream * stream)
+{
+	long result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The loading constructor: AbstractClass's (0x4101C0), the node
+	// vector made empty again (0x6B1AB0, increment 10, count 0; the
+	// image's Items pointer is dropped, not freed) and the respawn timer
+	// started at 0 frames (0x46B640): the saved StartTime and TimeLeft
+	// are lost, Clock (+0x54) is kept. Here the vector frees its own
+	// storage; the loading path's object owns no nodes.
+	SlaveNodes.Clear();
+	SlaveNodes.CapacityIncrement = 10;
+	RespawnTimer.Start(0);
+	// The executable reads into an uninitialised word; a stream that
+	// delivers fewer than 4 bytes leaves the count 0 here.
+	int count = 0;
+	result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SlaveNodes.Clear();
+	SlaveNodes.CapacityIncrement = 10;
+	for (int i = 0; i < count; ++i) {
+		// A new node (0x7C8E17) with its timer started at 0 frames, then
+		// the saved 0x14 bytes read over it: the slave's old address, the
+		// state and the timer. The executable keeps the node when the read
+		// fails (a leak); here it is freed.
+		SlaveControl * const node = new SlaveControl;
+		node->RespawnTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+		node->RespawnTimer.TimeLeft = 0;
+		unsigned char bytes[0x14] = {};
+		result = stream->Read(bytes, 0x14, nullptr);
+		if (static_cast<int>(result) < 0) {
+			delete node;
+			return result;
+		}
+		using namespace TriggerImage;
+		node->Slave = FromId<InfantryClass>(Get32(bytes, 0x00));
+		node->State = static_cast<int>(Get32(bytes, 0x04));
+		node->RespawnTimer.StartTime = static_cast<int>(Get32(bytes, 0x08));
+		node->RespawnTimer.Clock = static_cast<int>(Get32(bytes, 0x0C));
+		node->RespawnTimer.TimeLeft = static_cast<int>(Get32(bytes, 0x10));
+		// Inline AddItem. A node the vector cannot take is lost, as in the
+		// executable.
+		SlaveNodes.AddItem(node);
+	}
+	// Every node's slave (the node's first word), then the owner and the
+	// slave type, to the swizzle manager (0x6CF240 on 0xB0C110). The
+	// executable walks `count` items unchecked; here only the nodes the
+	// vector holds.
+	for (int i = 0; i < count && i < SlaveNodes.Count; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&SlaveNodes.Items[i]->Slave));
+	}
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));     // +0x24
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&SlaveType)); // +0x28
+	return result;
+}
+
+// gamemd 0x6B1300 SlaveManagerClass::Save(IStream *, BOOL)
+long SlaveManagerClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	int const count = SlaveNodes.Count; // +0x48
+	result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		// The node's 0x14 bytes as they are.
+		using namespace TriggerImage;
+		SlaveControl const * const node = SlaveNodes.Items[i];
+		unsigned char bytes[0x14];
+		Put32(bytes, 0x00, IdOf(node->Slave));
+		Put32(bytes, 0x04, static_cast<unsigned>(node->State));
+		Put32(bytes, 0x08, static_cast<unsigned>(node->RespawnTimer.StartTime));
+		Put32(bytes, 0x0C, static_cast<unsigned>(node->RespawnTimer.Clock));
+		Put32(bytes, 0x10, static_cast<unsigned>(node->RespawnTimer.TimeLeft));
+		result = stream->Write(bytes, 0x14, nullptr);
+		if (static_cast<int>(result) < 0) {
+			break;
+		}
+	}
+	return result;
+}
+
+void SlaveManagerClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Owner));
+	Put32(image, 0x28, IdOf(SlaveType));
+	Put32(image, 0x2C, static_cast<unsigned>(SlaveCount));
+	Put32(image, 0x30, static_cast<unsigned>(RegenRate));
+	Put32(image, 0x34, static_cast<unsigned>(ReloadRate));
+	// The node vector's words (its vtable at +0x38 stays zero); a load
+	// makes the vector anew, so they are never read back.
+	Put32(image, 0x3C, IdOf(SlaveNodes.Items));
+	Put32(image, 0x40, static_cast<unsigned>(SlaveNodes.Capacity));
+	image[0x44] = SlaveNodes.IsInitialized ? 1 : 0;
+	image[0x45] = SlaveNodes.IsAllocated ? 1 : 0;
+	Put32(image, 0x48, static_cast<unsigned>(SlaveNodes.Count));
+	Put32(image, 0x4C, static_cast<unsigned>(SlaveNodes.CapacityIncrement));
+	Put32(image, 0x50, static_cast<unsigned>(RespawnTimer.StartTime));
+	Put32(image, 0x54, static_cast<unsigned>(RespawnTimer.Clock));
+	Put32(image, 0x58, static_cast<unsigned>(RespawnTimer.TimeLeft));
+	Put32(image, 0x5C, static_cast<unsigned>(State));
+	Put32(image, 0x60, static_cast<unsigned>(LastScanFrame));
+}
+
+void SlaveManagerClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	Owner = FromId<TechnoClass>(Get32(image, 0x24));        // an id until swizzled
+	SlaveType = FromId<InfantryTypeClass>(Get32(image, 0x28));
+	SlaveCount = static_cast<int>(Get32(image, 0x2C));
+	RegenRate = static_cast<int>(Get32(image, 0x30));
+	ReloadRate = static_cast<int>(Get32(image, 0x34));
+	// The node vector (+0x38 .. +0x4F) is made anew by Load.
+	RespawnTimer.StartTime = static_cast<int>(Get32(image, 0x50));
+	RespawnTimer.Clock = static_cast<int>(Get32(image, 0x54));
+	RespawnTimer.TimeLeft = static_cast<int>(Get32(image, 0x58));
+	State = static_cast<int>(Get32(image, 0x5C));
+	LastScanFrame = static_cast<int>(Get32(image, 0x60));
+}

@@ -1,13 +1,9 @@
 address	size	name	callers	callee_count	callees_converted	class	callees_pending	seam
 0x775940	40	FUN_00775940	78	0	0		0	
 0x775b10	6	FUN_00775b10	57	0	0		0	
-0x622800	32	UI::FocusOnWindow(HWND)	34	1	0	UI	1	
-0x4a38d0	151	FileSystem::LoadWholeFileEx(const char*, bool&)	32	4	4	FileSystem	0	
+0x622800	32	UI::FocusOnWindow(HWND)	34	1	1	UI	0	
 0x5410f0	127	IPXManagerClass::Send_Global_Message(void*, int, int, IPXAddressClass*, unsigned short, int)	28	2	1	IPXManagerClass	0	
-0x4e37d0	96	FUN_004e37d0	26	0	0		0	
-0x4e41d0	96	FUN_004e41d0	24	0	0		0	
-0x4e5940	96	FUN_004e5940	23	0	0		0	
-0x4e4e60	96	FUN_004e4e60	22	0	0		0	
+0x54f000	68	FUN_0054f000	23	1	0		1	
 0x77d970	23	FUN_0077d970	21	0	0		0	
 0x65d660	7	FUN_0065d660	20	0	0		0	
 0x77d940	47	FUN_0077d940	19	0	0		0	
@@ -15,10 +11,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5f1bf0	52	FUN_005f1bf0	18	0	0		0	
 0x775b20	6	FUN_00775b20	18	0	0		0	
 0x633bc0	150	FUN_00633bc0	16	1	1		0	
-0x72ad20	98	FUN_0072ad20	16	0	0		0	
 0x624130	7	FUN_00624130	15	0	0		0	
 0x6ba140	213	PCX::GetSurface(const char*, BytePalette*)	15	4	3	PCX	0	
-0x410960	86	AbstractTypeClass::AbstractTypeClass(noinit_t)	14	2	2	AbstractTypeClass	0	pending
 0x5175f0	176	FUN_005175f0	14	0	0		0	
 0x5176b0	9	FUN_005176b0	14	0	0		0	
 0x5253b0	80	FUN_005253b0	14	0	0		0	
@@ -35,18 +29,15 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4ba5a0	257	DSurface::DSurface(int, int, bool, bool)	11	0	0	DSurface	0	pending
 0x5d1c20	98	FUN_005d1c20	11	0	0		0	
 0x624110	17	FUN_00624110	11	0	0		0	
-0x7241a0	87	ToolTipManager::SetState(bool)	11	1	0	ToolTipManager	0	
 0x4e4770	169	FUN_004e4770	10	1	1		0	
 0x541370	50	FUN_00541370	10	0	0		0	
 0x5c6120	46	FUN_005c6120	10	1	0		0	
 0x5f1ea0	17	FUN_005f1ea0	10	0	0		0	
-0x5f7320	218	FUN_005f7320	10	1	0		1	
+0x5f7320	218	FUN_005f7320	10	1	1		0	
 0x5f9950	29	FUN_005f9950	10	1	1		0	
 0x775690	108	UI::GetDisplayRect(HWND, LPRECT)	10	0	0	UI	0	
-0x40afd0	49	FUN_0040afd0	9	0	0		0	
 0x49bc80	26	FUN_0049bc80	9	0	0		0	
 0x4a5a50	1011	FUN_004a5a50	9	1	1		0	
-0x517a50	617	InfantryClass::InfantryClass(InfantryTypeClass*, HouseClass*)	9	7	5	InfantryClass	0	
 0x58c2a0	31	FUN_0058c2a0	9	0	0		0	
 0x5ac230	53	FUN_005ac230	9	0	0		0	
 0x603d30	116	FUN_00603d30	9	0	0		0	
@@ -60,6 +51,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x525060	108	FUN_00525060	8	0	0		0	
 0x5255f0	136	FUN_005255f0	8	1	1		0	
 0x5ad6f0	74	FUN_005ad6f0	8	0	0		0	
+0x5d2530	151	FUN_005d2530	8	2	0		1	
 0x600630	45	FUN_00600630	8	1	1		0	
 0x625070	29	FUN_00625070	8	0	0		0	
 0x630310	1635	FUN_00630310	8	3	2		0	
@@ -67,7 +59,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x48ba80	4	FUN_0048ba80	7	0	0		0	
 0x49b760	117	FUN_0049b760	7	1	1		0	
 0x49d9f0	112	FUN_0049d9f0	7	1	0		0	
-0x4e3320	96	FUN_004e3320	7	0	0		0	
 0x4e3b00	142	FUN_004e3b00	7	1	1		0	
 0x4e4170	86	FUN_004e4170	7	0	0		0	
 0x4e45a0	450	FUN_004e45a0	7	1	1		0	
@@ -88,15 +79,12 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x776e10	84	FUN_00776e10	7	0	0		0	
 0x7aca00	390	FUN_007aca00	7	2	0		0	
 0x41a160	1028	FUN_0041a160	6	9	8		0	
-0x41caa0	65	AircraftTypeClass::FindIndex(char const *)	6	1	0	AircraftTypeClass	0	pending
 0x437fc0	13	FUN_00437fc0	6	0	0		0	
-0x474620	58	FUN_00474620	6	2	1		0	
 0x48b720	34	FUN_0048b720	6	0	0		0	
 0x49b720	62	FUN_0049b720	6	1	0		0	
 0x4aec60	25	FUN_004aec60	6	0	0		0	
 0x4e3a00	255	FUN_004e3a00	6	1	1		0	
 0x4f3a70	32	FUN_004f3a70	6	2	1		0	
-0x523c90	97	InfantryTypeClass::FindIndex(char const *)	6	1	0	InfantryTypeClass	0	pending
 0x525680	74	FUN_00525680	6	0	0		0	
 0x540d10	37	FUN_00540d10	6	0	0		0	
 0x540f90	4	FUN_00540f90	6	0	0		0	
@@ -107,6 +95,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5bf450	168	FUN_005bf450	6	6	5		0	
 0x5c6940	21	FUN_005c6940	6	0	0		0	
 0x5e8760	30	FUN_005e8760	6	2	1		0	
+0x5edde0	262	FUN_005edde0	6	5	4		0	
 0x5f3e50	23	FUN_005f3e50	6	1	1		0	
 0x5f3e70	744	FUN_005f3e70	6	6	5		0	
 0x63d810	252	FUN_0063d810	6	1	1		0	
@@ -125,7 +114,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4265b0	99	FUN_004265b0	5	2	1		0	
 0x4355b0	25	FUN_004355b0	5	0	0		0	
 0x437160	47	FUN_00437160	5	0	0		0	
-0x437f10	32	FUN_00437f10	5	0	0		0	
 0x48bee0	36	FUN_0048bee0	5	1	0		0	
 0x49d070	74	FUN_0049d070	5	0	0		0	
 0x4b4d70	28	FUN_004b4d70	5	0	0		0	
@@ -157,12 +145,11 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x655a90	142	FUN_00655a90	5	1	0		0	
 0x67a4f0	34	FUN_0067a4f0	5	0	0		0	
 0x67ad80	80	FUN_0067ad80	5	0	0		0	
-0x688ed0	1045	FUN_00688ed0	5	6	6		0	
 0x69ae70	26	FUN_0069ae70	5	1	0		0	
 0x6d1c20	522	FUN_006d1c20	5	6	6		0	
 0x6dc4c0	30	FUN_006dc4c0	5	0	0		0	
-0x71bb90	593	TerrainClass::TerrainClass(TerrainTypeClass*, CellStruct)	5	6	5	TerrainClass	0	
-0x72ec70	740	FUN_0072ec70	5	0	0		0	
+0x72cf40	71	FUN_0072cf40	5	2	2		0	
+0x72ddb0	316	sub_72DDB0()	5	4	4	(free)	0	pending
 0x75a810	24	FUN_0075a810	5	0	0		0	
 0x76f0b0	14	FUN_0076f0b0	5	0	0		0	
 0x776d80	143	Game::OnWindowMoving(tagRECT*)	5	0	0	Game	0	
@@ -179,7 +166,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x42f860	202	FUN_0042f860	4	1	0		0	
 0x42fc40	112	FUN_0042fc40	4	0	0		0	
 0x45a050	22	FUN_0045a050	4	1	0		0	
-0x474a90	138	INIClass::ReadColorString(const char*, const char*, int)	4	2	1	INIClass	0	
 0x48b2a0	239	FUN_0048b2a0	4	0	0		0	
 0x4a80d0	406	CDDriveManagerClass::GetCDNumber()	4	2	1	CDDriveManagerClass	0	
 0x4e5cb0	169	FUN_004e5cb0	4	1	1		0	
@@ -200,6 +186,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5e8bf0	267	FUN_005e8bf0	4	1	0		0	
 0x5e9510	78	FUN_005e9510	4	0	0		0	
 0x5e9560	31	FUN_005e9560	4	0	0		0	
+0x5ebc00	464	FUN_005ebc00	4	5	5		0	
 0x5f1960	90	FUN_005f1960	4	1	0		0	
 0x601360	632	FUN_00601360	4	0	0		0	
 0x60d450	201	UI::RegisterComboDropAndNewEditClasses()	4	0	0	UI	0	
@@ -213,16 +200,13 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6b0cc0	65	FUN_006b0cc0	4	0	0		0	
 0x6d62e0	137	FUN_006d62e0	4	0	0		0	
 0x70d590	224	FUN_0070d590	4	2	1		0	
-0x7171a0	1554	FUN_007171a0	4	6	6		0	
 0x71dca0	220	FUN_0071dca0	4	6	4		0	
 0x722390	172	FUN_00722390	4	1	0		0	
 0x722e50	172	FUN_00722e50	4	1	0		0	
 0x725c70	287	AbstractClass::RemoveAllInactive()	4	2	0	AbstractClass	0	
-0x72e280	6	FUN_0072e280	4	0	0		0	
 0x72f510	6	FUN_0072f510	4	0	0		0	
 0x7342d0	93	FUN_007342d0	4	0	0		0	
 0x74b960	131	FUN_0074b960	4	2	1		0	
-0x74fae0	412	VersionClass::Version_Name()	4	5	4	VersionClass	0	
 0x753e00	387	FUN_00753e00	4	0	0		0	
 0x76bfa0	14	FUN_0076bfa0	4	0	0		0	
 0x774950	41	FUN_00774950	4	1	0		0	
@@ -247,9 +231,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x433270	192	FUN_00433270	3	0	0		0	
 0x433330	170	FUN_00433330	3	0	0		0	
 0x45dd90	1922	BuildingTypeClass::BuildingTypeClass(const char*)	3	2	2	BuildingTypeClass	0	
-0x45ee70	461	FUN_0045ee70	3	6	6		0	
+0x45ee70	461	BuildingTypeClass::FlushForPlacement(CellStruct *, HouseClass *)	3	6	6	BuildingTypeClass	0	pending
 0x46bbc0	542	BulletTypeClass::BulletTypeClass(const char*)	3	2	2	BulletTypeClass	0	
-0x475610	219	INIClass::WriteHouseType(const char*, const char*, int)	3	3	3	INIClass	0	pending
 0x478790	74	FUN_00478790	3	0	0		0	
 0x48b570	424	FUN_0048b570	3	0	0		0	
 0x48b890	331	FUN_0048b890	3	0	0		0	
@@ -265,7 +248,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4a4830	25	FUN_004a4830	3	0	0		0	
 0x4a59e0	106	Drawing::GetTextDimensions(RectangleStruct*, wchar_t const*, Point2D, WORD, int, int)	3	1	1	Drawing	0	
 0x4a60e0	212	Fancy_Text_Print_Wide(const Point2D&, const wchar_t*, Surface*, const RectangleStruct&, const Point2D&, COLORREF, COLORREF, TextPrintType, ...)	3	2	1	(free)	0	
-0x4b4780	124	FUN_004b4780	3	0	0		0	
 0x4b9bd0	13	FUN_004b9bd0	3	0	0		0	
 0x4bbc30	6	FUN_004bbc30	3	0	0		0	
 0x4bbc40	6	FUN_004bbc40	3	0	0		0	
@@ -276,23 +258,17 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4c6210	265	EvadeClass::Do()	3	4	3	EvadeClass	0	
 0x4cabf0	74	FUN_004cabf0	3	0	0		0	
 0x4d5070	722	FUN_004d5070	3	8	7		0	
+0x4d7330	425	FUN_004d7330	3	6	6		0	
 0x4d94b0	612	FUN_004d94b0	3	3	2		0	
-0x4e3830	105	FUN_004e3830	3	0	0		0	
-0x4e4230	105	FUN_004e4230	3	0	0		0	
-0x4e4ec0	105	FUN_004e4ec0	3	0	0		0	
 0x4e4fc0	55	FUN_004e4fc0	3	0	0		0	
-0x4e59a0	105	FUN_004e59a0	3	0	0		0	
 0x4f3a50	30	FUN_004f3a50	3	0	0		0	
-0x4fb840	223	FUN_004fb840	3	5	4		1	
+0x4fb840	223	FUN_004fb840	3	5	5		0	
+0x50d170	222	HouseClass::PickTargetByType(CellStruct&, QuarryType)	3	2	2	HouseClass	0	
 0x512dc0	93	FUN_00512dc0	3	0	0		0	
 0x512f20	80	FUN_00512f20	3	0	0		0	
 0x512fa0	108	FUN_00512fa0	3	0	0		0	
 0x5132f0	80	FUN_005132f0	3	0	0		0	
-0x5138f0	74	FUN_005138f0	3	0	0		0	
-0x513940	74	FUN_00513940	3	0	0		0	
-0x513990	74	FUN_00513990	3	0	0		0	
 0x533fd0	1137	FUN_00533fd0	3	2	0		1	
-0x534de0	107	FUN_00534de0	3	1	0		0	
 0x535a60	11	FUN_00535a60	3	1	1		0	
 0x53e3c0	85	SessionIpb::RegisterHwnd(HWND)	3	0	0	SessionIpb	0	
 0x541000	55	FUN_00541000	3	0	0		0	
@@ -347,10 +323,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x623560	75	FUN_00623560	3	3	0		0	
 0x631d40	205	FUN_00631d40	3	0	0		0	
 0x63ac70	182	FUN_0063ac70	3	1	1		0	
-0x645bb0	72	FUN_00645bb0	3	0	0		0	
 0x64a000	178	FUN_0064a000	3	1	0		0	
 0x658de0	150	FUN_00658de0	3	0	0		0	
-0x65b580	636	RadSiteClass::Activate()	3	6	5	RadSiteClass	0	
 0x65fd50	116	FUN_0065fd50	3	1	0		0	
 0x660b80	38	FUN_00660b80	3	0	0		0	
 0x67a390	34	FUN_0067a390	3	0	0		0	
@@ -360,12 +334,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x69ac30	142	FUN_0069ac30	3	2	2		0	
 0x69acc0	9	FUN_0069acc0	3	0	0		0	
 0x69b600	103	FUN_0069b600	3	0	0		0	
-0x69bab0	144	SessionClass::Resume()	3	2	2	SessionClass	0	
 0x69d7c0	172	FUN_0069d7c0	3	1	1		0	
 0x69db30	405	FUN_0069db30	3	0	0		0	
-0x69deb0	262	FUN_0069deb0	3	2	1		1	
-0x6a3db0	124	FUN_006a3db0	3	0	0		0	
 0x6b1d00	58	FUN_006b1d00	3	1	1		0	
+0x6d1200	752	FUN_006d1200	3	5	5		0	
 0x721290	22	FUN_00721290	3	0	0		0	
 0x722240	329	FUN_00722240	3	3	2		0	
 0x722d00	329	FUN_00722d00	3	3	2		0	
@@ -375,8 +347,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x72d350	213	FUN_0072d350	3	2	1		0	
 0x72d450	6	FUN_0072d450	3	0	0		0	
 0x72e2d0	384	FUN_0072e2d0	3	0	0		0	
-0x72ef60	477	FUN_0072ef60	3	2	1		0	
-0x72f140	143	FUN_0072f140	3	1	0		0	
 0x730970	27	FUN_00730970	3	0	0		0	
 0x74fdc0	304	FUN_0074fdc0	3	2	0		0	
 0x7540f0	503	FUN_007540f0	3	2	2		0	
@@ -424,7 +394,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x41c2e0	99	FUN_0041c2e0	2	3	2		0	
 0x41c8b0	312	AircraftTypeClass::AircraftTypeClass(const char*)	2	2	2	AircraftTypeClass	0	
 0x42dc50	74	FUN_0042dc50	2	0	0		0	
-0x430650	608	BeaconClass::DrawRadar(Surface*, RectangleStruct, bool)	2	4	3	BeaconClass	1	
+0x430650	608	BeaconClass::DrawRadar(Surface*, RectangleStruct, bool)	2	4	4	BeaconClass	0	
 0x432ab0	279	FUN_00432ab0	2	0	0		0	
 0x433990	624	BitFont::LoadInternalData(const char*)	2	3	1	BitFont	0	
 0x434700	132	FUN_00434700	2	0	0		0	
@@ -435,6 +405,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x438030	47	FUN_00438030	2	1	0		0	
 0x439110	56	FUN_00439110	2	0	0		0	
 0x43adc0	45	FUN_0043adc0	2	0	0		0	
+0x442d90	1651	FUN_00442d90	2	14	13		0	
 0x449540	357	FUN_00449540	2	5	4		0	
 0x453bf0	362	FUN_00453bf0	2	4	3		0	
 0x456980	1148	Game::DrawRadialIndicator(bool, bool, const CoordStruct, ColorStruct, float, bool, bool)	2	6	5	Game	0	
@@ -444,17 +415,13 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x46d330	30	FUN_0046d330	2	0	0		0	
 0x473960	19	FUN_00473960	2	0	0		0	
 0x474810	86	FUN_00474810	2	1	1		0	
-0x4756f0	162	INIClass::ReadSide(const char*, const char*, int)	2	3	3	INIClass	0	
 0x476420	206	FUN_00476420	2	3	1		0	
 0x4777b0	136	FUN_004777b0	2	1	1		0	
 0x478440	39	FUN_00478440	2	1	0		0	
 0x478850	136	FUN_00478850	2	0	0		0	
 0x4788e0	163	FUN_004788e0	2	0	0		0	
 0x47c060	873	FUN_0047c060	2	9	9		0	
-0x47f510	392	CellClass::DrawOverlayShadow(const Point2D&, const RectangleStruct&)	2	4	3	CellClass	1	
-0x47f6a0	1264	CellClass::DrawOverlay(const Point2D&, const RectangleStruct&)	2	5	4	CellClass	1	
 0x484f10	5	FUN_00484f10	2	0	0		0	
-0x486a70	375	CellClass::FogCell()	2	3	3	CellClass	0	
 0x487ea0	56	FUN_00487ea0	2	0	0		0	
 0x48b410	339	FUN_0048b410	2	1	0		0	
 0x48b750	310	FUN_0048b750	2	2	1		0	
@@ -477,19 +444,18 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4a6010	187	FUN_004a6010	2	2	2		0	
 0x4a7fe0	80	FUN_004a7fe0	2	0	0		0	
 0x4ae450	98	FUN_004ae450	2	4	4		0	
-0x4ae4c0	46	ScenarioClass::UpdateCellLighting()	2	3	3	ScenarioClass	0	pending
 0x4ba6b0	98	FUN_004ba6b0	2	1	0		0	
 0x4bb080	75	FUN_004bb080	2	0	0		0	
 0x4c30b0	34	FUN_004c30b0	2	3	3		0	
-0x4cb150	77	FUN_004cb150	2	1	0		0	
-0x4cb1a0	84	FUN_004cb1a0	2	1	0		0	
+0x4cb150	77	Math::sin(float) (?)	2	1	0	Math	0	pending
+0x4cb1a0	84	Math::cos(float) (?)	2	1	0	Math	0	pending
 0x4d03d0	36	FUN_004d03d0	2	0	0		0	
 0x4d0490	117	FUN_004d0490	2	0	0		0	
 0x4d4200	126	FUN_004d4200	2	4	2		0	
 0x4d4dc0	498	FUN_004d4dc0	2	6	5		0	
 0x4d5350	614	FUN_004d5350	2	8	7		0	
 0x4d8fb0	678	FUN_004d8fb0	2	6	5		0	
-0x4da020	15	FootClass::sub_4DA020(CellStruct *, CellStruct const *)	2	0	0	FootClass	0	pending
+0x4d9920	63	FootClass::GreatestThreat(ThreatType, CoordStruct*, bool)	2	1	0	FootClass	1	
 0x4da030	175	FUN_004da030	2	0	0		0	
 0x4dce80	346	FUN_004dce80	2	5	5		0	
 0x4e6190	244	FUN_004e6190	2	3	2		0	
@@ -500,7 +466,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x50cbf0	1406	HouseClass::PickIonCannonTarget(CellStruct&)	2	5	4	HouseClass	0	
 0x5106e0	147	FUN_005106e0	2	0	0		0	
 0x510780	147	FUN_00510780	2	0	0		0	
-0x510920	71	FUN_00510920	2	0	0		0	
+0x512680	131	FUN_00512680	2	2	1		0	
 0x512960	34	FUN_00512960	2	0	0		0	
 0x512bd0	108	FUN_00512bd0	2	0	0		0	
 0x513370	108	FUN_00513370	2	0	0		0	
@@ -535,7 +501,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x552a40	90	LoadProgressManager::LoadProgressManager()	2	0	0	LoadProgressManager	0	
 0x5576a0	141	FUN_005576a0	2	0	0		0	
 0x559c20	259	FUN_00559c20	2	2	0		0	
-0x577bb0	216	FUN_00577bb0	2	4	3		0	
 0x581140	3587	MapClass::DestroyCliff(CellClass*)	2	13	13	MapClass	0	
 0x5833f0	476	FUN_005833f0	2	7	6		0	
 0x587410	2109	MapClass::IsLinkedBridgeDestroyed(const CellStruct&)	2	3	3	MapClass	0	
@@ -554,7 +519,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5ad740	74	FUN_005ad740	2	0	0		0	
 0x5ad790	49	FUN_005ad790	2	0	0		0	
 0x5ae5e0	33	FUN_005ae5e0	2	0	0		0	
-0x5b4590	45	FUN_005b4590	2	0	0		0	
 0x5bc400	32	FUN_005bc400	2	0	0		0	
 0x5bcc40	23	FUN_005bcc40	2	0	0		0	
 0x5bdb90	41	FUN_005bdb90	2	0	0		0	
@@ -618,6 +582,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x63be10	66	FUN_0063be10	2	0	0		0	
 0x63d070	120	FUN_0063d070	2	1	1		0	
 0x63d0f0	288	FUN_0063d0f0	2	0	0		0	
+0x63d560	202	FUN_0063d560	2	3	2		0	
+0x63d630	474	FUN_0063d630	2	4	3		0	
 0x63dad0	75	FUN_0063dad0	2	0	0		0	
 0x63eb80	80	FUN_0063eb80	2	0	0		0	
 0x63ebd0	65	FUN_0063ebd0	2	0	0		0	
@@ -640,14 +606,12 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6594c0	26	FUN_006594c0	2	0	0		0	
 0x6594e0	10	FUN_006594e0	2	0	0		0	
 0x6594f0	17	FUN_006594f0	2	0	0		0	
+0x65b530	74	RadSiteClass::Add(int)	2	3	2	RadSiteClass	0	
 0x65dd30	734	FUN_0065dd30	2	9	9		0	
 0x660730	149	FUN_00660730	2	4	3		0	
 0x660c50	33	FUN_00660c50	2	0	0		0	
 0x664240	90	FUN_00664240	2	1	1		0	
 0x6642a0	210	FUN_006642a0	2	5	3		0	
-0x667a30	3202	RulesClass::~RulesClass()	2	8	7	RulesClass	0	
-0x66d3a0	222	RulesClass::Read_Colors(CCINIClass*)	2	6	6	RulesClass	0	
-0x671ea0	903	RulesClass::Read_MultiplayerDialogSettings(CCINIClass*)	2	3	3	RulesClass	0	
 0x67a110	121	FUN_0067a110	2	0	0		0	
 0x67a4a0	75	FUN_0067a4a0	2	0	0		0	
 0x67a520	75	FUN_0067a520	2	0	0		0	
@@ -661,7 +625,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x67fde0	13	FUN_0067fde0	2	0	0		0	
 0x680f70	117	FUN_00680f70	2	0	0		0	
 0x6812d0	7	FUN_006812d0	2	0	0		0	
-0x689d30	348	ScenarioClass::ReadStartPoints(INIClass&)	2	3	2	ScenarioClass	0	
 0x68bdc0	207	FUN_0068bdc0	2	2	2		0	
 0x68c200	93	FUN_0068c200	2	0	0		0	
 0x69acd0	69	FUN_0069acd0	2	3	1		0	
@@ -673,26 +636,20 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x69d770	74	FUN_0069d770	2	0	0		0	
 0x69e100	119	SHPStruct::Unload()	2	2	0	SHPStruct	0	
 0x69e180	142	FUN_0069e180	2	3	1		0	
-0x6a6a00	240	SidebarClass::Scroll(bool, int)	2	0	0	SidebarClass	0	
 0x6b0300	394	FUN_006b0300	2	4	4		0	
 0x6b8ae0	15	FUN_006b8ae0	2	0	0		0	
 0x6c9930	15	FUN_006c9930	2	1	0		0	
 0x6c9d30	10	FUN_006c9d30	2	0	0		0	
 0x6ce240	47	FUN_006ce240	2	0	0		0	
 0x6ce270	13	LocomotionClass::AddRef2(LocomotionClass**)	2	0	0	LocomotionClass	0	
-0x6ce5b0	331	SuperWeaponTypeClass::SuperWeaponTypeClass(const char*)	2	2	2	SuperWeaponTypeClass	0	
-0x6d09c0	83	ShapeButtonClass::SetToolTip(ShapeButtonClass*, const char*)	2	2	2	ShapeButtonClass	0	
+0x6ceef0	131	FUN_006ceef0	2	2	1		0	
 0x6d0fd0	345	FUN_006d0fd0	2	1	1		0	
 0x6d5f60	157	FUN_006d5f60	2	2	2		0	
 0x6da770	87	FUN_006da770	2	1	1		0	
 0x6da980	70	FUN_006da980	2	0	0		0	
 0x6f5ef0	306	FUN_006f5ef0	2	1	1		0	
-0x6fd210	588	TechnoClass::CreateLaser(ObjectClass*, int, WeaponTypeClass*, const CoordStruct&)	2	2	2	TechnoClass	0	
-0x6fdb80	450	FUN_006fdb80	2	5	4		0	
-0x703860	686	FUN_00703860	2	4	3		0	
-0x708c30	292	FUN_00708c30	2	3	2		0	
+0x6f7ca0	3259	TechnoClass::CanAutoTargetObject(ThreatType, int, int, TechnoClass*, int*, DWORD, CoordStruct*)	2	17	16	TechnoClass	0	
 0x709290	453	FUN_00709290	2	3	3		0	
-0x70cd10	960	TechnoClass::ThreatCoeffients(const ObjectClass*, const CoordStruct*)	2	3	2	TechnoClass	0	
 0x70d8f0	142	FUN_0070d8f0	2	2	2		0	
 0x7107e0	121	FUN_007107e0	2	1	1		0	
 0x717c70	93	FUN_00717c70	2	0	0		0	
@@ -703,8 +660,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7240b0	238	FUN_007240b0	2	1	0		0	
 0x72b380	6	FUN_0072b380	2	0	0		0	
 0x72d780	115	FUN_0072d780	2	2	1		0	
-0x72e730	240	FUN_0072e730	2	1	0		1	
+0x72dfb0	497	FUN_0072dfb0	2	8	7		0	
+0x72e730	240	FUN_0072e730	2	1	1		0	
 0x72f430	6	FUN_0072f430	2	0	0		0	
+0x72fa10	422	FUN_0072fa10	2	1	1		0	
 0x72fc60	1179	FUN_0072fc60	2	0	0		0	
 0x730100	759	FUN_00730100	2	2	1		0	
 0x730530	290	FUN_00730530	2	1	0		0	
@@ -823,7 +782,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x413cd0	68	FUN_00413cd0	1	0	0		0	
 0x414080	513	FUN_00414080	1	9	9		0	
 0x41af80	387	FUN_0041af80	1	8	6		0	
-0x41b110	793	FUN_0041b110	1	15	11		1	
+0x41b110	793	FUN_0041b110	1	15	12		0	
 0x41c490	97	FUN_0041c490	1	2	0		0	
 0x41caf0	35	FUN_0041caf0	1	1	1		0	
 0x41d300	124	FUN_0041d300	1	1	1		0	
@@ -855,33 +814,29 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x433020	23	FUN_00433020	1	0	0		0	
 0x4335e0	217	FUN_004335e0	1	0	0		0	
 0x433770	232	FUN_00433770	1	0	0		0	
+0x4371d0	178	FUN_004371d0	1	3	3		0	
 0x437290	180	FUN_00437290	1	2	2		0	
 0x4385d0	158	BombClass::BombClass()	1	2	2	BombClass	0	
 0x438bf0	618	BombListClass::Update()	1	6	5	BombListClass	0	
 0x438e70	443	BombListClass::Plant(TechnoClass*, ObjectClass*)	1	4	4	BombListClass	0	
 0x4391c0	149	FUN_004391c0	1	0	0		0	
 0x439260	362	FUN_00439260	1	1	1		0	
-0x439a10	231	FUN_00439a10	1	4	3		0	
 0x43a350	238	NeuronClass::NeuronClass()	1	1	1	NeuronClass	0	
 0x43ae10	51	FUN_0043ae10	1	1	0		0	
 0x43b150	865	FUN_0043b150	1	6	5		0	
 0x43b4c0	276	FUN_0043b4c0	1	4	3		0	
 0x43c0d0	460	FUN_0043c0d0	1	5	5		0	
-0x43e7b0	325	BuildingClass::DrawInfoTipAndSpiedSelection(Point2D*, RectangleStruct*)	1	5	4	BuildingClass	1	
 0x44f820	1586	FUN_0044f820	1	23	20		0	
 0x44fec0	466	FUN_0044fec0	1	5	3		0	
 0x4500f0	737	FUN_004500f0	1	12	10		0	
 0x4503f0	243	FUN_004503f0	1	1	1		0	
 0x450630	915	FUN_00450630	1	7	6		0	
-0x4509d0	2387	BuildingClass::UpdateAnimations()	1	12	11	BuildingClass	0	
 0x451b40	725	FUN_00451b40	1	3	3		0	
 0x452000	357	FUN_00452000	1	1	1		0	
 0x452d40	128	FUN_00452d40	1	2	2		0	
 0x455dd0	313	FUN_00455dd0	1	2	1		0	
 0x4571e0	965	FUN_004571e0	1	9	8		0	
 0x458330	656	FUN_00458330	1	2	2		0	
-0x458e50	1324	BuildingClass::UpdateBunker()	1	13	11	BuildingClass	0	
-0x4595c0	634	BuildingClass::EmptyBunker()	1	7	6	BuildingClass	0	
 0x459ca0	211	FUN_00459ca0	1	3	3		0	
 0x45b1c0	4389	FUN_0045b1c0	1	2	2		0	
 0x45c300	6676	FUN_0045c300	1	2	2		0	
@@ -890,6 +845,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x465d30	3	FUN_00465d30	1	0	0		0	
 0x466560	250	FUN_00466560	1	3	3		0	
 0x468bb0	463	FUN_00468bb0	1	4	4		0	
+0x468d80	815	BulletClass::Explode(bool)	1	7	5	BulletClass	1	
 0x46b310	557	BulletClass::NukeMaker()	1	3	3	BulletClass	0	
 0x46b960	33	FUN_0046b960	1	0	0		0	
 0x46da70	465	FUN_0046da70	1	4	2		0	
@@ -911,7 +867,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x475f30	238	FUN_00475f30	1	2	1		0	
 0x476340	222	FUN_00476340	1	3	1		0	
 0x4766f0	207	FUN_004766f0	1	1	1		0	
-0x476eb0	186	INIClass::GetTechnoType(const char*, const char*)	1	5	3	INIClass	2	
+0x476eb0	186	INIClass::GetTechnoType(const char*, const char*)	1	5	5	INIClass	0	
 0x477440	200	FUN_00477440	1	3	1		0	
 0x477510	116	FUN_00477510	1	2	1		0	
 0x477f40	124	FUN_00477f40	1	1	1		0	
@@ -919,15 +875,14 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x47af70	331	FUN_0047af70	1	0	0		0	
 0x47b0c0	100	FUN_0047b0c0	1	0	0		0	
 0x47b130	28	FUN_0047b130	1	0	0		0	
-0x47ec90	835	FUN_0047ec90	1	6	5		1	
+0x47ec90	835	FUN_0047ec90	1	6	6		0	
 0x47efe0	621	FUN_0047efe0	1	4	4		0	
 0x47f250	689	FUN_0047f250	1	4	4		0	
-0x481130	80	FUN_00481130	1	0	0		0	
+0x481130	80	CellClass::IsSpotFree(int, bool) const (?)	1	0	0	CellClass	0	pending
 0x483410	68	FUN_00483410	1	1	1		0	
 0x483710	112	FUN_00483710	1	2	2		0	
-0x4848b0	456	FUN_004848b0	1	2	2		0	
 0x484d60	427	FUN_00484d60	1	2	2		0	
-0x485080	168	FUN_00485080	1	2	2		0	
+0x485080	168	CellClass::GetContentTopHeight() const (?)	1	2	2	CellClass	0	pending
 0x487e00	76	FUN_00487e00	1	0	0		0	
 0x488080	74	FUN_00488080	1	0	0		0	
 0x48a9d0	330	FUN_0048a9d0	1	2	2		0	
@@ -973,12 +928,12 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4a50a0	70	FUN_004a50a0	1	1	1		0	
 0x4a66d0	267	FUN_004a66d0	1	2	2		0	
 0x4a71a0	416	DiskLaserClass::Fire(TechnoClass*, TechnoClass*, WeaponTypeClass*, int)	1	2	1	DiskLaserClass	0	
-0x4a9070	312	FUN_004a9070	1	4	4		0	
-0x4aa050	573	FUN_004aa050	1	4	4		0	
+0x4aa050	573	DisplayClass::MapCellVisibility(CellStruct *, HouseClass *)	1	4	4	DisplayClass	0	pending
 0x4aa380	185	FUN_004aa380	1	0	0		0	
 0x4aab30	220	FUN_004aab30	1	3	3		0	
 0x4ac310	97	FUN_004ac310	1	0	0		0	
 0x4ac4f0	358	FUN_004ac4f0	1	2	2		0	
+0x4acc50	321	FUN_004acc50	1	5	5		0	
 0x4ae4f0	437	FUN_004ae4f0	1	7	6		0	
 0x4ae6b0	27	FUN_004ae6b0	1	0	0		0	
 0x4ae6f0	35	FUN_004ae6f0	1	1	1		0	
@@ -986,9 +941,12 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4ae750	595	FUN_004ae750	1	3	3		0	
 0x4aea20	169	FUN_004aea20	1	0	0		0	
 0x4aecd0	116	FUN_004aecd0	1	0	0		0	
+0x4b0f20	5864	FUN_004b0f20	1	19	17		1	
+0x4b2630	8503	FUN_004b2630	1	29	27		1	
 0x4b6ab0	200	FUN_004b6ab0	1	0	0		0	
 0x4b6bb0	43	FUN_004b6bb0	1	1	1		0	
-0x4b96a0	486	FUN_004b96a0	1	6	4		1	
+0x4b96a0	486	FUN_004b96a0	1	6	5		0	
+0x4b9890	828	FUN_004b9890	1	8	7		0	
 0x4b9e20	176	FUN_004b9e20	1	1	0		0	
 0x4ba080	176	FUN_004ba080	1	1	0		0	
 0x4ba2f0	74	FUN_004ba2f0	1	0	0		0	
@@ -1008,35 +966,30 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4c2a60	216	EBolt::Fire(CoordStruct, CoordStruct, DWORD)	1	2	2	EBolt	0	
 0x4c2fc0	237	EditClass::EditClass(int, wchar_t*, int, TextPrintType, int, int, int, int, EditFlag)	1	5	4	EditClass	0	
 0x4c37d0	256	FUN_004c37d0	1	2	2		0	
-0x4c5370	58	FUN_004c5370	1	1	1		0	
-0x4c5470	37	FUN_004c5470	1	0	0		0	
-0x4c54a0	55	FUN_004c54a0	1	0	0		0	
-0x4c54e0	985	FUN_004c54e0	1	11	10		0	
-0x4c58c0	210	FUN_004c58c0	1	2	2		0	
 0x4c6140	37	FUN_004c6140	1	0	0		0	
 0x4c6180	130	FUN_004c6180	1	0	0		0	
 0x4c6320	18	FUN_004c6320	1	0	0		0	
 0x4c6340	18	FUN_004c6340	1	0	0		0	
 0x4c6c50	96	EventClass::EventClass(int, void*, char)	1	1	1	EventClass	0	
-0x4c9530	157	FUN_004c9530	1	0	0		0	
+0x4c9530	157	FacingClass::Remaining() const (?)	1	0	0	FacingClass	0	pending
 0x4c9c50	4	FUN_004c9c50	1	0	0		0	
 0x4c9fb0	59	FactoryClass::GetBuildTimeFrames()	1	1	1	FactoryClass	0	
 0x4ca170	4	FUN_004ca170	1	0	0		0	
 0x4ca6e0	109	FUN_004ca6e0	1	1	1		0	
 0x4cb3d0	165	FUN_004cb3d0	1	1	0		0	
-0x4cbc40	677	FUN_004cbc40	1	3	2		0	
+0x4cbc40	677	FootClass::sub_4CBC40(CellStruct *, CellStruct const *, CellStruct const *, int, int)	1	3	2	FootClass	0	pending
 0x4d0400	34	FUN_004d0400	1	1	0		0	
+0x4d1890	2722	FUN_004d1890	1	13	13		0	
 0x4d2370	294	FUN_004d2370	1	2	2		0	
 0x4d28c0	16	FUN_004d28c0	1	0	0		0	
 0x4d4280	2177	FUN_004d4280	1	12	10		0	
 0x4d8f40	56	FUN_004d8f40	1	1	1		0	
-0x4d97a0	274	FUN_004d97a0	1	1	1		0	
+0x4d97a0	274	FootClass::sub_4D97A0(TechnoClass *)	1	1	1	FootClass	0	pending
 0x4dbed0	245	FUN_004dbed0	1	2	2		0	
 0x4dd9f0	402	FUN_004dd9f0	1	5	5		0	
 0x4de1d0	935	FUN_004de1d0	1	9	9		0	
 0x4ded70	223	FUN_004ded70	1	4	4		0	
 0x4df040	129	FUN_004df040	1	0	0		0	
-0x4e0080	39	FootClass::sub_4E0080()	1	0	0	FootClass	0	pending
 0x4e02c0	13	FUN_004e02c0	1	0	0		0	
 0x4e0950	50	FUN_004e0950	1	1	0		0	
 0x4e0a00	165	FUN_004e0a00	1	0	0		0	
@@ -1074,11 +1027,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4f6950	50	FUN_004f6950	1	0	0		0	
 0x4f6e60	10	FUN_004f6e60	1	0	0		0	
 0x4f9f70	26	FUN_004f9f70	1	1	1		0	
-0x4faf00	471	FUN_004faf00	1	5	5		0	
-0x4fb0e0	1426	FUN_004fb0e0	1	19	16		2	
+0x4fb0e0	1426	FUN_004fb0e0	1	19	18		0	
 0x4fea60	1147	HouseClass::AI_VehicleConstructionUpdate()	1	7	6	HouseClass	0	
 0x500300	471	FUN_00500300	1	5	4		0	
-0x505180	95	FUN_00505180	1	2	1		1	
+0x505180	95	FUN_00505180	1	2	2		0	
 0x505fd0	212	FUN_00505fd0	1	2	1		0	
 0x506b90	320	FUN_00506b90	1	2	2		0	
 0x506d50	406	FUN_00506d50	1	2	1		0	
@@ -1087,9 +1039,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x507f60	481	FUN_00507f60	1	4	3		0	
 0x508150	359	FUN_00508150	1	2	1		0	
 0x508f60	313	FUN_00508f60	1	3	3		0	
-0x509610	237	HouseClass::CanFillTaskForce(TeamTypeClass *)	1	1	1	HouseClass	0	pending
 0x509700	476	FUN_00509700	1	2	2		0	
-0x50a5c0	2375	FUN_0050a5c0	1	14	10		1	
+0x509f60	491	HouseClass::Fire_GenMutator(SuperClass*)	1	4	4	HouseClass	0	
+0x50a150	497	HouseClass::Fire_PsyDom(SuperClass*)	1	5	5	HouseClass	0	
+0x50a5c0	2375	FUN_0050a5c0	1	14	11		0	
 0x50b840	213	FUN_0050b840	1	1	0		0	
 0x50b920	219	FUN_0050b920	1	1	1		0	
 0x50ba00	656	FUN_0050ba00	1	2	1		0	
@@ -1104,13 +1057,13 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5105f0	74	FUN_005105f0	1	0	0		0	
 0x510820	49	FUN_00510820	1	0	0		0	
 0x510970	162	FUN_00510970	1	0	0		0	
-0x511650	76	FUN_00511650	1	1	0		1	
+0x511650	76	FUN_00511650	1	1	1		0	
 0x5137d0	136	FUN_005137d0	1	1	1		0	
 0x513860	136	FUN_00513860	1	1	1		0	
 0x517590	64	FUN_00517590	1	0	0		0	
 0x5176c0	10	FUN_005176c0	1	0	0		0	
-0x517d90	517	FUN_00517d90	1	11	10		0	
 0x518d80	521	FUN_00518d80	1	5	4		0	
+0x51fb00	993	FUN_0051fb00	1	17	14		0	
 0x51fef0	444	FUN_0051fef0	1	9	7		0	
 0x5200b0	428	FUN_005200b0	1	2	1		0	
 0x5202f0	955	FUN_005202f0	1	7	6		0	
@@ -1123,6 +1076,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x522d50	276	FUN_00522d50	1	4	4		0	
 0x523d00	919	FUN_00523d00	1	6	2		0	
 0x52b9b0	161	FUN_0052b9b0	1	0	0		0	
+0x530000	406	FUN_00530000	1	2	1		1	
 0x535b30	146	FUN_00535b30	1	0	0		0	
 0x535c00	18	FUN_00535c00	1	0	0		0	
 0x535fc0	18	FUN_00535fc0	1	0	0		0	
@@ -1143,6 +1097,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x539890	585	FUN_00539890	1	0	0		0	
 0x539ae0	956	FUN_00539ae0	1	1	1		0	
 0x53d330	541	FUN_0053d330	1	5	4		0	
+0x53d580	714	FUN_0053d580	1	4	4		0	
 0x53dda0	49	FUN_0053dda0	1	0	0		0	
 0x53e4f0	95	FUN_0053e4f0	1	1	0		0	
 0x53ec40	40	FUN_0053ec40	1	0	0		0	
@@ -1158,11 +1113,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x542280	56	FUN_00542280	1	0	0		0	
 0x5430c0	20	FUN_005430c0	1	0	0		0	
 0x544a70	361	FUN_00544a70	1	3	2		0	
-0x547230	315	FUN_00547230	1	1	0		1	
-0x54ba30	765	FUN_0054ba30	1	11	10		0	
-0x54bd30	693	FUN_0054bd30	1	6	5		0	
-0x54ca90	1573	FUN_0054ca90	1	14	13		0	
-0x54d6d0	334	FUN_0054d6d0	1	3	3		0	
+0x547230	315	FUN_00547230	1	1	1		0	
+0x54ca90	1573	JumpjetLocomotionClass::Process_Crashing() (?)	1	14	13	JumpjetLocomotionClass	0	pending
 0x54ebf0	74	FUN_0054ebf0	1	0	0		0	
 0x54ee60	42	FUN_0054ee60	1	0	0		0	
 0x54f1c0	63	FUN_0054f1c0	1	0	0		0	
@@ -1202,8 +1154,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x57fbc0	1253	FUN_0057fbc0	1	17	17		0	
 0x5800d0	1277	FUN_005800d0	1	17	17		0	
 0x580600	1265	FUN_00580600	1	17	17		0	
-0x580bc0	1221	FUN_00580bc0	1	6	6		0	
+0x580bc0	1221	MapClass::sub_580BC0(AbstractClass*)	1	6	6	MapClass	0	pending
 0x5851b0	993	FUN_005851b0	1	4	4		0	
+0x5866c0	93	FUN_005866c0	1	2	2		0	
 0x588c10	39	FUN_00588c10	1	0	0		0	
 0x588c40	23	FUN_00588c40	1	0	0		0	
 0x58aff0	114	FUN_0058aff0	1	0	0		0	
@@ -1223,21 +1176,23 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5a2f50	1184	FUN_005a2f50	1	2	1		0	
 0x5a33f0	507	FUN_005a33f0	1	6	6		0	
 0x5a38c0	401	FUN_005a38c0	1	3	3		0	
+0x5a6920	640	FUN_005a6920	1	10	9		0	
 0x5a7440	512	FUN_005a7440	1	6	6		0	
 0x5a76e0	484	FUN_005a76e0	1	5	5		0	
 0x5a7b40	445	FUN_005a7b40	1	2	2		0	
 0x5a7e90	259	FUN_005a7e90	1	1	1		0	
 0x5a7fa0	260	FUN_005a7fa0	1	0	0		0	
+0x5a8720	677	FUN_005a8720	1	10	9		0	
 0x5a99b0	61	FUN_005a99b0	1	0	0		0	
 0x5a9a20	75	FUN_005a9a20	1	0	0		0	
 0x5a9a70	103	FUN_005a9a70	1	0	0		0	
 0x5ac290	167	FUN_005ac290	1	1	0		0	
-0x5ac790	39	FUN_005ac790	1	1	0		0	
 0x5ad820	74	FUN_005ad820	1	0	0		0	
 0x5ad930	134	FUN_005ad930	1	1	0		0	
 0x5ad9f0	74	FUN_005ad9f0	1	0	0		0	
 0x5ada40	112	FUN_005ada40	1	0	0		0	
 0x5adab0	74	FUN_005adab0	1	0	0		0	
+0x5b17b0	425	FUN_005b17b0	1	3	2		1	
 0x5b2930	28	FUN_005b2930	1	0	0		0	
 0x5b2950	28	FUN_005b2950	1	0	0		0	
 0x5b2970	26	FUN_005b2970	1	0	0		0	
@@ -1276,6 +1231,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5d5850	14	FUN_005d5850	1	1	0		0	
 0x5d5880	9	FUN_005d5880	1	0	0		0	
 0x5d6d80	677	FUN_005d6d80	1	5	3		0	
+0x5d7030	181	MPGameModeClass::SpawnBaseUnits(HouseClass*, DWORD)	1	5	5	MPGameModeClass	0	
 0x5d86d0	93	FUN_005d86d0	1	0	0		0	
 0x5d8d10	59	MPTeam::AddToList(HWND)	1	1	1	MPTeam	0	
 0x5d93d0	55	FUN_005d93d0	1	1	1		0	
@@ -1322,11 +1278,11 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5fa510	121	FUN_005fa510	1	4	2		0	
 0x5fa590	142	FUN_005fa590	1	5	3		0	
 0x5fbf70	4	FUN_005fbf70	1	0	0		0	
-0x5fbf80	125	FUN_005fbf80	1	1	0		0	
 0x5fddf0	261	FUN_005fddf0	1	5	5		0	
 0x5fffa0	32	SpotlightClass::DrawAll()	1	1	0	SpotlightClass	1	
 0x602b90	472	FUN_00602b90	1	0	0		0	
 0x603240	432	FUN_00603240	1	0	0		0	
+0x603870	550	FUN_00603870	1	1	1		0	
 0x603dd0	22	FUN_00603dd0	1	0	0		0	
 0x603f00	84	FUN_00603f00	1	3	3		0	
 0x608380	92	FUN_00608380	1	0	0		0	
@@ -1360,7 +1316,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x628ed0	173	FUN_00628ed0	1	1	1		0	
 0x629210	145	FUN_00629210	1	1	1		0	
 0x6297f0	1667	ParasiteClass::UpdateSquid()	1	15	14	ParasiteClass	0	
-0x62a980	445	ParasiteClass::TryInfect(FootClass*)	1	5	4	ParasiteClass	0	
 0x62ac30	789	FUN_0062ac30	1	5	5		0	
 0x62bb20	412	FUN_0062bb20	1	1	1		0	
 0x62df20	335	FUN_0062df20	1	1	1		0	
@@ -1385,6 +1340,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x63a0d0	79	FUN_0063a0d0	1	3	3		0	
 0x63a1b0	85	FUN_0063a1b0	1	2	2		0	
 0x63b050	48	FUN_0063b050	1	1	1		0	
+0x63d400	114	FUN_0063d400	1	1	1		0	
+0x63d480	126	FUN_0063d480	1	1	1		0	
 0x63db20	58	FUN_0063db20	1	0	0		0	
 0x63dec0	93	FUN_0063dec0	1	0	0		0	
 0x63e1d0	93	FUN_0063e1d0	1	0	0		0	
@@ -1403,8 +1360,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x645820	131	FUN_00645820	1	2	1		0	
 0x645c50	30	FUN_00645c50	1	0	0		0	
 0x645cd0	41	FUN_00645cd0	1	0	0		0	
-0x645d00	10	FUN_00645d00	1	0	0		0	
-0x645ed0	367	FUN_00645ed0	1	0	0		0	
 0x646df0	21	FUN_00646df0	1	0	0		0	
 0x646e90	210	FUN_00646e90	1	1	1		0	
 0x6470f0	162	FUN_006470f0	1	1	1		0	
@@ -1419,7 +1374,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6525a0	134	FUN_006525a0	1	1	0		0	
 0x652d90	76	FUN_00652d90	1	1	0		0	
 0x652e50	56	FUN_00652e50	1	0	0		0	
-0x653760	171	FUN_00653760	1	2	2		0	
+0x652e90	381	FUN_00652e90	1	2	1		0	
 0x6558d0	187	FUN_006558d0	1	0	0		0	
 0x6563b0	459	FUN_006563b0	1	1	0		0	
 0x656750	324	FUN_00656750	1	1	0		0	
@@ -1458,9 +1413,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x664390	72	FUN_00664390	1	1	0		0	
 0x6643e0	26	FUN_006643e0	1	0	0		0	
 0x664400	62	FUN_00664400	1	0	0		0	
-0x672360	106	RulesClass::Read_VehicleTypes(CCINIClass*)	1	4	4	RulesClass	0	
-0x673e80	374	RulesClass::Read_Powerups(CCINIClass*)	1	9	4	RulesClass	0	
-0x674000	568	RulesClass::Read_LandCharacteristics(CCINIClass*)	1	3	3	RulesClass	0	
+0x679a10	679	RulesClass::LoadTypesFromINI(CCINIClass*)	1	3	2	RulesClass	0	
 0x679f40	47	INIClass::Exists(const char*, const char*)	1	2	2	INIClass	0	
 0x679f70	45	FUN_00679f70	1	1	0		0	
 0x679fa0	45	FUN_00679fa0	1	1	0		0	
@@ -1576,13 +1529,14 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x696610	181	FUN_00696610	1	0	0		0	
 0x696f30	22	FUN_00696f30	1	0	0		0	
 0x6970a0	1814	FUN_006970a0	1	4	4		0	
-0x6977c0	118	FUN_006977c0	1	2	1		0	
 0x69b560	71	FUN_0069b560	1	0	0		0	
 0x69b5b0	80	FUN_0069b5b0	1	0	0		0	
 0x69b670	21	FUN_0069b670	1	1	1		0	
 0x69bc20	63	FUN_0069bc20	1	0	0		0	
 0x69cb00	80	FUN_0069cb00	1	2	1		0	
 0x69d870	74	FUN_0069d870	1	0	0		0	
+0x6a05f0	5737	FUN_006a05f0	1	18	16		1	
+0x6a1c80	8470	FUN_006a1c80	1	28	26		1	
 0x6a5090	152	FUN_006a5090	1	0	0		0	
 0x6a70e0	952	SidebarClass::BlitSidebar(bool)	1	0	0	SidebarClass	0	
 0x6a80a0	184	FUN_006a80a0	1	0	0		0	
@@ -1591,7 +1545,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6a8330	171	FUN_006a8330	1	2	2		0	
 0x6a83e0	54	FUN_006a83e0	1	1	1		0	
 0x6a92e0	264	FUN_006a92e0	1	4	2		0	
-0x6abb60	221	FUN_006abb60	1	4	4		0	
 0x6abc40	20	FUN_006abc40	1	0	0		0	
 0x6ac870	32	FUN_006ac870	1	0	0		0	
 0x6ac8d0	117	FUN_006ac8d0	1	0	0		0	
@@ -1699,25 +1652,22 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6ca940	122	FUN_006ca940	1	0	0		0	
 0x6caba0	74	FUN_006caba0	1	0	0		0	
 0x6caec0	199	FUN_006caec0	1	1	1		0	
-0x6caf90	389	SuperClass::SuperClass(SuperWeaponTypeClass*, HouseClass*)	1	2	2	SuperClass	0	
 0x6cb120	443	FUN_006cb120	1	2	2		0	
-0x6cb3a0	303	SuperClass::CreateChronoAnim(CoordStruct)	1	2	2	SuperClass	0	
-0x6cbca0	520	SuperClass::HasChargeProgressed(bool)	1	4	4	SuperClass	0	
 0x6ce320	49	FUN_006ce320	1	0	0		0	
 0x6cee60	65	FUN_006cee60	1	1	0		0	
 0x6cf8f0	147	FUN_006cf8f0	1	0	0		0	
 0x6cfd20	8	FUN_006cfd20	1	0	0		0	
 0x6cfdb0	57	FUN_006cfdb0	1	0	0		0	
 0x6d04d0	31	FUN_006d04d0	1	0	0		0	
-0x6d0e60	90	FUN_006d0e60	1	1	0		1	
+0x6d0e60	90	FUN_006d0e60	1	1	1		0	
 0x6d0ec0	53	FUN_006d0ec0	1	0	0		0	
 0x6d1660	270	FUN_006d1660	1	2	2		0	
 0x6d1e30	73	FUN_006d1e30	1	2	2		0	
-0x6d4b50	607	TacticalClass::DrawTimer(int, ColorScheme*, int, wchar_t*, Point2D*, Point2D*)	1	5	4	TacticalClass	0	
-0x6d4e20	514	FUN_006d4e20	1	7	5		1	
-0x6d5730	660	FUN_006d5730	1	6	5		1	
-0x6d59d0	637	FUN_006d59d0	1	6	5		1	
+0x6d4e20	514	FUN_006d4e20	1	7	6		0	
+0x6d5730	660	FUN_006d5730	1	6	6		0	
+0x6d59d0	637	FUN_006d59d0	1	6	6		0	
 0x6d6000	110	FUN_006d6000	1	2	2		0	
+0x6d6d10	1232	FUN_006d6d10	1	13	12		0	
 0x6d8530	254	FUN_006d8530	1	1	0		0	
 0x6d97d0	319	FUN_006d97d0	1	1	1		0	
 0x6d9920	303	FUN_006d9920	1	1	1		0	
@@ -1728,12 +1678,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6da080	213	FUN_006da080	1	0	0		0	
 0x6da180	168	FUN_006da180	1	0	0		0	
 0x6da230	284	FUN_006da230	1	2	1		0	
-0x6da360	15	FUN_006da360	1	0	0		0	
-0x6ecce0	372	FUN_006ecce0	1	6	5		0	
-0x6ed7e0	687	FUN_006ed7e0	1	5	4		1	
-0x6ee800	965	FUN_006ee800	1	8	7		0	
-0x6ef700	736	FUN_006ef700	1	12	10		0	
-0x6efa10	608	FUN_006efa10	1	11	10		0	
 0x6f21b0	53	FUN_006f21b0	1	1	0		0	
 0x6f2230	93	FUN_006f2230	1	0	0		0	
 0x6f25e0	87	FUN_006f25e0	1	0	0		0	
@@ -1744,11 +1688,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6f4960	223	FUN_006f4960	1	3	3		0	
 0x6f5090	255	FUN_006f5090	1	5	5		0	
 0x6f6030	144	FUN_006f6030	1	0	0		0	
-0x6f79a0	761	TechnoClass::ShouldSuppress(CellStruct*)	1	3	3	TechnoClass	0	
 0x6f8c10	478	FUN_006f8c10	1	5	4		0	
+0x7049c0	1151	FUN_007049c0	1	5	5		0	
 0x705860	1084	FUN_00705860	1	4	4		0	
 0x708e00	170	FUN_00708e00	1	1	1		0	
-0x709550	673	FUN_00709550	1	5	4		0	
 0x70d7e0	263	FUN_0070d7e0	1	0	0		0	
 0x70f1d0	1172	FUN_0070f1d0	1	3	3		0	
 0x70fd70	207	FUN_0070fd70	1	5	5		0	
@@ -1756,7 +1699,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x710700	77	FUN_00710700	1	0	0		0	
 0x710750	134	FUN_00710750	1	1	0		0	
 0x710890	68	FUN_00710890	1	0	0		0	
-0x716150	313	FUN_00716150	1	3	3		0	
 0x717820	32	FUN_00717820	1	1	1		0	
 0x717840	61	FUN_00717840	1	1	1		0	
 0x717890	18	FUN_00717890	1	0	0		0	
@@ -1783,17 +1725,17 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x718b70	1870	FUN_00718b70	1	7	7		0	
 0x71a450	138	FUN_0071a450	1	1	1		0	
 0x71ab60	81	FUN_0071ab60	1	1	1		0	
-0x71af20	611	TemporalClass::Fire(TechnoClass*)	1	9	9	TemporalClass	0	
+0x71b7b0	358	FUN_0071b7b0	1	6	6		0	
 0x71bdf0	448	FUN_0071bdf0	1	3	2		0	
-0x71c930	317	FUN_0071c930	1	7	7		0	
 0x71cb90	179	FUN_0071cb90	1	3	2		0	
+0x720480	266	FUN_00720480	1	7	7		0	
 0x720960	65	FUN_00720960	1	0	0		0	
 0x721010	45	FUN_00721010	1	0	0		0	
 0x721880	452	FUN_00721880	1	3	2		0	
 0x722440	807	FUN_00722440	1	10	9		0	
-0x724200	515	ToolTipManager::ProcessMessage(MSG*)	1	1	1	ToolTipManager	0	
 0x728280	320	FUN_00728280	1	5	4		0	
 0x7283c0	380	FUN_007283c0	1	8	6		0	
+0x72aa40	505	FUN_0072aa40	1	4	4		0	
 0x72ad90	72	FUN_0072ad90	1	0	0		0	
 0x72aff0	6	FUN_0072aff0	1	0	0		0	
 0x72b010	6	FUN_0072b010	1	0	0		0	
@@ -1814,40 +1756,52 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x72b870	97	FUN_0072b870	1	1	0		0	
 0x72b9d0	6	FUN_0072b9d0	1	0	0		0	
 0x72bbb0	6	FUN_0072bbb0	1	0	0		0	
+0x72bca0	71	FUN_0072bca0	1	2	2		0	
 0x72bcf0	114	FUN_0072bcf0	1	2	1		0	
 0x72bd90	6	FUN_0072bd90	1	0	0		0	
+0x72be80	71	FUN_0072be80	1	2	2		0	
 0x72bed0	114	FUN_0072bed0	1	2	1		0	
 0x72bf70	6	FUN_0072bf70	1	0	0		0	
+0x72c060	71	FUN_0072c060	1	2	2		0	
 0x72c0b0	114	FUN_0072c0b0	1	2	1		0	
 0x72c150	6	FUN_0072c150	1	0	0		0	
+0x72c240	71	FUN_0072c240	1	2	2		0	
 0x72c290	114	FUN_0072c290	1	2	1		0	
 0x72c330	6	FUN_0072c330	1	0	0		0	
+0x72c420	71	FUN_0072c420	1	2	2		0	
 0x72c470	114	FUN_0072c470	1	2	1		0	
 0x72c510	6	FUN_0072c510	1	0	0		0	
+0x72c600	71	FUN_0072c600	1	2	2		0	
 0x72c650	114	FUN_0072c650	1	2	1		0	
 0x72c6f0	6	FUN_0072c6f0	1	0	0		0	
+0x72c7e0	71	FUN_0072c7e0	1	2	2		0	
 0x72c830	114	FUN_0072c830	1	2	1		0	
 0x72c8d0	6	FUN_0072c8d0	1	0	0		0	
+0x72c9c0	71	FUN_0072c9c0	1	2	2		0	
 0x72ca10	114	FUN_0072ca10	1	2	1		0	
 0x72cab0	6	FUN_0072cab0	1	0	0		0	
+0x72cba0	57	FUN_0072cba0	1	2	2		0	
 0x72cc80	6	FUN_0072cc80	1	0	0		0	
+0x72cd60	71	FUN_0072cd60	1	2	2		0	
 0x72cdb0	114	FUN_0072cdb0	1	2	1		0	
 0x72ce50	6	FUN_0072ce50	1	0	0		0	
 0x72d030	6	FUN_0072d030	1	0	0		0	
+0x72d120	71	FUN_0072d120	1	2	2		0	
 0x72d170	114	FUN_0072d170	1	2	1		0	
 0x72d210	6	FUN_0072d210	1	0	0		0	
+0x72d460	417	FUN_0072d460	1	1	1		0	
 0x72d820	6	FUN_0072d820	1	0	0		0	
+0x72d830	146	FUN_0072d830	1	1	1		0	
+0x72d9a0	252	FUN_0072d9a0	1	2	2		0	
 0x72dac0	6	FUN_0072dac0	1	0	0		0	
 0x72dad0	6	FUN_0072dad0	1	0	0		0	
 0x72dae0	6	FUN_0072dae0	1	0	0		0	
 0x72dc20	195	FUN_0072dc20	1	2	1		0	
 0x72dcf0	189	FUN_0072dcf0	1	1	0		0	
-0x72e260	6	FUN_0072e260	1	0	0		0	
-0x72e2a0	6	FUN_0072e2a0	1	0	0		0	
-0x72e2c0	6	OwnerDraw::GetSmallButtonAnimConvert()	1	0	0	OwnerDraw	0	
-0x72e860	83	FUN_0072e860	1	1	0		1	
-0x72e8c0	84	FUN_0072e8c0	1	1	0		1	
-0x72e920	104	FUN_0072e920	1	1	0		1	
+0x72e860	83	FUN_0072e860	1	1	1		0	
+0x72e8c0	84	FUN_0072e8c0	1	1	1		0	
+0x72e920	104	FUN_0072e920	1	1	1		0	
+0x72eb50	211	FUN_0072eb50	1	1	1		0	
 0x72f440	86	FUN_0072f440	1	0	0		0	
 0x72f4a0	6	FUN_0072f4a0	1	0	0		0	
 0x72f4d0	6	FUN_0072f4d0	1	0	0		0	
@@ -1867,10 +1821,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7342a0	6	FUN_007342a0	1	0	0		0	
 0x7342b0	6	FUN_007342b0	1	0	0		0	
 0x7343e0	74	FUN_007343e0	1	0	0		0	
-0x734990	914	StringTable::ReadFile(const char*)	1	8	6	StringTable	0	
+0x734f50	36	FUN_00734f50	1	2	2		0	
+0x734f80	36	FUN_00734f80	1	2	2		0	
 0x734fe0	115	FUN_00734fe0	1	1	0		0	
-0x743270	1127	UnitClass::ReadINI(CCINIClass*)	1	16	13	UnitClass	0	
-0x7436e0	459	UnitClass::WriteINI(CCINIClass*)	1	8	6	UnitClass	0	
 0x746ea0	27	FUN_00746ea0	1	0	0		0	
 0x7473e0	204	FUN_007473e0	1	3	3		0	
 0x748360	29	FUN_00748360	1	1	0		0	
@@ -1880,7 +1833,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x74fef0	53	FUN_0074fef0	1	1	0		0	
 0x751710	397	FUN_00751710	1	12	12		0	
 0x754c00	167	FUN_00754c00	1	3	3		0	
-0x755c60	36	FUN_00755c60	1	0	0		0	
 0x758670	120	FUN_00758670	1	1	0		0	
 0x7586f0	391	FUN_007586f0	1	2	1		0	
 0x758a30	147	FUN_00758a30	1	0	0		0	
@@ -1890,6 +1842,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x759ea0	7	FUN_00759ea0	1	0	0		0	
 0x759f20	13	FUN_00759f20	1	0	0		0	
 0x75a790	53	FUN_0075a790	1	0	0		0	
+0x75aec0	4988	WalkLocomotionClass::Movement_AI(bool) (?)	1	23	21	WalkLocomotionClass	1	pending
 0x75e4a0	67	FUN_0075e4a0	1	1	0		0	
 0x75e690	11	FUN_0075e690	1	0	0		0	
 0x75e6a0	11	FUN_0075e6a0	1	0	0		0	
@@ -1936,10 +1889,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x76f470	139	FUN_0076f470	1	2	2		0	
 0x76f500	94	FUN_0076f500	1	2	2		0	
 0x76ff20	10	FUN_0076ff20	1	0	0		0	
+0x770430	276	FUN_00770430	1	6	5		0	
 0x770c10	197	FUN_00770c10	1	6	6		0	
 0x771800	67	FUN_00771800	1	1	1		0	
-0x771f00	73	FUN_00771f00	1	1	0		1	
-0x7729f0	93	WeaponTypeClass::CalculateSpeed()	1	2	2	WeaponTypeClass	0	
+0x771f00	73	FUN_00771f00	1	1	1		0	
 0x772a50	56	FUN_00772a50	1	1	0		0	
 0x772ac0	26	FUN_00772ac0	1	0	0		0	
 0x7754c0	4	FUN_007754c0	1	0	0		0	
@@ -2015,8 +1968,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7b8e80	166	FUN_007b8e80	1	2	1		0	
 0x7b8f30	258	FUN_007b8f30	1	3	2		0	
 0x7b9040	118	FUN_007b9040	1	0	0		0	
-0x7bcb50	1011	ZBuffer::BlitAt(int, int, COLORREF)	1	0	0	ZBuffer	0	
-0x7bcfb0	371	ZBuffer::BlitRect(RectangleStruct)	1	0	0	ZBuffer	0	
 0x7bd170	159	FUN_007bd170	1	0	0		0	
 0x7bd210	84	FUN_007bd210	1	0	0		0	
 0x7bd270	32	FUN_007bd270	1	0	0		0	
@@ -2172,6 +2123,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x41b980	82	FUN_0041b980	0	2	1		0	
 0x41b9f0	77	FUN_0041b9f0	0	1	1		0	
 0x41ba90	82	FUN_0041ba90	0	1	1		0	
+0x41bc30	412	FUN_0041bc30	0	3	1		1	
 0x41bee0	3	FUN_0041bee0	0	0	0		0	
 0x41bf40	53	FUN_0041bf40	0	0	0		0	
 0x41bfd0	3	FUN_0041bfd0	0	0	0		0	
@@ -2188,6 +2140,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x41cb50	3	FUN_0041cb50	0	0	0		0	
 0x41cb60	3	FUN_0041cb60	0	0	0		0	
 0x41cbf0	36	FUN_0041cbf0	0	0	0		0	
+0x41cdb0	103	FUN_0041cdb0	0	3	3		0	
 0x41cfe0	141	FUN_0041cfe0	0	3	2		0	
 0x41d280	61	FUN_0041d280	0	1	0		0	
 0x41d6f0	143	FUN_0041d6f0	0	3	3		0	
@@ -2197,7 +2150,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x420de0	94	FUN_00420de0	0	3	3		0	
 0x420e40	33	FUN_00420e40	0	1	1		0	
 0x421730	207	FUN_00421730	0	2	1		0	
-0x423930	392	FUN_00423930	0	6	4		1	
+0x423930	392	FUN_00423930	0	6	5		0	
 0x425150	151	AnimClass::PointerExpired(AbstractClass*, bool)	0	2	2	AnimClass	0	
 0x4253b0	92	FUN_004253b0	0	1	1		0	
 0x425410	252	FUN_00425410	0	4	4		0	
@@ -2294,50 +2247,39 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x43acb0	73	FUN_0043acb0	0	1	0		0	
 0x43ae80	40	FUN_0043ae80	0	1	0		0	
 0x43d030	599	FUN_0043d030	0	6	6		0	
-0x43ed40	260	FUN_0043ed40	0	3	2		0	
 0x443410	731	FUN_00443410	0	4	4		0	
 0x4436f0	361	FUN_004436f0	0	5	5		0	
 0x4456d0	368	FUN_004456d0	0	2	2		0	
-0x445e50	171	FUN_00445e50	0	3	2		0	
+0x445f00	114	FUN_00445f00	0	2	1		1	
 0x446ff0	279	FUN_00446ff0	0	3	3		0	
 0x447110	247	FUN_00447110	0	3	3		0	
 0x447b20	729	FUN_00447b20	0	4	3		0	
-0x447e00	138	FUN_00447e00	0	2	1		0	
-0x447e90	121	FUN_00447e90	0	0	0		0	
 0x447f10	341	FUN_00447f10	0	3	3		0	
 0x448160	251	FUN_00448160	0	3	3		0	
-0x449440	117	FUN_00449440	0	2	2		0	
-0x4494c0	122	FUN_004494c0	0	1	1		0	
 0x449a50	355	FUN_00449a50	0	6	6		0	
 0x449bc0	103	FUN_00449bc0	0	1	1		0	
 0x44acf0	1063	FUN_0044acf0	0	9	8		0	
-0x44d6a0	93	FUN_0044d6a0	0	1	1		0	
-0x44d7d0	161	FUN_0044d7d0	0	1	1		0	
+0x44b780	4605	FUN_0044b780	0	25	23		0	
+0x44d700	92	FUN_0044d700	0	3	2		0	
 0x44e440	853	FUN_0044e440	0	14	13		0	
 0x44efb0	1541	FUN_0044efb0	0	4	4		0	
-0x44f5c0	119	FUN_0044f5c0	0	1	1		0	
 0x4504f0	151	FUN_004504f0	0	3	3		0	
 0x450590	152	FUN_00450590	0	1	1		0	
 0x451330	158	FUN_00451330	0	0	0		0	
 0x4528a0	158	FUN_004528a0	0	2	1		0	
+0x4544a0	304	FUN_004544a0	0	4	4		0	
 0x454730	133	FUN_00454730	0	3	3		0	
 0x454930	128	FUN_00454930	0	3	3		0	
-0x456640	102	FUN_00456640	0	2	2		0	
 0x456e00	384	FUN_00456e00	0	2	2		0	
 0x457020	440	FUN_00457020	0	6	6		0	
 0x4575b0	112	FUN_004575b0	0	2	2		0	
-0x4576f0	127	FUN_004576f0	0	2	2		0	
 0x459d80	3	FUN_00459d80	0	0	0		0	
 0x459d90	5	FUN_00459d90	0	0	0		0	
 0x459da0	6	FUN_00459da0	0	0	0		0	
 0x459db0	15	FUN_00459db0	0	0	0		0	
 0x459dc0	3	FUN_00459dc0	0	0	0		0	
 0x459de0	1	FUN_00459de0	0	0	0		0	
-0x459e10	3	FUN_00459e10	0	0	0		0	
-0x459e20	3	FUN_00459e20	0	0	0		0	
-0x459e30	3	FUN_00459e30	0	0	0		0	
 0x459e60	3	FUN_00459e60	0	0	0		0	
-0x459f20	30	FUN_00459f20	0	2	1		0	
 0x45a0d0	42	FUN_0045a0d0	0	1	0		0	
 0x45a100	27	FUN_0045a100	0	0	0		0	
 0x45a120	13	FUN_0045a120	0	0	0		0	
@@ -2350,6 +2292,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x45a990	38	FUN_0045a990	0	0	0		0	
 0x45ace0	73	FUN_0045ace0	0	1	0		0	
 0x45ad30	73	FUN_0045ad30	0	1	0		0	
+0x464b30	1238	FUN_00464b30	0	6	6		0	
 0x465de0	40	FUN_00465de0	0	0	0		0	
 0x465e10	92	FUN_00465e10	0	0	0		0	
 0x465e70	221	FUN_00465e70	0	1	0		0	
@@ -2366,7 +2309,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x46c560	306	FUN_0046c560	0	4	4		0	
 0x46c890	214	FUN_0046c890	0	3	2		0	
 0x46cfc0	61	FUN_0046cfc0	0	3	3		0	
-0x46d000	69	FUN_0046d000	0	2	1		1	
+0x46d000	69	FUN_0046d000	0	2	2		0	
 0x46d050	29	FUN_0046d050	0	1	1		0	
 0x46d090	141	FUN_0046d090	0	3	2		0	
 0x46d360	152	FUN_0046d360	0	2	1		0	
@@ -2506,7 +2449,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4a7c90	134	FUN_004a7c90	0	2	1		0	
 0x4a8630	73	FUN_004a8630	0	1	0		0	
 0x4a86e0	44	FUN_004a86e0	0	2	1		0	
-0x4aac10	272	FUN_004aac10	0	4	3		1	
+0x4aac10	272	FUN_004aac10	0	4	4		0	
 0x4ac2b0	84	FUN_004ac2b0	0	1	1		0	
 0x4ae0b0	467	FUN_004ae0b0	0	5	4		0	
 0x4aeb50	73	FUN_004aeb50	0	1	0		0	
@@ -2518,9 +2461,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4aec80	30	FUN_004aec80	0	2	1		0	
 0x4aeca0	40	FUN_004aeca0	0	3	2		0	
 0x4af5e0	45	FUN_004af5e0	0	1	1		0	
-0x4afe00	200	FUN_004afe00	0	1	0		0	
 0x4b4890	54	FUN_004b4890	0	1	1		0	
-0x4b4b00	217	FUN_004b4b00	0	0	0		0	
 0x4b4ee0	62	FUN_004b4ee0	0	1	1		0	
 0x4b4f20	31	FUN_004b4f20	0	1	1		0	
 0x4b4f40	31	FUN_004b4f40	0	1	1		0	
@@ -2542,8 +2483,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4b5630	171	ShapeButtonClass::operator=(ShapeButtonClass const&)	0	1	1	ShapeButtonClass	0	
 0x4b57f0	30	FUN_004b57f0	0	2	1		0	
 0x4b5810	30	FUN_004b5810	0	2	1		0	
-0x4b5b70	1225	FUN_004b5b70	0	14	13		0	
-0x4b6040	440	FUN_004b6040	0	6	5		0	
 0x4b9be0	42	FUN_004b9be0	0	1	0		0	
 0x4b9c10	27	FUN_004b9c10	0	0	0		0	
 0x4b9c30	13	FUN_004b9c30	0	0	0		0	
@@ -2571,6 +2510,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4bad70	7	FUN_004bad70	0	0	0		0	
 0x4baec0	95	FUN_004baec0	0	0	0		0	
 0x4baf20	17	FUN_004baf20	0	0	0		0	
+0x4bb0d0	1303	FUN_004bb0d0	0	2	2		0	
 0x4bb830	711	FUN_004bb830	0	2	2		0	
 0x4bbca0	2735	FUN_004bbca0	0	6	5		0	
 0x4bc750	6064	FUN_004bc750	0	7	5		0	
@@ -2599,12 +2539,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4c4cb0	73	FUN_004c4cb0	0	1	0		0	
 0x4c4fc0	64	FUN_004c4fc0	0	1	1		0	
 0x4c5210	61	FUN_004c5210	0	1	0		0	
-0x4c59a0	76	FUN_004c59a0	0	3	3		0	
-0x4c59f0	56	FUN_004c59f0	0	0	0		0	
-0x4c5a30	69	FUN_004c5a30	0	2	2		0	
-0x4c5a80	29	FUN_004c5a80	0	1	1		0	
-0x4c5aa0	6	FUN_004c5aa0	0	0	0		0	
-0x4c5ab0	6	FUN_004c5ab0	0	0	0		0	
 0x4c5b60	42	FUN_004c5b60	0	1	0		0	
 0x4c5b90	27	FUN_004c5b90	0	0	0		0	
 0x4c5bb0	13	FUN_004c5bb0	0	0	0		0	
@@ -2638,13 +2572,13 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4d4cb0	265	FUN_004d4cb0	0	6	5		0	
 0x4d8560	106	FUN_004d8560	0	1	1		0	
 0x4d9720	120	FUN_004d9720	0	4	4		0	
-0x4d98c0	91	FUN_004d98c0	0	3	3		0	
+0x4d98c0	91	FootClass::Destroyed(ObjectClass *)	0	3	3	FootClass	0	pending
 0x4d9c60	519	FUN_004d9c60	0	1	1		0	
 0x4d9e70	247	FUN_004d9e70	0	5	4		0	
 0x4d9f70	125	FUN_004d9f70	0	4	4		0	
+0x4da4e0	67	FUN_004da4e0	0	2	1		0	
 0x4daf10	169	FUN_004daf10	0	2	0		1	
 0x4db810	133	FUN_004db810	0	2	2		0	
-0x4dbdf0	222	FootClass::GetDestination(CoordStruct *, TechnoClass *) const	0	1	0	FootClass	0	pending
 0x4dc790	116	FUN_004dc790	0	2	2		0	
 0x4ddc60	382	FUN_004ddc60	0	5	5		0	
 0x4ddf90	574	FUN_004ddf90	0	8	7		0	
@@ -2668,6 +2602,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4e09e0	27	FUN_004e09e0	0	0	0		0	
 0x4e0ab0	53	FUN_004e0ab0	0	1	0		0	
 0x4e0af0	27	FUN_004e0af0	0	0	0		0	
+0x4e0b10	285	FUN_004e0b10	0	2	1		0	
 0x4e0ca0	54	FUN_004e0ca0	0	0	0		0	
 0x4e0d80	84	FUN_004e0d80	0	1	0		0	
 0x4e0de0	59	FUN_004e0de0	0	1	0		0	
@@ -2754,8 +2689,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x4f4c00	32	FUN_004f4c00	0	1	0		0	
 0x4f50f0	61	FUN_004f50f0	0	1	0		0	
 0x4f6910	30	FUN_004f6910	0	0	0		0	
-0x4f6a00	13	HouseClass::Power_Output() const	0	0	0	HouseClass	0	pending
-0x4f6a10	13	HouseClass::Power_Drain() const	0	0	0	HouseClass	0	pending
 0x4f6a20	88	FUN_004f6a20	0	0	0		0	
 0x4f6a80	88	FUN_004f6a80	0	0	0		0	
 0x4f6ae0	107	FUN_004f6ae0	0	0	0		0	
@@ -2766,6 +2699,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x502100	33	FUN_00502100	0	1	1		0	
 0x502130	33	FUN_00502130	0	1	1		0	
 0x502550	147	FUN_00502550	0	0	0		0	
+0x509bd0	49	FUN_00509bd0	0	1	1		0	
 0x50e730	24	FUN_0050e730	0	0	0		0	
 0x50e750	13	FUN_0050e750	0	0	0		0	
 0x50e7a0	27	FUN_0050e7a0	0	0	0		0	
@@ -2781,49 +2715,26 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x50fd70	50	FUN_0050fd70	0	1	0		0	
 0x50fdb0	70	FUN_0050fdb0	0	0	0		0	
 0x50fe00	27	FUN_0050fe00	0	0	0		0	
+0x50fe20	285	FUN_0050fe20	0	2	1		0	
 0x50ffb0	54	FUN_0050ffb0	0	0	0		0	
 0x510400	84	FUN_00510400	0	1	0		0	
 0x5104a0	84	FUN_005104a0	0	1	0		0	
-0x512170	265	FUN_00512170	0	6	6		0	
 0x512480	225	FUN_00512480	0	1	1		0	
 0x512760	311	FUN_00512760	0	3	2		0	
-0x51c8b0	741	InfantryClass::GetFireError(AbstractClass*, int, bool)	0	6	5	InfantryClass	0	
 0x51d0d0	1568	FUN_0051d0d0	0	13	11		0	
 0x51dbd0	824	FUN_0051dbd0	0	8	7		0	
 0x51df60	131	FUN_0051df60	0	1	0		1	
-0x51f2c0	101	FUN_0051f2c0	0	2	2		0	
 0x51f330	168	FUN_0051f330	0	0	0		0	
-0x5216d0	134	FUN_005216d0	0	2	1		0	
 0x521760	90	FUN_00521760	0	2	2		0	
-0x5217c0	143	FUN_005217c0	0	3	3		0	
-0x5218e0	126	FUN_005218e0	0	1	1		0	
-0x521b60	175	FUN_00521b60	0	1	0		0	
 0x521d30	76	FUN_00521d30	0	0	0		0	
-0x521d80	73	FUN_00521d80	0	1	1		0	
-0x521dd0	211	FUN_00521dd0	0	4	3		0	
 0x522550	161	FUN_00522550	0	4	2		0	
-0x522600	60	FUN_00522600	0	0	0		0	
-0x522640	123	FUN_00522640	0	1	1		0	
-0x5226c0	61	FUN_005226c0	0	1	1		0	
 0x522700	119	FUN_00522700	0	1	1		0	
-0x5227f0	185	FUN_005227f0	0	3	3		0	
-0x5228b0	5	thunk_FUN_0070f070	0	1	1	(free)	0	
-0x5228c0	5	thunk_FUN_0070f090	0	1	1	(free)	0	
-0x522bc0	64	FUN_00522bc0	0	0	0		0	
-0x522c00	43	FUN_00522c00	0	0	0		0	
 0x522e70	325	FUN_00522e70	0	6	5		0	
-0x523250	159	FUN_00523250	0	2	2		0	
-0x523300	56	FUN_00523300	0	0	0		0	
 0x523370	43	FUN_00523370	0	0	0		0	
-0x524760	36	FUN_00524760	0	0	0		0	
+0x523b10	43	FUN_00523b10	0	1	1		0	
+0x523b40	224	FUN_00523b40	0	3	3		0	
 0x524790	12	FUN_00524790	0	0	0		0	
-0x5247a0	3	FUN_005247a0	0	0	0		0	
-0x5247b0	5	thunk_FUN_00711e80	0	1	1	(free)	0	
-0x5247c0	5	thunk_FUN_00711e90	0	1	1	(free)	0	
-0x5247d0	97	FUN_005247d0	0	1	1		0	
-0x524c70	56	FUN_00524c70	0	0	0		0	
-0x524d40	6	FUN_00524d40	0	0	0		0	
-0x524d50	6	FUN_00524d50	0	0	0		0	
+0x524840	276	FUN_00524840	0	4	4		0	
 0x524d70	332	FUN_00524d70	0	3	2		0	
 0x52ae20	69	FUN_0052ae20	0	1	0		0	
 0x52aea0	30	FUN_0052aea0	0	2	1		0	
@@ -2971,10 +2882,12 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x537150	23	FUN_00537150	0	1	1		0	
 0x537170	23	FUN_00537170	0	1	1		0	
 0x537190	23	FUN_00537190	0	1	1		0	
+0x5371b0	17	FUN_005371b0	0	1	1		0	
 0x5371d0	6	FUN_005371d0	0	0	0		0	
 0x5371e0	23	FUN_005371e0	0	1	1		0	
 0x537200	23	FUN_00537200	0	1	1		0	
 0x537220	23	FUN_00537220	0	1	1		0	
+0x537240	17	FUN_00537240	0	1	1		0	
 0x537260	6	FUN_00537260	0	0	0		0	
 0x537270	23	FUN_00537270	0	1	1		0	
 0x537290	23	FUN_00537290	0	1	1		0	
@@ -2983,22 +2896,22 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5372f0	23	FUN_005372f0	0	1	1		0	
 0x537310	23	FUN_00537310	0	1	1		0	
 0x537330	23	FUN_00537330	0	1	1		0	
-0x537350	126	FUN_00537350	0	3	2		1	
+0x537350	126	FUN_00537350	0	3	3		0	
 0x5373d0	6	FUN_005373d0	0	0	0		0	
 0x5373e0	23	FUN_005373e0	0	1	1		0	
 0x537400	23	FUN_00537400	0	1	1		0	
 0x537420	23	FUN_00537420	0	1	1		0	
-0x537440	126	FUN_00537440	0	3	2		1	
+0x537440	126	FUN_00537440	0	3	3		0	
 0x5374c0	6	FUN_005374c0	0	0	0		0	
 0x5374d0	23	FUN_005374d0	0	1	1		0	
 0x5374f0	23	FUN_005374f0	0	1	1		0	
 0x537510	23	FUN_00537510	0	1	1		0	
-0x537530	126	FUN_00537530	0	3	2		1	
+0x537530	126	FUN_00537530	0	3	3		0	
 0x5375b0	6	FUN_005375b0	0	0	0		0	
 0x5375c0	23	FUN_005375c0	0	1	1		0	
 0x5375e0	23	FUN_005375e0	0	1	1		0	
 0x537600	23	FUN_00537600	0	1	1		0	
-0x537620	126	FUN_00537620	0	3	2		1	
+0x537620	126	FUN_00537620	0	3	3		0	
 0x5376a0	6	FUN_005376a0	0	0	0		0	
 0x5376b0	23	FUN_005376b0	0	1	1		0	
 0x5376d0	23	FUN_005376d0	0	1	1		0	
@@ -3171,52 +3084,14 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x55a090	23	LoadOptionsClass::GetUIString_Delete()	0	1	1	LoadOptionsClass	0	
 0x55a0b0	23	LoadOptionsClass::GetUIString_GameSaved()	0	1	1	LoadOptionsClass	0	
 0x55a0d0	124	LoadOptionsClass::~LoadOptionsClass()	0	1	0	LoadOptionsClass	0	
-0x55a150	42	FUN_0055a150	0	1	0		0	
-0x55a180	27	FUN_0055a180	0	0	0		0	
-0x55a1a0	13	FUN_0055a1a0	0	0	0		0	
-0x55a1b0	62	FUN_0055a1b0	0	0	0		0	
-0x55a1f0	174	FUN_0055a1f0	0	1	0		0	
-0x55a2a0	39	FUN_0055a2a0	0	1	0		0	
-0x55a2d0	51	FUN_0055a2d0	0	0	0		0	
-0x55a310	27	FUN_0055a310	0	0	0		0	
-0x55a330	176	FUN_0055a330	0	1	0		0	
-0x55a3e0	38	FUN_0055a3e0	0	0	0		0	
-0x55a410	73	FUN_0055a410	0	1	0		0	
-0x55a460	73	FUN_0055a460	0	1	0		0	
 0x55c6d0	73	FUN_0055c6d0	0	2	1		0	
 0x55c990	73	FUN_0055c990	0	2	1		0	
 0x565060	22	FUN_00565060	0	2	1		0	
 0x565bc0	67	FUN_00565bc0	0	1	1		0	
 0x579320	762	FUN_00579320	0	1	1		0	
 0x57a9c0	809	FUN_0057a9c0	0	1	1		0	
-0x588cc0	27	FUN_00588cc0	0	0	0		0	
-0x588de0	36	FUN_00588de0	0	0	0		0	
-0x588f00	42	FUN_00588f00	0	1	0		0	
-0x588f30	27	FUN_00588f30	0	0	0		0	
-0x588f50	13	FUN_00588f50	0	0	0		0	
-0x588f60	42	FUN_00588f60	0	1	0		0	
-0x588f90	27	FUN_00588f90	0	0	0		0	
-0x588fd0	42	FUN_00588fd0	0	1	0		0	
-0x589000	36	FUN_00589000	0	0	0		0	
-0x5890b0	73	FUN_005890b0	0	1	0		0	
-0x589a30	36	FUN_00589a30	0	0	0		0	
-0x589eb0	62	FUN_00589eb0	0	0	0		0	
-0x589ef0	174	FUN_00589ef0	0	1	0		0	
-0x589fa0	39	FUN_00589fa0	0	1	0		0	
-0x589fd0	51	FUN_00589fd0	0	0	0		0	
-0x58a010	27	FUN_0058a010	0	0	0		0	
-0x58a030	176	FUN_0058a030	0	1	0		0	
-0x58a0e0	38	FUN_0058a0e0	0	0	0		0	
 0x58a630	163	FUN_0058a630	0	1	0		0	
-0x58a7b0	39	FUN_0058a7b0	0	1	0		0	
-0x58a820	27	FUN_0058a820	0	0	0		0	
 0x58a840	163	FUN_0058a840	0	1	0		0	
-0x58a9f0	39	FUN_0058a9f0	0	1	0		0	
-0x58aa60	36	FUN_0058aa60	0	0	0		0	
-0x58aa90	73	FUN_0058aa90	0	1	0		0	
-0x58aae0	73	FUN_0058aae0	0	1	0		0	
-0x58ab30	73	FUN_0058ab30	0	1	0		0	
-0x58ab80	73	FUN_0058ab80	0	1	0		0	
 0x58b770	13	FUN_0058b770	0	1	1		0	
 0x58bc30	61	FUN_0058bc30	0	1	0		0	
 0x597760	677	MapSeedClass::SaveMission(const char*, const wchar_t*)	0	10	8	MapSeedClass	0	
@@ -3228,29 +3103,10 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5a9ae0	121	FUN_005a9ae0	0	0	0		0	
 0x5a9b60	139	FUN_005a9b60	0	0	0		0	
 0x5a9c00	24	FUN_005a9c00	0	1	0		0	
-0x5ac3a0	42	FUN_005ac3a0	0	1	0		0	
-0x5ac3d0	27	FUN_005ac3d0	0	0	0		0	
-0x5ac3f0	13	FUN_005ac3f0	0	0	0		0	
-0x5ac4c0	42	FUN_005ac4c0	0	1	0		0	
-0x5ac4f0	27	FUN_005ac4f0	0	0	0		0	
-0x5ac510	13	FUN_005ac510	0	0	0		0	
 0x5ac520	42	FUN_005ac520	0	1	0		0	
 0x5ac550	27	FUN_005ac550	0	0	0		0	
 0x5ac570	47	FUN_005ac570	0	0	0		0	
 0x5ac640	13	FUN_005ac640	0	0	0		0	
-0x5ac6a0	62	FUN_005ac6a0	0	0	0		0	
-0x5ac6e0	174	FUN_005ac6e0	0	1	0		0	
-0x5ac7c0	51	FUN_005ac7c0	0	0	0		0	
-0x5ac800	27	FUN_005ac800	0	0	0		0	
-0x5ac820	176	FUN_005ac820	0	1	0		0	
-0x5ac8d0	38	FUN_005ac8d0	0	0	0		0	
-0x5aca60	62	FUN_005aca60	0	0	0		0	
-0x5acaa0	174	FUN_005acaa0	0	1	0		0	
-0x5acb50	39	FUN_005acb50	0	1	0		0	
-0x5acb80	51	FUN_005acb80	0	0	0		0	
-0x5acbc0	27	FUN_005acbc0	0	0	0		0	
-0x5acbe0	176	FUN_005acbe0	0	1	0		0	
-0x5acc90	38	FUN_005acc90	0	0	0		0	
 0x5accc0	102	FUN_005accc0	0	0	0		0	
 0x5acd30	226	FUN_005acd30	0	1	0		0	
 0x5ace20	39	FUN_005ace20	0	1	0		0	
@@ -3263,10 +3119,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5ad220	66	FUN_005ad220	0	0	0		0	
 0x5ad290	189	FUN_005ad290	0	1	0		0	
 0x5ad350	52	FUN_005ad350	0	0	0		0	
-0x5ad390	73	FUN_005ad390	0	1	0		0	
-0x5ad3e0	73	FUN_005ad3e0	0	1	0		0	
-0x5ad430	73	FUN_005ad430	0	1	0		0	
-0x5ad480	73	FUN_005ad480	0	1	0		0	
 0x5ad4d0	73	FUN_005ad4d0	0	1	0		0	
 0x5ad520	73	FUN_005ad520	0	1	0		0	
 0x5ae4c0	42	FUN_005ae4c0	0	2	2		0	
@@ -3275,7 +3127,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5b3ac0	71	FUN_005b3ac0	0	1	0		0	
 0x5b3f50	155	FUN_005b3f50	0	2	0		0	
 0x5b4400	36	FUN_005b4400	0	1	0		0	
-0x5b4630	175	FUN_005b4630	0	2	0		0	
 0x5b46e0	179	FUN_005b46e0	0	1	0		0	
 0x5b5960	76	FUN_005b5960	0	0	0		0	
 0x5b9450	112	FUN_005b9450	0	0	0		0	
@@ -3338,18 +3189,19 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5c69c0	17	FUN_005c69c0	0	0	0		0	
 0x5c97b0	152	FUN_005c97b0	0	2	1		0	
 0x5c98a0	499	FUN_005c98a0	0	4	2		0	
-0x5ca800	429	MPSiegeClass::StartingPositionsToHouseBaseCells2(bool)	0	4	1	MPSiegeClass	1	
+0x5ca800	429	MPSiegeClass::StartingPositionsToHouseBaseCells2(bool)	0	4	2	MPSiegeClass	0	
 0x5caa50	109	MPSiegeClass::SpawnBaseUnits(HouseClass*, DWORD)	0	1	1	MPSiegeClass	0	
+0x5cb440	242	MPUnholyAllianceClass::SpawnBaseUnits(HouseClass*, DWORD)	0	3	3	MPUnholyAllianceClass	0	
 0x5cb750	51	FUN_005cb750	0	1	0		0	
-0x5cb880	762	FUN_005cb880	0	3	2		1	
-0x5cbb80	298	FUN_005cbb80	0	3	2		1	
+0x5cb880	762	FUN_005cb880	0	3	3		0	
+0x5cbb80	298	FUN_005cbb80	0	3	3		0	
 0x5cbcb0	111	FUN_005cbcb0	0	1	1		0	
-0x5cbda0	869	FUN_005cbda0	0	3	2		1	
-0x5cc110	316	FUN_005cc110	0	3	2		1	
+0x5cbda0	869	FUN_005cbda0	0	3	3		0	
+0x5cc110	316	FUN_005cc110	0	3	3		0	
 0x5cc2f0	51	FUN_005cc2f0	0	1	0		0	
-0x5cc330	529	FUN_005cc330	0	3	2		1	
-0x5cc550	313	FUN_005cc550	0	3	2		1	
-0x5cc6c0	123	FUN_005cc6c0	0	1	0		1	
+0x5cc330	529	FUN_005cc330	0	3	3		0	
+0x5cc550	313	FUN_005cc550	0	3	3		0	
+0x5cc6c0	123	FUN_005cc6c0	0	1	1		0	
 0x5cc740	22	FUN_005cc740	0	0	0		0	
 0x5cc850	36	FUN_005cc850	0	0	0		0	
 0x5cc970	155	FUN_005cc970	0	0	0		0	
@@ -3474,8 +3326,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5d2d90	73	FUN_005d2d90	0	1	0		0	
 0x5d3170	91	FUN_005d3170	0	0	0		0	
 0x5d31d0	124	FUN_005d31d0	0	1	1		0	
-0x5d3250	216	FUN_005d3250	0	3	1		1	
-0x5d3330	281	FUN_005d3330	0	2	1		1	
+0x5d3250	216	FUN_005d3250	0	3	2		0	
+0x5d3330	281	FUN_005d3330	0	2	2		0	
 0x5d4c50	61	FUN_005d4c50	0	1	0		0	
 0x5d4cd0	61	FUN_005d4cd0	0	1	0		0	
 0x5d5080	42	FUN_005d5080	0	1	0		0	
@@ -3547,9 +3399,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x5fc570	3256	FUN_005fc570	0	21	20		0	
 0x5fd8f0	90	FUN_005fd8f0	0	3	3		0	
 0x5fd950	23	FUN_005fd950	0	1	1		0	
-0x5fd970	841	FUN_005fd970	0	8	7		1	
+0x5fd970	841	FUN_005fd970	0	8	8		0	
 0x5fdf70	167	FUN_005fdf70	0	4	3		0	
-0x5fe5a0	115	FUN_005fe5a0	0	1	0		1	
+0x5fe5a0	115	FUN_005fe5a0	0	1	1		0	
 0x5ff1d0	61	FUN_005ff1d0	0	1	0		0	
 0x600560	201	InitCommonDialogStuff()	0	0	0	(free)	0	
 0x600670	7	FUN_00600670	0	0	0		0	
@@ -3667,7 +3519,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x65b160	61	FUN_0065b160	0	1	0		0	
 0x65b3d0	118	FUN_0065b3d0	0	3	3		0	
 0x65b800	226	FUN_0065b800	0	2	2		0	
-0x65be90	64	RadSiteClass::DecreaseLight()	0	1	1	RadSiteClass	0	
 0x65d320	117	FUN_0065d320	0	0	0		0	
 0x65d3a0	124	FUN_0065d3a0	0	3	1		0	
 0x65d4d0	50	FUN_0065d4d0	0	1	0		0	
@@ -3692,8 +3543,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x664a40	38	FUN_00664a40	0	0	0		0	
 0x664a70	73	FUN_00664a70	0	1	0		0	
 0x664ac0	73	FUN_00664ac0	0	1	0		0	
-0x672740	130	RulesClass::Read_Teams_Obsolete(CCINIClass*)	0	4	4	RulesClass	0	
-0x674500	69	RulesClass::Read_Difficulties(CCINIClass*)	0	1	1	RulesClass	0	
 0x683280	37	FUN_00683280	0	2	1		0	
 0x6896c0	153	FUN_006896c0	0	1	1		0	
 0x689960	153	FUN_00689960	0	1	1		0	
@@ -3704,9 +3553,9 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6905f0	76	FUN_006905f0	0	1	0		0	
 0x6907a0	50	FUN_006907a0	0	0	0		0	
 0x6907e0	107	FUN_006907e0	0	1	1		0	
-0x690850	188	FUN_00690850	0	2	1		1	
-0x690910	248	FUN_00690910	0	2	1		1	
-0x690c00	261	FUN_00690c00	0	2	1		1	
+0x690850	188	FUN_00690850	0	2	2		0	
+0x690910	248	FUN_00690910	0	2	2		0	
+0x690c00	261	FUN_00690c00	0	2	2		0	
 0x690d60	388	FUN_00690d60	0	2	1		0	
 0x690ef0	43	FUN_00690ef0	0	2	1		0	
 0x690f70	65	FUN_00690f70	0	1	1		0	
@@ -3751,6 +3600,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x69c970	76	FUN_0069c970	0	1	1		0	
 0x69c9c0	320	FUN_0069c9c0	0	4	3		0	
 0x69cb50	74	FUN_0069cb50	0	1	1		0	
+0x69cbc0	313	FUN_0069cbc0	0	4	3		0	
 0x69cd00	59	FUN_0069cd00	0	1	1		0	
 0x69cd40	62	FUN_0069cd40	0	0	0		0	
 0x69cd80	174	FUN_0069cd80	0	1	0		0	
@@ -3783,11 +3633,8 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x69d6d0	73	FUN_0069d6d0	0	1	0		0	
 0x69d720	73	FUN_0069d720	0	1	0		0	
 0x69ecf0	45	FUN_0069ecf0	0	1	1		0	
-0x69f510	200	FUN_0069f510	0	1	0		0	
 0x6a3ec0	54	FUN_006a3ec0	0	1	1		0	
-0x6a4130	217	FUN_006a4130	0	0	0		0	
 0x6a4740	56	FUN_006a4740	0	0	0		0	
-0x6a4780	273	FUN_006a4780	0	2	1		1	
 0x6a48a0	97	FUN_006a48a0	0	1	1		0	
 0x6a4c10	44	FUN_006a4c10	0	2	1		0	
 0x6a4ce0	41	FUN_006a4ce0	0	2	1		0	
@@ -3800,8 +3647,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6aba40	22	FUN_006aba40	0	1	1		0	
 0x6ac7a0	30	FUN_006ac7a0	0	2	1		0	
 0x6ac890	59	FUN_006ac890	0	1	0		0	
-0x6b1170	395	FUN_006b1170	0	5	5		0	
-0x6b1300	99	FUN_006b1300	0	1	1		0	
 0x6b1dc0	134	FUN_006b1dc0	0	1	0		0	
 0x6b1ee0	99	SliderClass::RecalculateThumb()	0	1	0	SliderClass	0	
 0x6b2000	49	FUN_006b2000	0	0	0		0	
@@ -3822,7 +3667,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6b47a0	73	FUN_006b47a0	0	1	0		0	
 0x6b47f0	73	FUN_006b47f0	0	1	0		0	
 0x6b4ea0	90	FUN_006b4ea0	0	3	3		0	
-0x6b55f0	210	FUN_006b55f0	0	3	2		1	
+0x6b55f0	210	FUN_006b55f0	0	3	3		0	
 0x6b7230	2363	FUN_006b7230	0	10	9		0	
 0x6b80b0	99	FUN_006b80b0	0	1	1		0	
 0x6b93e0	101	FUN_006b93e0	0	0	0		0	
@@ -3847,6 +3692,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6bf450	101	FUN_006bf450	0	0	0		0	
 0x6bf4c0	17	FUN_006bf4c0	0	0	0		0	
 0x6bf4e0	38	FUN_006bf4e0	0	1	0		0	
+0x6bf510	119	FUN_006bf510	0	1	1		0	
 0x6bf590	33	FUN_006bf590	0	0	0		0	
 0x6bf5d0	101	FUN_006bf5d0	0	0	0		0	
 0x6bf640	17	FUN_006bf640	0	0	0		0	
@@ -3864,6 +3710,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6bfa50	101	FUN_006bfa50	0	0	0		0	
 0x6bfac0	17	FUN_006bfac0	0	0	0		0	
 0x6bfae0	38	FUN_006bfae0	0	1	0		0	
+0x6bfb10	114	FUN_006bfb10	0	1	1		0	
 0x6bfb90	33	FUN_006bfb90	0	0	0		0	
 0x6bfbd0	101	FUN_006bfbd0	0	0	0		0	
 0x6bfc40	17	FUN_006bfc40	0	0	0		0	
@@ -4053,6 +3900,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6c37d0	101	FUN_006c37d0	0	0	0		0	
 0x6c3840	17	FUN_006c3840	0	0	0		0	
 0x6c3860	38	FUN_006c3860	0	1	0		0	
+0x6c3890	121	FUN_006c3890	0	1	1		0	
 0x6c3910	33	FUN_006c3910	0	0	0		0	
 0x6c3950	101	FUN_006c3950	0	0	0		0	
 0x6c39c0	17	FUN_006c39c0	0	0	0		0	
@@ -4065,6 +3913,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6c3c50	101	FUN_006c3c50	0	0	0		0	
 0x6c3cc0	17	FUN_006c3cc0	0	0	0		0	
 0x6c3ce0	38	FUN_006c3ce0	0	1	0		0	
+0x6c3d10	119	FUN_006c3d10	0	1	1		0	
 0x6c3d90	33	FUN_006c3d90	0	0	0		0	
 0x6c3dd0	101	FUN_006c3dd0	0	0	0		0	
 0x6c3e40	17	FUN_006c3e40	0	0	0		0	
@@ -4148,7 +3997,7 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6cdef0	219	FUN_006cdef0	0	3	3		0	
 0x6ce1f0	8	FUN_006ce1f0	0	0	0		0	
 0x6ce570	53	FUN_006ce570	0	1	0		0	
-0x6ce800	200	FUN_006ce800	0	5	3		1	
+0x6ce800	200	FUN_006ce800	0	5	4		0	
 0x6ce910	243	FUN_006ce910	0	3	3		0	
 0x6cef80	94	FUN_006cef80	0	1	1		0	
 0x6cefe0	134	FUN_006cefe0	0	2	1		0	
@@ -4197,39 +4046,37 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x6f2400	50	FUN_006f2400	0	1	0		0	
 0x6f2440	70	FUN_006f2440	0	0	0		0	
 0x6f2490	27	FUN_006f2490	0	0	0		0	
+0x6f24b0	285	FUN_006f24b0	0	2	1		0	
 0x6f2640	54	FUN_006f2640	0	0	0		0	
 0x6f2680	84	FUN_006f2680	0	1	0		0	
 0x6f2720	84	FUN_006f2720	0	1	0		0	
 0x6f2ab0	32	FUN_006f2ab0	0	1	0		0	
 0x6f2af0	37	FUN_006f2af0	0	2	1		0	
-0x6f64a0	1568	FUN_006f64a0	0	8	6		1	
+0x6f64a0	1568	FUN_006f64a0	0	8	7		0	
 0x6f7660	287	FUN_006f7660	0	2	1		0	
 0x6fb740	1354	FUN_006fb740	0	11	10		0	
 0x6fcfa0	613	FUN_006fcfa0	0	4	3		0	
 0x7012c0	221	FUN_007012c0	0	1	1		0	
 0x701410	142	FUN_00701410	0	3	3		0	
-0x705d70	138	TechnoClass::GetRemapColour() const	0	0	0	TechnoClass	0	pending
 0x707dd0	139	FUN_00707dd0	0	1	1		0	
 0x707e60	241	FUN_00707e60	0	0	0		0	
 0x707f60	278	FUN_00707f60	0	2	2		0	
-0x70a990	206	FUN_0070a990	0	4	3		1	
-0x70adc0	386	FUN_0070adc0	0	4	3		0	
+0x709820	429	FUN_00709820	0	4	4		0	
+0x70a990	206	FUN_0070a990	0	4	4		0	
 0x70b570	1850	FUN_0070b570	0	1	1		0	
 0x70ef00	196	FUN_0070ef00	0	0	0		0	
 0x70f8f0	602	FUN_0070f8f0	0	3	3		0	
 0x712130	52	FUN_00712130	0	0	0		0	
 0x71a3d0	61	FUN_0071a3d0	0	1	0		0	
 0x71a660	157	FUN_0071a660	0	3	3		0	
-0x71a760	944	FUN_0071a760	0	13	12		0	
 0x71acd0	93	FUN_0071acd0	0	1	1		0	
-0x71bfb0	188	FUN_0071bfb0	0	4	4		0	
 0x71c110	147	FUN_0071c110	0	1	1		0	
-0x71c1b0	429	FUN_0071c1b0	0	4	3		1	
-0x71c360	365	FUN_0071c360	0	4	3		1	
 0x71c4d0	217	FUN_0071c4d0	0	2	2		0	
 0x71c5b0	244	FUN_0071c5b0	0	3	3		0	
 0x71c6b0	128	FUN_0071c6b0	0	0	0		0	
 0x71d580	1277	FUN_0071d580	0	2	2		0	
+0x71ddd0	49	FUN_0071ddd0	0	1	1		0	
+0x71de10	43	FUN_0071de10	0	1	1		0	
 0x71e0d0	97	FUN_0071e0d0	0	1	1		0	
 0x71e140	131	FUN_0071e140	0	4	4		0	
 0x71e260	56	FUN_0071e260	0	0	0		0	
@@ -4247,8 +4094,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7220d0	97	FUN_007220d0	0	1	1		0	
 0x722a20	135	FUN_00722a20	0	1	0		0	
 0x723510	135	FUN_00723510	0	1	0		0	
-0x723ec0	278	FUN_00723ec0	0	1	1		0	
-0x724000	167	ToolTipManager::ToolTipManager(HWND)	0	1	0	ToolTipManager	0	
 0x7252d0	61	FUN_007252d0	0	1	0		0	
 0x725350	61	FUN_00725350	0	1	0		0	
 0x7253d0	61	FUN_007253d0	0	1	0		0	
@@ -4271,16 +4116,18 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7335f0	78	FUN_007335f0	0	1	1		0	
 0x733c60	99	FUN_00733c60	0	0	0		0	
 0x734390	80	FUN_00734390	0	0	0		0	
-0x73c5f0	2256	UnitClass::DrawAsSHP(Point2D, RectangleStruct, int, int)	0	13	11	UnitClass	1	
+0x73b140	789	UnitClass::DrawObject(Surface*, Point2D, RectangleStruct, int, int)	0	9	9	UnitClass	0	
+0x73c5f0	2256	UnitClass::DrawAsSHP(Point2D, RectangleStruct, int, int)	0	13	12	UnitClass	0	
 0x73f0a0	3238	FUN_0073f0a0	0	23	21		0	
+0x740e50	5	thunk_FUN_00708c30	0	4	3	(free)	0	
 0x740ef0	144	FUN_00740ef0	0	2	1		0	
 0x7416a0	711	FUN_007416a0	0	7	7		0	
-0x744270	507	FUN_00744270	0	5	4		0	
 0x746420	188	FUN_00746420	0	1	1		0	
 0x7464e0	196	FUN_007464e0	0	2	2		0	
 0x746670	167	FUN_00746670	0	1	1		0	
 0x746750	185	FUN_00746750	0	3	3		0	
 0x746b20	357	FUN_00746b20	0	6	5		0	
+0x747f70	159	FUN_00747f70	0	3	3		0	
 0x748190	141	FUN_00748190	0	3	2		0	
 0x748af0	312	FUN_00748af0	0	0	0		0	
 0x74a970	146	FUN_0074a970	0	4	4		0	
@@ -4328,9 +4175,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x75a6c0	38	FUN_0075a6c0	0	0	0		0	
 0x75a6f0	73	FUN_0075a6f0	0	1	0		0	
 0x75a740	73	FUN_0075a740	0	1	0		0	
-0x75acb0	225	FUN_0075acb0	0	2	2		0	
-0x75ca80	153	FUN_0075ca80	0	0	0		0	
-0x75dec0	438	FUN_0075dec0	0	5	5		0	
 0x75e2c0	225	FUN_0075e2c0	0	1	1		0	
 0x75e440	89	FUN_0075e440	0	0	0		0	
 0x75e510	384	FUN_0075e510	0	3	2		0	
@@ -4459,7 +4303,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x771990	42	FUN_00771990	0	0	0		0	
 0x7719c0	11	FUN_007719c0	0	1	1		0	
 0x771a00	45	FUN_00771a00	0	1	0		0	
-0x772ae0	425	FUN_00772ae0	0	4	4		0	
 0x772eb0	225	FUN_00772eb0	0	1	1		0	
 0x7730f0	322	FUN_007730f0	0	3	2		0	
 0x773450	169	FUN_00773450	0	1	0		0	
@@ -4622,8 +4465,6 @@ address	size	name	callers	callee_count	callees_converted	class	callees_pending	s
 0x7ba300	32	FUN_007ba300	0	1	0		0	
 0x7ba3c0	88	FUN_007ba3c0	0	1	0		0	
 0x7ba4d0	88	FUN_007ba4d0	0	1	0		0	
-0x7ba8c0	621	FUN_007ba8c0	0	0	0		0	
-0x7bab90	511	FUN_007bab90	0	2	2		0	
 0x7bb350	1478	FUN_007bb350	0	0	0		0	
 0x7bf190	129	FUN_007bf190	0	0	0		0	
 0x7bf240	306	FUN_007bf240	0	5	0		0	

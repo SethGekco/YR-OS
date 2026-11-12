@@ -69,6 +69,7 @@ enum class CellFlag : unsigned int
 	DrawDarkenIfInAir = 0x10000, // YRpp's name
 	AnimAttached = 0x20000,      // YRpp's name: the tile's animation has been made
 	Tube = 0x40000, // YRpp's name; what the path finder toggles on the cells others plan to cross (AStarClass::MarkPlannedPaths)
+	EMPPresent = 0x80000, // YRpp's name; cleared over a pulse's circle when an EMPulseClass goes
 	Fogged = 0x400000,
 };
 
@@ -263,6 +264,20 @@ public:
 	// wall overlays the executable knows by index.
 	bool ConnectsToOverlay(int overlayIndex, int facing) const;
 
+	// (?) The direction a bounce off this cell's cliff turns to (named by
+	// behavior; BounceClass::Update's only use): the step from the cell
+	// holding `from` to this one as a direction (the table at 0x81CD4C,
+	// indexed 3 dy + dx: 0 north, 2 east, 4 south, 6 west, -1 for the same
+	// cell). A diagonal step looks at two side cells, compared with the
+	// level of the cell holding `from` plus 2: for dx == dy the cells
+	// (from.X + dx, from.Y) and (from.X, from.Y + dy); otherwise (quirk
+	// kept) (from.X + dy, from.Y) and (from.X, from.Y + dx). Only the first
+	// that high turns the direction back one ((d - 1) & 7), only the second
+	// forward one (d + 1, not wrapped), both or neither leave it. A step of
+	// more than a cell can index past the table, where the original reads
+	// the data next to it; here that is -1.
+	int GetCliffDirection(CoordStruct const * from) const;
+
 	// The cell's level as the projectile code compares it: Level, and four
 	// more (a bridge's height in levels) when flag 0x80 is set. YRpp's
 	// inline GetLevel tests BridgeHead (0x100) instead; this is the
@@ -337,6 +352,23 @@ public:
 	// higher and, with a frame of 9 to 17, another 15. The callers ask
 	// only with an overlay (the index is not checked). Named by behavior.
 	Point2D * GetOverlayDrawOffset(Point2D * result) const;
+
+	// The overlay's shadow at `location` (the cell's client position)
+	// within `bounds` on DSurface::Temp, through the cell's light: the
+	// shadow frames are the second half of the shape (a crate's is the
+	// first of them); rubble draws its damaged look's frame. See the
+	// definition.
+	void DrawOverlayShadow(Point2D const & location, RectangleStruct const & bounds);
+
+	// The overlay itself at `location` within `bounds` on DSurface::Temp.
+	// Overlays 0xA7 and 0xB2 are not drawn. A bridge owner cell's piece is
+	// drawn at most once a frame for the same bounds; ore through the
+	// theater palette with the ore's own picture for the cell (its slope
+	// ones on a ramp, cut by the ramp's depth shape); walls in the player's
+	// colours; veins (overlay 0x7E) through the theater palette; anything
+	// else through the cell's light (crates frame 0, rubble its picture).
+	// See the definition.
+	void DrawOverlay(Point2D const & location, RectangleStruct const & bounds);
 
 	// The rectangle the cell's overlay picture covers on the screen (all
 	// zero without an overlay or without a picture): ore takes the picture
@@ -458,6 +490,15 @@ public:
 	// screen column stop being fogged and lose their fogged objects. See
 	// the definition for the level test.
 	void CleanFog();
+
+	// During a game with fog of war the fog falls here: this cell and the
+	// seven cells down the screen from it (one step south-east each) whose
+	// level puts them in the same screen column, unless fogged already,
+	// become fogged; each takes a new list of fogged objects (kept only
+	// when something went into it), every building whose cells are all
+	// fogged freezes into it, and every vehicle, aircraft and infantry
+	// standing there is deselected (slot 84). See the definition.
+	void FogCell();
 
 	// Radiation on the cell; a decrease stops at zero.
 	void RadLevel_Increase(double amount);
@@ -688,13 +729,6 @@ public:
 	// pAmbient, a5, a6, tintR, tintG, tintB).
 	void ProcessColourComponents(int * scale, int * lights, int * ambient, int * normal, int * terrain, int * red,
 		int * green, int * blue);
-
-	// False while scenario/scenarioclass.h does not declare the lighting
-	// ProcessColourComponents reads (NormalLighting, IonLighting,
-	// NukeLighting, DominatorLighting): until then a call for a cell
-	// other than (0, 0) and (-1, -1) stops the program with a message
-	// naming them.
-	static bool const HasScenarioLighting;
 
 	// (?) The LightConvertClass the cell would be drawn through now, into
 	// `result`, and the five numbers of ProcessColourComponents: the plain

@@ -3,13 +3,97 @@
 #include "file/ccfileclass.h"
 #include "graphics/shpstruct.h"
 #include "runtime/crc.h"
+#include "runtime/pending.h"
 
 #include <cctype>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 
 List<MixFileClass> MixFileClass::MIXes;
 MixFileClass::CacheNode * MixFileClass::CacheRoot = nullptr;
+MixFileClass * MixFileClass::NeutralMD = nullptr; // 0x884E58
+MixFileClass * MixFileClass::Neutral = nullptr;   // 0x884E5C
+unsigned char MixFileClass::ArchiveKey[0x204] = {}; // 0x886980
+
+// pending 0x5B3C20 MixFileClass::MixFileClass(char const *, void const *)
+MixFileClass::MixFileClass(char const * filename, void const * key)
+{
+	Pending::Call<void>(0x5B3C20, this, filename, key);
+}
+
+// gamemd 0x5B4630 MixFileClass::~MixFileClass() (deleting)
+MixFileClass::~MixFileClass()
+{
+	if (FileName != nullptr) {
+		std::free(const_cast<char *>(FileName)); // 0x7C93E8; the _strdup copy
+	}
+	if (Buffer != nullptr && BufferAllocated) { // +0x24, +0x12
+		::operator delete(Buffer); // 0x7C8B3D
+		BufferAllocated = false;
+	}
+	Buffer = nullptr;
+	if (Headers != nullptr) { // +0x20
+		::operator delete(Headers);
+		Headers = nullptr;
+	}
+	// Node<MixFileClass>::Unlink (0x5B4590), inlined; GenericNode's part
+	// (vtable 0x7E1B0C) unlinks again, which finds nothing to do.
+	Unlink();
+}
+
+// gamemd 0x5B4590 Node<MixFileClass>::Unlink()
+template void Node<MixFileClass>::Unlink();
+
+namespace {
+
+// One neutral archive closed (the log line, 0x4068E0 with "     Releasing
+// %s\n" and the name, is compiled out).
+void Release(MixFileClass *& archive)
+{
+	if (archive != nullptr) {
+		delete archive; // slot 0 with 1
+	}
+	archive = nullptr;
+}
+
+} // namespace
+
+// gamemd 0x534DE0 MixFileClass::ReleaseNeutral() (?)
+bool MixFileClass::ReleaseNeutral()
+{
+	if (Neutral != nullptr) { // 0x884E5C
+		Release(Neutral);
+	}
+	if (NeutralMD != nullptr) { // 0x884E58
+		Release(NeutralMD);
+	}
+	return true;
+}
+
+// gamemd 0x534E50 MixFileClass::LoadNeutral() (?)
+bool MixFileClass::LoadNeutral()
+{
+	// The release of ReleaseNeutral, inlined.
+	if (Neutral != nullptr) {
+		Release(Neutral);
+	}
+	if (NeutralMD != nullptr) {
+		Release(NeutralMD);
+	}
+	// 0x28 bytes each (0x7C8E17); a failed allocation leaves the pointer
+	// null and answers false. ("LOADED ..." goes to 0x4A4AC0, an empty
+	// function.)
+	NeutralMD = new (std::nothrow) MixFileClass("NTRLMD.MIX", ArchiveKey); // 0x827DA0
+	if (NeutralMD == nullptr) {
+		return false;
+	}
+	Neutral = new (std::nothrow) MixFileClass("NEUTRAL.MIX", ArchiveKey); // 0x827D80
+	if (Neutral == nullptr) {
+		return false;
+	}
+	return true;
+}
 
 // gamemd 0x5B4430 MixFileClass::Offset(const char *, void *&, MixFileClass *&, int &, int &)
 bool MixFileClass::Offset(char const * filename, void ** data, MixFileClass ** mixfile, int * offset, int * length)

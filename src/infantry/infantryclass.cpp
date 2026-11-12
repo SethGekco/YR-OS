@@ -486,6 +486,186 @@ template InfantryClass * VectorClass<InfantryClass *>::GetItem(int) const;
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 
+#include "spawn/slavemanagerclass.h"
+#include "target/targetindex.h"
+#include "team/teamclass.h"
+
+DynamicVectorClass<InfantryClass *> & InfantryClass::Array = InitialValues::InfantryClass_Array; // 0xA83DE8
+
+// gamemd 0x517A50 InfantryClass::InfantryClass(InfantryTypeClass*, HouseClass*)
+InfantryClass::InfantryClass(InfantryTypeClass * type, HouseClass * owner)
+	: FootClass(owner) // 0x4D31E0
+{
+	SequenceAnim = Sequence::Nothing;                    // +0x6C4
+	Type = type;                                         // +0x6C0
+	unknown_Timer_6C8.StartTime = Unsorted::CurrentFrame; // +0x6C8; 0xA8ED84
+	// (The clock word +0x6CC is not written.)
+	unknown_Timer_6C8.TimeLeft = 0;                      // +0x6D0
+	PanicDurationLeft = 0;                               // +0x6D4
+	PermanentBerzerk = false;                            // +0x6D8
+	Technician = false;                                  // +0x6D9
+	unknown_bool_6DA = false;                            // +0x6DA
+	Crawling = false;                                    // +0x6DB
+	unknown_bool_6DC = false;                            // +0x6DC
+	unknown_bool_6DD = false;                            // +0x6DD
+	unknown_6E0 = 0;                                     // +0x6E0
+	unknown_bool_6E4 = false;                            // +0x6E4
+	unknown_int_6E8 = 2;                                 // +0x6E8
+	Create_ID(); // 0x410230
+	// DynamicVectorClass::AddItem inlined; a soldier the vector cannot
+	// take is not listed.
+	Array.AddItem(this); // 0xA83DE8
+	InfantryClass::Init(); // 0x517CC0, called directly
+	if (Type != nullptr) {
+		// LocomotionClass::CreateInstance inlined on the holder (+0x674):
+		// what it held is released, a locomotor of the type's class is
+		// made, run and asked for ILocomotion. An empty holder raises a
+		// COM error (E_POINTER) in the original; here the soldier is then
+		// left without a locomotor.
+		LocomotionClass::CreateInstance(&Locomotor, &Type->Locomotor, nullptr, 7); // type +0x34C
+		if (Locomotor != nullptr) {
+			Locomotor->Link_To_Object(this); // ILocomotion slot 3
+		}
+	}
+	PrimaryFacing.SetROT(0x7F); // +0x388; 0x4C9680
+	// IndexClass::Add_Index inlined on the table at 0xB0E840; a table that
+	// cannot grow leaves the soldier out.
+	TargetIndex.Add_Index(Fetch_ID(), this); // 0x410220
+}
+
+// gamemd 0x517D90 InfantryClass::~InfantryClass()
+// gamemd 0x523350 InfantryClass::~InfantryClass() (deleting)
+InfantryClass::~InfantryClass()
+{
+	if (Game::IsActive && Type != nullptr) { // 0xA8E9A0; +0x6C0
+		// The owner is not checked for null here.
+		if (Owner->CanBuild(Type, false, false) == CanBuildResult::TemporarilyUnbuildable) { // +0x21C; 0x4F7870
+			Owner->RecheckTechTree = true; // +0x1FC
+		}
+		if (Team != nullptr) { // +0x5D4
+			Team->LiberateMember(this, -1, false); // 0x6EA870
+			Team = nullptr;
+		}
+		if (SlaveOwner != nullptr && SlaveOwner->SlaveManager != nullptr) { // +0x2DC; +0x2D8
+			SlaveOwner->SlaveManager->LostSlave(this); // 0x6B0A20
+		}
+		Owner->RemoveTracking(this); // 0x4FF550
+		// The original raises a COM error (E_POINTER) without a locomotor;
+		// here the call is skipped then.
+		if (Locomotor != nullptr) { // +0x674
+			Locomotor->Stop_Movement_Animation(); // ILocomotion slot 43
+		}
+		unknown_int_6E8 = 2;             // +0x6E8
+		Crawling = false;                // +0x6DB
+		SequenceAnim = Sequence::Ready;  // +0x6C4
+		FootClass::Limbo(); // 0x4DB260, called directly
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// The removal is inlined: the index through slot 4, and when it is
+	// found (not -1, below Count) the items after it move down.
+	int const index = Array.FindItemIndex(this);
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840), with
+	// TargetIndex's copy of Search_For_Node (0x523440).
+	TargetIndex.Remove_Index(Fetch_ID()); // 0x410220
+	IsAlive = false; // +0x90
+	// FootClass's destructor (0x4D3590) follows.
+}
+
+#include "platform/com.h"
+#include "rules/rulesclass.h"
+#include "types/weapontypeclass.h"
+#include "types/warheadtypeclass.h"
+
+// gamemd 0x51C8B0 InfantryClass::GetFireError(AbstractClass*, int, bool)
+int InfantryClass::GetFireError(AbstractClass * target, int weaponIndex, bool checkRange)
+{
+	// From the disassembly. The ten death sequences are compared inline
+	// (the ones IsDying names).
+	if (IsDying()) { // +0x6C4
+		return 6; // CANT
+	}
+	if (CombatDamage(-1) < 0) { // 0x6F3970
+		// A healer: only infantry below the rules' fraction. Unordered
+		// (fcom's C0) counts as below.
+		if (target == nullptr || target->WhatAmI() != AbstractType::Infantry) { // slot 11
+			return 5; // ILLEGAL
+		}
+		double const health = static_cast<ObjectClass *>(target)->GetHealthPercentage(); // 0x5F5C60
+		if (health >= RulesClass::Instance->unknown_double_16F8) { // 0x8871E0; +0x16F8
+			return 5;
+		}
+	}
+	if (target != nullptr && target->WhatAmI() == AbstractType::Unit && GetTechnoType()->Pushy) { // slot 33; +0x692
+		FootClass * const rocker = static_cast<TechnoClass *>(target)->DirectRockerLinkedUnit; // +0x2A8
+		if (rocker != nullptr) {
+			// This object as a techno (AbstractFlags bit 0), else null.
+			AbstractClass * const self = (AbstractFlags & 1u) != 0 ? this : nullptr; // +0x14
+			if (rocker != self) {
+				return 5;
+			}
+		}
+	}
+	int const answer = TechnoClass::GetFireError(target, weaponIndex, checkRange); // 0x6FC0B0
+	if (answer != 0) {
+		return answer;
+	}
+	if (SpeedPercentage > 0.1) { // +0x578; 0x7E3860
+		return 7; // MOVING
+	}
+	if (Destination != nullptr && SequenceAnim != Sequence::Nothing // +0x5A4; +0x6C4
+		&& !SequenceControls[static_cast<int>(SequenceAnim)].Interrupt) { // 0x7EAF7C
+		return 7;
+	}
+	if (Type->JumpJet && Locomotor != nullptr) { // +0x6C0; +0xD94; +0x674
+		// The locomotor's class id through IPersist (0x45AEA0, released by
+		// 0x4B4D50): a jumpjet locomotor ({92612C46-F71F-11D1-AC9F-
+		// 006008055BB5} at 0x7E9AC0). The original raises a COM error
+		// for a failed query other than E_NOINTERFACE or no answer; here
+		// the class is then not the jumpjet's (deliberate), and so for a
+		// soldier without a locomotor.
+		LocomotionClass * persist = nullptr;
+		LocomotionClass::AssignPersist(&persist, &Locomotor);
+		bool jumpjet = false;
+		if (persist != nullptr) {
+			ClassID id;
+			persist->GetClassID(&id); // IPersist slot 3
+			ClassID const jumpjetClass{0x92612C46u, 0xF71F, 0x11D1, {0xAC, 0x9F, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+			jumpjet = Platform_SameId(id, jumpjetClass);
+		}
+		LocomotionClass::ReleaseHolder(&persist);
+		if (jumpjet && Type->JumpJetTurn && Locomotor->Is_Moving_Now()) { // +0xECB; ILocomotion slot 32
+			return 7;
+		}
+	}
+	// The slot's weapon type is read unchecked (a null slot, index -1,
+	// would fault); here a missing slot counts as no weapon.
+	WeaponStruct const * const slot = GetWeapon(weaponIndex); // slot 254
+	WeaponTypeClass const * const weapon = slot != nullptr ? slot->WeaponType : nullptr;
+	if (weapon != nullptr) {
+		if (weapon->UseFireParticles && Destination != nullptr) { // +0x129; +0x5A4
+			return 7;
+		}
+		if (weapon->AreaFire && target != GetCell()) { // +0x150; slot 111
+			return 5;
+		}
+		WarheadTypeClass const * const warhead = weapon->Warhead; // +0xAC
+		if (warhead != nullptr && warhead->IvanBomb && target != nullptr // +0x157
+			&& (target->AbstractFlags & 2u) != 0 && static_cast<ObjectClass *>(target)->AttachedBomb != nullptr) { // +0x14; +0x38
+			return 5;
+		}
+	}
+	// The original raises a COM error (E_POINTER) without a locomotor;
+	// here TechnoClass's answer (0) stands then.
+	if (Locomotor == nullptr) {
+		return answer;
+	}
+	int const locomotor = Locomotor->Can_Fire(); // ILocomotion slot 35
+	return locomotor != 0 ? locomotor : answer;
+}
+
 // gamemd 0x517CC0 InfantryClass::Init()
 // (Ghidra's FUN_00517CC0; slot 9 of InfantryClass's vtable.)
 void InfantryClass::Init()
@@ -643,4 +823,259 @@ bool InfantryClass::Limbo()
 	Crawling = false;               // +0x6DB
 	SequenceAnim = Sequence::Ready; // +0x6C4, 0
 	return FootClass::Limbo();      // 0x4DB260
+}
+
+#include "text/stringtable.h"
+
+// gamemd 0x523300 InfantryClass::GetClassID(ClassID *) const
+long InfantryClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords 0x0E272DC4, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24.
+	*id = ClassID{0x0E272DC4u, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	return 0;
+}
+
+// gamemd 0x51F2C0 InfantryClass::GetUIName() const
+WideChar const * InfantryClass::GetUIName() const
+{
+	if (Technician) { // +0x6D9
+		return StringTable::LoadString("TXT_TECHNICIAN", nullptr, "D:\\ra2mdpost\\Infantry.CPP", 0x121C); // 0x825550; 0x734E60
+	}
+	if (IsDisguised() && !Owner->IsAlliedWith(HouseClass::CurrentPlayer)) { // slot 49; +0x21C; 0xA83D4C; 0x4F9A50
+		// Read unchecked, as there (the rules name all three disguises).
+		return GetDisguise(true)->UIName; // slot 51; +0x60
+	}
+	return Type->UIName; // +0x6C0; +0x60
+}
+
+// gamemd 0x521B60 InfantryClass::ReadyToNextMission() const
+bool InfantryClass::ReadyToNextMission() const
+{
+	if (CurrentMission == Mission::Sticky || CurrentMission == Mission::Rescue) { // +0xAC
+		return false;
+	}
+	if (IsFiring || IsFallingDown) { // +0x68D; +0x8D
+		return false;
+	}
+	if (Locomotor != nullptr && Locomotor->Is_Moving_Now()) { // +0x674; ILocomotion slot 32
+		Mission const mission = GetCurrentMission(); // slot 97, asked again for each test
+		if (mission != Mission::Guard && GetCurrentMission() != Mission::Hunt) {
+			if (GetCurrentMission() != Mission::Attack || Target != nullptr) { // +0x2B4
+				return false;
+			}
+		}
+	}
+	return SequenceAnim == Sequence::Nothing || SequenceControls[static_cast<int>(SequenceAnim)].Interrupt; // +0x6C4; 0x7EAF7C
+}
+
+// gamemd 0x523250 InfantryClass::GetFLH(CoordStruct *, int, CoordStruct) const
+CoordStruct * InfantryClass::GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const
+{
+	(void)base;
+	CoordStruct flh;
+	CoordStruct const origin{0, 0, 0};
+	int place = 0;
+	if (InOpenToppedTransport && Transporter != nullptr) { // +0x82; +0x11C
+		place = Transporter->Passengers.IndexOf(this); // +0x114; 0x473500
+	}
+	if (place != 0) {
+		Transporter->GetFLH(&flh, -place, origin); // slot 44
+	} else {
+		TechnoClass::GetFLH(&flh, weaponIndex, origin); // 0x6F3AD0
+	}
+	*result = flh;
+	return result;
+}
+
+// gamemd 0x5227F0 InfantryClass::IsDisguisedAs(HouseClass *) const
+bool InfantryClass::IsDisguisedAs(HouseClass * house) const
+{
+	if (!IsDisguised()) { // slot 49
+		return false;
+	}
+	CoordStruct where;
+	GetCoords(&where); // slot 18
+	// Each lepton coordinate divided by 256 toward zero.
+	CellStruct const cellAt{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+	CellClass * const cell = MapClass::Instance.GetCellAt(cellAt); // 0x87F7E8; 0x5657A0
+	if (Owner->IsAlliedWith(house)) { // +0x21C; 0x4F9A50
+		return false;
+	}
+	if (cell->DisguiseSensors_InclHouse(static_cast<unsigned>(house->ArrayIndex))) { // +0x30; 0x4870F0
+		return false;
+	}
+	HouseClass * const shown = DisguisedAsHouse; // +0x51C
+	return shown == house || shown == nullptr || house->IsAlliedWith(shown);
+}
+
+// gamemd 0x522640 InfantryClass::GetDisguise(bool) const
+ObjectTypeClass * InfantryClass::GetDisguise(bool disguisedAgainstAllies) const
+{
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (Owner->IsAlliedWith(player) && !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
+		return Type; // +0x6C0
+	}
+	if (Disguise != nullptr) { // +0x518
+		return Disguise;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	if (player != nullptr) {
+		if (player->SideIndex == 0) { // +0x1E8
+			return rules->AlliedDisguise; // +0xD58
+		}
+		if (player->SideIndex == 1) {
+			return rules->SovietDisguise; // +0xD5C
+		}
+	}
+	return rules->ThirdDisguise; // +0xD60
+}
+
+// gamemd 0x5226C0 InfantryClass::GetDisguiseHouse(bool) const
+HouseClass * InfantryClass::GetDisguiseHouse(bool disguisedAgainstAllies) const
+{
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (Owner->IsAlliedWith(player) && !disguisedAgainstAllies) { // +0x21C; 0x4F9A50
+		return Owner;
+	}
+	return DisguisedAsHouse != nullptr ? DisguisedAsHouse : player; // +0x51C
+}
+
+// gamemd 0x5217C0 InfantryClass::MarkAllOccupationBits(CoordStruct const &)
+void InfantryClass::MarkAllOccupationBits(CoordStruct const & coords)
+{
+	int const bit = CellClass::OccupationBitOfPosition(coords); // 0x4810A0
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
+	int const ground = MapClass::Instance.GetZPos(coords); // 0x578080
+	// The bit is shifted in a byte register: a position bit of 8 or more
+	// sets nothing.
+	unsigned const mask = (1u << (bit & 31)) & 0xFFu;
+	// The infantry code's own copy of the bridge height (0xA8F234), one
+	// variable here.
+	if (ground + Unsorted::BridgeHeight <= coords.Z
+		&& (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) { // +0x140
+		cell->AltOccupationFlags = (cell->AltOccupationFlags & ~0xFFu) | ((cell->AltOccupationFlags | mask) & 0xFFu); // +0x128
+		cell->AltInfantryOwnerIndex = GetOwningHouseIndex(); // +0x58; slot 14
+		return;
+	}
+	cell->OccupationFlags = (cell->OccupationFlags & ~0xFFu) | ((cell->OccupationFlags | mask) & 0xFFu); // +0x124
+	cell->InfantryOwnerIndex = GetOwningHouseIndex(); // +0x54
+}
+
+// gamemd 0x522600 InfantryClass::IronCurtain(int, HouseClass *, bool)
+void InfantryClass::IronCurtain(int duration, HouseClass * source, bool forceShield)
+{
+	(void)duration;
+	(void)forceShield;
+	int damage = Type->Strength; // +0x6C0; +0xA0
+	ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, source); // slot 91; +0xFA8
+}
+
+// gamemd 0x5218E0 InfantryClass::SelectWeapon(AbstractClass *) const
+int InfantryClass::SelectWeapon(AbstractClass * target) const
+{
+	if (!Type->DeployFire) { // +0x6C0; +0x6AC
+		return TechnoClass::SelectWeapon(target); // 0x6F3330
+	}
+	if (IsInDeploySequence()) { // +0x6C4: 27..30
+		return Type->DeployFireWeapon; // +0x6A8
+	}
+	if (InOpenToppedTransport && GetTechnoType()->OpenTransportWeapon != -1) { // +0x82; slot 33; +0xD50
+		return GetTechnoType()->OpenTransportWeapon;
+	}
+	return 0;
+}
+
+// gamemd 0x522BC0 InfantryClass::CanCheer() const
+bool InfantryClass::CanCheer() const
+{
+	if (GetCurrentMission() != Mission::Guard && GetCurrentMission() != Mission::Area_Guard) { // slot 97
+		return false;
+	}
+	switch (SequenceAnim) { // +0x6C4
+	case Sequence::Ready:
+	case Sequence::Idle1:
+	case Sequence::Idle2:
+	case Sequence::Cheer:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// gamemd 0x522C00 InfantryClass::Cheer(bool)
+void InfantryClass::Cheer(bool force)
+{
+	if (!force && !CanCheer()) { // slot 225
+		return;
+	}
+	PlayAnim(Sequence::Cheer, false, false); // slot 342
+}
+
+// gamemd 0x5216D0 InfantryClass::IsItTimeForIdleActionYet() const
+bool InfantryClass::IsItTimeForIdleActionYet() const
+{
+	if (!TechnoClass::IsItTimeForIdleActionYet()) { // 0x7099E0
+		return false;
+	}
+	if (Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
+		return false;
+	}
+	if (Crawling || IsFiring) { // +0x6DB; +0x68D
+		return false;
+	}
+	if (IsInDeploySequence()) { // +0x6C4: 27..30
+		return false;
+	}
+	return SequenceAnim == Sequence::Guard || SequenceAnim == Sequence::Ready || SequenceAnim == Sequence::Tread;
+}
+
+// gamemd 0x5228B0 InfantryClass::CanUseWaypoint() const
+bool InfantryClass::CanUseWaypoint() const
+{
+	return TechnoClass::CanUseWaypoint(); // a jump to 0x70F070
+}
+
+// gamemd 0x5228C0 InfantryClass::CanAttackOnTheMove() const
+bool InfantryClass::CanAttackOnTheMove() const
+{
+	return TechnoClass::CanAttackOnTheMove(); // a jump to 0x70F090
+}
+
+// gamemd 0x521DD0 InfantryClass::vt_entry_4F4()
+void InfantryClass::vt_entry_4F4()
+{
+	FootClass::vt_entry_4F4(); // 0x4DC030
+	if (Destination == nullptr || DistanceFrom3D(Destination) >= 0x400) { // +0x5A4; 0x5F6360
+		return;
+	}
+	if (!Type->JumpJet || Locomotor == nullptr) { // +0xD94; +0x674
+		return;
+	}
+	// The locomotor's IPersist (QueryInterface inline; a failure other
+	// than E_NOINTERFACE raises a COM error there) is asked its class id,
+	// which nothing reads, and released.
+	LocomotionClass * persist = nullptr;
+	LocomotionClass::AssignPersist(&persist, &Locomotor);
+	if (persist != nullptr) {
+		ClassID id;
+		persist->GetClassID(&id); // IPersist slot 3
+	}
+	LocomotionClass::ReleaseHolder(&persist);
+}
+
+// gamemd 0x521D80 InfantryClass::GetCurrentSpeed() const
+int InfantryClass::GetCurrentSpeed() const
+{
+	int speed = FootClass::GetCurrentSpeed(); // 0x4DB1A0
+	if (Crawling) { // +0x6DB
+		if (Type->Crawls) { // +0xEBD
+			speed += speed / -3; // imul by 0x55555555: division by -3 toward zero
+		} else {
+			speed += speed / 2;
+		}
+	}
+	return speed;
 }

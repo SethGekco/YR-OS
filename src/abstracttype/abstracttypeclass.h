@@ -55,6 +55,20 @@ public:
 	// it, which is why it is the default constructor of the hierarchy.
 	AbstractTypeClass() : AbstractClass() {}
 
+	// The loading constructor (YRpp's noinit_t): AbstractClass's no-init
+	// constructor, the four vtable pointers, then UIName resolved afresh
+	// from the loaded label (ConstructNoInit).
+	explicit AbstractTypeClass(NoInit tag);
+
+	// The body of that constructor, run in place on a loaded type: the
+	// Load slots of the derived types call 0x410960 on `this` and then
+	// store their own vtables again. A C++ object cannot be constructed
+	// over itself, so the body is this member, which the constructor calls
+	// too. UIName becomes the string table's text for UINameLabel
+	// (StringTable::LoadString, the debug arguments AbsType.cpp line 127),
+	// or the empty string for an empty label. Nothing else changes.
+	void ConstructNoInit();
+
 	// Twenty-four characters of INI section name; a full-length ID has its
 	// terminator in the byte at +0x3C (YRpp: zero_3C), declared here as the
 	// array's last element so the ID is always a C string.

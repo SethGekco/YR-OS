@@ -2,7 +2,7 @@
 
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
-#include "pending/seams_upper.h"
+#include "drawing/shapedraw.h"
 #include "platform/mouse.h"
 
 // gamemd 0x7BA320 WWMouseClass::IsRefCountNegative()
@@ -136,7 +136,9 @@ void WWMouseClass::DrawCursorOn(Surface * surface, int x, int y)
 	RectangleStruct part{0, 0, width, height};
 	RectangleStruct whole;
 	RectangleStruct * const clip = surface == DrawSurface ? &ConfiningRect : surface->GetRect(&whole); // +0x24, +0x2C; slot 30
-	Seam::sub_4AF2A0(surface, MousePalette, &source, &part, &where, clip, 0, 0, 0, 0, 1000, 0, 0);
+	// No depth remap and the palette's own blitter; depth 0, no gradient,
+	// brightness 1000, no tint.
+	Drawing::DrawSurface(surface, MousePalette, &source, &part, &where, clip, nullptr, nullptr, 0, 0, 1000, 0, 0); // 0x4AF2A0
 }
 
 // Not a game function: the block 0x7B9750 and 0x7B9A60 carry inlined.

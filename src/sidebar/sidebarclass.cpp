@@ -198,6 +198,7 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 ShapeButtonClass SidebarClass::TabButtons[4];      // 0xB07C48
 int SidebarClass::StripTop = 0;                     // 0xB0B4F8
 int SidebarClass::ObserverRowCount = 0;             // 0x884CF8
+int Unsorted::WSDialogCount = 0;                    // 0xA8ED8C
 int SidebarClass::unknown_B0B478 = 0;               // 0xB0B478
 bool SidebarClass::CameosChanged = false;           // 0x884B8F
 bool SidebarClass::ActiveStripChanged = false;      // 0xB0B518
@@ -422,6 +423,41 @@ int SidebarClass::VisibleCameoSlots()
 	return height / 50 * 2;
 }
 
+// gamemd 0x6A6A00 SidebarClass::Scroll(bool, int)
+bool SidebarClass::Scroll(bool up, int tab)
+{
+	if (Unsorted::WSDialogCount != 0) { // 0xA8ED8C
+		return false;
+	}
+	if (tab == -1) {
+		tab = ActiveTabIndex; // +0x539C
+	}
+	StripClass & strip = Tabs[tab]; // +0x1544 + tab * 0xF94
+	if (up) {
+		if (strip.TopRowIndex == 0) { // +0x44
+			return false;
+		}
+		--strip.unknown_48; // +0x48
+		MapClass::Instance.RedrawSidebar(0); // slot 14
+		return true;
+	}
+	// VisibleCameoSlots inlined without its doubling: the rows.
+	int const top = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	int const rows = (DSurface::SidebarBounds.Height - StripTop - top - 7 + DSurface::SidebarBounds.Y) / 50; // 0x886F9C, 0xB0B4F8, 0x886F94
+	bool more;
+	if (HouseClass::CurrentPlayer == HouseClass::Observer) { // 0xA83D4C, 0xAC1198
+		more = rows / 2 + strip.TopRowIndex < ObserverRowCount; // 0x884CF8
+	} else {
+		more = (strip.TopRowIndex + rows) * 2 < strip.CameoCount; // +0x54
+	}
+	if (!more) {
+		return false;
+	}
+	++strip.unknown_48;
+	MapClass::Instance.RedrawSidebar(0);
+	return true;
+}
+
 // gamemd 0x6A6610 SidebarClass::UpdateScrollButtons() (?)
 void SidebarClass::UpdateScrollButtons()
 {
@@ -625,4 +661,57 @@ void SelectClass::OnMouseLeave()
 bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 {
 	return Pending::Call<bool>(0x6AAD00, this, flags, key, modifier);
+}
+
+#include "factory/factoryclass.h"
+
+// gamemd 0x6ABB60 StripClass::AbandonFactory(FactoryClass *) (?)
+bool StripClass::AbandonFactory(FactoryClass * factory)
+{
+	if (factory != nullptr && factory->GetObject() != nullptr // 0x4CA160
+		&& factory->GetObject()->WhatAmI() == AbstractType::Building) {
+		TechnoClass * const object = factory->GetObject();
+		TechnoClass * const building = object != nullptr && object->WhatAmI() == AbstractType::Building ? object : nullptr;
+		TechnoClass::ClearSidebarTabObject(building); // 0x734270
+	}
+	bool found = false;
+	bool noOther = true;
+	if (CameoCount > 0) { // +0x54
+		for (int i = 0; i < CameoCount; ++i) {
+			BuildType & cameo = Cameos[i]; // +0x58, 0x34 each
+			if (cameo.CurrentFactory == factory) { // +0x0C
+				// Deliberate: with a null factory every cameo without one
+				// matches and the original calls AbandonProduction on null
+				// (a fault); here the call is left out.
+				if (factory != nullptr) {
+					factory->AbandonProduction(); // 0x4C9FF0
+				}
+				cameo.CurrentFactory = nullptr;
+				cameo.unknown_10 = 0;
+				found = true;
+			} else if (cameo.CurrentFactory != nullptr) {
+				noOther = false;
+			}
+		}
+		if (found) {
+			NeedsRedraw = true; // +0x3C
+			MapClass::Instance.RedrawSidebar(0);
+			SidebarClass::CameosChanged = true; // 0x884B8F
+		}
+		if (!noOther) {
+			return found;
+		}
+	}
+	unknown_3D = 0; // +0x3D
+	return found;
+}
+
+// gamemd 0x6ABAD0 SidebarClass::AbandonCameo(AbstractType, int, FactoryClass *) (?)
+bool SidebarClass::AbandonCameo(AbstractType kind, int index, FactoryClass * factory)
+{
+	int const tab = GetObjectTabIdx(kind, index, 0); // inlined 0x6ABC60
+	if (tab < 0) {
+		return false;
+	}
+	return Tabs[tab].AbandonFactory(factory); // +0x1544
 }

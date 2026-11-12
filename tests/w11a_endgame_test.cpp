@@ -68,10 +68,13 @@ int main()
 	WWMouseClass::Instance = &mouse;
 	int window = 0;
 	Game::hWnd = &window;
+	// The input manager's DoSomething (0x54F720, converted in wave 12b)
+	// runs the message pump (0x5D4D50, a pending seam) twice: `told`
+	// counts the pumps.
 	int told = 0;
-	Pending::Handler input(0x54F720, [&told](InputManagerClass *) { ++told; });
-	InputManagerClass * const manager = reinterpret_cast<InputManagerClass *>(0x1234);
-	InputManagerClass::Instance = manager;
+	Pending::Handler input(0x5D4D50, [&told]() { ++told; });
+	static InputManagerClass manager;
+	InputManagerClass::Instance = &manager;
 	auto house = std::make_unique<HouseClass>();
 	auto const fresh = [&]() {
 		house->IsWinner = false;
@@ -121,7 +124,7 @@ int main()
 		house->IsHumanPlayer = which == 0;
 		house->IsInPlayerControl = which == 1;
 		house->Win(false);
-		Check("win: the campaign: the input locked", scenario.UserInputLocked && told == 1);
+		Check("win: the campaign: the input locked", scenario.UserInputLocked && told == 2);
 		Check("win: the campaign: TXT_SCENARIO_WON in frame 0", Shows(tactical, "TXT_SCENARIO_WON", 0));
 		Check("win: the campaign: the sidebar redrawn", tactical.Redrawing);
 	}
@@ -175,7 +178,7 @@ int main()
 	fresh();
 	house->IsInPlayerControl = true;
 	house->Lose(false);
-	Check("lose: the campaign: the input locked, TXT_SCENARIO_LOST in frame 1", scenario.UserInputLocked && told == 1
+	Check("lose: the campaign: the input locked, TXT_SCENARIO_LOST in frame 1", scenario.UserInputLocked && told == 2
 		&& Shows(tactical, "TXT_SCENARIO_LOST", 1) && tactical.Redrawing);
 	SessionClass::Instance.GameMode = 4;
 	fresh();

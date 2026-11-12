@@ -13,7 +13,8 @@
 //
 // Expected values by hand from the pseudocode and the disassembly. The
 // callees that are not converted are pending seams whose handlers record
-// what they were given: the base plan 0x5054B0. The ChronoWarpTo slot
+// what they were given (none now: the base plan 0x5054B0 is converted and
+// its plan checked). The ChronoWarpTo slot
 // (322: 0x4DF7F0 vehicles, 0x522FE0 infantry) is recorded by the test's
 // objects. Converted callees
 // (CaptureManagerClass::SetOriginalOwnerToCivilian 0x472330,
@@ -680,33 +681,42 @@ void TestRestartBase()
 	stored->InLimbo = true;
 	BuildingClass * items[3] = {yard, plain, stored};
 	LentArray<BuildingClass *> lent(a.Buildings, items, 3);
-	int plans = 0;
-	int initDuring = -1;
-	Pending::Handler plan(0x5054B0, [&](HouseClass * self) {
-		Check("restart: the plan is made for the house", self == &a);
-		++plans;
-		initDuring = Unsorted::ScenarioInit;
-	});
+	// The plan is made by GenerateBaseNodes (0x5054B0, converted in wave
+	// 12b and verified by w12m_basenodes_test): with a power plant the
+	// house can build (its parent country, "", is no country: bit 31) and
+	// no candidate types, a plan of that one node.
+	static BuildingTypeClass power;
+	power.OwnerFlags = 0xFFFFFFFFu;
+	power.RequiredHouses = 0xFFFFFFFFu;
+	power.ForbiddenHouses = 0xFFFFFFFFu;
+	power.AIBasePlanningSide = -1;
+	power.ArrayIndex = 12;
+	BuildingTypeClass * buildPower[1] = {&power};
+	LentArray<BuildingTypeClass *> lentPower(world.Rules.BuildPower, buildPower, 1);
 	// No plan yet: one is made, as in a running game.
 	Unsorted::ScenarioInit = 1;
 	a.RestartBaseAtConYard();
 	Check("restart: the yard's cell is the spawn cell and the centre", a.BaseSpawnCell.X == 6 && a.BaseSpawnCell.Y == 7
 		&& a.Base.Center.X == 6 && a.Base.Center.Y == 7);
-	Check("restart: an empty plan is made, outside the set-up", plans == 1 && initDuring == 0 && Unsorted::ScenarioInit == 1);
+	Check("restart: a plan is made, its first node at the yard", a.Base.BaseNodes.Count == 1
+		&& a.Base.BaseNodes.Items[0].BuildingTypeIndex == 12 && a.Base.BaseNodes.Items[0].MapCoords.X == 6
+		&& a.Base.BaseNodes.Items[0].MapCoords.Y == 7 && Unsorted::ScenarioInit == 1);
 	Unsorted::ScenarioInit = 0;
-	// A plan: its first node moves to the yard.
+	// A plan: none is made; its first node moves to the yard.
+	a.Base.BaseNodes.Clear();
 	a.Base.BaseNodes.AddItem(BaseNodeClass{3, CellStruct{1, 2}, false, 0});
 	a.Base.BaseNodes.AddItem(BaseNodeClass{4, CellStruct{2, 2}, false, 0});
 	a.Base.Center = CellStruct{0, 0};
 	a.RestartBaseAtConYard();
-	Check("restart: with a plan, none made; its first node at the yard", plans == 1
+	Check("restart: with a plan, none made; its first node at the yard", a.Base.BaseNodes.Count == 2
+		&& a.Base.BaseNodes.Items[0].BuildingTypeIndex == 3
 		&& a.Base.BaseNodes.Items[0].MapCoords.X == 6 && a.Base.BaseNodes.Items[0].MapCoords.Y == 7
 		&& a.Base.BaseNodes.Items[1].MapCoords.X == 2 && a.Base.Center.X == 6);
 	// No yard on the map: nothing.
 	items[0] = plain;
 	a.BaseSpawnCell = CellStruct{1, 1};
 	a.RestartBaseAtConYard();
-	Check("restart: no yard, nothing", a.BaseSpawnCell.X == 1 && a.BaseSpawnCell.Y == 1 && plans == 1);
+	Check("restart: no yard, nothing", a.BaseSpawnCell.X == 1 && a.BaseSpawnCell.Y == 1 && a.Base.BaseNodes.Count == 2);
 	a.Base.BaseNodes.Clear();
 }
 

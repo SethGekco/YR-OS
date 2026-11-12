@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/structures.h"
+
 #include "abstracttype/abstracttypeclass.h"
 
 class AnimTypeClass;
@@ -25,6 +27,11 @@ public:
 	// gamemd 0x7730E0 WeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WeaponType; }
 
+	// Slot 13 (+0x34): AbstractTypeClass's part, then the keys that decide
+	// the game (the projectile and the warhead by their ids, the sound and
+	// animation lists by their counts) in the executable's order.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Every weapon type (YRpp: WeaponTypeClass::Array), the
 	// DynamicVectorClass<WeaponTypeClass *> at 0x887568, bound to the
 	// generated global.
@@ -40,30 +47,54 @@ public:
 	// (0xB8) when it is AG.
 	unsigned AllowedThreats() const;
 
+	// An arcing weapon (a projectile that does not home in, ROT 0) gets the
+	// speed it needs to cover its Range under [AudioVisual] Gravity, or
+	// under the floater gravity for a Floater projectile
+	// (Ballistics::SpeedForRange). Nothing without a projectile.
+	void CalculateSpeed();
+
 	int AmbientDamage = 0;                 // +0x98
 	int Burst = 0;                         // +0x9C   shots per salvo
 	BulletTypeClass * Projectile = nullptr; // +0xA0
 	int Damage = 0;                        // +0xA4
+	int Speed = 0;                         // +0xA8   leptons per frame; an arcing projectile's is worked out (CalculateSpeed)
 	WarheadTypeClass * Warhead = nullptr;  // +0xAC
 	int ROF = 0;                           // +0xB0   YRpp's name: frames between salvos
 	int Range = 0;                         // +0xB4   in leptons (256 times the INI value); -512 (Range=-2) reaches everything
 	int MinimumRange = 0;                  // +0xB8   in leptons; 0 is none
 	DynamicVectorClass<int> Report;        // +0xBC   YRpp TypeList<int>: the firing sounds (Items +0xC0, Count +0xCC)
+	DynamicVectorClass<int> DownReport;    // +0xD8   YRpp TypeList<int>: the sounds of a shot downwards (Count +0xE8)
+	DynamicVectorClass<AnimTypeClass *> Anim; // +0xF4  YRpp TypeList: the muzzle animations by facing (Count +0x104)
 	AnimTypeClass * AssaultAnim = nullptr; // +0x114  YRpp's name: the animation an assaulting occupant's weapon shows
+	ColorStruct LaserInnerColor{};         // +0x120  a laser's colours (TechnoClass::CreateLaser)
+	ColorStruct LaserOuterColor{};         // +0x123
+	ColorStruct LaserOuterSpread{};        // +0x126
 	bool UseFireParticles = false;         // +0x129  the weapon fires through the object's FireParticleSystem
 	bool UseSparkParticles = false;        // +0x12A  ... through its SparkParticleSystem
 	bool OmniFire = false;                 // +0x12B  the weapon fires whichever way the firer faces
+	bool DistributedWeaponFire = false;    // +0x12C
 	bool IsRailgun = false;                // +0x12D  ... through its RailgunParticleSystem
+	bool Lobber = false;                   // +0x12E
+	bool Bright = false;                   // +0x12F  YRpp's name: its projectiles are bright
 	bool IsSonic = false;                  // +0x130  ... as the object's Wave
 	bool Spawner = false;                  // +0x131  the weapon launches the object's spawns
 	bool DecloakToFire = false;            // +0x133
 	bool CellRangefinding = false;         // +0x134  ranges are measured from the middle of the firer's cell
 	bool NeverUse = false;                 // +0x136
+	int DisguiseFakeBlinkTime = 0;         // +0x13C  YRpp's name: frames a disguised firer shows through after a shot (read at 0x772080)
 	bool InfiniteMindControl = false;      // +0x140
 	bool FireWhileMoving = false;          // +0x141
 	bool DrainWeapon = false;              // +0x142
 	bool FireInTransport = false;          // +0x143  the weapon fires from an open-topped transport
+	bool Suicide = false;                  // +0x144  YRpp's name: the firer dies as if it Explodes (TechnoClass::ReceiveDamage)
+	bool TurboBoost = false;               // +0x145
+	bool Supress = false;                  // +0x146  YRpp's spelling: the firer holds back near allied buildings (TechnoClass::ShouldSuppress)
 	bool Camera = false;                   // +0x147  the weapon only looks (a spy plane's camera)
+	bool Charges = false;                  // +0x148
+	bool IsLaser = false;                  // +0x149
+	bool IsBigLaser = false;               // +0x14C
+	bool IsHouseColor = false;             // +0x14D  a laser in the owner's LaserColor
+	char LaserDuration = 0;                // +0x14E  frames a laser shows
 	bool IonSensitive = false;             // +0x14F  the weapon is offline during an ion storm
 	bool AreaFire = false;                 // +0x150
 	bool IsMagBeam = false;                // +0x15C  a magnetron's beam

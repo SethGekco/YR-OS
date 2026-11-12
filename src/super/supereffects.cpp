@@ -63,6 +63,7 @@ bool ChronoScreenEffect::InputWasLocked = false; // 0xA9FAD1
 AudioController ChronoScreenEffect::Sound;     // 0xA9F9B8
 bool ChronoScreenEffect::DrawingSnapshot = false; // 0xA9FA94
 Surface * ChronoScreenEffect::SavedComposite = nullptr; // 0xA9FAAC
+int ChronoScreenEffect::TopStripHeight = 32; // 0x7F5BFC, initialized data
 
 // gamemd 0x53A090 LightningStorm::RequestStop()
 void LightningStorm::RequestStop()
@@ -684,10 +685,186 @@ void ChronoScreenEffect::Start(int duration)
 #include "drawing/drawing.h"
 #include "pending/seams_execute.h"
 
-// pending 0x53BBA0 ChronoScreenEffect::DrawTwist(bool) (?)
+#include "graphics/surface.h"
+
+#include <climits>
+
+namespace {
+
+// fistp DWORD under the game's rounding (toward zero); NaN and values out
+// of range give the x87's "indefinite" 0x80000000.
+int FistpChop(float value)
+{
+	if (!(value > -2147483648.0f && value < 2147483648.0f)) {
+		return INT_MIN;
+	}
+	return static_cast<int>(value);
+}
+
+// The twist's frame: half the width and height (signed halves, as floats)
+// and the square of the corner's distance (stored as a float).
+struct TwistFrame
+{
+	TwistFrame(int width, int height)
+		: HalfWidth(static_cast<float>(width / 2)), HalfHeight(static_cast<float>(height / 2)),
+		  Radius2(FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Multiply(HalfHeight, HalfHeight), FPU::Chop_Multiply(HalfWidth, HalfWidth))))
+	{
+	}
+	float HalfWidth;
+	float HalfHeight;
+	float Radius2;
+};
+
+// Where the twist brings the pixel (x, y) from: `yy` is y * y stored as a
+// float (once a row). DrawTwist multiplies the angle in last ((t * t) *
+// angle), DrawTwist565 first ((angle * t) * t). Every step is an x87
+// double operation, chopped; the coordinates are stored as floats, then
+// truncated (fistp) and clamped to the rectangle.
+void TwistSource(float x, float y, float yy, TwistFrame const & frame, bool angleFirst, int width, int height,
+	int & sourceX, int & sourceY)
+{
+	double t = FPU::Chop_Add(FPU::Chop_Multiply(x, x), yy);
+	t = FPU::Chop_Divide(t, frame.Radius2);
+	t = FPU::Chop_Subtract(1.0, t); // 0x7E2AC8
+	t = FPU::Chop_Multiply(t, 5.0); // 0x7EAA00
+	double const angle = angleFirst ? FPU::Chop_Multiply(FPU::Chop_Multiply(ChronoScreenEffect::TwistAngle, t), t)
+		: FPU::Chop_Multiply(FPU::Chop_Multiply(t, t), ChronoScreenEffect::TwistAngle); // 0xA9FAA0
+	float const a = FPU::Chop_To_Float(angle);
+	float const c = Seam::Math_CosF(a); // 0x4CB1A0
+	float const s = Seam::Math_SinF(a); // 0x4CB150
+	float const px = FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(c, x), FPU::Chop_Multiply(s, y)), frame.HalfWidth));
+	int column = FistpChop(px);
+	float const py = FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Subtract(FPU::Chop_Multiply(c, y), FPU::Chop_Multiply(s, x)), frame.HalfHeight));
+	int row = FistpChop(py);
+	if (column < 0) {
+		column = 0;
+	} else if (column >= width) {
+		column = width - 1;
+	}
+	if (row < 0) {
+		row = 0;
+	} else if (row >= height) {
+		row = height - 1;
+	}
+	sourceX = column;
+	sourceY = row;
+}
+
+// One channel faded toward its maximum: c + ((max - c) * alpha >> 8)
+// (signed products and shifts, as the executable's).
+int Fade(int channel, int maximum, int alpha)
+{
+	return (((maximum - channel) * alpha) >> 8) + channel;
+}
+
+enum class TwistLayout
+{
+	Bits555, // any other colour mode
+	Bits556, // mode 1, as the executable reads it
+	Bits565, // mode 2 (DrawTwist565)
+};
+
+unsigned short FadePixel(unsigned short pixel, int alpha, TwistLayout layout)
+{
+	int const p = pixel;
+	switch (layout) {
+	case TwistLayout::Bits556:
+		return static_cast<unsigned short>((Fade(p >> 11, 0x1F, alpha) << 11) | (Fade((p >> 6) & 0x1F, 0x1F, alpha) << 6)
+			| Fade(p & 0x3F, 0x3F, alpha));
+	case TwistLayout::Bits565:
+		return static_cast<unsigned short>((Fade(p >> 11, 0x1F, alpha) << 11) | (Fade((p >> 5) & 0x3F, 0x3F, alpha) << 5)
+			| Fade(p & 0x1F, 0x1F, alpha));
+	case TwistLayout::Bits555:
+	default:
+		return static_cast<unsigned short>((Fade((p >> 10) & 0x1F, 0x1F, alpha) << 10)
+			| (Fade((p >> 5) & 0x1F, 0x1F, alpha) << 5) | Fade(p & 0x1F, 0x1F, alpha));
+	}
+}
+
+// The pixel walk the three layouts share (DrawTwist's two in line, the
+// third in DrawTwist565): rows from -hh, columns from -hw, each a float
+// grown by 1.0 (stored as a float).
+void TwistPixels(unsigned short * target, unsigned short const * source, int alpha, int width, int height, int targetSkip,
+	int sourcePitch, TwistLayout layout)
+{
+	TwistFrame const frame(width, height);
+	float y = -frame.HalfHeight;
+	for (int rows = height; rows > 0; --rows) {
+		if (width > 0) {
+			float const yy = FPU::Chop_To_Float(FPU::Chop_Multiply(y, y));
+			float x = -frame.HalfWidth;
+			for (int columns = width; columns > 0; --columns) {
+				int sourceX = 0;
+				int sourceY = 0;
+				TwistSource(x, y, yy, frame, layout == TwistLayout::Bits565, width, height, sourceX, sourceY);
+				x = FPU::Chop_To_Float(FPU::Chop_Add(x, 1.0));
+				*target++ = FadePixel(source[sourceY * sourcePitch + sourceX], alpha, layout);
+			}
+		}
+		y = FPU::Chop_To_Float(FPU::Chop_Add(y, 1.0));
+		target += targetSkip;
+	}
+}
+
+} // namespace
+
+// gamemd 0x53C0A0 ChronoScreenEffect::DrawTwist565(unsigned short *, unsigned short const *, unsigned, int, int, int, int) (?)
+void ChronoScreenEffect::DrawTwist565(unsigned short * target, unsigned short const * source, unsigned alpha, int width,
+	int height, int targetSkip, int sourcePitch)
+{
+	TwistPixels(target, source, static_cast<int>(alpha & 0xFFFFu), width, height, targetSkip, sourcePitch,
+		TwistLayout::Bits565);
+}
+
+// gamemd 0x53BBA0 ChronoScreenEffect::DrawTwist(bool) (?)
 void ChronoScreenEffect::DrawTwist(bool back)
 {
-	Pending::Call<void>(0x53BBA0, back);
+	// See the header: the original reads the snapshot unchecked.
+	if (Snapshot == nullptr) {
+		return;
+	}
+	Surface * const composite = DSurface::Composite; // 0x88731C
+	int const width = Snapshot->GetWidth();          // slot 31
+	int const height = Snapshot->GetHeight() - TopStripHeight; // slot 32; 0x7F5BFC
+	int const bytes = Snapshot->GetBytesPerPixel();  // slot 28
+	// Signed divisions; a surface of 0 bytes per pixel faults in the
+	// original (never: both are 16-bit surfaces).
+	int const sourcePitch = bytes != 0 ? Snapshot->GetPitch() / bytes : 0; // slot 29
+	int const targetSkip = bytes != 0 ? (composite->GetPitch() - bytes * width) / bytes : 0;
+	auto * const target = static_cast<unsigned short *>(composite->Lock(0, 0)); // slot 23
+	auto const * const source = static_cast<unsigned short const *>(Snapshot->Lock(0, 0));
+	if (target != nullptr && source != nullptr) {
+		// The twist from 0, grown frame by frame in the x87 registers.
+		double speed = 0.0; // 0x7E1748
+		double angle = 0.0;
+		TwistSpeed = 0.0f;
+		TwistAngle = 0.0f;
+		int const steps = back ? Duration : FullDuration - Duration; // 0xA9FA98, 0xA9FAA8
+		if (steps > 0) {
+			for (int i = steps; i != 0; --i) {
+				speed = FPU::Chop_Add(speed, 0.002); // 0x7EC008
+				angle = FPU::Chop_Add(angle, speed);
+			}
+			TwistAngle = FPU::Chop_To_Float(angle);
+			TwistSpeed = FPU::Chop_To_Float(speed);
+		}
+		// Deliberate: a FullDuration of 0 (Start never leaves one) faults
+		// in the original; here the fade is 0.
+		int const alpha = FullDuration != 0 ? steps * 255 / FullDuration : 0;
+		switch (Drawing::GetColorMode()) { // 0x4BBC90
+		case 1:
+			TwistPixels(target, source, alpha & 0xFFFF, width, height, targetSkip, sourcePitch, TwistLayout::Bits556);
+			break;
+		case 2:
+			DrawTwist565(target, source, static_cast<unsigned>(alpha), width, height, targetSkip, sourcePitch);
+			break;
+		default:
+			TwistPixels(target, source, alpha & 0xFFFF, width, height, targetSkip, sourcePitch, TwistLayout::Bits555);
+			break;
+		}
+	}
+	Snapshot->Unlock();  // slot 24
+	composite->Unlock();
 }
 
 // gamemd 0x53B560 ChronoScreenEffect::Update()

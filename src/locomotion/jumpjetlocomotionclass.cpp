@@ -1,5 +1,6 @@
 #include "locomotion/jumpjetlocomotionclass.h"
 
+#include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -14,6 +15,8 @@
 #include "runtime/math.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cmath>
 #include <cstdint>
@@ -241,6 +244,734 @@ void JumpjetLocomotionClass::Process_Grounded()
 	State = Ascending; // +0x50
 }
 
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "display/displayclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "pending/seams_middle.h"
+#include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
+
+namespace {
+
+// The facing from `from` toward `to`, as the states compute it in line:
+// atan2(from Y - to Y, to X - from X) (the differences are exact in
+// double), less pi / 2 (0x7E2820), times -65536 / (2 pi) (0x7E2818),
+// truncated. The word behind the 16-bit value is the high half of to.X
+// (the stack slot held it).
+DirStruct Facing_Toward(CoordStruct const & from, CoordStruct const & to)
+{
+	double const angle = Math::atan2(static_cast<double>(from.Y) - static_cast<double>(to.Y),
+		static_cast<double>(to.X) - static_cast<double>(from.X)); // 0x4CAE30
+	double const quarterTurn = 0x1.921fb54442d18p+0;
+	double const unitsPerRadian = -0x1.45f07af68ecefp+13;
+	int const raw = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian));
+	DirStruct facing;
+	facing.Raw = static_cast<unsigned short>(raw);
+	facing.Padding = static_cast<unsigned short>(static_cast<unsigned>(to.X) >> 16);
+	return facing;
+}
+
+// The object is taken off the map's cells (its slot 73, MarkType::Up) with
+// its IsOnMap flag kept as it was: the states read the byte before the call
+// and write it back after.
+void Lift_Keeping_Map_Flag(ObjectClass * object)
+{
+	bool const onMap = object->IsOnMap; // +0x74
+	object->Mark(MarkType::Up);
+	object->IsOnMap = onMap;
+}
+
+// YRpp BuildingTypeClass::GDIBarracks, NODBarracks and YuriBarracks (+0x16E4,
+// +0x16E5, +0x16E6), read when the type declares them (MERGE: until then
+// none of the three is set).
+template<class Type>
+bool Is_Any_Barracks(Type const * type)
+{
+	if constexpr (requires { type->GDIBarracks; type->NODBarracks; type->YuriBarracks; }) {
+		return type->GDIBarracks || type->NODBarracks || type->YuriBarracks;
+	} else {
+		(void)type;
+		return false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x54D820 JumpjetLocomotionClass::Ground_Height_Ahead() const (?)
+int JumpjetLocomotionClass::Ground_Height_Ahead() const
+{
+	CoordStruct at = LinkedTo->Location; // +0x0C, +0x9C
+	int here = Seam::CellClass_GetContentTopHeight(MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})); // 0x485080
+	if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) { // +0x140: a bridge head
+		here += BridgeHeightCopy;
+	}
+	// At rest (or a NaN speed): the cell underneath alone.
+	if (!(CurrentSpeed > 0.0)) { // +0x70
+		return here;
+	}
+	// The next cell along the jumpjet's facing, one of eight.
+	DirStruct const facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0
+	int const eighth = (((facing.Raw >> 12) + 1) >> 1) & 7;
+	at.X += Unsorted::AdjacentCoord[eighth].X; // 0x89F6D8
+	at.Y += Unsorted::AdjacentCoord[eighth].Y;
+	int const there = Seam::CellClass_GetContentTopHeight(MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y}));
+	// Quirk kept: a bridge head ahead raises the height underneath, not
+	// the one ahead.
+	if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) {
+		here += BridgeHeightCopy;
+	}
+	if (there > here) {
+		return there;
+	}
+	return (there + here) / 2;
+}
+
+// gamemd 0x54BA30 JumpjetLocomotionClass::Process_Ascending() (?)
+void JumpjetLocomotionClass::Process_Ascending()
+{
+	ObjectClass * const object = LinkedTo; // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(object);
+	// The height over the ground, less a bridge under an object not on it
+	// that is at least that high.
+	int height = object->GetHeight(); // slot 114
+	if (!object->OnBridge) { // +0x8C
+		CoordStruct const at = object->Location;
+		if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0 && BridgeHeightCopy <= height) {
+			height -= BridgeHeightCopy;
+		}
+	}
+	// The aircraft tracker follows the object into a new cell.
+	CellStruct cell;
+	object->GetMapCoords(&cell); // slot 110
+	if (cell.X != foot->LastFlightMapCoords.X || cell.Y != foot->LastFlightMapCoords.Y) { // +0x560
+		AircraftTrackerClass::Instance.Update(foot, foot->LastFlightMapCoords, cell); // 0x887888; 0x4138C0
+	}
+
+	if (height >= CurrentHeight) { // +0x80
+		// Up: another jumpjet holding the cell sends this one to a random
+		// neighbour (its slot 288) cruising; otherwise it takes the cell and
+		// hovers.
+		if (foot->Jumpjet_LocationClear()) { // 0x4135A0
+			int const direction = ScenarioClass::Instance->Random.RandomRanged(0, 7); // +0x218; 0x65C7E0
+			CellClass * const neighbour = MapClass::Instance.GetCellAt(cell)->GetNeighbourCell(static_cast<FacingType>(direction));
+			foot->SetDestination(neighbour, true); // slot 288
+			Lift_Keeping_Map_Flag(object);
+			State = Cruising;
+			return;
+		}
+		object->GetCell()->TryAssignJumpjet(foot); // slot 111; 0x487D70
+		Lift_Keeping_Map_Flag(object);
+		State = Hovering;
+		return;
+	}
+
+	// Still climbing: past a quarter of the way (half for a BalloonHover
+	// vehicle) it starts to move.
+	int threshold;
+	if (object->WhatAmI() == AbstractType::Unit && object->GetTechnoType()->BalloonHover) { // slot 11; slot 33, +0xD6A
+		threshold = CurrentHeight / 2;
+	} else {
+		threshold = CurrentHeight / 4;
+	}
+	if (height <= threshold) {
+		return;
+	}
+	MaxSpeed = static_cast<double>(Speed); // +0x78, +0x20
+	CoordStruct const at = object->Location;
+	DirStruct const toward = Facing_Toward(at, DestinationCoords); // +0x40
+	LocomotionFacing.SetDesired(toward); // 0x4C9220
+	// Climbing out of a war factory or a barracks: the object is told so.
+	TechnoClass * const link = foot->GetNthLink(0); // 0x65AD30
+	if (link != nullptr && link->WhatAmI() == AbstractType::Building) {
+		BuildingTypeClass const * const type = static_cast<BuildingClass *>(link)->Type; // +0x520
+		if (type->WeaponsFactory || Is_Any_Barracks(type)) { // +0x16BD
+			object->Receive_Notice(0x117B, 0); // the interface at +0x08, its slot 0
+		}
+	}
+	// Over the destination's cell (each coordinate over 256 toward zero,
+	// compared as 16 bits) a vehicle that is not BalloonHover cruises from
+	// the height it has reached.
+	if (cell.X == static_cast<short>(DestinationCoords.X / 256) && cell.Y == static_cast<short>(DestinationCoords.Y / 256)
+		&& !object->GetTechnoType()->BalloonHover) {
+		CurrentHeight = object->GetHeight();
+		Lift_Keeping_Map_Flag(object);
+		State = Cruising;
+	}
+}
+
+// gamemd 0x54BD30 JumpjetLocomotionClass::Process_Hovering() (?)
+void JumpjetLocomotionClass::Process_Hovering()
+{
+	if (!Is_Moving()) { // slot 4, through the ILocomotion entry
+		return;
+	}
+	ObjectClass * const object = LinkedTo; // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(object);
+	CoordStruct const destination = DestinationCoords; // +0x40
+	CoordStruct const at = object->Location;          // +0x9C
+	if (destination.X != at.X || destination.Y != at.Y) {
+		// Elsewhere: turn toward it, give up the cells held and cruise.
+		LocomotionFacing.SetDesired(Facing_Toward(at, destination)); // +0x54; 0x4C9220
+		if (object->GetCell()->Jumpjet == nullptr) { // slot 111; +0xE0
+			if (MapClass::Instance.GetCellAt(foot->LastFlightMapCoords)->Jumpjet == foot) { // +0x560; 0x5657A0
+				MapClass::Instance.GetCellAt(foot->LastFlightMapCoords)->TryAssignJumpjet(nullptr);
+			}
+		}
+		object->GetCell()->TryAssignJumpjet(nullptr);
+		Lift_Keeping_Map_Flag(object);
+		State = Cruising;
+		return;
+	}
+
+	// Over the destination: nothing while there is a target.
+	if (foot->Target != nullptr) { // +0x2B4
+		return;
+	}
+	if (object->WhatAmI() == AbstractType::Unit && static_cast<UnitClass *>(object)->Type->IsSimpleDeployer // slot 11; +0x6C4, +0xE13
+		&& !foot->IsAttackedByLocomotor) { // +0x6AD
+		// A simple deployer that deploys to land and is not in the air
+		// hovers on at its full height.
+		if (object->GetTechnoType()->DeployToLand && !foot->InAir && !foot->IsAttackedByLocomotor) { // slot 33, +0x6AD; +0x134
+			CurrentHeight = Height; // +0x80, +0x2C
+			Lift_Keeping_Map_Flag(object);
+			State = Hovering;
+			foot->TryNextPlanningTokenNode(); // 0x705D60 -> 0x6385C0
+			return;
+		}
+	} else if (object->GetTechnoType()->BalloonHover) { // +0xD6A
+		Lift_Keeping_Map_Flag(object);
+		State = Hovering;
+		foot->TryNextPlanningTokenNode();
+		return;
+	}
+	// Otherwise the cell is let go and the jumpjet comes down.
+	if (object->GetCell()->Jumpjet == foot) {
+		object->GetCell()->TryAssignJumpjet(nullptr);
+	}
+	State = Descending;
+	foot->TryNextPlanningTokenNode();
+}
+
+// gamemd 0x54D0F0 JumpjetLocomotionClass::Movement_AI() (?)
+void JumpjetLocomotionClass::Movement_AI()
+{
+	ObjectClass * const object = LinkedTo; // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(object);
+	// Off the map's cells while it moves; hovering or cruising only the
+	// IsOnMap flag is cleared, and put back at the end.
+	bool const lift = State != Hovering && State != Cruising; // +0x50
+	bool const onMap = object->IsOnMap; // +0x74
+	if (lift) {
+		object->Mark(MarkType::Up); // slot 73
+	} else {
+		object->IsOnMap = false;
+	}
+
+	// The speed: up by Accel toward MaxSpeed but not past Speed, or down by
+	// 1.5 Accel (0x7E48F0) and not below 0 (0x7E2800). The second test is
+	// also taken for a NaN.
+	if (MaxSpeed > CurrentSpeed) { // +0x78, +0x70
+		double const faster = FPU::Chop_Add(static_cast<double>(Accel), CurrentSpeed); // +0x30
+		double const top = static_cast<double>(Speed); // +0x20
+		CurrentSpeed = faster >= top ? top : faster;
+	}
+	if (!(MaxSpeed >= CurrentSpeed)) {
+		double const slower = FPU::Chop_Subtract(CurrentSpeed, FPU::Chop_Multiply(static_cast<double>(Accel), 1.5));
+		CurrentSpeed = slower > 0.0 ? slower : 0.0;
+	}
+	foot->SetSpeedPercentage(FPU::Chop_Divide(CurrentSpeed, static_cast<double>(Speed))); // slot 337
+
+	// Over the destination's cell (each coordinate over 256 toward zero,
+	// compared as 16 bits)?
+	CellStruct cell;
+	object->GetMapCoords(&cell); // slot 110
+	bool const overDestination = cell.X == static_cast<short>(DestinationCoords.X / 256)
+		&& cell.Y == static_cast<short>(DestinationCoords.Y / 256);
+
+	// The wobble: its phase grows by 2 pi (0x7E3CC0) over 15 / Wobbles
+	// (0x7ECE60) while hovering or cruising, else it is 0. The height to
+	// hold swings around CurrentHeight by Deviation.
+	if ((State == Hovering || State == Cruising) && !NoWobbles) { // +0x3C
+		double const step = FPU::Chop_Divide(0x1.921fb54442d18p+2, FPU::Chop_Divide(15.0, static_cast<double>(Wobbles))); // +0x34
+		CurrentWobbles = FPU::Chop_Add(step, CurrentWobbles); // +0x88
+	} else {
+		CurrentWobbles = 0.0;
+	}
+	int const desired = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::sin(CurrentWobbles), static_cast<double>(Deviation)), // 0x4CACB0; +0x38
+		static_cast<double>(CurrentHeight))); // +0x80
+
+	// The ground under the object, with the bridge's deck (four levels up)
+	// over a bridge head when the object is within Crash of it or higher.
+	int z = object->GetZ(); // slot 116
+	CoordStruct const at = object->Location; // +0x9C
+	int ground = MapClass::Instance.GetZPos(at); // 0x578080
+	if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) { // +0x140: a bridge head
+		double const nearDeck = FPU::Chop_Subtract(static_cast<double>(ground + LevelHeightCopy * 4), static_cast<double>(Crash)); // 0xABC5E8; +0x28
+		if (!(nearDeck > static_cast<double>(at.Z))) {
+			ground += BridgeHeightCopy; // 0xABC5DC
+		}
+	}
+	// The height over what it must clear: what lies ahead while in the air
+	// on its way (or always for a BalloonHover type), else the ground.
+	int level;
+	if (State != Descending && State != Grounded && (!overDestination || object->GetTechnoType()->BalloonHover)) { // slot 33, +0xD6A
+		level = z - Ground_Height_Ahead();
+	} else {
+		level = z - ground;
+	}
+
+	// Toward the height to hold, Climb a step, exactly onto it when closer.
+	bool changed = false;
+	if (level < desired) {
+		// Leaving the ground (height 0, less a bridge under an object not
+		// on it that is at least that high) gives up the occupation bits.
+		int height = object->GetHeight(); // slot 114
+		CoordStruct const now = object->Location;
+		if ((MapClass::Instance.GetTargetCell(Point2D{now.X, now.Y})->Flags & 0x100) != 0 && !object->OnBridge) { // +0x8C
+			if (now.Z >= MapClass::Instance.GetZPos(now) + BridgeHeightCopy) {
+				height -= BridgeHeightCopy;
+			}
+		}
+		if (height == 0) {
+			object->UnmarkAllOccupationBits(object->Location); // slot 61
+			object->OnBridge = false;
+		}
+		if (static_cast<double>(desired) >= FPU::Chop_Add(static_cast<double>(level), static_cast<double>(Climb))) { // +0x24
+			z = FPU::Ftol(FPU::Chop_Add(static_cast<double>(z), static_cast<double>(Climb)));
+		} else {
+			z += desired - level;
+		}
+		changed = true;
+	} else if (level > desired) {
+		if (static_cast<double>(desired) > FPU::Chop_Subtract(static_cast<double>(level), static_cast<double>(Climb))) {
+			z += desired - level;
+		} else {
+			z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(z), static_cast<double>(Climb)));
+		}
+		// Never below the ground (with the bridge counted above).
+		if (z <= ground) {
+			z = ground;
+		}
+		if (level <= 0) {
+			level = 0;
+		}
+		changed = true;
+	}
+	// Away from the destination's cell (asked again) a jumpjet that is
+	// low against the height to hold stops: below half of it, and again
+	// below a quarter (both halved toward zero).
+	CellStruct now;
+	object->GetMapCoords(&now); // slot 110
+	if (now.X != static_cast<short>(DestinationCoords.X / 256) || now.Y != static_cast<short>(DestinationCoords.Y / 256)) {
+		if (level < desired / 2) {
+			CurrentSpeed = 0.0;
+		}
+		if (level < desired / 4) {
+			CurrentSpeed = 0.0;
+		}
+	}
+	if (changed) {
+		object->SetZ(z); // 0x5F6060
+		if (lift) {
+			object->Mark(MarkType::Up); // slot 73, again
+		}
+	}
+
+	// The step: CurrentSpeed leptons (truncated) along the jumpjet's facing,
+	// the angle ((short)facing - 0x3FFF) times -2 pi / 65534 (0x7E2810).
+	CoordStruct const from = object->Location;
+	int const speed = FPU::Ftol(CurrentSpeed);
+	short const raw = static_cast<short>(LocomotionFacing.Current().Raw); // +0x54; 0x4C93D0
+	double const angle = FPU::Chop_Multiply(static_cast<double>(raw - 0x3FFF), -0x1.9222d989f5e57p-14);
+	int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(from.Y),
+		FPU::Chop_Multiply(Math::sin(angle), static_cast<double>(speed)))); // 0x4CACB0
+	int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), static_cast<double>(speed)), // 0x4CAD00
+		static_cast<double>(from.X)));
+	object->SetLocation(CoordStruct{x, y, from.Z}); // slot 109
+
+	// The body's facing follows the jumpjet's, unless a magnetron holds
+	// the object; a hovering JumpJetTurn soldier with a target faces it.
+	if (!foot->IsAttackedByLocomotor) { // +0x6AD
+		if (object->WhatAmI() == AbstractType::Infantry && static_cast<InfantryClass *>(object)->Type->JumpJetTurn // slot 11; +0x6C0, +0xECB
+			&& State == Hovering && foot->Target != nullptr) { // +0x2B4
+			DirStruct toward;
+			LocomotionFacing.SetCurrent(*object->GetTargetDirection(&toward, foot->Target)); // 0x5F3DB0; 0x4C9300
+		} else {
+			foot->PrimaryFacing.SetCurrent(LocomotionFacing.Current()); // +0x388
+		}
+	}
+	if (lift) {
+		object->Mark(MarkType::Down);
+	} else {
+		object->IsOnMap = onMap;
+	}
+}
+
+// gamemd 0x54BFF0 JumpjetLocomotionClass::Process_Cruising() (?)
+void JumpjetLocomotionClass::Process_Cruising()
+{
+	ObjectClass * const object = LinkedTo; // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(object);
+	CoordStruct const at = object->Location; // +0x9C
+	// The aircraft tracker follows the object into a new cell.
+	CellStruct cell;
+	object->GetMapCoords(&cell); // slot 110
+	if (cell.X != foot->LastFlightMapCoords.X || cell.Y != foot->LastFlightMapCoords.Y) { // +0x560
+		AircraftTrackerClass::Instance.Update(foot, foot->LastFlightMapCoords, cell); // 0x887888; 0x4138C0
+	}
+	// Toward the destination. The padding word is an uninitialised stack
+	// word in the original (only the value is compared or read); 0 here.
+	DirStruct toward = Facing_Toward(at, DestinationCoords); // +0x40
+	toward.Padding = 0;
+	LocomotionFacing.SetDesired(toward); // +0x54; 0x4C9220
+	// The turn still to make, in 1/256 turns rounded (bits 7 and up of the
+	// 16-bit value, plus one, halved).
+	DirStruct left;
+	unsigned const remaining = Seam::FacingClass_Remaining(&LocomotionFacing, &left)->Raw; // 0x4C9530
+	int const turn = static_cast<int>((((remaining >> 7) + 1) >> 1) & 0xFF);
+	bool const balloon = object->GetTechnoType()->BalloonHover; // slot 33, +0xD6A
+	// The distance left over the ground (X and Y), truncated.
+	double const dx = static_cast<double>(at.X - DestinationCoords.X);
+	double const dy = static_cast<double>(at.Y - DestinationCoords.Y);
+	int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dy, dy)))); // 0x4CAC40
+	UnitClass * const unit = object != nullptr && object->WhatAmI() == AbstractType::Unit ? static_cast<UnitClass *>(object) : nullptr; // slot 11
+
+	if (distance < 20) {
+		// Arrived: stopped and put on the spot (X and Y), the IsOnMap flag
+		// cleared for the move and put back.
+		CurrentSpeed = 0.0; // +0x70
+		MaxSpeed = 0.0;     // +0x78
+		bool const onMap = object->IsOnMap; // +0x74
+		object->IsOnMap = false;
+		object->SetLocation(CoordStruct{DestinationCoords.X, DestinationCoords.Y, at.Z}); // slot 109
+		object->IsOnMap = onMap;
+		if (foot->IsAttackedByLocomotor) { // +0x6AD
+			// A magnetron's catch is set down and let go.
+			CurrentHeight = 0; // +0x80
+			if (foot->LocomotorSource != nullptr) { // +0x2B0
+				foot->LocomotorSource->ReleaseLocomotor(true); // 0x70FEE0
+			}
+			State = Descending;
+		} else if (foot->Target != nullptr || balloon) { // +0x2B4
+			// With a target, or a balloon: up here, in this cell or, when
+			// another jumpjet holds it, a random neighbour (slot 288).
+			if (foot->Jumpjet_LocationClear()) { // 0x4135A0
+				int const direction = ScenarioClass::Instance->Random.RandomRanged(0, 7); // +0x218; 0x65C7E0
+				foot->SetDestination(MapClass::Instance.GetCellAt(cell)->GetNeighbourCell(static_cast<FacingType>(direction)), true);
+			} else {
+				object->GetCell()->TryAssignJumpjet(foot); // slot 111; 0x487D70
+				Lift_Keeping_Map_Flag(object);
+				State = Hovering;
+			}
+		} else if (unit != nullptr && unit->Type->IsSimpleDeployer && unit->GetTechnoType()->DeployToLand // +0x6C4, +0xE13; slot 33, +0x6AD
+			&& !foot->IsAttackedByLocomotor) {
+			// A simple deployer that deploys to land: the same, hovering
+			// at Height, and on to the next planned waypoint.
+			if (foot->Jumpjet_LocationClear()) {
+				int const direction = ScenarioClass::Instance->Random.RandomRanged(0, 7);
+				foot->SetDestination(MapClass::Instance.GetCellAt(cell)->GetNeighbourCell(static_cast<FacingType>(direction)), true);
+			} else {
+				object->GetCell()->TryAssignJumpjet(foot);
+				CurrentHeight = Height; // +0x2C
+				Lift_Keeping_Map_Flag(object);
+				State = Hovering;
+			}
+			foot->TryNextPlanningTokenNode(); // 0x705D60 -> 0x6385C0
+		} else {
+			// Anything else comes down.
+			CurrentHeight = 0;
+			State = Descending;
+			foot->TryNextPlanningTokenNode();
+		}
+	} else if (distance < Speed) { // +0x20
+		// Within a step: an eighth of the speed, half the height (a
+		// jumpjet with a target keeps its height).
+		MaxSpeed = static_cast<double>(Speed / 8);
+		if (foot->Target == nullptr) {
+			CurrentHeight = Height / 2;
+		}
+	} else if (distance < Speed * 2) {
+		// Within two: a quarter, and a tenth (at least 1) while the turn
+		// left is more than a frame's (TurnRate, +0x1C).
+		MaxSpeed = static_cast<double>(Speed / 4);
+		if (foot->Target == nullptr) {
+			CurrentHeight = Height / 2;
+		}
+		if (turn > TurnRate) {
+			MaxSpeed = static_cast<double>(Speed / 10);
+			if (MaxSpeed < 1.0) { // 0x7E1718
+				MaxSpeed = 1.0;
+			}
+		}
+	} else if (TurnRate == 0 || distance < Speed * 50 / TurnRate) {
+		// Within the turning distance: half the speed and three quarters
+		// of the height (0x7E7FC0), a fifth of the speed (at least 1) while
+		// the turn left is more than five frames'. Deliberate change: a
+		// TurnRate of 0, a divide fault in the original, comes here.
+		MaxSpeed = static_cast<double>(Speed / 2);
+		if (foot->Target == nullptr) {
+			CurrentHeight = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(Height), 0.75));
+		}
+		if (turn > TurnRate * 5) {
+			MaxSpeed = static_cast<double>(Speed / 5);
+			if (MaxSpeed < 1.0) {
+				MaxSpeed = 1.0;
+			}
+		}
+	} else {
+		// Far off: full speed at full height.
+		MaxSpeed = static_cast<double>(Speed);
+		CurrentHeight = Height;
+	}
+
+	// A balloon, a destination on water or a beach, or a vehicle type that
+	// deploys to land holds the full height.
+	CellClass const * const there = MapClass::Instance.GetTargetCell(Point2D{DestinationCoords.X, DestinationCoords.Y}); // 0x565730
+	if (balloon || there->Land == LandType::Water || there->Land == LandType::Beach // +0xEC
+		|| (unit != nullptr && unit->GetTechnoType()->DeployToLand)) {
+		CurrentHeight = Height;
+	}
+}
+
+namespace {
+
+// YRpp RulesClass::DeployDir (+0x48): the [AudioVisual] DeployDir times 32
+// (0x6691E0), read when the class declares it (MERGE: until then the
+// constructor's 0).
+template<class Rules>
+int Deploy_Dir(Rules const * rules)
+{
+	if constexpr (requires { rules->DeployDir; }) {
+		return rules->DeployDir;
+	} else {
+		(void)rules;
+		return 0;
+	}
+}
+
+} // namespace
+
+// gamemd 0x54C550 JumpjetLocomotionClass::Process_Descending() (?)
+void JumpjetLocomotionClass::Process_Descending()
+{
+	ObjectClass * const object = LinkedTo; // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(object);
+	CellClass * const target = MapClass::Instance.GetTargetCell(Point2D{DestinationCoords.X, DestinationCoords.Y}); // 0x565730
+	if (!foot->IsAttackedByLocomotor) { // +0x6AD
+		// Not on water or a beach (unless entering something): up again,
+		// to a random neighbour of its cell cruising when another jumpjet
+		// holds the cell, else taking it and hovering at Height.
+		if ((target->Land == LandType::Water || target->Land == LandType::Beach) // +0xEC
+			&& foot->QueuedMission != Mission::Enter && foot->GetCurrentMission() != Mission::Enter) { // +0xB4; slot 97
+			if (foot->Jumpjet_LocationClear()) { // 0x4135A0
+				int const direction = ScenarioClass::Instance->Random.RandomRanged(0, 7); // +0x218; 0x65C7E0
+				CellClass * const neighbour = object->GetCell()->GetNeighbourCell(static_cast<FacingType>(direction)); // slot 111
+				foot->SetDestination(neighbour, true); // slot 288
+				Lift_Keeping_Map_Flag(object);
+				State = Cruising;
+				return;
+			}
+			object->GetCell()->TryAssignJumpjet(foot); // 0x487D70
+			Lift_Keeping_Map_Flag(object);
+			State = Hovering;
+			CurrentHeight = Height; // +0x80, +0x2C
+			return;
+		}
+		// Whether it may come down on the destination's spot: free (in the
+		// bridge's bits over a bridge head), or already claimed by it; any
+		// spot 0 for a vehicle.
+		int const blocked = object->IsCellOccupied(target, FacingType::None, -1, nullptr, true); // slot 107
+		int const spot = CellClass::OccupationBitOfPosition(DestinationCoords); // 0x4810A0
+		bool landable = Seam::CellClass_IsSpotFree(target, spot, (target->Flags & 0x100) != 0) || DestinationReached; // 0x481130; +0x90
+		if (object->WhatAmI() == AbstractType::Unit && spot == 0) { // slot 11
+			landable = true;
+		}
+		if (foot->QueuedMission != Mission::Enter && foot->GetCurrentMission() != Mission::Enter) {
+			// It cannot: it stops where it is (slot 18).
+			if (!landable) {
+				Stop_Moving();
+				return;
+			}
+			// Off a bridge head the cell must let it in (YRpp Move below 2,
+			// or 2 once the spot is claimed).
+			if ((MapClass::Instance.GetTargetCell(Point2D{DestinationCoords.X, DestinationCoords.Y})->Flags & 0x100) == 0) {
+				if (blocked > 2 || (blocked == 2 && !DestinationReached)) {
+					Stop_Moving();
+					return;
+				}
+			}
+			// The spot is claimed (the occupation bit set) once.
+			if (!DestinationReached) {
+				DestinationReached = true;
+				object->MarkAllOccupationBits(DestinationCoords); // slot 60
+			}
+		}
+	}
+
+	// A simple-deployer vehicle not held by a magnetron turns to
+	// [AudioVisual] DeployDir (the low byte of the rules' value, in the
+	// high byte of the facing; the padding word is the facing's own).
+	UnitClass * const unit = object != nullptr && object->WhatAmI() == AbstractType::Unit ? static_cast<UnitClass *>(object) : nullptr;
+	if (unit != nullptr && unit->Type->IsSimpleDeployer && !foot->IsAttackedByLocomotor) { // +0x6C4, +0xE13
+		unsigned short const deploy = static_cast<unsigned short>((Deploy_Dir(RulesClass::Instance) & 0xFF) << 8); // 0x8871E0 +0x48
+		DirStruct facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0
+		if (facing.Raw != deploy) {
+			facing.Raw = deploy;
+			LocomotionFacing.SetDesired(facing); // 0x4C9220
+		}
+	}
+
+	// Down to the ground: the height over it (less a bridge under an object
+	// not on it that is at least that high) must be 0.
+	CurrentHeight = 0;
+	int height = object->GetHeight(); // slot 114
+	if (!object->OnBridge) { // +0x8C
+		CoordStruct const at = object->Location;
+		if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0 && height >= BridgeHeightCopy) {
+			height -= BridgeHeightCopy;
+		}
+	}
+	if (height != 0) {
+		return;
+	}
+
+	// Landed: stopped and put down on the destination (unless a magnetron
+	// holds it), on the bridge when above the ground of a bridge head.
+	foot->SetSpeedPercentage(0.0); // slot 337
+	object->Mark(MarkType::Up); // slot 73
+	if (!foot->IsAttackedByLocomotor) {
+		object->SetLocation(DestinationCoords); // slot 109
+	}
+	{
+		CoordStruct const at = object->Location;
+		if (at.Z > MapClass::Instance.GetZPos(at) // 0x578080
+			&& (MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) {
+			object->OnBridge = true;
+		}
+	}
+	object->Mark(MarkType::Down);
+	DestinationCoords = ZeroCoord; // 0xABC5A8
+	IsMoving = false; // +0x4C
+	object->UpdatePosition(2); // slot 99
+	foot->SetDestination(nullptr, true); // slot 288
+	if (!object->IsAlive || object->InLimbo || object->IsFallingDown) { // +0x90, +0x81, +0x8D
+		return;
+	}
+	// The sight moves down with it.
+	foot->vt_entry_48C(false, false, false, nullptr); // slot 291
+	if (object->IsAlive) {
+		foot->UpdateSight(false, false, false, nullptr, 0); // slot 290
+	}
+	if (object->IsAlive) {
+		CoordStruct const at = object->Location;
+		int const range = foot->LastSightRange; // +0x260
+		MapClass::Instance.RevealArea3(&at, range - 3, range + 3, false); // 0x567DA0
+	}
+	// The cell and the aircraft tracker let it go; on the ground it picks
+	// up what lies there (CellClass 0x481A00).
+	if (object->GetCell()->Jumpjet == foot) { // slot 111; +0xE0
+		object->GetCell()->TryAssignJumpjet(nullptr);
+	}
+	AircraftTrackerClass::Instance.Remove(foot); // 0x887888; 0x4135D0
+	State = Grounded;
+	Seam::CellClass_CollectCrate(object->GetCell(), foot); // 0x481A00
+	foot->IsLetGoByLocomotor = true;  // +0x6AE
+	foot->IsBeingManipulated = false; // +0x427
+	foot->IsCrashing = false;         // +0x425
+	DestinationReached = false;
+	if (unit != nullptr && unit->GetTechnoType()->DeployToLand) { // slot 33, +0x6AD
+		foot->InAir = false; // +0x134
+	}
+}
+
+// pending 0x54CA90 JumpjetLocomotionClass::Process_Crashing() (?)
+void JumpjetLocomotionClass::Process_Crashing()
+{
+	Pending::Call<void>(0x54CA90, this);
+}
+
+// gamemd 0x54AEC0 JumpjetLocomotionClass::Process()
+bool JumpjetLocomotionClass::Process()
+{
+	Layer const before = In_Which_Layer(); // slot 29
+	if (Is_Moving() || Is_Moving_Now()) { // slots 4 and 32
+		Movement_AI(); // 0x54D0F0
+		FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+		if (!foot->IsAlive) { // +0x90
+			return false;
+		}
+		// The owner's ion-sensitive units offline: down from the air.
+		if (foot->Owner->IonSensitivesShouldBeOffline() && State != Grounded && State != Crashing) { // +0x21C; 0x53A130
+			foot->Crash(nullptr); // slot 247
+		}
+		// Crashing above the ground, and not yet falling (state 6 is
+		// excluded too, though no step handles it): a magnetron's catch is
+		// pulled to its cell's centre; anything else falls.
+		if (foot->IsCrashing && State != Crashing && State != 6 && foot->GetHeight() > 0) { // +0x425; slot 114
+			CoordStruct here;
+			foot->GetCoords(&here); // slot 18
+			CoordStruct where;
+			foot->GetCoords(&where);
+			CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+			CoordStruct centre;
+			MapClass::Instance.GetCellAt(cell)->GetCoords(&centre); // 0x5657A0; slot 18
+			if (foot->IsAttackedByLocomotor && (here.X != centre.X || here.Y != centre.Y)) { // +0x6AD
+				DestinationCoords = centre; // +0x40
+			} else {
+				CurrentHeight = -5; // +0x80
+				State = Crashing;
+				if (foot->WhatAmI() == AbstractType::Infantry) { // slot 11
+					static_cast<InfantryClass *>(foot)->PlayAnim(Sequence::AirDeathStart, false, false); // slot 342
+				}
+			}
+		}
+		switch (State) {
+		case Grounded:
+			Process_Grounded(); // 0x54B980
+			break;
+		case Ascending:
+			Process_Ascending(); // 0x54BA30
+			break;
+		case Hovering:
+			Process_Hovering(); // 0x54BD30
+			break;
+		case Cruising:
+			Process_Cruising(); // 0x54BFF0
+			break;
+		case Descending:
+			Process_Descending(); // 0x54C550
+			break;
+		case Crashing:
+			Process_Crashing(); // 0x54CA90
+			break;
+		default:
+			break;
+		}
+		// Another house's selected object out of the player's sight is
+		// deselected.
+		if (foot->IsSelected && foot->Owner != HouseClass::CurrentPlayer) { // +0x83, +0x21C; 0xA83D4C
+			CoordStruct const where = foot->Location;
+			if (MapClass::Instance.IsLocationShrouded(where) // 0x586360
+				|| ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0 // 0xA8B230
+					&& MapClass::Instance.IsLocationFogged(where))) { // 0x5865E0
+				foot->Deselect(); // slot 84
+			}
+		}
+		// One the player has not discovered, out from under the shroud, is.
+		if (!foot->DiscoveredByCurrentPlayer && foot->Owner != HouseClass::CurrentPlayer // +0x41B
+			&& !MapClass::Instance.IsLocationShrouded(foot->Location)) {
+			foot->DiscoveredBy(HouseClass::CurrentPlayer); // slot 102
+		}
+	}
+	// A live object that changed layers goes to the display again.
+	if (LinkedTo->IsAlive && In_Which_Layer() != before) {
+		DisplayClass::Instance.Submit(LinkedTo); // 0x4A9720 on 0x87F7E8
+	}
+	return false;
+}
+
 // gamemd 0x54B6E0 JumpjetLocomotionClass::Do_Turn(DirStruct)
 void JumpjetLocomotionClass::Do_Turn(DirStruct facing)
 {
@@ -435,4 +1166,81 @@ long JumpjetLocomotionClass::Save(IStream * stream, int clearDirty)
 long JumpjetLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x94
+}
+
+// gamemd 0x54B1C0 JumpjetLocomotionClass::Move_To(CoordStruct)
+void JumpjetLocomotionClass::Move_To(CoordStruct to)
+{
+	ObjectClass * const object = LinkedTo; // +0x0C
+	if (!Same(DestinationCoords, ZeroCoord) && State != Grounded && DestinationReached) { // +0x40, +0x50, +0x90
+		object->UnmarkAllOccupationBits(DestinationCoords); // slot 61
+		DestinationReached = false;
+	}
+	DestinationCoords = to;
+	if (Same(to, ZeroCoord)) {
+		IsMoving = false; // +0x4C
+		return;
+	}
+
+	// The cell of `to` (toward zero), and the free one nearest it.
+	CellStruct const cell{static_cast<short>(to.X / 256), static_cast<short>(to.Y / 256)};
+	CellStruct const nowhere{0, 0};
+	CellStruct found{0, 0};
+	TechnoClass * const techno = static_cast<TechnoClass *>(object);
+	if (object->WhatAmI() == AbstractType::Unit && !static_cast<UnitClass *>(object)->Type->BalloonHover) { // slot 11; +0x6C4, +0xD6A
+		MapClass::Instance.NearByLocation(found, cell, 3, -1, MovementZone::Fly, false, 1, 1, false, false, false, false,
+			nowhere, false, false); // 0x56DC20
+	} else {
+		CellClass const * const target = MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y}); // 0x565730
+		bool const bridge = (target->Flags & 0x100) != 0; // +0x140
+		MapClass::Instance.NearByLocation(found, cell, 3, -1, MovementZone::Fly, bridge, 1, 1, false, false, false, true,
+			nowhere, false, false);
+	}
+	CoordStruct const middle{found.X * 256 + 128, found.Y * 256 + 128, 0};
+	CoordStruct const landing = Landing_Coord(middle); // 0x54D6D0
+	if (Same(landing, ZeroCoord)) {
+		return;
+	}
+
+	bool const entering = techno->QueuedMission == Mission::Enter || object->GetCurrentMission() == Mission::Enter; // +0xB4; slot 97
+	if (object->WhatAmI() != AbstractType::Unit
+		|| (!techno->GetTechnoType()->BalloonHover && !entering)) { // slot 33
+		DestinationCoords = landing;
+	}
+	if (!entering) {
+		static_cast<FootClass *>(object)->Destination = MapClass::Instance.GetTargetCell(Point2D{DestinationCoords.X, DestinationCoords.Y}); // +0x5A4
+	}
+	IsMoving = true;
+	if (State == Descending) {
+		State = Ascending;
+		CurrentHeight = Height; // +0x80, +0x2C
+		techno->InAir = false;  // +0x134
+		if (object->GetCurrentMission() == Mission::Unload) {
+			techno->QueueMission(Mission::Guard, true); // slot 122
+			techno->unknown_bool_B8 = true;            // +0xB8
+			if (techno->ReadyToNextMission()) {        // slot 128
+				techno->NextMission();                  // slot 123
+			}
+		}
+	}
+}
+
+// gamemd 0x54D6D0 JumpjetLocomotionClass::Landing_Coord(CoordStruct const &) const (?)
+CoordStruct JumpjetLocomotionClass::Landing_Coord(CoordStruct const & coord) const
+{
+	CoordStruct result{0, 0, 0};
+	ObjectClass const * const object = LinkedTo; // +0x0C
+	if (object != nullptr && object->WhatAmI() == AbstractType::Unit) { // slot 11
+		CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{coord.X, coord.Y});
+		cell->GetCoords(&result); // slot 18
+	} else {
+		MapClass::PickInfantrySublocation(&result, coord, false); // 0x4ACA10
+	}
+	if (!Same(result, ZeroCoord)) {
+		result.Z = MapClass::Instance.GetZPos(result); // 0x578080
+		if ((MapClass::Instance.GetTargetCell(Point2D{result.X, result.Y})->Flags & 0x100) != 0) {
+			result.Z += BridgeHeightCopy; // 0xABC5DC
+		}
+	}
+	return result;
 }

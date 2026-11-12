@@ -134,6 +134,19 @@ public:
 	// Nobody is told (the derived destructors announce the pointer).
 	~ObjectClass() override;
 
+	// (?) The one slot of the interface vtable at +0x08, a thiscall on that
+	// interface pointer with two arguments (ret 8). AbstractClass's entry
+	// (0x410580, vtable 0x7E1F2C) is `xor al, al`: false, nothing done.
+	// UnitClass has its own (0x746100, codes 0x117B and 0x117C: not
+	// converted, MERGE). A jumpjet that climbs out of a war factory or a
+	// barracks sends 0x117B, 0 through it (0x54BA30). Named by behavior.
+	virtual bool Receive_Notice(int code, int value)
+	{
+		(void)code;
+		(void)value;
+		return false;
+	}
+
 	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (Internal_Load);
 	// a failure is answered as it is. Then NextObject, AttachedTag,
 	// AttachedBomb, AbstractClass's +0x18 and Parachute are handed to the

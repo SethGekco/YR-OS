@@ -142,6 +142,25 @@ public:
 	// InfantryClass has its own.
 	virtual bool ChronoWarpTo(CoordStruct coords);
 
+	// Slot 19 (+0x4C): where something heading for this foot should go. A
+	// foot in a tunnel (TubeIndex 0 or more): the centre of its tube's
+	// exit cell at height 0. Otherwise where the locomotor heads
+	// (ILocomotion slot 6, Head_To_Coord), or the foot's own position
+	// (slot 18) when that is the zero coordinate (0x8B3DA8). `docker` is
+	// not read. Deliberate change: without a locomotor the executable
+	// raises E_POINTER; here the foot counts as heading nowhere (its own
+	// position). The Unit, Infantry and Aircraft vtables hold this body.
+	CoordStruct * GetDestination(CoordStruct * result, TechnoClass * docker) const override;
+
+	// YRpp sub_4DA020: copies `*cell` into `*result` and answers `result`;
+	// `this` is not read.
+	CellStruct * sub_4DA020(CellStruct * result, CellStruct const * cell) const;
+
+	// YRpp sub_4E0080: whether the foot has been ordered into the nearest
+	// bio reactor, battle bunker or neutral building (ShouldEnterAbsorber,
+	// ShouldEnterOccupiable or ShouldGarrisonStructure).
+	bool sub_4E0080() const;
+
 	// Slot 47 (+0xBC): a foot in a tunnel (TubeIndex 0 or more) is on no
 	// bridge; otherwise ObjectClass's answer.
 	bool IsOnBridge(TechnoClass * docker) const override;

@@ -156,10 +156,18 @@ std::string Read(INIClass & ini, char const * section, char const * key)
 	return buffer;
 }
 
-int noInits = 0;
+// The no-init constructor (AbstractTypeClass::ConstructNoInit, 0x410960)
+// resolves a loaded type's UIName afresh; with no label it is the empty
+// string. A type saved with a stale UIName shows whether it ran.
+WideChar const StaleUIName[] = u"stale";
 
-// The unit types the lookups find; the infantry and aircraft lookups are
-// pending seams that know none.
+bool Resolved(AbstractTypeClass const & type)
+{
+	return type.UIName != nullptr && type.UIName != StaleUIName && type.UIName[0] == 0;
+}
+
+// The unit types the lookups find; the infantry and aircraft lookups
+// (InfantryTypeClass::FindIndex, AircraftTypeClass::FindIndex) know none.
 UnitTypeClass * mtnk = nullptr;
 UnitTypeClass * htnk = nullptr;
 
@@ -282,19 +290,19 @@ void TestTaskForce()
 
 	// Save and Load: the entries' types are handed to the swizzle manager.
 	MemStream stream;
+	alpha->UIName = StaleUIName;
 	Check("task force: saved to a stream", alpha->Save(&stream, 0) == 0);
 	static TaskForceClass back;
 	ForgetSwizzles();
-	noInits = 0;
-	Check("task force: loaded from it", back.Load(&stream) == 0 && noInits == 1);
+	Check("task force: loaded from it", back.Load(&stream) == 0 && Resolved(back));
 	Check("task force: entries back", back.CountEntries == 2 && back.Entries[0].Amount == 3 && back.Entries[1].Amount == 4
 		&& Swizzled(&back.Entries[0].Type, Id(mtnk)) && Swizzled(&back.Entries[1].Type, Id(htnk))
 		&& Swizzled(&back.Entries[2].Type, Id(mtnk))
 		&& SwizzleManagerClass::Instance.Swizzles_Old.Count == 3); // the null types are not asked for
 	ForgetSwizzles();
 	MemStream empty;
-	noInits = 0;
-	Check("task force: a failed read", static_cast<int>(back.Load(&empty)) < 0 && noInits == 0);
+	back.UIName = StaleUIName;
+	Check("task force: a failed read", static_cast<int>(back.Load(&empty)) < 0 && back.UIName == StaleUIName);
 
 	// The destructor takes the force out of the array.
 	int const count = TaskForceClass::Array.Count;
@@ -344,11 +352,11 @@ void TestScripts()
 
 	// Load: AbstractTypeClass's part and the no-init constructor.
 	MemStream stream;
+	first->UIName = StaleUIName;
 	Check("script type: saved", first->Save(&stream, 0) == 0);
 	static ScriptTypeClass back;
-	noInits = 0;
 	ForgetSwizzles();
-	Check("script type: loaded", back.Load(&stream) == 0 && noInits == 1 && back.ActionsCount == 3
+	Check("script type: loaded", back.Load(&stream) == 0 && Resolved(back) && back.ActionsCount == 3
 		&& back.ScriptActions[1].Argument == 22);
 	ForgetSwizzles();
 
@@ -397,13 +405,16 @@ void TestTeamTypes()
 	ini.WriteString("TTONE", "Tag", "TAGONE");
 	ini.WriteString("TTONE", "Script", "TTSCRIPT");
 	ini.WriteString("TTONE", "TaskForce", "TTFORCE");
-	int askedDefault = 99;
-	Pending::Handler readHouse(0x475540, [&](INIClass *, char const * section, char const * key, int value) {
-		askedDefault = std::strcmp(section, "TTONE") == 0 && std::strcmp(key, "House") == 0 ? value : 98;
-		return -1;
-	});
+	// The house reader (INIClass::ReadHouseType, 0x475540) answers the
+	// owner's country index (2) without a House key; the house of that
+	// country is the owner again.
+	HouseClass * houses[1] = {&country};
+	HouseClass ** const savedHouses = HouseClass::ArrayItems;
+	int const savedHouseCount = HouseClass::ArrayCount;
+	HouseClass::ArrayItems = houses;
+	HouseClass::ArrayCount = 1;
 	Check("team type: loaded", type->LoadFromINI(&ini));
-	Check("team type: the house asked with the country's index", askedDefault == 2 && type->Owner == &country);
+	Check("team type: the house kept by its country's index", type->Owner == &country && type->idxHouse == -1);
 	Check("team type: numbers", type->VeteranLevel == 2 && type->Priority == 7 && type->Max == 3 && type->TechLevel == 4
 		&& type->Group == 6);
 	Check("team type: flags", type->Autocreate && type->OnlyTargetHouseEnemy && type->TransportsReturnOnUnload && !type->Droppod);
@@ -417,16 +428,22 @@ void TestTeamTypes()
 	Check("team type: defaults to the first force and script", bare->LoadFromINI(&ini)
 		&& bare->TaskForce == TaskForceClass::Array.Items[0] && bare->ScriptType == ScriptTypeClass::Array.Items[0]);
 
-	// SaveToINI: the house written through the INI's house writer.
-	int wroteHouse = 99;
-	Pending::Handler writeHouse(0x475610, [&](INIClass *, char const *, char const * key, int value) {
-		if (std::strcmp(key, "House") == 0) {
-			wroteHouse = value;
-		}
-	});
+	// SaveToINI: the house written through the INI's house writer
+	// (INIClass::WriteHouseType, 0x475610): the ID of country 2.
+	HouseTypeClass otherCountry;
+	std::strcpy(countryType.ID, "TTLAND");
+	HouseTypeClass * countries[3] = {&otherCountry, &otherCountry, &countryType};
+	HouseTypeClass ** const savedCountries = HouseTypeClass::Array.Items;
+	int const savedCountryCount = HouseTypeClass::Array.Count;
+	HouseTypeClass::Array.Items = countries;
+	HouseTypeClass::Array.Count = 3;
 	INIClass out;
 	Check("team type: saved", type->SaveToINI(&out));
-	Check("team type: the house", wroteHouse == 2);
+	Check("team type: the house", Read(out, "TTONE", "House") == "TTLAND");
+	HouseTypeClass::Array.Items = savedCountries;
+	HouseTypeClass::Array.Count = savedCountryCount;
+	HouseClass::ArrayItems = savedHouses;
+	HouseClass::ArrayCount = savedHouseCount;
 	Check("team type: values", Read(out, "TTONE", "Priority") == "7" && Read(out, "TTONE", "Max") == "3"
 		&& Read(out, "TTONE", "Waypoint") == "B" && Read(out, "TTONE", "Tag") == "TAGONE"
 		&& Read(out, "TTONE", "Script") == "TTSCRIPT" && Read(out, "TTONE", "TaskForce") == "TTFORCE"
@@ -448,11 +465,11 @@ void TestTeamTypes()
 
 	// Load: four pointers swizzled.
 	MemStream stream;
+	type->UIName = StaleUIName;
 	Check("team type: saved to a stream", type->Save(&stream, 0) == 0);
 	static TeamTypeClass back;
 	ForgetSwizzles();
-	noInits = 0;
-	Check("team type: loaded", back.Load(&stream) == 0 && noInits == 1 && back.Priority == 7);
+	Check("team type: loaded", back.Load(&stream) == 0 && Resolved(back) && back.Priority == 7);
 	Check("team type: swizzled", SwizzleManagerClass::Instance.Swizzles_Old.Count == 4 && Swizzled(&back.Owner, Id(&country))
 		&& Swizzled(&back.Tag, Id(type->Tag)) && Swizzled(&back.ScriptType, Id(script))
 		&& Swizzled(&back.TaskForce, Id(force)));
@@ -640,8 +657,11 @@ void TestAITriggers()
 	Check("ai: saved to a stream", trigger->Save(&stream, 0) == 0 && !stream.Bytes.empty());
 	static AITriggerTypeClass back;
 	ForgetSwizzles();
-	noInits = 0;
-	Check("ai: loaded", back.Load(&stream) == 0 && noInits == 1 && back.ConditionType == 0 && back.SideIndex == 2);
+	// The no-init constructor (0x410960) is real for AI trigger types: it
+	// resolves UIName afresh, the empty label giving the empty string.
+	back.UIName = nullptr;
+	Check("ai: loaded", back.Load(&stream) == 0 && back.ConditionType == 0 && back.SideIndex == 2);
+	Check("ai: the no-init constructor resolved UIName", back.UIName != nullptr && back.UIName[0] == 0);
 	Check("ai: swizzled (Team2 is null)", SwizzleManagerClass::Instance.Swizzles_Old.Count == 2
 		&& Swizzled(&back.ConditionObject, Id(mtnk)) && Swizzled(&back.Team1, Id(team)));
 	ForgetSwizzles();
@@ -704,8 +724,9 @@ void TestAITriggers()
 	met.SideIndex = 2; // the owner's side 1
 	met.TechLevel = 10;
 	met.ConditionType = -1;
-	bool canFill = true;
-	Pending::Handler fill(0x509610, [&](HouseClass *, TeamTypeClass *) { return canFill; });
+	// HouseClass::CanFillTaskForce (0x509610) is real: a force without
+	// entries can always be filled, a team type without a force never.
+	force->CountEntries = 0;
 	TeamClass ** const oldTeams = TeamClass::ArrayItems;
 	int const oldTeamCount = TeamClass::ArrayCount;
 	TeamClass::ArrayCount = 0;
@@ -751,23 +772,23 @@ void TestAITriggers()
 	Check("met: tech level too high", !met.ConditionMet(&owner, &enemy, false));
 	met.TechLevel = 1;
 	// Kind 2: the enemy's power surplus below 100.
-	long output = 150;
-	long drain = 60;
-	Pending::Handler powerOut(0x4F6A00, [&](HouseClass *) { return output; });
-	Pending::Handler powerDrain(0x4F6A10, [&](HouseClass *) { return drain; });
+	// The enemy's power (HouseClass::Power_Output, Power_Drain: 0x4F6A00,
+	// 0x4F6A10) is its PowerOutput and PowerDrain.
+	enemy.PowerOutput = 150;
+	enemy.PowerDrain = 60;
 	met.ConditionType = 2;
 	Check("met: power 90 below 100", met.ConditionMet(&owner, &enemy, false));
-	drain = 50;
+	enemy.PowerDrain = 50;
 	Check("met: power 100 not below 100", !met.ConditionMet(&owner, &enemy, false));
 	met.ConditionType = 3;
-	drain = 151;
+	enemy.PowerDrain = 151;
 	Check("met: power below 0", met.ConditionMet(&owner, &enemy, false));
 	met.ConditionType = 8;
 	Check("met: an unknown kind", !met.ConditionMet(&owner, &enemy, false));
 	met.ConditionType = -1;
-	canFill = false;
+	team->TaskForce = nullptr;
 	Check("met: the house cannot fill the team", !met.ConditionMet(&owner, &enemy, false));
-	canFill = true;
+	team->TaskForce = force;
 	team->Max = 1;
 	static TeamClass running;
 	running.Owner = &owner;
@@ -789,9 +810,6 @@ void TestAITriggers()
 int main()
 {
 	RulesClass::Instance = new RulesClass;
-	Pending::Handler noInit(0x410960, [](AbstractTypeClass *) { ++noInits; });
-	Pending::Handler infantry(0x523C90, [](char const *) { return -1; });
-	Pending::Handler aircraft(0x41CAA0, [](char const *) { return -1; });
 	mtnk = new UnitTypeClass("MTNK");
 	htnk = new UnitTypeClass("HTNK");
 

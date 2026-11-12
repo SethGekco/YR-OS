@@ -110,7 +110,7 @@ void TaskForceEntryStruct::FromString(char const * text)
 	int amount = 0;
 	std::sscanf(text, "%d,%511s", &amount, name);
 	Amount = amount;
-	int index = Seam::InfantryTypeClass_FindIndex(name); // 0x523C90
+	int index = InfantryTypeClass::FindIndex(name); // 0x523C90
 	if (index != -1) {
 		Type = InfantryTypeClass::Array.Items[index]; // 0xA8E34C
 		return;
@@ -120,7 +120,7 @@ void TaskForceEntryStruct::FromString(char const * text)
 		Type = UnitTypeClass::Array.Items[index]; // 0xA83CE4
 		return;
 	}
-	index = Seam::AircraftTypeClass_FindIndex(name); // 0x41CAA0
+	index = AircraftTypeClass::FindIndex(name); // 0x41CAA0
 	if (index != -1) {
 		Type = AircraftTypeClass::Array.Items[index]; // 0xA8B21C
 	}
@@ -309,7 +309,7 @@ long TaskForceClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	ConstructNoInit(); // 0x410960, then the vtables
 	for (TaskForceEntryStruct & entry : Entries) {
 		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&entry.Type)); // +0xA8, +0xB0, ...; 0x6CF240
 	}

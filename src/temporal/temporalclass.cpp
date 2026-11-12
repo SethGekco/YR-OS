@@ -183,6 +183,83 @@ bool TemporalClass::CanWarpTarget(TechnoClass * target)
 	return true;
 }
 
+#include "audio/voxclass.h"
+#include "capture/capturemanagerclass.h"
+#include "radar/radareventclass.h"
+#include "spawn/spawnmanagerclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+// gamemd 0x71AF20 TemporalClass::Fire(TechnoClass*)
+void TemporalClass::Fire(TechnoClass * target)
+{
+	if (target != nullptr) {
+		if (target->SpawnManager != nullptr) { // +0x2D0
+			target->SpawnManager->KillNodes(); // 0x6B7100
+		}
+		if (target->CaptureManager != nullptr) { // +0x2BC
+			target->CaptureManager->FreeAll(); // 0x472140
+		}
+	}
+	TemporalClass * const own = Owner->TemporalImUsing; // +0x274
+	if (own != nullptr && own->Target != nullptr) {
+		own->LetGo();
+	}
+	if (!CanWarpTarget(target) || Owner->TemporalTargetingMe != nullptr) { // +0x278
+		return;
+	}
+	Target = target;
+	TemporalClass * const atWork = target->TemporalTargetingMe;
+	if (atWork == nullptr) {
+		target->TemporalTargetingMe = this;
+		WarpRemaining = Target->GetTechnoType()->Strength * 10; // slot 33; +0xA0
+		// The checks of Target against null and of its kind repeat what is
+		// known here; kept as the original makes them.
+		if (Target != nullptr && Target->WhatAmI() == AbstractType::Unit) {
+			UnitClass * const unit = static_cast<UnitClass *>(Target);
+			if (unit->Type->Harvester && Target->Owner == HouseClass::CurrentPlayer) { // +0x6C4, +0xE0E; 0xA83D4C
+				CoordStruct where;
+				Target->GetDestination(&where, nullptr); // slot 19
+				// Leptons to cells, rounded toward zero.
+				CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+				if (RadarEventClass::Create(4, cell)) {
+					VoxClass::Play("EVA_OreMinerUnderAttack", -1, -1); // 0x824784
+				}
+			}
+		}
+		if (Target->WhatAmI() == AbstractType::Building && !Target->GetTechnoType()->Insignificant // +0x232
+			&& !Target->IsStrange()) { // slot 32
+			Target->Owner->BuildingUnderAttack(static_cast<BuildingClass *>(Target)); // 0x4F93E0
+		}
+	} else {
+		// In front of the weapon at work.
+		NextTemporal = atWork;                // +0x40
+		PrevTemporal = atWork->PrevTemporal;  // +0x44
+		atWork->PrevTemporal = this;
+		if (PrevTemporal != nullptr) {
+			PrevTemporal->NextTemporal = this;
+		}
+	}
+	Target->BeingWarpedOut = true; // +0x270
+	if (Target->GetTechnoType()->IsGattling) { // +0xCD5
+		Target->GattlingRateDown(1); // 0x70E000
+	}
+	if (Target->WhatAmI() == AbstractType::Building) {
+		BuildingClass * const building = static_cast<BuildingClass *>(Target);
+		building->Owner->RecheckPower = true; // +0x5778
+		building->DisableTemporal(); // 0x4521C0
+		building->Owner->RecheckTechTree = true; // +0x1FC
+	}
+	Target->Mark(MarkType::Change); // slot 73
+	TemporalClass * const targets = Target->TemporalImUsing;
+	if (targets != nullptr && targets->Target != nullptr) {
+		targets->LetGo();
+	}
+	if (HouseClass::CurrentPlayer != nullptr) {
+		Target->Deselect(); // slot 84
+	}
+}
+
 // gamemd 0x71B1B0 TemporalClass::~TemporalClass() (deleting)
 TemporalClass::~TemporalClass()
 {
@@ -225,4 +302,157 @@ template TemporalClass * VectorClass<TemporalClass *>::GetItem(int) const;
 long TemporalClass::Save(IStream * stream, int clearDirty)
 {
 	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+#include "anim/animclass.h"
+#include "foot/footclass.h"
+#include "pending/seams_upper.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "spawn/slavemanagerclass.h"
+#include "super/superclass.h"
+
+// gamemd 0x71A760 TemporalClass::Update()
+void TemporalClass::Update()
+{
+	// A helper whose target names it as the weapon at work while others
+	// follow it in the chain hands over: the target is no longer warped
+	// out or targeted, and this weapon detaches.
+	if (Target != nullptr && Target->TemporalTargetingMe == this && NextTemporal != nullptr) { // +0x28; +0x278; +0x40
+		Target->TemporalTargetingMe = nullptr;
+		Target->BeingWarpedOut = false; // +0x270
+		Detach(); // 0x71ADE0
+		return;
+	}
+	// Fired from an open-topped transport: the weapon lets go once the
+	// target is more than OpenToppedWarpDistance cells away.
+	if (Owner != nullptr && Owner->InOpenToppedTransport && Target != nullptr) { // +0x24; +0x82
+		CoordStruct targetAt;
+		Target->GetCoords(&targetAt); // slot 18
+		CoordStruct ownerAt;
+		Owner->GetCoords(&ownerAt);
+		double const dx = ownerAt.X - targetAt.X;
+		double const dy = ownerAt.Y - targetAt.Y;
+		double const dz = ownerAt.Z - targetAt.Z;
+		// X and Z squared and summed first, then Y; the square root
+		// (0x4CAC40) truncated (0x7C5F00).
+		double const squares = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dz, dz)),
+			FPU::Chop_Multiply(dy, dy));
+		int const distance = FPU::Ftol(Math::sqrt(squares));
+		if (distance > RulesClass::Instance->OpenToppedWarpDistance * 256) { // 0x8871E0; +0xF60
+			LetGo(); // 0x71ABC0
+			return;
+		}
+	}
+	// The warp of this step: the owner's weapon against nothing (slot 185
+	// with null; slot 254) plus that of the helpers before it in the chain.
+	// The owner is read unchecked here.
+	int helpers = 0;
+	if (PrevTemporal != nullptr) { // +0x44
+		helpers = PrevTemporal->GetWarpPerStep(1); // 0x71AB10
+	}
+	int const index = Owner->SelectWeapon(nullptr);
+	WarpPerStep = Owner->GetWeapon(index)->WeaponType->Damage; // +0x4C; +0xA4
+	WarpRemaining -= WarpPerStep + helpers;                     // +0x48
+	if (WarpRemaining > 0) {
+		return;
+	}
+
+	// The target is erased.
+	if (Target == nullptr) {
+		Target = nullptr;
+		PrevTemporal = nullptr;
+		NextTemporal = nullptr;
+		SourceSW = nullptr;
+		unknown_pointer_38 = nullptr;
+		if (Owner != nullptr) {
+			Owner->EnterIdleMode(false, true); // slot 289
+		}
+	} else {
+		// The executable allocates 0x1C8 bytes (0x7C8E17) and constructs
+		// the animation in them unless the allocation failed; the
+		// animation lists itself.
+		CoordStruct const where = Target->Location; // +0x9C
+		new AnimClass(RulesClass::Instance->WarpAway, where, 0, 1, 0x600, 0, false); // +0x340; 0x421EA0
+	}
+	if (Target != nullptr) {
+		// A Trainable owner gains experience: the target's cost for its
+		// house over the owner's for its own (type slot 33).
+		if (Owner->GetTechnoType()->Trainable) { // slot 33; +0xC8E
+			TechnoTypeClass * const victimType = Target->GetTechnoType();
+			TechnoTypeClass * const ownerType = Owner->GetTechnoType();
+			int const victimCost = victimType->GetActualCost(Target->Owner); // +0x21C
+			int const ownerCost = ownerType->GetActualCost(Owner->Owner);
+			Owner->Veterancy.Add(ownerCost, victimCost); // +0x150; 0x74FF50
+		}
+		if (Target->WhatAmI() == AbstractType::Building) { // slot 11
+			BuildingClass * const building = static_cast<BuildingClass *>(Target);
+			if (building != nullptr) {
+				// The occupants die with it, and outside scenario set-up so
+				// do its passengers (each deleted: slot 8).
+				if (building->GetOccupantCount() > 0) { // slot 258
+					building->KillOccupants(nullptr); // 0x4585C0
+				}
+				if (Unsorted::ScenarioInit == 0) { // 0xA8E7AC
+					while (building->Passengers.FirstPassenger != nullptr) { // +0x118
+						FootClass * const passenger = building->Passengers.RemoveFirstPassenger(); // +0x114; 0x473430
+						if (passenger != nullptr) {
+							delete passenger;
+						}
+					}
+				}
+			}
+			if (SourceSW != nullptr) { // +0x3C
+				SourceSW->SetOnHold(false); // 0x6CB4D0
+				SourceSW = nullptr;
+			}
+			if (Target->BunkerLinkedItem != nullptr) { // +0x2E4
+				// The target as a building (slot 11 asked again): it is one.
+				static_cast<BuildingClass *>(Target)->UnloadBunker(); // 0x4593A0
+			}
+			if (Target->SlaveManager != nullptr) { // +0x2D8
+				Target->SlaveManager->Killed(Owner, nullptr); // 0x6B0AE0
+			}
+			Seam::BuildingClass_Destroyed(static_cast<BuildingClass *>(Target), Owner); // slot 238
+			Target->RegisterDestruction(Owner); // slot 56
+			Target->UnInit();                   // slot 62
+			// Read through the building after UnInit (which only lists it
+			// for deletion).
+			building->Owner->RecheckTechTree = true; // +0x21C; +0x1FC
+		} else {
+			// A unit in a bunker: the bunker (when it is a building) lets
+			// it go.
+			TechnoClass * const bunker = Target->BunkerLinkedItem; // +0x2E4
+			if (bunker != nullptr) {
+				BuildingClass * const asBuilding = bunker->WhatAmI() == AbstractType::Building
+					? static_cast<BuildingClass *>(bunker)
+					: nullptr;
+				// Deliberate change: the executable calls ClearBunker on
+				// null when the linked object is not a building.
+				if (asBuilding != nullptr) {
+					asBuilding->ClearBunker(); // 0x459470
+				}
+			}
+			if (Target->SlaveManager != nullptr) {
+				Target->SlaveManager->Killed(Owner, nullptr);
+			}
+			// Every kind but a building is a FootClass.
+			Seam::FootClass_Destroyed(static_cast<FootClass *>(Target), Owner); // slot 238
+			Target->RegisterDestruction(Owner);
+			Target->UnInit();
+		}
+		if (Owner != nullptr) {
+			Owner->EnterIdleMode(false, true); // slot 289
+		}
+	}
+	// Everything let go; the owner is sent idle again (a second time).
+	Target = nullptr;
+	PrevTemporal = nullptr;
+	NextTemporal = nullptr;
+	SourceSW = nullptr;
+	unknown_pointer_38 = nullptr;
+	if (Owner != nullptr) {
+		Owner->EnterIdleMode(false, true);
+	}
 }

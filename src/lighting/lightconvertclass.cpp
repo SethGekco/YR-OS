@@ -34,34 +34,6 @@ unsigned char const LightConvertClass::DefaultTinted[256] = {
 
 namespace {
 
-// NEEDS ScenarioClass::IonLighting (+0x354C), ScenarioClass::NukeLighting
-// (+0x3564) and ScenarioClass::DominatorLighting (+0x3580): YRpp's
-// LightingStruct, whose first member is the colour the constructor reads
-// (TintStruct Tint: red, green, blue ints at +0x00, +0x04, +0x08).
-// scenario/scenarioclass.h does not declare them and is not this pass's
-// file, so the reads below exist only once it does, under those names
-// (MERGE: then the helpers can go). Both spellings of a TintStruct in this
-// tree are taken: a struct with Red / Green / Blue, or int Tint[3].
-template <typename Lighting>
-void Read_Tint(Lighting const & lighting, int tint[3])
-{
-	if constexpr (requires { lighting.Tint.Red; lighting.Tint.Green; lighting.Tint.Blue; }) {
-		tint[0] = lighting.Tint.Red;
-		tint[1] = lighting.Tint.Green;
-		tint[2] = lighting.Tint.Blue;
-	} else {
-		static_assert(requires { lighting.Tint[2]; },
-			"ScenarioClass's effect lighting has a spelling lightconvertclass.cpp does not know");
-		tint[0] = lighting.Tint[0];
-		tint[1] = lighting.Tint[1];
-		tint[2] = lighting.Tint[2];
-	}
-}
-
-template <typename Scenario>
-constexpr bool Has_Effect_Tints
-	= requires(Scenario const * scenario) { scenario->IonLighting; scenario->NukeLighting; scenario->DominatorLighting; };
-
 enum class ScreenEffect
 {
 	LightningStorm,
@@ -69,32 +41,25 @@ enum class ScreenEffect
 	Dominator,
 };
 
-// The scenario's colour for a running screen effect. Nothing is invented
-// while the fields are missing: the program stops with a message, as a
-// pending seam does.
-template <typename Scenario>
-void Effect_Tint(Scenario const * scenario, ScreenEffect effect, int tint[3])
+// The scenario's colour for a running screen effect: the Tint (red, green,
+// blue ints) of its LightingStruct.
+void Effect_Tint(ScenarioClass const * scenario, ScreenEffect effect, int tint[3])
 {
-	if constexpr (Has_Effect_Tints<Scenario>) {
-		switch (effect) {
-		case ScreenEffect::LightningStorm:
-			Read_Tint(scenario->IonLighting, tint); // +0x354C, +0x3550, +0x3554
-			break;
-		case ScreenEffect::NukeFlash:
-			Read_Tint(scenario->NukeLighting, tint); // +0x3564, +0x3568, +0x356C
-			break;
-		case ScreenEffect::Dominator:
-			Read_Tint(scenario->DominatorLighting, tint); // +0x3580, +0x3584, +0x3588
-			break;
-		}
-	} else {
-		(void)scenario;
-		(void)effect;
-		(void)tint;
-		std::fputs("LightConvertClass::LightConvertClass (0x555DA0) NEEDS ScenarioClass::IonLighting (+0x354C), "
-			"NukeLighting (+0x3564) and DominatorLighting (+0x3580)\n", stderr);
-		std::abort();
+	LightingTint const * source = nullptr;
+	switch (effect) {
+	case ScreenEffect::LightningStorm:
+		source = &scenario->IonLighting.Tint; // +0x354C, +0x3550, +0x3554
+		break;
+	case ScreenEffect::NukeFlash:
+		source = &scenario->NukeLighting.Tint; // +0x3564, +0x3568, +0x356C
+		break;
+	case ScreenEffect::Dominator:
+		source = &scenario->DominatorLighting.Tint; // +0x3580, +0x3584, +0x3588
+		break;
 	}
+	tint[0] = source->Red;
+	tint[1] = source->Green;
+	tint[2] = source->Blue;
 }
 
 // A light component as the 16.16 factor of a row step: thousandths times
@@ -126,8 +91,6 @@ int Wrapping_Multiply(int a, int b)
 }
 
 } // namespace
-
-bool const LightConvertClass::HasScenarioEffectTints = Has_Effect_Tints<ScenarioClass>;
 
 // gamemd 0x555DA0 LightConvertClass::LightConvertClass(BytePalette const *, BytePalette const *, Surface *, int, int, int, bool, unsigned char const *, int)
 LightConvertClass::LightConvertClass(BytePalette const * palette1, BytePalette const * palette2, Surface * surface,

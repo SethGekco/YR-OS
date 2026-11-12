@@ -2,6 +2,19 @@
 
 Matrix3D VoxelRampMatrix[21] = {};
 Matrix3D VoxelDefaultMatrix = {}; // 0xB44318
+Matrix3D VoxelCliffMatrix[4] = {}; // 0xB450B8
+
+// gamemd 0x755C60 GetCliffMatrix(Matrix3D * out, int direction) (?)
+// named by behavior, see the header
+Matrix3D * GetCliffMatrix(Matrix3D * out, int direction)
+{
+	if (direction >= 4) {
+		direction -= 4;
+	}
+	// Twelve dword copies (rep movsd); the output pointer comes back.
+	*out = VoxelCliffMatrix[direction];
+	return out;
+}
 
 // gamemd 0x754BE0 GetVoxelDefaultMatrix(Matrix3D * result) (?)
 // named by behavior, see the header

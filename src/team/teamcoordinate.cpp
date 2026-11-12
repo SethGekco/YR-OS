@@ -453,7 +453,7 @@ bool TeamClass::Regroup()
 				// passed through FootClass 0x4DA020.
 				CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
 				CellStruct adjusted;
-				CellStruct const result = *Seam::FootClass_sub_4DA020(member, &adjusted, &cell);
+				CellStruct const result = *member->sub_4DA020(&adjusted, &cell);
 				member->SetDestination(MapClass::Instance.GetCellAt(result), true);
 			}
 		} else if (member->GetCurrentMission() != Mission::Area_Guard) {

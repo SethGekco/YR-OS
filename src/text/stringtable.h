@@ -6,8 +6,8 @@
 // its value in a parallel array of 16-bit strings, with an optional "extra
 // value" (the speech event) per value. Names and layouts from YRpp's
 // StringTable.h; the methods are converted from gamemd 0x734E60 / 0x734D30 /
-// 0x734FD0. The loader (0x7346A0 / 0x734990) is not converted yet: it needs
-// the CCFileClass reader. Everything is a static of the executable.
+// 0x734FD0 and the loader 0x7346A0 / 0x734990. Everything is a static of
+// the executable.
 
 // One label, 0x28 bytes.
 struct CSFLabel
@@ -68,6 +68,41 @@ public:
 	// (?) Whether a table is loaded (0x734FD0 returns IsLoaded; named by
 	// behavior, YRpp names only the variable).
 	static bool GetIsLoaded();
+
+	// Loads the table once (true at once when IsLoaded). Nothing for a null
+	// or empty name. Otherwise IsLoaded is set (quirk kept: it stays set
+	// when the load then fails), MaxLabelLen cleared, FileName kept and
+	// FilePath made from it: the name up to its last '.', then ".csf". The
+	// file's 0x18-byte header must start with " FSC" (0x43534620): it gives
+	// LabelCount, ValueCount and, for version 2 and up, the Language (0
+	// below that). With both counts non-zero the three tables are made
+	// (zeroed), ReadFile fills them from FilePath, the labels are sorted by
+	// name (the runtime's qsort with _stricmp), the session's wait texts
+	// and the map seed's description are loaded, and the answer is true.
+	// False when the file is missing, cannot be opened, has no proper
+	// header or a count of 0 (and when a table cannot be allocated).
+	static bool LoadFile(char const * fileName);
+
+	// Fills Labels, Values and ExtraValues from `fileName` (sized by
+	// LoadFile): after the 0x18-byte header, labels until the file ends,
+	// each " LBL" (0x4C424C20), its value count, its name's length and the
+	// name (MaxLabelLen keeps the longest length; deliberate: a name of
+	// more than 31 characters is cut to 31, where the original's strcpy
+	// runs past the label's 0x20 bytes), then each value:
+	// " RTS" (0x53545220) or "WRTS" (0x53545257), a length in characters and
+	// that many 16-bit characters, each stored inverted (~). The text is
+	// tidied: spaces at the start of a line, runs of spaces and a space
+	// before a line feed, a tab or the end go. A "WRTS" value carries an
+	// extra value after it: a length and that many bytes, kept (when not
+	// empty) in ExtraValues. Each label's values follow the previous ones.
+	// False when the file is missing or cannot be opened, the header is
+	// short, or a tag is wrong (what was read stays); true otherwise, even
+	// for a file with no labels.
+	static bool ReadFile(char const * fileName);
+
+	static int Language;                    // 0x845728 the table's language id, 10 (Unknown) until a table is read
+	static char const * FileName;           // 0xB1CF68 the name LoadFile was given (the caller's string)
+	static char FilePath[0x104];            // 0xB13EB0 that name with ".csf" for its extension (the original's buffer is larger and unchecked)
 
 	static int MaxLabelLen;                 // 0xB1CF58
 	static int LabelCount;                  // 0xB1CF6C

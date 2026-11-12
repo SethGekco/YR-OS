@@ -1,6 +1,9 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/vectorclass.h"
+
+struct AudioLevelsTag;
 
 class HouseClass;
 class MPGameModeClass;
@@ -15,7 +18,7 @@ enum class GameMode : int
 };
 
 // The options a multiplayer game is set up with (YRpp GameOptionsType,
-// SessionClass::Config at +0x18). Only Bases is declared; the bytes at
+// SessionClass::Config at +0x18). Only Bases and AIPlayers are declared; the bytes at
 // +0x10 .. +0x14 (BridgeDestruction, Crates, ShortGame, SWAllowed,
 // BuildOffAlly) are read through Unsorted::SWAllowed and
 // Unsorted::BuildOffAlly (game/globals.h) until the struct is completed
@@ -34,13 +37,14 @@ struct AISlotsStruct
 struct GameOptionsType
 {
 	bool Bases = false;  // +0x08  0xA8B258: players start with a base (an MCV)
+	int AIPlayers = 0;   // +0x24  0xA8B274: how many computer players the game adds
 	AISlotsStruct AISlots; // +0x2C  (the session's +0x44)
 };
 
 // The multiplayer/session state (global instance at 0xA8B238). Only the
 // fields the converted functions read are declared; names from YRpp's
 // SessionClass.h (MasterPlayerID and MasterPlayerName from its accessors).
-// Converted from gamemd 0x69BBE0 / 0x697E70.
+// Converted from gamemd 0x69BBE0 / 0x697E70 / 0x6977C0.
 class SessionClass
 {
 public:
@@ -74,6 +78,34 @@ public:
 	// The one session.
 	static SessionClass Instance; // 0xA8B238
 
+	// (YRpp: Resume) The game picks up after a dialog: nothing when a
+	// frame is running already (InGameFrameActive) or no game is
+	// (Game::IsActive). Otherwise InGameFrameActive is set, the game
+	// speed saved in SavedGameSpeed unless one is saved, and a campaign
+	// played at speed 2. Unless the scenario has the input locked already
+	// it is locked (ScenarioClass::LockUserInput) until three frames from
+	// now (InputUnlockFrame). The mouse is captured unless it is, and the
+	// level set at PausedLevels turned up to full (0x4000, at once).
+	void Resume();
+
+	// (?) The game speed Resume saved, -1 when none is (the pause routine
+	// 0x69BB40 puts it back). Named by behavior.
+	static int SavedGameSpeed; // 0x83ED20
+
+	// (?) The level set Resume turns up to full and the pause routine
+	// sets again (the pointer at 0x87E758, one of the eight sets the
+	// sound system's start 0x406B10 makes; null until then). Named by
+	// behavior; it lives here until the audio code declares it (MERGE).
+	static AudioLevelsTag * PausedLevels; // 0x87E758
+
+	// (?) The four texts of the connection wait choices, TXT_CWAIT_STAR70,
+	// TXT_CWAIT_70NUM, TXT_CWAIT_1170 and TXT_CUSTOM (the pointers at
+	// 0x83ED04), each looked up in the string table and copied with the
+	// runtime's _wcsdup (malloc) onto WaitTexts; a copy the list cannot
+	// take (full and unable to grow) is lost (quirk kept). Named by
+	// behavior; StringTable::LoadFile calls it.
+	void LoadWaitTexts();
+
 	int GameMode;                 // +0x00    a GameMode value; 0 is Campaign, which the house functions test
 	MPGameModeClass * MPGameMode; // +0x04    the multiplayer game mode being played, null without one
 	GameOptionsType Config;       // +0x18
@@ -95,6 +127,7 @@ public:
 	// Named by behavior.
 	bool AnimateLanMessages;      // +0x1FC0  0xA8D1F8
 	bool AnimateInternetMessages; // +0x1FC1  0xA8D1F9
+	DynamicVectorClass<WideChar *> WaitTexts; // +0x292C (?) malloc'd; the destructor (0x697840, not converted) frees them with free
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
 	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none

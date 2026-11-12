@@ -37,6 +37,19 @@ struct Quaternion
 	// plain words into `result`. Named by behavior.
 	Quaternion * Assign(Quaternion * result, Quaternion const & other);
 
+	// (?) The address of part `index` (0 X, 1 Y, 2 Z, 3 W); the index is
+	// not checked, as in the original. Named by behavior.
+	float * Component(int index);
+
+	// (?) The product a * b (the vector part a.W b + b.W a + a x b, the
+	// scalar a.W b.W - a . b) divided by its squared length when that is
+	// not 0, written to `result` and returned. Quirk kept: divided by the
+	// squared length, not the length. The x87 arithmetic is followed
+	// (fpu.h: each step chopped to double, each store to float). A
+	// __fastcall free function in the original (`result` in ECX, `a` in
+	// EDX, `b` on the stack). Named by behavior.
+	static Quaternion * Multiply(Quaternion * result, Quaternion const * a, Quaternion const * b);
+
 	float X;  // +0x00
 	float Y;  // +0x04
 	float Z;  // +0x08

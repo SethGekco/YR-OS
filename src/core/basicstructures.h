@@ -97,6 +97,10 @@ inline bool operator==(Point2D const & left, Point2D const & right)
 }
 RectangleStruct operator-(RectangleStruct const & rectangle, Point2D const & offset);
 
+// The sum of two points, component by component (the blitters add a
+// rectangle's corner to its clip rectangle's with it).
+Point2D operator+(Point2D const & left, Point2D const & right);
+
 // (?) The length of a Point2D as the game's table square root, truncated;
 // named by behavior (YRpp's Vector2D::Magnitude returns a double).
 int Magnitude(Point2D const & point);

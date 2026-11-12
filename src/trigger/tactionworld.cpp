@@ -24,6 +24,7 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
+#include "movie/movie.h"
 #include "pending/seams_execute.h"
 #include "pending/seams_middle.h"
 #include "radar/radarclass.h"
@@ -42,6 +43,7 @@
 #include "techno/technoclass.h"
 #include "text/stringtable.h"
 #include "trigger/tagclass.h"
+#include "ui/ownerdraw.h"
 #include "trigger/triggerclass.h"
 #include "types/technotypeclass.h"
 #include "types/weapontypeclass.h"
@@ -346,11 +348,11 @@ bool TActionClass::PlayMovie(HouseClass *, ObjectClass *, TriggerClass *, CellSt
 {
 	Seam::sub_72DDB0(); // 0x72DDB0
 	WWMouseClass::Instance->ReleaseMouse(); // slot 5 (+0x14) on 0x887640
-	Seam::sub_6842F0(false); // 0x6842F0
-	Seam::sub_5BF260(Value, -1, 1, 1, 1); // 0x5BF260; +0x90
-	Seam::sub_6842F0(true);
+	ScenarioClass::ToggleDisplayMode(false); // 0x6842F0 (the flag in CL)
+	Game::PlayMovieByIndex(Value, -1, 1, 1, 1); // 0x5BF260; +0x90
+	ScenarioClass::ToggleDisplayMode(true);
 	WWMouseClass::Instance->CaptureMouse(); // slot 6 (+0x18)
-	Seam::sub_72DEF0(); // 0x72DEF0
+	OwnerDraw::UnloadFrame(); // 0x72DEF0
 	return true;
 }
 

@@ -34,6 +34,10 @@ public:
 	// own (0x889F20 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
+	// The index in Array of the type whose ID is `name` (compared without
+	// case), or -1; a null name answers -1.
+	static int FindIndex(char const * name);
+
 	int ArrayIndex = -1; // +0xDF8
 	bool Landable = false; // +0xE0A
 	// AirportBound=: the aircraft needs a free dock on an airport, so the

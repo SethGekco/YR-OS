@@ -54,6 +54,26 @@ AbstractTypeClass::AbstractTypeClass(char const * id)
 	Array.AddItem(this);
 }
 
+AbstractTypeClass::AbstractTypeClass(NoInit tag)
+	: AbstractClass(tag) // 0x4101C0
+{
+	ConstructNoInit();
+}
+
+// gamemd 0x410960 AbstractTypeClass::AbstractTypeClass(noinit_t)
+void AbstractTypeClass::ConstructNoInit()
+{
+	// (The original runs AbstractClass's no-init constructor, 0x4101C0, and
+	// stores the four vtable pointers 0x7E2000, 0x7E1FE4, 0x7E1FDC,
+	// 0x7E1FD4 first: the compiler's part, or the caller's when this runs
+	// in place.)
+	if (UINameLabel[0] != '\0') { // +0x3D
+		UIName = StringTable::LoadString(UINameLabel, nullptr, "D:\\ra2mdpost\\AbsType.cpp", 0x7F); // +0x60; 0x734E60
+	} else {
+		UIName = EmptyUIName; // 0x887734
+	}
+}
+
 // The destructor and, in the vtable (slot 8), its deleting variant, which
 // holds the same body inlined. The AbstractClass part that follows only
 // puts the base vtable pointers back (0x4101F0, the same bytes as the

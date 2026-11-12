@@ -4,12 +4,16 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
+#include "drawing/shapedraw.h"
+#include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "graphics/matrix3dmath.h"
 #include "graphics/motlib.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
 #include "graphics/voxlib.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "pending/seams_lower.h"
@@ -20,6 +24,7 @@
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
+#include "ui/shapebuttonclass.h"
 
 SHPStruct * BuildingClass::BuildingZShape = nullptr; // 0x89DDBC
 
@@ -485,6 +490,40 @@ void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
 	if (!behind && turretAnim != nullptr) {
 		DrawTurretAnim(turretAnim);
 	}
+}
+
+// gamemd 0x43E7B0 BuildingClass::DrawInfoTipAndSpiedSelection(Point2D *, RectangleStruct *)
+void BuildingClass::DrawInfoTipAndSpiedSelection(Point2D const * location, RectangleStruct const * bounds)
+{
+	CellStruct cell;
+	GetMapCoords(&cell); // slot 110; the answer is not read
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (IsSelected) { // +0x83
+		if (Owner->IsAlliedWith(player)
+			|| (DisplayProductionTo & (1u << (player->Type->ArrayIndex & 0x1F))) != 0) { // +0x210; +0x34, +0xB8
+			Point2D const corner{location->X - 10, location->Y + 10};
+			Seam::TechnoClass_DrawExtraInfo(this, &corner, location, bounds); // slot 278
+		}
+	}
+	if ((DisplayProductionTo & (1u << (player->Type->ArrayIndex & 0x1F))) == 0 || !IsSelected) {
+		return;
+	}
+	FactoryClass * factory;
+	if (Owner->IsControlledByHuman()) {
+		factory = Owner->GetPrimaryFactory(Type->Factory, Type->Naval, 0); // +0xEB8, +0xCCE
+	} else {
+		factory = Factory; // +0x524
+	}
+	if (factory == nullptr) {
+		return;
+	}
+	TechnoClass * const product = factory->GetObject();
+	if (product == nullptr) {
+		return;
+	}
+	SHPStruct * const cameo = product->GetTechnoType()->GetCameo(); // slots 33 and 38
+	CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, cameo, 0, location, bounds, 0xE00, nullptr, 0, 0,
+		1000, 0, nullptr, 0, 0, 0); // 0x887314, 0x87F6C4
 }
 
 // gamemd 0x458810 BuildingClass::GetVoxelBarrelOffsetMatrix(Matrix3D &)

@@ -41,6 +41,14 @@ RectangleStruct operator-(RectangleStruct const & rectangle, Point2D const & off
 	return RectangleStruct{rectangle.X - offset.X, rectangle.Y - offset.Y, rectangle.Width, rectangle.Height};
 }
 
+// gamemd 0x437F10 Point2D::operator+(Point2D const &) const
+Point2D operator+(Point2D const & left, Point2D const & right)
+{
+	// A thiscall with a hidden result: the argument's X plus this X, then
+	// the same for Y.
+	return Point2D(right.X + left.X, right.Y + left.Y);
+}
+
 // gamemd 0x4C1B50 Point2D::Magnitude() const (?)
 int Magnitude(Point2D const & point)
 {

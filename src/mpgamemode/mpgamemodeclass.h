@@ -384,15 +384,15 @@ public:
 	bool vt_entry_40() override { return true; }
 };
 
-// Megawealth (RTTI name Megawealth, vtable 0x7EE5F4). Slot 35 (0x5C9430)
-// calls MapClass's 0x577F30, not converted.
+// Megawealth (RTTI name Megawealth, vtable 0x7EE5F4).
 class MPMegawealthClass : public MPGameModeClass
 {
 public:
 	~MPMegawealthClass() override;
 
-	// Slot 35 (+0x8C): 0x5C9430, not converted.
-	bool vt_entry_8C() override = 0;
+	// Slot 35 (+0x8C): the whole map is mapped for the player
+	// (MapClass::ClearShroud with no house, on the global map). True.
+	bool vt_entry_8C() override;
 };
 
 // Unholy alliance (RTTI name UnholyAlliance, vtable 0x7EE814): the mode is

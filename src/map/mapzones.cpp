@@ -223,6 +223,10 @@ bool DynamicVectorClass<SubzoneConnectionStruct>::SetCapacity(int capacity, Subz
 template void DynamicVectorClass<SubzoneConnectionStruct>::Clear();
 // gamemd 0x5892D0 DynamicVectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const
 template int DynamicVectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const;
+// gamemd 0x588CC0 VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const;
+// gamemd 0x5890B0 DynamicVectorClass<SubzoneConnectionStruct>::~DynamicVectorClass() (deleting)
+template VectorClass<SubzoneConnectionStruct>::~VectorClass();
 
 // ---------------------------------------------------------------------------
 // SubzoneTrackingStruct and its vectors.
@@ -388,6 +392,9 @@ template bool VectorClass<SubzoneTrackingStruct>::operator==(VectorClass<Subzone
 template int VectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const;
 // gamemd 0x589C10 DynamicVectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const
 template int DynamicVectorClass<SubzoneTrackingStruct>::FindItemIndex(SubzoneTrackingStruct const &) const;
+// gamemd 0x589A30 VectorClass<SubzoneTrackingStruct>::GetItemIndex(SubzoneTrackingStruct const *) const
+// gamemd 0x588DE0 VectorClass<SubzoneTrackingStruct>::GetItemIndex(SubzoneTrackingStruct const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SubzoneTrackingStruct>::GetItemIndex(SubzoneTrackingStruct const *) const;
 
 // ---------------------------------------------------------------------------
 // The hash buckets. The template's bodies with the entry's comparison (the
@@ -441,6 +448,54 @@ template bool VectorClass<HashObject<unsigned, unsigned>>::operator==(VectorClas
 template int VectorClass<HashObject<unsigned, unsigned>>::FindItemIndex(HashObject<unsigned, unsigned> const &) const;
 // gamemd 0x58A230 DynamicVectorClass<HashObject<unsigned int, unsigned int>>::FindItemIndex(HashObject<unsigned int, unsigned int> const &) const
 template int DynamicVectorClass<HashObject<unsigned, unsigned>>::FindItemIndex(HashObject<unsigned, unsigned> const &) const;
+// gamemd 0x58A7B0 VectorClass<HashObject<unsigned int, unsigned int>>::Clear()
+template void VectorClass<HashObject<unsigned, unsigned>>::Clear();
+// gamemd 0x588F60 DynamicVectorClass<HashObject<unsigned int, unsigned int>>::Clear()
+template void DynamicVectorClass<HashObject<unsigned, unsigned>>::Clear();
+// gamemd 0x58A820 VectorClass<HashObject<unsigned int, unsigned int>>::GetItemIndex(HashObject<unsigned int, unsigned int> const *) const
+// gamemd 0x588F90 VectorClass<HashObject<unsigned int, unsigned int>>::GetItemIndex(HashObject<unsigned int, unsigned int> const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<HashObject<unsigned, unsigned>>::GetItemIndex(HashObject<unsigned, unsigned> const *) const;
+// gamemd 0x58AB30 VectorClass<HashObject<unsigned int, unsigned int>>::~VectorClass() (deleting)
+template VectorClass<HashObject<unsigned, unsigned>>::~VectorClass();
+// gamemd 0x58A9F0 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::Clear()
+template void VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::Clear();
+// gamemd 0x588FD0 DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::Clear()
+template void DynamicVectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::Clear();
+// gamemd 0x58AA60 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::GetItemIndex(HashObject<unsigned int, SubzoneConnectionStruct> const *) const
+// gamemd 0x589000 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::GetItemIndex(HashObject<unsigned int, SubzoneConnectionStruct> const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::GetItemIndex(
+	HashObject<unsigned, SubzoneConnectionStruct> const *) const;
+// gamemd 0x58AB80 VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>::~VectorClass() (deleting)
+template VectorClass<HashObject<unsigned, SubzoneConnectionStruct>>::~VectorClass();
+// (The array-deleting destructors of the two bucket vectors, 0x58A630 and
+// 0x58A840, are HashTable's `delete[] Buckets`: not claimed here.)
+
+// ---------------------------------------------------------------------------
+// The vectors of PassabilityType (the executable's list of each zone's
+// kind; Update_Pathfinding_1 keeps it in a DynamicVectorClass<int>, the
+// same bytes): the template's bodies.
+// gamemd 0x58AA90 VectorClass<PassabilityType>::~VectorClass() (deleting)
+// gamemd 0x58AAE0 DynamicVectorClass<PassabilityType>::~DynamicVectorClass() (deleting)
+template VectorClass<PassabilityType>::~VectorClass();
+// gamemd 0x589EB0 VectorClass<PassabilityType>::operator==(VectorClass<PassabilityType> const &) const
+template bool VectorClass<PassabilityType>::operator==(VectorClass<PassabilityType> const &) const;
+// gamemd 0x589EF0 VectorClass<PassabilityType>::SetCapacity(int, PassabilityType *)
+template bool VectorClass<PassabilityType>::SetCapacity(int, PassabilityType *);
+// gamemd 0x58A030 DynamicVectorClass<PassabilityType>::SetCapacity(int, PassabilityType *)
+template bool DynamicVectorClass<PassabilityType>::SetCapacity(int, PassabilityType *);
+// gamemd 0x589FA0 VectorClass<PassabilityType>::Clear()
+template void VectorClass<PassabilityType>::Clear();
+// gamemd 0x588F00 DynamicVectorClass<PassabilityType>::Clear()
+template void DynamicVectorClass<PassabilityType>::Clear();
+// gamemd 0x589FD0 VectorClass<PassabilityType>::FindItemIndex(PassabilityType const &) const
+template int VectorClass<PassabilityType>::FindItemIndex(PassabilityType const &) const;
+// gamemd 0x58A0E0 DynamicVectorClass<PassabilityType>::FindItemIndex(PassabilityType const &) const
+template int DynamicVectorClass<PassabilityType>::FindItemIndex(PassabilityType const &) const;
+// gamemd 0x58A010 VectorClass<PassabilityType>::GetItemIndex(PassabilityType const *) const
+// gamemd 0x588F30 VectorClass<PassabilityType>::GetItemIndex(PassabilityType const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<PassabilityType>::GetItemIndex(PassabilityType const *) const;
+// gamemd 0x588F50 VectorClass<PassabilityType>::GetItem(int) const
+template PassabilityType VectorClass<PassabilityType>::GetItem(int) const;
 
 // gamemd 0x589E20 MapClass::AddSubzoneConnection(HashTable<unsigned int, SubzoneConnectionStruct> *, int, HashObject<unsigned int, SubzoneConnectionStruct> const *) (?)
 bool MapClass::AddSubzoneConnection(HashTable<unsigned, SubzoneConnectionStruct> * table, int bucket,

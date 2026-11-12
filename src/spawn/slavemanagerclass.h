@@ -33,11 +33,8 @@ struct SlaveControl
 // AbstractClass (0x24 bytes) followed by the fields below; of the embedded
 // DynamicVectorClass<SlaveControl*> SlaveNodes at +0x38 only Items and
 // Count are declared. The vtable at 0x7F31F8 has AbstractClass's 24 slots.
-// Not converted, answering AbstractClass's bodies meanwhile (MERGE): Load
-// 0x6B1170 (slot 5), Save 0x6B1300 (slot 6), the destructor 0x6B1390
-// (slot 8) and Update 0x6AF5F0 (slot 23, waits for 0x6AF6C0 and 0x6AFD60).
-// The constructor (0x6AF1A0) is not converted either: a test
-// value-initializes the object.
+// Not converted, answering AbstractClass's body meanwhile (MERGE): Update
+// 0x6AF5F0 (slot 23, waits for 0x6AF6C0 and 0x6AFD60).
 class SlaveManagerClass : public AbstractClass
 {
 public:
@@ -64,6 +61,17 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14), IPersistStream: Internal_Load, then the loading
+	// constructor (the node vector emptied, the respawn timer restarted
+	// at 0 frames), the node count and each node's 0x14 bytes read into a
+	// new node; then every node's slave, the owner and the slave type go
+	// to the swizzle manager. The last read's result.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): Internal_Save, the node count and each node's 0x14
+	// bytes; stops at the first failed write. The last write's result.
+	long Save(IStream * stream, int clearDirty) override;
 
 	// Slot 13 (+0x34): AbstractClass's, then the manager's state and every
 	// node's, last node first.
@@ -126,6 +134,10 @@ public:
 	// Slot 8 (+0x20): frees the nodes (last first; the slaves are not
 	// touched), empties the vector and leaves Array.
 	~SlaveManagerClass() override;
+
+	// Not game functions: the saved-game image (AbstractClass).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Every slave manager: the vector at 0xB0B5F0 (the generated
 	// SlaveManagerClass_Array of game/initialvalues.h).

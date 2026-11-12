@@ -92,6 +92,11 @@ int main()
 	// An empty list finds nothing.
 	one.Unlink();
 	two.Unlink();
+	// The destructor (0x5B4630) frees the name, the directory and an
+	// allocated body: these are the test's own.
+	one.FileName = two.FileName = nullptr;
+	one.Headers = two.Headers = nullptr;
+	one.Buffer = two.Buffer = nullptr;
 	Check("empty list", !MixFileClass::Offset("RULESMD.INI", &data, &mix, &offset, &length));
 
 	// The cache tree: equal or smaller ids go left.

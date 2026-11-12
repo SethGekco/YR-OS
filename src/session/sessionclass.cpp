@@ -103,3 +103,64 @@ void SessionClass::SetColor(int color, bool random)
 	PlayerColor = Color;  // +0x15C
 	unknown_160 = Color2; // +0x160
 }
+
+#include "text/stringtable.h"
+
+#include <cstdlib>
+
+// gamemd 0x6977C0 SessionClass::LoadWaitTexts() (?)
+void SessionClass::LoadWaitTexts()
+{
+	static char const * const labels[4] = {
+		"TXT_CWAIT_STAR70", "TXT_CWAIT_70NUM", "TXT_CWAIT_1170", "TXT_CUSTOM", // 0x83ED04
+	};
+	for (char const * label : labels) {
+		WideChar const * const text = StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\Session.CPP", 0x251); // 0x734E60
+		// _wcsdup (0x7DDE13): wcslen, malloc, wcscpy; null when malloc fails.
+		std::size_t length = 0;
+		while (text[length] != 0) {
+			++length;
+		}
+		WideChar * const copy = static_cast<WideChar *>(std::malloc((length + 1) * sizeof(WideChar)));
+		if (copy != nullptr) {
+			for (std::size_t i = 0; i <= length; ++i) {
+				copy[i] = text[i];
+			}
+		}
+		// DynamicVectorClass::AddItem inlined (+0x292C): grown by its
+		// increment through the SetCapacity slot when full.
+		WaitTexts.AddItem(copy);
+	}
+}
+
+#include "audio/volumestruct.h"
+#include "game/gameoptionsclass.h"
+#include "game/globals.h"
+#include "ui/wwmouseclass.h"
+
+int SessionClass::SavedGameSpeed = -1;             // 0x83ED20
+AudioLevelsTag * SessionClass::PausedLevels = nullptr; // 0x87E758
+
+// gamemd 0x69BAB0 SessionClass::Resume()
+void SessionClass::Resume()
+{
+	if (InGameFrameActive || !Game::IsActive) { // +0x30D8; 0xA8E9A0
+		return;
+	}
+	InGameFrameActive = true;
+	if (SavedGameSpeed == -1) {
+		SavedGameSpeed = GameOptionsClass::Instance.GameSpeed; // 0xA8EB60
+	}
+	if (GameMode == static_cast<int>(::GameMode::Campaign)) { // +0x00
+		GameOptionsClass::Instance.GameSpeed = 2;
+	}
+	if (!ScenarioClass::Instance->UserInputLocked) { // 0xA8B230; +0x35A2
+		ScenarioClass::LockUserInput();                                   // 0x684240
+		ScenarioClass::InputUnlockFrame = Unsorted::CurrentFrame + 3;    // 0xB07784; 0xA8ED84
+	}
+	if (!WWMouseClass::Instance->IsCaptured()) { // 0x887640; slot 7
+		WWMouseClass::Instance->CaptureMouse();   // slot 6
+	}
+	// A tail jump; the pointer is not checked.
+	PausedLevels->Volume.Set(0x4000); // 0x407150
+}

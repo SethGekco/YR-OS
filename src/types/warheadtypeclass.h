@@ -31,32 +31,62 @@ public:
 	// gamemd 0x75E500 WarheadTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WarheadType; }
 
+	// Slot 13 (+0x34): AbstractTypeClass's part, then the keys that decide
+	// the game in the executable's order: the flags from Wall to
+	// CLDisableBlue (WallAbsoluteDestroyer and PenetratesBunker left out),
+	// the deformation, the shake, the locomotor's 16 bytes, the eleven
+	// Verses, the explosion count and InfDeath.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	double Deform = 0.0;       // +0x98
 	double Verses[11] = {};    // +0xA0  damage multiplier per armor (YRpp Armor order)
 	double ProneDamage = 1.0;  // +0xF8
-	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first
+	int DeformTreshold = 0;    // +0x100 YRpp's spelling
+	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first (Count +0x114)
+	int InfDeath = 0;          // +0x120 YRpp InfDeath: how an infantry it kills dies
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
+	bool CausesDelayKill = false; // +0x130 YRpp's name: a building that may be (EligibleForDelayKill) goes on a timer instead of dying
+	int DelayKillFrames = 0;   // +0x134 YRpp's name: that timer at the centre of the blast
+	float DelayKillAtMax = 0.0f; // +0x138 YRpp's name: the factor on it at the edge (CellSpread)
 	float CombatLightSize = 0.0f; // +0x13C the size of the blast's flash, as a fraction of the damage's own (MapClass::FlashbangWarheadAt)
 	// YRpp declares it a ParticleTypeClass *; MapClass::DamageArea hands it
 	// to the ParticleSystemClass constructor as its type.
 	ParticleSystemTypeClass * Particle = nullptr; // +0x140 the particle system a blast starts
 	bool Wall = false;         // +0x144 the blast destroys walls
 	bool WallAbsoluteDestroyer = false; // +0x145 a wall hit goes at once, whatever its strength
+	bool PenetratesBunker = false; // +0x146 YRpp's name: the blast reaches a bunker's occupant
 	bool Wood = false;         // +0x147 the blast damages wooden (armor 6) walls
 	bool Tiberium = false;     // +0x148 the blast sets off ore that needs it (see MapClass::DamageArea)
+	bool unknown_bool_149 = false; // +0x149 YRpp's name
 	bool Sparky = false;       // +0x14A YRpp's name: a hit on a building throws sparks (BuildingClass::ReceiveDamage)
+	bool Sonic = false;        // +0x14B
+	bool Fire = false;         // +0x14C
 	bool Rocker = false;       // +0x14E the blast rocks the vehicles around it
 	bool Conventional = false; // +0x14D
+	bool DirectRocker = false; // +0x14F
 	bool Bright = false;       // +0x150 the blast lights the ground up
+	bool CLDisableRed = false;   // +0x151
+	bool CLDisableGreen = false; // +0x152
+	bool CLDisableBlue = false;  // +0x153
 	bool EMEffect = false;     // +0x154
 	bool MindControl = false;  // +0x155  the weapon takes its target over (TechnoClass::Init gives the object a CaptureManager)
+	bool Poison = false;       // +0x156  YRpp's name: ImmuneToPoison types take none of it
 	bool IvanBomb = false;     // +0x157  the weapon attaches a bomb
 	bool ElectricAssault = false; // +0x158  the weapon overpowers a tesla coil
 	bool Parasite = false;     // +0x159  the weapon is a parasite (a foot gets its ParasiteClass)
 	bool Temporal = false;     // +0x15A  the weapon warps its target out (the object gets a TemporalClass)
 	bool IsLocomotor = false;  // +0x15B  the weapon moves its target (a locomotor warhead)
+	ClassID Locomotor{};       // +0x15C  the locomotor class id it gives
 	bool Airstrike = false;    // +0x16C  the weapon calls an air strike
 	bool Psychedelic = false;  // +0x16D  the weapon drives its target berserk
 	bool BombDisarm = false;   // +0x16E  the weapon removes an attached bomb
+	bool Radiation = false;    // +0x177  YRpp's name: ImmuneToRadiation types take none of it
+	bool PsychicDamage = false; // +0x178 YRpp's name: ImmuneToPsionicWeapons types take none of it
+	bool AffectsAllies = false; // +0x179 YRpp's name: without it an ally's weapon does nothing
+	bool Veinhole = false;     // +0x17B
+	int ShakeXlo = 0;          // +0x17C  the screen shake's range, in pixels
+	int ShakeXhi = 0;          // +0x180
+	int ShakeYlo = 0;          // +0x184
+	int ShakeYhi = 0;          // +0x188
 };

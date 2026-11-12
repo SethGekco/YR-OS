@@ -82,12 +82,6 @@ public:
 	// LightConvert. Defined in cell/celllighting.cpp. Named by behavior.
 	static void ResetAll();
 
-	// False while scenario/scenarioclass.h does not declare the three
-	// effect colours the constructor reads (see lightconvertclass.cpp):
-	// until then a constructor call during a screen effect stops the
-	// program with a message naming them.
-	static bool const HasScenarioEffectTints;
-
 	static DynamicVectorClass<LightConvertClass *> Array; // 0x87F698
 
 	// (?) The display's colour mode as Drawing::GetColorMode gave it the

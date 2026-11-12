@@ -4,7 +4,7 @@
 
 // A two-state button (YRpp ToggleClass.h): a ControlClass (0x2C bytes)
 // with the pressed and on flags. Converted from the functions at 0x723EA0 /
-// 0x723EB0 / 0x723E60.
+// 0x723EB0 / 0x723E60 / 0x723EC0.
 class ToggleClass : public ControlClass
 {
 public:
@@ -18,6 +18,17 @@ public:
 
 	void TurnOn();
 	void TurnOff();
+
+	// Slot 31: first, with no event, IsPressed follows whether the mouse
+	// (WWMouseClass::Instance, unchecked) is over the button (unsigned
+	// compares), a redraw asked (slot 18) when it changes; then the sticky
+	// handling (slot 30). A press (0x11): pressed, a redraw, ControlClass's
+	// action without the press bits, `*key` cleared; true. A release
+	// (0x44) while pressed: unpressed and a redraw; over the button,
+	// ToggleType 1 flips IsOn and ToggleType 2 turns it on. A release while
+	// not pressed is dropped from `flags`. Then ControlClass's action.
+	// Quirk: ControlClass is always handed modifier 0, whatever came in.
+	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
 
 	bool IsPressed = false;  // +0x2C
 	bool IsOn = false;       // +0x2D

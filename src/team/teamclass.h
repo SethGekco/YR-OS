@@ -269,6 +269,26 @@ public:
 	// behavior.
 	static void SuspendTeams(int priority, HouseClass * house);
 
+	// Slot 23 (+0x5C), the team's logic frame (YRpp AI). A suspended team
+	// waits out SuspendTimer; one that needs to disappear is recalculated
+	// first (and is gone when that says so). A team that is not moving
+	// sets out at full strength or when forced active; a moving one that
+	// is under strength regroups near its base. The center is recomputed
+	// while reforming or moving or without one; members are recruited
+	// for the task force while the team is not moving (or is under full
+	// strength with a Reinforce type), unless a human's team has been at
+	// full strength. A team without members that has been at full
+	// strength, or a multiplayer one older than [General]
+	// DissolveUnfilledTeamDelay, raises event 0x17 on every logic tag
+	// when it was leaving the map and deletes itself. A team that is not
+	// moving coordinates its move; a reforming or under strength one, or
+	// one whose first member is warping in, regroups (IsReforming
+	// follows). Otherwise a completed step moves the script on (the team
+	// deletes itself at the script's end) and the current action is
+	// carried out: most actions through the Step_ handlers below, the
+	// rest here. Unknown actions (above 64) do nothing.
+	void Update() override;
+
 	// The script-step handlers (wave 12t). Each takes the current step
 	// (a copy of the script's action and argument) and whether this is the
 	// step's first pass, as TeamClass's AI (0x6E9140) hands them; most mark
@@ -352,6 +372,80 @@ public:
 	// (?) The same for a building of the leader's own house (FindOwnBuilding),
 	// looked for on the first pass only; done without a focus.
 	void Step_MoveToOwnBuilding(ScriptActionNode * action, bool firstPass);
+
+	// The script-step handlers of wave 12b. Named by behavior.
+
+	// (?) Attacks a quarry: without a queued focus, the leader's greatest
+	// threat of the kinds QuarryToThreat gives for `action` Argument
+	// (around the leader, only the chosen enemy's when the type is
+	// OnlyTargetHouseEnemy) becomes the target. Done when there is no
+	// target or no member needs no ammunition or still has some; the team
+	// attacks in any case.
+	void Step_AttackQuarry(ScriptActionNode * action, bool firstPass);
+	// (?) Patrols to waypoint `action` Argument: it is the target on the
+	// first pass, and again whenever there is no focus while the argument
+	// is a waypoint number (below 702). Every PatrolScan * 900 frames the
+	// leader's greatest threat of any kind (1) around it is the target
+	// (none: the waypoint stays when it is the focus, else no target).
+	// Attacks an object focus, else moves.
+	void Step_PatrolToWaypoint(ScriptActionNode * action, bool firstPass);
+	// (?) Gives every member mission `action` Argument: stragglers gather;
+	// an active member without target or destination farther than twice
+	// the stray distance from the spawn cell goes back there (not for
+	// Area_Guard); one without either takes the mission when it is not
+	// on it (a Guard step leaves an Unloading member alone).
+	void Step_DoMission(ScriptActionNode * action, bool firstPass);
+	// (?) The leader's house uses its iron curtain (the first superweapon
+	// of kind 1) on the spawn cell when it is ready and the power is
+	// full; without it, or one that is not present, or one charged past
+	// 1 - AIMinorSuperReadyPercent, the step is done.
+	void Step_IronCurtainMe(ScriptActionNode * action, bool firstPass);
+	// (?) The leader's house chronoshifts the team (the last superweapons
+	// of kinds 3 and 4: the sphere on the spawn cell, the warp on the
+	// target) to the building FindBuilding picks of BuildingType
+	// (Argument & 0xFFFF) by mode (Argument >> 16) among the leader's
+	// enemy's, which becomes the target; the step is then done. As
+	// Step_IronCurtainMe while the sphere is not ready.
+	void Step_ChronoshiftToBuilding(ScriptActionNode * action, bool firstPass);
+	// (?) The same, to the leader's greatest threat of the quarry
+	// `action` Argument.
+	void Step_ChronoshiftToTarget(ScriptActionNode * action, bool firstPass);
+	// (?) Script action 48. Without a target house, one of the owner's
+	// scout nodes not yet preferred is picked at random as Target, and
+	// the team moves next to one of its buildings picked at random (or,
+	// when it has none, the house is preferred and Target dropped). With
+	// one, a leader that is neither moving nor about to prefers it and
+	// drops it. Done only when no node was left to pick.
+	void Step_Scout(ScriptActionNode * action, bool firstPass);
+	// (?) Script action 53. On the first pass the team moves to a free
+	// 3 x 3 place AISafeDistance cells from the leader's enemy's base
+	// centre toward its own (or toward the leader without a base). Done
+	// at once without a leader, an enemy or an enemy base.
+	void Step_GatherAtEnemyBase(ScriptActionNode * action, bool firstPass);
+	// (?) Script action 54. On the first pass the team moves to a free
+	// 3 x 3 place AISafeDistance cells from its own base centre toward the
+	// leader's enemy's (a random direction without an enemy).
+	void Step_RegroupAtBase(ScriptActionNode * action, bool firstPass);
+	// (?) The regroup of a team under strength (TeamClass::AI while
+	// IsUnderStrength): no longer moving, the script's mission cleared;
+	// without members the spawn cell goes. Otherwise the centre
+	// (CalcCenter, or the closest member) becomes the spawn cell, and the
+	// team moves to the place the leader finds 2 to 4 cells past the
+	// owner's unarmed building of least (threat there + 1) x distance from
+	// it (halved for a repair depot), or to the spawn cell's own cell.
+	void RegroupNearBase();
+	// (?) Script action 9. Stragglers are gathered; every active vehicle
+	// that unpacks into a building is deployed (Unload) where the building
+	// may stand, or has what stands in the way scattered first; simple
+	// deployers and deploying infantry are asked to Unload. Done once no
+	// member unpacks into a building.
+	void Step_Deploy(ScriptActionNode * action, bool firstPass);
+	// (?) Script actions 35 and 36: the map's shroud is reset
+	// (MapClass::ResetShroud) or cleared (ClearShroud) without a house,
+	// and the step is done. TeamClass::AI has both in line; nothing calls
+	// these.
+	void Step_Reshroud(ScriptActionNode * action, bool firstPass);
+	void Step_RevealMap(ScriptActionNode * action, bool firstPass);
 
 	// (?) The building of `type` among `from`'s owner's that is best by `mode`
 	// (as FindBuilding), null for none. A __fastcall like FindBuilding; its

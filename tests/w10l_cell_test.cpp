@@ -707,8 +707,6 @@ void Test_Lighting()
 	origin.LightConvert = nullptr;
 	cell.LightConvert = nullptr;
 	ScreenSurface::Primary = savedPrimary;
-
-	Check("the scenario's lighting fields are declared", CellClass::HasScenarioLighting);
 }
 
 // What ProcessColourComponents must answer for (5, 5) at level 2, from

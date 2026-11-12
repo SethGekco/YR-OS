@@ -1,11 +1,75 @@
 #include "housetype/housetypeclass.h"
 
 #include "platform/com.h"
+#include "runtime/crc.h"
 #include "text/stricmp.h"
 #include "types/technotypeclass.h"
 
-HouseTypeClass ** HouseTypeClass::ArrayItems = nullptr;
-int HouseTypeClass::ArrayCount = 0;
+#include <cstring>
+
+// Defined by value: the generator leaves 0xA83C98 (initializer 0x4E6FE0,
+// an empty vector growing by 10) to this file.
+DynamicVectorClass<HouseTypeClass *> HouseTypeClass::Array;
+HouseTypeClass ** & HouseTypeClass::ArrayItems = HouseTypeClass::Array.Items;
+int & HouseTypeClass::ArrayCount = HouseTypeClass::Array.Count;
+
+// gamemd 0x5113F0 HouseTypeClass::HouseTypeClass(char const *)
+HouseTypeClass::HouseTypeClass(char const * id) : AbstractTypeClass(id)
+{
+	ParentCountry[0] = '\0';   // +0x98
+	TypeIndex = -1;            // +0xB4
+	ArrayIndex = -1;           // +0xB8
+	SideIndex = -1;            // +0xBC
+	ColorSchemeIndex = 0;      // +0xC0
+	// The seven doubles (+0xC8 .. +0xF8) and the nineteen floats (+0x100 ..
+	// +0x148) are 1; the three veteran lists (+0x14C, +0x168, +0x184)
+	// start empty, growing by 10 (their VectorClass constructors 0x5138F0,
+	// 0x513940, 0x513990 with no storage). The member initializers hold
+	// those values.
+	Prefix = 'A';              // +0x1A4
+	Multiplay = false;         // +0x1A5
+	MultiplayPassive = false;  // +0x1A6
+	WallOwner = true;          // +0x1A7
+	SmartAI = false;           // +0x1A8
+	// The original stores the four vtable pointers here.
+	Create_ID(); // 0x410230, through the interface at +0x04
+	Suffix[0] = '\0';          // +0x1A0
+	// DynamicVectorClass::AddItem, inlined.
+	HouseTypeClass * const self = this;
+	Array.AddItem(self);
+	// The same search twice, inlined: +0xB8 first, then +0xB4.
+	int index = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			index = i;
+			break;
+		}
+	}
+	ArrayIndex = index;
+	TypeIndex = index;
+}
+
+// gamemd 0x512170 HouseTypeClass::ComputeCRC(CRCEngine &) const
+void HouseTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(ArrayIndex);        // +0xB8
+	crc(SideIndex);         // +0xBC
+	crc(ColorSchemeIndex);  // +0xC0
+	crc(FirepowerMult);     // +0xC8
+	crc(GroundspeedMult);   // +0xD0
+	crc(AirspeedMult);      // +0xD8
+	crc(ArmorMult);         // +0xE0
+	crc(ROFMult);           // +0xE8
+	crc(CostMult);          // +0xF0
+	crc(BuildtimeMult);     // +0xF8
+	// Suffix's characters without the terminator, as one buffer (0x4A1DE0);
+	// a suffix of all four characters runs on into Prefix in the original
+	// (strlen); here the four are the most taken.
+	crc(Suffix, static_cast<int>(strnlen(Suffix, sizeof(Suffix))));
+	crc(Prefix);            // +0x1A4
+	crc(Multiplay);         // +0x1A5
+}
 
 // gamemd 0x5117D0 HouseTypeClass::FindIndexOfName(const char*)
 int HouseTypeClass::FindIndexOfName(char const * name)
@@ -94,6 +158,14 @@ long HouseTypeClass::GetSizeMax(unsigned long long * size) const
 class AircraftTypeClass;
 class InfantryTypeClass;
 class UnitTypeClass;
+// The three veteran lists' constructors (each the template's (int, T *)
+// body with its own vtable).
+// gamemd 0x5138F0 VectorClass<InfantryTypeClass const *>::VectorClass(int, InfantryTypeClass const * *)
+template VectorClass<InfantryTypeClass const *>::VectorClass(int, InfantryTypeClass const * *);
+// gamemd 0x513940 VectorClass<UnitTypeClass const *>::VectorClass(int, UnitTypeClass const * *)
+template VectorClass<UnitTypeClass const *>::VectorClass(int, UnitTypeClass const * *);
+// gamemd 0x513990 VectorClass<AircraftTypeClass const *>::VectorClass(int, AircraftTypeClass const * *)
+template VectorClass<AircraftTypeClass const *>::VectorClass(int, AircraftTypeClass const * *);
 // gamemd 0x513420 VectorClass<AircraftTypeClass const *>::SetCapacity(int, AircraftTypeClass const * *)
 template bool VectorClass<AircraftTypeClass const *>::SetCapacity(int, AircraftTypeClass const * *);
 // gamemd 0x5134D0 VectorClass<AircraftTypeClass const *>::Clear()

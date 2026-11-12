@@ -1,0 +1,1054 @@
+// The jumpjet's flight steps (wave 12b, middle range).
+// VERIFIES 0x54D820 (JumpjetLocomotionClass::Ground_Height_Ahead (?))
+// VERIFIES 0x54BA30 (JumpjetLocomotionClass::Process_Ascending (?))
+// VERIFIES 0x54BD30 (JumpjetLocomotionClass::Process_Hovering (?))
+// VERIFIES 0x54D0F0 (JumpjetLocomotionClass::Movement_AI (?))
+// VERIFIES 0x54BFF0 (JumpjetLocomotionClass::Process_Cruising (?))
+// VERIFIES 0x54C550 (JumpjetLocomotionClass::Process_Descending (?))
+// VERIFIES 0x54AEC0 (JumpjetLocomotionClass::Process, slot 16)
+//
+// Expected values by hand from the disassembly, on the wave 10a world (16 x
+// 16 cells of flat clear ground at level 0). The top of what stands in a
+// cell (CellClass 0x485080, a pending seam) is a table here. A level is 104
+// leptons and a bridge 416 (this file's copies, set by the test). Facings:
+// toward a point due east the states compute 0x3FFF ((0 - pi/2) times
+// -10430.06, the executable's constant, truncated); a step along 0x3FFF is
+// the angle 0, where the sine table gives 0 and the cosine 1. The wobble
+// step and the height it gives (2 pi / 5, entry 1638 of the sine table
+// times 40 plus 200, 238.04) are from a Python model of the chopped
+// arithmetic. The linked object records its marks, notices and
+// discoveries, answers slot 107 with a set value and records slots 99,
+// 290 and 291. The turn left (FacingClass 0x4C9530) and whether a spot is
+// free (CellClass 0x481130) are pending seams answering set values, the
+// crate pick-up (0x481A00) is counted; Process's Crashing step is pending
+// here too (its handler counts it); the ion-sensitive crash
+// cannot happen (HouseClass 0x53A130 answers false). A cell is under the
+// shroud until its Mapped bit is set.
+#include "w10a_world.h"
+
+#include "aircraft/aircrafttrackerclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "display/displayclass.h"
+#include "game/initialvalues.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "locomotion/jumpjetlocomotionclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cmath>
+#include <map>
+#include <string>
+#include <utility>
+#include <vector>
+
+using namespace W10a;
+
+namespace {
+
+bool Same(CoordStruct const & left, CoordStruct const & right)
+{
+	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
+}
+
+// The TechnoClass constructor appends to TechnoClass::Array: dropped again.
+struct TechnoArrayGuard
+{
+	int Count = TechnoClass::Array.Count;
+	~TechnoArrayGuard()
+	{
+		while (TechnoClass::Array.Count > Count) {
+			TechnoClass::Array.RemoveItem(TechnoClass::Array.Count - 1);
+		}
+	}
+};
+
+// A foot that records its marks (and leaves the map on Up, comes back on
+// Down) and the notices sent through its interface at +0x08.
+template<class Base>
+class Recorder : public Base
+{
+public:
+	bool Mark(MarkType mark) override
+	{
+		Marks += mark == MarkType::Up ? "up " : mark == MarkType::Down ? "down " : "other ";
+		this->IsOnMap = mark == MarkType::Down;
+		return true;
+	}
+	bool Receive_Notice(int code, int value) override
+	{
+		Notices.emplace_back(code, value);
+		return true;
+	}
+	bool DiscoveredBy(HouseClass * house) override
+	{
+		++Discoveries;
+		LastDiscoverer = house;
+		return true;
+	}
+	int IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const override { return Blocked; }
+	void UpdatePosition(int how) override { Positions.push_back(how); }
+	void UpdateSight(bool, bool, bool, HouseClass *, int) override { ++Sights; }
+	void vt_entry_48C(bool, bool, bool, HouseClass *) override { ++SightsTaken; }
+	int Discoveries = 0;
+	HouseClass * LastDiscoverer = nullptr;
+	int Blocked = 0;
+	std::vector<int> Positions;
+	int Sights = 0;
+	int SightsTaken = 0;
+	std::string Marks;
+	std::vector<std::pair<int, int>> Notices;
+};
+
+// Process (slot 16) is called by its qualified name; Stop_Moving (slot 18)
+// records (its converted body, 0x54B4D0, is tested by its qualified name).
+class Jumpjet : public JumpjetLocomotionClass
+{
+public:
+	bool Process() override { return false; }
+	void Stop_Moving() override { ++Stops; }
+	int Stops = 0;
+};
+
+CoordStruct Middle(int x, int y, int z = 0)
+{
+	return CoordStruct{x * 256 + 128, y * 256 + 128, z};
+}
+
+struct Rig
+{
+	Rig()
+	{
+		Unit.Type = &Type;
+		Unit.Location = Middle(5, 5);
+		Unit.IsOnMap = true;
+		Loco.Owner = &Unit;
+		Loco.LinkedTo = &Unit;
+		Loco.Speed = 20;
+		Loco.Accel = 2.0f;
+		Loco.Climb = 5.0f;
+		Loco.Crash = 5.0f;
+		Loco.NoWobbles = true;
+	}
+	~Rig() { AircraftTrackerClass::Instance.Remove(&Unit); }
+	TechnoArrayGuard Guard;
+	UnitTypeClass Type;
+	Recorder<FakeUnit> Unit;
+	Jumpjet Loco;
+};
+
+// The heights the seam answers, by cell; every other cell is 0.
+std::map<int, int> Tops;
+int TopsAsked = 0;
+
+int Top(int x, int y)
+{
+	auto const found = Tops.find(y * 16 + x);
+	return found == Tops.end() ? 0 : found->second;
+}
+
+// --- 0x54D820 ---------------------------------------------------------------
+
+void TestGroundHeightAhead(World & world)
+{
+	Rig rig;
+	Tops = {{5 * 16 + 5, 30}, {5 * 16 + 6, 80}, {4 * 16 + 5, 7}, {4 * 16 + 6, 50}};
+	// At rest: the cell underneath.
+	CheckIs("ahead: at rest", rig.Loco.Ground_Height_Ahead(), 30);
+	world.At(5, 5).Flags = 0x100;
+	CheckIs("ahead: at rest on a bridge head", rig.Loco.Ground_Height_Ahead(), 30 + 416);
+	world.At(5, 5).Flags = 0;
+	rig.Loco.CurrentSpeed = std::nan("");
+	CheckIs("ahead: a NaN speed is at rest", rig.Loco.Ground_Height_Ahead(), 30);
+	// Moving east (0x4000, eighth 2): the next cell is higher.
+	rig.Loco.CurrentSpeed = 1.0;
+	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
+	TopsAsked = 0;
+	CheckIs("ahead: higher ahead", rig.Loco.Ground_Height_Ahead(), 80);
+	CheckIs("ahead: two cells asked", TopsAsked, 2);
+	// Lower ahead: the mean, halved toward zero.
+	Tops[5 * 16 + 6] = 11;
+	CheckIs("ahead: lower ahead", rig.Loco.Ground_Height_Ahead(), 20);
+	Tops[5 * 16 + 5] = -31;
+	Tops[5 * 16 + 6] = -40;
+	CheckIs("ahead: negative mean toward zero", rig.Loco.Ground_Height_Ahead(), -35);
+	Tops[5 * 16 + 5] = 30;
+	// North (0, and 0xF000 rounds up to it): the cell above.
+	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0;
+	CheckIs("ahead: north", rig.Loco.Ground_Height_Ahead(), (7 + 30) / 2);
+	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0xF000;
+	CheckIs("ahead: 0xF000 is north", rig.Loco.Ground_Height_Ahead(), (7 + 30) / 2);
+	// 0x1FFF: eighth 1, north-east.
+	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x1FFF;
+	CheckIs("ahead: north-east", rig.Loco.Ground_Height_Ahead(), 50);
+	// Quirk: a bridge head ahead raises the height underneath.
+	Tops[5 * 16 + 6] = 80;
+	rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
+	world.At(6, 5).Flags = 0x100;
+	CheckIs("ahead: a bridge ahead raises here", rig.Loco.Ground_Height_Ahead(), (80 + 30 + 416) / 2);
+	world.At(6, 5).Flags = 0;
+	Tops.clear();
+}
+
+// --- 0x54BA30 ---------------------------------------------------------------
+
+void TestAscending(World & world)
+{
+	{
+		// At the height to climb to, the cell free: it is taken and the
+		// jumpjet hovers; the tracker follows it into the new cell.
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Ascending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Unit.Height = 120;
+		rig.Unit.LastFlightMapCoords = CellStruct{4, 4};
+		rig.Loco.Process_Ascending();
+		Check("ascending: at height, hovers", rig.Loco.State == JumpjetLocomotionClass::Hovering && world.At(5, 5).Jumpjet == &rig.Unit
+			&& rig.Unit.Marks == "up " && rig.Unit.IsOnMap);
+		Check("ascending: the tracker's cell", rig.Unit.LastFlightMapCoords.X == 5 && rig.Unit.LastFlightMapCoords.Y == 5);
+		world.At(5, 5).Jumpjet = nullptr;
+	}
+	{
+		// Another jumpjet holds the cell: off to a random neighbour,
+		// cruising.
+		Rig rig;
+		Recorder<FakeUnit> other;
+		rig.Loco.State = JumpjetLocomotionClass::Ascending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Unit.Height = 100;
+		rig.Unit.LastFlightMapCoords = CellStruct{5, 5};
+		world.At(5, 5).Jumpjet = &other;
+		Randomizer copy = ScenarioClass::Instance->Random;
+		int const direction = copy.RandomRanged(0, 7);
+		static int const dx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+		static int const dy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
+		rig.Loco.Process_Ascending();
+		Check("ascending: cell taken, to a neighbour", rig.Loco.State == JumpjetLocomotionClass::Cruising
+			&& rig.Unit.LastDestinationSet == &world.At(5 + dx[direction], 5 + dy[direction]) && rig.Unit.Marks == "up "
+			&& world.At(5, 5).Jumpjet == &other);
+		world.At(5, 5).Jumpjet = nullptr;
+		AircraftTrackerClass::Instance.Remove(&other);
+	}
+	{
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Ascending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.Speed = 30;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		// A quarter of the way or less: nothing yet.
+		rig.Unit.Height = 25;
+		rig.Loco.Process_Ascending();
+		Check("ascending: below a quarter", rig.Loco.State == JumpjetLocomotionClass::Ascending && rig.Loco.MaxSpeed == 0.0
+			&& rig.Unit.Marks.empty());
+		// Past it: full speed ahead, turning toward the destination (due
+		// east).
+		rig.Unit.Height = 26;
+		rig.Loco.Process_Ascending();
+		Check("ascending: past a quarter", rig.Loco.State == JumpjetLocomotionClass::Ascending && rig.Loco.MaxSpeed == 30.0
+			&& rig.Loco.LocomotionFacing.DesiredFacing.Raw == 0x3FFF && rig.Unit.Notices.empty());
+		// Linked to a war factory: notice 0x117B.
+		BuildingTypeClass factoryType;
+		factoryType.WeaponsFactory = true;
+		FakeBuilding factory;
+		factory.Type = &factoryType;
+		rig.Unit.RadioLinks.Items[0] = &factory;
+		rig.Loco.Process_Ascending();
+		Check("ascending: out of a war factory", rig.Unit.Notices.size() == 1 && rig.Unit.Notices[0].first == 0x117B
+			&& rig.Unit.Notices[0].second == 0);
+		factoryType.WeaponsFactory = false;
+		rig.Loco.Process_Ascending();
+		Check("ascending: another building, no notice", rig.Unit.Notices.size() == 1);
+		rig.Unit.RadioLinks.Items[0] = nullptr;
+		Retire(factory);
+		// Over the destination's cell: cruising from the height reached.
+		rig.Loco.DestinationCoords = Middle(5, 5, 40);
+		rig.Unit.Height = 60;
+		rig.Loco.Process_Ascending();
+		Check("ascending: over the destination, cruises", rig.Loco.State == JumpjetLocomotionClass::Cruising && rig.Loco.CurrentHeight == 60
+			&& rig.Unit.Marks == "up ");
+	}
+	{
+		// BalloonHover: half the height first, and it keeps climbing over
+		// its cell.
+		Rig rig;
+		rig.Type.BalloonHover = true;
+		rig.Loco.State = JumpjetLocomotionClass::Ascending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.DestinationCoords = Middle(5, 5);
+		rig.Unit.Height = 50;
+		rig.Loco.Process_Ascending();
+		Check("ascending: balloon, half way", rig.Loco.MaxSpeed == 0.0);
+		rig.Unit.Height = 60;
+		rig.Loco.Process_Ascending();
+		Check("ascending: balloon over its cell climbs on", rig.Loco.State == JumpjetLocomotionClass::Ascending && rig.Loco.MaxSpeed == 20.0
+			&& rig.Loco.CurrentHeight == 100);
+	}
+	{
+		// A bridge under an object not on it is taken off its height.
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Ascending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		rig.Unit.Height = 450;
+		world.At(5, 5).Flags = 0x100;
+		rig.Loco.Process_Ascending();
+		Check("ascending: under a bridge, still climbing", rig.Loco.State == JumpjetLocomotionClass::Ascending && rig.Loco.MaxSpeed == 20.0);
+		rig.Unit.OnBridge = true;
+		rig.Loco.Process_Ascending();
+		Check("ascending: on the bridge, at height", rig.Loco.State == JumpjetLocomotionClass::Hovering);
+		world.At(5, 5).Flags = 0;
+		world.At(5, 5).Jumpjet = nullptr;
+	}
+}
+
+// --- 0x54BD30 ---------------------------------------------------------------
+
+void TestHovering(World & world)
+{
+	{
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		// Not moving: nothing.
+		rig.Loco.Process_Hovering();
+		Check("hovering: not moving", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Unit.Marks.empty());
+		// Elsewhere: turns toward it, lets its cell go and cruises.
+		rig.Loco.IsMoving = true;
+		world.At(5, 5).Jumpjet = &rig.Unit;
+		rig.Loco.Process_Hovering();
+		Check("hovering: away, cruises", rig.Loco.State == JumpjetLocomotionClass::Cruising && world.At(5, 5).Jumpjet == nullptr
+			&& rig.Loco.LocomotionFacing.DesiredFacing.Raw == 0x3FFF && rig.Unit.Marks == "up ");
+		// Its own cell free: the tracker's last cell, held by it, is let go
+		// too; a cell another holds is not.
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Unit.LastFlightMapCoords = CellStruct{4, 4};
+		world.At(4, 4).Jumpjet = &rig.Unit;
+		rig.Loco.Process_Hovering();
+		Check("hovering: the last cell let go", world.At(4, 4).Jumpjet == nullptr);
+		Recorder<FakeUnit> other;
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		world.At(4, 4).Jumpjet = &other;
+		rig.Loco.Process_Hovering();
+		Check("hovering: another's last cell kept", world.At(4, 4).Jumpjet == &other);
+		world.At(4, 4).Jumpjet = nullptr;
+	}
+	{
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Loco.IsMoving = true;
+		rig.Loco.DestinationCoords = Middle(5, 5, 300);
+		rig.Loco.Height = 500;
+		rig.Loco.CurrentHeight = 120;
+		// Over the destination with a target: nothing.
+		rig.Unit.Target = &world.At(1, 1);
+		rig.Loco.Process_Hovering();
+		Check("hovering: a target", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Unit.Marks.empty());
+		rig.Unit.Target = nullptr;
+		// BalloonHover: hovers on.
+		rig.Type.BalloonHover = true;
+		rig.Loco.Process_Hovering();
+		Check("hovering: balloon", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Unit.Marks == "up " && rig.Loco.CurrentHeight == 120);
+		rig.Type.BalloonHover = false;
+		rig.Unit.Marks.clear();
+		// A simple deployer that deploys to land: at full height.
+		rig.Type.IsSimpleDeployer = true;
+		rig.Type.DeployToLand = true;
+		rig.Loco.Process_Hovering();
+		Check("hovering: deploys to land", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Loco.CurrentHeight == 500
+			&& rig.Unit.Marks == "up ");
+		// In the air: comes down.
+		rig.Unit.InAir = true;
+		world.At(5, 5).Jumpjet = &rig.Unit;
+		rig.Loco.Process_Hovering();
+		Check("hovering: in the air, descends", rig.Loco.State == JumpjetLocomotionClass::Descending && world.At(5, 5).Jumpjet == nullptr);
+		rig.Unit.InAir = false;
+		// Held by a magnetron: a simple deployer is any object; balloon
+		// hovers on, without the full height.
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Loco.CurrentHeight = 120;
+		rig.Unit.IsAttackedByLocomotor = true;
+		rig.Type.BalloonHover = true;
+		rig.Loco.Process_Hovering();
+		Check("hovering: held, balloon", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Loco.CurrentHeight == 120);
+		rig.Unit.IsAttackedByLocomotor = false;
+		rig.Type.BalloonHover = false;
+		rig.Type.IsSimpleDeployer = false;
+		rig.Type.DeployToLand = false;
+		// Anything else descends; another's cell claim stays.
+		Recorder<FakeUnit> other;
+		world.At(5, 5).Jumpjet = &other;
+		rig.Loco.Process_Hovering();
+		Check("hovering: descends", rig.Loco.State == JumpjetLocomotionClass::Descending && world.At(5, 5).Jumpjet == &other);
+		world.At(5, 5).Jumpjet = nullptr;
+	}
+}
+
+// --- 0x54D0F0 ---------------------------------------------------------------
+
+void TestMovement(World & world)
+{
+	{
+		// Cruising east, a step short of the height: onto it exactly, the
+		// speed up by Accel, the object 12 leptons on. Hovering and
+		// cruising never mark; the IsOnMap flag comes back.
+		Rig rig;
+		Tops.clear();
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.MaxSpeed = 20.0;
+		rig.Loco.CurrentSpeed = 10.0;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
+		rig.Unit.Location = Middle(5, 5, 98);
+		rig.Unit.Height = 98;
+		TopsAsked = 0;
+		rig.Loco.Movement_AI();
+		Check("movement: cruising speed", rig.Loco.CurrentSpeed == 12.0 && rig.Unit.SpeedPercentage == 0.6 && rig.Loco.CurrentWobbles == 0.0);
+		Check("movement: cruising step", Same(rig.Unit.Location, CoordStruct{5 * 256 + 128 + 12, 5 * 256 + 128, 100}) && TopsAsked == 2);
+		Check("movement: cruising marks", rig.Unit.Marks.empty() && rig.Unit.IsOnMap && rig.Unit.Unmarks == 0
+			&& rig.Unit.PrimaryFacing.Current().Raw == 0x3FFF);
+	}
+	{
+		// Ascending from the ground under a higher cell ahead: off the
+		// cells, the occupation bits given up, Climb up; too low to move on.
+		Rig rig;
+		Tops = {{5 * 16 + 6, 60}};
+		rig.Loco.State = JumpjetLocomotionClass::Ascending;
+		rig.Loco.MaxSpeed = 20.0;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.Deviation = 40;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
+		rig.Unit.OnBridge = true;
+		rig.Loco.Movement_AI();
+		Check("movement: ascending speed", rig.Loco.CurrentSpeed == 0.0 && rig.Unit.SpeedPercentage == 0x1.9999999999999p-4);
+		Check("movement: ascending climbs", Same(rig.Unit.Location, Middle(5, 5, 5)) && rig.Unit.Unmarks == 1
+			&& Same(rig.Unit.LastUnmarked, Middle(5, 5)) && !rig.Unit.OnBridge);
+		Check("movement: ascending marks", rig.Unit.Marks == "up up down " && rig.Unit.IsOnMap);
+		Tops.clear();
+	}
+	{
+		// Hovering over the destination: the wobble, Climb down, slowing
+		// by 1.5 Accel.
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Loco.NoWobbles = false;
+		rig.Loco.Wobbles = 3.0f;
+		rig.Loco.Deviation = 40;
+		rig.Loco.CurrentHeight = 200;
+		rig.Loco.CurrentSpeed = 6.0;
+		rig.Loco.DestinationCoords = Middle(5, 5);
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
+		rig.Unit.Location = Middle(5, 5, 300);
+		TopsAsked = 0;
+		rig.Loco.Movement_AI();
+		Check("movement: hovering wobble", rig.Loco.CurrentWobbles == 0x1.41b2f769cf0e0p+0 && TopsAsked == 0);
+		Check("movement: hovering slows", rig.Loco.CurrentSpeed == 3.0 && rig.Unit.SpeedPercentage == 0.15);
+		Check("movement: hovering sinks", Same(rig.Unit.Location, CoordStruct{5 * 256 + 128 + 3, 5 * 256 + 128, 295}) && rig.Unit.Marks.empty());
+		// Within Climb of the height (238): exactly onto it.
+		rig.Unit.Location = Middle(5, 5, 241);
+		rig.Loco.CurrentWobbles = 0.0;
+		rig.Loco.Movement_AI();
+		CheckIs("movement: hovering onto the height", rig.Unit.Location.Z, 238);
+	}
+	{
+		// Descending: never below the ground; a bridge's deck counts as
+		// the ground from Crash under it.
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Descending;
+		rig.Loco.Climb = 20.0f;
+		rig.Loco.CurrentHeight = -50;
+		rig.Loco.CurrentSpeed = 1.0;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		rig.Unit.Location = Middle(5, 5, 10);
+		rig.Loco.Movement_AI();
+		Check("movement: not below the ground", Same(rig.Unit.Location, Middle(5, 5, 0)) && rig.Loco.CurrentSpeed == 0.0
+			&& rig.Unit.Marks == "up up down ");
+		rig.Loco.CurrentHeight = 0;
+		rig.Unit.Location = Middle(5, 5, 430);
+		world.At(5, 5).Flags = 0x100;
+		rig.Loco.Movement_AI();
+		CheckIs("movement: onto the bridge", rig.Unit.Location.Z, 416);
+		// More than Crash under the deck: the ground below.
+		rig.Unit.Location = Middle(5, 5, 410);
+		rig.Loco.Movement_AI();
+		CheckIs("movement: under the bridge", rig.Unit.Location.Z, 390);
+		world.At(5, 5).Flags = 0;
+	}
+	{
+		// Away from the destination's cell and low against the height:
+		// stopped. Level with it: nothing changes and nothing is marked
+		// beyond the lift.
+		Rig rig;
+		rig.Loco.State = JumpjetLocomotionClass::Descending;
+		rig.Loco.CurrentHeight = 100;
+		rig.Loco.MaxSpeed = 10.0;
+		rig.Loco.CurrentSpeed = 10.0;
+		rig.Loco.DestinationCoords = Middle(8, 5);
+		rig.Unit.Location = Middle(5, 5, 100);
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x3FFF;
+		rig.Loco.Movement_AI();
+		Check("movement: level, moves on", rig.Loco.CurrentSpeed == 10.0 && Same(rig.Unit.Location, CoordStruct{5 * 256 + 138, 5 * 256 + 128, 100})
+			&& rig.Unit.Marks == "up down ");
+		rig.Unit.Location = Middle(5, 5, 49);
+		rig.Loco.Movement_AI();
+		Check("movement: low, stopped", rig.Loco.CurrentSpeed == 0.0 && Same(rig.Unit.Location, Middle(5, 5, 54)));
+	}
+	{
+		// Infantry with JumpJetTurn hovering at a target faces it; the body
+		// keeps its facing. Without the flag the body takes the jumpjet's;
+		// held by a magnetron, neither changes.
+		TechnoArrayGuard guard;
+		InfantryTypeClass type;
+		type.JumpJetTurn = true;
+		Recorder<FakeInfantry> soldier;
+		soldier.Type = &type;
+		soldier.Location = Middle(5, 5, 100);
+		soldier.Target = &world.At(6, 5);
+		soldier.PrimaryFacing.DesiredFacing.Raw = 0x1234;
+		Jumpjet loco;
+		loco.Owner = &soldier;
+		loco.LinkedTo = &soldier;
+		loco.Speed = 20;
+		loco.NoWobbles = true;
+		loco.State = JumpjetLocomotionClass::Hovering;
+		loco.CurrentHeight = 100;
+		loco.DestinationCoords = Middle(5, 5);
+		loco.Movement_AI();
+		Check("movement: JumpJetTurn faces the target", loco.LocomotionFacing.Current().Raw == 0x3FFF
+			&& soldier.PrimaryFacing.Current().Raw == 0x1234 && Same(soldier.Location, Middle(5, 5, 100)));
+		type.JumpJetTurn = false;
+		loco.Movement_AI();
+		Check("movement: the body follows", soldier.PrimaryFacing.Current().Raw == 0x3FFF);
+		soldier.IsAttackedByLocomotor = true;
+		loco.LocomotionFacing.DesiredFacing.Raw = 0x2000;
+		loco.Movement_AI();
+		Check("movement: held, no turn", soldier.PrimaryFacing.Current().Raw == 0x3FFF);
+		AircraftTrackerClass::Instance.Remove(&soldier);
+	}
+}
+
+// --- 0x54BFF0 ---------------------------------------------------------------
+
+// The turn the seam (FacingClass 0x4C9530) reports left.
+unsigned short RemainingRaw = 0;
+int RemainingAsked = 0;
+
+void TestCruising(World & world)
+{
+	Tops.clear();
+	auto setup = [](Rig & rig, CoordStruct destination) {
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.TurnRate = 4;
+		rig.Loco.Height = 400;
+		rig.Loco.CurrentHeight = 123;
+		rig.Loco.CurrentSpeed = 7.0;
+		rig.Loco.DestinationCoords = destination;
+		RemainingRaw = 0;
+	};
+	{
+		// Far off: full speed at full height, turning toward it; the
+		// tracker follows.
+		Rig rig;
+		setup(rig, Middle(12, 5));
+		rig.Unit.LastFlightMapCoords = CellStruct{4, 4};
+		RemainingAsked = 0;
+		rig.Loco.Process_Cruising();
+		Check("cruising: far", rig.Loco.MaxSpeed == 20.0 && rig.Loco.CurrentHeight == 400 && rig.Loco.State == JumpjetLocomotionClass::Cruising
+			&& rig.Loco.LocomotionFacing.DesiredFacing.Raw == 0x3FFF && RemainingAsked == 1);
+		Check("cruising: the tracker's cell", rig.Unit.LastFlightMapCoords.X == 5 && rig.Unit.LastFlightMapCoords.Y == 5);
+		// Within the turning distance (20 * 50 / 4 = 250): half the speed,
+		// three quarters of the height.
+		setup(rig, CoordStruct{5 * 256 + 128 + 200, 5 * 256 + 128, 0});
+		RemainingRaw = 0x0A00; // (20 + 1) / 2 = 10 of 256: not past 5 TurnRates
+		rig.Loco.Process_Cruising();
+		Check("cruising: turning distance", rig.Loco.MaxSpeed == 10.0 && rig.Loco.CurrentHeight == 300);
+		RemainingRaw = 0x1600; // (44 + 1) / 2 = 22: past 20
+		rig.Loco.Process_Cruising();
+		Check("cruising: turning distance, turning", rig.Loco.MaxSpeed == 4.0);
+		RemainingRaw = 0xFF00; // (510 + 1) / 2 = 255
+		rig.Loco.Process_Cruising();
+		Check("cruising: a small turn the other way is a big one", rig.Loco.MaxSpeed == 4.0);
+		RemainingRaw = 0xFFC0; // (511 + 1) / 2 = 256, kept to 8 bits: 0
+		rig.Loco.Process_Cruising();
+		Check("cruising: the wrap to 0", rig.Loco.MaxSpeed == 10.0);
+		// With a target the height is kept.
+		rig.Unit.Target = &world.At(1, 1);
+		rig.Loco.CurrentHeight = 123;
+		rig.Loco.Process_Cruising();
+		Check("cruising: a target keeps the height", rig.Loco.CurrentHeight == 123);
+		rig.Unit.Target = nullptr;
+		// Within two steps (40): a quarter, half the height; a tenth while
+		// turning more than TurnRate.
+		setup(rig, CoordStruct{5 * 256 + 128 + 30, 5 * 256 + 128, 0});
+		RemainingRaw = 0x0300; // 3
+		rig.Loco.Process_Cruising();
+		Check("cruising: within two steps", rig.Loco.MaxSpeed == 5.0 && rig.Loco.CurrentHeight == 200);
+		RemainingRaw = 0x0500; // 5
+		rig.Loco.Process_Cruising();
+		Check("cruising: within two steps, turning", rig.Loco.MaxSpeed == 2.0);
+		// Within a step: an eighth.
+		setup(rig, CoordStruct{5 * 256 + 128 + 30, 5 * 256 + 128, 0});
+		rig.Loco.Speed = 40;
+		rig.Loco.Process_Cruising();
+		Check("cruising: within a step", rig.Loco.MaxSpeed == 5.0 && rig.Loco.CurrentHeight == 200);
+		// The destination's cell on water: the full height.
+		world.At(5, 5).Land = LandType::Water;
+		rig.Loco.Process_Cruising();
+		Check("cruising: over water", rig.Loco.CurrentHeight == 400);
+		world.At(5, 5).Land = LandType::Beach;
+		rig.Loco.CurrentHeight = 1;
+		rig.Loco.Process_Cruising();
+		Check("cruising: over a beach", rig.Loco.CurrentHeight == 400);
+		world.At(5, 5).Land = LandType::Clear;
+		// A slow one turning hard: a fifth of the speed, at least 1.
+		setup(rig, CoordStruct{5 * 256 + 128 + 100, 5 * 256 + 128, 0});
+		rig.Loco.Speed = 4;
+		rig.Loco.TurnRate = 1;
+		RemainingRaw = 0x0400; // 4, past 5? no
+		rig.Loco.Process_Cruising();
+		Check("cruising: slow", rig.Loco.MaxSpeed == 2.0);
+		RemainingRaw = 0x0600; // 6
+		rig.Loco.Process_Cruising();
+		Check("cruising: slow, turning, at least 1", rig.Loco.MaxSpeed == 1.0);
+	}
+	{
+		// Arrived (within 20): stopped on the spot; descends.
+		Rig rig;
+		setup(rig, CoordStruct{5 * 256 + 140, 5 * 256 + 120, 0});
+		rig.Unit.Location = Middle(5, 5, 300);
+		rig.Loco.Process_Cruising();
+		Check("cruising: arrived, descends", rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.CurrentHeight == 0
+			&& rig.Loco.CurrentSpeed == 0.0 && rig.Loco.MaxSpeed == 0.0 && Same(rig.Unit.Location, CoordStruct{5 * 256 + 140, 5 * 256 + 120, 300})
+			&& rig.Unit.IsOnMap && rig.Unit.Marks.empty());
+		// With a target, the cell free: takes it and hovers.
+		setup(rig, Middle(5, 5));
+		rig.Unit.Target = &world.At(1, 1);
+		rig.Loco.Process_Cruising();
+		Check("cruising: arrived with a target, hovers", rig.Loco.State == JumpjetLocomotionClass::Hovering && world.At(5, 5).Jumpjet == &rig.Unit
+			&& rig.Loco.CurrentHeight == 123 && rig.Unit.Marks == "up ");
+		world.At(5, 5).Jumpjet = nullptr;
+		rig.Unit.Target = nullptr;
+		// A balloon, the cell held by another: a random neighbour, still
+		// cruising, at full height.
+		Recorder<FakeUnit> other;
+		world.At(5, 5).Jumpjet = &other;
+		rig.Type.BalloonHover = true;
+		setup(rig, Middle(5, 5));
+		Randomizer copy = ScenarioClass::Instance->Random;
+		int const direction = copy.RandomRanged(0, 7);
+		static int const dx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+		static int const dy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
+		rig.Loco.Process_Cruising();
+		Check("cruising: arrived balloon, to a neighbour", rig.Loco.State == JumpjetLocomotionClass::Cruising
+			&& rig.Unit.LastDestinationSet == &world.At(5 + dx[direction], 5 + dy[direction]) && rig.Loco.CurrentHeight == 400);
+		world.At(5, 5).Jumpjet = nullptr;
+		rig.Type.BalloonHover = false;
+		// A simple deployer that deploys to land: hovers at Height. (The
+		// cell it held above is forgotten first: a foot taking again the
+		// cell it holds, FootClass 0x4E00B0, lets it go.)
+		rig.Unit.CurrentJumpjetMapCoords = Jumpjet_NoCell;
+		rig.Type.IsSimpleDeployer = true;
+		rig.Type.DeployToLand = true;
+		setup(rig, Middle(5, 5));
+		rig.Loco.Process_Cruising();
+		Check("cruising: arrived deployer, hovers", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Loco.CurrentHeight == 400
+			&& world.At(5, 5).Jumpjet == &rig.Unit);
+		world.At(5, 5).Jumpjet = nullptr;
+		rig.Type.IsSimpleDeployer = false;
+		rig.Type.DeployToLand = false;
+		// A magnetron's catch: set down and let go.
+		rig.Unit.IsAttackedByLocomotor = true;
+		other.LocomotorTarget = &rig.Unit;
+		rig.Unit.LocomotorSource = &other;
+		setup(rig, Middle(5, 5));
+		rig.Loco.Process_Cruising();
+		Check("cruising: arrived held, let go", rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.CurrentHeight == 0
+			&& rig.Unit.LocomotorSource == nullptr && other.LocomotorTarget == nullptr);
+		rig.Unit.IsAttackedByLocomotor = false;
+		AircraftTrackerClass::Instance.Remove(&other);
+	}
+}
+
+// --- 0x54C550 ---------------------------------------------------------------
+
+// What the spot seam (CellClass 0x481130) answers and was asked.
+bool SpotFree = true;
+int LastSpot = -1;
+bool LastSpotAlt = false;
+int Crates = 0;
+
+void TestDescending(World & world)
+{
+	auto setup = [](Rig & rig, CoordStruct destination) {
+		rig.Loco.State = JumpjetLocomotionClass::Descending;
+		rig.Loco.Height = 400;
+		rig.Loco.CurrentHeight = 123;
+		rig.Loco.DestinationCoords = destination;
+		rig.Loco.DestinationReached = false;
+		rig.Loco.IsMoving = true;
+		SpotFree = true;
+	};
+	CoordStruct const southEast{5 * 256 + 200, 5 * 256 + 200, 0}; // spot 4
+	{
+		// Over water: up again, taking its cell and hovering at Height.
+		Rig rig;
+		setup(rig, southEast);
+		rig.Unit.Height = 50;
+		world.At(5, 5).Land = LandType::Water;
+		rig.Loco.Process_Descending();
+		Check("descending: water, hovers", rig.Loco.State == JumpjetLocomotionClass::Hovering && rig.Loco.CurrentHeight == 400
+			&& world.At(5, 5).Jumpjet == &rig.Unit && rig.Unit.Marks == "up " && rig.Unit.IsOnMap);
+		world.At(5, 5).Jumpjet = nullptr;
+		rig.Unit.CurrentJumpjetMapCoords = Jumpjet_NoCell;
+		// The cell held by another: cruising to a random neighbour of its
+		// own cell.
+		Recorder<FakeUnit> other;
+		world.At(5, 5).Jumpjet = &other;
+		world.At(5, 5).Land = LandType::Beach;
+		setup(rig, southEast);
+		Randomizer copy = ScenarioClass::Instance->Random;
+		int const direction = copy.RandomRanged(0, 7);
+		static int const dx[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+		static int const dy[8] = {-1, -1, 0, 1, 1, 1, 0, -1};
+		rig.Loco.Process_Descending();
+		Check("descending: beach, held cell, cruises", rig.Loco.State == JumpjetLocomotionClass::Cruising
+			&& rig.Unit.LastDestinationSet == &world.At(5 + dx[direction], 5 + dy[direction]) && rig.Loco.CurrentHeight == 123);
+		world.At(5, 5).Jumpjet = nullptr;
+		AircraftTrackerClass::Instance.Remove(&other);
+		// Entering something: water does not matter, nor the spot.
+		setup(rig, southEast);
+		rig.Unit.QueuedMission = Mission::Enter;
+		SpotFree = false;
+		rig.Loco.Process_Descending();
+		Check("descending: entering", rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.Stops == 0 && !rig.Loco.DestinationReached
+			&& rig.Loco.CurrentHeight == 0);
+		rig.Unit.QueuedMission = Mission::None;
+		world.At(5, 5).Land = LandType::Clear;
+	}
+	{
+		Rig rig;
+		rig.Unit.Height = 50;
+		// The spot taken and not claimed: it stops.
+		setup(rig, southEast);
+		SpotFree = false;
+		rig.Loco.Process_Descending();
+		Check("descending: spot taken, stops", rig.Loco.Stops == 1 && LastSpot == 4 && !LastSpotAlt && !rig.Loco.DestinationReached
+			&& rig.Loco.CurrentHeight == 123);
+		// Over a bridge head the bridge's bits are asked.
+		world.At(5, 5).Flags = 0x100;
+		rig.Loco.Process_Descending();
+		Check("descending: a bridge's spot", rig.Loco.Stops == 2 && LastSpotAlt);
+		world.At(5, 5).Flags = 0;
+		// Free: claimed once, the occupation bit set; still above the
+		// ground, so no more.
+		setup(rig, southEast);
+		rig.Loco.Process_Descending();
+		Check("descending: spot claimed", rig.Loco.DestinationReached && (world.At(5, 5).OccupationFlags & 0x20) != 0
+			&& rig.Loco.CurrentHeight == 0 && rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.Stops == 2);
+		world.At(5, 5).OccupationFlags = 0;
+		// Claimed: taken or not, no stop and no second claim.
+		SpotFree = false;
+		rig.Loco.Process_Descending();
+		Check("descending: already claimed", rig.Loco.Stops == 2 && world.At(5, 5).OccupationFlags == 0);
+		// A vehicle may always come down in the middle (spot 0).
+		setup(rig, Middle(5, 5));
+		SpotFree = false;
+		rig.Loco.Process_Descending();
+		Check("descending: spot 0 for a vehicle", rig.Loco.Stops == 2 && rig.Loco.DestinationReached);
+		world.At(5, 5).OccupationFlags = 0;
+		// The cell refusing it: above 2 always, 2 before the claim.
+		setup(rig, southEast);
+		rig.Unit.Blocked = 3;
+		rig.Loco.Process_Descending();
+		Check("descending: cell refuses (3)", rig.Loco.Stops == 3);
+		rig.Unit.Blocked = 2;
+		rig.Loco.Process_Descending();
+		Check("descending: cell refuses (2)", rig.Loco.Stops == 4);
+		rig.Loco.DestinationReached = true;
+		rig.Loco.Process_Descending();
+		Check("descending: 2 after the claim", rig.Loco.Stops == 4);
+		// Not over a bridge head's cell, where the cell is not asked.
+		setup(rig, southEast);
+		rig.Unit.Blocked = 3;
+		world.At(5, 5).Flags = 0x100;
+		rig.Loco.Process_Descending();
+		Check("descending: a bridge head lets it", rig.Loco.Stops == 4 && rig.Loco.DestinationReached);
+		world.At(5, 5).Flags = 0;
+		world.At(5, 5).OccupationFlags = 0;
+		world.At(5, 5).AltOccupationFlags = 0;
+		rig.Unit.Blocked = 0;
+		// A simple deployer turns to DeployDir (0 without the rules
+		// field).
+		rig.Type.IsSimpleDeployer = true;
+		setup(rig, southEast);
+		rig.Loco.LocomotionFacing.DesiredFacing.Raw = 0x4000;
+		rig.Loco.Process_Descending();
+		Check("descending: deployer turns", rig.Loco.LocomotionFacing.DesiredFacing.Raw == 0);
+		rig.Type.IsSimpleDeployer = false;
+		world.At(5, 5).OccupationFlags = 0;
+	}
+	{
+		// Landed: put on the destination, stopped, Grounded; the cell and
+		// the tracker let go, a crate picked up, the sight moved.
+		Rig rig;
+		rig.Type.DeployToLand = true;
+		setup(rig, CoordStruct{5 * 256 + 100, 5 * 256 + 90, 0});
+		rig.Unit.IsAlive = true;
+		rig.Unit.InLimbo = false;
+		rig.Unit.InAir = true;
+		rig.Unit.IsCrashing = true;
+		rig.Unit.IsBeingManipulated = true;
+		rig.Unit.Location = Middle(5, 5, 0);
+		rig.Unit.SpeedPercentage = 0.5;
+		world.At(5, 5).Jumpjet = &rig.Unit;
+		Crates = 0;
+		rig.Loco.Process_Descending();
+		Check("descending: landed", rig.Loco.State == JumpjetLocomotionClass::Grounded && Same(rig.Unit.Location, CoordStruct{5 * 256 + 100, 5 * 256 + 90, 0})
+			&& Same(rig.Loco.DestinationCoords, CoordStruct{0, 0, 0}) && !rig.Loco.IsMoving && !rig.Loco.DestinationReached
+			&& rig.Unit.SpeedPercentage == 0.0 && rig.Unit.Marks == "up down ");
+		Check("descending: landed, told", rig.Unit.Positions.size() == 1 && rig.Unit.Positions[0] == 2 && rig.Unit.LastDestinationSet == nullptr
+			&& rig.Unit.SightsTaken == 1 && rig.Unit.Sights == 1 && Crates == 1 && world.At(5, 5).Jumpjet == nullptr);
+		Check("descending: landed, flags", rig.Unit.IsLetGoByLocomotor && !rig.Unit.IsBeingManipulated && !rig.Unit.IsCrashing
+			&& !rig.Unit.InAir && !rig.Unit.OnBridge);
+		world.At(5, 5).OccupationFlags = 0;
+	}
+	{
+		// Dead: down, but not Grounded, and nothing after the orders.
+		Rig rig;
+		setup(rig, Middle(5, 5));
+		Crates = 0;
+		rig.Loco.Process_Descending();
+		Check("descending: landed dead", rig.Loco.State == JumpjetLocomotionClass::Descending && !rig.Loco.IsMoving && rig.Unit.Sights == 0
+			&& Crates == 0 && rig.Unit.Positions.size() == 1);
+		world.At(5, 5).OccupationFlags = 0;
+		// Held by a magnetron: not moved, no spot asked.
+		Rig held;
+		setup(held, southEast);
+		held.Unit.IsAttackedByLocomotor = true;
+		held.Unit.Location = Middle(5, 5, 0);
+		LastSpot = -1;
+		held.Loco.Process_Descending();
+		Check("descending: held, not moved", Same(held.Unit.Location, Middle(5, 5, 0)) && LastSpot == -1 && !held.Loco.IsMoving);
+	}
+	{
+		// Under a bridge (not on it), the bridge's height is taken off:
+		// down on the bridge, on it.
+		Rig rig;
+		setup(rig, Middle(5, 5, 416));
+		rig.Unit.Height = 416;
+		world.At(5, 5).Flags = 0x100;
+		rig.Loco.Process_Descending();
+		Check("descending: onto a bridge", rig.Unit.OnBridge && rig.Unit.Location.Z == 416 && !rig.Loco.IsMoving);
+		world.At(5, 5).Flags = 0;
+		world.At(5, 5).OccupationFlags = 0;
+		world.At(5, 5).AltOccupationFlags = 0;
+	}
+}
+
+// --- 0x54AEC0 ---------------------------------------------------------------
+
+void TestProcess(World & world)
+{
+	int crashing = 0;
+	JumpjetLocomotionClass * seen = nullptr;
+	int * heightOnStep = nullptr;
+	Pending::Handler fall(0x54CA90, [&](JumpjetLocomotionClass * self) {
+		++crashing;
+		seen = self;
+		if (heightOnStep != nullptr) {
+			*heightOnStep = 300;
+		}
+	});
+	HouseClass house;
+	Tops.clear();
+	{
+		// At rest: nothing at all.
+		Rig rig;
+		rig.Unit.Owner = &house;
+		rig.Unit.IsAlive = true;
+		rig.Loco.State = JumpjetLocomotionClass::Hovering;
+		rig.Loco.CurrentSpeed = 4.0;
+		Check("process: at rest", !rig.Loco.JumpjetLocomotionClass::Process() && rig.Loco.CurrentSpeed == 4.0 && crashing == 0
+			&& rig.Unit.LastLayer == Layer::None);
+		// Moving (Is_Moving_Now: crashing) but dead: the flight step only.
+		rig.Loco.State = JumpjetLocomotionClass::Crashing;
+		rig.Unit.IsAlive = false;
+		Check("process: dead", !rig.Loco.JumpjetLocomotionClass::Process() && rig.Loco.CurrentSpeed == 1.0 && crashing == 0);
+		// Alive: the state's step.
+		rig.Unit.IsAlive = true;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: crashing", crashing == 1 && seen == &rig.Loco);
+		// Descending (to the zero coordinate, spot 0, claimed; still in
+		// the air).
+		rig.Loco.State = JumpjetLocomotionClass::Descending;
+		rig.Unit.Height = 30;
+		rig.Loco.CurrentHeight = 77;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: descending", rig.Loco.CurrentHeight == 0 && rig.Loco.DestinationReached && crashing == 1);
+		world.At(0, 0).OccupationFlags = 0;
+		rig.Unit.Height = 0;
+		rig.Loco.DestinationReached = false;
+		// Cruising (far off, the zero coordinate): full speed.
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.TurnRate = 4;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: cruising", rig.Loco.MaxSpeed == 20.0 && crashing == 1);
+		// State 6: no step.
+		rig.Loco.State = 6;
+		rig.Loco.MaxSpeed = 0.0;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: state 6", crashing == 1 && rig.Loco.MaxSpeed == 0.0);
+		// Grounded, told to move: its step lifts off.
+		rig.Loco.State = JumpjetLocomotionClass::Grounded;
+		rig.Loco.IsMoving = true;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: grounded lifts off", rig.Loco.State == JumpjetLocomotionClass::Ascending);
+	}
+	crashing = 0;
+	{
+		// Crashing above the ground: falls (and the Crashing step runs).
+		Rig rig;
+		rig.Unit.Owner = &house;
+		rig.Unit.IsAlive = true;
+		rig.Unit.IsCrashing = true;
+		rig.Unit.Height = 50;
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.TurnRate = 4;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: crashing falls", rig.Loco.State == JumpjetLocomotionClass::Crashing && rig.Loco.CurrentHeight == -5
+			&& crashing == 1 && rig.Loco.MaxSpeed == 0.0);
+		// Held by a magnetron away from its cell's centre: pulled to it
+		// (and, 10 leptons off, the Cruising step arrives there and sets
+		// it down, after the flight step climbed it Climb toward 7).
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.CurrentHeight = 7;
+		rig.Unit.IsAttackedByLocomotor = true;
+		rig.Unit.Location = CoordStruct{5 * 256 + 138, 5 * 256 + 128, 0};
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: held, to the centre", rig.Loco.State == JumpjetLocomotionClass::Descending && Same(rig.Loco.DestinationCoords, Middle(5, 5))
+			&& Same(rig.Unit.Location, Middle(5, 5, 5)) && rig.Loco.CurrentHeight == 0 && crashing == 1);
+		// Held at the centre: falls.
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: held at the centre falls", rig.Loco.State == JumpjetLocomotionClass::Crashing && crashing == 2);
+		// On the ground: no fall (the Cruising step, arrived, descends).
+		rig.Unit.IsAttackedByLocomotor = false;
+		rig.Unit.Height = 0;
+		rig.Loco.State = JumpjetLocomotionClass::Cruising;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: crashing on the ground", rig.Loco.State == JumpjetLocomotionClass::Descending && crashing == 2);
+	}
+	{
+		// Infantry falls playing AirDeathStart.
+		TechnoArrayGuard guard;
+		InfantryTypeClass type;
+		Recorder<FakeInfantry> soldier;
+		soldier.Type = &type;
+		soldier.Owner = &house;
+		soldier.IsAlive = true;
+		soldier.IsCrashing = true;
+		soldier.Height = 50;
+		soldier.Location = Middle(5, 5);
+		Jumpjet loco;
+		loco.Owner = &soldier;
+		loco.LinkedTo = &soldier;
+		loco.Speed = 20;
+		loco.NoWobbles = true;
+		loco.State = JumpjetLocomotionClass::Cruising;
+		loco.JumpjetLocomotionClass::Process();
+		Check("process: infantry falls", loco.State == JumpjetLocomotionClass::Crashing && soldier.AnimsPlayed == 1
+			&& soldier.LastAnimPlayed == Sequence::AirDeathStart && !soldier.LastAnimForced && !soldier.LastAnimRandomStart);
+		AircraftTrackerClass::Instance.Remove(&soldier);
+	}
+	{
+		// Another house's selected object under the shroud is deselected,
+		// and not discovered; out of it, it stays selected and the player
+		// discovers it.
+		Rig rig;
+		rig.Unit.Owner = &house;
+		rig.Unit.IsAlive = true;
+		rig.Unit.IsSelected = true;
+		rig.Loco.State = JumpjetLocomotionClass::Crashing;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: shrouded, deselected", !rig.Unit.IsSelected && rig.Unit.Discoveries == 0);
+		world.At(5, 5).AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+		rig.Unit.IsSelected = true;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: in sight, discovered", rig.Unit.IsSelected && rig.Unit.Discoveries == 1 && rig.Unit.LastDiscoverer == HouseClass::CurrentPlayer);
+		rig.Unit.DiscoveredByCurrentPlayer = true;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: already discovered", rig.Unit.Discoveries == 1);
+		rig.Unit.DiscoveredByCurrentPlayer = false;
+		// The player's own: neither.
+		HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+		HouseClass::CurrentPlayer = &house;
+		world.At(5, 5).AltFlags &= ~static_cast<unsigned>(AltCellFlag::Mapped);
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: the player's own", rig.Unit.IsSelected && rig.Unit.Discoveries == 1);
+		HouseClass::CurrentPlayer = savedPlayer;
+		rig.Unit.IsSelected = false;
+	}
+	{
+		// A live object whose layer changes (the step lifts it to the top
+		// layer) is submitted to the display again: the ground layer, its
+		// FootClass answer without a locomotor.
+		Rig rig;
+		rig.Unit.Owner = &house;
+		rig.Unit.IsAlive = true;
+		rig.Unit.DiscoveredByCurrentPlayer = true;
+		rig.Loco.State = JumpjetLocomotionClass::Crashing;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		Check("process: same layer", rig.Unit.LastLayer == Layer::None);
+		heightOnStep = &rig.Unit.Height;
+		rig.Loco.JumpjetLocomotionClass::Process();
+		heightOnStep = nullptr;
+		Check("process: new layer, submitted", rig.Unit.LastLayer == Layer::Ground && LayerArray[2].FindItemIndex(&rig.Unit) != -1);
+		DisplayClass::Instance.Remove(&rig.Unit);
+	}
+}
+
+} // namespace
+
+int main()
+{
+	World world;
+	int & level = InitialValues::g_abc5e8;
+	int & bridge = InitialValues::g_abc5dc;
+	int const savedLevel = level;
+	int const savedBridge = bridge;
+	level = 104;
+	bridge = 416;
+	Pending::Handler top(0x485080, [](CellClass const * cell) {
+		++TopsAsked;
+		return Top(cell->MapCoords.X, cell->MapCoords.Y);
+	});
+	TestGroundHeightAhead(world);
+	TestAscending(world);
+	TestHovering(world);
+	TestMovement(world);
+	Pending::Handler remaining(0x4C9530, [](FacingClass const *, DirStruct * result) {
+		++RemainingAsked;
+		result->Raw = RemainingRaw;
+		result->Padding = 0;
+		return result;
+	});
+	TestCruising(world);
+	Pending::Handler spot(0x481130, [](CellClass const *, int which, bool alt) {
+		LastSpot = which;
+		LastSpotAlt = alt;
+		return SpotFree;
+	});
+	Pending::Handler crate(0x481A00, [](CellClass *, FootClass *) {
+		++Crates;
+		return true;
+	});
+	TestDescending(world);
+	TestProcess(world);
+	level = savedLevel;
+	bridge = savedBridge;
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	return 0;
+}

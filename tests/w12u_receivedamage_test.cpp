@@ -1,0 +1,767 @@
+// TechnoClass::ReceiveDamage and FireDeathWeapon: a techno hit, killed,
+// driven berserk or kept alive on a C4 timer (wave 12b, upper range).
+// VERIFIES 0x701900
+// VERIFIES 0x70D690
+//
+// Expected values by hand from the disassembly. The victims are fakes
+// whose iron curtain (slot 88), Scatter (slot 93), Override_Mission (slot
+// 125), Reveal (slot 63), QueueMission (slot 122), IsArmed (slot 171) and
+// fire error (slot 239) the test answers or records; ObjectClass's
+// converted body (0x5F5390) takes the health. The death weapon's bullet
+// comes from a registered COM class and its detonation (0x4690B0) and an
+// attached bomb's (0x438720) are answered through their seams. The world
+// is the 16 x 16 one of wave 10a.
+#include "w10a_world.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "mission/missioncontrolclass.h"
+#include "platform/com.h"
+#include "runtime/pending.h"
+#include "session/sessionclass.h"
+#include "spotlight/spotlightclass.h"
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+#include <vector>
+
+using namespace W10a;
+
+class BombClass;
+
+namespace {
+
+template<class Base>
+class Victim : public Base
+{
+public:
+	bool IsIronCurtained() const override { return Curtained; }
+	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override
+	{
+		++Scatters;
+		LastScatter = coords;
+		LastScatterIgnoreMission = ignoreMission;
+		LastScatterIgnoreDestination = ignoreDestination;
+	}
+	void Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination) override
+	{
+		++Overrides;
+		Overridden = mission;
+		OverrideTarget = target;
+		OverrideDestination = destination;
+	}
+	void Reveal() override { ++Reveals; }
+	void QueueMission(Mission mission, bool start) override
+	{
+		++Queues;
+		Queued = mission;
+		(void)start;
+	}
+	bool IsArmed() const override { return Armed; }
+	int GetFireErrorWithoutRange(AbstractClass *, int) override { return 0; }
+
+	bool Curtained = false;
+	bool Armed = false;
+	int Scatters = 0;
+	CoordStruct LastScatter{-1, -1, -1};
+	bool LastScatterIgnoreMission = false;
+	bool LastScatterIgnoreDestination = true;
+	int Overrides = 0;
+	Mission Overridden = Mission::None;
+	AbstractClass * OverrideTarget = nullptr;
+	AbstractClass * OverrideDestination = nullptr;
+	int Reveals = 0;
+	int Queues = 0;
+	Mission Queued = Mission::None;
+};
+
+using Tank = Victim<FakeUnit>;
+using Depot = Victim<FakeBuilding>;
+
+bool Same(CoordStruct const & left, CoordStruct const & right)
+{
+	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
+}
+
+CoordStruct Center(int x, int y)
+{
+	return CoordStruct{x * 256 + 128, y * 256 + 128, 0};
+}
+
+struct Fixture
+{
+	Fixture()
+	{
+		country.ArmorUnitsMult = 2.0f;
+		me.Type = &country;
+		them.Type = &country;
+		me.ArrayIndex = 0;
+		them.ArrayIndex = 1;
+		tank->Strength = 200;
+		tank->Cost = 800;
+		depot->Strength = 300;
+		for (double & verses : warhead->Verses) {
+			verses = 1.0;
+		}
+		warhead->AffectsAllies = true;
+		RulesClass & rules = *RulesClass::Instance;
+		rules.MaxDamage = 10000;
+		rules.ConditionYellow = 0.5;
+		rules.ConditionRed = 0.25;
+		rules.VeteranArmor = 1.5;
+		rules.RadarCombatFlashTime = 30;
+		// The guard mission neither scatters nor retaliates unless a case
+		// says so.
+		MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
+		guard.Scatter = false;
+		guard.Retaliate = false;
+	}
+	HouseTypeClass country;
+	HouseClass me;
+	HouseClass them;
+	UnitTypeClass * tank = new UnitTypeClass;
+	BuildingTypeClass * depot = new BuildingTypeClass;
+	WarheadTypeClass * warhead = new WarheadTypeClass;
+};
+
+Fixture * fx = nullptr;
+
+template<class T>
+void Ready(T & victim, int health)
+{
+	victim.Owner = &fx->me;
+	victim.Health = health;
+	victim.IsAlive = true;
+	victim.InLimbo = false;
+	victim.Location = Center(5, 5);
+	victim.CurrentMission = Mission::Guard;
+	if constexpr (std::is_same_v<T, Depot>) {
+		victim.Type = fx->depot;
+	} else {
+		victim.Type = fx->tank;
+	}
+}
+
+void Ready(FakeUnit & attacker, HouseClass * owner)
+{
+	attacker.Owner = owner;
+	attacker.Type = fx->tank;
+	attacker.Health = 200;
+	attacker.IsAlive = true;
+	attacker.InLimbo = false;
+	attacker.Location = Center(9, 9);
+}
+
+DamageState Hit(TechnoClass & victim, int & damage, bool ignoreDefenses, ObjectClass * attacker = nullptr,
+	WarheadTypeClass * warhead = nullptr, HouseClass * attackingHouse = nullptr, int distance = 0)
+{
+	return victim.TechnoClass::ReceiveDamage(&damage, distance, warhead != nullptr ? warhead : fx->warhead, attacker,
+		ignoreDefenses, false, attackingHouse);
+}
+
+void TestArmor()
+{
+	Tank victim;
+	Ready(victim, 200);
+	victim.ArmorMultiplier = 1.25;
+	// 50 / (2.0 x 1.25) = 20.
+	int damage = 50;
+	DamageState state = Hit(victim, damage, false);
+	Check("armor: divided by the country's and its own", state == DamageState::Unchanged && damage == 20
+		&& victim.Health == 180);
+	Check("armor: the radar flash runs", victim.RadarFlashTimer.StartTime == 100 && victim.RadarFlashTimer.TimeLeft == 30);
+	Check("armor: revealed, nobody answered", victim.Reveals == 1 && victim.Overrides == 0 && victim.Scatters == 0);
+	// A veteran with STRONGER: 20 / 1.5 = 13.
+	victim.Veterancy.Veterancy = 1.0f;
+	fx->tank->VeteranAbilities.Flags[1] = true;
+	damage = 50;
+	Hit(victim, damage, false);
+	Check("armor: STRONGER divides by VeteranArmor", damage == 13 && victim.Health == 167);
+	// 1 / 2.5 and / 1.5 is 0: at least 1.
+	damage = 1;
+	Hit(victim, damage, false);
+	Check("armor: at least 1", damage == 1 && victim.Health == 166);
+	fx->tank->VeteranAbilities.Flags[1] = false;
+	victim.Veterancy.Veterancy = 0.0f;
+	// The warhead's Verses after (ObjectClass): 20 x 0.5.
+	fx->warhead->Verses[0] = 0.5;
+	damage = 50;
+	Hit(victim, damage, false);
+	Check("armor: then the warhead against the armor", damage == 10 && victim.Health == 156);
+	fx->warhead->Verses[0] = 1.0;
+	// Defenses ignored: as it comes.
+	damage = 50;
+	Hit(victim, damage, true);
+	Check("armor: ignored", damage == 50 && victim.Health == 106);
+}
+
+void TestTypeImmune()
+{
+	Tank victim;
+	Ready(victim, 200);
+	fx->tank->TypeImmune = true;
+	FakeUnit twin;
+	Ready(twin, &fx->me);
+	int damage = 50;
+	DamageState state = Hit(victim, damage, false, &twin);
+	Check("type immune: its own kind of its own house", state == DamageState::Unaffected && damage == 25
+		&& victim.Health == 200 && victim.Reveals == 0);
+	damage = 50;
+	Hit(victim, damage, true, &twin);
+	Check("type immune: not with the defenses ignored", damage == 50 && victim.Health == 150);
+	// Another house: hit, and the owner's anger at it grows by the share of
+	// Strength times the cost (25 / 200 x 800).
+	victim.Health = 200;
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	fx->me.AngerNodes.AddItem(AngerStruct{&fx->them, 0});
+	damage = 50;
+	state = Hit(victim, damage, false, &enemy);
+	Check("type immune: another house's hits", state == DamageState::Unchanged && damage == 25 && victim.Health == 175);
+	Check("anger: the share of the cost", fx->me.AngerNodes.Items[0].AngerLevel == 100 && fx->me.EnemyHouseIndex == 1);
+	Check("attacked: by an enemy", victim.HasBeenAttacked);
+	fx->me.AngerNodes.Clear();
+	fx->me.EnemyHouseIndex = -1;
+	fx->tank->TypeImmune = false;
+}
+
+void TestCurtainAndWarp()
+{
+	Tank victim;
+	Ready(victim, 200);
+	victim.Curtained = true;
+	int const spots = SpotlightClass::Array.Count;
+	// 50 / 2 = 25; the flash is for 50 (50 << 6 >> 8 = 12, at least 21).
+	int damage = 50;
+	DamageState state = Hit(victim, damage, false);
+	Check("curtain: nothing taken", state == DamageState::Unaffected && damage == 0 && victim.Health == 200);
+	Check("curtain: a flash at the victim", SpotlightClass::Array.Count == spots + 1
+		&& Same(SpotlightClass::Array.Items[spots]->Coords, victim.Location) && SpotlightClass::Array.Items[spots]->Size == 21
+		&& SpotlightClass::Array.Items[spots]->DisableFlags == 1);
+	victim.ForceShielded = 1;
+	damage = 50;
+	Hit(victim, damage, false);
+	Check("curtain: a force shield's flash flags", SpotlightClass::Array.Count == spots + 2
+		&& SpotlightClass::Array.Items[spots + 1]->DisableFlags == 6);
+	while (SpotlightClass::Array.Count > spots) {
+		delete SpotlightClass::Array.Items[SpotlightClass::Array.Count - 1];
+	}
+	// Healing and ignored defenses get through.
+	victim.Health = 150;
+	damage = -30;
+	state = Hit(victim, damage, false);
+	Check("curtain: healing gets through", state == DamageState::Unaffected && victim.Health == 180
+		&& SpotlightClass::Array.Count == spots);
+	damage = 30;
+	Hit(victim, damage, true);
+	Check("curtain: ignored", victim.Health == 150 && SpotlightClass::Array.Count == spots);
+	victim.Curtained = false;
+
+	victim.BeingWarpedOut = true;
+	damage = 50;
+	state = Hit(victim, damage, false);
+	Check("warp: nothing taken", state == DamageState::Unaffected && damage == 0 && victim.Health == 150);
+	damage = 50;
+	Hit(victim, damage, true);
+	Check("warp: ignored", victim.Health == 100);
+}
+
+void TestReadiness()
+{
+	Tank victim;
+	Ready(victim, 200);
+	fx->tank->DamageReducesReadiness = true;
+	fx->tank->ReadinessReductionMultiplier = 2.0f;
+	fx->tank->Ammo = 10;
+	fx->tank->Reload = 30;
+	fx->tank->EmptyReload = 90;
+	victim.Ammo = 10;
+	// 10 - 10 x 2 x 50 / 200 = 5, reloading.
+	int damage = 50;
+	Hit(victim, damage, true);
+	Check("readiness: ammunition lost", victim.Ammo == 5 && victim.ReloadTimer.StartTime == 100
+		&& victim.ReloadTimer.TimeLeft == 30 && victim.Health == 150);
+	// 5 - 10 is below 0: none left, the empty reload.
+	damage = 100;
+	DamageState const state = Hit(victim, damage, true);
+	Check("readiness: none left", victim.Ammo == 0 && victim.ReloadTimer.TimeLeft == 90);
+	Check("readiness: below half, yellow", state == DamageState::NowYellow && victim.Health == 50);
+	fx->tank->DamageReducesReadiness = false;
+	fx->tank->Ammo = 0;
+}
+
+void TestImmunities()
+{
+	Tank victim;
+	Ready(victim, 200);
+	WarheadTypeClass & warhead = *fx->warhead;
+	struct Case
+	{
+		char const * Name;
+		bool & Warhead;
+		bool & Immune;
+	} const cases[] = {
+		{"immune: radiation", warhead.Radiation, fx->tank->ImmuneToRadiation},
+		{"immune: psychic damage", warhead.PsychicDamage, fx->tank->ImmuneToPsionicWeapons},
+		{"immune: poison", warhead.Poison, fx->tank->ImmuneToPoison},
+	};
+	for (Case const & c : cases) {
+		c.Warhead = true;
+		c.Immune = true;
+		int damage = 40;
+		DamageState const state = Hit(victim, damage, true);
+		bool const spared = state == DamageState::Unaffected && damage == 0 && victim.Health == 200;
+		c.Immune = false;
+		damage = 40;
+		Hit(victim, damage, true);
+		Check(c.Name, spared && victim.Health == 160);
+		c.Warhead = false;
+		victim.Health = 200;
+	}
+	// Without AffectsAllies an ally's weapon does nothing.
+	warhead.AffectsAllies = false;
+	FakeUnit friendly;
+	Ready(friendly, &fx->me);
+	int damage = 40;
+	DamageState state = Hit(victim, damage, true, &friendly);
+	Check("allies: unaffected", state == DamageState::Unaffected && damage == 0 && victim.Health == 200);
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	damage = 40;
+	state = Hit(victim, damage, true, &enemy);
+	Check("allies: an enemy's hits", state == DamageState::Unchanged && victim.Health == 160);
+	warhead.AffectsAllies = true;
+}
+
+void TestBerserk()
+{
+	Tank victim;
+	Ready(victim, 200);
+	WarheadTypeClass * const psychic = new WarheadTypeClass;
+	psychic->Psychedelic = true;
+	psychic->AffectsAllies = true;
+	psychic->Verses[0] = 0.5;
+	// The damage through the warhead (40 x 0.5) is the duration.
+	int damage = 40;
+	DamageState state = Hit(victim, damage, true, nullptr, psychic, &fx->them);
+	Check("berserk: driven", state == DamageState::Unchanged && damage == 20 && victim.Berzerk
+		&& victim.BerzerkDurationLeft == 20 && victim.Health == 200);
+	Check("berserk: target dropped, hunting", victim.TargetsSet == 1 && victim.LastTargetSet == nullptr
+		&& victim.Queues == 1 && victim.Queued == Mission::Hunt);
+	damage = 60;
+	Hit(victim, damage, true, nullptr, psychic, &fx->them);
+	Check("berserk: again, only the duration", victim.BerzerkDurationLeft == 30 && victim.TargetsSet == 1
+		&& victim.Queues == 1);
+	// An allied house, a psionics-immune type: unaffected, damage kept.
+	damage = 40;
+	state = Hit(victim, damage, true, nullptr, psychic, &fx->me);
+	Check("berserk: an ally's", state == DamageState::Unaffected && damage == 40 && victim.BerzerkDurationLeft == 30);
+	fx->tank->ImmuneToPsionics = true;
+	Tank calm;
+	Ready(calm, 200);
+	damage = 40;
+	state = Hit(calm, damage, true, nullptr, psychic, &fx->them);
+	Check("berserk: immune", state == DamageState::Unaffected && damage == 40 && !calm.Berzerk);
+	fx->tank->ImmuneToPsionics = false;
+	// No house: driven.
+	damage = 40;
+	state = Hit(calm, damage, true, nullptr, psychic, nullptr);
+	Check("berserk: no house", state == DamageState::Unchanged && calm.Berzerk && calm.BerzerkDurationLeft == 20);
+	// Defenses not ignored: the armor first (40 / 2), then the warhead.
+	Tank third;
+	Ready(third, 200);
+	damage = 40;
+	Hit(third, damage, false, nullptr, psychic, &fx->them);
+	Check("berserk: through the armor", third.BerzerkDurationLeft == 10);
+	// A building is never driven.
+	Depot depot;
+	Ready(depot, 300);
+	damage = 40;
+	state = Hit(depot, damage, true, nullptr, psychic, &fx->them);
+	Check("berserk: not a building", state == DamageState::Unaffected && !depot.Berzerk && depot.Health == 300);
+}
+
+// What the death seams were given.
+struct Seams
+{
+	Seams()
+		: Detonate(0x4690B0, [this](BulletClass * bullet, CoordStruct const * coords) {
+			  ++Detonations;
+			  Detonated = bullet;
+			  At = *coords;
+		  }),
+		  Bomb(0x438720, [this](BombClass * bomb) {
+			  ++Bombs;
+			  LastBomb = bomb;
+		  })
+	{
+	}
+	int Detonations = 0;
+	BulletClass * Detonated = nullptr;
+	CoordStruct At{};
+	int Bombs = 0;
+	BombClass * LastBomb = nullptr;
+	Pending::Handler Detonate;
+	Pending::Handler Bomb;
+};
+
+ClassID const BulletClassId{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+FakeBullet * nextBullet = nullptr;
+int bulletsMade = 0;
+
+long MakeBullet(ClassID const &, void ** out)
+{
+	++bulletsMade;
+	*out = static_cast<BulletClass *>(nextBullet);
+	return 0;
+}
+
+void TestDeath()
+{
+	Seams seams;
+	Platform_RegisterComClass(BulletClassId, MakeBullet);
+	BulletTypeClass * const shell = new BulletTypeClass;
+	WarheadTypeClass * const blast = new WarheadTypeClass;
+	WeaponTypeClass * const boom = new WeaponTypeClass;
+	boom->Damage = 100;
+	boom->Projectile = shell;
+	boom->Warhead = blast;
+	boom->Bright = true;
+	fx->tank->DeathWeapon = boom;
+	fx->tank->DeathWeaponDamageModifier = 0.5f;
+	fx->tank->Explodes = true;
+
+	Tank victim;
+	Ready(victim, 30);
+	FakeInfantry rider;
+	rider.Owner = &fx->me;
+	victim.Passengers.AddPassenger(&rider);
+	int bombStandIn = 0;
+	victim.AttachedBomb = reinterpret_cast<BombClass *>(&bombStandIn);
+	FakeBullet bullet;
+	bullet.RefCount = 2;
+	nextBullet = &bullet;
+	bulletsMade = 0;
+
+	// 50 against 30 left: 30 taken, dead.
+	int damage = 50;
+	DamageState const state = Hit(victim, damage, true);
+	Check("death: dead", state == DamageState::NowDead && damage == 30 && victim.Health == 0);
+	Check("death: stunned, not revealed", victim.Stuns == 1 && victim.Reveals == 0);
+	Check("death: the passengers die with it", victim.Passengers.FirstPassenger == nullptr && rider.UnInits == 1);
+	// The death weapon's damage: 100 x 0.5.
+	Check("death weapon: the bullet made", bulletsMade == 1 && bullet.Type == shell && bullet.Owner == &victim
+		&& bullet.Target == &victim && bullet.Health == 50 && bullet.WH == blast && bullet.Bright
+		&& bullet.WeaponType == boom);
+	Check("death weapon: limboed, detonated at the victim, released", bullet.Limbos == 1 && seams.Detonations == 1
+		&& seams.Detonated == &bullet && Same(seams.At, victim.Location) && bullet.RefCount == 1);
+	Check("death: the bomb goes off", seams.Bombs == 1 && seams.LastBomb == victim.AttachedBomb);
+
+	// Not exploding: no death weapon; the bomb all the same.
+	fx->tank->Explodes = false;
+	Tank quiet;
+	Ready(quiet, 30);
+	quiet.AttachedBomb = reinterpret_cast<BombClass *>(&bombStandIn);
+	damage = 50;
+	Hit(quiet, damage, true);
+	Check("death: no Explodes, no weapon", bulletsMade == 1 && seams.Detonations == 1 && seams.Bombs == 2);
+
+	// A suicide weapon in hand explodes as well; the death weapon then is
+	// the type's (here the weapon itself when the type has none: the
+	// turret weapon, 60 x 0.5).
+	WeaponTypeClass * const charge = new WeaponTypeClass;
+	charge->Damage = 60;
+	charge->Projectile = shell;
+	charge->Warhead = blast;
+	charge->Suicide = true;
+	fx->tank->Weapon[0].WeaponType = charge;
+	fx->tank->DeathWeapon = nullptr;
+	Tank bomber;
+	Ready(bomber, 30);
+	bullet.RefCount = 2;
+	damage = 50;
+	Hit(bomber, damage, true);
+	Check("death: a suicide weapon", bulletsMade == 2 && bullet.Health == 30 && bullet.WeaponType == charge
+		&& seams.Detonations == 2 && seams.Bombs == 2);
+	fx->tank->Weapon[0].WeaponType = nullptr;
+
+	// FireDeathWeapon alone: no weapon of its own, the rules' one with
+	// half the Strength (100), plus the extra.
+	WeaponTypeClass * const rules = new WeaponTypeClass;
+	rules->Projectile = shell;
+	rules->Warhead = blast;
+	RulesClass::Instance->DeathWeapon = rules;
+	Tank plain;
+	Ready(plain, 200);
+	bullet.RefCount = 2;
+	int const fired = plain.FireDeathWeapon(7);
+	Check("fire death weapon: the rules' weapon", fired == 107 && bullet.Health == 107 && bullet.WeaponType == rules
+		&& bulletsMade == 3);
+	RulesClass::Instance->DeathWeapon = nullptr;
+	Check("fire death weapon: none at all", plain.FireDeathWeapon(7) == 0 && bulletsMade == 3);
+	// No bullet made: the damage all the same.
+	fx->tank->DeathWeapon = boom;
+	nextBullet = nullptr;
+	Platform_ClearComClasses();
+	Check("fire death weapon: no bullet", plain.FireDeathWeapon(1) == 51 && seams.Detonations == 3);
+	fx->tank->DeathWeapon = nullptr;
+}
+
+void TestDelayKill()
+{
+	WarheadTypeClass * const c4 = new WarheadTypeClass;
+	for (double & verses : c4->Verses) {
+		verses = 1.0;
+	}
+	c4->AffectsAllies = true;
+	c4->CausesDelayKill = true;
+	c4->DelayKillFrames = 100;
+	c4->DelayKillAtMax = 0.5f;
+	c4->CellSpread = 2.0f;
+	fx->depot->EligibleForDelayKill = true;
+	Depot depot;
+	Ready(depot, 10);
+	// 100 at the centre, 50 at 2 cells: 75 at one.
+	int damage = 50;
+	DamageState state = Hit(depot, damage, true, nullptr, c4, nullptr, 256);
+	Check("delay kill: kept at 1 on a timer", state == DamageState::PostMortem && depot.Health == 1 && depot.IsAlive
+		&& depot.C4Applied && depot.C4Timer.StartTime == 100 && depot.C4Timer.TimeLeft == 75);
+	// 20 frames on (55 left): 100 at the centre does not lengthen it.
+	Unsorted::CurrentFrame = 120;
+	damage = 50;
+	state = Hit(depot, damage, true, nullptr, c4, nullptr, 0);
+	Check("delay kill: never lengthened", state == DamageState::PostMortem && depot.C4Timer.StartTime == 100
+		&& depot.C4Timer.TimeLeft == 75 && depot.Health == 1);
+	// 50 at two cells shortens it.
+	damage = 50;
+	Hit(depot, damage, true, nullptr, c4, nullptr, 512);
+	Check("delay kill: shortened", depot.C4Timer.StartTime == 120 && depot.C4Timer.TimeLeft == 50);
+	Unsorted::CurrentFrame = 100;
+	// A building that is not eligible dies.
+	fx->depot->EligibleForDelayKill = false;
+	Depot other;
+	Ready(other, 10);
+	damage = 50;
+	state = Hit(other, damage, true, nullptr, c4, nullptr, 256);
+	Check("delay kill: not eligible, dead", state == DamageState::NowDead && other.Health == 0 && !other.C4Applied);
+	// A bunker: a penetrating warhead leaves the building alone.
+	WarheadTypeClass * const piercing = new WarheadTypeClass;
+	for (double & verses : piercing->Verses) {
+		verses = 1.0;
+	}
+	piercing->AffectsAllies = true;
+	piercing->PenetratesBunker = true;
+	Depot bunker;
+	Ready(bunker, 300);
+	Tank inside;
+	bunker.BunkerLinkedItem = &inside;
+	damage = 50;
+	state = Hit(bunker, damage, false, nullptr, piercing);
+	Check("bunker: a penetrating warhead is for the occupant", state == DamageState::Unaffected && damage == 0
+		&& bunker.Health == 300);
+	damage = 50;
+	state = Hit(bunker, damage, false, nullptr, fx->warhead);
+	Check("bunker: any other hits the bunker", state == DamageState::Unchanged && bunker.Health == 250);
+}
+
+void TestYellowAndDisguise()
+{
+	Tank victim;
+	Ready(victim, 120);
+	fx->tank->CanDisguise = true;
+	victim.Disguised = true;
+	// 120 - 30 = 90, under half of 200.
+	int damage = 30;
+	DamageState state = Hit(victim, damage, true);
+	Check("yellow: below half", state == DamageState::NowYellow && victim.Health == 90 && victim.Reveals == 1);
+	Check("disguise: dropped, blinking for twice the damage", !victim.Disguised && victim.RadarFlashes == 1
+		&& victim.InfantryBlinkTimer.StartTime == 100 && victim.InfantryBlinkTimer.TimeLeft == 60);
+	// A permanent disguise stays.
+	fx->tank->PermaDisguise = true;
+	victim.Disguised = true;
+	damage = 10;
+	Hit(victim, damage, true);
+	Check("disguise: permanent, kept", victim.Disguised && victim.InfantryBlinkTimer.TimeLeft == 60);
+	fx->tank->PermaDisguise = false;
+	fx->tank->CanDisguise = false;
+	// Red: 80 - 40 crosses 50 (a quarter).
+	damage = 40;
+	state = Hit(victim, damage, true);
+	Check("red: below a quarter", state == DamageState::NowRed && victim.Health == 40);
+}
+
+void TestRetaliate()
+{
+	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
+	guard.Retaliate = true;
+	guard.Scatter = false;
+	WeaponTypeClass * const gun = new WeaponTypeClass;
+	gun->Damage = 10;
+	fx->tank->Weapon[0].WeaponType = gun;
+	fx->tank->CanRetaliate = true;
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	{
+		Tank victim;
+		Ready(victim, 200);
+		victim.Armed = true;
+		int damage = 20;
+		Hit(victim, damage, true, &enemy);
+		Check("retaliate: an attack on the attacker", victim.Overrides == 1 && victim.Overridden == Mission::Attack
+			&& victim.OverrideTarget == &enemy && victim.OverrideDestination == nullptr && victim.Scatters == 0);
+		// With PlayerScatter, also a scatter.
+		RulesClass::Instance->PlayerScatter = true;
+		damage = 20;
+		Hit(victim, damage, true, &enemy);
+		Check("retaliate: and scatters", victim.Overrides == 2 && victim.Scatters == 1
+			&& Same(victim.LastScatter, CoordStruct{0, 0, 0}) && victim.LastScatterIgnoreMission
+			&& !victim.LastScatterIgnoreDestination);
+		RulesClass::Instance->PlayerScatter = false;
+		// Healing: no answer.
+		damage = -20;
+		Hit(victim, damage, true, &enemy);
+		Check("retaliate: not when healed", victim.Overrides == 2);
+	}
+	// A human's: out of reach beyond its sight and a half. The attacker is
+	// 1,448 leptons away (1024 across and down).
+	fx->me.IsHumanPlayer = true;
+	{
+		Tank victim;
+		Ready(victim, 200);
+		victim.Armed = true;
+		fx->tank->Sight = 5; // 1,408
+		int damage = 20;
+		Hit(victim, damage, true, &enemy);
+		Check("human: out of sight, no answer", victim.Overrides == 0 && victim.CloseEnoughAsked == 1
+			&& victim.LastCloseEnoughTarget == &enemy);
+		fx->tank->Sight = 6; // 1,664
+		damage = 20;
+		Hit(victim, damage, true, &enemy);
+		Check("human: within sight, answered", victim.Overrides == 1);
+		fx->tank->Sight = 0;
+		victim.CloseEnough = true;
+		damage = 20;
+		Hit(victim, damage, true, &enemy);
+		Check("human: in range, answered", victim.Overrides == 2);
+	}
+	fx->me.IsHumanPlayer = false;
+	fx->tank->CanRetaliate = false;
+	fx->tank->Weapon[0].WeaponType = nullptr;
+	guard.Retaliate = false;
+}
+
+void TestScatter()
+{
+	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
+	guard.Scatter = true;
+	Tank victim;
+	Ready(victim, 200);
+	int damage = 20;
+	Hit(victim, damage, true);
+	Check("scatter: a computer's", victim.Scatters == 1 && Same(victim.LastScatter, CoordStruct{0, 0, 0})
+		&& victim.LastScatterIgnoreMission && !victim.LastScatterIgnoreDestination);
+	fx->me.IsHumanPlayer = true;
+	damage = 20;
+	Hit(victim, damage, true);
+	Check("scatter: a human's waits for PlayerScatter", victim.Scatters == 1);
+	RulesClass::Instance->PlayerScatter = true;
+	damage = 20;
+	Hit(victim, damage, true);
+	Check("scatter: PlayerScatter", victim.Scatters == 2);
+	RulesClass::Instance->PlayerScatter = false;
+	fx->me.IsHumanPlayer = false;
+	victim.IsTether = true;
+	damage = 20;
+	Hit(victim, damage, true);
+	Check("scatter: not tethered", victim.Scatters == 2);
+	victim.IsTether = false;
+	FakeUnit something;
+	victim.Target = &something;
+	damage = 20;
+	Hit(victim, damage, true);
+	Check("scatter: not with a target", victim.Scatters == 2);
+	victim.Target = nullptr;
+	damage = -20;
+	Hit(victim, damage, true);
+	Check("scatter: not when healed", victim.Scatters == 2);
+	guard.Scatter = false;
+}
+
+void TestBaseCall()
+{
+	SessionClass::Instance.GameMode = 1;
+	// (Left alive to the end: a team's destructor is not for a test.)
+	TeamTypeClass * const lowType = new TeamTypeClass;
+	lowType->Priority = 2;
+	TeamClass & low = *new TeamClass;
+	low.Type = lowType;
+	low.Owner = &fx->me;
+	RulesClass::Instance->SuspendPriority = 4;
+	TeamClass * teams[] = {&low};
+	LentArray<TeamClass *> lentTeams(TeamClass::Array, teams, 1);
+	LentArray<InfantryClass *> lentSoldiers(InfantryClass::Array, nullptr, 0);
+	LentArray<UnitClass *> lentTanks(UnitClass::Array, nullptr, 0);
+	FakeUnit enemy;
+	Ready(enemy, &fx->them);
+	fx->tank->ToProtect = true;
+	Tank victim;
+	Ready(victim, 200);
+	// A human's base does not call; a computer's does (the teams below
+	// SuspendPriority are suspended).
+	fx->me.IsHumanPlayer = true;
+	int damage = 20;
+	Hit(victim, damage, true, &enemy);
+	Check("base: a human's does not call", !low.IsSuspended);
+	fx->me.IsHumanPlayer = false;
+	damage = 20;
+	Hit(victim, damage, true);
+	Check("base: no attacker, no call", !low.IsSuspended);
+	damage = 20;
+	Hit(victim, damage, true, &enemy);
+	Check("base: a computer's calls", low.IsSuspended);
+	// Only an Unchanged hit calls: a yellow one does not.
+	low.IsSuspended = false;
+	victim.Health = 110;
+	damage = 20;
+	DamageState const state = Hit(victim, damage, true, &enemy);
+	Check("base: not on a yellow hit", state == DamageState::NowYellow && !low.IsSuspended);
+	fx->tank->ToProtect = false;
+	SessionClass::Instance.GameMode = 0;
+}
+
+} // namespace
+
+int main()
+{
+	static World world;
+	static Fixture fixture;
+	fx = &fixture;
+	TestArmor();
+	TestTypeImmune();
+	TestCurtainAndWarp();
+	TestReadiness();
+	TestImmunities();
+	TestBerserk();
+	TestDeath();
+	TestDelayKill();
+	TestYellowAndDisguise();
+	TestRetaliate();
+	TestScatter();
+	TestBaseCall();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

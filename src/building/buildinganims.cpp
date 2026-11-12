@@ -6,11 +6,15 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "cell/cellclass.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "pending/seams_lower.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "tactical/tacticalclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -398,4 +402,227 @@ bool BuildingClass::RemoveLastUpgrade()
 		Owner->UpdateSuperWeaponsUnavailable(); // +0x21C; 0x50AF10
 	}
 	return true;
+}
+
+namespace {
+
+// The turret picture's frame for each of the 32 facings: the table at
+// 0x7F4890 (BuildingClass::Place reads it too).
+int const TurretAnimFrames[32] = {
+	28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13,
+	12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 31, 30, 29,
+};
+
+// The member array hides the struct's name inside BuildingTypeClass.
+using AnimFrame = struct BuildingTypeClass::BuildingAnimFrame;
+
+// The frames of state `state` (Type->BuildingAnimFrame[state], +0xF04,
+// 12 bytes each). State -1 indexes the table one entry early: the three
+// words before it (OccupyHeight, MidPoint, DoorStages at +0xEF8..+0xF00),
+// read here by name.
+AnimFrame FramesOf(BuildingTypeClass const * type, int state)
+{
+	if (state == -1) {
+		return AnimFrame{type->OccupyHeight, type->MidPoint, type->DoorStages};
+	}
+	return type->BuildingAnimFrame[state];
+}
+
+} // namespace
+
+// gamemd 0x4509D0 BuildingClass::UpdateAnimations()
+// (Ghidra's FUN_004509D0; from the disassembly. Called by 0x43FB20.)
+void BuildingClass::UpdateAnimations()
+{
+	// The state animation's StageClass update, inlined.
+	bool stepped = false;
+	if (Animation.Timer.GetTimeLeft() == 0 && Animation.Rate != 0) { // +0x100, +0x10C
+		Animation.HasChanged = true;                        // +0xFC
+		Animation.Value += Animation.Step;                  // +0xF8, +0x110
+		Animation.Timer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+		// +0x104 (Timer.Clock) gets an uninitialized stack word in the
+		// original; it carries no data and is left as it is.
+		Animation.Timer.TimeLeft = Animation.Rate;
+		stepped = true;
+	} else {
+		Animation.HasChanged = false;
+	}
+	bool restart = false;
+
+	// The animations take the building's light and translucency. The
+	// cell's light is read sign-extended (movsx).
+	LightConvertClass * const palette = GetRemapColour(); // slot 121
+	CellClass * const cell = GetCell();                   // slot 111
+	int const light = GetLightIntensity(static_cast<short>(cell->Intensity_Normal)); // +0x10A
+	LightDrawn = static_cast<short>(light);               // +0x700
+	SetAnimsLight(palette, light & 0xFFFF);
+	SetAnimsTranslucency(static_cast<signed char>(Translucency)); // +0x6ED
+
+	// A repair depot not repairing goes back to its idle animation
+	// (SpecialThree): the repair ones (Production, SpecialTwo) go.
+	if (Type->UnitRepair && GetCurrentMission() != Mission::Repair // +0x16A9; slot 97
+		&& (Anims[static_cast<int>(BuildingAnimSlot::Production)] != nullptr // +0x57C
+			|| Anims[static_cast<int>(BuildingAnimSlot::SpecialTwo)] != nullptr) // +0x588
+		&& !Type->Naval) { // +0xCCE
+		PlayAnimOfSlot(BuildingAnimSlot::SpecialThree, Damaged(this), false, 0); // inlined
+		DestroyNthAnim(BuildingAnimSlot::Production);
+		DestroyNthAnim(BuildingAnimSlot::SpecialTwo);
+	}
+
+	// A bio reactor (power from the infantry it absorbs) shows ActiveTwo
+	// while someone is inside and Active while it is empty.
+	if (Type->ExtraPowerBonus > 0 && Type->InfantryAbsorb && ActuallyPlacedOnMap && BState != 0) { // +0xEE8, +0x16AF, +0x6E4, +0x534
+		BuildingAnimSlot const showing = Passengers.GetTotalSize() > 0 ? BuildingAnimSlot::ActiveTwo : BuildingAnimSlot::Active; // +0x114
+		BuildingAnimSlot const other = showing == BuildingAnimSlot::ActiveTwo ? BuildingAnimSlot::Active : BuildingAnimSlot::ActiveTwo;
+		if (Anims[static_cast<int>(other)] != nullptr) {
+			DestroyNthAnim(other);
+		}
+		if (Anims[static_cast<int>(showing)] == nullptr) {
+			bool const damaged = Damaged(this);
+			PlayAnimOfSlot(showing, damaged, GetOccupantCount() > 0, 0); // slot 258; inlined
+		}
+	}
+
+	// A silo shows how full the house's storage is in the Special
+	// animation's frame: quarters of Storage rounded (the 0.5 at
+	// 0x7E1738), 0 to 3.
+	if (Type->SiloDamage) { // +0x16A8
+		int stage = 0;
+		if (Type->Storage > 0) { // +0x800
+			int const quarters = FPU::Ftol(Tiberium.GetTotalAmount()) << 2; // +0x33C
+			stage = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Divide(quarters, Type->Storage), 0.5));
+			if (stage < 0) {
+				stage = 0;
+			} else if (stage > 3) {
+				stage = 3;
+			}
+		}
+		AnimClass *& special = Anims[static_cast<int>(BuildingAnimSlot::Special)]; // +0x584
+		if (stage != 0) {
+			if (special == nullptr) {
+				PlayAnimOfSlot(BuildingAnimSlot::Special, Damaged(this), false, 0); // inlined
+			}
+			// Deliberate change: when no animation could be played (an
+			// empty name, an unknown type) the original writes through the
+			// null slot (+0xAC) and crashes; here nothing is written.
+			if (special != nullptr) {
+				special->Animation.Value = stage; // +0xAC
+			}
+		} else if (special != nullptr) {
+			DestroyNthAnim(BuildingAnimSlot::Special);
+		}
+	}
+
+	// A refinery shows its storage in one of the four Active animations;
+	// on a change the old one goes and the new one plays.
+	if (Type->Refinery) { // +0x16BB
+		if (StorageFilledSlots != GetStorageStage()) { // +0x6F0; GetStorageStage (0x4589C0) inlined
+			int const old = StorageFilledSlots;
+			if (old >= 3) {
+				DestroyNthAnim(BuildingAnimSlot::ActiveFour);
+			} else if (old >= 2) {
+				DestroyNthAnim(BuildingAnimSlot::ActiveThree);
+			} else if (old >= 1) {
+				DestroyNthAnim(BuildingAnimSlot::ActiveTwo);
+			} else if (old >= 0) {
+				DestroyNthAnim(BuildingAnimSlot::Active);
+			}
+			int const stage = GetStorageStage(); // asked again
+			StorageFilledSlots = stage;
+			BuildingAnimSlot slot = BuildingAnimSlot::None;
+			if (stage >= 3) {
+				slot = BuildingAnimSlot::ActiveFour;
+			} else if (stage >= 2) {
+				slot = BuildingAnimSlot::ActiveThree;
+			} else if (stage >= 1) {
+				slot = BuildingAnimSlot::ActiveTwo;
+			} else if (stage >= 0) {
+				slot = BuildingAnimSlot::Active;
+			}
+			if (slot != BuildingAnimSlot::None) {
+				PlayAnimOfSlot(slot, Damaged(this), false, 0); // inlined
+			}
+		}
+	}
+
+	// A superweapon building switches its charging animations when the
+	// charge left (in minutes: frames times the float 1/900 at 0x7E44C0)
+	// is not above ChargedAnimTime: Super goes and SuperTwo plays; above
+	// it, SuperThree goes and SuperFour plays. A ChargedAnimTime above
+	// 990 (the float at 0x7E44C4; the type's default is 999) turns it off.
+	if (Type->SuperWeapon != -1 && GetCurrentMission() != Mission::Construction // +0x16F0
+		&& GetCurrentMission() != Mission::Selling && !(Type->ChargedAnimTime > 990.0f)) { // +0x16E8
+		for (int i = 0; i < Owner->Supers.Count; ++i) { // +0x21C; +0x264, read each time
+			SuperClass const * const super = Owner->Supers.Items[i]; // +0x258
+			// Quirk kept: the superweapon's kind (SuperWeaponTypeClass::Type,
+			// +0xB4) is compared with the type's SuperWeapon, an index into
+			// the superweapon types.
+			if (super->Type->Type != Type->SuperWeapon) { // +0x28
+				continue;
+			}
+			int const left = super->RechargeTimer.GetTimeLeft(); // +0x30; inlined
+			double const minutes = FPU::Chop_Multiply(left, static_cast<double>(0x1.234568p-10f)); // 0x7E44C0
+			if (!(minutes > Type->ChargedAnimTime)) {
+				if (Anims[static_cast<int>(BuildingAnimSlot::Super)] != nullptr) { // +0x594
+					DestroyNthAnim(BuildingAnimSlot::Super);
+					PlayAnimOfSlot(BuildingAnimSlot::SuperTwo, Damaged(this), false, 0); // inlined
+				}
+			} else if (Anims[static_cast<int>(BuildingAnimSlot::SuperThree)] != nullptr) { // +0x59C
+				DestroyNthAnim(BuildingAnimSlot::SuperThree);
+				PlayAnimOfSlot(BuildingAnimSlot::SuperFour, Damaged(this), false, 0); // inlined
+			}
+		}
+	}
+
+	// The state animation of a building without a turret, or one being
+	// built up or sold: at the state's last frame the building is ready to
+	// commence (and so is an undeploying one at frame 23 of its selling
+	// with no ArchiveTarget); past it the state starts over below.
+	if (!HasTurret() || GetCurrentMission() == Mission::Construction || GetCurrentMission() == Mission::Selling) { // slot 255
+		if (stepped) {
+			AnimFrame const frames = FramesOf(Type, BState); // +0x534
+			if (Animation.Value == frames.Start + frames.Count - 1
+				|| (ArchiveTarget == nullptr && Type->UndeploysInto != nullptr // +0x218, +0x408
+					&& GetCurrentMission() == Mission::Selling && Animation.Value == 0x17)) {
+				IsReadyToCommence = true; // +0x6DD
+			}
+			if (Animation.Value >= frames.Start + frames.Count) {
+				restart = true;
+			}
+			NeedsRedraw = true; // +0x80
+		} else if (BState == -1 || Animation.Rate == 0) {
+			IsReadyToCommence = true;
+		}
+	}
+
+	if (IsIronCurtained()) { // slot 88
+		NeedsRedraw = true;
+	}
+
+	// The turret animation shows PrimaryFacing in 32 steps and does not
+	// step on its own (Step 0). HasTurret is asked twice.
+	if (HasTurret() && HasTurret() && Anims[static_cast<int>(BuildingAnimSlot::Turret)] != nullptr) { // +0x580
+		DirStruct const facing = PrimaryFacing.Current(); // +0x388
+		int const index = (((facing.Raw >> 10) + 1) >> 1) & 0x1F;
+		AnimClass * const turret = Anims[static_cast<int>(BuildingAnimSlot::Turret)];
+		turret->Animation.Value = TurretAnimFrames[index]; // +0xAC
+		turret->Animation.Step = 0;                         // +0xC4
+	}
+
+	// Past the state's last frame: back to its first, at its rate (scaled
+	// by the game speed's animation setting for the build-up and idle
+	// states).
+	if (restart) {
+		AnimFrame const frames = FramesOf(Type, BState);
+		int rate = frames.Duration;
+		if (BState == 0 || BState == 1) {
+			rate = GameOptionsClass::Instance.GetAnimSpeed(frames.Duration); // 0xA8EB60
+		}
+		Animation.Timer.StartTime = Unsorted::CurrentFrame;
+		// Timer.Clock: the uninitialized stack word again, left as it is.
+		Animation.Timer.TimeLeft = rate;
+		Animation.Rate = rate;
+		Animation.Value = frames.Start;
+		Mark(MarkType::Change); // slot 73
+	}
 }

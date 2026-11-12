@@ -89,6 +89,17 @@ public:
 	// no sideways roll, its paralysis ended and nothing eating it.
 	void ExitUnit();
 
+	// The owner goes for `target`: the grapple (state, frame, delay, its
+	// animation and the animation's notification entry) is reset and
+	// DamageDeliveryTimer started with no time on it. A target that can
+	// be entered (CanInfect) gets the owner's locomotor forced onto its
+	// position (track -1) and the owner as what eats it, and becomes the
+	// victim. Otherwise the owner comes back out on the cell it last stood
+	// on (facing 0) or dies (UnInit) when it cannot; out, it takes back
+	// its recorded sight, the shroud around it is redrawn, and without a
+	// mega mission it drops its target and destination before going idle.
+	void TryInfect(FootClass * target);
+
 	FootClass * Owner;                 // +0x24
 	FootClass * Victim;                // +0x28
 	CDTimerClass SuppressionTimer;     // +0x2C

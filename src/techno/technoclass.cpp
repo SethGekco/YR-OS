@@ -951,6 +951,47 @@ double TechnoClass::GetStoragePercentage() const
 	return 0.0; // the double at 0x7E2800
 }
 
+// gamemd 0x708C30 TechnoClass::GetPipFillLevel() const
+int TechnoClass::GetPipFillLevel() const
+{
+	// The amount and the full amount the type's PipScale shows, as doubles.
+	double amount = 0.0;
+	double full = 0.0;
+	switch (GetTechnoType()->PipScale) { // slot 33; +0x3D4
+	case 1: // Ammo
+		amount = Ammo;                       // +0x2FC
+		full = GetTechnoType()->GetPipMax(); // type slot 29
+		break;
+	case 2: // Tiberium: against the type's Storage
+		amount = Tiberium.GetTotalAmount();  // +0x33C; 0x6C9650
+		full = GetTechnoType()->Storage;     // +0x800
+		break;
+	case 3: // Passengers
+		amount = Passengers.NumPassengers;   // +0x114
+		full = GetTechnoType()->GetPipMax();
+		break;
+	case 5: // MindControl
+		if (CaptureManager == nullptr) {     // +0x2BC
+			return 0;
+		}
+		amount = CaptureManager->GetControlledCount(); // 0x4722D0
+		full = GetTechnoType()->GetPipMax();
+		break;
+	default: // None, Power
+		return 0;
+	}
+	// The pips (slot 29 asked again) times the share, plus a half,
+	// truncated (0x7C5F00); a share that rounds to no pip shows one while
+	// anything is held. A full amount of 0 gives an infinity or a NaN,
+	// which _ftol turns into 0.
+	int const pips = GetTechnoType()->GetPipMax();
+	int level = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(pips, FPU::Chop_Divide(amount, full)), 0.5)); // 0x7E1738
+	if (level == 0 && amount > 0.0) { // 0x7E2800
+		level = 1;
+	}
+	return level;
+}
+
 // gamemd 0x6F3950 TechnoClass::GetCrewCount() const
 int TechnoClass::GetCrewCount() const
 {
@@ -3886,4 +3927,47 @@ RadioCommand TechnoClass::ReceiveCommand(TechnoClass * from, RadioCommand comman
 		break;
 	}
 	return RadioClass::ReceiveCommand(from, command, data); // 0x65A820
+}
+
+#include "housetype/housetypeclass.h"
+#include "session/sessionclass.h"
+
+// gamemd 0x70ADC0 TechnoClass::See(unsigned, unsigned)
+void TechnoClass::See(unsigned unknown1, unsigned unknown2)
+{
+	if (!IsInPlayfield) { // +0x3D5
+		return;
+	}
+	if (Owner->Type->MultiplayPassive && SessionClass::Instance.GameMode != 0) { // +0x21C; +0x34; +0x1A6; 0xA8B238
+		return;
+	}
+	CoordStruct const coords = Location; // +0x9C
+	// Deliberate change: a LeptonsPerSightIncrease of 0 faults (idiv) in
+	// the executable; here it counts as no height step.
+	int const steps = RulesClass::Instance->LeptonsPerSightIncrease; // +0x16BC
+	int const increase = steps != 0 ? Location.Z / steps * 10 : 0;
+	if (increase > SightIncrease) { // +0x420, sign-extended
+		unknown1 &= ~0xFFu; // only the low byte is cleared
+	}
+	SightIncrease = static_cast<signed char>(increase);
+	// Sight * (SightIncrease * 0.01 + 1.0) (0x7E3808, 0x7E1718), then
+	// _ftol (0x7C5F00).
+	int range = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(GetTechnoType()->Sight), // slot 33; +0x5E8
+		FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(SightIncrease), 0.01), 1.0)));
+	if (Veterancy.IsVeteran() || Veterancy.IsElite()) { // +0x150; 0x74FF90; 0x750010
+		TechnoTypeClass const * const type = GetTechnoType();
+		bool const veteranSight = type->VeteranAbilities.Flags[5]; // SIGHT, +0x2A1
+		bool const eliteSight = type->EliteAbilities.Flags[5];     // +0x2B3
+		if ((Veterancy.IsVeteran() && veteranSight) || (Veterancy.IsElite() && (veteranSight || eliteSight))) {
+			double const factor = RulesClass::Instance->VeteranSight; // +0x680
+			// fcomp against 0.0 (0x7E2800): skipped when equal (or NaN).
+			if (factor < 0.0 || factor > 0.0) {
+				range = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(range), factor));
+			}
+		}
+	}
+	if (range != 0) {
+		MapClass::Instance.RevealArea1(&coords, range, Owner, (unknown1 & 0xFFu) != 0, (unknown2 & 0xFFu) != 0,
+			false, true, true); // 0x87F7E8; 0x5673A0
+	}
 }

@@ -25,13 +25,20 @@
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
 #include "target/targetclass.h"
 #include "team/teamclass.h"
 #include "temporal/temporalclass.h"
+#include "text/stricmp.h"
 #include "text/stringtable.h"
 #include "types/technotypeclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdarg>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
 
 int HouseClass::MuteSWLaunches = 0; // 0xA8B538
 
@@ -443,10 +450,281 @@ int HouseClass::UpdateEdgeFromBase(BuildingClass * building)
 	return GetEdge();
 }
 
-// pending 0x5054B0 HouseClass::GenerateBaseNodes() (?)
+namespace {
+
+// MERGE: BuildingTypeClass::AIBuildThis (+0x1705, the lower range's) and
+// the rules' TypeList<int> AlliedBaseDefenseCounts (+0xD80),
+// SovietBaseDefenseCounts (+0xD9C), ThirdBaseDefenseCounts (+0xDB8),
+// AISlaveMinerNumber (+0x133C) and AIExtraRefineries (+0x1374) (the upper
+// range's) are read once their headers declare them under YRpp's names.
+// Until then no building type is AIBuildThis, and no extra refinery or
+// defence gap is planned.
+template<class Type>
+bool AIBuildThisOf(Type const * type)
+{
+	if constexpr (requires { type->AIBuildThis; }) {
+		return type->AIBuildThis;
+	} else {
+		(void)type;
+		return false;
+	}
+}
+
+template<class Rules>
+int BaseDefenseCountOf(Rules const * rules, int side, int difficulty)
+{
+	if constexpr (requires { rules->AlliedBaseDefenseCounts.Items; rules->SovietBaseDefenseCounts.Items;
+						  rules->ThirdBaseDefenseCounts.Items; }) {
+		switch (side) {
+		case 0:
+			return rules->AlliedBaseDefenseCounts.Items[difficulty]; // +0xD84
+		case 1:
+			return rules->SovietBaseDefenseCounts.Items[difficulty]; // +0xDA0
+		case 2:
+			return rules->ThirdBaseDefenseCounts.Items[difficulty];  // +0xDBC
+		default:
+			return 0;
+		}
+	} else {
+		(void)rules;
+		(void)side;
+		(void)difficulty;
+		return 0;
+	}
+}
+
+template<class Rules>
+int ExtraRefineriesOf(Rules const * rules, bool harvester, int difficulty)
+{
+	if constexpr (requires { rules->AIExtraRefineries.Items; rules->AISlaveMinerNumber.Items; }) {
+		return harvester ? rules->AIExtraRefineries.Items[difficulty] // +0x1378
+						 : rules->AISlaveMinerNumber.Items[difficulty] - 1; // +0x1340
+	} else {
+		(void)rules;
+		(void)harvester;
+		(void)difficulty;
+		return 0;
+	}
+}
+
+// The gap the plan leaves for a base defence: the word -1 among the types.
+BuildingTypeClass * const DefenseGap = reinterpret_cast<BuildingTypeClass *>(static_cast<std::intptr_t>(-1));
+
+// Puts `item` after the entry at `position`: AddItem's growth test,
+// inlined, then the entries behind moved up one (memmove, 0x7CA090).
+// Quirk kept: a full vector that cannot grow takes nothing. A position at
+// or past the last entry would have the original write one past the new
+// end and leave the end entry stale (a word nobody wrote); here the item
+// goes at the end (deliberate).
+void InsertAfter(DynamicVectorClass<BuildingTypeClass *> & list, int position, BuildingTypeClass * item)
+{
+	int const count = list.Count;
+	if (!list.AddItem(item)) {
+		return;
+	}
+	if (position < count - 1) {
+		std::memmove(&list.Items[position + 2], &list.Items[position + 1],
+			static_cast<std::size_t>(count - (position + 1)) * sizeof(BuildingTypeClass *));
+		list.Items[position + 1] = item;
+	}
+}
+
+} // namespace
+
+// gamemd 0x510920 VectorClass<bool>::VectorClass(int, bool *)
+template VectorClass<bool>::VectorClass(int, bool *);
+
+// gamemd 0x5054B0 HouseClass::GenerateBaseNodes() (?)
 void HouseClass::GenerateBaseNodes()
 {
-	Pending::Call<void>(0x5054B0, this);
+	int const side = Type->SideIndex; // +0x34, +0xBC
+	Base.BaseNodes.Clear(); // +0x5704, slot 3
+	// shl by cl: only the low five bits of the index count.
+	int const country = HouseTypeClass::FindIndexOfName(Type->ParentCountry); // 0x5117D0, +0x98
+	unsigned const parentBit = 1u << (static_cast<unsigned>(country) & 31u);
+
+	// The building types the house could plan, each with a flag: placed
+	// in the order yet.
+	DynamicVectorClass<BuildingTypeClass *> candidates; // 0x5105A0; growth 10
+	DynamicVectorClass<bool> placed;                    // 0x510920; growth 10
+	for (int i = 0; i < BuildingTypeClass::Array.Count; ++i) { // 0xA83C6C, 0xA83C78
+		BuildingTypeClass * const type = BuildingTypeClass::Array.Items[i];
+		if ((type->OwnerFlags & parentBit) == 0) { // +0x6CC
+			continue;
+		}
+		if (type->AIBasePlanningSide != Type->SideIndex && type->AIBasePlanningSide != -1) { // +0x6D0
+			continue;
+		}
+		if (!AIBuildThisOf(type)) { // +0x1705
+			continue;
+		}
+		if (type->TechLevel > TechLevel) { // +0x634, +0x1D4
+			continue;
+		}
+		unsigned const ownBit = 1u << (static_cast<unsigned>(Type->ArrayIndex) & 31u); // +0xB8
+		if (type->RequiredHouses != 0xFFFFFFFFu && (type->RequiredHouses & ownBit) == 0) { // +0xDA0
+			continue;
+		}
+		if (type->ForbiddenHouses != 0xFFFFFFFFu && (type->ForbiddenHouses & ownBit) != 0) { // +0xDA4
+			continue;
+		}
+		// A superweapon building the game options may switch off is left
+		// out unless superweapons are allowed or the rules list it under
+		// BuildTech (the house's super of that type, unchecked).
+		if (!Unsorted::SWAllowed && type->SuperWeapon != -1) { // 0xA8B263, +0x16F0
+			bool tech = false;
+			for (int t = 0; t < RulesClass::Instance->BuildTech.Count; ++t) { // +0x920, +0x92C
+				if (RulesClass::Instance->BuildTech.Items[t] == type) {
+					tech = true;
+					break;
+				}
+			}
+			if (!tech && Supers.Items[type->SuperWeapon]->Type->DisableableFromShell) { // +0x258, +0x28, +0xE7
+				continue;
+			}
+		}
+		candidates.AddItem(type);
+		placed.AddItem(false);
+	}
+	int const count = candidates.Count;
+	int remaining = count;
+
+	// The order: the construction yard (when it is a candidate), the
+	// power plant (always, even none), ...
+	DynamicVectorClass<BuildingTypeClass *> order; // growth 10
+	BuildingTypeClass * const yard = FirstBuildableFromArray(RulesClass::Instance->BuildConst); // +0x8AC
+	for (int i = 0; i < count; ++i) {
+		if (candidates.Items[i] == yard) {
+			placed.Items[i] = true;
+			order.AddItem(yard);
+			break;
+		}
+	}
+	order.AddItem(FirstBuildableFromArray(RulesClass::Instance->BuildPower)); // +0x8C8
+	// ... with the barracks moved to the first candidate's place and the
+	// war factory to the second's (each swapped with what was there; the
+	// one swapped in is not placed).
+	BuildingTypeClass * const barracks = FirstBuildableFromArray(RulesClass::Instance->BuildBarracks); // +0x900
+	for (int i = 0; i < candidates.Count; ++i) {
+		if (candidates.Items[i] == barracks) {
+			BuildingTypeClass * const first = candidates.Items[0];
+			candidates.Items[0] = barracks;
+			placed.Items[i] = placed.Items[0];
+			placed.Items[0] = false;
+			candidates.Items[i] = first;
+			break;
+		}
+	}
+	BuildingTypeClass * const factory = FirstBuildableFromArray(RulesClass::Instance->BuildWeapons); // +0x938
+	for (int i = 0; i < candidates.Count; ++i) {
+		if (candidates.Items[i] == factory) {
+			BuildingTypeClass * const second = candidates.Items[1];
+			candidates.Items[1] = factory;
+			placed.Items[i] = placed.Items[1];
+			placed.Items[1] = false;
+			candidates.Items[i] = second;
+			break;
+		}
+	}
+
+	// Then in passes: each unplaced candidate whose prerequisites the
+	// order so far (as it stood when the pass began) gives joins it; a
+	// pass that places none places the last unplaced GAPLUG (the only
+	// kind remembered), or ends the planning. One fewer than the
+	// candidates are placed this way at most.
+	remaining = remaining - 1;
+	while (remaining > 0) {
+		bool progress = false;
+		int last = -1;
+		int const known = order.Count;
+		if (count < 1) {
+			break;
+		}
+		for (int i = 0; i < count; ++i) {
+			if (placed.Items[i]) {
+				continue;
+			}
+			BuildingTypeClass * const type = candidates.Items[i];
+			if (Game_stricmp(type->ID, "GAPLUG") == 0) { // 0x7C8D20, 0x824EB8
+				last = i;
+				continue;
+			}
+			if (AllPrerequisitesAvailable(type, order, known)) { // 0x505360
+				placed.Items[i] = true;
+				order.AddItem(type);
+				progress = true;
+				--remaining;
+			}
+		}
+		if (!progress) {
+			if (last == -1) {
+				break;
+			}
+			placed.Items[last] = true;
+			order.AddItem(candidates.Items[last]);
+			--remaining;
+		}
+	}
+
+	// Extra refineries after the first one in the order (not the last
+	// entry), each at a random place behind it: AIExtraRefineries for a
+	// country that can build one of the HarvesterUnit types, else
+	// AISlaveMinerNumber less one.
+	BuildingTypeClass * const refinery = FirstBuildableFromArray(RulesClass::Instance->BuildRefinery); // +0x8E4
+	int const parentAgain = HouseTypeClass::FindIndexOfName(Type->ParentCountry);
+	unsigned const harvesterBit = 1u << (static_cast<unsigned>(parentAgain) & 31u);
+	bool harvester = false;
+	DynamicVectorClass<UnitTypeClass *> const & harvesters = RulesClass::Instance->HarvesterUnit; // +0xB3C
+	for (int i = 0; i < harvesters.Count; ++i) {
+		if ((harvesters.Items[i]->OwnerFlags & harvesterBit) != 0) {
+			// The entry is tested for null after it was read.
+			harvester = harvesters.Items[i] != nullptr;
+			break;
+		}
+	}
+	int extra = ExtraRefineriesOf(RulesClass::Instance, harvester, AIDifficulty); // +0x184
+	for (int at = 0; at < order.Count - 1; ++at) {
+		if (order.Items[at] == refinery) {
+			for (; extra > 0; --extra) {
+				int const position = ScenarioClass::Instance->Random.RandomRanged(at, order.Count - 1); // 0x65C7E0
+				InsertAfter(order, position, refinery);
+			}
+			break;
+		}
+	}
+
+	// The plan: the order copied, then the defence gaps of the house's side
+	// (AlliedBaseDefenseCounts, SovietBaseDefenseCounts or
+	// ThirdBaseDefenseCounts for side 0, 1, 2; none for another) each
+	// after a random entry from the fourth on.
+	DynamicVectorClass<BuildingTypeClass *> plan; // growth 10
+	// The first three are copied whatever the order's count (words past
+	// its end otherwise); only those within it here (deliberate).
+	for (int i = 0; i < order.Count; ++i) {
+		plan.AddItem(order.Items[i]);
+	}
+	int gaps = BaseDefenseCountOf(RulesClass::Instance, side, AIDifficulty);
+	for (; gaps > 0; --gaps) {
+		int const position = ScenarioClass::Instance->Random.RandomRanged(3, plan.Count - 1);
+		InsertAfter(plan, position, DefenseGap);
+	}
+
+	// One node each: a gap (-1 .. -4) as itself, a type by its index, no
+	// cell, not placed, no attempts.
+	for (int i = 0; i < plan.Count; ++i) {
+		BuildingTypeClass * const entry = plan.Items[i];
+		int index;
+		if (entry == DefenseGap) {
+			index = -1;
+		} else if (entry == nullptr) {
+			// No power plant: the original reads +0xDF8 of null and
+			// faults; here the entry gives no node (deliberate).
+			continue;
+		} else {
+			index = entry->ArrayIndex; // +0xDF8
+		}
+		Base.BaseNodes.AddItem(BaseNodeClass{index, CellStruct{0, 0}, false, 0});
+	}
 }
 
 // gamemd 0x50C210 HouseClass::RestartBaseAtConYard() (?)

@@ -1568,6 +1568,184 @@ Point2D * CellClass::GetOverlayDrawOffset(Point2D * result) const
 	return result;
 }
 
+#include "convert/colorscheme.h"
+#include "drawing/shapedraw.h"
+#include "file/filesystem.h"
+
+namespace {
+
+// The frame added to an empty (0) or ninth (9) bridge-owner piece by the
+// cell's place in a 4 x 4 pattern ((Y & 3) * 4 + (X & 3)): the sixteen
+// ints at 0x81CC30, which nothing writes.
+int const BridgePieceFrames[16] = {0, 1, 2, 3, 3, 2, 1, 0, 2, 3, 0, 1, 1, 0, 3, 2};
+
+// The byte at 0x880940 a bridge-owner cell's drawing is compared with and
+// copies into unknown_118. Only CellClass::DrawOverlay reads or writes it
+// (it is in the zeroed data and never written otherwise): always 0.
+char const BridgeDrawMark = 0;
+
+// The ramp's depth shape for slope `slope` (1 or more): the executable
+// indexes the four pointers at 0xAA1060 by slope - 1 with no limit, so a
+// slope above 4 would read the globals after them (a double and tile
+// numbers) as a shape. Ore and veins are not placed on those ramps (the
+// ore's slope pictures are four sets too); here such a slope gets no
+// depth shape.
+SHPStruct * SlopeDepthShape(int slope)
+{
+	if (slope >= 1 && slope <= 4) {
+		return IsometricTileTypeClass::SlopeDepthShapes[slope - 1];
+	}
+	return nullptr;
+}
+
+} // namespace
+
+// gamemd 0x47F510 CellClass::DrawOverlayShadow(const Point2D&, const RectangleStruct&)
+void CellClass::DrawOverlayShadow(Point2D const & location, RectangleStruct const & bounds)
+{
+	// From the disassembly.
+	int const height = static_cast<signed char>(Level) * 15; // +0x11B
+	OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[OverlayTypeIndex]; // 0xA83D84; +0x44
+	SHPStruct * image = type->GetImage(); // slot 39
+	Point2D offset;
+	GetOverlayDrawOffset(&offset);
+	Point2D where{location.X + offset.X - bounds.X, offset.Y + location.Y - bounds.Y};
+	if ((Flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0 && OverlayData >= 9 && OverlayData <= 17) { // +0x140; +0x11E
+		where.X -= 15;
+		where.Y += 7;
+	}
+	if (LightConvert == nullptr) { // +0x34
+		InitLightConvert(nullptr, 0x10000, 0, 1000, 1000, 1000); // 0x483E30
+	}
+	int frame;
+	if (type->Crate) { // +0x2AA
+		// The shadow of the crate's first frame.
+		frame = image->Frames / 2; // +0x06, signed halving
+	} else if (!type->IsRubble) { // +0x2B4
+		frame = image->Frames / 2 + OverlayData;
+	} else {
+		// Rubble: the damaged look's picture and frame as given (no half
+		// added); nothing without a building type or that picture.
+		if (Rubble == nullptr) { // +0x40
+			return;
+		}
+		int rubbleFrame = 0;
+		if (!Rubble->GetDamagedRubbleImage(&image, &rubbleFrame)) { // 0x45F1D0
+			return;
+		}
+		frame = rubbleFrame;
+	}
+	CC_Draw_Shape(DSurface::Temp, LightConvert, image, frame, &where, &bounds, 0x4601, nullptr, -2 - height, 0, 1000, 0,
+		nullptr, 0, 0, 0); // 0x887314; 0x4AED70
+}
+
+// gamemd 0x47F6A0 CellClass::DrawOverlay(const Point2D&, const RectangleStruct&)
+void CellClass::DrawOverlay(Point2D const & location, RectangleStruct const & bounds)
+{
+	// From the disassembly (the pseudocode loses the drawers).
+	if (OverlayTypeIndex == 0xA7 || OverlayTypeIndex == 0xB2) { // +0x44
+		return;
+	}
+	OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[OverlayTypeIndex];
+	Point2D offset;
+	GetOverlayDrawOffset(&offset);
+	bool const bridgeOwner = (Flags & static_cast<unsigned>(CellFlag::BridgeOwner)) != 0; // +0x140
+	// A bridge owner cell counts four levels higher.
+	int const height = (static_cast<signed char>(Level) + (bridgeOwner ? 4 : 0)) * 15; // +0x11B
+	Point2D where{location.X + offset.X - bounds.X, offset.Y + location.Y - bounds.Y};
+	if (LightConvert == nullptr) { // +0x34
+		InitLightConvert(nullptr, 0x10000, 0, 1000, 1000, 1000); // 0x483E30
+	}
+	SHPStruct * image = type->GetImage(); // slot 39
+	int const frameHere = OverlayData; // +0x11E
+
+	if (bridgeOwner) {
+		// Drawn once a frame for the same bounds; the rectangle kept is the
+		// view's (DSurface::ViewBounds), not `bounds`, as in the original.
+		if (RedrawFrame == Unsorted::CurrentFrame && unknown_118 == BridgeDrawMark // +0x64; 0xA8ED84; +0x118
+			&& InViewportRect.X == bounds.X && InViewportRect.Y == bounds.Y // +0x68
+			&& InViewportRect.Width == bounds.Width && InViewportRect.Height == bounds.Height) {
+			return;
+		}
+		int frame = frameHere;
+		if (frame == 0 || frame == 9) {
+			frame += BridgePieceFrames[((MapCoords.Y & 3) << 2) | (MapCoords.X & 3)]; // +0x26, +0x24 (low bytes)
+		}
+		CC_Draw_Shape(DSurface::Temp, LightConvert, image, frame, &where, &bounds, 0x4E00, nullptr, -2 - height, 0,
+			static_cast<short>(Color1_Blue), 0, nullptr, 0, 0, 0); // +0x10E, signed
+		RedrawFrame = Unsorted::CurrentFrame;
+		InViewportRect = DSurface::ViewBounds; // 0x886FA0
+		unknown_118 = BridgeDrawMark;
+		return;
+	}
+
+	if (type->Tiberium) { // +0x2A9
+		int const ore = OverlayClass::GetTiberiumType(OverlayTypeIndex); // 0x5FDD20
+		if (ore == -1) {
+			return;
+		}
+		TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[ore]; // 0xB0F4EC
+		// The ore's picture for the cell: by X * Y among its plain ones, or
+		// on a ramp among the quarter of its slope ones for that slope.
+		int const spread = MapCoords.Y * MapCoords.X; // +0x26, +0x24 as shorts
+		int index;
+		if (SlopeIndex != 0) { // +0x11C
+			int const perSlope = tiberium->NumSlopes / 4; // +0xEC, toward zero
+			index = spread % perSlope + (SlopeIndex - 1) * perSlope + tiberium->Image->ArrayIndex + tiberium->NumImages; // +0xE0, +0x294, +0xE8
+		} else {
+			index = spread % tiberium->NumImages + tiberium->Image->ArrayIndex;
+		}
+		image = OverlayTypeClass::ArrayItems[index]->GetImage();
+		SHPStruct * const depth = SlopeIndex != 0 ? SlopeDepthShape(SlopeIndex) : nullptr; // 0xAA105C[slope]
+		CC_Draw_Shape(DSurface::Temp, FileSystem::x_PAL, image, frameHere, &where, &bounds, 0x4E00, nullptr, -2 - height, 0,
+			1000, 0, depth, 0, 0, 0); // 0x87F6B8
+		return;
+	}
+	if (type->Wall) { // +0x2A8
+		ConvertClass * const colours = ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex]->LightConvert; // 0xB054D4; 0xA83D4C; +0x16054; +0x30C
+		CC_Draw_Shape(DSurface::Temp, colours, image, frameHere, &where, &bounds, 0x4E00, nullptr, -2 - height, 2,
+			static_cast<short>(Intensity_Normal), 0, nullptr, 0, 0, 0); // +0x10A, signed
+		return;
+	}
+	if (type->ArrayIndex == 0x7E) { // +0x294: the veins
+		if (SlopeIndex != 0) {
+			// On a ramp: its depth shape, 30 right and 2 up.
+			CC_Draw_Shape(DSurface::Temp, FileSystem::x_PAL, image, frameHere, &where, &bounds, 0x4E00, nullptr,
+				-2 - height, 0, static_cast<short>(Intensity_Terrain), 0, SlopeDepthShape(SlopeIndex), 0, 0x1E, -2); // +0x10C
+		} else {
+			CC_Draw_Shape(DSurface::Temp, FileSystem::x_PAL, image, frameHere, &where, &bounds, 0x4E00, nullptr,
+				-2 - height, 0, static_cast<short>(Intensity_Terrain), 0, nullptr, 0, 0, 0);
+		}
+		return;
+	}
+	// Anything else through the cell's light: unless flat (DrawFlat) or a
+	// rock (IsARock), 15 off the depth adjustment; unless flat, a depth
+	// gradient of 2.
+	int const raise = type->IsARock ? 0 : (type->DrawFlat ? 0 : -15); // +0x2B5, +0x2B3
+	int const zGradient = type->DrawFlat ? 0 : 2;
+	int const zAdjust = raise - height - 2;
+	if (type->Crate) { // +0x2AA
+		CC_Draw_Shape(DSurface::Temp, LightConvert, image, 0, &where, &bounds, 0x4E00, nullptr, zAdjust, zGradient,
+			static_cast<short>(Intensity_Terrain), 0, nullptr, 0, 0, 0);
+		return;
+	}
+	if (type->IsRubble) { // +0x2B4
+		if (Rubble == nullptr) { // +0x40
+			return;
+		}
+		SHPStruct * rubbleImage = nullptr;
+		int rubbleFrame = 0;
+		if (!Rubble->GetRubbleImage(&rubbleImage, &rubbleFrame)) { // 0x45F160
+			return;
+		}
+		CC_Draw_Shape(DSurface::Temp, LightConvert, rubbleImage, rubbleFrame, &where, &bounds, 0x4E00, nullptr, zAdjust,
+			zGradient, static_cast<short>(Intensity_Terrain), 0, nullptr, 0, 0, 0);
+		return;
+	}
+	CC_Draw_Shape(DSurface::Temp, LightConvert, image, frameHere, &where, &bounds, 0x4E00, nullptr, zAdjust, zGradient,
+		static_cast<short>(Intensity_Terrain), 0, nullptr, 0, 0, 0);
+}
+
 // gamemd 0x47FB90 CellClass::GetContainingRect(RectangleStruct*)
 RectangleStruct * CellClass::GetContainingRect(RectangleStruct * result)
 {
@@ -1736,6 +1914,57 @@ void CellClass::CleanFog()
 		if (level - 2 <= other->Level && other->Level <= level) {
 			other->Flags &= ~static_cast<unsigned>(CellFlag::Fogged);
 			other->ClearFoggedObjects();
+		}
+		++cell.X;
+		++cell.Y;
+	}
+}
+
+// gamemd 0x486A70 CellClass::FogCell()
+void CellClass::FogCell()
+{
+	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) == 0) { // 0xA8B230; +0x00
+		return;
+	}
+	CellStruct cell = MapCoords; // +0x24
+	// Eight cells, one step south-east each, the n-th (from 0) taken when
+	// its level is 2n-1, 2n or 2n+1 (level = 1, 3, ... 15 below).
+	for (int level = 1; level <= 15; level += 2) {
+		CellClass * const other = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+		if (level - 2 <= other->Level && other->Level <= level // +0x11B, signed
+			&& (other->Flags & static_cast<unsigned>(CellFlag::Fogged)) == 0) { // +0x140
+			// operator new(0x18): an empty list growing by 10, given room for
+			// one (slot 2), then growing by one.
+			auto * const list = new DynamicVectorClass<FoggedObjectClass *>();
+			list->SetCapacity(1, nullptr);
+			list->CapacityIncrement = 1; // +0x14
+			other->Flags |= static_cast<unsigned>(CellFlag::Fogged);
+			for (ObjectClass * object = other->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4, +0x30
+				// WhatAmI through the interface at +4 (its slot 3).
+				AbstractType const kind = object->WhatAmI();
+				if (kind == AbstractType::Building) {
+					BuildingClass * const building = static_cast<BuildingClass *>(object);
+					// Slot 110; its answer is not used.
+					CellStruct unused;
+					building->GetMapCoords(&unused);
+					if (building->IsAllFogged()) { // 0x457A10
+						// The flag: not a strange building (slot 32) and a
+						// translucency other than 15.
+						bool const flag = !building->IsStrange() && building->Translucency != 0xF; // +0x6ED
+						building->FreezeInFog(list, other, flag); // 0x457AA0
+					}
+				} else if (kind == AbstractType::Unit || kind == AbstractType::Aircraft || kind == AbstractType::Infantry) {
+					object->Deselect(); // slot 84
+				}
+			}
+			if (list->Count > 0) { // +0x10
+				// Quirk kept: a list the cell already had is not freed, only
+				// replaced (it cannot have one here: CleanFog, which clears
+				// the flag, also deletes the list).
+				other->FoggedObjects = list; // +0x28
+			} else {
+				delete list; // slot 0, flag 1
+			}
 		}
 		++cell.X;
 		++cell.Y;
@@ -2914,4 +3143,41 @@ void CellClass::UpdateCellLighting()
 	Intensity_Normal = Clamp2000(static_cast<short>(Intensity_Normal));
 	Intensity_Terrain = Clamp2000(terrain); // +0x10C
 	Color1_Blue = Clamp2000(raised);
+}
+
+// gamemd 0x4848B0 CellClass::GetCliffDirection(CoordStruct const *) const (?)
+int CellClass::GetCliffDirection(CoordStruct const * from) const
+{
+	MapClass const & map = MapClass::Instance; // 0x87F7E8
+	Point2D const leptons{from->X, from->Y};
+	CellStruct const origin = map.GetTargetCell(leptons)->MapCoords; // 0x565730; +0x24
+	int const dx = MapCoords.X - origin.X;
+	int const dy = MapCoords.Y - origin.Y;
+	// The nine words at 0x81CD4C; the code indexes from the middle one
+	// (0x81CD5C) with 3 dy + dx.
+	static int const directions[9] = {7, 0, 1, 6, -1, 2, 5, 4, 3};
+	int const index = dy * 3 + dx;
+	int const direction = index >= -4 && index <= 4 ? directions[index + 4] : -1;
+	if (dx == 0 || dy == 0) {
+		return direction;
+	}
+	CellStruct first;
+	CellStruct second;
+	if (dx == dy) {
+		first = CellStruct{static_cast<short>(origin.X + dx), origin.Y};
+		second = CellStruct{origin.X, static_cast<short>(origin.Y + dy)};
+	} else {
+		// The offsets swapped: the two cells on the far sides.
+		first = CellStruct{static_cast<short>(origin.X + dy), origin.Y};
+		second = CellStruct{origin.X, static_cast<short>(origin.Y + dx)};
+	}
+	// The cell holding `from` is looked up again for each comparison.
+	int const firstLimit = static_cast<signed char>(map.GetTargetCell(leptons)->Level) + 2; // +0x11B
+	bool const firstHigh = static_cast<signed char>(map.GetCellAt(first)->Level) >= firstLimit; // 0x5657A0
+	int const secondLimit = static_cast<signed char>(map.GetTargetCell(leptons)->Level) + 2;
+	bool const secondHigh = static_cast<signed char>(map.GetCellAt(second)->Level) >= secondLimit;
+	if (firstHigh) {
+		return secondHigh ? direction : (direction - 1) & 7;
+	}
+	return secondHigh ? direction + 1 : direction;
 }

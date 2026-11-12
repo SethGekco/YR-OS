@@ -63,6 +63,26 @@ public:
 	// WetDie1, WetDie2 or the three AirDeath ones. Named by behavior.
 	bool IsDying() const;
 
+	// No initialization beyond the members' (the tests' soldiers).
+	InfantryClass() = default;
+
+	// A soldier of `type` for `owner`: FootClass's part, the fields, an id,
+	// listed in Array, Init (slot 9's body, called directly); with a type a
+	// locomotor of the type's class linked to it; the body's turning rate
+	// 127; listed in TargetIndex by its id. See the definition.
+	InfantryClass(InfantryTypeClass * type, HouseClass * owner);
+
+	// During a game, for a soldier with a type: its owner rechecks the tech
+	// tree when it cannot build the type now, its team lets it go, its
+	// slave owner's manager loses it, its owner stops counting it, its
+	// locomotor's movement animation stops, the sequence goes back to
+	// Ready and it leaves the map (FootClass::Limbo). Then the pointers to
+	// it expire, it leaves Array and TargetIndex and is no longer alive.
+	~InfantryClass() override;
+
+	// The soldiers in the game, in the order they were made.
+	static DynamicVectorClass<InfantryClass *> & Array; // 0xA83DE8
+
 	// gamemd 0x523340 InfantryClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Infantry; }
 
@@ -78,9 +98,11 @@ public:
 	// original touch only the low byte of the flags.
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
 
-	// Slot 85 (+0x154). Pure: InfantryClass's body (0x522600) damages the
-	// infantry through ReceiveDamage (slot 91), not converted.
-	void IronCurtain(int duration, HouseClass * source, bool forceShield) override = 0;
+	// Slot 85 (+0x154): no curtain for a soldier: it takes its type's
+	// Strength in damage from the rules' C4Warhead (ReceiveDamage, slot 91,
+	// no distance or attacker, defenses ignored, passengers not freed),
+	// credited to `source`. The duration and forceShield are not read.
+	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
 
 	// Slot 204 (+0x330): the type's Engineer flag.
 	bool IsEngineer() const override;
@@ -88,12 +110,89 @@ public:
 	// Slot 34 (+0x88): the type.
 	ObjectTypeClass * GetType() const override;
 
-	// Slot 36 (+0x90). Pure: InfantryClass's body (0x51F2C0) is not
-	// converted.
-	WideChar const * GetUIName() const override = 0;
+	// Slot 36 (+0x90): a technician is the string table's TXT_TECHNICIAN;
+	// a disguised soldier of a house not allied to the player shows its
+	// disguise's UIName (slot 51 asked with true); otherwise its type's.
+	WideChar const * GetUIName() const override;
 
-	// Slot 128 (+0x200). Pure: 0x521B60 is not converted.
-	bool ReadyToNextMission() const override = 0;
+	// Slot 128 (+0x200): not in a Sticky or Rescue mission, not firing
+	// (IsFiring), not falling; while the locomotor moves (Is_Moving_Now)
+	// only in a Guard or Hunt mission or an Attack without a target; then
+	// when no sequence plays or the one playing may be interrupted
+	// (SequenceControls). Deliberate change: without a locomotor the
+	// executable raises E_POINTER; here it counts as not moving.
+	bool ReadyToNextMission() const override;
+
+	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
+	// by.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 44 (+0xB0): where weapon `weaponIndex` fires from. A passenger
+	// of an open-topped transport fires from the transport's FLH for its
+	// place there negated (PassengersClass::IndexOf, counted from 1; 0
+	// when the transport lists nobody); anyone else, and place 0, from
+	// TechnoClass's FLH. Quirk kept: either is asked over (0, 0, 0), not
+	// over `base`.
+	CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const override;
+
+	// Slots 50 to 52 (+0xC8 .. +0xD0), the disguise as `house` sees it.
+	// IsDisguisedAs: disguised (slot 49), the owner not allied with
+	// `house`, no disguise sensor of `house` over the cell, and the house
+	// shown (DisguisedAsHouse) none, `house` itself or one `house` is
+	// allied with. GetDisguise / GetDisguiseHouse: for an owner allied
+	// with the player (HouseClass::CurrentPlayer), unless
+	// `disguisedAgainstAllies`, the soldier's own type / owner; otherwise
+	// the Disguise / DisguisedAsHouse, else the rules' disguise of the
+	// player's side (AlliedDisguise, SovietDisguise, else ThirdDisguise;
+	// ThirdDisguise without a player) / the player.
+	bool IsDisguisedAs(HouseClass * house) const override;
+	ObjectTypeClass * GetDisguise(bool disguisedAgainstAllies) const override;
+	HouseClass * GetDisguiseHouse(bool disguisedAgainstAllies) const override;
+
+	// Slot 60 (+0xF0): sets this infantry's sub-cell bit
+	// (CellClass::OccupationBitOfPosition) in the cell under `coords`: in
+	// the bridge's flags (and the bridge's owner index) when the position
+	// is at or above bridge height over the ground and the cell is a
+	// bridge head, else in the ground's; the owner index is the owner's
+	// (slot 14). The byte-sized stores touch only the low byte.
+	void MarkAllOccupationBits(CoordStruct const & coords) override;
+
+	// Slot 185 (+0x2E4): a DeployFire type uses its DeployFireWeapon in one
+	// of the four deployed sequences, else the OpenTransportWeapon when in
+	// an open-topped transport and the type has one (not -1), else weapon
+	// 0; any other type TechnoClass's choice.
+	int SelectWeapon(AbstractClass * target) const override;
+
+	// Slots 225 and 226 (+0x384, +0x388): a soldier in a Guard or
+	// Area_Guard mission (slot 97) playing Ready, Idle1, Idle2 or Cheer may
+	// cheer; Cheer plays the Cheer sequence (slot 342, not forced) when it
+	// may, or always with `force`.
+	bool CanCheer() const override;
+	void Cheer(bool force) override;
+
+	// Slot 285 (+0x474): TechnoClass's timer has run out, the locomotor
+	// does not move (Is_Moving, ILocomotion slot 4), the soldier does not
+	// crawl or fire, and it plays Guard, Ready or Tread (none of the four
+	// deployed sequences). Deliberate change: without a locomotor the
+	// executable raises E_POINTER; here it counts as not moving.
+	bool IsItTimeForIdleActionYet() const override;
+
+	// Slots 303 and 304 (+0x4AC, +0x4B0): InfantryClass's vtable holds
+	// jump thunks (0x5228B0, 0x5228C0) to TechnoClass's bodies.
+	bool CanUseWaypoint() const override;
+	bool CanAttackOnTheMove() const override;
+
+	// Slot 317 (+0x4F4): FootClass's body; then, for a jumpjet type less
+	// than 0x400 leptons from its destination, the locomotor's class id is
+	// asked for through IPersist and not read. Deliberate change: the
+	// executable raises E_POINTER without a locomotor; here nothing is
+	// asked then.
+	void vt_entry_4F4() override;
+
+	// Slot 334 (+0x538): FootClass's speed; a crawling soldier goes a third
+	// slower (by integer division toward zero) when its type Crawls, half
+	// again as fast when it does not.
+	int GetCurrentSpeed() const override;
 
 	// Slot 242 (+0x3C8). For a new target a living infantry stops firing
 	// and goes back to its rest sequence (PlayAnim, slot 342: Deployed
@@ -241,6 +340,18 @@ public:
 	// and Cloakable the type's.
 	void Init() override;
 
+	// Slot 240 (+0x3C0): CANT (6) while dying (the ten death sequences);
+	// a healer (CombatDamage below zero) only at infantry below the rules'
+	// health fraction (unknown_double_16F8), else ILLEGAL (5); with Pushy,
+	// not at a vehicle another object is rocking (DirectRockerLinkedUnit);
+	// then TechnoClass's answer; then MOVING (7) while faster than 0.1, on
+	// the way with a sequence that may not be interrupted, as a turning
+	// jumpjet soldier whose jumpjet locomotor moves, or with a weapon of
+	// fire particles on the way; ILLEGAL for an AreaFire weapon at
+	// anything but its own cell, or an Ivan bomb weapon at an object that
+	// carries a bomb; at last the locomotor's Can_Fire when it objects.
+	int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange) override;
+
 	// Slot 91 (+0x16C). Pure: InfantryClass's body (0x517FA0) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
@@ -248,11 +359,15 @@ public:
 
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
 	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing
+	CDTimerClass unknown_Timer_6C8;      // +0x6C8  YRpp's name; started at creation with nothing left
 	int PanicDurationLeft = 0;           // +0x6D4  frames of panic left (compared signed)
 	bool PermanentBerzerk = false;       // +0x6D8  set by GoBerzerk
 	bool Technician = false;             // +0x6D9  a technician (HouseClass::AddTracking does not count it)
+	bool unknown_bool_6DA = false;       // +0x6DA  YRpp's name
 	bool Crawling = false;               // +0x6DB
 	bool unknown_bool_6DC = false;       // +0x6DC  YRpp's name: StopMoving found its own cell blocked
-	bool unknown_bool_6E4 = false;       // +0x6E4  (?) vt_entry_54C starts the Deploy sequence when it is set
+	bool unknown_bool_6DD = false;       // +0x6DD  YRpp's name
+	int unknown_6E0 = 0;                 // +0x6E0  YRpp's name
+	bool unknown_bool_6E4 = false;       // +0x6E4  (?) vt_entry_54C starts the Deploy sequence when it is set (YRpp: ShouldDeploy)
 	int unknown_int_6E8 = 0;             // +0x6E8  YRpp's name: 1 while an amphibious infantry was last seen on land, 0 in the water
 };

@@ -91,3 +91,34 @@ template int DynamicVectorClass<SideClass *>::FindItemIndex(SideClass * const &)
 template int VectorClass<SideClass *>::GetItemIndex(SideClass * const *) const;
 // gamemd 0x4E8AD0 VectorClass<SideClass *>::GetItem(int) const
 template SideClass * VectorClass<SideClass *>::GetItem(int) const;
+
+#include "platform/com.h"
+
+// gamemd 0x6A4780 SideClass::Load(IStream *)
+long SideClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	ConstructNoInit(); // 0x410960, then the vtables again
+	// The TypeList is constructed again over the loaded image (twice in
+	// the original: the class's constructor shell and the member's own),
+	// which drops the image's stale pointer without freeing it. Here the
+	// list held nothing loaded; one it held is freed instead.
+	HouseTypes.Clear();
+	HouseTypes.IsInitialized = true;  // +0xA4
+	HouseTypes.CapacityIncrement = 10; // +0xAC
+	// The executable reads the count into the stream argument's stack slot
+	// and each index into the this argument's, unchecked: a failed read
+	// leaves what the slot held, the previous index, or at first the
+	// pointer itself (0 here, for both slots).
+	int count = 0;
+	stream->Read(&count, 4, nullptr); // slot +0x0C
+	int index = 0;
+	for (int i = 0; i < count; ++i) {
+		stream->Read(&index, 4, nullptr);
+		HouseTypes.AddItem(index); // inlined
+	}
+	return 0;
+}

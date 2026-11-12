@@ -35,6 +35,7 @@
 // object image is Pack_Image's (not a game function), checked at the
 // original offsets.
 #include "w10a_world.h"
+#include "w12u_shapespy.h"
 
 #include "convert/colorscheme.h"
 #include "mix/mixfileclass.h"
@@ -733,51 +734,29 @@ void TestUpdate()
 	delete monster;
 }
 
-struct ShapeDraw
-{
-	Surface * Destination;
-	ConvertClass * Convert;
-	SHPStruct * Shape;
-	int Frame;
-	Point2D Where;
-	RectangleStruct const * Bounds;
-	unsigned Flags;
-	int Remap;
-	int ZAdjust;
-	int ZGradient;
-	int Brightness;
-	int Tint;
-	SHPStruct * ZShape;
-	int ZFrame;
-	int XOffset;
-	int YOffset;
-};
-std::vector<ShapeDraw> shapes;
-
-void RecordShape(Surface * surface, ConvertClass * convert, SHPStruct * shape, int frame, Point2D const * where,
-	RectangleStruct const * bounds, unsigned flags, int remap, int zAdjust, int zGradient, int brightness, int tint,
-	SHPStruct * zShape, int zFrame, int xOffset, int yOffset)
-{
-	shapes.push_back(ShapeDraw{surface, convert, shape, frame, *where, bounds, flags, remap, zAdjust, zGradient, brightness,
-		tint, zShape, zFrame, xOffset, yOffset});
-}
-
 void TestDraw()
 {
+	// CC_Draw_Shape (0x4AED70) is converted and draws for real: the spy
+	// (tests/w12u_shapespy.h) reads the calls back from its screen, its
+	// palette's blitters and its sprite (of no size, so a centred point
+	// stays where it is: the first monster's is at the screen's left edge).
 	world.Reset();
+	ShapeSpy::Spy spy;
+	ShapeSpy::Palette spyPalette;
+	ShapeSpy::Sprite sprite(0, 0, 8);
+	spy.Watch(sprite);
 	static HouseClass player;
 	static ColorScheme scheme;
 	ColorScheme * schemes[1] = {&scheme};
 	LentArray<ColorScheme *> lentSchemes(ColorScheme::Array, schemes, 1);
-	LightConvertClass * const palette = reinterpret_cast<LightConvertClass *>(&player);
+	LightConvertClass * const palette = spyPalette.Get();
 	scheme.LightConvert = palette;
 	player.ColorSchemeIndex = 0;
 	HouseClass::CurrentPlayer = &player;
-	SHPStruct * const picture = reinterpret_cast<SHPStruct *>(&scheme);
+	SHPStruct * const picture = sprite.Get();
 	VeinholeMonsterClass::Image = picture;
 	world.Tactical.SelectableCount = 0;
 	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};
-	Pending::Handler shapeHandler(0x4AED70, &RecordShape);
 
 	VeinholeMonsterClass * const first = NewMonster(6, 6);
 	VeinholeMonsterClass * const second = NewMonster(8, 7);
@@ -788,32 +767,43 @@ void TestDraw()
 	world.At(8, 7).Intensity_Terrain = 0x0123;
 	world.At(8, 7).Flags |= static_cast<unsigned>(CellFlag::Fogged);
 
-	shapes.clear();
+	spy.Clear();
 	first->IsDead = true;
 	first->DrawIt();
-	Check("draw: a dead monster is not drawn", shapes.empty() && world.Tactical.SelectableCount == 0);
+	Check("draw: a dead monster is not drawn", spy.Count() == 0 && world.Tactical.SelectableCount == 0);
 	first->IsDead = false;
 
 	VeinholeMonsterClass::DrawAll();
+	std::vector<ShapeSpy::Drawn> const shapes = spy.Draws();
 	Check("draw all: last first", shapes.size() == 2 && shapes[0].Frame == 0 && shapes[1].Frame == 4);
 	CoordStruct const centre{6 * 256 + 128, 6 * 256 + 128, 0};
 	Point2D point{0, 0};
 	world.Tactical.CoordsToClient(&centre, &point);
 	point.Y += -0x3A - 30;
 	if (shapes.size() == 2) {
-		ShapeDraw const & draw = shapes[1];
-		Check("draw: the picture through the player's palette onto the temporary surface", draw.Destination == DSurface::Temp
-			&& draw.Convert == reinterpret_cast<ConvertClass *>(palette) && draw.Shape == picture);
+		ShapeSpy::Drawn const & draw = shapes[1];
+		Check("draw: the picture through the player's palette onto the temporary surface", draw.Target == DSurface::Temp
+			&& draw.Convert == palette && draw.Shape == picture);
 		Check("draw: lifted by the level", draw.Where.X == point.X && draw.Where.Y == point.Y);
-		Check("draw: the rest of the call", draw.Bounds == &DSurface::ViewBounds && draw.Flags == 0x2E00 && draw.Remap == 0
-			&& draw.ZAdjust == -0x11 - 30 && draw.ZGradient == 0 && draw.Brightness == -16 && draw.Tint == 0
-			&& draw.ZShape == nullptr && draw.ZFrame == 0 && draw.XOffset == 0 && draw.YOffset == 0);
+		// The rest: within ViewBounds (its corner the origin), flags 0x2E00,
+		// no remap, depth -0x11 - 30 on the Ground gradient, the cell's
+		// light, no tint, no depth shape.
+		Check("draw: the rest of the call", draw.Entry == spyPalette.EntryFor(0x2E00) && draw.Remap == nullptr
+			&& draw.Depth == ShapeSpy::Spy::DepthAt(draw.Pixel.Y, -0x11 - 30, 0) && draw.Brightness == -16
+			&& draw.Tint == 0 && draw.Column == 0 && draw.Length == 1);
 		Check("draw: under fog, frame 0", shapes[0].Frame == 0 && shapes[0].Brightness == 0x123);
 	}
 	Check("draw: both entered as selectable, the first one's point on the map",
 		world.Tactical.SelectableCount == 2 && TacticalClass::TacticalSelectables[0].Object == second
 		&& TacticalClass::TacticalSelectables[1].Object == first && TacticalClass::TacticalSelectables[1].X == point.X
 		&& TacticalClass::TacticalSelectables[1].Y == DSurface::ViewBounds.Y + 0x3A + point.Y);
+	// Within ViewBounds: with an empty one nothing is drawn.
+	spy.Clear();
+	world.Tactical.SelectableCount = 0;
+	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 0};
+	first->DrawIt();
+	Check("draw: cut to ViewBounds", spy.Count() == 0);
+	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};
 
 	world.Tactical.SelectableCount = 0;
 	scheme.LightConvert = nullptr;

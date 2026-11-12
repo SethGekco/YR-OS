@@ -11,7 +11,7 @@
 #include "house/houseclass.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_upper.h"
+#include "drawing/shapedraw.h"
 #include "rules/rulesclass.h"
 #include "runtime/systemtimer.h"
 #include "tactical/tacticalclass.h"
@@ -21,6 +21,30 @@
 #include "unittype/unittypeclass.h"
 
 bool TechnoClass::DrawShadows = true; // 0x822CF1
+
+// gamemd 0x705D70 TechnoClass::GetRemapColour() const
+LightConvertClass * TechnoClass::GetRemapColour() const
+{
+	TechnoTypeClass * const type = GetTechnoType(); // slot 33
+	// Deliberate change: the executable reads Owner unchecked (a game
+	// object always has one); an object without an owner answers
+	// ObjectClass's null here, as test doubles that never get one did
+	// before this slot was converted.
+	if (Owner == nullptr) {
+		return nullptr;
+	}
+	int const colour = Owner->ColorSchemeIndex; // +0x21C; +0x16054
+	if (type->Palette != nullptr) { // +0xDF0
+		return type->Palette->Items[colour]->LightConvert; // +0x30C
+	}
+	if (!IsClearlyVisibleTo(HouseClass::CurrentPlayer)) { // slot 272; 0xA83D4C
+		// The disguise house is asked twice.
+		if (GetDisguiseHouse(true) != nullptr) { // slot 52
+			return ColorScheme::Array.Items[GetDisguiseHouse(true)->ColorSchemeIndex]->LightConvert; // 0xB054D4
+		}
+	}
+	return ColorScheme::Array.Items[colour]->LightConvert;
+}
 
 // gamemd 0x70EE30 TechnoClass::IsClearlyVisibleTo(HouseClass *) const
 bool TechnoClass::IsClearlyVisibleTo(HouseClass * house) const
@@ -233,7 +257,7 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 	switch (visual) {
 	case 0: // Normal
 	case 1: // Indistinct: the same two calls
-		Seam::CC_Draw_Shape(DSurface::Temp, convert, shape, frame, &point, bounds, flags | 0x600, 0, depth - 2, // 0x887314
+		CC_Draw_Shape(DSurface::Temp, convert, shape, frame, &point, bounds, flags | 0x600, nullptr, depth - 2, // 0x4AED70; 0x887314
 			zGradient, light, shownTint, zShape, zFrame, zOffsetX, zOffsetY);
 		if (!shadow) {
 			return;
@@ -243,14 +267,14 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 			if (IsOnCarryall) { // +0x424
 				point.Y -= 14;
 			}
-			Seam::CC_Draw_Shape(DSurface::Temp, convert, shape, frame + shape->Frames / 2, &point, bounds,
-				(flags & ~6u) | 0x601, 0, -4 - lift, 0, 1000, 0, nullptr, 0, 0, 0);
+			CC_Draw_Shape(DSurface::Temp, convert, shape, frame + shape->Frames / 2, &point, bounds,
+				(flags & ~6u) | 0x601, nullptr, -4 - lift, 0, 1000, 0, nullptr, 0, 0, 0);
 		}
 		return;
 	case 2:
 	case 3:
 	case 4:
-		Seam::CC_Draw_Shape(DSurface::Temp, convert, shape, frame, &point, bounds, flags | 0x600, 0, depth - 2,
+		CC_Draw_Shape(DSurface::Temp, convert, shape, frame, &point, bounds, flags | 0x600, nullptr, depth - 2,
 			zGradient, light, shownTint, zShape, zFrame, zOffsetX, zOffsetY);
 		return;
 	default:

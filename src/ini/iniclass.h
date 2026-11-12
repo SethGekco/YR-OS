@@ -176,6 +176,41 @@ public:
 	bool WriteUnicodeString(char const * section, char const * key, WideChar const * text);
 	bool WriteUnicodeString(Wstring & section, Wstring & key, WideWstring & text);
 
+	// (?) A distance given in cells, answered in leptons: the value read as
+	// a double (ReadDouble, -1 by default) times 256, truncated;
+	// `defaultValue` (already leptons) when the value is exactly -1 or
+	// missing. Named by behavior; the rules read AISuperDefenseDistance
+	// with it.
+	int ReadLeptons(char const * section, char const * key, int defaultValue);
+
+	// The country a key names (YRpp's name): the value (127 characters at
+	// most, empty by default) as a multiplayer slot name ("<Player @ A>"
+	// .. "<Player @ H>", answered as 4475 .. 4482), else the index of the
+	// country of that name or ID; a name no country has makes a new
+	// HouseTypeClass of that ID, whose place in HouseTypeClass::Array is
+	// answered (-1 when it did not join). `defaultValue` without a value.
+	int ReadHouseType(char const * section, char const * key, int defaultValue);
+
+	// Writes a country under the key: "<random>" for -2 and -3, the
+	// multiplayer slot name for 4475 .. 4482 (HouseClass::GetPlayerAtName),
+	// the country's ID for a valid index, and "<none>" for anything else
+	// (-1 and indices outside the array). YRpp's name.
+	void WriteHouseType(char const * section, char const * key, int value);
+
+	// The side a key names: the value (127 characters at most) as a
+	// SideClass ID; a name no side has makes a new SideClass, whose place
+	// in SideClass::Array is answered (-1 when it did not join).
+	// `defaultValue` without a value. YRpp's name.
+	int ReadSide(char const * section, char const * key, int defaultValue);
+
+	// The colour scheme a key names: the value (31 characters at most;
+	// the default is the name of scheme `defaultValue`) is compared with
+	// every scheme's ID (case folded) and the first match whose ShadeCount
+	// is not 1 is answered; `defaultValue` when none matches. The
+	// original reads the default scheme without a bounds check; here an
+	// index outside ColorScheme::Array gives an empty default. YRpp's name.
+	int ReadColorString(char const * section, char const * key, int defaultValue);
+
 	// Replaces the section with `text` cut into numbered lines ("1", "2",
 	// ...) of at most 75 characters, broken at whitespace (?). Named by
 	// behavior.

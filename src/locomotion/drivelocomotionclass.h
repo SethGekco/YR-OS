@@ -10,11 +10,8 @@
 // interface pointers, as in LocomotionClass; the field offsets are the
 // executable's, from the start of the object.
 //
-// Not yet converted, and pure here:
-// Draw_Matrix (9, 0x4AFF60), Process (16, 0x4B0500), Stop_Moving (18,
-// 0x4AFE00), Force_Track (28, 0x4B0C40), Mark_All_Occupation_Bits (39,
-// 0x4B48D0), Is_Moving_Here (40, 0x4B4920), Will_Jump_Tracks (41,
-// 0x4B4B00).
+// Not yet converted, and pure here: Draw_Matrix (9, 0x4AFF60) and Process
+// (16, 0x4B0500).
 class DriveLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -84,16 +81,23 @@ public:
 	// destination whose cell is a bridge head is raised by the bridge's
 	// height (four levels, this file's copy at 0x8A07C4).
 	void Move_To(CoordStruct to) override;
-	// Slot 18 (not converted).
-	void Stop_Moving() override = 0;
+	// Slot 18: no destination any more (the zero coordinate), and a speed
+	// of at most 0.3. While heading somewhere, a train's engine (its type
+	// IsTrain, itself no FollowerCar) stops the cars that follow it.
+	void Stop_Moving() override;
 	// Slot 19: turns the linked object's body (PrimaryFacing) toward
 	// `facing`.
 	void Do_Turn(DirStruct facing) override;
 	// Slot 20: takes the slope of the cell the linked object stands in
 	// (its slot 111) through Force_New_Slope (slot 31).
 	void Unlimbo() override;
-	// Slot 28 (not converted).
-	void Force_Track(int track, CoordStruct coord) override = 0;
+	// Slot 28: onto turn track `track` at its start, heading for `coord`
+	// (driving); the crate in that cell is collected (CellClass::
+	// CollectCrate, 0x481A00). Collected by an object on the map: it is
+	// marked down there and on the track, `coord` is the destination and
+	// the speed 1. Otherwise a live object gives the coordinate up again.
+	// The zero coordinate: only the track is taken.
+	void Force_Track(int track, CoordStruct coord) override;
 	// Slot 29: mov eax, 2.
 	// gamemd 0x4B4820 DriveLocomotionClass::In_Which_Layer()
 	Layer In_Which_Layer() override { return static_cast<Layer>(2); } // Layer::Ground
@@ -105,12 +109,17 @@ public:
 	// 4) toward a set HeadToCoord at a speed over 0 (the linked object's
 	// GetCurrentSpeed).
 	bool Is_Moving_Now() override;
-	// Slot 39 (not converted).
-	void Mark_All_Occupation_Bits(MarkType mark) override = 0;
-	// Slot 40 (not converted).
-	bool Is_Moving_Here(CoordStruct to) override = 0;
-	// Slot 41 (not converted).
-	bool Will_Jump_Tracks() override = 0;
+	// Slot 39: Mark_Track_Occupation at HeadToCoord, when it is set.
+	void Mark_All_Occupation_Bits(MarkType mark) override;
+	// Slot 40: heading somewhere (slot 6), and `to` is in the cell headed
+	// for and at most a level from its height; or, short of the point where
+	// the current (normal) track enters its next cell, in that cell and at
+	// most a level from the height of the linked object.
+	bool Is_Moving_Here(CoordStruct to) override;
+	// Slot 41: at the jump point of the turn track, and the first step of
+	// the linked object's path (PathDirections[0], 0 to 7) turns from the
+	// turn's facing to one whose turn track has an entry.
+	bool Will_Jump_Tracks() override;
 	// Slots 45 and 46: clear and set UnLocked.
 	void Lock() override;
 	void Unlock() override;
@@ -138,6 +147,14 @@ public:
 	long Piggyback_CLSID(ClassID * classId) override;
 	// IPiggyback slot 7.
 	bool Is_Piggybacking() override;
+
+	// (?) The point `offset` of the current turn track turned to fit it
+	// (DriveTrack::Track_Point_Coord), from HeadToCoord. 0x4B4780.
+	Point2D Track_Point_Coord(Point2D const & offset, int & face) const;
+	// (?) Marks or unmarks the linked object at `coord` and at the point
+	// where the current track enters its next cell (DriveTrack::
+	// Mark_Track_Occupation). 0x4B0AD0.
+	void Mark_Track_Occupation(CoordStruct const & coord, MarkType mark);
 
 	// YRpp's names (its Destination is MovingDestination here, the name of
 	// slot 5; its RateTimer SlopeTimer is the timer and the rate).

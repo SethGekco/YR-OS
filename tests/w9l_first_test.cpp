@@ -30,11 +30,9 @@
 // a second generator with the same seed. The redraw rectangles are worked
 // out with the cell's own (separately verified) rectangle functions.
 //
-// Members of the upper range's headers that the converted code reaches
-// through `requires` (RulesClass::WoodCrateImg / CrateImg / WaterCrateImg /
-// CrateRegen, TiberiumClass::SpreadPercentage, TechnoClass::CreateGap /
-// DestroyGap) are checked only when they are declared; a note is printed
-// otherwise.
+// RulesClass::WoodCrateImg / CrateImg / WaterCrateImg / CrateRegen and
+// TiberiumClass::SpreadPercentage are set directly (wave 12b: the
+// `requires` guards of wave 9 are satisfied).
 #include "fakes.h"
 
 #include "astar/astarclass.h"
@@ -217,17 +215,9 @@ void TestVectorClear()
 
 // ---- CellClass ------------------------------------------------------
 
-template <typename Tiberium>
-bool SetSpread(Tiberium & tiberium, double value)
+void SetSpread(TiberiumClass & tiberium, double value)
 {
-	if constexpr (requires { tiberium.SpreadPercentage; }) {
-		tiberium.SpreadPercentage = value;
-		return true;
-	} else {
-		(void)tiberium;
-		(void)value;
-		return false;
-	}
+	tiberium.SpreadPercentage = value; // +0xA0
 }
 
 class Mover : public FakeLocomotion
@@ -280,7 +270,7 @@ void TestCell()
 	int const savedCount = TiberiumClass::ArrayCount;
 	TiberiumClass::ArrayItems = list;
 	TiberiumClass::ArrayCount = 4;
-	bool const hasSpread = SetSpread(ore, 0.5);
+	SetSpread(ore, 0.5);
 	SetSpread(gems, 0.5);
 
 	static CellClass field;
@@ -291,25 +281,20 @@ void TestCell()
 	scenario.SpecialFlags = 0;
 	Check("CanTiberiumSpread: not without the scenario's flag", !field.CanTiberiumSpread());
 	scenario.SpecialFlags = static_cast<unsigned>(ScenarioFlag::TiberiumSpreads);
-	if (hasSpread) {
-		Check("CanTiberiumSpread: ore on flat empty ground spreads", field.CanTiberiumSpread());
-		SetSpread(ore, 0.000001);
-		Check("CanTiberiumSpread: a percentage below 0.00001 does not", !field.CanTiberiumSpread());
-		SetSpread(ore, 0.00001);
-		Check("CanTiberiumSpread: 0.00001 itself does", field.CanTiberiumSpread());
-		SetSpread(ore, 0.5);
-		// The amount against half the ore's index: gems are index 3, so
-		// an OverlayData of 1 is not above 3 / 2 = 1, and 2 is.
-		field.OverlayTypeIndex = base + 2;
-		Check("CanTiberiumSpread: index 3 needs more than 1", !field.CanTiberiumSpread());
-		field.OverlayData = 2;
-		Check("CanTiberiumSpread: 2 is enough for index 3", field.CanTiberiumSpread());
-		field.OverlayTypeIndex = base + 1;
-		field.OverlayData = 1;
-	} else {
-		std::printf("note: TiberiumClass::SpreadPercentage is not declared; the spreading answers are not checked\n");
-		Check("CanTiberiumSpread: nothing spreads without the percentage", !field.CanTiberiumSpread());
-	}
+	Check("CanTiberiumSpread: ore on flat empty ground spreads", field.CanTiberiumSpread());
+	SetSpread(ore, 0.000001);
+	Check("CanTiberiumSpread: a percentage below 0.00001 does not", !field.CanTiberiumSpread());
+	SetSpread(ore, 0.00001);
+	Check("CanTiberiumSpread: 0.00001 itself does", field.CanTiberiumSpread());
+	SetSpread(ore, 0.5);
+	// The amount against half the ore's index: gems are index 3, so
+	// an OverlayData of 1 is not above 3 / 2 = 1, and 2 is.
+	field.OverlayTypeIndex = base + 2;
+	Check("CanTiberiumSpread: index 3 needs more than 1", !field.CanTiberiumSpread());
+	field.OverlayData = 2;
+	Check("CanTiberiumSpread: 2 is enough for index 3", field.CanTiberiumSpread());
+	field.OverlayTypeIndex = base + 1;
+	field.OverlayData = 1;
 	field.OverlayData = 0;
 	Check("CanTiberiumSpread: an amount of 0 is not above 0 / 2", !field.CanTiberiumSpread());
 	field.OverlayData = 1;
@@ -408,30 +393,11 @@ void TestCell()
 
 // ---- Crate ----------------------------------------------------------
 
-template <typename Rules>
-bool SetCrateImages(Rules & rules, OverlayTypeClass * wood, OverlayTypeClass * crate, OverlayTypeClass * water)
+void SetCrateImages(RulesClass & rules, OverlayTypeClass * wood, OverlayTypeClass * crate, OverlayTypeClass * water)
 {
-	if constexpr (requires { rules.WoodCrateImg; rules.CrateImg; rules.WaterCrateImg; }) {
-		rules.WoodCrateImg = wood;
-		rules.CrateImg = crate;
-		rules.WaterCrateImg = water;
-		return true;
-	} else {
-		(void)rules; (void)wood; (void)crate; (void)water;
-		return false;
-	}
-}
-
-template <typename Rules>
-bool SetCrateRegen(Rules & rules, double value)
-{
-	if constexpr (requires { rules.CrateRegen; }) {
-		rules.CrateRegen = value;
-		return true;
-	} else {
-		(void)rules; (void)value;
-		return false;
-	}
+	rules.WoodCrateImg = wood;
+	rules.CrateImg = crate;
+	rules.WaterCrateImg = water;
 }
 
 RectangleStruct RedrawRect(CellClass & cell)
@@ -500,14 +466,8 @@ void TestCrate()
 	for (OverlayTypeClass * type : {&wood, &crate, &water, &wall}) {
 		OverlayTypeClass::Array.AddItem(type);
 	}
-	bool const hasImages = SetCrateImages(rules, &wood, &crate, &water);
-	bool const hasRegen = SetCrateRegen(rules, 2.0);
-	if (!hasImages) {
-		std::printf("note: RulesClass::WoodCrateImg / CrateImg / WaterCrateImg are not declared; the crate overlay itself is not checked\n");
-	}
-	if (!hasRegen) {
-		std::printf("note: RulesClass::CrateRegen is not declared; the crate timer is checked for a regen of 0\n");
-	}
+	SetCrateImages(rules, &wood, &crate, &water);
+	rules.CrateRegen = 2.0; // +0x1678
 
 	// A cell inside the usable area (56 < x + y <= 178, x - y < 34,
 	// y - x < 46), with a tree on it so that an overlay made there stays
@@ -537,18 +497,16 @@ void TestCrate()
 	land.OverlayTypeIndex = base + 3;
 	Check("RemoveOverlay: another overlay stays", !Crate::RemoveOverlay(landAt) && land.OverlayTypeIndex == base + 3
 		&& land.OverlayData == 5 && Drawing::DirtyAreas.Count == 0);
-	if (hasImages) {
-		for (int which = 0; which < 3; ++which) {
-			Drawing::DirtyAreas.Count = 0;
-			land.OverlayTypeIndex = base + which;
-			land.OverlayData = 5;
-			RectangleStruct const rect = RedrawRect(land);
-			Check("RemoveOverlay: a crate picture goes", Crate::RemoveOverlay(landAt) && land.OverlayTypeIndex == -1
-				&& land.OverlayData == 0);
-			// Quirk: only Y is made relative to the view (its top is 16).
-			Check("RemoveOverlay: the cell is redrawn, X not view-relative",
-				LastDirtyIs(0, RectangleStruct{rect.X, rect.Y - 16, rect.Width, rect.Height}));
-		}
+	for (int which = 0; which < 3; ++which) {
+		Drawing::DirtyAreas.Count = 0;
+		land.OverlayTypeIndex = base + which;
+		land.OverlayData = 5;
+		RectangleStruct const rect = RedrawRect(land);
+		Check("RemoveOverlay: a crate picture goes", Crate::RemoveOverlay(landAt) && land.OverlayTypeIndex == -1
+			&& land.OverlayData == 0);
+		// Quirk: only Y is made relative to the view (its top is 16).
+		Check("RemoveOverlay: the cell is redrawn, X not view-relative",
+			LastDirtyIs(0, RectangleStruct{rect.X, rect.Y - 16, rect.Width, rect.Height}));
 	}
 	land.OverlayTypeIndex = -1;
 	land.OverlayData = 0;
@@ -566,29 +524,23 @@ void TestCrate()
 		Check("PutOverlay: onto a free cell", Crate::PutOverlay(landAt) && Unsorted::ScenarioInit == 3);
 		Check("PutOverlay: the cell is redrawn, relative to the view",
 			LastDirtyIs(0, RectangleStruct{rect.X - 7, rect.Y - 16, rect.Width, rect.Height}));
-		if (hasImages) {
-			bool const made = OverlayClass::Array.Count == savedOverlays + 1;
-			Check("PutOverlay: an overlay is made", made);
-			if (made) {
-				OverlayClass * const overlay = OverlayClass::Array.Items[savedOverlays];
-				Check("PutOverlay: on land it is the wooden crate, owned by nobody", overlay->Type == &wood);
-				OverlayClass::Array.RemoveItem(savedOverlays);
-				delete overlay;
-			}
-		} else {
-			Check("PutOverlay: no overlay without the pictures", OverlayClass::Array.Count == savedOverlays);
+		bool const made = OverlayClass::Array.Count == savedOverlays + 1;
+		Check("PutOverlay: an overlay is made", made);
+		if (made) {
+			OverlayClass * const overlay = OverlayClass::Array.Items[savedOverlays];
+			Check("PutOverlay: on land it is the wooden crate, owned by nobody", overlay->Type == &wood);
+			OverlayClass::Array.RemoveItem(savedOverlays);
+			delete overlay;
 		}
 		Drawing::DirtyAreas.Count = 0;
 		Check("PutOverlay: onto water", Crate::PutOverlay(seaAt));
-		if (hasImages) {
-			bool const made = OverlayClass::Array.Count == savedOverlays + 1;
-			Check("PutOverlay: an overlay is made on water", made);
-			if (made) {
-				OverlayClass * const overlay = OverlayClass::Array.Items[savedOverlays];
-				Check("PutOverlay: on water it is the water crate", overlay->Type == &water);
-				OverlayClass::Array.RemoveItem(savedOverlays);
-				delete overlay;
-			}
+		bool const madeOnWater = OverlayClass::Array.Count == savedOverlays + 1;
+		Check("PutOverlay: an overlay is made on water", madeOnWater);
+		if (madeOnWater) {
+			OverlayClass * const overlay = OverlayClass::Array.Items[savedOverlays];
+			Check("PutOverlay: on water it is the water crate", overlay->Type == &water);
+			OverlayClass::Array.RemoveItem(savedOverlays);
+			delete overlay;
 		}
 	}
 
@@ -610,13 +562,11 @@ void TestCrate()
 		box.Location = CellStruct{0, 7}; // only 0,0 is nowhere
 		box.CrateTimer.TimeLeft = 33;
 		Check("Take: a stopped timer keeps its time", box.Take() && box.CrateTimer.TimeLeft == 33 && box.Location.Y == 0);
-		if (hasImages) {
-			land.OverlayTypeIndex = base + 1;
-			land.OverlayData = 4;
-			box.Location = landAt;
-			box.Take();
-			Check("Take: the crate's overlay goes", land.OverlayTypeIndex == -1 && land.OverlayData == 0);
-		}
+		land.OverlayTypeIndex = base + 1;
+		land.OverlayData = 4;
+		box.Location = landAt;
+		box.Take();
+		Check("Take: the crate's overlay goes", land.OverlayTypeIndex == -1 && land.OverlayData == 0);
 	}
 
 	// Place.
@@ -643,16 +593,12 @@ void TestCrate()
 		Check("Place: the crate lies there and the cell is noted", box.Location.X == 40 && box.Location.Y == 40
 			&& land.VisibleFrame == 2000);
 		Check("Place: the timer starts now", box.CrateTimer.StartTime == 2000);
-		if (hasRegen) {
-			// CrateRegen 2: between 900 and 3600 frames.
-			long double const fraction = static_cast<long double>(drawn) * 0x1.0000000400000p-31L;
-			int const want = static_cast<int>(900.0L + 2700.0L * fraction);
-			Check("Place: the time is drawn between a quarter and the whole of CrateRegen",
-				box.CrateTimer.TimeLeft == want && want >= 900 && want <= 3600);
-			Check("Place: the clock word is the high half of 3600.0", box.CrateTimer.Clock == 0x40AC2000);
-		} else {
-			Check("Place: a regen of 0 gives a time of 0", box.CrateTimer.TimeLeft == 0 && box.CrateTimer.Clock == 0);
-		}
+		// CrateRegen 2: between 900 and 3600 frames.
+		long double const fraction = static_cast<long double>(drawn) * 0x1.0000000400000p-31L;
+		int const want = static_cast<int>(900.0L + 2700.0L * fraction);
+		Check("Place: the time is drawn between a quarter and the whole of CrateRegen",
+			box.CrateTimer.TimeLeft == want && want >= 900 && want <= 3600);
+		Check("Place: the clock word is the high half of 3600.0", box.CrateTimer.Clock == 0x40AC2000);
 		// The generator moved on by exactly one number.
 		Check("Place: one number is drawn", scenario.Random.RandomRanged(0, 1000) == twin.RandomRanged(0, 1000));
 		while (OverlayClass::Array.Count > savedOverlays) {
@@ -680,12 +626,6 @@ void TestCrate()
 }
 
 // ---- DisplayClass ---------------------------------------------------
-
-template <typename Techno>
-constexpr bool HasGapSlots()
-{
-	return requires(Techno & techno) { techno.CreateGap(); techno.DestroyGap(); };
-}
 
 class Watcher : public FakeTechno
 {
@@ -804,9 +744,6 @@ void TestDisplay()
 		Check("RemoveAllSight: buildings are skipped on request", mineBuilding.Unsights == 1 && allyBuilding.Unsights == 1
 			&& mine.Unsights == 2);
 		Check("the sight functions never call UpdateSight / slot 291 crosswise", mine.Sights == 3 && allyBuilding.Sights == 1);
-		if (!HasGapSlots<TechnoClass>()) {
-			std::printf("note: TechnoClass::CreateGap / DestroyGap are not declared; the gap calls are not checked\n");
-		}
 	}
 	HouseClass::CurrentPlayer = savedPlayer;
 	SessionClass::Instance.GameMode = savedMode;

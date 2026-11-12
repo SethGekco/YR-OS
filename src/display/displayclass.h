@@ -62,6 +62,36 @@ public:
 	// the cells of the new one are marked around the current centre cell.
 	void SetActiveFoundation(CellStruct const * foundation);
 
+	// (?) Whether the building of `type` may be placed for house
+	// `houseIndex` at `center` as far as the shroud goes (named by
+	// behavior; the original C&C's "Passes_Shroud_Check"): for the
+	// player's house (outside Armageddon mode, with a foundation, away from
+	// the zero cell and for a building type) no cell of the type's
+	// foundation (its width and its height without the bib, from `center`)
+	// may be under shroud (MapClass::IsLocationShrouded of the cell's
+	// centre at its ground height), unless the type turns into a tile
+	// (ToTile). Every other case passes. Without a current player the
+	// original reads through a null pointer; here that passes too.
+	bool PassesShroudCheck(ObjectTypeClass * type, int houseIndex, CellStruct const * foundation,
+		CellStruct const * center) const;
+
+	// (?) Moves the placement cursor to `cell` and writes the cell it was
+	// at to `result` (named by behavior; the original C&C's
+	// "Set_Cursor_Pos"). The zero cell means "where the mouse is": the
+	// mouse's position (WWMouseClass slot 13) inside DSurface::ViewBounds
+	// is turned into a cell by the radar layer (slot 51, 0x653760; a zero
+	// answer keeps the zero cell), outside it by
+	// TacticalClass::CoordsToCell of the position relative to ViewBounds.
+	// Without a foundation being placed the centre cell just becomes the
+	// cell. Otherwise (outside Armageddon mode the cell goes through
+	// TacticalClass's 0x6DA360 with the top-left offset added and taken
+	// off again) an unchanged centre answers the cell itself; a new one
+	// unmarks the old foundation (unless the old centre was the zero cell),
+	// marks the new one (unless the new centre is the zero cell), becomes
+	// the centre, and PlacementNearBase and PlacementUnshrouded are worked
+	// out for the building being placed at the top-left cell.
+	CellStruct * SetCursorPos(CellStruct * result, CellStruct const * cell);
+
 	// The copy SetActiveFoundation keeps of the list it was given (the 120
 	// cells at 0x8A041C; YRpp: "limited to 120 cells").
 	static CellStruct FoundationBuffer[120];
@@ -261,6 +291,8 @@ public:
 	CellStruct CurrentFoundation_CenterCell{};          // +0x1174
 	CellStruct CurrentFoundation_TopLeftOffset{};       // +0x1178
 	CellStruct * CurrentFoundation_Data = nullptr;      // +0x117C  offsets ended by (0x7FFF, 0x7FFF)
+	bool PlacementNearBase = false;                     // +0x1180  YRpp unknown_1180: what PassesProximityCheck said at the cursor
+	bool PlacementUnshrouded = false;                   // +0x1181  YRpp unknown_1181: what PassesShroudCheck said there
 	CellStruct CurrentFoundationCopy_CenterCell{};      // +0x1182
 	CellStruct CurrentFoundationCopy_TopLeftOffset{};   // +0x1186
 	CellStruct * CurrentFoundationCopy_Data = nullptr;  // +0x118C  offsets ended by (0x7FFF, 0x7FFF)

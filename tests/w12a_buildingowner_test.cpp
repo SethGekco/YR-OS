@@ -11,6 +11,7 @@
 // without a device: nothing plays).
 #include "w10a_world.h"
 
+#include "convert/colorscheme.h"
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -759,6 +760,10 @@ int main()
 {
 	static World theWorld;
 	worldPointer = &theWorld;
+	// ColorScheme::Array[0], a scheme without a light convert: what
+	// TechnoClass::GetRemapColour (0x705D70, wave 12b) answers for an owner
+	// of colour 0 is null, as before.
+	new ColorScheme();
 	static Fixture fixture;
 	fixturePointer = &fixture;
 	fx.CountryA.ArrayIndex = 6;

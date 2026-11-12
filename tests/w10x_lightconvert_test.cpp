@@ -29,13 +29,9 @@
 #include "super/nukeflash.h"
 #include "super/psydom.h"
 
-#include <csignal>
 #include <cstdio>
 #include <cstring>
 #include <string>
-#include <sys/prctl.h>
-#include <sys/wait.h>
-#include <unistd.h>
 
 namespace {
 
@@ -390,67 +386,19 @@ void TestInitLightConvert()
 	ScreenSurface::Primary = nullptr;
 }
 
-// The scenario's effect colours, when scenario/scenarioclass.h declares
-// them (either spelling of the tint).
-template <typename Lighting>
-void SetTint(Lighting & lighting, int red, int green, int blue)
+// The scenario's effect colours.
+void SetTint(LightingStruct & lighting, int red, int green, int blue)
 {
-	if constexpr (requires { lighting.Tint.Red; }) {
-		lighting.Tint.Red = red;
-		lighting.Tint.Green = green;
-		lighting.Tint.Blue = blue;
-	} else {
-		lighting.Tint[0] = red;
-		lighting.Tint[1] = green;
-		lighting.Tint[2] = blue;
-	}
+	lighting.Tint.Red = red;
+	lighting.Tint.Green = green;
+	lighting.Tint.Blue = blue;
 }
 
-template <typename Scenario>
-void SetEffectTints(Scenario & scenario)
+void SetEffectTints(ScenarioClass & scenario)
 {
-	if constexpr (requires { scenario.IonLighting; scenario.NukeLighting; scenario.DominatorLighting; }) {
-		SetTint(scenario.IonLighting, 90, 110, 130);
-		SetTint(scenario.NukeLighting, 50, 60, 70);
-		SetTint(scenario.DominatorLighting, 200, 10, 0);
-	} else {
-		(void)scenario;
-	}
-}
-
-// Runs `body` in a child; answers the signal that ended it (0 for a normal
-// exit) and what it wrote to stderr.
-template <typename F>
-int RunChild(F body, std::string & output)
-{
-	int ends[2];
-	if (pipe(ends) != 0) {
-		return -1;
-	}
-	std::fflush(stdout);
-	pid_t const child = fork();
-	if (child < 0) {
-		return -1;
-	}
-	if (child == 0) {
-		close(ends[0]);
-		dup2(ends[1], 2);
-		close(ends[1]);
-		prctl(PR_SET_DUMPABLE, 0);
-		std::signal(SIGABRT, SIG_DFL);
-		body();
-		_exit(0);
-	}
-	close(ends[1]);
-	char buffer[256];
-	ssize_t got;
-	while ((got = read(ends[0], buffer, sizeof buffer)) > 0) {
-		output.append(buffer, static_cast<std::size_t>(got));
-	}
-	close(ends[0]);
-	int status = 0;
-	waitpid(child, &status, 0);
-	return WIFSIGNALED(status) ? WTERMSIG(status) : 0;
+	SetTint(scenario.IonLighting, 90, 110, 130);
+	SetTint(scenario.NukeLighting, 50, 60, 70);
+	SetTint(scenario.DominatorLighting, 200, 10, 0);
 }
 
 void TestScreenEffects()
@@ -480,56 +428,41 @@ void TestScreenEffects()
 		Check("no effect: untinted", !light.Tinted && Fnv(light.FullColorData, 512) == 0xF4AA9618u);
 	}
 
-	if (LightConvertClass::HasScenarioEffectTints) {
-		// The lightning storm: its tint (90, 110, 130) hundredths becomes
-		// (900, 1100, 1300), tinted; Color1 stays the light given.
-		LightningStorm::Active = true;
-		NukeFlash::Status = 1;
-		PsyDom::Status = 1;
-		{
-			LightConvertClass light(&P, &Other, &surface, 1000, 1000, 1000, true, nullptr, 3);
-			Check("storm: tint", light.Tinted && Is(light.Color2, 900, 1100, 1300) && Is(light.Color1, 1000, 1000, 1000));
-			Check("storm: rows", TableHash(light) == 0x2074F2A1u);
-		}
-		{
-			// A light of red -1 becomes white first.
-			LightConvertClass light(&P, &Other, &surface, -1, 7, 8, true, nullptr, 3);
-			Check("storm: red -1", light.Tinted && Is(light.Color1, 1000, 1000, 1000) && Is(light.Color2, 900, 1100, 1300));
-		}
-		// The nuclear flash fading in comes before the dominator.
-		LightningStorm::Active = false;
-		{
-			LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
-			Check("nuke flash: tint", light.Tinted && Is(light.Color2, 500, 600, 700) && Is(light.Color1, 400, 500, 600));
-		}
-		// Fading out does not count; the chrono effect does.
-		NukeFlash::Status = 2;
-		ChronoScreenEffect::Status = 1;
-		{
-			LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
-			Check("chrono effect: the flash's tint", light.Tinted && Is(light.Color2, 500, 600, 700));
-		}
-		ChronoScreenEffect::Status = 0;
-		{
-			LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
-			Check("dominator: tint", light.Tinted && Is(light.Color2, 2000, 100, 0));
-		}
-		NukeFlash::Status = 0;
-		PsyDom::Status = 0;
-	} else {
-		// scenario/scenarioclass.h has no IonLighting / NukeLighting /
-		// DominatorLighting yet: the constructor stops the program with a
-		// message naming them rather than invent a colour.
-		std::printf("note: ScenarioClass has no effect lighting yet; the tinted constructor paths are not checked\n");
-		std::string output;
-		LightningStorm::Active = true;
-		int const signal = RunChild([] {
-			LightConvertClass light(&P, &Other, &surface, 1000, 1000, 1000, true, nullptr, 1);
-		}, output);
-		LightningStorm::Active = false;
-		Check("effect without the fields: stops", signal == SIGABRT);
-		Check("effect without the fields: names what it needs", output.find("ScenarioClass::IonLighting") != std::string::npos);
+	// The lightning storm: its tint (90, 110, 130) hundredths becomes
+	// (900, 1100, 1300), tinted; Color1 stays the light given.
+	LightningStorm::Active = true;
+	NukeFlash::Status = 1;
+	PsyDom::Status = 1;
+	{
+		LightConvertClass light(&P, &Other, &surface, 1000, 1000, 1000, true, nullptr, 3);
+		Check("storm: tint", light.Tinted && Is(light.Color2, 900, 1100, 1300) && Is(light.Color1, 1000, 1000, 1000));
+		Check("storm: rows", TableHash(light) == 0x2074F2A1u);
 	}
+	{
+		// A light of red -1 becomes white first.
+		LightConvertClass light(&P, &Other, &surface, -1, 7, 8, true, nullptr, 3);
+		Check("storm: red -1", light.Tinted && Is(light.Color1, 1000, 1000, 1000) && Is(light.Color2, 900, 1100, 1300));
+	}
+	// The nuclear flash fading in comes before the dominator.
+	LightningStorm::Active = false;
+	{
+		LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
+		Check("nuke flash: tint", light.Tinted && Is(light.Color2, 500, 600, 700) && Is(light.Color1, 400, 500, 600));
+	}
+	// Fading out does not count; the chrono effect does.
+	NukeFlash::Status = 2;
+	ChronoScreenEffect::Status = 1;
+	{
+		LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
+		Check("chrono effect: the flash's tint", light.Tinted && Is(light.Color2, 500, 600, 700));
+	}
+	ChronoScreenEffect::Status = 0;
+	{
+		LightConvertClass light(&P, &Other, &surface, 400, 500, 600, true, nullptr, 1);
+		Check("dominator: tint", light.Tinted && Is(light.Color2, 2000, 100, 0));
+	}
+	NukeFlash::Status = 0;
+	PsyDom::Status = 0;
 	ScenarioClass::Instance = nullptr;
 }
 

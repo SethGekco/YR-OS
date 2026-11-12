@@ -9,9 +9,6 @@
 // +0x18), 0x30 bytes). One object stands for all three interface
 // pointers, as in LocomotionClass; the field offsets are the executable's,
 // from the start of the object.
-//
-// Not yet converted (the base's bodies answer meanwhile): Process (16,
-// 0x4B5B70) and Move_To (17, 0x4B6040).
 class DropPodLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -53,6 +50,24 @@ public:
 	bool Is_Moving() override { return true; }
 	// Slot 5: DestinationCoords.
 	CoordStruct Destination() override;
+	// Slot 16: the fall, a frame of it. Falling (the object's height over
+	// 0): the object moves down along DropPodAngle (toward the destination
+	// along X) by a tenth of its height plus 2 leptons, at least
+	// DropPodSpeed; with a DropPodWeapon, smoke (SMOKEY) is left behind every
+	// sixth frame, and every third frame, unless the object nearest the
+	// destination's cell is a friend, a random spot within 85 leptons of
+	// the destination takes twice the weapon's damage (one of its Report
+	// sounds played at the pod). Down: the locomotor underneath becomes the
+	// object's (End_Piggyback), and the object is put on the map there
+	// with DropPodPuff and the DropPod animation (the second when it came
+	// from outside the map), marked down, idle and scattering; with no room
+	// it blows up instead (100 of C4Warhead). Always true.
+	bool Process() override;
+	// Slot 17: the first destination only: the pod starts DropPodHeight
+	// over the ground there, back along DropPodAngle (east, or west when
+	// east is outside the usable area: OutOfMap), facing south-east, with
+	// an AtmosphereEntry animation.
+	void Move_To(CoordStruct to) override;
 	// Slot 18: nothing.
 	// gamemd 0x4B63A0 DropPodLocomotionClass::Stop_Moving()
 	void Stop_Moving() override {}

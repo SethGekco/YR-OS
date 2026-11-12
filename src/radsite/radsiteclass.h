@@ -75,6 +75,23 @@ public:
 	// RadTimeLeft / [Radiation] RadLevelDelay + 1.
 	void Deactivate();
 
+	// The site starts: both timers run from now ([Radiation] RadLevelDelay
+	// and RadLightDelay), the light's intensity is RadLevel times
+	// RadLightFactor and its tint the RadColor scaled to 0..1000 times
+	// RadTintFactor (each at most 2000, truncated); in a snow theater the
+	// colour's red and blue count as -128. The steps down are RadDuration
+	// divided by each delay, the intensity's step the intensity divided by
+	// its steps. A site without a light source gets a new one at its base
+	// cell's centre (the spread for its reach, detail level 0, lit at
+	// once); one with a light changes its levels. Then the cells are
+	// radiated (Radiate).
+	void Activate();
+
+	// One step down of the light: its intensity less IntensityDecrement,
+	// the tint scaled by RadTimeLeft / RadDuration (integer arithmetic),
+	// relit at once. The light source is not checked for null.
+	void DecreaseLight();
+
 	LightSourceClass * LightSource = nullptr; // +0x24
 	CDTimerClass RadLevelTimer;  // +0x28 counts down RadLevelDelay
 	CDTimerClass RadLightTimer;  // +0x34 counts down RadLightDelay

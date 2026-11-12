@@ -159,6 +159,22 @@ void TestRotation(Things & t)
 	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 4;
 	t.Unit.UpdateRotation();
 	CheckIs("rotation: shot too recently", Desired(t.Unit.SecondaryFacing), 0);
+	// [General] GuardAreaTargetingDelay 10: idle 15 frames after the shot,
+	// not 14.
+	world->Rules.GuardAreaTargetingDelay = 10;
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 15;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: delay 10, 15 frames on: idle", Desired(t.Unit.SecondaryFacing), 0x3000);
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 14;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: delay 10, 14 frames on: too recent", Desired(t.Unit.SecondaryFacing), 0);
+	world->Rules.GuardAreaTargetingDelay = 0;
 	Arm(t);
 	t.Unit.Target = nullptr;
 	t.Unit.Destination = &t.Target;
@@ -560,10 +576,12 @@ void TestFire(Things & t)
 	t.Type.DisguiseWhenStill = true;
 	t.Unit.DisguiseBlinkTimer.StartTime = -1;
 	t.Unit.DisguiseBlinkTimer.TimeLeft = 9;
+	t.Weapon.DisguiseFakeBlinkTime = 33;
 	t.Unit.Fire(&t.Target, 0);
+	t.Weapon.DisguiseFakeBlinkTime = 0;
 	CheckIs("fire: reload starts", t.Unit.ReloadTimer.StartTime, Unsorted::CurrentFrame);
-	Check("fire: blink restarts", t.Unit.DisguiseBlinkTimer.StartTime == Unsorted::CurrentFrame
-		&& t.Unit.DisguiseBlinkTimer.TimeLeft == 0);
+	Check("fire: blink restarts for the weapon's DisguiseFakeBlinkTime", t.Unit.DisguiseBlinkTimer.StartTime == Unsorted::CurrentFrame
+		&& t.Unit.DisguiseBlinkTimer.TimeLeft == 33);
 	t.Type.ManualReload = true;
 	t.Unit.ReloadTimer.StartTime = -1;
 	t.Unit.Fire(&t.Target, 0);
@@ -571,6 +589,17 @@ void TestFire(Things & t)
 	t.Type.ManualReload = false;
 	t.Type.DisguiseWhenStill = false;
 	t.Type.Ammo = -1;
+
+	// A Scalable projectile is scaled (BulletClass::InitScalable lists it).
+	BulletClass::ScalableBullets.Clear();
+	t.Bullet.Scalable = true;
+	t.Unit.Fire(&t.Target, 0);
+	Check("fire: a Scalable bullet is listed", BulletClass::ScalableBullets.Count == 1
+		&& BulletClass::ScalableBullets.Items[0] == &bullet);
+	t.Bullet.Scalable = false;
+	t.Unit.Fire(&t.Target, 0);
+	CheckIs("fire: another is not", BulletClass::ScalableBullets.Count, 1);
+	BulletClass::ScalableBullets.Clear();
 
 	fired = 0;
 	answer = nullptr;

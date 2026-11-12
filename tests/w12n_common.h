@@ -75,9 +75,19 @@ struct Motor : FakeLocomotion
 		*id = Id;
 		return 0;
 	}
+	// Where the unit is heading (slot 6): Heading when HeadScripted, else
+	// the base's answer (the linked object's Location). Counted.
+	CoordStruct Head_To_Coord() override
+	{
+		++HeadAsked;
+		return HeadScripted ? Heading : LocomotionClass::Head_To_Coord();
+	}
 	bool Moving = false;
 	bool Powered = true;
 	ClassID Id{};
+	bool HeadScripted = false;
+	CoordStruct Heading{};
+	int HeadAsked = 0;
 };
 
 inline CoordStruct Centre(int x, int y, int z = 0)

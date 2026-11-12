@@ -1166,7 +1166,6 @@ void TestAttackWaypoint()
 
 void TestChangeTeam()
 {
-	Pending::Handler bunker(0x4E0080, [](FootClass *) { return false; });
 	static TeamTypeClass * target = new TeamTypeClass;
 	target->TaskForce = &fx->force;
 	TeamTypeClass * items[2] = {&fx->teamType, target};

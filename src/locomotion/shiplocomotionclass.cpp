@@ -4,6 +4,7 @@
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "locomotion/drivetrack.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
@@ -21,6 +22,13 @@ const CoordStruct ZeroCoord{InitialValues::g_b077f8, InitialValues::g_b077fc, In
 // This file's copy of the height of a bridge (0xB0782C, four levels once
 // the startup code has run).
 int & BridgeHeightCopy = InitialValues::g_b0782c;
+
+// This file's copy of a level in leptons (0xB07838, set by the startup
+// code).
+int & LevelHeightCopy = InitialValues::g_b07838;
+
+// 0.3 as a float, widened (0x7F1308).
+double const SpeedLimit = 0.30000001192092896;
 
 bool Same(CoordStruct const & left, CoordStruct const & right)
 {
@@ -389,4 +397,46 @@ long ShipLocomotionClass::Save(IStream * stream, int clearDirty)
 long ShipLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x68
+}
+
+// gamemd 0x69F510 ShipLocomotionClass::Stop_Moving()
+void ShipLocomotionClass::Stop_Moving()
+{
+	DriveTrack::Stop_Moving(*this, ZeroCoord, SpeedLimit);
+}
+
+// gamemd 0x6A0310 ShipLocomotionClass::Force_Track(int, CoordStruct)
+void ShipLocomotionClass::Force_Track(int track, CoordStruct coord)
+{
+	DriveTrack::Force_Track(*this, track, coord, ZeroCoord);
+}
+
+// gamemd 0x6A3F00 ShipLocomotionClass::Mark_All_Occupation_Bits(MarkType)
+void ShipLocomotionClass::Mark_All_Occupation_Bits(MarkType mark)
+{
+	DriveTrack::Mark_All_Occupation_Bits(*this, mark, ZeroCoord);
+}
+
+// gamemd 0x6A3F50 ShipLocomotionClass::Is_Moving_Here(CoordStruct)
+bool ShipLocomotionClass::Is_Moving_Here(CoordStruct to)
+{
+	return DriveTrack::Is_Moving_Here(*this, to, ZeroCoord, LevelHeightCopy);
+}
+
+// gamemd 0x6A4130 ShipLocomotionClass::Will_Jump_Tracks()
+bool ShipLocomotionClass::Will_Jump_Tracks()
+{
+	return DriveTrack::Will_Jump_Tracks(*this);
+}
+
+// gamemd 0x6A3DB0 ShipLocomotionClass::Track_Point_Coord(Point2D const &, int &) (?)
+Point2D ShipLocomotionClass::Track_Point_Coord(Point2D const & offset, int & face) const
+{
+	return DriveTrack::Track_Point_Coord(*this, offset, face);
+}
+
+// gamemd 0x6A01A0 ShipLocomotionClass::Mark_Track_Occupation(CoordStruct const &, MarkType) (?)
+void ShipLocomotionClass::Mark_Track_Occupation(CoordStruct const & coord, MarkType mark)
+{
+	DriveTrack::Mark_Track_Occupation(*this, coord, mark, ZeroCoord);
 }

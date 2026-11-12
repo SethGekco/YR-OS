@@ -322,8 +322,6 @@ void TestRecalculate()
 
 void TestCanAddMember()
 {
-	bool bunkered = false;
-	Pending::Handler bunker(0x4E0080, [&](FootClass *) { return bunkered; });
 	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
 	MissionControlClass & harvest = MissionControlClass::Array[static_cast<int>(Mission::Harvest)];
 	bool const guardRecruitable = guard.Recruitable;
@@ -398,9 +396,17 @@ void TestCanAddMember()
 	fx->teamType.Autocreate = false;
 	f.RecruitableA = true;
 
-	bunkered = true;
-	Check("can add: bound for a bunker or reactor (the seam): no", !team.CanAddMember(&f, &entry, false));
-	bunkered = false;
+	// FootClass::sub_4E0080 (0x4E0080): ordered into a bio reactor, a
+	// battle bunker or a neutral building.
+	f.ShouldEnterAbsorber = true;
+	Check("can add: bound for a reactor: no", !team.CanAddMember(&f, &entry, false));
+	f.ShouldEnterAbsorber = false;
+	f.ShouldEnterOccupiable = true;
+	Check("can add: bound for a bunker: no", !team.CanAddMember(&f, &entry, false));
+	f.ShouldEnterOccupiable = false;
+	f.ShouldGarrisonStructure = true;
+	Check("can add: bound for a neutral building: no", !team.CanAddMember(&f, &entry, false));
+	f.ShouldGarrisonStructure = false;
 	f.DrainTarget = &partner;
 	Check("can add: draining: no", !team.CanAddMember(&f, &entry, false));
 	f.DrainTarget = nullptr;
@@ -454,7 +460,6 @@ void TestCanAddMember()
 
 void TestAddMember()
 {
-	Pending::Handler bunker(0x4E0080, [](FootClass *) { return false; });
 	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
 	bool const guardRecruitable = guard.Recruitable;
 	guard.Recruitable = true;
@@ -534,7 +539,6 @@ void TestAddMember()
 
 void TestRecruit()
 {
-	Pending::Handler bunker(0x4E0080, [](FootClass *) { return false; });
 	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];
 	bool const guardRecruitable = guard.Recruitable;
 	guard.Recruitable = true;
@@ -1126,10 +1130,6 @@ void TestCoordinateMove()
 
 void TestRegroup()
 {
-	Pending::Handler cell(0x4DA020, [](FootClass *, CellStruct * out, CellStruct const * in) {
-		*out = *in;
-		return out;
-	});
 	World & world = World_();
 	world.Rules.Stray = 512;
 	TeamClass team;
@@ -1197,10 +1197,16 @@ void TestSuspendTeams()
 	TeamClass * teams[4] = {&low, nullptr, &high, &foreign};
 	LentArray<TeamClass *> lent(TeamClass::Array, teams, 4);
 	Unsorted::CurrentFrame = 101;
+	// [General] SuspendDelay 2 minutes (the rules' constructor's value):
+	// 2 x 900 = 1800 frames.
+	World & world = World_();
+	double const delay = world.Rules.SuspendDelay;
+	world.Rules.SuspendDelay = 2.0;
 	TeamClass::SuspendTeams(5, &fx->me);
+	world.Rules.SuspendDelay = delay;
 	Check("suspend: the lower team of the house lets its members go", low.FirstUnit == nullptr && a.Team == nullptr);
-	Check("suspend: suspended from now (no delay: RulesClass lacks SuspendDelay)", low.IsSuspended && low.JustDisappeared
-		&& low.NeedsToDisappear && low.SuspendTimer.StartTime == 101 && low.SuspendTimer.TimeLeft == 0);
+	Check("suspend: suspended for SuspendDelay from now", low.IsSuspended && low.JustDisappeared
+		&& low.NeedsToDisappear && low.SuspendTimer.StartTime == 101 && low.SuspendTimer.TimeLeft == 1800);
 	Check("suspend: the same priority and another house's are left", !high.IsSuspended && b.Team == &high && !foreign.IsSuspended);
 	Unlink(high);
 }

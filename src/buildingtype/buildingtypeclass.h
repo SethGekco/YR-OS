@@ -103,6 +103,10 @@ public:
 	int LightRedTint = 0;                // +0xE38  and its tint
 	int LightGreenTint = 0;              // +0xE3C
 	int LightBlueTint = 0;               // +0xE40
+	// Where the building's weapons fire from, in screen pixels from its
+	// centre; the INI constructor's (0xFFFF, 0xFFFF) is none.
+	Point2D PrimaryFirePixelOffset{0xFFFF, 0xFFFF};   // +0xE44
+	Point2D SecondaryFirePixelOffset{0xFFFF, 0xFFFF}; // +0xE4C
 	OverlayTypeClass * ToOverlay = nullptr; // +0xE54  the overlay the building turns into (a wall)
 	IsometricTileTypeClass * ToTile = nullptr; // +0xE58  the tile the building turns into
 	UnitTypeClass * FreeUnit = nullptr;  // +0xEA0  the vehicle that comes with the building
@@ -122,6 +126,7 @@ public:
 	Foundation Shape = Foundation::_1x1; // +0xEF0  YRpp: Foundation
 	int Height = 0;                      // +0xEF4  in levels
 	int OccupyHeight = 0;                // +0xEF8  in levels: how far up the screen it hides what stands behind it
+	int MidPoint = 0;                    // +0xEFC
 	int DoorStages = 0;                  // +0xF00  frames of DoorAnim per look (healthy, damaged)
 	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
 	BuildingAnimData BuildingAnim[21] = {}; // +0xF4C  one per BuildingAnimSlot
@@ -149,6 +154,7 @@ public:
 	bool HasSpotlight = false;           // +0x154B
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
+	bool EligibleForDelayKill = false;   // +0x1551 a delay-kill (C4-style) warhead leaves it at 1 strength with C4Timer running (TechnoClass::ReceiveDamage)
 	bool NeedsEngineer = false;          // +0x1552 dead until an engineer walks in (BuildingClass::HasEngineer)
 	int CaptureEvaEvent = -1;            // +0x1554 the announcement played to the player who takes it (-1: none)
 	int ProduceCashStartup = 0;          // +0x1558 the cash its first owner after a neutral one is paid
@@ -188,6 +194,7 @@ public:
 	bool SecretLab = false;              // +0x16B0
 	bool DoubleThick = false;            // +0x16B1  YRpp's name; TechnoClass::DrawObject draws such a building with the depth flags 6 instead of 4
 	bool DockUnload = false;             // +0x16B3  a harvester docks to unload (an ore refinery)
+	bool BridgeRepairHut = false;        // +0x16B6  an Immune one takes no damage at all (BuildingClass::ReceiveDamage)
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
 	bool Refinery = false;               // +0x16BB
@@ -212,6 +219,7 @@ public:
 	float AircraftCostBonus = 1.0f;      // +0x16D8
 	float BuildingsCostBonus = 1.0f;     // +0x16DC
 	float DefensesCostBonus = 1.0f;      // +0x16E0
+	float ChargedAnimTime = 999.0f;      // +0x16E8  minutes of charge left at which the superweapon anims switch (UpdateAnimations); above 990 never
 	int SuperWeapon = -1;                // +0x16F0  the superweapon type the building grants, -1 for none
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
@@ -219,6 +227,7 @@ public:
 	bool DamagedDoor = false;            // +0x1700  the door has a damaged set of DoorStages frames after the first
 	bool InvisibleInGame = false;        // +0x1701
 	bool TerrainPalette = false;         // +0x1702  YRpp's name; DrawObject draws such a building through its cell's light convert and terrain light
+	bool PlaceAnywhere = false;          // +0x1703  YRpp's name; CanPlaceHere answers yes at once
 	bool IsBaseDefense = false;          // +0x1706  YRpp's name; HouseClass::ForgetBaseNode drops such a building's node in a multiplayer game
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
 	int PsychicDetectionRadius = 0;      // +0x170C
@@ -365,6 +374,13 @@ public:
 	// 31 (+0x7C) of ObjectTypeClass's vtable (Dimension2 in YRpp); a plain
 	// method here for the same reason.
 	CoordStruct * Dimension2(CoordStruct * result) const override;
+
+	// Slot 42 (+0xA8), YRpp's name: whether a building of the type may be
+	// put at `cell` for `owner`: always for a PlaceAnywhere type, otherwise
+	// TechnoTypeClass's answer (0x716150). MERGE: TechnoTypeClass does not
+	// declare the slot yet, so it is a new virtual here, and its base body
+	// is reached through a forwarding seam (src/pending/seams_lower.h).
+	virtual bool CanPlaceHere(CellStruct * cell, HouseClass * owner) const;
 
 	// A one-cell building that unpacks into a vehicle (a deployed tank).
 	bool IsVehicle() const;

@@ -1,0 +1,329 @@
+// HouseClass: the IHouse power answers, whether a task force can be filled,
+// and the superweapon launch with the AI's answer to it (wave 12b, middle
+// range).
+// VERIFIES 0x4F6A00 (HouseClass::Power_Output)
+// VERIFIES 0x4F6A10 (HouseClass::Power_Drain)
+// VERIFIES 0x509610 (HouseClass::CanFillTaskForce)
+// VERIFIES 0x4FAE50 (HouseClass::Fire_SW)
+// VERIFIES 0x4FAF00 (HouseClass::DefendAgainstSuperWeapon (?))
+//
+// Expected values by hand from the pseudocode and the disassembly. The
+// launch itself (SuperClass::ClickFire 0x6CB920, the upper range's) is a
+// pending seam whose handler records what it was given. The superweapon
+// type's PostClick / PreDependent / AIDefendAgainst and the rules'
+// AISuperDefense values are the upper range's fields: while they are not
+// declared the house reads none of them (no PostClick, no defence), and
+// the parts of the test that set them are compiled once they are.
+#include "w10a_world.h"
+
+#include "foot/footclass.h"
+#include "housetype/housetypeclass.h"
+#include "session/sessionclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
+#include "team/taskforceclass.h"
+#include "team/teamtypeclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+
+using namespace W10a;
+
+namespace {
+
+World * worldPointer = nullptr;
+#define world (*worldPointer)
+
+// Two houses, lent to HouseClass's array; the first is the player.
+struct Two
+{
+	Two()
+	{
+		for (int i = 0; i < 2; ++i) {
+			House[i].Type = &Country[i];
+			House[i].ArrayIndex = i;
+			Items[i] = &House[i];
+		}
+		SavedItems = HouseClass::ArrayItems;
+		SavedCount = HouseClass::ArrayCount;
+		HouseClass::ArrayItems = Items;
+		HouseClass::ArrayCount = 2;
+		HouseClass::CurrentPlayer = &House[0];
+		House[0].IsHumanPlayer = true;
+	}
+	~Two()
+	{
+		HouseClass::CurrentPlayer = nullptr;
+		HouseClass::ArrayItems = SavedItems;
+		HouseClass::ArrayCount = SavedCount;
+		for (HouseClass & house : House) {
+			house.Supers.Clear();
+		}
+	}
+	HouseTypeClass Country[2];
+	HouseClass House[2];
+	HouseClass * Items[2];
+	HouseClass ** SavedItems;
+	int SavedCount;
+};
+
+// The upper range's fields, set where they are declared; each answers
+// whether it was.
+template<class Type>
+bool SetPostClick(Type & type, bool post, int dependent)
+{
+	if constexpr (requires { type.PostClick; type.PreDependent; }) {
+		type.PostClick = post;
+		type.PreDependent = dependent;
+		return true;
+	} else {
+		(void)type;
+		(void)post;
+		(void)dependent;
+		return false;
+	}
+}
+
+template<class Type>
+bool SetDefendAgainst(Type & type)
+{
+	if constexpr (requires { type.AIDefendAgainst; }) {
+		type.AIDefendAgainst = true;
+		return true;
+	} else {
+		(void)type;
+		return false;
+	}
+}
+
+template<class Rules>
+bool SetSuperDefense(Rules & rules, int distance, int probability)
+{
+	if constexpr (requires { rules.AISuperDefenseDistance; rules.AISuperDefenseProbability; }) {
+		rules.AISuperDefenseDistance = distance;
+		rules.AISuperDefenseProbability.Clear();
+		for (int i = 0; i < 3; ++i) {
+			rules.AISuperDefenseProbability.AddItem(probability);
+		}
+		return true;
+	} else {
+		(void)rules;
+		(void)distance;
+		(void)probability;
+		return false;
+	}
+}
+
+// --- 0x4F6A00 / 0x4F6A10 ----------------------------------------------------
+
+void TestPower()
+{
+	HouseClass house;
+	house.PowerOutput = 250;
+	house.PowerDrain = 175;
+	CheckIs("power: output", house.Power_Output(), 250);
+	CheckIs("power: drain", house.Power_Drain(), 175);
+}
+
+// --- 0x509610 ---------------------------------------------------------------
+
+void TestCanFillTaskForce()
+{
+	world.Reset();
+	HouseClass house;
+	HouseClass other;
+	static UnitTypeClass tankType;
+	static UnitTypeClass jeepType;
+	TaskForceClass force;
+	TeamTypeClass type;
+	SessionClass::Instance.GameMode = 0;
+
+	Check("fill: no team type", !house.CanFillTaskForce(nullptr));
+	Check("fill: no task force", !house.CanFillTaskForce(&type));
+	type.TaskForce = &force;
+	Check("fill: an empty task force is filled", house.CanFillTaskForce(&type));
+
+	force.CountEntries = 1;
+	force.Entries[0] = TaskForceEntryStruct{1, &tankType};
+	// No factory and no foot of that type.
+	Check("fill: nothing to recruit", !house.CanFillTaskForce(&type));
+
+	int const feet = FootClass::Array.Count;
+	{
+		FakeUnit tank;
+		tank.Type = &tankType;
+		tank.Owner = &house;
+		tank.InLimbo = false;
+		tank.IsAlive = true;
+		tank.Health = 100;
+		tank.RecruitableA = true;
+		tank.RecruitableB = true;
+		FootClass::Array.AddItem(&tank);
+		Check("fill: a recruitable foot of the house", house.CanFillTaskForce(&type));
+
+		// Not in a multiplayer game: there only factories count.
+		SessionClass::Instance.GameMode = 3;
+		Check("fill: multiplayer, no factory", !house.CanFillTaskForce(&type));
+		SessionClass::Instance.GameMode = 0;
+
+		// Another house's foot is not recruited.
+		tank.Owner = &other;
+		Check("fill: not the house's own", !house.CanFillTaskForce(&type));
+		Check("fill: the owner's", other.CanFillTaskForce(&type));
+		tank.Owner = &house;
+
+		// A foot that will not be recruited (TeamTypeClass::CanRecruitUnit).
+		tank.RecruitableA = false;
+		Check("fill: a foot that cannot be recruited", !house.CanFillTaskForce(&type));
+		tank.RecruitableA = true;
+
+		// A second entry of another type fails it again.
+		force.CountEntries = 2;
+		force.Entries[1] = TaskForceEntryStruct{1, &jeepType};
+		Check("fill: each entry needs one", !house.CanFillTaskForce(&type));
+		// The same type twice: the same foot answers both (the count is
+		// not compared).
+		force.Entries[1] = TaskForceEntryStruct{3, &tankType};
+		Check("fill: the count is not compared", house.CanFillTaskForce(&type));
+		FootClass::Array.Count = feet;
+	}
+	FootClass::Array.Count = feet;
+}
+
+// --- 0x4FAE50 ---------------------------------------------------------------
+
+struct Launch
+{
+	SuperClass * Super = nullptr;
+	bool IsPlayer = false;
+	CellStruct Cell{0, 0};
+	int Count = 0;
+};
+
+void TestFireSW()
+{
+	world.Reset();
+	Two two;
+	HouseClass & player = two.House[0];
+	HouseClass & computer = two.House[1];
+	static SuperWeaponTypeClass types[2];
+	static SuperClass supers[2];
+	for (int i = 0; i < 2; ++i) {
+		supers[i].Type = &types[i];
+		supers[i].Owner = &player;
+		supers[i].CustomChargeTime = -1;
+		types[i].RechargeTime = 900;
+		player.Supers.AddItem(&supers[i]);
+		computer.Supers.AddItem(&supers[i]);
+	}
+	Launch launch;
+	Pending::Handler fire(0x6CB920, [&launch](SuperClass * super, bool isPlayer, CellStruct const * cell) {
+		launch.Super = super;
+		launch.IsPlayer = isPlayer;
+		launch.Cell = *cell;
+		++launch.Count;
+		return true;
+	});
+	computer.PreferredDefensiveCellStartTime = -5;
+
+	CellStruct const cell{7, 3};
+	Check("fire: answers true", player.Fire_SW(1, cell));
+	Check("fire: the weapon launched by the player", launch.Count == 1 && launch.Super == &supers[1] && launch.IsPlayer
+		&& launch.Cell.X == 7 && launch.Cell.Y == 3);
+	Check("fire: by the computer, not the player's", computer.Fire_SW(0, cell) && launch.Count == 2
+		&& launch.Super == &supers[0] && !launch.IsPlayer);
+
+	// PostClick: the dependent weapon's readiness and animation.
+	if (SetPostClick(types[1], true, 0)) {
+		supers[0].IsPresent = true;
+		supers[0].IsReady = true;
+		Unsorted::CurrentFrame = 300;
+		Check("fire, post-click: answers true", player.Fire_SW(1, cell));
+		Check("fire, post-click: the dependent is no longer ready", !supers[0].IsReady);
+		// StopPreclickAnim: present, not ready: the recharge starts again.
+		Check("fire, post-click: its recharge restarts", supers[0].RechargeTimer.StartTime == 300
+			&& supers[0].RechargeTimer.TimeLeft == 900);
+		SetPostClick(types[1], false, -1);
+	}
+
+	// Without AIDefendAgainst no house answers.
+	Check("fire: no defence without AIDefendAgainst", computer.PreferredDefensiveCellStartTime == -5);
+}
+
+// --- 0x4FAF00 ---------------------------------------------------------------
+
+void TestDefend()
+{
+	world.Reset();
+	Two two;
+	HouseClass & player = two.House[0];
+	HouseClass & computer = two.House[1];
+	static SuperWeaponTypeClass type;
+	static SuperClass super;
+	super.Type = &type;
+	computer.BaseCenter = CellStruct{5, 5};
+	computer.PreferredDefensiveCell = CellStruct{1, 1};
+	computer.PreferredDefensiveCellStartTime = -5;
+	Unsorted::CurrentFrame = 400;
+	CellStruct const near{6, 5};
+
+	// Not AIDefendAgainst (or not declared yet): nothing.
+	computer.DefendAgainstSuperWeapon(&super, near);
+	Check("defend: a weapon not defended against", computer.PreferredDefensiveCellStartTime == -5);
+	// No weapon: nothing.
+	computer.DefendAgainstSuperWeapon(nullptr, near);
+	Check("defend: no weapon", computer.PreferredDefensiveCellStartTime == -5);
+
+	if (SetDefendAgainst(type) && SetSuperDefense(world.Rules, 256, 100)) {
+		// A human house does nothing.
+		player.BaseCenter = CellStruct{5, 5};
+		player.DefendAgainstSuperWeapon(&super, near);
+		Check("defend: a human house does nothing", player.PreferredDefensiveCellStartTime == 0);
+
+		// A passive country does nothing.
+		two.Country[1].MultiplayPassive = true;
+		computer.DefendAgainstSuperWeapon(&super, near);
+		Check("defend: a passive country does nothing", computer.PreferredDefensiveCellStartTime == -5);
+		two.Country[1].MultiplayPassive = false;
+
+		// One cell from the base centre: 256 leptons, within reach.
+		computer.DefendAgainstSuperWeapon(&super, near);
+		Check("defend: near the base, the base centre", computer.PreferredDefensiveCell.X == 5
+			&& computer.PreferredDefensiveCell.Y == 5 && computer.PreferredDefensiveCellStartTime == 400);
+
+		// Two cells away: beyond the distance (a signed comparison).
+		computer.PreferredDefensiveCellStartTime = -5;
+		computer.DefendAgainstSuperWeapon(&super, CellStruct{7, 5});
+		Check("defend: too far", computer.PreferredDefensiveCellStartTime == -5);
+
+		// No base centre: the spawn cell is used for both.
+		computer.BaseCenter = CellStruct{0, 0};
+		computer.BaseSpawnCell = CellStruct{9, 9};
+		computer.DefendAgainstSuperWeapon(&super, CellStruct{9, 10});
+		Check("defend: the spawn cell", computer.PreferredDefensiveCell.X == 9
+			&& computer.PreferredDefensiveCell.Y == 9 && computer.PreferredDefensiveCellStartTime == 400);
+
+		// A probability of -1: the roll (0 .. 99) always exceeds it.
+		SetSuperDefense(world.Rules, 256, -1);
+		computer.PreferredDefensiveCellStartTime = -5;
+		computer.DefendAgainstSuperWeapon(&super, CellStruct{9, 10});
+		Check("defend: the roll fails", computer.PreferredDefensiveCellStartTime == -5);
+	}
+}
+
+} // namespace
+
+int main()
+{
+	static World theWorld;
+	worldPointer = &theWorld;
+	TestPower();
+	TestCanFillTaskForce();
+	TestFireSW();
+	TestDefend();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	return 0;
+}

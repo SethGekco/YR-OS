@@ -453,14 +453,12 @@ public:
 	// TerrainClass::Mark passes a terrain object, so it is an ObjectClass
 	// here.
 	//
-	// MERGE: the lower range's members these two use are reached through
-	// `requires` checks in mapclass.cpp, so each takes effect by itself as
-	// soon as its header declares it under YRpp's name: CellClass::
-	// AddContent(ObjectClass *, bool) 0x47E8A0, CellClass::
-	// RecalcAttributes(int) 0x47D2B0, CellClass::OccupyHeightsCoveringMe
-	// (+0x100, int), BuildingTypeClass::OccupyHeight (+0xEF8, int),
-	// CanHideThings (+0x1766, bool), RemoveOccupy (+0x1624, Point2D[8]),
-	// AddOccupy (+0x1664, Point2D[8]). Until then that step is skipped.
+	// The lower range's members these two use: CellClass::AddContent(
+	// ObjectClass *, bool) 0x47E8A0, CellClass::RecalcAttributes(int)
+	// 0x47D2B0, CellClass::OccupyHeightsCoveringMe (+0x100, int),
+	// BuildingTypeClass::OccupyHeight (+0xEF8, int), CanHideThings
+	// (+0x1766, bool), RemoveOccupy (+0x1624, Point2D[8]), AddOccupy
+	// (+0x1664, Point2D[8]).
 	void AddContentAt(CellStruct const * cell, ObjectClass * object);
 	void RemoveContentAt(CellStruct const * cell, ObjectClass * object);
 
@@ -1307,6 +1305,30 @@ public:
 	// cells stay as they are: (7, MapRect.Width + 5), (13, MapRect.Width +
 	// 11) and (MapRect.Height + 13, MapRect.Width + MapRect.Height - 15).
 	void Reveal(HouseClass * house);
+
+	// (?) The player forgets what he has seen: `house` (when given) loses
+	// MapIsClear; for another house than the player nothing more happens.
+	// Every cell of this map loses Mapped / NoFog and both revealed flags
+	// (the shroud counters stay, sight is not recomputed); the ground
+	// layer's objects are seen again (DisplayClass::SeeGroundObjects(false,
+	// 0)), the player stops being Visionary, the radar and the screen
+	// (RedrawSidebar(2)) are redrawn. Named by its compiled-out complaint
+	// ("We tried to reset the shroud without an owner"); a team script step
+	// (0x6EE1B0) calls it with no house.
+	void ResetShroud(HouseClass * house);
+
+	// (?) The whole map is mapped for the player once: `house` (when given)
+	// gets MapIsClear; for another house than the player nothing more
+	// happens, nor when the player is already Visionary. Otherwise the
+	// player becomes Visionary and every cell of the global map (but the
+	// three cells Reveal keeps in a network game whose mode does not answer
+	// its slot 1, placed by this map's MapRect) is mapped through
+	// DisplayClass::MapCellVisibility (slot 39) for the player; the radar
+	// and the global map's screen (RedrawSidebar(1)) are redrawn. Named by
+	// its compiled-out complaint ("We tried to clear the shroud without an
+	// owner"); HouseClass::AcceptDefeat, Megawealth's slot 35 and a team
+	// script step (0x6EE1D0) call it.
+	void ClearShroud(HouseClass * house);
 
 	// Sets every cell up after the map was read and answers the worth of
 	// all its ore: first every animation flagged DeleteOnMapCleanup is

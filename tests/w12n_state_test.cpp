@@ -172,13 +172,23 @@ void TestHarvesting(Things & t)
 	Check("clear ground: animation stopped", AnimationIs(unit, Frame, y, 0, 0));
 
 	// A weeder on Tiberium ground: one unit of veins, three times the
-	// HarvesterLoadRate (2 by the rules' constructor) on the animation.
+	// HarvesterLoadRate (2 by the rules' constructor) on the animation; with
+	// a rate of 5, 15.
 	cell.Land = LandType::Tiberium;
 	t.Type.Weeder = true;
 	SetAnimation(unit, 77);
 	Check("weeder: true", unit.Harvesting());
 	Check("weeder: one unit held", unit.Tiberium.GetAmount(0) == 1.0f && unit.Tiberium.GetTotalAmount() == 1.0f);
 	Check("weeder: animation 6", AnimationIs(unit, Frame, y, 6, 6));
+	world->Rules.HarvesterLoadRate = 5;
+	unit.Tiberium.Tiberiums[0] = 0.0f;
+	cell.Land = LandType::Tiberium; // ReduceVeins worked the land out anew
+	SetAnimation(unit, 77);
+	Check("weeder, rate 5: true", unit.Harvesting());
+	Check("weeder, rate 5: animation 15", AnimationIs(unit, Frame, y, 15, 15));
+	world->Rules.HarvesterLoadRate = 2;
+	unit.Tiberium.Tiberiums[0] = 1.0f;
+	cell.Land = LandType::Tiberium;
 	// Full (10 of 10): it stops.
 	unit.Tiberium.Tiberiums[0] = 10.0f;
 	SetAnimation(unit, 77);
@@ -246,16 +256,18 @@ void TestDisguise(Things & t)
 
 	// An enemy infantryman next to it, on a frame that looks around (not a
 	// multiple of 8): dropped, the blink timer started for
-	// InfantryBlinkDisguiseTime (0 by the rules' constructor).
+	// InfantryBlinkDisguiseTime (0 by the rules' constructor; 45 here).
 	Ready(t);
 	unit.Disguised = true;
 	unit.Disguise = mirages[0];
 	world->At(6, 5).FirstObject = &t.Infantry;
 	Game::IsActive = true; // a cell's occupants are searched only in a running game
 	Unsorted::CurrentFrame = Frame + 1;
+	world->Rules.InfantryBlinkDisguiseTime = 45;
 	unit.UpdateDisguise();
+	world->Rules.InfantryBlinkDisguiseTime = 0;
 	Check("enemy infantry: dropped", !unit.Disguised && unit.Disguise == nullptr && t.Unit.RadarFlashes == 1);
-	Check("enemy infantry: timer", unit.InfantryBlinkTimer.StartTime == Frame + 1 && unit.InfantryBlinkTimer.TimeLeft == 0);
+	Check("enemy infantry: timer", unit.InfantryBlinkTimer.StartTime == Frame + 1 && unit.InfantryBlinkTimer.TimeLeft == 45);
 	// On a multiple of 8 it is not seen.
 	unit.Disguised = true;
 	unit.Disguise = mirages[0];

@@ -3,12 +3,22 @@
 #include "building/buildingclass.h"
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
+#include "pending/seams_lower.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 
 // The six shapes a type may have read for itself go back to operator delete
 // when they are the type's own (the Loaded flag), like the build-up shape
 // in ClearBuildUp. Names by behavior.
+
+// gamemd 0x464AC0 BuildingTypeClass::CanPlaceHere(CellStruct *, HouseClass *)
+bool BuildingTypeClass::CanPlaceHere(CellStruct * cell, HouseClass * owner) const
+{
+	if (PlaceAnywhere) { // +0x1703
+		return true;
+	}
+	return TechnoTypeClass::CanPlaceHere(cell, owner); // 0x716150, called directly
+}
 
 // gamemd 0x465B30 BuildingTypeClass::FreeBibShape() (?)
 void BuildingTypeClass::FreeBibShape()

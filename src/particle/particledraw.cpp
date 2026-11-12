@@ -8,7 +8,7 @@
 #include "graphics/surface.h"
 #include "graphics/zbuffer.h"
 #include "map/mapclass.h"
-#include "pending/seams_upper.h"
+#include "drawing/shapedraw.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/screendirection.h"
@@ -148,6 +148,6 @@ void ParticleClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			flags = 0x2806;
 		}
 	}
-	Seam::CC_Draw_Shape(DSurface::Temp, AnimPalette, image, frame, location, bounds, flags | 0xE00, 0, -15 - lift, 2,
-		1000, 0, nullptr, 0, 0, 0); // 0x887314, 0x87F6C0
+	CC_Draw_Shape(DSurface::Temp, AnimPalette, image, frame, location, bounds, flags | 0xE00, nullptr, -15 - lift, 2,
+		1000, 0, nullptr, 0, 0, 0); // 0x4AED70; 0x887314, 0x87F6C0
 }

@@ -10,8 +10,7 @@
 // LocomotionClass; the field offsets are the executable's, from the start
 // of the object.
 //
-// Not yet converted, and pure here: Process (16, 0x54AEC0) and Move_To
-// (17, 0x54B1C0).
+// Not yet converted: the Crashing step of Process (0x54CA90), pending.
 class JumpjetLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -92,10 +91,40 @@ public:
 	// turns it about X by the sideways angle and about Y by the forward
 	// one.
 	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
-	// Slot 16 (0x54AEC0, not converted).
-	bool Process() override = 0;
-	// Slot 17 (0x54B1C0, not converted).
-	void Move_To(CoordStruct to) override = 0;
+	// Slot 16: nothing but the layer check unless moving (slot 4 or 32).
+	// Then the flight step (Movement_AI); a dead object stops there. When
+	// its owner's ion-sensitive units are offline an object in the air
+	// (not Grounded or Crashing) is told to crash (slot 247). A crashing
+	// object above the ground that is not yet Crashing (nor in state 6) is
+	// sent to its cell's centre while a magnetron holds it away from it,
+	// else it falls: CurrentHeight -5 and the state Crashing, infantry
+	// playing AirDeathStart. Then the state's step. A selected object of
+	// another house under the shroud (or the fog, when the scenario has
+	// it) is deselected; one the player has not discovered and that is not
+	// under the shroud is discovered by the player (slot 102). Last, a live
+	// object whose layer (slot 29) changed is submitted to the display
+	// again. Always false.
+	bool Process() override;
+	// Slot 17: a destination held while airborne and reached gives up its
+	// cell first (the linked object's slot 61). The zero coordinate: not
+	// moving. Otherwise the free cell nearest `to` for a flier
+	// (MapClass::NearByLocation: speed 3, any zone, MovementZone::Fly, one
+	// cell; for a vehicle not BalloonHover on the ground level only, for
+	// anything else on the bridge level of `to` and with bridges allowed)
+	// gives the place to come down (Landing_Coord). When there is one the
+	// jumpjet moves: it becomes the destination (for a vehicle only when it
+	// is not BalloonHover and neither queued nor running Enter), the
+	// object's Destination is its cell (unless entering), and a jumpjet
+	// coming down climbs again (Ascending, back at Height, InAir cleared);
+	// one unloading is told to guard and, when ready, starts its next
+	// mission.
+	void Move_To(CoordStruct to) override;
+	// (?) Where the jumpjet would come down at `coord`: the middle of its
+	// cell for a vehicle (CellClass::GetCoords), an infantry spot there for
+	// anything else (MapClass::PickInfantrySublocation); on the floor, plus
+	// a bridge's height on a bridge head (cell flag 0x100). The zero
+	// coordinate stays zero. Named by behavior.
+	CoordStruct Landing_Coord(CoordStruct const & coord) const;
 	// Slot 18: nothing while a scenario is being set up or while the
 	// jumpjet is not moving. Otherwise a destination held while flying
 	// (not Grounded) and reached gives up its cell (the linked object's
@@ -117,6 +146,97 @@ public:
 	// tracker does not hold (its last flight cell is the empty one) is
 	// added to it, and the state becomes Ascending. Named by behavior.
 	void Process_Grounded();
+	// (?) The Ascending step (state 1). The height over the ground (less a
+	// bridge's under an object not on the bridge and at least that high);
+	// the aircraft tracker follows the object into a new cell. At the
+	// height to climb to: when another jumpjet holds the cell the object
+	// is sent to a random neighbour (its slot 288) and cruises, otherwise
+	// it takes the cell (CellClass::TryAssignJumpjet) and hovers; either
+	// way it is taken off the map's cells keeping its IsOnMap flag. Below
+	// it, once past a quarter of the height (half for a BalloonHover
+	// vehicle): MaxSpeed becomes Speed, the jumpjet turns toward its
+	// destination, an object whose first radio contact is a war factory or
+	// a barracks is notified (0x117B through the interface at +0x08), and
+	// over the destination's cell an object whose type is not BalloonHover
+	// cruises from the height reached. Named by behavior.
+	void Process_Ascending();
+	// (?) The Hovering step (state 2): nothing unless moving (slot 4).
+	// Away from the destination (X or Y): the jumpjet turns toward it,
+	// gives up the cell it holds (and the tracker's last cell when the
+	// current one is free) and cruises. Over it, while the object has no
+	// target: a simple-deployer vehicle that is not held by a magnetron
+	// hovers on at Height when its type deploys to land and it is not in
+	// the air; any other BalloonHover object hovers on; otherwise it lets
+	// its cell go and descends. Each of those asks for the next planned
+	// waypoint (TechnoClass::TryNextPlanningTokenNode). Named by behavior.
+	void Process_Hovering();
+	// (?) The Cruising step (state 3). The aircraft tracker follows the
+	// object; the jumpjet turns toward its destination. Within 20 leptons
+	// (X and Y) it has arrived: stopped and put on the spot; a magnetron's
+	// catch is set down (CurrentHeight 0, the magnetron told to let go,
+	// TechnoClass::ReleaseLocomotor) and descends; with a target, or a
+	// balloon, it stays up (a random neighbour when another jumpjet holds
+	// the cell, else the cell taken and hovering); a simple-deployer
+	// vehicle that deploys to land does the same at Height; anything else
+	// descends (CurrentHeight 0); the last two ask for the next planned
+	// waypoint. Further off MaxSpeed and the height to hold go by the
+	// distance: under Speed an eighth of it and half the height (kept with
+	// a target), under twice Speed a quarter and half the height (a tenth,
+	// at least 1, while the turn left, FacingClass 0x4C9530 in 1/256
+	// turns, is more than TurnRate), under Speed * 50 / TurnRate a half
+	// and three quarters of the height (a fifth, at least 1, past five
+	// TurnRates), else Speed and Height. Last, a balloon, a destination on
+	// water or a beach, or a vehicle type that deploys to land holds
+	// Height. Named by behavior.
+	void Process_Cruising();
+	// (?) The Descending step (state 4). Unless a magnetron holds it: over
+	// water or a beach (not while entering something, queued or running)
+	// it goes up again, cruising to a random neighbour of its cell when
+	// another jumpjet holds the cell, else taking it and hovering at
+	// Height. Otherwise, not entering, it stops (slot 18) when the
+	// destination's spot is taken (CellClass 0x481130, the bridge's bits
+	// over a bridge head; spot 0 is always fine for a vehicle) and it has
+	// not claimed it, or, off a bridge head, when the cell refuses it
+	// (slot 107 above 2, or 2 before the claim); else it claims the spot
+	// once (DestinationReached, the occupation bit set, slot 60). A
+	// simple-deployer vehicle turns to [AudioVisual] DeployDir. The height
+	// to hold is 0; at height 0 (a bridge under an object not on it taken
+	// off) it has landed: speed 0, put on the destination (unless held),
+	// on the bridge when above a bridge head's ground, no destination,
+	// not moving, slot 99 told 2, the object's destination cleared; a live
+	// object on the map moves its sight (slots 291 and 290, the shroud
+	// revealed from LastSightRange less 3 to plus 3), lets its cell and the aircraft
+	// tracker go, becomes Grounded, picks up a crate (CellClass 0x481A00)
+	// and is no longer held, manipulated or crashing; a vehicle type that
+	// deploys to land is no longer in the air. Named by behavior.
+	void Process_Descending();
+	// (?) The Crashing step (state 5), not converted: a pending call.
+	void Process_Crashing();
+	// (?) The height the jumpjet must clear: the top of what stands in its
+	// cell (CellClass 0x485080), plus a bridge's height over a bridge
+	// head; while moving (CurrentSpeed above 0) also the next cell along
+	// its facing (one of eight): that one's top when higher, else the mean
+	// of the two (halved toward zero). Quirk: a bridge head ahead raises
+	// the height underneath. Named by behavior.
+	int Ground_Height_Ahead() const;
+	// (?) The flight step Process runs before each state's: the object is
+	// taken off the map's cells while it moves (any state but Hovering and
+	// Cruising; in those two only its IsOnMap flag is cleared). The speed
+	// goes up by Accel toward MaxSpeed (at most Speed) or down by 1.5 Accel
+	// (not below 0), and the object is told the fraction of Speed (slot
+	// 337). Hovering or cruising, unless NoWobbles, the wobble phase grows
+	// by 2 pi / (15 / Wobbles), else it is 0; the height to hold is
+	// CurrentHeight plus sin(phase) * Deviation. The object climbs or sinks
+	// toward it by Climb a step (exactly onto it when closer), measured over
+	// what lies ahead (Ground_Height_Ahead) while it is in the air on its
+	// way, else over the ground (plus a bridge it is near or on); it never
+	// sinks below the ground, and an object that was at height 0 gives up
+	// its occupation bits as it climbs. Away from the destination's cell a
+	// jumpjet below half (or a quarter) of that height stops. It then moves
+	// CurrentSpeed leptons along its facing (slot 109) and the body's facing
+	// follows (an infantry type with JumpJetTurn hovering at a target looks
+	// at it instead), unless a magnetron holds it. Named by behavior.
+	void Movement_AI();
 	// Slot 19: the linked object's body (PrimaryFacing) looks toward
 	// `facing` at once (FacingClass::SetCurrent).
 	void Do_Turn(DirStruct facing) override;

@@ -552,102 +552,56 @@ void MapClass::RedrawSidebar(int mode)
 
 namespace
 {
-	// The lower range's members AddContentAt and RemoveContentAt use, each
-	// reached only when its header declares it under YRpp's name (see the
-	// MERGE note in mapclass.h); until then the step does nothing.
+	// The lower range's members AddContentAt and RemoveContentAt use.
 
 	// CellClass::AddContent(ObjectClass *, bool) 0x47E8A0.
-	template <typename Cell>
-	void Cell_AddContent(Cell * cell, ObjectClass * object, bool alt)
+	void Cell_AddContent(CellClass * cell, ObjectClass * object, bool alt)
 	{
-		if constexpr (requires { cell->AddContent(object, alt); }) {
-			cell->AddContent(object, alt);
-		} else {
-			(void)cell; (void)object; (void)alt;
-		}
+		cell->AddContent(object, alt);
 	}
 
 	// CellClass::RecalcAttributes(int) 0x47D2B0.
-	template <typename Cell>
-	void Cell_RecalcAttributes(Cell * cell, int level)
+	void Cell_RecalcAttributes(CellClass * cell, int level)
 	{
-		if constexpr (requires { cell->RecalcAttributes(level); }) {
-			cell->RecalcAttributes(level);
-		} else {
-			(void)cell; (void)level;
-		}
+		cell->RecalcAttributes(level);
 	}
 
 	// ++CellClass::OccupyHeightsCoveringMe (+0x100).
-	template <typename Cell>
-	void Cell_CoverOnceMore(Cell * cell)
+	void Cell_CoverOnceMore(CellClass * cell)
 	{
-		if constexpr (requires { cell->OccupyHeightsCoveringMe; }) {
-			++cell->OccupyHeightsCoveringMe;
-		} else {
-			(void)cell;
-		}
+		++cell->OccupyHeightsCoveringMe;
 	}
 
 	// --CellClass::OccupyHeightsCoveringMe unless it is zero.
-	template <typename Cell>
-	void Cell_CoverOnceLess(Cell * cell)
+	void Cell_CoverOnceLess(CellClass * cell)
 	{
-		if constexpr (requires { cell->OccupyHeightsCoveringMe; }) {
-			if (cell->OccupyHeightsCoveringMe != 0) {
-				--cell->OccupyHeightsCoveringMe;
-			}
-		} else {
-			(void)cell;
+		if (cell->OccupyHeightsCoveringMe != 0) {
+			--cell->OccupyHeightsCoveringMe;
 		}
 	}
 
 	// BuildingTypeClass::CanHideThings (+0x1766).
-	template <typename Type>
-	bool Type_CanHideThings(Type const * type)
+	bool Type_CanHideThings(BuildingTypeClass const * type)
 	{
-		if constexpr (requires { type->CanHideThings; }) {
-			return type->CanHideThings;
-		} else {
-			(void)type;
-			return false;
-		}
+		return type->CanHideThings;
 	}
 
 	// BuildingTypeClass::OccupyHeight (+0xEF8).
-	template <typename Type>
-	int Type_OccupyHeight(Type const * type)
+	int Type_OccupyHeight(BuildingTypeClass const * type)
 	{
-		if constexpr (requires { type->OccupyHeight; }) {
-			return type->OccupyHeight;
-		} else {
-			(void)type;
-			return 0;
-		}
+		return type->OccupyHeight;
 	}
 
 	// BuildingTypeClass::RemoveOccupy (+0x1624) and AddOccupy (+0x1664),
-	// eight Point2D each; null while the header lacks them.
-	template <typename Type>
-	Point2D const * Type_RemoveOccupy(Type const * type)
+	// eight Point2D each.
+	Point2D const * Type_RemoveOccupy(BuildingTypeClass const * type)
 	{
-		if constexpr (requires { type->RemoveOccupy; }) {
-			return type->RemoveOccupy;
-		} else {
-			(void)type;
-			return nullptr;
-		}
+		return type->RemoveOccupy;
 	}
 
-	template <typename Type>
-	Point2D const * Type_AddOccupy(Type const * type)
+	Point2D const * Type_AddOccupy(BuildingTypeClass const * type)
 	{
-		if constexpr (requires { type->AddOccupy; }) {
-			return type->AddOccupy;
-		} else {
-			(void)type;
-			return nullptr;
-		}
+		return type->AddOccupy;
 	}
 
 	// 0x48DEE0, a __fastcall helper of the lower range that is not
@@ -776,7 +730,7 @@ void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
 	// back. The type is read again for every entry.
 	for (int i = 0; i < 8; ++i) {
 		Point2D const * const counted = Type_RemoveOccupy(building->Type);
-		if (counted != nullptr && (counted[i].X != 0xFFFF || counted[i].Y != 0xFFFF)) {
+		if (counted[i].X != 0xFFFF || counted[i].Y != 0xFFFF) {
 			CellStruct const position{
 				static_cast<short>(cell->X + static_cast<short>(counted[i].X)),
 				static_cast<short>(cell->Y + static_cast<short>(counted[i].Y))};
@@ -785,7 +739,7 @@ void MapClass::AddContentAt(CellStruct const * cell, ObjectClass * object)
 			}
 		}
 		Point2D const * const uncounted = Type_AddOccupy(building->Type);
-		if (uncounted != nullptr && (uncounted[i].X != 0xFFFF || uncounted[i].Y != 0xFFFF)) {
+		if (uncounted[i].X != 0xFFFF || uncounted[i].Y != 0xFFFF) {
 			CellStruct const position{
 				static_cast<short>(cell->X + static_cast<short>(uncounted[i].X)),
 				static_cast<short>(cell->Y + static_cast<short>(uncounted[i].Y))};
@@ -871,7 +825,7 @@ void MapClass::RemoveContentAt(CellStruct const * cell, ObjectClass * object)
 	// are (see there).
 	for (int i = 0; i < 8; ++i) {
 		Point2D const * const counted = Type_RemoveOccupy(building->Type);
-		if (counted != nullptr && (counted[i].X != 0xFFFF || counted[i].Y != 0xFFFF)) {
+		if (counted[i].X != 0xFFFF || counted[i].Y != 0xFFFF) {
 			CellStruct const position{
 				static_cast<short>(cell->X + static_cast<short>(counted[i].X)),
 				static_cast<short>(cell->Y + static_cast<short>(counted[i].Y))};

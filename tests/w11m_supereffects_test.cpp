@@ -16,19 +16,21 @@
 // was found with a Python model of the x87 (exact rationals rounded toward
 // zero, against the nearest rounding a C++ compiler uses). The
 // chronosphere effect's frame (0x53B560, separately verified) runs in its
-// twisting phase, whose drawing (0x53BBA0) is a pending seam a handler
-// counts; the dominator's blast (PsyDom::Fire 0x53B080, separately
+// twisting phase, whose drawing (0x53BBA0, separately verified) has no
+// snapshot to draw; the dominator's blast (PsyDom::Fire 0x53B080, separately
 // verified) is counted by the ion blast each makes. The scenario's lighting
 // (ScenarioClass::UpdateLighting 0x53C280, separately verified) and the
 // tinted relighting (ScenarioClass::RecalcLighting 0x53AD00) are
 // converted: a light converter of the list records the light it hands on,
-// and the cells' lighting it then asks for (0x4AE4C0, pending) is counted
-// as the sign of a relighting. The random numbers are drawn from a
+// and the cells' lighting it then asks for (0x4AE4C0, a walk over the
+// map's cells) is counted through a probe cell of the walk
+// (tests/w12u_relit.h) as the sign of a relighting. The random numbers are drawn from a
 // copy of the scenario's generator, whose state afterwards must equal the
 // game's. The converted callees (the AnimClass constructor, DamageArea,
 // SelectDamageAnimation, Strike, Start, CoordinatesLegal, AddMessage) are
 // separately verified.
 #include "w11y_common.h"
+#include "w12u_relit.h"
 
 #include "anim/animclass.h"
 #include "ionblast/ionblastclass.h"
@@ -230,12 +232,11 @@ void TestInit()
 	player.Type = &country;
 	player.RecheckRadar = false;
 	HouseClass::CurrentPlayer = &player;
-	int lit = 0;
-	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; });
+	CellsRelit relit(world.At(5, 5)); // the cells' lighting (0x4AE4C0): a relighting
 	world.Scenario.AmbientOriginal = 33;
 	world.Scenario.AmbientTarget = 0;
 	LightningStorm::Init();
-	Check("init: the scenario is relit once, to its own ambient light", lit == 1 && world.Scenario.AmbientTarget == 33);
+	Check("init: the scenario is relit once, to its own ambient light", relit.Count() == 1 && world.Scenario.AmbientTarget == 33);
 	Check("init: the player rechecks the radar", player.RecheckRadar);
 	HouseClass::CurrentPlayer = nullptr;
 }
@@ -286,8 +287,7 @@ void TestNukeFlash()
 	RecordingLight light(&palette, &surface);
 	LightConvertClass::Array.AddItem(&light);
 	std::vector<Relight> & relights = light.Relights;
-	int cellsLit = 0;
-	Pending::Handler cells(0x4AE4C0, [&]() { ++cellsLit; });
+	CellsRelit cellsRelit(world.At(5, 5)); // the cells' lighting, 0x4AE4C0
 
 	// Fading in: 30 frames from now; the ambient light heads for
 	// NukeAmbient and the light is recalculated with the tint times ten in
@@ -305,7 +305,7 @@ void TestNukeFlash()
 		&& NukeFlash::Duration == 30 && NukeFlash::StartTime == 140);
 	Check("fade in: the ambient light heads for NukeAmbient", world.Scenario.AmbientTarget == 77);
 	Check("fade in: one tinted relighting with ten times the tint", relights.size() == 1 && relights[0].Red == 7050327
-		&& relights[0].Green == -21474832 && relights[0].Blue == -30 && relights[0].Tint && cellsLit == 1);
+		&& relights[0].Green == -21474832 && relights[0].Blue == -30 && relights[0].Tint && cellsRelit.Count() == 1);
 	// Twice: RecalcLighting redraws it too.
 	Check("fade in: the sidebar is redrawn (mode 1)", MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 2)
 		&& MapClass::Instance.RedrawBitfield == 1);
@@ -319,7 +319,7 @@ void TestNukeFlash()
 		&& NukeFlash::Duration == 15 && NukeFlash::StartTime == 175);
 	// UpdateLighting: nothing under way any more, the plain lighting.
 	Check("fade out: relit once, no tint", relights.size() == 2 && relights[1].Red == -1 && relights[1].Green == -1
-		&& relights[1].Blue == -1 && !relights[1].Tint && cellsLit == 2);
+		&& relights[1].Blue == -1 && !relights[1].Tint && cellsRelit.Count() == 2);
 	Check("fade out: the ambient light heads for the map's own", world.Scenario.AmbientTarget == world.Scenario.AmbientOriginal);
 	// Once by RecalcLighting, once by FadeOut.
 	Check("fade out: the sidebar is redrawn", MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 4));
@@ -406,8 +406,7 @@ void TestPsyDomStart()
 	static HouseTypeClass country;
 	static HouseClass owner;
 	owner.Type = &country;
-	int lit = 0;
-	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; }); // the cells' lighting: a relighting
+	CellsRelit relit(world.At(5, 5)); // the cells' lighting (0x4AE4C0): a relighting
 	CellClass & cell = world.At(6, 7);
 	cell.Level = 2;
 	Game::IsActive = true;
@@ -420,7 +419,7 @@ void TestPsyDomStart()
 	world.Rules.DominatorSecondAnim = nullptr;
 	PsyDom::Start(&owner, CellStruct{6, 7});
 	Check("start: without both animations nothing", PsyDom::Status == 0 && PsyDom::Owner == nullptr
-		&& PsyDom::Coords.X == 0 && PsyDom::Anim == nullptr && cleanup.Count() == 0 && lit == 0);
+		&& PsyDom::Coords.X == 0 && PsyDom::Anim == nullptr && cleanup.Count() == 0 && relit.Count() == 0);
 
 	// Both: the first animation 750 leptons above the cell's centre.
 	world.Rules.DominatorSecondAnim = &second;
@@ -434,7 +433,7 @@ void TestPsyDomStart()
 		&& anim->Type == &first && PsyDom::Anim == anim);
 	Check("start: 750 leptons above the cell's centre", anim != nullptr
 		&& At(anim->Location, CoordStruct{centre.X, centre.Y, centre.Z + 750}));
-	Check("start: status 1, relit once", PsyDom::Status == 1 && PsyDom::Active() && lit == 1);
+	Check("start: status 1, relit once", PsyDom::Status == 1 && PsyDom::Active() && relit.Count() == 1);
 	Check("start: the ambient timer restarts with 1 frame", world.Scenario.AmbientTimer.StartTime == 210
 		&& world.Scenario.AmbientTimer.TimeLeft == 1);
 
@@ -461,8 +460,7 @@ void TestPsyDomUpdate()
 	int const blastsBefore = IonBlastClass::Array.Count;
 	int firedOffset = 0;
 	auto const fired = [&]() { return IonBlastClass::Array.Count - blastsBefore - firedOffset; };
-	int lit = 0;
-	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; }); // the cells' lighting: a relighting
+	CellsRelit relit(world.At(5, 5)); // the cells' lighting (0x4AE4C0): a relighting
 	world.Rules.DominatorFireAtPercentage = 50;
 
 	auto step = [](unsigned status, Showing & showing) {
@@ -503,11 +501,11 @@ void TestPsyDomUpdate()
 	Check("update: 3 with 10 frames left goes to 4", step(3, twenty) == 4);
 	twenty.Anim.Animation.Value = 18;
 	PsyDom::Coords = CellStruct{6, 7};
-	Check("update: 4 with 2 frames left waits", step(4, twenty) == 4 && PsyDom::Anim == &twenty.Anim && lit == 0);
+	Check("update: 4 with 2 frames left waits", step(4, twenty) == 4 && PsyDom::Anim == &twenty.Anim && relit.Count() == 0);
 	twenty.Anim.Animation.Value = 19;
 	Check("update: 4 with 1 frame left goes to 5", step(4, twenty) == 5);
 	Check("update: the cell and the animation forgotten, relit", PsyDom::Coords.X == 0 && PsyDom::Coords.Y == 0
-		&& PsyDom::Anim == nullptr && lit == 1);
+		&& PsyDom::Anim == nullptr && relit.Count() == 1);
 
 	// 5 ends once the ambient light has reached its target.
 	world.Scenario.AmbientTarget = 10;
@@ -517,7 +515,7 @@ void TestPsyDomUpdate()
 	Check("update: 5 with the light there is over", step(5, twenty) == 0 && !PsyDom::Active());
 	Check("update: 0 stays", step(0, twenty) == 0);
 	Check("update: 6 stays", step(6, twenty) == 6);
-	Check("update: only the two fires", fired() == 2 && lit == 1);
+	Check("update: only the two fires", fired() == 2 && relit.Count() == 1);
 	while (IonBlastClass::Array.Count > blastsBefore) {
 		delete IonBlastClass::Array.Items[IonBlastClass::Array.Count - 1];
 	}
@@ -694,14 +692,10 @@ void TestStrike2()
 struct UpdateSeams
 {
 	UpdateSeams()
-		: Lighting(0x4AE4C0, [this]() { ++Lit; }), // the cells' lighting: a relighting
-		  Chrono(0x53BBA0, [this](bool) { ++Frames; }) // the chronosphere effect's twist
+		: Relit(world.At(5, 5)) // the cells' lighting (0x4AE4C0): a relighting
 	{
 	}
-	int Lit = 0;
-	int Frames = 0;
-	Pending::Handler Lighting;
-	Pending::Handler Chrono;
+	CellsRelit Relit;
 };
 
 void TestUpdateFlash()
@@ -720,25 +714,27 @@ void TestUpdateFlash()
 	NukeFlash::Duration = 30;
 	Unsorted::CurrentFrame = 130;
 	LightningStorm::Update();
-	Check("flash: fading in at the last frame", NukeFlash::Status == 1 && seams.Lit == 0);
+	Check("flash: fading in at the last frame", NukeFlash::Status == 1 && seams.Relit.Count() == 0);
 	Unsorted::CurrentFrame = 131;
 	LightningStorm::Update();
 	Check("flash: then fading out for 15 frames", NukeFlash::Status == 2 && NukeFlash::StartTime == 131
-		&& NukeFlash::Duration == 15 && seams.Lit == 1
+		&& NukeFlash::Duration == 15 && seams.Relit.Count() == 1
 		&& MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 2)); // RecalcLighting's and FadeOut's
 	Unsorted::CurrentFrame = 146;
 	LightningStorm::Update();
 	Check("flash: fading out at its last frame", NukeFlash::Status == 2);
 	Unsorted::CurrentFrame = 147;
 	LightningStorm::Update();
-	Check("flash: then over", NukeFlash::Status == 0 && seams.Lit == 1);
+	Check("flash: then over", NukeFlash::Status == 0 && seams.Relit.Count() == 1);
 	NukeFlash::Status = 1;
 	NukeFlash::Duration = -1;
 	Unsorted::CurrentFrame = 5000;
 	LightningStorm::Update();
 	Check("flash: no duration never ends", NukeFlash::Status == 1);
-	CheckIs("flash: the chronosphere effect stepped every frame", seams.Frames, 5);
-	CheckIs("flash: its phase five frames shorter", ChronoScreenEffect::Duration, 95);
+	// (Its twist, converted in wave 12b and verified in w12m_twist_test.cpp,
+	// draws nothing without a snapshot: the frames are its Duration.)
+	CheckIs("flash: the chronosphere effect stepped every frame, its phase five frames shorter",
+		ChronoScreenEffect::Duration, 95);
 	ChronoScreenEffect::Status = 0;
 	ChronoScreenEffect::Duration = 0;
 
@@ -792,7 +788,7 @@ void TestUpdateLists()
 		&& LightningStorm::CloudsManifesting.Items[0] == &m0.Anim);
 	Check("lists: the cloud before its last frame stays", LightningStorm::CloudsPresent.Count == 1
 		&& LightningStorm::CloudsPresent.Items[0] == &c0.Anim);
-	Check("lists: nothing else", seams.Lit == 0 && !LightningStorm::Active);
+	Check("lists: nothing else", seams.Relit.Count() == 0 && !LightningStorm::Active);
 	LightningStorm::BoltsPresent.Count = 0;
 	LightningStorm::CloudsManifesting.Count = 0;
 	LightningStorm::CloudsPresent.Count = 0;
@@ -807,15 +803,15 @@ void TestUpdateLists()
 	LightningStorm::Coords = CellStruct{6, 7};
 	LightningStorm::CloudsPresent.AddItem(&c0.Anim);
 	LightningStorm::Update();
-	Check("end: not while a cloud is present", LightningStorm::Active && LightningStorm::TimeToEnd && seams.Lit == 0);
+	Check("end: not while a cloud is present", LightningStorm::Active && LightningStorm::TimeToEnd && seams.Relit.Count() == 0);
 	LightningStorm::CloudsPresent.Count = 0;
 	LightningStorm::Update();
 	Check("end: over, no owner, the zero cell, relit", !LightningStorm::Active && !LightningStorm::TimeToEnd
 		&& LightningStorm::Owner == nullptr && LightningStorm::Coords.X == 0 && LightningStorm::Coords.Y == 0
-		&& seams.Lit == 1);
+		&& seams.Relit.Count() == 1);
 	LightningStorm::TimeToEnd = true;
 	LightningStorm::Update();
-	Check("end: without a storm only the request is dropped", !LightningStorm::TimeToEnd && seams.Lit == 1);
+	Check("end: without a storm only the request is dropped", !LightningStorm::TimeToEnd && seams.Relit.Count() == 1);
 	ResetEffects();
 	world.Reset();
 }
@@ -950,7 +946,7 @@ void TestUpdateDeferment()
 	LightningStorm::Update();
 	Check("deferment: at 0 the storm starts now for its duration", LightningStorm::Deferment == 0
 		&& LightningStorm::Active && LightningStorm::StartTime == 400 && LightningStorm::Duration == 300
-		&& LightningStorm::Coords.X == 6 && LightningStorm::Coords.Y == 7 && seams.Lit == 1);
+		&& LightningStorm::Coords.X == 6 && LightningStorm::Coords.Y == 7 && seams.Relit.Count() == 1);
 	ResetEffects();
 	world.Reset();
 }

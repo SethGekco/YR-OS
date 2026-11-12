@@ -10,9 +10,8 @@
 // pointers, as in LocomotionClass; the field offsets are the executable's,
 // from the start of the object.
 //
-// Not yet converted (the base's bodies answer meanwhile): Process (16,
-// 0x75AC80), Move_To (17, 0x75ACB0), Force_Immediate_Destination (30,
-// 0x75AE30) and Is_Moving_Here (40, 0x75CA80).
+// The two large steps behind Process and Force_Immediate_Destination
+// (Movement_AI 0x75AEC0 and Set_Head_To_Coord 0x75C240) are pending seams.
 class WalkLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -58,6 +57,40 @@ public:
 	// Slot 6: HeadToCoord, or where the linked object is while that is the
 	// zero coordinate.
 	CoordStruct Head_To_Coord() override;
+	// Slot 16: one step of the walk: Movement_AI(true) with InProcessing
+	// set meanwhile; then whether the walker is moving (slot 4).
+	bool Process() override;
+	// Slot 17: nothing for a linked object under EMP (slot 223) or being
+	// warped out or in (slots 117, 118). Otherwise `to` becomes the
+	// destination; a destination on a bridge head cell (Flags 0x100 of
+	// the cell under its X and Y) is raised by the height of 60 pixels
+	// (TacticalClass::HeightFromPixels) and the walker is moving. The zero
+	// coordinate as `to`: when no cell is headed for either, the walker
+	// stops moving (and the linked object's slot 339 runs when it was).
+	void Move_To(CoordStruct to) override;
+	// Slot 30: the walker heads for `coord` (Set_Head_To_Coord); then,
+	// when it heads for no cell and has no destination, it stops moving
+	// (the linked object's slot 339 when it was moving before).
+	void Force_Immediate_Destination(CoordStruct coord) override;
+	// Slot 40: whether the cell headed for (slot 6) is `to`'s (the 16-bit
+	// cell numbers, leptons divided toward zero) and the heights differ by
+	// at most one level (the copy at 0xB45C28; the difference wraps as
+	// 32-bit arithmetic does).
+	bool Is_Moving_Here(CoordStruct to) override;
+
+	// (?) The walk step itself (4,988 bytes; `unknown` is 1 from Process).
+	// Not converted: it needs Set_Head_To_Coord; a pending seam
+	// (runtime/pending.h) whose test handler has the signature
+	// void(WalkLocomotionClass *, bool). Named by behavior (YRpp's comment
+	// on InProcessing names it).
+	void Movement_AI(bool unknown);
+	// (?) Makes `coord` the coordinate headed for, after marking the
+	// occupation (1,019 bytes; it collects crates, CellClass::CollectCrate
+	// the lower range's, and asks the upper range's 0x6B0880). Not
+	// converted; a pending seam whose test handler has the signature
+	// bool(WalkLocomotionClass *, CoordStruct const *). Named by behavior.
+	bool Set_Head_To_Coord(CoordStruct const & coord);
+
 	// Slot 18: no destination; when no cell is headed for either, the
 	// walker is at rest (IsMoving and IsReallyMoving cleared) and the
 	// linked object's slot 339 is called.

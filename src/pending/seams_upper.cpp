@@ -10,40 +10,65 @@ Surface * DSurface_New(int width, int height, bool system, bool video)
 	return Pending::Call<Surface *>(0x4BA5A0, width, height, system, video);
 }
 
-// pending 0x4AF2A0 sub_4AF2A0(Surface *, ConvertClass *, Surface *, RectangleStruct *, Point2D *, RectangleStruct *, int, int, int, int, int, int, int)
-void sub_4AF2A0(Surface * destination, ConvertClass * convert, Surface * source, RectangleStruct * sourceRect,
-	Point2D * where, RectangleStruct * clip, int flags, int blitter, int word7, int word8, int word9, int word10,
-	int word11)
-{
-	Pending::Call<void>(0x4AF2A0, destination, convert, source, sourceRect, where, clip, flags, blitter, word7, word8,
-		word9, word10, word11);
-}
-
-// pending 0x4AED70 CC_Draw_Shape(Surface *, ConvertClass *, SHPStruct *, int, Point2D const *, RectangleStruct const *, unsigned, int, int, int, int, int, SHPStruct *, int, int, int)
-void CC_Draw_Shape(Surface * surface, ConvertClass * convert, SHPStruct * shape, int frame, Point2D const * where,
-	RectangleStruct const * bounds, unsigned flags, int remap, int zAdjust, int zGradient, int brightness, int tint,
-	SHPStruct * zShape, int zFrame, int xOffset, int yOffset)
-{
-	Pending::Call<void>(0x4AED70, surface, convert, shape, frame, where, bounds, flags, remap, zAdjust, zGradient,
-		brightness, tint, zShape, zFrame, xOffset, yOffset);
-}
-
-// pending 0x4A91B0 DisplayClass::sub_4A91B0(CellStruct *, CellStruct const *)
-CellStruct * DisplayClass_sub_4A91B0(DisplayClass * self, CellStruct * result, CellStruct const * cell)
-{
-	return Pending::Call<CellStruct *>(0x4A91B0, self, result, cell);
-}
-
 // pending 0x5FF850 SpotlightClass::Draw()
 void SpotlightClass_Draw(SpotlightClass * self)
 {
 	Pending::Call<void>(0x5FF850, self);
 }
 
-// pending 0x439B00 BounceClass::Update()
-int BounceClass_Update(BounceClass * self)
+// pending 0x45EE70 BuildingTypeClass::FlushForPlacement(CellStruct *, HouseClass *)
+int BuildingTypeClass_FlushForPlacement(BuildingTypeClass * self, CellStruct * cell, HouseClass * owner)
 {
-	return Pending::Call<int>(0x439B00, self);
+	return Pending::Call<int>(0x45EE70, self, cell, owner);
+}
+
+// pending 0x4CBC40 FootClass::sub_4CBC40(CellStruct *, CellStruct const *, CellStruct const *, int, int)
+CellStruct * FootClass_sub_4CBC40(FootClass * self, CellStruct * result, CellStruct const * from, CellStruct const * to,
+	int nearest, int farthest)
+{
+	return Pending::Call<CellStruct *>(0x4CBC40, self, result, from, to, nearest, farthest);
+}
+
+// pending 0x580BC0 MapClass::sub_580BC0(AbstractClass*)
+CellClass * MapClass_sub_580BC0(MapClass * self, AbstractClass * object)
+{
+	return Pending::Call<CellClass *>(0x580BC0, self, object);
+}
+
+// pending 0x4D97A0 FootClass::sub_4D97A0(TechnoClass *)
+int FootClass_sub_4D97A0(FootClass * self, TechnoClass * attacker)
+{
+	return Pending::Call<int>(0x4D97A0, self, attacker);
+}
+
+// pending 0x4690B0 BulletClass::Detonate(CoordStruct const &)
+void BulletClass_Detonate(BulletClass * self, CoordStruct const & coords)
+{
+	Pending::Call<void>(0x4690B0, self, &coords);
+}
+
+// pending 0x438720 BombClass::Detonate()
+void BombClass_Detonate(BombClass * self)
+{
+	Pending::Call<void>(0x438720, self);
+}
+
+// pending 0x44D760 BuildingClass::Destroyed(ObjectClass *)
+void BuildingClass_Destroyed(BuildingClass * self, ObjectClass * killer)
+{
+	Pending::Call<void>(0x44D760, self, killer);
+}
+
+// pending 0x4D98C0 FootClass::Destroyed(ObjectClass *)
+void FootClass_Destroyed(FootClass * self, ObjectClass * killer)
+{
+	Pending::Call<void>(0x4D98C0, self, killer);
+}
+
+// pending 0x560BF0 sub_560BF0(int, int)
+bool sub_560BF0(int width, int height)
+{
+	return Pending::Call<bool>(0x560BF0, width, height);
 }
 
 } // namespace Seam

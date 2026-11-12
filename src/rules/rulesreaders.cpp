@@ -1,7 +1,19 @@
 #include "rules/rulesclass.h"
 
+#include "convert/colorscheme.h"
+#include "animtype/animtypeclass.h"
+#include "ground/groundtype.h"
 #include "ini/cciniclass.h"
+#include "platform/stricmp.h"
+#include "rules/powerups.h"
+#include "runtime/fpu.h"
 #include "smudge/smudgetypeclass.h"
+#include "team/teamtypeclass.h"
+#include "text/strtrim.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdlib>
+#include <cstring>
 
 // gamemd 0x66D150 RulesClass::Read_ElevationModel(CCINIClass*)
 bool RulesClass::Read_ElevationModel(CCINIClass * ini)
@@ -133,4 +145,195 @@ void RulesClass::Read_Difficulty(CCINIClass * ini, DifficultyStruct * difficulty
 	difficulty->BuildTimeBias = ini->ReadDouble(section, "BuildTime", 1.0);     // +0x30
 	difficulty->DestroyWalls = ini->ReadBool(section, "DestroyWalls", true);    // +0x49
 	difficulty->ContentScan = ini->ReadBool(section, "ContentScan", false);     // +0x4A
+}
+
+// gamemd 0x674500 RulesClass::Read_Difficulties(CCINIClass*)
+bool RulesClass::Read_Difficulties(CCINIClass * ini)
+{
+	Read_Difficulty(ini, &Difficulties[0], "Easy");      // +0x1538
+	Read_Difficulty(ini, &Difficulties[1], "Normal");    // +0x1588
+	Read_Difficulty(ini, &Difficulties[2], "Difficult"); // +0x15D8
+	return true;
+}
+
+// gamemd 0x66D3A0 RulesClass::Read_Colors(CCINIClass*)
+bool RulesClass::Read_Colors(CCINIClass * ini)
+{
+	char const * const section = "Colors"; // the pointer at 0x7F0C94
+	if (ini->GetSection(section) == nullptr) { // 0x526810
+		return false;
+	}
+	int const count = ini->GetKeyCount(section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char const * const name = ini->GetKeyName(section, i); // 0x526CC0
+		ColorStruct const black{0, 0, 0};
+		ColorStruct color;
+		ini->ReadColor(&color, section, name, black); // 0x474C70
+		// The three bytes are hue, saturation and value.
+		HSVColor const hsv{color.R, color.G, color.B};
+		ColorScheme::AddPaletteColor(name, &hsv); // 0x626AB0
+		ColorScheme::FindByName(name, color, FileSystem::UnitPalette, FileSystem::TEMPERAT_PAL, 1);  // 0x68C9C0; 0x886380, 0x885780
+		ColorScheme::FindByName(name, color, FileSystem::UnitPalette, FileSystem::TEMPERAT_PAL, 53);
+	}
+	return true;
+}
+
+// gamemd 0x673E80 RulesClass::Read_Powerups(CCINIClass*)
+bool RulesClass::Read_Powerups(CCINIClass * ini)
+{
+	char const * const section = "Powerups"; // the pointer at 0x7F0CD8
+	if (ini->GetSection(section) == nullptr) { // 0x526810
+		return false;
+	}
+	for (int i = 0; i < Powerups::Count; ++i) {
+		char line[0x80];
+		if (ini->ReadString(section, Powerups::Effects[i], "0,NONE", line, sizeof line) == 0) { // 0x528A10; 0x7E523C, 0x83D4AC
+			continue;
+		}
+		// strtok (0x7C9CC2) over ",", the separator at 0x817F70.
+		if (char * const weight = std::strtok(line, ",")) {
+			strtrim(weight);                       // 0x727CF0
+			Powerups::Weights[i] = std::atoi(weight); // 0x7C9BFD; 0x81DA8C
+		}
+		if (char * const anim = std::strtok(nullptr, ",")) {
+			strtrim(anim);
+			Powerups::Anims[i] = AnimTypeClass::FindIndexUnlessNone(anim); // 0x422B20; 0x81DAD8
+		}
+		if (char * const naval = std::strtok(nullptr, ",")) {
+			strtrim(naval);
+			if (Platform_Stricmp(naval, "yes") == 0) { // 0x7C8D20; 0x825BF8
+				Powerups::Naval[i] = true;               // 0x89ECC0
+			} else if (Platform_Stricmp(naval, "no") == 0) { // 0x825BF4
+				Powerups::Naval[i] = false;
+			}
+		}
+		if (char * const argument = std::strtok(nullptr, ",")) {
+			// atof (0x7C9D66) is the host's here; for the numbers rules
+			// files hold both round the decimal correctly. With a '%' the
+			// text is not trimmed (atof skips the leading blanks itself)
+			// and the product is taken on the x87 then stored as a double;
+			// here in double.
+			if (std::strchr(argument, '%') != nullptr) { // 0x7CAF30
+				Powerups::Arguments[i] = std::atof(argument) * 0.01; // 0x7E3808
+			} else {
+				strtrim(argument);
+				Powerups::Arguments[i] = std::atof(argument); // 0x89EC28
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x672360 RulesClass::Read_VehicleTypes(CCINIClass*)
+bool RulesClass::Read_VehicleTypes(CCINIClass * ini)
+{
+	static char const Section[] = "VehicleTypes";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			UnitTypeClass::FindOrAllocate(name); // 0x7480D0
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672740 RulesClass::Read_Teams_Obsolete(CCINIClass*)
+bool RulesClass::Read_Teams_Obsolete(CCINIClass * ini)
+{
+	static char const Section[] = "Teams";
+	int const count = ini->GetKeyCount(Section);
+	for (int i = 0; i < count; ++i) {
+		char name[0x80];
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) == 0) {
+			// The executable calls slot 25 of a null pointer here (an
+			// entry always has a value, so the list never gets here).
+			continue;
+		}
+		TeamTypeClass::FindOrAllocate(name)->LoadFromINI(ini); // 0x6F1920; slot 25
+	}
+	return count > 0;
+}
+
+namespace {
+
+// The rules' own copy of the ground names (0x839D68), in LandType order.
+char const * const GroundSections[12] = {
+	"Clear", "Road", "Water", "Rock", "Wall", "Tiberium", "Beach", "Rough", "Ice", "Railroad", "Tunnel", "Weeds",
+};
+
+// One speed multiplier: the value (1.0 by default) when it is below 1.0
+// (or unordered), else 1.0. The executable reads the key a second time
+// for the value it keeps; stored as a float (fstp, chopped).
+float Ground_Speed(CCINIClass * ini, char const * section, char const * key)
+{
+	double value = ini->ReadDouble(section, key, 1.0); // 0x5283D0
+	if (!(value >= 1.0)) { // fcomp 1.0 (0x7E1718); C0
+		value = ini->ReadDouble(section, key, 1.0);
+	} else {
+		value = 1.0;
+	}
+	return FPU::Chop_To_Float(value);
+}
+
+} // namespace
+
+// gamemd 0x674000 RulesClass::Read_LandCharacteristics(CCINIClass*)
+bool RulesClass::Read_LandCharacteristics(CCINIClass * ini)
+{
+	for (int land = 0; land < 12; ++land) {
+		char const * const section = GroundSections[land];
+		if (ini->GetSection(section) == nullptr) {
+			continue;
+		}
+		GroundType::Data & ground = GroundType::Array[land]; // 0x89EA40, 0x24 bytes each
+		ground.Cost[3] = Ground_Speed(ini, section, "Hover");      // +0x0C
+		ground.Cost[0] = Ground_Speed(ini, section, "Foot");       // +0x00
+		ground.Cost[1] = Ground_Speed(ini, section, "Track");      // +0x04
+		ground.Cost[2] = Ground_Speed(ini, section, "Wheel");      // +0x08
+		ground.Cost[4] = 1.0f;                                     // +0x10  Winged
+		ground.Cost[5] = Ground_Speed(ini, section, "Float");      // +0x14
+		ground.Cost[6] = Ground_Speed(ini, section, "Amphibious"); // +0x18
+		ground.Cost[7] = Ground_Speed(ini, section, "FloatBeach"); // +0x1C
+		ground.Buildable = ini->ReadBool(section, "Buildable", false); // +0x20; 0x5295F0
+	}
+	return true;
+}
+
+// gamemd 0x671EA0 RulesClass::Read_MultiplayerDialogSettings(CCINIClass*)
+bool RulesClass::Read_MultiplayerDialogSettings(CCINIClass * ini)
+{
+	static char const Section[] = "MultiplayerDialogSettings";
+	if (ini->GetSection(Section) == nullptr) {
+		return false;
+	}
+	MinMoney = ini->ReadInteger(Section, "MinMoney", MinMoney);                   // +0x1480; 0x5276D0
+	Money = ini->ReadInteger(Section, "Money", Money);                            // +0x1484
+	MaxMoney = ini->ReadInteger(Section, "MaxMoney", MaxMoney);                   // +0x1488
+	MoneyIncrement = ini->ReadInteger(Section, "MoneyIncrement", MoneyIncrement); // +0x148C
+	MinUnitCount = ini->ReadInteger(Section, "MinUnitCount", MinUnitCount);       // +0x1490
+	UnitCount = ini->ReadInteger(Section, "UnitCount", UnitCount);                // +0x1494
+	MaxUnitCount = ini->ReadInteger(Section, "MaxUnitCount", MaxUnitCount);       // +0x1498
+	TechLevel = ini->ReadInteger(Section, "TechLevel", TechLevel);                // +0x149C
+	GameSpeed = ini->ReadInteger(Section, "GameSpeed", GameSpeed);                // +0x14A0
+	AIDifficulty = ini->ReadInteger(Section, "AIDifficulty", AIDifficulty);       // +0x14A4
+	AIPlayers = ini->ReadInteger(Section, "AIPlayers", AIPlayers);                // +0x14A8
+	BridgeDestruction = ini->ReadBool(Section, "BridgeDestruction", BridgeDestruction); // +0x14AC; 0x5295F0
+	ShadowGrow = ini->ReadBool(Section, "ShadowGrow", ShadowGrow);                // +0x14AD
+	Shroud = ini->ReadBool(Section, "Shroud", Shroud);                            // +0x14AE
+	Bases = ini->ReadBool(Section, "Bases", Bases);                               // +0x14AF
+	TiberiumGrows = ini->ReadBool(Section, "TiberiumGrows", TiberiumGrows);       // +0x14B0
+	Crates = ini->ReadBool(Section, "Crates", Crates);                            // +0x14B1
+	CaptureTheFlag = ini->ReadBool(Section, "CaptureTheFlag", CaptureTheFlag);    // +0x14B2
+	HarvesterTruce = ini->ReadBool(Section, "HarvesterTruce", HarvesterTruce);    // +0x14B3
+	MultiEngineer = ini->ReadBool(Section, "MultiEngineer", MultiEngineer);       // +0x14B4
+	AlliesAllowed = ini->ReadBool(Section, "AlliesAllowed", AlliesAllowed);       // +0x14B5
+	AllyChangeAllowed = ini->ReadBool(Section, "AllyChangeAllowed", AllyChangeAllowed); // +0x14BB
+	ShortGame = ini->ReadBool(Section, "ShortGame", ShortGame);                   // +0x14B6
+	SuperWeaponsAllowed = ini->ReadBool(Section, "SuperWeaponsAllowed", SuperWeaponsAllowed); // +0x14B9
+	BuildOffAlly = ini->ReadBool(Section, "BuildOffAlly", BuildOffAlly);          // +0x14BA
+	FogOfWar = ini->ReadBool(Section, "FogOfWar", FogOfWar);                      // +0x14B7
+	MCVRedeploys = ini->ReadBool(Section, "MCVRedeploys", MCVRedeploys);          // +0x14B8
+	return true;
 }

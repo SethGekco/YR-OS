@@ -153,13 +153,15 @@ void TestDestructor()
 		team->TotalObjects = 2;
 		team->TotalThreatValue = 40;
 		{
-			FakeInfantry stays;
-			stays.Type = &rifle;
+			// (Plain feet: since wave 12b InfantryClass's own destructor
+			// lets a soldier go from its team first.)
+			FakeFoot stays(AbstractType::Infantry);
+			stays.TypePtr = &rifle;
 			stays.Owner = &owner;
 			stays.Team = team;
 			{
-				FakeInfantry leaves;
-				leaves.Type = &rifle;
+				FakeFoot leaves(AbstractType::Infantry);
+				leaves.TypePtr = &rifle;
 				leaves.Owner = &owner;
 				leaves.Team = team;
 				team->FirstUnit = &leaves;

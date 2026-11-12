@@ -5,6 +5,7 @@
 #include "runtime/structures.h"
 
 class CellClass;
+class ColorScheme;
 class ObjectClass;
 
 // One object drawn in the view and where (YRpp TacticalClass.h), 12 bytes.
@@ -211,6 +212,36 @@ public:
 	// Each answer is written to `result` where there is one.
 	int GetSelectableCount() const;
 	static ObjectClass * GetSelectable(int index);
+
+	// (?) The tactical view's rectangle in the game window: 168 pixels
+	// (the sidebar's width) from the left when GameOptions puts the
+	// sidebar on the left and the game is not in Armageddon mode, else 0;
+	// the window's width less 168 wide and its height less 32 high
+	// (WindowBounds' position is read and not used). Written to `result`,
+	// which is returned. A __fastcall (result in ECX). Named by behavior.
+	static RectangleStruct * ViewBounds(RectangleStruct * result);
+
+	// A countdown in the bottom right corner of the view, on line `index`
+	// counted up from the bottom (each line the font's LineHeight + 2
+	// high: the text's top is DSurface::ViewBounds' height less that
+	// times index + 1). `seconds` is drawn as h:mm:ss, or mm:ss under an
+	// hour, in `scheme`, right-aligned 3 pixels from ViewBounds' width;
+	// "`text`  " is drawn right-aligned against it. Both go through
+	// Fancy_Text_Print_Wide on DSurface::Composite (its whole rectangle,
+	// style 0x4618) as formats. At 0 seconds with `blinkTimer` and
+	// `blinkState` both given, the state flips once the audio clock has
+	// reached the timer (which is then set 1,000 later), and while it is
+	// set the time is drawn in ColorScheme::Array's sixth scheme. A
+	// __fastcall static in the original (index in ECX, scheme in EDX)
+	// that leaves the second print's answer in EAX; no caller reads it.
+	static void DrawTimer(int index, ColorScheme * scheme, int seconds, WideChar const * text,
+		unsigned long long * blinkTimer, bool * blinkState);
+
+	// (?) The cell a placement is shown at: `cell` itself, written to
+	// `result` and returned; `foundation` is not read. Named by behavior;
+	// DisplayClass::SetCursorPos asks it with the placement's top-left
+	// cell and foundation.
+	CellStruct * GetPlacementCell(CellStruct * result, CellStruct const * cell, CellStruct const * foundation) const;
 
 	// Enters `object`, drawn at view position (`x`, `y`), in
 	// TacticalSelectables: while fewer than 500 are entered and the point

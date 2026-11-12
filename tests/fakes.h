@@ -348,6 +348,8 @@ public:
 		++IronCurtains;
 		if constexpr (std::is_base_of_v<BuildingClass, Base>) {
 			this->BuildingClass::IronCurtain(duration, source, forceShield);
+		} else if constexpr (std::is_base_of_v<InfantryClass, Base>) {
+			this->InfantryClass::IronCurtain(duration, source, forceShield);
 		} else if constexpr (std::is_base_of_v<TechnoClass, Base>) {
 			this->TechnoClass::IronCurtain(duration, source, forceShield);
 		}
@@ -528,7 +530,8 @@ using FakeAircraft = Concrete<AircraftClass>;
 // converted slots, which reach unconverted code (the drawing and radar
 // seams): slot 69 records what it was asked to draw (the converted body,
 // 0x43D290, is tested by its qualified name), slots 293 and 294 count the
-// calls (0x456580 and 0x4565E0 likewise).
+// calls (0x456580 and 0x4565E0 likewise); slot 315 (Destory, not
+// converted) records its arguments.
 class FakeBuilding : public Concrete<BuildingClass>
 {
 public:
@@ -541,6 +544,20 @@ public:
 	}
 	void RadarTrackingStart() override { ++BuildingRadarStarts; }
 	void RadarTrackingStop() override { ++BuildingRadarStops; }
+	// Slot 315 (pure: 0x4415F0 is not converted).
+	void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell) override
+	{
+		++Destories;
+		LastDestoryUnused = unused;
+		LastDestoryKiller = killer;
+		LastDestoryNoSurvivor = noSurvivor;
+		LastDestoryCell = cell;
+	}
+	int Destories = 0;
+	unsigned LastDestoryUnused = 0;
+	TechnoClass * LastDestoryKiller = nullptr;
+	bool LastDestoryNoSurvivor = false;
+	CellStruct LastDestoryCell{0, 0};
 	mutable int BuildingDrawIts = 0;
 	mutable Point2D LastBuildingDrawItPoint{0, 0};
 	mutable RectangleStruct LastBuildingDrawItRect{0, 0, 0, 0};

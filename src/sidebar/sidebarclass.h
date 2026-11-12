@@ -67,6 +67,17 @@ struct StripClass
 	// flash. Named by behavior.
 	void AddCameo(AbstractType kind, int index);
 
+	// (?) `factory`'s production line is dropped from the strip: when it
+	// builds a building, TechnoClass::ClearSidebarTabObject is told of it
+	// first; every listed cameo with that factory has it abandon its
+	// production (FactoryClass::AbandonProduction) and loses the factory
+	// and the word after it. When one did, the strip is flagged
+	// (NeedsRedraw), the map asked to redraw the sidebar (mode 0) and
+	// SidebarClass::CameosChanged set. When no other listed cameo has a
+	// factory (or none is listed) the byte at +0x3D is cleared. Answers
+	// whether a cameo had the factory. Named by behavior.
+	bool AbandonFactory(FactoryClass * factory);
+
 	StageClass Progress;             // +0x00
 	bool AllowedToDraw = false;      // +0x1C  prevents redrawing while the list is laid out
 	Point2D Location{};              // +0x20
@@ -140,6 +151,15 @@ public:
 	// it for the player at this computer.
 	bool SetCameoFactory(FactoryClass * factory, AbstractType kind, int index);
 
+	// (?) The cameo of an object of kind `kind` and type index `index`
+	// forgets `factory`: StripClass::AbandonFactory on the strip of the
+	// tab the kind belongs in (GetObjectTabIdx's rule, inlined), whose
+	// answer is returned. Deliberate: nothing (false) for a kind of no
+	// tab, where the executable works on the memory before the first
+	// strip. Named by behavior; HouseClass::AbandonProduction calls it for
+	// the player.
+	bool AbandonCameo(AbstractType kind, int index, FactoryClass * factory);
+
 	// (YRpp: AddCameo) Adds a cameo of kind `kind` and type index `index`
 	// to the tab it belongs in (GetObjectTabIdx's rule, inlined). False,
 	// with nothing done, in Armageddon mode, for a kind of no tab, a tab
@@ -168,6 +188,16 @@ public:
 	// the word at 0x884CF8 is more), disables them otherwise. Named by
 	// behavior.
 	void UpdateScrollButtons();
+
+	// (YRpp: Scroll) Scrolls the strip of tab `tab` (-1: the one showing)
+	// one row up or down: its pending scroll count (+0x48) moves by one
+	// and a redraw is requested (mode 0). False, with nothing done, while
+	// a dialog is open (Unsorted::WSDialogCount), upward when the strip
+	// is at its top row, and downward when the rows below are empty: for
+	// the observer when half the visible rows plus the top row reach
+	// ObserverRowCount, otherwise when twice the top row plus the visible
+	// rows reach CameoCount.
+	bool Scroll(bool up, int tab);
 
 	// (?) How many cameos a strip shows: two per 50-pixel row of the
 	// sidebar below the part at the top (StripTop, and 0x12 or, for the
@@ -217,6 +247,15 @@ public:
 	bool SidebarBackgroundNeedsRedraw = false;  // +0x53A7
 	bool unknown_bool_53A8 = false;             // +0x53A8
 };
+
+namespace Unsorted {
+
+// (YRpp: WSDialogCount) How many of the game's modal dialogs are open;
+// the sidebar does not scroll while one is. Declared here until the
+// dialog code has a header (MERGE).
+extern int WSDialogCount; // 0xA8ED8C
+
+} // namespace Unsorted
 
 // The layer above the sidebar (YRpp MouseClass.h: TabClass). The one
 // object is the Map object at 0x87F7E8 (MERGE as for SidebarClass).

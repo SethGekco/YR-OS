@@ -43,14 +43,11 @@ bool sub_65EC30(TeamTypeClass * type, int waypoint);
 
 // --- movies --------------------------------------------------------------------
 
-// 0x72DDB0 / 0x72DEF0 (before and after a movie), 0x6842F0 (a __fastcall
-// with a flag in CL: false before, true after) and 0x5BF260 (a __fastcall:
-// the movie's number in ECX, -1 in EDX, three 1s on the stack). Called by
-// PlayMovie.
+// 0x72DDB0 (before a movie; after it OwnerDraw::UnloadFrame, 0x72DEF0, is
+// called directly; ScenarioClass::ToggleDisplayMode, 0x6842F0, and
+// Game::PlayMovieByIndex, 0x5BF260, between them are called directly too).
+// Called by PlayMovie.
 void sub_72DDB0();
-void sub_72DEF0();
-void sub_6842F0(bool flag);
-void sub_5BF260(int movie, int theme, int first, int second, int third);
 
 // 0x5BF390, a __fastcall: the movie's number in ECX, a flag in DL (whether
 // the game pauses). Called by PlayMovieInSidebar and

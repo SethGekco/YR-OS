@@ -2,9 +2,12 @@
 
 #include "drawing/clip.h"
 #include "drawing/drawing.h"
+#include "drawing/shapedraw.h"
+#include "graphics/blitters.h"
 #include "game/initialvalues.h"
 
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 // The four words the initializer 0x40DA20 stores: {0, 0, 640, 400}.
@@ -14,6 +17,10 @@ RectangleStruct DSurface::ViewBounds = {InitialValues::DSurface_ViewBounds, Init
 // The four words the initializer 0x40DA80 stores: all 0.
 RectangleStruct DSurface::SidebarBounds = {InitialValues::DSurface_SidebarBounds, InitialValues::g_886f94,
 	InitialValues::g_886f98, InitialValues::g_886f9c};
+
+// The four words the initializer 0x40DA50 stores: {0, 0, 640, 400}.
+RectangleStruct DSurface::WindowBounds = {InitialValues::DSurface_WindowBounds, InitialValues::g_886fb4,
+	InitialValues::g_886fb8, InitialValues::g_886fbc};
 
 // gamemd 0x7BB050 XSurface::FillRectEx(RectangleStruct const &, RectangleStruct const &, unsigned)
 bool XSurface::FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color)
@@ -173,6 +180,7 @@ unsigned short XSurface::GetPixelClip(Point2D const & point, RectangleStruct con
 // convert/convertclass.cpp's.
 Surface *& DSurface::Primary = ScreenSurface::Primary;     // 0x887308
 Surface *& DSurface::Alternate = ScreenSurface::Alternate; // 0x887310
+Surface * DSurface::Sidebar = nullptr;                     // 0x887300
 Surface * DSurface::Temp = nullptr;                        // 0x887314
 Surface * DSurface::Composite = nullptr;                   // 0x88731C
 
@@ -187,6 +195,234 @@ bool XSurface::CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
 	from.X = 0;
 	from.Y = 0;
 	return CopyFromPart(&to, source, &from, unknown1, unknown2); // slot 2
+}
+
+namespace {
+
+// The copier the two copy slots hand Drawing::BitBlit: the plain or the
+// transparent one for the surface's pixel size; built on the stack (in
+// the slot of an argument) in the original.
+bool BlitWith(XSurface * dest, RectangleStruct const & to, Surface * source, RectangleStruct const & from,
+	bool transparent)
+{
+	if (transparent) {
+		if (dest->GetBytesPerPixel() == 1) { // slot 28
+			BlitTrans<unsigned char> blitter; // 0x7F7C0C
+			return Drawing::BitBlit(dest, &to, source, &from, &blitter, 0, 3, 1000, 0); // 0x437350
+		}
+		BlitTrans<unsigned short> blitter; // 0x7F7BF4
+		return Drawing::BitBlit(dest, &to, source, &from, &blitter, 0, 3, 1000, 0);
+	}
+	if (dest->GetBytesPerPixel() == 1) {
+		BlitPlain<unsigned char> blitter; // 0x7F7BDC
+		return Drawing::BitBlit(dest, &to, source, &from, &blitter, 0, 3, 1000, 0);
+	}
+	BlitPlain<unsigned short> blitter; // 0x7F7BC4
+	return Drawing::BitBlit(dest, &to, source, &from, &blitter, 0, 3, 1000, 0);
+}
+
+} // namespace
+
+// gamemd 0x7BBB90 XSurface::CopyFromPart(RectangleStruct *, Surface *, RectangleStruct *, bool, bool)
+bool XSurface::CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
+	bool transparent, bool unknown2)
+{
+	(void)unknown2; // not read
+	RectangleStruct sourceBuffer;
+	RectangleStruct const & sourceWhole = *source->GetRect(&sourceBuffer); // slot 30
+	RectangleStruct ownBuffer;
+	RectangleStruct const & ownWhole = *GetRect(&ownBuffer);
+	RectangleStruct to = *toRect;
+	RectangleStruct from = *fromRect;
+	if (!Drawing::BlitClip(to, ownWhole, from, sourceWhole)) { // 0x7BBE20
+		return false;
+	}
+	return BlitWith(this, to, source, from, transparent);
+}
+
+// gamemd 0x7BBCF0 XSurface::CopyFrom(RectangleStruct *, RectangleStruct *, Surface *, RectangleStruct *, RectangleStruct *, bool, bool)
+bool XSurface::CopyFrom(RectangleStruct const * toClip, RectangleStruct const * toRect, Surface * source,
+	RectangleStruct const * fromClip, RectangleStruct const * fromRect, bool transparent, bool unknown2)
+{
+	(void)unknown2; // not read
+	RectangleStruct to = *toRect;
+	RectangleStruct from = *fromRect;
+	if (!Drawing::BlitClip(to, *toClip, from, *fromClip)) { // 0x7BBE20
+		return false;
+	}
+	return BlitWith(this, to, source, from, transparent);
+}
+
+// gamemd 0x7BAB90 XSurface::PlotLine(RectangleStruct *, Point2D *, Point2D *, bool (__fastcall *)(int *))
+bool XSurface::PlotLine(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+	bool (*plot)(Point2D * point))
+{
+	RectangleStruct whole;
+	RectangleStruct area;
+	Drawing::Intersect(&area, *clip, *GetRect(&whole), nullptr, nullptr); // slot 30; 0x421B60
+	Point2D from{start->X + area.X, start->Y + area.Y};
+	Point2D to{end->X + area.X, end->Y + area.Y};
+	if (!Line_In_Bounds(&from, &to, &area)) { // 0x7BC2B0
+		return false;
+	}
+	if (from.X > to.X) {
+		Point2D const swap = from;
+		from = to;
+		to = swap;
+	}
+	Point2D point;
+	if (from.Y == to.Y) {
+		for (int i = 0; i <= to.X - from.X; ++i) {
+			point = Point2D{from.X + i, to.Y};
+			plot(&point);
+		}
+	} else if (from.X == to.X) {
+		int const span = std::abs(from.Y - to.Y);
+		int const top = from.Y > to.Y ? to.Y : from.Y;
+		for (int i = 0; i <= span; ++i) {
+			point = Point2D{from.X, top + i};
+			plot(&point);
+		}
+	} else {
+		int const dx = to.X - from.X;
+		int const dy = std::abs(to.Y - from.Y);
+		int const step = to.Y - from.Y < 0 ? -1 : 1;
+		int x = from.X;
+		int y = from.Y;
+		if (dx > dy) {
+			int error = 2 * dy - dx;
+			for (; x <= to.X; ++x) {
+				point = Point2D{x, y};
+				plot(&point);
+				if (error > 0) {
+					error -= 2 * dx;
+					y += step;
+				}
+				error += 2 * dy;
+			}
+		} else {
+			int error = 2 * dx - dy;
+			for (int left = dy + 1; left != 0; --left) {
+				point = Point2D{x, y};
+				plot(&point);
+				if (error > 0) {
+					++x;
+					error -= 2 * dy;
+				}
+				error += 2 * dx;
+				y += step;
+			}
+		}
+	}
+	Unlock(); // slot 24, unpaired
+	return true;
+}
+
+// gamemd 0x7BA8C0 XSurface::DrawDashedLine(Point2D *, Point2D *, int, bool *, int)
+int XSurface::DrawDashedLine(Point2D const * start, Point2D const * end, int color, bool const * pattern, int offset)
+{
+	int x0 = start->X;
+	int y0 = start->Y;
+	int x1 = end->X;
+	int y1 = end->Y;
+	int direction = 1;
+	int index = offset;
+	if (x0 > x1) {
+		x0 = end->X;
+		y0 = end->Y;
+		x1 = start->X;
+		y1 = start->Y;
+		int span = std::abs(x0 - x1);
+		int const tall = std::abs(y0 - y1) + 1;
+		if (span < tall) {
+			span = tall;
+		}
+		index = (span + offset) % 16; // and 0x8000000F with the sign fix-up
+		direction = -1;
+	}
+	int const bytesPerPixel = GetBytesPerPixel(); // slot 28
+	unsigned char * pixel = static_cast<unsigned char *>(Lock(x0, y0)); // slot 23
+	if (pixel == nullptr) {
+		return index;
+	}
+	// The index is wrapped into 0..15 before each read.
+	auto const on = [&]() {
+		if (index < 0) {
+			index += 0x10;
+		}
+		if (index >= 0x10) {
+			index -= 0x10;
+		}
+		return pattern[index];
+	};
+	auto const put = [&](unsigned char * at, int column) {
+		if (bytesPerPixel == 1) {
+			at[column] = static_cast<unsigned char>(color);
+		} else {
+			unsigned short const word = static_cast<unsigned short>(color);
+			std::memcpy(at + column * 2, &word, 2);
+		}
+	};
+	if (y0 == y1) {
+		// Quirk: two-byte pixels whatever the surface's size (on a one-byte
+		// surface the run reaches twice as far as the line).
+		for (int left = x1 - x0 + 1; left > 0; --left) {
+			if (on()) {
+				unsigned short const word = static_cast<unsigned short>(color);
+				std::memcpy(pixel, &word, 2);
+			}
+			pixel += 2;
+			index += direction;
+		}
+	} else if (x0 == x1) {
+		int const pitch = y0 > y1 ? -GetPitch() : GetPitch(); // slot 29
+		for (int left = std::abs(y1 - y0) + 1; left > 0; --left) {
+			if (on()) {
+				put(pixel, 0);
+			}
+			pixel += pitch;
+			index += direction;
+		}
+	} else {
+		int const dy = y1 - y0;
+		int const dx = x1 - x0;
+		int row = GetPitch();
+		if (dy < 0) {
+			row = -row;
+		}
+		int const tall = std::abs(dy);
+		if (dx > tall) {
+			int error = 2 * tall - dx;
+			for (int i = 0; i < dx; ++i) {
+				if (on()) {
+					put(pixel, i);
+				}
+				if (error > 0) {
+					pixel += row;
+					error -= 2 * dx;
+				}
+				error += 2 * tall;
+				index += direction;
+			}
+		} else {
+			int error = 2 * dx - tall;
+			int column = 0;
+			for (int left = tall; left > 0; --left) {
+				if (on()) {
+					put(pixel, column);
+				}
+				if (error > 0) {
+					++column;
+					error -= 2 * tall;
+				}
+				error += 2 * dx;
+				pixel += row;
+				index += direction;
+			}
+		}
+	}
+	Unlock(); // slot 24
+	return index;
 }
 
 // gamemd 0x7BAEB0 XSurface::SetPixel(Point2D *, COLORREF)

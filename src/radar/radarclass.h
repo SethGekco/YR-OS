@@ -96,6 +96,15 @@ public:
 	// DisplayClass::Instance, which the call goes to here.)
 	bool RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase);
 
+	// Slot 51 (+0xCC) of the map object's vtable as RadarClass and every
+	// layer above it (YRpp vt_entry_CC): the cell under the view position
+	// `pixel`, written to `result` and returned. The zero cell (0xB048C0)
+	// when TacticalClass::ClientToCoords answers its "nowhere" coordinates
+	// (0, 0, 0 at 0xB04900); otherwise TacticalClass::CoordsToCell of the
+	// pixel (asked the same way whether or not ArmageddonMode is set).
+	// (MERGE: a plain method of the merged map object here.)
+	CellStruct * CellAtPixel(CellStruct * result, Point2D const * pixel) const;
+
 	// The radar layer's MapCell slot (YRpp: DisplayClass::MapCell): the
 	// display layer's body (0x4A9890, called by address on the same
 	// object) maps `cell` for `house`; its answer normalized to a bool.

@@ -128,7 +128,15 @@ std::string Read(INIClass & ini, char const * section, char const * key)
 	return buffer;
 }
 
-int noInits = 0;
+// The no-init constructor (AbstractTypeClass::ConstructNoInit, 0x410960)
+// resolves a loaded type's UIName afresh; with no label it is the empty
+// string. A type saved with a stale UIName shows whether it ran.
+WideChar const StaleUIName[] = u"stale";
+
+bool Resolved(AbstractTypeClass const & type)
+{
+	return type.UIName != nullptr && type.UIName != StaleUIName && type.UIName[0] == 0;
+}
 
 // A font of blank glyphs, 4 pixels wide for every character (the message
 // list needs a font to measure the line).
@@ -194,11 +202,11 @@ void TestTagTypes()
 
 	// Load: the first trigger type is swizzled.
 	MemStream stream;
+	first->UIName = StaleUIName;
 	Check("tag type: saved", first->Save(&stream, 0) == 0);
 	static TagTypeClass back;
 	ForgetSwizzles();
-	noInits = 0;
-	Check("tag type: loaded from the stream", back.Load(&stream) == 0 && noInits == 1 && back.Persistence == 2
+	Check("tag type: loaded from the stream", back.Load(&stream) == 0 && Resolved(back) && back.Persistence == 2
 		&& Swizzled(&back.FirstTrigger, Id(linked)) && back.FirstTrigger == nullptr);
 	ForgetSwizzles();
 	MemStream empty;
@@ -276,11 +284,11 @@ void TestTriggerTypes()
 
 	// Load: four pointers swizzled.
 	MemStream stream;
+	type->UIName = StaleUIName;
 	Check("trigger type: saved to a stream", type->Save(&stream, 0) == 0);
 	static TriggerTypeClass back;
 	ForgetSwizzles();
-	noInits = 0;
-	Check("trigger type: loaded", back.Load(&stream) == 0 && noInits == 1 && back.MustTransfer && back.Difficulty[2]);
+	Check("trigger type: loaded", back.Load(&stream) == 0 && Resolved(back) && back.MustTransfer && back.Difficulty[2]);
 	Check("trigger type: swizzled", SwizzleManagerClass::Instance.Swizzles_Old.Count == 4
 		&& Swizzled(&back.NextTrigger, Id(next)) && Swizzled(&back.FirstEvent, Id(eventA))
 		&& Swizzled(&back.FirstAction, Id(action)) && Swizzled(&back.House, Id(&house)));
@@ -337,7 +345,6 @@ int main()
 	// The triggers a tag makes ask the scenario's difficulty.
 	static ScenarioClass scenario;
 	ScenarioClass::Instance = &scenario;
-	Pending::Handler noInit(0x410960, [](AbstractTypeClass *) { ++noInits; });
 	TestTagTypes();
 	TestTriggerTypes();
 	TestPrintMessage();

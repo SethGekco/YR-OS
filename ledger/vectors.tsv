@@ -172,18 +172,18 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x4c4c30	38	0x7e86dc	4	DynamicVectorClass<EgoClass*>	EgoClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x4c4c60	73	0x7e86fc	0	VectorClass<EgoClass*>	EgoClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x4c4cb0	73	0x7e86dc	0	DynamicVectorClass<EgoClass*>	EgoClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x4c5b60	42	0x7e873c	3	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x4c5b90	27	0x7e873c	5	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x4c5bb0	13	0x7e875c	6	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7e873c:6	-
-0x4c5bc0	62	0x7e875c	1	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7e873c:1	-
-0x4c5c00	174	0x7e875c	2	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x4c5cb0	39	0x7e875c	3	VectorClass<EMPulseClass*>	EMPulseClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x4c5ce0	51	0x7e875c	4	VectorClass<EMPulseClass*>	EMPulseClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x4c5d20	27	0x7e875c	5	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x4c5d40	176	0x7e873c	2	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x4c5df0	38	0x7e873c	4	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x4c5e20	73	0x7e875c	0	VectorClass<EMPulseClass*>	EMPulseClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x4c5e70	73	0x7e873c	0	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
+0x4c5b60	42	0x7e873c	3	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40b640	yes	src/empulse/empulseclass.h	DynamicVectorClass::Clear	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5b90	27	0x7e873c	5	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40b6d0	yes	src/empulse/empulseclass.h	VectorClass::GetItemIndex	copy	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5bb0	13	0x7e875c	6	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b6f0	yes	src/empulse/empulseclass.h	VectorClass::GetItem	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	0x7e873c:6	-
+0x4c5bc0	62	0x7e875c	1	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b960	yes	src/empulse/empulseclass.h	VectorClass::operator==	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	0x7e873c:1	-
+0x4c5c00	174	0x7e875c	2	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b9a0	yes	src/empulse/empulseclass.h	VectorClass::SetCapacity	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5cb0	39	0x7e875c	3	VectorClass<EMPulseClass*>	EMPulseClass*	0x40ba50	yes	src/empulse/empulseclass.h	VectorClass::Clear	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5ce0	51	0x7e875c	4	VectorClass<EMPulseClass*>	EMPulseClass*	0x40ba80	yes	src/empulse/empulseclass.h	VectorClass::FindItemIndex	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5d20	27	0x7e875c	5	VectorClass<EMPulseClass*>	EMPulseClass*	0x40b6d0	yes	src/empulse/empulseclass.h	VectorClass::GetItemIndex	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5d40	176	0x7e873c	2	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bae0	yes	src/empulse/empulseclass.h	DynamicVectorClass::SetCapacity	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5df0	38	0x7e873c	4	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bb90	yes	src/empulse/empulseclass.h	DynamicVectorClass::FindItemIndex	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5e20	73	0x7e875c	0	VectorClass<EMPulseClass*>	EMPulseClass*	0x40bc60	yes	src/empulse/empulseclass.h	VectorClass::~VectorClass	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
+0x4c5e70	73	0x7e873c	0	DynamicVectorClass<EMPulseClass*>	EMPulseClass*	0x40bc60	yes	src/empulse/empulseclass.h	DynamicVectorClass::~DynamicVectorClass	-	EMPulseClass *	4	src/empulse/empulseclass.cpp	-	-
 0x4d2980	41	0x7e8bc0	6	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	0x588d30	yes	src/foggedobject/foggedobjectclass.h	VectorClass::GetItem	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	0x7e8ba0:6	-
 0x4d29b0	82	0x7e8bc0	1	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	VectorClass::operator==	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	0x7e8ba0:1	-
 0x4d2a10	259	0x7e8bc0	2	VectorClass<FoggedObjectClass::DrawRecord>	FoggedObjectClass::DrawRecord	differs	yes	src/foggedobject/foggedobjectclass.h	VectorClass::SetCapacity	-	FoggedObjectClass::DrawRecord	16	src/foggedobject/foggedobjectclass.cpp	-	-
@@ -246,70 +246,12 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x54a6e0	38	0x7ecbdc	4	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x54a7b0	73	0x7ecbfc	0	VectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x54a800	73	0x7ecbdc	0	DynamicVectorClass<IsometricTileTypeClass::TileInsertType*>	IsometricTileTypeClass::TileInsertType*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x55a150	42	0x7ed30c	3	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x55a180	27	0x7ed30c	5	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x55a1a0	13	0x7ed32c	6	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed30c:6	-
-0x55a1b0	62	0x7ed32c	1	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed30c:1	-
-0x55a1f0	174	0x7ed32c	2	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x55a2a0	39	0x7ed32c	3	VectorClass<FileEntryClass*>	FileEntryClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x55a2d0	51	0x7ed32c	4	VectorClass<FileEntryClass*>	FileEntryClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x55a310	27	0x7ed32c	5	VectorClass<FileEntryClass*>	FileEntryClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x55a330	176	0x7ed30c	2	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x55a3e0	38	0x7ed30c	4	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x55a410	73	0x7ed32c	0	VectorClass<FileEntryClass*>	FileEntryClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x55a460	73	0x7ed30c	0	DynamicVectorClass<FileEntryClass*>	FileEntryClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x588cc0	27	0x7ed5a0	5	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40b6d0	yes	src/map/mapclass.h	VectorClass::GetItemIndex	copy	SubzoneConnectionStruct	8	src/map/mapclass.cpp	-	-
-0x588de0	36	0x7ed4a0	5	DynamicVectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	0x40b6d0	yes	src/map/mapclass.h	VectorClass::GetItemIndex	copy	SubzoneTrackingStruct	36	src/map/mapclass.cpp	-	-
-0x588f00	42	0x7ed580	3	DynamicVectorClass<PassabilityType>	PassabilityType	0x40b640	yes	src/map/mapclass.h	DynamicVectorClass::Clear	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x588f30	27	0x7ed580	5	DynamicVectorClass<PassabilityType>	PassabilityType	0x40b6d0	yes	src/map/mapclass.h	VectorClass::GetItemIndex	copy	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x588f50	13	0x7ed560	6	VectorClass<PassabilityType>	PassabilityType	0x40b6f0	yes	src/map/mapclass.h	VectorClass::GetItem	-	PassabilityType	4	src/map/mapclass.cpp	0x7ed580:6	-
-0x588f60	42	0x7ed540	3	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	8	-	-	-
-0x588f90	27	0x7ed540	5	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	8	-	-	-
-0x588fd0	42	0x7ed520	3	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	12	-	-	-
-0x589000	36	0x7ed520	5	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	12	-	-	-
-0x5890b0	73	0x7ed5a0	0	DynamicVectorClass<SubzoneConnectionStruct>	SubzoneConnectionStruct	0x40bc60	yes	src/map/mapclass.h	DynamicVectorClass::~DynamicVectorClass	-	SubzoneConnectionStruct	8	src/map/mapclass.cpp	-	-
-0x589a30	36	0x7ed500	5	VectorClass<SubzoneTrackingStruct>	SubzoneTrackingStruct	0x40b6d0	yes	src/map/mapclass.h	VectorClass::GetItemIndex	-	SubzoneTrackingStruct	36	src/map/mapclass.cpp	-	-
-0x589eb0	62	0x7ed560	1	VectorClass<PassabilityType>	PassabilityType	0x40b960	yes	src/map/mapclass.h	VectorClass::operator==	-	PassabilityType	4	src/map/mapclass.cpp	0x7ed580:1	-
-0x589ef0	174	0x7ed560	2	VectorClass<PassabilityType>	PassabilityType	0x40b9a0	yes	src/map/mapclass.h	VectorClass::SetCapacity	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x589fa0	39	0x7ed560	3	VectorClass<PassabilityType>	PassabilityType	0x40ba50	yes	src/map/mapclass.h	VectorClass::Clear	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x589fd0	51	0x7ed560	4	VectorClass<PassabilityType>	PassabilityType	0x40ba80	yes	src/map/mapclass.h	VectorClass::FindItemIndex	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x58a010	27	0x7ed560	5	VectorClass<PassabilityType>	PassabilityType	0x40b6d0	yes	src/map/mapclass.h	VectorClass::GetItemIndex	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x58a030	176	0x7ed580	2	DynamicVectorClass<PassabilityType>	PassabilityType	0x40bae0	yes	src/map/mapclass.h	DynamicVectorClass::SetCapacity	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x58a0e0	38	0x7ed580	4	DynamicVectorClass<PassabilityType>	PassabilityType	0x40bb90	yes	src/map/mapclass.h	DynamicVectorClass::FindItemIndex	-	PassabilityType	4	src/map/mapclass.cpp	-	-
 0x58a630	163	0x7ed540	0	DynamicVectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	8	-	-	-
-0x58a7b0	39	0x7ed5c0	3	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40ba50	no	-	VectorClass::Clear	-	-	8	-	-	-
-0x58a820	27	0x7ed5c0	5	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	8	-	-	-
 0x58a840	163	0x7ed520	0	DynamicVectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	12	-	-	-
-0x58a9f0	39	0x7ed5e0	3	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40ba50	no	-	VectorClass::Clear	-	-	12	-	-	-
-0x58aa60	36	0x7ed5e0	5	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	12	-	-	-
-0x58aa90	73	0x7ed560	0	VectorClass<PassabilityType>	PassabilityType	0x40bc60	yes	src/map/mapclass.h	VectorClass::~VectorClass	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x58aae0	73	0x7ed580	0	DynamicVectorClass<PassabilityType>	PassabilityType	0x40bc60	yes	src/map/mapclass.h	DynamicVectorClass::~DynamicVectorClass	-	PassabilityType	4	src/map/mapclass.cpp	-	-
-0x58ab30	73	0x7ed5c0	0	VectorClass<HashObject<unsigned int, unsigned int>>	HashObject<unsigned int, unsigned int>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	8	-	-	-
-0x58ab80	73	0x7ed5e0	0	VectorClass<HashObject<unsigned int, SubzoneConnectionStruct>>	HashObject<unsigned int, SubzoneConnectionStruct>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	12	-	-	-
-0x5ac3a0	42	0x7ed858	3	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x5ac3d0	27	0x7ed858	5	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x5ac3f0	13	0x7ed878	6	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed858:6	-
-0x5ac4c0	42	0x7ed94c	3	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b640	no	-	DynamicVectorClass::Clear	-	-	4	-	-	-
-0x5ac4f0	27	0x7ed94c	5	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	4	-	-	-
-0x5ac510	13	0x7ed92c	6	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b6f0	no	-	VectorClass::GetItem	-	-	4	-	0x7ed94c:6	-
 0x5ac520	42	0x7ed99c	3	DynamicVectorClass<TRect<int>>	TRect<int>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	16	-	-	-
 0x5ac550	27	0x7ed99c	5	DynamicVectorClass<TRect<int>>	TRect<int>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	16	-	-	-
 0x5ac570	47	0x7ed970	6	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::GetItem	-	-	16	-	0x7ed99c:6	-
 0x5ac640	13	0x7eda4c	6	VectorClass<double>	double	differs	yes	builtin	VectorClass::GetItem	-	double	8	src/runtime/vectorclass.cpp	0x7eda6c:6	-
-0x5ac6a0	62	0x7ed878	1	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed858:1	-
-0x5ac6e0	174	0x7ed878	2	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x5ac790	39	0x7ed878	3	VectorClass<MapRegionClass*>	MapRegionClass*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x5ac7c0	51	0x7ed878	4	VectorClass<MapRegionClass*>	MapRegionClass*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x5ac800	27	0x7ed878	5	VectorClass<MapRegionClass*>	MapRegionClass*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x5ac820	176	0x7ed858	2	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x5ac8d0	38	0x7ed858	4	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
-0x5aca60	62	0x7ed92c	1	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b960	no	-	VectorClass::operator==	-	-	4	-	0x7ed94c:1	-
-0x5acaa0	174	0x7ed92c	2	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b9a0	no	-	VectorClass::SetCapacity	-	-	4	-	-	-
-0x5acb50	39	0x7ed92c	3	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40ba50	no	-	VectorClass::Clear	-	-	4	-	-	-
-0x5acb80	51	0x7ed92c	4	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40ba80	no	-	VectorClass::FindItemIndex	-	-	4	-	-	-
-0x5acbc0	27	0x7ed92c	5	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	4	-	-	-
-0x5acbe0	176	0x7ed94c	2	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bae0	no	-	DynamicVectorClass::SetCapacity	-	-	4	-	-	-
-0x5acc90	38	0x7ed94c	4	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x5accc0	102	0x7ed970	1	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::operator==	-	-	16	-	0x7ed99c:1	-
 0x5acd30	226	0x7ed970	2	VectorClass<TRect<int>>	TRect<int>	differs	no	-	VectorClass::SetCapacity	-	-	16	-	-	-
 0x5ace20	39	0x7ed970	3	VectorClass<TRect<int>>	TRect<int>	0x40ba50	no	-	VectorClass::Clear	-	-	16	-	-	-
@@ -322,10 +264,6 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x5ad220	66	0x7eda4c	4	VectorClass<double>	double	differs	yes	builtin	VectorClass::FindItemIndex	-	double	8	src/runtime/vectorclass.cpp	-	-
 0x5ad290	189	0x7eda6c	2	DynamicVectorClass<double>	double	differs	yes	builtin	DynamicVectorClass::SetCapacity	-	double	8	src/runtime/vectorclass.cpp	-	-
 0x5ad350	52	0x7eda6c	4	DynamicVectorClass<double>	double	differs	yes	builtin	DynamicVectorClass::FindItemIndex	-	double	8	src/runtime/vectorclass.cpp	-	-
-0x5ad390	73	0x7ed878	0	VectorClass<MapRegionClass*>	MapRegionClass*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x5ad3e0	73	0x7ed858	0	DynamicVectorClass<MapRegionClass*>	MapRegionClass*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x5ad430	73	0x7ed92c	0	VectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
-0x5ad480	73	0x7ed94c	0	DynamicVectorClass<_WIN32_FIND_DATAA*>	_WIN32_FIND_DATAA*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
 0x5ad4d0	73	0x7ed970	0	VectorClass<TRect<int>>	TRect<int>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	16	-	-	-
 0x5ad520	73	0x7ed99c	0	DynamicVectorClass<TRect<int>>	TRect<int>	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	16	-	-	-
 0x5c4fc0	73	0x7ee3f0	0	DynamicVectorClass<MPlayerScoreType*>	MPlayerScoreType*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-

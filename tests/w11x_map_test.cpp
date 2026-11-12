@@ -45,6 +45,7 @@
 // tests record (w11x_world.h).
 #include "w11x_world.h"
 #include "w11y_common.h"
+#include "w12u_relit.h"
 
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
@@ -56,8 +57,10 @@
 #include "convert/convertclass.h"
 #include "crate/crate.h"
 #include "drawing/drawing.h"
+#include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
+#include "movie/movie.h"
 #include "platform/com.h"
 #include "radar/radarclass.h"
 #include "smudge/smudgetypeclass.h"
@@ -76,6 +79,7 @@
 #include "unittype/unittypeclass.h"
 #include "voxelanim/voxelanimclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
+#include "ui/ownerdraw.h"
 
 #include <bit>
 
@@ -337,35 +341,37 @@ void TestWeather()
 	// other two, then the map remembers the value. ScenarioClass::
 	// RecalcLighting is converted: a LightConvert of the list remembers
 	// the light it was given (untinted: Color1), the cells' lighting
-	// (0x4AE4C0, pending) is redone once and the sidebar redrawn.
+	// (0x4AE4C0, a walk over the map's cells) is redone once and the
+	// sidebar redrawn.
 	Lights lights;
+	CellsRelit relit(world.At(5, 5));
 	world.Scenario.NormalLighting.Tint = LightingTint{11, 22, 33};
 	calls.clear();
 	action.Value = 7;
 	MapClass::Instance.RedrawBitfield = 0;
 	Check("SetTintRed answers true", action.SetTintRed(nullptr, nullptr, nullptr, NoCell));
-	Check("SetTintRed: 70, 220, 330, no tint flag", lights.LitWith(70, 220, 330) && calls.size() == 1
-		&& Was(0, 0x4AE4C0, {}) && MapClass::Instance.RedrawBitfield == 1);
+	Check("SetTintRed: 70, 220, 330, no tint flag", lights.LitWith(70, 220, 330) && calls.empty()
+		&& relit.Count() == 1 && MapClass::Instance.RedrawBitfield == 1);
 	Check("SetTintRed: red remembered", world.Scenario.NormalLighting.Tint.Red == 7
 		&& world.Scenario.NormalLighting.Tint.Green == 22 && world.Scenario.NormalLighting.Tint.Blue == 33);
 	calls.clear();
 	action.Value = 8;
 	Check("SetTintGreen answers true", action.SetTintGreen(nullptr, nullptr, nullptr, NoCell));
-	Check("SetTintGreen: 70, 80, 330", lights.LitWith(70, 80, 330) && calls.size() == 1);
+	Check("SetTintGreen: 70, 80, 330", lights.LitWith(70, 80, 330) && calls.empty() && relit.Count() == 2);
 	Check("SetTintGreen: green remembered", world.Scenario.NormalLighting.Tint.Red == 7
 		&& world.Scenario.NormalLighting.Tint.Green == 8 && world.Scenario.NormalLighting.Tint.Blue == 33);
 	calls.clear();
 	action.Value = 9;
 	Check("SetTintBlue answers true", action.SetTintBlue(nullptr, nullptr, nullptr, NoCell));
-	Check("SetTintBlue: 70, 80, 90", lights.LitWith(70, 80, 90) && calls.size() == 1);
+	Check("SetTintBlue: 70, 80, 90", lights.LitWith(70, 80, 90) && calls.empty() && relit.Count() == 3);
 	Check("SetTintBlue: blue remembered", world.Scenario.NormalLighting.Tint.Blue == 9
 		&& world.Scenario.NormalLighting.Tint.Green == 8);
 
 	// ChronoScreenEffect::Start is converted (wave 12a): its effects are
 	// read. The snapshot is made (0x4BA5A0, recorded) at the composite
 	// surface's size in system memory and copied from it; the effect runs
-	// for Value frames; the input is locked (the cursor hidden, the input
-	// manager's 0x54F720, both recorded).
+	// for Value frames; the input is locked (the cursor hidden and the
+	// input manager's two message pumps, 0x5D4D50, recorded).
 	Picture composite(300, 200);
 	Picture * const snapshot = new Picture(1, 1);
 	Surface * const savedComposite = DSurface::Composite;
@@ -381,11 +387,11 @@ void TestWeather()
 	Check("SetChronoScreenEffectState answers true", action.SetChronoScreenEffectState(nullptr, nullptr, nullptr, NoCell));
 	Check("SetChronoScreenEffectState: the effect runs for Value frames", ChronoScreenEffect::Status == 1
 		&& ChronoScreenEffect::Duration == 55 && ChronoScreenEffect::FullDuration == 55);
-	Check("SetChronoScreenEffectState: the snapshot made at the composite's size and copied from it", calls.size() == 3
+	Check("SetChronoScreenEffectState: the snapshot made at the composite's size and copied from it", calls.size() == 4
 		&& Was(0, 0x4BA5A0, {300, 200, 1, 0}) && ChronoScreenEffect::Snapshot == snapshot && snapshot->Copies == 1
 		&& snapshot->Source == &composite);
 	Check("SetChronoScreenEffectState: the input locked", world.Scenario.UserInputLocked && !ChronoScreenEffect::InputWasLocked
-		&& Was(1, 0x7B9610, {}) && Was(2, 0x54F720, {P(InputManagerClass::Instance)}));
+		&& Was(1, 0x7B9610, {}) && Was(2, 0x5D4D50, {}) && Was(3, 0x5D4D50, {}));
 	CheckIs("SetChronoScreenEffectState: the announcer disabled", VoxClass::DisableCount, disabled + 1);
 	ChronoScreenEffect::Status = 0;
 	delete ChronoScreenEffect::Snapshot;
@@ -813,10 +819,58 @@ void TestMovies()
 	(void)unused;
 	calls.clear();
 	action.Value = 12;
+	// Movie 12 of the rules' list is played by name (Game::PlayMovieByIndex,
+	// 0x5BF260, is converted: no theme, the three 1s and 0, the
+	// battlefield stopped meanwhile and running again after).
+	char const * movies[13] = {};
+	char const * const name = "TESTMOVIE";
+	movies[12] = name;
+	LentArray<char const *> lentMovies(MovieInfo::Array, movies, 13);
+	bool const savedActive = Unsorted::TacticalActive;
+	Unsorted::TacticalActive = true;
+	// The display mode around the movie (ScenarioClass::ToggleDisplayMode,
+	// 0x6842F0, converted in wave 12b): a 1024 x 768 game window is set to
+	// the 800 x 600 shell before (the seam 0x560BF0 leaves the window as it
+	// was, so after the movie it is already the game's size).
+	GameOptionsClass & options = GameOptionsClass::Instance;
+	int const savedSizes[4] = {options.ScreenWidth, options.ScreenHeight, options.ShellWidth, options.ShellHeight};
+	RectangleStruct const savedWindow = DSurface::WindowBounds;
+	options.ScreenWidth = 1024;
+	options.ScreenHeight = 768;
+	options.ShellWidth = 800;
+	options.ShellHeight = 600;
+	DSurface::WindowBounds = RectangleStruct{0, 0, 1024, 768};
 	Check("PlayMovie answers true", action.PlayMovie(nullptr, nullptr, nullptr, NoCell));
-	Check("PlayMovie: the mouse released, the movie, the mouse taken again", calls.size() == 7
-		&& Was(0, 0x72DDB0, {}) && Was(1, 0x7B9930, {}) && Was(2, 0x6842F0, {0}) && Was(3, 0x5BF260, {12, -1, 1, 1, 1})
-		&& Was(4, 0x6842F0, {1}) && Was(5, 0x7B9A60, {P(WWMouseClass::Instance)}) && Was(6, 0x72DEF0, {}));
+	// The frame is unloaded by OwnerDraw::UnloadFrame (0x72DEF0) itself
+	// now: with the loader still a seam, nothing was loaded and it stays so.
+	Check("PlayMovie: the mouse released, the shell's mode, the movie, the mouse taken again",
+		calls.size() == 5
+		&& Was(0, 0x72DDB0, {}) && Was(1, 0x7B9930, {}) && Was(2, 0x560BF0, {800, 600})
+		&& Was(3, 0x5BED40, {P(name), -1, 1, 1, 1, 0, 0})
+		&& Was(4, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
+	Check("PlayMovie: the battlefield running again", Unsorted::TacticalActive);
+	// A number past the list plays nothing. A window of the shell's size
+	// stays so before and is set to the game's after.
+	calls.clear();
+	action.Value = 13;
+	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
+	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
+	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 4
+		&& Count(0x5BED40) == 0 && Was(2, 0x560BF0, {1024, 768}));
+	// The shell's width but another height: the shell's mode is not set (a
+	// quirk of 0x6842F0: both sides must differ).
+	calls.clear();
+	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 768};
+	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
+	Check("PlayMovie: the shell's width already, no shell mode", Count(0x560BF0) == 1
+		&& Was(2, 0x560BF0, {1024, 768}));
+	options.ScreenWidth = savedSizes[0];
+	options.ScreenHeight = savedSizes[1];
+	options.ShellWidth = savedSizes[2];
+	options.ShellHeight = savedSizes[3];
+	DSurface::WindowBounds = savedWindow;
+	action.Value = 12;
+	Unsorted::TacticalActive = savedActive;
 	calls.clear();
 	Check("PlayMovieInSidebar answers true", action.PlayMovieInSidebar(nullptr, nullptr, nullptr, NoCell));
 	Check("PlayMovieInSidebar: the movie, no pause", calls.size() == 1 && Was(0, 0x5BF390, {12, 0}));
@@ -845,8 +899,8 @@ void TestZoom()
 	slept = 0;
 	calls.clear();
 	Check("ZoomIn answers true", action.ZoomIn(nullptr, nullptr, nullptr, NoCell));
-	Check("ZoomIn: the input manager, the cursor hidden, the screen drawn", calls.size() == 3
-		&& Was(0, 0x54F720, {P(InputManagerClass::Instance)}) && Was(1, 0x7B9610, {}) && Was(2, 0x4F4480, {Map()}));
+	Check("ZoomIn: the input manager, the cursor hidden, the screen drawn", calls.size() == 4
+		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9610, {}) && Was(3, 0x4F4480, {Map()}));
 	Check("ZoomIn: input locked, a redraw asked for, one second slept", Unsorted::UserInputLocked && world.Tactical.Redrawing
 		&& slept == 1000);
 	if (declared) {
@@ -859,8 +913,8 @@ void TestZoom()
 	slept = 0;
 	calls.clear();
 	Check("ZoomOut answers true", action.ZoomOut(nullptr, nullptr, nullptr, NoCell));
-	Check("ZoomOut: the input manager, the cursor shown, the screen drawn", calls.size() == 3
-		&& Was(0, 0x54F720, {P(InputManagerClass::Instance)}) && Was(1, 0x7B9750, {}) && Was(2, 0x4F4480, {Map()}));
+	Check("ZoomOut: the input manager, the cursor shown, the screen drawn", calls.size() == 4
+		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9750, {}) && Was(3, 0x4F4480, {Map()}));
 	Check("ZoomOut: the lock is the scenario's own (off), a redraw, no sleep", !Unsorted::UserInputLocked
 		&& world.Tactical.Redrawing && slept == 0);
 	if (declared) {

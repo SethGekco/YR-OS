@@ -322,7 +322,7 @@ long TriggerTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	ConstructNoInit(); // 0x410960, then the vtables
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&NextTrigger)); // +0xA8; 0x6CF240 on 0xB0C110
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstEvent));  // +0xAC
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstAction)); // +0xB0

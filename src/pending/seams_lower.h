@@ -14,8 +14,6 @@
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
 
-enum class AbstractType : int;
-
 class AbstractClass;
 class BuildingClass;
 class CellClass;
@@ -29,16 +27,8 @@ class HouseClass;
 class MapClass;
 class ObjectClass;
 class TechnoClass;
-class TechnoTypeClass;
 
 namespace Seam {
-
-// 0x4FAA10 HouseClass::AbandonProduction(AbstractType, int, bool, bool) (?):
-// the house gives up what its primary factory for `rtti` (naval or not)
-// builds, when it is of the type at `arrayIndex` (-1 any); answers 3 when
-// there is no such factory, otherwise 0. Called by
-// BuildingClass::Disappear.
-int HouseClass_AbandonProduction(HouseClass * self, AbstractType rtti, int arrayIndex, bool naval, bool all);
 
 // 0x706640 TechnoClass::DrawVoxel (slot 273, YRpp's name; BuildingClass
 // keeps TechnoClass's body): draws motion frame `frame` of `voxel` through
@@ -48,5 +38,13 @@ int HouseClass_AbandonProduction(HouseClass * self, AbstractType rtti, int array
 void TechnoClass_DrawVoxel(TechnoClass * self, VoxelStruct const * voxel, int frame, int key,
 	IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const * bounds, Point2D const * location,
 	Matrix3D const * matrix, int intensity, int tint, int unknown10);
+
+// 0x70AA60 TechnoClass::DrawExtraInfo (YRpp's name; slot 278, +0x458,
+// which TechnoClass's header does not declare yet): the text and pips over
+// a selected techno at `location` (`original` the position it was asked
+// for), cut to `bounds`. BuildingClass's slot 278 is TechnoClass's body.
+// Called by BuildingClass::DrawInfoTipAndSpiedSelection.
+void TechnoClass_DrawExtraInfo(TechnoClass * self, Point2D const * location, Point2D const * original,
+	RectangleStruct const * bounds);
 
 } // namespace Seam

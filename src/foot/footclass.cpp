@@ -13,6 +13,7 @@
 #include "object/pointerexpirednotification.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "tube/tubeclass.h"
 
 CellStruct Jumpjet_NoCell = {0, 0};
 
@@ -1083,4 +1084,44 @@ void FootClass::CreateWakes(CoordStruct coords)
 		// operator new(0x1C8); the animation lists itself.
 		new AnimClass(RulesClass::Instance->Wake, where, 0, 1, 0x600, 0, false); // +0x94; 0x421EA0
 	}
+}
+
+// gamemd 0x4DBDF0 FootClass::GetDestination(CoordStruct *, TechnoClass *) const
+CoordStruct * FootClass::GetDestination(CoordStruct * result, TechnoClass * docker) const
+{
+	(void)docker;
+	if (TubeIndex >= 0) { // +0x684, a signed byte
+		CellStruct const exit = TubeClass::Array.Items[TubeIndex]->ExitCell; // 0x8B413C; +0x28
+		result->X = exit.X * 0x100 + 0x80;
+		result->Y = exit.Y * 0x100 + 0x80;
+		result->Z = 0;
+		return result;
+	}
+	if (Locomotor == nullptr) { // +0x674
+		// The original raises E_POINTER (0x7DC720) here.
+		return GetCoords(result); // slot 18
+	}
+	CoordStruct const heading = Locomotor->Head_To_Coord(); // ILocomotion slot 6 (+0x18)
+	if (heading.X == InitialValues::g_8b3da8 && heading.Y == InitialValues::g_8b3dac
+		&& heading.Z == InitialValues::g_8b3db0) {
+		CoordStruct own{};
+		GetCoords(&own); // slot 18
+		*result = own;
+		return result;
+	}
+	*result = heading;
+	return result;
+}
+
+// gamemd 0x4DA020 FootClass::sub_4DA020(CellStruct *, CellStruct const *)
+CellStruct * FootClass::sub_4DA020(CellStruct * result, CellStruct const * cell) const
+{
+	*result = *cell;
+	return result;
+}
+
+// gamemd 0x4E0080 FootClass::sub_4E0080()
+bool FootClass::sub_4E0080() const
+{
+	return ShouldEnterAbsorber || ShouldEnterOccupiable || ShouldGarrisonStructure; // +0x68F, +0x690, +0x691
 }

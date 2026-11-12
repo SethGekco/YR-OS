@@ -97,6 +97,14 @@ public:
 	// house (0x7FFFFFFF) outside the campaign.
 	unsigned int GetOwners() const override;
 
+	// Slot 13 (+0x34): AbstractTypeClass's part (ObjectTypeClass adds
+	// none), then 103 entries that decide the game in the executable's
+	// order: the movement and voxel numbers, the counts of the sound,
+	// debris, explosion and prerequisite lists (not the lists), the
+	// locomotor's 16 bytes, costs, speeds and the flag bytes. The gap
+	// radii go in as chars.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 40 (+0xA0): every techno type may be sent along waypoints.
 	// AircraftTypeClass and BuildingTypeClass override it.
 	// gamemd 0x711E80 TechnoTypeClass::CanUseWaypoint() const
@@ -104,6 +112,17 @@ public:
 
 	// Slot 41 (+0xA4): has a primary weapon and no PreventAttackMove.
 	virtual bool CanAttackMove() const;
+
+	// Slot 42 (+0xA8), YRpp's name: whether an object of the type may be
+	// put at `cell` for `owner`: never at the zero cell; otherwise each
+	// cell of the foundation (slot 36, with the bib) moved to `cell` is
+	// asked: a building type's through CellClass::CanThisExistHere, any
+	// other's through CellClass::IsClearToMove (SpeedType, nothing
+	// ignored, any zone, any level, bridges allowed). Yes when no cell
+	// refused; a building type that turns into a tile (ToTile) only needs
+	// one cell that agreed. BuildingTypeClass overrides it (0x464AC0) and
+	// calls this body for most types.
+	virtual bool CanPlaceHere(CellStruct * cell, HouseClass * owner) const;
 
 	// Slot 43 (+0xAC): the Cost key. BuildingTypeClass overrides it
 	// (0x45ED50).
@@ -320,7 +339,9 @@ public:
 	bool OpportunityFire = false;                // +0x6AF
 	bool DistributedFire = false;                // +0x6B0
 	bool DamageReducesReadiness = false;         // +0x6B1
-	int ReadinessReductionMultiplier = 0;        // +0x6B4
+	// YRpp declares an int; the executable reads it as a float
+	// (TechnoClass::ReceiveDamage, flds).
+	float ReadinessReductionMultiplier = 0.0f;   // +0x6B4
 	UnitTypeClass * UnloadingClass = nullptr;    // +0x6B8
 	AnimTypeClass * DeployingAnim = nullptr;     // +0x6BC
 	bool AttackFriendlies = false;               // +0x6C0

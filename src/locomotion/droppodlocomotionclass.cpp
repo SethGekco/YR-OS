@@ -1,7 +1,22 @@
 #include "locomotion/droppodlocomotionclass.h"
 
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "audio/vocclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/game.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
+#include "house/houseclass.h"
+#include "map/mapclass.h"
 #include "platform/com.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "runtime/randomizer.h"
+#include "techno/technoclass.h"
+#include "types/weapontypeclass.h"
 
 #include <cstdint>
 
@@ -9,6 +24,51 @@ namespace {
 
 // The zero coordinate at 0x8A0820 (three constant zeros).
 const CoordStruct ZeroCoord{InitialValues::g_8a0820, InitialValues::g_8a0824, InitialValues::g_8a0828};
+
+bool Same(CoordStruct const & left, CoordStruct const & right)
+{
+	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
+}
+
+// MERGE: RulesClass::DropPodHeight (+0x5A8, an int), DropPodSpeed (+0x5AC)
+// and DropPodAngle (+0x5B0, a double) are not declared yet (YRpp's names).
+// Until they are, the constructor's values (0x665650: 1500, 40, pi/2) are
+// used.
+template<class Rules>
+int DropPodHeightOf(Rules const * rules)
+{
+	if constexpr (requires { rules->DropPodHeight; }) {
+		return rules->DropPodHeight;
+	} else {
+		(void)rules;
+		return 1500;
+	}
+}
+
+template<class Rules>
+int DropPodSpeedOf(Rules const * rules)
+{
+	if constexpr (requires { rules->DropPodSpeed; }) {
+		return rules->DropPodSpeed;
+	} else {
+		(void)rules;
+		return 40;
+	}
+}
+
+template<class Rules>
+double DropPodAngleOf(Rules const * rules)
+{
+	if constexpr (requires { rules->DropPodAngle; }) {
+		return rules->DropPodAngle;
+	} else {
+		(void)rules;
+		return 1.5707963267948966;
+	}
+}
+
+// The name of the smoke left behind every sixth frame (0x820320).
+char const SmokeName[] = "SMOKEY";
 
 } // namespace
 
@@ -182,4 +242,134 @@ long DropPodLocomotionClass::Save(IStream * stream, int clearDirty)
 long DropPodLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x2C
+}
+
+// gamemd 0x4B5B70 DropPodLocomotionClass::Process()
+bool DropPodLocomotionClass::Process()
+{
+	ObjectClass * const object = LinkedTo; // +0x0C
+	TechnoClass * const techno = static_cast<TechnoClass *>(object);
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	CoordStruct const before = object->Location; // +0x9C
+	CoordStruct at = before;
+
+	// A tenth of the height plus 2 leptons a frame, at least DropPodSpeed,
+	// along DropPodAngle: down, and toward the destination along X (from
+	// the east; from the west when it came from outside the map).
+	int speed = object->GetHeight() / 10 + 2; // slot 114
+	int const least = DropPodSpeedOf(rules);  // +0x5AC
+	if (least > speed) {
+		speed = least;
+	}
+	double const step = static_cast<double>(speed);
+	double const angle = DropPodAngleOf(rules); // +0x5B0
+	if (OutOfMap) { // +0x1C
+		at.X = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), step), static_cast<double>(at.X))); // 0x4CAD00
+	} else {
+		at.X = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(at.X), FPU::Chop_Multiply(Math::cos(angle), step)));
+	}
+	at.Z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(at.Z), FPU::Chop_Multiply(Math::sin(angle), step))); // 0x4CACB0
+
+	if (object->GetHeight() > 0) {
+		// Still falling.
+		object->SetLocation(at); // slot 109
+		WeaponTypeClass * const weapon = rules->DropPodWeapon; // +0x5A4
+		if (weapon == nullptr) {
+			return true;
+		}
+		if (Unsorted::CurrentFrame % 6 == 0) { // 0xA8ED84
+			// The original indexes the list with whatever FindIndex answers;
+			// without a SMOKEY type no smoke is made here.
+			int const smoke = AnimTypeClass::FindIndex(SmokeName); // 0x427CB0
+			if (smoke >= 0) {
+				new AnimClass(AnimTypeClass::ArrayItems[smoke], before, 0, 1, 0x600, 0, false); // 0x421EA0
+			}
+		}
+		if (Unsorted::CurrentFrame % 3 == 0) {
+			// The pod fires at the ground around its destination unless the
+			// object nearest there is a friend.
+			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{DestinationCoords.X, DestinationCoords.Y}); // 0x565730
+			ObjectClass * const nearest = cell->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr); // 0x47C3D0
+			if (!techno->Owner->IsAlliedWith(nearest)) { // +0x21C; 0x4F9A90
+				CoordStruct spot{0, 0, 0};
+				MapClass::GetRandomCoordsNear(spot, DestinationCoords, 85, false); // 0x49F420
+				// The original divides by the sound count unchecked.
+				if (weapon->Report.Count > 0) { // +0xCC
+					unsigned const pick = static_cast<unsigned>(Randomizer::Global.Random()) % static_cast<unsigned>(weapon->Report.Count); // 0x886B88
+					VocClass::PlayAt(weapon->Report.Items[pick], at, nullptr); // +0xC0; 0x7509E0
+				}
+				int const damage = weapon->Damage * 2; // +0xA4
+				MapClass::DamageArea(spot, damage, techno, weapon->Warhead, true, nullptr); // +0xAC; 0x489280
+				int const zAdjust = Game::GetExplosionZAdjust(spot); // 0x48ACE0
+				AnimTypeClass * const type = MapClass::SelectDamageAnimation(damage, weapon->Warhead, static_cast<LandType>(0), spot); // 0x48A4F0
+				new AnimClass(type, spot, 0, 1, 0x2600, zAdjust, false);
+			}
+		}
+		return true;
+	}
+
+	// Down: the locomotor underneath takes over; the pod lives until the
+	// end of this call (one more reference meanwhile).
+	object->SetHeight(0); // slot 115
+	CoordStruct const landed = object->Location;
+	object->Limbo(); // slot 53
+	AddRef();
+	FootClass * const foot = static_cast<FootClass *>(object);
+	if (foot->Locomotor != nullptr) { // +0x674
+		foot->Locomotor->Release();
+	}
+	foot->Locomotor = nullptr;
+	End_Piggyback(&foot->Locomotor); // IPiggyback slot 4
+	if (!object->Unlimbo(landed, static_cast<DirType>(0))) { // slot 54
+		// No room: it blows up where it came down.
+		MapClass::DamageArea(landed, 100, techno, rules->C4Warhead, true, nullptr); // +0xFA8
+		int const zAdjust = Game::GetExplosionZAdjust(landed);
+		AnimTypeClass * const type = MapClass::SelectDamageAnimation(100, rules->C4Warhead, static_cast<LandType>(0), landed);
+		new AnimClass(type, landed, 0, 1, 0x2600, zAdjust, false);
+		Release();
+		return true;
+	}
+	new AnimClass(rules->DropPodPuff, landed, 0, 1, 0x600, 0, false);                     // +0x4C
+	new AnimClass(rules->DropPod.Items[OutOfMap ? 1 : 0], landed, 0, 1, 0x600, 0, false); // +0x108
+	object->Mark(MarkType::Down);                // slot 73
+	object->SetHeight(0);                        // slot 115
+	techno->EnterIdleMode(false, true);          // slot 289
+	techno->NextMission();                       // slot 123
+	object->Scatter(ZeroCoord, false, false);    // slot 93
+	Release();
+	return true;
+}
+
+// gamemd 0x4B6040 DropPodLocomotionClass::Move_To(CoordStruct)
+void DropPodLocomotionClass::Move_To(CoordStruct to)
+{
+	// Only the first destination counts.
+	if (!Same(DestinationCoords, ZeroCoord)) { // +0x20
+		return;
+	}
+	DestinationCoords = to;
+	DestinationCoords.Z = MapClass::Instance.GetZPos(DestinationCoords); // 0x578080
+	RulesClass const * const rules = RulesClass::Instance;
+	int const height = DropPodHeightOf(rules); // +0x5A8
+	double const angle = DropPodAngleOf(rules); // +0x5B0
+	// The pod starts DropPodHeight up, back along DropPodAngle: east of
+	// the destination, or west when that is outside the map.
+	CoordStruct start{DestinationCoords.X, DestinationCoords.Y, DestinationCoords.Z + height};
+	start.X = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Divide(static_cast<double>(height), Math::tan(angle)), static_cast<double>(start.X))); // 0x4CAD50
+	if (!MapClass::Instance.IsWithinUsableArea(start)) { // 0x5785F0
+		OutOfMap = true; // +0x1C
+		start.X = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(DestinationCoords.X),
+			FPU::Chop_Divide(static_cast<double>(height), Math::tan(angle))));
+	}
+	ObjectClass * const object = LinkedTo; // +0x0C
+	object->SetLocation(start); // slot 109
+	if (object->Unlimbo(start, static_cast<DirType>(0x80))) { // slot 54
+		object->SetLocation(start);
+		DirStruct const facing{0x8000, 0};
+		static_cast<TechnoClass *>(object)->PrimaryFacing.SetCurrent(facing); // +0x388; 0x4C9300
+		new AnimClass(rules->AtmosphereEntry, start, 0, 1, 0x600, 0, false); // +0x354
+	} else {
+		// Asked once more, the answer not looked at.
+		object->Unlimbo(start, static_cast<DirType>(0x80));
+	}
 }

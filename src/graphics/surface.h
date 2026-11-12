@@ -52,8 +52,7 @@ public:
 
 	// Slot 2 (+0x08), YRpp CopyFromPart: copies `fromRect` of `source`
 	// to `toRect` of this surface. Surface's entry is the return-zero stub
-	// as well; XSurface's (0x7BB000 region) is not converted, so nothing
-	// is copied meanwhile (MERGE: the drawing slots 1 to 3).
+	// as well; XSurface's (0x7BBB90) copies, and with it a BSurface's.
 	virtual bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
 		bool unknown1, bool unknown2)
 	{
@@ -61,6 +60,22 @@ public:
 		(void)source;
 		(void)fromRect;
 		(void)unknown1;
+		(void)unknown2;
+		return false;
+	}
+
+	// Slot 3 (+0x0C), YRpp CopyFrom: copies `fromRect` of `source`, kept
+	// within `fromClip`, to `toRect` of this surface, kept within `toClip`.
+	// Surface's entry is the return-zero stub.
+	virtual bool CopyFrom(RectangleStruct const * toClip, RectangleStruct const * toRect, Surface * source,
+		RectangleStruct const * fromClip, RectangleStruct const * fromRect, bool transparent, bool unknown2)
+	{
+		(void)toClip;
+		(void)toRect;
+		(void)source;
+		(void)fromClip;
+		(void)fromRect;
+		(void)transparent;
 		(void)unknown2;
 		return false;
 	}
@@ -141,6 +156,21 @@ public:
 	{
 		(void)clip; (void)start; (void)end; (void)color; (void)intensity; (void)unknown1; (void)unknown2;
 		return false;
+	}
+	// Slot 17 (+0x44), YRpp PlotLine: hands each point of a line to
+	// `plot`. Slot 18 (+0x48), YRpp DrawDashedLine: a line through a
+	// 16-entry on/off pattern, answering where the pattern stopped. Both
+	// are Surface's return-zero stub; XSurface's draw.
+	virtual bool PlotLine(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		bool (*plot)(Point2D * point))
+	{
+		(void)clip; (void)start; (void)end; (void)plot;
+		return false;
+	}
+	virtual int DrawDashedLine(Point2D const * start, Point2D const * end, int color, bool const * pattern, int offset)
+	{
+		(void)start; (void)end; (void)color; (void)pattern; (void)offset;
+		return 0;
 	}
 	virtual int DrawDashedLine_(Point2D const * start, Point2D const * end, int color, bool const * pattern, int offset,
 		bool unknown)
@@ -276,6 +306,21 @@ public:
 	// to (0, 0) and the two flags handed on.
 	bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2) override;
 
+	// Slot 2 (+0x08): `fromRect` of `source` onto `toRect` of this surface,
+	// the two clipped together to the surfaces' whole rectangles
+	// (Drawing::BlitClip, the source's rectangle asked first); nothing and
+	// false when nothing is left. Then Drawing::BitBlit through a plain
+	// copier, or with `transparent` one that skips zero pixels, of this
+	// surface's pixel size (one byte, else two), depth gradient 3 and
+	// brightness 1000; its answer. `unknown2` is not read.
+	bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect,
+		bool transparent, bool unknown2) override;
+
+	// Slot 3 (+0x0C): the same with the rectangles kept within `toClip` and
+	// `fromClip` instead of the whole surfaces.
+	bool CopyFrom(RectangleStruct const * toClip, RectangleStruct const * toRect, Surface * source,
+		RectangleStruct const * fromClip, RectangleStruct const * fromRect, bool transparent, bool unknown2) override;
+
 	// Slots 7, 13 to 16, 19 and 20: an XSurface does none of these
 	// (xor al, al / xor eax, eax and a return that drops the arguments).
 	// gamemd 0x7BB340 XSurface::FillRectTrans(RectangleStruct *, ColorStruct *, int)
@@ -303,6 +348,31 @@ public:
 	{
 		return false;
 	}
+	// Slot 17: the line from `start` to `end`, both moved by the corner of
+	// `clip` cut to the surface (Drawing::Intersect), is clipped to that
+	// rectangle (Line_In_Bounds); false when nothing is left. Otherwise
+	// each of its points goes to `plot` (a __fastcall in the original, its
+	// answer ignored), from the left end: Bresenham's steps, every point
+	// of a level or upright line (top down), else one per column or row
+	// of the longer span. Then Unlock (slot 24), though nothing was
+	// locked here; true.
+	bool PlotLine(RectangleStruct const * clip, Point2D const * start, Point2D const * end,
+		bool (*plot)(Point2D * point)) override;
+
+	// Slot 18: the line from `start` to `end` drawn from its left end, the
+	// pixel locked there (nothing without a pointer, and no Unlock then),
+	// in `color` where pattern[index] is set: the index starts at
+	// `offset` and steps by one (wrapped into 0..15 before each read). A
+	// line given right to left is drawn from its other end with the index
+	// starting at (offset + the longer of |dx| and |dy| + 1) % 16
+	// (remainder toward zero) and stepping back, so the dashes fall as
+	// given. A level line is all its points, a sloped one |dx| (or |dy|)
+	// points by Bresenham's steps (the far end left out), an upright one
+	// all its points. Pixels are one byte on a one-byte surface, else two;
+	// quirk: a level line always writes two-byte pixels. Unlocked after;
+	// the index reached is answered.
+	int DrawDashedLine(Point2D const * start, Point2D const * end, int color, bool const * pattern, int offset) override;
+
 	// gamemd 0x7BAB30 XSurface::DrawDashedLine_(Point2D *, Point2D *, int, bool *, int, bool)
 	int DrawDashedLine_(Point2D const *, Point2D const *, int, bool const *, int, bool) override { return 0; }
 	// gamemd 0x7BAB40 XSurface::DrawLine_(Point2D *, Point2D *, int, bool)
@@ -455,6 +525,10 @@ public:
 	// initializer (0x40DA80) leaves it {0, 0, 0, 0}.
 	static RectangleStruct SidebarBounds; // 0x886F90
 
+	// The whole game window's rectangle (YRpp: WindowBounds); its
+	// initializer (0x40DA50) stores {0, 0, 640, 400}.
+	static RectangleStruct WindowBounds; // 0x886FB0
+
 	// The screen's two main surfaces (YRpp: DSurface::Primary, the one
 	// shown, and DSurface::Alternate, an off-screen one). References to
 	// the pointers convert/convertclass.h keeps as ScreenSurface::Primary
@@ -463,6 +537,11 @@ public:
 	// the display code makes the surfaces.
 	static Surface *& Primary;   // 0x887308
 	static Surface *& Alternate; // 0x887310
+
+	// YRpp: DSurface::Sidebar, the surface the sidebar is drawn on (the
+	// sidebar's shape buttons draw there). Null until the display code
+	// makes it.
+	static Surface * Sidebar; // 0x887300
 
 	// YRpp: DSurface::Temp, the surface the frame is composed on before it
 	// is shown (MessageListClass::Draw hands it to the gadgets). Null until

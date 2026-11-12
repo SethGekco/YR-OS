@@ -74,3 +74,57 @@ Quaternion * Quaternion::Assign(Quaternion * result, Quaternion const & other)
 	*result = *this;
 	return result;
 }
+
+#include "runtime/fpu.h"
+
+// gamemd 0x645D00 Quaternion::Component(int) (?)
+float * Quaternion::Component(int index)
+{
+	// lea eax, [ecx + index * 4]: no bound.
+	return reinterpret_cast<float *>(this) + index;
+}
+
+namespace {
+
+double Mul(double a, double b) { return FPU::Chop_Multiply(a, b); }
+double Add(double a, double b) { return FPU::Chop_Add(a, b); }
+double Sub(double a, double b) { return FPU::Chop_Subtract(a, b); }
+double Div(double a, double b) { return FPU::Chop_Divide(a, b); }
+float Store(double value) { return FPU::Chop_To_Float(value); }
+
+} // namespace
+
+// gamemd 0x645ED0 Quaternion::Multiply(Quaternion *, Quaternion const *, Quaternion const *) (?)
+Quaternion * Quaternion::Multiply(Quaternion * result, Quaternion const * a, Quaternion const * b)
+{
+	// In the original's order: the products with the other's W are stored
+	// as floats (a.X b.W stays on the x87 stack), the cross product's
+	// first part stays on the stack, the other two are stored.
+	double const xw = Mul(a->X, b->W);
+	float const yw = Store(Mul(a->Y, b->W));
+	float const zw = Store(Mul(a->Z, b->W));
+	float const wx = Store(Mul(a->W, b->X));
+	float const wy = Store(Mul(b->Y, a->W));
+	float const wz = Store(Mul(b->Z, a->W));
+	double const crossX = Sub(Mul(a->Y, b->Z), Mul(a->Z, b->Y));       // a x b
+	float const crossY = Store(Sub(Mul(a->Z, b->X), Mul(b->Z, a->X)));
+	float const crossZ = Store(Sub(Mul(b->Y, a->X), Mul(a->Y, b->X)));
+	float x = Store(Add(Add(crossX, wx), xw));
+	float y = Store(Add(Add(yw, wy), crossY));
+	float z = Store(Add(Add(zw, wz), crossZ));
+	double const dot = Add(Add(Mul(a->Z, b->Z), Mul(a->Y, b->Y)), Mul(a->X, b->X));
+	float w = Store(Sub(Mul(a->W, b->W), dot));
+	double const squared = Add(Add(Add(Mul(z, z), Mul(y, y)), Mul(w, w)), Mul(x, x));
+	// fcom against 0.0: equal (or unordered, a NaN) leaves the parts.
+	if (!(squared == 0.0 || squared != squared)) {
+		x = Store(Div(x, squared));
+		y = Store(Div(y, squared));
+		z = Store(Div(z, squared));
+		w = Store(Div(w, squared));
+	}
+	result->X = x;
+	result->Y = y;
+	result->Z = z;
+	result->W = w;
+	return result;
+}

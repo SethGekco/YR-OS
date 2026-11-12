@@ -5,7 +5,6 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
 #include "house/houseclass.h"
-#include "pending/seams_lower.h"
 #include "types/technotypeclass.h"
 
 // gamemd 0x44EBF0 BuildingClass::Disappear(bool)
@@ -44,8 +43,8 @@ void BuildingClass::Disappear(bool permanently)
 			InLimbo = true;
 			if (object != nullptr
 				&& object->GetTechnoType()->FindFactory(true, false, false, Owner) == nullptr) { // slot 33; type slot 37
-				Seam::HouseClass_AbandonProduction(Owner, Type->Factory, object->GetTechnoType()->GetArrayIndex(), false,
-					false); // +0xEB8; type slot 16
+				Owner->AbandonProduction(Type->Factory, object->GetTechnoType()->GetArrayIndex(), false,
+					false); // 0x4FAA10; +0xEB8; type slot 16
 			}
 			InLimbo = wasInLimbo;
 		};

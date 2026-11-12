@@ -4,6 +4,15 @@
 
 RulesClass * RulesClass::Instance = nullptr;
 
+// The executable destroys the 106 lists from the highest offset down, each
+// either through its type's destructor (0x477D20 for the int lists,
+// 0x50EA00, 0x512D30, 0x513100, 0x5134D0, 0x5251C0, 0x67B2E0) or with
+// VectorClass's destructor inlined (owned storage freed, 0x7C8B3D; the
+// flags and capacity cleared). The members' own destructors do the same
+// here; the order (the declaration's, reversed) is not observable.
+// gamemd 0x667A30 RulesClass::~RulesClass()
+RulesClass::~RulesClass() = default;
+
 // The executable keeps two copies of DynamicVectorClass<T>::RemoveItem of
 // its own next to RulesClass, byte for byte the template body converted at
 // 0x45ADD0 (runtime/vectorclass.h): a count check, the count lowered, the

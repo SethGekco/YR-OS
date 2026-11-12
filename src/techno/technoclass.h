@@ -32,6 +32,7 @@ class TechnoTypeClass;
 class TemporalClass;
 class WaveClass;
 struct WeaponStruct;
+class LaserDrawClass;
 class WeaponTypeClass;
 
 // The recoil of a turret or barrel when its weapon fires: compress, hold,
@@ -200,6 +201,14 @@ public:
 	bool IsWarpingIn() const override;
 	bool IsWarpingSomethingOut() const override;
 
+	// Slot 121 (+0x1E4): the light convert the object is drawn with. A
+	// type with its own palette (+0xDF0) gives the scheme of the owner's
+	// colour from it; otherwise the owner's colour scheme, or the disguise
+	// house's when the player cannot see through the disguise and there is
+	// one. Null for an object without an owner (deliberate: unchecked in
+	// the original).
+	LightConvertClass * GetRemapColour() const override;
+
 	// Slot 161 (+0x284). 0x41BEE0 is vtable-only: xor al, al.
 	virtual bool IsUnitFactory() const { return false; }
 
@@ -307,6 +316,19 @@ public:
 	// gamemd 0x459E00 TechnoClass::EnterBioReactor()
 	virtual bool EnterBioReactor() { return false; }
 
+	// Slots 209 to 211 (+0x344 to +0x34C), YRpp EnterTankBunker,
+	// EnterBattleBunker and GarrisonStructure: heads for a tank bunker, a
+	// battle bunker or a structure to garrison; false when it did not.
+	// TechnoClass's entries answer false; FootClass overrides them (and
+	// UnitClass / InfantryClass after it; not converted yet, so a member
+	// answers false here).
+	// gamemd 0x459E10 TechnoClass::EnterTankBunker()
+	virtual bool EnterTankBunker() { return false; }
+	// gamemd 0x459E20 TechnoClass::EnterBattleBunker()
+	virtual bool EnterBattleBunker() { return false; }
+	// gamemd 0x459E30 TechnoClass::GarrisonStructure()
+	virtual bool GarrisonStructure() { return false; }
+
 	// Slot 232 (+0x3A0), YRpp Stun: drops target (slot 242) and
 	// destination (slot 288, with `true`), tells every radio contact
 	// NotifyUnlink (slot 160), and, unless it is a FootClass a locomotor
@@ -393,6 +415,15 @@ public:
 	// Ivan bombs, bridges) follow in the executable's order; with
 	// `checkRange` an unreachable target is RANGE (slot 234).
 	virtual int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange);
+
+	// Slot 241 (+0x3C4), YRpp GreatestThreat: the best target of the kinds
+	// `threat` names (YRpp ThreatType bits) around `coords`, only of the
+	// owner's chosen enemy with `onlyTargetHouseEnemy`; null for none. A
+	// pending seam (TechnoClass's body 0x6F8DF0 is 4,031 bytes and calls
+	// 0x6F7CA0, 0x6F8960 and 0x6F8C10); FootClass (0x4D9920), UnitClass
+	// (0x743190), InfantryClass (0x51E140) and BuildingClass (0x445F00)
+	// override it in the executable, not here yet.
+	virtual AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy);
 
 	// Slot 242 (+0x3C8): takes `target` as the thing to shoot at; null
 	// drops the target. The low byte of ShouldLoseTargetNow is cleared
@@ -499,10 +530,95 @@ public:
 	// and stored through SetPlanningToken. Named by behavior.
 	void CreatePlanningToken();
 
-	// Slot 91 (+0x16C). Pure: TechnoClass's body (0x701900, 5,154 bytes)
-	// is not converted.
+	// YRpp's name: the object's death weapon goes off where it stands. The
+	// weapon is the type's DeathWeapon, else the turret weapon (slot 253),
+	// else [CombatDamage] DeathWeapon; the damage is that weapon's Damage
+	// times the type's DeathWeaponDamageModifier, or half the type's
+	// Strength for the rules' weapon, truncated, plus `additionalDamage`.
+	// The projectile, made at the object by the weapon's Projectile with
+	// its Warhead and Bright, takes the weapon, is taken off the map,
+	// detonates at the object's coordinates and is released. Answers the
+	// damage, 0 when there is no weapon at all.
+	int FireDeathWeapon(int additionalDamage);
+
+	// YRpp's name: an AI house's answer to `enemy` attacking this object.
+	// Nothing for a null enemy, an ally, a human owner, an enemy in limbo,
+	// an armed object in a campaign, an enemy other than infantry or a
+	// vehicle, an Insignificant type, or an enemy foot whose 0x650 timer
+	// is still running. Otherwise teams below [AI] SuspendPriority let
+	// their members go, then the owner's infantry and vehicles (alive, of
+	// no team or a base-defense one, recruitable both ways, armed,
+	// recruitable by their mission outside a campaign, able to fire at
+	// the enemy, in the same zone as this object; vehicles also no
+	// harvester and in no bunker) are valued (0x4D97A0) while the enemy's
+	// threat times ComputerBaseDefenseResponse is left: a negative value
+	// counts against it, the six best are kept. Those, the best first,
+	// rescue (66 rolls in 100, never for a team) or area-guard,
+	// remember this object and target the enemy until their threats pass
+	// what is wanted; then an enemy foot's 0x650 timer starts for
+	// BaseDefenseDelay minutes.
+	void BaseIsAttacked(TechnoClass * enemy);
+
+	// (?) What a shot of `weapon` is expected to take off `target`: 0 for
+	// no target, a sonic weapon or one firing through the fire particles;
+	// a Damage of 0 or less as it is. Otherwise Damage times the owner's
+	// and this object's FirepowerMultiplier (and [General] VeteranCombat
+	// with the FIREPOWER ability), divided by the target owner's armor
+	// multiplier for this object's type (quirk kept: not the target's)
+	// times this object's ArmorMultiplier (likewise), divided by
+	// VeteranArmor when the target has STRONGER, at least 1, through
+	// MapClass::GetTotalDamage against the target's armor at distance 0.
+	// Named by behavior; the targeting code takes it off the target's
+	// EstimatedHealth.
+	int EstimateDamage(TechnoClass * target, WeaponTypeClass * weapon);
+
+	// (?) A DistributedFire object's choice among the targets of its last
+	// threat scan (CurrentTargets, their values in
+	// CurrentTargetThreatValues): AttackedTargets forgets the targets no
+	// longer listed; the highest value (above 0) among the listed targets
+	// it has not attacked is targeted (slot 242); when there is none of
+	// those, or nothing was attacked, AttackedTargets is emptied and the
+	// highest of all is targeted (null when no value is above 0). With
+	// nothing listed AttackedTargets is emptied and the target left alone.
+	// Named by behavior.
+	void PickDistributedFireTarget();
+
+	// Slot 91 (+0x16C): the techno part of taking `*damage`. Unless the
+	// defenses are ignored or the damage heals, it is divided by the
+	// owner's armor multiplier times ArmorMultiplier and, with STRONGER,
+	// by [General] VeteranArmor (at least 1), and nothing happens to a
+	// TypeImmune object hit by its own kind of its own house. An iron
+	// curtain flashes and takes nothing, nor does an object being warped
+	// out; DamageReducesReadiness takes ammunition. A bunkered object is
+	// spared what does not penetrate the bunker; the warhead's Radiation,
+	// PsychicDamage and Poison spare the immune, an ally's weapon spares
+	// without AffectsAllies, and a Psychedelic one drives berserk instead.
+	// Then ObjectClass's body deals the damage; the owner's anger rises at
+	// the attacker's house; a building with EligibleForDelayKill killed by
+	// a CausesDelayKill warhead lives on at 1 with its C4 timer (PostMortem).
+	// The radar flash and a disguise's blink follow; the dead free their
+	// slaves, drains and captives, sound, unlink, stun, leave debris,
+	// throw out (and kill) passengers, fire their death weapon and set off
+	// an attached bomb; the damaged sound and call the base's defenders,
+	// or the yellow ones complain; the attacked remember it, smoke, and
+	// retaliate or scatter.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
+
+	// Slot 26 (+0x68): how the object is drawn (YRpp VisualType: 0 normal,
+	// 1 indistinct, 2 darken, 3 shadowy, 4 ripple, 5 hidden). An Invisible
+	// type is normal to the player at this computer when it is theirs and
+	// hidden otherwise (outside Armageddon). Normal when not cloaking, in
+	// Armageddon, or for a building. Cloaked: with `specificOwner` (its
+	// low byte), shadowy when `whoIsAsking` senses the cell (hidden without
+	// one); otherwise shadowy without a game window, for the player's own,
+	// on a cell the player senses, or outside a campaign when the owner
+	// and the player are allied both ways, else hidden. Cloaking or
+	// uncloaking: by the share of [General] CloakingStages done (in 256ths):
+	// below 64 indistinct, 128 darken, 192 shadowy; then shadowy for the
+	// player's own (without `specificOwner`), ripple below 255, else
+	// hidden; normal at stage 0.
+	int VisualCharacter(short specificOwner, HouseClass * whoIsAsking) const override;
 
 	// Slot 168 (+0x2A0): whether the object may start to cloak now. It
 	// must be able to cloak at all: IsCloakable (slot 162), or a veteran
@@ -757,6 +873,13 @@ public:
 	// Storage; 0.0 for a type that stores none.
 	virtual double GetStoragePercentage() const;
 
+	// Slot 174 (+0x2B8), YRpp's name: how many of the type's pips (type
+	// slot 29) are filled: by Ammo, the stored tiberium against the type's
+	// Storage, the passengers, or the minds controlled (none without a
+	// capture manager), per the type's PipScale; 0 for any other scale.
+	// Rounded to the nearest pip, at least one while anything is held.
+	virtual int GetPipFillLevel() const;
+
 	// Slot 180 (+0x2D0): 1 for a Crewed type, else 0.
 	virtual int GetCrewCount() const;
 
@@ -918,6 +1041,18 @@ public:
 	// Slot 71 (+0x11C): an object the player discovered is forgotten again
 	// unless a human controls its owner.
 	void Undiscover() override;
+
+	// Slot 72 (+0x120), YRpp's name: the object reveals the map around
+	// it for its owner (MapClass::RevealArea1). Not off the playfield,
+	// nor for a MultiplayPassive country outside a campaign. The sight
+	// grows by 1 % per height step (Location.Z over [General]
+	// LeptonsPerSightIncrease, times 10, kept in SightIncrease); a
+	// veteran with the SIGHT veteran ability, or an elite one with
+	// either, multiplies it by [General] VeteranSight (unless 0). The
+	// first argument's low byte goes to RevealArea1 as outerRingsOnly,
+	// cleared when the object has climbed since the last time; the second
+	// as its next flag.
+	void See(unsigned unknown1, unsigned unknown2) override;
 
 	// Slot 79 (+0x13C): never for a slave, a deactivated object, one in a
 	// bunker, or a tethered one standing on a building; else ObjectClass's.
@@ -1140,6 +1275,60 @@ public:
 		SHPStruct * zShape, int zFrame, int zOffsetX, int zOffsetY, unsigned removeFlags) const;
 
 	void SetArchiveTarget(AbstractClass * target);
+
+	// How much this object should want `target` (YRpp's name and
+	// spelling): 0 for a target without a type. Otherwise 100000 plus, with
+	// the owner's coefficients (the type's when the house HasThreatNode,
+	// else [General] Dumb*): for a techno target, the target's weapon
+	// against this one's armor times TargetEffectiveness (negated when the
+	// target is after this one), its type's SpecialThreatValue times
+	// TargetSpecialThreat and, for the owner's chosen enemy,
+	// EnemyHouseThreatBonus; this one's weapon against the target's armor
+	// times MyEffectiveness; the target's health ratio times
+	// TargetStrength; and how far the target is beyond the weapon's range
+	// (GuardRange without a weapon) times TargetDistance. Distances are in
+	// cells from this object, or, quirk kept, in leptons from `coords`
+	// when they are not zero (the range stays in cells).
+	double ThreatCoeffients(ObjectClass const * target, CoordStruct const * coords) const;
+
+	// Whether this object may shoot back at `attacker` (YRpp's name; the
+	// warhead is not read). Never without an attacker or for a type that
+	// may not retaliate, for a slave or a slave master, a drainer of a
+	// computer house, a mind controller that cannot take more, a spawner,
+	// a human's object that has a target, a mission that does not
+	// retaliate, an ally's or disguised attacker, an object without combat
+	// damage or arms, or one whose weapon is ILLEGAL or CANT against it.
+	// For a human house also never: infantry with C4 (or a veteran or
+	// elite with the C4 ability) against a building, a vehicle that
+	// unpacks into an Artillary building, and (unless [General]
+	// PlayerReturnFire) anything but a building off Guard, Area_Guard or
+	// Patrol. Never for a member of a Suicide team, against the parasite
+	// inside it, when a computer's current object target is worth more
+	// (ThreatCoeffients) than the attacker, or when the weapon's warhead
+	// does 1% or less against the attacker's armor.
+	bool CanRetaliateToAttacker(ObjectClass * attacker, WarheadTypeClass * warhead);
+
+	// YRpp's name (YRpp types the answer bool; the function leaves a
+	// double on the x87 stack): 1.0 unless the turret's weapon (slot 253)
+	// Supresses; then 1.0 halved for each square ring around `cell`, from
+	// one cell out to under [CombatDamage] FireSupress cells, whose cell
+	// within the map's coordinate bounds (taken as left, top, width,
+	// height) holds a building allied with the owner.
+	double ShouldSuppress(CellStruct * cell) const;
+
+	// The laser beam weapon `weapon` (slot `weaponIndex`) draws at `target`
+	// (YRpp's name), or null when none could be made: from `coords`, or
+	// from the weapon's FLH (slot 44) when they are zero; to where to aim
+	// at an object (slot 41), else the target's centre (slot 22). An
+	// IsHouseColor weapon draws in the owner's LaserColor with half of it
+	// outside and is marked so; otherwise in its LaserInnerColor and
+	// LaserOuterColor. The spread is LaserOuterSpread, the duration
+	// LaserDuration; it fades from full intensity. A building's beam from
+	// its FLH is drawn as far above as the FLH shows above the building's
+	// drawn position (never below). The target is read unchecked. YRpp
+	// types it ObjectClass *; the function tests its Object flag, so any
+	// AbstractClass is taken here.
+	LaserDrawClass * CreateLaser(AbstractClass * target, int weaponIndex, WeaponTypeClass * weapon, CoordStruct const & coords);
 
 	// Starts the reload timer when ammunition is missing: EmptyReload when
 	// the magazine is empty and the type has one, otherwise Reload plus

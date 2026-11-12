@@ -1,6 +1,38 @@
 #include "game/gameoptionsclass.h"
 
+#include "movie/movie.h"
+#include "text/stricmp.h"
+
 GameOptionsClass GameOptionsClass::Instance;
+
+namespace {
+
+// The place of `name` in a table ended by a null Filename (_stricmp), or
+// -1.
+int MovieIndex(MovieUnlockableInfo const * table, char const * name)
+{
+	for (int index = 0; table[index].Filename != nullptr; ++index) {
+		if (Game_stricmp(name, table[index].Filename) == 0) { // 0x7C8D20
+			return index;
+		}
+	}
+	return -1;
+}
+
+} // namespace
+
+// gamemd 0x5FBF80 GameOptionsClass::UnlockMovie(const char *) (?)
+void GameOptionsClass::UnlockMovie(char const * name)
+{
+	int const soviet = MovieIndex(MovieUnlockableInfo::Soviet, name); // 0x832CA0
+	if (LastUnlockedSovMovie < soviet) { // +0x4C
+		LastUnlockedSovMovie = soviet;
+	}
+	int const allied = MovieIndex(MovieUnlockableInfo::Allied, name); // 0x832C30
+	if (LastUnlockedAllMovie < allied) { // +0x50
+		LastUnlockedAllMovie = allied;
+	}
+}
 
 // gamemd 0x5FB2E0 GameOptionsClass::GetAnimSpeed(int)
 int GameOptionsClass::GetAnimSpeed(int rate) const

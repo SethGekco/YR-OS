@@ -1,6 +1,26 @@
 #include "infantrytype/infantrytypeclass.h"
 
+#include "platform/stricmp.h"
+
 DynamicVectorClass<InfantryTypeClass *> InfantryTypeClass::Array;
+
+// gamemd 0x523C90 InfantryTypeClass::FindIndex(char const *)
+int InfantryTypeClass::FindIndex(char const * name)
+{
+	if (name == nullptr) {
+		return -1;
+	}
+	// The strings at 0x817474 and 0x817694.
+	if (Platform_Stricmp(name, "<none>") == 0 || Platform_Stricmp(name, "none") == 0) { // 0x7C8D20
+		return -1;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8E358
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return i;
+		}
+	}
+	return -1;
+}
 
 // gamemd 0x523C20 InfantryTypeClass::GetFoundationData(bool) const
 CellStruct * InfantryTypeClass::GetFoundationData(bool includeBib) const
@@ -56,3 +76,47 @@ template int VectorClass<InfantryTypeClass const *>::FindItemIndex(InfantryTypeC
 template int VectorClass<InfantryTypeClass const *>::GetItemIndex(InfantryTypeClass const * const *) const;
 // gamemd 0x5128F0 VectorClass<InfantryTypeClass const *>::GetItem(int) const
 template InfantryTypeClass const * VectorClass<InfantryTypeClass const *>::GetItem(int) const;
+
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+
+// gamemd 0x524C70 InfantryTypeClass::GetClassID(ClassID *) const
+long InfantryTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords 0xAE8B33D8, 0x11D2061C, 0x6000A4AC, 0xB55B0508.
+	*id = ClassID{0xAE8B33D8u, 0x061C, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x5247D0 InfantryTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+CoordStruct * InfantryTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
+{
+	CoordStruct where = *source;
+	if (where.Z < MapClass::Instance.GetZPos(where)) { // 0x87F7E8; 0x578080
+		where.Z = MapClass::Instance.GetZPos(where);
+	}
+	*dest = where;
+	return dest;
+}
+
+// gamemd 0x524760 InfantryTypeClass::Dimension2(CoordStruct *) const
+CoordStruct * InfantryTypeClass::Dimension2(CoordStruct * result) const
+{
+	*result = CoordStruct{0x55, 0x55, InitialValues::g_a8f2cc * 2}; // 0xA8F2CC
+	return result;
+}
+
+// gamemd 0x5247B0 InfantryTypeClass::CanUseWaypoint() const
+bool InfantryTypeClass::CanUseWaypoint() const
+{
+	return TechnoTypeClass::CanUseWaypoint(); // a jump to 0x711E80
+}
+
+// gamemd 0x5247C0 InfantryTypeClass::CanAttackMove() const
+bool InfantryTypeClass::CanAttackMove() const
+{
+	return TechnoTypeClass::CanAttackMove(); // a jump to 0x711E90
+}

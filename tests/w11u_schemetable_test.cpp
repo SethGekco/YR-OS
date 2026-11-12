@@ -39,6 +39,9 @@
 // theater's extension as the tree's Theater table holds it.
 #include "convert/colorscheme.h"
 
+#include "w10a_world.h"
+#include "w12u_relit.h"
+
 #include "convert/convertclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
@@ -328,7 +331,11 @@ void TestTable()
 
 	// RecalcLighting: the LightConvert list, the listed schemes of more
 	// than one row, the first GetNumberOfSchemes (2) schemes of each
-	// palette; then the cells and the sidebar.
+	// palette; then the cells (0x4AE4C0, a walk over the map's cells: the
+	// wave 10a world's map, watched through one of its cells) and the
+	// sidebar.
+	static W10a::World world;
+	CellsRelit relit(world.At(5, 5));
 	ColorScheme * const listedMany = new ColorScheme("Many", ColorStruct{1, 2, 3}, FileSystem::TEMPERAT_PAL,
 		FileSystem::TEMPERAT_PAL, 3, true);
 	ColorScheme * const listedOne = new ColorScheme("One", ColorStruct{1, 2, 3}, FileSystem::TEMPERAT_PAL,
@@ -336,13 +343,9 @@ void TestTable()
 	ColorScheme * const loose = new ColorScheme("Loose", ColorStruct{1, 2, 3}, FileSystem::TEMPERAT_PAL,
 		FileSystem::TEMPERAT_PAL, 1, false);
 	LightConvertClass::Array.AddItem(loose->LightConvert);
-	int cells = 0;
-	{
-		Pending::Handler cellLighting(0x4AE4C0, [&cells]() { ++cells; });
-		MapClass::Instance.RedrawBitfield = 2;
-		MapClass::Instance.Redraws = 0;
-		ScenarioClass::RecalcLighting(300, 400, 500, false);
-	}
+	MapClass::Instance.RedrawBitfield = 2;
+	MapClass::Instance.Redraws = 0;
+	ScenarioClass::RecalcLighting(300, 400, 500, false);
 	Check("relight: the LightConvert list", LitWith(loose->LightConvert, 300, 400, 500));
 	Check("relight: a listed scheme of three rows", LitWith(listedMany->LightConvert, 300, 400, 500));
 	Check("relight: not a listed scheme of one row", LitWith(listedOne->LightConvert, 1000, 1000, 1000));
@@ -353,17 +356,14 @@ void TestTable()
 			&& animSchemes->Items[i]->LightConvert->Color1[0] == want;
 	}
 	Check("relight: the first two schemes of each palette (both of Gold, none of Blue)", firstTwo);
-	Check("relight: the cells once, the sidebar redrawn", cells == 1 && MapClass::Instance.Redraws == 1
+	Check("relight: the cells once, the sidebar redrawn", relit.Count() == 1 && MapClass::Instance.Redraws == 1
 		&& MapClass::Instance.RedrawBitfield == 2);
-	{
-		Pending::Handler cellLighting(0x4AE4C0, [&cells]() { ++cells; });
-		MapClass::Instance.RedrawBitfield = 0;
-		ScenarioClass::RecalcLighting(600, 700, 800, true);
-	}
+	MapClass::Instance.RedrawBitfield = 0;
+	ScenarioClass::RecalcLighting(600, 700, 800, true);
 	Check("relight tinted: Color2 and the flag", loose->LightConvert->Color2[0] == 600
 		&& loose->LightConvert->Color2[2] == 800 && loose->LightConvert->Tinted
 		&& LitWith(loose->LightConvert, 300, 400, 500));
-	Check("relight: mode 1 recorded", MapClass::Instance.RedrawBitfield == 1 && cells == 2);
+	Check("relight: mode 1 recorded", MapClass::Instance.RedrawBitfield == 1 && relit.Count() == 2);
 	LightConvertClass::Array.RemoveItem(LightConvertClass::Array.Count - 1);
 	delete loose;
 	delete listedOne;

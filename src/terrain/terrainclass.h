@@ -1,17 +1,35 @@
 #pragma once
 
 #include "object/objectclass.h"
+#include "runtime/vectorclass.h"
+#include "stage/stageclass.h"
 #include "terraintype/terraintypeclass.h"
 
+class ConvertClass;
 struct IStream;
 
 // A terrain object (tree, rock): an ObjectClass followed by its type. Only
 // the kind, the type and the slots converted so far are declared; the rest
 // of its methods (0x71B000-0x71E000) are not converted yet, and it stays
-// abstract (Mark pure). Names from YRpp's TerrainClass.h.
+// abstract (ReceiveDamage pure). Names from YRpp's TerrainClass.h.
 class TerrainClass : public ObjectClass
 {
 public:
+	// Every terrain object: the DynamicVectorClass<TerrainClass*> at
+	// 0xA8E988, bound to the generated initial value.
+	static DynamicVectorClass<TerrainClass *> & Array;
+
+	// The loading path and the tests.
+	TerrainClass() = default;
+
+	// A terrain object of `type` (its Strength the health, unchecked): the
+	// animation stage at 0 with its timer started now, not burning or
+	// crumbling, an id. Placed at the centre of `cell` (height 0, facing
+	// 0) unless it is the zero cell (the CellStruct at 0xB0ECF0); when that
+	// fails it is uninitialized at once. Then the animation timer is
+	// started again, the object joins Array and the target index.
+	TerrainClass(TerrainTypeClass * type, CellStruct const & cell);
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save) and its answer,
 	// nothing else. (No class of the chain packs fields of its own yet:
 	// MERGE.)
@@ -41,9 +59,14 @@ public:
 	// rectangle at +0xD0.
 	void ComputeCRC(CRCEngine & crc) const override;
 
-	// Slot 53 (+0xD4). Pure: TerrainClass's body (0x71C930) is not
-	// converted.
-	bool Limbo() override = 0;
+	// Slot 53 (+0xD4): a terrain object on the map first gives back the
+	// blocked-neighbour counts Unlimbo added around its cell and clears
+	// the object bit (0x40) of the occupation flags of the cell under
+	// Location. Then ObjectClass's Limbo (its answer is this one's), the
+	// cell's attributes worked out again (RecalcAttributes(-1)) and, out of
+	// scenario start-up, the map's zones and subzones redone around the
+	// cell and the radar told.
+	bool Limbo() override;
 
 	// Slot 54 (+0xD8): ObjectClass's body; when that worked, each of the
 	// eight cells around the one under `coords` counts one more blocked
@@ -58,10 +81,11 @@ public:
 	// the ground flags of the cell under `coords` (MapClass::GetCellAt).
 	void UnmarkAllOccupationBits(CoordStruct const & coords) override;
 
-	// Slot 73 (+0x124). Pure: TerrainClass's body (0x71BFB0) moves the
-	// object through MapClass::RemoveContentAt (0x5687F0) and AddContentAt
-	// (0x5683C0), not converted.
-	bool Mark(MarkType mark) override = 0;
+	// Slot 73 (+0x124): ObjectClass's Mark; when that did something the
+	// object leaves its cell's contents (Up) or joins them (Down,
+	// ChangeRedraw), where it also notes again where it is drawn, as
+	// Unlimbo does (+0xD8, +0xDC). True then.
+	bool Mark(MarkType mark) override;
 
 	// Slot 75 (+0x12C): the rectangle the object is drawn in, in view
 	// pixels: the bounds of the shape's first frame joined with those of
@@ -88,13 +112,38 @@ public:
 	// the body is tested by its qualified name.
 	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
 
+	// Slot 69 (+0x114): draws the tree at `location` within `bounds` on
+	// DSurface::Temp, then (with TechnoClass::DrawShadows) its shadow, the
+	// frame half the shape's frame count further on. The frame: an
+	// animated type's stage; a crumbling object's stage plus one; frame 1
+	// below 2 health; else 0. Raised by the object's height
+	// (TacticalClass::AdjustForZ), through the cell's light (made first
+	// when the cell has none) at its terrain brightness; a type that
+	// spawns ore goes through TiberiumPalette at the cell's normal
+	// brightness, 16 pixels higher. Flags 0x2E00 when animated or
+	// crumbling, else 0x4E00; the shadow the same plus 1, through the
+	// cell's light at brightness 1000. Nothing without a shape.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
+
+	// Slot 70 (+0x118): DrawIt's drawing for a second pass: the frame is
+	// the stage plus one while crumbling, else 0 (neither the animated
+	// type nor the health counts), flags 0xE00 and 4 depth units closer
+	// (the shadow: 0x601, 2 closer); the rest as DrawIt.
+	void DrawAgain(Point2D const & location, RectangleStruct const & bounds) const override;
+
+	// (?) 0x87F6BC, YRpp FileSystem::GRFTXT_TIBERIUM_PAL: the palette an
+	// ore-spawning tree is drawn through. Lives here until the file
+	// system's globals have a home (MERGE).
+	static ConvertClass * TiberiumPalette;
+
 	// Slot 91 (+0x16C). Pure: TerrainClass's body (0x71B920) waits for
 	// the AnimClass constructor and MapClass::DamageArea.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
 
+	StageClass Animation;              // +0xAC  YRpp's name (a ProgressTimer there)
 	TerrainTypeClass * Type = nullptr; // +0xC8
 	bool IsBurning = false;            // +0xCC  the terrain object has been ignited
 	bool IsCrumbling = false;          // +0xCD  finish the animation, then go
-	RectangleStruct unknown_rect_D0{}; // +0xD0  YRpp's name; zero until the unconverted constructor (MERGE). Unlimbo keeps a point in its last two words (+0xD8, +0xDC)
+	RectangleStruct unknown_rect_D0{}; // +0xD0  YRpp's name; zero from the constructor. Unlimbo and Mark keep a point in its last two words (+0xD8, +0xDC)
 };

@@ -1301,19 +1301,29 @@ void TestTable()
 	// an empty base plan gets HouseClass::RestartBaseAtConYard
 	// (converted): with a construction yard (a BuildConst type) the base
 	// is centred on the yard's cell and a plan is made (GenerateBaseNodes,
-	// 0x5054B0, a pending seam); one with a plan does not. Off: nothing
-	// more.
+	// 0x5054B0, converted in wave 12b: with a power plant any house can
+	// build and no candidate types, a plan of that one node, moved to the
+	// yard); one with a plan does not. Off: nothing more.
 	{
 		BuildingTypeClass * buildConst[1] = {&f.garage};
 		LentArray<BuildingTypeClass *> lentConst(world.Rules.BuildConst, buildConst, 1);
+		static BuildingTypeClass power;
+		power.OwnerFlags = 0xFFFFFFFFu;
+		power.RequiredHouses = 0xFFFFFFFFu;
+		power.ForbiddenHouses = 0xFFFFFFFFu;
+		power.AIBasePlanningSide = -1;
+		power.ArrayIndex = 21;
+		BuildingTypeClass * buildPower[1] = {&power};
+		LentArray<BuildingTypeClass *> lentPower(world.Rules.BuildPower, buildPower, 1);
 		f.garage.Strength = 500;
 		CoordStruct const savedLocation = stage.ownA.Location;
 		stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
 		setUp(Row{0x1E, nullptr, 1, none});
 		stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
 		Check("kind 0x1E answers true", action.Execute(a, nullptr, nullptr, NoCell));
-		Check("kind 0x1E: an empty base plan is made at the yard", Count(0x5054B0) == 1 && Was(0, 0x5054B0, {P(a)})
-			&& a->Base.Center.X == 3 && a->Base.Center.Y == 4);
+		Check("kind 0x1E: an empty base plan is made at the yard", a->Base.BaseNodes.Count == 1
+			&& a->Base.BaseNodes.Items[0].BuildingTypeIndex == 21 && a->Base.BaseNodes.Items[0].MapCoords.X == 3
+			&& a->Base.BaseNodes.Items[0].MapCoords.Y == 4 && a->Base.Center.X == 3 && a->Base.Center.Y == 4);
 		setUp(Row{0x1E, nullptr, 1, none});
 		a->Base.BaseNodes.Count = 1;
 		Check("kind 0x1E: a house with a plan keeps it", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty()

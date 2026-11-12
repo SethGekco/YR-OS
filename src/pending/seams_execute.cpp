@@ -28,24 +28,6 @@ void sub_72DDB0()
 	Pending::Call<void>(0x72DDB0);
 }
 
-// pending 0x72DEF0 sub_72DEF0()
-void sub_72DEF0()
-{
-	Pending::Call<void>(0x72DEF0);
-}
-
-// pending 0x6842F0 sub_6842F0(bool)
-void sub_6842F0(bool flag)
-{
-	Pending::Call<void>(0x6842F0, flag);
-}
-
-// pending 0x5BF260 sub_5BF260(int, int, int, int, int)
-void sub_5BF260(int movie, int theme, int first, int second, int third)
-{
-	Pending::Call<void>(0x5BF260, movie, theme, first, second, third);
-}
-
 // pending 0x5BF390 sub_5BF390(int, bool)
 void sub_5BF390(int movie, bool pause)
 {

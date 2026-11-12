@@ -125,7 +125,7 @@ bool TeamClass::CanAddMember(FootClass * foot, int * entryIndex, bool force)
 	if (!foot->RecruitableB && Type->Autocreate && !exempt) { // +0x422
 		return false;
 	}
-	if (Seam::FootClass_sub_4E0080(foot)) {
+	if (foot->sub_4E0080()) {
 		return false;
 	}
 	if (foot->IsDraining()) { // 0x70FEB0
@@ -341,24 +341,6 @@ void TeamClass::BeginMoving()
 	StepCompleted = true;
 }
 
-namespace
-{
-
-// RulesClass +0x14E8 (YRpp SuspendDelay, minutes). MERGE: RulesClass does
-// not declare it yet; without it the delay is 0.
-template<class Rules>
-double Suspend_Delay(Rules const * rules)
-{
-	if constexpr (requires { rules->SuspendDelay; }) {
-		return rules->SuspendDelay;
-	} else {
-		(void)rules;
-		return 0.0;
-	}
-}
-
-} // namespace
-
 // gamemd 0x6EC250 TeamClass::SuspendTeams(int, HouseClass *) (?)
 void TeamClass::SuspendTeams(int priority, HouseClass * house)
 {
@@ -374,7 +356,7 @@ void TeamClass::SuspendTeams(int priority, HouseClass * house)
 		team->NeedsToDisappear = true;
 		// The timer's clock word receives an uninitialized stack word in
 		// the original; it carries no data.
-		int const frames = FPU::Ftol(Suspend_Delay(RulesClass::Instance) * 900.0); // 0x7E27F8
+		int const frames = FPU::Ftol(RulesClass::Instance->SuspendDelay * 900.0); // +0x14E8 (minutes); 0x7E27F8
 		team->IsSuspended = true;
 		team->SuspendTimer.StartTime = Unsorted::CurrentFrame; // +0x64
 		team->SuspendTimer.TimeLeft = frames;

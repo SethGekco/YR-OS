@@ -734,3 +734,111 @@ bool DisplayClass::ProcessClickCoords(Point2D const * pixel, CellStruct * cell, 
 	}
 	return true;
 }
+
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+#include "radar/radarclass.h"
+#include "ui/wwmouseclass.h"
+
+namespace {
+
+// The zero cell at 0x8A03F8 (storage nothing initializes): no placement.
+bool IsZeroCell(CellStruct const & cell)
+{
+	return cell.X == InitialValues::g_8a03f8 && cell.Y == InitialValues::g_8a03fa;
+}
+
+} // namespace
+
+// gamemd 0x4A9070 DisplayClass::PassesShroudCheck(ObjectTypeClass *, int, CellStruct const *, CellStruct const *) const (?)
+bool DisplayClass::PassesShroudCheck(ObjectTypeClass * type, int houseIndex, CellStruct const * foundation,
+	CellStruct const * center) const
+{
+	HouseClass const * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (player == nullptr || houseIndex != player->ArrayIndex) { // +0x30
+		return true;
+	}
+	if (Unsorted::ArmageddonMode || foundation == nullptr || IsZeroCell(*center)) { // 0xA8ED6B
+		return true;
+	}
+	if (type == nullptr || type->WhatAmI() != AbstractType::BuildingType) { // slot 11
+		return true;
+	}
+	BuildingTypeClass const * const building = static_cast<BuildingTypeClass const *>(type);
+	int const height = building->GetFoundationHeight(false); // 0x45ECA0
+	int const width = building->GetFoundationWidth();        // 0x45EC90
+	int const left = center->X;
+	int const top = center->Y;
+	for (int x = left; x < left + width; ++x) {
+		for (int y = top; y < top + height; ++y) {
+			CoordStruct coords{static_cast<short>(x) * 0x100 + 0x80, static_cast<short>(y) * 0x100 + 0x80, 0};
+			coords.Z = MapClass::Instance.GetZPos(coords); // 0x578080
+			if (MapClass::Instance.IsLocationShrouded(coords)) { // 0x586360
+				return building->ToTile != nullptr; // +0xE58
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x4A91B0 DisplayClass::SetCursorPos(CellStruct *, CellStruct const *) (?)
+CellStruct * DisplayClass::SetCursorPos(CellStruct * result, CellStruct const * cell)
+{
+	CellStruct where = *cell;
+	if (IsZeroCell(where)) {
+		Point2D mouse{};
+		WWMouseClass::Instance->GetCoords(&mouse); // 0x887640, slot 13
+		RectangleStruct const & view = DSurface::ViewBounds; // 0x886FA0
+		if (mouse.X < view.X || mouse.X >= view.X + view.Width || mouse.Y < view.Y || mouse.Y >= view.Y + view.Height) {
+			WWMouseClass::Instance->GetCoords(&mouse);
+			Point2D const relative{mouse.X - view.X, mouse.Y - view.Y};
+			CellStruct found{};
+			where = *TacticalClass::Instance->CoordsToCell(&found, &relative); // 0x887324, 0x6D6590
+		} else {
+			WWMouseClass::Instance->GetCoords(&mouse);
+			CellStruct found{};
+			CellStruct const under = *RadarClass::Instance.CellAtPixel(&found, &mouse); // 0x653760 on 0x87F7E8
+			if (!IsZeroCell(under)) {
+				where = under;
+			}
+		}
+	}
+
+	if (CurrentFoundation_Data == nullptr) { // +0x117C
+		*result = CurrentFoundation_CenterCell; // +0x1174
+		CurrentFoundation_CenterCell = where;
+		return result;
+	}
+	if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
+		CellStruct const corner = where + CurrentFoundation_TopLeftOffset; // +0x1178, 16-bit sums
+		CellStruct adjusted{};
+		CellStruct const * const answer =
+			TacticalClass::Instance->GetPlacementCell(&adjusted, &corner, CurrentFoundation_Data); // 0x6DA360
+		where = CellStruct{static_cast<short>(answer->X - CurrentFoundation_TopLeftOffset.X),
+			static_cast<short>(answer->Y - CurrentFoundation_TopLeftOffset.Y)};
+	}
+	if (where.X == CurrentFoundation_CenterCell.X && where.Y == CurrentFoundation_CenterCell.Y) {
+		*result = where;
+		return result;
+	}
+
+	CellStruct const old = CurrentFoundation_CenterCell;
+	if (CurrentFoundation_Data != nullptr) {
+		if (!IsZeroCell(CurrentFoundation_CenterCell)) {
+			CellStruct const corner = CurrentFoundation_CenterCell + CurrentFoundation_TopLeftOffset;
+			MarkFoundation(&corner, false); // 0x4A95A0
+		}
+		if (!IsZeroCell(where)) {
+			CellStruct const corner = where + CurrentFoundation_TopLeftOffset;
+			MarkFoundation(&corner, true);
+		}
+	}
+	CurrentFoundation_CenterCell = where;
+	CellStruct const corner = CurrentFoundation_CenterCell + CurrentFoundation_TopLeftOffset;
+	PlacementNearBase = PassesProximityCheck(CurrentBuildingType, CurrentBuildingOwnerArrayIndex, // +0x11A8, +0x11AC
+		CurrentFoundation_Data, &corner); // 0x4A8EB0; +0x1180
+	PlacementUnshrouded = PassesShroudCheck(CurrentBuildingType, CurrentBuildingOwnerArrayIndex,
+		CurrentFoundation_Data, &corner); // 0x4A9070; +0x1181
+	*result = old;
+	return result;
+}

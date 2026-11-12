@@ -342,7 +342,7 @@ bool TeamTypeClass::LoadFromINI(INIClass * ini)
 	char const * const section = ID;
 	// The house: the owner's country index is the default.
 	int const current = Owner != nullptr ? Owner->Type->ArrayIndex : -1; // +0xC4; +0x34, +0xB8
-	int const house = Seam::INIClass_ReadHouseType(ini, section, "House", current); // 0x475540; 0x8173E8
+	int const house = ini->ReadHouseType(section, "House", current); // 0x475540; 0x8173E8
 	if (HouseClass::Index_IsMP(house)) { // 0x510F60
 		idxHouse = house; // +0xC8
 		Owner = nullptr;
@@ -437,7 +437,7 @@ bool TeamTypeClass::SaveToINI(INIClass * ini)
 	ini->WriteBool(section, "Full", Full);
 	ini->WriteBool(section, "Annoyance", Annoyance);
 	ini->WriteBool(section, "GuardSlower", GuardSlower);
-	Seam::INIClass_WriteHouseType(ini, section, "House", house); // 0x475610
+	ini->WriteHouseType(section, "House", house); // 0x475610
 	ini->WriteBool(section, "Recruiter", Recruiter);
 	ini->WriteBool(section, "Autocreate", Autocreate);
 	ini->WriteBool(section, "Prebuild", Prebuild);
@@ -521,7 +521,7 @@ long TeamTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	ConstructNoInit(); // 0x410960, then the vtables
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));      // +0xC4; 0x6CF240 on 0xB0C110
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Tag));        // +0xD0
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&ScriptType)); // +0xE0

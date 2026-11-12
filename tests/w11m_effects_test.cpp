@@ -14,13 +14,15 @@
 //
 // Expected values by hand from the pseudocode and the disassembly. The
 // lighting of the scenario (ScenarioClass::UpdateLighting 0x53C280,
-// separately verified) ends in the cells' lighting (0x4AE4C0, pending): a
-// handler there counts the relightings. What a relit cell holds is worked out by CellClass's own
+// separately verified) ends in the cells' lighting (0x4AE4C0, a walk over
+// the map's cells): a probe cell of the walk counts the relightings
+// (tests/w12u_relit.h). What a relit cell holds is worked out by CellClass's own
 // (separately verified) lighting: the tests check which cells were relit
 // and that the deferred way gives what the immediate one gives. The random
 // numbers are drawn from a copy of the scenario's generator; the legal
 // cells are asked of MapClass::CoordinatesLegal (separately verified).
 #include "w11y_common.h"
+#include "w12u_relit.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -97,8 +99,7 @@ void TestStart()
 	// defeated: no live house is outside the owner's alliance.
 	owner.Allies = (1u << 0) | (1u << 2);
 	beaten.Defeated = true;
-	int lit = 0;
-	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; });
+	CellsRelit relit(world.At(5, 5)); // the cells' lighting, 0x4AE4C0
 	int const events = RadarEventClass::Array.Count;
 
 	ResetStorm();
@@ -115,14 +116,14 @@ void TestStart()
 			&& friendOfOwner.RadarBlackoutTimer.TimeLeft == 0 && beaten.RadarBlackoutTimer.TimeLeft == 0
 			&& !owner.RecheckRadar && !friendOfOwner.RecheckRadar);
 	Check("start: the player rechecks the radar", player.RecheckRadar);
-	CheckIs("start: the scenario's lighting is updated once", lit, 1);
+	CheckIs("start: the scenario's lighting is updated once", relit.Count(), 1);
 
 	// Quirk kept: a second call during the storm moves its place and owner
 	// and does nothing else.
 	LightningStorm::Start(50, 0, CellStruct{8, 8}, &beaten);
 	Check("start during a storm: place and owner taken, nothing else", LightningStorm::Coords.X == 8
 		&& LightningStorm::Coords.Y == 8 && LightningStorm::Owner == &beaten && LightningStorm::Duration == 300
-		&& lit == 1 && RadarEventClass::Array.Count == events + 1);
+		&& relit.Count() == 1 && RadarEventClass::Array.Count == events + 1);
 
 	// With no owner every house that is not defeated loses its radar
 	// (while no super weapon launch is muted).
@@ -145,10 +146,10 @@ void TestStart()
 	// Deferred: only booked, the sooner start winning; the duration is
 	// always the latest.
 	ResetStorm();
-	lit = 0;
+	relit.Reset();
 	LightningStorm::Start(70, 30, CellStruct{5, 5}, nullptr);
 	Check("deferred: booked", !LightningStorm::Active && LightningStorm::Deferment == 30 && LightningStorm::Duration == 70
-		&& lit == 0);
+		&& relit.Count() == 0);
 	LightningStorm::Start(80, 40, CellStruct{5, 5}, nullptr);
 	Check("deferred: a later start does not move it", LightningStorm::Deferment == 30 && LightningStorm::Duration == 80);
 	LightningStorm::Start(90, 20, CellStruct{5, 5}, nullptr);

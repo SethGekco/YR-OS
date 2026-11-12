@@ -1,0 +1,1255 @@
+// TeamClass: the script steps of wave 12b (upper range) and the quarry
+// table.
+// VERIFIES 0x645BB0
+// VERIFIES 0x6ED090
+// VERIFIES 0x6ECCE0
+// VERIFIES 0x6ED7E0
+// VERIFIES 0x6EFC70
+// VERIFIES 0x6EFE60
+// VERIFIES 0x6F0130
+// VERIFIES 0x6EE800
+// VERIFIES 0x6EF700
+// VERIFIES 0x6EFA10
+// VERIFIES 0x6EE1B0
+// VERIFIES 0x6EE1D0
+// VERIFIES 0x6ED4D0
+// VERIFIES 0x6EA0D0
+//
+// Expected values by hand from the pseudocode and the disassembly. The
+// members are recorders (tests/fakes.h): SetTarget and SetDestination record
+// and leave the fields alone; GreatestThreat (slot 241) is answered by the
+// test's member. Fire_SW is the real one: what it launches is the
+// ClickFire seam (0x6CB920), whose handler records it. The places the
+// scout, gather and regroup steps move to are the real NearByLocation's
+// answer for the cell worked out by hand (a model); which scout node and
+// which random direction are the scenario's random numbers drawn again
+// from a copy (a model).
+#include "w10a_world.h"
+
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "display/displayclass.h"
+#include "house/houseclass.h"
+#include "runtime/math.h"
+#include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "super/superclass.h"
+#include "super/superweapontypeclass.h"
+#include "team/quarry.h"
+#include "team/scriptclass.h"
+#include "team/scripttypeclass.h"
+#include "team/taskforceclass.h"
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
+#include "unittype/unittypeclass.h"
+#include "types/weapontypeclass.h"
+
+#include <cmath>
+#include <cstdlib>
+#include <initializer_list>
+#include <vector>
+
+using namespace W10a;
+
+namespace {
+
+World * theWorld = nullptr;
+
+// A team member whose greatest threat (slot 241) the test answers.
+class Member : public FakeUnit
+{
+public:
+	AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy) override
+	{
+		++ThreatsAsked;
+		LastThreat = threat;
+		LastThreatCoords = *coords;
+		LastOnlyEnemy = onlyTargetHouseEnemy;
+		return Threat;
+	}
+	int ThreatsAsked = 0;
+	unsigned LastThreat = 0xFFFFFFFFu;
+	CoordStruct LastThreatCoords{-1, -1, -1};
+	bool LastOnlyEnemy = false;
+	AbstractClass * Threat = nullptr;
+};
+
+CoordStruct Center(int x, int y)
+{
+	return CoordStruct{x * 256 + 128, y * 256 + 128, 0};
+}
+
+// The objects every test shares: never deleted.
+struct Fixture
+{
+	Fixture()
+	{
+		me.ArrayIndex = 0;
+		enemy.ArrayIndex = 1;
+		me.Type = &country;
+		enemy.Type = &country;
+		follower->SpeedType = 2;
+		follower->LeadershipRating = 1;
+		leader->SpeedType = 2;
+		leader->LeadershipRating = 5;
+		force.CountEntries = 1;
+		force.Entries[0] = TaskForceEntryStruct{2, follower};
+		teamType.TaskForce = &force;
+		script.Type = scriptType;
+		script.CurrentMission = -1;
+		for (int kind = 0; kind < 5; ++kind) {
+			kinds[kind].Type = kind;
+			kinds[kind].RechargeTime = 100;
+			supers[kind].Type = &kinds[kind];
+			supers[kind].Owner = &me;
+			supers[kind].CustomChargeTime = -1;
+			supers[kind].IsPresent = true;
+		}
+	}
+
+	HouseTypeClass country;
+	HouseClass me;
+	HouseClass enemy;
+	UnitTypeClass * follower = new UnitTypeClass;
+	UnitTypeClass * leader = new UnitTypeClass;
+	TaskForceClass force;
+	TeamTypeClass teamType;
+	ScriptTypeClass * scriptType = new ScriptTypeClass;
+	ScriptClass script;
+	SuperWeaponTypeClass kinds[5];
+	SuperClass supers[5]{};
+};
+
+Fixture * fx = nullptr;
+
+// A live, initiated member of `fx->me` at the centre of cell (x, y) that
+// takes queued missions without starting them.
+void Ready(Member & member, int x, int y, UnitTypeClass * type)
+{
+	member.Type = type;
+	member.Owner = &fx->me;
+	member.IsAlive = true;
+	member.Health = 100;
+	member.InLimbo = false;
+	member.IsInitiated = true;
+	member.Location = Center(x, y);
+	member.Ready = false;
+	member.CurrentMission = Mission::Guard;
+	member.QueuedMission = Mission::None;
+}
+
+void Setup(TeamClass & team)
+{
+	team.Type = &fx->teamType;
+	team.Owner = &fx->me;
+	team.CurrentScript = &fx->script;
+	team.StepCompleted = false;
+}
+
+void Link(TeamClass & team, std::initializer_list<Member *> members)
+{
+	FootClass ** next = &team.FirstUnit;
+	team.TotalObjects = 0;
+	for (Member * member : members) {
+		*next = member;
+		member->Team = &team;
+		next = &member->NextTeamMember;
+		++team.TotalObjects;
+	}
+	*next = nullptr;
+}
+
+void Unlink(TeamClass & team)
+{
+	for (FootClass * member = team.FirstUnit; member != nullptr;) {
+		FootClass * const next = member->NextTeamMember;
+		member->NextTeamMember = nullptr;
+		member->Team = nullptr;
+		member = next;
+	}
+	team.FirstUnit = nullptr;
+}
+
+ScriptActionNode Node(int action, int argument)
+{
+	ScriptActionNode node;
+	node.Action = action;
+	node.Argument = argument;
+	return node;
+}
+
+bool Same(CoordStruct const & a, CoordStruct const & b)
+{
+	return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+}
+
+// --- 0x645BB0 ---------------------------------------------------------------
+
+void TestQuarry()
+{
+	unsigned const expected[13] = {0, 0, 0x20, 0x40, 0x8, 0x10, 0x1000, 0x2000, 0, 0x800, 0x8000, 0x10000, 0};
+	bool all = true;
+	for (int quarry = 0; quarry < 13; ++quarry) {
+		all = all && QuarryToThreat(quarry) == expected[quarry];
+	}
+	Check("quarry: the table, 1 and 8 and past 11 none", all);
+	Check("quarry: a negative quarry, none", QuarryToThreat(-1) == 0);
+}
+
+// --- 0x6ED090 ---------------------------------------------------------------
+
+void TestAttackQuarry()
+{
+	World & world = *theWorld;
+	Member a;
+	Member b;
+	CellClass * const cell = &world.At(8, 8);
+	ScriptActionNode node = Node(0, 5);
+	fx->teamType.OnlyTargetHouseEnemy = true;
+	{
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.Threat = cell;
+		Link(team, {&a, &b});
+		team.Step_AttackQuarry(&node, true);
+		Check("attack quarry: the leader asked once, vehicles (0x10), from where it stands, the enemy only",
+			b.ThreatsAsked == 1 && a.ThreatsAsked == 0 && b.LastThreat == 0x10 && Same(b.LastThreatCoords, b.Location)
+				&& b.LastOnlyEnemy);
+		Check("attack quarry: the threat is the target", team.QueuedFocus == cell && team.Focus == cell);
+		Check("attack quarry: members needing no ammunition: not done", !team.StepCompleted);
+		Check("attack quarry: the team attacks", a.LastTargetSet == cell && b.LastTargetSet == cell
+			&& a.QueuedMission == Mission::Attack);
+		Unlink(team);
+	}
+	{
+		// A queued focus already: nobody is asked.
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.ThreatsAsked = 0;
+		Link(team, {&a, &b});
+		team.QueuedFocus = cell;
+		team.Step_AttackQuarry(&node, false);
+		Check("attack quarry: with a queued focus nobody is asked, not done", b.ThreatsAsked == 0 && !team.StepCompleted);
+		Unlink(team);
+	}
+	{
+		// No threat: done.
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.Threat = nullptr;
+		Link(team, {&a, &b});
+		team.Step_AttackQuarry(&node, true);
+		Check("attack quarry: no threat: done", team.QueuedFocus == nullptr && team.StepCompleted);
+		Unlink(team);
+	}
+	{
+		// Members that need ammunition and have none: done.
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.Threat = cell;
+		fx->follower->Ammo = 1;
+		fx->leader->Ammo = 1;
+		a.Ammo = 0;
+		b.Ammo = 0;
+		Link(team, {&a, &b});
+		team.Step_AttackQuarry(&node, true);
+		Check("attack quarry: nobody with ammunition: target taken, done", team.QueuedFocus == cell && team.StepCompleted);
+		b.Ammo = 2;
+		team.StepCompleted = false;
+		team.Step_AttackQuarry(&node, false);
+		Check("attack quarry: one with ammunition: not done", !team.StepCompleted);
+		fx->follower->Ammo = 0;
+		fx->leader->Ammo = 0;
+		Unlink(team);
+	}
+	{
+		// No members: done.
+		TeamClass team;
+		Setup(team);
+		team.Step_AttackQuarry(&node, true);
+		Check("attack quarry: no members: done", team.StepCompleted);
+	}
+	fx->teamType.OnlyTargetHouseEnemy = false;
+}
+
+// --- 0x6ECCE0 ---------------------------------------------------------------
+
+void TestPatrol()
+{
+	World & world = *theWorld;
+	CellStruct const savedWaypoint = world.Scenario.Waypoints[3];
+	world.Scenario.Waypoints[3] = CellStruct{9, 9};
+	CellClass * const waypoint = &world.At(9, 9);
+	ScriptActionNode node = Node(16, 3);
+	Member a;
+	Member b;
+	Member enemy;
+	Ready(enemy, 10, 9, fx->follower);
+	enemy.Owner = &fx->enemy;
+	int const savedFrame = Unsorted::CurrentFrame;
+
+	// Frame 101: no scan (PatrolScan 0.016: Ftol(14.4) = 14 frames). The
+	// waypoint is the target, a cell: the team moves.
+	world.Rules.PatrolScan = 0.016;
+	Unsorted::CurrentFrame = 101;
+	{
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.Threat = &enemy;
+		Link(team, {&a, &b});
+		team.Step_PatrolToWaypoint(&node, true);
+		Check("patrol: the waypoint is the target", team.QueuedFocus == waypoint && team.Focus == waypoint);
+		Check("patrol: no scan off the period", b.ThreatsAsked == 0);
+		Check("patrol: moving to it", a.LastDestinationSet == waypoint && b.LastDestinationSet == waypoint
+			&& a.TargetsSet == 0);
+
+		// Frame 112: the leader scans for any threat (1) from where it
+		// stands, not only the enemy's; the threat, an object, is attacked.
+		Unsorted::CurrentFrame = 112;
+		team.Step_PatrolToWaypoint(&node, false);
+		Check("patrol: the leader scans on the period", b.ThreatsAsked == 1 && a.ThreatsAsked == 0 && b.LastThreat == 1
+			&& Same(b.LastThreatCoords, b.Location) && !b.LastOnlyEnemy);
+		Check("patrol: the threat is the target", team.QueuedFocus == &enemy && team.Focus == &enemy);
+		Check("patrol: attacking it", a.LastTargetSet == &enemy && b.LastTargetSet == &enemy);
+		Unlink(team);
+	}
+	{
+		// A scan without a threat: the waypoint focus stays.
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.Threat = nullptr;
+		b.ThreatsAsked = 0;
+		Link(team, {&a, &b});
+		Unsorted::CurrentFrame = 112;
+		team.Step_PatrolToWaypoint(&node, true);
+		Check("patrol: no threat, the waypoint stays", b.ThreatsAsked == 1 && team.QueuedFocus == waypoint
+			&& team.Focus == waypoint);
+		// Another focus: the target goes.
+		team.Focus = &world.At(8, 8);
+		team.Step_PatrolToWaypoint(&node, false);
+		Check("patrol: no threat, another focus: no target", b.ThreatsAsked == 2 && team.QueuedFocus == nullptr);
+		Unlink(team);
+	}
+	{
+		// Without a focus the waypoint is the target again, unless the
+		// step's argument is 702 or more.
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Link(team, {&a});
+		Unsorted::CurrentFrame = 101;
+		team.Step_PatrolToWaypoint(&node, false);
+		Check("patrol: no focus, a step argument of 0: the waypoint", team.QueuedFocus == waypoint);
+		ScriptTypeClass * const type = fx->scriptType;
+		ScriptActionNode const savedAction = type->ScriptActions[0];
+		int const savedCount = type->ActionsCount;
+		type->ScriptActions[0] = Node(16, 702);
+		type->ActionsCount = 1;
+		fx->script.CurrentMission = 0;
+		TeamClass other;
+		Setup(other);
+		Link(other, {&a});
+		other.Step_PatrolToWaypoint(&node, false);
+		Check("patrol: no focus, a step argument of 702: no target", other.QueuedFocus == nullptr);
+		fx->script.CurrentMission = -1;
+		type->ScriptActions[0] = savedAction;
+		type->ActionsCount = savedCount;
+		Unlink(other);
+	}
+	world.Rules.PatrolScan = 0.0;
+	Unsorted::CurrentFrame = savedFrame;
+	world.Scenario.Waypoints[3] = savedWaypoint;
+}
+
+// --- 0x6ED7E0 ---------------------------------------------------------------
+
+void TestDoMission()
+{
+	World & world = *theWorld;
+	world.Rules.Stray = 512;
+	CellClass * const spawn = &world.At(6, 6);
+	ScriptActionNode hunt = Node(11, static_cast<int>(Mission::Hunt));
+	{
+		Member a;
+		Member b;
+		// An idle member takes the mission; one already on it is left.
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->follower);
+		b.CurrentMission = Mission::Hunt;
+		a.ArchiveTarget = &world.At(1, 1);
+		Link(team, {&a, &b});
+		team.Step_DoMission(&hunt, true);
+		Check("do mission: queued", a.QueuedMission == Mission::Hunt);
+		Check("do mission: target, destination and archive target dropped", a.TargetsSet == 1 && a.LastTargetSet == nullptr
+			&& a.DestinationsSet == 1 && a.LastDestinationSet == nullptr && a.ArchiveTarget == nullptr);
+		Check("do mission: one on it is left alone", b.QueuedMission == Mission::None && b.TargetsSet == 0
+			&& b.DestinationsSet == 0);
+		Check("do mission: never done", !team.StepCompleted);
+		Unlink(team);
+	}
+	{
+		Member a;
+		Member b;
+		// A Guard step leaves an unloading member alone; a member with a
+		// target or a destination is left too.
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->follower);
+		a.CurrentMission = Mission::Unload;
+		b.Target = &world.At(2, 9);
+		Link(team, {&a, &b});
+		ScriptActionNode guard = Node(11, static_cast<int>(Mission::Guard));
+		team.Step_DoMission(&guard, true);
+		Check("do mission: guard leaves an unloading member", a.QueuedMission == Mission::None && a.TargetsSet == 0);
+		Check("do mission: a member with a target is left", b.QueuedMission == Mission::None && b.TargetsSet == 0);
+		b.Target = nullptr;
+		b.Destination = &world.At(2, 9);
+		team.Step_DoMission(&hunt, true);
+		Check("do mission: a member with a destination is left", b.QueuedMission == Mission::None && b.DestinationsSet == 0);
+		Check("do mission: the unloading one takes another mission", a.QueuedMission == Mission::Hunt);
+		b.Destination = nullptr;
+		Unlink(team);
+	}
+	{
+		Member a;
+		Member b;
+		// Farther than twice the stray distance (1,024): back to the spawn
+		// cell, then to the cell sub_4DA020 gives for it (the same cell).
+		// Not for Area_Guard.
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 11, 6, fx->follower);  // 1,280 away
+		Ready(b, 9, 6, fx->follower);   // 768 away
+		Link(team, {&a, &b});
+		team.Step_DoMission(&hunt, true);
+		Check("do mission: far: sent back twice, moving", a.QueuedMission == Mission::Move && a.DestinationsSet == 2
+			&& a.LastDestinationSet == spawn && a.TargetsSet == 0);
+		Check("do mission: near enough: the mission", b.QueuedMission == Mission::Hunt);
+		Ready(a, 11, 6, fx->follower);
+		a.DestinationsSet = 0;
+		ScriptActionNode area = Node(11, static_cast<int>(Mission::Area_Guard));
+		team.Step_DoMission(&area, true);
+		Check("do mission: far, Area_Guard: the mission", a.QueuedMission == Mission::Area_Guard && a.DestinationsSet == 1
+			&& a.LastDestinationSet == nullptr);
+		Unlink(team);
+	}
+	{
+		Member a;
+		Member b;
+		// Stragglers: one within the stray distance is initiated and takes
+		// the mission; one beyond it is sent to the spawn cell.
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 7, 6, fx->follower);   // 256 away
+		Ready(b, 9, 6, fx->follower);   // 768 away
+		a.IsInitiated = false;
+		b.IsInitiated = false;
+		a.DestinationsSet = 0;
+		b.DestinationsSet = 0;
+		Link(team, {&a, &b});
+		team.Step_DoMission(&hunt, true);
+		Check("do mission: a near straggler joins and takes the mission", a.IsInitiated && a.QueuedMission == Mission::Hunt);
+		Check("do mission: a far straggler gathers", !b.IsInitiated && b.QueuedMission == Mission::Move
+			&& b.DestinationsSet == 1 && b.LastDestinationSet == spawn);
+		Unlink(team);
+	}
+	world.Rules.Stray = 0;
+}
+
+// --- 0x6EFC70, 0x6EFE60, 0x6F0130 -------------------------------------------
+
+struct Fired
+{
+	SuperClass * Super;
+	bool IsPlayer;
+	CellStruct Cell;
+};
+
+void ResetSupers()
+{
+	for (SuperClass & super : fx->supers) {
+		super.IsPresent = true;
+		super.IsReady = false;
+		super.RechargeTimer.StartTime = -1;
+		super.RechargeTimer.TimeLeft = 0;
+	}
+	fx->me.PowerOutput = 0;
+	fx->me.PowerDrain = 0;
+}
+
+void TestSuperSteps()
+{
+	World & world = *theWorld;
+	std::vector<Fired> fired;
+	Pending::Handler click(0x6CB920, [&fired](SuperClass * super, bool isPlayer, CellStruct const * cell) -> bool {
+		fired.push_back(Fired{super, isPlayer, *cell});
+		return true;
+	});
+	HouseClass & me = fx->me;
+	for (SuperClass & super : fx->supers) {
+		me.Supers.AddItem(&super);
+	}
+	float const savedPercent = world.Rules.AIMinorSuperReadyPercent;
+	world.Rules.AIMinorSuperReadyPercent = 0.25f;
+	int const savedFrame = Unsorted::CurrentFrame;
+	Unsorted::CurrentFrame = 101;
+	ScriptActionNode node = Node(0, 0);
+	Member a;
+	Member b;
+	CellClass * const spawn = &world.At(6, 7);
+
+	// Iron curtain: ready, full power: fired at the spawn cell, by its
+	// kind (1) as the index, which here is its place too.
+	ResetSupers();
+	{
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 6, 6, fx->follower);
+		Link(team, {&a});
+		fx->supers[1].IsReady = true;
+		team.Step_IronCurtainMe(&node, true);
+		Check("curtain: fired at the spawn cell, done", fired.size() == 1 && fired[0].Super == &fx->supers[1]
+			&& !fired[0].IsPlayer && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7 && team.StepCompleted);
+
+		// Quirk: the kind is the index. The curtain's place taken by
+		// another weapon fires that one.
+		fired.clear();
+		team.StepCompleted = false;
+		std::swap(me.Supers.Items[1], me.Supers.Items[2]);
+		fx->supers[2].IsReady = true;
+		team.Step_IronCurtainMe(&node, true);
+		Check("curtain: the kind as the index fires what is there", fired.size() == 1 && fired[0].Super == &fx->supers[2]);
+		std::swap(me.Supers.Items[1], me.Supers.Items[2]);
+		fx->supers[2].IsReady = false;
+
+		// Low power: not fired; 30 of 100 frames left (0.3 > 0.75? no):
+		// waiting.
+		fired.clear();
+		team.StepCompleted = false;
+		me.PowerOutput = 50;
+		me.PowerDrain = 100;
+		fx->supers[1].RechargeTimer.StartTime = 100;
+		fx->supers[1].RechargeTimer.TimeLeft = 31; // 31 - 1 frame = 30 left
+		team.Step_IronCurtainMe(&node, false);
+		Check("curtain: low power: not fired, waiting", fired.empty() && !team.StepCompleted);
+		// 80 left: 0.8 > 0.75: done.
+		fx->supers[1].RechargeTimer.TimeLeft = 81;
+		team.Step_IronCurtainMe(&node, false);
+		Check("curtain: 80 of 100 left: done", fired.empty() && team.StepCompleted);
+		// Exactly 0.75 left is still waiting.
+		team.StepCompleted = false;
+		fx->supers[1].RechargeTimer.TimeLeft = 76;
+		team.Step_IronCurtainMe(&node, false);
+		Check("curtain: 75 of 100 left: waiting", !team.StepCompleted);
+		// Not ready and not present: done.
+		fx->supers[1].IsReady = false;
+		fx->supers[1].IsPresent = false;
+		me.PowerOutput = 0;
+		me.PowerDrain = 0;
+		team.Step_IronCurtainMe(&node, false);
+		Check("curtain: not present: done", fired.empty() && team.StepCompleted);
+		Unlink(team);
+	}
+	{
+		// No curtain among the weapons, or no members: done.
+		ResetSupers();
+		TeamClass team;
+		Setup(team);
+		team.Step_IronCurtainMe(&node, true);
+		Check("curtain: no members: done", team.StepCompleted);
+		team.StepCompleted = false;
+		Ready(a, 6, 6, fx->follower);
+		Link(team, {&a});
+		fx->kinds[1].Type = 9;
+		team.Step_IronCurtainMe(&node, true);
+		Check("curtain: no curtain: done", team.StepCompleted && fired.empty());
+		fx->kinds[1].Type = 1;
+		Unlink(team);
+	}
+
+	// Chronoshift to the leader's threat (quarry 5, the enemy only): the
+	// sphere (kind 3) at the spawn cell, the warp (kind 4) at the threat.
+	ResetSupers();
+	fired.clear();
+	Member target;
+	Ready(target, 10, 4, fx->follower);
+	target.Owner = &fx->enemy;
+	fx->teamType.OnlyTargetHouseEnemy = true;
+	{
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		b.Threat = &target;
+		b.ThreatsAsked = 0;
+		Link(team, {&a, &b});
+		fx->supers[3].IsReady = true;
+		ScriptActionNode quarry = Node(0, 5);
+		team.Step_ChronoshiftToTarget(&quarry, true);
+		Check("chrono target: the leader asked for vehicles, the enemy only", b.ThreatsAsked == 1 && b.LastThreat == 0x10
+			&& b.LastOnlyEnemy && Same(b.LastThreatCoords, b.Location));
+		Check("chrono target: sphere at the spawn cell, warp at the target", fired.size() == 2
+			&& fired[0].Super == &fx->supers[3] && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7
+			&& fired[1].Super == &fx->supers[4] && fired[1].Cell.X == 10 && fired[1].Cell.Y == 4);
+		Check("chrono target: the target is the team's, done", team.QueuedFocus == &target && team.StepCompleted);
+
+		// No threat: nothing fired, done all the same.
+		fired.clear();
+		team.StepCompleted = false;
+		b.Threat = nullptr;
+		team.QueuedFocus = nullptr;
+		team.Step_ChronoshiftToTarget(&quarry, true);
+		Check("chrono target: no threat: nothing fired, done", fired.empty() && team.StepCompleted);
+
+		// Without a warp: done at once.
+		team.StepCompleted = false;
+		fx->kinds[4].Type = 9;
+		b.ThreatsAsked = 0;
+		team.Step_ChronoshiftToTarget(&quarry, true);
+		Check("chrono target: no warp: done, nobody asked", team.StepCompleted && b.ThreatsAsked == 0);
+		fx->kinds[4].Type = 4;
+
+		// The sphere charging, 10 of 100 left: waiting.
+		team.StepCompleted = false;
+		fx->supers[3].IsReady = false;
+		fx->supers[3].RechargeTimer.TimeLeft = 10;
+		team.Step_ChronoshiftToTarget(&quarry, true);
+		Check("chrono target: charging: waiting", !team.StepCompleted && fired.empty());
+		Unlink(team);
+	}
+
+	// Chronoshift to a building: BuildingType 0, mode 2 (nearest), of the
+	// leader's enemy (EnemyHouseIndex 1).
+	ResetSupers();
+	fired.clear();
+	{
+		static BuildingTypeClass * yardType = new BuildingTypeClass;
+		BuildingTypeClass * types[1] = {yardType};
+		LentArray<BuildingTypeClass *> lentTypes(BuildingTypeClass::Array, types, 1);
+		HouseClass * houses[2] = {&fx->me, &fx->enemy};
+		HouseClass ** const savedHouses = HouseClass::ArrayItems;
+		int const savedHouseCount = HouseClass::ArrayCount;
+		HouseClass::ArrayItems = houses;
+		HouseClass::ArrayCount = 2;
+		static FakeBuilding * yard = new FakeBuilding;
+		yard->Type = yardType;
+		yard->Owner = &fx->enemy;
+		yard->IsAlive = true;
+		yard->Health = 100;
+		yard->InLimbo = false;
+		yard->Location = Center(12, 9);
+		BuildingClass * buildings[1] = {yard};
+		LentArray<BuildingClass *> lentBuildings(BuildingClass::Array, buildings, 1);
+		fx->me.EnemyHouseIndex = 1;
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		Link(team, {&a, &b});
+		fx->supers[3].IsReady = true;
+		ScriptActionNode building = Node(0, 0x20000);
+		team.Step_ChronoshiftToBuilding(&building, true);
+		Check("chrono building: sphere at the spawn cell, warp at the building", fired.size() == 2
+			&& fired[0].Super == &fx->supers[3] && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7
+			&& fired[1].Super == &fx->supers[4] && fired[1].Cell.X == 12 && fired[1].Cell.Y == 9);
+		Check("chrono building: the building is the target, done", team.QueuedFocus == yard && team.StepCompleted);
+
+		// No building of the type: nothing fired, done.
+		fired.clear();
+		team.StepCompleted = false;
+		team.QueuedFocus = nullptr;
+		yard->Type = nullptr;
+		team.Step_ChronoshiftToBuilding(&building, true);
+		Check("chrono building: none found: nothing fired, done", fired.empty() && team.StepCompleted);
+		yard->Type = yardType;
+		fx->me.EnemyHouseIndex = -1;
+		HouseClass::ArrayItems = savedHouses;
+		HouseClass::ArrayCount = savedHouseCount;
+		Unlink(team);
+	}
+
+	fx->teamType.OnlyTargetHouseEnemy = false;
+	me.Supers.Clear();
+	world.Rules.AIMinorSuperReadyPercent = savedPercent;
+	Unsorted::CurrentFrame = savedFrame;
+}
+
+// --- 0x6EE800, 0x6EF700, 0x6EFA10 -------------------------------------------
+
+// The cell the real NearByLocation gives near `cell` for SpeedType 2 with
+// `space` cells of room (the scout step asks for 1, gather and regroup
+// for 3).
+CellClass * Place_Near(CellStruct cell, int space)
+{
+	CellStruct result;
+	CellStruct const place = *MapClass::Instance.NearByLocation(result, cell, 2, -1, static_cast<MovementZone>(0), false,
+		space, space, false, false, false, true, CellStruct{0, 0}, false, false);
+	return MapClass::Instance.GetCellAt(place);
+}
+
+// Whether `cell` is within two cells of `hand` (so a place the steps and
+// the model agree on is not the zero cell of a failed search).
+bool Close_To(AbstractClass * focus, CellStruct hand)
+{
+	if (focus == nullptr || focus->WhatAmI() != AbstractType::Cell) {
+		return false;
+	}
+	CellStruct const at = static_cast<CellClass *>(focus)->MapCoords;
+	return std::abs(at.X - hand.X) <= 2 && std::abs(at.Y - hand.Y) <= 2;
+}
+
+FakeBuilding * Building_Of(HouseClass * owner, int x, int y)
+{
+	FakeBuilding * const building = new FakeBuilding;
+	building->Owner = owner;
+	building->IsAlive = true;
+	building->Health = 100;
+	building->InLimbo = false;
+	building->Location = Center(x, y);
+	return building;
+}
+
+void TestScout()
+{
+	World & world = *theWorld;
+	HouseClass & me = fx->me;
+	HouseClass third;
+	third.Type = &fx->country;
+	third.ArrayIndex = 2;
+	static FakeBuilding * theirs = Building_Of(&third, 12, 9);
+	BuildingClass * buildings[1] = {theirs};
+	LentArray<BuildingClass *> lent(BuildingClass::Array, buildings, 1);
+	me.ScoutNodes.AddItem(ScoutStruct{&fx->enemy, true});
+	me.ScoutNodes.AddItem(ScoutStruct{&third, false});
+	ScriptActionNode node = Node(48, 0);
+	Member a;
+	Member b;
+	TeamClass team;
+	Setup(team);
+	Ready(a, 6, 6, fx->follower);
+	Ready(b, 7, 6, fx->leader);
+	Link(team, {&a, &b});
+
+	// The one node not preferred: its house is the target; the team moves
+	// next to its one building.
+	CellClass * const near = Place_Near(CellStruct{12, 9}, 1);
+	team.Step_Scout(&node, true);
+	Check("scout: the open node's house is the target", team.Target == &third);
+	Check("scout: next to its building", near != nullptr && team.QueuedFocus == near && team.Focus == near
+		&& a.LastDestinationSet == near);
+	Check("scout: not done", !team.StepCompleted);
+	Check("scout: the place is by the building", Close_To(team.QueuedFocus, CellStruct{12, 9}));
+
+	// With a target: kept while the leader moves (now or next) ...
+	b.CurrentMission = Mission::Guard;
+	b.QueuedMission = Mission::Move;
+	team.Step_Scout(&node, false);
+	Check("scout: leader about to move: the target stays", team.Target == &third && !me.ScoutNodes.Items[1].IsPreferred);
+	b.CurrentMission = Mission::Move;
+	b.QueuedMission = Mission::None;
+	team.Step_Scout(&node, false);
+	Check("scout: leader moving: the target stays", team.Target == &third && !me.ScoutNodes.Items[1].IsPreferred);
+	// ... and preferred and dropped once it does not.
+	b.CurrentMission = Mission::Guard;
+	team.Step_Scout(&node, false);
+	Check("scout: leader idle: the house preferred, no target, not done", team.Target == nullptr
+		&& me.ScoutNodes.Items[1].IsPreferred && !team.StepCompleted);
+
+	// Every node preferred: done.
+	team.Step_Scout(&node, false);
+	Check("scout: no node left: done, no target", team.StepCompleted && team.Target == nullptr);
+
+	// A house without buildings: preferred at once, not done.
+	me.ScoutNodes.Items[0].IsPreferred = false;
+	team.StepCompleted = true;
+	team.Step_Scout(&node, true);
+	Check("scout: no buildings: preferred, no target, not done", me.ScoutNodes.Items[0].IsPreferred
+		&& team.Target == nullptr && !team.StepCompleted);
+
+	// Two open nodes: the pick is RandomRanged(0, 1) (a model draws it).
+	static FakeBuilding * enemys = Building_Of(&fx->enemy, 3, 9);
+	BuildingClass * both[2] = {theirs, enemys};
+	LentArray<BuildingClass *> lentBoth(BuildingClass::Array, both, 2);
+	me.ScoutNodes.Items[0].IsPreferred = false;
+	me.ScoutNodes.Items[1].IsPreferred = false;
+	Randomizer model = world.Scenario.Random;
+	int const pick = model.RandomRanged(0, 1);
+	HouseClass * const expected = pick == 0 ? &fx->enemy : &third;
+	team.Step_Scout(&node, true);
+	Check("scout: two open nodes: the random one", team.Target == expected
+		&& team.QueuedFocus == Place_Near(pick == 0 ? CellStruct{3, 9} : CellStruct{12, 9}, 1));
+
+	Unlink(team);
+	me.ScoutNodes.Clear();
+}
+
+void TestGatherRegroup()
+{
+	World & world = *theWorld;
+	HouseClass & me = fx->me;
+	HouseClass & enemy = fx->enemy;
+	HouseClass * houses[2] = {&me, &enemy};
+	HouseClass ** const savedHouses = HouseClass::ArrayItems;
+	int const savedHouseCount = HouseClass::ArrayCount;
+	HouseClass::ArrayItems = houses;
+	HouseClass::ArrayCount = 2;
+	world.Rules.AISafeDistance = 3;
+	me.EnemyHouseIndex = 1;
+	me.BaseCenter = CellStruct{4, 4};
+	enemy.BaseCenter = CellStruct{10, 4};
+	ScriptActionNode node = Node(53, 0);
+	Member a;
+	Member b;
+	{
+		// Three cells from the enemy's base centre (10, 4) toward ours
+		// (4, 4): (7, 4).
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		Link(team, {&a, &b});
+		CellClass * const place = Place_Near(CellStruct{7, 4}, 3);
+		team.Step_GatherAtEnemyBase(&node, true);
+		Check("gather: near (7, 4)", place != nullptr && team.QueuedFocus == place && team.Focus == place
+			&& b.LastDestinationSet == place && !team.StepCompleted && Close_To(place, CellStruct{7, 4}));
+
+		// Not the first pass: only the move.
+		team.AssignMissionTarget(nullptr);
+		team.Step_GatherAtEnemyBase(&node, false);
+		Check("gather: later passes pick nothing", team.QueuedFocus == nullptr && !team.StepCompleted);
+
+		// Without a base of our own: toward the leader, standing at (10, 8)
+		// south of theirs: (10, 7).
+		me.BaseCenter = CellStruct{0, 0};
+		Ready(b, 10, 8, fx->leader);
+		team.Step_GatherAtEnemyBase(&node, true);
+		Check("gather: no base: toward the leader, near (10, 7)", team.QueuedFocus == Place_Near(CellStruct{10, 7}, 3)
+			&& Close_To(team.QueuedFocus, CellStruct{10, 7}) && team.QueuedFocus != Place_Near(CellStruct{7, 4}, 3));
+		me.BaseCenter = CellStruct{4, 4};
+
+		// No enemy base: done.
+		team.AssignMissionTarget(nullptr);
+		enemy.BaseCenter = CellStruct{0, 0};
+		team.Step_GatherAtEnemyBase(&node, true);
+		Check("gather: no enemy base: done", team.StepCompleted && team.QueuedFocus == nullptr);
+		enemy.BaseCenter = CellStruct{10, 4};
+
+		// No enemy: done.
+		team.StepCompleted = false;
+		me.EnemyHouseIndex = -1;
+		team.Step_GatherAtEnemyBase(&node, true);
+		Check("gather: no enemy: done", team.StepCompleted && team.QueuedFocus == nullptr);
+		me.EnemyHouseIndex = 1;
+		Unlink(team);
+
+		// No members: done.
+		TeamClass empty;
+		Setup(empty);
+		empty.Step_GatherAtEnemyBase(&node, true);
+		Check("gather: no members: done", empty.StepCompleted);
+	}
+	{
+		// Regroup: three cells from our base centre (6, 6) toward the
+		// enemy's (12, 6): (9, 6).
+		me.BaseCenter = CellStruct{6, 6};
+		enemy.BaseCenter = CellStruct{12, 6};
+		ScriptActionNode regroup = Node(54, 0);
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		Link(team, {&a, &b});
+		team.Step_RegroupAtBase(&regroup, true);
+		CellClass * const place = Place_Near(CellStruct{9, 6}, 3);
+		Check("regroup: near (9, 6)", team.QueuedFocus == place && team.Focus == place && !team.StepCompleted
+			&& Close_To(place, CellStruct{9, 6}));
+		team.AssignMissionTarget(nullptr);
+		team.Step_RegroupAtBase(&regroup, false);
+		Check("regroup: later passes pick nothing", team.QueuedFocus == nullptr && !team.StepCompleted);
+
+		// No enemy: a random byte is the high byte of the facing (a model
+		// draws it; the cell by hand with the C library's sine and cosine).
+		me.EnemyHouseIndex = -1;
+		Randomizer model = world.Scenario.Random;
+		int const byte = model.RandomRanged(0, 255) & 0xFF;
+		short const facing = static_cast<short>(static_cast<unsigned short>(byte << 8));
+		double const angle = (facing - 0x3FFF) * -0x1.9222d989f5e57p-14;
+		double const x = 6 * 256 + 128 + std::cos(angle) * 768;
+		double const y = 6 * 256 + 128 - std::sin(angle) * 768;
+		CellStruct const hand{static_cast<short>(static_cast<int>(x) / 256), static_cast<short>(static_cast<int>(y) / 256)};
+		team.Step_RegroupAtBase(&regroup, true);
+		Check("regroup: no enemy: a random direction", team.QueuedFocus == Place_Near(hand, 3) && Close_To(team.QueuedFocus, hand));
+		Unlink(team);
+
+		// No members: nothing, not done.
+		TeamClass empty;
+		Setup(empty);
+		empty.Step_RegroupAtBase(&regroup, true);
+		Check("regroup: no members: nothing, not done", empty.QueuedFocus == nullptr && !empty.StepCompleted);
+	}
+	me.EnemyHouseIndex = -1;
+	me.BaseCenter = CellStruct{0, 0};
+	enemy.BaseCenter = CellStruct{0, 0};
+	world.Rules.AISafeDistance = 0;
+	HouseClass::ArrayItems = savedHouses;
+	HouseClass::ArrayCount = savedHouseCount;
+}
+
+// --- 0x6EE1B0, 0x6EE1D0 -----------------------------------------------------
+
+void TestShroudSteps()
+{
+	World & world = *theWorld;
+	HouseClass * const savedPlayer = HouseClass::CurrentPlayer;
+	HouseClass::CurrentPlayer = &fx->me;
+	ScriptActionNode node = Node(35, 0);
+	CellClass & cell = world.At(5, 5);
+	// The display's MapCellVisibility (slot 39, middle's seam), asked for
+	// each cell ClearShroud maps: counted.
+	int mapped = 0;
+	Pending::Handler visibility(0x4AA050, [&mapped](DisplayClass *, CellStruct const *, HouseClass * house) -> bool {
+		mapped += house == &fx->me ? 1 : 0;
+		return true;
+	});
+	TeamClass team;
+	Setup(team);
+	fx->me.Visionary = 0;
+	team.Step_RevealMap(&node, true);
+	Check("reveal: the player sees all, every cell mapped for it, done", fx->me.Visionary == 1 && mapped > 1
+		&& team.StepCompleted);
+	team.StepCompleted = false;
+	cell.AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+	cell.Flags |= static_cast<unsigned>(CellFlag::CenterRevealed);
+	team.Step_Reshroud(&node, false);
+	Check("reshroud: the cells covered again, the player no visionary, done",
+		(cell.AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) == 0
+			&& (cell.Flags & static_cast<unsigned>(CellFlag::CenterRevealed)) == 0 && fx->me.Visionary == 0
+			&& team.StepCompleted);
+	HouseClass::CurrentPlayer = savedPlayer;
+}
+
+// --- 0x6ED4D0 ---------------------------------------------------------------
+
+// A building type whose CanPlaceHere (slot 42) the test answers.
+class Placement : public BuildingTypeClass
+{
+public:
+	bool CanPlaceHere(CellStruct * cell, HouseClass * owner) const override
+	{
+		++Asked;
+		LastCell = *cell;
+		LastOwner = owner;
+		return Answer;
+	}
+	mutable int Asked = 0;
+	mutable CellStruct LastCell{-1, -1};
+	mutable HouseClass * LastOwner = reinterpret_cast<HouseClass *>(1);
+	bool Answer = true;
+};
+
+// A member whose Mark (slot 73) is only recorded.
+class Deployer : public Member
+{
+public:
+	bool Mark(MarkType mark) override
+	{
+		MarksDone.push_back(mark);
+		return true;
+	}
+	std::vector<MarkType> MarksDone;
+};
+
+struct Flushed
+{
+	BuildingTypeClass * Type;
+	CellStruct Cell;
+	HouseClass * Owner;
+};
+
+void TestDeploy()
+{
+	World & world = *theWorld;
+	world.Rules.Stray = 512;
+	std::vector<Flushed> flushed;
+	Pending::Handler flush(0x45EE70, [&flushed](BuildingTypeClass * type, CellStruct * cell, HouseClass * owner) -> int {
+		flushed.push_back(Flushed{type, *cell, owner});
+		return 1;
+	});
+	static Placement * into = new Placement;
+	static UnitTypeClass * mcvType = new UnitTypeClass;
+	static UnitTypeClass * simpleType = new UnitTypeClass;
+	static UnitTypeClass * plainType = new UnitTypeClass;
+	mcvType->DeploysInto = into;
+	simpleType->IsSimpleDeployer = true;
+	static InfantryTypeClass * giType = new InfantryTypeClass;
+	giType->Deployer = true;
+	CellClass * const spawn = &world.At(6, 6);
+	ScriptActionNode node = Node(9, 0);
+	std::vector<MarkType> const upDown{MarkType::Up, MarkType::Down};
+	{
+		// The vehicle that unpacks is deployed where the building may
+		// stand; the simple deployer unloads; another vehicle is left.
+		Deployer mcv;
+		Member simple;
+		Member plain;
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(mcv, 6, 6, mcvType);
+		Ready(simple, 7, 6, simpleType);
+		Ready(plain, 8, 6, plainType);
+		Link(team, {&mcv, &simple, &plain});
+		team.Step_Deploy(&node, true);
+		Check("deploy: the building asked at the vehicle's cell, no owner", into->Asked == 1 && into->LastCell.X == 6
+			&& into->LastCell.Y == 6 && into->LastOwner == nullptr);
+		Check("deploy: taken off and put back", mcv.MarksDone == upDown);
+		Check("deploy: no destination, no target, unloading", mcv.DestinationsSet == 1 && mcv.LastDestinationSet == nullptr
+			&& mcv.TargetsSet == 1 && mcv.LastTargetSet == nullptr && mcv.QueuedMission == Mission::Unload);
+		Check("deploy: the simple deployer unloads, the other is left", simple.QueuedMission == Mission::Unload
+			&& plain.QueuedMission == Mission::None && plain.TargetsSet == 0);
+		Check("deploy: not done while one unpacks", !team.StepCompleted && flushed.empty());
+
+		// No room: what stands there is scattered (the seam), nothing more.
+		into->Answer = false;
+		mcv.QueuedMission = Mission::None;
+		mcv.MarksDone.clear();
+		mcv.DestinationsSet = 0;
+		team.Step_Deploy(&node, false);
+		Check("deploy: no room: the cell flushed for the owner", flushed.size() == 1 && flushed[0].Type == into
+			&& flushed[0].Cell.X == 6 && flushed[0].Cell.Y == 6 && flushed[0].Owner == &fx->me);
+		Check("deploy: no room: off and on, not unloading", mcv.MarksDone == upDown && mcv.QueuedMission == Mission::None
+			&& mcv.DestinationsSet == 0 && !team.StepCompleted);
+		into->Answer = true;
+
+		// Unloading already: left alone, still not done.
+		mcv.CurrentMission = Mission::Unload;
+		simple.CurrentMission = Mission::Unload;
+		simple.QueuedMission = Mission::None;
+		mcv.MarksDone.clear();
+		into->Asked = 0;
+		team.Step_Deploy(&node, false);
+		Check("deploy: unloading already: left alone, not done", mcv.MarksDone.empty() && into->Asked == 0
+			&& simple.QueuedMission == Mission::None && !team.StepCompleted);
+		Unlink(team);
+	}
+	{
+		// Only a simple deployer and a deploying infantryman: both unload,
+		// the step is done.
+		Member simple;
+		FakeInfantry gi;
+		gi.Type = giType;
+		gi.Owner = &fx->me;
+		gi.IsAlive = true;
+		gi.Health = 100;
+		gi.InLimbo = false;
+		gi.IsInitiated = true;
+		gi.Location = Center(7, 7);
+		gi.CurrentMission = Mission::Guard;
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(simple, 7, 6, simpleType);
+		team.FirstUnit = &simple;
+		simple.NextTeamMember = &gi;
+		gi.NextTeamMember = nullptr;
+		team.Step_Deploy(&node, true);
+		Check("deploy: simple deployer and infantry unload, done", simple.QueuedMission == Mission::Unload
+			&& gi.QueuedMission == Mission::Unload && team.StepCompleted);
+		simple.NextTeamMember = nullptr;
+		team.FirstUnit = nullptr;
+	}
+	{
+		// A straggler that unpacks, beyond the stray distance: sent to the
+		// spawn cell, not deployed, and the step is done all the same.
+		Deployer mcv;
+		TeamClass team;
+		Setup(team);
+		team.SpawnCell = spawn;
+		Ready(mcv, 9, 6, mcvType); // 768 away
+		mcv.IsInitiated = false;
+		Link(team, {&mcv});
+		into->Asked = 0;
+		team.Step_Deploy(&node, true);
+		Check("deploy: a far straggler gathers, done", mcv.QueuedMission == Mission::Move && mcv.LastDestinationSet == spawn
+			&& into->Asked == 0 && team.StepCompleted);
+		// Near enough: initiated and deployed.
+		team.StepCompleted = false;
+		Ready(mcv, 7, 6, mcvType);
+		mcv.IsInitiated = false;
+		team.Step_Deploy(&node, true);
+		Check("deploy: a near straggler joins and deploys", mcv.IsInitiated && into->Asked == 1
+			&& mcv.QueuedMission == Mission::Unload && !team.StepCompleted);
+		Unlink(team);
+	}
+	{
+		TeamClass team;
+		Setup(team);
+		team.Step_Deploy(&node, true);
+		Check("deploy: no members: done", team.StepCompleted);
+	}
+	world.Rules.Stray = 0;
+}
+
+// --- 0x6EA0D0 ---------------------------------------------------------------
+
+struct Searched
+{
+	FootClass * Self;
+	CellStruct From;
+	CellStruct To;
+	int Nearest;
+	int Farthest;
+};
+
+CellStruct Cell_At(AbstractClass * object)
+{
+	CoordStruct where;
+	return Coord2Cell(*object->GetCoords(&where));
+}
+
+void TestRegroupNearBase()
+{
+	World & world = *theWorld;
+	HouseClass & me = fx->me;
+	std::vector<Searched> searched;
+	std::vector<CellStruct> answers;
+	Pending::Handler search(0x4CBC40, [&](FootClass * self, CellStruct * result, CellStruct const * from,
+		CellStruct const * to, int nearest, int farthest) -> CellStruct * {
+		searched.push_back(Searched{self, *from, *to, nearest, farthest});
+		*result = answers.size() >= searched.size() ? answers[searched.size() - 1] : CellStruct{0, 0};
+		return result;
+	});
+	static BuildingTypeClass * plainType = new BuildingTypeClass;
+	static BuildingTypeClass * depotType = new BuildingTypeClass;
+	static BuildingTypeClass * armedType = new BuildingTypeClass;
+	static WeaponTypeClass * gun = new WeaponTypeClass;
+	depotType->UnitRepair = true;
+	armedType->Weapon[0].WeaponType = gun;
+	static FakeBuilding * armed = Building_Of(&me, 8, 6);
+	static FakeBuilding * near = Building_Of(&me, 10, 6);
+	static FakeBuilding * depot = Building_Of(&me, 12, 6);
+	static FakeBuilding * gone = Building_Of(&me, 9, 6);
+	armed->Type = armedType;
+	near->Type = plainType;
+	depot->Type = plainType;
+	gone->Type = plainType;
+	gone->InLimbo = true;
+	BuildingClass * owned[4] = {armed, gone, near, depot};
+	LentArray<BuildingClass *> lent(me.Buildings, owned, 4);
+	Check("regroup near base: no threat in the test world (a premise)",
+		MapClass::Instance.GetThreatPosed(CellStruct{10, 6}, &me) == 0
+			&& MapClass::Instance.GetThreatPosed(CellStruct{12, 6}, &me) == 0);
+	ScriptActionNode const unused = Node(0, 0);
+	(void)unused;
+	Member a;
+	Member b;
+	{
+		// The unarmed building on the map nearest the centre is tried
+		// first (its distance less than INT_MAX), the leader searching 2
+		// to 4 cells past it; its place is taken. The farther one, not a
+		// depot, is not better and not tried.
+		TeamClass team;
+		Setup(team);
+		Ready(a, 6, 6, fx->follower);
+		Ready(b, 7, 6, fx->leader);
+		// In the playfield, so CalcCenter (0x6EAEE0) counts them.
+		a.IsInPlayfield = true;
+		b.IsInPlayfield = true;
+		Link(team, {&a, &b});
+		team.IsMoving = true;
+		fx->script.CurrentMission = 0;
+		answers = {CellStruct{11, 8}};
+		team.RegroupNearBase();
+		Check("regroup near base: no longer moving, the script's mission cleared", !team.IsMoving
+			&& fx->script.CurrentMission == -1);
+		Check("regroup near base: the centre is the spawn cell", team.SpawnCell != nullptr);
+		Check("regroup near base: one search, by the leader from the centre past the near building, 2 to 4",
+			searched.size() == 1 && searched[0].Self == &b && team.SpawnCell != nullptr
+				&& searched[0].From.X == Cell_At(team.SpawnCell).X && searched[0].From.Y == Cell_At(team.SpawnCell).Y
+				&& searched[0].To.X == 10 && searched[0].To.Y == 6 && searched[0].Nearest == 2 && searched[0].Farthest == 4);
+		Check("regroup near base: the place is the focus, the team moves there", team.Focus == &world.At(11, 8)
+			&& a.LastDestinationSet == &world.At(11, 8));
+
+		// The farther one a repair depot: half its distance is less, it is
+		// tried after; its place (when found) wins.
+		searched.clear();
+		depot->Type = depotType;
+		answers = {CellStruct{11, 8}, CellStruct{13, 9}};
+		team.RegroupNearBase();
+		Check("regroup near base: the depot at half its distance is tried and wins", searched.size() == 2
+			&& searched[1].To.X == 12 && searched[1].To.Y == 6 && team.Focus == &world.At(13, 9));
+
+		// Searches that find nothing: the centre's own cell.
+		searched.clear();
+		answers.clear();
+		team.RegroupNearBase();
+		CellStruct const centre = team.SpawnCell != nullptr ? Cell_At(team.SpawnCell) : CellStruct{-1, -1};
+		Check("regroup near base: nothing found: the centre's cell", searched.size() == 2 && team.SpawnCell != nullptr
+			&& team.Focus == &world.At(centre.X, centre.Y));
+		depot->Type = plainType;
+		a.IsInPlayfield = false;
+		b.IsInPlayfield = false;
+		Unlink(team);
+
+		// Without members: the spawn cell goes, nothing else.
+		TeamClass empty;
+		Setup(empty);
+		empty.SpawnCell = &world.At(3, 3);
+		empty.IsMoving = true;
+		searched.clear();
+		empty.RegroupNearBase();
+		Check("regroup near base: no members: no spawn cell, no search", empty.SpawnCell == nullptr && searched.empty()
+			&& !empty.IsMoving && empty.Focus == nullptr);
+	}
+	fx->script.CurrentMission = -1;
+}
+
+} // namespace
+
+int main()
+{
+	static World world;
+	theWorld = &world;
+	Unsorted::CurrentFrame = 101;
+	static Fixture fixture;
+	fx = &fixture;
+	TestQuarry();
+	TestAttackQuarry();
+	TestPatrol();
+	TestDoMission();
+	TestSuperSteps();
+	TestScout();
+	TestGatherRegroup();
+	TestShroudSteps();
+	TestDeploy();
+	TestRegroupNearBase();
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	std::printf("ok\n");
+	return 0;
+}

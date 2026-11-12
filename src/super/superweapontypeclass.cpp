@@ -2,8 +2,51 @@
 
 #include "types/technotypeclass.h"
 
-SuperWeaponTypeClass ** SuperWeaponTypeClass::ArrayItems = nullptr;
-int SuperWeaponTypeClass::ArrayCount = 0;
+DynamicVectorClass<SuperWeaponTypeClass *> SuperWeaponTypeClass::Array;      // 0xA8E330
+SuperWeaponTypeClass **& SuperWeaponTypeClass::ArrayItems = Array.Items; // 0xA8E334
+int & SuperWeaponTypeClass::ArrayCount = Array.Count;                    // 0xA8E340
+
+#include <cstring>
+
+// gamemd 0x6CE5B0 SuperWeaponTypeClass::SuperWeaponTypeClass(const char*)
+SuperWeaponTypeClass::SuperWeaponTypeClass(char const * id)
+	: AbstractTypeClass(id) // 0x410800
+{
+	WeaponType = nullptr;       // +0x9C
+	RechargeVoice = -1;         // +0xA0
+	ChargingVoice = -1;         // +0xA4
+	ImpatientVoice = -1;        // +0xA8
+	SuspendVoice = -1;          // +0xAC
+	RechargeTime = 4500;        // +0xB0
+	Type = -1;                  // +0xB4
+	SidebarImage = nullptr;     // +0xB8
+	Action = 0;                 // +0xBC
+	SpecialSound = -1;          // +0xC0
+	StartSound = -1;            // +0xC4
+	AuxBuilding = nullptr;      // +0xC8
+	SidebarImageFile[0] = '\0'; // +0xCC
+	FlashSidebarTabFrames = -1; // +0xE8
+	PreDependent = -1;          // +0xF0
+	UseChargeDrain = false;     // +0xE5
+	IsPowered = true;           // +0xE6
+	DisableableFromShell = false; // +0xE7
+	AIDefendAgainst = false;    // +0xEC
+	PreClick = false;           // +0xED
+	PostClick = false;          // +0xEE
+	ShowTimer = false;          // +0xF4
+	ManualControl = false;      // +0xF5
+	Range = 0.0f;               // +0xF8
+	LineMultiplier = 0;         // +0xFC
+	Create_ID(); // 0x410230
+	ArrayIndex = Array.Count; // +0x98, before the append
+	// DynamicVectorClass::AddItem inlined (growth through slot 2).
+	SuperWeaponTypeClass * const self = this;
+	Array.AddItem(self);
+	// Six dwords and a byte: ID's 25 bytes over SidebarImageFile and the
+	// byte after it.
+	std::memcpy(SidebarImageFile, ID, sizeof SidebarImageFile); // +0x24 -> +0xCC
+	zero_E4 = static_cast<unsigned char>(ID[sizeof SidebarImageFile]);
+}
 
 // gamemd 0x6CEEB0 SuperWeaponTypeClass::FindFirstOfAction(int action)
 // __fastcall static: the action arrives in ECX.

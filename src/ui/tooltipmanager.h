@@ -77,14 +77,62 @@ struct ToolTipIndexClass
 // 0x724540 / 0x724550 / 0x724560 / 0x724570 / 0x724C00 / 0x724A30 /
 // 0x724AD0 / 0x724BE0 and the five slots after the destructor (0x724AA0,
 // 0x724AB0, 0x724B80, 0x724BB0, 0x724BD0), and Add 0x724580, Remove
-// 0x724730, Find 0x7248C0. MERGE: the constructor 0x724000, the destructor
-// 0x724C10, SetState 0x7241A0 (KillTimer) and ProcessMessage 0x724200 are
-// window code. The implicit destructor here frees the index table but not
-// the tips Add made: Remove each one first.
+// 0x724730, Find 0x7248C0, the constructor 0x724000, SetState 0x7241A0 and
+// ProcessMessage 0x724200 (the window timer and cursor through
+// platform/wintimer.h). MERGE: the destructor (0x724C10 over 0x7240B0)
+// frees every tip in ToolTips, where tests keep tips of their own there; the
+// implicit destructor here frees the index table but not the tips Add made:
+// Remove each one first.
 class ToolTipManager
 {
 public:
+	// The Win32 MSG the message pump hands ProcessMessage (0x1C bytes); only
+	// Message and WParam are read. Field names from Win32. MERGE: the
+	// shared one when the pump (0x5D4D50) is converted.
+	struct WindowMessage
+	{
+		void * Window;      // +0x00 HWND
+		unsigned Message;   // +0x04
+		unsigned WParam;    // +0x08
+		long LParam;        // +0x0C
+		unsigned Time;      // +0x10
+		Point2D Point;      // +0x14
+	};
+
+	// The id of the manager's window timer, 'TTIP'.
+	static constexpr unsigned TimerID = 0x54544950;
+
+	// Kept for tests: value-initialize it (`ToolTipManager tips{}`).
+	ToolTipManager() = default;
+
+	// The game's: for `window`, no current tip, inactive, a delay of 1000
+	// milliseconds and a life time of 10000, no tips. LastToolTipDelay,
+	// CurrentMousePosition and CurrentToolTipData are left alone.
+	explicit ToolTipManager(void * window);
+
 	virtual ~ToolTipManager() = default;
+
+	// Switches the tips on or off; nothing when already so. Switching off
+	// stops the window timer and takes a tip on screen away (slot 2). The
+	// debug print of the new state is compiled out.
+	void SetState(bool active);
+
+	// What an active manager does with a window message: a mouse move
+	// (re)starts the delay timer (ToolTipDelay) and takes a shown tip away;
+	// with no delay, or while DebugCellTips is set, it looks at once. When
+	// the delay timer (TimerID) goes off it stops; a tip on screen goes
+	// away (its life time is over), otherwise the tip under the cursor
+	// becomes current and, when Process() shows it, the timer runs for
+	// ToolTipLifeTime. A button pressed or let go (left, right, middle)
+	// stops the timer and takes a tip away. Anything else, or an inactive
+	// manager: nothing.
+	void ProcessMessage(WindowMessage const * message);
+
+	// (?) A debug switch (the bool at 0xA8F7D8, toggled by 0x537EF0, read by
+	// 0x4AE4F0 which then shows the cursor's cell coordinates as the map's
+	// tip): tips are looked for on every mouse move, without the delay.
+	// Named by behavior. MERGE: owned by whoever converts 0x537EF0.
+	static bool DebugCellTips;
 
 	// The game's tool tip manager (YRpp: CCToolTip::Instance; a CCToolTip,
 	// derived from this class, not declared here). Null until the display

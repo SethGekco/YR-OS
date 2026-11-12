@@ -458,7 +458,7 @@ void VeinholeMonsterClass::RecalculateSpread()
 #include "particle/particleclass.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particletypeclass.h"
-#include "pending/seams_upper.h"
+#include "drawing/shapedraw.h"
 #include "radar/radarclass.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
@@ -1048,7 +1048,7 @@ void VeinholeMonsterClass::DrawIt()
 	LightConvertClass * const convert = ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex]->LightConvert; // 0xB054D4; 0xA83D4C +0x16054; +0x30C
 	// The brightness is the cell's Intensity_Terrain read as a signed word.
 	int const brightness = static_cast<short>(MapClass::Instance.GetTargetCell(Point2D{centre.X, centre.Y})->Intensity_Terrain); // +0x10C
-	Seam::CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, &DSurface::ViewBounds, 0x2E00, 0, -0x11 - lift, 0, // 0x887314, 0x886FA0
+	CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, &DSurface::ViewBounds, 0x2E00, nullptr, -0x11 - lift, 0, // 0x4AED70; 0x887314, 0x886FA0
 		brightness, 0, nullptr, 0, 0, 0);
 }
 

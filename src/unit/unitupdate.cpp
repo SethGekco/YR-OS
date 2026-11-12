@@ -21,41 +21,6 @@
 
 namespace {
 
-// MERGE: RulesClass::GuardAreaTargetingDelay (+0xE04, YRpp's name) is not
-// declared in src/rules/rulesclass.h yet. Until it is, the delay reads 0.
-template<class Rules>
-int GuardAreaTargetingDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->GuardAreaTargetingDelay; }) {
-		return rules->GuardAreaTargetingDelay;
-	} else {
-		return 0;
-	}
-}
-
-// MERGE: BulletTypeClass::Scalable (+0x2EC) and WeaponTypeClass::
-// DisguiseFakeBlinkTime (+0x13C), YRpp's names, are not declared yet.
-// Until they are, no bullet is scalable and the blink time reads 0.
-template<class BulletType>
-bool ScalableOf(BulletType const * type)
-{
-	if constexpr (requires { type->Scalable; }) {
-		return type->Scalable;
-	} else {
-		return false;
-	}
-}
-
-template<class WeaponType>
-int DisguiseFakeBlinkTimeOf(WeaponType const * weapon)
-{
-	if constexpr (requires { weapon->DisguiseFakeBlinkTime; }) {
-		return weapon->DisguiseFakeBlinkTime;
-	} else {
-		return 0;
-	}
-}
-
 // The body frame a visceroid shows while attacking, by the eighth of the
 // circle it faces (the table at 0x8458B0).
 constexpr int VisceroidAttackFrame[8] = {100, 105, 110, 115, 120, 125, 90, 95};
@@ -112,7 +77,7 @@ void UnitClass::UpdateRotation()
 				}
 			} else if (Target == nullptr) {
 				bool idle = Unsorted::CurrentFrame - LastFireBulletFrame
-					>= GuardAreaTargetingDelayOf(RulesClass::Instance) + 5; // 0xA8ED84, +0x120; rules +0xE04
+					>= RulesClass::Instance->GuardAreaTargetingDelay + 5; // 0xA8ED84, +0x120; rules +0xE04
 				if (BunkerLinkedItem != nullptr) { // +0x2E4
 					idle = false;
 				}
@@ -408,14 +373,14 @@ BulletClass * UnitClass::Fire(AbstractClass * target, int weaponIndex)
 	if (!syncFrameDue && Type->FiringFrames > 0) { // +0xE5D, signed
 		CurrentFiringFrame = Type->FiringFrames * 2 - 1;
 	}
-	if (ScalableOf(bullet->Type)) { // +0xAC; +0x2EC
+	if (bullet->Type->Scalable) { // +0xAC; +0x2EC
 		bullet->InitScalable(); // 0x46B280
 	}
 	if (Type->DisguiseWhenStill) { // +0xD32
 		DisguiseBlinkTimer.StartTime = Unsorted::CurrentFrame; // +0x1EC
 		// (+0x1F0, the clock word, takes an uninitialized stack word in the
 		// original; left alone here.)
-		DisguiseBlinkTimer.TimeLeft = DisguiseFakeBlinkTimeOf(weapon); // +0x13C
+		DisguiseBlinkTimer.TimeLeft = weapon->DisguiseFakeBlinkTime; // +0x13C
 	}
 	return bullet;
 }

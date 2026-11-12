@@ -9,6 +9,8 @@
 // verified; the dropped object's Unlimbo is the test double's recorder.
 #include "w10a_world.h"
 
+#include "convert/colorscheme.h"
+#include "house/houseclass.h"
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "display/displayclass.h"
@@ -153,6 +155,11 @@ void TestSpawnParachuted()
 		Cleanup cleanup;
 		FakeTechno unit(AbstractType::Unit);
 		unit.TypePtr = &type;
+		// An owner of colour 0 (the plain scheme main makes): the
+		// palette, TechnoClass::GetRemapColour (0x705D70, wave 12b), reads
+		// the owner's colour.
+		static HouseClass owner;
+		unit.Owner = &owner;
 		cell.Intensity_Normal = 0x9000; // read signed: -28672
 		Game::IsActive = true;
 		Check("vehicle: true", unit.SpawnParachuted(where));
@@ -206,6 +213,10 @@ int main()
 {
 	static World theWorld;
 	worldPointer = &theWorld;
+	// ColorScheme::Array[0], a scheme without a light convert: what
+	// TechnoClass::GetRemapColour (0x705D70, wave 12b) answers for an owner
+	// of colour 0 is null, as before.
+	new ColorScheme();
 	TestOverlayType();
 	TestSpawnParachuted();
 	if (failures != 0) {

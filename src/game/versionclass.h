@@ -4,8 +4,9 @@
 // network protocol two players can share. Names from YRpp's VersionClass.h
 // (the RA1 VersionClass); the global instance is at 0xA8ECE0. Converted
 // methods: gamemd 0x74F730 / 0x74FD20 / 0x74FD50 / 0x74FD60 / 0x74FDA0 /
-// 0x74FDB0. Version_Number, Major_Version, Minor_Version and Version_Name
-// read VERSION.TXT and the executable's resources and are not converted.
+// 0x74FDB0, Read_Text_String 0x74FC80, Major_Version 0x74F960,
+// Minor_Version 0x74FA20, Version_Number 0x74F760 and Version_Name
+// 0x74FAE0.
 class VersionClass
 {
 public:
@@ -51,6 +52,15 @@ public:
 	// Major in the high word, minor in the low, recorded in Version with
 	// VersionInit on first use.
 	unsigned Version_Number();
+
+	// VersionName made "major.minor" ("%d.%3.3d": "1.001") and returned.
+	// The minor number is this object's (Minor_Version inlined); the major
+	// number is Instance's (its Major_Version inlined, VERSION.TXT read
+	// into Instance's text first when its TextInit is clear): quirk kept.
+	char const * Version_Name();
+
+	// The game's version (YRpp VersionClass::Instance).
+	static VersionClass Instance; // 0xA8ECE0
 
 	unsigned Version;         // +0x04 major in the high word, minor in the low word
 	unsigned short MajorVer;  // +0x08

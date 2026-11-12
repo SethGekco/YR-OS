@@ -244,6 +244,12 @@ public:
 	// 0x8288E4). Named by behavior.
 	static LandType const LandKinds[16]; // 0x8288E4
 
+	// (?) The depth shapes of the four plain ramps (slopes 1 to 4), made
+	// by the tile loader 0x545150 (not converted) and freed at shutdown;
+	// CellClass::DrawOverlay cuts ore and veins on a ramp with them. Null
+	// until made. Named by behavior.
+	static SHPStruct * SlopeDepthShapes[4]; // 0xAA1060
+
 	static int RampBase;          // 0xABC1D8
 	static int RampSmooth;        // 0xAA1058
 	static int GreenTile;         // 0xAA0E18

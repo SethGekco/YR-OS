@@ -1,17 +1,20 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
 
 struct IStream;
 
 class BuildingTypeClass;
+class WeaponTypeClass;
+struct SHPStruct;
 
 // A superweapon's rules ([SuperWeaponTypes] in rulesmd.ini): an
 // AbstractTypeClass followed by the superweapon keys. Only the fields the
 // converted methods read are declared; names from YRpp's
-// SuperWeaponTypeClass.h. Converted method: gamemd 0x6CEEB0. The INI
-// constructor is not converted yet (MERGE); the default constructor is the
-// loading path (see AbstractTypeClass()).
+// SuperWeaponTypeClass.h. Converted methods: gamemd 0x6CEEB0 and the INI
+// constructor 0x6CE5B0; the default constructor is the loading path (see
+// AbstractTypeClass()).
 class SuperWeaponTypeClass : public AbstractTypeClass
 {
 public:
@@ -35,24 +38,53 @@ public:
 	// gamemd 0x6CEA10 SuperWeaponTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
 
-	// Items and Count of the DynamicVectorClass<SuperWeaponTypeClass*>
-	// SuperWeaponTypeClass::Array at 0xA8E330 (MERGE when the vector exists).
-	static SuperWeaponTypeClass ** ArrayItems;  // 0xA8E334
-	static int ArrayCount;                      // 0xA8E340
+	// Every superweapon type (0xA8E330), and its Items and Count under
+	// the names the earlier code reads them by.
+	static DynamicVectorClass<SuperWeaponTypeClass *> Array;
+	static SuperWeaponTypeClass **& ArrayItems;  // 0xA8E334
+	static int & ArrayCount;                     // 0xA8E340
+
+	// The loading path and the tests (see AbstractTypeClass()): not in
+	// Array.
+	SuperWeaponTypeClass() = default;
+
+	// A type named `id` (AbstractTypeClass's part): no weapon, the four
+	// unread voices, Type, SpecialSound, StartSound,
+	// FlashSidebarTabFrames and PreDependent -1, RechargeTime 4500
+	// frames, IsPowered set and everything else zero; a new unique id;
+	// ArrayIndex the count of Array, which it is appended to (left out
+	// when the list cannot grow); and the sidebar image file named as the
+	// type (the 25 bytes of ID, the last into zero_E4).
+	explicit SuperWeaponTypeClass(char const * id);
 
 	// The first type in the array whose Action is `action`, or null.
 	static SuperWeaponTypeClass * FindFirstOfAction(int action);
 
 	int ArrayIndex = -1;              // +0x98
+	WeaponTypeClass * WeaponType = nullptr; // +0x9C
+	int RechargeVoice = 0;            // +0xA0 YRpp: not read, unused
+	int ChargingVoice = 0;            // +0xA4 YRpp: not read, unused
+	int ImpatientVoice = 0;           // +0xA8 YRpp: not read, unused
+	int SuspendVoice = 0;             // +0xAC YRpp: not read, unused
 	int RechargeTime = 0;             // +0xB0 in frames
 	int Type = 0;                     // +0xB4 YRpp SuperWeaponType: which effect the weapon has
+	SHPStruct * SidebarImage = nullptr; // +0xB8
 	int Action = 0;                   // +0xBC YRpp Action: the mouse action its targeting uses
+	int SpecialSound = 0;             // +0xC0 a VocClass index (its reader is not converted yet)
+	int StartSound = 0;               // +0xC4 a VocClass index
 	BuildingTypeClass * AuxBuilding = nullptr; // +0xC8 the building the weapon needs besides its own
+	char SidebarImageFile[0x18] = {}; // +0xCC
+	unsigned char zero_E4 = 0;        // +0xE4 YRpp's name; the constructor's copy of ID ends here
 	bool UseChargeDrain = false;      // +0xE5
 	bool IsPowered = true;            // +0xE6 the weapon needs power (the constructor's 1)
 	bool DisableableFromShell = false; // +0xE7 the "superweapons" game option may switch it off
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never
+	bool AIDefendAgainst = false;     // +0xEC
 	bool PreClick = false;            // +0xED the weapon is aimed in two clicks (chronosphere)
+	bool PostClick = false;           // +0xEE
+	int PreDependent = 0;             // +0xF0 YRpp's name
 	bool ShowTimer = false;           // +0xF4 the weapon's countdown shows on screen
 	bool ManualControl = false;       // +0xF5 a charge-drain weapon the player switches on and off
+	float Range = 0.0f;               // +0xF8
+	int LineMultiplier = 0;           // +0xFC
 };

@@ -11,12 +11,31 @@ class UnitTypeClass;
 // side, colour and multiplayer keys. Only the fields the converted
 // functions touch are declared. YRpp lists ArrayIndex and ArrayIndex2
 // next to each other here; +0xB8 is the one the executable reads
-// (HouseClass::FindByCountryIndex, FindIndexOfName). The INI constructor
-// is not converted yet (MERGE); the default constructor is the loading
-// path (see AbstractTypeClass()).
+// (HouseClass::FindByCountryIndex, FindIndexOfName). The default
+// constructor is the loading path (see AbstractTypeClass()); the INI
+// constructor is the executable's.
 class HouseTypeClass : public AbstractTypeClass
 {
 public:
+	HouseTypeClass() = default;
+
+	// A country named `id`: AbstractTypeClass's part, then every
+	// multiplier 1, no parent country, side -1, colour scheme 0 (not the
+	// -1 of a default-built one), prefix 'A', an owner of walls; it gets
+	// an id, joins Array (DynamicVectorClass::AddItem, inlined: it stays
+	// out when the list cannot grow) and takes its place there as both
+	// indices (-1 when it is not in the list).
+	explicit HouseTypeClass(char const * id);
+
+	// Slot 8 (+0x20), the destructor 0x512760, stays unconverted: it
+	// announces itself gone (AbstractClass::AnnounceExpiredPointer, which
+	// needs RulesClass::Instance for a type) and leaves Array; the many
+	// tests that keep countries on the stack without rules would fault.
+
+	// Slot 13 (+0x34): AbstractTypeClass's part, then ArrayIndex,
+	// SideIndex, ColorSchemeIndex, the seven double multipliers, Suffix's
+	// characters, Prefix and Multiplay.
+	void ComputeCRC(CRCEngine & crc) const override;
 	// Slot 0 (+0x00), IUnknown: answers the object for IUnknown, IPersist,
 	// IPersistStream and IRTTITypeInfo (the interface at +0x04; one object
 	// stands for both pointers here) and counts it (AddRef through the
@@ -58,10 +77,11 @@ public:
 	// gamemd 0x512730 HouseTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return TypeIndex; }
 
-	// Items and Count of the DynamicVectorClass<HouseTypeClass*>
-	// HouseTypeClass::Array at 0xA83C98 (MERGE when the vector exists).
-	static HouseTypeClass ** ArrayItems;  // 0xA83C9C
-	static int ArrayCount;                // 0xA83CA8
+	// Every country (0xA83C98). ArrayItems and ArrayCount, the names the
+	// earlier code used, are references to its Items and Count.
+	static DynamicVectorClass<HouseTypeClass *> Array;
+	static HouseTypeClass ** & ArrayItems;  // 0xA83C9C
+	static int & ArrayCount;                // 0xA83CA8
 
 	// The ArrayIndex of the country whose Name or ID matches (ASCII case
 	// ignored); -2 for "<random>", -1 for no match or a null name.
@@ -104,6 +124,10 @@ public:
 	DynamicVectorClass<InfantryTypeClass *> VeteranInfantry; // +0x14C
 	DynamicVectorClass<UnitTypeClass *> VeteranUnits;        // +0x168  (Items at +0x16C, Count at +0x178)
 	DynamicVectorClass<AircraftTypeClass *> VeteranAircraft; // +0x184  (Items at +0x188, Count at +0x194)
+	char Suffix[4] = {};            // +0x1A0  YRpp's name; the constructor clears the first byte
+	char Prefix = 0;                // +0x1A4  YRpp's name; 'A' from the constructor
+	bool Multiplay = false;         // +0x1A5  YRpp's name
 	bool MultiplayPassive = false;  // +0x1A6  MultiplayPassive=: a country that takes no part in a multiplayer game
 	bool WallOwner = true;          // +0x1A7  WallOwner=: the country walls without an owner are given to (on in the constructor, 0x5113F0)
+	bool SmartAI = false;           // +0x1A8  YRpp's name
 };

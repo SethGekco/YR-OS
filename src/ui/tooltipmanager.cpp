@@ -176,6 +176,101 @@ void ToolTipManager::Hide()
 	}
 }
 
+#include "platform/wintimer.h"
+
+bool ToolTipManager::DebugCellTips = false; // 0xA8F7D8
+
+// gamemd 0x724000 ToolTipManager::ToolTipManager(HWND)
+// LastToolTipDelay (+0x22C), CurrentMousePosition and CurrentToolTipData are
+// not written.
+ToolTipManager::ToolTipManager(void * window)
+	: CurrentToolTip(nullptr) // +0x04
+	, hWnd(window)            // +0x08
+	, IsActive(false)         // +0x0C
+	, ToolTipDelay(1000)      // +0x228
+	, ToolTipLifeTime(10000)  // +0x230
+{
+	// ToolTips (+0x234: no storage, CapacityIncrement 10) and ToolTipIndex
+	// (+0x24C, all zero) are built inline, then emptied again: ToolTips'
+	// Clear through its slot 3 and the index table freed and zeroed, as
+	// the inlined IndexClass::Clear does. Nothing changes on a new manager.
+	ToolTips.Clear();
+	::operator delete(ToolTipIndex.IndexTable); // 0x7C8B3D
+	ToolTipIndex.IndexTable = nullptr;
+	ToolTipIndex.IndexCount = 0;
+	ToolTipIndex.IndexSize = 0;
+	ToolTipIndex.IsSorted = false;
+	ToolTipIndex.Archive = nullptr;
+}
+
+// gamemd 0x7241A0 ToolTipManager::SetState(bool)
+void ToolTipManager::SetState(bool active)
+{
+	if (IsActive == active) {
+		return;
+	}
+	IsActive = active;
+	if (!active) {
+		Platform::Timer_Kill(hWnd, TimerID); // KillTimer
+		if (CurrentToolTip != nullptr) {
+			MarkToRedraw(CurrentToolTipData); // slot 2
+		}
+	}
+	// "Tooltips are %s" with "on" or "off" (0x8394E8 / 0x8394E4): the
+	// compiled-out debug print 0x4068E0.
+}
+
+// gamemd 0x724200 ToolTipManager::ProcessMessage(MSG*)
+void ToolTipManager::ProcessMessage(WindowMessage const * message)
+{
+	if (IsActive != true) { // cmp byte, 1
+		return;
+	}
+	switch (message->Message) {
+	case 0x113: // WM_TIMER
+		if (message->WParam != TimerID) {
+			return;
+		}
+		Platform::Timer_Kill(hWnd, TimerID);
+		if (CurrentToolTip != nullptr) {
+			// The tip's life time is over.
+			MarkToRedraw(CurrentToolTipData);
+			return;
+		}
+		break;
+	case 0x200: // WM_MOUSEMOVE
+		if (ToolTipDelay != 0 && !DebugCellTips) {
+			Platform::Timer_Kill(hWnd, TimerID);
+			Platform::Timer_Set(hWnd, TimerID, static_cast<unsigned>(ToolTipDelay));
+			if (CurrentToolTip != nullptr) {
+				MarkToRedraw(CurrentToolTipData);
+			}
+			return;
+		}
+		break;
+	case 0x201: // WM_LBUTTONDOWN
+	case 0x202: // WM_LBUTTONUP
+	case 0x204: // WM_RBUTTONDOWN
+	case 0x205: // WM_RBUTTONUP
+	case 0x207: // WM_MBUTTONDOWN
+	case 0x208: // WM_MBUTTONUP
+		Platform::Timer_Kill(hWnd, TimerID);
+		if (CurrentToolTip != nullptr) {
+			MarkToRedraw(CurrentToolTipData);
+		}
+		return;
+	default:
+		return;
+	}
+	// GetCursorPos into CurrentMousePosition, ScreenToClient(hWnd), then
+	// FindFromPosition's loop, inlined twice in the original.
+	CurrentMousePosition = Platform::Cursor_ClientPosition(hWnd);
+	CurrentToolTip = FindFromPosition(CurrentMousePosition);
+	if (Process()) {
+		Platform::Timer_Set(hWnd, TimerID, static_cast<unsigned>(ToolTipLifeTime));
+	}
+}
+
 #include "runtime/qsort.h"
 
 #include <new>

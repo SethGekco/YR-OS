@@ -489,7 +489,7 @@ long AITriggerTypeClass::Load(IStream * stream)
 	}
 	// AbstractTypeClass's no-init constructor in place, then the vtables
 	// again (the language's part).
-	Seam::AbstractTypeClass_NoInit(this); // 0x410960
+	ConstructNoInit(); // 0x410960
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&ConditionObject)); // +0xD8; 0x6CF240 on 0xB0C110
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Team1));           // +0xDC
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Team2));           // +0xE0
@@ -627,12 +627,12 @@ bool AITriggerTypeClass::LoadFromINI(INIClass * ini)
 	// type of that name, in that order.
 	Name_Field(field, token);
 	TechnoTypeClass * object = nullptr;
-	int index = Seam::InfantryTypeClass_FindIndex(field); // 0x523C90
+	int index = InfantryTypeClass::FindIndex(field); // 0x523C90
 	if (index != -1) {
 		object = InfantryTypeClass::Array.Items[index]; // 0xA8E34C
 	} else if ((index = UnitTypeClass::FindIndex(field)) != -1) { // 0x747370
 		object = UnitTypeClass::Array.Items[index]; // 0xA83CE4
-	} else if ((index = Seam::AircraftTypeClass_FindIndex(field)) != -1) { // 0x41CAA0
+	} else if ((index = AircraftTypeClass::FindIndex(field)) != -1) { // 0x41CAA0
 		object = AircraftTypeClass::Array.Items[index]; // 0xA8B21C
 	} else if ((index = BuildingTypeClass::FindIndex(field)) != -1) { // 0x45E7B0
 		object = BuildingTypeClass::Array.Items[index]; // 0xA83C6C

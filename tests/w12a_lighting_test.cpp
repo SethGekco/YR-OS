@@ -11,10 +11,12 @@
 // w11u_schemetable_test) hands each tint component times ten, as
 // value * 1000 / 100 in 32-bit arithmetic, to every light converter. A
 // light converter of the list records what slot 1 is given; the cells'
-// lighting RecalcLighting then asks for (0x4AE4C0, pending) is counted.
+// lighting RecalcLighting then asks for (0x4AE4C0, a walk over the map's
+// cells) is counted through a probe cell of the walk (tests/w12u_relit.h).
 // The tint 2147484 wraps: 2147484 * 1000 = 2147484000 is -2147483296 as
 // an int, / 100 toward zero -21474832.
 #include "w10a_world.h"
+#include "w12u_relit.h"
 
 #include "convert/bytepalette.h"
 #include "drawing/drawing.h"
@@ -85,8 +87,7 @@ void TestUpdateLighting()
 	RecordingLight light(&palette, &surface);
 	LightConvertClass::Array.AddItem(&light);
 	std::vector<Relight> & relights = light.Relights;
-	int cellsLit = 0;
-	Pending::Handler cells(0x4AE4C0, [&]() { ++cellsLit; });
+	CellsRelit cellsRelit(world.At(5, 5)); // the cells' lighting, 0x4AE4C0
 
 	ScenarioClass & scenario = world.Scenario;
 	scenario.AmbientOriginal = 11;
@@ -104,26 +105,30 @@ void TestUpdateLighting()
 	// Nothing under way: the map's own light, no tint.
 	scenario.AmbientTarget = 0;
 	ScenarioClass::UpdateLighting();
+	cellsRelit.Count();
 	Check("plain: the map's ambient", scenario.AmbientTarget == 11);
-	Check("plain: relit once, -1 each, no tint", relights.size() == 1 && last(-1, -1, -1, false) && cellsLit == 1);
+	Check("plain: relit once, -1 each, no tint", relights.size() == 1 && last(-1, -1, -1, false) && cellsRelit.Count() == 1);
 
 	// The nuke flash fading in (status 1): its light, ten times its tint
 	// (5000000 * 1000 wraps to 705032704; -3 gives -30).
 	NukeFlash::Status = 1;
 	ScenarioClass::UpdateLighting();
+	cellsRelit.Count();
 	Check("nuke: its ambient", scenario.AmbientTarget == 22);
 	Check("nuke: ten times the tint, wrapping", relights.size() == 2 && last(7050327, -21474832, -30, true)
-		&& cellsLit == 2);
+		&& cellsRelit.Count() == 2);
 	// Fading out (status 2) is not the flash: the storm's light below.
 	NukeFlash::Status = 2;
 	LightningStorm::Active = true;
 	ScenarioClass::UpdateLighting();
+	cellsRelit.Count();
 	Check("nuke fading out, storm: the storm's ambient", scenario.AmbientTarget == 33);
-	Check("storm: ten times its tint", last(120, 340, 560, true) && cellsLit == 3);
+	Check("storm: ten times its tint", last(120, 340, 560, true) && cellsRelit.Count() == 3);
 	// The chronosphere's screen effect takes the nuke's light, even over a
 	// storm.
 	ChronoScreenEffect::Status = 3;
 	ScenarioClass::UpdateLighting();
+	cellsRelit.Count();
 	Check("chrono effect: the nuke's light over the storm", scenario.AmbientTarget == 22
 		&& last(7050327, -21474832, -30, true));
 	ChronoScreenEffect::Status = 0;
@@ -132,6 +137,7 @@ void TestUpdateLighting()
 	// The storm over the dominator.
 	PsyDom::Status = 2;
 	ScenarioClass::UpdateLighting();
+	cellsRelit.Count();
 	Check("storm over the dominator", scenario.AmbientTarget == 33);
 	LightningStorm::Active = false;
 	// The dominator: statuses 1 to 4 and 6 (anything but 0 and 5).
@@ -140,13 +146,15 @@ void TestUpdateLighting()
 		PsyDom::Status = status;
 		scenario.AmbientTarget = 0;
 		ScenarioClass::UpdateLighting();
+		cellsRelit.Count();
 		Check("dominator: its ambient and ten times its tint", scenario.AmbientTarget == 44
 			&& last(-70, 0, 10000, true));
 	}
 	PsyDom::Status = 5;
 	ScenarioClass::UpdateLighting();
+	cellsRelit.Count();
 	Check("dominator at 5: the map's own light", scenario.AmbientTarget == 11 && last(-1, -1, -1, false));
-	Check("one cell relighting per call", cellsLit == 11 && relights.size() == 11);
+	Check("one cell relighting per call", cellsRelit.Count() == 11 && relights.size() == 11);
 
 	LightConvertClass::Array.RemoveItem(LightConvertClass::Array.FindItemIndex(&light));
 	Drawing::ColorMode = savedDrawingMode;

@@ -7,7 +7,7 @@
 // ThirdSide, ... in [Sides]), 0xB4 bytes in the executable: an
 // AbstractTypeClass (0x98) and the list of its house types. The default
 // constructor is the loading path (see AbstractTypeClass()). ComputeCRC
-// (0x6A4710), Load and Save are later conversions.
+// (0x6A4710) and Load (0x6A4780) are converted; Save is a later one.
 class SideClass : public AbstractTypeClass
 {
 public:
@@ -40,6 +40,13 @@ public:
 	// Slot 13 (+0x34): AbstractTypeClass's words, then the number of the
 	// side's house types.
 	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (Internal_Load;
+	// its error answered), the AbstractTypeClass no-init constructor in
+	// place, an empty house list (increment 10), then a count and that
+	// many house type indices from `stream`, each appended. The reads are
+	// not checked; 0 (S_OK).
+	long Load(IStream * stream) override;
 
 	DynamicVectorClass<int> HouseTypes; // +0x98  YRpp TypeList: indices of the side's house types
 	int unknown_B0 = 0;                 // +0xB0  the word after the TypeList's vector

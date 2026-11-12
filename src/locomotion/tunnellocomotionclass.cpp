@@ -48,29 +48,6 @@ constexpr int Depth = -256;
 int TunnelZAdjustOut = 45;  // 0x844A98
 int TunnelZAdjustDown = 45; // 0x844A9C
 
-// MERGE: RulesClass::TunnelSpeed (+0x20, a double, 1.0 from the
-// constructor) and DigSound (+0x174, -1) are not declared yet. Until
-// they are, the constructor's values are used.
-template<class Rules>
-double TunnelSpeedOf(Rules const * rules)
-{
-	if constexpr (requires { rules->TunnelSpeed; }) {
-		return rules->TunnelSpeed;
-	} else {
-		return 1.0;
-	}
-}
-
-template<class Rules>
-int DigSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->DigSound; }) {
-		return rules->DigSound;
-	} else {
-		return -1;
-	}
-}
-
 FootClass * Foot(ObjectClass * object)
 {
 	return static_cast<FootClass *>(object);
@@ -100,7 +77,7 @@ short DirectionTo(CoordStruct const & to, CoordStruct const & from)
 int DigStep(ObjectClass * object)
 {
 	int const speed = Foot(object)->GetCurrentSpeed(); // slot 334
-	int const step = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(speed), TunnelSpeedOf(RulesClass::Instance)));
+	int const step = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(speed), RulesClass::Instance->TunnelSpeed));
 	return step > 5 ? step : 5;
 }
 
@@ -108,7 +85,7 @@ int DigStep(ObjectClass * object)
 // animation) at the linked object.
 void DigEffects(ObjectClass * object)
 {
-	VocClass::PlayAt(DigSoundOf(RulesClass::Instance), object->Location, nullptr); // 0x7509E0; +0x9C
+	VocClass::PlayAt(RulesClass::Instance->DigSound, object->Location, nullptr); // 0x7509E0; +0x9C
 	GameNew<AnimClass>(RulesClass::Instance->Dig, object->Location, 0, 1, 0x600u, 0, false); // +0x294; 0x1C8 bytes, 0x421EA0
 }
 
@@ -395,7 +372,7 @@ void TunnelLocomotionClass::ProcessPreDigIn()
 	// frames.
 	TechnoTypeClass const * const type = techno->GetTechnoType(); // slot 33
 	int const duration = FPU::Ftol(FPU::Chop_Divide(
-		FPU::Chop_Divide(64.0, static_cast<double>(type->ROT)), TunnelSpeedOf(RulesClass::Instance))); // 0x7F5B18; +0x71C
+		FPU::Chop_Divide(64.0, static_cast<double>(type->ROT)), RulesClass::Instance->TunnelSpeed)); // 0x7F5B18; +0x71C
 	State = Dig::DiggingIn;
 	StartDig(DigTimer, DigRate, duration);
 	DigEffects(LinkedTo);
@@ -462,7 +439,7 @@ void TunnelLocomotionClass::ProcessDigging()
 			Move_To(CoordStruct{found.X * 256 + 128, found.Y * 256 + 128, 0}); // slot 17
 		} else {
 			if (LinkedTo->GetHeight() > -50) { // slot 114
-				VocClass::PlayAt(DigSoundOf(RulesClass::Instance), LinkedTo->Location, nullptr); // 0x7509E0
+				VocClass::PlayAt(RulesClass::Instance->DigSound, LinkedTo->Location, nullptr); // 0x7509E0
 			}
 			State = Dig::PreDigOut;
 			LinkedTo->Mark(MarkType::Down); // slot 73

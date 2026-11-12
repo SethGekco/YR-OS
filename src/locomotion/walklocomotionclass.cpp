@@ -1,7 +1,12 @@
 #include "locomotion/walklocomotionclass.h"
 
+#include "cell/cellclass.h"
 #include "foot/footclass.h"
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
 #include "platform/com.h"
+#include "runtime/pending.h"
+#include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 
 #include <cstdint>
@@ -10,6 +15,9 @@ namespace {
 
 // The zero coordinate at 0xB45BE8 (three zeros).
 const CoordStruct ZeroCoord{0, 0, 0};
+
+// This file's copy of the level height (initializer-made, 0xB45C28).
+int & LevelHeightCopy = InitialValues::g_b45c28;
 
 bool Same(CoordStruct const & left, CoordStruct const & right)
 {
@@ -257,4 +265,82 @@ long WalkLocomotionClass::Save(IStream * stream, int clearDirty)
 long WalkLocomotionClass::Piggyback_CLSID(ClassID * classId)
 {
 	return Piggyback_CLSID_Of(classId, &Piggybackee); // +0x38
+}
+
+// gamemd 0x75AC80 WalkLocomotionClass::Process()
+bool WalkLocomotionClass::Process()
+{
+	InProcessing = true; // +0x35
+	Movement_AI(true);   // 0x75AEC0
+	InProcessing = false;
+	return Is_Moving();  // slot 4
+}
+
+// gamemd 0x75ACB0 WalkLocomotionClass::Move_To(CoordStruct)
+void WalkLocomotionClass::Move_To(CoordStruct to)
+{
+	// Slots 223, 117 and 118 of the linked object (a FootClass; not slot
+	// 224, unlike the other locomotors).
+	TechnoClass * const linked = static_cast<TechnoClass *>(LinkedTo); // +0x0C
+	if (linked->IsUnderEMP() || linked->IsBeingWarpedOut() || linked->IsWarpingIn()) {
+		return;
+	}
+	MovingDestination = to; // +0x1C
+	if (!Same(to, ZeroCoord)) {
+		if ((MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y})->Flags & 0x100u) != 0) { // 0x565730; +0x140
+			MovingDestination.Z += TacticalClass::HeightFromPixels(60); // 0x6D2120
+		}
+		IsMoving = true; // +0x34
+		return;
+	}
+	if (Same(HeadToCoord, ZeroCoord)) { // +0x28
+		bool const wasMoving = IsMoving;
+		IsMoving = false;
+		if (wasMoving) {
+			static_cast<FootClass *>(LinkedTo)->vt_entry_54C(); // slot 339
+		}
+	}
+}
+
+// gamemd 0x75AE30 WalkLocomotionClass::Force_Immediate_Destination(CoordStruct)
+void WalkLocomotionClass::Force_Immediate_Destination(CoordStruct coord)
+{
+	bool const wasMoving = IsMoving; // +0x34
+	Set_Head_To_Coord(coord);        // 0x75C240, its answer not read
+	if (Same(HeadToCoord, ZeroCoord) && Same(MovingDestination, ZeroCoord)) { // +0x28, +0x1C
+		IsMoving = false;
+		if (wasMoving) {
+			static_cast<FootClass *>(LinkedTo)->vt_entry_54C(); // slot 339
+		}
+	}
+}
+
+// gamemd 0x75CA80 WalkLocomotionClass::Is_Moving_Here(CoordStruct)
+bool WalkLocomotionClass::Is_Moving_Here(CoordStruct to)
+{
+	CoordStruct const head = Head_To_Coord(); // slot 6
+	// Leptons to cells, dividing toward zero; the cell numbers are compared
+	// as 16-bit values.
+	if (static_cast<short>(head.X / 256) != static_cast<short>(to.X / 256)
+		|| static_cast<short>(head.Y / 256) != static_cast<short>(to.Y / 256)) {
+		return false;
+	}
+	// The difference wraps as 32-bit arithmetic does.
+	int difference = static_cast<int>(static_cast<unsigned>(head.Z) - static_cast<unsigned>(to.Z));
+	if (difference < 0) {
+		difference = static_cast<int>(0u - static_cast<unsigned>(difference));
+	}
+	return difference <= LevelHeightCopy;
+}
+
+// pending 0x75AEC0 WalkLocomotionClass::Movement_AI(bool) (?)
+void WalkLocomotionClass::Movement_AI(bool unknown)
+{
+	Pending::Call<void>(0x75AEC0, this, unknown);
+}
+
+// pending 0x75C240 WalkLocomotionClass::Set_Head_To_Coord(CoordStruct const &) (?)
+bool WalkLocomotionClass::Set_Head_To_Coord(CoordStruct const & coord)
+{
+	return Pending::Call<bool>(0x75C240, this, &coord);
 }

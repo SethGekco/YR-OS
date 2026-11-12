@@ -195,3 +195,50 @@ void ShapeButtonClass::ClearShape()
 		Height = 0;
 	}
 }
+
+#include "drawing/shapedraw.h"
+#include "graphics/surface.h"
+#include "ui/tooltipmanager.h"
+
+// gamemd 0x69DEB0 ShapeButtonClass::Draw(bool)
+bool ShapeButtonClass::Draw(bool forced)
+{
+	if (!ControlClass::Draw(forced) || ShapeData == nullptr) { // 0x48E620; +0x58
+		return false;
+	}
+	int frame;
+	if (Disabled) { // +0x1E
+		frame = 2;
+	} else if (UseFlash) { // +0x40
+		if (IsToFlash) { // +0x34
+			frame = 3 + (IsOn ? 1 : 0); // +0x2D
+		} else {
+			frame = IsOn ? 1 : 0;
+		}
+	} else {
+		frame = IsPressed ? 1 : 0; // +0x2C
+	}
+	Surface * const surface = UseSidebarSurface ? DSurface::Sidebar : DSurface::Temp; // +0x4C; 0x887300, 0x887314
+	RectangleStruct rect;
+	RectangleStruct const bounds = *surface->GetRect(&rect); // slot 30
+	Point2D const where{X + DrawPosition.X, Y + DrawPosition.Y}; // +0x0C/+0x44, +0x10/+0x48
+	CC_Draw_Shape(surface, Drawer, ShapeData, frame, &where, &bounds, IsAlpha ? 0x800u : 0u, nullptr, 0, 0, 1000, 0,
+		nullptr, 0, 0, 0); // 0x4AED70; +0x50, +0x55
+	IsDrawn = true; // +0x54
+	return true;
+}
+
+// gamemd 0x6D09C0 ShapeButtonClass::SetToolTip(ShapeButtonClass*, const char*)
+void ShapeButtonClass::SetToolTip(ShapeButtonClass * button, char const * text)
+{
+	if (button == nullptr) {
+		return;
+	}
+	ToolTip tip;
+	tip.GadgetID = button->ID;                                              // +0x24
+	tip.Bounds = RectangleStruct{button->X, button->Y, button->Width, button->Height}; // +0x0C..+0x18
+	tip.Text = text;
+	tip.Unknown_18 = false;
+	ToolTipManager::GameInstance->Remove(button->ID); // 0x887368; 0x724730
+	ToolTipManager::GameInstance->Add(tip);           // 0x724580
+}

@@ -9,6 +9,7 @@
 // is separately verified and asked of them here.
 #include "w11y_common.h"
 
+#include "convert/colorscheme.h"
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -554,6 +555,10 @@ int main()
 {
 	static World theWorld;
 	worldPointer = &theWorld;
+	// ColorScheme::Array[0], a scheme without a light convert: what
+	// TechnoClass::GetRemapColour (0x705D70, wave 12b) answers for an owner
+	// of colour 0 is null, as before.
+	new ColorScheme();
 	Test_MarkDownUp();
 	Test_MarkWallAndTile();
 	Test_MarkChange();

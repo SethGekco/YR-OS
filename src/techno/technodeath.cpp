@@ -1,0 +1,483 @@
+#include "techno/technoclass.h"
+
+#include "anim/animclass.h"
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "capture/capturemanagerclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particlesystemtypeclass.h"
+#include "pending/seams_upper.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "runtime/math.h"
+#include "runtime/randomizer.h"
+#include "runtime/vectorclass.h"
+#include "scenario/scenarioclass.h"
+#include "spawn/slavemanagerclass.h"
+#include "team/teamclass.h"
+#include "types/objecttypeclass.h"
+#include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+#include "voxelanim/voxelanimclass.h"
+
+// gamemd 0x70D690 TechnoClass::FireDeathWeapon(int)
+int TechnoClass::FireDeathWeapon(int additionalDamage)
+{
+	WeaponTypeClass * weapon;
+	int damage;
+	if (GetTechnoType()->DeathWeapon != nullptr) { // +0xD18
+		weapon = GetTechnoType()->DeathWeapon;
+		damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(weapon->Damage),
+			GetTechnoType()->DeathWeaponDamageModifier)); // +0xA4; +0xD1C
+	} else if (GetTurretWeapon() != nullptr && GetTurretWeapon()->WeaponType != nullptr) { // slot 253
+		weapon = GetTurretWeapon()->WeaponType;
+		damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(weapon->Damage),
+			GetTechnoType()->DeathWeaponDamageModifier));
+	} else {
+		weapon = RulesClass::Instance->DeathWeapon; // +0xFDC
+		damage = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(GetTechnoType()->Strength), 0.5)); // +0xA0; 0x7E1738
+	}
+	if (weapon == nullptr) {
+		return 0;
+	}
+	damage += additionalDamage;
+	BulletClass * const bullet = weapon->Projectile->CreateBullet(this, this, damage, weapon->Warhead, 0,
+		weapon->Bright); // +0xA0, +0xAC, +0x12F; 0x46B050
+	if (bullet != nullptr) {
+		bullet->SetWeaponType(weapon); // 0x46B260
+		bullet->Limbo();               // slot 53
+		CoordStruct coords;
+		Seam::BulletClass_Detonate(bullet, *GetCoords(&coords)); // slot 18; 0x4690B0
+		bullet->Release();             // IUnknown slot 2
+	}
+	return damage;
+}
+
+namespace {
+
+constexpr int STRONGER = 1; // the ability indices (technotypeclass.h)
+constexpr int SCATTER = 3;
+constexpr int EXPLODES = 10;
+
+// Scatter (slot 93) from the zero coordinates at 0xB0EA90, ignoring the
+// mission, not the destination.
+void ScatterFrom(TechnoClass * techno)
+{
+	CoordStruct const none{0, 0, 0};
+	techno->Scatter(none, true, false);
+}
+
+// A sound from a type's list (one of Count, the global randomizer's next
+// number taken unsigned) at `coords`.
+void PlayOneOf(DynamicVectorClass<int> const & sounds, CoordStruct const & coords)
+{
+	unsigned const pick = static_cast<unsigned>(Randomizer::Global.Random()) % static_cast<unsigned>(sounds.Count); // 0x886B88
+	VocClass::PlayAt(sounds.Items[pick], coords, nullptr); // 0x7509E0
+}
+
+} // namespace
+
+// gamemd 0x701900 TechnoClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)
+DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
+{
+	bool const healing = *damage < 0;
+	if (!ignoreDefenses && !healing) {
+		double const amount = static_cast<double>(*damage);
+		double const armor = FPU::Chop_Multiply(Owner->GetArmorMultiplier(GetTechnoType()), ArmorMultiplier); // 0x50BD30; +0x158
+		*damage = FPU::Ftol(FPU::Chop_Divide(amount, armor));
+		if (HasAbility(STRONGER)) { // +0x150
+			*damage = FPU::Ftol(FPU::Chop_Divide(static_cast<double>(*damage), RulesClass::Instance->VeteranArmor)); // +0x688
+		}
+		if (*damage < 1) {
+			*damage = 1;
+		}
+		// Its own kind of its own house leaves a TypeImmune object alone.
+		if (attacker != nullptr && GetTechnoType()->TypeImmune) { // +0xC8C
+			if (attacker->GetTechnoType() == GetTechnoType() && Owner == static_cast<TechnoClass *>(attacker)->Owner) { // +0x21C
+				return DamageState::Unaffected;
+			}
+		}
+	}
+	if (IsIronCurtained() && !ignoreDefenses && !healing) { // slot 88
+		MapClass::FlashbangWarheadAt(*damage * 2, warhead, Location, true, ForceShielded == 1 ? 6u : 1u); // +0x9C, +0x1C4; 0x48A620
+		*damage = 0;
+		return DamageState::Unaffected;
+	}
+	if (IsBeingWarpedOut() && !ignoreDefenses) { // slot 117
+		*damage = 0;
+		return DamageState::Unaffected;
+	}
+	if (GetTechnoType()->DamageReducesReadiness) { // +0x6B1
+		// Ammunition lost: the type's full load times the multiplier times
+		// the share of Strength the damage is.
+		double const share = FPU::Chop_Divide(static_cast<double>(*damage), static_cast<double>(GetTechnoType()->Strength));
+		double const scaled = FPU::Chop_Multiply(static_cast<double>(GetTechnoType()->ReadinessReductionMultiplier), share); // +0x6B4
+		double const lost = FPU::Chop_Multiply(static_cast<double>(GetTechnoType()->Ammo), scaled); // +0x684
+		Ammo = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(Ammo), lost)); // +0x2FC
+		if (Ammo < 0) {
+			Ammo = 0;
+		}
+		StartReloading(); // 0x6FB080
+	}
+	if (BunkerLinkedItem != nullptr && !ignoreDefenses && warhead != nullptr) { // +0x2E4
+		if (WhatAmI() == AbstractType::Building) {
+			// The bunker itself: a penetrating warhead is for the occupant.
+			if (warhead->PenetratesBunker) { // +0x146
+				*damage = 0;
+				return DamageState::Unaffected;
+			}
+		} else if (!warhead->PenetratesBunker) {
+			CellClass * const cell = GetCell(); // slot 111
+			if (cell->GetBuilding() == BunkerLinkedItem) { // 0x47C520
+				*damage = 0;
+				return DamageState::Unaffected;
+			}
+		}
+	}
+	if (warhead != nullptr) {
+		if (warhead->Radiation && GetTechnoType()->ImmuneToRadiation) { // +0x177; +0xD37
+			*damage = 0;
+			return DamageState::Unaffected;
+		}
+		if (warhead->PsychicDamage && GetTechnoType()->ImmuneToPsionicWeapons) { // +0x178; +0xD36
+			*damage = 0;
+			return DamageState::Unaffected;
+		}
+		if (warhead->Poison && GetTechnoType()->ImmuneToPoison) { // +0x156; +0xD3B
+			*damage = 0;
+			return DamageState::Unaffected;
+		}
+		if (!warhead->AffectsAllies && attacker != nullptr
+			&& static_cast<TechnoClass *>(attacker)->Owner->IsAlliedWith(static_cast<HouseClass const *>(Owner))) { // +0x179; 0x4F9A50
+			*damage = 0;
+			return DamageState::Unaffected;
+		}
+		if (warhead->Psychedelic) { // +0x16D
+			// Berserk instead of damage; the damage is left as it was when
+			// nothing happens.
+			if (Owner->IsAlliedWith(static_cast<HouseClass const *>(attackingHouse))) {
+				return DamageState::Unaffected;
+			}
+			if (GetTechnoType()->ImmuneToPsionics) { // +0xD35
+				return DamageState::Unaffected;
+			}
+			if (WhatAmI() == AbstractType::Building) {
+				return DamageState::Unaffected;
+			}
+			int const duration = MapClass::GetTotalDamage(*damage, warhead, GetType()->Armor, 0); // slot 34, +0x9C; 0x489180
+			*damage = duration;
+			BerzerkDurationLeft = duration; // +0x29C
+			if (!Berzerk) { // +0x298
+				Berzerk = true;
+				if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+					FootClass * const foot = static_cast<FootClass *>(this);
+					if (foot->Team != nullptr) { // +0x5D4
+						foot->Team->LiberateMember(foot, -1, false); // 0x6EA870
+					}
+				}
+				SetTarget(nullptr);                  // slot 242
+				QueueMission(Mission::Hunt, false);  // slot 122
+			}
+			return DamageState::Unchanged;
+		}
+	}
+
+	DamageState result = ObjectClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
+		preventPassengerEscape, attackingHouse); // 0x5F5390
+	if (attacker != nullptr) {
+		// The owner's anger at the attacker's house: the share of Strength
+		// the damage is, times the type's cost.
+		TechnoTypeClass const * const type = GetTechnoType();
+		HouseClass * const theirs = static_cast<TechnoClass *>(attacker)->Owner;
+		double const share = FPU::Chop_Divide(static_cast<double>(*damage), static_cast<double>(GetTechnoType()->Strength));
+		int const cost = type->GetCost(); // slot 43
+		Owner->UpdateAngerNodes(FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(cost), share)), theirs); // 0x504790
+	}
+	if (result == DamageState::NowDead) {
+		if (WhatAmI() == AbstractType::Building && warhead != nullptr && warhead->CausesDelayKill) { // +0x130
+			BuildingClass * const building = static_cast<BuildingClass *>(this);
+			if (building->Type->EligibleForDelayKill) { // +0x520; +0x1551
+				// DelayKillFrames at the centre, DelayKillAtMax times it at
+				// CellSpread (whole cells, in leptons), along the distance.
+				double const frames = static_cast<double>(warhead->DelayKillFrames); // +0x134
+				double const edge = FPU::Chop_Subtract(FPU::Chop_Multiply(static_cast<double>(warhead->DelayKillAtMax), frames),
+					frames); // +0x138
+				int const spread = FPU::Ftol(static_cast<double>(warhead->CellSpread)) << 8; // +0x124
+				double const slope = FPU::Chop_Divide(edge, static_cast<double>(spread));
+				int const delay = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(slope, static_cast<double>(distance)), frames));
+				// A running C4 timer is only ever shortened.
+				if (!building->C4Applied || delay < building->C4Timer.GetTimeLeft()) { // +0x6DF; +0x528
+					building->C4Applied = true;
+					// The clock word receives a stack word (no data).
+					building->C4Timer.StartTime = Unsorted::CurrentFrame;
+					building->C4Timer.TimeLeft = delay;
+				}
+				IsAlive = true; // +0x90
+				Health = 1;     // +0x6C
+				return DamageState::PostMortem;
+			}
+		}
+	} else if (result == DamageState::PostMortem) {
+		return result;
+	}
+	if (result != DamageState::Unaffected) {
+		// (The clock words below receive a stack word; they carry no data.)
+		RadarFlashTimer.StartTime = Unsorted::CurrentFrame; // +0x174
+		RadarFlashTimer.TimeLeft = RulesClass::Instance->RadarCombatFlashTime; // +0x8C
+		if (result != DamageState::NowDead && GetTechnoType()->CanDisguise && !GetTechnoType()->PermaDisguise) { // +0xD2F, +0xD30
+			if (IsDisguised()) { // slot 49
+				ClearDisguise(); // slot 284
+			}
+			InfantryBlinkTimer.StartTime = Unsorted::CurrentFrame; // +0x1E0
+			InfantryBlinkTimer.TimeLeft = *damage * 2;
+		}
+	}
+	if (Health == 0) {
+		result = DamageState::NowDead;
+	}
+
+	if (result == DamageState::NowDead) {
+		if (SlaveManager != nullptr) { // +0x2D8
+			SlaveManager->Killed(static_cast<TechnoClass *>(attacker), nullptr); // 0x6B0AE0
+		}
+		if (DrainTarget != nullptr) { // +0x1CC
+			if (DrainAnim != nullptr) { // +0x1D4
+				DrainAnim->UnInit();
+				DrainAnim = nullptr;
+			}
+			if (DrainTarget != nullptr) {
+				DrainTarget->DrainingMe = nullptr; // +0x1D0
+				if (DrainTarget->Owner != nullptr) {
+					DrainTarget->Owner->RecheckPower = true; // +0x5778
+				}
+				DrainTarget = nullptr;
+			}
+		}
+		TechnoClass * const drainer = DrainingMe;
+		if (drainer != nullptr) {
+			if (drainer->DrainAnim != nullptr) {
+				drainer->DrainAnim->UnInit();
+				drainer->DrainAnim = nullptr;
+			}
+			if (drainer->DrainTarget != nullptr) {
+				drainer->DrainTarget->DrainingMe = nullptr;
+				if (drainer->DrainTarget->Owner != nullptr) {
+					drainer->DrainTarget->Owner->RecheckPower = true;
+				}
+				drainer->DrainTarget = nullptr;
+			}
+		}
+		if (CaptureManager != nullptr) { // +0x2BC
+			CaptureManager->FreeAll(); // 0x472140
+		}
+		if (GetTechnoType()->VoiceDie.Count > 0 && Owner->IsControlledByCurrentPlayer()) { // +0x4BC
+			PlayOneOf(GetTechnoType()->VoiceDie, Location);
+		}
+		if (GetTechnoType()->DieSound.Count > 0) { // +0x510
+			PlayOneOf(GetTechnoType()->DieSound, Location);
+		}
+		SendToEachLink(RadioCommand::NotifyUnlink); // slot 160
+		Stun();                                     // slot 232
+		if (FireParticleSystem != nullptr) { // +0x304
+			FireParticleSystem->UnInit();
+			FireParticleSystem = nullptr;
+		}
+		// A falling bomb that comes down on water leaves nothing more.
+		bool sunk = false;
+		if (GetHeight() <= 10 && IsABomb) { // slot 114; +0x8F
+			CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x565730
+			sunk = cell->Land == LandType::Water; // +0xEC
+		}
+		if (!sunk) {
+			if (GetTechnoType()->MaxDebris > 0) { // +0x5BC
+				int left = ScenarioClass::Instance->Random.RandomRanged(GetTechnoType()->MinDebris,
+					GetTechnoType()->MaxDebris - 1); // +0x5C0
+				if (GetTechnoType()->DebrisTypes.Count > 0) { // +0x314
+					// Voxel debris, type by type in turn, each at most its
+					// DebrisMaximums entry, until the count is used up.
+					// (Quirk kept: maximums of 0 for every type never end.)
+					int index = 0;
+					while (left > 0) {
+						int const maximum = GetTechnoType()->DebrisMaximums.Items[index]; // +0x330
+						// The draw made positive as the executable does it (cdq,
+						// xor, sub: 0x80000000 stays negative).
+						int const drawn = ScenarioClass::Instance->Random.Random();
+						unsigned const sign = static_cast<unsigned>(drawn >> 31);
+						int const magnitude = static_cast<int>((static_cast<unsigned>(drawn) ^ sign) - sign);
+						int count = magnitude % (maximum + 1);
+						if (count >= left) {
+							count = left;
+						}
+						for (int i = 0; i < count; ++i) {
+							CoordStruct coords;
+							GameNew<VoxelAnimClass>(GetTechnoType()->DebrisTypes.Items[index], GetCoords(&coords), Owner); // 0x7493B0
+						}
+						left -= count;
+						++index;
+						if (index >= GetTechnoType()->DebrisTypes.Count) {
+							index = 0;
+						}
+					}
+				}
+				if (GetTechnoType()->DebrisAnims.Count > 0) { // +0x5C4
+					for (; left > 0; --left) {
+						CoordStruct coords;
+						GetCoords(&coords);
+						coords.Z += 20;
+						int const pick = ScenarioClass::Instance->Random.RandomRanged(0, GetTechnoType()->DebrisAnims.Count - 1);
+						GameNew<AnimClass>(GetTechnoType()->DebrisAnims.Items[pick], coords, 0, 1, 0x600u, 0, false); // 0x421EA0
+					}
+				} else if (GetTechnoType()->DebrisTypes.Count == 0) {
+					for (; left > 0; --left) {
+						CoordStruct coords;
+						GetCoords(&coords);
+						coords.Z += 20;
+						DynamicVectorClass<AnimTypeClass *> const & metal = RulesClass::Instance->MetallicDebris; // +0x13C
+						int const pick = ScenarioClass::Instance->Random.RandomRanged(0, metal.Count - 1);
+						GameNew<AnimClass>(metal.Items[pick], coords, 0, 1, 0x600u, 0, false);
+					}
+				}
+			}
+			WeaponTypeClass const * const weapon = GetWeapon(CurrentWeaponNumber)->WeaponType; // slot 254; +0x138
+			if (GetTechnoType()->Explodes || HasAbility(EXPLODES) || (weapon != nullptr && weapon->Suicide)) { // +0xD15; +0x144
+				// The passengers die with it.
+				while (Passengers.FirstPassenger != nullptr) { // +0x118
+					FootClass * const first = Passengers.GetFirstPassenger();
+					if (first->Team != nullptr) {
+						first->Team->LiberateMember(first, -1, false);
+					}
+					FootClass * const passenger = Passengers.RemoveFirstPassenger(); // 0x473430
+					if (passenger != nullptr) {
+						passenger->KillPassengers(passenger);  // 0x707CB0: its own passengers, itself the source
+						passenger->RegisterDestruction(static_cast<TechnoClass *>(attacker)); // slot 56
+						passenger->UnInit();                   // slot 62
+					}
+				}
+				FireDeathWeapon(0); // 0x70D690
+			}
+		}
+		if (AttachedBomb != nullptr) { // +0x38
+			Seam::BombClass_Detonate(AttachedBomb); // 0x438720
+		}
+		return result;
+	}
+	if (result == DamageState::NowYellow) {
+		TechnoTypeClass const * const type = GetTechnoType();
+		if (type->VoiceFeedback.Count > 0 && Randomizer::Global.RandomRanged(0, 99) < 30 // +0x4D8
+			&& Owner->IsControlledByCurrentPlayer()) {
+			unsigned const pick = static_cast<unsigned>(Randomizer::Global.Random()) % static_cast<unsigned>(type->VoiceFeedback.Count);
+			CoordStruct coords;
+			VocClass::PlayAt(type->VoiceFeedback.Items[pick], *GetCoords(&coords), nullptr);
+		}
+	} else if (result != DamageState::Unaffected && result != DamageState::NowRed) {
+		// Unchanged: the damage sound (played twice, quirk kept), and an AI
+		// base's defenders are called.
+		if (GetTechnoType()->DamageSound != -1) { // +0x538
+			VocClass::PlayAtPos(GetTechnoType()->DamageSound, Location, 0); // 0x750E20
+		}
+		if (GetTechnoType()->DamageSound != -1) {
+			VocClass::PlayAtPos(GetTechnoType()->DamageSound, Location, 0);
+		}
+		if ((GetTechnoType()->ToProtect || unknown_bool_3CF) && !Owner->IsControlledByHuman() && attacker != nullptr) { // +0xC96; +0x3CF
+			// The attacker goes as it is; BaseIsAttacked asks its threat
+			// (slot 176) before anything else, so only a techno can be
+			// asked here; any other attacker would leave at its kind test
+			// with nothing done.
+			if ((attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+				BaseIsAttacked(static_cast<TechnoClass *>(attacker)); // 0x708080
+			}
+		}
+		// (The original returns here for NowDead, which never gets here.)
+	}
+
+	if (attacker != nullptr && !Owner->IsAlliedWith(static_cast<ObjectClass const *>(attacker))) { // 0x4F9A90
+		HasBeenAttacked = true; // +0x3D1
+	}
+	Reveal(); // slot 63
+	if (GetHealthPercentage() > RulesClass::Instance->ConditionYellow) { // 0x5F5C60; +0x1700
+		// Healthy again: the smoke goes (the pointer is left as it is).
+		if (DamageParticleSystem != nullptr) { // +0x310
+			DamageParticleSystem->UnInit();
+		}
+	} else if (result == DamageState::NowYellow || result == DamageState::NowRed) {
+		// Smoke: one of the type's damage particle systems that behave as
+		// smoke, at the type's particle offset.
+		DynamicVectorClass<ParticleSystemTypeClass *> smoke;
+		for (int i = GetTechnoType()->DamageParticleSystems.Count - 1; i >= 0; --i) { // +0x778
+			ParticleSystemTypeClass * const system = GetTechnoType()->DamageParticleSystems.Items[i];
+			if (system->BehavesLike == 0) { // +0x2B4
+				smoke.AddItem(system);
+			}
+		}
+		if (DamageParticleSystem == nullptr && smoke.Count > 0 && GetHeight() > -10) {
+			CoordStruct offset;
+			GetTechnoType()->GetParticleSysOffset(&offset); // 0x7178C0
+			CoordStruct const at{Location.X + offset.X, Location.Y + offset.Y, Location.Z + offset.Z};
+			int const pick = ScenarioClass::Instance->Random.RandomRanged(0, smoke.Count - 1);
+			CoordStruct const none{0, 0, 0}; // 0xB0EA90
+			DamageParticleSystem = GameNew<ParticleSystemClass>(smoke.Items[pick], at, nullptr, this, none, nullptr); // 0x62DC50
+		}
+	}
+	if (healing) {
+		return result;
+	}
+
+	bool const foot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
+	if (CanRetaliateToAttacker(attacker, warhead)) { // 0x7087C0
+		if (attacker != nullptr) {
+			int const weaponIndex = SelectWeapon(attacker); // slot 185
+			bool answer = true;
+			if (!IsCloseEnough(attacker, weaponIndex) && Owner->IsControlledByHuman()) { // slot 234
+				// A human's object out of reach answers only within its
+				// sight and a half cell.
+				CoordStruct from;
+				CoordStruct to;
+				CoordStruct const & them = *attacker->GetCoords(&from);
+				CoordStruct const & me = *GetCoords(&to);
+				double const x = static_cast<double>(me.X - them.X);
+				double const y = static_cast<double>(me.Y - them.Y);
+				double const z = static_cast<double>(me.Z - them.Z);
+				double const sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(x, x), FPU::Chop_Multiply(z, z)),
+					FPU::Chop_Multiply(y, y));
+				int const apart = FPU::Ftol(Math::sqrt(sum)); // 0x4CAC40
+				double const reach = FPU::Chop_Multiply(static_cast<double>(GetTechnoType()->Sight) + 0.5, 256.0); // +0x5E8; 0x7E1710
+				answer = !(reach < static_cast<double>(apart));
+			}
+			if (answer) {
+				Override_Mission(Mission::Attack, attacker, nullptr); // slot 125
+			}
+		}
+		if (foot && Target == nullptr && static_cast<FootClass *>(this)->Destination == nullptr) { // +0x2B4; +0x5A4
+			if (RulesClass::Instance->PlayerScatter || HasAbility(SCATTER)) { // +0x17ED
+				ScatterFrom(this);
+			}
+		}
+		return result;
+	}
+	if (foot && GetMissionControl()->Scatter && !IsTether) { // 0x5B3A00, +0x09; +0x418
+		// The original raises a COM error (0x7DC720 with E_POINTER) for a
+		// foot without a locomotor; here such a foot is not moving.
+		LocomotionClass * const locomotor = static_cast<FootClass *>(this)->Locomotor; // +0x674
+		bool const moving = locomotor != nullptr && locomotor->Is_Moving(); // ILocomotion slot 4
+		if (!moving && Target == nullptr && static_cast<FootClass *>(this)->Destination == nullptr
+			&& WhatAmI() != AbstractType::Aircraft) {
+			if (!Owner->IsControlledByHuman() || RulesClass::Instance->PlayerScatter || HasAbility(SCATTER)) {
+				ScatterFrom(this);
+			}
+		}
+	}
+	return result;
+}

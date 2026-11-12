@@ -15,7 +15,7 @@ class TechnoClass;
 // (0x24) followed by the fields below. Converted: the constructor
 // (0x71A4E0), Detach (0x71ADE0), GetWarpPerStep (0x71AB10), WhatAmI
 // (0x71B1A0), LetGo (0x71ABC0), JustLetGo (0x71AD40), CanWarpTarget
-// (0x71AE50).
+// (0x71AE50), Fire (0x71AF20), Update (0x71A760).
 class TemporalClass : public AbstractClass
 {
 public:
@@ -78,10 +78,42 @@ public:
 	// weapons factory it is in radio contact with (a unit being built).
 	bool CanWarpTarget(TechnoClass * target);
 
+	// The owner fires at `target`. The target's spawns are killed and its
+	// captured units freed first (whether or not it can be warped), and the
+	// owner's own temporal weapon lets its target go. Then, when the target
+	// can be warped and nothing is warping the owner: the target becomes
+	// this weapon's. A target nothing warps yet is this weapon's alone: its
+	// WarpRemaining is the type's Strength times 10; a harvester of the
+	// player's makes a radar event at its cell (kind 4) and the announcer
+	// says EVA_OreMinerUnderAttack when the event is new; a building that
+	// is neither Insignificant nor IsStrange tells its house it is under
+	// attack. A target already warped gets this weapon in its chain in
+	// front of the one at work (NextTemporal). Either way the target is
+	// being warped out, a Gattling one winds down a step, a building
+	// rechecks its house's power and tech tree and stops its temporal
+	// state, it is marked changed, its own temporal weapon lets go and,
+	// when there is a player, it is deselected.
+	void Fire(TechnoClass * target);
+
 	// The warp dealt per step: the owner's selected weapon's Damage,
 	// recorded in WarpPerStep, plus that of the weapons before it in the
 	// chain (`helperCount` counts the recursion, which stops at 51).
 	int GetWarpPerStep(int helperCount = 0);
+
+	// Slot 23 (+0x5C): one frame of the weapon. A helper the target names
+	// as its weapon while others follow in the chain detaches. One fired
+	// from an open-topped transport lets go beyond [CombatDamage]
+	// OpenToppedWarpDistance cells. Otherwise the step's warp (the owner's
+	// weapon's Damage, plus the helpers') comes off WarpRemaining; at 0
+	// the target is erased: a WarpAway animation where it stood, the
+	// owner (when Trainable) gains experience, a building loses its
+	// occupants and (outside scenario set-up) its passengers, its super
+	// weapon is put on hold and its bunker emptied, a unit leaves its
+	// bunker; the target's slaves go free, it is destroyed (slot 238,
+	// through a seam) by the owner, registered and removed, and a
+	// building's house rechecks its tech tree. Then the weapon lets go of
+	// everything and the owner is sent idle (twice).
+	void Update() override;
 
 	TechnoClass * Owner = nullptr;          // +0x24
 	TechnoClass * Target = nullptr;         // +0x28

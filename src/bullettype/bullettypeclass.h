@@ -68,6 +68,7 @@ public:
 	int ROT = 0;              // +0x2DC  the turn rate of a homing projectile, 0 for one that flies straight
 	int SpawnDelay = 0;       // +0x2E4
 	int ScaledSpawnDelay = 0; // +0x2E8
+	bool Scalable = false;    // +0x2EC  YRpp's name: the projectile is drawn scaled (BulletClass::InitScalable)
 	int Arm = 0;              // +0x2F0  frames before the projectile may go off
 	unsigned char AnimRate = 0; // +0x2F6  frames a shape frame is shown for
 	bool Flat = false;        // +0x2F7  drawn in the Surface layer

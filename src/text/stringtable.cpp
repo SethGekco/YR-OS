@@ -5,6 +5,9 @@
 #include <cstdlib>
 #include <cstring>
 
+int StringTable::Language = 10;         // 0x845728 (Unknown)
+char const * StringTable::FileName = nullptr;
+char StringTable::FilePath[0x104] = {};
 int StringTable::MaxLabelLen = 0;
 int StringTable::LabelCount = 0;
 int StringTable::ValueCount = 0;
@@ -163,4 +166,271 @@ char const * StringTable::GetLanguageName(int language)
 		return "unknown";
 	}
 	return row->Name;
+}
+
+#include "file/ccfileclass.h"
+#include "mapseed/mapseedclass.h"
+#include "runtime/qsort.h"
+#include "session/sessionclass.h"
+
+#include <new>
+#include <vector>
+
+namespace {
+
+// The two statics ReadFile reads into: the label names and extra values
+// (0xB1BF38) and the values (0xB17F24). Fixed and unchecked in the
+// original; here they grow to the longest string read (deliberate). Like
+// the originals they keep what an earlier string left past the end of a
+// shorter one.
+std::vector<char> & NameBuffer()
+{
+	static std::vector<char> buffer(0x1000);
+	return buffer;
+}
+
+std::vector<WideChar> & TextBuffer()
+{
+	static std::vector<WideChar> buffer(0x2000);
+	return buffer;
+}
+
+// A length the file gives, made usable: negative counts as 0 (deliberate:
+// the original writes the terminator before its buffer), and the buffer
+// grows to take the string and its terminator.
+template<class T>
+int Fit(std::vector<T> & buffer, int length)
+{
+	if (length < 0) {
+		length = 0;
+	}
+	if (static_cast<std::size_t>(length) + 1 > buffer.size()) {
+		buffer.resize(static_cast<std::size_t>(length) + 1);
+	}
+	return length;
+}
+
+// strcpy into a label's 0x20-byte name, cut at 31 characters (see the
+// header).
+void CopyName(char (&name)[0x20], char const * text)
+{
+	int i = 0;
+	for (; i < 0x1F && text[i] != 0; ++i) {
+		name[i] = text[i];
+	}
+	name[i] = 0;
+}
+
+// The value tidied in place: the characters inverted up to the first that
+// was 0 in the file, then spaces dropped at the start of a line, after
+// another space and before a line feed, a tab or the end.
+void Decode(WideChar * text)
+{
+	for (WideChar * c = text; *c != 0; ++c) {
+		*c = static_cast<WideChar>(~*c);
+	}
+	WideChar * out = text;
+	WideChar previous = 0;
+	bool lineStart = true;
+	for (WideChar const * in = text; *in != 0; ++in) {
+		WideChar const c = *in;
+		if (c == u' ') {
+			if (previous != u' ' && !lineStart) {
+				*out++ = c;
+				previous = c;
+				lineStart = false;
+			}
+		} else if (c == u'\n' || c == u'\t') {
+			if (previous == u' ') {
+				--out;
+			}
+			*out++ = c;
+			lineStart = true;
+			previous = c;
+		} else {
+			*out++ = c;
+			previous = c;
+			lineStart = false;
+		}
+	}
+	if (previous == u' ') {
+		--out;
+	}
+	*out = 0;
+}
+
+// The qsort comparator (the runtime's _stricmp, 0x7C8D20, on the labels'
+// names, the first member).
+int CompareLabels(void const * left, void const * right)
+{
+	return Game_stricmp(static_cast<char const *>(left), static_cast<char const *>(right));
+}
+
+} // namespace
+
+// gamemd 0x734990 StringTable::ReadFile(char const *)
+// __fastcall: the name in ECX. The value tags are compared as the
+// little-endian words the file holds.
+bool StringTable::ReadFile(char const * fileName)
+{
+	CCFileClass file(fileName); // 0x4739F0
+	if (!file.Exists(false) || file.Open(FileAccessMode::Read) == 0) { // 0x473C50, 0x473D10
+		return false;
+	}
+	unsigned char header[0x18];
+	if (file.ReadBytes(header, 0x18) != 0x18) { // 0x473B10
+		return false;
+	}
+	int tag = 0;
+	if (file.ReadBytes(&tag, 4) != 4) {
+		return true;
+	}
+	std::vector<char> & names = NameBuffer();
+	std::vector<WideChar> & texts = TextBuffer();
+	int label = 0;
+	int firstValue = 0;
+	// The counts are not reset between reads (stack words in the
+	// original; zero before the first here).
+	int count = 0;
+	int length = 0;
+	do {
+		if (tag != 0x4C424C20) { // " LBL"
+			return false;
+		}
+		file.ReadBytes(&count, 4);
+		file.ReadBytes(&length, 4);
+		length = Fit(names, length);
+		if (length != 0) {
+			file.ReadBytes(names.data(), length);
+		}
+		names[length] = 0;
+		CopyName(Labels[label].Name, names.data());
+		if (length > MaxLabelLen) {
+			MaxLabelLen = length;
+		}
+		Labels[label].FirstValueIndex = firstValue;
+		Labels[label].NumValues = count;
+		for (int i = 0; i < count; ++i) {
+			file.ReadBytes(&tag, 4);
+			if (tag != 0x53545220 && tag != 0x53545257) { // " RTS", "WRTS"
+				return false;
+			}
+			file.ReadBytes(&length, 4);
+			length = Fit(texts, length);
+			if (length != 0) {
+				file.ReadBytes(texts.data(), length * 2);
+			}
+			texts[length] = 0;
+			Decode(texts.data());
+			// wcslen (0x7CA405), operator new (0x7C8E17), wcscpy (0x7CA489).
+			std::size_t size = 0;
+			while (texts[size] != 0) {
+				++size;
+			}
+			WideChar * const value = new WideChar[size + 1];
+			for (std::size_t c = 0; c <= size; ++c) {
+				value[c] = texts[c];
+			}
+			Values[firstValue + i] = value;
+			if (tag == 0x53545257) {
+				file.ReadBytes(&length, 4);
+				length = Fit(names, length);
+				if (length != 0) {
+					file.ReadBytes(names.data(), length);
+				}
+				names[length] = 0;
+				if (length != 0) {
+					// strcpy: up to the first 0 of what was read.
+					char * const extra = new char[length + 1];
+					std::strcpy(extra, names.data());
+					ExtraValues[firstValue + i] = extra;
+				}
+			}
+		}
+		++label;
+		firstValue += count;
+	} while (file.ReadBytes(&tag, 4) == 4);
+	return true;
+	// The file is closed by its destructor (0x43AE50, 0x431B80) on every
+	// way out.
+}
+
+// gamemd 0x7346A0 StringTable::LoadFile(char const *)
+// __fastcall: the name in ECX.
+bool StringTable::LoadFile(char const * fileName)
+{
+	if (IsLoaded) {
+		return true;
+	}
+	if (fileName == nullptr || *fileName == 0) {
+		return false;
+	}
+	IsLoaded = true;
+	MaxLabelLen = 0;
+	FileName = fileName;
+	// strcpy, strrchr '.', strcat ".csf" (0x8457EC) into the static at
+	// 0xB13EB0; here cut to fit FilePath (deliberate: the original does
+	// not check).
+	std::size_t const room = sizeof(FilePath) - 5;
+	std::size_t n = 0;
+	for (; n < room && fileName[n] != 0; ++n) {
+		FilePath[n] = fileName[n];
+	}
+	FilePath[n] = 0;
+	char * const dot = std::strrchr(FilePath, '.'); // 0x7CAF30
+	if (dot != nullptr) {
+		*dot = 0;
+	}
+	std::strcat(FilePath, ".csf");
+
+	bool proper = false;
+	{
+		CCFileClass file(FilePath); // 0x4739F0
+		if (!file.Exists(false) || file.Open(FileAccessMode::Read) == 0) {
+			return false;
+		}
+		struct Header
+		{
+			int Tag;      // +0x00 " FSC"
+			int Version;  // +0x04
+			int Labels;   // +0x08
+			int Values;   // +0x0C
+			int Unused;   // +0x10
+			int Language; // +0x14
+		} header;
+		if (file.ReadBytes(&header, 0x18) == 0x18 && header.Tag == 0x43534620) {
+			LabelCount = header.Labels;
+			ValueCount = header.Values;
+			proper = true;
+			Language = header.Version < 2 ? 0 : header.Language;
+		}
+	}
+	if (!proper || ValueCount == 0 || LabelCount == 0) {
+		return false;
+	}
+	// operator new (0x7C8E17) of the counts, each block zeroed; a failed
+	// one ends the load. (A negative count asks the original for a huge
+	// block, which fails.)
+	if (LabelCount < 0 || ValueCount < 0) {
+		return false;
+	}
+	Labels = new (std::nothrow) CSFLabel[LabelCount]();
+	if (Labels == nullptr) {
+		return false;
+	}
+	Values = new (std::nothrow) WideChar *[ValueCount]();
+	if (Values == nullptr) {
+		return false;
+	}
+	ExtraValues = new (std::nothrow) char *[ValueCount]();
+	if (ExtraValues == nullptr) {
+		return false;
+	}
+	ReadFile(FilePath); // the answer is not looked at
+	CRT_qsort(Labels, static_cast<std::size_t>(LabelCount), sizeof(CSFLabel), CompareLabels); // 0x7C8B48
+	// "MaxLabelLen = %d" and "Language: %s" (the language's row looked up
+	// for it): the compiled-out debug print 0x4068E0.
+	SessionClass::Instance.LoadWaitTexts();   // 0x6977C0
+	MapSeedClass::Instance.LoadDescription(); // 0x595710
+	return true;
 }

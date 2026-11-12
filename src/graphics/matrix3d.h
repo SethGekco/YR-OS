@@ -39,3 +39,15 @@ extern Matrix3D VoxelRampMatrix[21];
 // by behavior; a __fastcall free function in the original (out in ECX, ramp
 // in EDX).
 void CopyVoxelRampMatrix(Matrix3D * out, int ramp);
+
+// (?) Four matrices a voxel body is turned by when it bounces off a cliff,
+// one per direction: a zero-initialized table at 0xB450B8 (beside
+// VoxelRampMatrix) that start-up code (0x754CB0, not converted) fills.
+// Named by behavior.
+extern Matrix3D VoxelCliffMatrix[4];
+
+// (?) Copies VoxelCliffMatrix[direction] to `out` and returns it; a
+// direction of 4 or more takes the entry four before (below 0 is not
+// checked, as in the original). A __fastcall free function in the
+// original (out in ECX, direction in EDX). Named by behavior.
+Matrix3D * GetCliffMatrix(Matrix3D * out, int direction);

@@ -178,6 +178,7 @@ public:
 	bool IsInPlayerControl = false;      // +0x1ED  controlled by the player at this computer
 	bool Production = false;             // +0x1EE  YRpp: AI production has begun
 	bool AutocreateAllowed = false;      // +0x1EF
+	bool ShipYardConst_1F1 = false;      // +0x1F1  YRpp's name; UnitClass's deploy code (GotoClearSpot) reads and clears it
 	bool AITriggersActive = false;       // +0x1F2
 	bool AutoBaseBuilding = false;       // +0x1F3  YRpp's name: the AI builds its base by itself
 	bool DiscoveredByPlayer = false;     // +0x1F4
@@ -899,6 +900,20 @@ public:
 	// line, 3 (PROD_CANT) without one or for another kind.
 	int Suspend_Production(AbstractType kind, int index, bool naval);
 
+	// (?) Gives up production on the house's line for `kind` (chosen as
+	// Suspend_Production chooses it; 3 without a line or for another kind,
+	// else 0). With a queue and a type (`index` not negative, not a
+	// defense), one order of the type leaves the queue, or with `all`
+	// every order; a removal repaints the player's sidebar tab and, without
+	// `all`, is all. Otherwise (and after `all`) an `index` other than -1
+	// must name the type in production (nothing without an object). The
+	// player's sidebar forgets the line's cameo and, for a building, the
+	// placement (the building and type being placed, the -1 owner, the
+	// active foundation). The line abandons its object
+	// (FactoryClass::AbandonProduction); with orders left it starts the
+	// next, else the house's pointer to it is cleared and it is deleted.
+	int AbandonProduction(AbstractType kind, int index, bool naval, bool all);
+
 	// Grants the house every superweapon one of its buildings gives
 	// (YRpp's name): for each superweapon that is not present yet (or is
 	// one-time), a building on the map that names it (the type of one of
@@ -1048,6 +1063,41 @@ public:
 	// ore capacity left: TotalStorage less the ore held (truncated).
 	long Available_Storage() const;
 
+	// IHouse::Power_Output and IHouse::Power_Drain (slots 8 and 9 of the
+	// interface at +0x24): PowerOutput and PowerDrain.
+	long Power_Output() const;
+	long Power_Drain() const;
+
+	// Fires the house's superweapon `index` at `cell` (YRpp's name): for a
+	// PostClick type the weapon it depends on (PreDependent) hands over
+	// its target cell (ChronoMapCoords) first; then SuperClass::ClickFire
+	// (the player's when this is the player's house); a PostClick
+	// weapon's dependent is then made unready and its pre-click animation
+	// stopped. Last every house (from the last of the array; null entries
+	// passed over) may react (DefendAgainstSuperWeapon). Always true.
+	bool Fire_SW(int index, CellStruct const & cell);
+
+	// (?) A superweapon was fired at `cell`: a computer house (no human,
+	// its country not MultiplayPassive) defends against a type that is
+	// AIDefendAgainst when the cell lies within [General]
+	// AISuperDefenseDistance of its base (BaseCenter, else BaseSpawnCell;
+	// the zero coordinate when both are unset) and a draw of 0..99 is at
+	// most its difficulty's AISuperDefenseProbability: the preferred
+	// defensive cell becomes its first construction yard's cell (or, with
+	// none, the base cell) and is stamped with the current frame. Named
+	// by behavior.
+	void DefendAgainstSuperWeapon(SuperClass * super, CellStruct const & cell);
+
+	// Whether the house can field every entry of the type's task force:
+	// an entry whose type some factory of the house can build now (slot 37
+	// FindFactory: occupied factories count, power required, CanBuild not
+	// asked) passes; otherwise, in the campaign only (SessionClass GameMode
+	// 0), a foot of the house of exactly that type (GetTechnoType) that the
+	// team type may recruit (TeamTypeClass::CanRecruitUnit), looked for
+	// from the last of FootClass::Array. False without a type or a task
+	// force. YRpp's name.
+	bool CanFillTaskForce(TeamTypeClass * type) const;
+
 	// (?) The owner name of a multiplayer slot house: "<Player @ A>" for
 	// 4475 up to "<Player @ H>" for 4482, the empty string for any other
 	// number. Nothing is written when `size` is under 1. The executable
@@ -1146,9 +1196,18 @@ public:
 	// it).
 	void ForgetBaseNode(BuildingClass * building);
 
-	// (?) 0x5054B0, not converted: fills the base plan (Base.BaseNodes)
-	// with the building types the house would build, in order. A seam
-	// (runtime/pending.h); named by behavior.
+	// (?) Fills the base plan (Base.BaseNodes, emptied first) with the
+	// building types the AI house would build, in order: the candidates
+	// are the types of its parent country's owner bit, of its side (or
+	// any), AIBuildThis, within its tech level, its required / forbidden
+	// houses and (superweapons off) not a superweapon the options may
+	// switch off unless BuildTech. The construction yard and the power
+	// plant (BuildConst, BuildPower: FirstBuildableFromArray) come first,
+	// then the candidates in passes as their prerequisites are met (the
+	// barracks and the war factory tried first, a GAPLUG when nothing
+	// else fits), extra refineries at random places behind the first, and
+	// the side's base defence gaps (-1) at random places from the fourth
+	// entry. Each node has no cell. Named by behavior.
 	void GenerateBaseNodes();
 
 	// (?) The map action that hands a house its base back: the last

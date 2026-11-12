@@ -2721,6 +2721,85 @@ stands at 9,964 converted or verified functions, 28.7% of code bytes, and
   UnitClass functions left, the InfantryClass constructor 0x517A50 and the
   remaining seams_execute forwarders.
 
+## Decisions of wave 12b (2026-11-12)
+
+Three range agents at once, each on its own files: lower (91 functions,
+25,866 bytes, `tests/w12l_*`), middle (122, 27,266 bytes, `tests/w12m_*`)
+and upper (102, 54,464 bytes, `tests/w12u_*`). Pending seams went from 38 to
+37. The ledger stands at 10,283 converted or verified functions, 31.8% of
+code bytes, and 527 tests.
+
+- Damage: `TechnoClass::ReceiveDamage` 0x701900, `BaseIsAttacked`,
+  `FireDeathWeapon` and `BuildingClass::ReceiveDamage` 0x442230 are real.
+  The building collects its radio contacts before the techno body runs,
+  because the NowDead path unlinks every contact and the C4 and NotifyLeave
+  handling depends on that order. The DirStruct padding is written as 0 (the
+  original leaves a stale stack word); the local vector's Clear and
+  SetCapacity are omitted (memory only). Tests that call the real
+  ObjectClass::ReceiveDamage on a building set CanC4: with it false any hit,
+  a repair included, deals at least 1.
+- Locomotors: Drive and Ship share one set of templates and track tables in
+  `locomotion/drivetrack.h` (the track data read from the executable's
+  bytes); DropPod is whole; Jumpjet is whole but Process_Crashing 0x54CA90;
+  Walk has Process, Move_To, Force_Immediate_Destination and Is_Moving_Here
+  (Movement_AI 0x75AEC0 and Set_Head_To_Coord 0x75C240 wait). Jumpjet
+  cruising with TurnRate 0 takes the near branch, a deliberate change that
+  avoids a divide by zero. TryAssignJumpjet followed by Jumpjet_OccupyCell
+  on the same held cell clears it again (0x4E00B0, kept).
+- Rules defaults behind `requires` guards are the Rules constructor's values
+  (0x661EC0, 0x665650). Upper left AISuperDefenseDistance, the
+  BaseDefenseCounts, AIExtraRefineries and AISlaveMinerNumber undeclared on
+  purpose: declaring them switches on guarded code whose tests read null
+  lists, so the next pass declares them together with those tests.
+- Interfaces and slots: UnitClass's +0x08 interface handler (0x746100) is
+  modelled as the virtual `ObjectClass::Receive_Notice` returning false.
+  Slot 238 Destroyed is pure in the executable (entry the return-zero stub
+  0x4C9150) and not declared on TechnoClass; callers reach it through one
+  seam per kind (0x44D760, 0x4D98C0). `BuildingClass::Destory` slot 315 is
+  pure with a recorder in fakes.h. InfantryTypeClass::Size() is the slot and
+  hides the field TechnoTypeClass::Size.
+- Deliberate changes, each commented: UpdateAnimations writes nothing
+  through a null Special anim; the bunker's and infantry's null-locomotor
+  cases take their observable result; a null weapon slot is no weapon;
+  `TechnoClass::See` treats LeptonsPerSightIncrease 0 as no height step (the
+  original divides by it); ReadyToNextMission treats a null locomotor as
+  standing still; SlaveManagerClass::Load frees the node on a failed read
+  (the original leaks it) and guards its swizzle loop; TemporalClass::Update
+  skips ClearBunker on a null bunker; SideClass::Load fails a read safely;
+  EMPulseClass's destructor checks for -1 and DeleteAll drops null entries.
+- Quirks kept: FogCell's list replace; DrawOverlay stores ViewBounds in
+  InViewportRect, gives slopes above 4 no depth shape and BridgeDrawMark 0;
+  UpdateAnimations compares a superweapon kind with an index; the GetFLH
+  base argument is ignored; GetRealFacing uses the low word;
+  ToggleDisplayMode keeps its `&&` on the shell path; the slave manager's
+  respawn timer loses StartTime and TimeLeft; TemporalClass::Update calls
+  EnterIdleMode twice.
+- Placement: `ScenarioClass::ToggleDisplayMode` 0x6842F0 is a static next to
+  LockUserInput; the movie functions live in `movie/movie.h`; pointer-type
+  vector claims without a home class in `mapseed/mapseedvectors.cpp`;
+  `EMPulseClass::Array` in empulseclass.cpp; TerrainClass::TiberiumPalette
+  is a global; Surface slots 3, 17 and 18 sit in the base class with
+  return-0 defaults and the XSurface copies are real copies. The weapon and
+  warhead type destructors wait: they free announce lists that are shared.
+- Merge notes: tests/fakes.h still says Jumpjet Process and Move_To are
+  unconverted; objectclass.h still calls BuildingClass::ReceiveDamage pure;
+  `Unsorted::TacticalActive` 0xA8E378 sits in movie.h until a shared header
+  has it; HouseClass::IonSensitivesShouldBeOffline is a stub returning
+  false, so Jumpjet's ion-storm crash path is untested.
+- Owed to the next pass: Rules +0x48 DeployDir, +0x5A8..+0x5B0 drop pod,
+  +0x14F8..+0x1500 survivor divisors, +0x70C GenericClick, +0x6C8, +0x404,
+  +0x408, +0x16D8; BuildingTypeClass Gdi/Nod/YuriBarracks +0x16E4..+0x16E6
+  and AIBuildThis +0x1705; SuperWeaponTypeClass +0xEC, +0xEE, +0xF0;
+  BulletTypeClass::Inaccurate +0x2A2; InfantryTypeClass C4 +0xEC2 and
+  UseOwnName +0xECA; DSurface::Sidebar 0x887300; Drawing::RenderWidth and
+  RenderHeight; TechnoClass slots 192, 266, 278, 283, 323, 324, 343,
+  `ObjectClass::SpawnParachuted` slot 58, FootClass slot 26. Then
+  `GScreenClass::Render` 0x4F4480, `TechnoClass::Fire` 0x6FDD50, DrawVoxel
+  0x706640, DrawExtraInfo 0x70AA60, GreatestThreat 0x6F8DF0,
+  `Game::PlayMovie` 0x5BED40, the MixFileClass constructor 0x5B3C20,
+  `BuildingClass::Destory` 0x4415F0, UnitClass 0x7447B0, 0x73FD50, 0x7404B0,
+  0x73B140, 0x73C5F0 and InfantryClass::Fire 0x51DF60.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

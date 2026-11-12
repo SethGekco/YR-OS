@@ -3,6 +3,7 @@
 #include "foot/footclass.h"
 
 class BulletClass;
+class CCINIClass;
 class EBolt;
 class LightConvertClass;
 class UnitTypeClass;
@@ -111,8 +112,18 @@ public:
 	// converted.
 	WideChar const * GetUIName() const override = 0;
 
-	// Slot 128 (+0x200). Pure: 0x744270 (vtable-only) is not written.
-	bool ReadyToNextMission() const override = 0;
+	// Slot 128 (+0x200): whether the unit may take its next mission now.
+	// Not while Sticky or Rescue is current, nor while it deploys,
+	// undeploys or unloads. Unless Enter is queued: not while its
+	// locomotor moves it, it is not below the ground (slot 114), the
+	// current mission (slot 97) is neither Guard nor an Attack without a
+	// target, and unknown_bool_B8 is clear. Not while the unload timer
+	// runs. Then by the first radio link: a weapons factory the unit is
+	// in contact with keeps it unless Move or Enter is queued; with no
+	// link, a unit in the cell just south of (Y + 1 from) the Location
+	// cell of the weapons factory standing on its own cell is kept too.
+	// Otherwise yes.
+	bool ReadyToNextMission() const override;
 
 	// Slot 9 (+0x24): TechnoClass's Init; then, for a unit with a type: a
 	// unit whose type is among its owner's country's VeteranUnits starts
@@ -325,6 +336,21 @@ public:
 	// each one drawn (TechnoClass::DrawObject) grows it by its frame's
 	// rectangle. Named by behavior.
 	static RectangleStruct TerrainPaletteArea; // 0xB1CFC0
+
+	// The scenario's [Units] (statics in the executable, the file in ECX).
+	// Each line is house, type, health (of 256), cell x and y, facing (of
+	// 256), mission, tag, veterancy (percent), group, on a bridge, the index
+	// of the line this unit pulls (-1 for none) and two recruitable flags,
+	// comma separated. ReadINI makes a vehicle of each line with a known
+	// house and type, put on the map at the cell's centre (a bridge's
+	// height when it is on one) with its tag, veterancy, group and flags,
+	// its health set and its mission queued; a vehicle the map does not
+	// take is deleted. Then every vehicle of Array is linked to the one its
+	// line's index names (by position in Array). WriteINI replaces the
+	// section with a line for every living vehicle on the map, keyed by its
+	// place in Array.
+	static void ReadINI(CCINIClass * ini);
+	static void WriteINI(CCINIClass * ini);
 
 	// The loading path and the tests: a FootClass without owner or type.
 	UnitClass() = default;

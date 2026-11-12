@@ -5,18 +5,22 @@
 // Expected values by hand from the pseudocode and the disassembly: a
 // simple deployer's deploy (0x739AC0) and undeploy (0x739CD0) with their
 // animation, the search for a clear spot before deploying into a building
-// (GotoClearSpot 0x738D30, the placement question answered by a handler on
-// the seam 0x464AC0) and the scatter (slot 93, 0x743A50, where the unit is
-// going answered by a handler on the seam 0x4DBDF0). The house palette of
-// the animation is a handler on the seam 0x705D70. Random draws are
-// predicted with a copy of the scenario's generator. On the bare 16 x 16
-// ground a free cell is its own nearest free place.
+// (GotoClearSpot 0x738D30, the placement question, slot 42, answered by
+// the building type's local subclass) and the scatter (slot 93, 0x743A50;
+// where the unit is going is FootClass::GetDestination's answer, the
+// locomotor's heading, which the test's motor scripts). The house palette
+// of the animation is TechnoClass::GetRemapColour's (0x705D70): the scheme
+// of the house's colour, a scheme of the test's whose light convert is a
+// stand-in. Random draws are predicted with a copy of the scenario's
+// generator. On the bare 16 x 16 ground a free cell is its own nearest
+// free place.
 #include "w12n_common.h"
 
 #include "buildingtype/buildingtypeclass.h"
+#include "convert/colorscheme.h"
 #include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
-#include "runtime/pending.h"
 
 using namespace W12n;
 
@@ -24,19 +28,45 @@ namespace {
 
 World * world = nullptr;
 
+struct Placement
+{
+	int Asked = 0;
+	CellStruct Last{-1, -1};
+	BuildingTypeClass const * Self = nullptr;
+	HouseClass * Owner = reinterpret_cast<HouseClass *>(1);
+	CellStruct Accept{-100, -100};
+};
+
+// A building type whose placement question (slot 42) the test answers:
+// yes at Accept only, every question recorded.
+struct ScriptedYard : BuildingTypeClass
+{
+	bool CanPlaceHere(CellStruct * cell, HouseClass * owner) const override
+	{
+		++Asked->Asked;
+		Asked->Last = *cell;
+		Asked->Self = this;
+		Asked->Owner = owner;
+		return cell->X == Asked->Accept.X && cell->Y == Asked->Accept.Y;
+	}
+	Placement * Asked = nullptr;
+};
+
 struct Things
 {
 	HouseClass House;
 	UnitTypeClass Type;
 	AnimTypeClass Deploying;
-	BuildingTypeClass Yard;
+	ScriptedYard Yard;
 	Vehicle Unit;
 	Motor Loco;
 };
 
-// Only compared, never read: the palette the handler hands out.
+// Only compared, never read: the light convert of the house's colour
+// scheme (made in main, last in ColorScheme::Array).
 int paletteStandIn = 0;
 LightConvertClass * const Palette = reinterpret_cast<LightConvertClass *>(&paletteStandIn);
+ColorScheme * scheme = nullptr;
 
 // A simple deployer at (5, 5) on the ground, idle, guarding.
 void Ready(Things & t)
@@ -80,6 +110,13 @@ void Ready(Things & t)
 	t.Unit.OccupiedAsked = 0;
 	t.Loco.Powered = true;
 	t.Loco.Id = ClassID{};
+	t.Loco.HeadScripted = false;
+	t.Loco.HeadAsked = 0;
+	t.House.ColorSchemeIndex = scheme->ArrayIndex - 1;
+	// FootClass::GetDestination (0x4DBDF0, wave 12b) asks the locomotor
+	// where the unit is heading (slot 6, the linked unit's Location for the
+	// base): the motor is linked as Link_To_Object would.
+	t.Loco.Link_To_Object(&t.Unit);
 	Place(t.Unit, Centre(5, 5));
 	MissionControlClass::Array[static_cast<int>(Mission::Guard)].Scatter = true;
 	MissionControlClass::Array[static_cast<int>(Mission::Guard)].Paralyzed = false;
@@ -96,14 +133,6 @@ void TestDeploy(Things & t)
 {
 	int const anims = AnimClass::Array.Count;
 	int const destroyed = DestroyedObjects.Count;
-	int asked = 0;
-	TechnoClass const * askedFor = nullptr;
-	Pending::Handler remap(0x705D70, [&](TechnoClass const * self) -> LightConvertClass * {
-		++asked;
-		askedFor = self;
-		return Palette;
-	});
-
 	Ready(t);
 	t.Type.IsSimpleDeployer = false;
 	t.Unit.Deploy();
@@ -149,7 +178,6 @@ void TestDeploy(Things & t)
 		Check("deploy: following the unit", anim.OwnerObject == &t.Unit);
 		Check("deploy: in the house's palette", anim.LightConvert == Palette);
 	}
-	Check("deploy: the palette asked once, for the unit", asked == 1 && askedFor == &t.Unit);
 	CheckIs("deploy: body animation from Start", t.Unit.Animation.Value, 2);
 	CheckIs("deploy: at its rate", t.Unit.Animation.Rate, 3);
 	CheckIs("deploy: timer started", t.Unit.Animation.Timer.StartTime, Unsorted::CurrentFrame);
@@ -159,7 +187,7 @@ void TestDeploy(Things & t)
 	t.Unit.Animation.Value = 6;
 	t.Unit.Deploy();
 	Check("deploy: frame 6: still deploying", t.Unit.Deploying && !t.Unit.Deployed);
-	Check("deploy: no second animation", AnimClass::Array.Count == anims + 1 && asked == 1);
+	Check("deploy: no second animation", AnimClass::Array.Count == anims + 1);
 	t.Unit.Animation.Value = 7;
 	t.Unit.Deploy();
 	Check("deploy: frame 7: deployed", t.Unit.Deployed && !t.Unit.Deploying);
@@ -170,12 +198,6 @@ void TestUndeploy(Things & t)
 {
 	int const anims = AnimClass::Array.Count;
 	int const destroyed = DestroyedObjects.Count;
-	int asked = 0;
-	Pending::Handler remap(0x705D70, [&](TechnoClass const *) -> LightConvertClass * {
-		++asked;
-		return Palette;
-	});
-
 	Ready(t);
 	t.Unit.Undeploy();
 	Check("undeploy: not deployed: nothing", !t.Unit.Deployed && !t.Unit.Undeploying);
@@ -195,13 +217,13 @@ void TestUndeploy(Things & t)
 	Check("undeploy: undeploying", t.Unit.Undeploying && t.Unit.Deployed);
 	Check("undeploy: the animation, backwards", AnimClass::Array.Count == anims + 1 && t.Unit.DeployAnim != nullptr
 		&& t.Unit.DeployAnim->Type == &t.Deploying && t.Unit.DeployAnim->Reverse && t.Unit.DeployAnim->LightConvert == Palette);
-	Check("undeploy: palette asked", asked == 1);
 	CheckIs("undeploy: body animation from Start", t.Unit.Animation.Value, 2);
 
 	// End + Start - 2 = 6 finishes it.
 	t.Unit.Animation.Value = 5;
 	t.Unit.Undeploy();
-	Check("undeploy: frame 5: still undeploying", t.Unit.Undeploying && t.Unit.Deployed && asked == 1);
+	Check("undeploy: frame 5: still undeploying", t.Unit.Undeploying && t.Unit.Deployed
+		&& AnimClass::Array.Count == anims + 1);
 	t.Unit.Animation.Value = 6;
 	t.Unit.Undeploy();
 	Check("undeploy: frame 6: done", !t.Unit.Undeploying && !t.Unit.Deployed);
@@ -217,39 +239,26 @@ void TestUndeploy(Things & t)
 	Forget(t, anims, destroyed);
 }
 
-struct Placement
-{
-	int Asked = 0;
-	CellStruct Last{-1, -1};
-	BuildingTypeClass * Self = nullptr;
-	HouseClass * Owner = reinterpret_cast<HouseClass *>(1);
-	CellStruct Accept{-100, -100};
-};
-
 void TestGotoClearSpot(Things & t)
 {
 	Placement p;
-	Pending::Handler place(0x464AC0, [&p](BuildingTypeClass * self, CellStruct * cell, HouseClass * owner) -> bool {
-		++p.Asked;
-		p.Last = *cell;
-		p.Self = self;
-		p.Owner = owner;
-		return cell->X == p.Accept.X && cell->Y == p.Accept.Y;
-	});
-	int going = 0;
-	CoordStruct goTo = Centre(7, 6);
-	Pending::Handler destination(0x4DBDF0, [&](FootClass const *, CoordStruct * result, TechnoClass *) -> CoordStruct * {
-		++going;
-		*result = goTo;
-		return result;
-	});
+	t.Yard.Asked = &p;
+	// Where the unit goes (FootClass::GetDestination): the motor's
+	// heading, (7, 6); `going` counts the questions.
+	int & going = t.Loco.HeadAsked;
+	auto heading = [&t]() {
+		t.Loco.HeadScripted = true;
+		t.Loco.Heading = Centre(7, 6);
+	};
 
 	Ready(t);
+	heading();
 	Check("clear spot: nothing to deploy into: true", t.Unit.GotoClearSpot());
 	Check("clear spot: nothing asked, not marked", p.Asked == 0 && t.Unit.Marks == 0);
 
 	// Room where it stands: the building's corner one cell up and left.
 	Ready(t);
+	heading();
 	t.Type.DeploysInto = &t.Yard;
 	p = Placement{};
 	p.Accept = CellStruct{4, 4};
@@ -263,6 +272,7 @@ void TestGotoClearSpot(Things & t)
 	// human's unit: the fake's SetDestination keeps no destination, so a
 	// computer's would scatter after it.)
 	Ready(t);
+	heading();
 	t.Type.DeploysInto = &t.Yard;
 	t.House.IsHumanPlayer = true;
 	p = Placement{};
@@ -274,6 +284,7 @@ void TestGotoClearSpot(Things & t)
 
 	// No room anywhere, a human's unit: it stays.
 	Ready(t);
+	heading();
 	t.Type.DeploysInto = &t.Yard;
 	t.House.IsHumanPlayer = true;
 	going = 0;
@@ -285,6 +296,7 @@ void TestGotoClearSpot(Things & t)
 
 	// The computer's unit scatters anywhere: to where it is going, (7, 6).
 	Ready(t);
+	heading();
 	t.Type.DeploysInto = &t.Yard;
 	going = 0;
 	p = Placement{};
@@ -295,6 +307,7 @@ void TestGotoClearSpot(Things & t)
 
 	// A destination already: no search, no scatter.
 	Ready(t);
+	heading();
 	t.Type.DeploysInto = &t.Yard;
 	t.Unit.Destination = &world->At(9, 9);
 	p = Placement{};
@@ -306,6 +319,7 @@ void TestGotoClearSpot(Things & t)
 	// A construction yard of a house without the shipyard flag: the same
 	// search.
 	Ready(t);
+	heading();
 	t.Type.DeploysInto = &t.Yard;
 	BuildingTypeClass * yards[1] = {&t.Yard};
 	{
@@ -313,6 +327,44 @@ void TestGotoClearSpot(Things & t)
 		p = Placement{};
 		p.Accept = CellStruct{4, 4};
 		Check("clear spot: a BuildConst, no flag: room here", t.Unit.GotoClearSpot() && p.Asked == 1);
+	}
+
+	// The house flagged for a shipyard (HouseClass::ShipYardConst_1F1): the
+	// two searches for a place near water instead of the yard's own
+	// placement (MapClass::NearByLocation, verified elsewhere), and the
+	// flag clears.
+	Ready(t);
+	heading();
+	t.Type.DeploysInto = &t.Yard;
+	{
+		HouseTypeClass country;
+		t.House.Type = &country;
+		BuildingTypeClass shipyard;
+		for (BuildingTypeClass * type : {static_cast<BuildingTypeClass *>(&t.Yard), &shipyard}) {
+			// Buildable by any house (HouseClass::FirstBuildableFromArray).
+			type->OwnerFlags = 0xFFFFFFFFu;
+			type->RequiredHouses = 0xFFFFFFFFu;
+			type->ForbiddenHouses = 0xFFFFFFFFu;
+			type->AIBasePlanningSide = -1;
+		}
+		BuildingTypeClass * shipyards[1] = {&shipyard};
+		LentArray<BuildingTypeClass *> lentYards(world->Rules.BuildConst, yards, 1);
+		LentArray<BuildingTypeClass *> lentShipyards(world->Rules.Shipyard, shipyards, 1);
+		t.House.ShipYardConst_1F1 = true;
+		p = Placement{};
+		p.Accept = CellStruct{4, 4};
+		Check("clear spot: a BuildConst, shipyard flag: no placement asked", !t.Unit.GotoClearSpot() && p.Asked == 0);
+		Check("clear spot: the shipyard flag cleared", !t.House.ShipYardConst_1F1);
+		t.House.ShipYardConst_1F1 = true;
+		t.Unit.Destination = &world->At(9, 9);
+		Check("clear spot: shipyard flag, on its way: kept", !t.Unit.GotoClearSpot() && t.House.ShipYardConst_1F1);
+		t.House.ShipYardConst_1F1 = false;
+		t.Unit.Destination = nullptr;
+		t.Yard.OwnerFlags = 0;
+		t.Yard.RequiredHouses = 0;
+		t.Yard.ForbiddenHouses = 0;
+		t.Yard.AIBasePlanningSide = 0;
+		t.House.Type = nullptr;
 	}
 	t.Type.DeploysInto = nullptr;
 }
@@ -343,14 +395,10 @@ CellClass * Neighbour(int direction)
 
 void TestScatter(Things & t)
 {
-	int going = 0;
-	CoordStruct goTo = Centre(5, 5);
-	Pending::Handler destination(0x4DBDF0, [&](FootClass const * self, CoordStruct * result, TechnoClass * docker) -> CoordStruct * {
-		++going;
-		Check("scatter: where the unit goes, no docker", self == &t.Unit && docker == nullptr);
-		*result = goTo;
-		return result;
-	});
+	// Where the unit goes (FootClass::GetDestination): the motor's
+	// heading, unscripted the unit's own place (5, 5); `going` counts the
+	// questions.
+	int & going = t.Loco.HeadAsked;
 	CoordStruct const west = Centre(4, 5);
 
 	// Away from (4, 5): east (0x3FFF; ((3 + 1) >> 1) = 2), give or take
@@ -363,7 +411,9 @@ void TestScatter(Things & t)
 	Check("scatter: away from the point", s.Moved && s.Cell == Neighbour(start));
 	Check("scatter: one cell asked, toward it", t.Unit.OccupiedAsked == 1 && t.Unit.LastOccupiedFacing == start
 		&& t.Unit.LastOccupiedCell == Neighbour(start) && t.Unit.LastOccupiedSource == nullptr && t.Unit.LastOccupiedAlt);
-	CheckIs("scatter: where it goes asked twice", going, 2);
+	// Twice by the scatter, once by IsOnBridge (slot 47: ObjectClass::
+	// IsOnBridge asks where the unit goes).
+	CheckIs("scatter: where it goes asked three times", going, 3);
 	Check("scatter: draws as predicted", world->Scenario.Random.Random() == copy.Random());
 
 	Ready(t);
@@ -482,8 +532,8 @@ void TestScatter(Things & t)
 	// Scatter anywhere (the zero position): the nearest free cell around
 	// where it goes, (7, 6) itself; no mission queued.
 	Ready(t);
-	going = 0;
-	goTo = Centre(7, 6);
+	t.Loco.HeadScripted = true;
+	t.Loco.Heading = Centre(7, 6);
 	CoordStruct const nowhere{0, 0, 0};
 	t.Unit.UnitClass::Scatter(nowhere, false, false);
 	Check("scatter anywhere: to (7, 6)", t.Unit.DestinationsSet == 1 && t.Unit.LastDestinationSet == &world->At(7, 6));
@@ -498,12 +548,16 @@ void TestScatter(Things & t)
 int main()
 {
 	world = new World;
+	scheme = new ColorScheme(); // appends itself to ColorScheme::Array
+	scheme->LightConvert = Palette;
 	Things * const things = new Things;
 	TestDeploy(*things);
 	TestUndeploy(*things);
 	TestGotoClearSpot(*things);
 	TestScatter(*things);
 	MissionControlClass::Array[static_cast<int>(Mission::Guard)].Scatter = false;
+	scheme->LightConvert = nullptr; // a stand-in: not the scheme's to free
+	delete scheme;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

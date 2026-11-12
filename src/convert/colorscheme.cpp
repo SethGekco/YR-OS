@@ -14,6 +14,7 @@
 // Defined by value until the generator emits its initializer (0x68C330: the
 // empty vector growing by 10).
 DynamicVectorClass<ColorScheme *> ColorScheme::Array; // 0xB054D0
+BytePalette FileSystem::UnitPalette; // 0x886380
 
 // The executable's bytes at 0x83E1AC: 240 ones, fifteen zeros, a one.
 unsigned char const ColorScheme::RemapTinted[256] = {

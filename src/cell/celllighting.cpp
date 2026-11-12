@@ -18,86 +18,9 @@
 #include "super/nukeflash.h"
 #include "super/psydom.h"
 
-#include <cstdio>
-#include <cstdlib>
 #include <new>
 
 namespace {
-
-// ScenarioClass's lighting (YRpp: LightingStruct NormalLighting +0x3534,
-// IonLighting +0x354C, NukeLighting +0x3564, DominatorLighting +0x3580;
-// each a tint of three ints, then Ground, then Level):
-// scenario/scenarioclass.h (the upper range's) does not declare all of
-// them yet. NEEDS ScenarioClass::NormalLighting (+0x3534) and the three
-// effect ones. MERGE: the code below takes effect once they exist; until
-// then a call that needs them stops the program with a message, as a
-// pending seam does.
-template<class Scenario>
-constexpr bool Has_Lighting = requires(Scenario const * scenario) {
-	scenario->NormalLighting.Tint;
-	scenario->NormalLighting.Ground;
-	scenario->NormalLighting.Level;
-	scenario->IonLighting.Ground;
-	scenario->IonLighting.Level;
-	scenario->NukeLighting.Ground;
-	scenario->NukeLighting.Level;
-	scenario->DominatorLighting.Ground;
-	scenario->DominatorLighting.Level;
-};
-
-template<class Lighting>
-void Read_Tint(Lighting const & lighting, int tint[3])
-{
-	if constexpr (requires { lighting.Tint.Red; lighting.Tint.Green; lighting.Tint.Blue; }) {
-		tint[0] = lighting.Tint.Red;
-		tint[1] = lighting.Tint.Green;
-		tint[2] = lighting.Tint.Blue;
-	} else {
-		static_assert(requires { lighting.Tint[2]; },
-			"ScenarioClass's lighting has a spelling celllighting.cpp does not know");
-		tint[0] = lighting.Tint[0];
-		tint[1] = lighting.Tint[1];
-		tint[2] = lighting.Tint[2];
-	}
-}
-
-// What ProcessColourComponents reads of the scenario.
-struct SceneLight
-{
-	int Tint[3];     // NormalLighting.Tint            +0x3534
-	int Ground;      // NormalLighting.Ground          +0x3540
-	int Level;       // NormalLighting.Level           +0x3544
-	int IonGround;   // IonLighting.Ground             +0x3558
-	int IonLevel;    // IonLighting.Level              +0x355C
-	int NukeGround;  // NukeLighting.Ground            +0x3570
-	int NukeLevel;   // NukeLighting.Level             +0x3574
-	int DomGround;   // DominatorLighting.Ground       +0x358C
-	int DomLevel;    // DominatorLighting.Level        +0x3590
-};
-
-template<class Scenario>
-SceneLight Read_Scene_Light(Scenario const * scenario)
-{
-	SceneLight light{};
-	if constexpr (Has_Lighting<Scenario>) {
-		Read_Tint(scenario->NormalLighting, light.Tint);
-		light.Ground = scenario->NormalLighting.Ground;
-		light.Level = scenario->NormalLighting.Level;
-		light.IonGround = scenario->IonLighting.Ground;
-		light.IonLevel = scenario->IonLighting.Level;
-		light.NukeGround = scenario->NukeLighting.Ground;
-		light.NukeLevel = scenario->NukeLighting.Level;
-		light.DomGround = scenario->DominatorLighting.Ground;
-		light.DomLevel = scenario->DominatorLighting.Level;
-	} else {
-		(void)scenario;
-		std::fprintf(stderr,
-			"CellClass::ProcessColourComponents needs ScenarioClass::NormalLighting, IonLighting, NukeLighting"
-			" and DominatorLighting, which scenario/scenarioclass.h does not declare yet\n");
-		std::abort();
-	}
-	return light;
-}
 
 // A cell at (0, 0) or (-1, -1): the map's stand-in cells, lit plainly.
 bool Is_Stand_In(CellClass const & cell)
@@ -106,8 +29,6 @@ bool Is_Stand_In(CellClass const & cell)
 }
 
 } // namespace
-
-bool const CellClass::HasScenarioLighting = Has_Lighting<ScenarioClass>;
 
 // gamemd 0x484180 CellClass::ProcessColourComponents(int *, int *, int *, int *, int *, int *, int *, int *)
 void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient, int * normal, int * terrain,
@@ -125,11 +46,14 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 		return;
 	}
 	ScenarioClass const * const scenario = ScenarioClass::Instance; // 0xA8B230
-	SceneLight const scene = Read_Scene_Light(scenario);
+	LightingStruct const & normalLight = scenario->NormalLighting;     // +0x3534
+	LightingStruct const & ionLight = scenario->IonLighting;           // +0x354C
+	LightingStruct const & nukeLight = scenario->NukeLighting;         // +0x3564
+	LightingStruct const & dominatorLight = scenario->DominatorLighting; // +0x3580
 	*ambient = scenario->AmbientCurrent * 1000 / 100; // +0x352C
-	*red = scene.Tint[0] * 1000 / 100;
-	*green = scene.Tint[1] * 1000 / 100;
-	*blue = scene.Tint[2] * 1000 / 100;
+	*red = normalLight.Tint.Red * 1000 / 100;     // +0x3534
+	*green = normalLight.Tint.Green * 1000 / 100; // +0x3538
+	*blue = normalLight.Tint.Blue * 1000 / 100;   // +0x353C
 	*lights = 0;
 
 	// Every light source that is on, counts at this detail level and
@@ -180,19 +104,19 @@ void CellClass::ProcessColourComponents(int * scale, int * lights, int * ambient
 	// lit as if four levels higher.
 	int const level = Level; // +0x11B
 	if (LightningStorm::IsActive()) {
-		*ambient += scene.IonLevel * level - scene.IonGround;
-		*terrain += (level + 4) * scene.IonLevel - scene.IonGround;
+		*ambient += ionLight.Level * level - ionLight.Ground; // +0x355C, +0x3558
+		*terrain += (level + 4) * ionLight.Level - ionLight.Ground;
 	} else if (PsyDom::Active()) {
 		// Quirk kept: the first term multiplies by the nuclear flash's
 		// level (+0x3574), not the dominator's (+0x3590).
-		*ambient += scene.NukeLevel * level - scene.DomGround;
-		*terrain += (level + 4) * scene.DomLevel - scene.DomGround;
+		*ambient += nukeLight.Level * level - dominatorLight.Ground; // +0x3574, +0x358C
+		*terrain += (level + 4) * dominatorLight.Level - dominatorLight.Ground; // +0x3590
 	} else if (NukeFlash::IsFadingIn()) {
-		*ambient += scene.NukeLevel * level - scene.NukeGround;
-		*terrain += (level + 4) * scene.NukeLevel - scene.NukeGround;
+		*ambient += nukeLight.Level * level - nukeLight.Ground; // +0x3574, +0x3570
+		*terrain += (level + 4) * nukeLight.Level - nukeLight.Ground;
 	} else {
-		*ambient += scene.Level * level - scene.Ground;
-		*terrain += (level + 4) * scene.Level - scene.Ground;
+		*ambient += normalLight.Level * level - normalLight.Ground; // +0x3544, +0x3540
+		*terrain += (level + 4) * normalLight.Level - normalLight.Ground;
 	}
 	if (*ambient >= 2000) {
 		*ambient = 2000;
