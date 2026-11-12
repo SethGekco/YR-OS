@@ -1,6 +1,12 @@
 #include "anim/animclass.h"
 
 #include "animtype/animtypeclass.h"
+#include "cell/cellclass.h"
+#include "display/displayclass.h"
+#include "game/globals.h"
+#include "game/initialvalues.h"
+#include "map/mapclass.h"
+#include "object/pointerexpirednotification.h"
 #include "types/technotypeclass.h"  // ClassID
 
 // gamemd 0x422BE0 AnimClass::GetCoords(CoordStruct *) const
@@ -96,6 +102,74 @@ void AnimClass::UnmarkAllOccupationBits(CoordStruct const & coords)
 			cell->AltInfantryOwnerIndex = -1;
 		}
 	}
+}
+
+// The removals are DynamicVectorClass::RemoveItem inlined after the search
+// (slot 4). The original then runs the two sound controllers' destructors
+// (0x405C00, the start sound's first) before clearing the two pointers and
+// leaving its list; here the members' destructors follow the body.
+// gamemd 0x4228E0 AnimClass::~AnimClass()
+// gamemd 0x426590 AnimClass::~AnimClass() (deleting)
+AnimClass::~AnimClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	if (Game::IsActive) { // 0xA8E9A0
+		if (OwnerObject != nullptr) { // +0xCC
+			// Whether another animation follows the same owner; the count
+			// is read once.
+			bool shared = false;
+			int const count = Array.Count;
+			for (int i = 0; i < count; ++i) {
+				AnimClass const * const other = Array.Items[i];
+				if (other != this && other->OwnerObject == OwnerObject) {
+					shared = true;
+					break;
+				}
+			}
+			if (!shared) {
+				OwnerObject->Extinguish();         // slot 95
+				OwnerObject->HasParachute = false; // +0x84
+			}
+			OwnerObject = nullptr;
+		}
+		if (Type != nullptr && Type->IsVeins) { // +0xC8, +0x355
+			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x565730
+			cell->Flags &= ~static_cast<unsigned>(CellFlag::AnimAttached); // +0x140
+		}
+		if (ObjectClass::Limbo()) { // 0x5F4D30, called directly
+			DisplayClass::Instance.Remove(this); // 0x4A9770
+		}
+	}
+	{
+		DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array; // 0xB0F670
+		AbstractClass * const self = this;
+		int const index = listeners.FindItemIndex(self);
+		if (index != -1 && index < listeners.Count) {
+			listeners.RemoveItem(index);
+		}
+	}
+	if (Type != nullptr) {
+		Type->FreeLoadedImage(); // 0x428DE0
+	}
+	StartSoundAudioController.EndLooping(); // +0x1A0; 0x406060
+	StopSoundAudioController.EndLooping();  // +0x1B4
+	OwnerObject = nullptr;
+	Type = nullptr;
+	// The unique id through the interface at +0x04 (0x410220).
+	AnimClass * const self = this;
+	if (Fetch_ID() == -2) {
+		DynamicVectorClass<AnimClass *> & other = InitialValues::g_a83e00; // 0xA83E00
+		int const index = other.FindItemIndex(self);
+		if (index != -1 && index < other.Count) {
+			other.RemoveItem(index);
+		}
+	} else {
+		int const index = Array.FindItemIndex(self); // 0xA8E9A8
+		if (index != -1 && index < Array.Count) {
+			Array.RemoveItem(index);
+		}
+	}
+	// ObjectClass::~ObjectClass (0x5F3B80) follows.
 }
 
 // gamemd 0x426540 AnimClass::GetClassID(ClassID *) const

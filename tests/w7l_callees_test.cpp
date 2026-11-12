@@ -40,6 +40,7 @@
 #include "runtime/vectorclass.h"
 #include "trajectory/ballistics.h"
 #include "trajectory/trajectoryhelper.h"
+#include "w12a_typerules.h"
 
 #include <cmath>
 #include <cstdint>
@@ -108,6 +109,7 @@ CoordStruct Centre(int x, int y, int z = 0)
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	// DisplayClass::Submit
 	{
 		DisplayClass display;

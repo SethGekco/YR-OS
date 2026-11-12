@@ -9,13 +9,23 @@
 #include <new>
 
 // The executable's data at 0x7F0998.
-RadarEventClass::KindData const RadarEventClass::Kinds[6] = {
+RadarEventClass::KindData const RadarEventClass::Kinds[16] = {
 	{8, 200, 400, true},
 	{8, 200, 400, false},
 	{8, 200, 400, false},
 	{8, 200, 600, true},
 	{8, 200, 400, true},
 	{6, 200, 400, true},
+	{2, 0, 200, true},
+	{8, 0, 200, true},
+	{2, 0, 400, true},
+	{5, 0, 400, false},
+	{8, 0, 100, false},
+	{8, 200, 200, true},
+	{8, 200, 400, false},
+	{8, 0, 5, false},
+	{8, 0, 200, true},
+	{8, 0, 400, true},
 };
 
 DynamicVectorClass<RadarEventClass *> RadarEventClass::Array; // 0xB04DA8

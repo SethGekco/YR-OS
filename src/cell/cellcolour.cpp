@@ -59,7 +59,7 @@ unsigned CellClass::GetColour(bool * flag, bool terrainOnly)
 	if (tileIndex == 0xFFFF) {
 		variant = GetTileVariant(IsometricTileTypeClass::ClearTile, tile->VariantCount); // +0x2F0
 	} else if (tile->VariantCount > 1) {
-		if (tile->GetCellFlag4(static_cast<unsigned char>(Height))) { // +0x11A
+		if (tile->GetCellFlag4(static_cast<unsigned char>(SubTileIndex))) { // +0x11A
 			variant = static_cast<int>((Flags >> 13) & 1);
 		} else {
 			variant = GetTileVariant(tileIndex, tile->VariantCount);
@@ -81,7 +81,7 @@ unsigned CellClass::GetColour(bool * flag, bool terrainOnly)
 	if (level < 0) {
 		level = 0;
 	}
-	unsigned short const * const colors = shown->GetCellColors(static_cast<unsigned char>(Height), level);
+	unsigned short const * const colors = shown->GetCellColors(static_cast<unsigned char>(SubTileIndex), level);
 	if (colors == nullptr) {
 		return 0;
 	}

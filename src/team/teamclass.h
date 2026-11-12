@@ -6,13 +6,18 @@
 
 struct IStream;
 
+class BuildingClass;
+class BuildingTypeClass;
 class CellClass;
 class FootClass;
 class HouseClass;
 class ScriptClass;
 class TagClass;
 class TeamTypeClass;
+class TechnoClass;
 class TechnoTypeClass;
+enum class DamageState : int;
+struct ScriptActionNode;
 
 // A live team of units following a script (YRpp TeamClass.h): an
 // AbstractClass (0x24 bytes) followed by its type, script, focus, the
@@ -24,10 +29,21 @@ class ObjectClass;
 class TeamClass : public AbstractClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then the
+	// no-init constructors run in place and the eleven pointers (type,
+	// script, owner, tag, first member, closest member, focus, spawn cell,
+	// queued focus, target house and the word at +0x44) go to the swizzle
+	// manager.
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6F0430 TeamClass::Size() const
@@ -139,11 +155,231 @@ public:
 	// on). FootClass slot 200 asks it. Named by behavior.
 	bool IsMovingOffMap() const;
 
+	// Takes `foot` into the team when CanAddMember allows it (null: no):
+	// out of its old team first; unless `force`, the task force entry of
+	// its type counts one more; it is initiated when it is the first
+	// member and is put at the head of the list; it takes the type's
+	// group, the team's tag (not a member that carries no passengers
+	// while the type is OnTransOnly), its threat value is added and,
+	// without a spawn cell, the team's center is computed (CalcCenter);
+	// NeedsToDisappear and JustDisappeared are set and the member's
+	// RecruitableB becomes the type's AreTeamMembersRecruitable.
+	bool AddMember(FootClass * foot, bool force);
+
+	// (?) AddMember with `force` set. Named by behavior.
+	bool AddMemberForced(FootClass * foot);
+
+	// The recruitment gate: whether `foot` may join. Not a member already,
+	// alive with health, on the map (unless a scenario is being set up),
+	// of the team's owner; one with a radio link only as an AirportBound
+	// aircraft. `entryIndex` becomes the task force entry of its type
+	// (CountEntries when none; then only with `force`). Its mission, if
+	// any, must be a recruitable one; RecruitableA or an Autocreate type;
+	// RecruitableB, a type that is not Autocreate, an aircraft or a script
+	// on action 8; not on its way into a reactor, bunker or neutral
+	// building (a seam), not draining, in no bunker, not in a team of the
+	// same or a higher Priority; an aircraft with a weapon needs
+	// ammunition; the entry must have room (or `force`); and no magnetron
+	// may hold it (LocomotorSource).
+	bool CanAddMember(FootClass * foot, int * entryIndex, bool force);
+
+	// (?) Finds the nearest foot (squared distance to the team's center,
+	// or to the type's waypoint when it has one; 0x3200 more for a foot of
+	// another group) that may fill task force entry `entryIndex` and adds
+	// it: infantry for an infantry entry, aircraft for an aircraft entry
+	// (any type the task force lists), a vehicle of the entry's type and
+	// the owner's for a vehicle entry, with its passengers. Only the
+	// type's group (or any foot for group -2 or a Recruiter type). True
+	// when a foot was added. Named by behavior.
+	bool Recruit(int entryIndex);
+
+	// (?) The strength flags again from TotalObjects against the task
+	// force's total: an empty team is under strength and drops its spawn
+	// cell, and one that has been at full strength (IsHasBeen) raises
+	// event 0x17 (leaving the map) on every logic tag when it was leaving
+	// the map, deletes itself and answers false. Otherwise full strength,
+	// under strength (a Reinforce type: a third of the total or less, for
+	// more than two; else whether it ever was full) and the GuardSlower
+	// flag follow. A change of under strength sets IsReforming. True.
+	// Named by behavior.
+	bool Recalculate();
+
+	// (?) The team sets out: IsMoving and IsHasBeen set, IsUnderStrength
+	// cleared; every member initiated when the team is reforming or forced
+	// active; the script's mission cleared and StepCompleted set. Named by
+	// behavior.
+	void BeginMoving();
+
+	// (?) The team's center and the member nearest the focus. On script
+	// action 10 the nearest allied vehicle or infantry (of another team)
+	// to the first member: its tunnel's exit cell, or the object itself
+	// when it is in no tunnel; the closest member is then the first one.
+	// Otherwise the cell under the average position of the initiated
+	// members and aircraft in the playfield (a GuardSlower type counts the
+	// slow ones twice), or the member nearest the focus when that cell is
+	// taken for it, and that member (one that is no loaded naval
+	// transport) as the closest member. Both are null for a team without
+	// members. Named by behavior.
+	void CalcCenter(AbstractClass ** center, FootClass ** closest) const;
+
+	// (?) A member took damage from `source`: not for a Suicide type; a
+	// team that is not moving regroups (spawn cell dropped, NeedsReGrouping
+	// and IsReforming set); one with a non-aircraft armed first member
+	// whose focus is not the source regroups when the type is Annoyance.
+	// The member is not read. Named by behavior.
+	void TookDamage(FootClass * member, DamageState state, ObjectClass * source);
+
+	// (?) The attack step: the focus falls back to the queued one (a cell
+	// focus becomes the object on it); every eighth frame an illegal shot
+	// by the leader sets TargetNotAssigned; stragglers are sent back to
+	// the spawn cell; initiated members attack the focus (engineers
+	// capture it on action 15). The step is complete when no member is
+	// still at it. Named by behavior.
+	void CoordinateAttack();
+
+	// (?) While IsLagging: members farther from the closest member than
+	// the stray distance (three times for aircraft, a third for slow
+	// members of a GuardSlower type) move to it, the others guard. The
+	// answer and the new IsLagging: whether any member was too far. Named
+	// by behavior.
+	bool HandleLaggingMembers();
+
+	// (?) The move step: stragglers are sent back to the spawn cell;
+	// unless HandleLaggingMembers holds the team, initiated members move
+	// to the focus (the queued focus when there is none); the step is
+	// complete when every member arrived and the team is moving. Named by
+	// behavior.
+	void CoordinateMove();
+
+	// (?) The leader: the member with the highest LeadershipRating among
+	// the initiated members and aircraft that are alive and on the map;
+	// the first member when none is; null without members. Named by
+	// behavior.
+	FootClass * FetchLeader() const;
+
+	// (?) Regroups around the spawn cell: members too far move there, the
+	// others guard (area guarding members with a target stay). True, and
+	// NeedsReGrouping cleared, when no member had to be sent. Named by
+	// behavior.
+	bool Regroup();
+
+	// (?) Every team of `house` whose type's Priority is below `priority`
+	// lets all its members go and is suspended for [General] SuspendDelay
+	// minutes. A __fastcall (priority in ECX, house in EDX). Named by
+	// behavior.
+	static void SuspendTeams(int priority, HouseClass * house);
+
+	// The script-step handlers (wave 12t). Each takes the current step
+	// (a copy of the script's action and argument) and whether this is the
+	// step's first pass, as TeamClass's AI (0x6E9140) hands them; most mark
+	// StepCompleted. Those without a caller are the out-of-line copies of
+	// steps the AI inlines. Named by behavior.
+
+	// (?) Every member scatters (slot 93, from the zero coordinates at
+	// 0xB0E968, ignoring its mission).
+	void Step_Scatter(ScriptActionNode * action, bool firstPass);
+	// (?) The script is replaced by a new one of ScriptTypeClass `action`
+	// Argument, started from its first step.
+	void Step_ChangeScript(ScriptActionNode * action, bool firstPass);
+	// (?) The members board the first member that can carry more
+	// passengers (an aircraft when the task force has a carrying aircraft
+	// type, else a vehicle), one order per pass; done when nobody is left
+	// to board (the transport then remembers its cell when the type's
+	// transports return).
+	void Step_LoadOntoTransport(ScriptActionNode * action, bool firstPass);
+	// (?) Every member's panic ends (slot 327).
+	void Step_UnPanic(ScriptActionNode * action, bool firstPass);
+	// (?) Every member that stands still turns to direction `action`
+	// Argument (eighths); done when nobody was moving.
+	void Step_ForceFacing(ScriptActionNode * action, bool firstPass);
+	// (?) Every member panics (slot 326).
+	void Step_Panic(ScriptActionNode * action, bool firstPass);
+	// (?) Every member goes berserk (slot 325).
+	void Step_GoBerzerk(ScriptActionNode * action, bool firstPass);
+	// (?) The current player wins (HouseClass::Win) or loses (Lose).
+	void Step_PlayerWins(ScriptActionNode * action, bool firstPass);
+	void Step_PlayerLoses(ScriptActionNode * action, bool firstPass);
+	// (?) The tiberium around every member's cell is reduced.
+	void Step_ReduceTiberium(ScriptActionNode * action, bool firstPass);
+	// (?) A lightning storm of `action` Argument frames starts unless one
+	// is active; the other stops an active one.
+	void Step_StartLightningStorm(ScriptActionNode * action, bool firstPass);
+	void Step_StopLightningStorm(ScriptActionNode * action, bool firstPass);
+	// (?) Done once no member that carries passengers has room left.
+	void Step_WaitTillFullyLoaded(ScriptActionNode * action, bool firstPass);
+	// (?) The transports unload: until every carrying member has set down
+	// its passengers, then members are let go by `action` Argument (1: the
+	// others, 2: the transports, 3: everyone; transports of a type whose
+	// transports return go back to their remembered target instead).
+	void Step_Unload(ScriptActionNode * action, bool firstPass);
+	// (?) On the first pass, every member gets an animation of AnimType
+	// (Argument & 0xFFFF), looping (Argument >> 16) times, attached to it.
+	void Step_PlayAnim(ScriptActionNode * action, bool firstPass);
+
+	// (?) On the first pass the team heads for waypoint `action` Argument's
+	// cell, or the nearest free cell when the leader cannot enter it; moves
+	// on every pass.
+	void Step_MoveToWaypoint(ScriptActionNode * action, bool firstPass);
+	// (?) On the first pass the target is the object in waypoint `action`
+	// Argument's cell (else the cell itself); the team attacks while a
+	// member has ammunition or needs none, else the step is done.
+	void Step_AttackWaypoint(ScriptActionNode * action, bool firstPass);
+	// (?) The same, with the cell's object only when it is a building (no
+	// target otherwise).
+	void Step_AttackWaypointBuilding(ScriptActionNode * action, bool firstPass);
+	// (?) The waypoint's cell is the target; while it is a cell, the object
+	// found there becomes the target and is attacked (none: wait).
+	void Step_AttackWaypointObject(ScriptActionNode * action, bool firstPass);
+	// (?) A new team of TeamTypeClass `action` Argument (same owner) takes
+	// every member, and this team deletes itself.
+	void Step_ChangeTeam(ScriptActionNode * action, bool firstPass);
+	// (?) The team gathers on its center and its armed, idle (guarding)
+	// members join the attack of the techno found there; never done.
+	void Step_FollowFriendlies(ScriptActionNode * action, bool firstPass);
+	// (?) Every TRUCKB vehicle becomes a TRUCKA (unloaded), or the other way
+	// round.
+	void Step_TruckUnload(ScriptActionNode * action, bool firstPass);
+	void Step_TruckLoad(ScriptActionNode * action, bool firstPass);
+	// (?) On the first pass without a focus, the target is the building of
+	// BuildingType (Argument & 0xFFFF) that FindBuilding picks by mode
+	// (Argument >> 16) among the leader's enemy's (FindBuilding with the
+	// type's OnlyTargetHouseEnemy); then as Step_AttackWaypoint.
+	void Step_AttackEnemyStructure(ScriptActionNode * action, bool firstPass);
+	// (?) Without a focus, the team heads for a free cell near such a
+	// building (the first member's view); done when none was found; moves
+	// on every pass.
+	void Step_MoveToEnemyStructure(ScriptActionNode * action, bool firstPass);
+	// (?) The same for a building of the leader's own house (FindOwnBuilding),
+	// looked for on the first pass only; done without a focus.
+	void Step_MoveToOwnBuilding(ScriptActionNode * action, bool firstPass);
+
+	// (?) The building of `type` among `from`'s owner's that is best by `mode`
+	// (as FindBuilding), null for none. A __fastcall like FindBuilding; its
+	// house (EDX) and last argument are not read. Named by behavior.
+	static BuildingClass * FindOwnBuilding(BuildingTypeClass * type, HouseClass * house, TechnoClass * from, int mode,
+		bool unused);
+
+	// (?) Whether the type's task force names an aircraft type that carries
+	// passengers. Named by behavior.
+	bool HasCarryingAircraftType() const;
+
+	// (?) The building of `type` that `from` finds best by `mode` (0: the
+	// least threatened cell, 1: the most threatened, 2: the nearest, 3:
+	// the farthest) among those of `house` and those of houses `from`'s
+	// owner is not allied with or that are multiplayer-passive. The best
+	// building of `house` when `houseOnly` (null without one), else the
+	// best of all. A __fastcall (type in ECX, house in EDX). Named by
+	// behavior.
+	static BuildingClass * FindBuilding(BuildingTypeClass * type, HouseClass * house, TechnoClass * from, int mode,
+		bool houseOnly);
+
 	TeamTypeClass * Type = nullptr;          // +0x24
 	ScriptClass * CurrentScript = nullptr;   // +0x28
 	HouseClass * Owner = nullptr;            // +0x2C
 	HouseClass * Target = nullptr;           // +0x30  YRpp's name: the house the team is after
-	CellClass * SpawnCell = nullptr;         // +0x34
+	// YRpp types it CellClass *; CalcCenter (0x6EAEE0) stores a member or
+	// a vehicle there as well: the team's center, a cell or an object.
+	AbstractClass * SpawnCell = nullptr;     // +0x34
 	FootClass * ClosestMember = nullptr;     // +0x38
 	AbstractClass * QueuedFocus = nullptr;   // +0x3C
 	AbstractClass * Focus = nullptr;         // +0x40

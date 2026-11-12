@@ -4,25 +4,72 @@
 #include "runtime/vectorclass.h"
 
 struct IStream;
+class INIClass;
 
 // One step of a team script. Names from YRpp's ScriptTypeClass.h.
 struct ScriptActionNode
 {
+	// (?) Reads "action,argument" (sscanf "%d,%d"); a null text changes
+	// nothing. Named by behavior.
+	void FromString(char const * text);
+
+	// (?) Writes "action,argument" into `buffer` and answers its length;
+	// a null buffer answers 0. Named by behavior.
+	int ToString(char * buffer) const;
+
 	int Action;    // +0x00
 	int Argument;  // +0x04
 };
 
 // A team script as read from the INI: an AbstractTypeClass followed by the
-// action table. Only the table and its count are declared. The INI
-// constructor is not converted yet (MERGE); the default constructor is the
-// loading path (see AbstractTypeClass()).
+// action table. The default constructor is the loading path (see
+// AbstractTypeClass()).
 class ScriptTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
+	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
+	// seam).
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK). (AbstractTypeClass packs no
+	// fields of its own yet: MERGE.)
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 8 (+0x20): announced as expired, out of Array, then
+	// AbstractTypeClass's part.
+	~ScriptTypeClass() override;
+
+	// Slot 25 (+0x64): AbstractTypeClass's keys, then the actions "0" to
+	// "49" of the script's section in key order (a key that is missing is
+	// skipped). False without the section.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Slot 26 (+0x68): AbstractTypeClass's keys, then the actions in use
+	// as "0" ...; the keys up to "49" beyond them are removed. Always
+	// true once the base wrote.
+	bool SaveToINI(INIClass * ini) override;
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// [ScriptTypes]: every value is the ID of a script (found or made),
+	// which reads itself (slot 25) and takes `global` as IsGlobal. A
+	// __fastcall with the INI in ECX and `global` in EDX.
+	static void LoadFromINIList(INIClass * ini, int global);
+
+	// The executable's writer of the list is an empty function: scripts
+	// are not written back by the scenario writer.
+	static void SaveToINIList(INIClass * ini, int global);
+
+	// (?) The script whose ID or Name (0x691B40), or whose Name
+	// (0x691BB0), is `name`, case ignored; null for none or a null name.
+	// __fastcalls nothing calls. Named by behavior.
+	static ScriptTypeClass * FindByIDOrName(char const * name);
+	static ScriptTypeClass * FindByName(char const * name);
 
 	// gamemd 0x691F70 ScriptTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::ScriptType; }
@@ -65,7 +112,7 @@ public:
 	static ScriptTypeClass * FindOrAllocate(char const * id);
 
 	int ArrayIndex = -1;                      // +0x98
-	bool IsGlobal = false;                    // +0x9C
+	int IsGlobal = 0;                         // +0x9C  an int in the executable (LoadFromINIList stores EDX)
 	int ActionsCount = 0;                     // +0xA0 actions in use (at most 50)
 	ScriptActionNode ScriptActions[50] = {};  // +0xA4
 };

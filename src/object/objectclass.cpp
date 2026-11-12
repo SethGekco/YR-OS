@@ -261,6 +261,15 @@ bool ObjectClass::IsCrushable(TechnoClass const * crusher) const
 	return false;
 }
 
+// gamemd 0x5F3B50 ObjectClass::ObjectClass(NoInit)
+ObjectClass::ObjectClass(NoInit tag)
+	: AbstractClass(tag) // 0x4101C0
+{
+	// The four vtable pointers (0x7EF060, 0x7EF044, 0x7EF03C, 0x7EF034),
+	// which the compiler sets here. The two AudioControllers are not
+	// constructed in the original; here they are (members).
+}
+
 // gamemd 0x5F3900 ObjectClass::ObjectClass()
 ObjectClass::ObjectClass()
 	: AbstractClass()
@@ -1665,22 +1674,6 @@ bool ObjectClass::SpawnParachuted(CoordStruct const & coords)
 #include "trigger/triggerimage.h"
 
 #include <new>
-#include <type_traits>
-
-namespace {
-
-// AbstractClass's +0x18 is swizzled as a pointer, but abstractclass.h
-// (not this range's) declares it an int, which cannot hold one here; it is
-// handed over once it is declared a pointer.
-template<class Object>
-void SwizzleUnknown18(Object & object)
-{
-	if constexpr (std::is_pointer_v<decltype(object.Unknown18)>) {
-		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&object.Unknown18));
-	}
-}
-
-} // namespace
 
 // gamemd 0x5F5E80 ObjectClass::Load(IStream *)
 long ObjectClass::Load(IStream * stream)
@@ -1693,7 +1686,7 @@ long ObjectClass::Load(IStream * stream)
 	swizzle.Swizzle(reinterpret_cast<void **>(&NextObject));   // +0x30
 	swizzle.Swizzle(reinterpret_cast<void **>(&AttachedTag));  // +0x34
 	swizzle.Swizzle(reinterpret_cast<void **>(&AttachedBomb)); // +0x38
-	SwizzleUnknown18(*this);                                   // +0x18
+	swizzle.Swizzle(&Unknown18);                               // +0x18
 	swizzle.Swizzle(reinterpret_cast<void **>(&Parachute));    // +0x88
 	// The constructor 0x405BE0 over each handle, nothing stopped or freed
 	// first (the image held the saved game's words there). It does not
@@ -1786,4 +1779,75 @@ void ObjectClass::Unpack_Image(unsigned char const * image)
 	Location.Y = static_cast<int>(Get32(image, 0xA0));
 	Location.Z = static_cast<int>(Get32(image, 0xA4));
 	LineTrailer = FromId<LineTrail>(Get32(image, 0xA8));
+}
+
+#include "color/colorstruct.h"
+#include "drawing/clip.h"
+#include "platform/time.h"
+
+// gamemd 0x704E40 ObjectClass::DrawALinkTo(int, int, int, int, int, int, ColorStruct)
+void ObjectClass::DrawALinkTo(int srcX, int srcY, int srcZ, int dstX, int dstY, int dstZ, ColorStruct color)
+{
+	ColorStruct shade{0, 0, 0};
+	ColorStruct const white{0xFF, 0xFF, 0xFF};
+	TacticalClass const * const tactical = TacticalClass::Instance; // 0x887324
+	Surface * const surface = DSurface::Composite;                 // 0x88731C
+	RectangleStruct const & view = DSurface::ViewBounds;           // 0x886FA0
+
+	// The two ends on the screen (whether they are near the view is not
+	// read), moved down by the view's top.
+	CoordStruct const source{srcX, srcY, srcZ};
+	CoordStruct const destination{dstX, dstY, dstZ};
+	Point2D from;
+	Point2D to;
+	tactical->CoordsToClient(&source, &from);
+	tactical->CoordsToClient(&destination, &to);
+	from.Y += view.Y;
+	to.Y += view.Y;
+	unsigned const pixel = Drawing::RGB_To_Int(color.R, color.G, color.B); // in line
+
+	// A 3 x 3 dot at each end, cut to the view.
+	RectangleStruct cut;
+	Drawing::Intersect(&cut, RectangleStruct(Point2D{from.X - 2, from.Y - 2}, 3, 3), view, nullptr, nullptr); // 0x45A130, 0x421B60
+	surface->FillRect(cut, pixel); // slot 5
+	Drawing::Intersect(&cut, RectangleStruct(Point2D{to.X - 2, to.Y - 2}, 3, 3), view, nullptr, nullptr);
+	surface->FillRect(cut, pixel);
+
+	// 32 pieces: the k-th ends at (src * (32 - k) + dst * k) / 32, raised
+	// by (1 - ((k - 16) / 16)^2) * 512 (x87 constants 16.0 0x7F4E48,
+	// 0.0625 0x7F4E40, 1.0 0x7E1718, 512.0 0x7EC050). A piece is brightened
+	// towards white by (8k - the clock's phase) & 0x1F8 when that is 8 to
+	// 0xF8: half the pieces at any time, the band moving one piece every
+	// 16 milliseconds.
+	RectangleStruct const bounds = view;
+	unsigned const phase = (Platform_TimeGetTime() >> 4) << 3; // timeGetTime
+	CoordStruct last = source;
+	int along = 1;
+	int back = 31;
+	for (int step = 8; step <= 0x100; step += 8) {
+		CoordStruct next;
+		next.X = (srcX * back + dstX * along) / 32;
+		next.Y = (srcY * back + dstY * along) / 32;
+		int const z = (srcZ * back + dstZ * along) / 32;
+		double const t = FPU::Chop_Multiply(FPU::Chop_Subtract(static_cast<double>(along), 16.0), 0.0625);
+		double const rise = FPU::Chop_Multiply(FPU::Chop_Add(-FPU::Chop_Multiply(t, t), 1.0), 512.0);
+		next.Z = FPU::Ftol(FPU::Chop_Add(static_cast<double>(z), rise)); // 0x7C5F00
+		Point2D start;
+		Point2D end;
+		tactical->CoordsToClient(&last, &start);
+		tactical->CoordsToClient(&next, &end);
+		start.Y += view.Y;
+		end.Y += view.Y;
+		if (Line_In_Bounds(&start, &end, &bounds)) { // 0x7BC2B0
+			shade = color;
+			unsigned const ratio = (static_cast<unsigned>(step) - phase) & 0x1F8;
+			if (ratio <= 0xF8 && ratio != 0) {
+				AdjustColor(shade, static_cast<int>(ratio), white); // 0x6612C0
+			}
+			surface->DrawLine(&start, &end, Drawing::RGB_To_Int(shade.R, shade.G, shade.B)); // slot 12; in line
+		}
+		last = next;
+		++along;
+		--back;
+	}
 }

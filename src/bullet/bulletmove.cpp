@@ -21,20 +21,6 @@
 
 namespace {
 
-// MERGE: RulesClass::BallisticScatter (+0x1734, YRpp's name; the reader
-// 0x66BBB0 stores the key there) is not declared in src/rules/rulesclass.h
-// yet; until it is, the scatter is drawn from 0..0.
-template<class Rules>
-int BallisticScatterOf(Rules const * rules)
-{
-	if constexpr (requires { rules->BallisticScatter; }) {
-		return rules->BallisticScatter;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
-
 // The squares of the three numbers summed as the executable does it:
 // first * first + second * second, then + third * third, chopped.
 double SumOfSquares(double first, double second, double third)
@@ -103,7 +89,7 @@ bool BulletClass::MoveTo(CoordStruct const & where, Vector3D<double> const & vel
 		double const dz = static_cast<double>(where.Z - aim.Z);
 		float const distance = FPU::Chop_To_Float(Math::sqrt(SumOfSquares(dx, dy, dz)));
 		Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
-		int const spread = random.RandomRanged(0, BallisticScatterOf(RulesClass::Instance) << 1); // +0x1734
+		int const spread = random.RandomRanged(0, RulesClass::Instance->BallisticScatter << 1); // +0x1734
 		// Deliberate change: a projectile without a weapon type, or a
 		// weapon with Range 0, gets no scatter (the executable reads
 		// through null, or divides by zero).

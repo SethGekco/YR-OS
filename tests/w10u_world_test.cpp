@@ -36,6 +36,7 @@
 #include "trigger/triggertypeclass.h"
 #include "voxelanim/voxelanimclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdint>
 
@@ -284,6 +285,10 @@ void TestHandlers(World & world)
 		fired.ActionKind = 0;
 		a.House = b.House = c.House = nullptr;
 		action.TriggerType = nullptr;
+		// The type destructors (wave 12t) delete their chains: the static
+		// action is unlinked first.
+		wanted.FirstAction = nullptr;
+		unwanted.FirstAction = nullptr;
 	}
 
 	// IronCurtainAtWP.
@@ -365,7 +370,7 @@ void TestVeinhole(World & world)
 				CellClass const & at = world.At(5 + dx, 5 + dy);
 				int const slope = slopes[dy + 1][dx + 1];
 				int const tile = slope == 0 ? 0 : slope - 1 + 100;
-				if (at.SlopeIndex != slope || at.IsoTileTypeIndex != tile || at.Level != 1 || at.Height != 0) {
+				if (at.SlopeIndex != slope || at.IsoTileTypeIndex != tile || at.Level != 1 || at.SubTileIndex != 0) {
 					crater = false;
 				}
 			}
@@ -513,6 +518,10 @@ void TestVoxelAnim(World & world)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	World world;
 	// ObjectClass::Unlimbo places nothing unless the game is active.
 	Game::IsActive = true;

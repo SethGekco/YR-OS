@@ -871,6 +871,10 @@ template int DynamicVectorClass<BuildingClass *>::FindItemIndex(BuildingClass * 
 template int VectorClass<BuildingClass *>::GetItemIndex(BuildingClass * const *) const;
 // gamemd 0x4E8340 VectorClass<BuildingClass *>::GetItem(int) const
 template BuildingClass * VectorClass<BuildingClass *>::GetItem(int) const;
+// gamemd 0x45AE10 DynamicVectorClass<BuildingClass *>::RemoveItem(int)
+// (the same instructions as 0x45ADD0; the destructor's removal from Array
+// and SecretLabs)
+template bool DynamicVectorClass<BuildingClass *>::RemoveItem(int);
 
 #include "game/initialvalues.h"
 
@@ -935,6 +939,38 @@ bool BuildingClass::IsReadyToCloak() const
 		}
 	}
 	return true;
+}
+
+// gamemd 0x4578C0 BuildingClass::ShouldNotBeCloaked() const
+// (Ghidra's FUN_004578C0; slot 169 of BuildingClass's vtable.)
+bool BuildingClass::ShouldNotBeCloaked() const
+{
+	if (TechnoClass::ShouldNotBeCloaked()) { // 0x6FBC90
+		return true;
+	}
+	CellStruct temporary;
+	CellStruct const base = *GetMapCoords(&temporary); // slot 110
+	int const width = Type->GetFoundationWidth();          // +0x520; 0x45EC90
+	int const height = Type->GetFoundationHeight(false);   // 0x45ECA0
+	for (int dx = -1; dx <= width; ++dx) {
+		for (int dy = -1; dy <= height; ++dy) {
+			// The cell's words are the 16-bit sums (the original adds the
+			// counters to the packed cell and keeps the low words).
+			CellStruct const where{static_cast<short>(base.X + dx), static_cast<short>(base.Y + dy)};
+			Point2D const corner{0, 0};
+			ObjectClass * found = MapClass::Instance.GetCellAt(where)->FindTechnoNearestTo(corner, false, nullptr); // 0x5657A0; 0x47C3D0
+			if (found == this) {
+				found = MapClass::Instance.GetCellAt(where)->GetInfantry(false); // 0x47EC40
+			}
+			if (found != nullptr) {
+				TechnoClass * const techno = static_cast<TechnoClass *>(found);
+				if (techno->Owner != Owner && techno->GetTechnoType()->Sensors) { // +0x21C; slot 33; +0xC9D
+					return true;
+				}
+			}
+		}
+	}
+	return false;
 }
 
 #include "drawing/drawing.h"

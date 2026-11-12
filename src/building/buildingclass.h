@@ -7,6 +7,7 @@
 #include "techno/technoclass.h"
 
 class AnimClass;
+class BSurface;
 class BuildingLightClass;
 class CellClass;
 class FactoryClass;
@@ -72,6 +73,34 @@ public:
 	// animation listeners and the id table (TargetIndex), and gets one
 	// radio link per dock of the type (at least one).
 	BuildingClass(BuildingTypeClass * type, HouseClass * owner);
+
+	// Slot 8: the two looping sounds (+0x6B4, +0x6A0) stop (their handles
+	// are destroyed with the members after this body, nothing in between
+	// touches them); the light source is switched off and deleted;
+	// everything that points at the building is told
+	// (AnnounceExpiredPointer, removed); the building goes into limbo
+	// (BuildingClass::Limbo, called directly), leaves Array and SecretLabs,
+	// deletes all its animations (DestroyNthAnim(All)) and gives back its
+	// type's build-up shape (ClearBuildUp); the fires go (UnInit). In a
+	// running game a cloak generator takes its cloak back: HasCloakingData
+	// -1, the radius the type's when it was 0 (a dead store: it is then
+	// set to 1), a redraw, and one step of UpdateCloak (0x454DB0, called
+	// directly, with true). When the building grants a superweapon
+	// (FirstActiveSWIdx or SecondActiveSWIdx not -1, inlined) the owner
+	// rechecks its superweapons. In a running game the owner rechecks its
+	// power when the health differs from unknown_544, and a building with
+	// a type is taken off the owner's tracking (when it has one) and goes
+	// into limbo once more. The factory is deleted, the building leaves
+	// the animation and factory listeners and the id table (TargetIndex,
+	// its archive forgotten), the type is forgotten and the building is no
+	// longer alive; the occupant vectors and TechnoClass's destructor
+	// follow. Deliberate change: the original reads the type unchecked
+	// for ClearBuildUp and the superweapon test (a fault without one);
+	// here both are skipped then. Likewise the power recheck writes
+	// through the owner unchecked although the tracking step after it
+	// tests the owner for null; here an ownerless building skips it.
+	~BuildingClass() override;
+
 	// gamemd 0x459EC0 BuildingClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Building; }
 
@@ -259,12 +288,54 @@ public:
 	void RadarTrackingStart() override;
 	void RadarTrackingStop() override;
 
+	// Slot 260 (+0x410), YRpp UpdateCloak. First the building's own
+	// cloak, from its centre cell: while cloaking (CloakState 1) the
+	// Translucency climbs by one up to 15 (a redraw at 1, 6 and 11), the
+	// animations take it (SetAnimsTranslucency, inlined) and at 15 the
+	// building is cloaked (2) and its natural particle system deleted;
+	// while uncloaking (3) it falls by one down to 0 (a redraw at 0, 5
+	// and 10), the animations take it, and at 0 the building is uncloaked
+	// (0) and, without a particle system and with a type whose
+	// NaturalParticleSystemLocation is not the zero coordinate, makes the
+	// type's NaturalParticleSystem at the building's position plus that
+	// offset, aimed at the cell under the building. A cloaked building
+	// that must not be (slot 169) uncloaks (slot 279, not silent); an
+	// uncloaked one ready to cloak (slot 168) cloaks (slot 280).
+	//
+	// Then, for a CloakGenerator type while HasCloakingData is not 0,
+	// one step of the generator's circle on CloakMask (a square of side
+	// `size`, its centre at size / 2 on both axes, matching the
+	// building's centre cell): growing (HasCloakingData above 0) the
+	// radius goes up by one until it is the type's CloakRadiusInCells
+	// (then HasCloakingData is 0), the mask is cleared and the circle of
+	// the radius drawn in 1 (XSurface::FillCircle); every cell under a 1
+	// that the owner does not cloak yet is cloaked for it
+	// (CloakGen_AddHouse) and its units, infantry and aircraft hear of
+	// it (Sensed, slot 264); a building of the owner centred on such a
+	// cell undoes this step (the radius goes back down by one) and ends
+	// it. Shrinking (HasCloakingData 0 or below) the radius goes down by
+	// one until it is 0 (then HasCloakingData is 0 too), the mask is
+	// filled with 2, the type's full circle drawn in 0 and the new one,
+	// when not 0, in 1; every cell under a 0 that the owner cloaks is
+	// uncloaked for it (CloakGen_RemHouse) and its objects told; a
+	// building of the owner centred on such a cell undoes this step and
+	// ends it unless `force`. When the radius has reached 0, every other
+	// live building with a CloakGenerator type that is online (slot 212)
+	// and not changing its circle, whose centre is less than twice
+	// (this type's radius + 2) cells from this one's, starts growing its
+	// circle again (HasCloakingData 1, its radius 0 when it was full, a
+	// redraw) one cell smaller (its radius down by one when not 0). The
+	// mask is locked for the walk and never unlocked (as in the
+	// original). Deliberate change: without a mask (no scenario start
+	// made one) the generator step is skipped; the original would fault.
+	void UpdateCloak(bool force) override;
+
 	// Slot 85 (+0x154): a planted C4 is dropped (its timer restarted with
 	// nothing left, the planter forgotten) before TechnoClass's body.
 	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
 
 	// Slot 101 (+0x194): the building's answers to its radio. TechnoClass's
-	// body (0x6F4AB0, a pending seam) is asked first or last for most
+	// body (0x6F4AB0) is asked first or last for most
 	// commands, its answer often dropped:
 	// - NotifyUnlink (3): the idle state (BeginMode(1)); positive.
 	// - NotifyUnloaded (8): a repair bay or bunker whose sender is still
@@ -476,12 +547,34 @@ public:
 	// that is the building itself) must not be a sensing techno of another
 	// house.
 	bool IsReadyToCloak() const override;
-	// Slot 245 (+0x3D4). Pure: BuildingClass's body (0x448260) is not
-	// converted; it needs HouseClass::CapturedBuildings (+0x4368, the
-	// UnitTrackerClass after the killed-type trackers), which it counts in
-	// game mode 4. Its helpers RemoveLastUpgrade (0x451690) and
-	// RemoveLaserFences (0x452A40) are converted.
-	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
+	// Slot 169 (+0x2A4): TechnoClass's answer, or else whether a Sensors
+	// techno of another house stands on the foundation or the ring of
+	// cells around it, looked for as in IsReadyToCloak (the techno nearest
+	// each cell's corner, the cell's infantry when that is the building).
+	bool ShouldNotBeCloaked() const override;
+	// Slot 245 (+0x3D4): the building changes hands. False for its own
+	// owner. A bomb on a building that cannot be occupied is disarmed; a
+	// neutral (MultiplayPassive) owner's building that produces cash pays
+	// the new owner its ProduceCashStartup and restarts its cash timer.
+	// The new owner's bit leaves DisplayProductionTo (a Radar type then
+	// recounts the old owner's RadarVisibleTo). The speech when the player
+	// at this computer is one of the two (`announce`, a new owner that is
+	// not MultiplayPassive): "EVA_BuildingCaptured" with a radar event, or
+	// for a NeedsEngineer type "EVA_TechBuildingLost" to the loser and its
+	// CaptureEvaEvent to the taker. A NeedsEngineer type is switched on
+	// (EnableStuff in line). The foot links that answer QueryMoving and
+	// are a weapons factory's or within 64 leptons of the dock change
+	// hands with it (slot 245 on each) and are linked again at the end;
+	// the others are sent NotifyLeave and NotifyUnlink. The factory goes,
+	// the building leaves the old owner's trait lists, power, healing and
+	// dock counts and joins the new owner's (TechnoClass's body, 0x7014A0,
+	// changes the owner in between, with the cloak and gap taken back and
+	// put up again around it), the centres are worked out again, the
+	// building is placed again as captured (slot 311) and a fence post
+	// puts up its fences. A computer player that took it from another
+	// player in a multiplayer game sells its upgrades back and then the
+	// building (slot 104). True.
+	bool SetOwningHouse(HouseClass * house, bool announce) override;
 	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
 	// building does once it stands on the map (`captured` for one that
 	// changed hands; map action 0x6E4200 calls it after ForceCreate).
@@ -603,6 +696,31 @@ public:
 	// `damaged`, else the Garrisoned one when `garrisoned`, else Anim;
 	// nothing for an empty name. Named by behavior.
 	void PlayAnimOfSlot(BuildingAnimSlot slot, bool damaged, bool garrisoned, int effectDelay);
+
+	// Switches the animations between the damaged and the undamaged set:
+	// when that changes IsDamaged, every slot that has an animation plays
+	// the other set's name (Damaged or Anim) when the type has one, the
+	// damaged flag passed on.
+	void ToggleDamagedAnims(bool damaged);
+
+	// A prism tower's support beam to `coords`: a laser from the muzzle
+	// (GetFLH of weapon 0 over no offset) in the owner's LaserColor, its
+	// own colour (IsHouseColor), 3 thick, fading from intensity 1 to 0
+	// over PrismSupportDuration frames; the tower then supports no one
+	// (SupportingPrisms 0) and rearms for PrismSupportDelay frames from
+	// now. (The timer's clock word gets the coordinates' Y: the stack
+	// word under the executable's temporary timer, quirk kept.)
+	void FireLaser(CoordStruct coords);
+
+	// A tank bunker lets its vehicle go for good (the vehicle stays where
+	// it is): the bunker's two lids (slots Special and SpecialTwo) go;
+	// with a vehicle inside, BunkerWallsDownSound plays at the bunker
+	// (when there is one), the open lids play in SpecialThree and
+	// SpecialFour (the Damaged names at or below ConditionYellow), the
+	// first link is told NotifyUnlink (slot 157), both sides forget the
+	// link, TankBunkerState goes back to 0 and the bunker guards (slot
+	// 122).
+	void ClearBunker();
 
 	// (?) What an upgrade does to the building. First, unless it is at
 	// full Strength already: Health becomes the type's Strength, a damaged
@@ -886,6 +1004,12 @@ public:
 	// (?) Every building of a SecretLab type (the vector at 0x8B41E0, the
 	// generated g_8b41e0 of game/initialvalues.h). Named by behavior.
 	static DynamicVectorClass<BuildingClass *> & SecretLabs;
+
+	// (?) The picture a cloak generator draws its circle into: a square
+	// surface of one byte per pixel (0x89DDC0), made at scenario start
+	// (0x465450, not converted) when some type is a CloakGenerator; null
+	// until then. Named by behavior.
+	static BSurface * CloakMask;
 
 	// The depth shape buildings are drawn against (0x89DDBC, YRpp
 	// FileSystem::BUILDINGZ_SHA); null until the file loader sets it

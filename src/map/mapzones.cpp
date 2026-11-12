@@ -5,9 +5,13 @@
 #include "map/mapclass.h"
 
 #include "astar/astarclass.h"
+#include "foot/footclass.h"
+#include "game/initialvalues.h"
+#include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "runtime/vectorbuilt.h"
 #include "tube/tubeclass.h"
+#include "types/technotypeclass.h"
 
 #include <cstdint>
 #include <new>
@@ -1480,7 +1484,7 @@ void MapClass::RebuildZoneConnections()
 		if (tile < 0 || tile >= 16) {
 			continue;
 		}
-		if (BridgeStartCells[tile] != static_cast<unsigned char>(cell->Height)) { // +0x11A
+		if (BridgeStartCells[tile] != static_cast<unsigned char>(cell->SubTileIndex)) { // +0x11A
 			continue;
 		}
 		FacingType const face = static_cast<FacingType>(BridgeWalkFaces[tile]);
@@ -1506,7 +1510,7 @@ void MapClass::RebuildZoneConnections()
 					- (walk->Tile_Is_Bridge() ? IsometricTileTypeClass::BridgeSet : IsometricTileTypeClass::WoodBridgeSet);
 				// (-1 is tested for; any other tile outside the set reads
 				// past the table in the original and ends nothing here.)
-				if (other >= 0 && other < 16 && BridgeEndCells[other] == static_cast<unsigned char>(walk->Height)) {
+				if (other >= 0 && other < 16 && BridgeEndCells[other] == static_cast<unsigned char>(walk->SubTileIndex)) {
 					found = true;
 				}
 			} else if ((walk->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) { // +0x140, 0x100
@@ -1609,4 +1613,203 @@ bool MapClass::DisconnectBridgeAt(CellStruct const * cell)
 		}
 	}
 	return any;
+}
+
+// ---------------------------------------------------------------------------
+// The path finder's questions about one subzone.
+
+unsigned char MapClass::FloodSubzoneReached[8][8] = {}; // 0xABDE48
+CellClass * MapClass::FloodSubzoneStack[248] = {};      // 0xABDA68
+
+// The static initializer 0x585EE0 stores the four corners as dwords (X in
+// the low word).
+CellStruct MapClass::ThreatBlockCorners[4] = {
+	{static_cast<short>(InitialValues::g_abd460 & 0xFFFF), static_cast<short>(InitialValues::g_abd460 >> 16)},
+	{static_cast<short>(InitialValues::g_abd464 & 0xFFFF), static_cast<short>(InitialValues::g_abd464 >> 16)},
+	{static_cast<short>(InitialValues::g_abd468 & 0xFFFF), static_cast<short>(InitialValues::g_abd468 >> 16)},
+	{static_cast<short>(InitialValues::g_abd46c & 0xFFFF), static_cast<short>(InitialValues::g_abd46c >> 16)},
+};
+
+// The tables at 0x82A984 and 0x82A9C4, copied from the executable's data:
+// by direction (0 north, 2 east, 4 south, 6 west), two corner indices.
+int const MapClass::ThreatCornerPairs[2][8][2] = {
+	{{0, 1}, {1, 1}, {1, 3}, {3, 3}, {2, 3}, {2, 2}, {0, 2}, {0, 0}}, // around the first subzone
+	{{2, 3}, {2, 2}, {0, 2}, {0, 0}, {0, 1}, {1, 1}, {1, 3}, {3, 3}}, // around the second
+};
+
+namespace {
+
+// Whether the words noted hold `value`, looked for from the last (the
+// executable's loop, in line twice; the word is compared with the value
+// widened).
+bool Holds(DynamicVectorClass<unsigned short> const & noted, unsigned value)
+{
+	for (int index = noted.Count - 1; index >= 0; --index) {
+		if (noted.Items[index] == value) {
+			return true;
+		}
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x5840C0 MapClass::FloodSubzone(CellClass *, int, DynamicVectorClass<unsigned short> &, FootClass *) (?)
+bool MapClass::FloodSubzone(CellClass * cell, int level, DynamicVectorClass<unsigned short> & neighbours, FootClass * foot)
+{
+	int const size = 1 << (level + 1);
+	int const mask = size - 1;
+	// The other subzones met at the flood's edge (0x42DD60, then emptied
+	// in line: no storage, a step of 10).
+	DynamicVectorClass<unsigned short> met;
+	for (int x = 0; x < size; ++x) {
+		for (int y = 0; y < size; ++y) {
+			FloodSubzoneReached[x][y] = 0;
+		}
+	}
+	// 0x56D430 and the clamp, in line.
+	unsigned short const subzone = static_cast<unsigned short>(
+		LevelAndPassabilityStruct2pointer_70[GetLevelAndPassabilityIndex(cell->MapCoords)].word_0[level]); // +0x70
+	FloodSubzoneStack[0] = cell;
+	int count = 1;
+	FloodSubzoneReached[cell->MapCoords.X & mask][cell->MapCoords.Y & mask] = 1; // +0x24, +0x26
+	int const * const adjust = MovementAdjustArray[foot->GetTechnoType()->MovementZone]; // slot 33, +0x5B4
+	unsigned short lastMet = 0;
+	do {
+		--count;
+		CellClass * const from = FloodSubzoneStack[count];
+		for (int facing = 0; facing < 8; ++facing) {
+			CellClass * const next = from->GetNeighbourCell(static_cast<FacingType>(facing)); // 0x481810
+			int const x = next->MapCoords.X & mask;
+			int const y = next->MapCoords.Y & mask;
+			unsigned short const its = static_cast<unsigned short>(
+				LevelAndPassabilityStruct2pointer_70[GetLevelAndPassabilityIndex(next->MapCoords)].word_0[level]);
+			if (foot->IsCellOccupied(next, static_cast<FacingType>(facing), next->Level, nullptr, true) != 0 // slot 107, +0x11B
+				&& adjust[next->Passability] == 1) { // +0x4C
+				continue;
+			}
+			if (its == subzone) {
+				if (FloodSubzoneReached[x][y] == 0) {
+					FloodSubzoneReached[x][y] = 1;
+					FloodSubzoneStack[count] = next;
+					++count;
+				}
+			} else if (its != lastMet && its != 0) {
+				lastMet = its;
+				if (!Holds(met, its)) {
+					met.AddItem(its); // in line
+				}
+			}
+		}
+	} while (count > 0);
+
+	// Quirk: the cell looked at is the same on every pass, the start's
+	// coordinates plus their own offset within the block (start + (start &
+	// mask), not one of the block's cells); only the reached mark read
+	// moves over the block. So: true when that one cell is within the
+	// usable area, in the subzone, and some mark of the block is clear.
+	CellStruct const probe{static_cast<short>(cell->MapCoords.X + (cell->MapCoords.X & mask)),
+		static_cast<short>(cell->MapCoords.Y + (cell->MapCoords.Y & mask))};
+	for (int x = 0; x < size; ++x) {
+		for (int y = 0; y < size; ++y) {
+			if (IsWithinUsableArea(probe, true) // 0x578460
+				&& LevelAndPassabilityStruct2pointer_70[GetLevelAndPassabilityIndex(probe)].word_0[level]
+					== static_cast<short>(subzone) // in line
+				&& FloodSubzoneReached[x][y] == 0) {
+				return true;
+			}
+		}
+	}
+
+	// Every neighbour of the subzone the flood did not meet, from the last.
+	DynamicVectorClass<SubzoneConnectionStruct> const & links =
+		SubzoneTracking[level].Items[subzone].SubzoneConnections; // +0x8C, 0x24 each
+	for (int index = links.Count - 1; index >= 0; --index) {
+		unsigned const other = links.Items[index].unknown_dword_0;
+		if (!Holds(met, other)) {
+			neighbours.AddItem(static_cast<unsigned short>(other)); // in line
+		}
+	}
+	return false;
+}
+
+namespace {
+
+// One estimate of `house`'s ThreatPosedEstimates (the executable reads
+// from +0x59F0, the [1][1] entry): the block of the cell (x, y), each
+// coordinate a 16-bit value divided by four toward zero.
+int BlockThreat(HouseClass const * house, short x, short y)
+{
+	return static_cast<int>(house->ThreatPosedEstimates[y / 4 + 1][x / 4 + 1]); // +0x57E4
+}
+
+// The block a level-2 subzone was started from, back from its
+// GetThreatPosedIndex (unknown_dword_20): its first cell (column * 4,
+// row * 4), and that cell moved one back along each axis where the
+// block's number along it is odd.
+struct ThreatBlock
+{
+	short X;
+	short Y;
+	short CellX;
+	short CellY;
+};
+
+ThreatBlock BlockOf(unsigned index)
+{
+	int const value = static_cast<int>(index);
+	int const column = (value - 1) % 0x82;
+	int const row = (value - column) / 0x82;
+	int const x = column * 4;
+	int const y = row * 4 - 4;
+	ThreatBlock block;
+	block.X = static_cast<short>(x);
+	block.Y = static_cast<short>(y);
+	block.CellX = static_cast<short>(x - ((x / 4) % 2 != 0 ? 1 : 0));
+	block.CellY = static_cast<short>(y - ((y / 4) % 2 != 0 ? 1 : 0));
+	return block;
+}
+
+// The lower of the two estimates at a pair of corners added to (x, y).
+int LowerAround(HouseClass const * house, int const (&pair)[2], short x, short y)
+{
+	CellStruct const & first = MapClass::ThreatBlockCorners[pair[0]];
+	CellStruct const & second = MapClass::ThreatBlockCorners[pair[1]];
+	int const one = BlockThreat(house, static_cast<short>(x + first.X), static_cast<short>(y + first.Y));
+	int const other = BlockThreat(house, static_cast<short>(x + second.X), static_cast<short>(y + second.Y));
+	return one < other ? one : other;
+}
+
+} // namespace
+
+// gamemd 0x585F40 MapClass::ZoneThreat(HouseClass *, int, unsigned, unsigned) (?)
+int MapClass::ZoneThreat(HouseClass * house, int level, unsigned from, unsigned to) const
+{
+	if (level == 1) {
+		unsigned const index = SubzoneTracking[1].Items[to].unknown_dword_20; // +0xA4, 0x24 each
+		return static_cast<int>((&house->ThreatPosedEstimates[0][0])[index]); // +0x57E4
+	}
+	if (level != 2) {
+		return 0;
+	}
+	ThreatBlock const start = BlockOf(SubzoneTracking[2].Items[from].unknown_dword_20); // +0xBC
+	ThreatBlock const end = BlockOf(SubzoneTracking[2].Items[to].unknown_dword_20);
+	if (end.CellX == start.CellX && start.CellY == end.CellY) {
+		// The same block: the mean of its estimate read twice (the
+		// unmoved first cells).
+		return (BlockThreat(house, end.X, end.Y) + BlockThreat(house, start.X, start.Y)) >> 1;
+	}
+	// The direction from the first to the second (0 north, 2 east, 4
+	// south, 6 west), from the moved cells.
+	int direction;
+	if (end.CellX > start.CellX) {
+		direction = end.CellY > start.CellY ? 3 : (end.CellY == start.CellY ? 2 : 1);
+	} else if (end.CellX < start.CellX) {
+		direction = end.CellY > start.CellY ? 5 : (end.CellY < start.CellY ? 7 : 6);
+	} else {
+		direction = end.CellY > start.CellY ? 4 : 0;
+	}
+	int const near = LowerAround(house, ThreatCornerPairs[0][direction], start.CellX, start.CellY);
+	int const far = LowerAround(house, ThreatCornerPairs[1][direction], end.CellX, end.CellY);
+	return (far + near) >> 1;
 }

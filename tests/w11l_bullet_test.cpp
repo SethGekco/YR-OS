@@ -152,19 +152,21 @@ void Test_MoveTo()
 		CheckIs("move, inviso: no way left", bullet.Data.Distance, 0);
 		DisplayClass::Instance.Remove(&bullet);
 	}
-	// FlakScatter: two numbers drawn (the scatter itself is 0 until
-	// RulesClass declares BallisticScatter, NEEDS).
+	// FlakScatter: two numbers drawn, the first in 0..BallisticScatter * 2
+	// (+0x1734); without a weapon type the scatter itself is 0.
 	{
 		FakeBullet bullet;
 		bullet.Type = &type;
 		bullet.Target = &target;
 		type.FlakScatter = true;
+		RulesClass::Instance->BallisticScatter = 256;
 		Randomizer mirror = ScenarioClass::Instance->Random;
-		mirror.RandomRanged(0, 0);
+		mirror.RandomRanged(0, 512);
 		mirror.RandomRanged(0, 0x7FFFFFFE);
 		bullet.MoveTo(start, velocity);
-		Check("move, flak: two numbers drawn", ScenarioClass::Instance->Random.Random() == mirror.Random());
-		Check("move, flak, no scatter: at the aim", bullet.Location.X == centre.X && bullet.Location.Y == centre.Y);
+		Check("move, flak: two numbers drawn, the first up to 512", ScenarioClass::Instance->Random.Random() == mirror.Random());
+		Check("move, flak, no weapon, no scatter: at the aim", bullet.Location.X == centre.X && bullet.Location.Y == centre.Y);
+		RulesClass::Instance->BallisticScatter = 0;
 		type.FlakScatter = false;
 		DisplayClass::Instance.Remove(&bullet);
 	}

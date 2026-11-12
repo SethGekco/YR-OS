@@ -14,13 +14,16 @@
 // Expected values by hand from the disassembly; the case where rounding
 // toward zero decides the dominator's firing (4 percent, frame 1 of 25)
 // was found with a Python model of the x87 (exact rationals rounded toward
-// zero, against the nearest rounding a C++ compiler uses). The scenario's
-// lighting (0x53C280), the dominator's blast (0x53B080) and the
-// chronosphere effect's frame (0x53B560) are pending seams that handlers
-// record. The tinted relighting (ScenarioClass::RecalcLighting 0x53AD00)
-// is converted: a light converter of the list records the light it hands
-// on, and the cells' lighting it then asks for (0x4AE4C0, pending) is
-// counted. The random numbers are drawn from a
+// zero, against the nearest rounding a C++ compiler uses). The
+// chronosphere effect's frame (0x53B560, separately verified) runs in its
+// twisting phase, whose drawing (0x53BBA0) is a pending seam a handler
+// counts; the dominator's blast (PsyDom::Fire 0x53B080, separately
+// verified) is counted by the ion blast each makes. The scenario's lighting
+// (ScenarioClass::UpdateLighting 0x53C280, separately verified) and the
+// tinted relighting (ScenarioClass::RecalcLighting 0x53AD00) are
+// converted: a light converter of the list records the light it hands on,
+// and the cells' lighting it then asks for (0x4AE4C0, pending) is counted
+// as the sign of a relighting. The random numbers are drawn from a
 // copy of the scenario's generator, whose state afterwards must equal the
 // game's. The converted callees (the AnimClass constructor, DamageArea,
 // SelectDamageAnimation, Strike, Start, CoordinatesLegal, AddMessage) are
@@ -28,6 +31,7 @@
 #include "w11y_common.h"
 
 #include "anim/animclass.h"
+#include "ionblast/ionblastclass.h"
 #include "animtype/animtypeclass.h"
 #include "bitfont/bitfont.h"
 #include "convert/bytepalette.h"
@@ -56,19 +60,6 @@
 #include <vector>
 
 using namespace W11y;
-
-// Sets a field the owning range's header may not declare yet (the
-// converted code then uses RulesClass's constructor value); answers
-// whether the field exists.
-#define SET_IF_DECLARED(object, field, value) \
-	[&](auto & target) { \
-		if constexpr (requires { target.field; }) { \
-			target.field = (value); \
-			return true; \
-		} else { \
-			return false; \
-		} \
-	}(object)
 
 namespace {
 
@@ -240,9 +231,11 @@ void TestInit()
 	player.RecheckRadar = false;
 	HouseClass::CurrentPlayer = &player;
 	int lit = 0;
-	Pending::Handler lighting(0x53C280, [&]() { ++lit; });
+	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; });
+	world.Scenario.AmbientOriginal = 33;
+	world.Scenario.AmbientTarget = 0;
 	LightningStorm::Init();
-	Check("init: the scenario is relit once", lit == 1);
+	Check("init: the scenario is relit once, to its own ambient light", lit == 1 && world.Scenario.AmbientTarget == 33);
 	Check("init: the player rechecks the radar", player.RecheckRadar);
 	HouseClass::CurrentPlayer = nullptr;
 }
@@ -295,8 +288,6 @@ void TestNukeFlash()
 	std::vector<Relight> & relights = light.Relights;
 	int cellsLit = 0;
 	Pending::Handler cells(0x4AE4C0, [&]() { ++cellsLit; });
-	int lit = 0;
-	Pending::Handler lighting(0x53C280, [&]() { ++lit; });
 
 	// Fading in: 30 frames from now; the ambient light heads for
 	// NukeAmbient and the light is recalculated with the tint times ten in
@@ -315,26 +306,23 @@ void TestNukeFlash()
 	Check("fade in: the ambient light heads for NukeAmbient", world.Scenario.AmbientTarget == 77);
 	Check("fade in: one tinted relighting with ten times the tint", relights.size() == 1 && relights[0].Red == 7050327
 		&& relights[0].Green == -21474832 && relights[0].Blue == -30 && relights[0].Tint && cellsLit == 1);
-	Check("fade in: not the plain lighting", lit == 0);
 	// Twice: RecalcLighting redraws it too.
 	Check("fade in: the sidebar is redrawn (mode 1)", MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 2)
 		&& MapClass::Instance.RedrawBitfield == 1);
-	bool const timer = [&](auto & scenario) {
-		if constexpr (requires { scenario.AmbientTimer; }) {
-			return scenario.AmbientTimer.StartTime == 140 && scenario.AmbientTimer.TimeLeft == 1;
-		} else {
-			return true;
-		}
-	}(world.Scenario);
-	Check("fade in: the ambient timer restarts with 1 frame (once declared)", timer);
+	Check("fade in: the ambient timer restarts with 1 frame", world.Scenario.AmbientTimer.StartTime == 140
+		&& world.Scenario.AmbientTimer.TimeLeft == 1);
 
 	// Fading out: 15 frames from now, the plain lighting.
 	Unsorted::CurrentFrame = 175;
 	NukeFlash::FadeOut();
 	Check("fade out: fading out for 15 frames from now", NukeFlash::Status == 2 && NukeFlash::IsFadingOut()
 		&& NukeFlash::Duration == 15 && NukeFlash::StartTime == 175);
-	Check("fade out: relit once, no tint", lit == 1 && relights.size() == 1 && cellsLit == 1);
-	Check("fade out: the sidebar is redrawn", MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 3));
+	// UpdateLighting: nothing under way any more, the plain lighting.
+	Check("fade out: relit once, no tint", relights.size() == 2 && relights[1].Red == -1 && relights[1].Green == -1
+		&& relights[1].Blue == -1 && !relights[1].Tint && cellsLit == 2);
+	Check("fade out: the ambient light heads for the map's own", world.Scenario.AmbientTarget == world.Scenario.AmbientOriginal);
+	// Once by RecalcLighting, once by FadeOut.
+	Check("fade out: the sidebar is redrawn", MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 4));
 	LightConvertClass::Array.RemoveItem(LightConvertClass::Array.FindItemIndex(&light));
 	Drawing::ColorMode = savedDrawingMode;
 	LightConvertClass::ColorMode = savedLightMode;
@@ -419,7 +407,7 @@ void TestPsyDomStart()
 	static HouseClass owner;
 	owner.Type = &country;
 	int lit = 0;
-	Pending::Handler lighting(0x53C280, [&]() { ++lit; });
+	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; }); // the cells' lighting: a relighting
 	CellClass & cell = world.At(6, 7);
 	cell.Level = 2;
 	Game::IsActive = true;
@@ -447,14 +435,8 @@ void TestPsyDomStart()
 	Check("start: 750 leptons above the cell's centre", anim != nullptr
 		&& At(anim->Location, CoordStruct{centre.X, centre.Y, centre.Z + 750}));
 	Check("start: status 1, relit once", PsyDom::Status == 1 && PsyDom::Active() && lit == 1);
-	bool const timer = [&](auto & scenario) {
-		if constexpr (requires { scenario.AmbientTimer; }) {
-			return scenario.AmbientTimer.StartTime == 210 && scenario.AmbientTimer.TimeLeft == 1;
-		} else {
-			return true;
-		}
-	}(world.Scenario);
-	Check("start: the ambient timer restarts with 1 frame (once declared)", timer);
+	Check("start: the ambient timer restarts with 1 frame", world.Scenario.AmbientTimer.StartTime == 210
+		&& world.Scenario.AmbientTimer.TimeLeft == 1);
 
 	world.Rules.DominatorFirstAnim = nullptr;
 	world.Rules.DominatorSecondAnim = nullptr;
@@ -469,11 +451,19 @@ void TestPsyDomUpdate()
 {
 	world.Reset();
 	ResetEffects();
-	int fired = 0;
-	Pending::Handler fire(0x53B080, [&]() { ++fired; });
+	// PsyDom::Fire (0x53B080, separately verified) makes one ion blast
+	// each time: the blasts made are the fires. A computer house fires.
+	Cleanup cleanup;
+	static HouseTypeClass country;
+	static HouseClass computer;
+	computer.Type = &country;
+	PsyDom::Owner = &computer;
+	int const blastsBefore = IonBlastClass::Array.Count;
+	int firedOffset = 0;
+	auto const fired = [&]() { return IonBlastClass::Array.Count - blastsBefore - firedOffset; };
 	int lit = 0;
-	Pending::Handler lighting(0x53C280, [&]() { ++lit; });
-	SET_IF_DECLARED(world.Rules, DominatorFireAtPercentage, 50);
+	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; }); // the cells' lighting: a relighting
+	world.Rules.DominatorFireAtPercentage = 50;
 
 	auto step = [](unsigned status, Showing & showing) {
 		PsyDom::Anim = &showing.Anim;
@@ -483,26 +473,27 @@ void TestPsyDomUpdate()
 	};
 
 	Showing ten(10, 4);
-	Check("update: 1 goes to 2", step(1, ten) == 2 && fired == 0);
+	Check("update: 1 goes to 2", step(1, ten) == 2 && fired() == 0);
 	// 50 percent of 10 frames: frame 4 is short, frame 5 fires.
-	Check("update: 2 at 4 of 10 frames waits", step(2, ten) == 2 && fired == 0);
+	Check("update: 2 at 4 of 10 frames waits", step(2, ten) == 2 && fired() == 0);
 	ten.Anim.Animation.Value = 5;
-	Check("update: 2 at 5 of 10 frames fires (status 3)", step(2, ten) == 3 && fired == 1);
+	Check("update: 2 at 5 of 10 frames fires (status 3)", step(2, ten) == 3 && fired() == 1);
 	// No frames: frame 0 (NaN) and above (+inf) fire, below (-inf) not.
 	Showing none(0, 0);
-	Check("update: no frames, frame 0 fires", step(2, none) == 3 && fired == 2);
+	Check("update: no frames, frame 0 fires", step(2, none) == 3 && fired() == 2);
 	none.Anim.Animation.Value = -1;
-	Check("update: no frames, frame -1 waits", step(2, none) == 2 && fired == 2);
+	Check("update: no frames, frame -1 waits", step(2, none) == 2 && fired() == 2);
 	// Rounding toward zero: 4 percent is 0.04, 1 / 25 is 0.0399...: no
 	// fire (rounded to nearest both are 0.04, and it would fire); 2 / 25
 	// fires.
-	if (SET_IF_DECLARED(world.Rules, DominatorFireAtPercentage, 4)) {
+	{
+		world.Rules.DominatorFireAtPercentage = 4;
 		Showing quarter(25, 1);
-		Check("update: 4 percent, 1 of 25 frames waits (chopped)", step(2, quarter) == 2 && fired == 2);
+		Check("update: 4 percent, 1 of 25 frames waits (chopped)", step(2, quarter) == 2 && fired() == 2);
 		quarter.Anim.Animation.Value = 2;
-		Check("update: 4 percent, 2 of 25 frames fires", step(2, quarter) == 3 && fired == 3);
-		SET_IF_DECLARED(world.Rules, DominatorFireAtPercentage, 50);
-		fired = 2;
+		Check("update: 4 percent, 2 of 25 frames fires", step(2, quarter) == 3 && fired() == 3);
+		world.Rules.DominatorFireAtPercentage = 50;
+		firedOffset += 1;
 	}
 
 	// 3 waits for the last 10 frames, 4 for the last one.
@@ -526,7 +517,10 @@ void TestPsyDomUpdate()
 	Check("update: 5 with the light there is over", step(5, twenty) == 0 && !PsyDom::Active());
 	Check("update: 0 stays", step(0, twenty) == 0);
 	Check("update: 6 stays", step(6, twenty) == 6);
-	Check("update: only the two fires", fired == 2 && lit == 1);
+	Check("update: only the two fires", fired() == 2 && lit == 1);
+	while (IonBlastClass::Array.Count > blastsBefore) {
+		delete IonBlastClass::Array.Items[IonBlastClass::Array.Count - 1];
+	}
 	ResetEffects();
 	world.Reset();
 }
@@ -551,7 +545,7 @@ struct BoltWorld
 		Warhead.Tiberium = false;
 		world.Rules.LightningWarhead = &Warhead;
 		world.Rules.WeatherConBoltExplosion = &Explosion;
-		SET_IF_DECLARED(world.Rules, LightningDamage, 200);
+		world.Rules.LightningDamage = 200;
 		Owner.Type = &Country;
 		LightningStorm::Owner = &Owner;
 		blasts.clear();
@@ -700,8 +694,8 @@ void TestStrike2()
 struct UpdateSeams
 {
 	UpdateSeams()
-		: Lighting(0x53C280, [this]() { ++Lit; }),
-		  Chrono(0x53B560, [this]() { ++Frames; })
+		: Lighting(0x4AE4C0, [this]() { ++Lit; }), // the cells' lighting: a relighting
+		  Chrono(0x53BBA0, [this](bool) { ++Frames; }) // the chronosphere effect's twist
 	{
 	}
 	int Lit = 0;
@@ -716,6 +710,9 @@ void TestUpdateFlash()
 	ResetEffects();
 	UpdateSeams seams;
 	int const redraws = MapClass::Instance.Redraws;
+	// The chronosphere effect in its first phase, far from its end.
+	ChronoScreenEffect::Status = 1;
+	ChronoScreenEffect::Duration = 100;
 
 	// Fading in for 30 frames from 100: still at 130, out at 131.
 	NukeFlash::Status = 1;
@@ -728,7 +725,7 @@ void TestUpdateFlash()
 	LightningStorm::Update();
 	Check("flash: then fading out for 15 frames", NukeFlash::Status == 2 && NukeFlash::StartTime == 131
 		&& NukeFlash::Duration == 15 && seams.Lit == 1
-		&& MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 1));
+		&& MapClass::Instance.Redraws == static_cast<decltype(MapClass::Instance.Redraws)>(redraws + 2)); // RecalcLighting's and FadeOut's
 	Unsorted::CurrentFrame = 146;
 	LightningStorm::Update();
 	Check("flash: fading out at its last frame", NukeFlash::Status == 2);
@@ -741,6 +738,9 @@ void TestUpdateFlash()
 	LightningStorm::Update();
 	Check("flash: no duration never ends", NukeFlash::Status == 1);
 	CheckIs("flash: the chronosphere effect stepped every frame", seams.Frames, 5);
+	CheckIs("flash: its phase five frames shorter", ChronoScreenEffect::Duration, 95);
+	ChronoScreenEffect::Status = 0;
+	ChronoScreenEffect::Duration = 0;
 
 	// The dominator steps too.
 	NukeFlash::Status = 0;
@@ -836,10 +836,10 @@ void TestUpdateStorm()
 	cloudType.Image = cloudPicture.Get();
 	AnimTypeClass * cloudItems[1] = {&cloudType};
 	LentArray<AnimTypeClass *> clouds(world.Rules.WeatherConClouds, cloudItems, 1);
-	SET_IF_DECLARED(world.Rules, LightningHitDelay, 90);
-	SET_IF_DECLARED(world.Rules, LightningScatterDelay, 10);
-	SET_IF_DECLARED(world.Rules, LightningCellSpread, 10);
-	SET_IF_DECLARED(world.Rules, LightningSeparation, 3);
+	world.Rules.LightningHitDelay = 90;
+	world.Rules.LightningScatterDelay = 10;
+	world.Rules.LightningCellSpread = 10;
+	world.Rules.LightningSeparation = 3;
 	Cleanup cleanup;
 	Game::IsActive = true;
 

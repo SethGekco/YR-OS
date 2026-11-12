@@ -150,6 +150,8 @@ public:
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool NeedsEngineer = false;          // +0x1552 dead until an engineer walks in (BuildingClass::HasEngineer)
+	int CaptureEvaEvent = -1;            // +0x1554 the announcement played to the player who takes it (-1: none)
+	int ProduceCashStartup = 0;          // +0x1558 the cash its first owner after a neutral one is paid
 	bool HoverPad = false;               // +0x154E a pad that comes with an aircraft ([General] PadAircraft)
 	int ProduceCashDelay = 0;            // +0x1560 frames between the cash it produces (0: none)
 	int InfantryGainSelfHeal = 0;        // +0x1564 the steps of self-healing the owner's infantry gains
@@ -173,6 +175,7 @@ public:
 	int NumberImpassableRows = 0;        // +0x1620  how many columns of the footprint block; -1: all
 	Point2D RemoveOccupy[8] = {};        // +0x1624 cells taken out of the hiding footprint (MapClass::AddContentAt)
 	Point2D AddOccupy[8] = {};           // +0x1664 cells added to it
+	bool Radar = false;                  // +0x16A4  gives its owner the radar
 	bool IsAnimDelayedFire = false;      // +0x16A7
 	bool SiloDamage = false;             // +0x16A8  shows the house's ore storage in its damage frames
 	bool UnitRepair = false;             // +0x16A9
@@ -183,6 +186,7 @@ public:
 	bool UnitAbsorb = false;             // +0x16AE  a vehicle inside powers it (bio reactor)
 	bool InfantryAbsorb = false;         // +0x16AF
 	bool SecretLab = false;              // +0x16B0
+	bool DoubleThick = false;            // +0x16B1  YRpp's name; TechnoClass::DrawObject draws such a building with the depth flags 6 instead of 4
 	bool DockUnload = false;             // +0x16B3  a harvester docks to unload (an ore refinery)
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
@@ -214,6 +218,8 @@ public:
 	int PowersUpToLevel = 0;             // +0x16FC  the level an upgrade brings its building to; -1: the next
 	bool DamagedDoor = false;            // +0x1700  the door has a damaged set of DoorStages frames after the first
 	bool InvisibleInGame = false;        // +0x1701
+	bool TerrainPalette = false;         // +0x1702  YRpp's name; DrawObject draws such a building through its cell's light convert and terrain light
+	bool IsBaseDefense = false;          // +0x1706  YRpp's name; HouseClass::ForgetBaseNode drops such a building's node in a multiplayer game
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
 	int PsychicDetectionRadius = 0;      // +0x170C
 	// (?) The factor the voxel barrel is scaled by

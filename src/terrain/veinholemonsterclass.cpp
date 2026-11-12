@@ -198,7 +198,7 @@ VeinholeMonsterClass::VeinholeMonsterClass(CellStruct const * cell)
 				} else {
 					around->IsoTileTypeIndex = (slope - 1) + IsometricTileTypeClass::RampBase; // 0xABC1D8
 				}
-				around->Height = 0;                                        // +0x11A
+				around->SubTileIndex = 0;                                        // +0x11A
 				around->Level = static_cast<char>(around->Level - 1);      // +0x11B
 			}
 		}
@@ -276,9 +276,9 @@ VeinholeMonsterClass::VeinholeMonsterClass(CellStruct const * cell)
 // gamemd 0x74D760 VeinholeMonsterClass::DeleteAll()
 void VeinholeMonsterClass::DeleteAll()
 {
-	// Each monster goes through its own slot 8. (The class's destructor
-	// is not converted yet: the compiler's runs here, which leaves Array
-	// alone, as the count read once at the start assumes.)
+	// Each monster goes through its own slot 8, whose destructor takes it
+	// out of Array; the count is read once at the start, and the last
+	// entry goes first, so every entry is reached.
 	for (int i = Array.Count - 1; i >= 0; --i) {
 		VeinholeMonsterClass * const monster = Array.Items[i];
 		if (monster != nullptr) {
@@ -351,6 +351,8 @@ template int DynamicVectorClass<VeinholeMonsterClass *>::FindItemIndex(VeinholeM
 template int VectorClass<VeinholeMonsterClass *>::GetItemIndex(VeinholeMonsterClass * const *) const;
 // gamemd 0x74F3B0 VectorClass<VeinholeMonsterClass *>::GetItem(int) const
 template VeinholeMonsterClass * VectorClass<VeinholeMonsterClass *>::GetItem(int) const;
+// gamemd 0x74F6F0 DynamicVectorClass<VeinholeMonsterClass *>::RemoveItem(int)
+template bool DynamicVectorClass<VeinholeMonsterClass *>::RemoveItem(int);
 
 // gamemd 0x74EEE0 VeinholeMonsterClass::Save(IStream*, BOOL)
 long VeinholeMonsterClass::Save(IStream * stream, int clearDirty)
@@ -425,7 +427,7 @@ void VeinholeMonsterClass::RecalculateSpread()
 		if (position < static_cast<unsigned>(queue->Capacity)) {
 			while (position > 1) {
 				unsigned const parent = position >> 1;
-				if (queue->Nodes[parent]->Key <= node->Key) {
+				if (!(queue->Nodes[parent]->Key > node->Key)) { // test ah, 0x41
 					break;
 				}
 				queue->Nodes[position] = queue->Nodes[parent];
@@ -444,4 +446,1090 @@ void VeinholeMonsterClass::RecalculateSpread()
 		}
 		++VeinCount;
 	}
+}
+
+#include "convert/colorscheme.h"
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
+#include "house/houseclass.h"
+#include "lighting/lightconvertclass.h"
+#include "mix/mixfileclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "particle/particleclass.h"
+#include "particle/particlesystemclass.h"
+#include "particle/particletypeclass.h"
+#include "pending/seams_upper.h"
+#include "radar/radarclass.h"
+#include "scenario/scenarioclass.h"
+#include "tactical/tacticalclass.h"
+#include "theater/theater.h"
+
+#include <cstdio>
+
+SHPStruct * VeinholeMonsterClass::Image = nullptr; // 0xB1D2EC
+
+namespace {
+
+// The game's abs (cdq; xor; sub): the most negative int stays itself.
+int AbsWrapping(int value)
+{
+	return value < 0 ? static_cast<int>(0u - static_cast<unsigned>(value)) : value;
+}
+
+// The animation tables, one block as in the executable: DrawTable at
+// 0x845F54 (four rows of 13, by state: one more than the picture frame of
+// each animation index; row 2 is also read as the gas test at 0x845FBC,
+// where 11 puffs), then FirstFrame 0x846024, LastFrame 0x846034,
+// FrameChange 0x846044 and StartFrame 0x846054, one word per state.
+int const FrameData[4 * 13 + 4 * 4] = {
+	1, 7, 6, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0,
+	4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+	1, 8, 9, 10, 11, 11, 11, 11, 11, 10, 9, 8, 1,
+	12, 11, 10, 9, 8, 1, 0, 0, 0, 0, 0, 0, 0,
+	-1, 4, -1, -1, // FirstFrame: the index at which a state may change
+	8, 4, 13, 6,   // LastFrame: one past the index a reversed run starts at
+	0, -1, -1, -1, // FrameChange: the step on entering the state
+	-1, 3, 12, 5,  // StartFrame: the index on entering the state
+};
+int const DrawTable = 0;
+int const FirstFrame = 52;
+int const LastFrame = 56;
+int const FrameChange = 60;
+int const StartFrame = 64;
+
+// A word of the block. An index outside it (the state machine keeps the
+// animation index between -1 and 12, so none is seen) reads 0 here; the
+// original reads the memory around the tables.
+int Frame(int index)
+{
+	return index >= 0 && index < static_cast<int>(sizeof(FrameData) / sizeof(FrameData[0])) ? FrameData[index] : 0;
+}
+
+// A node's first word is its cell: X in the low half, Y in the high.
+CellStruct NodeCell(PriorityQueueNode const * node)
+{
+	unsigned const word = static_cast<unsigned>(node->Unknown00);
+	return CellStruct{static_cast<short>(word & 0xFFFFu), static_cast<short>(word >> 16)};
+}
+
+int CellWord(CellStruct const & cell)
+{
+	return static_cast<int>(static_cast<unsigned short>(cell.X)
+		| (static_cast<unsigned>(static_cast<unsigned short>(cell.Y)) << 16));
+}
+
+// When a node made by the growth step or RemoveFrom is due: the "turn"
+// (the frame / 50) plus a random 1 to 50 (abs of the remainder).
+float DueKey()
+{
+	int const random = ScenarioClass::Instance->Random.Random(); // 0xA8B230 +0x218; 0x65C780
+	int const due = Unsorted::CurrentFrame / 50 + AbsWrapping(random % 50) + 1; // 0xA8ED84
+	return FPU::Chop_To_Float(static_cast<double>(due)); // fild; fstp DWORD
+}
+
+// The first node of a step as Update and UpdateGrowth take it off: null
+// for an empty heap, else the top, with the last node moved to the top
+// (its old slot cleared) and sunk by SiftDown(1). The later nodes are
+// Pop's, which differs only for a NaN key.
+PriorityQueueNode * TakeTop(PriorityQueueClass * queue)
+{
+	if (queue->Count == 0) {
+		return nullptr;
+	}
+	PriorityQueueNode * const top = queue->Nodes[1];
+	queue->Nodes[1] = queue->Nodes[queue->Count];
+	queue->Nodes[queue->Count] = nullptr;
+	--queue->Count;
+	queue->SiftDown(1); // 0x5AD870
+	return top;
+}
+
+// The node of the next free slot with `cell` and `key`, pushed onto the
+// heap (the insert inlined); the slot is used even when a full heap takes
+// no more.
+void AddNode(VeinholeMonsterClass * monster, CellStruct const & cell, float key)
+{
+	PriorityQueueNode * const node = &monster->Nodes[monster->NextFreeNodeIndex]; // +0xB4, +0xAC
+	node->Unknown00 = CellWord(cell);
+	node->Key = key;
+	++monster->NextFreeNodeIndex;
+	monster->Queue->Insert(node); // +0xB0
+}
+
+bool InMap(int index)
+{
+	return index >= 0 && index < SurfaceDataCount(); // 0x42B1F0
+}
+
+} // namespace
+
+// gamemd 0x74C9F0 VeinholeMonsterClass::~VeinholeMonsterClass()
+// gamemd 0x74F340 VeinholeMonsterClass::~VeinholeMonsterClass() (deleting)
+VeinholeMonsterClass::~VeinholeMonsterClass()
+{
+	for (int dx = -2; dx <= 2; ++dx) {
+		for (int dy = -2; dy <= 2; ++dy) {
+			CellStruct const at{static_cast<short>(Position.X + dx), static_cast<short>(Position.Y + dy)}; // +0xF8
+			int const index = ToSurfaceIndex(at); // 0x42B1C0
+			if (InMap(index)) {
+				// The original writes both maps without testing them; a
+				// monster without its growth data (one that was not
+				// eligible, or after ClearVeinGrowthData) writes nothing.
+				if (SharedVeinMap != nullptr) {
+					SharedVeinMap[index] = 0; // 0xB1D2F0
+				}
+				if (CellIndexesWithVeins != nullptr) {
+					CellIndexesWithVeins[index] = 0; // +0xC4
+				}
+			}
+			CellClass * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
+			int const overlay = cell->OverlayTypeIndex; // +0x44
+			if (overlay == 0x7E || (overlay != -1 && OverlayTypeClass::ArrayItems[overlay]->IsVeins)) { // 0xA83D84; +0x2AE
+				RadarClass::Instance.QueueCell(&cell->MapCoords); // 0x6551C0
+				// The cell's picture is redrawn: both rectangles
+				// (Drawing::Union inlined) moved into the view.
+				RectangleStruct containingRect;
+				RectangleStruct const * const containing = cell->GetContainingRect(&containingRect); // 0x47FB90
+				RectangleStruct shapeRect;
+				RectangleStruct const * const shape = cell->ShapeRect(&shapeRect); // 0x47FDE0
+				RectangleStruct both;
+				Drawing::Union(&both, *containing, *shape);
+				RectangleStruct const dirty(Point2D{both.X - DSurface::ViewBounds.X, both.Y - DSurface::ViewBounds.Y},
+					both.Width, both.Height); // 0x886FA0, 0x886FA4; 0x487F20, 0x45A130
+				TacticalClass::Instance->RegisterDirtyArea(dirty, false); // 0x887324; 0x6D2790
+				cell->OverlayTypeIndex = -1;
+				cell->OverlayData = 0; // +0x11E
+			}
+		}
+	}
+	InLimbo = true;   // +0x81
+	IsOnMap = false;  // +0x74
+	if (Health > 0) { // +0x6C
+		AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	}
+	// FreeGrowthData's body inlined (with the heap's Clear called,
+	// 0x74F620).
+	FreeGrowthData();
+	// DynamicVectorClass::FindItemIndex through the vtable (slot 4), then
+	// RemoveItem (0x74F6F0).
+	int const index = Array.FindItemIndex(this);
+	if (index != -1) {
+		Array.RemoveItem(index);
+	}
+	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840), with
+	// TargetIndex's copy of Search_For_Node (0x41C590).
+	TargetIndex.Remove_Index(Fetch_ID()); // 0x410220
+	// ObjectClass::~ObjectClass (0x5F3B80) follows.
+}
+
+// gamemd 0x74E8A0 VeinholeMonsterClass::FreeGrowthData() (?)
+void VeinholeMonsterClass::FreeGrowthData()
+{
+	if (Queue != nullptr) { // +0xB0
+		Queue->Clear(); // inlined
+		::operator delete(Queue->Nodes);
+		::operator delete(Queue);
+		Queue = nullptr;
+	}
+	if (Nodes != nullptr) { // +0xB4
+		::operator delete(Nodes);
+		Nodes = nullptr;
+	}
+	if (CellIndexesWithVeins != nullptr) { // +0xC4
+		::operator delete(CellIndexesWithVeins);
+		CellIndexesWithVeins = nullptr;
+	}
+	NextFreeNodeIndex = 0; // +0xAC
+}
+
+// gamemd 0x74EF10 VeinholeMonsterClass::RemoveFrom(CellClass *)
+void VeinholeMonsterClass::RemoveFrom(CellClass * cell)
+{
+	if (cell->OverlayTypeIndex != 0x7E || cell->OverlayData < 0x30) { // +0x44, +0x11E
+		return;
+	}
+	// Which side neighbours (facings 0, 2, 4, 6) hold veins that are not a
+	// full vein (a stage below 0x30 or above 0x33).
+	bool edge[4];
+	for (int facing = 0; facing < 8; facing += 2) {
+		CellClass const * const near = cell->GetNeighbourCell(static_cast<FacingType>(facing)); // 0x481810
+		edge[facing / 2] = near->OverlayTypeIndex == 0x7E && (near->OverlayData < 0x30 || near->OverlayData > 0x33);
+	}
+	cell->RemoveVeins(); // 0x485590
+	--VeinCount; // +0x104
+	for (int facing = 0; facing < 8; facing += 2) {
+		CellClass * const near = cell->GetNeighbourCell(static_cast<FacingType>(facing));
+		if (near->OverlayTypeIndex != -1) {
+			continue;
+		}
+		int const index = ToSurfaceIndex(near->MapCoords); // +0x24
+		if (InMap(index)) {
+			CellIndexesWithVeins[index] = 0;
+			SharedVeinMap[index] = 0;
+		}
+		if (!edge[facing / 2] || IsDead) { // +0x100
+			continue;
+		}
+		// The heap's Remove_Matching, inlined: the node of the cell (found
+		// by its X and Y from the top down) comes out.
+		PriorityQueueClass * const queue = Queue;
+		int position = 0;
+		for (int k = 1; k <= queue->Count; ++k) {
+			CellStruct const at = NodeCell(queue->Nodes[k]);
+			if (at.X == near->MapCoords.X && at.Y == near->MapCoords.Y) {
+				position = k;
+				break;
+			}
+		}
+		// (Either way a debug print of "Exiting Remove_Matching" follows,
+		// to a function that does nothing (0x4068E0).)
+		if (position == 0) {
+			continue;
+		}
+		int const count = queue->Count;
+		if (position == count) {
+			// The last node: the count drops (its slot keeps the pointer).
+			queue->Count = count - 1;
+			continue;
+		}
+		// The last node fills the gap: it rises while its parent's key is
+		// larger; a parent with a smaller key (or the top) sends it down
+		// (SiftDown) instead.
+		PriorityQueueNode * const last = queue->Nodes[count];
+		float const key = last->Key;
+		int parent = position >> 1;
+		queue->Count = count - 1;
+		if (position != 1 && !(queue->Nodes[parent]->Key < key)) {
+			while (position > 1) {
+				if (!(queue->Nodes[parent]->Key > key)) {
+					break;
+				}
+				queue->Nodes[position] = queue->Nodes[parent];
+				position = parent;
+				parent >>= 1;
+			}
+			queue->Nodes[position] = last;
+		} else {
+			queue->Nodes[position] = last;
+			queue->SiftDown(position); // 0x5AD870
+		}
+		// The original then checks that every node lies between RMost and
+		// LMost and divides by zero when one does not (an assertion, which
+		// the nodes of the monster's own block always pass); left out.
+	}
+	int const overlay = cell->OverlayTypeIndex;
+	int const index = ToSurfaceIndex(cell->MapCoords);
+	if (!InMap(index)) {
+		return;
+	}
+	if (overlay == -1) {
+		CellIndexesWithVeins[index] = 0;
+		SharedVeinMap[index] = 0;
+		return;
+	}
+	if (IsDead || NextFreeNodeIndex >= RulesClass::Instance->MaxVeinholeGrowth) { // rules +0xDC
+		return;
+	}
+	// The cell still has veins: it is due again later. The node is filled
+	// before the random number is drawn.
+	PriorityQueueNode * const node = &Nodes[NextFreeNodeIndex];
+	node->Unknown00 = CellWord(cell->MapCoords);
+	node->Key = DueKey();
+	++NextFreeNodeIndex;
+	Queue->Insert(node);
+	CellIndexesWithVeins[index] = 1;
+	SharedVeinMap[index] = 1;
+}
+
+// gamemd 0x74E930 VeinholeMonsterClass::Recalculate()
+void VeinholeMonsterClass::Recalculate()
+{
+	CellClass * const centre = MapClass::Instance.GetCellAt(Position); // +0xF8
+	centre->OverlayTypeIndex = 0x7E;
+	centre->OverlayData = 0;
+	centre->RecalcAttributes(-1); // 0x47D2B0
+	for (int facing = 0; facing < 8; ++facing) {
+		CellClass * const near = centre->GetNeighbourCell(static_cast<FacingType>(facing));
+		near->OverlayTypeIndex = facing % 2 == 0 ? 0x7E : -1;
+		near->OverlayData = 0;
+	}
+	for (int dy = -2; dy <= 2; ++dy) {
+		for (int dx = -2; dx <= 2; ++dx) {
+			CellStruct const at{static_cast<short>(Position.X + dx), static_cast<short>(Position.Y + dy)};
+			CellClass * const cell = MapClass::Instance.GetCellAt(at);
+			cell->GrowVeins(); // 0x485AF0
+			cell->RecalcAttributes(-1);
+		}
+	}
+	RecalculateSpread(); // 0x74E6B0
+	MapClass::Instance.ResetZones(Position); // 0x56D460
+	MapClass::Instance.RecalculateSubZones(Position); // 0x584550
+	IsDead = true; // +0x100
+}
+
+// gamemd 0x74DE90 VeinholeMonsterClass::InitVeinGrowthData(bool)
+void VeinholeMonsterClass::InitVeinGrowthData(bool reset)
+{
+	int const size = SurfaceDataCount(); // 0x42B1F0
+	if (reset) {
+		for (int i = ArrayCount - 1; i >= 0; --i) {
+			ArrayItems[i]->FreeGrowthData(); // 0x74E8A0
+		}
+		if (SharedVeinMap != nullptr) {
+			::operator delete(SharedVeinMap);
+			SharedVeinMap = nullptr;
+		}
+		for (int i = ArrayCount - 1; i >= 0; --i) {
+			VeinholeMonsterClass * const monster = ArrayItems[i];
+			// As the constructor allocates them: the nodes, the heap (its
+			// constructor inlined) and the vein map.
+			int const growth = RulesClass::Instance->MaxVeinholeGrowth; // rules +0xDC
+			monster->Nodes = growth >= 0
+				? static_cast<PriorityQueueNode *>(::operator new(static_cast<std::size_t>(growth) * sizeof(PriorityQueueNode), std::nothrow))
+				: nullptr;
+			PriorityQueueClass * const queue = static_cast<PriorityQueueClass *>(::operator new(sizeof(PriorityQueueClass), std::nothrow));
+			if (queue != nullptr) {
+				queue->LMost = nullptr;
+				queue->Capacity = growth;
+				queue->RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0});
+				queue->Count = 0;
+				queue->Nodes = growth >= 0
+					? static_cast<PriorityQueueNode **>(::operator new((static_cast<std::size_t>(growth) + 1) * sizeof(PriorityQueueNode *), std::nothrow))
+					: nullptr;
+				// (The original writes the nulls without testing the block.)
+				if (queue->Nodes != nullptr) {
+					for (int n = 0; n <= queue->Capacity; ++n) {
+						queue->Nodes[n] = nullptr;
+					}
+				}
+			}
+			monster->Queue = queue;
+			// The vein map is zeroed as it is made (not tested for null in
+			// the original).
+			monster->CellIndexesWithVeins = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(size), std::nothrow));
+			if (monster->CellIndexesWithVeins != nullptr) {
+				std::memset(monster->CellIndexesWithVeins, 0, static_cast<std::size_t>(size));
+			}
+			// The heap's Clear, inlined (on a null heap as well in the
+			// original; nothing is written here then).
+			if (queue != nullptr && queue->Nodes != nullptr) {
+				queue->Clear();
+			}
+		}
+	}
+	if (SharedVeinMap == nullptr) {
+		SharedVeinMap = static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(size), std::nothrow));
+	}
+	MapClass::Instance.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = MapClass::Instance.CellIteratorNext(); cell != nullptr; // 0x578290
+		cell = MapClass::Instance.CellIteratorNext()) {
+		cell->Flags &= ~static_cast<unsigned>(CellFlag::Veinhole); // +0x140
+	}
+	// (Not tested for null in the original.)
+	if (SharedVeinMap != nullptr) {
+		std::memset(SharedVeinMap, 0, static_cast<std::size_t>(size));
+	}
+	for (int i = ArrayCount - 1; i >= 0; --i) {
+		VeinholeMonsterClass * const monster = ArrayItems[i];
+		if (monster->IsDead) {
+			monster->RecalculateSpread(); // 0x74E6B0
+		} else {
+			monster->RecalculateCellVector(); // 0x74E1C0
+		}
+	}
+	// Every veins cell no monster claimed loses its overlay.
+	MapClass::Instance.CellIteratorReset();
+	for (CellClass * cell = MapClass::Instance.CellIteratorNext(); cell != nullptr;
+		cell = MapClass::Instance.CellIteratorNext()) {
+		if (cell->OverlayTypeIndex == 0x7E) {
+			int const index = ToSurfaceIndex(cell->MapCoords);
+			// The original reads the shared map without a range check; a
+			// cell outside it keeps its overlay here.
+			if (index >= 0 && index < size && SharedVeinMap != nullptr && SharedVeinMap[index] == 0) {
+				cell->OverlayTypeIndex = -1;
+			}
+		}
+		cell->Flags &= ~static_cast<unsigned>(CellFlag::Veinhole);
+	}
+}
+
+// gamemd 0x74E1C0 VeinholeMonsterClass::RecalculateCellVector()
+void VeinholeMonsterClass::RecalculateCellVector()
+{
+	// The cells still to look around: DynamicVectorClass<CellStruct>
+	// (VectorClass(0, nullptr), 0x42FCB0) growing by 5000.
+	DynamicVectorClass<CellStruct> open;
+	open.CapacityIncrement = 5000;
+	PriorityQueueClass * const queue = Queue; // +0xB0 (not checked for null)
+	NextFreeNodeIndex = 0; // +0xAC
+	VeinCount = 0;         // +0x104
+	queue->Clear();        // inlined
+	for (int i = SurfaceDataCount() - 1; i >= 0; --i) {
+		CellIndexesWithVeins[i] = 0; // +0xC4
+	}
+	// The veins of the 5 x 5 cells around the monster.
+	for (int dy = -2; dy <= 2; ++dy) {
+		for (int dx = -2; dx <= 2; ++dx) {
+			CellStruct const at{static_cast<short>(Position.X + dx), static_cast<short>(Position.Y + dy)}; // +0xF8
+			CellClass * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
+			if (cell->OverlayTypeIndex != 0x7E) {
+				continue;
+			}
+			int const index = ToSurfaceIndex(cell->MapCoords); // 0x42B1C0
+			open.AddItem(at); // inlined
+			if (!InMap(index)) {
+				continue;
+			}
+			SharedVeinMap[index] = 1;
+			CellIndexesWithVeins[index] = 1;
+			cell->Flags |= static_cast<unsigned>(CellFlag::Veinhole); // +0x140
+			unsigned char const stage = cell->OverlayData; // +0x11E
+			if (stage >= 0x30 && stage <= 0x33) {
+				++VeinCount;
+			} else if (NextFreeNodeIndex < RulesClass::Instance->MaxVeinholeGrowth) { // rules +0xDC
+				AddNode(this, cell->MapCoords, 0.0f);
+			}
+		}
+	}
+	// The flood: every veins cell next to one reached (last first) that is
+	// not marked yet.
+	while (open.Count > 0) {
+		int const last = open.Count - 1;
+		CellClass * const cell = MapClass::Instance.GetCellAt(open.Items[last]);
+		open.RemoveItem(last); // inlined
+		for (int facing = 0; facing < 8; ++facing) {
+			CellClass * const near = cell->GetNeighbourCell(static_cast<FacingType>(facing)); // 0x481810
+			int const index = ToSurfaceIndex(near->MapCoords);
+			if (near->OverlayTypeIndex != 0x7E || (near->Flags & static_cast<unsigned>(CellFlag::Veinhole)) != 0) {
+				continue;
+			}
+			unsigned char const stage = near->OverlayData;
+			// Quirk kept: the stages taken as full here run to 0x34, one
+			// more than above.
+			if ((stage >= 0x30 && stage < 0x35) || !near->CanVeinsGrowHere()) { // 0x485460
+				open.AddItem(near->MapCoords);
+				++VeinCount;
+			} else if (NextFreeNodeIndex < RulesClass::Instance->MaxVeinholeGrowth) {
+				AddNode(this, near->MapCoords, 0.0f);
+				if (near->OverlayData >= 0x30) {
+					open.AddItem(near->MapCoords);
+				}
+			}
+			near->Flags |= static_cast<unsigned>(CellFlag::Veinhole);
+			if (InMap(index)) {
+				SharedVeinMap[index] = 1;
+				CellIndexesWithVeins[index] = 1;
+			}
+			// Quirk kept: counted again (a full vein twice).
+			++VeinCount;
+		}
+	}
+	// The vector's destructor gives its storage back.
+}
+
+// gamemd 0x74D7C0 VeinholeMonsterClass::UpdateGrowth()
+void VeinholeMonsterClass::UpdateGrowth()
+{
+	if (Queue == nullptr) { // +0xB0
+		return;
+	}
+	int const most = RulesClass::Instance->MaxVeinholeGrowth; // rules +0xDC
+	if (NextFreeNodeIndex > most - 40 || VeinCount > most - 100 || !ScenarioClass::Instance->VeinGrowthEnabled) { // +0x34A7
+		return;
+	}
+	int const steps = AbsWrapping(ScenarioClass::Instance->Random.Random()) % 5 + 1;
+	PriorityQueueNode * node = TakeTop(Queue);
+	// (The most negative random number gives -2 steps: the first node is
+	// taken off all the same.)
+	for (int step = 0; step < steps && node != nullptr;) {
+		CellStruct const at = NodeCell(node);
+		CellClass * const cell = MapClass::Instance.GetCellAt(at);
+		if (cell->OverlayData < 0x30) {
+			cell->GrowVeins(); // 0x485AF0
+			++VeinCount;
+		}
+		if (cell->OverlayTypeIndex == 0x7E) {
+			int const index = ToSurfaceIndex(at);
+			if (InMap(index)) {
+				CellIndexesWithVeins[index] = 1;
+			}
+		}
+		if (cell->OverlayData >= 0x30) {
+			// A full vein: its four side neighbours.
+			for (int facing = 0; facing < 8; facing += 2) {
+				CellStruct const & step8 = Unsorted::AdjacentCell[facing & 7]; // 0x89F688
+				CellStruct const side{static_cast<short>(at.X + step8.X), static_cast<short>(at.Y + step8.Y)};
+				if (!MapClass::Instance.IsWithinUsableArea(side, true)) { // 0x578460
+					continue;
+				}
+				CellClass * const near = MapClass::Instance.GetCellAt(side);
+				if (AbsWrapping(near->Level - cell->Level) >= 2) { // +0x11B
+					continue;
+				}
+				int const index = ToSurfaceIndex(side);
+				if (!InMap(index)) {
+					continue;
+				}
+				if (near->CanVeinsGrowHere() && SharedVeinMap[index] == 0 // 0x485460
+					&& NextFreeNodeIndex < RulesClass::Instance->MaxVeinholeGrowth) {
+					PriorityQueueNode * const made = &Nodes[NextFreeNodeIndex];
+					made->Unknown00 = CellWord(side);
+					made->Key = DueKey();
+					SharedVeinMap[index] = 1;
+					++NextFreeNodeIndex;
+					Queue->Insert(made); // inlined
+				}
+				CellIndexesWithVeins[index] = 1;
+			}
+		}
+		++step;
+		if (step >= steps) {
+			return;
+		}
+		node = Queue->Pop(); // inlined
+	}
+}
+
+// gamemd 0x74DC00 VeinholeMonsterClass::ShrinkStep() (?)
+void VeinholeMonsterClass::ShrinkStep()
+{
+	if (Queue == nullptr) { // +0xB0
+		return;
+	}
+	int const steps = AbsWrapping(ScenarioClass::Instance->Random.Random()) % 4 + 1;
+	PriorityQueueNode * node = Queue->Pop(); // inlined
+	for (int step = 0; step < steps && node != nullptr;) {
+		// The node's cell, looked up again by its own MapCoords.
+		CellClass const * const cell = MapClass::Instance.GetCellAt(NodeCell(node));
+		RemoveFrom(MapClass::Instance.GetCellAt(cell->MapCoords)); // +0x24
+		++step;
+		if (step >= steps) {
+			return;
+		}
+		node = Queue->Pop();
+	}
+}
+
+// gamemd 0x74D430 VeinholeMonsterClass::DrawAll()
+void VeinholeMonsterClass::DrawAll()
+{
+	for (int i = ArrayCount - 1; i >= 0; --i) {
+		ArrayItems[i]->DrawIt(); // 0x74D490
+	}
+}
+
+// gamemd 0x74D450 VeinholeMonsterClass::TheaterInit(TheaterType)
+void VeinholeMonsterClass::TheaterInit(int theater)
+{
+	char name[0x20];
+	// sprintf (0x7C8EF4) of "VEINHOLE.%s" (0x846118) with the theater's
+	// extension; the buffer is the original's 32 bytes.
+	std::snprintf(name, sizeof(name), "VEINHOLE.%s", Theater::Array[theater].Extension); // 0x7E1B78 + 0x4E
+	Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
+}
+
+// gamemd 0x74D490 VeinholeMonsterClass::DrawIt()
+void VeinholeMonsterClass::DrawIt()
+{
+	if (IsDead) { // +0x100
+		return;
+	}
+	SHPStruct * const image = Image; // 0xB1D2EC
+	int frame = MonsterFrameToDraw; // +0xFC
+	CoordStruct centre{Position.X * 256 + 128, Position.Y * 256 + 128, 0};
+	if ((MapClass::Instance.GetTargetCell(Point2D{centre.X, centre.Y})->Flags & static_cast<unsigned>(CellFlag::Fogged)) != 0) { // 0x565730; +0x140
+		frame = 0;
+	}
+	Point2D point{0, 0};
+	TacticalClass::Instance->CoordsToClient(&centre, &point); // 0x887324; 0x6D2140
+	int const lift = MapClass::Instance.GetCellAt(Position)->Level * 15; // +0x11B
+	point.Y += -0x3A - lift;
+	TacticalClass::Instance->AddSelectable(this, point.X, DSurface::ViewBounds.Y + 0x3A + point.Y); // 0x886FA4; 0x6D9EF0
+	LightConvertClass * const convert = ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex]->LightConvert; // 0xB054D4; 0xA83D4C +0x16054; +0x30C
+	// The brightness is the cell's Intensity_Terrain read as a signed word.
+	int const brightness = static_cast<short>(MapClass::Instance.GetTargetCell(Point2D{centre.X, centre.Y})->Intensity_Terrain); // +0x10C
+	Seam::CC_Draw_Shape(DSurface::Temp, convert, image, frame, &point, &DSurface::ViewBounds, 0x2E00, 0, -0x11 - lift, 0, // 0x887314, 0x886FA0
+		brightness, 0, nullptr, 0, 0, 0);
+}
+
+// gamemd 0x74CE50 VeinholeMonsterClass::Update()
+void VeinholeMonsterClass::Update()
+{
+	// The animation steps on when its timer has run out.
+	if (UpdateAnimationFrameTimer.GetTimeLeft() == 0 && AnimationUpdatePeriod != 0) { // +0xD8; 0x426630; +0xE4
+		MonsterFrameIdx += MonsterFrameIdxChange; // +0xD0, +0xE8
+		IsAnimationUpToDate = true; // +0xD4
+		// A timer started on a temporary (0x46B640) is copied over the
+		// whole timer; the clock word takes the temporary's uninitialized
+		// one in the original and is left alone here.
+		UpdateAnimationFrameTimer.Start(AnimationUpdatePeriod);
+	} else {
+		IsAnimationUpToDate = false;
+	}
+
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
+	// The state timer's time left is the inlined GetTimeLeft each time.
+	switch (CurrentState) { // +0xC8; a state above 3 does nothing here
+	case 0: // idle
+		if (UpdateStateTimer.GetTimeLeft() != 0) { // +0xEC
+			if (NextState != 3) { // +0xCC
+				NextState = 2;
+			}
+		} else if (NextState != 3) {
+			if (MapClass::AnyObjectNear(Position, 2)) { // 0x5862C0
+				NextState = 1;
+			} else if (MonsterFrameIdx == Frame(FirstFrame + CurrentState)) {
+				// One chance in 250 (a roll of 0 .. 9999 times 0.0001
+				// below 0.004) to play the idle run backwards.
+				int const roll = AbsWrapping(random.Random()) % 10000; // 0x65C780
+				if (FPU::Chop_Multiply(static_cast<double>(roll), 0.0001) < 0.004) { // 0x7EDAA8, 0x7F6620
+					MonsterFrameIdx = Frame(LastFrame + CurrentState) - 1;
+					MonsterFrameIdxChange = -1;
+				}
+			}
+		}
+		break;
+	case 1: // something near
+		if (UpdateStateTimer.GetTimeLeft() != 0) {
+			if (NextState != 3) {
+				NextState = 2;
+			}
+		} else {
+			if (MapClass::AnyObjectNear(Position, 2) || NextState != 1) {
+				break;
+			}
+			NextState = 0;
+		}
+		MonsterFrameIdxChange = 1;
+		if (MonsterFrameIdx < 0) {
+			MonsterFrameIdx = 0;
+		}
+		break;
+	case 2: // hurt
+		if (MonsterFrameIdx >= 0 && Frame(DrawTable + 2 * 13 + MonsterFrameIdx) == 11) { // 0x845FBC
+			if (!DontPuffGas) { // +0x101
+				// A gas cloud ("GasCloudM1", 0x84610C) 400 leptons above
+				// the ground at the cell's centre, rising at 12 and
+				// drifting 8 leptons a frame in a random direction.
+				CoordStruct const ground{Position.X * 256 + 128, Position.Y * 256 + 128, 0};
+				int const z = MapClass::Instance.GetZPos(ground); // 0x578080
+				CoordStruct const where{Position.X * 256 + 128, Position.Y * 256 + 128, z + 400};
+				int const typeIndex = ParticleTypeClass::FindOrAllocate("GasCloudM1"); // 0x645430
+				ParticleSystemClass * const system = static_cast<ParticleSystemClass *>(Game::ScenarioParticleSystem); // 0xA8ED78
+				// The original reads the type at the index (-1 included),
+				// spawns through the system and writes the particle's
+				// velocity without testing any of them; without a type, a
+				// system or a particle nothing is spawned or written here,
+				// and the direction is drawn all the same.
+				ParticleClass * particle = nullptr;
+				if (typeIndex >= 0 && system != nullptr) {
+					particle = system->SpawnParticle(ParticleTypeClass::Array.Items[typeIndex], &where); // 0xA83D9C; 0x62E430
+				}
+				if (particle != nullptr) {
+					particle->Velocity.Z = 12; // +0xC8
+				}
+				int const turn = random.RandomRanged(0, 0x7FFFFFFE); // 0x65C7E0
+				double const angle = FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(turn), 4.656612877414201e-10), // 0x7E3570
+					6.283185307179586); // 0x7E3CC0
+				if (particle != nullptr) {
+					particle->Velocity.X = FPU::Ftol(FPU::Chop_Multiply(Math::cos(angle), 8.0)); // 0x4CAD00; 0x7E48E0; +0xC0
+					particle->Velocity.Y = FPU::Ftol(FPU::Chop_Multiply(Math::sin(angle), 8.0)); // 0x4CACB0; +0xC4
+				}
+				DontPuffGas = true;
+			}
+		} else {
+			DontPuffGas = false;
+		}
+		if (UpdateStateTimer.GetTimeLeft() == 0 && !DontPuffGas) {
+			if (NextState != 3) {
+				NextState = 0;
+			}
+			MonsterFrameIdxChange = -1;
+		} else if (MonsterFrameIdx == Frame(FirstFrame + CurrentState)) {
+			// One chance in ten to play the run backwards.
+			int const roll = random.RandomRanged(0, 0x7FFFFFFE);
+			if (FPU::Chop_Multiply(static_cast<double>(roll), 4.656612877414201e-10) < 0.1) { // 0x7F6628
+				MonsterFrameIdx = Frame(LastFrame + CurrentState) - 1;
+				MonsterFrameIdxChange = -1;
+			}
+		}
+		break;
+	case 3: // dying
+		if (MonsterFrameIdx == Frame(FirstFrame + 3) && !IsDead) { // 0x846030
+			Recalculate(); // 0x74E930
+		}
+		break;
+	default:
+		break;
+	}
+
+	// The growth (or shrink) step.
+	if (VeinTimer.GetTimeLeft() == 0) { // +0xB8; inlined
+		if (!IsDead) {
+			UpdateGrowth(); // 0x74D7C0
+			// (The clock word, +0xBC, takes an uninitialized stack word in
+			// the original; left alone.)
+			VeinTimer.StartTime = Unsorted::CurrentFrame;
+			VeinTimer.TimeLeft = RulesClass::Instance->VeinholeGrowthRate; // rules +0xE0
+		} else {
+			// ShrinkStep's body, but the first node is taken off with
+			// SiftDown and the later ones by Pop (0x5AC960).
+			if (Queue != nullptr) {
+				int const steps = AbsWrapping(random.Random()) % 4 + 1;
+				PriorityQueueNode * node = TakeTop(Queue);
+				for (int step = 0; step < steps && node != nullptr;) {
+					CellClass const * const cell = MapClass::Instance.GetCellAt(NodeCell(node));
+					RemoveFrom(MapClass::Instance.GetCellAt(cell->MapCoords)); // 0x74EF10
+					++step;
+					if (step >= steps) {
+						break;
+					}
+					node = Queue->Pop();
+				}
+			}
+			VeinTimer.StartTime = Unsorted::CurrentFrame;
+			VeinTimer.TimeLeft = RulesClass::Instance->VeinholeShrinkRate; // rules +0xE4
+		}
+	}
+
+	if (IsDead) {
+		return;
+	}
+	// At a state's changing index the next state is entered (its step
+	// and index); otherwise the frame to draw follows the index.
+	if (MonsterFrameIdx == Frame(FirstFrame + CurrentState)) {
+		if (NextState != CurrentState) {
+			CurrentState = NextState;
+			MonsterFrameIdxChange = Frame(FrameChange + CurrentState);
+			MonsterFrameIdx = Frame(StartFrame + CurrentState);
+			return;
+		}
+	} else if (MonsterFrameIdx != -1) {
+		MonsterFrameToDraw = Frame(DrawTable + CurrentState * 13 + MonsterFrameIdx) - 1;
+		return;
+	}
+	MonsterFrameIdxChange = 0;
+}
+
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <new>
+#include <vector>
+
+void VeinholeMonsterClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	Put32(image, 0xAC, static_cast<unsigned>(NextFreeNodeIndex));
+	Put32(image, 0xB0, IdOf(Queue));
+	Put32(image, 0xB4, IdOf(Nodes));
+	Put32(image, 0xB8, static_cast<unsigned>(VeinTimer.StartTime));
+	Put32(image, 0xBC, static_cast<unsigned>(VeinTimer.Clock));
+	Put32(image, 0xC0, static_cast<unsigned>(VeinTimer.TimeLeft));
+	Put32(image, 0xC4, IdOf(CellIndexesWithVeins));
+	Put32(image, 0xC8, static_cast<unsigned>(CurrentState));
+	Put32(image, 0xCC, static_cast<unsigned>(NextState));
+	Put32(image, 0xD0, static_cast<unsigned>(MonsterFrameIdx));
+	image[0xD4] = IsAnimationUpToDate ? 1 : 0;
+	Put32(image, 0xD8, static_cast<unsigned>(UpdateAnimationFrameTimer.StartTime));
+	Put32(image, 0xDC, static_cast<unsigned>(UpdateAnimationFrameTimer.Clock));
+	Put32(image, 0xE0, static_cast<unsigned>(UpdateAnimationFrameTimer.TimeLeft));
+	Put32(image, 0xE4, static_cast<unsigned>(AnimationUpdatePeriod));
+	Put32(image, 0xE8, static_cast<unsigned>(MonsterFrameIdxChange));
+	Put32(image, 0xEC, static_cast<unsigned>(UpdateStateTimer.StartTime));
+	Put32(image, 0xF0, static_cast<unsigned>(UpdateStateTimer.Clock));
+	Put32(image, 0xF4, static_cast<unsigned>(UpdateStateTimer.TimeLeft));
+	Put16(image, 0xF8, static_cast<unsigned short>(Position.X));
+	Put16(image, 0xFA, static_cast<unsigned short>(Position.Y));
+	Put32(image, 0xFC, static_cast<unsigned>(MonsterFrameToDraw));
+	image[0x100] = IsDead ? 1 : 0;
+	image[0x101] = DontPuffGas ? 1 : 0;
+	Put32(image, 0x104, static_cast<unsigned>(VeinCount));
+}
+
+void VeinholeMonsterClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	NextFreeNodeIndex = static_cast<int>(Get32(image, 0xAC));
+	// Queue (+0xB0), Nodes (+0xB4) and CellIndexesWithVeins (+0xC4) are
+	// addresses of the saving run: the monster keeps its own blocks.
+	VeinTimer.StartTime = static_cast<int>(Get32(image, 0xB8));
+	VeinTimer.Clock = static_cast<int>(Get32(image, 0xBC));
+	VeinTimer.TimeLeft = static_cast<int>(Get32(image, 0xC0));
+	CurrentState = static_cast<int>(Get32(image, 0xC8));
+	NextState = static_cast<int>(Get32(image, 0xCC));
+	MonsterFrameIdx = static_cast<int>(Get32(image, 0xD0));
+	IsAnimationUpToDate = image[0xD4] != 0;
+	UpdateAnimationFrameTimer.StartTime = static_cast<int>(Get32(image, 0xD8));
+	UpdateAnimationFrameTimer.Clock = static_cast<int>(Get32(image, 0xDC));
+	UpdateAnimationFrameTimer.TimeLeft = static_cast<int>(Get32(image, 0xE0));
+	AnimationUpdatePeriod = static_cast<int>(Get32(image, 0xE4));
+	MonsterFrameIdxChange = static_cast<int>(Get32(image, 0xE8));
+	UpdateStateTimer.StartTime = static_cast<int>(Get32(image, 0xEC));
+	UpdateStateTimer.Clock = static_cast<int>(Get32(image, 0xF0));
+	UpdateStateTimer.TimeLeft = static_cast<int>(Get32(image, 0xF4));
+	Position.X = static_cast<short>(Get16(image, 0xF8));
+	Position.Y = static_cast<short>(Get16(image, 0xFA));
+	MonsterFrameToDraw = static_cast<int>(Get32(image, 0xFC));
+	IsDead = image[0x100] != 0;
+	DontPuffGas = image[0x101] != 0;
+	VeinCount = static_cast<int>(Get32(image, 0x104));
+}
+
+// gamemd 0x74C420 VeinholeMonsterClass::VeinholeMonsterClass(NoInit)
+VeinholeMonsterClass::VeinholeMonsterClass(NoInit tag)
+	: ObjectClass(tag) // 0x5F3B50
+{
+	VeinTimer.TimeLeft = 0;                       // +0xC0
+	VeinTimer.StartTime = Unsorted::CurrentFrame; // +0xB8; 0xA8ED84
+	// (The four vtable pointers, 0x7F66A8 .. 0x7F667C: the compiler's.)
+	// DynamicVectorClass::AddItem inlined on the vector at 0xB1D290.
+	Array.AddItem(this);
+	int const growth = RulesClass::Instance->MaxVeinholeGrowth; // rules +0xDC
+	// The blocks as the constructor at 0x74C5B0 makes them (null when the
+	// game's operator new cannot serve the size).
+	Nodes = growth >= 0
+		? static_cast<PriorityQueueNode *>(::operator new(static_cast<std::size_t>(growth) * sizeof(PriorityQueueNode), std::nothrow))
+		: nullptr; // +0xB4
+	PriorityQueueClass * const queue = static_cast<PriorityQueueClass *>(::operator new(sizeof(PriorityQueueClass), std::nothrow));
+	if (queue != nullptr) {
+		// The heap's constructor, inlined.
+		queue->LMost = nullptr;
+		queue->RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0});
+		queue->Count = 0;
+		queue->Capacity = growth;
+		queue->Nodes = growth >= 0
+			? static_cast<PriorityQueueNode **>(::operator new((static_cast<std::size_t>(growth) + 1) * sizeof(PriorityQueueNode *), std::nothrow))
+			: nullptr;
+		// (The original writes the nulls without testing the block.)
+		if (queue->Nodes != nullptr) {
+			for (int i = 0; i <= queue->Capacity; ++i) {
+				queue->Nodes[i] = nullptr;
+			}
+		}
+	}
+	Queue = queue; // +0xB0
+	// The heap's Clear, inlined (through a null heap as well in the
+	// original; nothing is written here then).
+	if (queue != nullptr && queue->Nodes != nullptr) {
+		queue->Clear();
+	}
+	std::size_t const size = static_cast<std::size_t>(SurfaceDataCount()); // 0x42B1F0
+	// The two byte maps are raw blocks in the original (the loading code
+	// reads over them); zeroed here.
+	if (SharedVeinMap == nullptr) { // 0xB1D2F0
+		SharedVeinMap = static_cast<unsigned char *>(::operator new(size, std::nothrow));
+		if (SharedVeinMap != nullptr) {
+			std::memset(SharedVeinMap, 0, size);
+		}
+	}
+	CellIndexesWithVeins = static_cast<unsigned char *>(::operator new(size, std::nothrow)); // +0xC4
+	if (CellIndexesWithVeins != nullptr) {
+		std::memset(CellIndexesWithVeins, 0, size);
+	}
+}
+
+namespace {
+
+bool Failed(long result)
+{
+	return static_cast<int>(result) < 0;
+}
+
+// The stream reads and writes of a block. The original moves the bytes
+// through the block's address as it is; a block that was not allocated
+// (null) would be read from or written to at address 0. Here a missing
+// block reads into a scratch buffer and writes zeros; a negative size
+// (a negative [General] MaxVeinholeGrowth) moves nothing.
+long ReadBlock(IStream * stream, void * block, int size)
+{
+	if (size < 0) {
+		size = 0;
+	}
+	std::vector<unsigned char> scratch;
+	if (block == nullptr) {
+		scratch.resize(static_cast<std::size_t>(size));
+		block = scratch.data();
+	}
+	return stream->Read(block, static_cast<unsigned long>(size), nullptr);
+}
+
+long WriteBlock(IStream * stream, void const * block, int size)
+{
+	if (size < 0) {
+		size = 0;
+	}
+	std::vector<unsigned char> zeros;
+	if (block == nullptr) {
+		zeros.resize(static_cast<std::size_t>(size));
+		block = zeros.data();
+	}
+	return stream->Write(block, static_cast<unsigned long>(size), nullptr);
+}
+
+long ReadWord(IStream * stream, int & value)
+{
+	unsigned char bytes[4] = {};
+	long const result = stream->Read(bytes, 4, nullptr);
+	if (!Failed(result)) {
+		value = static_cast<int>(TriggerImage::Get32(bytes, 0));
+	}
+	return result;
+}
+
+long WriteWord(IStream * stream, unsigned value)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put32(bytes, 0, value);
+	return stream->Write(bytes, 4, nullptr);
+}
+
+} // namespace
+
+// gamemd 0x74EA70 VeinholeMonsterClass::LoadVector(IStream *)
+bool VeinholeMonsterClass::LoadVector(IStream * stream)
+{
+	static_assert(sizeof(PriorityQueueNode) == 8, "the nodes travel as the saved bytes");
+	// DeleteAll's body, inlined: each monster's slot 8 (last first, null
+	// entries skipped), then Array emptied and its storage given back.
+	DeleteAll();
+	int const size = SurfaceDataCount(); // 0x42B1F0
+	int count = 0;
+	if (Failed(ReadWord(stream, count))) { // stream slot 3 (+0x0C)
+		return false;
+	}
+	// A fresh shared map; the block there was is not given back.
+	SharedVeinMap = size >= 0 ? static_cast<unsigned char *>(::operator new(static_cast<std::size_t>(size), std::nothrow)) : nullptr; // 0x7C8E17
+	if (Failed(ReadBlock(stream, SharedVeinMap, size))) {
+		return false;
+	}
+	for (int i = 0; i < count; ++i) {
+		// The object's 0x108 bytes come first; the old address is
+		// announced for them before anything is read into them.
+		void * const storage = ::operator new(sizeof(VeinholeMonsterClass), std::nothrow); // 0x7C8E17
+		int saved = 0;
+		if (Failed(ReadWord(stream, saved))) {
+			return false;
+		}
+		// (The id as Internal_Load hands it on: the four bytes zero-extended.)
+		SwizzleManagerClass::Instance.Here_I_Am(static_cast<long>(static_cast<unsigned>(saved)), storage); // 0xB0C110; 0x6CF2C0
+		// The image is read straight over the object's memory in the
+		// original; here into a block that Unpack_Image takes the fields
+		// from (see AbstractClass::Internal_Load). A failed read leaves
+		// the block unconstructed and out of Array, as in the original.
+		unsigned char image[0x108] = {};
+		if (Failed(stream->Read(image, sizeof(image), nullptr))) {
+			return false;
+		}
+		if (storage == nullptr) {
+			// The original goes on through the null block (and faults at
+			// the next field it reads); here the load stops.
+			return false;
+		}
+		// The loading constructor (0x74C420) runs over the image, so its
+		// stores win: VeinTimer starts now with nothing left, and the
+		// three growth blocks are new.
+		VeinholeMonsterClass * const monster = new (storage) VeinholeMonsterClass(NoInit{});
+		monster->Unpack_Image(image);
+		monster->VeinTimer.StartTime = Unsorted::CurrentFrame; // +0xB8
+		monster->VeinTimer.TimeLeft = 0;                       // +0xC0
+		if (Failed(ReadBlock(stream, monster->CellIndexesWithVeins, size))) { // +0xC4
+			return false;
+		}
+		int const growth = RulesClass::Instance->MaxVeinholeGrowth; // 0x8871E0 +0xDC
+		PriorityQueueNode * const nodes = monster->Nodes; // +0xB4
+		if (Failed(ReadBlock(stream, nodes, growth * 8))) {
+			return false;
+		}
+		PriorityQueueClass * const queue = monster->Queue; // +0xB0
+		// (The original reads Count and Capacity into the heap without
+		// testing it; a missing heap reads into locals here.)
+		int heapCount = 0;
+		int heapCapacity = 0;
+		if (Failed(ReadWord(stream, queue != nullptr ? queue->Count : heapCount))) {
+			return false;
+		}
+		int & capacity = queue != nullptr ? queue->Capacity : heapCapacity;
+		if (Failed(ReadWord(stream, capacity))) {
+			return false;
+		}
+		// Entries 0 .. Capacity - 1 (the capacity read again every step),
+		// each the node at the index read. An index outside the new block
+		// (an entry that was empty when saved: entry 0 and those above
+		// Count) makes an address that is never read in the original; such
+		// an entry is null here. Entries past the heap's block (a saved
+		// Capacity above [General] MaxVeinholeGrowth now) would be written
+		// past it; they are skipped here.
+		for (int k = 0; k < capacity; ++k) {
+			int index = 0;
+			if (Failed(ReadWord(stream, index))) {
+				return false;
+			}
+			if (queue != nullptr && queue->Nodes != nullptr && k <= growth) {
+				queue->Nodes[k] = nodes != nullptr && index >= 0 && index < growth ? &nodes[index] : nullptr;
+			}
+		}
+		// IndexClass::Add_Index inlined on the table at 0xB0E840, with the
+		// id from the interface at +0x04 (slot 4, Fetch_ID); a table that
+		// cannot grow leaves the monster out.
+		TargetIndex.Add_Index(monster->Fetch_ID(), monster);
+	}
+	return true;
+}
+
+// gamemd 0x74ED60 VeinholeMonsterClass::SaveVector(IStream *)
+bool VeinholeMonsterClass::SaveVector(IStream * stream)
+{
+	int const count = ArrayCount; // 0xB1D2A0, read once
+	if (Failed(WriteWord(stream, static_cast<unsigned>(count)))) { // stream slot 4 (+0x10)
+		return false;
+	}
+	int const size = SurfaceDataCount(); // 0x42B1F0
+	if (Failed(WriteBlock(stream, SharedVeinMap, size))) { // 0xB1D2F0
+		return false;
+	}
+	for (int i = 0; i < count; ++i) {
+		VeinholeMonsterClass const * const monster = ArrayItems[i]; // 0xB1D294 (read again for each write)
+		// The object's address, cut to 32 bits here.
+		if (Failed(WriteWord(stream, TriggerImage::IdOf(monster)))) {
+			return false;
+		}
+		// The object's 0x108 bytes in the original; here the image
+		// Pack_Image fills (see AbstractClass::Internal_Save).
+		unsigned char image[0x108] = {};
+		monster->Pack_Image(image);
+		if (Failed(stream->Write(image, sizeof(image), nullptr))) {
+			return false;
+		}
+		if (Failed(WriteBlock(stream, monster->CellIndexesWithVeins, size))) { // +0xC4
+			return false;
+		}
+		PriorityQueueNode const * const nodes = monster->Nodes; // +0xB4
+		if (Failed(WriteBlock(stream, nodes, RulesClass::Instance->MaxVeinholeGrowth * 8))) { // 0x8871E0 +0xDC
+			return false;
+		}
+		// From here a failed write moves on to the next monster. (The
+		// original reads the heap without testing it; a missing heap
+		// writes nothing more here.)
+		PriorityQueueClass const * const queue = monster->Queue; // +0xB0
+		if (queue == nullptr) {
+			continue;
+		}
+		if (Failed(WriteWord(stream, static_cast<unsigned>(queue->Count)))
+			|| Failed(WriteWord(stream, static_cast<unsigned>(queue->Capacity)))) {
+			continue;
+		}
+		for (int k = 0; k < queue->Capacity; ++k) {
+			// (entry - Nodes) >> 3 on the 32-bit addresses, shifted
+			// arithmetically: an empty entry gives -(Nodes / 8).
+			int const index = static_cast<int>(TriggerImage::IdOf(queue->Nodes[k]) - TriggerImage::IdOf(nodes)) >> 3;
+			if (Failed(WriteWord(stream, static_cast<unsigned>(index)))) {
+				break;
+			}
+		}
+	}
+	return true;
 }

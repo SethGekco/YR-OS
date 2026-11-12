@@ -37,6 +37,7 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 
@@ -73,6 +74,10 @@ TActionClass * NewAction(int kind, TActionClass * next)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static ScenarioClass scenario;
 	ScenarioClass::Instance = &scenario;
 	Unsorted::CurrentFrame = 1000;

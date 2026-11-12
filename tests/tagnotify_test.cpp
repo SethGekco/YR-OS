@@ -14,6 +14,7 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 
@@ -33,6 +34,10 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	Unsorted::CurrentFrame = 500;
 	// Two trigger types in a chain: the first watches global 3 and an
 	// elapsed time, the second crosses a vertical line and allows a win.
@@ -118,6 +123,13 @@ int main()
 	Check("NotifyGlobalChanged", first.Timer.StartTime == 500);
 	TagClass::ArrayItems = nullptr;
 	TagClass::ArrayCount = 0;
+	// The type destructors (wave 12t) delete their chains: the stack
+	// objects are unlinked first.
+	tagType.FirstTrigger = nullptr;
+	firstType.FirstEvent = nullptr;
+	firstType.NextTrigger = nullptr;
+	secondType.FirstEvent = nullptr;
+	secondType.FirstAction = nullptr;
 
 	if (failures == 0) {
 		std::printf("ok\n");

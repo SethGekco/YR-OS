@@ -20,7 +20,7 @@
 AbstractClass::AbstractClass()
 	: UniqueID(-1)
 	, AbstractFlags(0)
-	, Unknown18(0)
+	, Unknown18(nullptr)
 	, RefCount(0)
 	, Dirty(false)
 {
@@ -440,7 +440,7 @@ void AbstractClass::Pack_Image(unsigned char * image) const
 {
 	Put32(image, 0x10, static_cast<unsigned>(UniqueID));
 	image[0x14] = AbstractFlags;
-	Put32(image, 0x18, static_cast<unsigned>(Unknown18));
+	Put32(image, 0x18, static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(Unknown18))); // the pointer's id
 	Put32(image, 0x1C, static_cast<unsigned>(RefCount));
 	image[0x20] = Dirty ? 1 : 0;
 }
@@ -449,7 +449,7 @@ void AbstractClass::Unpack_Image(unsigned char const * image)
 {
 	UniqueID = static_cast<int>(Get32(image, 0x10));
 	AbstractFlags = image[0x14];
-	Unknown18 = static_cast<int>(Get32(image, 0x18));
+	Unknown18 = reinterpret_cast<void *>(static_cast<std::uintptr_t>(Get32(image, 0x18))); // an id until swizzled
 	RefCount = static_cast<int>(Get32(image, 0x1C));
 	Dirty = image[0x20] != 0;
 }

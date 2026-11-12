@@ -330,6 +330,7 @@ void TestHouseHandlers()
 		Check("destroy naval units: only the boat", boat.DamagesReceived == 1 && tank.DamagesReceived == 1
 			&& foreign.DamagesReceived == 0);
 		world.Rules.C4Warhead = nullptr;
+		Retire(building); // the destructor is real (tests/fakes.h)
 	}
 
 	// The two restores walk the named house's starting list.

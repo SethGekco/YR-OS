@@ -141,6 +141,9 @@ public:
 	// [General] VeinholeGrowthRate: frames between two growth steps of a
 	// veinhole monster (its VeinTimer).
 	int VeinholeGrowthRate = 0;  // +0xE0
+	// [General] VeinholeShrinkRate: frames between two shrink steps of a
+	// dead veinhole monster (its VeinTimer).
+	int VeinholeShrinkRate = 0;  // +0xE4
 
 	// The section readers. Each takes the rules file and reads the keys
 	// of its section into the fields named after them, every key's
@@ -329,6 +332,11 @@ public:
 	// before waking, and the frames between two such looks.
 	int SlaveMinerShortScan = 0;       // +0x1780
 	int SlaveMinerKickFrameDelay = 0;  // +0x1790
+
+	// [CombatDamage] the prism towers' support (YRpp's names): the frames a
+	// supporting tower waits after its beam, and the frames the beam lasts.
+	int PrismSupportDelay = 0;     // +0x4A4
+	int PrismSupportDuration = 0;  // +0x4A8
 
 	// The remaining type pointers and type lists PointerGotInvalid
 	// (0x678850) forgets, by offset; names and element types are YRpp's
@@ -589,4 +597,118 @@ public:
 	int LaserTargetColor = 0;                    // +0x18A4
 	int ForceShieldColor = 0;                    // +0x18B0
 	int TalkBubbleTime = 0;                      // +0x1800  frames a talk bubble shows (minutes in the INI)
+
+	// Fields owed by wave 11b, YRpp's names at the offsets the readers
+	// store them at. Each default is what the code read before the field
+	// existed (the value an unread key leaves, or the constructor
+	// 0x665650's where a reader used that); where the constructor stores
+	// something else it is noted.
+	//
+	// [AudioVisual] (0x6691E0): sound indices into VocClass::Array, -1
+	// none. CreateUnitSound / CreateInfantrySound / CreateAircraftSound
+	// (HouseClass::RegisterJustBuilt), BaseUnderAttackSound
+	// (HouseClass::BuildingUnderAttack), MindClearedSound (a freed
+	// mind-controlled unit whose type has none), BuildingDamageSound (a
+	// building's health falling to yellow or red), StormSound (the
+	// lightning storm's start) and LightningSounds (one is drawn for each
+	// bolt).
+	int CreateUnitSound = -1;                    // +0x178
+	int CreateInfantrySound = -1;                // +0x17C
+	int CreateAircraftSound = -1;                // +0x180
+	int BaseUnderAttackSound = -1;               // +0x184
+	// YRpp's name: the sound a master mind makes when its overload first
+	// hurts it (CaptureManagerClass::HandleOverload).
+	// YRpp's names: the sounds of a tank bunker taking a vehicle in and
+	// letting it go (BuildingClass::UpdateBunker, ClearBunker,
+	// EmptyBunker).
+	int BunkerWallsUpSound = -1;                 // +0x240
+	int BunkerWallsDownSound = -1;               // +0x244
+	int MasterMindOverloadDeathSound = -1;       // +0x258
+	int MindClearedSound = -1;                   // +0x264
+	// YRpp's name: the sound ChronoScreenEffect::Start plays.
+	int LetsDoTheTimeWarpOutAgain = -1;          // +0x284
+	// YRpp's name: the sound ChronoScreenEffect::Update plays when the
+	// twist turns back.
+	int LetsDoTheTimeWarpInAgain = -1;           // +0x288
+	int BuildingDamageSound = -1;                // +0x714
+	int StormSound = -1;                         // +0x730
+	DynamicVectorClass<int> LightningSounds;     // +0x734  (TypeList<int>, 0x1C bytes; Items +0x738, Count +0x744)
+
+	// [General] (0x66D530), the psychic dominator: the share (percent) of
+	// its first animation's frames after which it strikes, how far
+	// (cells) it takes units over, and the damage it does.
+	int DominatorFireAtPercentage = 50;          // +0x304
+	int DominatorCaptureRange = 0;               // +0x308  (the constructor stores 2)
+	int DominatorDamage = 0;                     // +0x30C  (the constructor stores 50)
+
+	// [CombatDamage] (0x66BBB0) MindControlAttackLineFrames: the frames a
+	// new mind-control link is drawn. (The constructor stores 15.)
+	int MindControlAttackLineFrames = 0;         // +0x310
+
+	// [General] (0x66D530): what a computer house does with a unit it took
+	// over, rolled from 1 to 100 against one table of chances (team,
+	// grinder, bio reactor, hunt, nothing): AICaptureLowMoney below
+	// AICaptureLowMoneyMark credits, else AICaptureLowPower short of power,
+	// else AICaptureNormal for a unit at AICaptureWoundedMark of its
+	// strength or more and AICaptureWounded below that.
+	// AICaptureWoundedMark is a float in the executable (the reader stores
+	// a float, CaptureManagerClass::DecideUnitFate compares one); YRpp
+	// declares an int.
+	DynamicVectorClass<int> AICaptureNormal;     // +0xE4C
+	DynamicVectorClass<int> AICaptureWounded;    // +0xE68
+	DynamicVectorClass<int> AICaptureLowPower;   // +0xE84
+	DynamicVectorClass<int> AICaptureLowMoney;   // +0xEA0
+	int AICaptureLowMoneyMark = 0;               // +0xEBC
+	float AICaptureWoundedMark = 0.0f;           // +0xEC0
+
+	// [CombatDamage] (0x66BBB0): a Yuri master mind holding more units than
+	// it may: OverloadCount (the excess counts at which each step starts),
+	// and per step the damage it takes (OverloadDamage) every
+	// OverloadFrames frames (CaptureManagerClass::HandleOverload).
+	DynamicVectorClass<int> OverloadCount;       // +0xEE8  (Items +0xEEC, Count +0xEF8)
+	DynamicVectorClass<int> OverloadDamage;      // +0xF04  (Items +0xF08)
+	DynamicVectorClass<int> OverloadFrames;      // +0xF20  (Items +0xF24)
+
+	// [General] (0x66D530) AIAlternateProductionCreditCutoff: below these
+	// credits a computer house builds its alternate production.
+	int AIAlternateProductionCreditCutoff = 0;   // +0x1300  (the constructor stores 1000)
+
+	// [MultiplayerDialogSettings] (0x671EA0) AlliesAllowed: houses may ally
+	// in a multiplayer game (HouseClass::AllyAIHouses).
+	bool AlliesAllowed = false;                  // +0x14B5
+
+	// [General] (0x66D530) CloseEnough: how near (leptons) a foot must be
+	// to its destination for its path to count as done. (The
+	// constructor stores 0x280.)
+	int CloseEnough = 0;                         // +0x1718
+
+	// [CombatDamage] (0x66BBB0) BallisticScatter: the most leptons an
+	// inaccurate ballistic shot lands off its target. (The constructor
+	// stores 0x100.)
+	int BallisticScatter = 0;                    // +0x1734
+
+	// [General] (0x672AE0) PathDelay (minutes): how long a foot waits before
+	// it looks for a path again.
+	double PathDelay = 0.0;                      // +0x1760
+
+	// [General] (0x66D530): the lightning storm's bolts. LightningDamage
+	// per bolt; one bolt every LightningHitDelay frames at the centre and
+	// a scattered one every LightningScatterDelay frames within
+	// LightningCellSpread cells, no two closer than LightningSeparation
+	// cells; LightningPrintText prints the storm's messages.
+	int LightningDamage = 200;                   // +0x1798
+	int LightningHitDelay = 90;                  // +0x17A0
+	int LightningScatterDelay = 10;              // +0x17A4
+	int LightningCellSpread = 10;                // +0x17A8
+	int LightningSeparation = 3;                 // +0x17AC
+	bool LightningPrintText = false;             // +0x17B0
+
+	// [General] (0x672AE0) Paranoid: computer houses ally against the
+	// human players (HouseClass::AllyAIHouses).
+	bool Paranoid = false;                       // +0x17E0
+
+	// [CombatDamage] (0x66BBB0): a human player's units fire back when hit
+	// (PlayerReturnFire) and step aside from danger (PlayerScatter).
+	bool PlayerReturnFire = false;               // +0x17EC
+	bool PlayerScatter = false;                  // +0x17ED
 };

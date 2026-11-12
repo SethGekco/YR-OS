@@ -4,8 +4,10 @@
 // VERIFIES 0x452A40 (BuildingClass::RemoveLaserFences (?))
 //
 // Expected values by hand from the disassembly. HouseClass 0x50AF10 (the
-// house rechecking its superweapons) is a pending seam: the handler counts
-// the calls and records the house.
+// house rechecking its superweapons) is converted and verified in
+// tests/w12a_supers_test.cpp; here the owner has one superweapon, present,
+// holdable and granted by nothing on the map, which a recheck takes away
+// (SuperClass::Lose): that it is gone shows the recheck.
 #include "w11y_common.h"
 
 #include "anim/animclass.h"
@@ -13,6 +15,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
+#include "super/superclass.h"
 #include "trigger/destroyedobjects.h"
 #include "types/warheadtypeclass.h"
 
@@ -31,10 +34,34 @@ public:
 	ObjectTypeClass * GetType() const override { return nullptr; }
 };
 
+// The owner's superweapon: a recheck takes it away; Rechecked() tells
+// whether one did and gives it back.
 struct Rechecks
 {
-	int Calls = 0;
-	HouseClass * House = nullptr;
+	explicit Rechecks(HouseClass & house) : House(house)
+	{
+		Super.Type = &Type;
+		Super.IsPresent = true;
+		Super.CanHold = true;
+		house.Supers.AddItem(&Super);
+		HouseClass::CurrentPlayer = &house;
+		Game::IsActive = true;
+	}
+	~Rechecks()
+	{
+		House.Supers.Clear();
+		HouseClass::CurrentPlayer = nullptr;
+		Game::IsActive = false;
+	}
+	bool Rechecked()
+	{
+		bool const lost = !Super.IsPresent;
+		Super.IsPresent = true;
+		return lost;
+	}
+	HouseClass & House;
+	SuperWeaponTypeClass Type;
+	SuperClass Super{};
 };
 
 void Test_RemoveLastUpgrade()
@@ -51,11 +78,7 @@ void Test_RemoveLastUpgrade()
 
 	FakeBuilding building;
 	building.Owner = &house;
-	Rechecks rechecks;
-	Pending::Handler guard(0x50AF10, [&](HouseClass * self) {
-		++rechecks.Calls;
-		rechecks.House = self;
-	});
+	Rechecks rechecks(house);
 
 	// None placed: nothing.
 	Check("upgrade: none placed, false", !building.RemoveLastUpgrade());
@@ -73,14 +96,14 @@ void Test_RemoveLastUpgrade()
 		&& building.Anims[0] != nullptr);
 	Check("upgrade: one level less", building.UpgradeLevel == 1 && building.Upgrades[1] == nullptr
 		&& building.Upgrades[0] == &plain);
-	Check("upgrade: the turret left, no recheck", building.WallTowerTurret == 1 && rechecks.Calls == 0);
+	Check("upgrade: the turret left, no recheck", building.WallTowerTurret == 1 && !rechecks.Rechecked());
 
 	// The last one granted a superweapon: the owner rechecks.
 	building.Upgrades[0] = &super;
 	Check("upgrade with a superweapon: true", building.RemoveLastUpgrade());
 	Check("upgrade with a superweapon: gone", destroyed == 2 && building.Anims[0] == nullptr
 		&& building.UpgradeLevel == 0 && building.Upgrades[0] == nullptr);
-	Check("upgrade with a superweapon: the owner rechecks", rechecks.Calls == 1 && rechecks.House == &house);
+	Check("upgrade with a superweapon: the owner rechecks", rechecks.Rechecked() && house.RecheckTechTree);
 
 	// A turret upgrade on top of two others: every level goes, only the
 	// turret animation is destroyed, the third slot is cleared alone.
@@ -97,7 +120,7 @@ void Test_RemoveLastUpgrade()
 		&& building.Anims[2] != nullptr && building.Anims[0] != nullptr);
 	Check("turret: every level, the last upgrade cleared", building.UpgradeLevel == 0
 		&& building.Upgrades[2] == nullptr && building.Upgrades[1] == &plain && building.Upgrades[0] == &plain);
-	Check("turret: no turret any more, no recheck", building.WallTowerTurret == -1 && rechecks.Calls == 1);
+	Check("turret: no turret any more, no recheck", building.WallTowerTurret == -1 && !rechecks.Rechecked());
 
 	// A turret upgrade granting superweapon 0 (not -1) rechecks too.
 	building.Upgrades[0] = &turretSuper;
@@ -105,7 +128,7 @@ void Test_RemoveLastUpgrade()
 	building.WallTowerTurret = 2;
 	Check("turret with a superweapon: true", building.RemoveLastUpgrade());
 	Check("turret with a superweapon: gone, the owner rechecks", building.UpgradeLevel == 0
-		&& building.Upgrades[0] == nullptr && building.WallTowerTurret == -1 && rechecks.Calls == 2);
+		&& building.Upgrades[0] == nullptr && building.WallTowerTurret == -1 && rechecks.Rechecked());
 
 	// An empty upgrade slot below the level: an ordinary removal.
 	building.Upgrades[0] = nullptr;
@@ -114,7 +137,7 @@ void Test_RemoveLastUpgrade()
 	Check("empty slot: true", building.RemoveLastUpgrade());
 	Check("empty slot: one level less, its animation, nothing else", building.UpgradeLevel == 0
 		&& building.Anims[0] == nullptr && building.Anims[2] != nullptr && building.WallTowerTurret == 2
-		&& rechecks.Calls == 2);
+		&& !rechecks.Rechecked());
 
 	building.Upgrades[0] = nullptr;
 	building.Upgrades[1] = nullptr;
@@ -148,6 +171,7 @@ struct Standing : FakeBuilding
 			}
 		}
 		NextObject = nullptr;
+		Retire(*this); // the destructor is real (tests/fakes.h)
 	}
 	CellClass * Cell;
 };

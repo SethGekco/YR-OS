@@ -14,6 +14,7 @@
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
 #include "cell/cellclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <cstring>
@@ -214,6 +215,7 @@ void TestImage()
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	TestChecksum();
 	TestImage();
 	if (failures != 0) {

@@ -36,6 +36,7 @@
 #include "trigger/triggertypeclass.h"
 #include "types/warheadtypeclass.h"
 #include "unittype/unittypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <vector>
 
@@ -133,6 +134,13 @@ struct Wired
 		Trigger.Type = &Type;
 		Trigger.Enabled = true;
 		Arm(Action, &Trigger);
+	}
+	// The type's destructor (wave 12t) deletes its chains: the members are
+	// unlinked first.
+	~Wired()
+	{
+		Type.FirstEvent = nullptr;
+		Type.FirstAction = nullptr;
 	}
 };
 
@@ -240,7 +248,8 @@ void TestFireActions()
 	type.FirstAction = nullptr;
 	calls.clear();
 	Check("fire: no actions", !trigger.FireActions(nullptr, cell) && calls.empty());
-	type.FirstAction = &first;
+	// The chain stays unlinked: the static type's destructor (wave 12t)
+	// would delete the static actions.
 }
 
 // --- 0x6E53A0 --------------------------------------------------------------
@@ -1005,6 +1014,10 @@ void TestSelect()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static World theWorld;
 	worldPointer = &theWorld;
 	Pending::Handler seam(0x65D8E0, &TeamHandler);

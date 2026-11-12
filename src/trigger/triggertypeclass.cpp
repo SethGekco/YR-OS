@@ -310,3 +310,106 @@ void TriggerTypeClass::SaveToINIList(INIClass * ini)
 		ArrayItems[i]->SaveToINI(ini); // slot 26 (+0x68)
 	}
 }
+
+#include "pending/seams_team.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x727BF0 TriggerTypeClass::Load(IStream *)
+long TriggerTypeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&NextTrigger)); // +0xA8; 0x6CF240 on 0xB0C110
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstEvent));  // +0xAC
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstAction)); // +0xB0
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&House));       // +0xA4
+	return 0;
+}
+
+// gamemd 0x726E00 TriggerTypeClass::~TriggerTypeClass()
+// gamemd 0x727CD0 TriggerTypeClass::~TriggerTypeClass() (deleting)
+TriggerTypeClass::~TriggerTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	TriggerTypeClass * const type = this;
+	int index = Array.FindItemIndex(type); // 0x8B4178
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// The actions, then the events (slot 8, the deleting destructor), each
+	// one's next link read before it goes. The fields are not cleared
+	// here: each death is announced to NotifyInvalidActionOrEvent, which
+	// still holds this type, and PointerExpired moves the chain head on.
+	for (TActionClass * action = FirstAction; action != nullptr;) { // +0xB0
+		TActionClass * const next = action->NextAction; // +0x28
+		delete action;
+		action = next;
+	}
+	for (TEventClass * event = FirstEvent; event != nullptr;) { // +0xAC
+		TEventClass * const next = event->NextEvent; // +0x28
+		delete event;
+		event = next;
+	}
+	AbstractClass * const self = this;
+	index = PointerExpiredNotification::NotifyInvalidType.Array.FindItemIndex(self); // 0xB0F670
+	if (index != -1 && index < PointerExpiredNotification::NotifyInvalidType.Array.Count) {
+		PointerExpiredNotification::NotifyInvalidType.Array.RemoveItem(index);
+	}
+	index = PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.FindItemIndex(self); // 0xB0F658
+	if (index != -1 && index < PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.Count) {
+		PointerExpiredNotification::NotifyInvalidActionOrEvent.Array.RemoveItem(index);
+	}
+	// NextTrigger is left alone; AbstractTypeClass's destructor (0x4109C0)
+	// follows.
+}
+
+// gamemd 0x727190 TriggerTypeClass::PersistenceFromName(char const *) (?)
+int TriggerTypeClass::PersistenceFromName(char const * name)
+{
+	// The table at 0x8449F8: 0x844A20, 0x844A10, 0x844A04. "Semi-persistant"
+	// is spelled so in the executable.
+	static char const * const names[3] = {"Volatile", "Semi-persistant", "Persistent"};
+	for (int i = 0; i < 3; ++i) {
+		if (Platform_Stricmp(name, names[i]) == 0) { // 0x7C8D20
+			return i;
+		}
+	}
+	return 0;
+}
+
+void TriggerTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(ArrayIndex));
+	image[0x9C] = Difficulty[0] ? 1 : 0;
+	image[0x9D] = Difficulty[1] ? 1 : 0;
+	image[0x9E] = Difficulty[2] ? 1 : 0;
+	image[0x9F] = Enabled ? 1 : 0;
+	image[0xA0] = MustTransfer ? 1 : 0;
+	Put32(image, 0xA4, IdOf(House));
+	Put32(image, 0xA8, IdOf(NextTrigger));
+	Put32(image, 0xAC, IdOf(FirstEvent));
+	Put32(image, 0xB0, IdOf(FirstAction));
+}
+
+void TriggerTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x98));
+	Difficulty[0] = image[0x9C] != 0;
+	Difficulty[1] = image[0x9D] != 0;
+	Difficulty[2] = image[0x9E] != 0;
+	Enabled = image[0x9F] != 0;
+	MustTransfer = image[0xA0] != 0;
+	House = FromId<HouseTypeClass>(Get32(image, 0xA4));
+	NextTrigger = FromId<TriggerTypeClass>(Get32(image, 0xA8));
+	FirstEvent = FromId<TEventClass>(Get32(image, 0xAC));
+	FirstAction = FromId<TActionClass>(Get32(image, 0xB0));
+}

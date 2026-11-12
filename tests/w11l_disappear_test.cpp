@@ -229,6 +229,8 @@ void Test_Shipyard(World &)
 	Links links(stray, houses);
 	stray.BuildingClass::Disappear(true);
 	Check("no owner: the links told", links.Friend.RadioCommandsReceived == 1 && links.Enemy.RadioCommandsReceived == 1);
+	Retire(stray); // the destructor is real (tests/fakes.h)
+	Retire(yard);
 }
 
 } // namespace

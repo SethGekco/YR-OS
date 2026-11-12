@@ -38,9 +38,8 @@
 // tinted slot is a body of its own: slot 1 with the tint ORed into every
 // pixel written. The constructors are inline in
 // ConvertClass::AllocateBlitters and only store their arguments; one alpha
-// table reference each (FindOrAllocate). MERGE: AllocateBlitters leaves
-// their entries (RLEBlitters[21] to [38]) null until
-// tests/w10x_convert_test.cpp stops asserting that they are.
+// table reference each (FindOrAllocate); their entries are
+// RLEBlitters[21] to [38].
 
 // Not a game function: the walk every alpha class without depth test is.
 // `op` is handed the destination pixel, the source byte and the alpha word.

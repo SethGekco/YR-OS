@@ -220,6 +220,19 @@ struct World
 		TeamType.Waypoint = -1;
 		OtherTeamType.Waypoint = -1;
 	}
+
+	// The type destructors (wave 12t) delete their chains: the members
+	// are unlinked first.
+	~World()
+	{
+		Plain.FirstTrigger = nullptr;
+		Logic.FirstTrigger = nullptr;
+		Map.FirstTrigger = nullptr;
+		Win.FirstTrigger = nullptr;
+		LogicTrigger.FirstEvent = nullptr;
+		MapTrigger.FirstEvent = nullptr;
+		WinTrigger.FirstAction = nullptr;
+	}
 };
 
 // What the tests change, put back at the end of each.
@@ -693,15 +706,20 @@ void TestTeamDestructor(World & w)
 		team->IsTransient = true;
 		delete team;
 		Check("transient: the type dies with the team", typeDeaths == 1);
-		// The type's default destructor announces nothing.
-		Check("transient: only the team is announced", ears.Heard(&ears.Team, 1));
+		// The type's destructor announces its death too (wave 12t).
+		bool const typeHeard = ears.Type.Heard == 1 && ears.Type.AllRemoved;
+		ears.Type.Reset();
+		Check("transient: the team and its type are announced", typeHeard && ears.Heard(&ears.Team, 1));
 
 		CountedTeamType * const kept = new CountedTeamType();
 		TeamClass * const plain = new TeamClass(kept, nullptr, 0);
 		delete plain;
 		Check("transient: any other team leaves its type", typeDeaths == 1 && kept->cntInstances == 0);
 		delete kept;
-		Check("transient: cleaned up", typeDeaths == 2 && ears.Heard(&ears.Team, 1) && fresh(scored) && fresh(orphan));
+		bool const keptHeard = ears.Type.Heard == 1;
+		ears.Type.Reset();
+		Check("transient: cleaned up", typeDeaths == 2 && keptHeard && ears.Heard(&ears.Team, 1) && fresh(scored)
+			&& fresh(orphan));
 	}
 
 	AITriggerTypeClass::Array.Count = aiBefore;
@@ -762,7 +780,9 @@ int main()
 	TestDestroyAllInstances(world);
 
 	ScenarioClass::Instance = oldScenario;
-	RulesClass::Instance = oldRules;
+	// The rules stay installed: the static world's type destructors
+	// announce through them at exit (wave 12t).
+	(void)oldRules;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

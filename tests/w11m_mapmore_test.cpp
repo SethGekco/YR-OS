@@ -244,7 +244,7 @@ void TestNearestTileCell()
 	// (6, 6) is place 4 of the tile (4 % 3 = 1 across, 4 / 3 = 1 down): the
 	// tile starts at (5, 5); (6, 6) itself has no picture.
 	world.At(6, 6).IsoTileTypeIndex = 0;
-	world.At(6, 6).Height = 4;
+	world.At(6, 6).SubTileIndex = 4;
 	CellStruct result{-1, -1};
 	CellStruct const cell{6, 6};
 	// Toward (9, 6): (7, 6) at 2 beats (7, 5) at sqrt 5.
@@ -265,7 +265,7 @@ void TestNearestTileCell()
 
 	// Outside the usable area: (0, 0) (x + y not above 0) is passed over.
 	world.At(1, 1).IsoTileTypeIndex = 0;
-	world.At(1, 1).Height = 4;
+	world.At(1, 1).SubTileIndex = 4;
 	Map().NearestTileCell(&result, CellStruct{1, 1}, CellStruct{0, 0});
 	Check("tile: a cell outside the usable area is passed over", At(result, 1, 0));
 

@@ -29,6 +29,8 @@
 #include <memory>
 #include <vector>
 
+class Surface;
+
 namespace W11x {
 
 using W10a::Check;
@@ -126,6 +128,7 @@ struct Witness : FakeTechno
 struct Answers
 {
 	bool TeamArrives = true;         // 0x65D8E0, 0x65EC30
+	Surface * Snapshot = nullptr;    // 0x4BA5A0
 };
 inline Answers answers;
 
@@ -157,32 +160,26 @@ struct Seams
 	Seams()
 	{
 		On(0x4F4480, [](MapClass * self) { Note(0x4F4480u, self); });
-		On(0x655990, [](RadarClass * self) { Note(0x655990u, self); });
+		// The radar's pictures, made anew by RadarClass::sub_655990
+		// (converted, wave 12a) for ResizePlayerView.
+		On(0x654650, [](RadarClass * self) { Note(0x654650u, self); });
 		On(0x54F720, [](InputManagerClass * self) { Note(0x54F720u, self); });
 		// ScenarioClass::RecalcLighting's last step but one (the cells'
 		// lighting), the lower range's.
 		On(0x4AE4C0, []() { Note(0x4AE4C0u); });
-		On(0x53B460, [](int duration) { Note(0x53B460u, duration); });
+		// The DSurface constructor ChronoScreenEffect::Start (converted,
+		// wave 12a) makes its snapshot with: the surface it answers is
+		// answers.Snapshot.
+		On(0x4BA5A0, [](int width, int height, bool system, bool video) {
+			Note(0x4BA5A0u, width, height, system, video);
+			return answers.Snapshot;
+		});
 		// What the converted callees reach that is still pending: the
-		// warps of HouseClass::ChronoWarpForcesTo (vehicle, infantry), the
-		// map's Activate of SidebarClass::AddCameo, DisplayClass's MapCell
-		// of RadarClass::MapCell, the base plan of HouseClass::
-		// RestartBaseAtConYard, the lighting of a lightning storm, the
-		// display call of TacticalClass::JumpToPlayerBase.
-		On(0x4DF7F0, [](FootClass * self, CoordStruct coords) {
-			Note(0x4DF7F0u, self, coords.X, coords.Y, coords.Z);
-			return true;
-		});
-		On(0x522FE0, [](FootClass * self, CoordStruct coords) {
-			Note(0x522FE0u, self, coords.X, coords.Y, coords.Z);
-			return true;
-		});
+		// map's Activate of SidebarClass::AddCameo, the base plan of
+		// HouseClass::RestartBaseAtConYard, the display call of
+		// TacticalClass::JumpToPlayerBase.
 		On(0x6D04F0, [](TabClass * self, int control) {
 			Note(0x6D04F0u, self, control);
-			return true;
-		});
-		On(0x4A9890, [](DisplayClass * self, CellStruct * cell, HouseClass * house) {
-			Note(0x4A9890u, self, int{cell->X}, int{cell->Y}, house);
 			return true;
 		});
 		On(0x5054B0, [](HouseClass * self) { Note(0x5054B0u, self); });
@@ -193,7 +190,6 @@ struct Seams
 			*result = *cell;
 			return result;
 		});
-		On(0x53C280, []() { Note(0x53C280u); });
 		// teams
 		On(0x65D8E0, [](TeamTypeClass * type, int waypoint) {
 			Note(0x65D8E0u, type, waypoint);

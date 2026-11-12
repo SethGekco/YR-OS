@@ -43,30 +43,6 @@ bool TechnoClass::IsClearlyVisibleTo(HouseClass * house) const
 
 namespace {
 
-// MERGE: BuildingTypeClass::DoubleThick (+0x16B1) and TerrainPalette
-// (+0x1702), YRpp's names, are not declared in
-// src/buildingtype/buildingtypeclass.h yet. Until they are, both read
-// false (the flags an unread key leaves).
-template<class Type>
-bool DoubleThickOf(Type const * type)
-{
-	if constexpr (requires { type->DoubleThick; }) {
-		return type->DoubleThick;
-	} else {
-		return false;
-	}
-}
-
-template<class Type>
-bool TerrainPaletteOf(Type const * type)
-{
-	if constexpr (requires { type->TerrainPalette; }) {
-		return type->TerrainPalette;
-	} else {
-		return false;
-	}
-}
-
 // The cell `coords` lie in: each coordinate over 256, toward zero
 // (`cdq / and 0xFF / add / sar 8`).
 CellStruct CellOf(CoordStruct const & coords)
@@ -127,7 +103,7 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 		// The `this != null` test of the inlined building cast is kept
 		// out: `this` is never null here.
 		if (WhatAmI() == AbstractType::Building
-			&& DoubleThickOf(static_cast<BuildingClass const *>(this)->Type)) { // +0x520; +0x16B1
+			&& static_cast<BuildingClass const *>(this)->Type->DoubleThick) { // +0x520; +0x16B1
 			flags |= 6;
 		} else {
 			flags |= 4;
@@ -136,7 +112,7 @@ void TechnoClass::DrawObject(SHPStruct * shape, int frame, Point2D const * locat
 
 	LightConvertClass * convert;
 	if (WhatAmI() == AbstractType::Building
-		&& TerrainPaletteOf(static_cast<BuildingClass const *>(this)->Type)) { // +0x1702
+		&& static_cast<BuildingClass const *>(this)->Type->TerrainPalette) { // +0x1702
 		CoordStruct coords;
 		GetCoords(&coords); // slot 18
 		CellClass * const cell = MapClass::Instance.GetCellAt(CellOf(coords)); // 0x5657A0

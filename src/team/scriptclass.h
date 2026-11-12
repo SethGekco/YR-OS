@@ -13,10 +13,22 @@ struct IStream;
 class ScriptClass : public AbstractClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load), then the
+	// type goes to the swizzle manager.
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 8 (+0x20): announced as expired, out of Array, then
+	// AbstractClass's part.
+	~ScriptClass() override;
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 13 (+0x34): the base's words, then the mission line being run.
 	void ComputeCRC(CRCEngine & crc) const override;

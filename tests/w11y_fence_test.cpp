@@ -52,6 +52,7 @@ struct Standing : FakeBuilding
 			}
 		}
 		NextObject = nullptr;
+		Retire(*this); // the destructor is real (tests/fakes.h)
 	}
 	CellClass * Cell;
 };

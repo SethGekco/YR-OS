@@ -264,54 +264,72 @@ public:
 	int Updates = 0;
 };
 
+// A heap of its own for a monster (its destructor frees it with the
+// nodes' block): `count` entries in use, room for four.
+PriorityQueueClass * NewQueue(int count)
+{
+	PriorityQueueClass * const queue = static_cast<PriorityQueueClass *>(::operator new(sizeof(PriorityQueueClass)));
+	queue->Count = count;
+	queue->Capacity = 4;
+	queue->Nodes = static_cast<PriorityQueueNode **>(::operator new(5 * sizeof(PriorityQueueNode *)));
+	for (int i = 0; i < 5; ++i) {
+		queue->Nodes[i] = nullptr;
+	}
+	queue->LMost = nullptr;
+	queue->RMost = nullptr;
+	return queue;
+}
+
 void TestVeinholes()
 {
 	VeinholeMonsterClass ** const savedItems = VeinholeMonsterClass::ArrayItems;
 	int const savedCount = VeinholeMonsterClass::ArrayCount;
 	Check("veinholes: the pair is the vector's", &VeinholeMonsterClass::ArrayItems == &VeinholeMonsterClass::Array.Items
 		&& &VeinholeMonsterClass::ArrayCount == &VeinholeMonsterClass::Array.Count);
+	// The destructor (0x74C9F0) looks at the 5 x 5 cells around the
+	// monster: a map of empty cells (each the map's InvalidCell) and no
+	// surface (both byte maps are left alone).
+	std::vector<CellClass *> noCells(0x40000, nullptr);
+	MapClass::Instance.CellItems = noCells.data();
 	int gone = 0;
-	PriorityQueueClass empty{};
-	PriorityQueueClass busy{};
-	busy.Count = 2;
 
-	// DestroyAll: dead with an empty queue goes; dead with veins left and
-	// alive ones stay.
+	// DestroyAll: dead with an empty queue goes (and leaves the array, by
+	// its destructor); dead with veins left and alive ones stay.
 	Monster * const alive = new Monster(&gone);
 	Monster * const deadBusy = new Monster(&gone);
 	Monster * const deadDone = new Monster(&gone);
-	alive->Queue = &empty;
-	deadBusy->Queue = &busy;
+	alive->Queue = NewQueue(0);
+	deadBusy->Queue = NewQueue(2);
 	deadBusy->IsDead = true;
-	deadDone->Queue = &empty;
+	deadDone->Queue = NewQueue(0);
 	deadDone->IsDead = true;
 	VeinholeMonsterClass * items[4] = {deadDone, alive, nullptr, deadBusy};
 	VeinholeMonsterClass::ArrayItems = items;
 	VeinholeMonsterClass::ArrayCount = 4;
 	VeinholeMonsterClass::DestroyAll();
 	Check("destroy all: the finished monster goes", gone == 1);
-	items[0] = nullptr;
+	Check("destroy all: it left the array", VeinholeMonsterClass::ArrayCount == 3 && items[0] == alive
+		&& items[1] == nullptr && items[2] == deadBusy);
 
 	// UpdateAllVeinholes: every monster is updated, then the same pass.
-	items[2] = alive;
+	Monster * const fresh = new Monster(&gone);
+	fresh->Queue = NewQueue(0);
+	items[0] = fresh;
 	items[1] = deadBusy;
+	items[2] = alive;
 	VeinholeMonsterClass::ArrayCount = 3;
-	items[0] = new Monster(&gone);
-	Monster * const fresh = static_cast<Monster *>(items[0]);
-	fresh->Queue = &empty;
 	VeinholeMonsterClass::UpdateAllVeinholes();
 	Check("update all: every monster updated once", alive->Updates == 1 && deadBusy->Updates == 1
 		&& fresh->Updates == 1 && gone == 1);
-	busy.Count = 0;
+	deadBusy->Queue->Count = 0;
 	VeinholeMonsterClass::UpdateAllVeinholes();
 	Check("update all: the dead one goes once its queue is empty", gone == 2 && alive->Updates == 2
 		&& fresh->Updates == 2);
-	items[1] = nullptr;
+	Check("update all: it left the array", VeinholeMonsterClass::ArrayCount == 2 && items[0] == fresh
+		&& items[1] == alive);
 
 	// DeleteAll: every monster goes and the vector is emptied. A borrowed
 	// block is not freed.
-	VeinholeMonsterClass::ArrayItems = items;
-	VeinholeMonsterClass::ArrayCount = 3;
 	VeinholeMonsterClass::Array.IsAllocated = false;
 	VeinholeMonsterClass::Array.Capacity = 4;
 	VeinholeMonsterClass::DeleteAll();
@@ -331,6 +349,7 @@ void TestVeinholes()
 	VeinholeMonsterClass::DeleteAll();
 	Check("delete all: nothing to delete", gone == 5);
 
+	MapClass::Instance.CellItems = nullptr;
 	VeinholeMonsterClass::ArrayItems = savedItems;
 	VeinholeMonsterClass::ArrayCount = savedCount;
 }

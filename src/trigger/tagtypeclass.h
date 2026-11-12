@@ -11,17 +11,43 @@ class TriggerTypeClass;
 // followed by the repeat kind and the chain of trigger types it fires
 // (linked through TriggerTypeClass::NextTrigger). Converted from gamemd
 // 0x6E5E70 (FindByNameOrID), 0x6E5DD0 / 0x6E5E00 / 0x6E62E0 / 0x6E6220 /
-// 0x6E6250 / 0x6E6280 / 0x6E62B0 and the constructor 0x6E5B60. The
-// destructor (0x6E5CA0) is not converted: it deletes the chained trigger
-// types and the tags of the type, and tests link stack objects into those
-// chains.
+// 0x6E6250 / 0x6E6280 / 0x6E62B0, the constructor 0x6E5B60 and (wave 12t)
+// the destructor 0x6E5CA0, which deletes the chained trigger types and the
+// tags of the type: tests keep those on the heap.
 class TagTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
+	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
+	// seam) and FirstTrigger goes to the swizzle manager.
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 8 (+0x20): the death is announced; every chained trigger type
+	// is unlinked and deleted, then every tag of this type; the type leaves
+	// NotifyInvalidType and Array.
+	~TagTypeClass() override;
+
+	// Slot 25 (+0x64): the type's line of [Tags] (keyed by ID; the INI's
+	// cached section forgotten first): the persistence (atoi of the first
+	// field), the Name (48 characters; empty without the field) and the
+	// first trigger type (TriggerTypeClass::FindOrAllocate). False without
+	// the line. AbstractTypeClass's keys are not read.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Reads every tag type the keys of [Tags] name whose line is not empty
+	// (FindOrAllocate, the hex value of the key handed to the swizzle
+	// manager as the type's old address, then slot 25). A __fastcall with
+	// the file in ECX.
+	static void LoadFromINIList(INIClass * ini);
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Every tag type: the DynamicVectorClass<TagTypeClass*> at 0xB0E780.
 	// ArrayItems and ArrayCount are references into it, kept for the

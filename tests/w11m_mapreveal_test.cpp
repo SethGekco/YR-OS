@@ -10,9 +10,9 @@
 // functions use (CellClass::InitLightConvert, AdjustTiberium,
 // GetContainedTiberiumValue, RecalcAttributes, SetWallOwner, the tag's
 // line-event questions, DisplayClass::RemoveAllSight and UpdateAllSight)
-// are separately verified; AnimClass's deleting destructor is a seam
-// (0x426590) whose handler here does what its body (0x4228E0) does to the
-// list.
+// are separately verified; AnimClass's destructor (0x426590) is real since
+// wave 12a: the animations are made with new, and a class of the test's own
+// records which went (the destructor itself takes each off the list).
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
@@ -25,6 +25,7 @@
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
 #include "types/tiberiumclass.h"
+#include "rules/rulesclass.h"
 
 #include <vector>
 
@@ -266,6 +267,12 @@ void TestReveal()
 
 std::vector<AnimClass *> deleted;
 
+// An animation that says when it goes.
+struct Recorded : AnimClass
+{
+	~Recorded() override { deleted.push_back(this); }
+};
+
 struct Overlays
 {
 	Overlays()
@@ -333,32 +340,16 @@ void TestOverpass()
 	columnTag.FirstTrigger = &upright;
 
 	// Three animations, the first and the last tile animations.
-	static AnimClass anims[3];
-	anims[0].DeleteOnMapCleanup = true;
-	anims[2].DeleteOnMapCleanup = true;
+	AnimClass * const anims[3] = {new Recorded, new Recorded, new Recorded};
+	anims[0]->DeleteOnMapCleanup = true;
+	anims[2]->DeleteOnMapCleanup = true;
 	int const animsBefore = AnimClass::Array.Count;
-	for (AnimClass & anim : anims) {
-		AnimClass::Array.AddItem(&anim);
+	for (AnimClass * anim : anims) {
+		AnimClass::Array.AddItem(anim);
 	}
-	Pending::Handler destructor(0x426590, [](AnimClass * self, unsigned flags) {
-		if (flags != 1u) {
-			return;
-		}
-		deleted.push_back(self);
-		// What 0x4228E0 does to the list: the animation is taken out.
-		for (int i = 0; i < AnimClass::Array.Count; ++i) {
-			if (AnimClass::Array.Items[i] == self) {
-				for (int j = i + 1; j < AnimClass::Array.Count; ++j) {
-					AnimClass::Array.Items[j - 1] = AnimClass::Array.Items[j];
-				}
-				--AnimClass::Array.Count;
-				break;
-			}
-		}
-	});
 
 	auto plant = [&] {
-		AnimClass * const someone = &anims[1];
+		AnimClass * const someone = anims[1];
 		for (int y = 0; y < World::Side; ++y) {
 			for (int x = 0; x < World::Side; ++x) {
 				CellClass & cell = world.At(x, y);
@@ -398,9 +389,9 @@ void TestOverpass()
 	plant();
 	int const worth = map.Overpass(false);
 
-	Check("overpass: the tile animations are deleted, the other kept", deleted.size() == 2 && deleted[0] == &anims[0]
-		&& deleted[1] == &anims[2] && AnimClass::Array.Count == animsBefore + 1
-		&& AnimClass::Array.Items[animsBefore] == &anims[1]);
+	Check("overpass: the tile animations are deleted, the other kept", deleted.size() == 2 && deleted[0] == anims[0]
+		&& deleted[1] == anims[2] && AnimClass::Array.Count == animsBefore + 1
+		&& AnimClass::Array.Items[animsBefore] == anims[1]);
 	// The ore as it lies: 25 credits times (frame 5 + 1), three cells.
 	CheckIs("overpass: the ore's worth as it lies", worth, 3 * 25 * 6);
 	Check("overpass: the ore is left as it lies", world.At(5, 6).OverlayData == 5 && world.At(6, 6).OverlayData == 5);
@@ -410,12 +401,21 @@ void TestOverpass()
 		for (int x = 0; x < World::Side; ++x) {
 			CellClass const & cell = world.At(x, y);
 			bool const walked = Walked(x, y);
-			ok = ok && (walked ? cell.unknown_30 == nullptr : cell.unknown_30 == &anims[1]);
+			ok = ok && (walked ? cell.unknown_30 == nullptr : cell.unknown_30 == anims[1]);
 			ok = ok && ((cell.Flags & AnimAttached) != 0) == !walked;
 			ok = ok && (walked ? cell.Intensity != 0x1234 : cell.Intensity == 0x1234 && cell.Ambient == 77);
 		}
 	}
 	Check("overpass: the walked cells lose their object, AnimAttached and their light", ok);
+	// The kept animation goes too (off the list by itself), the cells
+	// forget it first.
+	for (int y = 0; y < World::Side; ++y) {
+		for (int x = 0; x < World::Side; ++x) {
+			world.At(x, y).unknown_30 = nullptr;
+		}
+	}
+	delete anims[1];
+	Check("overpass: the list as it was", AnimClass::Array.Count == animsBefore);
 
 	// The light is InitLightConvert(none, 0x10000, 0, 1000, 1000, 1000): a
 	// second call with those numbers changes nothing.
@@ -476,12 +476,20 @@ void TestOverpass()
 		}
 	}
 	world.Reset();
+	// The trigger type destructors (wave 12t) delete their chains: the
+	// static events are unlinked first.
+	bothType.FirstEvent = nullptr;
+	verticalType.FirstEvent = nullptr;
 }
 
 } // namespace
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestReshroud();

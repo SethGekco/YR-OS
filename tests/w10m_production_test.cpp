@@ -239,6 +239,7 @@ struct Placed : FakeBuilding
 		IsAlive = true;
 		InLimbo = false;
 	}
+	~Placed() override { Retire(*this); } // the destructor is real (tests/fakes.h)
 };
 
 void TestSupers()

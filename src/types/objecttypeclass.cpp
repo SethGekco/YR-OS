@@ -4,23 +4,13 @@
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
 #include "scenario/scenarioclass.h"
+#include "theater/theater.h"
 
 #include <cstdio>
 
 #include <cstring>
 
 DynamicVectorClass<ObjectTypeClass *> ObjectTypeClass::Array;
-
-namespace {
-
-// Theater::Array[n].Extension and .Letter[0], the bytes at 0x7E1BC6 and
-// 0x7E1BCE + 0x70 * n in the executable. theater/theater.cpp (the lower
-// range's) fills only the IDs of that table so far, so they are repeated
-// here. MERGE: read Theater::Array once it carries them.
-char const * const TheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
-char const TheaterLetters[6] = {'T', 'A', 'U', 'D', 'N', 'L'};
-
-} // namespace
 
 // gamemd 0x5F7090 ObjectTypeClass::ObjectTypeClass(char const *)
 ObjectTypeClass::ObjectTypeClass(char const * id)
@@ -252,7 +242,7 @@ void ObjectTypeClass::LoadTheaterImage()
 		if (theater >= 0 && theater < 6) {
 			std::strcpy(name, ImageFile);
 			std::strcat(name, ".");
-			std::strcat(name, TheaterExtensions[theater]);
+			std::strcat(name, Theater::Array[theater].Extension); // 0x7E1BC6 + 0x70 * n
 		}
 	} else if (NewTheater && ScenarioClass::Instance->Theater != -1) {
 		// ImageName_SetTheaterLetter (0x5F96B0) inlined, with the same
@@ -268,7 +258,7 @@ void ObjectTypeClass::LoadTheaterImage()
 		}
 		if ((first == 'g' || first == 'n' || first == 'c' || first == 'y') && (second == 'a' || second == 't')) {
 			if (theater >= 0 && theater < 6) {
-				name[1] = TheaterLetters[theater];
+				name[1] = Theater::Array[theater].Letter[0]; // 0x7E1BCE + 0x70 * n
 			}
 		}
 	}

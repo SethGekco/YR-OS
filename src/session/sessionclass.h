@@ -85,6 +85,10 @@ public:
 	int Color2 = 0;               // +0x180  -2 for a random colour, -1 for a chosen one
 	int Side = 0;                 // +0x184
 	int Side2 = 0;                // +0x188  -2 for a random side, -1 for a chosen one
+	// YRpp's name: the most players the game takes; the game's setup
+	// (0x52BA60) copies RulesClass::Players ([Maximums]) into it, and
+	// MPGameModeClass::CreateMPTeams makes one team per player.
+	int MPlayerMax = 0;           // +0x310  0xA8B548
 	// (?) Whether a new chat line types itself out in a LAN game
 	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
 	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.

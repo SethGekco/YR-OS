@@ -18,7 +18,6 @@
 #include "messagelist/messagelistclass.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "pending/seams_execute.h"
-#include "pending/seams_middle.h"
 #include "platform/wprintf.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -60,42 +59,6 @@ void Announce(HouseClass const * house, WideChar const * line)
 {
 	int const timeout = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0)); // +0x14C0; 0x7E27F8
 	MessageListClass::Instance.AddMessage(nullptr, 0, line, house->Type->ColorSchemeIndex, 0x4046, timeout, false); // 0xA8BC60; type +0xC0
-}
-
-// MERGE: RulesClass::AlliesAllowed (+0x14B5, [MultiplayerDialogSettings]
-// AlliesAllowed), RulesClass::Paranoid (+0x17E0, [AI] Paranoid) and
-// ScenarioClass::TeamsPresent (+0x11E0; YRpp's names) are not declared in
-// the upper range's headers yet. Nothing can have set a flag that does not
-// exist, so until then each reads as clear; the helpers take effect by
-// themselves once the headers declare the fields.
-template<class Rules>
-bool AlliesAllowedOf(Rules const * rules)
-{
-	if constexpr (requires { rules->AlliesAllowed; }) {
-		return rules->AlliesAllowed;
-	} else {
-		return false;
-	}
-}
-
-template<class Rules>
-bool ParanoidOf(Rules const * rules)
-{
-	if constexpr (requires { rules->Paranoid; }) {
-		return rules->Paranoid;
-	} else {
-		return false;
-	}
-}
-
-template<class Scenario>
-bool TeamsPresentOf(Scenario const * scenario)
-{
-	if constexpr (requires { scenario->TeamsPresent; }) {
-		return scenario->TeamsPresent;
-	} else {
-		return false;
-	}
 }
 
 // The cell of a position in leptons, each part divided by 256 toward zero.
@@ -166,12 +129,12 @@ void HouseClass::MakeEnemy(HouseClass * other, bool announce)
 void HouseClass::AllyAIHouses()
 {
 	// The rules' flag is read before the game mode is asked.
-	bool const alliesAllowed = AlliesAllowedOf(RulesClass::Instance); // +0x14B5
+	bool const alliesAllowed = RulesClass::Instance->AlliesAllowed; // +0x14B5
 	MPGameModeClass * const mode = SessionClass::Instance.MPGameMode; // 0xA8B23C
 	if (!((mode != nullptr && mode->vt_entry_04()) || alliesAllowed)) { // slot 1
 		return;
 	}
-	if (TeamsPresentOf(ScenarioClass::Instance)) { // +0x11E0
+	if (ScenarioClass::Instance->TeamsPresent) { // +0x11E0
 		return;
 	}
 	// The count is read again after every step, as the original does.
@@ -223,7 +186,7 @@ void HouseClass::MakeAlly(HouseClass * other, bool announce)
 	// While a scenario is being set up only the cooperative campaign
 	// (mode 4) goes on.
 	if (SessionClass::Instance.GameMode == 4 || Unsorted::ScenarioInit == 0) {
-		if (IsControlledByHuman() && ParanoidOf(RulesClass::Instance) && !other->Type->MultiplayPassive // +0x17E0; +0x1A6
+		if (IsControlledByHuman() && RulesClass::Instance->Paranoid && !other->Type->MultiplayPassive // +0x17E0; +0x1A6
 			&& SessionClass::Instance.GameMode != 0) {
 			AllyAIHouses();
 		}
@@ -395,14 +358,14 @@ void HouseClass::ChronoWarpForcesTo(CellStruct cell)
 		bool warped;
 		if (kind == AbstractType::Unit) {
 			// FootClass slot 322 (+0x508), ChronoWarpTo: 0x4DF7F0 for a
-			// vehicle. MERGE: the lower range's slot is not declared yet.
-			warped = Seam::FootClass_ChronoWarpTo(foot, centre);
+			// vehicle.
+			warped = foot->ChronoWarpTo(centre);
 		} else {
 			// Infantry stands on a free spot of the cell (0x481180); its
 			// own slot 322 body is 0x522FE0.
 			CoordStruct spot;
 			MapClass::Instance.GetCellAt(candidate)->FindInfantrySubposition(&spot, centre, false, false, false);
-			warped = Seam::InfantryClass_ChronoWarpTo(foot, spot);
+			warped = foot->ChronoWarpTo(spot); // slot 322
 		}
 		if (warped) {
 			++spread;

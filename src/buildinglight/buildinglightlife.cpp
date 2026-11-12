@@ -12,30 +12,6 @@ DynamicVectorClass<BuildingLightClass *> & BuildingLightClass::Array = InitialVa
 
 namespace {
 
-// MERGE: RulesClass::SpotlightMovementRadius (+0x788) and
-// SpotlightLocationRadius (+0x78C), YRpp's names, are not declared in
-// src/rules/rulesclass.h yet. Until they are, both read 0, the value an
-// unread key leaves there.
-template<class Rules>
-int MovementRadiusOf(Rules const * rules)
-{
-	if constexpr (requires { rules->SpotlightMovementRadius; }) {
-		return rules->SpotlightMovementRadius;
-	} else {
-		return 0;
-	}
-}
-
-template<class Rules>
-int LocationRadiusOf(Rules const * rules)
-{
-	if constexpr (requires { rules->SpotlightLocationRadius; }) {
-		return rules->SpotlightLocationRadius;
-	} else {
-		return 0;
-	}
-}
-
 // The point `radius` leptons ahead of `owner` along its facing, at its
 // height. The x87 work of the executable step by step: the facing word,
 // sign-extended, less 0x3FFF, times the double at 0x7E2810 (-2 pi /
@@ -66,9 +42,9 @@ BuildingLightClass::BuildingLightClass(TechnoClass * owner)
 		return;
 	}
 	// MoveAround in line.
-	Destination = AheadOf(owner, LocationRadiusOf(RulesClass::Instance));  // +0xC4; rules +0x78C
+	Destination = AheadOf(owner, RulesClass::Instance->SpotlightLocationRadius);  // +0xC4; rules +0x78C
 	CoordStruct const destination = Destination;
-	Origin = AheadOf(owner, -MovementRadiusOf(RulesClass::Instance));      // +0xB8; rules +0x788
+	Origin = AheadOf(owner, -RulesClass::Instance->SpotlightMovementRadius);      // +0xB8; rules +0x788
 	SetLocation(destination); // slot 109
 	CoordStruct const where = Location; // +0x9C
 	// ObjectClass's body directly, then what BuildingLightClass's own slot
@@ -150,9 +126,9 @@ void BuildingLightClass::ComputeCRC(CRCEngine & crc) const
 // (Ghidra's FUN_00436A40. Named by behavior.)
 void BuildingLightClass::MoveAround(TechnoClass const * owner)
 {
-	Destination = AheadOf(owner, LocationRadiusOf(RulesClass::Instance)); // +0xC4; rules +0x78C
+	Destination = AheadOf(owner, RulesClass::Instance->SpotlightLocationRadius); // +0xC4; rules +0x78C
 	CoordStruct const destination = Destination;
-	Origin = AheadOf(owner, -MovementRadiusOf(RulesClass::Instance));     // +0xB8; rules +0x788
+	Origin = AheadOf(owner, -RulesClass::Instance->SpotlightMovementRadius);     // +0xB8; rules +0x788
 	SetLocation(destination); // slot 109
 }
 
@@ -170,11 +146,11 @@ int BuildingLightClass::GetStrayStep() const
 	double sum = FPU::Chop_Add(FPU::Chop_Multiply(dy, dy), FPU::Chop_Multiply(dz, dz));
 	sum = FPU::Chop_Add(sum, FPU::Chop_Multiply(dx, dx));
 	int const distance = FPU::Ftol(Math::sqrt(sum));
-	int const inner = LocationRadiusOf(RulesClass::Instance); // +0x78C
+	int const inner = RulesClass::Instance->SpotlightLocationRadius; // +0x78C
 	if (distance < inner) {
 		return 0;
 	}
-	int const step = (MovementRadiusOf(RulesClass::Instance) - inner) / 10; // +0x788
+	int const step = (RulesClass::Instance->SpotlightMovementRadius - inner) / 10; // +0x788
 	// The original divides by a step of zero (radii fewer than ten
 	// leptons apart); here that answers 0.
 	if (step == 0) {

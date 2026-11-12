@@ -267,3 +267,81 @@ void TagTypeClass::SaveToINIList(INIClass * ini)
 		ArrayItems[i]->SaveToINI(ini); // slot 26 (+0x68)
 	}
 }
+
+#include "pending/seams_team.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/tagclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x6E6410 TagTypeClass::Load(IStream *)
+long TagTypeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstTrigger)); // +0xA0; 0x6CF240 on 0xB0C110
+	return 0;
+}
+
+// gamemd 0x6E5CA0 TagTypeClass::~TagTypeClass()
+// gamemd 0x6E64C0 TagTypeClass::~TagTypeClass() (deleting)
+TagTypeClass::~TagTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// The chain is taken off the type first, so the death of each trigger
+	// type finds no FirstTrigger to move on; each link is unlinked before
+	// it is deleted (slot 8, the deleting destructor).
+	TriggerTypeClass * link = FirstTrigger; // +0xA0
+	FirstTrigger = nullptr;
+	while (link != nullptr) {
+		TriggerTypeClass * const next = link->NextTrigger; // +0xA8
+		link->NextTrigger = nullptr;
+		delete link;
+		link = next;
+	}
+	// Every tag of this type; a deleted tag leaves the array, so the same
+	// index is looked at again. The array and its count are read again
+	// on every pass. Quirk kept: the announcement above already took this
+	// type off every tag in NotifyInvalidType (TagClass::PointerExpired
+	// nulls Type, marks the tag destroyed and queues it in
+	// DestroyedObjects), so the walk normally finds none.
+	for (int i = 0; i < TagClass::Array.Count; ++i) { // 0xB0E730
+		TagClass * const tag = TagClass::Array.Items[i]; // 0xB0E724
+		if (tag->Type == this) { // +0x24
+			delete tag;
+			--i;
+		}
+	}
+	// DynamicVectorClass::RemoveItem inlined after each search (slot 4).
+	AbstractClass * const self = this;
+	int index = PointerExpiredNotification::NotifyInvalidType.Array.FindItemIndex(self); // 0xB0F670
+	if (index != -1 && index < PointerExpiredNotification::NotifyInvalidType.Array.Count) {
+		PointerExpiredNotification::NotifyInvalidType.Array.RemoveItem(index);
+	}
+	TagTypeClass * const type = this;
+	index = Array.FindItemIndex(type); // 0xB0E780
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// AbstractTypeClass's destructor (0x4109C0) follows.
+}
+
+void TagTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x9C, static_cast<unsigned>(Persistence));
+	Put32(image, 0xA0, IdOf(FirstTrigger));
+}
+
+void TagTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x98));
+	Persistence = static_cast<int>(Get32(image, 0x9C));
+	FirstTrigger = FromId<TriggerTypeClass>(Get32(image, 0xA0));
+}

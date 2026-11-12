@@ -15,6 +15,7 @@
 #include "graphics/surface.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
+#include "w12a_typerules.h"
 
 using namespace W10a;
 
@@ -22,8 +23,15 @@ namespace {
 
 CellStruct Footprint[5] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0x7FFF, 0x7FFF}};
 
-// RecalcAttributes reads the overlay type of overlay 239: 240 types.
-OverlayTypeClass overlayTypes[240];
+// RecalcAttributes reads the overlay type of overlay 239: 240 types. Made
+// on first use: a static made while main runs goes before the
+// announcement lists its destructor (0x5FEF30) tells, which a
+// namespace-scope array would outlive.
+OverlayTypeClass * OverlayTypes()
+{
+	static OverlayTypeClass types[240];
+	return types;
+}
 OverlayTypeClass * overlayItems[240];
 
 struct Site
@@ -40,8 +48,8 @@ struct Site
 		// cell (6, 6).
 		Building.Location = CoordStruct{6 * 256 + 138, 6 * 256 + 148, 0};
 		for (int i = 0; i < 240; ++i) {
-			overlayItems[i] = &overlayTypes[i];
-			overlayTypes[i].ArrayIndex = i;
+			overlayItems[i] = &OverlayTypes()[i];
+			OverlayTypes()[i].ArrayIndex = i;
 		}
 	}
 	~Site()
@@ -182,6 +190,7 @@ void Test_Crate(World & world, bool money)
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	static World world;
 	Test_Rubble(world);
 	Test_NoRubble(world);

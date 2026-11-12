@@ -1,12 +1,24 @@
 #include "linetrail/linetrail.h"
 
 #include "game/gameoptionsclass.h"
+#include "graphics/surface.h"
 #include "object/objectclass.h"
-#include "runtime/pending.h"
+#include "tactical/tacticalclass.h"
 
 #include <new>
 
 DynamicVectorClass<LineTrail *> LineTrail::Array;
+
+namespace {
+
+// Whether a node is still at the zero position (the CoordStruct at
+// 0xABCB50, compared X, Y, Z).
+bool AtZero(CoordStruct const & position)
+{
+	return position.X == 0 && position.Y == 0 && position.Z == 0;
+}
+
+} // namespace
 
 // gamemd 0x556A20 LineTrail::LineTrail()
 LineTrail::LineTrail()
@@ -103,10 +115,44 @@ void LineTrail::UpdateAll()
 	}
 }
 
-// pending 0x556C00 LineTrail::Draw() (?)
+// gamemd 0x556C00 LineTrail::Draw() (?)
 void LineTrail::Draw()
 {
-	Pending::Call<void>(0x556C00, this);
+	int const newest = ActiveSlot; // +0x0C
+	LineTrailNode const * previous = &Trails[newest];
+	int slot = newest + 1;
+	if (slot >= 32) {
+		slot = 0;
+	}
+	if (AtZero(previous->Position)) {
+		return;
+	}
+	while (previous->Value != 0) {
+		LineTrailNode const * const current = &Trails[slot];
+		if (AtZero(current->Position)) {
+			return;
+		}
+		// Deliberate guard: the original converts through a null view (a
+		// fault); nothing more is drawn.
+		if (TacticalClass::Instance == nullptr) {
+			return;
+		}
+		Point2D from;
+		Point2D to;
+		TacticalClass::Instance->CoordsToClient(&previous->Position, &from); // 0x887324; 0x6D2140, the answer not read
+		TacticalClass::Instance->CoordsToClient(&current->Position, &to);
+		int const fromZ = -2 - TacticalClass::AdjustForZ(previous->Position.Z); // 0x6D20E0
+		int const toZ = -2 - TacticalClass::AdjustForZ(current->Position.Z);
+		DSurface::DrawBlendedLine_AZ(DSurface::Composite, &DSurface::ViewBounds, &from, &to, &Color, previous->Value,
+			fromZ, toZ); // 0x88731C, 0x886FA0; 0x4BEAC0
+		if (++slot >= 32) {
+			slot = 0;
+		}
+		if (slot == ActiveSlot) {
+			return;
+		}
+		previous = current;
+	}
 }
 
 // gamemd 0x556DF0 LineTrail::DeleteAll()

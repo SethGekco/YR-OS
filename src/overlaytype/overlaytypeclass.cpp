@@ -4,6 +4,7 @@
 #include "cell/cellclass.h"
 #include "graphics/shpstruct.h"
 #include "types/technotypeclass.h"
+#include "theater/theater.h"
 
 DynamicVectorClass<OverlayTypeClass *> OverlayTypeClass::Array;
 OverlayTypeClass **& OverlayTypeClass::ArrayItems = OverlayTypeClass::Array.Items;
@@ -54,6 +55,19 @@ OverlayTypeClass::OverlayTypeClass(char const * id)
 			break;
 		}
 	}
+}
+
+// gamemd 0x5FEF30 OverlayTypeClass::~OverlayTypeClass() (deleting)
+OverlayTypeClass::~OverlayTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	OverlayTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// ObjectTypeClass::~ObjectTypeClass (0x5F7400) follows.
 }
 
 // gamemd 0x5FE4C0 OverlayTypeClass::GetFoundationData(bool) const
@@ -156,16 +170,6 @@ void OverlayTypeClass::ComputeCRC(CRCEngine & crc) const
 
 #include <cstring>
 
-namespace {
-
-// Theater::Array[n].Extension, the bytes at 0x7E1BC6 + 0x70 * n in the
-// executable, repeated as types/objecttypeclass.cpp and
-// smudge/smudgetypeclass.cpp do. MERGE: read Theater::Array once it
-// carries them.
-char const * const OverlayTheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
-
-} // namespace
-
 // gamemd 0x5FEDE0 OverlayTypeClass::GetImage() const
 SHPStruct * OverlayTypeClass::GetImage() const
 {
@@ -189,7 +193,7 @@ SHPStruct * OverlayTypeClass::GetImage() const
 		int const theater = ScenarioClass::Instance->Theater; // +0x1258
 		if (theater >= 0 && theater < 6) {
 			std::strcat(name, ".");
-			std::strcat(name, OverlayTheaterExtensions[theater]);
+			std::strcat(name, Theater::Array[theater].Extension); // 0x7E1BC6 + 0x70 * n
 		}
 	} else if (self->NewTheater) { // +0x237
 		// _makepath(name, null, null, ImageFile, ".SHP"), then the theater's

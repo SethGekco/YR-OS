@@ -4,6 +4,12 @@
 
 namespace Seam {
 
+// pending 0x4BA5A0 DSurface::DSurface(int, int, bool, bool)
+Surface * DSurface_New(int width, int height, bool system, bool video)
+{
+	return Pending::Call<Surface *>(0x4BA5A0, width, height, system, video);
+}
+
 // pending 0x4AF2A0 sub_4AF2A0(Surface *, ConvertClass *, Surface *, RectangleStruct *, Point2D *, RectangleStruct *, int, int, int, int, int, int, int)
 void sub_4AF2A0(Surface * destination, ConvertClass * convert, Surface * source, RectangleStruct * sourceRect,
 	Point2D * where, RectangleStruct * clip, int flags, int blitter, int word7, int word8, int word9, int word10,
@@ -26,12 +32,6 @@ void CC_Draw_Shape(Surface * surface, ConvertClass * convert, SHPStruct * shape,
 CellStruct * DisplayClass_sub_4A91B0(DisplayClass * self, CellStruct * result, CellStruct const * cell)
 {
 	return Pending::Call<CellStruct *>(0x4A91B0, self, result, cell);
-}
-
-// pending 0x4A9890 DisplayClass::MapCell(CellStruct *, HouseClass *)
-bool DisplayClass_MapCell(DisplayClass * self, CellStruct * cell, HouseClass * house)
-{
-	return Pending::Call<bool>(0x4A9890, self, cell, house);
 }
 
 // pending 0x5FF850 SpotlightClass::Draw()

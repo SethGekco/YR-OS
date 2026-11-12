@@ -20,6 +20,7 @@
 #include "session/sessionclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "types/tiberiumclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <vector>
@@ -69,6 +70,7 @@ bool Same(CoordStruct const & a, CoordStruct const & b)
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	int const savedLevelHeight = Unsorted::LevelHeight;
 	Unsorted::LevelHeight = 104;
 

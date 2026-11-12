@@ -174,6 +174,7 @@ unsigned short XSurface::GetPixelClip(Point2D const & point, RectangleStruct con
 Surface *& DSurface::Primary = ScreenSurface::Primary;     // 0x887308
 Surface *& DSurface::Alternate = ScreenSurface::Alternate; // 0x887310
 Surface * DSurface::Temp = nullptr;                        // 0x887314
+Surface * DSurface::Composite = nullptr;                   // 0x88731C
 
 // gamemd 0x7BBAF0 XSurface::CopyFromWhole(Surface *, bool, bool)
 bool XSurface::CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
@@ -235,6 +236,13 @@ void PutLinePixel(unsigned char * at, int bytesPerPixel, unsigned color)
 }
 
 } // namespace
+
+// gamemd 0x7BA5E0 XSurface::DrawLine(Point2D *, Point2D *, COLORREF)
+bool XSurface::DrawLine(Point2D const * start, Point2D const * end, unsigned color)
+{
+	RectangleStruct whole;
+	return XSurface::DrawLineEx(GetRect(&whole), start, end, color); // slot 30; 0x7BA610
+}
 
 // gamemd 0x7BA610 XSurface::DrawLineEx(RectangleStruct *, Point2D *, Point2D *, COLORREF)
 bool XSurface::DrawLineEx(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color)
@@ -309,6 +317,37 @@ bool XSurface::DrawLineEx(RectangleStruct const * clip, Point2D const * start, P
 	}
 	Unlock(); // slot 24
 	return true;
+}
+
+// gamemd 0x7BB920 XSurface::FillCircle(int, int, int, RectangleStruct, unsigned) (?)
+// (from the disassembly; the pseudocode loses the stack slots the original
+// reuses for the points)
+void XSurface::FillCircle(int x, int y, int radius, RectangleStruct clip, unsigned color)
+{
+	int a = radius;
+	int b = 0;
+	int decision = 3 - 2 * radius;
+	do {
+		Point2D start{x - a, y + b};
+		Point2D end{x + a, y + b};
+		DrawLineEx(&clip, &start, &end, color); // slot 11
+		start = Point2D{x - b, y + a};
+		end = Point2D{x + b, y + a};
+		DrawLineEx(&clip, &start, &end, color);
+		start = Point2D{x - a, y - b};
+		end = Point2D{x + a, y - b};
+		DrawLineEx(&clip, &start, &end, color);
+		start = Point2D{x - b, y - a};
+		end = Point2D{x + b, y - a};
+		DrawLineEx(&clip, &start, &end, color);
+		if (decision < 0) {
+			decision += 6 + 4 * b;
+		} else {
+			decision += 10 + 4 * (b - a);
+			--a;
+		}
+		++b;
+	} while (a >= b);
 }
 
 // gamemd 0x7BADC0 XSurface::DrawRectEx(RectangleStruct *, RectangleStruct *, int)

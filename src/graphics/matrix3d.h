@@ -23,6 +23,14 @@ struct Matrix3D
 };
 static_assert(sizeof(Matrix3D) == 0x30);
 
+// The voxel camera's transform (YRpp Matrix3D::VoxelDefaultMatrix): a
+// zero-initialized global at 0xB44318 that start-up code fills.
+extern Matrix3D VoxelDefaultMatrix;
+
+// (?) Copies VoxelDefaultMatrix to `result` and returns it (the result in
+// ECX, no other argument). Named by behavior.
+Matrix3D * GetVoxelDefaultMatrix(Matrix3D * result);
+
 // The 21 slope matrices voxel bodies are tilted by on ramped cells; a
 // zero-initialized table at 0xB45188 filled at start-up. Name from YRpp.
 extern Matrix3D VoxelRampMatrix[21];

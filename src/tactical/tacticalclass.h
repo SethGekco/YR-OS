@@ -211,6 +211,13 @@ public:
 	// Each answer is written to `result` where there is one.
 	int GetSelectableCount() const;
 	static ObjectClass * GetSelectable(int index);
+
+	// Enters `object`, drawn at view position (`x`, `y`), in
+	// TacticalSelectables: while fewer than 500 are entered and the point
+	// lies within 32 pixels of the view (DSurface::ViewBounds' width and
+	// height, inclusive), the entry is the object with the point moved to
+	// the map (TacticalPos added) and true is answered; else false.
+	bool AddSelectable(ObjectClass * object, int x, int y);
 	void GetTacticalCoord1(Point2D * result) const;
 	void GetTacticalCoord1InView(Point2D * result) const;
 	unsigned char GetSlopeIndexAt(CoordStruct const * coords) const;

@@ -42,6 +42,11 @@ public:
 	// Loading fills Image: the original is not const.
 	SHPStruct * GetImage() const override;
 
+	// (?) A DemandLoad, FreeLoad type frees the picture it loaded
+	// (ImageAllocated cleared); what an animation's destructor does to its
+	// type. Named by behavior (0x428DE0).
+	void FreeLoadedImage();
+
 	// Slot 40 (+0xA0), YRpp Load2DArt (YRpp gives no parameter; the
 	// executable's ret 4 takes the theater): unless DemandLoad, a Theater
 	// type loads through ObjectTypeClass::LoadTheaterImage and any other
@@ -85,6 +90,7 @@ public:
 	bool Bouncer = false;            // +0x35A
 	bool ShouldUseCellDrawer = false; // +0x35C  YRpp's name: drawn with the palette and light of the cell (or building) it stands on
 	bool DemandLoad = false;         // +0x35E  the picture is loaded on the first GetImage (YRpp: not read from the INI)
+	bool FreeLoad = false;           // +0x35F  YRpp's name: a picture loaded on demand is freed with its animation (not read from the INI)
 	bool Normalized = false;         // +0x362
 	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn
 	bool Scorch = false;             // +0x36B

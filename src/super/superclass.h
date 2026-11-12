@@ -95,6 +95,9 @@ public:
 	// it is charging or draining.
 	bool CanFire() const;
 
+	// Whether the weapon needs power: its type's IsPowered.
+	bool IsPowered() const;
+
 	// Whether the sidebar tab should flash: the weapon can fire and the
 	// type's FlashSidebarTabFrames have not passed since it became ready
 	// (-1 flashes forever, 0 never).

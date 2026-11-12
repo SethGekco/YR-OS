@@ -134,6 +134,8 @@ CellStruct * HouseClass::WhereToGo(CellStruct * result, TechnoClass * techno)
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "game/globals.h"
+#include "session/sessionclass.h"
 
 // gamemd 0x50E3A0 HouseClass::CoordAlong(CoordStruct *, CoordStruct const &, DirStruct const &, int) (?)
 CoordStruct * HouseClass::CoordAlong(CoordStruct * result, CoordStruct const & from, DirStruct const & facing,
@@ -209,6 +211,39 @@ int HouseClass::WhichZone(CoordStruct const & coords) const
 		return 4;
 	}
 	return 2;
+}
+
+// gamemd 0x50A490 HouseClass::ForgetBaseNode(BuildingClass *) (?)
+void HouseClass::ForgetBaseNode(BuildingClass * building)
+{
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return;
+	}
+	DynamicVectorClass<BaseNodeClass> & nodes = Base.BaseNodes; // +0x5704 (Items +0x5708, Count +0x5714)
+	// The building's cell: each lepton coordinate divided by 256 toward
+	// zero, cut to a word.
+	short const x = static_cast<short>((building->Location.X + ((building->Location.X >> 31) & 0xFF)) >> 8); // +0x9C
+	short const y = static_cast<short>((building->Location.Y + ((building->Location.Y >> 31) & 0xFF)) >> 8); // +0xA0
+	int const type = building->Type->ArrayIndex; // +0x520; +0xDF8
+	int const count = nodes.Count;
+	for (int i = 0; i < count; ++i) {
+		BaseNodeClass & node = nodes.Items[i];
+		if (node.BuildingTypeIndex != type || node.MapCoords.X != x || node.MapCoords.Y != y) {
+			continue;
+		}
+		CellStruct const cell = node.MapCoords;
+		// The count is read again after every step.
+		for (int j = 0; j < nodes.Count; ++j) {
+			if (j != i && nodes.Items[j].MapCoords.X == cell.X && nodes.Items[j].MapCoords.Y == cell.Y) {
+				nodes.Items[j].MapCoords = CellStruct{0, 0}; // the zero cell at 0xA8EF98
+			}
+		}
+		if (building->Type->IsBaseDefense && SessionClass::Instance.GameMode != 0) { // +0x1706; 0xA8B238
+			node.BuildingTypeIndex = -1;
+			node.MapCoords = CellStruct{0, 0}; // 0xA8EF98
+		}
+		return;
+	}
 }
 
 // gamemd 0x4FD150 HouseClass::RecalcCenter() (?)

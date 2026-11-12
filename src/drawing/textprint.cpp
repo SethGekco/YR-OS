@@ -10,27 +10,6 @@
 #include <cstdarg>
 #include <cstdint>
 
-namespace {
-
-// Surface slot 7 (+0x1C), YRpp FillRectTrans(RectangleStruct *,
-// ColorStruct *, int): graphics/surface.h (the upper range's) declared it
-// during wave 10b; the call goes through this helper so that the file
-// compiles against either state of that header. MERGE: call it directly.
-template<class S>
-void Fill_Rect_Trans(S * surface, RectangleStruct const & rect, ColorStruct const & color, int opacity)
-{
-	if constexpr (requires { surface->FillRectTrans(&rect, &color, opacity); }) {
-		surface->FillRectTrans(&rect, &color, opacity);
-	} else {
-		(void)surface;
-		(void)rect;
-		(void)color;
-		(void)opacity;
-	}
-}
-
-} // namespace
-
 // gamemd 0x4A5EB0 Simple_Text_Print_Wide(Point2D *, wchar_t const *, Surface *, RectangleStruct *, Point2D *, COLORREF, COLORREF, TextPrintType, bool)
 Point2D * Simple_Text_Print_Wide(Point2D * result, WideChar const * text, Surface * surface,
 	RectangleStruct const * rect, Point2D const * position, unsigned color, unsigned backColor, unsigned style,
@@ -59,7 +38,7 @@ Point2D * Simple_Text_Print_Wide(Point2D * result, WideChar const * text, Surfac
 	if ((style & 0x8000) != 0) {
 		RectangleStruct const box{x - 1, y - 1, width + 2, height + 2};
 		ColorStruct const black{0, 0, 0};
-		Fill_Rect_Trans(surface, box, black, 0x3C); // slot 7
+		surface->FillRectTrans(&box, &black, 0x3C); // slot 7
 	} else if ((style & 0x400) != 0) {
 		RectangleStruct const box{x - 1, y - 1, width + 2, height + 2};
 		surface->FillRect(box, 0); // slot 5

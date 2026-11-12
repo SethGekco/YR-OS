@@ -4,6 +4,7 @@
 
 class HouseClass;
 class INIClass;
+struct IStream;
 class TeamTypeClass;
 class TechnoTypeClass;
 
@@ -36,6 +37,79 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
+	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
+	// seam: it resolves the UI name again) and ConditionObject, Team1 and
+	// Team2 go to the swizzle manager.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
+	// that is not a failure becomes 0 (S_OK).
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 8 (+0x20): the trigger leaves Array (no announcement: the
+	// executable's destructor tells no one), then AbstractTypeClass's part.
+	~AITriggerTypeClass() override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's part, then the condition, the
+	// global flag, the house kind and index, the tech level; the first
+	// comparator (operand, operator) only for conditions 0, 1, 4 and 7;
+	// the three weights; the skirmish and difficulty flags, the side and
+	// the base-defense flag.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 25 (+0x64): the trigger's line in [AITriggerTypes]: name, team
+	// 1, owner house, (a tech level the line's is not used for), condition,
+	// condition object, the comparators in hex, the three weights,
+	// skirmish, (one unused field), side, base defense, team 2 and the
+	// three difficulties. False without the line or when one of the first
+	// seven fields is missing. The tech level is the highest of the two
+	// teams' task forces.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Slot 26 (+0x68): writes the line back in the same order (the unused
+	// field as 0, the tech level as stored). Always true (the executable's
+	// slot leaves AL as the INI writer's answer; nothing reads it).
+	bool SaveToINI(INIClass * ini) override;
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// The trigger named `id` (case does not matter), a new one when none
+	// is; null for "<none>" and "none". A __fastcall with the name in ECX.
+	static AITriggerTypeClass * FindOrAllocate(char const * id);
+
+	// Whether the trigger may fire for `owner` against `enemy`: it needs a
+	// team 1; base-defense teams only when `enoughBaseDefense` is false
+	// (and, with [General] UseMinDefenseRule, while the owner has fewer
+	// base-defense teams than MinimumAIDefensiveTeams for its difficulty,
+	// even without an enemy); a global trigger not when the scenario
+	// ignores global AI triggers; enabled, for the difficulty in play, the
+	// house and side, the owner's tech level; then the condition itself
+	// (without an enemy only conditions -1 and 1, the latter as
+	// OwnerHouseOwns with no enemy); then both teams must be able to reach
+	// the enemy (TeamTypeCanReach), be fillable by the owner (a seam), and
+	// stay below their Max of live teams.
+	bool ConditionMet(HouseClass * owner, HouseClass * enemy, bool enoughBaseDefense) const;
+
+	// Condition 7: how many of ConditionObject the first house of the side
+	// named "Civilian" has, compared like the other counts. No such house:
+	// no.
+	bool CivilianHouseOwns(HouseClass * owner, HouseClass * enemy) const;
+
+	// (?) Whether a team of `type` can travel from the owner's base to the
+	// enemy's: yes when TeamTypeClass::field_F0 is clear (a base-defense
+	// type, or a task force with a naval type that carries no passengers;
+	// see ProcessTaskForce) or there is no enemy. Otherwise the two base
+	// centers must lie in the same zone of the task force's movement zone
+	// (field_EC); for a task force with a naval transport (field_F1) they
+	// must instead lie in different zones of it that are one zone of
+	// movement zone 5. Named by behavior; a member function that does not
+	// read the trigger.
+	bool TeamTypeCanReach(TeamTypeClass * type, HouseClass * owner, HouseClass * enemy) const;
 
 	// Writes the triggers to the INI: the [AITriggerTypes] section is
 	// emptied (and, quirk, every section named like one of its values),

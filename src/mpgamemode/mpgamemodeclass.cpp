@@ -6,6 +6,8 @@
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 
+#include <new>
+
 // The deleting destructor of the vtable and the plain one the modes'
 // destructors call (the same body twice): every team is deleted, the list
 // cleared through its vtable, the INI deleted; the strings and the list's
@@ -287,6 +289,18 @@ bool MPSiegeClass::vt_entry_14(WideWstring * message)
 		return false;
 	}
 	return true;
+}
+
+// The appends are DynamicVectorClass::AddItem inlined; a team the vector
+// cannot take is left made and unlisted (kept).
+// gamemd 0x5D6690 MPGameModeClass::CreateMPTeams(DynamicVectorClass<MPTeam>*)
+void MPGameModeClass::CreateMPTeams(DynamicVectorClass<MPTeam *> * teams)
+{
+	MPTeam * const observers = new (std::nothrow) MPObserverTeam; // 0x5C9470
+	teams->AddItem(observers);
+	for (int i = 1; i <= SessionClass::Instance.MPlayerMax; ++i) { // 0xA8B548
+		teams->AddItem(MPCombatTeam::Create(i)); // 0x5C1030
+	}
 }
 
 // The three appends are DynamicVectorClass::AddItem inlined.

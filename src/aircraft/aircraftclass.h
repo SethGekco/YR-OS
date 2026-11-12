@@ -106,6 +106,10 @@ public:
 	// 114), else zero.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 53 (+0xD4): AircraftClass's vtable names FootClass's body
+	// (0x4DB260) itself.
+	bool Limbo() override { return FootClass::Limbo(); }
+
 	// Slot 91 (+0x16C). Pure: AircraftClass's body (0x4165C0) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,

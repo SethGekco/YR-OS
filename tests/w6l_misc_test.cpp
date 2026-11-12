@@ -232,7 +232,11 @@ int main()
 		Check("list: both made", AITriggerTypeClass::Array.Count == 2 && first != nullptr && second != nullptr);
 		Check("list: global and enabled", first != nullptr && second != nullptr && first->IsGlobal == 1 && first->IsEnabled
 			&& second->IsGlobal == 1 && second->IsEnabled);
-		Check("list: each loaded itself", first != nullptr && std::strcmp(first->Name, "The first") == 0);
+		// Slot 25 is AITriggerTypeClass::LoadFromINI since wave 12t: the
+		// line's first field is the name; the line ends there, so the
+		// read stops (false) with only the name taken.
+		Check("list: each loaded itself", first != nullptr && std::strcmp(first->Name, "first") == 0
+			&& second != nullptr && std::strcmp(second->Name, "second") == 0);
 
 		INIClass local;
 		local.WriteString("AITriggerTypes", "t1", "again");  // found whatever the case

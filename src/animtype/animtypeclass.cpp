@@ -69,6 +69,19 @@ void MakeImageName(char * name, char const * file, char const * extension)
 
 } // namespace
 
+// The original first prints "Freeing loaded image for %s" with the type's
+// ImageFile through the compiled-out log (0x4068E0, dropped). The block is
+// freed whatever ImageAllocated says.
+// gamemd 0x428DE0 AnimTypeClass::FreeLoadedImage() (?)
+void AnimTypeClass::FreeLoadedImage()
+{
+	if (DemandLoad && Image != nullptr && FreeLoad) { // +0x35E, +0xA4, +0x35F
+		::operator delete(Image);
+		Image = nullptr;
+		ImageAllocated = false; // +0xA8
+	}
+}
+
 // gamemd 0x428C30 AnimTypeClass::GetImage() const
 SHPStruct * AnimTypeClass::GetImage() const
 {

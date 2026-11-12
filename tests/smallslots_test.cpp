@@ -16,6 +16,8 @@
 // PointerExpired clears, and the checksums against the base's own words
 // fed to a second engine.
 #include "fakes.h"
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
 #include "radsite/radsiteclass.h"
 #include "runtime/crc.h"
 #include "spawn/spawnmanagerclass.h"
@@ -29,6 +31,7 @@
 #include "trigger/triggerclass.h"
 
 #include <cstdio>
+#include <vector>
 
 namespace
 {
@@ -192,9 +195,16 @@ int main()
 
 	// VeinholeMonsterClass: no layer.
 	{
-		static FakeVeinhole monster;
-		ObjectClass const & object = monster;
-		Check("VeinholeMonsterClass layer", object.InWhichLayer() == Layer::None);
+		// Its destructor looks at the 5 x 5 cells around it: a map of
+		// empty cells (each the map's InvalidCell).
+		std::vector<CellClass *> noCells(0x40000, nullptr);
+		MapClass::Instance.CellItems = noCells.data();
+		{
+			FakeVeinhole monster;
+			ObjectClass const & object = monster;
+			Check("VeinholeMonsterClass layer", object.InWhichLayer() == Layer::None);
+		}
+		MapClass::Instance.CellItems = nullptr;
 	}
 
 	// SpawnManagerClass / SuperClass.

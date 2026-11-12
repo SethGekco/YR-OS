@@ -28,6 +28,7 @@
 #include "radar/radarclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/tiberiumclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 
@@ -85,6 +86,7 @@ bool Is(RectangleStruct const & rect, int x, int y, int width, int height)
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	static TacticalClass tactical{};
 	tactical.TacticalPos = Point2D{100, 40};
 	TacticalClass * const savedTactical = TacticalClass::Instance;
@@ -162,16 +164,16 @@ int main()
 	tall.Image = reinterpret_cast<SHPStruct *>(&file);
 	cell.IsoTileTypeIndex = 1;
 
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.GetTileRect(&rect);
 	Check("flat cell of the tile: plain", Is(rect, 20, 246, 60, 30));
-	cell.Height = 1;
+	cell.SubTileIndex = 1;
 	cell.GetTileRect(&rect);
 	Check("extra picture rising 38: 38 higher and taller", Is(rect, 20, 208, 60, 68));
-	cell.Height = 2;
+	cell.SubTileIndex = 2;
 	cell.GetTileRect(&rect);
 	Check("extra picture below the cell's: no rise", Is(rect, 20, 246, 60, 30));
-	cell.Height = 3;
+	cell.SubTileIndex = 3;
 	cell.GetTileRect(&rect);
 	Check("only bit 0 marks an extra picture", Is(rect, 20, 246, 60, 30));
 
@@ -179,16 +181,16 @@ int main()
 	// unsigned byte.
 	file.Cells[3] = &risen;
 	file.Cells[1] = &flat;
-	cell.Height = 9;
+	cell.SubTileIndex = 9;
 	cell.GetTileRect(&rect);
 	Check("a sub-tile past the end reads the last cell", Is(rect, 20, 208, 60, 68));
-	cell.Height = static_cast<char>(0xC1); // 193; wrapped it would be cell 1
+	cell.SubTileIndex = static_cast<char>(0xC1); // 193; wrapped it would be cell 1
 	cell.GetTileRect(&rect);
 	Check("a sub-tile above 127 is not negative", Is(rect, 20, 208, 60, 68));
 
 	// ---- The overlay's rectangles. ----
 	cell.IsoTileTypeIndex = 0xFFFF;
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.Level = 2;
 
 	static OverlayTypeClass plainType;

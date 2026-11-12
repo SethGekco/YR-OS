@@ -22,7 +22,6 @@
 #include "runtime/structures.h"
 
 class MapClass;
-class RadarClass;
 class TeamTypeClass;
 
 namespace Seam {
@@ -32,21 +31,6 @@ namespace Seam {
 // 0x4F4480 GScreenClass::Render(): the screen is drawn now. Called by
 // ZoomIn and ZoomOut.
 void GScreenClass_Render(MapClass * self);
-
-// 0x655990: called after the playable area changed. Called by
-// ResizePlayerView.
-void RadarClass_sub_655990(RadarClass * self);
-
-// --- lighting, screen effects ------------------------------------------------
-
-// ScenarioClass::RecalcLighting (0x53AD00) is converted; this name is kept
-// as a plain call for the middle range's supereffects.cpp until that caller
-// calls ScenarioClass::RecalcLighting itself. Not a seam.
-void ScenarioClass_RecalcLighting(int red, int green, int blue, bool tint);
-
-// 0x53B460 ChronoScreenEffect::Start(int), the duration in ECX. Called by
-// SetChronoScreenEffectState.
-void ChronoScreenEffect_Start(int duration);
 
 // --- teams -------------------------------------------------------------------
 

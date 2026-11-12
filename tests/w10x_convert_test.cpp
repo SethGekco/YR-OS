@@ -34,6 +34,7 @@
 #include "convert/convertclass.h"
 
 #include "drawing/drawing.h"
+#include "graphics/rlealphablitters.h"
 #include "graphics/rleblitters.h"
 #include "graphics/surface.h"
 #include "graphics/xlatblitters.h"
@@ -314,10 +315,10 @@ void TestConstructSixteenBit()
 		Word const half = 0x7BEF;
 		Word const quarter = 0x39E7;
 		// One lighting table of four levels, a reference for each of the
-		// 21 alpha blitters.
+		// 39 alpha blitters (21 plain, 18 run-length).
 		Check("16-bit: alpha table made", AlphaLightingRemapClass::Array.Count == alphaTables + 1);
 		AlphaLightingRemapClass * const alpha = AlphaLightingRemapClass::Array.Items[alphaTables];
-		Check("16-bit: alpha table", alpha->IntensityCount == 4 && alpha->RefCount == 21);
+		Check("16-bit: alpha table", alpha->IntensityCount == 4 && alpha->RefCount == 39);
 		Check("16-bit: fifty blitters", CountBlitters(c) == 50);
 		Is<BlitPlainXlat<Word>>(c, 0, [&](auto * b) { (void)b; return b->PaletteData == table; });
 		Is<BlitTransXlat<Word>>(c, 1, [&](auto * b) { (void)b; return b->PaletteData == table; });
@@ -369,11 +370,11 @@ void TestConstructSixteenBit()
 		Is<BlitTransLucent75AlphaZReadWrite<Word>>(c, 47, [&](auto * b) { (void)b; return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
 		Is<BlitTransLucent50AlphaZReadWrite<Word>>(c, 48, [&](auto * b) { (void)b; return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == half; });
 		Is<BlitTransLucent25AlphaZReadWrite<Word>>(c, 49, [&](auto * b) { (void)b; return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
-		// The 21 run-length blitters without the alpha buffer (wave 10b;
-		// graphics/rleblitters.h). MERGE: the 18 with it (entries 21 to
-		// 38) belong here once their classes exist (convertclass.cpp).
-		Check("16-bit: 21 run-length entries", CountRLE(c) == 21 && c.RLEBlitters[21] == nullptr
-			&& c.RLEBlitters[38] == nullptr);
+		// The 21 run-length blitters without the alpha buffer
+		// (graphics/rleblitters.h), then the 18 with it
+		// (graphics/rlealphablitters.h); by hand from the disassembly's
+		// stores and vtables.
+		Check("16-bit: 39 run-length entries", CountRLE(c) == 39);
 		IsRLE<RLEBlitTransXlat<Word>>(c, 0, [&](auto * b) { return b->PaletteData == table; });
 		IsRLE<RLEBlitTransDarken<Word>>(c, 1, [&](auto * b) { return b->Mask == half; });
 		IsRLE<RLEBlitTransZRemapXlat<Word>>(c, 2, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == table; });
@@ -395,6 +396,24 @@ void TestConstructSixteenBit()
 		IsRLE<RLEBlitTransLucent75ZReadWrite<Word>>(c, 18, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
 		IsRLE<RLEBlitTransLucent50ZReadWrite<Word>>(c, 19, [&](auto * b) { return b->PaletteData == table && b->Mask == half; });
 		IsRLE<RLEBlitTransLucent25ZReadWrite<Word>>(c, 20, [&](auto * b) { return b->PaletteData == table && b->Mask == quarter; });
+		IsRLE<RLEBlitTransXlatAlpha<Word>>(c, 21, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha; });
+		IsRLE<RLEBlitTransZRemapXlatAlpha<Word>>(c, 22, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == whole && b->AlphaRemapper == alpha; });
+		IsRLE<RLEBlitTransLucent75Alpha<Word>>(c, 23, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50Alpha<Word>>(c, 24, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25Alpha<Word>>(c, 25, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransXlatAlphaZRead<Word>>(c, 26, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha; });
+		IsRLE<RLEBlitTransZRemapXlatAlphaZRead<Word>>(c, 27, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == whole && b->AlphaRemapper == alpha; });
+		IsRLE<RLEBlitTransLucent75AlphaZRead<Word>>(c, 28, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50AlphaZRead<Word>>(c, 29, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25AlphaZRead<Word>>(c, 30, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent75AlphaZReadWarp<Word>>(c, 31, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50AlphaZReadWarp<Word>>(c, 32, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25AlphaZReadWarp<Word>>(c, 33, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransXlatAlphaZReadWrite<Word>>(c, 34, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha; });
+		IsRLE<RLEBlitTransZRemapXlatAlphaZReadWrite<Word>>(c, 35, [&](auto * b) { return b->Remap == &c.CurrentZRemap && b->PaletteData == whole && b->AlphaRemapper == alpha; });
+		IsRLE<RLEBlitTransLucent75AlphaZReadWrite<Word>>(c, 36, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
+		IsRLE<RLEBlitTransLucent50AlphaZReadWrite<Word>>(c, 37, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == half; });
+		IsRLE<RLEBlitTransLucent25AlphaZReadWrite<Word>>(c, 38, [&](auto * b) { return b->PaletteData == whole && b->AlphaRemapper == alpha && b->Mask == quarter; });
 	}
 	// The destructor frees the blitters, and with the last reference the
 	// lighting table goes.
@@ -612,13 +631,9 @@ void TestSelect()
 	c.DeleteBlitters();
 	c.SelectRLEBlitter(BlitterFlags::None);
 	Check("select: made on demand by the run-length selector", CountBlitters(c) == 50);
-	// The run-length table is empty for now (MERGE); recorders stand in
-	// so that an answer names its entry.
-	for (int i = 0; i < 39; ++i) {
-		if (c.RLEBlitters[i] == nullptr) {
-			c.RLEBlitters[i] = new RecordingRLEBlitter(100 + i);
-		}
-	}
+	// Both tables are full, every entry an object of its own, so an
+	// answer names its entry.
+	Check("select: run-length made on demand", CountRLE(c) == 39);
 	for (SelectCase const & one : SelectCases) {
 		char what[64];
 		std::snprintf(what, sizeof what, "select: plain for flags 0x%X", one.Flags);

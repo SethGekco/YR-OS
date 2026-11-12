@@ -11,7 +11,6 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -103,7 +102,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 	switch (static_cast<int>(command)) {
 	case static_cast<int>(RadioCommand::NotifyUnlink):
 		BeginMode(1);
-		Seam::TechnoClass_ReceiveCommand(this, from, command, &data); // 0x6F4AB0
+		TechnoClass::ReceiveCommand(from, command, data); // 0x6F4AB0
 		return RadioCommand::AnswerPositive;
 
 	case static_cast<int>(RadioCommand::NotifyUnloaded):
@@ -117,7 +116,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 				return RadioCommand::AnswerPositive;
 			}
 		}
-		Seam::TechnoClass_ReceiveCommand(this, from, command, &data);
+		TechnoClass::ReceiveCommand(from, command, data);
 		type = Type;
 		if (type->WeaponsFactory || type->UnitRepair || type->Bunker) { // +0x16BD
 			return RequestRunAway;
@@ -126,7 +125,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 
 	case static_cast<int>(NotifyBuilding):
 		QueueMission(Mission::Repair, false); // slot 122
-		Seam::TechnoClass_ReceiveCommand(this, from, command, &data);
+		TechnoClass::ReceiveCommand(from, command, data);
 		return RadioCommand::AnswerPositive;
 
 	case static_cast<int>(NotifyComplete):
@@ -143,7 +142,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 				}
 			}
 		}
-		Seam::TechnoClass_ReceiveCommand(this, from, command, &data);
+		TechnoClass::ReceiveCommand(from, command, data);
 		return RadioCommand::AnswerPositive;
 
 	case static_cast<int>(RadioCommand::RequestRedraw):
@@ -153,7 +152,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 		break;
 
 	case static_cast<int>(NotifyDocking): {
-		Seam::TechnoClass_ReceiveCommand(this, from, command, &data); // the answer is dropped
+		TechnoClass::ReceiveCommand(from, command, data); // the answer is dropped
 		if (!HasPower) { // +0x660
 			return RadioCommand::AnswerNegative;
 		}
@@ -262,7 +261,7 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 	}
 
 	case static_cast<int>(QueryCanLoad): {
-		Seam::TechnoClass_ReceiveCommand(this, from, command, &data); // the answer is dropped
+		TechnoClass::ReceiveCommand(from, command, data); // the answer is dropped
 		if (!Owner->IsAlliedWith(from)) { // +0x21C; 0x4F9A90
 			return RadioCommand::AnswerInvalid;
 		}
@@ -389,5 +388,5 @@ RadioCommand BuildingClass::ReceiveCommand(TechnoClass * from, RadioCommand comm
 	default:
 		break;
 	}
-	return Seam::TechnoClass_ReceiveCommand(this, from, command, &data);
+	return TechnoClass::ReceiveCommand(from, command, data);
 }

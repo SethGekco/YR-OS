@@ -13,11 +13,11 @@ class FootClass;
 // (YRpp ParasiteClass.h), 0x58 bytes: an AbstractClass (0x24 bytes) followed
 // by the fields below. The vtable at 0x7EF890 has AbstractClass's 24 slots.
 // Converted from gamemd 0x6292B0 / 0x6296D0 / 0x6294D0 / 0x62AF50 / 0x62AF60
-// / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70. Not converted, answering
-// AbstractClass's bodies meanwhile (MERGE): Load 0x6295B0 (slot 5), Save
-// 0x6296B0 (slot 6), PointerExpired 0x62A260 (slot 10) and Update 0x629FD0
-// (slot 23); UpdateSquid 0x6297F0, ExitUnit 0x62A4A0 and TryInfect 0x62A980
-// wait for callees (see docs/PLAN.md).
+// / 0x629720 / 0x62A8E0 / 0x62AB40 / 0x62AF70 / 0x62A4A0. Not converted,
+// answering AbstractClass's bodies meanwhile (MERGE): Load 0x6295B0 (slot
+// 5), Save 0x6296B0 (slot 6), PointerExpired 0x62A260 (slot 10) and Update
+// 0x629FD0 (slot 23); UpdateSquid 0x6297F0 and TryInfect 0x62A980 wait for
+// callees (see docs/PLAN.md).
 class ParasiteClass : public AbstractClass
 {
 public:
@@ -74,6 +74,20 @@ public:
 	// also leaves on a cell with terrain (a UnitClass owner only) and on
 	// water, beach or rock outside a bridge.
 	bool CanExistOnVictimCell() const;
+
+	// The owner leaves its victim. A Naval owner comes out on the cell
+	// beside the victim a quarter turn from its facing; another owner, on
+	// the victim's own cell, unless SuppressionTimer still runs: then the
+	// owner dies (health 0, UnInit) and the victim is let go at once. A
+	// cell where the owner cannot stand is swapped for one nearby
+	// (NearbyLocation). The owner is placed there (Unlimbo) facing that
+	// quarter turn when the cell is real and the parasite may exist there;
+	// it is then reselected, rejoins its old team, drops its target and
+	// destination (no mega mission), idles, looks around and is held for
+	// three times its first weapon's ROF, and the grapple animation ends.
+	// When it cannot be placed it dies. Either way the victim is released:
+	// no sideways roll, its paralysis ended and nothing eating it.
+	void ExitUnit();
 
 	FootClass * Owner;                 // +0x24
 	FootClass * Victim;                // +0x28

@@ -26,6 +26,7 @@
 #include "super/superweapontypeclass.h"
 #include "types/tiberiumclass.h"
 #include "unittype/unittypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <cstring>
@@ -274,6 +275,7 @@ void TestTakeMoney()
 		while (house->Buildings.Count > 0) {
 			house->Buildings.RemoveItem(house->Buildings.Count - 1);
 		}
+		Retire(first); // the destructor is real (tests/fakes.h)
 	}
 	{
 		// The amount met exactly: the selling stops at once.
@@ -1403,6 +1405,8 @@ void TestCanBuild()
 	Check("no building qualifies", house->CanBuild(&tank, false, false) == no);
 	house->Buildings.RemoveItem(1);
 	house->Buildings.RemoveItem(0);
+	Retire(carrier); // the destructor is real (tests/fakes.h)
+	Retire(last);
 
 	// Requirements met, then the limit.
 	tank.Prerequisite.RemoveItem(0);
@@ -1427,6 +1431,7 @@ void TestCanBuild()
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	TestVectorCopy();
 	TestSmallSlots();
 	TestFirstUsedSlot();

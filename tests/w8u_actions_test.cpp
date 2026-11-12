@@ -32,6 +32,7 @@
 #include "trigger/tactionclass.h"
 #include "trigger/tagclass.h"
 #include "trigger/triggerclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -468,6 +469,10 @@ void TestTeams()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TestRatios();
 	TestResetSW();
 	TestRemoveParticleSystems();

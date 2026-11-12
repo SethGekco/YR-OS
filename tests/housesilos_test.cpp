@@ -60,6 +60,8 @@ int main()
 	Check("level 3 before, 0 now: redrawn", silo.Marks == 4);
 
 	house.Buildings.Clear();
+	Retire(silo); // the destructor is real (tests/fakes.h)
+	Retire(plain);
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

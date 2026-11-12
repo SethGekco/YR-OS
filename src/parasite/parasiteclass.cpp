@@ -178,6 +178,121 @@ ParasiteClass::~ParasiteClass()
 	// The AbstractClass destructor (0x4101F0) follows.
 }
 
+#include "house/houseclass.h"
+#include "map/mapclass.h"
+#include "team/teamclass.h"
+#include "types/weapontypeclass.h"
+
+// gamemd 0x62A4A0 ParasiteClass::ExitUnit()
+// The victim's facing is read through FacingClass::Current (0x4C93D0) once
+// more in each branch of the turn; it is read once here (nothing in
+// between changes it). Neither Owner nor Victim is checked for null. The
+// timers' clock slots (+0x04) get uninitialized stack words in the
+// original, which carry no data; they are left alone here. The owner's
+// UnInit (slot 62) only lists it for deletion, so the parasite and the
+// victim are still there afterwards.
+void ParasiteClass::ExitUnit()
+{
+	bool const naval = Owner->GetTechnoType()->Naval; // slot 33; +0xCCE
+	// The facing rounded to one of 8 directions; directions 0..2 turn a
+	// quarter forward, the others a quarter back (16 bits, wrapping).
+	unsigned short const raw = Victim->PrimaryFacing.Current().Raw; // +0x388
+	int const direction = static_cast<int>((((static_cast<unsigned>(raw) >> 12) + 1) >> 1) & 7);
+	unsigned short const turned = direction <= 2
+		? static_cast<unsigned short>(raw + 0x3FFF)
+		: static_cast<unsigned short>(raw - 0x3FFF);
+
+	CellStruct cell;
+	if (naval) {
+		// The cell beside the victim in the turned direction.
+		CellStruct here;
+		Victim->GetMapCoords(&here); // slot 110
+		int const toward = static_cast<int>((((static_cast<unsigned>(turned) >> 12) + 1) >> 1) & 7);
+		cell = here + Unsorted::AdjacentCell[toward]; // 0x89F688
+	} else {
+		// CDTimerClass::GetTimeLeft inlined: still suppressed, the owner
+		// dies where it is.
+		if (SuppressionTimer.GetTimeLeft() != 0) { // +0x2C
+			Owner->Health = 0; // +0x6C
+			Victim->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0
+			Victim->ParalysisTimer.TimeLeft = 0;
+			Victim->ParasiteEatingMe = nullptr; // +0x694
+			Owner->UnInit(); // slot 62
+			Victim = nullptr;
+			return;
+		}
+		Victim->GetMapCoords(&cell); // slot 110
+	}
+
+	// A cell where the owner cannot stand (as on a bridge at any level,
+	// minding infantry and vehicles) is swapped for one nearby.
+	CellClass * const place = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+	MovementZone const movementZone = static_cast<MovementZone>(Owner->GetTechnoType()->MovementZone); // slot 33; +0x5B4
+	int const zone = MapClass::Instance.GetMovementZoneType(cell, movementZone, false); // 0x56D230
+	if (!place->IsClearToMove(Owner->GetTechnoType()->SpeedType, false, false, zone, movementZone, -1, true)) { // +0x67C; 0x4834A0
+		CellStruct nearby;
+		cell = *Victim->NearbyLocation(&nearby, nullptr); // 0x703590
+	}
+
+	// The zero cell (the static at 0xAC4928) has the zero coordinates (the
+	// static at 0xAC4948); another cell, its own (slot 18).
+	bool const zeroCell = cell.X == 0 && cell.Y == 0;
+	CoordStruct coords{0, 0, 0};
+	if (!zeroCell) {
+		CoordStruct at;
+		coords = *MapClass::Instance.GetCellAt(cell)->GetCoords(&at);
+	}
+	bool placed = false;
+	if (!zeroCell && !(coords.X == 0 && coords.Y == 0 && coords.Z == 0) && CanExistOnVictimCell()) { // 0x62AB40
+		DirType const facing = static_cast<DirType>((((static_cast<unsigned>(turned) >> 7) + 1) >> 1) & 0xFF);
+		placed = Owner->Unlimbo(coords, facing); // slot 54
+	}
+
+	if (placed) {
+		if (Owner->ShouldBeReselectOnUnlimbo && Owner->Owner->IsControlledByCurrentPlayer()) { // +0x432; +0x21C; 0x50B6F0
+			Owner->ShouldBeReselectOnUnlimbo = false;
+			Owner->Select(); // slot 83
+		}
+		if (Owner->OldTeam != nullptr) { // +0x434
+			Owner->OldTeam->AddMember(Owner, false); // 0x6EA500
+		}
+		if (!Owner->HaveMegaMission()) { // slot 299
+			Owner->SetArchiveTarget(nullptr); // 0x70C610
+			Owner->SetTarget(nullptr); // slot 242
+			Owner->SetDestination(nullptr, true); // slot 288
+		}
+		Owner->EnterIdleMode(false, true); // slot 289
+		Owner->UpdateSight(false, false, false, nullptr, 0); // slot 290
+		int const rof = Owner->GetWeapon(0)->WeaponType->ROF; // slot 254; +0xB0
+		Owner->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0
+		Owner->ParalysisTimer.TimeLeft = rof * 3;
+		GrappleAnimFrame = 0;
+		GrappleAnimDelay = 0;
+		GrappleState = 0;
+		if (GrappleAnim != nullptr) {
+			GrappleAnim->UnInit(); // slot 62
+			GrappleAnim = nullptr;
+		}
+		if (GrappleAnimGotInvalid) {
+			// DynamicVectorClass::RemoveItem by value, inlined.
+			DynamicVectorClass<AbstractClass *> & watchers = PointerExpiredNotification::NotifyInvalidAnim.Array;
+			int const index = watchers.FindItemIndex(this); // slot 4
+			if (index != -1 && index < watchers.Count) {
+				watchers.RemoveItem(index);
+			}
+			GrappleAnimGotInvalid = false;
+		}
+	} else {
+		Owner->Health = 0; // +0x6C
+		Owner->UnInit(); // slot 62
+	}
+	Victim->AngleRotatedSideways = 0.0f; // +0x328
+	Victim->ParalysisTimer.StartTime = Unsorted::CurrentFrame; // +0x6A0
+	Victim->ParalysisTimer.TimeLeft = 0;
+	Victim->ParasiteEatingMe = nullptr; // +0x694
+	Victim = nullptr;
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for ParasiteClass *: each is a

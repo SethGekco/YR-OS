@@ -11,9 +11,11 @@
 // Expected values by hand from the disassembly, except the step costs that
 // carry the 0.001 of a flagged neighbour: their model is the converted FPU
 // helpers (runtime/fpu.cpp, separately verified) in the order of the x87
-// code. The zone threat (MapClass 0x585F40) is a pending seam whose
-// handler records the calls. The subzone graph is built by hand on the 16
-// x 16 world and lent to the map for each case.
+// code. The zone threat (MapClass 0x585F40, converted in wave 12a) is
+// none at level 0 and the house's estimate at the target's threat index
+// at level 1; the search is checked through the costs it leaves. The
+// subzone graph is built by hand on the 16 x 16 world and lent to the map
+// for each case.
 #include "w10a_world.h"
 
 #include "astar/astarclass.h"
@@ -34,34 +36,6 @@ World * worldPointer = nullptr;
 #define world (*worldPointer)
 
 MapClass & Map() { return MapClass::Instance; }
-
-// ---- the zone threat seam ---------------------------------------------
-
-struct ThreatCall
-{
-	HouseClass * House;
-	int Level;
-	unsigned From;
-	unsigned To;
-};
-std::vector<ThreatCall> threatCalls;
-
-// 10 for a step into subzone 2 of level 0, nothing elsewhere.
-int ZoneThreat(MapClass *, HouseClass * house, int level, unsigned from, unsigned to)
-{
-	threatCalls.push_back(ThreatCall{house, level, from, to});
-	return level == 0 && to == 2 ? 10 : 0;
-}
-
-bool Called(int level, unsigned from, unsigned to)
-{
-	for (ThreatCall const & call : threatCalls) {
-		if (call.Level == level && call.From == from && call.To == to) {
-			return true;
-		}
-	}
-	return false;
-}
 
 // ---- the subzone graph ------------------------------------------------
 
@@ -335,7 +309,6 @@ float PlainStep(float before)
 
 void Test_Search()
 {
-	Pending::Handler threat{0x585F40, &ZoneThreat};
 	Graph graph;
 	Finder finder;
 	AStarClass * const astar = finder.AStar;
@@ -361,29 +334,29 @@ void Test_Search()
 	float const three = FlaggedStep(0.0f);
 	Check("search: the flagged step costs 0.001 more", cost[3] == three && cost[3] != 1.0f);
 	Check("search: the end's cost", cost[4] == PlainStep(three) && cost[1] == 1.0f && cost[2] == 0.0f);
-	Check("search: no threats asked without a unit", threatCalls.empty());
+	Check("search: level 1's step into 1 costs 1", astar->GCostArray[1][1] == 1.0f);
 	Check("search: level 1's path marked", astar->LevelVisitedMarkers[1][1] == id && astar->LevelVisitedMarkers[2][0] == id);
 
-	// A unit that avoids threats: subzone 2 costs 10 * 0.5 more.
+	// A unit that avoids threats. Level 1's step into subzone 1 meets the
+	// house's estimate at that subzone's threat index (0x83, the [1][1]
+	// entry): 10 * 0.5 more. Level 0 meets none, so subzone 2 stays the
+	// way.
 	finder.Clean();
 	HouseClass house;
+	house.ThreatPosedEstimates[1][1] = 10;
+	graph.Level1[1].unknown_dword_20 = 0x83;
 	FakeUnit unit;
 	unit.Owner = &house;
 	unit.ThreatAvoidanceCoefficient = 0.5;
-	threatCalls.clear();
 	Check("threat: found", astar->FindHierarchicalPath(&from, &to, crusher, &unit));
-	Check("threat: around subzone 2", finder.Path({0, 1, 3, 4}));
-	Check("threat: 2 queued at 5", open[2] == id && cost[2] == 5.0f && visited[2] == 0);
-	Check("threat: asked for every neighbour looked at, excluded ones too", threatCalls.size() == 8
-		&& Called(1, 0, 1) && Called(0, 0, 2) && Called(0, 0, 5) && Called(0, 0, 6) && Called(0, 1, 3)
-		&& Called(0, 3, 4) && threatCalls[0].House == &house);
-	threatCalls.clear();
+	Check("threat: level 1's step into 1 costs 1 + 5", astar->GCostArray[1][1] == 6.0f);
+	Check("threat: none at level 0, through subzone 2", finder.Path({0, 2, 3, 4}) && cost[2] == 0.0f);
 
 	// A threat avoidance of 1e-05 or less asks for none.
 	finder.Clean();
 	unit.ThreatAvoidanceCoefficient = 1e-05;
 	astar->FindHierarchicalPath(&from, &to, crusher, &unit);
-	Check("threat: 1e-05 is no avoidance", threatCalls.empty() && finder.Path({0, 2, 3, 4}));
+	Check("threat: 1e-05 is no avoidance", astar->GCostArray[1][1] == 1.0f && finder.Path({0, 2, 3, 4}));
 
 	// The pair 2 / 3 blocked on level 0 (the smaller number high).
 	finder.Clean();
@@ -421,7 +394,6 @@ void Test_Search()
 
 void Test_AttemptPath()
 {
-	Pending::Handler threat{0x585F40, &ZoneThreat};
 	Graph graph;
 	Finder finder;
 	AStarClass * const astar = finder.AStar;

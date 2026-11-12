@@ -30,6 +30,22 @@ public:
 	// Array.
 	ParticleTypeClass() = default;
 
+	// A type named `id` (ObjectTypeClass's part first) with the INI
+	// defaults: X and Y velocity, ZVelocityRange, MaxEC and NumLoopFrames
+	// 1, StateAIAdvance 4, both translucency states 0xFF, NextParticle and
+	// BehavesLike -1, everything else 0 (the colour list empty, growing by
+	// 10). It joins Array and the invalid-type notification list (each an
+	// inlined AddItem, which a full vector that cannot grow skips), and
+	// IsLogic (+0x234) is cleared last.
+	explicit ParticleTypeClass(char const * id);
+
+	// The index in Array of the type named `name` (case-insensitive); one
+	// is made (the constructor above) when there is none, and its index
+	// answered. -1 for "<none>", and when the new type is not in Array
+	// (no memory, or a full Array). A __fastcall static with the name in
+	// ECX.
+	static int FindOrAllocate(char const * name);
+
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the
 	// type is announced as gone, leaves the type listeners
 	// (NotifyInvalidType, its first entry there) and Array; the colour

@@ -10,7 +10,7 @@ DynamicVectorClass<ScriptTypeClass *> ScriptTypeClass::Array;
 ScriptTypeClass::ScriptTypeClass(char const * id)
 	: AbstractTypeClass(id)
 {
-	IsGlobal = false;
+	IsGlobal = 0;
 	ActionsCount = 0;
 	// The original stores the four vtable pointers, appends to Array
 	// (DynamicVectorClass::AddItem inlined) and takes the index the search
@@ -131,4 +131,191 @@ void ScriptTypeClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
 	crc(ActionsCount); // +0xA0
+}
+
+#include "ini/iniclass.h"
+#include "pending/seams_team.h"
+#include "text/strtrim.h"
+#include "trigger/triggerimage.h"
+
+#include <cstdio>
+#include <cstring>
+
+// gamemd 0x723CA0 ScriptActionNode::FromString(char const *) (?)
+void ScriptActionNode::FromString(char const * text)
+{
+	if (text == nullptr) {
+		return;
+	}
+	// sscanf "%d,%d" (0x7CA530, 0x81C000). A number the scan does not
+	// reach is a stale stack value in the original (the text's address
+	// for the action, the node's for the argument); here 0.
+	int action = 0;
+	int argument = 0;
+	std::sscanf(text, "%d,%d", &action, &argument);
+	Action = action;
+	Argument = argument;
+}
+
+// gamemd 0x723CE0 ScriptActionNode::ToString(char *) const (?)
+int ScriptActionNode::ToString(char * buffer) const
+{
+	if (buffer == nullptr) {
+		return 0;
+	}
+	std::sprintf(buffer, "%d,%d", Action, Argument); // 0x7C8EF4
+	return static_cast<int>(std::strlen(buffer));
+}
+
+// gamemd 0x6918A0 ScriptTypeClass::LoadFromINI(CCINIClass *)
+bool ScriptTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	ActionsCount = 0; // +0xA0
+	for (int i = 0; i < 50; ++i) {
+		char key[0x10];
+		char value[0x80];
+		std::sprintf(key, "%d", i); // 0x817F6C
+		strtrim(key); // 0x727CF0
+		if (ini->ReadString(ID, key, "", value, sizeof(value)) <= 0) { // 0x528A10
+			continue;
+		}
+		ScriptActionNode node; // read even when the table is full
+		node.Action = 0;
+		node.Argument = 0;
+		node.FromString(value); // 0x723CA0
+		if (ActionsCount < 50) {
+			ScriptActions[ActionsCount++] = node; // +0xA4
+		}
+	}
+	return true;
+}
+
+// gamemd 0x6917F0 ScriptTypeClass::SaveToINI(CCINIClass *)
+bool ScriptTypeClass::SaveToINI(INIClass * ini)
+{
+	if (!AbstractTypeClass::SaveToINI(ini)) { // 0x410B90
+		return false;
+	}
+	for (int i = 0; i < 50; ++i) {
+		char key[0x10];
+		std::sprintf(key, "%d", i);
+		strtrim(key);
+		if (i < ActionsCount) {
+			char value[0x80];
+			ScriptActions[i].ToString(value); // 0x723CE0
+			ini->WriteString(ID, key, value); // 0x528660
+		} else {
+			ini->Clear(ID, key); // 0x5257C0
+		}
+	}
+	return true;
+}
+
+// gamemd 0x691970 ScriptTypeClass::LoadFromINIList(CCINIClass*, bool)
+void ScriptTypeClass::LoadFromINIList(INIClass * ini, int global)
+{
+	int const count = ini->GetKeyCount("ScriptTypes"); // 0x526960; 0x83E728
+	for (int i = 0; i < count; ++i) {
+		char id[0x18];
+		if (ini->ReadString("ScriptTypes", ini->GetKeyName("ScriptTypes", i), "", id, sizeof(id)) <= 0) {
+			continue;
+		}
+		// FindOrAllocate inlined, the constructor with it. The original
+		// calls slot 25 on the null answer for "<none>" and "none" and
+		// stores into it; skipped here.
+		ScriptTypeClass * const script = FindOrAllocate(id);
+		if (script != nullptr) {
+			script->LoadFromINI(ini); // slot 25
+			script->IsGlobal = global; // +0x9C
+		}
+	}
+}
+
+// gamemd 0x691B30 ScriptTypeClass::SaveToINIList(CCINIClass*, bool)
+void ScriptTypeClass::SaveToINIList(INIClass * ini, int global)
+{
+	(void)ini;
+	(void)global;
+}
+
+// gamemd 0x691B40 ScriptTypeClass::FindByIDOrName(char const *) (?)
+ScriptTypeClass * ScriptTypeClass::FindByIDOrName(char const * name)
+{
+	if (name == nullptr) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Game_stricmp(name, Array.Items[i]->ID) == 0 || Game_stricmp(name, Array.Items[i]->Name) == 0) { // +0x24, +0x64
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x691BB0 ScriptTypeClass::FindByName(char const *) (?)
+ScriptTypeClass * ScriptTypeClass::FindByName(char const * name)
+{
+	if (name == nullptr) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Game_stricmp(name, Array.Items[i]->Name) == 0) {
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x691D90 ScriptTypeClass::Load(IStream *)
+long ScriptTypeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	return 0;
+}
+
+// gamemd 0x691FA0 ScriptTypeClass::~ScriptTypeClass() (deleting)
+ScriptTypeClass::~ScriptTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	ScriptTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self); // 0x8B41C8
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// AbstractTypeClass's destructor (0x4109C0) follows.
+}
+
+void ScriptTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x9C, static_cast<unsigned>(IsGlobal));
+	Put32(image, 0xA0, static_cast<unsigned>(ActionsCount));
+	for (int i = 0; i < 50; ++i) {
+		Put32(image, 0xA4 + 8 * i, static_cast<unsigned>(ScriptActions[i].Action));
+		Put32(image, 0xA8 + 8 * i, static_cast<unsigned>(ScriptActions[i].Argument));
+	}
+}
+
+void ScriptTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x98));
+	IsGlobal = static_cast<int>(Get32(image, 0x9C));
+	ActionsCount = static_cast<int>(Get32(image, 0xA0));
+	for (int i = 0; i < 50; ++i) {
+		ScriptActions[i].Action = static_cast<int>(Get32(image, 0xA4 + 8 * i));
+		ScriptActions[i].Argument = static_cast<int>(Get32(image, 0xA8 + 8 * i));
+	}
 }

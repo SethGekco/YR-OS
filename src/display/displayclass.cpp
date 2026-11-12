@@ -413,6 +413,120 @@ bool DisplayClass::MapCellFoggedness(CellStruct const * cell, HouseClass * house
 	return changed;
 }
 
+// gamemd 0x4A9890 DisplayClass::MapCell(CellStruct *, HouseClass *)
+bool DisplayClass::MapCell(CellStruct const * cell, HouseClass * house)
+{
+	CellClass * const target = GetCellAt(*cell);
+	unsigned const before = target->Flags; // +0x140
+	// "Hidden before": not uncovered yet, or uncovered but not mapped.
+	bool const wasHidden = (before & static_cast<unsigned>(CellFlag::EdgeRevealed)) == 0
+		|| (target->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) == 0; // +0x12C
+	bool changed = wasHidden;
+	target->Flags = (before & ~static_cast<unsigned>(CellFlag::IsPlot)) | static_cast<unsigned>(CellFlag::EdgeRevealed);
+	target->AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+	char const shroud = TacticalClass::Instance->GetOcclusion(*cell, false);
+	if (shroud != target->Visibility) { // +0x120
+		changed = true;
+		target->Visibility = shroud;
+	}
+	if (target->Visibility == -1) {
+		target->AltFlags |= static_cast<unsigned>(AltCellFlag::NoFog);
+	}
+	char const fog = TacticalClass::Instance->GetOcclusion(*cell, true);
+	if (fog != target->Foggedness) { // +0x121
+		changed = true;
+		target->Foggedness = fog;
+	}
+	if (target->Foggedness == -1) {
+		target->Flags |= static_cast<unsigned>(CellFlag::CenterRevealed);
+	}
+	if (changed) {
+		TacticalClass::Instance->RegisterCellAsVisible(target);
+	}
+	for (int direction = 0; direction < 8; ++direction) {
+		CellStruct const & step = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+		CellStruct const beside{static_cast<short>(cell->X + step.X), static_cast<short>(cell->Y + step.Y)};
+		CellClass * const neighbour = GetCellAt(beside);
+		// (No offset is zero, so the first test of each half never fails.)
+		bool const elsewhere = beside.X != cell->X || beside.Y != cell->Y;
+
+		// The shroud.
+		if (elsewhere && (neighbour->AltFlags & static_cast<unsigned>(AltCellFlag::NoFog)) == 0) {
+			int const picture = TacticalClass::Instance->GetOcclusion(beside, false);
+			if (picture == -1) {
+				if ((neighbour->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) == 0) {
+					// The original calls slot 36 of the map object:
+					// RadarClass::MapCell, which hands on to this body.
+					MapCell(&beside, house);
+				} else {
+					neighbour->AltFlags |= static_cast<unsigned>(AltCellFlag::NoFog);
+					TacticalClass::Instance->RegisterCellAsVisible(neighbour);
+					for (int second = 0; second < 8; ++second) {
+						CellStruct const & further = Unsorted::AdjacentCell[second & 7];
+						CellStruct const around{static_cast<short>(beside.X + further.X), static_cast<short>(beside.Y + further.Y)};
+						CellClass * const outer = GetCellAt(around);
+						char const outerShroud = TacticalClass::Instance->GetOcclusion(around, false);
+						if (outerShroud != outer->Visibility) {
+							outer->Visibility = outerShroud;
+							TacticalClass::Instance->RegisterCellAsVisible(outer);
+						}
+					}
+				}
+			} else if (picture == -2 || (neighbour->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0) {
+				// A neighbour covered completely keeps its picture (-2 is
+				// never stored here); a mapped one takes the new edge.
+				if (picture >= 0 && picture != neighbour->Visibility) {
+					neighbour->Visibility = static_cast<char>(picture);
+					TacticalClass::Instance->RegisterCellAsVisible(neighbour);
+				}
+			} else {
+				// An edge picture on a neighbour not mapped yet: slot 36.
+				MapCell(&beside, house);
+			}
+		}
+
+		// The fog, the same way.
+		if (elsewhere && (neighbour->Flags & static_cast<unsigned>(CellFlag::CenterRevealed)) == 0) {
+			int const picture = TacticalClass::Instance->GetOcclusion(beside, true);
+			if (picture == -1) {
+				if ((neighbour->Flags & static_cast<unsigned>(CellFlag::EdgeRevealed)) == 0) {
+					MapCell(&beside, house); // slot 36
+				} else {
+					neighbour->Flags |= static_cast<unsigned>(CellFlag::CenterRevealed);
+					TacticalClass::Instance->RegisterCellAsVisible(neighbour);
+					for (int second = 0; second < 8; ++second) {
+						CellStruct const & further = Unsorted::AdjacentCell[second & 7];
+						CellStruct const around{static_cast<short>(beside.X + further.X), static_cast<short>(beside.Y + further.Y)};
+						CellClass * const outer = GetCellAt(around);
+						char const outerFog = TacticalClass::Instance->GetOcclusion(around, true);
+						if (outerFog != outer->Foggedness) {
+							outer->Foggedness = outerFog;
+							TacticalClass::Instance->RegisterCellAsVisible(outer);
+						}
+					}
+				}
+			} else if (picture == -2 || (neighbour->Flags & static_cast<unsigned>(CellFlag::EdgeRevealed)) != 0) {
+				if (picture >= 0 && picture != neighbour->Foggedness) {
+					neighbour->Foggedness = static_cast<char>(picture);
+					TacticalClass::Instance->RegisterCellAsVisible(neighbour);
+				}
+			} else {
+				MapCell(&beside, house); // slot 36
+			}
+		}
+	}
+	if (changed) {
+		// (The map object by its address, 0x87F7E8, not `this`.)
+		MapClass::Instance.RevealCheck(target, house, wasHidden);
+	}
+	if ((target->Flags & static_cast<unsigned>(CellFlag::EdgeRevealed)) != 0
+		&& (before & static_cast<unsigned>(CellFlag::EdgeRevealed)) == 0
+		&& (ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0) {
+		target->CleanFog();
+	}
+	return changed;
+}
+
 // gamemd 0x4AA290 DisplayClass::GetObjectAt(CellStruct const &, CoordStruct const &) const (?)
 ObjectClass * DisplayClass::GetObjectAt(CellStruct const & cell, CoordStruct const & coords) const
 {

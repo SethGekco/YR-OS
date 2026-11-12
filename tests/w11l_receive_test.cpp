@@ -4,9 +4,12 @@
 // VERIFIES 0x447780 (BuildingClass::BeginMode)
 //
 // Expected values by hand from the disassembly. TechnoClass's own
-// ReceiveCommand (0x6F4AB0) is a pending seam: the handler records each
-// call and answers AnswerDone (33), so a test sees whether the building's
-// answer is its own or TechnoClass's. The visitors answer every command
+// ReceiveCommand (0x6F4AB0) is converted (wave 12a): for the commands
+// asked here it hands on to RadioClass's body, which records a new command
+// in LastCommands; Site::Ask puts -1 there first, so a recorded command
+// shows that TechnoClass was asked. NotifyUnloaded is the exception:
+// TechnoClass sends RequestUntether (25) and NotifyUnlink (3) back to the
+// sender instead, which the visitor hears. The visitors answer every command
 // from a table (AnswerPositive unless a test sets another) and record what
 // they heard; the radio itself (RadioClass) is the converted one. The
 // distances go through the game's table square root (Math::sqrt 0x4CAC40,
@@ -39,7 +42,6 @@ using namespace W11y;
 
 namespace {
 
-RadioCommand const Done = RadioCommand::AnswerDone; // TechnoClass's answer here
 RadioCommand const Positive = RadioCommand::AnswerPositive;
 RadioCommand const Negative = RadioCommand::AnswerNegative;
 RadioCommand const Invalid = RadioCommand::AnswerInvalid;
@@ -163,6 +165,14 @@ public:
 		ScatterAt = coords;
 		ScatterBoth = ignoreMission && ignoreDestination;
 	}
+	int Count(int command) const
+	{
+		int count = 0;
+		for (int heard : Heard) {
+			count += heard == command ? 1 : 0;
+		}
+		return count;
+	}
 	bool Got(int command) const
 	{
 		for (int heard : Heard) {
@@ -198,18 +208,11 @@ using AircraftVisitor = Visitor<FakeAircraft>;
 CoordStruct const Here{6 * 256, 6 * 256, 0}; // the building's position: cell (6, 6)
 
 // A placed, powered, idle building of house 1 with two link slots, a unit
-// of the same house, and the seam's record.
+// of the same house, and a count of the questions that reached
+// TechnoClass's body (through RadioClass's record).
 struct Site
 {
 	Site()
-		: Base(0x6F4AB0, [this](TechnoClass * self, TechnoClass * from, RadioCommand command, AbstractClass ** data) {
-			  ++BaseCalls;
-			  BaseCommand = command;
-			  BaseSelf = self;
-			  BaseFrom = from;
-			  BaseData = data;
-			  return Done;
-		  })
 	{
 		Ours.Type = &Country;
 		Ours.ArrayIndex = 1;
@@ -243,15 +246,17 @@ struct Site
 	RadioCommand Ask(TechnoClass * from, RadioCommand command)
 	{
 		Data = nullptr;
-		return Building.BuildingClass::ReceiveCommand(from, command, Data);
+		Building.LastCommands[0] = -1;
+		RadioCommand const answer = Building.BuildingClass::ReceiveCommand(from, command, Data);
+		if (Building.LastCommands[0] == static_cast<int>(command)) {
+			++BaseCalls;
+			BaseCommand = command;
+		}
+		return answer;
 	}
 	int Destroyed = DestroyedObjects.Count;
-	Pending::Handler Base;
 	int BaseCalls = 0;
 	RadioCommand BaseCommand = Invalid;
-	TechnoClass * BaseSelf = nullptr;
-	TechnoClass * BaseFrom = nullptr;
-	AbstractClass ** BaseData = nullptr;
 	AbstractClass * Data = nullptr;
 	HouseTypeClass Country;
 	HouseClass Ours;
@@ -363,11 +368,14 @@ void Test_Unlink(World &)
 {
 	Site site;
 	site.Building.BState = 2;
+	site.Building.RadioLinks.Items[1] = &site.Unit;
 	Check("unlink: positive", site.Ask(&site.Unit, RadioCommand::NotifyUnlink) == Positive);
 	Check("unlink: the idle state asked for (queued behind the one playing)", site.Building.QueueBState == 1
 		&& site.Building.BState == 2);
-	Check("unlink: TechnoClass told", site.BaseCalls == 1 && site.BaseCommand == RadioCommand::NotifyUnlink
-		&& site.BaseSelf == &site.Building && site.BaseFrom == &site.Unit && site.BaseData == &site.Data);
+	// RadioClass, through TechnoClass, forgets the sender's link.
+	Check("unlink: TechnoClass told, the sender's link gone", site.BaseCalls == 1
+		&& site.BaseCommand == RadioCommand::NotifyUnlink && site.Building.RadioLinks.Items[1] == nullptr);
+	Check("unlink: nothing sent back untethered", site.Unit.Heard.empty());
 }
 
 void Test_Unloaded(World &)
@@ -378,25 +386,35 @@ void Test_Unloaded(World &)
 	site.Type.UnitRepair = true;
 	// sqrt(300^2 + 200^2) = 360: close by.
 	site.Unit.Location = CoordStruct{Here.X + 300, Here.Y + 200, 0};
-	Check("unloaded, repair bay, close: positive", site.Ask(&site.Unit, Unloaded) == Positive && site.BaseCalls == 0);
+	// TechnoClass's body answers by sending RequestUntether (25) and
+	// NotifyUnlink (3) to the sender: one of each per question.
+	int const Untether = static_cast<int>(RadioCommand::RequestUntether);
+	int const Unlink = static_cast<int>(RadioCommand::NotifyUnlink);
+	Check("unloaded, repair bay, close: positive", site.Ask(&site.Unit, Unloaded) == Positive
+		&& site.Unit.Count(Untether) == 0);
 	// sqrt(2 * 300^2) = 424: gone on.
 	site.Unit.Location = CoordStruct{Here.X + 300, Here.Y - 300, 0};
-	Check("unloaded, repair bay, away: run away", site.Ask(&site.Unit, Unloaded) == RunAway && site.BaseCalls == 1
-		&& site.BaseCommand == Unloaded);
+	Check("unloaded, repair bay, away: run away", site.Ask(&site.Unit, Unloaded) == RunAway
+		&& site.Unit.Heard.size() == 2 && site.Unit.Heard[0] == Untether && site.Unit.Heard[1] == Unlink);
 	// Exactly 384 is not under it; the height counts too.
 	site.Unit.Location = CoordStruct{Here.X, Here.Y, 384};
-	Check("unloaded, repair bay, 384 up: run away", site.Ask(&site.Unit, Unloaded) == RunAway && site.BaseCalls == 2);
+	Check("unloaded, repair bay, 384 up: run away", site.Ask(&site.Unit, Unloaded) == RunAway
+		&& site.Unit.Count(Untether) == 2);
 	site.Unit.Location = CoordStruct{Here.X - 383, Here.Y, 0};
-	Check("unloaded, repair bay, 383: positive", site.Ask(&site.Unit, Unloaded) == Positive && site.BaseCalls == 2);
+	Check("unloaded, repair bay, 383: positive", site.Ask(&site.Unit, Unloaded) == Positive
+		&& site.Unit.Count(Untether) == 2);
 	site.Type.UnitRepair = false;
 	site.Type.Bunker = true;
 	site.Unit.Location = CoordStruct{Here.X + 100, Here.Y, 0};
-	Check("unloaded, bunker, close: positive", site.Ask(&site.Unit, Unloaded) == Positive && site.BaseCalls == 2);
+	Check("unloaded, bunker, close: positive", site.Ask(&site.Unit, Unloaded) == Positive
+		&& site.Unit.Count(Untether) == 2);
 	site.Type.Bunker = false;
-	Check("unloaded, other: positive after TechnoClass", site.Ask(&site.Unit, Unloaded) == Positive && site.BaseCalls == 3);
+	Check("unloaded, other: positive after TechnoClass", site.Ask(&site.Unit, Unloaded) == Positive
+		&& site.Unit.Count(Untether) == 3 && site.Unit.Count(Unlink) == 3);
 	site.Type.WeaponsFactory = true;
 	Check("unloaded, weapons factory: run away, even close by", site.Ask(&site.Unit, Unloaded) == RunAway
-		&& site.BaseCalls == 4);
+		&& site.Unit.Count(Untether) == 4);
+	Check("unloaded: RadioClass not reached", site.BaseCalls == 0);
 }
 
 void Test_Construction(World &)
@@ -452,10 +470,12 @@ void Test_Construction(World &)
 		Check("redraw, weapons factory: positive itself", site.Ask(&site.Unit, RadioCommand::RequestRedraw) == Positive
 			&& site.BaseCalls == 0);
 		site.Type.WeaponsFactory = false;
-		Check("redraw, other: TechnoClass's answer", site.Ask(&site.Unit, RadioCommand::RequestRedraw) == Done
+		// TechnoClass hands both on to RadioClass and ObjectClass: a
+		// redraw is positive, anything else invalid.
+		Check("redraw, other: TechnoClass's answer", site.Ask(&site.Unit, RadioCommand::RequestRedraw) == Positive
 			&& site.BaseCalls == 1);
-		Check("an unknown command: TechnoClass's answer", site.Ask(&site.Unit, Command(4)) == Done
-			&& site.Ask(&site.Unit, Command(40)) == Done && site.BaseCalls == 3 && site.BaseCommand == Command(40));
+		Check("an unknown command: TechnoClass's answer", site.Ask(&site.Unit, Command(4)) == Invalid
+			&& site.Ask(&site.Unit, Command(40)) == Invalid && site.BaseCalls == 3 && site.BaseCommand == Command(40));
 	}
 }
 
@@ -689,7 +709,7 @@ void Test_Passenger(World &)
 	Check("in: a refinery unloads the visitor", site.Unit.QueuedMission == Mission::Unload
 		&& site.Building.QueuedMission == Mission::None && !site.Building.IsReadyToCommence);
 	site.Type.DockUnload = false;
-	Check("in: other, TechnoClass's answer", site.Ask(&site.Unit, InNow) == Done && site.BaseCalls == 1);
+	Check("in: other, TechnoClass's answer", site.Ask(&site.Unit, InNow) == Invalid && site.BaseCalls == 1);
 	site.Type.UnitAbsorb = true;
 	site.Building.CurrentMission = Mission::Selling;
 	Check("in: being sold, negative", site.Ask(&site.Unit, InNow) == Negative);

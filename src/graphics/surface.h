@@ -69,10 +69,10 @@ public:
 	// names; Surface's entries are the return-zero stub): slot 1 (+0x04)
 	// CopyFromWhole, slot 7 (+0x1C) FillRectTrans, slots 9 and 10 (+0x24,
 	// +0x28) SetPixel and GetPixel, slot 11 (+0x2C) DrawLineEx (XSurface's
-	// body, 0x7BA610, is not converted: no line is drawn meanwhile,
-	// MERGE), slots 13 to 16 (+0x34 .. +0x40) the four "_AZ" line
+	// body is 0x7BA610), slots 13 to 16 (+0x34 .. +0x40) the four "_AZ" line
 	// variants, slots 19 and 20 (+0x4C, +0x50) DrawDashedLine_ and
-	// DrawLine_, slots 21 and 22 (+0x54, +0x58) DrawRectEx and DrawRect.
+	// DrawLine_, slots 21 and 22 (+0x54, +0x58) DrawRectEx and DrawRect;
+	// slot 12 (+0x30) DrawLine follows DrawLineEx below.
 	virtual bool CopyFromWhole(Surface * source, bool unknown1, bool unknown2)
 	{
 		(void)source;
@@ -101,6 +101,16 @@ public:
 	virtual bool DrawLineEx(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color)
 	{
 		(void)clip;
+		(void)start;
+		(void)end;
+		(void)color;
+		return false;
+	}
+	// Slot 12 (+0x30), YRpp's DrawLine: a line from `start` to `end` in
+	// `color` (Surface's entry is the return-zero stub; XSurface's,
+	// 0x7BA5E0, draws through slot 11 with the surface's own rectangle).
+	virtual bool DrawLine(Point2D const * start, Point2D const * end, unsigned color)
+	{
 		(void)start;
 		(void)end;
 		(void)color;
@@ -218,10 +228,9 @@ public:
 // A surface that counts its locks (YRpp XSurface; vtable 0x7E2104, 36
 // slots, 0x14 bytes): the base of the memory and DirectDraw surfaces. Of
 // its drawing slots 1 to 22 (0x7BA5E0 to 0x7BBCF0) these are converted:
-// 1, the three fills (4, 5 and 6), 7, 9, 10, 13 to 16, 19 to 22, and its
-// two own slots 34 and 35 (PutPixelClip, GetPixelClip). Slots 2, 3, 8, 11,
-// 12, 17 and 18 are not: a call to one answers Surface's meanwhile
-// (MERGE).
+// 1, the three fills (4, 5 and 6), 7, 9 to 16, 19 to 22, and its two own
+// slots 34 and 35 (PutPixelClip, GetPixelClip). Slots 2, 3, 8, 17 and 18
+// are not: a call to one answers Surface's meanwhile (MERGE).
 class XSurface : public Surface
 {
 public:
@@ -316,6 +325,22 @@ public:
 	// left after clipping or the surface gives no pointer (the failed lock
 	// is not given back); true otherwise.
 	bool DrawLineEx(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color) override;
+
+	// Slot 12 (+0x30, also BSurface's and DSurface's): DrawLineEx (called
+	// directly, not through the slot) with the surface's own rectangle
+	// (slot 30) as the clip; its answer.
+	bool DrawLine(Point2D const * start, Point2D const * end, unsigned color) override;
+
+	// (?) A filled circle of `radius` around (x, y): the midpoint
+	// circle's rows drawn as lines through slot 11 (DrawLineEx, so given
+	// relative to the corner of `clip` and clipped to it), four a step
+	// (rows y + b, y + a, y - b and y - a, from x - a to x + a or x - b
+	// to x + b, starting with a = radius, b = 0 and the decision 3 - 2
+	// radius; +6 + 4b while it is negative, else +10 + 4(b - a) and a one
+	// less), b counting up while a is at least b. Rows are drawn more than
+	// once where the steps meet. Not a slot (called directly); named by
+	// behavior.
+	void FillCircle(int x, int y, int radius, RectangleStruct clip, unsigned color);
 
 	// Slot 21 (+0x54): the outline of `rect` in `color`: four lines
 	// through slot 11 with `clip` - top, left, right, bottom - between the
@@ -443,4 +468,37 @@ public:
 	// is shown (MessageListClass::Draw hands it to the gadgets). Null until
 	// the display code makes it.
 	static Surface * Temp; // 0x887314
+
+	// YRpp: DSurface::Composite, the surface the tactical view is drawn on
+	// (LineTrail::Draw draws its lines there). Null until the display code
+	// makes it.
+	static Surface * Composite; // 0x88731C
+
+	// (?) A fading line through the view's depth and alpha buffers, on a
+	// 16-bit surface: a non-virtual member in the original (thiscall on
+	// the surface, which `surface` stands for). Nothing is drawn, and the
+	// answer is false, for an `intensity` below 8, a `clip` that does not
+	// overlap the surface (GetRect, slot 30), or a line that misses the
+	// overlap after both ends are moved by its origin. The ends are swapped
+	// so the line runs left to right, their depths `startZ` and `endZ`
+	// with them; an end the clipping moved gets the depth interpolated from
+	// the other one by the lengths (Magnitude) of the two spans, through
+	// the x87 (chopped divide and multiply, truncated). The surface is
+	// locked at the left end (slot 23) and stays locked when there is no
+	// ZBuffer (quirk kept: false without an Unlock); null from Lock is
+	// false too. A Bresenham walk along the longest of x, y and depth
+	// visits that many points (the last end is not drawn; a point line
+	// draws nothing, a line that only changes depth draws its pixel once
+	// per step). A point is drawn when its depth, as a 16-bit word
+	// (ZBuffer's word at +0x24 plus its Bounds.Y, less the point's row and
+	// the overlap's Y, plus the depth), is below the ZBuffer word and the
+	// ABuffer word is not 0: each component of the old pixel, unpacked
+	// with the Drawing shifts, becomes (old * (256 - intensity) / 256 +
+	// colour * intensity / 256) * alpha / 128, packed back without
+	// masking. The depth goes down by one per row down (up by one per row
+	// up). Both buffers step by ZBuffer's Width a row and wrap as rings.
+	// True after the Unlock (slot 24). Slots 28 and 29 are asked; the
+	// bytes per pixel is not used (2 always).
+	static bool DrawBlendedLine_AZ(Surface * surface, RectangleStruct const * clip, Point2D const * start,
+		Point2D const * end, ColorStruct const * color, int intensity, int startZ, int endZ);
 };

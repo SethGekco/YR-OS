@@ -35,6 +35,17 @@ public:
 	// constructor; the animation is not listed in Array).
 	AnimClass() = default;
 
+	// Slot 8 (+0x20): the animation is announced as gone; in a game the
+	// object it followed is put out (Extinguish, HasParachute cleared)
+	// unless another animation follows it too, an IsVeins animation clears
+	// CellFlag::AnimAttached on its cell, and it leaves the map
+	// (ObjectClass's Limbo, then DisplayClass::Remove). Always: it leaves
+	// the type listeners, its type frees a loaded picture
+	// (FreeLoadedImage), both sounds stop looping, and it leaves Array (or,
+	// with the unique id -2, the list at 0xA83E00); then ObjectClass's
+	// destructor.
+	~AnimClass() override;
+
 	// An animation of `type` at `coords` (YRpp's constructor). It gets a
 	// new unique id, joins Array, is flagged alive and takes the type's
 	// YSortAdjust; `zAdjust` 0 means the type's ZAdjust. A type with End

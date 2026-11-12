@@ -14,8 +14,8 @@ struct LineTrailNode
 
 // The fading line a flying object drags behind it (YRpp LineTrail.h), 0x210
 // bytes: 32 remembered positions, a ring whose newest node is ActiveSlot.
-// Converted from gamemd 0x556A20 / 0x556B30 / 0x556B50 / 0x556DF0 and the
-// per-frame update 0x556B70 / 0x556D40; the drawing (0x556C00) is pending.
+// Converted from gamemd 0x556A20 / 0x556B30 / 0x556B50 / 0x556DF0, the
+// per-frame update 0x556B70 / 0x556D40 and the drawing 0x556C00.
 class LineTrail
 {
 public:
@@ -45,15 +45,19 @@ public:
 	void Update();
 
 	// Each trail in Array, from the last: updated, then either drawn
-	// (0x556C00, pending; the trail's colour, value and heights go to a
-	// line drawer on the surface at 0x88731C) or, ownerless with the
-	// newest node at value 0, taken out of Array and its storage freed
-	// without the destructor (which would find no owner to unlink).
-	// Named by behavior.
+	// (Draw) or, ownerless with the newest node at value 0, taken out of
+	// Array and its storage freed without the destructor (which would find
+	// no owner to unlink). Named by behavior.
 	static void UpdateAll();
 
-	// The drawing; pending (it needs the line drawer 0x4BEAC0 and the
-	// surface at 0x88731C).
+	// The lines from the newest node round the ring, each to the next
+	// node, in the trail's Color at the newer node's Value (DSurface::
+	// DrawBlendedLine_AZ on DSurface::Composite, clipped to ViewBounds),
+	// the nodes' client points at depths -2 less their heights' rise
+	// (TacticalClass::AdjustForZ). The walk stops at a node still at the
+	// zero position (the newest one: nothing at all), at a node whose Value
+	// is 0 (it draws nothing), or back at the newest node. Named by
+	// behavior.
 	void Draw();
 
 	static DynamicVectorClass<LineTrail *> Array; // 0xABCB78

@@ -47,6 +47,8 @@
 #include "w11y_common.h"
 
 #include "anim/animclass.h"
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -57,6 +59,7 @@
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
 #include "platform/com.h"
+#include "radar/radarclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "display/displayclass.h"
 #include "overlay/overlayclass.h"
@@ -64,6 +67,7 @@
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
 #include "session/sessionclass.h"
+#include "super/chronoscreeneffect.h"
 #include "super/lightningstorm.h"
 #include "trigger/destroyedobjects.h"
 #include "types/tiberiumclass.h"
@@ -169,6 +173,24 @@ public:
 	void * Lock(int, int) override { return nullptr; }
 	bool Unlock() override { return true; }
 	int GetBytesPerPixel() const override { return 2; }
+};
+
+// A surface of a given size whose copies from another are noted (the
+// chrono screen effect's snapshot and the composite surface it copies).
+class Picture : public Surface
+{
+public:
+	Picture(int width, int height) : Surface(width, height) {}
+	void * Lock(int, int) override { return nullptr; }
+	bool Unlock() override { return true; }
+	bool CopyFromWhole(Surface * source, bool, bool) override
+	{
+		Source = source;
+		++Copies;
+		return true;
+	}
+	Surface * Source = nullptr;
+	int Copies = 0;
 };
 
 struct Lights
@@ -339,10 +361,42 @@ void TestWeather()
 	Check("SetTintBlue: blue remembered", world.Scenario.NormalLighting.Tint.Blue == 9
 		&& world.Scenario.NormalLighting.Tint.Green == 8);
 
+	// ChronoScreenEffect::Start is converted (wave 12a): its effects are
+	// read. The snapshot is made (0x4BA5A0, recorded) at the composite
+	// surface's size in system memory and copied from it; the effect runs
+	// for Value frames; the input is locked (the cursor hidden, the input
+	// manager's 0x54F720, both recorded).
+	Picture composite(300, 200);
+	Picture * const snapshot = new Picture(1, 1);
+	Surface * const savedComposite = DSurface::Composite;
+	DSurface::Composite = &composite;
+	answers.Snapshot = snapshot;
+	bool const voices = VocClass::VoicesEnabled;
+	int const disabled = VoxClass::DisableCount;
+	bool const locked = world.Scenario.UserInputLocked;
+	bool const lockedToo = Unsorted::UserInputLocked;
+	world.Scenario.UserInputLocked = false;
 	calls.clear();
 	action.Value = 55;
 	Check("SetChronoScreenEffectState answers true", action.SetChronoScreenEffectState(nullptr, nullptr, nullptr, NoCell));
-	Check("SetChronoScreenEffectState: Value", calls.size() == 1 && Was(0, 0x53B460, {55}));
+	Check("SetChronoScreenEffectState: the effect runs for Value frames", ChronoScreenEffect::Status == 1
+		&& ChronoScreenEffect::Duration == 55 && ChronoScreenEffect::FullDuration == 55);
+	Check("SetChronoScreenEffectState: the snapshot made at the composite's size and copied from it", calls.size() == 3
+		&& Was(0, 0x4BA5A0, {300, 200, 1, 0}) && ChronoScreenEffect::Snapshot == snapshot && snapshot->Copies == 1
+		&& snapshot->Source == &composite);
+	Check("SetChronoScreenEffectState: the input locked", world.Scenario.UserInputLocked && !ChronoScreenEffect::InputWasLocked
+		&& Was(1, 0x7B9610, {}) && Was(2, 0x54F720, {P(InputManagerClass::Instance)}));
+	CheckIs("SetChronoScreenEffectState: the announcer disabled", VoxClass::DisableCount, disabled + 1);
+	ChronoScreenEffect::Status = 0;
+	delete ChronoScreenEffect::Snapshot;
+	ChronoScreenEffect::Snapshot = nullptr;
+	answers.Snapshot = nullptr;
+	DSurface::Composite = savedComposite;
+	VocClass::VoicesEnabled = voices;
+	VoxClass::DisableCount = disabled;
+	world.Scenario.UserInputLocked = locked;
+	Unsorted::UserInputLocked = lockedToo;
+	calls.clear();
 }
 
 void TestDamage()
@@ -548,6 +602,7 @@ void TestMapCalls()
 		Check("JumpCameraHome: the view on the player's construction yard", world.Tactical.TacticalCoord1.X == expected.X
 			&& world.Tactical.TacticalCoord1.Y == expected.Y);
 		world.Reset();
+		Retire(yard); // the destructor is real (tests/fakes.h)
 	}
 
 	// Reshroud: as RevealAroundWaypoint moves the cell. Level 6 and a
@@ -714,22 +769,39 @@ void TestResize()
 	Tracked first, second;
 	BuildingClass * all[2] = {&first, &second};
 	LentArray<BuildingClass *> lent(BuildingClass::Array, all, 2);
-	action.Param3 = savedRect.X + 1;
-	action.Param4 = savedRect.Y;
-	action.Param5 = savedRect.Width - 2;
-	action.Param6 = savedRect.Height - 1;
+	first.IsRadarTracked = true;
+	second.IsRadarTracked = true;
+	RadarClass & radar = RadarClass::Instance;
+	RadarClass::TrackTable * const savedTable = radar.unknown_1258;
+	radar.unknown_1258 = nullptr;
+	// The action's four numbers {3, 1, 5, 2}; RadarClass::sub_655990
+	// (converted, wave 12a) hands them to SetVisibleRect, which cuts the
+	// world's MapRect {0, 0, 4, 11} to them: {3, 1, 1, 2}; X stays (over
+	// 2), Y is raised to 2, the width cut to 4 - 3 - 2 = -1, the height
+	// stays (under 11 - 2 - 6 = 3). By hand.
+	action.Param3 = 3;
+	action.Param4 = 1;
+	action.Param5 = 5;
+	action.Param6 = 2;
 	calls.clear();
 	Check("ResizePlayerView answers true", action.ResizePlayerView(nullptr, nullptr, nullptr, NoCell));
 	RectangleStruct const now = MapClass::Instance.VisibleRect;
-	Check("ResizePlayerView: the playable area is the action's four numbers", now.X == savedRect.X + 1 && now.Y == savedRect.Y
-		&& now.Width == savedRect.Width - 2 && now.Height == savedRect.Height - 1);
-	// The radar first, then (after the zones and MapClass::
+	Check("ResizePlayerView: the playable area is the action's four numbers, cut to the map", now.X == 3 && now.Y == 2
+		&& now.Width == -1 && now.Height == 2);
+	Check("ResizePlayerView: the radar's track table made afresh", radar.unknown_1258 != nullptr
+		&& radar.unknown_1258->BucketCount == 256 && radar.unknown_1258->BucketHashFunction == &RadarClass::TrackHash);
+	// The radar's pictures first, then (after the zones and MapClass::
 	// RebuildAllSubzones, converted) every building from the last to the
-	// first.
+	// first; no techno is radar-tracked between the two (the slot 296
+	// recorder leaves the flag alone).
 	Check("ResizePlayerView: the radar, then the buildings backwards", calls.size() == 3
-		&& Was(0, 0x655990, {P(&RadarClass::Instance)})
+		&& Was(0, 0x654650, {P(&RadarClass::Instance)})
 		&& Was(1, 0x70D990, {P(static_cast<TechnoClass *>(&second)), 1})
 		&& Was(2, 0x70D990, {P(static_cast<TechnoClass *>(&first)), 1}));
+	Check("ResizePlayerView: no techno radar-tracked any more", !first.IsRadarTracked && !second.IsRadarTracked);
+	delete[] radar.unknown_1258->Buckets;
+	delete radar.unknown_1258;
+	radar.unknown_1258 = savedTable;
 	MapClass::Instance.VisibleRect = savedRect;
 	world.Reset();
 }

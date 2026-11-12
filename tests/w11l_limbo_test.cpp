@@ -2,8 +2,13 @@
 // VERIFIES 0x445880 (BuildingClass::Limbo, slot 53)
 //
 // Expected values by hand from the disassembly. TechnoClass's body
-// (0x6F6AC0) and the base plan's update (HouseClass 0x50A490) are pending
-// seams whose handlers record the calls; the wall damage is that of the
+// (0x6F6AC0) is converted and verified in tests/w12a_limbo_test.cpp; here
+// its start shows through slot 291 (vt_entry_48C, the first thing it
+// calls), which the test's building overrides to record the state it
+// found; its end through the building in limbo and the answer. The base
+// plan's update (HouseClass::ForgetBaseNode 0x50A490, converted and
+// separately verified) shows in the owner's plan: a second node at the
+// building's cell moves to the zero cell; the wall damage is that of the
 // converted CellClass::DamageWall (0x480CB0, separately verified): a hit of
 // 200 on a wall of Strength 100 always takes one stage.
 #include "w10a_world.h"
@@ -40,44 +45,50 @@ public:
 	int Count = 0;
 };
 
-// What the seams saw.
+// What TechnoClass's body showed when it began.
 int technoLimbos = 0;
 TechnoClass * technoLimboSelf = nullptr;
-bool technoLimboResult = true;
-int forgets = 0;
-HouseClass * forgetHouse = nullptr;
-BuildingClass * forgetBuilding = nullptr;
 // The state the techno's part found: whether the base plan was told, the
 // owner's tech tree flag and its threat-node flag.
 bool forgottenBefore = false;
 bool techTreeBefore = false;
 bool threatNodeBefore = true;
 
-bool TechnoLimbo(TechnoClass * self)
+// The owner's base plan: the building's own node (type 7 at 6,6) and a
+// second node at the same cell (type 8).
+void PlanNodes(HouseClass & house)
 {
-	++technoLimbos;
-	technoLimboSelf = self;
-	BuildingClass const * const building = static_cast<BuildingClass *>(self);
-	forgottenBefore = forgets != 0;
-	techTreeBefore = building->Owner->RecheckTechTree;
-	threatNodeBefore = building->Owner->HasThreatNode;
-	return technoLimboResult;
+	house.Base.BaseNodes.Clear();
+	house.Base.BaseNodes.AddItem(BaseNodeClass{7, CellStruct{6, 6}, false, 0});
+	house.Base.BaseNodes.AddItem(BaseNodeClass{8, CellStruct{6, 6}, false, 0});
 }
 
-void ForgetBaseNode(HouseClass * house, BuildingClass * building)
+// Whether ForgetBaseNode has run: the second node is at the zero cell.
+bool Forgotten(HouseClass const & house)
 {
-	++forgets;
-	forgetHouse = house;
-	forgetBuilding = building;
+	return house.Base.BaseNodes.Count == 2 && house.Base.BaseNodes.Items[1].MapCoords.X == 0
+		&& house.Base.BaseNodes.Items[1].MapCoords.Y == 0;
 }
+
+// A building whose slot 291 (TechnoClass's sight taken back, the first
+// call of TechnoClass::Limbo) records what TechnoClass's body found.
+class Watched : public FakeBuilding
+{
+public:
+	void vt_entry_48C(bool, bool, bool, HouseClass *) override
+	{
+		++technoLimbos;
+		technoLimboSelf = this;
+		forgottenBefore = Forgotten(*Owner);
+		techTreeBefore = Owner->RecheckTechTree;
+		threatNodeBefore = Owner->HasThreatNode;
+	}
+};
 
 void ResetSeams()
 {
 	technoLimbos = 0;
 	technoLimboSelf = nullptr;
-	forgets = 0;
-	forgetHouse = nullptr;
-	forgetBuilding = nullptr;
 	forgottenBefore = false;
 	techTreeBefore = false;
 	threatNodeBefore = true;
@@ -124,6 +135,8 @@ struct Site
 		Building.InLimbo = false;
 		Building.Location = CoordStruct{6 * 256 + 128, 6 * 256 + 128, 0};
 		House.ArrayIndex = 3;
+		Type.ArrayIndex = 7;
+		PlanNodes(House);
 	}
 	~Site()
 	{
@@ -138,15 +151,13 @@ struct Site
 	}
 	HouseClass House;
 	BuildingTypeClass Type;
-	FakeBuilding Building;
+	Watched Building;
 };
 
 // Outside an active game: the counts, the fires and (outside scenario
 // set-up) the base spacing; true without TechnoClass's body.
 void Test_Inactive()
 {
-	Pending::Handler techno{0x6F6AC0, &TechnoLimbo};
-	Pending::Handler forget{0x50A490, &ForgetBaseNode};
 	Site site;
 	Unsorted::ScenarioInit = 1;
 	BuildingTypeClass & type = site.Type;
@@ -158,7 +169,7 @@ void Test_Inactive()
 	type.LaserFencePost = true;
 	BuildingTypeClass threat;
 	threat.IsThreatRatingNode = true;
-	FakeBuilding & building = site.Building;
+	Watched & building = site.Building;
 	building.ActuallyPlacedOnMap = true;
 	building.Upgrades[0] = &threat;
 	building.LaserFenceFrame = 5;
@@ -181,7 +192,7 @@ void Test_Inactive()
 	Check("inactive: the docks less NumberOfDocks", house.AirportDocks == 3);
 	Check("inactive: the infantry heal step goes", house.InfantrySelfHeal == 0);
 	Check("inactive: the units heal step, not below zero", house.UnitsSelfHeal == 0);
-	Check("inactive: no TechnoClass body, no base plan", technoLimbos == 0 && forgets == 0);
+	Check("inactive: no TechnoClass body, no base plan", technoLimbos == 0 && !Forgotten(site.House));
 	Check("inactive: no threat node, no tech tree", !house.HasThreatNode && !house.RecheckTechTree);
 	Check("inactive: a post's frame is left during scenario set-up", building.LaserFenceFrame == 5);
 }
@@ -190,8 +201,6 @@ void Test_Inactive()
 // set-up the base spacing is unmarked and a post ends dark.
 void Test_InactiveNotPlaced()
 {
-	Pending::Handler techno{0x6F6AC0, &TechnoLimbo};
-	Pending::Handler forget{0x50A490, &ForgetBaseNode};
 	Site site;
 	int const spacing = world.Rules.AIBaseSpacing;
 	world.Rules.AIBaseSpacing = 1;
@@ -226,8 +235,6 @@ void Test_InactiveNotPlaced()
 // base plan, then TechnoClass's body; a threat node acquired again.
 void Test_ActiveWallTower()
 {
-	Pending::Handler techno{0x6F6AC0, &TechnoLimbo};
-	Pending::Handler forget{0x50A490, &ForgetBaseNode};
 	Site site;
 	Game::IsActive = true;
 	Unsorted::ScenarioInit = 1;
@@ -259,13 +266,14 @@ void Test_ActiveWallTower()
 	BuildingTypeClass threat;
 	threat.IsThreatRatingNode = true;
 	site.Building.Upgrades[2] = &threat;
-	technoLimboResult = false;
 
 	bool const result = site.Building.BuildingClass::Limbo();
 
-	Check("tower: TechnoClass's body answers", !result && technoLimbos == 1 && technoLimboSelf == &site.Building);
-	Check("tower: the base plan is told, before", forgets == 1 && forgetHouse == &site.House
-		&& forgetBuilding == &site.Building && forgottenBefore);
+	Check("tower: TechnoClass's body runs and answers: in limbo", result && technoLimbos == 1
+		&& technoLimboSelf == &site.Building && site.Building.InLimbo);
+	Check("tower: the base plan is told, before", Forgotten(site.House) && forgottenBefore);
+	Check("tower: its own node kept (not a multiplayer game)", site.House.Base.BaseNodes.Items[0].BuildingTypeIndex == 7
+		&& site.House.Base.BaseNodes.Items[0].MapCoords.X == 6 && site.House.Base.BaseNodes.Items[0].MapCoords.Y == 6);
 	Check("tower: the tech tree flag, before", techTreeBefore && site.House.RecheckTechTree);
 	Check("tower: the threat node, after", !threatNodeBefore && site.House.HasThreatNode);
 	Check("tower: the undamaged wall takes a stage", (east.OverlayData >> 4) == 1 && east.OverlayTypeIndex == 5);
@@ -293,16 +301,13 @@ void Test_ActiveWallTower()
 	Drawing::DirtyAreas.Count = 0;
 	Seam::MapByte_880CF4 = false;
 	world.Rules.WallTower = nullptr;
-	technoLimboResult = true;
 }
 
 // A gate's wall ends join up again; a type that becomes a tile keeps the
 // blocking counts; a building in limbo already goes straight to
-// TechnoClass's body.
+// TechnoClass's body (which leaves it be).
 void Test_ActiveGate()
 {
-	Pending::Handler techno{0x6F6AC0, &TechnoLimbo};
-	Pending::Handler forget{0x50A490, &ForgetBaseNode};
 	Site site;
 	Game::IsActive = true;
 	Unsorted::ScenarioInit = 1;
@@ -327,7 +332,8 @@ void Test_ActiveGate()
 
 	bool const result = site.Building.BuildingClass::Limbo();
 
-	Check("gate: TechnoClass's body answers", result && technoLimbos == 1 && forgets == 1);
+	Check("gate: TechnoClass's body answers", result && technoLimbos == 1 && site.Building.InLimbo
+		&& Forgotten(site.House));
 	Check("gate: a type that becomes a tile keeps the blocking counts",
 		world.At(6, 6).BlockedNeighbours == 2 && world.At(5, 5).BlockedNeighbours == 2);
 	Check("gate: no threat node", !site.House.HasThreatNode);
@@ -342,14 +348,15 @@ void Test_ActiveGate()
 	world.At(6, 6).BlockedNeighbours = 0;
 	world.At(5, 5).BlockedNeighbours = 0;
 
-	// In limbo already: nothing but TechnoClass's body.
+	// In limbo already: nothing but TechnoClass's body, which does nothing
+	// either and answers false (ObjectClass's).
 	ResetSeams();
+	PlanNodes(site.House);
 	site.Building.InLimbo = true;
 	site.House.RecheckTechTree = false;
-	technoLimboResult = false;
 	bool const again = site.Building.BuildingClass::Limbo();
-	Check("in limbo: TechnoClass's body alone", !again && technoLimbos == 1 && forgets == 0 && !site.House.RecheckTechTree);
-	technoLimboResult = true;
+	Check("in limbo: TechnoClass's body alone, false", !again && technoLimbos == 0 && !Forgotten(site.House)
+		&& !site.House.RecheckTechTree);
 }
 
 } // namespace

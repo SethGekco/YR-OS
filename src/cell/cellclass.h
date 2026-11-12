@@ -11,6 +11,7 @@ class RadSiteClass;
 class FootClass;
 class HouseClass;
 class ObjectClass;
+class PixelFXClass;
 class TagClass;
 class TiberiumClass;
 class TubeClass;
@@ -64,6 +65,7 @@ enum class CellFlag : unsigned int
 	BridgeHead = 0x100,
 	BridgeBody = 0x400,
 	BridgeDir = 0x800, // YRpp's name: the bridge runs the other way (the path finder's side cells, 0x7E3730 rather than 0x7E3710)
+	Veinhole = 0x8000, // YRpp's name: reached by a veinhole monster's flood (VeinholeMonsterClass::RecalculateCellVector)
 	DrawDarkenIfInAir = 0x10000, // YRpp's name
 	AnimAttached = 0x20000,      // YRpp's name: the tile's animation has been made
 	Tube = 0x40000, // YRpp's name; what the path finder toggles on the cells others plan to cross (AStarClass::MarkPlannedPaths)
@@ -94,10 +96,23 @@ extern Point2D const AdjacentCoord[8];
 
 // One map cell. Only the fields the converted functions touch are declared
 // (names and original offsets from YRpp CellClass.h; the AbstractClass base
-// takes the first 0x24 bytes).
+// takes the first 0x24 bytes). A member's default here is the value the
+// executable's constructor gives it; the members without one get theirs in
+// the constructor's list.
 class CellClass : public AbstractClass
 {
 public:
+	// The starting values of every cell (see the definition): no tile
+	// (0xFFFF), no overlay, smudge, wall or infantry owner (-1), shrouded
+	// and fogged (-2), one shroud count, full light (0x10000 and 1000 in
+	// the six colour words), and a unique id.
+	CellClass();
+
+	// Slot 8 (+0x20): deletes the fogged objects' list (and the +0xFC
+	// object), forgets the first object, and lets go of the palette unless
+	// the cell is at (0, 0); see the definition.
+	~CellClass() override;
+
 	// Slot 11 (+0x2C).
 	// gamemd 0x487E60 CellClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Cell; }
@@ -125,7 +140,7 @@ public:
 	CellClass * BridgeOwnerCell = nullptr;      // +0x2C
 	AbstractClass * unknown_30 = nullptr;       // +0x30  YRpp: unknown_30; some object the cell points at (PointerGotInvalid clears it)
 	LightConvertClass * LightConvert = nullptr; // +0x34  the palette-under-light the cell is drawn through
-	int IsoTileTypeIndex = 0;                   // +0x38
+	int IsoTileTypeIndex;                       // +0x38  0xFFFF for none
 	TagClass * AttachedTag = nullptr;           // +0x3C
 	BuildingTypeClass * Rubble = nullptr;       // +0x40  the building type whose rubble lies here (YRpp: Rubble)
 	int OverlayTypeIndex = -1;                  // +0x44  -1 for none
@@ -134,7 +149,10 @@ public:
 	int WallOwnerIndex = -1;                    // +0x50  the house owning the wall here (ArrayIndex)
 	int InfantryOwnerIndex = -1;                // +0x54  the house of the infantry here; -1 when none occupies the three outer positions
 	int AltInfantryOwnerIndex = -1;             // +0x58  the same on the bridge
-	int VisibleFrame = 0;                       // +0x5C  (?) YRpp: unknown_5C; the frame TacticalClass::RegisterCellAsVisible last looked at the cell
+	int VisibleFrame;                           // +0x5C  (?) YRpp: unknown_5C; the frame TacticalClass::RegisterCellAsVisible last looked at the cell
+	int unknown_60 = -1;                        // +0x60  YRpp's name
+	int RedrawFrame = -1;                       // +0x64  YRpp's name
+	RectangleStruct InViewportRect{0, 0, 0, 0}; // +0x68  YRpp's name
 	unsigned CloakedByHouses = 0;               // +0x78  one bit per house ArrayIndex: under that house's cloak generator
 	unsigned short SensorsOfHouses[0x18] = {};  // +0x7C  one counter per house (24 slots)
 	unsigned short DisguiseSensorsOfHouses[0x18] = {}; // +0xAC  the same for disguise detectors
@@ -145,29 +163,32 @@ public:
 	LandType Land = LandType::Clear;            // +0xEC  YRpp: LandType
 	double RadLevel = 0.0;                      // +0xF0
 	RadSiteClass * RadSite = nullptr;           // +0xF8
+	PixelFXClass * PixelFX = nullptr;           // +0xFC  YRpp's name; nothing in the executable makes one (the constructor and the loading code clear it)
 	int OccupyHeightsCoveringMe = 0;            // +0x100 buildings up the screen tall enough to hide what stands here (MapClass::AddContentAt counts them)
-	unsigned Intensity = 0;                     // +0x104 YRpp's name; the tint scale as 16.16 (InitLightConvert)
+	unsigned Intensity;                         // +0x104 YRpp's name; the tint scale as 16.16 (InitLightConvert)
 	unsigned short Ambient = 0;                 // +0x108 YRpp's name; the light sources' share
-	unsigned short Intensity_Normal = 0;        // +0x10A YRpp's name; a brightness of the cell's lighting
-	unsigned short Intensity_Terrain = 0;       // +0x10C YRpp's name
-	unsigned short Color1_Blue = 0;             // +0x10E YRpp's name; the brightness four levels up, scaled
-	unsigned short Color2_Red = 0;              // +0x110 YRpp's names: the light's colour
-	unsigned short Color2_Green = 0;            // +0x112
-	unsigned short Color2_Blue = 0;             // +0x114
+	unsigned short Intensity_Normal;            // +0x10A YRpp's name; a brightness of the cell's lighting
+	unsigned short Intensity_Terrain;           // +0x10C YRpp's name
+	unsigned short Color1_Blue;                 // +0x10E YRpp's name; the brightness four levels up, scaled
+	unsigned short Color2_Red;                  // +0x110 YRpp's names: the light's colour
+	unsigned short Color2_Green;                // +0x112
+	unsigned short Color2_Blue;                 // +0x114
 	short TubeIndex = -1;                       // +0x116
-	char Height = 0;                            // +0x11A
+	char unknown_118 = -1;                      // +0x118 YRpp's name
+	bool IsIceGrowthAllowed = false;            // +0x119 YRpp's name
+	char SubTileIndex = 0;                      // +0x11A  YRpp Height: the cell's number within its tile (the tile's cell it shows)
 	char Level = 0;                             // +0x11B
 	unsigned char SlopeIndex = 0;               // +0x11C  0 flat, 1..20 the ramp kind (see GetFloorHeight)
 	char unknown_11D = 0;                       // +0x11D  YRpp's name; (?) how many 15-pixel steps the tile's picture is taller than 30 pixels (RecalcAttributes)
 	unsigned char OverlayData = 0;              // +0x11E  the overlay's frame: for ore, how much lies here less one; for a wall, the damage stage in the high four bits and the joins in the low four
 	unsigned char SmudgeData = 0;               // +0x11F  which cell of the smudge type's picture lies here
-	char Visibility = 0;                        // +0x120  the shroud picture: -2 covered completely, -1 clear, else the edge frame (TacticalClass::GetOcclusion without fog)
-	char Foggedness = 0;                        // +0x121  the same for the fog
+	char Visibility;                            // +0x120  the shroud picture: -2 covered completely, -1 clear, else the edge frame (TacticalClass::GetOcclusion without fog)
+	char Foggedness;                            // +0x121  the same for the fog
 	unsigned char BlockedNeighbours = 0;        // +0x122  how many of the eight cells around hold a terrain object (TerrainClass::Unlimbo counts them)
 	unsigned OccupationFlags = 0;               // +0x124  one bit per occupied sub-cell position; 0x80 is a building's, 0x40 an object's, 0x20 a vehicle's
 	unsigned AltOccupationFlags = 0;            // +0x128  the same for what stands on the bridge over this cell
 	unsigned AltFlags = 0;                      // +0x12C AltCellFlag bits
-	int ShroudCounter = 0;                      // +0x130 gap generators covering this cell; -1 when none ever did
+	int ShroudCounter;                          // +0x130 gap generators covering this cell; -1 when none ever did
 	int GapsCoveringThisCell = 0;               // +0x134 the ceiling the counter is held to
 	bool VisibilityChanged = false;             // +0x138
 	int unknown_13C = 0;                        // +0x13C YRpp's name; (?) gap generators of the player's side covering this cell (TechnoClass::CreateGap)
@@ -577,6 +598,28 @@ public:
 	// tile, containing and shape rectangles) and the answer is true. YRpp's
 	// name.
 	bool IncreaseTiberium(int tiberiumIndex, int amount);
+
+	// The ore here spreads to a neighbour: one of the eight around it,
+	// tried from a random one (0..7) round the compass, that can germinate
+	// it (CanTiberiumGerminate) gets 3 of it (IncreaseTiberium, whose
+	// answer this is); false when none can. Unless `forced`, only with
+	// TiberiumSpreads on in the scenario, ore on this cell, OverlayData
+	// above half the ore's TiberiumClass index (quirk kept: the index, not
+	// an amount), a flat cell (SlopeIndex 0), the ore's SpreadPercentage at
+	// least 1e-5 and nothing standing here. Forced, a cell without ore
+	// spreads ore 0.
+	bool SpreadTiberium(bool forced);
+
+	// The cell's brightness from the scenario's light: Intensity_Normal is
+	// the ambient light (AmbientCurrent * 1000 / 100) plus Ambient, plus
+	// the lighting's Level times the cell's height less its Ground;
+	// Color1_Blue the same four levels higher. The lighting is the
+	// lightning storm's while one is active, else the psychic dominator's,
+	// else the nuke flash's while it fades in, else the normal one.
+	// Intensity_Terrain is Intensity_Normal scaled by Intensity (16.16),
+	// Color1_Blue scaled the same; all three are then held to 0..2000. The
+	// sums are 16-bit words, read signed.
+	void UpdateCellLighting();
 
 	// (?) A wall next to this cell changed: for the north, east, south and
 	// west neighbours and then this cell itself, the cell is redrawn and,

@@ -294,6 +294,9 @@ void TestHouse()
 			&& boat.LastDamagePreventedEscape);
 		Check("destroy naval units: nothing else", tank.DamagesReceived == 1 && limboTank.DamagesReceived == 0
 			&& building.DamagesReceived == 1);
+		for (FakeBuilding * one : {&building, &limboBuilding, &foreignBuilding}) {
+			Retire(*one); // the destructor is real (tests/fakes.h)
+		}
 	}
 
 	// RespawnStartingBuildings.
@@ -350,10 +353,13 @@ void TestHouse()
 		wrongCell.FirstObject = nullptr;
 		for (Yard * type : {&yard, &otherYard}) {
 			for (FakeBuilding * made : type->Made) {
+				Retire(*made); // the destructor is real (tests/fakes.h)
 				delete made;
 			}
 			type->Made.clear();
 		}
+		Retire(standing);
+		Retire(wrong);
 		MapClass::Instance.CellItems = nullptr;
 		MapClass::Instance.CellCapacity = 0;
 	}

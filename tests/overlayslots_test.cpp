@@ -21,6 +21,7 @@
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "types/technotypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <cstring>
@@ -47,6 +48,7 @@ bool SameID(ClassID const & id, unsigned d0, unsigned d1, unsigned d2, unsigned 
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	long const pointerError = static_cast<long>(0x80004003u);
 	{
 		OverlayTypeClass type;

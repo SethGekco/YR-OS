@@ -792,7 +792,7 @@ void TestBridges()
 	auto const piece = [&](int set) {
 		Clear();
 		cell.IsoTileTypeIndex = set + middle - 1;
-		cell.Height = 4;
+		cell.SubTileIndex = 4;
 		warhead.Wall = true;
 		scenario.SpecialFlags = static_cast<unsigned>(ScenarioFlag::DestroyableBridges);
 	};

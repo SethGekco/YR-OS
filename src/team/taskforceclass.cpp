@@ -8,7 +8,7 @@ TaskForceClass::TaskForceClass(char const * id)
 {
 	Group = -1;
 	CountEntries = 0;
-	IsGlobal = false;
+	IsGlobal = 0;
 	// The original stores the four vtable pointers, appends to Array
 	// (DynamicVectorClass::AddItem inlined) and zeroes the six entries.
 	Array.AddItem(this);
@@ -76,4 +76,281 @@ void TaskForceClass::ComputeCRC(CRCEngine & crc) const
 	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
 	crc(Group);        // +0x98
 	crc(CountEntries); // +0x9C
+}
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "game/globals.h"
+#include "ini/iniclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "object/pointerexpirednotification.h"
+#include "pending/seams_team.h"
+#include "session/sessionclass.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "text/stricmp.h"
+#include "text/strtrim.h"
+#include "trigger/hexid.h"
+#include "trigger/triggerimage.h"
+#include "types/technotypeclass.h"
+#include "unittype/unittypeclass.h"
+
+#include <cstdio>
+#include <cstring>
+
+// gamemd 0x4C4EF0 TaskForceEntryStruct::FromString(char const *) (?)
+void TaskForceEntryStruct::FromString(char const * text)
+{
+	Amount = 0;
+	Type = nullptr;
+	// sscanf "%d,%s" (0x7CA530, 0x82085C) into the amount and a 64-byte
+	// buffer: a longer type name overruns it in the original, here the
+	// buffer holds the whole text. A field the scan does not reach keeps
+	// the original's stale stack value (the text's address for the
+	// amount, an unset buffer for the name); here 0 and an empty name.
+	char name[0x200] = {};
+	int amount = 0;
+	std::sscanf(text, "%d,%511s", &amount, name);
+	Amount = amount;
+	int index = Seam::InfantryTypeClass_FindIndex(name); // 0x523C90
+	if (index != -1) {
+		Type = InfantryTypeClass::Array.Items[index]; // 0xA8E34C
+		return;
+	}
+	index = UnitTypeClass::FindIndex(name); // 0x747370
+	if (index != -1) {
+		Type = UnitTypeClass::Array.Items[index]; // 0xA83CE4
+		return;
+	}
+	index = Seam::AircraftTypeClass_FindIndex(name); // 0x41CAA0
+	if (index != -1) {
+		Type = AircraftTypeClass::Array.Items[index]; // 0xA8B21C
+	}
+}
+
+namespace {
+
+// The executable's buffer of ToString (0x8A37A0).
+char EntryText[0x80];
+
+} // namespace
+
+// gamemd 0x4C4F90 TaskForceEntryStruct::ToString() const (?)
+char const * TaskForceEntryStruct::ToString() const
+{
+	// The type is read unchecked: a null one faults in the original;
+	// here its ID is empty.
+	std::sprintf(EntryText, "%d,%s", Amount, Type != nullptr ? Type->ID : ""); // 0x82085C
+	return EntryText;
+}
+
+// gamemd 0x6E8160 TaskForceClass::GetTotalAmount() const (?)
+int TaskForceClass::GetTotalAmount() const
+{
+	int total = 0;
+	for (int i = 0; i < CountEntries; ++i) {
+		total += Entries[i].Amount; // +0xA4
+	}
+	return total;
+}
+
+// gamemd 0x6E8780 TaskForceClass::GetTechLevel() const (?)
+int TaskForceClass::GetTechLevel() const
+{
+	int level = 0;
+	for (int i = 0; i < CountEntries; ++i) {
+		int const type = Entries[i].Type->TechLevel; // +0xA8; +0x634, unchecked
+		if (type > level) {
+			level = type;
+		} else if (type == -1 && SessionClass::Instance.GameMode != 0) { // 0xA8B238
+			level = 11;
+		}
+	}
+	return level;
+}
+
+// gamemd 0x6E8180 TaskForceClass::Find(char const *) (?)
+TaskForceClass * TaskForceClass::Find(char const * name)
+{
+	if (name == nullptr) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Game_stricmp(name, Array.Items[i]->ID) == 0) { // 0x7C8D20; +0x24
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x6E81D0 TaskForceClass::FindByName(char const *) (?)
+TaskForceClass * TaskForceClass::FindByName(char const * name)
+{
+	if (name == nullptr) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Game_stricmp(name, Array.Items[i]->Name) == 0) { // +0x64
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x6E85F0 TaskForceClass::FindOrAllocate(char const *)
+TaskForceClass * TaskForceClass::FindOrAllocate(char const * id)
+{
+	if (Game_stricmp("<none>", id) == 0 || Game_stricmp("none", id) == 0) { // 0x817474, 0x817694
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Game_stricmp(Array.Items[i]->ID, id) == 0) {
+			return Array.Items[i];
+		}
+	}
+	// Out of memory answers null in the original; new throws here.
+	return new TaskForceClass(id); // 0xD4 bytes; 0x6E7E80
+}
+
+// gamemd 0x6E8220 TaskForceClass::LoadFromINIList(CCINIClass *, bool)
+void TaskForceClass::LoadFromINIList(INIClass * ini, int global)
+{
+	int const count = ini->GetKeyCount("TaskForces"); // 0x526960; 0x842DB8
+	for (int i = 0; i < count; ++i) {
+		char id[0x18];
+		if (ini->ReadString("TaskForces", ini->GetKeyName("TaskForces", i), "", id, sizeof(id)) <= 0) { // 0x526CC0, 0x528A10
+			continue;
+		}
+		// FindOrAllocate inlined.
+		TaskForceClass * const force = FindOrAllocate(id);
+		SwizzleManagerClass::Instance.Here_I_Am(HexIDValue(id), force); // 0x412610; 0x6CF2C0 on 0xB0C110
+		// The original calls slot 25 on the null answer for "<none>" and
+		// "none" and stores into it; skipped here.
+		if (force != nullptr) {
+			force->LoadFromINI(ini); // slot 25
+			force->IsGlobal = global; // +0xA0
+		}
+	}
+}
+
+// gamemd 0x6E8340 TaskForceClass::SaveToINIList(CCINIClass *, bool)
+void TaskForceClass::SaveToINIList(INIClass * ini, int global)
+{
+	int const count = ini->GetKeyCount("TaskForces");
+	for (int i = 0; i < count; ++i) {
+		char section[0x20];
+		ini->ReadString("TaskForces", ini->GetKeyName("TaskForces", i), "", section, sizeof(section));
+		ini->Clear(section, nullptr); // 0x5257C0
+	}
+	ini->Clear("TaskForces", nullptr);
+	int listed = 0;
+	for (int i = 0; i < Array.Count; ++i) {
+		TaskForceClass * const force = Array.Items[i];
+		if (force->IsGlobal != global) {
+			continue;
+		}
+		char key[0x20];
+		std::sprintf(key, "%d", listed++); // 0x817F6C
+		strtrim(key); // 0x727CF0
+		ini->WriteString("TaskForces", key, force->ID); // 0x528660
+		force->SaveToINI(ini); // slot 26
+	}
+}
+
+// gamemd 0x6E8420 TaskForceClass::LoadFromINI(CCINIClass *)
+bool TaskForceClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	CountEntries = 0; // +0x9C
+	for (int i = 0; i < 6; ++i) {
+		char key[0x20];
+		char value[0x80];
+		std::sprintf(key, "%d", i);
+		if (ini->ReadString(ID, key, "", value, sizeof(value)) <= 0) {
+			continue;
+		}
+		// Read into the next free entry, which counts only with a type
+		// (an unknown one stays there until overwritten).
+		TaskForceEntryStruct entry;
+		entry.FromString(value); // 0x4C4EF0
+		Entries[CountEntries] = entry; // +0xA4
+		if (Entries[CountEntries].Type != nullptr) {
+			++CountEntries;
+		}
+	}
+	Group = ini->ReadInteger(ID, "Group", Group); // 0x5276D0; 0x842DC4; +0x98
+	return true;
+}
+
+// gamemd 0x6E8510 TaskForceClass::SaveToINI(CCINIClass *)
+bool TaskForceClass::SaveToINI(INIClass * ini)
+{
+	if (!AbstractTypeClass::SaveToINI(ini)) { // 0x410B90
+		return false;
+	}
+	for (int i = 0; i < 6; ++i) {
+		char key[0x20];
+		std::sprintf(key, "%d", i);
+		if (i < CountEntries) {
+			ini->WriteString(ID, key, Entries[i].ToString()); // 0x4C4F90
+		} else {
+			ini->Clear(ID, key);
+		}
+	}
+	ini->WriteInteger(ID, "Group", Group, 0); // 0x5275C0
+	return true;
+}
+
+// gamemd 0x6E86A0 TaskForceClass::Load(IStream *)
+long TaskForceClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	for (TaskForceEntryStruct & entry : Entries) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&entry.Type)); // +0xA8, +0xB0, ...; 0x6CF240
+	}
+	return 0;
+}
+
+// gamemd 0x6E87F0 TaskForceClass::~TaskForceClass() (deleting)
+TaskForceClass::~TaskForceClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	TaskForceClass * const self = this;
+	int const index = Array.FindItemIndex(self); // 0xA8E8D0
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// AbstractTypeClass's destructor (0x4109C0) follows.
+}
+
+void TaskForceClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(Group));
+	Put32(image, 0x9C, static_cast<unsigned>(CountEntries));
+	Put32(image, 0xA0, static_cast<unsigned>(IsGlobal));
+	for (int i = 0; i < 6; ++i) {
+		Put32(image, 0xA4 + 8 * i, static_cast<unsigned>(Entries[i].Amount));
+		Put32(image, 0xA8 + 8 * i, IdOf(Entries[i].Type));
+	}
+}
+
+void TaskForceClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	Group = static_cast<int>(Get32(image, 0x98));
+	CountEntries = static_cast<int>(Get32(image, 0x9C));
+	IsGlobal = static_cast<int>(Get32(image, 0xA0));
+	for (int i = 0; i < 6; ++i) {
+		Entries[i].Amount = static_cast<int>(Get32(image, 0xA4 + 8 * i));
+		Entries[i].Type = FromId<TechnoTypeClass>(Get32(image, 0xA8 + 8 * i));
+	}
 }

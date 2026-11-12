@@ -26,10 +26,12 @@
 // hand with the costs of the facing tie-break, 0.001 to 0.008). The node
 // costs and scores are modelled with the converted FPU helpers and
 // Math::sqrt (runtime/fpu.cpp, runtime/math.cpp, separately verified) in
-// the order of the x87 code. MapClass 0x5840C0 is a pending seam whose
-// handler records the calls. The searches run on the 16 x 16 world with a
-// unit that answers 7 (no way) for the rim and the cells a test blocks,
-// 0 elsewhere.
+// the order of the x87 code. MapClass::FloodSubzone 0x5840C0 (converted
+// in wave 12a) asks the unit about the eight cells around each cell of
+// the subzone it floods, with no source cell; the tests check what it
+// blocks and count those questions. The searches run on the 16 x 16 world
+// with a unit that answers 7 (no way) for the rim and the cells a test
+// blocks, 0 elsewhere.
 #include "w10a_world.h"
 
 #include "astar/astarclass.h"
@@ -83,7 +85,9 @@ void Tidy()
 }
 
 // A vehicle that answers slot 107 itself: 7 for the rim and the cells in
-// Blocked, 0 elsewhere; every question is recorded.
+// Blocked, 0 elsewhere; every question is recorded. With FloodsApart a
+// question without a source cell (the floods of MapClass::FloodSubzone in
+// the tests that set it) is answered from FloodBlocked instead.
 struct Asked
 {
 	CellStruct At;
@@ -103,6 +107,9 @@ public:
 		if (at.X <= 0 || at.Y <= 0 || at.X >= World::Side - 1 || at.Y >= World::Side - 1) {
 			return 7;
 		}
+		if (FloodsApart && source == nullptr) {
+			return FloodBlocked[at.Y][at.X];
+		}
 		return Blocked[at.Y][at.X];
 	}
 	void Put(int x, int y)
@@ -117,6 +124,8 @@ public:
 		Copied = *path;
 	}
 	int Blocked[World::Side][World::Side] = {};
+	bool FloodsApart = false;
+	int FloodBlocked[World::Side][World::Side] = {};
 	mutable std::vector<Asked> Questions;
 	int Copies = 0;
 	PathFinderData Copied{};
@@ -158,36 +167,47 @@ AStarClass * NewFinder()
 	return astar;
 }
 
-// ---- the flood seam ---------------------------------------------------
+// ---- the floods ---------------------------------------------------------
 
-struct FloodCall
+// The subzone of a cell on a level, as the world's rebuild numbered it.
+unsigned SubzoneAt(int x, int y, int level)
 {
-	CellStruct At;
-	int Level;
-	FootClass * Foot;
-	unsigned Subzone;
-};
-std::vector<FloodCall> floodCalls;
-bool floodAnswer[3] = {false, false, false};
+	return static_cast<unsigned short>(world.SubEntry(x, y).word_0[level]);
+}
 
-// Records the call and adds subzones 900 and 901 (no such subzones) as
-// the ones the flood could not step into, besides the cell's own.
-bool Flood(MapClass *, CellClass * cell, int level, DynamicVectorClass<unsigned short> * neighbours, FootClass * foot)
+// The questions without a source cell asked so far (the floods').
+int FloodQuestions(Walker const & unit)
 {
-	unsigned const subzone = static_cast<unsigned short>(
-		Map().LevelAndPassabilityStruct2pointer_70[Map().GetLevelAndPassabilityIndex(cell->MapCoords)].word_0[level]);
-	floodCalls.push_back(FloodCall{cell->MapCoords, level, foot, subzone});
-	if (floodAnswer[level]) {
-		return true;
+	int count = 0;
+	for (Asked const & asked : unit.Questions) {
+		count += asked.Source == nullptr ? 1 : 0;
 	}
-	unsigned short const items[3] = {900, static_cast<unsigned short>(subzone), 901};
-	for (unsigned short item : items) {
-		neighbours->AddItem(item);
+	return count;
+}
+
+// The first of them.
+Asked const * FirstFloodQuestion(Walker const & unit)
+{
+	for (Asked const & asked : unit.Questions) {
+		if (asked.Source == nullptr) {
+			return &asked;
+		}
 	}
-	return false;
+	return nullptr;
 }
 
 unsigned Key(unsigned a, unsigned b) { return a < b ? (a << 16 | b) : (b << 16 | a); }
+
+bool HasPair(AStarClass const * astar, int level, unsigned a, unsigned b)
+{
+	DynamicVectorClass<unsigned int> const & blocked = astar->ZoneIndices[level];
+	for (int i = 0; i < blocked.Count; ++i) {
+		if (blocked.Items[i] == Key(a, b)) {
+			return true;
+		}
+	}
+	return false;
+}
 
 // ---- the tests --------------------------------------------------------
 
@@ -750,24 +770,63 @@ void Test_BlockFailedConnections()
 	AStarClass * const astar = NewFinder();
 	Walker unit;
 	Prepare(unit, 5, 5);
-	Pending::Handler flood{0x5840C0, &Flood};
-	floodCalls.clear();
+
+	// A wall at x 8 the zones know nothing of. From 6,7 the flood reaches
+	// every cell of the subzone on each level (no block of 6,7 reaches x 8:
+	// level 0's is 6..7 / 6..7, level 1's 4..7 / 4..7, level 2's 1..7 /
+	// 1..7), meets every subzone around it but those past the wall, and
+	// finds nothing split (the probes 6,8, 8,10 and 12,14 are in other
+	// subzones). Each subzone past the wall is blocked from the cell's:
+	// on level 0 the blocks 8..9 / 4..5, 6..7, 8..9; on level 1 8..11 /
+	// 0..3, 4..7, 8..11; on level 2 8..14 / 1..7 and 8..14.
+	for (int y = 1; y < World::Side - 1; ++y) {
+		unit.Blocked[y][8] = 7;
+	}
 	astar->CellStructBuffer = Cell(6, 7);
-	astar->PassabilityCounts[2] = 1; // level 2's path of one: the search stops
-	floodAnswer[2] = true;
 	astar->IsSearching = true;
 	astar->BlockFailedConnections(&unit);
-	floodAnswer[2] = false;
-	Check("failed: the flood asked on each level at the cell reached", floodCalls.size() == 3
-		&& floodCalls[0].Level == 0 && floodCalls[2].Level == 2 && Is(floodCalls[1].At, 6, 7)
-		&& floodCalls[0].Foot == &unit);
-	unsigned const s0 = floodCalls[0].Subzone;
-	unsigned const s1 = floodCalls[1].Subzone;
-	Check("failed: the subzones not stepped into blocked from the cell's, from the last",
-		astar->ZoneIndices[0].Count == 2 && astar->ZoneIndices[0].Items[0] == Key(901, s0)
-			&& astar->ZoneIndices[0].Items[1] == Key(900, s0) && astar->ZoneIndices[1].Count == 2
-			&& astar->ZoneIndices[1].Items[1] == Key(900, s1));
-	Check("failed: a true answer blocks along the path instead", astar->ZoneIndices[2].Count == 0 && !astar->IsSearching);
+	unsigned const s0 = SubzoneAt(6, 7, 0);
+	unsigned const s1 = SubzoneAt(6, 7, 1);
+	unsigned const s2 = SubzoneAt(6, 7, 2);
+	Check("failed: level 0, the three past the wall", astar->ZoneIndices[0].Count == 3
+		&& HasPair(astar, 0, SubzoneAt(8, 5, 0), s0) && HasPair(astar, 0, SubzoneAt(8, 7, 0), s0)
+		&& HasPair(astar, 0, SubzoneAt(8, 9, 0), s0));
+	Check("failed: level 1, the three past the wall", astar->ZoneIndices[1].Count == 3
+		&& HasPair(astar, 1, SubzoneAt(8, 3, 1), s1) && HasPair(astar, 1, SubzoneAt(8, 7, 1), s1)
+		&& HasPair(astar, 1, SubzoneAt(8, 11, 1), s1));
+	Check("failed: level 2, the two past the wall", astar->ZoneIndices[2].Count == 2
+		&& HasPair(astar, 2, SubzoneAt(8, 7, 2), s2) && HasPair(astar, 2, SubzoneAt(8, 8, 2), s2));
+	Check("failed: the flood asked at the cell reached first, north, its level, no source", unit.Questions.size() > 0
+		&& Is(unit.Questions[0].At, 6, 6) && unit.Questions[0].Facing == 0 && unit.Questions[0].Level == 0
+		&& unit.Questions[0].Source == nullptr && unit.Questions[0].Alt);
+	Check("failed: the search goes on", astar->IsSearching);
+
+	// 7,7 blocked alone, from 6,6: level 0's probe is 6,6 itself, in the
+	// subzone, and 7,7 is never reached: true, so the connections at the
+	// subzone are blocked along level 0's path instead (a path of one: the
+	// search stops). Levels 1 and 2 (probes 8,8 and 12,12, in other
+	// subzones) answer false; the subzone diagonally past 7,7 is met only
+	// from it and is blocked from the cell's.
+	for (int level = 0; level < 3; ++level) {
+		astar->ZoneIndices[level].Clear();
+	}
+	for (int y = 1; y < World::Side - 1; ++y) {
+		unit.Blocked[y][8] = 0;
+	}
+	unit.Blocked[7][7] = 7;
+	astar->CellStructBuffer = Cell(6, 6);
+	astar->PassabilityCounts[0] = 1;
+	astar->IsSearching = true;
+	astar->BlockFailedConnections(&unit);
+	Check("failed: a subzone not all reached, nothing blocked on its level, the search stopped",
+		astar->ZoneIndices[0].Count == 0 && !astar->IsSearching);
+	Check("failed: levels 1 and 2, the subzone past 7,7", astar->ZoneIndices[1].Count == 1
+		&& HasPair(astar, 1, SubzoneAt(8, 8, 1), SubzoneAt(6, 6, 1)) && astar->ZoneIndices[2].Count == 1
+		&& HasPair(astar, 2, SubzoneAt(8, 8, 2), SubzoneAt(6, 6, 2)));
+	astar->PassabilityCounts[0] = 0;
+	for (int level = 0; level < 3; ++level) {
+		astar->ZoneIndices[level].Clear();
+	}
 	Tidy();
 }
 
@@ -945,7 +1004,6 @@ void Test_FindPath()
 	int directions[64];
 	CellStruct start = Cell(3, 8);
 	CellStruct end = Cell(8, 8);
-	Pending::Handler flood{0x5840C0, &Flood};
 	ZoneGraph graph;
 
 	// Off the playfield: the cell-level search alone (it asks about 3,7
@@ -969,38 +1027,51 @@ void Test_FindPath()
 	Check("find: on the playfield, the cells along them", path != nullptr && path->PathLength == 6 && directions[0] == 2
 		&& directions[4] == 2 && directions[5] == -1 && AskedInsideZonePath(unit));
 
-	// A wall at x 6 the unit cannot cross, which the zones know nothing of:
-	// the search dries up having reached subzone 35 first at 4,8; five
-	// tries, the flood asked on each level there after each, two
-	// connections blocked a level each time.
+	// A wall at x 6 the unit cannot cross, which the zones know nothing of
+	// and the floods do not see (they find open ground, so every zone link
+	// stays and every try fails alike): the search dries up having reached
+	// subzone 35 first at 4,8; five tries, the flood run on each level
+	// there after each. A run asks eight questions for each cell of the
+	// subzone: 4 cells on level 0 (35, 4..5 / 8..9), 16 on level 1 (10,
+	// 4..7 / 8..11), 49 on level 2 (3, 1..7 / 8..14), 552 in all; nothing
+	// is blocked (every neighbour met, nothing split: the probes are 4,8
+	// itself twice and 8,8, in subzone 4).
 	for (int y = 1; y < World::Side - 1; ++y) {
 		unit.Blocked[y][6] = 7;
 	}
-	floodCalls.clear();
+	unit.FloodsApart = true;
+	unit.Questions.clear();
 	path = astar->FindPath(&start, &end, &unit, directions, -1, static_cast<MovementZone>(-1), 0);
-	Check("find: walled, none after five tries", path == nullptr && floodCalls.size() == 15 && astar->IsSearching);
-	Check("find: the flood at the cell reached", !floodCalls.empty() && Is(floodCalls[0].At, 4, 8) && floodCalls[0].Subzone == 35
-		&& floodCalls[1].Subzone == 10 && floodCalls[2].Subzone == 3 && Is(floodCalls[14].At, 4, 8));
-	Check("find: ten blocked a level", astar->ZoneIndices[0].Count == 10 && astar->ZoneIndices[0].Items[9] == Key(900, 35)
-		&& astar->ZoneIndices[2].Count == 10 && astar->ZoneIndices[2].Items[0] == Key(901, 3));
+	Check("find: walled, none after five tries", path == nullptr && FloodQuestions(unit) == 5 * 552 && astar->IsSearching);
+	Asked const * first = FirstFloodQuestion(unit);
+	Check("find: the flood at the cell reached, from its north", first != nullptr && Is(first->At, 4, 7) && first->Facing == 0
+		&& first->Level == 0 && first->Alt);
+	Check("find: nothing blocked", astar->ZoneIndices[0].Count == 0 && astar->ZoneIndices[1].Count == 0
+		&& astar->ZoneIndices[2].Count == 0);
 	// With a step limit, one try.
-	floodCalls.clear();
+	unit.Questions.clear();
 	path = astar->FindPath(&start, &end, &unit, directions, 500, static_cast<MovementZone>(-1), 0);
-	Check("find: a step limit, one try", path == nullptr && floodCalls.size() == 3 && astar->ZoneIndices[0].Count == 2);
-	// The flood finding the subzone split on level 0: the zone path's step
-	// out of 35 blocked there; on to the next try.
-	floodCalls.clear();
-	floodAnswer[0] = true;
+	first = FirstFloodQuestion(unit);
+	Check("find: a step limit, one try", path == nullptr && FloodQuestions(unit) == 552 && first != nullptr
+		&& Is(first->At, 4, 7));
+	// The floods finding 5,9 blocked: subzone 35 split on level 0 (the
+	// probe 4,8 is 35's, 5,9 never reached) and 10 on level 1 (likewise);
+	// the zone paths' steps out of 35 and 10 are blocked there. Level 2
+	// (probe 8,8) meets all its neighbours. The run asks about 3 + 15 + 48
+	// cells, 528 questions; one try (the step limit).
+	unit.FloodBlocked[9][5] = 7;
+	unit.Questions.clear();
 	path = astar->FindPath(&start, &end, &unit, directions, 500, static_cast<MovementZone>(-1), 0);
-	floodAnswer[0] = false;
-	Check("find: a split subzone, its step blocked", path == nullptr && floodCalls.size() == 3
+	unit.FloodBlocked[9][5] = 0;
+	Check("find: a split subzone, its step blocked", path == nullptr && FloodQuestions(unit) == 528
 		&& astar->ZoneIndices[0].Count >= 1 && astar->ZoneIndices[0].Items[0] == Key(35, 36)
-		&& astar->ZoneIndices[1].Count == 2);
+		&& astar->ZoneIndices[1].Count >= 1 && astar->ZoneIndices[1].Items[0] == Key(10, 11)
+		&& astar->ZoneIndices[2].Count == 0);
 	// Off the playfield the failure is final at once.
 	unit.IsInPlayfield = false;
-	floodCalls.clear();
+	unit.Questions.clear();
 	path = astar->FindPath(&start, &end, &unit, directions, -1, static_cast<MovementZone>(-1), 0);
-	Check("find: no zone path, no retry", path == nullptr && floodCalls.empty());
+	Check("find: no zone path, no retry", path == nullptr && FloodQuestions(unit) == 0);
 	Tidy();
 }
 
@@ -1086,9 +1157,12 @@ void Test_UpdatePathfinding()
 	unit.PathDelayTimer = CDTimerClass{};
 	unit.LastDestinationSet = &world.At(1, 1);
 	unit.LastTargetSet = &world.At(1, 1);
+	RulesClass::Instance->PathDelay = 0.5; // +0x1760, minutes
 	Check("update: no way, false", !unit.UpdatePathfinding(end, 0, 0) && unit.PathDirections[0] == -1);
-	Check("update: no way, the timer runs PathDelay (0 here)", unit.PathDelayTimer.StartTime == Unsorted::CurrentFrame
-		&& unit.PathDelayTimer.TimeLeft == 0);
+	// Half a minute: 0.5 * 900 frames.
+	Check("update: no way, the timer runs PathDelay", unit.PathDelayTimer.StartTime == Unsorted::CurrentFrame
+		&& unit.PathDelayTimer.TimeLeft == 450);
+	RulesClass::Instance->PathDelay = 0.0;
 	Check("update: no way, destination and target dropped", unit.DestinationsSet == 1
 		&& unit.LastDestinationSet == nullptr && unit.TargetsSet == 1 && unit.LastTargetSet == nullptr);
 	Check("update: no way, area guard", unit.QueuedMission == Mission::Area_Guard);
@@ -1140,6 +1214,16 @@ void Test_UpdatePathfinding()
 		Check("update: the model's free cell", Is(model, 7, 8));
 		Check("update: 6, moved to the free cell", blocked.UpdatePathfinding(end, 0, 0) && blocked.DestinationsSet == 1
 			&& blocked.LastDestinationSet == &world.At(7, 8) && Facings(blocked.PathDirections, {2, 2, 2, 2, -1}));
+		// CloseEnough (+0x1718) at 2,000 leptons: 5 cells (1,280 leptons)
+		// away is close enough, no free cell is looked for.
+		RulesClass::Instance->CloseEnough = 2000;
+		Walker patient;
+		Prepare(patient, 3, 8);
+		patient.SameZone = true;
+		patient.Blocked[8][8] = 6;
+		patient.UpdatePathfinding(end, 0, 0);
+		Check("update: 6, within CloseEnough, no free cell looked for", patient.DestinationsSet == 0);
+		RulesClass::Instance->CloseEnough = 0;
 		// From 8,9 the free cell nearest it is its own, no nearer the
 		// destination: kept.
 		Walker close;

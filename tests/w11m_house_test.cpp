@@ -13,8 +13,9 @@
 //
 // Expected values by hand from the pseudocode and the disassembly. The
 // callees that are not converted are pending seams whose handlers record
-// what they were given: the ChronoWarpTo slot (0x4DF7F0 vehicles, 0x522FE0
-// infantry) and the base plan 0x5054B0. Converted callees
+// what they were given: the base plan 0x5054B0. The ChronoWarpTo slot
+// (322: 0x4DF7F0 vehicles, 0x522FE0 infantry) is recorded by the test's
+// objects. Converted callees
 // (CaptureManagerClass::SetOriginalOwnerToCivilian 0x472330,
 // UpdateAngerNodes, CanAlly, CellClass::
 // FindInfantrySubposition, MapClass::GetCellFromVisibleCoords) are
@@ -283,6 +284,25 @@ void TestAllyAIHouses()
 	human.AllyAIHouses();
 	Check("AI allies: not asked for, nothing", !first.IsParanoid && !second.IsParanoid && first.Allies == 0);
 
+	// The rules' AlliesAllowed (+0x14B5) asks for it without a mode; teams
+	// in the scenario (TeamsPresent, +0x11E0) still stop it.
+	world.Rules.AlliesAllowed = true;
+	world.Scenario.TeamsPresent = true;
+	Unsorted::ScenarioInit = 1;
+	human.AllyAIHouses();
+	Check("AI allies: teams present, nothing", !first.IsParanoid && !second.IsParanoid && first.Allies == 0);
+	world.Scenario.TeamsPresent = false;
+	human.AllyAIHouses();
+	Check("AI allies: AlliesAllowed without a mode", first.IsParanoid && second.IsParanoid && first.Allies == Bit(2)
+		&& second.Allies == Bit(1));
+	world.Rules.AlliesAllowed = false;
+	Unsorted::ScenarioInit = 0;
+	for (HouseClass * house : {&first, &second}) {
+		house->IsParanoid = false;
+		house->Allies = 0;
+		house->AltAllies = 0;
+	}
+
 	static Mode mode;
 	SessionClass::Instance.MPGameMode = &mode;
 	Unsorted::ScenarioInit = 1;
@@ -293,6 +313,32 @@ void TestAllyAIHouses()
 		&& first.AltAllies == Bit(2) && second.AltAllies == Bit(1));
 	Check("AI allies: not with the human or the defeated", (first.Allies & (Bit(0) | Bit(3))) == 0
 		&& human.Allies == 0 && beaten.Allies == 0);
+
+	// MakeAlly by a human house in a multiplayer game with the rules'
+	// Paranoid (+0x17E0), the ally's type not MultiplayPassive: the
+	// computer houses ally each other (AllyAIHouses) as well.
+	Unsorted::ScenarioInit = 0;
+	for (HouseClass * house : {&first, &second}) {
+		house->IsParanoid = false;
+		house->Allies = 0;
+		house->AltAllies = 0;
+	}
+	SessionClass::Instance.GameMode = 1;
+	// (No side is "Civilian" here: with the countries on side 0 none is
+	// refused as a civilian one in a multiplayer game.)
+	for (HouseTypeClass & country : four.Country) {
+		country.SideIndex = 0;
+	}
+	human.MakeAlly(&first, false);
+	Check("ally, not paranoid: the computers left alone", human.Allies == Bit(1) && !first.IsParanoid
+		&& second.Allies == 0);
+	human.Allies = 0;
+	world.Rules.Paranoid = true;
+	human.MakeAlly(&first, false);
+	Check("ally, paranoid: the computers ally each other", human.Allies == Bit(1) && first.IsParanoid
+		&& second.IsParanoid && first.Allies == Bit(2) && second.Allies == Bit(1));
+	world.Rules.Paranoid = false;
+	SessionClass::Instance.GameMode = 0;
 }
 
 // --- 0x501400 ---------------------------------------------------------------
@@ -418,9 +464,26 @@ void TestDestroyAll()
 
 // --- 0x50D6D0 ---------------------------------------------------------------
 
+struct Warp
+{
+	FootClass * Who;
+	CoordStruct Where;
+};
+
+std::vector<Warp> * warpLog = nullptr;
+bool vehicleWarps = false;
+
 struct Warper : FakeFoot
 {
 	Warper(AbstractType kind, HouseClass * owner) : FakeFoot(kind) { Owner = owner; }
+	// A recorder of slot 322, ChronoWarpTo (the converted bodies, 0x4DF7F0
+	// and InfantryClass's 0x522FE0, are verified in w12a_warp_test): what
+	// it was asked; a vehicle answers `vehicleWarps`, infantry true.
+	bool ChronoWarpTo(CoordStruct where) override
+	{
+		warpLog->push_back(Warp{this, where});
+		return Kind == AbstractType::Infantry || vehicleWarps;
+	}
 	int IsCellOccupied(CellClass * destination, FacingType, int, CellClass *, bool) const override
 	{
 		for (CellStruct const & cell : Blocked) {
@@ -433,13 +496,6 @@ struct Warper : FakeFoot
 	std::vector<CellStruct> Blocked;
 };
 
-struct Warp
-{
-	unsigned Address;
-	FootClass * Who;
-	CoordStruct Where;
-};
-
 void TestChronoWarp()
 {
 	world.Reset();
@@ -448,15 +504,8 @@ void TestChronoWarp()
 	HouseClass & a = four.House[0];
 	HouseClass & b = four.House[1];
 	std::vector<Warp> warps;
-	bool vehicleWarps = false;
-	Pending::Handler vehicles(0x4DF7F0, [&](FootClass * self, CoordStruct where) {
-		warps.push_back(Warp{0x4DF7F0u, self, where});
-		return vehicleWarps;
-	});
-	Pending::Handler infantry(0x522FE0, [&](FootClass * self, CoordStruct where) {
-		warps.push_back(Warp{0x522FE0u, self, where});
-		return true;
-	});
+	warpLog = &warps;
+	vehicleWarps = false;
 	// Walked from the last to the first.
 	Warper * const tank = new Warper(AbstractType::Unit, &a);
 	Warper * const soldier = new Warper(AbstractType::Infantry, &a);
@@ -496,8 +545,7 @@ void TestChronoWarp()
 	CoordStruct const spot = spotOf(at(1), random);
 	CoordStruct tankCentre;
 	MapClass::Instance.GetCellAt(at(2))->GetCoords(&tankCentre);
-	Check("warp: two warps, the infantry's first", warps.size() == 2 && warps[0].Address == 0x522FE0u
-		&& warps[0].Who == soldier && warps[1].Address == 0x4DF7F0u && warps[1].Who == tank);
+	Check("warp: two warps, the infantry's first", warps.size() == 2 && warps[0].Who == soldier && warps[1].Who == tank);
 	Check("warp: the soldier to a free spot of the next spread cell", warps.size() == 2 && warps[0].Where.X == spot.X
 		&& warps[0].Where.Y == spot.Y && warps[0].Where.Z == spot.Z);
 	Check("warp: the tank to the middle of the cell after", warps.size() == 2 && warps[1].Where.X == tankCentre.X

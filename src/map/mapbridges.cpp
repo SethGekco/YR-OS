@@ -333,22 +333,22 @@ bool MapClass::IsBridgeEndCell(int bridgeTile, int direction, CellClass const * 
 {
 	// +0x11A: the cell's number within its tile.
 	if (direction == 2) {
-		if (bridgeTile == IsometricTileTypeClass::BridgeBottomRight1 && cell->Height == 4) {
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomRight1 && cell->SubTileIndex == 4) {
 			return true;
 		}
-		if (bridgeTile == IsometricTileTypeClass::BridgeBottomRight2 && cell->Height == 4) {
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomRight2 && cell->SubTileIndex == 4) {
 			return true;
 		}
-		return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle1) && cell->Height == 4;
+		return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle1) && cell->SubTileIndex == 4;
 	}
 	if (direction == 4) {
-		if (bridgeTile == IsometricTileTypeClass::BridgeBottomLeft1 && cell->Height == 2) {
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomLeft1 && cell->SubTileIndex == 2) {
 			return true;
 		}
-		if (bridgeTile == IsometricTileTypeClass::BridgeBottomLeft2 && cell->Height == 2) {
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomLeft2 && cell->SubTileIndex == 2) {
 			return true;
 		}
-		return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle2) && cell->Height == 2;
+		return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle2) && cell->SubTileIndex == 2;
 	}
 	return false;
 }
@@ -356,22 +356,22 @@ bool MapClass::IsBridgeEndCell(int bridgeTile, int direction, CellClass const * 
 // gamemd 0x5746C0 MapClass::IsBridgeStartCell(int, CellClass const *) (?)
 bool MapClass::IsBridgeStartCell(int bridgeTile, CellClass const * cell)
 {
-	if (bridgeTile == IsometricTileTypeClass::BridgeTopRight1 && cell->Height == 12) { // +0x11A
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopRight1 && cell->SubTileIndex == 12) { // +0x11A
 		return true;
 	}
-	if (bridgeTile == IsometricTileTypeClass::BridgeTopRight2 && cell->Height == 12) {
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopRight2 && cell->SubTileIndex == 12) {
 		return true;
 	}
-	if (InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle1) && cell->Height == 4) {
+	if (InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle1) && cell->SubTileIndex == 4) {
 		return true;
 	}
-	if (bridgeTile == IsometricTileTypeClass::BridgeTopLeft1 && cell->Height == 8) {
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopLeft1 && cell->SubTileIndex == 8) {
 		return true;
 	}
-	if (bridgeTile == IsometricTileTypeClass::BridgeTopLeft2 && cell->Height == 8) {
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopLeft2 && cell->SubTileIndex == 8) {
 		return true;
 	}
-	return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle2) && cell->Height == 2;
+	return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle2) && cell->SubTileIndex == 2;
 }
 
 // gamemd 0x57B870 MapClass::WoodBridgeStateX(CellStruct const *) (?)
@@ -586,7 +586,7 @@ void MapClass::SetTileFlag2000(CellStruct const * cell, bool value, bool spreadi
 		// types (0xA8ED2C) unchecked; a number outside them has no flag
 		// here.
 		if (tile < 0 || tile >= IsometricTileTypeClass::Array.Count
-			|| !IsometricTileTypeClass::Array.Items[tile]->GetCellFlag4(static_cast<unsigned char>(at->Height))) { // +0x11A
+			|| !IsometricTileTypeClass::Array.Items[tile]->GetCellFlag4(static_cast<unsigned char>(at->SubTileIndex))) { // +0x11A
 			return;
 		}
 		if (TacticalClass::Instance != nullptr) { // as in ReplaceTile

@@ -21,8 +21,10 @@ class TagClass;
 class TeamTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
+class UnitClass;
 class WaypointPathClass;
 struct WaypointClass;
+struct IConnectionPoint;
 
 // One entry of HouseClass::StartingUnits (YRpp StartingTechnoStruct): a
 // unit the house started the game with and where it stood.
@@ -170,6 +172,7 @@ public:
 	unsigned AltAllies = 0;              // +0x1D8  YRpp's name: one bit per house ArrayIndex, kept only while a scenario is being set up (MakeAlly / MakeEnemy)
 	int StartingCredits = 0;             // +0x1DC
 	int StartingEdge = 0;                // +0x1E0  YRpp Edge: 0 north, 1 east, 2 south, 3 west
+	int AIState_1E4 = 0;                 // +0x1E4  YRpp's name: a state word of the computer player
 	int SideIndex = 0;                   // +0x1E8  YRpp SideIndex: the side the house plays as
 	bool IsHumanPlayer = false;          // +0x1EC  controlled by a human (any computer)
 	bool IsInPlayerControl = false;      // +0x1ED  controlled by the player at this computer
@@ -234,6 +237,13 @@ public:
 	UnitTrackerClass BuiltInfantryTypes; // +0xB30
 	UnitTrackerClass BuiltUnitTypes;     // +0x1338
 	UnitTrackerClass BuiltBuildingTypes; // +0x1B40
+	// What it destroyed of each type, per kind, and the buildings it took
+	// over (YRpp's names, the same counters).
+	UnitTrackerClass KilledAircraftTypes;  // +0x2348
+	UnitTrackerClass KilledInfantryTypes;  // +0x2B50
+	UnitTrackerClass KilledUnitTypes;      // +0x3358
+	UnitTrackerClass KilledBuildingTypes;  // +0x3B60
+	UnitTrackerClass CapturedBuildings;    // +0x4368
 	int NumAirpads = 0;                  // +0x5378
 	int NumBarracks = 0;                 // +0x537C
 	int NumWarFactories = 0;             // +0x5380
@@ -281,6 +291,11 @@ public:
 	CellStruct BaseCenter{};             // +0x5494  set by map actions 137 and 138
 	int Radius = 0;                      // +0x5498  YRpp's name: the base's radius in leptons
 	ZoneInfoStruct ZoneInfos[5]{};       // +0x549C  the base and the zones north, east, south and west of it
+	// YRpp's names: the frame the house was last attacked (LATime) and the
+	// index of the house that did it (LAEnemy); BuildingClass::
+	// ReceiveDamage sets them.
+	int LATime = 0;                      // +0x54D8
+	int LAEnemy = -1;                    // +0x54DC
 	AbstractClass * ToCapture = nullptr; // +0x54E0  YRpp's name (an int there); PointerExpired clears it
 	unsigned RadarVisibleTo = 0;         // +0x54E4  one bit per house ArrayIndex (YRpp IndexBitfield): the houses that see what this one reveals
 	int PointTotal = 0;                  // +0x54E8  (?) the running score; the offset is GiveTiberium's, the name YRpp's for it
@@ -347,6 +362,11 @@ public:
 	// %d"); -1 and -2 are no team. YRpp calls it StartingAllies. The
 	// constructor leaves it unwritten.
 	int Team = 0;                        // +0x1605C
+	// YRpp's name (it holds the connection points the
+	// IConnectionPointContainer interface at +0x2C hands out, so that
+	// interface's code reads it at +0x1603C / +0x16048: Items and Count).
+	// The model has no connection points yet; nothing adds to it.
+	DynamicVectorClass<IConnectionPoint *> WaypointPath; // +0x16064
 	// What the technos the house has are worth (TechnoTypeClass::
 	// GetActualCost for this house), by kind; RegisterGain adds to them.
 	int TotalOwnedInfantryCost = 0;      // +0x160A8
@@ -972,6 +992,31 @@ public:
 	// EVA_RobotTanksOffline (in a running game, outside scenario setup).
 	void RegisterLoss(TechnoClass * techno, bool cashInStorage);
 
+	// (?) In a running game every superweapon the house has (IsPresent)
+	// is checked again, when it may be held and is not a present one-time
+	// weapon, or whatever it is when the house is defeated. It stays
+	// available while one of the house's buildings on the map (alive, out
+	// of limbo, its owner's Fetch_ID equal to the house's) carries an
+	// upgrade granting it (SuperWeapon or SuperWeapon2) or grants it
+	// itself (FirstActiveSWIdx / SecondActiveSWIdx: its auxiliary building
+	// still there); it is powered when the first such building has power
+	// (HasPower). A weapon the "superweapons" game option may switch off
+	// (DisableableFromShell) is unavailable while that option is off, and
+	// none is powered while the house drains more power than it makes
+	// (output below drain, drain not 0, output 0 or output / drain below
+	// 1.0 in the x87's chop mode). An available weapon (of a house not
+	// defeated) without power goes on hold when its type IsPowered
+	// (SuperClass::SetOnHold(true)); one with power comes off hold
+	// (SetOnHold(false)); any other is lost (SuperClass::Lose). When
+	// something changed (for the lost one only with a player at this
+	// computer) the house rechecks its tech tree (RecheckTechTree); for
+	// the player's own house the sidebar's tab of that weapon is
+	// repainted (GetObjectTabIdx with Super and the type's array index)
+	// and a weapon being aimed (Unsorted::CurrentSWType) is put down (-1).
+	// The tab is looked up before the change either way. YRpp's name;
+	// the behavior read from the disassembly.
+	void UpdateSuperWeaponsUnavailable();
+
 	// (?) Adds `delta` to PowerDrain and redraws the selected power plants
 	// (RedrawSelectedPowerPlants). When that takes the house into or out
 	// of low power (PowerOutput below PowerDrain) outside scenario setup
@@ -1091,6 +1136,16 @@ public:
 	// behavior (a construction yard coming online calls it).
 	int UpdateEdgeFromBase(BuildingClass * building);
 
+	// (?) The base plan forgets `building`: outside Armageddon mode, the
+	// first node of the plan (Base.BaseNodes) with the building's type at
+	// the building's cell is looked for; every other node at that cell is
+	// moved to the zero cell (the static at 0xA8EF98), and in a
+	// multiplayer game (SessionClass::GameMode not 0) the node itself,
+	// when its type IsBaseDefense, gets type -1 and the zero cell. Nothing
+	// without such a node. Named by behavior (BuildingClass::Limbo calls
+	// it).
+	void ForgetBaseNode(BuildingClass * building);
+
 	// (?) 0x5054B0, not converted: fills the base plan (Base.BaseNodes)
 	// with the building types the house would build, in order. A seam
 	// (runtime/pending.h); named by behavior.
@@ -1140,6 +1195,17 @@ public:
 	// unset. Answers whether the flag came off; false at once for a null
 	// holder.
 	bool UpdateFlagCoords(AbstractClass * holder, bool clearHome);
+
+	// `unit` picks up the flag (capture the flag): unless it is null or
+	// in limbo (then false), the flag is taken from its holder first
+	// (UpdateFlagCoords with `clearHome`), attached to the unit
+	// (UnitClass::FlagAttach with this house's country index) and the unit
+	// becomes the holder; true.
+	bool PickedUpFlag(UnitClass * unit, bool clearHome);
+
+	// The whole map covered again for this house (MapClass::Reshroud),
+	// unless a spy satellite keeps it open (SpySatActive).
+	void ReshroudMap();
 
 	// (?) The warning animation of a psychic dominator: `animName`'s type
 	// over `target`, carrying `bullet`, owned by `house`, invisible.

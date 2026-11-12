@@ -45,6 +45,7 @@ public:
 	BulletTypeClass * Projectile = nullptr; // +0xA0
 	int Damage = 0;                        // +0xA4
 	WarheadTypeClass * Warhead = nullptr;  // +0xAC
+	int ROF = 0;                           // +0xB0   YRpp's name: frames between salvos
 	int Range = 0;                         // +0xB4   in leptons (256 times the INI value); -512 (Range=-2) reaches everything
 	int MinimumRange = 0;                  // +0xB8   in leptons; 0 is none
 	DynamicVectorClass<int> Report;        // +0xBC   YRpp TypeList<int>: the firing sounds (Items +0xC0, Count +0xCC)

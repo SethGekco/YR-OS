@@ -95,8 +95,19 @@ public:
 	// static (`red` in ECX, `green` in EDX).
 	static void RecalcLighting(int red, int green, int blue, bool tint);
 
+	// The map's light for the effect under way: during a nuke flash fading
+	// in (status 1) or a chrono screen effect, NukeAmbient and NukeLighting;
+	// else during a lightning storm IonAmbient and IonLighting; else while
+	// the psychic dominator runs (status neither 0 nor 5)
+	// DominatorAmbient and DominatorLighting. That ambient light becomes
+	// AmbientTarget and the lighting's tint times ten is RecalcLighting's
+	// (tinted). With none of them the map's own AmbientOriginal is the
+	// target and RecalcLighting gets -1, -1, -1, untinted.
+	static void UpdateLighting();
+
 	// The cells' lighting brought up to date (0x4AE4C0, a __fastcall
-	// static; the lower range's, still blocked).
+	// static, still a seam): every cell of the map, in the cell walk's
+	// order, recomputes its own (CellClass::UpdateCellLighting).
 	static void UpdateCellLighting();
 
 	// (?) The value of global variable `index` (0 to 49) into `*value`;
@@ -123,9 +134,15 @@ public:
 	int Difficulty1 = 0;                  // +0x60C  YRpp's name: the difficulty the triggers are filtered by (0 easy, 1 normal, 2 hard)
 	CellStruct Waypoints[WaypointCount];  // +0x632
 	int HouseIndices[16] = {};            // +0x1180  starting position -> index into HouseClass::Array
+	// YRpp's name: the map's houses are played in teams (multiplayer
+	// alliances are then left alone, HouseClass::AllyAIHouses).
+	bool TeamsPresent = false;            // +0x11E0
 	CDTimerClass MissionTimer;            // +0x11E8  the countdown shown on screen (StartTime +0x11E8, TimeLeft +0x11F0)
 	WideChar const * MissionTimerTextCSF = nullptr; // +0x11F4  the timer's caption as shown (the string table's value)
 	char MissionTimerText[0x20] = {};     // +0x11F8  the caption's label
+	// YRpp's name: the countdown of the ambient light's steps toward
+	// AmbientTarget (the screen effects restart it with one frame left).
+	CDTimerClass AmbientTimer;            // +0x1248
 	int TechLevel = 0;                    // +0x1254  the campaign mission's number, which themes are gated by
 	int Theater = 0;                      // +0x1258  YRpp TheaterType: 0 temperate, 1 snow, 2 urban, 3 desert, 4 new urban, 5 lunar
 	// (?) Waypoint helpers, named by behavior: the map's cell at waypoint

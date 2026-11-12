@@ -129,3 +129,50 @@ long ScriptClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x691630 ScriptClass::Load(IStream *)
+long ScriptClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) runs in place here and the
+	// vtables are stored again: the language's part.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type)); // +0x24; 0x6CF240 on 0xB0C110
+	return 0;
+}
+
+// gamemd 0x691EE0 ScriptClass::~ScriptClass() (deleting)
+ScriptClass::~ScriptClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	ScriptClass * const self = this;
+	int const index = Array.FindItemIndex(self); // 0x8872B0
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// AbstractClass's destructor (0x4101F0) follows.
+}
+
+void ScriptClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Type));
+	Put32(image, 0x28, static_cast<unsigned>(unknown_28));
+	Put32(image, 0x2C, static_cast<unsigned>(CurrentMission));
+}
+
+void ScriptClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	Type = FromId<ScriptTypeClass>(Get32(image, 0x24));
+	unknown_28 = static_cast<int>(Get32(image, 0x28));
+	CurrentMission = static_cast<int>(Get32(image, 0x2C));
+}

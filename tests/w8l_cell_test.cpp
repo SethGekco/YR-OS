@@ -31,6 +31,7 @@
 #include "scenario/scenarioclass.h"
 #include "types/tiberiumclass.h"
 #include "unittype/unittypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -368,16 +369,16 @@ void TestVariant()
 	IsometricTileTypeClass::Array.AddItem(&tile);
 	int const index = savedTiles;
 	cell.MapCoords = CellStruct{10, 20};
-	cell.Height = 3; // the cell's index within the tile
+	cell.SubTileIndex = 3; // the cell's index within the tile
 	Check("variant: no file", cell.GetTileVariant(index, 4) == 0);
 	tile.Image = reinterpret_cast<SHPStruct *>(&file);
 	// 3 = column 1, row 1: the first cell is (9, 19), tile (4, 6): row 2, column 0.
 	Check("variant: within a tile", cell.GetTileVariant(index, 4) == 2);
 	cell.MapCoords = CellStruct{-3, 5};
-	cell.Height = 1; // column 1, row 0: first cell (-4, 5), tile (-2, 1): row 1, column 2
+	cell.SubTileIndex = 1; // column 1, row 0: first cell (-4, 5), tile (-2, 1): row 1, column 2
 	Check("variant: negative position", cell.GetTileVariant(index, 4) == 1);
 	cell.MapCoords = CellStruct{10, 20};
-	cell.Height = 3;
+	cell.SubTileIndex = 3;
 	Check("variant: within a tile, drawn table", cell.GetTileVariant(index, 5) == expected[4 + 6 * 8]);
 	tile.Image = nullptr;
 	IsometricTileTypeClass::Array.Count = savedTiles;
@@ -567,6 +568,7 @@ void TestVectorConstructor(char const * what)
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	CellClass ** const oldCells = MapClass::Instance.CellItems;
 	int const oldCapacity = MapClass::Instance.CellCapacity;
 	MapClass::Instance.CellItems = cells.data();

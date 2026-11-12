@@ -423,7 +423,7 @@ int CellClass::ReduceVeins()
 {
 	VeinholeMonsterClass * const monster = VeinholeMonsterClass::GetVeinholeMonsterAt(&MapCoords); // +0x24
 	if (monster != nullptr) {
-		Seam::VeinholeMonsterClass_RemoveFrom(monster, this); // 0x74EF10
+		monster->RemoveFrom(this); // 0x74EF10
 		return 0;
 	}
 	// Not `this`: the map's cell at these coordinates.

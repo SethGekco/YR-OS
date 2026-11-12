@@ -27,6 +27,7 @@
 #include "trigger/tagtypeclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -63,13 +64,17 @@ void Name(T & type, char const * id, char const * name)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static ScenarioClass scenario;
 	ScenarioClass * const savedScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
 	Unsorted::CurrentFrame = 100;
 
 	// 0x6E52A0: the tag of a type, made when there is none. The objects
-	// are static or leaked: the destructors are not converted.
+	// are static or leaked.
 	{
 		static TagTypeClass firstType;
 		static TagTypeClass secondType;
@@ -246,6 +251,9 @@ int main()
 		Check("TagTypeClass::SaveToINI with a trigger", std::strcmp(line, "2,Attack Tag,01000020") == 0);
 		ini.ReadString("Tags", "01000010", "", line, sizeof line);
 		Check("TagTypeClass::SaveToINI keeps the other line", std::strcmp(line, "Lone Tag,<none>") == 0);
+		// The tag type's destructor (wave 12t) deletes its chain: the
+		// stack trigger type is unlinked first.
+		tagType.FirstTrigger = nullptr;
 	}
 
 	// ScriptTypeClass.

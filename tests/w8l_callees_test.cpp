@@ -214,7 +214,7 @@ void TestPersistence()
 
 	thing.UniqueID = 0x01020304;
 	thing.AbstractFlags = 6;
-	thing.Unknown18 = 0x55;
+	thing.Unknown18 = reinterpret_cast<void *>(std::uintptr_t{0x55});
 	thing.RefCount = 9;
 	thing.Dirty = true;
 	Tape out;
@@ -255,7 +255,7 @@ void TestPersistence()
 		&& swizzle.Swizzles_New.Items[announced].ID == 0x12345678
 		&& swizzle.Swizzles_New.Items[announced].Pointer == static_cast<void *>(&loaded));
 	Check("Internal_Load: fields from the image", loaded.UniqueID == 0x01020304 && loaded.AbstractFlags == 6
-		&& loaded.Unknown18 == 0x55 && loaded.Dirty);
+		&& loaded.Unknown18 == reinterpret_cast<void *>(std::uintptr_t{0x55}) && loaded.Dirty);
 	Check("Internal_Load: the reference count is kept", loaded.RefCount == 3);
 
 	Thing refused;

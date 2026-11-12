@@ -34,6 +34,7 @@
 #include "techno/technoclass.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -764,6 +765,7 @@ void TestRecalcPassability()
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	// A static: zeroed before its constructor runs.
 	static TacticalClass tactical;
 

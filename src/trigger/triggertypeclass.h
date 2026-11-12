@@ -13,16 +13,44 @@ class TActionClass;
 // and actions. Names from YRpp's TriggerTypeClass.h; only the fields the
 // converted methods read are declared. Converted from gamemd 0x726F50 /
 // 0x726F80 / 0x726FB0 / 0x726FE0 / 0x727010 / 0x727050 / 0x727120 /
-// 0x7271E0 / 0x7279E0 / 0x727A40. The INI constructor is not converted yet
-// (MERGE); the default constructor is the loading path (see
-// AbstractTypeClass()).
+// 0x7271E0 / 0x7279E0 / 0x727A40 and (wave 12t) the destructor 0x726E00,
+// which deletes the events and actions: tests keep those on the heap. The
+// default constructor is the loading path (see AbstractTypeClass()).
 class TriggerTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
+	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
+	// seam) and NextTrigger, FirstEvent, FirstAction and House go to the
+	// swizzle manager.
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 8 (+0x20): the death is announced, the type leaves Array, every
+	// action and then every event is deleted (each one's announcement
+	// moves the chain head on), and the type leaves NotifyInvalidType and
+	// NotifyInvalidActionOrEvent. The next type in a chain is not deleted.
+	~TriggerTypeClass() override;
+
+	// Slot 26 (+0x68): the type's lines under its ID: [Triggers]
+	// "house,next,name,disabled,easy,normal,hard,mustTransfer" (the house
+	// type's and the next type's IDs, "<none>" for none), [Events] the
+	// count and each event's fields, [Actions] the count and each
+	// action's fields, every item after a comma. Always true.
+	bool SaveToINI(INIClass * ini) override;
+
+	// (?) The index of `name` among "Volatile", "Semi-persistant" and
+	// "Persistent" (case does not matter); 0 when it is none of them. A
+	// __fastcall with the name in ECX. Named by behavior.
+	static int PersistenceFromName(char const * name);
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 10 (+0x28): `object` has died. A dead next type is skipped
 	// over; every action, then every event, is told (as removed), and a

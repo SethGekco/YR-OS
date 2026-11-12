@@ -45,6 +45,7 @@ public:
 	bool WallAbsoluteDestroyer = false; // +0x145 a wall hit goes at once, whatever its strength
 	bool Wood = false;         // +0x147 the blast damages wooden (armor 6) walls
 	bool Tiberium = false;     // +0x148 the blast sets off ore that needs it (see MapClass::DamageArea)
+	bool Sparky = false;       // +0x14A YRpp's name: a hit on a building throws sparks (BuildingClass::ReceiveDamage)
 	bool Rocker = false;       // +0x14E the blast rocks the vehicles around it
 	bool Conventional = false; // +0x14D
 	bool Bright = false;       // +0x150 the blast lights the ground up

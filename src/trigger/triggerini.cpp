@@ -356,6 +356,95 @@ void TriggerTypeClass::LoadFromINIList(INIClass * ini)
 	}
 }
 
+// gamemd 0x7276A0 TriggerTypeClass::SaveToINI(CCINIClass *)
+bool TriggerTypeClass::SaveToINI(INIClass * ini)
+{
+	char line[0x200];
+	// The format at 0x844A48; "<none>" (0x817474) for no house type or
+	// next type. The fourth field is "disabled".
+	std::sprintf(line, "%s,%s,%s,%d,%d,%d,%d,%d", // 0x7C8EF4
+		House != nullptr ? House->ID : "<none>", // +0xA4
+		NextTrigger != nullptr ? NextTrigger->ID : "<none>", // +0xA8
+		Name, // +0x64
+		Enabled ? 0 : 1, // +0x9F
+		Difficulty[0] ? 1 : 0, Difficulty[1] ? 1 : 0, Difficulty[2] ? 1 : 0, // +0x9C..+0x9E
+		MustTransfer ? 1 : 0); // +0xA0
+	ini->WriteString("Triggers", ID, line); // 0x528660; 0x844A3C
+	// The events: the count ("%d", 0x817F6C), then for each event a comma
+	// (0x817F70, strcat inlined) and its fields appended.
+	int count = 0;
+	for (TEventClass const * event = FirstEvent; event != nullptr; event = event->NextEvent) { // +0xAC; +0x28
+		++count;
+	}
+	std::sprintf(line, "%d", count);
+	for (TEventClass const * event = FirstEvent; event != nullptr; event = event->NextEvent) {
+		std::strcat(line, Separator);
+		event->PrepareSaveToINI(line); // 0x71F390
+	}
+	ini->WriteString("Events", ID, line); // 0x844A2C
+	// The actions the same way.
+	count = 0;
+	for (TActionClass const * action = FirstAction; action != nullptr; action = action->NextAction) { // +0xB0; +0x28
+		++count;
+	}
+	std::sprintf(line, "%d", count);
+	for (TActionClass const * action = FirstAction; action != nullptr; action = action->NextAction) {
+		std::strcat(line, Separator);
+		action->PrepareSaveToINI(line); // 0x6DD300
+	}
+	ini->WriteString("Actions", ID, line); // 0x844A34
+	return true;
+}
+
+// gamemd 0x6E6080 TagTypeClass::LoadFromINI(CCINIClass *)
+bool TagTypeClass::LoadFromINI(INIClass * ini)
+{
+	char line[0x80];
+	ini->Reset(); // 0x526B00
+	// The section is "Tags" (0x842C3C).
+	if (ini->ReadString("Tags", ID, "", line, sizeof(line)) == 0) { // 0x528A10; 0x889F64
+		return false;
+	}
+	std::strtok(line, Separator); // 0x7C9CC2
+	// atoi of the line's start, not of the token strtok answered: a line
+	// that starts with a comma reads persistence 0.
+	Persistence = std::atoi(line); // 0x7C9BFD; +0x9C
+	CopyField(Name, std::strtok(nullptr, Separator), 0x30); // +0x64
+	// The first trigger type (0x727AA0 with the token). A missing field
+	// hands the original's FindOrAllocate a null name, which _stricmp reads
+	// through (a crash); here it is no type.
+	char const * const trigger = std::strtok(nullptr, Separator);
+	FirstTrigger = trigger != nullptr ? TriggerTypeClass::FindOrAllocate(trigger) : nullptr; // +0xA0
+	return true;
+}
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/hexid.h"
+
+// gamemd 0x6E5ED0 TagTypeClass::LoadFromINIList(CCINIClass*)
+void TagTypeClass::LoadFromINIList(INIClass * ini)
+{
+	// The section's name is the string the pointer at 0x7F4550 names.
+	char const * const section = "Tags";
+	int const count = ini->GetKeyCount(section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char const * const id = ini->GetKeyName(section, i); // 0x526CC0
+		char value[0x18];
+		if (ini->ReadString(section, id, "", value, sizeof(value)) <= 0) { // 0x528A10
+			continue;
+		}
+		// FindOrAllocate inlined (0x817474, 0x817694, then the array; a new
+		// type of 0xA4 bytes).
+		TagTypeClass * const type = FindOrAllocate(id);
+		SwizzleManagerClass::Instance.Here_I_Am(HexIDValue(id), type); // 0x412610; 0x6CF2C0 on 0xB0C110
+		// The original calls slot 25 on the null answer for "<none>" and
+		// "none" (a crash); skipped here.
+		if (type != nullptr) {
+			type->LoadFromINI(ini); // slot 25 (+0x64)
+		}
+	}
+}
+
 // gamemd 0x726950 TriggerClass::~TriggerClass() (deleting)
 TriggerClass::~TriggerClass()
 {

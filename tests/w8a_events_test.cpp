@@ -768,6 +768,11 @@ void TestRegisterEvent()
 	Check("register: no events", emptyTrigger.RegisterEvent(8, nullptr, false, false, nullptr));
 
 	Unsorted::CurrentFrame = frame;
+	// The type destructors (wave 12t) delete their chains: the static
+	// events are unlinked first.
+	type.FirstEvent = nullptr;
+	timed.FirstEvent = nullptr;
+	rich.FirstEvent = nullptr;
 }
 
 } // namespace

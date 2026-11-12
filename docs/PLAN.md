@@ -2628,6 +2628,99 @@ stands at 9,625 converted or verified functions, 26.1% of code bytes, and
   0x5D6690, TeamClass 0x6EB490, the OverlayType destructor 0x5FEF30 (needs
   tests that install RulesClass).
 
+## Decisions of wave 12a (2026-11-11)
+
+Three agents at once, each on its own files: foundation (87 functions,
+`tests/w12a_*`), units (152, 23,164 bytes, `tests/w12n_*`) and team (103,
+27,114 bytes, `tests/w12t_*`). Pending seams went from 42 to 38. The ledger
+stands at 9,964 converted or verified functions, 28.7% of code bytes, and
+463 tests.
+
+- The fields owed by wave 11b are declared. Rules defaults are the old guard
+  fallbacks, the constructor's values in comments; AICaptureWoundedMark is a
+  float. Some owed offsets were already declared under other names: Rules
+  +0xB78 is OnFire's Items, +0x904/+0x910 BuildBarracks, +0x93C/+0x948
+  BuildWeapons; HouseClass +0x5708/+0x5714 are Base.BaseNodes, and
+  +0x1603C/+0x16048 count from the IConnectionPointContainer interface at
+  +0x2C (WaypointPath is +0x16064). AbstractClass +0x18 is a void*;
+  CellClass +0x11A is SubTileIndex. Every `requires` guard waiting on these
+  fields is now a direct read with its test switched on; satisfied guards
+  left in lightconvertclass.cpp and mapclass.cpp (AddContent ..
+  OccupyHeight) can follow.
+- The open decision of wave 11b is settled: the CellClass constructor
+  0x47BBF0 and both destructors are converted and the executable's values
+  win; tests build constructed cells (`ZeroCellStart()`, `Retire()` in
+  fakes.h). PixelFX is only cleared; the zero-cell palette quirk is kept.
+- More destructors are real: AnimClass, BuildingClass, VeinholeMonsterClass,
+  OverlayTypeClass, the team, script, tag, trigger and AI trigger types. A
+  killed animation leaves AnimClass::Array (tests check `!Alive(anim)`);
+  type destructors need RulesClass::Instance; stack objects must be unlinked
+  from their chains. An animation created while Game::IsActive must be
+  limboed before DropAnims.
+- The Limbo chain (Techno, Foot, Infantry, Radio), ChronoWarpTo for Foot and
+  Infantry, TechnoClass::ReceiveCommand, BuildingClass::SetOwningHouse,
+  UpdateCloak and ShouldNotBeCloaked, the capture manager's DecideUnitFate
+  and HandleOverload, PsyDom::Fire, ChronoScreenEffect,
+  ScenarioClass::UpdateLighting, the zone flood and threat functions and
+  VeinholeMonsterClass whole. FootClass::Limbo is pure with a definition.
+  SetOwningHouse frees the Reestablish entries the original leaks.
+- Guards added deliberately, each commented: a negative capture range
+  catches nothing; a null capture manager, a null radar Snapshot, a null
+  CloakMask, a null Type or Owner in a destructor, a null surface, ABuffer
+  or TacticalClass in LineTrail::Draw, a null sender in NotifyUnlink and an
+  InfantryClass::Limbo without a locomotor are skipped. Step_ChangeTeam with
+  an index out of range builds no team and only releases the members (the
+  original reads past TeamTypeClass::Array).
+- Quirks kept: PsyDom::Fire damages in LightningStorm::Owner's name; the
+  cloak radius dead store and the cloak mask never unlocked; SetOwningHouse
+  sets CloakRadius 1 and asks IsControlledByCurrentPlayer twice;
+  DrawBlendedLine_AZ without a ZBuffer returns false and leaves the surface
+  locked; SetPlaceBeaconMode toggles from RepairMode; SpreadTiberium
+  compares OverlayData with the ore's index / 2; FireLaser sets
+  RearmTimer.Clock to coords.Y; CenterMap leaves out a (0,0,0) farthest and
+  divides by n-1 when all objects share a spot;
+  CellClass::UpdateCellLighting counts PsyDom status 5 as active; the
+  priority queue insert stops on !(parent > key), as fcomp with NaN;
+  CalcCenter treats a best distance of 0 as none; Regroup counts members
+  still under way; the TagTypeClass destructor only queues its tags.
+- Signatures: DrawBlendedLine_AZ and DrawALinkTo are statics (the first
+  takes the surface as a parameter, the second never reads ECX);
+  RemovePassenger returns void; CanBePermaMindControlled drops the null-this
+  check. TrackHash is a host function for 0x6558B0; VoxelDefaultMatrix is
+  the global 0xB44318. RLEBlitters[21..38] are filled in AllocateBlitters.
+  Surface slot 12 is DrawLine; TechnoClass slots 207/208 have bodies and
+  FootClass overrides them.
+- 0x4AE4C0 ScenarioClass::UpdateCellLighting is convertible but stays a
+  seam: closing it sends every RecalcLighting test (about ten handler sites)
+  into a cell walk over null CellItems. Those tests need a map first.
+- Units: a locomotor stays concrete by not declaring its unconverted big
+  slots, so the base body answers meanwhile. 0x4B4D70 is the locomotors' own
+  copy of GetTimeLeft. TClassFactory is one template on GameNew with
+  explicit, marked instantiations. 0x662240 (Rocket Pitch_To_Destination) is
+  not in the ledger and is converted without a marker. A garbage timer word
+  that is a deterministic stack value is reproduced; one never set leaves
+  the field alone. An empty mirage list gives no disguise (the original
+  reads Items[-1]). Rocket Draw_Matrix bit 0x20 compares a double with a
+  float and, under the 53-bit round-toward-zero x87 model, matches only for
+  inf or NaN; a 24-bit game FPU would differ.
+- Team: 0x6F1320 is the tail of TeamTypeClass::LoadFromINI, the real
+  CanRecruitUnit is 0x6F1E20; 0x691B30 ScriptTypeClass::SaveToINIList is an
+  empty function. TeamClass::SpawnCell holds objects as well as cells
+  (AbstractClass*). Script action handlers are TeamClass::Step_<Action>. The
+  TechnoClass constructor sets RecruitableB; HouseClass::IsAlliedWith is
+  directional.
+- Owed to the next pass: Rules TunnelSpeed +0x20, DigSound +0x174,
+  HarvesterLoadRate +0x1520, InfantryBlinkDisguiseTime +0x1014,
+  GuardAreaTargetingDelay +0xE04, SuspendDelay, UseMinDefenseRule,
+  MinimumAIDefensiveTeams, the double +0x1150; BulletTypeClass Scalable
+  +0x2EC; WeaponTypeClass DisguiseFakeBlinkTime +0x13C; HouseClass +0x1F1;
+  Scenario IgnoreGlobalAITriggers; DSurface::WindowBounds 0x886FB0. Then
+  BuildingClass::ReceiveDamage 0x442230 (needs 0x701900 and 0x708080), the
+  locomotor bodies (Hover, Jumpjet, Mech, Walk, Drive, Ship, DropPod,
+  Teleport, Rocket Process 0x6622C0, Fly slots 9-11, 16-18, 37), the ten
+  UnitClass functions left, the InfantryClass constructor 0x517A50 and the
+  remaining seams_execute forwarders.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

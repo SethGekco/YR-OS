@@ -120,16 +120,25 @@ int main()
 		ini.WriteString("Keep", "Key", "1");
 		AITriggerTypeClass::SaveToINIList(&ini, false);
 		Check("the section named by the old value is removed (quirk)", ini.GetSection("Victim") == nullptr && ini.GetSection("Keep") != nullptr);
-		Check("[AITriggerTypes] itself is removed", ini.GetSection("AITriggerTypes") == nullptr);
-		char value[64];
-		ini.ReadString("ALPHA", "Name", "", value, sizeof(value));
-		Check("the local trigger saved itself", std::strcmp(value, "ALPHA") == 0);
-		Check("the global one did not", ini.GetSection("BETA") == nullptr);
+		// Since wave 12t slot 26 is AITriggerTypeClass::SaveToINI (0x41FB10):
+		// each trigger writes its line into [AITriggerTypes], which was
+		// emptied first.
+		Check("[AITriggerTypes] itself is emptied", ini.GetKeyCount("AITriggerTypes") == 1
+			&& !ini.ReadBool("AITriggerTypes", "OLD", false));
+		char value[256];
+		ini.ReadString("AITriggerTypes", "ALPHA", "", value, sizeof(value));
+		Check("the local trigger saved itself", std::strcmp(value,
+			"ALPHA,<none>,<none>,0,-1,<none>,0000000000000000000000000000000000000000000000000000000000000000,"
+			"1.000000,1.000000,1.000000,0,0,0,0,<none>,1,1,1") == 0);
+		ini.ReadString("AITriggerTypes", "BETA", "", value, sizeof(value));
+		Check("the global one did not", value[0] == '\0');
 		Check("the enable list has every trigger", ini.ReadBool("AITriggerTypesEnable", "ALPHA", false)
 			&& ini.ReadBool("AITriggerTypesEnable", "BETA", false) && ini.GetKeyCount("AITriggerTypesEnable") == 2);
 		ini.WriteString("AITriggerTypesEnable", "GAMMA", "yes");
 		AITriggerTypeClass::SaveToINIList(&ini, true);
-		Check("the global pass saves the global trigger", ini.GetSection("BETA") != nullptr);
+		ini.ReadString("AITriggerTypes", "BETA", "", value, sizeof(value));
+		Check("the global pass saves the global trigger", std::strncmp(value, "BETA,<none>,", 12) == 0
+			&& ini.GetKeyCount("AITriggerTypes") == 1);
 		Check("the global pass leaves the enable list alone", ini.GetKeyCount("AITriggerTypesEnable") == 3);
 	}
 

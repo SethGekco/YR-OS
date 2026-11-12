@@ -666,6 +666,27 @@ WideWstring::WideWstring(WideChar const * text)
 	}
 }
 
+// The C runtime's swprintf (0x7CA564) with L"%d" (0x81B3D0) writes the same
+// ASCII digits the host's snprintf does; they are widened one by one. The
+// original asks whether its stack buffer's address is null before taking
+// the length (never).
+// gamemd 0x7B7DD0 WideWstring::FromInteger(int) (?)
+void WideWstring::FromInteger(int value)
+{
+	char digits[32];
+	std::snprintf(digits, sizeof(digits), "%d", value);
+	WideChar text[32];
+	std::size_t length = 0;
+	for (; digits[length] != '\0'; ++length) {
+		text[length] = static_cast<WideChar>(static_cast<unsigned char>(digits[length]));
+	}
+	text[length] = 0;
+	Buffer = nullptr;
+	Buffer = new WideChar[length + 1];
+	Buffer[0] = 0;
+	WideCopy(Buffer, text);
+}
+
 // gamemd 0x7B6720 WideWstring::WideWstring(WideWstring const & other)
 WideWstring::WideWstring(WideWstring const & other)
 {

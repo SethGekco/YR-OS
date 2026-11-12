@@ -288,19 +288,6 @@ unsigned PairKey(unsigned first, unsigned second)
 	return first < second ? (first << 16 | second) : (second << 16 | first);
 }
 
-// MERGE: UnitTypeClass::Passive (+0xE0C, YRpp's name) is not declared in
-// src/unittype/unittypeclass.h yet; until it is, no unit is passive here.
-template<class Type>
-bool PassiveOf(Type const * type)
-{
-	if constexpr (requires { type->Passive; }) {
-		return type->Passive;
-	} else {
-		(void)type;
-		return false;
-	}
-}
-
 // One table of `count` zeroed words. operator new of `count * 4` bytes in
 // the executable, then a fill from the last word down: a negative count is
 // a request for gigabytes that fails there, and the fill is skipped for a
@@ -626,7 +613,7 @@ bool AStarClass::FindHierarchicalPath(CellStruct const * from, CellStruct const 
 				unsigned const type = neighbour.unknown_dword_1C;
 				int threat = 0;
 				if (avoid) {
-					int const posed = Seam::MapClass_ZoneThreat(&map, house, level, here, next); // 0x585F40
+					int const posed = map.ZoneThreat(house, level, here, next); // 0x585F40
 					threat = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(posed), avoidance));
 				}
 				double const flagged = link->unknown_byte_4 != 0 ? 0.001 : 0.0; // 0x7E3818, 0x7E2800
@@ -1513,7 +1500,7 @@ void AStarClass::BlockFailedConnections(FootClass * foot)
 	for (int level = 0; level < 3; ++level) {
 		unsigned const subzone = static_cast<unsigned short>(reached->word_0[level]);
 		DynamicVectorClass<unsigned short> neighbours; // 0x42DD60, a step of 10
-		if (Seam::MapClass_FloodSubzone(&map, map.GetCellAt(CellStructBuffer), level, &neighbours, foot)) {
+		if (map.FloodSubzone(map.GetCellAt(CellStructBuffer), level, neighbours, foot)) { // 0x5840C0
 			unsigned short const again = static_cast<unsigned short>(
 				map.LevelAndPassabilityStruct2pointer_70[map.GetLevelAndPassabilityIndex(CellStructBuffer)].word_0[level]);
 			BlockConnectionsAt(again, level);
@@ -1597,7 +1584,7 @@ PathFinderData * AStarClass::FindPathRegular(CellStruct * start, CellStruct * en
 	}
 	bool passive = false;
 	if (foot->WhatAmI() == AbstractType::Unit) {
-		passive = PassiveOf(static_cast<UnitClass *>(foot)->Type); // +0x6C4
+		passive = static_cast<UnitClass *>(foot)->Type->Passive; // +0x6C4, +0xE0C
 	}
 	if (maxSteps < 0) {
 		maxSteps = 0xFFF7;

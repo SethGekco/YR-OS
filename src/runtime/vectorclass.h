@@ -129,11 +129,13 @@ public:
 	int Total = 0; // +0x10
 };
 
-// Three instantiations of the same constructor exist in the executable, for
-// word-sized element types.
+// Four instantiations of the same constructor exist in the executable, for
+// word-sized element types (0x45AE50 is VectorClass<Reestablish *>'s, vtable
+// 0x7E4468).
 // gamemd 0x42FCB0 VectorClass<T>::VectorClass(int, T *)
 // gamemd 0x477BE0 VectorClass<T>::VectorClass(int, T *)
 // gamemd 0x40BD00 VectorClass<T>::VectorClass(int, T *)
+// gamemd 0x45AE50 VectorClass<T>::VectorClass(int, T *)
 template<class T>
 VectorClass<T>::VectorClass(int capacity, T * items)
 	: Items(nullptr)

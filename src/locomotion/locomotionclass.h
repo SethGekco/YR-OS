@@ -5,6 +5,7 @@
 #include "runtime/structures.h"
 
 class FacingClass;
+struct CDTimerClass;     // runtime/timer.h
 class ObjectClass;
 struct IStream;             // the platform's stream interface (platform/com.h)
 enum class Layer : int;     // object/objectclass.h
@@ -272,6 +273,11 @@ public:
 	// One more reference on the locomotor in `*locomotor`, if there is one
 	// (the copy of an ILocomotionPtr).
 	static void AddRef1(LocomotionClass ** locomotor);
+
+	// The frames left on `timer`, as CDTimerClass::GetTimeLeft (0x426630)
+	// answers: the executable's second copy of that body, which the
+	// Drive, Ship and Tunnel locomotors call.
+	static int Timer_Left(CDTimerClass const & timer);
 
 	// Set by the constructors (the NoInit one sets only LinkedTo).
 	// YRpp's names and order. Every converted method reads LinkedTo (the

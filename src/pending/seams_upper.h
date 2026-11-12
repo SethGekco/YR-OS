@@ -24,6 +24,15 @@ struct SHPStruct;
 
 namespace Seam {
 
+// 0x4BA5A0 DSurface::DSurface(int, int, bool, bool): a DirectDraw surface
+// of `width` x `height`, in system memory with `system` (and in video
+// memory with `video` when the display allows it). The callers allocate
+// the 0x24 bytes (operator new) and run this constructor on them; the
+// seam stands for both and answers the surface (null when the allocation
+// failed). DirectDraw is not modelled yet. Called by
+// ChronoScreenEffect::Start (0x53B460).
+Surface * DSurface_New(int width, int height, bool system, bool video);
+
 // 0x4AF2A0, a __fastcall with the destination surface in ECX and the
 // palette in EDX: `sourceRect` of the one-byte-per-pixel picture `source`
 // is drawn through `convert` at `where`, clipped to `clip`; the seven
@@ -48,11 +57,6 @@ void CC_Draw_Shape(Surface * surface, ConvertClass * convert, SHPStruct * shape,
 // with the cell (0, 0) at 0xB0FDF0 while a building is being placed;
 // the answer is not read. Called by TActionClass::JumpToHome (0x7315A0).
 CellStruct * DisplayClass_sub_4A91B0(DisplayClass * self, CellStruct * result, CellStruct const * cell);
-
-// 0x4A9890 of the display layer (YRpp: DisplayClass's MapCell slot): the
-// cell at `cell` is mapped for `house`; whether it was. Called by
-// RadarClass::MapCell (0x653810), the same object in the executable.
-bool DisplayClass_MapCell(DisplayClass * self, CellStruct * cell, HouseClass * house);
 
 // 0x5FF850 SpotlightClass::Draw (YRpp's name): the spotlight is drawn this
 // frame. Called by ParticleSystemClass::DrawIt (0x62E280) for a

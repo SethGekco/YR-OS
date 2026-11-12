@@ -4,6 +4,7 @@
 #include "drawing/drawing.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
+#include "graphics/rlealphablitters.h"
 #include "graphics/rleblitters.h"
 #include "graphics/xlatblitters.h"
 #include "lighting/alphalightingremapclass.h"
@@ -176,23 +177,9 @@ ConvertClass::~ConvertClass()
 void ConvertClass::AllocateBlitters()
 {
 	// The run-length entries (RLEBlitters, +0xD0 on) follow the plain ones
-	// in each branch: 18 on an 8-bit surface, 39 on a 16-bit one. MERGE:
-	// the 18 with the alpha buffer (entries 21 to 38, vtables 0x7E5470
-	// down to 0x7E5360) are left null. Their classes exist now
-	// (graphics/rlealphablitters.h, wave 11b), but
-	// tests/w10x_convert_test.cpp still asserts these entries are null and
-	// counts the alpha table's references; the fill goes in with that
-	// test's update: after RLEBlitters[20], in this order,
-	//   [21] XlatAlpha(whole, alpha())             [30] Lucent25AlphaZRead(.., quarter)
-	//   [22] ZRemapXlatAlpha(&CurrentZRemap, ..)   [31] Lucent75AlphaZReadWarp(.., quarter)
-	//   [23] Lucent75Alpha(whole, alpha(), quarter) [32] Lucent50AlphaZReadWarp(.., half)
-	//   [24] Lucent50Alpha(.., half)               [33] Lucent25AlphaZReadWarp(.., quarter)
-	//   [25] Lucent25Alpha(.., quarter)            [34] XlatAlphaZReadWrite(whole, alpha())
-	//   [26] XlatAlphaZRead(whole, alpha())        [35] ZRemapXlatAlphaZReadWrite(&CurrentZRemap, ..)
-	//   [27] ZRemapXlatAlphaZRead(&CurrentZRemap, ..) [36] Lucent75AlphaZReadWrite(.., quarter)
-	//   [28] Lucent75AlphaZRead(.., quarter)       [37] Lucent50AlphaZReadWrite(.., half)
-	//   [29] Lucent50AlphaZRead(.., half)          [38] Lucent25AlphaZReadWrite(.., quarter)
-	// (each RLEBlitTrans...<unsigned short>; whole = FullColorData).
+	// in each branch: 18 on an 8-bit surface, 39 on a 16-bit one, the last
+	// 18 of them with the alpha buffer (graphics/rlealphablitters.h), each
+	// with an alpha table reference of its own like the plain alpha ones.
 	if (BytesPerPixel == 1) {
 		unsigned char * const table = static_cast<unsigned char *>(PaletteData); // +0x174
 		Blitters[0] = new (std::nothrow) BlitPlainXlat<unsigned char>(table); // +0x08  0x7E5B70
@@ -301,6 +288,24 @@ void ConvertClass::AllocateBlitters()
 	RLEBlitters[18] = new (std::nothrow) RLEBlitTransLucent75ZReadWrite<unsigned short>(table, quarter); // +0x118  0x7E54A0
 	RLEBlitters[19] = new (std::nothrow) RLEBlitTransLucent50ZReadWrite<unsigned short>(table, half); // +0x11C  0x7E5490
 	RLEBlitters[20] = new (std::nothrow) RLEBlitTransLucent25ZReadWrite<unsigned short>(table, quarter); // +0x120  0x7E5480
+	RLEBlitters[21] = new (std::nothrow) RLEBlitTransXlatAlpha<unsigned short>(whole, alpha()); // +0x124  0x7E5470
+	RLEBlitters[22] = new (std::nothrow) RLEBlitTransZRemapXlatAlpha<unsigned short>(&CurrentZRemap, whole, alpha()); // +0x128  0x7E5460
+	RLEBlitters[23] = new (std::nothrow) RLEBlitTransLucent75Alpha<unsigned short>(whole, alpha(), quarter); // +0x12C  0x7E5450
+	RLEBlitters[24] = new (std::nothrow) RLEBlitTransLucent50Alpha<unsigned short>(whole, alpha(), half); // +0x130  0x7E5440
+	RLEBlitters[25] = new (std::nothrow) RLEBlitTransLucent25Alpha<unsigned short>(whole, alpha(), quarter); // +0x134  0x7E5430
+	RLEBlitters[26] = new (std::nothrow) RLEBlitTransXlatAlphaZRead<unsigned short>(whole, alpha()); // +0x138  0x7E5420
+	RLEBlitters[27] = new (std::nothrow) RLEBlitTransZRemapXlatAlphaZRead<unsigned short>(&CurrentZRemap, whole, alpha()); // +0x13C  0x7E5410
+	RLEBlitters[28] = new (std::nothrow) RLEBlitTransLucent75AlphaZRead<unsigned short>(whole, alpha(), quarter); // +0x140  0x7E5400
+	RLEBlitters[29] = new (std::nothrow) RLEBlitTransLucent50AlphaZRead<unsigned short>(whole, alpha(), half); // +0x144  0x7E53F0
+	RLEBlitters[30] = new (std::nothrow) RLEBlitTransLucent25AlphaZRead<unsigned short>(whole, alpha(), quarter); // +0x148  0x7E53E0
+	RLEBlitters[31] = new (std::nothrow) RLEBlitTransLucent75AlphaZReadWarp<unsigned short>(whole, alpha(), quarter); // +0x14C  0x7E53D0
+	RLEBlitters[32] = new (std::nothrow) RLEBlitTransLucent50AlphaZReadWarp<unsigned short>(whole, alpha(), half); // +0x150  0x7E53C0
+	RLEBlitters[33] = new (std::nothrow) RLEBlitTransLucent25AlphaZReadWarp<unsigned short>(whole, alpha(), quarter); // +0x154  0x7E53B0
+	RLEBlitters[34] = new (std::nothrow) RLEBlitTransXlatAlphaZReadWrite<unsigned short>(whole, alpha()); // +0x158  0x7E53A0
+	RLEBlitters[35] = new (std::nothrow) RLEBlitTransZRemapXlatAlphaZReadWrite<unsigned short>(&CurrentZRemap, whole, alpha()); // +0x15C  0x7E5390
+	RLEBlitters[36] = new (std::nothrow) RLEBlitTransLucent75AlphaZReadWrite<unsigned short>(whole, alpha(), quarter); // +0x160  0x7E5380
+	RLEBlitters[37] = new (std::nothrow) RLEBlitTransLucent50AlphaZReadWrite<unsigned short>(whole, alpha(), half); // +0x164  0x7E5370
+	RLEBlitters[38] = new (std::nothrow) RLEBlitTransLucent25AlphaZReadWrite<unsigned short>(whole, alpha(), quarter); // +0x168  0x7E5360
 }
 
 // Each entry through its slot 0 with flag 1, in the executable's order:

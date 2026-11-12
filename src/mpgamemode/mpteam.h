@@ -37,6 +37,11 @@ public:
 	using MPTeam::MPTeam;
 	~MPCombatTeam() override;
 
+	// (?) A new team numbered `index` and titled with that number in
+	// decimal ("1", "2", ...); null when no memory could be had. Named by
+	// behavior (0x5C1030, `index` in ECX).
+	static MPCombatTeam * Create(int index);
+
 	// gamemd 0x5C1090 MPCombatTeam::IsTeamIncluded(int) (?)
 	bool IsTeamIncluded(int index) override { return MPTeam::IsTeamIncluded(index); }
 	// The call is direct, but MPTeam's body asks slot 1 through the vtable,

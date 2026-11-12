@@ -130,7 +130,7 @@ void Light()
 			cell.Land = LandType::Clear;
 			cell.SlopeIndex = 0;
 			cell.Level = 0;
-			cell.Height = 0;
+			cell.SubTileIndex = 0;
 			cell.Flags = 0;
 			cell.BridgeOwnerCell = nullptr;
 			cell.FirstObject = nullptr;
@@ -272,7 +272,7 @@ void TestEnds()
 				Light();
 				cell.IsoTileTypeIndex = way.Set + middle - 1 + state;
 				cell.Level = 6;
-				cell.Height = way.AlongY ? 2 : 4; // the centre cell: the first branch
+				cell.SubTileIndex = way.AlongY ? 2 : 4; // the centre cell: the first branch
 				(map.*way.Break)(&from, direction);
 				int const broken = way.Set + middle - 1 + BreakStates[way.Far ? 1 : 0][state];
 				if (cell.IsoTileTypeIndex != broken) {
@@ -301,7 +301,7 @@ void TestEnds()
 			// more) is the middle of the three.
 			Light();
 			cell.IsoTileTypeIndex = way.Set + middle - 1 + 3;
-			cell.Height = way.AlongY ? 5 : 1;
+			cell.SubTileIndex = way.AlongY ? 5 : 1;
 			CellStruct const centre = way.AlongY ? CellStruct{where.X, static_cast<short>(where.Y - 1)}
 				: CellStruct{static_cast<short>(where.X - 1), where.Y};
 			At(centre).Level = 9;
@@ -324,7 +324,7 @@ void TestEnds()
 			Light();
 			CellStruct const further = Next(Next(where, direction), direction);
 			cell.IsoTileTypeIndex = way.Set + middle - 1 + 3;
-			cell.Height = way.AlongY ? 2 : 4;
+			cell.SubTileIndex = way.AlongY ? 2 : 4;
 			(map.*way.Break)(&from, direction);
 			Check("break: the cell one further is asked as well (nothing there)", At(further).IsoTileTypeIndex == 0xFFFF);
 
@@ -379,16 +379,16 @@ void TestSpan()
 			// false; the stretch's place joins the rectangle.
 			Clear();
 			At(c3).IsoTileTypeIndex = kind.Set + head - 1;
-			At(c3).Height = static_cast<char>(tileCell);
+			At(c3).SubTileIndex = static_cast<char>(tileCell);
 			Check("span: a head ahead, nothing hangs", !(map.*kind.Span)(&start, direction, &rect));
 			Check("span: the stretch joins the rectangle", rect.Width >= 0x80 && rect.Height >= 0x80);
 			Check("span: without a rectangle too", !(map.*kind.Span)(&start, direction, nullptr));
 			// The wrong tile cell is no centre; nor is the other
 			// direction's head.
-			At(c3).Height = static_cast<char>(tileCell + 1);
+			At(c3).SubTileIndex = static_cast<char>(tileCell + 1);
 			rect = RectangleStruct{0, 0, 0, 0};
 			Check("span: another tile cell of the head is no centre", !(map.*kind.Span)(&start, direction, &rect) && rect.Width == 0);
-			At(c3).Height = static_cast<char>(tileCell);
+			At(c3).SubTileIndex = static_cast<char>(tileCell);
 			At(c3).IsoTileTypeIndex = kind.Set + (alongY ? 13 : 17) - 1;
 			Check("span: the other way's head is not looked for", !(map.*kind.Span)(&start, direction, &rect) && rect.Width == 0);
 			// A middle piece in any state of damage ends the stretch
@@ -404,7 +404,7 @@ void TestSpan()
 			// a free cell): it comes down, and the answer is true.
 			Clear();
 			At(c3).IsoTileTypeIndex = kind.Set + head - 1;
-			At(c3).Height = static_cast<char>(tileCell);
+			At(c3).SubTileIndex = static_cast<char>(tileCell);
 			At(c1).Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
 			At(c1).OverlayTypeIndex = 0x18;
 			At(c1).OverlayData = 5;
@@ -417,7 +417,7 @@ void TestSpan()
 			// before it).
 			Clear();
 			At(c3).IsoTileTypeIndex = kind.Set + head - 1;
-			At(c3).Height = static_cast<char>(tileCell);
+			At(c3).SubTileIndex = static_cast<char>(tileCell);
 			At(start).Flags = static_cast<unsigned>(CellFlag::BridgeOwner);
 			At(start).OverlayTypeIndex = 0x18;
 			Check("span: an owner cell at the start stays", !(map.*kind.Span)(&start, direction, nullptr)
@@ -450,11 +450,11 @@ void TestNear()
 			CellClass & owner = world.At(6, 6);
 			owner.Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
 			world.At(6, 5).IsoTileTypeIndex = kind.Set + M1 - 1;
-			world.At(6, 5).Height = 5;
+			world.At(6, 5).SubTileIndex = 5;
 			world.At(7, 5).Flags = static_cast<unsigned>(CellFlag::BridgeOwner) | static_cast<unsigned>(CellFlag::BridgeHead);
 			world.At(7, 5).OverlayTypeIndex = 0x18;
 			world.At(9, 5).IsoTileTypeIndex = kind.Set + 13 - 1; // BottomRight1
-			world.At(9, 5).Height = 4;
+			world.At(9, 5).SubTileIndex = 4;
 		};
 		CellStruct const hit{6, 7};
 
@@ -521,7 +521,7 @@ void TestDamageHigh()
 		Clear();
 		CellClass & piece = At(hit);
 		piece.IsoTileTypeIndex = kind.Set + M1 - 1;
-		piece.Height = 4;
+		piece.SubTileIndex = 4;
 		At(Next(hit, 2)).Flags = static_cast<unsigned>(CellFlag::BridgeOwner);
 		At(Next(hit, 6)).Flags = static_cast<unsigned>(CellFlag::BridgeOwner);
 		Check("high X: the first hit answers false", !(map.*kind.Damage)(&hit));
@@ -541,32 +541,32 @@ void TestDamageHigh()
 		// An odd tile cell along X is not a place to hit.
 		Clear();
 		piece.IsoTileTypeIndex = kind.Set + M1 - 1;
-		piece.Height = 3;
+		piece.SubTileIndex = 3;
 		Check("high X: an odd tile cell", !(map.*kind.Damage)(&hit) && piece.IsoTileTypeIndex == kind.Set + M1 - 1);
 		// From another cell of the piece the centre is walked to: below 4
 		// toward the south (4), from 4 up toward the north (0).
 		Clear();
 		piece.IsoTileTypeIndex = kind.Set + M1 - 1;
-		piece.Height = 0;
+		piece.SubTileIndex = 0;
 		CellClass & south = At(Next(hit, 4));
 		south.IsoTileTypeIndex = kind.Set + M1 - 1;
-		south.Height = 4;
+		south.SubTileIndex = 4;
 		At(Next(Next(hit, 4), 2)).Flags = static_cast<unsigned>(CellFlag::BridgeOwner);
 		(map.*kind.Damage)(&hit);
 		Check("high X: the centre cell is found to the south", At(Next(Next(hit, 4), 2)).OverlayData == 4);
 		Clear();
 		piece.IsoTileTypeIndex = kind.Set + M1 - 1;
-		piece.Height = 6;
+		piece.SubTileIndex = 6;
 		CellClass & north = At(Next(hit, 0));
 		north.IsoTileTypeIndex = kind.Set + M1 - 1;
-		north.Height = 4;
+		north.SubTileIndex = 4;
 		At(Next(Next(hit, 0), 2)).Flags = static_cast<unsigned>(CellFlag::BridgeOwner);
 		(map.*kind.Damage)(&hit);
 		Check("high X: or to the north", At(Next(Next(hit, 0), 2)).OverlayData == 4);
 		// Deliberate change: a piece without a centre cell is given up on.
 		Clear();
 		piece.IsoTileTypeIndex = kind.Set + M1 - 1;
-		piece.Height = 0;
+		piece.SubTileIndex = 0;
 		Check("high X: no centre cell anywhere", !(map.*kind.Damage)(&hit));
 
 		// Along Y: the centre is tile cell 2; a tile cell above 4 is not
@@ -576,9 +576,9 @@ void TestDamageHigh()
 		// the damage and one of the wood set does not.
 		Clear();
 		piece.IsoTileTypeIndex = kind.Set + M2 - 1;
-		piece.Height = 5;
+		piece.SubTileIndex = 5;
 		Check("high Y: a tile cell above 4", !(map.*kind.Damage)(&hit) && piece.IsoTileTypeIndex == kind.Set + M2 - 1);
-		piece.Height = 2;
+		piece.SubTileIndex = 2;
 		At(Next(hit, 4)).IsoTileTypeIndex = ConcreteSet + M2 - 1 + 2; // damaged far: the near side's damage makes it both
 		At(Next(hit, 0)).IsoTileTypeIndex = WoodSet + M2 - 1 + 1;     // damaged near: the far side's would make it both
 		Check("high Y: the first hit", !(map.*kind.Damage)(&hit) && piece.IsoTileTypeIndex == kind.Set + M2 + 2);
@@ -685,12 +685,12 @@ void TestDamageBridgeAt()
 	// the wood set to the wood one (each leaves the other's tiles alone).
 	Clear();
 	cell.IsoTileTypeIndex = ConcreteSet + M1 - 1;
-	cell.Height = 4;
+	cell.SubTileIndex = 4;
 	map.DamageBridgeAt(&hit);
 	Check("at: a concrete middle piece", cell.IsoTileTypeIndex == ConcreteSet + M1 + 2);
 	Clear();
 	cell.IsoTileTypeIndex = WoodSet + M1 - 1;
-	cell.Height = 4;
+	cell.SubTileIndex = 4;
 	map.DamageBridgeAt(&hit);
 	Check("at: a wooden middle piece", cell.IsoTileTypeIndex == WoodSet + M1 + 2);
 
@@ -771,10 +771,10 @@ void TestZones()
 	// one at tile cell 4.
 	Clear();
 	world.At(5, 6).IsoTileTypeIndex = ConcreteSet + 6;
-	world.At(5, 6).Height = 4;
+	world.At(5, 6).SubTileIndex = 4;
 	world.At(6, 6).IsoTileTypeIndex = ConcreteSet + 8; // a bridge tile that ends nothing (tile cell 0)
 	world.At(7, 6).IsoTileTypeIndex = ConcreteSet + 7;
-	world.At(7, 6).Height = 4;
+	world.At(7, 6).SubTileIndex = 4;
 	map.RebuildZoneConnections();
 	Check("rebuild: one connection for the bridge", map.ZoneConnections.Count == 1);
 	if (map.ZoneConnections.Count == 1) {
@@ -793,20 +793,20 @@ void TestZones()
 	Check("rebuild: an overlay on the way: in use", map.ZoneConnections.Count == 1 && map.ZoneConnections.Items[0].unknown_bool_08);
 	// Another tile cell of the start tile starts nothing; a bridge with
 	// no end before the edge of the map gives none.
-	world.At(5, 6).Height = 3;
+	world.At(5, 6).SubTileIndex = 3;
 	map.RebuildZoneConnections();
 	Check("rebuild: only the start tile's own cell starts a bridge", map.ZoneConnections.Count == 0);
-	world.At(5, 6).Height = 4;
-	world.At(7, 6).Height = 0;
+	world.At(5, 6).SubTileIndex = 4;
+	world.At(7, 6).SubTileIndex = 0;
 	map.RebuildZoneConnections();
 	Check("rebuild: no end before the edge", map.ZoneConnections.Count == 0);
 	// The wood set the same; along Y: tile 11 starts at tile cell 2 and
 	// runs south (face 4), tile 12 ends at tile cell 2.
 	Clear();
 	world.At(6, 5).IsoTileTypeIndex = WoodSet + 11;
-	world.At(6, 5).Height = 2;
+	world.At(6, 5).SubTileIndex = 2;
 	world.At(6, 6).IsoTileTypeIndex = WoodSet + 12;
-	world.At(6, 6).Height = 2;
+	world.At(6, 6).SubTileIndex = 2;
 	map.RebuildZoneConnections();
 	Check("rebuild: a wooden bridge along Y", map.ZoneConnections.Count == 1 && map.ZoneConnections.Items[0].FromMapCoords.X == 6
 		&& map.ZoneConnections.Items[0].FromMapCoords.Y == 5 && map.ZoneConnections.Items[0].ToMapCoords.X == 6
@@ -818,7 +818,7 @@ void TestZones()
 	// sides 14 and 15, at levels 0 and 2 (level 1 keeps the world's).
 	Clear();
 	world.At(5, 6).IsoTileTypeIndex = ConcreteSet + 6;
-	world.At(5, 6).Height = 4;
+	world.At(5, 6).SubTileIndex = 4;
 	ZoneConnectionClass const link(CellStruct{5, 6}, CellStruct{7, 6}, true, nullptr);
 	struct Number
 	{
@@ -891,9 +891,9 @@ void TestZones()
 	// apart and flagged out of use.
 	Clear();
 	world.At(5, 6).IsoTileTypeIndex = ConcreteSet + 6;
-	world.At(5, 6).Height = 4;
+	world.At(5, 6).SubTileIndex = 4;
 	world.At(7, 6).IsoTileTypeIndex = ConcreteSet + 7;
-	world.At(7, 6).Height = 4;
+	world.At(7, 6).SubTileIndex = 4;
 	world.At(6, 6).Flags = static_cast<unsigned>(CellFlag::BridgeHead);
 	CellStruct const on{6, 6};
 	// None listed: the connections are rebuilt first.

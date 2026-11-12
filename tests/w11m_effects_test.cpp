@@ -13,8 +13,9 @@
 // VERIFIES 0x555150 (LightSourceClass::~LightSourceClass)
 //
 // Expected values by hand from the pseudocode and the disassembly. The
-// lighting of the scenario (0x53C280) is a pending seam: a handler counts
-// its calls. What a relit cell holds is worked out by CellClass's own
+// lighting of the scenario (ScenarioClass::UpdateLighting 0x53C280,
+// separately verified) ends in the cells' lighting (0x4AE4C0, pending): a
+// handler there counts the relightings. What a relit cell holds is worked out by CellClass's own
 // (separately verified) lighting: the tests check which cells were relit
 // and that the deferred way gives what the immediate one gives. The random
 // numbers are drawn from a copy of the scenario's generator; the legal
@@ -97,7 +98,7 @@ void TestStart()
 	owner.Allies = (1u << 0) | (1u << 2);
 	beaten.Defeated = true;
 	int lit = 0;
-	Pending::Handler lighting(0x53C280, [&]() { ++lit; });
+	Pending::Handler lighting(0x4AE4C0, [&]() { ++lit; });
 	int const events = RadarEventClass::Array.Count;
 
 	ResetStorm();

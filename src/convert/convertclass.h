@@ -107,7 +107,7 @@ extern Surface * Alternate; // 0x887310
 //
 // The run-length table, 16-bit (the classes take the arguments of the
 // class without "RLE"; graphics/rleblitters.h has those without the alpha
-// buffer, 0 to 20; the rest stay null, see AllocateBlitters):
+// buffer, 0 to 20, graphics/rlealphablitters.h those with it, 21 to 38):
 //    0 RLEBlitTransXlat            13 ..Lucent50ZReadWarp        26 RLEBlitTransXlatAlphaZRead
 //    1 RLEBlitTransDarken          14 ..Lucent25ZReadWarp        27 ..ZRemapXlatAlphaZRead
 //    2 RLEBlitTransZRemapXlat      15 RLEBlitTransXlatZReadWrite 28 ..Lucent75AlphaZRead

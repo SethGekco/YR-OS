@@ -143,6 +143,12 @@ bool SuperClass::Lose()
 	return true;
 }
 
+// gamemd 0x6CC2A0 SuperClass::IsPowered() const
+bool SuperClass::IsPowered() const
+{
+	return Type->IsPowered; // +0x28; +0xE6
+}
+
 // gamemd 0x6CC2B0 SuperClass::NameReadiness()
 WideChar const * SuperClass::NameReadiness() const
 {

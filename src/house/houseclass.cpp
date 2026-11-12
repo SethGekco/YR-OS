@@ -2407,3 +2407,93 @@ void HouseClass::RespawnStartingBuildings()
 		}
 	}
 }
+
+#include "sidebar/sidebarclass.h"
+
+// gamemd 0x50AF10 HouseClass::UpdateSuperWeaponsUnavailable() (?)
+// (from the disassembly; the pseudocode loses the arguments of the
+// sidebar calls)
+void HouseClass::UpdateSuperWeaponsUnavailable()
+{
+	if (!Game::IsActive) { // 0xA8E9A0
+		return;
+	}
+	bool const isPlayer = HouseClass::CurrentPlayer == this; // 0xA83D4C
+	for (int index = 0; index < Supers.Count; ++index) { // +0x264
+		SuperClass * const super = Supers.Items[index]; // +0x258
+		if (!super->IsPresent) { // +0x6D
+			continue;
+		}
+		// A weapon that may be held and is not a present one-time one;
+		// any present weapon of a defeated house.
+		bool const holdable = super->CanHold && (!super->IsOneTime || !super->IsPresent); // +0x60, +0x6E
+		if (!holdable && !Defeated) { // +0x1F5
+			continue;
+		}
+		bool powered = false;
+		bool available = false;
+		if (!Defeated) {
+			for (int i = 0; i < BuildingClass::Array.Count; ++i) { // 0xA8EB50
+				BuildingClass * const building = BuildingClass::Array.Items[i]; // 0xA8EB44
+				if (building->InLimbo || !building->IsAlive) { // +0x81, +0x90
+					continue;
+				}
+				// The owner's id first, then this house's (the interface slot
+				// at +0x04, +0x10).
+				int const ownerId = building->Owner->Fetch_ID(); // +0x21C
+				if (ownerId != Fetch_ID()) {
+					continue;
+				}
+				for (BuildingTypeClass const * const upgrade : building->Upgrades) { // +0x5EC
+					if (upgrade != nullptr && (upgrade->SuperWeapon == index || upgrade->SuperWeapon2 == index)) { // +0x16F0, +0x16F4
+						available = true;
+						if (!powered) {
+							powered = building->HasPower; // +0x660
+						}
+					}
+				}
+				if (building->FirstActiveSWIdx() == index || building->SecondActiveSWIdx() == index) { // 0x457630, 0x457690
+					available = true;
+					if (powered) {
+						break;
+					}
+					powered = building->HasPower;
+				}
+				if (powered && available) {
+					break;
+				}
+			}
+		}
+		SuperWeaponTypeClass * const type = Supers.Items[index]->Type; // +0x28
+		if (type->DisableableFromShell && !Unsorted::SWAllowed) { // +0xE7; 0xA8B263
+			available = false;
+		}
+		int const output = PowerOutput; // +0x53A4
+		int const drain = PowerDrain;   // +0x53A8
+		if (output < drain && drain != 0
+			&& (output == 0 || FPU::Chop_Divide(static_cast<double>(output), static_cast<double>(drain)) < 1.0)) { // 0x7E1718
+			powered = false;
+		}
+		int const tab = SidebarClass::GetObjectTabIdx(AbstractType::Super, type->GetArrayIndex(), 0); // slot 16; 0x6ABC60
+		bool changed;
+		if (available && !Defeated) {
+			if (!powered) {
+				changed = Supers.Items[index]->IsPowered() && Supers.Items[index]->SetOnHold(true); // 0x6CC2A0, 0x6CB4D0
+			} else {
+				changed = Supers.Items[index]->SetOnHold(false);
+			}
+		} else {
+			changed = Supers.Items[index]->Lose() && HouseClass::CurrentPlayer != nullptr; // 0x6CB7B0
+		}
+		if (!changed) {
+			continue;
+		}
+		if (isPlayer) {
+			if (Unsorted::CurrentSWType == index) { // 0x8809A0
+				Unsorted::CurrentSWType = -1;
+			}
+			TabClass::Instance.RepaintSidebar(tab); // 0x87F7E8; 0x6A60A0
+		}
+		RecheckTechTree = true; // +0x1FC
+	}
+}

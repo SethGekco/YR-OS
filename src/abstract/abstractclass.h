@@ -357,7 +357,9 @@ public:
 
 	int UniqueID;                // +0x10  the constructor at 0x410170 sets it to -1
 	unsigned char AbstractFlags; // +0x14  AbstractFlag bits
-	int Unknown18;               // +0x18  YRpp: unknown_18
+	// YRpp: unknown_18. A pointer (ObjectClass::Load has the swizzle
+	// manager fix it up); what it points to is not known yet.
+	void * Unknown18;            // +0x18
 	int RefCount;                // +0x1C
 	bool Dirty;                  // +0x20  for IPersistStream
 };

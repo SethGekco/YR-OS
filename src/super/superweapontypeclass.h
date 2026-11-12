@@ -49,6 +49,7 @@ public:
 	int Action = 0;                   // +0xBC YRpp Action: the mouse action its targeting uses
 	BuildingTypeClass * AuxBuilding = nullptr; // +0xC8 the building the weapon needs besides its own
 	bool UseChargeDrain = false;      // +0xE5
+	bool IsPowered = true;            // +0xE6 the weapon needs power (the constructor's 1)
 	bool DisableableFromShell = false; // +0xE7 the "superweapons" game option may switch it off
 	int FlashSidebarTabFrames = 0;    // +0xE8 -1 forever, 0 never
 	bool PreClick = false;            // +0xED the weapon is aimed in two clicks (chronosphere)

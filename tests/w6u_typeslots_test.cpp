@@ -415,6 +415,9 @@ int main()
 		factoryB->RadioLinks.Items[0] = nullptr;
 
 		house.Buildings.Clear();
+		for (FakeBuilding * building : all) {
+			Retire(*building); // the destructor is real (tests/fakes.h)
+		}
 	}
 
 	InitialValues::g_ac1474 = savedLevel;

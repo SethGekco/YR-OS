@@ -160,10 +160,10 @@ bool BuildingClass::Limbo()
 			Seam::MapByte_880CF4 = true;
 			MapClass::Instance.RedrawSidebar(0);
 		}
-		Seam::HouseClass_ForgetBaseNode(Owner, this);
+		Owner->ForgetBaseNode(this); // 0x50A490
 	}
 
-	result = Seam::TechnoClass_Limbo(this);
+	result = TechnoClass::Limbo(); // 0x6F6AC0
 	if (threatNode) {
 		Owner->AcquiredThreatNode();
 	}
@@ -228,4 +228,92 @@ void BuildingClass::AfterDestruction()
 		// Money (powerup 0) or powerup 0x14.
 		MapClass::Instance.PlacePowerupCrate(cell, Type->CrateBeneathIsMoney ? 0 : 0x14); // +0x1769; 0x56BEC0
 	}
+}
+
+#include "factory/factoryclass.h"
+#include "lighting/lightsourceclass.h"
+#include "object/pointerexpirednotification.h"
+#include "target/targetindex.h"
+
+// gamemd 0x43BCF0 BuildingClass::~BuildingClass()
+// (from the disassembly)
+BuildingClass::~BuildingClass()
+{
+	Audio8.EndLooping(); // +0x6B4; 0x406060
+	Audio7.EndLooping(); // +0x6A0
+	if (LightSource != nullptr) { // +0x614
+		LightSource->Deactivate(false); // 0x554A80
+		delete LightSource; // slot 8
+		LightSource = nullptr;
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	BuildingClass::Limbo(); // 0x445880, called directly
+	BuildingClass * const self = this;
+	int index = Array.FindItemIndex(self); // 0xA8EB40, slot 4
+	if (index != -1) {
+		Array.RemoveItem(index); // 0x45AE10
+	}
+	index = SecretLabs.FindItemIndex(self); // 0x8B41E0
+	if (index != -1) {
+		SecretLabs.RemoveItem(index);
+	}
+	DestroyNthAnim(BuildingAnimSlot::All); // 0x451E40 with -2
+	// See the header for the missing type.
+	if (Type != nullptr) {
+		Type->ClearBuildUp(); // +0x520; 0x465AF0
+	}
+	for (AnimClass *& fire : DamageFireAnims) { // +0x5C8
+		if (fire != nullptr) {
+			fire->UnInit(); // slot 62
+			fire = nullptr;
+		}
+	}
+	if (Game::IsActive && Type != nullptr && Type->CloakGenerator) { // 0xA8E9A0; +0x16C7
+		HasCloakingData = -1; // +0x6EB
+		if (CloakRadius == 0) { // +0x6EC
+			CloakRadius = Type->CloakRadiusInCells; // +0x1707, a dead store
+		}
+		NeedsRedraw = true; // +0x80
+		CloakRadius = 1;
+		BuildingClass::UpdateCloak(true); // 0x454DB0, called directly
+	}
+	// FirstActiveSWIdx and SecondActiveSWIdx inlined.
+	if (Type != nullptr && (FirstActiveSWIdx() != -1 || SecondActiveSWIdx() != -1)) {
+		Owner->UpdateSuperWeaponsUnavailable(); // +0x21C; 0x50AF10
+	}
+	if (Game::IsActive) {
+		// The original writes through Owner unchecked here and tests it for
+		// null three instructions later; here the write waits for an owner
+		// too (a building that never had one changes nothing).
+		if (Health != static_cast<int>(unknown_544) && Owner != nullptr) { // +0x6C, +0x544
+			Owner->RecheckPower = true; // +0x5778
+		}
+		if (Game::IsActive && Type != nullptr) {
+			if (Owner != nullptr) {
+				Owner->RemoveTracking(this); // 0x4FF550
+			}
+			BuildingClass::Limbo();
+		}
+	}
+	if (Factory != nullptr) { // +0x524
+		delete Factory; // slot 8
+	}
+	Factory = nullptr;
+	AbstractClass * const asAbstract = this;
+	index = PointerExpiredNotification::NotifyInvalidAnim.Array.FindItemIndex(asAbstract); // 0xB0F5B8
+	if (index != -1) {
+		PointerExpiredNotification::NotifyInvalidAnim.Array.RemoveItem(index); // 0x45ADD0
+	}
+	index = PointerExpiredNotification::NotifyInvalidFactory.Array.FindItemIndex(asAbstract); // 0xB0F640
+	if (index != -1) {
+		PointerExpiredNotification::NotifyInvalidFactory.Array.RemoveItem(index);
+	}
+	// IndexClass::Remove_Index inlined on TargetIndex (0xB0E840), with
+	// TargetIndex's copy of Search_For_Node (0x41C590).
+	TargetIndex.Remove_Index(Fetch_ID()); // 0x410220
+	Type = nullptr;
+	IsAlive = false; // +0x90
+	// Overpowerers (+0x66C) and Occupants (+0x684) give their storage back
+	// and TechnoClass's destructor (0x6F4500) follows: the members' and the
+	// base's destruction here, with the two sound handles' (0x405C00).
 }

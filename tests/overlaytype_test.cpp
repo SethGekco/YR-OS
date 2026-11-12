@@ -107,7 +107,8 @@ int main()
 	Check("OverlayClass kind", overlay.WhatAmI() == AbstractType::Overlay && static_cast<int>(AbstractType::Overlay) == 20);
 
 	OverlayTypeClass::Array.Clear();
-	RulesClass::Instance = nullptr;
+	// The rules stay installed: the types still go when main returns, and
+	// their destructors tell the rules (0x5FEF30).
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

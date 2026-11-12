@@ -88,6 +88,7 @@ public:
 	int ToldLinks = 0;
 	int ToldFirst = 0;
 	RadioCommand LastTold = RadioCommand::AnswerInvalid;
+	~OnMap() override { Retire(*this); } // the destructor is real (tests/fakes.h)
 };
 
 void Place(OnMap & building, BuildingTypeClass & type, int x, int y)

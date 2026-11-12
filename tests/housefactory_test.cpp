@@ -22,6 +22,7 @@
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
 #include "types/technotypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -243,6 +244,10 @@ void TestFireSale()
 	Check("not one in limbo, not a dead one", limbo.Sells == 0 && dead.Sells == 0);
 	house->Buildings.Clear();
 	Check("counted but none listed: still S_OK", house->Fire_Sale() == 0);
+	// The destructor is real (tests/fakes.h).
+	Retire(alive);
+	Retire(dead);
+	Retire(lastOne);
 }
 
 void TestCountTeams()
@@ -444,6 +449,10 @@ void TestDestroyAll()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TestFactoryCounts();
 	TestClassIDAndSlots();
 	TestRecordStartingForces();

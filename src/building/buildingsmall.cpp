@@ -257,3 +257,24 @@ WeaponStruct * BuildingClass::GetWeapon(int index)
 	}
 	return weapon;
 }
+
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "laserdraw/laserdrawclass.h"
+#include "rules/rulesclass.h"
+
+// gamemd 0x44ABD0 BuildingClass::FireLaser(CoordStruct)
+void BuildingClass::FireLaser(CoordStruct coords)
+{
+	CoordStruct muzzle;
+	GetFLH(&muzzle, 0, CoordStruct{0, 0, 0}); // slot 44
+	// operator new(0x5C); the beam lists itself.
+	LaserDrawClass * const laser = new LaserDrawClass(muzzle, coords, 0, 1, Owner->LaserColor, ColorStruct{0, 0, 0},
+		ColorStruct{0, 0, 0}, RulesClass::Instance->PrismSupportDuration, false, true, 1.0f, 0.0f); // +0x21C, +0x56FC; +0x4A8; 0x54FE60
+	laser->IsHouseColor = true; // +0x20
+	laser->Thickness = 3;       // +0x1C
+	SupportingPrisms = 0; // +0x664
+	RearmTimer.StartTime = Unsorted::CurrentFrame; // +0x2EC; 0xA8ED84
+	RearmTimer.Clock = coords.Y; // quirk kept: the stack word under the temporary timer
+	RearmTimer.TimeLeft = RulesClass::Instance->PrismSupportDelay; // +0x4A4
+}

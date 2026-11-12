@@ -19,6 +19,7 @@
 #include "building/buildingclass.h"
 #include "buildinglight/buildinglightclass.h"
 #include "bullet/bulletclass.h"
+#include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "house/houseclass.h"
 #include "infantry/infantryclass.h"
@@ -130,6 +131,10 @@ public:
 		LastTargetSet = target;
 	}
 	virtual void Uncloak(bool) { ++Uncloaks; }
+	// TechnoClass slot 260: counts. (BuildingClass's converted body,
+	// 0x454DB0, is tested by its qualified name; TechnoClass's, 0x6FB740,
+	// is not converted.)
+	virtual void UpdateCloak(bool) { ++CloakUpdates; }
 	// Slot 280: a recorder like Uncloak. (The converted bodies, 0x703770
 	// and 0x7036C0, are tested by their qualified names.)
 	virtual void Cloak(bool silent)
@@ -151,9 +156,9 @@ public:
 		}
 	}
 	// Slot 245: records what was asked and answers SetOwningHouseResult;
-	// the owner is left alone. (TechnoClass's converted body, 0x7014A0, is
-	// tested by its qualified name; FootClass's, BuildingClass's and
-	// UnitClass's are not converted.)
+	// the owner is left alone. (The converted bodies, TechnoClass's
+	// 0x7014A0 and BuildingClass's 0x448260, are tested by their qualified
+	// names; FootClass's and UnitClass's are not converted.)
 	virtual bool SetOwningHouse(HouseClass * house, bool announce)
 	{
 		++OwningHousesSet;
@@ -348,8 +353,8 @@ public:
 		}
 	}
 	// Slot 101: RadioClass's body for every techno. BuildingClass's own
-	// (0x43C2D0) is converted but asks the pending TechnoClass seam
-	// (0x6F4AB0), so it is tested by its qualified name.
+	// (0x43C2D0) and TechnoClass's (0x6F4AB0) are converted and tested by
+	// their qualified names.
 	virtual RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
 	{
 		++RadioCommandsReceived;
@@ -464,6 +469,7 @@ public:
 	CoordStruct LastForceCreate{};
 	bool ForceCreateResult = false;
 	int Marks = 0;
+	int CloakUpdates = 0;
 	MarkType LastMark = MarkType::Up;
 	int IronCurtains = 0;
 	int RadioCommandsReceived = 0;
@@ -541,6 +547,41 @@ public:
 	int BuildingRadarStarts = 0;
 	int BuildingRadarStops = 0;
 };
+// The BuildingClass destructor (0x43BCF0) is real: it puts the building into
+// limbo (all of BuildingClass::Limbo, which reaches the rules, the map and the
+// owner), rechecks the owner's power, superweapons and tracking in a running
+// game, and gives back what its type built. A test building that stood
+// without a world or a real owner leaves through Retire first: back in limbo,
+// without a type or an owner, so the destructor has nothing of theirs to
+// undo. (Its animations, light source and factory are still deleted: a test
+// that put stack objects there takes them back itself.)
+inline void Retire(BuildingClass & building)
+{
+	building.InLimbo = true; // +0x81
+	building.Type = nullptr; // +0x520
+	building.Owner = nullptr; // +0x21C
+}
+// The CellClass constructor (0x47BBF0) is real: a cell starts with the
+// executable's values, shrouded and fogged (pictures -2), one shroud count,
+// no tile (0xFFFF), last seen at frame -1 and in full light (0x10000 and
+// 1000). A test worked out on the zeros the header gave cells before wave
+// 12a starts its cells with this; the destructor (0x487E80) is real too, so
+// a cell's fogged-objects list is the cell's to delete.
+inline void ZeroCellStart(CellClass & cell)
+{
+	cell.IsoTileTypeIndex = 0;   // +0x38
+	cell.VisibleFrame = 0;       // +0x5C
+	cell.Intensity = 0;          // +0x104
+	cell.Intensity_Normal = 0;   // +0x10A
+	cell.Intensity_Terrain = 0;  // +0x10C
+	cell.Color1_Blue = 0;        // +0x10E
+	cell.Color2_Red = 0;         // +0x110
+	cell.Color2_Green = 0;       // +0x112
+	cell.Color2_Blue = 0;        // +0x114
+	cell.Visibility = 0;         // +0x120
+	cell.Foggedness = 0;         // +0x121
+	cell.ShroudCounter = 0;      // +0x130
+}
 using FakeBullet = Concrete<BulletClass>;
 using FakeAnim = Concrete<AnimClass>;
 using FakeBuildingLight = Concrete<BuildingLightClass>;
@@ -607,9 +648,10 @@ public:
 	CoordStruct MovedTo{0, 0, 0};
 };
 
-// Jumpjet: Process, Move_To and Stop_Moving are not converted. Save
-// (above) and Piggyback_CLSID stay recorders; the converted bodies
-// (0x54B7E0, 0x54DB50) are tested by their qualified names.
+// Jumpjet: Process and Move_To are not converted. Stop_Moving (converted)
+// stays a recorder here, as do Save (above) and Piggyback_CLSID; the
+// converted bodies (0x54B7E0, 0x54DB50, Stop_Moving) are tested by their
+// qualified names.
 class FakeJumpjet : public ConcreteLocomotion<JumpjetLocomotionClass>
 {
 public:

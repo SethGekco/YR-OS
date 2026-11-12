@@ -64,6 +64,7 @@ int main()
 		Check("the house rechecks power and the tech tree", house.RecheckPower && house.RecheckTechTree);
 		Check("the building is powered again", target.HasPower && !target.BeingWarpedOut && target.NeedsRedraw);
 		Check("cleared", Cleared(weapon));
+		Retire(target); // the destructor is real (tests/fakes.h)
 	}
 
 	// The last of a chain hands the target to the one before it.

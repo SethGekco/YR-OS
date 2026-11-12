@@ -3,13 +3,51 @@
 #include "runtime/vectorclass.h"
 #include "types/technotypeclass.h"
 
+enum class LandType : int; // cell/cellclass.h
+
 // A vehicle type ([VehicleTypes] in rulesmd.ini, YRpp UnitTypeClass.h): a
-// TechnoTypeClass followed by the vehicle keys. Only the array is declared
-// (MERGE: the fields and the INI constructor); the default constructor is
-// the loading path (see AbstractTypeClass()).
+// TechnoTypeClass followed by the vehicle keys (vtable 0x7F6218, 48 slots).
+// The default constructor is the loading path (see AbstractTypeClass()).
 class UnitTypeClass : public TechnoTypeClass
 {
 public:
+	UnitTypeClass() = default;
+
+	// The INI constructor: TechnoTypeClass's with no speed type (-1), the
+	// vehicle fields set (the values the field comments name), a new id
+	// (Create_ID), RotCount 32, the type appended to Array and ArrayIndex
+	// its place there; then the FiringSyncFrame and BurstDelay words -1,
+	// and of TechnoTypeClass's fields ImmuneToPsionics,
+	// ImmuneToPsionicWeapons, ImmuneToPoison, Organic and
+	// ConsideredAircraft cleared, Parasiteable and Bunkerable set.
+	explicit UnitTypeClass(char const * id);
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {DCBD42EA-0546-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source`, raised to the ground
+	// under it when it is below (MapClass::GetZPos).
+	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;
+
+	// Slot 32 (+0x80), YRpp SpawnAtMapCoords: a new vehicle of this type
+	// for `owner` (operator new, the UnitClass constructor 0x7353C0) put on
+	// the map at the centre of `cell` (slot 54, Unlimbo) facing a random
+	// direction (one of the eight, the scenario's generator); what Unlimbo
+	// answers. False when nothing was made; while UnitClass is abstract
+	// here nothing is (GameNew, runtime/gamenew.h).
+	bool SpawnAtMapCoords(CellStruct * cell, HouseClass * owner) override;
+
+	// The index in Array of the type named `name` (case-insensitive), -1
+	// for none or a null name. A __fastcall static in the executable.
+	static int FindIndex(char const * name);
+
+	// The type named `name` (case-insensitive) from Array, made with the
+	// INI constructor when there is none; null for "<none>" or "none"
+	// (either case) and a failed allocation. YRpp's FindOrAllocate. The
+	// name is not checked for null (the original hands it to _stricmp).
+	static UnitTypeClass * FindOrAllocate(char const * name);
+
 	// gamemd 0x748170 UnitTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::UnitType; }
 
@@ -49,15 +87,44 @@ public:
 	// gamemd 0x7473D0 UnitTypeClass::CanAttackMove() const (?)
 	bool CanAttackMove() const override { return TechnoTypeClass::CanAttackMove(); }
 
-	int ArrayIndex = -1; // +0xDF8  index in UnitTypeClass::Array
-	bool Harvester = false; // +0xE0E
-	bool Weeder = false; // +0xE0F
-	bool DeployToFire = false; // +0xE12  the unit fires only deployed
-	bool IsSimpleDeployer = false; // +0xE13
-	bool NonVehicle = false; // +0xE1B
-	bool SmallVisceroid = false; // +0xE18
-	bool LargeVisceroid = false; // +0xE19
-	int FiringSyncFrame[2] = {}; // +0xE40  YRpp FiringSyncFrame0 / FiringSyncFrame1: the frame the first two shots of a burst fire on (-1: any)
+	// The fields, YRpp's names and order (0xE78 bytes in all). The INI
+	// constructor (0x7470D0) gives the values in the comments; the default
+	// constructor, the loading path and the tests' one, leaves the
+	// defaults below.
+	int ArrayIndex = -1;                    // +0xDF8  index in UnitTypeClass::Array
+	LandType MovementRestrictedTo = static_cast<LandType>(-1); // +0xDFC  -1: none
+	CoordStruct HalfDamageSmokeLocation{};  // +0xE00
+	bool Passive = false;                   // +0xE0C  never picks a fight (AStarClass reads it)
+	bool CrateGoodie = false;               // +0xE0D
+	bool Harvester = false;                 // +0xE0E
+	bool Weeder = false;                    // +0xE0F
+	bool unknown_E10 = false;               // +0xE10  YRpp's name; UpdateFiring reads it
+	bool HasTurret = false;                 // +0xE11  YRpp: not read from the INIs
+	bool DeployToFire = false;              // +0xE12  the unit fires only deployed
+	bool IsSimpleDeployer = false;          // +0xE13
+	bool IsTilter = false;                  // +0xE14  the INI constructor's value is true
+	bool UseTurretShadow = false;           // +0xE15
+	bool TooBigToFitUnderBridge = false;    // +0xE16
+	bool CanBeach = false;                  // +0xE17
+	bool SmallVisceroid = false;            // +0xE18
+	bool LargeVisceroid = false;            // +0xE19
+	bool CarriesCrate = false;              // +0xE1A
+	bool NonVehicle = false;                // +0xE1B
+	int StandingFrames = 0;                 // +0xE1C
+	int DeathFrames = 0;                    // +0xE20
+	int DeathFrameRate = 0;                 // +0xE24  the INI constructor's value is 1
+	int StartStandFrame = -1;               // +0xE28
+	int StartWalkFrame = -1;                // +0xE2C
+	int StartFiringFrame = -1;              // +0xE30
+	int StartDeathFrame = -1;               // +0xE34
+	int MaxDeathCounter = -1;               // +0xE38
+	int Facings = 0;                        // +0xE3C  the INI constructor's value is 8
+	int FiringSyncFrame[2] = {};            // +0xE40  YRpp FiringSyncFrame0 / FiringSyncFrame1: the frame the first two shots of a burst fire on (-1: any)
+	int BurstDelay[4] = {};                 // +0xE48  YRpp BurstDelay0..3 (-1: the weapon's own)
+	SHPStruct * AltImage = nullptr;         // +0xE58
+	char WalkFrames = 0;                    // +0xE5C  the INI constructor's value is 12
+	char FiringFrames = 0;                  // +0xE5D
+	char AltImageFile[0x19] = {};           // +0xE5E
 
 	// All vehicle types: the DynamicVectorClass<UnitTypeClass*> at 0xA83CE0.
 	static DynamicVectorClass<UnitTypeClass *> Array;

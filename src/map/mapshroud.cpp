@@ -11,7 +11,6 @@
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -340,10 +339,7 @@ int MapClass::Overpass(bool adjustTiberium)
 		AnimClass * const anim = AnimClass::Array.Items[i]; // 0xA8E9AC
 		if (anim->DeleteOnMapCleanup) { // +0x197
 			if (anim != nullptr) {
-				// Slot 8 with 1, AnimClass's deleting destructor: not
-				// converted, so it is reached through the seam (a plain
-				// delete here would leave the pointer on the list).
-				Seam::AnimClass_DeletingDestructor(anim, 1u);
+				delete anim; // slot 8, flag 1: AnimClass's destructor takes it off the list
 			}
 			--i;
 		}

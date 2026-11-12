@@ -1,6 +1,16 @@
 #include "graphics/matrix3d.h"
 
 Matrix3D VoxelRampMatrix[21] = {};
+Matrix3D VoxelDefaultMatrix = {}; // 0xB44318
+
+// gamemd 0x754BE0 GetVoxelDefaultMatrix(Matrix3D * result) (?)
+// named by behavior, see the header
+Matrix3D * GetVoxelDefaultMatrix(Matrix3D * result)
+{
+	// Twelve dword copies (rep movsd); the result pointer comes back.
+	*result = VoxelDefaultMatrix;
+	return result;
+}
 
 // gamemd 0x7559B0 CopyVoxelRampMatrix(Matrix3D * out, int ramp)
 // (?) named by behavior, see the header

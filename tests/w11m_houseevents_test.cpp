@@ -31,6 +31,7 @@
 #include "trigger/triggertypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cmath>
 #include <cstring>
@@ -432,6 +433,10 @@ void TestUnderAttack()
 	Check("attack, multiplayer: another human, nothing", RadarEventClass::Array.Count == events);
 	SessionClass::Instance.GameMode = 0;
 	teamsAsked.clear();
+	// The trigger type's destructor (wave 12t) deletes its chains: the
+	// static event and action are unlinked first.
+	triggerType.FirstEvent = nullptr;
+	triggerType.FirstAction = nullptr;
 }
 
 // --- 0x4FB6B0 ----------------------------------------------------------------
@@ -481,6 +486,10 @@ void TestJustBuilt()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestSmall();

@@ -8,6 +8,7 @@
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
 #include "smudge/smudgeclass.h"
+#include "theater/theater.h"
 
 #include <cstring>
 #include <new>
@@ -15,12 +16,6 @@
 DynamicVectorClass<SmudgeTypeClass *> SmudgeTypeClass::Array; // 0xA8EC18
 
 namespace {
-
-// Theater::Array[n].Extension, the bytes at 0x7E1BC6 + 0x70 * n in the
-// executable. theater/theater.cpp (the lower range's) fills only the IDs
-// of that table so far, so they are repeated here. MERGE: read
-// Theater::Array once it carries them.
-char const * const TheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
 
 // A lepton coordinate's cell: divided by 256 toward zero (cdq / and 0xFF
 // / add / sar 8), cut to a word.
@@ -163,7 +158,7 @@ void SmudgeTypeClass::LoadFromIniList(int theater)
 		char name[260] = {};
 		std::strcpy(name, type->ID);
 		std::strcat(name, ".");
-		std::strcat(name, TheaterExtensions[theater]);
+		std::strcat(name, Theater::Array[theater].Extension); // 0x7E1BC6 + 0x70 * n
 		CCFileClass file(name);
 		// The image the type had is overwritten, not freed.
 		type->Image = static_cast<SHPStruct *>(file.ReadWholeFile()); // +0xA4

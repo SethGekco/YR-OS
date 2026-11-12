@@ -290,3 +290,435 @@ TeamTypeClass * TeamTypeClass::FindOrAllocate(char const * name)
 	}
 	return GameNew<TeamTypeClass>(name); // 0xF8 bytes; 0x6F06E0
 }
+
+#include "foot/footclass.h"
+#include "house/houseclass.h"
+#include "housetype/housetypeclass.h"
+#include "ini/iniclass.h"
+#include "map/mapclass.h"
+#include "mission/missionclass.h"
+#include "pending/seams_team.h"
+#include "runtime/crc.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "text/stricmp.h"
+#include "text/strtrim.h"
+#include "trigger/tagtypeclass.h"
+#include "trigger/triggerimage.h"
+#include "trigger/waypointname.h"
+#include "types/technotypeclass.h"
+
+#include <cctype>
+#include <cstdio>
+
+// gamemd 0x6F0680 TeamTypeClass::HexIDValue(char const *) (?)
+int TeamTypeClass::HexIDValue(char const * text)
+{
+	// isxdigit (0x7C99B4), isdigit (0x7C998C), toupper (0x7C97D3); the
+	// value grows as an unsigned (the original's multiply wraps). A byte
+	// above 0x7F is no digit here.
+	unsigned value = 0;
+	for (;; ++text) {
+		unsigned char const c = static_cast<unsigned char>(*text);
+		if (c >= 0x80 || std::isxdigit(c) == 0) {
+			break;
+		}
+		if (std::isdigit(c) == 0) {
+			value = value * 16 - 0x37 + static_cast<unsigned>(std::toupper(c));
+		} else {
+			value = value * 16 - 0x30 + c;
+		}
+	}
+	return static_cast<int>(value);
+}
+
+// gamemd 0x6F1090 TeamTypeClass::LoadFromINI(CCINIClass *)
+// gamemd 0x6F1320 TeamTypeClass::CanRecruitUnit(FootClass*, HouseClass*) (the YRpp name; no function starts there: the tail of this one from the TechLevel store on)
+bool TeamTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	char const * const section = ID;
+	// The house: the owner's country index is the default.
+	int const current = Owner != nullptr ? Owner->Type->ArrayIndex : -1; // +0xC4; +0x34, +0xB8
+	int const house = Seam::INIClass_ReadHouseType(ini, section, "House", current); // 0x475540; 0x8173E8
+	if (HouseClass::Index_IsMP(house)) { // 0x510F60
+		idxHouse = house; // +0xC8
+		Owner = nullptr;
+	} else if (house != -1) {
+		Owner = HouseClass::FindByCountryIndex(house); // 0x502D30
+		idxHouse = -1;
+	}
+	VeteranLevel = ini->ReadInteger(section, "VeteranLevel", VeteranLevel); // 0x5276D0; +0xA0
+	MindControlDecision = ini->ReadInteger(section, "MindControlDecision", MindControlDecision); // +0xC0
+	Loadable = ini->ReadBool(section, "Loadable", Loadable); // 0x5295F0; +0xA4
+	Full = ini->ReadBool(section, "Full", Full); // +0xA5
+	Annoyance = ini->ReadBool(section, "Annoyance", Annoyance); // +0xA6
+	GuardSlower = ini->ReadBool(section, "GuardSlower", GuardSlower); // +0xA7
+	Autocreate = ini->ReadBool(section, "Autocreate", Autocreate); // +0xA9
+	Prebuild = ini->ReadBool(section, "Prebuild", Prebuild); // +0xAA
+	Reinforce = ini->ReadBool(section, "Reinforce", Reinforce); // +0xAB
+	Droppod = ini->ReadBool(section, "Droppod", Droppod); // +0xB0
+	UseTransportOrigin = ini->ReadBool(section, "UseTransportOrigin", UseTransportOrigin); // +0xB1
+	Recruiter = ini->ReadBool(section, "Recruiter", Recruiter); // +0xA8
+	Whiner = ini->ReadBool(section, "Whiner", Whiner); // +0xAC
+	Suicide = ini->ReadBool(section, "Suicide", Suicide); // +0xAF
+	LooseRecruit = ini->ReadBool(section, "LooseRecruit", LooseRecruit); // +0xAE
+	Aggressive = ini->ReadBool(section, "Aggressive", Aggressive); // +0xAD
+	OnTransOnly = ini->ReadBool(section, "OnTransOnly", OnTransOnly); // +0xB3
+	Priority = ini->ReadInteger(section, "Priority", Priority); // +0xB4
+	Max = ini->ReadInteger(section, "Max", Max); // +0xB8
+	TechLevel = ini->ReadInteger(section, "TechLevel", TechLevel); // +0xCC
+	// YRpp places CanRecruitUnit at 0x6F1320, inside this function.
+	char buffer[0x80];
+	TagTypeClass * tag = Tag;
+	if (ini->ReadString(section, "Tag", "", buffer, sizeof(buffer)) != 0) { // 0x528A10
+		tag = TagTypeClass::FindOrAllocate(buffer); // 0x6E6310
+	}
+	Tag = tag; // +0xD0
+	Group = ini->ReadInteger(section, "Group", Group); // +0x9C
+	AvoidThreats = ini->ReadBool(section, "AvoidThreats", AvoidThreats); // +0xF2
+	IonImmune = ini->ReadBool(section, "IonImmune", IonImmune); // +0xF3
+	IsBaseDefense = ini->ReadBool(section, "IsBaseDefense", IsBaseDefense); // +0xF6
+	OnlyTargetHouseEnemy = ini->ReadBool(section, "OnlyTargetHouseEnemy", OnlyTargetHouseEnemy); // +0xF7
+	TransportsReturnOnUnload = ini->ReadBool(section, "TransportsReturnOnUnload", TransportsReturnOnUnload); // +0xF4
+	AreTeamMembersRecruitable = ini->ReadBool(section, "AreTeamMembersRecruitable", AreTeamMembersRecruitable); // +0xF5
+	// The waypoints default to their own letters (0x763610), read into a
+	// 64-byte buffer.
+	char letters[0x40];
+	if (ini->ReadString(section, "Waypoint", Waypoint::Name(Waypoint), letters, sizeof(letters)) > 0) {
+		Waypoint = Waypoint::Index(letters); // 0x763690; +0xD4
+	}
+	if (ini->ReadString(section, "TransportWaypoint", Waypoint::Name(TransportWaypoint), letters, sizeof(letters)) > 0) {
+		TransportWaypoint = Waypoint::Index(letters); // +0xD8
+	}
+	ScriptTypeClass * script = ScriptType;
+	if (ini->ReadString(section, "Script", "", buffer, sizeof(buffer)) != 0) {
+		script = ScriptTypeClass::FindOrAllocate(buffer); // 0x691C00
+	}
+	ScriptType = script; // +0xE0
+	TaskForceClass * force = TaskForce;
+	if (ini->ReadString(section, "TaskForce", "", buffer, sizeof(buffer)) != 0) {
+		force = TaskForceClass::FindOrAllocate(buffer); // 0x6E85F0
+	}
+	TaskForce = force; // +0xE4
+	if (TaskForce == nullptr) {
+		if (TaskForceClass::Array.Count < 1) { // 0xA8E8E0
+			return false;
+		}
+		TaskForce = TaskForceClass::Array.Items[0];
+	}
+	if (ScriptType == nullptr) {
+		if (ScriptTypeClass::Array.Count < 1) { // 0x8B41D8
+			return false;
+		}
+		ScriptType = ScriptTypeClass::Array.Items[0];
+	}
+	return true;
+}
+
+// gamemd 0x6F1550 TeamTypeClass::SaveToINI(CCINIClass *)
+bool TeamTypeClass::SaveToINI(INIClass * ini)
+{
+	if (!AbstractTypeClass::SaveToINI(ini)) { // 0x410B90
+		return false;
+	}
+	int house = -1;
+	if (Owner != nullptr) {
+		house = Owner->Type->ArrayIndex; // +0x34, +0xB8
+	} else if (HouseClass::Index_IsMP(idxHouse)) { // 0x510F60
+		house = idxHouse;
+	}
+	char const * const section = ID;
+	ini->WriteInteger(section, "VeteranLevel", VeteranLevel, 0); // 0x5275C0
+	ini->WriteInteger(section, "MindControlDecision", MindControlDecision, 0);
+	ini->WriteBool(section, "Loadable", Loadable); // 0x529560
+	ini->WriteBool(section, "Full", Full);
+	ini->WriteBool(section, "Annoyance", Annoyance);
+	ini->WriteBool(section, "GuardSlower", GuardSlower);
+	Seam::INIClass_WriteHouseType(ini, section, "House", house); // 0x475610
+	ini->WriteBool(section, "Recruiter", Recruiter);
+	ini->WriteBool(section, "Autocreate", Autocreate);
+	ini->WriteBool(section, "Prebuild", Prebuild);
+	ini->WriteBool(section, "Reinforce", Reinforce);
+	ini->WriteBool(section, "Droppod", Droppod);
+	ini->WriteBool(section, "UseTransportOrigin", UseTransportOrigin);
+	ini->WriteBool(section, "Whiner", Whiner);
+	ini->WriteBool(section, "LooseRecruit", LooseRecruit);
+	ini->WriteBool(section, "Aggressive", Aggressive);
+	ini->WriteBool(section, "Suicide", Suicide);
+	ini->WriteInteger(section, "Priority", Priority, 0);
+	ini->WriteInteger(section, "Max", Max, 0);
+	ini->WriteInteger(section, "TechLevel", TechLevel, 0);
+	ini->WriteInteger(section, "Group", Group, 0);
+	ini->WriteBool(section, "OnTransOnly", OnTransOnly);
+	ini->WriteBool(section, "AvoidThreats", AvoidThreats);
+	ini->WriteBool(section, "IonImmune", IonImmune);
+	ini->WriteBool(section, "TransportsReturnOnUnload", TransportsReturnOnUnload);
+	ini->WriteBool(section, "AreTeamMembersRecruitable", AreTeamMembersRecruitable);
+	ini->WriteBool(section, "IsBaseDefense", IsBaseDefense);
+	ini->WriteBool(section, "OnlyTargetHouseEnemy", OnlyTargetHouseEnemy);
+	if (Tag != nullptr) {
+		ini->WriteString(section, "Tag", Tag->ID); // 0x528660
+	}
+	ini->WriteString(section, "Waypoint", Waypoint::Name(Waypoint)); // 0x763610
+	ini->WriteString(section, "TransportWaypoint", Waypoint::Name(TransportWaypoint));
+	if (ScriptType != nullptr) {
+		ini->WriteString(section, "Script", ScriptType->ID);
+	}
+	if (TaskForce != nullptr) {
+		ini->WriteString(section, "TaskForce", TaskForce->ID);
+	}
+	return true;
+}
+
+// gamemd 0x6F19B0 TeamTypeClass::LoadFromINIList(CCINIClass*, bool)
+void TeamTypeClass::LoadFromINIList(INIClass * ini, int global)
+{
+	int const count = ini->GetKeyCount("TeamTypes"); // 0x526960; 0x8430FC
+	for (int i = 0; i < count; ++i) {
+		char id[0x20];
+		// The value is used whether or not it was read.
+		ini->ReadString("TeamTypes", ini->GetKeyName("TeamTypes", i), "", id, sizeof(id)); // 0x526CC0, 0x528A10
+		// FindOrAllocate inlined (0x6F06E0 for a new one). The original
+		// calls slot 25 on the null answer for "<none>" and "none" and
+		// stores into it; skipped here.
+		TeamTypeClass * const type = FindOrAllocate(id);
+		if (type != nullptr) {
+			type->LoadFromINI(ini); // slot 25
+			type->IsGlobal = global; // +0xE8
+		}
+	}
+}
+
+// gamemd 0x6F1AB0 TeamTypeClass::SaveToINIList(CCINIClass*, bool)
+void TeamTypeClass::SaveToINIList(INIClass * ini, int global)
+{
+	int const count = ini->GetKeyCount("TeamTypes");
+	for (int i = 0; i < count; ++i) {
+		char section[0x20];
+		ini->ReadString("TeamTypes", ini->GetKeyName("TeamTypes", i), "", section, sizeof(section));
+		ini->Clear(section, nullptr); // 0x5257C0
+	}
+	ini->Clear("TeamTypes", nullptr);
+	int listed = 0;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i]->IsGlobal != global) {
+			continue;
+		}
+		char key[0x20];
+		std::sprintf(key, "%d", listed++); // 0x817F6C
+		ini->WriteString("TeamTypes", key, Array.Items[i]->ID); // 0x528660
+		Array.Items[i]->SaveToINI(ini); // slot 26
+	}
+}
+
+// gamemd 0x6F1BB0 TeamTypeClass::Load(IStream *)
+long TeamTypeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Seam::AbstractTypeClass_NoInit(this); // 0x410960, then the vtables
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));      // +0xC4; 0x6CF240 on 0xB0C110
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Tag));        // +0xD0
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&ScriptType)); // +0xE0
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&TaskForce));  // +0xE4
+	return 0;
+}
+
+// gamemd 0x6F1C80 TeamTypeClass::ComputeCRC(CRCEngine &) const
+void TeamTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(Group); // +0x9C
+	crc(Recruiter);          // +0xA8
+	crc(Autocreate);         // +0xA9
+	crc(Prebuild);           // +0xAA
+	crc(Reinforce);          // +0xAB
+	crc(Whiner);             // +0xAC
+	crc(Aggressive);         // +0xAD
+	crc(LooseRecruit);       // +0xAE
+	crc(Suicide);            // +0xAF
+	crc(Droppod);            // +0xB0
+	crc(UseTransportOrigin); // +0xB1
+	crc(Priority);           // +0xB4
+	crc(Max);                // +0xB8
+	crc(field_BC);           // +0xBC
+	if (Owner != nullptr) {
+		crc(static_cast<int>(Owner->WhatAmI())); // slot 11
+	}
+	if (Owner != nullptr) {
+		crc(Owner->Fetch_ID()); // slot 4 of the interface at +0x04
+	}
+	crc(TechLevel); // +0xCC
+	if (Tag != nullptr) {
+		crc(Tag->Fetch_ID());
+	}
+	crc(Waypoint);          // +0xD4
+	crc(TransportWaypoint); // +0xD8
+	crc(cntInstances);      // +0xDC
+	if (ScriptType != nullptr) {
+		crc(ScriptType->Fetch_ID());
+	}
+	if (TaskForce != nullptr) {
+		crc(TaskForce->Fetch_ID());
+	}
+}
+
+// gamemd 0x6F1E20 TeamTypeClass::CanRecruitUnit(FootClass*, HouseClass*) (?)
+bool TeamTypeClass::CanRecruitUnit(FootClass * foot, HouseClass * house) const
+{
+	if (foot->Team != nullptr && foot->Team->Type == this) { // +0x5D4; +0x24
+		return false;
+	}
+	if (foot->Health <= 0 || !foot->IsAlive || foot->InLimbo) { // +0x6C, +0x90, +0x81
+		return false;
+	}
+	if (foot->HasAnyLink()) { // 0x65AE30
+		return false;
+	}
+	if (foot->Owner != house) { // +0x21C
+		return false;
+	}
+	// The mission is asked for again before the test (slot 97).
+	if (foot->GetCurrentMission() != Mission::None
+		&& !MissionClass::IsRecruitableMission(foot->GetCurrentMission())) { // 0x5B36E0
+		return false;
+	}
+	// RecruitableB (+0x422) for an Autocreate type (+0xA9), RecruitableA
+	// (+0x421) for the others.
+	if (!(foot->RecruitableA || Autocreate) || !(foot->RecruitableB || !Autocreate)) {
+		return false;
+	}
+	if (foot->Team != nullptr && foot->Team->Type->Priority >= Priority) { // +0xB4
+		return false;
+	}
+	if (foot->WhatAmI() == AbstractType::Aircraft && foot->GetWeapon(0)->WeaponType != nullptr // slots 11, 254
+		&& foot->Ammo == 0) { // +0x2FC
+		return false;
+	}
+	return true;
+}
+
+// gamemd 0x6F1FA0 TeamTypeClass::ProcessTaskForce()
+void TeamTypeClass::ProcessTaskForce()
+{
+	field_F0 = true;  // +0xF0
+	field_F1 = false; // +0xF1
+	field_EC = 9;     // +0xEC
+	for (int i = 0; i < TaskForce->CountEntries; ++i) { // +0xE4, unchecked
+		TechnoTypeClass const * const type = TaskForce->Entries[i].Type; // unchecked
+		if (type->Naval) { // +0xCCE
+			if (type->Passengers == 0) { // +0x5E0
+				field_F0 = false;
+			} else {
+				field_F1 = true;
+			}
+		}
+		field_EC = static_cast<int>(MapClass::SharedMovementZone(static_cast<MovementZone>(type->MovementZone), // +0x5B4
+			static_cast<MovementZone>(field_EC))); // 0x5889F0
+	}
+	if (IsBaseDefense) { // +0xF6
+		field_F0 = false;
+	}
+}
+
+// gamemd 0x6F2040 TeamTypeClass::ProcessAllTaskforces()
+void TeamTypeClass::ProcessAllTaskforces()
+{
+	for (int i = 0; i < Array.Count; ++i) {
+		Array.Items[i]->ProcessTaskForce();
+	}
+}
+
+// gamemd 0x6F20D0 TeamTypeClass::~TeamTypeClass() (deleting)
+TeamTypeClass::~TeamTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined twice, each after the search
+	// (slot 4).
+	TeamTypeClass * const self = this;
+	int index = Array.FindItemIndex(self); // 0xA8ECA0
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	AbstractClass * const object = this;
+	DynamicVectorClass<AbstractClass *> & types = PointerExpiredNotification::NotifyInvalidType.Array; // 0xB0F670
+	index = types.FindItemIndex(object);
+	if (index != -1 && index < types.Count) {
+		types.RemoveItem(index);
+	}
+	// AbstractTypeClass's destructor (0x4109C0) follows.
+}
+
+void TeamTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x9C, static_cast<unsigned>(Group));
+	Put32(image, 0xA0, static_cast<unsigned>(VeteranLevel));
+	bool const flags[16] = {Loadable, Full, Annoyance, GuardSlower, Recruiter, Autocreate, Prebuild, Reinforce,
+		Whiner, Aggressive, LooseRecruit, Suicide, Droppod, UseTransportOrigin, DropshipLoadout, OnTransOnly};
+	for (int i = 0; i < 16; ++i) {
+		image[0xA4 + i] = flags[i] ? 1 : 0;
+	}
+	Put32(image, 0xB4, static_cast<unsigned>(Priority));
+	Put32(image, 0xB8, static_cast<unsigned>(Max));
+	Put32(image, 0xBC, static_cast<unsigned>(field_BC));
+	Put32(image, 0xC0, static_cast<unsigned>(MindControlDecision));
+	Put32(image, 0xC4, IdOf(Owner));
+	Put32(image, 0xC8, static_cast<unsigned>(idxHouse));
+	Put32(image, 0xCC, static_cast<unsigned>(TechLevel));
+	Put32(image, 0xD0, IdOf(Tag));
+	Put32(image, 0xD4, static_cast<unsigned>(Waypoint));
+	Put32(image, 0xD8, static_cast<unsigned>(TransportWaypoint));
+	Put32(image, 0xDC, static_cast<unsigned>(cntInstances));
+	Put32(image, 0xE0, IdOf(ScriptType));
+	Put32(image, 0xE4, IdOf(TaskForce));
+	Put32(image, 0xE8, static_cast<unsigned>(IsGlobal));
+	Put32(image, 0xEC, static_cast<unsigned>(field_EC));
+	bool const tail[8] = {field_F0, field_F1, AvoidThreats, IonImmune, TransportsReturnOnUnload,
+		AreTeamMembersRecruitable, IsBaseDefense, OnlyTargetHouseEnemy};
+	for (int i = 0; i < 8; ++i) {
+		image[0xF0 + i] = tail[i] ? 1 : 0;
+	}
+}
+
+void TeamTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x98));
+	Group = static_cast<int>(Get32(image, 0x9C));
+	VeteranLevel = static_cast<int>(Get32(image, 0xA0));
+	bool * const flags[16] = {&Loadable, &Full, &Annoyance, &GuardSlower, &Recruiter, &Autocreate, &Prebuild,
+		&Reinforce, &Whiner, &Aggressive, &LooseRecruit, &Suicide, &Droppod, &UseTransportOrigin, &DropshipLoadout,
+		&OnTransOnly};
+	for (int i = 0; i < 16; ++i) {
+		*flags[i] = image[0xA4 + i] != 0;
+	}
+	Priority = static_cast<int>(Get32(image, 0xB4));
+	Max = static_cast<int>(Get32(image, 0xB8));
+	field_BC = static_cast<int>(Get32(image, 0xBC));
+	MindControlDecision = static_cast<int>(Get32(image, 0xC0));
+	Owner = FromId<HouseClass>(Get32(image, 0xC4));
+	idxHouse = static_cast<int>(Get32(image, 0xC8));
+	TechLevel = static_cast<int>(Get32(image, 0xCC));
+	Tag = FromId<TagTypeClass>(Get32(image, 0xD0));
+	Waypoint = static_cast<int>(Get32(image, 0xD4));
+	TransportWaypoint = static_cast<int>(Get32(image, 0xD8));
+	cntInstances = static_cast<int>(Get32(image, 0xDC));
+	ScriptType = FromId<ScriptTypeClass>(Get32(image, 0xE0));
+	TaskForce = FromId<TaskForceClass>(Get32(image, 0xE4));
+	IsGlobal = static_cast<int>(Get32(image, 0xE8));
+	field_EC = static_cast<int>(Get32(image, 0xEC));
+	bool * const tail[8] = {&field_F0, &field_F1, &AvoidThreats, &IonImmune, &TransportsReturnOnUnload,
+		&AreTeamMembersRecruitable, &IsBaseDefense, &OnlyTargetHouseEnemy};
+	for (int i = 0; i < 8; ++i) {
+		*tail[i] = image[0xF0 + i] != 0;
+	}
+}

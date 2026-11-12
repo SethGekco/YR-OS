@@ -6,6 +6,7 @@
 #include "cell/cellclass.h"
 #include "overlay/overlayclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <memory>
@@ -89,6 +90,7 @@ void TestGetDrawOffset()
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	TestGetDrawOffset();
 	if (failures == 0) {
 		std::printf("ok\n");

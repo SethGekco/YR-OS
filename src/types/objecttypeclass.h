@@ -70,12 +70,12 @@ public:
 	// offsets. The type classes stay concrete here (the tests and the INI
 	// constructors instantiate them), so a slot cannot be left pure: an
 	// override that is not converted answers the base body meanwhile. That
-	// holds for the GetImage overrides that load files on demand
-	// (AnimTypeClass 0x428C30, OverlayTypeClass 0x5FEDE0; BuildingTypeClass
-	// 0x45F040 and IsometricTileTypeClass 0x544CB0 are converted) and for
-	// the slots 29 to 31 of BuildingTypeClass (0x45ECE0, 0x45EBD0; its
-	// slot 31, 0x464AF0, is converted), AircraftTypeClass (0x41CBF0) and
-	// InfantryTypeClass (0x524760).
+	// held for the GetImage overrides that load files on demand (all
+	// converted now: AnimTypeClass 0x428C30, OverlayTypeClass 0x5FEDE0,
+	// BuildingTypeClass 0x45F040, IsometricTileTypeClass 0x544CB0) and for
+	// the slots 29 to 31 of BuildingTypeClass (0x45ECE0, 0x45EBD0 and
+	// 0x464AF0 converted); AircraftTypeClass's (0x41CBF0) and
+	// InfantryTypeClass's (0x524760) are not converted yet.
 	//
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: the position an object of the
 	// type takes when asked to stand at `source`, written to `dest` and
@@ -143,14 +143,14 @@ public:
 	// concrete type's override allocates its object class and is not
 	// converted (the object constructors are not): BuildingTypeClass
 	// 0x45E880, UnitTypeClass 0x747560, InfantryTypeClass 0x523B10,
-	// AircraftTypeClass 0x41CB20, OverlayTypeClass 0x5FE570,
-	// TerrainTypeClass 0x71DE10, AnimTypeClass 0x428E90, ParticleTypeClass
+	// AircraftTypeClass 0x41CB20, TerrainTypeClass 0x71DE10, AnimTypeClass 0x428E90, ParticleTypeClass
 	// 0x645940, ParticleSystemTypeClass 0x644950, SmudgeTypeClass
 	// 0x6B55C0, VoxelAnimTypeClass 0x74BA20, IsometricTileTypeClass
 	// 0x549AE0. Until then they answer null too, so a caller must be
 	// tested against a type that overrides the slot. BulletTypeClass's
 	// (0x46C880) is converted: projectiles are not made through their
-	// type, so it answers null for good.
+	// type, so it answers null for good; OverlayTypeClass's (0x5FE570) is
+	// converted too.
 	virtual ObjectClass * CreateObject(HouseClass * owner) { (void)owner; return nullptr; }
 
 	// Slot 36 (+0x90): the footprint's cell offsets, ended by (0x7FFF,

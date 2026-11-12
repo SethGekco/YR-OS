@@ -7,8 +7,9 @@
 // VERIFIES 0x5D6620 (MPGameModeClass::FindMPTeam)
 //
 // Expected values by hand from the disassembly. The test's CreateMPTeams
-// (slot 48, not converted) adds the teams the test asks for and counts its
-// calls; the teams count their deletions.
+// (slot 48; the base's body, 0x5D6690, has its own test in
+// w12a_mpteams_test) adds the teams the test asks for and counts its calls;
+// the teams count their deletions.
 #include "mpgamemode/mpgamemodeclass.h"
 #include "mpgamemode/mpteam.h"
 

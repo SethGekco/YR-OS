@@ -13,6 +13,7 @@
 #include "team/teamtypeclass.h"
 #include "trigger/tagclass.h"
 #include "unittype/unittypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <initializer_list>
@@ -48,6 +49,10 @@ public:
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	Unsorted::ScenarioInit = 0;
 	InfantryTypeClass rifle;
 	rifle.ThreatPosed = 20;

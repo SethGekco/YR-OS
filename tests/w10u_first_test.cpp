@@ -661,6 +661,10 @@ void TestSuper()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TestStorage();
 	TestStray();
 	TestMouse();

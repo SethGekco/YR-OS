@@ -126,6 +126,24 @@ void BuildingClass::PlayAnimOfSlot(BuildingAnimSlot slot, bool damaged, bool gar
 	}
 }
 
+// gamemd 0x451EE0 BuildingClass::ToggleDamagedAnims(bool)
+void BuildingClass::ToggleDamagedAnims(bool damaged)
+{
+	if (IsDamaged == damaged) { // +0x6E6
+		return;
+	}
+	IsDamaged = damaged;
+	for (int i = 0; i < 21; ++i) {
+		if (Anims[i] != nullptr) { // +0x55C
+			BuildingTypeClass::BuildingAnimData const & data = Type->BuildingAnim[i]; // +0x520; +0xF4C + i * 0x44
+			char const * const name = damaged ? data.Damaged : data.Anim; // +0x10, +0x00
+			if (name[0] != '\0') {
+				PlayAnim(name, static_cast<BuildingAnimSlot>(i), damaged, false, 0); // 0x451890
+			}
+		}
+	}
+}
+
 // gamemd 0x451400 BuildingClass::AdvanceUpgrade() (?)
 // (Ghidra's FUN_00451400. Named by behavior.)
 bool BuildingClass::AdvanceUpgrade()
@@ -377,7 +395,7 @@ bool BuildingClass::RemoveLastUpgrade()
 		Upgrades[static_cast<signed char>(UpgradeLevel)] = nullptr;
 	}
 	if (grantsSuper) {
-		Seam::HouseClass_UpdateSuperWeaponsUnavailable(Owner); // +0x21C; 0x50AF10
+		Owner->UpdateSuperWeaponsUnavailable(); // +0x21C; 0x50AF10
 	}
 	return true;
 }

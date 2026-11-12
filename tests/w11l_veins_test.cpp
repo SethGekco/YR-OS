@@ -10,8 +10,9 @@
 // does for GrowVeins); the redraw rectangles are run but not pinned (the
 // overlay types here have no pictures). The neighbours are those of the
 // FacingType table (Unsorted::AdjacentCell: north is one row up, east one
-// column right). The veinhole monster's own RemoveFrom (0x74EF10) is a
-// pending seam whose handler records the call.
+// column right). The veinhole monster's own RemoveFrom (0x74EF10) is
+// converted (w12a_veinhole_test.cpp pins it); here its effects on the cell
+// and the monster's maps are checked.
 #include "w10a_world.h"
 
 #include "animtype/animtypeclass.h"
@@ -124,31 +125,31 @@ void Test_ReduceVeins()
 	Check("reduce: answers 0", cell.ReduceVeins() == 0);
 	Check("reduce: no monster, the veins go", cell.OverlayTypeIndex == -1 && World::RadarHas(5, 5));
 
-	// A monster whose vein area takes in the cell is told instead.
+	// A monster whose vein area takes in the cell gives the cell up
+	// instead (RemoveFrom): the veins go by its hand, its count drops and
+	// the cell, left without an overlay, leaves both maps.
 	world.Reset();
 	World::Forget();
 	Veins(cell, 0x30);
+	std::size_t const at = static_cast<std::size_t>(ToSurfaceIndex(cell.MapCoords));
 	std::vector<unsigned char> area(static_cast<std::size_t>(SurfaceDataCount()), 0);
-	area[static_cast<std::size_t>(ToSurfaceIndex(cell.MapCoords))] = 1;
+	std::vector<unsigned char> shared(static_cast<std::size_t>(SurfaceDataCount()), 0);
+	area[at] = 1;
+	shared[at] = 1;
+	unsigned char * const savedShared = VeinholeMonsterClass::SharedVeinMap;
+	VeinholeMonsterClass::SharedVeinMap = shared.data();
 	VeinholeMonsterClass monster;
 	monster.CellIndexesWithVeins = area.data();
+	monster.VeinCount = 5;
 	VeinholeMonsterClass * monsters[1] = {&monster};
 	{
 		LentArray<VeinholeMonsterClass *> one(VeinholeMonsterClass::Array, monsters, 1);
-		int told = 0;
-		VeinholeMonsterClass * toldMonster = nullptr;
-		CellClass * toldCell = nullptr;
-		Pending::Handler guard(0x74EF10, [&](VeinholeMonsterClass * self, CellClass * of) {
-			++told;
-			toldMonster = self;
-			toldCell = of;
-		});
 		Check("reduce: a monster, answers 0", cell.ReduceVeins() == 0);
-		Check("reduce: the monster gives up the cell", told == 1 && toldMonster == &monster && toldCell == &cell);
-		Check("reduce: the cell's veins stay", cell.OverlayTypeIndex == 0x7E && cell.OverlayData == 0x30
-			&& World::RadarCount() == 0);
+		Check("reduce: the monster removes the veins", cell.OverlayTypeIndex == -1 && World::RadarHas(5, 5));
+		Check("reduce: the monster's count and maps", monster.VeinCount == 4 && area[at] == 0 && shared[at] == 0);
 	}
 	monster.CellIndexesWithVeins = nullptr;
+	VeinholeMonsterClass::SharedVeinMap = savedShared;
 	world.Reset();
 }
 

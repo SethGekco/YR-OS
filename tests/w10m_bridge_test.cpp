@@ -33,6 +33,7 @@
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
 #include "unittype/unittypeclass.h"
+#include "rules/rulesclass.h"
 
 using namespace W10a;
 
@@ -321,6 +322,12 @@ struct Watch
 		Tag.Type = &TagType;
 		Tag.FirstTrigger = &Trigger;
 	}
+	// The type's destructor (wave 12t) deletes its chains: the member is
+	// unlinked first.
+	~Watch()
+	{
+		Type.FirstEvent = nullptr;
+	}
 };
 
 constexpr int WatchSide = 9; // tags on the cells (3..11, 3..11)
@@ -605,6 +612,10 @@ void TestTiles()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static World theWorld;
 	worldPointer = &theWorld;
 	static Things theThings;

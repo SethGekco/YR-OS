@@ -26,6 +26,7 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -56,6 +57,10 @@ TEventClass MakeEvent(int kind, int value, TEventClass * next)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	// TriggerTypeClass: five chained events, two actions.
 	TEventClass e5 = MakeEvent(TEventClass::RandomDelay, 10, nullptr);
 	TEventClass e4 = MakeEvent(TEventClass::LocalCleared, 2, &e5);
@@ -191,6 +196,14 @@ int main()
 	trigger.OccuredEvents = 0xFFFFFFFFu;
 	trigger.ResetTimers();
 	Check("no timer events: nothing changes", trigger.Timer.StartTime == 5 && trigger.OccuredEvents == 0xFFFFFFFFu);
+
+	// The type destructors (wave 12t) delete their chains: the stack
+	// events and actions are unlinked first.
+	type.FirstEvent = nullptr;
+	timed.FirstEvent = nullptr;
+	untimed.FirstEvent = nullptr;
+	TagClass::ArrayItems = nullptr;
+	TagClass::ArrayCount = 0;
 
 	if (failures == 0) {
 		std::printf("ok\n");

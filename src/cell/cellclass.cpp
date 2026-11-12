@@ -7,6 +7,7 @@
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlay/overlayclass.h"
@@ -69,6 +70,63 @@ ObjectClass * Find_Kind(CellClass const & cell, AbstractType kind, bool alt)
 }
 
 } // namespace
+
+// The executable stores every field below, the vtables, then the unique id
+// (0x410230, through the interface at +0x04). Of the members with a default
+// in the header (the same values: zeros, -1 for the owners, overlay,
+// smudge, tube and the two frames before InViewportRect, 0xFF at +0x118)
+// only those whose old defaults differed are listed here. Three stores
+// keep part of the memory: AltFlags loses only its low five bits, Flags
+// only its low 23, and the two occupation words only their low bytes; a
+// fresh object is zero there, and so are they here.
+// gamemd 0x47BBF0 CellClass::CellClass()
+CellClass::CellClass()
+	: IsoTileTypeIndex(0xFFFF)  // +0x38
+	, VisibleFrame(-1)          // +0x5C
+	, Intensity(0x10000)        // +0x104
+	, Intensity_Normal(1000)    // +0x10A
+	, Intensity_Terrain(1000)   // +0x10C
+	, Color1_Blue(1000)         // +0x10E
+	, Color2_Red(1000)          // +0x110
+	, Color2_Green(1000)        // +0x112
+	, Color2_Blue(1000)         // +0x114
+	, Visibility(-2)            // +0x120
+	, Foggedness(-2)            // +0x121
+	, ShroudCounter(1)          // +0x130
+{
+	// MapCoords is the CellStruct at 0x89E748, which 0x47B2F0 zeroes.
+	AltFlags &= ~0x1Fu;          // +0x12C
+	Flags &= 0xFF800000u;        // +0x140
+	OccupationFlags &= ~0xFFu;   // +0x124 (a byte store)
+	AltOccupationFlags &= ~0xFFu; // +0x128 (a byte store)
+	Create_ID();                 // 0x410230
+}
+
+// The deleting destructor (slot 8) is this body and the memory freed under
+// flag 1; `delete` stands for both.
+// gamemd 0x47BB60 CellClass::~CellClass() (?)
+// gamemd 0x487E80 CellClass::~CellClass() (deleting)
+CellClass::~CellClass()
+{
+	if (FoggedObjects != nullptr) { // +0x28
+		delete FoggedObjects;       // slot 0, flag 1
+		FoggedObjects = nullptr;
+	}
+	// +0xFC goes the same way (slot 0, flag 1); no code of the executable
+	// sets it, so there is never anything to delete and no class here to
+	// delete it as: it is only cleared.
+	PixelFX = nullptr;
+	FirstObject = nullptr; // +0xE4
+	// The palette's count is lowered (in a game only) and the pointer
+	// cleared, except for a cell at the zero cell (0x89E748), whose palette
+	// keeps the count it was given (kept).
+	if ((MapCoords.X != 0 || MapCoords.Y != 0) && LightConvert != nullptr) { // +0x24, +0x34
+		if (Game::IsActive) {
+			--LightConvert->RefCount; // +0x194
+		}
+		LightConvert = nullptr;
+	}
+}
 
 // gamemd 0x47C520 CellClass::GetBuilding() const
 ObjectClass * CellClass::GetBuilding() const
@@ -271,7 +329,7 @@ bool CellClass::Tile_Is_Cliff() const
 			if (tile != fall.First && tile != fall.First + 3) {
 				return true;
 			}
-			return Height != fall.HeightA && Height != fall.HeightB;
+			return SubTileIndex != fall.HeightA && SubTileIndex != fall.HeightB;
 		}
 	}
 
@@ -428,23 +486,6 @@ ObjectClass * CellClass::FindTechnoNearestTo(Point2D const & point, bool alt, Ob
 	return nearest;
 }
 
-namespace {
-
-// RulesClass::PlayerScatter (+0x17ED), read through a guard: false until
-// RulesClass declares it. MERGE: read it directly then.
-template<class Rules>
-bool PlayerScatterOf(Rules const * rules)
-{
-	if constexpr (requires { rules->PlayerScatter; }) {
-		return rules->PlayerScatter;
-	} else {
-		(void)rules;
-		return false;
-	}
-}
-
-} // namespace
-
 // gamemd 0x481670 CellClass::ScatterContent(CoordStruct const &, bool, bool, bool)
 void CellClass::ScatterContent(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination, bool alt)
 {
@@ -471,7 +512,7 @@ void CellClass::ScatterContent(CoordStruct const & coords, bool ignoreMission, b
 	for (int i = 0; i < objects.Count; ++i) {
 		ObjectClass * const object = objects.Items[i];
 		TechnoClass * const techno = AbstractClass::AsTechno(object);
-		bool const asked = elite || ignoreDestination || PlayerScatterOf(RulesClass::Instance)
+		bool const asked = elite || ignoreDestination || RulesClass::Instance->PlayerScatter // +0x17ED
 			|| (techno != nullptr
 				&& (techno->HasAbility(3) // scatter
 					|| techno->Owner->IQLevel2 >= RulesClass::Instance->IQScatter)); // +0x21C, +0x24C, +0x144C
@@ -1480,7 +1521,7 @@ RectangleStruct * CellClass::GetTileRect(RectangleStruct * result) const
 			}
 			// The sub-tile (an unsigned byte) is held to the tile's last
 			// cell, not taken modulo the count as 0x547150 does.
-			int subTile = static_cast<unsigned char>(Height);
+			int subTile = static_cast<unsigned char>(SubTileIndex);
 			int const last = file->CellsDown * file->CellsAcross - 1;
 			if (subTile >= last) {
 				subTile = last;
@@ -1987,7 +2028,7 @@ int CellClass::GetTileVariant(int tileIndex, int variants) const
 
 	short x = MapCoords.X; // +0x24
 	short y = MapCoords.Y;
-	unsigned char const within = static_cast<unsigned char>(Height); // +0x11A: the cell's index within its tile
+	unsigned char const within = static_cast<unsigned char>(SubTileIndex); // +0x11A: the cell's index within its tile
 	if (within != 0) {
 		IsometricTileTypeClass * const tile = IsometricTileTypeClass::Array.Items[tileIndex]; // not checked
 		if (tile->GetImage() == nullptr) { // slot 39, asked three times
@@ -2279,7 +2320,7 @@ void CellClass::RecalcAttributes(int level)
 			// The overlay decides the ground by itself.
 			if (IsoTileTypeIndex != 0xFFFF && IsoTileTypeIndex < IsometricTileTypeClass::Array.Count) {
 				SlopeIndex = static_cast<unsigned char>(
-					IsometricTileTypeClass::Array.Items[IsoTileTypeIndex]->GetRampKind(static_cast<unsigned char>(Height)));
+					IsometricTileTypeClass::Array.Items[IsoTileTypeIndex]->GetRampKind(static_cast<unsigned char>(SubTileIndex)));
 			}
 			if (SlopeIndex != 0 && type->Tiberium) { // +0x2A9
 				OverlayTypeIndex = -1;
@@ -2310,14 +2351,14 @@ void CellClass::RecalcAttributes(int level)
 		// The tile as it is now; SetupLAT below may give the cell another
 		// one, but everything after it still asks this one.
 		IsometricTileTypeClass * const tile = IsometricTileTypeClass::Array.Items[IsoTileTypeIndex];
-		bool has = tile->HasCell(static_cast<unsigned char>(Height), false);
+		bool has = tile->HasCell(static_cast<unsigned char>(SubTileIndex), false);
 		if (SlopeIndex != 0 && !has) {
-			has = tile->HasCell(static_cast<unsigned char>(Height), true);
+			has = tile->HasCell(static_cast<unsigned char>(SubTileIndex), true);
 		}
 		if (!has) {
 			// The tile has no such cell: the cell loses its tile.
 			IsoTileTypeIndex = 0xFFFF;
-			Height = 0;
+			SubTileIndex = 0;
 			Land = LandType::Clear;
 			SlopeIndex = 0;
 			if (rules->CliffBackImpassability != 0 && Cliff_Behind(*this) && rules->CliffBackImpassability == 2
@@ -2328,15 +2369,15 @@ void CellClass::RecalcAttributes(int level)
 			store();
 			return;
 		}
-		SlopeIndex = static_cast<unsigned char>(tile->GetRampKind(static_cast<unsigned char>(Height)));
+		SlopeIndex = static_cast<unsigned char>(tile->GetRampKind(static_cast<unsigned char>(SubTileIndex)));
 		SetupLAT();
 		if (OverlayTypeIndex == -1) {
-			Land = tile->GetLandType(static_cast<unsigned char>(Height));
+			Land = tile->GetLandType(static_cast<unsigned char>(SubTileIndex));
 		} else {
 			int const tiberium = OverlayClass::GetTiberiumType(OverlayTypeIndex);
 			if (tiberium == -1) {
 				if (!OverlayTypeClass::ArrayItems[OverlayTypeIndex]->NoUseTileLandType) {
-					Land = tile->GetLandType(static_cast<unsigned char>(Height));
+					Land = tile->GetLandType(static_cast<unsigned char>(SubTileIndex));
 				}
 			} else if (SlopeIndex < 5) {
 				// Ore on flat ground or one of the four plain ramps: the
@@ -2348,7 +2389,7 @@ void CellClass::RecalcAttributes(int level)
 				}
 			} else {
 				// Ore does not lie on the other ramps: it goes.
-				Land = tile->GetLandType(static_cast<unsigned char>(Height));
+				Land = tile->GetLandType(static_cast<unsigned char>(SubTileIndex));
 				OverlayTypeIndex = -1;
 				OverlayData = 0;
 			}
@@ -2384,12 +2425,12 @@ void CellClass::RecalcAttributes(int level)
 
 		int width = 0;
 		int height = 0;
-		tile->GetCellSize(static_cast<unsigned char>(Height), &width, &height);
+		tile->GetCellSize(static_cast<unsigned char>(SubTileIndex), &width, &height);
 		unknown_11D = static_cast<char>((height - 30) / 15); // +0x11D
 
 		// The tile's animation, made once per cell.
 		if ((Flags & static_cast<unsigned>(CellFlag::AnimAttached)) == 0 && tile->TileAnimIndex != -1 // +0x2C8
-			&& tile->TileAttachesTo == static_cast<int>(static_cast<unsigned char>(Height))) {       // +0x2D4
+			&& tile->TileAttachesTo == static_cast<int>(static_cast<unsigned char>(SubTileIndex))) {       // +0x2D4
 			int const z = static_cast<signed char>(Level) * Unsorted::LevelHeight; // 0x89E7C0
 			int const x = MapCoords.X * 256 + 128;
 			int const y = MapCoords.Y * 256 + 128;
@@ -2774,4 +2815,103 @@ bool CellClass::DamageWall(int damage)
 		--map.GetCellAt(at)->BlockedNeighbours; // +0x122
 	}
 	return true;
+}
+
+// gamemd 0x483780 CellClass::SpreadTiberium(bool)
+bool CellClass::SpreadTiberium(bool forced)
+{
+	if (!forced) {
+		if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::TiberiumSpreads)) == 0) { // 0xA8B230
+			return false;
+		}
+		int const type = OverlayClass::GetTiberiumType(OverlayTypeIndex); // +0x44; 0x5FDD20
+		if (type == -1) {
+			return false;
+		}
+		if (OverlayData <= type / 2) { // +0x11E; quirk kept: half the ore's index
+			return false;
+		}
+		if (SlopeIndex != 0) { // +0x11C
+			return false;
+		}
+		if (!(TiberiumClass::ArrayItems[type]->SpreadPercentage >= 1e-05)) { // 0xB0F4EC; +0xA0; 0x7E3810
+			return false;
+		}
+		if (FirstObject != nullptr) { // +0xE4
+			return false;
+		}
+	}
+	int type = OverlayClass::GetTiberiumType(OverlayTypeIndex);
+	if (type == -1) {
+		if (!forced) {
+			return false;
+		}
+		type = 0;
+	}
+	TiberiumClass const * const tiberium = TiberiumClass::ArrayItems[type];
+	int const first = ScenarioClass::Instance->Random.RandomRanged(0, 7); // +0x218; 0x65C7E0
+	for (int i = 0; i < 8; ++i) {
+		// (The executable keeps a branch for a direction past 7, which the
+		// mask never gives: the cell itself.)
+		CellStruct const at = MapCoords + Unsorted::AdjacentCell[(i + first) & 7]; // +0x24; 0x89F688
+		CellClass * const neighbour = MapClass::Instance.GetCellAt(at); // 0x87F7E8; 0x5657A0
+		if (neighbour != nullptr && neighbour->CanTiberiumGerminate(tiberium)) { // 0x4838E0
+			return neighbour->IncreaseTiberium(type, 3); // 0x487190
+		}
+	}
+	return false;
+}
+
+#include "super/lightningstorm.h"
+#include "super/nukeflash.h"
+#include "super/psydom.h"
+
+namespace {
+
+// A 16-bit word read signed, scaled by a 16.16 factor (imul; sar 16).
+short ScaleWord(unsigned short word, unsigned factor)
+{
+	int const product = static_cast<int>(static_cast<unsigned>(static_cast<int>(static_cast<short>(word))) * factor);
+	return static_cast<short>(product >> 16);
+}
+
+// Held to 0..2000, read signed.
+unsigned short Clamp2000(short value)
+{
+	if (value >= 2000) {
+		value = 2000;
+	}
+	return static_cast<unsigned short>(value < 1 ? 0 : value);
+}
+
+} // namespace
+
+// gamemd 0x484680 CellClass::UpdateCellLighting()
+void CellClass::UpdateCellLighting()
+{
+	ScenarioClass const * const scenario = ScenarioClass::Instance; // 0xA8B230
+	int const ambient = static_cast<int>(static_cast<unsigned>(scenario->AmbientCurrent) * 1000u) / 100; // +0x352C
+	unsigned short const base = static_cast<unsigned short>(ambient + Ambient); // a word sum; +0x108
+	Intensity_Normal = base; // +0x10A
+	Color1_Blue = base;      // +0x10E
+	LightingStruct const * lighting;
+	if (LightningStorm::IsActive()) { // 0x53A100
+		lighting = &scenario->IonLighting; // +0x354C
+	} else if (PsyDom::Active()) { // 0x53B400
+		lighting = &scenario->DominatorLighting; // +0x3580
+	} else if (NukeFlash::IsFadingIn()) { // 0x53A110
+		lighting = &scenario->NukeLighting; // +0x3564
+	} else {
+		lighting = &scenario->NormalLighting; // +0x3534
+	}
+	unsigned const height = static_cast<unsigned>(static_cast<int>(Level)); // +0x11B, signed
+	unsigned const step = static_cast<unsigned>(lighting->Level); // +0x10
+	unsigned const ground = static_cast<unsigned>(lighting->Ground); // +0x0C
+	Intensity_Normal = static_cast<unsigned short>(Intensity_Normal + step * height - ground);
+	Color1_Blue = static_cast<unsigned short>(Color1_Blue + step * (height + 4) - ground);
+	short const terrain = ScaleWord(Intensity_Normal, Intensity); // +0x104
+	short const raised = ScaleWord(Color1_Blue, Intensity);
+	Intensity_Normal = Clamp2000(static_cast<short>(Intensity_Normal));
+	Intensity_Terrain = Clamp2000(terrain); // +0x10C
+	Color1_Blue = Clamp2000(raised);
 }

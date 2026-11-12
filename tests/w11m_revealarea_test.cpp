@@ -92,6 +92,7 @@ struct Board
 		SavedRect = MapClass::Instance.MapRect;
 		MapClass::Instance.MapRect = RectangleStruct{0, 0, width, 100};
 		MapClass::InvalidCell = CellClass{};
+		ZeroCellStart(MapClass::InvalidCell); // the expectations are from zeroed cells
 		SavedView = DSurface::ViewBounds;
 		DSurface::ViewBounds = RectangleStruct{0, 0, 20000, 20000};
 		world.Tactical.TacticalPos = Point2D{-10000, 0};
@@ -102,6 +103,7 @@ struct Board
 		for (int y = cy - 4; y <= cy + 4; ++y) {
 			for (int x = cx - 4; x <= cx + 4; ++x) {
 				CellClass & cell = Storage[static_cast<std::size_t>(Used++)];
+				ZeroCellStart(cell); // the expectations are from zeroed cells
 				cell.MapCoords = CellStruct{static_cast<short>(x), static_cast<short>(y)};
 				cell.IsoTileTypeIndex = 0xFFFF;
 				cell.Visibility = 100;

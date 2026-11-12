@@ -4,6 +4,7 @@
 // arrays the test fills.
 #include "trigger/tagtypeclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -31,6 +32,10 @@ void Name(T & type, char const * id, char const * name)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TagTypeClass tags[3];
 	Name(tags[0], "01000001", "Base Attack Tag");
 	Name(tags[1], "01000002", "Reinforce");

@@ -2109,7 +2109,7 @@ int TechnoClass::GetZAdjustment() const
 	for (int index = 0; index < 3; ++index) {
 		CellClass const * const neighbour = looked[index];
 		int tile = neighbour->IsoTileTypeIndex;
-		int subTile = static_cast<unsigned char>(neighbour->Height); // +0x11A
+		int subTile = static_cast<unsigned char>(neighbour->SubTileIndex); // +0x11A
 		if (tile == 0xFFFF || tile == 0xFF) {
 			tile = IsometricTileTypeClass::ClearTile;
 			subTile = 0;
@@ -3676,4 +3676,214 @@ bool TechnoClass::SetOwningHouse(HouseClass * house, bool announce)
 	}
 	UpdateSight(false, false, false, nullptr, 0); // slot 290
 	return true;
+}
+
+#include "bomb/bomblistclass.h"
+
+// gamemd 0x6F6AC0 TechnoClass::Limbo()
+bool TechnoClass::Limbo()
+{
+	if (!InLimbo && GetTechnoType() != nullptr) {
+		if (GetTechnoType()->RevealToAll) { // +0x5EE
+			vt_entry_48C(false, false, true, HouseClass::CurrentPlayer);
+		} else {
+			vt_entry_48C(false, false, false, nullptr);
+		}
+		{
+			CoordStruct const where = Location;
+			MapClass::Instance.RevealArea3(&where, LastSightRange - 3, LastSightRange + 3, false);
+		}
+		if (GetTechnoType()->GapGenerator) { // +0xCD1
+			DestroyGap(); // slot 262
+		}
+		if (GetTechnoType()->BombSight != 0) { // +0x5F8
+			BombListClass::Instance.RemoveDetector(this);
+		}
+		if (GetTechnoType()->OpenTopped) { // +0x5E4
+			// The passengers drop their targets, one by one along NextObject
+			// while it is a foot.
+			ObjectClass * passenger = Passengers.GetFirstPassenger();
+			while (passenger != nullptr) {
+				static_cast<TechnoClass *>(passenger)->SetTarget(nullptr); // slot 242
+				passenger = passenger->NextObject; // +0x30
+				if (passenger == nullptr
+					|| (passenger->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+					break;
+				}
+			}
+		}
+		// The owner is not checked for null.
+		Owner->RegisterLoss(this, false);
+		if (GetThreatValue() > 0) { // slot 176
+			CellClass * cell;
+			if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+				cell = MapClass::Instance.GetCellAt(static_cast<FootClass *>(this)->LastMapCoords); // +0x55C
+			} else {
+				cell = GetCell(); // slot 111
+			}
+			if (cell != nullptr) {
+				int const delta = -static_cast<int>(ThreatPosed); // +0x508, negated before the house index
+				cell->UpdateThreat(static_cast<unsigned>(GetOwningHouseIndex()), delta);
+				ThreatPosed = 0;
+			}
+		}
+		if (IsRadarTracked) { // +0x423
+			RadarTrackingStop(); // slot 294
+		}
+		TurretRotateSoundController.EndLooping(); // +0x488
+		IsTurretRotateSoundPlaying = 1;
+		TurretIsRotating = 0;
+		GattlingSoundController.EndLooping(); // +0x4A4
+		IsGattlingSoundPlaying = false;
+		unknown_4BC = 0;
+		UnusedGattlingSoundController.EndLooping(); // +0x4C0
+		IsUnusedGattlingSoundPlaying = false;
+		unknown_4D8 = 0;
+	}
+	return RadioClass::Limbo(); // 0x65AA80
+}
+
+// gamemd 0x6F4AB0 TechnoClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
+// The switch (a byte table at 0x6F4E88 over commands 3..31, then a jump
+// table at 0x6F4E5C) as the cases below; everything else is RadioClass's.
+// The sender is read unchecked by NotifyUnlink when this object is
+// tethered; a null sender faults in the original, here it counts as not
+// tethered. In RequestRepair the parasite's timer gets an uninitialized
+// stack word in its clock slot (+0x04), which carries no data; it is left
+// alone here.
+RadioCommand TechnoClass::ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
+{
+	switch (static_cast<int>(command)) {
+	case static_cast<int>(RadioCommand::NotifyUnlink):
+		if (IsTether && from != nullptr && from->IsTether) { // +0x418
+			SendCommand(RadioCommand::RequestUntether, from); // slot 158
+		}
+		RadioClass::ReceiveCommand(from, command, data); // 0x65A820; the answer is dropped
+		return RadioCommand::AnswerPositive;
+
+	case static_cast<int>(RadioCommand::NotifyBeginLoad):
+	case static_cast<int>(RadioCommand::RequestUnload):
+	case static_cast<int>(RadioCommand::RequestDockRefinery):
+		SendCommand(RadioCommand::RequestTether, from);
+		RadioClass::ReceiveCommand(from, command, data);
+		return RadioCommand::AnswerPositive;
+
+	case static_cast<int>(RadioCommand::NotifyUnloaded):
+		SendCommand(RadioCommand::RequestUntether, from);
+		return SendCommand(RadioCommand::NotifyUnlink, from);
+
+	case static_cast<int>(RadioCommand::RequestTether):
+		// A unit of a CrateGoodie type (+0x6C4; +0xE0D) leaves it to
+		// RadioClass.
+		if (WhatAmI() == AbstractType::Unit // slot 11
+			&& static_cast<UnitClass *>(this)->Type->CrateGoodie) {
+			break;
+		}
+		if (!IsTether) {
+			IsTether = true;
+			SendCommand(RadioCommand::RequestTether, from);
+			return RadioCommand::AnswerPositive;
+		}
+		break;
+
+	case static_cast<int>(RadioCommand::RequestUntether):
+		if (IsTether) {
+			IsTether = false;
+			SendCommand(RadioCommand::RequestUntether, from);
+			return RadioCommand::AnswerPositive;
+		}
+		break;
+
+	case static_cast<int>(RadioCommand::RequestAlternativeTether):
+		if (!IsAlternativeTether) { // +0x419
+			IsAlternativeTether = true;
+			SendCommand(RadioCommand::RequestAlternativeTether, from);
+			return RadioCommand::AnswerPositive;
+		}
+		break;
+
+	case static_cast<int>(RadioCommand::RequestAlternativeUntether):
+		if (IsAlternativeTether) {
+			IsAlternativeTether = false;
+			SendCommand(RadioCommand::RequestAlternativeUntether, from);
+			return RadioCommand::AnswerPositive;
+		}
+		break;
+
+	case static_cast<int>(RadioCommand::RequestRepair): {
+		// The health fraction (0x5F5C60) against the rules' double at
+		// +0x16F8: at or above it (an unordered compare is below), there
+		// is nothing to repair.
+		RulesClass const * const rules = RulesClass::Instance;
+		if (GetHealthPercentage() >= rules->unknown_double_16F8) {
+			return RadioCommand::AnswerNegative;
+		}
+		int const cost = GetTechnoType()->GetRepairStepCost(); // slot 33; slot 44
+		int step = GetTechnoType()->GetRepairStep(); // slot 45
+		if (step <= 1) {
+			step = 1;
+		}
+		if (static_cast<int>(Owner->Available_Money()) < cost) { // +0x21C; IHouse slot 6
+			return RadioCommand::AnswerBlocked;
+		}
+		if (cost != 0) {
+			Owner->TakeMoney(cost); // 0x4F9790
+		}
+		Health += step; // +0x6C
+		EstimatedHealth += step; // +0x70
+		if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) { // +0x14
+			FootClass * const eater = static_cast<FootClass *>(this)->ParasiteEatingMe; // +0x694
+			if (eater != nullptr) {
+				// The parasite is shaken out: 50 frames of suppression.
+				ParasiteClass * const parasite = eater->ParasiteImUsing; // +0x69C
+				parasite->SuppressionTimer.StartTime = Unsorted::CurrentFrame; // +0x2C
+				parasite->SuppressionTimer.TimeLeft = 50;
+				static_cast<FootClass *>(this)->ParasiteEatingMe->ParasiteImUsing->ExitUnit(); // 0x62A4A0
+			}
+		}
+		// Above ConditionYellow (strictly; an unordered compare is not),
+		// or more than 10 leptons under the ground (slot 114), the damage
+		// smoke goes (slot 62).
+		if (GetHealthPercentage() > rules->ConditionYellow || GetHeight() < -10) { // +0x1700
+			if (DamageParticleSystem != nullptr) { // +0x310
+				DamageParticleSystem->UnInit();
+			}
+		}
+		if (GetHealthPercentage() >= rules->unknown_double_16F8) {
+			// Done: the type's Strength (+0xA0) in both.
+			int const strength = GetTechnoType()->Strength;
+			Health = strength;
+			EstimatedHealth = strength;
+			return RadioCommand::AnswerDone;
+		}
+		return RadioCommand::AnswerPositive;
+	}
+
+	case static_cast<int>(RadioCommand::RequestAttack): {
+		// With a turret weapon (slot 253) of a type: the target is `data`
+		// (slot 242) and Attack (1) is queued (slot 122) without starting.
+		WeaponStruct const * const weapon = GetTurretWeapon();
+		if (weapon != nullptr && weapon->WeaponType != nullptr) {
+			SetTarget(data);
+			QueueMission(Mission::Attack, false);
+			return RadioCommand::AnswerPositive;
+		}
+		break;
+	}
+
+	case static_cast<int>(RadioCommand::RequestReload): {
+		// One more round (+0x2FC) up to the type's Ammo (+0x684), which
+		// answers negative.
+		int const ammo = Ammo;
+		if (ammo == GetTechnoType()->Ammo) {
+			return RadioCommand::AnswerNegative;
+		}
+		Ammo = ammo + 1;
+		return RadioCommand::AnswerPositive;
+	}
+
+	default:
+		break;
+	}
+	return RadioClass::ReceiveCommand(from, command, data); // 0x65A820
 }

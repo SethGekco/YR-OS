@@ -954,7 +954,7 @@ void Test_Colour()
 	bool flag = true;
 	// The ground: piece 1 of tile 20 at level 3: its words 6 and 7.
 	cell.IsoTileTypeIndex = 20;
-	cell.Height = 1;
+	cell.SubTileIndex = 1;
 	cell.Level = 3;
 	Check("GetColour: the tile's two colours", cell.GetColour(&flag, false) == 0x11061107u && !flag);
 	cell.Level = 12;
@@ -967,10 +967,10 @@ void Test_Colour()
 	cell.Level = -1;
 	Check("GetColour: a negative level shows level 0", cell.GetColour(&flag, false) == 0x11001101u);
 	cell.Level = 0;
-	cell.Height = 5;
+	cell.SubTileIndex = 5;
 	Check("GetColour: a piece the tile lacks is black", cell.GetColour(&flag, false) == 0u);
 	// No tile: the clear tile.
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.IsoTileTypeIndex = 0xFFFF;
 	Check("GetColour: no tile, the clear tile", cell.GetColour(&flag, false) == 0x20002001u);
 	// A tile with two variants: the one GetTileVariant picks for the cell.

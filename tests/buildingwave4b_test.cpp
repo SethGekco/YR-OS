@@ -211,6 +211,8 @@ int main()
 		Check("a limboed wall does not count", building.GetFWFlags() == 0x2);
 		eastWall.IsAlive = false;
 		Check("a dead one neither", building.GetFWFlags() == 0);
+		Retire(eastWall); // the destructor is real (tests/fakes.h)
+		Retire(southWall);
 		MapClass::Instance.CellItems = nullptr;
 		MapClass::Instance.CellCapacity = 0;
 	}

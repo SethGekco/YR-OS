@@ -118,4 +118,10 @@ public:
 	// cell content. It gets a new unique id and joins Array, ArrayIndex
 	// its place there.
 	explicit OverlayTypeClass(char const * id);
+
+	// Slot 8 (+0x20), the deleting destructor with the body inline: the
+	// type is announced as gone (AnnounceExpiredPointer, which reaches
+	// RulesClass::Instance) and leaves Array; then ObjectTypeClass's
+	// destructor.
+	~OverlayTypeClass() override;
 };

@@ -35,6 +35,7 @@
 #include "trigger/tagtypeclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 
@@ -83,6 +84,10 @@ using TestUnit = FakeUnit;
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	// The map's cell table: empty, so every cell lookup answers InvalidCell
 	// with the coordinates asked for.
 	static CellClass * cellTable[0x40000] = {};

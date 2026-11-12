@@ -1,6 +1,127 @@
 #include "unittype/unittypeclass.h"
 
+#include "cell/cellclass.h"
+#include "platform/stricmp.h"
+
 DynamicVectorClass<UnitTypeClass *> UnitTypeClass::Array;
+
+// gamemd 0x7470D0 UnitTypeClass::UnitTypeClass(char const *)
+UnitTypeClass::UnitTypeClass(char const * id)
+	: TechnoTypeClass(id, -1) // 0x710AF0, no speed type
+{
+	ArrayIndex = -1;                                       // +0xDF8
+	MovementRestrictedTo = static_cast<LandType>(-1);      // +0xDFC
+	HalfDamageSmokeLocation = CoordStruct{0, 0, 0};        // +0xE00
+	Passive = false;                                       // +0xE0C
+	CrateGoodie = false;
+	Harvester = false;
+	Weeder = false;
+	unknown_E10 = false;                                   // +0xE10
+	HasTurret = false;
+	DeployToFire = false;
+	IsSimpleDeployer = false;
+	IsTilter = true;                                       // +0xE14
+	UseTurretShadow = false;
+	TooBigToFitUnderBridge = false;
+	CanBeach = false;
+	SmallVisceroid = false;                                // +0xE18
+	LargeVisceroid = false;
+	CarriesCrate = false;
+	NonVehicle = false;
+	StandingFrames = 0;                                    // +0xE1C
+	DeathFrames = 0;
+	DeathFrameRate = 1;                                    // +0xE24
+	StartStandFrame = -1;                                  // +0xE28
+	StartWalkFrame = -1;
+	StartFiringFrame = -1;
+	StartDeathFrame = -1;
+	MaxDeathCounter = -1;                                  // +0xE38
+	Facings = 8;                                           // +0xE3C
+	AltImage = nullptr;                                    // +0xE58
+	WalkFrames = 12;                                       // +0xE5C
+	FiringFrames = 0;
+	AltImageFile[0] = '\0';                                // +0xE5E
+	Create_ID(); // 0x410230
+	RotCount = 0x20; // +0x718
+	Array.AddItem(this); // 0xA83CE0, inline AddItem
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+	FiringSyncFrame[0] = -1; // +0xE40
+	FiringSyncFrame[1] = -1;
+	BurstDelay[0] = -1;      // +0xE48
+	BurstDelay[1] = -1;
+	BurstDelay[2] = -1;
+	BurstDelay[3] = -1;
+	ImmuneToPsionics = false;       // +0xD35
+	ImmuneToPsionicWeapons = false; // +0xD36
+	ImmuneToPoison = false;         // +0xD3B
+	Parasiteable = true;            // +0xD38
+	Organic = false;                // +0xD97
+	ConsideredAircraft = false;     // +0xD96
+	Bunkerable = true;              // +0xD2E
+}
+
+// gamemd 0x747370 UnitTypeClass::FindIndex(char const *)
+int UnitTypeClass::FindIndex(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) {
+			if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
+// gamemd 0x747F30 UnitTypeClass::GetClassID(CLSID *) const
+long UnitTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: DCBD42EA, 11D20546, 6000A4AC, B55B0508.
+	*id = ClassID{0xDCBD42EAu, 0x0546, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+#include "map/mapclass.h"
+
+// gamemd 0x747EB0 UnitTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+CoordStruct * UnitTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
+{
+	CoordStruct coords = *source;
+	// The ground height is asked twice (once to compare, once to store).
+	if (coords.Z < MapClass::Instance.GetZPos(coords)) { // 0x578080
+		coords.Z = MapClass::Instance.GetZPos(coords);
+	}
+	*dest = coords;
+	return dest;
+}
+
+#include "runtime/gamenew.h"
+
+// gamemd 0x7480D0 UnitTypeClass::FindOrAllocate(char const *)
+UnitTypeClass * UnitTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83CF0
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<UnitTypeClass>(name); // 0xE78 bytes; 0x7470D0
+}
 
 #include "game/initialvalues.h"
 #include "rules/rulesclass.h"
@@ -79,11 +200,30 @@ template int VectorClass<UnitTypeClass const *>::GetItemIndex(UnitTypeClass cons
 // gamemd 0x512950 VectorClass<UnitTypeClass const *>::GetItem(int) const
 template UnitTypeClass const * VectorClass<UnitTypeClass const *>::GetItem(int) const;
 
-#include "runtime/gamenew.h"
 #include "unit/unitclass.h"
+#include "scenario/scenarioclass.h"
 
 // gamemd 0x747560 UnitTypeClass::CreateObject(HouseClass *)
 ObjectClass * UnitTypeClass::CreateObject(HouseClass * owner)
 {
 	return GameNew<UnitClass>(this, owner); // operator new(0x8E8), 0x7353C0
+}
+
+// gamemd 0x7474B0 UnitTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+bool UnitTypeClass::SpawnAtMapCoords(CellStruct * cell, HouseClass * owner)
+{
+	UnitClass * const unit = GameNew<UnitClass>(this, owner); // operator new(0x8E8), 0x7353C0
+	if (unit == nullptr) {
+		return false;
+	}
+	// A random byte of the scenario's generator becomes the high byte of a
+	// direction and is rounded back to one of 256, which is that byte
+	// again. The padding word of the direction is the high word of the
+	// owner argument's stack slot; the mask drops it.
+	DirStruct facing;
+	facing.Raw = static_cast<unsigned short>((ScenarioClass::Instance->Random.Random() & 0xFF) << 8); // +0x218, 0x65C780
+	facing.Padding = 0;
+	unsigned const dir = (((static_cast<unsigned>(facing.Raw) >> 7) + 1) >> 1) & 0xFF;
+	CoordStruct const coords{cell->X * 0x100 + 0x80, cell->Y * 0x100 + 0x80, 0};
+	return unit->Unlimbo(coords, static_cast<DirType>(dir)); // slot 54
 }

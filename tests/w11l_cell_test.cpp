@@ -148,6 +148,15 @@ void TestScatterContent()
 	cell.ScatterContent(from, false, false, false);
 	Check("scatter: nobody", asked.empty());
 
+	// [General] PlayerScatter (+0x17ED): everyone, the object that is no
+	// techno too, with the flags as given.
+	world.Rules.PlayerScatter = true;
+	asked.clear();
+	cell.ScatterContent(from, false, false, false);
+	Check("scatter: PlayerScatter, all are asked", AskedAre({&a, &b, &c}) && !asked[1].IgnoreMission
+		&& !asked[1].IgnoreDestination);
+	world.Rules.PlayerScatter = false;
+
 	// The bridge's chain with `alt`; the ground chain without.
 	cell.AltObject = &c;
 	cell.FirstObject = nullptr;

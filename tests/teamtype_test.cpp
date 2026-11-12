@@ -9,6 +9,7 @@
 #include "team/taskforceclass.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -29,6 +30,10 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TaskForceClass force{};
 	force.Group = 9;
 	TeamTypeClass type{};

@@ -149,12 +149,24 @@ public:
 	// (0x414310) build on this one.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
-	// Slot 101 (+0x194). Pure: TechnoClass's body (0x6F4AB0, 938 bytes)
-	// needs HouseClass::TakeMoney (0x4F9790) and ParasiteClass::ExitUnit
-	// (0x62A4A0), not converted. The
-	// concrete classes' own bodies (Aircraft 0x4190B0, Building 0x43C2D0,
-	// Foot 0x4D8FB0, Unit 0x737430) are not converted either.
-	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+	// Slot 101 (+0x194): the techno's own answers. NotifyUnlink unties
+	// a tethered sender that is tethered too (RequestUntether to it);
+	// NotifyBeginLoad, RequestUnload and RequestDockRefinery ask the sender
+	// to tether; both then go on to RadioClass and answer AnswerPositive.
+	// NotifyUnloaded sends RequestUntether and NotifyUnlink to the sender
+	// and answers what the latter answers. RequestTether / RequestUntether
+	// and the alternative pair switch IsTether / IsAlternativeTether and
+	// echo the command to the sender (a unit of a CrateGoodie type leaves
+	// RequestTether to RadioClass). RequestRepair buys one repair step:
+	// AnswerNegative at full health, AnswerBlocked without the money,
+	// AnswerDone when the step completes it, AnswerPositive otherwise; a
+	// parasite inside is shaken out. RequestAttack takes `data` as the
+	// target and queues Attack when the turret has a weapon.
+	// RequestReload adds a round up to the type's Ammo (AnswerNegative
+	// when full). Everything else is RadioClass's. The concrete classes'
+	// own bodies (Aircraft 0x4190B0, Foot 0x4D8FB0, Unit 0x737430) are not
+	// converted; BuildingClass's (0x43C2D0) is.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
 
 	// Empties the transport for good: every passenger leaves its team, is
 	// taken out of the chain, has its own passengers killed (with itself
@@ -202,6 +214,19 @@ public:
 	// null view on; the callee reads nothing of it). No class overrides
 	// it; tests/fakes.h still answers false.
 	virtual bool vt_entry_2B0() const;
+
+	// Slot 53 (+0xD4): an object on the map with a type takes its sight
+	// back (slot 291: for the player at this computer as well when its
+	// type has RevealToAll), the shroud pictures around it are worked out
+	// anew (RevealArea3 with LastSightRange - 3 and + 3), a GapGenerator
+	// closes its gap (slot 262), a BombSight type stops detecting bombs,
+	// an OpenTopped type's passengers drop their targets (slot 242), the
+	// owner registers the loss (RegisterLoss, no cash), an object posing a
+	// threat takes its ThreatPosed off its cell (a foot's LastMapCoords,
+	// else slot 111; the threat is then 0), the radar stops tracking it,
+	// and its three looping sounds end (the turret's: playing, not
+	// rotating; the gattling ones: off). Then RadioClass's body.
+	bool Limbo() override;
 
 	// Slot 176 (+0x2C0): the threat this object poses: the type's
 	// ThreatPosed; a garrisoned building's occupants times [General]
@@ -268,6 +293,19 @@ public:
 	// Slot 206 (+0x338): the nearest ore cell within `range`. Pure: the body
 	// (0x70F8F0) has no pseudocode and is not written.
 	virtual CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const = 0;
+
+	// Slot 207 (+0x33C), YRpp EnterGrinder: heads for the owner's nearest
+	// grinder; false when it did not. TechnoClass's and BuildingClass's
+	// entry answers false; FootClass overrides it (0x4DFA70).
+	// gamemd 0x459DF0 TechnoClass::EnterGrinder()
+	virtual bool EnterGrinder() { return false; }
+
+	// Slot 208 (+0x340), YRpp EnterBioReactor: heads for the owner's
+	// nearest bio reactor that takes it; false when it did not.
+	// TechnoClass's and BuildingClass's entry answers false; FootClass
+	// overrides it (0x4DFB70).
+	// gamemd 0x459E00 TechnoClass::EnterBioReactor()
+	virtual bool EnterBioReactor() { return false; }
 
 	// Slot 232 (+0x3A0), YRpp Stun: drops target (slot 242) and
 	// destination (slot 288, with `true`), tells every radio contact
@@ -487,8 +525,7 @@ public:
 	// with the veteran CLOAK ability, an elite of a type with the veteran
 	// or the elite one, and an object whose cell (under its coordinates,
 	// slot 18) is under a cloak generator of its owner; true for the rest.
-	// BuildingClass overrides it (0x4578C0, not converted: until then a
-	// building answers this body).
+	// BuildingClass overrides it (0x4578C0).
 	virtual bool ShouldNotBeCloaked() const;
 
 	// Slot 245 (+0x3D4): the object changes hands to `house`; false, with
@@ -519,6 +556,12 @@ public:
 	// and UnitClass (0x7463A0) override it. tests/fakes.h records the
 	// call; the body is tested by its qualified name.
 	virtual bool SetOwningHouse(HouseClass * house, bool announce);
+
+	// Slot 260 (+0x410), YRpp UpdateCloak: the frame's step of the
+	// cloak. Pure: TechnoClass's body (0x6FB740) is not converted;
+	// BuildingClass has its own (0x454DB0). tests/fakes.h counts the
+	// calls.
+	virtual void UpdateCloak(bool force) = 0;
 
 	// Slots 261 and 262 (+0x414, +0x418), YRpp CreateGap / DestroyGap: a
 	// gap generator starts and stops covering the cells around it for
@@ -1002,6 +1045,12 @@ public:
 	// and for a passenger that is not null the type's EnterTransportSound
 	// plays at the object's position. Named by behavior.
 	void AddPassenger(FootClass * passenger);
+
+	// Whether a mind control would hold for good: not a building, not
+	// ImmuneToPsionics, not iron-curtained (slot 88), not BalloonHover and
+	// not in the air (slot 21). (The executable answers false for a null
+	// object first; a member cannot be called on one here.)
+	bool CanBePermaMindControlled() const;
 
 	// (?) A number from 0 to 399 that differs from object to object: the
 	// object's id plus WarpFactor (truncated), modulo 400 (the remainder

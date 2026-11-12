@@ -41,6 +41,7 @@
 #include "spawn/slavemanagerclass.h"
 #include "team/teamtypeclass.h"
 #include "terrain/veinholemonsterclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -768,12 +769,19 @@ void TestSmall()
 	// The veinhole monster's Save: the object's address and 0x108 bytes
 	// of image.
 	{
-		static VeinholeMonsterClass monster;
-		CountingStream stream;
-		monster.Dirty = true;
-		Check("veinhole save: ok", monster.Save(&stream, 1) == 0 && !monster.Dirty);
-		CheckIs("veinhole save: four bytes and the image", static_cast<long long>(stream.Total), 4 + 0x108);
-		Check("veinhole save: without a stream", static_cast<int>(monster.Save(nullptr, 0)) == static_cast<int>(0x80004003u));
+		// The destructor looks at the 5 x 5 cells around the monster: a
+		// map of empty cells (each the map's InvalidCell).
+		std::vector<CellClass *> noCells(0x40000, nullptr);
+		MapClass::Instance.CellItems = noCells.data();
+		{
+			VeinholeMonsterClass monster;
+			CountingStream stream;
+			monster.Dirty = true;
+			Check("veinhole save: ok", monster.Save(&stream, 1) == 0 && !monster.Dirty);
+			CheckIs("veinhole save: four bytes and the image", static_cast<long long>(stream.Total), 4 + 0x108);
+			Check("veinhole save: without a stream", static_cast<int>(monster.Save(nullptr, 0)) == static_cast<int>(0x80004003u));
+		}
+		MapClass::Instance.CellItems = nullptr;
 	}
 }
 
@@ -781,6 +789,10 @@ void TestSmall()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TestSmall();
 	TestTiberium();
 	TestTheme();

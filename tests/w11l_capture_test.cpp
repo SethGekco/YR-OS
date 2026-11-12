@@ -10,9 +10,14 @@
 // VERIFIES 0x4728E0 (CaptureManagerClass::Save)
 // VERIFIES 0x472720 (CaptureManagerClass::Load)
 //
-// Expected values by hand from the disassembly. DecideUnitFate (0x4723B0)
-// and ObjectClass::DrawALinkTo (0x704E40) are pending seams: handlers note
-// what they were given. The ring animation is real (the wave 10a world).
+// Expected values by hand from the disassembly. DecideUnitFate (0x4723B0,
+// converted in wave 12a and verified by w12a_capture_test) is real: with
+// every AICapture table of the rules {0, 0, 0, 100} it queues Hunt for a
+// unit of a computer house, which marks the fate as decided. The links
+// (ObjectClass::DrawALinkTo, converted in wave 12a) are drawn on a
+// recording surface: their end dots tell which link went where (the
+// screen points from the converted TacticalClass::CoordsToClient). The
+// ring animation is real (the wave 10a world).
 #include "w10a_world.h"
 
 #include "anim/animclass.h"
@@ -20,7 +25,10 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
+#include "mission/missioncontrolclass.h"
 #include "object/pointerexpirednotification.h"
 #include "platform/com.h"
 #include "side/sideclass.h"
@@ -79,6 +87,40 @@ public:
 	mutable std::vector<int> Weapons;
 };
 
+// A surface that records the dots filled and counts the lines drawn.
+class Canvas : public Surface
+{
+public:
+	struct Fill
+	{
+		RectangleStruct Rect;
+		unsigned Color;
+	};
+	bool FillRect(RectangleStruct const & rect, unsigned color) override
+	{
+		Fills.push_back(Fill{rect, color});
+		return true;
+	}
+	bool DrawLine(Point2D const *, Point2D const *, unsigned) override
+	{
+		++Lines;
+		return true;
+	}
+	void * Lock(int, int) override { return nullptr; }
+	bool Unlock() override { return true; }
+	std::vector<Fill> Fills;
+	int Lines = 0;
+};
+
+// Whether `rect` is the 3 x 3 dot of a link end at `coords`.
+bool Dot(RectangleStruct const & rect, CoordStruct const & coords)
+{
+	Point2D point;
+	TacticalClass::Instance->CoordsToClient(&coords, &point);
+	point.Y += DSurface::ViewBounds.Y;
+	return rect.X == point.X - 2 && rect.Y == point.Y - 2 && rect.Width == 3 && rect.Height == 3;
+}
+
 ControlNode * Node(TechnoClass * unit, HouseClass * owner)
 {
 	ControlNode * const node = new ControlNode;
@@ -87,11 +129,39 @@ ControlNode * Node(TechnoClass * unit, HouseClass * owner)
 	return node;
 }
 
-struct Fate
+// Every AICapture table {0, 0, 0, 100}: whatever the case, a roll of 1 to
+// 100 picks choice 4, Hunt (DecideUnitFate queues it with slot 122). The
+// controller's house needs a country for its money (Available_Money).
+struct HuntTables
 {
-	CaptureManagerClass * Manager;
-	TechnoClass * Unit;
+	explicit HuntTables(HouseClass & controllerHouse)
+	{
+		RulesClass & rules = *RulesClass::Instance;
+		for (DynamicVectorClass<int> * table : {&rules.AICaptureNormal, &rules.AICaptureWounded,
+				 &rules.AICaptureLowPower, &rules.AICaptureLowMoney}) {
+			table->Clear();
+			for (int chance : {0, 0, 0, 100}) {
+				table->AddItem(chance);
+			}
+		}
+		controllerHouse.Type = &Country;
+	}
+	~HuntTables()
+	{
+		RulesClass & rules = *RulesClass::Instance;
+		rules.AICaptureNormal.Clear();
+		rules.AICaptureWounded.Clear();
+		rules.AICaptureLowPower.Clear();
+		rules.AICaptureLowMoney.Clear();
+	}
+	HouseTypeClass Country;
 };
+
+// Whether DecideUnitFate ran for `unit` since its queue was emptied.
+bool Decided(TechnoClass const & unit)
+{
+	return unit.QueuedMission == Mission::Hunt;
+}
 
 void Test_ConstructAndDestroy()
 {
@@ -125,10 +195,9 @@ void Test_Free()
 	second.Owner = &houseA;
 	FakeAnim ring;
 
-	std::vector<Fate> fates;
-	Pending::Handler fate(0x4723B0, [&](CaptureManagerClass * self, TechnoClass * unit) {
-		fates.push_back(Fate{self, unit});
-	});
+	HuntTables hunt(houseA);
+	first.QueuedMission = Mission::None;
+	second.QueuedMission = Mission::None;
 
 	CaptureManagerClass manager;
 	manager.Owner = &controller;
@@ -146,14 +215,13 @@ void Test_Free()
 	Check("free: the ring went", ring.UnInits == 1 && first.MindControlRingAnim == nullptr);
 	Check("free: no longer controlled, the node gone", first.MindControlledBy == nullptr && manager.ControlNodes.Count == 1
 		&& manager.ControlNodes.Items[0]->Unit == &second);
-	Check("free: the fate decided", fates.size() == 1 && fates[0].Manager == &manager && fates[0].Unit == &first);
+	Check("free: the fate decided", Decided(first) && !Decided(second));
 
 	// FreeAll: what is left, from the last node.
 	manager.ControlNodes.AddItem(Node(&first, &houseC));
-	fates.clear();
+	first.QueuedMission = Mission::None;
 	manager.FreeAll();
-	Check("free all: every node, the last first", manager.ControlNodes.Count == 0 && fates.size() == 2
-		&& fates[0].Unit == &first && fates[1].Unit == &second);
+	Check("free all: every node, the last first", manager.ControlNodes.Count == 0 && Decided(first) && Decided(second));
 	Check("free all: each to its own house", first.LastOwningHouseSet == &houseC && second.LastOwningHouseSet == &houseC);
 
 	// ForgetUnit: every node of the unit goes, the unit keeps its house.
@@ -161,10 +229,10 @@ void Test_Free()
 	manager.ControlNodes.AddItem(Node(&second, &houseB));
 	manager.ControlNodes.AddItem(Node(&first, &houseC));
 	int const sets = first.OwningHousesSet;
-	fates.clear();
+	first.QueuedMission = Mission::None;
 	Check("forget: true", manager.ForgetUnit(&first));
 	Check("forget: both nodes of the unit gone, nothing else done", manager.ControlNodes.Count == 1
-		&& manager.ControlNodes.Items[0]->Unit == &second && first.OwningHousesSet == sets && fates.empty());
+		&& manager.ControlNodes.Items[0]->Unit == &second && first.OwningHousesSet == sets && !Decided(first));
 	Check("forget: unknown unit, still true", manager.ForgetUnit(&controller) && manager.ControlNodes.Count == 1);
 	manager.ForgetUnit(&second);
 }
@@ -236,7 +304,9 @@ void Test_Capture(World & world)
 	world.Rules.ControlledAnimationType = &ringType;
 	FakeTechno controller(AbstractType::Infantry);
 	controller.Owner = &houseA;
-	FakeTechno target(AbstractType::Unit);
+	// Infantry: CaptureUnit reads UnitClass::Type of a unit, which a
+	// FakeTechno does not have (the deploying unit below is a FakeUnit).
+	FakeTechno target(AbstractType::Infantry);
 	target.Owner = &houseB;
 	target.TypePtr = &type;
 	target.Location = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
@@ -244,10 +314,9 @@ void Test_Capture(World & world)
 	earlier.Owner = &houseA;
 	earlier.TypePtr = &type;
 
-	std::vector<Fate> fates;
-	Pending::Handler fate(0x4723B0, [&](CaptureManagerClass * self, TechnoClass * unit) {
-		fates.push_back(Fate{self, unit});
-	});
+	HuntTables hunt(houseA);
+	target.QueuedMission = Mission::None;
+	earlier.QueuedMission = Mission::None;
 
 	CaptureManagerClass manager;
 	manager.Owner = &controller;
@@ -259,22 +328,22 @@ void Test_Capture(World & world)
 	target.SetOwningHouseResult = false;
 	Check("capture: a refused change of hands", !manager.CaptureUnit(&target));
 	Check("capture: a one-unit controller let the earlier unit go first", manager.ControlNodes.Count == 0
-		&& earlier.LastOwningHouseSet == &houseB && fates.size() == 1 && fates[0].Unit == &earlier);
+		&& earlier.LastOwningHouseSet == &houseB && Decided(earlier) && !Decided(target));
 	target.SetOwningHouseResult = true;
-	fates.clear();
 	Unsorted::CurrentFrame = 100;
+	world.Rules.MindControlAttackLineFrames = 15;
 	Check("capture: taken", manager.CaptureUnit(&target));
 	Check("capture: to the controller's house, announced", target.LastOwningHouseSet == &houseA
 		&& target.LastOwningHouseAnnounce);
 	Check("capture: one node with the original house", manager.ControlNodes.Count == 1
 		&& manager.ControlNodes.Items[0]->Unit == &target && manager.ControlNodes.Items[0]->OriginalOwner == &houseB);
-	// MERGE: MindControlAttackLineFrames is not declared in RulesClass yet,
-	// so the timer is started with 0 frames.
+	// MindControlAttackLineFrames (+0x310) frames.
 	Check("capture: the link timer started now", manager.ControlNodes.Items[0]->LinkDrawTimer.StartTime == 100
-		&& manager.ControlNodes.Items[0]->LinkDrawTimer.TimeLeft == 0);
+		&& manager.ControlNodes.Items[0]->LinkDrawTimer.TimeLeft == 15);
+	world.Rules.MindControlAttackLineFrames = 0;
 	Check("capture: controlled by the controller", target.MindControlledBy == &controller);
 	Check("capture: stopped (Guard)", target.CurrentMission == Mission::Guard);
-	Check("capture: the fate decided", fates.size() == 1 && fates[0].Unit == &target);
+	Check("capture: the fate decided", Decided(target));
 	AnimClass * const ring = target.MindControlRingAnim;
 	Check("capture: the ring follows the unit", ring != nullptr && ring->Type == &ringType && ring->OwnerObject == &target);
 	Check("capture: not on a building, no ZAdjust", ring == nullptr || ring->ZAdjust == 0);
@@ -291,6 +360,7 @@ void Test_Capture(World & world)
 	deployer.Location = target.Location;
 	deployer.CurrentMission = Mission::Unload;
 	deployer.QueuedMission = Mission::None;
+	houseB.IsHumanPlayer = true; // DecideUnitFate leaves a human house's unit alone
 	Check("capture: a deploying simple deployer", manager.CaptureUnit(&deployer) && manager.ControlNodes.Count == 2);
 	Check("capture: it keeps deploying", deployer.CurrentMission == Mission::Unload && deployer.QueuedMission == Mission::None);
 	deployerType.IsSimpleDeployer = false;
@@ -335,36 +405,42 @@ void Test_DrawLinks()
 	manager.ControlNodes.SetCapacity(3, nodes);
 	manager.ControlNodes.Count = 3;
 
-	struct Link
-	{
-		ObjectClass * Self;
-		int From[3];
-		int To[3];
-		ColorStruct Color;
-	};
-	std::vector<Link> links;
-	Pending::Handler draw(0x704E40, [&](ObjectClass * self, int sx, int sy, int sz, int dx, int dy, int dz, ColorStruct color) {
-		links.push_back(Link{self, {sx, sy, sz}, {dx, dy, dz}, color});
-	});
+	// The links on a recording surface, the view moved over them, the
+	// colours packed 8:8:8.
+	Canvas canvas;
+	Surface * const savedComposite = DSurface::Composite;
+	DSurface::Composite = &canvas;
+	int const shifts[3] = {Drawing::RedShiftLeft, Drawing::GreenShiftLeft, Drawing::BlueShiftLeft};
+	Drawing::RedShiftLeft = 16;
+	Drawing::GreenShiftLeft = 8;
+	Drawing::BlueShiftLeft = 0;
+	Point2D const savedPos = TacticalClass::Instance->TacticalPos;
+	TacticalClass::Instance->TacticalPos = Point2D{-320, -200};
 	manager.DrawLinks();
 	// From the last node: the timed one (index 2), then the selected one
-	// (index 0); the quiet one has neither.
-	Check("links: two, the last node first", links.size() == 2 && controller.Weapons.size() == 2
-		&& controller.Weapons[0] == -3 && controller.Weapons[1] == -1);
-	if (links.size() == 2) {
-		Check("links: from the FLH", links[0].From[0] == -30 && links[0].From[1] == 7 && links[0].From[2] == 9
-			&& links[1].From[0] == -10);
-		Check("links: to the unit raised by its offset", links[0].To[0] == 400 && links[0].To[1] == 500
-			&& links[0].To[2] == 640 && links[1].To[0] == 100 && links[1].To[2] == 340);
-		Check("links: in the house colour, drawn by the controller", links[0].Self == &controller
-			&& links[0].Color.R == 10 && links[0].Color.G == 20 && links[0].Color.B == 30);
+	// (index 0); the quiet one has neither. Each link: a dot at each end,
+	// 32 pieces.
+	Check("links: two, the last node first", canvas.Fills.size() == 4 && canvas.Lines == 64
+		&& controller.Weapons.size() == 2 && controller.Weapons[0] == -3 && controller.Weapons[1] == -1);
+	if (canvas.Fills.size() == 4) {
+		Check("links: from the FLH", Dot(canvas.Fills[0].Rect, CoordStruct{-30, 7, 9})
+			&& Dot(canvas.Fills[2].Rect, CoordStruct{-10, 7, 9}));
+		Check("links: to the unit raised by its offset", Dot(canvas.Fills[1].Rect, CoordStruct{400, 500, 640})
+			&& Dot(canvas.Fills[3].Rect, CoordStruct{100, 200, 340}));
+		Check("links: in the house colour", canvas.Fills[0].Color == (10u << 16 | 20u << 8 | 30u)
+			&& canvas.Fills[3].Color == (10u << 16 | 20u << 8 | 30u));
 	}
 
 	// The controller selected: every link.
-	links.clear();
+	canvas.Fills.clear();
 	controller.IsSelected = true;
 	manager.DrawLinks();
-	Check("links: all while the controller is selected", links.size() == 3);
+	Check("links: all while the controller is selected", canvas.Fills.size() == 6);
+	TacticalClass::Instance->TacticalPos = savedPos;
+	Drawing::RedShiftLeft = shifts[0];
+	Drawing::GreenShiftLeft = shifts[1];
+	Drawing::BlueShiftLeft = shifts[2];
+	DSurface::Composite = savedComposite;
 
 	manager.ControlNodes.Count = 0;
 	manager.ControlNodes.SetCapacity(0);

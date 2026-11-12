@@ -403,29 +403,29 @@ int main()
 		cell.IsoTileTypeIndex = 601; // middle of the east waterfall
 		Check("waterfall middle is cliff", cell.Tile_Is_Cliff());
 		cell.IsoTileTypeIndex = 600; // first tile: cliff unless at height 0 or 4
-		cell.Height = 0;
+		cell.SubTileIndex = 0;
 		Check("waterfall east end at height 0", !cell.Tile_Is_Cliff());
-		cell.Height = 4;
+		cell.SubTileIndex = 4;
 		Check("waterfall east end at height 4", !cell.Tile_Is_Cliff());
-		cell.Height = 2;
+		cell.SubTileIndex = 2;
 		Check("waterfall east end at height 2", cell.Tile_Is_Cliff());
 		cell.IsoTileTypeIndex = 603;
-		cell.Height = 4;
+		cell.SubTileIndex = 4;
 		Check("waterfall east last at height 4", !cell.Tile_Is_Cliff());
 		cell.IsoTileTypeIndex = 613; // west: heights 1 and 3
-		cell.Height = 1;
+		cell.SubTileIndex = 1;
 		Check("waterfall west end at height 1", !cell.Tile_Is_Cliff());
-		cell.Height = 2;
+		cell.SubTileIndex = 2;
 		Check("waterfall west end at height 2", cell.Tile_Is_Cliff());
 		cell.IsoTileTypeIndex = 620; // north: heights 2 and 3
-		cell.Height = 3;
+		cell.SubTileIndex = 3;
 		Check("waterfall north end at height 3", !cell.Tile_Is_Cliff());
-		cell.Height = 0;
+		cell.SubTileIndex = 0;
 		Check("waterfall north end at height 0", cell.Tile_Is_Cliff());
 		cell.IsoTileTypeIndex = 630; // south: heights 0 and 1
-		cell.Height = 1;
+		cell.SubTileIndex = 1;
 		Check("waterfall south end at height 1", !cell.Tile_Is_Cliff());
-		cell.Height = 5;
+		cell.SubTileIndex = 5;
 		Check("waterfall south end at height 5", cell.Tile_Is_Cliff());
 	}
 	Sets::CliffSet = -1;

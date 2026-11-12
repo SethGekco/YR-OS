@@ -6,6 +6,7 @@
 // 0x6915A0 (SetMission), 0x6915B0 (HasNextMission). Expected values read off
 // the pseudocode.
 #include "team/scriptclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 
@@ -25,6 +26,10 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	ScriptTypeClass type{};
 	type.ActionsCount = 3;
 	for (int i = 0; i < 50; ++i) {

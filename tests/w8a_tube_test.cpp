@@ -92,8 +92,10 @@ void TestTube()
 	static ScenarioClass scenario;
 	ScenarioClass * const oldScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
-	scenario.UniqueID = 40;
 	Board board;
+	// After the board: its four cells take unique ids of their own (the
+	// CellClass constructor, wave 12a).
+	scenario.UniqueID = 40;
 	CellClass & entrance = board.Put(7, 9);
 	CellClass & second = board.Put(8, 9);
 	CellClass & invalid = MapClass::InvalidCell;

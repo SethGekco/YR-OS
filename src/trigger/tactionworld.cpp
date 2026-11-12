@@ -33,6 +33,7 @@
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
+#include "super/chronoscreeneffect.h"
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
 #include "tactical/tacticalclass.h"
@@ -504,7 +505,7 @@ bool TActionClass::ResizePlayerView(HouseClass *, ObjectClass *, TriggerClass *,
 {
 	// The action's four numbers (+0x34..+0x40) become the playable area.
 	MapClass::Instance.VisibleRect = RectangleStruct{Param3, Param4, Param5, Param6}; // 0x87F8E4
-	Seam::RadarClass_sub_655990(&RadarClass::Instance); // 0x655990
+	RadarClass::Instance.sub_655990(); // 0x655990
 	MapClass::Instance.CellIteratorReset(); // 0x578350
 	for (CellClass * each = MapClass::Instance.CellIteratorNext(); each != nullptr; // 0x578290
 		each = MapClass::Instance.CellIteratorNext()) {
@@ -671,7 +672,7 @@ bool TActionClass::SetTintBlue(HouseClass *, ObjectClass *, TriggerClass *, Cell
 // gamemd 0x6E2F90 TActionClass::SetChronoScreenEffectState(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::SetChronoScreenEffectState(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::ChronoScreenEffect_Start(Value); // 0x53B460
+	ChronoScreenEffect::Start(Value); // 0x53B460
 	return true;
 }
 

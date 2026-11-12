@@ -89,7 +89,10 @@ enum class RadioCommand : int
 	RequestUnload = 9,
 	AnswerNegative = 10,
 	RequestRedraw = 13,
+	QueryCanEnter = 15,
+	QueryMoving = 19,
 	RequestDockRefinery = 22,
+	NotifyLeave = 23,
 	RequestTether = 24,
 	RequestUntether = 25,
 	RequestAlternativeTether = 26,
@@ -118,6 +121,12 @@ public:
 	// origin, registered in the four pointer-expiry lists, flagged as an
 	// ObjectClass.
 	ObjectClass();
+
+	// The loading constructor (YRpp's noinit_t): AbstractClass's, then the
+	// four vtable pointers and nothing else. The object is not registered
+	// anywhere; the fields keep their memory in the original (their member
+	// defaults here), and the loading code fills them.
+	explicit ObjectClass(NoInit);
 
 	// Disarms an attached bomb, leaves DestroyedObjects and the four
 	// pointer-expiry lists, forgets NextObject, is no longer alive, stops
@@ -709,6 +718,14 @@ public:
 	// divides by the count unguarded (a fault on an empty vector); here an
 	// empty vector gives (0, 0, 0).
 	static CoordStruct * AverageLocation(CoordStruct * result, DynamicVectorClass<ObjectClass *> const & objects);
+
+	// The link drawn from a mind controller to what it controls (YRpp's
+	// name; a __thiscall whose object is not read, static as YRpp has it):
+	// a 3 x 3 dot in `color` at each end, then 32 straight pieces between
+	// them along an arch 512 leptons high at the middle, each cut to the
+	// view; a band of brighter pieces (towards white) runs along the
+	// link with the clock. Drawn on DSurface::Composite.
+	static void DrawALinkTo(int srcX, int srcY, int srcZ, int dstX, int dstY, int dstZ, ColorStruct color);
 
 	// The objects the player has selected (initializer 0x4E7D40): the
 	// generated ObjectClass_CurrentObjects of game/initialvalues.h.

@@ -22,6 +22,8 @@
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
 #include "bitfont/bitfont.h"
 #include "building/buildingclass.h"
 #include "buildinglight/buildinglightclass.h"
@@ -44,6 +46,7 @@
 #include "types/tiberiumclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "spotlight/spotlightclass.h"
+#include "super/chronoscreeneffect.h"
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -59,6 +62,7 @@
 #include "unittype/unittypeclass.h"
 #include "voxelanim/voxelanimclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <functional>
 #include <map>
@@ -96,6 +100,17 @@ struct Rec : Base
 	}
 	int Sold = 0;
 	int Cheers = 0;
+};
+
+// A foot whose chrono warp (FootClass slot 322: 0x4DF7F0, converted; the
+// recorder replaces the handler the seam had) is noted under 0x4DF7F0.
+struct Warper : Rec<FakeFoot>
+{
+	bool ChronoWarpTo(CoordStruct coords) override
+	{
+		Note(0x4DF7F0u, static_cast<FootClass *>(this), coords.X, coords.Y, coords.Z);
+		return true;
+	}
 };
 
 struct Soldier : Rec<FakeInfantry>
@@ -163,6 +178,16 @@ WideChar const Caption[] = u"old";
 unsigned slept = 0;
 void RecordSleep(unsigned milliseconds) { slept += milliseconds; }
 
+// The composite surface ChronoScreenEffect::Start (converted, wave 12a)
+// measures for its snapshot; nothing is drawn on it here.
+class Composite : public Surface
+{
+public:
+	Composite() : Surface(300, 200) {}
+	void * Lock(int, int) override { return nullptr; }
+	bool Unlock() override { return true; }
+};
+
 // Everything the handlers work on.
 struct Stage
 {
@@ -189,6 +214,12 @@ struct Stage
 		TiberiumClass ore;             // drawn with crateType (which kind 0x3B makes a Tiberium overlay)
 		OverlayTypeClass crateType;
 		StartingTechnoStruct start;
+		Composite composite;           // DSurface::Composite while the stage stands
+		bool voices = VocClass::VoicesEnabled;
+		int announcerOff = VoxClass::DisableCount;
+		// The trigger type's destructor (wave 12t) deletes its chains: the
+		// member action is unlinked first.
+		~Fixed() { triggerType.FirstAction = nullptr; }
 	};
 	static Fixed & F()
 	{
@@ -525,6 +556,16 @@ struct Stage
 		scenario.UserInputLocked = false;
 		scenario.PauseCount = 0;
 		scenario.IsGamePaused = false;
+		// ChronoScreenEffect::Start (converted, wave 12a): the effect off,
+		// voices and the announcer as they were. Its snapshot is the null
+		// the DSurface constructor's recorder (0x4BA5A0) answers.
+		ChronoScreenEffect::Status = 0;
+		ChronoScreenEffect::Duration = 0;
+		ChronoScreenEffect::FullDuration = 0;
+		ChronoScreenEffect::Snapshot = nullptr;
+		VocClass::VoicesEnabled = f.voices;
+		VoxClass::DisableCount = f.announcerOff;
+		DSurface::Composite = &f.composite;
 		scenario.PauseTimer = CDTimerClass{};
 		for (int index : {7, 9}) {
 			scenario.GlobalVariables[index].Value = false;
@@ -754,6 +795,11 @@ struct Stage
 		add(scenario.NormalLighting.Tint.Red * 10000 + scenario.NormalLighting.Tint.Green * 100 + scenario.NormalLighting.Tint.Blue);
 		add(scenario.UserInputLocked);
 		add(scenario.PauseCount);
+		add(ChronoScreenEffect::Status);
+		add(ChronoScreenEffect::Duration);
+		add(ChronoScreenEffect::FullDuration);
+		add(VocClass::VoicesEnabled);
+		add(VoxClass::DisableCount);
 		add(scenario.PauseTimer.TimeLeft);
 		for (int index : {7, 9}) {
 			add(scenario.GlobalVariables[index].Value);
@@ -881,7 +927,7 @@ struct Stage
 	Rec<FakeBuilding> attachedOn, attachedOff, ownA;
 	FakeBuildingLight light;
 	Soldier soldier;
-	Rec<FakeFoot> attachedHarmless, sleeper, harmlessOfA, grouped;
+	Warper attachedHarmless, sleeper, harmlessOfA, grouped;
 	Missile bullet;
 	Fountain fountain;
 	Witness witness; // stands in the waypoint's cell for the kinds that blast it
@@ -1227,9 +1273,9 @@ void TestTable()
 
 	// 0x10: the map is revealed to the player once: every cell the map's
 	// walk hands out goes to RadarClass::MapCell (converted; it hands the
-	// cell on to DisplayClass's MapCell, 0x4A9890, a pending seam) with the
-	// player, the sidebar is redrawn, and the player is Visionary from
-	// then on.
+	// cell on to DisplayClass's MapCell, 0x4A9890, converted too) with the
+	// player, so each ends up uncovered and mapped; the sidebar is
+	// redrawn, and the player is Visionary from then on.
 	setUp(Row{0x10, nullptr, 7, none});
 	int cells = 0;
 	MapClass::Instance.CellIteratorReset();
@@ -1239,9 +1285,13 @@ void TestTable()
 	}
 	Check("kind 0x10 answers true", action.Execute(nullptr, nullptr, nullptr, NoCell));
 	Check("kind 0x10: the map's walk hands out cells", cells > 0 && firstCell != nullptr);
-	Check("kind 0x10: every cell goes to MapCell with the player", static_cast<int>(calls.size()) == cells
-		&& Count(0x4A9890) == cells && firstCell != nullptr
-		&& Was(0, 0x4A9890, {P(&DisplayClass::Instance), firstCell->MapCoords.X, firstCell->MapCoords.Y, P(a)}));
+	bool allMapped = true;
+	MapClass::Instance.CellIteratorReset();
+	for (CellClass * each = MapClass::Instance.CellIteratorNext(); each != nullptr; each = MapClass::Instance.CellIteratorNext()) {
+		allMapped = allMapped && (each->AltFlags & static_cast<unsigned>(AltCellFlag::Mapped)) != 0
+			&& (each->Flags & static_cast<unsigned>(CellFlag::EdgeRevealed)) != 0;
+	}
+	Check("kind 0x10: every cell goes to MapCell with the player: mapped", allMapped);
 	Check("kind 0x10: the player is visionary, the sidebar redrawn", a->Visionary == 1 && MapClass::Instance.Redraws == 1);
 	calls.clear();
 	Check("kind 0x10: nothing the second time", action.Execute(nullptr, nullptr, nullptr, NoCell) && calls.empty()
@@ -1382,6 +1432,10 @@ void TestTable()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static World theWorld;
 	worldPointer = &theWorld;
 	static Houses theHouses;

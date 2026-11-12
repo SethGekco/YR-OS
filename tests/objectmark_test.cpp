@@ -161,6 +161,7 @@ int main()
 		b.Mark(MarkType::Down);
 		b.Mark(MarkType::Up);
 		Check("without ToTile both ask", b.Asked == 3);
+		Retire(b); // the destructor is real (tests/fakes.h)
 	}
 
 	// MarkForRedraw and RedrawSidebar.

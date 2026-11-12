@@ -25,30 +25,6 @@ SHPStruct * BuildingClass::BuildingZShape = nullptr; // 0x89DDBC
 
 namespace {
 
-// MERGE: RulesClass::LaserTargetColor (+0x18A4) and ForceShieldColor
-// (+0x18B0), YRpp's names, are not declared in src/rules/rulesclass.h yet.
-// Both are indices into RulesClass::ColorAdd. Until the fields exist the
-// index reads 0, the value an unread key leaves there.
-template<class Rules>
-int LaserTargetColorOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LaserTargetColor; }) {
-		return rules->LaserTargetColor;
-	} else {
-		return 0;
-	}
-}
-
-template<class Rules>
-int ForceShieldColorOf(Rules const * rules)
-{
-	if constexpr (requires { rules->ForceShieldColor; }) {
-		return rules->ForceShieldColor;
-	} else {
-		return 0;
-	}
-}
-
 // The colour word DrawIt adds to the picture for entry `index` of
 // [ColorAdd]. The executable's switch on the screen's colour mode has no
 // breaks: mode 2 ors three packings together, mode 1 the last two, any
@@ -126,10 +102,10 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 
 	unsigned tint = 0;
 	if (Airstrike != nullptr) { // +0x294
-		tint |= TintWord(LaserTargetColorOf(RulesClass::Instance));
+		tint |= TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
 	if (IsIronCurtained() && ForceShielded == 1) { // slot 88; +0x1C4
-		tint |= TintWord(ForceShieldColorOf(RulesClass::Instance));
+		tint |= TintWord(RulesClass::Instance->ForceShieldColor); // +0x18B0
 	}
 	CoordStruct centre;
 	GetCoords(&centre); // slot 18
@@ -289,7 +265,7 @@ void DrawVoxelPart(BuildingClass * building, CellStruct const & origin, VoxelStr
 {
 	int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal); // +0x10A
 	Matrix3D camera;
-	Matrix3D const * const view = Seam::Matrix3D_GetVoxelDefaultMatrix(&camera);
+	Matrix3D const * const view = GetVoxelDefaultMatrix(&camera); // 0x754BE0
 	Matrix3D product;
 	Matrix3D_MatrixMultiply(&product, view, &matrix); // 0x5AF980
 	Seam::TechnoClass_DrawVoxel(building, voxel, frame, key, cache, &rect, &at, &product, light, tint, 0); // slot 273
@@ -349,10 +325,10 @@ void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
 	// [ColorAdd] entries), none on a shrouded cell.
 	unsigned tint = 0;
 	if (Airstrike != nullptr) { // +0x294
-		tint = TintWord(LaserTargetColorOf(RulesClass::Instance));
+		tint = TintWord(RulesClass::Instance->LaserTargetColor); // +0x18A4
 	}
 	if (IsIronCurtained() && ForceShielded == 1) { // slot 88; +0x1C4
-		tint |= TintWord(ForceShieldColorOf(RulesClass::Instance));
+		tint |= TintWord(RulesClass::Instance->ForceShieldColor); // +0x18B0
 	}
 	CoordStruct centre;
 	if (MapClass::Instance.GetCellAt(CellUnder(*GetCoords(&centre)))->IsShrouded()) { // slot 18; 0x487950

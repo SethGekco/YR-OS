@@ -48,6 +48,7 @@
 #include "trigger/triggerclass.h"
 #include "types/technotypeclass.h"
 #include "types/tiberiumclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <vector>
@@ -732,6 +733,10 @@ void TestBecomeUntargetable()
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	TestRadar();
 	TestStorage();
 	TestScriptAndTeam();

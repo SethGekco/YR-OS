@@ -260,3 +260,21 @@ bool TechnoClass::ShouldNotBeCloaked() const
 	// The owner is read unchecked.
 	return !MapClass::Instance.GetCellAt(cell)->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)); // 0x5657A0; +0x21C, +0x30; 0x4870B0
 }
+
+// gamemd 0x53C450 TechnoClass::CanBePermaMindControlled() const
+bool TechnoClass::CanBePermaMindControlled() const
+{
+	if (WhatAmI() == AbstractType::Building) { // slot 11
+		return false;
+	}
+	if (GetTechnoType()->ImmuneToPsionics) { // slot 33; +0xD35
+		return false;
+	}
+	if (IsIronCurtained()) { // slot 88
+		return false;
+	}
+	if (GetTechnoType()->BalloonHover) { // +0xD6A
+		return false;
+	}
+	return !IsInAir(); // slot 21
+}

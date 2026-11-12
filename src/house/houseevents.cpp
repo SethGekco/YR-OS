@@ -51,51 +51,6 @@ CellStruct CellUnder(CoordStruct const & coords)
 	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
 }
 
-// MERGE: RulesClass::BaseUnderAttackSound (+0x184), CreateUnitSound
-// (+0x178), CreateInfantrySound (+0x17C) and CreateAircraftSound (+0x180)
-// ([AudioVisual], YRpp's names) are not declared in the upper range's
-// header yet. Until then each reads as -1, no sound; the helpers take the
-// fields by themselves once the header declares them.
-template<class Rules>
-int BaseUnderAttackSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->BaseUnderAttackSound; }) {
-		return rules->BaseUnderAttackSound;
-	} else {
-		return -1;
-	}
-}
-
-template<class Rules>
-int CreateUnitSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->CreateUnitSound; }) {
-		return rules->CreateUnitSound;
-	} else {
-		return -1;
-	}
-}
-
-template<class Rules>
-int CreateInfantrySoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->CreateInfantrySound; }) {
-		return rules->CreateInfantrySound;
-	} else {
-		return -1;
-	}
-}
-
-template<class Rules>
-int CreateAircraftSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->CreateAircraftSound; }) {
-		return rules->CreateAircraftSound;
-	} else {
-		return -1;
-	}
-}
-
 } // namespace
 
 // gamemd 0x4F9B50 HouseClass::MakeAlly(int, bool)
@@ -231,6 +186,26 @@ bool HouseClass::UpdateFlagCoords(AbstractClass * holder, bool clearHome)
 	return removed;
 }
 
+// gamemd 0x4FC060 HouseClass::PickedUpFlag(UnitClass*, DWORD)
+bool HouseClass::PickedUpFlag(UnitClass * unit, bool clearHome)
+{
+	if (unit == nullptr || unit->InLimbo) { // +0x81
+		return false;
+	}
+	UpdateFlagCoords(OurFlagCarrier, clearHome); // +0x53DC; 0x4FBE40
+	unit->FlagAttach(Type->ArrayIndex); // +0x34, +0xB8; 0x740DF0
+	OurFlagCarrier = unit;
+	return true;
+}
+
+// gamemd 0x50BD10 HouseClass::ReshroudMap()
+void HouseClass::ReshroudMap()
+{
+	if (!SpySatActive) { // +0x577A
+		MapClass::Instance.Reshroud(this); // 0x87F7E8; 0x577AB0
+	}
+}
+
 // gamemd 0x43B5E0 HouseClass::PsiWarn(HouseClass *, AbstractClass *, BulletClass *, char const *) (?)
 AnimClass * HouseClass::PsiWarn(HouseClass * house, AbstractClass * target, BulletClass * bullet, char const * animName)
 {
@@ -285,11 +260,11 @@ void HouseClass::BuildingUnderAttack(BuildingClass * building)
 				}
 			} else if (RadarEventClass::Create(3, CellUnder(*building->GetCoords(&coords)))) {
 				VoxClass::Play("EVA_OurBaseIsUnderAttack"); // 0x824768
-				VocClass::PlayGlobal(BaseUnderAttackSoundOf(RulesClass::Instance), 0x2000, 1.0f); // 0x750920
+				VocClass::PlayGlobal(RulesClass::Instance->BaseUnderAttackSound, 0x2000, 1.0f); // +0x184; 0x750920
 			}
 		} else if (ally && RadarEventClass::Create(0x10, CellUnder(*building->GetCoords(&coords)))) {
 			VoxClass::Play("EVA_OurAllyIsUnderAttack"); // 0x82474C
-			VocClass::PlayGlobal(BaseUnderAttackSoundOf(RulesClass::Instance), 0x2000, 1.0f);
+			VocClass::PlayGlobal(RulesClass::Instance->BaseUnderAttackSound, 0x2000, 1.0f); // +0x184
 		}
 	}
 	// The count is read again after every tag.
@@ -314,14 +289,14 @@ void HouseClass::RegisterJustBuilt(TechnoClass * techno)
 		if (!type->DontScore) {
 			FactoryProducedUnitTypes.Increment(type->GetArrayIndex()); // +0x55B4; 0x49FA00
 		}
-		sound = CreateUnitSoundOf(RulesClass::Instance); // +0x178
+		sound = RulesClass::Instance->CreateUnitSound; // +0x178
 		break;
 	case AbstractType::Aircraft:
 		LastBuiltVehicleType = type->GetArrayIndex(); // +0x278
 		if (!type->DontScore) {
 			FactoryProducedAircraftTypes.Increment(type->GetArrayIndex()); // +0x55DC
 		}
-		sound = CreateAircraftSoundOf(RulesClass::Instance); // +0x180
+		sound = RulesClass::Instance->CreateAircraftSound; // +0x180
 		break;
 	case AbstractType::Building:
 		LastBuiltBuildingType = type->GetArrayIndex(); // +0x26C
@@ -334,7 +309,7 @@ void HouseClass::RegisterJustBuilt(TechnoClass * techno)
 		if (!type->DontScore) {
 			FactoryProducedInfantryTypes.Increment(type->GetArrayIndex()); // +0x55C8
 		}
-		sound = CreateInfantrySoundOf(RulesClass::Instance); // +0x17C
+		sound = RulesClass::Instance->CreateInfantrySound; // +0x17C
 		break;
 	default:
 		break;

@@ -288,9 +288,10 @@ public:
 	// gamemd 0x5C0FD0 MPGameModeClass::vt_entry_BC()
 	virtual bool vt_entry_BC() { return true; }
 
-	// Slots 48, 50 and 51 (+0xC0, +0xC8, +0xCC): 0x5D6690, 0x5D7030,
-	// 0x5D70F0, not converted.
-	virtual void CreateMPTeams(DynamicVectorClass<MPTeam *> * teams) = 0;
+	// Slot 48 (+0xC0): the mode's teams appended to `teams`: the observers,
+	// then one combat team per possible player, numbered 1 to
+	// SessionClass::MPlayerMax. MPSiegeClass has its own (0x5CA9B0).
+	virtual void CreateMPTeams(DynamicVectorClass<MPTeam *> * teams);
 	// Slot 49 (+0xC4): the starting cell of house `houseIndex` (an index
 	// into HouseClass::Array) among `cells`; `taken` has one flag per cell.
 	// ScenarioClass::HouseIndices records which house got which cell.
@@ -317,6 +318,8 @@ public:
 	// shown a taken cell. Named by behavior.
 	static bool ObserverHoldsCell;    // 0xABFDD4
 	static bool ObserverCellHandedOn; // 0xABFDD5
+
+	// Slots 50 and 51 (+0xC8, +0xCC): 0x5D7030, 0x5D70F0, not converted.
 	virtual bool SpawnBaseUnits(HouseClass * house, unsigned unused) = 0;
 	virtual bool GenerateStartingUnits(HouseClass * house, int & amountToSpend) = 0;
 

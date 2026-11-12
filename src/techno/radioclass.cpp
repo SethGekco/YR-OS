@@ -231,3 +231,12 @@ RadioClass::RadioClass()
 	LastCommands[1] = 0;
 	LastCommands[2] = 0;
 }
+
+// gamemd 0x65AA80 RadioClass::Limbo()
+bool RadioClass::Limbo()
+{
+	if (!InLimbo) { // +0x81
+		SendToEachLink(RadioCommand::NotifyUnlink); // slot 160 with 3
+	}
+	return ObjectClass::Limbo(); // 0x5F4D30
+}

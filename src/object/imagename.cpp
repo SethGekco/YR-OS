@@ -1,14 +1,5 @@
 #include "object/imagename.h"
-
-namespace {
-
-// Theater::Array[n].Letter[0], the bytes at 0x7E1BCE + 0x70 * n in the
-// executable ("T", "A", "U", "D", "N", "L"). theater/theater.cpp (the
-// lower range's) fills only the IDs of that table so far, so the letters
-// are repeated here. MERGE: read Theater::Array once it carries them.
-char const TheaterLetters[6] = {'T', 'A', 'U', 'D', 'N', 'L'};
-
-} // namespace
+#include "theater/theater.h"
 
 // gamemd 0x5F96B0 ImageName_SetTheaterLetter(char *, int) (?)
 void ImageName_SetTheaterLetter(char * name, int theater)
@@ -32,7 +23,7 @@ void ImageName_SetTheaterLetter(char * name, int theater)
 		// theaters reads foreign bytes there and leaves the name alone
 		// here.
 		if (theater >= 0 && theater < 6) {
-			name[1] = TheaterLetters[theater];
+			name[1] = Theater::Array[theater].Letter[0]; // 0x7E1BCE + 0x70 * n
 		}
 	}
 }

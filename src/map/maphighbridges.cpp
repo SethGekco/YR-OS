@@ -190,14 +190,14 @@ void BreakBridgeEnd(MapClass * map, BridgeEnd const & end, CellStruct const * fr
 	// tile cell's parity along X, by "below 5" along Y.
 	CellStruct middleCell = coords;
 	if (!end.AlongY) {
-		if ((static_cast<unsigned char>(cell->Height) & 1) != 0) { // +0x11A, the tile's cell number
+		if ((static_cast<unsigned char>(cell->SubTileIndex) & 1) != 0) { // +0x11A, the tile's cell number
 			middleCell = Offset(coords, -1, 0);
 		}
 		MapClass::Instance.GetCellAt(middleCell)->BlowUpBridge();
 		MapClass::Instance.GetCellAt(Offset(middleCell, 0, -1))->BlowUpBridge();
 		MapClass::Instance.GetCellAt(Offset(middleCell, 0, 1))->BlowUpBridge();
 	} else {
-		if (static_cast<unsigned char>(cell->Height) >= 5) {
+		if (static_cast<unsigned char>(cell->SubTileIndex) >= 5) {
 			middleCell = Offset(coords, 0, -1);
 		}
 		MapClass::Instance.GetCellAt(Offset(middleCell, -1, 0))->BlowUpBridge();
@@ -321,7 +321,7 @@ CellStruct DestroyMiddlePiece(MapClass * map, bool alongY, int gapTile, CellClas
 	CellStruct base = coords;
 	int level;
 	if (!alongY) {
-		if ((static_cast<unsigned char>(at->Height) & 1) == 0) { // +0x11A
+		if ((static_cast<unsigned char>(at->SubTileIndex) & 1) == 0) { // +0x11A
 			MapClass::Instance.GetCellAt(Offset(coords, 0, -1))->BlowUpBridge();
 			MapClass::Instance.GetCellAt(coords)->BlowUpBridge();
 			MapClass::Instance.GetCellAt(Offset(coords, 0, 1))->BlowUpBridge();
@@ -334,7 +334,7 @@ CellStruct DestroyMiddlePiece(MapClass * map, bool alongY, int gapTile, CellClas
 			level = MapClass::Instance.GetCellAt(Offset(coords, -1, 0))->Level;
 		}
 	} else {
-		if (static_cast<unsigned char>(at->Height) < 5) {
+		if (static_cast<unsigned char>(at->SubTileIndex) < 5) {
 			MapClass::Instance.GetCellAt(Offset(coords, -1, 0))->BlowUpBridge();
 			MapClass::Instance.GetCellAt(coords)->BlowUpBridge();
 			MapClass::Instance.GetCellAt(Offset(coords, 1, 0))->BlowUpBridge();
@@ -368,7 +368,7 @@ bool CollapseSpan(MapClass * map, bool concrete, CellStruct const * cell, int di
 		end = Step(walk->MapCoords, direction);
 		walk = MapClass::Instance.GetCellAt(end);
 		int const offset = walk->IsoTileTypeIndex - set + 1; // +0x38
-		unsigned char const tileCell = static_cast<unsigned char>(walk->Height); // +0x11A
+		unsigned char const tileCell = static_cast<unsigned char>(walk->SubTileIndex); // +0x11A
 		bool found = false;
 		if (direction == 2) {
 			int const middle = IsometricTileTypeClass::BridgeMiddle1;
@@ -527,7 +527,7 @@ void CollapseNear(MapClass * map, bool concrete, CellStruct const * cell)
 		if (index >= 0 && index < map->CellCapacity && map->CellItems != nullptr && map->CellItems[index] != nullptr) { // +0x13C
 			CellClass const * const here = MapClass::Instance.GetCellAt(at);
 			int const offset = here->IsoTileTypeIndex - set + 1; // +0x38
-			unsigned char const tileCell = static_cast<unsigned char>(here->Height); // +0x11A
+			unsigned char const tileCell = static_cast<unsigned char>(here->SubTileIndex); // +0x11A
 			int const middle1 = IsometricTileTypeClass::BridgeMiddle1;
 			int const middle2 = IsometricTileTypeClass::BridgeMiddle2;
 			int direction = -1;
@@ -592,7 +592,7 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 		// Deliberate change: the walk gives up after one turn of the map's
 		// width, where the original walks on for ever when it never meets
 		// that cell.
-		unsigned char tileCell = static_cast<unsigned char>(at->Height); // +0x11A
+		unsigned char tileCell = static_cast<unsigned char>(at->SubTileIndex); // +0x11A
 		CellStruct coords = at->MapCoords;                              // +0x24
 		if (alongX) {
 			if ((tileCell & 1) != 0) {
@@ -603,7 +603,7 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 					return false;
 				}
 				coords = Step(coords, tileCell >= 4 ? 0 : 4);
-				tileCell = static_cast<unsigned char>(MapClass::Instance.GetCellAt(coords)->Height);
+				tileCell = static_cast<unsigned char>(MapClass::Instance.GetCellAt(coords)->SubTileIndex);
 			}
 		} else {
 			if (tileCell > 4) {
@@ -614,7 +614,7 @@ bool DamageHigh(MapClass * map, bool concrete, CellStruct const * cell)
 					return false;
 				}
 				coords = Step(coords, tileCell >= 2 ? 6 : 2);
-				tileCell = static_cast<unsigned char>(MapClass::Instance.GetCellAt(coords)->Height);
+				tileCell = static_cast<unsigned char>(MapClass::Instance.GetCellAt(coords)->SubTileIndex);
 			}
 		}
 		at = MapClass::Instance.GetCellAt(coords);

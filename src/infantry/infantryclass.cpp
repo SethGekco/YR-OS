@@ -335,6 +335,82 @@ void InfantryClass::StopMoving()
 	FootClass::StopMoving();
 }
 
+#include "locomotion/locomotionclass.h"
+
+namespace {
+
+// The id of TeleportLocomotionClass, {4A582747-9839-11D1-B709-
+// 00A024DDAFD1} (0x7E9A90).
+ClassID const TeleportID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+} // namespace
+
+// gamemd 0x522FE0 InfantryClass::ChronoWarpTo(CoordStruct)
+bool InfantryClass::ChronoWarpTo(CoordStruct coords)
+{
+	if (IsInAir() || IsIronCurtained() || IsImmobilized || IsBeingWarpedOut() || IsWarpingIn()) { // slots 21, 88; +0x27C; slots 117, 118
+		return false;
+	}
+	// Deliberate change: the original raises a COM error (0x7DC720 with
+	// E_POINTER) for a soldier without a locomotor; here the warp is
+	// refused with nothing changed.
+	if (Locomotor == nullptr) { // +0x674
+		return false;
+	}
+	Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39 with 0
+	UnmarkAllOccupationBits(coords);                   // slot 61, the coordinates as given
+	FrozenStill = true;                                // +0x6B6
+	SetDestination(MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), true); // 0x565730; slot 288
+	Locomotor->Force_Immediate_Destination(coords);    // ILocomotion slot 30
+	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
+	LocomotionClass * teleport = nullptr;
+	LocomotionClass::CreateInstance(&teleport, &TeleportID, nullptr, 7); // 0x41C250
+	IPiggyback * piggy = nullptr;
+	if (teleport != nullptr) {
+		LocomotionClass::TryPiggyback(&piggy, &teleport); // 0x45AF20
+	}
+	// Deliberate change: the original raises a COM error (0x7DC720) here
+	// for a failed creation other than E_NOINTERFACE (0x80004002), and with
+	// E_POINTER further on for a missing teleport locomotor or IPiggyback.
+	// Here the warp ends there, answering false; what was done above
+	// stays done, as it does before the original's error. The game
+	// registers the teleport locomotor, which has IPiggyback, so none of
+	// this happens there.
+	if (teleport == nullptr || piggy == nullptr) {
+		if (piggy != nullptr) {
+			piggy->Release();
+		}
+		if (teleport != nullptr) {
+			teleport->Release();
+		}
+		return false;
+	}
+	if ((MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Flags & static_cast<unsigned>(CellFlag::BridgeHead))
+		!= 0) { // 0x565730; +0x140
+		// The infantry code's own copy of the bridge height (0xA8F234),
+		// one variable here.
+		coords.Z += Unsorted::BridgeHeight;
+	}
+	teleport->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
+	piggy->Begin_Piggyback(Locomotor);                           // IPiggyback slot 3, the old locomotor
+	LocomotionClass * const old = Locomotor;
+	if (old != teleport) {
+		Locomotor = teleport;
+		teleport->AddRef();
+		if (old != nullptr) {
+			old->Release();
+		}
+	}
+	IsImmobilized = true;     // +0x27C
+	ChronoDestCoords = coords; // +0x288
+	SetDestination(MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), true); // slot 288
+	// The teleport locomotor, now the soldier's, lets go of the cells too.
+	Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39 with 0
+	piggy->Release();
+	teleport->Release();
+	return true;
+}
+
 #include "game/initialvalues.h"
 
 // gamemd 0x51DFF0 InfantryClass::Unlimbo(CoordStruct const &, DirType)
@@ -554,4 +630,17 @@ void InfantryClass::ClearDisguise()
 		Disguise = rules->ThirdDisguise; // +0xD60
 		break;
 	}
+}
+
+// gamemd 0x51DF10 InfantryClass::Limbo()
+bool InfantryClass::Limbo()
+{
+	// See the header for the missing locomotor.
+	if (Locomotor != nullptr) { // +0x674
+		Locomotor->Stop_Movement_Animation(); // ILocomotion slot 43
+	}
+	unknown_int_6E8 = 2;            // +0x6E8
+	Crawling = false;               // +0x6DB
+	SequenceAnim = Sequence::Ready; // +0x6C4, 0
+	return FootClass::Limbo();      // 0x4DB260
 }

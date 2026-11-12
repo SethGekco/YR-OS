@@ -3,6 +3,8 @@
 #include "session/nodenametype.h"
 #include "text/stringtable.h"
 
+#include <new>
+
 // gamemd 0x5D8C50 MPTeam::MPTeam(wchar_t**, int)
 MPTeam::MPTeam(WideWstring const & title, int index)
 	: Title(title)
@@ -32,6 +34,20 @@ bool MPTeam::SetPlayerTeam(int playerIndex)
 	}
 	NodeNameType::Array.Items[playerIndex]->SpectatorFlag = static_cast<unsigned>(Index);
 	return true;
+}
+
+// The block is new'ed first and the title made only when there is one;
+// the title's temporary goes after the constructor has copied it.
+// gamemd 0x5C1030 MPCombatTeam::Create(int) (?)
+MPCombatTeam * MPCombatTeam::Create(int index)
+{
+	void * const block = ::operator new(sizeof(MPCombatTeam), std::nothrow);
+	if (block == nullptr) {
+		return nullptr;
+	}
+	WideWstring title;
+	title.FromInteger(index); // 0x7B7DD0
+	return new (block) MPCombatTeam(title, index); // 0x5D8C50, then the vtable 0x7EE258
 }
 
 // gamemd 0x5C10D0 MPCombatTeam::~MPCombatTeam()

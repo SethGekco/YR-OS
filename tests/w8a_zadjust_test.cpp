@@ -301,13 +301,13 @@ void TestTechno(Board & board)
 		Face(techno, 0); // north: the cells behind (S, SE, SW)
 		ground.South.IsoTileTypeIndex = 1;
 		CheckIs("north: the tile south, its plain cell", techno.TechnoClass::GetZAdjustment(), -1);
-		ground.South.Height = 1; // +0x11A: the tile's second cell, 37 high
+		ground.South.SubTileIndex = 1; // +0x11A: the tile's second cell, 37 high
 		CheckIs("north: a tall picture south", techno.TechnoClass::GetZAdjustment(), -2);
-		ground.South.Height = 3; // taken modulo the two cells
+		ground.South.SubTileIndex = 3; // taken modulo the two cells
 		CheckIs("north: the sub-tile wraps", techno.TechnoClass::GetZAdjustment(), -2);
-		ground.South.Height = static_cast<char>(0x81); // an unsigned byte: 129, odd
+		ground.South.SubTileIndex = static_cast<char>(0x81); // an unsigned byte: 129, odd
 		CheckIs("north: the sub-tile is unsigned", techno.TechnoClass::GetZAdjustment(), -2);
-		ground.South.Height = 1;
+		ground.South.SubTileIndex = 1;
 		Stand(techno, 100);
 		CheckIs("north: a tall picture south, 100 leptons up", techno.TechnoClass::GetZAdjustment(), -52);
 		Stand(techno);
@@ -321,30 +321,30 @@ void TestTechno(Board & board)
 		CheckIs("a cell ahead with the flag does not count facing north", techno.TechnoClass::GetZAdjustment(), -2);
 		ground.North.Flags = 0;
 		ground.South.IsoTileTypeIndex = 2;
-		ground.South.Height = 0;
+		ground.South.SubTileIndex = 0;
 		CheckIs("36 high is not tall", techno.TechnoClass::GetZAdjustment(), -1);
 		ground.South.IsoTileTypeIndex = 0;
 		CheckIs("a tile without a file", techno.TechnoClass::GetZAdjustment(), -1);
 		ground.South.IsoTileTypeIndex = 0xFFFF;
 		ground.SouthEast.IsoTileTypeIndex = 1;
-		ground.SouthEast.Height = 1;
+		ground.SouthEast.SubTileIndex = 1;
 		CheckIs("north: a tall picture south-east", techno.TechnoClass::GetZAdjustment(), -2);
 		ground.SouthEast.IsoTileTypeIndex = 0xFFFF;
 		ground.SouthWest.IsoTileTypeIndex = 1;
-		ground.SouthWest.Height = 1;
+		ground.SouthWest.SubTileIndex = 1;
 		CheckIs("north: a tall picture south-west", techno.TechnoClass::GetZAdjustment(), -2);
 		ground.SouthWest.IsoTileTypeIndex = 0xFFFF;
 		ground.North.IsoTileTypeIndex = 1;
-		ground.North.Height = 1;
+		ground.North.SubTileIndex = 1;
 		ground.NorthEast.IsoTileTypeIndex = 1;
-		ground.NorthEast.Height = 1;
+		ground.NorthEast.SubTileIndex = 1;
 		ground.East.IsoTileTypeIndex = 1;
-		ground.East.Height = 1;
+		ground.East.SubTileIndex = 1;
 		CheckIs("north: tall pictures ahead and beside do not count", techno.TechnoClass::GetZAdjustment(), -1);
 		// 0xF000 rounds up to north as well, 0x1000 is north-east.
 		Face(techno, 0xF000);
 		ground.South.IsoTileTypeIndex = 1;
-		ground.South.Height = 1;
+		ground.South.SubTileIndex = 1;
 		CheckIs("0xF000 is north", techno.TechnoClass::GetZAdjustment(), -2);
 		Face(techno, 0x1000);
 		CheckIs("0x1000 is a diagonal: no tile is looked at", techno.TechnoClass::GetZAdjustment(), -1);
@@ -360,7 +360,7 @@ void TestTechno(Board & board)
 		Face(techno, 0xB000);
 		CheckIs("0xB000 is west", techno.TechnoClass::GetZAdjustment(), -1);
 		ground.SouthEast.IsoTileTypeIndex = 1;
-		ground.SouthEast.Height = 1;
+		ground.SouthEast.SubTileIndex = 1;
 		CheckIs("west: a tall picture south-east", techno.TechnoClass::GetZAdjustment(), -2);
 		ground.SouthEast.IsoTileTypeIndex = 0xFFFF;
 		// South (0x8000): the cells ahead, SW, SE, S.
@@ -375,14 +375,14 @@ void TestTechno(Board & board)
 		CheckIs("east: a tall picture north-east is ahead", techno.TechnoClass::GetZAdjustment(), -2);
 		ground.NorthEast.IsoTileTypeIndex = 0xFFFF;
 		ground.West.IsoTileTypeIndex = 1;
-		ground.West.Height = 1;
+		ground.West.SubTileIndex = 1;
 		CheckIs("east: a tall picture west is behind", techno.TechnoClass::GetZAdjustment(), -1);
 		ground.West.IsoTileTypeIndex = 0xFFFF;
 
 		// A cell without a tile (0xFFFF or 0xFF) shows the first cell of
 		// the theater's ClearTile.
 		Face(techno, 0);
-		ground.South.Height = 1;
+		ground.South.SubTileIndex = 1;
 		IsometricTileTypeClass::ClearTile = 3;
 		CheckIs("no tile: the clear tile's first cell, 40 high", techno.TechnoClass::GetZAdjustment(), -2);
 		ground.South.IsoTileTypeIndex = 0xFF;
@@ -399,13 +399,13 @@ void TestTechno(Board & board)
 		ground.South.IsoTileTypeIndex = 0xFFFF;
 		ground.SouthEast.IsoTileTypeIndex = 0xFFFF;
 		ground.SouthWest.IsoTileTypeIndex = 0xFFFF;
-		ground.South.Height = 0;
-		ground.SouthEast.Height = 0;
-		ground.SouthWest.Height = 0;
-		ground.North.Height = 0;
-		ground.NorthEast.Height = 0;
-		ground.East.Height = 0;
-		ground.West.Height = 0;
+		ground.South.SubTileIndex = 0;
+		ground.SouthEast.SubTileIndex = 0;
+		ground.SouthWest.SubTileIndex = 0;
+		ground.North.SubTileIndex = 0;
+		ground.NorthEast.SubTileIndex = 0;
+		ground.East.SubTileIndex = 0;
+		ground.West.SubTileIndex = 0;
 	}
 
 	// A vehicle: the tether and the refinery.

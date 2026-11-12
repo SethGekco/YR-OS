@@ -341,6 +341,7 @@ void TestFog()
 		delete second;
 		building.Anims[2] = nullptr;
 		home.FirstObject = nullptr;
+		Retire(building); // the destructor is real (tests/fakes.h)
 	}
 	while (Drawing::DirtyAreas.Count > dirtyBefore) {
 		Drawing::DirtyAreas.RemoveItem(Drawing::DirtyAreas.Count - 1);
@@ -712,6 +713,8 @@ void TestSensors()
 		at(0, 1).FirstObject = nullptr;
 		onEdge.NextObject = nullptr;
 		(void)soldier;
+		Retire(plain); // the destructor is real (tests/fakes.h)
+		Retire(array);
 	}
 	for (int y = 0; y < 7; ++y) {
 		for (int x = 0; x < 7; ++x) {

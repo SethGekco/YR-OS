@@ -15,32 +15,6 @@
 #include "types/tiberiumclass.h"
 #include "unittype/unittypeclass.h"
 
-namespace {
-
-// MERGE: BuildingClass::RegisteredAsPoweredUnitSource (+0x662, YRpp's name)
-// is not declared in the lower range's header yet. Nothing can have set a
-// flag that does not exist, so until then it reads as clear; both helpers
-// take effect by themselves once the header declares it.
-template<class Building>
-bool IsPoweredUnitSource(Building const * building)
-{
-	if constexpr (requires { building->RegisteredAsPoweredUnitSource; }) {
-		return building->RegisteredAsPoweredUnitSource;
-	} else {
-		return false;
-	}
-}
-
-template<class Building>
-void ClearPoweredUnitSource(Building * building)
-{
-	if constexpr (requires { building->RegisteredAsPoweredUnitSource; }) {
-		building->RegisteredAsPoweredUnitSource = false;
-	}
-}
-
-} // namespace
-
 // gamemd 0x4FF550 HouseClass::RemoveTracking(TechnoClass*)
 void HouseClass::RemoveTracking(TechnoClass * techno)
 {
@@ -102,8 +76,8 @@ void HouseClass::RegisterLoss(TechnoClass * techno, bool cashInStorage)
 	// last one going switches the house's units of that type off.
 	if (techno->GetTechnoType()->PowersUnit != nullptr // +0x40C
 		&& techno != nullptr && techno->WhatAmI() == AbstractType::Building
-		&& IsPoweredUnitSource(static_cast<BuildingClass *>(techno))) { // +0x662
-		ClearPoweredUnitSource(static_cast<BuildingClass *>(techno));
+		&& static_cast<BuildingClass *>(techno)->RegisteredAsPoweredUnitSource) { // +0x662
+		static_cast<BuildingClass *>(techno)->RegisteredAsPoweredUnitSource = false; // +0x662
 		TechnoTypeClass const * const powered = techno->GetTechnoType()->PowersUnit;
 		--PoweredUnitCenters; // +0x2D8
 		if (PoweredUnitCenters == 0 && powered != nullptr) {

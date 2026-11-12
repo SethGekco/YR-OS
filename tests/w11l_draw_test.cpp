@@ -8,10 +8,10 @@
 // Matrix3D functions (graphics/matrix3dmath.cpp, separately verified) in
 // the order the disassembly calls them, and screen positions come from
 // TacticalClass::CoordsToClient. The voxel draw (TechnoClass slot 273,
-// 0x706640), the voxel camera's transform (0x754BE0, answered here with
-// the identity, so a recorded transform is the part's own) and
-// CC_Draw_Shape (0x4AED70) are pending seams whose handlers record the
-// calls. The door goes through TechnoClass::DrawObject (0x705E00,
+// 0x706640) and CC_Draw_Shape (0x4AED70) are pending seams whose handlers
+// record the calls. The voxel camera's transform (0x754BE0, converted)
+// copies VoxelDefaultMatrix, set to the identity here, so a recorded
+// transform is the part's own. The door goes through TechnoClass::DrawObject (0x705E00,
 // converted in wave 11b) to CC_Draw_Shape; what DrawObject does to it
 // (flags, depth less 2, light, tint) is worked out by hand from its
 // disassembly, with shadows switched off (TechnoClass::DrawShadows).
@@ -40,8 +40,8 @@ namespace {
 World * worldPointer = nullptr;
 #define world (*worldPointer)
 
-// What happened, in order: 'm' the camera's transform asked, 'v' a voxel
-// drawn, 'a' the turret animation drawn, 'o' a shape drawn.
+// What happened, in order: 'v' a voxel drawn, 'a' the turret animation
+// drawn, 'o' a shape drawn.
 std::vector<char> order;
 
 struct VoxelDraw
@@ -58,13 +58,6 @@ struct VoxelDraw
 	int Unknown10;
 };
 std::vector<VoxelDraw> voxels;
-
-Matrix3D * CameraMatrix(Matrix3D * result)
-{
-	order.push_back('m');
-	Matrix3D_MakeIdentity(result);
-	return result;
-}
 
 void RecordVoxel(TechnoClass *, VoxelStruct const * voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
 	RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint, int unknown10)
@@ -107,10 +100,18 @@ void RecordShape(Surface * surface, ConvertClass * convert, SHPStruct * shape, i
 
 struct Seams
 {
-	Seams() : SavedShadows(TechnoClass::DrawShadows) { TechnoClass::DrawShadows = false; }
-	~Seams() { TechnoClass::DrawShadows = SavedShadows; }
+	Seams() : SavedShadows(TechnoClass::DrawShadows), SavedCamera(VoxelDefaultMatrix)
+	{
+		TechnoClass::DrawShadows = false;
+		Matrix3D_MakeIdentity(&VoxelDefaultMatrix); // 0xB44318
+	}
+	~Seams()
+	{
+		TechnoClass::DrawShadows = SavedShadows;
+		VoxelDefaultMatrix = SavedCamera;
+	}
 	bool SavedShadows;
-	Pending::Handler Camera{0x754BE0, &CameraMatrix};
+	Matrix3D SavedCamera;
 	Pending::Handler Voxel{0x706640, &RecordVoxel};
 	Pending::Handler Shape{0x4AED70, &RecordShape};
 };
@@ -336,6 +337,7 @@ void Test_Tethered()
 	building.BuildingClass::Draw(At, Bounds);
 	Check("tethered: not unloading, not drawn", unit.Draws == 2);
 	building.RadioLinks.Clear();
+	Retire(other); // the destructor is real (tests/fakes.h)
 }
 
 void Test_Door()
@@ -472,7 +474,7 @@ void Test_VoxelTurret()
 	// then the barrel (motion frame 0, the turret's key). Both moved out
 	// by TurretOffset / 8.
 	building.BuildingClass::Draw(At, Bounds);
-	Check("turret: camera, turret, camera, barrel", order == std::vector<char>{'m', 'v', 'm', 'v'});
+	Check("turret: turret, barrel", order == std::vector<char>{'v', 'v'});
 	if (voxels.size() == 2) {
 		VoxelDraw const & turret = voxels[0];
 		VoxelDraw const & barrel = voxels[1];
@@ -606,7 +608,7 @@ void Test_VoxelTurret()
 	// No turret voxel: the barrel alone, its own frame (5 % 4) and key.
 	type.TurretVoxel.VXL = nullptr;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel only: one draw", order == std::vector<char>{'m', 'v'});
+	Check("barrel only: one draw", order == std::vector<char>{'v'});
 	if (voxels.size() == 1) {
 		VoxelDraw const & barrel = voxels[0];
 		Check("barrel only: the barrel voxel, motion frame 1", barrel.Voxel == &type.BarrelVoxel && barrel.Frame == 1);
@@ -646,7 +648,7 @@ void Test_VoxelBarrel()
 
 	// Facing east: (8 + 28) % 32 = 4, the animation goes behind.
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim east: animation, then the barrel", order == std::vector<char>{'a', 'm', 'v'});
+	Check("barrel anim east: animation, then the barrel", order == std::vector<char>{'a', 'v'});
 	Check("barrel anim: drawn visible over the view, forced", anim.VisibleWhenDrawn
 		&& anim.Bounds == &DSurface::ViewBounds && anim.Forced && anim.Unknown == 0);
 	Check("barrel anim: hidden again", anim.Invisible);
@@ -663,7 +665,7 @@ void Test_VoxelBarrel()
 	// Facing west: (24 + 28) % 32 = 20, in front.
 	Face(building.PrimaryFacing, West);
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim west: the barrel, then the animation", order == std::vector<char>{'m', 'v', 'a'});
+	Check("barrel anim west: the barrel, then the animation", order == std::vector<char>{'v', 'a'});
 	Clear();
 
 	// 0x818CB4 clear: the animation is drawn as it is (hidden).
@@ -677,7 +679,7 @@ void Test_VoxelBarrel()
 	// Artillary.
 	building.Anims[static_cast<int>(BuildingAnimSlot::Turret)] = nullptr;
 	building.BuildingClass::Draw(At, Bounds);
-	Check("barrel anim: no animation, the barrel alone", order == std::vector<char>{'m', 'v'});
+	Check("barrel anim: no animation, the barrel alone", order == std::vector<char>{'v'});
 	Clear();
 	building.CurrentMission = Mission::Construction;
 	type.BuildingAnimFrame[0].Count = 5;

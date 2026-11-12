@@ -143,6 +143,15 @@ public:
 		DetectorCell = cell;
 	}
 	void CreateGap() override { ++Gaps; }
+	// The destructor is real (tests/fakes.h); the animations Place made
+	// stay with the test's cleanup.
+	~Placed() override
+	{
+		for (AnimClass *& anim : Anims) {
+			anim = nullptr;
+		}
+		Retire(*this);
+	}
 	int Sensors = 0;
 	CellStruct SensorCell{-1, -1};
 	int Detectors = 0;

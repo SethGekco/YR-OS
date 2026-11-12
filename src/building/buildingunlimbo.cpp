@@ -47,38 +47,6 @@ HouseClass * WallOwnerOf(CellClass const * cell)
 	return cell->WallOwnerIndex >= 0 ? HouseClass::ArrayItems[cell->WallOwnerIndex] : nullptr; // +0x50
 }
 
-// MERGE: the HouseClass lists of buildings by trait, YRpp's names, of which
-// src/house/houseclass.h declares Buildings, SecretLabs and FactoryPlants
-// so far. Until the others exist the building is not listed there. Each
-// is DynamicVectorClass::AddItem, inlined in the executable.
-#define W11Y_HOUSE_LIST(Name) \
-	template<class House> \
-	void AddTo##Name(House * house, BuildingClass * building) \
-	{ \
-		if constexpr (requires { house->Name; }) { \
-			house->Name.AddItem(building); \
-		} \
-	}
-W11Y_HOUSE_LIST(ConYards)                  // +0x50
-W11Y_HOUSE_LIST(UnitRepairStations)        // +0x80
-W11Y_HOUSE_LIST(Grinders)                  // +0x98
-W11Y_HOUSE_LIST(Absorbers)                 // +0xB0
-W11Y_HOUSE_LIST(Bunkers)                   // +0xC8
-W11Y_HOUSE_LIST(Occupiables)               // +0xE0
-W11Y_HOUSE_LIST(CloningVats)               // +0xF8
-W11Y_HOUSE_LIST(PsychicDetectionBuildings) // +0x128
-#undef W11Y_HOUSE_LIST
-
-// MERGE: HouseClass::HasCloakingRanges (+0x56F8, YRpp's name) is not
-// declared yet; until it is, a cloak generator leaves no note.
-template<class House>
-void NoteCloakingRanges(House * house)
-{
-	if constexpr (requires { house->HasCloakingRanges; }) {
-		house->HasCloakingRanges = 1;
-	}
-}
-
 } // namespace
 
 // gamemd 0x440580 BuildingClass::Unlimbo(CoordStruct const &, DirType)
@@ -228,7 +196,7 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		return false;
 	}
 	if (Type->CloakGenerator) { // +0x16C7
-		NoteCloakingRanges(Owner); // +0x56F8
+		Owner->HasCloakingRanges = 1; // +0x56F8
 	}
 	if (!IsAlive) { // +0x90
 		return true;
@@ -351,33 +319,33 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	// The owner's lists of buildings by trait.
 	for (int i = 0; i < rules->BuildConst.Count; ++i) { // +0x8AC
 		if (rules->BuildConst.Items[i] == Type) {
-			AddToConYards(Owner, this);
+			Owner->ConYards.AddItem(this); // +0x50
 			break;
 		}
 	}
 	if (Type->UnitRepair) { // +0x16A9
-		AddToUnitRepairStations(Owner, this);
+		Owner->UnitRepairStations.AddItem(this); // +0x80
 	}
 	if (Type->Grinding) { // +0x16AD
-		AddToGrinders(Owner, this);
+		Owner->Grinders.AddItem(this); // +0x98
 	}
 	if (Type->UnitAbsorb || Type->InfantryAbsorb) { // +0x16AE, +0x16AF
-		AddToAbsorbers(Owner, this);
+		Owner->Absorbers.AddItem(this); // +0xB0
 	}
 	if (Type->Bunker) { // +0x16AB
-		AddToBunkers(Owner, this);
+		Owner->Bunkers.AddItem(this); // +0xC8
 	}
 	if (Type->CanBeOccupied && Type->TechLevel >= 0) { // +0x157B; +0x634
-		AddToOccupiables(Owner, this);
+		Owner->Occupiables.AddItem(this); // +0xE0
 	}
 	if (Type->Cloning) { // +0x16AC
-		AddToCloningVats(Owner, this);
+		Owner->CloningVats.AddItem(this); // +0xF8
 	}
 	if (Type->SecretLab) { // +0x16B0
 		Owner->SecretLabs.AddItem(this); // +0x110
 	}
 	if (Type->PsychicDetectionRadius > 0) { // +0x170C
-		AddToPsychicDetectionBuildings(Owner, this);
+		Owner->PsychicDetectionBuildings.AddItem(this); // +0x128
 	}
 	if (Type->FactoryPlant) { // +0x16CD
 		Owner->FactoryPlants.AddItem(this); // +0x140

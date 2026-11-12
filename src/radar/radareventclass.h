@@ -10,8 +10,8 @@
 class RadarEventClass
 {
 public:
-	// What Create and the constructor know of each of the six event
-	// kinds (the table at 0x7F0998, 0x10 bytes a kind): events of the
+	// What Create and the constructor know of each of the sixteen event
+	// kinds (YRpp RadarEventType; the table at 0x7F0998, 0x10 bytes a kind): events of the
 	// same kind closer than MinDistance cells suppress a new one when the
 	// kind says so. The two middle words (200, and 400 or 600) are read by
 	// the unconverted update code.
@@ -22,7 +22,7 @@ public:
 		int unknown_08;        // +0x08
 		bool SuppressNear;     // +0x0C
 	};
-	static KindData const Kinds[6]; // 0x7F0998
+	static KindData const Kinds[16]; // 0x7F0998
 
 	// Every event: the DynamicVectorClass<RadarEventClass*> at 0xB04DA8.
 	// MERGE: defined here by value until tools/initializers.py generates
@@ -43,7 +43,7 @@ public:
 	// dx * dx + dy * dy, truncated to a 16-bit number): false then. True
 	// otherwise, also when there was no memory for the event. A
 	// __fastcall static in the executable (the kind in ECX). The kind is
-	// not checked against the table's six entries.
+	// not checked against the table's sixteen entries.
 	static bool Create(int type, CellStruct cell);
 
 	// The constructor: rotation at pi / 4 turning by the rules'

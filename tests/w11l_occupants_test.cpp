@@ -304,6 +304,7 @@ struct Standing : FakeBuilding
 			}
 		}
 		NextObject = nullptr;
+		Retire(*this); // the destructor is real (tests/fakes.h)
 	}
 	CellClass * Cell;
 };
@@ -359,6 +360,7 @@ Section::~Section()
 		}
 	}
 	made.erase(std::remove(made.begin(), made.end(), this), made.end());
+	Retire(*this); // the destructor is real (tests/fakes.h)
 }
 
 class SectionType : public BuildingTypeClass

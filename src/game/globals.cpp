@@ -10,6 +10,7 @@ int ScenarioInit = 0;
 bool ArmageddonMode = false;
 bool BuildOffAlly = false;
 bool SWAllowed = false;
+int CurrentSWType = 0;
 bool MCVRedeploy = false;
 bool VPLRead = false;
 int BarrelTurretFacingBias = 28;

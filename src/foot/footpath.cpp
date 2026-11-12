@@ -25,31 +25,6 @@ namespace {
 // their plain kind; CrusherAll, 12, as Normal).
 constexpr int NearbyZoneFor[13] = {0, 0, 0, 5, 5, 5, 6, 7, 7, 9, 10, 11, 0};
 
-// MERGE: RulesClass::CloseEnough (+0x1718) and PathDelay (+0x1760, in
-// minutes), YRpp's names, are not declared in src/rules/rulesclass.h yet;
-// until they are, both read 0, the value an unread key leaves.
-template<class Rules>
-int CloseEnoughOf(Rules const * rules)
-{
-	if constexpr (requires { rules->CloseEnough; }) {
-		return rules->CloseEnough;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
-
-template<class Rules>
-double PathDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->PathDelay; }) {
-		return rules->PathDelay;
-	} else {
-		(void)rules;
-		return 0.0;
-	}
-}
-
 // The cell of a coordinate: each divided by 256, toward zero.
 CellStruct CellOf(CoordStruct const & coords)
 {
@@ -121,7 +96,7 @@ bool FootClass::UpdatePathfinding(CellStruct destination, int restart, int mode)
 	int const distance = FPU::Ftol(Math::sqrt(static_cast<double>(offsetZ) * offsetZ
 		+ static_cast<double>(offsetY) * offsetY + static_cast<double>(offsetX) * offsetX)); // 0x4CAC40
 	int const closeEnough = Team != nullptr ? Team->GetStrayDistance() // +0x5D4
-		: CloseEnoughOf(RulesClass::Instance);
+		: RulesClass::Instance->CloseEnough; // +0x1718
 	TechnoTypeClass * const type = GetTechnoType(); // slot 33
 	bool const isTrain = type->IsTrain;              // +0xC94
 	MapClass & map = MapClass::Instance;
@@ -243,7 +218,7 @@ bool FootClass::UpdatePathfinding(CellStruct destination, int restart, int mode)
 		return true;
 	}
 
-	PathDelayTimer.Start(FPU::Ftol(FPU::Chop_Multiply(PathDelayOf(RulesClass::Instance), 900.0))); // 0x7E27F8
+	PathDelayTimer.Start(FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->PathDelay, 900.0))); // +0x1760; 0x7E27F8
 	StopMoving(); // slot 320
 	int const away = CellDistance(CellOf(Location), destination); // +0x9C
 	if (away > 1 || (!OnBridge && IsBridgeHead(map.GetCellAt(destination)))) {

@@ -60,6 +60,10 @@ extern bool ShowTurretAnimWithBarrel; // 0x818CB4
 // the byte before BuildOffAlly in SessionClass::Config).
 extern bool SWAllowed; // 0xA8B263
 
+// YRpp Unsorted::CurrentSWType: the index of the superweapon type the
+// player is aiming, -1 for none (uninitialized storage: 0 until set).
+extern int CurrentSWType; // 0x8809A0
+
 // YRpp Unsorted::UserInputLocked: set while the player may not give orders
 // (the global twin of ScenarioClass::UserInputLocked; the scripted
 // input-lock and pause functions of ScenarioClass set and clear both).

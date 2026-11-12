@@ -10,6 +10,7 @@ class AbstractClass;
 class AnimTypeClass;
 class BuildingTypeClass;
 class HouseClass;
+class FootClass;
 class ObjectClass;
 class TagClass;
 class TechnoClass;
@@ -557,6 +558,17 @@ public:
 	// deselects the beacons. Static as in YRpp.
 	static void UnselectAll();
 
+	// Centres the view (TacticalClass::SetTacticalPosition) on the selected
+	// objects (ObjectClass::CurrentObjects, their Location read directly):
+	// their average position, divided per axis with the sums wrapping and
+	// the quotients truncated. With three or more the one farthest from
+	// that average (Math::Length, strictly farther than the ones before, so
+	// the first of equals) is left out and the others' sum divided by
+	// count - 1; when none is farther than 0 the left-out position is
+	// (0, 0, 0) and nothing is taken off the sum (quirk kept). Nothing
+	// selected: nothing. `this` is not read.
+	void CenterMap();
+
 	// The explosion a hit of `damage` by `warhead` shows at `coords`, on
 	// ground of kind `land`; null for no damage, no warhead or an empty
 	// list. In order:
@@ -814,6 +826,45 @@ public:
 	// the run reaches right of `start`. Named by behavior.
 	int FloodSubzone(LevelAndPassabilityStruct2 * start, int level, unsigned subzone, RectangleStruct const * bounds,
 		CellStruct const * position);
+
+	// (?) Floods the subzone of `cell` on path-finder level `level` as
+	// `foot` could move through it: from cell to neighbour (all eight
+	// facings) within the subzone, passing over a neighbour `foot` finds
+	// occupied (slot 107) whose ground its MovementZone passes (adjust
+	// class 1). The other non-zero subzones met at the edge are noted.
+	// True when the check after the flood finds part of the block not
+	// reached (see the quirk in the body); otherwise false, with every
+	// neighbour of the subzone (SubzoneTracking) that the flood did not
+	// meet added to `neighbours`. Named by behavior.
+	bool FloodSubzone(CellClass * cell, int level, DynamicVectorClass<unsigned short> & neighbours, FootClass * foot);
+
+	// (?) FloodSubzone's scratch: the cells of the block reached, by
+	// [x & mask][y & mask] (the block of level n is 2 << n cells square),
+	// and the cells still to spread from (room for 248 up to the grid; a
+	// flood pushes a cell only once it is marked, so 64 at most). Named
+	// by behavior.
+	static unsigned char FloodSubzoneReached[8][8]; // 0xABDE48
+	static CellClass * FloodSubzoneStack[248];     // 0xABDA68
+
+	// (?) The threat `house` meets stepping from subzone `from` to subzone
+	// `to` of path-finder level `level`: 0 at level 0 (and any other); at
+	// level 1 the estimate of the block the target subzone was started
+	// from (ThreatPosedEstimates at its unknown_dword_20); at level 2 the
+	// mean of two estimates read around both subzones' blocks, towards
+	// each other (see the body). The map (ECX) is not read. Named by
+	// behavior.
+	int ZoneThreat(HouseClass * house, int level, unsigned from, unsigned to) const;
+
+	// (?) The corners of a 4 x 4 block of cells, in cells: {0, 0},
+	// {4, 0}, {0, 4}, {4, 4} (the static initializer 0x585EE0). Named by
+	// behavior.
+	static CellStruct ThreatBlockCorners[4]; // 0xABD460
+
+	// (?) For each of the eight directions from one level-2 subzone to
+	// another, the two corners (ThreatBlockCorners) ZoneThreat reads
+	// around the first ([0], 0x82A984) and around the second ([1],
+	// 0x82A9C4); copied from the executable's data. Named by behavior.
+	static int const ThreatCornerPairs[2][8][2]; // 0x82A984
 
 	// (?) Links, at level `level`, the subzones a zone connection (a
 	// bridge or a tunnel) joins: the subzones of its two ends, and those

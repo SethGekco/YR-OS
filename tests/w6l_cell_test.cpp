@@ -22,6 +22,7 @@
 #include "scenario/scenarioclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "trigger/tagclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <vector>
@@ -47,6 +48,7 @@ bool Is(CoordStruct const & a, int x, int y, int z)
 
 int main()
 {
+	RulesToTheEnd(); // the overlay types' destructors tell the rules (w12a_typerules.h)
 	int const savedLevelHeight = Unsorted::LevelHeight;
 	int const savedBridgeHeight = Unsorted::BridgeHeight;
 	Unsorted::LevelHeight = 104;
@@ -172,6 +174,7 @@ int main()
 		Check("the ground's object bit counts for the bridge as well", Is(result, 0, 0, 0));
 		cell.FirstObject = nullptr;
 		cell.OccupationFlags = 0;
+		Retire(building); // its types are gone at exit; the destructor is real (tests/fakes.h)
 
 		// The cell's own corner with another cell's point: the quarter and
 		// the height are the point's.
@@ -302,6 +305,7 @@ int main()
 		Game::IsActive = true;
 		Unsorted::ArmageddonMode = false;
 		RulesClass rules;
+		RulesClass * const oldRules = RulesClass::Instance;
 		RulesClass::Instance = &rules;
 		HouseClass own;
 		HouseClass enemy;
@@ -422,6 +426,7 @@ int main()
 		cell.FirstObject = &building;
 		Check("a building is", !cell.CanThisExistHere(-1, &paver, &own));
 		cell.FirstObject = nullptr;
+		Retire(building); // its types are gone at exit; the destructor is real (tests/fakes.h)
 		cell.OccupationFlags = 0;
 		cell.IsoTileTypeIndex = 0;
 		IsometricTileTypeClass::Array.Clear();
@@ -476,7 +481,7 @@ int main()
 
 		HouseClass::ArrayItems = nullptr;
 		HouseClass::ArrayCount = 0;
-		RulesClass::Instance = nullptr;
+		RulesClass::Instance = oldRules; // not null: the overlay types here still go
 		Game::IsActive = savedActive;
 		GroundType::Array[0] = savedClear;
 		GroundType::Array[2] = savedWater;

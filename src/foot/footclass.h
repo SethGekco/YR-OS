@@ -53,6 +53,19 @@ public:
 	// skipped (and the locomotor counts as not ion sensitive).
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 53 (+0xD4): a foot on the map with a type counts one occupied
+	// neighbour less on each of the eight cells around LastMapCoords (a
+	// byte that wraps); outside scenario setup it stops moving (slot
+	// 320); the locomotor takes the object off the cells' occupation
+	// (ILocomotion slot 39, MarkType::Up) and goes into limbo (slot 44);
+	// the move sound ends; a type with SensorsSight takes its sensors off
+	// (slot 315 with Jumpjet_NoCell); a foot whose last flight cell (slot
+	// 189) is not Jumpjet_NoCell leaves the aircraft tracker. Then
+	// TechnoClass's body. Pure with a definition: UnitClass's own body
+	// (0x7440B0) is not converted; InfantryClass's (0x51DF10) calls this
+	// one and AircraftClass's vtable names it directly.
+	bool Limbo() override = 0;
+
 	// Slot 91 (+0x16C). Pure: FootClass's body (0x4D7330) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
@@ -118,6 +131,16 @@ public:
 	// otherwise. The second argument is false only for a foot on the Enter
 	// mission whose first radio contact is a UnitRepair building.
 	virtual bool TryEnterIdle();
+
+	// Slot 322 (+0x508), YRpp's name: warps the object to `coords` the
+	// way the chronosphere does: a teleport locomotor piggy-backs the one
+	// it has, the object is immobilized and heads for the cell. Refused
+	// (false) for an object in the air, iron-curtained, already
+	// immobilized, or warping out or in. A unit stops its old locomotor
+	// on a track first. A bridge head's cell raises the coordinates by a
+	// bridge's height. AircraftClass and UnitClass share this body;
+	// InfantryClass has its own.
+	virtual bool ChronoWarpTo(CoordStruct coords);
 
 	// Slot 47 (+0xBC): a foot in a tunnel (TubeIndex 0 or more) is on no
 	// bridge; otherwise ObjectClass's answer.
@@ -193,6 +216,11 @@ public:
 	void Disappear(bool permanently) override = 0;
 	void UnInit() override = 0;
 
+	// Slots 207 and 208 (+0x33C, +0x340). Also Unit, Infantry and
+	// Aircraft's entries.
+	bool EnterGrinder() override;
+	bool EnterBioReactor() override;
+
 	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
 	// converted.
 	void SetDestination(AbstractClass * destination, bool unknown) override = 0;
@@ -208,6 +236,25 @@ public:
 	// Slot 310 (+0x4D8): a gunner left. Nothing here.
 	// gamemd 0x4DE760 FootClass::RemoveGunner(FootClass *)
 	virtual void RemoveGunner(FootClass * gunner) { (void)gunner; }
+
+	// `passenger` boards (TechnoClass::AddPassenger: the passengers list
+	// and the boarding sound); a Gunner type with exactly one passenger
+	// after it calls ReceiveGunner (slot 309) with it.
+	void EnterAsPassenger(FootClass * passenger);
+
+	// `passenger` leaves the passengers list (PassengersClass::
+	// RemovePassenger); a non-null one plays the type's
+	// LeaveTransportSound at the transport's Location when it has one (not
+	// -1); a Gunner type left with no passenger calls RemoveGunner (slot
+	// 310) with it, null included. (YRpp declares a FootClass * answer: the
+	// executable leaves whatever the last call returned.)
+	void RemovePassenger(FootClass * passenger);
+
+	// Three wake animations (Rules Wake) around `coords`: each a random
+	// offset of -180..180 leptons along the object's facing and -64..64
+	// across it (PrimaryFacing turned into an angle and rotated through
+	// the x87), at the coordinates' height, looping once with flags 0x600.
+	void CreateWakes(CoordStruct coords);
 
 	// Slot 313 (+0x4E4). YRpp: CanDeployNow.
 	// gamemd 0x41C060 FootClass::CanDeployNow() const

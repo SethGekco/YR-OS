@@ -6,6 +6,9 @@
 
 struct IStream;
 
+class FootClass;
+class INIClass;
+
 class HouseClass;
 class ScriptTypeClass;
 class TagClass;
@@ -15,17 +18,83 @@ class TeamClass;
 
 // A team definition ([TeamTypes] of a map or the AI INI): an
 // AbstractTypeClass followed by the team keys. Names from YRpp's
-// TeamTypeClass.h; only the fields the converted methods read are declared.
-// Converted from gamemd 0x6F1870 / 0x6F18A0 / 0x6F18E0 / 0x6F1F70. The INI
-// constructor is not converted yet (MERGE); the default constructor is the
-// loading path (see AbstractTypeClass()).
+// TeamTypeClass.h. The default constructor is the loading path (see
+// AbstractTypeClass()).
 class TeamTypeClass : public AbstractTypeClass
 {
 public:
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load); then
+	// AbstractTypeClass's no-init constructor runs in place (0x410960, a
+	// seam) and the owner, the tag, the script and the task force go to
+	// the swizzle manager.
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK). (AbstractTypeClass packs no
+	// fields of its own yet: MERGE.)
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 8 (+0x20): announced as expired, out of Array and
+	// NotifyInvalidType, then AbstractTypeClass's part.
+	~TeamTypeClass() override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's part, the group, ten of the
+	// flags (Recruiter to UseTransportOrigin), priority, maximum,
+	// field_BC, the owner's kind and id, the tech level, the tag's id, the
+	// two waypoints, the instance count and the ids of the script and the
+	// task force (each id only when there is one).
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 25 (+0x64): AbstractTypeClass's keys, then the team keys of the
+	// type's section (House= read through INIClass::ReadHouseType, a seam:
+	// a multiplayer slot goes to idxHouse, a country to Owner); every key
+	// defaults to the current value. Without a script or a task force the
+	// first of their arrays is taken; false when that array is empty, or
+	// without the section.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Slot 26 (+0x68): AbstractTypeClass's keys, then the team keys (Tag,
+	// Script and TaskForce only when set). Always true once the base wrote.
+	bool SaveToINI(INIClass * ini) override;
+
+	// Not game functions: the saved-game image of the fields (see
+	// AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// [TeamTypes]: every value is the ID of a type (found or made), which
+	// reads itself (slot 25) and takes `global` as IsGlobal. A __fastcall
+	// with the INI in ECX and `global` in EDX.
+	static void LoadFromINIList(INIClass * ini, int global);
+
+	// The sections the list names are removed and the list emptied; then
+	// every type whose IsGlobal is `global` is listed again ("0", "1",
+	// ...) and writes itself (slot 26).
+	static void SaveToINIList(INIClass * ini, int global);
+
+	// Whether `foot` may be recruited into a team of this type for
+	// `house`: not already in a team of this type, alive with health
+	// left, on the map, without a radio contact, owned by `house`, on a
+	// mission that allows recruitment (or none), recruitable for this
+	// type (RecruitableB for an Autocreate type, RecruitableA for the
+	// others) and, when in a team, that team's type of lower priority; an
+	// aircraft whose first weapon is out of ammo is not.
+	bool CanRecruitUnit(FootClass * foot, HouseClass * house) const;
+
+	// Works out field_F0, field_F1 and field_EC from the task force: F0
+	// (cleared by a naval type without passenger room, and for a base
+	// defense type), F1 (set by a naval type with passenger room) and the
+	// movement zone all its types share (MapClass::SharedMovementZone,
+	// from 9). The task force is read unchecked.
+	void ProcessTaskForce();
+
+	// ProcessTaskForce for every type.
+	static void ProcessAllTaskforces();
+
+	// (?) The value of the hex digits `text` starts with (isxdigit,
+	// isdigit, toupper of the C runtime); not null-checked. A __fastcall
+	// with the text in ECX nothing calls. Named by behavior.
+	static int HexIDValue(char const * text);
 
 	// Slot 10 (+0x28): `object` has died. A dead tag type, owner, task
 	// force or script type is forgotten; the script type that is left is

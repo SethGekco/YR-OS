@@ -11,6 +11,8 @@
 #include "locomotion/locomotionclass.h"
 #include "map/waypointpathclass.h"
 #include "object/pointerexpirednotification.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
 
 CellStruct Jumpjet_NoCell = {0, 0};
 
@@ -264,6 +266,92 @@ void FootClass::Stun()
 	PathDirections[0] = -1;
 	StopMoving();                  // slot 320
 	TechnoClass::Stun();
+}
+
+namespace {
+
+// The distance from `from` to `to` as EnterGrinder and EnterBioReactor
+// inline it: the int differences (from `from`, wrapping) squared and added
+// as doubles (dx, dz, then dy), Math::sqrt (0x4CAC40), truncated (_ftol).
+int EnterDistance(CoordStruct const & from, CoordStruct const & to)
+{
+	double const dx = static_cast<int>(static_cast<unsigned>(from.X) - static_cast<unsigned>(to.X));
+	double const dy = static_cast<int>(static_cast<unsigned>(from.Y) - static_cast<unsigned>(to.Y));
+	double const dz = static_cast<int>(static_cast<unsigned>(from.Z) - static_cast<unsigned>(to.Z));
+	return FPU::Ftol(Math::sqrt(dx * dx + dz * dz + dy * dy)); // 0x7C5F00
+}
+
+} // namespace
+
+// The owner's grinders (House +0x98), walked from the last: the nearest
+// (a later one wins only when strictly nearer; a distance of 0x7FFFFFFF
+// or more never counts) becomes the destination (slot 288, with true) and
+// the mission Eaten is queued (slot 122). False with no grinder.
+// gamemd 0x4DFA70 FootClass::EnterGrinder()
+bool FootClass::EnterGrinder()
+{
+	BuildingClass * nearest = nullptr;
+	int best = 0x7FFFFFFF;
+	auto const & grinders = Owner->Grinders; // +0x21C; +0x98 (Items +0x9C, Count +0xA8)
+	for (int i = grinders.Count - 1; i >= 0; --i) {
+		BuildingClass * const grinder = grinders.Items[i];
+		CoordStruct there;
+		CoordStruct here;
+		grinder->GetCoords(&there); // slot 18
+		GetCoords(&here);           // slot 18
+		int const distance = EnterDistance(here, there);
+		if (distance < best) {
+			best = distance;
+			nearest = grinder;
+		}
+	}
+	if (nearest == nullptr) {
+		return false;
+	}
+	SetDestination(nearest, true);         // slot 288
+	QueueMission(Mission::Eaten, false);   // slot 122
+	return true;
+}
+
+// The owner's bio reactors (House +0xB0) that answer QueryCanEnter with
+// AnswerPositive (slot 158; each asked, from the last), the nearest
+// counting as in EnterGrinder. With one, ShouldEnterAbsorber is raised
+// and, unless it is the first radio contact already or the one the
+// object queues up to enter (+0x500), Enter is queued (slot 122) and it
+// becomes the destination (slot 288, with true); true either way.
+// Without one, ShouldEnterAbsorber is cleared and the answer is false.
+// gamemd 0x4DFB70 FootClass::EnterBioReactor()
+bool FootClass::EnterBioReactor()
+{
+	BuildingClass * nearest = nullptr;
+	int best = 0x7FFFFFFF;
+	auto const & absorbers = Owner->Absorbers; // +0x21C; +0xB0 (Items +0xB4, Count +0xC0)
+	for (int i = absorbers.Count - 1; i >= 0; --i) {
+		BuildingClass * const absorber = absorbers.Items[i];
+		if (SendCommand(RadioCommand::QueryCanEnter, absorber) != RadioCommand::AnswerPositive) { // slot 158
+			continue;
+		}
+		CoordStruct there;
+		CoordStruct here;
+		absorber->GetCoords(&there); // slot 18
+		GetCoords(&here);            // slot 18
+		int const distance = EnterDistance(here, there);
+		if (distance < best) {
+			best = distance;
+			nearest = absorber;
+		}
+	}
+	if (nearest == nullptr) {
+		ShouldEnterAbsorber = false; // +0x68F
+		return false;
+	}
+	ShouldEnterAbsorber = true; // +0x68F
+	TechnoClass const * const first = static_cast<FootClass const *>(this)->GetNthLink(0); // 0x65AD30
+	if (first != nearest && QueueUpToEnter != nearest) { // +0x500
+		QueueMission(Mission::Enter, false); // slot 122
+		SetDestination(nearest, true);       // slot 288
+	}
+	return true;
 }
 
 // gamemd 0x4DEE50 FootClass::FindNearestDockBuilding(BuildingTypeClass *, int, int) const
@@ -622,6 +710,78 @@ bool FootClass::TryEnterIdle()
 	return EnterIdleMode(false, !atRepairDock);
 }
 
+namespace {
+
+// The id of TeleportLocomotionClass, {4A582747-9839-11D1-B709-
+// 00A024DDAFD1} (0x7E9A90).
+ClassID const TeleportID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+} // namespace
+
+// gamemd 0x4DF7F0 FootClass::ChronoWarpTo(CoordStruct)
+bool FootClass::ChronoWarpTo(CoordStruct coords)
+{
+	if (IsInAir() || IsIronCurtained() || IsImmobilized || IsBeingWarpedOut() || IsWarpingIn()) { // slots 21, 88; +0x27C; slots 117, 118
+		return false;
+	}
+	// A teleport locomotor (CLSCTX 7) and its IPiggyback.
+	LocomotionClass * teleport = nullptr;
+	LocomotionClass::CreateInstance(&teleport, &TeleportID, nullptr, 7); // 0x41C250
+	IPiggyback * piggy = nullptr;
+	if (teleport != nullptr) {
+		LocomotionClass::TryPiggyback(&piggy, &teleport); // 0x45AF20
+	}
+	// Deliberate change: the original raises a COM error (0x7DC720) at once
+	// for a failed creation other than E_NOINTERFACE (0x80004002), and with
+	// E_POINTER further on for a missing teleport locomotor or IPiggyback
+	// or a unit without a locomotor. Here each of those refuses the warp
+	// before anything changed: false. The game registers the teleport
+	// locomotor, which has IPiggyback, so none of them happens there.
+	if (teleport == nullptr || piggy == nullptr || (WhatAmI() == AbstractType::Unit && Locomotor == nullptr)) {
+		if (piggy != nullptr) {
+			piggy->Release();
+		}
+		if (teleport != nullptr) {
+			teleport->Release();
+		}
+		return false;
+	}
+	if ((MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Flags & static_cast<unsigned>(CellFlag::BridgeHead))
+		!= 0) { // 0x565730; +0x140
+		// The foot code's copy of the bridge height (0x8B3DF4), one
+		// variable here.
+		coords.Z += Unsorted::BridgeHeight;
+	}
+	if (WhatAmI() == AbstractType::Unit) { // slot 11
+		// A unit's old locomotor lets go of its cells and is stopped on no
+		// track at the destination (the raised coordinates).
+		Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // +0x674; ILocomotion slot 39 with 0
+		Locomotor->Force_Track(-1, coords);                // ILocomotion slot 28
+		UnmarkAllOccupationBits(coords);                   // slot 61
+		FrozenStill = true;                                // +0x6B6
+	}
+	// Quirk kept: the destination is set and at once cleared again; the
+	// cell is set once more below.
+	SetDestination(MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), true); // slot 288
+	SetDestination(nullptr, true);
+	teleport->Link_To_Object(static_cast<ObjectClass *>(this)); // ILocomotion slot 3
+	piggy->Begin_Piggyback(Locomotor);                           // IPiggyback slot 3, the old locomotor
+	LocomotionClass * const old = Locomotor;
+	if (old != teleport) {
+		Locomotor = teleport;
+		teleport->AddRef();
+		if (old != nullptr) {
+			old->Release();
+		}
+	}
+	IsImmobilized = true;     // +0x27C
+	ChronoDestCoords = coords; // +0x288
+	SetDestination(MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), true); // slot 288
+	piggy->Release();
+	teleport->Release();
+	return true;
+}
+
 // gamemd 0x4D3810 FootClass::IsInSameZoneAsCoords(CoordStruct const &)
 bool FootClass::IsInSameZoneAsCoords(CoordStruct const & coords)
 {
@@ -846,3 +1006,81 @@ template int DynamicVectorClass<FootClass *>::FindItemIndex(FootClass * const &)
 template int VectorClass<FootClass *>::GetItemIndex(FootClass * const *) const;
 // gamemd 0x4E0240 VectorClass<FootClass *>::GetItem(int) const
 template FootClass * VectorClass<FootClass *>::GetItem(int) const;
+
+// gamemd 0x4DB260 FootClass::Limbo()
+bool FootClass::Limbo()
+{
+	if (!InLimbo && GetTechnoType() != nullptr) {
+		CellStruct const last = LastMapCoords; // +0x55C
+		for (int i = 0; i < 8; ++i) {
+			CellStruct const around = last + Unsorted::AdjacentCell[i & 7];
+			--MapClass::Instance.GetCellAt(around)->BlockedNeighbours; // +0x122, a byte that wraps
+		}
+		if (Unsorted::ScenarioInit == 0) { // 0xA8E7AC
+			StopMoving(); // slot 320
+		}
+		if (Locomotor != nullptr) { // +0x674; the E_POINTER raises after it are dead
+			Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39
+			Locomotor->Limbo(); // slot 44
+		}
+		MoveSoundAudioController.End(); // +0x544
+		if (GetTechnoType()->SensorsSight != 0) { // +0x5F0
+			RemoveSensorsAt(Jumpjet_NoCell); // slot 315 with the "no cell" value (0x8B3D88)
+		}
+		CellStruct flight;
+		CellStruct const * const lastFlight = GetLastFlightMapCoords(&flight); // slot 189
+		if (lastFlight->X != Jumpjet_NoCell.X || lastFlight->Y != Jumpjet_NoCell.Y) {
+			AircraftTrackerClass::Instance.Remove(this); // 0x887888
+		}
+	}
+	return TechnoClass::Limbo(); // 0x6F6AC0
+}
+
+#include "audio/vocclass.h"
+
+// gamemd 0x4DE630 FootClass::EnterAsPassenger(FootClass *)
+void FootClass::EnterAsPassenger(FootClass * passenger)
+{
+	TechnoClass::AddPassenger(passenger); // 0x710670
+	if (GetTechnoType()->Gunner && Passengers.NumPassengers == 1) { // slot 33; +0x805; +0x114
+		ReceiveGunner(passenger); // slot 309
+	}
+}
+
+// gamemd 0x4DE670 FootClass::RemovePassenger(FootClass *)
+void FootClass::RemovePassenger(FootClass * passenger)
+{
+	Passengers.RemovePassenger(passenger); // +0x114; 0x4734B0
+	if (passenger != nullptr && GetTechnoType()->LeaveTransportSound != -1) { // slot 33; +0x568
+		CoordStruct const where = Location; // +0x9C
+		VocClass::PlayAtPos(GetTechnoType()->LeaveTransportSound, where, 0); // 0x750E20
+	}
+	if (GetTechnoType()->Gunner && Passengers.NumPassengers == 0) { // +0x805
+		RemoveGunner(passenger); // slot 310
+	}
+}
+
+#include "anim/animclass.h"
+#include "runtime/math.h"
+#include "scenario/scenarioclass.h"
+
+// gamemd 0x629E90 FootClass::CreateWakes(CoordStruct)
+void FootClass::CreateWakes(CoordStruct coords)
+{
+	DirStruct const facing = PrimaryFacing.Current(); // +0x388; 0x4C93D0
+	// The facing less a quarter turn, times the double at 0x7E2810
+	// (-2 pi / 65534, a hair more than a step of 65536), negated.
+	double const angle =
+		-FPU::Chop_Multiply(static_cast<double>(static_cast<short>(facing.Raw) - 0x3FFF), -9.587672516830327e-05);
+	double const cosine = Math::cos(angle); // 0x4CAD00
+	double const sine = Math::sin(angle); // 0x4CACB0
+	for (int i = 0; i < 3; ++i) {
+		double const along = static_cast<double>(ScenarioClass::Instance->Random.RandomRanged(-180, 180)); // 0xA8B230 +0x218; 0x65C7E0
+		double const across = static_cast<double>(ScenarioClass::Instance->Random.RandomRanged(-64, 64));
+		int const dx = FPU::Ftol(FPU::Chop_Subtract(FPU::Chop_Multiply(along, cosine), FPU::Chop_Multiply(across, sine)));
+		int const dy = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(along, sine), FPU::Chop_Multiply(across, cosine)));
+		CoordStruct const where{coords.X + dx, coords.Y + dy, coords.Z};
+		// operator new(0x1C8); the animation lists itself.
+		new AnimClass(RulesClass::Instance->Wake, where, 0, 1, 0x600, 0, false); // +0x94; 0x421EA0
+	}
+}

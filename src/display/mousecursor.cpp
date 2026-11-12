@@ -1,5 +1,6 @@
 #include "display/displayclass.h"
 
+#include "beacon/beaconmanagerclass.h"
 #include "graphics/shpstruct.h"
 #include "house/houseclass.h"
 #include "runtime/systemtimer.h"
@@ -189,6 +190,70 @@ void DisplayClass::SetSellMode(int mode)
 		return;
 	}
 	SellMode = false;
+	RestoreCursor(); // slot 20
+}
+
+// gamemd 0x4AC820 DisplayClass::SetTogglePowerMode(int)
+void DisplayClass::SetTogglePowerMode(int mode)
+{
+	bool const now = PowerToggleMode; // +0x11B2
+	bool want = now;
+	if (mode == -1) {
+		want = !now;
+	} else if (mode == 0) {
+		want = false;
+	} else if (mode == 1) {
+		want = true;
+	}
+	if (want == now || CurrentBuildingType != nullptr) { // +0x11A8
+		return;
+	}
+	SetCursor(0, false); // slot 18
+	RepairMode = false;      // +0x11B0
+	SellMode = false;        // +0x11B1
+	PlanningMode = false;    // +0x11B3
+	PlaceBeaconMode = false; // +0x11B4
+	// The player (0xA83D4C) is read unchecked; no player owns nothing here.
+	if (want && HouseClass::CurrentPlayer != nullptr && HouseClass::CurrentPlayer->OwnedBuildings > 0) { // +0x2F0
+		PowerToggleMode = true;
+		MapClass::UnselectAll(); // 0x48DC90
+		return;
+	}
+	PowerToggleMode = false;
+	RestoreCursor(); // slot 20
+}
+
+// gamemd 0x4AC960 DisplayClass::SetPlaceBeaconMode(int)
+void DisplayClass::SetPlaceBeaconMode(int mode)
+{
+	bool want = RepairMode; // +0x11B0, quirk kept
+	if (mode == -1) {
+		want = !want;
+	} else if (mode == 0) {
+		want = false;
+	} else if (mode == 1) {
+		want = true;
+	}
+	if (want == PlaceBeaconMode || CurrentBuildingType != nullptr) { // +0x11B4; +0x11A8
+		return;
+	}
+	// The player (0xA83D4C) is read unchecked; with no player the mode
+	// cannot go on here.
+	if (want && (HouseClass::CurrentPlayer == nullptr
+			|| !BeaconManagerClass::Instance.CanPlaceBeacon(HouseClass::CurrentPlayer->ArrayIndex))) { // +0x30; 0x89C3B0, 0x430F30
+		want = false;
+	}
+	SellMode = false;        // +0x11B1
+	PowerToggleMode = false; // +0x11B2
+	PlanningMode = false;    // +0x11B3
+	RepairMode = false;      // +0x11B0
+	SetCursor(0, false); // slot 18
+	if (want) {
+		PlaceBeaconMode = true;
+		MapClass::UnselectAll(); // 0x48DC90
+		return;
+	}
+	PlaceBeaconMode = false;
 	RestoreCursor(); // slot 20
 }
 

@@ -2,6 +2,7 @@
 
 #include "foot/footclass.h"
 
+class BulletClass;
 class EBolt;
 class LightConvertClass;
 class UnitTypeClass;
@@ -96,9 +97,8 @@ public:
 	// gamemd 0x746CC0 UnitClass::CanAttackOnTheMove() const (?)
 	bool CanAttackOnTheMove() const override { return TechnoClass::CanAttackOnTheMove(); }
 
-	// Slot 73 (+0x124). Pure: the Unit vtable holds FootClass's body
-	// (0x4D3780), not converted.
-	bool Mark(MarkType mark) override = 0;
+	// Slot 73 (+0x124): the Unit vtable holds FootClass's body (0x4D3780),
+	// inherited.
 
 	// Slot 101 (+0x194). Pure: UnitClass's body (0x737430, 1,826 bytes) is
 	// not converted.
@@ -199,6 +199,108 @@ public:
 	// as leaving the map, it is stunned (slot 232) and destroyed (UnInit,
 	// slot 62). True when that happened.
 	bool UpdateEdgeOfWorld();
+
+	// Turns the turret and the body toward the target each frame: a Turret
+	// type's turret toward it (to the body's facing for a TurretLocked
+	// weapon), a Track-speed type without a turret only when standing and
+	// already facing it; a TurretSpins turret one step on; an idle turret
+	// (no target, GuardAreaTargetingDelay + 5 frames after the last shot,
+	// not bunkered) back toward its destination or the body. The flag at
+	// +0x6AF says the turret is still turning; TurretIsRotating is set.
+	void UpdateRotation();
+
+	// Each frame with a target and a primary weapon: why it cannot fire
+	// (slot 240) decides: a unit that may deploy to fire queues Unload;
+	// OK fires (slot 243; visceroids show their attack frame); FACING
+	// turns turret or body; ILLEGAL drops a healed target; CANT resets the
+	// spawns' target; RANGE uncloaks when close enough. Gattling types
+	// spin up or down, and TurretAnimFrame steps.
+	void UpdateFiring();
+
+	// A visceroid's own life: its body frame cycles, a small one looks
+	// for another small one in the eight cells around to merge with, and
+	// an idle one wanders to a random neighbouring cell (its last
+	// direction kept in unknown_int_6D4).
+	void UpdateVisceroid();
+
+	// The death blast: one of the type's Explosion animations (the last
+	// for an Explodes type with ammunition) and one of its DestroyAnim
+	// animations at the unit's location.
+	void Explode();
+
+	// Whether a full path search is worth it between two cells: true for a
+	// unit below the ground, cells in different zones, cells 12 or more
+	// apart (along the longer axis), either cell outside the usable area,
+	// or a trial search (AStarClass::AttemptPath, the unit's own zone kind
+	// Normal) of more than 15 steps; false for the same cell or
+	// neighbours.
+	bool AStarAttempt(CellStruct const & from, CellStruct const & to);
+
+	// A harvester's work in a frame on the cell under it: true while it has
+	// a destination; otherwise, a Harvester that is not full on Tiberium
+	// ground takes what it can (a Weeder takes veins instead, one unit at
+	// a time) and restarts its load animation (HarvesterLoadRate frames, a
+	// Weeder's three times as long); anything else stops the animation.
+	// True when something was taken.
+	bool Harvesting();
+
+	// Each frame: a unit of a DisguiseWhenStill type standing still and
+	// alone may take one of the rules' DefaultMirageDisguises when its
+	// blink timer has run out. Moving drops the disguise; so does an enemy
+	// infantryman in one of the eight cells around, looked for on seven
+	// frames of eight (not when the frame is a multiple of 8), which also
+	// restarts the timer with InfantryBlinkDisguiseTime. The
+	// mind control ring is hidden from other players while disguised.
+	void UpdateDisguise();
+
+	// Slot 265 (+0x424): a moving unit of a type that is not MobileFire
+	// holds its reload timer one frame; then TechnoClass's Reload.
+	void Reload() override;
+
+	// Slot 313 (+0x4E4): a DeployToFire type may always deploy; a computer
+	// unit whose type deploys into a TickTank building only when its
+	// target is a vehicle and the cell it stands on could be built on.
+	bool CanDeployNow() const override;
+
+	// Slot 243 (+0x3CC), YRpp Fire: TechnoClass's shot (a seam until that
+	// is converted) when the fire error is OK; then the reload starts for
+	// a magazine type, the firing frames start (unless a sync frame is
+	// due), a Scalable bullet is scaled, and a DisguiseWhenStill type
+	// restarts its blink timer at the weapon's DisguiseFakeBlinkTime. The
+	// bullet, or null. MERGE: slot 243 is not declared on TechnoClass; this
+	// is a plain member until it is (no class derives from UnitClass, so
+	// the slot always reaches this body for a vehicle).
+	BulletClass * Fire(AbstractClass * target, int weaponIndex);
+
+	// A SimpleDeployer's deploy, one step per call: a unit in the air
+	// stays as it is unless its type has DeployToLand; otherwise the
+	// type's DeployingAnim plays (made on the first call) and the unit
+	// counts as Deployed once the body animation reached its end; without
+	// such an animation at once. DeploySound plays on every call that gets
+	// that far.
+	void Deploy();
+
+	// The way back: the DeployingAnim backwards, then not Deployed; a
+	// DeployToLand unit then heads for a free cell nearby. A disguise
+	// ends; UndeploySound plays on every call.
+	void Undeploy();
+
+	// For a type that deploys into a building: whether the building fits
+	// where the unit stands (true; also for a type without one); else the
+	// unit heads for the first of 36 cells around it where the building
+	// fits (false). A construction yard of a house flagged ShipYardConst
+	// looks for a place by a shore instead. A computer unit left without a
+	// destination scatters.
+	bool GotoClearSpot();
+
+	// Slot 93 (+0x174), YRpp Scatter: a unit that may scatter (not
+	// teleporting, its mission allows it unless `ignoreMission`, not
+	// turning, not heading anywhere unless `ignoreDestination`, not
+	// (un)deploying, its locomotor powered) moves aside: to the nearest
+	// free cell for the zero position; else to a neighbouring cell away
+	// from `coords` (or the way it faces), one in sight and not a bridge
+	// head preferred, as a Move mission.
+	void Scatter(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination) override;
 
 	// Slot 195 (+0x30C). The entry is a jump to TechnoClass's body.
 	// gamemd 0x740EE0 UnitClass::GetCrew() const

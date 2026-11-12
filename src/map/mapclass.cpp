@@ -1242,6 +1242,49 @@ void MapClass::UnselectAll()
 	BeaconManagerClass::Instance.DeselectAll(); // a tail jump in the original
 }
 
+// gamemd 0x4AE290 MapClass::CenterMap()
+void MapClass::CenterMap()
+{
+	DynamicVectorClass<ObjectClass *> const & selected = ObjectClass::CurrentObjects; // 0xA8ECB8 (Items 0xA8ECBC, Count 0xA8ECC8)
+	int const count = selected.Count;
+	if (count <= 0) {
+		return;
+	}
+	// The sums wrap as the 32-bit adds do.
+	auto const add = [](int a, int b) {
+		return static_cast<int>(static_cast<unsigned>(a) + static_cast<unsigned>(b));
+	};
+	auto const subtract = [](int a, int b) {
+		return static_cast<int>(static_cast<unsigned>(a) - static_cast<unsigned>(b));
+	};
+	CoordStruct sum{0, 0, 0};
+	for (int i = 0; i < count; ++i) {
+		CoordStruct const & at = selected.Items[i]->Location; // +0x9C
+		sum = CoordStruct{add(sum.X, at.X), add(sum.Y, at.Y), add(sum.Z, at.Z)};
+	}
+	CoordStruct center{sum.X / count, sum.Y / count, sum.Z / count};
+	if (count > 2) {
+		CoordStruct farthest{0, 0, 0};
+		int longest = 0;
+		for (int i = 0; i < count; ++i) {
+			CoordStruct const & at = selected.Items[i]->Location;
+			Vector3D<int> const difference{subtract(center.X, at.X), subtract(center.Y, at.Y),
+				subtract(center.Z, at.Z)}; // 0x41C230
+			int const length = Math::Length(difference); // 0x41C380
+			if (length > longest) {
+				longest = length;
+				farthest = at;
+			}
+		}
+		// count - 1 is never 0 here; the executable still tests it and
+		// gives (0, 0, 0) then.
+		int const rest = count - 1;
+		center = CoordStruct{subtract(sum.X, farthest.X) / rest, subtract(sum.Y, farthest.Y) / rest,
+			subtract(sum.Z, farthest.Z) / rest};
+	}
+	TacticalClass::Instance->SetTacticalPosition(&center); // 0x887324; 0x6D6070
+}
+
 // gamemd 0x5865F0 MapClass::RevealCheck(CellClass *, HouseClass *, bool)
 void MapClass::RevealCheck(CellClass * cell, HouseClass * house, bool refreshRadar)
 {
@@ -1672,7 +1715,6 @@ void MapClass::AllocateCells()
 
 #include "cell/cellclass.h"
 #include "game/game.h"
-#include "pending/seams_middle.h"
 
 // gamemd 0x565B00 MapClass::DestructCells() (?)
 void MapClass::DestructCells()
@@ -1687,7 +1729,7 @@ void MapClass::DestructCells()
 	for (int i = 0; i < Cells.Capacity; ++i) {
 		CellClass * const cell = Cells.Items[i];
 		if (cell != nullptr) {
-			Seam::CellClass_DeletingDestructor(cell, 1u); // slot 8 (+0x20)
+			delete cell; // slot 8 (+0x20), flag 1
 			Cells.Items[i] = nullptr;
 		}
 	}
@@ -2176,7 +2218,7 @@ CellStruct * MapClass::NearestTileCell(CellStruct * result, CellStruct const & c
 		return result;
 	}
 	// The cell's place in its tile (the byte at +0x11A).
-	int const place = static_cast<unsigned char>(where->Height);
+	int const place = static_cast<unsigned char>(where->SubTileIndex);
 	short const originX = static_cast<short>(cell.X - static_cast<short>(place % across));
 	short const originY = static_cast<short>(cell.Y - static_cast<short>(place / across));
 	for (int row = 0; row < down; ++row) {

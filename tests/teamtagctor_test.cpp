@@ -14,6 +14,7 @@
 #include "trigger/tagtypeclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 #include <vector>
@@ -39,6 +40,10 @@ bool Last(DynamicVectorClass<AbstractClass *> const & list, AbstractClass const 
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	static ScenarioClass scenario;
 	ScenarioClass::Instance = &scenario;
 	Unsorted::CurrentFrame = 321;
@@ -145,6 +150,9 @@ int main()
 
 	MapClass::Instance.CellItems = nullptr;
 	ScenarioClass::Instance = nullptr;
+	// The tag type's destructor (wave 12t) deletes its chain: the static
+	// trigger types are unlinked first.
+	tagType.FirstTrigger = nullptr;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

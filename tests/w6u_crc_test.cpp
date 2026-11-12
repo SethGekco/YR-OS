@@ -25,6 +25,7 @@
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 
@@ -53,6 +54,10 @@ unsigned Sum(T const & object)
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	int const savedFrame = Unsorted::CurrentFrame;
 	Unsorted::CurrentFrame = 1000;
 

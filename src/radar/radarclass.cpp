@@ -157,7 +157,7 @@ bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bo
 bool RadarClass::MapCell(CellStruct * cell, HouseClass * house)
 {
 	// MERGE: `this` in the executable (the Map object).
-	return Seam::DisplayClass_MapCell(&DisplayClass::Instance, cell, house) != false; // 0x4A9890
+	return DisplayClass::Instance.MapCell(cell, house) != false; // 0x4A9890
 }
 
 #include "runtime/fpu.h"
@@ -512,4 +512,115 @@ void RadarClass::sub_656150()
 DynamicVectorClass<Point2D> * RadarClass::GetFoundationPixels(BuildingTypeClass const * type)
 {
 	return &FoundationTypePixels[static_cast<int>(type->Shape)]; // +0x1278 (0xC5 * 0x18); type +0xEF0
+}
+
+#include "cell/cellclass.h"
+#include "runtime/pending.h"
+
+#include <new>
+
+// 0x6558B0 is a label inside the code, not a function of the ledger; its
+// bytes: mov edx,[ecx+8]; eax = edx * 64 - edx, * 4 - edx; + [ecx+4].
+unsigned RadarClass::TrackHash(TrackedObject const & key)
+{
+	unsigned const y = static_cast<unsigned>(key.Position.Y); // +0x08
+	return static_cast<unsigned>(key.Position.X) + y * 251u;  // +0x04
+}
+
+// gamemd 0x654490 RadarClass::SetVisibleRect(RectangleStruct const &)
+void RadarClass::SetVisibleRect(RectangleStruct const & rect)
+{
+	// MERGE: the map layer's body and fields are MapClass::Instance's, the
+	// same object as this one in the executable.
+	MapClass & map = MapClass::Instance;
+	map.SetVisibleRect(rect); // 0x567230
+	unknown_rect_149C.Height = 0;     // +0x14A8
+	unknown_rect_149C.Y = 10000;      // +0x14A0
+	unknown_rect_149C.X = 10000;      // +0x149C
+	// 16-bit sums (the original keeps them in words and sign-extends them).
+	short const a = static_cast<short>(map.VisibleRect.X + map.VisibleRect.Y + 1);                     // +0xFC, +0x100
+	short const b = static_cast<short>(map.MapRect.Width - map.VisibleRect.X + map.VisibleRect.Y);    // +0xF4
+	unknown_rect_149C.Width = 0;      // +0x14A4
+	short const lessOne = static_cast<short>(map.VisibleRect.Width - 1);                               // +0x104
+	short const oneLess = static_cast<short>(1 - map.VisibleRect.Width);
+	unknown_1498 = -1;                // +0x1498
+	unknown_1494 = static_cast<short>(a + lessOne) - static_cast<short>(b + oneLess); // +0x1494
+	unknown_1490 = b - a;             // +0x1490
+	map.CellIteratorReset(); // 0x578350, on the global map
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		CellStruct const where = cell->MapCoords; // +0x24
+		if (!map.IsWithinUsableArea(where, true)) { // 0x578460
+			continue;
+		}
+		if (unknown_1498 == -1) {
+			unknown_1498 = where.Y + where.X;
+		}
+		int column = unknown_1490 - where.Y + where.X;
+		int const row = where.Y - unknown_1498 + where.X;
+		int width = 2;
+		if (column == -1) {
+			column = 0;
+			width = 1;
+		}
+		else if (column == map.VisibleRect.Width * 2 - 1) { // +0x104
+			width = 1;
+		}
+		// Quirk kept: moving the left (top) edge does not widen the
+		// rectangle, so its right (bottom) edge comes in with it.
+		if (column < unknown_rect_149C.X) {
+			unknown_rect_149C.X = column;
+		}
+		else if (unknown_rect_149C.Width + unknown_rect_149C.X < width + column) {
+			unknown_rect_149C.Width = width - unknown_rect_149C.X + column;
+		}
+		if (row < unknown_rect_149C.Y) {
+			unknown_rect_149C.Y = row;
+		}
+		else if (unknown_rect_149C.Y + unknown_rect_149C.Height < row + 1) {
+			unknown_rect_149C.Height = row - unknown_rect_149C.Y + 1;
+		}
+	}
+}
+
+// pending 0x654650 RadarClass::sub_654650()
+void RadarClass::sub_654650()
+{
+	Pending::Call<void>(0x654650, this);
+}
+
+// gamemd 0x655990 RadarClass::sub_655990()
+void RadarClass::sub_655990()
+{
+	TrackTable * table = unknown_1258; // +0x1258
+	if (table != nullptr) {
+		// The buckets' vector deleting destructor (slot 0 with 3), then
+		// the table's block (0x7C8B3D).
+		delete[] table->Buckets;
+		delete table;
+	}
+	table = new (std::nothrow) TrackTable;
+	if (table != nullptr) {
+		table->BucketHashFunction = &TrackHash; // 0x6558B0
+		table->BucketCount = 0x100;
+		table->BucketGrowthStep = 10;
+		// new[] of 0x100 vectors (a count word before them, 0x1804
+		// bytes), each made by 0x658DE0 with no capacity and no storage:
+		// the default DynamicVectorClass (growing by 10).
+		table->Buckets = new (std::nothrow) DynamicVectorClass<TrackedObject>[0x100];
+		// Each bucket then grows by the table's step. Without the buckets
+		// the original writes the step through a null pointer; nothing
+		// is written here then.
+		if (table->Buckets != nullptr) {
+			for (int i = 0; i < table->BucketCount; ++i) { // the count read anew each time
+				table->Buckets[i].CapacityIncrement = table->BucketGrowthStep; // +0x14
+			}
+		}
+	}
+	unknown_1258 = table;
+	// On the global map (ECX = 0x87F7E8), with its own VisibleRect.
+	Instance.SetVisibleRect(MapClass::Instance.VisibleRect); // 0x654490; 0x87F8E4
+	sub_654650(); // 0x654650
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88, read anew each time
+		TechnoClass::Array.Items[i]->IsRadarTracked = false; // 0xA8EC7C; +0x423
+	}
 }

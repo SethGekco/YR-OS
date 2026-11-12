@@ -148,6 +148,13 @@ public:
 	// water, so the next PlayAnim plays no splash.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 53 (+0xD4): the locomotor stops the movement animation
+	// (ILocomotion slot 43), the water state (unknown_int_6E8) becomes 2,
+	// the infantry stops crawling and its sequence is Ready; then
+	// FootClass's body. Deliberate change: without a locomotor the
+	// executable raises E_POINTER; here the call is skipped.
+	bool Limbo() override;
+
 	// Slot 320 (+0x500): back to the rest sequence (Deployed while one of
 	// the four deployed sequences plays, Prone when Crawling, else Ready;
 	// through PlayAnim, not forced), then whether the cell it stands on
@@ -155,6 +162,17 @@ public:
 	// cell's level and `alt` on) is kept in unknown_bool_6DC, and
 	// FootClass's body stops the locomotor.
 	void StopMoving() override;
+
+	// Slot 322 (+0x508): FootClass's chrono warp in another order. The
+	// same five refusals; then the old locomotor lets go of its cells,
+	// the soldier lets go of its sub-cell (both at the coordinates as
+	// given), is frozen, heads for the cell and its locomotor is sent
+	// there at once; only then is the teleport locomotor made, the bridge
+	// head's height added, the piggy-back begun, the soldier immobilized
+	// with the raised coordinates as its destination, and the teleport
+	// locomotor lets go of the cells too. No clearing of the destination
+	// in between.
+	bool ChronoWarpTo(CoordStruct coords) override;
 
 	// FootClass slots (YRpp's names), nothing in FootClass's own bodies.
 	//

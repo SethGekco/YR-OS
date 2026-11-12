@@ -128,7 +128,7 @@ long TubeClass::Load(IStream * stream)
 	// The AbstractClass constructor 0x410170 in place, then the tube's
 	// vtables (the language's part here).
 	UniqueID = -1;          // +0x10
-	Unknown18 = 0;          // +0x18
+	Unknown18 = nullptr;    // +0x18
 	RefCount = 0;           // +0x1C
 	Dirty = false;          // +0x20
 	AbstractFlags &= 0xF8;  // +0x14

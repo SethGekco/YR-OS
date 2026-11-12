@@ -128,6 +128,23 @@ public:
 	// cell's own picture changed or it was fogged before.
 	bool MapCellFoggedness(CellStruct const * cell, HouseClass * house);
 
+	// Slot 36 of the map object's vtable as DisplayClass has it (YRpp
+	// MapCell; the layers above answer through RadarClass::MapCell, which
+	// forwards here): the cell at `cell` is mapped for `house`. It gains
+	// EdgeRevealed and Mapped (and loses IsPlot), and its shroud and fog
+	// pictures are worked out again (a clear shroud picture sets AltFlags
+	// NoFog, a clear fog picture CenterRevealed); then the shroud and the
+	// fog pictures of the eight cells around it, each as MapCellFoggedness
+	// does for the fog (a neighbour left with nothing covered around it is
+	// mapped in turn when it was not yet, else gets its clear flag and the
+	// pictures of its own eight neighbours again; an edge picture on a
+	// neighbour not yet mapped maps it). When anything of its own changed,
+	// or it was not uncovered and mapped before, MapClass::RevealCheck
+	// runs; with fog of war on, a cell uncovered for the first time loses
+	// its fog (CellClass::CleanFog). Answers whether anything of its own
+	// changed or it was hidden before.
+	bool MapCell(CellStruct const * cell, HouseClass * house);
+
 	// The copy SetActiveFoundationCopy keeps (the 50 cells at 0x8A0298;
 	// YRpp: "limited to 50 [!] cells").
 	static CellStruct FoundationCopyBuffer[50];
@@ -177,6 +194,20 @@ public:
 	// The repair cursor mode, likewise (the other modes are switched off
 	// before the default cursor is set).
 	void SetRepairMode(int mode);
+
+	// The power toggle cursor mode, as the sell mode (the default cursor
+	// set before the other modes are switched off).
+	void SetTogglePowerMode(int mode);
+
+	// The beacon placing mode: -1 toggles, 0 off, 1 on, any other value
+	// keeps, all from RepairMode (quirk kept: the repair mode is read where
+	// the beacon mode is meant), then compared with PlaceBeaconMode.
+	// Nothing happens when that changes nothing or while a building is
+	// being placed. Switching on needs the player's house to have a beacon
+	// left (BeaconManagerClass::CanPlaceBeacon); without one it switches
+	// off. The other modes go off, the default cursor is set (slot 18);
+	// on: everything is deselected; off: the cursor is restored (slot 20).
+	void SetPlaceBeaconMode(int mode);
 
 	// (?) Every techno on the map looks around again, for the player.
 	// TechnoClass::Array is walked up to the count it had at the start;

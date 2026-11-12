@@ -1,7 +1,6 @@
 #include "pending/seams_execute.h"
 
 #include "runtime/pending.h"
-#include "scenario/scenarioclass.h"
 
 namespace Seam {
 
@@ -9,26 +8,6 @@ namespace Seam {
 void GScreenClass_Render(MapClass * self)
 {
 	Pending::Call<void>(0x4F4480, self);
-}
-
-// pending 0x655990 RadarClass::sub_655990()
-void RadarClass_sub_655990(RadarClass * self)
-{
-	Pending::Call<void>(0x655990, self);
-}
-
-// Not a seam any more: 0x53AD00 is converted (scenario/scenarioclass.cpp).
-// The middle range's supereffects.cpp still calls this name; it forwards
-// to the real function until that caller is switched.
-void ScenarioClass_RecalcLighting(int red, int green, int blue, bool tint)
-{
-	ScenarioClass::RecalcLighting(red, green, blue, tint);
-}
-
-// pending 0x53B460 ChronoScreenEffect::Start(int)
-void ChronoScreenEffect_Start(int duration)
-{
-	Pending::Call<void>(0x53B460, duration);
 }
 
 // pending 0x65D8E0 sub_65D8E0(TeamTypeClass *, int)

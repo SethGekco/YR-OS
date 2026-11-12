@@ -4,15 +4,18 @@
 // VERIFIES 0x556D40 (LineTrail::UpdateAll)
 // VERIFIES 0x50E3A0 (HouseClass::CoordAlong)
 //
-// Expected values by hand from the disassembly. The trail drawing
-// (0x556C00) is pending; the test's handler records the trails drawn.
+// Expected values by hand from the disassembly. The trails drawn are seen
+// through the Composite surface's Lock: with no ZBuffer the line drawer
+// stops right after it, once per line, at the line's left end (the drawing
+// itself, 0x556C00, is verified by w12a_linetrail_test).
 // CoordAlong's cases read only exact or well-separated entries of the
 // executable's float sine table (separately verified): index 0 (0),
 // 0x800 (1), 0x400 and 0xC00 (both float sin(pi/4), 0.70710677), 0x17FF
 // and 0x1FFF (float -cos and -sin of 2 pi / 8192).
+#include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "linetrail/linetrail.h"
-#include "runtime/pending.h"
+#include "tactical/tacticalclass.h"
 #include "fakes.h"
 
 #include <cstdio>
@@ -33,6 +36,32 @@ void Check(char const * what, bool ok)
 bool Same(CoordStruct const & a, CoordStruct const & b)
 {
 	return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+}
+
+// The Composite surface: records where each line locks it.
+struct TrailSurface : Surface
+{
+	TrailSurface() : Surface(640, 400) {}
+	void * Lock(int x, int y) override
+	{
+		Locks.push_back(Point2D{x, y});
+		return nullptr;
+	}
+	bool Unlock() override { return true; }
+	std::vector<Point2D> Locks;
+};
+
+bool Locked(TrailSurface const & surface, std::vector<Point2D> const & expected)
+{
+	if (surface.Locks.size() != expected.size()) {
+		return false;
+	}
+	for (std::size_t i = 0; i < expected.size(); ++i) {
+		if (surface.Locks[i].X != expected[i].X || surface.Locks[i].Y != expected[i].Y) {
+			return false;
+		}
+	}
+	return true;
 }
 
 void TestUpdate()
@@ -98,15 +127,34 @@ void TestUpdate()
 void TestUpdateAll()
 {
 	int const before = LineTrail::Array.Count;
+	static TacticalClass tactical;
+	tactical.TacticalPos = Point2D{0, 0};
+	TacticalClass * const savedTactical = TacticalClass::Instance;
+	TacticalClass::Instance = &tactical;
+	double const savedFactor = TacticalClass::HeightToPixelFactor;
+	TacticalClass::HeightToPixelFactor = 0.0;
+	RectangleStruct const savedView = DSurface::ViewBounds;
+	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};
+	TrailSurface composite;
+	Surface * const savedComposite = DSurface::Composite;
+	DSurface::Composite = &composite;
+
+	// Client points (x * 60 / 2 - y * 60 / 2, x * 30 / 2 + y * 30 / 2, each
+	// / 256): the owner's (2560, 2560) is (0, 300), a's old node (2560, 0)
+	// is (300, 150); c's nodes (1280, 1280) and (2560, 1280) are (0, 150)
+	// and (150, 225).
 	FakeObject owner;
-	owner.Location = CoordStruct{7, 8, 9};
-	LineTrail * const a = new LineTrail; // owned: kept and drawn
+	owner.Location = CoordStruct{2560, 2560, 0};
+	LineTrail * const a = new LineTrail; // owned: kept and drawn, its new node to its old one
 	LineTrail * const b = new LineTrail; // ownerless, newest at 10: fades to 0, removed
-	LineTrail * const c = new LineTrail; // ownerless, newest at 200: drawn
-	LineTrail * const d = new LineTrail; // owned, newest at 0 after the update: kept
+	LineTrail * const c = new LineTrail; // ownerless, newest at 200: drawn to its next node
+	LineTrail * const d = new LineTrail; // owned, newest at 0 after the update: kept, nothing drawn
 	a->Owner = &owner;
+	a->Trails[0].Position = CoordStruct{2560, 0, 0};
 	b->Trails[0].Value = 10;
 	c->Trails[0].Value = 200;
+	c->Trails[0].Position = CoordStruct{1280, 1280, 0};
+	c->Trails[1].Position = CoordStruct{2560, 1280, 0};
 	d->Owner = &owner;
 	d->Decrement = 0x100;
 	LineTrail::Array.Count = before;
@@ -116,11 +164,9 @@ void TestUpdateAll()
 	LineTrail::Array.AddItem(c);
 	LineTrail::Array.AddItem(d);
 
-	std::vector<LineTrail *> drawn;
-	Pending::Handler draw(0x556C00, [&](LineTrail * self) { drawn.push_back(self); });
 	LineTrail::UpdateAll();
-	Check("all: drawn from the last, past the removed one and the null",
-		drawn.size() == 3 && drawn[0] == d && drawn[1] == c && drawn[2] == a);
+	Check("all: drawn from the last, past the removed one and the null (c's line, then a's)",
+		Locked(composite, {{0, 150}, {0, 300}}));
 	Check("all: b taken out", LineTrail::Array.Count == before + 4 && LineTrail::Array.Items[before] == a
 		&& LineTrail::Array.Items[before + 1] == nullptr && LineTrail::Array.Items[before + 2] == c
 		&& LineTrail::Array.Items[before + 3] == d);
@@ -129,17 +175,21 @@ void TestUpdateAll()
 
 	// c fades out over more frames, then goes too; the owned ones stay.
 	c->Decrement = 100;
-	drawn.clear();
+	composite.Locks.clear();
 	LineTrail::UpdateAll();
-	Check("all: c at 84, drawn", drawn.size() == 3 && c->Trails[0].Value == 84);
-	drawn.clear();
+	Check("all: c at 84, drawn", Locked(composite, {{0, 150}, {0, 300}}) && c->Trails[0].Value == 84);
+	composite.Locks.clear();
 	LineTrail::UpdateAll();
-	Check("all: c gone", drawn.size() == 2 && drawn[0] == d && drawn[1] == a && LineTrail::Array.Count == before + 3
+	Check("all: c gone", Locked(composite, {{0, 300}}) && LineTrail::Array.Count == before + 3
 		&& LineTrail::Array.Items[before + 2] == d);
 
 	LineTrail::Array.Count = before;
 	delete a;
 	delete d;
+	DSurface::Composite = savedComposite;
+	DSurface::ViewBounds = savedView;
+	TacticalClass::HeightToPixelFactor = savedFactor;
+	TacticalClass::Instance = savedTactical;
 }
 
 void TestCoordAlong()

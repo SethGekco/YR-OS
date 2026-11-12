@@ -1,0 +1,605 @@
+// VERIFIES 0x736990
+// VERIFIES 0x736CA0
+// VERIFIES 0x736D50
+// VERIFIES 0x736DF0
+// VERIFIES 0x737180
+// VERIFIES 0x738680
+// VERIFIES 0x741340
+// Expected values by hand from the pseudocode and the disassembly: a
+// vehicle's turret and body turning (UpdateRotation 0x736990), the reload
+// held while moving (slot 265, 0x736CA0), may-deploy-now (slot 313,
+// 0x736D50), the firing step per fire error (UpdateFiring 0x736DF0, the
+// error scripted through slot 240), the visceroid's frames, merging and
+// wandering (0x737180, the cell question of slot 107 scripted), the death
+// blast's animations (Explode 0x738680) and the vehicle's shot (slot 243,
+// 0x741340, around the TechnoClass::Fire seam 0x6FDD50). Random draws are
+// predicted with a copy of the scenario's generator. Directions: east of a
+// unit is 0x3FFF (GetTargetDirection, converted: angle 0 chopped).
+#include "w12n_common.h"
+
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "ground/groundtype.h"
+#include "house/houseclass.h"
+#include "runtime/pending.h"
+#include "types/warheadtypeclass.h"
+#include "types/weapontypeclass.h"
+
+using namespace W12n;
+
+namespace {
+
+World * world = nullptr;
+
+struct Things
+{
+	HouseClass House;
+	HouseClass Enemy;
+	UnitTypeClass Type;
+	UnitTypeClass TargetType;
+	WeaponTypeClass Weapon;
+	WarheadTypeClass Warhead;
+	BulletTypeClass Bullet;
+	Vehicle Unit;
+	Vehicle Target;
+	Motor Loco;
+};
+
+// A unit at (5, 5) with a turret type and a weapon, a vehicle at (6, 5)
+// as its target, facings at 0 that turn 4 steps a frame.
+void Arm(Things & t)
+{
+	t.House.ArrayIndex = 0;
+	t.Enemy.ArrayIndex = 1;
+	t.Weapon = WeaponTypeClass{};
+	t.Weapon.Projectile = &t.Bullet;
+	t.Weapon.Warhead = &t.Warhead;
+	t.Weapon.Range = 1024;
+	t.Weapon.Damage = 50;
+	t.Weapon.Burst = 1;
+	t.Type.Weapon[0].WeaponType = &t.Weapon;
+	t.Type.Weapon[0].TurretLocked = false;
+	t.Type.Weapon[1].WeaponType = nullptr;
+	t.Type.Strength = 100;
+	t.Type.Turret = true;
+	t.Type.TurretSpins = false;
+	t.Type.SpeedType = 2;
+	t.TargetType.Strength = 100;
+	t.Unit.Type = &t.Type;
+	t.Unit.Owner = &t.House;
+	t.Unit.Locomotor = &t.Loco;
+	t.Unit.Ammo = -1;
+	Place(t.Unit, Centre(5, 5));
+	t.Target.Type = &t.TargetType;
+	t.Target.Owner = &t.Enemy;
+	Place(t.Target, Centre(6, 5));
+	t.Unit.Target = &t.Target;
+	t.Unit.Destination = nullptr;
+	t.Unit.unknown_bool_6AF = false;
+	t.Unit.PrimaryFacing = FacingClass(4);
+	t.Unit.SecondaryFacing = FacingClass(4);
+	t.Unit.LastFireBulletFrame = 0;
+	t.Unit.BunkerLinkedItem = nullptr;
+	t.Loco.Moving = false;
+}
+
+void TestRotation(Things & t)
+{
+	Arm(t);
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: turret toward the target", Desired(t.Unit.SecondaryFacing), 0x3FFF);
+	CheckIs("rotation: body left alone", Desired(t.Unit.PrimaryFacing), 0);
+	Check("rotation: the turret turns", t.Unit.unknown_bool_6AF && t.Unit.TurretIsRotating == 1);
+
+	Arm(t);
+	t.Type.Weapon[0].TurretLocked = true;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x1000));
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: a locked turret follows the body", Desired(t.Unit.SecondaryFacing), 0x1000);
+	t.Type.Weapon[0].TurretLocked = false;
+
+	Arm(t);
+	t.Weapon.OmniFire = true;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: an OmniFire weapon leaves the turret", Desired(t.Unit.SecondaryFacing), 0);
+	Check("rotation: not turning", !t.Unit.unknown_bool_6AF && t.Unit.TurretIsRotating == 0);
+	t.Weapon.OmniFire = false;
+
+	Arm(t);
+	t.Unit.unknown_bool_6AF = true;
+	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: flag at +0x6AF skips the target", Desired(t.Unit.SecondaryFacing), 0);
+	Check("rotation: the flag clears", !t.Unit.unknown_bool_6AF);
+
+	// No turret, Track speed: the body is told only what it already does.
+	Arm(t);
+	t.Type.Turret = false;
+	t.Type.SpeedType = 1;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x3FFF));
+	t.Unit.PrimaryFacing.SetDesired(Dir(0x3FFF));
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: tracked, facing it already", Desired(t.Unit.PrimaryFacing), 0x3FFF);
+	Arm(t);
+	t.Type.Turret = false;
+	t.Type.SpeedType = 1;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x2000));
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: tracked, facing elsewhere: no turn", Desired(t.Unit.PrimaryFacing), 0x2000);
+	Check("rotation: no turret, TurretIsRotating untouched", t.Unit.TurretIsRotating == 0);
+	t.Type.Turret = true;
+	t.Type.SpeedType = 2;
+
+	// TurretSpins: one eighth on from where the turret points.
+	Arm(t);
+	t.Type.TurretSpins = true;
+	t.Unit.SecondaryFacing.SetCurrent(Dir(0x1234));
+	t.Unit.UpdateRotation();
+	// ((0x1234 >> 7) + 1) >> 1 = 0x12; + 8 = 0x1A; << 8.
+	CheckIs("rotation: spinning turret", Desired(t.Unit.SecondaryFacing), 0x1A00);
+	t.Type.TurretSpins = false;
+
+	// An idle turret: back toward the destination, else the body.
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.Destination = &t.Target;
+	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 5;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: idle turret toward the destination", Desired(t.Unit.SecondaryFacing), 0x3FFF);
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 5;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: idle turret toward the body", Desired(t.Unit.SecondaryFacing), 0x3000);
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+	t.Unit.LastFireBulletFrame = Unsorted::CurrentFrame - 4;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: shot too recently", Desired(t.Unit.SecondaryFacing), 0);
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.Destination = &t.Target;
+	t.Unit.IsAttackedByLocomotor = true;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: held by a magnetron", Desired(t.Unit.SecondaryFacing), 0);
+	t.Unit.IsAttackedByLocomotor = false;
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Unit.PrimaryFacing.SetCurrent(Dir(0x3000));
+	t.Type.IsSimpleDeployer = true;
+	t.Unit.Deployed = true;
+	t.Unit.UpdateRotation();
+	CheckIs("rotation: a deployed simple deployer", Desired(t.Unit.SecondaryFacing), 0);
+	t.Type.IsSimpleDeployer = false;
+	t.Unit.Deployed = false;
+}
+
+void TestReload(Things & t)
+{
+	Arm(t);
+	t.Type.Ammo = -1;
+	t.Loco.Moving = true;
+	t.Unit.ReloadTimer.StartTime = Unsorted::CurrentFrame - 10;
+	t.Unit.ReloadTimer.TimeLeft = 20;
+	t.Unit.Reload();
+	Check("reload: moving holds one frame", t.Unit.ReloadTimer.StartTime == Unsorted::CurrentFrame
+		&& t.Unit.ReloadTimer.TimeLeft == 11);
+	t.Unit.ReloadTimer.StartTime = -1;
+	t.Unit.ReloadTimer.TimeLeft = 7;
+	t.Unit.Reload();
+	Check("reload: a stopped timer starts", t.Unit.ReloadTimer.StartTime == Unsorted::CurrentFrame
+		&& t.Unit.ReloadTimer.TimeLeft == 8);
+	t.Unit.ReloadTimer.StartTime = Unsorted::CurrentFrame - 50;
+	t.Unit.ReloadTimer.TimeLeft = 20;
+	t.Unit.Reload();
+	Check("reload: run out, left alone", t.Unit.ReloadTimer.StartTime == Unsorted::CurrentFrame - 50
+		&& t.Unit.ReloadTimer.TimeLeft == 20);
+	t.Type.MobileFire = true;
+	t.Unit.ReloadTimer.StartTime = Unsorted::CurrentFrame - 10;
+	t.Unit.Reload();
+	CheckIs("reload: MobileFire", t.Unit.ReloadTimer.StartTime, Unsorted::CurrentFrame - 10);
+	t.Type.MobileFire = false;
+	t.Loco.Moving = false;
+	t.Unit.Reload();
+	CheckIs("reload: standing", t.Unit.ReloadTimer.StartTime, Unsorted::CurrentFrame - 10);
+}
+
+void TestCanDeploy(Things & t)
+{
+	Arm(t);
+	static BuildingTypeClass tickTank;
+	tickTank.TickTank = true;
+	t.Type.DeployToFire = true;
+	Check("deploy now: DeployToFire", t.Unit.CanDeployNow());
+	t.Type.DeployToFire = false;
+	Check("deploy now: nothing to deploy into", !t.Unit.CanDeployNow());
+	t.Type.DeploysInto = &tickTank;
+	t.House.IsHumanPlayer = false;
+	bool const buildable = GroundType::Array[static_cast<int>(LandType::Clear)].Buildable;
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = true;
+	Check("deploy now: a computer's tick tank at a vehicle", t.Unit.CanDeployNow());
+	world->At(5, 5).SlopeIndex = 2;
+	Check("deploy now: not on a slope", !t.Unit.CanDeployNow());
+	world->At(5, 5).SlopeIndex = 0;
+	t.Unit.Target = world->Pointers[5 * 0x200 + 6];
+	Check("deploy now: not at a cell", !t.Unit.CanDeployNow());
+	t.Unit.Target = &t.Target;
+	t.House.IsHumanPlayer = true;
+	Check("deploy now: not a human's", !t.Unit.CanDeployNow());
+	t.House.IsHumanPlayer = false;
+	tickTank.TickTank = false;
+	Check("deploy now: not a tick tank", !t.Unit.CanDeployNow());
+	GroundType::Array[static_cast<int>(LandType::Clear)].Buildable = buildable;
+	t.Type.DeploysInto = nullptr;
+}
+
+void TestFiring(Things & t)
+{
+	int fired = 0;
+	Pending::Handler fire(0x6FDD50, [&fired](TechnoClass *, AbstractClass *, int) -> BulletClass * {
+		++fired;
+		return nullptr;
+	});
+
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 0;
+	t.Unit.TurretAnimFrame = 0;
+	t.Unit.IsFiring = true;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: OK fires once", fired, 1);
+	Check("firing: OK clears IsFiring", !t.Unit.IsFiring);
+	CheckIs("firing: OK steps the turret frame", t.Unit.TurretAnimFrame, 1);
+
+	t.Type.unknown_E10 = true;
+	t.Unit.IsFiring = true;
+	t.Unit.UpdateFiring();
+	Check("firing: flag at +0xE10 keeps IsFiring", t.Unit.IsFiring);
+	t.Type.unknown_E10 = false;
+
+	// A visceroid shows its attack frame for the eighth it faces.
+	t.Type.SmallVisceroid = true;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: visceroid frame east", t.Unit.Animation.Value, 110);
+	Check("firing: visceroid frame timing", t.Unit.Animation.Rate == 5 && t.Unit.Animation.Timer.TimeLeft == 5
+		&& t.Unit.Animation.Timer.StartTime == Unsorted::CurrentFrame);
+	t.Type.SmallVisceroid = false;
+
+	// May deploy to fire: Unload is queued instead.
+	t.Type.DeployToFire = true;
+	fired = 0;
+	t.Unit.QueuedMission = Mission::None;
+	t.Unit.TurretAnimFrame = 0;
+	t.Unit.UpdateFiring();
+	Check("firing: deploy instead", t.Unit.QueuedMission == Mission::Unload && fired == 0 && t.Unit.TurretAnimFrame == 0);
+	t.Unit.FireError = 2;
+	t.Unit.QueuedMission = Mission::None;
+	t.Unit.UpdateFiring();
+	Check("firing: FACING deploys too", t.Unit.QueuedMission == Mission::Unload);
+	t.Type.DeployToFire = false;
+
+	// FACING: the turret turns; without a turret the body (standing).
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 2;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: FACING turns the turret", Desired(t.Unit.SecondaryFacing), 0x3FFF);
+	CheckIs("firing: FACING no turret frame", t.Unit.TurretAnimFrame, 0);
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 2;
+	t.Type.HasTurret = true;
+	t.Unit.UpdateFiring();
+	Check("firing: FACING, body and turret", Desired(t.Unit.PrimaryFacing) == 0x3FFF
+		&& Desired(t.Unit.SecondaryFacing) == 0x3FFF);
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 2;
+	t.Loco.Moving = true;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: FACING while moving", Desired(t.Unit.PrimaryFacing), 0);
+	t.Type.HasTurret = false;
+
+	// ILLEGAL for a healer: a healed vehicle is let go.
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 5;
+	t.Weapon.Damage = -50;
+	world->Rules.unknown_double_16F8 = 0.75;
+	t.Target.Health = 50;
+	t.Unit.TargetsSet = 0;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: healer keeps a wounded vehicle", t.Unit.TargetsSet, 0);
+	t.Target.Health = 75;
+	t.Unit.UpdateFiring();
+	Check("firing: healer drops a healed vehicle", t.Unit.TargetsSet == 1 && t.Unit.LastTargetSet == nullptr);
+	t.Weapon.Damage = 50;
+	t.Unit.TargetsSet = 0;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: ILLEGAL, not a healer", t.Unit.TargetsSet, 0);
+
+	// RANGE: uncloaks when close enough (TechnoClass's own test).
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 9;
+	t.Unit.IsFiring = true;
+	t.Unit.Uncloaks = 0;
+	t.Unit.UpdateFiring();
+	Check("firing: RANGE near", !t.Unit.IsFiring && t.Unit.Uncloaks == 1);
+	Place(t.Target, Centre(12, 5));
+	t.Unit.UpdateFiring();
+	CheckIs("firing: RANGE far", t.Unit.Uncloaks, 1);
+	t.Unit.FireError = 11;
+	t.Unit.IsFiring = true;
+	t.Unit.UpdateFiring();
+	Check("firing: MUST_DEPLOY clears IsFiring", !t.Unit.IsFiring);
+	t.Unit.FireError = 3;
+	t.Unit.TurretAnimFrame = 0;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: REARM steps the turret frame", t.Unit.TurretAnimFrame, 1);
+	t.Unit.FireError = 4;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: ROTATING does not", t.Unit.TurretAnimFrame, 1);
+
+	// Gattling: up while it may fire, down otherwise; the frame steps
+	// while the value is above zero.
+	Arm(t);
+	t.Unit.ErrorScripted = true;
+	t.Type.IsGattling = true;
+	t.Type.WeaponStages = 1;
+	t.Type.WeaponStage[0] = 100;
+	t.Type.RateUp = 5;
+	t.Type.RateDown = 2;
+	t.Unit.GattlingValue = 0;
+	t.Unit.TurretAnimFrame = 0;
+	t.Unit.FireError = 4;
+	t.Unit.UpdateFiring();
+	Check("firing: gattling up", t.Unit.GattlingValue == 5 && t.Unit.TurretAnimFrame == 1);
+	t.Unit.FireError = 7;
+	t.Unit.UpdateFiring();
+	Check("firing: gattling down", t.Unit.GattlingValue == 3 && t.Unit.TurretAnimFrame == 2);
+	t.Unit.Target = nullptr;
+	t.Unit.UpdateFiring();
+	t.Unit.UpdateFiring();
+	Check("firing: no target, down to zero", t.Unit.GattlingValue == 0 && t.Unit.TurretAnimFrame == 3);
+	t.Type.IsGattling = false;
+	t.Unit.TurretAnimFrame = 0;
+	t.Unit.UpdateFiring();
+	CheckIs("firing: no target, nothing", t.Unit.TurretAnimFrame, 0);
+	t.Unit.ErrorScripted = false;
+}
+
+void TestVisceroid(Things & t)
+{
+	Arm(t);
+	t.Unit.Target = nullptr;
+	t.Type.Turret = false;
+	t.Unit.Animation.Value = 92;
+	t.Unit.Animation.Timer.StartTime = 3;
+	t.Unit.UpdateVisceroid();
+	Check("visceroid: attack frames run on", t.Unit.Animation.Value == 92 && t.Unit.Animation.Timer.StartTime == 3);
+
+	Randomizer copy = world->Scenario.Random;
+	int const cycle = copy.RandomRanged(0, 2) * 30;
+	t.Unit.Animation.Value = 94;
+	t.Unit.UpdateVisceroid();
+	Check("visceroid: back to an idle cycle", t.Unit.Animation.Value == cycle && t.Unit.Animation.Rate == 1
+		&& t.Unit.Animation.Timer.TimeLeft == 1 && t.Unit.Animation.Timer.StartTime == Unsorted::CurrentFrame);
+
+	// Idle frames: frame 29 of a cycle draws a new cycle; then a moving
+	// visceroid stops there.
+	t.Loco.Moving = true;
+	copy = world->Scenario.Random;
+	int const next = copy.RandomRanged(0, 2) * 30;
+	t.Unit.Animation.Value = 29;
+	t.Unit.DestinationsSet = 0;
+	t.Unit.UpdateVisceroid();
+	Check("visceroid: a new cycle", t.Unit.Animation.Value == next && t.Unit.DestinationsSet == 0);
+	t.Unit.Animation.Value = 10;
+	t.Unit.UpdateVisceroid();
+	CheckIs("visceroid: mid-cycle kept", t.Unit.Animation.Value, 10);
+	t.Loco.Moving = false;
+
+	// A small one next to another small one: the other comes over.
+	static Vehicle other;
+	other.Type = &t.Type;
+	other.Destination = nullptr;
+	other.Target = nullptr;
+	t.Type.SmallVisceroid = true;
+	CellClass & east = world->At(5 + Unsorted::AdjacentCell[2].X, 5 + Unsorted::AdjacentCell[2].Y);
+	east.FirstObject = &other;
+	t.Unit.unknown_int_6D4 = 3;
+	t.Unit.UpdateVisceroid();
+	Check("visceroid: the other merges", other.DestinationsSet == 1 && other.LastDestinationSet == &t.Unit
+		&& t.Unit.unknown_int_6D4 == -1 && t.Unit.DestinationsSet == 0);
+	other.Target = &t.Target;
+	other.DestinationsSet = 0;
+	t.Unit.unknown_int_6D4 = 3;
+	t.Unit.UpdateVisceroid();
+	Check("visceroid: a busy other: nothing", other.DestinationsSet == 0 && t.Unit.unknown_int_6D4 == 3
+		&& t.Unit.DestinationsSet == 0);
+	east.FirstObject = nullptr;
+	t.Type.SmallVisceroid = false;
+
+	// Wandering: a new direction drawn; a free cell is headed for.
+	t.Unit.OccupiedScripted = true;
+	t.Unit.Occupied = 0;
+	t.Unit.unknown_int_6D4 = -1;
+	copy = world->Scenario.Random;
+	int const direction = copy.RandomRanged(0, 7);
+	t.Unit.UpdateVisceroid();
+	CellClass * const to = &world->At(5 + Unsorted::AdjacentCell[direction].X, 5 + Unsorted::AdjacentCell[direction].Y);
+	Check("visceroid: wanders", t.Unit.unknown_int_6D4 == direction && t.Unit.DestinationsSet == 1
+		&& t.Unit.LastDestinationSet == to);
+	Check("visceroid: asked about that cell", t.Unit.LastOccupiedCell == to && t.Unit.LastOccupiedFacing == direction
+		&& t.Unit.LastOccupiedSource == &world->At(5, 5) && t.Unit.LastOccupiedAlt);
+	// The kept direction: RandomRanged(0, 2) not 0 keeps it.
+	// (TechnoClass::SetDestination, the fake's base, keeps no destination.)
+	copy = world->Scenario.Random;
+	int const keep = copy.RandomRanged(0, 2);
+	int const expected = keep == 0 ? copy.RandomRanged(0, 7) : direction;
+	t.Unit.Occupied = 1;
+	t.Unit.DestinationsSet = 0;
+	t.Unit.UpdateVisceroid();
+	Check("visceroid: blocked: nothing, direction forgotten", t.Unit.DestinationsSet == 0 && t.Unit.unknown_int_6D4 == -1
+		&& t.Unit.LastOccupiedFacing == expected);
+	t.Unit.Destination = &t.Target;
+	t.Unit.OccupiedAsked = 0;
+	t.Unit.UpdateVisceroid();
+	CheckIs("visceroid: busy: no wandering", t.Unit.OccupiedAsked, 0);
+	t.Unit.OccupiedScripted = false;
+	t.Type.Turret = true;
+}
+
+void TestExplode(Things & t)
+{
+	Arm(t);
+	static AnimTypeClass blasts[3];
+	static AnimTypeClass wrecks[2];
+	for (AnimTypeClass & type : blasts) {
+		type.End = 10;
+		type.Rate = 1;
+	}
+	for (AnimTypeClass & type : wrecks) {
+		type.End = 10;
+		type.Rate = 1;
+	}
+	AnimTypeClass * blastItems[3] = {&blasts[0], &blasts[1], &blasts[2]};
+	AnimTypeClass * wreckItems[2] = {&wrecks[0], &wrecks[1]};
+	LentArray<AnimTypeClass *> lentBlasts(t.Type.Explosion, blastItems, 3);
+	LentArray<AnimTypeClass *> lentWrecks(t.Type.DestroyAnim, wreckItems, 2);
+	int const anims = AnimClass::Array.Count;
+	int const destroyed = DestroyedObjects.Count;
+
+	Randomizer copy = world->Scenario.Random;
+	AnimTypeClass * const blast = blastItems[static_cast<unsigned>(copy.Random()) % 3u];
+	AnimTypeClass * const wreck = wreckItems[static_cast<unsigned>(copy.Random()) % 2u];
+	// An animation takes its place (and Location) only in a running game
+	// (ObjectClass::Unlimbo).
+	Game::IsActive = true;
+	t.Unit.Explode();
+	Game::IsActive = false;
+	Check("explode: two animations", AnimClass::Array.Count == anims + 2);
+	Check("explode: the drawn blast, then wreck", AnimClass::Array.Count == anims + 2
+		&& AnimClass::Array.Items[anims]->Type == blast && AnimClass::Array.Items[anims + 1]->Type == wreck);
+	Check("explode: at the unit", AnimClass::Array.Count == anims + 2
+		&& AnimClass::Array.Items[anims]->Location.X == t.Unit.Location.X
+		&& AnimClass::Array.Items[anims]->Location.Y == t.Unit.Location.Y);
+	DropAnims(anims, destroyed);
+
+	// An Explodes type with ammunition: always the last blast.
+	t.Type.Explodes = true;
+	t.Type.Ammo = 3;
+	t.Unit.Ammo = 1;
+	t.Unit.Explode();
+	Check("explode: the last blast", AnimClass::Array.Count == anims + 2 && AnimClass::Array.Items[anims]->Type == &blasts[2]);
+	DropAnims(anims, destroyed);
+	t.Unit.Ammo = 0;
+	copy = world->Scenario.Random;
+	AnimTypeClass * const drawn = blastItems[static_cast<unsigned>(copy.Random()) % 3u];
+	t.Unit.Explode();
+	Check("explode: out of ammunition: drawn", AnimClass::Array.Count == anims + 2 && AnimClass::Array.Items[anims]->Type == drawn);
+	DropAnims(anims, destroyed);
+	t.Type.Explodes = false;
+	t.Type.Ammo = -1;
+
+	t.Type.Explosion.Count = 0;
+	t.Type.DestroyAnim.Count = 0;
+	t.Unit.Explode();
+	CheckIs("explode: no lists, nothing", AnimClass::Array.Count, anims);
+	DropAnims(anims, destroyed);
+}
+
+void TestFire(Things & t)
+{
+	Arm(t);
+	static FakeBullet bullet;
+	bullet.Type = &t.Bullet;
+	int fired = 0;
+	TechnoClass * firer = nullptr;
+	AbstractClass * aimed = nullptr;
+	int weaponAsked = -1;
+	BulletClass * answer = &bullet;
+	Pending::Handler fire(0x6FDD50, [&](TechnoClass * self, AbstractClass * target, int weapon) -> BulletClass * {
+		++fired;
+		firer = self;
+		aimed = target;
+		weaponAsked = weapon;
+		return answer;
+	});
+	t.Unit.ErrorScripted = true;
+	t.Unit.FireError = 0;
+	t.Type.FiringFrames = 3;
+	t.Unit.CurrentFiringFrame = -1;
+	Check("fire: the bullet", t.Unit.Fire(&t.Target, 0) == &bullet);
+	Check("fire: TechnoClass's shot asked", fired == 1 && firer == &t.Unit && aimed == &t.Target && weaponAsked == 0);
+	CheckIs("fire: firing frames start", t.Unit.CurrentFiringFrame, 5);
+
+	// A sync frame due for the burst: the firing frame stays.
+	t.Type.FiringSyncFrame[0] = 2;
+	t.Unit.CurrentFiringFrame = 4;
+	t.Unit.CurrentBurstIndex = 0;
+	t.Unit.Fire(&t.Target, 0);
+	CheckIs("fire: sync frame due", t.Unit.CurrentFiringFrame, 4);
+	t.Unit.CurrentBurstIndex = 3;
+	t.Type.FiringSyncFrame[1] = -1; // the loading-path type leaves 0
+	t.Weapon.Burst = 2; // index 1: FiringSyncFrame[1] is -1
+	t.Unit.Fire(&t.Target, 0);
+	CheckIs("fire: no sync frame for that shot", t.Unit.CurrentFiringFrame, 5);
+	t.Type.FiringSyncFrame[0] = -1;
+	t.Weapon.Burst = 1;
+
+	// A magazine starts reloading; DisguiseWhenStill restarts the blink.
+	t.Type.Ammo = 4;
+	t.Unit.Ammo = 2;
+	t.Type.Reload = 30;
+	t.Unit.ReloadTimer.StartTime = -1;
+	t.Type.DisguiseWhenStill = true;
+	t.Unit.DisguiseBlinkTimer.StartTime = -1;
+	t.Unit.DisguiseBlinkTimer.TimeLeft = 9;
+	t.Unit.Fire(&t.Target, 0);
+	CheckIs("fire: reload starts", t.Unit.ReloadTimer.StartTime, Unsorted::CurrentFrame);
+	Check("fire: blink restarts", t.Unit.DisguiseBlinkTimer.StartTime == Unsorted::CurrentFrame
+		&& t.Unit.DisguiseBlinkTimer.TimeLeft == 0);
+	t.Type.ManualReload = true;
+	t.Unit.ReloadTimer.StartTime = -1;
+	t.Unit.Fire(&t.Target, 0);
+	CheckIs("fire: manual reload", t.Unit.ReloadTimer.StartTime, -1);
+	t.Type.ManualReload = false;
+	t.Type.DisguiseWhenStill = false;
+	t.Type.Ammo = -1;
+
+	fired = 0;
+	answer = nullptr;
+	t.Unit.CurrentFiringFrame = -1;
+	Check("fire: no bullet", t.Unit.Fire(&t.Target, 0) == nullptr && fired == 1 && t.Unit.CurrentFiringFrame == -1);
+	t.Unit.FireError = 5;
+	fired = 0;
+	Check("fire: an error: no shot", t.Unit.Fire(&t.Target, 0) == nullptr && fired == 0);
+	t.Unit.FireError = 0;
+	Check("fire: no weapon: no shot", t.Unit.Fire(&t.Target, 1) == nullptr && fired == 0);
+	t.Unit.ErrorScripted = false;
+}
+
+} // namespace
+
+int main()
+{
+	world = new World;
+	Things * const things = new Things;
+	TestRotation(*things);
+	TestReload(*things);
+	TestCanDeploy(*things);
+	TestFiring(*things);
+	TestVisceroid(*things);
+	TestExplode(*things);
+	TestFire(*things);
+	if (failures != 0) {
+		std::printf("%d failure(s)\n", failures);
+		return 1;
+	}
+	return 0;
+}

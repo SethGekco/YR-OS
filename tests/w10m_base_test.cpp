@@ -511,6 +511,7 @@ struct Site : FakeBuilding
 		InLimbo = false;
 		Health = 100;
 	}
+	~Site() override { Retire(*this); } // the destructor is real (tests/fakes.h)
 };
 
 void TestRecalcCenter()

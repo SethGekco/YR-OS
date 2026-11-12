@@ -79,6 +79,10 @@ void ScenarioClass::ScenarioLighting(int * red, int * green, int * blue)
 #include "convert/colorscheme.h"
 #include "lighting/lightconvertclass.h"
 #include "runtime/pending.h"
+#include "super/chronoscreeneffect.h"
+#include "super/lightningstorm.h"
+#include "super/nukeflash.h"
+#include "super/psydom.h"
 
 // gamemd 0x53AD00 ScenarioClass::RecalcLighting(int, int, int, bool)
 void ScenarioClass::RecalcLighting(int red, int green, int blue, bool tint)
@@ -109,7 +113,39 @@ void ScenarioClass::RecalcLighting(int red, int green, int blue, bool tint)
 	MapClass::Instance.RedrawSidebar(1); // 0x87F7E8; 0x4F42F0
 }
 
+// gamemd 0x53C280 ScenarioClass::UpdateLighting()
+void ScenarioClass::UpdateLighting()
+{
+	ScenarioClass * const scenario = Instance; // 0xA8B230
+	// Each tint component times ten, as value * 1000 / 100 in 32-bit
+	// arithmetic (the product wraps, the division is signed); blue is
+	// worked out first, then green, then red.
+	auto const tenfold = [](int value) {
+		return static_cast<int>(static_cast<unsigned>(value) * 1000u) / 100;
+	};
+	auto const towards = [&](int ambient, LightingStruct const & lighting) {
+		scenario->AmbientTarget = ambient; // +0x3530
+		int const blue = tenfold(lighting.Tint.Blue);
+		int const green = tenfold(lighting.Tint.Green);
+		int const red = tenfold(lighting.Tint.Red);
+		RecalcLighting(red, green, blue, true); // 0x53AD00
+	};
+	if (NukeFlash::Status == 1 || ChronoScreenEffect::Status != 0) { // 0xA9FABC, 0xA9FAB0
+		towards(scenario->NukeAmbient, scenario->NukeLighting); // +0x3560, +0x3564
+	} else if (LightningStorm::Active) { // 0xA9FAB4
+		towards(scenario->IonAmbient, scenario->IonLighting); // +0x3548, +0x354C
+	} else if (PsyDom::Status != 0 && PsyDom::Status != 5) { // 0xA9FAC0
+		towards(scenario->DominatorAmbient, scenario->DominatorLighting); // +0x357C, +0x3580
+	} else {
+		scenario->AmbientTarget = scenario->AmbientOriginal; // +0x3530 = +0x3528
+		RecalcLighting(-1, -1, -1, false);
+	}
+}
+
 // pending 0x4AE4C0 ScenarioClass::UpdateCellLighting()
+// Its body is a walk of the map's cells calling CellClass::UpdateCellLighting
+// (0x484680, converted); left a seam because every test that reaches
+// RecalcLighting would then walk a map those worlds do not have.
 void ScenarioClass::UpdateCellLighting()
 {
 	Pending::Call<void>(0x4AE4C0);

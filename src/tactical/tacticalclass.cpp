@@ -607,6 +607,23 @@ ObjectClass * TacticalClass::GetSelectable(int index)
 	return TacticalSelectables[index].Object;
 }
 
+// gamemd 0x6D9EF0 TacticalClass::AddSelectable(ObjectClass *, int, int)
+bool TacticalClass::AddSelectable(ObjectClass * object, int x, int y)
+{
+	if (SelectableCount == 500) { // +0xDB0
+		return false;
+	}
+	if (x < -32 || x > DSurface::ViewBounds.Width + 32 || y < -32 || y > DSurface::ViewBounds.Height + 32) { // 0x886FA8, 0x886FAC
+		return false;
+	}
+	TacticalSelectableStruct & entry = TacticalSelectables[SelectableCount]; // 0xB0CEC8
+	entry.Object = object;
+	entry.X = x + TacticalPos.X; // +0xB0
+	entry.Y = y + TacticalPos.Y; // +0xB4
+	++SelectableCount;
+	return true;
+}
+
 // gamemd 0x6D6170 TacticalClass::GetTacticalCoord1(Point2D *) const (?)
 void TacticalClass::GetTacticalCoord1(Point2D * result) const
 {

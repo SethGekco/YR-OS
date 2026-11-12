@@ -17,6 +17,8 @@
 // Expected values: the four dwords each GetClassID stores and the constant
 // each Size returns, read off the pseudocode.
 #include "fakes.h"
+#include "cell/cellclass.h"
+#include "map/mapclass.h"
 #include "radsite/radsiteclass.h"
 #include "spawn/spawnmanagerclass.h"
 #include "super/superclass.h"
@@ -37,6 +39,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -165,12 +168,19 @@ int main()
 		Check("TriggerClass size", object.Size() == 0x48);
 	}
 	{
-		FakeVeinhole object;
-		ClassID id{};
-		long const result = object.GetClassID(&id);
-		Check("VeinholeMonsterClass id", result == 0 && Dwords(id, 0x5192D06Au, 0x11D2C632u, 0x60000BB9u, 0xED09C808u));
-		Check("VeinholeMonsterClass null", object.GetClassID(nullptr) == static_cast<long>(0x80004003u));
-		Check("VeinholeMonsterClass size", object.Size() == 0x108);
+		// The monster's destructor looks at the 5 x 5 cells around it: a map
+		// of empty cells (each the map's InvalidCell).
+		std::vector<CellClass *> noCells(0x40000, nullptr);
+		MapClass::Instance.CellItems = noCells.data();
+		{
+			FakeVeinhole object;
+			ClassID id{};
+			long const result = object.GetClassID(&id);
+			Check("VeinholeMonsterClass id", result == 0 && Dwords(id, 0x5192D06Au, 0x11D2C632u, 0x60000BB9u, 0xED09C808u));
+			Check("VeinholeMonsterClass null", object.GetClassID(nullptr) == static_cast<long>(0x80004003u));
+			Check("VeinholeMonsterClass size", object.Size() == 0x108);
+		}
+		MapClass::Instance.CellItems = nullptr;
 	}
 	{
 		static WarheadTypeClass object;

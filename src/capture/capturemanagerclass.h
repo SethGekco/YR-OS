@@ -77,9 +77,40 @@ public:
 	// targets, then, for a house no human controls, rolls the [AI]
 	// AICapture* tables by money, power and health for team, grinder, bio
 	// reactor, hunt or nothing (a team's MindControlDecision overrides).
-	// pending 0x4723B0: it needs RulesClass and TechnoClass members other
-	// ranges have not declared.
+	// In detail: nothing for null; a foot leaves its team (LiberateMember),
+	// a temporal weapon holding a target lets go, an OpenTopped type's
+	// passengers drop their targets; a unit of a human house stays as it
+	// is. Otherwise the table is AICaptureLowMoney when the controller's
+	// house has less money than AICaptureLowMoneyMark, else
+	// AICaptureLowPower below full power, else AICaptureNormal at
+	// AICaptureWoundedMark of its strength or more and AICaptureWounded
+	// below; a roll of 1 to 100 picks the choice whose running sum first
+	// reaches it (choices 1 to 6; the table running out ends everything).
+	// A foot controller's team with a MindControlDecision overrides the
+	// choice. 1: into the controller's team (AddMemberForced; not for a
+	// unit of another house), 2: EnterGrinder, 3: EnterBioReactor, 5:
+	// nothing; when the step fails, and for any other choice, the unit
+	// queues Hunt.
 	void DecideUnitFate(TechnoClass * unit);
+
+	// One frame of an infinite controller's overload (YRpp's name):
+	// nothing without InfiniteMindControl. OverloadPipState counts down to
+	// 0; while OverloadDamageDelay runs it counts down and that is all.
+	// Then the step is the first index of [CombatDamage] OverloadCount
+	// whose value is at least the number of controlled units (the last one
+	// at most; index 0 when the first already is): OverloadFrames of it
+	// becomes the delay, and with no OverloadDamage of it (0 or less) the
+	// death sound is re-armed (OverloadDeathSoundPlayed cleared). With
+	// damage: the pip shows for 10 frames, the owner takes the damage
+	// (slot 91, C4Warhead, from nobody), the first time the rules'
+	// MasterMindOverloadDeathSound plays at the owner, and five
+	// DefaultSparkSystem particle systems start at the owner raised by
+	// 100 leptons, each moved by two scenario random numbers from -200 to
+	// 200 (the first for Y, the second for X). From step 1 on a live owner
+	// starts rocking sideways (RockingSidewaysPerFrame 0.015 at step 1,
+	// 0.03 beyond, negated when a random number from 0 to 100 is below
+	// 50).
+	void HandleOverload();
 
 	// Draws the links to the controlled units: each one that is selected,
 	// or whose link timer still runs, or all of them while the controller

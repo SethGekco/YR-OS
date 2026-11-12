@@ -47,7 +47,7 @@ struct SavedTiles
 CellClass & Cell(int number)
 {
 	static CellClass cell;
-	cell.Height = static_cast<char>(number); // +0x11A, the cell's number within its tile
+	cell.SubTileIndex = static_cast<char>(number); // +0x11A, the cell's number within its tile
 	return cell;
 }
 

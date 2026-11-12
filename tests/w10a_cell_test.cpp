@@ -409,7 +409,7 @@ void TestRecalc()
 	Check("wall overlay: passability 2, level 2 stored", cell.Passability == 2 && Stored(5, 5, 2, 2));
 	// With a tile the slope is the tile's ramp kind.
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 1;
+	cell.SubTileIndex = 1;
 	cell.RecalcAttributes(-1);
 	Check("wall overlay: the tile's ramp kind", cell.SlopeIndex == 6 && cell.OverlayTypeIndex == 0);
 	cell.IsoTileTypeIndex = 40; // at the count: not asked
@@ -427,11 +427,11 @@ void TestRecalc()
 	cell.OverlayTypeIndex = 7;
 	cell.OverlayData = 5;
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.RecalcAttributes(-1);
 	Check("own-land ore on flat ground stays", cell.OverlayTypeIndex == 7 && cell.OverlayData == 5 && cell.Land == LandType::Clear
 		&& cell.SlopeIndex == 0);
-	cell.Height = 1;
+	cell.SubTileIndex = 1;
 	cell.RecalcAttributes(-1);
 	Check("own-land ore on a slope goes", cell.OverlayTypeIndex == -1 && cell.OverlayData == 0 && cell.SlopeIndex == 6
 		&& cell.Land == LandType::Clear);
@@ -496,17 +496,17 @@ void TestRecalc()
 	// A tile that has no such cell: the cell loses its tile.
 	world.Reset();
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 3;
+	cell.SubTileIndex = 3;
 	cell.Land = LandType::Water;
 	cell.Level = 1;
 	tiles[30].Asked = 0;
 	cell.RecalcAttributes(6);
-	Check("no such cell: the tile goes", cell.IsoTileTypeIndex == 0xFFFF && cell.Height == 0 && cell.Land == LandType::Clear
+	Check("no such cell: the tile goes", cell.IsoTileTypeIndex == 0xFFFF && cell.SubTileIndex == 0 && cell.Land == LandType::Clear
 		&& cell.SlopeIndex == 0 && cell.Level == 1);
 	Check("no such cell: stored", Stored(5, 5, 1, 0));
 	CheckIs("no such cell, flat: the file is asked for once", tiles[30].Asked, 1);
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 3;
+	cell.SubTileIndex = 3;
 	cell.SlopeIndex = 2;
 	tiles[30].Asked = 0;
 	cell.RecalcAttributes(-1);
@@ -515,7 +515,7 @@ void TestRecalc()
 	rules.CliffBackImpassability = 2;
 	world.At(6, 6).Level = 5;
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 3;
+	cell.SubTileIndex = 3;
 	cell.RecalcAttributes(-1);
 	Check("no such cell: the cliff rule turns the clear ground to rock", cell.Land == LandType::Rock && cell.Passability == 6);
 	world.At(6, 6).Level = 0;
@@ -524,7 +524,7 @@ void TestRecalc()
 	// The tile's own land.
 	world.Reset();
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.SlopeIndex = 7;
 	cell.RecalcAttributes(3);
 	Check("tile: land and ramp from the tile file", cell.Land == LandType::Road && cell.SlopeIndex == 0);
@@ -533,18 +533,18 @@ void TestRecalc()
 	cell.RecalcAttributes(-1);
 	Check("tile: -1 keeps the level", cell.Level == 3);
 	cell.Level = 0;
-	cell.Height = 1;
+	cell.SubTileIndex = 1;
 	cell.RecalcAttributes(-1);
 	Check("tile: the second cell is water on ramp 6", cell.Land == LandType::Water && cell.SlopeIndex == 6 && cell.Passability == 4);
 	cell.IsoTileTypeIndex = 34;
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.RecalcAttributes(-1);
 	// 30 + 38 pixels: (68 - 30) / 15 = 2.
 	Check("tile: an extra picture 38 pixels up is two steps", cell.unknown_11D == 2);
 
 	// Overlays on a tile.
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.OverlayTypeIndex = 9;
 	cell.Land = LandType::Ice;
 	cell.RecalcAttributes(-1);
@@ -560,7 +560,7 @@ void TestRecalc()
 	cell.RecalcAttributes(-1);
 	Check("tile + ore of a named land: the overlay's land stays", cell.Land == LandType::Rough);
 	overlays[4].Land = LandType::Clear;
-	cell.Height = 1; // ramp 6
+	cell.SubTileIndex = 1; // ramp 6
 	cell.RecalcAttributes(-1);
 	Check("tile + ore on ramp 5 or more: the ore goes", cell.OverlayTypeIndex == -1 && cell.OverlayData == 0
 		&& cell.Land == LandType::Water);
@@ -578,10 +578,10 @@ void TestRecalc()
 	rules.CliffBackImpassability = 2;
 	world.At(4, 5).Level = 4;
 	cell.IsoTileTypeIndex = 30;
-	cell.Height = 1;
+	cell.SubTileIndex = 1;
 	cell.RecalcAttributes(-1);
 	Check("tile + cliff: water turns to rock", cell.Land == LandType::Rock && cell.Passability == 6);
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.RecalcAttributes(-1);
 	Check("tile + cliff: road stays", cell.Land == LandType::Road);
 	roadWater.Images[0].LandKind = 10; // Beach
@@ -690,7 +690,7 @@ void TestRecalc()
 	tiles[32].TileOffset = Point2D{30, 15};
 	tiles[32].TileZAdjust = 77;
 	cell.IsoTileTypeIndex = 32;
-	cell.Height = 0;
+	cell.SubTileIndex = 0;
 	cell.Level = 2;
 	int const animsBefore = AnimClass::Array.Count;
 	cell.RecalcAttributes(-1);

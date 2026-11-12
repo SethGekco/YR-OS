@@ -34,6 +34,7 @@
 #include "trigger/triggertypeclass.h"
 #include "types/tiberiumclass.h"
 #include "ui/textlabelclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -116,6 +117,10 @@ struct TubeFoot : FakeFoot
 
 int main()
 {
+	// The type destructors announce the death (wave 12t), and
+	// RulesClass::PointerGotInvalid hears it: rules that outlive every
+	// type, never deleted.
+	RulesClass::Instance = new RulesClass;
 	// 0x6EAE60.
 	{
 		static TagClass tag;

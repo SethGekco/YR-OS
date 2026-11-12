@@ -188,6 +188,13 @@ public:
 	// string). Named by behavior (0x7B7D90).
 	bool IsNarrowable() const;
 
+	// (?) The decimal text of `value`, the wide twin of Wstring::FromInteger
+	// (0x7B7DD0): swprintf(L"%d") into a 32-character stack buffer, then a
+	// copy of it. Like the narrow one it sets Buffer to null before
+	// allocating and never frees the old buffer (a constructor's shape; as
+	// a method on a live string it leaks, kept). Named by behavior.
+	void FromInteger(int value);
+
 	// (?) Replaces the buffer with the wide form of `narrow` (each byte
 	// widened, through CharToWideString); a null narrow string gives u"".
 	// Named by behavior (0x7B7ED0). The original leaks the old buffer; it

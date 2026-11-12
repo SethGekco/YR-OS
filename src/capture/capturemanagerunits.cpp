@@ -9,14 +9,19 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
+#include "scenario/scenarioclass.h"
+#include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/pending.h"
 #include "side/sideclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
+#include "temporal/temporalclass.h"
+#include "team/teamtypeclass.h"
+#include "team/teamclass.h"
+#include "foot/footclass.h"
 #include "types/technotypeclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
@@ -25,32 +30,6 @@
 #include <new>
 
 namespace {
-
-// MERGE: [AudioVisual] MindClearedSound (RulesClass +0x264, YRpp's name) is
-// not declared in src/rules/rulesclass.h yet; until it is, a unit whose type
-// has no sound of its own is freed silently.
-template<class Rules>
-int MindClearedSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->MindClearedSound; }) {
-		return rules->MindClearedSound;
-	} else {
-		return -1;
-	}
-}
-
-// MERGE: [General] MindControlAttackLineFrames (RulesClass +0x310, YRpp's
-// name) is not declared yet; until it is, a new link is not drawn for any
-// frames of its own.
-template<class Rules>
-int MindControlAttackLineFramesOf(Rules const * rules)
-{
-	if constexpr (requires { rules->MindControlAttackLineFrames; }) {
-		return rules->MindControlAttackLineFrames;
-	} else {
-		return 0;
-	}
-}
 
 void Put32(unsigned char * image, int offset, unsigned value)
 {
@@ -146,8 +125,8 @@ bool CaptureManagerClass::FreeUnit(TechnoClass * unit)
 		int const sound = unit->GetTechnoType()->MindClearedSound; // +0x5B0
 		if (sound != -1) {
 			VocClass::PlayAt(sound, where, nullptr);
-		} else if (MindClearedSoundOf(RulesClass::Instance) != -1) { // +0x264
-			VocClass::PlayAt(MindClearedSoundOf(RulesClass::Instance), where, nullptr);
+		} else if (RulesClass::Instance->MindClearedSound != -1) { // +0x264
+			VocClass::PlayAt(RulesClass::Instance->MindClearedSound, where, nullptr);
 		}
 		unit->SetOwningHouse(node->OriginalOwner, true); // slot 245
 		DecideUnitFate(unit);
@@ -197,10 +176,166 @@ bool CaptureManagerClass::SetOriginalOwnerToCivilian(TechnoClass * unit)
 	return true;
 }
 
-// pending 0x4723B0 CaptureManagerClass::DecideUnitFate(TechnoClass *)
+// gamemd 0x4723B0 CaptureManagerClass::DecideUnitFate(TechnoClass *)
 void CaptureManagerClass::DecideUnitFate(TechnoClass * unit)
 {
-	Pending::Call<void>(0x4723B0, this, unit);
+	if (unit == nullptr) {
+		return;
+	}
+	bool const isFoot = (unit->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0; // +0x14 bit 4
+	if (isFoot && static_cast<FootClass *>(unit)->Team != nullptr) { // +0x5D4
+		static_cast<FootClass *>(unit)->Team->LiberateMember(static_cast<FootClass *>(unit), -1, false); // 0x6EA870
+	}
+	if (unit->TemporalImUsing != nullptr && unit->TemporalImUsing->Target != nullptr) { // +0x274; +0x28
+		unit->TemporalImUsing->LetGo(); // 0x71ABC0
+	}
+	if (unit->GetTechnoType()->OpenTopped) { // slot 33; +0x5E4
+		unit->SetTargetForPassengers(nullptr); // 0x710550
+	}
+	HouseClass * const house = Owner->Owner; // +0x48; +0x21C
+	// The original keeps this in the argument's own stack slot.
+	bool const otherHouse = unit->Owner != house;
+	if (unit->Owner->IsHumanPlayer) { // +0x1EC
+		return;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	// The table of chances (team, grinder, bio reactor, hunt, nothing, in
+	// that order of the choices 1 to 5) by what the controller's house
+	// lacks; `kind` only names the case in the debug line.
+	int kind;
+	DynamicVectorClass<int> const * table;
+	if (house->Available_Money() < rules->AICaptureLowMoneyMark) { // IHouse slot 6; +0xEBC
+		kind = 0; // "Low on Money"
+		table = &rules->AICaptureLowMoney; // +0xEA0
+	} else if (!(house->GetPowerPercentage() >= 1.0)) { // 0x4FCE30; fcomp with 1.0 (0x7E1718), C0: a NaN counts as low
+		kind = 1; // "Low on Power"
+		table = &rules->AICaptureLowPower; // +0xE84
+	} else {
+		// The health stored as a float, divided on the x87 by the type's
+		// Strength, against the mark (a float); C0 again for a NaN.
+		float const health = FPU::Chop_To_Float(static_cast<double>(unit->Health)); // +0x6C
+		double const share = FPU::Chop_Divide(static_cast<double>(health),
+			static_cast<double>(unit->GetTechnoType()->Strength)); // slot 33; +0xA0
+		if (!(share >= static_cast<double>(rules->AICaptureWoundedMark))) { // +0xEC0
+			kind = 2; // "Unit is Wounded"
+			table = &rules->AICaptureWounded; // +0xE68
+		} else {
+			kind = 3; // "Nothing Special"
+			table = &rules->AICaptureNormal; // +0xE4C
+		}
+	}
+	(void)kind;
+	int const roll = ScenarioClass::Instance->Random.RandomRanged(1, 100); // +0x218; 0x65C7E0
+	// The entries are summed until the sum reaches the roll; the choice is
+	// the number of entries taken. Running out of entries, or reaching a
+	// sixth one, ends the whole decision.
+	int choice = 0;
+	int sum = 0;
+	for (int index = 0; sum < roll; ++index) {
+		if (choice == 6 || index == table->Count) { // +0x10
+			return;
+		}
+		++choice;
+		sum += table->GetItem(index); // slot 6
+	}
+	// "AICapture: I think (%s) so I roll a %d and decide (%s) with a %s."
+	// (0x81B748, the type's ID at +0x64): the debug print 0x4068E0, empty
+	// in the executable.
+	TechnoClass * const controller = Owner; // +0x48
+	TeamClass * const controllerTeam = controller != nullptr
+			&& (controller->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+		? static_cast<FootClass *>(controller)->Team // +0x5D4
+		: nullptr;
+	if (controllerTeam != nullptr && controllerTeam->Type->MindControlDecision != 0) { // +0x24; +0xC0
+		// "AICapture: Capturer's Team overrides with (%s)." (0x81B714)
+		choice = controllerTeam->Type->MindControlDecision;
+	}
+	bool done;
+	switch (choice) {
+	case 1: // "Add To Team": into the controller's team, the unit's own house only
+		if (otherHouse || controllerTeam == nullptr) {
+			done = false;
+			break;
+		}
+		done = controllerTeam->AddMemberForced(isFoot ? static_cast<FootClass *>(unit) : nullptr); // 0x6EA4F0
+		break;
+	case 2: // "Put in Grinder"
+		done = unit->EnterGrinder(); // slot 207
+		break;
+	case 3: // "Put in Bio Reactor"
+		done = unit->EnterBioReactor(); // slot 208
+		break;
+	case 5: // "Do Nothing"
+		return;
+	default: // "Go to Hunt" and "<Don't care>"
+		done = false;
+		break;
+	}
+	if (done) {
+		return;
+	}
+	// "AICapture: Naw, let's put him in hunt." (0x81B6EC)
+	unit->QueueMission(Mission::Hunt, false); // slot 122
+}
+
+#include "particle/particlesystemclass.h"
+
+// gamemd 0x471A50 CaptureManagerClass::HandleOverload()
+void CaptureManagerClass::HandleOverload()
+{
+	if (!InfiniteMindControl) { // +0x40
+		return;
+	}
+	if (OverloadPipState > 0) { // +0x44
+		--OverloadPipState;
+	}
+	if (OverloadDamageDelay > 0) { // +0x4C
+		--OverloadDamageDelay;
+		return;
+	}
+	RulesClass const * const rules = RulesClass::Instance;
+	// The first step whose count reaches the units held, the last one at
+	// most (the table is read unchecked: it must not be empty).
+	int step = 0;
+	int const held = ControlNodes.Count; // +0x34
+	if (rules->OverloadCount.Items[0] < held) { // +0xEEC
+		while (step < rules->OverloadCount.Count - 1) { // +0xEF8
+			++step;
+			if (!(rules->OverloadCount.Items[step] < held)) {
+				break;
+			}
+		}
+	}
+	OverloadDamageDelay = rules->OverloadFrames.Items[step]; // +0xF24
+	int damage = rules->OverloadDamage.Items[step];          // +0xF08
+	if (damage <= 0) {
+		OverloadDeathSoundPlayed = false; // +0x41
+		return;
+	}
+	OverloadPipState = 10;
+	Owner->ReceiveDamage(&damage, 0, rules->C4Warhead, nullptr, false, false, nullptr); // +0x48; slot 91; +0xFA8
+	if (!OverloadDeathSoundPlayed) {
+		CoordStruct const where = Owner->Location; // +0x9C
+		VocClass::PlayAt(rules->MasterMindOverloadDeathSound, where, nullptr); // +0x258; 0x7509E0
+		OverloadDeathSoundPlayed = true;
+	}
+	for (int i = 0; i < 5; ++i) {
+		CoordStruct where = Owner->Location;
+		int const dy = ScenarioClass::Instance->Random.RandomRanged(-200, 200); // +0x218; 0x65C7E0
+		int const dx = ScenarioClass::Instance->Random.RandomRanged(-200, 200);
+		where.X += dx;
+		where.Y += dy;
+		where.Z += 100;
+		GameNew<ParticleSystemClass>(rules->DefaultSparkSystem, where, nullptr, nullptr, CoordStruct{0, 0, 0}, nullptr); // +0x1020; 0x62DC50, the zero coords 0x89E138
+	}
+	if (step > 0 && Owner->IsAlive) { // +0x90
+		// 0.015 and 0.03 as floats (0x3C75C28F, 0x3CF5C28F).
+		float rocking = step == 1 ? 0.015f : 0.03f;
+		if (ScenarioClass::Instance->Random.RandomRanged(0, 100) < 50) {
+			rocking = -rocking;
+		}
+		Owner->RockingSidewaysPerFrame = rocking; // +0x330
+	}
 }
 
 // gamemd 0x471D40 CaptureManagerClass::CaptureUnit(AbstractClass *)
@@ -234,7 +369,7 @@ bool CaptureManagerClass::CaptureUnit(AbstractClass * target)
 	// The link timer starts with the rules' frames. (The timer's clock word
 	// receives a stale stack value in the executable; it carries no data.)
 	node->LinkDrawTimer.StartTime = Unsorted::CurrentFrame;
-	node->LinkDrawTimer.TimeLeft = MindControlAttackLineFramesOf(RulesClass::Instance); // +0x310
+	node->LinkDrawTimer.TimeLeft = RulesClass::Instance->MindControlAttackLineFrames; // +0x310
 
 	// The unit stops (Guard, slot 244) unless it is a simple deployer
 	// deploying (Unload), or it is selling or being built.
@@ -294,7 +429,7 @@ void CaptureManagerClass::DrawLinks()
 		ColorStruct const color = Owner->Owner->Color; // +0x21C, +0x56F9
 		CoordStruct from;
 		Owner->GetFLH(&from, -1 - i % 5, CoordStruct{0, 0, 0}); // slot 44
-		Seam::ObjectClass_DrawALinkTo(Owner, from.X, from.Y, from.Z, to.X, to.Y, to.Z, color);
+		ObjectClass::DrawALinkTo(from.X, from.Y, from.Z, to.X, to.Y, to.Z, color); // 0x704E40
 	}
 }
 

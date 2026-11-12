@@ -3,11 +3,13 @@
 #include "cell/cellclass.h"
 #include "facing/facingclass.h"
 #include "foot/footclass.h"
+#include "game/globals.h"
 #include "graphics/matrix3dmath.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "runtime/timer.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
@@ -827,4 +829,18 @@ long LocomotionClass::Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * co
 	long const result = persist->GetClassID(classId); // +0x0C
 	persist->Release();
 	return result;
+}
+
+// gamemd 0x4B4D70 CDTimerClass::GetTimeLeft() const (the locomotors' copy)
+int LocomotionClass::Timer_Left(CDTimerClass const & timer)
+{
+	int left = timer.TimeLeft; // +0x08
+	if (timer.StartTime != -1) { // +0x00
+		int const passed = Unsorted::CurrentFrame - timer.StartTime; // 0xA8ED84
+		if (passed < left) {
+			return left - passed;
+		}
+		left = 0;
+	}
+	return left;
 }

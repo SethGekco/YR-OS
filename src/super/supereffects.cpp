@@ -4,6 +4,11 @@
 #include "super/psydom.h"
 
 #include "anim/animclass.h"
+#include "capture/capturemanagerclass.h"
+#include "ionblast/ionblastclass.h"
+#include "map/cellspread.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
@@ -49,6 +54,15 @@ CellStruct PsyDom::Coords{InitialValues::g_a9f9f8, InitialValues::g_a9f9fa};
 AnimClass * PsyDom::Anim = nullptr;
 HouseClass * PsyDom::Owner = nullptr;
 int ChronoScreenEffect::Status = 0;
+int ChronoScreenEffect::Duration = 0;          // 0xA9FA98
+Surface * ChronoScreenEffect::Snapshot = nullptr; // 0xA9FA9C
+float ChronoScreenEffect::TwistAngle = 0.0f;   // 0xA9FAA0
+float ChronoScreenEffect::TwistSpeed = 0.0f;   // 0xA9FAA4
+int ChronoScreenEffect::FullDuration = 0;      // 0xA9FAA8
+bool ChronoScreenEffect::InputWasLocked = false; // 0xA9FAD1
+AudioController ChronoScreenEffect::Sound;     // 0xA9F9B8
+bool ChronoScreenEffect::DrawingSnapshot = false; // 0xA9FA94
+Surface * ChronoScreenEffect::SavedComposite = nullptr; // 0xA9FAAC
 
 // gamemd 0x53A090 LightningStorm::RequestStop()
 void LightningStorm::RequestStop()
@@ -105,134 +119,14 @@ bool ChronoScreenEffect::IsActive()
 
 namespace {
 
-// MERGE: RulesClass::LightningPrintText (+0x17B0, [General]) and StormSound
-// (+0x730, [AudioVisual]; YRpp's names) are not declared in the upper
-// range's rules header yet. Nothing can have set a field that does not
-// exist, so until then the storm prints nothing and plays no sound; the
-// helpers take effect by themselves once the header declares the fields.
-template<class Rules>
-bool LightningPrintTextOf(Rules const * rules)
+// The ambient light's countdown restarts with one frame left
+// (ScenarioClass::AmbientTimer). The executable assigns a whole timer
+// whose clock word (+0x124C) is uninitialised stack; that word carries no
+// data (CDTimerClass::Clock) and is left as it is.
+void RestartAmbientTimer(ScenarioClass * scenario)
 {
-	if constexpr (requires { rules->LightningPrintText; }) {
-		return rules->LightningPrintText;
-	} else {
-		return false;
-	}
-}
-
-template<class Rules>
-int StormSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->StormSound; }) {
-		return rules->StormSound;
-	} else {
-		return -1;
-	}
-}
-
-// MERGE: more rules fields the upper range's header does not declare yet,
-// all YRpp's names: [General] LightningDamage (+0x1798), LightningHitDelay
-// (+0x17A0), LightningScatterDelay (+0x17A4), LightningCellSpread
-// (+0x17A8), LightningSeparation (+0x17AC) and DominatorFireAtPercentage
-// (+0x304); [AudioVisual] LightningSounds (+0x734, a list of sound
-// indices). Until the header declares one, the helper answers what
-// RulesClass's constructor (0x665650) puts there, the value of a rules
-// nothing has read (200, 90, 10, 10, 3, 50 and an empty list); the delays
-// are divisors, so 0 would not do. They take the field by themselves once
-// it is declared.
-template<class Rules>
-int LightningDamageOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningDamage; }) {
-		return rules->LightningDamage;
-	} else {
-		return 200;
-	}
-}
-
-template<class Rules>
-int LightningHitDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningHitDelay; }) {
-		return rules->LightningHitDelay;
-	} else {
-		return 90;
-	}
-}
-
-template<class Rules>
-int LightningScatterDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningScatterDelay; }) {
-		return rules->LightningScatterDelay;
-	} else {
-		return 10;
-	}
-}
-
-template<class Rules>
-int LightningCellSpreadOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningCellSpread; }) {
-		return rules->LightningCellSpread;
-	} else {
-		return 10;
-	}
-}
-
-template<class Rules>
-int LightningSeparationOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningSeparation; }) {
-		return rules->LightningSeparation;
-	} else {
-		return 3;
-	}
-}
-
-template<class Rules>
-int DominatorFireAtPercentageOf(Rules const * rules)
-{
-	if constexpr (requires { rules->DominatorFireAtPercentage; }) {
-		return rules->DominatorFireAtPercentage;
-	} else {
-		return 50;
-	}
-}
-
-template<class Rules>
-int LightningSoundCountOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningSounds.Count; }) {
-		return rules->LightningSounds.Count; // +0x744
-	} else {
-		return 0;
-	}
-}
-
-// Asked only when LightningSoundCountOf is above 0.
-template<class Rules>
-int LightningSoundOf(Rules const * rules, unsigned index)
-{
-	if constexpr (requires { rules->LightningSounds.Items; }) {
-		return rules->LightningSounds.Items[index]; // +0x738
-	} else {
-		return -1;
-	}
-}
-
-// MERGE: ScenarioClass::AmbientTimer (+0x1248, YRpp's name; the countdown
-// of the ambient light's steps) is not declared in the upper range's
-// header yet; until then nothing is written. The executable assigns a
-// whole timer whose clock word (+0x124C) is uninitialised stack; that word
-// carries no data (CDTimerClass::Clock) and is left as it is.
-template<class Scenario>
-void RestartAmbientTimer(Scenario * scenario)
-{
-	if constexpr (requires { scenario->AmbientTimer; }) {
-		scenario->AmbientTimer.StartTime = Unsorted::CurrentFrame; // +0x1248
-		scenario->AmbientTimer.TimeLeft = 1;                       // +0x1250
-	}
+	scenario->AmbientTimer.StartTime = Unsorted::CurrentFrame; // +0x1248
+	scenario->AmbientTimer.TimeLeft = 1;                       // +0x1250
 }
 
 // The frame count of an animation's picture: its type (slot 34) and the
@@ -303,10 +197,10 @@ void LightningStorm::Start(int duration, int deferment, CellStruct cell, HouseCl
 	if (HouseClass::CurrentPlayer != nullptr) { // 0xA83D4C
 		HouseClass::CurrentPlayer->RecheckRadar = true; // +0x5779
 	}
-	Seam::ScenarioClass_UpdateLighting(); // 0x53C280
-	if (LightningPrintTextOf(RulesClass::Instance)) { // +0x17B0
+	ScenarioClass::UpdateLighting(); // 0x53C280
+	if (RulesClass::Instance->LightningPrintText) { // +0x17B0
 		int const color = HouseClass::CurrentPlayer != nullptr ? HouseClass::CurrentPlayer->ColorSchemeIndex : 3; // +0x16054
-		VocClass::PlayGlobal(StormSoundOf(RulesClass::Instance), 0x2000, 1.0f, nullptr); // +0x730; 0x750920
+		VocClass::PlayGlobal(RulesClass::Instance->StormSound, 0x2000, 1.0f, nullptr); // +0x730; 0x750920
 		WideChar const * const text = StringTable::LoadString("TXT_LIGHTNING_STORM", nullptr, "D:\\ra2mdpost\\Ion.cpp", 0x213); // 0x734E60
 		MessageListClass::Instance.AddMessage(nullptr, 0, text, color, 0x4046, 0x96, false); // 0x5D3BA0 on 0xA8BC60
 	}
@@ -372,12 +266,12 @@ void LightningStorm::Strike2(CoordStruct coords)
 	if (where.X == InitialValues::g_a9fa30 && where.Y == InitialValues::g_a9fa34 && where.Z == InitialValues::g_a9fa38) {
 		return;
 	}
-	if (LightningSoundCountOf(rules) > 0) {
+	if (rules->LightningSounds.Count > 0) { // +0x744
 		unsigned const sound = static_cast<unsigned>(ScenarioClass::Instance->Random.Random())
-			% static_cast<unsigned>(LightningSoundCountOf(rules));
-		VocClass::PlayAt(LightningSoundOf(rules, sound), where, nullptr); // 0x7509E0
+			% static_cast<unsigned>(rules->LightningSounds.Count);
+		VocClass::PlayAt(rules->LightningSounds.Items[sound], where, nullptr); // +0x738; 0x7509E0
 	}
-	int const damage = LightningDamageOf(rules); // +0x1798
+	int const damage = rules->LightningDamage; // +0x1798
 	AnimTypeClass * const blast = MapClass::SelectDamageAnimation(damage, rules->LightningWarhead, cell->Land, where); // +0x17B4; +0xEC; 0x48A4F0
 	// Made even without a type, as in the executable (whose Z adjustment
 	// is asked once the allocation has succeeded).
@@ -469,7 +363,7 @@ void LightningStorm::Update()
 			Active = false;
 			Owner = nullptr;
 			Coords = CellStruct{InitialValues::g_a9f9f8, InitialValues::g_a9f9fa}; // the zero cell
-			Seam::ScenarioClass_UpdateLighting(); // 0x53C280
+			ScenarioClass::UpdateLighting(); // 0x53C280
 		}
 		TimeToEnd = false;
 	}
@@ -481,10 +375,10 @@ void LightningStorm::Update()
 		}
 		// The divisions are signed; a delay of 0 divides by zero in the
 		// executable (a crash) and here.
-		if (Unsorted::CurrentFrame % LightningHitDelayOf(RulesClass::Instance) == 0) { // +0x17A0
+		if (Unsorted::CurrentFrame % RulesClass::Instance->LightningHitDelay == 0) { // +0x17A0
 			Strike(Coords);
 		}
-		if (Unsorted::CurrentFrame % LightningScatterDelayOf(RulesClass::Instance) != 0) { // +0x17A4
+		if (Unsorted::CurrentFrame % RulesClass::Instance->LightningScatterDelay != 0) { // +0x17A4
 			return;
 		}
 		// Three tries for a cell up to half the spread away (an arithmetic
@@ -492,7 +386,7 @@ void LightningStorm::Update()
 		// short. The cell must be legal and at least LightningSeparation
 		// cells (the sum of both distances) from every cloud present, the
 		// cloud's cell its position divided by 256 toward zero.
-		int const spread = LightningCellSpreadOf(RulesClass::Instance) >> 1; // +0x17A8
+		int const spread = RulesClass::Instance->LightningCellSpread >> 1; // +0x17A8
 		for (int tries = 3; tries > 0; --tries) {
 			CellStruct cell = Coords;
 			cell.X = static_cast<short>(cell.X + ScenarioClass::Instance->Random.RandomRanged(-spread, spread));
@@ -503,7 +397,7 @@ void LightningStorm::Update()
 				CloudsPresent.Items[j]->GetCoords(&at); // slot 18
 				int const dx = cell.X - static_cast<short>(at.X / 256);
 				int const dy = cell.Y - static_cast<short>(at.Y / 256);
-				if ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) < LightningSeparationOf(RulesClass::Instance)) { // +0x17AC
+				if ((dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy) < RulesClass::Instance->LightningSeparation) { // +0x17AC
 					tooClose = true;
 					break;
 				}
@@ -526,7 +420,7 @@ void LightningStorm::Update()
 		Start(Duration, 0, Coords, Owner); // 0x539EB0
 		return;
 	}
-	if (Deferment % 225 != 0 || !LightningPrintTextOf(RulesClass::Instance)) { // +0x17B0
+	if (Deferment % 225 != 0 || !RulesClass::Instance->LightningPrintText) { // +0x17B0
 		return;
 	}
 	int const color = PlayerColor();
@@ -539,7 +433,7 @@ void LightningStorm::Update()
 // gamemd 0x53AB50 LightningStorm::Init()
 void LightningStorm::Init()
 {
-	Seam::ScenarioClass_UpdateLighting(); // 0x53C280
+	ScenarioClass::UpdateLighting(); // 0x53C280
 	// Unchecked: without a player the executable writes through null (a
 	// crash), and so does this.
 	HouseClass::CurrentPlayer->RecheckRadar = true; // 0xA83D4C; +0x5779
@@ -570,7 +464,7 @@ void NukeFlash::FadeOut()
 	Status = 2;
 	Duration = 15;
 	StartTime = Unsorted::CurrentFrame;
-	Seam::ScenarioClass_UpdateLighting(); // 0x53C280
+	ScenarioClass::UpdateLighting(); // 0x53C280
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
 }
 
@@ -601,7 +495,7 @@ void PsyDom::Start(HouseClass * owner, CellStruct coords)
 	// The timer's clock word gets whatever the stack holds there (the
 	// centre's Y); it carries no data and is not written here.
 	RestartAmbientTimer(ScenarioClass::Instance); // +0x1248
-	Seam::ScenarioClass_UpdateLighting(); // 0x53C280
+	ScenarioClass::UpdateLighting(); // 0x53C280
 }
 
 // gamemd 0x53AF40 PsyDom::Update()
@@ -622,7 +516,7 @@ void PsyDom::Update()
 		// (does not) or NaN for frame 0 (fires).
 		int const frame = Anim->Animation.Value; // +0xAC
 		int const frames = Anim->Type->GetImage()->Frames; // +0xC8; slot 39; +0x6
-		double const share = FPU::Chop_Multiply(DominatorFireAtPercentageOf(RulesClass::Instance), 0.01); // +0x304; 0x7E3808
+		double const share = FPU::Chop_Multiply(RulesClass::Instance->DominatorFireAtPercentage, 0.01); // +0x304; 0x7E3808
 		bool fire;
 		if (frames == 0) {
 			fire = frame >= 0;
@@ -645,7 +539,7 @@ void PsyDom::Update()
 			Status = 5;
 			Coords = CellStruct{InitialValues::g_a9f9f8, InitialValues::g_a9f9fa}; // the zero cell
 			Anim = nullptr;
-			Seam::ScenarioClass_UpdateLighting(); // 0x53C280
+			ScenarioClass::UpdateLighting(); // 0x53C280
 		}
 		return;
 	case 5:
@@ -658,10 +552,79 @@ void PsyDom::Update()
 	}
 }
 
-// pending 0x53B080 PsyDom::Fire()
+// gamemd 0x53B080 PsyDom::Fire()
 void PsyDom::Fire()
 {
-	Pending::Call<void>(0x53B080);
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	RulesClass * const rules = RulesClass::Instance; // 0x8871E0
+	// An ion blast that shows only the impact, at the cell's centre (slot
+	// 18 of the cell). Without memory the executable writes the flag
+	// through null; nothing is made here then.
+	CoordStruct centre;
+	map.GetCellAt(Coords)->GetCoords(&centre); // 0xA9FA48
+	if (IonBlastClass * const blast = new (std::nothrow) IonBlastClass(centre)) { // 0x14 bytes, 0x53CB10
+		blast->DisableIonBeam = 1; // +0x10
+	}
+	map.GetCellAt(Coords)->GetCoords(&centre);
+	Anim = GameNew<AnimClass>(rules->DominatorSecondAnim, centre, 0, 1, 0x600u, 0, false); // +0x300; 0x421EA0; 0xA9FAC4
+	// Quirk kept: the damage is dealt in the name of the lightning storm's
+	// house (0xA9FACC), not the dominator's (0xA9FAC8).
+	map.DamageArea(centre, rules->DominatorDamage, nullptr, rules->DominatorWarhead, true, LightningStorm::Owner); // +0x30C, +0x2F8; 0x489280
+
+	// The capture: the cells within DominatorCaptureRange (at most 10) of
+	// the target cell, ring by ring. A negative range reads before the
+	// count table in the executable; nothing is caught here then.
+	int range = rules->DominatorCaptureRange; // +0x308
+	if (range >= 10) {
+		range = 10;
+	}
+	int const cells = range >= 0 ? CellSpread::NumCells[range] : 0; // 0x7ED3D0
+	DynamicVectorClass<TechnoClass *> caught; // grows by 10
+	for (int i = 0; i < cells; ++i) {
+		CellStruct const & offset = Unsorted::CellSpreadTable[i]; // 0xABD490
+		CellStruct const cell{static_cast<short>(offset.X + Coords.X), static_cast<short>(offset.Y + Coords.Y)};
+		// From the techno FindTechnoNearestTo picks (nearest the cell's
+		// corner), along the chain; quirk kept: the walk stops at the
+		// first object that is no techno.
+		ObjectClass * object = map.GetCellAt(cell)->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr); // 0x47C3D0
+		while (object != nullptr) {
+			TechnoClass * const techno = static_cast<TechnoClass *>(object);
+			if (techno->WhatAmI() != AbstractType::Building                         // slot 11
+				&& !techno->GetTechnoType()->ImmuneToPsionics                        // slot 33; +0xD35
+				&& !techno->IsIronCurtained()                                        // slot 88
+				&& !techno->GetTechnoType()->BalloonHover                            // +0xD6A
+				&& !techno->IsInAir()) {                                             // slot 21
+				if (techno->MindControlledBy != nullptr) { // +0x2C0
+					// The controller's capture manager lets it go. One
+					// without a capture manager would be called through
+					// null; nothing is let go here then.
+					if (CaptureManagerClass * const manager = techno->MindControlledBy->CaptureManager) { // +0x2BC
+						manager->FreeUnit(techno); // 0x471FF0
+					}
+				}
+				techno->SetOwningHouse(Owner, true); // slot 245; 0xA9FAC8
+				techno->MindControlledByAUnit = true; // +0x2C4
+				CoordStruct where;
+				int const offsetZ = techno->GetTechnoType()->MindControlRingOffset; // +0x60C
+				techno->GetCoords(&where); // slot 18
+				where.Z += offsetZ;
+				AnimClass * const ring = GameNew<AnimClass>(rules->PermaControlledAnimationType, where, 0, 1, 0x600u, 0, false); // +0x324
+				techno->MindControlRingAnim = ring; // +0x2C8
+				if (ring != nullptr) {
+					ring->SetOwnerObject(techno); // 0x424B50
+				}
+				caught.AddItem(techno); // inlined; one the vector cannot take is left out
+			}
+			ObjectClass * const next = object->NextObject; // +0x30
+			object = next != nullptr && (next->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0 ? next : nullptr; // +0x14
+		}
+	}
+	// A computer player's catch goes hunting, the last caught first.
+	if (!Owner->IsControlledByHuman()) { // 0x50B730
+		for (int i = caught.Count - 1; i >= 0; --i) {
+			caught.Items[i]->QueueMission(Mission::Hunt, false); // slot 122
+		}
+	}
 }
 
 // gamemd 0x53B410 PsyDom::PrintMessage()
@@ -672,8 +635,133 @@ void PsyDom::PrintMessage()
 	MessageListClass::Instance.AddMessage(nullptr, 0, text, PlayerColor(), 0x4046, 0x96, false); // 0x5D3BA0 on 0xA8BC60
 }
 
-// pending 0x53B560 ChronoScreenEffect::Update()
+#include "audio/audiocontroller.h"
+#include "graphics/surface.h"
+#include "pending/seams_upper.h"
+
+#include <new>
+
+// gamemd 0x53B460 ChronoScreenEffect::Start(int)
+void ChronoScreenEffect::Start(int duration)
+{
+	if (duration <= 0) {
+		return;
+	}
+	if (Snapshot != nullptr) { // 0xA9FA9C
+		delete Snapshot; // slot 0 with 1
+		Snapshot = nullptr;
+	}
+	// operator new(0x24) and the DSurface constructor (0x4BA5A0) with the
+	// composite surface's size (its height asked first), in system memory.
+	int const height = DSurface::Composite->GetHeight(); // 0x88731C; slot 32
+	int const width = DSurface::Composite->GetWidth();   // slot 31
+	Snapshot = Seam::DSurface_New(width, height, true, false);
+	// The original copies into the surface without testing it (null when
+	// the allocation failed); nothing is copied here then.
+	if (Snapshot != nullptr) {
+		Snapshot->CopyFromWhole(DSurface::Composite, false, true); // slot 1
+	}
+	TwistAngle = 0.0f;   // 0xA9FAA0
+	TwistSpeed = 0.0f;   // 0xA9FAA4
+	Duration = duration; // 0xA9FA98
+	FullDuration = duration; // 0xA9FAA8
+	Status = 1;          // 0xA9FAB0
+	Audio::StopEffects(); // 0x406E80
+	VoxClass::Stop(true); // 0x7529A0
+	// The constructor (0x405BE0) over the handle, nothing stopped first.
+	// It does not write the last word; the C++ constructor would, so it is
+	// kept.
+	unsigned const unused = Sound.Unused;
+	new (&Sound) AudioController(); // 0xA9F9B8
+	Sound.Unused = unused;
+	VocClass::PlayGlobal(RulesClass::Instance->LetsDoTheTimeWarpOutAgain, 0x2000, 1.0f, &Sound); // rules +0x284; 0x750920
+	VocClass::SetVoicesEnabled(false); // 0x7518C0
+	InputWasLocked = ScenarioClass::Instance->UserInputLocked; // 0xA9FAD1; 0xA8B230 +0x35A2
+	ScenarioClass::LockUserInput(); // 0x684240
+	VoxClass::Disable();            // 0x753570
+}
+
+#include "drawing/drawing.h"
+#include "pending/seams_execute.h"
+
+// pending 0x53BBA0 ChronoScreenEffect::DrawTwist(bool) (?)
+void ChronoScreenEffect::DrawTwist(bool back)
+{
+	Pending::Call<void>(0x53BBA0, back);
+}
+
+// gamemd 0x53B560 ChronoScreenEffect::Update()
 void ChronoScreenEffect::Update()
 {
-	Pending::Call<void>(0x53B560);
+	switch (Status) { // 0xA9FAB0
+	case 1:
+		DrawTwist(false); // 0x53BBA0
+		--Duration;       // 0xA9FA98
+		if (Duration == 0) {
+			Status = 2;
+			Duration = 45;
+		}
+		return;
+	case 2: {
+		// White, packed with the display's shifts (blue | green | red, each
+		// 0xFF >> right << left; the shift counts taken mod 32 as the CPU
+		// does).
+		unsigned const white = ((0xFFu >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31))   // 0x8A0DDC, 0x8A0DD8
+			| ((0xFFu >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31))                    // 0x8A0DE4, 0x8A0DE0
+			| ((0xFFu >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31));                       // 0x8A0DD4, 0x8A0DD0
+		DSurface::Composite->FillRectEx(DSurface::ViewBounds, DSurface::ViewBounds, white); // slot 4; 0x88731C, 0x886FA0
+		--Duration;
+		if (Duration == 1) {
+			ScenarioClass::PauseFor(0); // 0x684060
+		}
+		if (Duration != 0) {
+			return;
+		}
+		MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
+		if (Snapshot != nullptr) {           // see the header
+			Snapshot->Fill(0);               // slot 6
+		}
+		SavedComposite = DSurface::Composite; // 0xA9FAAC
+		DSurface::Composite = Snapshot;
+		Status = 0;
+		DrawingSnapshot = true; // 0xA9FA94
+		Seam::GScreenClass_Render(&MapClass::Instance); // 0x4F4480
+		Duration = FullDuration; // 0xA9FAA8
+		DrawingSnapshot = false;
+		DSurface::Composite = SavedComposite;
+		Status = 3;
+		VocClass::SetVoicesEnabled(true); // 0x7518C0
+		Sound.EndLooping();               // 0x406060
+		VocClass::PlayGlobal(RulesClass::Instance->LetsDoTheTimeWarpInAgain, 0x2000, 1.0f, &Sound); // rules +0x288; 0x750920
+		VocClass::SetVoicesEnabled(false);
+		return;
+	}
+	case 3:
+		DrawTwist(true);
+		--Duration;
+		if (Duration != 0) {
+			return;
+		}
+		ScenarioClass::EndPause();      // 0x684180
+		Sound.EndLooping();             // 0x406060
+		Sound.SetEvent(nullptr, nullptr); // 0x4060F0
+		// The handle's destructor on the static (0x405C00); Start makes it
+		// anew in place. A second destruction (at exit) does nothing more.
+		Sound.~AudioController();
+		VocClass::SetVoicesEnabled(true); // 0x7518C0
+		VoxClass::Enable();               // 0x753580
+		if (!InputWasLocked) {            // 0xA9FAD1
+			ScenarioClass::UnlockUserInput(); // 0x684290
+		}
+		Status = 0;
+		if (Snapshot != nullptr) { // see the header
+			DSurface::Composite->CopyFromWhole(Snapshot, false, true); // slot 1
+			delete Snapshot;                                            // slot 0
+		}
+		Snapshot = nullptr;
+		MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
+		return;
+	default:
+		return;
+	}
 }

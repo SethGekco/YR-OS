@@ -152,7 +152,7 @@ struct World
 				cell.Land = LandType::Clear;
 				cell.SlopeIndex = 0;
 				cell.Level = 0;
-				cell.Height = 0;
+				cell.SubTileIndex = 0;
 				cell.Passability = 0;
 				cell.Flags = 0;
 				cell.TubeIndex = -1;

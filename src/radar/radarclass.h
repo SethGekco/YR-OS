@@ -140,8 +140,50 @@ public:
 	// pointer to the vectors. Named by behavior.
 	struct TrackTable
 	{
-		DynamicVectorClass<TrackedObject> * Buckets = nullptr; // +0x00
+		DynamicVectorClass<TrackedObject> * Buckets = nullptr;              // +0x00  BucketCount of them (new[])
+		unsigned (*BucketHashFunction)(TrackedObject const &) = nullptr;    // +0x04  TrackHash
+		int BucketCount = 0;                                                // +0x08
+		int BucketGrowthStep = 0;                                           // +0x0C
 	};
+
+	// (?) The table's bucket function (0x6558B0, a label the ledger does
+	// not list as a function; the key arrives in ECX): the pixel's X plus
+	// 251 times its Y. Named by behavior.
+	static unsigned TrackHash(TrackedObject const & key);
+
+	// The radar layer's SetVisibleRect slot (YRpp: RadarClass::
+	// SetVisibleRect, 0x654490). The map layer's body (0x567230, on the
+	// same object) sets the visible rectangle; then the radar's own
+	// coordinates are worked out from it: with V the visible rectangle and
+	// M the map's (all as 16-bit values), a = V.X + V.Y + 1 and b = M.Width
+	// - V.X + V.Y, unknown_1490 = b - a, unknown_1494 = (a + V.Width - 1)
+	// - (b + 1 - V.Width) (each sum cut to 16 bits); unknown_1498 starts
+	// at -1 and unknown_rect_149C at (10000, 10000, 0, 0). Then every cell
+	// of the map (the cell walk, reset on the global map) that is within
+	// the usable area (level checked) widens that rectangle: the first
+	// such cell sets unknown_1498 to its X + Y; its column is unknown_1490
+	// - Y + X (two wide; -1 becomes 0 and one wide, and the last column,
+	// 2 V.Width - 1, is one wide), its row Y - unknown_1498 + X.
+	// Quirk kept: a column (or row) left of (or above) the rectangle moves
+	// its X (or Y) there without widening it, so its far edge comes in.
+	// MERGE: the map's fields and the cell walk are MapClass::Instance's,
+	// the same object as this one in the executable.
+	void SetVisibleRect(RectangleStruct const & rect);
+
+	// (?) The radar's pictures made anew for the playable area (0x654650):
+	// not converted (0x6547C0 and 0x6563B0 are not, and the surface is
+	// made by the DSurface constructor 0x4BA5A0). Named by address.
+	void sub_654650();
+
+	// (?) The radar set up afresh after the playable area changed: the
+	// track table is replaced by an empty one (256 buckets, each a vector
+	// growing by 10, TrackHash as its function; the old one's buckets are
+	// destroyed and both blocks freed), SetVisibleRect is given the map's
+	// own VisibleRect (0x87F8E4, on the global map), the pictures are made anew
+	// (sub_654650), and no techno is radar-tracked any more (every
+	// TechnoClass's IsRadarTracked cleared). Named by address; the
+	// trigger action that resizes the playable area calls it.
+	void sub_655990();
 
 	// (?) `object` is to be shown at radar pixel (x, y). A pixel outside
 	// the radar's surface is held inside it and becomes the object's
@@ -186,7 +228,8 @@ public:
 	DynamicVectorClass<Point2D> FoundationTypePixels[22]; // +0x1278  YRpp's name: per foundation shape, the radar pixels it covers
 	float RadarSizeFactor = 0.0f;                      // +0x1488  radar pixels per radar coordinate
 	int unknown_1490 = 0;                              // +0x1490  added to a cell's X - Y for its radar column
-	int unknown_1498 = 0;                              // +0x1498  subtracted from a cell's X + Y for its radar row
+	int unknown_1494 = 0;                              // +0x1494  the radar's height (?) in its own rows: set by SetVisibleRect
+	int unknown_1498 = 0;                            // +0x1498  subtracted from a cell's X + Y for its radar row
 	RectangleStruct unknown_rect_149C{};               // +0x149C  the radar picture's rectangle (?): GetCrdOnRadar clamps to its size
 	bool unknown_bool_14D9 = false;                    // +0x14D9  something is queued
 };

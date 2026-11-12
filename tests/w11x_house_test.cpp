@@ -50,12 +50,28 @@
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
 #include "types/warheadtypeclass.h"
+#include "locomotion/teleportlocomotionclass.h"
+#include "platform/com.h"
 
 using namespace W11x;
 using W10a::LentArray;
 using W10a::World;
 
 namespace {
+
+// The teleport locomotor's class id and a creator for the class registry
+// (FootClass::ChronoWarpTo makes one).
+ClassID const TeleportID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+long MakeTeleport(ClassID const & interfaceId, void ** out)
+{
+	TeleportLocomotionClass * const made = new TeleportLocomotionClass;
+	long const result = made->QueryInterface(interfaceId, out);
+	if (static_cast<int>(result) < 0) {
+		delete made;
+	}
+	return result;
+}
 
 World * worldPointer = nullptr;
 Houses * housesPointer = nullptr;
@@ -262,21 +278,35 @@ void TestTeleportAndTeams()
 	world.Scenario.Waypoints[3] = CellStruct{6, 7};
 
 	// HouseClass::ChronoWarpForcesTo is converted: the acting house's
-	// vehicle is warped (FootClass::ChronoWarpTo 0x4DF7F0, a pending seam)
-	// to the middle of the waypoint's cell; another house's stays.
+	// vehicle is warped (FootClass::ChronoWarpTo 0x4DF7F0, converted and
+	// verified in w12a_warp_test: a teleport locomotor made through the
+	// class registry takes over, the vehicle is immobilized with the
+	// middle of the waypoint's cell as its chrono destination); another
+	// house's stays.
 	{
+		Platform_ClearComClasses();
+		Platform_RegisterComClass(TeleportID, MakeTeleport);
 		FakeFoot mine(AbstractType::Unit);
 		FakeFoot other(AbstractType::Unit);
 		mine.Owner = &houses.HouseB;
 		other.Owner = &houses.HouseA;
+		// Each with a locomotor of its own (one reference, the object's).
+		for (FakeFoot * foot : {&mine, &other}) {
+			FakeLocomotion * const locomotor = new FakeLocomotion;
+			locomotor->RefCount = 1;
+			foot->Locomotor = locomotor;
+		}
+		LocomotionClass * const otherLocomotor = other.Locomotor;
 		FootClass * feet[2] = {&mine, &other};
 		LentArray<FootClass *> lent(FootClass::Array, feet, 2);
 		calls.clear();
 		action.Waypoint = 3;
 		Check("TeleportAllHouseObjectTo answers true", action.TeleportAllHouseObjectTo(&houses.HouseB, nullptr, nullptr, NoCell));
-		Check("Teleport: the acting house's vehicle to the waypoint's cell", calls.size() == 1 && calls[0].Address == 0x4DF7F0
-			&& calls[0].Args[0] == P(static_cast<FootClass *>(&mine)) && calls[0].Args[1] == 6 * 256 + 128
-			&& calls[0].Args[2] == 7 * 256 + 128);
+		Check("Teleport: the acting house's vehicle to the waypoint's cell", mine.IsImmobilized
+			&& mine.ChronoDestCoords.X == 6 * 256 + 128 && mine.ChronoDestCoords.Y == 7 * 256 + 128
+			&& mine.Locomotor != nullptr && mine.Locomotor->LinkedTo == &mine);
+		Check("Teleport: another house's vehicle stays", !other.IsImmobilized && other.Locomotor == otherLocomotor);
+		Platform_ClearComClasses();
 	}
 
 	static TeamTypeClass teamType;
@@ -508,6 +538,7 @@ void TestAttachedBuildings()
 	for (FakeBuilding * one : all7) {
 		one->AttachedTag = nullptr;
 		one->Owner = nullptr;
+		Retire(*one); // the destructor is real (tests/fakes.h)
 	}
 }
 

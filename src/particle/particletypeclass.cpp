@@ -7,6 +7,73 @@
 
 DynamicVectorClass<ParticleTypeClass *> ParticleTypeClass::Array; // 0xA83D98
 
+#include "runtime/gamenew.h"
+
+// gamemd 0x644BE0 ParticleTypeClass::ParticleTypeClass(char const *)
+ParticleTypeClass::ParticleTypeClass(char const * id)
+	: ObjectTypeClass(id) // 0x5F7090
+{
+	NextParticleOffset = CoordStruct{0, 0, 0}; // +0x294
+	XVelocity = 1;          // +0x2A0
+	YVelocity = 1;          // +0x2A4
+	MinZVelocity = 0;       // +0x2A8
+	ZVelocityRange = 1;     // +0x2AC
+	ColorSpeed = 0.0;       // +0x2B0
+	// ColorList (+0x2B8): VectorClass<ColorStruct>(0, nullptr) (0x478850),
+	// Count 0, CapacityIncrement 10 - the member's own construction.
+	StartColor1 = ColorStruct{0, 0, 0}; // +0x2D4
+	StartColor2 = ColorStruct{0, 0, 0}; // +0x2D7
+	Translucent25State = 0xFF;  // +0x30D
+	Translucent50State = 0xFF;  // +0x30E
+	MaxDC = 0;              // +0x2DC
+	MaxEC = 1;              // +0x2E0
+	Warhead = nullptr;      // +0x2E4
+	Damage = 0;             // +0x2E8
+	StartFrame = 0;         // +0x2EC
+	NumLoopFrames = 1;      // +0x2F0
+	Translucency = 0;       // +0x2F4
+	WindEffect = 0;         // +0x2F8
+	Velocity = 0.0f;        // +0x2FC
+	Deacc = 0.0f;           // +0x300
+	Radius = 0;             // +0x304
+	DeleteOnStateLimit = false; // +0x308
+	EndStateAI = 0;         // +0x309
+	StartStateAI = 0;       // +0x30A
+	StateAIAdvance = 4;     // +0x30B
+	FinalDamageState = 0;   // +0x30C
+	Normalized = false;     // +0x30F
+	NextParticle = -1;      // +0x310
+	BehavesLike = -1;       // +0x314
+	// DynamicVectorClass::AddItem inlined twice: the type array, then the
+	// invalid-type notification list.
+	Array.AddItem(this); // 0xA83D98
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this); // 0xB0F670
+	IsLogic = false; // +0x234
+}
+
+// gamemd 0x645430 ParticleTypeClass::FindOrAllocate(char const *)
+int ParticleTypeClass::FindOrAllocate(char const * name)
+{
+	if (Platform_Stricmp(name, "<none>") == 0) { // 0x817474
+		return -1;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83DA8
+		if (Platform_Stricmp(name, Array.Items[i]->ID) == 0) { // 0xA83D9C; +0x24
+			return i;
+		}
+	}
+	ParticleTypeClass * const made = GameNew<ParticleTypeClass>(name); // 0x318 bytes
+	// FindItemIndex inlined: a type that did not make it into Array is not
+	// found. (Without memory the search is for null, which only a null
+	// entry would match.)
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == made) {
+			return i;
+		}
+	}
+	return -1;
+}
+
 // gamemd 0x645950 ParticleTypeClass::~ParticleTypeClass() (deleting)
 ParticleTypeClass::~ParticleTypeClass()
 {
