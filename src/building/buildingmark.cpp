@@ -17,19 +17,6 @@
 
 namespace {
 
-// MERGE: AnimTypeClass::ShouldUseCellDrawer (+0x35C, YRpp's name) is not
-// declared in src/animtype/animtypeclass.h yet; until it is, no animation
-// takes the building's palette and light in Mark(Change).
-template<class Type>
-bool ShouldUseCellDrawerOf(Type const * type)
-{
-	if constexpr (requires { type->ShouldUseCellDrawer; }) {
-		return type->ShouldUseCellDrawer;
-	} else {
-		return false;
-	}
-}
-
 // The smudge lying on `cell` is taken off every cell of its picture: each
 // cell forgets the smudge type and is redrawn (CellClass::MarkDiamondDirty).
 // The picture's corner is this cell's own position less the offset its
@@ -206,7 +193,7 @@ bool BuildingClass::Mark(MarkType mark)
 			if (anim == nullptr) {
 				continue;
 			}
-			if (anim->Type != nullptr && ShouldUseCellDrawerOf(anim->Type)) { // +0xC8; +0x35C
+			if (anim->Type != nullptr && anim->Type->ShouldUseCellDrawer) { // +0xC8; +0x35C
 				anim->LightConvert = palette;       // +0xD4
 				anim->TintColor = light & 0xFFFF;   // +0xFC
 			}

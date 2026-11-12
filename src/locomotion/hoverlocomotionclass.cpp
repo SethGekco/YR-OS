@@ -33,17 +33,39 @@ bool Same(CoordStruct const & left, CoordStruct const & right)
 	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
 }
 
-// (?) The kick of Power_Off and Shove, written out in both.
-void Kick(HoverLocomotionClass * hover)
+} // namespace
+
+// Power_Off and Shove write this body out; here they call it.
+// gamemd 0x517020 HoverLocomotionClass::Kick() (?)
+void HoverLocomotionClass::Kick()
 {
-	hover->unknown_bool_68 = true;
-	hover->unknown_int_6C = ScenarioClass::Instance->Random.RandomRanged(20, 30);
+	unknown_bool_68 = true; // +0x68
+	unknown_int_6C = ScenarioClass::Instance->Random.RandomRanged(20, 30); // +0x6C; the scenario +0x218
 	if (ScenarioClass::Instance->Random.RandomRanged(0, 99) < 50) {
-		hover->unknown_int_6C = -hover->unknown_int_6C;
+		unknown_int_6C = -unknown_int_6C;
 	}
 }
 
-} // namespace
+// gamemd 0x515E30 HoverLocomotionClass::HaltAndForget() (?)
+void HoverLocomotionClass::HaltAndForget()
+{
+	static_cast<TechnoClass *>(LinkedTo)->SetDestination(nullptr, true); // slot 288
+	CurrentSpeed = 0.0; // +0x50
+	MaxSpeed = 0.0;     // +0x48
+	static_cast<FootClass *>(LinkedTo)->SetSpeedPercentage(0.0); // slot 337
+}
+
+// gamemd 0x515E60 HoverLocomotionClass::HaltHere() (?)
+void HoverLocomotionClass::HaltHere()
+{
+	CurrentSpeed = 0.0; // +0x50
+	MaxSpeed = 0.0;     // +0x48
+	static_cast<FootClass *>(LinkedTo)->SetSpeedPercentage(0.0); // slot 337
+	if (!Same(HeadToCoord, ZeroCoord)) { // +0x24 against 0xA8F180
+		LinkedTo->UnmarkAllOccupationBits(HeadToCoord); // slot 61
+		HeadToCoord = ZeroCoord;
+	}
+}
 
 // gamemd 0x513C20 HoverLocomotionClass::HoverLocomotionClass()
 HoverLocomotionClass::HoverLocomotionClass()
@@ -148,7 +170,7 @@ bool HoverLocomotionClass::Power_Off()
 	if (Is_Powered()) { // slot 24
 		Mission const mission = static_cast<FootClass const *>(LinkedTo)->CurrentMission;
 		if (mission != Mission::Sleep && mission != Mission::Enter) {
-			Kick(this);
+			Kick();
 		}
 	}
 	if (Is_Moving()) { // slot 4
@@ -241,7 +263,7 @@ bool HoverLocomotionClass::Push(DirStruct direction)
 bool HoverLocomotionClass::Shove(DirStruct direction)
 {
 	if (Push(direction)) { // slot 26
-		Kick(this);
+		Kick();
 		return true;
 	}
 	return false;

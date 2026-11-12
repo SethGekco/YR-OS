@@ -119,6 +119,10 @@ public:
 	// null.
 	GadgetClass * ExtractGadgetAt(int x, int y);
 
+	// (?) Whether the gadget takes input: Disabled (+0x1E) is clear. Not a
+	// virtual; the sidebar's strips ask it of their buttons.
+	bool IsEnabled() const;
+
 	int X = 0;                 // +0x0C
 	int Y = 0;                 // +0x10
 	int Width = 0;             // +0x14

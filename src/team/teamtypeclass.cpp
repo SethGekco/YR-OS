@@ -257,3 +257,36 @@ long TeamTypeClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "platform/stricmp.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x6F0FC0 TeamTypeClass::FindByNameOrID(char const *) (?)
+TeamTypeClass * TeamTypeClass::FindByNameOrID(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) { // 0xA8ECB0
+			if (Platform_Stricmp(name, Array.Items[i]->ID) == 0 // 0xA8ECA4; +0x24
+				|| Platform_Stricmp(name, Array.Items[i]->Name) == 0) { // +0x64
+				return Array.Items[i];
+			}
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x6F1920 TeamTypeClass::FindOrAllocate(char const *) (?)
+TeamTypeClass * TeamTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) {
+			return Array.Items[i];
+		}
+	}
+	return GameNew<TeamTypeClass>(name); // 0xF8 bytes; 0x6F06E0
+}

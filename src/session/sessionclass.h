@@ -20,9 +20,21 @@ enum class GameMode : int
 // BuildOffAlly) are read through Unsorted::SWAllowed and
 // Unsorted::BuildOffAlly (game/globals.h) until the struct is completed
 // (MERGE).
+// The computer players' settings, one entry per AI slot (YRpp
+// AISlotsStruct, 0xA0 bytes).
+struct AISlotsStruct
+{
+	int Difficulties[8] = {}; // +0x00
+	int Countries[8] = {};    // +0x20
+	int Colors[8] = {};       // +0x40
+	int Starts[8] = {};       // +0x60
+	int Allies[8] = {};       // +0x80
+};
+
 struct GameOptionsType
 {
 	bool Bases = false;  // +0x08  0xA8B258: players start with a base (an MCV)
+	AISlotsStruct AISlots; // +0x2C  (the session's +0x44)
 };
 
 // The multiplayer/session state (global instance at 0xA8B238). Only the
@@ -43,12 +55,36 @@ public:
 	// that is not defeated.
 	bool Am_I_Master(HouseClass * who) const;
 
+	// (?) The player's side for the next game: `side` (Side2 -1), or for
+	// -2, random, a side 0 to 9 from the scenario's generator (0 when
+	// `random` is false; Side2 -2 either way); idxSide and idxSide2 then
+	// take the pair. Named by behavior.
+	void SetSide(int side, bool random);
+
+	// (?) The player's colour for the next game: `color` (Color2 -1), or
+	// for -2, random, a colour 0 to 7 from the scenario's generator that
+	// no lobby player (NodeNameType::Array; a player whose InitialColor is
+	// -2 and Color -1 counts as -2) and no computer player
+	// (Config.AISlots.Colors) has: a taken one is drawn again (quirk kept:
+	// with all eight taken this never ends). 0 when `random` is false;
+	// Color2 -2 either way. PlayerColor and unknown_160 then take the
+	// pair. Named by behavior.
+	void SetColor(int color, bool random);
+
 	// The one session.
 	static SessionClass Instance; // 0xA8B238
 
 	int GameMode;                 // +0x00    a GameMode value; 0 is Campaign, which the house functions test
 	MPGameModeClass * MPGameMode; // +0x04    the multiplayer game mode being played, null without one
 	GameOptionsType Config;       // +0x18
+	int PlayerColor = 0;          // +0x15C
+	int unknown_160 = 0;          // +0x160  the colour's mark (Color2 copied)
+	int idxSide = 0;              // +0x174
+	int idxSide2 = 0;             // +0x178  the side's mark (Side2 copied)
+	int Color = 0;                // +0x17C
+	int Color2 = 0;               // +0x180  -2 for a random colour, -1 for a chosen one
+	int Side = 0;                 // +0x184
+	int Side2 = 0;                // +0x188  -2 for a random side, -1 for a chosen one
 	// (?) Whether a new chat line types itself out in a LAN game
 	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
 	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.

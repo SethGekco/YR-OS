@@ -10,8 +10,8 @@
 // LocomotionClass; the field offsets are the executable's, from the start
 // of the object.
 //
-// Not yet converted, and pure here: Process (16, 0x54AEC0), Move_To (17,
-// 0x54B1C0) and Stop_Moving (18, 0x54B4D0).
+// Not yet converted, and pure here: Process (16, 0x54AEC0) and Move_To
+// (17, 0x54B1C0).
 class JumpjetLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -96,8 +96,27 @@ public:
 	bool Process() override = 0;
 	// Slot 17 (0x54B1C0, not converted).
 	void Move_To(CoordStruct to) override = 0;
-	// Slot 18 (0x54B4D0, not converted).
-	void Stop_Moving() override = 0;
+	// Slot 18: nothing while a scenario is being set up or while the
+	// jumpjet is not moving. Otherwise a destination held while flying
+	// (not Grounded) and reached gives up its cell (the linked object's
+	// slot 61) and DestinationReached is cleared; then the nearest free
+	// cell to the object's cell (NearByLocation: its type's SpeedType and
+	// MovementZone, any zone, one cell, bridges allowed) is the new
+	// destination, its centre at the floor height there (plus a bridge's
+	// height over a bridge head), through slot 17 (Move_To). When no cell
+	// is found a living object takes its own health in damage from
+	// [CombatDamage] C4Warhead (defenses ignored, passengers kept in) and
+	// the destination is cleared.
+	void Stop_Moving() override;
+
+	// (?) The Grounded step of Process (state 0): nothing unless the jumpjet
+	// is moving (slot 4). Then the object's speed goes to 100% (its slot
+	// 337), the jumpjet's facing takes the body's (PrimaryFacing) current
+	// one, both speeds go to 0 and the height to climb to is Height; unless
+	// the owner's ion-sensitive units are offline, an object the aircraft
+	// tracker does not hold (its last flight cell is the empty one) is
+	// added to it, and the state becomes Ascending. Named by behavior.
+	void Process_Grounded();
 	// Slot 19: the linked object's body (PrimaryFacing) looks toward
 	// `facing` at once (FacingClass::SetCurrent).
 	void Do_Turn(DirStruct facing) override;

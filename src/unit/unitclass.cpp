@@ -118,6 +118,12 @@ bool UnitClass::ShouldCrashIt(TechnoClass * target)
 
 #include "game/initialvalues.h"
 
+LightConvertClass * UnitClass::TerrainPaletteConvert = nullptr; // 0xB1D140
+
+// The four words the initializer 0x735390 copies from 0xB1CFA8: all 0.
+RectangleStruct UnitClass::TerrainPaletteArea = {InitialValues::g_b1cfc0, InitialValues::g_b1cfc4,
+	InitialValues::g_b1cfc8, InitialValues::g_b1cfcc};
+
 DynamicVectorClass<UnitClass *> & UnitClass::Array = InitialValues::UnitClass_Array;
 
 #include "locomotion/locomotionclass.h"

@@ -22,11 +22,19 @@
 // VERIFIES 0x6E4090 (TActionClass::EjectOccupantsOfFirstAttachedBuilding)
 // VERIFIES 0x6E2050 (TActionClass::DestroyAttached)
 // VERIFIES 0x6E0D60 (TActionClass::PrintMessage)
+// VERIFIES 0x6A6300 (SidebarClass::AddCameo)
+// VERIFIES 0x6A8710 (StripClass::AddCameo)
+// VERIFIES 0x70F120 (TechnoClass::SetTalkBubble)
+// (Through Grant1ShotSW / GrantPermanentSW and TalkBubble: the player's
+// strip gains the cameo, another house's grant adds none; the bubble's
+// statics hold the object and kind, null and 0 clear them.)
 // Expected values worked out by hand from the disassembly. The callees
 // that are not converted are pending seams: the tests record what each was
 // called with (w11x_world.h); the converted ones (HouseClass::Win, Lose,
-// ForceEnd, the buildings' GoOnline / GoOffline, MapClass::DamageBridgeAt)
-// are seen by what they do.
+// ForceEnd, MakeAlly, MakeEnemy, DestroyAll, ChronoWarpForcesTo, the
+// buildings' GoOnline / GoOffline, UpdatePowerState, EjectOccupants,
+// MapClass::DamageBridgeAt, TechnoClass::SetTalkBubble,
+// SidebarClass::AddCameo) are seen by what they do.
 #include "w11x_world.h"
 
 #include "building/buildingclass.h"
@@ -149,21 +157,40 @@ void TestTwoHouses()
 	CheckRefusals("DestroyAllObjectsOf refuses without a house", &TActionClass::DestroyAllObjectsOf);
 	CheckRefusals("SwitchAllObjectsToHouse refuses without a house", &TActionClass::SwitchAllObjectsToHouse);
 
+	// HouseClass::MakeAlly and MakeEnemy are converted: each house's
+	// Allies bit for the other (bit = the other's ArrayIndex) shows both
+	// directions were done; the owner's bit stays as it was.
 	action.Value = 7; // country 7 is HouseB
+	a->Allies = 0;
+	b->Allies = 0;
 	calls.clear();
 	Check("MakeTwoHousesAlly answers true", action.MakeTwoHousesAlly(a, nullptr, &houses.Trigger, NoCell));
-	Check("MakeTwoHousesAlly: each way, unannounced, the acting house first", calls.size() == 2
-		&& Was(0, 0x4F9B70, {P(a), P(b), 0}) && Was(1, 0x4F9B70, {P(b), P(a), 0}));
+	Check("MakeTwoHousesAlly: each allied with the other", a->Allies == 2u && b->Allies == 1u);
 	calls.clear();
 	Check("MakeTwoHousesEnemy answers true", action.MakeTwoHousesEnemy(a, nullptr, &houses.Trigger, NoCell));
-	Check("MakeTwoHousesEnemy: each way, unannounced", calls.size() == 2
-		&& Was(0, 0x4F9F90, {P(a), P(b), 0}) && Was(1, 0x4F9F90, {P(b), P(a), 0}));
+	Check("MakeTwoHousesEnemy: neither allied with the other any more", a->Allies == 0u && b->Allies == 0u);
 
-	// 0x2325 names the trigger's own house.
-	calls.clear();
-	action.Value = 0x2325;
-	Check("DestroyAllObjectsOf answers true", action.DestroyAllObjectsOf(a, nullptr, &houses.Trigger, NoCell));
-	Check("DestroyAllObjectsOf: the named house, not the acting one", calls.size() == 1 && Was(0, 0x4FC6D0, {P(&houses.Owner)}));
+	// 0x2325 names the trigger's own house. HouseClass::DestroyAll is
+	// converted: every techno that house owns takes its own health from
+	// the C4 warhead; another house's is spared.
+	{
+		static WarheadTypeClass c4;
+		world.Rules.C4Warhead = &c4;
+		FakeTechno ours, theirs;
+		ours.Owner = &houses.Owner;
+		ours.Health = 60;
+		theirs.Owner = a;
+		theirs.Health = 70;
+		TechnoClass * items[2] = {&ours, &theirs};
+		LentArray<TechnoClass *> lent(TechnoClass::Array, items, 2);
+		calls.clear();
+		action.Value = 0x2325;
+		Check("DestroyAllObjectsOf answers true", action.DestroyAllObjectsOf(a, nullptr, &houses.Trigger, NoCell));
+		Check("DestroyAllObjectsOf: the named house's techno, once, its own health from C4", ours.DamagesReceived == 1
+			&& ours.LastDamage == 60 && ours.LastDamageWarhead == &c4 && ours.LastDamageIgnoredDefenses);
+		Check("DestroyAllObjectsOf: not the acting house's", theirs.DamagesReceived == 0);
+		world.Rules.C4Warhead = nullptr;
+	}
 
 	// Mind control: the acting house takes the named house's buildings
 	// (HouseClass::TakeControlOfBuildings, converted) and gives them back.
@@ -193,6 +220,12 @@ void TestSwitchAll()
 	static BuildingTypeClass plain, powered, special;
 	powered.Powered = true;
 	special.PoweredSpecial = true;
+	// BuildingClass::UpdatePowerState is converted: a cloak generator
+	// without power (HasPower clear) drops its cloaking data (-1) when its
+	// radius is not 0; that marks the buildings it ran on.
+	for (BuildingTypeClass * type : {&plain, &powered, &special}) {
+		type->CloakGenerator = true;
+	}
 
 	action.Value = 7;
 	calls.clear();
@@ -207,15 +240,19 @@ void TestSwitchAll()
 		plant.Type = &powered;
 		lab.Type = &special;
 		typeless.Type = nullptr;
+		for (FakeBuilding * one : {&hut, &plant, &lab, &typeless}) {
+			one->CloakRadius = 2;
+			one->HasCloakingData = 0;
+			one->HasPower = false;
+		}
 		Check("SwitchAll answers true", action.SwitchAllObjectsToHouse(a, nullptr, &houses.Trigger, NoCell));
 		Check("SwitchAll: every techno of the house, unannounced", unit.OwningHousesSet == 1 && unit.LastOwningHouseSet == b
 			&& !unit.LastOwningHouseAnnounce && hut.OwningHousesSet == 1 && typeless.OwningHousesSet == 1
 			&& plant.OwningHousesSet == 1 && lab.OwningHousesSet == 1 && plant.LastOwningHouseSet == b);
 		Check("SwitchAll: not another house's", foreign.OwningHousesSet == 0);
-		// Only the buildings that need power get 0x4549B0, in array order.
-		Check("SwitchAll: 0x4549B0 for the Powered and the PoweredSpecial building only", calls.size() == 2
-			&& Was(0, 0x4549B0, {P(static_cast<BuildingClass *>(&plant))})
-			&& Was(1, 0x4549B0, {P(static_cast<BuildingClass *>(&lab))}));
+		// Only the buildings that need power get 0x4549B0.
+		Check("SwitchAll: 0x4549B0 for the Powered and the PoweredSpecial building only", plant.HasCloakingData == -1
+			&& lab.HasCloakingData == -1 && hut.HasCloakingData == 0 && typeless.HasCloakingData == 0);
 	}
 }
 
@@ -224,10 +261,23 @@ void TestTeleportAndTeams()
 	static TActionClass action;
 	world.Scenario.Waypoints[3] = CellStruct{6, 7};
 
-	calls.clear();
-	action.Waypoint = 3;
-	Check("TeleportAllHouseObjectTo answers true", action.TeleportAllHouseObjectTo(&houses.HouseB, nullptr, nullptr, NoCell));
-	Check("Teleport: the acting house, the waypoint's cell", calls.size() == 1 && Was(0, 0x50D6D0, {P(&houses.HouseB), 6, 7}));
+	// HouseClass::ChronoWarpForcesTo is converted: the acting house's
+	// vehicle is warped (FootClass::ChronoWarpTo 0x4DF7F0, a pending seam)
+	// to the middle of the waypoint's cell; another house's stays.
+	{
+		FakeFoot mine(AbstractType::Unit);
+		FakeFoot other(AbstractType::Unit);
+		mine.Owner = &houses.HouseB;
+		other.Owner = &houses.HouseA;
+		FootClass * feet[2] = {&mine, &other};
+		LentArray<FootClass *> lent(FootClass::Array, feet, 2);
+		calls.clear();
+		action.Waypoint = 3;
+		Check("TeleportAllHouseObjectTo answers true", action.TeleportAllHouseObjectTo(&houses.HouseB, nullptr, nullptr, NoCell));
+		Check("Teleport: the acting house's vehicle to the waypoint's cell", calls.size() == 1 && calls[0].Address == 0x4DF7F0
+			&& calls[0].Args[0] == P(static_cast<FootClass *>(&mine)) && calls[0].Args[1] == 6 * 256 + 128
+			&& calls[0].Args[2] == 7 * 256 + 128);
+	}
 
 	static TeamTypeClass teamType;
 	action.TeamType = nullptr;
@@ -257,24 +307,35 @@ void TestTeleportAndTeams()
 
 	// TalkBubble: without a team type (null, 0); with one, over the first
 	// member of its first team; nothing when the type has no team.
+	// TechnoClass::SetTalkBubble is converted: its statics say what it
+	// was given (the object and kind; null and 0 clear them).
+	static FakeTechno earlier;
+	TechnoClass::TalkBubbleKind = 9;
+	TechnoClass::TalkBubbleObject = &earlier;
 	calls.clear();
 	action.TeamType = nullptr;
 	action.Value = 2;
 	Check("TalkBubble answers true without a team type", action.TalkBubble(nullptr, nullptr, nullptr, NoCell));
-	Check("TalkBubble: null and 0 without a team type", calls.size() == 1 && Was(0, 0x70F120, {0, 0}));
+	Check("TalkBubble: null and 0 without a team type", TechnoClass::TalkBubbleKind == 0
+		&& TechnoClass::TalkBubbleObject == nullptr);
+	TechnoClass::TalkBubbleKind = 9;
+	TechnoClass::TalkBubbleObject = &earlier;
 	calls.clear();
 	action.TeamType = &teamType;
-	Check("TalkBubble answers true without a team", action.TalkBubble(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	Check("TalkBubble answers true without a team", action.TalkBubble(nullptr, nullptr, nullptr, NoCell)
+		&& TechnoClass::TalkBubbleKind == 9 && TechnoClass::TalkBubbleObject == &earlier);
 	{
 		static TeamClass team;
 		FakeFoot member;
+		member.Location = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
 		team.Type = &teamType;
 		team.FirstUnit = &member;
 		TeamClass * teams[1] = {&team};
 		LentArray<TeamClass *> lent(TeamClass::Array, teams, 1);
 		Check("TalkBubble answers true", action.TalkBubble(nullptr, nullptr, nullptr, NoCell));
-		Check("TalkBubble: the first member, bubble Value", calls.size() == 1
-			&& Was(0, 0x70F120, {P(static_cast<FootClass *>(&member)), 2}));
+		Check("TalkBubble: the first member, bubble Value", TechnoClass::TalkBubbleKind == 2
+			&& TechnoClass::TalkBubbleObject == static_cast<TechnoClass *>(&member));
+		TechnoClass::SetTalkBubble(nullptr, 0);
 		team.FirstUnit = nullptr;
 		team.Type = nullptr;
 	}
@@ -288,6 +349,7 @@ void TestSupers()
 	HouseClass * const b = &houses.HouseB;
 	static SuperWeaponTypeClass type;
 	type.RechargeTime = 300;
+	type.UIName = u"Bolt"; // the cameo sort compares the names of equal recharge times
 	static SuperClass first, second, bFirst, bSecond;
 	SuperClass * mine[2] = {&first, &second};
 	SuperClass * theirs[2] = {&bFirst, &bSecond};
@@ -307,8 +369,29 @@ void TestSupers()
 	}
 	LentArray<SuperClass *> lentA(a->Supers, mine, 2);
 	LentArray<SuperClass *> lentB(b->Supers, theirs, 2);
-	SidebarClass * const sidebar = &TabClass::Instance;
+	// SidebarClass::AddCameo is converted: the cameo (kind 0x1F, the
+	// superweapon's number) shows up on the tab of that kind; the map's
+	// Activate (0x6D04F0, a pending seam) is counted.
+	SidebarClass & sidebar = TabClass::Instance;
 	int const tab = SidebarClass::GetObjectTabIdx(AbstractType::Special, 1, 0);
+	// The strip sorts superweapon cameos by their types (BuildType::
+	// SortsBefore): both numbers are of the one type.
+	SuperWeaponTypeClass * superTypes[2] = {&type, &type};
+	SuperWeaponTypeClass ** const savedSuperTypes = SuperWeaponTypeClass::ArrayItems;
+	int const savedSuperCount = SuperWeaponTypeClass::ArrayCount;
+	SuperWeaponTypeClass::ArrayItems = superTypes;
+	SuperWeaponTypeClass::ArrayCount = 2;
+	StripClass & strip = sidebar.Tabs[tab];
+	int const cameos = strip.CameoCount;
+	auto activations = []() { return Count(0x6D04F0); };
+	auto hasCameo = [&strip](int index) {
+		for (int i = 0; i < strip.CameoCount; ++i) {
+			if (strip.Cameos[i].ItemType == AbstractType::Special && strip.Cameos[i].ItemIndex == index) {
+				return true;
+			}
+		}
+		return false;
+	};
 
 	// The player's superweapon number Value: granted one-time, its cameo
 	// added (kind 0x1F).
@@ -317,22 +400,28 @@ void TestSupers()
 	Check("Grant1ShotSW answers true", action.Grant1ShotSW(a, nullptr, nullptr, NoCell));
 	Check("Grant1ShotSW: superweapon Value, one-time", second.IsPresent && second.IsOneTime && !first.IsPresent);
 	Check("Grant1ShotSW leaves CanHold alone", second.CanHold);
-	Check("Grant1ShotSW: the player's sidebar gets the cameo", calls.size() == 1 && Was(0, 0x6A6300, {P(sidebar), 0x1F, 1}));
-	(void)tab;
+	Check("Grant1ShotSW: the player's sidebar gets the cameo", strip.CameoCount == cameos + 1 && hasCameo(1)
+		&& activations() == 1);
 
 	// Another house's: granted, but no cameo.
 	calls.clear();
 	Check("Grant1ShotSW answers true for another house", action.Grant1ShotSW(b, nullptr, nullptr, NoCell));
-	Check("Grant1ShotSW: no cameo for another house", bSecond.IsPresent && bSecond.IsOneTime && calls.empty());
+	Check("Grant1ShotSW: no cameo for another house", bSecond.IsPresent && bSecond.IsOneTime
+		&& strip.CameoCount == cameos + 1 && activations() == 0);
 
 	calls.clear();
 	action.Value = 0;
 	Check("GrantPermanentSW answers true", action.GrantPermanentSW(a, nullptr, nullptr, NoCell));
 	Check("GrantPermanentSW: granted for good and not holdable", first.IsPresent && !first.IsOneTime && !first.CanHold);
-	Check("GrantPermanentSW: the player's sidebar gets the cameo", calls.size() == 1 && Was(0, 0x6A6300, {P(sidebar), 0x1F, 0}));
+	Check("GrantPermanentSW: the player's sidebar gets the cameo", strip.CameoCount == cameos + 2 && hasCameo(0)
+		&& activations() == 1);
 	calls.clear();
 	Check("GrantPermanentSW answers true for another house", action.GrantPermanentSW(b, nullptr, nullptr, NoCell));
-	Check("GrantPermanentSW: no cameo for another house", bFirst.IsPresent && !bFirst.CanHold && calls.empty());
+	Check("GrantPermanentSW: no cameo for another house", bFirst.IsPresent && !bFirst.CanHold
+		&& strip.CameoCount == cameos + 2);
+	strip.CameoCount = cameos;
+	SuperWeaponTypeClass::ArrayItems = savedSuperTypes;
+	SuperWeaponTypeClass::ArrayCount = savedSuperCount;
 	SuperClass::ShowTimers.Count = 0;
 }
 
@@ -372,7 +461,6 @@ void TestAttachedBuildings()
 	};
 	BuildingClass * all[7] = {&noTag, &on, &off, &otherTag, &dead, &offMap, &limbo};
 	LentArray<BuildingClass *> lent(BuildingClass::Array, all, 7);
-	auto B = [](FakeBuilding & building) { return P(static_cast<BuildingClass *>(&building)); };
 
 	reset();
 	int const before = power(); // everything but `off` (bit 1)
@@ -396,12 +484,27 @@ void TestAttachedBuildings()
 
 	// Eject: the first attached, placed building in array order, whatever
 	// its power.
+	// BuildingClass::EjectOccupants is converted: with nobody inside it
+	// only resets the firing occupant's index, which marks the building it
+	// ran on.
+	for (FakeBuilding * one : all7) {
+		one->FiringOccupantIndex = 3;
+	}
+	auto ejected = [&]() {
+		int bits = 0;
+		for (int i = 0; i < 7; ++i) {
+			bits |= all7[i]->FiringOccupantIndex == 0 ? 1 << i : 0;
+		}
+		return bits;
+	};
 	calls.clear();
 	Check("Eject answers true", action.EjectOccupantsOfFirstAttachedBuilding(nullptr, nullptr, &houses.Trigger, NoCell));
-	Check("Eject: the first attached building only, with (0, 0)", calls.size() == 1 && Was(0, 0x457DE0, {B(on), 0, 0}));
-	calls.clear();
+	Check("Eject: the first attached building only (`on`)", ejected() == 1);
+	for (FakeBuilding * one : all7) {
+		one->FiringOccupantIndex = 3;
+	}
 	Check("Eject: false without an attached building",
-		!action.EjectOccupantsOfFirstAttachedBuilding(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+		!action.EjectOccupantsOfFirstAttachedBuilding(nullptr, nullptr, nullptr, NoCell) && ejected() == 0);
 	for (FakeBuilding * one : all7) {
 		one->AttachedTag = nullptr;
 		one->Owner = nullptr;

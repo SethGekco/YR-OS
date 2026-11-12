@@ -215,3 +215,48 @@ void TechnoClass::RadarTrackingStop()
 	RadarClass::Instance.UntrackObject(this, RadarPosition.X, RadarPosition.Y); // 0x655740
 	IsRadarTracked = false; // +0x423
 }
+
+// gamemd 0x703590 TechnoClass::NearbyLocation(CellStruct*, AbstractClass*)
+CellStruct * TechnoClass::NearbyLocation(CellStruct * result, AbstractClass * near) const
+{
+	int speedType = GetTechnoType()->SpeedType; // slot 33; +0x67C
+	if (speedType == 4) {
+		speedType = 1;
+	}
+	CoordStruct coords;
+	CoordStruct const * const at = near != nullptr ? near->GetCoords(&coords) : GetCoords(&coords); // slot 18
+	CellStruct const cell{static_cast<short>(at->X / 256), static_cast<short>(at->Y / 256)}; // cdq / and 0xFF / sar 8
+	int const movementZone = GetTechnoType()->MovementZone; // slot 33 again; +0x5B4
+	int const zone = movementZone == -1 ? -1
+		: MapClass::Instance.GetMovementZoneType(cell, static_cast<MovementZone>(movementZone), OnBridge); // 0x56D230 on 0x87F7E8; +0x8C
+	CellStruct const noCell{0, 0};
+	CellStruct found;
+	MapClass::Instance.NearByLocation(found, cell, speedType, zone, static_cast<MovementZone>(movementZone), OnBridge, 1, 1,
+		false, false, false, true, noCell, false, false); // 0x56DC20
+	*result = found;
+	return result;
+}
+
+// gamemd 0x6FBC90 TechnoClass::ShouldNotBeCloaked() const
+bool TechnoClass::ShouldNotBeCloaked() const
+{
+	if ((IsCloakable() || Cloakable) // slot 162; +0x3D2
+		&& !IsUnderEMP() && !IsParalyzed() && !IsBeingWarpedOut() && !IsWarpingIn()) { // slots 223, 224, 117, 118
+		return false;
+	}
+	int const cloak = 6; // the CLOAK ability
+	if (Veterancy.IsVeteran() || Veterancy.IsElite()) { // +0x150; 0x74FF90, 0x750010
+		TechnoTypeClass const * const type = GetTechnoType(); // slot 33
+		if (Veterancy.IsVeteran() && type->VeteranAbilities.Flags[cloak]) { // +0x2A2
+			return false;
+		}
+		if (Veterancy.IsElite() && (type->VeteranAbilities.Flags[cloak] || type->EliteAbilities.Flags[cloak])) { // +0x2B4
+			return false;
+		}
+	}
+	CoordStruct coords;
+	GetCoords(&coords); // slot 18
+	CellStruct const cell{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+	// The owner is read unchecked.
+	return !MapClass::Instance.GetCellAt(cell)->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)); // 0x5657A0; +0x21C, +0x30; 0x4870B0
+}

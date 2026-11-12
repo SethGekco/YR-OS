@@ -3,6 +3,9 @@
 #include "types/objecttypeclass.h"
 
 class AnimTypeClass;
+class BulletClass;
+class TechnoClass;
+class WarheadTypeClass;
 
 // A projectile type from rulesmd.ini (YRpp BulletTypeClass.h): an
 // ObjectTypeClass followed by the projectile keys. Only the field the
@@ -41,6 +44,13 @@ public:
 	// gamemd 0x46C880 BulletTypeClass::CreateObject(HouseClass *)
 	ObjectClass * CreateObject(HouseClass * owner) override { (void)owner; return nullptr; }
 
+	// Makes a projectile of this type (YRpp's name): a BulletClass from
+	// the class factory (CoCreateInstance with BulletClass's class id,
+	// asked for IUnknown), then BulletClass::Construct with this type and
+	// the arguments. Null when the factory makes none.
+	BulletClass * CreateBullet(AbstractClass * target, TechnoClass * owner, int damage, WarheadTypeClass * warhead,
+		int speed, bool bright);
+
 	// The spawn delay after scaling by the firer's ROF multipliers.
 	void SetScaledSpawnDelay(int delay);
 
@@ -49,12 +59,16 @@ public:
 	bool SubjectToElevation = false; // +0x297  higher ground adds range
 	bool SubjectToWalls = false;  // +0x298  stopped by a wall in its path
 	bool Arcing = false;          // +0x29B  thrown in an arc
+	bool Inviso = false;          // +0x29E  never flies: it is at its target at once
+	bool FlakScatter = false;     // +0x2A3  an Inviso shot lands off its target, farther the longer the shot
 	bool AA = false;          // +0x2A4  may be fired at aircraft
 	bool AG = false;          // +0x2A5  may be fired at ground targets
 	bool FirersPalette = false; // +0x2A9  drawn in the firer's house color
 	AnimTypeClass * Trailer = nullptr; // +0x2D8  the animation left along the flight
+	int ROT = 0;              // +0x2DC  the turn rate of a homing projectile, 0 for one that flies straight
 	int SpawnDelay = 0;       // +0x2E4
 	int ScaledSpawnDelay = 0; // +0x2E8
+	int Arm = 0;              // +0x2F0  frames before the projectile may go off
 	unsigned char AnimRate = 0; // +0x2F6  frames a shape frame is shown for
 	bool Flat = false;        // +0x2F7  drawn in the Surface layer
 };

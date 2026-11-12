@@ -9,9 +9,9 @@
 // function 0x65D8E0 for its answer with the action's team type. Each
 // action has a team type of its own, so the handler installed here knows
 // which action ran, records it and gives the answer. What reaches Execute
-// besides is checked with other kinds: the house and the trigger with
-// kind 0x25 (MakeTwoHousesAlly with 0x2325: the pending 0x4F9B70 is handed
-// the acting house and the trigger's own), the cell with kind 0x20
+// besides is checked with other kinds: the trigger with kind 6 (all to hunt
+// with 0x2325: the trigger's own house hunts), the house with kind 0x4C
+// (SetRatioAITeam: the acting house takes Value), the cell with kind 0x20
 // (DestroyAttached redraws the 256 x 256 pixels around where that cell's
 // middle shows at bridge height). The object cannot be seen: no action of
 // the game reads it.
@@ -163,28 +163,29 @@ void TestFireActions()
 	Check("fire: no action did anything", !trigger.FireActions(&object, cell));
 	Check("fire: both actions ran, in chain order", calls.size() == 2 && calls[0].Action == &first && calls[1].Action == &second);
 
-	// What reaches Execute. The trigger and the house: an action of kind
-	// 0x25 naming 0x2325 allies the acting house with the trigger's own,
-	// each way, through the pending 0x4F9B70. The cell: an action of kind
-	// 0x20 has the place of that cell redrawn. (The object reaches no
-	// action's code.)
-	struct Allied
-	{
-		HouseClass * Acting;
-		HouseClass * Other;
-	};
-	static std::vector<Allied> allied;
-	Pending::Handler ally(0x4F9B70, [](HouseClass * self, HouseClass * other, bool) { allied.push_back(Allied{self, other}); });
+	// What reaches Execute. The trigger: an action of kind 6 naming 0x2325
+	// sends the trigger's own house to hunt (HouseClass::All_To_Hunt is
+	// converted; no techno of that house, so only its AllToHunt flag is
+	// set). The house: an action of kind 0x4C (SetRatioAITeam) gives the
+	// acting house Value, and nothing without one. (Kind 0x25, which this
+	// test used while HouseClass::MakeAlly 0x4F9B70 was pending, calls the
+	// acting house's MakeAlly unchecked: with no house it would run on a
+	// null pointer.) The cell: an action of kind 0x20 has the place of
+	// that cell redrawn. (The object reaches no action's code.)
 	static HouseClass triggerHouse;
 	trigger.House = &triggerHouse;
 	first.NextAction = nullptr;
-	first.ActionKind = 0x25;
+	first.ActionKind = 6;
 	first.Value = 0x2325;
-	allied.clear();
+	triggerHouse.AllToHunt = false;
 	Check("fire: an action that did something", trigger.FireActions(&object, cell));
-	Check("fire: with the trigger; a type without a country passes no house", allied.size() == 2
-		&& allied[0].Acting == nullptr && allied[0].Other == &triggerHouse && allied[1].Acting == &triggerHouse
-		&& allied[1].Other == nullptr);
+	Check("fire: with the trigger", triggerHouse.AllToHunt);
+	first.ActionKind = 0x4C;
+	first.Value = 37;
+	triggerHouse.RatioAITriggerTeam = 0;
+	Check("fire: a type without a country passes no house", trigger.FireActions(&object, cell)
+		&& triggerHouse.RatioAITriggerTeam == 0);
+	first.Value = 0x2325;
 	first.ActionKind = 0x20;
 	int const savedDirty = Drawing::DirtyAreas.Count;
 	Check("fire: an action that did nothing", !trigger.FireActions(&object, cell));
@@ -221,11 +222,13 @@ void TestFireActions()
 	trigger.FireActions(nullptr, cell);
 	Check("fire: both actions again", calls.size() == 2);
 	first.NextAction = nullptr;
-	first.ActionKind = 0x25;
-	allied.clear();
+	first.ActionKind = 0x4C;
+	first.Value = 37;
+	house.RatioAITriggerTeam = 0;
 	trigger.FireActions(nullptr, cell);
-	Check("fire: the house of the type's country", allied.size() == 2 && allied[0].Acting == &house
-		&& allied[0].Other == &triggerHouse);
+	Check("fire: the house of the type's country", house.RatioAITriggerTeam == 37
+		&& triggerHouse.RatioAITriggerTeam == 0);
+	first.Value = 0x2325;
 	first.ActionKind = 7;
 	first.NextAction = &second;
 	trigger.House = nullptr;

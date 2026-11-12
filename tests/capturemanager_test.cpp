@@ -70,7 +70,8 @@ int main()
 		Check("constructor fields", manager->Owner == &owner && manager->MaxControlNodes == 3 && manager->InfiniteMindControl
 			&& !manager->OverloadDeathSoundPlayed && manager->OverloadPipState == 0 && manager->OverloadDamageDelay == 0x1E
 			&& manager->ControlNodes.Count == 0 && manager->ControlNodes.Items == nullptr && manager->ControlNodes.CapacityIncrement == 10);
-		Check("constructor registers", CaptureManagerClass::Array.Count == 1 && CaptureManagerClass::Array.Items[0] == manager);
+		// The default-constructed manager above registered too (0x471890).
+		Check("constructor registers", CaptureManagerClass::Array.Count == 2 && CaptureManagerClass::Array.Items[1] == manager);
 
 		// IsOverloading
 		bool pip = false;

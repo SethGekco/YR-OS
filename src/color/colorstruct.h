@@ -37,6 +37,18 @@ struct HSVColor
 	unsigned char Value;      // +0x02
 };
 
+// The three bytes compared; the executable's own are 0x5175D0 (==) and
+// 0x517590 (!=), in the lower range and not marked here. The vector code
+// over HSVColor (the palette table's colour list) calls them.
+inline bool operator==(HSVColor const & left, HSVColor const & right)
+{
+	return left.Hue == right.Hue && left.Saturation == right.Saturation && left.Value == right.Value;
+}
+inline bool operator!=(HSVColor const & left, HSVColor const & right)
+{
+	return !(left == right);
+}
+
 // (?) How far apart two colours are: 2 * |red| + 4 * |green| + 3 * |blue|
 // of the channel differences. Named by behavior.
 int ColorDistance(ColorStruct const & color, ColorStruct const & other);

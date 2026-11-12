@@ -70,3 +70,63 @@ void LayerClass::RemoveAll()
 void LayerClass::vt_entry_24()
 {
 }
+
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+
+#include <cstdint>
+
+// gamemd 0x551B20 LayerClass::Save(IStream*)
+long LayerClass::Save(IStream * stream)
+{
+	if (stream == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	int const count = Count; // +0x10
+	long result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		// The pointer as the four bytes a saved game holds (the low 32
+		// bits of the address).
+		std::uint32_t const id = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(Items[i])); // +0x04
+		result = stream->Write(&id, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x551B90 LayerClass::Load(IStream*)
+long LayerClass::Load(IStream * stream)
+{
+	if (stream == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	int count = 0;
+	long result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The executable keeps one word for every read and does not clear it
+	// between them; a short read repeats the previous pointer here as
+	// there (the first one starts as an uninitialised word, 0 here).
+	std::uint32_t id = 0;
+	for (int i = 0; i < count; ++i) {
+		result = stream->Read(&id, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		AddItem(reinterpret_cast<ObjectClass *>(static_cast<std::uintptr_t>(id))); // inline AddItem
+	}
+	// Quirk kept: the first `count` entries are swizzled, which are the
+	// ones read only when the layer was empty before. Deliberate change:
+	// the executable goes on past the storage when an entry could not be
+	// added; here only entries within the capacity are handed over.
+	for (int i = 0; i < count && i < Capacity; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Items[i])); // 0x6CF240 on 0xB0C110
+	}
+	return 0;
+}

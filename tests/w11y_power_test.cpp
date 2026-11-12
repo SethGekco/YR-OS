@@ -14,9 +14,11 @@
 // VERIFIES 0x44B770 (BuildingClass::Mission_Harvest, slot 137)
 //
 // Expected values by hand from the pseudocode and the disassembly. The
-// light source's switches (0x554A60, 0x554A80) and the house's
-// construction-yard hook (0x50DB00) are pending seams; handlers record
-// what they are told.
+// light source's switches (LightSourceClass::Activate / Deactivate,
+// 0x554A60 / 0x554A80) and the house's construction-yard hook
+// (HouseClass::UpdateEdgeFromBase, 0x50DB00) are converted (wave 11b,
+// middle range, verified there): a real light's Activated flag (with
+// lighting off, so no cell is relit) and the house's Edge show the calls.
 #include "w11y_common.h"
 
 #include "anim/animclass.h"
@@ -73,21 +75,10 @@ void Test_EnableDisable()
 	Counting building;
 	building.Type = &type;
 	building.Owner = &TheHouse();
-	LightSourceClass * const light = reinterpret_cast<LightSourceClass *>(0x4000); // only handed on
-	LightSourceClass * activated = nullptr;
-	unsigned activatedWith = 99;
-	int activations = 0;
-	LightSourceClass * deactivated = nullptr;
-	int deactivations = 0;
-	Pending::Handler on(0x554A60, [&](LightSourceClass * self, unsigned unknown) {
-		++activations;
-		activated = self;
-		activatedWith = unknown;
-	});
-	Pending::Handler off(0x554A80, [&](LightSourceClass * self, unsigned) {
-		++deactivations;
-		deactivated = self;
-	});
+	bool const lighting = LightSourceClass::LightingEnabled;
+	LightSourceClass::LightingEnabled = false;
+	LightSourceClass lamp(0, 0, 0, 0, 0, 0, 0, 0);
+	LightSourceClass * const light = &lamp;
 	FakeAnim poweredAnim;
 	FakeAnim plainAnim;
 	building.Anims[2] = &poweredAnim;
@@ -99,17 +90,17 @@ void Test_EnableDisable()
 	// EnableStuff without a light: the flag and the Powered animations.
 	building.EnableStuff();
 	Check("enable: the flag, the Powered animation runs", building.StuffEnabled && !poweredAnim.PowerOff
-		&& plainAnim.PowerOff && activations == 0);
+		&& plainAnim.PowerOff && !lamp.Activated);
 	building.LightSource = light;
 	building.EnableStuff();
-	Check("enable: the light source is switched on", activations == 1 && activated == light && activatedWith == 0);
+	Check("enable: the light source is switched on", lamp.Activated);
 
 	// DisableStuff: the reverse.
 	plainAnim.PowerOff = false;
 	building.DisableStuff();
 	Check("disable: the flag, the Powered animation stops", !building.StuffEnabled && poweredAnim.PowerOff
 		&& !plainAnim.PowerOff);
-	Check("disable: the light source is switched off", deactivations == 1 && deactivated == light);
+	Check("disable: the light source is switched off", !lamp.Activated);
 	Check("disable: no cloak or gap business for a plain type", building.HasCloakingData == 0 && building.CloakRadius == 0
 		&& building.GapsDestroyed == 0);
 	// A cloak generator notes the radius to take back, once.
@@ -135,6 +126,7 @@ void Test_EnableDisable()
 	building.Anims[2] = nullptr;
 	building.Anims[5] = nullptr;
 	building.LightSource = nullptr;
+	LightSourceClass::LightingEnabled = lighting;
 }
 
 void Test_OnlineOffline()
@@ -146,15 +138,14 @@ void Test_OnlineOffline()
 	building.Owner = &house;
 	HouseClass * const oldPlayer = HouseClass::CurrentPlayer;
 	HouseClass::CurrentPlayer = nullptr;
-	int activations = 0;
-	int deactivations = 0;
-	Pending::Handler on(0x554A60, [&](LightSourceClass *, unsigned) { ++activations; });
-	Pending::Handler off(0x554A80, [&](LightSourceClass *, unsigned) { ++deactivations; });
+	bool const lighting = LightSourceClass::LightingEnabled;
+	LightSourceClass::LightingEnabled = false;
+	LightSourceClass lamp(0, 0, 0, 0, 0, 0, 0, 0);
 	FakeAnim poweredAnim;
 	building.Anims[2] = &poweredAnim;
 	type.BuildingAnim[2].Powered = true;
 	poweredAnim.PowerOff = true;
-	building.LightSource = reinterpret_cast<LightSourceClass *>(0x4000);
+	building.LightSource = &lamp;
 	auto const clear = [&] {
 		house.RecheckPower = false;
 		house.RecheckRadar = false;
@@ -166,16 +157,16 @@ void Test_OnlineOffline()
 	clear();
 	building.HasPower = true;
 	building.GoOnline();
-	Check("online: already on, nothing", !house.RecheckPower && !building.StuffEnabled && activations == 0);
+	Check("online: already on, nothing", !house.RecheckPower && !building.StuffEnabled && !lamp.Activated);
 	building.HasPower = false;
 	building.EMPLockRemaining = 5;
 	building.GoOnline();
-	Check("online: under an EMP, nothing", !building.HasPower && !house.RecheckPower && activations == 0);
+	Check("online: under an EMP, nothing", !building.HasPower && !house.RecheckPower && !lamp.Activated);
 	building.EMPLockRemaining = 0;
 	building.GoOnline();
 	Check("online: power, a redraw, the owner rechecks", building.HasPower && building.NeedsRedraw && house.RecheckPower
 		&& house.RecheckRadar && house.RecheckTechTree);
-	Check("online: the extras come on", building.StuffEnabled && activations == 1 && !poweredAnim.PowerOff);
+	Check("online: the extras come on", building.StuffEnabled && lamp.Activated && !poweredAnim.PowerOff);
 
 	// Offline: only a type that drains power or is Powered.
 	clear();
@@ -183,25 +174,27 @@ void Test_OnlineOffline()
 	type.Powered = false;
 	building.GoOffline();
 	Check("offline: a type that neither drains nor needs power stays on", building.HasPower && !house.RecheckPower
-		&& deactivations == 0);
+		&& lamp.Activated);
 	type.Drain = 10;
 	building.GoOffline();
 	Check("offline: power gone, a redraw, the owner rechecks", !building.HasPower && building.NeedsRedraw
 		&& house.RecheckPower && house.RecheckRadar && house.RecheckTechTree);
-	Check("offline: the extras go off", !building.StuffEnabled && deactivations == 1 && poweredAnim.PowerOff);
+	Check("offline: the extras go off", !building.StuffEnabled && !lamp.Activated && poweredAnim.PowerOff);
 	clear();
+	lamp.Activated = true; // a second switch-off would show
 	building.GoOffline();
-	Check("offline: already off, nothing", !house.RecheckPower && deactivations == 1);
+	Check("offline: already off, nothing", !house.RecheckPower && lamp.Activated);
 	// A Powered type that drains nothing goes off too.
 	type.Drain = 0;
 	type.Powered = true;
 	building.HasPower = true;
 	building.GoOffline();
-	Check("offline: a Powered type", !building.HasPower && deactivations == 2);
+	Check("offline: a Powered type", !building.HasPower && !lamp.Activated);
 	type.Powered = false;
 	clear();
 	building.Anims[2] = nullptr;
 	building.LightSource = nullptr;
+	LightSourceClass::LightingEnabled = lighting;
 	HouseClass::CurrentPlayer = oldPlayer;
 }
 
@@ -232,11 +225,10 @@ void Test_MakePrimaryFactory()
 	}
 	BuildingClass * items[4] = {&ships, &soldiers, &first, &second};
 	LentArray<BuildingClass *> lent(house.Buildings, items, 4);
-	int hooks = 0;
-	Pending::Handler hook(0x50DB00, [&](HouseClass *, BuildingClass *) {
-		++hooks;
-		return 0;
-	});
+	// The house's Edge shows UpdateEdgeFromBase: it is set (0..3) only by
+	// that call (for a construction yard with a position).
+	int const oldEdge = house.Edge;
+	house.Edge = -1;
 
 	// No other primary factory of the kind: this one becomes it.
 	ships.IsPrimaryFactory = true;    // a shipyard does not compete
@@ -258,20 +250,16 @@ void Test_MakePrimaryFactory()
 	FakeBuilding hut;
 	hut.Type = &plain;
 	hut.Owner = &house;
-	Check("primary: a type that produces nothing", !hut.MakePrimaryFactory(true) && !hut.IsPrimaryFactory && hooks == 0);
+	Check("primary: a type that produces nothing", !hut.MakePrimaryFactory(true) && !hut.IsPrimaryFactory
+		&& house.Edge == -1);
 	// A construction yard tells the house.
 	FakeBuilding base;
 	base.Type = &yard;
 	base.Owner = &house;
-	HouseClass * told = nullptr;
-	BuildingClass * toldOf = nullptr;
-	Pending::Handler record(0x50DB00, [&](HouseClass * self, BuildingClass * building) {
-		told = self;
-		toldOf = building;
-		return 0;
-	});
+	base.Location = CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0};
 	Check("primary: a construction yard tells the house", base.MakePrimaryFactory(false) && base.IsPrimaryFactory
-		&& told == &house && toldOf == &base);
+		&& house.Edge >= 0 && house.Edge <= 3);
+	house.Edge = oldEdge;
 }
 
 // A type that makes what it is told to and remembers for whom.

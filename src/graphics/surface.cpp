@@ -1,5 +1,6 @@
 #include "graphics/surface.h"
 
+#include "drawing/clip.h"
 #include "drawing/drawing.h"
 #include "game/initialvalues.h"
 
@@ -9,6 +10,10 @@
 // The four words the initializer 0x40DA20 stores: {0, 0, 640, 400}.
 RectangleStruct DSurface::ViewBounds = {InitialValues::DSurface_ViewBounds, InitialValues::g_886fa4,
 	InitialValues::g_886fa8, InitialValues::g_886fac};
+
+// The four words the initializer 0x40DA80 stores: all 0.
+RectangleStruct DSurface::SidebarBounds = {InitialValues::DSurface_SidebarBounds, InitialValues::g_886f94,
+	InitialValues::g_886f98, InitialValues::g_886f9c};
 
 // gamemd 0x7BB050 XSurface::FillRectEx(RectangleStruct const &, RectangleStruct const &, unsigned)
 bool XSurface::FillRectEx(RectangleStruct const & clip, RectangleStruct const & rect, unsigned color)
@@ -214,6 +219,96 @@ unsigned XSurface::GetPixel(Point2D const * point)
 		Unlock(); // slot 24
 	}
 	return value;
+}
+
+namespace {
+
+// One pixel of a line: a byte or a little-endian word.
+void PutLinePixel(unsigned char * at, int bytesPerPixel, unsigned color)
+{
+	if (bytesPerPixel == 1) {
+		*at = static_cast<unsigned char>(color);
+	} else {
+		unsigned short const word = static_cast<unsigned short>(color);
+		std::memcpy(at, &word, sizeof word);
+	}
+}
+
+} // namespace
+
+// gamemd 0x7BA610 XSurface::DrawLineEx(RectangleStruct *, Point2D *, Point2D *, COLORREF)
+bool XSurface::DrawLineEx(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color)
+{
+	RectangleStruct whole;
+	RectangleStruct area;
+	Drawing::Intersect(&area, *clip, *GetRect(&whole), nullptr, nullptr); // slot 30; 0x421B60
+	Point2D from{start->X + area.X, start->Y + area.Y};
+	Point2D to{end->X + area.X, end->Y + area.Y};
+	if (!Line_In_Bounds(&from, &to, &area)) { // 0x7BC2B0
+		return false;
+	}
+	if (from.X > to.X) {
+		Point2D const swap = from;
+		from = to;
+		to = swap;
+	}
+	int const bytesPerPixel = GetBytesPerPixel(); // slot 28
+	unsigned char * pixel = static_cast<unsigned char *>(Lock(from.X, from.Y)); // slot 23
+	if (pixel == nullptr) {
+		return false;
+	}
+	if (from.Y == to.Y) {
+		// A row: rep stos of the colour byte on one byte per pixel.
+		int const last = to.X - from.X;
+		for (int i = 0; i <= last; ++i) {
+			PutLinePixel(pixel + i * (bytesPerPixel == 1 ? 1 : 2), bytesPerPixel, color);
+		}
+	} else if (from.X == to.X) {
+		// A column, up or down.
+		int const step = from.Y > to.Y ? -GetPitch() : GetPitch(); // slot 29
+		int const span = to.Y - from.Y;
+		int const count = span < 0 ? -span : span;
+		for (int i = 0; i <= count; ++i) {
+			PutLinePixel(pixel, bytesPerPixel, color);
+			pixel += step;
+		}
+	} else {
+		int const dy = to.Y - from.Y;
+		int const dx = to.X - from.X;
+		int step = GetPitch(); // slot 29
+		if (dy < 0) {
+			step = -step;
+		}
+		int const ady = dy < 0 ? -dy : dy;
+		int const stride = bytesPerPixel == 1 ? 1 : 2;
+		if (dx > ady) {
+			// Along the row: dx pixels, the last one not drawn.
+			int error = 2 * ady - dx;
+			for (int i = 0; i < dx; ++i) {
+				PutLinePixel(pixel + i * stride, bytesPerPixel, color);
+				if (error > 0) {
+					pixel += step;
+					error -= 2 * dx;
+				}
+				error += 2 * ady;
+			}
+		} else {
+			// Along the column: |dy| pixels, the last one not drawn.
+			int error = 2 * dx - ady;
+			int column = 0;
+			for (int i = 0; i < ady; ++i) {
+				PutLinePixel(pixel + column * stride, bytesPerPixel, color);
+				if (error > 0) {
+					++column;
+					error -= 2 * ady;
+				}
+				error += 2 * dx;
+				pixel += step;
+			}
+		}
+	}
+	Unlock(); // slot 24
+	return true;
 }
 
 // gamemd 0x7BADC0 XSurface::DrawRectEx(RectangleStruct *, RectangleStruct *, int)

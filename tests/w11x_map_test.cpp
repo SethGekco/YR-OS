@@ -29,6 +29,14 @@
 // VERIFIES 0x6E4080 (TActionClass::PauseScenarioFor)
 // VERIFIES 0x6E4100 (TActionClass::SwitchToTab)
 // VERIFIES 0x6E4150 (TActionClass::FlashCameo)
+// VERIFIES 0x6A7590 (SidebarClass::SetTab)
+// VERIFIES 0x6AC5F0 (SidebarClass::FlashCameo)
+// VERIFIES 0x773030 (WeaponTypeClass::FindIndex)
+// VERIFIES 0x7315A0 (TacticalClass::JumpToPlayerBase)
+// (The four callees through the actions above: the tab and the flash by
+// hand from the disassembly; the weapons found by an ID of another case;
+// the camera against TacticalClass::SetTacticalPosition called by hand on
+// the construction yard's coordinates.)
 // Expected values worked out by hand from the disassembly; the meteor
 // positions and the two missile velocities come from a model in the test
 // (a second generator with the same seed; the game's own sine and cosine
@@ -36,11 +44,20 @@
 // The callees that are not converted are pending seams whose calls the
 // tests record (w11x_world.h).
 #include "w11x_world.h"
+#include "w11y_common.h"
 
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "convert/colorscheme.h"
+#include "convert/convertclass.h"
 #include "crate/crate.h"
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
+#include "lighting/lightconvertclass.h"
+#include "platform/com.h"
+#include "smudge/smudgetypeclass.h"
 #include "display/displayclass.h"
 #include "overlay/overlayclass.h"
 #include "runtime/fpu.h"
@@ -143,6 +160,53 @@ double ZoomOf(Tactical const * tactical)
 	}
 }
 
+// One LightConvertClass in LightConvertClass::Array (a scheme's, made on
+// a surface of 16-bit pixels as the game makes them), for seeing the light
+// ScenarioClass::RecalcLighting hands on.
+class FakeScreen : public Surface
+{
+public:
+	void * Lock(int, int) override { return nullptr; }
+	bool Unlock() override { return true; }
+	int GetBytesPerPixel() const override { return 2; }
+};
+
+struct Lights
+{
+	Lights()
+	{
+		Drawing::RedShiftLeft = 11;
+		Drawing::RedShiftRight = 3;
+		Drawing::GreenShiftLeft = 5;
+		Drawing::GreenShiftRight = 2;
+		Drawing::BlueShiftLeft = 0;
+		Drawing::BlueShiftRight = 3;
+		Drawing::HalfbrightMask = 0x7BEF;
+		Drawing::QuarterbrightMask = 0x39E7;
+		Drawing::ColorMode = -1;
+		LightConvertClass::ColorMode = -1;
+		SavedPrimary = ScreenSurface::Primary;
+		ScreenSurface::Primary = &Screen;
+		Scheme = new ColorScheme("Lit", ColorStruct{1, 2, 3}, FileSystem::TEMPERAT_PAL, FileSystem::TEMPERAT_PAL, 1, false);
+		LightConvertClass::Array.AddItem(Scheme->LightConvert);
+	}
+	~Lights()
+	{
+		LightConvertClass::Array.RemoveItem(LightConvertClass::Array.Count - 1);
+		delete Scheme;
+		ScreenSurface::Primary = SavedPrimary;
+	}
+	bool LitWith(int red, int green, int blue) const
+	{
+		LightConvertClass const * const light = Scheme->LightConvert;
+		return light != nullptr && light->Color1[0] == red && light->Color1[1] == green && light->Color1[2] == blue
+			&& !light->Tinted;
+	}
+	FakeScreen Screen;
+	Surface * SavedPrimary;
+	ColorScheme * Scheme;
+};
+
 void TestWeather()
 {
 	static TActionClass action;
@@ -154,51 +218,124 @@ void TestWeather()
 	int const deferment = declared ? 25 : 0;
 	int const duration = declared ? 400 : 0;
 
-	calls.clear();
-	action.Waypoint = 3;
-	Check("LightningStrikeAt answers true", action.LightningStrikeAt(nullptr, nullptr, nullptr, NoCell));
-	Check("LightningStrikeAt: one bolt on the waypoint's cell", calls.size() == 1 && Was(0, 0x53A140, {6, 7}));
+	// LightningStorm::Strike is converted: one cloud of the rules' only
+	// cloud type over the middle of the waypoint's cell, listed as
+	// manifesting.
+	{
+		Cleanup cleanup;
+		static W11y::Shape boltPicture(30, 40, 1);
+		static AnimTypeClass bolt, cloud;
+		Plain(bolt);
+		Plain(cloud);
+		bolt.Image = boltPicture.Get();
+		AnimTypeClass * bolts[1] = {&bolt};
+		AnimTypeClass * clouds[1] = {&cloud};
+		LentArray<AnimTypeClass *> lentBolts(world.Rules.WeatherConBolts, bolts, 1);
+		LentArray<AnimTypeClass *> lentClouds(world.Rules.WeatherConClouds, clouds, 1);
+		int const manifesting = LightningStorm::CloudsManifesting.Count;
+		int const present = LightningStorm::CloudsPresent.Count;
+		Game::IsActive = true; // an animation is placed only in a running game
+		int layerCounts[5];
+		for (int i = 0; i < 5; ++i) {
+			layerCounts[i] = LayerArray[i].Count;
+		}
+		calls.clear();
+		action.Waypoint = 3;
+		Check("LightningStrikeAt answers true", action.LightningStrikeAt(nullptr, nullptr, nullptr, NoCell));
+		AnimClass const * const made = AnimClass::Array.Count == cleanup.Anims + 1 ? AnimClass::Array.Items[cleanup.Anims] : nullptr;
+		Check("LightningStrikeAt: one cloud over the waypoint's cell", made != nullptr && made->Type == &cloud
+			&& made->Location.X == 6 * 256 + 128 && made->Location.Y == 7 * 256 + 128
+			&& LightningStorm::CloudsManifesting.Count == manifesting + 1
+			&& LightningStorm::CloudsManifesting.Items[manifesting] == made);
+		LightningStorm::CloudsManifesting.Count = manifesting;
+		LightningStorm::CloudsPresent.Count = present;
+		Game::IsActive = false;
+		// The cloud leaves the display's layers with the test (the
+		// cleanup's Limbo leaves an animation listed).
+		for (int i = 0; i < 5; ++i) {
+			LayerArray[i].Count = layerCounts[i];
+		}
+	}
 
-	// Start: Value frames, the rules' deferment, the undefined cell, nobody.
+	// LightningStorm::Start is converted: with a deferment it only books
+	// the storm (place, owner, deferment, duration). The undefined cell
+	// (0, 0) is the zero cell Start replaces by a legal one drawn from
+	// the scenario's generator (the row first): a twin generator and the
+	// map's own legality test give the expected cell.
+	auto booked = [](CellStruct cell, HouseClass * owner, int wantDeferment, int wantDuration) {
+		return LightningStorm::Coords.X == cell.X && LightningStorm::Coords.Y == cell.Y && LightningStorm::Owner == owner
+			&& LightningStorm::Deferment == wantDeferment && LightningStorm::Duration == wantDuration
+			&& !LightningStorm::Active;
+	};
 	LightningStorm::Active = false;
+	LightningStorm::Deferment = 0;
+	LightningStorm::Duration = -1;
+	LightningStorm::Owner = nullptr;
+	// The draw is bounded by the map's cell bounds (the test map's 16 x 16
+	// cells; left as zero the draw would never end, as in the game).
+	LTRBStruct const savedBounds = MapClass::Instance.MapCoordBounds;
+	MapClass::Instance.MapCoordBounds = LTRBStruct{0, 0, World::Side - 1, World::Side - 1};
+	world.Scenario.Random = Randomizer(321u);
+	Randomizer twin(321u);
+	CellStruct drawn{InitialValues::g_b0e680, InitialValues::g_b0e682};
+	while (!MapClass::Instance.CoordinatesLegal(drawn)) {
+		short const y = static_cast<short>(twin.RandomRanged(0, MapClass::Instance.MapCoordBounds.Bottom));
+		short const x = static_cast<short>(twin.RandomRanged(0, MapClass::Instance.MapCoordBounds.Right));
+		drawn = CellStruct{x, y};
+	}
 	calls.clear();
 	action.Value = 123;
 	Check("LightningStormStart answers true", action.LightningStormStart(&houses.HouseB, nullptr, nullptr, NoCell));
-	Check("LightningStormStart: Value frames, the rules' deferment, nowhere, for nobody", calls.size() == 1
-		&& Was(0, 0x539EB0, {123, deferment, InitialValues::g_b0e680, InitialValues::g_b0e682, 0}));
+	if (declared) {
+		Check("LightningStormStart: Value frames, the rules' deferment, a drawn place, for nobody",
+			booked(drawn, nullptr, deferment, 123));
+	}
 	// At a waypoint: the rules' duration and deferment, the waypoint's
 	// cell, for the acting house.
 	calls.clear();
 	Check("LightningStormAtWP answers true", action.LightningStormAtWP(&houses.HouseB, nullptr, nullptr, NoCell));
-	Check("LightningStormAtWP: the rules' duration and deferment, the cell, the house", calls.size() == 1
-		&& Was(0, 0x539EB0, {duration, deferment, 6, 7, P(&houses.HouseB)}));
+	if (declared) {
+		Check("LightningStormAtWP: the rules' duration and deferment, the cell, the house",
+			booked(CellStruct{6, 7}, &houses.HouseB, deferment, duration));
+	}
 	// While a storm is under way both refuse.
 	LightningStorm::Active = true;
+	LightningStorm::Coords = CellStruct{1, 1};
 	calls.clear();
 	Check("LightningStormStart: false during a storm", !action.LightningStormStart(nullptr, nullptr, nullptr, NoCell));
 	Check("LightningStormAtWP: false during a storm", !action.LightningStormAtWP(nullptr, nullptr, nullptr, NoCell));
-	Check("no storm is started during a storm", calls.empty());
+	Check("no storm is started during a storm", LightningStorm::Coords.X == 1 && LightningStorm::Coords.Y == 1);
 	LightningStorm::Active = false;
+	LightningStorm::Deferment = 0;
+	LightningStorm::Duration = -1;
+	LightningStorm::Owner = nullptr;
+	MapClass::Instance.MapCoordBounds = savedBounds;
 
 	// The tints: ten times the new value for that colour with the map's
-	// other two, then the map remembers the value.
+	// other two, then the map remembers the value. ScenarioClass::
+	// RecalcLighting is converted: a LightConvert of the list remembers
+	// the light it was given (untinted: Color1), the cells' lighting
+	// (0x4AE4C0, pending) is redone once and the sidebar redrawn.
+	Lights lights;
 	world.Scenario.NormalLighting.Tint = LightingTint{11, 22, 33};
 	calls.clear();
 	action.Value = 7;
+	MapClass::Instance.RedrawBitfield = 0;
 	Check("SetTintRed answers true", action.SetTintRed(nullptr, nullptr, nullptr, NoCell));
-	Check("SetTintRed: 70, 220, 330, no tint flag", calls.size() == 1 && Was(0, 0x53AD00, {70, 220, 330, 0}));
+	Check("SetTintRed: 70, 220, 330, no tint flag", lights.LitWith(70, 220, 330) && calls.size() == 1
+		&& Was(0, 0x4AE4C0, {}) && MapClass::Instance.RedrawBitfield == 1);
 	Check("SetTintRed: red remembered", world.Scenario.NormalLighting.Tint.Red == 7
 		&& world.Scenario.NormalLighting.Tint.Green == 22 && world.Scenario.NormalLighting.Tint.Blue == 33);
 	calls.clear();
 	action.Value = 8;
 	Check("SetTintGreen answers true", action.SetTintGreen(nullptr, nullptr, nullptr, NoCell));
-	Check("SetTintGreen: 70, 80, 330", calls.size() == 1 && Was(0, 0x53AD00, {70, 80, 330, 0}));
+	Check("SetTintGreen: 70, 80, 330", lights.LitWith(70, 80, 330) && calls.size() == 1);
 	Check("SetTintGreen: green remembered", world.Scenario.NormalLighting.Tint.Red == 7
 		&& world.Scenario.NormalLighting.Tint.Green == 8 && world.Scenario.NormalLighting.Tint.Blue == 33);
 	calls.clear();
 	action.Value = 9;
 	Check("SetTintBlue answers true", action.SetTintBlue(nullptr, nullptr, nullptr, NoCell));
-	Check("SetTintBlue: 70, 80, 90", calls.size() == 1 && Was(0, 0x53AD00, {70, 80, 90, 0}));
+	Check("SetTintBlue: 70, 80, 90", lights.LitWith(70, 80, 90) && calls.size() == 1);
 	Check("SetTintBlue: blue remembered", world.Scenario.NormalLighting.Tint.Blue == 9
 		&& world.Scenario.NormalLighting.Tint.Green == 8);
 
@@ -328,49 +465,152 @@ void TestMapCalls()
 	static TActionClass action;
 	world.Scenario.Waypoints[3] = CellStruct{6, 7};
 
+	// DisplayClass::GrowShroud is converted: a mapped cell still in fog
+	// is shrouded again; the sidebar is redrawn (mode 1).
+	unsigned const mapped = static_cast<unsigned>(AltCellFlag::Mapped);
+	world.At(6, 7).AltFlags = mapped;
+	MapClass::Instance.RedrawBitfield = 0;
 	calls.clear();
 	Check("GrowShroud answers true", action.GrowShroud(nullptr, nullptr, nullptr, NoCell));
-	Check("GrowShroud: 0x4ACAC0 on the map", calls.size() == 1 && Was(0, 0x4ACAC0, {P(&DisplayClass::Instance)}));
+	Check("GrowShroud: the fogged mapped cell is shrouded, the sidebar redrawn", (world.At(6, 7).AltFlags & mapped) == 0
+		&& MapClass::Instance.RedrawBitfield == 1);
+	world.Reset();
 
-	calls.clear();
-	action.Value = 3;
-	Check("ReduceTiberiumAt answers true", action.ReduceTiberiumAt(nullptr, nullptr, nullptr, NoCell));
-	Check("ReduceTiberiumAt: the cell of waypoint Value", calls.size() == 1 && Was(0, 0x57B790, {Map(), 6, 7}));
+	// MapClass::ReduceTiberiumAround is converted: the cell of waypoint
+	// Value loses one step of ore for each of the 109 offsets within five
+	// cells (by hand: i * i + j * j < 36 over -5..5), its neighbour none.
+	{
+		static OverlayTypeClass overlays[2];
+		static OverlayTypeClass * overlayItems[2] = {&overlays[0], &overlays[1]};
+		overlays[0].ArrayIndex = 0;
+		overlays[1].ArrayIndex = 1;
+		overlays[1].Tiberium = true;
+		LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, overlayItems, 2);
+		static TiberiumClass ore;
+		ore.ArrayIndex = 0;
+		ore.Image = &overlays[1];
+		ore.NumImages = 1;
+		TiberiumClass * oreItems[1] = {&ore};
+		TiberiumClass ** const savedOre = TiberiumClass::ArrayItems;
+		int const savedOreCount = TiberiumClass::ArrayCount;
+		TiberiumClass::ArrayItems = oreItems;
+		TiberiumClass::ArrayCount = 1;
+		for (int x : {5, 6}) {
+			world.At(x, 7).OverlayTypeIndex = 1;
+			world.At(x, 7).OverlayData = 200;
+		}
+		calls.clear();
+		action.Value = 3;
+		Check("ReduceTiberiumAt answers true", action.ReduceTiberiumAt(nullptr, nullptr, nullptr, NoCell));
+		Check("ReduceTiberiumAt: the cell of waypoint Value", world.At(6, 7).OverlayData == 200 - 109
+			&& world.At(5, 7).OverlayData == 200);
+		TiberiumClass::ArrayItems = savedOre;
+		TiberiumClass::ArrayCount = savedOreCount;
+		world.Reset();
+	}
 
-	calls.clear();
-	unsigned char const redraws = MapClass::Instance.Redraws;
-	Check("ClearSmudges answers true", action.ClearSmudges(nullptr, nullptr, nullptr, NoCell));
-	Check("ClearSmudges: 0x588AC0, then the sidebar is redrawn", calls.size() == 1 && Was(0, 0x588AC0, {Map()})
-		&& MapClass::Instance.Redraws == static_cast<unsigned char>(redraws + 1));
+	// MapClass::ClearAllSmudges is converted: a one-cell smudge goes.
+	{
+		static SmudgeTypeClass crater;
+		crater.Width = 1;
+		crater.Height = 1;
+		SmudgeTypeClass * smudges[1] = {&crater};
+		LentArray<SmudgeTypeClass *> lentSmudges(SmudgeTypeClass::Array, smudges, 1);
+		world.At(6, 7).SmudgeTypeIndex = 0;
+		world.At(6, 7).SmudgeData = 0;
+		calls.clear();
+		unsigned char const redraws = MapClass::Instance.Redraws;
+		Check("ClearSmudges answers true", action.ClearSmudges(nullptr, nullptr, nullptr, NoCell));
+		Check("ClearSmudges: the smudge is gone, then the sidebar is redrawn", world.At(6, 7).SmudgeTypeIndex == -1
+			&& MapClass::Instance.Redraws == static_cast<unsigned char>(redraws + 1));
+		world.Reset();
+	}
 
-	calls.clear();
-	Check("JumpCameraHome answers true", action.JumpCameraHome(nullptr, nullptr, nullptr, NoCell));
-	Check("JumpCameraHome: 0x7315A0", calls.size() == 1 && Was(0, 0x7315A0, {}));
+	// TacticalClass::JumpToPlayerBase is converted: the view is put where
+	// TacticalClass::SetTacticalPosition puts it for the player's
+	// construction yard (worked out by calling it by hand first).
+	{
+		static BuildingTypeClass yardType;
+		yardType.ConstructionYard = true;
+		FakeBuilding yard;
+		yard.Type = &yardType;
+		yard.InLimbo = false;
+		yard.Location = CoordStruct{4 * 256 + 128, 9 * 256 + 128, 0};
+		BuildingClass * buildings[1] = {&yard};
+		LentArray<BuildingClass *> lentBuildings(houses.HouseA.Buildings, buildings, 1);
+		CoordStruct where;
+		yard.GetCoords(&where);
+		world.Tactical.SetTacticalPosition(&where);
+		Point2D const expected = world.Tactical.TacticalCoord1;
+		world.Tactical.TacticalCoord1 = Point2D{-1, -1};
+		calls.clear();
+		Check("JumpCameraHome answers true", action.JumpCameraHome(nullptr, nullptr, nullptr, NoCell));
+		Check("JumpCameraHome: the view on the player's construction yard", world.Tactical.TacticalCoord1.X == expected.X
+			&& world.Tactical.TacticalCoord1.Y == expected.Y);
+		world.Reset();
+	}
 
 	// Reshroud: as RevealAroundWaypoint moves the cell. Level 6 and a
 	// bridge (four more): 10 levels, half 5: cell (1, 2), height 10 levels.
+	// MapClass::ReshroudArea and ApplyReshroud are converted: the action
+	// leaves the cells as the two calls made by hand with that place and
+	// the rules' radius leave them.
+	auto shroudOf = []() {
+		std::vector<long long> state;
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				CellClass const & cell = world.At(x, y);
+				state.push_back(cell.ShroudCounter);
+				state.push_back(cell.AltFlags);
+				state.push_back(cell.Flags);
+				state.push_back(cell.Visibility);
+			}
+		}
+		return state;
+	};
+	// The world as it starts: open ground, nothing shrouded, the
+	// waypoint's cell at `level` with `flags`.
+	auto fresh = [](int level, unsigned flags) {
+		world.Reset();
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				CellClass & cell = world.At(x, y);
+				cell.ShroudCounter = 0;
+				cell.AltFlags = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+				cell.Visibility = 0;
+			}
+		}
+		world.At(6, 7).Level = static_cast<char>(level);
+		world.At(6, 7).Flags = flags;
+	};
+	auto reshroudByHand = [&shroudOf](CoordStruct const & where) {
+		MapClass::Instance.ReshroudArea(&where, 4);
+		MapClass::Instance.ApplyReshroud();
+		return shroudOf();
+	};
 	world.Rules.RevealTriggerRadius = 4;
 	houses.HouseA.Visionary = 0;
-	world.At(6, 7).Level = 6;
-	world.At(6, 7).Flags = 0x400;
+	fresh(6, 0x400);
+	std::vector<long long> const untouched = shroudOf();
+	std::vector<long long> const moved = reshroudByHand(CoordStruct{1 * 256 + 128, 2 * 256 + 128, InitialValues::g_b0e6e0 * 10});
+	fresh(6, 0x400);
 	calls.clear();
 	Check("Reshroud answers true", action.ReshroudMapAroundWaypoint(nullptr, nullptr, nullptr, NoCell));
-	Check("Reshroud: the moved cell at the level's height, the rules' radius, then 0x578100", calls.size() == 2
-		&& Was(0, 0x567F70, {Map(), 1 * 256 + 128, 2 * 256 + 128, InitialValues::g_b0e6e0 * 10, 4})
-		&& Was(1, 0x578100, {Map()}));
+	Check("Reshroud: the moved cell at the level's height, the rules' radius", shroudOf() == moved && moved != untouched);
 	// No bridge, level 3: half 1 (toward zero).
-	world.At(6, 7).Flags = 0;
-	world.At(6, 7).Level = 3;
-	calls.clear();
+	fresh(3, 0);
+	std::vector<long long> const once = reshroudByHand(CoordStruct{5 * 256 + 128, 6 * 256 + 128, InitialValues::g_b0e6e0 * 3});
+	fresh(3, 0);
 	action.ReshroudMapAroundWaypoint(nullptr, nullptr, nullptr, NoCell);
-	Check("Reshroud: level 3 moves the cell by one", calls.size() == 2
-		&& Was(0, 0x567F70, {Map(), 5 * 256 + 128, 6 * 256 + 128, InitialValues::g_b0e6e0 * 3, 4}));
-	world.At(6, 7).Level = 0;
+	Check("Reshroud: level 3 moves the cell by one", shroudOf() == once);
+	fresh(0, 0);
+	std::vector<long long> const plain = shroudOf();
 	// A visionary player: nothing.
 	houses.HouseA.Visionary = 1;
 	calls.clear();
 	Check("Reshroud: nothing for a visionary player", action.ReshroudMapAroundWaypoint(nullptr, nullptr, nullptr, NoCell)
-		&& calls.empty());
+		&& shroudOf() == plain);
+	world.Reset();
 	houses.HouseA.Visionary = 0;
 }
 
@@ -416,27 +656,37 @@ void TestRevealZone()
 		&& calls.empty());
 	player->Visionary = 0;
 
-	// The walk hands out an inner cell on level 6, a rim cell (another
-	// zone: the rim is impassable) and nothing more. Only the inner cell
-	// is revealed: half its level is 3, half of that 1, so from cell
-	// (4, 4) at three levels' height, radius 2, twice (shroud, then
-	// count). The same two reveals made here by hand give the same map.
+	// MapClass::ZoneIteratorReset / ZoneIteratorNext are converted (the
+	// middle range verifies them): the walk hands out the visible area's
+	// cells, the rim among them in another zone. Each cell of the
+	// waypoint's zone is revealed from its moved place: half its level,
+	// half of that again up-left, at the half's height, radius 2, twice
+	// (shroud, then count). The waypoint's cell is on level 6 (moved by
+	// one), the others on level 0. The same reveals made here by hand,
+	// over the cells the walk hands out, give the same map.
 	world.At(5, 5).Level = 6;
 	Shroud();
 	std::vector<unsigned> const before = Flags();
-	CoordStruct where{4 * 256 + 128, 4 * 256 + 128, InitialValues::g_b0e6e0 * 3};
-	MapClass::Instance.RevealArea2(&where, 2, player, false, false, false, true, false);
-	MapClass::Instance.RevealArea2(&where, 2, player, false, false, false, true, true);
+	int const zone = MapClass::Instance.GetMovementZoneType(CellStruct{5, 5}, MovementZone::Crusher, false);
+	bool waypointWalked = false;
+	bool otherZoneWalked = false;
+	MapClass::Instance.ZoneIteratorReset();
+	for (CellClass * cell = MapClass::Instance.ZoneIteratorNext(); cell != nullptr; cell = MapClass::Instance.ZoneIteratorNext()) {
+		if (MapClass::Instance.GetMovementZoneType(cell->MapCoords, MovementZone::Crusher, false) != zone) {
+			otherZoneWalked = true;
+			continue;
+		}
+		waypointWalked = waypointWalked || (cell->MapCoords.X == 5 && cell->MapCoords.Y == 5);
+		int const half = cell->Level / 2;
+		int const quarter = half / 2;
+		CoordStruct where{(cell->MapCoords.X - quarter) * 256 + 128, (cell->MapCoords.Y - quarter) * 256 + 128,
+			InitialValues::g_b0e6e0 * half};
+		MapClass::Instance.RevealArea2(&where, 2, player, false, false, false, true, false);
+		MapClass::Instance.RevealArea2(&where, 2, player, false, false, false, true, true);
+	}
 	std::vector<unsigned> const byHand = Flags();
+	Check("the walk hands out the waypoint's cell and a cell of another zone", waypointWalked && otherZoneWalked);
 	Check("revealing by hand uncovers something", byHand != before);
-
-	Shroud();
-	answers.ZoneCells = {&world.At(5, 5), &world.At(0, 8)};
-	answers.ZoneNext = 0;
-	calls.clear();
-	Check("RevealZone answers true", action.RevealZoneOfWaypoint(nullptr, nullptr, nullptr, NoCell));
-	Check("RevealZone: the walk is followed to its end", calls.size() == 3 && Count(0x578710) == 3);
-	Check("RevealZone: the zone's cell is revealed from its moved place, the other zone's is not", Flags() == byHand);
 
 	// The cell's own place and level would uncover something else.
 	Shroud();
@@ -445,7 +695,6 @@ void TestRevealZone()
 	MapClass::Instance.RevealArea2(&plain, 2, player, false, false, false, true, true);
 	Check("the unmoved place at full height reveals another set of cells", Flags() != byHand);
 
-	answers.ZoneCells.clear();
 	world.At(5, 5).Level = 0;
 	world.Reset();
 	MapClass::Instance.RedrawBitfield = savedRedraw;
@@ -456,7 +705,13 @@ void TestResize()
 {
 	static TActionClass action;
 	RectangleStruct const savedRect = MapClass::Instance.VisibleRect;
-	FakeBuilding first, second;
+	// TechnoClass slot 296 (RadarTrackingUpdate) is a recorder here: the
+	// converted body, 0x70D990, is tested by its qualified name.
+	struct Tracked : FakeBuilding
+	{
+		void RadarTrackingUpdate(bool recompute) override { Note(0x70D990u, static_cast<TechnoClass *>(this), recompute); }
+	};
+	Tracked first, second;
 	BuildingClass * all[2] = {&first, &second};
 	LentArray<BuildingClass *> lent(BuildingClass::Array, all, 2);
 	action.Param3 = savedRect.X + 1;
@@ -468,12 +723,13 @@ void TestResize()
 	RectangleStruct const now = MapClass::Instance.VisibleRect;
 	Check("ResizePlayerView: the playable area is the action's four numbers", now.X == savedRect.X + 1 && now.Y == savedRect.Y
 		&& now.Width == savedRect.Width - 2 && now.Height == savedRect.Height - 1);
-	// The radar first, 0x581F50 after the zones, then every building from
-	// the last to the first.
-	Check("ResizePlayerView: the radar, the map, then the buildings backwards", calls.size() == 4
-		&& Was(0, 0x655990, {P(&RadarClass::Instance)}) && Was(1, 0x581F50, {Map()})
-		&& Was(2, 0x70D990, {P(static_cast<TechnoClass *>(&second)), 1})
-		&& Was(3, 0x70D990, {P(static_cast<TechnoClass *>(&first)), 1}));
+	// The radar first, then (after the zones and MapClass::
+	// RebuildAllSubzones, converted) every building from the last to the
+	// first.
+	Check("ResizePlayerView: the radar, then the buildings backwards", calls.size() == 3
+		&& Was(0, 0x655990, {P(&RadarClass::Instance)})
+		&& Was(1, 0x70D990, {P(static_cast<TechnoClass *>(&second)), 1})
+		&& Was(2, 0x70D990, {P(static_cast<TechnoClass *>(&first)), 1}));
 	MapClass::Instance.VisibleRect = savedRect;
 	world.Reset();
 }
@@ -565,18 +821,27 @@ void TestSidebar()
 	TabClass & sidebar = TabClass::Instance;
 	int const savedCount = sidebar.Tabs[2].CameoCount;
 
+	// SidebarClass::SetTab is converted: the active tab becomes Value and
+	// its strip may draw.
+	int const savedActive = sidebar.ActiveTabIndex;
+	sidebar.ActiveTabIndex = 0;
 	sidebar.Tabs[2].CameoCount = 0;
 	calls.clear();
 	action.Value = 2;
-	Check("SwitchToTab: false for a tab without cameos", !action.SwitchToTab(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	Check("SwitchToTab: false for a tab without cameos", !action.SwitchToTab(nullptr, nullptr, nullptr, NoCell)
+		&& sidebar.ActiveTabIndex == 0);
 	sidebar.Tabs[2].CameoCount = 1;
+	sidebar.Tabs[2].AllowedToDraw = false;
 	Check("SwitchToTab answers true", action.SwitchToTab(nullptr, nullptr, nullptr, NoCell));
-	Check("SwitchToTab: tab Value", calls.size() == 1 && Was(0, 0x6A7590, {P(static_cast<SidebarClass *>(&sidebar)), 2}));
+	Check("SwitchToTab: tab Value", sidebar.ActiveTabIndex == 2 && sidebar.Tabs[2].AllowedToDraw
+		&& !sidebar.Tabs[0].AllowedToDraw);
 	calls.clear();
 	action.Value = 4;
 	Check("SwitchToTab: false above tab 3", !action.SwitchToTab(nullptr, nullptr, nullptr, NoCell));
 	action.Value = -1;
-	Check("SwitchToTab: false below tab 0", !action.SwitchToTab(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	Check("SwitchToTab: false below tab 0", !action.SwitchToTab(nullptr, nullptr, nullptr, NoCell)
+		&& sidebar.ActiveTabIndex == 2);
+	sidebar.SetTab(savedActive);
 	sidebar.Tabs[2].CameoCount = savedCount;
 
 	// FlashCameo: the last type whose ID is TechnoID, case mattering.
@@ -586,15 +851,30 @@ void TestSidebar()
 	std::strcpy(other.ID, "htnk");
 	TechnoTypeClass * types[3] = {&first, &twin, &other};
 	LentArray<TechnoTypeClass *> lent(TechnoTypeClass::Array, types, 3);
+	// SidebarClass::FlashCameo is converted: the type's cameo (by its
+	// index among the vehicle types: twin is number 1) flashes Value
+	// frames from now, and the sidebar is due a redraw a frame later.
+	UnitTypeClass * units[3] = {&first, &twin, &other};
+	LentArray<UnitTypeClass *> lentUnits(UnitTypeClass::Array, units, 3);
+	int const tab = SidebarClass::GetObjectTabIdx(AbstractType::UnitType, 1, 0);
+	StripClass & strip = sidebar.Tabs[tab < 0 ? 0 : tab];
+	BuildType const savedCameo = strip.Cameos[0];
+	strip.Cameos[0].ItemIndex = 1;
+	strip.Cameos[0].ItemType = AbstractType::UnitType;
+	strip.Cameos[0].FlashEndFrame = 0;
+	Unsorted::CurrentFrame = 500;
 	std::strcpy(action.TechnoID, "HTNK");
 	action.Value = 30;
 	calls.clear();
 	Check("FlashCameo answers true", action.FlashCameo(nullptr, nullptr, nullptr, NoCell));
-	Check("FlashCameo: the last type of that ID, with Value", calls.size() == 1
-		&& Was(0, 0x6AC5F0, {P(static_cast<SidebarClass *>(&sidebar)), P(static_cast<TechnoTypeClass *>(&twin)), 30}));
-	calls.clear();
+	Check("FlashCameo: the last type of that ID, with Value", tab >= 0 && strip.Cameos[0].FlashEndFrame == 530
+		&& sidebar.unknown_53A0 == 531);
+	sidebar.unknown_53A0 = 0;
+	strip.Cameos[0].FlashEndFrame = 0;
 	std::strcpy(action.TechnoID, "HTNx");
-	Check("FlashCameo: false without such a type", !action.FlashCameo(nullptr, nullptr, nullptr, NoCell) && calls.empty());
+	Check("FlashCameo: false without such a type", !action.FlashCameo(nullptr, nullptr, nullptr, NoCell)
+		&& strip.Cameos[0].FlashEndFrame == 0 && sidebar.unknown_53A0 == 0);
+	strip.Cameos[0] = savedCameo;
 	action.TechnoID[0] = '\0';
 }
 
@@ -610,8 +890,12 @@ void TestWeapons()
 	weapon.Damage = 250;
 	weapon.Warhead = &warhead;
 	weapon.Projectile = &projectile;
+	// WeaponTypeClass::FindIndex is converted: the weapons are found by
+	// their IDs (any case).
+	std::strcpy(filler.ID, "Other");
+	std::strcpy(weapon.ID, "NUKEPAYLOAD");
 	WeaponTypeClass * weapons[2] = {&filler, &weapon};
-	LentArray<WeaponTypeClass *> lent(InitialValues::g_887568, weapons, 2);
+	LentArray<WeaponTypeClass *> lent(WeaponTypeClass::Array, weapons, 2);
 	CellClass * const target = &world.At(5, 5);
 	int const x = 5 * 256 + 128;
 	int const bridge = InitialValues::g_b0e6d4;
@@ -640,8 +924,8 @@ void TestWeapons()
 		action.FireWeaponAtWP(nullptr, nullptr, nullptr, NoCell);
 		Check("FireWeaponAtWP: a witness 40 leptons off is hit from 40 leptons", blasts.size() == 1 && blasts[0].Distance == 40);
 		witness.Location.X = x;
-		// With an animation: made once (flags 0x2600) with 0x48ACE0's Z
-		// adjustment for the position.
+		// With an animation: made once (flags 0x2600) with
+		// Game::GetExplosionZAdjust's Z adjustment (converted: -15).
 		static AnimTypeClass boom;
 		Plain(boom);
 		AnimTypeClass * list[1] = {&boom};
@@ -652,8 +936,8 @@ void TestWeapons()
 		Check("FireWeaponAtWP: the warhead's animation at the waypoint", AnimClass::Array.Count == cleanup.Anims + 1
 			&& AnimClass::Array.Items[cleanup.Anims]->Type == &boom && AnimClass::Array.Items[cleanup.Anims]->Location.X == x
 			&& AnimClass::Array.Items[cleanup.Anims]->Location.Y == x && AnimClass::Array.Items[cleanup.Anims]->Location.Z == 0);
-		Check("FireWeaponAtWP: 0x48ACE0 is asked for the position, and the blast follows", calls.size() == 1
-			&& Was(0, 0x48ACE0, {x, x, 0}) && blasts.size() == 1 && blasts[0].Distance == 0);
+		Check("FireWeaponAtWP: the animation's Z adjustment is -15, and the blast follows",
+			AnimClass::Array.Items[cleanup.Anims]->ZAdjust == -15 && blasts.size() == 1 && blasts[0].Distance == 0);
 		// Either bridge flag raises the place by the bridge height: the
 		// animation shows where.
 		target->FirstObject = nullptr;
@@ -663,7 +947,7 @@ void TestWeapons()
 			calls.clear();
 			action.FireWeaponAtWP(nullptr, nullptr, nullptr, NoCell);
 			Check("FireWeaponAtWP: a bridge higher on a bridge cell", AnimClass::Array.Count == before + 1
-				&& AnimClass::Array.Items[before]->Location.Z == bridge && calls.size() == 1 && Was(0, 0x48ACE0, {x, x, bridge}));
+				&& AnimClass::Array.Items[before]->Location.Z == bridge && AnimClass::Array.Items[before]->ZAdjust == -15);
 			target->Flags = 0;
 		}
 		target->FirstObject = nullptr;
@@ -692,73 +976,104 @@ void TestWeapons()
 	// each product chopped.
 	double const quarter = std::bit_cast<double>(0x3FF921C90FE8FBDAull);
 	double const level = std::bit_cast<double>(0xBF19222D989F5E57ull);
-	FakeBullet bullet;
-	auto B = [&]() { return P(static_cast<BulletClass *>(&bullet)); };
+	// BulletTypeClass::CreateBullet is converted: it asks the COM registry
+	// for a BulletClass, here the test's own projectile, and fills it in.
+	// BulletClass slot 124 (MoveTo) is a recorder here (the converted
+	// body, 0x468670, is tested by its qualified name).
+	struct Missile : FakeBullet
+	{
+		bool MoveTo(CoordStruct const & where, Vector3D<double> const & velocity) override
+		{
+			++Launches;
+			Source = where;
+			Launched = velocity;
+			return true;
+		}
+		int Launches = 0;
+		CoordStruct Source{0, 0, 0};
+		Vector3D<double> Launched{0.0, 0.0, 0.0};
+	};
+	static Missile bullet;
+	static Missile * nextMissile = nullptr;
+	ClassID const bulletId{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	Platform_RegisterComClass(bulletId, [](ClassID const &, void ** out) -> long {
+		*out = static_cast<BulletClass *>(nextMissile);
+		return nextMissile != nullptr ? 0 : static_cast<long>(0x8007000Eu);
+	});
+	auto made = [&](int speed) {
+		return bullet.Type == &projectile && bullet.Target == static_cast<AbstractClass *>(target) && bullet.Owner == nullptr
+			&& bullet.Health == 250 && bullet.WH == &warhead && bullet.Speed == speed && !bullet.Bright;
+	};
 
 	// NukeAtWP: the NukePayload weapon's projectile aimed at the cell,
 	// speed 50, from 20000 leptons above, both angles the quarter turn,
 	// speed -100: straight down.
-	answers.WeaponIndex = 1;
-	answers.Bullet = &bullet;
+	nextMissile = &bullet;
 	bullet.SetWeaponType(nullptr);
+	bullet.Launches = 0;
 	calls.clear();
 	Check("NukeAtWP answers true", action.NukeAtWP(nullptr, nullptr, nullptr, NoCell));
-	Check("NukeAtWP asks for the weapon NukePayload", std::strcmp(answers.WeaponName, "NukePayload") == 0);
-	Check("NukeAtWP: the projectile at the cell, the weapon's damage and warhead, speed 50", calls.size() == 3
-		&& Was(0, 0x773030, {})
-		&& Was(1, 0x46B050, {P(&projectile), P(static_cast<AbstractClass *>(target)), 0, 250, P(&warhead), 50, 0})
-		&& Was(2, 0x468670, {B()}));
+	Check("NukeAtWP: the NukePayload projectile at the cell, the weapon's damage and warhead, speed 50", made(50)
+		&& bullet.Launches == 1);
 	Check("NukeAtWP: the projectile is told its weapon", bullet.GetWeaponType() == &weapon);
-	Check("NukeAtWP: it starts 20000 leptons above the target", answers.Source.X == x && answers.Source.Y == x
-		&& answers.Source.Z == 20000);
+	Check("NukeAtWP: it starts 20000 leptons above the target", bullet.Source.X == x && bullet.Source.Y == x
+		&& bullet.Source.Z == 20000);
 	double const sq = Math::sin(quarter);
 	double const cq = Math::cos(quarter);
-	Check("NukeAtWP: the velocity", answers.Velocity.X == FPU::Chop_Multiply(FPU::Chop_Multiply(cq, cq), -100.0)
-		&& answers.Velocity.Y == FPU::Chop_Multiply(FPU::Chop_Multiply(cq, sq), -100.0)
-		&& answers.Velocity.Z == FPU::Chop_Multiply(sq, -100.0));
+	Check("NukeAtWP: the velocity", bullet.Launched.X == FPU::Chop_Multiply(FPU::Chop_Multiply(cq, cq), -100.0)
+		&& bullet.Launched.Y == FPU::Chop_Multiply(FPU::Chop_Multiply(cq, sq), -100.0)
+		&& bullet.Launched.Z == FPU::Chop_Multiply(sq, -100.0));
 	// By hand: the angle is 0.00005 short of a quarter turn, so the sine
 	// is 1 within the table's step and the cosine about its step (2.5
 	// turns in 10,240 entries: 0.0015).
-	Check("NukeAtWP: straight down at 100", answers.Velocity.Z <= -99.99 && answers.Velocity.Z >= -100.0
-		&& answers.Velocity.X > -0.001 && answers.Velocity.X <= 0.0 && answers.Velocity.Y > -0.2 && answers.Velocity.Y <= 0.2);
+	Check("NukeAtWP: straight down at 100", bullet.Launched.Z <= -99.99 && bullet.Launched.Z >= -100.0
+		&& bullet.Launched.X > -0.001 && bullet.Launched.X <= 0.0 && bullet.Launched.Y > -0.2 && bullet.Launched.Y <= 0.2);
 	// Only the 0x100 flag counts as a bridge here.
 	target->Flags = 0x400;
 	action.NukeAtWP(nullptr, nullptr, nullptr, NoCell);
-	Check("NukeAtWP: flag 0x400 is no bridge", answers.Source.Z == 20000);
+	Check("NukeAtWP: flag 0x400 is no bridge", bullet.Source.Z == 20000);
 	target->Flags = 0x100;
 	action.NukeAtWP(nullptr, nullptr, nullptr, NoCell);
-	Check("NukeAtWP: flag 0x100 is one", answers.Source.Z == 20000 + bridge);
+	Check("NukeAtWP: flag 0x100 is one", bullet.Source.Z == 20000 + bridge);
 	target->Flags = 0;
 	// No projectile: false, nothing launched.
-	answers.Bullet = nullptr;
-	calls.clear();
-	Check("NukeAtWP: false without a projectile", !action.NukeAtWP(nullptr, nullptr, nullptr, NoCell) && Count(0x468670) == 0);
+	nextMissile = nullptr;
+	bullet.Launches = 0;
+	Check("NukeAtWP: false without a projectile", !action.NukeAtWP(nullptr, nullptr, nullptr, NoCell) && bullet.Launches == 0);
 
 	// ChemLauncherAtWP: the ChemLauncher weapon, speed 20, from the middle
-	// of the launch cell 0x586AC0 names for the target cell, level toward
-	// the quarter turn at 100.
-	answers.Bullet = &bullet;
-	answers.LaunchCell = CellStruct{3, 4};
+	// of the launch cell MapClass::PickEdgeCell (converted) names for the
+	// target cell: by hand for the test map (MapRect width 4, visible
+	// area (-10, -2, 30, 30)) and cell (5, 5): u = 0 / 2 + 2 + 10 = 12,
+	// v = 5 - 4 + 5 + 2 = 8; |u - 15| = 3 < |v - 15| = 7, u before the
+	// middle: u = 0; row 8 - 2 = 6, column -10: X = 7 / 2 - 10 = -7,
+	// Y = 6 / 2 + 10 + 4 = 17. Level toward the quarter turn at 100.
+	std::strcpy(weapon.ID, "chemlauncher");
+	nextMissile = &bullet;
+	RectangleStruct const savedVisible = MapClass::Instance.VisibleRect;
+	MapClass::Instance.VisibleRect = RectangleStruct{-10, -2, 30, 30};
+	CellStruct launch{0, 0};
+	CellStruct const aim{5, 5};
+	MapClass::Instance.PickEdgeCell(&launch, &aim, false);
 	calls.clear();
 	Check("ChemLauncherAtWP answers true", action.ChemLauncherAtWP(nullptr, nullptr, nullptr, NoCell));
-	Check("ChemLauncherAtWP asks for the weapon ChemLauncher", std::strcmp(answers.WeaponName, "ChemLauncher") == 0);
-	Check("ChemLauncherAtWP: the launch cell, the weapon, the projectile at speed 20", calls.size() == 4
-		&& Was(0, 0x586AC0, {Map(), 5, 5, 0}) && Was(1, 0x773030, {})
-		&& Was(2, 0x46B050, {P(&projectile), P(static_cast<AbstractClass *>(target)), 0, 250, P(&warhead), 20, 0})
-		&& Was(3, 0x468670, {B()}));
-	Check("ChemLauncherAtWP: from the middle of the launch cell at height 0", answers.Source.X == 3 * 256 + 128
-		&& answers.Source.Y == 4 * 256 + 128 && answers.Source.Z == 0);
+	Check("ChemLauncherAtWP: the ChemLauncher projectile at speed 20", made(20) && bullet.Launches == 1);
+	Check("ChemLauncherAtWP: the edge cell worked out by hand", launch.X == -7 && launch.Y == 17);
+	Check("ChemLauncherAtWP: from the middle of the launch cell at height 0", bullet.Source.X == -7 * 256 + 128
+		&& bullet.Source.Y == 17 * 256 + 128 && bullet.Source.Z == 0);
 	double const cl = Math::cos(level);
 	double const sl = Math::sin(level);
-	Check("ChemLauncherAtWP: the velocity", answers.Velocity.X == FPU::Chop_Multiply(FPU::Chop_Multiply(cq, cl), 100.0)
-		&& answers.Velocity.Y == FPU::Chop_Multiply(FPU::Chop_Multiply(sq, cl), 100.0)
-		&& answers.Velocity.Z == FPU::Chop_Multiply(sl, 100.0));
-	Check("ChemLauncherAtWP: level, along Y at 100", answers.Velocity.Y >= 99.99 && answers.Velocity.Y <= 100.0
-		&& answers.Velocity.X >= 0.0 && answers.Velocity.X < 0.2 && answers.Velocity.Z > -0.2 && answers.Velocity.Z <= 0.0);
-	answers.Bullet = nullptr;
-	calls.clear();
+	Check("ChemLauncherAtWP: the velocity", bullet.Launched.X == FPU::Chop_Multiply(FPU::Chop_Multiply(cq, cl), 100.0)
+		&& bullet.Launched.Y == FPU::Chop_Multiply(FPU::Chop_Multiply(sq, cl), 100.0)
+		&& bullet.Launched.Z == FPU::Chop_Multiply(sl, 100.0));
+	Check("ChemLauncherAtWP: level, along Y at 100", bullet.Launched.Y >= 99.99 && bullet.Launched.Y <= 100.0
+		&& bullet.Launched.X >= 0.0 && bullet.Launched.X < 0.2 && bullet.Launched.Z > -0.2 && bullet.Launched.Z <= 0.0);
+	nextMissile = nullptr;
+	bullet.Launches = 0;
 	Check("ChemLauncherAtWP: false without a projectile", !action.ChemLauncherAtWP(nullptr, nullptr, nullptr, NoCell)
-		&& Count(0x468670) == 0);
+		&& bullet.Launches == 0);
+	MapClass::Instance.VisibleRect = savedVisible;
+	Platform_ClearComClasses();
 }
 
 // The magnitude as the handler takes it, and the remainder C++ gives.
@@ -773,16 +1088,18 @@ void TestMeteors()
 	world.Scenario.ClearWaypoints();
 	world.Scenario.Waypoints[3] = CellStruct{5, 5};
 	action.Waypoint = 3;
+	// AnimTypeClass::FindIndexUnlessNone is converted: the two meteor
+	// types are found by their IDs.
 	static AnimTypeClass small, large;
 	Plain(small);
 	Plain(large);
+	std::strcpy(small.ID, "METSMALL");
+	std::strcpy(large.ID, "METLARGE");
 	AnimTypeClass * types[2] = {&small, &large};
 	AnimTypeClass ** const savedItems = AnimTypeClass::ArrayItems;
 	int const savedCount = AnimTypeClass::ArrayCount;
 	AnimTypeClass::ArrayItems = types;
 	AnimTypeClass::ArrayCount = 2;
-	answers.LargeMeteor = 1;
-	answers.SmallMeteor = 0;
 	static int const sizes[4] = {1, 5, 9, 15};
 	int const x = 5 * 256 + 128;
 
@@ -793,8 +1110,6 @@ void TestMeteors()
 		action.Value = size;
 		calls.clear();
 		Check("StartMeteorShower answers true", action.StartMeteorShower(nullptr, nullptr, nullptr, NoCell));
-		Check("StartMeteorShower: both meteor types are looked up, the large one first", calls.size() == 2
-			&& Was(0, 0x422B20, {1}) && Was(1, 0x422B20, {0}));
 		int const count = Mag(twin.Random()) % 3 + sizes[size];
 		CheckIs("StartMeteorShower: 0 to 2 meteors and the size's own number", AnimClass::Array.Count - cleanup.Anims, count);
 		bool placed = AnimClass::Array.Count - cleanup.Anims == count;
@@ -819,8 +1134,8 @@ void TestMeteors()
 	}
 	{
 		Cleanup cleanup;
-		answers.LargeMeteor = -1;
-		answers.SmallMeteor = -1;
+		std::strcpy(small.ID, "<none>");
+		std::strcpy(large.ID, "Other");
 		world.Scenario.Random = Randomizer(78u);
 		action.Value = 1;
 		Check("StartMeteorShower answers true without the types", action.StartMeteorShower(nullptr, nullptr, nullptr, NoCell));
@@ -832,7 +1147,6 @@ void TestMeteors()
 		}
 		Check("StartMeteorShower: the draws are made all the same", world.Scenario.Random.Random() == twin.Random());
 	}
-	answers.LargeMeteor = 0;
 	AnimTypeClass::ArrayItems = savedItems;
 	AnimTypeClass::ArrayCount = savedCount;
 }

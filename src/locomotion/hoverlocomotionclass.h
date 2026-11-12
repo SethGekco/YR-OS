@@ -138,6 +138,23 @@ public:
 	// original) gives no bobbing. Named by behavior.
 	void UpdateHeight();
 
+	// (?) The kick of Power_Off and Shove (both write this body out):
+	// unknown_bool_68 set and unknown_int_6C drawn from 20..30, negated
+	// when a second draw from 0..99 is under 50 (the scenario's random
+	// numbers). Named by behavior.
+	void Kick();
+
+	// (?) Not called anywhere in the executable. The linked object is
+	// given no destination (slot 288 with null and true), both speeds
+	// become 0 and its speed percentage 0.0 (FootClass slot 337). Named
+	// by behavior.
+	void HaltAndForget();
+	// (?) Not called anywhere in the executable. Both speeds 0, the speed
+	// percentage 0.0 (slot 337); then a set HeadToCoord has its
+	// occupation bit cleared (the object's slot 61) and becomes the zero
+	// coordinate. Named by behavior.
+	void HaltHere();
+
 	// YRpp's names.
 	CoordStruct MovingDestination{0, 0, 0}; // +0x18  YRpp: Destination (the name of slot 5 here)
 	CoordStruct HeadToCoord{0, 0, 0};       // +0x24

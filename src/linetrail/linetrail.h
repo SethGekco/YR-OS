@@ -13,9 +13,9 @@ struct LineTrailNode
 };
 
 // The fading line a flying object drags behind it (YRpp LineTrail.h), 0x210
-// bytes: 32 remembered positions. Converted from gamemd 0x556A20 / 0x556B30
-// / 0x556B50 / 0x556DF0; the per-frame update and the drawing are later
-// conversions.
+// bytes: 32 remembered positions, a ring whose newest node is ActiveSlot.
+// Converted from gamemd 0x556A20 / 0x556B30 / 0x556B50 / 0x556DF0 and the
+// per-frame update 0x556B70 / 0x556D40; the drawing (0x556C00) is pending.
 class LineTrail
 {
 public:
@@ -37,6 +37,24 @@ public:
 	// only every second one is destroyed; the others are forgotten with
 	// their owners still pointing at them.
 	static void DeleteAll();
+
+	// One frame: an owner that has moved off the newest node's position
+	// starts a new node there (the ring steps back one, wrapping to 31) at
+	// value 0xFF; then every node, from the newest round the ring, loses
+	// Decrement, not below 0. Named by behavior.
+	void Update();
+
+	// Each trail in Array, from the last: updated, then either drawn
+	// (0x556C00, pending; the trail's colour, value and heights go to a
+	// line drawer on the surface at 0x88731C) or, ownerless with the
+	// newest node at value 0, taken out of Array and its storage freed
+	// without the destructor (which would find no owner to unlink).
+	// Named by behavior.
+	static void UpdateAll();
+
+	// The drawing; pending (it needs the line drawer 0x4BEAC0 and the
+	// surface at 0x88731C).
+	void Draw();
 
 	static DynamicVectorClass<LineTrail *> Array; // 0xABCB78
 

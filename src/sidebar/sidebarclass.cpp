@@ -4,12 +4,25 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "display/displayclass.h"
 #include "game/globals.h"
+#include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "platform/mouse.h"
 #include "techno/technoclass.h"
 #include "types/objecttypeclass.h"
 #include "types/technotypeclass.h"
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "audio/voxclass.h"
+#include "graphics/surface.h"
+#include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "runtime/linkclass.h"
+#include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
+#include "super/superweapontypeclass.h"
+#include "ui/tooltipmanager.h"
+#include "unittype/unittypeclass.h"
 
 TabClass TabClass::Instance;
 
@@ -180,4 +193,436 @@ bool SidebarClass::SetCameoFactory(FactoryClass * factory, AbstractType kind, in
 		}
 	}
 	return false;
+}
+
+ShapeButtonClass SidebarClass::TabButtons[4];      // 0xB07C48
+int SidebarClass::StripTop = 0;                     // 0xB0B4F8
+int SidebarClass::ObserverRowCount = 0;             // 0x884CF8
+int SidebarClass::unknown_B0B478 = 0;               // 0xB0B478
+bool SidebarClass::CameosChanged = false;           // 0x884B8F
+bool SidebarClass::ActiveStripChanged = false;      // 0xB0B518
+
+SelectClass SelectClass::Buttons[240]; // 0xB07E80
+
+namespace {
+
+// The C runtime's wcscmp (0x7CA5D3, ledger/library.tsv) on the game's
+// 16-bit characters, compared unsigned: negative, 0 or positive.
+int WideCompare(WideChar const * left, WideChar const * right)
+{
+	while (*left == *right && *left != 0) {
+		++left;
+		++right;
+	}
+	if (*left == *right) {
+		return 0;
+	}
+	return static_cast<unsigned>(*left) < static_cast<unsigned>(*right) ? -1 : 1;
+}
+
+// The kinds that go on the superweapon tab: 0x1F, 0x39, 0x20.
+bool IsSuperKind(AbstractType kind)
+{
+	return kind == AbstractType::Super || kind == AbstractType::Special || kind == AbstractType::SuperWeaponType;
+}
+
+// The tab a cameo kind goes on: GetObjectTabIdx's rule, which AddCameo
+// and FlashCameo inline. -1 for a kind of no tab.
+int TabOfKind(AbstractType kind, int index)
+{
+	switch (kind) {
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		return 2;
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		return 3;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		return ObjectTypeClass::IsBuildCat5(kind, index) == 5 ? 1 : 0; // 0x5004E0
+	case AbstractType::Special:
+	case AbstractType::SuperWeaponType:
+	case AbstractType::Super:
+		return 1;
+	default:
+		return -1;
+	}
+}
+
+// The first tab that lists a cameo, -1 for none.
+int FirstTabWithCameos(SidebarClass const & sidebar)
+{
+	for (int tab = 0; tab < 4; ++tab) {
+		if (sidebar.Tabs[tab].CameoCount > 0) { // +0x1598 + tab * 0xF94
+			return tab;
+		}
+	}
+	return -1;
+}
+
+// GadgetClass::Enable / Disable (0x4E1450 / 0x4E1460, called directly)
+// when the gadget's state differs (GadgetClass::IsEnabled, 0x4E1470).
+void EnableButton(GadgetClass & button)
+{
+	if (!button.IsEnabled()) {
+		button.GadgetClass::Enable();
+	}
+}
+
+void DisableButton(GadgetClass & button)
+{
+	if (button.IsEnabled()) {
+		button.GadgetClass::Disable();
+	}
+}
+
+} // namespace
+
+// gamemd 0x6A8420 BuildType::SortsBefore(AbstractType, int, AbstractType, int)
+bool BuildType::SortsBefore(AbstractType kind1, int index1, AbstractType kind2, int index2)
+{
+	TechnoTypeClass * const type1 = TechnoTypeClass::GetByTypeAndIndex(kind1, index1); // 0x48DCD0
+	TechnoTypeClass * const type2 = TechnoTypeClass::GetByTypeAndIndex(kind2, index2);
+	if (kind2 == AbstractType::None) {
+		return true;
+	}
+	bool const super1 = IsSuperKind(kind1);
+	bool const super2 = IsSuperKind(kind2);
+	if (super1 && super2) {
+		SuperWeaponTypeClass const * const first = SuperWeaponTypeClass::ArrayItems[index1]; // 0xA8E334
+		SuperWeaponTypeClass const * const second = SuperWeaponTypeClass::ArrayItems[index2];
+		if (first->RechargeTime < second->RechargeTime) { // +0xB0
+			return true;
+		}
+		if (first->RechargeTime > second->RechargeTime) {
+			return false;
+		}
+		return WideCompare(first->UIName, second->UIName) <= 0; // +0x60; 0x7CA5D3
+	}
+	if (!super1 && !super2) {
+		int const side = HouseClass::CurrentPlayer->Type->SideIndex; // 0xA83D4C; +0x34; +0xBC
+		bool const mine1 = side == type1->AIBasePlanningSide;        // +0x6D0
+		bool const mine2 = side == type2->AIBasePlanningSide;
+		if (mine1 && !mine2) {
+			return true;
+		}
+		if (!mine1 && mine2) {
+			return false;
+		}
+	}
+	// Aircraft and naval are only asked of unit and aircraft types; a type
+	// can be both.
+	bool const vehicle1 = kind1 == AbstractType::UnitType || kind1 == AbstractType::AircraftType; // 0x28, 3
+	bool const aircraft1 = vehicle1 && type1->ConsideredAircraft; // +0xD96
+	bool const naval1 = vehicle1 && type1->Naval;                 // +0xCCE
+	bool const ground1 = !aircraft1 && !naval1;
+	bool const vehicle2 = kind2 == AbstractType::UnitType || kind2 == AbstractType::AircraftType;
+	bool const aircraft2 = vehicle2 && type2->ConsideredAircraft;
+	bool const naval2 = vehicle2 && type2->Naval;
+	bool const ground2 = !aircraft2 && !naval2;
+	if (super1) {
+		// Here the other is no superweapon, so one of its three groups
+		// always holds: a superweapon goes first.
+		if (aircraft2 || naval2 || ground2) {
+			return true;
+		}
+	} else if (ground1) {
+		if (super2) {
+			return false;
+		}
+		if (aircraft2 || naval2) {
+			return true;
+		}
+	} else if (aircraft1) {
+		if (super2 || ground2) {
+			return false;
+		}
+		if (naval2) {
+			return true;
+		}
+	} else if (naval1) {
+		if (super2 || ground2 || aircraft2) {
+			return false;
+		}
+	}
+	// Same group: the lower tech level, the lower cost, then the names.
+	if (type1->TechLevel < type2->TechLevel) { // +0x634
+		return true;
+	}
+	if (type1->TechLevel > type2->TechLevel) {
+		return false;
+	}
+	int const cost1 = type1->GetActualCost(HouseClass::CurrentPlayer); // slot 33
+	int const cost2 = type2->GetActualCost(HouseClass::CurrentPlayer);
+	if (cost1 < cost2) {
+		return true;
+	}
+	if (cost1 > cost2) {
+		return false;
+	}
+	return WideCompare(type1->UIName, type2->UIName) <= 0; // +0x60; 0x7CA5D3
+}
+
+// gamemd 0x6A8710 StripClass::AddCameo(AbstractType, int) (?)
+void StripClass::AddCameo(AbstractType kind, int index)
+{
+	++CameoCount; // +0x54
+	if (CameoCount <= 0) {
+		return;
+	}
+	// The slot just past the old end is asked too (it holds what the
+	// memory held: an empty slot sorts after everything).
+	int slot = 0;
+	while (!BuildType::SortsBefore(kind, index, Cameos[slot].ItemType, Cameos[slot].ItemIndex)) { // 0x6A8420
+		++slot;
+		if (slot >= CameoCount) {
+			// No place found: the count stays up (kept).
+			return;
+		}
+		if (slot >= 75) {
+			// Memory-unsafe in the original (the slot past the 75th, in
+			// the next strip or the sidebar's fields, is read); here the
+			// cameo has no place.
+			return;
+		}
+	}
+	// The slots from `slot` move down one. Memory-unsafe in the original
+	// when the strip held 75 already (the last one is written past the
+	// array); here it is dropped.
+	int const last = CameoCount - 1 < 75 ? CameoCount - 1 : 74;
+	for (int i = last; i > slot; --i) {
+		Cameos[i] = Cameos[i - 1]; // 0x34 bytes
+	}
+	BuildType & cameo = Cameos[slot]; // +0x58 + slot * 0x34
+	cameo.ItemType = kind;   // +0x04
+	cameo.ItemIndex = index; // +0x00
+	if (kind == AbstractType::BuildingType) {
+		// The int result is stored over IsAlt's word (+0x08..+0x0B).
+		cameo.IsAlt = ObjectTypeClass::IsBuildCat5(kind, index) != 0; // 0x5004E0
+	}
+	cameo.CurrentFactory = nullptr;                      // +0x0C
+	cameo.unknown_10 = 0;                                // +0x10
+	cameo.Progress.Value = 0;                            // +0x14
+	cameo.Progress.Rate = 0;                             // +0x28
+	cameo.Progress.Timer.StartTime = Unsorted::CurrentFrame; // +0x1C
+	// +0x20 (Timer.Clock) gets an uninitialized stack word in the
+	// original; it carries no data and is left as it is.
+	cameo.Progress.Timer.TimeLeft = 0;                   // +0x24
+	cameo.FlashEndFrame = 0;                             // +0x30
+	// HasChanged (+0x18) and Step (+0x2C) are not touched.
+}
+
+// gamemd 0x6AC430 SidebarClass::VisibleCameoSlots() (?)
+int SidebarClass::VisibleCameoSlots()
+{
+	int const top = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	int const height = DSurface::SidebarBounds.Height - StripTop - top - 7 + DSurface::SidebarBounds.Y; // 0x886F9C, 0xB0B4F8, 0x886F94
+	return height / 50 * 2;
+}
+
+// gamemd 0x6A6610 SidebarClass::UpdateScrollButtons() (?)
+void SidebarClass::UpdateScrollButtons()
+{
+	int const slots = VisibleCameoSlots(); // inlined
+	bool more;
+	if (HouseClass::CurrentPlayer == HouseClass::Observer) { // 0xA83D4C, 0xAC1198
+		more = ObserverRowCount * 4 > slots; // 0x884CF8
+	} else {
+		more = Tabs[ActiveTabIndex].CameoCount > slots; // +0x1598 + tab * 0xF94
+	}
+	if (more) {
+		EnableButton(InitialValues::g_b0b328);
+		EnableButton(InitialValues::g_b0b408);
+	} else {
+		DisableButton(InitialValues::g_b0b328);
+		DisableButton(InitialValues::g_b0b408);
+	}
+}
+
+// gamemd 0x6A7590 SidebarClass::SetTab(int)
+void SidebarClass::SetTab(int tab)
+{
+	if (tab == ActiveTabIndex) { // +0x539C
+		return;
+	}
+	TabButtons[ActiveTabIndex].TurnOff(); // 0xB07C48 + tab * 0x60; 0x723EB0
+	StripClass & old = Tabs[ActiveTabIndex];
+	old.AllowedToDraw = false; // +0x1C
+	for (int i = 0; i < 60; ++i) {
+		DisplayClass::Instance.RemoveButton(&SelectClass::Buttons[old.Index * 60 + i]); // 0x4F4450 on 0x87F7E8; +0x38
+	}
+	ActiveTabIndex = tab;
+	TabButtons[tab].TurnOn(); // 0x723EA0
+	StripClass & shown = Tabs[ActiveTabIndex];
+	shown.AllowedToDraw = true;
+	int const slots = VisibleCameoSlots(); // inlined
+	for (int i = 0; i < slots; ++i) {
+		SelectClass & button = SelectClass::Buttons[shown.Index * 60 + i];
+		button.LinkClass::Zap(); // 0x5565F0
+		DisplayClass::Instance.AddButton(&button); // 0x4F4410 on 0x87F7E8
+	}
+	CameosChanged = true; // 0x884B8F
+	UpdateScrollButtons(); // 0x6A6610
+	SidebarBackgroundNeedsRedraw = true; // +0x53A7
+}
+
+// gamemd 0x6A6300 SidebarClass::AddCameo(AbstractType, int)
+bool SidebarClass::AddCameo(AbstractType kind, int index)
+{
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return false;
+	}
+	int const firstBefore = FirstTabWithCameos(*this);
+	int const tab = TabOfKind(kind, index); // GetObjectTabIdx inlined
+	if (tab < 0) {
+		// Memory-unsafe in the original (the strip before the first is
+		// read and, when its count allows, written); here such a kind has
+		// no cameo.
+		return false;
+	}
+	StripClass & strip = Tabs[tab]; // +0x1544 + tab * 0xF94
+	if (strip.CameoCount > 75) { // 0x4B
+		return false;
+	}
+	for (int i = 0; i < strip.CameoCount; ++i) {
+		if (strip.Cameos[i].ItemType == kind && strip.Cameos[i].ItemIndex == index) {
+			return false;
+		}
+	}
+	if (Unsorted::ScenarioInit == 0 && kind != AbstractType::Super) { // 0xA8E7AC; 0x1F
+		VoxClass::Play("EVA_NewConstructionOptions", -1, -1); // 0x83FA64; 0x752700
+	}
+	strip.AddCameo(kind, index); // 0x6A8710
+	strip.NeedsRedraw = true; // +0x3C
+	CameosChanged = true;     // 0x884B8F
+	if (FirstTabWithCameos(*this) == -1 && unknown_B0B478 != 0) { // 0xB0B478
+		unknown_5398 = 1; // +0x5398
+		unknown_5394 = 0; // +0x5394
+	}
+	EnableButton(TabButtons[tab]); // 0xB07C48 + tab * 0x60
+	if (tab == ActiveTabIndex) {
+		UpdateScrollButtons(); // 0x6A6610
+	}
+	// Slot 54 (+0xD8) of the map object, `this` in the original.
+	TabClass::Instance.Activate(1);
+	if (firstBefore == -1) {
+		int const first = FirstTabWithCameos(*this);
+		if (first != ActiveTabIndex) {
+			// SetTab (0x6A7590) inlined, without its equality test.
+			TabButtons[ActiveTabIndex].TurnOff(); // 0x723EB0
+			StripClass & old = Tabs[ActiveTabIndex];
+			old.AllowedToDraw = false;
+			for (int i = 0; i < 60; ++i) {
+				DisplayClass::Instance.RemoveButton(&SelectClass::Buttons[old.Index * 60 + i]); // 0x4F4450
+			}
+			ActiveTabIndex = first;
+			// Memory-unsafe in the original for first == -1 (cannot happen
+			// here: the strip just took a cameo).
+			TabButtons[first].TurnOn(); // 0x723EA0
+			StripClass & shown = Tabs[ActiveTabIndex];
+			shown.AllowedToDraw = true;
+			int const slots = VisibleCameoSlots(); // 0x6AC430
+			for (int i = 0; i < slots; ++i) {
+				SelectClass & button = SelectClass::Buttons[shown.Index * 60 + i];
+				button.LinkClass::Zap(); // 0x5565F0
+				DisplayClass::Instance.AddButton(&button); // 0x4F4410
+			}
+			CameosChanged = true;
+			UpdateScrollButtons(); // 0x6A6610
+			SidebarBackgroundNeedsRedraw = true; // +0x53A7
+		}
+	}
+	SidebarNeedsRedraw = true; // +0x53A6
+	MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38)
+	if (tab == ActiveTabIndex) {
+		ActiveStripChanged = true; // 0xB0B518
+	}
+	return true;
+}
+
+// gamemd 0x6AC5F0 SidebarClass::FlashCameo(TechnoTypeClass *, int) (?)
+void SidebarClass::FlashCameo(TechnoTypeClass * type, int frames)
+{
+	// The type's index in the first of the four arrays that holds it.
+	int index = -1;
+	for (int i = 0; i < InfantryTypeClass::Array.Count && index < 0; ++i) { // 0xA8E348
+		if (InfantryTypeClass::Array.Items[i] == type) {
+			index = i;
+		}
+	}
+	for (int i = 0; i < UnitTypeClass::Array.Count && index < 0; ++i) { // 0xA83CE0
+		if (UnitTypeClass::Array.Items[i] == type) {
+			index = i;
+		}
+	}
+	for (int i = 0; i < AircraftTypeClass::Array.Count && index < 0; ++i) { // 0xA8B218
+		if (AircraftTypeClass::Array.Items[i] == type) {
+			index = i;
+		}
+	}
+	for (int i = 0; i < BuildingTypeClass::Array.Count && index < 0; ++i) { // 0xA83C68
+		if (BuildingTypeClass::Array.Items[i] == type) {
+			index = i;
+		}
+	}
+	if (index < 0) {
+		return;
+	}
+	int const tab = TabOfKind(type->WhatAmI(), index); // slot 11; GetObjectTabIdx inlined
+	if (tab < 0) {
+		return;
+	}
+	StripClass & strip = Tabs[tab];
+	for (int i = 0; i < 75; ++i) { // 0x4B, not CameoCount
+		if (strip.Cameos[i].ItemIndex == index) { // the kind is not compared (kept)
+			strip.Cameos[i].FlashEndFrame = Unsorted::CurrentFrame + frames; // +0x30
+			break;
+		}
+	}
+	unknown_53A0 = Unsorted::CurrentFrame + 1 + frames; // +0x53A0
+}
+
+// pending 0x6D04F0 TabClass::Activate(int)
+bool TabClass::Activate(int control)
+{
+	return Pending::Call<bool>(0x6D04F0, this, control);
+}
+
+SelectClass::SelectClass()
+	: ControlClass(0, 0, 0, 0x3C, 0x30, 0x19, false)
+{
+}
+
+// gamemd 0x6AC780 SelectClass::~SelectClass()
+SelectClass::~SelectClass() = default;
+
+// gamemd 0x6AB990 SelectClass::OnMouseEnter()
+void SelectClass::OnMouseEnter()
+{
+	ToolTipManager::GameInstance->SaveTimerDelay(); // 0x887368; 0x724530
+	ToolTipManager::GameInstance->SetTimerDelay(0); // 0x724520
+	IsMouseOver = true;         // +0x34
+	Strip->NeedsRedraw = true;  // +0x2C; +0x3C
+	MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+	SidebarClass::CameosChanged = true;      // 0x884B8F
+	SidebarClass::ActiveStripChanged = true; // 0xB0B518
+}
+
+// gamemd 0x6AB9E0 SelectClass::OnMouseLeave()
+void SelectClass::OnMouseLeave()
+{
+	ToolTipManager::GameInstance->RestoreTimeDelay(); // 0x724540
+	IsMouseOver = false;
+	Strip->NeedsRedraw = true;
+	MapClass::Instance.RedrawSidebar(0);
+	SidebarClass::CameosChanged = true;
+	SidebarClass::ActiveStripChanged = true;
+}
+
+// pending 0x6AAD00 SelectClass::Action(unsigned, unsigned *, KeyModifier)
+bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
+{
+	return Pending::Call<bool>(0x6AAD00, this, flags, key, modifier);
 }

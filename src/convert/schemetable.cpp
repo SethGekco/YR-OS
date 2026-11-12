@@ -1,0 +1,400 @@
+// The table of the extra palettes' schemes (PaletteSchemeTable in
+// convert/colorscheme.h): ColorScheme's statics that read it, the table's
+// hash table and the vector functions over its element types.
+#include "convert/colorscheme.h"
+
+#include "mix/mixfileclass.h"
+#include "theater/theater.h"
+
+#include <cstring>
+#include <new>
+
+PaletteSchemeTable * PaletteSchemeTable::Instance = nullptr;
+
+namespace {
+
+using SchemeEntry = HashObject<HashString, SchemeNode *>;
+using SchemeBucket = DynamicVectorClass<SchemeEntry>;
+
+// strcpy into a block of `size` bytes. The original copies without a
+// bound (a longer text overran the block); here it is cut to fit.
+void CopyText(char * to, char const * from, std::size_t size)
+{
+	std::strncpy(to, from, size - 1);
+	to[size - 1] = '\0';
+}
+
+// strcat the same way.
+void AppendText(char * to, char const * from, std::size_t size)
+{
+	std::size_t const used = std::strlen(to);
+	if (used + 1 < size) {
+		CopyText(to + used, from, size - used);
+	}
+}
+
+// The bucket of `key`: the hash, as a signed number, modulo the bucket
+// count (idiv). A key with a character above 0x7F can hash below zero; the
+// original then reads before the buckets. Here there is no bucket for it:
+// it is never found and never added.
+SchemeBucket * BucketOf(HashTable<HashString, SchemeNode *> const * table, HashString const & key)
+{
+	int const index = static_cast<int>(table->BucketHashFunction(key)) % table->BucketCount;
+	if (index < 0) {
+		return nullptr;
+	}
+	return &table->Buckets[index];
+}
+
+// The work of VectorClass<HSVColor>'s constructor on a list made empty
+// (the template of runtime/vectorclass.h does not construct its
+// elements; HSVClass's constructor zeroes all three bytes, so this one
+// does): `capacity` colours, all zero, in `items` when given (not the
+// list's own), else in a new block (owned, also when it could not be had).
+void ConstructColors(VectorClass<HSVColor> & list, int capacity, HSVColor * items)
+{
+	list.Items = nullptr;
+	list.Capacity = capacity;
+	list.IsInitialized = true;
+	list.IsAllocated = false;
+	if (capacity == 0) {
+		return;
+	}
+	HSVColor * block = items;
+	if (block == nullptr) {
+		block = static_cast<HSVColor *>(::operator new(static_cast<std::size_t>(capacity) * sizeof(HSVColor), std::nothrow));
+		list.IsAllocated = true;
+	}
+	if (block != nullptr) {
+		for (int i = 0; i < capacity; ++i) {
+			block[i] = HSVColor{0, 0, 0};
+		}
+	}
+	list.Items = block;
+}
+
+} // namespace
+
+// gamemd 0x628DF0 VectorClass<HSVColor>::VectorClass(int, HSVColor *)
+// gamemd 0x628240 DynamicVectorClass<HSVColor>::DynamicVectorClass(int, HSVColor *)
+// The table's colour list: VectorClass's constructor (above), then Count
+// 0 and growing by 10. Written as a function that makes the list; the
+// original's callers allocate the 0x18 bytes and call 0x628240 (or 0x628DF0
+// and set the rest inline).
+DynamicVectorClass<HSVColor> * NewPaletteColorList(int capacity, HSVColor * items)
+{
+	DynamicVectorClass<HSVColor> * const list = new DynamicVectorClass<HSVColor>();
+	ConstructColors(*list, capacity, items);
+	list->CapacityIncrement = 10;
+	list->Count = 0;
+	return list;
+}
+
+unsigned SchemeNameHash(HashString const & key)
+{
+	int hash = 0;
+	for (char const * p = key.Text; *p != '\0'; ++p) {
+		// movsbl, then lea: c + 26 h, idiv by 31 (the remainder keeps the
+		// dividend's sign, as C++'s % does).
+		hash = (static_cast<signed char>(*p) + hash * 26) % 31;
+	}
+	return static_cast<unsigned>(hash);
+}
+
+// gamemd 0x628070 HashTable<HashString, SchemeNode *>::HashTable(int, int, HashFunction) (?)
+void InitSchemeHashTable(HashTable<HashString, SchemeNode *> * table, int growthStep, int bucketCount,
+	unsigned (*hash)(HashString const &))
+{
+	table->BucketHashFunction = hash;
+	table->BucketCount = bucketCount;
+	table->BucketGrowthStep = growthStep;
+	// new[] of the buckets (a count word before them), each an empty
+	// DynamicVectorClass growing by 10, then each given the step.
+	table->Buckets = new SchemeBucket[static_cast<std::size_t>(bucketCount)];
+	for (int i = 0; i < table->BucketCount; ++i) {
+		table->Buckets[i].CapacityIncrement = growthStep; // +0x14
+	}
+}
+
+// gamemd 0x628110 HashTable<HashString, SchemeNode *>::Find(HashString const &) (?)
+SchemeNode ** FindSchemeNode(HashTable<HashString, SchemeNode *> const * table, HashString const & key)
+{
+	SchemeBucket * const bucket = BucketOf(table, key);
+	if (bucket == nullptr) {
+		return nullptr;
+	}
+	for (int i = bucket->Count - 1; i >= 0; --i) {
+		if (bucket->Items[i].Key == key) { // 0x4F4CE0
+			return &bucket->Items[i].Value;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x628170 HashTable<HashString, SchemeNode *>::NextEntry(HashIterator *) (?)
+HashObject<HashString, SchemeNode *> * NextSchemeEntry(HashTable<HashString, SchemeNode *> const * table,
+	HashIterator * it)
+{
+	if (it->OutOfBuckets) {
+		return nullptr;
+	}
+	while (it->BucketIndex < table->BucketCount) {
+		SchemeBucket & bucket = table->Buckets[it->BucketIndex];
+		while (it->InBucketIndex < bucket.Count) {
+			SchemeEntry * const entry = &bucket.Items[it->InBucketIndex];
+			++it->InBucketIndex;
+			if (!entry->Key.IsEmpty()) { // 0x4F4CA0
+				return entry;
+			}
+		}
+		it->InBucketIndex = 0;
+		++it->BucketIndex;
+	}
+	it->OutOfBuckets = true;
+	return nullptr;
+}
+
+// gamemd 0x628DD0 HashObject<HashString, SchemeNode *>::HashObject(HashString const &, SchemeNode * const &) (?)
+// The entry GeneratePalette adds: a copy of the key (0x4F4C70) and the
+// value. Written over an existing entry here.
+static void ConstructSchemeEntry(SchemeEntry & entry, HashString const & key, SchemeNode * const & value)
+{
+	entry.Key = HashString(key);
+	entry.Value = value;
+}
+
+PaletteSchemeTable * PaletteSchemeTable::Get()
+{
+	if (Instance == nullptr) {
+		// operator new(0x10); the original stores null and goes on when
+		// a block cannot be had.
+		PaletteSchemeTable * const table = new PaletteSchemeTable();
+		table->Theater = -1;
+		// VectorClass<char *>(0, nullptr) (0x5AD6F0, the lower range's),
+		// the DynamicVectorClass vtable, growing by 10, Count 0.
+		table->Names = new DynamicVectorClass<char *>();
+		table->Names->CapacityIncrement = 10;
+		table->Names->Count = 0;
+		table->Colors = NewPaletteColorList(0, nullptr); // 0x628240
+		table->Palettes = new HashTable<HashString, SchemeNode *>();
+		InitSchemeHashTable(table->Palettes, 10, 31, SchemeNameHash); // 0x628070, 0x626660
+		Instance = table;
+	}
+	return Instance;
+}
+
+// gamemd 0x627590 PaletteSchemeTable::MakeSchemes(char const *) const (?)
+DynamicVectorClass<ColorScheme *> * PaletteSchemeTable::MakeSchemes(char const * name) const
+{
+	if (Theater == -1) { // +0x00
+		return nullptr;
+	}
+	// name + extension + "." (0x826598) + "PAL" (the string 0x836464
+	// points at), upper-cased (_strupr: the ASCII fold here). The
+	// original reads the extension of any theater number; outside the six
+	// there is none here.
+	char file[256];
+	CopyText(file, name, sizeof file);
+	if (Theater >= 0 && Theater < 6) {
+		AppendText(file, Theater::Array[Theater].Extension, sizeof file); // 0x7E1BC6
+	}
+	AppendText(file, ".", sizeof file);
+	AppendText(file, "PAL", sizeof file);
+	for (char * p = file; *p != '\0'; ++p) {
+		if (*p >= 'a' && *p <= 'z') {
+			*p = static_cast<char>(*p - 'a' + 'A');
+		}
+	}
+
+	BytePalette palette; // 256 x 0x4B9BD0: all zero
+	void const * const data = MixFileClass::Retrieve(file, false); // 0x5B40B0
+	if (data == nullptr) {
+		return nullptr;
+	}
+	std::memcpy(static_cast<void *>(&palette), data, sizeof palette); // 0xC0 dwords
+	for (int i = 0; i < 256; ++i) {
+		// Six bits a component in the file; shifted up (the top bits
+		// fall off a byte).
+		ColorStruct & entry = palette.Entries[i];
+		entry.R = static_cast<unsigned char>(entry.R << 2);
+		entry.G = static_cast<unsigned char>(entry.G << 2);
+		entry.B = static_cast<unsigned char>(entry.B << 2);
+	}
+
+	int const count = Colors->Count; // +0x08, read before the list is made
+	// The new list's constructor inlined: VectorClass(20, nullptr), then
+	// growing by 10 and Count 0.
+	DynamicVectorClass<ColorScheme *> * const schemes = new DynamicVectorClass<ColorScheme *>();
+	schemes->Items = static_cast<ColorScheme **>(::operator new(20 * sizeof(ColorScheme *), std::nothrow));
+	schemes->Capacity = 20;
+	schemes->IsAllocated = true;
+	schemes->CapacityIncrement = 10;
+	schemes->Count = 0;
+	for (int i = 0; i < count; ++i) {
+		// The original reads the name list as far as the colour list
+		// goes; a name list that is shorter (a name the list could not
+		// take) ends the schemes here.
+		if (i >= Names->Count) {
+			break;
+		}
+		char const * const id = Names->Items[i]; // +0x04
+		HSVColor const hsv = Colors->Items[i];
+		ColorStruct const base{hsv.Hue, hsv.Saturation, hsv.Value};
+		// Kept also when the list cannot take it (then lost, as in the
+		// original).
+		ColorScheme * const one = new ColorScheme(id, base, palette, FileSystem::TEMPERAT_PAL, 1, false); // 0x68C710; 0x885780
+		one->ArrayIndex = i * 2;
+		schemes->AddItem(one);
+		ColorScheme * const many = new ColorScheme(id, base, palette, FileSystem::TEMPERAT_PAL, 53, false);
+		many->ArrayIndex = i * 2 + 1;
+		schemes->AddItem(many);
+	}
+	return schemes;
+}
+
+// gamemd 0x6263D0 ColorScheme::GeneratePalette(char *)
+DynamicVectorClass<ColorScheme *> * ColorScheme::GeneratePalette(char const * name)
+{
+	PaletteSchemeTable * const table = PaletteSchemeTable::Get();
+	HashString const key(name); // 0x4F4C30
+	SchemeNode ** const found = FindSchemeNode(table->Palettes, key);
+	if (found != nullptr && (*found)->Schemes != nullptr) {
+		return (*found)->Schemes;
+	}
+
+	DynamicVectorClass<ColorScheme *> * const schemes = table->MakeSchemes(name); // 0x627590
+	// operator new(0x104): the name as given (not upper-cased) and the
+	// schemes. When the name is already in the table the node is not
+	// added and never freed (nor its schemes), as in the original.
+	SchemeNode * const node = new SchemeNode();
+	CopyText(node->Name, name, sizeof node->Name);
+	node->Schemes = schemes;
+
+	HashString const again(name);
+	if (FindSchemeNode(table->Palettes, again) == nullptr) {
+		SchemeBucket * const bucket = BucketOf(table->Palettes, again);
+		if (bucket != nullptr) {
+			SchemeEntry entry;
+			ConstructSchemeEntry(entry, again, node); // 0x628DD0
+			bucket->AddItem(entry); // 0x628D10
+		}
+	}
+
+	HashString const last(name);
+	SchemeNode ** const value = FindSchemeNode(table->Palettes, last);
+	return value != nullptr ? (*value)->Schemes : nullptr;
+}
+
+// gamemd 0x626690 ColorScheme::GetPaletteSchemesFromIterator(HashIterator *)
+DynamicVectorClass<ColorScheme *> * ColorScheme::GetPaletteSchemesFromIterator(HashIterator * it)
+{
+	// The original reads the table without making it (it exists from
+	// RulesClass::Init on); without one there is nothing to walk here.
+	if (PaletteSchemeTable::Instance == nullptr) {
+		return nullptr;
+	}
+	HashTable<HashString, SchemeNode *> const * const palettes = PaletteSchemeTable::Instance->Palettes; // +0x0C
+	SchemeEntry * const entry = NextSchemeEntry(palettes, it); // inlined
+	if (entry == nullptr) {
+		return nullptr;
+	}
+	// The entry's key looked up again.
+	SchemeNode ** const value = FindSchemeNode(palettes, entry->Key);
+	if (value == nullptr) {
+		return nullptr;
+	}
+	return (*value)->Schemes; // +0x100
+}
+
+// gamemd 0x626C60 ColorScheme::GetNumberOfSchemes()
+int ColorScheme::GetNumberOfSchemes()
+{
+	return PaletteSchemeTable::Get()->Names->Count; // +0x04, +0x10
+}
+
+// gamemd 0x6267A0 ColorScheme::SetPaletteTheater(int) (?)
+void ColorScheme::SetPaletteTheater(int theater)
+{
+	PaletteSchemeTable * const table = PaletteSchemeTable::Get();
+	if (table->Theater == theater) {
+		return;
+	}
+	table->Theater = theater;
+	HashIterator it;
+	for (SchemeEntry * entry = NextSchemeEntry(table->Palettes, &it); entry != nullptr;
+		 entry = NextSchemeEntry(table->Palettes, &it)) { // the first inlined, then 0x628170
+		HashString const key(entry->Key.Text); // 0x4F4C30
+		SchemeNode ** const value = FindSchemeNode(table->Palettes, key); // 0x628110
+		// The original reads the value without a check (the key is the
+		// entry's own, so it is always found).
+		SchemeNode * const node = value != nullptr ? *value : nullptr;
+		DynamicVectorClass<ColorScheme *> * const schemes = table->MakeSchemes(entry->Key.Text); // 0x627590
+		if (node != nullptr) {
+			node->DeleteSchemes(); // 0x626370
+			node->Schemes = schemes;
+		}
+	}
+}
+
+// gamemd 0x6269A0 ColorScheme::ClearPaletteColors() (?)
+void ColorScheme::ClearPaletteColors()
+{
+	PaletteSchemeTable * const table = PaletteSchemeTable::Get();
+	int const count = table->Names->Count;
+	for (int i = 0; i < count; ++i) {
+		::operator delete(table->Names->Items[i]); // 0x7C8B3D
+	}
+	table->Names->Clear();  // slot 3
+	table->Colors->Clear(); // slot 3
+}
+
+// gamemd 0x626AB0 ColorScheme::AddPaletteColor(char const *, HSVColor const *) (?)
+void ColorScheme::AddPaletteColor(char const * name, HSVColor const * color)
+{
+	PaletteSchemeTable * const table = PaletteSchemeTable::Get();
+	// operator new(0x100) and strcpy; kept also when the list cannot take
+	// it (then lost, as in the original).
+	char * const copy = static_cast<char *>(::operator new(0x100));
+	CopyText(copy, name, 0x100);
+	table->Names->AddItem(copy);   // inlined
+	table->Colors->AddItem(*color); // inlined
+}
+
+// gamemd 0x626DA0 ColorScheme::CountPaletteSchemes() (?)
+int ColorScheme::CountPaletteSchemes()
+{
+	PaletteSchemeTable::Get();
+	HashIterator it;
+	int count = 0;
+	// The walk of GetPaletteSchemesFromIterator inlined (its first lookup
+	// written out, the later ones through 0x628110).
+	while (GetPaletteSchemesFromIterator(&it) != nullptr) {
+		++count;
+	}
+	return count;
+}
+
+// The vector functions the executable holds for the table's element types
+// (tools/vectors.py matched each with a converted instantiation; ledger/
+// vectors.tsv names it).
+// gamemd 0x628D10 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::AddItem(HashObject<HashString, SchemeNode *> const &)
+template bool DynamicVectorClass<SchemeEntry>::AddItem(SchemeEntry const &);
+// gamemd 0x628E80 VectorClass<HashObject<HashString, SchemeNode *>>::~VectorClass() (deleting)
+template VectorClass<SchemeEntry>::~VectorClass();
+// gamemd 0x628800 DynamicVectorClass<HashObject<HashString, SchemeNode *>>::Clear()
+template void DynamicVectorClass<SchemeEntry>::Clear();
+// gamemd 0x628A40 VectorClass<HashObject<HashString, SchemeNode *>>::Clear()
+template void VectorClass<SchemeEntry>::Clear();
+// gamemd 0x628AD0 VectorClass<HashObject<HashString, SchemeNode *>>::GetItemIndex(HashObject<HashString, SchemeNode *> const *) const
+// gamemd 0x628830 VectorClass<HashObject<HashString, SchemeNode *>>::GetItemIndex(HashObject<HashString, SchemeNode *> const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<SchemeEntry>::GetItemIndex(SchemeEntry const *) const;
+// gamemd 0x628760 VectorClass<HSVColor>::~VectorClass() (deleting)
+// gamemd 0x6287B0 DynamicVectorClass<HSVColor>::~DynamicVectorClass() (deleting)
+template VectorClass<HSVColor>::~VectorClass();
+// gamemd 0x627D80 DynamicVectorClass<HSVColor>::Clear()
+template void DynamicVectorClass<HSVColor>::Clear();
+// gamemd 0x6283E0 VectorClass<HSVColor>::Clear()
+template void VectorClass<HSVColor>::Clear();
+// gamemd 0x628470 VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const
+// gamemd 0x627DB0 VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<HSVColor>::GetItemIndex(HSVColor const *) const;

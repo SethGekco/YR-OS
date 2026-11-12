@@ -4,16 +4,23 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class LightConvertClass;
+
 // A light on the map (YRpp LightSourceClass.h): an AbstractClass (0x24
 // bytes) followed by its strength, tint and position, 0x4C bytes. Converted
-// from gamemd 0x554760 / 0x555080 / 0x555070 / 0x555130 / 0x555140.
+// from gamemd 0x554760 / 0x555080 / 0x555070 / 0x555130 / 0x555140 and the
+// switching and relighting code at 0x554A60..0x555150.
 //
-// Not converted: the destructor (0x555150: it leaves Array, announces
-// itself through the converted AbstractClass::AnnounceExpiredPointer and
-// switches an active light off through 0x554AF0, not converted), Activate,
-// Deactivate and ChangeLevels (0x554A60, 0x554A80, 0x554AA0, all through
-// 0x554AF0), Load and Save.
-// Until then an object that goes away stays listed in Array.
+// Not converted: Load and Save.
+//
+// Switching a light on or off (or changing it) relights the cells it
+// reaches. Done at once, each cell's light is worked out again then and
+// there (CellClass::InitLightConvert without an object). Deferred, each
+// cell goes into PendingCells and UpdateLightConverts works the queue off
+// in time slices: it asks every queued cell for the light it would have
+// now (CellClass::GetLightConvert), then, once all are asked and a call
+// still has (almost) its whole time budget left, gives every cell what was
+// asked and empties the queue.
 class LightSourceClass : public AbstractClass
 {
 public:
@@ -21,6 +28,10 @@ public:
 	// (the name is the one in its vector's vtable,
 	// DynamicVectorClass<LightSourceClass::PendingCellClass*>).
 	class PendingCellClass;
+
+	// Switches the light off first when it is on (relighting at once).
+	// Leaves Array.
+	~LightSourceClass() override;
 
 	// A light at (x, y, z) reaching `visibility` leptons, of `intensity`
 	// and the tint given; detail level 2, switched off; appended to Array
@@ -42,7 +53,56 @@ public:
 	// Slot 13 (+0x34): nothing of its own; AbstractClass's.
 	void ComputeCRC(CRCEngine & crc) const override;
 
+	// YRpp's names. Switch the light on (or off) when it is not already,
+	// relighting its cells; `deferred` queues them in PendingCells.
+	void Activate(bool deferred);
+	void Deactivate(bool deferred);
+
+	// YRpp's name: takes a new intensity and tint; a light that is on
+	// relights its cells (`deferred` as for Activate). Quirk kept: the
+	// change is recognised by the intensity, the red and the blue only, and
+	// the blue is compared with the old red: a change of green alone, or
+	// any blue with the red unchanged and the old red equal to it, is
+	// passed over.
+	void ChangeLevels(int intensity, int red, int green, int blue, bool deferred);
+
+	// (?) Relights the cells within LightVisibility of the light (cell
+	// centres, the game's square root, truncated), when lighting is on
+	// (LightingEnabled) and the light's DetailLevel is within the game's;
+	// then the sidebar's full redraw. Deferred, a queue left from before is
+	// first worked off whole, then every cell goes into PendingCells with
+	// the plain values; else every cell is relit at once. Only cells of the
+	// 512 x 512 allocated grid count. Named by behavior.
+	void UpdateCells(bool deferred);
+
+	// YRpp's name. Works PendingCells off, within `budget` milliseconds of
+	// MillisecondTimerClass::Lighting (checked every 16 cells, from the end
+	// of the queue backwards, resumed by the next call) unless `force`:
+	// each queued cell not asked yet is asked for its light. When all are
+	// asked, the queue is applied and emptied (the sidebar's full redraw
+	// after it) by a call that is forced or has at least `budget` - 1 of
+	// its milliseconds left. Every call counts in CallCount; when time is
+	// left and Interval calls passed since the last time, the executable
+	// offers the rest to a hook that does nothing (Game::AlwaysFalse) and
+	// sets Interval to 50 again. A __fastcall static.
+	static void UpdateLightConverts(int budget, bool force);
+
 	static DynamicVectorClass<LightSourceClass *> Array; // 0xABCA10
+	// The deferred cells (0xABCA40, its own vector; the name is the one in
+	// the vector's vtable).
+	static DynamicVectorClass<PendingCellClass *> PendingCells;
+	// (?) 0x829AE4: relighting happens at all (true in the executable's data).
+	static bool LightingEnabled;
+	// (?) The deferred queue's state: calls of UpdateLightConverts
+	// (0xABCA74), the count at the last offer to the hook (0xABCA78), the
+	// calls between offers (0x829AE8, 50), the next cell to ask from the end
+	// (0xABCA7C), the cells left to ask (0xABCA80) and all asked (0xABCA84).
+	static unsigned UpdateCount;
+	static unsigned LastOfferCount;
+	static unsigned OfferInterval;
+	static int ScanIndex;
+	static int ScanRemaining;
+	static bool ScanDone;
 
 	int LightIntensity = 0;    // +0x24
 	int LightTint[3] = {};     // +0x28  YRpp TintStruct (red, green, blue)
@@ -50,6 +110,21 @@ public:
 	CoordStruct Location;      // +0x38
 	int LightVisibility = 0;   // +0x44
 	bool Activated = false;    // +0x48
+};
+
+// One deferred cell, 0x14 bytes (operator new in UpdateCells): the light
+// it was asked for and the cell. Queued with no object and the plain
+// values (scale 0x10000, lights 0, 1000 three times).
+class LightSourceClass::PendingCellClass
+{
+public:
+	LightConvertClass * Convert = nullptr; // +0x00  null until asked
+	int Scale = 0x10000;                   // +0x04
+	unsigned short Lights = 0;             // +0x08
+	unsigned short Ambient = 1000;         // +0x0A
+	unsigned short Normal = 1000;          // +0x0C
+	unsigned short Terrain = 1000;         // +0x0E
+	CellStruct Cell{};                     // +0x10
 };
 
 namespace Lighting {

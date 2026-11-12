@@ -1,8 +1,9 @@
 #include "ui/wwmouseclass.h"
 
 #include "graphics/surface.h"
+#include "graphics/shpstruct.h"
+#include "pending/seams_upper.h"
 #include "platform/mouse.h"
-#include "runtime/pending.h"
 
 // gamemd 0x7BA320 WWMouseClass::IsRefCountNegative()
 bool WWMouseClass::IsRefCountNegative() const
@@ -84,10 +85,123 @@ void WWMouseClass::HideCursor()
 	Platform::Mouse_Unlock();
 }
 
-// pending 0x7B9750 WWMouseClass::ShowCursor()
+ConvertClass * WWMouseClass::MousePalette = nullptr; // 0x87F6C8
+
+// gamemd 0x7BA2C0 WWMouseClass::LockMutex() (?)
+void WWMouseClass::LockMutex()
+{
+	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000); a timeout only prints a warning
+}
+
+// gamemd 0x7B8C60 WWMouseClass::AllocateBuffers() (?)
+bool WWMouseClass::AllocateBuffers()
+{
+	if (Image == nullptr) { // +0x04
+		return false;
+	}
+	// The three pictures, in the original's order: +0x44, +0x58, +0x6C.
+	Surface ** const pictures[3] = {&SavedBackground, &Buffer58, &Buffer6C};
+	for (Surface ** picture : pictures) {
+		if (*picture != nullptr) {
+			if ((*picture)->GetWidth() < Image->Width || (*picture)->GetHeight() < Image->Height) { // slots 31, 32; image +0x02, +0x04
+				delete *picture; // slot 0 with 1
+				*picture = nullptr;
+			}
+		}
+	}
+	if (DrawSurface != nullptr) { // +0x24
+		for (Surface ** picture : pictures) {
+			if (*picture == nullptr) {
+				int const height = Image->Height;
+				int const width = Image->Width;
+				*picture = new BSurface(width, height, DrawSurface->GetBytesPerPixel(), nullptr); // slot 28
+			}
+		}
+	}
+	return SavedBackground != nullptr && Buffer58 != nullptr && Buffer6C != nullptr;
+}
+
+// gamemd 0x7B93F0 WWMouseClass::DrawCursorOn(Surface *, int, int) (?)
+void WWMouseClass::DrawCursorOn(Surface * surface, int x, int y)
+{
+	if (Image == nullptr || surface == nullptr || MousePalette == nullptr) { // +0x04; 0x87F6C8
+		return;
+	}
+	int const width = SavedRect.Width;   // +0x50
+	int const height = SavedRect.Height; // +0x54
+	Point2D where{SavedRect.X + x, SavedRect.Y + y}; // +0x48, +0x4C
+	// The frame's pixels as a picture of one byte a pixel that does not
+	// own them.
+	BSurface source(width, height, 1, Image->GetPixels(ImageFrameIndex)); // 0x69E740; +0x08
+	RectangleStruct part{0, 0, width, height};
+	RectangleStruct whole;
+	RectangleStruct * const clip = surface == DrawSurface ? &ConfiningRect : surface->GetRect(&whole); // +0x24, +0x2C; slot 30
+	Seam::sub_4AF2A0(surface, MousePalette, &source, &part, &where, clip, 0, 0, 0, 0, 1000, 0, 0);
+}
+
+// Not a game function: the block 0x7B9750 and 0x7B9A60 carry inlined.
+void WWMouseClass::PlaceCursor()
+{
+	LockMutex(); // inlined
+	if (AllocateBuffers() && DrawSurface != nullptr) { // 0x7B8C60; +0x24
+		RectangleStruct bounds{0, 0, 0, 0};
+		if (Image != nullptr) { // +0x04
+			LockMutex(); // 0x7BA2C0
+			RectangleStruct frame;
+			Image->GetFrameBounds(&frame, ImageFrameIndex); // 0x69E7E0; +0x08
+			bounds.Width = frame.Width;
+			bounds.Height = frame.Height;
+			bounds.X = frame.X + (Unknown_14.X - XY2.X); // +0x14, +0x3C
+			bounds.Y = frame.Y + (Unknown_14.Y - XY2.Y); // +0x18, +0x40
+			Platform::Mouse_Unlock();
+		}
+		SavedRect = bounds; // +0x48
+		RectangleStruct const from{ConfiningRect.X + bounds.X, bounds.Y + ConfiningRect.Y, bounds.Width, bounds.Height}; // +0x2C, +0x30
+		RectangleStruct const to{0, 0, bounds.Width, bounds.Height};
+		SavedBackground->CopyFromPart(&to, DrawSurface, &from, false, true); // +0x44, slot 2
+	}
+	DrawCursorOn(DrawSurface, 0, 0); // 0x7B93F0
+	Platform::Mouse_Unlock();
+}
+
+// gamemd 0x7B9750 WWMouseClass::ShowCursor()
 void WWMouseClass::ShowCursor()
 {
-	Pending::Call<void>(0x7B9750, this);
+	if (RefCount == 0) { // +0x0C
+		return;
+	}
+	Platform::Mouse_Lock();
+	++RefCount;
+	if (RefCount == 0) {
+		if (!IsCaptured()) { // slot 7
+			int count = Platform::Mouse_ShowCursor(true);
+			while (count < 0) {
+				count = Platform::Mouse_ShowCursor(true);
+			}
+		} else {
+			PlaceCursor();
+		}
+	}
+	if (RefCount > 0) {
+		RefCount = 0;
+	}
+	Platform::Mouse_Unlock();
+}
+
+// gamemd 0x7B9A60 WWMouseClass::CaptureMouse()
+void WWMouseClass::CaptureMouse()
+{
+	// (The original tests `this` for null first.)
+	if (IsCaptured()) { // slot 7
+		return;
+	}
+	Platform::Mouse_Lock();
+	Captured = true; // +0x10
+	if (!IsRefCountNegative()) { // slot 2
+		PlaceCursor();
+	}
+	Platform::Mouse_ShowCursor(false);
+	Platform::Mouse_Unlock();
 }
 
 // gamemd 0x7B9C30 WWMouseClass::ReleaseMouse()

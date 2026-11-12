@@ -29,9 +29,9 @@
 // the tint (one body, 58 bytes, in all of them). The constructors are
 // inline in ConvertClass::AllocateBlitters and only store their arguments.
 //
-// Not converted yet: the classes with the alpha buffer (...Alpha,
-// ...AlphaZRead, ...AlphaZReadWarp, ...AlphaZReadWrite; vtables 0x7E5360 to
-// 0x7E5470).
+// The classes with the alpha buffer (...Alpha, ...AlphaZRead,
+// ...AlphaZReadWarp, ...AlphaZReadWrite; vtables 0x7E5360 to 0x7E5470) are
+// in graphics/rlealphablitters.h (wave 11b; not made by rle_gen.py).
 
 // Not a game function: the pixels passed over at the start of a line.
 // Answers how far the last transparent run overshot (0 when `line` is not

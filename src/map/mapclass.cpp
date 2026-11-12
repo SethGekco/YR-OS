@@ -5,6 +5,7 @@
 #include "game/gameoptionsclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "isotiletype/isometrictiletypeclass.h"
 #include "map/cellspread.h"
 #include "mpgamemode/mpgamemodeclass.h"
 #include "radar/radarclass.h"
@@ -132,6 +133,35 @@ bool MapClass::IsWithinUsableArea(CellStruct const & cell, bool checkLevel) cons
 		&& x + y <= width + 2 + (VisibleRect.Height + VisibleRect.Y) * 2 + level
 		&& x - y < (VisibleRect.Width + VisibleRect.X) * 2 - width
 		&& y - x < width - VisibleRect.X * 2;
+}
+
+// gamemd 0x578640 MapClass::IsWithinRect(RectangleStruct const &, CellStruct const &, bool) const (?)
+bool MapClass::IsWithinRect(RectangleStruct const & rect, CellStruct const & cell, bool checkLevel) const
+{
+	int const x = cell.X;
+	int const y = cell.Y;
+	int level = 0;
+	if (checkLevel) {
+		// GetCellAt inlined, on the global map's array.
+		int const index = y * 0x200 + x;
+		CellClass * found = nullptr;
+		if (index >= 0 && index < 0x40000) {
+			found = Instance.CellItems[index];
+		}
+		if (found == nullptr) {
+			InvalidCell.MapCoords = cell;
+			found = &InvalidCell;
+		}
+		level = found->Level; // +0x11B
+		if (found->SlopeIndex != 0 && x + y < MapRect.Width + 4 + rect.Y * 2 + level) { // +0x11C
+			++level;
+		}
+	}
+	int const width = MapRect.Width; // +0xF4
+	return width + rect.Y * 2 + level < x + y
+		&& x + y <= width + 2 + (rect.Height + rect.Y) * 2 + level
+		&& x - y < (rect.Width + rect.X) * 2 - width
+		&& y - x < width - rect.X * 2;
 }
 
 // gamemd 0x578540 MapClass::IsWithinUsableArea(CellClass *, bool) const
@@ -360,6 +390,114 @@ Point2D * MapClass::GetCellFromVisibleCoords(Point2D * result, Point2D const * v
 	result->X = ((row + 1) >> 1) + column;
 	result->Y = width + (row >> 1) - column;
 	return result;
+}
+
+// gamemd 0x565520 MapClass::GetVisibleCoordsFromCell(Point2D *, Point2D const *) const (?)
+Point2D * MapClass::GetVisibleCoordsFromCell(Point2D * result, Point2D const * cell) const
+{
+	int const width = MapRect.Width; // +0xF4
+	int const x = cell->X;
+	int const y = cell->Y;
+	int const diagonal = (width & 1) != 0 ? x - y + 1 : x - y;
+	// An arithmetic shift for the diagonal, a division truncating toward
+	// zero for the width.
+	result->X = (diagonal >> 1) + width / 2 - VisibleRect.X; // +0xFC
+	result->Y = y - width + x - VisibleRect.Y;              // +0x100
+	return result;
+}
+
+// gamemd 0x565660 MapClass::GetVisibleCoordsFromCell(CellStruct *, CellStruct const *) const (?)
+CellStruct * MapClass::GetVisibleCoordsFromCell(CellStruct * result, CellStruct const * cell) const
+{
+	int const width = MapRect.Width;
+	int const x = cell->X;
+	int const y = cell->Y;
+	int const diagonal = (width & 1) != 0 ? x - y + 1 : x - y;
+	result->X = static_cast<short>((diagonal >> 1) + width / 2 - VisibleRect.X);
+	result->Y = static_cast<short>(y - width + x - VisibleRect.Y);
+	return result;
+}
+
+// gamemd 0x578D80 MapClass::IsCliffTile(int, int) (?)
+bool MapClass::IsCliffTile(int tile, int side)
+{
+	// The tile arrives in ECX, the side in EDX.
+	if (tile >= IsometricTileTypeClass::CliffSet && tile < IsometricTileTypeClass::CliffSet + 40) { // 0xAA1020
+		return true;
+	}
+	// The four waterfall sets: the first and last tile of a set are open on
+	// two sides.
+	struct Waterfall
+	{
+		int Start;
+		int OpenA;
+		int OpenB;
+	};
+	Waterfall const waterfalls[4] = {
+		{IsometricTileTypeClass::WaterfallEast, 0, 4},  // 0xAA073C
+		{IsometricTileTypeClass::WaterfallWest, 1, 3},  // 0xABB110
+		{IsometricTileTypeClass::WaterfallSouth, 0, 1}, // 0xAA1050
+		{IsometricTileTypeClass::WaterfallNorth, 2, 3}, // 0xAA10A0
+	};
+	for (Waterfall const & set : waterfalls) {
+		if (tile >= set.Start && tile < set.Start + 4) {
+			if (tile != set.Start && tile != set.Start + 3) {
+				return true;
+			}
+			return side != set.OpenA && side != set.OpenB;
+		}
+	}
+	return tile >= IsometricTileTypeClass::CliffRamps && tile < IsometricTileTypeClass::CliffRamps + 20; // 0xABBEBC
+}
+
+// gamemd 0x584030 MapClass::IsAllWater(RectangleStruct const &) (?)
+bool MapClass::IsAllWater(RectangleStruct const & rect)
+{
+	int const width = rect.Width;   // read once
+	int const height = rect.Height;
+	for (int j = 0; j < height; ++j) {
+		for (int i = 0; i < width; ++i) {
+			CellStruct const at{static_cast<short>(rect.X + i), static_cast<short>(rect.Y + j)};
+			// GetCellAt inlined, on the global map's array.
+			int const index = at.Y * 0x200 + at.X;
+			CellClass * cell = nullptr;
+			if (index >= 0 && index < 0x40000) {
+				cell = Instance.CellItems[index];
+			}
+			if (cell == nullptr) {
+				InvalidCell.MapCoords = at;
+				cell = &InvalidCell;
+			}
+			if (cell->Passability != 4 && cell->Passability != 3) { // +0x4C Water, Beach
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5862C0 MapClass::AnyObjectNear(CellStruct const &, int) (?)
+bool MapClass::AnyObjectNear(CellStruct const & center, int radius)
+{
+	// The bounds are read from `center` again after every cell.
+	for (int y = center.Y - radius; y <= center.Y + radius; ++y) {
+		for (int x = center.X - radius; x <= center.X + radius; ++x) {
+			CellStruct const at{static_cast<short>(x), static_cast<short>(y)};
+			int const index = at.Y * 0x200 + at.X;
+			CellClass * cell = nullptr;
+			if (index >= 0 && index < 0x40000) {
+				cell = Instance.CellItems[index];
+			}
+			if (cell == nullptr) {
+				InvalidCell.MapCoords = at;
+				cell = &InvalidCell;
+			}
+			if (cell->FirstObject != nullptr) { // +0xE4
+				return true;
+			}
+		}
+	}
+	return false;
 }
 
 // gamemd 0x5657E0 MapClass::IsCellAllocated(CellStruct const &) const (?)
@@ -1532,6 +1670,36 @@ void MapClass::AllocateCells()
 	}
 }
 
+#include "cell/cellclass.h"
+#include "game/game.h"
+#include "pending/seams_middle.h"
+
+// gamemd 0x565B00 MapClass::DestructCells() (?)
+void MapClass::DestructCells()
+{
+	for (int i = 0; i < Cells.Capacity; ++i) { // +0x140
+		CellClass * const cell = Cells.Items[i]; // +0x13C
+		if (cell != nullptr) {
+			cell->BridgeOwnerCell = nullptr; // +0x2C
+			cell->unknown_30 = nullptr;      // +0x30
+		}
+	}
+	for (int i = 0; i < Cells.Capacity; ++i) {
+		CellClass * const cell = Cells.Items[i];
+		if (cell != nullptr) {
+			Seam::CellClass_DeletingDestructor(cell, 1u); // slot 8 (+0x20)
+			Cells.Items[i] = nullptr;
+		}
+	}
+	(void)Game::AlwaysFalse(); // 0x544FF0
+	if (Cells.Capacity < 0x40000) {
+		Cells.SetCapacity(0x40000, nullptr); // slot 2
+		for (int i = 0; i < Cells.Capacity; ++i) {
+			Cells.Items[i] = nullptr;
+		}
+	}
+}
+
 #include "aircraft/aircrafttrackerclass.h"
 #include "anim/animclass.h"
 #include "cell/cellclass.h"
@@ -1930,4 +2098,292 @@ DamageAreaResult MapClass::DamageArea(CoordStruct const & coords, int damage, Te
 		}
 	}
 	return anyHit ? DamageAreaResult::Hit : DamageAreaResult::Missed;
+}
+
+#include "crate/crate.h"
+#include "drawing/drawing.h"
+#include "graphics/surface.h"
+
+// gamemd 0x567230 MapClass::SetVisibleRect(RectangleStruct const &) (?)
+void MapClass::SetVisibleRect(RectangleStruct const & rect)
+{
+	RectangleStruct clipped;
+	Drawing::Intersect(&clipped, rect, MapRect, nullptr, nullptr); // 0x421B60; +0xEC
+	VisibleRect = clipped;                                         // +0xFC
+	// At least two cells in from the map's west and north edges.
+	if (VisibleRect.X <= 2) {
+		VisibleRect.X = 2;
+	}
+	if (VisibleRect.Y <= 2) {
+		VisibleRect.Y = 2;
+	}
+	int const widest = MapRect.Width - VisibleRect.X - 2; // +0xF4
+	if (VisibleRect.Width >= widest) {
+		VisibleRect.Width = widest;
+	}
+	int const tallest = MapRect.Height - VisibleRect.Y - 6; // +0xF8
+	if (VisibleRect.Height >= tallest) {
+		VisibleRect.Height = tallest;
+	}
+	Instance.RedrawSidebar(2); // 0x4F42F0 on the global map
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88, read anew each time
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C
+		bool const was = techno->IsInPlayfield; // +0x3D5
+		CellStruct cell;
+		bool const now = IsWithinUsableArea(*techno->GetMapCoords(&cell), true); // slot 110; 0x578460
+		techno->IsInPlayfield = now;
+		if (was || !now) {
+			continue;
+		}
+		// A techno always has an owner in the game; one without is taken
+		// as nobody's here (deliberate: the original reads through it).
+		if (techno->Owner == nullptr || !techno->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+			continue;
+		}
+		if (techno->WhatAmI() != AbstractType::Building && techno->IsAlive && !techno->InLimbo) { // +0x90, +0x81
+			techno->See(0, 0); // slot 72
+		}
+	}
+}
+
+// gamemd 0x586FC0 MapClass::NearestTileCell(CellStruct *, CellStruct const *, CellStruct const *) const (?)
+CellStruct * MapClass::NearestTileCell(CellStruct * result, CellStruct const & cell, CellStruct const & target) const
+{
+	CellStruct best{InitialValues::g_abd480, InitialValues::g_abd482}; // the zero cell at 0xABD480
+	double bestDistance = 10000.0;
+	// GetCellAt inlined, on the global map's array (0x87F924).
+	CellClass const * where = nullptr;
+	int const index = cell.Y * 0x200 + cell.X;
+	if (index >= 0 && index < 0x40000) {
+		where = Instance.CellItems[index];
+	}
+	if (where == nullptr) {
+		InvalidCell.MapCoords = cell;
+		where = &InvalidCell;
+	}
+	if (where->IsoTileTypeIndex < 0) { // +0x38
+		*result = cell;
+		return result;
+	}
+	IsometricTileTypeClass const * const tile = IsometricTileTypeClass::Array.Items[where->IsoTileTypeIndex];
+	IsoTileFile const * const file = tile->GetTileFile(); // slot 39
+	int const across = tile->CellsAcross; // +0x2E4
+	int const down = tile->CellsDown;     // +0x2E8
+	if (across == 0) {
+		// The original divides by it and faults; a tile of no width has
+		// no cells to look at (deliberate).
+		*result = best;
+		return result;
+	}
+	// The cell's place in its tile (the byte at +0x11A).
+	int const place = static_cast<unsigned char>(where->Height);
+	short const originX = static_cast<short>(cell.X - static_cast<short>(place % across));
+	short const originY = static_cast<short>(cell.Y - static_cast<short>(place / across));
+	for (int row = 0; row < down; ++row) {
+		for (int column = 0; column < across; ++column) {
+			CellStruct const candidate{static_cast<short>(originX + column), static_cast<short>(originY + row)};
+			// The width is read anew for the picture's index.
+			if (file->Cell(tile->CellsAcross * row + column) == nullptr) {
+				continue;
+			}
+			if (!IsWithinUsableArea(candidate, true)) { // 0x578460
+				continue;
+			}
+			int const dx = candidate.X - target.X;
+			int const dy = candidate.Y - target.Y;
+			// Math::sqrt answers a float's precision, so the x87 compare
+			// against the stored double is exact.
+			double const distance = Math::sqrt(static_cast<double>(dy * dy + dx * dx)); // 0x4CAC40
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				best = candidate;
+			}
+		}
+	}
+	*result = best;
+	return result;
+}
+
+// gamemd 0x56C020 MapClass::RemoveCrate(CellStruct *) (?)
+bool MapClass::RemoveCrate(CellStruct const & cell)
+{
+	if (SessionClass::Instance.GameMode != 0) { // 0xA8B238
+		for (int i = 0; i < 0x100; ++i) {
+			CellStruct const & at = Crates[i].Location; // +0x164 + 0x10 * i
+			if (at.X == InitialValues::g_abd480 && at.Y == InitialValues::g_abd482) { // nowhere
+				continue;
+			}
+			if (cell.X == at.X && cell.Y == at.Y) {
+				return Crates[i].Take(); // 0x4A1750
+			}
+		}
+		return false;
+	}
+	// GetCellAt inlined, on this map's array (+0x13C).
+	CellClass * where = nullptr;
+	int const index = cell.Y * 0x200 + cell.X;
+	if (index >= 0 && index < 0x40000) {
+		where = CellItems[index];
+	}
+	if (where == nullptr) {
+		InvalidCell.MapCoords = cell;
+		where = &InvalidCell;
+	}
+	if (where->OverlayTypeIndex == -1 || !OverlayTypeClass::ArrayItems[where->OverlayTypeIndex]->Crate) { // +0x44; +0x2AA
+		return false;
+	}
+	// The two rectangles, ShapeRect first, joined as Drawing::Union joins
+	// them (inlined here).
+	RectangleStruct shape;
+	where->ShapeRect(&shape); // 0x47FDE0
+	RectangleStruct containing;
+	where->GetContainingRect(&containing); // 0x47FB90
+	RectangleStruct both;
+	Drawing::Union(&both, containing, shape);
+	TacticalClass::Instance->RegisterDirtyArea(
+		RectangleStruct{both.X, both.Y - DSurface::ViewBounds.Y, both.Width, both.Height}, false); // 0x6D2790; 0x886FA4
+	where->OverlayTypeIndex = -1; // +0x44
+	where->OverlayData = 0;       // +0x11E
+	return true;
+}
+
+namespace {
+
+// GetCellAt inlined on the global map's array (0x87F924), InvalidCell off
+// it, as the overlay tests below do.
+CellClass * GlobalCellAt(CellStruct const & cell)
+{
+	int const index = cell.Y * 0x200 + cell.X;
+	if (index >= 0 && index < 0x40000 && MapClass::Instance.CellItems[index] != nullptr) {
+		return MapClass::Instance.CellItems[index];
+	}
+	MapClass::InvalidCell.MapCoords = cell;
+	return &MapClass::InvalidCell;
+}
+
+} // namespace
+
+// gamemd 0x580B20 MapClass::IsOverlay74To101(CellStruct *) (?)
+bool MapClass::IsOverlay74To101(CellStruct const & cell)
+{
+	int const overlay = GlobalCellAt(cell)->OverlayTypeIndex; // +0x44
+	return overlay >= 0x4A && overlay <= 0x65;
+}
+
+// gamemd 0x580B70 MapClass::IsOverlay205To232(CellStruct *) (?)
+bool MapClass::IsOverlay205To232(CellStruct const & cell)
+{
+	int const overlay = GlobalCellAt(cell)->OverlayTypeIndex; // +0x44
+	return overlay >= 0xCD && overlay <= 0xE8;
+}
+
+#include "cell/cellclass.h"
+
+// gamemd 0x586720 MapClass::CleanFogEverywhere() (?)
+void MapClass::CleanFogEverywhere()
+{
+	CellIteratorReset(); // in line: +0x10C .. +0x118
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) { // 0x578290
+		cell->CleanFog(); // 0x486BF0
+	}
+}
+
+// gamemd 0x582D30 MapClass::LinkAllConnections(int) (?)
+void MapClass::LinkAllConnections(int level)
+{
+	for (int i = 0; i < ZoneConnections.Count; ++i) { // +0x60, read anew each time
+		ZoneConnectionClass const * const connection = &ZoneConnections.Items[i]; // +0x54
+		if (connection->unknown_bool_08) {
+			LinkSubzonesAcross(connection, level); // 0x582D70
+		}
+	}
+}
+
+// gamemd 0x588990 MapClass::LowestCellLevel() (?)
+int MapClass::LowestCellLevel()
+{
+	if (LowestLevel < 13) { // +0x148
+		return LowestLevel;
+	}
+	int const count = Cells.Capacity; // +0x140, read once
+	for (int i = 0; i < count; ++i) {
+		CellClass const * const cell = CellItems[i]; // +0x13C
+		if (cell == nullptr) {
+			continue;
+		}
+		int level = cell->Level; // +0x11B, signed
+		if (LowestLevel < level) {
+			level = LowestLevel;
+		}
+		LowestLevel = level > 0 ? level : 0;
+	}
+	return LowestLevel;
+}
+
+// gamemd 0x5889F0 MapClass::SharedMovementZone(MovementZone, MovementZone) (?)
+MovementZone MapClass::SharedMovementZone(MovementZone a, MovementZone b)
+{
+	// The two rows are read as given: the executable indexes the table by
+	// the zones unchecked (both are always 0 to 12 from its caller).
+	int const * const rowA = MovementAdjustArray[static_cast<int>(a)];
+	int const * const rowB = MovementAdjustArray[static_cast<int>(b)];
+	int best = 0;
+	int bestZone = -1;
+	for (int zone = 0; zone < 13; ++zone) {
+		int const * const row = MovementAdjustArray[zone];
+		bool fits = true;
+		int shared = 0;
+		for (int column = 0; column < 8; ++column) {
+			int const value = row[column];
+			if ((rowA[column] == 2 || rowB[column] == 2) && value == 1) {
+				fits = false;
+			}
+			if (rowA[column] == value && rowB[column] == value && value == 1) {
+				++shared;
+			}
+		}
+		// Strictly more: the first zone of the best count wins.
+		if (fits && shared > best) {
+			best = shared;
+			bestZone = zone;
+		}
+	}
+	return static_cast<MovementZone>(bestZone);
+}
+
+// gamemd 0x586BF0 MapClass::MarkBridgeBodies() (?)
+void MapClass::MarkBridgeBodies()
+{
+	int const count = ZoneConnections.Count; // +0x60, read once
+	for (int i = count - 1; i >= 0; --i) {
+		ZoneConnectionClass const & connection = ZoneConnections.Items[i]; // +0x54, re-read each time
+		if (connection.Cell != nullptr || connection.unknown_bool_08) { // +0x0C, +0x08
+			continue;
+		}
+		CellStruct const from = connection.FromMapCoords;
+		CellStruct const to = connection.ToMapCoords;
+		bool const alongY = from.X == to.X;
+		int const direction = alongY ? (to.Y <= from.Y ? 0 : 4) : (to.X <= from.X ? 6 : 2);
+		CellStruct const step = Unsorted::AdjacentCell[direction]; // 0x89F688
+		CellStruct at = from + step; // 0x42D510
+		for (int guard = 0; guard < 0x10000; ++guard) {
+			if (at.X == to.X && at.Y == to.Y) {
+				break;
+			}
+			if ((GlobalCellAt(at)->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0) { // +0x140
+				for (int k = -2; k < 2; ++k) {
+					if (alongY) {
+						CellClass * const cell = GlobalCellAt(CellStruct{static_cast<short>(at.X + k), at.Y});
+						cell->Flags = (cell->Flags & ~static_cast<unsigned>(CellFlag::BridgeDir))
+							| static_cast<unsigned>(CellFlag::BridgeBody);
+					} else {
+						// The byte at +0x141 gains 0x0C.
+						GlobalCellAt(CellStruct{at.X, static_cast<short>(at.Y + k)})->Flags
+							|= static_cast<unsigned>(CellFlag::BridgeBody) | static_cast<unsigned>(CellFlag::BridgeDir);
+					}
+				}
+			}
+			at = CellStruct{static_cast<short>(at.X + step.X), static_cast<short>(at.Y + step.Y)};
+		}
+	}
 }

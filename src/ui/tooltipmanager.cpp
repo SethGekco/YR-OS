@@ -1,5 +1,7 @@
 #include "ui/tooltipmanager.h"
 
+ToolTipManager * ToolTipManager::GameInstance = nullptr; // 0x887368
+
 // gamemd 0x724520 ToolTipManager::SetTimerDelay(int milliseconds)
 void ToolTipManager::SetTimerDelay(int milliseconds)
 {

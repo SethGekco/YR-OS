@@ -28,9 +28,7 @@ struct TickStopwatch
 // UserData1 (0: stays), the caller's id in UserData2 and one of fourteen
 // text buffers of the list. Converted: 0x5D39D0-0x5D3A60, 0x5D3F60,
 // 0x5D3F90, 0x5D41E0, 0x5D41F0, 0x5D4400-0x5D4430 and 0x5D4AA0-0x5D4BF0.
-// AddMessage, ConcatMessage, Input and Draw wait for the text drawing
-// (0x433ED0, 0x4A60D0, 0x4A61C0) and the sound, AddEdit and RemoveEdit for
-// the input-method calls (0x778180, 0x7781A0).
+// AddMessage (messagelistadd.cpp) and Draw are converted too.
 class MessageListClass
 {
 public:
@@ -98,9 +96,25 @@ public:
 	TextLabelClass * AddMessage(WideChar const * name, int id, WideChar const * message, int colorSchemeIndex,
 		unsigned style, int timeout, bool silent);
 
+	// Adds `message` to the end of the first line with this id that starts
+	// with `name` (only with EnableOverflow; null name or message: 0). When
+	// the two together reach MaxCharacters, as many characters come off the
+	// front of the old text (TrimMessage, to a word break) as are too many;
+	// otherwise words come off its front (ten characters or more each
+	// time) while the whole line would be as wide as the list or wider.
+	// The line's deadline becomes `timeout` ticks from now (-1: it stays).
+	// 1 when a line took the text, else 0.
+	int ConcatMessage(WideChar const * name, int id, WideChar const * message, int timeout);
+
 	// Stacks the lines downwards from the list's Y, one line lower when a
 	// typed line sits at the top.
 	void ComputeY();
+
+	// Draws the typed line (when one is being typed; the mouse hidden
+	// meanwhile) with the cursor character behind its text while there is
+	// room for one more character and the line has the keyboard, then
+	// every line of the list.
+	void Draw();
 
 	TextLabelClass * MessageList = nullptr;        // +0x00
 	Point2D MessagePos = {0, 0};                   // +0x04

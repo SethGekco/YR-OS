@@ -26,6 +26,79 @@ MPGameModeClass::~MPGameModeClass()
 	}
 }
 
+// gamemd 0x5D5AC0 MPGameModeClass::ModeList() (?)
+DynamicVectorClass<MPGameModeClass *> * MPGameModeClass::ModeList()
+{
+	// The default list: no storage, IsInitialized set, growth step 10.
+	static DynamicVectorClass<MPGameModeClass *> modes; // 0xABFDA0
+	return &modes;
+}
+
+// gamemd 0x5D5ED0 MPGameModeClass::ModeCount() (?)
+int MPGameModeClass::ModeCount()
+{
+	return ModeList()->Count; // 0xABFDB0
+}
+
+// gamemd 0x5D5E10 MPGameModeClass::FirstMode() (?)
+MPGameModeClass * MPGameModeClass::FirstMode()
+{
+	if (ModeList()->Count == 0) {
+		return nullptr;
+	}
+	return ModeList()->Items[0]; // 0xABFDA4
+}
+
+// gamemd 0x5D5F30 MPGameModeClass::Get(int)
+MPGameModeClass * MPGameModeClass::Get(int modeIndex)
+{
+	// The count is read again each time round.
+	for (int i = 0; i < ModeList()->Count; ++i) {
+		MPGameModeClass * const mode = ModeList()->Items[i];
+		if (mode != nullptr && mode->MPModeIndex == modeIndex) { // +0x28
+			return mode;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x5D6750 MPGameModeClass::DeleteMPTeams() (?)
+void MPGameModeClass::DeleteMPTeams()
+{
+	for (int i = 0; i < MPTeams.Count; ++i) { // +0x18
+		MPTeam * const team = MPTeams.Items[i]; // +0x0C
+		if (team != nullptr) {
+			delete team; // slot 0 with 1
+		}
+	}
+	MPTeams.Clear(); // the list's slot 3
+}
+
+// gamemd 0x5D6620 MPGameModeClass::FindMPTeam(int) (?)
+MPTeam * MPGameModeClass::FindMPTeam(int index)
+{
+	if (MPTeams.Count < 3) {
+		// The body of DeleteMPTeams, inlined.
+		for (int i = 0; i < MPTeams.Count; ++i) {
+			MPTeam * const team = MPTeams.Items[i];
+			if (team != nullptr) {
+				delete team;
+			}
+		}
+		MPTeams.Clear();
+		CreateMPTeams(&MPTeams); // slot 48
+	}
+	// The count is read once.
+	int const count = MPTeams.Count;
+	for (int i = 0; i < count; ++i) {
+		MPTeam * const team = MPTeams.Items[i];
+		if (team != nullptr && team->Index == index) { // +0x08
+			return team;
+		}
+	}
+	return nullptr;
+}
+
 // gamemd 0x5D7FD0 MPGameModeClass::InitializerBase::~InitializerBase() (?)
 MPGameModeClass::InitializerBase::~InitializerBase()
 {
@@ -386,4 +459,106 @@ CellStruct * MPGameModeClass::AssignStartingPositionsToHouse(CellStruct * result
 	scenario->HouseIndices[best] = houseIndex;
 	*result = cells->Items[best];
 	return result;
+}
+
+#include "housetype/housetypeclass.h"
+#include "pending/seams_middle.h"
+
+// gamemd 0x5D6BE0 MPGameModeClass::StartingPositionsToHouseBaseCells(char)
+bool MPGameModeClass::StartingPositionsToHouseBaseCells(char unused)
+{
+	(void)unused; // loaded into DL for 0x688380, which does not read it
+	DynamicVectorClass<CellStruct> cells;
+	Seam::ScenarioClass_StartingCells(&cells);
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (house->Type->MultiplayPassive) { // +0x34 -> +0x1A6
+			continue;
+		}
+		int const point = house->StartPoint; // +0x16058
+		if (point == -2) {
+			continue;
+		}
+		// Both indexings are unchecked in the executable; a start point
+		// outside the cells or outside the 16 entries is skipped for that
+		// part here.
+		if (point >= 0 && point < cells.Count) {
+			house->SetBaseSpawnCell(cells.Items[point]);
+		}
+		if (point >= 0 && point < 16) {
+			ScenarioClass::Instance->HouseIndices[point] = i; // +0x1180
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5D6C70 MPGameModeClass::StartingPositionsToHouseBaseCells2(bool)
+bool MPGameModeClass::StartingPositionsToHouseBaseCells2(bool arg)
+{
+	(void)arg; // loaded into DL for 0x688380, which does not read it
+	DynamicVectorClass<CellStruct> cells;
+	Seam::ScenarioClass_StartingCells(&cells);
+	unsigned char taken[16];
+	for (int k = 0; k < 16; ++k) {
+		taken[k] = ScenarioClass::Instance->HouseIndices[k] == -1 ? 0 : 1; // +0x1180
+	}
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (house->Type->MultiplayPassive) {
+			continue;
+		}
+		// The last start point recorded for this house.
+		bool found = false;
+		int point = -1;
+		for (int k = 0; k < 16; ++k) {
+			if (ScenarioClass::Instance->HouseIndices[k] == i) {
+				found = true;
+				point = k;
+			}
+		}
+		if (found) {
+			// Unchecked in the executable; a point past the cells leaves
+			// the spawn cell alone here.
+			if (point < cells.Count) {
+				house->SetBaseSpawnCell(cells.Items[point]);
+			}
+		} else {
+			// (The compiled-out debug print 0x4068E0, "Assigning Starting
+			// Points for house %d (%s)".) The executable's result buffer is
+			// its own argument's stack word, which AssignStartingPositions-
+			// ToHouse leaves alone only when every cell is taken (where the
+			// executable reads entry -1); here it starts as cell 0,0.
+			CellStruct cell{0, 0};
+			house->SetBaseSpawnCell(*AssignStartingPositionsToHouse(&cell, i, &cells, taken)); // slot +0xC4
+		}
+	}
+	return true;
+}
+
+// gamemd 0x5D74A0 MPGameModeClass::AllyTeams()
+bool MPGameModeClass::AllyTeams()
+{
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) {
+		HouseClass * const house = HouseClass::ArrayItems[i];
+		if (house->Type->MultiplayPassive) { // +0x34 -> +0x1A6
+			continue;
+		}
+		if (house->Team == -2 || house->Team == -1) { // +0x1605C
+			continue;
+		}
+		// Only the houses after this one; the count is read again after
+		// each, and this house's team again from the list.
+		for (int j = i + 1; j < HouseClass::ArrayCount; ++j) {
+			HouseClass * const other = HouseClass::ArrayItems[j];
+			if (other->Type->MultiplayPassive) {
+				continue;
+			}
+			if (HouseClass::ArrayItems[i]->Team != other->Team) {
+				continue;
+			}
+			house->MakeAlly(other, false);
+			other->MakeAlly(house, false);
+		}
+	}
+	return true;
 }

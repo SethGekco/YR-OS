@@ -69,6 +69,9 @@ public:
 	}
 	// Slots 55 and 62: ObjectClass's converted bodies, except where a
 	// class of the chain has its own unconverted one (pure there).
+	// BuildingClass's Disappear (0x44EBF0) is converted but left out here
+	// (it asks a pending HouseClass seam); tests call it by its qualified
+	// name.
 	virtual void Disappear(bool permanently)
 	{
 		++Disappears;
@@ -206,8 +209,9 @@ public:
 			return this->Base::DrawIfVisible(bounds, force, unknown);
 		}
 	}
-	// BuildingClass slot 313 (0x43DA80, not converted): records what it
-	// was asked to draw.
+	// BuildingClass slot 313: records what it was asked to draw (a
+	// recorder; the converted body, 0x43DA80, is tested by its qualified
+	// name).
 	virtual void Draw(Point2D const & point, RectangleStruct const & rect)
 	{
 		++BuildingDraws;
@@ -215,9 +219,9 @@ public:
 		LastBuildingDrawRect = rect;
 	}
 	// ObjectClass slot 75: a building and a terrain object answer
-	// RenderDimensions (BuildingClass's body, 0x455C20, is not converted;
-	// TerrainClass's converted body, 0x71D160, is tested by its qualified
-	// name); everything else ObjectClass's converted body.
+	// RenderDimensions (the converted bodies of BuildingClass, 0x455C20, and
+	// TerrainClass, 0x71D160, are tested by their qualified names);
+	// everything else ObjectClass's converted body.
 	virtual RectangleStruct * GetRenderDimensions(RectangleStruct * result)
 	{
 		if constexpr (std::is_base_of_v<BuildingClass, Base> || std::is_base_of_v<TerrainClass, Base>) {
@@ -292,13 +296,17 @@ public:
 			return false;
 		}
 	}
+	// Slot 292: records what was asked and answers ForceCreateResult.
+	// (BuildingClass's converted body, 0x458A80, is tested by its
+	// qualified name.)
 	virtual bool ForceCreate(CoordStruct & coord, unsigned)
 	{
 		++ForceCreates;
 		LastForceCreate = coord;
 		return ForceCreateResult;
 	}
-	// BuildingClass slot 311 (0x445F80, not converted).
+	// BuildingClass slot 311: records what it was told. (The converted
+	// body, 0x445F80, is tested by its qualified name.)
 	virtual void Place(bool captured)
 	{
 		++Places;
@@ -339,6 +347,9 @@ public:
 			this->TechnoClass::IronCurtain(duration, source, forceShield);
 		}
 	}
+	// Slot 101: RadioClass's body for every techno. BuildingClass's own
+	// (0x43C2D0) is converted but asks the pending TechnoClass seam
+	// (0x6F4AB0), so it is tested by its qualified name.
 	virtual RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
 	{
 		++RadioCommandsReceived;

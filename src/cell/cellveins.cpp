@@ -15,6 +15,7 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "pending/seams_lower.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"
@@ -22,6 +23,7 @@
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
+#include "terrain/veinholemonsterclass.h"
 #include "types/technotypeclass.h"
 
 namespace {
@@ -319,4 +321,112 @@ bool CellClass::IsGroundBuildable() const
 		}
 	}
 	return GroundType::Array[static_cast<int>(Land)].Buildable; // 0x89EA60, 0x24 bytes an entry
+}
+
+// gamemd 0x486D90 CellClass::GetBaseSpacerNeighbours(int) const (?)
+// (Ghidra's FUN_00486D90. Named by behavior.)
+unsigned CellClass::GetBaseSpacerNeighbours(int houseIndex) const
+{
+	unsigned const mask = 1u << (static_cast<unsigned>(houseIndex) & 0x1F); // shl by cl
+	if ((mask & BaseSpacerOfHouses) == 0) { // +0xDC
+		return 0xFFFFFFFFu;
+	}
+	unsigned neighbours = 0;
+	for (int facing = 0; facing < 8; ++facing) {
+		// GetNeighbourCell inlined, with its "out of range gives the cell
+		// itself" branch (never taken here).
+		CellClass const * const cell = GetNeighbourCell(static_cast<FacingType>(facing));
+		if ((cell->BaseSpacerOfHouses & mask) != 0) {
+			neighbours |= 1u << facing;
+		}
+	}
+	return neighbours;
+}
+
+// gamemd 0x485590 CellClass::RemoveVeins() (?)
+// (Ghidra's FUN_00485590. Named by behavior; the rectangle arithmetic and
+// the objects of the calls are from the disassembly.)
+void CellClass::RemoveVeins()
+{
+	// What has to be drawn again: the cell's pictures before the change,
+	// joined at the end with those after it. (The executable inlines
+	// 0x487F40 twice here; the second union starts from an empty
+	// rectangle.)
+	RectangleStruct shape;
+	RectangleStruct containing;
+	RectangleStruct both;
+	RectangleStruct redraw{0, 0, 0, 0};
+	ShapeRect(&shape);
+	GetContainingRect(&containing);
+	Drawing::Union(&both, containing, shape);
+	Drawing::Union(&redraw, RectangleStruct{redraw}, both);
+
+	Randomizer & random = ScenarioClass::Instance->Random; // +0x218
+	OverlayData = 0; // +0x11E
+	unsigned const mask = GetVeinNeighbours();
+	if (mask == 0 || SlopeIndex != 0) { // +0x11C
+		OverlayTypeIndex = -1; // +0x44
+	} else {
+		// The remainder first, then its magnitude; the mask times three is
+		// added in a byte.
+		int const pick = Abs_Wrapping(random.Random() % 3);
+		OverlayData = static_cast<unsigned char>(pick + static_cast<unsigned char>(mask * 3));
+	}
+	RadarClass::Instance.QueueCell(&MapCoords);
+
+	for (int facing = 0; facing < 8; facing += 2) {
+		CellClass * const cell = GetNeighbourCell(static_cast<FacingType>(facing));
+		// Only a flat neighbour that shows a vein edge.
+		if (cell->SlopeIndex != 0 || cell->OverlayTypeIndex != VeinOverlay || cell->OverlayData >= 0x30) {
+			continue;
+		}
+		unsigned const edges = cell->GetVeinNeighbours();
+		RectangleStruct before{0, 0, 0, 0};
+		cell->ShapeRect(&shape);
+		cell->GetContainingRect(&containing);
+		Drawing::Union(&both, containing, shape);
+		Drawing::Union(&before, RectangleStruct{before}, both);
+
+		if (edges == 0) {
+			cell->OverlayTypeIndex = -1;
+		} else {
+			int const pick = Abs_Wrapping(random.Random() % 3);
+			cell->OverlayData = static_cast<unsigned char>(pick + static_cast<unsigned char>(edges * 3));
+		}
+		cell->RecalcAttributes(-1);
+
+		RectangleStruct after;
+		cell->ShapeRect(&shape);
+		cell->GetContainingRect(&containing);
+		Drawing::Union(&after, containing, shape);
+		RectangleStruct all;
+		Drawing::Union(&all, before, after);
+		// RectangleStruct(TopLeft() - the view's corner, width, height).
+		TacticalClass::Instance->RegisterDirtyArea(
+			RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
+		RadarClass::Instance.QueueCell(&cell->MapCoords);
+	}
+
+	ShapeRect(&shape);
+	GetContainingRect(&containing);
+	Drawing::Union(&both, containing, shape);
+	RectangleStruct all;
+	Drawing::Union(&all, redraw, both);
+	TacticalClass::Instance->RegisterDirtyArea(
+		RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
+	RecalcAttributes(-1);
+}
+
+// gamemd 0x486E30 CellClass::ReduceVeins() (?)
+// (Ghidra's FUN_00486E30. Named by behavior.)
+int CellClass::ReduceVeins()
+{
+	VeinholeMonsterClass * const monster = VeinholeMonsterClass::GetVeinholeMonsterAt(&MapCoords); // +0x24
+	if (monster != nullptr) {
+		Seam::VeinholeMonsterClass_RemoveFrom(monster, this); // 0x74EF10
+		return 0;
+	}
+	// Not `this`: the map's cell at these coordinates.
+	MapClass::Instance.GetCellAt(MapCoords)->RemoveVeins();
+	return 0;
 }

@@ -226,6 +226,52 @@ int HouseClass::Begin_Production(AbstractType kind, int index, bool naval, bool 
 	return 0;
 }
 
+// gamemd 0x4FA910 HouseClass::Suspend_Production(AbstractType, int, bool) (?)
+int HouseClass::Suspend_Production(AbstractType kind, int index, bool naval)
+{
+	int buildCat = 0;
+	if (index >= 0) {
+		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, index); // 0x48DCD0
+		if (kind == AbstractType::Building || kind == AbstractType::BuildingType) {
+			// The executable reads the BuildCat of whatever came back; an
+			// index with no type is taken as no defense here (deliberate:
+			// the original reads +0xE08 of null).
+			if (type != nullptr) {
+				buildCat = static_cast<BuildingTypeClass *>(type)->BuildCat; // +0xE08
+			}
+		}
+	}
+	FactoryClass * factory = nullptr;
+	switch (kind) {
+	case AbstractType::Unit:
+	case AbstractType::UnitType:
+		factory = naval ? Primary_ForShips : Primary_ForVehicles; // +0x53B8, +0x53B4
+		break;
+	case AbstractType::Aircraft:
+	case AbstractType::AircraftType:
+		factory = Primary_ForAircraft; // +0x53AC
+		break;
+	case AbstractType::Building:
+	case AbstractType::BuildingType:
+		factory = buildCat == 5 ? Primary_ForDefenses : Primary_ForBuildings; // +0x53CC, +0x53BC
+		break;
+	case AbstractType::Infantry:
+	case AbstractType::InfantryType:
+		factory = Primary_ForInfantry; // +0x53B0
+		break;
+	default:
+		return 3;
+	}
+	if (factory == nullptr) {
+		return 3;
+	}
+	factory->Suspend(true); // 0x4C9E60
+	if (CurrentPlayer == this) { // 0xA83D4C
+		TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(kind, index, 0)); // 0x6ABC60, 0x6A60A0
+	}
+	return 0;
+}
+
 // gamemd 0x50B1D0 HouseClass::AISupers()
 void HouseClass::AISupers()
 {
@@ -283,7 +329,7 @@ void HouseClass::AISupers()
 		granted->Grant(false, this == CurrentPlayer, lowPower); // 0x6CB560
 
 		if (this == CurrentPlayer) {
-			Seam::SidebarClass_AddCameo(&TabClass::Instance, AbstractType::Special, index);
+			TabClass::Instance.AddCameo(AbstractType::Special, index); // 0x6A6300; the answer is dropped
 			int const typeIndex = Supers.Items[index]->Type->GetArrayIndex(); // slot 16
 			TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(AbstractType::Super, typeIndex, 0));
 		}

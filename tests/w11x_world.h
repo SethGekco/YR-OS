@@ -3,12 +3,15 @@
 // Shared by the wave 11a trigger-action tests (tests/w11x_*): the map,
 // rules, scenario and view of w10a_world.h, three houses with a trigger and
 // two tags, and a recorder on every forwarding seam of
-// pending/seams_execute.h (and on the older seams the actions reach), so a
-// test can say which unconverted function a handler called and with what.
+// pending/seams_execute.h still open (and on the older seams the actions
+// reach), so a test can say which unconverted function a handler called and
+// with what.
 #include "w10a_world.h"
 
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
+#include "display/displayclass.h"
+#include "foot/footclass.h"
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "pending/seams_execute.h"
@@ -123,31 +126,26 @@ struct Witness : FakeTechno
 struct Answers
 {
 	bool TeamArrives = true;         // 0x65D8E0, 0x65EC30
-	int LargeMeteor = 0;             // 0x422B20 for "METLARGE"
-	int SmallMeteor = 0;             // 0x422B20 for anything else
-	int WeaponIndex = 0;             // 0x773030
-	BulletClass * Bullet = nullptr;  // 0x46B050
-	CellStruct LaunchCell{3, 4};     // 0x586AC0
-	std::vector<CellClass *> ZoneCells; // 0x578710 hands these out, then null
-	std::size_t ZoneNext = 0;
-	Vector3D<double> Velocity{0.0, 0.0, 0.0}; // what 0x468670 was given
-	CoordStruct Source{0, 0, 0};
-	char WeaponName[32] = {};        // what 0x773030 was asked for
 };
 inline Answers answers;
 
-// A mouse whose show / hide / release are recorded as seams 0x7B9750,
-// 0x7B9610 (HideCursor) and 0x7B9930 (ReleaseMouse): the three addresses
-// only tag the record.
+// A mouse whose show / hide / release / capture are recorded under the
+// addresses 0x7B9750 (ShowCursor), 0x7B9610 (HideCursor), 0x7B9930
+// (ReleaseMouse) and 0x7B9A60 (CaptureMouse, slot 6): the addresses only
+// tag the record of the virtual call.
 struct RecordingMouse : WWMouseClass
 {
 	void SetCursor(Point2D const *, SHPStruct *, int) override {}
 	void HideCursor() override { Note(0x7B9610u); }
 	void ShowCursor() override { Note(0x7B9750u); }
 	void ReleaseMouse() override { Note(0x7B9930u); }
+	void CaptureMouse() override { Note(0x7B9A60u, this); }
 };
 
-// Installs a recorder on every seam for its lifetime.
+// Installs a recorder on every seam still pending that the actions reach,
+// for its lifetime. The functions converted since wave 11a (the house,
+// map, sidebar, weather and weapon callees of pending/seams_execute.h,
+// wave 11b) run for real; the tests read their effects.
 struct Seams
 {
 	template<class F>
@@ -158,60 +156,45 @@ struct Seams
 
 	Seams()
 	{
-		// HouseClass
-		On(0x4F9B70, [](HouseClass * self, HouseClass * other, bool announce) { Note(0x4F9B70u, self, other, announce); });
-		On(0x4F9F90, [](HouseClass * self, HouseClass * other, bool announce) { Note(0x4F9F90u, self, other, announce); });
-		On(0x4FC6D0, [](HouseClass * self) { Note(0x4FC6D0u, self); });
-		On(0x501400, [](HouseClass * self) { Note(0x501400u, self); });
-		On(0x50D6D0, [](HouseClass * self, CellStruct cell) { Note(0x50D6D0u, self, int{cell.X}, int{cell.Y}); });
-		On(0x50C210, [](HouseClass * self) { Note(0x50C210u, self); });
-		// BuildingClass / TechnoClass
-		On(0x4549B0, [](BuildingClass * self) { Note(0x4549B0u, self); });
-		On(0x457DE0, [](BuildingClass * self, int first, int second) { Note(0x457DE0u, self, first, second); });
-		On(0x70D990, [](TechnoClass * self, bool flag) { Note(0x70D990u, self, flag); return 0; });
-		On(0x70F120, [](FootClass * techno, int bubble) { Note(0x70F120u, techno, bubble); });
-		// the map object
-		On(0x57B790, [](MapClass * self, CellStruct * cell) { Note(0x57B790u, self, int{cell->X}, int{cell->Y}); });
-		On(0x578710, [](MapClass * self) {
-			Note(0x578710u, self);
-			return answers.ZoneNext < answers.ZoneCells.size() ? answers.ZoneCells[answers.ZoneNext++] : nullptr;
-		});
-		On(0x567F70, [](MapClass * self, CoordStruct * coords, int radius) {
-			Note(0x567F70u, self, coords->X, coords->Y, coords->Z, radius);
-		});
-		On(0x578100, [](MapClass * self) { Note(0x578100u, self); });
-		On(0x581F50, [](MapClass * self) { Note(0x581F50u, self); });
-		On(0x588AC0, [](MapClass * self) { Note(0x588AC0u, self); });
-		On(0x586AC0, [](MapClass * self, CellStruct * result, CellStruct * cell, bool flag) {
-			Note(0x586AC0u, self, int{cell->X}, int{cell->Y}, flag);
-			*result = answers.LaunchCell;
-			return result;
-		});
-		On(0x577C90, [](MapClass * self, HouseClass * house) { Note(0x577C90u, self, house); });
-		On(0x4ACAC0, [](DisplayClass * self) { Note(0x4ACAC0u, self); });
 		On(0x4F4480, [](MapClass * self) { Note(0x4F4480u, self); });
 		On(0x655990, [](RadarClass * self) { Note(0x655990u, self); });
-		On(0x653810, [](RadarClass * self, CellStruct * cell, HouseClass * house) {
-			Note(0x653810u, self, int{cell->X}, int{cell->Y}, house);
-			return true;
-		});
-		On(0x6A7590, [](SidebarClass * self, int tab) { Note(0x6A7590u, self, tab); });
-		On(0x6AC5F0, [](SidebarClass * self, TechnoTypeClass * type, int value) { Note(0x6AC5F0u, self, type, value); });
-		On(0x6A6300, [](SidebarClass * self, AbstractType kind, int index) {
-			Note(0x6A6300u, self, static_cast<int>(kind), index);
-			return true;
-		});
-		On(0x6D6070, [](TacticalClass * self, CoordStruct * coords) { Note(0x6D6070u, self, coords->X, coords->Y, coords->Z); });
-		On(0x7B9A60, [](WWMouseClass * self) { Note(0x7B9A60u, self); });
 		On(0x54F720, [](InputManagerClass * self) { Note(0x54F720u, self); });
-		// weather, lighting, screen effects
-		On(0x539EB0, [](int duration, int deferment, CellStruct cell, HouseClass * owner) {
-			Note(0x539EB0u, duration, deferment, int{cell.X}, int{cell.Y}, owner);
-		});
-		On(0x53A140, [](CellStruct cell) { Note(0x53A140u, int{cell.X}, int{cell.Y}); });
-		On(0x53AD00, [](int red, int green, int blue, bool tint) { Note(0x53AD00u, red, green, blue, tint); });
+		// ScenarioClass::RecalcLighting's last step but one (the cells'
+		// lighting), the lower range's.
+		On(0x4AE4C0, []() { Note(0x4AE4C0u); });
 		On(0x53B460, [](int duration) { Note(0x53B460u, duration); });
-		// teams, weapons, animations
+		// What the converted callees reach that is still pending: the
+		// warps of HouseClass::ChronoWarpForcesTo (vehicle, infantry), the
+		// map's Activate of SidebarClass::AddCameo, DisplayClass's MapCell
+		// of RadarClass::MapCell, the base plan of HouseClass::
+		// RestartBaseAtConYard, the lighting of a lightning storm, the
+		// display call of TacticalClass::JumpToPlayerBase.
+		On(0x4DF7F0, [](FootClass * self, CoordStruct coords) {
+			Note(0x4DF7F0u, self, coords.X, coords.Y, coords.Z);
+			return true;
+		});
+		On(0x522FE0, [](FootClass * self, CoordStruct coords) {
+			Note(0x522FE0u, self, coords.X, coords.Y, coords.Z);
+			return true;
+		});
+		On(0x6D04F0, [](TabClass * self, int control) {
+			Note(0x6D04F0u, self, control);
+			return true;
+		});
+		On(0x4A9890, [](DisplayClass * self, CellStruct * cell, HouseClass * house) {
+			Note(0x4A9890u, self, int{cell->X}, int{cell->Y}, house);
+			return true;
+		});
+		On(0x5054B0, [](HouseClass * self) { Note(0x5054B0u, self); });
+		// TacticalClass::JumpToPlayerBase's call while a building is being
+		// placed (its answer is not read).
+		On(0x4A91B0, [](DisplayClass * self, CellStruct * result, CellStruct const * cell) {
+			Note(0x4A91B0u, self, int{cell->X}, int{cell->Y});
+			*result = *cell;
+			return result;
+		});
+		On(0x53C280, []() { Note(0x53C280u); });
+		// teams
 		On(0x65D8E0, [](TeamTypeClass * type, int waypoint) {
 			Note(0x65D8E0u, type, waypoint);
 			return answers.TeamArrives;
@@ -220,31 +203,7 @@ struct Seams
 			Note(0x65EC30u, type, waypoint);
 			return answers.TeamArrives;
 		});
-		On(0x422B20, [](char const * name) {
-			bool const large = std::strcmp(name, "METLARGE") == 0;
-			Note(0x422B20u, large);
-			return large ? answers.LargeMeteor : answers.SmallMeteor;
-		});
-		On(0x773030, [](char const * name) {
-			std::strncpy(answers.WeaponName, name, sizeof(answers.WeaponName) - 1);
-			Note(0x773030u);
-			return answers.WeaponIndex;
-		});
-		On(0x48ACE0, [](CoordStruct coords) {
-			Note(0x48ACE0u, coords.X, coords.Y, coords.Z);
-			return -15;
-		});
-		On(0x46B050, [](BulletTypeClass * self, AbstractClass * target, TechnoClass * owner, int damage,
-			WarheadTypeClass * warhead, int speed, bool bright) {
-			Note(0x46B050u, self, target, owner, damage, warhead, speed, bright);
-			return answers.Bullet;
-		});
-		On(0x468670, [](BulletClass * self, CoordStruct * where, Vector3D<double> * velocity) {
-			Note(0x468670u, self);
-			answers.Source = *where;
-			answers.Velocity = *velocity;
-		});
-		// movies and the camera
+		// movies
 		On(0x72DDB0, []() { Note(0x72DDB0u); });
 		On(0x72DEF0, []() { Note(0x72DEF0u); });
 		On(0x6842F0, [](bool flag) { Note(0x6842F0u, flag); });
@@ -252,7 +211,6 @@ struct Seams
 			Note(0x5BF260u, movie, theme, first, second, third);
 		});
 		On(0x5BF390, [](int movie, bool pause) { Note(0x5BF390u, movie, pause); });
-		On(0x7315A0, []() { Note(0x7315A0u); });
 
 		SavedMouse = WWMouseClass::Instance;
 		WWMouseClass::Instance = &Mouse;

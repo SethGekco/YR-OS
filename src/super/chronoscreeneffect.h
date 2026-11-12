@@ -12,4 +12,7 @@ public:
 	// behavior.
 	static bool Active();
 	static bool IsActive();
+
+	// One logic frame of the effect.
+	static void Update();
 };

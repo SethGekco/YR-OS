@@ -4,6 +4,7 @@
 #include "map/mapclass.h"
 #include "runtime/timer.h"
 
+class GadgetClass;
 class HouseClass;
 class ObjectClass;
 class ObjectTypeClass;
@@ -82,6 +83,22 @@ public:
 	// CellClass::GetSomeObject of that cell, on the ground (`alt` false).
 	// Named by behavior.
 	ObjectClass * GetObjectAt(CellStruct const & cell, CoordStruct const & coords) const;
+
+	// What the view position `pixel` (relative to the battlefield's
+	// corner) is on. `cell` and `coords` get the cell and the lepton
+	// position under it (TacticalClass::CoordsToCell / ClientToCoords of
+	// the position plus the view's corner; zero without a tactical view),
+	// `shrouded` whether the cell is under shroud (and there is a game
+	// window), `fogged` whether it is under fog of war (a building's own
+	// IsFogged when the cell has one). For an uncovered cell `object` gets
+	// what the pointer is on (TacticalClass::GetObjectAt), except an enemy
+	// techno cloaked on a cell the player does not sense, an enemy of an
+	// Invisible type, and an enemy building fully translucent on an
+	// unsensed cell or of an InvisibleInGame type. False for a negative
+	// position, without a tactical view and off the map; true otherwise.
+	// `this` is not read: the global map answers (as in the executable).
+	bool ProcessClickCoords(Point2D const * pixel, CellStruct * cell, CoordStruct * coords, ObjectClass ** object,
+		bool * fogged, bool * shrouded) const;
 
 	// (?) The object the view follows: ObjectToFollow while FollowObject is
 	// set, else null. Named by behavior.
@@ -223,6 +240,7 @@ public:
 	ObjectClass * ObjectToFollow = nullptr;             // +0x11A0
 	ObjectClass * CurrentBuilding = nullptr;            // +0x11A4  the building being placed
 	ObjectTypeClass * CurrentBuildingType = nullptr;    // +0x11A8  and its type
+	int CurrentBuildingOwnerArrayIndex = 0;             // +0x11AC  YRpp's name: the house it is placed for
 	bool RepairMode = false;                            // +0x11B0  the cursor modes of the sidebar's buttons
 	bool SellMode = false;                              // +0x11B1
 	bool PowerToggleMode = false;                       // +0x11B2
@@ -241,4 +259,36 @@ public:
 	// cell offsets ended by (0x7FFF, 0x7FFF). An empty list gives 1 x 1, a
 	// null list 0 x 0.
 	static void FoundationBoundsSize(CellStruct * result, CellStruct const * foundation);
+
+	// (?) The shroud grows back by one step (the GrowShroud trigger
+	// action): every mapped cell without NoFog is marked FlagToShroud, then
+	// each marked cell is unmarked and shrouded (ShroudCell), the ground
+	// layer's objects are seen again (SeeGroundObjects(false, 0)) and a
+	// redraw is asked for (mode 1). Named by behavior.
+	void GrowShroud();
+	// (?) `cell` (when legal and mapped) loses Mapped and NoFog and its
+	// eight neighbours NoFog; each is noted for the tactical view
+	// (RegisterCellAsVisible). Named by behavior.
+	void ShroudCell(CellStruct const & cell);
+	// (?) The techno objects of the ground layer (no building with
+	// `skipBuildings`) are seen again: the current player's own when he has
+	// discovered them (slot 72 See(0, `seen`)); with [General] AllyReveal
+	// an ally's building (See(`seen`, 0)). Named by behavior.
+	void SeeGroundObjects(bool skipBuildings, unsigned seen);
+
+	// The screen's button list, the gadgets input goes to (YRpp
+	// GScreenClass::Buttons, the global at 0xA8EF54).
+	static GadgetClass * Buttons;
+	// GScreenClass slots 11 to 13, the same functions in every layer of the
+	// map object. Plain members here because the map hierarchy has no
+	// virtuals in this tree (MERGE: GScreenClass slots once it has them).
+	// Slot 11 (?): whether `gadget` is in the Buttons list, that is, its
+	// list's head is Buttons.
+	bool IsButtonListed(GadgetClass * gadget);
+	// Slot 12: puts `gadget` at the end of the Buttons list (or makes it the
+	// list); false when it is listed already.
+	bool AddButton(GadgetClass * gadget);
+	// Slot 13: takes `gadget` out of the Buttons list, which becomes what is
+	// left of it; false when it is not listed.
+	bool RemoveButton(GadgetClass * gadget);
 };

@@ -74,6 +74,22 @@ public:
 	// two sections (trigger, event and action lines share their keys).
 	static void SaveToINIList(INIClass * ini);
 
+	// Slot 25 (+0x64): reads the type's line of [Triggers] (keyed by ID,
+	// the INI's cached section forgotten first): the house ("<none>" is
+	// the first country), the next type (FindOrAllocate; "<none>" none),
+	// the Name, a "disabled" flag (Enabled is its negation), the three
+	// Difficulty flags and MustTransfer (only ever set). Then [Events]
+	// and [Actions] under the same key: a count, then that many events
+	// (TEventClass::LoadFromINI, each pushed in front of FirstEvent) and
+	// actions (TActionClass::LoadFromINI, appended in order; FirstAction is
+	// cleared first). False without a [Triggers] line, else true. A missing
+	// field reads as 0 (an unknown house as none), a negative count as 0.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Reads every trigger type the keys of [Triggers] name (FindOrAllocate,
+	// then slot 25). A __fastcall with the file in ECX.
+	static void LoadFromINIList(INIClass * ini);
+
 	// Every trigger type: the DynamicVectorClass<TriggerTypeClass*> at
 	// 0x8B4178. ArrayItems and ArrayCount are references into it, kept for
 	// the earlier conversions and tests.

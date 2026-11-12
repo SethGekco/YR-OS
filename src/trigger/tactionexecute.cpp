@@ -24,59 +24,6 @@ namespace {
 using ActionCoords::CellOf;
 using ActionCoords::GroundAt;
 
-// Fields of other classes case 0x1E and case 0x2E touch that their headers
-// do not declare yet (MERGE: each takes effect once the owner declares it
-// under its YRpp name).
-
-// HouseClass::AutoBaseBuilding (+0x1F3).
-template<class House>
-void SetAutoBaseBuilding(House * house, bool on)
-{
-	if constexpr (requires { house->AutoBaseBuilding; }) {
-		house->AutoBaseBuilding = on;
-	} else {
-		(void)house;
-		(void)on;
-	}
-}
-
-// HouseClass::ConYards (+0x50; Items +0x54, Count +0x60): the first
-// construction yard, null without one.
-template<class House>
-BuildingClass * FirstConYard(House * house)
-{
-	if constexpr (requires { house->ConYards.Items[0]; }) {
-		return house->ConYards.Count > 0 ? house->ConYards.Items[0] : nullptr;
-	} else {
-		(void)house;
-		return nullptr;
-	}
-}
-
-// BaseClass::Center (+0x50 of the base plan at house +0x5700).
-template<class Base>
-void StoreBaseCenter(Base * base, CellStruct cell)
-{
-	if constexpr (requires { base->Center; }) {
-		base->Center = cell;
-	} else {
-		(void)base;
-		(void)cell;
-	}
-}
-
-// DisplayClass::CurrentBuildingOwnerArrayIndex (+0x11AC).
-template<class Display>
-void SetCurrentBuildingOwner(Display * display, int index)
-{
-	if constexpr (requires { display->CurrentBuildingOwnerArrayIndex; }) {
-		display->CurrentBuildingOwnerArrayIndex = index;
-	} else {
-		(void)display;
-		(void)index;
-	}
-}
-
 } // namespace
 
 // gamemd 0x6DD8B0 TActionClass::Execute(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
@@ -110,7 +57,7 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		if (hunter == nullptr) {
 			return false;
 		}
-		Seam::HouseClass_AllToHunt(hunter); // 0x501400
+		hunter->All_To_Hunt(); // 0x501400
 		return true;
 	}
 	case 0x07: // inlined
@@ -144,7 +91,7 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		MapClass::Instance.CellIteratorReset(); // 0x578350
 		for (CellClass * each = MapClass::Instance.CellIteratorNext(); each != nullptr; // 0x578290
 			each = MapClass::Instance.CellIteratorNext()) {
-			Seam::RadarClass_sub_653810(&RadarClass::Instance, &each->MapCoords, HouseClass::CurrentPlayer); // +0x24
+			RadarClass::Instance.MapCell(&each->MapCoords, HouseClass::CurrentPlayer); // +0x24; 0x653810
 		}
 		MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
 		return true;
@@ -182,17 +129,18 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		// (+0x5750), and a house whose base plan is empty gets one
 		// (0x50C210).
 		if (static_cast<unsigned char>(Value) == 0) {
-			SetAutoBaseBuilding(house, false);
+			house->AutoBaseBuilding = false; // +0x1F3
 			return true;
 		}
-		SetAutoBaseBuilding(house, true);
-		if (BuildingClass * const yard = FirstConYard(house)) {
+		house->AutoBaseBuilding = true;
+		if (house->ConYards.Count > 0) { // +0x60, +0x54
+			BuildingClass * const yard = house->ConYards.Items[0];
 			CellStruct const center = CellOf(yard->Location); // +0x9C; 0x42D470
 			house->SetBaseSpawnCell(center); // 0x50E000
-			StoreBaseCenter(&house->Base, center);
+			house->Base.Center = center; // +0x5750
 		}
 		if (house->Base.BaseNodes.Count == 0) { // +0x5714
-			Seam::HouseClass_sub_50C210(house);
+			house->RestartBaseAtConYard(); // 0x50C210
 		}
 		return true;
 	}
@@ -233,7 +181,7 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		// (+0x11B2..+0x11B4) are switched off, and input is locked.
 		DisplayClass::Instance.CurrentBuilding = nullptr; // 0x88098C
 		DisplayClass::Instance.CurrentBuildingType = nullptr; // 0x880990
-		SetCurrentBuildingOwner(&DisplayClass::Instance, -1); // 0x880994
+		DisplayClass::Instance.CurrentBuildingOwnerArrayIndex = -1; // 0x880994
 		DisplayClass::Instance.SetActiveFoundation(nullptr); // 0x4A8BF0
 		DisplayClass::Instance.SetRepairMode(0); // 0x4AC8C0
 		DisplayClass::Instance.SetSellMode(0); // 0x4AC660
@@ -258,7 +206,7 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 	case 0x32: // inlined
 		return ZoomOut(house, object, trigger, cell);
 	case 0x33:
-		Seam::MapClass_sub_577C90(&MapClass::Instance, house); // 0x577C90
+		MapClass::Instance.ReshroudMap(house); // 0x577C90
 		return true;
 	case 0x34: // inlined
 		return SetAttachedSpotlightBehaviour(house, object, trigger, cell);
@@ -395,7 +343,7 @@ bool TActionClass::Execute(HouseClass * house, ObjectClass * object, TriggerClas
 		CellStruct at;
 		ScenarioClass::Instance->GetWaypointCoords(&at, Waypoint); // +0x44
 		CoordStruct coords = GroundAt(at);
-		Seam::TacticalClass_SetTacticalPosition(TacticalClass::Instance, &coords); // 0x6D6070 on 0x887324
+		TacticalClass::Instance->SetTacticalPosition(&coords); // 0x6D6070 on 0x887324
 		return true;
 	}
 	case 0x71: // inlined

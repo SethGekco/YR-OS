@@ -68,6 +68,11 @@ public:
 	// The loading path and the tests.
 	TriggerClass() = default;
 
+	// Slot 8 (+0x20), the executable's deleting destructor with the body
+	// inline: the trigger is announced as gone, then leaves Array,
+	// NotifyInvalidType and NotifyInvalidTrigger.
+	~TriggerClass() override;
+
 	// (?) The trigger's owning house; used by actions whose house argument is
 	// 8997 ("the trigger's house"). Named by behavior.
 	HouseClass * GetHouse() const;

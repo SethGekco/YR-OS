@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
 class BuildingClass;
@@ -30,10 +31,8 @@ inline bool operator==(BaseNodeClass const & left, BaseNodeClass const & right)
 // The AI's base plan: the nodes to build and where (YRpp HouseClass.h,
 // class BaseClass), 0x78 bytes at HouseClass +0x5700. The vtable (0x7E3880)
 // has three slots: Load (0x42EE30) and Save (0x42F070), neither converted
-// nor declared (MERGE), and ComputeCRC. Only the node list is declared; the
-// rest (PercentBuilt +0x1C, two cell lists +0x20 and +0x38, Center +0x50,
-// Owner +0x74 in YRpp) waits for the functions that touch it, as does the
-// constructor (0x42E6F0).
+// nor declared (MERGE), and ComputeCRC. The fields carry YRpp's names; the
+// constructor (0x42E6F0) is not converted.
 class BaseClass
 {
 public:
@@ -54,5 +53,17 @@ public:
 	void MarkNodePlaced(BuildingClass * building);
 
 	DynamicVectorClass<BaseNodeClass> BaseNodes; // +0x04
+	int PercentBuilt = 0;                        // +0x1C
+	DynamicVectorClass<CellStruct> Cells_24;     // +0x20  YRpp's name: the cells on the rim of the base-spacing area (BuildingClass::MarkBaseSpacing)
+	DynamicVectorClass<CellStruct> Cells_38;     // +0x38  YRpp's name
+	CellStruct Center{};                         // +0x50  the centre of the base (map action 0x89 stores it)
+	// (?) The rectangle of cells the base-spacing areas of the house's
+	// buildings cover: left column and top row (0 until a building stands),
+	// then width and height. YRpp has these sixteen bytes in unknown_54;
+	// named by behavior (BuildingClass::MarkBaseSpacing keeps them).
+	int BaseAreaX = 0;                           // +0x54
+	int BaseAreaY = 0;                           // +0x58
+	int BaseAreaWidth = 0;                       // +0x5C
+	int BaseAreaHeight = 0;                      // +0x60
 	HouseClass * Owner = nullptr;                // +0x74
 };

@@ -314,10 +314,47 @@ public:
 	// the level height). Named by behavior.
 	int GetElevationReachBonus(AbstractClass * target) const;
 
+	// A free place for this techno near `near` (near itself when null):
+	// MapClass::NearByLocation from the cell under the object's
+	// coordinates (each lepton coordinate divided by 256 toward zero), for
+	// the type's speed type (a Winged type, 4, is searched as Track, 1),
+	// the zone of that cell for the type's movement zone (-1 when the type
+	// has none) with OnBridge as the bridge flag, OnBridge again as the
+	// search's `alt`, one cell, bridges allowed and no cell to be close to
+	// (so the frame number picks among the places in sight). Returns
+	// `result`; the zero cell when nothing was found.
+	CellStruct * NearbyLocation(CellStruct * result, AbstractClass * near) const;
+
 	// Slot 235 (+0x3AC), YRpp IsCloseEnoughToAttack: whether the weapon
 	// this object would pick against `target` (slot 185) reaches it (slot
 	// 234). No class overrides it.
 	virtual bool IsCloseEnoughToAttack(AbstractClass * target) const;
+
+	// Slot 239 (+0x3BC), YRpp GetFireErrorWithoutRange: GetFireError
+	// (slot 240) with no range check.
+	virtual int GetFireErrorWithoutRange(AbstractClass * target, int weaponIndex);
+
+	// Slot 240 (+0x3C0), YRpp GetFireError: why weapon `weaponIndex`
+	// cannot fire at `target` now, as YRpp's FireError: 0 OK, 1 AMMO, 3
+	// REARM, 5 ILLEGAL, 6 CANT, 8 RANGE, 9 CLOAKED. ILLEGAL for no
+	// target, a slave, an object warping out, deactivated or sinking, a
+	// target it drains or that carries it, a foot held by a magnetron; for
+	// a techno target in limbo, berserk-friendly to a berserk object,
+	// Unnatural to a Natural type, immobilized, iron-curtained (to a
+	// computer house), tethered and BalloonHover on the ground. A target
+	// hidden from the owner (VisualCharacter 5 and no sensor on its cell)
+	// is CANT unless the object deals no combat damage (CombatDamage) and
+	// the target's owner is allied. Then the weapon (slot 254): CANT without one, for an Ion
+	// Sensitive weapon while ion storms keep it offline, under EMP (but a
+	// visceroid). The weapon's own rules (drain, bunker range, deploying
+	// vehicles, psionics, magnetrons, open-topped transports, temporal,
+	// spawners, the other weapon's particle systems and waves, AA and AG,
+	// naval and land targeting, magnetic beams, firing sync frames, the
+	// rearm timer, the weapon's own particle systems, ammunition,
+	// DecloakToFire, HunterSeeker, parasites, mind control, armor verses,
+	// Ivan bombs, bridges) follow in the executable's order; with
+	// `checkRange` an unreachable target is RANGE (slot 234).
+	virtual int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange);
 
 	// Slot 242 (+0x3C8): takes `target` as the thing to shoot at; null
 	// drops the target. The low byte of ShouldLoseTargetNow is cleared
@@ -345,9 +382,17 @@ public:
 
 	// Slot 246 (+0x3D8), YRpp's name: a blast rocks the object (a voxel
 	// vehicle tilts away from `from`; `force` is the blast's damage / 100,
-	// at most 4). Pure: the one body every techno class has (0x70B280) is
-	// not converted. tests/fakes.h records the call.
-	virtual void vt_entry_3D8(CoordStruct const * from, float force, bool unknown) = 0;
+	// at most 4). The one body every techno class has: only for a voxel
+	// type (IsVoxel's test, inlined). The strength is (0.04 - 0.000025 *
+	// distance) * force / the type's Weight, nothing when the distance is
+	// under 0.00002 or the strength under 0.01, and at most 0.05. The flat
+	// direction from `from` (X from the blast, Y toward it, as written) is
+	// turned into the body's frame (PrimaryFacing): its forward part times
+	// the strength (half of it without `unknown`) becomes
+	// RockingForwardsPerFrame, the length of its sideways part, signed so
+	// that the two parts rebuild the direction, times minus the strength
+	// RockingSidewaysPerFrame. tests/fakes.h records the call.
+	virtual void vt_entry_3D8(CoordStruct const * from, float force, bool unknown);
 
 	// Slot 247 (+0x3DC), YRpp Crash: starts the object's crash to the
 	// ground, false when it does not crash. 0x459E50 (xor al, al; ret 4)
@@ -433,6 +478,18 @@ public:
 	// with IsAttackedByLocomotor); and not above the ground (slot 114).
 	// BuildingClass overrides it (0x457770).
 	virtual bool IsReadyToCloak() const;
+
+	// Slot 169 (+0x2A4), YRpp's name: whether the object should not be
+	// cloaked. False when it can cloak (IsCloakable, slot 162, or the
+	// Cloakable flag) and nothing keeps it from it: not under EMP (slot
+	// 223), not paralyzed (slot 224), not being warped out (slot 117), not
+	// warping in (slot 118). Otherwise false still for a veteran of a type
+	// with the veteran CLOAK ability, an elite of a type with the veteran
+	// or the elite one, and an object whose cell (under its coordinates,
+	// slot 18) is under a cloak generator of its owner; true for the rest.
+	// BuildingClass overrides it (0x4578C0, not converted: until then a
+	// building answers this body).
+	virtual bool ShouldNotBeCloaked() const;
 
 	// Slot 245 (+0x3D4): the object changes hands to `house`; false, with
 	// nothing done, when it is the owner already (`announce` is not read
@@ -568,6 +625,42 @@ public:
 	// Slot 295 (+0x49C): asks the radar to redraw the pixel this object
 	// was last drawn at (RadarPosition). BuildingClass overrides it.
 	virtual void RadarTrackingFlash();
+
+	// Slot 296 (+0x4A0), one body for every class (YRpp vt_entry_4A0):
+	// the object's place on the radar is brought up to date. In the
+	// campaign an object not yet discovered becomes discovered when its
+	// GetCoords position is not shrouded. Its radar pixel is where it was
+	// (RadarPosition) for a building unless `recompute`, otherwise
+	// RadarClass::GetCrdOnRadar of Location (unclamped). IsRadarVisible
+	// (slot 201) says whether it shows; when it reports a detection
+	// (cloaked or underground) a radar event of kind 5 is raised on the
+	// object's cell, except for a foot inside a tunnel. A visible object
+	// whose pixel lies outside the radar surface's rectangle and whose
+	// cell is in the usable area (with the level check) takes the clamped
+	// pixel instead, else it does not show; an object in limbo never
+	// shows. Tracking stops (slot 294) when the pixel moved or it no
+	// longer shows, RadarPosition takes the new pixel, tracking starts
+	// (slot 293) when it shows and is not tracked. Last, for the player's
+	// own object with the RadarFlashTimer running, slot 295 is called
+	// whenever the time left is a multiple of the rules' FlashFrameTime.
+	// The executable returns whatever EAX holds; nothing reads it. Named
+	// by behavior (?).
+	virtual void RadarTrackingUpdate(bool recompute);
+
+	// Slot 201 (+0x324), YRpp IsRadarVisible: whether the radar shows the
+	// object to the player at this computer. Never for an Invisible type,
+	// a sinking, dead or limbo object. The player's own objects show once
+	// discovered (DiscoveredByCurrentPlayer). Anything else must stand in
+	// the usable area (with the level check); it shows outright unless it
+	// is cloaked, more than 20 leptons underground, has the
+	// RADAR_INVISIBLE ability at its rank (an elite also through the
+	// veteran list), lies under the shroud (only counted with a game
+	// window) or, with fog of war on, in the fog. Otherwise it shows only
+	// when the player's sensors see its cell (slot 202), and then, unless
+	// it is an ally's, radar-invisible, fogged or shrouded, `*detection`
+	// becomes 2 (underground) or 1 (cloaked). BuildingClass has its own
+	// body (0x457020, not declared: a building runs this one meanwhile).
+	virtual bool IsRadarVisible(int * detection) const;
 
 	// Slot 308 (+0x4D0). 0x70F110 answers false; FootClass overrides it.
 	virtual bool RefreshMegaMission();
@@ -862,6 +955,16 @@ public:
 	// a 256-frame cycle since the disguise was made.
 	virtual unsigned GetDisguiseFlags(unsigned existingFlags) const;
 
+	// Slot 272 (+0x440), YRpp IsClearlyVisibleTo: whether `house` sees the
+	// object as it is. Yes while the disguise blink timer runs for an
+	// object the player does not control. A disguised object of the
+	// player's is not, in the part of each 256-frame cycle (since 64
+	// frames before the disguise was made) from 0x48 to 0x77. Otherwise a
+	// disguised object on a cell is seen through only where the cell's
+	// disguise sensors count `house` (DisguiseSensors_InclHouse with its
+	// ArrayIndex); anything else is.
+	virtual bool IsClearlyVisibleTo(HouseClass * house) const;
+
 	// (?) Whether the object is close enough to `target` for an attack
 	// it starts by itself: with a NeverUse weapon in the slot
 	// GetSecondaryWeaponIndex names (slot 250) that weapon must reach
@@ -932,6 +1035,60 @@ public:
 	// the executable's data starts it at 1). MERGE: lives here until the
 	// options globals have a home.
 	static bool MoveFeedback; // 0x822CF2
+
+	// YRpp's Unsorted::bDrawShadow: whether DrawObject draws the shadow
+	// frame under a Normal or Indistinct object (the executable's data
+	// starts it at 1). MERGE: lives here until the options globals have a
+	// home.
+	static bool DrawShadows; // 0x822CF1
+
+	// (?) Puts talk bubble `bubble` over `techno`: the bubble globals take
+	// both and the bubble timer (on the SystemTimer clock) starts with
+	// [General] TalkBubbleTime, and the cells within 2 of the object are
+	// revealed for the player (MapClass::RevealArea1). A null object or a
+	// bubble 0 clears both globals and starts the timer with nothing
+	// left. A __fastcall in the executable. Named by behavior.
+	static void SetTalkBubble(TechnoClass * techno, int bubble);
+
+	// The talk bubble SetTalkBubble put up (none: null and 0), and its
+	// timer. Its Clock word gets an uninitialized stack word in the
+	// executable; it carries no data and is left as it is.
+	static TechnoClass * TalkBubbleObject; // 0xB0EB38
+	static int TalkBubbleKind;             // 0xB0EB3C
+	static CDTimerClass TalkBubbleTimer;   // 0xB0EA70
+
+	// (YRpp's name and parameter list) Draws frame `frame` of `shape` for
+	// the object at `location` (screen pixels), cut to `bounds`, through
+	// CC_Draw_Shape on DSurface::Temp. Parameters 5 and 6 are not read.
+	// The look: the object's VisualCharacter (slot 26, asked with no
+	// house) picks the blitter's darkening bits (none for Normal, 2 for
+	// Indistinct and for a Ripple without cloak progress, 4 otherwise;
+	// nothing is drawn for Hidden) unless `removeFlags` is set; warping
+	// adds 4 (6 for a DoubleThick building). The palette: the cell's
+	// light convert and terrain intensity for a TerrainPalette building
+	// (nothing drawn when the cell has none even after InitLightConvert),
+	// UnitClass::TerrainPaletteConvert for a TerrainPalette unit, else
+	// GetRemapColour (slot 121); an object the player cannot see through
+	// (slot 272) is drawn as its disguise (the cell's palette for an
+	// overlay or terrain disguise, else the disguise house's colour
+	// scheme, the player's when that has none). Depth: `zAdjust`, for
+	// infantry and units on the ground plus GetZAdjustment (slot 187),
+	// in the air or for aircraft less AdjustForZ of the height (an
+	// aircraft's picture moves up by as much). Flags: 0x800, 0x2000 with a
+	// depth gradient (not -1), 0x4000 with `zWrite`, 0x20 for a
+	// TerrainPalette unit (whose picture area also grows
+	// UnitClass::TerrainPaletteArea), less `removeFlags`; a disguised
+	// object of the player's blinks (slot 271). Brightness: slot 281,
+	// then the Iron Curtain and airstrike tints for an iron-curtained
+	// object or a building an airstrike targets. No tint over a shrouded
+	// cell. A Normal or Indistinct object then gets its shadow (frame
+	// `frame` + Frames / 2, flags without 2 and 4 plus 0x601, brightness
+	// 1000) when DrawShadows is set and the object is not airborne
+	// infantry or a unit, a TerrainPalette unit, a visceroid or of a
+	// NoShadow type; a unit on a carryall has it 14 pixels higher.
+	void DrawObject(SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
+		int unknown5, int unknown6, int zAdjust, int zGradient, bool zWrite, int brightness, int tint,
+		SHPStruct * zShape, int zFrame, int zOffsetX, int zOffsetY, unsigned removeFlags) const;
 
 	void SetArchiveTarget(AbstractClass * target);
 
@@ -1130,6 +1287,26 @@ public:
 	void SetCurrentWeaponStage(int stage);
 	// (?) YRpp: sub_70DE00; sets GattlingValue, named by behavior.
 	void SetGattlingValue(int value);
+
+	// The gattling spins up by `count` steps: below the last stage's
+	// threshold (the type's WeaponStage, EliteStage when elite) the value
+	// grows by RateUp times `count`. The second sound
+	// (UnusedGattlingSoundController) is stopped. When the value before
+	// the step had reached the current stage's threshold (and the stage is
+	// not the last), the next stage begins and the firing sound stops.
+	// While no firing sound plays, one of the current weapon's Report
+	// sounds (picked by the game-wide generator) starts at the object's
+	// Location through GattlingSoundController. The weapon is that of
+	// slot 2 x stage (slot 254).
+	void GattlingRateUp(int count);
+
+	// The gattling slows by `count` steps: the firing sound ends its loop
+	// (EndLooping) and the value loses RateDown times `count` (0 when that
+	// goes below 0, or when nothing is taken). At value and stage 0 both
+	// sounds are stopped if either was marked playing. Otherwise, below
+	// the threshold of the stage under the current one, the stage drops
+	// by one and the second sound stops.
+	void GattlingRateDown(int count);
 
 	// Iron Curtain / force shield tint: `intensity` scaled by a per-stage
 	// curve over the tint timer, capped at 2000; stages outside 1..9 return

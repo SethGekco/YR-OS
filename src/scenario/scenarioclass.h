@@ -82,6 +82,23 @@ public:
 	// few distinct light levels are built at low detail).
 	static void ScenarioLighting(int * red, int * green, int * blue);
 
+	// Relights everything drawn through a light: every LightConvertClass
+	// of LightConvertClass::Array, the LightConvert of every scheme of
+	// ColorScheme::Array with more than one shade row, and the first
+	// GetNumberOfSchemes schemes of every extra palette (the palette walk
+	// stops at the first palette without schemes; quirk kept: those first
+	// schemes are both shade counts of the first colours, not one of
+	// each colour), all with (`red`, `green`, `blue`, `tint`); then the
+	// cells' lighting (UpdateCellLighting) and the sidebar redrawn
+	// (MapClass::RedrawSidebar(1)). The scenario's initializers pass -1,
+	// -1, -1, false; the tint actions the tint times 10. A __fastcall
+	// static (`red` in ECX, `green` in EDX).
+	static void RecalcLighting(int red, int green, int blue, bool tint);
+
+	// The cells' lighting brought up to date (0x4AE4C0, a __fastcall
+	// static; the lower range's, still blocked).
+	static void UpdateCellLighting();
+
 	// (?) The value of global variable `index` (0 to 49) into `*value`;
 	// false, and `*value` untouched, for an index outside that range.
 	bool GetGlobalVariable(int index, bool * value) const;
@@ -189,6 +206,7 @@ public:
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
 	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
+	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
 	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
 	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
 	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward

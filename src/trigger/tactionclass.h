@@ -98,6 +98,29 @@ public:
 	// then leaves NotifyInvalidType, NotifyInvalidActionOrEvent and Array.
 	~TActionClass() override;
 
+	// Reads the action's part of a map line from strtok's running state
+	// (the caller has started it on the line; "," separates): ActionKind,
+	// how the argument is written, the argument, Param3 .. Param6 and a
+	// last field. By the second field: 0 and 11 a number in Value; 1 and 5
+	// a team type, 2 a trigger type, 3 a tag type (-1 none, under three
+	// characters an index into the type array, else found or made by ID);
+	// 4 a text (blanks around it dropped, at most 31 characters, -1 empty);
+	// 6 a speech, 7 a sound, 8 a theme (Value their index by name); 9 and
+	// 10 a techno type's ID (24 characters). The last field is Value for 5
+	// and 9, Value2 for 11 and a waypoint's letters (Waypoint::Index) for
+	// the rest. Value starts at 0. A missing field reads as 0 (empty for a
+	// text; the original hands atoi a null pointer), and an index outside
+	// the type array as none. YRpp's name.
+	void LoadFromINI();
+
+	// Appends the action's part of a map line to `buffer` (YRpp's name):
+	// "kind,how,argument,Param3,Param4,Param5,Param6,last", the inverse of
+	// LoadFromINI, how and argument chosen by GetMode: a team, trigger or
+	// tag type by ID, the text ("-1" when empty), a speech, sound or theme
+	// by name, a techno type's ID, Value, or (mode 0x2E) Value and Value2.
+	// The last field is the waypoint's letters, or Value for 5 and 9.
+	void PrepareSaveToINI(char * buffer) const;
+
 	// The action handlers the executable dispatches by kind (YRpp names;
 	// the arguments are the acting house, the attached object, the trigger
 	// and the trigger's cell). Each answers whether it was carried out.

@@ -2,6 +2,7 @@
 // VERIFIES 0x645C30 (Quaternion::Quaternion)
 // VERIFIES 0x6F03B0 (TeamClass::GetStrayDistance)
 // VERIFIES 0x7B9930 (WWMouseClass::HideCursor)
+// VERIFIES 0x7B9750 (WWMouseClass::ShowCursor)
 // VERIFIES 0x7B9C30 (WWMouseClass::ReleaseMouse)
 // VERIFIES 0x7B9D70 (WWMouseClass::func_20)
 // VERIFIES 0x7B9D80 (WWMouseClass::CallFunc10)
@@ -16,9 +17,10 @@
 // VERIFIES 0x6CB560 (SuperClass::Grant)
 // VERIFIES 0x6CC080 (SuperClass::SetCharged)
 // Expected values by hand from the pseudocode and the disassembly. The
-// seams (WWMouseClass::ShowCursor 0x7B9750, InputManagerClass::DoSomething
-// 0x54F720) are answered by handlers that record what
-// they were given; HouseClass::IsAtBuildLimit (0x50B370) is the real one.
+// seam InputManagerClass::DoSomething (0x54F720) is answered by a handler
+// that records what it was given; WWMouseClass::ShowCursor (0x7B9750,
+// converted since) and HouseClass::IsAtBuildLimit (0x50B370) are the real
+// ones, seen by their effects.
 #include "fakes.h"
 
 #include "audio/audiocontroller.h"
@@ -224,16 +226,18 @@ void TestMouse()
 	mouse.func_20(RectangleStruct{1, 2, 3, 4});
 	Check("func_20: one more hide", mouse.RefCount == 4 && screen.Copies == 1);
 
-	// CallFunc10 is ShowCursor, a seam.
+	// CallFunc10 is ShowCursor (converted): one hide undone; the count at
+	// 0 and the mouse not captured, the system cursor is shown until its
+	// own count is 0.
 	{
-		int shows = 0;
-		WWMouseClass * shown = nullptr;
-		Pending::Handler seam(0x7B9750, [&shows, &shown](WWMouseClass * self) {
-			++shows;
-			shown = self;
-		});
+		bool const wasCaptured = mouse.Captured;
+		mouse.Captured = false;
+		mouse.RefCount = -1;
+		Platform::Mouse_CursorDisplayCount = -2;
 		mouse.CallFunc10();
-		Check("CallFunc10: ShowCursor", shows == 1 && shown == &mouse);
+		Check("CallFunc10: ShowCursor", mouse.RefCount == 0 && Platform::Mouse_CursorDisplayCount == 0
+			&& Platform::Mouse_LockDepth == 0 && screen.Copies == 1);
+		mouse.Captured = wasCaptured;
 	}
 
 	// ReleaseMouse.
@@ -311,11 +315,6 @@ void TestInput()
 		++told;
 		toldWhom = self;
 	});
-	int shows = 0;
-	Pending::Handler show(0x7B9750, [&shows](WWMouseClass * self) {
-		++shows;
-		++self->RefCount;
-	});
 	InputManagerClass * const manager = reinterpret_cast<InputManagerClass *>(0x1234);
 	InputManagerClass::Instance = manager;
 
@@ -357,12 +356,15 @@ void TestInput()
 	mouse.RefCount = -3;
 	ScenarioClass::InputUnlockFrame = 9;
 	ScenarioClass::UnlockUserInput();
-	Check("unlock: the cursor shown back to 0", shows == 3 && mouse.RefCount == 0);
+	// ShowCursor (converted) three times; at 0 the system cursor, hidden
+	// once by the lock, is shown again.
+	Check("unlock: the cursor shown back to 0", mouse.RefCount == 0 && Platform::Mouse_CursorDisplayCount == 0);
 	Check("unlock: flags cleared", !scenario.UserInputLocked && !Unsorted::UserInputLocked && told == 3
 		&& ScenarioClass::InputUnlockFrame == 0);
 	mouse.RefCount = -2;
 	ScenarioClass::UnlockUserInput();
-	Check("unlock when not locked: the cursor is left alone", shows == 3 && mouse.RefCount == -2 && told == 4);
+	Check("unlock when not locked: the cursor is left alone", mouse.RefCount == -2 && Platform::Mouse_CursorDisplayCount == 0
+		&& told == 4);
 	mouse.RefCount = 0;
 
 	// PauseFor / EndPause.

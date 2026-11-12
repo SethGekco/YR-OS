@@ -62,6 +62,32 @@ public:
 	// Slot 0 (+0x00): deletes the teams and the INI.
 	virtual ~MPGameModeClass();
 
+	// (?) The list of the modes: a function-local static of the
+	// executable (0xABFDA0; guard bit 1 of 0xABFD70), made empty with
+	// growth step 10 on first use, its destructor (0x5D5B20) left to
+	// atexit. Every accessor below makes it on first use. Named by
+	// behavior.
+	static DynamicVectorClass<MPGameModeClass *> * ModeList();
+	// (?) The list's Count. Named by behavior.
+	static int ModeCount();
+	// (?) The first mode, null with none. Named by behavior.
+	static MPGameModeClass * FirstMode();
+	// The mode whose MPModeIndex (+0x28) is `modeIndex` (the executable
+	// takes it in ECX), the first such; null with none. Deliberate guard:
+	// a null entry (the original reads its +0x28) is passed over.
+	static MPGameModeClass * Get(int modeIndex);
+
+	// (?) Deletes every team (each through its deleting destructor; the
+	// count is read again each time) and clears the list through its
+	// vtable. Named by behavior.
+	void DeleteMPTeams();
+	// (?) The team whose Index (+0x08) is `index`, the first such; null
+	// with none. With fewer than three teams the list is made afresh
+	// first: the teams deleted, the list cleared, then slot 48
+	// (CreateMPTeams, through the vtable) fills it. Null entries are
+	// passed over. Named by behavior.
+	MPTeam * FindMPTeam(int index);
+
 	// Slot 1 (+0x04).
 	// gamemd 0x5C0E30 MPGameModeClass::vt_entry_04()
 	virtual bool vt_entry_04() { return false; }
@@ -189,11 +215,24 @@ public:
 	// flags. True.
 	virtual bool UnfixAlliances();
 
-	// Slots 32 to 34 (+0x80, +0x84, +0x88): 0x5D6BE0, 0x5D6C70, 0x5D74A0,
-	// not converted.
-	virtual bool StartingPositionsToHouseBaseCells(char unused) = 0;
-	virtual bool StartingPositionsToHouseBaseCells2(bool arg) = 0;
-	virtual bool AllyTeams() = 0;
+	// Slot 32 (+0x80): each house that takes part (its country not
+	// MultiplayPassive) and was given a start point (HouseClass::StartPoint
+	// not -2) gets that start cell as its base spawn cell, and the
+	// scenario's HouseIndices records it at that start point. The argument
+	// is only handed on to the start-cell builder, which does not read it.
+	// True.
+	virtual bool StartingPositionsToHouseBaseCells(char unused);
+	// Slot 33 (+0x84): the start points the scenario's HouseIndices hold
+	// (not -1) are taken; then each house that takes part gets the start
+	// cell recorded for it (the last start point whose HouseIndices entry
+	// is the house's index), or else, logged, the one
+	// AssignStartingPositionsToHouse picks, as its base spawn cell. The
+	// argument is not read. True.
+	virtual bool StartingPositionsToHouseBaseCells2(bool arg);
+	// Slot 34 (+0x88): every two houses on the same team (HouseClass::Team,
+	// not -1 or -2), neither of whose countries is MultiplayPassive, become
+	// allies of each other, silently. True.
+	virtual bool AllyTeams();
 
 	// Slot 35 (+0x8C).
 	// gamemd 0x5D7570 MPGameModeClass::vt_entry_8C()

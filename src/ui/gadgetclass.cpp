@@ -323,3 +323,9 @@ int GadgetClass::GetColorScheme()
 	}
 	return 0;
 }
+
+// gamemd 0x4E1470 GadgetClass::IsEnabled() const (?)
+bool GadgetClass::IsEnabled() const
+{
+	return !Disabled; // +0x1E
+}

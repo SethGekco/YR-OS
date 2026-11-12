@@ -16,11 +16,15 @@
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
+#include "techno/technoclass.h"
+#include "techno/veterancystruct.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "tube/tubeclass.h"
 #include "types/technotypeclass.h"  // ClassID
 #include "types/tiberiumclass.h"
+
+#include <new>
 
 namespace Unsorted {
 
@@ -422,6 +426,59 @@ ObjectClass * CellClass::FindTechnoNearestTo(Point2D const & point, bool alt, Ob
 		}
 	}
 	return nearest;
+}
+
+namespace {
+
+// RulesClass::PlayerScatter (+0x17ED), read through a guard: false until
+// RulesClass declares it. MERGE: read it directly then.
+template<class Rules>
+bool PlayerScatterOf(Rules const * rules)
+{
+	if constexpr (requires { rules->PlayerScatter; }) {
+		return rules->PlayerScatter;
+	} else {
+		(void)rules;
+		return false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x481670 CellClass::ScatterContent(CoordStruct const &, bool, bool, bool)
+void CellClass::ScatterContent(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination, bool alt)
+{
+	// An elite techno on the cell makes everyone move; looked for only
+	// when the move is not forced already.
+	bool elite = false;
+	if (!ignoreDestination) {
+		for (ObjectClass * object = alt ? AltObject : FirstObject; object != nullptr; object = object->NextObject) { // +0xE8, +0xE4, +0x30
+			TechnoClass * const techno = AbstractClass::AsTechno(object);
+			if (techno != nullptr && techno->Veterancy.IsElite()) { // +0x150
+				elite = true;
+				break;
+			}
+		}
+	}
+
+	// The chain is copied into a local DynamicVectorClass (growing by 10;
+	// an object it cannot take is left out) before anyone moves.
+	DynamicVectorClass<ObjectClass *> objects;
+	for (ObjectClass * object = alt ? AltObject : FirstObject; object != nullptr; object = object->NextObject) {
+		objects.AddItem(object);
+	}
+
+	for (int i = 0; i < objects.Count; ++i) {
+		ObjectClass * const object = objects.Items[i];
+		TechnoClass * const techno = AbstractClass::AsTechno(object);
+		bool const asked = elite || ignoreDestination || PlayerScatterOf(RulesClass::Instance)
+			|| (techno != nullptr
+				&& (techno->HasAbility(3) // scatter
+					|| techno->Owner->IQLevel2 >= RulesClass::Instance->IQScatter)); // +0x21C, +0x24C, +0x144C
+		if (asked) {
+			object->Scatter(coords, ignoreMission, ignoreDestination); // slot 93 (+0x174)
+		}
+	}
 }
 
 // gamemd 0x484F20 CellClass::GetTunnel()
@@ -2421,6 +2478,100 @@ int CellClass::ReduceTiberium(int amount)
 	}
 	TacticalClass::Instance->RegisterDirtyArea(dirty, false);
 	return taken;
+}
+
+// gamemd 0x487190 CellClass::IncreaseTiberium(int, int)
+bool CellClass::IncreaseTiberium(int tiberiumIndex, int amount)
+{
+	TiberiumClass * const tiberium = TiberiumClass::ArrayItems[tiberiumIndex]; // 0xB0F4EC, unchecked
+	if (amount >= tiberium->NumFrames) { // +0xE4
+		return false;
+	}
+
+	if (CanTiberiumGerminate(tiberium)) {
+		// operator new(0xB0), then the random pick, then the constructor;
+		// without memory there is no pick and no overlay.
+		void * const memory = ::operator new(sizeof(OverlayClass), std::nothrow);
+		if (memory != nullptr) {
+			CellStruct const where = MapCoords; // +0x24
+			Randomizer & random = ScenarioClass::Instance->Random; // +0x218
+			int const first = tiberium->Image->ArrayIndex; // +0xE0, +0x294
+			OverlayTypeClass * type;
+			// The slope branch cannot be reached: CanTiberiumGerminate
+			// refuses a sloped cell.
+			if (SlopeIndex != 0) { // +0x11C
+				int const pick = random.RandomRanged(0, 1);
+				type = OverlayTypeClass::ArrayItems[first + SlopeIndex * 2 + tiberium->NumImages + pick - 2]; // 0xA83D84; +0xE8
+			} else {
+				int const pick = random.RandomRanged(0, 11);
+				type = OverlayTypeClass::ArrayItems[first + pick];
+			}
+			new (memory) OverlayClass(type, where, -1); // 0x5FC380
+		}
+		tiberium->RegisterForGrowth(&MapCoords);
+		OverlayData = static_cast<unsigned char>(amount); // +0x11E
+
+		// Shape, containing and tile rectangle, asked in that order; the
+		// tile and containing ones joined first, then the shape.
+		RectangleStruct shape;
+		ShapeRect(&shape);
+		RectangleStruct containing;
+		GetContainingRect(&containing);
+		RectangleStruct tile;
+		GetTileRect(&tile);
+		RectangleStruct both;
+		Drawing::Union(&both, tile, containing);
+		RectangleStruct all;
+		Drawing::Union(&all, both, shape);
+		// RectangleStruct(TopLeft() - the view's corner, width, height).
+		TacticalClass::Instance->RegisterDirtyArea(
+			RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
+		RadarClass::Instance.QueueCell(&MapCoords);
+		return true;
+	}
+
+	if (!ScenarioClass::Instance->TiberiumGrowthEnabled) { // +0x34A6
+		return false;
+	}
+	int const held = OverlayClass::GetTiberiumType(OverlayTypeIndex); // +0x44
+	if (held == -1) {
+		return false;
+	}
+	TiberiumClass const * const here = TiberiumClass::ArrayItems[held];
+	if (SlopeIndex != 0 || static_cast<int>(OverlayData) >= here->NumFrames - 1) {
+		return false;
+	}
+	// fcomp against the double 0.00001 at 0x7E3810 with C0 tested: below
+	// the constant, or not a number, refuses.
+	if (!(here->GrowthPercentage >= 1e-05)) { // +0xB0
+		return false;
+	}
+	// The executable asks for the ore's index again.
+	if (OverlayClass::GetTiberiumType(OverlayTypeIndex) != tiberiumIndex) {
+		return false;
+	}
+	OverlayData = static_cast<unsigned char>(OverlayData + amount);
+	int const last = tiberium->NumFrames - 1;
+	if (static_cast<int>(OverlayData) >= last) {
+		OverlayData = static_cast<unsigned char>(last);
+	}
+
+	// The tile and containing rectangles joined, then the shape (the
+	// rectangle union 0x487F40 inlined both times).
+	RectangleStruct tile;
+	GetTileRect(&tile);
+	RectangleStruct containing;
+	GetContainingRect(&containing);
+	RectangleStruct both;
+	Drawing::Union(&both, tile, containing);
+	RectangleStruct shape;
+	ShapeRect(&shape);
+	RectangleStruct all;
+	Drawing::Union(&all, both, shape);
+	TacticalClass::Instance->RegisterDirtyArea(
+		RectangleStruct{all.X - DSurface::ViewBounds.X, all.Y - DSurface::ViewBounds.Y, all.Width, all.Height}, false);
+	tiberium->RegisterForSpread(&MapCoords);
+	return true;
 }
 
 namespace {

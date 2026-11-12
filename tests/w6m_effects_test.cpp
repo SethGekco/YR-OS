@@ -274,7 +274,9 @@ void Lights()
 		Check("the second is listed behind", LightSourceClass::Array.Count == 2
 			&& LightSourceClass::Array.Items[1] == &second);
 	}
-	// The destructor is not converted: the list is the test's to empty.
+	// The destructor (0x555150, tests/w11m_effects_test.cpp) took each
+	// light off the list; the list's storage is let go here.
+	Check("the destructor took the lights off the list", LightSourceClass::Array.Count == 0);
 	LightSourceClass::Array.Clear();
 }
 

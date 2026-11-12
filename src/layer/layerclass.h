@@ -3,11 +3,12 @@
 #include "runtime/vectorclass.h"
 
 class ObjectClass;
+struct IStream;
 
 // One drawing layer: the objects drawn in it, kept in GetYSort order (YRpp
 // LayerClass.h, a DynamicVectorClass<ObjectClass*>). Converted: Sort
-// (0x551A30), AddObject (0x5519B0) with its sorted insertion (0x551A90) and
-// the two small slots; Save and Load (0x551B20, 0x551B90) wait for IStream.
+// (0x551A30), AddObject (0x5519B0) with its sorted insertion (0x551A90),
+// the two small slots, Save and Load.
 class LayerClass : public DynamicVectorClass<ObjectClass *>
 {
 public:
@@ -31,4 +32,14 @@ public:
 	// object sorts lower is swapped, so one pass moves an object by at most
 	// one place.
 	void Sort();
+
+	// The count, then every object as the four-byte pointer a saved game
+	// holds. 0 when written, E_POINTER without a stream, else the failed
+	// write's HRESULT.
+	long Save(IStream * stream);
+
+	// Reads a count and that many pointers, appended to the layer, then
+	// hands the first `count` entries to the swizzle manager. 0 when read,
+	// E_POINTER without a stream, else the failed read's HRESULT.
+	long Load(IStream * stream);
 };

@@ -13,6 +13,9 @@ char const * const EventClass::EventNames[47] = {
 	"FALLBACKHOST", "ADDRESSCHANGE", "PLANCONNECT", "PLANCOMMIT", "PLANNODEDELETE", "ALLCHEER", "ABANDON_ALL",
 };
 
+// 0xA802C8 (see the header).
+EventQueue<128> EventClass::OutList;
+
 namespace {
 
 // What every constructor does with the house: a valid index is stored (as a

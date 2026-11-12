@@ -306,6 +306,17 @@ public:
 	bool SetPixel(Point2D const * point, unsigned color) override;
 	unsigned GetPixel(Point2D const * point) override;
 
+	// Slot 11 (+0x2C, also BSurface's and DSurface's): a line from `start`
+	// to `end` in `color`, both given relative to the corner of `clip`
+	// cut to the surface, and clipped to that (Line_In_Bounds). Drawn from
+	// the left end: a row or a column in full, any other line by
+	// Bresenham's steps along the longer side, which leave out its last
+	// pixel (a quirk kept). One byte of the colour a pixel on a surface of
+	// one byte per pixel, the low word on any other. False when nothing is
+	// left after clipping or the surface gives no pointer (the failed lock
+	// is not given back); true otherwise.
+	bool DrawLineEx(RectangleStruct const * clip, Point2D const * start, Point2D const * end, unsigned color) override;
+
 	// Slot 21 (+0x54): the outline of `rect` in `color`: four lines
 	// through slot 11 with `clip` - top, left, right, bottom - between the
 	// corners (X, Y), (X + Width - 1, Y), (X + Width - 1, Y + Height - 1)
@@ -361,6 +372,16 @@ public:
 		BytesPerPixel = 2;
 	}
 
+	// The other inline constructor (WWMouseClass 0x7B8C60 and 0x7B93F0):
+	// `bytesPerPixel` bytes a pixel and a buffer of width * height *
+	// bytesPerPixel bytes, `block` when one is given (then not the
+	// surface's own), else allocated.
+	BSurface(int width, int height, int bytesPerPixel, void * block)
+		: XSurface(width, height), Buffer(block, width * height * bytesPerPixel)
+	{
+		BytesPerPixel = bytesPerPixel;
+	}
+
 	// Slot 0 (+0x00): frees the buffer when it is the surface's own
 	// (Buffer's destructor, 0x43AE50), then XSurface's.
 	// gamemd 0x411650 BSurface::~BSurface()
@@ -404,6 +425,10 @@ public:
 	// The battlefield's rectangle on the screen (YRpp: ViewBounds); its
 	// initializer (0x40DA20) stores {0, 0, 640, 400}.
 	static RectangleStruct ViewBounds; // 0x886FA0
+
+	// The sidebar's rectangle on the screen (YRpp: SidebarBounds); its
+	// initializer (0x40DA80) leaves it {0, 0, 0, 0}.
+	static RectangleStruct SidebarBounds; // 0x886F90
 
 	// The screen's two main surfaces (YRpp: DSurface::Primary, the one
 	// shown, and DSurface::Alternate, an off-screen one). References to

@@ -178,7 +178,21 @@ void ConvertClass::AllocateBlitters()
 	// The run-length entries (RLEBlitters, +0xD0 on) follow the plain ones
 	// in each branch: 18 on an 8-bit surface, 39 on a 16-bit one. MERGE:
 	// the 18 with the alpha buffer (entries 21 to 38, vtables 0x7E5470
-	// down to 0x7E5360) are left null: those classes are not converted.
+	// down to 0x7E5360) are left null. Their classes exist now
+	// (graphics/rlealphablitters.h, wave 11b), but
+	// tests/w10x_convert_test.cpp still asserts these entries are null and
+	// counts the alpha table's references; the fill goes in with that
+	// test's update: after RLEBlitters[20], in this order,
+	//   [21] XlatAlpha(whole, alpha())             [30] Lucent25AlphaZRead(.., quarter)
+	//   [22] ZRemapXlatAlpha(&CurrentZRemap, ..)   [31] Lucent75AlphaZReadWarp(.., quarter)
+	//   [23] Lucent75Alpha(whole, alpha(), quarter) [32] Lucent50AlphaZReadWarp(.., half)
+	//   [24] Lucent50Alpha(.., half)               [33] Lucent25AlphaZReadWarp(.., quarter)
+	//   [25] Lucent25Alpha(.., quarter)            [34] XlatAlphaZReadWrite(whole, alpha())
+	//   [26] XlatAlphaZRead(whole, alpha())        [35] ZRemapXlatAlphaZReadWrite(&CurrentZRemap, ..)
+	//   [27] ZRemapXlatAlphaZRead(&CurrentZRemap, ..) [36] Lucent75AlphaZReadWrite(.., quarter)
+	//   [28] Lucent75AlphaZRead(.., quarter)       [37] Lucent50AlphaZReadWrite(.., half)
+	//   [29] Lucent50AlphaZRead(.., half)          [38] Lucent25AlphaZReadWrite(.., quarter)
+	// (each RLEBlitTrans...<unsigned short>; whole = FullColorData).
 	if (BytesPerPixel == 1) {
 		unsigned char * const table = static_cast<unsigned char *>(PaletteData); // +0x174
 		Blitters[0] = new (std::nothrow) BlitPlainXlat<unsigned char>(table); // +0x08  0x7E5B70

@@ -24,6 +24,67 @@ IonBlastClass::~IonBlastClass()
 	}
 }
 
+// gamemd 0x53D8E0 IonBlastClass::RingOffset(Point2D *, int) (?)
+Point2D * IonBlastClass::RingOffset(Point2D * result, int index)
+{
+	int n = index - 1;
+	int ring = 1;
+	if (n >= 8) {
+		int size = 8;
+		do {
+			n -= size;
+			size += 8;
+			++ring;
+		} while (n >= size);
+	}
+	if (n < ring * 2 + 1) {
+		result->X = ring;
+		result->Y = n - ring;
+	} else if (n < ring * 4 + 1) {
+		result->X = ring * 3 - n;
+		result->Y = ring;
+	} else if (n < ring * 6 + 1) {
+		result->X = -ring;
+		result->Y = ring * 5 - n;
+	} else {
+		result->X = n - ring * 7;
+		result->Y = -ring;
+	}
+	return result;
+}
+
+// gamemd 0x53D960 IonBlastClass::RingIndex(int, int) (?)
+int IonBlastClass::RingIndex(int x, int y)
+{
+	if (x == 0 && y == 0) {
+		return 0;
+	}
+	// cdq / xor / sub: the absolute values (INT_MIN stays itself).
+	auto const magnitude = [](int value) {
+		return static_cast<int>(value < 0 ? 0u - static_cast<unsigned>(value) : static_cast<unsigned>(value));
+	};
+	int ring = magnitude(y);
+	if (magnitude(x) > ring) {
+		ring = magnitude(x);
+	}
+	// The sums wrap in 32 bits, as the original's lea and add do.
+	unsigned base = 1;
+	for (int k = 1; k < ring; ++k) {
+		base += static_cast<unsigned>(k) * 8u;
+	}
+	unsigned const r = static_cast<unsigned>(ring);
+	if (x == ring) {
+		return static_cast<int>(base + static_cast<unsigned>(y) + r);
+	}
+	if (y == ring) {
+		return static_cast<int>(base + (r * 3u - static_cast<unsigned>(x)));
+	}
+	if (x == static_cast<int>(0u - r)) { // neg
+		return static_cast<int>(base + (r * 5u - static_cast<unsigned>(y)));
+	}
+	return static_cast<int>(base + r * 7u + static_cast<unsigned>(x));
+}
+
 // w7b vector instantiations. The executable holds these members of the
 // vector templates as functions of their own next to IonBlastClass; each
 // is, instruction for instruction after renaming, the template body

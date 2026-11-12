@@ -45,6 +45,8 @@ template int DynamicVectorClass<ParticleClass *>::FindItemIndex(ParticleClass * 
 template int VectorClass<ParticleClass *>::GetItemIndex(ParticleClass * const *) const;
 // gamemd 0x4E84C0 VectorClass<ParticleClass *>::GetItem(int) const
 template ParticleClass * VectorClass<ParticleClass *>::GetItem(int) const;
+// gamemd 0x630250 DynamicVectorClass<ParticleClass *>::AddItem(ParticleClass * const &)
+template bool DynamicVectorClass<ParticleClass *>::AddItem(ParticleClass * const &);
 
 #include "color/colorstruct.h"
 #include "game/initialvalues.h"
@@ -75,13 +77,12 @@ ParticleClass::ParticleClass(ParticleTypeClass * type, CoordStruct const * coord
 {
 	Type = type;
 	Color = ColorStruct{0, 0, 0};
-	unknown_B4 = 0;
-	unknown_B8 = 0;
-	unknown_BC = 0;
+	ColorIndex = 0;
+	ColorFactor = 0.0; // two dword zeros
 	Velocity = CoordStruct{0, 0, 0};
-	unknown_CC = 0;
-	unknown_D0 = 0;
-	unknown_D4 = -1.0f; // 0xBF800000
+	Drift[0] = 0.0f; // two dword zeros
+	Drift[1] = 0.0f;
+	Drift[2] = -1.0f; // 0xBF800000
 	unknown_D8 = 0;
 	unknown_DC = 0;
 	unknown_E0 = 0;

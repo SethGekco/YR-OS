@@ -122,6 +122,7 @@ public:
 	Foundation Shape = Foundation::_1x1; // +0xEF0  YRpp: Foundation
 	int Height = 0;                      // +0xEF4  in levels
 	int OccupyHeight = 0;                // +0xEF8  in levels: how far up the screen it hides what stands behind it
+	int DoorStages = 0;                  // +0xF00  frames of DoorAnim per look (healthy, damaged)
 	BuildingAnimFrame BuildingAnimFrame[6] = {}; // +0xF04  one per BState
 	BuildingAnimData BuildingAnim[21] = {}; // +0xF4C  one per BuildingAnimSlot
 	int Upgrades = 0;                    // +0x14E0  how many upgrades the type takes
@@ -135,6 +136,7 @@ public:
 	bool RoofDeployingAnimLoaded = false;     // +0x1500
 	SHPStruct * UnderRoofDoorAnim = nullptr;  // +0x1504
 	bool UnderRoofDoorAnimLoaded = false;     // +0x1508
+	SHPStruct * DoorAnim = nullptr;      // +0x150C  the door drawn opening and closing while a unit drives out
 	SHPStruct * BibShape = nullptr;      // +0x1518  the picture of the building's bib
 	bool BibShapeLoaded = false;         // +0x151C
 	int NormalZAdjust = 0;               // +0x1520  added to the depth the shape is drawn at
@@ -148,6 +150,10 @@ public:
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool NeedsEngineer = false;          // +0x1552 dead until an engineer walks in (BuildingClass::HasEngineer)
+	bool HoverPad = false;               // +0x154E a pad that comes with an aircraft ([General] PadAircraft)
+	int ProduceCashDelay = 0;            // +0x1560 frames between the cash it produces (0: none)
+	int InfantryGainSelfHeal = 0;        // +0x1564 the steps of self-healing the owner's infantry gains
+	int UnitsGainSelfHeal = 0;           // +0x1568 the same for vehicles
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
 	bool Wall = false;                   // +0x1571 placed as its ToOverlay
 	bool Capturable = false;             // +0x1572 an engineer may take it
@@ -161,18 +167,23 @@ public:
 	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
 	bool CanOccupyFire = false;          // +0x157C the garrison may fire
 	int MaxNumberOccupants = 0;          // +0x1580
+	bool ShowOccupantPips = false;       // +0x1584
+	Point2D MuzzleFlash[10] = {};        // +0x1588  where each occupant's shots show, in pixels from the building's corner
+	Point2D DamageFireOffset[8] = {};    // +0x15D8
 	int NumberImpassableRows = 0;        // +0x1620  how many columns of the footprint block; -1: all
 	Point2D RemoveOccupy[8] = {};        // +0x1624 cells taken out of the hiding footprint (MapClass::AddContentAt)
 	Point2D AddOccupy[8] = {};           // +0x1664 cells added to it
 	bool IsAnimDelayedFire = false;      // +0x16A7
 	bool SiloDamage = false;             // +0x16A8  shows the house's ore storage in its damage frames
 	bool UnitRepair = false;             // +0x16A9
+	bool UnitReload = false;             // +0x16AA  rearms aircraft (BuildingClass::ReceiveCommand)
 	bool Bunker = false;                 // +0x16AB
 	bool Cloning = false;                // +0x16AC
 	bool Grinding = false;               // +0x16AD
 	bool UnitAbsorb = false;             // +0x16AE  a vehicle inside powers it (bio reactor)
 	bool InfantryAbsorb = false;         // +0x16AF
 	bool SecretLab = false;              // +0x16B0
+	bool DockUnload = false;             // +0x16B3  a harvester docks to unload (an ore refinery)
 	bool Gate = false;                   // +0x16B7
 	bool ConstructionYard = false;       // +0x16B9
 	bool Refinery = false;               // +0x16BB
@@ -181,6 +192,8 @@ public:
 	bool LaserFencePost = false;         // +0x16BE
 	bool LaserFence = false;             // +0x16BF
 	bool FirestormWall = false;          // +0x16C0
+	bool Hospital = false;               // +0x16C1  infantry walk in to be healed
+	bool Armory = false;                 // +0x16C2  infantry walk in to gain experience
 	bool TickTank = false;               // +0x16C4
 	bool TurretAnimIsVoxel = false;      // +0x16C5
 	bool BarrelAnimIsVoxel = false;      // +0x16C6
@@ -199,16 +212,25 @@ public:
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
 	int PowersUpToLevel = 0;             // +0x16FC  the level an upgrade brings its building to; -1: the next
+	bool DamagedDoor = false;            // +0x1700  the door has a damaged set of DoorStages frames after the first
 	bool InvisibleInGame = false;        // +0x1701
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
 	int PsychicDetectionRadius = 0;      // +0x170C
+	// (?) The factor the voxel barrel is scaled by
+	// (GetVoxelBarrelOffsetMatrix); named by behavior.
+	double VoxelBarrelScale = 0.0;       // +0x1728
+	CoordStruct VoxelBarrelOffsetToPitchPivotPoint{};    // +0x1730
+	CoordStruct VoxelBarrelOffsetToRotatePivotPoint{};   // +0x173C
+	CoordStruct VoxelBarrelOffsetToBuildingPivotPoint{}; // +0x1748
 	int BarrelStartPitch = 0;            // +0x1710  its low byte is the high byte of the barrel's first facing
 	bool DemandLoad = false;             // +0x1760 the shape is read from its file when first asked for
 	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
 	bool IsThreatRatingNode = false;     // +0x1763
 	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
+	bool CrateBeneath = false;           // +0x1767 a crate is left where it stood (BuildingClass::AfterDestruction)
 	bool LeaveRubble = false;            // +0x1768
+	bool CrateBeneathIsMoney = false;    // +0x1769 that crate holds money
 	char TheaterSpecificID[0x13] = {};   // +0x176A the shape file's name for the scenario's theater
 	int NumberOfDocks = 0;               // +0x1780
 

@@ -1,7 +1,16 @@
 #include "animtype/animtypeclass.h"
 
+#include "file/ccfileclass.h"
+#include "graphics/shpstruct.h"
+#include "mix/mixfileclass.h"
+#include "object/imagename.h"
 #include "platform/stricmp.h"
+#include "scenario/scenarioclass.h"
+#include "theater/theater.h"
 #include "types/technotypeclass.h"  // ClassID
+
+#include <cstring>
+#include <new>
 
 AnimTypeClass ** AnimTypeClass::ArrayItems = nullptr;
 int AnimTypeClass::ArrayCount = 0;
@@ -19,6 +28,19 @@ int AnimTypeClass::FindIndex(char const * id)
 	return -1;
 }
 
+// gamemd 0x422B20 AnimTypeClass::FindIndexUnlessNone(char const *) (?)
+int AnimTypeClass::FindIndexUnlessNone(char const * id)
+{
+	if (id != nullptr && Platform_Stricmp(id, "<none>") != 0) { // the string at 0x817474
+		for (int i = 0; i < ArrayCount; ++i) {
+			if (Platform_Stricmp(ArrayItems[i]->ID, id) == 0) { // +0x24
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
 // gamemd 0x428990 AnimTypeClass::GetClassID(ClassID *) const
 long AnimTypeClass::GetClassID(ClassID * id) const
 {
@@ -28,6 +50,103 @@ long AnimTypeClass::GetClassID(ClassID * id) const
 	// The four dwords 0xAE8B33DA, 0x11D2061C, 0x6000A4AC, 0xB55B0508.
 	*id = ClassID{0xAE8B33DA, 0x061C, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+namespace {
+
+// _makepath(name, null, null, file, extension) as both loaders call it
+// (0x7C9FF0): the file name, then the extension with a dot before it
+// unless it has one. The names here are far shorter than the 512-byte
+// buffers.
+void MakeImageName(char * name, char const * file, char const * extension)
+{
+	std::strcpy(name, file);
+	if (extension[0] != '.') {
+		std::strcat(name, ".");
+	}
+	std::strcat(name, extension);
+}
+
+} // namespace
+
+// gamemd 0x428C30 AnimTypeClass::GetImage() const
+SHPStruct * AnimTypeClass::GetImage() const
+{
+	AnimTypeClass * const self = const_cast<AnimTypeClass *>(this);
+	if (self->Image != nullptr || !self->DemandLoad) { // +0xA4, +0x35E
+		return self->Image;
+	}
+	// ("Demand loading image for %s" with Name goes to the debug log, a
+	// no-op.)
+	char name[0x200];
+	MakeImageName(name, self->ImageFile[0] != '\0' ? self->ImageFile : self->ID, ".SHP"); // +0x1F8, +0x24
+	if (self->Theater) { // +0x22C
+		// The ID, not ImageFile, with the theater's extension (0x7E1BC6 +
+		// theater * 0x70). The original indexes the table with whatever
+		// the scenario holds; outside the six theaters it reads foreign
+		// bytes as the extension, and the ".SHP" name is kept here.
+		int const theater = ScenarioClass::Instance->Theater; // +0x1258
+		if (theater >= 0 && theater < 6) {
+			MakeImageName(name, self->ID, ::Theater::Array[theater].Extension);
+		}
+	} else if (self->NewTheater) { // +0x237
+		ImageName_SetTheaterLetter(name, ScenarioClass::Instance->Theater); // 0x5F96B0
+	}
+	CCFileClass file(name); // 0x4739F0
+	self->Image = static_cast<SHPStruct *>(file.ReadWholeFile()); // 0x4A3890
+	if (self->Image != nullptr) {
+		self->ImageAllocated = true; // +0xA8
+	} else {
+		ImageName_SetGenericLetter(name); // 0x5F9710
+		CCFileClass generic(name);
+		self->Image = static_cast<SHPStruct *>(generic.ReadWholeFile());
+		if (self->Image != nullptr) {
+			self->ImageAllocated = true;
+		}
+	}
+	// Slot 40 for the scenario's theater: with DemandLoad set it only
+	// measures the picture.
+	self->Load2DArt(ScenarioClass::Instance->Theater);
+	return self->Image;
+}
+
+// gamemd 0x427B50 AnimTypeClass::Load2DArt(int)
+void AnimTypeClass::Load2DArt(int theater)
+{
+	if (!DemandLoad) { // +0x35E
+		if (Theater) { // +0x22C
+			LoadTheaterImage(); // 0x5F9070 (it reads the scenario's theater itself)
+		} else {
+			if (Image != nullptr && ImageAllocated) { // +0xA4, +0xA8
+				::operator delete(Image);
+				ImageAllocated = false;
+			}
+			Image = nullptr;
+			char name[0x200];
+			MakeImageName(name, ImageFile[0] != '\0' ? ImageFile : ID, ".SHP"); // +0x1F8, +0x24
+			ImageName_SetTheaterLetter(name, theater); // 0x5F96B0
+			Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true)); // 0x5B40B0
+			if (Image == nullptr) {
+				ImageName_SetGenericLetter(name); // 0x5F9710
+				Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true));
+			}
+		}
+	}
+	if (Image != nullptr) {
+		unknown_2A4 = 1; // +0x2A4
+		if (End == 0) { // +0x2C0
+			End = Image->Frames; // +0x06
+			if (Shadow) { // +0x372: half the frames are the shadows
+				End = Image->Frames / 2;
+			}
+		}
+		if (LoopEnd == 0) { // +0x2BC
+			LoopEnd = End;
+		}
+		MiddleFrameIndex = Image->Frames / 2; // +0x298
+		MiddleFrameWidth = -1;                // +0x29C
+		MiddleFrameHeight = -1;               // +0x2A0
+	}
 }
 
 #include "runtime/vectorclass.h"

@@ -76,6 +76,45 @@ void ScenarioClass::ScenarioLighting(int * red, int * green, int * blue)
 	}
 }
 
+#include "convert/colorscheme.h"
+#include "lighting/lightconvertclass.h"
+#include "runtime/pending.h"
+
+// gamemd 0x53AD00 ScenarioClass::RecalcLighting(int, int, int, bool)
+void ScenarioClass::RecalcLighting(int red, int green, int blue, bool tint)
+{
+	for (int i = 0; i < LightConvertClass::Array.Count; ++i) { // 0x87F698
+		LightConvertClass::Array.Items[i]->UpdateColors(red, green, blue, tint); // slot 1
+	}
+	for (int i = 0; i < ColorScheme::Array.Count; ++i) { // 0xB054D0
+		ColorScheme * const scheme = ColorScheme::Array.Items[i];
+		if (scheme->ShadeCount > 1) { // +0x310
+			scheme->LightConvert->UpdateColors(red, green, blue, tint); // +0x30C
+		}
+	}
+	// The extra palettes (YRpp: UpdateHashPalLighting 0x53AC80, inlined).
+	HashIterator it;
+	for (DynamicVectorClass<ColorScheme *> * schemes = ColorScheme::GetPaletteSchemesFromIterator(&it); // 0x626690
+		 schemes != nullptr; schemes = ColorScheme::GetPaletteSchemesFromIterator(&it)) {
+		int const count = ColorScheme::GetNumberOfSchemes(); // 0x626C60
+		for (int i = 0; i < count; ++i) {
+			// The original reads Items[i] unchecked; a list made before
+			// colours were added holds fewer, and those are passed over.
+			if (i < schemes->Count) {
+				schemes->Items[i]->LightConvert->UpdateColors(red, green, blue, tint);
+			}
+		}
+	}
+	UpdateCellLighting(); // 0x4AE4C0 (ECX still holds the map object, unused)
+	MapClass::Instance.RedrawSidebar(1); // 0x87F7E8; 0x4F42F0
+}
+
+// pending 0x4AE4C0 ScenarioClass::UpdateCellLighting()
+void ScenarioClass::UpdateCellLighting()
+{
+	Pending::Call<void>(0x4AE4C0);
+}
+
 // gamemd 0x689760 ScenarioClass::GetGlobalVariable(int, bool *) const (?)
 bool ScenarioClass::GetGlobalVariable(int index, bool * value) const
 {

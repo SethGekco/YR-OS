@@ -2,6 +2,7 @@
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "game/globals.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -243,6 +244,34 @@ void BuildingClass::RemoveLaserFence(int direction, bool explode)
 		} else {
 			section->UnInit(); // slot 62
 		}
+	}
+}
+
+// gamemd 0x452A40 BuildingClass::RemoveLaserFences(int) (?)
+// (Ghidra's FUN_00452a40. Named by behavior; from the disassembly.)
+void BuildingClass::RemoveLaserFences(int mode)
+{
+	if (Unsorted::ScenarioInit != 0 || !Type->LaserFencePost) { // 0xA8E7AC; +0x16BE
+		return;
+	}
+	bool const explode = mode == 1;
+	static unsigned const Bits[4] = {1, 2, 4, 8}; // 0x818CA0, one per direction
+	CoordStruct centre;
+	CellStruct const cell = CellUnder(*GetCoords(&centre)); // slot 18
+	int direction = 0;
+	for (unsigned const bit : Bits) {
+		// Only the neighbouring cell is looked at, for a section of the
+		// owner's (compared by house index, slot 14) lying this way.
+		CellStruct const & step = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+		CellStruct const next{static_cast<short>(cell.X + step.X), static_cast<short>(cell.Y + step.Y)};
+		BuildingClass * const section = static_cast<BuildingClass *>(MapClass::Instance.GetCellAt(next)->GetBuilding());
+		if (section != nullptr && section->Type->LaserFence // +0x16BF
+			&& section->GetOwningHouseIndex() == GetOwningHouseIndex()
+			&& AxisOf(section) == (static_cast<unsigned>(direction) & 3)) {
+			LaserFenceFrame |= bit; // +0x618
+			RemoveLaserFence(direction, explode);
+		}
+		direction = (direction + 2) & 7;
 	}
 }
 

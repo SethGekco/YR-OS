@@ -86,23 +86,6 @@ int BuildingClass::Mission_Harvest()
 #include "platform/stricmp.h"
 #include "types/weapontypeclass.h"
 
-namespace {
-
-// MERGE: AnimTypeClass::ShouldUseCellDrawer (+0x35C, YRpp's name) is not
-// declared in src/animtype/animtypeclass.h yet; until it is, no animation
-// takes the palette and light of SetAnimsLight.
-template<class Type>
-bool ShouldUseCellDrawerOf(Type const * type)
-{
-	if constexpr (requires { type->ShouldUseCellDrawer; }) {
-		return type->ShouldUseCellDrawer;
-	} else {
-		return false;
-	}
-}
-
-} // namespace
-
 // gamemd 0x452670 BuildingClass::CanTakeUpgrade(BuildingTypeClass const *, HouseClass const *) const (?)
 // (Ghidra's FUN_00452670. Named by behavior.)
 bool BuildingClass::CanTakeUpgrade(BuildingTypeClass const * upgrade, HouseClass const * house) const
@@ -132,7 +115,7 @@ void BuildingClass::SetAnimsLight(LightConvertClass * palette, int tint)
 		if (anim == nullptr) {
 			continue;
 		}
-		if (anim->Type != nullptr && ShouldUseCellDrawerOf(anim->Type)) { // +0xC8; +0x35C
+		if (anim->Type != nullptr && anim->Type->ShouldUseCellDrawer) { // +0xC8; +0x35C
 			anim->LightConvert = palette; // +0xD4
 			anim->TintColor = tint;       // +0xFC
 		}
@@ -245,26 +228,6 @@ bool BuildingClass::BlocksCell(CellClass const * cell) const
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 
-namespace {
-
-// MERGE: InfantryTypeClass::OccupyWeapon (+0xE04) and EliteOccupyWeapon
-// (+0xE20), YRpp's names (two WeaponStructs), are not declared in
-// src/infantrytype/infantrytypeclass.h yet; until they are, a firing
-// occupant has none and fires its own weapon 0.
-template<class Type>
-WeaponStruct * OccupyWeaponOf(Type * type, bool elite)
-{
-	if constexpr (requires { type->OccupyWeapon; type->EliteOccupyWeapon; }) {
-		return elite ? &type->EliteOccupyWeapon : &type->OccupyWeapon;
-	} else {
-		(void)type;
-		(void)elite;
-		return nullptr;
-	}
-}
-
-} // namespace
-
 // gamemd 0x4526F0 BuildingClass::GetWeapon(int)
 // (Ghidra's FUN_004526F0; slot 254 of BuildingClass's vtable.)
 WeaponStruct * BuildingClass::GetWeapon(int index)
@@ -288,8 +251,8 @@ WeaponStruct * BuildingClass::GetWeapon(int index)
 	}
 	InfantryClass * const occupant = Occupants.Items[FiringOccupantIndex]; // +0x688
 	bool const elite = occupant->Veterancy.IsElite(); // +0x150
-	WeaponStruct * const weapon = OccupyWeaponOf(occupant->Type, elite); // +0x6C0
-	if (weapon == nullptr || weapon->WeaponType == nullptr) {
+	WeaponStruct * const weapon = elite ? &occupant->Type->EliteOccupyWeapon : &occupant->Type->OccupyWeapon; // +0x6C0, +0xE20 / +0xE04
+	if (weapon->WeaponType == nullptr) {
 		return occupant->GetWeapon(0); // slot 254
 	}
 	return weapon;

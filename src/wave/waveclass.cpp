@@ -6,11 +6,52 @@
 #include "layer/logicclass.h"
 #include "map/mapclass.h"
 #include "platform/com.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "techno/technoclass.h"
 
 #include <cstdint>
 
 DynamicVectorClass<WaveClass *> WaveClass::Array; // 0xA8EC38
+
+bool WaveClass::TablesMade = false;               // 0xB725CC
+short WaveClass::DistanceTable[300][300] = {};    // 0xB4669C
+short WaveClass::SineTable[500] = {};             // 0xB46254
+short WaveClass::SlowSineTable[496] = {};         // 0xB45E68
+int WaveClass::RadiusTable[13] = {};              // 0xB46648
+
+namespace {
+
+// sin(i * step) * 12 + 0.49 on the x87 (0x7ED8D8, 0x7EDB10), truncated
+// to a short (_ftol, mov %ax).
+short Wobble(int i, double step)
+{
+	double const angle = FPU::Chop_Multiply(static_cast<double>(i), step);
+	return static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::sin(angle), 12.0), 0.49)));
+}
+
+} // namespace
+
+// gamemd 0x75F020 WaveClass::MakeTables() (?)
+void WaveClass::MakeTables()
+{
+	TablesMade = true;
+	for (int y = 0; y < 300; ++y) {
+		for (int x = 0; x < 300; ++x) {
+			// imul / add in 32 bits, then fild: exact.
+			DistanceTable[y][x] = static_cast<short>(FPU::Ftol(Math::sqrt(static_cast<double>(x * x + y * y)))); // 0x4CAC40
+		}
+	}
+	for (int i = 0; i < 500; ++i) {
+		SineTable[i] = Wobble(i, 0.125); // 0x7F6DE0
+	}
+	for (int i = 0; i < 496; ++i) {
+		SlowSineTable[i] = Wobble(i, 0.1); // 0x7E3860
+	}
+	for (int i = 0; i < 13; ++i) {
+		RadiusTable[i] = 110 + 8 * i; // 0x6E, step 8, below 0xD6
+	}
+}
 
 // gamemd 0x763200 WaveClass::~WaveClass() (deleting)
 WaveClass::~WaveClass()

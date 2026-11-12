@@ -10,6 +10,7 @@
 #include "housetype/housetypeclass.h"
 #include "lighting/lightsourceclass.h"
 #include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particlesystemclass.h"
 #include "pending/seams_building.h"
@@ -292,7 +293,7 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		// The original calls through the null answer of a failed
 		// allocation; here nothing is switched on then.
 		if (LightSource != nullptr) {
-			Seam::LightSourceClass_Activate(LightSource, 0);
+			LightSource->Activate(false); // 0x554A60
 		}
 	}
 
@@ -392,14 +393,218 @@ bool BuildingClass::Unlimbo(CoordStruct const & coords, DirType facing)
 	return true;
 }
 
-// pending 0x455F10 BuildingClass::MarkBaseSpacing(bool) (?)
+// gamemd 0x455F10 BuildingClass::MarkBaseSpacing(bool) (?)
+// (Ghidra's FUN_00455F10. Named by behavior.)
 void BuildingClass::MarkBaseSpacing(bool cellsOnly)
 {
-	Pending::Call<void>(0x455F10, this, cellsOnly);
+	int const spacing = RulesClass::Instance->AIBaseSpacing; // +0x1460
+	int const width = Type->GetFoundationWidth() + spacing * 2;
+	int const height = Type->GetFoundationHeight(false) + spacing * 2;
+	int houseIndex = Owner->ArrayIndex; // +0x21C; +0x30
+	// The corner of the area: the building's cell less the spacing, each
+	// kept as a 16-bit number.
+	CellStruct const own = CellUnder(Location); // +0x9C
+	int const left = static_cast<short>(own.X - spacing);
+	int const top = static_cast<short>(own.Y - spacing);
+	int const right = left + width;
+	for (int x = left; x < right; ++x) {
+		for (int y = top; y < top + height; ++y) {
+			CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			cell->BaseSpacerOfHouses |= 1u << (static_cast<unsigned>(houseIndex) & 0x1F); // +0xDC
+		}
+	}
+
+	// The owner's base rectangle grows to hold the area. Quirk kept: a
+	// left column or top row of 0 counts as "not set yet".
+	BaseClass & base = Owner->Base; // +0x5700
+	if (base.BaseAreaX == 0) { // +0x54
+		base.BaseAreaX = left;
+	}
+	if (base.BaseAreaY == 0) { // +0x58
+		base.BaseAreaY = top;
+	}
+	int const oldX = base.BaseAreaX;
+	if (left < oldX) {
+		base.BaseAreaX = left;
+		base.BaseAreaWidth += oldX - left; // +0x5C
+	}
+	if (base.BaseAreaX + base.BaseAreaWidth < right) {
+		base.BaseAreaWidth = (left - base.BaseAreaX) + width;
+	}
+	int const oldY = base.BaseAreaY;
+	if (top < oldY) {
+		base.BaseAreaY = top;
+		base.BaseAreaHeight += oldY - top; // +0x60
+	}
+	if (base.BaseAreaHeight + base.BaseAreaY < height + top) {
+		base.BaseAreaHeight = (top - base.BaseAreaY) + height;
+	}
+	if (cellsOnly) {
+		return;
+	}
+
+	// The rim list: over the area and one cell more on the near sides, two
+	// on the far ones, a cell whose eight neighbours are all the owner's
+	// spacing cells leaves Cells_24, and a spacing cell with some (but not
+	// all) such neighbours joins it. A spacing cell with none, and a cell
+	// that is no spacing cell (-1), are left alone.
+	for (int x = left - 1; x < right + 2; ++x) {
+		for (int y = top - 1; y < height + top + 2; ++y) {
+			CellStruct const where{static_cast<short>(x), static_cast<short>(y)};
+			houseIndex = Owner->ArrayIndex;
+			int const neighbours = static_cast<int>(MapClass::Instance.GetCellAt(where)->GetBaseSpacerNeighbours(houseIndex)); // 0x486D90
+			DynamicVectorClass<CellStruct> & rim = Owner->Base.Cells_24; // +0x5720
+			if (neighbours == 0xFF) {
+				int const index = rim.FindItemIndex(where); // vector slot 4
+				if (index != -1) {
+					rim.RemoveItem(index); // inlined
+				}
+			} else if (neighbours > 0) {
+				if (rim.FindItemIndex(where) == -1) {
+					rim.AddItem(where); // inlined
+				}
+			}
+		}
+	}
 }
 
-// pending 0x452DC0 BuildingClass::BuildLaserFence(int) (?)
+// gamemd 0x4561F0 BuildingClass::UnmarkBaseSpacing() (?)
+// (Ghidra's FUN_004561F0. Named by behavior.)
+void BuildingClass::UnmarkBaseSpacing()
+{
+	int const spacing = RulesClass::Instance->AIBaseSpacing; // +0x1460
+	int const width = Type->GetFoundationWidth() + spacing * 2;
+	int const height = Type->GetFoundationHeight(false) + spacing * 2;
+	unsigned const bit = 1u << (static_cast<unsigned>(Owner->ArrayIndex) & 0x1F); // +0x21C; +0x30
+	CellStruct const own = CellUnder(Location); // +0x9C
+	int const left = static_cast<short>(own.X - spacing);
+	int const top = static_cast<short>(own.Y - spacing);
+	int const right = left + width;
+	for (int x = left; x < right; ++x) {
+		for (int y = top; y < top + height; ++y) {
+			CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			cell->BaseSpacerOfHouses &= ~bit; // +0xDC
+		}
+	}
+
+	// The other buildings within a further AIBaseSpacing put their own
+	// marks back (cells only).
+	for (int x = left - spacing; x < right + spacing * 2; ++x) {
+		for (int y = top - spacing; y < top + spacing * 2 + height; ++y) {
+			CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			BuildingClass * const other = static_cast<BuildingClass *>(cell->GetBuilding()); // 0x47C520
+			if (other == nullptr || other == this) {
+				continue;
+			}
+			BuildingTypeClass const * const type = other->Type; // +0x520
+			if (type->UndeploysInto != nullptr && type->ResourceGatherer) { // +0x408, +0x5EC
+				continue;
+			}
+			if (!other->IsStrange()) { // slot 32
+				other->MarkBaseSpacing(true); // 0x455F10
+			}
+		}
+	}
+
+	// The rim list, as MarkBaseSpacing keeps it; a cell with no spacing
+	// neighbours also leaves it and loses the owner's bit.
+	for (int x = left - 1; x < right + 2; ++x) {
+		for (int y = top - 1; y < top + height + 2; ++y) {
+			CellStruct const where{static_cast<short>(x), static_cast<short>(y)};
+			int const neighbours = static_cast<int>(MapClass::Instance.GetCellAt(where)->GetBaseSpacerNeighbours(Owner->ArrayIndex)); // 0x486D90
+			DynamicVectorClass<CellStruct> & rim = Owner->Base.Cells_24; // +0x5720
+			if (neighbours == 0xFF) {
+				int const index = rim.FindItemIndex(where); // vector slot 4
+				if (index != -1) {
+					rim.RemoveItem(index); // inlined
+				}
+			} else if (neighbours > 0) {
+				if (rim.FindItemIndex(where) == -1) {
+					rim.AddItem(where); // inlined
+				}
+			} else {
+				int const index = rim.FindItemIndex(where);
+				if (index != -1) {
+					rim.RemoveItem(index); // inlined
+				}
+				MapClass::Instance.GetCellAt(where)->BaseSpacerOfHouses &= ~bit;
+			}
+		}
+	}
+}
+
+// gamemd 0x452DC0 BuildingClass::BuildLaserFence(int) (?)
+// (Ghidra's FUN_00452DC0. Named by behavior; from the disassembly.)
 void BuildingClass::BuildLaserFence(int direction)
 {
-	Pending::Call<void>(0x452DC0, this, direction);
+	if (Unsorted::ScenarioInit != 0 || !Type->LaserFencePost) { // 0xA8E7AC; +0x16BE
+		return;
+	}
+	// The range is worked out as in RemoveLaserFence but only tested for
+	// being positive, which it always is: the walk below is not counted
+	// (quirk kept; FindLaserFencePost already found a post within range).
+	int range = Type->GuardRange >> 8; // +0x5B8
+	if (range <= 1) {
+		range = 1;
+	}
+	BuildingClass * const post = FindLaserFencePost(direction, false, -1);
+	if (post == nullptr || post->GetCurrentMission() == Mission::Selling) { // slot 97
+		return;
+	}
+	// The first building type that is a fence section.
+	int typeIndex = 0;
+	for (; typeIndex < BuildingTypeClass::Array.Count; ++typeIndex) { // 0xA83C6C, 0xA83C78
+		if (BuildingTypeClass::Array.Items[typeIndex]->LaserFence) { // +0x16BF
+			break;
+		}
+	}
+	if (typeIndex >= BuildingTypeClass::Array.Count) {
+		return;
+	}
+	CellStruct const & step = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+	CoordStruct centre;
+	CellStruct cell = CellUnder(*GetCoords(&centre)); // slot 18
+	if (range > 0) {
+		for (;;) {
+			cell.X = static_cast<short>(cell.X + step.X);
+			cell.Y = static_cast<short>(cell.Y + step.Y);
+			if (MapClass::Instance.GetCellAt(cell)->GetBuilding() == post) {
+				// The fence stands: the ore and the veins under it go, from
+				// this post's own cell up to the other post's.
+				cell = CellUnder(*GetCoords(&centre));
+				do {
+					CellClass * const under = MapClass::Instance.GetCellAt(cell);
+					if (under->GetContainedTiberiumIndex() != -1) {
+						under->ReduceTiberium(12);
+					}
+					if (under->OverlayTypeIndex == 0x7E) { // +0x44: veins
+						under->ReduceVeins(); // 0x486E30
+					}
+					cell.X = static_cast<short>(cell.X + step.X);
+					cell.Y = static_cast<short>(cell.Y + step.Y);
+				} while (MapClass::Instance.GetCellAt(cell)->GetBuilding() != post);
+				return;
+			}
+			// A section for the owner (the type's slot 35 with slot 15),
+			// placed on the cell's centre facing north (directions 0 and
+			// 4) or east (2 and 6).
+			BuildingTypeClass * const type = BuildingTypeClass::Array.Items[typeIndex];
+			ObjectClass * const section = type->CreateObject(GetOwningHouse());
+			CoordStruct const where{cell.X * 256 + 0x80, cell.Y * 256 + 0x80, 0};
+			unsigned const facing = (static_cast<unsigned>(direction) & 3) << 13;
+			DirType const dir = static_cast<DirType>((((facing >> 7) + 1) >> 1) & 0xFF);
+			// Deliberate change: a null answer of CreateObject counts as a
+			// section that could not be placed (the executable calls
+			// through it before its null test).
+			if (section == nullptr) {
+				break;
+			}
+			if (!section->Unlimbo(where, dir)) { // slot 54
+				delete section; // slot 8 with 1
+				break;
+			}
+		}
+	}
+	// A section that could not be placed takes the whole fence down again.
+	RemoveLaserFence(direction, false);
 }

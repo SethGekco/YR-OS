@@ -486,14 +486,12 @@ void Test_UnlimboPlaced()
 	type.FactoryPlant = true;
 	BuildingTypeClass * types[1] = {&type};
 	LentArray<BuildingTypeClass *> lentTypes(BuildingTypeClass::Array, types, 1);
-	int spacings = 0;
-	bool spacingFlag = true;
-	BuildingClass * spaced = nullptr;
-	Pending::Handler spacing(0x455F10, [&](BuildingClass * self, bool cellsOnly) {
-		++spacings;
-		spaced = self;
-		spacingFlag = cellsOnly;
-	});
+	// MarkBaseSpacing (0x455F10) is converted (wave 11b): its effect on the
+	// cells and the owner's base is checked instead of a handler.
+	int const oldSpacing = RulesClass::Instance->AIBaseSpacing;
+	RulesClass::Instance->AIBaseSpacing = 0;
+	int const rimBefore = house.Base.Cells_24.Count;
+	int const baseArea[4] = {house.Base.BaseAreaX, house.Base.BaseAreaY, house.Base.BaseAreaWidth, house.Base.BaseAreaHeight};
 	{
 		OnMap building;
 		Place(building, type, 5, 5);
@@ -512,7 +510,10 @@ void Test_UnlimboPlaced()
 		bool const placed = building.BuildingClass::Unlimbo(where, DirType::North);
 		Check("placed: TechnoClass's body put it on the map", placed && !building.InLimbo);
 		if (placed) {
-			Check("placed: the base spacing is asked for", spacings == 1 && spaced == &building && !spacingFlag);
+			unsigned const bit = 1u << (static_cast<unsigned>(house.ArrayIndex) & 0x1F);
+			Check("placed: the base spacing is marked (with the rim)",
+				(world.At(5, 5).BaseSpacerOfHouses & bit) != 0 && (world.At(6, 6).BaseSpacerOfHouses & bit) != 0
+				&& (world.At(7, 7).BaseSpacerOfHouses & bit) == 0 && house.Base.Cells_24.Count == rimBefore + 4);
 			Check("placed: the cells around count one more blocking neighbour",
 				world.At(4, 4).BlockedNeighbours == ring + 1 && world.At(6, 6).BlockedNeighbours == inside + 1
 				&& world.At(7, 7).BlockedNeighbours == 1 && world.At(8, 8).BlockedNeighbours == outside);
@@ -532,6 +533,12 @@ void Test_UnlimboPlaced()
 			Game::IsActive = false; // the fake's Limbo is a stub: the map is reset below
 		}
 	}
+	house.Base.Cells_24.Count = rimBefore;
+	house.Base.BaseAreaX = baseArea[0];
+	house.Base.BaseAreaY = baseArea[1];
+	house.Base.BaseAreaWidth = baseArea[2];
+	house.Base.BaseAreaHeight = baseArea[3];
+	RulesClass::Instance->AIBaseSpacing = oldSpacing;
 	house.Type = nullptr;
 	Game::IsActive = oldActive;
 	SessionClass::Instance.GameMode = oldMode;

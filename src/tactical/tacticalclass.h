@@ -91,6 +91,48 @@ public:
 	// TacticalSelectables, 500 entries at 0xB0CEC8).
 	static TacticalSelectableStruct TacticalSelectables[500]; // 0xB0CEC8
 
+	// YRpp SetTacticalPosition: centres the view on `coords`. The map
+	// pixel of the position is X = (x * 60 / 2 + y * -60 / 2) / 256 and
+	// Y = (x * 30 / 2 + y * 30 / 2) / 256 - AdjustForZ(z), every division
+	// toward zero; ClampTacticalPos keeps it over the visible map, and the
+	// clamped point is taken unless Unsorted::ArmageddonMode is set. Both
+	// TacticalCoord1 and TacticalCoord2 take the point, UpdateViewOrigin
+	// follows, and Redrawing is set.
+	void SetTacticalPosition(CoordStruct const * coords);
+
+	// (?) The view jumps to the player's base: to the last-listed
+	// construction yard of the player's (the search stops at a primary
+	// one; buildings in limbo skipped), else to a vehicle of the player's
+	// of a [General] BaseUnit type when the player owns units (the
+	// last-listed one), else to the base center (HouseClass::
+	// GetBaseCenterCoords) unless that is (0, 0, 0) or (128, 128, 0),
+	// else to the last-listed other building; nothing when none of these
+	// is found. Then, while a building is being placed, the display's
+	// 0x4A91B0 is asked with the cell (0, 0); the object to follow is
+	// cleared and a redraw requested (mode 1). Not a member in the
+	// executable (no object). Named by behavior.
+	static void JumpToPlayerBase();
+
+	// (?) Moves `point` (a view centre in map pixels) into the range the
+	// visible map allows and answers whether it had to. Left edge:
+	// view width / 2 + (VisibleRect.X * 2 - MapRect.Width) * 30; right:
+	// left + VisibleRect.Width * 60 - view width; top: (MapRect.Width - 5
+	// + VisibleRect.Y * 2) * 15 + view height / 2; bottom: top +
+	// (VisibleRect.Height * 60 + 270) / 2 - view height (the view is
+	// DSurface::ViewBounds). A point above the top is moved down before
+	// one below the bottom is looked at, likewise left before right, so
+	// with a view larger than the map the top and left edges win. Reads
+	// nothing of `this`. Named by behavior.
+	bool ClampTacticalPos(Point2D * point) const;
+
+	// (?) The view's corner follows its centre: TacticalPos is
+	// TacticalCoord1 less half of view_bound's size, and
+	// ContainingMapCoords becomes the cell (IsoTransformMatrix applied to
+	// the corner moved 60 pixels left and 30 up, truncated, / 256) with
+	// view width / 60 + 2 by view height / 15 + 4 cells. Named by
+	// behavior.
+	void UpdateViewOrigin();
+
 	// The on-screen rise of a height in leptons: height * HeightToPixelFactor
 	// + 0.5, plus one more pixel from 728 leptons (a cell height is 104)
 	// up, truncated. A __fastcall static in the original (height in ECX).
@@ -221,6 +263,7 @@ public:
 	WideChar ScreenText[64] = {}; // +0x24
 	int EndGameGraphicsFrame = 0; // +0xA4
 	Point2D TacticalPos;          // +0xB0 the view's top-left on the map, in pixels
+	double ZoomInFactor = 1.0;    // +0xC0  YRpp name; 1.0 from the constructor 0x6D1C20; the ZoomIn / ZoomOut trigger actions store the rules factor or 1.0
 	Point2D Point_C8{};           // +0xC8  YRpp's name: where a move of the view started (FocusOn)
 	Point2D Point_D0{};           // +0xD0  YRpp's name: where it is going
 	float field_D8 = 0.0f;        // +0xD8  YRpp's name: the fraction of the way taken per step (?)
@@ -228,6 +271,8 @@ public:
 	int VisibleCellCount = 0;     // +0xE0
 	CellClass * VisibleCells[800] = {}; // +0xE4 the cells RegisterCellAsVisible noted
 	Point2D TacticalCoord1{};     // +0xD64
+	Point2D TacticalCoord2{};     // +0xD74  YRpp's name: SetTacticalPosition stores the same point here
+	RectangleStruct ContainingMapCoords{}; // +0xD80  YRpp's name: the corner cell of the view and its size in cells (UpdateViewOrigin)
 	LTRBStruct Band{};            // +0xD90 the selection band's corners
 	int SelectableCount = 0;      // +0xDB0 entries of TacticalSelectables in use
 	bool Redrawing = false;       // +0xD7D set while redrawing (MapClass::RedrawSidebar sets it)

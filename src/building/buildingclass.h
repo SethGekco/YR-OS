@@ -13,6 +13,7 @@ class FactoryClass;
 class FoggedObjectClass;
 class LightConvertClass;
 class LightSourceClass;
+struct Matrix3D;
 struct SHPStruct;
 class BuildingTypeClass;
 class InfantryClass;
@@ -107,9 +108,29 @@ public:
 	// is a voxel, 16 less for a gate.
 	int GetYSort() const override;
 
-	// Slot 55 (+0xDC). Pure: BuildingClass's body (0x44EBF0) is not
-	// converted.
-	void Disappear(bool permanently) override = 0;
+	// Slot 55 (+0xDC). For good (`permanently`): the building's factory
+	// abandons its production and is deleted; then, with an owner, each
+	// primary factory of the owner for the building's Factory kind (for a
+	// construction yard the five building ones, otherwise
+	// HouseClass::GetPrimaryFactory with Naval) whose object no other
+	// building of the owner can produce (FindFactory while this one counts
+	// as InLimbo) has that production abandoned (HouseClass 0x4FAA10); every
+	// link is told NotifyUnlink. Otherwise only the links that are not the
+	// owner's allies are told (all of RadioLinks' capacity). Then
+	// ObjectClass's body.
+	void Disappear(bool permanently) override;
+
+	// (?) What a destroyed building leaves behind (called from 0x4400E5
+	// and from ReceiveDamage at 0x4426A2). When the type gives a rubble
+	// image (GetRubbleImage: LeaveRubble), every cell of the foundation
+	// (no bib) is redrawn and gets overlay 239 (0xEF) and no Rubble, its
+	// attributes and zones worked out again and its targeting cleared;
+	// then the origin cell (under the render coordinates) gets Rubble =
+	// Type and the union of its containing and shape rectangles, made
+	// relative to the view, is registered dirty, and the cell marked
+	// visible. A type with CrateBeneath then places a crate there: money
+	// (0) with CrateBeneathIsMoney, otherwise powerup 0x14.
+	void AfterDestruction();
 
 	// Slot 60 (+0xF0): marks the cell under `coords` as holding a building
 	// (bit 0x80 of its OccupationFlags). Slot 60 of ObjectClass's vtable is
@@ -212,6 +233,26 @@ public:
 	// the type's Factory kind is looked at again.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 53 (+0xD4): takes the building off the map. A building on the
+	// map with a type first: its eight damage fires go, a building that
+	// was placed takes its share off the owner's counts (ore purifiers,
+	// airport docks, hospital and repair-bay heal steps; none below zero),
+	// a fence post takes its fences down, and outside scenario set-up the
+	// sensor and disguise-detector ranges go and the base spacing is
+	// unmarked (0x4561F0; not for a deployed harvester or a strange
+	// building). Outside an active game that is all: true, without
+	// TechnoClass's body. Otherwise the walls beside a wall tower join up
+	// again (and an undamaged one is damaged by 200), as do the walls at the
+	// ends of a gate, the blocking count of the footprint and its ring
+	// drops (not for a type that becomes a tile), the tactical view redraws
+	// the building's rectangle, the spotlight goes, and the owner's factory
+	// count, tech tree, centre, sidebar (the player's building) and base
+	// plan (0x50A490) are told. Then, in every case, TechnoClass's body
+	// (0x6F6AC0) answers; the owner acquires a threat node again when one
+	// of the upgrades was one, and looks at its production of the type's
+	// Factory kind again. A fence post outside scenario set-up ends dark.
+	bool Limbo() override;
+
 	// Slots 293 and 294 (+0x494, +0x498): the radar starts (stops) showing
 	// the building on every pixel of its foundation's pixel list (RadarClass
 	// 0x656580) around RadarPosition, and IsRadarTracked says which.
@@ -222,9 +263,44 @@ public:
 	// nothing left, the planter forgotten) before TechnoClass's body.
 	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
 
-	// Slot 101 (+0x194). Pure: BuildingClass's body (0x43C2D0, 2,959
-	// bytes) is not converted.
-	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+	// Slot 101 (+0x194): the building's answers to its radio. TechnoClass's
+	// body (0x6F4AB0, a pending seam) is asked first or last for most
+	// commands, its answer often dropped:
+	// - NotifyUnlink (3): the idle state (BeginMode(1)); positive.
+	// - NotifyUnloaded (8): a repair bay or bunker whose sender is still
+	//   within 384 leptons answers positive at once; otherwise a weapons
+	//   factory, repair bay or bunker tells it to run away (23).
+	// - 11 (construction starts): the Repair mission queued; positive.
+	// - 12 (construction done): unless selling, Guard queued and a
+	//   construction yard swaps its build animations for Production.
+	// - RequestRedraw (13): a weapons factory answers positive itself.
+	// - 14 (docking): with power, a docker is linked and sent where it
+	//   belongs: a helipad's pad, a refinery's or weeder's dock cell (3
+	//   east, 1 south of the corner), a hospital's or armory's own cell.
+	// - 15 (may I enter?): for an allied, powered building that is neither
+	//   built nor sold: absorbers by kind, size and room; grinders; bunkers
+	//   and repair bays by kind; hospitals and armories (infantry not
+	//   controlling or controlled, the building's Ammo set); helipads
+	//   (aircraft); refineries and weeders (an empty one, for harvesters or
+	//   weeders). Water and land do not mix unless the visitor is
+	//   amphibious.
+	// - 16 (are you a refinery?): an own, placed, empty refinery, repair
+	//   bay or weeder with a free link.
+	// - 21 (I'm in): absorbers say yes; repair bays, reloaders, hospitals,
+	//   armories and bunkers start Repair (the visitor sleeps); a refinery
+	//   sends the visitor to Unload.
+	// Everything else is TechnoClass's.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
+
+	// YRpp's name: the building's state animation (YRpp BStateType: 0
+	// construction, 1 idle, 2 active, ...) becomes `state`; while one
+	// plays, a state other than construction waits in QueueBState unless
+	// the scenario is being set up. During setup the idle and the four
+	// active animations start as well (damaged or garrisoned names when
+	// so). The state's first frame and frame time (scaled by the game
+	// speed for a Normalized type, construction excepted) restart
+	// Animation.
+	void BeginMode(int state);
 
 	// Slot 171 (+0x2AC): a firing garrison (slot 256) counts as armed;
 	// otherwise TechnoClass's test.
@@ -284,9 +360,18 @@ public:
 	// archive target (a rally point); TechnoClass's body does nothing.
 	void SetDestination(AbstractClass * destination, bool unknown) override;
 
-	// Slot 292 (+0x490). Pure: BuildingClass's body (0x458A80, 809 bytes)
-	// is not converted.
-	bool ForceCreate(CoordStruct & coord, unsigned unknown) override = 0;
+	// Slot 292 (+0x490), YRpp ForceCreate: puts the building on the map at
+	// `coord` facing `facing` whatever stands there. Each footprint cell
+	// (slot 66, from the cell of `coord`) loses its overlay (with its data
+	// and rubble type), and its objects are taken off (Limbo); anything
+	// that is no techno, or a building, stops it: what was taken off goes
+	// back to its own Location and the answer is false (the overlays stay
+	// removed). Then the building is unlimboed; when that fails it is
+	// removed (UnInit), the objects go back, false. Otherwise each object
+	// taken off, the last first, stands on the centre of the nearest free
+	// cell to its own (NearByLocation as its type's SpeedType, any zone,
+	// Normal, bridges allowed) facing north, or is removed; true.
+	bool ForceCreate(CoordStruct & coord, unsigned facing) override;
 
 	// Slots of TechnoClass's and ObjectClass's vtables that
 	// src/techno/technoclass.h and src/object/objectclass.h do not declare
@@ -357,9 +442,28 @@ public:
 	// BuildingClass's own slot 313 (Draw) unless the building is fogged;
 	// the answer is true either way.
 	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
-	// Slot 313 (+0x4E4), one of BuildingClass's own (YRpp: Draw). Pure:
-	// the body (0x43DA80) is not converted.
-	virtual void Draw(Point2D const & point, RectangleStruct const & rect) = 0;
+	// Slot 313 (+0x4E4), one of BuildingClass's own (YRpp: Draw): what
+	// goes on top of the building's picture at `point`, cut to `rect`.
+	// While a unit drives out (Unload) of a tethered building, every linked
+	// object that is on the map and not a building is drawn at its screen
+	// position (DrawIt), unless fog of war is on and its position or its
+	// destination is fogged. The door (DoorAnim) is drawn at the stage of
+	// the unload transition (DoorStages, the damaged set after the first
+	// with DamagedDoor), and a closed door asks for a redraw. A type whose
+	// turret animation is a voxel (TurretAnimIsVoxel) draws, unless it is
+	// being built up or sold (and not Artillary), its turret and barrel
+	// voxels turned by the facings (the barrel before or after the turret
+	// by the facing's quarter), at the turret animation's position, lit by
+	// the cell and tinted for an airstrike or a force shield (none when
+	// shrouded); with BarrelAnimIsVoxel only the barrel
+	// (GetVoxelBarrelOffsetMatrix), the turret animation drawn behind or
+	// in front of it.
+	virtual void Draw(Point2D const & point, RectangleStruct const & rect);
+	// (?) YRpp's name. The barrel voxel's transform for BarrelAnimIsVoxel:
+	// moved to the building's pivot, turned by the facing, moved to the
+	// rotate pivot, pitched by the barrel's facing, moved to the pitch
+	// pivot and scaled by VoxelBarrelScale; written to `result`.
+	Matrix3D * GetVoxelBarrelOffsetMatrix(Matrix3D * result);
 	// Slot 91 (+0x16C). Pure: BuildingClass's body (0x442230) is not
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
@@ -373,13 +477,39 @@ public:
 	// house.
 	bool IsReadyToCloak() const override;
 	// Slot 245 (+0x3D4). Pure: BuildingClass's body (0x448260) is not
-	// converted.
+	// converted; it needs HouseClass::CapturedBuildings (+0x4368, the
+	// UnitTrackerClass after the killed-type trackers), which it counts in
+	// game mode 4. Its helpers RemoveLastUpgrade (0x451690) and
+	// RemoveLaserFences (0x452A40) are converted.
 	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
 	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
 	// building does once it stands on the map (`captured` for one that
-	// changed hands). Pure: the body (0x445F80, 4160 bytes) is not
-	// converted; map action 0x6E4200 calls it after ForceCreate.
-	virtual void Place(bool captured) = 0;
+	// changed hands; map action 0x6E4200 calls it after ForceCreate).
+	// Nothing for a building placed before unless captured. A type that
+	// produces cash starts its timer. The first time: the state
+	// animations start (a refinery's by how full it is, four steps of
+	// Storage, which StorageFilledSlots notes; otherwise Idle and Active
+	// (garrisoned pictures when occupied), ActiveTwo to ActiveFour), the
+	// owner counts its ore purifiers, self-healing and helipad docks (the
+	// sidebar's tab 3 is repainted soon), the superweapon's Super (or,
+	// charged to under 15 frames, SuperThree) animation plays, a turret
+	// picture is put up (a wall tower's by WallTowerTurret, "_B" on) and
+	// faces the building's way, the light is made and switched on, a
+	// fence post puts up its fences, sensors and disguise detectors start
+	// and the building is ready to commence. Then: a Powered type's
+	// animations power down; a RevealToAll building of another player
+	// shows itself (sight for the current player, the area around it,
+	// unless captured) and the radar marks a superweapon detected; a
+	// building of neither the player nor an ally (outside a campaign, with
+	// launches not muted) has EVA announce its superweapon; a naval
+	// factory without a rally point sets one near the water; the owner
+	// rechecks its tech tree, power and radar; a gap generator starts.
+	// Unless captured or during setup (or in Armageddon mode), a building
+	// with a FreeUnit gets it (a human's only when it cost more than the
+	// type's price) south of its centre or nearby, harvesting; a unit
+	// that fits nowhere is refunded. A HoverPad gets the rules' first pad
+	// aircraft, linked to it, unless SeparateAircraft.
+	virtual void Place(bool captured);
 	// Slots 317 and 318 (+0x4F4, +0x4F8), YRpp's names: a building counts
 	// its sensors, for its owner, on (and off) the cells around `cell`
 	// (walked like the disguise detector's, below), and every unit,
@@ -443,6 +573,15 @@ public:
 	// Deletes the animation in a slot (All: every slot) and clears it.
 	void DestroyNthAnim(BuildingAnimSlot slot);
 
+	// (?) Takes the last placed upgrade off: false when there is none.
+	// An ordinary upgrade loses its slot's animation (Upgrade1 + level - 1)
+	// and one level; a turret upgrade (the type's Turret: a wall tower's
+	// gun) loses the Turret animation and every level, and the wall
+	// tower's turret goes back to none (-1). An upgrade granting a
+	// superweapon makes the owner recheck which of its superweapons are
+	// out of reach (HouseClass 0x50AF10). Named by behavior.
+	bool RemoveLastUpgrade();
+
 	// Starts the animation type `animName` in `slot`, at the type's
 	// position for the slot (BuildingAnim[slot].Position through
 	// TacticalClass::PixelToCoords, added to slot 43), delayed by
@@ -487,6 +626,20 @@ public:
 	// SuperThree leaves the SuperLowPower animation behind. Named by
 	// behavior.
 	void PowerDownAnims();
+	// (?) The reverse when the power comes back: the SuperLowPower
+	// animation goes; a Powered animation runs again (AnimClass::PowerUp);
+	// a missing PoweredLight one is played again once the building is on
+	// the map (not the Special one of an IsAnimDelayedFire type); a
+	// PoweredEffect one PowerDownAnims remembered is played again and
+	// forgotten. Named by behavior.
+	void PowerUpAnims();
+	// (?) Brings the power-dependent parts in line with IsPowerOnline
+	// (slot 212), as after a change of owner or power: the owner's
+	// PowersUnit registration, the cloak a generator gives, a gap
+	// generator's gap, the Powered animations (when the type drains power)
+	// and the PoweredSpecial ones; without power also the mind-controlled
+	// units and a held locomotor go. Named by behavior.
+	void UpdatePowerState();
 
 	// Switches the building's extras on (YRpp's names): StuffEnabled, the
 	// light source (LightSourceClass::Activate), a laser fence post's
@@ -519,11 +672,58 @@ public:
 	// around the building for the owner and widens the owner's base
 	// rectangle. Named by behavior; called by Unlimbo.
 	void MarkBaseSpacing(bool cellsOnly);
+	// (?) The reverse, for Limbo: the owner's bit leaves the base-spacing
+	// cells of the area (AIBaseSpacing around the foundation); every other
+	// building within a further AIBaseSpacing (not a deployed harvester,
+	// UndeploysInto with ResourceGatherer, nor IsStrange) marks its own
+	// area again (cells only); then over the area and one cell more on the
+	// near sides, two on the far ones, the owner's rim list (Base.Cells_24)
+	// is brought up to date: a cell with all eight neighbours spacing
+	// cells leaves it, one with some joins it, and one with none leaves it
+	// and loses the owner's bit. Named by behavior.
+	void UnmarkBaseSpacing();
 
 	// (?) 0x452DC0, behind a pending seam: builds the fence sections from
 	// this post to the owner's post in `direction`. Named by behavior;
 	// called by Unlimbo.
 	void BuildLaserFence(int direction);
+
+	// The garrison dies (YRpp's name). With `killer` (an assaulting
+	// soldier's side) each occupant, last first, shows the AssaultAnim of
+	// the killer's weapon 0 at its muzzle position (the type's
+	// MuzzleFlash through TacticalClass::ApplyMatrix_Pixel, added to slot
+	// 43; the animation is drawn 200 nearer), is put on the killer's
+	// record (slot 56) and removed (UnInit); without one the occupants are
+	// just removed. Then nobody fires, the list is emptied at its old
+	// capacity and the cell's threat is counted again.
+	void KillOccupants(TechnoClass * killer);
+
+	// (?) The garrison leaves: nothing for an empty building. A free cell
+	// (slot 107 of the first occupant) is looked for around the footprint:
+	// down the column past its far side, then back along the row past its
+	// bottom, then along the row before it, then down the column before
+	// it. With none, the occupants die (KillOccupants(null)) unless
+	// `force`, which uses the footprint's own last cell. Every occupant,
+	// last first, is put there (slot 54, with ScenarioInit raised) or
+	// removed when that fails; one that got out forgets its target and its
+	// garrison orders (a human player's), scatters from the building's
+	// centre and, with `hunt`, leaves its team and goes hunting. The list
+	// is emptied as in KillOccupants. Named by behavior.
+	void EjectOccupants(bool hunt, bool force);
+
+	// Sends this factory's rally point toward `cell`: the nearest free
+	// cell to it (MapClass::NearByLocation, one cell, any overlay, bridges
+	// allowed, on the bridge level when `cell` has a bridge) for what the
+	// factory makes (an aircraft factory: Winged in the Fly zone; a naval
+	// one: Amphibious, AmphibiousCrusher; otherwise on foot, Normal; the
+	// zone of the building's own cell) goes out as an Archive event (this
+	// building and that cell) on EventClass::OutList, unless the queue is
+	// full. With no such cell, a human's construction yard in a
+	// multiplayer game with MCVRedeploy that nobody mind-controls sends its
+	// own cell instead, and that is all. Otherwise, with `playEffect`, the
+	// current player's own factory (neither a construction yard nor a
+	// ResourceDestination) says "EVA_NewRallyPoint".
+	void SetRallypoint(CellStruct const * cell, bool playEffect);
 
 	// (?) `object` as a building: itself when its kind is Building, else
 	// null (also for null). The executable's out-of-line copy of the cast.
@@ -616,6 +816,14 @@ public:
 	// with `explode` blown up ([CombatDamage] C4Warhead for its own
 	// health). Anything else in the way ends the walk. Named by behavior.
 	void RemoveLaserFence(int direction, bool explode);
+
+	// (?) A laser fence post taking down its fences: outside scenario
+	// setup, in each of the four directions (north, east, south, west)
+	// whose neighbouring cell holds a section of the owner's (by house
+	// index) lying that way, the direction's bit (1, 2, 4, 8) is set in
+	// LaserFenceFrame and the fence removed (RemoveLaserFence), blown up
+	// when `mode` is 1. Named by behavior.
+	void RemoveLaserFences(int mode);
 
 	// (?) The fence section on `cell` goes: the post at the end its
 	// facing points to takes down the fence back to it (RemoveLaserFence);

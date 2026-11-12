@@ -478,30 +478,19 @@ address	size	vtable	slot	instantiation	element	reference	declared	header	member	
 0x5eee90	38	0x7eef70	4	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bb90	no	-	DynamicVectorClass::FindItemIndex	-	-	4	-	-	-
 0x5eeec0	73	0x7eef50	0	VectorClass<MultiMission const*>	MultiMission const*	0x40bc60	no	-	VectorClass::~VectorClass	-	-	4	-	-	-
 0x5eef10	73	0x7eef70	0	DynamicVectorClass<MultiMission const*>	MultiMission const*	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	4	-	-	-
-0x627d80	42	0x7ef750	3	DynamicVectorClass<HSVClass>	HSVClass	0x40b640	no	-	DynamicVectorClass::Clear	-	-	3	-	-	-
-0x627db0	35	0x7ef750	5	DynamicVectorClass<HSVClass>	HSVClass	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	3	-	-	-
-0x627de0	37	0x7ef7f0	6	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::GetItem	-	-	3	-	0x7ef750:6	-
-0x6281f0	77	0x7ef7f0	1	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::operator==	-	-	3	-	0x7ef750:1	-
-0x6282e0	242	0x7ef7f0	2	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::SetCapacity	-	-	3	-	-	-
-0x6283e0	39	0x7ef7f0	3	VectorClass<HSVClass>	HSVClass	0x40ba50	no	-	VectorClass::Clear	-	-	3	-	-	-
-0x628410	83	0x7ef7f0	4	VectorClass<HSVClass>	HSVClass	differs	no	-	VectorClass::FindItemIndex	-	-	3	-	-	-
-0x628470	35	0x7ef7f0	5	VectorClass<HSVClass>	HSVClass	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	3	-	-	-
-0x6284a0	248	0x7ef750	2	DynamicVectorClass<HSVClass>	HSVClass	differs	no	-	DynamicVectorClass::SetCapacity	-	-	3	-	-	-
-0x6285a0	67	0x7ef750	4	DynamicVectorClass<HSVClass>	HSVClass	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	3	-	-	-
+0x627de0	37	0x7ef7f0	6	VectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	VectorClass::GetItem	-	HSVColor	3	src/color/colorstruct.cpp	0x7ef750:6	-
+0x6281f0	77	0x7ef7f0	1	VectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	VectorClass::operator==	-	HSVColor	3	src/color/colorstruct.cpp	0x7ef750:1	-
+0x6282e0	242	0x7ef7f0	2	VectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	VectorClass::SetCapacity	-	HSVColor	3	src/color/colorstruct.cpp	-	-
+0x628410	83	0x7ef7f0	4	VectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	VectorClass::FindItemIndex	-	HSVColor	3	src/color/colorstruct.cpp	-	-
+0x6284a0	248	0x7ef750	2	DynamicVectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	DynamicVectorClass::SetCapacity	-	HSVColor	3	src/color/colorstruct.cpp	-	-
+0x6285a0	67	0x7ef750	4	DynamicVectorClass<HSVClass>	HSVClass	differs	yes	src/color/colorstruct.h	DynamicVectorClass::FindItemIndex	-	HSVColor	3	src/color/colorstruct.cpp	-	-
 0x628690	163	0x7ef770	0	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	260	-	-	-
-0x628760	73	0x7ef7f0	0	VectorClass<HSVClass>	HSVClass	0x40bc60	no	-	VectorClass::~VectorClass	-	-	3	-	-	-
-0x6287b0	73	0x7ef750	0	DynamicVectorClass<HSVClass>	HSVClass	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	3	-	-	-
-0x628800	42	0x7ef770	3	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	260	-	-	-
-0x628830	36	0x7ef770	5	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	260	-	-	-
 0x628860	50	0x7ef7d0	6	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::GetItem	-	-	260	-	0x7ef770:6	-
 0x6288a0	79	0x7ef7d0	1	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::operator==	-	-	260	-	0x7ef770:1	-
 0x6288f0	332	0x7ef7d0	2	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::SetCapacity	-	-	260	-	-	-
-0x628a40	39	0x7ef7d0	3	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40ba50	no	-	VectorClass::Clear	-	-	260	-	-	-
 0x628a70	86	0x7ef7d0	4	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	VectorClass::FindItemIndex	-	-	260	-	-	-
-0x628ad0	36	0x7ef7d0	5	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40b6d0	no	-	VectorClass::GetItemIndex	-	-	260	-	-	-
 0x628bb0	339	0x7ef770	2	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::SetCapacity	-	-	260	-	-	-
 0x628d80	70	0x7ef770	4	DynamicVectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	differs	no	-	DynamicVectorClass::FindItemIndex	-	-	260	-	-	-
-0x628e80	73	0x7ef7d0	0	VectorClass<HashObject<HashString, SchemeNode*>>	HashObject<HashString, SchemeNode*>	0x40bc60	no	-	VectorClass::~VectorClass	-	-	260	-	-	-
 0x645b10	73	0x7f022c	0	DynamicVectorClass<RGBClass>	RGBClass	0x40bc60	no	-	DynamicVectorClass::~DynamicVectorClass	-	-	3	-	-	-
 0x658890	42	0x7f042c	3	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40b640	no	-	DynamicVectorClass::Clear	-	-	16	-	-	-
 0x6588c0	27	0x7f042c	5	DynamicVectorClass<HashObject<RadarTrackingStruct, TechnoClass*>>	HashObject<RadarTrackingStruct, TechnoClass*>	0x40b6d0	no	-	VectorClass::GetItemIndex	copy	-	16	-	-	-

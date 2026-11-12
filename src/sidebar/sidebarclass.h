@@ -3,9 +3,13 @@
 #include "abstract/abstractclass.h"
 #include "runtime/structures.h"
 #include "stage/stageclass.h"
+#include "ui/controlclass.h"
+#include "ui/shapebuttonclass.h"
 
 class FactoryClass;
 class TechnoClass;
+class TechnoTypeClass;
+struct StripClass;
 
 // One cameo of a sidebar strip: what can be built there and how far its
 // production is. 0x34 bytes. Names and offsets from YRpp's SidebarClass.h
@@ -23,6 +27,19 @@ struct BuildType
 	// memory held.
 	void Construct();
 
+	// Whether a cameo of kind `kind1` and type index `index1` goes before
+	// one of `kind2` / `index2` in a strip (YRpp: SortsBefore, __stdcall).
+	// Nothing goes after an empty slot (kind2 None). Two superweapons:
+	// the shorter RechargeTime first, then the UI names compared (wcscmp,
+	// ties go first). Two technos: those whose AIBasePlanningSide is the
+	// player's side first; then ground units (neither ConsideredAircraft
+	// nor Naval, counted only for unit and aircraft types) before
+	// aircraft before naval, a superweapon before any techno; within a
+	// group the lower TechLevel, then the lower cost for the player (slot
+	// 33), then the UI names. Both types are looked up
+	// (TechnoTypeClass::GetByTypeAndIndex) whatever the kinds.
+	static bool SortsBefore(AbstractType kind1, int index1, AbstractType kind2, int index2);
+
 	int ItemIndex = -1;                           // +0x00
 	AbstractType ItemType = AbstractType::None;   // +0x04
 	bool IsAlt = false;                           // +0x08  set on buildings that go on tab 2
@@ -38,6 +55,17 @@ struct StripClass
 {
 	// (?) Whether the strip lists anything. Named by behavior.
 	bool HasCameos() const;
+
+	// (?) Puts a cameo of kind `kind` and type index `index` into the
+	// list, before the first slot it sorts before (BuildType::SortsBefore,
+	// the slot just past the old end included), the slots from there on
+	// moving down one. CameoCount goes up first and stays up even when no
+	// slot is found (the slot past the end holds a cameo that sorts
+	// first). The new slot gets the kind and index, IsAlt from
+	// ObjectTypeClass::IsBuildCat5 for a building type, no factory, its
+	// progress at 0 with the timer started this frame and no rate, and no
+	// flash. Named by behavior.
+	void AddCameo(AbstractType kind, int index);
 
 	StageClass Progress;             // +0x00
 	bool AllowedToDraw = false;      // +0x1C  prevents redrawing while the list is laid out
@@ -112,6 +140,72 @@ public:
 	// it for the player at this computer.
 	bool SetCameoFactory(FactoryClass * factory, AbstractType kind, int index);
 
+	// (YRpp: AddCameo) Adds a cameo of kind `kind` and type index `index`
+	// to the tab it belongs in (GetObjectTabIdx's rule, inlined). False,
+	// with nothing done, in Armageddon mode, for a kind of no tab, a tab
+	// with more than 75 cameos or a cameo already listed. Otherwise: EVA
+	// announces new construction options outside scenario start (and not
+	// for a SuperWeapon kind), the strip takes the cameo (StripClass::
+	// AddCameo) and is flagged, the tab button is enabled, the scroll
+	// buttons updated when that tab shows, the map object's slot 54
+	// (TabClass::Activate) is called with 1, and when no tab had cameos
+	// before, the first tab that has one now is switched to (as SetTab
+	// does). The sidebar is flagged and a redraw requested (mode 0).
+	bool AddCameo(AbstractType kind, int index);
+
+	// (YRpp: SetTab) Shows tab `tab`: nothing when it shows already.
+	// Otherwise the old tab's button is turned off, its strip stops
+	// drawing and its 60 select buttons leave the map's button list; the
+	// new tab's button is turned on, its strip draws and its first
+	// VisibleCameoSlots() select buttons are put on the list (each taken
+	// out of whatever list it was in first); the scroll buttons are
+	// updated and the sidebar background flagged. YRpp says it answers
+	// an int; the register holds nothing meant (void here).
+	void SetTab(int tab);
+
+	// (?) Enables both scroll buttons when the showing tab lists more
+	// cameos than VisibleCameoSlots() (for the observer: when four times
+	// the word at 0x884CF8 is more), disables them otherwise. Named by
+	// behavior.
+	void UpdateScrollButtons();
+
+	// (?) How many cameos a strip shows: two per 50-pixel row of the
+	// sidebar below the part at the top (StripTop, and 0x12 or, for the
+	// Allied player side, 0x1A pixels more) less 7. Does not read the
+	// object. Named by behavior.
+	static int VisibleCameoSlots();
+
+	// (?) Makes the cameo of `type` flash for `frames` frames: the type's
+	// index in its class's array (infantry, units, aircraft, buildings,
+	// in that order; nothing for a type in none of them) picks the first
+	// of the tab's 75 slots with that ItemIndex (the kind is not
+	// compared; empty slots past CameoCount are searched too). The frame
+	// at +0x53A0 is set to one past the flash's end even when no slot
+	// matches; nothing at all for a kind of no tab. Named by behavior.
+	void FlashCameo(TechnoTypeClass * type, int frames);
+
+	// The four tab buttons (YRpp: TabButtons).
+	static ShapeButtonClass TabButtons[4]; // 0xB07C48
+
+	// (?) The height of the sidebar above the strips, in pixels. Named by
+	// behavior.
+	static int StripTop; // 0xB0B4F8
+
+	// (?) What the observer's scroll buttons compare: four cameos per
+	// unit. Named by behavior.
+	static int ObserverRowCount; // 0x884CF8
+
+	// Read by AddCameo when no tab has cameos (+0x5394/+0x5398 are set).
+	static int unknown_B0B478; // 0xB0B478
+
+	// (?) Set when a strip's cameos changed or the mouse entered or left
+	// a select button. Named by behavior.
+	static bool CameosChanged; // 0x884B8F
+
+	// (?) Set when the showing strip changed or the mouse entered or left
+	// a select button. Named by behavior.
+	static bool ActiveStripChanged; // 0xB0B518
+
 	StripClass Tabs[4];                         // +0x1544
 	unsigned unknown_5394 = 0;                  // +0x5394
 	unsigned unknown_5398 = 0;                  // +0x5398
@@ -136,6 +230,11 @@ public:
 	// 0). The trigger actions that start, stop or change the mission
 	// timer call it. Named by behavior.
 	void PingMissionTimer();
+
+	// Slot 54 (+0xD8) of the map object's vtable (YRpp: SidebarClass::
+	// Activate, TabClass's override): shows or hides the sidebar. A
+	// pending seam (it needs SidebarClass's 0x6A7D70).
+	bool Activate(int control);
 
 	bool ThumbActive = false;         // +0x5544
 	bool MissionTimerPinged = false;  // +0x5545
@@ -166,4 +265,40 @@ public:
 	bool unknown_byte_5558 = false;   // +0x5558
 	bool unknown_byte_5559 = false;   // +0x5559
 	bool unknown_byte_555A = false;   // +0x555A  cleared by CancelBand
+};
+
+// One cameo button of a strip (RTTI SidebarClass::StripClass::SelectClass;
+// vtable 0x7F2FCC, 0x38 bytes): a 60 x 48 control with id 0 and flags 0x19.
+// There are 240 of them, 60 per strip, at 0xB07E80 (Buttons[strip.Index *
+// 60 + slot]). Named after the RTTI; field names by behavior.
+class SelectClass : public ControlClass
+{
+public:
+	// What the static initializer 0x6A4DC0 does for each of the 240:
+	// ControlClass(0, 0, 0, 0x3C, 0x30, 0x19, false), Strip and Slot
+	// null (IsMouseOver is left to the zeroed storage).
+	SelectClass();
+
+	// Slot 0: GadgetClass's destructor.
+	~SelectClass() override;
+
+	// Slot 28 (+0x70): the mouse came in: the tool tip delay is saved and
+	// set to 0, IsMouseOver set, the strip flagged (NeedsRedraw), a redraw
+	// requested (mode 0) and CameosChanged and ActiveStripChanged set.
+	void OnMouseEnter() override;
+
+	// Slot 29 (+0x74): the mouse left: the tool tip delay is restored,
+	// IsMouseOver cleared, then as OnMouseEnter.
+	void OnMouseLeave() override;
+
+	// Slot 31 (+0x7C): a click on the cameo (build, hold, cancel, place).
+	// A pending seam (3,207 bytes; it needs 0x4FB840).
+	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
+
+	// The 240 buttons.
+	static SelectClass Buttons[240]; // 0xB07E80
+
+	StripClass * Strip = nullptr; // +0x2C  the strip the button is in
+	int Slot = 0;                 // +0x30  (?) the cameo slot it shows
+	bool IsMouseOver = false;     // +0x34
 };

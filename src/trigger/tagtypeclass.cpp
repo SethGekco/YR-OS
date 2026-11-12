@@ -7,8 +7,49 @@
 
 #include "platform/stricmp.h"
 
-TagTypeClass ** TagTypeClass::ArrayItems = nullptr;
-int TagTypeClass::ArrayCount = 0;
+DynamicVectorClass<TagTypeClass *> TagTypeClass::Array;
+TagTypeClass **& TagTypeClass::ArrayItems = TagTypeClass::Array.Items;
+int & TagTypeClass::ArrayCount = TagTypeClass::Array.Count;
+
+#include "object/pointerexpirednotification.h"
+#include "runtime/gamenew.h"
+
+#include <cstring>
+
+// gamemd 0x6E5B60 TagTypeClass::TagTypeClass(char const*)
+TagTypeClass::TagTypeClass(char const * id)
+	: AbstractTypeClass(id)
+{
+	ArrayIndex = -1;   // +0x98
+	Persistence = 0;   // +0x9C
+	FirstTrigger = nullptr; // +0xA0
+	// The original stores the four vtable pointers, then copies the ID
+	// into Name through a 48-character buffer (strncpy, the 49th byte
+	// cleared); its test of the ID's address against null never fails.
+	char name[0x31];
+	std::strncpy(name, ID, 0x30); // 0x7C91D0
+	name[0x30] = '\0';
+	std::memcpy(Name, name, sizeof(name)); // +0x64
+	ArrayIndex = Array.Count; // 0xB0E790
+	Array.AddItem(this);
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(this); // 0xB0F670
+}
+
+// gamemd 0x6E6310 TagTypeClass::FindOrAllocate(char const *) (?)
+TagTypeClass * TagTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < ArrayCount; ++i) { // 0xB0E790
+		if (Platform_Stricmp(ArrayItems[i]->ID, name) == 0) { // 0xB0E784; +0x24
+			return ArrayItems[i];
+		}
+	}
+	return GameNew<TagTypeClass>(name); // 0xA4 bytes; 0x6E5B60
+}
 
 // gamemd 0x6E5E70 TagTypeClass::FindByNameOrID(char const *)
 TagTypeClass * TagTypeClass::FindByNameOrID(char const * name)

@@ -71,6 +71,19 @@ public:
 	// NotifyInvalidActionOrEvent and NotifyInvalidType.
 	TEventClass();
 
+	// Slot 8 (+0x20), the executable's deleting destructor with the body
+	// inline: the event is announced as gone, then leaves
+	// NotifyInvalidActionOrEvent, NotifyInvalidType and Array.
+	~TEventClass() override;
+
+	// Reads the event's part of a map line from strtok's running state
+	// (the caller has started it on the line; "," separates): EventKind,
+	// then how the argument is written (0 a number in Value, 1 a team
+	// type's ID or Name, 2 a number and a text of at most 24 characters in
+	// String), then the argument. Value starts at 0. A missing field reads
+	// as 0 (the original hands atoi a null pointer). YRpp's name.
+	void LoadFromINI();
+
 	// Event kinds the converted code names (YRpp TriggerEvent).
 	enum : int
 	{

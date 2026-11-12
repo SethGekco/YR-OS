@@ -25,6 +25,17 @@ public:
 	// global (it skipped it while the class did not exist).
 	static DynamicVectorClass<WaveClass *> Array;
 
+	// (?) The waves' lookup tables, filled once by MakeTables. Named by
+	// behavior; YRpp does not list them.
+	static bool TablesMade;                // 0xB725CC
+	static short DistanceTable[300][300];  // 0xB4669C  [y][x]: the truncated root of x * x + y * y
+	static short SineTable[500];           // 0xB46254  sin(i / 8) * 12 + 0.49, truncated
+	static short SlowSineTable[496];       // 0xB45E68  sin(i / 10) * 12 + 0.49, truncated
+	static int RadiusTable[13];            // 0xB46648  110 + 8 * i
+
+	// (?) Fills the tables above and sets TablesMade. Named by behavior.
+	static void MakeTables();
+
 	WaveClass() = default;
 
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the

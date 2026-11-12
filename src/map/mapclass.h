@@ -8,6 +8,7 @@
 
 class AbstractClass;
 class AnimTypeClass;
+class BuildingTypeClass;
 class HouseClass;
 class ObjectClass;
 class TagClass;
@@ -268,6 +269,10 @@ public:
 	VectorClass<CellClass *> Cells;              // +0x138
 	CellClass **& CellItems = Cells.Items;       // +0x13C
 	int & CellCapacity = Cells.Capacity;         // +0x140
+	// (?) The lowest cell level on the map, worked out by LowestCellLevel
+	// when this is 13 or more; MapClass::Init_Clear (0x5659F0, not
+	// converted) sets 13, "not known".
+	int LowestLevel = 13;                        // +0x148
 	int MaxNumCells = 0;                         // +0x154  how many entries AllocateCells makes
 	Crate Crates[0x100];                         // +0x158  the powerup crates of the map (YRpp's name)
 	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
@@ -300,6 +305,15 @@ public:
 	// given room for MaxNumCells entries (slot 2), and every entry is
 	// cleared.
 	void AllocateCells();
+
+	// (?) Slot 23 (0x565B00; a plain member here): every cell first has
+	// its bridge owner cell (+0x2C) and +0x30 pointer cleared, then every
+	// cell is deleted (its deleting destructor, slot 8) and its entry
+	// cleared; Game::AlwaysFalse is asked and its answer dropped; a vector
+	// with room for fewer than 0x40000 cells is given that room (slot 2)
+	// and all its entries cleared. The capacity is read again each time
+	// round. Named by behavior.
+	void DestructCells();
 
 	// The cell at a map position, or InvalidCell.
 	CellClass * GetCellAt(CellStruct const & cell) const;
@@ -381,6 +395,39 @@ public:
 	// (?) The cell a position in the visible area's diamond coordinates
 	// (column, row relative to VisibleRect) stands for. Named by behavior.
 	Point2D * GetCellFromVisibleCoords(Point2D * result, Point2D const * visible) const;
+
+	// (?) The other way round: the visible-area diamond coordinates of a
+	// cell, column ((X - Y, plus 1 when MapRect.Width is odd) >> 1, plus
+	// Width / 2 truncated, less VisibleRect.X) and row (X + Y - Width -
+	// VisibleRect.Y). The second takes and gives cells (the sums cut to
+	// shorts). Named by behavior.
+	Point2D * GetVisibleCoordsFromCell(Point2D * result, Point2D const * cell) const;
+	CellStruct * GetVisibleCoordsFromCell(CellStruct * result, CellStruct const * cell) const;
+
+	// (?) IsWithinUsableArea's test against `rect` (in VisibleRect's
+	// terms) instead of VisibleRect; with `checkLevel` the cell's level
+	// (one more on a slope near the top edge) is taken into account, the
+	// cell read from the global map. Named by behavior.
+	bool IsWithinRect(RectangleStruct const & rect, CellStruct const & cell, bool checkLevel) const;
+
+	// (?) Whether isometric tile `tile` is a cliff piece that stands in the
+	// way on `side`: any tile of the cliff set (40 tiles) or of the cliff
+	// ramps (20); of the four tiles of each waterfall set, the middle two
+	// always, the first and last unless `side` is one the set leaves open
+	// (east 0 and 4, west 1 and 3, south 0 and 1, north 2 and 3). A
+	// fastcall without `this`. Named by behavior.
+	static bool IsCliffTile(int tile, int side);
+
+	// (?) Whether every cell of `rect` (X, Y, Width, Height in cells; off
+	// the map InvalidCell, which gets the position) is Water or Beach
+	// (Passability +0x4C 4 or 3). True for an empty rectangle. Named by
+	// behavior.
+	static bool IsAllWater(RectangleStruct const & rect);
+
+	// (?) Whether any cell of the square of `radius` cells around `center`
+	// (the global map's; off the map InvalidCell, which gets the position)
+	// has an object (FirstObject +0xE4). Named by behavior.
+	static bool AnyObjectNear(CellStruct const & center, int radius);
 
 	// (?) Whether a cell object exists at the position (no bounds check in
 	// the original; here a position off the 512 x 512 layout answers
@@ -479,6 +526,19 @@ public:
 	// Without a house only a game without a player reveals.
 	void RevealArea2(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
 		bool unused, bool fogOnly, bool heightCheck, bool increase);
+
+	// RevealArea2's walk with another reveal: with fogOnly the same fog
+	// lifting (DisplayClass::MapCellFoggedness of a mapped cell not
+	// revealed all over); otherwise a cell not yet mapped, free of fog and
+	// revealed all over is uncovered, unless noUnshroud (?), through
+	// RadarClass::RevealFogShroud (increase false) with throughRadar (?),
+	// else by CellClass::Unshroud. After the walk (not after the early
+	// returns) RevealArea3 recomputes the shroud pictures within radius + 3
+	// of the moved centre. YRpp types the fourth parameter CellStruct; the
+	// executable reads only its low byte (outerRingsOnly, as in
+	// RevealArea2) and reuses the slot for a flag.
+	void RevealArea1(CoordStruct const * coords, int radius, HouseClass * house, bool outerRingsOnly,
+		bool noUnshroud, bool fogOnly, bool heightCheck, bool throughRadar);
 
 	// Recomputes the shroud picture (TacticalClass::GetOcclusion without
 	// fog) of the cells around `coords` and notes each cell whose picture
@@ -866,6 +926,24 @@ public:
 	static int ConcreteBridgeStateX(CellStruct const * cell);
 	static int ConcreteBridgeStateY(CellStruct const * cell);
 
+	// (?) Whether `cell` is the end piece of a low bridge going in
+	// `direction` (2 or 4; any other answers false), as the bridge
+	// destruction walks ask it. `bridgeTile` is what those callers pass:
+	// the cell's IsoTileTypeIndex (+0x38) less the first bridge tile
+	// (0xAA0E28) plus 1. Direction 2: one of the two BridgeBottomRight
+	// tiles or the four from BridgeMiddle1, at the cell of the tile
+	// numbered 4 (CellClass +0x11A); direction 4: the BridgeBottomLeft ones
+	// or the four from BridgeMiddle2, at the cell numbered 2. A
+	// register-called helper (tile in ECX, direction in EDX).
+	static bool IsBridgeEndCell(int bridgeTile, int direction, CellClass const * cell);
+
+	// (?) Whether `cell` is a head piece of a low bridge, the other end
+	// from IsBridgeEndCell: a BridgeTopRight tile at its cell 12, one of
+	// the four from BridgeMiddle1 at cell 4, a BridgeTopLeft tile at cell
+	// 8, or one of the four from BridgeMiddle2 at cell 2. `bridgeTile` is
+	// as for IsBridgeEndCell.
+	static bool IsBridgeStartCell(int bridgeTile, CellClass const * cell);
+
 	// (?) The section whose middle cell is `cell` (and the cells either
 	// side of it across the bridge) takes the picture that fits its
 	// neighbours' state: by a table for a section (1: 5, 2: 8, 4: 4, 5: 6,
@@ -1052,6 +1130,239 @@ public:
 	// that has it and out of MapTags. Any other kind of object changes
 	// nothing. `removed` is not read.
 	void PointerGotInvalid(AbstractClass * object, bool removed);
+
+	// (?) The shroud comes back around a position: the position is moved
+	// back by its screen height (TacticalClass::AdjustForZ(Z) / -30 cells
+	// in X and Y), and every cell less than `radius` + 1 cells from its
+	// cell (squared distance) that no gap generator covers (ShroudCounter
+	// 0) gets ShroudCounter 1 and loses its Mapped and NoFog flags. The
+	// cells are the global map's. Named by behavior (the map action
+	// ReshroudMapAroundWaypoint calls it, then ApplyReshroud).
+	void ReshroudArea(CoordStruct const * coords, int radius);
+
+	// (?) The opposite for the same circle: every cell in it (no test) has
+	// ShroudCounter and GapsCoveringThisCell set to 0 and gains NoFog and
+	// Mapped. The global map's cells; off the map InvalidCell takes the
+	// writes. Named by behavior; nothing calls it directly.
+	void UnshroudArea(CoordStruct const * coords, int radius);
+
+	// (?) Map vtable slot 29 (a plain member here, as the others): the
+	// visible rectangle becomes `rect` cut to MapRect (Drawing::Intersect),
+	// its X and Y at least 2, its width at most MapRect.Width - X - 2 and
+	// its height at most MapRect.Height - Y - 6 (the clamped X and Y). The
+	// map is flagged for a redraw (mode 2, on the global map), and every
+	// techno's IsInPlayfield is worked out anew (IsWithinUsableArea of its
+	// cell, level checked, on `this`); one that has just come in, is owned
+	// by the player at this computer, is no building and is alive and out
+	// of limbo is told so through its slot 72 (See(0, 0)). The techno count
+	// is read anew each time round. Named by behavior.
+	void SetVisibleRect(RectangleStruct const & rect);
+
+	// (?) The cell of `cell`'s tile nearest `target`: for a cell with a
+	// tile type the tile's cells (the tile's origin is `cell` less its
+	// place in the tile, the byte at +0x11A, across CellsAcross) that the
+	// tile's file gives a picture and that lie in the usable area (level
+	// checked, on `this`) are compared by Math::sqrt of the squared cell
+	// distance; the first of the nearest wins, and none (all farther than
+	// 10000) answers the zero cell. A cell without a tile type answers
+	// itself. The cell is looked up on the global map. Returns `result`.
+	// Named by behavior; FootClass (0x4D5690) calls it.
+	CellStruct * NearestTileCell(CellStruct * result, CellStruct const & cell, CellStruct const & target) const;
+
+	// (?) Takes the crate on `cell` away. In a multiplayer game
+	// (SessionClass::GameMode not 0) the first crate of Crates lying on
+	// `cell` is taken (Crate::Take, whose answer is returned); none: false.
+	// In a campaign a cell (looked up on `this`) whose overlay type is a
+	// Crate has its picture rectangles (GetContainingRect joined with
+	// ShapeRect, Drawing::Union's rule) registered for redraw, Y relative
+	// to the battlefield view, and loses the overlay (index -1, data 0):
+	// true; otherwise false. Named by behavior; CellClass (0x481A00) calls
+	// it.
+	bool RemoveCrate(CellStruct const & cell);
+
+	// (?) Whether the overlay of `cell` (on the global map; InvalidCell's
+	// off it) is of type 74 to 101, or of type 205 to 232: the overlay
+	// index ranges the bridge builders (0x57F6A0, 0x57FBC0, 0x5800D0,
+	// 0x580600) test for. Statics in effect (the cell arrives in ECX).
+	// Named by behavior.
+	static bool IsOverlay74To101(CellStruct const & cell);
+	static bool IsOverlay205To232(CellStruct const & cell);
+
+	// (?) Every cell of the map (the cell walk, CellIteratorReset inlined)
+	// has its fog cleaned (CellClass::CleanFog). Named by behavior.
+	void CleanFogEverywhere();
+
+	// (?) Every zone connection (ZoneConnections, the count read anew each
+	// time) whose flag at +0x08 is set has its subzones linked at `level`
+	// (LinkSubzonesAcross). Named by behavior; DisplayClass (0x4ACE70)
+	// calls it.
+	void LinkAllConnections(int level);
+
+	// (?) The lowest level of any cell, not below 0: LowestLevel as it is
+	// when below 13; otherwise every cell of Cells (the capacity read once)
+	// is looked at and LowestLevel held to the smaller of itself and the
+	// cell's level, a level of 0 or less making it 0. Answers LowestLevel.
+	// Named by behavior; DisplayClass (0x4ACE70) calls it.
+	int LowestCellLevel();
+
+	// (?) The movement zone a group of two kinds of mover can share, by
+	// MovementAdjustArray: of the 13 zones (first to last), one that
+	// passes nowhere that `a` or `b` does not pass (a column of 1 where
+	// either has a 2; a 3 does not count against it), and among those the
+	// first with the most columns that it, `a` and `b` all pass. None (-1)
+	// when no zone has such a column. TeamTypeClass::ProcessTaskForce
+	// (0x6F1FA0) folds its task force's members through it. A
+	// register-called helper (a in ECX, b in EDX).
+	static MovementZone SharedMovementZone(MovementZone a, MovementZone b);
+
+	// (?) Marks the cells under the bridges: for every zone connection,
+	// from the last to the first (the count read once), that has no cell
+	// (+0x0C null) and a clear flag, the cells strictly between its two
+	// ends are walked (from the first end one step at a time toward the
+	// second, AdjacentCell 4 or 0 along Y when the X's agree, else 2 or 6
+	// along X). Each walked cell that is no bridge head (CellFlag
+	// BridgeHead) marks the four cells across the walk (offsets -2 to 1):
+	// BridgeBody set and BridgeDir cleared for a walk along Y, both set
+	// for one along X. The cells are the global map's (InvalidCell off
+	// it). Deliberate: a connection whose ends do not line up would be
+	// walked forever by the original; here the walk stops after 65536
+	// steps. Named by behavior; 0x684C30 calls it.
+	void MarkBridgeBodies();
+
+	// (?) The whole map is shrouded again for the player: `house` (when
+	// given) loses MapIsClear; for another house than the player nothing
+	// more happens. Sight is taken back, every cell's shroud counter
+	// raised (CellClass::IncreaseShroudCounter) and, unless it is
+	// uncovered for good (-1), its Mapped / NoFog and both revealed flags
+	// cleared; sight is given again, the player stops being Visionary,
+	// the radar is redrawn (RadarClass::sub_657CE0) and the screen
+	// (RedrawSidebar(2)). Named by behavior (map action 0x33).
+	void ReshroudMap(HouseClass * house);
+
+	// The whole map is covered again for the player: as ReshroudMap
+	// (`house` loses MapIsClear; nothing more for another house than the
+	// player), but every cell gets ShroudCounter 1 and GapsCoveringThisCell
+	// 0 and loses Mapped / NoFog and both revealed flags, whatever its
+	// counter was.
+	void Reshroud(HouseClass * house);
+
+	// The whole map is uncovered for the player: `house` (when given)
+	// gets MapIsClear; for another house than the player nothing more
+	// happens, nor when the player is already Visionary. Otherwise sight
+	// is taken back, the player becomes Visionary and every cell gets
+	// ShroudCounter 0, GapsCoveringThisCell 0, Mapped / NoFog and both
+	// revealed flags; sight is given again, the radar and the screen are
+	// redrawn. In a network game whose mode does not answer its slot 1, three
+	// cells stay as they are: (7, MapRect.Width + 5), (13, MapRect.Width +
+	// 11) and (MapRect.Height + 13, MapRect.Width + MapRect.Height - 15).
+	void Reveal(HouseClass * house);
+
+	// Sets every cell up after the map was read and answers the worth of
+	// all its ore: first every animation flagged DeleteOnMapCleanup is
+	// deleted; then each cell loses the line-crossing marks (Flags
+	// 0x100000 and 0x200000) and, in a second walk, its unknown_30, takes
+	// fresh lighting (InitLightConvert with nothing given), loses
+	// AnimAttached; a cell whose tag has a crosses-horizontal-line event
+	// marks the cells of its row (0x100000, from MapCoordBounds.Left, Right
+	// cells), else one with a crosses-vertical-line event those of its
+	// column (0x200000, from Top, Bottom cells); its ore is valued (with
+	// `adjustTiberium` through CellClass::AdjustTiberium, which also sets
+	// the ore's picture, else GetContainedTiberiumValue), its attributes
+	// recalculated, and a wall overlay gets its owner.
+	int Overpass(bool adjustTiberium);
+
+	// From `cell`, in each of the four straight directions (0, 2, 4, 6),
+	// looks up to type->GuardRange / 256 cells (rounded down) on for a
+	// building whose type is a FirestormWall and whose owner is `house`;
+	// a cell before it where the type cannot stand (CanThisExistHere with
+	// its SpeedType) ends that direction. When the wall is found, a new
+	// object of `type` for `house` is unlimboed at the centre of each cell
+	// between (height 0, facing 0). Static, on the global map.
+	static void BuildingToFirestormWall(CellStruct const & cell, HouseClass * house, BuildingTypeClass * type);
+
+	// The same for a wall overlay: nothing without type->ToOverlay; the far
+	// end is a cell whose overlay is that one and whose WallOwnerIndex is
+	// `house`'s index. Static, on the global map.
+	static void BuildingToWall(CellStruct const & cell, HouseClass * house, BuildingTypeClass * type);
+
+	// The infantry sub-position of the cell under `coords` nearest to it
+	// (CellClass::FindInfantrySubposition, the cell's own coordinates not
+	// used): on the bridge (`alt`) when the cell is a bridge head and
+	// `coords` is at least (Level + 4) bridge heights (0x8A0740) up.
+	// Writes `result` and answers it. Static (stdcall), on the global map.
+	static CoordStruct * PickInfantrySublocation(CoordStruct * result, CoordStruct const & coords, bool ignoreContents);
+
+	// (?) Makes the shroud changes visible: every cell flagged to be
+	// shrouded (FlagToShroud) loses Mapped / NoFog and its revealed and
+	// shroud flags; then every cell whose shroud picture
+	// (TacticalClass::GetOcclusion of its centre's cell) differs from
+	// Visibility takes the new one. Each changed cell is marked changed and
+	// registered with the tactical view, and a cell now covered completely
+	// (-2) gets the player's RevealCheck. Named by behavior.
+	void ApplyReshroud();
+
+	// (?) The next cell of the zone iterator (ZoneIteratorReset): the
+	// visible area's positions diagonal by diagonal, only those within
+	// the usable area (IsWithinUsableArea with the level check); null at
+	// the end. Named by behavior.
+	CellClass * ZoneIteratorNext();
+
+	// (?) Takes one step of ore from `cell` (CellClass::ReduceTiberium(1))
+	// once for each of the offsets -5..5 x -5..5 whose distance (the
+	// game's square root, truncated) is at most 5: see the function for
+	// the quirk. Named by behavior (map action ReduceTiberiumAt).
+	void ReduceTiberiumAround(CellStruct const * cell);
+
+	// (?) Rebuilds the subzones of all three levels from the top
+	// (SubzoneTracking emptied, RebuildSubzones) and has the path finder
+	// remake its level tables. Named by behavior.
+	void RebuildAllSubzones();
+
+	// (?) A cell on the edge of the visible area for `cell`: of its column
+	// and row inside the visible area, the one nearer the middle is moved
+	// to the edge on its side (one step inside with `inside`). Returns
+	// `result`. Named by behavior (the chemical missile of the map actions
+	// starts there).
+	CellStruct * PickEdgeCell(CellStruct * result, CellStruct const * cell, bool inside) const;
+
+	// (?) Takes every smudge off the map (each cell of each smudge's
+	// Width x Height gets SmudgeTypeIndex -1). Named by behavior (map
+	// action ClearSmudges).
+	void ClearAllSmudges();
+
+	// (?) Where the path finder takes a cell on a low bridge: the bridge
+	// is walked both ways along its run (East / West for a bridge along X,
+	// the 0x800 flag; else South / North) to the first cells past the
+	// bridge heads; such a cell counts as an end when it is a bridge tile
+	// (concrete or wood) not of Rock land. Of the ends within the usable
+	// area (IsWithinUsableArea with the level check) the one nearer `from`
+	// (the game's square root, truncated, compared as 16-bit numbers; the
+	// first end on a tie) is the answer, NoCell when neither is. A cell
+	// not on a bridge head answers itself. Returns `result`. Named by
+	// behavior.
+	CellStruct * NearerBridgeEnd(CellStruct * result, CellStruct const * cell, CellStruct const * from) const;
+
+	// (?) The cell a unit on `cell` leaves the bridge by. Off a bridge
+	// head (or without `onBridge`) the cell itself. Else the bridge's zone
+	// connection through the cell (FindZoneConnection, tolerance 2), its
+	// two cells moved into the cell's lane (by the cell's offset from the
+	// From cell along the other axis): for a connection with the flag, the
+	// one nearer the cell (From when strictly nearer); without, the bridge
+	// is walked from the cell along the From-To axis (East, or South when
+	// both have the same X) to its end, and a bridge tile not of Rock land
+	// there means To, else From. With no connection, NearerBridgeEnd from
+	// the cell itself when it finds an end. Returns `result`. Named by
+	// behavior.
+	CellStruct * BridgeExitFor(CellStruct * result, CellClass * cell, bool onBridge);
+
+	// (?) A cell at either end of the bridge under `cell` (walked as in
+	// NearerBridgeEnd) whose zone word `index` (LevelAndPassabilityStruct2
+	// word_0: 0..2 the subzone of a level, 3 the zone) is `zone`: the two
+	// ends and the cells beside each (the facings two steps either side of
+	// the first walking direction) in that order, within the usable area;
+	// NoCell when none is. A cell not on a bridge head answers itself.
+	// Returns `result`. Named by behavior.
+	CellStruct * BridgeEndInZone(CellStruct * result, CellStruct const * cell, int index, int zone) const;
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

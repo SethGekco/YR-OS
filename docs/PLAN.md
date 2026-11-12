@@ -2532,6 +2532,102 @@ two seams the cycle was opened with, are converted.
   `TActionClass::PrepareSaveToINI` 0x6DD300 (0x763610) and `LoadFromINI`
   0x6DD5B0 (0x6E6310, 0x6F1920, 0x763690).
 
+## Decisions of wave 11b (2026-11-11)
+
+Three range agents at once, each on its own files: lower (129 functions,
+about 58,600 bytes, `tests/w11l_*`), middle (114, 32,265 bytes,
+`tests/w11m_*`) and upper (102, 43,038 bytes, `tests/w11u_*`). Pending seams
+went from 53 to 42 (27 closed by conversion, new ones opened). The ledger
+stands at 9,625 converted or verified functions, 26.1% of code bytes, and
+423 tests.
+
+- Seam closure removes the forwarder and its pending marker and calls the
+  member directly; tests that had installed a handler on the seam now check
+  the effect (a house's PoweredUnitCenters or Edge, a real
+  LightSourceClass's Activated, AllToHunt, RatioAITriggerTeam, mouse
+  counts). Closed this wave include 0x422B20, 0x46B050, 0x48ACE0, 0x4F9F90,
+  0x501400, 0x50D6D0, 0x50DB00, 0x50E010, 0x50E0E0, 0x53A140, 0x554A60,
+  0x554A80, 0x567F70, 0x577C90, 0x578100, 0x578710, 0x57B790, 0x581F50,
+  0x586AC0, 0x588AC0, 0x656580, 0x6A6300, 0x6AC5F0, 0x70D990, 0x773030,
+  0x472330 and `TechnoClass::DrawObject` 0x705E00. The building draw tests
+  now record `CC_Draw_Shape` 0x4AED70 through DrawObject's transforms
+  (expected values by hand): flags 0x600 | 0x800, +0x2000 with a depth
+  gradient, +0x4000 when depth is written; depth less 2; the light doubled
+  under an air strike aimed at the building; the tint only when the centre
+  cell is not shrouded.
+- `AStarClass` is converted whole (FindPath, the hierarchical search, corner
+  cutting and path straightening, connection blocking) with
+  `FootClass::FindPath` and `UpdatePathfinding`. Quirks kept: CutCorner,
+  StraightenPath and CutCorners as in the executable; UpdatePathfinding's
+  uninitialised directions[0] reads as -1; a MovementZone outside 0..12
+  skips the nearby-cell search. `AStarClass::Instance` has a real
+  constructor, PassabilityData is a flat [1500], 0x7E8BF0 is NearbyZoneFor,
+  slot 336 takes `PathFinderData const *`.
+- BuildingClass: ReceiveCommand, Draw, Place, Limbo, SetRallypoint,
+  AfterDestruction, BeginMode, Disappear, the occupant, laser-fence, power
+  and base-spacing functions. The 18 RLE alpha blitter classes live in
+  `graphics/rlealphablitters.h` (two real tinted bodies, 0x498150 and
+  0x499280; the other tinted ones forward). Filling RLEBlitters[21..38] in
+  `ConvertClass::AllocateBlitters` waits on w10x_convert_test lines 320 and
+  375-376; the fill list is a MERGE note in convertclass.cpp.
+- `Theater::Array` 0x7E1B78 is filled (0x70 bytes an entry, +0x60 a double);
+  the copied extension and letter tables in objecttypeclass.cpp,
+  overlaytypeclass.cpp, smudgetypeclass.cpp and imagename.cpp can read it.
+  AnimTypeClass slot 40 is Load2DArt(int theater); DisplayClass slot 26 is
+  DraggingInProgress and slot 33 GetToolTip.
+- `CellClass::IncreaseTiberium`: the slope branch of the germinate path is
+  unreachable (CanTiberiumGerminate refuses slopes); a NaN growth percentage
+  refuses. `DisplayClass::ProcessClickCoords` ignores this; CoordsToCell
+  takes the view corner off again while ClientToCoords does not, so with a
+  nonzero ViewBounds origin the cell and leptons it reports disagree (kept).
+- Open decision: the CellClass constructor 0x47BBF0 sets values that differ
+  from the header defaults every test relies on (IsoTileTypeIndex 0xFFFF,
+  +0x5C..+0x64 = -1, +0x10A..+0x114 = 1000, Intensity 0x10000, Visibility
+  and Foggedness 0xFE, ShroudCounter 1, only the low bytes of the two
+  OccupationFlags cleared). Converting it means moving the tests to
+  constructed cells.
+- HouseClass diplomacy and events: MakeAlly, MakeEnemy, AllToHunt,
+  AllyAIHouses, DestroyAll, PointerExpired, the base and chrono-warp
+  helpers. `CoordAlong` reads the facing as a signed short. The map shroud
+  family (RevealArea1, Reshroud, Reveal, Overpass, the zone iterator),
+  bridge ends, walls and SharedMovementZone (None when no zone fits; on a
+  tie the first zone wins, so a CrusherAll pair answers Destroyer).
+  LightningStorm, NukeFlash, PsyDom and LightSourceClass are converted;
+  IonBlast RingIndex sums wrap in 32 bits.
+- Guards added deliberately, each commented: LineTrail::UpdateAll,
+  MPGameModeClass::Get and SpotlightClass::UpdateAll skip null entries (the
+  original faults). LineTrail::UpdateAll frees a removed trail with operator
+  delete and no destructor, as the original. The MP mode list is a function-
+  local static standing for 0xABFDA0. OverlayTypeClass::CreateObject places
+  at the static zero cell 0xAC1608.
+- Upper: the scheme table and `ScenarioClass::RecalcLighting`, particles and
+  particle systems, sidebar cameos and tabs, tactical position, trigger and
+  team INI loading, `TechnoClass::GetFireError` and DrawObject,
+  VoxelAnimClass::Update, the WWMouseClass cursor. Gattling threshold reads
+  index the contiguous WeaponStages..RateDown run, so they stay memory-safe;
+  with a null weapon type the gattling code plays no sound.
+  NodeNameType::Array stands for the session member at +0x283C.
+- Merge notes left in the tree: `Seam::ScenarioClass_RecalcLighting` in
+  seams_execute has no caller; tests/fakes.h says Jumpjet Stop_Moving is
+  unconverted; objecttypeclass.h lists 0x5FE570 and 0x5FEDE0 as unconverted;
+  mpgamemodeclass.h calls CreateMPTeams pure; CellClass +0x11A is declared
+  Height but is the cell's number within its tile; radioclass.h's comment on
+  0x445880 is stale.
+- Owed to the next foundation pass: Rules fields (BallisticScatter +0x1734,
+  MindClearedSound +0x264, MindControlAttackLineFrames +0x310, PlayerScatter
+  +0x17ED, CloseEnough +0x1718, PathDelay +0x1760, the DecideUnitFate and
+  HandleOverload runs, lightning/dominator/ion), BuildingTypeClass
+  DoubleThick +0x16B1 and TerrainPalette +0x1702, UnitTypeClass::Passive
+  +0xE0C, HouseClass +0x4368, +0x54D8/+0x54DC, +0x1E4, +0x1603C/+0x16048,
+  +0x5708/+0x5714, SessionClass +0x310, ScenarioClass TeamsPresent and
+  AmbientTimer, AbstractClass +0x18, RadarEventClass::Kinds [16], the
+  DSurface static 0x88731C, TechnoClass slots 207/208. Then:
+  BuildingClass::ShouldNotBeCloaked 0x4578C0, ReceiveDamage 0x442230,
+  SetOwningHouse 0x448260, the BuildingClass destructor 0x43BCF0,
+  GScreenClass::Render 0x4F4480, LineTrail::Draw 0x556C00, CreateMPTeams
+  0x5D6690, TeamClass 0x6EB490, the OverlayType destructor 0x5FEF30 (needs
+  tests that install RulesClass).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

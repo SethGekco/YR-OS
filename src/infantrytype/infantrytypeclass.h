@@ -49,6 +49,8 @@ public:
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
 	int ArrayIndex = -1;       // +0xDF8  index in InfantryTypeClass::Array
+	WeaponStruct OccupyWeapon{};      // +0xE04  what the soldier fires out of a garrisoned building
+	WeaponStruct EliteOccupyWeapon{}; // +0xE20  and when elite
 	SequenceStruct * Sequence = nullptr; // +0xE3C  the art's sequences (InfantryClass::PlayAnim)
 	int EnterWaterSound = 0;   // +0xEA4  VocClass index, played when an amphibious infantry starts to swim
 	int LeaveWaterSound = 0;   // +0xEA8  and when it is back on land

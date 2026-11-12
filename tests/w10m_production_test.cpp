@@ -5,9 +5,10 @@
 // FactoryClass::StartProduction and Unsuspend are the real ones (pinned in
 // w11a_factory_test): a started order is seen by its leaving the queue (the
 // test types have no array index, so nothing more happens), a resumed line
-// by its stage running. SidebarClass::AddCameo (0x6A6300) is reached
-// through the forwarding seam of src/pending/seams_middle.h; its handler
-// records what it was told. SuperClass::Grant is the real one:
+// by its stage running. SidebarClass::AddCameo (0x6A6300) is the real
+// one: the cameo is seen on the strip of its tab; TabClass::Activate
+// (0x6D04F0, pending) is counted by a handler. SuperClass::Grant is the
+// real one:
 // a granted weapon is seen by its IsPresent flag, one put on hold by
 // IsSuspended (the test weapons can be held); whether it was announced
 // cannot be seen (only a one-time weapon speaks, and AISupers grants none).
@@ -20,6 +21,7 @@
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -241,16 +243,30 @@ struct Placed : FakeBuilding
 
 void TestSupers()
 {
-	int cameos = 0;
-	AbstractType lastCameoKind = AbstractType::None;
-	int lastCameoIndex = -1;
-	Pending::Handler cameo(0x6A6300, [&](SidebarClass * self, AbstractType kind, int index) {
+	int activations = 0;
+	Pending::Handler activate(0x6D04F0, [&](TabClass * self, int control) {
 		(void)self;
-		++cameos;
-		lastCameoKind = kind;
-		lastCameoIndex = index;
+		(void)control;
+		++activations;
 		return true;
 	});
+	// AddCameo counts the visible cameo slots, which reads the scenario's
+	// side.
+	static ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	// The superweapon cameos go to tab 1; the strip starts empty.
+	StripClass & strip = TabClass::Instance.Tabs[1];
+	int const cameosBefore = strip.CameoCount;
+	auto const cameos = [&]() { return strip.CameoCount - cameosBefore; };
+	auto const hasCameo = [&](AbstractType kind, int index) {
+		for (int i = 0; i < strip.CameoCount; ++i) {
+			if (strip.Cameos[i].ItemType == kind && strip.Cameos[i].ItemIndex == index) {
+				return true;
+			}
+		}
+		return false;
+	};
 
 	auto house = std::make_unique<HouseClass>();
 	house->Type = &things.Country;
@@ -332,7 +348,7 @@ void TestSupers()
 	Check("supers: a building in limbo gives nothing; the others do", present() == 0b0110);
 	Check("supers: not one-time, not on hold with enough power", !supers[1].IsOneTime && !supers[1].IsSuspended
 		&& !supers[2].IsSuspended);
-	Check("supers: another house gets no cameo", cameos == 0);
+	Check("supers: another house gets no cameo", cameos() == 0 && activations == 0);
 	first.InLimbo = false;
 	// A dead building gives nothing either.
 	first.IsAlive = false;
@@ -397,10 +413,12 @@ void TestSupers()
 	TabClass::Instance.SidebarNeedsRedraw = false;
 	house->AISupers();
 	Check("supers: the player's is granted", present() == 0b1111);
-	Check("supers: the cameo is added", cameos == 1 && lastCameoKind == AbstractType::Special && lastCameoIndex == 1);
+	Check("supers: the cameo is added", cameos() == 1 && hasCameo(AbstractType::Special, 1) && activations == 1);
 	Check("supers: the tab is repainted", TabClass::Instance.SidebarNeedsRedraw && TabClass::Instance.Tabs[1].NeedsRedraw);
 	TabClass::Instance.SidebarNeedsRedraw = false;
 	TabClass::Instance.Tabs[1].NeedsRedraw = false;
+	strip.CameoCount = cameosBefore;
+	ScenarioClass::Instance = savedScenario;
 	HouseClass::CurrentPlayer = nullptr;
 
 	// A defeated house gets nothing.

@@ -7,6 +7,7 @@
 
 struct IStream;
 
+class ConvertClass;
 class ParticleSystemClass;
 // (ParticleTypeClass is defined in particle/particletypeclass.h, included above.)
 
@@ -18,11 +19,10 @@ class ParticleSystemClass;
 // of its own: 3, 5, 6, 8, 11, 12, 30, 34, 66, 69, 73 and 122.
 //
 // Not converted: Load 0x62D7A0 and Save 0x62D810 (they answer
-// AbstractClass's 0) and the pure slots below (DrawIt and the class's own
-// slot 122), so the class is still abstract: game code makes particles
-// through GameNew (runtime/gamenew.h), which makes none until those two
-// bodies exist. Field names from YRpp where it has them; the rest by what
-// the constructor stores.
+// AbstractClass's 0). DrawIt and the class's own slot 122 have bodies
+// since wave 11b, so the class is concrete and GameNew
+// (runtime/gamenew.h) makes particles. Field names from YRpp where it has
+// them; the rest by what the constructor stores.
 class ParticleClass : public ObjectClass
 {
 public:
@@ -36,6 +36,12 @@ public:
 	// VeinholeMonsterClass_IsCurrentPosAffected (the name looks wrong; the
 	// constructor and destructor here are what use it).
 	static DynamicVectorClass<ParticleClass *> & Array;
+
+	// YRpp FileSystem::ANIM_PAL (0x87F6C0): the palette DrawIt draws
+	// shapes through. Null until the palette loading is converted; tests
+	// set it. MERGE: belongs with a FileSystem header beside
+	// WWMouseClass::MousePalette (0x87F6C8).
+	static ConvertClass * AnimPalette;
 
 	// The loading path and the tests: nothing but ObjectClass's
 	// construction.
@@ -99,27 +105,130 @@ public:
 	// first call): a particle covers no cell.
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
-	// Slot 69 (+0x114). Pure: ParticleClass's body (0x62CEC0) is not
-	// converted.
-	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override = 0;
+	// Slot 69 (+0x114): draws the particle.
+	// - Nothing while the frame rate (FPSCounter::CurrentFrameRate) is
+	//   below Detail::GetMinFrameRate() for a type without Damage, at
+	//   detail level 0 for a Smoke or Spark type (BehavesLike 1 or 3), or
+	//   at a fogged position (MapClass::IsLocationFogged) when the
+	//   scenario's SpecialFlags have 0x1000, there is a window (hWnd) and
+	//   it is not ArmageddonMode.
+	// - A Spark or Railgun type (BehavesLike 3 or 4) is one pixel: the
+	//   particle's own Location on the screen (TacticalClass::
+	//   CoordsToClient, Y moved down by DSurface::ViewBounds.Y), inside
+	//   `bounds`, where the alpha buffer's word is not 0 and the depth
+	//   ((ZBuffer's +0x24 + Bounds.Y - y) & 0xFFFF, less AdjustForZ of the
+	//   height and 50) is below the depth buffer's word. Its colour blends
+	//   the colour (ColorIndex 0: Color, else the type's list entry) with
+	//   the next list entry by ColorFactor, each component truncated;
+	//   below an alpha of 127 each is scaled by alpha / 128 (shift by 7).
+	//   The pixel packs them with the Drawing shifts and goes to
+	//   DSurface::Temp's SetPixel. `location` is not read on that path.
+	// - Others draw frame vt_entry_1E8() of the shape (slot 27, GetImage;
+	//   nothing without one) at `location` through FileSystem::ANIM_PAL
+	//   onto DSurface::Temp (CC_Draw_Shape) with the flags 0x2E00 (at
+	//   detail level 2 a Translucency of 25 adds 2, 50 adds 4, 75 or more
+	//   adds 6), the depth -15 - AdjustForZ(GetZ()), gradient 2 and
+	//   brightness 1000.
+	void DrawIt(Point2D const * location, RectangleStruct const * bounds) const override;
 
 	// Slot 73 (+0x124): ObjectClass's Mark, its answer normalized to a
 	// bool.
 	bool Mark(MarkType mark) override;
 
-	// Slot 122 (+0x1E8), the class's own, YRpp vt_entry_1E8. Pure: the
-	// body (0x62D830) is not converted.
-	virtual int vt_entry_1E8() = 0;
+	// Slot 122 (+0x1E8), the class's own, YRpp vt_entry_1E8: the shape
+	// frame DrawIt draws. StartStateAI (signed) for Gas and Smoke types
+	// (BehavesLike 0, 1); for a Fire type (2) it is moved by the type's
+	// EndStateAI (signed) times the screen direction from StartCoords to
+	// TargetCoords (ScreenDirection8 of the two CoordsToClient points):
+	// up or down 0 times, the diagonals 1 (up-right, down-left) or 3
+	// (down-right, up-left) times, sideways 2 times. 0 for other types.
+	virtual int vt_entry_1E8();
+
+	// (?) One frame of the particle's own behaviour, by its type's
+	// BehavesLike (gas, smoke, fire, spark, railgun: the five below);
+	// then RemainingEC counts down, and at 0 the particle is done
+	// (unknown_131). Its system calls this every frame. Named by
+	// behavior; the five are __thiscall functions of no arguments.
+	void UpdateBehavior();
+
+	// (?) Gas (BehavesLike 0). On even frames: one draw in eight nudges
+	// Velocity X or Y by -1, 0 or 1 (kept within -2..2); Drift becomes
+	// (0, 0, -2) less Rules Gravity, and the position plus Drift is
+	// tested against the ground and bridges (see the file): a hit clamps
+	// the height and turns Drift through the cell's ramp (into the ramp's
+	// frame, Z mirrored, back). Velocity.Z then sinks by 1 (to -5 at
+	// most) while GetHeight() is above 5, else stops at 0 from below.
+	// Every frame: RemainingDC counts down; at 0 with a damaging type it
+	// starts over at MaxDC and every live object with health in the
+	// particle's cell takes the type's Damage with its Warhead, at the
+	// distance AdjustForZ(|dx| + |dy|), from the system's OwnerHouse.
+	// Last the state advances (see UpdateSmoke) and at EndStateAI the
+	// particle is done (DeleteOnStateLimit) or starts again at 0.
+	void UpdateGas();
+
+	// (?) Smoke (BehavesLike 1). On odd frames: one draw in four nudges
+	// Velocity X or Y by -1, 0 or 1 (kept within -5..5), and Velocity.Z
+	// becomes 0. Below EndStateAI the state advances when the id plus
+	// (MaxEC - RemainingEC) is a multiple of the type's StateAIAdvance
+	// plus the id's low bit; reaching EndStateAI with DeleteOnStateLimit
+	// ends the particle. Above a Speed of 3 the type's Deacc is taken off.
+	void UpdateSmoke();
+
+	// (?) Fire (BehavesLike 2). Without Speed left the particle is done.
+	// Otherwise unknown_coords_100 becomes Direction times Speed, each
+	// scaled by 1 + (draw % 10 - 5) * 0.02. Below EndStateAI the state
+	// advances as for smoke but by the particle's own StateAIAdvance, and
+	// reaching Translucent25State / Translucent50State sets Translucency
+	// 25 / 50; reaching EndStateAI with DeleteOnStateLimit ends it. Speed
+	// loses Deacc; RemainingDC counts down, and at 0 with a damaging type
+	// whose FinalDamageState is not passed it starts over at MaxDC and
+	// every live object with health in the cell (on the bridge when the
+	// particle is at bridge height or above), except the system's owner,
+	// takes the Damage at a tenth of the distance from the particle.
+	void UpdateFire();
+
+	// (?) Spark (BehavesLike 3): falls by Rules Gravity (Direction.Z
+	// loses it; the step uses Direction with Z less Gravity once more) and
+	// moves to the new place; a hit on the ground, a building top or a
+	// bridge clamps the height and ends the particle (the bounced
+	// direction the original works out is never stored). The colour then
+	// advances (see UpdateRailgun).
+	void UpdateSpark();
+
+	// (?) Railgun (BehavesLike 4): Position moves by Direction times
+	// Speed, Speed takes a random step of up to +-0.05, and the particle
+	// stands at Position. The colour advances: ColorFactor grows by the
+	// type's ColorSpeed plus up to 0.05 at random; past 1 the next list
+	// entry begins (ColorIndex + 1, factor 0) while one is left beyond
+	// it, else the factor stays at 1.
+	void UpdateRailgun();
+
+	// (?) Moves the particle by its type: gas (MoveGas), smoke
+	// (MoveSmoke), fire (by unknown_coords_100 while it has Speed; rising
+	// ground under the new place ends it and sets unknown_12D). Others do
+	// not move here. Named by behavior.
+	void Move();
+
+	// (?) Gas: the wind (Rules WindDirection, every 10 / WindEffect frames,
+	// two leptons), then on odd frames Drift X and Y, a sink of up to two
+	// leptons toward five above the ground, Velocity, and no lower than
+	// five above the ground.
+	void MoveGas();
+
+	// (?) Smoke: the wind times WindEffect, the Speed as height, and
+	// Velocity. Under a bridge, smoke that would come within 2.5 levels
+	// below the deck ends instead of moving.
+	void MoveSmoke();
 
 	ParticleTypeClass * Type = nullptr;      // +0xAC
 	ColorStruct Color{};                     // +0xB0  (?) YRpp unknown_B0..B2: the colour picked by the constructor
-	int unknown_B4 = 0;                      // +0xB4
-	int unknown_B8 = 0;                      // +0xB8
-	int unknown_BC = 0;                      // +0xBC
+	int ColorIndex = 0;                      // +0xB4  (?) YRpp unknown_B4: the type's color list entry DrawIt blends from (0: Color)
+	double ColorFactor = 0.0;                // +0xB8  (?) YRpp unknown_B8/BC: how far toward the next entry (a double, fldl)
 	CoordStruct Velocity{};                  // +0xC0  YRpp's name; the constructor zeroes it
-	int unknown_CC = 0;                      // +0xCC
-	int unknown_D0 = 0;                      // +0xD0  YRpp reads +0xD0 as a double; the constructor stores a dword 0 here
-	float unknown_D4 = 0.0f;                 // +0xD4  and the float -1.0 here
+	// (?) YRpp unknown_CC and unknown_double_D0: three floats (the code
+	// reads them with flds). The constructor stores (0, 0, -1); a gas
+	// particle resets them every second frame and MoveGas adds X and Y.
+	float Drift[3] = {};                     // +0xCC
 	int unknown_D8 = 0;                      // +0xD8
 	int unknown_DC = 0;                      // +0xDC
 	int unknown_E0 = 0;                      // +0xE0
@@ -133,9 +242,9 @@ public:
 	short RemainingEC = 0;                   // +0x128
 	short RemainingDC = 0;                   // +0x12A
 	unsigned char StateAIAdvance = 0;        // +0x12C
-	unsigned char unknown_12D = 0;           // +0x12D
+	unsigned char unknown_12D = 0;           // +0x12D (?) set with unknown_131 when a fire particle meets rising ground
 	unsigned char StartStateAI = 0;          // +0x12E
 	unsigned char Translucency = 0;          // +0x12F
 	unsigned char unknown_130 = 0;           // +0x130
-	unsigned char unknown_131 = 0;           // +0x131
+	unsigned char unknown_131 = 0;           // +0x131 (?) the particle is done: its system UnInits it
 };

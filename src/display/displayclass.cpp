@@ -514,3 +514,109 @@ void DisplayClass::CancelBand()
 	BandJustEnded = true;
 	SetCursor(0, false); // slot 18
 }
+
+#include "abstract/abstractclass.h"
+#include "building/buildingclass.h"
+#include "graphics/surface.h"
+
+// gamemd 0x692300 DisplayClass::ProcessClickCoords(Point2D*, CellStruct*, CoordStruct*, ObjectClass**, BYTE*, BYTE*)
+bool DisplayClass::ProcessClickCoords(Point2D const * pixel, CellStruct * cell, CoordStruct * coords, ObjectClass ** object,
+	bool * fogged, bool * shrouded) const
+{
+	// The cell at 0xB05658 and the position at 0xB05678: zero, set only by
+	// their initializers (0x6921F0, 0x692200).
+	static CellStruct const NoCell{0, 0};
+	static CoordStruct const NoCoords{0, 0, 0};
+	*object = nullptr;
+	*cell = NoCell;
+	*coords = NoCoords;
+	*fogged = false;
+	*shrouded = false;
+	if (pixel->X < 0 || pixel->Y < 0) {
+		return false;
+	}
+	TacticalClass const * tactical = TacticalClass::Instance;
+	if (tactical != nullptr) {
+		Point2D const screen{pixel->X + DSurface::ViewBounds.X, pixel->Y + DSurface::ViewBounds.Y};
+		CellStruct found;
+		*cell = *tactical->CoordsToCell(&found, &screen);
+	} else {
+		*cell = NoCell;
+	}
+	// The tactical view is read again for each step.
+	tactical = TacticalClass::Instance;
+	if (tactical != nullptr) {
+		Point2D const screen{pixel->X + DSurface::ViewBounds.X, pixel->Y + DSurface::ViewBounds.Y};
+		CoordStruct found;
+		*coords = *tactical->ClientToCoords(&found, screen);
+	} else {
+		*coords = NoCoords;
+	}
+	if (TacticalClass::Instance == nullptr) {
+		return false;
+	}
+	// The map object by its address (0x87F7E8), not `this`, throughout.
+	MapClass & map = MapClass::Instance;
+	if (!map.CoordinatesLegal(*coords)) {
+		return false;
+	}
+	CoordStruct center{cell->X * 256 + 128, cell->Y * 256 + 128, 0};
+	center.Z = map.GetZPos(center);
+	*shrouded = map.IsLocationShrouded(center) && Game::hWnd != nullptr;
+	*fogged = false;
+	if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0) {
+		ObjectClass * const building = map.GetTargetCell(Point2D{center.X, center.Y})->GetBuilding();
+		if (building != nullptr) {
+			*fogged = static_cast<BuildingClass *>(building)->IsFogged; // +0x6E7
+		} else {
+			*fogged = map.IsLocationFogged(center) && Game::hWnd != nullptr;
+		}
+	}
+	if (*shrouded || *fogged) {
+		return true;
+	}
+	*object = TacticalClass::Instance->GetObjectAt(pixel);
+	TechnoClass * const techno = AbstractClass::AsTechno(*object);
+	// The current player is read without a null check (twice below).
+	if (techno != nullptr && !techno->IsOwnedByCurrentPlayer) {
+		bool hidden = false;
+		if (techno->CloakState == 2) {
+			int const player = HouseClass::CurrentPlayer->ArrayIndex;
+			CoordStruct where;
+			techno->GetCoords(&where); // slot 18
+			if (!map.GetTargetCell(Point2D{where.X, where.Y})->IsSensedByHouse(player)) {
+				hidden = true;
+			}
+		}
+		if (!hidden && techno->GetTechnoType()->Invisible) { // slot 33
+			hidden = true;
+		}
+		if (hidden) {
+			*object = nullptr;
+		}
+	}
+	if (*object == nullptr || (*object)->WhatAmI() != AbstractType::Building) {
+		return true;
+	}
+	BuildingClass * const building = static_cast<BuildingClass *>(*object);
+	if (building->IsOwnedByCurrentPlayer) {
+		return true;
+	}
+	bool hidden = false;
+	if (building->Translucency == 0xF) {
+		// The cell is asked of the techno found above (the same object).
+		int const player = HouseClass::CurrentPlayer->ArrayIndex;
+		CoordStruct where;
+		techno->GetCoords(&where);
+		if (!map.GetTargetCell(Point2D{where.X, where.Y})->IsSensedByHouse(player)) {
+			hidden = true;
+		}
+	}
+	if (!hidden && building->Type->InvisibleInGame) { // +0x1701
+		hidden = true;
+	}
+	if (hidden) {
+		*object = nullptr;
+	}
+	return true;
+}

@@ -8,14 +8,26 @@ enum class LandType : int;
 
 // An overlay type (walls, ore, crates, rubble; [OverlayTypes] in
 // rulesmd.ini): an ObjectTypeClass (0x294 bytes) followed by the keys
-// below, 0x2BC bytes in all (YRpp OverlayTypeClass.h). The INI
-// constructor is not converted yet (MERGE); the default constructor is
-// the loading path (see AbstractTypeClass()). The GetImage override
-// (0x5FEDE0, a demand load through CCFileClass) is not converted and the
-// base body answers meanwhile (see src/types/objecttypeclass.h).
+// below, 0x2BC bytes in all (YRpp OverlayTypeClass.h). The default
+// constructor is the loading path (see AbstractTypeClass()).
 class OverlayTypeClass : public ObjectTypeClass
 {
 public:
+	// Slot 13 (+0x34): AbstractTypeClass's sum (ObjectTypeClass adds
+	// nothing), then ArrayIndex, Land, DamageLevels and Strength as ints
+	// and Wall, Tiberium, Crate, CrateTrigger and Explodes as bools.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 39 (+0x9C): the overlay's picture, loaded on the first call when
+	// the type has none and ImageLoaded (+0x2AF) asks for one: the file is
+	// ImageFile and the theater's extension for a Theater type, or
+	// ImageFile + ".SHP" with the theater's letter in second place
+	// (ImageName_SetTheaterLetter) for a NewTheater type, read whole
+	// through CCFileClass; ImageAllocated is set when it was found. A type
+	// with neither flag names no file (the original's name is whatever its
+	// stack held). Loading fills Image: the original is not const.
+	SHPStruct * GetImage() const override;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE79-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
@@ -43,6 +55,18 @@ public:
 	// Slot 36 (+0x90): one cell and the terminator, a static of this class's
 	// own (0xAC1640 in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
+
+	// Slot 35 (+0x8C): a new overlay of this type, off the map (the
+	// zero cell, a static of this class's own at 0xAC1608) for no house
+	// (owner index -1; `owner` is not used). Null only when the
+	// allocation fails.
+	ObjectClass * CreateObject(HouseClass * owner) override;
+
+	// The index in Array of the first type whose ID is `id` (the
+	// executable's case-insensitive compare; the ID first), or -1; -1 for
+	// a null `id`. The count is read again each time round. The
+	// executable takes `id` in ECX.
+	static int FindIndex(char const * id);
 
 	// Slot 32 (+0x80): makes an overlay of this type at `mapCoords` for no
 	// house (owner index -1; `owner` is not used): always true (the
@@ -87,4 +111,11 @@ public:
 	ColorStruct RadarColor{};            // +0x2B6
 
 	OverlayTypeClass();
+
+	// The type named `id`: one damage level, strength 1, NoUseTileLandType
+	// and DrawFlat set, everything else clear; as an object type it is
+	// invisible on the radar, not selectable, insignificant and allows no
+	// cell content. It gets a new unique id and joins Array, ArrayIndex
+	// its place there.
+	explicit OverlayTypeClass(char const * id);
 };

@@ -1,6 +1,7 @@
 #include "locomotion/jumpjetlocomotionclass.h"
 
 #include "foot/footclass.h"
+#include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
 #include "house/houseclass.h"
@@ -57,7 +58,10 @@ JumpjetLocomotionClass::JumpjetLocomotionClass()
 	LocomotionFacing.SetCurrent(DirStruct{0x4000, 0});
 }
 
+// The deleting destructor of the vtable and the plain one (the same body
+// twice; the plain one is not called anywhere in the executable).
 // gamemd 0x54DFA0 JumpjetLocomotionClass::~JumpjetLocomotionClass()
+// gamemd 0x54AD00 JumpjetLocomotionClass::~JumpjetLocomotionClass()
 JumpjetLocomotionClass::~JumpjetLocomotionClass()
 {
 	if (Piggybackee != nullptr) {
@@ -170,6 +174,71 @@ Matrix3D JumpjetLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 		return LocomotionClass::Draw_Matrix(key); // 0x55A730, not through the vtable
 	}
 	return Tilted_Draw_Matrix(key);
+}
+
+// gamemd 0x54B4D0 JumpjetLocomotionClass::Stop_Moving()
+void JumpjetLocomotionClass::Stop_Moving()
+{
+	if (Unsorted::ScenarioInit != 0 || !IsMoving) { // 0xA8E7AC; +0x4C
+		return;
+	}
+	if (!Same(DestinationCoords, ZeroCoord) && State != Grounded && DestinationReached) { // +0x40, +0x50, +0x90
+		LinkedTo->UnmarkAllOccupationBits(DestinationCoords); // slot 61
+		DestinationReached = false;
+	}
+	// The object's cell (each lepton coordinate divided by 256, toward
+	// zero), and the nearest free one for its type.
+	CoordStruct const location = LinkedTo->Location; // +0x9C
+	CellStruct const cell{static_cast<short>(location.X / 256), static_cast<short>(location.Y / 256)};
+	// The executable puts the zero cell over the copy it pointed closeTo
+	// at, so the search prefers nothing.
+	CellStruct const noPreference{0, 0};
+	TechnoTypeClass const * const type = LinkedTo->GetTechnoType(); // slot 33, asked twice
+	int const movementZone = type->MovementZone;                 // +0x5B4
+	int const speedType = LinkedTo->GetTechnoType()->SpeedType;  // +0x67C
+	CellStruct found{0, 0};
+	MapClass::Instance.NearByLocation(found, cell, speedType, -1, static_cast<MovementZone>(movementZone), false, 1, 1,
+		false, false, false, true, noPreference, false, false); // 0x56DC20
+	if (found.X != InitialValues::g_abc588 || found.Y != InitialValues::g_abc58a) { // the empty cell
+		CoordStruct where{found.X * 256 + 128, found.Y * 256 + 128, 0};
+		where.Z = MapClass::Instance.GetZPos(where); // 0x578080
+		if ((MapClass::Instance.GetCellAt(found)->Flags & 0x100u) != 0) { // 0x5657A0; +0x140: a bridge head
+			where.Z += BridgeHeightCopy; // 0xABC5DC
+		}
+		Move_To(where); // slot 17
+		return;
+	}
+	if (LinkedTo->Health > 0) { // +0x6C
+		LinkedTo->ReceiveDamage(&LinkedTo->Health, 0, RulesClass::Instance->C4Warhead, nullptr, true, true,
+			nullptr); // slot 91; +0xFA8
+		DestinationCoords = ZeroCoord;
+	}
+}
+
+#include "aircraft/aircrafttrackerclass.h"
+
+// gamemd 0x54B980 JumpjetLocomotionClass::Process_Grounded() (?)
+void JumpjetLocomotionClass::Process_Grounded()
+{
+	if (!Is_Moving()) { // slot 4, through the ILocomotion entry
+		return;
+	}
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	foot->SetSpeedPercentage(1.0); // slot 337
+	DirStruct facing = foot->PrimaryFacing.Current(); // +0x388; 0x4C93D0
+	LocomotionFacing.SetCurrent(facing);              // +0x54; 0x4C9300
+	CurrentSpeed = 0.0;                               // +0x70
+	MaxSpeed = 0.0;                                   // +0x78
+	CurrentHeight = Height;                           // +0x80, +0x2C
+	if (foot->Owner->IonSensitivesShouldBeOffline()) { // +0x21C; 0x53A130
+		return;
+	}
+	CellStruct last;
+	foot->GetLastFlightMapCoords(&last); // slot 189
+	if (last.X == InitialValues::g_abc588 && last.Y == InitialValues::g_abc58a) { // the empty cell
+		AircraftTrackerClass::Instance.Add(foot); // 0x887888; 0x4134A0
+	}
+	State = Ascending; // +0x50
 }
 
 // gamemd 0x54B6E0 JumpjetLocomotionClass::Do_Turn(DirStruct)

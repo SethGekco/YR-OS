@@ -8,13 +8,16 @@
 #include "runtime/vectorclass.h"
 #include "session/sessionclass.h"
 
+class AnimClass;
 class BuildingClass;
 class BuildingTypeClass;
+class BulletClass;
 class FactoryClass;
 class HouseClass;
 class HouseTypeClass;
 class ObjectClass;
 class SuperClass;
+class TagClass;
 class TeamTypeClass;
 class TechnoClass;
 class TechnoTypeClass;
@@ -132,8 +135,19 @@ public:
 
 	int ArrayIndex = -1;                 // +0x30   index in HouseClass::Array
 	HouseTypeClass * Type = nullptr;     // +0x34
+	DynamicVectorClass<TagClass *> RelatedTags;     // +0x38  the tags whose triggers name this house (YRpp's name)
+	// The house's buildings by what they are for (YRpp's names; each a
+	// list the building's Unlimbo / Limbo keep).
+	DynamicVectorClass<BuildingClass *> ConYards;   // +0x50  its construction yards
 	DynamicVectorClass<BuildingClass *> Buildings;  // +0x68  the house's placed buildings
+	DynamicVectorClass<BuildingClass *> UnitRepairStations;  // +0x80
+	DynamicVectorClass<BuildingClass *> Grinders;   // +0x98
+	DynamicVectorClass<BuildingClass *> Absorbers;  // +0xB0
+	DynamicVectorClass<BuildingClass *> Bunkers;    // +0xC8
+	DynamicVectorClass<BuildingClass *> Occupiables;  // +0xE0
+	DynamicVectorClass<BuildingClass *> CloningVats;  // +0xF8
 	DynamicVectorClass<BuildingClass *> SecretLabs;     // +0x110  its secret labs (Count at +0x120); CanBuild asks each what it gives
+	DynamicVectorClass<BuildingClass *> PsychicDetectionBuildings;  // +0x128
 	DynamicVectorClass<BuildingClass *> FactoryPlants;  // +0x140  its buildings with FactoryPlant=yes (Items at +0x144, Count at +0x150)
 	int CountResourceGatherers = 0;      // +0x158  owned technos of a ResourceGatherer type
 	int CountResourceDestinations = 0;   // +0x15C  the same for ResourceDestination types
@@ -153,6 +167,7 @@ public:
 	double BuildDelay = 0.0;             // +0x1C8
 	int IQLevel = 0;                     // +0x1D0
 	int TechLevel = 1;                   // +0x1D4  1 from the constructor; a type above it cannot be built
+	unsigned AltAllies = 0;              // +0x1D8  YRpp's name: one bit per house ArrayIndex, kept only while a scenario is being set up (MakeAlly / MakeEnemy)
 	int StartingCredits = 0;             // +0x1DC
 	int StartingEdge = 0;                // +0x1E0  YRpp Edge: 0 north, 1 east, 2 south, 3 west
 	int SideIndex = 0;                   // +0x1E8  YRpp SideIndex: the side the house plays as
@@ -161,6 +176,7 @@ public:
 	bool Production = false;             // +0x1EE  YRpp: AI production has begun
 	bool AutocreateAllowed = false;      // +0x1EF
 	bool AITriggersActive = false;       // +0x1F2
+	bool AutoBaseBuilding = false;       // +0x1F3  YRpp's name: the AI builds its base by itself
 	bool DiscoveredByPlayer = false;     // +0x1F4
 	bool Defeated = false;               // +0x1F5
 	bool IsGameOver = false;             // +0x1F6
@@ -175,6 +191,9 @@ public:
 	char Visionary = 0;                  // +0x240  YRpp's name ("exe says so"); TActionClass 0x6E0FE0 sets it
 	bool MapIsClear = false;             // +0x241
 	bool HasBeenThieved = false;         // +0x244  a thief entered something of this house
+	bool IsBuiltSomething = false;       // +0x246  YRpp's name: RegisterJustBuilt sets it
+	bool AllToHunt = false;              // +0x249  YRpp's name: All_To_Hunt was run for this house
+	bool IsParanoid = false;             // +0x24A  YRpp's name: AllyAIHouses sets it for every computer house
 	int IQLevel2 = 0;                    // +0x24C  YRpp's name: a second IQ level beside the one at +0x1D0
 	int AIMode = 0;                      // +0x250  YRpp enum AIMode
 	DynamicVectorClass<SuperClass *> Supers;  // +0x254  one per superweapon type (Items at +0x258, Count at +0x264)
@@ -233,6 +252,9 @@ public:
 	FactoryClass * Primary_ForVehicles = nullptr;   // +0x53B4
 	FactoryClass * Primary_ForShips = nullptr;      // +0x53B8
 	FactoryClass * Primary_ForBuildings = nullptr;  // +0x53BC
+	FactoryClass * Primary_Unused1 = nullptr;       // +0x53C0  YRpp's names; PointerExpired clears them
+	FactoryClass * Primary_Unused2 = nullptr;       // +0x53C4
+	FactoryClass * Primary_Unused3 = nullptr;       // +0x53C8
 	FactoryClass * Primary_ForDefenses = nullptr;   // +0x53CC
 	// One flag per kind of factory (YRpp's names for the bytes); what the
 	// flags record is not known, see FlagFactoryKind.
@@ -242,6 +264,11 @@ public:
 	unsigned char ShipType_53D3 = 0;      // +0x53D3
 	unsigned char BuildingType_53D4 = 0;  // +0x53D4
 	unsigned char DefenseType_53D8 = 0;   // +0x53D8
+	// The flag of capture-the-flag (YRpp: OurFlagCarrier, a UnitClass *):
+	// the unit carrying it or, once dropped (DroppedFlag), the cell it
+	// lies on; and the cell the flag stands on at home.
+	AbstractClass * OurFlagCarrier = nullptr;  // +0x53DC
+	CellStruct OurFlagCoords{};          // +0x53E0
 	// For the score screen: what this house destroyed, per victim house
 	// ArrayIndex (twenty houses only, as YRpp notes) and in all.
 	// TechnoClass::SetOwningHouse moves a captured object's count.
@@ -254,6 +281,7 @@ public:
 	CellStruct BaseCenter{};             // +0x5494  set by map actions 137 and 138
 	int Radius = 0;                      // +0x5498  YRpp's name: the base's radius in leptons
 	ZoneInfoStruct ZoneInfos[5]{};       // +0x549C  the base and the zones north, east, south and west of it
+	AbstractClass * ToCapture = nullptr; // +0x54E0  YRpp's name (an int there); PointerExpired clears it
 	unsigned RadarVisibleTo = 0;         // +0x54E4  one bit per house ArrayIndex (YRpp IndexBitfield): the houses that see what this one reveals
 	int PointTotal = 0;                  // +0x54E8  (?) the running score; the offset is GiveTiberium's, the name YRpp's for it
 	int PreferredTargetType = 0;         // +0x54EC  YRpp QuarryType
@@ -289,6 +317,7 @@ public:
 	int RatioTeamInfantry = 0;           // +0x5664
 	int RatioTeamBuildings = 0;          // +0x5668
 	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
+	unsigned char HasCloakingRanges = 0; // +0x56F8  YRpp's name ("don't ask"): a count kept by the cloak generators' Unlimbo / Limbo
 	// The house's colour on the radar and in drawing (YRpp: Color, then
 	// LaserColor), three bytes each.
 	ColorStruct Color{};                 // +0x56F9
@@ -308,6 +337,16 @@ public:
 	char PlainName[21] = {};             // +0x15FF4
 	WideChar UIName[21] = {};            // +0x1602A the display name (the UIName= string, or the country's)
 	int ColorSchemeIndex = 0;            // +0x16054
+	// The multiplayer start position the spawner gave the house (0x687F10
+	// copies NodeNameType::GetStartPoint): an index into the start cells,
+	// -2 when it is to be picked. YRpp calls it StartingCell. The
+	// constructor leaves it unwritten.
+	int StartPoint = 0;                  // +0x16058
+	// The multiplayer team the spawner put the house on (0x687F10 copies it
+	// from the session's player data; 0x5C3220 logs "House1 %s team is
+	// %d"); -1 and -2 are no team. YRpp calls it StartingAllies. The
+	// constructor leaves it unwritten.
+	int Team = 0;                        // +0x1605C
 	// What the technos the house has are worth (TechnoTypeClass::
 	// GetActualCost for this house), by kind; RegisterGain adds to them.
 	int TotalOwnedInfantryCost = 0;      // +0x160A8
@@ -357,6 +396,14 @@ public:
 	// storage, the factory-kind counts, power, two more values and at last
 	// the base plan's nodes.
 	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 10: forgets `object` wherever the house points at it: ToCapture,
+	// RelatedTags (a tag), the twelve planning paths and the nine primary
+	// factories; a building going away for good (`removed`) also leaves the
+	// eleven building lists (ConYards .. FactoryPlants, Buildings), and the
+	// cost multipliers are worked out again. AbstractClass's slot is not
+	// called.
+	void PointerExpired(AbstractClass * object, bool removed) override;
 
 	// Sets the five Cost...Mult to the product of the cost bonuses of the
 	// house's FactoryPlants (1 without any), each a single-precision
@@ -470,6 +517,17 @@ public:
 	// leptons, or (0, 0, 0) when both are unset (?). YRpp names the first.
 	CellStruct * GetBaseCenter(CellStruct * result) const;
 	CoordStruct * GetBaseCenterCoords(CoordStruct * result) const;
+
+	// (?) Sends the house's units to its base: a free 4 x 4 place is
+	// looked for near the base centre (GetBaseCenter's rule; NearByLocation
+	// with speed type 0, any zone, bridges allowed) and, when one is
+	// found, every techno of the house in TechnoClass::Array (the count
+	// read once) but buildings, aircraft and those that deploy into a
+	// construction yard is given the cell one further on both axes as its
+	// destination (slot 288), loses its archive target and queues a Move
+	// mission (not started at once). Nobody is sent while both base cells
+	// are zero. Named by behavior; UnitClass (0x7393C0) calls it.
+	void SendUnitsToBase();
 
 	// (?) Setters named by behavior: the spawn cell; the base centre and
 	// its reset to unset (zero); the preferred target cell and its reset;
@@ -735,6 +793,14 @@ public:
 	// centre itself. Returns `result`. Named by behavior.
 	CellStruct * RandomCellInZone(CellStruct * result, int zone);
 
+	// The point `distance` leptons from `from` in direction `facing` (a
+	// 16-bit turn read as a signed short, north 0, clockwise), at from's
+	// height. The executable's helper is register-called (result in ECX,
+	// from in EDX); RandomCellInZone has the same arithmetic inline. Named
+	// by behavior; it answers `result`.
+	static CoordStruct * CoordAlong(CoordStruct * result, CoordStruct const & from, DirStruct const & facing,
+		int distance);
+
 	// The house's production line of a kind of type is looked over
 	// (YRpp's name; `kind` is AircraftType, BuildingType (the defenses'
 	// line for BuildCat 5), InfantryType or UnitType (the ships' line with
@@ -803,6 +869,15 @@ public:
 	// (at most 53), to make up for the order's delay. The player's
 	// sidebar cameo gets the line (SidebarClass::SetCameoFactory).
 	int Begin_Production(AbstractType kind, int index, bool naval, bool queued);
+
+	// (?) Puts the house's line for `kind` on hold (FactoryClass::Suspend,
+	// as by hand): vehicles (Unit, UnitType; the ship line with `naval`),
+	// aircraft, infantry, and buildings (the defense line for a building
+	// type of BuildCat 5, else the building line; the type is found from
+	// `index` when it is not negative). The player's sidebar tab of the
+	// type is repainted. 0 (the TS ProdFailType PROD_OK) when there was a
+	// line, 3 (PROD_CANT) without one or for another kind.
+	int Suspend_Production(AbstractType kind, int index, bool naval);
 
 	// Grants the house every superweapon one of its buildings gives
 	// (YRpp's name): for each superweapon that is not present yet (or is
@@ -936,6 +1011,158 @@ public:
 	// copies the whole name whatever the size; here a buffer under 13
 	// bytes receives only what fits. Named by behavior.
 	static void GetPlayerAtName(int houseNumber, char * buffer, int size);
+
+	// (YRpp Unsorted::MuteSWLaunches; MERGE: game/globals.h.) Non-zero
+	// keeps MakeAlly from speaking when an alliance becomes mutual; no
+	// converted code sets it.
+	static int MuteSWLaunches; // 0xA8B538
+
+	// Ends the alliance with `other` on both sides. Nothing in a
+	// multiplayer game when either country is MultiplayPassive. Sight is
+	// taken back and given again around the change (DisplayClass::
+	// RemoveAllSight / UpdateAllSight) and the anger at `other` grows by
+	// one. Only when this house was allied with `other`: its bit leaves
+	// Allies, the threat estimates are rebuilt, and when `other` was
+	// allied back the same happens there (and `mutual` holds). In a
+	// multiplayer game outside scenario setup a human's house then puts
+	// "TXT_AT_WAR" with both names into the message list and redraws the
+	// sidebar; with `announce`, when the break was mutual and either house
+	// is the player's, "EVA_AllianceBroken" is spoken. See the function
+	// for three quirks around AltAllies and the anger nodes.
+	void MakeEnemy(HouseClass * other, bool announce);
+
+	// Makes every computer house (not defeated, no human in control)
+	// paranoid: IsParanoid is set and it allies with every other computer
+	// house and breaks with every human one, without announcements. Only
+	// when the game mode's slot 1 or the rules' AlliesAllowed says so and
+	// the scenario has no teams. Reads nothing of `this`.
+	void AllyAIHouses();
+
+	// Allies this house with `other` (one-sided; nothing when CanAlly
+	// refuses): the bit enters Allies, the threat estimates are rebuilt,
+	// the anger at `other` is taken back and it stops being the enemy.
+	// While a scenario is set up the bit is also kept in AltAllies, and
+	// outside the cooperative campaign nothing more happens then.
+	// Otherwise: a human's alliance in a multiplayer game with a
+	// taking-part country sets the computer houses against the humans when
+	// the rules are Paranoid (AllyAIHouses); every techno of this house in
+	// the logic list that aims at something of this house or of an ally
+	// loses its target; in a multiplayer game a human's house puts
+	// "TXT_HAS_ALLIED" into the message list and, with `announce`, the
+	// announcer speaks (formed / enemy alliance formed when `other` is
+	// allied back, else requesting / requested for the player's side of
+	// it); the sidebar is redrawn. Sight is taken back and given again
+	// around all of it.
+	void MakeAlly(HouseClass * other, bool announce);
+
+	// IHouse::All_To_Hunt (slot 14 of the interface at +0x24): every
+	// techno of the house on the map goes hunting: foot objects leave
+	// their team and queue Mission::Hunt, a building with occupants sends
+	// them out (0x457DE0). An Insignificant object held under a unit's
+	// mind control is destroyed instead when no human plays the house.
+	// AllToHunt is set; answers 0 (S_OK).
+	long All_To_Hunt();
+
+	// Kills everything whose original owner (TechnoClass::
+	// GetOriginalOwner) is this house, each with its own health as damage
+	// from the rules' C4Warhead (defenses ignored, passengers kept in),
+	// after a temporal weapon on it has let go. An object another house
+	// holds under mind control is passed over when its controller's
+	// capture manager answers 0x472330. The walk stays on an index whose
+	// object was killed and moves on when the same object comes up twice.
+	void DestroyAll();
+
+	// (?) The map action TeleportAll: every vehicle and infantry of the
+	// house that is not inside a transport, from the last of
+	// FootClass::Array, is chrono-warped (FootClass slot 322) to the next
+	// cell around `cell` in spread-table order that it may enter (slot
+	// 107); infantry to a free spot of that cell. The place in the table
+	// carries over from object to object and the walk ends for good past
+	// entry 0x15E. Nothing for the zero cell. Named by behavior.
+	void ChronoWarpForcesTo(CellStruct cell);
+
+	// (?) Works out which edge of the map the base is nearest and stores
+	// it in Edge: the position is `building`'s when it is a primary
+	// factory that builds buildings, else that of the house's primary
+	// construction yard, else its last construction yard on the map, else
+	// its first building there; the edge is the nearest of the four edge
+	// midpoints of the visible area (north, east, south, west = 0..3).
+	// Without a position Edge is left alone. Answers GetEdge(). Named by
+	// behavior (a construction yard coming online calls it).
+	int UpdateEdgeFromBase(BuildingClass * building);
+
+	// (?) 0x5054B0, not converted: fills the base plan (Base.BaseNodes)
+	// with the building types the house would build, in order. A seam
+	// (runtime/pending.h); named by behavior.
+	void GenerateBaseNodes();
+
+	// (?) The map action that hands a house its base back: the last
+	// building of a BuildConst type that is on the map becomes the base:
+	// BaseSpawnCell is its cell, a computer house in a multiplayer game
+	// runs AllyAIHouses, an empty base plan is generated (as in a running
+	// game), and the plan's first node and Base.Center move to the cell.
+	// Nothing without such a building. Named by behavior.
+	void RestartBaseAtConYard();
+
+	// MakeAlly with the house of ArrayIndex `index` (unchecked).
+	void MakeAlly(int index, bool announce);
+
+	// The ore held (OwnedTiberium) over TotalStorage; 0 when the amount
+	// truncates to nothing. Not tested against a zero capacity.
+	double GetStoragePercentage() const;
+
+	// The house's factory whose object in production is of `type`; null
+	// when none.
+	FactoryClass * GetFactoryProducing(TechnoTypeClass const * type) const;
+
+	// The first building of BuildingTypeClass::Array index `typeIndex`
+	// the house has on the map (and in zone `zone` of the base, WhichZone,
+	// unless it is -1); null when OwnedBuildingTypes counts none or none
+	// is found.
+	BuildingClass * FindBuildingOfType(int typeIndex, int zone);
+
+	// (?) One more building that powers units of `type`: on the first
+	// (PoweredUnitCenters becomes 1) every unit of that type the house
+	// has on the map is reactivated and, in a running game when the
+	// player hears it and no scenario is being set up,
+	// "EVA_RobotTanksBackOnline" is spoken. Named by behavior.
+	void RegainedPoweredCenter(TechnoTypeClass * type);
+
+	// The reverse: when the last one goes (PoweredUnitCenters 0) the units
+	// of `type` are deactivated and "EVA_RobotTanksOffline" is spoken.
+	void LostPoweredCenter(TechnoTypeClass * type);
+
+	// Takes the flag from `holder`: a unit drops it (UnitClass::
+	// FlagRemove), anything else has the flag taken off the cell under it
+	// (only on the map). When that worked and `holder` is the flag's
+	// holder, the house's holder is cleared. With `clearHome` the flag's
+	// home cell (OurFlagCoords, when set) loses its overlay index and is
+	// unset. Answers whether the flag came off; false at once for a null
+	// holder.
+	bool UpdateFlagCoords(AbstractClass * holder, bool clearHome);
+
+	// (?) The warning animation of a psychic dominator: `animName`'s type
+	// over `target`, carrying `bullet`, owned by `house`, invisible.
+	// (A __fastcall free function in the executable: house in ECX, target
+	// in EDX.)
+	static AnimClass * PsiWarn(HouseClass * house, AbstractClass * target, BulletClass * bullet, char const * animName);
+
+	// A building of this house is under attack (a strange building is
+	// not): the house the player hears about reports it on the radar and
+	// speaks "EVA_OurBaseIsUnderAttack" with the rules' base-under-attack
+	// sound, or "EVA_OreMinerUnderAttack" without a sound for a resource
+	// gatherer that undeploys into a vehicle; a house allied to the
+	// player (not a passive country in a multiplayer game) reports
+	// "EVA_OurAllyIsUnderAttack". The radar event decides whether anything
+	// is said. Then every tag of the house hears event 6.
+	void BuildingUnderAttack(BuildingClass * building);
+
+	// The house has just made `techno`: IsBuiltSomething and
+	// RecheckTechTree are set, the type's index is kept as the last one
+	// built of its kind and counted in the matching FactoryProduced*
+	// counter (unless the type is DontScore), and the type's CreateSound
+	// (or the rules' sound for the kind) plays at the object.
+	void RegisterJustBuilt(TechnoClass * techno);
 };
 
 // One candidate cell of the AI's base planning (YRpp BasePlanningCell).

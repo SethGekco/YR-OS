@@ -1,9 +1,7 @@
 #pragma once
 
 // A theater's names and files (YRpp Theater.h): the table of six at
-// 0x7E1B78, 0x70 bytes each. Only the IDs are filled in so far; the other
-// strings and the lighting floats are a later conversion of the table's
-// remaining bytes (MERGE).
+// 0x7E1B78, 0x70 bytes each, every field as the executable holds it.
 struct Theater
 {
 	char ID[0x10];                 // +0x00  "TEMPERATE"
@@ -14,12 +12,11 @@ struct Theater
 	char Extension[0x4];           // +0x4E  "TEM"
 	char MMExtension[0x4];         // +0x52  "MMT"
 	char Letter[0x2];              // +0x56  "T"
-	float RadarTerrainBrightness;  // +0x58
-	float Unknown5C;               // +0x5C
-	float Unknown60;               // +0x60
-	float Unknown64;               // +0x64
-	int Unknown68;                 // +0x68
-	int Unknown6C;                 // +0x6C
+	float RadarTerrainBrightness;  // +0x58  1.0 (0.8 for snow)
+	float Unknown5C;               // +0x5C  1.6 (1.1 for snow)
+	double Unknown60;              // +0x60  1.0 (0.75 for snow); YRpp has two floats here, but the eight bytes are one double
+	int Unknown68;                 // +0x68  -1 (0 for urban)
+	int Unknown6C;                 // +0x6C  0
 
 	// The index of the theater with this ID (case-insensitive), or -1.
 	static int FindIndex(char const * id);

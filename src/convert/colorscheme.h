@@ -1,6 +1,10 @@
 #pragma once
 
+#include "color/colorstruct.h"
 #include "convert/bytepalette.h"
+#include "runtime/hashiterator.h"
+#include "runtime/hashstring.h"
+#include "runtime/hashtable.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
@@ -94,6 +98,46 @@ public:
 
 	static DynamicVectorClass<ColorScheme *> Array; // 0xB054D0 (items 0xB054D4, count 0xB054E0)
 
+	// The schemes of the extra palettes (see PaletteSchemeTable below).
+
+	// The schemes of the extra palette `name` (without the theater's
+	// extension): those the table holds for it when it holds any, else
+	// they are made (PaletteSchemeTable::MakeSchemes) and kept under the
+	// name, upper-cased. Quirk kept: when the name is already there with
+	// no schemes (the palette was missing at the last theater change) the
+	// new ones are not kept and the answer is still null. Null when the
+	// palette cannot be had or before a theater is set. A __fastcall in
+	// the executable (`name` in ECX).
+	static DynamicVectorClass<ColorScheme *> * GeneratePalette(char const * name);
+
+	// The next palette's schemes in a walk of the table with `it` (start
+	// with all zero); null at the end of the table, and also at the first
+	// palette that has no schemes. A __fastcall (`it` in ECX).
+	static DynamicVectorClass<ColorScheme *> * GetPaletteSchemesFromIterator(HashIterator * it);
+
+	// The number of colours in the table (the [Colors] list), which is
+	// also how many of each palette's schemes ScenarioClass::RecalcLighting
+	// relights. Makes the table on first use.
+	static int GetNumberOfSchemes();
+
+	// (?) Remakes every palette's schemes for `theater` when the table's
+	// theater is another (Theater::Init). Named by behavior.
+	static void SetPaletteTheater(int theater);
+
+	// (?) Forgets the colour list: the names are freed and both lists
+	// emptied (RulesClass::Init). The palettes' schemes are kept. Named by
+	// behavior.
+	static void ClearPaletteColors();
+
+	// (?) Appends a colour to the list (RulesClass::Read_Colors): a copy of
+	// `name` and the hue, saturation and value at `color`. A __fastcall
+	// (`name` in ECX, `color` in EDX). Named by behavior.
+	static void AddPaletteColor(char const * name, HSVColor const * color);
+
+	// (?) How many palettes GetPaletteSchemesFromIterator gives before its
+	// first null. Named by behavior.
+	static int CountPaletteSchemes();
+
 	int ArrayIndex = 0;                        // +0x000  one more than the index in Array
 	BytePalette Colors;                        // +0x004
 	char * ID = nullptr;                       // +0x304  a malloc'ed copy
@@ -128,3 +172,65 @@ struct SchemeNode
 	char Name[256] = {};                                  // +0x000
 	DynamicVectorClass<ColorScheme *> * Schemes = nullptr; // +0x100
 };
+
+// (?) The table of the extra palettes' schemes, 0x10 bytes, made by the
+// first function that needs it (Instance stays null before). For every
+// colour of the list and every palette asked for, two schemes are made
+// over the palette: index 2 i with one shade row and 2 i + 1 with 53
+// (their ArrayIndex fields hold these numbers; they are not in
+// ColorScheme::Array). Named by behavior.
+struct PaletteSchemeTable
+{
+	// (?) The table, made when there is none yet: theater -1, both lists
+	// empty (growing by 10), and a hash table of 31 buckets (growing by
+	// 10) hashed by SchemeNameHash. Inlined into every function that
+	// reads the table (0x6263D0, 0x6267A0, 0x6269A0, 0x626AB0, 0x626C60,
+	// 0x626DA0). Named by behavior.
+	static PaletteSchemeTable * Get();
+
+	// (?) The schemes made over the palette `name` + the theater's
+	// extension + ".PAL" (upper-cased; a MIX member of 768 bytes of
+	// 6-bit components, each shifted up 2): a new list (room for 20,
+	// growing by 10) of two schemes per colour of the list, in the list's
+	// order, each over that palette and TEMPERAT_PAL, not added to
+	// ColorScheme::Array. Null before a theater is set or when the palette
+	// cannot be had. Named by behavior.
+	DynamicVectorClass<ColorScheme *> * MakeSchemes(char const * name) const;
+
+	int Theater = -1;                                         // +0x00  the theater the schemes were made for
+	DynamicVectorClass<char *> * Names = nullptr;              // +0x04  the colours' names, 256-byte copies
+	DynamicVectorClass<HSVColor> * Colors = nullptr;           // +0x08  their hue, saturation and value
+	HashTable<HashString, SchemeNode *> * Palettes = nullptr; // +0x0C  the schemes by palette name
+
+	static PaletteSchemeTable * Instance; // 0xAC48F0
+};
+
+// The palette table's colour list (DynamicVectorClass<HSVColor>'s
+// constructor 0x628240 with VectorClass's 0x628DF0 in it, as a function
+// that makes the list): `capacity` colours, all zero (the element
+// constructor zeroes them, in a caller's block too), in `items` when given
+// (not the list's own), else in a new block (owned, also when it could not
+// be had); Count 0, growing by 10.
+DynamicVectorClass<HSVColor> * NewPaletteColorList(int capacity, HSVColor * items);
+
+// (?) The palette table's hash (0x626660, not a function of its own in the
+// ledger): for each character c of the key, as a signed byte, h = (c + 26
+// h) % 31, h starting at 0 and the remainder taken as the signed idiv
+// gives it (negative for a character above 0x7F). Named by behavior.
+unsigned SchemeNameHash(HashString const & key);
+
+// (?) The hash table's constructor (0x628070, a __thiscall): `bucketCount`
+// empty buckets, each growing by `growthStep`, and the hash function.
+// Named by behavior.
+void InitSchemeHashTable(HashTable<HashString, SchemeNode *> * table, int growthStep, int bucketCount,
+	unsigned (*hash)(HashString const &));
+
+// (?) The value stored under `key` (the entries of its bucket are looked
+// at from the last one), or null (0x628110). Named by behavior.
+SchemeNode ** FindSchemeNode(HashTable<HashString, SchemeNode *> const * table, HashString const & key);
+
+// (?) The next entry with a key in a walk of the table with `it`, or null
+// when the walk passes the last bucket (then OutOfBuckets is set; an
+// iterator already out answers null) (0x628170). Named by behavior.
+HashObject<HashString, SchemeNode *> * NextSchemeEntry(HashTable<HashString, SchemeNode *> const * table,
+	HashIterator * it);

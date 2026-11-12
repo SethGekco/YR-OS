@@ -9,11 +9,51 @@ DynamicVectorClass<OverlayTypeClass *> OverlayTypeClass::Array;
 OverlayTypeClass **& OverlayTypeClass::ArrayItems = OverlayTypeClass::Array.Items;
 int & OverlayTypeClass::ArrayCount = OverlayTypeClass::Array.Count;
 
-// Unmarked: the loading path; the INI constructor (not converted) is the
-// one the executable has.
+// Unmarked: the loading path; the INI constructor below is the one the
+// executable has.
 OverlayTypeClass::OverlayTypeClass()
 	: Land(LandType::Clear)
 {
+}
+
+// gamemd 0x5FE250 OverlayTypeClass::OverlayTypeClass(char const *)
+OverlayTypeClass::OverlayTypeClass(char const * id)
+	: ObjectTypeClass(id) // 0x5F7090
+{
+	DamageLevels = 1;          // +0x2A0
+	Strength = 1;              // +0x2A4
+	NoUseTileLandType = true;  // +0x2AC
+	DrawFlat = true;           // +0x2B3
+	ArrayIndex = -1;           // +0x294
+	Land = LandType::Clear;    // +0x298
+	CellAnim = nullptr;        // +0x29C
+	Wall = false;              // +0x2A8
+	Tiberium = false;
+	Crate = false;
+	CrateTrigger = false;
+	IsVeinholeMonster = false; // +0x2AD
+	IsVeins = false;
+	ImageLoaded = false;
+	Explodes = false;          // +0x2B0
+	ChainReaction = false;
+	Overrides = false;
+	IsRubble = false;          // +0x2B4
+	IsARock = false;
+	RadarColor = ColorStruct{0, 0, 0}; // +0x2B6
+	Create_ID(); // 0x410230
+	RadarInvisible = true;     // +0x22F
+	Selectable = false;        // +0x230
+	Insignificant = true;      // +0x232
+	AllowCellContent = false;  // +0x235
+	Array.AddItem(this); // 0xA83D80, inline AddItem
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
 }
 
 // gamemd 0x5FE4C0 OverlayTypeClass::GetFoundationData(bool) const
@@ -36,6 +76,8 @@ long OverlayTypeClass::GetClassID(ClassID * id) const
 }
 
 #include "overlay/overlayclass.h"
+#include "game/initialvalues.h"
+#include "text/stricmp.h"
 
 // gamemd 0x5FE530 OverlayTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
 bool OverlayTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
@@ -43,6 +85,27 @@ bool OverlayTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * own
 	(void)owner;
 	new OverlayClass(this, *mapCoords, -1);
 	return true;
+}
+
+// gamemd 0x5FE570 OverlayTypeClass::CreateObject(HouseClass *)
+ObjectClass * OverlayTypeClass::CreateObject(HouseClass * owner)
+{
+	(void)owner;
+	static CellStruct const offMap{InitialValues::g_ac1608, InitialValues::g_ac160a}; // 0xAC1608
+	return new OverlayClass(this, offMap, -1);
+}
+
+// gamemd 0x5FE470 OverlayTypeClass::FindIndex(char const *)
+int OverlayTypeClass::FindIndex(char const * id)
+{
+	if (id != nullptr) {
+		for (int i = 0; i < Array.Count; ++i) { // 0xA83D90
+			if (Game_stricmp(Array.Items[i]->ID, id) == 0) { // +0x24; 0x7C8D20
+				return i;
+			}
+		}
+	}
+	return -1;
 }
 
 // gamemd 0x5FED00 OverlayTypeClass::GetFrameColor(ColorStruct *, int) (?)
@@ -68,6 +131,80 @@ ColorStruct * OverlayTypeClass::GetFrameColor(ColorStruct * result, int frame)
 		*result = color;
 	}
 	return result;
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x5FEA50 OverlayTypeClass::ComputeCRC(CRCEngine &) const
+void OverlayTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0 (ObjectTypeClass has no override)
+	crc(ArrayIndex);                    // +0x294
+	crc(static_cast<int>(Land));        // +0x298
+	crc(DamageLevels);                  // +0x2A0
+	crc(Strength);                      // +0x2A4
+	crc(Wall);                          // +0x2A8
+	crc(Tiberium);                      // +0x2A9
+	crc(Crate);                         // +0x2AA
+	crc(CrateTrigger);                  // +0x2AB
+	crc(Explodes);                      // +0x2B0
+}
+
+#include "file/ccfileclass.h"
+#include "object/imagename.h"
+#include "scenario/scenarioclass.h"
+
+#include <cstring>
+
+namespace {
+
+// Theater::Array[n].Extension, the bytes at 0x7E1BC6 + 0x70 * n in the
+// executable, repeated as types/objecttypeclass.cpp and
+// smudge/smudgetypeclass.cpp do. MERGE: read Theater::Array once it
+// carries them.
+char const * const OverlayTheaterExtensions[6] = {"TEM", "SNO", "URB", "DES", "UBN", "LUN"};
+
+} // namespace
+
+// gamemd 0x5FEDE0 OverlayTypeClass::GetImage() const
+SHPStruct * OverlayTypeClass::GetImage() const
+{
+	// Loading on demand fills Image: the original is not const.
+	OverlayTypeClass * const self = const_cast<OverlayTypeClass *>(this);
+	if (self->Image != nullptr || !self->ImageLoaded) { // +0xA4, +0x2AF
+		return self->Image;
+	}
+	// ("Demand loading image for %s" goes to the debug log, a no-op.)
+	// The original's 260-byte name is not cleared, and a type that is
+	// neither Theater nor NewTheater opens whatever the stack held there;
+	// here that name is empty (deliberate), which names no file.
+	char name[260] = {};
+	if (self->Theater) { // +0x22C
+		// _makepath(name, null, null, ImageFile, extension) with the
+		// theater's extension (0x7E1BC6 + theater * 0x70). The original
+		// indexes the table with whatever the scenario holds; an index
+		// outside the six theaters reads foreign bytes there and gives the
+		// bare ImageFile here (deliberate).
+		std::strcpy(name, self->ImageFile); // +0x1F8
+		int const theater = ScenarioClass::Instance->Theater; // +0x1258
+		if (theater >= 0 && theater < 6) {
+			std::strcat(name, ".");
+			std::strcat(name, OverlayTheaterExtensions[theater]);
+		}
+	} else if (self->NewTheater) { // +0x237
+		// _makepath(name, null, null, ImageFile, ".SHP"), then the theater's
+		// letter in the second place.
+		std::strcpy(name, self->ImageFile);
+		std::strcat(name, ".SHP");
+		ImageName_SetTheaterLetter(name, ScenarioClass::Instance->Theater); // 0x5F96B0
+	}
+	// Unlike BuildingTypeClass's, no Exists call and no generic retry.
+	CCFileClass file(name); // 0x4739F0
+	self->Image = static_cast<SHPStruct *>(file.ReadWholeFile()); // 0x4A3890
+	if (self->Image != nullptr) {
+		self->ImageAllocated = true; // +0xA8
+	}
+	return self->Image;
 }
 
 #include "runtime/vectorclass.h"

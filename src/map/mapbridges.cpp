@@ -317,6 +317,63 @@ bool DamageBridge(MapClass * map, int base, CellStruct const * cell, bool concre
 
 } // namespace
 
+namespace {
+
+// One of the four tiles from `first`, in the executable's order of
+// comparison (first, +3, +1, +2).
+bool InFourFrom(int tile, int first)
+{
+	return tile == first || tile == first + 3 || tile == first + 1 || tile == first + 2;
+}
+
+} // namespace
+
+// gamemd 0x574600 MapClass::IsBridgeEndCell(int, int, CellClass const *) (?)
+bool MapClass::IsBridgeEndCell(int bridgeTile, int direction, CellClass const * cell)
+{
+	// +0x11A: the cell's number within its tile.
+	if (direction == 2) {
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomRight1 && cell->Height == 4) {
+			return true;
+		}
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomRight2 && cell->Height == 4) {
+			return true;
+		}
+		return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle1) && cell->Height == 4;
+	}
+	if (direction == 4) {
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomLeft1 && cell->Height == 2) {
+			return true;
+		}
+		if (bridgeTile == IsometricTileTypeClass::BridgeBottomLeft2 && cell->Height == 2) {
+			return true;
+		}
+		return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle2) && cell->Height == 2;
+	}
+	return false;
+}
+
+// gamemd 0x5746C0 MapClass::IsBridgeStartCell(int, CellClass const *) (?)
+bool MapClass::IsBridgeStartCell(int bridgeTile, CellClass const * cell)
+{
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopRight1 && cell->Height == 12) { // +0x11A
+		return true;
+	}
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopRight2 && cell->Height == 12) {
+		return true;
+	}
+	if (InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle1) && cell->Height == 4) {
+		return true;
+	}
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopLeft1 && cell->Height == 8) {
+		return true;
+	}
+	if (bridgeTile == IsometricTileTypeClass::BridgeTopLeft2 && cell->Height == 8) {
+		return true;
+	}
+	return InFourFrom(bridgeTile, IsometricTileTypeClass::BridgeMiddle2) && cell->Height == 2;
+}
+
 // gamemd 0x57B870 MapClass::WoodBridgeStateX(CellStruct const *) (?)
 int MapClass::WoodBridgeStateX(CellStruct const * cell)
 {

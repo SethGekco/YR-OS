@@ -1,4 +1,7 @@
 // VERIFIES 0x6DD8B0 (TActionClass::Execute)
+// VERIFIES 0x653810 (RadarClass::MapCell)
+// (Through kind 0x10: every cell of the map's walk goes on to
+// DisplayClass's MapCell with the player, by hand from the disassembly.)
 // The dispatch, every kind from 1 to 0x91 and the kinds outside the table.
 // Method: a stage with something for every handler to do, and a print of
 // everything the handlers can change (the seams' calls, the houses, the
@@ -14,6 +17,7 @@
 // VoxelAnimClass / ParticleSystemClass: for those four only "true, and
 // nothing else changes" is checked.
 #include "w11x_world.h"
+#include "w11y_common.h"
 
 #include "anim/animclass.h"
 #include "audio/audiocontroller.h"
@@ -32,10 +36,13 @@
 #include "ionblast/ionblastclass.h"
 #include "messagelist/messagelistclass.h"
 #include "overlay/overlayclass.h"
+#include "platform/com.h"
 #include "particle/particlesystemclass.h"
 #include "radar/radareventclass.h"
 #include "runtime/gamenew.h"
 #include "session/sessionclass.h"
+#include "types/tiberiumclass.h"
+#include "smudge/smudgetypeclass.h"
 #include "spotlight/spotlightclass.h"
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
@@ -110,6 +117,29 @@ struct Garage : BuildingTypeClass
 	int Asked = 0;
 };
 
+// A projectile whose launch (BulletClass slot 124, MoveTo: the converted
+// body 0x468670 is tested by its qualified name) is recorded.
+struct Missile : FakeBullet
+{
+	bool MoveTo(CoordStruct const & where, Vector3D<double> const &) override
+	{
+		++Launches;
+		Source = where;
+		return true;
+	}
+	int Launches = 0;
+	CoordStruct Source{0, 0, 0};
+};
+
+// BulletTypeClass::CreateBullet asks the COM registry for its BulletClass:
+// the stage's projectile.
+Missile * nextMissile = nullptr;
+long MakeMissile(ClassID const &, void ** out)
+{
+	*out = static_cast<BulletClass *>(nextMissile);
+	return nextMissile != nullptr ? 0 : static_cast<long>(0x8007000Eu);
+}
+
 struct Fountain : ParticleSystemClass
 {
 	void Update() override {}
@@ -145,7 +175,8 @@ struct Stage
 		AnimTypeClass flare, curtain, listedA, listedB;
 		WarheadTypeClass c4, warhead;
 		BulletTypeClass projectile;
-		WeaponTypeClass filler, weapon;
+		WeaponTypeClass filler, weapon, chem; // weapon: ID "NukePayload"; chem: "ChemLauncher"
+		AnimTypeClass bolt, cloud;     // the rules' one lightning bolt and cloud
 		SuperWeaponTypeClass superType;
 		SuperClass superA, superB;
 		TeamTypeClass teamType;
@@ -154,6 +185,8 @@ struct Stage
 		TActionClass nested;           // the action of triggerType: global 9 set
 		TriggerClass trigger;          // of triggerType
 		VoxelAnimTypeClass voxelType;
+		SmudgeTypeClass crater;        // one cell, in SmudgeTypeClass's array
+		TiberiumClass ore;             // drawn with crateType (which kind 0x3B makes a Tiberium overlay)
 		OverlayTypeClass crateType;
 		StartingTechnoStruct start;
 	};
@@ -165,12 +198,13 @@ struct Stage
 
 	Stage()
 		: lentBuildingTypes(BuildingTypeClass::Array, buildingTypes, 1), lentTechnoTypes(TechnoTypeClass::Array, technoTypes, 2),
-		lentWeapons(InitialValues::g_887568, weapons, 2), lentBuildings(BuildingClass::Array, buildings, 3),
+		lentWeapons(WeaponTypeClass::Array, weapons, 3), lentBuildings(BuildingClass::Array, buildings, 3),
 		lentInfantry(InitialValues::InfantryClass_Array, infantry, 1), lentA(houses.HouseA.Buildings, buildingsA, 1),
 		lentB(houses.HouseB.Buildings, buildingsB, 2), lentSupers(houses.HouseA.Supers, supers, 2),
 		lentVoxels(VoxelAnimTypeClass::Array, voxelTypes, 1), lentOverlays(OverlayTypeClass::Array, overlayTypes, 1),
 		lentStart(houses.HouseB.StartingUnits, starts, 1), lentSystems(ParticleSystemClass::Array, systems, 1),
-		lentTriggers(TriggerClass::Array, triggers, 1)
+		lentTriggers(TriggerClass::Array, triggers, 1), lentSmudges(SmudgeTypeClass::Array, smudgeTypes, 1),
+		lentUnitTypes(UnitTypeClass::Array, unitTypes, 1)
 	{
 		Fixed & f = F();
 		std::strcpy(f.garage.ID, "HTNK");
@@ -191,9 +225,51 @@ struct Stage
 		// the witness in the waypoint's cell sees the blasts.
 		f.c4.CellSpread = 1.0f;
 		f.warhead.CellSpread = 1.0f;
-		f.weapon.Damage = 250;
-		f.weapon.Warhead = &f.warhead;
-		f.weapon.Projectile = &f.projectile;
+		for (WeaponTypeClass * each : {&f.weapon, &f.chem}) {
+			each->Damage = 250;
+			each->Warhead = &f.warhead;
+			each->Projectile = &f.projectile;
+		}
+		// The converted callees find these by name (WeaponTypeClass::
+		// FindIndex, AnimTypeClass::FindIndexUnlessNone).
+		std::strcpy(f.filler.ID, "Filler");
+		std::strcpy(f.weapon.ID, "NukePayload");
+		std::strcpy(f.chem.ID, "ChemLauncher");
+		std::strcpy(f.listedA.ID, "METSMALL");
+		std::strcpy(f.listedB.ID, "METLARGE");
+		// LightningStorm::Strike (converted) needs the rules' bolt (its
+		// picture's height) and a cloud type; LightningStorm::Start
+		// (converted) only books a storm while the rules defer it.
+		static W11y::Shape boltPicture(30, 40, 1);
+		for (AnimTypeClass * type : {&f.bolt, &f.cloud}) {
+			type->End = 10;
+			type->LoopEnd = 8;
+			type->LoopCount = 2;
+			type->Rate = 3;
+			type->MiddleFrameIndex = 5;
+		}
+		f.bolt.Image = boltPicture.Get();
+		boltTypes[0] = &f.bolt;
+		cloudTypes[0] = &f.cloud;
+		world.Rules.LightningDeferment = 25;
+		// The storm's random place is drawn within the map's cell bounds.
+		savedBounds = MapClass::Instance.MapCoordBounds;
+		MapClass::Instance.MapCoordBounds = LTRBStruct{0, 0, World::Side - 1, World::Side - 1};
+		world.Rules.LightningStormDuration = 400;
+		nextMissile = &bullet;
+		Platform_RegisterComClass(ClassID{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}},
+			MakeMissile);
+		for (int i = 0; i < 4; ++i) {
+			savedCameos[i] = TabClass::Instance.Tabs[i].CameoCount;
+		}
+		// SidebarClass::AddCameo (converted) sorts superweapon cameos by
+		// their types: both numbers are of the stage's one type.
+		f.superType.UIName = u"Bolt";
+		superTypes[0] = superTypes[1] = &f.superType;
+		savedSuperTypes = SuperWeaponTypeClass::ArrayItems;
+		savedSuperCount = SuperWeaponTypeClass::ArrayCount;
+		SuperWeaponTypeClass::ArrayItems = superTypes;
+		SuperWeaponTypeClass::ArrayCount = 2;
 		f.superType.RechargeTime = 300;
 		f.teamType.Owner = nullptr;
 		f.nested.ActionKind = 0x1C;
@@ -202,6 +278,18 @@ struct Stage
 		f.triggerType.Difficulty[0] = f.triggerType.Difficulty[1] = f.triggerType.Difficulty[2] = true;
 		f.trigger.Type = &f.triggerType;
 		f.crateType.ArrayIndex = 0;
+		f.crater.Width = 1;
+		f.crater.Height = 1;
+		smudgeTypes[0] = &f.crater;
+		f.ore.ArrayIndex = 0;
+		f.ore.Image = &f.crateType;
+		f.ore.NumImages = 1;
+		ores[0] = &f.ore;
+		savedOreItems = TiberiumClass::ArrayItems;
+		savedOreCount = TiberiumClass::ArrayCount;
+		TiberiumClass::ArrayItems = ores;
+		TiberiumClass::ArrayCount = 1;
+		unitTypes[0] = &f.tank;
 		f.start.Unit = &f.garage;
 		f.start.Cell = CellStruct{8, 8};
 		buildingTypes[0] = &f.garage;
@@ -209,6 +297,7 @@ struct Stage
 		technoTypes[1] = &f.boat;
 		weapons[0] = &f.filler;
 		weapons[1] = &f.weapon;
+		weapons[2] = &f.chem;
 		buildings[0] = &attachedOn;
 		buildings[1] = &attachedOff;
 		buildings[2] = &ownA;
@@ -250,6 +339,8 @@ struct Stage
 		baseOverlays = OverlayClass::Array.Count;
 		baseTeams = TeamClass::Array.Count;
 		baseSpots = SpotlightClass::Array.Count;
+		baseManifesting = LightningStorm::CloudsManifesting.Count;
+		basePresent = LightningStorm::CloudsPresent.Count;
 		// The light flashes show with a bright warhead at full detail.
 		f.c4.Bright = true;
 		f.c4.CombatLightSize = 0.0f;
@@ -289,6 +380,16 @@ struct Stage
 		TActionClass::SystemSleep = savedSleep;
 		world.At(8, 8).FirstObject = nullptr;
 		BitFont::Instance = savedFont;
+		Platform_ClearComClasses();
+		nextMissile = nullptr;
+		MapClass::Instance.MapCoordBounds = savedBounds;
+		SuperWeaponTypeClass::ArrayItems = savedSuperTypes;
+		SuperWeaponTypeClass::ArrayCount = savedSuperCount;
+		TiberiumClass::ArrayItems = savedOreItems;
+		TiberiumClass::ArrayCount = savedOreCount;
+		for (int i = 0; i < 4; ++i) {
+			TabClass::Instance.Tabs[i].CameoCount = savedCameos[i];
+		}
 	}
 
 	// What the handlers made goes away.
@@ -320,6 +421,8 @@ struct Stage
 			}
 		}
 		DestroyedObjects.Count = baseDestroyed;
+		LightningStorm::CloudsManifesting.Count = baseManifesting;
+		LightningStorm::CloudsPresent.Count = basePresent;
 	}
 
 	static bool Listed(TagClass * tag)
@@ -353,11 +456,24 @@ struct Stage
 		calls.clear();
 		slept = 0;
 		answers = Answers{};
-		answers.LargeMeteor = 1;
-		answers.SmallMeteor = 0;
-		answers.WeaponIndex = 1;
-		answers.Bullet = &bullet;
+		nextMissile = &bullet;
 		bullet.SetWeaponType(nullptr);
+		bullet.Launches = 0;
+		bullet.Source = CoordStruct{0, 0, 0};
+		// What the converted callees change: the storm's booking, the
+		// alliances, the sidebar's strips, the talk bubble.
+		LightningStorm::Coords = CellStruct{0, 0};
+		LightningStorm::Owner = nullptr;
+		LightningStorm::Deferment = 0;
+		LightningStorm::Duration = -1;
+		TechnoClass::TalkBubbleKind = 0;
+		TechnoClass::TalkBubbleObject = nullptr;
+		for (int i = 0; i < 4; ++i) {
+			TabClass::Instance.Tabs[i].CameoCount = savedCameos[i];
+			TabClass::Instance.Tabs[i].AllowedToDraw = i == 0;
+		}
+		TabClass::Instance.ActiveTabIndex = 0;
+		TabClass::Instance.unknown_53A0 = 0;
 		blasts.clear();
 		Unsorted::CurrentFrame = 100;
 		Unsorted::UserInputLocked = false;
@@ -379,6 +495,10 @@ struct Stage
 			house->BaseSpawnCell = CellStruct{9, 9};
 			house->RecheckTechTree = false;
 			house->Base.BaseNodes.Count = 0;
+			house->Allies = 0;
+			house->AllToHunt = false;
+			house->MapIsClear = false;
+			house->Base.Center = CellStruct{9, 9};
 			// HouseClass::Win / Lose / ForceEnd are real: computer houses
 			// in the campaign, undecided, no grace period running.
 			house->IsHumanPlayer = false;
@@ -424,9 +544,30 @@ struct Stage
 			for (int x = 0; x < World::Side; ++x) {
 				world.At(x, y).Flags = static_cast<unsigned>(CellFlag::IsPlot);
 				world.At(x, y).ShroudCounter = 0;
+				world.At(x, y).AltFlags = 0;
+				world.At(x, y).Visibility = 0;
+				world.At(x, y).SmudgeTypeIndex = -1;
 				world.At(x, y).OverlayData = 0;
 				world.At(x, y).OverlayTypeIndex = -1;
 			}
+		}
+		// A one-cell smudge and a mapped cell in fog: MapClass::ClearAllSmudges
+		// and DisplayClass::GrowShroud (both converted) each have something
+		// of their own to do.
+		world.At(6, 6).SmudgeTypeIndex = 0;
+		world.At(6, 6).SmudgeData = 0;
+		world.At(7, 7).AltFlags = static_cast<unsigned>(AltCellFlag::Mapped);
+		// The witness is off the map until a kind that blasts it puts it
+		// there (the real callees that walk TechnoClass::Array pass over a
+		// techno in limbo; this one has no owner).
+		witness.InLimbo = true;
+		witness.IsOnMap = false;
+		witness.NextObject = nullptr;
+		// Ore only for kind 0x3B; an index for BuildingClass::EjectOccupants
+		// (converted) to reset.
+		f.crateType.Tiberium = false;
+		for (FakeBuilding * building : {&attachedOn, &attachedOff, &ownA}) {
+			building->FiringOccupantIndex = 3;
 		}
 		world.Tactical.VisibleCellCount = 0;
 		world.Tactical.Redrawing = false;
@@ -545,9 +686,22 @@ struct Stage
 				add(arg);
 			}
 		}
-		add(answers.Source.X);
-		add(answers.Source.Z);
-		add(std::strcmp(answers.WeaponName, "NukePayload") == 0 ? 1 : answers.WeaponName[0]);
+		add(bullet.Launches);
+		add(bullet.Source.X);
+		add(bullet.Source.Z);
+		add(bullet.GetWeaponType() == &f.weapon ? 1 : bullet.GetWeaponType() == &f.chem ? 2 : 0);
+		add(LightningStorm::Coords.X * 1000 + LightningStorm::Coords.Y);
+		add(LightningStorm::Owner == &houses.HouseB ? 2 : LightningStorm::Owner == &houses.HouseA ? 1 : 0);
+		add(LightningStorm::Deferment);
+		add(LightningStorm::Duration);
+		add(LightningStorm::CloudsManifesting.Count - baseManifesting);
+		add(TechnoClass::TalkBubbleKind);
+		add(TechnoClass::TalkBubbleObject != nullptr);
+		for (int i = 0; i < 4; ++i) {
+			add(TabClass::Instance.Tabs[i].CameoCount);
+		}
+		add(TabClass::Instance.ActiveTabIndex);
+		add(TabClass::Instance.unknown_53A0);
 		add(slept);
 		add(Unsorted::UserInputLocked);
 		add(LightningStorm::TimeToEnd);
@@ -568,6 +722,10 @@ struct Stage
 			add(house->BaseCenter.X * 1000 + house->BaseCenter.Y);
 			add(house->BaseSpawnCell.X * 1000 + house->BaseSpawnCell.Y);
 			add(house->RecheckTechTree);
+			add(house->Allies);
+			add(house->AllToHunt);
+			add(house->MapIsClear);
+			add(house->Base.Center.X * 1000 + house->Base.Center.Y);
 			add(house->IsWinner);
 			add(house->IsLoser);
 			add(house->BorrowedTime.StartTime);
@@ -617,6 +775,14 @@ struct Stage
 			}
 		}
 		add(shroud);
+		long long alt = 0;
+		for (int y = 0; y < World::Side; ++y) {
+			for (int x = 0; x < World::Side; ++x) {
+				alt = alt * 31 + world.At(x, y).AltFlags;
+			}
+		}
+		add(alt);
+		add(world.At(6, 6).SmudgeTypeIndex);
 		add(world.Tactical.Redrawing);
 		add(world.Tactical.Point_D0.X * 100000LL + world.Tactical.Point_D0.Y);
 		add(static_cast<long long>(world.Tactical.field_D8 * 100000.0f));
@@ -689,13 +855,18 @@ struct Stage
 			add(foot->Cheers);
 		}
 		add(fountain.TimeToDie);
+		for (FakeBuilding const * building : {&attachedOn, &attachedOff, &ownA}) {
+			add(building->FiringOccupantIndex);
+		}
 		add(Drawing::DirtyAreas.Count);
 		return print;
 	}
 
 	BuildingTypeClass * buildingTypes[1];
 	TechnoTypeClass * technoTypes[2];
-	WeaponTypeClass * weapons[2];
+	WeaponTypeClass * weapons[3];
+	AnimTypeClass * boltTypes[1];
+	AnimTypeClass * cloudTypes[1];
 	BuildingClass * buildings[3];
 	InfantryClass * infantry[1];
 	BuildingClass * buildingsA[1];
@@ -711,7 +882,7 @@ struct Stage
 	FakeBuildingLight light;
 	Soldier soldier;
 	Rec<FakeFoot> attachedHarmless, sleeper, harmlessOfA, grouped;
-	FakeBullet bullet;
+	Missile bullet;
 	Fountain fountain;
 	Witness witness; // stands in the waypoint's cell for the kinds that blast it
 	TagClass * tag = nullptr;
@@ -729,10 +900,26 @@ struct Stage
 	LentArray<StartingTechnoStruct *> lentStart;
 	LentArray<ParticleSystemClass *> lentSystems;
 	LentArray<TriggerClass *> lentTriggers;
+	SmudgeTypeClass * smudgeTypes[1];
+	LentArray<SmudgeTypeClass *> lentSmudges;
+	UnitTypeClass * unitTypes[1];
+	LentArray<UnitTypeClass *> lentUnitTypes;
+	TiberiumClass * ores[1];
+	TiberiumClass ** savedOreItems;
+	int savedOreCount;
+	LentArray<AnimTypeClass *> lentBolts{world.Rules.WeatherConBolts, boltTypes, 1};
+	LentArray<AnimTypeClass *> lentClouds{world.Rules.WeatherConClouds, cloudTypes, 1};
 	AnimTypeClass ** savedAnimItems;
 	int savedAnimCount;
 	void (*savedSleep)(unsigned);
 	int baseAnims, baseDestroyed, baseBlasts, baseEvents, baseOverlays, baseTeams, baseSpots;
+	int baseManifesting = 0;
+	int basePresent = 0;
+	int savedCameos[4] = {};
+	LTRBStruct savedBounds{};
+	SuperWeaponTypeClass * superTypes[2] = {};
+	SuperWeaponTypeClass ** savedSuperTypes = nullptr;
+	int savedSuperCount = 0;
 	BitFont * savedFont;
 };
 
@@ -792,7 +979,7 @@ void TestTable()
 		{0x0D, &T::EnableAutocreateForHouse, 7, none},
 		{0x0E, &T::SwitchAttachedObjectsToHouse, 7, none},
 		{0x11, &T::RevealAroundWaypoint, 3, none},
-		{0x12, &T::RevealZoneOfWaypoint, 3, [&] { answers.ZoneCells = {&world.At(5, 5)}; }},
+		{0x12, &T::RevealZoneOfWaypoint, 3, none},
 		{0x14, &T::PlayTheme, 7, none},
 		{0x16, &T::ForceTrigger, 7, none},
 		{0x17, &T::MissionTimerStart, 7, none},
@@ -809,7 +996,8 @@ void TestTable()
 		{0x23, &T::SetTargetCell, 7, none},
 		{0x24, &T::SwitchAllObjectsToHouse, 7, none},
 		{0x25, &T::MakeTwoHousesAlly, 7, none},
-		{0x26, &T::MakeTwoHousesEnemy, 7, none},
+		// HouseClass::MakeEnemy is converted: only an alliance can end.
+		{0x26, &T::MakeTwoHousesEnemy, 7, [] { houses.HouseA.Allies = houses.HouseB.Allies = ~0u; }},
 		{0x28, &T::ResizePlayerView, 7, none},
 		{0x29, &T::PlayAnimAtWP, 1, none},
 		{0x2A, &T::FireWeaponAtWP, 1, [&] { stage.witness.Put(CoordStruct{5 * 256 + 128, 5 * 256 + 128, 0}); }},
@@ -824,7 +1012,12 @@ void TestTable()
 		{0x38, &T::LocalSet, 7, none},
 		{0x39, &T::LocalClear, 7, [&] { world.Scenario.LocalVariables[7].Value = true; }},
 		{0x3A, &T::StartMeteorShower, 1, none},
-		{0x3B, &T::ReduceTiberiumAt, 3, none},
+		// MapClass::ReduceTiberiumAround is converted: ore at the waypoint.
+		{0x3B, &T::ReduceTiberiumAt, 3, [] {
+			Stage::F().crateType.Tiberium = true;
+			world.At(5, 5).OverlayTypeIndex = 0;
+			world.At(5, 5).OverlayData = 200;
+		}},
 		{0x3C, &T::SellAttachedBuildings, 7, none},
 		{0x3D, &T::SendAttachedBuildingsOffline, 7, none},
 		{0x3E, &T::SendAttachedBuildingsOnline, 7, none},
@@ -865,7 +1058,15 @@ void TestTable()
 		{0x62, &T::PlayAudioAtRandomWP, 7, none},
 		{0x63, &T::PlayAudioAtSpecificWP, 7, [&] { Game::IsActive = true; world.At(5, 5).FirstObject = &stage.ownA; }},
 		{0x64, &T::PlayMovieInSidebar, 7, none},
-		{0x65, &T::ReshroudMapAroundWaypoint, 3, none},
+		// MapClass::ReshroudArea is converted: mapped cells around the
+		// waypoint.
+		{0x65, &T::ReshroudMapAroundWaypoint, 3, [] {
+			for (int y = 3; y <= 7; ++y) {
+				for (int x = 3; x <= 7; ++x) {
+					world.At(x, y).AltFlags = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+				}
+			}
+		}},
 		{0x66, &T::LightningStormAtWP, 7, none},
 		{0x67, &T::MissionTimerSetText, 7, none},
 		{0x68, &T::FlashTeamFor, 7, [&] { stage.team->FirstUnit = &stage.sleeper; }},
@@ -1014,17 +1215,21 @@ void TestTable()
 	std::intptr_t const mapWord = P(&MapClass::Instance);
 
 	// 0x06: the house Value names goes all to hunt; false without one.
+	// HouseClass::All_To_Hunt is converted: the house's AllToHunt flag
+	// shows it ran.
 	setUp(Row{0x06, nullptr, 7, none});
 	Check("kind 6 answers true", action.Execute(a, nullptr, &houses.Trigger, NoCell));
-	Check("kind 6: the named house is told to hunt", calls.size() == 1 && Was(0, 0x501400, {P(b)}));
+	Check("kind 6: the named house is told to hunt", b->AllToHunt && !a->AllToHunt);
 	setUp(Row{0x06, nullptr, 44, none});
-	Check("kind 6: false without such a house", !action.Execute(a, nullptr, &houses.Trigger, NoCell) && calls.empty());
+	Check("kind 6: false without such a house", !action.Execute(a, nullptr, &houses.Trigger, NoCell) && !b->AllToHunt);
 	setUp(Row{0x06, nullptr, 7, none});
-	Check("kind 6: false without a trigger", !action.Execute(a, nullptr, nullptr, NoCell) && calls.empty());
+	Check("kind 6: false without a trigger", !action.Execute(a, nullptr, nullptr, NoCell) && !b->AllToHunt);
 
 	// 0x10: the map is revealed to the player once: every cell the map's
-	// walk hands out goes to 0x653810 with the player, the sidebar is
-	// redrawn, and the player is Visionary from then on.
+	// walk hands out goes to RadarClass::MapCell (converted; it hands the
+	// cell on to DisplayClass's MapCell, 0x4A9890, a pending seam) with the
+	// player, the sidebar is redrawn, and the player is Visionary from
+	// then on.
 	setUp(Row{0x10, nullptr, 7, none});
 	int cells = 0;
 	MapClass::Instance.CellIteratorReset();
@@ -1034,26 +1239,41 @@ void TestTable()
 	}
 	Check("kind 0x10 answers true", action.Execute(nullptr, nullptr, nullptr, NoCell));
 	Check("kind 0x10: the map's walk hands out cells", cells > 0 && firstCell != nullptr);
-	Check("kind 0x10: every cell goes to 0x653810 with the player", static_cast<int>(calls.size()) == cells
-		&& Count(0x653810) == cells && firstCell != nullptr
-		&& Was(0, 0x653810, {P(&RadarClass::Instance), firstCell->MapCoords.X, firstCell->MapCoords.Y, P(a)}));
+	Check("kind 0x10: every cell goes to MapCell with the player", static_cast<int>(calls.size()) == cells
+		&& Count(0x4A9890) == cells && firstCell != nullptr
+		&& Was(0, 0x4A9890, {P(&DisplayClass::Instance), firstCell->MapCoords.X, firstCell->MapCoords.Y, P(a)}));
 	Check("kind 0x10: the player is visionary, the sidebar redrawn", a->Visionary == 1 && MapClass::Instance.Redraws == 1);
 	calls.clear();
 	Check("kind 0x10: nothing the second time", action.Execute(nullptr, nullptr, nullptr, NoCell) && calls.empty()
 		&& MapClass::Instance.Redraws == 1);
 
 	// 0x1E: automatic base building. On (Value's low byte): a house with
-	// an empty base plan gets 0x50C210; one with a plan does not. Off:
-	// nothing more.
-	setUp(Row{0x1E, nullptr, 1, none});
-	Check("kind 0x1E answers true", action.Execute(a, nullptr, nullptr, NoCell));
-	Check("kind 0x1E: an empty base plan is made", calls.size() == 1 && Was(0, 0x50C210, {P(a)}));
-	setUp(Row{0x1E, nullptr, 1, none});
-	a->Base.BaseNodes.Count = 1;
-	Check("kind 0x1E: a house with a plan keeps it", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty());
-	a->Base.BaseNodes.Count = 0;
-	setUp(Row{0x1E, nullptr, 0x100, none});
-	Check("kind 0x1E: off by Value's low byte", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty());
+	// an empty base plan gets HouseClass::RestartBaseAtConYard
+	// (converted): with a construction yard (a BuildConst type) the base
+	// is centred on the yard's cell and a plan is made (GenerateBaseNodes,
+	// 0x5054B0, a pending seam); one with a plan does not. Off: nothing
+	// more.
+	{
+		BuildingTypeClass * buildConst[1] = {&f.garage};
+		LentArray<BuildingTypeClass *> lentConst(world.Rules.BuildConst, buildConst, 1);
+		f.garage.Strength = 500;
+		CoordStruct const savedLocation = stage.ownA.Location;
+		stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
+		setUp(Row{0x1E, nullptr, 1, none});
+		stage.ownA.Location = CoordStruct{3 * 256 + 128, 4 * 256 + 128, 0};
+		Check("kind 0x1E answers true", action.Execute(a, nullptr, nullptr, NoCell));
+		Check("kind 0x1E: an empty base plan is made at the yard", Count(0x5054B0) == 1 && Was(0, 0x5054B0, {P(a)})
+			&& a->Base.Center.X == 3 && a->Base.Center.Y == 4);
+		setUp(Row{0x1E, nullptr, 1, none});
+		a->Base.BaseNodes.Count = 1;
+		Check("kind 0x1E: a house with a plan keeps it", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty()
+			&& a->Base.Center.X == 9);
+		a->Base.BaseNodes.Count = 0;
+		setUp(Row{0x1E, nullptr, 0x100, none});
+		Check("kind 0x1E: off by Value's low byte", action.Execute(a, nullptr, nullptr, NoCell) && calls.empty()
+			&& a->Base.Center.X == 9);
+		stage.ownA.Location = savedLocation;
+	}
 	if (!HasAutoBase(a)) {
 		std::printf("note: HouseClass::AutoBaseBuilding / ConYards are not declared; kind 0x1E's flag and base centre are not checked\n");
 	}
@@ -1097,10 +1317,23 @@ void TestTable()
 		Check("the bridge height shows in the view's target", world.Tactical.Point_D0.Y != flatTarget.Y);
 	}
 
-	// 0x33: 0x577C90 on the map with the acting house.
+	// 0x33: MapClass::ReshroudMap (converted) with the acting house: the
+	// player's map is covered again (every cell's mapped and revealed bits
+	// cleared; the shroud counter is counted up but held at the cell's gap
+	// count, 0 here, as CellClass::IncreaseShroudCounter does), the player
+	// is no longer visionary, the sidebar redrawn (mode 2).
 	setUp(Row{0x33, nullptr, 7, none});
+	a->Visionary = 1;
+	a->MapIsClear = true;
+	world.At(5, 5).AltFlags = static_cast<unsigned>(AltCellFlag::Mapped) | static_cast<unsigned>(AltCellFlag::NoFog);
+	world.At(5, 5).Flags |= static_cast<unsigned>(CellFlag::CenterRevealed) | static_cast<unsigned>(CellFlag::EdgeRevealed);
+	MapClass::Instance.RedrawBitfield = 0;
 	Check("kind 0x33 answers true", action.Execute(a, nullptr, nullptr, NoCell));
-	Check("kind 0x33: 0x577C90 with the house", calls.size() == 1 && Was(0, 0x577C90, {mapWord, P(a)}));
+	Check("kind 0x33: the player is no longer visionary, the map not clear", a->Visionary == 0 && !a->MapIsClear);
+	Check("kind 0x33: the cell is unmapped and unrevealed again", world.At(5, 5).AltFlags == 0
+		&& (world.At(5, 5).Flags & 3u) == 0 && world.At(5, 5).ShroudCounter == 0);
+	CheckIs("kind 0x33: the sidebar redrawn", MapClass::Instance.RedrawBitfield, 2);
+	(void)mapWord;
 
 	// 0x58: a particle system at the waypoint; true whether or not one
 	// could be made.
@@ -1112,16 +1345,28 @@ void TestTable()
 
 	// 0x70: the view jumps to the waypoint's middle on the ground, a
 	// bridge higher on a bridge cell (either flag).
+	// TacticalClass::SetTacticalPosition is converted: the view's
+	// position is what it gives for the waypoint's middle (worked out by
+	// calling it by hand first).
+	auto viewAt = [&](int z) {
+		CoordStruct where{5 * 256 + 128, 5 * 256 + 128, z};
+		world.Tactical.SetTacticalPosition(&where);
+		Point2D const expected = world.Tactical.TacticalCoord1;
+		world.Tactical.TacticalCoord1 = Point2D{-7, -7};
+		return expected;
+	};
 	setUp(Row{0x70, nullptr, 7, none});
+	Point2D const flatView = viewAt(0);
 	Check("kind 0x70 answers true", action.Execute(a, nullptr, nullptr, NoCell));
-	Check("kind 0x70: the view is set to the waypoint", calls.size() == 1
-		&& Was(0, 0x6D6070, {P(&world.Tactical), 5 * 256 + 128, 5 * 256 + 128, 0}));
+	Check("kind 0x70: the view is set to the waypoint", world.Tactical.TacticalCoord1.X == flatView.X
+		&& world.Tactical.TacticalCoord1.Y == flatView.Y);
 	for (unsigned flags : {0x100u, 0x400u}) {
 		setUp(Row{0x70, nullptr, 7, none});
 		world.At(5, 5).Flags |= flags;
+		Point2D const raisedView = viewAt(InitialValues::g_b0e6d4);
 		action.Execute(a, nullptr, nullptr, NoCell);
-		Check("kind 0x70: a bridge higher on a bridge cell", calls.size() == 1
-			&& Was(0, 0x6D6070, {P(&world.Tactical), 5 * 256 + 128, 5 * 256 + 128, InitialValues::g_b0e6d4}));
+		Check("kind 0x70: a bridge higher on a bridge cell", world.Tactical.TacticalCoord1.X == raisedView.X
+			&& world.Tactical.TacticalCoord1.Y == raisedView.Y && raisedView.Y != flatView.Y);
 	}
 
 	Game::IsActive = false;

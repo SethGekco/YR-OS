@@ -50,9 +50,12 @@ public:
 	bool Bright = false;       // +0x150 the blast lights the ground up
 	bool EMEffect = false;     // +0x154
 	bool MindControl = false;  // +0x155  the weapon takes its target over (TechnoClass::Init gives the object a CaptureManager)
+	bool IvanBomb = false;     // +0x157  the weapon attaches a bomb
 	bool ElectricAssault = false; // +0x158  the weapon overpowers a tesla coil
 	bool Parasite = false;     // +0x159  the weapon is a parasite (a foot gets its ParasiteClass)
 	bool Temporal = false;     // +0x15A  the weapon warps its target out (the object gets a TemporalClass)
 	bool IsLocomotor = false;  // +0x15B  the weapon moves its target (a locomotor warhead)
 	bool Airstrike = false;    // +0x16C  the weapon calls an air strike
+	bool Psychedelic = false;  // +0x16D  the weapon drives its target berserk
+	bool BombDisarm = false;   // +0x16E  the weapon removes an attached bomb
 };

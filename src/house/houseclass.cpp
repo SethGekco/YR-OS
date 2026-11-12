@@ -645,6 +645,52 @@ CoordStruct * HouseClass::GetBaseCenterCoords(CoordStruct * result) const
 	return result;
 }
 
+#include "mission/missioncontrolclass.h"
+
+// gamemd 0x50C920 HouseClass::SendUnitsToBase() (?)
+void HouseClass::SendUnitsToBase()
+{
+	int const count = TechnoClass::Array.Count; // 0xA8EC88, read once
+	// GetBaseCenter, inlined: BaseCenter unless it is the zero cell
+	// (0xA8EF98), then the spawn cell.
+	CellStruct const center = (BaseCenter.X == 0 && BaseCenter.Y == 0) ? BaseSpawnCell : BaseCenter; // +0x5494, +0x5490
+	// A free 4 x 4 place near it: speed type 0, any zone, movement zone 0,
+	// bridges allowed, no cell preferred (0x56DC20).
+	CellStruct const noPreference{0, 0};
+	CellStruct found{0, 0};
+	MapClass::Instance.NearByLocation(found, center, 0, -1, static_cast<MovementZone>(0), false, 4, 4, false, false,
+		false, true, noPreference, false, false);
+	if (found.X == 0 && found.Y == 0) {
+		return;
+	}
+	// One cell in on each axis (two short increments).
+	CellStruct const target{static_cast<short>(found.X + 1), static_cast<short>(found.Y + 1)};
+	for (int i = 0; i < count; ++i) {
+		TechnoClass * const techno = TechnoClass::Array.Items[i]; // 0xA8EC7C, re-read each time
+		if (techno == nullptr || techno->Owner != this) { // +0x21C
+			continue;
+		}
+		// WhatAmI is asked twice (slot 11).
+		if (techno->WhatAmI() == AbstractType::Building || techno->WhatAmI() == AbstractType::Aircraft) {
+			continue;
+		}
+		// GetTechnoType is asked anew for each read (slot 33).
+		if (techno->GetTechnoType()->DeploysInto != nullptr // +0x404
+			&& techno->GetTechnoType()->DeploysInto->ConstructionYard) { // +0x16B9
+			continue;
+		}
+		// The centre is worked out again (the same inlined GetBaseCenter);
+		// with both cells zero nobody is sent.
+		CellStruct const again = (BaseCenter.X == 0 && BaseCenter.Y == 0) ? BaseSpawnCell : BaseCenter;
+		if (again.X == 0 && again.Y == 0) {
+			continue;
+		}
+		techno->SetDestination(MapClass::Instance.GetCellAt(target), true); // slot 288; 0x5657A0
+		techno->SetArchiveTarget(nullptr);                                  // 0x70C610
+		techno->QueueMission(Mission::Move, false);                         // slot 122
+	}
+}
+
 // gamemd 0x50E000 HouseClass::SetBaseSpawnCell(CellStruct) (?)
 void HouseClass::SetBaseSpawnCell(CellStruct cell)
 {

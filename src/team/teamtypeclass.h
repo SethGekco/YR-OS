@@ -56,6 +56,17 @@ public:
 	// Array (its ArrayIndex found by searching it) and NotifyInvalidType.
 	explicit TeamTypeClass(char const * id);
 
+	// (?) The first type whose ID or Name equals `name` ignoring case, or
+	// null (also for a null name). A __fastcall with the name in ECX. Named
+	// by behavior.
+	static TeamTypeClass * FindByNameOrID(char const * name);
+
+	// (?) The type with the ID `name` (case does not matter), a new one
+	// when no type has that ID; null for "<none>" and "none". A __fastcall
+	// with the name in ECX; the map's trigger actions are read with it.
+	// Named by behavior.
+	static TeamTypeClass * FindOrAllocate(char const * name);
+
 	// The loading path (see AbstractTypeClass()).
 	TeamTypeClass() = default;
 

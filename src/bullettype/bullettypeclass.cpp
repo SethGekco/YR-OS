@@ -1,6 +1,9 @@
 #include "bullettype/bullettypeclass.h"
 
 #include "animtype/animtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "locomotion/locomotionclass.h"
+#include "platform/com.h"
 #include "map/mapclass.h"
 #include "types/technotypeclass.h"  // ClassID
 
@@ -24,6 +27,24 @@ CoordStruct * BulletTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * sou
 	}
 	*dest = coord;
 	return dest;
+}
+
+// gamemd 0x46B050 BulletTypeClass::CreateBullet(AbstractClass*, TechnoClass*, int, WarheadTypeClass*, int, bool)
+BulletClass * BulletTypeClass::CreateBullet(AbstractClass * target, TechnoClass * owner, int damage,
+	WarheadTypeClass * warhead, int speed, bool bright)
+{
+	// CoCreateInstance(0x7E96E0, null, CLSCTX 7, IID_IUnknown 0x7F7C90):
+	// the class id is the one BulletClass::GetClassID answers.
+	ClassID const bulletClass{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+	void * made = nullptr;
+	long const result = Platform_CoCreateInstance(bulletClass, nullptr, 7, LocomotionClass::IID_IUnknown, &made);
+	if (static_cast<int>(result) < 0) {
+		return nullptr;
+	}
+	// The interface pointer is the object itself.
+	BulletClass * const bullet = static_cast<BulletClass *>(made);
+	bullet->Construct(this, target, owner, damage, warhead, speed, bright);
+	return bullet;
 }
 
 // gamemd 0x46C840 BulletTypeClass::SetScaledSpawnDelay(int)

@@ -355,7 +355,7 @@ void TestParticles()
 			&& particle.TargetCoords.Z == 50);
 		Check("particle: position as floats", particle.Position[0] == 1000.0f && particle.Position[1] == 2000.0f
 			&& particle.Position[2] == 50.0f);
-		Check("particle: the constants", particle.unknown_D4 == -1.0f && particle.unknown_D0 == 0
+		Check("particle: the constants", particle.Drift[2] == -1.0f && particle.Drift[1] == 0.0f && particle.Drift[0] == 0.0f
 			&& particle.Velocity.X == 0 && particle.Velocity.Y == 0 && particle.Velocity.Z == 0
 			&& particle.unknown_coords_100.X == 0 && particle.unknown_coords_100.Y == 0 && particle.unknown_coords_100.Z == 0);
 		Check("particle: the state bytes", particle.StateAIAdvance == 7 && particle.StartStateAI == 3

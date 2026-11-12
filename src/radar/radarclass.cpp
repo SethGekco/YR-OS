@@ -1,5 +1,7 @@
 #include "radar/radarclass.h"
 
+#include "pending/seams_upper.h"
+
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
@@ -149,6 +151,13 @@ bool RadarClass::RevealFogShroud(CellStruct const * cell, HouseClass * house, bo
 	// DisplayClass's body, called by address (not through the vtable) on
 	// the same object; the answer is normalized to a bool.
 	return DisplayClass::Instance.RevealFogShroud(cell, house, increase) != false;
+}
+
+// gamemd 0x653810 RadarClass::MapCell(CellStruct *, HouseClass *)
+bool RadarClass::MapCell(CellStruct * cell, HouseClass * house)
+{
+	// MERGE: `this` in the executable (the Map object).
+	return Seam::DisplayClass_MapCell(&DisplayClass::Instance, cell, house) != false; // 0x4A9890
 }
 
 #include "runtime/fpu.h"
@@ -495,4 +504,12 @@ void RadarClass::sub_656150()
 			unknown_121C->SetPixel(&entry.Position, color); // slot 9
 		}
 	}
+}
+
+#include "buildingtype/buildingtypeclass.h"
+
+// gamemd 0x656580 RadarClass::GetFoundationPixels(BuildingTypeClass *) (?)
+DynamicVectorClass<Point2D> * RadarClass::GetFoundationPixels(BuildingTypeClass const * type)
+{
+	return &FoundationTypePixels[static_cast<int>(type->Shape)]; // +0x1278 (0xC5 * 0x18); type +0xEF0
 }

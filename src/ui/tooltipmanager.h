@@ -86,6 +86,11 @@ class ToolTipManager
 public:
 	virtual ~ToolTipManager() = default;
 
+	// The game's tool tip manager (YRpp: CCToolTip::Instance; a CCToolTip,
+	// derived from this class, not declared here). Null until the display
+	// code makes it.
+	static ToolTipManager * GameInstance; // 0x887368
+
 	// Slot 1 (+0x04): whether the tip described by `from` may be shown.
 	// The base says yes without looking.
 	virtual bool Update(ToolTipManagerData & from);

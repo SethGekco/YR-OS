@@ -4,14 +4,14 @@
 #include "audio/voxclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
-#include "pending/seams_building.h"
+#include "lighting/lightsourceclass.h"
 
 // gamemd 0x452410 BuildingClass::EnableStuff()
 void BuildingClass::EnableStuff()
 {
 	StuffEnabled = true; // +0x6EA
 	if (LightSource != nullptr) { // +0x614
-		Seam::LightSourceClass_Activate(LightSource, 0);
+		LightSource->Activate(false); // 0x554A60
 	}
 	if (Type->LaserFencePost) { // +0x16BE
 		CreateEndPost(false);
@@ -28,7 +28,7 @@ void BuildingClass::DisableStuff()
 {
 	StuffEnabled = false; // +0x6EA
 	if (LightSource != nullptr) { // +0x614
-		Seam::LightSourceClass_Deactivate(LightSource, 0);
+		LightSource->Deactivate(false); // 0x554A80
 	}
 	BuildingTypeClass const * const type = Type;
 	if (type->CloakGenerator) { // +0x16C7
@@ -67,7 +67,7 @@ void BuildingClass::GoOnline()
 	// EnableStuff in line.
 	StuffEnabled = true;
 	if (LightSource != nullptr) {
-		Seam::LightSourceClass_Activate(LightSource, 0);
+		LightSource->Activate(false); // 0x554A60
 	}
 	if (Type->LaserFencePost) {
 		CreateEndPost(false);
@@ -138,7 +138,7 @@ bool BuildingClass::MakePrimaryFactory(bool takeOver)
 		IsPrimaryFactory = true;
 	}
 	if (Type->Factory == AbstractType::BuildingType) {
-		Seam::HouseClass_sub_50DB00(Owner, this);
+		Owner->UpdateEdgeFromBase(this); // 0x50DB00; the answer is not used
 	}
 	return IsPrimaryFactory != was;
 }

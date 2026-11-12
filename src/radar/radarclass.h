@@ -4,6 +4,7 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
+class BuildingTypeClass;
 class HouseClass;
 class TechnoClass;
 class Surface;
@@ -21,6 +22,12 @@ public:
 	// The Map object seen as its radar layer (MERGE: the same object as
 	// MapClass::Instance).
 	static RadarClass Instance; // 0x87F7E8
+
+	// (?) The radar pixels a building of `type` covers, relative to its
+	// own pixel: the entry of FoundationTypePixels for the type's
+	// foundation shape (BuildingTypeClass::Shape, +0xEF0), unchecked.
+	// Named by behavior; BuildingClass's radar tracking slots walk it.
+	DynamicVectorClass<Point2D> * GetFoundationPixels(BuildingTypeClass const * type);
 
 	// Marks the radar pixel `point` as needing a redraw: sets its bit and
 	// queues the point, once per pixel, and flags the radar as dirty.
@@ -88,6 +95,11 @@ public:
 	// whether it changed the cell. (MERGE: the same object as
 	// DisplayClass::Instance, which the call goes to here.)
 	bool RevealFogShroud(CellStruct const * cell, HouseClass * house, bool increase);
+
+	// The radar layer's MapCell slot (YRpp: DisplayClass::MapCell): the
+	// display layer's body (0x4A9890, called by address on the same
+	// object) maps `cell` for `house`; its answer normalized to a bool.
+	bool MapCell(CellStruct * cell, HouseClass * house);
 
 	// A queued pixel: a Point2D with the equality the vector's search
 	// needs (MERGE: Point2D has no operator== in the shared structure
@@ -171,6 +183,7 @@ public:
 	int unknown_1244 = 0;                              // +0x1244  height (?) of that rectangle
 	DynamicVectorClass<Pixel> unknown_points_125C;     // +0x125C  the pixels waiting for a redraw
 	unsigned char * unknown_1274 = nullptr;            // +0x1274  one bit per radar pixel: already queued
+	DynamicVectorClass<Point2D> FoundationTypePixels[22]; // +0x1278  YRpp's name: per foundation shape, the radar pixels it covers
 	float RadarSizeFactor = 0.0f;                      // +0x1488  radar pixels per radar coordinate
 	int unknown_1490 = 0;                              // +0x1490  added to a cell's X - Y for its radar column
 	int unknown_1498 = 0;                              // +0x1498  subtracted from a cell's X + Y for its radar row

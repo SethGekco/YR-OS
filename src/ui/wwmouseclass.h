@@ -3,15 +3,15 @@
 #include "core/basicstructures.h"
 
 struct SHPStruct;
+class ConvertClass;
 class Surface;
 
 // The mouse cursor: its position, image and capture state (YRpp
 // WWMouseClass.h; vtable 0x7F7B2C, 18 slots). The virtuals are declared in
-// vtable order. Not declared: slot 0's own body (0x7BA3A0), slot 6
-// CaptureMouse (0x7B9A60) and slot 15 func_3C (0x7B90C0): not converted,
-// and nothing converted calls them. Slot 1 is pure (0x7B8A00, not
-// converted; test doubles fill it); slot 4 ShowCursor (0x7B9750) is a
-// pending seam. The cursor is a software one while the game has the mouse
+// vtable order. Not declared: slot 0's own body (0x7BA3A0) and slot 15
+// func_3C (0x7B90C0): not converted, and nothing converted calls them.
+// Slot 1 is pure (0x7B8A00, not converted; test doubles fill it). The
+// cursor is a software one while the game has the mouse
 // captured (Captured): the picture under it is kept in SavedBackground
 // and put back to erase it; otherwise the system's cursor shows. The
 // mutex the executable takes around the drawing (0xB78168) and the system
@@ -38,9 +38,11 @@ public:
 	// its display count is below zero. RefCount goes down by one.
 	virtual void HideCursor();
 
-	// Slot 4 (+0x10): one hide less; at RefCount 0 the cursor is drawn
-	// again. A pending seam: the body (0x7B9750) waits for 0x7B8C60,
-	// 0x7B93F0 and 0x7BA2C0.
+	// Slot 4 (+0x10): one hide less; nothing while the cursor is not
+	// hidden (RefCount 0). When RefCount comes back to 0 the cursor shows
+	// again: a captured mouse draws the software cursor (PlaceCursor),
+	// otherwise the system cursor is shown until its display count is 0
+	// or more. A RefCount above 0 is set back to 0.
 	virtual void ShowCursor();
 
 	// Slot 5 (+0x14): gives the mouse back to the system: nothing unless
@@ -48,6 +50,12 @@ public:
 	// (slot 2), the software cursor is erased and the system cursor shown
 	// until its display count is 0 or more.
 	virtual void ReleaseMouse();
+
+	// Slot 6 (+0x18), YRpp CaptureMouse: the game takes the mouse:
+	// nothing when already captured; Captured is set, the software cursor
+	// is drawn unless the cursor is hidden (slot 2), and the system
+	// cursor's display count goes down by one (once, whatever the count).
+	virtual void CaptureMouse();
 
 	// Slot 7 (+0x1C). YRpp: IsCaptured, reading field_10.
 	virtual bool IsCaptured() const;
@@ -89,6 +97,40 @@ public:
 	// mutex. Nothing without a surface, a saved picture or a size. A
 	// helper, not a game function.
 	void EraseCursor();
+
+	// (?) Makes sure the three kept pictures (SavedBackground, Buffer58,
+	// Buffer6C) can hold the cursor image: one narrower or lower than the
+	// image (its header's Width and Height) is deleted, and with a
+	// DrawSurface each missing one is made as a BSurface of the image's
+	// size and the DrawSurface's bytes per pixel. True when all three
+	// exist afterwards; false at once without an image. Named by behavior.
+	bool AllocateBuffers();
+
+	// (?) Takes the mouse mutex (WaitForSingleObject on 0xB78168 for ten
+	// seconds; a timeout only prints a warning). Named by behavior.
+	void LockMutex();
+
+	// (?) Draws the cursor image on `surface` at SavedRect's corner moved
+	// by (x, y): the frame's pixels (SHPStruct::GetPixels) as a one-byte
+	// picture of SavedRect's size, through MousePalette, clipped to
+	// ConfiningRect on the mouse's own DrawSurface and to the whole
+	// surface elsewhere (the draw itself is 0x4AF2A0). Nothing without an
+	// image, a surface or the palette. Named by behavior.
+	void DrawCursorOn(Surface * surface, int x, int y);
+
+	// (?) The block ShowCursor and CaptureMouse both carry inlined, under
+	// the mouse mutex: with the three pictures (AllocateBuffers) and a
+	// DrawSurface, SavedRect becomes the image frame's bounds moved by
+	// Unknown_14 - XY2 (empty at the origin without an image) and that
+	// part of the DrawSurface, moved by ConfiningRect's corner, is copied
+	// into SavedBackground; then the cursor is drawn (DrawCursorOn at
+	// (0, 0)) whether or not the picture was saved. A helper, not a game
+	// function.
+	void PlaceCursor();
+
+	// The cursor's palette (YRpp FileSystem::MOUSE_PAL). MERGE: belongs in
+	// a FileSystem header.
+	static ConvertClass * MousePalette; // 0x87F6C8
 
 	// (?) The byte at 0xB78160 func_44 reads. Named by address.
 	static bool unknown_B78160;

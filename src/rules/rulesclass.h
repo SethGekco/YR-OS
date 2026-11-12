@@ -314,6 +314,7 @@ public:
 	double RepairPercent = 0.0;  // +0x16D0
 	double RepairRate = 0.0;     // +0x16E0  minutes between two self-heal steps
 	int FlightLevel = 0;         // +0x7B4   the height aircraft fly at when their type gives none
+	int WindDirection = 0;       // +0x7AC   [AudioVisual] WindDirection (YRpp): 0..7, the direction gas and smoke drift in
 	double RefundPercent = 0.0;  // +0x1738
 	double BuildSpeed = 0.0;     // +0x1748
 
@@ -568,4 +569,24 @@ public:
 	// [AudioVisual] DropZoneRadius, read at 0x6691E0 (leptons): the area
 	// the drop zone animation uncovers (the AnimClass constructor).
 	int DropZoneRadius = 0;                      // +0x14BC
+
+	// Fields other ranges read (wave 11b), YRpp's names at the offsets the
+	// reading code uses. [General] MessageDelay (minutes a screen message
+	// stays; TActionClass's text handlers) and ZoomInFactor (the ZoomIn
+	// action); [CombatDamage] / [General] LightningDeferment and
+	// LightningStormDuration (frames; the lightning storm actions);
+	// [AudioVisual] LaserTargetColor and ForceShieldColor (indices into
+	// ColorAdd; BuildingClass::DrawIt), SpotlightMovementRadius and
+	// SpotlightLocationRadius (leptons; BuildingLightClass); [IQ] / [AI]
+	// AIBaseSpacing (cells; the base-spacing marks of BuildingClass).
+	double ZoomInFactor = 0.0;                   // +0x550
+	int SpotlightMovementRadius = 0;             // +0x788
+	int SpotlightLocationRadius = 0;             // +0x78C
+	int AIBaseSpacing = 0;                       // +0x1460
+	double MessageDelay = 0.0;                   // +0x14C0
+	int LightningDeferment = 0;                  // +0x1794
+	int LightningStormDuration = 0;              // +0x179C
+	int LaserTargetColor = 0;                    // +0x18A4
+	int ForceShieldColor = 0;                    // +0x18B0
+	int TalkBubbleTime = 0;                      // +0x1800  frames a talk bubble shows (minutes in the INI)
 };

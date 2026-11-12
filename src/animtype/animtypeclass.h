@@ -30,6 +30,30 @@ public:
 	// gamemd 0x428E80 AnimTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
 	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override { (void)mapCoords; (void)owner; return false; }
 
+	// Slot 39 (+0x9C), YRpp LoadImage: the picture, loaded on the first
+	// call when the type has none and DemandLoad asks for one. The file is
+	// ImageFile (the ID when ImageFile is empty) + ".SHP"; for a Theater
+	// type the ID (quirk: not ImageFile) + "." + the scenario's theater
+	// extension; for a NewTheater type the ".SHP" name with the theater's
+	// letter in second place (ImageName_SetTheaterLetter). It is read whole
+	// through CCFileClass, and when that finds nothing the generic name
+	// (ImageName_SetGenericLetter) is read; ImageAllocated is set for a
+	// file found. Then slot 40 measures it (for the scenario's theater).
+	// Loading fills Image: the original is not const.
+	SHPStruct * GetImage() const override;
+
+	// Slot 40 (+0xA0), YRpp Load2DArt (YRpp gives no parameter; the
+	// executable's ret 4 takes the theater): unless DemandLoad, a Theater
+	// type loads through ObjectTypeClass::LoadTheaterImage and any other
+	// type frees an image of its own and fetches the ".SHP" name of
+	// ImageFile (the ID when empty) with `theater`'s letter in second place
+	// from the mixes (MixFileClass::Retrieve, as a shape), then the generic
+	// name. With a picture, unknown_2A4 is set, End becomes its frame count
+	// when 0 (half that for a Shadow type), LoopEnd becomes End when 0,
+	// MiddleFrameIndex half the frame count, and the middle frame's size
+	// -1 (unmeasured).
+	virtual void Load2DArt(int theater);
+
 	// Names from YRpp's AnimTypeClass.h; the defaults are the ones the
 	// unconverted INI constructor (0x427530) stores where converted code
 	// depends on them (-1 for "none").
@@ -37,6 +61,7 @@ public:
 	int MiddleFrameIndex = 0;        // +0x298  the frame at which the animation does its damage and marks (AnimClass::Middle)
 	int MiddleFrameWidth = 0;        // +0x29C  that frame's width and height; -1 until AnimClass::Middle measures them
 	int MiddleFrameHeight = 0;       // +0x2A0
+	unsigned char unknown_2A4 = 0;   // +0x2A4  YRpp's name; 1 once Load2DArt has a picture
 	int Rate = 0;                    // +0x2B0  frames of game time per animation frame
 	int Start = 0;                   // +0x2B4  the first frame (Start=)
 	int LoopEnd = 0;                 // +0x2BC  -1 until the AnimClass constructor copies End
@@ -58,6 +83,8 @@ public:
 	bool IsMeteor = false;           // +0x356
 	bool TiberiumChainReaction = false; // +0x357
 	bool Bouncer = false;            // +0x35A
+	bool ShouldUseCellDrawer = false; // +0x35C  YRpp's name: drawn with the palette and light of the cell (or building) it stands on
+	bool DemandLoad = false;         // +0x35E  the picture is loaded on the first GetImage (YRpp: not read from the INI)
 	bool Normalized = false;         // +0x362
 	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn
 	bool Scorch = false;             // +0x36B
@@ -69,6 +96,11 @@ public:
 	// The index in AnimTypeClass::Array of the type with this ID
 	// (case-insensitive), or -1 (also for a null ID).
 	static int FindIndex(char const * id);
+
+	// (?) The same lookup for a name read from an INI key: the index of the
+	// type whose ID is `id` (case-insensitive), or -1 for a null name, for
+	// the name "<none>" and for a name no type has. Named by behavior.
+	static int FindIndexUnlessNone(char const * id);
 
 	// All animation types: Items and Count of the
 	// DynamicVectorClass<AnimTypeClass*> at 0x8B4150 (MERGE when the vector

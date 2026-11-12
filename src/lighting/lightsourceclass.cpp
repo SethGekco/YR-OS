@@ -1,8 +1,22 @@
 #include "lighting/lightsourceclass.h"
 
+#include "cell/cellclass.h"
+#include "game/game.h"
+#include "game/gameoptionsclass.h"
+#include "map/mapclass.h"
 #include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "runtime/millisecondtimerclass.h"
 
 DynamicVectorClass<LightSourceClass *> LightSourceClass::Array;
+DynamicVectorClass<LightSourceClass::PendingCellClass *> LightSourceClass::PendingCells; // 0xABCA40 (initializer 0x5546C0)
+bool LightSourceClass::LightingEnabled = true; // 0x829AE4
+unsigned LightSourceClass::UpdateCount = 0;    // 0xABCA74
+unsigned LightSourceClass::LastOfferCount = 0; // 0xABCA78
+unsigned LightSourceClass::OfferInterval = 50; // 0x829AE8
+int LightSourceClass::ScanIndex = 0;           // 0xABCA7C
+int LightSourceClass::ScanRemaining = 0;       // 0xABCA80
+bool LightSourceClass::ScanDone = false;       // 0xABCA84
 
 // gamemd 0x554760 LightSourceClass::LightSourceClass(int, int, int, int, int, int, int, int)
 LightSourceClass::LightSourceClass(int x, int y, int z, int visibility, int intensity, int red, int green, int blue)
@@ -18,6 +32,187 @@ LightSourceClass::LightSourceClass(int x, int y, int z, int visibility, int inte
 	LightVisibility = visibility;
 	Activated = false;
 	Array.AddItem(this); // inlined in the original
+}
+
+// gamemd 0x555150 LightSourceClass::~LightSourceClass()
+LightSourceClass::~LightSourceClass()
+{
+	AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array.Remove, in line: the first entry for this light goes.
+	LightSourceClass * const self = this;
+	int const index = Array.FindItemIndex(self); // slot 4
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	if (Activated) {
+		Activated = false;
+		UpdateCells(false); // 0x554AF0
+	}
+	// AbstractClass::~AbstractClass (0x4101F0) follows.
+}
+
+// gamemd 0x554A60 LightSourceClass::Activate(DWORD)
+void LightSourceClass::Activate(bool deferred)
+{
+	if (!Activated) {
+		Activated = true;
+		UpdateCells(deferred);
+	}
+}
+
+// gamemd 0x554A80 LightSourceClass::Deactivate(DWORD)
+void LightSourceClass::Deactivate(bool deferred)
+{
+	if (Activated) {
+		Activated = false;
+		UpdateCells(deferred);
+	}
+}
+
+// gamemd 0x554AA0 LightSourceClass::ChangeLevels(int, TintStruct, char)
+void LightSourceClass::ChangeLevels(int intensity, int red, int green, int blue, bool deferred)
+{
+	// Quirk kept: green is not compared, and blue is compared with the
+	// stored red.
+	if (LightIntensity == intensity && LightTint[0] == red && LightTint[0] == blue) { // +0x24, +0x28
+		return;
+	}
+	LightIntensity = intensity;
+	LightTint[0] = red;
+	LightTint[1] = green;
+	LightTint[2] = blue;
+	if (Activated) { // +0x48
+		UpdateCells(deferred);
+	}
+}
+
+// gamemd 0x554AF0 LightSourceClass::UpdateCells(bool) (?)
+void LightSourceClass::UpdateCells(bool deferred)
+{
+	if (!LightingEnabled || DetailLevel > GameOptionsClass::Instance.DetailLevel) { // 0x829AE4; +0x34; 0xA8EB78
+		return;
+	}
+	if (deferred && PendingCells.Count != 0) {
+		UpdateLightConverts(0, true); // the old queue first, whole
+	}
+	// The cell under the light and the reach in cells, each divided by
+	// 256 toward zero; the reach one more.
+	short const centreX = static_cast<short>(Location.X / 256); // +0x38
+	short const centreY = static_cast<short>(Location.Y / 256); // +0x3C
+	int const reach = LightVisibility / 256 + 1; // +0x44
+	for (int dy = -reach; dy <= reach; ++dy) {
+		for (int dx = -reach; dx <= reach; ++dx) {
+			CellStruct const cell{static_cast<short>(dx + centreX), static_cast<short>(dy + centreY)};
+			if (cell.X < 0 || cell.X >= 0x200 || cell.Y < 0 || cell.Y >= 0x200) {
+				continue;
+			}
+			if (!MapClass::Instance.IsCellAllocated(cell)) { // 0x5657E0
+				continue;
+			}
+			int const ox = cell.X * 256 + 128 - Location.X;
+			int const oy = cell.Y * 256 + 128 - Location.Y;
+			// The squares as 32-bit products, wrapping as in the executable.
+			int const squares = static_cast<int>(static_cast<unsigned>(oy) * static_cast<unsigned>(oy)
+				+ static_cast<unsigned>(ox) * static_cast<unsigned>(ox));
+			int const distance = FPU::Ftol(Math::sqrt(static_cast<double>(squares))); // 0x4CAC40, 0x7C5F00
+			if (distance > LightVisibility) {
+				continue;
+			}
+			if (!deferred) {
+				MapClass::Instance.GetCellAt(cell)->InitLightConvert(nullptr, 0x10000, 0, 1000, 1000, 1000); // 0x5657A0, 0x483E30
+				continue;
+			}
+			// The executable queues a null pointer when the allocation fails;
+			// it does not fail here.
+			PendingCellClass * const pending = new PendingCellClass; // 0x14 bytes
+			pending->Cell = cell;
+			PendingCells.AddItem(pending); // in line; a vector that cannot grow loses the cell (and leaks it)
+		}
+	}
+	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
+}
+
+// gamemd 0x554D50 LightSourceClass::UpdateLightConverts(int)
+void LightSourceClass::UpdateLightConverts(int budget, bool force)
+{
+	MillisecondTimerClass const & clock = MillisecondTimerClass::Lighting; // 0x884D88
+	double const start = static_cast<double>(clock.Milliseconds()); // 0x5B1E40, kept as a double
+	++UpdateCount;
+	if (PendingCells.Count != 0 && !ScanDone) {
+		bool scan = true;
+		if (ScanIndex <= 0) {
+			// A new round from the end of the queue.
+			ScanRemaining = PendingCells.Count;
+			ScanIndex = PendingCells.Count - 1;
+			scan = ScanIndex >= 0;
+		}
+		while (scan) {
+			// Every 16th position the time is looked at (not when forced).
+			if (!force && (ScanIndex & 0xF) == 0xF) {
+				long double const elapsed = clock.Milliseconds() - start;
+				if (!(static_cast<long double>(budget) > elapsed)) {
+					break;
+				}
+			}
+			PendingCellClass * const pending = PendingCells.Items[ScanIndex];
+			if (pending->Convert == nullptr) {
+				LightConvertClass * convert = nullptr;
+				int scale = 0;
+				int lights = 0;
+				int ambient = 0;
+				int normal = 0;
+				int terrain = 0;
+				MapClass::Instance.GetCellAt(pending->Cell)->GetLightConvert(&convert, &scale, &lights, &ambient, &normal, &terrain); // 0x484050
+				pending->Convert = convert;
+				pending->Scale = scale;
+				pending->Lights = static_cast<unsigned short>(lights);
+				pending->Ambient = static_cast<unsigned short>(ambient);
+				pending->Normal = static_cast<unsigned short>(normal);
+				pending->Terrain = static_cast<unsigned short>(terrain);
+			}
+			--ScanRemaining;
+			--ScanIndex;
+			scan = ScanIndex >= 0;
+		}
+		if (ScanRemaining <= 0) {
+			ScanDone = true;
+		}
+	}
+	double const budgetMs = static_cast<double>(budget);
+	long double const left = budgetMs - (clock.Milliseconds() - start);
+	// Applied only by a call with at least `budget` - 1 of its
+	// milliseconds left (the integer wraps as in the executable).
+	int const almostAll = static_cast<int>(static_cast<unsigned>(budget) - 1u);
+	if (ScanDone && (force || !(left < static_cast<long double>(almostAll)))) {
+		for (int i = 0; i < PendingCells.Count; ++i) {
+			PendingCellClass * const pending = PendingCells.Items[i];
+			MapClass::Instance.GetCellAt(pending->Cell)->InitLightConvert(pending->Convert, pending->Scale, pending->Lights,
+				pending->Ambient, pending->Normal, pending->Terrain); // 0x483E30, the shorts zero-extended
+			delete pending; // 0x7C8B3D
+		}
+		// The vector's storage goes too (when it is its own), in line.
+		PendingCells.Count = 0;
+		if (PendingCells.Items != nullptr && PendingCells.IsAllocated) {
+			::operator delete(PendingCells.Items);
+			PendingCells.Items = nullptr;
+		}
+		PendingCells.IsAllocated = false;
+		PendingCells.Capacity = 0;
+		ScanDone = false;
+		MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
+	}
+	long double const rest = budgetMs - (clock.Milliseconds() - start);
+	if (!(rest > 0.0L) || UpdateCount <= LastOfferCount + OfferInterval) { // unsigned
+		return;
+	}
+	// Half the time left, at most one millisecond, truncated: the
+	// executable passes it to Game::AlwaysFalse (0x544FF0), which takes no
+	// notice of it and answers false.
+	long double const half = rest * 0.5L;
+	(void)FPU::Ftol(static_cast<double>(half < 1.0L ? half : 1.0L));
+	bool const more = Game::AlwaysFalse();
+	LastOfferCount = UpdateCount;
+	OfferInterval = more ? 1 : 50;
 }
 
 // gamemd 0x555080 LightSourceClass::GetClassID(ClassID *) const

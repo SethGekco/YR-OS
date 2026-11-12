@@ -11,6 +11,7 @@ class BuildingClass;
 class BuildingTypeClass;
 class LocomotionClass;
 class ParasiteClass;
+struct PathFinderData;
 class TeamClass;
 
 // A game object that moves: units, infantry, aircraft (YRpp FootClass.h),
@@ -261,9 +262,11 @@ public:
 	// pseudocode drops the x87 arithmetic.
 	virtual int GetCurrentSpeed() const;
 
-	// Slot 336 (+0x540), YRpp's name: ret 4.
-	// gamemd 0x41C140 FootClass::vt_entry_540(int)
-	virtual void vt_entry_540(int unknown) { (void)unknown; }
+	// Slot 336 (+0x540), YRpp's name: ret 4. Every foot class has this
+	// body. UpdatePathfinding passes a copy of the path it found (YRpp
+	// types the parameter as an int).
+	// gamemd 0x41C140 FootClass::vt_entry_540(PathFinderData *)
+	virtual void vt_entry_540(PathFinderData const * path) { (void)path; }
 
 	// Slot 337 (+0x544): SpeedPercentage clamped to [0, 1] (a NaN gives 0).
 	virtual void SetSpeedPercentage(double percentage);
@@ -289,6 +292,46 @@ public:
 	// Slot 164 (+0x290): in a team.
 	// gamemd 0x41C050 FootClass::BelongsToATeam() const
 	bool BelongsToATeam() const { return Team != nullptr; }
+
+	// (?) How strongly the path finder steers this one around threats
+	// (AStarClass's zone-level search multiplies a zone's threat by it):
+	// 1.0 in a team whose type has AvoidThreats, else
+	// ThreatAvoidanceCoefficient. Named by behavior.
+	double GetThreatAvoidance() const;
+
+	// A path to `destination` (YRpp's name): AStarClass::Instance's
+	// FindPath with no step limit and the type's MovementZone, from the
+	// cell `pathIndex` facings along PathDirections from the cell of the
+	// object's destination (slot 19, cut to cells toward zero), the
+	// facings written to `directions` (YRpp types it CellStruct *); null
+	// without a buffer. `mode` is the path finder's FindMode. The third
+	// and fourth parameters are not read.
+	PathFinderData * FindPath(CellStruct * destination, int * directions, int unused3, int unused4, int pathIndex, int mode);
+	// A new path to the cell `destination` (YRpp's name). Nothing when the
+	// object cannot reach it (slot 179): PathDirections cleared, false.
+	// A destination the object would find occupied (slot 107) is first
+	// moved to a free cell near it (MapClass::NearByLocation; the object
+	// told to go there, slot 288): for an answer of 6 (?) when the object
+	// is farther than the team's stray distance ([General] CloseEnough
+	// outside a team) and the cell nearer, and a short way leads there
+	// (AStarClass::AttemptPath at most the cell distance plus 6); for an
+	// answer of 7 when a building stands there; never for a train. The
+	// path is then found (FindPath, the object lifted off its cells
+	// meanwhile, slot 73) from the first step of PathDirections on when
+	// `restart` is 1 (that step kept) or from the object's destination
+	// (0, PathDirections cleared), and its facings copied into
+	// PathDirections after the kept one, as many as fit. PathDelayTimer
+	// starts with no time. A vehicle with follower cars sends each car to
+	// the cell one more step behind the destination (against the path's
+	// last facing) unless its destination is there already. With a path:
+	// CurrentMapCoords is the object's cell, true. Without: the timer runs
+	// [General] PathDelay minutes, the object stops (slot 320) and, more
+	// than a cell from the destination (or within one when that is a
+	// bridge-head cell and the object is not on a bridge), leaves its team, drops destination and target and
+	// guards (a human player's) or area-guards, a computer player's in a
+	// multiplayer game heading where its house sends it
+	// (HouseClass::WhereToGo); false.
+	bool UpdatePathfinding(CellStruct destination, int restart, int mode);
 	// Slot 187 (+0x2EC): TechnoClass's answer plus the locomotor's
 	// Z_Adjust and the largest of the type's fudges that apply here:
 	// ZFudgeColumn per bridge tile behind, ZFudgeTunnel at a tunnel mouth,

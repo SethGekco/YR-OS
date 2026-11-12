@@ -1606,3 +1606,184 @@ void ObjectClass::DropAsBomb()
 	}
 	locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39 with 0
 }
+
+// gamemd 0x5F5940 ObjectClass::SpawnParachuted(CoordStruct const&)
+bool ObjectClass::SpawnParachuted(CoordStruct const & coords)
+{
+	if (!MapClass::Instance.IsWithinUsableArea(coords)) { // 0x5785F0
+		return false;
+	}
+	IsFallingDown = true; // +0x8D
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
+	if (cell == nullptr) {
+		return false;
+	}
+	// On a bridge head the drop lands on the bridge, which must stand
+	// (cell flag 0x200, YRpp: Bridge).
+	if ((cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) { // +0x140
+		OnBridge = true; // +0x8C
+		if ((cell->Flags & 0x200u) == 0) {
+			return false;
+		}
+	}
+	if ((AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) { // +0x14
+		// The zone of the cell (each coordinate divided by 256 toward
+		// zero) for the type's movement zone, on the bridge or not; then
+		// whether the type's speed can stand there, as on a bridge at any
+		// level, minding infantry and vehicles.
+		MovementZone const movementZone = static_cast<MovementZone>(GetTechnoType()->MovementZone); // slot 33; +0x5B4
+		CellStruct const at{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+		int const zone = MapClass::Instance.GetMovementZoneType(at, movementZone, OnBridge); // 0x56D230
+		if (!cell->IsClearToMove(GetTechnoType()->SpeedType, false, false, zone, movementZone, -1, true)) { // +0x67C; 0x4834A0
+			return false;
+		}
+	}
+	if (!Unlimbo(coords, DirType::South)) { // slot 54
+		return false;
+	}
+	SetLocation(coords); // slot 109
+	AnimClass * chute = nullptr;
+	if (WhatAmI() == AbstractType::Bullet) { // slot 11
+		// A bomb's parachute is not kept by the bomb.
+		chute = GameNew<AnimClass>(RulesClass::Instance->BombParachute, coords, 0, 1, 0x600u, 0, false); // +0xBB8; 0x421EA0
+	} else {
+		CoordStruct const where{coords.X, coords.Y, coords.Z + 75};
+		chute = GameNew<AnimClass>(RulesClass::Instance->Parachute, where, 0, 1, 0x600u, 0, false); // +0xBBC
+		Parachute = chute; // +0x88
+	}
+	if (chute != nullptr) {
+		chute->SetOwnerObject(this); // 0x424B50
+		if (WhatAmI() != AbstractType::Bullet) {
+			chute->LightConvert = GetRemapColour(); // slot 121; +0xD4
+			chute->TintColor = static_cast<short>(GetCell()->Intensity_Normal); // slot 111; +0x10A read signed; +0xFC
+		}
+	}
+	return true;
+}
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <new>
+#include <type_traits>
+
+namespace {
+
+// AbstractClass's +0x18 is swizzled as a pointer, but abstractclass.h
+// (not this range's) declares it an int, which cannot hold one here; it is
+// handed over once it is declared a pointer.
+template<class Object>
+void SwizzleUnknown18(Object & object)
+{
+	if constexpr (std::is_pointer_v<decltype(object.Unknown18)>) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&object.Unknown18));
+	}
+}
+
+} // namespace
+
+// gamemd 0x5F5E80 ObjectClass::Load(IStream *)
+long ObjectClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110
+	swizzle.Swizzle(reinterpret_cast<void **>(&NextObject));   // +0x30
+	swizzle.Swizzle(reinterpret_cast<void **>(&AttachedTag));  // +0x34
+	swizzle.Swizzle(reinterpret_cast<void **>(&AttachedBomb)); // +0x38
+	SwizzleUnknown18(*this);                                   // +0x18
+	swizzle.Swizzle(reinterpret_cast<void **>(&Parachute));    // +0x88
+	// The constructor 0x405BE0 over each handle, nothing stopped or freed
+	// first (the image held the saved game's words there). It does not
+	// write the last word; the C++ constructor would, so it is kept.
+	unsigned const ambientUnused = AmbientSoundController.Unused;
+	unsigned const customUnused = CustomSoundController.Unused;
+	new (&AmbientSoundController) AudioController(); // +0x3C
+	new (&CustomSoundController) AudioController();  // +0x50
+	AmbientSoundController.Unused = ambientUnused;
+	CustomSoundController.Unused = customUnused;
+	LineTrailer = nullptr; // +0xA8
+	return 0;
+}
+
+void ObjectClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	if (Size() < 0xAC) {
+		return;
+	}
+	Put32(image, 0x24, static_cast<unsigned>(unknown_24));
+	Put32(image, 0x28, static_cast<unsigned>(unknown_28));
+	Put32(image, 0x2C, static_cast<unsigned>(FallRate));
+	Put32(image, 0x30, IdOf(NextObject));
+	Put32(image, 0x34, IdOf(AttachedTag));
+	Put32(image, 0x38, IdOf(AttachedBomb));
+	Put32(image, 0x64, static_cast<unsigned>(CustomSound));
+	image[0x68] = BombVisible ? 1 : 0;
+	Put32(image, 0x6C, static_cast<unsigned>(Health));
+	Put32(image, 0x70, static_cast<unsigned>(EstimatedHealth));
+	image[0x74] = IsOnMap ? 1 : 0;
+	Put32(image, 0x78, static_cast<unsigned>(unknown_78));
+	Put32(image, 0x7C, static_cast<unsigned>(unknown_7C));
+	image[0x80] = NeedsRedraw ? 1 : 0;
+	image[0x81] = InLimbo ? 1 : 0;
+	image[0x82] = InOpenToppedTransport ? 1 : 0;
+	image[0x83] = IsSelected ? 1 : 0;
+	image[0x84] = HasParachute ? 1 : 0;
+	Put32(image, 0x88, IdOf(Parachute));
+	image[0x8C] = OnBridge ? 1 : 0;
+	image[0x8D] = IsFallingDown ? 1 : 0;
+	image[0x8E] = WasFallingDown ? 1 : 0;
+	image[0x8F] = IsABomb ? 1 : 0;
+	image[0x90] = IsAlive ? 1 : 0;
+	Put32(image, 0x94, static_cast<unsigned>(static_cast<int>(LastLayer)));
+	image[0x98] = IsInLogic ? 1 : 0;
+	image[0x99] = IsVisible ? 1 : 0;
+	Put32(image, 0x9C, static_cast<unsigned>(Location.X));
+	Put32(image, 0xA0, static_cast<unsigned>(Location.Y));
+	Put32(image, 0xA4, static_cast<unsigned>(Location.Z));
+	Put32(image, 0xA8, IdOf(LineTrailer));
+}
+
+void ObjectClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	if (Size() < 0xAC) {
+		return;
+	}
+	unknown_24 = static_cast<int>(Get32(image, 0x24));
+	unknown_28 = static_cast<int>(Get32(image, 0x28));
+	FallRate = static_cast<int>(Get32(image, 0x2C));
+	NextObject = FromId<ObjectClass>(Get32(image, 0x30));
+	AttachedTag = FromId<TagClass>(Get32(image, 0x34));
+	AttachedBomb = FromId<BombClass>(Get32(image, 0x38));
+	CustomSound = static_cast<int>(Get32(image, 0x64));
+	BombVisible = image[0x68] != 0;
+	Health = static_cast<int>(Get32(image, 0x6C));
+	EstimatedHealth = static_cast<int>(Get32(image, 0x70));
+	IsOnMap = image[0x74] != 0;
+	unknown_78 = static_cast<int>(Get32(image, 0x78));
+	unknown_7C = static_cast<int>(Get32(image, 0x7C));
+	NeedsRedraw = image[0x80] != 0;
+	InLimbo = image[0x81] != 0;
+	InOpenToppedTransport = image[0x82] != 0;
+	IsSelected = image[0x83] != 0;
+	HasParachute = image[0x84] != 0;
+	Parachute = FromId<AnimClass>(Get32(image, 0x88));
+	OnBridge = image[0x8C] != 0;
+	IsFallingDown = image[0x8D] != 0;
+	WasFallingDown = image[0x8E] != 0;
+	IsABomb = image[0x8F] != 0;
+	IsAlive = image[0x90] != 0;
+	LastLayer = static_cast<Layer>(static_cast<int>(Get32(image, 0x94)));
+	IsInLogic = image[0x98] != 0;
+	IsVisible = image[0x99] != 0;
+	Location.X = static_cast<int>(Get32(image, 0x9C));
+	Location.Y = static_cast<int>(Get32(image, 0xA0));
+	Location.Z = static_cast<int>(Get32(image, 0xA4));
+	LineTrailer = FromId<LineTrail>(Get32(image, 0xA8));
+}

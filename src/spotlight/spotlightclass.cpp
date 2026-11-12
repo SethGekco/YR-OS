@@ -1,6 +1,13 @@
 #include "spotlight/spotlightclass.h"
 
+#include "graphics/surface.h"
+
+#include <new>
+
 DynamicVectorClass<SpotlightClass *> SpotlightClass::Array;
+Surface * SpotlightClass::SurfaceCache[74] = {};
+bool SpotlightClass::CacheBuilt = false;
+void * SpotlightClass::DrawBuffer = nullptr;
 
 // gamemd 0x5FF250 SpotlightClass::SpotlightClass(CoordStruct, int)
 SpotlightClass::SpotlightClass(CoordStruct coords, int size)
@@ -33,6 +40,32 @@ void SpotlightClass::Update()
 		// The destructor is inlined in the original, followed by the
 		// release of the storage.
 		delete this;
+	}
+}
+
+// gamemd 0x5FF390 SpotlightClass::UpdateAll() (?)
+void SpotlightClass::UpdateAll()
+{
+	for (int i = Array.Count - 1; i >= 0; --i) { // 0xAC1688, read once
+		SpotlightClass * const spotlight = Array.Items[i]; // 0xAC167C
+		if (spotlight != nullptr) {
+			spotlight->Update();
+		}
+	}
+}
+
+// gamemd 0x5FF800 SpotlightClass::FreeCache() (?)
+void SpotlightClass::FreeCache()
+{
+	if (DrawBuffer != nullptr) {
+		::operator delete(DrawBuffer); // 0x7C8B3D
+		DrawBuffer = nullptr;
+	}
+	for (Surface *& surface : SurfaceCache) { // 0xAC1698 up to 0xAC17C0
+		if (surface != nullptr) {
+			delete surface; // slot 0 with 1
+		}
+		surface = nullptr;
 	}
 }
 

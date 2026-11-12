@@ -1,6 +1,7 @@
 #pragma once
 
 #include "abstracttype/abstracttypeclass.h"
+#include "runtime/vectorclass.h"
 
 struct IStream;
 
@@ -10,9 +11,10 @@ class TriggerTypeClass;
 // followed by the repeat kind and the chain of trigger types it fires
 // (linked through TriggerTypeClass::NextTrigger). Converted from gamemd
 // 0x6E5E70 (FindByNameOrID), 0x6E5DD0 / 0x6E5E00 / 0x6E62E0 / 0x6E6220 /
-// 0x6E6250 / 0x6E6280 / 0x6E62B0. The INI constructor is not converted yet
-// (MERGE); the default constructor is the loading path (see
-// AbstractTypeClass()).
+// 0x6E6250 / 0x6E6280 / 0x6E62B0 and the constructor 0x6E5B60. The
+// destructor (0x6E5CA0) is not converted: it deletes the chained trigger
+// types and the tags of the type, and tests link stack objects into those
+// chains.
 class TagTypeClass : public AbstractTypeClass
 {
 public:
@@ -21,10 +23,28 @@ public:
 	// packs fields of its own yet: MERGE.)
 	long Save(IStream * stream, int clearDirty) override;
 
-	// Items and Count of the DynamicVectorClass<TagTypeClass*>
-	// TagTypeClass::Array at 0xB0E780 (MERGE when the vector exists).
-	static TagTypeClass ** ArrayItems;  // 0xB0E784
-	static int ArrayCount;              // 0xB0E790
+	// Every tag type: the DynamicVectorClass<TagTypeClass*> at 0xB0E780.
+	// ArrayItems and ArrayCount are references into it, kept for the
+	// earlier conversions and tests.
+	static DynamicVectorClass<TagTypeClass *> Array;
+	static TagTypeClass **& ArrayItems;  // 0xB0E784
+	static int & ArrayCount;             // 0xB0E790
+
+	// A tag type named `id` (AbstractTypeClass's constructor), repeat kind
+	// 0, no trigger types; Name is the ID again (its first 48 characters).
+	// ArrayIndex is Array's count before the type is appended to Array,
+	// then it is appended to NotifyInvalidType (DynamicVectorClass::AddItem
+	// inlined both times).
+	explicit TagTypeClass(char const * id);
+
+	// The loading path and the tests (see AbstractTypeClass()).
+	TagTypeClass() = default;
+
+	// (?) The type named `name` (case does not matter), a new one when no
+	// type has that name; null for "<none>" and "none" (and when no type
+	// can be made). A __fastcall with the name in ECX; the readers of the
+	// map's triggers call it. Named by behavior.
+	static TagTypeClass * FindOrAllocate(char const * name);
 
 	// The first type whose ID or Name equals `name` ignoring case, or null
 	// (also for a null name).

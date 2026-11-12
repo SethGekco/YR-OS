@@ -174,3 +174,95 @@ TextLabelClass * MessageListClass::AddMessage(WideChar const * name, int id, Wid
 	}
 	return label;
 }
+
+namespace {
+
+// wcscpy (0x7CA489) and wcscat (0x7CA45F).
+void WideCopy(WideChar * dest, WideChar const * source)
+{
+	int i = 0;
+	for (; source[i] != 0; ++i) {
+		dest[i] = source[i];
+	}
+	dest[i] = 0;
+}
+
+// wcscat into a buffer of `room` characters (the terminator included).
+// The executable has no bound; text that would run past the buffer is cut
+// here.
+void WideAppend(WideChar * dest, WideChar const * source, int room)
+{
+	int length = WideLength(dest);
+	for (int i = 0; source[i] != 0 && length < room - 1; ++i) {
+		dest[length++] = source[i];
+	}
+	if (length < room) {
+		dest[length] = 0;
+	}
+}
+
+} // namespace
+
+// gamemd 0x5D3FC0 MessageListClass::ConcatMessage(const wchar_t*, int, const wchar_t*, int)
+int MessageListClass::ConcatMessage(WideChar const * name, int id, WideChar const * message, int timeout)
+{
+	if (name == nullptr || message == nullptr || !EnableOverflow) { // +0x18
+		return 0;
+	}
+	for (TextLabelClass * label = MessageList; label != nullptr; label = static_cast<TextLabelClass *>(label->GetNext())) { // slot 1
+		if (reinterpret_cast<std::intptr_t>(label->UserData2) != id) { // +0x28
+			continue;
+		}
+		// The line must start with the name (compared byte for byte over
+		// its length; an empty name always matches).
+		int const nameLength = WideLength(name);
+		bool same = true;
+		for (int i = 0; i < nameLength; ++i) {
+			if (label->Text[i] != name[i]) { // +0x30
+				same = false;
+				break;
+			}
+		}
+		if (!same) {
+			continue;
+		}
+		// The text behind "name" and one more character (the ':').
+		WideChar * const text = label->Text + nameLength + 1;
+		// The room left in the line's buffer (a list line's text is one of
+		// the 162-character buffers).
+		int const room = BufferLength - nameLength - 1;
+		unsigned const most = static_cast<unsigned>(MaxCharacters); // +0x10
+		if (static_cast<unsigned>(WideLength(text) + WideLength(message)) < most) {
+			// Fits the characters: words come off the front of the old text
+			// while the whole line is too wide.
+			WideChar * const joined = static_cast<WideChar *>(::operator new(most * 2 + 2)); // 0x7C8E17
+			BitFont const * const font = Drawing::GetFont(); // 0x4A60D0 (handed the style, unread)
+			int const textWidth = font->GetTextWidth(text, 0); // 0x433ED0
+			int const prefix = font->GetTextWidth(label->Text, 0) - textWidth;
+			WideCopy(joined, text);
+			WideAppend(joined, message, static_cast<int>(most) + 1);
+			while (font->GetTextWidth(joined, 0) + prefix >= Width) { // +0x2C4
+				int const length = WideLength(text);
+				TrimMessage(nullptr, text, 10, length < 10 ? 10 : length, 0); // 0x5D4B20
+				WideCopy(joined, text);
+				WideAppend(joined, message, static_cast<int>(most) + 1);
+			}
+			::operator delete(joined); // 0x7C8B3D
+			WideAppend(text, message, room);
+		} else {
+			// Too many characters: as many come off the front (to a blank
+			// at or after that many) as the new text needs.
+			int const over = WideLength(text) - static_cast<int>(most) + WideLength(message);
+			int const length = WideLength(text);
+			TrimMessage(nullptr, text, over, length < over ? over : length, 0);
+			WideAppend(text, message, room);
+		}
+		if (timeout == -1) {
+			label->UserData1 = nullptr; // +0x24
+		} else {
+			label->UserData1 = reinterpret_cast<void *>(static_cast<std::intptr_t>(TickStopwatch::Instance.Value() + timeout)); // 0x887338
+		}
+		return 1;
+	}
+	return 0;
+}

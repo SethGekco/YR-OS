@@ -3,6 +3,7 @@
 #include "foot/footclass.h"
 
 class EBolt;
+class LightConvertClass;
 class UnitTypeClass;
 
 // A vehicle (YRpp UnitClass.h): a FootClass (0x6C0 bytes) followed by the
@@ -127,6 +128,27 @@ public:
 	// SetOwningHouse (0x7014A0) and GetFireError (0x6FC0B0) ask it.
 	bool IsDeployingOrUndeploying() const;
 
+	// Slot 240 (+0x3C0): TechnoClass::GetFireError for a vehicle. A dying
+	// unit (DeathFrameCounter set) is CANT (6), one whose spawns are taking
+	// off is BUSY (10), one with a DirectRockerLinkedUnit ILLEGAL (5). Of
+	// TechnoClass's answer, OK or FACING (2) becomes MUST_DEPLOY (11) for
+	// a DeployToFire type that could deploy now (slot 313) on a cell that is
+	// not ground it could build on. An OK answer is then CANT for a
+	// tethered unit whose first contact is a building; ILLEGAL for a
+	// healer (negative CombatDamage) unless the target is a techno that is
+	// strange (slot 32) with health below Rules unknown_double_16F8; MOVING
+	// (7) while it has a Destination (with a type that is not MobileFire,
+	// a weapon that is not FireWhileMoving, a weapon that uses fire or spark
+	// particles, or a temporal weapon at work), for a weapon not
+	// FireWhileMoving a BalloonHover unit asks its locomotor instead;
+	// ROTATING (4) while the unit is not firing but unknown_bool_6AF is set
+	// and the projectile does not home (ROT 0); FACING (2) when the turret
+	// (a Turret type) or the body faces more than 8 * 256 (16 * 256 for a
+	// homing projectile) away from the target, unless the weapon is
+	// OmniFire or the type a visceroid; and last the locomotor's Can_Fire,
+	// when it is not OK.
+	int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange) override;
+
 	// Slot 54 (+0xD8): FootClass's Unlimbo; when that worked, the turret
 	// (SecondaryFacing) is turned to `facing` at once, a Cloakable unit
 	// that is not in the playfield yet starts out cloaked, and the body
@@ -191,6 +213,16 @@ public:
 	// at 0x8B410C, Count at 0x8B4118), bound to the generated initial
 	// value.
 	static DynamicVectorClass<UnitClass *> & Array;
+
+	// (?) The palette TerrainPalette vehicles are drawn through (made by
+	// 0x7473E0, freed with the scenario); null until then. Named by
+	// behavior.
+	static LightConvertClass * TerrainPaletteConvert; // 0xB1D140
+
+	// (?) The screen area the pictures of TerrainPalette vehicles cover:
+	// each one drawn (TechnoClass::DrawObject) grows it by its frame's
+	// rectangle. Named by behavior.
+	static RectangleStruct TerrainPaletteArea; // 0xB1CFC0
 
 	// The loading path and the tests: a FootClass without owner or type.
 	UnitClass() = default;

@@ -12,9 +12,12 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "color/colorscheme.h"
 #include "display/displayclass.h"
+#include "foot/footclass.h"
+#include "game/game.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
@@ -57,78 +60,6 @@ using ActionCoords::CellOf;
 using ActionCoords::GroundAt;
 using ActionCoords::UndefinedCell;
 
-// Fields of other classes the handlers read that their headers do not
-// declare yet. Each read takes effect once the owner declares the field
-// under its YRpp name (MERGE); until then the handler sees the value a
-// freshly made object would have.
-
-// RulesClass::MessageDelay (+0x14C0, a double, in minutes).
-template<class Rules>
-double MessageDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->MessageDelay; }) {
-		return rules->MessageDelay;
-	} else {
-		return 0.0;
-	}
-}
-
-// RulesClass::LightningDeferment (+0x1794) and LightningStormDuration
-// (+0x179C).
-template<class Rules>
-int LightningDefermentOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningDeferment; }) {
-		return rules->LightningDeferment;
-	} else {
-		return 0;
-	}
-}
-
-template<class Rules>
-int LightningStormDurationOf(Rules const * rules)
-{
-	if constexpr (requires { rules->LightningStormDuration; }) {
-		return rules->LightningStormDuration;
-	} else {
-		return 0;
-	}
-}
-
-// RulesClass::ZoomInFactor (+0x550, a double) and TacticalClass::ZoomInFactor
-// (+0xC0, a double).
-template<class Rules>
-double ZoomInFactorOf(Rules const * rules)
-{
-	if constexpr (requires { rules->ZoomInFactor; }) {
-		return rules->ZoomInFactor;
-	} else {
-		return 0.0;
-	}
-}
-
-template<class Tactical>
-void SetZoomInFactor(Tactical * tactical, double factor)
-{
-	if constexpr (requires { tactical->ZoomInFactor; }) {
-		tactical->ZoomInFactor = factor;
-	} else {
-		(void)tactical;
-		(void)factor;
-	}
-}
-
-// ScenarioClass::PlayerSideIndex (+0x34B8).
-template<class Scenario>
-int PlayerSideIndexOf(Scenario const * scenario)
-{
-	if constexpr (requires { scenario->PlayerSideIndex; }) {
-		return scenario->PlayerSideIndex;
-	} else {
-		return 0;
-	}
-}
-
 // The magnitude of a number as `cdq; xor eax, edx; sub eax, edx` leaves it:
 // the most negative number stays as it is.
 int Magnitude(int value)
@@ -157,13 +88,6 @@ void ShakeBridgeAt(CellStruct const * cell)
 	TacticalClass::Instance->RegisterDirtyArea(RectangleStruct{client.X - 0x80, client.Y - 0x80, 0x100, 0x100}, false); // 0x6D2790
 }
 
-// The weapon types (the DynamicVectorClass<WeaponTypeClass *> at 0x887568;
-// Items at 0x88756C).
-DynamicVectorClass<WeaponTypeClass *> & WeaponTypes()
-{
-	return InitialValues::g_887568;
-}
-
 // The angle the missile handlers aim with: 0x3FF921C90FE8FBDA, a hair
 // below a quarter turn.
 double QuarterTurn()
@@ -185,7 +109,7 @@ bool TActionClass::LightningStrikeAt(HouseClass *, ObjectClass *, TriggerClass *
 {
 	CellStruct cell;
 	ScenarioClass::Instance->GetWaypointCoords(&cell, Waypoint); // +0x44; 0x68BCC0
-	Seam::LightningStorm_Strike(cell); // 0x53A140
+	LightningStorm::Strike(cell); // 0x53A140
 	return true;
 }
 
@@ -294,7 +218,7 @@ bool TActionClass::SwitchAllObjectsToHouse(HouseClass * house, ObjectClass *, Tr
 		TechnoClass * const techno = TechnoClass::Array.Items[i];
 		if (techno->Owner == house && needsPower(techno)) {
 			TechnoClass::Array.Items[i]->SetOwningHouse(taker, false);
-			Seam::BuildingClass_sub_4549B0(static_cast<BuildingClass *>(techno)); // 0x4549B0
+			static_cast<BuildingClass *>(techno)->UpdatePowerState(); // 0x4549B0
 			done = true;
 		}
 	}
@@ -330,12 +254,12 @@ bool TActionClass::PrintMessage(HouseClass *, ObjectClass *, TriggerClass *, Cel
 	char const * const label = Text[0] != '\0' ? Text : nullptr; // +0x6D
 	// The player's side picks the colour: 2 for side 0, 1 for side 1, 5 for
 	// the rest. The scheme is looked up even when there is no text.
-	int const side = PlayerSideIndexOf(ScenarioClass::Instance); // +0x34B8
+	int const side = ScenarioClass::Instance->PlayerSideIndex; // +0x34B8
 	int const color = side == 0 ? 2 : side != 1 ? 5 : 1;
 	int const scheme = PlayerColorToColorScheme(color); // 0x69A310
 	if (label != nullptr) {
 		// MessageDelay minutes as frames (x 900), chopped.
-		int const timeout = FPU::Ftol(FPU::Chop_Multiply(MessageDelayOf(RulesClass::Instance), 900.0)); // +0x14C0, 0x7E27F8
+		int const timeout = FPU::Ftol(FPU::Chop_Multiply(RulesClass::Instance->MessageDelay, 900.0)); // +0x14C0, 0x7E27F8
 		MessageListClass::Instance.AddMessage(nullptr, 0, // 0x5D3BA0 on 0xA8BC60
 			StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\TAction.CPP", 0x6E6), scheme, 0x4046u, timeout, false);
 	}
@@ -350,8 +274,8 @@ bool TActionClass::MakeTwoHousesAlly(HouseClass * house, ObjectClass *, TriggerC
 		return false;
 	}
 	// Each way, unannounced; `house` is not checked.
-	Seam::HouseClass_MakeAlly(house, other, false); // 0x4F9B70
-	Seam::HouseClass_MakeAlly(other, house, false);
+	house->MakeAlly(other, false); // 0x4F9B70
+	other->MakeAlly(house, false);
 	return true;
 }
 
@@ -362,15 +286,15 @@ bool TActionClass::MakeTwoHousesEnemy(HouseClass * house, ObjectClass *, Trigger
 	if (other == nullptr) {
 		return false;
 	}
-	Seam::HouseClass_MakeEnemy(house, other, false); // 0x4F9F90
-	Seam::HouseClass_MakeEnemy(other, house, false);
+	house->MakeEnemy(other, false); // 0x4F9F90
+	other->MakeEnemy(house, false);
 	return true;
 }
 
 // gamemd 0x6E0F90 TActionClass::GrowShroud(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::GrowShroud(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::DisplayClass_sub_4ACAC0(&DisplayClass::Instance); // 0x4ACAC0 on 0x87F7E8
+	DisplayClass::Instance.GrowShroud(); // 0x4ACAC0 on 0x87F7E8
 	return true;
 }
 
@@ -379,7 +303,7 @@ bool TActionClass::ReduceTiberiumAt(HouseClass *, ObjectClass *, TriggerClass *,
 {
 	CellStruct cell;
 	ScenarioClass::Instance->GetWaypointCoords(&cell, Value); // +0x90
-	Seam::MapClass_sub_57B790(&MapClass::Instance, &cell); // 0x57B790
+	MapClass::Instance.ReduceTiberiumAround(&cell); // 0x57B790
 	return true;
 }
 
@@ -394,8 +318,8 @@ bool TActionClass::RevealZoneOfWaypoint(HouseClass *, ObjectClass *, TriggerClas
 	ScenarioClass::Instance->GetWaypointCoords(&at, Value); // +0x90
 	int const zone = MapClass::Instance.GetMovementZoneType(at, MovementZone::Crusher, false); // 0x56D230 with 1, 0
 	MapClass::Instance.ZoneIteratorReset(); // 0x578850
-	for (CellClass * cell = Seam::MapClass_sub_578710(&MapClass::Instance); cell != nullptr; // 0x578710
-		cell = Seam::MapClass_sub_578710(&MapClass::Instance)) {
+	for (CellClass * cell = MapClass::Instance.ZoneIteratorNext(); cell != nullptr; // 0x578710
+		cell = MapClass::Instance.ZoneIteratorNext()) {
 		if (MapClass::Instance.GetMovementZoneType(cell->MapCoords, MovementZone::Crusher, false) != zone) { // +0x24
 			continue;
 		}
@@ -424,7 +348,7 @@ bool TActionClass::PlayMovie(HouseClass *, ObjectClass *, TriggerClass *, CellSt
 	Seam::sub_6842F0(false); // 0x6842F0
 	Seam::sub_5BF260(Value, -1, 1, 1, 1); // 0x5BF260; +0x90
 	Seam::sub_6842F0(true);
-	Seam::WWMouseClass_CaptureMouse(WWMouseClass::Instance); // slot 6 (+0x18)
+	WWMouseClass::Instance->CaptureMouse(); // slot 6 (+0x18)
 	Seam::sub_72DEF0(); // 0x72DEF0
 	return true;
 }
@@ -448,7 +372,7 @@ bool TActionClass::TeleportAllHouseObjectTo(HouseClass * house, ObjectClass *, T
 {
 	CellStruct cell;
 	ScenarioClass::Instance->GetWaypointCoords(&cell, Waypoint); // +0x44
-	Seam::HouseClass_sub_50D6D0(house, cell); // 0x50D6D0; `house` is not checked
+	house->ChronoWarpForcesTo(cell); // 0x50D6D0; `house` is not checked
 	return true;
 }
 
@@ -471,8 +395,8 @@ bool TActionClass::ReshroudMapAroundWaypoint(HouseClass *, ObjectClass *, Trigge
 	where.X = static_cast<short>(at.X - half) * 256 + 128;
 	where.Y = static_cast<short>(at.Y - half) * 256 + 128;
 	where.Z = InitialValues::g_b0e6e0 * level;
-	Seam::MapClass_sub_567F70(&MapClass::Instance, &where, RulesClass::Instance->RevealTriggerRadius); // 0x567F70; rules +0x62C
-	Seam::MapClass_sub_578100(&MapClass::Instance); // 0x578100
+	MapClass::Instance.ReshroudArea(&where, RulesClass::Instance->RevealTriggerRadius); // 0x567F70; rules +0x62C
+	MapClass::Instance.ApplyReshroud(); // 0x578100
 	return true;
 }
 
@@ -482,7 +406,7 @@ bool TActionClass::Grant1ShotSW(HouseClass * house, ObjectClass *, TriggerClass 
 	// Neither `house` nor Value is checked.
 	house->Supers.Items[Value]->Grant(true, false, false); // +0x258; 0x6CB560
 	if (HouseClass::CurrentPlayer == house) {
-		Seam::SidebarClass_AddCameo(&TabClass::Instance, AbstractType::Special, Value); // 0x6A6300 with 0x1F
+		TabClass::Instance.AddCameo(AbstractType::Special, Value); // 0x6A6300 with 0x1F
 		TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(AbstractType::Special, Value, 0)); // 0x6ABC60, 0x6A60A0
 	}
 	return true;
@@ -494,7 +418,7 @@ bool TActionClass::GrantPermanentSW(HouseClass * house, ObjectClass *, TriggerCl
 	house->Supers.Items[Value]->Grant(false, false, false);
 	house->Supers.Items[Value]->CanHold = false; // +0x60
 	if (HouseClass::CurrentPlayer == house) {
-		Seam::SidebarClass_AddCameo(&TabClass::Instance, AbstractType::Special, Value);
+		TabClass::Instance.AddCameo(AbstractType::Special, Value);
 		TabClass::Instance.RepaintSidebar(SidebarClass::GetObjectTabIdx(AbstractType::Special, Value, 0));
 	}
 	return true;
@@ -587,10 +511,10 @@ bool TActionClass::ResizePlayerView(HouseClass *, ObjectClass *, TriggerClass *,
 		each->RecalcAttributes(-1); // 0x47D2B0
 	}
 	MapClass::Instance.Update_Pathfinding_1(); // 0x56C510
-	Seam::MapClass_sub_581F50(&MapClass::Instance); // 0x581F50
+	MapClass::Instance.RebuildAllSubzones(); // 0x581F50
 	RadarClass::Instance.sub_657CE0(); // 0x657CE0
 	for (int i = BuildingClass::Array.Count - 1; i >= 0; --i) { // 0xA8EB50
-		Seam::TechnoClass_sub_70D990(BuildingClass::Array.Items[i], true); // slot 296 (+0x4A0)
+		BuildingClass::Array.Items[i]->RadarTrackingUpdate(true); // slot 296 (+0x4A0)
 	}
 	return true;
 }
@@ -603,16 +527,16 @@ bool TActionClass::FireWeaponAtWP(HouseClass *, ObjectClass *, TriggerClass *, C
 	CoordStruct const coords = GroundAt(cell);
 	// Value is not checked against the weapon types; the type is fetched
 	// from the array again for the flash and the blast.
-	WeaponTypeClass * const weapon = WeaponTypes().Items[Value]; // 0x88756C
+	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[Value]; // 0x88756C
 	int const damage = weapon->Damage; // +0xA4
 	LandType const land = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y})->Land; // 0x565730; +0xEC
 	AnimTypeClass * const animType = MapClass::SelectDamageAnimation(damage, weapon->Warhead, land, coords); // 0x48A4F0; +0xAC
 	if (animType != nullptr) {
 		// (The executable asks 0x48ACE0 only after the allocation worked.)
-		GameNew<AnimClass>(animType, coords, 0, 1, 0x2600u, Seam::sub_48ACE0(coords), false); // 0x421EA0
+		GameNew<AnimClass>(animType, coords, 0, 1, 0x2600u, Game::GetExplosionZAdjust(coords), false); // 0x421EA0
 	}
-	MapClass::FlashbangWarheadAt(damage, WeaponTypes().Items[Value]->Warhead, coords, false, 0); // 0x48A620
-	MapClass::DamageArea(coords, damage, nullptr, WeaponTypes().Items[Value]->Warhead, true, nullptr); // 0x489280
+	MapClass::FlashbangWarheadAt(damage, WeaponTypeClass::Array.Items[Value]->Warhead, coords, false, 0); // 0x48A620
+	MapClass::DamageArea(coords, damage, nullptr, WeaponTypeClass::Array.Items[Value]->Warhead, true, nullptr); // 0x489280
 	return true;
 }
 
@@ -635,21 +559,21 @@ bool TActionClass::LightningStormStart(HouseClass *, ObjectClass *, TriggerClass
 	}
 	// Value frames long, the rules' deferment, nowhere in particular, for
 	// nobody.
-	Seam::LightningStorm_Start(Value, LightningDefermentOf(RulesClass::Instance), UndefinedCell(), nullptr); // 0x539EB0; rules +0x1794
+	LightningStorm::Start(Value, RulesClass::Instance->LightningDeferment, UndefinedCell(), nullptr); // 0x539EB0; rules +0x1794
 	return true;
 }
 
 // gamemd 0x6E2850 TActionClass::JumpCameraHome(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::JumpCameraHome(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::sub_7315A0(); // 0x7315A0
+	TacticalClass::JumpToPlayerBase(); // 0x7315A0
 	return true;
 }
 
 // gamemd 0x6E2860 TActionClass::ZoomIn(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::ZoomIn(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	SetZoomInFactor(TacticalClass::Instance, ZoomInFactorOf(RulesClass::Instance)); // tactical +0xC0, rules +0x550
+	TacticalClass::Instance->ZoomInFactor = RulesClass::Instance->ZoomInFactor; // tactical +0xC0, rules +0x550
 	Unsorted::UserInputLocked = true; // 0xA8ED9C
 	InputManagerClass::Instance->DoSomething(); // 0x54F720 on the object at 0x87F770, unchecked
 	WWMouseClass::Instance->HideCursor(); // slot 3 (+0x0C) on 0x887640
@@ -664,7 +588,7 @@ bool TActionClass::ZoomIn(HouseClass *, ObjectClass *, TriggerClass *, CellStruc
 // The ledger's address: four padding bytes, then the function at 0x6E28E0.
 bool TActionClass::ZoomOut(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	SetZoomInFactor(TacticalClass::Instance, 1.0); // +0xC0
+	TacticalClass::Instance->ZoomInFactor = 1.0; // +0xC0
 	InputManagerClass::Instance->DoSomething();
 	Unsorted::UserInputLocked = ScenarioClass::Instance->UserInputLocked; // +0x35A2
 	WWMouseClass::Instance->ShowCursor(); // slot 4 (+0x10)
@@ -676,7 +600,7 @@ bool TActionClass::ZoomOut(HouseClass *, ObjectClass *, TriggerClass *, CellStru
 // gamemd 0x6E2C20 TActionClass::ClearSmudges(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::ClearSmudges(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::MapClass_sub_588AC0(&MapClass::Instance); // 0x588AC0
+	MapClass::Instance.ClearAllSmudges(); // 0x588AC0
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
 	return true;
 }
@@ -693,8 +617,8 @@ bool TActionClass::StartMeteorShower(HouseClass *, ObjectClass *, TriggerClass *
 	// here (the executable reads whatever follows the table).
 	static int const sizes[4] = {1, 5, 9, 15};
 	int const count = Magnitude(random.Random()) % 3 + (Value >= 0 && Value < 4 ? sizes[Value] : 0); // 0x65C780
-	int const large = Seam::AnimTypeClass_sub_422B20("METLARGE"); // 0x422B20; 0x842C20
-	int const small = Seam::AnimTypeClass_sub_422B20("METSMALL"); // 0x842C14
+	int const large = AnimTypeClass::FindIndexUnlessNone("METLARGE"); // 0x422B20; 0x842C20
+	int const small = AnimTypeClass::FindIndexUnlessNone("METSMALL"); // 0x842C14
 	// Each lands within 70 leptons per meteor of the waypoint, either way on
 	// both axes (the remainder keeps the draw's sign).
 	int const spread = count * 70;
@@ -721,7 +645,7 @@ bool TActionClass::SetTintRed(HouseClass *, ObjectClass *, TriggerClass *, CellS
 	// The lighting is worked out with ten times the new red and the map's
 	// green and blue, then the map's red (+0x3534) takes Value.
 	LightingTint & tint = ScenarioClass::Instance->NormalLighting.Tint; // +0x3534
-	Seam::ScenarioClass_RecalcLighting(Value * 10, tint.Green * 10, tint.Blue * 10, false); // 0x53AD00
+	ScenarioClass::RecalcLighting(Value * 10, tint.Green * 10, tint.Blue * 10, false); // 0x53AD00
 	ScenarioClass::Instance->NormalLighting.Tint.Red = Value;
 	return true;
 }
@@ -730,7 +654,7 @@ bool TActionClass::SetTintRed(HouseClass *, ObjectClass *, TriggerClass *, CellS
 bool TActionClass::SetTintGreen(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
 	LightingTint & tint = ScenarioClass::Instance->NormalLighting.Tint;
-	Seam::ScenarioClass_RecalcLighting(tint.Red * 10, Value * 10, tint.Blue * 10, false);
+	ScenarioClass::RecalcLighting(tint.Red * 10, Value * 10, tint.Blue * 10, false);
 	ScenarioClass::Instance->NormalLighting.Tint.Green = Value; // +0x3538
 	return true;
 }
@@ -739,7 +663,7 @@ bool TActionClass::SetTintGreen(HouseClass *, ObjectClass *, TriggerClass *, Cel
 bool TActionClass::SetTintBlue(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
 	LightingTint & tint = ScenarioClass::Instance->NormalLighting.Tint;
-	Seam::ScenarioClass_RecalcLighting(tint.Red * 10, tint.Green * 10, Value * 10, false);
+	ScenarioClass::RecalcLighting(tint.Red * 10, tint.Green * 10, Value * 10, false);
 	ScenarioClass::Instance->NormalLighting.Tint.Blue = Value; // +0x353C
 	return true;
 }
@@ -758,7 +682,7 @@ bool TActionClass::DestroyAllObjectsOf(HouseClass *, ObjectClass *, TriggerClass
 	if (house == nullptr) {
 		return false;
 	}
-	Seam::HouseClass_DestroyAll(house); // 0x4FC6D0
+	house->DestroyAll(); // 0x4FC6D0
 	return true;
 }
 
@@ -769,8 +693,8 @@ bool TActionClass::NukeAtWP(HouseClass *, ObjectClass *, TriggerClass *, CellStr
 	ScenarioClass::Instance->GetWaypointCoords(&cell, Waypoint); // +0x44
 	CoordStruct const coords = GroundAt(cell, 0x100);
 	// The weapon named NukePayload (0x81AFA0); the index is not checked.
-	WeaponTypeClass * const weapon = WeaponTypes().Items[Seam::WeaponTypeClass_sub_773030("NukePayload")]; // 0x773030
-	BulletClass * const bullet = Seam::BulletTypeClass_CreateBullet(weapon->Projectile, // 0x46B050; +0xA0
+	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[WeaponTypeClass::FindIndex("NukePayload")]; // 0x773030
+	BulletClass * const bullet = weapon->Projectile->CreateBullet( // 0x46B050; +0xA0
 		MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), nullptr, weapon->Damage, weapon->Warhead, 0x32, false);
 	// The executable names the weapon before it looks whether there is a
 	// projectile (a write through null); here no projectile, no write.
@@ -788,7 +712,7 @@ bool TActionClass::NukeAtWP(HouseClass *, ObjectClass *, TriggerClass *, CellStr
 	velocity.X = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), Math::cos(angle)), -100.0); // 0x4CAD00
 	velocity.Y = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), Math::sin(angle)), -100.0); // 0x4CACB0
 	velocity.Z = FPU::Chop_Multiply(Math::sin(angle), -100.0);
-	Seam::BulletClass_MoveTo(bullet, &source, &velocity); // slot 124 (+0x1F0)
+	bullet->MoveTo(source, velocity); // slot 124 (+0x1F0)
 	return true;
 }
 
@@ -803,8 +727,8 @@ bool TActionClass::LightningStormAtWP(HouseClass * house, ObjectClass *, Trigger
 	if (LightningStorm::IsActive()) { // 0x53A100
 		return false;
 	}
-	Seam::LightningStorm_Start(LightningStormDurationOf(RulesClass::Instance), // 0x539EB0; rules +0x179C
-		LightningDefermentOf(RulesClass::Instance), at, house); // rules +0x1794
+	LightningStorm::Start(RulesClass::Instance->LightningStormDuration, // 0x539EB0; rules +0x179C
+		RulesClass::Instance->LightningDeferment, at, house); // rules +0x1794
 	return true;
 }
 
@@ -834,10 +758,10 @@ bool TActionClass::ChemLauncherAtWP(HouseClass *, ObjectClass *, TriggerClass *,
 	// Where the missile comes from: 0x586AC0's cell for the target cell.
 	CellStruct target = CellOf(coords);
 	CellStruct result;
-	CellStruct const launch = *Seam::MapClass_sub_586AC0(&MapClass::Instance, &result, &target, false);
+	CellStruct const launch = *MapClass::Instance.PickEdgeCell(&result, &target, false); // 0x586AC0
 	// The weapon named ChemLauncher (0x842C2C); the index is not checked.
-	WeaponTypeClass * const weapon = WeaponTypes().Items[Seam::WeaponTypeClass_sub_773030("ChemLauncher")];
-	BulletClass * const bullet = Seam::BulletTypeClass_CreateBullet(weapon->Projectile,
+	WeaponTypeClass * const weapon = WeaponTypeClass::Array.Items[WeaponTypeClass::FindIndex("ChemLauncher")]; // 0x773030
+	BulletClass * const bullet = weapon->Projectile->CreateBullet( // 0x46B050
 		MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}), nullptr, weapon->Damage, weapon->Warhead, 0x14, false);
 	if (bullet == nullptr) {
 		return false;
@@ -852,7 +776,7 @@ bool TActionClass::ChemLauncherAtWP(HouseClass *, ObjectClass *, TriggerClass *,
 	velocity.Y = FPU::Chop_Multiply(FPU::Chop_Multiply(Math::sin(yaw), Math::cos(pitch)), 100.0);
 	velocity.Z = FPU::Chop_Multiply(Math::sin(pitch), 100.0);
 	CoordStruct source{launch.X * 256 + 128, launch.Y * 256 + 128, 0};
-	Seam::BulletClass_MoveTo(bullet, &source, &velocity); // slot 124 (+0x1F0)
+	bullet->MoveTo(source, velocity); // slot 124 (+0x1F0)
 	return true;
 }
 
@@ -860,13 +784,13 @@ bool TActionClass::ChemLauncherAtWP(HouseClass *, ObjectClass *, TriggerClass *,
 bool TActionClass::TalkBubble(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
 	if (TeamType == nullptr) { // +0x30
-		Seam::sub_70F120(nullptr, 0); // 0x70F120
+		TechnoClass::SetTalkBubble(nullptr, 0); // 0x70F120
 		return true;
 	}
 	// Over the first member of the type's first team; nothing without one.
 	TeamClass * const team = TeamType->FindFirstInstance(); // 0x6F1F70
 	if (team != nullptr) {
-		Seam::sub_70F120(team->FirstUnit, Value); // +0x54
+		TechnoClass::SetTalkBubble(team->FirstUnit, Value); // +0x54; 0x70F120
 	}
 	return true;
 }
@@ -886,7 +810,7 @@ bool TActionClass::EjectOccupantsOfFirstAttachedBuilding(HouseClass *, ObjectCla
 		BuildingClass * const building = BuildingClass::Array.Items[i];
 		if (building->IsAlive && building->IsOnMap && !building->InLimbo && building->AttachedTag != nullptr
 			&& building->AttachedTag->ContainsTrigger(trigger)) {
-			Seam::BuildingClass_sub_457DE0(building, 0, 0); // 0x457DE0
+			building->EjectOccupants(false, false); // 0x457DE0
 			return true;
 		}
 	}
@@ -900,7 +824,7 @@ bool TActionClass::SwitchToTab(HouseClass *, ObjectClass *, TriggerClass *, Cell
 	if (tab >= 4 || tab < 0 || !TabClass::Instance.Tabs[tab].HasCameos()) { // 0x880D2C + tab * 0xF94; 0x6ABAC0
 		return false;
 	}
-	Seam::SidebarClass_SetTab(&TabClass::Instance, tab); // 0x6A7590
+	TabClass::Instance.SetTab(tab); // 0x6A7590
 	return true;
 }
 
@@ -918,6 +842,6 @@ bool TActionClass::FlashCameo(HouseClass *, ObjectClass *, TriggerClass *, CellS
 	if (index >= TechnoTypeClass::Array.Count || index < 0) {
 		return false;
 	}
-	Seam::SidebarClass_sub_6AC5F0(&TabClass::Instance, TechnoTypeClass::Array.Items[index], Value); // 0x6AC5F0
+	TabClass::Instance.FlashCameo(TechnoTypeClass::Array.Items[index], Value); // 0x6AC5F0
 	return true;
 }

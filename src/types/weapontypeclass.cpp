@@ -3,6 +3,21 @@
 #include "types/technotypeclass.h"
 
 #include "bullettype/bullettypeclass.h"
+#include "game/initialvalues.h"
+#include "platform/stricmp.h"
+
+DynamicVectorClass<WeaponTypeClass *> & WeaponTypeClass::Array = InitialValues::g_887568; // 0x887568
+
+// gamemd 0x773030 WeaponTypeClass::FindIndex(char const *) (?)
+int WeaponTypeClass::FindIndex(char const * name)
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0x887578
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0x88756C; +0x24
+			return i;
+		}
+	}
+	return -1;
+}
 
 // gamemd 0x772A90 WeaponTypeClass::AllowedThreats()
 unsigned WeaponTypeClass::AllowedThreats() const

@@ -10,6 +10,10 @@ int ScenarioInit = 0;
 bool ArmageddonMode = false;
 bool BuildOffAlly = false;
 bool SWAllowed = false;
+bool MCVRedeploy = false;
+bool VPLRead = false;
+int BarrelTurretFacingBias = 28;
+bool ShowTurretAnimWithBarrel = true;
 bool UserInputLocked = false;
 
 } // namespace Unsorted

@@ -40,12 +40,11 @@ CellStruct * HouseClass::RandomCellInZone(CellStruct * result, int zone)
 	// times the constant at 0x7E2810 (-2 pi / 65536, a hair short);
 	// Y less the sine and X plus the cosine, each product and sum chopped
 	// and truncated.
+	// The arithmetic is CoordAlong's (0x50E3A0), inline here.
 	auto const offset = [](CoordStruct const & from, int distance, short facing) {
-		double const angle = FPU::Chop_Multiply(static_cast<double>(facing - 0x3FFF), -9.587672516830327e-05);
-		double const reach = static_cast<double>(distance);
-		int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(from.Y), FPU::Chop_Multiply(Math::sin(angle), reach)));
-		int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), reach), static_cast<double>(from.X)));
-		return CoordStruct{x, y, from.Z};
+		DirStruct const dir{static_cast<unsigned short>(facing), 0};
+		CoordStruct point;
+		return *CoordAlong(&point, from, dir, distance);
 	};
 
 	// A random direction within an eighth of a turn of `middle` (0, 0x4000,
@@ -135,6 +134,25 @@ CellStruct * HouseClass::WhereToGo(CellStruct * result, TechnoClass * techno)
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+
+// gamemd 0x50E3A0 HouseClass::CoordAlong(CoordStruct *, CoordStruct const &, DirStruct const &, int) (?)
+CoordStruct * HouseClass::CoordAlong(CoordStruct * result, CoordStruct const & from, DirStruct const & facing,
+	int distance)
+{
+	// The facing is read sign-extended (movsx), so 0x8000 is -32768; the
+	// angle is (facing - 0x3FFF) times the constant at 0x7E2810 (-2 pi /
+	// 65536, a hair short). Y less the sine and X plus the cosine, each
+	// product and sum chopped and truncated; Z is copied.
+	int const turn = static_cast<short>(facing.Raw) - 0x3FFF;
+	double const angle = FPU::Chop_Multiply(static_cast<double>(turn), -9.587672516830327e-05);
+	double const reach = static_cast<double>(distance);
+	int const y = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(from.Y), FPU::Chop_Multiply(Math::sin(angle), reach)));
+	int const x = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), reach), static_cast<double>(from.X)));
+	result->X = x;
+	result->Y = y;
+	result->Z = from.Z;
+	return result;
+}
 
 // gamemd 0x4FFB20 HouseClass::WhichZone(CoordStruct const &) const (?)
 int HouseClass::WhichZone(CoordStruct const & coords) const

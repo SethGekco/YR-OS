@@ -11,6 +11,13 @@ double GetFloaterGravity()
 	return static_cast<double>(RulesClass::Instance->Gravity) * 0.5;
 }
 
+// gamemd 0x48ACE0 Game::GetExplosionZAdjust(CoordStruct) (?)
+int GetExplosionZAdjust(CoordStruct coords)
+{
+	(void)coords; // mov eax, -15; ret
+	return -15;
+}
+
 // gamemd 0x544FF0 Game::AlwaysFalse() (?)
 bool AlwaysFalse()
 {

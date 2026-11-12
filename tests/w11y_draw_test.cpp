@@ -4,9 +4,11 @@
 // VERIFIES 0x456580 (BuildingClass::RadarTrackingStart, slot 293)
 // VERIFIES 0x4565E0 (BuildingClass::RadarTrackingStop, slot 294)
 //
-// Expected values by hand from the disassembly. What DrawIt hands to
-// TechnoClass::DrawObject (0x705E00, a pending seam) is recorded by a
-// handler. The depth offsets follow TacticalClass::AdjustForZShapeMove
+// Expected values by hand from the disassembly. DrawIt's shapes go
+// through TechnoClass::DrawObject (0x705E00, converted in wave 11b) to
+// CC_Draw_Shape (0x4AED70, a pending seam), whose handler records them;
+// what DrawObject does to them (flags, depth less 2, light, tint, shadow)
+// is worked out by hand from its disassembly. The depth offsets follow TacticalClass::AdjustForZShapeMove
 // ((x - y) * 30 / 256, (x + y) * 15 / 256); the altitude part is asked of
 // TacticalClass::AdjustForZ and the screen positions of CoordsToClient
 // (both separately verified).
@@ -16,7 +18,7 @@
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
-#include "pending/seams_building.h"
+#include "convert/convertclass.h"
 #include "radar/radarclass.h"
 #include "types/technotypeclass.h"
 #include "unittype/unittypeclass.h"
@@ -30,36 +32,47 @@ namespace {
 World * worldPointer = nullptr;
 #define world (*worldPointer)
 
-// One call of the drawing seam.
+// One call of CC_Draw_Shape (0x4AED70, a pending seam), which
+// TechnoClass::DrawObject (0x705E00) makes for each shape DrawIt hands it.
+// The position is copied: DrawObject passes a copy of its own.
 struct Drawn
 {
-	TechnoClass const * Self;
+	Surface * Target;
+	ConvertClass * Convert;
 	SHPStruct * Shape;
 	int Frame;
-	Point2D const * Location;
+	Point2D Where;
 	RectangleStruct const * Bounds;
-	int Unknown5;
-	int Unknown6;
+	unsigned Flags;
+	int Remap;
 	int ZAdjust;
 	int ZGradient;
-	int Unknown9;
 	int Brightness;
 	int Tint;
 	SHPStruct * ZShape;
 	int ZFrame;
 	int ZOffsetX;
 	int ZOffsetY;
-	int Unknown16;
 };
 
 std::vector<Drawn> draws;
 
-void Record(TechnoClass const * self, SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
-	int unknown5, int unknown6, int zAdjust, int zGradient, int unknown9, int brightness, int tint, SHPStruct * zShape,
-	int zFrame, int zOffsetX, int zOffsetY, int unknown16)
+void Record(Surface * surface, ConvertClass * convert, SHPStruct * shape, int frame, Point2D const * where,
+	RectangleStruct const * bounds, unsigned flags, int remap, int zAdjust, int zGradient, int brightness, int tint,
+	SHPStruct * zShape, int zFrame, int xOffset, int yOffset)
 {
-	draws.push_back(Drawn{self, shape, frame, location, bounds, unknown5, unknown6, zAdjust, zGradient, unknown9, brightness,
-		tint, zShape, zFrame, zOffsetX, zOffsetY, unknown16});
+	draws.push_back(Drawn{surface, convert, shape, frame, *where, bounds, flags, remap, zAdjust, zGradient, brightness, tint,
+		zShape, zFrame, xOffset, yOffset});
+}
+
+// The flags DrawObject draws a building's shape with (by hand from its
+// disassembly): 0x600 always, 0x800 always, 0x2000 for a depth gradient
+// other than -1, 0x4000 when the depth is written; nothing is taken off
+// (DrawIt's last word is 0) and the building is drawn normally (visual
+// character 0, not warping, not disguised).
+unsigned ShapeFlags(int zGradient, bool zWrite)
+{
+	return 0x600u | 0x800u | (zGradient != -1 ? 0x2000u : 0u) | (zWrite ? 0x4000u : 0u);
 }
 
 // The index into [ColorAdd] the air-strike tint uses: RulesClass's
@@ -77,7 +90,11 @@ int UseLaserTargetColor(Rules & rules)
 
 void Test_DrawIt()
 {
-	Pending::Handler guard(0x705E00, &Record);
+	Pending::Handler guard(0x4AED70, &Record);
+	// Shadows off (DrawObject would add one more shape per draw); one case
+	// below turns them on.
+	bool const savedShadows = TechnoClass::DrawShadows;
+	TechnoClass::DrawShadows = false;
 	world.Reset();
 	world.Rules.ConditionYellow = 0.5;
 	Shape image(40, 40, 10);
@@ -92,8 +109,10 @@ void Test_DrawIt()
 	type.ZShapePointMove = Point2D{3, 4};
 	type.ExtraLight = 20;
 	type.LaserFence = true; // GetShapeNumber answers LaserFenceFrame
+	HouseClass house;       // DrawObject asks the owner
 	FakeBuilding building;
 	building.Type = &type;
+	building.Owner = &house;
 	building.BState = 1;
 	building.ActuallyPlacedOnMap = true;
 	building.Health = 100;
@@ -117,15 +136,20 @@ void Test_DrawIt()
 	// The plain draw: the shape number, the cell's light plus ExtraLight,
 	// the depth shape moved by the 3 x 2 footprint ((512 - 256) * 30 /
 	// 256 = 30 across, 768 * 15 / 256 = 45 down) and ZShapePointMove.
+	// DrawObject takes 2 off the depth, draws on the temporary surface
+	// with no remap (the fake has no colour scheme: GetRemapColour answers
+	// null) and keeps the light (not flashing, no iron curtain or air
+	// strike).
 	building.BuildingClass::DrawIt(&location, &bounds);
 	Check("draw: one call", draws.size() == 1);
 	if (draws.size() == 1) {
 		Drawn const & d = draws[0];
-		Check("draw: the building and its image", d.Self == &building && d.Shape == image.Get() && d.Frame == 3);
-		Check("draw: location and bounds handed on", d.Location == &location && d.Bounds == &bounds);
-		Check("draw: the fixed words", d.Unknown5 == 0 && d.Unknown6 == 0x100 && d.ZGradient == 2 && d.Unknown9 == 1
-			&& d.ZFrame == 0 && d.Unknown16 == 0);
-		CheckIs("draw: NormalZAdjust less the altitude", d.ZAdjust, 7 - altitude);
+		Check("draw: the image on the temporary surface", d.Target == DSurface::Temp && d.Convert == nullptr
+			&& d.Shape == image.Get() && d.Frame == 3);
+		Check("draw: location and bounds handed on", d.Where.X == 111 && d.Where.Y == 222 && d.Bounds == &bounds);
+		Check("draw: the fixed words", d.Remap == 0 && d.ZGradient == 2 && d.ZFrame == 0);
+		CheckIs("draw: the flags (gradient, depth written)", d.Flags, ShapeFlags(2, true));
+		CheckIs("draw: NormalZAdjust less the altitude, less 2", d.ZAdjust, 7 - altitude - 2);
 		CheckIs("draw: the cell's light plus ExtraLight", d.Brightness, 620);
 		CheckIs("draw: no tint", d.Tint, 0);
 		Check("draw: the depth shape", d.ZShape == zShape.Get());
@@ -133,6 +157,30 @@ void Test_DrawIt()
 		CheckIs("draw: depth offset down", d.ZOffsetY, 446 + 4 - 45);
 	}
 	draws.clear();
+
+	// With shadows on, DrawObject draws the shadow frame (frame + Frames
+	// / 2) after the shape: flags without 6, plus 0x601, depth -4 less
+	// the altitude, light 1000, no tint, no depth shape. NoShadow on the
+	// type stops it.
+	TechnoClass::DrawShadows = true;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	Check("shadow: the shape, then its shadow", draws.size() == 2 && draws[0].Frame == 3);
+	if (draws.size() == 2) {
+		Drawn const & s = draws[1];
+		Check("shadow: the shadow frame at the same place", s.Shape == image.Get() && s.Frame == 3 + 5 && s.Where.X == 111
+			&& s.Where.Y == 222 && s.Bounds == &bounds && s.Target == DSurface::Temp);
+		CheckIs("shadow: the flags", s.Flags, (ShapeFlags(2, true) & ~0x606u) | 0x601u);
+		Check("shadow: depth, light, no tint or depth shape", s.ZAdjust == -4 - altitude && s.ZGradient == 0
+			&& s.Brightness == 1000 && s.Tint == 0 && s.ZShape == nullptr && s.ZFrame == 0 && s.ZOffsetX == 0
+			&& s.ZOffsetY == 0 && s.Remap == 0);
+	}
+	draws.clear();
+	type.NoShadow = true;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	Check("shadow: not for a NoShadow type", draws.size() == 1);
+	draws.clear();
+	type.NoShadow = false;
+	TechnoClass::DrawShadows = false;
 
 	// A shape number past the first half of the frames is held to it.
 	building.LaserFenceFrame = 7;
@@ -157,14 +205,15 @@ void Test_DrawIt()
 	Check("draw: the shape, then the bib", draws.size() == 2 && draws[0].Shape == image.Get() && draws[1].Shape == bib.Get());
 	if (draws.size() == 2) {
 		Drawn const & d = draws[1];
-		Check("draw: the bib's frame, depth and light", d.Frame == 3 && d.ZAdjust == -1 - altitude && d.ZGradient == 0
-			&& d.Unknown9 == 1 && d.Brightness == 620 && d.ZShape == nullptr && d.ZOffsetX == 0 && d.ZOffsetY == 0
-			&& d.Unknown6 == 0x100);
+		Check("draw: the bib's frame, depth and light", d.Frame == 3 && d.ZAdjust == -1 - altitude - 2 && d.ZGradient == 0
+			&& d.Flags == ShapeFlags(0, true) && d.Brightness == 620 && d.ZShape == nullptr && d.ZOffsetX == 0
+			&& d.ZOffsetY == 0);
 	}
 	draws.clear();
 	RectangleStruct const flat{0, 0, 640, 0};
 	building.BuildingClass::DrawIt(&location, &flat);
-	Check("draw: bounds without height, only the bib", draws.size() == 1 && draws[0].Shape == bib.Get());
+	Check("draw: bounds without height, only the bib", draws.size() == 1 && draws[0].Shape == bib.Get()
+		&& draws[0].Bounds == &flat);
 	draws.clear();
 	building.BState = 0;
 	type.Buildup = image.Get(); // the build-up state draws the build-up shape
@@ -190,11 +239,12 @@ void Test_DrawIt()
 
 	// The air-strike tint: the three packings of the colour mode switch,
 	// which has no breaks. Colour (0x10, 0x21, 0x05): mode 2 packs
-	// 0x8425, mode 1 0x8405, any mode 0x4205.
+	// 0x8425, mode 1 0x8405, any mode 0x4205. DrawObject hands the tint on
+	// when the building's centre cell (GetCoords: 6, 6) is not shrouded.
 	int const entry = UseLaserTargetColor(world.Rules);
 	world.Rules.ColorAdd[entry] = ColorStruct{0x10, 0x21, 0x05};
-	int marker = 0;
-	building.Airstrike = reinterpret_cast<AirstrikeClass *>(&marker); // only tested against null
+	AirstrikeClass strike(&building); // aimed elsewhere for now
+	building.Airstrike = &strike;
 	int const oldMode = Drawing::ColorMode;
 	Drawing::ColorMode = 0;
 	// The centre cell (6, 6: Location plus 256 and 128 leptons) is under the shroud: no tint at all.
@@ -213,8 +263,22 @@ void Test_DrawIt()
 		CheckIs("draw: tint, another mode", draws[0].Tint, 0x4205);
 		CheckIs("draw: tint, mode 1 ors two packings", draws[1].Tint, 0x8405 | 0x4205);
 		CheckIs("draw: tint, mode 2 ors all three", draws[2].Tint, 0x8425 | 0x8405 | 0x4205);
+		CheckIs("draw: the light kept", draws[2].Brightness, 620);
 	}
 	draws.clear();
+	// The air strike aimed at this building: DrawObject runs the light
+	// through the air-strike tint stage (stage 2 doubles it: 0x200 *
+	// 620 >> 8 = 1240); aimed elsewhere the stage is not asked.
+	building.AirstrikeTintStage = 2;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	Check("draw: an air strike elsewhere, the light kept", draws.size() == 1 && draws[0].Brightness == 620);
+	draws.clear();
+	strike.Target = &building;
+	building.BuildingClass::DrawIt(&location, &bounds);
+	Check("draw: the air strike's target, the light doubled", draws.size() == 1 && draws[0].Brightness == 1240);
+	draws.clear();
+	strike.Target = nullptr;
+	building.AirstrikeTintStage = 0;
 	Drawing::ColorMode = oldMode;
 	building.Airstrike = nullptr;
 	world.At(6, 6).AltFlags = oldAlt;
@@ -232,8 +296,9 @@ void Test_DrawIt()
 	building.CurrentMission = Mission::Unload;
 	building.BuildingClass::DrawIt(&location, &bounds);
 	Check("draw: unloading, the door then what is under it", draws.size() == 2 && draws[0].Shape == door.Get()
-		&& draws[0].ZAdjust == -20 - altitude && draws[1].Shape == under.Get() && draws[1].Frame == 0
-		&& draws[1].ZAdjust == -altitude && draws[1].ZGradient == 0 && draws[1].ZShape == nullptr);
+		&& draws[0].ZAdjust == -20 - altitude - 2 && draws[1].Shape == under.Get() && draws[1].Frame == 0
+		&& draws[1].ZAdjust == -altitude - 2 && draws[1].ZGradient == 0 && draws[1].ZShape == nullptr
+		&& draws[1].Flags == ShapeFlags(0, true));
 	draws.clear();
 	building.Health = 50; // not above ConditionYellow
 	building.BuildingClass::DrawIt(&location, &bounds);
@@ -247,7 +312,7 @@ void Test_DrawIt()
 	building.RadioLinks.Items[0] = &link;
 	building.BuildingClass::DrawIt(&location, &bounds);
 	Check("draw: a jumpjet link, the roof shapes", draws.size() == 2 && draws[0].Shape == roofDoor.Get()
-		&& draws[0].ZAdjust == -40 - altitude && draws[1].Shape == underRoof.Get() && draws[1].Frame == 1);
+		&& draws[0].ZAdjust == -40 - altitude - 2 && draws[1].Shape == underRoof.Get() && draws[1].Frame == 1);
 	draws.clear();
 	flyer.JumpJet = false;
 	flyer.BalloonHover = true;
@@ -270,8 +335,8 @@ void Test_DrawIt()
 		&& building.UnloadTimer.PercentageDone() == 0.5);
 	building.BuildingClass::DrawIt(&location, &bounds);
 	Check("gate: one draw of stage 4, the cell's light alone", draws.size() == 1 && draws[0].Shape == image.Get()
-		&& draws[0].Frame == 4 && draws[0].Brightness == 600 && draws[0].ZAdjust == 7 - altitude && draws[0].ZGradient == 2
-		&& draws[0].ZShape == nullptr);
+		&& draws[0].Frame == 4 && draws[0].Brightness == 600 && draws[0].ZAdjust == 7 - altitude - 2
+		&& draws[0].ZGradient == 2 && draws[0].Flags == ShapeFlags(2, true) && draws[0].ZShape == nullptr);
 	draws.clear();
 	building.Health = 50;
 	building.BuildingClass::DrawIt(&location, &bounds);
@@ -281,6 +346,7 @@ void Test_DrawIt()
 	building.CurrentMission = Mission::Guard;
 	BuildingClass::BuildingZShape = savedZ;
 	type.Image = nullptr;
+	TechnoClass::DrawShadows = savedShadows;
 	world.Reset();
 }
 
@@ -332,36 +398,34 @@ void Test_RadarTracking()
 	FakeBuilding building;
 	building.Type = &type;
 	building.RadarPosition = Point2D{40, 50};
-	DynamicVectorClass<Point2D> pixels;
+	// The radar's pixel list for the type's foundation
+	// (RadarClass::GetFoundationPixels, 0x656580, converted in wave 11b and
+	// verified by its owner) is lent two pixels.
+	DynamicVectorClass<Point2D> & pixels = RadarClass::Instance.FoundationTypePixels[static_cast<int>(type.Shape)];
+	Point2D * const oldItems = pixels.Items;
+	int const oldCount = pixels.Count;
+	int const oldCapacity = pixels.Capacity;
+	bool const oldAllocated = pixels.IsAllocated;
 	Point2D const two[2] = {Point2D{0, 0}, Point2D{1, 0}};
 	pixels.Items = const_cast<Point2D *>(two);
 	pixels.Count = 2;
 	pixels.Capacity = 2;
 	pixels.IsAllocated = false;
-	int asked = 0;
-	RadarClass * askedRadar = nullptr;
-	BuildingTypeClass * askedType = nullptr;
-	Pending::Handler guard(0x656580, [&](RadarClass * radar, BuildingTypeClass * of) {
-		++asked;
-		askedRadar = radar;
-		askedType = of;
-		return &pixels;
-	});
 	// Without the radar's tracking table TrackObject and UntrackObject
-	// keep nothing; the flag and the question asked are what shows.
+	// keep nothing; the flag is what shows.
 	building.BuildingClass::RadarTrackingStart();
-	Check("radar: start asks for the foundation's pixels", asked == 1 && askedRadar == &RadarClass::Instance
-		&& askedType == &type);
 	Check("radar: start sets the flag", building.IsRadarTracked);
 	building.BuildingClass::RadarTrackingStop();
-	Check("radar: stop asks again and clears the flag", asked == 2 && !building.IsRadarTracked);
+	Check("radar: stop clears the flag", !building.IsRadarTracked);
 	// An empty list: the flag alone.
 	pixels.Count = 0;
 	building.BuildingClass::RadarTrackingStart();
 	Check("radar: an empty list still sets the flag", building.IsRadarTracked);
 	building.IsRadarTracked = false;
-	pixels.Items = nullptr;
-	pixels.Capacity = 0;
+	pixels.Items = oldItems;
+	pixels.Count = oldCount;
+	pixels.Capacity = oldCapacity;
+	pixels.IsAllocated = oldAllocated;
 }
 
 } // namespace

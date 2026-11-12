@@ -2,8 +2,13 @@
 
 #include "abstract/abstractclass.h"
 #include "core/basicstructures.h"
+#include "platform/time.h"
+
+#include <cstring>
 
 class TargetClass;
+template<int Size>
+struct EventQueue;
 
 // The kinds of network/replay events (YRpp EventType); the values index
 // EventClass::EventNames.
@@ -82,6 +87,12 @@ public:
 	// The event kind names ("EMPTY", "POWERON", ...), the table at
 	// 0x82091C the constructors print (through the compiled-out log).
 	static char const * const EventNames[47];
+
+	// The events this computer has made and not sent yet (YRpp
+	// EventClass::OutList, a QueueClass<EventClass, 128>): Count at
+	// 0xA802C8, Head 0xA802CC, Tail 0xA802D0, the events from 0xA802D4,
+	// their times from 0xA83A54.
+	static EventQueue<128> OutList;
 
 	// Empty, type only.
 	EventClass(int houseIndex, EventType type);
@@ -213,3 +224,34 @@ public:
 
 static_assert(sizeof(EventClass) == 111);
 static_assert(sizeof(EventTarget) == 5);
+
+// A ring of `Size` events with the time each was queued (YRpp
+// QueueClass<EventClass, Size>; Size is a power of two). The events are kept
+// as their bytes, as the executable copies them (rep movs).
+template<int Size>
+struct EventQueue
+{
+	int Count = 0;                                // +0x00
+	int Head = 0;                                 // +0x04  the oldest event
+	int Tail = 0;                                 // +0x08  where the next one goes
+	unsigned char List[Size][sizeof(EventClass)]; // +0x0C
+	unsigned Timings[Size];                       // +0x0C + Size * 0x6F  timeGetTime() when queued
+
+	// The event at `index` of the ring.
+	EventClass const & operator[](int index) const { return *reinterpret_cast<EventClass const *>(List[index]); }
+
+	// Queues a copy of `event` at the tail with the time, unless the queue
+	// holds Size events already; whether it was queued. (YRpp
+	// QueueClass::Add; every caller has it inlined.)
+	bool Add(EventClass const & event)
+	{
+		if (Count >= Size) {
+			return false;
+		}
+		std::memcpy(List[Tail], &event, sizeof(EventClass));
+		Timings[Tail] = Platform_TimeGetTime();
+		Tail = (Tail + 1) & (Size - 1);
+		++Count;
+		return true;
+	}
+};

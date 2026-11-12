@@ -63,8 +63,10 @@ enum class CellFlag : unsigned int
 	BridgeOwner = 0x80, // YRpp's name ("where the repair hut should be put")
 	BridgeHead = 0x100,
 	BridgeBody = 0x400,
+	BridgeDir = 0x800, // YRpp's name: the bridge runs the other way (the path finder's side cells, 0x7E3730 rather than 0x7E3710)
 	DrawDarkenIfInAir = 0x10000, // YRpp's name
 	AnimAttached = 0x20000,      // YRpp's name: the tile's animation has been made
+	Tube = 0x40000, // YRpp's name; what the path finder toggles on the cells others plan to cross (AStarClass::MarkPlannedPaths)
 	Fogged = 0x400000,
 };
 
@@ -216,6 +218,16 @@ public:
 	// bits: a building's at this cell's centre, anything else's under its
 	// own position.
 	void RemoveContent(ObjectClass * object, bool alt);
+
+	// Asks the objects standing here (on the bridge with `alt`) to scatter
+	// from `coords` (ObjectClass::Scatter, slot 93, with `ignoreMission`
+	// and `ignoreDestination`). The chain is copied first, then each object
+	// is asked when any one is: forced (`ignoreDestination`), a techno on
+	// the cell is elite (looked for only when not forced),
+	// RulesClass::PlayerScatter is set, or the object is a techno with the
+	// scatter ability (TechnoClass::HasAbility(3)) or whose owner's
+	// IQLevel2 reaches RulesClass::IQScatter.
+	void ScatterContent(CoordStruct const & coords, bool ignoreMission, bool ignoreDestination, bool alt);
 
 	// Whether the objects of house `houseIndex` on this cell are drawn
 	// cloaked for the player at this computer: the cell is under that
@@ -548,6 +560,24 @@ public:
 	// `amount` below 1. YRpp's name.
 	int ReduceTiberium(int amount);
 
+	// Adds ore of TiberiumClass `tiberiumIndex` (unchecked) to this cell;
+	// nothing (false) for an `amount` of the ore's NumFrames or more. Where
+	// the ore can germinate (CanTiberiumGerminate) a new overlay of it is
+	// made (not when out of memory): on a flat cell one of its first 12
+	// overlay types at random (the executable's choice for a slope, Image's
+	// index + 2 * SlopeIndex + NumImages - 2 plus 0 or 1, is never reached:
+	// CanTiberiumGerminate refuses a sloped cell); the
+	// cell is offered for growing and OverlayData becomes `amount`, and the
+	// radar is told. Otherwise, only with growth on in the scenario, on a
+	// flat cell already holding that ore with room for more (OverlayData
+	// below NumFrames - 1) and a GrowthPercentage of 1e-5 or more:
+	// OverlayData grows by `amount` (a byte sum), capped at NumFrames - 1,
+	// and the cell is offered for spreading; anything else answers false.
+	// Either way the old and new picture are redrawn (the union of the
+	// tile, containing and shape rectangles) and the answer is true. YRpp's
+	// name.
+	bool IncreaseTiberium(int tiberiumIndex, int amount);
+
 	// (?) A wall next to this cell changed: for the north, east, south and
 	// west neighbours and then this cell itself, the cell is redrawn and,
 	// when it holds a wall overlay, its four join bits (the low four bits
@@ -732,6 +762,30 @@ public:
 	// 0x30 on, or another overlay whose type is IsVeins; on a ramp only
 	// the latter kind's type counts. Named by behavior.
 	unsigned GetVeinNeighbours() const;
+
+	// (?) Which of the eight neighbours are base-spacing cells of the house
+	// with index `houseIndex`: one bit per FacingType, or -1 when this cell
+	// is not one itself (BaseSpacerOfHouses; the index is taken modulo
+	// 32). 0xFF is a cell inside such an area. Named by behavior.
+	unsigned GetBaseSpacerNeighbours(int houseIndex) const;
+
+	// (?) The veins here go: the frame is cleared, and the cell loses the
+	// overlay when it is a ramp or none of its orthogonal neighbours holds
+	// veins, else it shows the edge picture for those neighbours (3 x
+	// GetVeinNeighbours plus a random 0..2). Each flat orthogonal
+	// neighbour showing a vein edge (overlay 0x7E below frame 0x30) is
+	// then worked out the same way against its own neighbours, redrawn,
+	// queued for the radar and its attributes worked out afresh; so is
+	// this cell at the end. The numbers come from the scenario's
+	// generator. Named by behavior (the reverse of GrowVeins).
+	void RemoveVeins();
+
+	// (?) What happens to the veins on this cell when something is built
+	// across it: a veinhole monster reaching the cell
+	// (VeinholeMonsterClass::GetVeinholeMonsterAt) gives it up (RemoveFrom,
+	// 0x74EF10); otherwise the cell's veins go (RemoveVeins, on the map's
+	// cell at these coordinates). Always answers 0. Named by behavior.
+	int ReduceVeins();
 
 	// (?) Whether veins may be put here: a flat cell or one of the four
 	// plain ramps (slope below 5), not water, rock, ice or beach, holding

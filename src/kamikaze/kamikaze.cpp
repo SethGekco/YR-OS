@@ -189,3 +189,86 @@ template int VectorClass<Kamikaze::KamikazeControl *>::FindItemIndex(Kamikaze::K
 template int VectorClass<Kamikaze::KamikazeControl *>::GetItemIndex(Kamikaze::KamikazeControl * const *) const;
 // gamemd 0x54E8E0 VectorClass<Kamikaze::KamikazeControl *>::GetItem(int) const
 template Kamikaze::KamikazeControl * VectorClass<Kamikaze::KamikazeControl *>::GetItem(int) const;
+
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+
+#include <cstdint>
+
+namespace {
+
+// A pointer as the four bytes a saved game holds (the low 32 bits of the
+// address, little-endian; the swizzle manager replaces it after a load).
+void PutPointer(unsigned char * bytes, void const * pointer)
+{
+	std::uint32_t const value = static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(pointer));
+	for (int i = 0; i < 4; ++i) {
+		bytes[i] = static_cast<unsigned char>(value >> (8 * i));
+	}
+}
+
+template<class T>
+T * GetPointer(unsigned char const * bytes)
+{
+	std::uint32_t value = 0;
+	for (int i = 0; i < 4; ++i) {
+		value |= static_cast<std::uint32_t>(bytes[i]) << (8 * i);
+	}
+	return reinterpret_cast<T *>(static_cast<std::uintptr_t>(value));
+}
+
+} // namespace
+
+// gamemd 0x54E750 Kamikaze::Save(IStream*)
+long Kamikaze::Save(IStream * stream)
+{
+	int const count = Nodes.Count; // +0x1C
+	long result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		// The node's 8 bytes as they are: the aircraft, then the cell.
+		unsigned char bytes[8];
+		PutPointer(bytes, Nodes.Items[i]->Item);     // +0x10
+		PutPointer(bytes + 4, Nodes.Items[i]->Cell);
+		result = stream->Write(bytes, 8, nullptr);
+		if (static_cast<int>(result) < 0) {
+			break;
+		}
+	}
+	return result;
+}
+
+// gamemd 0x54E7B0 Kamikaze::Load(IStream*)
+long Kamikaze::Load(IStream * stream)
+{
+	// The executable reads into an uninitialised word; a stream that
+	// delivers fewer than 4 bytes leaves the count 0 here.
+	int count = 0;
+	long result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		// The executable reads straight into an unchecked new block of 8
+		// bytes (0x7C8E17) and keeps it when the read fails (a leak); here
+		// the failed node is freed.
+		KamikazeControl * const node = new KamikazeControl{nullptr, nullptr};
+		unsigned char bytes[8] = {};
+		result = stream->Read(bytes, 8, nullptr);
+		if (static_cast<int>(result) < 0) {
+			delete node;
+			return result;
+		}
+		node->Item = GetPointer<AircraftClass>(bytes);
+		node->Cell = GetPointer<CellClass>(bytes + 4);
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&node->Item)); // 0x6CF240 on 0xB0C110
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&node->Cell));
+		// Inline AddItem. A node the list cannot take is lost, as in the
+		// executable: not freed, since the swizzle manager will still write
+		// its two pointers.
+		Nodes.AddItem(node); // +0x0C
+	}
+	return result;
+}

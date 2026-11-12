@@ -4,13 +4,20 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
+#include "game/globals.h"
+#include "graphics/matrix3dmath.h"
+#include "graphics/motlib.h"
 #include "graphics/shpstruct.h"
+#include "graphics/surface.h"
+#include "graphics/voxlib.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_building.h"
+#include "pending/seams_lower.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "runtime/indexclass.h"
+#include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
 
@@ -159,8 +166,8 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		// The gate is drawn with the cell's light alone (no ExtraLight).
 		int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal); // +0x10A
 		int const height = TacticalClass::AdjustForZ(GetZ()); // slot 116
-		Seam::TechnoClass_DrawObject(this, gate, first + stage, location, bounds, 0, 0x100, zAdjust - height, 2, 1,
-			light, static_cast<int>(tint), nullptr, 0, 0, 0, 0);
+		DrawObject(gate, first + stage, location, bounds, 0, 0x100, zAdjust - height, 2, true, light,
+			static_cast<int>(tint), nullptr, 0, 0, 0, 0); // 0x705E00
 		return;
 	}
 
@@ -205,8 +212,8 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 		int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal)
 			+ static_cast<short>(type->ExtraLight); // +0x10A; type +0x1548
 		int const height = TacticalClass::AdjustForZ(GetZ()); // slot 116
-		Seam::TechnoClass_DrawObject(this, shape, frame, location, bounds, 0, 0x100, zAdjust - height, 2, 1, light,
-			static_cast<int>(tint), zShape, 0, zShapeX, zShapeY, 0);
+		DrawObject(shape, frame, location, bounds, 0, 0x100, zAdjust - height, 2, true, light, static_cast<int>(tint),
+			zShape, 0, zShapeX, zShapeY, 0); // 0x705E00
 	}
 
 	if (type->BibShape != nullptr && BState != 0) { // +0x1518; +0x534
@@ -214,8 +221,8 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 			+ static_cast<short>(type->ExtraLight);
 		int const height = TacticalClass::AdjustForZ(GetZ());
 		int const frame = GetShapeNumber();
-		Seam::TechnoClass_DrawObject(this, type->BibShape, frame, location, bounds, 0, 0x100, -1 - height, 0, 1, light,
-			static_cast<int>(tint), nullptr, 0, 0, 0, 0);
+		DrawObject(type->BibShape, frame, location, bounds, 0, 0x100, -1 - height, 0, true, light,
+			static_cast<int>(tint), nullptr, 0, 0, 0, 0); // 0x705E00
 	}
 
 	if (GetCurrentMission() != Mission::Unload) {
@@ -230,8 +237,305 @@ void BuildingClass::DrawIt(Point2D const * location, RectangleStruct const * bou
 	int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal)
 		+ static_cast<short>(type->ExtraLight);
 	int const height = TacticalClass::AdjustForZ(GetZ());
-	Seam::TechnoClass_DrawObject(this, under, frame, location, bounds, 0, 0x100, -height, 0, 1, light,
-		static_cast<int>(tint), nullptr, 0, 0, 0, 0);
+	DrawObject(under, frame, location, bounds, 0, 0x100, -height, 0, true, light, static_cast<int>(tint), nullptr, 0,
+		0, 0, 0); // 0x705E00
+}
+
+namespace {
+
+// -pi/16, the double at 0x7E4408: the turn of one of 32 facing steps.
+constexpr double NegativePiBy16 = -0.19634954084936207;
+
+// The 32-step direction of `facing` counted from east (8 steps taken off
+// the one from north), as the executable inlines it.
+int Direction32FromEast(DirStruct const & facing)
+{
+	return static_cast<int>((((static_cast<unsigned>(facing.Raw) >> 10) + 1) >> 1) & 0x1F) - 8;
+}
+
+// The angle of `steps` facing steps as the float Matrix3D's rotations take
+// (fild, fmul by 0x7E4408, fstp DWORD under the game's rounding).
+float StepAngle(int steps)
+{
+	return FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(steps), NegativePiBy16));
+}
+
+// An int stored as a float (fild, fstp DWORD).
+float IntToFloat(int value)
+{
+	return FPU::Chop_To_Float(static_cast<double>(value));
+}
+
+// Whether a building is part-way through its build-up (its current or
+// queued mission Construction and the animation short of the build-up
+// state's last frame) or through being sold (Selling past the first
+// stage). Read from the fields as the executable does.
+bool Unfolding(BuildingClass const & building, BuildingTypeClass const * type)
+{
+	bool constructing = false;
+	if ((building.CurrentMission == Mission::Construction || building.QueuedMission == Mission::Construction) // +0xAC, +0xB4
+		&& building.Animation.Value < type->BuildingAnimFrame[0].Count + type->BuildingAnimFrame[0].Start - 1) { // +0xF8; +0xF08, +0xF04
+		constructing = true;
+	}
+	return (building.CurrentMission == Mission::Selling && building.Animation.Value > 0) || constructing;
+}
+
+// One voxel part drawn as BuildingClass::Draw does: the cell's light read
+// first, then the voxel camera's transform (0x754BE0) times `matrix`, then
+// TechnoClass's slot 273.
+void DrawVoxelPart(BuildingClass * building, CellStruct const & origin, VoxelStruct const * voxel, int frame, int key,
+	IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const & rect, Point2D const & at, Matrix3D const & matrix,
+	int tint)
+{
+	int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal); // +0x10A
+	Matrix3D camera;
+	Matrix3D const * const view = Seam::Matrix3D_GetVoxelDefaultMatrix(&camera);
+	Matrix3D product;
+	Matrix3D_MatrixMultiply(&product, view, &matrix); // 0x5AF980
+	Seam::TechnoClass_DrawVoxel(building, voxel, frame, key, cache, &rect, &at, &product, light, tint, 0); // slot 273
+}
+
+// The turret animation drawn beside the voxel barrel: made visible for
+// the draw when 0x818CB4 says so, drawn over the whole view (DSurface's
+// ViewBounds itself handed over) and hidden again.
+void DrawTurretAnim(AnimClass * anim)
+{
+	if (Unsorted::ShowTurretAnimWithBarrel) { // 0x818CB4
+		anim->Invisible = false; // +0x19D
+	}
+	anim->DrawIfVisible(&DSurface::ViewBounds, true, 0); // slot 65; 0x886FA0
+	anim->Invisible = true;
+}
+
+} // namespace
+
+// gamemd 0x43DA80 BuildingClass::Draw(Point2D const &, RectangleStruct const &)
+void BuildingClass::Draw(Point2D const & point, RectangleStruct const & rect)
+{
+	CellStruct temporary;
+	CellStruct const origin = *GetMapCoords(&temporary); // slot 110
+
+	// A unit driving out of a tethered building: the building draws what
+	// is linked to it on top. The four transition tests cover every
+	// state; they are asked as in the original.
+	if (GetCurrentMission() == Mission::Unload // slot 97
+		&& (UnloadTimer.AreStates11() || UnloadTimer.AreStates01() || UnloadTimer.AreStates00()
+			|| UnloadTimer.AreStates10()) // +0x350
+		&& IsTether) { // +0x418
+		for (int i = 0; i < RadioLinks.Capacity; ++i) { // +0xE8, read again on every pass
+			TechnoClass * const link = GetNthLink(i); // 0x65AD40
+			if (link == nullptr || link->InLimbo || link->WhatAmI() == AbstractType::Building) { // +0x81; slot 11
+				continue;
+			}
+			CoordStruct buffer;
+			CoordStruct destination = *link->GetDestination(&buffer, nullptr); // slot 19
+			// Quirk kept: the height tested is the link's own.
+			destination.Z = link->Location.Z; // +0x9C
+			if (Game::hWnd != nullptr && !Unsorted::ArmageddonMode // 0xB73550, 0xA8ED6B
+				&& (ScenarioClass::Instance->SpecialFlags & 0x1000u) != 0) { // 0xA8B230; FogOfWar
+				CoordStruct const location = link->Location;
+				if (MapClass::Instance.IsLocationFogged(location) || MapClass::Instance.IsLocationFogged(destination)) { // 0x5865E0
+					continue;
+				}
+			}
+			CoordStruct render;
+			Point2D client;
+			TacticalClass::Instance->CoordsToClient(link->GetRenderCoords(&render), &client); // slot 43; 0x887324, 0x6D2140
+			link->DrawIt(&client, &rect); // slot 69
+		}
+	}
+
+	// The tint: the airstrike's laser colour, the force shield's (both
+	// [ColorAdd] entries), none on a shrouded cell.
+	unsigned tint = 0;
+	if (Airstrike != nullptr) { // +0x294
+		tint = TintWord(LaserTargetColorOf(RulesClass::Instance));
+	}
+	if (IsIronCurtained() && ForceShielded == 1) { // slot 88; +0x1C4
+		tint |= TintWord(ForceShieldColorOf(RulesClass::Instance));
+	}
+	CoordStruct centre;
+	if (MapClass::Instance.GetCellAt(CellUnder(*GetCoords(&centre)))->IsShrouded()) { // slot 18; 0x487950
+		tint = 0;
+	}
+
+	BuildingTypeClass const * type = Type; // +0x520
+	if (GetCurrentMission() == Mission::Unload && type->DoorAnim != nullptr // +0x150C
+		&& (UnloadTimer.AreStates00() || UnloadTimer.AreStates11() || UnloadTimer.AreStates10()
+			|| UnloadTimer.AreStates01())) {
+		// The door's stage: the transition's share of DoorStages (fimul,
+		// truncated), counted down while closing, held in range; the
+		// damaged set follows the first when DamagedDoor.
+		int stage = FPU::Ftol(FPU::Chop_Multiply(UnloadTimer.PercentageDone(), static_cast<double>(type->DoorStages))); // +0xF00
+		if (UnloadTimer.AreStates10()) {
+			stage = type->DoorStages - stage;
+		}
+		if (UnloadTimer.AreStates00()) {
+			stage = 0;
+		}
+		if (stage >= type->DoorStages) {
+			stage = type->DoorStages - 1;
+		}
+		if (stage < 0) {
+			stage = 0;
+		}
+		// fcomp with C0 | C3: damaged when "not above" ConditionYellow.
+		if (!(GetHealthPercentage() > RulesClass::Instance->ConditionYellow) && type->DamagedDoor) { // +0x1700
+			stage += type->DoorStages;
+		}
+		int const height = TacticalClass::AdjustForZ(GetZ()); // slot 116
+		int const light = static_cast<short>(MapClass::Instance.GetCellAt(origin)->Intensity_Normal); // +0x10A
+		DrawObject(type->DoorAnim, stage, &point, &rect, 0, 0x100, -5 - height, 0, false, light, 0, nullptr, 0, 0, 0,
+			0); // 0x705E00
+		// A door closed again asks for the building to be drawn anew.
+		if (UnloadTimer.AreStates10() && stage == 0) {
+			NeedsRedraw = true; // +0x80
+		}
+	}
+
+	type = Type;
+	if (type->TurretAnimIsVoxel) { // +0x16C5
+		if (Unfolding(*this, type) && !type->Artillary) { // +0x16CA
+			return;
+		}
+		// The cache keys: the turret's 32-step facing (asked twice) when
+		// voxels are cached, -1 otherwise; the motion frame goes in the
+		// third byte.
+		int turretKey = -1;
+		int barrelKey = -1;
+		if (Unsorted::VPLRead) { // 0x887418
+			turretKey = Direction32FromEast(PrimaryFacing.Current()) + 8; // +0x388
+			barrelKey = Direction32FromEast(PrimaryFacing.Current()) + 8;
+		}
+		int turretFrame = 0;
+		if (type->TurretVoxel.HVA != nullptr) { // +0xBC
+			turretFrame = TurretAnimFrame % static_cast<int>(type->TurretVoxel.HVA->FrameCount); // +0x148; +0x8, idiv
+		}
+		int barrelFrame = 0;
+		if (type->BarrelVoxel.HVA != nullptr) { // +0xC4
+			barrelFrame = TurretAnimFrame % static_cast<int>(type->BarrelVoxel.HVA->FrameCount);
+		}
+		turretKey |= (turretFrame & 0xFF) << 16;
+		barrelKey |= (barrelFrame & 0xFF) << 16;
+
+		Matrix3D turret;
+		Matrix3D_MakeIdentity(&turret); // 0x5AE860
+		BuildingTypeClass::BuildingAnimData const & anim = type->BuildingAnim[static_cast<int>(BuildingAnimSlot::Turret)];
+		if (type->TurretVoxel.VXL != nullptr) { // +0xB8
+			Matrix3D_RotateZ(&turret, StepAngle(Direction32FromEast(PrimaryFacing.Current()))); // 0x5AF1A0
+			Matrix3D_TranslateX(&turret, IntToFloat(type->TurretOffset / 8)); // +0x720; 0x5AE980
+			// The barrel starts from the turret's transform, moved back to
+			// the turret's pivot, recoils, pitches and is moved out again.
+			Vector3D<float> const out(turret.row[0][3], turret.row[1][3], turret.row[2][3]);
+			Vector3D<float> const back(-out.X, -out.Y, -out.Z);
+			Matrix3D barrel = turret;
+			Matrix3D_TranslateVector(&barrel, &back); // 0x5AE8F0
+			if (TurretRecoil.State != 0) { // +0x3F0
+				Matrix3D_TranslateX(&turret, -TurretRecoil.TravelSoFar); // +0x3EC
+				turretKey = -1;
+			}
+			if (BarrelRecoil.State != 0) { // +0x410
+				Matrix3D_TranslateX(&barrel, -BarrelRecoil.TravelSoFar); // +0x40C
+				// Quirk kept: the turret's key is dropped, which the barrel
+				// is drawn under (below).
+				turretKey = -1;
+			}
+			Matrix3D_RotateY(&barrel, -StepAngle(Direction32FromEast(BarrelFacing.Current()))); // +0x370; 0x5AF080
+			Matrix3D_TranslateVector(&barrel, &out);
+			Point2D const at{point.X + anim.Position.X, point.Y + anim.Position.Y}; // +0x11E0, +0x11E4
+
+			// The barrel goes after the turret when the facing's eighth
+			// (rounded) is 1 or 2 within its quarter, before it otherwise
+			// (the original asks the facing a second time for the "< 3").
+			// Quirk kept: in this branch the barrel is drawn with motion
+			// frame 0 and under the turret's key.
+			int const eighth = static_cast<int>(((static_cast<unsigned>(PrimaryFacing.Current().Raw) >> 13) + 1) >> 1) & 3;
+			bool const barrelAfter = eighth != 0 && eighth < 3;
+			bool const hasBarrel = type->BarrelVoxel.VXL != nullptr && type->BarrelVoxel.HVA != nullptr; // +0xC0, +0xC4
+			if (!barrelAfter && hasBarrel) {
+				DrawVoxelPart(this, origin, &type->BarrelVoxel, 0, turretKey,
+					const_cast<IndexClass<VoxelCacheStruct *> *>(&type->VoxelTurretBarrelCache), rect, at, barrel,
+					static_cast<int>(tint)); // +0x280
+			}
+			DrawVoxelPart(this, origin, &type->TurretVoxel, turretFrame, turretKey,
+				const_cast<IndexClass<VoxelCacheStruct *> *>(&type->VoxelTurretWeaponCache), rect, at, turret,
+				static_cast<int>(tint)); // +0x258
+			if (barrelAfter && hasBarrel) {
+				DrawVoxelPart(this, origin, &type->BarrelVoxel, 0, turretKey,
+					const_cast<IndexClass<VoxelCacheStruct *> *>(&type->VoxelTurretBarrelCache), rect, at, barrel,
+					static_cast<int>(tint));
+			}
+			return;
+		}
+		// No turret: the barrel alone, turned and pitched about the
+		// identity's (zero) translation.
+		if (type->BarrelVoxel.VXL == nullptr || type->BarrelVoxel.HVA == nullptr) {
+			return;
+		}
+		Vector3D<float> const out(turret.row[0][3], turret.row[1][3], turret.row[2][3]);
+		Vector3D<float> const back(-out.X, -out.Y, -out.Z);
+		Matrix3D_TranslateVector(&turret, &back);
+		Matrix3D_RotateZ(&turret, StepAngle(Direction32FromEast(PrimaryFacing.Current())));
+		Matrix3D_RotateY(&turret, -StepAngle(Direction32FromEast(BarrelFacing.Current())));
+		Matrix3D_TranslateVector(&turret, &out);
+		Point2D const at{point.X + anim.Position.X, point.Y + anim.Position.Y};
+		DrawVoxelPart(this, origin, &type->BarrelVoxel, barrelFrame, barrelKey,
+			const_cast<IndexClass<VoxelCacheStruct *> *>(&type->VoxelTurretBarrelCache), rect, at, turret,
+			static_cast<int>(tint));
+		return;
+	}
+
+	if (!type->BarrelAnimIsVoxel) { // +0x16C6
+		return;
+	}
+	// A voxel barrel on a shape turret: not while built up or sold.
+	if (Unfolding(*this, type)) {
+		return;
+	}
+	Matrix3D buffer;
+	Matrix3D const barrel = *GetVoxelBarrelOffsetMatrix(&buffer); // 0x458810
+	// The turret animation goes behind the barrel when the facing, moved
+	// on by 0x818CB0 (28) steps, is at most 16, in front otherwise.
+	int const facing = (Direction32FromEast(PrimaryFacing.Current()) + 8 + Unsorted::BarrelTurretFacingBias) % 32; // 0x818CB0
+	bool const behind = facing <= 16;
+	AnimClass * const turretAnim = Anims[static_cast<int>(BuildingAnimSlot::Turret)]; // +0x580
+	if (behind && turretAnim != nullptr) {
+		DrawTurretAnim(turretAnim);
+	}
+	BuildingTypeClass::BuildingAnimData const & anim = Type->BuildingAnim[static_cast<int>(BuildingAnimSlot::Turret)];
+	Point2D const at{point.X + anim.Position.X, point.Y + anim.Position.Y};
+	DrawVoxelPart(this, origin, &Type->BarrelVoxel, 0, -1, const_cast<IndexClass<VoxelCacheStruct *> *>(&Type->VoxelMainCache),
+		rect, at, barrel, static_cast<int>(tint)); // +0x244
+	if (!behind && turretAnim != nullptr) {
+		DrawTurretAnim(turretAnim);
+	}
+}
+
+// gamemd 0x458810 BuildingClass::GetVoxelBarrelOffsetMatrix(Matrix3D &)
+Matrix3D * BuildingClass::GetVoxelBarrelOffsetMatrix(Matrix3D * result)
+{
+	Matrix3D matrix;
+	Matrix3D_MakeIdentity(&matrix);
+	CoordStruct const building = Type->VoxelBarrelOffsetToBuildingPivotPoint; // +0x1748
+	Matrix3D_TranslateX(&matrix, IntToFloat(building.X));
+	Matrix3D_TranslateY(&matrix, IntToFloat(building.Y)); // 0x5AE9B0
+	Matrix3D_TranslateZ(&matrix, IntToFloat(building.Z)); // 0x5AE9E0
+	Matrix3D_RotateZ(&matrix, StepAngle(Direction32FromEast(PrimaryFacing.Current()))); // +0x388
+	CoordStruct const rotate = Type->VoxelBarrelOffsetToRotatePivotPoint; // +0x173C
+	Matrix3D_TranslateX(&matrix, IntToFloat(rotate.X));
+	Matrix3D_TranslateY(&matrix, IntToFloat(rotate.Y));
+	Matrix3D_TranslateZ(&matrix, IntToFloat(rotate.Z));
+	Matrix3D_RotateY(&matrix, -StepAngle(Direction32FromEast(BarrelFacing.Current()))); // +0x370
+	CoordStruct const pitch = Type->VoxelBarrelOffsetToPitchPivotPoint; // +0x1730
+	Matrix3D_TranslateX(&matrix, IntToFloat(pitch.X));
+	Matrix3D_TranslateY(&matrix, IntToFloat(pitch.Y));
+	Matrix3D_TranslateZ(&matrix, IntToFloat(pitch.Z));
+	float const scale = FPU::Chop_To_Float(Type->VoxelBarrelScale); // +0x1728
+	Matrix3D_ScaleX(&matrix, scale); // 0x5AEAD0
+	Matrix3D_ScaleY(&matrix, scale); // 0x5AEAF0
+	Matrix3D_ScaleZ(&matrix, scale); // 0x5AEB20
+	*result = matrix;
+	return result;
 }
 
 // gamemd 0x455C20 BuildingClass::GetRenderDimensions(RectangleStruct *)
@@ -269,7 +573,7 @@ RectangleStruct * BuildingClass::GetRenderDimensions(RectangleStruct * result)
 // (Ghidra's FUN_00456580; slot 293 of BuildingClass's vtable.)
 void BuildingClass::RadarTrackingStart()
 {
-	DynamicVectorClass<Point2D> const * const pixels = Seam::RadarClass_GetFoundationPixels(&RadarClass::Instance, Type);
+	DynamicVectorClass<Point2D> const * const pixels = RadarClass::Instance.GetFoundationPixels(Type); // 0x656580
 	for (int i = 0; i < pixels->Count; ++i) {
 		RadarClass::Instance.TrackObject(this, RadarPosition.X + pixels->Items[i].X, RadarPosition.Y + pixels->Items[i].Y); // +0x208, +0x20C
 	}
@@ -280,7 +584,7 @@ void BuildingClass::RadarTrackingStart()
 // (Ghidra's FUN_004565E0; slot 294 of BuildingClass's vtable.)
 void BuildingClass::RadarTrackingStop()
 {
-	DynamicVectorClass<Point2D> const * const pixels = Seam::RadarClass_GetFoundationPixels(&RadarClass::Instance, Type);
+	DynamicVectorClass<Point2D> const * const pixels = RadarClass::Instance.GetFoundationPixels(Type); // 0x656580
 	for (int i = 0; i < pixels->Count; ++i) {
 		RadarClass::Instance.UntrackObject(this, RadarPosition.X + pixels->Items[i].X, RadarPosition.Y + pixels->Items[i].Y);
 	}

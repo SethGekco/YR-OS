@@ -1,5 +1,7 @@
 #pragma once
 
+#include "runtime/structures.h"
+
 // Free functions of the game that YRpp lists under Game:: (Unsorted.h). The
 // variables are in game/globals.h.
 namespace Game {
@@ -8,6 +10,11 @@ namespace Game {
 // debris) fall at. The executable leaves the product on the x87 stack;
 // halving is exact, so a double carries it.
 double GetFloaterGravity();
+
+// (?) What is added to the depth of an explosion animation at `coords`: -15
+// wherever it is (the position is not looked at). Named by behavior: every
+// caller hands the answer to the AnimClass constructor as its ZAdjust.
+int GetExplosionZAdjust(CoordStruct coords);
 
 // The audio clock: what the installed AudioGetTimeCallback (globals.h)
 // answers, 0 while none is installed.

@@ -109,17 +109,13 @@ struct Debris : VoxelAnimClass
 	void DrawIt(Point2D const *, RectangleStruct const *) const override {}
 };
 
-// What the pending functions the fired actions reach were handed.
-// TActionClass::Execute is real: a fired action of kind 0x25 naming 0x2325
-// allies the acting house with its trigger's own (0x4F9B70, pending), which
-// tells the triggers apart; one of kind 0x20 has the place of its cell
-// redrawn unless that is the undefined waypoint cell.
-struct Allied
-{
-	HouseClass * Acting;
-	HouseClass * Other;
-};
-std::vector<Allied> allied;
+// TActionClass::Execute is real: a fired action of kind 6 naming 0x2325
+// sends its trigger's own house to hunt (HouseClass::All_To_Hunt 0x501400,
+// converted: with no techno of the house only its AllToHunt flag is set),
+// which tells the triggers apart; one of kind 0x20 has the place of its
+// cell redrawn unless that is the undefined waypoint cell. (Kind 0x25 was
+// used while HouseClass::MakeAlly 0x4F9B70 was pending; it calls the
+// acting house's MakeAlly unchecked, and these triggers have none.)
 
 void TestHandlers(World & world)
 {
@@ -260,26 +256,24 @@ void TestHandlers(World & world)
 		a.Enabled = b.Enabled = c.Enabled = true;
 		TriggerClass * triggers[3] = {&a, &b, &c};
 		LentArray<TriggerClass *> lent(TriggerClass::Array, triggers, 3);
-		// Each trigger has a house of its own; the fired action allies the
-		// acting house (none: the types have no country) with it.
+		// Each trigger has a house of its own; the fired action sends it to
+		// hunt.
 		static HouseClass houseA, houseB, houseC;
 		a.House = &houseA;
 		b.House = &houseB;
 		c.House = &houseC;
-		fired.ActionKind = 0x25;
+		fired.ActionKind = 6;
 		fired.Value = 0x2325;
-		Pending::Handler ally(0x4F9B70, [](HouseClass * self, HouseClass * other, bool) {
-			allied.push_back(Allied{self, other});
-		});
-		allied.clear();
+		auto hunting = [] {
+			return (houseA.AllToHunt ? 1 : 0) | (houseB.AllToHunt ? 2 : 0) | (houseC.AllToHunt ? 4 : 0);
+		};
+		houseA.AllToHunt = houseB.AllToHunt = houseC.AllToHunt = false;
 		action.TriggerType = nullptr;
 		Check("force: true", action.ForceTrigger(nullptr, nullptr, nullptr, no));
-		Check("force: nothing without a trigger type", allied.empty());
+		Check("force: nothing without a trigger type", hunting() == 0);
 		action.TriggerType = &wanted;
 		action.ForceTrigger(nullptr, nullptr, nullptr, no);
-		Check("force: every trigger of the type fires its actions", allied.size() == 4 && allied[0].Acting == nullptr
-			&& allied[0].Other == &houseA && allied[1].Acting == &houseA && allied[2].Other == &houseC
-			&& allied[3].Acting == &houseC);
+		Check("force: every trigger of the type fires its actions", hunting() == (1 | 4));
 		// The cell handed on is the undefined waypoint cell: an action
 		// that has the place of any other cell redrawn asks for no
 		// redraw. (The object reaches no action's code.)

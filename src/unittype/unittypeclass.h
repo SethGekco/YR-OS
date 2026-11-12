@@ -52,10 +52,12 @@ public:
 	int ArrayIndex = -1; // +0xDF8  index in UnitTypeClass::Array
 	bool Harvester = false; // +0xE0E
 	bool Weeder = false; // +0xE0F
+	bool DeployToFire = false; // +0xE12  the unit fires only deployed
 	bool IsSimpleDeployer = false; // +0xE13
 	bool NonVehicle = false; // +0xE1B
 	bool SmallVisceroid = false; // +0xE18
 	bool LargeVisceroid = false; // +0xE19
+	int FiringSyncFrame[2] = {}; // +0xE40  YRpp FiringSyncFrame0 / FiringSyncFrame1: the frame the first two shots of a burst fire on (-1: any)
 
 	// All vehicle types: the DynamicVectorClass<UnitTypeClass*> at 0xA83CE0.
 	static DynamicVectorClass<UnitTypeClass *> Array;

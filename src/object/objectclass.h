@@ -125,6 +125,22 @@ public:
 	// Nobody is told (the derived destructors announce the pointer).
 	~ObjectClass() override;
 
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (Internal_Load);
+	// a failure is answered as it is. Then NextObject, AttachedTag,
+	// AttachedBomb, AbstractClass's +0x18 and Parachute are handed to the
+	// swizzle manager, both sound handles are made anew (their constructor
+	// over whatever was there, as a loading constructor does) and
+	// LineTrailer is cleared. 0. The derived classes' Load begins with this
+	// one; one whose own Load is not converted inherits it.
+	long Load(IStream * stream) override;
+
+	// Not game functions: ObjectClass's fields in the object image, at
+	// their offsets (see AbstractClass::Pack_Image), for an image of at
+	// least ObjectClass's 0xAC bytes. Pointers travel as their low 32 bits.
+	// The two sound handles are not carried (Load makes them anew).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 10 (+0x28): `object` has died. Drops it as the attached tag
 	// (giving the tag back an instance), unlinks it from NextObject when
 	// `removed`, and forgets it as the parachute. AbstractClass does not
@@ -635,6 +651,18 @@ public:
 	// behavior (YRpp does not list 0x5F5C60); the other health functions
 	// below inline the same quotient.
 	double GetHealthPercentage() const;
+
+	// Drops the object by parachute at `coords` (YRpp's name). False, with
+	// nothing placed, outside the usable area, on a bridge head whose
+	// bridge is down, for a techno that cannot stand in the cell (its
+	// movement zone and speed type, as on a bridge at any level) or when
+	// Unlimbo (facing south) fails; IsFallingDown is set from the area
+	// test on and OnBridge on a bridge head. Otherwise the object stands
+	// at `coords` under a parachute: a bullet under [General]
+	// BombParachute (not kept), anything else under Parachute 75 leptons
+	// higher, kept in Parachute and drawn with the object's remap palette
+	// and its cell's light. True.
+	bool SpawnParachuted(CoordStruct const & coords);
 
 	// Health = Strength * percentage truncated, at least 1; zero or less
 	// (or a NaN) empties it.

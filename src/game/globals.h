@@ -36,6 +36,26 @@ extern bool ArmageddonMode; // 0xA8ED6B
 // buildings next to an ally's BaseNormal buildings. Named by behavior.
 extern bool BuildOffAlly; // 0xA8B264
 
+// The game option "MCV redeploys" (YRpp Unsorted::MCVRedeploy, a byte
+// of SessionClass::Instance at +0xE8): a human's construction yard may
+// pack up again.
+extern bool MCVRedeploy; // 0xA8B320
+
+// YRpp Unsorted::bVPLRead: the voxel palette lookup was read. While it is
+// set, voxels are drawn through the type's caches (BuildingClass::Draw
+// keys them by facing and motion frame).
+extern bool VPLRead; // 0x887418
+
+// (?) 28: added to a building's 32-step turret facing before
+// BuildingClass::Draw decides whether the turret animation goes behind
+// the voxel barrel (at 16 or less) or in front. Named by behavior.
+extern int BarrelTurretFacingBias; // 0x818CB0
+
+// (?) 1: BuildingClass::Draw makes the turret animation visible for its
+// own draw beside the voxel barrel (and hides it again after). Named by
+// behavior.
+extern bool ShowTurretAnimWithBarrel; // 0x818CB4
+
 // The game option "superweapons allowed" (YRpp GameOptionsType::SWAllowed,
 // the byte before BuildOffAlly in SessionClass::Config).
 extern bool SWAllowed; // 0xA8B263

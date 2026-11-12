@@ -2,6 +2,9 @@
 
 #include "game/gameoptionsclass.h"
 #include "object/objectclass.h"
+#include "runtime/pending.h"
+
+#include <new>
 
 DynamicVectorClass<LineTrail *> LineTrail::Array;
 
@@ -37,6 +40,73 @@ void LineTrail::SetDecrement(int value)
 		value <<= 1;
 	}
 	Decrement = value;
+}
+
+// gamemd 0x556B70 LineTrail::Update() (?)
+void LineTrail::Update()
+{
+	if (Owner != nullptr) {
+		CoordStruct const where = Owner->Location; // +0x9C
+		LineTrailNode const & newest = Trails[ActiveSlot]; // +0x10 + ActiveSlot * 0x10
+		if (where.X != newest.Position.X || where.Y != newest.Position.Y || where.Z != newest.Position.Z) {
+			--ActiveSlot; // +0x0C
+			if (ActiveSlot < 0) {
+				ActiveSlot = 31;
+			}
+			LineTrailNode & fresh = Trails[ActiveSlot];
+			fresh.Value = 0xFF;
+			fresh.Position = where;
+		}
+	}
+	// Round the ring once from the newest node. ActiveSlot is always 0 to
+	// 31 here (the constructor and the step above keep it so).
+	int slot = ActiveSlot;
+	do {
+		LineTrailNode & node = Trails[slot];
+		node.Value -= Decrement; // +0x08
+		if (node.Value < 0) {
+			node.Value = 0;
+		}
+		if (++slot >= 32) {
+			slot = 0;
+		}
+	} while (slot != ActiveSlot);
+}
+
+// gamemd 0x556D40 LineTrail::UpdateAll() (?)
+void LineTrail::UpdateAll()
+{
+	// The count is read once; a removal only moves the entries above the
+	// current one, which have been visited.
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		LineTrail * const trail = Array.Items[i];
+		// Deliberate guard: the original updates the entry before its own
+		// null test, so a null entry would fault there; it is passed over.
+		if (trail == nullptr) {
+			continue;
+		}
+		trail->Update();
+		if (trail->Owner == nullptr && trail->Trails[trail->ActiveSlot].Value == 0) {
+			// The vector's removal, inlined (FindItemIndex through the
+			// vtable), then the storage freed with no destructor.
+			int const index = Array.FindItemIndex(trail);
+			if (index != -1 && index < Array.Count) {
+				--Array.Count;
+				for (int k = index; k < Array.Count; ++k) {
+					Array.Items[k] = Array.Items[k + 1];
+				}
+			}
+			::operator delete(trail); // 0x7C8B3D
+		} else {
+			trail->Draw();
+		}
+	}
+}
+
+// pending 0x556C00 LineTrail::Draw() (?)
+void LineTrail::Draw()
+{
+	Pending::Call<void>(0x556C00, this);
 }
 
 // gamemd 0x556DF0 LineTrail::DeleteAll()

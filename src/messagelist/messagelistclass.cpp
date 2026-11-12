@@ -304,3 +304,39 @@ void MessageListClass::ComputeY()
 		y += Height;
 	}
 }
+
+#include "bitfont/bitfont.h"
+#include "convert/colorscheme.h"
+#include "drawing/drawing.h"
+#include "drawing/textprint.h"
+#include "graphics/surface.h"
+#include "ui/wwmouseclass.h"
+
+// gamemd 0x5D49A0 MessageListClass::Draw()
+void MessageListClass::Draw()
+{
+	// The cursor as a one-character text, printed as a format (a '%' cursor
+	// would be read as a conversion, as in the executable).
+	WideChar cursor[2] = {0, 0};
+	if (IsEdit) { // +0x19
+		WWMouseClass::Instance->HideCursor(); // slot 3 on 0x887640
+		EditLabel->Draw(true); // +0x24, slot 27
+		// The executable hands the label's style (+0x2C) to the font getter,
+		// which takes no notice of it.
+		int const width = Drawing::GetFont()->GetTextWidth(EditLabel->Text, 0); // 0x4A60D0, 0x433ED0; +0x30
+		if (CursorCharacter != 0 // +0x2B8
+			&& static_cast<int>(EditCurrentPos - EditInitialPos) < MaxCharacters - 1 // +0x2B0, +0x2B4, +0x10
+			&& EditLabel->IsFocused()) { // slot 22
+			cursor[0] = CursorCharacter;
+			Point2D const at{EditLabel->X + width, EditLabel->Y}; // +0x0C, +0x10
+			RectangleStruct bounds;
+			Point2D printed;
+			Fancy_Text_Print_Wide(&printed, cursor, DSurface::Temp, DSurface::Temp->GetRect(&bounds), &at, // 0x4A61C0; 0x887314, slot 30
+				ColorScheme::Array.Items[EditLabel->ColorSchemeIndex], nullptr, EditLabel->Style); // 0xB054D4; +0x34
+		}
+		WWMouseClass::Instance->ShowCursor(); // slot 4
+	}
+	if (MessageList != nullptr) {
+		MessageList->DrawAll(true); // slot 11
+	}
+}

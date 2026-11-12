@@ -16,8 +16,10 @@ class VoxelAnimTypeClass;
 // 11, 12, 13, 23, 30, 34, 65, 66 and 69.
 //
 // Not converted: Load (slot 5, 0x74A970; AbstractClass's answer 0
-// meanwhile), Update (slot 23, 0x749F30) and DrawIt (slot 69, 0x749B70),
-// both pure below. The class is abstract until Update and DrawIt exist.
+// meanwhile) and DrawIt (slot 69, 0x749B70), pure below. Update (slot 23)
+// has its body since wave 11b but stays pure too, so the class stays
+// abstract (GameNew answers null) until DrawIt exists: other ranges'
+// tests count on that.
 class VoxelAnimClass : public ObjectClass
 {
 public:
@@ -85,8 +87,26 @@ public:
 	// type's and the house's id unchecked; a null one is left out here.
 	void ComputeCRC(CRCEngine & crc) const override;
 
-	// Slot 23 (+0x5C). Pure: VoxelAnimClass's body (0x749F30) is not
-	// converted.
+	// Slot 23 (+0x5C), pure with a body (see the class comment). The
+	// start sound follows the piece (Audio3); one told to die goes
+	// (UnInit). Duration counts down; while some is left:
+	// - every other frame a TrailerAnim (its height scaled oddly, see the
+	//   definition); the tumble moves on (BounceClass::Update); a meteor
+	//   gets the frame's gravity back;
+	// - on a bounce over water the duration ends; elsewhere a BounceAnim
+	//   and Damage (the type's own field is passed, and may be changed)
+	//   to every object in the cell within DamageRadius (the X plus Y
+	//   distance; Warhead, the distance through AdjustForZ); when the
+	//   tumble stops the duration ends;
+	// - the piece moves to the tumble's position.
+	// At the end, on water lower than the bridge height above the ground
+	// the piece splashes (Wake and the first SplashList entry 10 higher,
+	// a meteor the last entry 5 higher) and goes; elsewhere an ExpireAnim
+	// (with Damage over the area and its flash, both only with one); then
+	// a meteor throws SpawnCount..2 SpawnCount pieces of Spawns (two draws
+	// of 0..SpawnCount) and a low IsTiberium meteor seeds ore on the eight
+	// cells around (radar and screen redrawn), a low IsTiberium piece on
+	// its own cell; then it goes.
 	void Update() override = 0;
 
 	// Slot 30 (+0x78): always the Air layer (mov eax, 3).

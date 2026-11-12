@@ -4,28 +4,20 @@
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "capture/capturemanagerclass.h"
 #include "cell/cellclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "pending/seams_lower.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
 #include "tactical/tacticalclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstring>
 #include <new>
 
 namespace {
-
-// MERGE: AnimTypeClass::ShouldUseCellDrawer (+0x35C, YRpp's name) is not
-// declared in src/animtype/animtypeclass.h yet; until it is, no animation
-// takes the building's palette and light in PlayAnim.
-template<class Type>
-bool ShouldUseCellDrawerOf(Type const * type)
-{
-	if constexpr (requires { type->ShouldUseCellDrawer; }) {
-		return type->ShouldUseCellDrawer;
-	} else {
-		return false;
-	}
-}
 
 // fcomp against [AudioVisual] ConditionYellow with C0 | C3: damaged means
 // "not above" (an unordered compare included).
@@ -98,7 +90,7 @@ void BuildingClass::PlayAnim(char const * animName, BuildingAnimSlot slot, bool 
 	if ((!StuffEnabled || !IsPowerOnline()) && Type->Powered && data.Powered) { // +0x6EA; slot 212; type +0x1573; +0x40
 		anim->PowerDown();
 	}
-	if (ShouldUseCellDrawerOf(anim->Type)) { // +0xC8, unchecked; +0x35C
+	if (anim->Type->ShouldUseCellDrawer) { // +0xC8, unchecked; +0x35C
 		anim->LightConvert = GetRemapColour(); // slot 121; +0xD4
 		int light = GetFlashingIntensity(static_cast<short>(GetCell()->Intensity_Normal)); // slots 111, 281; +0x10A
 		if (IsIronCurtained() // slot 88
@@ -247,4 +239,145 @@ void BuildingClass::PowerDownAnims()
 			}
 		}
 	}
+}
+
+// PowerUpAnims and UpdatePowerState play an animation as the building's
+// state shows it in line (the Damaged name at or below ConditionYellow, else
+// the plain one; nothing for an empty name): PlayAnimOfSlot's body with
+// `garrisoned` false.
+
+// gamemd 0x4545D0 BuildingClass::PowerUpAnims() (?)
+// (Ghidra's FUN_004545D0. Named by behavior.)
+void BuildingClass::PowerUpAnims()
+{
+	DestroyNthAnim(BuildingAnimSlot::SuperLowPower);
+	for (int i = 0; i < 21; ++i) {
+		BuildingTypeClass::BuildingAnimData const & data = Type->BuildingAnim[i]; // +0xF4C + i * 0x44
+		if (data.Powered) { // +0x40
+			if (Anims[i] != nullptr) {
+				Anims[i]->PowerUp();
+			}
+			continue;
+		}
+		if (data.PoweredLight) { // +0x41
+			if (Anims[i] == nullptr && ActuallyPlacedOnMap // +0x6E4
+				&& (!Type->IsAnimDelayedFire || i != static_cast<int>(BuildingAnimSlot::Special))) { // +0x16A7
+				PlayAnimOfSlot(static_cast<BuildingAnimSlot>(i), Damaged(this), false, 0);
+			}
+			continue;
+		}
+		if (data.PoweredEffect && AnimStates[i]) { // +0x42, +0x5B0
+			AnimStates[i] = false;
+			PlayAnimOfSlot(static_cast<BuildingAnimSlot>(i), Damaged(this), false, 0);
+		}
+	}
+}
+
+// gamemd 0x4549B0 BuildingClass::UpdatePowerState() (?)
+// (Ghidra's FUN_004549B0, YRpp's sub_4549B0. Named by behavior.)
+void BuildingClass::UpdatePowerState()
+{
+	if (IsPowerOnline()) { // slot 212
+		if (Type->PowersUnit != nullptr && !RegisteredAsPoweredUnitSource) { // +0x40C, +0x662
+			RegisteredAsPoweredUnitSource = true;
+			Owner->RegainedPoweredCenter(Type->PowersUnit); // 0x50E010 // +0x21C
+		}
+		if (Type->CloakGenerator && HasCloakingData <= 0 // +0x16C7, +0x6EB
+			&& CloakRadius != Type->CloakRadiusInCells) { // +0x6EC, +0x1707
+			HasCloakingData = 1;
+			// Quirk kept: the radii were just found to differ, so this
+			// never clears CloakRadius.
+			if (CloakRadius == Type->CloakRadiusInCells) {
+				CloakRadius = 0;
+			}
+			NeedsRedraw = true; // +0x80
+		}
+		if (Type->GapGenerator && !GeneratingGap) { // +0xCD1, +0x269
+			CreateGap(); // slot 261
+		}
+		if (Type->Powered && Type->Drain > 0) { // +0x1573, +0xEE4
+			PowerUpAnims();
+		}
+		if (!Type->PoweredSpecial) { // +0x1574
+			return;
+		}
+		// The low-power animation goes and every PoweredSpecial one plays.
+		DestroyNthAnim(BuildingAnimSlot::LowPower);
+		for (int i = 0; i < 21; ++i) {
+			if (Type->BuildingAnim[i].PoweredSpecial) { // +0xF8F + i * 0x44
+				PlayAnimOfSlot(static_cast<BuildingAnimSlot>(i), Damaged(this), false, 0);
+			}
+		}
+		return;
+	}
+
+	if (Type->PowersUnit != nullptr && RegisteredAsPoweredUnitSource) {
+		RegisteredAsPoweredUnitSource = false;
+		Owner->LostPoweredCenter(Type->PowersUnit); // 0x50E0E0
+	}
+	if (CaptureManager != nullptr) { // +0x2BC
+		CaptureManager->FreeAll();
+	}
+	if (LocomotorTarget != nullptr) { // +0x2AC
+		ReleaseLocomotor(true);
+	}
+	if (Type->CloakGenerator && HasCloakingData >= 0 && CloakRadius != 0) {
+		HasCloakingData = -1;
+		NeedsRedraw = true;
+	}
+	if (Type->GapGenerator && GeneratingGap) {
+		DestroyGap(); // slot 262
+		if (GapSuperCharged) { // +0x268
+			GapSuperCharged = false;
+			HasExtraPowerDrain = false; // +0x669
+			Owner->RecheckPower = true; // +0x5778
+			GapRadius = Type->GapRadiusInCells; // +0x26C, +0xCD2 sign-extended
+			CreateGap(); // slot 261; without power it does nothing
+		}
+	}
+	if (Type->Powered && Type->Drain > 0) {
+		PowerDownAnims();
+	}
+	if (!Type->PoweredSpecial) {
+		return;
+	}
+	// The PoweredSpecial animations stop only during a blackout (the
+	// owner's PowerBlackoutTimer, inlined, has time left) or a drain.
+	if (Owner->PowerBlackoutTimer.GetTimeLeft() == 0 && !Owner->IsBeingDrained) { // +0x2A4, +0x577B
+		return;
+	}
+	PlayAnimOfSlot(BuildingAnimSlot::LowPower, Damaged(this), false, 0);
+	for (int i = 0; i < 21; ++i) {
+		if (Type->BuildingAnim[i].PoweredSpecial) {
+			DestroyNthAnim(static_cast<BuildingAnimSlot>(i));
+		}
+	}
+}
+
+// gamemd 0x451690 BuildingClass::RemoveLastUpgrade() (?)
+// (Ghidra's FUN_00451690. Named by behavior; from the disassembly.)
+bool BuildingClass::RemoveLastUpgrade()
+{
+	// The level is read sign-extended (movsx); it never goes past 3.
+	int const level = static_cast<signed char>(UpgradeLevel); // +0x702
+	if (level == 0) {
+		return false;
+	}
+	BuildingTypeClass * const last = Upgrades[level - 1]; // +0x5EC
+	bool const grantsSuper = last != nullptr && last->SuperWeapon != -1; // +0x16F0
+	if (last != nullptr && last->Turret) { // +0xCA1
+		// A turret upgrade: every level goes with it.
+		DestroyNthAnim(BuildingAnimSlot::Turret);
+		Upgrades[static_cast<signed char>(UpgradeLevel) - 1] = nullptr; // the level read again
+		UpgradeLevel = 0;
+		WallTowerTurret = -1; // +0x5FC
+	} else {
+		DestroyNthAnim(static_cast<BuildingAnimSlot>(level - 1));
+		--UpgradeLevel;
+		Upgrades[static_cast<signed char>(UpgradeLevel)] = nullptr;
+	}
+	if (grantsSuper) {
+		Seam::HouseClass_UpdateSuperWeaponsUnavailable(Owner); // +0x21C; 0x50AF10
+	}
+	return true;
 }
