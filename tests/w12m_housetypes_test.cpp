@@ -51,14 +51,10 @@ std::string Read(INIClass & ini, char const * section, char const * key)
 	return buffer;
 }
 
-// The countries a test made leave the list again (the destructor 0x512760
-// is not converted: it would leave the list itself).
+// The countries a test made go again (the destructor, 0x512760, converted
+// since wave 15b, leaves the list itself).
 void Forget(HouseTypeClass * type)
 {
-	int const index = HouseTypeClass::Array.FindItemIndex(type);
-	if (index != -1) {
-		HouseTypeClass::Array.RemoveItem(index);
-	}
 	delete type;
 }
 

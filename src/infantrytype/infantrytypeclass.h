@@ -87,6 +87,31 @@ public:
 	// TechnoTypeClass part's answer.
 	long Load(IStream * stream) override;
 
+	// Slot 25 (+0x64): DamageSparks cleared, TechnoTypeClass's part (false
+	// when it fails; the reader's current section forgotten first), then
+	// the infantry keys of the type's section: Pip and OccupyPip (pip
+	// names), the two occupy weapons by name, VoiceComment (a sound list),
+	// DeadBodies and DeathAnims (animation lists), Cyborg (which sets
+	// DamageSparks), NotHuman, the water sounds by name (kept when
+	// unknown), the flags and numbers in the original's order; C4, Engineer
+	// or Agent set Infiltrate. From the art INI's image section Crawls,
+	// FireUp, FireProne, SecondaryFire and SecondaryProne; last the
+	// sequences (ReadSequences). True.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// (?) The art's sequences: the art INI's Sequence key of the image's
+	// section names a section, which holds per sequence name "start,count,
+	// facing multiplier[,facing]" (the facing one of N, NE, E, SE, S, SW, W,
+	// NW, 0 to 7; another name leaves the facing) and "<name>Sounds":
+	// pairs of a frame and a sound name, the first two whose sound is known
+	// added to the sequence's. Nothing without the key (or, deliberate
+	// change, without Sequence). Named by behavior.
+	void ReadSequences();
+
+	// The names of the 42 sequences in Sequence order ("Ready" ..
+	// "SecondaryProne"), the pointers at 0x8255C8. Named by behavior.
+	static char const * const SequenceNames[42];
+
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source` with its height raised to
 	// the ground's (MapClass::GetZPos, asked again for the raise) when it
 	// lies below it.

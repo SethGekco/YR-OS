@@ -12,7 +12,7 @@ public:
 	enum : unsigned char
 	{
 		HasHouse = 0x1,  // SetCoordAndHouse set a house
-		Flag2 = 0x2,     // cleared with HasHouse by the constructor; nothing converted sets it
+		Flag2 = 0x2,     // selected: BeaconManagerClass::SelectBeaconAt sets it, DeselectAll clears it
 	};
 
 	// No position (the zero coordinates), the two flag bits cleared and an

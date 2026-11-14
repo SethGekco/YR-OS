@@ -57,9 +57,11 @@ struct Board
 
 void TestCanAlly()
 {
-	static HouseTypeClass country;      // side 0
-	static HouseTypeClass passive;      // takes no part
-	static HouseTypeClass civilians;    // the side FindIndex("Civilian") answers
+	// Never freed: their destructor (0x512760, converted in wave 15b) tells
+	// RulesClass::Instance, which is no rules at the end.
+	static HouseTypeClass & country = *new HouseTypeClass;   // side 0
+	static HouseTypeClass & passive = *new HouseTypeClass;   // takes no part
+	static HouseTypeClass & civilians = *new HouseTypeClass; // the side FindIndex("Civilian") answers
 	country.SideIndex = 0;
 	passive.SideIndex = 0;
 	passive.MultiplayPassive = true;

@@ -134,6 +134,10 @@ public:
 	// after SetObject.
 	TechnoClass * GetObject() const;
 
+	// (?) The special item in production (SpecialItem, -1 for none). Named
+	// by behavior after GetObject.
+	int GetSpecialItem() const;
+
 	// Wave 14b (src/factory/factoryclass.cpp).
 
 	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (Internal_Load,

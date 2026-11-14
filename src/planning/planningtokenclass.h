@@ -188,6 +188,12 @@ bool IsActive();
 void QueuePlannedEvent(EventClass event);
 // (?) False only for action 4 while the mode is on.
 bool AllowsAction(int action);
+// (?) What the selection allows in the planning mode: -1 when every
+// selected object is a techno that can use waypoints (TechnoClass slot
+// 303); otherwise for the first one that cannot: 0 for an aircraft, 1 for
+// a building, 2 for anything else (also a selected object that is not a
+// techno, or a null entry). The count is read once. Named by behavior.
+int SelectionMode();
 PlanningNodeClass * GetUnknownNode_AC4BF0();
 // The right mouse button: pressed at (x, y), and let go at (x, y).
 void RightButtonDown(int x, int y);

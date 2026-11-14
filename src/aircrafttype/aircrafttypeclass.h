@@ -5,9 +5,7 @@
 
 // An aircraft type ([AircraftTypes] in rulesmd.ini, YRpp
 // AircraftTypeClass.h): a TechnoTypeClass followed by the flight keys. The
-// default constructor is the loading path (see AbstractTypeClass()). Not
-// converted yet: LoadFromINI (slot 25, 0x41CC20), whose TechnoTypeClass
-// part is not either; the base's answer stands meanwhile.
+// default constructor is the loading path (see AbstractTypeClass()).
 class AircraftTypeClass : public TechnoTypeClass
 {
 public:
@@ -59,6 +57,14 @@ public:
 	// answer), its no-init constructor, Trailer handed to the swizzle
 	// manager, the voxel and the image loaded. 0.
 	long Load(IStream * stream) override;
+
+	// Slot 25 (+0x64): TechnoTypeClass's part (false when it fails; the
+	// reader's current section forgotten first), then Landable,
+	// AirportBound, Fighter and Carryall of the type's section, Rotors,
+	// CustomRotor, Trailer (an animation by name, kept without a value) and
+	// SpawnDelay of the art INI's image section, FlyBy and FlyBack of the
+	// type's. True.
+	bool LoadFromINI(INIClass * ini) override;
 
 	// Slot 16 (+0x40).
 	// gamemd 0x41CFD0 AircraftTypeClass::GetArrayIndex() const

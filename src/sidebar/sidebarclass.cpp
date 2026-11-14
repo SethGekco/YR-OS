@@ -19,7 +19,6 @@
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "runtime/linkclass.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "super/superweapontypeclass.h"
 #include "ui/tooltipmanager.h"
@@ -1552,11 +1551,7 @@ void SidebarClass::Draw(bool full)
 	DSurface::Temp = savedTemp;
 }
 
-// pending 0x6A9540 StripClass::Draw(bool) (?)
-void StripClass::Draw(bool full)
-{
-	Pending::Call<void>(0x6A9540, this, full);
-}
+// (StripClass::Draw, 0x6A9540, is in sidebar/stripdraw.cpp.)
 
 #include "drawing/drawing.h"
 #include "drawing/textprint.h"

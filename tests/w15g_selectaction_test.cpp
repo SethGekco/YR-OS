@@ -2,10 +2,12 @@
 // 10a world, read back from the events it queues (EventClass::OutList),
 // the cameo, the display's placing state and the production stage. The
 // button shows slot 1 of a strip scrolled down one row: cameo 3. The
-// player is house 3. Two callees are still pending seams with recording
-// handlers: FactoryClass::GetSpecialItem (0x4CA170) and the house's
-// placing of a finished building (0x4FB840). Expected values by hand from
-// the disassembly.
+// player is house 3. The house's placing of a finished building
+// (0x4FB840, converted in wave 15b) is read back from the display's placing
+// state and the factory's mark;
+// FactoryClass::GetSpecialItem (0x4CA170) is converted since wave 15b and
+// answers the line's SpecialItem. Expected values by hand from the
+// disassembly.
 // VERIFIES 0x6AAD00
 #include "w10a_world.h"
 #include "w12a_typerules.h"
@@ -77,6 +79,29 @@ public:
 	BuildingClass * Builder = nullptr;
 };
 
+// A finished building: its factory building, its owner's index and its
+// foundation (two cells across) are set.
+class FinishedBuilding : public FakeBuilding
+{
+public:
+	BuildingClass * FindFactory(bool, bool) const override { return Builder; }
+	int GetOwningHouseIndex() const override { return 6; }
+	CellStruct * GetFoundationData(bool) const override { return Foundation; }
+	BuildingClass * Builder = nullptr;
+	static inline CellStruct Foundation[3] = {{0, 0}, {1, 0}, {0x7FFF, 0x7FFF}};
+};
+
+// A factory building standing at the cell (5, 6).
+class Yard : public FakeBuilding
+{
+public:
+	CellStruct * GetMapCoords(CellStruct * result) const override
+	{
+		*result = CellStruct{5, 6};
+		return result;
+	}
+};
+
 struct Scene
 {
 	HouseTypeClass Country;
@@ -90,9 +115,6 @@ struct Scene
 };
 
 Scene * scene = nullptr;
-int specialItem = -1;
-std::vector<BuildingClass *> placedBy;
-std::vector<TechnoClass *> placed;
 
 SelectClass & Button()
 {
@@ -330,17 +352,16 @@ void TestResume()
 	Check("resume: the line's stage", cameo.Progress.Value == 40);
 
 	// Done with a special item and no object: the display's word set to
-	// 1 (the quirk), nothing queued.
+	// 1 (the quirk), nothing queued. (FactoryClass::GetSpecialItem,
+	// 0x4CA170, is converted since wave 15b: it answers the line's
+	// SpecialItem, so a finished line without an object always has one -
+	// IsDone asks the same - and the "-1, nothing" branch is not reached
+	// from here.)
 	held.Production.Value = FactoryClass::StepCount;
 	held.SpecialItem = 2;
-	specialItem = 2;
 	display.CurrentSWTypeIndex = -1;
 	Click(Left);
 	Check("done, special: the word set to 1", display.CurrentSWTypeIndex == 1 && Out().Count == 0);
-	specialItem = -1;
-	display.CurrentSWTypeIndex = -1;
-	Click(Left);
-	Check("done, no special: nothing", display.CurrentSWTypeIndex == -1 && Out().Count == 0);
 	held.SpecialItem = -1;
 
 	// Done with an object: without a factory building it is abandoned by
@@ -356,15 +377,31 @@ void TestResume()
 	Check("done, unit: Place", Out().Count == 1 && place.Type == EventType::Place && place.HouseIndex == 6
 		&& place.Place.RTTIType == 0x28 && place.Place.HeapID == -1 && place.Place.IsNaval == 0
 		&& place.Place.Location.X == 0 && place.Place.Location.Y == 0);
-	// A building: the house places it (0x4FB840).
-	Finished building(AbstractType::Building);
-	building.Builder = reinterpret_cast<BuildingClass *>(0x3000);
+	// A building: the house places it (0x4FB840): the display holds it,
+	// its type and the player's index, its foundation centred on the
+	// factory's cell; the factory is marked changed (in limbo: no
+	// redraw). (Armageddon mode keeps the placement cell as asked.)
+	BuildingTypeClass placedType;
+	FinishedBuilding building;
+	building.Type = &placedType;
+	Yard yard;
+	building.Builder = &yard;
 	held.Object = &building;
-	placedBy.clear();
-	placed.clear();
+	bool const savedArmageddon = Unsorted::ArmageddonMode;
+	Unsorted::ArmageddonMode = true;
 	Click(Left);
-	Check("done, building: placed by the house", Out().Count == 0 && placedBy.size() == 1
-		&& placedBy[0] == reinterpret_cast<BuildingClass *>(0x3000) && placed[0] == &building);
+	Check("done, building: placed by the house", Out().Count == 0 && display.CurrentBuilding == &building
+		&& display.CurrentBuildingType == &placedType && display.CurrentBuildingOwnerArrayIndex == Player
+		&& display.CurrentFoundation_Data != nullptr && display.CurrentFoundation_CenterCell.X == 5
+		&& display.CurrentFoundation_CenterCell.Y == 6 && yard.Marks == 1 && yard.LastMark == MarkType::Change);
+	display.SetActiveFoundation(nullptr);
+	display.CurrentFoundation_CenterCell = CellStruct{0, 0};
+	display.CurrentBuilding = nullptr;
+	display.CurrentBuildingType = nullptr;
+	display.CurrentBuildingOwnerArrayIndex = -1;
+	Unsorted::ArmageddonMode = savedArmageddon;
+	Retire(building);
+	Retire(yard);
 	held.Object = nullptr;
 	cameo.CurrentFactory = nullptr;
 }
@@ -393,14 +430,6 @@ int main()
 	strip.CameoCount = 4;
 	Button().Strip = &strip;
 	Button().Slot = 1;
-
-	Pending::Handler special(0x4CA170, [](FactoryClass const *) { return specialItem; });
-	Pending::Handler place(0x4FB840, [](HouseClass * self, BuildingClass * factory, TechnoClass * object) {
-		Check("place: the player's house", self == &scene->House);
-		placedBy.push_back(factory);
-		placed.push_back(object);
-		return true;
-	});
 
 	TestNothing();
 	TestSpecial();

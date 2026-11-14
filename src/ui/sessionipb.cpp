@@ -1,6 +1,8 @@
 #include "ui/sessionipb.h"
 
 #include "audio/audiobuffer.h"
+#include "platform/sleep.h"
+#include "platform/thread.h"
 #include "ui/inputmanagerclass.h"
 
 // The critical sections the executable takes around the file (0xAA0418,
@@ -26,6 +28,10 @@ int EndOfFile = 0;                          // 0xAA046C
 void * LastWindow = nullptr;                // 0xAA0470
 int LastWindowIndex = 0;                    // 0xAA0474
 int RecordPending = 0;                      // 0xAA0478
+StreamerBlock Streamer;                     // 0xAA0378
+void * StreamerThread = nullptr;            // 0xAA03F8
+int SectionsMade = 0;                       // 0xAA0454
+int ThreadRunning = 0;                      // 0xAA0458
 
 // gamemd 0x53E3C0 SessionIpb::RegisterHwnd(HWND)
 void RegisterHwnd(void * window)
@@ -138,6 +144,48 @@ void Stop()
 		std::fclose(File); // 0x7CA75B
 		File = nullptr;
 	}
+}
+
+// gamemd 0x53E1D0 SessionIpb::Take_Down() (?)
+void Take_Down()
+{
+	if (Active != 0) { // 0xAA0448
+		// StreamerThreadFlush's block, then Stop's (which flushes again),
+		// both inline in the executable.
+		Game::StreamerThreadFlush();
+		Stop();
+	}
+	if (Windows != nullptr) { // 0xAA044C
+		::operator delete(static_cast<void *>(Windows)); // 0x7C8B3D
+		Windows = nullptr;
+	}
+	RegisteredCount = 0; // 0xAA0450
+	if (ThreadRunning != 0) { // 0xAA0458
+		Streamer.StopRequest = 1; // 0xAA0378
+		while (Streamer.Stopped == 0) { // 0xAA0380, read anew each time round
+			Platform::Sleep_For(0); // 0x7E11F0
+		}
+		Platform::Thread_Wait(StreamerThread, 5000); // 0x7E11DC; 0xAA03F8
+		Platform::Thread_Close(StreamerThread);      // 0x7E11E0
+		ThreadRunning = 0;
+	}
+	if (WriteCursor != nullptr) { // 0xAA0460
+		WriteCursor->Close(); // 0x408E70
+		WriteCursor = nullptr;
+	}
+	if (ReadCursor != nullptr) { // 0xAA0464
+		ReadCursor->Close();
+		ReadCursor = nullptr;
+	}
+	if (Buffer != nullptr) { // 0xAA045C
+		Buffer->Destroy(); // 0x408840
+		Buffer = nullptr;
+	}
+	if (SectionsMade != 0) { // 0xAA0454
+		// DeleteCriticalSection (0x7E11E4) of 0xAA0418 and 0xAA0400.
+		SectionsMade = 0;
+	}
+	Active = 0;
 }
 
 // gamemd 0x53E720 SessionIpb::Get_Mode() (?)

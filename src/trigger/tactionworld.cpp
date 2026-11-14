@@ -360,14 +360,14 @@ bool TActionClass::PlayMovie(HouseClass *, ObjectClass *, TriggerClass *, CellSt
 // gamemd 0x6E1720 TActionClass::PlayMovieInSidebar(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::PlayMovieInSidebar(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::sub_5BF390(Value, false); // 0x5BF390
+	Game::PlayMovieInSidebar(Value, false); // 0x5BF390
 	return true;
 }
 
 // gamemd 0x6E1740 TActionClass::PlayMovieInSidebarPauseGame(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::PlayMovieInSidebarPauseGame(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::sub_5BF390(Value, true);
+	Game::PlayMovieInSidebar(Value, true); // 0x5BF390
 	return true;
 }
 

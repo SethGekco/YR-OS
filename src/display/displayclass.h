@@ -11,6 +11,7 @@ class ObjectClass;
 class ObjectTypeClass;
 struct IStream;
 struct SHPStruct;
+struct WaypointClass;
 
 // The five drawing layers in Layer order (YRpp LayerClass::Array, the
 // LayerClass array at 0x8A0360); declared here until
@@ -247,6 +248,98 @@ public:
 	// click code (0x6539D0). Named by behavior.
 	static bool BandJustEnded;
 
+	// Slot 46 (+0xB8; YRpp ConvertAction): sets the cursor for `action`
+	// (the action the selection would take) over `cell`, which is
+	// `shrouded` or not and holds `object` (or null). First, unknown_bool_11D0
+	// is cleared and a techno `object` is marked hovered over
+	// (IsMouseHovering), unless it is a building of an InvisibleInGame type
+	// or the game is in Armageddon mode. In planning mode a moved waypoint
+	// (unknown_11BC) is put on the centre of a usable cell without a
+	// planning waypoint, at the ground's height there (a bridge head's
+	// cell one bridge higher). Over a planning waypoint the moves (1, 2)
+	// become 0x2D, the attacks (5, 6) 0x31 and 3, 9, 0xB 0x32. The mouse
+	// palette's colour 1 is saved (SavedMouseColor) the first time; then
+	// its colours 1 to 8 become those of a planning path's colours
+	// (ColorMouseForPath): the house's selected path for 0x2A, 0x2B and
+	// 0x2F; the waypoint's path for 0x2C to 0x2E and 0x31 to 0x33 (made the
+	// selected one outside planning mode); otherwise the first colours,
+	// the selected path forgotten outside planning mode. The action
+	// passes through 0x70F0B0 (Seam::sub_70F0B0), then picks the cursor
+	// (slot 18, `miniMap` passed on) by the two tables of the definition,
+	// one for a shrouded cell and one for a clear one. The answer is the
+	// cursor's (SetCursor), or true for 0x1C on a clear cell, which sets
+	// none.
+	bool ConvertAction(CellStruct const & cell, bool shrouded, ObjectClass * object, int action, bool miniMap);
+
+	// (?) Colours 1 to 8 of the mouse palette (WWMouseClass::MousePalette's
+	// PaletteData) become the eight WAYPOINT.PAL colours of planning path
+	// `pathIndex` (path % 12 times 8 on; -1 the first eight), packed
+	// for the display (Drawing::RGB_To_Int). Named by behavior; a static
+	// function in the executable (TacticalClass's planning-path drawing,
+	// 0x6DAD60, calls it; ConvertAction has it in line).
+	static void ColorMouseForPath(int pathIndex);
+
+	// Slot 48 (+0xC0; YRpp LeftMouseButtonUp): the left button went up
+	// over `cell` (at `coords`, not read) holding `object`, the selection
+	// to take `action`. An object the player cannot see (slot 26 answers 5)
+	// counts as none in a started, active game outside Armageddon mode.
+	// - While a building is being placed (CurrentBuilding): over a building
+	//   type, PlacementNearBase is worked out again at the cell plus the
+	//   foundation's top-left offset (PassesProximityCheck), and set when
+	//   `object` is a building that can take the type as an upgrade. Unless
+	//   both PlacementNearBase and PlacementUnshrouded hold, EVA says
+	//   EVA_CannotDeployHere and that is all. Otherwise a Place event (the
+	//   object's kind, the type's index, naval for a Naval techno type, the
+	//   offset cell) is queued, the sidebar's tab object is cleared (for a
+	//   building), and outside Armageddon mode the placement state moves
+	//   to the copies, the copy's foundation becomes the type's (with its
+	//   bib), the foundation is dropped and the placement is forgotten.
+	// - Otherwise a selection band being dragged ends: the view redraws
+	//   (Redrawing), without the shift key (0x10) everything is deselected
+	//   when the band holds something selectable (or else the click goes
+	//   on as below), the band selects (0x6D9FF0 with SelectBandObject),
+	//   the selection timer starts (TechnoClass::StartTimer_B0EA80), the
+	//   default cursor is set, and BandJustEnded. Then by action: 8 over an
+	//   object while the first selected object's house is the player's
+	//   toggles the object's selection (or, selecting by type, its type's)
+	//   and orders the selection; 8 otherwise counts as 7; 7 and 0 select
+	//   `object` (0 only one that can be selected and is not), unless it is
+	//   another house's building fully faded (Translucency 15) the player's
+	//   sensors do not see, deselecting everything first and setting the
+	//   default cursor. 0x3D selects the beacon at the cell's centre; the
+	//   sidebar and special actions (8, 0xA, 0xC to 0xF, 0x14, 0x21, 0x22,
+	//   0x25 to 0x29, 0x3A, 0x3C, 0x41 to 0x46, 0x48) and the others the
+	//   planning checks (0x639040, 0x639130) allow order the selection
+	//   (OrderSelection) and start the selection timer, then: 0x21 queues
+	//   a power toggle for a building, 0x3C places a beacon (not for an
+	//   observer) and leaves the beacon mode, 0xA queues a repair of a
+	//   building, 0xD the sale of a unit or aircraft, 0xC the sale of the
+	//   object or else the cell; and a superweapon whose Action is the
+	//   action is fired at the cell (SpecialPlace). unknown_bool_11D0 is
+	//   cleared after the clicks, and Game::SelectionCommandFlag on every
+	//   way out (0x731CF0). `miniMap` goes to the cursor calls.
+	void LeftMouseButtonUp(CoordStruct const & coords, CellStruct const & cell, ObjectClass * object, int action,
+		bool miniMap);
+
+	// (?) Every selected object takes the order at `cell` (first moved
+	// into the usable area, MapClass::ClampToUsableArea), outside
+	// Armageddon mode: each is told the planning waypoint there (path and
+	// index; -1 and 0 without one) through slot 105, and a foot's
+	// unknown_bool_430 is cleared. Then, with `object`, each clicks it
+	// (ObjectClickedAction with its MouseOverObject action); else for
+	// `action` 1, 0x33 and 2 each clicks the cell (CellClickedAction with
+	// its MouseOverCell action, the cell as both cells), for any other
+	// action with (-1, -1) as the second cell. MoveFeedback is off after
+	// each order and on at the end. Named by behavior.
+	void OrderSelection(ObjectClass * object, CellStruct cell, int action);
+
+	// (?) The selection band's handler for each object inside it: an object
+	// of a house the player controls that can be selected, now, and is not
+	// in limbo is selected (slot 83); when that worked, MoveFeedback is
+	// turned off. A function taking the object in ECX in the executable.
+	// Named by behavior.
+	static void SelectBandObject(ObjectClass * object);
+
 	// Slot 45 (+0xB4; YRpp LeftMouseButtonClick; MouseClass keeps it): the
 	// left button went down at `point` (in view pixels). With no sidebar
 	// cursor mode (repair, power toggle, sell), no superweapon being aimed
@@ -374,6 +467,13 @@ public:
 	bool PlanningMode = false;                          // +0x11B3
 	bool PlaceBeaconMode = false;                       // +0x11B4
 	int CurrentSWTypeIndex = -1;                        // +0x11B8  (?) a superweapon type being aimed, -1 for none (the constructor's -1; not Unsorted::CurrentSWType)
+	// YRpp's name (a DWORD there): (?) the planning waypoint being moved;
+	// ConvertAction puts it on the cell under the mouse in planning mode.
+	WaypointClass * unknown_11BC = nullptr;             // +0x11BC
+	// (?) The mouse palette's colour 1 as ConvertAction first found it
+	// (red, green, blue: YRpp's unknown_bool_11CC, 11CD and 11CE); all
+	// three zero until then.
+	ColorStruct SavedMouseColor{};                      // +0x11CC
 	bool DraggingRectangle = false;                     // +0x11CF  YRpp's name: a selection band is being dragged
 	bool unknown_bool_11D0 = false;                     // +0x11D0  YRpp's name: a band may start (LeftMouseButtonClick)
 	Point2D unknown_11D4{};                             // +0x11D4  YRpp's name: (?) where the band started
@@ -464,4 +564,23 @@ public:
 	// 0x72FC60, the upper range's, not converted: MERGE). Only its
 	// height (+0xC) is read here. Named by behavior.
 	static RectangleStruct * BottomStripRect;
+
+	// (?) Named after its log line ("Set_View_Dimensions"): the battlefield
+	// becomes `view` (DSurface::ViewBounds). With a tactical view, the view
+	// takes the rectangle (TacticalClass::SetViewBound) and, the mouse
+	// hidden (slot 3) meanwhile, the depth and alpha buffers are deleted
+	// and made again at its size (ZBuffer's word at +0x24 set to 0x8000
+	// again); the mouse is shown again (slot 4). Then the sidebar is laid
+	// out again (SidebarClass::InitGUI on the map object), the rectangle is
+	// copied to ViewBoundsCopy, the game's tooltips (when there is a
+	// manager) get tip 500 over it again (removed, then added with no
+	// text), and the message list is set up at its top left (3 pixels in,
+	// 6 messages of 98 characters, 14 high, no typed line, overflow 20 to
+	// 98, 6 pixels narrower) with its width. Reads nothing of `this`; a
+	// thiscall on the map object. The log lines (0x4068E0) are dropped.
+	void Set_View_Dimensions(RectangleStruct * view);
+
+	// (?) 0x8A0704: a copy of the battlefield's rectangle Set_View_Dimensions
+	// keeps; nothing converted reads it. Named by behavior.
+	static RectangleStruct ViewBoundsCopy;
 };

@@ -87,3 +87,103 @@ unsigned CellClass::GetColour(bool * flag, bool terrainOnly)
 	}
 	return static_cast<unsigned>(colors[0]) << 16 | colors[1];
 }
+
+#include "animtype/animtypeclass.h"
+#include "color/colorstruct.h"
+#include "graphics/shpstruct.h"
+#include "overlay/overlayclass.h"
+#include "scenario/scenarioclass.h"
+#include "theater/theater.h"
+
+// gamemd 0x47C060 CellClass::GetRadarColors(ColorStruct *, ColorStruct *) (?)
+void CellClass::GetRadarColors(ColorStruct * left, ColorStruct * right)
+{
+	// A tree.
+	if (FindObjectOfType(AbstractType::Terrain, false) != nullptr) { // 0x24
+		*left = ColorStruct{0xC8, 0xC8, 0xA0};
+		*right = ColorStruct{0xC8, 0xC8, 0xA0};
+		return;
+	}
+	// A bridge head: frame 0 of the bridge overlay.
+	if ((Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) { // +0x140, 0x100
+		ColorStruct color;
+		ColorStruct const * const frame = OverlayTypeClass::ArrayItems[0x18]->GetFrameColor(&color, 0); // 0xA83D84 + 0x60
+		*left = *frame;
+		*right = *frame;
+		return;
+	}
+
+	int const tileIndex = IsoTileTypeIndex; // +0x38
+	int const overlay = OverlayTypeIndex;    // +0x44
+	// Quirk kept: meant to pass over the overlays 0x64, 0x65, 0xE7 and
+	// 0xE8 as well, the test compares 0x64 / 0x65 with -1, 0xE7 and 0xE8
+	// (never equal), so only -1 and 0xEF reach the ground.
+	if (overlay != -1 && overlay != 0xEF) {
+		OverlayTypeClass * const type = OverlayTypeClass::ArrayItems[overlay];
+		if (!type->Tiberium) { // +0x2A9
+			// The low bridges show frame 1.
+			bool const lowBridge = (overlay >= 0x4A && overlay <= 0x63) || (overlay >= 0xCD && overlay <= 0xE6);
+			ColorStruct color;
+			ColorStruct const * const frame = type->GetFrameColor(&color, lowBridge ? 1 : OverlayData); // +0x11E
+			*left = *frame;
+			*right = *frame;
+			return;
+		}
+		if (type->CellAnim != nullptr) { // +0x29C
+			ColorStruct color;
+			ColorStruct const * const pixel = type->CellAnim->GetImage()->GetColor(&color, OverlayData); // slot 39
+			*left = *pixel;
+			*right = *pixel;
+			return;
+		}
+		if (OverlayClass::GetTiberiumType(overlay) != -1) {
+			*left = ColorStruct{0xAA, 0xAA, 0x82};
+			*right = ColorStruct{0xAA, 0xAA, 0x82};
+			return;
+		}
+	}
+
+	// The ground: the tile's variant as GetColour picks it.
+	ColorStruct const missing{0x3C, 0x3C, 0x3C};
+	int const listed = tileIndex == 0xFFFF ? IsometricTileTypeClass::ClearTile : tileIndex; // 0xAA10B0
+	// Deliberate change: a tile index outside the array (the executable
+	// reads whatever lies there) shows as a missing piece.
+	if (listed < 0 || listed >= IsometricTileTypeClass::Array.Count) {
+		*left = missing;
+		*right = missing;
+		return;
+	}
+	IsometricTileTypeClass * const tile = IsometricTileTypeClass::Array.Items[listed]; // 0xA8ED2C
+	int variant = 0;
+	if (tileIndex == 0xFFFF) {
+		variant = GetTileVariant(IsometricTileTypeClass::ClearTile, tile->VariantCount); // +0x2F0
+	} else if (tile->VariantCount > 1) {
+		if (tile->GetCellFlag4(static_cast<unsigned char>(SubTileIndex))) { // +0x11A
+			variant = static_cast<int>((Flags >> 13) & 1);
+		} else {
+			variant = GetTileVariant(tileIndex, tile->VariantCount);
+		}
+	}
+	IsometricTileTypeClass * const shown = tile->GetVariant(variant);
+	if (shown->Image == nullptr && shown->DemandLoad) { // +0xA4, +0x2F4
+		shown->HasTileFile();
+	}
+	// Deliberate change: no file (the executable reads the piece through
+	// null) or a piece past the file's cells shows as a missing piece.
+	IsoTileFile const * const file = reinterpret_cast<IsoTileFile const *>(shown->Image);
+	int const piece = static_cast<unsigned char>(SubTileIndex);
+	IsoTileCellImage const * const cell
+		= file != nullptr && piece < file->CellsAcross * file->CellsDown ? file->Cell(piece) : nullptr;
+	if (cell == nullptr) {
+		*left = missing;
+		*right = missing;
+		return;
+	}
+	ColorStruct const first{cell->FirstColor[0], cell->FirstColor[1], cell->FirstColor[2]}; // +0x2B
+	ColorStruct scaled;
+	ScaleColor(&scaled, &first, Theater::Array[ScenarioClass::Instance->Theater].RadarTerrainBrightness); // 0x7E1BD0; +0x1258
+	ColorStruct const halved{static_cast<unsigned char>(scaled.R >> 1), static_cast<unsigned char>(scaled.G >> 1),
+		static_cast<unsigned char>(scaled.B >> 1)};
+	*left = halved;
+	*right = halved;
+}

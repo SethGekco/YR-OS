@@ -68,6 +68,14 @@ public:
 	// and the +0x38 pointer are cleared in every case.
 	void LetGo();
 
+	// (?) `techno` is going away (TechnoClass::PointerExpired asks the
+	// owner's weapon): the owner itself lets its target go (LetGo, then
+	// Target cleared) when there is one; the target is forgotten with
+	// the links, SourceSW and the +0x38 pointer, and the owner (when
+	// there is one) enters idle mode (slot 289 with false, true). Named by
+	// behavior.
+	void ForgetTechno(TechnoClass * techno);
+
 	// Detach without the owner's idle mode: the target is released when
 	// there is one, and each neighbour forgets this weapon and detaches
 	// itself (which does send its own owner idle).

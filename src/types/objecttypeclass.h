@@ -252,6 +252,14 @@ public:
 	// and the four caches drop their tables.
 	void LoadVoxel();
 
+	// (?) Named by behavior. For a UnitType with a shape (slot 39) and
+	// Turret: "%sTUR" and "%sBARL" of ImageFile into TurretVoxel and
+	// BarrelVoxel, each only when its ".VXL" file exists: the old body is
+	// deleted and the new one made; when it loaded, the old motion is
+	// deleted, ".HVA" made and scaled by the body's first section. A body
+	// that failed stays (its old motion too).
+	void LoadTurretVoxels();
+
 	// (?) Named by behavior. Charger turret `index`: "%sTUR" (index 0) or
 	// "%sTUR%d" of `imageFile`, ".VXL" and ".HVA". False when the body
 	// file does not exist (nothing changes) or when either part fails to

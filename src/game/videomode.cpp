@@ -1,10 +1,13 @@
 // The switch of the game's window and display mode (wave 15a): see
 // Game::ChangeVideoMode in game/game.h.
 #include "game/game.h"
+#include "game/videomode.h"
 
 #include "convert/convertclass.h"
 #include "convert/palettefade.h"
 #include "display/displayclass.h"
+#include "drawing/videomodeset.h"
+#include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
@@ -32,7 +35,7 @@ void DeleteSurface(Surface *& slot)
 }
 
 // The mouse made anew, the block the executable carries twice inline:
-// operator new(0x98) and the constructor (0x7B8730, a seam) on the primary
+// operator new(0x98) and the constructor (0x7B8730) on the primary
 // surface and the game window; the cursor shapes (MOUSE.SHA, 0x82604C,
 // not as a shape file) become the cursor at frame 0, hot spot (0, 0)
 // (slot 1); the map's cursor is reset (MouseClass 0x5BDA80 and 0x5BDC80,
@@ -41,7 +44,7 @@ void DeleteSurface(Surface *& slot)
 // mouse not shown (the original calls through null).
 void MakeMouse()
 {
-	WWMouseClass::Instance = Seam::WWMouseClass_Create(DSurface::Primary, Game::hWnd); // 0x887640; 0x887308, 0xB73550
+	WWMouseClass::Instance = new WWMouseClass(DSurface::Primary, Game::hWnd); // 0x887640; 0x887308, 0xB73550; 0x7B8730
 	void * const shapes = MixFileClass::Retrieve("MOUSE.SHA", false); // 0x5B40B0
 	if (shapes != nullptr && WWMouseClass::Instance != nullptr) {
 		Point2D const hotSpot{0, 0};
@@ -54,7 +57,79 @@ void MakeMouse()
 	}
 }
 
+bool HasArea(RectangleStruct const * rect)
+{
+	return rect->Width > 0 && rect->Height > 0; // +0x08, +0x0C
+}
+
+// operator new(0x24) and the constructor (0x4BA5A0). The original stores
+// a failed allocation (null) and calls slot 6 through it; here new does
+// not answer null.
+Surface * MakeSurface(RectangleStruct const * rect, bool system, bool video)
+{
+	return new DSurface(rect->Width, rect->Height, system, video);
+}
+
+// A new surface filled with 0 (slot 6, +0x18).
+Surface * MakeFilledSurface(RectangleStruct const * rect, bool system, bool video)
+{
+	Surface * const surface = MakeSurface(rect, system, video);
+	surface->Fill(0);
+	return surface;
+}
+
+bool InVideoRam(Surface * surface)
+{
+	return static_cast<DSurface *>(surface)->IsInVideoRam; // +0x19
+}
+
 } // namespace
+
+bool Game::VideoBackBuffer = true; // 0x840A6C
+
+// gamemd 0x533FD0 Game::Allocate_Surfaces(RectangleStruct *, RectangleStruct *, RectangleStruct *, RectangleStruct *, bool)
+bool Game::Allocate_Surfaces(RectangleStruct * hidden, RectangleStruct * composite, RectangleStruct * tile,
+	RectangleStruct * sidebar, bool flag)
+{
+	// The log lines (0x4068E0; each surface's size and "VRAM" or "SYSTEM
+	// MEMORY") are compiled out and dropped.
+	DeleteSurface(DSurface::Alternate); // 0x887310, slot 0 with 1
+	DeleteSurface(DSurface::Hidden);    // 0x88730C
+	DeleteSurface(DSurface::Composite); // 0x88731C
+	DeleteSurface(Game::TileSurface);   // 0x8872FC
+	DeleteSurface(DSurface::Sidebar);   // 0x887300
+	bool const backBufferInSystem = !VideoBackBuffer;
+	bool const sidebarInSystem = !GameOptionsClass::Instance.AllowVRAMSidebar; // 0xA8EB96, +0x36
+
+	if (flag && HasArea(hidden)) {
+		DSurface::Hidden = MakeFilledSurface(hidden, false, false);
+	}
+	if (HasArea(composite)) {
+		DSurface::Composite = MakeFilledSurface(composite, backBufferInSystem, true);
+	}
+	if (HasArea(tile)) {
+		Game::TileSurface = MakeFilledSurface(tile, backBufferInSystem, true);
+	}
+	// One in video memory and the other not: both again in system memory,
+	// not filled (the old ones deleted, not nulled first).
+	if (DSurface::Composite != nullptr && Game::TileSurface != nullptr
+		&& InVideoRam(DSurface::Composite) != InVideoRam(Game::TileSurface)) {
+		delete DSurface::Composite;
+		delete Game::TileSurface;
+		DSurface::Composite = MakeSurface(composite, true, true);
+		Game::TileSurface = MakeSurface(tile, true, true);
+	}
+	if (HasArea(sidebar)) {
+		DSurface::Sidebar = MakeFilledSurface(sidebar, sidebarInSystem, false);
+	}
+	if (!flag && HasArea(hidden)) {
+		DSurface::Hidden = MakeFilledSurface(hidden, false, false);
+	}
+	if (HasArea(hidden)) {
+		DSurface::Alternate = MakeFilledSurface(hidden, true, false);
+	}
+	return true;
+}
 
 // gamemd 0x560BF0 Game::ChangeVideoMode(int, int) (?)
 bool Game::ChangeVideoMode(int width, int height)
@@ -84,7 +159,7 @@ bool Game::ChangeVideoMode(int width, int height)
 			WWMouseClass::Instance = nullptr;
 		}
 		DeleteSurface(DSurface::Primary); // 0x887308
-		if (!Seam::Set_Video_Mode(Game::hWnd, width, height, 16)) { // 0x4A42F0
+		if (!Set_Video_Mode(Game::hWnd, width, height, 16)) { // 0x4A42F0
 			DSurface::Primary = Seam::DSurface_Create_Primary(nullptr); // 0x4BA770
 			MakeMouse();
 			return false;
@@ -116,7 +191,7 @@ bool Game::ChangeVideoMode(int width, int height)
 	RectangleStruct composite{0, 0, view.Width, windowHeight};
 	RectangleStruct tile{0, 0, view.Width, windowHeight};
 	RectangleStruct sidebar{0, 0, 168, windowHeight}; // the sidebar's width, 0x7F5BF8
-	Seam::Allocate_Surfaces(&DSurface::WindowBounds, &composite, &tile, &sidebar, false); // 0x533FD0
+	Game::Allocate_Surfaces(&DSurface::WindowBounds, &composite, &tile, &sidebar, false); // 0x533FD0
 	DSurface::Temp = DSurface::Hidden; // 0x887314
 	ConvertClass::RepackAll(redRight, redLeft, greenRight, greenLeft, blueRight, blueLeft); // 0x491100
 
@@ -127,7 +202,7 @@ bool Game::ChangeVideoMode(int width, int height)
 	}
 
 	RectangleStruct viewCopy = view;
-	Seam::DisplayClass_Set_View_Dimensions(&DisplayClass::Instance, &viewCopy); // 0x4A8960
+	DisplayClass::Instance.Set_View_Dimensions(&viewCopy); // 0x4A8960
 	OwnerDraw::RelayoutFrame(Drawing::RenderWidth, Drawing::RenderHeight); // 0x72E1B0
 	Seam::TabClass_sub_6D03A0(&TabClass::Instance); // 0x6D03A0
 	TabClass::Instance.Activate(1); // 0x6D04F0, called directly

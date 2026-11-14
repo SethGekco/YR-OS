@@ -95,6 +95,9 @@ public:
 	// &HeaderData[index]; the index is not checked.
 	VoxelSectionHeader * leaSectionHeader(int index) const;
 
+	// (?) The file was read: Initialized clear. Named by behavior.
+	bool IsLoaded() const;
+
 	// YRpp's name; the constructor sets it when the file could not be read.
 	bool Initialized;                 // +0x00
 	unsigned CountHeaders;            // +0x04

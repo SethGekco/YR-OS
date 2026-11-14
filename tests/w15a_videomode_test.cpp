@@ -7,7 +7,7 @@
 // The display mode switch (wave 15a): Game::ChangeVideoMode and the small
 // callees converted with it (Wait_Blit, WWMouseClass::Calc_Confining_Rect,
 // the dialog stack's top and the dialog below, OwnerDraw::FreeCacheSurface).
-// Its six unconverted callees are seams recorded by tests/w15a_videostage.h,
+// Its unconverted callees are seams recorded by tests/w15a_videostage.h,
 // which also stands in for the window calls; the converted ones (the
 // shifts, TacticalClass::ViewBounds, ConvertClass::RepackAll, the frame's
 // layout, TabClass::Activate, SidebarClass::InitGUI, MapClass::RedrawSidebar,
@@ -25,6 +25,7 @@
 #include "game/gameoptionsclass.h"
 #include "mix/mixfileclass.h"
 #include "platform/ddrawpalette.h"
+#include "platform/mouse.h"
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
 #include "w13s_ddraw.h"
@@ -310,16 +311,26 @@ void TestFullScreen()
 	stage.OnPrimary = [] { Set555(); };
 	DisplayClass::Instance.MouseCursorLastIndex = 7;
 	MapCursor cursor(false, 5);
+	WWMouseClass * const old = WWMouseClass::Instance;
+	Platform::Mouse_CursorDisplayCount = 0;
 
 	bool const answer = Game::ChangeVideoMode(1024, 768);
 	Check("full screen: true", answer);
+	// The new mouse is a real WWMouseClass (its constructor, 0x7B8730, is
+	// real since wave 15b): its shows are not in Order.
+	// Set_Video_Mode and Set_View_Dimensions (0x4A42F0 and 0x4A8960) are
+	// real since wave 15b: the mode is seen at SetDisplayMode, the view by
+	// what it sets.
 	Check("full screen: the order of the calls", Order == std::vector<std::string>{"hide", "mouse deleted",
-		"Set_Video_Mode", "SetWindowPos", "Create_Primary", "Allocate_Surfaces", "new mouse", "show",
-		"Set_View_Dimensions", "tab layout", "show"});
-	Check("full screen: the old mouse deleted, a new one made", CountingMouse::Deleted == 1 && stage.MiceMade == 1);
-	Check("full screen: the mode, 16 bits, in the game window", stage.ModeSets == 1
-		&& stage.ModeWindow == &WindowStandIn && stage.ModeSize.X == 1024 && stage.ModeSize.Y == 768
-		&& stage.ModeBits == 16);
+		"SetDisplayMode", "SetWindowPos", "Create_Primary", "Allocate_Surfaces", "tab layout"});
+	WWMouseClass * const made = WWMouseClass::Instance;
+	Check("full screen: the old mouse deleted, a new one made", CountingMouse::Deleted == 1 && made != nullptr
+		&& made != old && dynamic_cast<CountingMouse *>(made) == nullptr);
+	// The window Set_Video_Mode is given is never read; the DirectDraw
+	// object in place (the stage's) is used, so no cooperative level.
+	Check("full screen: the mode, 16 bits, on the DirectDraw object", stage.ModeSets == 1
+		&& stage.ModeObject == &stage.Surfaces && stage.ModeSize.X == 1024 && stage.ModeSize.Y == 768
+		&& stage.ModeBits == 16 && Drawing::RenderBitsPerPixel == 16);
 	Check("full screen: the window bounds", Is(DSurface::WindowBounds, 0, 0, 1024, 768));
 	Check("full screen: six surfaces deleted", CountedSurface::Deleted == 6);
 	Check("full screen: the window sized, not moved", stage.PosWindow == &WindowStandIn && stage.PosAfter == nullptr
@@ -328,27 +339,34 @@ void TestFullScreen()
 		&& stage.PrimaryBackBuffer == nullptr && DSurface::Primary != nullptr);
 	// The battlefield: 1024 - 168 wide beside the sidebar (left 168), 768 -
 	// 32 high.
-	Check("full screen: the surfaces asked for", stage.Allocations == 1
-		&& stage.AllocHiddenRect == &DSurface::WindowBounds && Is(stage.AllocComposite, 0, 0, 856, 768)
-		&& Is(stage.AllocTile, 0, 0, 856, 768) && Is(stage.AllocSidebar, 0, 0, 168, 768) && !stage.AllocFlag);
+	// Allocate_Surfaces (0x533FD0, converted in wave 15b) with the window
+	// bounds as Hidden's size and the flag clear (Hidden after Sidebar).
+	Check("full screen: the surfaces made", stage.Allocations == 1
+		&& Is(stage.AllocHidden, 0, 0, 1024, 768) && Is(stage.AllocComposite, 0, 0, 856, 768)
+		&& Is(stage.AllocTile, 0, 0, 856, 768) && Is(stage.AllocSidebar, 0, 0, 168, 768)
+		&& DSurface::Hidden->Width == 1024 && DSurface::Alternate->Height == 768
+		&& DSurface::Composite->Width == 856 && Game::TileSurface->Height == 768 && DSurface::Sidebar->Width == 168);
 	Check("full screen: Temp is Hidden", DSurface::Temp == DSurface::Hidden && DSurface::Hidden != nullptr);
 	Check("full screen: repacked from the old shifts", pixels[0] == 0x7C00 && pixels[1] == 0x03E0
 		&& pixels[2] == 0x001F);
-	Check("full screen: a new mouse on the new primary in the game window", stage.MiceMade == 1
-		&& stage.MouseSurface == DSurface::Primary && stage.MouseWindow == &WindowStandIn
-		&& WWMouseClass::Instance == stage.Mouse);
-	Check("full screen: the cursor shapes at frame 0, hot spot 0, 0", stage.Mouse->CursorsSet == 2
-		&& stage.Mouse->FirstImage == static_cast<void *>(shapes.Bytes) && stage.Mouse->FirstFrame == 0
-		&& stage.Mouse->FirstHotSpot.X == 0 && stage.Mouse->FirstHotSpot.Y == 0);
-	// The map's cursor 0 given again (DisplayClass::SetCursor, 0x5BDA80:
-	// not shown yet, so the mouse gets the map's shape at the cursor's
-	// frame); UpdateCursor (0x5BDC80) after it finds it shown already.
+	// The client area (the stage's 640 x 480 at the origin) confines it.
+	Check("full screen: a new mouse on the new primary in the game window", made != nullptr
+		&& made->DrawSurface == DSurface::Primary && made->Window == &WindowStandIn
+		&& Is(made->ConfiningRect, 0, 0, 640, 480) && WWMouseClass::ActiveMouse == made && !made->Captured);
+	// The cursor shapes (frame 0, hot spot 0, 0) come first; the map's
+	// cursor 0 given again (DisplayClass::SetCursor, 0x5BDA80: not shown
+	// yet, so the mouse gets the map's shape at the cursor's frame);
+	// UpdateCursor (0x5BDC80) after it finds it shown already.
 	Check("full screen: the map's cursor reset", DisplayClass::Instance.MouseCursorLastIndex == 0
-		&& DisplayClass::Instance.MouseCursorIndex == 0 && stage.Mouse->LastImage == &MapShape
-		&& stage.Mouse->LastFrame == DisplayClass::Cursors[0].Frame);
-	Check("full screen: shown twice", stage.Mouse->Shows == 2 && stage.Mouse->Hides == 0);
-	Check("full screen: the view set on the map", stage.ViewsSet == 1 && stage.ViewSelf == &DisplayClass::Instance
-		&& Is(stage.View, 168, 0, 856, 736));
+		&& DisplayClass::Instance.MouseCursorIndex == 0 && made != nullptr && made->Image == &MapShape
+		&& made->ImageFrameIndex == DisplayClass::Cursors[0].Frame);
+	// Made hidden once (RefCount -1, the system cursor's count down by
+	// one); the first show brings both back to 0, the second finds it shown.
+	Check("full screen: shown", made != nullptr && made->RefCount == 0 && Platform::Mouse_CursorDisplayCount == 0);
+	ToolTip tip;
+	Check("full screen: the view set on the map", Is(DSurface::ViewBounds, 168, 0, 856, 736)
+		&& Is(DisplayClass::ViewBoundsCopy, 168, 0, 856, 736) && stage.Tips.Find(500, &tip)
+		&& Is(tip.Bounds, 168, 0, 856, 736));
 	Check("full screen: the tab layer laid out", stage.TabLayouts == 1 && stage.TabSelf == &TabClass::Instance);
 	// SidebarClass::InitGUI ran on the new sidebar surface: the background
 	// gadget is its width.
@@ -381,26 +399,20 @@ void TestFullScreenFails()
 		RectangleStruct const bounds = DSurface::WindowBounds;
 		bool const answer = Game::ChangeVideoMode(1280, 1024);
 		Check("mode fails: false", !answer);
-		Check("mode fails: the calls", Order == std::vector<std::string>{"hide", "mouse deleted", "Set_Video_Mode",
-			"Create_Primary", "new mouse", "show"});
+		Check("mode fails: the calls", Order == std::vector<std::string>{"hide", "mouse deleted", "SetDisplayMode",
+			"Create_Primary"});
 		Check("mode fails: only the primary deleted, made again", CountedSurface::Deleted == 1
 			&& stage.PrimariesMade == 1 && DSurface::Primary != nullptr);
 		Check("mode fails: the window and the other surfaces left", Is(DSurface::WindowBounds, bounds.X, bounds.Y,
 			bounds.Width, bounds.Height) && stage.Allocations == 0 && DSurface::Composite != nullptr);
-		Check("mode fails: a new mouse with the cursor", WWMouseClass::Instance == stage.Mouse
-			&& stage.Mouse->CursorsSet == 1 && stage.Mouse->Shows == 1 && stage.MouseSurface == DSurface::Primary);
+		WWMouseClass * const made = WWMouseClass::Instance;
+		Check("mode fails: a new mouse with the cursor", made != nullptr && made != stage.Mouse
+			&& made->DrawSurface == DSurface::Primary && made->Image == static_cast<void *>(shapes.Bytes)
+			&& made->ImageFrameIndex == 0 && made->XY2.X == 0 && made->XY2.Y == 0 && made->RefCount == 0);
 	}
-	{
-		// No mouse can be made: no cursor, nothing shown (guards); the map's
-		// cursor is reset all the same.
-		Stage stage;
-		stage.ModeAnswer = false;
-		stage.MouseFails = true;
-		DisplayClass::Instance.MouseCursorLastIndex = 9;
-		bool const answer = Game::ChangeVideoMode(1280, 1024);
-		Check("mode fails, no mouse: false, no mouse", !answer && WWMouseClass::Instance == nullptr
-			&& stage.MiceMade == 1 && DisplayClass::Instance.MouseCursorLastIndex == 0);
-	}
+	// (A mouse that cannot be made, the case of MakeMouse's guards, was
+	// tested through the constructor's seam; the constructor is real since
+	// wave 15b.)
 }
 
 void TestWindowed()
@@ -427,12 +439,12 @@ void TestWindowed()
 	Check("windowed: true", answer);
 	Check("windowed: the order of the calls", Order == std::vector<std::string>{"hide", "GetWindowLong ex",
 		"GetMenu", "GetWindowLong style", "AdjustWindowRectEx", "MoveWindow", "Allocate_Surfaces",
-		"Set_View_Dimensions", "tab layout", "UpdateControlPosition", "UpdateControlPosition",
+		"tab layout", "UpdateControlPosition", "UpdateControlPosition",
 		"UpdateControlPosition", "show"});
 	Check("windowed: the bounds and the render size", Is(DSurface::WindowBounds, 0, 0, 1024, 600)
 		&& Drawing::RenderWidth == 1024 && Drawing::RenderHeight == 600);
 	Check("windowed: the mouse and the primary kept", CountingMouse::Deleted == 0 && WWMouseClass::Instance == mouse
-		&& stage.ModeSets == 0 && stage.PrimariesMade == 0 && stage.MiceMade == 0);
+		&& stage.ModeSets == 0 && stage.PrimariesMade == 0);
 	// Five surfaces and the two dialog pictures.
 	Check("windowed: the five surfaces and two pictures deleted", CountedSurface::Deleted == 7);
 	Check("windowed: the frame for the client area", stage.AdjustedFrom.Left == 0 && stage.AdjustedFrom.Top == 0

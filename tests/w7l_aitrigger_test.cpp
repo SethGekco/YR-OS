@@ -40,7 +40,9 @@ int main()
 	int const savedFrame = Unsorted::CurrentFrame;
 	Unsorted::CurrentFrame = 1000;
 
-	static HouseTypeClass country;
+	// Never freed: its destructor (0x512760, converted in wave 15b) tells
+	// the rules, put back to none at the end.
+	static HouseTypeClass & country = *new HouseTypeClass;
 	static HouseClass owner;
 	owner.Type = &country;
 	static HouseClass enemy;

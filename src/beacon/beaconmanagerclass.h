@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "runtime/structures.h"
 
 class BeaconClass;
 
@@ -40,6 +41,18 @@ public:
 	// `houseIndex`, or with -1 to any house; null when there is none.
 	// Named by behavior.
 	BeaconClass * SelectedBeacon(int houseIndex) const;
+
+	// (?) Selects the first beacon (house by house) less than 128 leptons
+	// from the point, as BeaconAt finds it: everything is deselected
+	// first (MapClass::UnselectAll), then the beacon gains flag 2. False
+	// when there is none (or no beacon was ever allocated). Named by
+	// behavior; DisplayClass::LeftMouseButtonUp calls it for action 0x3D.
+	bool SelectBeaconAt(int x, int y, int z);
+
+	// A beacon of house `houseIndex` at `coords` (YRpp's name and
+	// arguments; `houseBeaconId` -1 for the next free one). Not converted
+	// (a pending call).
+	void PlaceBeacon(int houseIndex, CoordStruct coords, int houseBeaconId);
 
 	BeaconClass * Beacons[8][3] = {};  // +0x00
 	int AllocatedCount = 0;            // +0x60

@@ -851,6 +851,33 @@ public:
 	// Named by behavior.
 	unsigned GetColour(bool * flag, bool terrainOnly);
 
+	// (?) The cell's two radar colours, of its left and its right half,
+	// into `left` and `right` (the radar's cell picture asks them; both
+	// are always the same colour):
+	//  - a terrain object (a tree) on the cell: (200, 200, 160);
+	//  - a bridge head: frame 0 of overlay type 0x18
+	//    (OverlayTypeClass::GetFrameColor);
+	//  - an overlay other than 0xEF: for one that is no ore, its frame
+	//    colour at frame 1 for the low bridges (0x4A..0x63, 0xCD..0xE6),
+	//    else at the cell's OverlayData; for ore with a CellAnim, that
+	//    animation's picture's colour at OverlayData (SHPStruct::GetColor);
+	//    for other ore that OverlayClass::GetTiberiumType knows,
+	//    (170, 170, 130). Quirk kept: the test meant to leave out the
+	//    overlays 0x64, 0x65, 0xE7 and 0xE8 compares 0x64 / 0x65 with -1,
+	//    0xE7 and 0xE8 and so never leaves anything out.
+	//  - otherwise the ground: the first colour of the cell's piece in the
+	//    tile file of the cell's tile (the clear tile for none; its variant
+	//    as GetColour picks it; the file read on demand), scaled by the
+	//    theater's RadarTerrainBrightness (ScaleColor) and halved; a piece
+	//    the file lacks is (60, 60, 60).
+	// Deliberate changes: a tile index (or ClearTile) outside
+	// IsometricTileTypeClass::Array and a tile with no file after the
+	// demand load (both read through bad pointers in the executable) give
+	// (60, 60, 60) as a missing piece does, and so does a piece outside the
+	// file's cells. The overlay index and ScenarioClass::Instance are not
+	// checked. Named by behavior.
+	void GetRadarColors(ColorStruct * left, ColorStruct * right);
+
 	// (?) Whether a building may stand on the cell as far as the ground
 	// goes: never on a ramp; not where a building stands already (the
 	// objects on the ground are looked through only while the game is

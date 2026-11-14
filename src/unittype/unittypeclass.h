@@ -43,6 +43,12 @@ public:
 	// ".SHP" (the image's pointer only says there was one). 0.
 	long Load(IStream * stream) override;
 
+	// Not game functions: TechnoTypeClass's image and the unit type's own
+	// fields at their offsets; AltImage travels as an id, which Load reads
+	// before it fetches the shape again.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source`, raised to the ground
 	// under it when it is below (MapClass::GetZPos).
 	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;

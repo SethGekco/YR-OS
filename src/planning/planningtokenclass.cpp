@@ -128,6 +128,31 @@ bool AllowsAction(int action)
 	return true;
 }
 
+// gamemd 0x639DA0 Planning::SelectionMode() (?)
+int SelectionMode()
+{
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) { // +0x14
+			return 2;
+		}
+		TechnoClass * const techno = static_cast<TechnoClass *>(object);
+		if (techno->CanUseWaypoint()) { // slot 303
+			continue;
+		}
+		AbstractType const kind = techno->WhatAmI(); // slot 11, asked twice
+		if (kind == AbstractType::Aircraft) {
+			return 0;
+		}
+		if (techno->WhatAmI() == AbstractType::Building) {
+			return 1;
+		}
+		return 2;
+	}
+	return -1;
+}
+
 // gamemd 0x63AC60 Planning::GetUnknownNode_AC4BF0() (?)
 PlanningNodeClass * GetUnknownNode_AC4BF0()
 {

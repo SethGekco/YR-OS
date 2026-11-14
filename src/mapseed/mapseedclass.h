@@ -17,6 +17,10 @@ public:
 	// copied in (LoadDescription's body, inlined).
 	MapSeedClass();
 
+	// Slot 0: LoadOptionsClass's destructor (0x558790, called), nothing of
+	// its own.
+	~MapSeedClass() override;
+
 	// Slot 1 (+0x04): reads the settings back from the file `name`:
 	// [RandomMap] Description into DescriptionBuffer (at most 0x80 units,
 	// TXT_RANDOM_MAP_DESCRIPTION's text when missing) and each setting

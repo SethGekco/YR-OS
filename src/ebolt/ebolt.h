@@ -5,8 +5,8 @@
 class UnitClass;
 
 // A Tesla bolt being drawn between two points (YRpp EBolt.h), 0x30 bytes.
-// Converted: the constructor, Fire, SetOwner, ClearOwner, GetSourceCoords
-// and the destructor (MERGE: Draw).
+// Converted: the constructor, Fire, SetOwner, ClearOwner, GetSourceCoords,
+// the destructor and Draw.
 class EBolt
 {
 public:
@@ -35,9 +35,13 @@ public:
 	// Forgets the owner and clears its ElectricBolt back-pointer.
 	void ClearOwner();
 
-	// (?) Draws the bolt from `from` to `to` in the display palette's
-	// colour `colorIndex` (with two lines beside it). Not converted yet:
-	// DrawAll calls it.
+	// (?) Draws the bolt from `from` to `to` on DSurface::Composite: a
+	// middle line in the display palette's colour 15 and two side lines in
+	// its colour `colorIndex`, each broken at points put halfway and moved
+	// by the game-wide generator (the first point also by six sine waves
+	// of Random), until the pieces are 64 leptons or shorter or eight
+	// halves wait (see the definition). The depth at `from` is lifted by
+	// unknown_18, at `to` by nothing. Nothing for a zero length.
 	void Draw(CoordStruct from, CoordStruct to, int colorIndex);
 
 	// (YRpp: DrawAll, named in a comment) Every bolt, from the last: a

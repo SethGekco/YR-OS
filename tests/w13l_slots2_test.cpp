@@ -15,7 +15,7 @@
 // VERIFIES 0x525680 (VectorClass<AnimTypeClass const *>::VectorClass(int, ...))
 // VERIFIES 0x525060 (VectorClass<AnimTypeClass const *>::operator=)
 // VERIFIES 0x525250 (DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(int, ...))
-// VERIFIES 0x5255F0 (DynamicVectorClass<AnimTypeClass const *> copy constructor)
+// VERIFIES 0x5255F0 (TypeList<AnimTypeClass const *> copy constructor)
 // VERIFIES 0x5253B0 (DynamicVectorClass<AnimTypeClass const *>::AddItem)
 // VERIFIES 0x466080 (VectorClass<CoordStruct>::~VectorClass)
 // VERIFIES 0x465E10 (VectorClass<CoordStruct>::operator==)

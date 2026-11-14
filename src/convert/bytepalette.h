@@ -43,5 +43,9 @@ namespace FileSystem {
 
 extern BytePalette TEMPERAT_PAL; // 0x885780
 extern BytePalette ISOx_PAL;     // 0xABBED0
+// (?) WAYPOINT.PAL's colours, each component times four (the loader at
+// 0x52BA60): eight colours for each of the twelve planning paths.
+// Named after the file; YRpp has no name for it.
+extern BytePalette WAYPOINT_PAL; // 0x885180
 
 } // namespace FileSystem

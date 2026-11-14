@@ -385,7 +385,7 @@ template VectorClass<AnimTypeClass const *>::VectorClass(int, AnimTypeClass cons
 template VectorClass<AnimTypeClass const *> & VectorClass<AnimTypeClass const *>::operator=(VectorClass<AnimTypeClass const *> const &);
 // gamemd 0x525250 DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(int, AnimTypeClass const * *) (as 0x477DB0)
 template DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(int, AnimTypeClass const * *);
-// gamemd 0x5255F0 DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<AnimTypeClass const *> const &) (as 0x4779E0)
+// gamemd 0x5255F0 TypeList<AnimTypeClass const *>::TypeList(TypeList<AnimTypeClass const *> const &) (as 0x4779E0)
 template DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<AnimTypeClass const *> const &);
 // gamemd 0x5253B0 DynamicVectorClass<AnimTypeClass const *>::AddItem(AnimTypeClass const * const &) (as 0x477EC0)
 template bool DynamicVectorClass<AnimTypeClass const *>::AddItem(AnimTypeClass const * const &);

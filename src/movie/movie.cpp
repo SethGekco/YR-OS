@@ -1,9 +1,23 @@
 #include "movie/movie.h"
 
+#include "audio/audiocontroller.h"
 #include "file/ccfileclass.h"
 #include "game/gameoptionsclass.h"
+#include "display/displayclass.h"
+#include "graphics/surface.h"
+#include "map/mapclass.h"
+#include "messagelist/messagelistclass.h"
+#include "movie/binkplayer.h"
 #include "movie/moviehandle.h"
-#include "runtime/pending.h"
+#include "movie/vqaclass.h"
+#include "movie/vqaplayer.h"
+#include "pending/seams_middle.h"
+#include "platform/stricmp.h"
+#include "radar/radarclass.h"
+#include "runtime/fpu.h"
+#include "session/sessionclass.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/wwmouseclass.h"
 
 #include <cstring>
 
@@ -37,11 +51,143 @@ MovieUnlockableInfo MovieUnlockableInfo::Soviet[9] = {
 	{nullptr, nullptr, 0},
 };
 
-// pending 0x5BED40 Game::PlayMovie(const char*, int, char, char, char, char)
+namespace {
+
+// The hidden surface cleared and shown, the mouse drawn
+// (GScreenClass::UpdatePrimarySurface with the mouse captured).
+void ShowClearedHidden()
+{
+	DSurface::Hidden->Fill(0); // 0x88730C; slot 6
+	DisplayClass::UpdatePrimarySurface(true, DSurface::Hidden, nullptr); // 0x4F4780
+}
+
+// The sound set-up around a movie: the music and announcer held
+// (HoldAudioForMovie's body in line), the effects paused, the primary
+// buffer at 44,100 Hz, 16 bits, two channels; and its undoing.
+void BeginMovieSound()
+{
+	Game::HoldAudioForMovie(); // 0x5BF580's body in line
+	Audio::PauseEffects(); // 0x406EA0
+	Seam::Audio_SetPrimaryFormat(0xAC44, 16, 2); // 0x40A7C0
+}
+
+void EndMovieSound()
+{
+	Seam::Audio_RestorePrimaryFormat(); // 0x40A850
+	Audio::ResumeEffects(); // 0x406EC0
+	Game::ResumeAudioAfterMovie(); // 0x5BF530's body in line
+}
+
+} // namespace
+
+bool Game::CanStretchBlit = false; // 0x8A0DEE
+
+// gamemd 0x5BED40 Game::PlayMovie(const char*, int, char, char, char, char)
 void Game::PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, char stretchMovie, char useHiddenSurface2,
 	char setState1)
 {
-	Pending::Call<void>(0x5BED40, name, queueTheme, useHiddenSurface1, stretchMovie, useHiddenSurface2, setState1);
+	char file[0x100]{}; // the file name found (the original's stack buffer)
+	if (!FindMovieFile(name, file, 1)) { // 0x5C0640
+		return;
+	}
+	if (SessionClass::Instance.GameMode != 0) { // 0xA8B238
+		return;
+	}
+	InputManagerClass::Instance->DoSomething(); // 0x54F720 on 0x87F770, unchecked
+	char const * const extension = std::strrchr(file, '.'); // 0x7C8DF0
+	if (extension != nullptr && Platform_Stricmp(extension, ".BIK") == 0) { // 0x7C8D20, 0x82D9CC
+		// The log line (0x4068E0, 0x82D9B4) is dropped.
+		WWMouseClass::Instance->HideCursor(); // 0x887640; slot 3
+		if (useHiddenSurface2 != 0) {
+			ShowClearedHidden();
+		}
+		BinkPlayer player(file); // 0x432690
+		if (setState1 == 1) {
+			player.CannotSkip = true; // +0x00
+		}
+		BeginMovieSound();
+		player.Play(); // 0x432C70
+		EndMovieSound();
+		if (useHiddenSurface1 == 1) {
+			ShowClearedHidden();
+		}
+		InputManagerClass::Instance->DoSomething();
+		WWMouseClass::Instance->ShowCursor(); // slot 4
+		MapClass::Instance.RedrawSidebar(2); // 0x87F7E8; 0x4F42F0
+		return; // ~BinkPlayer (0x432700)
+	}
+	InputManagerClass::Instance->DoSomething();
+	// The voice volume (a float) times 255.0 (0x7EAA50): exact in 53 bits.
+	int const volume = FPU::Ftol(static_cast<double>(GameOptionsClass::Instance.VoiceVolume) * 255.0); // 0xA8EB9C
+	VQAPlayer * const player = VQAPlayer::Create(file, DSurface::Alternate, RectangleStruct{0, 0, 0, 0},
+		RectangleStruct{0, 0, 0, 0}, volume, 1); // 0x887310; 0x5BFAA0
+	if (player == nullptr) {
+		return;
+	}
+	if (player->Movie->GetWidth() < 0x140 && player->Movie->GetHeight() < 0xC8) { // 0x759F70, 0x759F80
+		VQAPlayer::Free(player); // 0x5BFF00
+		delete player;           // 0x5C01F0, 0x7C8B3D
+		return;
+	}
+	bool const stretch = stretchMovie == 1 && GameOptionsClass::Instance.StretchMovies; // 0xA8EB94 compared with 1
+	if (CanStretchBlit && stretch) { // 0x8A0DEE compared with 1
+		int const width = player->Source.Width;   // +0x2C
+		int const height = player->Source.Height; // +0x30
+		RectangleStruct const & window = DSurface::WindowBounds; // 0x886FB0
+		if (width < window.Width && height < window.Height) { // 0x886FB8, 0x886FBC
+			player->Area.Width = window.Width; // +0x3C
+			// fild/fidiv/fild/fmul under the game's chopping, then _ftol.
+			double const scale = FPU::Chop_Divide(static_cast<double>(window.Width), static_cast<double>(width));
+			player->Area.Height = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(height), scale)); // +0x40
+			player->Area.X = 0; // +0x34
+			player->Area.Y = (window.Height - player->Area.Height) / 2; // +0x38
+			// The log line (0x4068E0, 0x82D990) is dropped.
+		}
+	}
+	WWMouseClass::Instance->HideCursor();
+	if (useHiddenSurface2 != 0) {
+		ShowClearedHidden();
+	}
+	BeginMovieSound();
+	player->Play(true, queueTheme, false); // 0x5BFF60
+	EndMovieSound();
+	VQAPlayer::Free(player); // 0x5BFF00
+	delete player;           // 0x5C01F0, 0x7C8B3D
+	if (useHiddenSurface1 == 1) {
+		ShowClearedHidden();
+	}
+	WWMouseClass::Instance->ShowCursor();
+	MapClass::Instance.RedrawSidebar(2);
+	InputManagerClass::Instance->DoSomething();
+}
+
+void Game::ShowSubtitleLine(void * line)
+{
+	if (line == nullptr) {
+		return;
+	}
+	auto const * const fields = static_cast<MovieSubtitleLineFields const *>(line);
+	MessageListClass::Instance.AddMessage(nullptr, 0, fields->Text, 0, 0x4046, fields->Duration, false); // 0xA8BC60; 0x5D3BA0
+}
+
+// gamemd 0x5BF390 Game::PlayMovieInSidebar(int, bool) (?)
+void Game::PlayMovieInSidebar(int index, bool pauseGame)
+{
+	if (index < 0 || index >= MovieInfo::Array.Count) { // 0xABF3A0
+		return;
+	}
+	char const * const name = MovieInfo::Array.Items[index]; // 0xABF394
+	if (SessionClass::Instance.GameMode != 0) { // 0xA8B238
+		return;
+	}
+	MovieHandle * const movie = OwnerDraw::InitMovieHandle(name, DSurface::Sidebar, nullptr); // 0x887300; 0x5C07D0
+	if (movie == nullptr) {
+		return;
+	}
+	movie->SetPosition(RadarClass::Instance.unknown_11F0 - 3, RadarClass::Instance.unknown_11F4 - 1); // 0x8809D8, 0x8809DC; slot 6
+	movie->InitSubtitles(reinterpret_cast<void *>(&ShowSubtitleLine)); // slot 8; 0x5BF360
+	movie->State = pauseGame; // +0x04
+	InGameMovies.AddItem(movie); // in line; the movie is not freed when the list cannot grow
 }
 
 // gamemd 0x5BF260 Game::PlayMovieByIndex(int, int, char, char, char) (?)

@@ -109,15 +109,185 @@ template int VectorClass<EBolt *>::GetItemIndex(EBolt * const *) const;
 // gamemd 0x4C2C90 VectorClass<EBolt *>::GetItem(int) const
 template EBolt * VectorClass<EBolt *>::GetItem(int) const;
 
+#include "convert/convertclass.h"
 #include "drawing/clip.h"
 #include "graphics/surface.h"
-#include "runtime/pending.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
 #include "tactical/tacticalclass.h"
+#include "ui/shapebuttonclass.h"
 
-// pending 0x4C1F20 EBolt::Draw(CoordStruct, CoordStruct, int) (?)
+namespace {
+
+// One part of the bolt left to draw: its two ends, each three points (the
+// bolt's middle line, then its two side lines), the end toward the source
+// first, with the length, the spread and the depth lift of each end. The
+// executable keeps eight on the stack, 0x58 bytes each (built with
+// 0x4068F0).
+struct BoltPart
+{
+	CoordStruct Back[3];  // +0x00
+	CoordStruct Front[3]; // +0x24
+	int Length;           // +0x48
+	int Spread;           // +0x4C
+	int BackLift;         // +0x50
+	int FrontLift;        // +0x54
+};
+
+// The display palette's colour `index` (PALETTE_PAL, 0x87F6C4): a byte of
+// PaletteData on an 8-bit palette (BytesPerPixel 1), else a word.
+unsigned PaletteColor(int index)
+{
+	ConvertClass const * const palette = ShapeButtonClass::PalettePal;
+	if (palette->BytesPerPixel == 1) { // +0x04
+		return static_cast<unsigned char const *>(palette->PaletteData)[index]; // +0x174
+	}
+	return static_cast<unsigned short const *>(palette->PaletteData)[index];
+}
+
+// A line of the bolt on DSurface::Composite (0x88731C) through slot 13
+// (+0x34), cut to the view (0x886FA0), from `back` to `front`, each end's
+// depth its lift less the rise of its height, 2 nearer; the depth is not
+// written.
+void DrawBoltLine(CoordStruct const & back, CoordStruct const & front, int backLift, int frontLift, int colorIndex)
+{
+	Point2D backPoint{};
+	Point2D frontPoint{};
+	TacticalClass::Instance->CoordsToClient(&back, &backPoint);   // 0x887324; 0x6D2140
+	TacticalClass::Instance->CoordsToClient(&front, &frontPoint);
+	int const backDepth = backLift - TacticalClass::AdjustForZ(back.Z) - 2; // 0x6D20E0
+	int const frontDepth = frontLift - TacticalClass::AdjustForZ(front.Z) - 2;
+	unsigned const color = PaletteColor(colorIndex);
+	DSurface::Composite->DrawLineColor_AZ(&DSurface::ViewBounds, &backPoint, &frontPoint, color,
+		static_cast<unsigned>(backDepth), static_cast<unsigned>(frontDepth), false);
+}
+
+} // namespace
+
+// gamemd 0x4C1F20 EBolt::Draw(CoordStruct, CoordStruct, int) (?)
 void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
 {
-	Pending::Call<void>(0x4C1F20, this, from, to, colorIndex);
+	// The length of the bolt (0x41C230 makes the difference), the table
+	// root (0x4CAC40) truncated (0x7C5F00); the squares and their sum are
+	// exact for any distance on a map.
+	CoordStruct const span{from.X - to.X, from.Y - to.Y, from.Z - to.Z};
+	double const spanX = span.X;
+	double const spanY = span.Y;
+	double const spanZ = span.Z;
+	int length = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(spanX, spanX),
+		FPU::Chop_Multiply(spanZ, spanZ)), FPU::Chop_Multiply(spanY, spanY))));
+	if (length == 0) {
+		return;
+	}
+	// Past `bend` (102/256 of the length) the side lines start near the
+	// middle line's new point; the spread is 23/256 of the length.
+	int const bend = length * 102 >> 8;
+	int spread = length * 23 >> 8;
+
+	// The front starts at `to` (lift 0), the back at `from` (lift
+	// unknown_18). Each step puts a point halfway, moves it, keeps the half
+	// toward `to` for later and goes on toward `from`, until the part is
+	// 64 leptons or shorter or eight halves are kept; the part is drawn,
+	// and the last half kept is taken up again.
+	CoordStruct front[3] = {to, to, to};
+	CoordStruct back[3] = {from, from, from};
+	int frontLift = 0;
+	int backLift = unknown_18; // +0x18
+	BoltPart kept[8];
+	int keptCount = 0;
+	bool firstStep = true;
+	for (;;) {
+		while (length > 0x40 && keptCount < 8) {
+			CoordStruct middle[3];
+			for (int i = 0; i < 3; ++i) {
+				middle[i].X = (front[i].X + back[i].X) >> 1;
+				middle[i].Y = (front[i].Y + back[i].Y) >> 1;
+				middle[i].Z = (front[i].Z + back[i].Z) >> 1;
+			}
+			// The first point only: six waves, the sine (0x4CACB0) of
+			// Random * pi / (7 + i) times the spread, truncated, move all
+			// three points; their height also rises by the spread.
+			if (firstStep) {
+				firstStep = false;
+				double const reach = spread;
+				int wave[6];
+				for (int i = 0; i < 6; ++i) {
+					double const angle = FPU::Chop_Divide(FPU::Chop_Multiply(static_cast<double>(Random), // +0x1C
+						0x1.921fb54442d18p+1), static_cast<double>(i + 7)); // pi, 0x7E44D0
+					wave[i] = FPU::Ftol(FPU::Chop_Multiply(Math::sin(angle), reach)); // 0x7C5F00
+				}
+				int const rise = (wave[4] + spread * 2 + wave[2]) >> 1;
+				for (CoordStruct & point : middle) {
+					point.X += wave[3] + wave[0];
+					point.Y += wave[5] + wave[1];
+					point.Z += rise;
+				}
+			}
+			// The middle line's point moves by up to the spread (on a part
+			// of 128 leptons or less, by -2, 0 or 2 times it), X, Y, then Z
+			// (Randomizer::Global, 0x886B88; 0x65C7E0).
+			Randomizer & random = Randomizer::Global;
+			if (length <= 0x80) {
+				middle[0].X += random.RandomRanged(-1, 1) * spread * 2;
+				middle[0].Y += random.RandomRanged(-1, 1) * spread * 2;
+				middle[0].Z += random.RandomRanged(-1, 1) * spread * 2;
+			} else {
+				middle[0].X += random.RandomRanged(-spread, spread);
+				middle[0].Y += random.RandomRanged(-spread, spread);
+				middle[0].Z += random.RandomRanged(-spread, spread);
+			}
+			// The side lines' points: past the bend, the middle line's point
+			// moved by half a draw each (shifted, so toward minus infinity);
+			// otherwise their own points moved by a draw.
+			for (int side = 1; side < 3; ++side) {
+				if (length > bend) {
+					middle[side].X = middle[0].X + (random.RandomRanged(-spread, spread) >> 1);
+					middle[side].Y = middle[0].Y + (random.RandomRanged(-spread, spread) >> 1);
+					middle[side].Z = middle[0].Z + (random.RandomRanged(-spread, spread) >> 1);
+				} else {
+					middle[side].X += random.RandomRanged(-spread, spread);
+					middle[side].Y += random.RandomRanged(-spread, spread);
+					middle[side].Z += random.RandomRanged(-spread, spread);
+				}
+			}
+			int const middleLift = (frontLift + backLift) >> 1;
+			length >>= 1;
+			spread >>= 1;
+			BoltPart & part = kept[keptCount];
+			for (int i = 0; i < 3; ++i) {
+				part.Back[i] = middle[i];
+				part.Front[i] = front[i];
+			}
+			part.Length = length;
+			part.Spread = spread;
+			part.BackLift = middleLift;
+			part.FrontLift = frontLift;
+			++keptCount;
+			for (int i = 0; i < 3; ++i) {
+				front[i] = middle[i];
+			}
+			frontLift = middleLift;
+		}
+
+		// The two side lines in the colour asked for, then the middle line
+		// in colour 15.
+		DrawBoltLine(back[1], front[1], backLift, frontLift, colorIndex);
+		DrawBoltLine(back[2], front[2], backLift, frontLift, colorIndex);
+		DrawBoltLine(back[0], front[0], backLift, frontLift, 15);
+
+		if (--keptCount < 0) {
+			return;
+		}
+		BoltPart const & part = kept[keptCount];
+		for (int i = 0; i < 3; ++i) {
+			front[i] = part.Front[i];
+			back[i] = part.Back[i];
+		}
+		length = part.Length;
+		spread = part.Spread;
+		backLift = part.BackLift;
+		frontLift = part.FrontLift;
+	}
 }
 
 // gamemd 0x4C2830 EBolt::DrawAll()

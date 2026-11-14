@@ -11,8 +11,11 @@
 // with 3, one pixel between glyphs; the digits drawn with those glyphs);
 // its colour packed 5-6-5 (pure red 0xF800). The tick sound is heard
 // through the converted sound system (an event of the sound's description
-// at half volume, panning 0x2000). The two seams the layer still reaches
-// (StripClass::Draw 0x6A9540 and RadarClass::Draw 0x653100) are recorded.
+// at half volume, panning 0x2000). The seam the layer still reaches
+// (RadarClass::Draw 0x653100) is recorded. StripClass::Draw (0x6A9540)
+// runs since wave 15b: each strip may draw and has nothing listed or
+// asked for, so one draws (its unknown_50 takes its unknown_4C) only when
+// SidebarClass::Draw forces it.
 // VERIFIES 0x6D0E60
 // VERIFIES 0x4A2370
 // VERIFIES 0x6D0A20
@@ -59,18 +62,52 @@ namespace {
 using ShapeSpy::Drawn;
 using ShapeSpy::Sprite;
 
-// What happened, in order: S the strip seam, R the radar seam, T the tool
-// tip manager drew, M the mouse was drawn into a surface, C a copy to the
-// screen.
+// What happened, in order: R the radar seam, T the tool tip manager drew,
+// M the mouse was drawn into a surface, C a copy to the screen.
 std::string order;
 
-struct StripCall
-{
-	StripClass * Strip;
-	bool Full;
-};
-std::vector<StripCall> strips;
 std::vector<bool> radars;
+
+// Readies the four strips of the map object to tell whether one drew
+// (StripClass::Draw, wave 15b): each may draw, lists nothing, has no
+// redraw of its own asked for and its unknown_4C is 0x100 plus its index,
+// unknown_50 0. Nothing is drawn by such a strip.
+void ArmStrips()
+{
+	for (int i = 0; i < 4; ++i) {
+		StripClass & strip = TabClass::Instance.Tabs[i];
+		strip.AllowedToDraw = true;
+		strip.NeedsRedraw = false;
+		strip.CameoCount = 0;
+		strip.unknown_3F = 0;
+		strip.unknown_4C = 0x100u + static_cast<unsigned>(i);
+		strip.unknown_50 = 0;
+	}
+}
+
+// Which strip drew since ArmStrips (its unknown_50 took its unknown_4C):
+// its index; -1 for none, -2 for more than one.
+int DrewStrip()
+{
+	int drew = -1;
+	for (int i = 0; i < 4; ++i) {
+		StripClass const & strip = TabClass::Instance.Tabs[i];
+		if (strip.unknown_50 == strip.unknown_4C) {
+			drew = drew == -1 ? i : -2;
+		}
+	}
+	return drew;
+}
+
+// The strips back to drawing nothing.
+void DisarmStrips()
+{
+	for (StripClass & strip : TabClass::Instance.Tabs) {
+		strip.AllowedToDraw = false;
+		strip.unknown_4C = 0;
+		strip.unknown_50 = 0;
+	}
+}
 
 // The primary surface: its copies (slot 2) recorded.
 struct Copy
@@ -466,7 +503,7 @@ void TestTabBar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette & 
 	tab.unknown_byte_5546 = false;
 	TabClass::SurfaceCount = 3;
 	side.Clear();
-	strips.clear();
+	ArmStrips();
 	radars.clear();
 	tab.Draw(true);
 	std::vector<Drawn> onSide = On(side);
@@ -487,8 +524,8 @@ void TestTabBar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette & 
 	Check("tab bar, open: the command button's drawn flag cleared", !withShape.IsDrawn && openThumb.IsDrawn);
 	Check("tab bar, open: drawn, the history Temp alone", tab.unknown_byte_5546 && !tab.MissionTimerPinged
 		&& TabClass::SurfaceCount == 1 && TabClass::SurfaceHistory[0] == screen);
-	Check("tab bar: the sidebar layer drew (the strip seam on the showing strip, the radar's with full)",
-		strips.size() == 1 && strips[0].Strip == &tab.Tabs[1] && !strips[0].Full && radars.size() == 1 && radars[0]);
+	Check("tab bar: the sidebar layer drew (the showing strip not forced, the radar's seam with full)",
+		DrewStrip() == -1 && radars.size() == 1 && radars[0]);
 
 	// The mission timer pinged, the thumb closed: the closed thumb's
 	// piece, no pieces and no command buttons, the end piece on the closed
@@ -497,7 +534,7 @@ void TestTabBar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette & 
 	tab.MissionTimerPinged = true;
 	openThumb.IsDrawn = false;
 	side.Clear();
-	strips.clear();
+	ArmStrips();
 	radars.clear();
 	tab.Draw(false);
 	onTemp = On(temp);
@@ -598,11 +635,11 @@ void TestTabBar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette & 
 	tab.unknown_byte_5546 = true;
 	TabClass::SurfaceCount = 3;
 	side.Clear();
-	strips.clear();
+	ArmStrips();
 	radars.clear();
 	tab.Draw(true);
 	Check("tab bar, Armageddon: nothing drawn", On(side).empty() && On(temp).empty() && tab.unknown_byte_5546
-		&& TabClass::SurfaceCount == 0 && strips.size() == 1 && radars.size() == 1);
+		&& TabClass::SurfaceCount == 0 && DrewStrip() == -1 && radars.size() == 1);
 	Unsorted::ArmageddonMode = false;
 
 	std::memcpy(ShapeButtonClass::ButtonSlots, savedSlots, sizeof savedSlots);
@@ -691,7 +728,7 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	SidebarClass::ActiveStripChanged = false;
 	side.Clear();
 	order.clear();
-	strips.clear();
+	ArmStrips();
 	radars.clear();
 	primary.Copies.clear();
 	mouse.Into.clear();
@@ -709,9 +746,8 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 			&& Is(onSide[9], over3, 1, 0, 100) && onSide[7].Entry == palette.EntryFor(0x400));
 	}
 	Check("sidebar: nothing on Temp, Temp given back", On(temp).empty() && DSurface::Temp == screen);
-	Check("sidebar: the order", order == "SRTMC");
-	Check("sidebar: the showing strip, with the background flag", strips.size() == 1 && strips[0].Strip == &tab.Tabs[2]
-		&& strips[0].Full);
+	Check("sidebar: the order", order == "RTMC");
+	Check("sidebar: the showing strip, forced by the background flag", DrewStrip() == 2);
 	Check("sidebar: the power layer forced", radars.size() == 1 && radars[0]);
 	Check("sidebar: the tips on the sidebar", tips.Asked.size() == 1 && tips.Asked[0]);
 	Check("sidebar: the whole surface to the screen", primary.Copies.size() == 1
@@ -737,14 +773,14 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	tab.SidebarNeedsRedraw = true;
 	side.Clear();
 	order.clear();
-	strips.clear();
+	ArmStrips();
 	radars.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
 	onSide = On(side);
 	Check("sidebar, redraw: the tab alone", onSide.size() == 1 && Is(onSide[0], tabArt, 0, 20, 40));
-	Check("sidebar, redraw: the strip not forced, the power layer is", strips.size() == 1 && !strips[0].Full
-		&& radars.size() == 1 && radars[0] && order == "SRTMC" && primary.Copies.size() == 1);
+	Check("sidebar, redraw: the strip not forced, the power layer is", DrewStrip() == -1
+		&& radars.size() == 1 && radars[0] && order == "RTMC" && primary.Copies.size() == 1);
 
 	// Nothing asked for: nothing drawn, nothing copied.
 	side.Clear();
@@ -752,14 +788,14 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	radars.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
-	Check("sidebar, idle: nothing", On(side).empty() && order == "SRT" && !radars[0] && primary.Copies.empty());
+	Check("sidebar, idle: nothing", On(side).empty() && order == "RT" && !radars[0] && primary.Copies.empty());
 	// A button drawn since: the sidebar goes to the screen, the flag
 	// cleared.
 	SidebarClass::TabButtons[3].IsDrawn = true;
 	order.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
-	Check("sidebar, a button drawn since: to the screen", order == "SRTMC" && primary.Copies.size() == 1
+	Check("sidebar, a button drawn since: to the screen", order == "RTMC" && primary.Copies.size() == 1
 		&& !SidebarClass::TabButtons[3].IsDrawn);
 
 	// Armageddon: no pieces; the background request still sends the
@@ -770,7 +806,7 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	order.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
-	Check("sidebar, Armageddon: no pieces", On(side).empty() && order == "SRTMC" && primary.Copies.size() == 1
+	Check("sidebar, Armageddon: no pieces", On(side).empty() && order == "RTMC" && primary.Copies.size() == 1
 		&& !tab.SidebarBackgroundNeedsRedraw);
 	Unsorted::ArmageddonMode = false;
 
@@ -781,11 +817,11 @@ void TestSidebar(ShapeSpy::Spy & side, ShapeSpy::Spy & temp, ShapeSpy::Palette &
 	tab.SidebarBackgroundNeedsRedraw = true;
 	side.Clear();
 	order.clear();
-	strips.clear();
+	ArmStrips();
 	radars.clear();
 	primary.Copies.clear();
 	tab.SidebarClass::Draw(false);
-	Check("sidebar, hidden: nothing drawn", On(side).empty() && order == "SR" && strips.size() == 1 && strips[0].Full
+	Check("sidebar, hidden: nothing drawn", On(side).empty() && order == "R" && DrewStrip() == 2
 		&& radars.size() == 1 && radars[0] && !tab.SidebarBackgroundNeedsRedraw && !SidebarClass::ActiveStripChanged);
 
 	SidebarClass::GDIShapes[0] = savedGDI[0];
@@ -953,10 +989,6 @@ int main()
 		WWMouseClass::Instance = &mouse;
 		ToolTipManager::GameInstance = nullptr;
 		{
-			Pending::Handler stripDraw(0x6A9540, [](StripClass * strip, bool full) {
-				strips.push_back(StripCall{strip, full});
-				order += 'S';
-			});
 			Pending::Handler radarDraw(0x653100, [](RadarClass *, bool full) {
 				radars.push_back(full);
 				order += 'R';
@@ -965,6 +997,7 @@ int main()
 			TestTabBar(side, temp, palette, mouse);
 			TestSidebar(side, temp, palette, mouse, primary, world);
 			TestBlit(mouse, primary);
+			DisarmStrips();
 		}
 		DSurface::Sidebar = savedSidebar;
 		DSurface::Primary = savedPrimary;

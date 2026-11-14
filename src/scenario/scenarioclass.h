@@ -335,6 +335,7 @@ public:
 	bool IceGrowthEnabled = false;        // +0x34A8
 	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
 	bool TimerInherit = false;            // +0x34AD  YRpp's name: the mission timer carries over to the next mission (EvadeClass::Do)
+	bool TruckCrate = false;              // +0x34B1  YRpp's name: a destroyed CarriesCrate vehicle (not a train) leaves a crate
 	bool IgnoreGlobalAITriggers = false;  // +0x34B4  YRpp's name: [Basic] IgnoreGlobalAITriggers (read at 0x689E90)
 	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
 	bool PickedUpAnyCrate = false;        // +0x34BE  YRpp's name: set by a crate whose overlay type has CrateTrigger

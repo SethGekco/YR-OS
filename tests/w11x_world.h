@@ -185,10 +185,10 @@ struct Seams
 		// (converted, wave 12a) for ResizePlayerView.
 		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b,
 		// the picture maker it calls, 0x6547C0, since wave 15g; the cells it
-		// colours ask CellClass::GetRadarColors, 0x47C060, still a seam,
-		// answered silently with black. The foundation layout after it,
-		// 0x6563B0, is converted since wave 14b.)
-		On(0x47C060, [](CellClass *, ColorStruct *, ColorStruct *) {});
+		// colours ask CellClass::GetRadarColors, 0x47C060, converted since
+		// wave 15b: the world's cells have no tile and no clear tile is
+		// listed, so each shows the missing piece's grey. The foundation
+		// layout after it, 0x6563B0, is converted since wave 14b.)
 		// The message pump the input manager's DoSomething (0x54F720,
 		// converted in wave 12b) runs twice (0x5D4D50, converted in wave
 		// 14b) does something only with a window (Game::hWnd): then each
@@ -222,14 +222,12 @@ struct Seams
 		// around the movie, Game::ChangeVideoMode 0x560BF0, is converted
 		// since wave 15a: a test that plays a movie puts up the stage of
 		// tests/w15a_videostage.h, windowed, keeping this mouse.)
-		// Game::PlayMovie, under Game::PlayMovieByIndex (0x5BF260, converted
-		// since wave 12b): the name, the theme, the four flags and whether
-		// the battlefield was running meanwhile.
-		On(0x5BED40, [](char const * name, int theme, char first, char second, char third, char fourth) {
-			Note(0x5BED40u, name, theme, int{first}, int{second}, int{third}, int{fourth},
-				Unsorted::TacticalActive ? 1 : 0);
-		});
-		On(0x5BF390, [](int movie, bool pause) { Note(0x5BF390u, movie, pause); });
+		// (Game::PlayMovie, 0x5BED40, under Game::PlayMovieByIndex, is
+		// converted since wave 15b: a movie no file is found for plays
+		// nothing, so the tests' movie names play nothing.)
+		// (Game::PlayMovieInSidebar, 0x5BF390, is converted since wave 15b:
+		// a movie index outside MovieInfo::Array lists nothing in
+		// Game::InGameMovies, which the tests read.)
 
 		SavedMouse = WWMouseClass::Instance;
 		WWMouseClass::Instance = &Mouse;

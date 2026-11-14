@@ -325,6 +325,17 @@ template void DynamicVectorClass<unsigned short>::Clear();
 // gamemd 0x42DA10 VectorClass<unsigned short>::GetItemIndex(unsigned short const *) const
 // gamemd 0x42D5D0 VectorClass<unsigned short>::GetItemIndex(unsigned short const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<unsigned short>::GetItemIndex(unsigned short const *) const;
+// The four below over 2-byte items (vectors.tsv: "differs" by the element
+// size only; read in the disassembly, wave 15b): the item comparisons are
+// 16-bit, GetItem reads a word.
+// gamemd 0x42D8B0 VectorClass<unsigned short>::operator==(VectorClass<unsigned short> const &) const
+template bool VectorClass<unsigned short>::operator==(VectorClass<unsigned short> const &) const;
+// gamemd 0x42D9D0 VectorClass<unsigned short>::FindItemIndex(unsigned short const &) const
+template int VectorClass<unsigned short>::FindItemIndex(unsigned short const &) const;
+// gamemd 0x42DAE0 DynamicVectorClass<unsigned short>::FindItemIndex(unsigned short const &) const
+template int DynamicVectorClass<unsigned short>::FindItemIndex(unsigned short const &) const;
+// gamemd 0x42D5F0 VectorClass<unsigned short>::GetItem(int) const
+template unsigned short VectorClass<unsigned short>::GetItem(int) const;
 
 // The vector functions the executable holds for unsigned short *: each is a
 // template body of runtime/vectorclass.h again (tools/vectors.py compared its

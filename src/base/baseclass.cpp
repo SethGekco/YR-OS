@@ -81,3 +81,17 @@ template void DynamicVectorClass<BaseNodeClass>::Clear();
 template int VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const;
 // gamemd 0x42F3F0 VectorClass<BaseNodeClass>::GetItem(int) const
 template BaseNodeClass VectorClass<BaseNodeClass>::GetItem(int) const;
+// The five below (vectors.tsv: "differs"; read in the disassembly, wave
+// 15b) are the template bodies over the 16-byte node: equality is
+// BaseNodeClass's operator== (type and cell, the words at +0x00, +0x04 and
+// +0x06), SetCapacity copies whole nodes (four dwords each).
+// gamemd 0x42F490 VectorClass<BaseNodeClass>::operator==(VectorClass<BaseNodeClass> const &) const
+template bool VectorClass<BaseNodeClass>::operator==(VectorClass<BaseNodeClass> const &) const;
+// gamemd 0x42F9C0 VectorClass<BaseNodeClass>::SetCapacity(int, BaseNodeClass *)
+template bool VectorClass<BaseNodeClass>::SetCapacity(int, BaseNodeClass *);
+// gamemd 0x42F4F0 DynamicVectorClass<BaseNodeClass>::SetCapacity(int, BaseNodeClass *)
+template bool DynamicVectorClass<BaseNodeClass>::SetCapacity(int, BaseNodeClass *);
+// gamemd 0x42FAE0 VectorClass<BaseNodeClass>::FindItemIndex(BaseNodeClass const &) const
+template int VectorClass<BaseNodeClass>::FindItemIndex(BaseNodeClass const &) const;
+// gamemd 0x42F5E0 DynamicVectorClass<BaseNodeClass>::FindItemIndex(BaseNodeClass const &) const
+template int DynamicVectorClass<BaseNodeClass>::FindItemIndex(BaseNodeClass const &) const;

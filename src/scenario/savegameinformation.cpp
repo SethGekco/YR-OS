@@ -1,7 +1,5 @@
 #include "scenario/savegameinformation.h"
 
-#include "runtime/pending.h"
-
 #include <cstring>
 
 namespace {
@@ -202,8 +200,5 @@ int SavegameInformation::GetGameType() const
 	return GameType;
 }
 
-// pending 0x67FD20 SavegameInformation::ReadFromFile(const char*, SavegameInformation*)
-bool SavegameInformation::ReadFromFile(char const * fileName, SavegameInformation * info)
-{
-	return Pending::Call<bool>(0x67FD20, fileName, info);
-}
+// SavegameInformation::ReadFromFile (0x67FD20), Write and Read are in
+// scenario/savegameproperties.cpp (wave 15b).

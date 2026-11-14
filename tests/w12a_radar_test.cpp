@@ -8,13 +8,20 @@
 // the empty walk by hand. The radar's pictures (0x654650) are converted
 // since wave 13b (w13u_radar_test pins them); the picture maker they call
 // (0x6547C0) is converted since wave 15g and colours the cells through
-// CellClass::GetRadarColors (0x47C060, a pending seam), whose handler
-// records what was set before it ran; the foundation layout after it
+// CellClass::GetRadarColors (0x47C060, converted in wave 15b; an ore
+// cell's CellAnim records what was set before it was asked); the
+// foundation layout after it
 // (0x6563B0, converted in wave 14b) is seen in FoundationTypePixels.
 #include "w10a_world.h"
+#include "w15l_radartiles.h"
 
+#include "animtype/animtypeclass.h"
+#include "graphics/shpstruct.h"
+#include "overlaytype/overlaytypeclass.h"
 #include "radar/radarclass.h"
 #include "techno/technoclass.h"
+
+#include <functional>
 
 using namespace W10a;
 
@@ -74,21 +81,52 @@ int main()
 	second.IsRadarTracked = true;
 	// The picture maker (0x6547C0) is converted since wave 15g; it colours
 	// the cells of the picture through CellClass::GetRadarColors (0x47C060,
-	// a pending seam): the first colouring records what was set before.
+	// converted in wave 15b): the clear ground shows (10, 20, 30) on both
+	// halves of a cell (tests/w15l_radartiles.h). Cell (9, 9), under the
+	// picture, holds ore whose CellAnim records, when the cell asks it for
+	// its picture (slot 39), what was set before; its empty picture gives
+	// black.
+	W15l::RadarTiles tiles;
+	tiles.Clear(ColorStruct{10, 20, 30});
 	int coloured = 0;
 	bool setBefore = false;
 	bool trackedDuring = false;
 	RadarClass::TrackTable * tableDuring = nullptr;
-	Pending::Handler colours(0x47C060, [&](CellClass *, ColorStruct * left, ColorStruct * right) {
+	struct Recorder : AnimTypeClass
+	{
+		SHPStruct * GetImage() const override
+		{
+			Asked();
+			return const_cast<SHPStruct *>(&Shape);
+		}
+		std::function<void()> Asked;
+		SHPStruct Shape{};
+	};
+	auto * const recorder = new Recorder; // never deleted (type destructors need the rules)
+	recorder->Asked = [&]() {
 		if (coloured++ == 0) {
 			setBefore = radar.unknown_1498 == 13 && radar.unknown_rect_149C.X == 0 && radar.unknown_rect_149C.Y == 0
 				&& radar.unknown_rect_149C.Width == 8 && radar.unknown_1220 == nullptr;
 			trackedDuring = first.IsRadarTracked && second.IsRadarTracked;
 			tableDuring = radar.unknown_1258;
 		}
-		*left = ColorStruct{1, 2, 3};
-		*right = ColorStruct{4, 5, 6};
-	});
+	};
+	auto * const ore = new OverlayTypeClass;
+	ore->Tiberium = true;       // +0x2A9
+	ore->CellAnim = recorder;   // +0x29C
+	OverlayTypeClass * oreList[1] = {ore};
+	LentArray<OverlayTypeClass *> lentOverlays(OverlayTypeClass::Array, oreList, 1);
+	world.At(9, 9).OverlayTypeIndex = 0;
+	// The pixels of the clear ground in the radar's buffer.
+	auto clearPixels = [&]() {
+		int count = 0;
+		int const size = radar.unknown_1240 * radar.unknown_1244;
+		for (int i = 0; radar.unknown_123C != nullptr && i < size; ++i) {
+			unsigned char const * const pixel = radar.unknown_123C + i * 3;
+			count += pixel[0] == 10 && pixel[1] == 20 && pixel[2] == 30 ? 1 : 0;
+		}
+		return count;
+	};
 	radar.RadarSizeFactor = 0.0f;
 	radar.FoundationTypePixels[0].AddItem(Point2D{9, 9});
 	radar.unknown_1498 = 0;
@@ -109,8 +147,12 @@ int main()
 	Check("reset: the pictures made after the table and the rectangle", setBefore && tableDuring == table);
 	// The cells coloured: x + y from 13 (unknown_1498) to 22 (10 rows) and
 	// x - y from -4 to 4 (columns -1 .. 7 of the 8 wide rectangle, a cell
-	// two wide), within the 16 x 16 world: 45 by a Python count.
-	CheckIs("reset: the cells under the picture coloured once each", coloured, 45);
+	// two wide), within the 16 x 16 world: 45 by a Python count, two pixels
+	// each but the five of column -1 (the right half only) and the five of
+	// column 7 (the left half only): 80 pixels, two of them the ore's
+	// black (by hand).
+	CheckIs("reset: the ore cell asked once", coloured, 1);
+	CheckIs("reset: the cells under the picture coloured", clearPixels(), 78);
 	// The 8 x 10 rectangle: 140 / 8 = 17.5 makes it 175 high (108 or more),
 	// so the scale is 108 / 10 = 10.8f, the picture 8 * 10.8 = 86.4 -> 86
 	// wide and 108 high, centred across: (140 - 86) / 2 = 27 (by hand).
@@ -131,7 +173,9 @@ int main()
 	// Done twice: the first fresh table is freed and replaced.
 	radar.sub_655990();
 	Check("reset again: a fresh table", radar.unknown_1258 != nullptr && radar.unknown_1258->BucketCount == 256);
-	CheckIs("reset again: the cells coloured anew", coloured, 90);
+	CheckIs("reset again: the ore cell asked anew", coloured, 2);
+	CheckIs("reset again: the cells coloured", clearPixels(), 78);
+	world.At(9, 9).OverlayTypeIndex = -1;
 
 	delete[] radar.unknown_1258->Buckets;
 	delete radar.unknown_1258;

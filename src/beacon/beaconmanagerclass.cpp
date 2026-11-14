@@ -1,8 +1,10 @@
 #include "beacon/beaconmanagerclass.h"
 
 #include "beacon/beaconclass.h"
+#include "map/mapclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "runtime/pending.h"
 
 #include <new>
 
@@ -106,4 +108,38 @@ BeaconClass * BeaconManagerClass::SelectedBeacon(int houseIndex) const
 		}
 	}
 	return nullptr;
+}
+
+// gamemd 0x430F70 BeaconManagerClass::SelectBeaconAt(int, int, int) (?)
+bool BeaconManagerClass::SelectBeaconAt(int x, int y, int z)
+{
+	if (AllocatedCount != 0) { // +0x60
+		for (int house = 0; house < 8; ++house) {
+			for (int slot = 0; slot < 3; ++slot) {
+				BeaconClass * const beacon = Beacons[house][slot];
+				if (beacon != nullptr) {
+					// The x87 sums x, then z, then y squared.
+					double const dy = static_cast<double>(y - beacon->Coord.Y);
+					double const dz = static_cast<double>(z - beacon->Coord.Z);
+					double const dx = static_cast<double>(x - beacon->Coord.X);
+					double const sum = FPU::Chop_Add(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dz, dz)),
+						FPU::Chop_Multiply(dy, dy));
+					if (FPU::Ftol(Math::sqrt(sum)) < 0x80) { // 0x4CAC40, 0x7C5F00
+						// The slot is read again (house * 3 + slot): the
+						// same beacon, so its null test cannot fail.
+						MapClass::UnselectAll(); // 0x48DC90
+						beacon->Bitfield |= 2; // +0x0C
+						return true;
+					}
+				}
+			}
+		}
+	}
+	return false;
+}
+
+// pending 0x430BA0 BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)
+void BeaconManagerClass::PlaceBeacon(int houseIndex, CoordStruct coords, int houseBeaconId)
+{
+	Pending::Call<void>(0x430BA0, this, houseIndex, coords, houseBeaconId);
 }

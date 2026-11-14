@@ -290,10 +290,43 @@ public:
 	// qualified name.
 	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
 
-	// Slot 91 (+0x16C). Pure: UnitClass's body (0x737C90) is not
-	// converted.
+	// Slot 91 (+0x16C): a vehicle inside the weapons factory building it
+	// (first link, on its cell) takes nothing unless `ignoreDefenses`;
+	// otherwise FootClass's damage. A surviving vehicle: the player's
+	// harvester under attack raises a radar event (4) and the EVA line; a
+	// computer's vehicle outside a team, not tethered, hit by an enemy runs
+	// a crushable attacker over (Move), or, as a harvester or weeder with a
+	// load at or below ConditionYellow health, enters the nearest dock that
+	// accepts its link (Enter). A dead one: leaves its bunker; plays its
+	// death frames (alive at 1 point), sinks (a heavy Naval type on water)
+	// or is Destroyed and explodes (a bomb landing in water splashes
+	// instead); is marked up; passengers of a type that is not Crashable
+	// get out where it was (Unlimbo with its facing, scatter, hunt or join
+	// its team, selected again) or die (RegisterDestruction, UnInit); the
+	// hijacker, or by CrewEscape a crewman, gets out with 5 to half its
+	// Strength; a CarriesCrate type leaves a crate nearby (TruckCrate /
+	// TrainCrate); then it crashes (Crashable) or is UnInit, unless it is
+	// sinking. tests/fakes.h keeps its recorder; the body is tested by its
+	// qualified name.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
+
+	// Slot 107 (+0x1AC): whether the vehicle may move into `destination`
+	// (0 free, 1 a cloaked enemy, 2 wait, 3 an allied gate, 4 an allied
+	// wall to crush or shoot, 5 something to crush or fight through, 6 a
+	// standing friend, 7 no). A type with MovementRestrictedTo keeps to that
+	// ground (tunnel tiles by their middle cell, bridge ramps elsewhere);
+	// tubes are entered by face 8 and not crossed; then vt_entry_1B0 (slot
+	// 108), the usable area for a vehicle in the playfield and FootClass's
+	// answer; crates (a computer's vehicle in a campaign) and walls; then
+	// each object in the cell (on the bridge with the bridge flag): its own
+	// vehicle bit is ignored, a parasite's victim cell, linked buildings
+	// that do not block, small visceroids, buildings entered (UnitAbsorb,
+	// Grinding), gates, repair pads, bunkers, invisible buildings, laser
+	// fences, firestorm walls and bibs; friends (moving head-on toward it,
+	// ahead within 512 leptons: no), cloaked enemies, crushable enemies and the rest;
+	// last the ground's speed for the type (0: no) and the occupation bits.
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
 
 	// Slot 245 (+0x3D4): nothing (false) for the house the vehicle has
 	// already. Otherwise its own IsFollowerCar is cleared (a quirk), the
@@ -527,6 +560,36 @@ public:
 	// looks for a place by a shore instead. A computer unit left without a
 	// destination scatters.
 	bool GotoClearSpot();
+
+	// The vehicle turns into the building its type DeploysInto (true when
+	// it did, or is turning to the deploy facing first). Nothing (false)
+	// unless it may deploy (slot 197) and stands still without a
+	// destination. Its occupation is lifted; the building's place is its
+	// cell (one up and left for a building wider or deeper than two). A
+	// place the building may not take (type slot 42): EVA_CannotDeployHere
+	// for the player's vehicle (not a ResourceGatherer), a computer's
+	// clears the place (FlushForPlacement), then Guard. Facing away from
+	// the type's deploy facing: the locomotor turns it (unless moving),
+	// SendToFirstLink(3), IsDeploying. Otherwise the building is made
+	// (Construction mission) and unlimboed on the cell's centre (a failure
+	// deletes it, the vehicle marked down again): whoever targets the
+	// vehicle targets the building instead (a VehicleThief nothing, for a
+	// ConstructionYard); group, veterancy, the target and the voice queue
+	// go over; a computer's building is BeingProduced and ShouldRebuild;
+	// artillery and tick tanks face 0x4000; the building is discovered by
+	// the owner and ready to commence; a computer's construction yard in
+	// a skirmish plans its base around it; health as the same percentage
+	// of the building's Strength (at least 1); the slave manager deploys
+	// and follows the building; a selected vehicle's building is selected
+	// (no move feedback); the vehicle is stunned, gives its tag to the
+	// building, plays its DeploySound and goes (UnInit).
+	bool TryToDeploy();
+
+	// Slot 138 (+0x228), Mission_Hunt: a vehicle that deploys into a
+	// building (a BuildConst one, or with a target, or a human's) goes to
+	// a clear spot and deploys (MissionStatus 1 while IsDeploying); Rate
+	// x 900 plus 0 to 2. Anything else hunts as a foot (0x4D5350).
+	int Mission_Hunt() override;
 
 	// Slot 93 (+0x174), YRpp Scatter: a unit that may scatter (not
 	// teleporting, its mission allows it unless `ignoreMission`, not

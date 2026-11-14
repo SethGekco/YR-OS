@@ -89,4 +89,11 @@ std::intptr_t Send_Dialog_Item_Message(void * dialog, int id, unsigned message, 
 	return Send_Message(Get_Dialog_Item(dialog, id), message, wParam, lParam);
 }
 
+int (*MessageBoxHandler)(void * window, char const * text, char const * caption, unsigned type) = nullptr;
+
+int Message_Box(void * window, char const * text, char const * caption, unsigned type)
+{
+	return MessageBoxHandler != nullptr ? MessageBoxHandler(window, text, caption, type) : 1;
+}
+
 } // namespace Platform

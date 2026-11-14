@@ -47,45 +47,20 @@ namespace Seam {
 // (0x560BF0 was a seam here; converted in wave 15a as
 // Game::ChangeVideoMode, game/game.h; its caller
 // ScenarioClass::ToggleDisplayMode, 0x6842F0, calls it. Its unconverted
-// callees are the six seams below.)
+// callees were six seams here; one is left, 0x60C4A0 below.)
 
-// 0x4A42F0, a __fastcall with the window in ECX and the width in EDX: the
-// DirectDraw object is made when there is none (its cooperative level
-// for `window`: exclusive and full screen, or normal when windowed), the
-// display mode set to width x height x `bits` (DirectDraw slot 21), and
-// on success Drawing::RenderWidth / RenderHeight (and the depth at
-// 0x8A00AC) stored; an 8-bit mode gets a DirectDraw palette. Whether the
-// mode was set. Named by behavior after its log lines ("Prep direct
-// draw", "SetDisplayMode"). Called by Game::ChangeVideoMode (0x560BF0).
-bool Set_Video_Mode(void * window, int width, int height, int bits);
+// (0x4A42F0 Set_Video_Mode and 0x533FD0 Allocate_Surfaces were seams
+// here; converted in wave 15b, drawing/videomodeset.h and
+// Game::Allocate_Surfaces, game/game.h; their caller
+// Game::ChangeVideoMode, 0x560BF0, calls them.)
 
-// 0x533FD0, a __fastcall with `hidden` in ECX and `composite` in EDX: the
-// screen's off-screen surfaces are made for those sizes (log "Allocating
-// new surfaces"): DSurface::Hidden and DSurface::Alternate of `hidden`'s
-// size, DSurface::Composite, the tile surface (Game::TileSurface) and
-// DSurface::Sidebar of the other three, each only for a positive width and
-// height; `flag` changes the order and the memory asked for. Called by
-// Game::ChangeVideoMode (0x560BF0) with WindowBounds, the battlefield's
-// width twice and the sidebar's 168 pixels, all as tall as the window,
-// and false.
-void Allocate_Surfaces(RectangleStruct * hidden, RectangleStruct * composite, RectangleStruct * tile,
-	RectangleStruct * sidebar, bool flag);
+// (0x7B8730, WWMouseClass's constructor, was a seam here; converted in
+// wave 15b, ui/wwmouseclass.h; its caller Game::ChangeVideoMode,
+// 0x560BF0, makes the mouse with new.)
 
-// 0x7B8730, WWMouseClass's constructor (the mouse drawn on `surface` in
-// `window`; it takes the mouse mutex, sets ConfiningRect
-// (Calc_Confining_Rect, 0x7B8960) with the position at its centre, and
-// hides the system cursor). The seam stands for operator new(0x98) and
-// the constructor: it answers the new mouse (null when the allocation
-// failed). Called by Game::ChangeVideoMode (0x560BF0).
-WWMouseClass * WWMouseClass_Create(Surface * surface, void * window);
-
-// 0x4A8960 on the Map object, named after its log line
-// ("Set_View_Dimensions"): DSurface::ViewBounds becomes `view`; with a
-// tactical view the depth and alpha buffers are made again for it (the
-// mouse hidden meanwhile); the sidebar's layout (SidebarClass::InitGUI),
-// a copy at 0x8A0704, the game's tooltips' rectangle and two message-list
-// set-ups follow. Called by Game::ChangeVideoMode (0x560BF0).
-void DisplayClass_Set_View_Dimensions(DisplayClass * self, RectangleStruct * view);
+// (0x4A8960 DisplayClass::Set_View_Dimensions was a seam here; converted
+// in wave 15b, display/displayclass.h; its caller Game::ChangeVideoMode,
+// 0x560BF0, calls it.)
 
 // 0x60C4A0, YRpp OwnerDraw::UpdateControlPosition, a __fastcall with the
 // window in ECX and `baseSize` in EDX: `window` is moved to (0, 0) and

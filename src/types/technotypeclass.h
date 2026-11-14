@@ -42,6 +42,17 @@ struct WeaponStruct
 // YRpp's TurretControl.
 struct TurretControl
 {
+	// (?) The accessors LoadFromINI reads the recoil through (named by
+	// behavior): the setters of the three frame counts store at least 1.
+	void SetTravel(int value);
+	int GetTravel() const;
+	void SetCompressFrames(int value);
+	int GetCompressFrames() const;
+	void SetRecoverFrames(int value);
+	int GetRecoverFrames() const;
+	void SetHoldFrames(int value);
+	int GetHoldFrames() const;
+
 	int Travel;          // +0x00
 	int CompressFrames;  // +0x04
 	int RecoverFrames;   // +0x08
@@ -128,6 +139,37 @@ public:
 	// is not empty. 0. Not a complete load: the derived types' Load slots
 	// run the no-init constructor (ConstructNoInit) after it.
 	long Load(IStream * stream) override;
+
+	// Not game functions: the type's fields at their offsets in the saved
+	// image (see AbstractClass::Pack_Image). Unpack_Image takes the values
+	// back and the pointers Load swizzles as ids (DeploysInto, the weapons,
+	// DeathWeapon ...); the shapes and the palette Load fetches again are
+	// left as they are; the lists stay zero in the image.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// Slot 25 (+0x64): ObjectTypeClass's part first (its failure is the
+	// answer), then some 250 keys of the type's section in the rules INI,
+	// each with the field as its default: sounds and types by name (an
+	// empty value keeps the field), lists of sounds, types and
+	// prerequisites, the weapons (Weapon1.. up to WeaponCount for a type
+	// with turrets, else Primary, Secondary and their elite twins, unless
+	// ClearAllWeapons, which also clears the first two of each), the
+	// gattling stages, Speed as a percentage of 256 (at most 255), the
+	// recoil data, the abilities and the AI coefficients (a zero field
+	// takes [General]'s default). Then HasPrimary, the shape (not for a
+	// building type), and the art INI in the section ImageFile names:
+	// Palette (a second palette scheme ends the game), the cameos, the
+	// fire FLHs and barrels, AlternateFLH0..4 (defaulting to the primary
+	// FLH), SecondSpawnOffset; MovementZone (6 makes it subterranean);
+	// the voxels (LoadVoxel, or LoadTurretVoxels for a shape type with
+	// Turret) and the voxel scales from the main body's first section.
+	// True. The argument is a CCINIClass in the executable.
+	bool LoadFromINI(INIClass * ini) override;
+
+	// (?) Palette made from PaletteFile when it is not empty (Load does
+	// the same in line). Named by behavior.
+	void LoadPalette();
 
 	// The no-init constructor's body (YRpp's noinit_t), run in place by
 	// the derived types' Load slots after Load: ObjectTypeClass's, then

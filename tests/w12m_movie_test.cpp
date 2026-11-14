@@ -8,12 +8,19 @@
 // Expected values by hand from the disassembly and the tables at 0x832C30
 // and 0x832CA0. The files are members of an archive held in memory (the
 // directory sorted by id as the archive's own is). Game::PlayMovie
-// (0x5BED40) is a pending seam whose handler records what it was given.
+// (0x5BED40) is converted since wave 15b: the VQA library's open (0x7C2590,
+// a pending seam) records the movie it is asked for and refuses it, so
+// nothing plays.
 #include "game/gameoptionsclass.h"
+#include "game/globals.h"
 #include "mix/mixfileclass.h"
 #include "movie/movie.h"
+#include "movie/vqaclass.h"
+#include "movie/vqalibrary.h"
 #include "runtime/crc.h"
 #include "runtime/pending.h"
+#include "session/sessionclass.h"
+#include "ui/inputmanagerclass.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -109,42 +116,63 @@ void TestFind()
 struct Played
 {
 	std::string Name;
-	int Theme = 0;
-	char Flags[4] = {};
 	bool ActiveDuring = true;
 	int Count = 0;
 };
 
 void TestPlayByIndex()
 {
+	// The movies, members of an archive in memory.
+	char body[4] = {};
+	MixHeaderData headers[2] = {{Id("FIRST.VQA"), 0, 1}, {Id("SECOND.VQA"), 1, 1}};
+	std::sort(headers, headers + 2, [](MixHeaderData const & a, MixHeaderData const & b) { return a.ID < b.ID; });
+	MixFileClass archive;
+	archive.FileName = "MOVIES12P.MIX";
+	archive.CountFiles = 2;
+	archive.Headers = headers;
+	archive.Buffer = body;
+	MixFileClass::MIXes.AddTail(&archive);
+	unsigned char savedOptions[3];
+	std::memcpy(savedOptions, VQAClass::Options, sizeof(savedOptions));
+	static InputManagerClass input;
+	InputManagerClass * const savedInput = InputManagerClass::Instance;
+	InputManagerClass::Instance = &input;
+	int const savedMode = SessionClass::Instance.GameMode;
+	SessionClass::Instance.GameMode = 0;
+
 	MovieInfo::Array.AddItem("FIRST");
 	MovieInfo::Array.AddItem("SECOND");
-	Played played;
-	Pending::Handler play(0x5BED40, [&played](char const * name, int theme, char a, char b, char c, char d) {
+	static Played played;
+	played = Played{};
+	// The movie's open: the name the movie was made with, refused.
+	Pending::Handler open(0x7C2590, [](char const * name, VQAConfig *, VQAHandle **) -> int {
 		played.Name = name;
-		played.Theme = theme;
-		played.Flags[0] = a;
-		played.Flags[1] = b;
-		played.Flags[2] = c;
-		played.Flags[3] = d;
 		played.ActiveDuring = Unsorted::TacticalActive;
 		++played.Count;
+		return 0;
 	});
 	Unsorted::TacticalActive = true;
 	Game::PlayMovieByIndex(1, 7, 1, 0, 1);
-	Check("play: the second movie, no theme, the flags and 0", played.Count == 1 && played.Name == "SECOND"
-		&& played.Theme == -1 && played.Flags[0] == 1 && played.Flags[1] == 0 && played.Flags[2] == 1 && played.Flags[3] == 0);
+	Check("play: the second movie's file", played.Count == 1 && played.Name == "SECOND.VQA");
 	Check("play: the battlefield stopped during the movie, then back", !played.ActiveDuring && Unsorted::TacticalActive);
 	// A stopped battlefield stays stopped.
 	Unsorted::TacticalActive = false;
 	Game::PlayMovieByIndex(0, -1, 0, 1, 0);
-	Check("play: the first, still stopped after", played.Count == 2 && played.Name == "FIRST" && !Unsorted::TacticalActive);
+	Check("play: the first, still stopped after", played.Count == 2 && played.Name == "FIRST.VQA" && !Unsorted::TacticalActive);
 	// Out of the list: nothing.
 	Unsorted::TacticalActive = true;
 	Game::PlayMovieByIndex(-1, -1, 1, 1, 1);
 	Game::PlayMovieByIndex(2, -1, 1, 1, 1);
 	Check("play: out of the list, nothing", played.Count == 2 && Unsorted::TacticalActive);
 	MovieInfo::Array.Clear();
+
+	SessionClass::Instance.GameMode = savedMode;
+	InputManagerClass::Instance = savedInput;
+	std::memcpy(VQAClass::Options, savedOptions, sizeof(savedOptions));
+	archive.Unlink();
+	archive.FileName = nullptr;
+	archive.Headers = nullptr;
+	archive.Buffer = nullptr;
 }
 
 } // namespace

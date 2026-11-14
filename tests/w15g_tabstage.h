@@ -11,11 +11,12 @@
 // background pieces (SidebarClass::GDIShapes) and a sidebar palette
 // (FileSystem::SIDEBAR_PAL, a ShapeSpy palette of recorders) when the test
 // has none, for a sidebar that is shown and must redraw its background,
-// and handlers on the two seams the layer still reaches,
-// StripClass::Draw (0x6A9540) and RadarClass::Draw (0x653100). With the
-// sidebar inactive (IsSidebarActive false, as in these tests) the radar
-// seam is called with TabClass::Draw's own `full`: `onRadar` receives it
-// (with it shown, with SidebarClass::Draw's).
+// and a handler on the seam the layer still reaches, RadarClass::Draw
+// (0x653100). With the sidebar inactive (IsSidebarActive false, as in
+// these tests) the radar seam is called with TabClass::Draw's own `full`:
+// `onRadar` receives it (with it shown, with SidebarClass::Draw's).
+// StripClass::Draw (0x6A9540) runs since wave 15b; a strip that may not
+// draw (AllowedToDraw clear) draws nothing.
 // No font is set, so the counter text is measured and drawn by nobody.
 
 #include "w12u_shapespy.h"
@@ -35,7 +36,6 @@ struct W15gTabStage
 {
 	explicit W15gTabStage(std::function<void(bool)> onRadar = nullptr)
 		: OnRadar(std::move(onRadar))
-		, StripDraw(0x6A9540, [](StripClass *, bool) {})
 		, RadarDraw(0x653100, [this](RadarClass *, bool full) {
 			if (OnRadar) {
 				OnRadar(full);
@@ -93,7 +93,6 @@ struct W15gTabStage
 	ShapeSpy::Palette SidebarPal;
 	void * SavedGDI[3] = {};
 	ConvertClass * SavedPal = nullptr;
-	Pending::Handler StripDraw;
 	Pending::Handler RadarDraw;
 	RectangleStruct * SavedStrip = nullptr;
 	RectangleStruct * SavedC60 = nullptr;

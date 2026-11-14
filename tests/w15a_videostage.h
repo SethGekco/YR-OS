@@ -1,18 +1,24 @@
 #pragma once
 
 // What the tests of Game::ChangeVideoMode (0x560BF0, converted in wave 15a)
-// and of its callers share (not a game function): the six seams it calls
+// and of its callers share (not a game function): the seams it calls
 // recorded (each call noted in Order), the screen's globals saved and put
-// back, heap surfaces for the ones it deletes (the surface maker's handler
-// makes them as Allocate_Surfaces would, a BSurface of each positive
-// size), the shell frame's shapes for its layout, a counting mouse, the
-// game's tooltip manager the sidebar's layout gives its tips to, and the
-// window calls recorded.
+// back, the surfaces Allocate_Surfaces (0x533FD0, converted in wave 15b)
+// makes seen through a recording DirectDraw object, the display mode
+// Set_Video_Mode (0x4A42F0, converted in wave 15b) asks for recorded at
+// the SetDisplayMode hook (platform/ddrawmode.h; noted "SetDisplayMode"),
+// DisplayClass::Set_View_Dimensions (0x4A8960, converted in wave 15b) run
+// for real (its globals saved and put back), the shell frame's
+// shapes for its layout, a counting mouse, the game's tooltip manager the
+// sidebar's layout gives its tips to, and the window calls recorded.
 
 #include "display/displayclass.h"
+#include "drawing/videomodeset.h"
 #include "game/globals.h"
 #include "graphics/shpstruct.h"
 #include "graphics/surface.h"
+#include "platform/ddraw.h"
+#include "platform/ddrawmode.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "sidebar/sidebarclass.h"
@@ -89,6 +95,18 @@ inline SHPStruct FrameLowerLarge{0, 630, 33, 1};
 
 inline char WindowStandIn = 0;
 
+// The DirectDraw object of the stage: each new DSurface asks it for a
+// surface and gets none (as without DirectDraw: no pixels, the size kept).
+// Allocate_Surfaces (0x533FD0) makes, with the flag clear, Composite, the
+// tile surface, Sidebar, Hidden (neither system nor video memory: caps 0)
+// and last Alternate (system memory) of the same size as Hidden: that pair
+// closes a call, and the call's sizes are read from the five asked.
+struct SurfaceRecorder : Platform::IDirectDraw
+{
+	int CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface, void * outer) override;
+	std::vector<Platform::DDSurfaceDesc> Asked;
+};
+
 struct Stage
 {
 	template<class F>
@@ -143,6 +161,14 @@ struct Stage
 		SavedMenu = Platform::MenuHandler;
 		SavedAdjust = Platform::AdjustWindowRectHandler;
 		SavedMove = Platform::MoveWindowHandler;
+		SavedDirectDraw = Platform::DirectDraw;
+		Platform::DirectDraw = &Surfaces;
+		SavedSetDisplayMode = Platform::SetDisplayMode;
+		SavedBits = Drawing::RenderBitsPerPixel;
+		SavedSoftwareFills = DSurface::AllowSoftwareBlitFills;
+		SavedOverlapped = Drawing::OverlappedBlitsWork;
+		SavedViewBounds = DSurface::ViewBounds;
+		SavedViewCopy = DisplayClass::ViewBoundsCopy;
 
 		DSurface::WindowedMode = false;
 		DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
@@ -217,19 +243,18 @@ struct Stage
 			return 1;
 		};
 
-		On(0x4A42F0, [](void * window, int width, int height, int bits) {
+		// (0x4A42F0, Set_Video_Mode, had a handler here; real since wave
+		// 15b: the mode it asks for is recorded at the hook, answered
+		// DD_OK, or SURFACELOST without ModeAnswer.)
+		Platform::SetDisplayMode = [](Platform::IDirectDraw * object, int width, int height, int bits) {
 			Stage & stage = *Current();
-			Order.push_back("Set_Video_Mode");
+			Order.push_back("SetDisplayMode");
 			++stage.ModeSets;
-			stage.ModeWindow = window;
+			stage.ModeObject = object;
 			stage.ModeSize = Point2D{width, height};
 			stage.ModeBits = bits;
-			if (stage.ModeAnswer) {
-				Drawing::RenderWidth = width; // as the mode setter does
-				Drawing::RenderHeight = height;
-			}
-			return stage.ModeAnswer;
-		});
+			return stage.ModeAnswer ? Platform::DD_OK : Platform::DDERR_SURFACELOST;
+		};
 		On(0x4BA770, [](Surface ** backBuffer) -> Surface * {
 			Stage & stage = *Current();
 			Order.push_back("Create_Primary");
@@ -240,45 +265,10 @@ struct Stage
 			}
 			return new BSurface(8, 8);
 		});
-		On(0x7B8730, [](Surface * surface, void * window) -> WWMouseClass * {
-			Stage & stage = *Current();
-			Order.push_back("new mouse");
-			++stage.MiceMade;
-			stage.MouseSurface = surface;
-			stage.MouseWindow = window;
-			if (stage.MouseFails) {
-				return nullptr;
-			}
-			stage.Mouse = new CountingMouse();
-			return stage.Mouse;
-		});
-		On(0x533FD0, [](RectangleStruct * hidden, RectangleStruct * composite, RectangleStruct * tile,
-				RectangleStruct * sidebar, bool flag) {
-			Stage & stage = *Current();
-			Order.push_back("Allocate_Surfaces");
-			++stage.Allocations;
-			stage.AllocHiddenRect = hidden;
-			stage.AllocHidden = *hidden;
-			stage.AllocComposite = *composite;
-			stage.AllocTile = *tile;
-			stage.AllocSidebar = *sidebar;
-			stage.AllocFlag = flag;
-			auto const make = [](RectangleStruct const & size) -> Surface * {
-				return size.Width > 0 && size.Height > 0 ? new BSurface(size.Width, size.Height) : nullptr;
-			};
-			DSurface::Hidden = make(*hidden);
-			DSurface::Alternate = make(*hidden);
-			DSurface::Composite = make(*composite);
-			Game::TileSurface = make(*tile);
-			DSurface::Sidebar = make(*sidebar);
-		});
-		On(0x4A8960, [](DisplayClass * self, RectangleStruct * view) {
-			Stage & stage = *Current();
-			Order.push_back("Set_View_Dimensions");
-			++stage.ViewsSet;
-			stage.ViewSelf = self;
-			stage.View = *view;
-		});
+		// (0x7B8730, the WWMouseClass constructor, had a handler here; real
+		// since wave 15b: a new mouse is a real WWMouseClass.)
+		// (0x4A8960, DisplayClass::Set_View_Dimensions, had a handler
+		// here; real since wave 15b.)
 		On(0x6D03A0, [](TabClass * self) {
 			Stage & stage = *Current();
 			Order.push_back("tab layout");
@@ -356,35 +346,43 @@ struct Stage
 		Platform::MenuHandler = SavedMenu;
 		Platform::AdjustWindowRectHandler = SavedAdjust;
 		Platform::MoveWindowHandler = SavedMove;
+		Platform::DirectDraw = SavedDirectDraw;
+		Platform::SetDisplayMode = SavedSetDisplayMode;
+		Drawing::RenderBitsPerPixel = SavedBits;
+		DSurface::AllowSoftwareBlitFills = SavedSoftwareFills;
+		Drawing::OverlappedBlitsWork = SavedOverlapped;
+		DSurface::ViewBounds = SavedViewBounds;
+		DisplayClass::ViewBoundsCopy = SavedViewCopy;
 		Current() = nullptr;
 	}
 
 	bool KeepMouse = false;
 	// What the primary surface's maker does besides (null: nothing).
 	std::function<void()> OnPrimary;
-	// The last of each.
+	// The last of each (the mouse: the stage's own).
 	CountingMouse * Mouse = nullptr;
 	bool ModeAnswer = true;
-	bool MouseFails = false;
 	Point2D ClientSize{640, 480};
 	Point2D ScreenOrigin{0, 0};
 	void * Menu = nullptr;
 	int ModeSets = 0;
-	void * ModeWindow = nullptr;
+	Platform::IDirectDraw * ModeObject = nullptr;
 	Point2D ModeSize{};
 	int ModeBits = 0;
 	int PrimariesMade = 0;
 	Surface ** PrimaryBackBuffer = reinterpret_cast<Surface **>(1);
-	int MiceMade = 0;
-	Surface * MouseSurface = nullptr;
-	void * MouseWindow = nullptr;
+	// Allocate_Surfaces' calls, seen through Surfaces, and the sizes of the
+	// last.
+	SurfaceRecorder Surfaces;
+	Platform::IDirectDraw * SavedDirectDraw = nullptr;
+	int (*SavedSetDisplayMode)(Platform::IDirectDraw *, int, int, int) = nullptr;
+	int SavedBits = 0;
+	bool SavedSoftwareFills = false;
+	bool SavedOverlapped = false;
+	RectangleStruct SavedViewBounds{};
+	RectangleStruct SavedViewCopy{};
 	int Allocations = 0;
-	RectangleStruct * AllocHiddenRect = nullptr;
 	RectangleStruct AllocHidden{}, AllocComposite{}, AllocTile{}, AllocSidebar{};
-	bool AllocFlag = true;
-	int ViewsSet = 0;
-	DisplayClass * ViewSelf = nullptr;
-	RectangleStruct View{};
 	int TabLayouts = 0;
 	TabClass * TabSelf = nullptr;
 	std::vector<void *> Updated;
@@ -427,5 +425,34 @@ struct Stage
 	int (*SavedAdjust)(LTRBStruct *, unsigned, int, unsigned) = nullptr;
 	int (*SavedMove)(void *, int, int, int, int, int) = nullptr;
 };
+
+inline int SurfaceRecorder::CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface,
+	void * outer)
+{
+	(void)outer;
+	Asked.push_back(*desc);
+	*surface = nullptr;
+	std::size_t const count = Asked.size();
+	if (count >= 2) {
+		Platform::DDSurfaceDesc const & alternate = Asked[count - 1];
+		Platform::DDSurfaceDesc const & hidden = Asked[count - 2];
+		if (alternate.Caps == Platform::DDSCAPS_SYSTEMMEMORY && hidden.Caps == 0
+			&& alternate.Width == hidden.Width && alternate.Height == hidden.Height && Stage::Current() != nullptr) {
+			Stage & stage = *Stage::Current();
+			auto const size = [](Platform::DDSurfaceDesc const & asked) {
+				return RectangleStruct{0, 0, static_cast<int>(asked.Width), static_cast<int>(asked.Height)};
+			};
+			Order.push_back("Allocate_Surfaces");
+			++stage.Allocations;
+			stage.AllocHidden = size(hidden);
+			if (count >= 5) {
+				stage.AllocComposite = size(Asked[count - 5]);
+				stage.AllocTile = size(Asked[count - 4]);
+				stage.AllocSidebar = size(Asked[count - 3]);
+			}
+		}
+	}
+	return Platform::DDERR_SURFACELOST;
+}
 
 } // namespace W15aVideo

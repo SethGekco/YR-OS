@@ -2,6 +2,8 @@
 // (IsNormal). Expected values worked out by hand from the pseudocode.
 #include "theme/themeclass.h"
 
+#include "fakes.h"
+
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "scenario/scenarioclass.h"
@@ -47,7 +49,9 @@ int main()
 	controls[0].Normal = true;
 	Check("a plain theme", theme.IsAvailable(0));
 
-	// Sides.
+	// Sides. The country's destructor (0x512760, converted in wave 15b)
+	// tells the rules it is gone: rules lent first, so they outlive it.
+	LentRules rules;
 	HouseTypeClass country;
 	country.SideIndex = 1;
 	HouseClass player;

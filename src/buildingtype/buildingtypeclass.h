@@ -94,6 +94,61 @@ public:
 	// offset; the first failure is the answer, otherwise 0.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 5 (+0x14): the shapes the type loaded itself are freed first
+	// (each whose Loaded flag is set: Buildup only when FreeBuildup); then
+	// TechnoTypeClass's part, whose failure is the answer; the no-init
+	// constructor in place; DockingOffsets made again (its block dropped,
+	// not freed) at the saved capacity and its offsets read, 12 bytes each
+	// (a failed read is the answer); the turret and barrel voxels and the
+	// shape (LoadTheaterImage); ToTile cleared, FoundationData and
+	// FoundationOutside pointed at the shape's lists of FoundationCells and
+	// FoundationOutsideCells; ToOverlay, FreeUnit and the three secret
+	// productions to the swizzle manager; the voxels again; the seven
+	// shapes and their flags cleared without freeing; the art for the
+	// scenario's theater (LoadArt). Otherwise 0.
+	long Load(IStream * stream) override;
+
+	// The no-init constructor's body (YRpp's noinit_t), run in place by
+	// Load: TechnoTypeClass's (0x711840), Buildup cleared, DockingOffsets
+	// made again empty (its block dropped, not freed), then the four
+	// vtable words.
+	void ConstructNoInit();
+
+	// (?) The voxel turret and barrel of a building, when the type has
+	// TurretAnimIsVoxel or BarrelAnimIsVoxel. The turret animation's name
+	// (BuildingAnim[Turret].Anim) is the turret's file when "TUR" is found
+	// in it from its fifth character on (quirk: the first four are skipped;
+	// the name with ".VXL" upper-cased in place): if that file exists the
+	// turret's body is made again from it and its motion from the ".HVA"
+	// of the name, which is scaled by the body's first section. Then the
+	// barrel's name: the turret's with "BARL" written over "TUR" (from the
+	// fifth character again, upper-cased; the rest of the name after it is
+	// lost); without "TUR" VoxelBarrelFile when BarrelAnimIsVoxel, else the
+	// turret animation's name itself (quirk: the barrel then loads the
+	// turret's file). The barrel's body and motion are made the same way
+	// when its ".VXL" exists. Named by behavior.
+	void LoadTurretBarrelVoxels();
+
+	// (?) The type's art for `theater` (-1 for none): the build-up shape
+	// unless DemandLoadBuildup (BuildupFile, ".SHP", the theater's letter,
+	// else the generic one; its frames as LoadBuildup counts them); the
+	// art INI's DeployingAnim, RoofDeployingAnim, DoorAnim, UnderDoorAnim,
+	// Rubble, UnderRoofDoorAnim, SpecialZOverlay and BibShape under
+	// ImageFile, each tried with the theater's letter, then the generic one
+	// (the owned ones freed first); then the Image key (else ImageFile) with
+	// the theater's extension when the type is Theater, else ".SHP", the
+	// theater's letter, as TheaterSpecificID, and the shape fetched unless
+	// DemandLoad; last the voxels (LoadTurretBarrelVoxels). Named by
+	// behavior.
+	void LoadArt(int theater);
+
+	// The footprints (the cells covered, from the top-left cell) and the
+	// cells around them, one list of 30 per Foundation, each ended by
+	// (0x7FFF, 0x7FFF): what FoundationData and FoundationOutside point
+	// into. Built by the start-up list (foundations.cpp). Named by behavior.
+	static CellStruct FoundationCells[22][30];        // 0x89C900 (?)
+	static CellStruct FoundationOutsideCells[22][30]; // 0x89D368 (?)
+
 	// Slot 13 (+0x34): TechnoTypeClass's sum (0x7171A0), then the
 	// building's own fields in the original's order (the light, the
 	// build-up and upgrade names, the power, the animation tables as their

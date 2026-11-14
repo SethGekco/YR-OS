@@ -1,0 +1,48 @@
+#include "platform/ddrawmode.h"
+
+namespace Platform {
+
+namespace {
+
+int NoDirectDraw(IDirectDraw ** object)
+{
+	(void)object;
+	return static_cast<int>(0x80004005u); // E_FAIL
+}
+
+int NoCooperativeLevel(IDirectDraw * object, void * window, unsigned flags)
+{
+	(void)object;
+	(void)window;
+	(void)flags;
+	return DD_OK;
+}
+
+int NoDisplayMode(IDirectDraw * object, int width, int height, int bits)
+{
+	(void)object;
+	(void)width;
+	(void)height;
+	(void)bits;
+	return DD_OK;
+}
+
+int NoPalette(IDirectDraw * object, unsigned flags, PaletteEntry * entries, IDirectDrawPalette ** palette, void * outer)
+{
+	(void)object;
+	(void)flags;
+	(void)entries;
+	(void)palette;
+	(void)outer;
+	return DD_OK;
+}
+
+} // namespace
+
+int (*DirectDrawCreate)(IDirectDraw ** object) = NoDirectDraw;
+int (*SetCooperativeLevel)(IDirectDraw * object, void * window, unsigned flags) = NoCooperativeLevel;
+int (*SetDisplayMode)(IDirectDraw * object, int width, int height, int bits) = NoDisplayMode;
+int (*CreatePalette)(IDirectDraw * object, unsigned flags, PaletteEntry * entries, IDirectDrawPalette ** palette,
+	void * outer) = NoPalette;
+
+} // namespace Platform

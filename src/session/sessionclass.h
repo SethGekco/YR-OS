@@ -151,6 +151,9 @@ public:
 	// (0x52BA60) copies RulesClass::Players ([Maximums]) into it, and
 	// MPGameModeClass::CreateMPTeams makes one team per player.
 	int MPlayerMax = 0;           // +0x310  0xA8B548
+	// YRpp's name: the player at this computer watches the game (a BOOL;
+	// RadarClass::SetMode keeps a defeated observer's radar on).
+	int MultiplayerObserver = 0;  // +0x300  0xA8B538
 	char ScenarioFilename[0x202] = {}; // +0x6A8  0xA8B8E0 (YRpp)
 	// (?) Whether a new chat line types itself out in a LAN game
 	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not

@@ -1,0 +1,120 @@
+// The display mode switch and its checks of the DirectDraw surfaces (wave
+// 15b, lower range).
+#include "drawing/videomodeset.h"
+
+#include "game/globals.h"
+#include "graphics/surface.h"
+#include "platform/ddrawmode.h"
+#include "platform/window.h"
+
+#include <cstdio>
+
+namespace Drawing {
+
+int RenderBitsPerPixel = 0;                          // 0x8A00AC
+bool OverlappedBlitsWork = false;                    // 0x8205D5
+void (*DirectDrawErrorHandler)(int error) = nullptr; // 0x8A00B0
+
+} // namespace Drawing
+
+void Report_DirectDraw_Error(int error)
+{
+	if (Drawing::DirectDrawErrorHandler != nullptr) {
+		Drawing::DirectDrawErrorHandler(error);
+		return;
+	}
+	char text[80];
+	std::snprintf(text, sizeof(text), "DDRAW.DLL Error code = %08X", static_cast<unsigned>(error)); // 0x7C8EF4
+	Platform::Message_Box(Game::hWnd, text, "Direct X", 0x30); // 0xB73550; 0x7E1460
+}
+
+// gamemd 0x4A4AC0 Report_Video_Check(char const *, ...) (?)
+void Report_Video_Check(char const * format, ...)
+{
+	(void)format;
+}
+
+// gamemd 0x4A3E40 Check_Video_Capabilities() (?)
+void Check_Video_Capabilities()
+{
+	DSurface surface(64, 64, false, false); // 0x4BA5A0; the destructor 0x4BA6B0 at the end
+
+	// "Checking hardware region fill capability" (0x4068E0, dropped).
+	DSurface::AllowSoftwareBlitFills = true; // 0x8205D4
+	surface.XSurface::Fill(0); // 0x7BBAB0
+	Point2D point{5, 5};
+	if (surface.XSurface::GetPixel(&point) != 0) { // 0x7BAE60
+		DSurface::AllowSoftwareBlitFills = false;
+	} else {
+		surface.XSurface::Fill(1);
+		point = Point2D{5, 5};
+		if (surface.XSurface::GetPixel(&point) != 1) {
+			DSurface::AllowSoftwareBlitFills = false;
+		}
+	}
+	Report_Video_Check("%s\n", DSurface::AllowSoftwareBlitFills ? "OK" : "Failed!");
+
+	// "Checking overlapped blit capability" (dropped).
+	Drawing::OverlappedBlitsWork = true;
+	surface.XSurface::Fill(0);
+	point = Point2D{0, 0};
+	surface.XSurface::SetPixel(&point, 0xFF); // 0x7BAEB0
+	RectangleStruct from{0, 0, 64, 63};
+	RectangleStruct to{0, 1, 64, 63};
+	surface.DSurface::CopyFromPart(&to, &surface, &from, false, false); // 0x4BB080
+	point = Point2D{0, 5};
+	if (surface.XSurface::GetPixel(&point) != 0) {
+		Report_Video_Check("Failed!\n");
+		Drawing::OverlappedBlitsWork = false;
+		return;
+	}
+	Report_Video_Check("OK\n");
+}
+
+// gamemd 0x4A42F0 Set_Video_Mode(HWND, int, int, int) (?)
+bool Set_Video_Mode(void * window, int width, int height, int bits)
+{
+	(void)window; // ECX, never read
+	// "Prep direct draw" (0x4068E0, dropped).
+	if (Platform::DirectDraw == nullptr) { // 0x8A0094
+		int const made = Platform::DirectDrawCreate(&Platform::DirectDraw); // 0x7C89D4
+		if (made != Platform::DD_OK) {
+			Report_DirectDraw_Error(made);
+			// "DirectDrawCreate failed" (dropped).
+		} else {
+			unsigned const level = DSurface::WindowedMode // 0x89F978
+				? Platform::DDSCL_NORMAL
+				: Platform::DDSCL_EXCLUSIVE | Platform::DDSCL_FULLSCREEN;
+			int const set = Platform::SetCooperativeLevel(Platform::DirectDraw, Game::hWnd, level); // +0x50
+			if (set != Platform::DD_OK) {
+				Report_DirectDraw_Error(set);
+			}
+		}
+	}
+	if (Platform::DirectDraw == nullptr) {
+		// Deliberate change: the original calls SetDisplayMode through the
+		// null object and faults.
+		return false;
+	}
+	// "SetDisplayMode: %dx%dx%d" (dropped).
+	if (Platform::SetDisplayMode(Platform::DirectDraw, width, height, bits) != Platform::DD_OK) { // +0x54
+		// "SetDisplayMode failed" (dropped).
+		return false;
+	}
+	Drawing::RenderWidth = width;         // 0x8A00A4
+	Drawing::RenderHeight = height;       // 0x8A00A8
+	Drawing::RenderBitsPerPixel = bits;   // 0x8A00AC
+	if (bits == 8) {
+		// "CreatePalette" (dropped).
+		int const made = Platform::CreatePalette(Platform::DirectDraw, Platform::DDPCAPS_8BIT | Platform::DDPCAPS_ALLOW256,
+			Platform::PaletteEntries, &Platform::Palette, nullptr); // +0x14; 0x89FC94, 0x89FC90
+		if (made != Platform::DD_OK) {
+			Report_DirectDraw_Error(made);
+			// "CreatePalette failed" (dropped).
+			return false;
+		}
+	}
+	Check_Video_Capabilities(); // 0x4A3E40
+	// "Display mode set" (dropped).
+	return true;
+}

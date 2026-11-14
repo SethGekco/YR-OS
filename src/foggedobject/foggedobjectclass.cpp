@@ -54,6 +54,101 @@ VectorClass<FoggedObjectClass::DrawRecord>::VectorClass(int capacity, FoggedObje
 
 namespace {
 
+// The records of a new block (or of the caller's buffer) as the
+// executable's vector new constructs them: all zero.
+FoggedObjectClass::DrawRecord * NewRecords(int capacity, FoggedObjectClass::DrawRecord * items)
+{
+	FoggedObjectClass::DrawRecord * block = items;
+	if (items == nullptr) {
+		void * const raw = ::operator new(static_cast<std::size_t>(capacity) * sizeof(FoggedObjectClass::DrawRecord), std::nothrow);
+		if (raw == nullptr) {
+			return nullptr;
+		}
+		block = static_cast<FoggedObjectClass::DrawRecord *>(raw);
+		for (int i = 0; i < capacity; ++i) {
+			new (&block[i]) FoggedObjectClass::DrawRecord{};
+		}
+		return block;
+	}
+	for (int i = 0; i < capacity; ++i) {
+		block[i] = FoggedObjectClass::DrawRecord{};
+	}
+	return block;
+}
+
+} // namespace
+
+// The template's body (runtime/vectorclass.h) but for the records'
+// construction: a block from the allocator and the caller's buffer alike
+// are zeroed before the old records that fit are copied in. A caller's
+// buffer that is the vector's own storage is therefore cleared, as in the
+// original.
+// gamemd 0x4D2A10 VectorClass<FoggedObjectClass::DrawRecord>::SetCapacity(int, FoggedObjectClass::DrawRecord *)
+template<>
+bool VectorClass<FoggedObjectClass::DrawRecord>::SetCapacity(int capacity, FoggedObjectClass::DrawRecord * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+		return true;
+	}
+	IsInitialized = false; // +0x0C
+	FoggedObjectClass::DrawRecord * const block = NewRecords(capacity, items);
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) { // +0x04
+		int const kept = (capacity < Capacity) ? capacity : Capacity; // +0x08
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) { // +0x0D
+			::operator delete(Items);
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
+
+// The same with the count cut to the new capacity (also after Clear).
+// gamemd 0x4D2BC0 DynamicVectorClass<FoggedObjectClass::DrawRecord>::SetCapacity(int, FoggedObjectClass::DrawRecord *)
+template<>
+bool DynamicVectorClass<FoggedObjectClass::DrawRecord>::SetCapacity(int capacity, FoggedObjectClass::DrawRecord * items)
+{
+	if (capacity == 0) {
+		Clear(); // through the vtable
+	} else {
+		IsInitialized = false;
+		FoggedObjectClass::DrawRecord * const block = NewRecords(capacity, items);
+		IsInitialized = true;
+		if (block == nullptr) {
+			return false;
+		}
+		if (Items != nullptr) {
+			int const kept = (capacity < Capacity) ? capacity : Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = Items[i];
+			}
+			if (IsAllocated) {
+				::operator delete(Items);
+				Items = nullptr;
+			}
+		}
+		Items = block;
+		Capacity = capacity;
+		IsAllocated = (items == nullptr);
+	}
+	if (Capacity < Count) { // +0x10
+		Count = Capacity;
+	}
+	return true;
+}
+
+namespace {
+
 void Put32(unsigned char * image, int offset, unsigned value)
 {
 	image[offset] = static_cast<unsigned char>(value);
@@ -447,3 +542,12 @@ template void DynamicVectorClass<FoggedObjectClass::DrawRecord>::Clear();
 template int VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const;
 // gamemd 0x4D2980 VectorClass<FoggedObjectClass::DrawRecord>::GetItem(int) const
 template FoggedObjectClass::DrawRecord VectorClass<FoggedObjectClass::DrawRecord>::GetItem(int) const;
+// The three below (vectors.tsv: "differs"; read in the disassembly, wave
+// 15b) are the template bodies over the 16-byte record, comparing with
+// DrawRecord's operator== (the type and the frame).
+// gamemd 0x4D29B0 VectorClass<FoggedObjectClass::DrawRecord>::operator==(VectorClass<FoggedObjectClass::DrawRecord> const &) const
+template bool VectorClass<FoggedObjectClass::DrawRecord>::operator==(VectorClass<FoggedObjectClass::DrawRecord> const &) const;
+// gamemd 0x4D2B50 VectorClass<FoggedObjectClass::DrawRecord>::FindItemIndex(FoggedObjectClass::DrawRecord const &) const
+template int VectorClass<FoggedObjectClass::DrawRecord>::FindItemIndex(FoggedObjectClass::DrawRecord const &) const;
+// gamemd 0x4D2CD0 DynamicVectorClass<FoggedObjectClass::DrawRecord>::FindItemIndex(FoggedObjectClass::DrawRecord const &) const
+template int DynamicVectorClass<FoggedObjectClass::DrawRecord>::FindItemIndex(FoggedObjectClass::DrawRecord const &) const;

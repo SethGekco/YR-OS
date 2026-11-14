@@ -367,15 +367,22 @@ void TestTechnoTypes()
 	tank->Prerequisite.Clear();
 	FillLists(*tank);
 	std::strcpy(tank->UINameLabel, "Name:W15RLTNK");
+	// Since wave 15b the image carries TechnoTypeClass's own fields
+	// (TechnoTypeClass::Pack_Image): the pointers Load swizzles travel in
+	// it as their ids.
+	tank->DeploysInto = Fake<BuildingTypeClass>(0x7000);
+	tank->DeployingAnim = Fake<AnimTypeClass>(0x7004);
+	tank->Weapon[0].WeaponType = Fake<WeaponTypeClass>(0x7100);
+	tank->EliteWeapon[17].WeaponType = Fake<WeaponTypeClass>(0x7104);
 	Tape tape;
 	Check("unit save: 0", tank->Save(&tape, 0) == 0);
+	tank->DeploysInto = nullptr;
+	tank->DeployingAnim = nullptr;
+	tank->Weapon[0].WeaponType = nullptr;
+	tank->EliteWeapon[17].WeaponType = nullptr;
 
 	// TechnoTypeClass's part alone, on a type made for loading.
 	UnitTypeClass * const part = GameNew<UnitTypeClass>();
-	part->DeploysInto = Fake<BuildingTypeClass>(0x7000);
-	part->DeployingAnim = Fake<AnimTypeClass>(0x7004);
-	part->Weapon[0].WeaponType = Fake<WeaponTypeClass>(0x7100);
-	part->EliteWeapon[17].WeaponType = Fake<WeaponTypeClass>(0x7104);
 	std::strcpy(part->PaletteFile, "OLD");
 	int from = SwizzleManagerClass::Instance.Swizzles_Old.Count;
 	Check("techno load: 0", part->TechnoTypeClass::Load(&tape) == 0);
@@ -417,7 +424,7 @@ void TestTechnoTypes()
 		&& unit->DamageParticleSystems.Count == 0);
 	Check("unit load: the UI name resolved", unit->UIName == StringTable::FatalText);
 	Check("unit load: in Array", TechnoTypeClass::Array.FindItemIndex(unit) >= 0);
-	Check("unit load: five swizzles", Requests(from).size() == 5);
+	Check("unit load: nine swizzles", Requests(from).size() == 9);
 	ClearSwizzles();
 	// The image's AltImage pointer asks for the shape again (none here).
 	tank->AltImage = Fake<SHPStruct>(0x10);

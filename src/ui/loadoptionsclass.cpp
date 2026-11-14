@@ -49,7 +49,10 @@ LoadOptionsClass::LoadOptionsClass()
 	FileEntries.Clear();       // slot 3 of 0x7ED30C
 }
 
-// gamemd 0x55A0D0 LoadOptionsClass::~LoadOptionsClass()
+// The executable holds the body twice: the destructor proper (0x558790,
+// which MapSeedClass's runs) and the deleting one of the vtable (0x55A0D0).
+// gamemd 0x558790 LoadOptionsClass::~LoadOptionsClass()
+// gamemd 0x55A0D0 LoadOptionsClass::~LoadOptionsClass() (deleting)
 LoadOptionsClass::~LoadOptionsClass()
 {
 	for (int index = 0; index < FileEntries.Count; ++index) {

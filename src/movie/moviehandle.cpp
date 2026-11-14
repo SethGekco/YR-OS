@@ -1,6 +1,47 @@
 #include "movie/moviehandle.h"
 
+#include "graphics/surface.h"
+#include "movie/binkmoviehandle.h"
+#include "movie/binkplayer.h"
+#include "movie/movie.h"
+#include "movie/vqmoviehandle.h"
+#include "movie/vqaplayer.h"
 #include "runtime/vectorclass.h"
+
+#include "platform/stricmp.h"
+
+#include <cstring>
+#include <new>
+
+// gamemd 0x5C07D0 OwnerDraw::InitMovieHandle(const char*, DSurface*, RectangleStruct*)
+MovieHandle * OwnerDraw::InitMovieHandle(char const * name, Surface * surface, RectangleStruct * rect)
+{
+	if (surface == nullptr) {
+		return nullptr;
+	}
+	char file[0xC8]{}; // the file name found (the original's stack buffer)
+	if (!Game::FindMovieFile(name, file, 1)) { // 0x5C0640
+		return nullptr;
+	}
+	RectangleStruct area;
+	if (rect != nullptr) {
+		area = *rect;
+	} else {
+		RectangleStruct bounds;
+		area = *surface->GetRect(&bounds); // slot 30
+	}
+	char const * const extension = std::strrchr(file, '.'); // 0x7C8DF0
+	if (extension != nullptr && Platform_Stricmp(extension, ".BIK") == 0) { // 0x7C8D20, 0x82D9CC
+		// The log line (0x4068E0, 0x82D9B4) is dropped.
+		BinkPlayer * const player = new (std::nothrow) BinkPlayer(file, surface); // 0x34 bytes; 0x4326C0
+		return new (std::nothrow) BinkMovieHandle(player); // 0x14 bytes; 0x5C0510 in line
+	}
+	VQAPlayer * const player = VQAPlayer::Create(file, surface, RectangleStruct{0, 0, 0, 0}, area, 0xFF, 0); // 0x5BFAA0
+	if (player == nullptr) {
+		return nullptr;
+	}
+	return new (std::nothrow) VQMovieHandle(player); // 0x18 bytes; 0x5C0240 in line; the player leaks when this fails
+}
 
 // The vector functions the executable holds for MovieHandle * (the list of
 // in-game movies, Game::InGameMovies): each is a template body of

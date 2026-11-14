@@ -1,7 +1,9 @@
 // The Tesla bolts' and the laser beams' lists (wave 15g): EBolt::DrawAll
 // and DeleteAll, LaserDrawClass::DeleteAll and UpdateAll. Expected values
-// by hand from the disassembly. EBolt::Draw (0x4C1F20) is still a pending
-// seam: its handler records the bolt, the two ends and the colour.
+// by hand from the disassembly. EBolt::Draw (0x4C1F20) is converted since
+// wave 15b (tests/w15l_ebolt_test.cpp pins it): the lines it draws on
+// DSurface::Composite show which bolts were drawn, their colours and their
+// ends.
 // VERIFIES 0x4C2830
 // VERIFIES 0x4C29E0
 // VERIFIES 0x550000
@@ -12,9 +14,11 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/surface.h"
+#include "convert/convertclass.h"
+#include "convert/bytepalette.h"
 #include "laserdraw/laserdrawclass.h"
-#include "runtime/pending.h"
 #include "tactical/tacticalclass.h"
+#include "ui/shapebuttonclass.h"
 
 #include <cstdio>
 #include <vector>
@@ -31,13 +35,43 @@ void Check(char const * what, bool ok)
 	}
 }
 
-struct Drawn
+struct Line
 {
-	EBolt * Bolt;
-	CoordStruct From;
-	CoordStruct To;
-	int Color;
+	Point2D Start;
+	Point2D End;
+	unsigned Color;
 };
+
+// A surface that keeps every coloured line asked of it.
+struct LineRecorder : BSurface
+{
+	LineRecorder() : BSurface(8, 8) {}
+	bool DrawLineColor_AZ(RectangleStruct const *, Point2D const * start, Point2D const * end, unsigned color, unsigned,
+		unsigned, bool) override
+	{
+		Lines.push_back(Line{*start, *end, color});
+		return true;
+	}
+	std::vector<Line> Lines;
+};
+
+bool At(Point2D const & point, int x, int y)
+{
+	return point.X == x && point.Y == y;
+}
+
+// The colours of `count` lines from `first`: each part's two side lines in
+// `color`, then its middle line in 15 (the palette's word is 0x100 more).
+bool Colours(std::vector<Line> const & lines, size_t first, size_t count, unsigned color)
+{
+	for (size_t i = 0; i < count; ++i) {
+		unsigned const expected = (i % 3 == 2 ? 15 : color) + 0x100;
+		if (first + i >= lines.size() || lines[first + i].Color != expected) {
+			return false;
+		}
+	}
+	return true;
+}
 
 bool Same(CoordStruct const & a, CoordStruct const & b)
 {
@@ -64,10 +98,19 @@ void TestBolts()
 	RectangleStruct const savedView = DSurface::ViewBounds;
 	TacticalClass::view_bound = RectangleStruct{0, 0, 640, 400};
 	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};
-	std::vector<Drawn> drawn;
-	Pending::Handler draw(0x4C1F20, [&](EBolt * bolt, CoordStruct from, CoordStruct to, int color) {
-		drawn.push_back(Drawn{bolt, from, to, color});
-	});
+	// The lines go to a recorder; the display palette's word i is 0x100 + i.
+	LineRecorder canvas;
+	Surface * const savedComposite = DSurface::Composite;
+	DSurface::Composite = &canvas;
+	BSurface paletteScreen{1, 1, 2, nullptr};
+	ConvertClass palette(BytePalette{}, BytePalette{}, &paletteScreen, 1, true);
+	auto * const words = static_cast<unsigned short *>(palette.PaletteData); // 16 bits, one shade
+	for (int i = 0; i < 256; ++i) {
+		words[i] = static_cast<unsigned short>(0x100 + i);
+	}
+	ConvertClass * const savedPalette = ShapeButtonClass::PalettePal;
+	ShapeButtonClass::PalettePal = &palette;
+	std::vector<Line> const & drawn = canvas.Lines;
 	DynamicVectorClass<EBolt *> & bolts = InitialValues::EBolt_Array;
 	bolts.Clear();
 
@@ -98,13 +141,17 @@ void TestBolts()
 
 	EBolt::DrawAll();
 	// From the last: spent (none left), last, away (off screen), alternate,
-	// plain.
-	Check("draw all: three drawn, from the last", drawn.size() == 3 && drawn[0].Bolt == last
-		&& drawn[1].Bolt == alternate && drawn[2].Bolt == plain);
-	Check("draw all: the colours", drawn.size() == 3 && drawn[0].Color == 10 && drawn[1].Color == 5 && drawn[2].Color == 10);
-	Check("draw all: the owner's position taken", drawn.size() == 3 && Same(drawn[2].From, CoordStruct{768, 0, 0})
-		&& Same(plain->Point1, CoordStruct{768, 0, 0}) && Same(drawn[2].To, nearer));
-	Check("draw all: the no-position value ignored", Same(alternate->Point1, near) && Same(drawn[1].From, near));
+	// plain. The last bolt runs from its owner's (256, 256, 0), on screen
+	// (0, 30), 362 leptons to (60, 30): three halvings, 8 parts of 3 lines.
+	// The other two are 256 leptons long: two halvings, 4 parts. A bolt's
+	// first line starts at its start; its last line ends at its end.
+	Check("draw all: three drawn, from the last", drawn.size() == 48);
+	Check("draw all: the colours", Colours(drawn, 0, 24, 10) && Colours(drawn, 24, 12, 5) && Colours(drawn, 36, 12, 10));
+	Check("draw all: the last bolt's ends", drawn.size() == 48 && At(drawn[0].Start, 0, 30) && At(drawn[23].End, 60, 30));
+	Check("draw all: the owner's position taken", drawn.size() == 48 && At(drawn[36].Start, 90, 45)
+		&& Same(plain->Point1, CoordStruct{768, 0, 0}) && At(drawn[47].End, 60, 30));
+	Check("draw all: the no-position value ignored", Same(alternate->Point1, near) && drawn.size() == 48
+		&& At(drawn[24].Start, 30, 15) && At(drawn[35].End, 60, 30));
 	Check("draw all: Random counted for every bolt with life", plain->Random == 1 && alternate->Random == 1
 		&& away->Random == 1);
 	Check("draw all: the lifetimes halved", plain->Lifetime == 0x8000 && away->Lifetime == 0x8000);
@@ -122,6 +169,8 @@ void TestBolts()
 	TacticalClass::view_bound = savedBound;
 	DSurface::ViewBounds = savedView;
 	TacticalClass::Instance = savedTactical;
+	DSurface::Composite = savedComposite;
+	ShapeButtonClass::PalettePal = savedPalette;
 }
 
 LaserDrawClass * Beam(int duration, bool blinks)

@@ -42,17 +42,18 @@ bool HouseClass_sub_4FB840(HouseClass * self, BuildingClass * factory, TechnoCla
 // RTacticalClass::Action (0x6539D0).
 ObjectClass * sub_5353D0(CellStruct const * cell, ObjectClass * target);
 
-// (?) The planning mode's answer for the selection (-1, 0, 1 or 2).
-// Caller: RTacticalClass::Action (0x6539D0).
-int sub_639DA0();
+// (0x639DA0, the planning mode's answer for the selection, was a seam
+// here; converted in wave 15b as Planning::SelectionMode.)
 
-// Slot 46 of the map object (YRpp ConvertAction), called directly.
-// Caller: RTacticalClass::Action (0x6539D0).
+// Slot 46 of the map object (YRpp ConvertAction), called directly; the
+// member since wave 15b (DisplayClass::ConvertAction). Caller:
+// RTacticalClass::Action (0x6539D0).
 bool DisplayClass_ConvertAction(DisplayClass * self, CellStruct const * cell, bool shrouded, ObjectClass * object,
 	int action, bool unknown);
 
-// Slot 48 of the map object (YRpp LeftMouseButtonUp), called directly.
-// Caller: RTacticalClass::Action (0x6539D0).
+// Slot 48 of the map object (YRpp LeftMouseButtonUp), called directly; the
+// member since wave 15b (DisplayClass::LeftMouseButtonUp). Caller:
+// RTacticalClass::Action (0x6539D0).
 void DisplayClass_LeftMouseButtonUp(DisplayClass * self, CoordStruct const * coords, CellStruct const * cell,
 	ObjectClass * object, int action, unsigned unknown);
 

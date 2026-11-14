@@ -233,6 +233,12 @@ TechnoClass * FactoryClass::GetObject() const
 	return Object;
 }
 
+// gamemd 0x4CA170 FactoryClass::GetSpecialItem() const (?)
+int FactoryClass::GetSpecialItem() const
+{
+	return SpecialItem; // +0x68
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for FactoryClass *: each is a

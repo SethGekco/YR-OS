@@ -103,6 +103,11 @@ public:
 	// slave is told to guard.
 	void Deploy2();
 
+	// (?) The same body as Deploy2 (a second copy in the executable): a
+	// Ready manager turns Working, no further scans, every living slave
+	// guards. UnitClass::TryToDeploy calls this one. Named by behavior.
+	void Deploy();
+
 	// Whether a Ready miner should deploy now: always for a house no
 	// human plays, when it stands on ore, or when ore lies within
 	// [General] SlaveMinerShortScan and the last look is

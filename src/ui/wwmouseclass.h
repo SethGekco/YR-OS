@@ -8,10 +8,10 @@ class Surface;
 
 // The mouse cursor: its position, image and capture state (YRpp
 // WWMouseClass.h; vtable 0x7F7B2C, 18 slots). The virtuals are declared in
-// vtable order. Not declared: slot 0's own body (0x7BA3A0): not
-// converted, and nothing converted calls it.
-// Slot 1 is pure (0x7B8A00, not converted; test doubles fill it). The
-// cursor is a software one while the game has the mouse
+// vtable order. Not declared: slot 0's own body (0x7BA3A0, with the
+// destructor 0x7B88D0): not converted (it deletes the three kept
+// pictures, and the wave 10u and 14d tests keep stack surfaces there).
+// The cursor is a software one while the game has the mouse
 // captured (Captured): the picture under it is kept in SavedBackground
 // and put back to erase it; otherwise the system's cursor shows. The
 // mutex the executable takes around the drawing (0xB78168) and the system
@@ -19,15 +19,32 @@ class Surface;
 class WWMouseClass
 {
 public:
+	// Not a game function: the fields' initial values (test doubles).
+	WWMouseClass() = default;
+
+	// The mouse of the game: drawn on `surface` in `window`. Every field
+	// starts empty (the rectangles copies of the empty one at 0xB78128),
+	// the cursor hidden once (RefCount -1); under the mouse mutex the
+	// confining rectangle is the window's client area (Calc_Confining_Rect),
+	// the hot spot XY2 its centre, and the mouse becomes ActiveMouse; then
+	// the system cursor is hidden once (ShowCursor(FALSE)).
+	WWMouseClass(Surface * surface, void * window);
+
 	virtual ~WWMouseClass() = default;                     // slot 0 (+0x00)
 
 	// Slot 1 (+0x04; YRpp calls it Draw): makes frame `frame` of `image`
-	// the cursor, its hot spot at `hotSpot` within the frame. Pure: the
-	// body (0x7B8A00) is not converted.
-	virtual void SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame) = 0;
+	// the cursor, its hot spot at `hotSpot` within the frame. Nothing
+	// without an image. A mouse the game has not captured only keeps them;
+	// a captured one does it under the mutex, a shown cursor (slot 2)
+	// erased before (EraseCursor) and placed again after (PlaceCursor).
+	virtual void SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame);
 
 	// The mouse (YRpp: WWMouseClass::Instance); null until it is made.
 	static WWMouseClass * Instance; // 0x887640
+
+	// (?) The mouse the constructor made last (0xB78164); the destructor
+	// (not converted) forgets it when it is that one. Named by behavior.
+	static WWMouseClass * ActiveMouse;
 
 	// Slot 2 (+0x08): whether more hides than shows have happened.
 	virtual bool IsRefCountNegative() const;
@@ -140,6 +157,11 @@ public:
 	// seconds; a timeout only prints a warning). Named by behavior.
 	void LockMutex();
 
+	// (?) The cursor frame's bounds (SHPStruct::GetFrameBounds) moved by
+	// Unknown_14 - XY2, read under the mouse mutex, into `buffer`; empty
+	// at the origin without an image. Named by behavior.
+	RectangleStruct * GetCursorRect(RectangleStruct * buffer);
+
 	// (?) Draws the cursor image on `surface` at SavedRect's corner moved
 	// by (x, y): the frame's pixels (SHPStruct::GetPixels) as a one-byte
 	// picture of SavedRect's size, through MousePalette, clipped to
@@ -181,4 +203,7 @@ public:
 	RectangleStruct Rect2{};          // +0x5C
 	Surface * Buffer6C = nullptr;     // +0x6C YRpp: field_6C
 	RectangleStruct Rect3{};          // +0x70
+	RectangleStruct Rect4{};          // +0x80
+	int field_90 = 0;                 // +0x90 the constructor's -1
+	int field_94 = 0;                 // +0x94
 };

@@ -21,6 +21,7 @@ unsigned BevelShadowColor = 0;      // 0xAC1B94
 TooltipBlitStateStruct TooltipBlitState = {}; // 0xAC1CB8
 ConvertClass * CloseButtonConvert = nullptr;  // 0xB0FB78
 ConvertClass * SideButtonConvert = nullptr;   // 0xB0FBE8
+ConvertClass * YuriFlagConvert = nullptr;     // 0xB0FC08
 int IMEResult = 0;                            // 0xB73570
 unsigned PrimaryTextColor = 0;                // 0xAC18A4
 unsigned TooltipBackgroundColor = 0;          // 0xAC48B0
@@ -105,6 +106,12 @@ ConvertClass * OwnerDraw::GetCloseButtonConvert()
 ConvertClass * OwnerDraw::GetSideButtonConvert()
 {
 	return SideButtonConvert;
+}
+
+// gamemd 0x72F4D0 OwnerDraw::GetYuriFlagConvert() (?)
+ConvertClass * OwnerDraw::GetYuriFlagConvert()
+{
+	return YuriFlagConvert;
 }
 
 // gamemd 0x778120 OwnerDraw::GetIMEResult()

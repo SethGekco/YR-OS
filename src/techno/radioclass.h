@@ -18,6 +18,30 @@ public:
 	// block) and no commands heard.
 	RadioClass();
 
+	// Slot 8: the link vector's storage freed (when it allocated it),
+	// then ObjectClass's destructor.
+	~RadioClass() override;
+
+	// Slot 5 (+0x14): ObjectClass's part (its failure is the answer); the
+	// link vector made again over the image (what it held forgotten),
+	// its capacity read (4 bytes) and set, that many links read (4 bytes
+	// each, the saving process's addresses) and handed to the swizzle
+	// manager; 0. A failed read is the answer.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass::Internal_Save, then the link
+	// vector's capacity and each link's address (4 bytes each); 0. The
+	// first failed write is the answer.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): ObjectClass's body, then every link that is
+	// `object` is dropped when `removed` is set.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): MissionClass's part, the link vector's capacity,
+	// then for each link held its id (Fetch_ID) and its kind (WhatAmI).
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 53 (+0xD4): an object on the map first tells every link it is
 	// gone (slot 160, NotifyUnlink); then ObjectClass's body. TechnoClass,
 	// FootClass, InfantryClass and BuildingClass have their own (FootClass

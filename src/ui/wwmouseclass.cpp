@@ -1,6 +1,7 @@
 #include "ui/wwmouseclass.h"
 
 #include "game/gameoptionsclass.h"
+#include "game/initialvalues.h"
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
 #include "drawing/shapedraw.h"
@@ -148,17 +149,8 @@ void WWMouseClass::PlaceCursor()
 {
 	LockMutex(); // inlined
 	if (AllocateBuffers() && DrawSurface != nullptr) { // 0x7B8C60; +0x24
-		RectangleStruct bounds{0, 0, 0, 0};
-		if (Image != nullptr) { // +0x04
-			LockMutex(); // 0x7BA2C0
-			RectangleStruct frame;
-			Image->GetFrameBounds(&frame, ImageFrameIndex); // 0x69E7E0; +0x08
-			bounds.Width = frame.Width;
-			bounds.Height = frame.Height;
-			bounds.X = frame.X + (Unknown_14.X - XY2.X); // +0x14, +0x3C
-			bounds.Y = frame.Y + (Unknown_14.Y - XY2.Y); // +0x18, +0x40
-			Platform::Mouse_Unlock();
-		}
+		RectangleStruct bounds;
+		GetCursorRect(&bounds); // 0x7B8E80 (inlined in ShowCursor and CaptureMouse)
 		SavedRect = bounds; // +0x48
 		RectangleStruct const from{ConfiningRect.X + bounds.X, bounds.Y + ConfiningRect.Y, bounds.Width, bounds.Height}; // +0x2C, +0x30
 		RectangleStruct const to{0, 0, bounds.Width, bounds.Height};
@@ -360,4 +352,87 @@ void WWMouseClass::Calc_Confining_Rect()
 	ConfiningRect.Width = bottomRight.X - topLeft.X;  // +0x34
 	ConfiningRect.Height = bottomRight.Y - topLeft.Y; // +0x38
 	// (The log line, 0x4068E0, is compiled out.)
+}
+
+WWMouseClass * WWMouseClass::ActiveMouse = nullptr; // 0xB78164
+
+// gamemd 0x7B8730 WWMouseClass::WWMouseClass(Surface *, HWND)
+WWMouseClass::WWMouseClass(Surface * surface, void * window)
+{
+	// The empty rectangle every rectangle starts as (0xB78128, zero
+	// since its initializer 0x7B84B0).
+	RectangleStruct const empty{InitialValues::g_b78128, InitialValues::g_b7812c, InitialValues::g_b78130,
+		InitialValues::g_b78134};
+	DrawSurface = surface;    // +0x24
+	Image = nullptr;          // +0x04
+	ImageFrameIndex = 0;      // +0x08
+	RefCount = -1;            // +0x0C: hidden once
+	Captured = false;         // +0x10
+	Unknown_14 = Point2D{0, 0}; // +0x14
+	XY1 = Point2D{0, 0};      // +0x1C
+	Window = window;          // +0x28
+	ConfiningRect = empty;    // +0x2C
+	XY2 = Point2D{0, 0};      // +0x3C
+	SavedBackground = nullptr; // +0x44
+	SavedRect = empty;        // +0x48
+	Buffer58 = nullptr;       // +0x58
+	Rect2 = empty;            // +0x5C
+	Buffer6C = nullptr;       // +0x6C
+	Rect3 = empty;            // +0x70
+	Rect4 = empty;            // +0x80
+	field_90 = -1;            // +0x90
+	field_94 = 0;             // +0x94
+	LockMutex(); // inlined
+	Calc_Confining_Rect(); // 0x7B8960
+	XY2.X = ConfiningRect.Width / 2 + ConfiningRect.X;  // +0x34, +0x2C
+	XY2.Y = ConfiningRect.Height / 2 + ConfiningRect.Y; // +0x38, +0x30
+	ActiveMouse = this; // 0xB78164
+	Platform::Mouse_Unlock(); // ReleaseMutex
+	Platform::Mouse_ShowCursor(false); // ShowCursor(FALSE), once
+}
+
+// gamemd 0x7B8A00 WWMouseClass::Draw(Point2D const&, SHPStruct const*, int)
+void WWMouseClass::SetCursor(Point2D const * hotSpot, SHPStruct * image, int frame)
+{
+	if (image == nullptr) {
+		return;
+	}
+	if (!IsCaptured()) { // slot 7
+		Image = image;          // +0x04
+		ImageFrameIndex = frame; // +0x08
+		XY2 = *hotSpot;         // +0x3C
+		return;
+	}
+	Platform::Mouse_Lock(); // WaitForSingleObject(0xB78168, 10000)
+	if (!IsRefCountNegative()) { // slot 2
+		EraseCursor(); // inlined, under the mutex again
+	}
+	Image = image;
+	ImageFrameIndex = frame;
+	XY2 = *hotSpot;
+	if (!IsRefCountNegative()) {
+		PlaceCursor(); // inlined, the bounds through 0x7B8E80
+	}
+	Platform::Mouse_Unlock();
+}
+
+// gamemd 0x7B8E80 WWMouseClass::GetCursorRect(RectangleStruct *) (?)
+RectangleStruct * WWMouseClass::GetCursorRect(RectangleStruct * buffer)
+{
+	int x = 0;
+	int y = 0;
+	int width = 0;
+	int height = 0;
+	if (Image != nullptr) { // +0x04
+		LockMutex(); // 0x7BA2C0
+		RectangleStruct frame;
+		Image->GetFrameBounds(&frame, ImageFrameIndex); // 0x69E7E0; +0x08
+		width = frame.Width;
+		height = frame.Height;
+		x = frame.X + (Unknown_14.X - XY2.X); // +0x14, +0x3C
+		y = frame.Y + (Unknown_14.Y - XY2.Y); // +0x18, +0x40
+		Platform::Mouse_Unlock();
+	}
+	*buffer = RectangleStruct{x, y, width, height};
+	return buffer;
 }

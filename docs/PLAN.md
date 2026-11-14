@@ -3210,6 +3210,87 @@ stands at 11,893 converted or verified functions, 49.4% of code bytes, and
   SessionClass::MultiplayerObserver +0x300; the marker name of 0x5255F0
   (TypeList<Anim>'s copy constructor).
 
+## Decisions of wave 15b (2026-11-14)
+
+Three range agents at once, each on its own files: lower (182 functions, 157
+of them vector instantiations, 41,067 bytes, `tests/w15l_*`), middle (115,
+15,123 bytes, `tests/w15m_*`) and upper (241, 182 of them TClassFactory
+members, 52,150 bytes, `tests/w15u_*`). Pending seams went from 28 to 36.
+The ledger stands at 12,431 converted or verified functions, 52.5% of code
+bytes, and 807 tests.
+
+- Lower: DisplayClass ConvertAction and LeftMouseButtonUp with
+  OrderSelection, Set_View_Dimensions and the band selection; Set_Video_Mode
+  with the video checks; CellClass::GetRadarColors; EBolt::Draw;
+  FootClass::ClickWaypoint; BuildingTypeClass Load, LoadArt and the turret
+  voxels with the foundation tables; the Infantry and Aircraft LoadFromINI
+  with ReadSequences; 157 vector instantiations in
+  `runtime/lowervectors.cpp`.
+- Middle: Game::PlayMovie and PlayMovieInSidebar; the Bink player over the
+  binkw32 shim `platform/bink.h`; the VQA player, VQAClass and the VQA
+  library (0x7BE640, 0x7C3xxx and the colour helpers 0x748220 to 0x748380,
+  claimed as movie code although their addresses are upper's); the VQ and
+  Bink movie handles with OwnerDraw::InitMovieHandle;
+  Game::Allocate_Surfaces; HouseClass::BeginPlacement;
+  ObjectClass::SelectedObjectFor; SessionIpb::Take_Down over the thread shim
+  `platform/thread.h`; the IPXManagerClass timing and connection queries;
+  the HouseType and MapSeed destructors.
+- Upper: TechnoTypeClass::LoadFromINI (16,337 bytes) and the TechnoType
+  Pack_Image / Unpack_Image; ObjectTypeClass::LoadTurretVoxels; the 182
+  TClassFactory members in `runtime/classfactories.cpp`; StripClass::Draw
+  with DrawCameoName; UnitClass ReceiveDamage, IsCellOccupied, TryToDeploy
+  and Mission_Hunt; TechnoClass Load, Save, ComputeCRC, PointerExpired,
+  DiscoveredBy and UpdatePosition; RadioClass saves; WWMouseClass
+  constructor, Draw and GetCursorRect; SavegameInformation Write, Read and
+  ReadFromFile with the property helpers over the structured-storage shim
+  `platform/storage.h`.
+- Modelling: the MovieSubtitles fields are read through two views in
+  `binkplayer.h` (MERGE until the class is declared); MovieHandle slot 8 is
+  a transitional `InitSubtitles(void*)` (FakeMovieHandle should take the
+  callback, then the slot becomes pure); IPXManagerClass is not polymorphic
+  and IPXGlobalConnClass derives from IPXConnClass; the storage shim is
+  interfaces only (StgOpenStorageHandler, Storage_Failed), its
+  Wide_To_Multi_Byte to merge with `ime.h`; the observer table and pictures
+  are SidebarClass statics and the sidebar palettes sit in
+  `graphics/sidebarpalette.h`; 0x885180 is `FileSystem::WAYPOINT_PAL`
+  (WAYPOINT.PAL times 4); the 0x6D9FF0 callback is a thiscall modelled as
+  `void(*)(ObjectClass*)`; the recorder's critical sections are left out
+  (one thread).
+- Deliberate changes, each commented: BinkMovieHandle keeps width and height
+  0 when the file did not open; IPXManagerClass loops stop at its 7
+  connection slots and SetTiming returns nothing; GetRadarColors gives
+  (60,60,60) for a bad tile, file or piece; a path index below -1 wraps into
+  WAYPOINT_PAL; Set_Video_Mode without DirectDraw fails; ReadSequences
+  bounds the facing text to 9 characters; strip texts are printed through
+  "%s"; a vehicle without a locomotor does not deploy.
+- Quirks kept: ConvertAction's default case restores colour 1 and the loop
+  overwrites it with WAYPOINT.PAL[0]; the SavedMouseColor unpack leaks red
+  bits into green; the clear answer 0x1C returns true with no cursor; an ore
+  overlay no ore type claims still shows the ore colour; ClickWaypoint
+  reuses the earlier delta when the search fails.
+- Test rules: a W10a world needs its subzone parents linked before
+  AttemptPath works (as w11l_findpath_test does); click tests never give a
+  non-techno test object a techno kind (AsTechno casts by kind); a country
+  that outlives the rules uses `LentRules` or a never-freed heap country;
+  strip-draw tests see a draw by unknown_50 == unknown_4C; the real
+  PlayMovieInSidebar finds no movie in the test world and leaves no trace;
+  `tests/w15u_memstorage.h` is an in-memory storage fixture.
+- Owed to the next pass: SaveGame 0x67CEF0 with 0x67D300 and LoadGame
+  0x67E440 with 0x67E730; OwnerDraw::UpdateControlPosition 0x60C4A0 with its
+  callback 0x60C0C0 and about 12 callees; DSurface::Create_Primary 0x4BA770
+  and TabClass 0x6D03A0; FadeDialog 0x608070 after 0x55D360 and 0x55CBF0;
+  MovieSubtitles 0x6C9900 to 0x6CABA0 (closes five middle forwarders); the
+  low VQA routines 0x7C2590, 0x7C2C60, 0x7C2D00, 0x7C30D0 and VQAClass Play
+  0x759940 / AdvanceFrame 0x759C30; Audio 0x40A7A0, 0x40A7C0 and 0x40A850;
+  the lower click forwarders 0x70F0B0, 0x731CB0, 0x731CC0, 0x731CF0,
+  0x6D9FF0, 0x639040, 0x639130, 0x7327D0, 0x732600 and
+  BeaconManagerClass::PlaceBeacon 0x430BA0; SessionIpb set-up 0x53DE00 after
+  0x403820 to 0x403920; IPXGlobalConnClass 0x53FBD0, 0x53FF10, 0x53FFA0 and
+  the IPXConnClass destructor 0x53F850; IonBlastClass; the
+  DistributionObject vectors; the forwarders that now call real members
+  (seams_render, seams_flight) folded into their callers; the stale comments
+  in fakes.h (0x737C90), objectclass.h and warheadtypeclass.cpp.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

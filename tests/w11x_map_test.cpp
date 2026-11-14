@@ -61,7 +61,9 @@
 #include "drawing/drawing.h"
 #include "game/globals.h"
 #include "game/gameoptionsclass.h"
+#include "graphics/abuffer.h"
 #include "graphics/surface.h"
+#include "graphics/zbuffer.h"
 #include "lighting/lightconvertclass.h"
 #include "movie/movie.h"
 #include "platform/com.h"
@@ -837,9 +839,16 @@ void TestMovies()
 	// tests/w15a_videostage.h with the fixture's mouse): a 1024 x 768 game
 	// window is set to the 800 x 600 shell before and back after; each
 	// change hides the mouse (0x7B9610) and shows it again (0x7B9750).
+	// DisplayClass::Set_View_Dimensions (0x4A8960) is real since wave 15b:
+	// with the world's tactical view it hides and shows the mouse once more
+	// inside each change, around the depth and alpha buffers it makes anew
+	// (put back after).
 	GameOptionsClass & options = GameOptionsClass::Instance;
 	int const savedSizes[4] = {options.ScreenWidth, options.ScreenHeight, options.ShellWidth, options.ShellHeight};
 	RectangleStruct const savedWindow = DSurface::WindowBounds;
+	ZBuffer * const savedDepth = ZBuffer::Instance;
+	ABuffer * const savedAlpha = ABuffer::Instance;
+	RectangleStruct const savedViewBound = TacticalClass::view_bound;
 	W15aVideo::Stage video(true);
 	// Each mode change repacks every palette for the new pixel format
 	// (ConvertClass::RepackAll, 0x491100), making its blitters anew; the
@@ -859,12 +868,13 @@ void TestMovies()
 	// the unloader takes it down.
 	OwnerDraw::FrameLoaded = true;
 	Check("PlayMovie answers true", action.PlayMovie(nullptr, nullptr, nullptr, NoCell));
-	Check("PlayMovie: the mouse released, the shell's mode, the movie, the game's mode, the mouse taken again",
-		calls.size() == 7
-		&& Was(0, 0x7B9930, {}) && Was(1, 0x7B9610, {}) && Was(2, 0x7B9750, {})
-		&& Was(3, 0x5BED40, {P(name), -1, 1, 1, 1, 0, 0})
-		&& Was(4, 0x7B9610, {}) && Was(5, 0x7B9750, {})
-		&& Was(6, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
+	// Game::PlayMovie (0x5BED40) is converted since wave 15b: no file of
+	// the name exists, so nothing plays between the two mode changes.
+	Check("PlayMovie: the mouse released, the shell's mode, the game's mode, the mouse taken again",
+		calls.size() == 10
+		&& Was(0, 0x7B9930, {}) && Was(1, 0x7B9610, {}) && Was(2, 0x7B9610, {}) && Was(3, 0x7B9750, {})
+		&& Was(4, 0x7B9750, {}) && Was(5, 0x7B9610, {}) && Was(6, 0x7B9610, {}) && Was(7, 0x7B9750, {})
+		&& Was(8, 0x7B9750, {}) && Was(9, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
 	Check("PlayMovie: the two sizes, the game's last", video.Allocations == 2
 		&& video.AllocHidden.Width == 1024 && video.AllocHidden.Height == 768
 		&& DSurface::WindowBounds.Width == 1024 && DSurface::WindowBounds.Height == 768
@@ -879,9 +889,9 @@ void TestMovies()
 	W15aVideo::Stage::Frame();
 	int const allocated = video.Allocations;
 	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
-	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 4
-		&& Count(0x5BED40) == 0 && video.Allocations == allocated + 1
-		&& Was(1, 0x7B9610, {}) && Was(2, 0x7B9750, {})
+	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 6
+		&& video.Allocations == allocated + 1
+		&& Was(1, 0x7B9610, {}) && Was(2, 0x7B9610, {}) && Was(3, 0x7B9750, {}) && Was(4, 0x7B9750, {})
 		&& DSurface::WindowBounds.Width == 1024 && DSurface::WindowBounds.Height == 768);
 	// The shell's width but another height: the shell's mode is not set (a
 	// quirk of 0x6842F0: both sides must differ).
@@ -891,7 +901,7 @@ void TestMovies()
 	W15aVideo::Stage::Frame();
 	int const allocatedAgain = video.Allocations;
 	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
-	Check("PlayMovie: the shell's width already, no shell mode", Count(0x7B9610) == 1
+	Check("PlayMovie: the shell's width already, no shell mode", Count(0x7B9610) == 2
 		&& video.Allocations == allocatedAgain + 1
 		&& Was(1, 0x7B9610, {}) && video.AllocHidden.Width == 1024 && video.AllocHidden.Height == 768);
 	options.ScreenWidth = savedSizes[0];
@@ -899,14 +909,34 @@ void TestMovies()
 	options.ShellWidth = savedSizes[2];
 	options.ShellHeight = savedSizes[3];
 	DSurface::WindowBounds = savedWindow;
+	if (ZBuffer::Instance != savedDepth) {
+		ZBuffer::Instance->ReleaseSurface();
+		delete ZBuffer::Instance;
+		ZBuffer::Instance = savedDepth;
+	}
+	if (ABuffer::Instance != savedAlpha) {
+		ABuffer::Instance->ReleaseSurface();
+		delete ABuffer::Instance;
+		ABuffer::Instance = savedAlpha;
+	}
+	TacticalClass::view_bound = savedViewBound;
 	action.Value = 12;
 	Unsorted::TacticalActive = savedActive;
+	// Game::PlayMovieInSidebar (0x5BF390) runs for real since wave 15b (its
+	// own test is w15m_vqaplayer_test). Movie 12 is "TESTMOVIE" in a
+	// campaign (GameMode 0), and no file of that name is found, so no
+	// player is made: nothing is listed and nothing else is called. A
+	// movie that plays, its place and its pause flag are that test's.
 	calls.clear();
+	int const moviesBefore = Game::InGameMovies.Count;
+	bool const listed = MovieInfo::Array.Count == 13 && SessionClass::Instance.GameMode == 0;
 	Check("PlayMovieInSidebar answers true", action.PlayMovieInSidebar(nullptr, nullptr, nullptr, NoCell));
-	Check("PlayMovieInSidebar: the movie, no pause", calls.size() == 1 && Was(0, 0x5BF390, {12, 0}));
+	Check("PlayMovieInSidebar: no file for movie 12, nothing listed", listed && calls.empty()
+		&& Game::InGameMovies.Count == moviesBefore);
 	calls.clear();
 	Check("PlayMovieInSidebarPauseGame answers true", action.PlayMovieInSidebarPauseGame(nullptr, nullptr, nullptr, NoCell));
-	Check("PlayMovieInSidebarPauseGame: the movie, paused", calls.size() == 1 && Was(0, 0x5BF390, {12, 1}));
+	Check("PlayMovieInSidebarPauseGame: no file for movie 12, nothing listed", listed && calls.empty()
+		&& Game::InGameMovies.Count == moviesBefore);
 }
 
 unsigned slept = 0;

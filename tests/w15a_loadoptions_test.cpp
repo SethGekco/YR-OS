@@ -24,15 +24,19 @@
 // VERIFIES 0x6812D0
 //
 // Expected values by hand from the disassembly. ScenarioClass::LoadGame
-// (0x67E440), SaveGame (0x67CEF0) and SavegameInformation::ReadFromFile
-// (0x67FD20) are pending seams (no structured-storage shim): handlers here
-// note what they were given and the state they were called in. The status
+// (0x67E440) and SaveGame (0x67CEF0) are pending seams: handlers here
+// note what they were given and the state they were called in.
+// SavegameInformation::ReadFromFile (0x67FD20) is converted since wave
+// 15b: the file it opens is a storage in memory
+// (tests/w15u_memstorage.h) holding a summary written by
+// SavegameInformation::Write, made by the StgOpenStorage hook. The status
 // dialog is made through the Win32 shims (UI::BeginStatusDialog, tested in
 // tests/w15a_dialogs_test.cpp); the string table is loaded empty, so the
 // dialog's text is the MISSING string of the label.
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "audio/volumestruct.h"
+#include "platform/storage.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
@@ -44,9 +48,12 @@
 #include "ui/ui.h"
 #include "ui/wwmouseclass.h"
 
+#include "w15u_memstorage.h"
+
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -250,7 +257,7 @@ void TestSave(LoadOptionsClass & dialog)
 	noDialog = false;
 }
 
-// The summary ReadFromFile answers with, and what it was asked.
+// The summary the file ReadFromFile opens holds, and what was opened.
 std::string readName;
 int readCalls = 0;
 bool readAnswer = true;
@@ -267,16 +274,33 @@ void Fill(SavegameInformation & info)
 	info.SetGameType(3);
 }
 
+// The StgOpenStorage hook: the name noted; a new storage holding Fill's
+// summary, or no file when readAnswer is false.
+std::unique_ptr<W15uStorage::MemoryStorage> readStorage;
+
+long OpenSave(WideChar const * name, unsigned long, Platform::Storage ** out)
+{
+	++readCalls;
+	readName.clear();
+	for (; *name != 0; ++name) {
+		readName += static_cast<char>(*name);
+	}
+	*out = nullptr;
+	if (!readAnswer) {
+		return Platform::StorageFileNotFound;
+	}
+	readStorage = std::make_unique<W15uStorage::MemoryStorage>();
+	SavegameInformation summary;
+	Fill(summary);
+	summary.Write(readStorage.get());
+	readStorage->AddRef();
+	*out = readStorage.get();
+	return Platform::StorageOk;
+}
+
 void TestEntries(LoadOptionsClass & dialog)
 {
-	Pending::Install(0x67FD20, [](char const * name, SavegameInformation * info) {
-		++readCalls;
-		readName = name;
-		if (readAnswer) {
-			Fill(*info);
-		}
-		return readAnswer;
-	});
+	Platform::StgOpenStorageHandler = &OpenSave;
 	FindFileData found;
 	std::strcpy(found.FileName, "SAVE0001.SAV");
 	std::strcpy(found.AlternateFileName, "SAVE~1.SAV");
@@ -340,7 +364,8 @@ void TestEntries(LoadOptionsClass & dialog)
 	readCalls = 0;
 	FileEntryClass none;
 	Check("entry, no file: false", !dialog.GetFileEntry(none, nullptr) && readCalls == 0);
-	Pending::Remove(0x67FD20);
+	Platform::StgOpenStorageHandler = nullptr;
+	readStorage.reset();
 }
 
 void TestSummary()

@@ -1,0 +1,169 @@
+#pragma once
+
+#include "core/basicstructures.h"
+#include "platform/com.h"
+
+// Platform shim, not a conversion: the COM structured storage (OLE32's
+// compound files) the saved games are kept in (wave 15b, upper range). A
+// saved game is a storage holding streams and the summary property set;
+// SavegameInformation::Write and Read (0x6812E0, 0x681840) and
+// ReadFromFile (0x67FD20) are the first converted code that uses it.
+//
+// Only the interfaces and the methods the converted code calls are
+// declared, each with the offset of its slot in the platform's vtable
+// (the C++ layout here is not the platform's). There is no compound-file
+// implementation on the host: opening a file goes to the handler a test
+// (or a later file layer) installs; the tests make their storages in
+// memory.
+
+namespace Platform {
+
+// HRESULTs the converted code passes or a storage answers.
+constexpr long StorageOk = 0;                                               // S_OK
+constexpr long StorageFalse = 1;                                            // S_FALSE
+constexpr long StorageNoInterface = static_cast<long>(0x80004002u);         // E_NOINTERFACE
+constexpr long StoragePointer = static_cast<long>(0x80004003u);             // E_POINTER
+constexpr long StorageFileNotFound = static_cast<long>(0x80030002u);        // STG_E_FILENOTFOUND
+constexpr long StorageFileAlreadyExists = static_cast<long>(0x80030050u);   // STG_E_FILEALREADYEXISTS
+constexpr long StorageInvalidParameter = static_cast<long>(0x80030057u);    // STG_E_INVALIDPARAMETER
+
+// Whether an HRESULT is a failure: negative as a 32-bit value (a long is
+// wider than that on some hosts; platform/com.h's callers test the same
+// way).
+inline bool Storage_Failed(long result)
+{
+	return static_cast<int>(result) < 0;
+}
+
+// The access modes (STGM) the converted code passes.
+constexpr unsigned long StorageRead = 0x0;            // STGM_READ
+constexpr unsigned long StorageReadWrite = 0x2;       // STGM_READWRITE
+constexpr unsigned long StorageShareExclusive = 0x10; // STGM_SHARE_EXCLUSIVE
+constexpr unsigned long StorageCreate = 0x1000;       // STGM_CREATE
+
+// The property types (VARTYPE) the summary uses.
+constexpr unsigned short PropertyEmpty = 0;        // VT_EMPTY: no such property
+constexpr unsigned short PropertyLong = 3;         // VT_I4
+constexpr unsigned short PropertyWideText = 0x1F;  // VT_LPWSTR
+constexpr unsigned short PropertyFileTime = 0x40;  // VT_FILETIME
+
+// IUnknown: the reference count and the interface look-up every storage
+// object has. Release (+0x08) answers the count left; the object goes away
+// at 0.
+struct StorageUnknown
+{
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long AddRef() = 0;                                         // +0x04
+	virtual unsigned long Release() = 0;                                        // +0x08
+
+protected:
+	~StorageUnknown() = default;
+};
+
+// A stream of a storage: the stream the objects' Save and Load already take
+// (IStream of platform/com.h: Read +0x0C, Write +0x10) with its IUnknown
+// part and Commit. Reading past the end answers S_OK and moves only the
+// bytes there are (the game never asks how many).
+struct StorageStream : StorageUnknown, IStream
+{
+	virtual long Commit(unsigned long flags) = 0; // +0x20
+
+protected:
+	~StorageStream() = default;
+};
+
+// IStorage: the streams of a storage by name. CreateStream (+0x0C) fails
+// with STG_E_FILEALREADYEXISTS for a name in use unless the mode has
+// STGM_CREATE; OpenStream (+0x10) fails with STG_E_FILENOTFOUND for a name
+// not in use. What a null name does is the storage's answer. Both store
+// the new stream (one reference) in `*out`, null on failure.
+struct Storage : StorageUnknown
+{
+	virtual long CreateStream(WideChar const * name, unsigned long mode, unsigned long reserved1, unsigned long reserved2,
+		StorageStream ** out) = 0; // +0x0C
+	virtual long OpenStream(WideChar const * name, void * reserved1, unsigned long mode, unsigned long reserved2,
+		StorageStream ** out) = 0; // +0x10
+
+protected:
+	~Storage() = default;
+};
+
+// PROPSPEC: a property named by its id (kind 1, PRSPEC_PROPID); the game
+// never names one by text.
+struct PropertySpec
+{
+	unsigned long Kind; // +0x00
+	unsigned long Id;   // +0x04
+};
+
+// PROPVARIANT, the three kinds the summary uses. A text read back
+// (ReadMultiple) stays the property storage's: the game never frees it
+// (the original leaks the copy OLE32 allocates for it; the shim's property
+// storage keeps the text and lends it).
+struct PropertyVariant
+{
+	unsigned short Type = PropertyEmpty; // +0x00
+	unsigned short Reserved[3] = {};     // +0x02
+	union
+	{
+		long Long;
+		unsigned FileTime[2];
+		WideChar const * WideText;
+	} Value{};                           // +0x08
+};
+
+// IPropertyStorage: one property set. ReadMultiple (+0x0C) answers S_FALSE
+// when none of the properties asked for exists (each missing one comes back
+// VT_EMPTY); WriteMultiple (+0x10) keeps a copy of each value (the text
+// too). `firstId` is the first id for properties named by text (none
+// here).
+struct PropertyStorage : StorageUnknown
+{
+	virtual long ReadMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant * values) = 0; // +0x0C
+	virtual long WriteMultiple(unsigned long count, PropertySpec const * specs, PropertyVariant const * values,
+		unsigned long firstId) = 0; // +0x10
+
+protected:
+	~PropertyStorage() = default;
+};
+
+// IPropertySetStorage: the property sets of a storage by format id. Create
+// (+0x0C) makes one (replacing an old one with STGM_CREATE); Open (+0x10)
+// fails with STG_E_FILENOTFOUND for a set that is not there.
+struct PropertySetStorage : StorageUnknown
+{
+	virtual long Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
+		PropertyStorage ** out) = 0; // +0x0C
+	virtual long Open(ClassID const & formatId, unsigned long mode, PropertyStorage ** out) = 0; // +0x10
+
+protected:
+	~PropertySetStorage() = default;
+};
+
+// IID_IPropertySetStorage, {0000013A-0000-0000-C000-000000000046}
+// (0x7F7D00).
+extern ClassID const PropertySetStorageId;
+// FMTID_SummaryInformation, {F29F85E0-4FF9-1068-AB91-08002B27B3D9}
+// (0x7F7D10): the summary property set the saved game's description is
+// kept in.
+extern ClassID const SummaryInformationId;
+
+// StgOpenStorage (ole32, 0x7E15E4) with no priority storage, no exclusions
+// and no reserved word: opens the compound file `name` in `mode` and
+// stores it (one reference) in `*out`. Answers what the installed handler
+// answers; without one there are no compound files here:
+// STG_E_FILENOTFOUND with `*out` null.
+long Stg_Open_Storage(WideChar const * name, unsigned long mode, Storage ** out);
+extern long (*StgOpenStorageHandler)(WideChar const * name, unsigned long mode, Storage ** out);
+
+// WideCharToMultiByte (0x7E124C) with CP_ACP, no flags and no default
+// character: narrows `length` units of `text` (-1: up to and with its
+// terminator) into `out` (at most `capacity` bytes), each unit to its low
+// byte as the other conversions of this port do (text/convert.h), and
+// answers the bytes written; 0 when they do not fit (what fits is
+// written) or for no units at all. A `capacity` of 0 only counts. Kept
+// beside the storage calls that use it (MERGE: with
+// Platform::Multi_Byte_To_Wide of platform/ime.h).
+int Wide_To_Multi_Byte(WideChar const * text, int length, char * out, int capacity);
+
+} // namespace Platform

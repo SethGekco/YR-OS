@@ -32,9 +32,8 @@ namespace Seam {
 
 // --- movies --------------------------------------------------------------------
 
-// 0x5BF390, a __fastcall: the movie's number in ECX, a flag in DL (whether
-// the game pauses). Called by PlayMovieInSidebar and
-// PlayMovieInSidebarPauseGame.
-void sub_5BF390(int movie, bool pause);
+// (0x5BF390, the movie of PlayMovieInSidebar and
+// PlayMovieInSidebarPauseGame, was a seam here; converted in wave 15b as
+// Game::PlayMovieInSidebar, movie/movie.h.)
 
 } // namespace Seam

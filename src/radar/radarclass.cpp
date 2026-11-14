@@ -1205,7 +1205,7 @@ bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier
 					action = 0;
 					object = nullptr;
 				}
-				if ((!Planning::IsActive() || Seam::sub_639DA0() == -1) && action != 0) { // 0x637AA0; 0x639DA0
+				if ((!Planning::IsActive() || Planning::SelectionMode() == -1) && action != 0) { // 0x637AA0; 0x639DA0
 					if ((flags & 8) != 0) {
 						Seam::DisplayClass_ConvertAction(&DisplayClass::Instance, &cell, shrouded, object, action, true); // 0x4AAE90
 					}
@@ -1329,23 +1329,6 @@ void RadarClass::Update(int const & key, Point2D const & mouse)
 
 #include "audio/vocclass.h"
 
-namespace {
-
-// MERGE: SessionClass::MultiplayerObserver (YRpp; the BOOL at +0x300,
-// 0xA8B538) is not declared in sessionclass.h yet (NEEDS). Until it is,
-// no player counts as an observer.
-template<typename Session>
-bool IsMultiplayerObserver(Session const & session)
-{
-	if constexpr (requires { session.MultiplayerObserver; }) {
-		return session.MultiplayerObserver != 0; // +0x300
-	} else {
-		return false;
-	}
-}
-
-} // namespace
-
 // gamemd 0x656BE0 RadarClass::Activate(bool, bool) (?)
 void RadarClass::Activate(bool on, bool sound)
 {
@@ -1372,7 +1355,7 @@ void RadarClass::Activate(bool on, bool sound)
 void RadarClass::SetMode(int mode, bool sound)
 {
 	if (SessionClass::Instance.GameMode != 0 && HouseClass::CurrentPlayer->Defeated // 0xA8B238; 0xA83D4C +0x1F5
-		&& IsMultiplayerObserver(SessionClass::Instance)) {
+		&& SessionClass::Instance.MultiplayerObserver != 0) { // +0x300
 		mode = 1;
 	}
 	int const shown = unknown_14B0; // +0x14B0

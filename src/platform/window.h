@@ -80,4 +80,11 @@ extern void * (*DialogItemHandler)(void * dialog, int id);
 extern int (*ShowWindowHandler)(void * window, int command);
 extern std::intptr_t (*SendMessageHandler)(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 
+// Stands in for MessageBoxA (0x7E1460): a box over `window` with `text`
+// and `caption` in style `type`, answering the button pressed. There is
+// no Windows UI on the host: the call goes to the handler a test
+// installs; without one nothing is shown and the answer is IDOK (1).
+int Message_Box(void * window, char const * text, char const * caption, unsigned type);
+extern int (*MessageBoxHandler)(void * window, char const * text, char const * caption, unsigned type);
+
 } // namespace Platform

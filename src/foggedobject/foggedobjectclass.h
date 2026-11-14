@@ -153,3 +153,11 @@ public:
 // and null.
 template<>
 VectorClass<FoggedObjectClass::DrawRecord>::VectorClass(int capacity, FoggedObjectClass::DrawRecord * items);
+
+// Slot 2 of both vectors of pictures: as the template's, but every record
+// of the new storage is constructed (all zero) first, the caller's buffer
+// too, before the old records that fit are copied in.
+template<>
+bool VectorClass<FoggedObjectClass::DrawRecord>::SetCapacity(int capacity, FoggedObjectClass::DrawRecord * items);
+template<>
+bool DynamicVectorClass<FoggedObjectClass::DrawRecord>::SetCapacity(int capacity, FoggedObjectClass::DrawRecord * items);

@@ -790,6 +790,21 @@ public:
 	// generated ObjectClass_CurrentObjects of game/initialvalues.h.
 	static DynamicVectorClass<ObjectClass *> & CurrentObjects; // 0xA8ECB8
 
+	// (?) Of the selected objects (CurrentObjects), the one that should act
+	// on `cell` or, without a cell, on `target`. Each object gets a
+	// readiness: 0 for a non-techno (or a Berzerk techno), 1 under EMP, 2
+	// unarmed, 3 an armed building, 4 armed and not a building, 5 also
+	// dealing positive damage (CombatDamage(-1)). The highest readiness
+	// wins; among equals the one nearest (Math::sqrt of the squared 3D
+	// distance, truncated) to the cell's centre at height 0 or to the
+	// target's GetCoords; without either every distance is 0x7FFFFFFF and
+	// the first of the best wins. Null with nothing selected. A __fastcall
+	// free function (cell in ECX, target in EDX); RTacticalClass::Action
+	// calls it. Named by behavior. Deliberate: a null entry of the list is
+	// treated as a non-techno at distance 0x7FFFFFFF where the original
+	// would call its slot 18 through null when given a cell or a target.
+	static ObjectClass * SelectedObjectFor(CellStruct const * cell, ObjectClass * target);
+
 	int unknown_24 = 0;                 // +0x24  YRpp's name
 	int unknown_28 = 0;                 // +0x28  YRpp's name
 	int FallRate = 0;                   // +0x2C  leptons per frame while falling (positive moves up)

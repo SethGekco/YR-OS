@@ -1,5 +1,7 @@
 #include "housetype/housetypeclass.h"
 
+#include "abstract/abstractclass.h"
+
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
@@ -49,6 +51,23 @@ HouseTypeClass::HouseTypeClass(char const * id) : AbstractTypeClass(id)
 	}
 	ArrayIndex = index;
 	TypeIndex = index;
+}
+
+// gamemd 0x512760 HouseTypeClass::~HouseTypeClass() (deleting)
+HouseTypeClass::~HouseTypeClass()
+{
+	// The original stores the four vtable pointers first.
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's search (its slot 4, 0xA83C98) and DynamicVectorClass::RemoveItem
+	// inlined.
+	HouseTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// VeteranAircraft, VeteranUnits and VeteranInfantry go next (their
+	// vector destructors inlined: the storage freed when they own it), then
+	// AbstractTypeClass::~AbstractTypeClass (0x4109C0).
 }
 
 // gamemd 0x512170 HouseTypeClass::ComputeCRC(CRCEngine &) const

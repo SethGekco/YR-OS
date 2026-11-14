@@ -112,6 +112,39 @@ public:
 	// part follow (the members' and bases' own destructors here).
 	~TechnoClass() override;
 
+	// Slot 5 (+0x14): RadioClass's part (its failure is the answer); the
+	// planning token forgotten; the object's pointers handed to the
+	// swizzle manager (the owner, the eight particle systems, the
+	// targets, the managers, the teams, the passengers' first, the
+	// animations ...); the four sound handles made again and their flags
+	// reset, the queued voice none (-1); 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): RadioClass's Save; its answer is dropped, 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): RadioClass's part, then every reference to
+	// `object` is dropped: passengers (when removed), the spawn owner, the
+	// houses, the temporal weapon at work on it, the air strike, the
+	// drain links (both sides cut, the drained house's power rechecked),
+	// the transport (only one dead or during scenario set-up), the
+	// animations, the target (unless it is a techno that left the map
+	// where the house still senses its cell, or one of this house that
+	// was not removed: the targeting timer may restart for 4 to 8 frames,
+	// the target is dropped and an overridden mission reverts, an
+	// aircraft on patrol unlocked), the owner, the disguise's house, the
+	// particle systems and the wave, the capture manager (when removed),
+	// the spawn manager, the temporal weapon, the air strike it owns, the
+	// locomotor links, the old team, and the target lists.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): RadioClass's part, then the techno's state: group,
+	// multipliers, the frames left on its timers, cloak, flags (three of
+	// them only in a campaign or game mode 5), the EMP lock, and every
+	// current target's id with its threat value and every attacked
+	// target's id, each list after its count.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 15 (+0x3C): mov eax, [ecx+0x21C].
 	// gamemd 0x6F9DC0 TechnoClass::GetOwningHouse() const
 	HouseClass * GetOwningHouse() const override { return Owner; }
@@ -230,6 +263,24 @@ public:
 	// own bodies (Aircraft 0x4190B0, Foot 0x4D8FB0, Unit 0x737430) are not
 	// converted; BuildingClass's (0x43C2D0) is.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
+
+	// Slot 99 (+0x18C): only `how` 2 (the object has come into a cell):
+	// the temporal weapon it uses lets its target go; it senses again
+	// (slot 264); its tag hears event 0x22; it is in the playfield once its
+	// cell is in the usable area; a cell without fog makes the player
+	// discover it (slot 102); the cell's veins wake up. BuildingClass uses
+	// this body; UnitClass (0x739EC0), InfantryClass (0x519630) and
+	// AircraftClass (0x4D85D0) have their own.
+	void UpdatePosition(int how) override;
+
+	// Slot 102 (+0x198): false when the house (the player, or any other
+	// house) has discovered it before or ObjectClass's answer is no; any
+	// other house's flag is set first. A computer's object found in ambush
+	// queues Hunt. Found by the player: the player's flag, the owner's power
+	// and radar rechecked, and when it is not the player's own its tag
+	// hears event 4 (not during scenario set-up) and the owner counts as
+	// discovered. BuildingClass has its own (0x44D5D0).
+	bool DiscoveredBy(HouseClass * house) override;
 
 	// Empties the transport for good: every passenger leaves its team, is
 	// taken out of the chain, has its own passengers killed (with itself

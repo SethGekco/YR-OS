@@ -12,10 +12,42 @@ struct AudioBufferCursorTag;
 // windows into a stream buffer that a streamer thread empties into a file;
 // while it is 2 the file is played back, the streamer thread filling the
 // buffer and the reader handing the recorded messages out at the message
-// pump count they were recorded at. The set-up (0x53DE00) and the
-// take-down (0x53E1D0), which start and stop the streamer thread, are not
-// converted. Named by behavior.
+// pump count they were recorded at. The set-up (0x53DE00), which starts
+// the streamer thread, is not converted (it needs the lower range's timing
+// block functions 0x403820 .. 0x4038C0); the take-down (Take_Down) is.
+// Named by behavior.
 namespace SessionIpb {
+
+// (?) The streamer thread's block (its parameter): the take-down asks the
+// thread to end and waits for it to say it has. Named by behavior.
+struct StreamerBlock
+{
+	int StopRequest = 0; // +0x00  set by the take-down
+	int Rounds = 0;      // +0x04  the thread's rounds
+	int Stopped = 0;     // +0x08  set by the thread as it ends
+	int Unknown0C = 0;   // +0x0C
+	int Interval = 0;    // +0x10  the thread's sleep each round, in milliseconds (the set-up: 100)
+	int Unknown14 = 0;   // +0x14  (the set-up: 0)
+	int Started = 0;     // +0x18  set by the thread as it starts
+	// +0x20: a timing block the set-up fills (the lower range's FUN_00403820
+	// .. FUN_004038C0; not declared yet).
+};
+
+extern StreamerBlock Streamer; // 0xAA0378
+extern void * StreamerThread;  // 0xAA03F8  the thread's handle
+extern int SectionsMade;       // 0xAA0454  the two critical sections made (0xAA0418, 0xAA0400)
+extern int ThreadRunning;      // 0xAA0458  the thread started
+
+// (?) Takes the recorder down: while Active, what is recorded is written
+// out (Game::StreamerThreadFlush) and recording or playing back stops
+// (Stop's body, which writes it out again); the window table is deleted
+// (no window registered); a running streamer thread is asked to stop,
+// waited for (Sleep(0) until it says it has stopped, then up to five
+// seconds for the thread) and its handle closed; both cursors are closed
+// and the buffer destroyed; the critical sections go and Active is
+// cleared. The critical sections themselves are left out (one thread
+// here, as in Peek_Message). 0x53E1D0, named by behavior.
+void Take_Down();
 
 // The first three words of each record: the frame, the message pump's
 // count and the kind (1: the cursor moved, its x and y follow; 0: a

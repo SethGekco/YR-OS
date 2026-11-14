@@ -27,10 +27,12 @@ public:
 	// indices (-1 when it is not in the list).
 	explicit HouseTypeClass(char const * id);
 
-	// Slot 8 (+0x20), the destructor 0x512760, stays unconverted: it
-	// announces itself gone (AbstractClass::AnnounceExpiredPointer, which
-	// needs RulesClass::Instance for a type) and leaves Array; the many
-	// tests that keep countries on the stack without rules would fault.
+	// Slot 8 (+0x20): the country announces itself gone
+	// (AbstractClass::AnnounceExpiredPointer, which tells
+	// RulesClass::Instance for a type: a country outliving no rules
+	// faults) and leaves Array (when it is there); the three veteran
+	// lists go next, then AbstractTypeClass's part.
+	~HouseTypeClass() override;
 
 	// Slot 13 (+0x34): AbstractTypeClass's part, then ArrayIndex,
 	// SideIndex, ColorSchemeIndex, the seven double multipliers, Suffix's

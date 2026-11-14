@@ -3292,8 +3292,10 @@ void TechnoClass::Sensed()
 		&& !cell->IsSensedByHouse(player->ArrayIndex)) { // +0x30
 		Deselect(); // slot 84
 	}
-	// The owner is read unchecked.
-	if (!cell->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)) || !IsReadyToCloak()) { // slot 168
+	// Deliberate guard: a techno without an owner (the original reads its
+	// index through null) does not cloak. Since wave 15b every arrival in a
+	// cell (UpdatePosition 2) comes here.
+	if (Owner == nullptr || !cell->CloakGen_InclHouse(static_cast<unsigned>(Owner->ArrayIndex)) || !IsReadyToCloak()) { // +0x21C, +0x30; slot 168
 		return;
 	}
 	DynamicVectorClass<TechnoClass *> aimers; // no storage, a step of 10

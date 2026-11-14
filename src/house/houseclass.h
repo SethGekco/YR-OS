@@ -1472,6 +1472,21 @@ public:
 	// counter (unless the type is DontScore), and the type's CreateSound
 	// (or the rules' sound for the kind) plays at the object.
 	void RegisterJustBuilt(TechnoClass * techno);
+
+	// (?) The player starts placing `building`, the finished product of the
+	// factory building `factory` (SelectClass::Action calls it when a ready
+	// cameo is clicked). Only for the player's house, when nothing is
+	// being placed (DisplayClass::CurrentBuildingType) and with both
+	// pointers given; else false. Everything is deselected, the repair and
+	// sell modes are switched off, the power, planning and beacon modes
+	// and the aimed superweapon cleared; the building, its type
+	// (BuildingClass::Type, read unchecked: the product is a building) and
+	// this house's ArrayIndex become the map's placement state; the
+	// building's foundation (slot 66 with the bib) is the active one, the
+	// cursor goes to the factory's cell (slot 110) and the factory is
+	// marked for a redraw (slot 73, Change); true. YRpp's sub_4FB840; named
+	// by behavior.
+	bool BeginPlacement(BuildingClass * factory, TechnoClass * building);
 };
 
 // One candidate cell of the AI's base planning (YRpp BasePlanningCell).

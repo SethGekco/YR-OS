@@ -183,6 +183,12 @@ extern ConvertClass * SideButtonConvert;  // 0xB0FBE8
 ConvertClass * GetCloseButtonConvert();
 ConvertClass * GetSideButtonConvert();
 
+// (?) The drawer the art loader (0x72F350, not converted) makes from
+// YRII.PAL, and its getter (0x72F4D0): the observer's strip draws the Yuri
+// country's flag through it. Named by behavior.
+extern ConvertClass * YuriFlagConvert; // 0xB0FC08
+ConvertClass * GetYuriFlagConvert();
+
 // What the IME's last composition answered (not converted), and its
 // getter (YRpp's name).
 extern int IMEResult; // 0xB73570

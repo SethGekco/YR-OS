@@ -7,7 +7,9 @@
 #include "ui/controlclass.h"
 #include "ui/shapebuttonclass.h"
 
+class ColorScheme;
 class FactoryClass;
+class HouseClass;
 class Surface;
 class TechnoClass;
 class TechnoTypeClass;
@@ -92,12 +94,51 @@ struct StripClass
 	// no type array. Named by behavior.
 	WideChar const * GetTip(int slot);
 
-	// (?) The strip's cameos drawn on the sidebar surface (with their
-	// progress clocks, flash and texts) unless AllowedToDraw is clear;
-	// only with `full` or NeedsRedraw. Not converted (4,210 bytes; its
-	// callees 0x6AC480 and the OwnerDraw getter 0x72F4D0 are not either).
-	// SidebarClass::Draw calls it on the showing strip. Named by behavior.
+	// (?) The strip drawn on the sidebar surface (DSurface::Sidebar), only
+	// while AllowedToDraw is set and with `full` or NeedsRedraw (cleared;
+	// SidebarClass::ActiveStripChanged set). Rows: the sidebar's
+	// (VisibleCameoSlots' rule, inlined) plus one when unknown_3F is set.
+	// Anyone but the observer sees two cameos a row from TopRowIndex, at
+	// the strip's Location less SidebarBounds.X plus CameoColumnSpacing a
+	// column, one down plus CameoRowSpacing a row (unknown_4C less
+	// CameoRowSpacing further down with unknown_3F). A slot past CameoCount
+	// draws only its flash. A Special cameo: its type's SidebarImage, its
+	// readiness (SuperClass::NameReadiness) and its clock
+	// (AnimStage + 1, unless ShouldDrawProgress says no), always. A techno
+	// cameo: its type's cameo (GetCameo). With a factory the clock (its
+	// progress, or halfway to the slot's own when that state is 1 and
+	// further) and the "TXT_READY" text when it is done (no clock then);
+	// it is drawn even without `full` while not done. Without one the
+	// slot's state (unknown_10) decides: 0 only with `full`, 1 a clock at
+	// half its own progress, 2 an empty clock, darkened, 3 no clock. The
+	// cameo is darkened (DARKEN_SHP) when it cannot be built now: a building
+	// while some cameo of the strip is in state 1 or 2, no factory building
+	// for it (slot 37), or the player's CanBuild says
+	// TemporarilyUnbuildable or IsAtBuildLimit (never with a factory, or in
+	// states 1 and 3). Over that: a frame around it (DrawRectEx) while the
+	// mouse is over its button and input is not locked; the darkening
+	// flashed (frames 9 to 15 of every 16) until FlashEndFrame; the type's
+	// name (DrawCameoName); the count of the type the player's primary
+	// factory of its kind holds when more than one, or one that is not the
+	// object being built; then the texts, and "TXT_HOLD" under the clock
+	// when the factory has no rate or is suspended, or the state is 2. The
+	// observer sees one player a row (two cameo rows, ObserverRowCount at
+	// most): the side's background, the country's flag, the name, the
+	// rank (internet games: "TXT_UNRANKED" below 1, else "GUI:ObsRank"),
+	// "GUI:ObsKills", "GUI:ObsUnits" and "GUI:ObsCredits". unknown_50
+	// takes unknown_4C at the end. SidebarClass::Draw calls it on the
+	// showing strip. Named by behavior.
 	void Draw(bool full);
+
+	// (?) `name` drawn on the sidebar surface below a cameo while HideName
+	// is set (the tips then leave the name out), nothing for a null name:
+	// in the DarkRed scheme's colour (ColorScheme::Find with 1 row, its
+	// BaseColor as hue, saturation and value, packed), in the game's font
+	// clipped (SetField41) to `bounds`, wrapped at `width`, its last line's
+	// bottom on `where`'s Y plus one line (the font's LineHeight less the
+	// text's height), from `where`'s X (BitText::DrawText). A __fastcall
+	// static (name in ECX, where in EDX). Named by behavior.
+	static void DrawCameoName(WideChar const * name, Point2D const * where, RectangleStruct const * bounds, int width);
 
 	// (?) The strip emptied for a new game: the bytes +0x3D to +0x3F
 	// cleared, unknown_40 -1, TopRowIndex, unknown_4C and CameoCount 0,
@@ -123,8 +164,9 @@ struct StripClass
 	void RemoveButtons();
 
 	// (YRpp: CCToolTip::HideName, 0x884B8C) Whether cameo tips leave the
-	// name out. Nothing in the executable sets it. Declared here until the
-	// tool tip code (src/ui) declares it (MERGE).
+	// name out; Draw then writes it under the cameo (DrawCameoName).
+	// Nothing in the executable sets it. Declared here until the tool tip
+	// code (src/ui) declares it (MERGE).
 	static bool HideName;
 
 	StageClass Progress;             // +0x00
@@ -385,6 +427,30 @@ public:
 	// (?) What the observer's scroll buttons compare: four cameos per
 	// unit. Named by behavior.
 	static int ObserverRowCount; // 0x884CF8
+
+	// (?) The observer's table, one row a player (eight rows): the house,
+	// its kills, units and credits, the colour scheme its texts are
+	// printed in and its rank (shown in internet games). The sidebar's
+	// update (0x6A8B30, not converted) fills it; StripClass::Draw shows it
+	// to the observer. Named by behavior.
+	static HouseClass * ObserverHouses[8];  // 0x884B94
+	static int ObserverKills[8];            // 0x884BB4
+	static int ObserverUnits[8];            // 0x884BD4
+	static int ObserverCredits[8];          // 0x884BF4
+	static ColorScheme * ObserverColors[8]; // 0x884C14
+	static int ObserverRanks[8];            // 0x884C34
+
+	// (?) The observer's pictures, which the sidebar's loader (0x6A5840, not
+	// converted) loads: the backgrounds of the three sides (OBSALLI,
+	// OBSSOVI, OBSYURI: 0 to 2), the flags of the random and the observer
+	// countries (RANI and OBSI: 3 and 4, for countries -2 and -3) and of
+	// the ten countries 0 to 9 (USAI, JAPI, FRAI, GERI, GBRI, DJBI, ARBI,
+	// LATI, RUSI, YRII: 5 to 14). Named by behavior.
+	static SHPStruct * ObserverShapes[15]; // 0xB0B490
+
+	// (?) The player's name StripClass::Draw copies for an observer's row
+	// (0x80 characters up to the next variable). Named by behavior.
+	static WideChar ObserverName[0x80]; // 0xB078B0
 
 	// (?) The piece drawn under SIDEGDI3 (GDIShapes[2]) when the sidebar's
 	// background is redrawn; loaded with GDIShapes by 0x6A5840 (not
@@ -763,8 +829,8 @@ public:
 	// IsMouseOver cleared, then as OnMouseEnter.
 	void OnMouseLeave() override;
 
-	// Slot 31 (+0x7C): a click on the cameo (build, hold, cancel, place).
-	// A pending seam (3,207 bytes; it needs 0x4FB840).
+	// Slot 31 (+0x7C): a click on the cameo (build, hold, cancel, place;
+	// sidebarclass.cpp).
 	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
 
 	// The 240 buttons.

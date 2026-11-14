@@ -1167,7 +1167,6 @@ void TestTable()
 		{0x61, &T::ToggleTrainCrate, 7, none},
 		{0x62, &T::PlayAudioAtRandomWP, 7, none},
 		{0x63, &T::PlayAudioAtSpecificWP, 7, [&] { Game::IsActive = true; world.At(5, 5).FirstObject = &stage.ownA; }},
-		{0x64, &T::PlayMovieInSidebar, 7, none},
 		// MapClass::ReshroudArea is converted: mapped cells around the
 		// waypoint.
 		{0x65, &T::ReshroudMapAroundWaypoint, 3, [] {
@@ -1195,7 +1194,6 @@ void TestTable()
 			world.At(5, 5).FirstObject = &stage.ownA;
 			stage.ownA.CustomSound = 4;
 		}},
-		{0x75, &T::PlayMovieInSidebarPauseGame, 7, none},
 		{0x76, &T::ClearSmudges, 7, none},
 		{0x77, &T::DestroyAllObjectsOf, 7, none},
 		{0x78, &T::DestroyAllBuildingsOf, 7, none},
@@ -1294,11 +1292,16 @@ void TestTable()
 		}
 	}
 
-	// The four kinds whose handlers leave no trace here.
+	// The kinds whose handlers leave no trace here. The two sidebar movie
+	// kinds run Game::PlayMovieInSidebar (0x5BF390, converted in wave 15b,
+	// no longer a recorded seam), which finds no movie file in the test
+	// world and lists nothing.
 	std::vector<Row> const silent = {
 		{0x13, &T::PlayAudio, 7, none},
 		{0x15, &T::PlayEVA, 7, none},
 		{0x2B, &T::PlayVoxelAnimAtWP, 0, none},
+		{0x64, &T::PlayMovieInSidebar, 7, none},
+		{0x75, &T::PlayMovieInSidebarPauseGame, 7, none},
 	};
 	for (Row const & row : silent) {
 		setUp(row);

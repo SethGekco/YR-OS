@@ -1,9 +1,10 @@
 // The radar picture (wave 15g): the cells' colours into the pixel buffer
 // (sub_654EA0), the picture made from the buffer (sub_6547C0) and the cell
 // or object under a radar point (CellAtRadarPoint). The cells' colours
-// come from CellClass::GetRadarColors (0x47C060, a pending seam): its
-// handler gives each cell (x * 50, y * 50, 100) on the left and (x * 50 +
-// 8, y * 50 + 4, 200) on the right. Expected values by hand: the cell walk
+// come from CellClass::GetRadarColors (0x47C060, converted in wave 15b):
+// each cell stands on a tile of its own whose ground shows (x * 30, y * 30,
+// 50) on both halves (tests/w15l_radartiles.h). Expected values by hand:
+// the cell walk
 // of a map 3 wide (0x578350 / 0x578290) visits (1, 3), (2, 2), (3, 1),
 // (2, 3), (3, 2) and then (2, 4), which is left out so that the walk ends
 // there; the averaging case uses powers of two only, so every product is
@@ -12,13 +13,14 @@
 // VERIFIES 0x6547C0
 // VERIFIES 0x656750
 #include "fakes.h"
+#include "w15l_radartiles.h"
 
 #include "cell/cellclass.h"
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "radar/radarclass.h"
-#include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 
 #include <cstdio>
 #include <cstring>
@@ -49,14 +51,15 @@ bool PixelIs(unsigned char const * pixels, int index, Rgb expected)
 	return pixel[0] == expected.R && pixel[1] == expected.G && pixel[2] == expected.B;
 }
 
+// The real GetRadarColors gives both halves of a cell the same colour.
 Rgb Left(int x, int y)
 {
-	return Rgb{x * 50, y * 50, 100};
+	return Rgb{x * 30, y * 30, 50};
 }
 
 Rgb Right(int x, int y)
 {
-	return Rgb{x * 50 + 8, y * 50 + 4, 200};
+	return Left(x, y);
 }
 
 unsigned short Pack(Rgb color)
@@ -92,7 +95,7 @@ void FreeBuffers(RadarClass & radar)
 	radar.unknown_1220 = nullptr;
 }
 
-void TestCells(RadarClass & radar, int & calls)
+void TestCells(RadarClass & radar)
 {
 	// The columns are x - y + 2 (VisibleRect.X 0, MapRect.Width 3), the
 	// rows x + y - 4; the source rectangle 6 wide, the buffer 6 by 2.
@@ -104,10 +107,8 @@ void TestCells(RadarClass & radar, int & calls)
 	// The area's columns 1 to 4 and rows 0 and 1: (1, 3) at column 0 has
 	// only its right half in (pixel 1); (3, 1) at column 4, the last, only
 	// its left (pixel 4); the others both halves.
-	calls = 0;
 	RectangleStruct const area{1, 0, 4, 2};
 	radar.sub_654EA0(&rect, &area);
-	Check("cells: every cell coloured", calls == 5);
 	Check("cells: the first column's right half", PixelIs(pixels, 1, Right(1, 3)));
 	Check("cells: a whole cell", PixelIs(pixels, 2, Left(2, 2)) && PixelIs(pixels, 3, Right(2, 2)));
 	Check("cells: the last column's left half", PixelIs(pixels, 4, Left(3, 1)));
@@ -120,10 +121,9 @@ void TestCells(RadarClass & radar, int & calls)
 	// The first row of the area's columns 1 to 3: (3, 1) at column 4 and
 	// the second row's cells are outside and not coloured.
 	std::memset(radar.unknown_123C, 0xEE, 36);
-	calls = 0;
 	RectangleStruct const narrow{1, 0, 3, 1};
 	radar.sub_654EA0(&rect, &narrow);
-	Check("cells, narrow: two coloured", calls == 2 && PixelIs(pixels, 1, Right(1, 3)) && PixelIs(pixels, 2, Left(2, 2))
+	Check("cells, narrow: two coloured", PixelIs(pixels, 1, Right(1, 3)) && PixelIs(pixels, 2, Left(2, 2))
 		&& PixelIs(pixels, 3, Right(2, 2)) && PixelIs(pixels, 4, Rgb{0xEE, 0xEE, 0xEE})
 		&& PixelIs(pixels, 7, Rgb{0xEE, 0xEE, 0xEE}));
 
@@ -131,18 +131,16 @@ void TestCells(RadarClass & radar, int & calls)
 	// x + y - 5.
 	std::memset(radar.unknown_123C, 0xEE, 36);
 	radar.unknown_1498 = 5;
-	calls = 0;
 	radar.sub_654EA0(&rect, &area);
-	Check("cells, from 5: two coloured", calls == 2 && PixelIs(pixels, 1, Left(2, 3)) && PixelIs(pixels, 2, Right(2, 3))
+	Check("cells, from 5: two coloured", PixelIs(pixels, 1, Left(2, 3)) && PixelIs(pixels, 2, Right(2, 3))
 		&& PixelIs(pixels, 3, Left(3, 2)) && PixelIs(pixels, 4, Right(3, 2)) && PixelIs(pixels, 7, Rgb{0xEE, 0xEE, 0xEE}));
 	radar.unknown_1498 = 4;
 
 	// Without the buffer nothing is written (the original writes through
 	// the null block).
 	FreeBuffers(radar);
-	calls = 0;
 	radar.sub_654EA0(&rect, &area);
-	Check("cells: no buffer", calls == 5 && radar.unknown_123C == nullptr);
+	Check("cells: no buffer", radar.unknown_123C == nullptr);
 }
 
 void TestAverage(RadarClass & radar)
@@ -181,7 +179,7 @@ void TestAverage(RadarClass & radar)
 	FreeBuffers(radar);
 }
 
-void TestMade(RadarClass & radar, int & calls)
+void TestMade(RadarClass & radar)
 {
 	// No buffer and no picture, filled: the empty area becomes the
 	// rectangle, the buffer is made for it (zero) and coloured, and the
@@ -190,12 +188,11 @@ void TestMade(RadarClass & radar, int & calls)
 	RectangleStruct rect{0, 0, 6, 2};
 	RectangleStruct area{0, 0, 0, 0};
 	radar.RadarSizeFactor = 0.0f;
-	calls = 0;
 	RectangleStruct made{};
 	radar.sub_6547C0(&made, &rect, &area, true);
 	Check("made: the area is the rectangle", area.X == 0 && area.Y == 0 && area.Width == 6 && area.Height == 2);
 	Check("made: the buffer", radar.unknown_123C != nullptr && radar.unknown_1240 == 6 && radar.unknown_1244 == 2);
-	Check("made: coloured", calls == 5 && PixelIs(radar.unknown_123C, 0, Left(1, 3))
+	Check("made: coloured", PixelIs(radar.unknown_123C, 0, Left(1, 3))
 		&& PixelIs(radar.unknown_123C, 6, Rgb{0, 0, 0}));
 	auto * const picture = static_cast<BSurface *>(radar.unknown_1220);
 	Check("made: the picture 140 x 46", picture != nullptr && picture->GetWidth() == 140 && picture->GetHeight() == 46);
@@ -214,10 +211,12 @@ void TestMade(RadarClass & radar, int & calls)
 	// is kept.
 	unsigned char * const buffer = radar.unknown_123C;
 	area = RectangleStruct{1, 0, 4, 2};
-	calls = 0;
+	std::memset(buffer, 0xEE, 36);
 	radar.sub_6547C0(&made, &rect, &area, true);
 	Check("made again: kept", radar.unknown_123C == buffer && radar.unknown_1220 == picture && area.X == 1
-		&& area.Width == 4 && calls == 5);
+		&& area.Width == 4);
+	Check("made again: coloured anew", PixelIs(buffer, 1, Right(1, 3)) && PixelIs(buffer, 2, Left(2, 2))
+		&& PixelIs(buffer, 0, Rgb{0xEE, 0xEE, 0xEE}));
 	FreeBuffers(radar);
 }
 
@@ -311,23 +310,24 @@ int main()
 	map.CellItems = pointers.data();
 	map.MapRect = RectangleStruct{0, 0, 3, 8};
 	map.VisibleRect = RectangleStruct{0, 0, 3, 3};
-	int calls = 0;
-	Pending::Handler colours(0x47C060, [&](CellClass * cell, ColorStruct * left, ColorStruct * right) {
-		++calls;
-		int const x = cell->MapCoords.X;
-		int const y = cell->MapCoords.Y;
-		Rgb const l = Left(x, y);
-		Rgb const r = Right(x, y);
-		*left = ColorStruct{static_cast<unsigned char>(l.R), static_cast<unsigned char>(l.G),
-			static_cast<unsigned char>(l.B)};
-		*right = ColorStruct{static_cast<unsigned char>(r.R), static_cast<unsigned char>(r.G),
-			static_cast<unsigned char>(r.B)};
-	});
+	// Each cell on a tile of its own colour (GetRadarColors, 0x47C060,
+	// converted in wave 15b); the theater 0 scales by 1.
+	ScenarioClass scenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &scenario;
+	scenario.Theater = 0;
+	W15l::RadarTiles tiles;
+	for (int i = 0; i < 5; ++i) {
+		Rgb const color = Left(places[i].X, places[i].Y);
+		tiles.Give(cells[i], ColorStruct{static_cast<unsigned char>(color.R), static_cast<unsigned char>(color.G),
+			static_cast<unsigned char>(color.B)});
+	}
 
-	TestCells(radar, calls);
+	TestCells(radar);
 	TestAverage(radar);
-	TestMade(radar, calls);
+	TestMade(radar);
 	TestPoint(radar);
+	ScenarioClass::Instance = savedScenario;
 
 	map.CellItems = savedCells;
 	map.MapRect = savedMapRect;

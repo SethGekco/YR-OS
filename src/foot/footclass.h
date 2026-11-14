@@ -18,6 +18,7 @@ struct VoxelStruct;
 class ParasiteClass;
 struct PathFinderData;
 class TeamClass;
+struct WaypointClass;
 
 // A game object that moves: units, infantry, aircraft (YRpp FootClass.h),
 // a TechnoClass (0x520 bytes) followed by the movement state, 0x6C0 bytes
@@ -134,6 +135,31 @@ public:
 	// waypoint are not checked in the original (a missing one is read
 	// through a null pointer); here a missing one gives the cell (0, 0).
 	void AssignPlanningPath(int pathIndex, signed char waypointIndex) override;
+
+	// (?) Carries the foot's order out at a waypoint of the player's
+	// planning paths, as if the player had clicked there: the path and
+	// index of `waypoint` are stored (HouseClass::GetPlanningWaypointProperties)
+	// and its cell becomes WaypointCell. With a techno first in the
+	// waypoint's cell the foot clicks it (ObjectClickedAction with its
+	// MouseOverObject action, the nearby-cell delta cleared) when it is an
+	// enemy and the action is not 1, 2, 7 or 8, or when it is a friendly
+	// building that repairs a damaged non-infantry foot or reloads a foot
+	// short of ammunition and the action is not 7 or 8. Otherwise the cell
+	// is clicked: the nearest free cell around the waypoint (NearByLocation,
+	// a 1x1 block on the same level, bridges allowed) gives a new delta
+	// when there is a techno there; the cell at the waypoint plus the delta
+	// is clicked (CellClickedAction with the waypoint's MouseOverCell
+	// action; WaypointCell becomes that cell) when its action is the
+	// waypoint's (or the delta is fresh), nothing occupies it, the zones of
+	// the waypoint, that cell and the foot's destination are one and, for
+	// an old delta, the path from it to the waypoint is no longer than the
+	// delta's larger axis plus 3 (5 at most); else the waypoint's own cell
+	// is clicked and the delta cleared. MoveFeedback is off during the
+	// clicks (and back on after when it was on). A null waypoint, or a
+	// click that answers false, forgets the path, the index, the delta and
+	// WaypointCell. The answer is the click's. unknown_bool_43A is set
+	// meanwhile when unknown_bool_430 is. Named by behavior.
+	bool ClickWaypoint(WaypointClass const * waypoint);
 
 	// Slot 162 (+0x288): TechnoClass's answer, but a CloakStop type is not
 	// cloakable while its locomotor says it is moving now.

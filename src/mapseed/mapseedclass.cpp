@@ -65,6 +65,12 @@ MapSeedClass::MapSeedClass()
 	}
 }
 
+// gamemd 0x5AC270 MapSeedClass::~MapSeedClass() (deleting)
+MapSeedClass::~MapSeedClass()
+{
+	// LoadOptionsClass::~LoadOptionsClass (0x558790) follows.
+}
+
 namespace {
 
 char const Section[] = "RandomMap"; // 0x82BB24

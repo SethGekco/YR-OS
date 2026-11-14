@@ -437,7 +437,8 @@ public:
 	// object 0x5353D0 picks would do over the object (slot 29) or the cell
 	// (slot 28); an action outside the kept list (see the table in the
 	// body) becomes 0 with no object. Unless planning mode is on and
-	// 0x639DA0 answers other than -1, a non-zero action is handed to the
+	// Planning::SelectionMode (0x639DA0) answers other than -1, a non-zero
+	// action is handed to the
 	// display: with flag 8 ConvertAction (0x4AAE90), with flag 4 and no
 	// band just ended LeftMouseButtonUp (0x4AB9B0, at the cell's centre);
 	// in every other case the default cursor (SetCursor(0, true)) and on
