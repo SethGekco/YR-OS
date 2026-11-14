@@ -2,20 +2,24 @@
 // Init_IO (the command bar and its two thumb buttons) with the art flag's
 // getter, and OwnerDraw::UpdateControlPosition for a dialog. Expected
 // values by hand from the disassembly. The sidebar layer's Init_IO
-// (0x6A5310) and UpdateControlPosition's callback (0x60C0C0) are seams:
-// handlers record them.
+// (0x6A5310) is real since wave 16b; the display layer's (0x4A8930), which
+// it reaches first, and UpdateControlPosition's callback (0x60C0C0) are
+// seams: handlers record them.
 // VERIFIES 0x6D03A0
 // VERIFIES 0x72F430
 // VERIFIES 0x60C4A0
 #include "w12u_shapespy.h"
 
+#include "display/displayclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "graphics/sidebarpalette.h"
 #include "graphics/surface.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
+#include "ui/tooltipmanager.h"
 #include "ui/ownerdraw.h"
 #include "ui/shapebuttonclass.h"
 
@@ -36,7 +40,8 @@ void Check(std::string const & what, bool ok)
 	}
 }
 
-std::vector<SidebarClass *> sidebarCalls;
+// The display layer's Init_IO calls (the seam the sidebar layer reaches).
+std::vector<DisplayClass *> sidebarCalls;
 
 // A thumb button as Init_IO leaves it.
 bool Thumb(ShapeButtonClass const & button, unsigned id, int x, int y, SHPStruct * shape, ConvertClass * drawer)
@@ -48,8 +53,22 @@ bool Thumb(ShapeButtonClass const & button, unsigned id, int x, int y, SHPStruct
 
 void TestInitIO()
 {
-	Pending::Handler sidebar(0x6A5310, [](SidebarClass * self) { sidebarCalls.push_back(self); });
+	Pending::Handler display(0x4A8930, [](DisplayClass * self) { sidebarCalls.push_back(self); });
+	// What the sidebar layer's part reads: the player's side, the sidebar
+	// surface (InitGUI measures it) and a tool tip manager (the radar
+	// layer's InitGUI adds its tips unchecked); the sidebar hidden and no
+	// LAN or internet game, so it stops after the layout.
+	static ScenarioClass theScenario;
+	ScenarioClass * const savedScenario = ScenarioClass::Instance;
+	ScenarioClass::Instance = &theScenario;
+	Surface * const savedSidebar = DSurface::Sidebar;
+	BSurface sidebarSurface(168, 400);
+	DSurface::Sidebar = &sidebarSurface;
+	ToolTipManager tips;
+	ToolTipManager * const savedTips = ToolTipManager::GameInstance;
+	ToolTipManager::GameInstance = &tips;
 	TabClass & tab = TabClass::Instance;
+	tab.IsSidebarActive = false;
 	ShapeButtonClass & open = InitialValues::g_b0ccb0;
 	ShapeButtonClass & closed = InitialValues::g_b0cc40;
 
@@ -59,7 +78,7 @@ void TestInitIO()
 	open.ID = 7;
 	tab.Init_IO();
 	Check("not loaded: the sidebar layer's, the buttons untouched", sidebarCalls.size() == 1
-		&& sidebarCalls[0] == &tab && open.ID == 7);
+		&& sidebarCalls[0] == &DisplayClass::Instance && open.ID == 7);
 
 	// Armageddon mode: the same.
 	TabClass::unknown_B0FC0C = true;
@@ -125,6 +144,9 @@ void TestInitIO()
 	TabClass::unknown_B0FC64 = savedClosed;
 	TabClass::unknown_B0FC68 = savedCell;
 	TabClass::unknown_B0FC0C = false;
+	ToolTipManager::GameInstance = savedTips;
+	DSurface::Sidebar = savedSidebar;
+	ScenarioClass::Instance = savedScenario;
 }
 
 // What the window calls saw.

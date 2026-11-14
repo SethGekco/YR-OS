@@ -11,6 +11,98 @@ long ParticleSystemTypeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+// gamemd 0x6447E0 ParticleSystemTypeClass::Load(IStream *)
+long ParticleSystemTypeClass::Load(IStream * stream)
+{
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) >= 0) {
+		// The no-init constructor in place (0x5F7320, then the four
+		// vtable words, which the object has).
+		ObjectTypeClass::ConstructNoInit();
+	}
+	// Quirk kept: a failed load jumps to the same xor eax, eax and is
+	// answered 0 as well.
+	return 0;
+}
+
+// gamemd 0x644830 ParticleSystemTypeClass::Save(IStream *, BOOL)
+long ParticleSystemTypeClass::Save(IStream * stream, int clearDirty)
+{
+	// Quirk kept: ObjectTypeClass's answer is not looked at; always 0.
+	ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	return 0;
+}
+
+void ParticleSystemTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Pack_Image(image);
+	if (Size() < 0x310) {
+		return;
+	}
+	Put32(image, 0x294, static_cast<unsigned>(HoldsWhat));
+	image[0x298] = Spawns ? 1 : 0;
+	Put32(image, 0x29C, static_cast<unsigned>(SpawnFrames));
+	std::memcpy(image + 0x2A0, &Slowdown, 4);
+	Put32(image, 0x2A4, static_cast<unsigned>(ParticleCap));
+	Put32(image, 0x2A8, static_cast<unsigned>(SpawnRadius));
+	std::memcpy(image + 0x2AC, &SpawnCutoff, 4);
+	std::memcpy(image + 0x2B0, &SpawnTranslucencyCutoff, 4);
+	Put32(image, 0x2B4, static_cast<unsigned>(BehavesLike));
+	Put32(image, 0x2B8, static_cast<unsigned>(Lifetime));
+	std::memcpy(image + 0x2BC, SpawnDirection, 12);
+	std::memcpy(image + 0x2C8, &ParticlesPerCoord, 8);
+	std::memcpy(image + 0x2D0, &SpiralDeltaPerCoord, 8);
+	std::memcpy(image + 0x2D8, &SpiralRadius, 8);
+	std::memcpy(image + 0x2E0, &PositionPerturbationCoefficient, 8);
+	std::memcpy(image + 0x2E8, &MovementPerturbationCoefficient, 8);
+	std::memcpy(image + 0x2F0, &VelocityPerturbationCoefficient, 8);
+	std::memcpy(image + 0x2F8, &SpawnSparkPercentage, 8);
+	Put32(image, 0x300, static_cast<unsigned>(SparkSpawnFrames));
+	Put32(image, 0x304, static_cast<unsigned>(LightSize));
+	image[0x308] = LaserColor.R;
+	image[0x309] = LaserColor.G;
+	image[0x30A] = LaserColor.B;
+	image[0x30B] = Laser ? 1 : 0;
+	image[0x30C] = OneFrameLight ? 1 : 0;
+}
+
+void ParticleSystemTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	if (Size() < 0x310) {
+		return;
+	}
+	HoldsWhat = static_cast<int>(Get32(image, 0x294));
+	Spawns = image[0x298] != 0;
+	SpawnFrames = static_cast<int>(Get32(image, 0x29C));
+	std::memcpy(&Slowdown, image + 0x2A0, 4);
+	ParticleCap = static_cast<int>(Get32(image, 0x2A4));
+	SpawnRadius = static_cast<int>(Get32(image, 0x2A8));
+	std::memcpy(&SpawnCutoff, image + 0x2AC, 4);
+	std::memcpy(&SpawnTranslucencyCutoff, image + 0x2B0, 4);
+	BehavesLike = static_cast<int>(Get32(image, 0x2B4));
+	Lifetime = static_cast<int>(Get32(image, 0x2B8));
+	std::memcpy(SpawnDirection, image + 0x2BC, 12);
+	std::memcpy(&ParticlesPerCoord, image + 0x2C8, 8);
+	std::memcpy(&SpiralDeltaPerCoord, image + 0x2D0, 8);
+	std::memcpy(&SpiralRadius, image + 0x2D8, 8);
+	std::memcpy(&PositionPerturbationCoefficient, image + 0x2E0, 8);
+	std::memcpy(&MovementPerturbationCoefficient, image + 0x2E8, 8);
+	std::memcpy(&VelocityPerturbationCoefficient, image + 0x2F0, 8);
+	std::memcpy(&SpawnSparkPercentage, image + 0x2F8, 8);
+	SparkSpawnFrames = static_cast<int>(Get32(image, 0x300));
+	LightSize = static_cast<int>(Get32(image, 0x304));
+	LaserColor = ColorStruct{image[0x308], image[0x309], image[0x30A]};
+	Laser = image[0x30B] != 0;
+	OneFrameLight = image[0x30C] != 0;
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for ParticleSystemTypeClass *:

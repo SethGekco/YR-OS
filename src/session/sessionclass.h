@@ -1,5 +1,7 @@
 #pragma once
 
+struct IStream;
+
 #include "core/basicstructures.h"
 #include "ipx/ipxaddressclass.h"
 #include "runtime/vectorclass.h"
@@ -36,14 +38,54 @@ struct AISlotsStruct
 	int Allies[8] = {};       // +0x80
 };
 
+// The game's options (YRpp GameModeOptionsClass, 0x12C bytes; the
+// session's +0x18, 0xA8B250). Names from YRpp.
 struct GameOptionsType
 {
 	// YRpp's name: the index of the multiplayer game mode chosen
 	// (MPGameModeClass::Get takes it).
-	int MPModeIndex = 0; // +0x00  0xA8B250
-	bool Bases = false;  // +0x08  0xA8B258: players start with a base (an MCV)
-	int AIPlayers = 0;   // +0x24  0xA8B274: how many computer players the game adds
-	AISlotsStruct AISlots; // +0x2C  (the session's +0x44)
+	int MPModeIndex = 0;         // +0x00  0xA8B250
+	int ScenarioIndex = 0;       // +0x04
+	bool Bases = false;          // +0x08  0xA8B258: players start with a base (an MCV)
+	int Money = 0;               // +0x0C
+	bool BridgeDestruction = false; // +0x10
+	bool Crates = false;         // +0x11
+	bool ShortGame = false;      // +0x12
+	bool SWAllowed = false;      // +0x13
+	bool BuildOffAlly = false;   // +0x14
+	int GameSpeed = 0;           // +0x18
+	bool MultiEngineer = false;  // +0x1C
+	int UnitCount = 0;           // +0x20
+	int AIPlayers = 0;           // +0x24  0xA8B274: how many computer players the game adds
+	int AIDifficulty = 0;        // +0x28
+	AISlotsStruct AISlots;       // +0x2C  (the session's +0x44)
+	bool AlliesAllowed = false;  // +0xCC
+	bool HarvesterTruce = false; // +0xCD
+	bool CaptureTheFlag = false; // +0xCE
+	bool FogOfWar = false;       // +0xCF
+	bool MCVRedeploy = false;    // +0xD0
+	unsigned short MapDescription[45] = {}; // +0xD2  wide characters
+
+	// (?) The options into a saved game (thiscall; the object writer
+	// Game::Save_All calls it in skirmish): the size (4 bytes, 0x12C), then
+	// the object's 0x12C bytes (Pack_Image). False without a stream or when
+	// a write fails; true otherwise. Named by behavior.
+	bool Save(IStream * stream) const;
+
+	// (?) Its partner (Game::Load_All calls it in skirmish): the size
+	// (4 bytes, read into the slot of the stream argument), then, when it
+	// is 0x12C, that many bytes over the object (Unpack_Image) and
+	// ScenarioIndex set to -1 whether the read worked or not. False
+	// without a stream, when a read fails or for another size (the object
+	// untouched then); true otherwise. Named by behavior.
+	bool Load(IStream * stream);
+
+	// Not game functions: the object as the executable writes it (its
+	// memory, 0x12C bytes), each field at its offset, the padding bytes
+	// zero; and the inverse (the padding ignored).
+	static int const ImageSize = 0x12C;
+	void Pack_Image(unsigned char * image) const;
+	void Unpack_Image(unsigned char const * image);
 };
 
 // The multiplayer/session state (global instance at 0xA8B238). Only the

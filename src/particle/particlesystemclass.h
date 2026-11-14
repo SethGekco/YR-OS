@@ -11,8 +11,7 @@ class ParticleTypeClass;
 // ParticleSystemClass.h): an ObjectClass (0xAC bytes) followed by its
 // particles, 0x100 bytes in all. The vtable (0x7EFB9C) is ObjectClass's
 // 122 slots with fourteen entries of its own: 3, 5, 6, 8, 10 to 13, 17,
-// 23, 30, 34, 62 and 69. Load and Save (0x62FF20, 0x630090; they answer
-// AbstractClass's 0) are not converted. Update (slot 23) and DrawIt (slot
+// 23, 30, 34, 62 and 69. Update (slot 23) and DrawIt (slot
 // 69) have bodies since wave 11b but stay pure: other ranges' tests
 // (w11a_damage_test, w11x_execute_test) reach `new ParticleSystemClass`
 // with a null type and count on GameNew answering null for an abstract
@@ -73,6 +72,24 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectClass::Load (a failure is answered as it is);
+	// the particle vector made anew; Type, Target and Owner swizzled; the
+	// count and the particles' addresses read (a failed read is answered
+	// as it is), appended, and each entry swizzled. 0.
+	// Quirk kept: OwnerHouse (+0xFC) is not swizzled; see Unpack_Image.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass's part only (Internal_Save, not
+	// ObjectClass's Save), then the count and each particle's address;
+	// the first failure is answered, else the last write's answer.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image). The particle vector's words are
+	// written but never read back: Load makes the vector anew.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 10 (+0x28): `object` has died. ObjectClass's part, then a dead
 	// particle leaves Particles, a dead type or target is forgotten, and

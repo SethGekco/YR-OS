@@ -8,8 +8,7 @@
 // vtable 0x7F79BC, 23 slots; 0x3F2FC bytes): three queues of packet
 // buffers (in, out, the alternate out), each served from 128 buffers of
 // its own before the heap, and two sockets. UDPInterfaceClass and
-// IPXInterfaceClass derive from it (not declared). Every slot is declared;
-// Init (0x7B1DE0) is not converted.
+// IPXInterfaceClass derive from it (not declared). Every slot is declared.
 class WinsockInterfaceClass
 {
 public:
@@ -105,13 +104,22 @@ public:
 
 	// (?) Slots 11, 12, 13, 16, 18 and 19: nothing in this class (the
 	// stubs 0x7B1720, 0x7B1730, 0x7B2740, 0x7B2770, 0x7B1740 and 0x7B1750
-	// answer as written); the protocol classes fill them. Named by slot.
-	virtual void Slot_11(int, int);
+	// answer as written); the protocol classes fill them
+	// (UDPInterfaceClass: add a broadcast address, forget them all, the
+	// protocol, the window procedure's share, the local addresses' count
+	// and one of them). Named by slot.
+	virtual void Slot_11(char const * address, unsigned short port);
 	virtual void Slot_12();
 	virtual int Slot_13();
-	virtual int Slot_16(int, int, int, int);
+	virtual int Slot_16(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
 	virtual int Slot_18();
-	virtual int Slot_19(int);
+	virtual unsigned char * Slot_19(int index);
+	// Not game functions: the stubs under the integer arguments the wave
+	// 16a tests call them with (tests/w16n_winsock_test.cpp); each does
+	// what its slot does in this class. MERGE: drop them once that test
+	// calls the typed slots.
+	void Slot_11(int, int) {}
+	int Slot_16(int, int, int, int) { return 1; }
 
 	// (?) Slot 14: the window message a socket's events arrive as (-1:
 	// Socket's); 0 in this class. Named by behavior.
@@ -160,6 +168,22 @@ public:
 	static void Set_Unknown_B780A0(int value);
 	static int Get_Unknown_B780A0();
 	static int Unknown_B780A0; // 0xB780A0
+
+	// Sets Windows sockets up, once: true at once when they already are
+	// (WinsockInitialised). Otherwise, with Unknown_B780A0 above 0 a
+	// message box "Warning - Packet Loss Simulation mode enabled" ("Note",
+	// over the game window) is shown the first time (PacketLossWarned);
+	// Socket becomes -1, the in and out queues are emptied (slots 5 and
+	// 6) and WSAStartup is asked for version 1.1: false when it fails or
+	// answers any version but exactly 1.1. MaxPacketSize is 0x222, or the
+	// smallest frame size above 400 among the UDP and IPX protocols
+	// EnumProtocols finds (sizes 0 and -1 left out; nothing taken when
+	// the enumeration fails); WinsockInitialised is set; true. The
+	// executable's progress prints are compiled out.
+	bool Init();
+
+	// (?) Init has shown the packet loss warning. Named by behavior.
+	static bool PacketLossWarned; // 0xB7809C
 
 	int MaxPacketSize = 0;                                    // +0x04
 	DynamicVectorClass<WinsockBufferType *> InBuffers;        // +0x08

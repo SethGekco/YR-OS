@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "ipx/connmanclass.h"
 
 #include <cstdint>
 
@@ -10,19 +11,93 @@ class IPXConnClass;
 class IPXGlobalConnClass;
 
 // The game's network connections (YRpp IPXManagerClass; vtable 0x7EC16C,
-// 25 slots; 0xAC bytes). Layout and field names from YRpp (its leading
-// underscores dropped). The constructor (0x5408F0, run on Instance by the static
-// initializer 0x4E80A0) is not converted: the fields start empty here.
-// The class is not polymorphic here (VTablePlaceholder): its slot
-// functions are plain members, called directly where the executable calls
-// through the table (one table, no class derives from it). The loops over
-// Connection look at no more than its seven slots (deliberate: the
-// executable reads on past them while NumConnections says so).
-class IPXManagerClass
+// 25 slots; 0xAC bytes; derived from ConnManClass). Layout and field names
+// from YRpp (its leading underscores dropped). The class is not
+// polymorphic here (VTablePlaceholder): its slot functions are plain
+// members, called directly where the executable calls through the table
+// (one table, no class derives from it). The loops over Connection look
+// at no more than its seven slots (deliberate: the executable reads on
+// past them while NumConnections says so).
+class IPXManagerClass : public ConnManClass
 {
 public:
 	// The game's one manager (YRpp IPXManagerClass::Instance, an object).
+	// The executable's static initializer 0x4E80A0 (the lower range's)
+	// runs the six-argument constructor on it with 0x1C7, 0x22E, 0xA0,
+	// 0x20, 0x8813 and 0xAA04 (which sets Windows sockets up); here it is
+	// made by the default constructor (every field empty). At exit the
+	// destructor runs on it (0x4E80E0), as here.
 	static IPXManagerClass Instance; // 0xA8E9C0
+
+	// Every field empty (not a game function).
+	IPXManagerClass() = default;
+
+	// Whether the network can be used at all, kept in IPXStatus: the
+	// interface in WinsockInterfaceClass::Instance (when there is one) is
+	// deleted, an IPXInterfaceClass made there and asked to Init; IPXStatus
+	// is its answer, then it is deleted and Instance left null. Then the
+	// sizes (`glb_maxlen` also Ext_MaxPacketLen, `pvt_num_packets` also
+	// Ext_MaxPackets), ProductID, Socket (`socket` with its bytes
+	// swapped), no connections, not listening, RetryDelta 2, MaxRetries -1,
+	// Timeout 60, BadConnection -1. Global1* and unknown_70 are not set.
+	IPXManagerClass(int glb_maxlen, int pvt_maxlen, int glb_num_packets, int pvt_num_packets,
+		unsigned short socket, unsigned short product_id);
+
+	// Stops listening when Listening (IPXConnClass::Close_Socket), then
+	// deletes the global channel, the second global connection, the
+	// multicast connection and the NumConnections connections (each
+	// through its slot 0 when there is one; no more than the seven slots
+	// here), every pointer nulled and NumConnections 0.
+	~IPXManagerClass();
+
+	// (?) Sets the network up for a game (the name from the executable's
+	// log text "IPXManagerClass::Init"): the interface's in and out queues
+	// emptied (its slots 5 and 6, when there is one); in an Internet game
+	// (GameMode 4) IPXStatus is set, otherwise 0 is answered without it
+	// and listening stops (Close_Socket) when Listening. The channels and
+	// connections go as in the destructor; the global channel (GlobalChannel:
+	// Glb_NumPackets to send, twice that to receive, Glb_MaxPacketLen,
+	// ProductID, magic 0x1236) and the second global connection
+	// (IPXGlobalConn2: the Ext_ sizes, magic 0xCDEF) are made new, Init
+	// (slot 1) and given the manager's timing; 0 when one could not be
+	// made. IPXConnClass::Configure keeps Socket, ConnectionNum and five
+	// of the undeclared words. 0 without an interface; outside an Internet
+	// game the socket is opened (IPXConnClass::Open_Socket), 0 when it
+	// could not be. Then Listening is set and 1 answered.
+	int Init();
+
+	// (?) A connection to the player `id` named `name` at `address` (the
+	// Pvt_ sizes, ProductID as the magic number) in the next slot, Init
+	// (slot 1) and given the manager's timing; NumConnections one more.
+	// 0 without IPXStatus, with seven connections or when it could not be
+	// made. The name is the original C&C one.
+	int Create_Connection(int id, WideChar const * name, IPXAddressClass const * address);
+
+	// (?) The multicast connection made (any old one is not deleted): the
+	// Pvt_ sizes, ProductID, the first node's address (NodeNameType::Array
+	// item 0, read without a check), ID -1, the name "Multicast", Init
+	// (slot 1) and the manager's timing. 0 without IPXStatus or when it
+	// could not be made. Named by behavior.
+	int Create_Multicast_Connection();
+
+	// (?) Service's forwarding of packets in an Internet game over the
+	// route server while the route server process runs here
+	// (OwnerTalkClass::Instance.RouterProcess). The header's words +0x08
+	// (an internet address) and +0x0C (a port) say where a packet is to
+	// go: one naming the route server's port (RouteServer::Port) is passed
+	// on to the route server process at 127.0.0.1 (a static address: the
+	// network number 0, the node 7F 00 00 01 00 00) on that port, the
+	// sender's internet address (the first four node bytes of `from`) and
+	// `port` written into the header first; one naming another port (not
+	// 0) is passed on to that address and port, both cleared in the header
+	// first, unless they are this computer's own (the first node's address,
+	// read without a check, and SessionClass::Ports[0]) or the address is
+	// 0. Both go through the interface's WriteTo (slot 3: `buf`, the
+	// twelve-byte address, not the alternate socket, Bool2 set): true.
+	// False when nothing was forwarded. A static (no object); `header` and
+	// `buf` are the same packet in Service's calls.
+	static bool Forward_Packet(void * header, void const * buf, int buflen, IPXAddressClass const * from,
+		unsigned short port);
 
 	// The longest average response time (CommBufferClass::AverageResponse,
 	// unsigned) among the NumConnections connections and the multicast

@@ -2,24 +2,35 @@
 
 #include "movie/vqaclass.h"
 
+#include "convert/bytepalette.h"
+#include "convert/palettefade.h"
 #include "game/gameoptionsclass.h"
+#include "game/globals.h"
+#include "game/mainloop.h"
+#include "graphics/surface.h"
 #include "mix/mixfileclass.h"
 #include "movie/moviesubtitles.h"
-#include "runtime/pending.h"
+#include "pending/seams_middle.h"
+#include "platform/com.h"
+#include "platform/sleep.h"
+#include "platform/window.h"
+#include "ui/inputmanagerclass.h"
 
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 
 unsigned char VQAClass::Options[3] = {0, 0, 0}; // 0xB45BA8
+bool VQAClass::PausedOnce = false;              // 0xB45BA4
 
 namespace {
 
-// Deliberate: the original points the configuration's +0x1C at a byte of
-// its own stack frame, which is gone once the constructor returns; the
-// pointer here is to this byte instead (the library is not converted, so
-// nothing reads it yet).
-char ConfigByte = 0;
+// The clock with option 4: 0x412540, a five-byte `jmp 0x4E24A0` (not a
+// ledger function); the handle is not read.
+unsigned SystemClock(VQAHandle *)
+{
+	return Seam::Clock_Unknown4E24A0(); // 0x4E24A0
+}
 
 } // namespace
 
@@ -31,7 +42,12 @@ VQAClass::VQAClass(char const * name, int flags, LockCallback lock, UnlockCallba
 	VQA::DefaultConfig(&Config); // 0x7BE640
 	Flags = flags; // +0x52C
 	Config.UserData = this;        // +0x1E4
-	Config.Unknown1C = &ConfigByte; // +0x194
+	// Changed: the original points the configuration's draw buffer (+0x194)
+	// at a byte of its own stack frame, gone once the constructor returns;
+	// the library draws there when the draw callback gives no buffer and
+	// none was set. Null here: the library makes its own buffer (draw flag
+	// 1) or draws nothing.
+	Config.Unknown1C = nullptr;
 	Config.DrawFlags = 0;          // +0x1B8
 	if (!Option(0xF)) {
 		Config.DrawFlags |= 0x1;
@@ -76,17 +92,18 @@ VQAClass::VQAClass(char const * name, int flags, LockCallback lock, UnlockCallba
 	Config.StreamHandler = (Flags & 1) != 0 ? &MixStream : &FileStream; // +0x178; 0x75A2B0, 0x75A100
 	Config.MemoryHandler = &Memory; // +0x17C; 0x75A2F0
 	Config.EventHandler = &Event;   // +0x180; 0x75A350
-	// MERGE: the clock is 0x412540 (a jump to FUN_004E24A0) with option 4,
-	// else 0x4116A0, and the sound handler 0x411820: the lower range's
-	// audio code, not converted (0x4116A0 and 0x411820 are not ledger
-	// functions). They stay null here; nothing reads them while
-	// VQA::Open is a seam.
-	Config.Timer = nullptr; // +0x188
+	// The clock and the sound handler are the lower range's audio code
+	// (pending/seams_middle.h).
+	if (Option(4)) {
+		Config.Timer = &SystemClock; // +0x188; 0x412540
+	} else {
+		Config.Timer = &Seam::Audio_Unknown4116A0; // 0x4116A0
+	}
 	Config.TimerRate = 60;  // +0x1B0
 	if (!Option(4)) {
 		Config.SoundLatency = static_cast<unsigned short>(GameOptionsClass::Instance.SoundLatency); // +0x1FC; 0xA8EBA8
 	}
-	Config.SoundHandler = nullptr; // +0x190 (MERGE above)
+	Config.SoundHandler = &Seam::Audio_Unknown411820; // +0x190; 0x411820
 	Config.Unknown5C = 0x2000;     // +0x1D4
 	CurrentFrame = 0; // +0x504
 	SavedFrame = 0;   // +0x54C
@@ -230,16 +247,158 @@ bool VQAClass::RestoreFrame()
 	return true;
 }
 
-// pending 0x759940 VQAClass::Play(int, bool)
-int VQAClass::Play(int end, bool cannotSkip)
+namespace {
+
+// The palette, the subtitles and the frame callback after a frame was
+// drawn (the steps Play and AdvanceFrame repeat inline); `frame` is what
+// VQA::Play answered.
+void AfterFrame(VQAClass & movie, int frame)
 {
-	return Pending::Call<int>(0x759940, this, end, cannotSkip);
+	if (movie.PaletteChanged) { // +0x528
+		BytePalette palette;
+		static_assert(sizeof(palette) == sizeof(movie.Palette));
+		std::memcpy(static_cast<void *>(&palette), movie.Palette, sizeof(palette)); // +0x204
+		Set_Palette(palette); // 0x4A4780
+		movie.PaletteChanged = false;
+	}
+	if (movie.Subtitles != nullptr) { // +0x000
+		movie.Subtitles->Update(VQA::GetPlayTime(movie.Handle)); // 0x7C3990, 0x6C9C60
+	}
+	if (movie.OnFrame != nullptr) { // +0x548
+		movie.OnFrame();
+	}
+	movie.CurrentFrame = frame + 1; // +0x504
 }
 
-// pending 0x759C30 VQAClass::AdvanceFrame(char *)
+} // namespace
+
+// gamemd 0x759940 VQAClass::Play(int, bool)
+int VQAClass::Play(int end, bool cannotSkip)
+{
+	bool escaped = false;
+	bool sleeping = false;
+	if (end < 0 || end >= FrameCount) { // +0x508
+		end = FrameCount - 1;
+	}
+	VQA::SetStop(Handle, end); // +0x200; 0x7C3690
+	if (PixelFormat != -1) { // +0x510
+		int blockWidth;
+		int blockHeight;
+		int colorMode;
+		VQA::GetBlockInfo(Handle, &blockWidth, &blockHeight, &colorMode); // 0x7C3710
+		if (colorMode == 1) {
+			VQA::BuildColorTable(PixelFormat); // 0x748220
+			if (Option(11)) { // 0x75A810
+				VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4TableInterlaced, &VQA::Drawer748750); // 0x7C3230
+			} else {
+				VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4Table, &VQA::Drawer7483B0);
+			}
+		} else if (colorMode == 4) {
+			VQA::BuildColorTable(PixelFormat);
+			if (Option(11)) {
+				VQA::SetDrawers(Handle, &VQA::DrawWords4x4Interlaced, &VQA::Drawer748C30);
+			}
+		}
+	}
+	int result = 0;
+	for (;;) {
+		// Frames are drawn while VQA::Play answers a frame (0 or more) or
+		// one of -1, -9, -10 and -11 (nothing this time).
+		if (result < 0 && result != -10 && result != -9 && result != -11 && result != -1) {
+			return escaped ? 1 : 0;
+		}
+		if (escaped) {
+			return 1;
+		}
+		++MessagePumpCount; // 0xAA0430
+		Platform::Message message{};
+		if (Peek_Message(&message, nullptr, 0, 0, 0) != 0 && Get_Message(&message, nullptr, 0, 0) != 0) { // 0x53E770, 0x53E730
+			Platform_TranslateMessage(&message); // 0x7E14BC
+			Platform_DispatchMessage(&message);  // 0x7E14C0
+		}
+		if (sleeping) {
+			if (!DSurface::IsFocused) { // 0xA8ED80
+				Platform::Sleep_For(33); // 0x7E11F0
+				continue;
+			}
+			// Logged "Movie is awake" (0x4068E0, dropped).
+			sleeping = false;
+			Paused = false; // +0x550
+		}
+		if (DSurface::IsFocused && !Paused) {
+			result = VQA::Play(Handle, 1, 0); // 0x7C2D00
+			if (result >= 0) {
+				AfterFrame(*this, result);
+			}
+		} else if (!sleeping) {
+			sleeping = true;
+			if (IsOpen && !Paused) { // +0x514
+				VQA::Play(Handle, 2, 0);
+			}
+			Paused = true;
+			// Logged "Movie is sleeping" (0x4068E0, dropped).
+		}
+		if (!cannotSkip) {
+			InputManagerClass & input = *InputManagerClass::Instance; // 0x87F770
+			if (input.Check() != 0 && input.Get() == 0x81B) { // 0x54F000, 0x54F050: Escape released
+				escaped = true;
+			}
+		}
+	}
+}
+
+// gamemd 0x759C30 VQAClass::AdvanceFrame(char *)
 bool VQAClass::AdvanceFrame(char * done)
 {
-	return Pending::Call<bool>(0x759C30, this, done);
+	*done = 0;
+	if (!AdvanceStarted) { // +0x551
+		VQA::SetStop(Handle, FrameCount); // 0x7C3690
+		if (PixelFormat != -1) {
+			int blockWidth;
+			int blockHeight;
+			int colorMode;
+			VQA::GetBlockInfo(Handle, &blockWidth, &blockHeight, &colorMode); // 0x7C3710
+			if (colorMode == 1 || colorMode == 4) {
+				VQA::BuildColorTable(PixelFormat); // 0x748220
+				if (colorMode == 1) {
+					VQA::SetDrawers(Handle, &VQA::DrawBlocks4x4Table, &VQA::Drawer7483B0); // 0x7C3230
+				}
+			}
+		}
+		// Logged "VQAClass::Advance_Frame - Read..." (0x4068E0, dropped).
+		AdvanceStarted = true;
+	}
+	bool pause = false;
+	if (Paused && (Unsorted::RecordingFlag & 2) == 0 && Game::SpecialDialog == 0) { // 0xA8D5F8, 0xA8EDA0
+		if (!DSurface::IsFocused) { // 0xA8ED80
+			pause = true;
+		} else {
+			Paused = false;
+			// Logged "VQAClass::Advance_Frame - Unpaused" (dropped).
+		}
+	}
+	if (!pause && DSurface::IsFocused && !Paused) {
+		int const result = VQA::Play(Handle, 1, 0); // 0x7C2D00
+		if (result >= 0) {
+			AfterFrame(*this, result);
+			return true;
+		}
+		// -1, -10 and -11 are "not this time"; any other answer (-9
+		// included) ends the movie.
+		*done = (result == -1 || result == -10 || result == -11) ? 0 : 1;
+		return false;
+	}
+	// Quirk kept: PausedOnce is never cleared, so only the first loss of
+	// focus pauses the library and sets Paused.
+	if (!PausedOnce) { // 0xB45BA4
+		if (IsOpen && !Paused) { // +0x514
+			VQA::Play(Handle, 2, 0);
+		}
+		Paused = true;
+		PausedOnce = true;
+		// Logged "VQAClass::Advance_Frame - Paused" (dropped).
+	}
+	return false;
 }
 
 // gamemd 0x759E10 VQAClass::Pause() (?)

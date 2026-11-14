@@ -24,6 +24,13 @@ struct ColorStruct
 	unsigned char B; // +0x02
 };
 
+// (?) ColorStruct's three-channel constructor, the copy HouseClass::
+// Read_INI calls (a __thiscall on the struct answering nothing; the one
+// drawing code calls is Drawing::MakeColor, 0x4355B0): stores the three
+// channels. Named by behavior; a free function because ColorStruct is an
+// aggregate.
+void Set_Color(ColorStruct & color, unsigned char red, unsigned char green, unsigned char blue);
+
 struct IStream;
 
 // (?) A colour into or out of a saved game: its 3 bytes in one write or

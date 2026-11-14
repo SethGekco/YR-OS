@@ -2,8 +2,8 @@
 
 #include "game/globals.h"
 #include "ipx/ipxmanagerclass.h"
-#include "pending/seams_net.h"
 #include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -125,8 +125,8 @@ int IPXConnClass::Send_To(void * buf, int buflen, IPXAddressClass const * addres
 	bool routed = false;
 	if (!alternate && Game::Network::UseRouteServer) { // 0xA8DBA0
 		if (packet[3] == 0) { // the header's Forward byte
-			char const channel = Seam::Peers_Channel(ID); // 0x663D60 on 0xB052D0
-			if (channel == 0) {
+			char const channel = OwnerTalkClass::Instance.GetChannel(ID); // 0x663D60 on 0xB052D0
+			if (channel == 0) { // never: GetChannel answers -1 (0xFF) for none
 				return 0;
 			}
 			packet[3] = static_cast<unsigned char>(channel);

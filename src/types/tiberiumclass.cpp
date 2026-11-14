@@ -386,6 +386,165 @@ void TiberiumClass::FreeAllGrowthLogic()
 	}
 }
 
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+// gamemd 0x721E80 TiberiumClass::Load(IStream *)
+long TiberiumClass::Load(IStream * stream)
+{
+	// Before anything is read: both cell processes' blocks are freed and
+	// nulled and their counts zeroed (the freeing half inlined twice), and
+	// the debris list is emptied (its slot 3).
+	FreeLogic(SpreadLogic); // +0xF0
+	FreeLogic(GrowthLogic); // +0x10C
+	Debris.Clear();         // +0xC4
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place: AbstractTypeClass's (0x410960),
+	// the debris list's (DynamicVectorClass 0x525250 with no items), both
+	// logic timers restarted with nothing left (CDTimerClass::Start(0),
+	// 0x46B640), the vtables.
+	AbstractTypeClass::ConstructNoInit();
+	Debris.Clear();
+	Debris.IsInitialized = true;   // +0xD0
+	Debris.CapacityIncrement = 10; // +0xD8
+	SpreadLogic.Timer.Start(0);    // +0x100
+	GrowthLogic.Timer.Start(0);    // +0x11C
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110
+	swizzle.Swizzle(reinterpret_cast<void **>(&Image)); // +0xE0; 0x6CF240
+	// Then the TypeList constructor (0x67A470) over the debris list once
+	// more: it is empty already.
+	// The count goes through the this argument's stack slot and each
+	// address through the stream argument's; neither read is checked.
+	// Deliberate change: a failed read leaves the slot as it was, at first
+	// the object's (or the stream's) address, so a failed count read makes
+	// the executable loop that many times; here both start at 0.
+	int count = 0;
+	stream->Read(&count, 4, nullptr); // slot +0x0C
+	unsigned id = 0;
+	for (int i = 0; i < count; ++i) {
+		stream->Read(&id, 4, nullptr);
+		AnimTypeClass * const debris = TriggerImage::FromId<AnimTypeClass>(id);
+		Debris.AddItem(debris); // 0x5253B0
+	}
+	for (int i = 0; i < Debris.Count; ++i) { // +0xD4, read again each step
+		swizzle.Swizzle(reinterpret_cast<void **>(&Debris.Items[i])); // +0xC8
+	}
+	// The image's block pointers are the saving game's: all six are
+	// nulled (the counts keep the image's values).
+	GrowthLogic.Queue = nullptr;                   // +0x110
+	GrowthLogic.CellIndexesWithTiberium = nullptr; // +0x114
+	GrowthLogic.Nodes = nullptr;                   // +0x118
+	SpreadLogic.Queue = nullptr;                   // +0xF4
+	SpreadLogic.CellIndexesWithTiberium = nullptr; // +0xF8
+	SpreadLogic.Nodes = nullptr;                   // +0xFC
+	return 0;
+}
+
+// gamemd 0x7220D0 TiberiumClass::Save(IStream *, BOOL)
+long TiberiumClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The count goes through the clearDirty argument's stack slot and the
+	// loop runs to what that slot holds; the writes are not checked.
+	int const count = Debris.Count; // +0xD4
+	stream->Write(&count, 4, nullptr);
+	for (int i = 0; i < count; ++i) {
+		unsigned const id = TriggerImage::IdOf(Debris.Items[i]); // +0xC8, the address cut to 32 bits
+		stream->Write(&id, 4, nullptr);
+	}
+	return 0;
+}
+
+namespace {
+
+void Pack_Logic(unsigned char * image, int at, TiberiumLogic const & logic)
+{
+	using namespace TriggerImage;
+	Put32(image, at + 0x00, static_cast<unsigned>(logic.Count));
+	Put32(image, at + 0x04, IdOf(logic.Queue));
+	Put32(image, at + 0x08, IdOf(logic.CellIndexesWithTiberium));
+	Put32(image, at + 0x0C, IdOf(logic.Nodes));
+	Put32(image, at + 0x10, static_cast<unsigned>(logic.Timer.StartTime));
+	Put32(image, at + 0x14, static_cast<unsigned>(logic.Timer.Clock));
+	Put32(image, at + 0x18, static_cast<unsigned>(logic.Timer.TimeLeft));
+}
+
+// The blocks are not taken back (Load frees what the object held before
+// the read and nulls the pointers after it).
+void Unpack_Logic(unsigned char const * image, int at, TiberiumLogic & logic)
+{
+	using namespace TriggerImage;
+	logic.Count = static_cast<int>(Get32(image, at + 0x00));
+	logic.Timer.StartTime = static_cast<int>(Get32(image, at + 0x10));
+	logic.Timer.Clock = static_cast<int>(Get32(image, at + 0x14));
+	logic.Timer.TimeLeft = static_cast<int>(Get32(image, at + 0x18));
+}
+
+} // namespace
+
+void TiberiumClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	if (Size() < 0x128) {
+		return;
+	}
+	Put32(image, 0x98, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x9C, static_cast<unsigned>(Spread));
+	std::memcpy(image + 0xA0, &SpreadPercentage, 8);
+	Put32(image, 0xA8, static_cast<unsigned>(Growth));
+	std::memcpy(image + 0xB0, &GrowthPercentage, 8);
+	Put32(image, 0xB8, static_cast<unsigned>(Value));
+	Put32(image, 0xBC, static_cast<unsigned>(Power));
+	Put32(image, 0xC0, static_cast<unsigned>(Color));
+	// The debris list's words (its vtable at +0xC4 stays zero).
+	Put32(image, 0xC8, IdOf(Debris.Items));
+	Put32(image, 0xCC, static_cast<unsigned>(Debris.Capacity));
+	image[0xD0] = Debris.IsInitialized ? 1 : 0;
+	image[0xD1] = Debris.IsAllocated ? 1 : 0;
+	Put32(image, 0xD4, static_cast<unsigned>(Debris.Count));
+	Put32(image, 0xD8, static_cast<unsigned>(Debris.CapacityIncrement));
+	Put32(image, 0xE0, IdOf(Image));
+	Put32(image, 0xE4, static_cast<unsigned>(NumFrames));
+	Put32(image, 0xE8, static_cast<unsigned>(NumImages));
+	Put32(image, 0xEC, static_cast<unsigned>(NumSlopes));
+	Pack_Logic(image, 0xF0, SpreadLogic);
+	Pack_Logic(image, 0x10C, GrowthLogic);
+}
+
+void TiberiumClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	if (Size() < 0x128) {
+		return;
+	}
+	ArrayIndex = static_cast<int>(Get32(image, 0x98));
+	Spread = static_cast<int>(Get32(image, 0x9C));
+	std::memcpy(&SpreadPercentage, image + 0xA0, 8);
+	Growth = static_cast<int>(Get32(image, 0xA8));
+	std::memcpy(&GrowthPercentage, image + 0xB0, 8);
+	Value = static_cast<int>(Get32(image, 0xB8));
+	Power = static_cast<int>(Get32(image, 0xBC));
+	Color = static_cast<int>(Get32(image, 0xC0));
+	// The debris list (+0xC4 .. +0xDB) is made anew by Load.
+	Image = FromId<OverlayTypeClass>(Get32(image, 0xE0)); // an id until swizzled
+	NumFrames = static_cast<int>(Get32(image, 0xE4));
+	NumImages = static_cast<int>(Get32(image, 0xE8));
+	NumSlopes = static_cast<int>(Get32(image, 0xEC));
+	Unpack_Logic(image, 0xF0, SpreadLogic);
+	Unpack_Logic(image, 0x10C, GrowthLogic);
+}
+
 #include "animtype/animtypeclass.h"
 #include "ini/iniclass.h"
 #include "overlaytype/overlaytypeclass.h"

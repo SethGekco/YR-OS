@@ -869,6 +869,15 @@ public:
 	// player in a multiplayer game sells its upgrades back and then the
 	// building (slot 104). True.
 	bool SetOwningHouse(HouseClass * house, bool announce) override;
+	// Slot 102 (+0x198): TechnoClass's (false ends it). Outside the
+	// scenario's start the owner notes this type as the last it built
+	// (LastBuiltBuildingType, IsBuiltSomething); the owner rechecks its
+	// tech tree. A building with no radio link is then placed (slot 311,
+	// Place(false)) when its owner is a human player and it is not being
+	// built (GetCurrentMission and QueuedMission not Construction), or,
+	// for a computer owner, when `house` is the owner itself and the
+	// current mission is not Construction. True.
+	bool DiscoveredBy(HouseClass * house) override;
 	// Slot 311 (+0x4DC), one of BuildingClass's own (YRpp: Place): what a
 	// building does once it stands on the map (`captured` for one that
 	// changed hands; map action 0x6E4200 calls it after ForceCreate).
@@ -990,6 +999,78 @@ public:
 	// out of reach (HouseClass 0x50AF10). Named by behavior.
 	bool RemoveLastUpgrade();
 
+	// (?) Wave 16b. Every placed upgrade is sold back, the last first: the
+	// owner gets its type's refund at the full price (slot 46 with true),
+	// the upgrade comes off (RemoveLastUpgrade) and the owner rechecks its
+	// power and radar. Then the building itself sells (slot 104 with 1).
+	// Named by behavior.
+	void SellUpgradesAndSelf();
+
+	// (?) Whether the building may turn back into its UndeploysInto
+	// vehicle: any building that has one, except a ConstructionYard, which
+	// may only in a multiplayer game with MCVRedeploy, for a human owner,
+	// with an ArchiveTarget and when no one mind-controls it. Named by
+	// behavior.
+	bool CanUndeploy() const;
+
+	// (?) A prism tower readies a shot (stage 1: the weapon index in
+	// coords.X) or a support beam (stage 2: to `coords`): PrismStage takes
+	// `stage`, DelayBeforeFiring the type's DelayedFireDelay and
+	// PrismTargetCoords `coords`; the Active animation goes and the Special
+	// one plays (its damaged picture at or below ConditionYellow). Named
+	// by behavior.
+	void StartDelayedFire(int stage, CoordStruct const & coords);
+
+	// (?) The prism tower's countdown: nothing without a PrismStage or
+	// while DelayBeforeFiring counts down (one frame each call). At 0 a
+	// stage 1 fires weapon PrismTargetCoords.X at Target when slot 240
+	// finds no fire error (slot 243); a bullet made while prisms support
+	// the tower deals (PrismSupportModifier * SupportingPrisms + 100) / 100
+	// of its damage (DamageMultiplier in 256ths, unsigned) and the support
+	// is used up. A stage 2 fires the support beam (FireLaser). PrismStage
+	// is 0 afterwards. Named by behavior.
+	void UpdateDelayedFire();
+
+	// (?) The overpowerers that no longer aim at the building are dropped
+	// (from the last); IsOverpowered is then set with three or more left,
+	// or with one or two when the building has power and its owner's power
+	// percentage is exactly 1 (or not a number). Named by behavior.
+	void UpdateOverpowered();
+
+	// (?) The power went: the LowPower animation plays (its damaged picture
+	// at or below ConditionYellow) and every slot whose PoweredSpecial is
+	// set loses its animation. Named by behavior.
+	void ShowPowerOffAnims();
+
+	// (?) The power came back: the LowPower animation goes and every slot
+	// whose PoweredSpecial is set plays its animation again (damaged at or
+	// below ConditionYellow). Named by behavior.
+	void ShowPowerOnAnims();
+
+	// (?) Whether `object` (slot 18 of each) is within the type's
+	// PsychicDetectionRadius cells: the straight distance, square-rooted
+	// and truncated, at most the radius times 256. Named by behavior.
+	bool IsInPsychicDetectionRange(AbstractClass const * object) const;
+
+	// (?) After the garrison changed: each of the Idle, Active and
+	// ActiveTwo to ActiveFour slots that has an animation plays its slot's
+	// picture again: Damaged at or below ConditionYellow, else Garrisoned
+	// while occupied (slot 258), else Anim; nothing for an empty name.
+	// Named by behavior.
+	void UpdateGarrisonAnims();
+
+	// (?) A garrisonable civilian building's owner follows its garrison
+	// (only a type of TechLevel -1): at red health the occupants are
+	// thrown out (EjectOccupants(false, false)); the first house of the
+	// "Civilian" side (none when there is no such house) takes the
+	// building back once it is empty (the current player hears
+	// BuildingAbandonedSound and, when a radar event of kind 15 is made at
+	// its cell, EVA_StructureAbandoned), and the first occupant's owner
+	// takes it from that house. Each change replays the garrison
+	// animations (UpdateGarrisonAnims) before the owner changes (slot 245,
+	// not announced). Named by behavior.
+	void UpdateGarrisonOwner();
+
 	// Starts the animation type `animName` in `slot`, at the type's
 	// position for the slot (BuildingAnim[slot].Position through
 	// TacticalClass::PixelToCoords, added to slot 43), delayed by
@@ -1006,6 +1087,58 @@ public:
 	// being warped out. The animations already there take the building's
 	// Translucency.
 	void PlayAnim(char const * animName, BuildingAnimSlot slot, bool damaged, bool garrisoned, int effectDelay);
+
+	// (?) `anim` ended in one of the building's slots: nothing for a
+	// building that is not alive, or an animation in no slot; otherwise
+	// the slot is cleared and what follows is played (the Damaged name at
+	// or below the rules' ConditionYellow, else the slot's Anim):
+	// Special: on a UnitRepair building in radio contact and repairing,
+	// SpecialTwo; on another UnitRepair building Idle; on an
+	// IsAnimDelayedFire type whose animation ran out (TimeToDie), Active
+	// (Garrisoned with occupants). SpecialThree on a UnitRepair building,
+	// once run out: Idle. SuperTwo run out: SuperThree. SuperFour run out:
+	// Super. Named by behavior.
+	void AnimationExpired(AnimClass * anim);
+
+	// Slot 5 (+0x14): the building leaves TargetIndex under the id it had;
+	// TechnoClass's Load; the loading constructor (ConstructNoInit); the
+	// building enters TargetIndex under its loaded id; its pointers go to
+	// the swizzle manager, the two sound handles are made again; then
+	// Overpowerers and Occupants are read back (a count and that many
+	// words, appended, each swizzled); then the 21 animation slots, the
+	// three upgrades and the eight damage fires are swizzled and the
+	// light source forgotten. A failed read answers its HRESULT at once.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): TechnoClass's Save, then Overpowerers and Occupants
+	// as a count and their words. A failed write answers its HRESULT.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): TechnoClass's body; then the building forgets
+	// `object`: C4AppliedBy, FirestormAnim, Factory, Spotlight and
+	// LightSource. An ending Production animation starts Idle, an ending
+	// Special one of a Grinding type Active. An animation among the damage
+	// fires is cleared there and nothing more is done; a building
+	// animation is handed to AnimationExpired and nothing more is done.
+	// Otherwise Type and the upgrades are cleared, and the object leaves
+	// Overpowerers and (during scenario setup) Occupants.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): TechnoClass's sum, then the building's state (see
+	// the definition for the order).
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// 0x43B680, the loading constructor run over a loaded building:
+	// TechnoClass's (0x6F4300), RepairProgress made again (started now
+	// with nothing left, rate 0, step 1), both infantry lists constructed
+	// anew (what the image held is forgotten, not freed).
+	void ConstructNoInit();
+
+	// The save image: BuildingClass's declared fields at their offsets;
+	// the two lists and the sound handles travel apart (zero in the
+	// image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// (?) PlayAnim with the slot's own name: the Damaged one when
 	// `damaged`, else the Garrisoned one when `garrisoned`, else Anim;

@@ -18,3 +18,21 @@ struct ConnectionData
 		return left.Cookie == right.Cookie && left.Sink == right.Sink;
 	}
 };
+
+// Element classes of vector instantiations outside 0x401000-0x4FFFFF (wave
+// 16b, lower range: every instantiation is this range's whatever its
+// address). Only pointers to them are kept; the class keys are the RTTI's
+// (struct for "U", class for "V").
+class CoopCampaignClass;
+struct GlobalPacketType;
+class MapSelection;
+class MapStage;
+struct MPlayerScoreType;
+class MSAnimEntry;
+class MSSfx;
+class MSSfxEntry;
+class MSTextEntry;
+class MultiMission;
+class PhoneEntryClass;
+class ShadowControlClass;
+struct tConnInfoStruct;

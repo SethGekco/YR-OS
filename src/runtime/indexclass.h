@@ -148,8 +148,12 @@ bool IndexClass<T>::Add_Index(int id, T const & data)
 }
 
 // gamemd 0x52B2B0 IndexClass<T>::Remove_Index(int const &)
-// (the IndexClass<INISection *> copy; the INIEntry copy is inlined into its
-// callers 0x5257C0 and 0x528660)
+// gamemd 0x5388A0 IndexClass<T>::Remove_Index(int const &)
+// (0x52B2B0 is the IndexClass<INISection *> copy; the INIEntry copy is
+// inlined into its callers 0x5257C0 and 0x528660. 0x5388A0 is the copy of
+// the keyboard's index of commands by key (0x87F680, filled and trimmed by
+// 0x532150), with the sort and the search inlined; its qsort comparator,
+// 0x48BC20, compares as Compare does.)
 template<class T>
 bool IndexClass<T>::Remove_Index(int id)
 {
@@ -186,6 +190,9 @@ bool IndexClass<T>::Is_Archive_Same(int id) const
 
 // gamemd 0x52B170 IndexClass<T>::Is_Present(int const &)
 // gamemd 0x52B390 IndexClass<T>::Is_Present(int const &)
+// gamemd 0x538980 IndexClass<T>::Is_Present(int const &)
+// (0x538980: the keyboard's command index's copy, the archive test, sort
+// and search inlined.)
 template<class T>
 bool IndexClass<T>::Is_Present(int id)
 {

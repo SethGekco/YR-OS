@@ -1,7 +1,10 @@
 // The VQA movie library's converted functions (movie/vqalibrary.h) and the
 // game's VQA movie (movie/vqaclass.h), wave 15b, middle range. The
-// library's open, close, play and seek are pending seams whose handlers
-// record what they get. Expected values by hand from the disassembly (the
+// library's open, close, play and seek are converted since wave 16b: the
+// seeks and the movie's open, pause and close run on real movies (built
+// by tests/w16m_vqafixture.h), the movie's clock and sound handler (the
+// lower range's 0x4116A0 and 0x411820) stand-ins. Expected values by hand
+// from the disassembly (the
 // sums are worked in the comments); the colour table entries by hand from
 // the shifts of 0x748220's jump table.
 #include "game/gameoptionsclass.h"
@@ -11,7 +14,10 @@
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
 #include "runtime/crc.h"
+#include "pending/seams_middle.h"
 #include "runtime/pending.h"
+
+#include "w16m_vqafixture.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -32,56 +38,6 @@ void Check(char const * what, bool ok)
 		++failures;
 	}
 }
-
-// --- The library's seams ------------------------------------------------------
-
-struct SeekCall
-{
-	VQAHandle * Handle;
-	int Frame;
-	int Unknown;
-};
-
-struct LibraryLog
-{
-	std::vector<SeekCall> Seeks;
-	int SeekAnswer = 0;
-	std::vector<SeekCall> Plays; // the mode as Frame
-	std::vector<VQAHandle *> Closes;
-	std::string OpenedName;
-	VQAConfig * OpenedConfig = nullptr;
-	VQAHandle ** OpenedHandle = nullptr;
-	int OpenAnswer = -1;
-	VQAHandle * OpenGives = nullptr;
-};
-
-LibraryLog Log;
-
-struct LibrarySeams
-{
-	LibrarySeams()
-	{
-		Log = LibraryLog{};
-	}
-	Pending::Handler Seek{0x7C30D0, [](VQAHandle * handle, int frame, int unknown) -> int {
-		Log.Seeks.push_back(SeekCall{handle, frame, unknown});
-		return Log.SeekAnswer;
-	}};
-	Pending::Handler Play{0x7C2D00, [](VQAHandle * handle, int mode, int unknown) -> int {
-		Log.Plays.push_back(SeekCall{handle, mode, unknown});
-		return 0;
-	}};
-	Pending::Handler Close{0x7C2C60, [](VQAHandle * handle) { Log.Closes.push_back(handle); }};
-	Pending::Handler Open{0x7C2590, [](char const * name, VQAConfig * config, VQAHandle ** handle) -> int {
-		Log.OpenedName = name;
-		Log.OpenedConfig = config;
-		Log.OpenedHandle = handle;
-		if (Log.OpenGives != nullptr) {
-			*handle = Log.OpenGives;
-		}
-		return Log.OpenAnswer;
-	}};
-};
 
 // --- 0x7BE640, 0x7BE660, 0x7C3230 ---------------------------------------------
 
@@ -105,7 +61,7 @@ void TestDefaultConfig()
 		&& config.Unknown80 == 0 && config.SoundLatency == 0);
 }
 
-void Drawer() {}
+void Drawer(void const *, void const *, void *, int, int, int) {}
 
 void TestClearMarkAndDrawers()
 {
@@ -225,26 +181,35 @@ VQAHandle Movie()
 
 void TestPlayRange()
 {
-	LibrarySeams seams;
 	VQAHandle handle = Movie();
 	Check("range: start past the end", VQA::PlayRange(&handle, 100, 10, 1, 0) == -0x17);
 	Check("range: end past the end", VQA::PlayRange(&handle, 1, 100, 1, 0) == -0x17);
 	Check("range: backwards", VQA::PlayRange(&handle, 10, 10, 1, 0) == -0x17);
 	Check("range: bad modes", VQA::PlayRange(&handle, 1, 10, 1, 3) == -0x17 && VQA::PlayRange(&handle, 1, 10, 1, -1) == -0x17);
-	Check("range: nothing changed", handle.RangeStart == 5 && handle.LoopCount == 0 && Log.Seeks.empty());
+	Check("range: nothing changed", handle.RangeStart == 5 && handle.LoopCount == 0);
 	// Mode 0 without flag 0x80.
 	Check("range: mode 0", VQA::PlayRange(&handle, -4, 50, -5, 0) == -1);
 	Check("range: mode 0 kept", handle.RangeStart == -4 && handle.Unknown144 == -4 && handle.Unknown140 == 50
-		&& handle.LoopCount == -1 && handle.RangeEnd == 60 && handle.StopFrame == 0 && Log.Seeks.empty());
-	// Mode 1 with nothing looping becomes mode 2: a seek to the start.
-	handle = Movie();
-	Check("range: mode 1 seeks", VQA::PlayRange(&handle, 7, 40, 2, 1) == -1);
-	Check("range: mode 2's fields", handle.RangeStart == 7 && handle.LoopCount == 2 && handle.RangeEnd == 40
-		&& handle.StopFrame == 40 && Log.Seeks.size() == 1 && Log.Seeks[0].Handle == &handle
-		&& Log.Seeks[0].Frame == 7 && Log.Seeks[0].Unknown == 0);
-	Log.SeekAnswer = -6;
-	Check("range: a failed seek", VQA::PlayRange(&handle, 8, 40, 2, 2) == -0x17 && Log.Seeks.size() == 2);
-	Log.SeekAnswer = 0;
+		&& handle.LoopCount == -1 && handle.RangeEnd == 60 && handle.StopFrame == 0);
+	// Mode 1 with nothing looping becomes mode 2: a seek to the start, on
+	// a real movie of 50 frames: frame 7 next, frames 7 .. 9 loaded into the
+	// three frame buffers.
+	W16m::Use(W16m::Plain(50).Build());
+	VQAConfig config = W16m::Config();
+	VQAHandle * movie = nullptr;
+	if (VQA::Open("RANGE", &config, &movie) != -1) {
+		Check("range: opened", false);
+		return;
+	}
+	Check("range: mode 1 seeks", VQA::PlayRange(movie, 7, 40, 2, 1) == -1);
+	Check("range: mode 2's fields", movie->RangeStart == 7 && movie->LoopCount == 2 && movie->RangeEnd == 40
+		&& movie->StopFrame == 40 && movie->DrawNode->Frame == 7 && movie->LoadFrame == 10);
+	// Without the frame table the seek fails (-6): -0x17, nothing moved.
+	auto * const offsets = movie->FrameOffsets;
+	movie->FrameOffsets = nullptr;
+	Check("range: a failed seek", VQA::PlayRange(movie, 8, 40, 2, 2) == -0x17 && movie->DrawNode->Frame == 7);
+	movie->FrameOffsets = offsets;
+	VQA::Close(movie);
 	// Mode 1 with a loop and flag 0x80: queued behind the range playing.
 	handle = Movie();
 	handle.LoopCount = 3;
@@ -262,7 +227,6 @@ void TestPlayRange()
 
 void TestPlayMarker()
 {
-	LibrarySeams seams;
 	VQAHandle handle = Movie();
 	Check("marker: past the list", VQA::PlayMarker(&handle, 2, 1, 0) == -0x17 && handle.Marker == 0);
 	Check("marker: negative", VQA::PlayMarker(&handle, -1, 1, 0) == -0x17);
@@ -465,8 +429,13 @@ void TestConstructor()
 		// 1 | 8; no 0x20, no 4; option 3 unset: | 1.
 		Check("make: the option flags", config.OptionFlags == 0x9);
 		Check("make: the handlers", config.StreamHandler == &VQAClass::FileStream && config.MemoryHandler == &VQAClass::Memory
-			&& config.EventHandler == &VQAClass::Event && config.Timer == nullptr && config.SoundHandler == nullptr);
-		Check("make: the numbers", config.UserData == &movie && config.Unknown1C != nullptr && config.Unknown20 == -1
+			&& config.EventHandler == &VQAClass::Event);
+		// Option 4 unset: the sound clock (0x4116A0); the sound handler
+		// 0x411820.
+		Check("make: the clock and sound", config.Timer == &Seam::Audio_Unknown4116A0
+			&& config.SoundHandler == &Seam::Audio_Unknown411820);
+		// The draw buffer null (the original's points into its stack frame).
+		Check("make: the numbers", config.UserData == &movie && config.Unknown1C == nullptr && config.Unknown20 == -1
 			&& config.Unknown24 == -1 && config.Unknown28 == 0 && config.Unknown2C == 0 && config.Unknown0C == 0
 			&& config.Unknown30 == 11 && config.Unknown34 == 12 && config.Unknown48 == 0xE && config.Unknown4C == -1
 			&& config.TimerRate == 60 && config.Unknown5C == 0x2000 && config.Volume == 0x7FFF7FFF);
@@ -490,6 +459,10 @@ void TestConstructor()
 		Check("make: other option flags", movie.Config.OptionFlags == 0x12C);
 		Check("make: from an archive, option 3", movie.Config.StreamHandler == &VQAClass::MixStream
 			&& movie.Config.Unknown48 == 1 && movie.Config.SoundLatency == 0);
+		// Option 4: the system clock (0x412540, a jump to 0x4E24A0).
+		Pending::Handler clock{0x4E24A0, []() -> unsigned { return 77; }};
+		Check("make: option 4, the system clock", movie.Config.Timer != nullptr
+			&& movie.Config.Timer != &Seam::Audio_Unknown4116A0 && movie.Config.Timer(nullptr) == 77);
 	}
 	// The destructor frees the colour table.
 	{
@@ -605,26 +578,82 @@ void TestStreamHandlers()
 
 // --- VQAClass: the rest -----------------------------------------------------------
 
+char const PlayName[] = "w15mplay.vqa";
+
 void TestOpenAndPlay()
 {
-	LibrarySeams seams;
+	OptionScope scope;
+	VQAClass::ClearOptions();
+	// The movie's clock (the sound clock 0x4116A0 without option 4) at 0
+	// and its sound handler (0x411820): stand-ins for the lower range's
+	// audio code.
+	Pending::Handler clock{0x4116A0, [](VQAHandle *) -> unsigned { return 0; }};
+	Pending::Handler sound{0x411820, [](VQAHandle *, int, void *, int) -> int { return 0; }};
+	std::remove(PlayName);
+	{
+		// No file: the library refuses (-3), no handle.
+		VQAClass missing(PlayName, 0, nullptr, nullptr, nullptr, -1, -1);
+		Check("open: refused", !missing.Open() && !missing.IsOpen && missing.Handle == nullptr);
+	}
+	// A real movie of 20 frames of 8 x 4 (tests/w16m_vqafixture.h).
+	W16m::WriteMovie(PlayName, W16m::Plain(20).Build());
+	VQAClass movie(PlayName, 0, nullptr, nullptr, nullptr, -1, -1);
+	Check("open: accepted", movie.Open() && movie.IsOpen && movie.Handle != nullptr && movie.FileOpen);
+	VQAHandle * const opened = movie.Handle;
+	if (opened == nullptr) {
+		std::remove(PlayName);
+		return;
+	}
+	Check("open: the movie's numbers", movie.FrameCount == 20 && movie.GetColorMode() == 0 && movie.GetWidth() == 8
+		&& movie.GetHeight() == 4);
+	Check("volume: the old one", movie.SetVolume(100) == 0x7FFF7FFF && movie.Config.Volume == 100);
+	Check("volume: -1 keeps it", movie.SetVolume(-1) == 100 && movie.Config.Volume == 100);
+	// Seeking: the library's seek moves the next frame drawn.
+	movie.CurrentFrame = 3;
+	movie.GoToFrame(3);
+	Check("goto: there already", opened->DrawNode->Frame == 0);
+	movie.GoToFrame(7);
+	Check("goto: seeks", opened->DrawNode->Frame == 7 && movie.CurrentFrame == 7);
+	// Past the last frame (19) the seek answers -6: the frame kept.
+	movie.GoToFrame(25);
+	Check("goto: -6 keeps the frame", opened->DrawNode->Frame == 7 && movie.CurrentFrame == 7);
+	movie.SavedFrame = 30;
+	Check("restore: -6", !movie.RestoreFrame() && movie.CurrentFrame == 7);
+	movie.SavedFrame = 12;
+	Check("restore: back", movie.RestoreFrame() && movie.CurrentFrame == 12 && opened->DrawNode->Frame == 12);
+	movie.IsOpen = false;
+	movie.SavedFrame = 2;
+	Check("restore: not open, true", movie.RestoreFrame() && movie.CurrentFrame == 12 && opened->DrawNode->Frame == 12);
+	// Pausing: only an open movie not paused yet is told (the library's
+	// mode 2: paused, 0x40).
+	movie.Pause();
+	Check("pause: not open", (opened->Flags & 0x40) == 0 && movie.Paused);
+	movie.Unpause();
+	movie.IsOpen = true;
+	movie.Pause();
+	Check("pause: mode 2", (opened->Flags & 0x40) != 0 && movie.Paused);
+	opened->Flags &= ~0x40u;
+	movie.Pause();
+	Check("pause: once", (opened->Flags & 0x40) == 0);
+	movie.Unpause();
+	Check("unpause", !movie.Paused);
+	// Closing: the library closes the stream (the file let go).
+	movie.Close();
+	Check("close: open", !movie.FileOpen);
+	movie.IsOpen = false;
+	movie.FileOpen = true;
+	movie.Close();
+	Check("close: not open", movie.FileOpen);
+	movie.FileOpen = false;
+	std::remove(PlayName);
+
+	// The rest on a handle of the test's own (100 frames, two markers).
 	VQAHandle handle = Movie();
 	handle.Width = 320;
 	handle.Height = 200;
-	handle.ColorMode = 4;
-	handle.Frames = 100;
-	VQAClass movie("PLAY.VQA", 0, nullptr, nullptr, nullptr, -1, -1);
-	Log.OpenAnswer = 0;
-	Check("open: refused", !movie.Open() && !movie.IsOpen);
-	Check("open: asked with the name and configuration", Log.OpenedName == "PLAY.VQA" && Log.OpenedConfig == &movie.Config
-		&& Log.OpenedHandle == &movie.Handle);
-	Log.OpenAnswer = -1;
-	Log.OpenGives = &handle;
-	Check("open: accepted", movie.Open() && movie.IsOpen && movie.Handle == &handle);
-	Check("open: the movie's numbers", movie.FrameCount == 100 && movie.GetColorMode() == 4 && movie.GetWidth() == 320
-		&& movie.GetHeight() == 200);
-	Check("volume: the old one", movie.SetVolume(100) == 0x7FFF7FFF && movie.Config.Volume == 100);
-	Check("volume: -1 keeps it", movie.SetVolume(-1) == 100 && movie.Config.Volume == 100);
+	movie.Handle = &handle;
+	movie.FrameCount = 100;
+	movie.IsOpen = true;
 	// A marker with a loop playing: queued (mode 1); a count below 0 is -1.
 	handle.LoopCount = 2;
 	Check("marker: queued", movie.PlayMarker(0, -3) && handle.QueuedEnd == 20 && handle.QueuedCount == -1);
@@ -633,40 +662,6 @@ void TestOpenAndPlay()
 	Check("range: clamped", movie.PlayRange(-5, 200, -2) && handle.RangeStart == 0 && handle.Unknown140 == 99
 		&& handle.LoopCount == -1);
 	Check("range: backwards refused", !movie.PlayRange(50, 40, 1));
-	// Seeking.
-	movie.CurrentFrame = 3;
-	movie.GoToFrame(3);
-	Check("goto: there already", Log.Seeks.empty());
-	movie.GoToFrame(7);
-	Check("goto: seeks", Log.Seeks.size() == 1 && Log.Seeks[0].Frame == 7 && movie.CurrentFrame == 7);
-	Log.SeekAnswer = -6;
-	movie.GoToFrame(9);
-	Check("goto: -6 keeps the frame", Log.Seeks.size() == 2 && movie.CurrentFrame == 7);
-	movie.SavedFrame = 12;
-	Check("restore: -6", !movie.RestoreFrame() && movie.CurrentFrame == 7);
-	Log.SeekAnswer = 0;
-	Check("restore: back", movie.RestoreFrame() && movie.CurrentFrame == 12 && Log.Seeks.back().Frame == 12);
-	movie.IsOpen = false;
-	std::size_t const seeks = Log.Seeks.size();
-	Check("restore: not open, true", movie.RestoreFrame() && Log.Seeks.size() == seeks);
-	// Pausing: only an open movie not paused yet is told.
-	movie.Pause();
-	Check("pause: not open", Log.Plays.empty() && movie.Paused);
-	movie.Unpause();
-	movie.IsOpen = true;
-	movie.Pause();
-	Check("pause: mode 2", Log.Plays.size() == 1 && Log.Plays[0].Handle == &handle && Log.Plays[0].Frame == 2
-		&& Log.Plays[0].Unknown == 0 && movie.Paused);
-	movie.Pause();
-	Check("pause: once", Log.Plays.size() == 1);
-	movie.Unpause();
-	Check("unpause", !movie.Paused);
-	// Closing.
-	movie.Close();
-	Check("close: open", Log.Closes.size() == 1 && Log.Closes[0] == &handle);
-	movie.IsOpen = false;
-	movie.Close();
-	Check("close: not open", Log.Closes.size() == 1);
 	// Resetting: the library's reset, then the subtitles rewound.
 	handle.HeaderFrames = 100;
 	movie.Reset();

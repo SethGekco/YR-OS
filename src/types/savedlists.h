@@ -47,6 +47,10 @@ void Write(IStream * stream, DynamicVectorClass<T> const & list)
 // gamemd 0x67A4F0 TypeList<int>::TypeList()
 // gamemd 0x717AF0 TypeList<ParticleSystemTypeClass const *>::TypeList()
 // gamemd 0x512960 TypeList<AircraftTypeClass const *>::TypeList()
+// gamemd 0x67A600 TypeList<SmudgeTypeClass const *>::TypeList()
+// gamemd 0x67A740 TypeList<UnitTypeClass const *>::TypeList()
+// gamemd 0x67A820 TypeList<InfantryTypeClass const *>::TypeList()
+// gamemd 0x67A8B0 TypeList<TerrainTypeClass const *>::TypeList()
 template<class T>
 void Reset(DynamicVectorClass<T> & list)
 {

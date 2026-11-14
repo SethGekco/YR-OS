@@ -664,7 +664,11 @@ void TestTeamDestructor(World & w)
 		Check("inactive: counted", w.Owner.BaseDefenseTeamCount == 5 && w.TeamType.cntInstances == 1);
 		ears.Silent();
 		delete team;
-		Check("inactive: the member is not freed", Addr(member.Team) == address && !member.unknown_bool_6B8);
+		// LiberateMember is not called (its flag stays down). The member
+		// is on the team notification list (FootClass's constructor), so
+		// the announcement still reaches FootClass::PointerExpired
+		// (0x4D9960, converted in wave 16b), which lets go of the team.
+		Check("inactive: the member is not freed", member.Team == nullptr && !member.unknown_bool_6B8);
 		Check("inactive: the type keeps its count", w.TeamType.cntInstances == 1);
 		Check("inactive: the tag is not looked at", !tag->Destroyed && DestroyedObjects.Count == destroyedBefore);
 		Check("inactive: the house still counts down", w.Owner.BaseDefenseTeamCount == 4);

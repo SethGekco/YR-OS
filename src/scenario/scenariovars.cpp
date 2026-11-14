@@ -1,0 +1,117 @@
+#include "scenario/scenarioclass.h"
+
+#include "cell/cellclass.h"
+#include "ini/iniclass.h"
+#include "map/mapclass.h"
+#include "trigger/tagclass.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+
+namespace {
+
+// The index of the variable whose name is `name` (strcmp, case counts)
+// among `count`, or -1.
+int Find_Variable(ScenarioVariable const * variables, int count, char const * name)
+{
+	for (int i = 0; i < count; ++i) {
+		if (std::strcmp(name, variables[i].Name) == 0) {
+			return i;
+		}
+	}
+	return -1;
+}
+
+} // namespace
+
+// gamemd 0x6896C0 ScenarioClass::SetGlobalVariableByName(char const *, bool) (?)
+bool ScenarioClass::SetGlobalVariableByName(char const * name, bool value)
+{
+	int const index = Find_Variable(GlobalVariables, GlobalVariableCount, name); // +0x1C88, 0x29 apart
+	if (index == -1) {
+		return true; // quirk kept: an unknown name answers true
+	}
+	bool const previous = GlobalVariables[index].Value; // +0x1CB0
+	if (previous != value) {
+		GlobalVariables[index].Value = value;
+		VariablesChanged = true;                // +0x34AA
+		TagClass::NotifyGlobalChanged(index);   // 0x6E57F0
+	}
+	return previous;
+}
+
+// gamemd 0x689960 ScenarioClass::SetLocalVariableByName(char const *, bool) (?)
+bool ScenarioClass::SetLocalVariableByName(char const * name, bool value)
+{
+	int const index = Find_Variable(LocalVariables, LocalVariableCount, name); // +0x248A
+	if (index == -1) {
+		return true; // quirk kept
+	}
+	bool const previous = LocalVariables[index].Value; // +0x24B2
+	if (previous != value) {
+		LocalVariables[index].Value = value;
+		VariablesChanged = true;
+		TagClass::NotifyLocalChanged(index);    // 0x6E5820
+	}
+	return previous;
+}
+
+// gamemd 0x689B20 ScenarioClass::ReadVariableNames(INIClass &) (?)
+bool ScenarioClass::ReadVariableNames(INIClass & ini)
+{
+	for (ScenarioVariable & variable : LocalVariables) {
+		variable.Name[0] = '\0'; // +0x248A
+	}
+	char const * const section = "VariableNames"; // 0x83D824
+	int const count = ini.GetKeyCount(section) < LocalVariableCount ? ini.GetKeyCount(section) : LocalVariableCount; // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char const * const key = ini.GetKeyName(section, i); // 0x526CC0
+		int const index = std::atoi(key); // 0x7C9BFD
+		char value[0x80];
+		ini.ReadString(section, key, nullptr, value, sizeof value); // 0x528A10
+		char const * name = std::strtok(value, ","); // 0x7C9CC2; 0x817F70
+		// Guards: the original indexes the array with the key's number
+		// unchecked, copies the name with strcpy (a name of 40 bytes or
+		// more runs over the value and the next entries) and takes the
+		// length of a missing name (an empty value) through a null
+		// pointer. Here an index outside 0..99 skips the entry, the name
+		// is cut to 39 characters and a missing one is empty.
+		if (index < 0 || index >= LocalVariableCount) {
+			continue;
+		}
+		ScenarioVariable & variable = LocalVariables[index];
+		if (name == nullptr) {
+			name = "";
+		}
+		std::strncpy(variable.Name, name, sizeof variable.Name - 1);
+		variable.Name[sizeof variable.Name - 1] = '\0';
+		char const * const flag = std::strtok(nullptr, ",");
+		if (flag != nullptr) {
+			variable.Value = std::atoi(flag) != 0; // +0x24B2
+		}
+	}
+	return true;
+}
+
+// gamemd 0x68BDC0 ScenarioClass::ReadWaypoints(INIClass &) (?)
+void ScenarioClass::ReadWaypoints(INIClass & ini)
+{
+	for (int i = 0; i < WaypointCount; ++i) {
+		char key[20];
+		std::snprintf(key, sizeof key, "%d", i); // wsprintfA (0x7E14B0); 0x817F6C
+		int const value = ini.ReadInteger("Waypoints", key, 0); // 0x5276D0; 0x82DB0C
+		CellStruct & waypoint = Waypoints[i]; // +0x632
+		if (value == 0) {
+			waypoint = UndefinedWaypointCell; // 0xB05458
+		} else {
+			// The number is y * 1000 + x.
+			waypoint.X = static_cast<short>(value % 1000);
+			waypoint.Y = static_cast<short>(value / 1000);
+		}
+		if (waypoint.X != UndefinedWaypointCell.X || waypoint.Y != UndefinedWaypointCell.Y) {
+			CellClass * const cell = MapClass::Instance.GetCellAt(waypoint); // 0x87F7E8; 0x5657A0
+			cell->Flags |= 4; // +0x140 (?) the cell holds a waypoint
+		}
+	}
+}

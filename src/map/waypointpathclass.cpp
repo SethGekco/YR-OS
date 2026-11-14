@@ -1,6 +1,97 @@
 #include "map/waypointpathclass.h"
 
+#include <cstddef>
+#include <new>
+
 DynamicVectorClass<WaypointPathClass *> WaypointPathClass::Array;
+
+namespace {
+
+// The array new of both SetCapacity bodies: `capacity` waypoints built
+// all zero (0x437090 and 0x41C230 with three zeros) in a new block (the
+// allocator 0x7C8E17), or in the caller's buffer (see the deliberate
+// change on the declarations); null when no block could be had.
+WaypointClass * New_Waypoints(int capacity, WaypointClass * items)
+{
+	WaypointClass * block = items;
+	if (items == nullptr) {
+		block = static_cast<WaypointClass *>(
+			::operator new(static_cast<std::size_t>(capacity) * sizeof(WaypointClass), std::nothrow));
+		if (block == nullptr) {
+			return nullptr;
+		}
+	}
+	for (int i = 0; i < capacity; ++i) {
+		block[i] = WaypointClass{0, 0, 0};
+	}
+	return block;
+}
+
+} // namespace
+
+// gamemd 0x764110 VectorClass<WaypointClass>::SetCapacity(int, WaypointClass *)
+template<>
+bool VectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items)
+{
+	if (capacity == 0) {
+		Clear(); // slot 3, through the vtable (0x764220)
+		return true;
+	}
+	IsInitialized = false; // +0x0C
+	WaypointClass * const block = New_Waypoints(capacity, items);
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) { // +0x04
+		int const kept = (capacity < Capacity) ? capacity : Capacity; // +0x08
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) { // +0x0D; the array delete (0x7C8B3D)
+			::operator delete(Items);
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = (items == nullptr);
+	return true;
+}
+
+// The same with the count cut to the new capacity (also after Clear).
+// gamemd 0x7642E0 DynamicVectorClass<WaypointClass>::SetCapacity(int, WaypointClass *)
+template<>
+bool DynamicVectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items)
+{
+	if (capacity == 0) {
+		Clear(); // slot 3, through the vtable
+	} else {
+		IsInitialized = false;
+		WaypointClass * const block = New_Waypoints(capacity, items);
+		IsInitialized = true;
+		if (block == nullptr) {
+			return false;
+		}
+		if (Items != nullptr) {
+			int const kept = (capacity < Capacity) ? capacity : Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = Items[i];
+			}
+			if (IsAllocated) { // the array delete (0x41C490 with 3)
+				::operator delete(Items);
+				Items = nullptr;
+			}
+		}
+		Items = block;
+		Capacity = capacity;
+		IsAllocated = (items == nullptr);
+	}
+	if (Capacity < Count) { // +0x10
+		Count = Capacity;
+	}
+	return true;
+}
 
 // gamemd 0x763730 WaypointPathClass::WaypointPathClass()
 WaypointPathClass::WaypointPathClass()
@@ -70,6 +161,134 @@ bool WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 		}
 	}
 	return false;
+}
+
+#include "platform/com.h"
+#include "runtime/crc.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x763E20 WaypointPathClass::~WaypointPathClass() (deleting)
+WaypointPathClass::~WaypointPathClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's FindItemIndex (slot 4), then DynamicVectorClass::RemoveItem
+	// inlined: only an index inside the count is taken out.
+	WaypointPathClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// The waypoints' vector destructor inline (an allocated block freed,
+	// Items nulled, IsAllocated and Capacity cleared), then
+	// AbstractClass::~AbstractClass (0x4101F0): the member's own
+	// destructor here.
+}
+
+// gamemd 0x763C30 WaypointPathClass::GetClassID(CLSID *) const
+long WaypointPathClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords at 0x7E9850: F73125BA, 11D21054, 60007281, B55B0508.
+	*id = ClassID{0xF73125BAu, 0x1054, 0x11D2, {0x81, 0x72, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x763C70 WaypointPathClass::Load(IStream *)
+long WaypointPathClass::Load(IStream * stream)
+{
+	long result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) and the vtables (+0x00 .. +0x0C,
+	// the vector's at +0x28): the object has them.
+	// The count goes through the this argument's stack slot.
+	int count = 0;
+	result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		// The vector keeps the image's words in the executable (a stale
+		// block pointer); here it keeps what it held.
+		return result;
+	}
+	// The vector is constructed again over the image (VectorClass's
+	// constructor 0x764760 with no items; increment 10, count 0), which
+	// drops the image's stale pointer without freeing it. Here the vector
+	// held nothing loaded; one it held is freed instead.
+	Waypoints.Clear();
+	Waypoints.IsInitialized = true;  // +0x34
+	Waypoints.CapacityIncrement = 10; // +0x3C
+	for (int i = 0; i < count; ++i) {
+		WaypointClass waypoint{0, 0, 0}; // zeroed before each read
+		result = stream->Read(&waypoint, sizeof(waypoint), nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		// DynamicVectorClass::AddItem inlined: a full vector that may not
+		// grow drops the waypoint.
+		Waypoints.AddItem(waypoint);
+	}
+	return 0;
+}
+
+// gamemd 0x763D90 WaypointPathClass::Save(IStream *, BOOL)
+long WaypointPathClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The count goes through the clearDirty argument's stack slot, and the
+	// loop runs to what that slot holds.
+	int const count = Waypoints.Count; // +0x38
+	result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		result = stream->Write(&Waypoints.Items[i], sizeof(WaypointClass), nullptr); // +0x2C
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x763C00 WaypointPathClass::ComputeCRC(CRCEngine &) const
+void WaypointPathClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc); // 0x410410
+	crc(CurrentWaypointIndex);      // +0x24; 0x4A1D50
+	crc(Waypoints.Count);           // +0x38
+}
+
+void WaypointPathClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	if (Size() < 0x40) {
+		return;
+	}
+	Put32(image, 0x24, static_cast<unsigned>(CurrentWaypointIndex));
+	// The vector's words (its vtable at +0x28 stays zero).
+	Put32(image, 0x2C, IdOf(Waypoints.Items));
+	Put32(image, 0x30, static_cast<unsigned>(Waypoints.Capacity));
+	image[0x34] = Waypoints.IsInitialized ? 1 : 0;
+	image[0x35] = Waypoints.IsAllocated ? 1 : 0;
+	Put32(image, 0x38, static_cast<unsigned>(Waypoints.Count));
+	Put32(image, 0x3C, static_cast<unsigned>(Waypoints.CapacityIncrement));
+}
+
+void WaypointPathClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	if (Size() < 0x40) {
+		return;
+	}
+	CurrentWaypointIndex = static_cast<int>(Get32(image, 0x24));
+	// The vector (+0x28 .. +0x3F) is made anew by Load.
 }
 
 #include "runtime/vectorclass.h"

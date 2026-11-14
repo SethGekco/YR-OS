@@ -23,10 +23,23 @@ inline bool operator==(WaypointClass const & left, WaypointClass const & right)
 	return left.X == right.X && left.Y == right.Y && left.Unknown_08 == right.Unknown_08;
 }
 
+// Slot 2 of both vectors of waypoints: as the template's, but the new
+// storage is an array of waypoints built all zero (an array new with its
+// count before the elements), the caller's buffer too, before the old
+// waypoints that fit are copied in. Deliberate change: the original puts
+// the count in the first word of a caller's buffer and the elements from
+// four bytes in (the vector's Items four bytes into the buffer, the last
+// element four bytes past its end); here the elements fill the buffer
+// from its start.
+template<>
+bool VectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items);
+template<>
+bool DynamicVectorClass<WaypointClass>::SetCapacity(int capacity, WaypointClass * items);
+
 // A path of waypoints (waypoint-mode planning): an AbstractClass (0x24
 // bytes), the index the path loops back to, and the waypoints. Names from
-// YRpp's WaypointPathClass.h; converted from gamemd 0x763730 / 0x763810 /
-// 0x763980 / 0x763A50 / 0x763BA0. The destructor is not converted yet.
+// YRpp's WaypointPathClass.h. The vtable (0x7F6E70) is AbstractClass's 24
+// slots with entries of its own at 3, 5, 6, 8, 11, 12 and 13.
 class WaypointPathClass : public AbstractClass
 {
 public:
@@ -44,8 +57,42 @@ public:
 	// 0x6C0590, and HouseClass::FindFreePlanningPath's).
 	WaypointPathClass();
 
-	// Vtable-only in the executable; AbstractType::Waypoint is 51.
+	// Slot 8 (+0x20), the deleting destructor with the body inline: the
+	// path is announced as gone (AnnounceExpiredPointer, removed) and
+	// leaves Array; the waypoints' storage is freed.
+	~WaypointPathClass() override;
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {F73125BA-1054-11D2-8172-006008055BB5} (0x7E9850); E_POINTER
+	// without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): AbstractClass's part (a failure is answered as it
+	// is), then the count and the waypoints, twelve bytes each, appended
+	// to a fresh vector; a failed read is answered as it is. 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass's part, then the count and the
+	// waypoints, twelve bytes each; the first failure is answered, else 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 11 (+0x2C); AbstractType::Waypoint is 51.
+	// gamemd 0x763E10 WaypointPathClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return static_cast<AbstractType>(51); }
+
+	// Slot 12 (+0x30): the object's size, 0x40 bytes.
+	// gamemd 0x763E00 WaypointPathClass::Size() const
+	int Size() const override { return 0x40; }
+
+	// Slot 13 (+0x34): AbstractClass's part, then CurrentWaypointIndex and
+	// the number of waypoints.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image). The vector's words are written but
+	// never read back: Load makes the vector anew.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// &Waypoints[index], or null when the index is out of range.
 	WaypointClass * GetWaypoint(int index) const;

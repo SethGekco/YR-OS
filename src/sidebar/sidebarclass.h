@@ -353,8 +353,26 @@ public:
 	void InitGUI();
 
 	// Slot 8 (+0x20) of the map object's vtable (YRpp: GScreenClass::
-	// Init_IO), the sidebar layer's override at 0x6A5310: not converted
-	// yet, a seam. TabClass::Init_IO calls it first.
+	// Init_IO), the sidebar layer's override; TabClass::Init_IO calls it
+	// first. The radar layer's (RadarClass::Init_IO, PowerClass's entry),
+	// the side's layout (SetSideLayout) and the sidebar's place
+	// (PlaceSidebar(false)); nothing more in Armageddon mode. Then the
+	// buttons are made ready, each drawn on the sidebar surface (draw
+	// position -480, 0; SIDEBAR_PAL), off, and its flash stopped
+	// (ShapeButtonClass::StopFlashing): the repair toggle (0x65) at
+	// (RepairButtonX, RepairButtonY) and the sell button (0x66)
+	// SellButtonOffset to its right, both sticky toggles that flash; the
+	// four tabs (0xCB to 0xCE) TabButtonSpacing apart from (TabButtonX,
+	// TabButtonY), sticky, of toggle type 2, flashing and disabled; the
+	// scroll buttons (0xC9 down, 0xC8 up), sticky with flags 0x55. Each
+	// strip is placed at (CameoX, StripTop), 0x3C wide and StripHeight
+	// high, and readied (StripClass::Init_IO). The layout is made
+	// (InitGUI, slot 34) and the sidebar placed beside the view
+	// (PlaceSidebar(true)); a shown sidebar is hidden and shown again
+	// (slot 54, TabClass::Activate, with 0 then 1). In a LAN or internet
+	// game (SessionClass GameMode 3 or 4) the diplomacy table is filled
+	// with the human players (see DiplomacyHouses); in any case
+	// DiplomacyNumHouses starts at 0 and unknown_550C is cleared.
 	void Init_IO();
 
 	// (?) The sidebar's layout for the player's side (ScenarioClass::
@@ -535,6 +553,32 @@ public:
 	bool SidebarNeedsRedraw = false;            // +0x53A6
 	bool SidebarBackgroundNeedsRedraw = false;  // +0x53A7
 	bool unknown_bool_53A8 = false;             // +0x53A8
+
+	// The diplomacy table (YRpp: "Information for the Diplomacy menu"),
+	// one row a player, which Init_IO fills in a LAN or internet game:
+	// rows for the houses of human players that are not the observer
+	// and whose country is not MultiplayPassive, in HouseClass::Array's
+	// order, up to eight. A row: the house, its kills (the sums of
+	// KilledUnitsOfHouses and KilledBuildingsOfHouses), what it owns
+	// (aircraft, infantry, buildings and units), its credits
+	// (IHouse::Available_Money, 0 when negative; YRpp calls the row
+	// DiplomacyPowerDrain), the colour scheme (Grey for a defeated house,
+	// its own scheme otherwise) and, in an internet game, six words of its
+	// ladder record (WOL::FindLadder): rung, points, wins, losses,
+	// disconnects and win streak (zero otherwise or without a record).
+	HouseClass * DiplomacyHouses[8] = {};       // +0x53AC
+	int DiplomacyKills[8] = {};                 // +0x53CC
+	int DiplomacyOwned[8] = {};                 // +0x53EC
+	int DiplomacyPowerDrain[8] = {};            // +0x540C  the credits (see above)
+	ColorScheme * DiplomacyColors[8] = {};      // +0x542C
+	unsigned unknown_544C[8] = {};              // +0x544C  ladder rung
+	unsigned unknown_546C[8] = {};              // +0x546C  ladder points
+	unsigned unknown_548C[8] = {};              // +0x548C  ladder wins
+	unsigned unknown_54AC[8] = {};              // +0x54AC  ladder losses
+	unsigned unknown_54CC[8] = {};              // +0x54CC  ladder disconnects
+	unsigned unknown_54EC[8] = {};              // +0x54EC  ladder win streak
+	unsigned char unknown_550C = 0;             // +0x550C  cleared by Init_IO
+	int DiplomacyNumHouses = 0;                 // +0x5510  rows filled
 };
 
 namespace Unsorted {

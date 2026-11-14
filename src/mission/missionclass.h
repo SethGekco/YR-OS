@@ -22,6 +22,14 @@ public:
 	// The deleting destructor's body: ObjectClass's destructor.
 	~MissionClass() override;
 
+	// The save image (AbstractClass::Pack_Image): ObjectClass's part, then
+	// the mission fields +0xAC .. +0xD3 at their offsets (the bool as one
+	// byte, UpdateTimer as its three words). Unpack_Image takes them back.
+	// Nothing past ObjectClass's part for a class whose Size() is under
+	// 0xD4.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 13's override: ObjectClass's part, then CurrentMission,
 	// SuspendedMission, QueuedMission, MissionStatus, the frames left on
 	// UpdateTimer and CurrentMissionStartTime.

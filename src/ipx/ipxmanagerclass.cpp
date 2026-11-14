@@ -7,12 +7,285 @@
 #include "ipx/ipxglobalconnclass.h"
 #include "platform/wcsicmp.h"
 #include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
 #include "text/convert.h"
+#include "winsock/ipxinterfaceclass.h"
+#include "winsock/winsockinterfaceclass.h"
 
+#include <cstdint>
 #include <cstring>
+#include <new>
 
 IPXManagerClass IPXManagerClass::Instance; // 0xA8E9C0
+
+namespace {
+
+// The address Forward_Packet passes packets to the route server process
+// by: twelve bytes at 0xAA06AC, a static of that function whose node's
+// first four bytes (0xAA06B0) are set once to htonl(0x7F000001) (guard bit
+// 1 of 0xAA0674); the rest stays 0.
+unsigned char const LoopbackAddress[12] = {0, 0, 0, 0, 0x7F, 0, 0, 1, 0, 0, 0, 0};
+
+// The destructor's and Init's work (not a game function): the global
+// channel, the second global connection, the multicast connection and the
+// connections deleted (slot 0 with 1) and nulled, NumConnections 0. The
+// count is read again each round; no more than the seven slots here (the
+// executable reads on past them while NumConnections says so).
+void Delete_Channels(IPXManagerClass & manager)
+{
+	if (manager.GlobalChannel != nullptr) { // +0x48
+		delete manager.GlobalChannel;
+		manager.GlobalChannel = nullptr;
+	}
+	if (manager.IPXGlobalConn2 != nullptr) { // +0x4C
+		delete manager.IPXGlobalConn2;
+		manager.IPXGlobalConn2 = nullptr;
+	}
+	if (manager.MulticastConnection != nullptr) { // +0x50
+		delete manager.MulticastConnection;
+		manager.MulticastConnection = nullptr;
+	}
+	for (int i = 0; i < manager.NumConnections && i < 7; ++i) { // +0x44
+		if (manager.Connection[i] != nullptr) { // +0x28
+			delete manager.Connection[i];
+		}
+		manager.Connection[i] = nullptr;
+	}
+	manager.NumConnections = 0;
+}
+
+// The manager's timing given to a connection it made (+0x28, +0x2C,
+// +0x30 of the connection).
+void Give_Timing(IPXManagerClass const & manager, ConnectionClass * connection)
+{
+	connection->RetryDelta = manager.RetryDelta; // +0x58
+	connection->MaxRetries = manager.MaxRetries; // +0x5C
+	connection->Timeout = manager.Timeout;       // +0x60
+}
+
+} // namespace
+
+// gamemd 0x5408F0 IPXManagerClass::IPXManagerClass(int, int, int, int, unsigned short, unsigned short)
+IPXManagerClass::IPXManagerClass(int glb_maxlen, int pvt_maxlen, int glb_num_packets, int pvt_num_packets,
+	unsigned short socket, unsigned short product_id)
+{
+	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+		delete WinsockInterfaceClass::Instance; // slot 0 with 1
+		WinsockInterfaceClass::Instance = nullptr;
+	}
+	// operator new(0x3F310) and the constructor 0x7B0D90.
+	WinsockInterfaceClass::Instance = new (std::nothrow) IPXInterfaceClass();
+	// Changed: a null interface (the allocation failed) leaves IPXStatus 0;
+	// the executable runs Init on it.
+	IPXStatus = WinsockInterfaceClass::Instance != nullptr && WinsockInterfaceClass::Instance->Init() ? 1 : 0; // +0x04; 0x7B1DE0
+	if (WinsockInterfaceClass::Instance != nullptr) {
+		delete WinsockInterfaceClass::Instance; // slot 0 with 1
+	}
+	WinsockInterfaceClass::Instance = nullptr;
+	Glb_MaxPacketLen = static_cast<unsigned>(glb_maxlen);       // +0x08
+	Glb_NumPackets = glb_num_packets;                           // +0x0C
+	Ext_MaxPacketLen = static_cast<unsigned>(glb_maxlen);       // +0x18
+	Pvt_NumPackets = static_cast<unsigned>(pvt_num_packets);    // +0x14
+	Ext_MaxPackets = static_cast<unsigned>(pvt_num_packets);    // +0x1C
+	ProductID = product_id;                                     // +0x20
+	Socket = static_cast<std::uint16_t>((socket >> 8) | (socket << 8)); // +0x22, network byte order
+	Listening = 0;            // +0x05
+	Pvt_MaxPacketLen = static_cast<unsigned>(pvt_maxlen); // +0x10
+	ConnectionNum = 0;        // +0x24
+	NumConnections = 0;       // +0x44
+	CurConnection = 0;        // +0x54
+	for (IPXConnClass *& connection : Connection) { // +0x28, rep stosd 7
+		connection = nullptr;
+	}
+	GlobalChannel = nullptr;  // +0x48
+	BadConnection = -1;       // +0xA8
+	MaxRetries = 0xFFFFFFFFu; // +0x5C
+	IPXGlobalConn2 = nullptr; // +0x4C
+	MulticastConnection = nullptr; // +0x50
+	SendOverflows = 0;        // +0xA0
+	ReceiveOverflows = 0;     // +0xA4
+	RetryDelta = 2;           // +0x58
+	Timeout = 60;             // +0x60
+	// Global1RetryDelta .. unknown_70 are not set (zero here).
+}
+
+// gamemd 0x5409F0 IPXManagerClass::~IPXManagerClass()
+// gamemd 0x5430E0 IPXManagerClass::~IPXManagerClass() (deleting)
+IPXManagerClass::~IPXManagerClass()
+{
+	if (Listening != 0) { // +0x05
+		IPXConnClass::Close_Socket(); // 0x53F5B0
+		Listening = 0;
+	}
+	Delete_Channels(*this);
+	// The table pointer becomes ConnManClass's (its destructor, inline).
+}
+
+// gamemd 0x540A80 IPXManagerClass::Init() (?)
+int IPXManagerClass::Init()
+{
+	// "**** IPXManagerClass::Init ***" (the print 0x4068E0 is compiled out).
+	WinsockInterfaceClass * const winsock = WinsockInterfaceClass::Instance; // 0x887628
+	if (winsock != nullptr) {
+		winsock->DiscardInBuffers();  // slot 5
+		winsock->DiscardOutBuffers(); // slot 6, the interface read again
+	}
+	if (SessionClass::Instance.GameMode == 4) { // 0xA8B238; an Internet game
+		IPXStatus = 1; // +0x04; Listening is left as it is
+	} else {
+		if (IPXStatus == 0) {
+			return 0;
+		}
+		if (Listening != 0) { // +0x05
+			IPXConnClass::Close_Socket(); // 0x53F5B0
+			Listening = 0;
+		}
+	}
+	Delete_Channels(*this);
+
+	GlobalChannel = new IPXGlobalConnClass(Glb_NumPackets, Glb_NumPackets * 2, static_cast<int>(Glb_MaxPacketLen),
+		ProductID, 0x1236); // 0xDC bytes; 0x53FA90
+	if (GlobalChannel == nullptr) { // the executable's operator new can fail
+		return 0;
+	}
+	GlobalChannel->Init(); // slot 1
+	Give_Timing(*this, GlobalChannel);
+
+	IPXGlobalConn2 = new IPXGlobalConnClass(static_cast<int>(Ext_MaxPackets), static_cast<int>(Ext_MaxPackets) * 2,
+		static_cast<int>(Ext_MaxPacketLen), ProductID, 0xCDEF); // +0x1C, +0x18
+	if (IPXGlobalConn2 == nullptr) {
+		return 0;
+	}
+	IPXGlobalConn2->Init(); // slot 1
+	Give_Timing(*this, IPXGlobalConn2);
+
+	// Socket in CX, ConnectionNum in EDX, then five undeclared words.
+	IPXConnClass::Configure(Socket, static_cast<int>(ConnectionNum), unknown_70[3], unknown_70[9], unknown_70[4],
+		unknown_70[10], unknown_70[1]); // 0x53F4F0; +0x22, +0x24, +0x7C, +0x94, +0x80, +0x98, +0x74
+	if (WinsockInterfaceClass::Instance == nullptr) {
+		return 0;
+	}
+	if (SessionClass::Instance.GameMode != 4) {
+		int const opened = IPXConnClass::Open_Socket(); // 0x53F540
+		if (opened == 0) {
+			return opened;
+		}
+	}
+	Listening = 1;
+	return 1;
+}
+
+// gamemd 0x540DC0 IPXManagerClass::Create_Connection(int, wchar_t *, IPXAddressClass *) (?)
+int IPXManagerClass::Create_Connection(int id, WideChar const * name, IPXAddressClass const * address)
+{
+	if (IPXStatus == 0) { // +0x04
+		return 0;
+	}
+	// Changed: a count outside 0 .. 6 refuses as seven does (only seven is
+	// tested; nothing here makes another).
+	if (NumConnections < 0 || NumConnections >= 7) { // +0x44
+		return 0;
+	}
+	// 0xB8 bytes; 0x53F430 (the private sizes, ProductID the magic number)
+	IPXConnClass * const connection = new IPXConnClass(static_cast<int>(Pvt_NumPackets),
+		static_cast<int>(Pvt_NumPackets), static_cast<int>(Pvt_MaxPacketLen), ProductID, address, id, name, 0);
+	Connection[NumConnections] = connection; // +0x28
+	if (connection == nullptr) {
+		return 0;
+	}
+	connection->Init(); // slot 1
+	Give_Timing(*this, connection);
+	++NumConnections;
+	return 1;
+}
+
+// gamemd 0x540E70 IPXManagerClass::Create_Multicast_Connection() (?)
+int IPXManagerClass::Create_Multicast_Connection()
+{
+	if (IPXStatus == 0) { // +0x04
+		return 0;
+	}
+	// Changed: without a node the connection gets the broadcast address
+	// (null); the executable reads the first node unchecked.
+	IPXAddressClass const * const address = NodeNameType::Array.Count > 0 // 0xA8DA84
+		? reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[0]->Address) // 0xA8DA78, +0x28
+		: nullptr;
+	// 0xB8 bytes; 0x53F430. The old multicast connection is not deleted.
+	MulticastConnection = new IPXConnClass(static_cast<int>(Pvt_NumPackets), static_cast<int>(Pvt_NumPackets),
+		static_cast<int>(Pvt_MaxPacketLen), ProductID, address, -1, CharToWideRing("Multicast"), 0); // +0x50; 0x735120
+	if (MulticastConnection == nullptr) {
+		return 0;
+	}
+	MulticastConnection->Init(); // slot 1
+	Give_Timing(*this, MulticastConnection);
+	return 1;
+}
+
+// gamemd 0x541680 IPXManagerClass::Forward_Packet(void *, void *, int, IPXAddressClass *, unsigned short) (?)
+bool IPXManagerClass::Forward_Packet(void * header, void const * buf, int buflen, IPXAddressClass const * from,
+	unsigned short port)
+{
+	if (SessionClass::Instance.GameMode != 4 || !Game::Network::UseRouteServer // 0xA8B238, 0xA8DBA0
+		|| OwnerTalkClass::Instance.RouterProcess == nullptr) { // 0xB052EC
+		return false;
+	}
+	unsigned char * const bytes = static_cast<unsigned char *>(header);
+	std::uint16_t target = 0;
+	std::memcpy(&target, bytes + 0x0C, 2); // the header's RoutePort
+	WinsockInterfaceClass * const winsock = WinsockInterfaceClass::Instance; // 0x887628
+	if (target == static_cast<unsigned>(RouteServer::Port)) { // 0x841F3C, the dword against the word
+		// To the route server process here: the sender's address and port
+		// go into the header.
+		std::memcpy(bytes + 0x0C, &port, 2);
+		std::memcpy(bytes + 0x08, from->NodeAddress, 4); // +0x04 of the address
+		// "Forwarding packet from %s ; %d to forwarder" (0x53F0E0 of `from`;
+		// the print 0x4068E0 is compiled out).
+		// Changed: nothing is sent without an interface (the executable
+		// calls through it unchecked; Service calls this only with one).
+		if (winsock != nullptr) {
+			winsock->WriteTo(buf, buflen, LoopbackAddress, 12, false, true,
+				static_cast<unsigned short>(RouteServer::Port)); // slot 3
+		}
+		return true;
+	}
+	if (target == 0) {
+		return false;
+	}
+	std::uint32_t address = 0;
+	std::memcpy(&address, bytes + 0x08, 4);
+	// This computer's own address and port: the packet is for this
+	// computer. Deliberate: without a node it is not (the executable reads
+	// the first node unchecked).
+	if (NodeNameType::Array.Count > 0) { // 0xA8DA84
+		unsigned char own[6];
+		reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[0]->Address)->GetNode(own); // +0x28; 0x53EDC0
+		std::uint32_t ownAddress = 0;
+		std::memcpy(&ownAddress, own, 4);
+		if (ownAddress == address && SessionClass::Instance.Ports[0] == target) { // 0xA8E2B2
+			// "Packet is supposed to be forwarded to us - just adding it to
+			// our queue" (compiled out).
+			return false;
+		}
+	}
+	if (address == 0) {
+		return false;
+	}
+	IPXAddressClass to; // the broadcast address, 0x53ECB0
+	// Changed: the node's last two bytes are 0; the executable copies two
+	// stack bytes it never wrote.
+	unsigned char node[6] = {};
+	std::memcpy(node, &address, 4);
+	to.SetNode(node);   // 0x53EDE0
+	to.SetPort(target); // 0x53F200
+	std::memset(bytes + 0x0C, 0, 2);
+	std::memset(bytes + 0x08, 0, 4);
+	// "Forwarding packet from router to %s" (compiled out).
+	if (winsock != nullptr) { // Changed, as above
+		winsock->WriteTo(buf, buflen, &to, 12, false, true, target); // slot 3
+	}
+	return true;
+}
 
 // gamemd 0x542450 IPXManagerClass::ResponseTime()
 unsigned IPXManagerClass::ResponseTime()

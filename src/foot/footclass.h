@@ -72,6 +72,95 @@ public:
 	// MoveToShroud type, else NoMove.
 	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
+	// Slot 81 (+0x144): the player clicked `target` with the foot
+	// selected, `action` its MouseOverObject answer (foot/footclick.cpp).
+	// Nothing (false) while Berzerk, or while a DirectRockerLinkedUnit
+	// holds a type that is not Pushy. Then by action (YRpp's names), each
+	// order a ClickedMission (slot 222) and the answer true:
+	//   GuardArea      (needs IsActive and IsControllable) Sabotage of an
+	//                  enemy building for a C4 infantry or a techno with
+	//                  the C4 ability, else Area_Guard of the object;
+	//   Self_Deploy, AreaAttack, DetonateAll  Unload;
+	//   Detonate       a Detonate event of the attached bomb's owner;
+	//   Attack, IvanBomb, AttackMoveTar, Demolish, Airstrike  (needs
+	//                  IsActive) Attack of the object;
+	//   Enter          (needs IsControllable and a techno) Enter;
+	//   Capture, Repair, Sabotage  (needs IsControllable) Capture, Eaten,
+	//                  Sabotage;
+	//   AttackSupport  Area_Guard of itself when weapon 0 heals, else
+	//                  Guard;
+	//   PatrolWaypoint, NoIvanBomb  false;
+	//   NoMove, Move, AttackMoveNav  (NoMove: not at a shrouded object
+	//                  for a type that may not MoveToShroud; then needs
+	//                  IsControllable) a Move: a subterranean type
+	//                  (unless the rules allow shrouded subterranean
+	//                  moves) or an aircraft clicking into the shroud
+	//                  orders nothing; a lifted foot (in the air,
+	//                  subterranean, a JumpJet infantry, an aircraft)
+	//                  given NoMove goes to the nearest place around the
+	//                  object in any zone (NearByLocation; burrowable for
+	//                  a subterranean type below the ground); otherwise
+	//                  the object is the destination when its cell is in
+	//                  the usable area and the foot is lifted, or the cell
+	//                  is in sight, the action not NoMove, no force-move
+	//                  key held by an infantry and the cell in the foot's
+	//                  zone; else the nearest place around it in the
+	//                  foot's zone. A destination other than the object
+	//                  passes the object's cell as the nearest cell;
+	//   any other      true, nothing ordered.
+	// The Enter, Capture, Repair, Sabotage and Move orders carry their
+	// destination in the cell parameter. Deliberate guards: a null object
+	// (read through in the executable) orders no Move (false) and is no
+	// building for the GuardArea sabotage.
+	bool ObjectClickedAction(int action, ObjectClass * target, bool unknown) override;
+
+	// Slot 80 (+0x140): the player clicked `cell` with the foot selected
+	// (foot/footclick.cpp). `action` is not read: the foot asks its own
+	// MouseOverCell (slot 28, no fog check, `unknown` as ignoreForce).
+	// Nothing (false) while Berzerk, while a DirectRockerLinkedUnit holds
+	// a type that is not Pushy, or outside the usable map unless the
+	// answer is NoMove. Then by action (YRpp's names), each order a
+	// ClickedMission (slot 222) and the answer true:
+	//   PatrolWaypoint  (needs IsControllable) Patrol to the cell
+	//                   FindMoveCell gives (used as it is);
+	//   GuardArea       (needs IsActive or IsEngineer, and
+	//                   IsControllable) Area_Guard of the cell;
+	//   Harvest         Harvest at the cell;
+	//   Move, AttackMoveNav  the MoveFlash animation at the cell when
+	//                   MoveFeedback is on (in a network game this
+	//                   computer's alone, its type's YSortAdjust left at
+	//                   -5000), then as NoMove;
+	//   NoMove          Move to the cell FindMoveCell gives, `cell2`'s
+	//                   cell as the nearest cell; false when it gives
+	//                   none;
+	//   Attack, AttackMoveTar  Attack of a live veinhole monster on the
+	//                   cell, else of the cell;
+	//   Capture, Enter  (needs IsControllable) Capture, Enter;
+	//   Sabotage        Sabotage;
+	//   EnterTunnel     Move to the cell beyond the far end of the cell's
+	//                   tube (the far end's ExitFace turned around);
+	//   any other       true, nothing ordered.
+	// The Move, Harvest, Capture, Enter, Sabotage and Patrol orders carry
+	// the cell in the cell parameter. Deliberate guard: a cell without a
+	// tube (read through in the executable) orders no EnterTunnel move.
+	bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown) override;
+
+	// (?) The cell a click on `cell` sends the foot to, into `result`
+	// (Ghidra's FUN_004DE1D0, named by behavior). Jumpjet_NoCell when the
+	// cell is shrouded (on the floor there) for a type that may not
+	// MoveToShroud. Otherwise, with the foot's MovementZone (Subterrannean
+	// as Normal, Fly as Infantry while HouseClass::
+	// IonSensitivesShouldBeOffline): a lifted foot (in the air,
+	// subterranean, a JumpJet infantry outside an ion storm, an aircraft)
+	// whose MouseOverCell (`checkFog`) answers NoMove gets the nearest
+	// place in any zone (burrowable for a subterranean type below the
+	// ground); the cell itself when it is in the usable area and in sight
+	// and the foot is lifted, a Teleporter not answering NoMove, or the
+	// cell in the foot's zone; else the nearest place in the foot's zone
+	// (NearByLocation, Jumpjet_NoCell when there is none). Returns
+	// `result`.
+	CellStruct * FindMoveCell(CellStruct * result, CellStruct const * cell, bool checkFog) const;
+
 	// Slot 53 (+0xD4): a foot on the map with a type counts one occupied
 	// neighbour less on each of the eight cells around LastMapCoords (a
 	// byte that wraps); outside scenario setup it stops moving (slot
@@ -105,6 +194,10 @@ public:
 	// clearly (slot 272) its disguise against allies (GetDisguise true);
 	// otherwise ObjectClass's (its type's image).
 	SHPStruct * GetImage() const override;
+
+	// Slot 21 (+0x54), also Infantry's and Unit's entry: a jump thunk to
+	// ObjectClass's body (0x5F6B90).
+	bool IsInAir() const override;
 
 	// Slot 245 (+0x3D4), also Aircraft's and Infantry's entry: the
 	// sensors (a type with SensorsSight) come off the foot's cell, then
@@ -160,6 +253,13 @@ public:
 	// WaypointCell. The answer is the click's. unknown_bool_43A is set
 	// meanwhile when unknown_bool_430 is. Named by behavior.
 	bool ClickWaypoint(WaypointClass const * waypoint);
+
+	// Slot 205 (+0x334), YRpp ProceedToNextPlanningWaypoint (TechnoClass's
+	// entry, 0x459DE0, is `ret`): on a planning path (PlanningPathIdx not
+	// -1) the current player's path clicks the waypoint after
+	// WaypointIndex (ClickWaypoint). Deliberate change: a missing path
+	// does nothing (the original calls into it).
+	void ProceedToNextPlanningWaypoint() override;
 
 	// Slot 162 (+0x288): TechnoClass's answer, but a CloakStop type is not
 	// cloakable while its locomotor says it is moving now.
@@ -502,6 +602,28 @@ public:
 	// (the original raises a COM error).
 	void SetDestination(AbstractClass * destination, bool unknown) override;
 
+	// Slot 289 (+0x484), wave 16b. Once only: false at once while
+	// unknown_bool_6B3 is set, and the call sets it. TechnoClass's body
+	// (0x709A40), then a scatter asked for (ShouldScatterInNextIdle) is
+	// made (slot 93, from the zero coordinate 0x8B3DA8, ignoring the
+	// mission). A locomotor riding piggyback that may stop does (the one on
+	// top is released, the one underneath comes back: IPiggyback slots 5
+	// and 4). Then, in order: with entries in unknown_abstract_array_588
+	// the foot heads for the first (slot 288) and it leaves the list: true.
+	// Unless patrolling with a MissionStatus, a foot on the current
+	// player's planning path PlanningPathIdx takes the waypoint after its
+	// WaypointIndex (ClickWaypoint) when the second argument is set
+	// (TechnoClass's body does not read it). When the piggyback stopped:
+	// true. A soldier with an ArchiveTarget and no SlaveOwner that does not
+	// stand in the archive's cell heads for it (slot 288 with true), first
+	// queueing Move and dropping the archive unless area-guarding. Last
+	// the speed is set to 0 (slot 337): false.
+	// Deliberate changes: a COM failure of the piggyback query other than
+	// E_NOINTERFACE is raised in the original (0x7DC720); the piggyback is
+	// just not used here. A planning path that was never made is skipped
+	// (the original calls through the null pointer).
+	bool EnterIdleMode(bool initial, bool unused) override;
+
 	// Slot 292 (+0x490), also Unit, Infantry and Aircraft's entry: puts
 	// the foot at `coord` (facing `facing`) whatever stands on its cell.
 	// The technos there are taken off (Limbo) one by one; something that
@@ -643,6 +765,10 @@ public:
 	// original raises a COM error). (UnitClass's own is 0x740A90,
 	// AircraftClass's 0x4166C0.)
 	int Mission_Move() override;
+
+	// Slot 143 (+0x23C), Mission_Unload: the vtable holds a jump thunk to
+	// MissionClass's body (450).
+	int Mission_Unload() override;
 
 	// Slot 138 (+0x228), Mission_Hunt. A type that is not StupidHunt
 	// looks for a target around its Location (slot 231, threat 0); with
@@ -935,6 +1061,52 @@ public:
 	// one was found) becomes the destination and the answer is false.
 	bool MoveToTiberium(int range, bool unknown);
 
+	// Slot 5 (+0x14): the locomotor held is released first; TechnoClass's
+	// Load; then the two destination lists (a count and that many words,
+	// each list constructed anew over what the image held and appended
+	// to), the locomotor (OleLoadFromStream for ILocomotion, its answer
+	// dropped), unknown_5A0 cleared, nine pointers handed to the swizzle
+	// manager (Team, NextTeamMember, Destination, LastDestination,
+	// MegaDestination, MegaTarget, unknown_5DC, ParasiteEatingMe,
+	// ParasiteImUsing), the move sound's handle made again and its flag
+	// and delay cleared, and every list entry swizzled (NavQueue first).
+	// A failed read answers its HRESULT at once.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): TechnoClass's Save; unknown_abstract_array_588 and
+	// NavQueue as a count and their words; then the locomotor asked for
+	// IPersistStream and saved with OleSaveToStream (whose answer is
+	// dropped; nothing is written without a locomotor). A failed write
+	// answers its HRESULT; otherwise 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): TechnoClass's body; then the foot forgets `object`
+	// wherever it holds it: the team; the parasite inside it (when that
+	// one has no health left, or outside a started scenario), whose own
+	// parasite half is told about `object` while it lives; the next team
+	// member (replaced by the removed one's next); the archive target;
+	// LastDestination; Destination (kept for a living object that is not
+	// removed when its cell is sensed by the owner, and for an Occupier
+	// soldier capturing a living object that is not selling);
+	// MegaTarget (MegaDestination becomes its cell) and MegaDestination;
+	// and every entry of both lists.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): TechnoClass's sum, then the movement state (see
+	// the definition for the order).
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// 0x4D3540, the loading constructor run over a loaded foot by the
+	// derived classes' Load: TechnoClass's (0x6F4300), the two lists'
+	// vtables, the locomotor holder cleared.
+	void ConstructNoInit();
+
+	// The save image (AbstractClass::Pack_Image): FootClass's declared
+	// fields at their offsets; the two lists and the move sound's handle
+	// travel apart (zero in the image), the locomotor as its 32-bit id.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Every unit, infantry and aircraft that exists (YRpp: FootClass::Array).
 	// The constructor appends, the destructor takes the foot out.
 	static DynamicVectorClass<FootClass *> Array;  // 0x8B3DC0
@@ -975,7 +1147,7 @@ public:
 	bool AttackMoveTargetHeld = false;      // +0x5D1  YRpp: HaveAttackMoveTarget (renamed for the slot of that name): fighting on the way
 	TeamClass * Team = nullptr;             // +0x5D4
 	FootClass * NextTeamMember = nullptr;   // +0x5D8  the team's members are a list threaded through them
-	unsigned unknown_5DC = 0;               // +0x5DC  YRpp's name
+	void * unknown_5DC = nullptr;           // +0x5DC  YRpp's name (a DWORD there); a pointer: Load hands it to the swizzle manager
 	int PathDirections[24] = {-1};          // +0x5E0  the directions to move in next; the constructor writes only the first (-1: none)
 	CDTimerClass PathDelayTimer;            // +0x640
 	int PathWaitTimes = 10;                 // +0x64C

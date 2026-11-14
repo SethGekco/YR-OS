@@ -11,8 +11,7 @@ class SmudgeClass;
 // 40 slots and one more, with twelve entries of its own: 3, 5, 6, 8, 11,
 // 12, 13, 16, 25, 32, 35 and 40.
 //
-// Not converted: Load 0x6B5850 and Save 0x6B58B0 (they answer
-// AbstractClass's 0), LoadFromINI 0x6B56D0 (slot 25; ObjectTypeClass's
+// Not converted: LoadFromINI 0x6B56D0 (slot 25; ObjectTypeClass's
 // answer meanwhile, as the type classes stay concrete) and the class's own
 // slot 40 (0x6B55F0, YRpp DrawIt: draws a smudge frame on a cell), which
 // is not declared.
@@ -46,6 +45,19 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE78-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectTypeClass::Load; a failure is answered as it
+	// is. Then the no-init constructor in place, the voxels and the
+	// theater shape loaded again (LoadVoxel, LoadTheaterImage); 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass::Save; any success is 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the five fields at their offsets in the saved
+	// image (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 11 (+0x2C). 0x6B6130: mov eax, 0x1E.
 	// gamemd 0x6B6130 SmudgeTypeClass::WhatAmI() const

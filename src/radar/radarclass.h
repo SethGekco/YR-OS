@@ -10,6 +10,7 @@ class BuildingTypeClass;
 class HouseClass;
 class TechnoClass;
 class Surface;
+struct SHPStruct;
 
 // The radar layer of the map object (YRpp RadarClass.h: RadarClass derives
 // from DisplayClass, and RadarClass::Instance is the Map object at
@@ -301,6 +302,23 @@ public:
 	// (ToolTipManager::GameInstance, not checked for null); then the
 	// byte at +0x14DA is set.
 	void InitGUI();
+
+	// Slot 8 (+0x20) as RadarClass has it (YRpp GScreenClass::Init_IO;
+	// PowerClass's entry is the same body): DisplayClass's first (0x4A8930,
+	// another range's: a seam); then, outside Armageddon mode, the two
+	// buttons are set up: the diplomacy button (0xB04978) as id 0xF2 and
+	// the options button (0xB04910) as 0xF3, each on the sidebar surface
+	// (UseSidebarSurface), drawn through FileSystem::SIDEBAR_PAL, off, not
+	// a toggle, flags 5 (left press and release), at its place
+	// (DiplomacyButtonPlace, OptionsButtonPlace), showing its shape
+	// (DiplomacyButtonShape, OptionsButtonShape; ShapeButtonClass::
+	// SetShape with no size of its own, called directly) and told to
+	// redraw (GadgetClass's MarkRedraw, called directly).
+	void Init_IO();
+
+	// (?) The two buttons' shapes Init_IO hands them. Named by behavior.
+	static SHPStruct * DiplomacyButtonShape; // 0xB048E0
+	static SHPStruct * OptionsButtonShape;   // 0xB048AC
 
 	// (?) Where the radar's two buttons go before the sidebar side is
 	// taken into account (set at 0x652EDE, 0x652F22 and 0x652F3E). Named

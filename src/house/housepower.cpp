@@ -2,10 +2,17 @@
 
 #include "house/houseclass.h"
 
+#include "audio/vocclass.h"
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
+#include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+#include "radar/radarclass.h"
+#include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "techno/technoclass.h"
 
@@ -85,6 +92,88 @@ void HouseClass::UpdateFactoryRates()
 		}
 		if (rate != factory->Production.Rate) { // +0x38
 			factory->Production.Rate = rate;
+		}
+	}
+}
+
+// gamemd 0x508DF0 HouseClass::UpdateRadar() (?)
+void HouseClass::UpdateRadar()
+{
+	RecheckRadar = false; // +0x5779
+	if (this != HouseClass::CurrentPlayer) { // 0xA83D4C
+		return;
+	}
+	bool available = false;
+	if (RadarBlackoutTimer.GetTimeLeft() == 0) { // +0x2B0, in line
+		if (ScenarioClass::Instance->FreeRadar) { // 0xA8B230, +0x34A4
+			available = true;
+		} else if (!IsLowPower(PowerOutput, PowerDrain)) { // +0x53A4, +0x53A8
+			// Quirk kept: only the first building that counts decides.
+			for (int i = 0; i < Buildings.Count; ++i) { // +0x78
+				BuildingClass const * const building = Buildings.Items[i]; // +0x6C
+				if (building == nullptr || !building->HasPower || !building->Type->Radar // +0x660; +0x520, +0x16A4
+					|| building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
+					continue;
+				}
+				// UpdatePower's test (see there): in a campaign, a house a
+				// human controls skips an undiscovered building.
+				bool const campaign = SessionClass::Instance.GameMode == 0; // 0xA8B238
+				if (campaign && (IsHumanPlayer || IsInPlayerControl) && !building->DiscoveredByCurrentPlayer) { // +0x1EC, +0x1ED; +0x41B
+					continue;
+				}
+				if (building->CurrentMission == Mission::Selling || building->QueuedMission == Mission::Selling) { // +0xAC, +0xB4
+					continue;
+				}
+				available = building->EMPLockRemaining == 0 && !building->IsBeingWarpedOut(); // +0x504; slot 117
+				break;
+			}
+		}
+	}
+	RadarClass & radar = RadarClass::Instance; // 0x87F7E8
+	if (radar.IsAvailable() != available) { // 0x656DE0
+		radar.SetAvailable(available); // 0x656DF0
+	}
+}
+
+// gamemd 0x508F60 HouseClass::UpdateSpySat() (?)
+void HouseClass::UpdateSpySat()
+{
+	RecheckRadar = false; // +0x5779
+	// Quirk kept: only the first building that counts decides; one being
+	// warped out counts as none.
+	bool satellite = false;
+	for (int i = 0; i < Buildings.Count; ++i) { // +0x78
+		BuildingClass const * const building = Buildings.Items[i]; // +0x6C
+		if (building == nullptr || !building->Type->SpySat // +0x520, +0x16A5
+			|| building->InLimbo || !building->IsOnMap) { // +0x81, +0x74
+			continue;
+		}
+		// UpdatePower's test (see there).
+		bool const campaign = SessionClass::Instance.GameMode == 0; // 0xA8B238
+		bool const asPlayer = campaign ? (IsHumanPlayer || IsInPlayerControl) : this == HouseClass::CurrentPlayer; // +0x1EC, +0x1ED; 0xA83D4C
+		if (asPlayer && !building->DiscoveredByCurrentPlayer && campaign) { // +0x41B
+			continue;
+		}
+		if (building->CurrentMission == Mission::Selling || building->QueuedMission == Mission::Selling) { // +0xAC, +0xB4
+			continue;
+		}
+		satellite = !building->IsBeingWarpedOut(); // slot 117
+		break;
+	}
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	if (satellite) {
+		if (!SpySatActive) { // +0x577A
+			map.Reveal(this); // 0x577D90
+			SpySatActive = true;
+			if (this == HouseClass::CurrentPlayer) {
+				VocClass::PlayGlobal(RulesClass::Instance->SpySatActivationSound, 0x2000, 1.0f, nullptr); // +0x220; 0x750920
+			}
+		}
+	} else if (SpySatActive) {
+		map.Reshroud(this); // 0x577AB0
+		SpySatActive = false;
+		if (this == HouseClass::CurrentPlayer) {
+			VocClass::PlayGlobal(RulesClass::Instance->SpySatDeactivationSound, 0x2000, 1.0f, nullptr); // +0x224
 		}
 	}
 }

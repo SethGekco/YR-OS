@@ -276,13 +276,15 @@ struct Stage
 		// (0x4A8960, DisplayClass::Set_View_Dimensions, had a handler
 		// here; real since wave 15b.)
 		// (0x6D03A0, TabClass::Init_IO, had a handler here; real since
-		// wave 16a: the sidebar layer's part, 0x6A5310, is the seam it
-		// reaches; the command bar's art is not loaded, so it is all.)
-		On(0x6A5310, [](SidebarClass * self) {
+		// wave 16a. Its sidebar layer's part, 0x6A5310, and the radar
+		// layer's, 0x653010, are real since wave 16b: the display layer's
+		// part, 0x4A8930, is the seam they reach first; the command bar's
+		// art is not loaded, so TabClass's own part stops there.)
+		On(0x4A8930, [](DisplayClass * self) {
 			Stage & stage = *Current();
 			Order.push_back("tab layout");
 			++stage.TabLayouts;
-			stage.TabSelf = static_cast<TabClass *>(self);
+			stage.LayoutSelf = self;
 		});
 		// (0x60C4A0, OwnerDraw::UpdateControlPosition, had a handler
 		// here; real since wave 16a: each dialog is moved (MoveWindow,
@@ -400,8 +402,10 @@ struct Stage
 	RectangleStruct SavedViewCopy{};
 	int Allocations = 0;
 	RectangleStruct AllocHidden{}, AllocComposite{}, AllocTile{}, AllocSidebar{};
+	// The map layers' Init_IO calls, seen at the display layer's seam
+	// (0x4A8930), and the object it was called on.
 	int TabLayouts = 0;
-	TabClass * TabSelf = nullptr;
+	DisplayClass * LayoutSelf = nullptr;
 	std::vector<void *> Updated;
 	std::vector<OwnerDrawLayoutSize> UpdatedSizes;
 	std::vector<Platform::EnumChildProc> UpdateProcs;

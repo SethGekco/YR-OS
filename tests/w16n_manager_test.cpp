@@ -118,8 +118,15 @@ struct World
 		Manager.Listening = 1;
 	}
 
+	// The manager's destructor (0x5409F0) deletes its channels and
+	// connections: these are the world's own.
 	~World()
 	{
+		Manager.Listening = 0;
+		Manager.GlobalChannel = nullptr;
+		Manager.IPXGlobalConn2 = nullptr;
+		Manager.MulticastConnection = nullptr;
+		Manager.NumConnections = 0;
 		for (IPXConnClass * player : Players) {
 			delete player;
 		}

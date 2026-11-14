@@ -6,6 +6,8 @@
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
 
+#include <cstring>
+
 // The automation interfaces IHouse (+0x24) and IPublicHouse (+0x28): the
 // entries the other house files have not converted. Each executable entry
 // takes the interface pointer and subtracts its offset; here `this` is the
@@ -82,4 +84,32 @@ bool HouseClass::Is_Power_Satisfied() const
 {
 	// Only AL is set: the rest of EAX keeps the interface pointer.
 	return PowerOutput >= PowerDrain; // +0x53A4, +0x53A8
+}
+
+// gamemd 0x502550 HouseClass::FindConnectionPoint(REFIID, IConnectionPoint **)
+long HouseClass::FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const
+{
+	if (out == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	*out = nullptr;
+	// The interface a point names, on the stack: not cleared between the
+	// points (its answer is not looked at; a point that writes nothing
+	// leaves the last one's, zero here before the first).
+	ClassID named{};
+	for (int i = 0; i < WaypointPath.Count; ++i) { // +0x16074 (+0x16048 from the interface)
+		IConnectionPoint * const point = WaypointPath.Items[i]; // +0x16068
+		// Deliberate guard: a null entry is passed over (the original calls
+		// through it).
+		if (point == nullptr) {
+			continue;
+		}
+		point->GetConnectionInterface(&named); // slot 3
+		if (std::memcmp(&named, &interfaceId, sizeof named) == 0) { // repe cmpsd, 4 words
+			*out = point;
+			point->AddRef(); // slot 1
+			return 0;
+		}
+	}
+	return static_cast<long>(0x80040202u); // CONNECT_E_NOCONNECTION
 }

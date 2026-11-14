@@ -7,6 +7,7 @@
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/millisecondtimerclass.h"
+#include "trigger/triggerimage.h"
 
 DynamicVectorClass<LightSourceClass *> LightSourceClass::Array;
 DynamicVectorClass<LightSourceClass::PendingCellClass *> LightSourceClass::PendingCells; // 0xABCA40 (initializer 0x5546C0)
@@ -230,6 +231,66 @@ long LightSourceClass::GetClassID(ClassID * id) const
 void LightSourceClass::ComputeCRC(CRCEngine & crc) const
 {
 	AbstractClass::ComputeCRC(crc);
+}
+
+// gamemd 0x5550C0 LightSourceClass::Load(IStream *)
+long LightSourceClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The loading constructor: AbstractClass's (0x4101C0, nothing to do
+	// here) and the four vtables (0x7ED028, 0x7ED00C, 0x7ED004, 0x7ECFFC),
+	// the language's part.
+	return 0;
+}
+
+// gamemd 0x555110 LightSourceClass::Save(IStream *, BOOL)
+long LightSourceClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	return 0;
+}
+
+void LightSourceClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	if (Size() < 0x4C) {
+		return;
+	}
+	Put32(image, 0x24, static_cast<unsigned>(LightIntensity));
+	for (int i = 0; i < 3; ++i) {
+		Put32(image, 0x28 + 4 * i, static_cast<unsigned>(LightTint[i]));
+	}
+	Put32(image, 0x34, static_cast<unsigned>(DetailLevel));
+	Put32(image, 0x38, static_cast<unsigned>(Location.X));
+	Put32(image, 0x3C, static_cast<unsigned>(Location.Y));
+	Put32(image, 0x40, static_cast<unsigned>(Location.Z));
+	Put32(image, 0x44, static_cast<unsigned>(LightVisibility));
+	image[0x48] = Activated ? 1 : 0;
+}
+
+void LightSourceClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	if (Size() < 0x4C) {
+		return;
+	}
+	LightIntensity = static_cast<int>(Get32(image, 0x24));
+	for (int i = 0; i < 3; ++i) {
+		LightTint[i] = static_cast<int>(Get32(image, 0x28 + 4 * i));
+	}
+	DetailLevel = static_cast<int>(Get32(image, 0x34));
+	Location = CoordStruct{static_cast<int>(Get32(image, 0x38)), static_cast<int>(Get32(image, 0x3C)),
+		static_cast<int>(Get32(image, 0x40))};
+	LightVisibility = static_cast<int>(Get32(image, 0x44));
+	Activated = image[0x48] != 0;
 }
 
 // w7b vector instantiations. The executable holds these members of the

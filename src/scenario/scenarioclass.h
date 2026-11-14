@@ -37,6 +37,7 @@ struct ScenarioVariable
 };
 
 class CellClass;
+class CRCEngine;
 class INIClass;
 class ObjectClass;
 class TechnoTypeClass;
@@ -209,6 +210,31 @@ public:
 	// TagClass::NotifyLocalChanged). Named by behavior.
 	bool SetLocalVariable(unsigned index, bool value);
 
+	// (?) The same by name: the first global (local) variable whose name
+	// is `name` (strcmp, case counts) set to `value`, answering what it
+	// was. Quirk kept: a name no variable has answers true. Named by
+	// behavior (a plain overload would be ambiguous with the index ones
+	// for a literal 0).
+	bool SetGlobalVariableByName(char const * name, bool value);
+	bool SetLocalVariableByName(char const * name, bool value);
+
+	// (?) The map's [VariableNames]: every local variable's name emptied,
+	// then for the first min(keys, 100) keys, the key's number (atoi) the
+	// variable, the value's first comma-separated field its name and the
+	// second, when there is one, its value (atoi, non-zero is true). True.
+	// Guards (the original's are unchecked): a number outside 0..99 skips
+	// the key, a name is cut to 39 characters and an empty value gives an
+	// empty name (the original takes the length of a null pointer there).
+	// Named by behavior.
+	bool ReadVariableNames(INIClass & ini);
+
+	// (?) The map's [Waypoints]: for each waypoint n (0..701) the integer
+	// under the key "n" (0 by default), y * 1000 + x (0 for the "no
+	// waypoint" cell UndefinedWaypointCell); every waypoint that is not
+	// that cell sets flag 4 on its map cell (MapClass::GetCellAt). Named
+	// by behavior.
+	void ReadWaypoints(INIClass & ini);
+
 	// (?) The four functions that stop and restart the game for a
 	// scripted pause, named by behavior. They read the scenario through
 	// Instance (statics in the executable too; PauseFor is a __fastcall
@@ -314,6 +340,76 @@ public:
 	// is not read.
 	static bool SaveGame(char const * name, WideChar const * description, bool barGraph);
 
+	// (?) The scenario's part of a saved game read back (thiscall, the
+	// stream the one argument), Save's partner: a running elapsed timer is
+	// folded first (as Save does), the image read over the object (its
+	// answer not looked at; Unpack_Image), the no-init constructor run in
+	// place (ConstructNoInit: note that it seeds the generator again), the
+	// three lists made again and read (each count and its entries through
+	// the reuse of two stack words, SavedLists::Reader), every
+	// AllowableUnits entry handed to the swizzle manager, the timer's
+	// caption looked up again from MissionTimerText (StringTable::LoadString,
+	// or the empty string) and the elapsed timer started from now when it is
+	// stopped, whether or not it ran when saved (quirk kept). The log line
+	// (0x4068E0) is compiled out and dropped. Named by behavior; the saved
+	// game's object reader (Game::Load_All) calls it.
+	void Load(IStream * stream);
+
+	// Not a game function: the image Load reads, Pack_Image's inverse:
+	// each declared field from its offset (a pointer from its 32-bit id;
+	// the list bytes are not read).
+	void Unpack_Image(unsigned char const * image);
+	// Not game functions: the fields declared for Set_Defaults, packed and
+	// unpacked by the two above.
+	void Pack_Defaults_Fields(unsigned char * image) const;
+	void Unpack_Defaults_Fields(unsigned char const * image);
+
+	// (?) The loading constructor (thiscall with a noinit_t argument), run
+	// in place on a loaded scenario: the generator constructed again with
+	// seed 0 (Randomizer's constructor: the table the image brought is
+	// replaced, quirk kept), the pause timer started now on its clock with
+	// no ticks left, the three lists made empty over the image's stale
+	// words (the AllowableUnits one as a TypeList), and the timer caption
+	// MissionTimerTextCSF looked up from MissionTimerText (the empty string
+	// when there is no text). Named by behavior.
+	void ConstructNoInit();
+
+	// YRpp's LoadGame (a __fastcall static, `name` in ECX): the saved game
+	// `name` read back. The name is widened (at most 64 units, the last
+	// forced to end it, as in SaveGame) and the file opened (StgOpenStorage,
+	// mode 0x12: read-write, exclusive) for its summary (SavegameInformation
+	// ::Read); the session's GameMode takes its game type. The swizzle
+	// manager is reset, the file opened again (mode 0x20: read, deny
+	// write), its stream "CONTENTS" opened (mode 0x10), a save stream made
+	// through its class id and OleRun and linked to it (the link's answer
+	// not looked at). With the progress screen started (0 to 100), the
+	// objects are read (Game::Load_All: its answer is dropped, quirk kept),
+	// the stream unlinked, the swizzle manager reset again (every pointer
+	// fixed), the game's state rebuilt after a load (Post_Load_Game), the
+	// sidebar made again (TabClass::Init_IO, Activate(1),
+	// SidebarClass::InitGUI), the tiberium growth and spread logic and the
+	// radar set up again, the scenario started and the battlefield shown
+	// (Game::ScenarioStarted, Unsorted::TacticalActive), the game's video
+	// mode set (ToggleDisplayMode(true)) and the owner-drawn frame
+	// unloaded. True once the stream is linked; false when either opening,
+	// the summary or CONTENTS fails. The log lines (0x4068E0) are compiled
+	// out and dropped.
+	static bool LoadGame(char const * name);
+
+	// (?) The scenario's game state emptied before a saved game is read
+	// (__fastcall without arguments): the map, the logic layer, the current
+	// selection, the waypoints and the campaigns are cleared (its log lines
+	// name each step). Named by behavior; called by Game::Load_All first.
+	static void Clear_Scenario();
+
+	// (?) The game's state rebuilt after a saved game is read (__fastcall
+	// without arguments): the house AI, the tiberium and veinhole state,
+	// the smudge types and the radar made again for the theater, the
+	// paused timer's ticks adjusted to the frame, the path finder's map
+	// size, the storm, the sidebar redrawn and the window repainted. Named
+	// by behavior; called by LoadGame after the objects are read.
+	static void Post_Load_Game();
+
 	// The game stopped and started again by the player (YRpp's names;
 	// __fastcall statics without arguments, the scenario read through
 	// Instance).
@@ -359,6 +455,11 @@ public:
 	// [Units] line gives its cell as one number (x + 128 * y); from 4 on
 	// as two (UnitClass::ReadINI).
 	static int NewINIFormat; // 0xA8ED7C
+	// YRpp's name (a guess there too): set by the main loop (0x55D360) when
+	// it makes a campaign mission's first save, cleared when a campaign
+	// mission starts (0x5AE100), set by the saved game's reader
+	// (Game::Load_All) after a campaign game loads.
+	static bool WasGameSaved; // 0xABCE08
 
 	CDTimerClass ElapsedTimer;            // +0x614  on the SystemTimer clock: StartTime -1 while stopped, TimeLeft the ticks gathered so far
 	CDTimerClass PauseTimer;              // +0x620  on the SystemTimer clock
@@ -402,6 +503,110 @@ public:
 	int DominatorAmbient = 0;             // +0x357C  during a psychic dominator
 	LightingStruct DominatorLighting;     // +0x3580
 	int DominatorAmbientChangeRate = 0;   // +0x3594
+
+	// (?) The scenario's fields set back to their defaults before a map is
+	// read (callers: the constructor 0x6832C0, Clear_Scenario 0x6851F0 and
+	// 0x599650):
+	// HomeCell and AltHomeCell 699, UniqueID 1,000,000, both difficulties
+	// 1; the elapsed and pause timers started on the system clock and
+	// stopped at once (the elapsed one gathering the ticks between its two
+	// clock reads), PauseCount 0, not paused; the mission timer started at
+	// the current frame with 0 left and stopped (0 left), its caption the
+	// empty string and its label all zero; ShroudRegrowTimer, FogTimer,
+	// IceTimer, unknown_timer_123c, AmbientTimer and unknown_timer_34C0
+	// started at the current frame with 0 left (expired, not stopped);
+	// Theater, the seven movies and ThemeIndex -1;
+	// HumanPlayerHouseTypeIndex, CarryOverMoney, CarryOverCap and Percent
+	// 0; the [Basic] flags false except the three growths and
+	// TiberiumDeathToVisceroid (IsRandom, CampaignIndex and the unknown
+	// bytes +0x34B5..+0x34B7, +0x3598 and +0x35A3 are left as they are);
+	// StartingDropships 0; the ambient lights 100 and the four lightings
+	// at their defaults (normal 100,100,100 ground 50 level 8; ion ambient
+	// 87, 30,40,75; nuke ambient 200, 175,150,125 ground 100 level 100,
+	// rate 1; dominator ambient 150, 85,20,30, rate 1); InitTime 10000;
+	// Stage 0, the input unlocked; the three par times 3600; the par and
+	// loading-screen texts and names empty and the briefing positions 0;
+	// TeamsPresent false and NumCoopHumanStartSpots 4; the three unit
+	// lists cleared. In a skirmish game (SessionClass GameMode 5) the
+	// scenario Instance's (not this one's) Name becomes the string
+	// table's "GUI:SkirmishGame".
+	//
+	// The timers' clock word (+0x04) gets an uninitialized stack word in
+	// the original; it carries no data and is left as it is here. The
+	// name's wcscpy is unbounded there; here it stops at the array's end
+	// (a deliberate cut), and without an Instance nothing is copied (a
+	// guard; the original writes through it unchecked).
+	void Set_Defaults();
+
+	// (?) The scenario's share of the game's sync CRC (thiscall, the engine
+	// the one argument; called from 0x67C70A): UIName's characters; the
+	// seven movies, HumanPlayerHouseTypeIndex, Percent, ThemeIndex;
+	// CarryOverMoney (a double); MultiplayerOnly, TimerInherit;
+	// CarryOverCap / 100 (truncated); unknown_34A0; EndOfGame;
+	// CampaignIndex; SkipScore, OneTimeOnly, SkipMapSelect, FillSilos,
+	// IgnoreGlobalAITriggers, TruckCrate; Percent again; StartingDropships;
+	// the time left of the mission, shroud-regrowth, fog, ice and
+	// unknown_timer_123c countdowns (GetTimeLeft, inlined); the elapsed
+	// ticks (TimeLeft, plus the system clock's ticks since StartTime when
+	// running); both difficulties; Theater; NormalLighting's ground and
+	// level; FreeRadar; IonAmbient and IonLighting's five words; the three
+	// ambient lights. Ints and the double as their bytes, bools staged.
+	// Named by behavior.
+	void Compute_CRC(CRCEngine & crc) const;
+
+	int HomeCell = 0;                    // +0x20C  YRpp: "CellStruct?"
+	int AltHomeCell = 0;                  // +0x210
+	int Difficulty2 = 0;                  // +0x610  YRpp: 2 - Difficulty1
+	CDTimerClass ShroudRegrowTimer;       // +0x1218
+	CDTimerClass FogTimer;                // +0x1224
+	CDTimerClass IceTimer;                // +0x1230
+	CDTimerClass unknown_timer_123c;      // +0x123C
+	WideChar Name[0x2D] = {};             // +0x1360  the scenario's shown name
+	char UIName[0x20] = {};               // +0x13BA  YRpp's name: the name's string table label
+	// The mission's movies: YRpp's Intro, Brief, Win, Lose, Action,
+	// PostScore and PreMapSelect, typed const char * there; -1 (none) after
+	// Set_Defaults, so kept as words here. Suffixed to stay clear of the
+	// Action type.
+	int IntroMovie = 0;                   // +0x1434
+	int BriefMovie = 0;                   // +0x1438
+	int WinMovie = 0;                     // +0x143C
+	int LoseMovie = 0;                    // +0x1440
+	int ActionMovie = 0;                  // +0x1444
+	int PostScoreMovie = 0;               // +0x1448
+	int PreMapSelectMovie = 0;            // +0x144C
+	int ThemeIndex = 0;                   // +0x1C70
+	int HumanPlayerHouseTypeIndex = 0;    // +0x1C74
+	int Percent = 0;                      // +0x1C84
+	int unknown_34A0 = 0;                 // +0x34A0
+	bool FreeRadar = false;               // +0x34A4
+	bool BridgeDestroyed = false;         // +0x34A9  YRpp: an RA1 leftover
+	bool AmbientChanged = false;          // +0x34AB
+	bool EndOfGame = false;               // +0x34AC
+	bool SkipScore = false;               // +0x34AE
+	bool OneTimeOnly = false;             // +0x34AF
+	bool SkipMapSelect = false;           // +0x34B0
+	bool FillSilos = false;               // +0x34B2
+	bool TiberiumDeathToVisceroid = false; // +0x34B3
+	bool MultiplayerOnly = false;         // +0x34BC
+	CDTimerClass unknown_timer_34C0;      // +0x34C0
+	int StartingDropships = 0;            // +0x34D0
+	int InitTime = 0;                     // +0x359C
+	int ParTimeEasy = 0;                  // +0x35A4
+	int ParTimeMedium = 0;                // +0x35A8
+	int ParTimeDifficult = 0;             // +0x35AC
+	char UnderParTitle[0x1F] = {};        // +0x35B0
+	char UnderParMessage[0x1F] = {};      // +0x35CF
+	char OverParTitle[0x1F] = {};         // +0x35EE
+	char OverParMessage[0x1F] = {};       // +0x360D
+	char LSLoadMessage[0x1F] = {};        // +0x362C
+	char LSBrief[0x1F] = {};              // +0x364B
+	int LS640BriefLocX = 0;               // +0x366C
+	int LS640BriefLocY = 0;               // +0x3670
+	int LS800BriefLocX = 0;               // +0x3674
+	int LS800BriefLocY = 0;               // +0x3678
+	char LS640BkgdName[0x40] = {};        // +0x367C
+	char LS800BkgdName[0x40] = {};        // +0x36BC
+	char LS800BkgdPal[0x40] = {};         // +0x36FC
 };
 
 // (?) The cell a waypoint holds when it is not set: a zero-initialized global

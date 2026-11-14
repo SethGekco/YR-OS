@@ -53,6 +53,25 @@ public:
 	// flags as bools). Range and LineMultiplier are not summed.
 	void ComputeCRC(CRCEngine & crc) const override;
 
+	// Slot 25 (+0x64): the type's section of `ini` (a CCINIClass) read
+	// over the current values. The INI's reset, then AbstractTypeClass's
+	// part (false here when it fails). Then, the current value the
+	// default each time: WeaponType (FindOrAllocate, when the key has a
+	// value), Action (ReadSWAction), IsPowered, DisableableFromShell,
+	// FlashSidebarTabFrames, AIDefendAgainst, PreClick, PostClick,
+	// ShowTimer, SpecialSound and StartSound (VocClass::FindIndex; an
+	// empty or unknown name keeps the value), Range (a double stored as a
+	// float), LineMultiplier; Type and PreDependent by name from the
+	// twelve superweapon kinds (MultiMissile ... PsychicReveal, case
+	// ignored; an empty or unknown name keeps the value); AuxBuilding
+	// (BuildingTypeClass::FindOrAllocate), UseChargeDrain, ManualControl;
+	// RechargeTime in minutes times 900 frames (truncated, the x87's
+	// chopped product), kept when the key is missing or 0; SidebarImage
+	// (its file name by default): its first 24 characters, zero-padded,
+	// over SidebarImageFile and zero_E4 cleared; then the sidebar shape as
+	// Load finds it. True.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x6CEA10 SuperWeaponTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }

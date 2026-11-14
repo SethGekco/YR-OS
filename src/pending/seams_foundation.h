@@ -14,8 +14,6 @@
 #include "runtime/structures.h"
 
 class Surface;
-struct GameOptionsType;
-struct IStream;
 
 namespace Seam {
 
@@ -39,24 +37,14 @@ Surface * DSurface_Create_Primary(Surface ** backBuffer);
 // (SessionClass::IsInGameFrameActive). Called by UI::EndDialog (0x622720).
 bool OwnerDraw_FadeDialog(void * window);
 
-// 0x67E440 ScenarioClass::LoadGame(char const *), a __fastcall static
-// (`name` in ECX): the saved game `name` read back (its structured
-// storage and the CONTENTS stream through the save's decompressor, then
-// the game's objects, 0x67E730); true when it loaded. Called by
-// LoadOptionsClass::LoadMission (0x559D60). Not converted yet: its
-// object reader (0x67E730) and the class Load slots it reaches.
-bool ScenarioClass_LoadGame(char const * name);
+// (0x67E440 ScenarioClass::LoadGame was a seam here; converted in wave
+// 16b, LoadOptionsClass::LoadMission calls it.)
 
 // (0x67CEF0 ScenarioClass::SaveGame was a seam here; converted in wave
 // 16a, LoadOptionsClass::SaveMission calls it.)
 
-// 0x69B560, a GameOptionsType member (the session's options, the network
-// pass's class; thiscall, the stream the one argument): with a stream, the
-// size 0x12C as 4 bytes, then the options' 0x12C bytes; true when both
-// writes worked, false for a failed write or no stream. Called by
-// Game::Save_All (0x67D300) in skirmish games, on SessionClass::Instance's
-// Config (0xA8B250).
-bool GameOptionsType_Save(GameOptionsType * self, IStream * stream);
+// (0x69B560 GameOptionsType::Save was a seam here; converted in wave 16b,
+// session/sessionclass.h; Game::Save_All calls it.)
 
 // (0x5410F0 IPXManagerClass::Send_Global_Message was a seam here this
 // wave; converted by the network pass, BeaconManagerClass::PlaceBeacon

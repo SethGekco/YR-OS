@@ -367,7 +367,7 @@ void TestFullScreen()
 	Check("full screen: the view set on the map", Is(DSurface::ViewBounds, 168, 0, 856, 736)
 		&& Is(DisplayClass::ViewBoundsCopy, 168, 0, 856, 736) && stage.Tips.Find(500, &tip)
 		&& Is(tip.Bounds, 168, 0, 856, 736));
-	Check("full screen: the tab layer laid out", stage.TabLayouts == 1 && stage.TabSelf == &TabClass::Instance);
+	Check("full screen: the tab layer laid out", stage.TabLayouts == 1 && stage.LayoutSelf == &DisplayClass::Instance);
 	// SidebarClass::InitGUI ran on the new sidebar surface: the background
 	// gadget is its width.
 	Check("full screen: the sidebar laid out on the new surface", SBGadgetClass::Instance.Width == 168);

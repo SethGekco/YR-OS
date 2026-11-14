@@ -26,7 +26,9 @@ public:
 	// (1: read it from a MIX archive, 2 and 4: option bits for the
 	// library). The configuration starts as the library's default and
 	// then: UserData this, the stream handler for files or archives, the
-	// memory and event handlers, the clock (MERGE: see the body), 60
+	// memory and event handlers, the clock (with option 4 the system
+	// clock 0x4E24A0, else the sound clock 0x4116A0) and the sound handler
+	// 0x411820 (seams of the lower range's audio code), 60
 	// ticks a second, the draw and option flags from the options (Option)
 	// and `flags`, `unknown6` and `unknown7` at +0x1A8 and +0x1AC.
 	VQAClass(char const * name, int flags, LockCallback lock, UnlockCallback unlock, FrameCallback onFrame,
@@ -73,10 +75,20 @@ public:
 	// current frame; false when the seek answers -6. True when not open.
 	bool RestoreFrame();
 
-	// Not converted (pending seams): playing up to frame `end` with the
-	// message pump running (1 when Escape stopped it), and drawing the
-	// next frame (`done` set at the end).
+	// Plays up to frame `end` (outside the movie: the last frame) with the
+	// message pump running: frames are drawn while the game window has the
+	// focus (the palette set when it changed, the subtitles updated, the
+	// frame callback run); without it the movie pauses and the loop sleeps
+	// 33 ms at a time. 16-bit color modes 1 and 4 with a pixel format get
+	// the color table and their drawers first. 1 when Escape stopped it
+	// (not with `cannotSkip`), 0 at the end.
 	int Play(int end, bool cannotSkip);
+
+	// (?) The next frame, drawn as Play draws one (the first call sets
+	// the stop frame and the 16-bit drawers): true when one was drawn;
+	// `done` is set when the movie ended. A movie that lost the focus is
+	// paused (see PausedOnce) unless a recording plays back or a special
+	// dialog is up.
 	bool AdvanceFrame(char * done);
 
 	// (?) An open movie not paused yet is paused (VQA::Play mode 2);
@@ -143,6 +155,9 @@ public:
 	// (?) Whether option `option` is set.
 	static bool Option(int option);
 	static unsigned char Options[3]; // 0xB45BA8
+	// (?) Set when AdvanceFrame first paused a movie for the focus; never
+	// cleared.
+	static bool PausedOnce; // 0xB45BA4
 
 	MovieSubtitles * Subtitles = nullptr; // +0x000  set by the VQA player
 	CCFileClass File;                     // +0x004

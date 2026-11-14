@@ -57,6 +57,82 @@ bool RadarEventClass::SaveVector(IStream * stream)
 	return static_cast<int>(stream->Write(cell, 4, nullptr)) >= 0;
 }
 
+// gamemd 0x660840 RadarEventClass::LoadVector(IStream *) (?)
+bool RadarEventClass::LoadVector(IStream * stream)
+{
+	for (int i = Array.Count - 1; i >= 0; --i) { // 0xB04DB8
+		RadarEventClass * const event = Array.Items[i];
+		if (event != nullptr) {
+			int const index = Array.FindItemIndex(event); // slot +0x10
+			if (index != -1) {
+				Array.RemoveItem(index); // 0x660F10
+			}
+			// operator delete (0x7C8B3D): the memory only, no destructor
+			// (the class has none of its own).
+			::operator delete(event);
+		}
+		// Removed here when it was not found (or was null): only while
+		// the index is still inside the list.
+		if (i < Array.Count) {
+			Array.RemoveItem(i);
+		}
+	}
+	unsigned char count[4] = {};
+	if (static_cast<int>(stream->Read(count, 4, nullptr)) < 0) { // slot +0x0C
+		return false;
+	}
+	int const total = static_cast<int>(TriggerImage::Get32(count, 0));
+	for (int i = 0; i < total; ++i) {
+		// No memory would have the bytes read to address 0; here operator
+		// new does not answer null.
+		RadarEventClass * const event = new RadarEventClass(-1, CellStruct{0, 0}); // 0x65FB80
+		// The bytes are read over the event itself, so a short or failed
+		// read leaves what the constructor set in the rest.
+		unsigned char image[ImageSize];
+		event->Pack_Image(image);
+		long const result = stream->Read(image, ImageSize, nullptr);
+		event->Unpack_Image(image);
+		if (static_cast<int>(result) < 0) {
+			return false;
+		}
+	}
+	unsigned char cell[4];
+	TriggerImage::Put16(cell, 0, static_cast<unsigned short>(SavedCell.X));
+	TriggerImage::Put16(cell, 2, static_cast<unsigned short>(SavedCell.Y));
+	long const result = stream->Read(cell, 4, nullptr); // into 0xB04D78
+	SavedCell.X = static_cast<short>(TriggerImage::Get16(cell, 0));
+	SavedCell.Y = static_cast<short>(TriggerImage::Get16(cell, 2));
+	return static_cast<int>(result) >= 0;
+}
+
+// gamemd 0x660F10 DynamicVectorClass<RadarEventClass *>::RemoveItem(int) (as 0x45ADD0)
+template bool DynamicVectorClass<RadarEventClass *>::RemoveItem(int);
+
+void RadarEventClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	Type = static_cast<int>(Get32(image, 0x00));
+	RadarX = static_cast<int>(Get32(image, 0x04));
+	RadarY = static_cast<int>(Get32(image, 0x08));
+	std::memcpy(&Speed, image + 0x0C, 4);
+	std::memcpy(&RotationValue, image + 0x10, 4);
+	std::memcpy(&RotationSpeed, image + 0x14, 4);
+	std::memcpy(&ColorValue, image + 0x18, 4);
+	std::memcpy(&ColorSpeed, image + 0x1C, 4);
+	MapCoords.X = static_cast<short>(Get16(image, 0x20));
+	MapCoords.Y = static_cast<short>(Get16(image, 0x22));
+	CDTimerClass * const timers[2] = {&DurationTimer, &VisibilityTimer};
+	int at = 0x24;
+	for (CDTimerClass * timer : timers) {
+		timer->StartTime = static_cast<int>(Get32(image, at));
+		timer->Clock = static_cast<decltype(timer->Clock)>(Get32(image, at + 4));
+		timer->TimeLeft = static_cast<int>(Get32(image, at + 8));
+		at += 0x0C;
+	}
+	Rotating = image[0x3C] != 0;
+	Visible = image[0x3D] != 0;
+}
+
 void RadarEventClass::Pack_Image(unsigned char * image) const
 {
 	using namespace TriggerImage;

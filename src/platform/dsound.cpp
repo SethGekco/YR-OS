@@ -20,4 +20,24 @@ int DirectSound_Create(void const * guid, IDirectSound ** object, void * outer)
 	return DSERR_NODRIVER;
 }
 
+int IDirectSoundBuffer::GetCurrentPosition(unsigned *, unsigned *)
+{
+	return DSERR_GENERIC;
+}
+
+int IDirectSoundBuffer::Lock(unsigned, unsigned, void **, unsigned *, void **, unsigned *, unsigned)
+{
+	return DSERR_GENERIC;
+}
+
+int IDirectSoundBuffer::SetCurrentPosition(unsigned)
+{
+	return DSERR_GENERIC;
+}
+
+int IDirectSoundBuffer::Unlock(void *, unsigned, void *, unsigned)
+{
+	return DSERR_GENERIC;
+}
+
 } // namespace Platform

@@ -32,9 +32,12 @@
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "text/stringtable.h"
+#include "convert/colorscheme.h"
+#include "session/wol.h"
 
 #include <cstdarg>
 #include <cstddef>
+#include <cstdint>
 
 TabClass TabClass::Instance;
 
@@ -906,10 +909,185 @@ bool TabClass::IsArtLoaded()
 	return unknown_B0FC0C; // 0xB0FC0C
 }
 
-// pending 0x6A5310 SidebarClass::Init_IO()
+namespace {
+
+// Whether `house` gets a row of the diplomacy table: a human player's
+// house that is not the observer and whose country is not
+// MultiplayPassive (Init_IO's two inline walks).
+bool TakesDiplomacyRow(HouseClass const * house)
+{
+	return house != nullptr
+		&& !house->Type->MultiplayPassive  // +0x34; +0x1A6 compared with 1
+		&& house != HouseClass::Observer   // 0xAC1198
+		&& house->IsHumanPlayer;           // +0x1EC
+}
+
+// The house of row `row` (0-based) of the diplomacy table: the row-th
+// house of HouseClass::Array that TakesDiplomacyRow, or null.
+HouseClass * DiplomacyHouse(int row)
+{
+	int seen = 0;
+	for (int i = 0; i < HouseClass::ArrayCount; ++i) { // 0xA80238
+		HouseClass * const house = HouseClass::ArrayItems[i]; // 0xA8022C
+		if (!TakesDiplomacyRow(house)) {
+			continue;
+		}
+		if (seen == row) {
+			return house;
+		}
+		++seen;
+	}
+	return nullptr;
+}
+
+// A shape button of the sidebar made ready as Init_IO has it: drawn on
+// the sidebar surface through SIDEBAR_PAL, ID `id`, sticky.
+void ReadyButton(ShapeButtonClass & button, unsigned id)
+{
+	button.IsSticky = true;                     // +0x1D
+	button.ID = id;                             // +0x24
+	button.UseSidebarSurface = true;            // +0x4C
+	button.Drawer = FileSystem::SIDEBAR_PAL;    // +0x50; 0x87F6CC
+}
+
+// The toggles' part: drawn at -480, 0 (the sidebar surface's corner on a
+// 640-wide screen; InitGUI moves it), off, of toggle type `type`,
+// flashing.
+void ReadyToggle(ShapeButtonClass & button, unsigned id, int type)
+{
+	ReadyButton(button, id);
+	button.DrawPosition = Point2D{-480, 0}; // +0x44 (0xFFFFFE20), +0x48
+	button.IsOn = false;                    // +0x2D
+	button.ToggleType = type;               // +0x30
+	button.UseFlash = true;                 // +0x40
+}
+
+} // namespace
+
+// gamemd 0x6A5310 SidebarClass::Init_IO()
 void SidebarClass::Init_IO()
 {
-	Pending::Call<void>(0x6A5310, this);
+	// PowerClass's entry of slot 8 is the radar layer's, called directly.
+	RadarClass::Instance.Init_IO(); // 0x653010 on the map object
+	SetSideLayout();     // 0x6A5090
+	PlaceSidebar(false); // 0x6A5130
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return; // unknown_550C is left as it was
+	}
+
+	ShapeButtonClass & repair = InitialValues::SidebarClass_ToggleRepairButton; // 0xB0B3A0
+	repair.X = RepairButtonX; // 0xB0B3AC; 0xB0B4DC
+	repair.Y = RepairButtonY; // 0xB0B3B0; 0xB0B4E0
+	ReadyToggle(repair, 0x65, 1);
+	repair.StopFlashing(); // 0x69DFF0
+
+	ShapeButtonClass & sell = InitialValues::g_b07df8; // 0xB07DF8
+	sell.X = SellButtonOffset + repair.X; // 0xB0B4E4; the stored X read back
+	sell.Y = repair.Y;
+	ReadyToggle(sell, 0x66, 1);
+	sell.StopFlashing();
+
+	for (int i = 0; i < 4; ++i) {
+		ShapeButtonClass & tab = TabButtons[i]; // 0xB07C48, 0x60 bytes each
+		tab.X = TabButtonSpacing * i + TabButtonX; // 0xB0B4F0, 0xB0B4E8
+		tab.Y = TabButtonY;                        // 0xB0B4EC
+		ReadyToggle(tab, 0xCB + i, 2);
+		tab.GadgetClass::Disable(); // 0x4E1460, called directly
+		tab.StopFlashing();
+	}
+
+	ShapeButtonClass & down = InitialValues::g_b0b328; // 0xB0B328
+	ReadyButton(down, 0xC9);
+	down.Flags = 0x55; // +0x20
+	down.StopFlashing();
+	ShapeButtonClass & up = InitialValues::g_b0b408; // 0xB0B408
+	ReadyButton(up, 0xC8);
+	up.Flags = 0x55;
+	up.StopFlashing();
+
+	for (int i = 0; i < 4; ++i) {
+		StripClass & strip = Tabs[i]; // +0x1544, 0xF94 bytes each
+		strip.Location = Point2D{CameoX, StripTop};               // +0x20; 0xB0B4F4, 0xB0B4F8
+		strip.Bounds = RectangleStruct{0, 0, 0x3C, StripHeight};  // +0x28; 0xB0B504
+		strip.Init_IO(i); // 0x6A8220
+	}
+
+	InitGUI();          // slot 34 (+0x88)
+	PlaceSidebar(true); // 0x6A5130
+	if (IsSidebarActive) { // +0x53A5
+		// Slot 54 (+0xD8) of the map object, `this` in the original.
+		TabClass::Instance.Activate(0); // 0x6D04F0
+		TabClass::Instance.Activate(1);
+	}
+
+	DiplomacyNumHouses = 0; // +0x5510
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	if (mode == 3 || mode == 4) {
+		DiplomacyHouses[0] = DiplomacyHouse(0); // +0x53AC
+		// The rows are indexed by DiplomacyNumHouses, read anew for each
+		// store in the executable.
+		while (DiplomacyHouses[DiplomacyNumHouses] != nullptr) {
+			int const row = DiplomacyNumHouses;
+			HouseClass * const house = DiplomacyHouses[row];
+			unsigned kills = 0; // the sum wraps as the executable's does
+			for (int k = 0; k < 20; ++k) {
+				kills += static_cast<unsigned>(house->KilledUnitsOfHouses[k]); // +0x53E4
+			}
+			for (int k = 0; k < 20; ++k) {
+				kills += static_cast<unsigned>(house->KilledBuildingsOfHouses[k]); // +0x5438
+			}
+			DiplomacyKills[row] = static_cast<int>(kills); // +0x53CC
+			DiplomacyOwned[row] = static_cast<int>(static_cast<unsigned>(house->OwnedAircraft) // +0x2F8
+				+ static_cast<unsigned>(house->OwnedInfantry)    // +0x2F4
+				+ static_cast<unsigned>(house->OwnedBuildings)   // +0x2F0
+				+ static_cast<unsigned>(house->OwnedUnits));     // +0x2E8; +0x53EC
+			long const money = house->Available_Money(); // IHouse slot 6 (+0x18) on +0x24
+			DiplomacyPowerDrain[row] = money < 0 ? 0 : static_cast<int>(money); // +0x540C
+			// The executable also tests for a null house (Grey) first; the
+			// loop has none. The observer never has a row: its branch is
+			// kept but not reached.
+			ColorScheme * color;
+			if (house == HouseClass::Observer) {
+				color = ColorScheme::Find("LightGrey", 1); // 0x836ECC; 0x68CA50
+			} else if (house->Defeated) { // +0x1F5
+				color = ColorScheme::Find("Grey", 1); // 0x822728
+			} else {
+				color = ColorScheme::Array.Items[house->ColorSchemeIndex]; // 0xB054D4; +0x16054
+			}
+			DiplomacyColors[row] = color; // +0x542C
+			unknown_544C[row] = 0;
+			unknown_546C[row] = 0;
+			unknown_548C[row] = 0;
+			unknown_54AC[row] = 0;
+			unknown_54CC[row] = 0;
+			unknown_54EC[row] = 0;
+			if (SessionClass::Instance.GameMode == 4) { // read again
+				WOL::TLadder * const ladder = WOL::FindLadder(house->UIName); // +0x1602A; 0x77DA50
+				if (ladder != nullptr) {
+					unknown_544C[row] = ladder->rung;        // +0x1C
+					unknown_546C[row] = ladder->points;      // +0x10
+					unknown_548C[row] = ladder->wins;        // +0x08
+					unknown_54AC[row] = ladder->losses;      // +0x0C
+					unknown_54CC[row] = ladder->disconnects; // +0x20
+					unknown_54EC[row] = ladder->win_streak;  // +0x30
+					delete ladder; // 0x7C8B3D
+				}
+			}
+			++DiplomacyNumHouses;
+			HouseClass * const next = DiplomacyHouse(DiplomacyNumHouses);
+			if (DiplomacyNumHouses < 8) {
+				DiplomacyHouses[DiplomacyNumHouses] = next;
+				continue;
+			}
+			// Quirk kept: the eighth row's search for a ninth house stores
+			// one past DiplomacyHouses, in DiplomacyKills[0]: 0 without a
+			// ninth (so an eight-player game shows the first player's kills
+			// as 0), the house's address (its low 32 bits) with one.
+			DiplomacyKills[0] = static_cast<int>(static_cast<std::uint32_t>(reinterpret_cast<std::uintptr_t>(next)));
+			break;
+		}
+	}
+	unknown_550C = 0; // +0x550C
 }
 
 // gamemd 0x6D1200 TabClass::AddCommandButtons() (?)

@@ -1,15 +1,21 @@
 // The VQA movie player (movie/vqaplayer.h), the two movie handles
 // (movie/vqmoviehandle.h, movie/binkmoviehandle.h), the handle maker
 // OwnerDraw::InitMovieHandle and the full-screen and sidebar movie starters
-// of movie/movie.h, wave 15b, middle range. The VQA library's open, close,
-// play and seek and the VQA movie's play and next frame are pending seams
-// whose handlers record what they get (in Order, with the mouse's hides and
-// shows and the surfaces' fills); the Bink shim's handlers stand for Bink.
-// The subtitles are real (wave 16v; no subtitles file: no lines) and the
-// sound format goes to a fake DirectSound primary buffer (platform/
-// dsound.h) that records it. Movie files are empty files in the
-// working directory (removed at the end). Expected values by hand from the
-// disassembly (the centring and clipping sums in the comments); the
+// of movie/movie.h, wave 15b, middle range. Since wave 16b the VQA library
+// and the VQA movie's play loop and next frame are converted: the movie
+// files are real movies (tests/w16m_vqafixture.h: blank pictures in 4 x 2
+// blocks, 15 frames a second) played through them. The movie's clock and
+// sound handler (the lower range's sound clock 0x4116A0 and 0x411820) are
+// stand-ins: the clock moves a tick each reading, the sound handler
+// records the movies opened (it is told at the open that there is no
+// sound). The surfaces record their locks (each frame drawn: the frame,
+// and for each run of frames who was playing where) and the mouse its
+// hides and shows (in Order, with the surfaces' fills). The Bink shim's
+// handlers stand for Bink. The subtitles are real (wave 16v; no subtitles
+// file: no lines) and the sound format goes to a fake DirectSound primary
+// buffer (platform/dsound.h) that records it. Expected values by hand from
+// the disassembly (the centring and clipping sums in the comments; the
+// frames each play draws from the library's stop and seek rules); the
 // stretched height by a small Python model of the chopped x87 sums
 // (fractions, each step cut toward zero to 53 bits).
 #include "audio/audiocontroller.h"
@@ -30,7 +36,9 @@
 #include "platform/bink.h"
 #include "platform/dsound.h"
 #include "platform/windowops.h"
+#include "mix/mixfileclass.h"
 #include "radar/radarclass.h"
+#include "runtime/crc.h"
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
@@ -42,6 +50,8 @@
 #include <new>
 #include <string>
 #include <vector>
+
+#include "w16m_vqafixture.h"
 
 namespace {
 
@@ -67,6 +77,9 @@ bool Same(RectangleStruct const & r, int x, int y, int w, int h)
 
 // --- Surfaces and the mouse ----------------------------------------------------
 
+// What a lock records (below, with the library's stand-ins).
+void Recorded_Lock();
+
 struct Blit
 {
 	RectangleStruct To;
@@ -80,13 +93,16 @@ struct Blit
 // copies and fills.
 struct RecSurface : Surface
 {
-	RecSurface(char const * name, int width, int height) : Surface(width, height), Name(name) {}
+	RecSurface(char const * name, int width, int height)
+		: Surface(width, height), Name(name), Pixels(static_cast<std::size_t>(width) * height * 2)
+	{}
 	void * Lock(int x, int y) override
 	{
 		(void)x;
 		(void)y;
 		++Locks;
-		return Pixels;
+		Recorded_Lock();
+		return Pixels.data();
 	}
 	bool Unlock() override
 	{
@@ -113,7 +129,7 @@ struct RecSurface : Surface
 		return true;
 	}
 	std::string Name;
-	char Pixels[16] = {};
+	std::vector<char> Pixels; // two bytes a pixel
 	int Locks = 0;
 	int Unlocks = 0;
 	int FillRects = 0;
@@ -128,95 +144,110 @@ struct RecMouse : WWMouseClass
 	void ShowCursor() override { Order.push_back("show"); }
 };
 
-// --- The seams ------------------------------------------------------------------
+// --- The library's stand-ins ------------------------------------------------------
 
-struct PlayCall
+// Who was playing where when a run of drawn frames began.
+struct Run
 {
-	VQAClass * Movie;
-	int End;
-	bool CannotSkip;
 	void * CurrentVQA;
 	MovieHandle * CurrentMovie;
 	RectangleStruct Area;
-	VQAClass::FrameCallback OnFrame;
 };
 
-struct SeamLog
+struct LibraryLog
 {
-	bool Accept = true;
+	// The movies opened (the names' last 31 characters, as the handle
+	// keeps them) and the volume of the last.
 	Names Opened;
 	int OpenedVolume = 0;
-	// VQAClass::Play's answers in turn (0 once they run out).
-	std::deque<int> PlayAnswers;
-	std::vector<PlayCall> Plays;
-	std::vector<void *> AdvancedWith;
-	char DoneAnswer = 0;
-	bool AdvanceAnswer = true;
-	std::vector<VQAHandle *> Closes;
-	std::vector<int> Seeks;
-	std::vector<int> LibraryPlays;
+	// The clock, TickStep ticks a reading.
+	unsigned Ticks = 0;
+	unsigned TickStep = 1;
+	// The frames drawn (at each lock of a playing movie's target), in turn.
+	std::vector<int> Drawn;
+	std::vector<Run> Runs;
+	int LockCount = 0;
+	// Escape is queued at this lock (0: never).
+	int EscapeAtLock = 0;
+	// The movies' handles given back (through Count's memory handler).
+	int HandlesFreed = 0;
 	std::vector<int> Format;
 	bool HeldDuringFormat = false;
 	int Restores = 0;
 };
 
-SeamLog Log;
+LibraryLog Log;
 
-// The movie the library opens: 200 x 100, 50 frames.
-VQAHandle TheHandle;
-
-struct Seams
+void Recorded_Lock()
 {
-	Seams()
+	++Log.LockCount;
+	auto const * const player = static_cast<VQAPlayer const *>(Game::CurrentVQA);
+	if (player != nullptr && player->Movie != nullptr && player->Movie->Handle != nullptr
+		&& player->Movie->Handle->DrawNode != nullptr) {
+		Log.Drawn.push_back(player->Movie->Handle->DrawNode->Frame);
+	}
+	if (Order.empty() || Order.back() != "draw") {
+		Order.push_back("draw");
+		Log.Runs.push_back(Run{Game::CurrentVQA, Game::CurrentMovie,
+			player != nullptr ? player->Area : RectangleStruct{-1, -1, -1, -1}});
+	}
+	if (Log.EscapeAtLock != 0 && Log.LockCount == Log.EscapeAtLock) {
+		InputManagerClass::Instance->Put(0x81B);
+	}
+}
+
+struct Library
+{
+	Library()
 	{
-		Log = SeamLog{};
-		TheHandle = VQAHandle{};
-		TheHandle.Width = 200;
-		TheHandle.Height = 100;
-		TheHandle.Frames = 50;
-		TheHandle.HeaderFrames = 50;
+		Log = LibraryLog{};
 		Order.clear();
 	}
-	Pending::Handler Open{0x7C2590, [](char const * name, VQAConfig * config, VQAHandle ** handle) -> int {
-		Log.Opened.push_back(name);
-		Log.OpenedVolume = config->Volume;
-		Order.push_back("open");
-		if (!Log.Accept) {
-			return 0;
+	Pending::Handler Clock{0x4116A0, [](VQAHandle *) -> unsigned {
+		unsigned const now = Log.Ticks;
+		Log.Ticks += Log.TickStep;
+		return now;
+	}};
+	Pending::Handler Sound{0x411820, [](VQAHandle * handle, int command, void *, int) -> int {
+		if (command == 1) {
+			Log.Opened.push_back(handle->NameTail);
+			Log.OpenedVolume = handle->Config.Volume;
+			Order.push_back("open");
 		}
-		*handle = &TheHandle;
-		return -1;
-	}};
-	Pending::Handler Close{0x7C2C60, [](VQAHandle * handle) {
-		Log.Closes.push_back(handle);
-		Order.push_back("close");
-	}};
-	Pending::Handler Seek{0x7C30D0, [](VQAHandle *, int frame, int) -> int {
-		Log.Seeks.push_back(frame);
 		return 0;
-	}};
-	Pending::Handler LibraryPlay{0x7C2D00, [](VQAHandle *, int mode, int) -> int {
-		Log.LibraryPlays.push_back(mode);
-		return 0;
-	}};
-	Pending::Handler Play{0x759940, [](VQAClass * movie, int end, bool cannotSkip) -> int {
-		auto const * const player = static_cast<VQAPlayer const *>(Game::CurrentVQA);
-		Log.Plays.push_back(PlayCall{movie, end, cannotSkip, Game::CurrentVQA, Game::CurrentMovie,
-			player != nullptr ? player->Area : RectangleStruct{-1, -1, -1, -1}, movie->OnFrame});
-		Order.push_back("play");
-		if (Log.PlayAnswers.empty()) {
-			return 0;
-		}
-		int const answer = Log.PlayAnswers.front();
-		Log.PlayAnswers.pop_front();
-		return answer;
-	}};
-	Pending::Handler Advance{0x759C30, [](VQAClass *, char * done) -> bool {
-		Log.AdvancedWith.push_back(Game::CurrentVQA);
-		*done = Log.DoneAnswer;
-		return Log.AdvanceAnswer;
 	}};
 };
+
+// The movie's memory handler, counting the handle given back.
+void * CountingMemory(VQAHandle * handle, int command, void * block, int size)
+{
+	if (command == 3 && block == handle) {
+		++Log.HandlesFreed;
+	}
+	return VQAClass::Memory(handle, command, block, size);
+}
+
+// The player's movie handle counted when it is given back.
+void Count(VQAPlayer * player)
+{
+	player->Movie->Handle->Config.MemoryHandler = &CountingMemory;
+}
+
+// Frames `first` .. `last`.
+std::vector<int> Frames(int first, int last)
+{
+	std::vector<int> frames;
+	for (int f = first; f <= last; ++f) {
+		frames.push_back(f);
+	}
+	return frames;
+}
+
+std::vector<int> operator+(std::vector<int> a, std::vector<int> const & b)
+{
+	a.insert(a.end(), b.begin(), b.end());
+	return a;
+}
 
 // The primary buffer (Audio::SetPrimaryFormat 0x40A7C0 and
 // RestorePrimaryFormat 0x40A850 set its format): 44,100 Hz is the movie's
@@ -443,9 +474,17 @@ struct Scope
 	int SavedRadarY = RadarClass::Instance.unknown_11F4;
 };
 
-// The movie files: a VQA movie and a Bink one.
+// The movie files: VQA movies (200 x 100, 50 frames; the same 16-bit;
+// 15 frames each below, at and above 320 x 200; one that is not a movie)
+// and a Bink one; and an archive holding the first VQA movie.
 char const ClipName[] = "w15mclip.VQA";
+char const DeepName[] = "w15mdeep.VQA";
+char const SmallName[] = "w15msmall.VQA";
+char const FullName[] = "w15mfull.VQA";
+char const WideName[] = "w15mwide.VQA";
+char const BadName[] = "w15mbad.VQA";
 char const SideName[] = "w15mside.BIK";
+char const ArchiveName[] = "w15mclip.mix";
 
 void WriteFile(char const * name)
 {
@@ -459,81 +498,111 @@ void WriteFile(char const * name)
 	std::fclose(file);
 }
 
+void WriteMovie(char const * name, W16m::Movie movie)
+{
+	if (!W16m::WriteMovie(name, movie.Build())) {
+		std::printf("FAIL cannot write %s\n", name);
+		++failures;
+	}
+}
+
+int Id(char const * upperName)
+{
+	CRCEngine crc;
+	return static_cast<int>(crc(upperName, static_cast<int>(std::strlen(upperName))));
+}
+
 // --- 0x5BFAA0, 0x5C01F0, 0x5BFF00 ---------------------------------------------------
 
 void TestCreate()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	RecSurface surface("target", 640, 400);
 	RectangleStruct const none{0, 0, 0, 0};
 	Check("create: no file", VQAPlayer::Create("w15mnone.vqa", &surface, none, none, 0xFF, 0) == nullptr
 		&& Log.Opened.empty());
-	// The library refuses: null (the player and its movie deleted).
-	Log.Accept = false;
-	Check("create: refused", VQAPlayer::Create(ClipName, &surface, none, none, 0xFF, 0) == nullptr
-		&& Log.Opened == Names{ClipName});
+	// The library refuses a file that is not a movie: null (the player and
+	// its movie deleted).
+	Check("create: refused", VQAPlayer::Create(BadName, &surface, none, none, 0xFF, 0) == nullptr && Log.Opened.empty());
 	Check("create: no sound device, option 3", VQAClass::Option(3));
 
 	// Accepted: the whole picture centred on the surface, (640 - 200) / 2 =
-	// 220 across and (400 - 100) / 2 = 150 down.
-	Log.Accept = true;
-	TheHandle.ColorMode = 4;
-	VQAPlayer * const player = VQAPlayer::Create(ClipName, &surface, none, none, 0x80, 1);
+	// 220 across and (400 - 100) / 2 = 150 down. The 16-bit movie (colour
+	// mode 4).
+	VQAPlayer * const player = VQAPlayer::Create(DeepName, &surface, none, none, 0x80, 1);
 	Check("create: made", player != nullptr);
 	if (player == nullptr) {
 		return;
 	}
 	VQAClass * const movie = player->Movie;
-	Check("create: the movie opened", movie->Handle == &TheHandle && movie->IsOpen && Log.OpenedVolume == 0x80
-		&& movie->Flags == 0 && movie->Config.StreamHandler == &VQAClass::FileStream);
+	VQAHandle * const handle = movie->Handle;
+	Count(player);
+	Check("create: the movie opened", handle != nullptr && movie->IsOpen && Log.Opened == Names{DeepName}
+		&& Log.OpenedVolume == 0x80 && movie->Flags == 0 && movie->Config.StreamHandler == &VQAClass::FileStream);
 	Check("create: the callbacks", movie->Lock == &VQAPlayer::LockTarget && movie->Unlock == &VQAPlayer::UnlockTarget
 		&& movie->OnFrame == &VQAPlayer::FlipFrame);
 	Check("create: source and area", Same(player->Source, 0, 0, 200, 100) && Same(player->Area, 220, 150, 200, 100));
-	Check("create: 16-bit, the display's pixel format", movie->PixelFormat == 2);
+	Check("create: 16-bit, the display's pixel format", movie->GetColorMode() == 4 && movie->PixelFormat == 2);
 	// The pitch 1280 over two bytes: 640 across, 400 down, at (0, 0).
-	Check("create: the draw buffer", movie->DrawWidth == 640 && movie->DrawHeight == 400 && TheHandle.DrawWidth == 640
-		&& TheHandle.DrawHeight == 400 && TheHandle.DrawX == 0 && TheHandle.DrawY == 0);
+	Check("create: the draw buffer", movie->DrawWidth == 640 && movie->DrawHeight == 400 && handle->DrawWidth == 640
+		&& handle->DrawHeight == 400 && handle->DrawX == 0 && handle->DrawY == 0);
 	// No subtitles file: subtitles without lines.
 	Check("create: the subtitles", player->Subtitles != nullptr && player->Subtitles->Lines == nullptr
 		&& movie->Subtitles == player->Subtitles);
 	Check("create: the rest", player->Target == &surface && player->Opened && player->Unknown04 == -1
 		&& player->LoopCount == 1 && player->Mode == 0 && player->Marker == 0);
-	// The destructor: the movie closed, the subtitles freed.
+	// The destructor: the movie closed (its handle given back), the
+	// subtitles freed.
 	delete player;
-	Check("unmake: closed", Log.Closes == std::vector<VQAHandle *>{&TheHandle});
+	Check("unmake: closed", Log.HandlesFreed == 1);
 
-	// From an archive (option 0), flag 2 (the int at 0xABF3FC), with a
-	// sound device (option 3 stays clear); the source cut to the picture,
-	// (50, 20, 300, 300) to (50, 20, 150, 80); the surface cut to the area
-	// (600, -10, 100, 100): from x 600, 640 - 600 = 40 across, from y 0,
-	// -10 + 100 = 90 down.
+	// From an archive (option 0; the movie 2 bytes into the archive's
+	// file), flag 2 (the int at 0xABF3FC), with a sound device (option 3
+	// stays clear); the source cut to the picture, (50, 20, 300, 300) to
+	// (50, 20, 150, 80); the surface cut to the area (600, -10, 100, 100):
+	// from x 600, 640 - 600 = 40 across, from y 0, -10 + 100 = 90 down.
+	W16m::ByteList bytes = {'a', 'b'};
+	W16m::ByteList const clip = W16m::Blank(200, 100, 50).Build();
+	bytes.insert(bytes.end(), clip.begin(), clip.end());
+	W16m::WriteMovie(ArchiveName, bytes);
+	MixHeaderData header{Id("W15MCLIP.VQA"), 0, static_cast<int>(clip.size())};
+	MixFileClass archive;
+	archive.FileName = ArchiveName;
+	archive.CountFiles = 1;
+	archive.Headers = &header;
+	archive.FileStartOffset = 2;
+	MixFileClass::MIXes.AddTail(&archive);
 	VQAClass::ClearOptions();
 	VQAClass::SetOption(0);
 	VQAPlayer::UnknownABF3FC = 1;
 	static int device;
 	Audio::Device = reinterpret_cast<AudioDeviceTag *>(&device);
-	TheHandle.ColorMode = 0;
 	VQAPlayer * const other = VQAPlayer::Create(ClipName, &surface, RectangleStruct{50, 20, 300, 300},
 		RectangleStruct{600, -10, 100, 100}, 0xFF, 0);
 	Audio::Device = nullptr;
 	VQAPlayer::UnknownABF3FC = 0;
 	if (other == nullptr) {
 		Check("create: made again", false);
-		return;
+	} else {
+		Count(other);
+		Check("create: flags 1 and 2", other->Movie->Flags == 3 && other->Movie->Config.StreamHandler == &VQAClass::MixStream
+			&& !VQAClass::Option(3) && Log.Opened.size() == 2 && Log.Opened[1] == ClipName);
+		Check("create: no frame callback", other->Movie->OnFrame == nullptr);
+		Check("create: the rectangles cut", Same(other->Source, 50, 20, 150, 80) && Same(other->Area, 600, 0, 40, 90));
+		Check("create: 8-bit, no pixel format", other->Movie->PixelFormat == -1);
+		// Free: the movie closed and deleted, the subtitles freed, all nulled.
+		VQAPlayer::Free(other);
+		Check("free: freed", other->Movie == nullptr && other->Subtitles == nullptr && !other->Opened
+			&& Log.HandlesFreed == 2);
+		VQAPlayer::Free(nullptr);
+		delete other;
+		Check("free: nothing more", Log.HandlesFreed == 2);
 	}
-	Check("create: flags 1 and 2", other->Movie->Flags == 3 && other->Movie->Config.StreamHandler == &VQAClass::MixStream
-		&& !VQAClass::Option(3));
-	Check("create: no frame callback", other->Movie->OnFrame == nullptr);
-	Check("create: the rectangles cut", Same(other->Source, 50, 20, 150, 80) && Same(other->Area, 600, 0, 40, 90));
-	Check("create: 8-bit, no pixel format", other->Movie->PixelFormat == -1);
-	// Free: the movie closed and deleted, the subtitles freed, all nulled.
-	VQAPlayer::Free(other);
-	Check("free: freed", other->Movie == nullptr && other->Subtitles == nullptr && !other->Opened
-		&& Log.Closes.size() == 2);
-	VQAPlayer::Free(nullptr);
-	delete other;
-	Check("free: nothing more", Log.Closes.size() == 2);
+	archive.Unlink();
+	archive.FileName = nullptr;
+	archive.Headers = nullptr;
+	std::remove(ArchiveName);
 }
 
 // --- 0x5BFF60, 0x5C0080 -----------------------------------------------------------
@@ -541,7 +610,7 @@ void TestCreate()
 void TestPlay()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	RecSurface surface("target", 640, 400);
 	RectangleStruct const none{0, 0, 0, 0};
 	VQAPlayer * const player = VQAPlayer::Create(ClipName, &surface, none, none, 0xFF, 0);
@@ -549,82 +618,96 @@ void TestPlay()
 		Check("play: made", false);
 		return;
 	}
-	// Once through, the mouse hidden meanwhile, the player CurrentVQA.
+	VQAHandle * const handle = player->Movie->Handle;
+	// Once through (frames 0 .. 49), the mouse hidden meanwhile, the player
+	// CurrentVQA.
 	player->Opened = false;
 	Order.clear();
 	player->Play(true, -1, true);
-	Check("play: once", Log.Plays.size() == 1 && Log.Plays[0].Movie == player->Movie && Log.Plays[0].End == -1
-		&& Log.Plays[0].CannotSkip && Log.Plays[0].CurrentVQA == player);
-	Check("play: the mouse hidden meanwhile", Order == Names{"hide", "play", "show"});
-	Check("play: reset after, opened, CurrentVQA cleared", TheHandle.Marker == -1 && TheHandle.StopFrame == 49
-		&& player->Opened && Game::CurrentVQA == nullptr && Log.Seeks.empty());
+	Check("play: once", Log.Drawn == Frames(0, 49) && Log.Runs.size() == 1 && Log.Runs[0].CurrentVQA == player);
+	Check("play: the mouse hidden meanwhile", Order == Names{"hide", "draw", "show"});
+	// The movie reset after.
+	Check("play: reset after, opened, CurrentVQA cleared", handle->Marker == -1 && handle->StopFrame == 49
+		&& player->Opened && Game::CurrentVQA == nullptr && player->Movie->CurrentFrame == 50);
 	// Another playing: nothing.
 	static int another;
 	Game::CurrentVQA = &another;
 	player->Play(false, -1, false);
-	Check("play: another playing", Log.Plays.size() == 1 && Game::CurrentVQA == &another);
+	Check("play: another playing", Log.Drawn.size() == 50 && Game::CurrentVQA == &another);
 	Game::CurrentVQA = nullptr;
-	// Option 2, mode 2: a seek to frame 5, frames to 40, twice; the second
-	// time the movie is at 5 already.
+	// Option 2, mode 2: a seek to frame 5, frames to 40, twice (the movie
+	// at 41 after the first, so the seek again).
 	VQAClass::SetOption(2);
 	player->Mode = 2;
 	player->UseRange = 1;
 	player->StartFrame = 5;
 	player->EndFrame = 40;
 	player->LoopCount = 2;
-	Order.clear();
+	Log.Drawn.clear();
 	player->Play(false, -1, false);
-	Check("play: 5 to 40 twice", Log.Plays.size() == 3 && Log.Plays[1].End == 40 && Log.Plays[2].End == 40
-		&& Log.Seeks == std::vector<int>{5} && Order == Names{"play", "play"});
-	// Mode 1, a marker (frames 12 .. 30): queued before the play; nothing
-	// loops yet, so the library seeks to its start. One play whatever the
+	Check("play: 5 to 40 twice", Log.Drawn == Frames(5, 40) + Frames(5, 40) && player->Movie->CurrentFrame == 41);
+	// Mode 1, a marker (frames 12 .. 30): asked before the play; nothing
+	// loops yet, so the library seeks to its start (its stop, 30, then
+	// moved to the last frame by the movie's play). One play whatever the
 	// count.
 	VQAMarker markers[2] = {{3, 9}, {12, 30}};
-	TheHandle.Markers = markers;
-	TheHandle.MarkerCount = 2;
+	handle->Markers = markers;
+	handle->MarkerCount = 2;
 	player->Mode = 1;
 	player->UseRange = 0;
 	player->Marker = 1;
 	player->StartFrame = 0;
 	player->EndFrame = -1;
 	player->LoopCount = 4;
-	Log.Seeks.clear();
+	Log.Drawn.clear();
 	player->Play(false, -1, false);
-	Check("play: the marker queued, once", Log.Plays.size() == 4 && Log.Plays[3].End == -1
-		&& Log.Seeks == std::vector<int>{12});
-	// Mode 1, a range: queued (the library's mode 0), then a seek to the
-	// start frame.
+	Check("play: the marker's start, once", Log.Drawn == Frames(12, 49) && handle->Marker == -1);
+	// Mode 1, a range (7 .. 20): handed to the library (its mode 0), then
+	// the seek to the start frame and the play to the end frame.
 	player->UseRange = 1;
 	player->StartFrame = 7;
 	player->EndFrame = 20;
-	Log.Seeks.clear();
+	Log.Drawn.clear();
 	player->Play(false, -1, false);
-	Check("play: the range queued", Log.Plays.size() == 5 && Log.Plays[4].End == 20 && Log.Seeks == std::vector<int>{7}
-		&& TheHandle.Marker == -1);
-	// Forever (a negative count) until Escape (Play's 1).
-	player->Mode = 0;
+	Check("play: the range", Log.Drawn == Frames(7, 20) && handle->Marker == -1);
+	handle->Markers = nullptr;
+	handle->MarkerCount = 0;
+	// Forever (a negative count) until Escape (the movie's play answers
+	// 1): mode 2 seeks to the start each time; Escape comes with the 101st
+	// frame drawn.
+	player->Mode = 2;
 	player->StartFrame = 0;
 	player->EndFrame = -1;
 	player->LoopCount = -1;
-	Log.PlayAnswers = {0, 0, 1};
+	Log.Drawn.clear();
+	Log.EscapeAtLock = Log.LockCount + 101;
 	player->Play(false, -1, false);
-	Check("play: until Escape", Log.Plays.size() == 8);
-	// Without option 2 the player's frames and count are not read: once.
+	Check("play: until Escape", Log.Drawn == Frames(0, 49) + Frames(0, 49) + Frames(0, 0));
+	Log.EscapeAtLock = 0;
+	// Without option 2 the player's frames and count are not read: from 0
+	// (mode 2), once.
 	VQAClass::ClearOptions();
 	player->LoopCount = 5;
+	Log.Drawn.clear();
 	player->Play(false, -1, false);
-	Check("play: option 2 clear, once", Log.Plays.size() == 9);
+	Check("play: option 2 clear, once", Log.Drawn == Frames(0, 49));
 
-	// The next frame, the player CurrentVQA meanwhile.
-	Log.DoneAnswer = 1;
-	char done = 0;
-	Check("advance: the movie's answer", player->AdvanceFrame(&done) && done == 1
-		&& Log.AdvancedWith == std::vector<void *>{player} && Game::CurrentVQA == nullptr);
+	// The next frame, the player CurrentVQA meanwhile: from frame 0, the
+	// clock stopped.
+	Log.TickStep = 0;
+	player->Movie->GoToFrame(0);
+	Log.Drawn.clear();
+	Log.Runs.clear();
+	Order.clear();
+	char done = 9;
+	Check("advance: a frame", player->AdvanceFrame(&done) && done == 0 && Log.Drawn == Frames(0, 0)
+		&& Log.Runs.size() == 1 && Log.Runs[0].CurrentVQA == player && Game::CurrentVQA == nullptr);
 	Game::CurrentVQA = &another;
-	Check("advance: another playing", !player->AdvanceFrame(&done) && Log.AdvancedWith.size() == 1);
+	Check("advance: another playing", !player->AdvanceFrame(&done) && Log.Drawn.size() == 1);
 	Game::CurrentVQA = nullptr;
-	Log.AdvanceAnswer = false;
-	Check("advance: false passed on", !player->AdvanceFrame(&done) && Log.AdvancedWith.size() == 2);
+	// Too early (frame 1 is due four ticks after frame 0): false, not done.
+	Check("advance: false passed on", !player->AdvanceFrame(&done) && done == 0 && Log.Drawn.size() == 1);
+	Log.TickStep = 1;
 
 	// The movie's callbacks (not ledger functions): the target locked and
 	// the movie pointed at it from Source's corner, unlocked; the frame
@@ -632,10 +715,14 @@ void TestPlay()
 	player->Source = RectangleStruct{30, 10, 100, 50};
 	player->Area = RectangleStruct{200, 120, 100, 50};
 	Game::CurrentVQA = player;
-	Check("lock: the target", VQAPlayer::LockTarget() == surface.Pixels && surface.Locks == 1 && TheHandle.DrawX == 30
-		&& TheHandle.DrawY == 10);
+	int const locks = surface.Locks;
+	int const unlocks = surface.Unlocks;
+	TheHidden.Blits.clear();
+	ThePrimary.Blits.clear();
+	Check("lock: the target", VQAPlayer::LockTarget() == surface.Pixels.data() && surface.Locks == locks + 1
+		&& handle->DrawX == 30 && handle->DrawY == 10);
 	VQAPlayer::UnlockTarget();
-	Check("unlock: the target", surface.Unlocks == 1);
+	Check("unlock: the target", surface.Unlocks == unlocks + 1);
 	VQAPlayer::FlipFrame();
 	Check("flip: to the hidden surface", TheHidden.Blits.size() == 1 && Same(TheHidden.Blits[0].To, 30, 10, 100, 50)
 		&& TheHidden.Blits[0].Source == &surface && Same(TheHidden.Blits[0].From, 30, 10, 100, 50)
@@ -655,7 +742,7 @@ void TestPlay()
 void TestVQHandle()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	RecSurface surface("target", 640, 400);
 	RectangleStruct const none{0, 0, 0, 0};
 	VQAPlayer * const player = VQAPlayer::Create(ClipName, &surface, none, none, 0xFF, 0);
@@ -663,48 +750,60 @@ void TestVQHandle()
 		Check("handle: made", false);
 		return;
 	}
+	Count(player);
+	VQAHandle * const library_handle = player->Movie->Handle;
 	VQMovieHandle * const handle = new VQMovieHandle(player);
 	MovieHandle & movie = *handle;
 	Check("handle: the movie's size", movie.Width == 200 && movie.Height == 100 && movie.Player == player
 		&& !handle->Done);
-	// The next frame (VQAPlayer::AdvanceFrame), Done from the movie.
-	Log.DoneAnswer = 1;
-	Check("advance: a frame", movie.AdvanceFrame() && Log.AdvancedWith == std::vector<void *>{player});
-	Check("frames left: done", movie.FramesLeft());
+	// The next frame (VQAPlayer::AdvanceFrame): frame 0; Done from the
+	// movie: not yet.
+	Check("advance: a frame", movie.AdvanceFrame() && Log.Drawn == Frames(0, 0) && Log.Runs[0].CurrentVQA == player);
+	Check("frames left: not yet", !movie.FramesLeft());
 	player->Movie->Paused = true;
-	Check("advance: paused", !movie.AdvanceFrame() && Log.AdvancedWith.size() == 1);
+	Check("advance: paused", !movie.AdvanceFrame() && Log.Drawn.size() == 1);
 	player->Movie->Paused = false;
 	player->Opened = false;
-	Check("advance: not opened", !movie.AdvanceFrame() && Log.AdvancedWith.size() == 1);
+	Check("advance: not opened", !movie.AdvanceFrame() && Log.Drawn.size() == 1);
 	player->Opened = true;
 	Check("waiting: never", !movie.Waiting());
-	// The low byte decides.
+	// The low byte decides; the library paused (0x40).
 	movie.Pause(1);
-	Check("pause: the library's pause", player->Movie->Paused && Log.LibraryPlays == std::vector<int>{2});
+	Check("pause: the library's pause", player->Movie->Paused && (library_handle->Flags & 0x40) != 0);
 	movie.Pause(0x100);
-	Check("pause: 0x100 resumes", !player->Movie->Paused && Log.LibraryPlays.size() == 1);
-	// Played through with this handle CurrentMovie, the mouse hidden.
-	// (The subtitles' next line set to 5: the reset rewinds them.)
+	Check("pause: 0x100 resumes", !player->Movie->Paused);
+	// Played through with this handle CurrentMovie, the mouse hidden: the
+	// library resumes after frame 0, frames 1 .. 49. (The subtitles' next
+	// line set to 5: the reset after rewinds them.)
 	Order.clear();
+	Log.Runs.clear();
 	player->Subtitles->NextLine = 5;
 	movie.Stop();
-	Check("stop: played", Log.Plays.size() == 1 && Log.Plays[0].CurrentMovie == handle
-		&& Log.Plays[0].CurrentVQA == player && !Log.Plays[0].CannotSkip && Log.Plays[0].End == -1
-		&& Game::CurrentMovie == nullptr && Order == Names{"hide", "play", "show"}
+	Check("stop: played", Log.Drawn == Frames(0, 49) && Log.Runs.size() == 1 && Log.Runs[0].CurrentMovie == handle
+		&& Log.Runs[0].CurrentVQA == player && Game::CurrentMovie == nullptr && Order == Names{"hide", "draw", "show"}
 		&& player->Subtitles->NextLine == 0);
 	movie.SetPosition(7, 9);
 	Check("position: the source moved, the area the same", Same(player->Source, 7, 9, 200, 100)
 		&& Same(player->Area, 7, 9, 200, 100));
 	// Reset (the subtitles rewound), then the seek.
-	TheHandle.Marker = 3;
+	library_handle->Marker = 3;
 	player->Subtitles->NextLine = 5;
 	movie.SeekToFrame(12);
-	Check("seek: reset, then moved", TheHandle.Marker == -1 && player->Subtitles->NextLine == 0
-		&& Log.Seeks == std::vector<int>{12} && player->Movie->CurrentFrame == 12);
+	Check("seek: reset, then moved", library_handle->Marker == -1 && player->Subtitles->NextLine == 0
+		&& library_handle->DrawNode->Frame == 12 && player->Movie->CurrentFrame == 12);
+	// From frame 12 to the end (the clock moving) Done comes: frames 12 ..
+	// 49 drawn, then the end.
+	Log.Drawn.clear();
+	for (int i = 0; i < 1000 && !movie.FramesLeft(); ++i) {
+		movie.AdvanceFrame();
+	}
+	Check("frames left: done at the end", movie.FramesLeft() && Log.Drawn == Frames(12, 49));
 	movie.InitSubtitles(&LineCallback);
 	Check("subtitles: the callback", player->Subtitles->Callback == &LineCallback);
 	Check("timing: 0x21", movie.Timing() == 0x21);
 	// Blit: nothing while no VQA movie plays.
+	TheAlternate.Fills.clear();
+	ThePrimary.Blits.clear();
 	movie.Blit();
 	Check("blit: none playing", TheAlternate.Fills.empty() && ThePrimary.Blits.empty());
 	Game::CurrentVQA = player;
@@ -731,21 +830,21 @@ void TestVQHandle()
 	// Without a player, or without its movie, Pause does nothing.
 	VQMovieHandle * const stray = new VQMovieHandle(player);
 	stray->Player = nullptr;
+	library_handle->Flags &= ~0x40u;
 	stray->Pause(1);
-	Check("pause: no player", Log.LibraryPlays.size() == 1);
+	Check("pause: no player", !player->Movie->Paused && (library_handle->Flags & 0x40) == 0);
 	delete static_cast<MovieHandle *>(stray);
 	VQMovieHandle * const emptied = new VQMovieHandle(player);
 	// The destructor: the player freed (closed, its subtitles freed), not
 	// deleted.
 	delete static_cast<MovieHandle *>(handle);
-	Check("unmake: freed", Log.Closes.size() == 1 && player->Subtitles == nullptr && player->Movie == nullptr
+	Check("unmake: freed", Log.HandlesFreed == 1 && player->Subtitles == nullptr && player->Movie == nullptr
 		&& !player->Opened);
 	// Without subtitles the callback goes nowhere (deliberate guard).
 	emptied->InitSubtitles(&LineCallback);
 	emptied->Pause(1);
-	Check("pause: no movie", Log.LibraryPlays.size() == 1);
 	delete static_cast<MovieHandle *>(emptied); // VQAPlayer::Free again: nothing left
-	Check("unmake: nothing left to free", Log.Closes.size() == 1);
+	Check("unmake: nothing left to free", Log.HandlesFreed == 1);
 	delete player;
 }
 
@@ -754,7 +853,7 @@ void TestVQHandle()
 void TestBinkHandle()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	InstallBink();
 	// The Bink player asks Bink the primary surface's pixel format; none
 	// here.
@@ -821,7 +920,7 @@ void TestBinkHandle()
 void TestInitMovieHandle()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	InstallBink();
 	DSurface::Primary = nullptr;
 	RecSurface surface("target", 640, 400);
@@ -857,17 +956,28 @@ void TestInitMovieHandle()
 	} else {
 		Check("make: placed", false);
 	}
-	// The library refuses: null.
-	Log.Accept = false;
-	Check("make: refused", OwnerDraw::InitMovieHandle("w15mclip", &surface, nullptr) == nullptr && Log.Opened.size() == 3);
+	// The library refuses a file that is not a movie: null.
+	Check("make: refused", OwnerDraw::InitMovieHandle("w15mbad", &surface, nullptr) == nullptr && Log.Opened.size() == 2);
 }
 
 // --- 0x5BED40 ---------------------------------------------------------------------
 
+// The blits to the screen at `area` from the hidden surface (FlipFrame's).
+int Flips(RectangleStruct const & area)
+{
+	int count = 0;
+	for (Blit const & blit : ThePrimary.Blits) {
+		if (blit.Source == &TheHidden && Same(blit.To, area.X, area.Y, area.Width, area.Height)) {
+			++count;
+		}
+	}
+	return count;
+}
+
 void TestPlayMovie()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	// The sound: the primary buffer, and a device (no channels) mixing at
 	// 22,050 Hz, two channels of two bytes, whose format comes back.
 	FakePrimary primaryBuffer;
@@ -901,62 +1011,58 @@ void TestPlayMovie()
 	Game::PlayMovie("w15mside", -1, 2, 0, 2, 0);
 	Check("movie: Bink, 2 and 2", Order == Names{"hide", "fill hidden", "format", "restore", "show"});
 
-	// A VQA movie below 320 x 200 both ways: made and freed, not played.
+	// A VQA movie below 320 x 200 both ways (319 x 199): made and freed,
+	// not played.
 	Order.clear();
-	TheHandle.Width = 0x13F;
-	TheHandle.Height = 0xC7;
-	Game::PlayMovie("w15mclip", -1, 1, 1, 1, 0);
-	Check("movie: VQA too small", Order == Names{"open", "close"} && Log.Plays.empty());
+	Game::PlayMovie("w15msmall", -1, 1, 1, 1, 0);
+	Check("movie: VQA too small", Order == Names{"open"} && Log.Opened == Names{SmallName} && Log.Drawn.empty());
 	// The voice volume 0.5 times 255.0 = 127.5, chopped.
 	Check("movie: the voice volume", Log.OpenedVolume == 127);
-	// 320 x 200 on the alternate surface (640 x 400): centred at (160, 100).
-	// The mouse is hidden by PlayMovie and again by the player's Play.
+	// 320 x 200 (15 frames) on the alternate surface (640 x 400): centred
+	// at (160, 100). The mouse is hidden by PlayMovie and again by the
+	// player's Play; each frame flipped to the screen there.
 	Order.clear();
-	TheHandle.Width = 0x140;
-	TheHandle.Height = 0xC8;
-	Game::PlayMovie("w15mclip", -1, 1, 1, 1, 0);
-	Check("movie: VQA", Order == Names{"open", "hide", "fill hidden", "format", "hide", "play", "show", "restore", "close",
+	Log.Runs.clear();
+	ThePrimary.Blits.clear();
+	Game::PlayMovie("w15mfull", -1, 1, 1, 1, 0);
+	Check("movie: VQA", Order == Names{"open", "hide", "fill hidden", "format", "hide", "draw", "show", "restore",
 		"fill hidden", "show"});
-	Check("movie: played full screen", Log.Plays.size() == 1 && Log.Plays[0].End == -1 && !Log.Plays[0].CannotSkip
-		&& Log.Plays[0].CurrentVQA != nullptr && Same(Log.Plays[0].Area, 160, 100, 320, 200)
-		&& Log.Plays[0].OnFrame == &VQAPlayer::FlipFrame && Game::CurrentVQA == nullptr);
+	RectangleStruct const centred{160, 100, 320, 200};
+	Check("movie: played full screen", Log.Drawn == Frames(0, 14) && Log.Runs.size() == 1
+		&& Log.Runs[0].CurrentVQA != nullptr && Same(Log.Runs[0].Area, 160, 100, 320, 200) && Flips(centred) == 15
+		&& Game::CurrentVQA == nullptr);
 	// Stretched in an 800 x 600 window: 800 / 320 = 2.5, 200 * 2.5 = 500
 	// down, (600 - 500) / 2 = 50 from the top.
 	Game::CanStretchBlit = true;
 	GameOptionsClass::Instance.StretchMovies = true;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
-	Game::PlayMovie("w15mclip", -1, 0, 1, 0, 0);
-	Check("movie: stretched", Log.Plays.size() == 2 && Same(Log.Plays[1].Area, 0, 50, 800, 500));
+	Game::PlayMovie("w15mfull", -1, 0, 1, 0, 0);
+	Check("movie: stretched", Log.Runs.size() == 2 && Same(Log.Runs[1].Area, 0, 50, 800, 500));
 	// 336 x 210 in 1024 x 768: 1024 / 336 chopped, times 210 chopped is
 	// just below 640 (the model: 639.9999999999999), 639 down; (768 - 639)
 	// / 2 = 64.
-	TheHandle.Width = 336;
-	TheHandle.Height = 210;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 1024, 768};
-	Game::PlayMovie("w15mclip", -1, 0, 1, 0, 0);
-	Check("movie: stretched, chopped", Log.Plays.size() == 3 && Same(Log.Plays[2].Area, 0, 64, 1024, 639));
+	Game::PlayMovie("w15mwide", -1, 0, 1, 0, 0);
+	Check("movie: stretched, chopped", Log.Runs.size() == 3 && Same(Log.Runs[2].Area, 0, 64, 1024, 639));
 	// Not asked (the fourth argument not 1), not allowed by the options, not
 	// smaller than the window, or no stretching blit: centred.
-	TheHandle.Width = 0x140;
-	TheHandle.Height = 0xC8;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
-	Game::PlayMovie("w15mclip", -1, 0, 2, 0, 0);
+	Game::PlayMovie("w15mfull", -1, 0, 2, 0, 0);
 	GameOptionsClass::Instance.StretchMovies = false;
-	Game::PlayMovie("w15mclip", -1, 0, 1, 0, 0);
+	Game::PlayMovie("w15mfull", -1, 0, 1, 0, 0);
 	GameOptionsClass::Instance.StretchMovies = true;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 320, 600};
-	Game::PlayMovie("w15mclip", -1, 0, 1, 0, 0);
+	Game::PlayMovie("w15mfull", -1, 0, 1, 0, 0);
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
 	Game::CanStretchBlit = false;
-	Game::PlayMovie("w15mclip", -1, 0, 1, 0, 0);
-	Check("movie: not stretched", Log.Plays.size() == 7 && Same(Log.Plays[3].Area, 160, 100, 320, 200)
-		&& Same(Log.Plays[4].Area, 160, 100, 320, 200) && Same(Log.Plays[5].Area, 160, 100, 320, 200)
-		&& Same(Log.Plays[6].Area, 160, 100, 320, 200));
-	// The library refuses: nothing more.
-	Log.Accept = false;
+	Game::PlayMovie("w15mfull", -1, 0, 1, 0, 0);
+	Check("movie: not stretched", Log.Runs.size() == 7 && Same(Log.Runs[3].Area, 160, 100, 320, 200)
+		&& Same(Log.Runs[4].Area, 160, 100, 320, 200) && Same(Log.Runs[5].Area, 160, 100, 320, 200)
+		&& Same(Log.Runs[6].Area, 160, 100, 320, 200));
+	// The library refuses a file that is not a movie: nothing more.
 	Order.clear();
-	Game::PlayMovie("w15mclip", -1, 1, 1, 1, 0);
-	Check("movie: VQA refused", Order == Names{"open"});
+	Game::PlayMovie("w15mbad", -1, 1, 1, 1, 0);
+	Check("movie: VQA refused", Order.empty());
 	// The device's format back: 2 x 2 = 4 bytes a block, 4 x 22,050 =
 	// 88,200 a second, 2 x 8 = 16 bits; each format change stops the
 	// buffer and plays it again, looping.
@@ -973,7 +1079,7 @@ void TestPlayMovie()
 void TestSidebarMovie()
 {
 	Scope scope;
-	Seams seams;
+	Library library;
 	Check("sidebar: no movies yet", Game::InGameMovies.Count == 0);
 	MovieInfo::Array.AddItem("w15mnone");
 	MovieInfo::Array.AddItem("w15mclip");
@@ -1002,7 +1108,8 @@ void TestSidebarMovie()
 		Check("sidebar: pausing", movie->State);
 	}
 	Game::PlayMovieInSidebar(1, false);
-	Check("sidebar: a second, not pausing", Game::InGameMovies.Count == 2 && !Game::InGameMovies.Items[1]->State);
+	Check("sidebar: a second, not pausing", Game::InGameMovies.Count == 2 && !Game::InGameMovies.Items[1]->State
+		&& Log.Opened.size() == 2);
 	for (int i = 0; i < Game::InGameMovies.Count; ++i) {
 		MovieHandle * const movie = Game::InGameMovies.Items[i];
 		auto * const player = static_cast<VQAPlayer *>(movie->Player);
@@ -1017,7 +1124,12 @@ void TestSidebarMovie()
 
 int main()
 {
-	WriteFile(ClipName);
+	WriteMovie(ClipName, W16m::Blank(200, 100, 50));
+	WriteMovie(DeepName, W16m::Blank(200, 100, 50, 4));
+	WriteMovie(SmallName, W16m::Blank(0x13F, 0xC7, 15));
+	WriteMovie(FullName, W16m::Blank(0x140, 0xC8, 15));
+	WriteMovie(WideName, W16m::Blank(336, 210, 15));
+	WriteFile(BadName);
 	WriteFile(SideName);
 	// VERIFIES 0x5BFAA0
 	// VERIFIES 0x5C01F0
@@ -1056,8 +1168,9 @@ int main()
 	TestPlayMovie();
 	// VERIFIES 0x5BF390
 	TestSidebarMovie();
-	std::remove(ClipName);
-	std::remove(SideName);
+	for (char const * name : {ClipName, DeepName, SmallName, FullName, WideName, BadName, SideName}) {
+		std::remove(name);
+	}
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

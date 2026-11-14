@@ -1066,7 +1066,7 @@ DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadType
 
 
 // gamemd 0x417CA0 AircraftClass::ClickedMission(Mission, ObjectClass *, CellClass *, CellClass *)
-bool AircraftClass::ClickedMission(Mission mission, AbstractClass * target, CellClass * targetCell, CellClass * nearestCell)
+bool AircraftClass::ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell)
 {
 	return TechnoClass::ClickedMission(mission, target, targetCell, nearestCell); // 0x6FFBE0
 }

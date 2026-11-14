@@ -59,6 +59,12 @@ void HouseClass::MakeAlly(int index, bool announce)
 	MakeAlly(ArrayItems[index], announce); // 0xA8022C, unchecked; 0x4F9B70
 }
 
+// gamemd 0x4F9F70 HouseClass::MakeEnemy(int, bool)
+void HouseClass::MakeEnemy(int index, bool announce)
+{
+	MakeEnemy(ArrayItems[index], announce); // 0xA8022C, unchecked; 0x4F9F90
+}
+
 // gamemd 0x4F6E70 HouseClass::GetStoragePercentage()
 double HouseClass::GetStoragePercentage() const
 {

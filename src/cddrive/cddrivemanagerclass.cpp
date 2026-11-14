@@ -1,5 +1,6 @@
 #include "cddrive/cddrivemanagerclass.h"
 
+#include "file/cdfileclass.h"
 #include "platform/cd.h"
 #include "platform/file.h"
 #include "platform/windowops.h"
@@ -84,4 +85,10 @@ int CDDriveManagerClass::GetCDNumber(int drive, int timeout)
 		}
 	}
 	return -1;
+}
+
+// gamemd 0x4790A0 CDDriveManagerClass::GetCurrentCDNumber(int) (?)
+int CDDriveManagerClass::GetCurrentCDNumber(int timeout)
+{
+	return GetCDNumber(CDFileClass::CurrentDrive, timeout); // 0x89E414; jmp 0x4A80D0
 }

@@ -10,6 +10,7 @@
 // the program with nothing gathered.
 TickStopwatch TickStopwatch::Instance = {static_cast<int>(SystemTimer::GetTime()), 0};
 
+// gamemd 0x5F1390 TickStopwatch::Value() const (?)
 int TickStopwatch::Value() const
 {
 	int ticks = Accumulated;

@@ -60,7 +60,7 @@ float & ClearCost(int speedType)
 class Clicked : public FakeBuilding
 {
 public:
-	bool ClickedMission(Mission mission, AbstractClass * target, CellClass * cell, CellClass * nearest) override
+	bool ClickedMission(Mission mission, AbstractClass * target, AbstractClass * cell, AbstractClass * nearest) override
 	{
 		++Clicks;
 		LastMission = mission;
@@ -82,8 +82,8 @@ public:
 	int Clicks = 0;
 	Mission LastMission = Mission::None;
 	AbstractClass * LastTarget = nullptr;
-	CellClass * LastCell = nullptr;
-	CellClass * LastNearest = nullptr;
+	AbstractClass * LastCell = nullptr;
+	AbstractClass * LastNearest = nullptr;
 	int OccupantAnswer = 0;
 };
 

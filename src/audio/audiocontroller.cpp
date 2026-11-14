@@ -5,6 +5,7 @@
 #include "game/game.h"
 #include "platform/dsound.h"
 #include "platform/stricmp.h"
+#include "session/sessionclass.h"
 #include "super/chronoscreeneffect.h"
 
 #include <cstring>
@@ -20,6 +21,8 @@ int AudioEventTag::Peak = 0;            // 0x87E290
 unsigned AudioEventTag::NextStamp = 1;  // 0x81610C
 int AudioEventTag::Enabled = 1;         // 0x816108
 int AudioEventTag::Ready = 0;           // 0x87E2A4
+AudioDeviceTag * AudioEventTag::EventDevice = nullptr; // 0x87E29C
+AudioListNode Audio::Drivers;           // 0x87DD88
 
 // gamemd 0x405BE0 AudioController::AudioController()
 AudioController::AudioController()
@@ -1329,4 +1332,62 @@ bool AudioEventClassTag::ParseType(unsigned * type, char const * name)
 		*type |= entry.Value;
 	}
 	return entry.Name != nullptr;
+}
+
+// gamemd 0x402C00 Audio::FirstDriver(AudioListNode **) (?)
+void Audio::FirstDriver(AudioListNode ** first)
+{
+	*first = AudioListNode::First(&Drivers); // the pointer at 0x815E98; 0x4073C0
+}
+
+// gamemd 0x405B50 AudioEventTag::GetChannel(int, unsigned) (?)
+AudioChannelTag * AudioEventTag::GetChannel(int priority, unsigned flags)
+{
+	AudioChannelTag * channel = nullptr;
+	if (EventDevice != nullptr) { // 0x87E29C
+		channel = EventDevice->FindChannel(1); // 0x4035F0
+		if (channel != nullptr) {
+			if ((channel->Flags & 0x15) != 0 && channel->Priority > priority) { // +0xA4, +0xA0 (signed)
+				return nullptr;
+			}
+			channel->Halt(); // 0x4025B0
+			channel->unknown_94 = reinterpret_cast<std::intptr_t>(Audio::EffectLevels);       // 0x87E748
+			channel->unknown_9C = reinterpret_cast<std::intptr_t>(SessionClass::PausedLevels); // 0x87E758
+			channel->Priority = priority;
+			channel->Repeats = (flags & 1) != 0 ? -1 : 0; // +0xA8
+		}
+	}
+	return channel;
+}
+
+// gamemd 0x4054A0 AudioEventTag::PlayNextSound() (?)
+int AudioEventTag::PlayNextSound()
+{
+	if (Channel->Event != this) { // +0xB0, its +0xC0
+		return 0;
+	}
+	Channel->Lock(); // 0x4026A0
+	AudioSoundTag * const sound = NextSound; // +0x148
+	Flags |= 8;
+	Channel->SetSound(sound);                     // 0x402790
+	Channel->Levels.unknown_28.Set(Frequency);    // +0x38 of the channel; 0x407150
+	// 0x4000 less VolumeCut percent of it: the cut shifted left by 14 and
+	// divided by 100 unsigned.
+	int volume = 0x4000;
+	if (VolumeCut > 0) { // +0x150
+		volume = 0x4000 - static_cast<int>((static_cast<unsigned>(VolumeCut) << 14) / 100u);
+	}
+	Channel->Levels.Volume.Set(volume); // +0x10
+	State = 3;
+	Flags |= 2;
+	NextSound = nullptr;
+	if (Channel->Start() != 0) { // 0x402720
+		State = 1;
+		NextSound = sound;
+		Flags &= ~2u;
+		Channel->Unlock(); // 0x4026B0
+		return 0;
+	}
+	Channel->Unlock();
+	return 1;
 }

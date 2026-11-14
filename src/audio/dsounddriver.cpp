@@ -4,10 +4,11 @@
 #include "audio/dsounddriver.h"
 
 #include "audio/audiocontroller.h"
+#include "game/game.h"
 #include "game/globals.h"
 #include "platform/dsound.h"
+#include "platform/sleep.h"
 #include "platform/thread.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 
 #include <cstdlib>
@@ -47,6 +48,60 @@ int const AdpcmTables[16 + 89] = {
 int const * const AdpcmIndexTable = AdpcmTables;     // 0x816518
 int const * const AdpcmStepTable = AdpcmTables + 16; // 0x816558
 
+// The frame the play cursor `play` is in. Deliberate guard: a frame size
+// of 0 (a buffer too small for one frame) would fault (divide error); it
+// counts as frame 0.
+unsigned FrameOf(DirectSoundChannelTag const * state, unsigned play)
+{
+	unsigned const size = static_cast<unsigned>(state->FrameSize); // +0x6C
+	return size != 0 ? play / size : 0;
+}
+
+// The play position started over and the counts and cursors taken again:
+// the same instructions in Start (0x40A3B2) and in Fill's restore of a
+// lost buffer (0x409945), written once here.
+void RestartPosition(DirectSoundChannelTag * state)
+{
+	state->InLeft = 0;  // +0x2C
+	state->Queued = 0;  // +0x08
+	state->Silence = static_cast<int>(static_cast<unsigned>(state->FrameSize) << 2); // +0x3C
+	state->Buffer->SetCurrentPosition(0); // +0x34
+	unsigned play = 0; // a local the original leaves as it is when the call fails
+	state->Buffer->GetCurrentPosition(&play, &state->WriteCursor); // +0x10
+	state->Frame = FrameOf(state, play);
+	state->LastTime = Game::AudioGetTime(); // 0x4093B0
+	state->SmallestStep = state->BufferSize; // +0x40, +0x68
+	state->Buffer->GetCurrentPosition(&state->WriteOffset, &state->WriteCursor);
+	state->ToEnd = state->BufferSize - static_cast<int>(state->WriteOffset); // +0x38
+	state->Rounds = 0;                         // +0xD0
+	state->StartFrame = state->Frame;          // +0xD8
+	state->FramesPlayed = 0;                   // +0xD4
+	state->StartOffset = state->WriteOffset;   // +0xDC
+}
+
+// A byte of the block being decoded. Deliberate guard: the last group of
+// a block reads on up to seven bytes past what was collected; past the
+// end of DecodeBuffer (the heap block after it in the executable) it
+// reads 0.
+unsigned BlockByte(DirectSoundChannelTag const * state, std::size_t at)
+{
+	if (at >= static_cast<std::size_t>(state->DecodeCapacity)) {
+		return 0;
+	}
+	return static_cast<unsigned char const *>(state->DecodeBuffer)[at];
+}
+
+// One 16-bit sample stored at byte `at` of BlockBuffer. Deliberate guard:
+// nothing past BlockCapacity (the decoder never gets there for one or two
+// channels).
+void PutSample(DirectSoundChannelTag const * state, std::size_t at, short sample)
+{
+	if (at + 2 > static_cast<std::size_t>(state->BlockCapacity)) {
+		return;
+	}
+	std::memcpy(static_cast<unsigned char *>(state->BlockBuffer) + at, &sample, 2);
+}
+
 } // namespace
 
 // gamemd 0x409470 DirectSoundDriver::Open(AudioDeviceTag *) (?)
@@ -65,10 +120,10 @@ int DirectSoundDriver::Open(AudioDeviceTag * device)
 	ThreadUsers = 0;
 	ThreadBlock.StopRequest = 0;
 	ThreadBlock.Stopped = 0;
-	ThreadBlock.Unknown18 = 0;
+	ThreadBlock.Started = 0;
 	ThreadBlock.Interval = 0x21;
 	ThreadBlock.Unknown14 = 0;
-	ThreadBlock.Unknown04 = 0;
+	ThreadBlock.Rounds = 0;
 	ThreadHandle = Platform::Thread_Create(0x1000, &SoundThread, &ThreadBlock, 0, &ThreadId); // CreateThread
 	if (ThreadHandle == nullptr) {
 		return Failed;
@@ -170,7 +225,7 @@ int DirectSoundDriver::OpenChannel(AudioChannelTag * channel)
 	channel->ChunkTime = 0x108; // +0x1A8
 	channel->AheadTime = 0x420; // +0x1B0
 	// The original zeroes +0xB0, +0x7C, +0x90 and +0xA8 once more.
-	state->unknown_B0 = 0;
+	state->DecodeBlock = nullptr;
 	state->DecodeBuffer = nullptr;
 	state->BlockBuffer = nullptr;
 	state->unknown_A8 = 0;
@@ -306,11 +361,11 @@ int DirectSoundDriver::Unlock(AudioChannelTag *)
 }
 
 // gamemd 0x409D90 DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void *, int *, const void *, int *) (?)
-int DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void * out, int * inSize, void const * in, int * outSize)
+int DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void * out, int * outSize, void const * in, int * inSize)
 {
-	int count = *inSize;
-	if (*outSize < count) { // signed
-		count = *outSize;
+	int count = *outSize;
+	if (*inSize < count) { // signed
+		count = *inSize;
 	}
 	// Deliberate guard: a negative count would have rep movs copy about 4
 	// GB; nothing is copied and the sizes stay as they are.
@@ -318,9 +373,436 @@ int DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void * out, int * inS
 		return 1;
 	}
 	std::memcpy(out, in, static_cast<std::size_t>(count));
-	*inSize = count;
 	*outSize = count;
+	*inSize = count;
 	return 1;
+}
+
+// AdpcmDecode: 0x409DE0, a decoder the set-up points +0x70 at; the ledger
+// does not list it (from the disassembly).
+int DirectSoundDriver::AdpcmDecode(DirectSoundChannelTag * state, void * out, int * outSize, void const * in,
+	int * inSize)
+{
+	if (state->BlockBuffer == nullptr || state->DecodeBuffer == nullptr) { // +0x90, +0x7C
+		return 0;
+	}
+	int inLeft = inSize != nullptr ? *inSize : 0;
+	int outLeft = outSize != nullptr ? *outSize : 0;
+	int inUsed = 0;
+	int outMade = 0;
+	unsigned char const * source = static_cast<unsigned char const *>(in);
+	unsigned char * target = static_cast<unsigned char *>(out);
+	for (;;) {
+		switch (state->Step) { // +0x74, a jump table of four (0x409FDC)
+		case 0: { // collect the block's bytes
+			int const need = state->BlockLeft; // +0x84
+			if (need == 0 || source == nullptr) {
+				state->BlockLeft = 0;
+				state->Step = state->NextStep; // +0x78
+				continue;
+			}
+			int const count = need > inLeft ? inLeft : need; // signed
+			// Deliberate guard: a negative count (a negative *inSize)
+			// would have rep movs copy about 4 GB; it ends the call as 0
+			// does.
+			if (count <= 0) {
+				break;
+			}
+			std::memcpy(static_cast<unsigned char *>(state->DecodeBuffer) + (state->BlockSize - need), source,
+				static_cast<std::size_t>(count));
+			source += count;
+			inLeft -= count;
+			inUsed += count;
+			state->BlockLeft -= count;
+			state->unknown_A8 = 1;
+			continue;
+		}
+		case 1: { // hand the decoded bytes out
+			int const left = state->DecodedLeft; // +0x98
+			if (left == 0) {
+				state->unknown_A8 = 0;
+				state->Step = state->NextStep;
+				continue;
+			}
+			int const count = left > outLeft ? outLeft : left; // signed
+			if (count <= 0) { // deliberate guard for a negative count, as above
+				break;
+			}
+			std::memcpy(target, static_cast<unsigned char const *>(state->BlockBuffer) + (state->Decoded - left),
+				static_cast<std::size_t>(count));
+			outMade += count;
+			target += count;
+			outLeft -= count;
+			state->DecodedLeft -= count;
+			continue;
+		}
+		case 2: // decode the block
+			// Deliberate guard: for Format 2 the set-up leaves +0xB0 as it
+			// was, null on a new channel, which the original calls; that
+			// fails as a failed block does.
+			if (state->DecodeBlock == nullptr || state->DecodeBlock(state) == 0) { // +0xB0
+				return 0;
+			}
+			state->DecodedLeft = state->Decoded; // +0x98, +0x94
+			state->Step = 1;
+			state->NextStep = 3;
+			continue;
+		case 3: // start a block
+			if (source == nullptr) {
+				break;
+			}
+			state->Step = 0;
+			state->BlockSize = state->BlockAlign; // +0x80, +0xAC
+			state->BlockLeft = state->BlockAlign; // +0x84
+			state->NextStep = 2;
+			continue;
+		default:
+			// Deliberate guard: the original jumps back to the same test
+			// for ever on a step past 3 (none is ever stored); it fails.
+			return 0;
+		}
+		break;
+	}
+	if (inSize != nullptr) {
+		*inSize = inUsed;
+	}
+	if (outSize != nullptr) {
+		*outSize = outMade;
+	}
+	return 1;
+}
+
+// AdpcmDecodeBlock: 0x40AA70, the block decoder the set-up points +0xB0
+// at; the ledger does not list it (from the disassembly).
+int DirectSoundDriver::AdpcmDecodeBlock(DirectSoundChannelTag * state)
+{
+	int length = state->BlockSize - state->BlockLeft; // +0x80 less +0x84
+	int const channels = state->Channels;             // +0xA4
+	state->Decoded = 0;                               // +0x94
+	if (length < static_cast<int>(static_cast<unsigned>(channels) * 4u)) { // signed
+		return 0;
+	}
+	// Deliberate guards: with no channels (or a negative count) the
+	// original loops for ever on a block with bytes after the headers;
+	// with three to five channels it writes the predictor states over
+	// the fields after +0xC4, and with more past the 0xE0 bytes. Both
+	// fail instead (the game's sounds have one or two channels).
+	if (channels > 2 || (channels <= 0 && length > 0)) {
+		return 0;
+	}
+	std::size_t at = 0;
+	for (int i = 0; i < channels; ++i) {
+		AdpcmStateTag & adpcm = state->Adpcm[i]; // +0xB4, 8 bytes each
+		int predictor = static_cast<int>(BlockByte(state, at) | BlockByte(state, at + 1) << 8);
+		if ((predictor & 0x8000) != 0) {
+			predictor -= 0x10000; // add 0xFFFF0000
+		}
+		adpcm.Predictor = predictor;
+		adpcm.Index = static_cast<int>(BlockByte(state, at + 2));
+		if (adpcm.Index > 0x58) {
+			return 0;
+		}
+		if (BlockByte(state, at + 3) != 0) {
+			return 0;
+		}
+		PutSample(state, static_cast<std::size_t>(state->Decoded), static_cast<short>(adpcm.Predictor));
+		at += 4;
+		length -= 4;
+		state->Decoded += 2;
+	}
+	if (channels == 1) {
+		if (length <= 0) {
+			return length == 0;
+		}
+		// Groups of four bytes (eight samples), rounded up: the last group
+		// reads on past the block when the length is not a multiple of 4,
+		// and the answer is then 0.
+		unsigned groups = (static_cast<unsigned>(length) + 3u) >> 2;
+		int const rest = length - static_cast<int>(groups * 4u);
+		do {
+			std::size_t sample = static_cast<std::size_t>(state->Decoded);
+			for (int k = 0; k < 4; ++k) {
+				unsigned const byte = BlockByte(state, at++);
+				PutSample(state, sample, AdpcmStep(byte & 0xF, &state->Adpcm[0])); // 0x40ACD0
+				PutSample(state, sample + 2, AdpcmStep(byte >> 4, &state->Adpcm[0]));
+				sample += 4;
+			}
+			state->Decoded += 0x10;
+		} while (--groups != 0);
+		return rest == 0;
+	}
+	if (length <= 0) {
+		return length == 0;
+	}
+	// Two channels: four bytes of the first, then four of the second, each
+	// giving eight samples interleaved with the other channel's.
+	do {
+		for (int channel = 0; channel < channels; ++channel) {
+			std::size_t sample = static_cast<std::size_t>(state->Decoded) + static_cast<std::size_t>(channel) * 2;
+			for (int k = 0; k < 4; ++k) {
+				unsigned const byte = BlockByte(state, at++);
+				PutSample(state, sample, AdpcmStep(byte & 0xF, &state->Adpcm[channel]));
+				sample += static_cast<std::size_t>(channels) * 2;
+				PutSample(state, sample, AdpcmStep(byte >> 4, &state->Adpcm[channel]));
+				sample += static_cast<std::size_t>(channels) * 2;
+			}
+		}
+		state->Decoded += channels * 0x10;
+		length -= channels * 4;
+	} while (length > 0);
+	return length == 0;
+}
+
+// gamemd 0x409C40 DirectSoundDriver::SetUpDecoder(DirectSoundChannelTag *) (?)
+void DirectSoundDriver::SetUpDecoder(DirectSoundChannelTag * state)
+{
+	AudioSoundTag * const sound = state->Channel->GetSound(); // +0x168
+	if (sound == nullptr) {
+		return;
+	}
+	AudioSampleData const * format = sound->Format; // +0x14
+	if (format == nullptr) {
+		format = &state->Channel->Device->Format; // +0xAC, its +0x44
+	}
+	state->DecodedLeft = 0;  // +0x98
+	state->BlockLeft = 0;    // +0x84
+	state->BlockSize = 0;    // +0x80
+	state->Step = 3;         // +0x74
+	state->DecodeWanted = 0; // +0x8C
+	state->BlockWanted = 0;  // +0xA0
+	state->unknown_A8 = 0;
+	state->Channels = static_cast<int>(format->NumChannels); // +0x0C
+	switch (format->Format) { // +0x04
+	case 0:
+		state->Decode = &CopyDecode; // 0x409D90
+		break;
+	case 1:
+		state->Decode = &AdpcmDecode;           // 0x409DE0
+		state->DecodeBlock = &AdpcmDecodeBlock; // 0x40AA70
+		state->DecodeWanted = static_cast<int>(format->BlockAlign); // +0x18
+		state->BlockAlign = static_cast<int>(format->BlockAlign);
+		state->BlockWanted = static_cast<int>(format->BlockAlign * 4u + 0x80u);
+		break;
+	case 2:
+		state->Decode = &AdpcmDecode;
+		break;
+	default:
+		break;
+	}
+	if (state->DecodeCapacity < state->DecodeWanted) { // signed
+		if (state->DecodeBuffer != nullptr) {
+			std::free(state->DecodeBuffer); // 0x7C93E8
+		}
+		state->DecodeBuffer = std::malloc(static_cast<std::size_t>(state->DecodeWanted));
+		state->DecodeCapacity = state->DecodeBuffer != nullptr ? state->DecodeWanted : 0;
+	}
+	if (state->BlockCapacity < state->BlockWanted) {
+		if (state->BlockBuffer != nullptr) {
+			std::free(state->BlockBuffer);
+		}
+		state->BlockBuffer = std::malloc(static_cast<std::size_t>(state->BlockWanted));
+		state->BlockCapacity = state->BlockBuffer != nullptr ? state->BlockWanted : 0;
+	}
+}
+
+// gamemd 0x409880 DirectSoundDriver::Fill(DirectSoundChannelTag *, int) (?)
+int DirectSoundDriver::Fill(DirectSoundChannelTag * state, int bytes)
+{
+	AudioChannelTag * const channel = state->Channel;
+	void * ptr1 = nullptr;
+	unsigned bytes1 = 0;
+	void * ptr2 = nullptr;
+	unsigned bytes2 = 0;
+	int locked = 0;
+	int want = bytes;
+	if (want <= 0) {
+		return 1;
+	}
+	for (;;) {
+		if (state->ToEnd <= 0) { // +0x38
+			state->WriteOffset = 0;              // +0x30
+			state->ToEnd = state->BufferSize;    // +0x68
+		}
+		int done = 0;
+		unsigned chunk = static_cast<unsigned>(want);
+		if (chunk > static_cast<unsigned>(state->ToEnd)) { // unsigned
+			chunk = static_cast<unsigned>(state->ToEnd);
+		}
+		if (locked != 0) {
+			state->Buffer->Unlock(ptr1, bytes1, ptr2, bytes2); // +0x4C
+			locked = 0;
+		}
+		unsigned const offset = state->WriteOffset;
+		int tries = 3;
+		int result = state->Buffer->Lock(offset, chunk, &ptr1, &bytes1, &ptr2, &bytes2, 0); // +0x2C
+		while (result != Platform::DS_OK) {
+			if (state->Buffer->Restore() != Platform::DS_OK) { // +0x50
+				// "Failed to restore buffer" (0x81674C): the log is dropped.
+				return 0;
+			}
+			RestartPosition(state);
+			// "Restored buffer" (0x816768): the log is dropped.
+			if (tries-- == 0) {
+				// "Failed to lock buffer" (0x816734): the log is dropped.
+				return 0;
+			}
+			// The offset as it was before the restore.
+			result = state->Buffer->Lock(offset, chunk, &ptr1, &bytes1, &ptr2, &bytes2, 0);
+		}
+		locked = 1;
+		if (ptr2 != nullptr || bytes1 != chunk || bytes2 != 0) {
+			// "Buffer management out by %d bytes" (0x816710): the log is
+			// dropped.
+			state->Buffer->Unlock(ptr1, bytes1, ptr2, bytes2);
+			return 0;
+		}
+		unsigned char * target = static_cast<unsigned char *>(ptr1);
+		int left = static_cast<int>(chunk);
+		while (left != 0) {
+			int piece = left;
+			if (state->InLeft == 0) { // +0x2C: the piece is used up
+				state->InLeft = -1;
+				if (state->PieceDoneCalled == 0) { // +0xCC
+					channel->PieceDoneHandler(channel); // +0x15C, its answer not looked at
+					state->PieceDoneCalled = 1;
+				}
+				if (channel->DataSize == 0 && state->unknown_A8 == 0) { // +0x174
+					channel->SoundDoneHandler(channel); // +0x160
+					if (channel->DataSize != 0) {
+						SetUpDecoder(state);
+					}
+				}
+				if (channel->DataSize != 0) {
+					state->PieceDoneCalled = 0;
+					state->In = static_cast<unsigned char const *>(channel->Data); // +0x170
+					state->PieceStart = channel->Data;
+					state->PieceSize = channel->DataSize;
+					state->InLeft = channel->DataSize;
+				}
+				if (state->InLeft == 0) {
+					state->InLeft = -1;
+				}
+			}
+			if (state->InLeft <= 0 && state->unknown_A8 == 0) {
+				// No more sound: silence, 0 for 16-bit samples and 0x80 for
+				// 8-bit ones (the format's BytesPerSample, +0x18C of the
+				// channel).
+				int const fill = channel->Format.BytesPerSample == 2 ? 0 : 0x80;
+				std::memset(target, fill, static_cast<std::size_t>(piece));
+				state->Silence -= piece; // +0x3C
+			} else {
+				int inLeft = state->InLeft;
+				int used = 0;
+				if (inLeft <= 0) {
+					// The decoder still holds sound: it is asked without
+					// input.
+					if (state->Decode(state, target, &piece, nullptr, nullptr) == 0) { // +0x70
+						state->Buffer->Unlock(ptr1, bytes1, ptr2, bytes2);
+						return 0;
+					}
+					state->InLeft = 0;
+				} else {
+					if (state->Decode(state, target, &piece, state->In, &inLeft) == 0) {
+						state->Buffer->Unlock(ptr1, bytes1, ptr2, bytes2);
+						return 0;
+					}
+					used = inLeft;
+				}
+				state->In += used;      // +0x28
+				state->InLeft -= used;
+				state->Queued += piece; // +0x08
+			}
+			target += piece;
+			state->WriteOffset += static_cast<unsigned>(piece);
+			state->ToEnd -= piece;
+			left -= piece;
+			done += piece;
+		}
+		want -= done;
+		if (want <= 0) {
+			state->Buffer->Unlock(ptr1, bytes1, ptr2, bytes2);
+			return 1;
+		}
+	}
+}
+
+// gamemd 0x40A340 DirectSoundDriver::Start(AudioChannelTag *) (?)
+int DirectSoundDriver::Start(AudioChannelTag * channel)
+{
+	DirectSoundChannelTag * const state = StateOf(channel);
+	// The sound (+0x168) is read without a null check: AudioChannelTag::
+	// Start calls this only with one.
+	AudioSampleData const * format = channel->GetSound()->Format; // +0x14
+	if (format == nullptr) {
+		format = &channel->Device->Format; // +0xAC, its +0x44
+	}
+	state->Channel->SetFormat(format); // 0x402800, its answer not looked at
+	bool make = true;
+	if (state->Buffer != nullptr) { // +0x64
+		if (state->Format.NumChannels == format->NumChannels && state->Format.SampleRate == format->SampleRate
+			&& state->Format.BytesPerSample == format->BytesPerSample) {
+			state->Channel->unknown_1A0 = 0;
+			make = false;
+		} else {
+			state->Channel->unknown_1A0 = 1;
+		}
+	}
+	if (make) {
+		if (state->Buffer != nullptr) {
+			state->Buffer->Release(); // +0x08
+			state->Buffer = nullptr;
+		}
+		// PCM in the format: channels and bytes a sample read as 16 bits.
+		unsigned short const channels = static_cast<unsigned short>(format->NumChannels);
+		unsigned short const bytesPerSample = static_cast<unsigned short>(format->BytesPerSample);
+		Platform::WaveFormatEx wave;
+		wave.FormatTag = 1;
+		wave.Channels = channels;
+		wave.SamplesPerSec = format->SampleRate;
+		wave.BlockAlign = static_cast<unsigned short>(bytesPerSample * channels);
+		wave.AvgBytesPerSec = static_cast<unsigned>(wave.BlockAlign) * format->SampleRate;
+		wave.BitsPerSample = static_cast<unsigned short>(bytesPerSample << 3);
+		wave.ExtraSize = 0;
+		state->Format = *format; // +0x44, the eight words
+		// A frame: 3% of a second of bytes (unsigned, the product wraps)
+		// x 8, rounded up to 1 KB (a signed division toward zero).
+		unsigned const part = wave.AvgBytesPerSec * 3u / 100u;
+		int const rounded = static_cast<int>(part * 8u + 0x3FFu);
+		state->FrameSize = static_cast<int>(static_cast<unsigned>(rounded / 1024) << 10); // +0x6C
+		// "Sound frame size = %d bytes" (0x816808): the log is dropped.
+		Platform::BufferDesc desc;
+		desc.Size = 0x14;
+		desc.Flags = 0xE8; // DSBCAPS_CTRLVOLUME, CTRLPAN, CTRLFREQUENCY, LOCSOFTWARE
+		desc.BufferBytes = static_cast<unsigned>(state->FrameSize) << 2;
+		desc.Reserved = 0;
+		desc.Format = &wave;
+		if (Platform::DirectSound->CreateSoundBuffer(&desc, &state->Buffer, nullptr) != Platform::DS_OK) { // 0x87E89C, +0x0C
+			state->Buffer = nullptr;
+			// "Failed to create playback buffer" (0x8167E4): the log is
+			// dropped.
+			return Failed;
+		}
+		state->BufferSize = static_cast<int>(desc.BufferBytes); // +0x68
+		// "Sound buffer size = %d bytes" (0x8167C4): the log is dropped.
+	}
+	RestartPosition(state);
+	SetUpDecoder(state); // 0x409C40
+	state->PieceDoneCalled = 0;
+	AudioChannelTag * const own = state->Channel;
+	state->In = static_cast<unsigned char const *>(own->Data); // +0x170
+	state->PieceStart = own->Data;
+	state->PieceSize = own->DataSize; // +0x174
+	state->InLeft = own->DataSize;
+	if (Fill(state, state->BufferSize) == 0) { // 0x409880
+		// "Failed to prefill buffer" (0x816828): the log is dropped.
+		return Failed;
+	}
+	SetChannelLevels(channel); // 0x40A6D0
+	if (state->Buffer->Play(0, 0, Platform::DSBPLAY_LOOPING) != Platform::DS_OK) { // +0x30
+		// "Failed to start playback" (0x8167A8): the log is dropped.
+		return Failed;
+	}
+	return 0;
 }
 
 // gamemd 0x40A9A0 DirectSoundDriver::MixRound(AudioDeviceTag *) (?)
@@ -394,8 +876,81 @@ short DirectSoundDriver::AdpcmStep(unsigned nibble, AdpcmStateTag * state)
 	return static_cast<short>(state->Predictor);
 }
 
-// pending 0x4095B0 DirectSoundDriver::SoundThread(void *) (?)
-unsigned DirectSoundDriver::SoundThread(void * block)
+// gamemd 0x4095B0 DirectSoundDriver::SoundThread(void *) (?)
+unsigned DirectSoundDriver::SoundThread(void * parameter)
 {
-	return Pending::Call<unsigned>(0x4095B0, block);
+	ThreadBlockTag * const block = static_cast<ThreadBlockTag *>(parameter);
+	block->Started = 1; // +0x18
+	block->Stopped = 0;   // +0x08
+	while (block->StopRequest == 0) { // +0x00
+		AudioDeviceTag * const device = MixDevice; // the block's +0x20 (0x87E870)
+		bool shortWait = false;
+		if (device != nullptr) {
+			if (device->unknown_104 != 0) {
+				shortWait = true;
+			} else {
+				// EnterCriticalSection(0x87E880): left out.
+				unsigned long long const now = Game::AudioGetTime(); // 0x4093B0
+				device->Timing.Update(now); // +0x170, 0x403920
+				AudioListNode * cursor = nullptr;
+				device->FirstChannel(&cursor); // 0x4035B0
+				for (AudioListNode * node = cursor; node != nullptr; node = AudioListNode::Step(&cursor)) { // 0x4035D0
+					AudioChannelTag * const channel = static_cast<AudioChannelTag *>(node);
+					if ((channel->Flags & 1) == 0) { // +0xA4
+						continue;
+					}
+					DirectSoundChannelTag * const state = StateOf(channel);
+					unsigned status = 0;
+					if (state->Buffer == nullptr || state->Buffer->GetStatus(&status) != Platform::DS_OK // +0x24
+						|| (status & Platform::DSBSTATUS_PLAYING) == 0) {
+						if (state->Buffer != nullptr) {
+							state->Buffer->Stop(); // +0x48
+						}
+						if (channel->FinishedHandler != nullptr) { // +0x164
+							channel->FinishedHandler(channel);
+						}
+						continue;
+					}
+					state->Elapsed = now - state->LastTime; // +0x18, +0x10
+					state->LastTime = now;
+					unsigned play = 0; // a local the original leaves as it is when the call fails
+					state->Buffer->GetCurrentPosition(&play, &state->WriteCursor); // +0x10
+					unsigned const frame = FrameOf(state, play);
+					int moved = static_cast<int>(frame - state->Frame); // +0x0C
+					if (moved != 0) {
+						if (moved < 0) {
+							moved = static_cast<int>(frame - state->Frame + 4u); // the play cursor went round
+						}
+						if (moved > 0) {
+							state->Frame += static_cast<unsigned>(moved);
+							if (state->Frame >= 4) { // unsigned
+								state->Frame &= 3;
+							}
+							state->FramesPlayed += moved; // +0xD4
+							int const refill = static_cast<int>(static_cast<unsigned>(moved) * static_cast<unsigned>(state->FrameSize));
+							int const filled = Fill(state, refill); // 0x409880
+							if (state->SmallestStep > refill) { // +0x40
+								state->SmallestStep = refill;
+							}
+							state->Queued -= refill; // +0x08
+							if (state->Queued <= 0 || filled == 0) {
+								state->Buffer->Stop();
+							}
+						}
+					}
+					++state->Rounds; // +0xD0
+				}
+				// The mixing round: the same instructions as MixRound
+				// (0x40A9A0), in line here.
+				MixRound(device);
+				// LeaveCriticalSection(0x87E880): left out.
+			}
+		}
+		// The block's Interval is read after the round; 5 ms while the
+		// device's unknown_104 is set.
+		Platform::Sleep_For(shortWait ? 5u : static_cast<unsigned>(block->Interval)); // 0x7E11F0
+		++block->Rounds; // +0x04
+	}
+	block->Stopped = 1;
+	return 0;
 }

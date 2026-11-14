@@ -11,10 +11,8 @@
 // is ObjectTypeClass's 40 slots with ten entries of its own: 3, 5, 6, 8,
 // 11, 12, 13, 25, 32 and 35.
 //
-// Not converted: Load 0x6447E0 and Save 0x644830 (they answer
-// AbstractClass's 0). Field names
-// and offsets from YRpp, checked against the constructor and the checksum
-// body.
+// Field names and offsets from YRpp, checked against the constructor and
+// the checksum body.
 class ParticleSystemTypeClass : public ObjectTypeClass
 {
 public:
@@ -54,6 +52,18 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044A-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectTypeClass::Load, then on success the no-init
+	// constructor in place. Always 0, a failed load included.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass::Save; always 0, a failure included.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 11 (+0x2C). 0x644930: mov eax, 0x19.
 	// gamemd 0x644930 ParticleSystemTypeClass::WhatAmI() const

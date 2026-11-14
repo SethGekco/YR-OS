@@ -18,6 +18,7 @@ class BuildingClass;
 class CellClass;
 class ConvertClass;
 class DisplayClass;
+class EvadeClass;
 class FootClass;
 class HouseClass;
 class MapClass;
@@ -25,9 +26,51 @@ class ObjectClass;
 class Surface;
 class TechnoClass;
 class WWMouseClass;
+struct IStream;
 struct SHPStruct;
 
 namespace Seam {
+
+// The saved game's reader (wave 16b), Game::Load_All (0x67E730) and the
+// globals reader (0x67F9C0):
+//
+// 0x534FA0 (?), a __fastcall free function (`side` in ECX), named after its
+// log line "Preparing Mixfiles for Side %02d": the side's sidebar and
+// speech mixfiles (SIDEC%02dMD.MIX, SIDEC%02d.MIX ...) released and loaded
+// again for `side` (2 counts as 1); false when it fails. Game::Load_All
+// calls it with the loaded scenario's PlayerSideIndex and fails the load
+// on false.
+bool Game_Prepare_Side_Mixfiles(int side);
+
+// 0x5349C0 Theater::Init(TheaterType), a __fastcall static (`theater` in
+// ECX): the theater's mixfiles, palettes and tiles made ready. Game::
+// Load_All calls it with the loaded scenario's Theater after the
+// carry-over record.
+void Theater_Init(int theater);
+
+// 0x4C6320 (?), EvadeClass's Load (thiscall, the stream the one
+// argument): the record's 0x44 bytes read back; the read's HRESULT.
+// Game::Load_All calls it on EvadeClass::Instance and drops the answer.
+long EvadeClass_Load(EvadeClass * self, IStream * stream);
+
+// 0x5BDF70 MouseClass::Load(IStream *) (the map object's layers, thiscall
+// on 0x87F7E8; MouseClass::Save 0x5BE6D0 is its partner): the map read
+// back. Game::Load_All calls it on the display after the animation types
+// and drops the answer.
+long MouseClass_Load(DisplayClass * self, IStream * stream);
+
+// 0x751710 (?), VocClass's tracked sounds read back (a __fastcall static,
+// the stream in ECX; VocClass::SaveTracked 0x751620 is its partner): an
+// HRESULT. Game::Load_All calls it after the skirmish options; a failure
+// fails the load.
+long VocClass_LoadTracked(IStream * stream);
+
+// 0x4A8930 DisplayClass::Init_IO (slot 8 of the map object's vtable,
+// DisplayClass's entry): MapClass's (0x4F42E0), then outside Armageddon
+// mode the display's own buttons and the tactical gadget's list
+// (0x5565F0, slot 12 with 0x8A06F8). RadarClass::Init_IO (0x653010) calls
+// it first.
+void DisplayClass_Init_IO(DisplayClass * self);
 
 // (0x4BA5A0 DSurface::DSurface(int, int, bool, bool) was a seam here;
 // converted in wave 13a, its caller ChronoScreenEffect::Start, 0x53B460,

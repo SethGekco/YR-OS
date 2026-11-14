@@ -152,5 +152,12 @@ public:
 	// beside GetTiberiumType.
 	static Point2D * GetDrawOffset(Point2D * result, int overlayIndex);
 
+	// (?) Every cell of the map holding veins (overlay 0x7E) loses them
+	// (no overlay, frame 0); the centres among them (frame 0x30 on) are
+	// then grown again (CellClass::GrowVeins, where CanVeinsGrowHere),
+	// the last found first, which draws the edges afresh around them. The
+	// scenario reader (0x686B20) calls it. Named by behavior.
+	static void Rebuild_Veins();
+
 	OverlayTypeClass * Type = nullptr; // +0xAC
 };

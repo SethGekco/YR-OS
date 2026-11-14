@@ -96,4 +96,17 @@ public:
 	// its count and its entries' ids). Named by behavior; the saved game's
 	// globals writer (Game::Save_Globals) calls it.
 	static void Save(IStream * stream);
+
+	// (?) Its partner (a static with the stream in ECX; the saved game's
+	// globals reader, Game::Load_Globals, calls it and drops the answer):
+	// the same values read back in the same order, each read checked and
+	// the first failure answered at once (the values read so far kept).
+	// PsyDom::Anim, Owner and PsyDom::Owner go to the swizzle manager as
+	// they are read. Each animation list gets its count and its entries
+	// appended (AddItem; the list is not emptied first), then the swizzle
+	// manager is handed entries 0 to the count read (quirk kept: the first
+	// entries of the list, not the ones appended, when it held some). At
+	// the end ChronoScreenEffect::Snapshot is forgotten (set to null, not
+	// freed). The last read's HRESULT otherwise. Named by behavior.
+	static long Load(IStream * stream);
 };

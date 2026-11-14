@@ -2,6 +2,7 @@
 
 #include "game/globals.h"
 #include "runtime/crc.h"
+#include "trigger/triggerimage.h"
 
 // gamemd 0x5B36E0 MissionClass::IsRecruitableMission(Mission)
 bool MissionClass::IsRecruitableMission(Mission mission)
@@ -293,4 +294,42 @@ void MissionClass::Update()
 	// it is.
 	UpdateTimer.StartTime = Unsorted::CurrentFrame;
 	UpdateTimer.TimeLeft = delay;
+}
+
+void MissionClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	if (Size() < 0xD4) {
+		return;
+	}
+	Put32(image, 0xAC, static_cast<unsigned>(static_cast<int>(CurrentMission)));
+	Put32(image, 0xB0, static_cast<unsigned>(static_cast<int>(SuspendedMission)));
+	Put32(image, 0xB4, static_cast<unsigned>(static_cast<int>(QueuedMission)));
+	image[0xB8] = unknown_bool_B8 ? 1 : 0;
+	Put32(image, 0xBC, static_cast<unsigned>(MissionStatus));
+	Put32(image, 0xC0, static_cast<unsigned>(CurrentMissionStartTime));
+	Put32(image, 0xC4, static_cast<unsigned>(MissionAccumulateTime));
+	Put32(image, 0xC8, static_cast<unsigned>(UpdateTimer.StartTime));
+	Put32(image, 0xCC, static_cast<unsigned>(UpdateTimer.Clock));
+	Put32(image, 0xD0, static_cast<unsigned>(UpdateTimer.TimeLeft));
+}
+
+void MissionClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	if (Size() < 0xD4) {
+		return;
+	}
+	CurrentMission = static_cast<Mission>(static_cast<int>(Get32(image, 0xAC)));
+	SuspendedMission = static_cast<Mission>(static_cast<int>(Get32(image, 0xB0)));
+	QueuedMission = static_cast<Mission>(static_cast<int>(Get32(image, 0xB4)));
+	unknown_bool_B8 = image[0xB8] != 0;
+	MissionStatus = static_cast<int>(Get32(image, 0xBC));
+	CurrentMissionStartTime = static_cast<int>(Get32(image, 0xC0));
+	MissionAccumulateTime = static_cast<int>(Get32(image, 0xC4));
+	UpdateTimer.StartTime = static_cast<int>(Get32(image, 0xC8));
+	UpdateTimer.Clock = static_cast<int>(Get32(image, 0xCC));
+	UpdateTimer.TimeLeft = static_cast<int>(Get32(image, 0xD0));
 }

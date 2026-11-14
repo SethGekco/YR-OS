@@ -69,6 +69,33 @@ public:
 	// is open. Named by behavior.
 	static void * GetTopDialog();
 
+	// (?) The value TopDialog was pushed with (TopDialogValue). Named by
+	// behavior.
+	static int GetTopDialogValue();
+
+	// (?) The window of the dialog pushed with `value`, the stack searched
+	// from the top down; null when none was. A __fastcall (`value` in
+	// ECX). Named by behavior.
+	static void * FindDialog(int value);
+
+	// (?) Closes `window` (null: the dialog on top; nothing, false, with an
+	// empty stack or a null top) and every dialog pushed after it: false
+	// when it is not on the stack. Otherwise the owner-draw code fades it
+	// out (0x608070, a seam), and from the top down to it each dialog
+	// leaves ModelessDialogs, is destroyed and counts off
+	// Unsorted::WSDialogCount; the stack keeps the entries below (theirs are
+	// not cleared). The dialog now on top is brought to the front,
+	// repainted (InvalidateRect without erasing, UpdateWindow), becomes
+	// TopDialog with its value, takes the focus and is sent message 0x4B0
+	// (WM_USER + 0xB0); with none left TopDialog is null, its value 0 and
+	// the game window takes the focus. `result` is kept in DialogResult;
+	// true. A __fastcall (`window` in ECX, `result` in EDX). Named by
+	// behavior.
+	static bool CloseDialog(void * window, int result);
+
+	// (?) The `result` the last CloseDialog was given. Named by behavior.
+	static int DialogResult; // 0xB72F4C
+
 	// Opens the modeless dialog whose template is the resource `name` (an
 	// integer id: only its low word counts) of type 5 (RT_DIALOG), owned by
 	// the game window, its messages to `proc`; the dialog's lParam on

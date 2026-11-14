@@ -30,6 +30,8 @@
 #include "factory/factoryclass.h"
 #include "foggedobject/foggedobjectclass.h"
 #include "game/globals.h"
+#include "game/videomode.h"
+#include "graphics/surface.h"
 #include "ground/groundtype.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -48,7 +50,7 @@
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
-#include "pending/seams_foundation.h"
+#include "pending/seams_upper.h"
 #include "radar/radareventclass.h"
 #include "radsite/radsiteclass.h"
 #include "rules/powerups.h"
@@ -63,6 +65,7 @@
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "team/scriptclass.h"
 #include "team/scripttypeclass.h"
@@ -402,7 +405,7 @@ bool Save_All(IStream * stream)
 	// In skirmish the game options too (their log lines, 0x4068E0, are
 	// compiled out and dropped).
 	if (SessionClass::Instance.GameMode == 5 // 0xA8B238
-		&& !Seam::GameOptionsType_Save(&SessionClass::Instance.Config, stream)) { // 0x69B560 on 0xA8B250
+		&& !SessionClass::Instance.Config.Save(stream)) { // 0x69B560 on 0xA8B250
 		return false;
 	}
 	if (Failed(VocClass::SaveTracked(stream)) // 0x751620
@@ -410,6 +413,317 @@ bool Save_All(IStream * stream)
 		return false;
 	}
 	return !Failed(ThemeClass::Instance.Save(stream)); // 0x721010 on 0xA83D10
+}
+
+// gamemd 0x67C690 Game::Load_Objects(IStream *) (?)
+long Load_Objects(IStream * stream)
+{
+	unsigned char count[4] = {};
+	long result = stream->Read(count, 4, nullptr); // slot +0x0C
+	if (Failed(result)) {
+		return result;
+	}
+	int const total = static_cast<int>(TriggerImage::Get32(count, 0));
+	for (int i = 0; i < total; ++i) {
+		void * object = nullptr;
+		result = Platform_OleLoadObjectFromStream(stream, Platform::UnknownId, &object); // 0x7E15F8, the id at 0x7F7C90
+		if (Failed(result)) {
+			return result;
+		}
+	}
+	return 0;
+}
+
+namespace {
+
+// Load_Globals's fixed-size reads: `size` bytes over `data`; the answer.
+long Read_Bytes(IStream * stream, void * data, unsigned long size)
+{
+	return stream->Read(data, size, nullptr); // slot +0x0C
+}
+
+// A pointer read as its 32-bit id into a word holding the old one (a
+// failed read keeps it), then handed to the swizzle manager when the read
+// worked.
+template<class T>
+long Read_Pointer(IStream * stream, T *& pointer)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put32(bytes, 0, TriggerImage::IdOf(pointer));
+	long const result = Read_Bytes(stream, bytes, 4);
+	pointer = TriggerImage::FromId<T>(TriggerImage::Get32(bytes, 0));
+	if (!Failed(result)) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&pointer)); // 0x6CF240 on 0xB0C110
+	}
+	return result;
+}
+
+// Load_Globals's pointer lists: the count, each entry appended (AddItem,
+// inline; the list is not emptied first), every read checked; then every
+// entry the list holds (the count reread each time) swizzled.
+template<class T>
+long Read_Pointers(IStream * stream, DynamicVectorClass<T *> & list)
+{
+	unsigned char count[4] = {};
+	long result = Read_Bytes(stream, count, 4);
+	if (Failed(result)) {
+		return result;
+	}
+	int const total = static_cast<int>(TriggerImage::Get32(count, 0));
+	for (int i = 0; i < total; ++i) {
+		unsigned char entry[4] = {};
+		result = Read_Bytes(stream, entry, 4);
+		if (Failed(result)) {
+			return result;
+		}
+		list.AddItem(TriggerImage::FromId<T>(TriggerImage::Get32(entry, 0)));
+	}
+	for (int i = 0; i < list.Count; ++i) { // +0x10
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
+	}
+	return result;
+}
+
+// Pack_Ground_Types's inverse (the padding ignored).
+void Unpack_Ground_Types(unsigned char const (&image)[0x1B0])
+{
+	for (int i = 0; i < 12; ++i) {
+		GroundType::Data & ground = GroundType::Array[i];
+		std::memcpy(ground.Cost, image + 0x24 * i, 0x20);
+		ground.Buildable = image[0x24 * i + 0x20] != 0;
+	}
+}
+
+// Pack_Mission_Controls's inverse (the padding ignored).
+void Unpack_Mission_Controls(unsigned char const (&image)[0x400])
+{
+	for (int i = 0; i < MissionControlClass::Count; ++i) {
+		MissionControlClass & control = MissionControlClass::Array[i];
+		unsigned char const * const at = image + 0x20 * i;
+		control.ArrayIndex = static_cast<decltype(control.ArrayIndex)>(TriggerImage::Get32(at, 0x00));
+		control.NoThreat = at[0x04] != 0;
+		control.Zombie = at[0x05] != 0;
+		control.Recruitable = at[0x06] != 0;
+		control.Paralyzed = at[0x07] != 0;
+		control.Retaliate = at[0x08] != 0;
+		control.Scatter = at[0x09] != 0;
+		std::memcpy(&control.Rate, at + 0x10, 8);
+		std::memcpy(&control.AARate, at + 0x18, 8);
+	}
+}
+
+// Load_All's bare pointer lists (the superweapon timers, the secret labs):
+// the list's count set to 0 and its storage freed (Clear), the count read
+// (a failure fails the load), each entry read and appended (AddItem,
+// inline); a failed entry read stops the reading. Then entries 0 to the
+// count read are swizzled, also after a failed read, and a failed read
+// fails the load. Deliberate change: the swizzles stop at the list's count
+// (the executable hands over the words past it, which it never wrote,
+// when an entry read failed).
+template<class T>
+bool Read_Pointer_List(IStream * stream, DynamicVectorClass<T *> & list)
+{
+	list.Count = 0; // +0x10
+	list.Clear();   // 0x4E97B0 / 0x4E9550
+	unsigned char count[4] = {};
+	long result = Read_Bytes(stream, count, 4);
+	if (Failed(result)) {
+		return false;
+	}
+	int const total = static_cast<int>(TriggerImage::Get32(count, 0));
+	if (total <= 0) {
+		return true;
+	}
+	for (int i = 0; i < total; ++i) {
+		unsigned char entry[4] = {};
+		result = Read_Bytes(stream, entry, 4);
+		if (Failed(result)) {
+			break;
+		}
+		list.AddItem(TriggerImage::FromId<T>(TriggerImage::Get32(entry, 0)));
+	}
+	for (int i = 0; i < total && i < list.Count; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
+	}
+	return !Failed(result);
+}
+
+} // namespace
+
+// gamemd 0x67F9C0 Game::Load_Globals(IStream *) (?)
+long Load_Globals(IStream * stream)
+{
+	long result = Read_Pointer(stream, ScenarioParticleSystem); // 0xA8ED78
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Pointer(stream, HouseClass::CurrentPlayer); // 0xA83D4C
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Bytes(stream, &Unsorted::CurrentFrame, 4); // 0xA8ED84
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Pointers(stream, ObjectClass::CurrentObjects); // 0xA8ECB8
+	if (Failed(result)) {
+		return result;
+	}
+	// Read over the table itself, so a short read keeps the rest.
+	unsigned char grounds[0x1B0];
+	Pack_Ground_Types(grounds);
+	result = Read_Bytes(stream, grounds, sizeof grounds); // 0x89EA40
+	Unpack_Ground_Types(grounds);
+	if (Failed(result)) {
+		return result;
+	}
+	LightningStorm::Load(stream); // 0x539AE0, its answer dropped
+	result = Read_Pointers(stream, LogicClass::LogicTags); // 0x8B40C8
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Pointers(stream, MapClass::MapTags); // 0x8B41A8
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Bytes(stream, Powerups::Weights, sizeof Powerups::Weights); // 0x81DA8C, 0x4C bytes
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Bytes(stream, Powerups::Anims, sizeof Powerups::Anims); // 0x81DAD8, 0x4C bytes
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Bytes(stream, Powerups::Arguments, sizeof Powerups::Arguments); // 0x89EC28, 0x98 bytes
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Bytes(stream, Powerups::Naval, sizeof Powerups::Naval); // 0x89ECC0, 0x13 bytes
+	if (Failed(result)) {
+		return result;
+	}
+	unsigned char controls[0x400];
+	Pack_Mission_Controls(controls);
+	result = Read_Bytes(stream, controls, sizeof controls); // 0xA8E3A8
+	Unpack_Mission_Controls(controls);
+	if (Failed(result)) {
+		return result;
+	}
+	result = Read_Bytes(stream, &ScenarioClass::InputUnlockFrame, 4); // 0xB07784
+	return Failed(result) ? result : 0;
+}
+
+// gamemd 0x67E730 Game::Load_All(IStream *) (?)
+bool Load_All(IStream * stream)
+{
+	ScenarioClass::Clear_Scenario(); // 0x6851F0
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
+	scenario->Load(stream); // 0x689470, its answer dropped
+	Unsorted::UserInputLocked = ScenarioClass::Instance->UserInputLocked; // 0xA8ED9C from +0x35A2
+	if (!Seam::Game_Prepare_Side_Mixfiles(ScenarioClass::Instance->PlayerSideIndex)) { // 0x534FA0, +0x34B8
+		return false;
+	}
+
+	// The surfaces for the window, as Game::ChangeVideoMode makes them.
+	RectangleStruct viewBuffer;
+	RectangleStruct const view = *TacticalClass::ViewBounds(&viewBuffer); // 0x72AD20
+	int const windowHeight = DSurface::WindowBounds.Height; // 0x886FBC
+	RectangleStruct composite{0, 0, view.Width, windowHeight};
+	RectangleStruct tile{0, 0, view.Width, windowHeight};
+	RectangleStruct sidebar{0, 0, 168, windowHeight}; // the sidebar's width, 0x7F5BF8
+	Game::Allocate_Surfaces(&DSurface::WindowBounds, &composite, &tile, &sidebar, false); // 0x533FD0
+	RectangleStruct viewCopy = view;
+	DisplayClass::Instance.Set_View_Dimensions(&viewCopy); // 0x4A8960
+
+	Seam::EvadeClass_Load(&EvadeClass::Instance, stream); // 0x4C6320 on 0x8A38E0, its answer dropped
+	Seam::Theater_Init(ScenarioClass::Instance->Theater); // 0x5349C0, +0x1258
+	RulesClass::Instance->Load(stream); // 0x675210
+	if (Failed(Load_Objects(stream))) { // the animation types, inline
+		return false;
+	}
+	Seam::MouseClass_Load(&DisplayClass::Instance, stream); // 0x5BDF70 on 0x87F7E8, its answer dropped
+	if (Failed(Load_Objects(stream))) { // the tubes, inline
+		return false;
+	}
+	if (Failed(Load_Globals(stream))) { // 0x67F9C0
+		return false;
+	}
+	MapClass::Instance.RebuildAllSubzones(); // 0x581F50
+	LogicClass::Instance.Load(stream); // 0x551B90 on 0x87F778, its answer dropped
+
+	// The old view goes (its deleting destructor, slot 8 with 1); the new
+	// one made from the stream is not stored here (its constructor makes
+	// itself TacticalClass::Instance).
+	if (TacticalClass::Instance != nullptr) { // 0x887324
+		delete TacticalClass::Instance;
+		TacticalClass::Instance = nullptr;
+	}
+	void * view_object = nullptr;
+	if (Failed(Platform_OleLoadObjectFromStream(stream, Platform::UnknownId, &view_object))) { // 0x7E15F8
+		return false;
+	}
+
+	// The objects of every class, in Save_All's order: the class vectors
+	// (HouseType .. TEvent), then the classes Save_All writes through its
+	// vector writers (Factory .. Super); all 44 loops inline here.
+	for (int i = 0; i < 44; ++i) {
+		if (Failed(Load_Objects(stream))) {
+			return false;
+		}
+	}
+	if (!Read_Pointer_List(stream, SuperClass::ShowTimers)       // 0xA83D50
+		|| !Read_Pointer_List(stream, BuildingClass::SecretLabs)) { // 0x8B41E0
+		return false;
+	}
+	// TerrainType, Terrain, FoggedObject, AlphaShape and Wave (0x67C690).
+	for (int i = 0; i < 5; ++i) {
+		if (Failed(Load_Objects(stream))) {
+			return false;
+		}
+	}
+	if (!VeinholeMonsterClass::LoadVector(stream) // 0x74EA70
+		|| !RadarEventClass::LoadVector(stream)) { // 0x660840
+		return false;
+	}
+	// CaptureManager, DiskLaser, Parasite, Temporal, Airstrike,
+	// SpawnManager and SlaveManager (0x67C690).
+	for (int i = 0; i < 7; ++i) {
+		if (Failed(Load_Objects(stream))) {
+			return false;
+		}
+	}
+	AircraftTrackerClass::Instance.Clear(); // 0x413800 on 0x887888
+	if (Failed(AircraftTrackerClass::Instance.Load(stream))) { // 0x4136C0
+		return false;
+	}
+	Kamikaze::Instance.Clear(); // 0x54E6F0 on 0xABC5F8
+	if (Failed(Kamikaze::Instance.Load(stream))) { // 0x54E7B0
+		return false;
+	}
+	BombListClass::Instance.Clear(); // 0x439110 on 0x87F5D8
+	if (Failed(BombListClass::Instance.Load(stream))) { // 0x439260
+		return false;
+	}
+	// Bomb and RadSite (0x67C690).
+	if (Failed(Load_Objects(stream)) || Failed(Load_Objects(stream))) {
+		return false;
+	}
+	// In skirmish the game options too (the log lines around it, 0x4068E0,
+	// are compiled out and dropped).
+	if (SessionClass::Instance.GameMode == 5 // 0xA8B238
+		&& !SessionClass::Instance.Config.Load(stream)) { // 0x69B5B0 on 0xA8B250
+		return false;
+	}
+	if (Failed(Seam::VocClass_LoadTracked(stream)) // 0x751710
+		|| Failed(VoxClass::Load(stream))          // 0x7533F0
+		|| Failed(ThemeClass::Load(stream))) {     // 0x721040 on 0xA83D10
+		return false;
+	}
+	MapClass::Instance.RedrawSidebar(2); // 0x4F42F0 on 0x87F7E8
+	if (SessionClass::Instance.GameMode == 0) {
+		ScenarioClass::WasGameSaved = true; // 0xABCE08
+	}
+	return true;
 }
 
 // gamemd 0x67FDD0 _com_ptr_t<IStorage>::_Release() (?)

@@ -75,7 +75,7 @@ bool LoadOptionsClass::LoadMission(char const * name)
 	Game::ScenarioStarted = false;      // 0xA8ED5C
 	Unsorted::TacticalActive = false;   // 0xA8E378
 	SessionClass::Instance.Pause();     // 0x69BB40
-	bool const loaded = Seam::ScenarioClass_LoadGame(name); // 0x67E440
+	bool const loaded = ScenarioClass::LoadGame(name); // 0x67E440
 	RestoreCursorCount(count);
 	if (dialog != nullptr) {
 		UI::EndDialog(dialog); // 0x622720

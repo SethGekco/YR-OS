@@ -6,6 +6,7 @@
 #include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "shell/gamewindow.h"
+#include "sidebar/sidebarclass.h"
 #include "ui/inputmanagerclass.h"
 
 #include <cstdint>
@@ -127,6 +128,72 @@ void UI::SetDialogStatus(void * dialog, WideChar const * text)
 void * UI::GetTopDialog()
 {
 	return TopDialog; // 0xB72F44
+}
+
+int UI::DialogResult = 0; // 0xB72F4C
+
+// gamemd 0x775B20 UI::GetTopDialogValue() (?)
+int UI::GetTopDialogValue()
+{
+	return TopDialogValue; // 0xB72F48
+}
+
+// gamemd 0x775940 UI::FindDialog(int) (?)
+void * UI::FindDialog(int value)
+{
+	for (int i = DialogCount - 1; i >= 0; --i) { // 0xB72F50
+		if (DialogStack[i].Value == value) { // 0xB72D2C
+			return DialogStack[i].Window;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x7757E0 UI::CloseDialog(HWND, int) (?)
+bool UI::CloseDialog(void * window, int result)
+{
+	int const count = DialogCount; // 0xB72F50
+	if (window == nullptr) {
+		if (count == 0) {
+			return false;
+		}
+		window = DialogStack[count - 1].Window; // 0xB72D20 + count * 8
+		if (window == nullptr) {
+			return false;
+		}
+	}
+	int index = 0;
+	while (index < count && DialogStack[index].Window != window) {
+		++index;
+	}
+	if (index >= count) {
+		return false; // (the test for -1 after the search never holds)
+	}
+	Seam::OwnerDraw_FadeDialog(window); // 0x608070; its answer unused
+	for (int i = DialogCount - 1; i >= index; --i) { // the count read again
+		RemoveModelessDialog(DialogStack[i].Window); // 0x5D4ED0
+		Platform::Destroy_Window(DialogStack[i].Window); // 0x7E13F4
+		--Unsorted::WSDialogCount; // 0xA8ED8C
+	}
+	DialogCount = index;
+	if (index == 0) {
+		TopDialog = nullptr; // 0xB72F44
+		TopDialogValue = 0;  // 0xB72F48
+		Platform::Set_Focus(Game::hWnd); // 0x7E13CC; 0xB73550
+		DialogResult = result; // 0xB72F4C
+		return true;
+	}
+	void * const top = DialogStack[index - 1].Window;
+	int const value = DialogStack[index - 1].Value;
+	Platform::Set_Foreground_Window(top); // 0x7E14D0
+	Platform::Invalidate_Rect(top, nullptr, 0); // 0x7E149C
+	Platform::Update_Window(top); // 0x7E146C
+	TopDialog = top;
+	TopDialogValue = value;
+	Platform::Set_Focus(top);
+	Platform::Send_Message(TopDialog, 0x4B0, 0, 0); // 0x7E14A4; TopDialog read again
+	DialogResult = result;
+	return true;
 }
 
 // gamemd 0x7759B0 UI::GetDialogBelow(HWND) (?)

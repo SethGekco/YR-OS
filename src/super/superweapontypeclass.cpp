@@ -187,6 +187,30 @@ int SuperWeaponTypeClass::FindIndex(char const * name)
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 
+namespace {
+
+// The sidebar shape the file name names, as Load and LoadFromINI find it:
+// _makepath(name, null, null, file, ".SHP") (0x7C9FF0, 0x81834C), the
+// file name (its 24 bytes end at zero_E4) and the extension; the shape
+// (MixFileClass::Retrieve), or XXICON.SHP when there is none.
+SHPStruct * Sidebar_Shape(char const (&file)[0x18])
+{
+	char name[0x204] = {};
+	std::size_t length = 0;
+	while (length < sizeof file && file[length] != '\0') {
+		++length;
+	}
+	std::memcpy(name, file, length);
+	std::strcpy(name + length, ".SHP");
+	SHPStruct * shape = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
+	if (shape == nullptr) {
+		shape = static_cast<SHPStruct *>(MixFileClass::Retrieve("XXICON.SHP", false)); // 0x8204FC
+	}
+	return shape;
+}
+
+} // namespace
+
 // gamemd 0x6CE800 SuperWeaponTypeClass::Load(IStream *)
 long SuperWeaponTypeClass::Load(IStream * stream)
 {
@@ -201,20 +225,7 @@ long SuperWeaponTypeClass::Load(IStream * stream)
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
 	swizzle.Swizzle(reinterpret_cast<void **>(&WeaponType));  // +0x9C
 	swizzle.Swizzle(reinterpret_cast<void **>(&AuxBuilding)); // +0xC8
-	// _makepath(name, null, null, SidebarImageFile, ".SHP") (0x7C9FF0,
-	// 0x81834C): the file name (its 24 bytes end at zero_E4) and the
-	// extension.
-	char name[0x204] = {};
-	std::size_t length = 0;
-	while (length < sizeof SidebarImageFile && SidebarImageFile[length] != '\0') { // +0xCC
-		++length;
-	}
-	std::memcpy(name, SidebarImageFile, length);
-	std::strcpy(name + length, ".SHP");
-	SidebarImage = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
-	if (SidebarImage == nullptr) {
-		SidebarImage = static_cast<SHPStruct *>(MixFileClass::Retrieve("XXICON.SHP", false)); // 0x8204FC
-	}
+	SidebarImage = Sidebar_Shape(SidebarImageFile); // +0xB8 from +0xCC
 	return 0;
 }
 
@@ -282,4 +293,104 @@ void SuperWeaponTypeClass::Unpack_Image(unsigned char const * image)
 	ManualControl = image[0xF5] != 0;
 	std::memcpy(&Range, image + 0xF8, 4);
 	LineMultiplier = static_cast<int>(Get32(image, 0xFC));
+}
+
+#include "audio/vocclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "ini/cciniclass.h"
+#include "runtime/fpu.h"
+#include "types/weapontypeclass.h"
+
+namespace {
+
+// The superweapon kinds by name (0x8425C0, twelve pointers up to
+// 0x8425F0), which Type and PreDependent are read as.
+char const * const SuperWeaponKindNames[12] = {
+	"MultiMissile", "IronCurtain", "LightningStorm", "ChronoSphere", "ChronoWarp", "ParaDrop",
+	"AmerParaDrop", "PsychicDominator", "SpyPlane", "GeneticConverter", "ForceShield", "PsychicReveal",
+};
+
+// The kind `key` names, or `value` for an empty or unknown name (the
+// loop's index is never -1, so a match always lands).
+int Read_Kind(INIClass * ini, char const * section, char const * key, int value)
+{
+	char name[0x28];
+	ini->ReadString(section, key, "", name, sizeof name); // 0x528A10; 0x889F64
+	if (name[0] == '\0') {
+		return value;
+	}
+	for (int i = 0; i < 12; ++i) {
+		if (Platform_Stricmp(SuperWeaponKindNames[i], name) == 0) { // 0x7C8D20
+			return i;
+		}
+	}
+	return value;
+}
+
+// A sound by name: the VocClass index, or `value` for an empty or
+// unknown name.
+int Read_Sound(INIClass * ini, char const * section, char const * key, int value)
+{
+	char name[0x80];
+	if (ini->ReadString(section, key, "", name, sizeof name) != 0) { // 0x889F64
+		int const index = VocClass::FindIndex(name); // 0x7514D0
+		if (index != -1) {
+			return index;
+		}
+	}
+	return value;
+}
+
+} // namespace
+
+// gamemd 0x6CEA20 SuperWeaponTypeClass::LoadFromINI(CCINIClass *)
+bool SuperWeaponTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	char const * const section = ID; // +0x24
+	char name[0x80];
+	if (ini->ReadString(section, "WeaponType", "", name, sizeof name) != 0) { // 0x889F64
+		WeaponType = WeaponTypeClass::FindOrAllocate(name); // 0x772FA0; +0x9C
+	}
+	Action = static_cast<CCINIClass *>(ini)->ReadSWAction(section, "Action", Action); // 0x474EE0; +0xBC
+	IsPowered = ini->ReadBool(section, "IsPowered", IsPowered);                                   // +0xE6
+	DisableableFromShell = ini->ReadBool(section, "DisableableFromShell", DisableableFromShell);  // +0xE7
+	FlashSidebarTabFrames = ini->ReadInteger(section, "FlashSidebarTabFrames", FlashSidebarTabFrames); // +0xE8
+	AIDefendAgainst = ini->ReadBool(section, "AIDefendAgainst", AIDefendAgainst);                 // +0xEC
+	PreClick = ini->ReadBool(section, "PreClick", PreClick);                                      // +0xED
+	PostClick = ini->ReadBool(section, "PostClick", PostClick);                                   // +0xEE
+	ShowTimer = ini->ReadBool(section, "ShowTimer", ShowTimer);                                   // +0xF4
+	SpecialSound = Read_Sound(ini, section, "SpecialSound", SpecialSound);                        // +0xC0
+	StartSound = Read_Sound(ini, section, "StartSound", StartSound);                              // +0xC4
+	// fstp DWORD of the double read: rounded toward zero.
+	Range = FPU::Chop_To_Float(ini->ReadDouble(section, "Range", Range));                         // +0xF8; 0x5283D0
+	LineMultiplier = ini->ReadInteger(section, "LineMultiplier", LineMultiplier);                 // +0xFC
+	Type = Read_Kind(ini, section, "Type", Type);                                                 // +0xB4
+	PreDependent = Read_Kind(ini, section, "PreDependent", PreDependent);                         // +0xF0
+	if (ini->ReadString(section, "AuxBuilding", "", name, sizeof name) != 0) {
+		AuxBuilding = BuildingTypeClass::FindOrAllocate(name); // 0x4653C0; +0xC8
+	}
+	UseChargeDrain = ini->ReadBool(section, "UseChargeDrain", UseChargeDrain);                    // +0xE5
+	ManualControl = ini->ReadBool(section, "ManualControl", ManualControl);                       // +0xF5
+	// Minutes (0 by default; 0 keeps the value) times 900.0f (0x7F4100),
+	// then _ftol.
+	double const minutes = ini->ReadDouble(section, "RechargeTime", 0.0);
+	if (minutes != 0.0) { // 0x7E2800
+		RechargeTime = FPU::Ftol(FPU::Chop_Multiply(minutes, 900.0)); // +0xB0; 0x7C5F00
+	}
+	// The file name read with itself as the default, then strncpy of 24
+	// bytes into a 25-byte local (the last 0) copied over SidebarImageFile
+	// and zero_E4.
+	char image[0x100];
+	ini->ReadString(section, "SidebarImage", SidebarImageFile, image, sizeof image);
+	char file[0x19];
+	std::strncpy(file, image, 0x18); // 0x7C91D0
+	file[0x18] = '\0';
+	std::memcpy(SidebarImageFile, file, sizeof SidebarImageFile); // +0xCC
+	zero_E4 = static_cast<unsigned char>(file[0x18]);             // +0xE4
+	SidebarImage = Sidebar_Shape(SidebarImageFile); // +0xB8
+	return true;
 }

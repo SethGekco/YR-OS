@@ -1,11 +1,150 @@
 #include "audio/audioidxdata.h"
 
+#include "file/ccfileclass.h"
 #include "file/fileclass.h"
+#include "platform/findfile.h"
 #include "platform/stricmp.h"
+#include "runtime/qsort.h"
 
 #include <cstdlib>
+#include <cstring>
+#include <string>
 
 AudioIDXData * AudioIDXData::Instance = nullptr;
+
+namespace {
+
+// The name with what follows its last '.' (wherever that is, a
+// directory's dot too) replaced by `extension`.
+void ReplaceExtension(std::string & name, char const * extension)
+{
+	std::size_t const dot = name.rfind('.'); // strrchr, 0x7C8DF0
+	if (dot != std::string::npos) {
+		name.erase(dot);
+	}
+	name += extension;
+}
+
+// The last character of Path, read at Path[length - 1]: for an empty path
+// the byte before Path, the top byte of SampleCount (+0x07).
+char LastPathChar(AudioIDXData const * data)
+{
+	std::size_t const length = std::strlen(data->Path);
+	if (length == 0) {
+		return static_cast<char>(static_cast<unsigned>(data->SampleCount) >> 24);
+	}
+	return data->Path[length - 1];
+}
+
+} // namespace
+
+// gamemd 0x4011C0 AudioIDXData::Create(const char*, const char*)
+AudioIDXData * AudioIDXData::Create(char const * name, char const * path)
+{
+	AudioIDXData * const data = new AudioIDXData; // 0x7C8E17, 0x124 bytes, zero-filled
+	// A local buffer of 260 bytes in the executable (a longer name would
+	// overrun it); a host string here.
+	std::string fileName = name;
+	ReplaceExtension(fileName, ".idx"); // 0x815E80
+	CCFileClass index(fileName.c_str()); // on the stack, 0x4739F0
+	bool made = false;
+	if (index.CCFileClass::Exists(false)) { // 0x473C50
+		ReplaceExtension(fileName, ".bag"); // 0x815E78
+		data->BagFile = new CCFileClass(fileName.c_str()); // 0x6C bytes
+		if (data->BagFile->Exists(false)) { // +0x14
+			index.CCFileClass::Open(FileAccessMode::Read); // 0x473D10, its answer not looked at
+			data->BagFile->Open(FileAccessMode::Read);     // +0x1C, likewise
+			int header[3] = {}; // a word, the version, the count
+			if (index.CCFileClass::ReadBytes(header, 12) == 12) { // 0x473B10
+				data->SampleCount = header[2];
+				bool read = true;
+				if (data->SampleCount > 0) {
+					int const bytes = static_cast<int>(static_cast<unsigned>(data->SampleCount) * 0x24u);
+					data->Samples = static_cast<AudioIDXEntry *>(::operator new(static_cast<std::size_t>(static_cast<unsigned>(bytes))));
+					std::memset(static_cast<void *>(data->Samples), 0, static_cast<std::size_t>(static_cast<unsigned>(bytes)));
+					if (header[1] == 1) {
+						// Version 1: entries of 0x20 bytes, without ChunkSize.
+						for (int i = 0; i < data->SampleCount; ++i) {
+							if (index.CCFileClass::ReadBytes(&data->Samples[i], 0x20) != 0x20) {
+								read = false;
+								break;
+							}
+							data->Samples[i].ChunkSize = 0;
+						}
+					} else if (index.CCFileClass::ReadBytes(data->Samples, bytes) != bytes) {
+						read = false;
+					}
+				}
+				if (read) {
+					// Sorted by name with _stricmp (0x7C8D20) as the
+					// comparison. Deliberate guard: a negative count, which
+					// the original hands qsort as a count of about 4
+					// billion entries at a null pointer, sorts nothing.
+					if (data->SampleCount > 0) {
+						CRT_qsort(data->Samples, static_cast<std::size_t>(data->SampleCount), sizeof(AudioIDXEntry),
+							[](void const * left, void const * right) {
+								return Platform_Stricmp(static_cast<char const *>(left), static_cast<char const *>(right));
+							});
+					}
+					data->PathFound = 0;
+					if (path != nullptr) {
+						// strcpy into Path. Deliberate guard: a path of 260
+						// characters or more would run over BagFile and what
+						// follows; it is cut to 259.
+						std::strncpy(data->Path, path, sizeof(data->Path) - 1);
+						data->Path[sizeof(data->Path) - 1] = '\0';
+						if (LastPathChar(data) == '\\') {
+							std::size_t const length = std::strlen(data->Path);
+							if (length != 0) {
+								data->Path[length - 1] = '\0';
+							} else {
+								// The byte before Path: SampleCount's top byte.
+								data->SampleCount = static_cast<int>(static_cast<unsigned>(data->SampleCount) & 0x00FFFFFFu);
+							}
+						}
+						Platform::FindData found;
+						void * const search = Platform::Find_First(data->Path, &found); // 0x7E1208
+						if (search != Platform::Find_Invalid()) {
+							bool directory = (found.Attributes & Platform::FILE_ATTRIBUTE_DIRECTORY) != 0;
+							while (!directory && Platform::Find_Next(search, &found) != 0) { // 0x7E120C
+								directory = (found.Attributes & Platform::FILE_ATTRIBUTE_DIRECTORY) != 0;
+							}
+							if (directory) {
+								data->PathFound = 1;
+							}
+							Platform::Find_Close(search); // 0x7E1300
+						}
+						if (LastPathChar(data) != '\\') {
+							// strcat of "\\" (0x815E74); deliberate guard as
+							// above: nothing past the 260 bytes.
+							std::size_t const length = std::strlen(data->Path);
+							if (length + 1 < sizeof(data->Path)) {
+								data->Path[length] = '\\';
+								data->Path[length + 1] = '\0';
+							}
+						}
+					}
+					made = true;
+				}
+			}
+		}
+	}
+	if (!made) {
+		// The files through their deleting destructors, the entries and
+		// the object itself through operator delete (0x7C8B3D; the object
+		// without its destructor, which then finds nothing left here).
+		delete data->BagFile;
+		data->BagFile = nullptr;
+		delete data->CurrentSampleFile;
+		data->CurrentSampleFile = nullptr;
+		::operator delete(static_cast<void *>(data->Samples));
+		data->Samples = nullptr;
+		delete data;
+		return nullptr;
+	}
+	// The stack file's destructor (0x43AE50, 0x431B80) runs here.
+	return data;
+}
 
 // gamemd 0x401580 AudioIDXData::~AudioIDXData()
 AudioIDXData::~AudioIDXData()

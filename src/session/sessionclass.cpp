@@ -244,3 +244,121 @@ void SessionClass::Remove_Port(int index)
 		Ports[i] = Ports[i + 1]; // +0x307A
 	}
 }
+
+#include "platform/com.h"
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+// gamemd 0x69B560 GameOptionsType::Save(IStream *) (?)
+bool GameOptionsType::Save(IStream * stream) const
+{
+	if (stream == nullptr) {
+		return false;
+	}
+	unsigned char size[4];
+	TriggerImage::Put32(size, 0, ImageSize);
+	if (static_cast<int>(stream->Write(size, 4, nullptr)) < 0) { // slot +0x10
+		return false;
+	}
+	// The second write's length is the word just written (read back from
+	// the local), 0x12C.
+	unsigned char image[ImageSize];
+	Pack_Image(image);
+	return static_cast<int>(stream->Write(image, TriggerImage::Get32(size, 0), nullptr)) >= 0;
+}
+
+// gamemd 0x69B5B0 GameOptionsType::Load(IStream *) (?)
+bool GameOptionsType::Load(IStream * stream)
+{
+	if (stream == nullptr) {
+		return false;
+	}
+	// The size goes into the stack slot of the stream argument, so a short
+	// read leaves the rest of that address there (here the slot starts as
+	// the stream's low 32 bits; any such word but 0x12C fails below).
+	unsigned char size[4];
+	TriggerImage::Put32(size, 0, TriggerImage::IdOf(stream));
+	if (static_cast<int>(stream->Read(size, 4, nullptr)) < 0) { // slot +0x0C
+		return false;
+	}
+	if (TriggerImage::Get32(size, 0) != static_cast<unsigned>(ImageSize)) {
+		return false;
+	}
+	// The bytes are read over the object itself: a short or failed read
+	// leaves the rest as it was.
+	unsigned char image[ImageSize];
+	Pack_Image(image);
+	long const result = stream->Read(image, ImageSize, nullptr);
+	Unpack_Image(image);
+	ScenarioIndex = -1; // +0x04, before the read's answer is looked at
+	return static_cast<int>(result) >= 0;
+}
+
+void GameOptionsType::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	std::memset(image, 0, ImageSize);
+	Put32(image, 0x00, static_cast<unsigned>(MPModeIndex));
+	Put32(image, 0x04, static_cast<unsigned>(ScenarioIndex));
+	image[0x08] = Bases ? 1 : 0;
+	Put32(image, 0x0C, static_cast<unsigned>(Money));
+	image[0x10] = BridgeDestruction ? 1 : 0;
+	image[0x11] = Crates ? 1 : 0;
+	image[0x12] = ShortGame ? 1 : 0;
+	image[0x13] = SWAllowed ? 1 : 0;
+	image[0x14] = BuildOffAlly ? 1 : 0;
+	Put32(image, 0x18, static_cast<unsigned>(GameSpeed));
+	image[0x1C] = MultiEngineer ? 1 : 0;
+	Put32(image, 0x20, static_cast<unsigned>(UnitCount));
+	Put32(image, 0x24, static_cast<unsigned>(AIPlayers));
+	Put32(image, 0x28, static_cast<unsigned>(AIDifficulty));
+	int const * const slots[5] = {AISlots.Difficulties, AISlots.Countries, AISlots.Colors, AISlots.Starts,
+		AISlots.Allies};
+	for (int list = 0; list < 5; ++list) {
+		for (int i = 0; i < 8; ++i) {
+			Put32(image, 0x2C + 0x20 * list + 4 * i, static_cast<unsigned>(slots[list][i]));
+		}
+	}
+	image[0xCC] = AlliesAllowed ? 1 : 0;
+	image[0xCD] = HarvesterTruce ? 1 : 0;
+	image[0xCE] = CaptureTheFlag ? 1 : 0;
+	image[0xCF] = FogOfWar ? 1 : 0;
+	image[0xD0] = MCVRedeploy ? 1 : 0;
+	for (int i = 0; i < 45; ++i) {
+		Put16(image, 0xD2 + 2 * i, MapDescription[i]);
+	}
+}
+
+void GameOptionsType::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	MPModeIndex = static_cast<int>(Get32(image, 0x00));
+	ScenarioIndex = static_cast<int>(Get32(image, 0x04));
+	Bases = image[0x08] != 0;
+	Money = static_cast<int>(Get32(image, 0x0C));
+	BridgeDestruction = image[0x10] != 0;
+	Crates = image[0x11] != 0;
+	ShortGame = image[0x12] != 0;
+	SWAllowed = image[0x13] != 0;
+	BuildOffAlly = image[0x14] != 0;
+	GameSpeed = static_cast<int>(Get32(image, 0x18));
+	MultiEngineer = image[0x1C] != 0;
+	UnitCount = static_cast<int>(Get32(image, 0x20));
+	AIPlayers = static_cast<int>(Get32(image, 0x24));
+	AIDifficulty = static_cast<int>(Get32(image, 0x28));
+	int * const slots[5] = {AISlots.Difficulties, AISlots.Countries, AISlots.Colors, AISlots.Starts, AISlots.Allies};
+	for (int list = 0; list < 5; ++list) {
+		for (int i = 0; i < 8; ++i) {
+			slots[list][i] = static_cast<int>(Get32(image, 0x2C + 0x20 * list + 4 * i));
+		}
+	}
+	AlliesAllowed = image[0xCC] != 0;
+	HarvesterTruce = image[0xCD] != 0;
+	CaptureTheFlag = image[0xCE] != 0;
+	FogOfWar = image[0xCF] != 0;
+	MCVRedeploy = image[0xD0] != 0;
+	for (int i = 0; i < 45; ++i) {
+		MapDescription[i] = static_cast<unsigned short>(Get16(image, 0xD2 + 2 * i));
+	}
+}

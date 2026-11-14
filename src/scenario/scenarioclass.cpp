@@ -274,6 +274,7 @@ void ScenarioClass::SetFileName(char const * name)
 bool ScenarioClass::InputWasLockedBeforePause = false; // 0xB054CC
 int ScenarioClass::InputUnlockFrame = 0;               // 0xB07784
 int ScenarioClass::NewINIFormat = 0;                   // 0xA8ED7C
+bool ScenarioClass::WasGameSaved = false;              // 0xABCE08
 
 // gamemd 0x684240 ScenarioClass::LockUserInput() (?)
 void ScenarioClass::LockUserInput()

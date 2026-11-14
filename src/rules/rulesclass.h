@@ -230,6 +230,36 @@ public:
 	// declared at stay zero.
 	static int const ImageSize = 0x18C0;
 	void Pack_Image(unsigned char * image) const;
+
+	// (?) The rules read back from a saved game (thiscall, the stream the
+	// one argument), Save's partner: 98 of the 106 lists emptied (their
+	// slot 3; BarrelDebris and the seven animation lists are not), the
+	// image read over the object (its answer not looked at; Unpack_Image),
+	// the loading constructor run in place (ConstructNoInit), then each
+	// list made again (its TypeList constructor) and read in Save's order
+	// (each count and its entries through the reuse of two stack words,
+	// SavedLists::Reader), the 16 ColorAdd colours read (Load_Color), the
+	// 109 pointer fields and the entries of the 51 type lists handed to the
+	// swizzle manager, and the two cursor shapes looked up again
+	// (MixFileClass::Retrieve: BOMBCURS.SHP and CHRONOSK.SHP). No read's
+	// answer is looked at. Named by behavior; the saved game's object
+	// reader (Game::Load_All) calls it on Instance.
+	void Load(IStream * stream);
+
+	// Not a game function: the image Load reads, Pack_Image's inverse:
+	// each declared field from its offset (a pointer from its 32-bit id,
+	// stale until the swizzle manager fixes it; the list bytes are not
+	// read). Generated from Pack_Image.
+	void Unpack_Image(unsigned char const * image);
+
+	// (?) The loading constructor (thiscall with a noinit_t argument), run
+	// in place on loaded rules: each of the 106 lists made empty over the
+	// image's stale words (DynamicVectorClass's constructor with 0 and null
+	// and the list's TypeList vtable, or TypeList's own constructor), and
+	// the ColorStruct constructor, which zeroes, on LocalRadarColor and the
+	// 16 ColorAdd colours: LocalRadarColor is not read again, so a loaded
+	// game has it black (quirk kept). Named by behavior.
+	void ConstructNoInit();
 	// [Easy], [Normal] and [Difficult] into Difficulties[0..2]
 	// (Read_Difficulty). Always true.
 	bool Read_Difficulties(CCINIClass * ini);

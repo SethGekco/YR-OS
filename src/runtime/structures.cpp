@@ -134,3 +134,11 @@ long Load_Color(IStream * stream, ColorStruct & color)
 	color.B = bytes[2];
 	return result;
 }
+
+// gamemd 0x50E430 ColorStruct::ColorStruct(unsigned char, unsigned char, unsigned char) (?)
+void Set_Color(ColorStruct & color, unsigned char red, unsigned char green, unsigned char blue)
+{
+	color.R = red;
+	color.G = green;
+	color.B = blue;
+}

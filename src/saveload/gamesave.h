@@ -101,6 +101,45 @@ long Save_Pointers(IStream * stream, DynamicVectorClass<T *> const & vector)
 	return result;
 }
 
+// (?) Save_All's partner, the object reader ScenarioClass::LoadGame
+// hands the CONTENTS stream (a __fastcall free function, the stream in
+// ECX; EDX is not read): the old scenario cleared (ScenarioClass::
+// Clear_Scenario), the scenario read back (its answer dropped) and its
+// UserInputLocked copied to Unsorted::UserInputLocked; the player's side's
+// mixfiles prepared (false fails the load); the surfaces made again for
+// the window (Game::Allocate_Surfaces, as Game::ChangeVideoMode does) and
+// the battlefield set to TacticalClass::ViewBounds (Set_View_Dimensions);
+// the carry-over record read (answer dropped), the theater set up, the
+// rules read (RulesClass::Load); the animation types, the map (answer
+// dropped), the tubes and the globals (Load_Globals) read; the map's
+// subzones rebuilt; the logic layer read (answer dropped); the old
+// tactical view deleted and a new one read; then every class's objects in
+// Save_All's order, the superweapon timers and secret labs (pointer lists
+// emptied and read back), the veinhole monsters and radar events, the
+// aircraft tracker, kamikaze and bomb lists (each cleared and read), in
+// skirmish the game options, and the sound, speech and theme state. The
+// first failure answers false. Then the sidebar is redrawn
+// (RedrawSidebar(2)) and in a campaign ScenarioClass::WasGameSaved set;
+// true. Named by behavior.
+bool Load_All(IStream * stream);
+
+// (?) Save_Globals's partner: the same values read back in the same order,
+// each read checked and the first failure's HRESULT answered at once (the
+// values read so far kept). The two pointers and the entries of the three
+// pointer lists (each list appended to, not emptied first, then every
+// entry it holds swizzled) go to the swizzle manager; the storm state
+// through LightningStorm::Load (its answer dropped). 0 (S_OK) when all
+// went. Named by behavior.
+long Load_Globals(IStream * stream);
+
+// (?) The partner of the vector writers, and of the loops Load_All keeps
+// inline: the count (4 bytes), then that many objects made from the stream
+// (OleLoadFromStream asked for IUnknown; each new object joins its class's
+// list itself and is never released). The first failure, else 0. One
+// function in the executable for every class, the vector not passed.
+// Named by behavior.
+long Load_Objects(IStream * stream);
+
 // (?) What _com_ptr_t<IStorage> and _com_ptr_t<ILinkStream> do when the
 // address of the pointer is taken (operator&, _Release): the interface
 // held is released when there is one; the pointer is not cleared.

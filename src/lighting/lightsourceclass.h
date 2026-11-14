@@ -9,9 +9,8 @@ class LightConvertClass;
 // A light on the map (YRpp LightSourceClass.h): an AbstractClass (0x24
 // bytes) followed by its strength, tint and position, 0x4C bytes. Converted
 // from gamemd 0x554760 / 0x555080 / 0x555070 / 0x555130 / 0x555140 and the
-// switching and relighting code at 0x554A60..0x555150.
-//
-// Not converted: Load and Save.
+// switching and relighting code at 0x554A60..0x555150; Load and Save
+// (wave 16b).
 //
 // Switching a light on or off (or changing it) relights the cells it
 // reaches. Done at once, each cell's light is worked out again then and
@@ -52,6 +51,19 @@ public:
 
 	// Slot 13 (+0x34): nothing of its own; AbstractClass's.
 	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 5 (+0x14): the image (AbstractClass::Internal_Load), then the
+	// loading constructor (AbstractClass's, nothing to do, and the
+	// vtables); 0, or the read's HRESULT.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): the image (AbstractClass::Internal_Save); 0, or the
+	// write's HRESULT.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// The save image: the light's fields at their offsets.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// YRpp's names. Switch the light on (or off) when it is not already,
 	// relighting its cells; `deferred` queues them in PendingCells.

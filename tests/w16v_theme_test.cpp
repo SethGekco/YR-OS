@@ -2,8 +2,10 @@
 // FadeOut, SetVolume, AI, Play, Clear, Init with ThemeControl::ReadINI,
 // Save and Load, and AudioStream::WaitForFade. The stream is a plain
 // AudioStream on a channel whose driver counts its calls; the disc check
-// is the 0x4790A0 seam. Expected values by hand from the pseudocode and
-// the disassembly.
+// (0x4790A0, converted in wave 16b) goes to CDDriveManagerClass::
+// GetCDNumber for drive Q: through the volume label shim and a marker
+// file Q:\YR1.dsk in the working directory. Expected values by hand
+// from the pseudocode and the disassembly.
 // VERIFIES 0x720FD0
 // VERIFIES 0x720E80
 // VERIFIES 0x721290
@@ -17,11 +19,13 @@
 // VERIFIES 0x4080F0
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
+#include "file/cdfileclass.h"
 #include "game/game.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "ini/cciniclass.h"
 #include "pending/seams_media.h"
+#include "platform/cd.h"
 #include "platform/com.h"
 #include "runtime/pending.h"
 #include "theme/themeclass.h"
@@ -130,19 +134,40 @@ void TestSmall()
 	Check("is playing: no halt without a fade asked for", theme.IsPlaying() && Locks == 2);
 }
 
-// The disc check: what the seam was asked and what it answers.
+// The disc check: how often the drive's label was asked and what disc
+// it shows. 2 answers the label "YR1" (the marker file is there); -1
+// answers "not ready", which with the timeout of 0 is -1 at once (asked
+// once: a longer timeout would ask again).
 int CDCalls = 0;
-int CDTimeout = -99;
 int CDAnswer = 2;
+
+bool CDLabel(char const * root, char * label, unsigned size, unsigned * lastError)
+{
+	++CDCalls;
+	if (std::strcmp(root, "Q:\\") != 0) {
+		*lastError = 3;
+		return false;
+	}
+	if (CDAnswer == 2) {
+		std::snprintf(label, size, "YR1");
+		return true;
+	}
+	*lastError = 0x15; // ERROR_NOT_READY
+	return false;
+}
 
 void TestPlay()
 {
 	Switches switches;
-	Pending::Handler cd{0x4790A0, [](int timeout) -> int {
-		++CDCalls;
-		CDTimeout = timeout;
-		return CDAnswer;
-	}};
+	char const * const marker = "Q:\\YR1.dsk"; // a plain file name on the host
+	std::FILE * const made = std::fopen(marker, "wb");
+	Check("play: the disc marker", made != nullptr);
+	if (made != nullptr) {
+		std::fclose(made);
+	}
+	int const savedDrive = CDFileClass::CurrentDrive;
+	CDFileClass::CurrentDrive = 16; // Q:
+	Platform::VolumeLabelHandler = &CDLabel;
 
 	static ThemeControl first{};
 	static ThemeControl second{};
@@ -214,7 +239,7 @@ void TestPlay()
 	// Theme 1 repeats: queued again. The disc check is asked (timeout 0).
 	Seam::Media_NoCD = false;
 	CDAnswer = 2;
-	Check("play 1: current", theme.Play(1) == 1 && CDCalls == 1 && CDTimeout == 0);
+	Check("play 1: current", theme.Play(1) == 1 && CDCalls == 1);
 	Check("play 1: a repeating theme is queued again", theme.QueuedTheme == 1);
 	Check("play 1: the file name", std::strcmp(ThemeClass::FilenameBuffer, "W16VTWO.WAV") == 0);
 	// IsScoreRepeat repeats theme 0 too.
@@ -237,7 +262,8 @@ void TestPlay()
 	ThemeClass::Instance.QueuedTheme = 9;
 	CDAnswer = -1;
 	theme.QueuedTheme = -1;
-	Check("play without the disc: none plays", theme.Play(0) == -1 && theme.LastTheme == 0);
+	CDCalls = 0;
+	Check("play without the disc: none plays", theme.Play(0) == -1 && theme.LastTheme == 0 && CDCalls == 1);
 	Check("play without the disc: queued on Instance", ThemeClass::Instance.QueuedTheme == 0 && theme.QueuedTheme == -1);
 	// Something queued already: Instance is left alone.
 	ThemeClass::Instance.QueuedTheme = 9;
@@ -254,6 +280,9 @@ void TestPlay()
 		&& ThemeClass::Instance.QueuedTheme == 9);
 	ThemeClass::Instance.QueuedTheme = savedQueued;
 	ThemeClass::Instance.LastTheme = savedLast;
+	Platform::VolumeLabelHandler = nullptr;
+	CDFileClass::CurrentDrive = savedDrive;
+	std::remove(marker);
 }
 
 void TestAI()

@@ -1009,3 +1009,142 @@ void LightningStorm::Save(IStream * stream)
 	}
 	Write_Animations(stream, BoltsPresent); // 0xA9FA18
 }
+
+#include "swizzle/swizzlemanagerclass.h"
+
+namespace {
+
+// LightningStorm::Load's reads: `size` bytes over `bytes` (which hold the
+// value as it was, so a failed or short read leaves the rest of it).
+long Read_Bytes(IStream * stream, unsigned char * bytes, unsigned long size)
+{
+	return stream->Read(bytes, size, nullptr); // slot +0x0C
+}
+
+bool Failed(long result)
+{
+	return static_cast<int>(result) < 0;
+}
+
+long Read_Int(IStream * stream, int & value)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put32(bytes, 0, static_cast<unsigned>(value));
+	long const result = Read_Bytes(stream, bytes, 4);
+	value = static_cast<int>(TriggerImage::Get32(bytes, 0));
+	return result;
+}
+
+long Read_Unsigned(IStream * stream, unsigned & value)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put32(bytes, 0, value);
+	long const result = Read_Bytes(stream, bytes, 4);
+	value = TriggerImage::Get32(bytes, 0);
+	return result;
+}
+
+long Read_Bool(IStream * stream, bool & value)
+{
+	unsigned char byte = value ? 1 : 0;
+	long const result = Read_Bytes(stream, &byte, 1);
+	value = byte != 0;
+	return result;
+}
+
+long Read_Cell(IStream * stream, CellStruct & cell)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put16(bytes, 0, static_cast<unsigned short>(cell.X));
+	TriggerImage::Put16(bytes, 2, static_cast<unsigned short>(cell.Y));
+	long const result = Read_Bytes(stream, bytes, 4);
+	cell.X = static_cast<short>(TriggerImage::Get16(bytes, 0));
+	cell.Y = static_cast<short>(TriggerImage::Get16(bytes, 2));
+	return result;
+}
+
+// A pointer read as its 32-bit id; the swizzle manager is handed it only
+// when the read worked.
+template<class T>
+long Read_Pointer(IStream * stream, T *& pointer)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put32(bytes, 0, TriggerImage::IdOf(pointer));
+	long const result = Read_Bytes(stream, bytes, 4);
+	pointer = TriggerImage::FromId<T>(TriggerImage::Get32(bytes, 0));
+	if (!Failed(result)) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&pointer)); // 0x6CF240 on 0xB0C110
+	}
+	return result;
+}
+
+// The count (into a local the loop rereads), each entry appended as it is
+// read (AddItem, inline), then entries 0 to the count read swizzled. A
+// failed read answers at once (`stopped` set) without the swizzles; the
+// answer otherwise is the last read's. Deliberate change: the swizzles stop
+// at the list's count (the executable would hand over words past it when
+// an AddItem failed).
+long Read_Animations(IStream * stream, DynamicVectorClass<AnimClass const *> & list, bool & stopped)
+{
+	stopped = true;
+	unsigned char count[4] = {};
+	long result = Read_Bytes(stream, count, 4);
+	if (Failed(result)) {
+		return result;
+	}
+	int const total = static_cast<int>(TriggerImage::Get32(count, 0));
+	for (int i = 0; i < total; ++i) {
+		unsigned char entry[4] = {};
+		result = Read_Bytes(stream, entry, 4);
+		if (Failed(result)) {
+			return result;
+		}
+		list.AddItem(TriggerImage::FromId<AnimClass const>(TriggerImage::Get32(entry, 0)));
+	}
+	for (int i = 0; i < total && i < list.Count; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(const_cast<AnimClass **>(&list.Items[i])));
+	}
+	stopped = false;
+	return result;
+}
+
+} // namespace
+
+// gamemd 0x539AE0 LightningStorm::Load(IStream *) (?)
+long LightningStorm::Load(IStream * stream)
+{
+	long result = Read_Bool(stream, Active); // 0xA9FAB4, 1 byte
+	if (Failed(result)) {
+		return result;
+	}
+	if (Failed(result = Read_Int(stream, StartTime))                  // 0x827FC0
+		|| Failed(result = Read_Int(stream, Duration))                // 0x827FC4
+		|| Failed(result = Read_Int(stream, Deferment))               // 0xA9FAB8
+		|| Failed(result = Read_Bool(stream, TimeToEnd))              // 0xA9FAD0, 1 byte
+		|| Failed(result = Read_Int(stream, NukeFlash::StartTime))    // 0x827FC8
+		|| Failed(result = Read_Int(stream, NukeFlash::Duration))     // 0x827FCC
+		|| Failed(result = Read_Unsigned(stream, NukeFlash::Status))  // 0xA9FABC
+		|| Failed(result = Read_Unsigned(stream, PsyDom::Status))     // 0xA9FAC0
+		|| Failed(result = Read_Pointer(stream, PsyDom::Anim))        // 0xA9FAC4
+		|| Failed(result = Read_Cell(stream, Coords))                 // 0xA9F9CC
+		|| Failed(result = Read_Cell(stream, PsyDom::Coords))         // 0xA9FA48
+		|| Failed(result = Read_Pointer(stream, Owner))               // 0xA9FACC
+		|| Failed(result = Read_Pointer(stream, PsyDom::Owner))) {    // 0xA9FAC8
+		return result;
+	}
+	bool stopped = false;
+	result = Read_Animations(stream, CloudsManifesting, stopped); // 0xA9FA60
+	if (stopped) {
+		return result;
+	}
+	result = Read_Animations(stream, CloudsPresent, stopped); // 0xA9F9D0
+	if (stopped) {
+		return result;
+	}
+	result = Read_Animations(stream, BoltsPresent, stopped); // 0xA9FA18
+	if (stopped) {
+		return result;
+	}
+	ChronoScreenEffect::Snapshot = nullptr; // 0xA9FA9C, not freed
+	return result;
+}

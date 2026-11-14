@@ -136,7 +136,10 @@ public:
 // Five instantiations of the same constructor exist in the executable, for
 // word-sized element types (0x45AE50 is VectorClass<Reestablish *>'s, vtable
 // 0x7E4468; 0x45AD80 is the one with vtable 0x7E4424, for the local list
-// of particle system types BuildingClass::Destory gathers).
+// of particle system types BuildingClass::Destory gathers), and a sixth for
+// BaseNodeClass (0x42FC40, vtable 0x7E38F0: capacity << 4 bytes, the
+// elements left unconstructed as here).
+// gamemd 0x42FC40 VectorClass<T>::VectorClass(int, T *)
 // gamemd 0x42FCB0 VectorClass<T>::VectorClass(int, T *)
 // gamemd 0x477BE0 VectorClass<T>::VectorClass(int, T *)
 // gamemd 0x40BD00 VectorClass<T>::VectorClass(int, T *)

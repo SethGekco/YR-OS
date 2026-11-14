@@ -27,6 +27,11 @@ public:
 	// the timeout in EDX (fastcall) and reads nothing of the object.
 	static int GetCDNumber(int drive, int timeout);
 
+	// (?) Which disc is in the drive in use (CDFileClass::CurrentDrive,
+	// 0x89E414): GetCDNumber for it with `timeout` (a thunk taking the
+	// timeout in ECX). Named by behavior.
+	static int GetCurrentCDNumber(int timeout);
+
 	int Drives[26] = {};   // +0x00
 	int Count = 0;         // +0x68
 	int unknown_6C = 0;    // +0x6C

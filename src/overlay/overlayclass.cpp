@@ -268,6 +268,7 @@ template OverlayClass * VectorClass<OverlayClass *>::GetItem(int) const;
 #include "terrain/veinholemonsterclass.h"
 
 #include <cstdlib>
+#include <vector>
 
 namespace {
 
@@ -518,4 +519,31 @@ bool OverlayClass::Mark(MarkType mark)
 	InLimbo = true;  // +0x81
 	UnInit();        // slot 62
 	return true;
+}
+
+// gamemd 0x5FDDF0 OverlayClass::Rebuild_Veins() (?)
+void OverlayClass::Rebuild_Veins()
+{
+	// The executable gathers the centres in a local
+	// DynamicVectorClass<CellClass *> (vtable 0x7ED9BC, growth 1000,
+	// AddItem in line); a std::vector keeps the same order.
+	std::vector<CellClass *> centres;
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	map.CellIteratorReset(); // 0x578350
+	for (CellClass * cell = map.CellIteratorNext(); cell != nullptr; cell = map.CellIteratorNext()) { // 0x578290
+		if (cell->OverlayTypeIndex != 0x7E) { // +0x44
+			continue;
+		}
+		if (cell->OverlayData >= 0x30) { // +0x11E
+			centres.push_back(cell);
+		}
+		cell->OverlayTypeIndex = -1;
+		cell->OverlayData = 0;
+	}
+	for (int i = static_cast<int>(centres.size()) - 1; i >= 0; --i) {
+		CellClass * const cell = centres[static_cast<std::size_t>(i)];
+		if (cell->CanVeinsGrowHere()) { // 0x485460
+			cell->GrowVeins(); // 0x485AF0
+		}
+	}
 }

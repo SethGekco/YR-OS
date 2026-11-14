@@ -406,6 +406,31 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	static unsigned NextStamp; // 0x81610C  starts at 1
 	static int Enabled;      // 0x816108  (?) starts at 1
 	static int Ready;        // 0x87E2A4  (?) set once device, index, mixer and pool exist
+	// (?) The device the events play on (0x87E29C; the sound system's
+	// start 0x403ED0 sets it). Named by behavior.
+	static AudioDeviceTag * EventDevice;
+
+	// (?) A channel of the event device for a sound of `priority` (in
+	// ECX; `flags` in EDX): the one AudioDeviceTag::FindChannel(1) picks.
+	// Null without an event device or a channel, and when the channel
+	// plays, is paused or held (flags 1, 4, 0x10) at a higher Priority.
+	// Otherwise the channel is halted, gets the effects' level set at
+	// +0x94 (Audio::EffectLevels) and the paused one at +0x9C
+	// (SessionClass::PausedLevels), `priority`, and repeats for ever (-1)
+	// when bit 1 of `flags` is set, never (0) otherwise. Named by
+	// behavior.
+	static AudioChannelTag * GetChannel(int priority, unsigned flags);
+
+	// (?) Plays NextSound on the event's channel, when the channel still
+	// plays this event: between Lock and Unlock the event gets flag 8, the
+	// channel the sound, the middle level Frequency and the volume 0x4000
+	// less VolumeCut percent of it (0x4000 for a cut of 0 or less); the
+	// event's state 3, flag 2, NextSound null, and the channel is started
+	// (AudioChannelTag::Start). When the start fails the event is back at
+	// state 1 with its NextSound and without flag 2 (flag 8 stays): 0.
+	// 1 when the channel started; 0 too when the channel plays another
+	// event. The channel is not checked for null. Named by behavior.
+	int PlayNextSound();
 
 	unsigned Flags = 0;                    // +0x18   (?) 1: stopped, 2: its channel is halted on Stop, 0x20|0x40: ending, 0x80: its block came from the heap
 	int State = 0;                         // +0x1C   (?) 2: waiting, 3: playing, Stop stores 4
@@ -416,6 +441,9 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 	AudioLevelsTag Levels;                 // +0xB8   volume, +0xE0, panning (+0x108)
 	unsigned Stamp = 0;                    // +0x138  (?) which use of this slot it is
 	long long DueTime = 0;                 // +0x140  (?) when a waiting event starts; the time left while paused
+	AudioSoundTag * NextSound = nullptr;   // +0x148  (?) the sound PlayNextSound plays
+	int Frequency = 0;                     // +0x14C  (?) 100 plus the type's random FDelta: the channel's middle level
+	int VolumeCut = 0;                     // +0x150  (?) a random part of the type's VShift, in percent
 	int unknown_154 = 0;                   // +0x154
 	int PauseCount = 0;                    // +0x158  (?)
 	int unknown_1E0 = 0;                   // +0x1E0
@@ -468,6 +496,7 @@ struct AudioDeviceTag
 	AudioLevelsTag * unknown_E8 = nullptr; // +0xE8  (?) one more level set for every channel
 	int unknown_F4 = 0;                    // +0xF4  (?) 100 once DirectSoundDriver::StartDevice ran
 	AudioListNode Channels;                // +0xF8  a ring head
+	int unknown_104 = 0;                   // +0x104 (?) while set the sound thread only sleeps (5 ms a round)
 	// (?) The timing of the sound thread's rounds (StartDevice: 0x21 ticks
 	// a round, threshold 0x420, peak limit 0xC60).
 	SessionIpb::ThreadTimingType Timing;   // +0x170
@@ -489,6 +518,16 @@ namespace Audio {
 // (?) The device (the pointer at 0x87E728): null until the start made
 // one, and again after the shutdown (0x406D40). Named by behavior.
 extern AudioDeviceTag * Device;
+
+// (?) The ring of the mixer's drivers (the head at 0x87DD88, which the
+// pointer at 0x815E98 points at; the mixer's start 0x402940, not
+// converted, makes it a head). Named by behavior.
+extern AudioListNode Drivers;
+
+// (?) The first driver of the ring (null for none) into `*first` (in
+// ECX): where a walk over the drivers starts (AudioListNode::Step, the
+// copy at 0x402C20, goes on). Named by behavior.
+void FirstDriver(AudioListNode ** first);
 
 // (?) Whether there is a device. Named by behavior; the theme player and
 // the main loop ask before they touch the music stream.

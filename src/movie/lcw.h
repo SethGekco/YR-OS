@@ -21,3 +21,47 @@
 // nothing is written in the first form; the second, which only stops at
 // an exact end, is not given one by the game.
 int LCW_Uncompress(void const * source, void * dest, int size);
+
+// (?) The game's own LCW codec, used by LCWPipe and LCWStraw (the map's
+// OverlayPack and OverlayDataPack, 0x5FD2E0 / 0x5FD6A0): the absolute
+// form only, no size given to the decoder.
+// Named after Westwood's later library (LCW_Comp / LCW_Uncomp); the
+// executable has no names for them.
+//
+// Packs `length` bytes of `source` into `dest`; answers the bytes written.
+// The output opens with a one-byte literal (0x81 and the first byte);
+// then, byte by byte: a run of more than 0x40 equal bytes is a fill
+// (0xFE); otherwise the longest earlier match (the last one of that
+// length) found from the start of the source is a relative copy (3 .. 10
+// bytes no more than 0xFFF back), an absolute copy (0xC0 .. 0xFD up to
+// 0x40 bytes, 0xFF beyond), or for less than 3 bytes the byte joins a
+// literal run (up to 63). The end mark 0x80 closes it. Offsets and counts
+// are 16-bit words (a source over 64 KB wraps them). A run reaching the
+// last byte leaves that byte out of the fill. The output can be larger
+// than the source (by a quarter at worst; LCW_Worst_Size).
+int LCW_Comp(void const * source, void * dest, int length);
+
+// Room enough for LCW_Comp's output from `length` bytes (a command byte
+// for every short literal after a copy at worst: five bytes for four).
+constexpr int LCW_Worst_Size(int length)
+{
+	return length + length / 4 + 16;
+}
+
+// Unpacks the stream at `source` into `dest` up to its end mark (0x80);
+// answers the bytes written. The commands are LCW_Uncompress's absolute
+// form; the fill (0xFE) stores its byte four at a time on 4-byte
+// addresses, as the executable does: it writes from the fill's start up
+// to the next 4-byte address even when the count is smaller, may write up
+// to four bytes past its count (the next command writes over them), and
+// for a fill shorter than its way to that address rewrites the bytes
+// before it back to the previous one with the fill byte. Packing in place
+// (the source at the end of `dest`, as LCWStraw does) sees those stores.
+//
+// Changed: the executable's third argument is never read and the game
+// passes 0; its stream is trusted. Here `sourceLength` bytes are the
+// stream and `room` the bytes at `dest`: a command that would read past
+// the stream, write past the room or copy from outside it (before `dest`
+// for a relative copy) stops the decoder there, answering the bytes
+// written so far, and the fill's stores outside the room are dropped.
+int LCW_Uncomp(void const * source, int sourceLength, void * dest, int room);

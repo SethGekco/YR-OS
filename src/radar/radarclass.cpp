@@ -1316,6 +1316,41 @@ void RadarClass::InitGUI()
 	unknown_bool_14DA = true; // +0x14DA
 }
 
+#include "graphics/sidebarpalette.h"
+
+SHPStruct * RadarClass::DiplomacyButtonShape = nullptr; // 0xB048E0
+SHPStruct * RadarClass::OptionsButtonShape = nullptr;   // 0xB048AC
+
+// gamemd 0x653010 RadarClass::Init_IO()
+void RadarClass::Init_IO()
+{
+	Seam::DisplayClass_Init_IO(&DisplayClass::Instance); // 0x4A8930 on the map object
+	if (Unsorted::ArmageddonMode) { // 0xA8ED6B
+		return;
+	}
+	// The stores in the executable's order.
+	ShapeButtonClass & diplomacy = InitialValues::g_b04978;
+	diplomacy.ID = 0xF2;                             // 0xB0499C (+0x24)
+	diplomacy.UseSidebarSurface = true;              // 0xB049C4 (+0x4C)
+	diplomacy.Drawer = FileSystem::SIDEBAR_PAL;      // 0xB049C8 (+0x50); 0x87F6CC
+	diplomacy.IsOn = false;                          // 0xB049A5 (+0x2D)
+	diplomacy.ToggleType = 0;                        // 0xB049A8 (+0x30)
+	diplomacy.Flags = 5;                             // 0xB04998 (+0x20)
+	diplomacy.GadgetClass::SetPosition(DiplomacyButtonPlace.X, DiplomacyButtonPlace.Y); // 0x4E1A20
+	diplomacy.ShapeButtonClass::SetShape(DiplomacyButtonShape, 0, 0);                   // 0x69DE00
+	diplomacy.GadgetClass::MarkRedraw();                                                // 0x4E1960
+	ShapeButtonClass & options = InitialValues::g_b04910;
+	options.Drawer = FileSystem::SIDEBAR_PAL;        // 0xB04960
+	options.ID = 0xF3;                               // 0xB04934
+	options.UseSidebarSurface = true;                // 0xB0495C
+	options.IsOn = false;                            // 0xB0493D
+	options.ToggleType = 0;                          // 0xB04940
+	options.Flags = 5;                               // 0xB04930
+	options.GadgetClass::SetPosition(OptionsButtonPlace.X, OptionsButtonPlace.Y);
+	options.ShapeButtonClass::SetShape(OptionsButtonShape, 0, 0);
+	options.GadgetClass::MarkRedraw();
+}
+
 // pending 0x653100 RadarClass::Draw(bool)
 void RadarClass::Draw(bool full)
 {

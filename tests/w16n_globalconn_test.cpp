@@ -2,9 +2,9 @@
 // network pass: the constructor and destructor, the packets queued for an
 // address, those taken in (the ring of the last acknowledged), read,
 // marked and discarded, and the sends through the interface's in-memory
-// queues. The CRC step 0x64DE80 and the peers' channel 0x663D60 are
-// pending seams the test answers. Expected values by hand from the
-// disassembly.
+// queues. The CRC step (Game::Add_CRC 0x64DE80) and the peers' channel
+// (OwnerTalkClass::GetChannel 0x663D60, given peer records here) are real
+// since wave 16b. Expected values by hand from the disassembly.
 // VERIFIES 0x53FA90
 // VERIFIES 0x53FB70
 // VERIFIES 0x540670
@@ -29,6 +29,7 @@
 #include "messagelist/messagelistclass.h"
 #include "runtime/pending.h"
 #include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -282,12 +283,10 @@ void TestSend(WinsockInterfaceClass & winsock)
 	connection.unknown_C8 = true;
 
 	// Over the route server: the channel of the player the address is.
-	int asked = -9;
-	char answer = 0;
-	Pending::Handler peers(0x663D60, [&](int id) -> char {
-		asked = id;
-		return answer;
-	});
+	OwnerTalkClass::ConnectionListStruct peer{};
+	peer.ID = 3;
+	peer.Channel = 5;
+	OwnerTalkClass::Instance.Connections.AddItem(&peer);
 	SessionClass::Instance.GameMode = 4;
 	Game::Network::UseRouteServer = true;
 	RouteServer::Address = IPXAddressClass(Net, NodeR, 0);
@@ -306,22 +305,29 @@ void TestSend(WinsockInterfaceClass & winsock)
 	sent = Last(winsock.OutBuffers);
 	std::uint16_t routePort = 0;
 	std::memcpy(&routePort, sent->Buffer + 0x0C, 2);
-	Check("Send_To: no channel, 1", asked == 3 && sent->Buffer[3] == 1);
+	Check("Send_To: the channel of the address's player (house 3)", sent->Buffer[3] == 5);
 	Check("Send_To: to the route server", std::memcmp(sent->Header, &RouteServer::Address, 12) == 0
 		&& sent->SrcPort == 0x2100 && routePort == 0x4D5 && std::memcmp(sent->Buffer + 8, zero, 4) == 0);
-	answer = 6;
+	// GetChannel answers -1 (never 0, so never the 1 of a 0 answer) for
+	// house -1 and for a peer without a channel.
 	packet[3] = 0;
 	IPXAddressClass const stranger(Net, NodeR, 0);
 	connection.Send(packet, 18, &stranger, 12, false, 0);
-	Check("Send_To: an address of no player", asked == -1 && Last(winsock.OutBuffers)->Buffer[3] == 6);
-	asked = -9;
+	Check("Send_To: an address of no player, 0xFF",
+		static_cast<unsigned char>(Last(winsock.OutBuffers)->Buffer[3]) == 0xFF);
+	peer.Channel = 0;
+	packet[3] = 0;
+	connection.Send(packet, 18, &a, 12, false, 0);
+	Check("Send_To: a peer without a channel, 0xFF",
+		static_cast<unsigned char>(Last(winsock.OutBuffers)->Buffer[3]) == 0xFF);
 	packet[3] = 2;
 	connection.Send(packet, 18, &a, 12, false, 0);
-	Check("Send_To: a Forward byte given", asked == -9 && Last(winsock.OutBuffers)->Buffer[3] == 2);
+	Check("Send_To: a Forward byte given", Last(winsock.OutBuffers)->Buffer[3] == 2);
 	connection.Send(packet, 18, &a, 12, true, 0x99);
 	sent = Last(winsock.AltOutBuffers);
 	Check("Send_To: the alternate socket, not routed", sent->SrcPort == 0x99 && std::memcmp(sent->Header, &a, 10) == 0);
 
+	OwnerTalkClass::Instance.Connections.Clear();
 	NodeNameType::Array.Clear();
 	RouteServer::Address = IPXAddressClass();
 	RouteServer::OwnPort = 0;
@@ -333,9 +339,6 @@ void TestSend(WinsockInterfaceClass & winsock)
 
 int main()
 {
-	Pending::Handler crc(0x64DE80, [](unsigned * value, int word) {
-		*value = ((*value << 1) | (*value >> 31)) + static_cast<unsigned>(word);
-	});
 	WinsockInterfaceClass * winsock = new WinsockInterfaceClass;
 	WinsockInterfaceClass::Instance = winsock;
 	TestConstruction();

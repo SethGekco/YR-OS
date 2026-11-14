@@ -3,9 +3,13 @@
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
-// The impact of an ion cannon (YRpp IonBlastClass.h), 0x14 bytes. Converted
-// from gamemd 0x53CB10 / 0x53CB90; Update, UpdateAll and DrawAll are later
-// conversions.
+class BSurface;
+
+// The impact of an ion cannon (YRpp IonBlastClass.h), 0x14 bytes, and the
+// ripple it sends across the ground: 80 frames of a 512 x 256 picture of
+// rings (Ripples) that both shove the units around the impact and bend
+// the picture drawn under them. Converted from gamemd 0x53CB10 to
+// 0x53D960.
 class IonBlastClass
 {
 public:
@@ -28,7 +32,56 @@ public:
 	// (0, 0). Named by behavior.
 	static int RingIndex(int x, int y);
 
+	// One frame of the blast. At 0x4F frames it leaves Array and is freed
+	// (`delete this`; nothing may touch it afterwards). Otherwise, unless
+	// DisableIonBeam is set: on the first frame the strike (a splash on
+	// water or the IonBlast animation, the IonBeam animation, the damage
+	// of rules' IonCannonDamage with IonCannonWarhead, also g_aa013c
+	// leptons up on a bridge head, and the flash); then every infantry and
+	// vehicle in the 7 x 7 cells around the impact whose screen distance
+	// from it is under 248 pixels reads this frame's ripple at that
+	// distance: a positive ring number stops it (SetSpeedPercentage 0) and
+	// sets FootClass's unknown_bool_6B4 to twice that ring point's Y; a
+	// number of 0 or more tilts a vehicle with a loaded voxel
+	// (AngleRotatedSideways and AngleRotatedForwards, from the wave's
+	// slope at its distance and its facing). Then one frame older.
+	void Update();
+
+	// (?) Bends the picture on DSurface::Temp under the ripple of this
+	// frame (detail level 2 only, and when the impact is on screen): each
+	// pixel whose ripple number is positive and whose depth word lies
+	// beyond the ripple's takes the colour of the pixel at that ring
+	// point (PixelOffsets). Named by behavior.
+	void Draw();
+
+	// Update for every blast, from the last to the first.
+	static void UpdateAll();
+
+	// PixelOffsets brought up to the pitch of DSurface::Temp when it
+	// changed, then Draw for every blast from the last to the first.
+	static void DrawAll();
+
+	// (?) Makes the 80 ripple frames once (RipplesMade): 512 x 256 pictures
+	// of one byte a pixel, 0xFF everywhere but on a ring band growing
+	// outward, whose pixels hold the ring number of the wave's height
+	// there. Named by behavior.
+	static void Init_Ripples();
+
+	// (?) Deletes the ripple frames and forgets them; RipplesMade stays
+	// set. Named by behavior.
+	static void Free_Ripples();
+
 	static DynamicVectorClass<IonBlastClass *> Array; // 0xAA0118
+
+	// The ripple frames (Init_Ripples) and whether they were made.
+	static BSurface * Ripples[80]; // 0xA9FFC8
+	static bool RipplesMade;       // 0xAA014C
+
+	// For each ring number 0 to 288 the pixel offset of its ring point
+	// (RingOffset) on DSurface::Temp, Y * pitch + X, and the pitch it was
+	// worked out for (DrawAll). Draw moves twice that many bytes.
+	static int PixelOffsets[289];  // 0xA9FAE8
+	static int PixelOffsetsPitch;  // 0xAA0150
 
 	CoordStruct Location;    // +0x00
 	int Lifetime = 0;        // +0x0C

@@ -26,14 +26,22 @@ struct TacticalSelectableStruct
 // 0x6D2070 / 0x6D20E0 / 0x6D2140 / 0x6D2280 / 0x6D2360 / 0x6D2790 /
 // 0x6DA560 / 0x6DA7D0 / 0x6DBCE0 / 0x6DC450 / 0x6DC460.
 //
-// Not converted, AbstractClass's body answers: slot 5 (Load 0x6DBD20);
-// the destructor (0x6DC470) is the compiler's.
+// The destructor (0x6DC470) is the compiler's.
 class TacticalClass : public AbstractClass
 {
 public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14), IPersistStream: AbstractClass::Internal_Load (a
+	// failure answered as it is, nothing more done), then the loading
+	// constructor (0x6D1E30: the vtables, and StartTime started on
+	// SystemTimer's clock with 0 left); SelectableCount 0; each of the
+	// VisibleCellCount saved cells handed to the swizzle manager; the view
+	// moved to TacticalCoord1 as SetTacticalCoord does (clamped unless in
+	// Armageddon mode; both coordinates, UpdateViewOrigin, Redrawing); 0.
+	long Load(IStream * stream) override;
 
 	// Slot 6 (+0x18), IPersistStream: AbstractClass::Internal_Save, a
 	// success answered as 0 and a failure as it is.
@@ -83,6 +91,12 @@ public:
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6DC460 TacticalClass::Size() const
 	int Size() const override { return 0xE18; }
+
+	// Not game functions: the declared fields at their offsets in the
+	// saved image (AbstractClass::Pack_Image); the visible cells as the ids
+	// the swizzle manager resolves.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// (?) ClientToCoords for a position that already includes the camera:
 	// through IsoTransformMatrix (Z 0), truncated; a position right of the

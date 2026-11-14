@@ -56,7 +56,7 @@ FootClass::FootClass(HouseClass * owner)
 	AttackMoveTargetHeld = false;
 	Team = nullptr;
 	NextTeamMember = nullptr;
-	unknown_5DC = 0;
+	unknown_5DC = nullptr;
 	PathDelayTimer.StartTime = frame;
 	PathDelayTimer.TimeLeft = 0;
 	PathWaitTimes = 10;

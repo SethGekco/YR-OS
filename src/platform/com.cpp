@@ -66,7 +66,11 @@ long Platform_OleRun(void * unknown)
 	return unknown != nullptr ? 0 : static_cast<long>(0x80070057u); // S_OK / E_INVALIDARG
 }
 
-long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, void ** out)
+namespace {
+
+// OleLoadFromStream's first half: the 16 class id bytes and the new object
+// of that class, asked for `interfaceId`.
+long Create_From_Stream(IStream * stream, ClassID const & interfaceId, void ** out)
 {
 	if (stream == nullptr || out == nullptr) {
 		return static_cast<long>(0x80070057u); // E_INVALIDARG
@@ -87,11 +91,27 @@ long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, v
 	id.Data2 = static_cast<unsigned short>(raw[4] | raw[5] << 8);
 	id.Data3 = static_cast<unsigned short>(raw[6] | raw[7] << 8);
 	std::memcpy(id.Data4, raw + 8, 8);
-	result = Platform_CoCreateInstance(id, nullptr, 1, interfaceId, out);
+	return Platform_CoCreateInstance(id, nullptr, 1, interfaceId, out);
+}
+
+} // namespace
+
+long Platform_OleLoadFromStream(IStream * stream, ClassID const & interfaceId, void ** out)
+{
+	long const result = Create_From_Stream(stream, interfaceId, out);
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
 	return static_cast<LocomotionClass *>(*out)->Load(stream);
+}
+
+long Platform_OleLoadObjectFromStream(IStream * stream, ClassID const & interfaceId, void ** out)
+{
+	long const result = Create_From_Stream(stream, interfaceId, out);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	return static_cast<AbstractClass *>(*out)->Load(stream);
 }
 
 namespace {

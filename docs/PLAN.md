@@ -3360,6 +3360,92 @@ functions, 54.0% of code bytes, and 825 tests.
   classes; NullModemClass Service with the serial port at 0xB72D20;
   IonBlastClass.
 
+## Decisions of wave 16b (2026-11-14)
+
+Three range agents at once, each on its own files: lower (256 functions, 185
+of them vector instantiations, 32,839 bytes, `tests/w16l_*`), middle (106,
+47,589 bytes, `tests/w16m_*`) and upper (120, 52,863 bytes, `tests/w16u_*`).
+Pending seams went from 22 to 27. The ledger stands at 13,289 converted or
+verified functions, 58.0% of code bytes, and 864 tests.
+
+- Lower: the Save, Load, ComputeCRC and PointerExpired slots of Foot,
+  Building, Aircraft, Infantry, IsometricTile, IsometricTileType and
+  LightSource with the Foot and Building no-init constructors; the Foot,
+  Aircraft and Infantry click slots 80 / 81 and EnterIdleMode; the
+  BuildingClass prism, garrison and power-anim helpers; the DirectSound
+  driver thread, Fill, SetUpDecoder and Start; AudioIDXData::Create over the
+  find-file shim `platform/findfile.h`; the CD number 0x4790A0
+  (ThemeClass::Play calls it); 185 more vector instantiations in
+  `runtime/lowervectors.cpp`.
+- Middle: HouseClass Save 0x504080, Load 0x503040, the no-init constructor
+  and Read_INI with the colour and radar helpers; MissionClass Pack_Image /
+  Unpack_Image (+0xAC..+0xD3, RadioClass's image now builds on it);
+  IonBlastClass; the IPXManagerClass life cycle with ConnManClass; LCW and
+  LZO pipes and straws; the whole VQA chain (Open, Close, Play, SeekFrame,
+  ReadFrame 0x7BF740, the drawers and the IMA / WW audio) with VQAClass Play
+  and AdvanceFrame over the CRT file shim `platform/crtfile.h`;
+  OverlayClass::Rebuild_Veins; LoadScreen::Bar_Picture; Game::IsInMainLoop
+  0x55CBF0.
+- Upper: the load side, Game::Load_All 0x67E730, ScenarioClass LoadGame and
+  Load, Load_Globals, Load_Objects and RulesClass::Load 0x675210; the Save
+  slots of Unit, ParticleSystem, ParticleSystemType, Smudge, Tiberium,
+  WaypointPath and GameOptionsType; SidebarClass and RadarClass Init_IO; the
+  ScenarioClass defaults, CRC, variables and waypoints;
+  SuperWeaponTypeClass::LoadFromINI; WinModem (21), IPX (8), UDP (24) and
+  Winsock Init; TechnoClass no-init constructor 0x6F4300 with Pack_Image on
+  one field table, RegisterDestruction and RegisterKill; UnitClass click
+  slots, UpdateTube and EnterIdleMode; the WaypointClass SetCapacity
+  specializations.
+- Modelling: load (NoInit) constructors are ConstructNoInit methods;
+  TechnoClass's image puts its fields at their offsets, the three target
+  lists' words go in but are not read back (the no-init constructor rebuilds
+  them), the four sound handles stay zero; RadioClass's image carries
+  LastCommands, the links are saved apart; ClickedMission's two cell
+  parameters are `AbstractClass *` (the executable passes objects);
+  TechnoClass slot 205 is a virtual with a bare `ret` body (0x459DE0);
+  `Campaign::Difficulty` sits in houseclass.h until a campaign header
+  exists; the hotkey index copies 0x5388A0 / 0x538980 are the
+  `IndexClass<T>` template; the 64-bit test build truncates image pointer
+  ids, safe only for swizzled fields.
+- Deliberate changes, each commented: FiringRadBeam is written but read back
+  null (Load does not swizzle it); WaypointClass SetCapacity puts the
+  elements at the buffer start where the original's array-new runs 4 bytes
+  past the end; LCW buffer sizing; null and size guards in the LZO / LCW
+  pipes, audio, find-file (260-byte paths), FootClass::PointerExpired, a
+  typeless building's Load and AnimationExpired; GetFoundationData stops at
+  119 cells; no MoveFlash type makes no flash; Rebuild_Veins uses a
+  `std::vector` with the same reverse order.
+- Quirks kept: UnitClass::ObjectClickedAction skips the Enter-to-Move and
+  Capture-to-Attack turns when the cursor answer equals the action passed;
+  the slots 80 / 81 ignore their action argument; the UIName copy spills
+  into UINameString; TeamDelayTimer takes a leftover stack word; Scale_Color
+  and UpdateLaserColor add the squares in different orders through the table
+  sqrt 0x4CAC40; UpdateRadar and UpdateSpySat stop at the first counting
+  building; network MoveFlash YSortAdjust stays -5000;
+  FootClass::PointerExpired clears Team when the team is announced
+  (w7a_tagteam_test now expects that).
+- Test rules: TechnoClass-based save tests check the no-init effects
+  (CurrentTargets.CapacityIncrement 10, the AirstrikeTimer start) rather
+  than handlers; `HasAnyLink` scans every slot, so tests null them; a
+  missing locomotor counts as not moving; while the sound system is not
+  started every sound is named "Invalid Voc"; `ReadDouble` gives float
+  precision; the VQA tests share `tests/w16m_vqafixture.h`.
+- Owed to the next pass: the forwarders of Game::Load_All
+  (Prepare_Side_Mixfiles 0x534FA0, Theater::Init 0x5349C0, EvadeClass::Load
+  0x4C6320, MouseClass::Load 0x5BDF70, VocClass::LoadTracked 0x751710),
+  DisplayClass::Init_IO 0x4A8930, Clear_Scenario 0x6851F0 and Post_Load_Game
+  0x685120; BaseClass 0x42F070, 0x42EE30, 0x42F1E0, 0x42EBE0 and
+  CounterClass 0x49FB70, 0x49FBE0, 0x49F9B0 (HouseClass saves call them);
+  the audio 0x4125F0, 0x412600, 0x4116A0, 0x411820 and the clock 0x4E24A0
+  (VQA calls them); Game::MainLoop 0x55D360 and IPXManagerClass::Service
+  0x541820 after the SessionClass fields +0x8E4, +0x23D6, +0x3090, +0x3098;
+  FadeDialog 0x608070; Create_Primary 0x4BA770 after 0x4A3DD0 and 0x4A4620;
+  OwnerDraw 0x60C0C0; the MapClass pack readers 0x56B3F0 to 0x56BAC0 after
+  0x544E30; OverlayClass::Read_INI 0x5FD2E0 after 0x725C70 and BufferStraw
+  0x7BA4D0; INIClass::WriteUUBlock 0x526E80 with Base64Straw 0x42DF90; the
+  HouseClass destructor 0x4F7140; Mission_Unload 0x73D630; SessionClass
+  0x69AE90 and 0x6990A0.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

@@ -108,6 +108,13 @@ public:
 	// 0xA8EC30 nothing initializes. Named by behavior.
 	static AbstractClass * NoData;
 
+	// The save image (AbstractClass::Pack_Image): ObjectClass's part
+	// (MissionClass declares no image of its own yet), then LastCommands;
+	// the link vector travels apart (RadioClass::Save) and stays zero in
+	// the image.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	int LastCommands[3] = {};              // +0xD4  YRpp RadioCommand
 	VectorClass<TechnoClass *> RadioLinks; // +0xE0  (vtable +0xE0, Items +0xE4, Capacity +0xE8)
 };

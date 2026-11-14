@@ -8,9 +8,12 @@
 // Expected values by hand from the disassembly and the tables at 0x832C30
 // and 0x832CA0. The files are members of an archive held in memory (the
 // directory sorted by id as the archive's own is). Game::PlayMovie
-// (0x5BED40) is converted since wave 15b: the VQA library's open (0x7C2590,
-// a pending seam) records the movie it is asked for and refuses it, so
-// nothing plays.
+// (0x5BED40) is converted since wave 15b and the VQA library since wave
+// 16b: the played movies are real movies cut short after their frame table
+// (tests/w16m_vqafixture.h), so the library opens them, tells the movie's
+// sound handler (0x411820, the lower range's: a stand-in here that records
+// the movie's name) there is no sound, then fails to load the first
+// frames and refuses them; nothing plays.
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "mix/mixfileclass.h"
@@ -21,6 +24,8 @@
 #include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "ui/inputmanagerclass.h"
+
+#include "w16m_vqafixture.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -122,15 +127,21 @@ struct Played
 
 void TestPlayByIndex()
 {
-	// The movies, members of an archive in memory.
-	char body[4] = {};
-	MixHeaderData headers[2] = {{Id("FIRST.VQA"), 0, 1}, {Id("SECOND.VQA"), 1, 1}};
+	// The movies, members of an archive in memory: a movie of five frames
+	// cut after its frame table (FINF), each.
+	W16m::Movie made = W16m::Plain(5);
+	W16m::ByteList movie = made.Build();
+	movie.resize(made.Places[0]);
+	int const size = static_cast<int>(movie.size());
+	std::vector<char> body(movie.begin(), movie.end());
+	body.insert(body.end(), movie.begin(), movie.end());
+	MixHeaderData headers[2] = {{Id("FIRST.VQA"), 0, size}, {Id("SECOND.VQA"), size, size}};
 	std::sort(headers, headers + 2, [](MixHeaderData const & a, MixHeaderData const & b) { return a.ID < b.ID; });
 	MixFileClass archive;
 	archive.FileName = "MOVIES12P.MIX";
 	archive.CountFiles = 2;
 	archive.Headers = headers;
-	archive.Buffer = body;
+	archive.Buffer = body.data();
 	MixFileClass::MIXes.AddTail(&archive);
 	unsigned char savedOptions[3];
 	std::memcpy(savedOptions, VQAClass::Options, sizeof(savedOptions));
@@ -144,9 +155,11 @@ void TestPlayByIndex()
 	MovieInfo::Array.AddItem("SECOND");
 	static Played played;
 	played = Played{};
-	// The movie's open: the name the movie was made with, refused.
-	Pending::Handler open(0x7C2590, [](char const * name, VQAConfig *, VQAHandle **) -> int {
-		played.Name = name;
+	// The movie's sound handler, told at the open: the name the movie was
+	// opened with (the handle keeps its last 31 characters). The clock
+	// (0x4116A0) is not read before the refusal.
+	Pending::Handler sound(0x411820, [](VQAHandle * handle, int, void *, int) -> int {
+		played.Name = handle->NameTail;
 		played.ActiveDuring = Unsorted::TacticalActive;
 		++played.Count;
 		return 0;

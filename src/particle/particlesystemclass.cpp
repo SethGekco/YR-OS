@@ -17,6 +17,148 @@ long ParticleSystemClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+// gamemd 0x62FF20 ParticleSystemClass::Load(IStream *)
+long ParticleSystemClass::Load(IStream * stream)
+{
+	long result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place: ObjectClass's (0x5F3B50; the
+	// object has it), then the particle vector constructed again over the
+	// image (VectorClass's constructor 0x6302A0 with no items; increment
+	// 10, count 0), which drops the image's stale pointer without freeing
+	// it. Here the vector held nothing loaded; one it held is freed.
+	Particles.Clear();
+	Particles.IsInitialized = true;   // +0xC8
+	Particles.CapacityIncrement = 10; // +0xD0
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110
+	swizzle.Swizzle(reinterpret_cast<void **>(&Type));   // +0xAC; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&Target)); // +0xE4
+	swizzle.Swizzle(reinterpret_cast<void **>(&Owner));  // +0xE0
+	// The count goes through the this argument's stack slot, zeroed first.
+	int count = 0;
+	result = stream->Read(&count, 4, nullptr); // slot +0x0C
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	while (count-- != 0) {
+		// Each address through the stream argument's slot, zeroed first
+		// (the bytes read go to a local nothing reads).
+		unsigned id = 0;
+		unsigned long read = 0;
+		result = stream->Read(&id, 4, &read);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		// DynamicVectorClass::AddItem inlined: a full vector that may not
+		// grow drops the entry.
+		ParticleClass * const particle = TriggerImage::FromId<ParticleClass>(id);
+		Particles.AddItem(particle);
+	}
+	for (int i = 0; i < Particles.Count; ++i) { // +0xCC, read again each step
+		swizzle.Swizzle(reinterpret_cast<void **>(&Particles.Items[i])); // +0xC0
+	}
+	return 0;
+}
+
+// gamemd 0x630090 ParticleSystemClass::Save(IStream *, BOOL)
+long ParticleSystemClass::Save(IStream * stream, int clearDirty)
+{
+	// AbstractClass's part straight away: ObjectClass's Save is skipped.
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The count goes through the clearDirty argument's stack slot, and the
+	// loop runs to what that slot holds.
+	int const count = Particles.Count; // +0xCC
+	result = stream->Write(&count, 4, nullptr);
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		unsigned const id = TriggerImage::IdOf(Particles.Items[i]); // +0xC0, the address cut to 32 bits
+		result = stream->Write(&id, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	// The last write's answer (or the count's), not 0.
+	return result;
+}
+
+void ParticleSystemClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	if (Size() < 0x100) {
+		return;
+	}
+	unsigned spawnFrames = 0;
+	std::memcpy(&spawnFrames, &SpawnFrames, 4);
+	Put32(image, 0xAC, IdOf(Type));
+	Put32(image, 0xB0, static_cast<unsigned>(SpawnDistanceToOwner.X));
+	Put32(image, 0xB4, static_cast<unsigned>(SpawnDistanceToOwner.Y));
+	Put32(image, 0xB8, static_cast<unsigned>(SpawnDistanceToOwner.Z));
+	// The particle vector's words (its vtable at +0xBC stays zero).
+	Put32(image, 0xC0, IdOf(Particles.Items));
+	Put32(image, 0xC4, static_cast<unsigned>(Particles.Capacity));
+	image[0xC8] = Particles.IsInitialized ? 1 : 0;
+	image[0xC9] = Particles.IsAllocated ? 1 : 0;
+	Put32(image, 0xCC, static_cast<unsigned>(Particles.Count));
+	Put32(image, 0xD0, static_cast<unsigned>(Particles.CapacityIncrement));
+	Put32(image, 0xD4, static_cast<unsigned>(TargetCoords.X));
+	Put32(image, 0xD8, static_cast<unsigned>(TargetCoords.Y));
+	Put32(image, 0xDC, static_cast<unsigned>(TargetCoords.Z));
+	Put32(image, 0xE0, IdOf(Owner));
+	Put32(image, 0xE4, IdOf(Target));
+	Put32(image, 0xE8, spawnFrames);
+	Put32(image, 0xEC, static_cast<unsigned>(Lifetime));
+	Put32(image, 0xF0, static_cast<unsigned>(SparkSpawnFrames));
+	Put32(image, 0xF4, static_cast<unsigned>(SpotlightRadius));
+	image[0xF8] = TimeToDie ? 1 : 0;
+	image[0xF9] = unknown_bool_F9 ? 1 : 0;
+	Put32(image, 0xFC, IdOf(OwnerHouse));
+}
+
+void ParticleSystemClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	if (Size() < 0x100) {
+		return;
+	}
+	Type = FromId<ParticleSystemTypeClass>(Get32(image, 0xAC)); // an id until swizzled
+	SpawnDistanceToOwner = CoordStruct{static_cast<int>(Get32(image, 0xB0)), static_cast<int>(Get32(image, 0xB4)),
+		static_cast<int>(Get32(image, 0xB8))};
+	// The particle vector (+0xBC .. +0xD3) is made anew by Load.
+	TargetCoords = CoordStruct{static_cast<int>(Get32(image, 0xD4)), static_cast<int>(Get32(image, 0xD8)),
+		static_cast<int>(Get32(image, 0xDC))};
+	Owner = FromId<ObjectClass>(Get32(image, 0xE0));
+	Target = FromId<AbstractClass>(Get32(image, 0xE4));
+	unsigned const spawnFrames = Get32(image, 0xE8);
+	std::memcpy(&SpawnFrames, &spawnFrames, 4);
+	Lifetime = static_cast<int>(Get32(image, 0xEC));
+	SparkSpawnFrames = static_cast<int>(Get32(image, 0xF0));
+	SpotlightRadius = static_cast<int>(Get32(image, 0xF4));
+	TimeToDie = image[0xF8] != 0;
+	unknown_bool_F9 = image[0xF9] != 0;
+	// Deliberate change: Load does not swizzle OwnerHouse, so the
+	// executable keeps the saving process's address there, a stale
+	// pointer a gas particle's damage later reads (ParticleClass::UpdateGas
+	// 0x62BD50, +0xFC).
+	// Here a loaded system has no owner house: the observable result of
+	// reading nothing valid there, without the wild pointer.
+	OwnerHouse = nullptr;
+}
+
 // gamemd 0x62FE60 ParticleSystemClass::IsDead() const
 bool ParticleSystemClass::IsDead() const
 {

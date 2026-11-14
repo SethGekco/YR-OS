@@ -15,8 +15,8 @@ struct TickStopwatch
 	// +0x04: the (empty) system timer object the reading is asked of
 	int Accumulated = 0;  // +0x08  the ticks gathered before `Started`
 
-	// The reading every user inlines: the gathered ticks, plus the time
-	// since `Started` while it runs.
+	// The reading (0x5F1390; most users inline it): the gathered ticks,
+	// plus the system timer's ticks since `Started` while it runs.
 	int Value() const;
 
 	static TickStopwatch Instance; // 0x887338

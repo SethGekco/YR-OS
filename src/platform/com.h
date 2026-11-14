@@ -56,6 +56,21 @@ protected:
 	~IStream() = default;
 };
 
+// A connection point ({B196B286-BAB4-101A-B69C-00AA00341D07}) as far as
+// the game calls one: IUnknown, then GetConnectionInterface (slot 3,
+// +0x0C), which names the event interface it connects. Nothing in the
+// game makes one yet (HouseClass::WaypointPath holds them).
+struct IConnectionPoint
+{
+	virtual long QueryInterface(ClassID const & interfaceId, void ** out) = 0; // +0x00
+	virtual unsigned long AddRef() = 0;                                       // +0x04
+	virtual unsigned long Release() = 0;                                      // +0x08
+	virtual long GetConnectionInterface(ClassID * interfaceId) = 0;          // +0x0C
+
+protected:
+	~IConnectionPoint() = default;
+};
+
 // OleLoadFromStream: reads the class id an object was saved under (16
 // bytes: 0x8003001E, STG_E_READFAULT, when the stream has fewer), makes an
 // object of that class (Platform_CoCreateInstance, asked for
@@ -83,6 +98,13 @@ long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream);
 // it.
 class AbstractClass;
 long Platform_OleSaveToStream(AbstractClass * object, IStream * stream);
+
+// The same load for a game object: the saved game's object reader
+// (Game::Load_All) makes every object through it, its factory answering
+// the object itself (AbstractClass::QueryInterface answers `this` for
+// IUnknown and IPersistStream), so the new object is loaded as an
+// AbstractClass (its Load slot, +0x14 of the IPersistStream part).
+long Platform_OleLoadObjectFromStream(IStream * stream, ClassID const & interfaceId, void ** out);
 
 // RegisterActiveObject (OLEAUT32 ordinal 33, 0x7E1370) and
 // RevokeActiveObject (ordinal 34, 0x7E1384): the running-object table of

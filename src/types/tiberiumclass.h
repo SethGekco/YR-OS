@@ -62,6 +62,24 @@ public:
 	// added to the low half of `size` only (no carry into the high half).
 	long GetSizeMax(unsigned long long * size) const override;
 
+	// Slot 5 (+0x14): both cell processes' blocks are freed and the
+	// debris list emptied before the read; AbstractClass's part (a
+	// failure is answered as it is); the no-init constructor (both timers
+	// restarted with nothing left); Image swizzled; the count and the
+	// debris types' addresses read unchecked, appended and swizzled; the
+	// six block pointers nulled. 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass's part (a failure is answered), then
+	// the count and each debris type's address, unchecked. 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image). The debris list's words and the
+	// block pointers are written but never read back.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 13 (+0x34): AbstractTypeClass's part, then the spread and
 	// growth rates, the value, power and colour, and the frame and image
 	// counts.

@@ -4,8 +4,8 @@
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxmanagerclass.h"
 #include "messagelist/messagelistclass.h"
-#include "pending/seams_net.h"
 #include "session/nodenametype.h"
+#include "session/ownertalkclass.h"
 #include "session/sessionclass.h"
 #include "winsock/winsockinterfaceclass.h"
 
@@ -175,8 +175,8 @@ int IPXGlobalConnClass::Send_To(void * buf, int buflen, IPXAddressClass const * 
 					break;
 				}
 			}
-			char channel = Seam::Peers_Channel(house); // 0x663D60 on 0xB052D0
-			if (channel == 0) {
+			char channel = OwnerTalkClass::Instance.GetChannel(house); // 0x663D60 on 0xB052D0
+			if (channel == 0) { // never: GetChannel answers -1 (0xFF) for none
 				channel = 1;
 			}
 			packet[3] = static_cast<unsigned char>(channel);

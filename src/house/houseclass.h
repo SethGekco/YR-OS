@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "base/baseclass.h"
+#include "house/dropshipstruct.h"
 #include "house/unittrackerclass.h"
 #include "runtime/storageclass.h"
 #include "runtime/timer.h"
@@ -10,6 +11,7 @@
 
 class AnimClass;
 class BuildingClass;
+class CCINIClass;
 class BuildingTypeClass;
 class BulletClass;
 class FactoryClass;
@@ -25,6 +27,7 @@ class UnitClass;
 class WaypointPathClass;
 struct WaypointClass;
 struct IConnectionPoint;
+struct IAIHouse;
 enum class Mission : int; // mission/missioncontrolclass.h
 
 // One entry of HouseClass::StartingUnits (YRpp StartingTechnoStruct): a
@@ -135,6 +138,47 @@ public:
 	// Slot 12 (+0x30): the object's size for saving, 0x160B8 bytes.
 	// AbstractClass does not declare the slot yet.
 	virtual int Size() const;
+
+	// Slot 6 (+0x18), IPersistStream: the object image (Internal_Save),
+	// then the base plan (BaseClass slot 1) and the twelve counters
+	// (CounterClass's save), whose answers are not looked at; then, each
+	// as a count and its entries, Supers, RelatedTags, AngerNodes and
+	// ScoutNodes (8 bytes each), the eleven building lists from ConYards
+	// to FactoryPlants and StartingUnits (each entry's type id, then its
+	// cell's X and Y as 2 bytes each); a failed write ends it with its
+	// answer. Last a word that says whether AIGeneral is set, whose answer
+	// is the result.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14), IPersistStream: what the house holds is let go first
+	// (the eleven building lists cleared, the starting units freed, each
+	// connection point released until it lets go, each superweapon
+	// deleted); then the object image (Internal_Load), the loading
+	// constructor (ConstructNoInit), the base plan (BaseClass slot 0) and
+	// the twelve counters (CounterClass's load), whose answers are not
+	// looked at; the pointers of the image are handed to the swizzle
+	// manager, then the lists come back in Save's order, each a count and
+	// its entries (a failed read ends the load with its answer). Last the
+	// word that says whether an outside AI was saved: when it is not 0 the
+	// AI is made from the stream (OleLoadFromStream for IAIHouse) and its
+	// answer is the result; otherwise the word's read is.
+	long Load(IStream * stream) override;
+
+	// 0x4F5190, the loading constructor run over a loaded house: every list
+	// (RelatedTags, the eleven building lists, StartingUnits, Supers,
+	// AngerNodes, ScoutNodes, WaypointPath) constructed anew, empty with a
+	// growth of 10 (what the image held is forgotten, nothing freed); the
+	// repair timer started now with nothing left; the twelve counters'
+	// and the base plan's loading constructors (0x49F9B0, 0x42F1E0, the
+	// lower range's); the three drop ships constructed again.
+	void ConstructNoInit();
+
+	// Not game functions: the image of the 0x160B8 bytes (see
+	// AbstractClass::Pack_Image). The vectors and counters go in with
+	// their headers (vtable words zero, Items as an id), the base plan
+	// with its own; Unpack_Image takes back everything but those headers.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	int ArrayIndex = -1;                 // +0x30   index in HouseClass::Array
 	HouseTypeClass * Type = nullptr;     // +0x34
@@ -338,6 +382,7 @@ public:
 	int RatioTeamInfantry = 0;           // +0x5664
 	int RatioTeamBuildings = 0;          // +0x5668
 	int BaseDefenseTeamCount = 0;        // +0x566C  the base-defense teams alive (the TeamClass constructor counts them)
+	DropshipStruct DropshipData[3];      // +0x5670  YRpp's name (0x2C bytes each)
 	unsigned char HasCloakingRanges = 0; // +0x56F8  YRpp's name ("don't ask"): a count kept by the cloak generators' Unlimbo / Limbo
 	// The house's colour on the radar and in drawing (YRpp: Color, then
 	// LaserColor), three bytes each.
@@ -352,11 +397,18 @@ public:
 	CellStruct NukeTarget{};             // +0x5784  YRpp's name: the cell a nuclear silo was told to fire at (SuperClass::Launch)
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)
 	CDTimerClass TeamDelayTimer;         // +0x5798
+	// YRpp IAIHouse * AIGeneral: an outside AI's interface. Nothing in the
+	// game sets it (the constructors and 0x501080 clear it, the destructor
+	// releases it, Save writes whether it is set).
+	IAIHouse * AIGeneral = nullptr;      // +0x57E0
 	// The threat the AI estimates per 4x4 block of cells; GetThreatPosed
 	// reads [y / 4 + 1][x / 4 + 1] (the executable folds the +1s into the
 	// offset, 0x59F0).
 	unsigned ThreatPosedEstimates[130][130] = {}; // +0x57E4
 	char PlainName[21] = {};             // +0x15FF4
+	// YRpp's name: the CSF label the scenario's UIName= gives the house
+	// (Read_INI writes its first 32 bytes).
+	char UINameString[33] = {};          // +0x16009
 	WideChar UIName[21] = {};            // +0x1602A the display name (the UIName= string, or the country's)
 	int ColorSchemeIndex = 0;            // +0x16054
 	// The multiplayer start position the spawner gave the house (0x687F10
@@ -1066,6 +1118,28 @@ public:
 	// RecheckRadar is set last.
 	void UpdatePower();
 
+	// (?) For the player's house (CurrentPlayer) only: RecheckRadar
+	// cleared, then the radar made available or not (RadarClass's
+	// SetAvailable, when that changes it): not while RadarBlackoutTimer
+	// runs; always with the scenario's FreeRadar; otherwise with enough
+	// power (as UpdatePower's low-power test) when the first of the
+	// house's buildings that is powered, gives radar, is on the map and
+	// out of limbo, counts for the house (a campaign house a human
+	// controls counts only discovered ones) and is not being sold has no
+	// EMP lock and is not being warped out. RecheckRadar is cleared for
+	// every house. Named by behavior.
+	void UpdateRadar();
+
+	// (?) RecheckRadar cleared; then the spy satellite: the first of the
+	// house's buildings with a SpySat type that is on the map and out of
+	// limbo, counts for the house (UpdatePower's test) and is not being
+	// sold turns it on unless it is being warped out. Turning on reveals
+	// the map to the house (MapClass::Reveal), off reshrouds it
+	// (Reshroud); SpySatActive follows, and the player's house hears the
+	// rules' SpySatActivationSound / SpySatDeactivationSound. Named by
+	// behavior.
+	void UpdateSpySat();
+
 	// (?) Every factory of FactoryClass::Array the house owns gets the
 	// rate of its object (TechnoClass::TimeToBuild divided by 54, toward
 	// zero; 0 for a factory with nothing) held to 1 .. 255 as its
@@ -1099,6 +1173,14 @@ public:
 	// position without a house and for an index outside the house array.
 	// A __fastcall free function in the executable (number in ECX).
 	static HouseClass * FindByPlayerAt(int playerAt);
+
+	// IConnectionPointContainer::FindConnectionPoint (slot 4 of the
+	// interface at +0x2C): the first of WaypointPath's connection points
+	// whose GetConnectionInterface (slot 3) names `interfaceId` (all 16
+	// bytes), handed out with one more reference (slot 1), answering 0;
+	// 0x80040202 (CONNECT_E_NOCONNECTION) when none does, E_POINTER
+	// without `out`. `*out` is cleared first.
+	long FindConnectionPoint(ClassID const & interfaceId, IConnectionPoint ** out) const;
 
 	// IHouse::Available_Storage (slot 7 of the interface at +0x24): the
 	// ore capacity left: TotalStorage less the ore held (truncated).
@@ -1405,6 +1487,98 @@ public:
 	// MakeAlly with the house of ArrayIndex `index` (unchecked).
 	void MakeAlly(int index, bool announce);
 
+	// MakeEnemy with the house of ArrayIndex `index` (unchecked).
+	void MakeEnemy(int index, bool announce);
+
+	// (?) Reads the house's section of a scenario (named PlainName):
+	// TechLevel (the scenario's by default), Credits (times 100 into
+	// StartingCredits), PlayerControl; Balance is StartingCredits, plus the
+	// rules' CampaignMoneyDeltaEasy / Hard for the player's house in a
+	// campaign on easy / hard (Campaign::Difficulty 0 / 2), not below 0.
+	// UIName= (31 characters into UINameString) makes UIName the string
+	// table's text for it, else the country's UIName is copied. Then the
+	// ratios (RatioAITriggerTeam by default its own, the others 75; the
+	// RatioTeamUnits key goes to RatioTeamBuildings), SideIndex from the
+	// country (-1 as 0), IQ (above the rules' MaxIQLevels it is 1) into
+	// both IQ levels, Edge (-1 by default) into StartingEdge, Color (by
+	// default the scheme index it has) with Color and LaserColor made from
+	// it (see the definition), AIGeneral cleared, an alliance with itself
+	// and the Allies list (MakeAlly, quietly), TeamDelayTimer started as
+	// AssignHandicap does, the base plan's own section (BaseClass at +0x5700,
+	// a seam) and Base.Owner set to the house. Two quirks around the name
+	// and the timer are kept (see the definition). Named by behavior.
+	void Read_INI(CCINIClass & ini);
+
+	// (?) Color from the house's colour scheme: an index below 0 becomes
+	// 5 and a scheme that is missing is replaced by scheme 5 (the
+	// executable logs it, through the logger that does nothing); the pixel
+	// of the scheme's MainShadeIndex in its LightConvert's PaletteData (a
+	// byte or a word by its BytesPerPixel) is unpacked with the display's
+	// shifts (each channel: down by the ShiftLeft global, low byte up by
+	// the ShiftRight one). Named by behavior; ScenarioClass::AssignHouses
+	// calls it, Read_INI has its own copy.
+	void SetColorFromScheme();
+
+	// (?) Scales the vector (`red`, `green`, `blue`) to a length of 240,
+	// each part held to at most 255 (a NaN part stays); all three become
+	// 255 for a zero (or NaN) length. The length is the game's table
+	// square root (Math::sqrt) of the squares summed red, blue, green;
+	// computed with the game's chopped rounding (runtime/fpu.h). A
+	// __fastcall (`red` in ECX, `green` in EDX); Read_INI's LaserColor
+	// goes through it. Named by behavior.
+	static void Scale_Color(double * red, double * green, double * blue);
+
+	// (?) The computer player's money state (AIState_1E4) after a
+	// production step of `kind` (the building AI passes Aircraft or
+	// Building, or a type's kind), in a multiplayer game only, for a house
+	// no human controls. Against the rules'
+	// AIAlternateProductionCreditCutoff and Available_Money: state 0 goes
+	// to 1 (2 for a building) below the cutoff; 1 back to 0 at or above
+	// it, else to 2 for a building; 2 back to 0 at or above it, else stays
+	// when the house has an active barracks and war factory of the rules'
+	// BuildBarracks / BuildWeapons, PowerDrain <= PowerOutput and the
+	// scenario's random 0 .. 1 gives 1, else goes to 1 unless for a
+	// building; 3 back to 0 above it. Named by behavior.
+	void UpdateAIState(AbstractType kind);
+
+	// (?) LaserColor made from Color as Read_INI makes it: scaled to a
+	// length of 240 (parts held to 255, all 255 for black), parts under 96
+	// dropped (not for black), scaled again (Scale_Color in line, the
+	// squares summed blue, green, red) and truncated. Named by behavior;
+	// ScenarioClass::AssignHouses calls it after SetColorFromScheme.
+	void UpdateLaserColor();
+
+	// (?) Whether a building of `type` at `cell` would be near this
+	// house's base: always in the campaign; otherwise whether any cell
+	// around the foundation carries the house's bit in BaseSpacerOfHouses:
+	// from the rules' AIBaseSpacing + 1 cells before the foundation to
+	// 2 * AIBaseSpacing + 1 past it, both ways (a quirk kept). Named by
+	// behavior; the AI's placement code (0x5060B0, 0x443C60) asks it.
+	bool IsNearBaseSpacer(BuildingTypeClass * type, CellStruct const & cell) const;
+
+	// (?) Where the AI puts the upgrade `upgrade`: the cell of the house's
+	// building of the type named by its PowersUpBuilding that can take it
+	// (BuildingClass::CanTakeUpgrade): for an upgrade to the next level
+	// (PowersUpToLevel -1) the one with the fewest upgrades, the first of
+	// them (one with fewer than the type's Upgrades + 10); for an upgrade
+	// to a set level the last one with none. {0, 0} when the name is no
+	// building type or no building qualifies. The cell is the building's
+	// Location over 256 (rounded toward zero). Written to `result`, which
+	// is also the answer. Named by behavior; the building AI (0x443C60)
+	// asks it.
+	CellStruct * FindUpgradeCell(CellStruct * result, BuildingTypeClass const * upgrade) const;
+
+	// (?) Whether the AI may build its base plan's `node` now: yes for a
+	// node without a type, no for a type index past BuildingTypeClass's
+	// array; a refinery (ResourceGatherer and ResourceDestination) while
+	// CountResourceGatherers is below the rules' AISlaveMinerNumber for
+	// the house's AIDifficulty; in the campaign anything else; otherwise a
+	// type with a primary weapon or that makes power, a wall when one of
+	// the eight cells around the node holds a building of the house, and
+	// anything else once AIRestrictReplaceTime frames have passed since
+	// LATime. Named by behavior.
+	bool IsBaseNodeReady(BaseNodeClass const & node) const;
+
 	// The ore held (OwnedTiberium) over TotalStorage; 0 when the amount
 	// truncates to nothing. Not tested against a zero capacity.
 	double GetStoragePercentage() const;
@@ -1516,3 +1690,12 @@ struct BasePlanningCellContainer
 	// more, -1 when less, 0 on a tie.
 	static int Comparator(void const * left, void const * right);
 };
+
+// (?) The campaign difficulty chosen in the menus (0 easy, 1 normal, 2
+// hard): the dialogs at 0x4E1DE0 and 0x55FAA0 store it, the scenario start
+// (0x686B20) and HouseClass::Read_INI read it. Named by behavior; declared
+// here with its first converted reader until a menu or scenario header
+// takes it (MERGE). Not in the generated initial values: zero at start.
+namespace Campaign {
+extern int Difficulty; // 0xA8EB64
+} // namespace Campaign

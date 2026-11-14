@@ -49,8 +49,7 @@ static_assert(sizeof(AudioSampleData) == 0x20);
 
 // The audio.idx index: the sorted sample entries and the files behind them
 // (YRpp Audio.h, class AudioIDXData), 0x124 bytes; the one instance is at
-// 0x87E294. Only the lookups and the cleanup are converted (MERGE: Create,
-// the loading). YRpp's field names for +0x110 and +0x118 do not match what
+// 0x87E294. YRpp's field names for +0x110 and +0x118 do not match what
 // the converted functions do with them; those are named by behavior (?).
 class AudioIDXData
 {
@@ -60,6 +59,22 @@ public:
 	static AudioIDXData * Instance;
 
 	AudioIDXData() = default;
+
+	// The index for the bag `name` (a fastcall: `name` in ECX, `path` in
+	// EDX): a new index (0x124 bytes, zeroed) when `name` with its
+	// extension replaced by ".idx" exists and so does the same name with
+	// ".bag": the bag becomes BagFile (a CCFileClass, opened for
+	// reading), the index file (a CCFileClass on the stack) is opened and
+	// its header read (12 bytes: a word, the version, the count of
+	// entries), then the entries: for version 1 each 0x20 bytes with a
+	// ChunkSize of 0, otherwise 0x24 bytes each in one read; then sorted
+	// by name (the C library's qsort with _stricmp, 0x7C8B48). With a
+	// `path`, Path is it without a last backslash, PathFound 1 when it
+	// names a directory (FindFirstFileA / FindNextFileA,
+	// platform/findfile.h), and Path ends with a backslash after all.
+	// Null, with what was made freed, when a file is missing or a read
+	// comes short. A name without an extension gets one added.
+	static AudioIDXData * Create(char const * name, char const * path);
 
 	// Deletes the two files and the entries. The executable's function
 	// (0x401580) ends with operator delete of the object itself, so its

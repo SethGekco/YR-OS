@@ -8,6 +8,7 @@
 #include "runtime/crc.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
+#include "trigger/triggerimage.h"
 
 #include <cstdint>
 
@@ -122,4 +123,26 @@ long RadioClass::Save(IStream * stream, int clearDirty)
 		}
 	}
 	return 0;
+}
+
+void RadioClass::Pack_Image(unsigned char * image) const
+{
+	MissionClass::Pack_Image(image);
+	if (Size() < 0xF0) {
+		return;
+	}
+	for (int i = 0; i < 3; ++i) {
+		TriggerImage::Put32(image, 0xD4 + 4 * i, static_cast<unsigned>(LastCommands[i])); // +0xD4
+	}
+}
+
+void RadioClass::Unpack_Image(unsigned char const * image)
+{
+	MissionClass::Unpack_Image(image);
+	if (Size() < 0xF0) {
+		return;
+	}
+	for (int i = 0; i < 3; ++i) {
+		LastCommands[i] = static_cast<int>(TriggerImage::Get32(image, 0xD4 + 4 * i));
+	}
 }

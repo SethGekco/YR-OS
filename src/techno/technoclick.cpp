@@ -80,7 +80,7 @@ void TechnoClass::VoiceAttack(AbstractClass * target)
 
 // gamemd 0x6FFBE0 TechnoClass::ClickedMission(Mission, ObjectClass *, CellClass *, CellClass *)
 // (Ghidra's FUN_006FFBE0; the name is the slot's in YRpp's TechnoClass.h)
-bool TechnoClass::ClickedMission(Mission mission, AbstractClass * target, CellClass * targetCell, CellClass * nearestCell)
+bool TechnoClass::ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell)
 {
 	bool const attackMove = Game::AttackMoveRequested() && CanAttackOnTheMove(); // 0x731BF0; slot 304
 	if ((mission == Mission::Move || mission == Mission::Attack) && attackMove) {

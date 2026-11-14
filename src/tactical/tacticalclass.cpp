@@ -15,6 +15,11 @@
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <bit>
+#include <cstdint>
 
 #include <cstring>
 
@@ -363,6 +368,153 @@ long TacticalClass::Save(IStream * stream, int clearDirty)
 {
 	long const result = Internal_Save(stream, clearDirty); // 0x410320
 	return result < 0 ? result : 0;
+}
+
+// gamemd 0x6DBD20 TacticalClass::Load(IStream*)
+long TacticalClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The loading constructor 0x6D1E30 (called on `this`, under a null
+	// test that cannot fail): AbstractClass(NoInit) and the vtables, which
+	// the compiler keeps here, and the countdown started on its clock
+	// (0x6C8C40) with nothing left.
+	StartTime.StartTime = static_cast<int>(SystemTimer::GetTime()); // +0xDA4
+	StartTime.TimeLeft = 0; // +0xDAC
+	SelectableCount = 0; // +0xDB0
+	for (int i = 0; i < VisibleCellCount; ++i) { // +0xE0
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&VisibleCells[i])); // +0xE4; 0xB0C110, 0x6CF240
+	}
+	Point2D target = TacticalCoord1; // +0xD64
+	Point2D clamped = TacticalCoord1;
+	if (ClampTacticalPos(&clamped) && !Unsorted::ArmageddonMode) { // 0x6D8640; 0xA8ED6B
+		target = clamped;
+	}
+	TacticalCoord1 = target;
+	TacticalCoord2 = target; // +0xD74
+	UpdateViewOrigin(); // 0x6D8B30
+	Redrawing = true; // +0xD7D
+	return 0;
+}
+
+void TacticalClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	auto const putFloat = [image](int offset, float value) {
+		Put32(image, offset, std::bit_cast<std::uint32_t>(value));
+	};
+	auto const putPoint = [image](int offset, Point2D const & point) {
+		Put32(image, offset, static_cast<unsigned>(point.X));
+		Put32(image, offset + 4, static_cast<unsigned>(point.Y));
+	};
+	auto const putMatrix = [&putFloat](int offset, Matrix3D const & matrix) {
+		for (int row = 0; row < 3; ++row) {
+			for (int column = 0; column < 4; ++column) {
+				putFloat(offset + (row * 4 + column) * 4, matrix.row[row][column]);
+			}
+		}
+	};
+	for (int i = 0; i < 64; ++i) {
+		Put16(image, 0x24 + i * 2, static_cast<unsigned>(ScreenText[i]));
+	}
+	Put32(image, 0xA4, static_cast<unsigned>(EndGameGraphicsFrame));
+	Put32(image, 0xA8, static_cast<unsigned>(LastAIFrame));
+	image[0xAC] = field_AC ? 1 : 0;
+	image[0xAD] = field_AD ? 1 : 0;
+	putPoint(0xB0, TacticalPos);
+	putPoint(0xB8, LastTacticalPos);
+	std::uint64_t const zoom = std::bit_cast<std::uint64_t>(ZoomInFactor);
+	Put32(image, 0xC0, static_cast<unsigned>(zoom));
+	Put32(image, 0xC4, static_cast<unsigned>(zoom >> 32));
+	putPoint(0xC8, Point_C8);
+	putPoint(0xD0, Point_D0);
+	putFloat(0xD8, field_D8);
+	putFloat(0xDC, field_DC);
+	Put32(image, 0xE0, static_cast<unsigned>(VisibleCellCount));
+	for (int i = 0; i < 800; ++i) {
+		Put32(image, 0xE4 + i * 4, IdOf(VisibleCells[i]));
+	}
+	putPoint(0xD64, TacticalCoord1);
+	Put32(image, 0xD6C, static_cast<unsigned>(field_D6C));
+	Put32(image, 0xD70, static_cast<unsigned>(field_D70));
+	putPoint(0xD74, TacticalCoord2);
+	image[0xD7C] = field_D7C ? 1 : 0;
+	image[0xD7D] = Redrawing ? 1 : 0;
+	Put32(image, 0xD80, static_cast<unsigned>(ContainingMapCoords.X));
+	Put32(image, 0xD84, static_cast<unsigned>(ContainingMapCoords.Y));
+	Put32(image, 0xD88, static_cast<unsigned>(ContainingMapCoords.Width));
+	Put32(image, 0xD8C, static_cast<unsigned>(ContainingMapCoords.Height));
+	Put32(image, 0xD90, static_cast<unsigned>(Band.Left));
+	Put32(image, 0xD94, static_cast<unsigned>(Band.Top));
+	Put32(image, 0xD98, static_cast<unsigned>(Band.Right));
+	Put32(image, 0xD9C, static_cast<unsigned>(Band.Bottom));
+	Put32(image, 0xDA0, static_cast<unsigned>(MouseFrameIndex));
+	Put32(image, 0xDA4, static_cast<unsigned>(StartTime.StartTime));
+	Put32(image, 0xDA8, static_cast<unsigned>(StartTime.Clock));
+	Put32(image, 0xDAC, static_cast<unsigned>(StartTime.TimeLeft));
+	Put32(image, 0xDB0, static_cast<unsigned>(SelectableCount));
+	putMatrix(0xDB4, Unused_Matrix3D);
+	putMatrix(0xDE4, IsoTransformMatrix);
+	Put32(image, 0xE14, static_cast<unsigned>(field_E14));
+}
+
+void TacticalClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	auto const getFloat = [image](int offset) {
+		return std::bit_cast<float>(static_cast<std::uint32_t>(Get32(image, offset)));
+	};
+	auto const getPoint = [image](int offset) {
+		return Point2D{static_cast<int>(Get32(image, offset)), static_cast<int>(Get32(image, offset + 4))};
+	};
+	auto const getMatrix = [&getFloat](int offset, Matrix3D & matrix) {
+		for (int row = 0; row < 3; ++row) {
+			for (int column = 0; column < 4; ++column) {
+				matrix.row[row][column] = getFloat(offset + (row * 4 + column) * 4);
+			}
+		}
+	};
+	for (int i = 0; i < 64; ++i) {
+		ScreenText[i] = static_cast<WideChar>(Get16(image, 0x24 + i * 2));
+	}
+	EndGameGraphicsFrame = static_cast<int>(Get32(image, 0xA4));
+	LastAIFrame = static_cast<int>(Get32(image, 0xA8));
+	field_AC = image[0xAC] != 0;
+	field_AD = image[0xAD] != 0;
+	TacticalPos = getPoint(0xB0);
+	LastTacticalPos = getPoint(0xB8);
+	ZoomInFactor = std::bit_cast<double>(static_cast<std::uint64_t>(Get32(image, 0xC0))
+		| static_cast<std::uint64_t>(Get32(image, 0xC4)) << 32);
+	Point_C8 = getPoint(0xC8);
+	Point_D0 = getPoint(0xD0);
+	field_D8 = getFloat(0xD8);
+	field_DC = getFloat(0xDC);
+	VisibleCellCount = static_cast<int>(Get32(image, 0xE0));
+	for (int i = 0; i < 800; ++i) {
+		VisibleCells[i] = FromId<CellClass>(Get32(image, 0xE4 + i * 4)); // ids until swizzled
+	}
+	TacticalCoord1 = getPoint(0xD64);
+	field_D6C = static_cast<int>(Get32(image, 0xD6C));
+	field_D70 = static_cast<int>(Get32(image, 0xD70));
+	TacticalCoord2 = getPoint(0xD74);
+	field_D7C = image[0xD7C] != 0;
+	Redrawing = image[0xD7D] != 0;
+	ContainingMapCoords = RectangleStruct{static_cast<int>(Get32(image, 0xD80)), static_cast<int>(Get32(image, 0xD84)),
+		static_cast<int>(Get32(image, 0xD88)), static_cast<int>(Get32(image, 0xD8C))};
+	Band = LTRBStruct{static_cast<int>(Get32(image, 0xD90)), static_cast<int>(Get32(image, 0xD94)),
+		static_cast<int>(Get32(image, 0xD98)), static_cast<int>(Get32(image, 0xD9C))};
+	MouseFrameIndex = static_cast<int>(Get32(image, 0xDA0));
+	StartTime.StartTime = static_cast<int>(Get32(image, 0xDA4));
+	StartTime.Clock = static_cast<int>(Get32(image, 0xDA8));
+	StartTime.TimeLeft = static_cast<int>(Get32(image, 0xDAC));
+	SelectableCount = static_cast<int>(Get32(image, 0xDB0));
+	getMatrix(0xDB4, Unused_Matrix3D);
+	getMatrix(0xDE4, IsoTransformMatrix);
+	field_E14 = static_cast<int>(Get32(image, 0xE14));
 }
 
 // gamemd 0x6DBB60 TacticalClass::DrawLineAZ(CoordStruct const *, CoordStruct const *, unsigned, bool) (?)

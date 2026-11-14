@@ -60,11 +60,25 @@ public:
 	// behavior; the saved game's object writer (Game::Save_All) calls it.
 	static bool SaveVector(IStream * stream);
 
+	// (?) Its partner (a static with the stream in ECX; Game::Load_All
+	// calls it): the events there are dropped from the last to the first,
+	// each found in Array (FindItemIndex) and removed (RemoveItem) and its
+	// memory freed without its destructor; a null entry is removed in
+	// place. Then the count (4 bytes) and for each a new event (the
+	// constructor with kind -1 and cell 0,0, so the cell is noted in the
+	// ring of last events and the event joins Array) whose 0x40 bytes are
+	// read over it (Unpack_Image), then SavedCell's 4 bytes. False at the
+	// first failed read (the event read last stays, as read), else whether
+	// the SavedCell read worked. Named by behavior.
+	static bool LoadVector(IStream * stream);
+
 	// Not a game function: an event as the executable writes it (its
 	// memory, 0x40 bytes): each field at its offset, the padding after
 	// Visible (+0x3E, +0x3F) zero.
 	static int const ImageSize = 0x40;
 	void Pack_Image(unsigned char * image) const;
+	// Not a game function: Pack_Image's inverse (the padding ignored).
+	void Unpack_Image(unsigned char const * image);
 
 	// (?) A cell that only the saved game touches: a zeroed global
 	// (0xB04D78, x and y both 0 by the initializer 0x65FA50) the radar

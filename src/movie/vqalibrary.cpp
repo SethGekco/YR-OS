@@ -3,7 +3,6 @@
 
 #include "movie/vqalibrary.h"
 
-#include "runtime/pending.h"
 
 #include <cstdint>
 #include <cstdlib>
@@ -19,9 +18,10 @@ void VQA::DefaultConfig(VQAConfig * config)
 }
 
 // gamemd 0x7BE660 VQA::ClearMark(VQAHandle *) (?)
-void VQA::ClearMark(VQAHandle * handle)
+int VQA::ClearMark(VQAHandle * handle)
 {
 	handle->Mark6D0 = -1; // +0x6D0
+	return -1;
 }
 
 // gamemd 0x7C3230 VQA::SetDrawers(VQAHandle *, VQADrawer, VQADrawer) (?)
@@ -32,7 +32,7 @@ int VQA::SetDrawers(VQAHandle * handle, VQADrawer drawer1, VQADrawer drawer2)
 	return -1;
 }
 
-void VQA::NoDrawer()
+void VQA::NoDrawer(void const *, void const *, void *, int, int, int)
 {
 }
 
@@ -282,30 +282,6 @@ unsigned VQA::GetPlayTime(VQAHandle * handle)
 	unsigned const rate = static_cast<unsigned>(handle->Config.TimerRate); // +0x78, read first
 	unsigned const ticks = handle->Config.Timer(handle); // +0x50
 	return Sixtieths(ticks, rate) + handle->TimeBase; // +0x148
-}
-
-// pending 0x7C2590 VQA::Open(const char *, VQAConfig *, VQAHandle * *)
-int VQA::Open(char const * name, VQAConfig * config, VQAHandle ** handle)
-{
-	return Pending::Call<int>(0x7C2590, name, config, handle);
-}
-
-// pending 0x7C2C60 VQA::Close(VQAHandle *)
-void VQA::Close(VQAHandle * handle)
-{
-	Pending::Call<void>(0x7C2C60, handle);
-}
-
-// pending 0x7C2D00 VQA::Play(VQAHandle *, int, int)
-int VQA::Play(VQAHandle * handle, int mode, int unknown)
-{
-	return Pending::Call<int>(0x7C2D00, handle, mode, unknown);
-}
-
-// pending 0x7C30D0 VQA::SeekFrame(VQAHandle *, int, int)
-int VQA::SeekFrame(VQAHandle * handle, int frame, int unknown)
-{
-	return Pending::Call<int>(0x7C30D0, handle, frame, unknown);
 }
 
 // gamemd 0x748220 VQA::BuildColorTable(int) (?)

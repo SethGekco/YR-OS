@@ -15,6 +15,7 @@ namespace Platform {
 // HRESULTs (32 bits; `long` is 64-bit on the host, so these are `int`).
 constexpr int DS_OK = 0;
 constexpr int DSERR_NODRIVER = static_cast<int>(0x88780078u);
+constexpr int DSERR_GENERIC = static_cast<int>(0x80004005u);
 
 // IDirectSoundBuffer::Play's flag and GetStatus's bits.
 constexpr unsigned DSBPLAY_LOOPING = 0x1;
@@ -70,6 +71,23 @@ public:
 	virtual int SetFrequency(unsigned frequency) = 0;   // +0x44  samples a second
 	virtual int Stop() = 0;                             // +0x48
 	virtual int Restore() = 0;                          // +0x50
+
+	// Wave 16b, for the channels' Start, their filling and the sound
+	// thread (audio/dsounddriver.h). Not pure, so that the fake buffers
+	// of earlier waves need not have them: without an override each one
+	// answers DSERR_GENERIC and writes nothing.
+	//
+	// +0x10: the play and write cursors (byte offsets into the buffer).
+	virtual int GetCurrentPosition(unsigned * play, unsigned * write);
+	// +0x2C: `bytes` bytes from `offset` made writable: the first part at
+	// `*ptr1` (`*bytes1` long), the part that wrapped round to the
+	// buffer's start at `*ptr2` (`*bytes2`; null and 0 without one).
+	virtual int Lock(unsigned offset, unsigned bytes, void ** ptr1, unsigned * bytes1, void ** ptr2,
+		unsigned * bytes2, unsigned flags);
+	// +0x34: the play cursor moved to `position`.
+	virtual int SetCurrentPosition(unsigned position);
+	// +0x4C: the parts Lock handed out given back with what was written.
+	virtual int Unlock(void * ptr1, unsigned bytes1, void * ptr2, unsigned bytes2);
 };
 
 class IDirectSound

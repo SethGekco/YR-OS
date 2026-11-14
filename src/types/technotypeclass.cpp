@@ -687,6 +687,13 @@ template VectorClass<TechnoTypeClass *>::VectorClass(int, TechnoTypeClass * *);
 template VectorClass<TechnoTypeClass *>::VectorClass(VectorClass<TechnoTypeClass *> const &);
 // gamemd 0x4787E0 VectorClass<TechnoTypeClass *>::operator=(VectorClass<TechnoTypeClass *> const &)
 template VectorClass<TechnoTypeClass *> & VectorClass<TechnoTypeClass *>::operator=(VectorClass<TechnoTypeClass *> const &);
+// The constructor and AddItem ScenarioClass's loader and loading
+// constructor (0x689470, 0x683560) call for AllowableUnits, the template
+// bodies again (compared by hand with the disassembly).
+// gamemd 0x68C200 DynamicVectorClass<TechnoTypeClass *>::DynamicVectorClass(int, TechnoTypeClass * *) (as 0x477DB0)
+template DynamicVectorClass<TechnoTypeClass *>::DynamicVectorClass(int, TechnoTypeClass * *);
+// gamemd 0x68C260 DynamicVectorClass<TechnoTypeClass *>::AddItem(TechnoTypeClass * const &) (as 0x477EC0)
+template bool DynamicVectorClass<TechnoTypeClass *>::AddItem(TechnoTypeClass * const &);
 
 // The vector functions the executable holds for TechnoTypeClass const *: each
 // is a template body of runtime/vectorclass.h again (tools/vectors.py compared

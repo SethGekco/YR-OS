@@ -24,10 +24,12 @@
 // VERIFIES 0x6812D0
 //
 // Expected values by hand from the disassembly. ScenarioClass::LoadGame
-// (0x67E440) is a pending seam: a handler here notes what it was given and
-// the state it was called in. SaveGame (0x67CEF0) is converted since wave
-// 16a: here its first step, the StgCreateDocfile hook, notes the same and
-// fails, so SaveMission answers false (a whole save is
+// (0x67E440) is converted since wave 16b: here its first step, the
+// StgOpenStorage hook, notes what it was given and the state it was called
+// in and fails, so LoadMission answers false (a whole load is
+// tests/w16u_loadgame_test.cpp). SaveGame (0x67CEF0) is converted since
+// wave 16a: here its first step, the StgCreateDocfile hook, notes the same
+// and fails, so SaveMission answers false (a whole save is
 // tests/w16a_savegame_test.cpp).
 // SavegameInformation::ReadFromFile (0x67FD20) is converted since wave
 // 15b: the file it opens is a storage in memory
@@ -161,22 +163,29 @@ struct Seen
 	int Calls = 0;
 };
 Seen seen;
-bool answer = true;
 int refCountAfter = 0;
+
+// LoadGame's first step: the file is not opened (STG_E_FILENOTFOUND).
+long OpenNothing(WideChar const * name, unsigned long mode, Platform::Storage ** out)
+{
+	++seen.Calls;
+	seen.Name.clear();
+	for (WideChar const * at = name; *at != 0; ++at) {
+		seen.Name += static_cast<char>(*at);
+	}
+	seen.Flag = mode == 0x12;
+	seen.Started = Game::ScenarioStarted;
+	seen.Tactical = Unsorted::TacticalActive;
+	seen.Running = SessionClass::Instance.InGameFrameActive;
+	seen.Hides = mouse.RefCount;
+	seen.Top = UI::TopDialog;
+	mouse.RefCount = refCountAfter; // the count left otherwise
+	*out = nullptr;
+	return static_cast<long>(static_cast<int>(0x80030002u));
+}
 
 void InstallMissions()
 {
-	Pending::Install(0x67E440, [](char const * name) {
-		++seen.Calls;
-		seen.Name = name;
-		seen.Started = Game::ScenarioStarted;
-		seen.Tactical = Unsorted::TacticalActive;
-		seen.Running = SessionClass::Instance.InGameFrameActive;
-		seen.Hides = mouse.RefCount;
-		seen.Top = UI::TopDialog;
-		mouse.RefCount = refCountAfter; // the load leaves another count
-		return answer;
-	});
 	// SaveGame's first step: the file is not made (STG_E_ACCESSDENIED).
 	Platform::StgCreateDocfileHandler = [](WideChar const * name, unsigned long mode, Platform::Storage ** out) -> long {
 		++seen.Calls;
@@ -197,9 +206,10 @@ void TestLoad(LoadOptionsClass & dialog)
 	AudioLevelsTag levels{};
 	SessionClass::PausedLevels = &levels;
 	SessionClass & session = SessionClass::Instance;
+	Platform::StgOpenStorageHandler = &OpenNothing;
 
 	// A game running, the cursor shown (count 0); the load leaves it hidden
-	// three times: shown back to 0.
+	// three times: shown back to 0. The file is not there: false.
 	seen = Seen{};
 	destroyed.clear();
 	session.InGameFrameActive = true;
@@ -208,9 +218,8 @@ void TestLoad(LoadOptionsClass & dialog)
 	mouse.RefCount = 0;
 	mouse.Calls.clear();
 	refCountAfter = -3;
-	answer = true;
-	Check("load: answered", dialog.LoadMission("game01.sav"));
-	Check("load: the name", seen.Calls == 1 && seen.Name == "game01.sav");
+	Check("load: no file, false", !dialog.LoadMission("game01.sav"));
+	Check("load: the name, read-write exclusive (0x12)", seen.Calls == 1 && seen.Name == "game01.sav" && seen.Flag);
 	Check("load: not started, the battlefield off, paused", !seen.Started && !seen.Tactical && !seen.Running);
 	Check("load: hidden by it and by the pause", seen.Hides == -2);
 	Check("load: the status dialog on top meanwhile", seen.Top == &dialogWindow
@@ -228,13 +237,13 @@ void TestLoad(LoadOptionsClass & dialog)
 	mouse.RefCount = -1;
 	mouse.Calls.clear();
 	refCountAfter = 1;
-	answer = false;
 	Check("load, failing: false", !dialog.LoadMission("bad.sav"));
 	Check("load, failing: hidden once only", seen.Hides == -2 && seen.Top == nullptr);
 	Check("load, failing: the count hidden back", mouse.RefCount == -1 && mouse.Calls == "HHH");
 	Check("load, no dialog: nothing destroyed", destroyed.empty());
 	noDialog = false;
 	SessionClass::PausedLevels = nullptr;
+	Platform::StgOpenStorageHandler = nullptr;
 }
 
 void TestSave(LoadOptionsClass & dialog)
@@ -471,7 +480,6 @@ int main()
 
 	StringTable::Unload();
 	Pending::Remove(0x608070);
-	Pending::Remove(0x67E440);
 	Platform::StgCreateDocfileHandler = nullptr;
 	WWMouseClass::Instance = savedMouse;
 	if (failures != 0) {

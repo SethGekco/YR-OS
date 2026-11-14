@@ -29,6 +29,32 @@ public:
 	// {0E272DCA-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 5 (+0x14): the unit leaves TargetIndex under the id it had;
+	// FootClass's Load (a failure is answered at once, the unit out of the
+	// index); the loading constructor and the loaded locomotor put back;
+	// the unit enters TargetIndex under its loaded id; Type and
+	// FollowerCar go to the swizzle manager; ElectricBolt is cleared.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): a bolt the unit owns lets go of it first (EBolt's
+	// destructor body, the bolt not freed); then FootClass's Save.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): FootClass's part, then a dead FollowerCar or Type
+	// is forgotten.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): FootClass's sum, then the type's kind and id (the
+	// type read unchecked), FollowerCar's id when there is one,
+	// FlagHouseIndex, IsFollowerCar, Unloading, IsHarvesting and
+	// ShouldScatterInNextIdle.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// The save image: UnitClass's fields at their offsets (+0x6C0 ..
+	// +0x8E7).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 32 (+0x80): not for a NonVehicle type (the type is read
 	// unchecked).
 	bool IsStrange() const override;
@@ -76,6 +102,20 @@ public:
 	// a deployed deployer) at a disguised object with no disguise house
 	// that looks like an overlay type is Move.
 	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
+
+	// Slot 81 (+0x144): the vehicle asks its own MouseOverObject (slot 29)
+	// for `target`. When that differs from `action`, Enter becomes Move
+	// and Capture or Sabotage Attack; either way Heal and GRepair become
+	// Attack. NoMove or Attack at itself is nothing (false), as is any
+	// click while Berzerk; else FootClass's body with that action
+	// (unit/unitclick.cpp).
+	bool ObjectClickedAction(int action, ObjectClass * target, bool unknown) override;
+
+	// Slot 80 (+0x140): a deployed vehicle whose MouseOverCell (slot 28,
+	// no fog check, `unknown` as ignoreForce) answers NoMove takes
+	// nothing (false), nor does one while Berzerk; else FootClass's body
+	// with the same arguments.
+	bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown) override;
 
 	// Slots 51 and 52 (+0xCC, +0xD0): what the unit shows as its type and
 	// its house: the real ones (Type, Owner) when the owner is an ally of
@@ -145,6 +185,31 @@ public:
 
 	// Slot 73 (+0x124): the Unit vtable holds FootClass's body (0x4D3780),
 	// inherited.
+
+	// Slot 289 (+0x484): FootClass's body (whose answer is the answer),
+	// then the vehicle picks the mission to idle in, unless it has a mega
+	// mission or is on Wait. A locomotor it manipulates is released (with
+	// a target); a vehicle on Move without a destination standing at its
+	// cell's centre at height 0 tells its first link NotifyUnlink (slot
+	// 157). The next navigation point is taken (NextNavigation). Then:
+	// with a destination, Move. A Harvester or Weeder: nothing while it has
+	// a radio link, is on Harvest or has it queued; else Harvest, except
+	// that a human's (not `initial`) not standing on its ore (Tiberium land
+	// for a Harvester, Weeds for a Weeder) guards; target and destination
+	// dropped. An unarmed vehicle (slot 171): Unload for a spawned one
+	// with Passengers in its type, a passenger aboard and no team; else
+	// nothing when deploying, unloading as a DeploysInto type, or on
+	// Area_Guard; else Guard, target and destination dropped. An armed
+	// one: nothing on Guard or Area_Guard, nor when its mission's control
+	// is Zombie or Paralyzed; Area_Guard when its owner's IQLevel2 reaches
+	// Rules' IQGuardArea (or it has ability 0x10, or its type
+	// DefaultToGuardArea) and it has no team, slave owner or slave
+	// manager, unless it is in a bunker; else Guard. The mission is queued
+	// (slot 122, not started) unless the vehicle is on Patrol, Area_Guard,
+	// Unload or Eaten, or is on Enter with a Bunker building as first link
+	// it does not stand in.
+	// gamemd 0x738970 UnitClass::EnterIdleMode(bool, bool)
+	bool EnterIdleMode(bool initial, bool unused) override;
 
 	// Slot 101 (+0x194): a transport's and a harvester's radio. Unlinking
 	// sends a vehicle on Return to Guard (then FootClass's body, answer
@@ -660,6 +725,28 @@ public:
 	// infiltrated, starts as a veteran; a Gunner type takes weapon 0; and
 	// the unit is entered in TargetIndex under its id.
 	UnitClass(UnitTypeClass * type, HouseClass * owner);
+
+	// One frame of a vehicle in a tunnel tube (TubeIndex 0 or more; the
+	// AI asks it): the unit goes, at its type's Speed times 1.5 a frame,
+	// toward CurrentTunnelCoords along the step (TubeFaceIndex) it is on,
+	// rising or falling an equal share of the height between the tube's
+	// two cells each step. Reaching the point puts it there, takes the
+	// next step (the point moves one cell that way) and goes on toward it
+	// with what is left of the frame's way. After the last step (-1) it
+	// comes out when its cell (the one its Location is in) holds nobody:
+	// it is put at the exit cell's centre (at the tunnel point's height),
+	// leaves the tube, is marked down, scatters when its Destination is
+	// that cell, sets unknown_bool_68B, has come into a cell (slot 99,
+	// 2), goes at full speed and faces away from the tube at the exit
+	// cell (its ExitFace's opposite). A cell with somebody in it keeps it
+	// waiting at speed 0, every vehicle or soldier there whose locomotor
+	// is not moving told to scatter. Deliberate guards: a TubeIndex past
+	// the tubes does nothing, a step index outside the table reads as the
+	// last (-1; the original reads past the tube), and a tube without
+	// steps climbs nothing (the original divides by zero). Quirk kept: the
+	// step after the 100th reads the step count.
+	// gamemd 0x7359F0 UnitClass::UpdateTube()
+	void UpdateTube();
 
 	int CurrentFiringFrame = -1;     // +0x6C0
 	UnitTypeClass * Type = nullptr;  // +0x6C4

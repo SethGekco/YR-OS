@@ -67,6 +67,17 @@ public:
 	// disguise is no overlay type.
 	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
+	// Slot 81 (+0x144): `action` is not read; the aircraft asks its own
+	// MouseOverObject (slot 29) for `target`. Tote is a Move to the
+	// object, Enter an Enter of it, Self_Deploy an Unload (each
+	// ClickedMission, slot 222, its answer returned; the object in the
+	// cell parameter), NoMove nothing (false); anything else FootClass's
+	// body with that action (aircraft/aircraftclick.cpp).
+	bool ObjectClickedAction(int action, ObjectClass * target, bool unknown) override;
+
+	// Slot 80 (+0x140): FootClass's body with the same arguments.
+	bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown) override;
+
 	// Slot 30 (+0x78): AircraftClass's own copy of FootClass's body, the
 	// locomotor's layer; Ground without a locomotor, where the original
 	// raises a COM error.
@@ -99,7 +110,7 @@ public:
 
 	// Slot 222 (+0x378): TechnoClass's body, called (0x417CA0 pushes the
 	// four arguments again and calls 0x6FFBE0).
-	bool ClickedMission(Mission mission, AbstractClass * target, CellClass * targetCell, CellClass * nearestCell) override;
+	bool ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell) override;
 
 	// IFlyControl (the interface at +0x6C0, vtable 0x7E2250; reached through
 	// QueryInterface, which answers this object): what the aircraft
@@ -394,6 +405,31 @@ public:
 	// that is -1); Health and EstimatedHealth are its Strength. Last the
 	// owner counts the aircraft (HouseClass::AddTracking).
 	void Init() override;
+
+	// Slot 5 (+0x14): the aircraft leaves TargetIndex under the id it had;
+	// FootClass's Load; then the loading constructor (FootClass's, which
+	// clears the locomotor holder, and the vtables) and the loaded
+	// locomotor put back; the aircraft enters TargetIndex under its loaded
+	// id; Type and DockNowHeadingTo go to the swizzle manager. A failed
+	// FootClass Load answers at once (the aircraft stays out of the
+	// index).
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): FootClass's Save.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): FootClass's body; then DockNowHeadingTo and Type
+	// are forgotten when they are `object`.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): FootClass's sum, then HasPassengers,
+	// unknown_bool_6D0, unknown_bool_6D1 and NumParadropsLeft (as an int).
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// The save image: AircraftClass's fields at their offsets (+0x6C0, the
+	// IFlyControl vtable, stays zero).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// (?) A place to land at or near `target`: `target` itself for none,
 	// while the team moves off the map, when the aircraft may land there

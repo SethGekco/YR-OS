@@ -1,15 +1,17 @@
 #include "winsock/winsockinterfaceclass.h"
 
 #include "game/globals.h"
-#include "pending/seams_net.h"
+#include "session/framecrc.h"
 #include "platform/window.h"
 #include "platform/winsock.h"
 #include "ui/inputmanagerclass.h"
 
 #include <cstring>
+#include <vector>
 
 WinsockInterfaceClass * WinsockInterfaceClass::Instance = nullptr; // 0x887628
 int WinsockInterfaceClass::Unknown_B780A0 = 0;                     // 0xB780A0
+bool WinsockInterfaceClass::PacketLossWarned = false;              // 0xB7809C
 
 namespace {
 
@@ -289,8 +291,8 @@ int WinsockInterfaceClass::Set_Socket_Options(int socket)
 	return 1;
 }
 
-// gamemd 0x7B1720 WinsockInterfaceClass::Slot_11(int, int) (?)
-void WinsockInterfaceClass::Slot_11(int, int)
+// gamemd 0x7B1720 WinsockInterfaceClass::Slot_11(char const *, unsigned short) (?)
+void WinsockInterfaceClass::Slot_11(char const *, unsigned short)
 {
 }
 
@@ -317,8 +319,8 @@ bool WinsockInterfaceClass::Open_Socket(unsigned short)
 	return false;
 }
 
-// gamemd 0x7B2770 WinsockInterfaceClass::Slot_16(int, int, int, int) (?)
-int WinsockInterfaceClass::Slot_16(int, int, int, int)
+// gamemd 0x7B2770 WinsockInterfaceClass::Slot_16(void *, unsigned, unsigned, long) (?)
+int WinsockInterfaceClass::Slot_16(void *, unsigned, std::uintptr_t, std::intptr_t)
 {
 	return 1;
 }
@@ -341,9 +343,9 @@ int WinsockInterfaceClass::Slot_18()
 }
 
 // gamemd 0x7B1750 WinsockInterfaceClass::Slot_19(int) (?)
-int WinsockInterfaceClass::Slot_19(int)
+unsigned char * WinsockInterfaceClass::Slot_19(int)
 {
-	return 0;
+	return nullptr;
 }
 
 // gamemd 0x7B1760 WinsockInterfaceClass::Set_Net_Card(int) (?)
@@ -363,14 +365,14 @@ void Sum(WinsockInterfaceClass::WinsockBufferType const & packet, unsigned * crc
 	for (; i < words; ++i) {
 		int word;
 		std::memcpy(&word, packet.Buffer + i * 4, 4);
-		Seam::Add_CRC(crc, word); // 0x64DE80
+		Game::Add_CRC(crc, word); // 0x64DE80
 	}
 	int const rest = packet.BufferLen & 3;
 	if (rest != 0) {
 		unsigned word = 0;
 		std::memcpy(&word, packet.Buffer + i * 4, 4); // a whole word is read
 		word &= 0xFFFFFFFFu >> (32 - rest * 8);
-		Seam::Add_CRC(crc, static_cast<int>(word));
+		Game::Add_CRC(crc, static_cast<int>(word));
 	}
 }
 
@@ -402,6 +404,69 @@ bool WinsockInterfaceClass::Passes_CRC_Check(WinsockBufferType * buffer)
 	}
 	// "Error in Winsock packet CRC" (compiled out).
 	return false;
+}
+
+// gamemd 0x7B1DE0 WinsockInterfaceClass::Init()
+bool WinsockInterfaceClass::Init()
+{
+	// "WinsockInterface init." (the print 0x4068E0 is compiled out, as are
+	// the others below).
+	if (WinsockInitialised) { // +0x3F068
+		// "WinsockInterface already initialised"
+		return true;
+	}
+	if (Unknown_B780A0 > 0 && !PacketLossWarned) { // 0xB780A0, 0xB7809C
+		PacketLossWarned = true;
+		Platform::Message_Box(Game::hWnd, "Warning - Packet Loss Simulation mode enabled", "Note", 0); // 0xB73550; 0x7E1460
+	}
+	// The WSADATA block: 0x590 bytes from operator new (0x7C8E17), freed
+	// (0x7C8B3D) on every way out.
+	std::vector<unsigned char> data(0x590, 0);
+	Socket = -1; // +0x3F06C
+	DiscardInBuffers();  // slot 5
+	DiscardOutBuffers(); // slot 6
+	// "About to call WSAStartup"
+	int const error = Platform::Winsock_Startup(0x101, data.data()); // 0x7C89C8
+	if (error != 0) {
+		// "Winsock failed to initialise - error code %d."
+		return false;
+	}
+	// "Winsock initialised OK"
+	unsigned const version = static_cast<unsigned>(data[0]) | static_cast<unsigned>(data[1]) << 8; // wVersion
+	// Quirk kept: the low byte must be 1 and the high byte 1, so a later
+	// version is refused as "less than 1.1" too.
+	if ((version & 0xFF) != 1 || ((version ^ 0x100) & 0xFFFFFF00u) != 0) {
+		// "Winsock version is less than 1.1"
+		return false;
+	}
+	// "Winsock version is %d.%d"
+	MaxPacketSize = 0x222; // +0x04
+	// The protocols asked about (0x84DD90): UDP (17), IPX (1000), 0. The
+	// buffer is 0x1000 bytes on the stack, 128 records of 0x20.
+	static int const Protocols[3] = {17, 1000, 0};
+	Platform::WinsockProtocolInfo records[0x1000 / 0x20];
+	unsigned long length = 0x1000;
+	int const found = Platform::Winsock_EnumProtocols(Protocols, records, &length); // 0x7C89C2
+	if (found == -1) {
+		// "Failed to get protocol enumeration"
+	} else {
+		int smallest = 0x7FFFFFFF;
+		// Deliberate guard: a count above what the buffer holds stops at
+		// its 128 records (the original would read past its stack buffer).
+		int const count = found < 0x1000 / 0x20 ? found : 0x1000 / 0x20;
+		for (int i = 0; i < count; ++i) {
+			// "Found protocol %s, max frame size is %d"
+			int const size = static_cast<int>(records[i].MessageSize); // +0x18 of the record
+			if (size != 0 && size != -1 && size <= smallest) {
+				smallest = size;
+			}
+		}
+		if (smallest != 0x7FFFFFFF && smallest > 400) {
+			MaxPacketSize = smallest;
+		}
+	}
+	WinsockInitialised = true;
+	return true;
 }
 
 // gamemd 0x7B1B50 WinsockInterfaceClass::Close() (?)

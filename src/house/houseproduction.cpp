@@ -13,6 +13,7 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
@@ -610,4 +611,63 @@ void HouseClass::SellWall(CellStruct const & cell, bool silent)
 	TechnoClass::BecomeUntargetable(MapClass::Instance.GetCellAt(cell));
 	MapClass::Instance.ResetZones(cell);
 	MapClass::Instance.RecalculateSubZones(cell);
+}
+
+// gamemd 0x509700 HouseClass::UpdateAIState(AbstractType) (?)
+void HouseClass::UpdateAIState(AbstractType kind)
+{
+	if (IsControlledByHuman() || SessionClass::Instance.GameMode == 0) { // inline; 0xA8B238
+		return;
+	}
+	int const cutoff = RulesClass::Instance->AIAlternateProductionCreditCutoff; // +0x1300
+	bool const building = kind == AbstractType::Building;
+	// Available_Money through the IHouse interface (+0x24, slot 6).
+	switch (AIState_1E4) { // +0x1E4; the jump table at 0x5098DC
+	case 0:
+		if (Available_Money() < cutoff) {
+			AIState_1E4 = building ? 2 : 1;
+		}
+		return;
+	case 1:
+		if (Available_Money() >= cutoff) {
+			AIState_1E4 = 0;
+		} else if (building) {
+			AIState_1E4 = 2;
+		}
+		return;
+	case 2: {
+		if (Available_Money() >= cutoff) {
+			AIState_1E4 = 0;
+			return;
+		}
+		// Whether the house has a barracks and a war factory of the rules'
+		// lists (each count asked until one is found).
+		RulesClass const & rules = *RulesClass::Instance;
+		bool barracks = false;
+		for (int i = 0; i < rules.BuildBarracks.Count; ++i) { // +0x910
+			barracks = barracks || ActiveBuildingTypes.GetItemCount(rules.BuildBarracks.Items[i]->ArrayIndex) > 0; // +0x5550; 0x49FAE0
+		}
+		bool weapons = false;
+		for (int i = 0; i < rules.BuildWeapons.Count; ++i) { // +0x948
+			weapons = weapons || ActiveBuildingTypes.GetItemCount(rules.BuildWeapons.Items[i]->ArrayIndex) > 0;
+		}
+		// With both and enough power, a coin toss (the scenario's random
+		// numbers, drawn only then) may keep the state.
+		if (weapons && barracks && PowerDrain <= PowerOutput // +0x53A8, +0x53A4
+			&& ScenarioClass::Instance->Random.RandomRanged(0, 1) != 0) { // +0x218; 0x65C7E0
+			return;
+		}
+		if (!building) {
+			AIState_1E4 = 1;
+		}
+		return;
+	}
+	case 3:
+		if (Available_Money() > cutoff) {
+			AIState_1E4 = 0;
+		}
+		return;
+	default:
+		return;
+	}
 }

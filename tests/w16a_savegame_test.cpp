@@ -64,8 +64,9 @@
 // the veinhole monsters, the aircraft tracker, the kamikaze and bomb lists,
 // the sound, speech and theme state) are converted and tested elsewhere;
 // their bytes here are what each writes on its own into a scratch stream.
-// The map object's writer (0x5BE6D0) and the skirmish options' (0x69B560)
-// are pending seams: handlers write a marker.
+// The map object's writer (0x5BE6D0) is a pending seam: a handler writes a
+// marker. The skirmish options' writer (0x69B560) is converted since wave
+// 16b (its own test is tests/w16u_loadgame_test.cpp).
 #include "aircraft/aircrafttrackerclass.h"
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
@@ -614,7 +615,7 @@ Bytes ExpectedObjects(ScenarioClass & scenario, RulesClass & rules, HouseTypeCla
 	Put(bytes, 0);                                  // bombs
 	Put(bytes, 0);                                  // radiation sites
 	if (skirmish) {
-		Append(bytes, Bytes{'O', 'P', 'T', 'S'});  // the game options (the seam)
+		Append(bytes, Scratch([](IStream * s) { SessionClass::Instance.Config.Save(s); })); // the game options
 	}
 	Append(bytes, Scratch([](IStream * s) { VocClass::SaveTracked(s); }));
 	Append(bytes, Scratch([](IStream * s) { VoxClass::Save(s); }));
@@ -666,20 +667,11 @@ void FixedTime(unsigned * time)
 	time[1] = 0x01D2E3F4u;
 }
 
-void * OptionsSeen = nullptr;
-
 long SaveMap(DisplayClass *, IStream * stream)
 {
 	unsigned char const bytes[4] = {'M', 'A', 'P', '!'};
 	stream->Write(bytes, 4, nullptr);
 	return 0;
-}
-
-bool SaveOptions(GameOptionsType * options, IStream * stream)
-{
-	OptionsSeen = options;
-	unsigned char const bytes[4] = {'O', 'P', 'T', 'S'};
-	return static_cast<int>(stream->Write(bytes, 4, nullptr)) >= 0;
 }
 
 // A mouse that only counts (the save dialog hides and shows it).
@@ -696,7 +688,6 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 	Platform::FileTimeNowHandler = &FixedTime;
 	Platform_RegisterComClass(CStreamClass::CLSID, TClassFactory<CStreamClass>::Create_Instance);
 	Pending::Install(0x5BE6D0, &SaveMap);
-	Pending::Install(0x69B560, &SaveOptions);
 	SessionClass::Instance.GameMode = 0;
 	int const objects = LocomotionClass::LocomotorCount;
 
@@ -745,11 +736,16 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 	delete Made;
 	Made = nullptr;
 
-	// Skirmish: the options too; a failing options writer fails the save.
+	// Skirmish: the options too (the size 0x12C and the session's options);
+	// a failing options write fails the object writer.
 	SessionClass::Instance.GameMode = 5;
+	SessionClass::Instance.Config.Money = 10000;
+	SessionClass::Instance.Config.MapDescription[0] = u'M';
 	Bytes const skirmish = ExpectedObjects(scenario, rules, country, true);
 	Check("save game, skirmish: true", dialog.SaveMission("SAVE0002.SAV", description));
-	Check("save game, skirmish: the session's options", OptionsSeen == &SessionClass::Instance.Config);
+	Bytes const options = Scratch([](IStream * s) { SessionClass::Instance.Config.Save(s); });
+	Check("save game, skirmish: the session's options", options.size() == 4 + 0x12C && Word(options, 0) == 0x12C
+		&& Word(options, 4 + 0x0C) == 10000 && Half(options, 4 + 0xD2) == u'M');
 	if (Made != nullptr) {
 		Bytes written;
 		Unpack(Made->Bytes(u"CONTENTS"), written);
@@ -766,12 +762,19 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 		delete Made;
 		Made = nullptr;
 	}
-	Pending::Install(0x69B560, [](GameOptionsType *, IStream *) { return false; });
-	Check("save game, skirmish: the options failing, false", !dialog.SaveMission("SAVE0003.SAV", description));
-	Check("save game, skirmish failing: still everything let go", Made != nullptr && Made->References == 0
-		&& Made->LiveStreams == 0 && Made->StorageCommits == 1 && LocomotionClass::LocomotorCount == objects);
-	delete Made;
-	Made = nullptr;
+	// The options' second write failing: the object writer stops there
+	// (the sound, speech and theme state not written).
+	Sink all;
+	Check("object writer, skirmish: true", Game::Save_All(&all));
+	Sink tail;
+	VocClass::SaveTracked(&tail);
+	VoxClass::Save(&tail);
+	ThemeClass::Instance.Save(&tail);
+	Sink failing;
+	failing.Allowed = all.Writes - tail.Writes - 1;
+	Check("object writer, skirmish: the options failing, false", !Game::Save_All(&failing));
+	Check("object writer, skirmish: stopped at the options", failing.Writes == all.Writes - tail.Writes);
+	SessionClass::Instance.Config = GameOptionsType{};
 	SessionClass::Instance.GameMode = 0;
 
 	// The file's commit failing: false, everything let go.
@@ -812,7 +815,6 @@ void TestSaveGame(ScenarioClass & scenario, RulesClass & rules, HouseTypeClass *
 	Platform::StgCreateDocfileHandler = nullptr;
 	Platform::FileTimeNowHandler = nullptr;
 	Pending::Remove(0x5BE6D0);
-	Pending::Remove(0x69B560);
 }
 
 void TestObjectWriterFailing()

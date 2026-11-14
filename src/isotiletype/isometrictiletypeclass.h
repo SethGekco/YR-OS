@@ -64,7 +64,88 @@ struct IsoTileFile
 class IsometricTileTypeClass : public ObjectTypeClass
 {
 public:
+	// A struct the executable keeps vectors of pointers to (RTTI
+	// "TileInsertType", vtables 0x7ECBFC and 0x7ECBDC; their functions
+	// are in runtime/lowervectors.cpp). Nothing converted reads one yet.
+	struct TileInsertType;
+
+	// gamemd 0x54A140 IsometricTileTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::IsotileType; }
+
+	// Slot 12 (+0x30): the saved image's size.
+	// gamemd 0x54A150 IsometricTileTypeClass::Size() const
+	int Size() const override { return 0x30C; }
+
+	// Slot 16 (+0x40).
+	// gamemd 0x54A160 IsometricTileTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// Slot 3 (+0x0C): {5AF2CE7A-0634-11D2-ACA4-006008055BB5} (0x7E95F0);
+	// 0x80004003 (E_POINTER) for a null `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14), wave 16b. Every LightConvertClass in
+	// LightConvertClass::Array is deleted and its place nulled (the count
+	// stays); then ObjectTypeClass::Load. On success the loading
+	// constructor runs in place (ConstructNoInit), NextVariant is
+	// swizzled, the converts' places are nulled once more and the cell
+	// colours are built again from the image (BuildCellColors: Image is
+	// null after ObjectTypeClass::Load, so they stay empty here). 0, or
+	// the failure.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass::Save; 0 for any success.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): NextVariant is cleared when it is `object`, and
+	// TileAnimIndex becomes -1 when it names `object` in
+	// AnimTypeClass::Array (the index is not checked against the count).
+	// AbstractTypeClass's body is not called.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's (called directly), then
+	// ArrayIndex, MarbleMadnessTile, NonMarbleMadnessTile, unknown_2A0,
+	// the count of CellColors, NextVariant's id (when there is one),
+	// ToSnowTheater, ToTemperateTheater, TileAttachesTo, TileZAdjust,
+	// unknown_2DC, Morphable, ShadowCaster, CellsAcross, CellsDown,
+	// unknown_2EC and VariantCount. TileAnimIndex and TileOffset are not
+	// counted.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 27 (+0x6C): the same copy as ObjectTypeClass's.
+	// gamemd 0x549B50 IsometricTileTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override
+	{
+		*dest = *source;
+		return dest;
+	}
+
+	// Slot 36 (+0x90): the cells of the tile that have a picture, as
+	// offsets (index % CellsAcross, index / CellsAcross) in the file's
+	// order, over the CellsAcross * CellsDown cells the type holds (the
+	// low bytes the loader kept), ended by (0x7FFF, 0x7FFF); one static
+	// list (0xAA0E3C) shared by every tile type. The file comes through
+	// slot 39 (read when the type loads on demand). `includeBib` is not
+	// read. Deliberate changes: without a file the original reads through
+	// the null pointer (the list is just the end mark here), and the list
+	// holds at most 119 cells and the mark (the original's static has 120
+	// places before the next global, 0xAA101C, and writes on past them).
+	CellStruct * GetFoundationData(bool includeBib) const override;
+
+	// The saved image (see AbstractClass::Pack_Image): ObjectTypeClass's,
+	// then this class's declared fields; CellColors' words go out with its
+	// items as an id (its vtable word stays zero) and come back with
+	// nothing: Load makes the list anew. NextVariant is an id until
+	// swizzled.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// The loading constructor (inlined in Load, 0x549CD0 on):
+	// ObjectTypeClass's (0x5F7320), then CellColors' (0x54A850 with no
+	// items): an empty list that owns nothing, increment 10. What the list
+	// held is dropped, not freed (in the original it is the saving
+	// process's).
+	void ConstructNoInit();
 
 	// Every tile of the loaded theater, by tile index (CellClass::
 	// IsoTileTypeIndex).
@@ -82,6 +163,19 @@ public:
 	// The tile's index in Array (YRpp's name; the constructor's first
 	// argument).
 	int ArrayIndex = -1; // +0x294
+
+	// YRpp's names (unk_ for the words it does not name); converted code
+	// only saves them and counts them in the CRC.
+	int MarbleMadnessTile = 0;    // +0x298
+	int NonMarbleMadnessTile = 0; // +0x29C
+	int unknown_2A0 = 0;          // +0x2A0
+	int ToSnowTheater = 0;        // +0x2C0
+	int ToTemperateTheater = 0;   // +0x2C4
+	int unknown_2DC = 0;          // +0x2DC
+	bool AllowToPlace = false;    // +0x2E2 YRpp: "default true"
+	bool RequiredByRMG = false;   // +0x2E3
+	int unknown_2EC = 0;          // +0x2EC
+	int unknown_308 = 0;          // +0x308
 
 	// The animation that plays on the tile (the tile set's Tile%02dAnim
 	// keys; YRpp's names): the animation type's index in

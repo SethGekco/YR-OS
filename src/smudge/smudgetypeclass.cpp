@@ -9,6 +9,7 @@
 #include "scenario/scenarioclass.h"
 #include "smudge/smudgeclass.h"
 #include "theater/theater.h"
+#include "trigger/triggerimage.h"
 
 #include <cstring>
 #include <new>
@@ -80,6 +81,60 @@ long SmudgeTypeClass::GetClassID(ClassID * id) const
 	// The four dwords: 5AF2CE78, 11D20634, 6000A4AC, B55B0508.
 	*id = ClassID{0x5AF2CE78u, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+// gamemd 0x6B5850 SmudgeTypeClass::Load(IStream *)
+long SmudgeTypeClass::Load(IStream * stream)
+{
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place (0x5F7320, then the four vtable
+	// words, which the object has): the UI name is resolved again from
+	// its label, the rest it resets is already reset.
+	ObjectTypeClass::ConstructNoInit();
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	return 0;
+}
+
+// gamemd 0x6B58B0 SmudgeTypeClass::Save(IStream *, BOOL)
+long SmudgeTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}
+
+void SmudgeTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Pack_Image(image);
+	if (Size() < 0x2A4) {
+		return;
+	}
+	Put32(image, 0x294, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x298, static_cast<unsigned>(Width));
+	Put32(image, 0x29C, static_cast<unsigned>(Height));
+	image[0x2A0] = Crater ? 1 : 0;
+	image[0x2A1] = Burn ? 1 : 0;
+}
+
+void SmudgeTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	if (Size() < 0x2A4) {
+		return;
+	}
+	ArrayIndex = static_cast<int>(Get32(image, 0x294));
+	Width = static_cast<int>(Get32(image, 0x298));
+	Height = static_cast<int>(Get32(image, 0x29C));
+	Crater = image[0x2A0] != 0;
+	Burn = image[0x2A1] != 0;
 }
 
 // gamemd 0x6B57F0 SmudgeTypeClass::ComputeCRC(CRCEngine &) const

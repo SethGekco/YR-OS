@@ -123,6 +123,29 @@ public:
 	// Slot 6 (+0x18): RadioClass's Save; its answer is dropped, 0.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// 0x6F4300, the loading (no-init) constructor run over a loaded object
+	// by FootClass's (0x4D3540) and BuildingClass's (0x43B680): the radio
+	// part's (0x65A7E0: ObjectClass's and the vtables, the language's
+	// part), the two air strike timers and the cloak stage started at the
+	// current frame with nothing left, both recoils reset (their per-frame
+	// travel and frames left kept), the three target lists constructed
+	// anew (what the image held forgotten, nothing freed), the four sound
+	// handles made again, the queued voice words -1, and the object
+	// appended to Array when it is not there yet.
+	void ConstructNoInit();
+
+	// The save image (AbstractClass::Pack_Image): RadioClass's part, then
+	// TechnoClass's declared fields at their offsets, pointers as their
+	// 32-bit ids. The three target lists' words go in as the object has
+	// them (the vtable words zero) and are not taken back: the loading
+	// constructor makes the lists anew. The four sound handles stay zero
+	// in the image and are not taken back (Load makes them again).
+	// Deliberate guard: FiringRadBeam (+0x510), which Load does not hand
+	// to the swizzle manager, is written but taken back as null, not as
+	// the saving game's stale pointer.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 10 (+0x28): RadioClass's part, then every reference to
 	// `object` is dropped: passengers (when removed), the spawn owner, the
 	// houses, the temporal weapon at work on it, the air strike, the
@@ -224,6 +247,41 @@ public:
 	// Slot 73 (+0x124): ObjectClass's Mark; when it did something and the
 	// object is tethered, the first radio link is asked to redraw.
 	bool Mark(MarkType mark) override;
+
+	// Slot 56 (+0xE0), YRpp RegisterDestruction: the bookkeeping of the
+	// object's death at `destroyer`'s hands (every concrete class uses
+	// this body). The tag hears, while the object is alive: event 6 and 4
+	// (with a destroyer), and for anything but a vehicle 7 (with a
+	// destroyer), 0x30 and 0x1D; each one asked again whether the object
+	// is still alive and tagged. Nothing more for a DontScore type. With
+	// a destroyer, the object is worth its type's cost to its owner
+	// (slot 33): nothing when the destroyer's house is allied with it,
+	// twice that for a veteran, three times for an elite one; the
+	// veterancy goes (VeterancyStruct::Add, the earner's type's cost to
+	// this owner against the worth) to the open-topped transport of a
+	// passenger firing from it when that transport's type is Trainable,
+	// else to the destroyer when its type is, else to the spawner of a
+	// MissileSpawn destroyer when the spawner's type is, else to the
+	// firing occupant (its Type) of a building garrison that may fire;
+	// the owner remembers the destroyer's house (WhoLastHurtMe) and that
+	// house scores the worth (PointTotal). Then by kind: a building (not
+	// an Insignificant type) counts against its house when it was placed
+	// for a country (OwnerCountryIndex not -1) and in the destroyer's
+	// house's killed buildings (by type and by this owner); an aircraft,
+	// a soldier or a vehicle in that house's killed aircraft, infantry or
+	// vehicle types (the first that applies) and, by this owner, in its
+	// killed units, the owner's TotalKilledUnits counting it either way.
+	// The radar redraws when it shows mode 2. Deliberate guard: an object
+	// without a type or an owner does nothing (the original reads through
+	// the null pointer).
+	void RegisterDestruction(TechnoClass * destroyer) override;
+
+	// Slot 57 (+0xE4), YRpp RegisterKill: RegisterDestruction by a house
+	// (`destroyer`, which may be null) without a destroying object: the
+	// same tag events, the same worth (scored even for a DontScore type),
+	// no veterancy; WhoLastHurtMe is the house's ArrayIndex; the counts
+	// are kept in that house. Deliberate guard as for slot 56.
+	void RegisterKill(HouseClass * destroyer) override;
 
 	// Slot 54 (+0xD8): ObjectClass's Unlimbo, then the techno's own part.
 	// False when ObjectClass refuses. IsInPlayfield is set from the cell
@@ -417,6 +475,10 @@ public:
 	// Slot 204 (+0x330). 0x41BF30 answers false; InfantryClass answers its
 	// type's Engineer.
 	virtual bool IsEngineer() const;
+
+	// Slot 205 (+0x334), YRpp ProceedToNextPlanningWaypoint. 0x459DE0 is
+	// vtable-only: ret. FootClass follows its planning path (0x4DE580).
+	virtual void ProceedToNextPlanningWaypoint() {}
 
 	// Slot 206 (+0x338), 0x70F8F0: the object's own cell when it is ore
 	// land; otherwise, ring by ring out to range-1, the cell of the ring
@@ -1351,8 +1413,10 @@ public:
 	virtual void VoiceAttack(AbstractClass * target);
 
 	// Slot 222 (+0x378): the player gave this techno `mission` with a
-	// click (YRpp's name; YRpp types `target` ObjectClass *, the callers
-	// pass cells as well). Attack or Move becomes mission 0x1D when an
+	// click (YRpp's name; YRpp types `target` ObjectClass * and the two
+	// cells CellClass *, but the callers pass cells and objects in all
+	// three: each only reaches TargetClass or the planned event, which
+	// take any AbstractClass). Attack or Move becomes mission 0x1D when an
 	// attack-move is asked for (Game::AttackMoveRequested) and the techno
 	// can attack on the move (slot 304). While planning mode is on
 	// (Planning::IsActive) the order goes into the plan as a MegaMission
@@ -1364,7 +1428,7 @@ public:
 	// other one of the type's VoiceSpecialAttack list at random; then the
 	// MegaMission event goes out (EventClass::QueueMegaMission) and the
 	// answer is true. AircraftClass's entry (0x417CA0) only calls this.
-	virtual bool ClickedMission(Mission mission, AbstractClass * target, CellClass * targetCell, CellClass * nearestCell);
+	virtual bool ClickedMission(Mission mission, AbstractClass * target, AbstractClass * targetCell, AbstractClass * nearestCell);
 
 	// Slot 223 (+0x37C): the EMP lock is still counting down.
 	// gamemd 0x70EFD0 TechnoClass::IsUnderEMP() const

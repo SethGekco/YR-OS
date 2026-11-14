@@ -182,7 +182,35 @@ public:
 	// the call.
 	bool UpdateIdleAction() override = 0;
 
-	// Slots 303 and 304 (+0x4AC, +0x4B0): InfantryClass's vtable holds
+	// Slot 289 (+0x484): FootClass's body (its answer is returned), then,
+	// without a mega mission (slot 299) and unless waiting, a mission is
+	// queued (slot 122): Attack (Sabotage, Capture kept) with a target,
+	// Move (Capture, Sabotage kept) with a destination after the next
+	// navigation point; else Guard or Area_Guard by the owner, team, IQ,
+	// slave owner, weapons, Engineer, VehicleThief, the GUARD_AREA
+	// ability and DefaultToGuardArea. Nothing is queued while patrolling
+	// or in Area_Guard. False without queuing while in Guard or
+	// Area_Guard with neither, or when the mission's control is Zombie or
+	// Paralyzed.
+	bool EnterIdleMode(bool initial, bool followPath) override;
+
+	// Slot 27 (+0x6C): a jump thunk to FootClass's body (0x4DED70).
+	SHPStruct * GetImage() const override;
+
+	// Slot 81 (+0x144): `action` is not read; the infantry asks its own
+	// MouseOverObject (slot 29) for `target`. Capture, Damage and GRepair
+	// become Capture, Heal and DisarmBomb Attack. Nothing (false) for
+	// Attack at itself, or while Berzerk; else FootClass's body with that
+	// action (infantry/infantryclick.cpp).
+	bool ObjectClickedAction(int action, ObjectClass * target, bool unknown) override;
+
+	// Slot 80 (+0x140): a deployed soldier (Deploy to DeployedIdle) whose
+	// own MouseOverCell (slot 28, no fog check) answers NoMove for `cell`
+	// takes nothing (false), nor one that is Berzerk; else FootClass's
+	// body with the same arguments.
+	bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown) override;
+
+	// Slots 303 and 304 (+0x4BC, +0x4C0): InfantryClass's vtable holds
 	// jump thunks (0x5228B0, 0x5228C0) to TechnoClass's bodies.
 	bool CanUseWaypoint() const override;
 	bool CanAttackOnTheMove() const override;
@@ -276,6 +304,17 @@ public:
 	// undeploys (PlayAnim, Undeploy, not forced); answers 1. Otherwise
 	// FootClass's body.
 	int Mission_Hunt() override;
+
+	// MissionClass slot 143 (+0x23C), Mission_Unload. A Deployer type's
+	// soldier playing a deployed sequence (Deploy to DeployedIdle) plays
+	// Undeploy (slot 342, forced) unless the type has an UndeployDelay
+	// (above -1); otherwise it plays Deploy, and with an AreaFire deploy
+	// weapon a "DESO" type waits its Deploy frames plus one, any other
+	// targets its own cell (slot 242); the type's UndeployDelay, when set,
+	// is the answer. Then Guard at once (slot 124) and no destination
+	// (slot 288); the answer is that delay, or FootClass's when none was
+	// found. FootClass's body for any other type.
+	int Mission_Unload() override;
 
 	// Slot 241 (+0x3C4): the greatest threat for a soldier. A computer
 	// player's engineer goes for its house's ToCapture when that is less
@@ -438,6 +477,30 @@ public:
 	// converted.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
+	// Slot 5 (+0x14): AircraftClass's order (the soldier leaves
+	// TargetIndex, FootClass's Load, the loading constructor, the loaded
+	// locomotor put back, TargetIndex again under the loaded id); then
+	// Type, Disguise and DisguisedAsHouse go to the swizzle manager (the
+	// last two a second time: TechnoClass's Load handed them over
+	// already).
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): FootClass's Save.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): FootClass's body; then Type is forgotten when it
+	// is `object`.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): FootClass's sum, then SequenceAnim, the frames
+	// left on unknown_Timer_6C8, PanicDurationLeft and the five flags
+	// from Technician to unknown_bool_6DD.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// The save image: InfantryClass's fields at their offsets.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	InfantryTypeClass * Type = nullptr;  // +0x6C0
 	Sequence SequenceAnim = Sequence::Ready; // +0x6C4  the sequence playing

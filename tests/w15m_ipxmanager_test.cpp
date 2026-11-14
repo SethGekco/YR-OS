@@ -61,9 +61,15 @@ struct World
 	}
 
 	// The connections' destructor (0x48BEE0) deletes its queue: these
-	// queues are the world's own.
+	// queues are the world's own. The manager's destructor (0x5409F0)
+	// deletes its channels and connections: these are the world's own too.
 	~World()
 	{
+		Manager.Listening = 0;
+		Manager.GlobalChannel = nullptr;
+		Manager.IPXGlobalConn2 = nullptr;
+		Manager.MulticastConnection = nullptr;
+		Manager.NumConnections = 0;
 		for (IPXConnClass & player : Players) {
 			player.Queue = nullptr;
 		}

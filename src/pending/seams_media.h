@@ -8,12 +8,10 @@
 
 namespace Seam {
 
-// 0x4790A0, a 13-byte thunk next to the CD code (not converted, outside
-// the media pass's ranges): CDDriveManagerClass::GetCDNumber (0x4A80D0)
-// for the drive in use (CDFileClass::CurrentDrive, 0x89E414) with
-// `timeout` (in ECX; the thunk moves it to EDX). Which disc is in the
-// drive: 2 for Yuri's Revenge, -1 for none. Called by ThemeClass::Play
-// (0x720BB0, timeout 0).
+// 0x4790A0: CDDriveManagerClass::GetCurrentCDNumber, converted in wave
+// 16b (the forwarder is now the real call; ThemeClass::Play, 0x720BB0,
+// still calls it here with timeout 0). Which disc is in the drive in use:
+// 2 for Yuri's Revenge, -1 for none.
 int Media_CurrentCDNumber(int timeout);
 
 // (?) The byte at 0x89E3A0: set by the command-line parser (0x52F620,
