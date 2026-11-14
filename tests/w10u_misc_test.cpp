@@ -160,7 +160,7 @@ struct Speck : ParticleClass
 void TestSaves()
 {
 	static ParasiteClass parasite;
-	static RadSiteClass radSite;
+	RadSiteClass radSite; // dies with the world there: its destructor clears its base cell's site
 	static TemporalClass temporal;
 	static ScriptClass script;
 	static ScriptTypeClass scriptType;

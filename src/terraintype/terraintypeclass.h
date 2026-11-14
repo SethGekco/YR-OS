@@ -21,14 +21,96 @@ public:
 	// grow); Strength -1 and Armor 6 last.
 	explicit TerrainTypeClass(char const * id);
 
+	// The type named `name` (case-insensitive) from Array, made with the
+	// INI constructor (0x2BC bytes) when there is none; null for "<none>"
+	// or "none" (either case) and a failed allocation. YRpp's
+	// FindOrAllocate. The name is not checked for null.
+	static TerrainTypeClass * FindOrAllocate(char const * name);
+
+	// Slot 8 (+0x20), the deleting destructor with the body inline: the
+	// image is let go, the type is announced as gone
+	// (AbstractClass::AnnounceExpiredPointer, "removed") and leaves Array;
+	// ObjectTypeClass's destructor follows. Deliberate change: the original
+	// frees Image (operator delete); the picture is MixFileClass::Retrieve's,
+	// which keeps answering it for that name, so it is only forgotten here.
+	~TerrainTypeClass() override;
+
+	// Slot 3 (+0x0C), IPersist: the class id
+	// {5AF2CE7B-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
+	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectTypeClass::Load; on success the voxels and the
+	// theater shape are loaded again (LoadVoxel, LoadTheaterImage) and
+	// FoundationData points at the entry of Foundations the loaded
+	// Foundation names. 0, or the failed read's answer.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass::Save; any success is 0.
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 11 (+0x2C): 0x71E330 returns 0x25.
 	// gamemd 0x71E330 TerrainTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::TerrainType; }
+
+	// Slot 12 (+0x30): 700 (0x2BC).
+	// gamemd 0x71E340 TerrainTypeClass::Size() const
+	int Size() const override { return 0x2BC; }
+
+	// Slot 13 (+0x34): AbstractTypeClass's part (not ObjectTypeClass's),
+	// then ArrayIndex, WaterBound, SpawnsTiberium, IsFlammable, Foundation,
+	// IsAnimated, AnimationRate and AnimationProbability.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 16 (+0x40): ArrayIndex.
+	// gamemd 0x71E350 TerrainTypeClass::GetArrayIndex() const
+	int GetArrayIndex() const override { return ArrayIndex; }
+
+	// Slot 25 (+0x64): the INI's lookup state is reset, ObjectTypeClass's
+	// keys (false when they answer false), then: a Strength of -1 becomes
+	// the rules' TreeStrength; IsVeinhole (a veinhole is not IsLogic and
+	// is a LegalTarget), WaterBound, SpawnsTiberium, IsFlammable from the
+	// type's section; Foundation from the art INI's section named
+	// ImageFile, FoundationData its entry of Foundations; a type that is
+	// not Theater fetches "<ImageFile>.SHP" (MixFileClass::Retrieve) into
+	// Image; RadarColor is the image's colour (frame 0) when there is an
+	// image, then RadarColor= (three bytes, that by default); IsAnimated,
+	// AnimationRate, AnimationProbability (a double stored as a float),
+	// TemperateOccupationBits, SnowOccupationBits. True. The argument is a
+	// CCINIClass in the executable (Read3Bytes).
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Slot 27 (+0x6C): `source`, raised to the ground height there
+	// (MapClass::GetZPos, asked again when it is above), into `dest`.
+	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;
+
+	// Slot 32 (+0x80): a new terrain object of the type at `mapCoords`
+	// (TerrainClass's constructor, which places it); whether one was made
+	// (only the allocation can fail). `owner` is not read.
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override;
+
+	// Slot 35 (+0x8C): a new terrain object of the type, not placed (the
+	// cell at 0xB0ED7C, (0, 0)); null when the allocation fails. `owner`
+	// is not read.
+	ObjectClass * CreateObject(HouseClass * owner) override;
 
 	// Slot 36 (+0x90): FoundationData, or a one-entry list holding only
 	// the (0x7FFF, 0x7FFF) terminator when the type has none (a static of
 	// the executable at 0xB0ED78, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image). FoundationData is not taken back;
+	// Load points it at its entry again.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// The cell lists of the 22 foundations (ReadFoundation's 0..21), ten
+	// cells each, ended by (0x7FFF, 0x7FFF): 1x1, 2x1, 1x2, 2x2, 2x3, 3x2,
+	// 3x3 and 4x2 are filled in; the other fourteen are all (0, 0) without
+	// an end. The table at 0xB0EDC0, built by 0x71D580. Deliberate change:
+	// a 23rd row, the end alone, follows them, so a walk through one of the
+	// empty entries stops at the table's end instead of running past it.
+	static CellStruct Foundations[23][10];
 
 	// Every terrain type (YRpp ABSTRACTTYPE_ARRAY at 0xA8E318).
 	static DynamicVectorClass<TerrainTypeClass *> & Array; // 0xA8E318

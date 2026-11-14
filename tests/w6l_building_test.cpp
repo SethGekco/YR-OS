@@ -5,6 +5,7 @@
 // ConditionRed 0.25 a building of 100 Strength is green from 51 health,
 // yellow from 26 to 50 and red up to 25.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -36,6 +37,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	std::vector<CellClass *> cells(0x40000);
 	MapClass::Instance.CellItems = cells.data();
 	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());

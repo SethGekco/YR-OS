@@ -17,6 +17,14 @@ struct DirtyAreaStruct
 // compares them.
 bool operator==(DirtyAreaStruct const & left, DirtyAreaStruct const & right);
 
+// The vector members the executable has of its own for DirtyAreaStruct:
+// SetCapacity builds every element as zeroes (the template's body leaves
+// new storage raw). Defined in drawing/drawing.cpp.
+template<>
+bool VectorClass<DirtyAreaStruct>::SetCapacity(int capacity, DirtyAreaStruct * items);
+template<>
+bool DynamicVectorClass<DirtyAreaStruct>::SetCapacity(int capacity, DirtyAreaStruct * items);
+
 // Rectangle arithmetic of the drawing code (YRpp Drawing.h). Both write
 // their result through `result` and return nothing; YRpp declares them
 // returning `result`.
@@ -90,6 +98,13 @@ void BuildShadedPalette(unsigned short * table, int levels, ColorStruct const * 
 // TacticalClass::RegisterDirtyArea fills it. Its initializer (0x6D1A60)
 // builds the empty vector growing by 10.
 extern DynamicVectorClass<DirtyAreaStruct> DirtyAreas; // 0xB0CE78
+
+// (?) Empties DirtyAreas by removing its first area until none is left
+// (RemoveItem(0) in line, in a loop): the storage is kept, each pass
+// moving the rest down one, so the last area ends up in every slot that
+// was in use but the last. Called when a scenario starts and ends
+// (0x599650, 0x6851F0). Named by behavior.
+void ClearDirtyAreas();
 
 } // namespace Drawing
 

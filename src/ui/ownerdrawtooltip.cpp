@@ -7,6 +7,12 @@
 
 Dictionary<void *, OwnerDrawDialogElement> OwnerDraw::Dialogs; // 0xAC1B00
 
+// The dialogs' dictionary's out-of-line members (wave 15a).
+// gamemd 0x625070 Dictionary<HWND, OwnerDrawDialogElement>::KeyHash(HWND const &) const
+template unsigned Dictionary<void *, OwnerDrawDialogElement>::KeyHash(void * const &) const;
+// gamemd 0x624760 Dictionary<HWND, OwnerDrawDialogElement>::FindValue(HWND const &, OwnerDrawDialogElement * *) (?)
+template bool Dictionary<void *, OwnerDrawDialogElement>::FindValue(void * const &, OwnerDrawDialogElement **);
+
 int Game::ObserverMode = 0; // 0xAC10C8
 
 int OwnerDrawDialogElement::TooltipVariant() const

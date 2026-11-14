@@ -1,16 +1,21 @@
 #include "ui/inputmanagerclass.h"
 
+#include "audio/audiobuffer.h"
+
 #include "copyprotection/copyprotection.h"
 #include "game/globals.h"
 #include "platform/com.h"
 #include "platform/keyboard.h"
-#include "runtime/pending.h"
 #include "ui/tooltipmanager.h"
+#include "ui/sessionipb.h"
 #include "ui/ui.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/windowops.h"
+#include "platform/wintimer.h"
 #include "super/chronoscreeneffect.h"
 #include "ui/wwmouseclass.h"
+
+#include <cstdint>
 
 InputManagerClass * InputManagerClass::Instance = nullptr; // 0x87F770
 int KeyStateMode = 0;                   // 0xAA0444
@@ -455,10 +460,158 @@ bool operator==(AcceleratorTracker const & left, AcceleratorTracker const & righ
 	return left.Accelerator == right.Accelerator && left.Window == right.Window;
 }
 
-// pending 0x53E770 Peek_Message(MSG *, HWND, unsigned, unsigned, unsigned) (?)
+namespace {
+
+// A message as the executable's MSG, 7 words (0x1C bytes): hwnd, message,
+// wParam, lParam, time, pt.x, pt.y.
+void Message_Words(Platform::Message const & message, std::int32_t * words)
+{
+	words[0] = static_cast<std::int32_t>(reinterpret_cast<std::intptr_t>(message.Window));
+	words[1] = static_cast<std::int32_t>(message.Id);
+	words[2] = static_cast<std::int32_t>(message.WParam);
+	words[3] = static_cast<std::int32_t>(message.LParam);
+	words[4] = static_cast<std::int32_t>(message.Time);
+	words[5] = message.X;
+	words[6] = message.Y;
+}
+
+void Words_Message(std::int32_t const * words, Platform::Message & message)
+{
+	message.Window = reinterpret_cast<void *>(static_cast<std::intptr_t>(words[0]));
+	message.Id = static_cast<unsigned>(words[1]);
+	message.WParam = static_cast<std::uint32_t>(words[2]);
+	message.LParam = words[3];
+	message.Time = static_cast<unsigned>(words[4]);
+	message.X = words[5];
+	message.Y = words[6];
+}
+
+} // namespace
+
+// gamemd 0x53E770 Peek_Message(MSG *, HWND, unsigned, unsigned, unsigned) (?)
 int Peek_Message(Platform::Message * message, void * window, unsigned first, unsigned last, unsigned remove)
 {
-	return Pending::Call<int>(0x53E770, message, window, first, last, remove);
+	using namespace SessionIpb;
+	// (The critical section 0xAA0400 the executable takes around the
+	// cursor's moves, and 0xAA0418 around stopping, are left out: one
+	// thread here.)
+	// A POINT; playback reads a recorded cursor into it. (Not set before in
+	// the original when not recording: a record cut short would leave
+	// stack bytes; 0 here.)
+	std::int32_t point[2] = {0, 0};
+	if (KeyStateMode == 1 && WWMouseClass::Instance != nullptr) { // 0xAA0444; 0x887640
+		// Recording: the cursor, made relative to the mouse's confining
+		// rectangle (slot 17), is recorded when it moved.
+		Point2D screen{0, 0};
+		Platform::Get_Cursor_Pos(&screen); // 0x7E13C0
+		point[0] = screen.X;
+		point[1] = screen.Y;
+		CursorX = screen.X; // 0xAA0434
+		CursorY = screen.Y; // 0xAA0438
+		WWMouseClass::Instance->func_44(&CursorX, &CursorY); // slot 17
+		if (CursorX != LastCursorX || CursorY != LastCursorY) { // 0xAA043C, 0xAA0440
+			std::int32_t record[5];
+			record[0] = Unsorted::CurrentFrame; // 0xA8ED84
+			record[1] = MessagePumpCount;       // 0xAA0430
+			record[2] = 1;
+			WWMouseClass::Instance->SetCoords(Point2D{CursorX, CursorY}); // slot 14
+			record[3] = CursorX;
+			record[4] = CursorY;
+			LastCursorX = CursorX;
+			LastCursorY = CursorY;
+			WriteCursor->CopyBytes(record, 0x14); // 0xAA0460; 0x408EE0
+		}
+	}
+
+	for (;;) {
+		if (KeyStateMode != 2) {
+			int const found = Platform::Peek_Window_Message(message, window, first, last, remove); // PeekMessageA, 0x7E1484
+			if (KeyStateMode != 1 || found == 0) {
+				return found;
+			}
+			// Recording: a message of a registered window is recorded with
+			// the window's index (SessionIpb::Window_Index, inline). Any
+			// other is taken off the queue and the next one read: it is
+			// never handed out (a quirk).
+			int const index = Window_Index(message->Window);
+			if (index >= 0) {
+				std::int32_t record[10];
+				record[0] = Unsorted::CurrentFrame;
+				record[1] = MessagePumpCount;
+				record[2] = 0;
+				Message_Words(*message, record + 3);
+				record[3] = index;
+				WriteCursor->CopyBytes(record, 0x28);
+				return found;
+			}
+			if (remove == 0) {
+				Platform::Peek_Window_Message(message, window, first, last, 1); // PM_REMOVE
+			}
+			continue;
+		}
+
+		// Playback: the messages waiting are taken off the queue; Escape
+		// pressed stops the playback (SessionIpb::Stop, inline), a paint
+		// is dispatched, the rest are dropped.
+		bool stopped = false;
+		while (Platform::Peek_Window_Message(message, nullptr, 0, 0, 1) != 0) {
+			if (message->Id == 0x100 && message->WParam == 0x1B) { // WM_KEYDOWN, VK_ESCAPE
+				Stop();
+				stopped = true;
+				break;
+			}
+			if (message->Id == 0xF) { // WM_PAINT
+				Platform_DispatchMessage(message); // 0x7E14C0
+			}
+		}
+		if (stopped) {
+			continue;
+		}
+		// The next record: its header is read once at least 12 bytes are
+		// in the buffer; while fewer are (and the file has more) the
+		// executable spins here waiting for the streamer thread. With
+		// nothing left and the file at its end the playback stops.
+		for (;;) {
+			if (RecordPending == 0) { // 0xAA0478
+				int const left = ReadCursor->Left(); // 0xAA0464; 0x409320
+				if (left == 0) {
+					if (EndOfFile != 0) { // 0xAA046C
+						break;
+					}
+					continue;
+				}
+				if (static_cast<unsigned>(left) < 12u) {
+					continue;
+				}
+				ReadCursor->CopyBytes(&NextRecord, 12); // 0xAA0368
+				RecordPending = 1;
+			}
+			// Not before the pump count it was recorded at.
+			if (static_cast<unsigned>(NextRecord.PumpCount) > static_cast<unsigned>(MessagePumpCount)) { // 0xAA036C
+				return 0;
+			}
+			RecordPending = 0;
+			if (NextRecord.Kind == 1) { // 0xAA0370
+				ReadCursor->CopyBytes(point, 8);
+				CursorX = point[0];
+				CursorY = point[1];
+				if (WWMouseClass::Instance != nullptr) {
+					WWMouseClass::Instance->SetCoords(Point2D{point[0], point[1]}); // slot 14
+				}
+				continue;
+			}
+			std::int32_t words[7];
+			ReadCursor->CopyBytes(words, 0x1C);
+			Words_Message(words, *message);
+			// The window from its index (SessionIpb::Index_Window, inline);
+			// a message of a window no longer there is dropped.
+			message->Window = Index_Window(words[0]);
+			if (message->Window != nullptr) {
+				return 1; // not recording: the answer as it stands
+			}
+		}
+		Stop();
+	}
 }
 
 // gamemd 0x53E730 Get_Message(MSG *, HWND, unsigned, unsigned) (?)
@@ -514,3 +667,28 @@ void Message_Pump()
 		waiting = Peek_Message(&message, nullptr, 0, 0, 0);
 	}
 }
+
+// The vector functions the executable holds for AcceleratorTracker: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x5D5780 VectorClass<AcceleratorTracker>::~VectorClass() (deleting)
+// gamemd 0x5D57D0 DynamicVectorClass<AcceleratorTracker>::~DynamicVectorClass() (deleting)
+template VectorClass<AcceleratorTracker>::~VectorClass();
+// gamemd 0x5D53B0 VectorClass<AcceleratorTracker>::operator==(VectorClass<AcceleratorTracker> const &) const
+template bool VectorClass<AcceleratorTracker>::operator==(VectorClass<AcceleratorTracker> const &) const;
+// gamemd 0x5D5410 VectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *)
+template bool VectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *);
+// gamemd 0x5D55A0 DynamicVectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *)
+template bool DynamicVectorClass<AcceleratorTracker>::SetCapacity(int, AcceleratorTracker *);
+// gamemd 0x5D5500 VectorClass<AcceleratorTracker>::Clear()
+template void VectorClass<AcceleratorTracker>::Clear();
+// gamemd 0x5D50E0 DynamicVectorClass<AcceleratorTracker>::Clear()
+template void DynamicVectorClass<AcceleratorTracker>::Clear();
+// gamemd 0x5D5530 VectorClass<AcceleratorTracker>::FindItemIndex(AcceleratorTracker const &) const
+template int VectorClass<AcceleratorTracker>::FindItemIndex(AcceleratorTracker const &) const;
+// gamemd 0x5D56A0 DynamicVectorClass<AcceleratorTracker>::FindItemIndex(AcceleratorTracker const &) const
+template int DynamicVectorClass<AcceleratorTracker>::FindItemIndex(AcceleratorTracker const &) const;
+// gamemd 0x5D5580 VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const
+// gamemd 0x5D5110 VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const;

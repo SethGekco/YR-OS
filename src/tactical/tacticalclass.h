@@ -26,15 +26,26 @@ struct TacticalSelectableStruct
 // 0x6D2070 / 0x6D20E0 / 0x6D2140 / 0x6D2280 / 0x6D2360 / 0x6D2790 /
 // 0x6DA560 / 0x6DA7D0 / 0x6DBCE0 / 0x6DC450 / 0x6DC460.
 //
-// Not converted, AbstractClass's bodies answer: slots 5 and 6 (Load
-// 0x6DBD20, Save 0x6DBE00) and the class's own slot 24 (0x6DBB60, not
-// declared); the destructor (0x6DC470) is the compiler's.
+// Not converted, AbstractClass's body answers: slot 5 (Load 0x6DBD20);
+// the destructor (0x6DC470) is the compiler's.
 class TacticalClass : public AbstractClass
 {
 public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind
 	// by; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 6 (+0x18), IPersistStream: AbstractClass::Internal_Save, a
+	// success answered as 0 and a failure as it is.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// (?) Slot 24 (+0x60), the class's own: a line from `from` to `to` on
+	// DSurface::Temp through the depth buffer (DrawLineColor_AZ, slot 13,
+	// clipped to DSurface::ViewBounds) in `color`: each end is its map
+	// pixel (ProjectLeptons / 256 toward zero, less AdjustForZ of its
+	// height) less TacticalPos, its depth 14 less AdjustForZ of its
+	// height; `writeDepth` passed on. Always true. Named by behavior.
+	virtual bool DrawLineAZ(CoordStruct const * from, CoordStruct const * to, unsigned color, bool writeDepth);
 
 	// The one view (0x6D1C20): the fields as listed below (EndGameGraphicsFrame
 	// and LastAIFrame -1, ZoomInFactor 1.0, Point_C8 and Point_D0 the X and Y
@@ -149,6 +160,21 @@ public:
 	// with a view larger than the map the top and left edges win. Reads
 	// nothing of `this`. Named by behavior.
 	bool ClampTacticalPos(Point2D * point) const;
+
+	// (?) Takes `bounds` as view_bound, then moves the view to
+	// TacticalCoord2 as SetTacticalPosition does (clamped unless in
+	// Armageddon mode): both coordinates, UpdateViewOrigin, Redrawing.
+	// Named by behavior.
+	void SetViewBound(RectangleStruct const * bounds);
+
+	// (?) Moves the view to `point` (a map pixel) as SetTacticalPosition
+	// does with its pixel. Named by behavior.
+	void SetTacticalCoord(Point2D const * point);
+
+	// (?) Pushes the view's target (TacticalCoord2) by `distance` steps in
+	// `direction` (0 to 7, the steps of ScrollDirection), when that moves
+	// TacticalCoord1 at all (a zero distance does not). Named by behavior.
+	void ScrollBy(int direction, int distance);
 
 	// (?) The view's corner follows its centre: TacticalPos is
 	// TacticalCoord1 less half of view_bound's size, and
@@ -308,6 +334,69 @@ public:
 	// not 0). Named by behavior.
 	void ClearBand();
 	void SetBandEnd(Point2D const * point);
+
+	// (?) Starts a selection band at `point` (both corners there), but
+	// only when none is being drawn (Left and Top both 0). Named by
+	// behavior.
+	void SetBandStart(Point2D const * point);
+
+	// (?) Whether any object entered in TacticalSelectables this frame
+	// (still alive, IsAlive) stands inside the selection band: the band's
+	// corners are ordered, and an empty band (no positive width and
+	// height) holds nothing. Each entry's map point less TacticalPos is
+	// tested, the band's right and bottom edges inclusive.
+	bool IsAnySelectableInBand() const;
+
+	// (?) Outlines the selection band (its ordered corners, both edges
+	// inclusive) on DSurface::Temp, clipped to DSurface::ViewBounds, in
+	// entry 15 of ShapeButtonClass::PalettePal's palette (a byte at one
+	// byte a pixel, else a word); nothing while no band is drawn (Left and
+	// Top both 0). The band is not offset by the view's corner.
+	void DrawBand() const;
+
+	// (?) For a scroll one step in `direction` (0 to 7: (0,-1), (1,-1),
+	// (1,0), (1,1), (0,1), (-1,1), (-1,0), (-1,-1)) from TacticalCoord1:
+	// the step is clamped by ClampTacticalPos when that changes it and
+	// Armageddon mode is off, and the answer is the entry of the 3 by 3
+	// table at 0x84291C for the step taken, seen backwards (old less new,
+	// X plus 3 Y): the opposite direction (4, 5, 6, 7, 0, 1, 2, 3) for an
+	// unclamped step and -1 for none. Named by behavior.
+	int ScrollDirection(int direction) const;
+
+	// (?) If exactly one object is selected and it has an owner that is
+	// not the player's (IsInPlayerControl in a campaign, else
+	// IsControlledByCurrentPlayer), it is deselected (slot 84) and true is
+	// answered; false otherwise. Reads nothing of `this`.
+	bool DeselectForeignSingle();
+
+	// (?) Draws (slot 65, DrawIfVisible with a copy of `bounds`, `force`
+	// and 0) every terrain object of the ground layer, from the last to
+	// the first, that is not dead (slot 17), not of an animated type and
+	// not crumbling, whose redraw rectangle (slot 75, moved by the view's
+	// corner) overlaps `area` cut by `bounds`; its NeedsRedraw is then
+	// cleared. Reads nothing of `this`.
+	void DrawTerrainIn(bool force, RectangleStruct const * area, RectangleStruct const * bounds);
+
+	// (?) The same for the buildings of the ground layer, first to last,
+	// that are not fogged (or all of them in Armageddon mode).
+	void DrawBuildingsIn(bool force, RectangleStruct const * area, RectangleStruct const * bounds);
+
+	// (?) For every building of the ground layer, first to last, that
+	// needs a redraw and whose redraw rectangle (moved by the view's
+	// corner) overlaps (x, y, width, height): the rectangle (not moved)
+	// goes to RegisterDirtyArea and NeedsRedraw is cleared.
+	void RegisterBuildingsIn(int x, int y, int width, int height);
+
+	// (?) Whether any building alive, needing a redraw and on the map is
+	// drawn (slot 43, through CoordsToScreen) inside (x, y, width,
+	// height) of the view, every edge inclusive.
+	bool IsBuildingToRedrawIn(int x, int y, int width, int height) const;
+
+	// (?) Enters (AddSelectable) every building alive and on the map
+	// whose type is not InvisibleInGame and whose Location (through
+	// CoordsToScreen) lies inside (x, y, width, height) of the view, every
+	// edge inclusive, at that point less TacticalPos.
+	void AddSelectableBuildingsIn(int x, int y, int width, int height);
 
 	// (YRpp: Render) Draws one pass (`pass` 0 to 2) of the view onto
 	// `surface`; `redraw` when a redraw was asked. A pending seam (3,643

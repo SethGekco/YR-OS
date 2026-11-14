@@ -5,6 +5,7 @@
 // (CountTotal) and VERIFIES 0x4CA180 (GetCostPerStep). Expected states
 // worked out by hand from the pseudocode's branches.
 #include "factory/factoryclass.h"
+#include "w12a_typerules.h"
 #include "fakes.h"
 
 #include "game/globals.h"
@@ -40,6 +41,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	Unsorted::CurrentFrame = 500;
 	BuildingTypeClass productType{};  // TechnoTypeClass is abstract
 	Techno product(&productType);

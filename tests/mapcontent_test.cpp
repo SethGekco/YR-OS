@@ -10,6 +10,7 @@
 // while CellClass::RecalcAttributes is absent (it needs tile data this
 // test does not build).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -283,6 +284,7 @@ void HideChecks()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 

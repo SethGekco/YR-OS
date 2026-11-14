@@ -676,6 +676,17 @@ template int DynamicVectorClass<TechnoTypeClass *>::FindItemIndex(TechnoTypeClas
 template int VectorClass<TechnoTypeClass *>::GetItemIndex(TechnoTypeClass * const *) const;
 // gamemd 0x4778F0 VectorClass<TechnoTypeClass *>::GetItem(int) const
 template TechnoTypeClass * VectorClass<TechnoTypeClass *>::GetItem(int) const;
+// The constructors and the assignment INIClass::ReadTechnoTypeList
+// (0x4764F0) calls, each the template body again (compared by hand with
+// the pseudocode: the given storage or a new block recorded as owned; the
+// copy's Clear through the vtable in the assignment and as a direct call
+// of 0x4780B0 in the copy constructor, where it finds nothing to free).
+// gamemd 0x478790 VectorClass<TechnoTypeClass *>::VectorClass(int, TechnoTypeClass * *)
+template VectorClass<TechnoTypeClass *>::VectorClass(int, TechnoTypeClass * *);
+// gamemd 0x477F40 VectorClass<TechnoTypeClass *>::VectorClass(VectorClass<TechnoTypeClass *> const &)
+template VectorClass<TechnoTypeClass *>::VectorClass(VectorClass<TechnoTypeClass *> const &);
+// gamemd 0x4787E0 VectorClass<TechnoTypeClass *>::operator=(VectorClass<TechnoTypeClass *> const &)
+template VectorClass<TechnoTypeClass *> & VectorClass<TechnoTypeClass *>::operator=(VectorClass<TechnoTypeClass *> const &);
 
 // The vector functions the executable holds for TechnoTypeClass const *: each
 // is a template body of runtime/vectorclass.h again (tools/vectors.py compared
@@ -819,4 +830,235 @@ void TechnoTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(MobileFire);                         // +0x6AE
 	crc(OpportunityFire);                    // +0x6AF
 	crc(DistributedFire);                    // +0x6B0
+}
+
+#include "types/savedlists.h"
+
+// The three out-of-line list savers TechnoTypeClass::Save calls (thiscall,
+// the stream the one argument, ret 4): one body each, the same as the
+// inline loops.
+// gamemd 0x67A520 TypeList<int>::Save(IStream *) (?)
+void TechnoTypeClass::SaveIntList(IStream * stream, DynamicVectorClass<int> const & list)
+{
+	SavedLists::Write(stream, list);
+}
+
+// gamemd 0x67A4A0 TypeList<AnimTypeClass *>::Save(IStream *) (?)
+void TechnoTypeClass::SaveAnimList(IStream * stream, DynamicVectorClass<AnimTypeClass *> const & list)
+{
+	SavedLists::Write(stream, list);
+}
+
+// gamemd 0x717B20 TypeList<ParticleSystemTypeClass *>::Save(IStream *) (?)
+void TechnoTypeClass::SaveParticleSystemList(IStream * stream, DynamicVectorClass<ParticleSystemTypeClass *> const & list)
+{
+	SavedLists::Write(stream, list);
+}
+
+// gamemd 0x716DC0 TechnoTypeClass::Save(IStream *, BOOL)
+long TechnoTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SavedLists::Write(stream, Dock);                   // +0x3E8  inline
+	SavedLists::Write(stream, DebrisTypes);            // +0x314  inline
+	SavedLists::Write(stream, DebrisAnims);            // +0x5C4  inline
+	SavedLists::Write(stream, VoiceSelect);            // +0x414  inline
+	SavedLists::Write(stream, VoiceSelectEnslaved);    // +0x430  inline
+	SavedLists::Write(stream, VoiceSelectDeactivated); // +0x44C  inline
+	SavedLists::Write(stream, VoiceMove);              // +0x468  inline
+	SavedLists::Write(stream, VoiceAttack);            // +0x484  inline
+	SavedLists::Write(stream, VoiceSpecialAttack);     // +0x4A0  inline
+	SaveIntList(stream, VoiceDie);             // +0x4BC
+	SaveIntList(stream, VoiceFeedback);        // +0x4D8
+	SaveIntList(stream, MoveSound);            // +0x4F4
+	SaveIntList(stream, DieSound);             // +0x510
+	SaveAnimList(stream, Explosion);           // +0x72C
+	SaveAnimList(stream, DestroyAnim);         // +0x748
+	SaveIntList(stream, DebrisMaximums);       // +0x330
+	SaveIntList(stream, Prerequisite);         // +0x638
+	SaveIntList(stream, PrerequisiteOverride); // +0x654
+	SaveParticleSystemList(stream, DamageParticleSystems);  // +0x778
+	SaveParticleSystemList(stream, DestroyParticleSystems); // +0x794
+	return 0;
+}
+
+#include "convert/colorscheme.h"
+#include "ini/cciniclass.h"
+#include "mix/mixfileclass.h"
+#include "platform/stricmp.h"
+#include "swizzle/swizzlemanagerclass.h"
+
+namespace {
+
+// _makepath(result, null, null, name, ".SHP") (0x7C9FF0, 0x81834C): the
+// name and the extension, in a buffer of _MAX_PATH bytes.
+void ShapeFileName(char (&result)[0x104], char const * name)
+{
+	std::size_t length = std::strlen(name);
+	if (length > sizeof result - 5) {
+		length = sizeof result - 5; // deliberate: the CRT copies on past the buffer
+	}
+	std::memcpy(result, name, length);
+	std::strcpy(result + length, ".SHP");
+}
+
+} // namespace
+
+// gamemd 0x7162F0 TechnoTypeClass::Load(IStream *)
+long TechnoTypeClass::Load(IStream * stream)
+{
+	// Through each list's vtable (+0x0C); the particle system lists are not
+	// emptied here.
+	Dock.Clear();                   // +0x3E8
+	DebrisTypes.Clear();            // +0x314
+	DebrisAnims.Clear();            // +0x5C4
+	VoiceSelect.Clear();            // +0x414
+	VoiceSelectEnslaved.Clear();    // +0x430
+	VoiceSelectDeactivated.Clear(); // +0x44C
+	VoiceMove.Clear();              // +0x468
+	VoiceAttack.Clear();            // +0x484
+	VoiceSpecialAttack.Clear();     // +0x4A0
+	VoiceDie.Clear();               // +0x4BC
+	VoiceFeedback.Clear();          // +0x4D8
+	MoveSound.Clear();              // +0x4F4
+	DieSound.Clear();               // +0x510
+	Explosion.Clear();              // +0x72C
+	DestroyAnim.Clear();            // +0x748
+	Prerequisite.Clear();           // +0x638
+	PrerequisiteOverride.Clear();   // +0x654
+	DebrisMaximums.Clear();         // +0x330
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&DeploysInto));                 // +0x404
+	swizzle.Swizzle(reinterpret_cast<void **>(&UndeploysInto));               // +0x408
+	swizzle.Swizzle(reinterpret_cast<void **>(&PowersUnit));                  // +0x40C
+	swizzle.Swizzle(reinterpret_cast<void **>(&NaturalParticleSystem));       // +0x764
+	swizzle.Swizzle(reinterpret_cast<void **>(&RefinerySmokeParticleSystem)); // +0x774
+	swizzle.Swizzle(reinterpret_cast<void **>(&Spawns));                      // +0xD58
+	swizzle.Swizzle(reinterpret_cast<void **>(&Enslaves));                    // +0xD40
+	swizzle.Swizzle(reinterpret_cast<void **>(&DeathWeapon));                 // +0xD18
+	swizzle.Swizzle(reinterpret_cast<void **>(&AirstrikeTeamType));           // +0x624
+	swizzle.Swizzle(reinterpret_cast<void **>(&EliteAirstrikeTeamType));      // +0x628
+	swizzle.Swizzle(reinterpret_cast<void **>(&UnloadingClass));              // +0x6B8
+	swizzle.Swizzle(reinterpret_cast<void **>(&DeployingAnim));               // +0x6BC
+
+	// Each list made again over the image (its TypeList's default
+	// constructor), then read back with its AddItem.
+	SavedLists::Reader reader(stream);
+	SavedLists::Reset(Dock);                   // 0x5AC400
+	reader.Read(Dock);                         // 0x5AD7D0
+	SavedLists::Reset(DebrisTypes);            // 0x67A390
+	reader.Read(DebrisTypes);                  // 0x67AD80
+	SavedLists::Reset(DebrisAnims);            // 0x67A470
+	reader.Read(DebrisAnims);                  // 0x5253B0
+	SavedLists::Reset(VoiceSelect);            // 0x67A4F0, and for the int lists below
+	reader.Read(VoiceSelect);                  // 0x477EC0, and for the int lists below
+	SavedLists::Reset(VoiceSelectEnslaved);
+	reader.Read(VoiceSelectEnslaved);
+	SavedLists::Reset(VoiceSelectDeactivated);
+	reader.Read(VoiceSelectDeactivated);
+	SavedLists::Reset(VoiceMove);
+	reader.Read(VoiceMove);
+	SavedLists::Reset(VoiceAttack);
+	reader.Read(VoiceAttack);
+	SavedLists::Reset(VoiceSpecialAttack);
+	reader.Read(VoiceSpecialAttack);
+	SavedLists::Reset(VoiceDie);
+	reader.Read(VoiceDie);
+	SavedLists::Reset(VoiceFeedback);
+	reader.Read(VoiceFeedback);
+	SavedLists::Reset(MoveSound);
+	reader.Read(MoveSound);
+	SavedLists::Reset(DieSound);
+	reader.Read(DieSound);
+	SavedLists::Reset(Explosion);              // 0x67A470
+	reader.Read(Explosion);                    // 0x5253B0
+	SavedLists::Reset(DestroyAnim);
+	reader.Read(DestroyAnim);
+	SavedLists::Reset(DebrisMaximums);         // 0x67A4F0
+	reader.Read(DebrisMaximums);               // 0x477EC0
+	SavedLists::Reset(Prerequisite);
+	reader.Read(Prerequisite);
+	SavedLists::Reset(PrerequisiteOverride);
+	reader.Read(PrerequisiteOverride);
+	SavedLists::Reset(DamageParticleSystems);  // 0x717AF0
+	reader.Read(DamageParticleSystems);        // 0x717CD0
+	SavedLists::Reset(DestroyParticleSystems);
+	reader.Read(DestroyParticleSystems);
+
+	auto swizzleAll = [&swizzle](auto & list) {
+		for (int i = 0; i < list.Count; ++i) { // the count read anew each step
+			swizzle.Swizzle(reinterpret_cast<void **>(&list.Items[i]));
+		}
+	};
+	swizzleAll(Dock);        // +0x3F8, +0x3EC
+	swizzleAll(Explosion);   // +0x73C, +0x730
+	swizzleAll(DestroyAnim); // +0x758, +0x74C
+	swizzleAll(DebrisTypes); // +0x324, +0x318
+	swizzleAll(DebrisAnims); // +0x5D4, +0x5C8
+	for (WeaponStruct & weapon : Weapon) { // +0x898, 0x1C apart
+		swizzle.Swizzle(reinterpret_cast<void **>(&weapon.WeaponType));
+	}
+	for (WeaponStruct & weapon : EliteWeapon) { // +0xA94
+		swizzle.Swizzle(reinterpret_cast<void **>(&weapon.WeaponType));
+	}
+	swizzleAll(DamageParticleSystems);  // +0x788, +0x77C
+	swizzleAll(DestroyParticleSystems); // +0x7A4, +0x798
+
+	// The shapes, through MixFileClass::Retrieve (0x5B40B0, not as a
+	// shape) and the art INI (0x887180, INIClass::ReadString 0x528A10).
+	char name[0x104];
+	ShapeFileName(name, ImageFile); // +0x1F8
+	Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // +0xA4
+	CCINIClass & art = CCINIClass::INI_Art;
+	char value[0x100];
+	art.ReadString(ImageFile, "Cameo", "XXICON", value, sizeof value);
+	if (Platform_Stricmp(value, "XXICON") == 0) { // 0x7C8D20
+		art.ReadString(ID, "Cameo", "XXICON", value, sizeof value); // +0x24
+	}
+	ShapeFileName(name, value);
+	Cameo = nullptr; // +0x6F0
+	Cameo = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false));
+	if (Cameo == nullptr) {
+		Cameo = static_cast<SHPStruct *>(MixFileClass::Retrieve("XXICON.SHP", false)); // 0x8204FC
+	}
+	art.ReadString(ImageFile, "AltCameo", "", value, sizeof value); // the empty string at 0x889F64
+	ShapeFileName(name, value);
+	AltCameo = nullptr; // +0x710
+	AltCameo = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false));
+	art.ReadString(ImageFile, "Palette", "", PaletteFile, sizeof PaletteFile); // +0xDD0
+	if (PaletteFile[0] != '\0') {
+		Palette = ColorScheme::GeneratePalette(PaletteFile); // 0x6263D0; +0xDF0
+	}
+	return 0;
+}
+
+// gamemd 0x711840 TechnoTypeClass::TechnoTypeClass(noinit_t)
+void TechnoTypeClass::ConstructNoInit()
+{
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	// The other lists' no-init constructors (0x717BC0, 0x717BD0, 0x717BE0,
+	// 0x717BF0) store their vtables and keep what the lists hold.
+	unknown_3C0 = 0;        // +0x3C0
+	CameoFile[0] = '\0';    // +0x6D6
+	AltCameoFile[0] = '\0'; // +0x6F5
+	// 0x717C70 with 0 and null, then TypeList's vtable, over the two lists
+	// Load has just read: a loaded type has neither (kept quirk).
+	SavedLists::Drop(DamageParticleSystems); // +0x778
+	SavedLists::Drop(DestroyParticleSystems); // +0x794
+	TurretAnimData = TurretControl{2, 1, 1, 1}; // +0xCA4
+	unknown_bool_CB4 = false;                   // +0xCB4
+	BarrelAnimData = TurretControl{2, 1, 1, 1}; // +0xCB8
+	unknown_bool_CC8 = false;                   // +0xCC8
+	// (Then the four vtable words.) Into Array (0xA8EB00) unless it is
+	// there: the search and DynamicVectorClass::AddItem inlined.
+	if (Array.FindItemIndex(this) < 0) {
+		Array.AddItem(this);
+	}
 }

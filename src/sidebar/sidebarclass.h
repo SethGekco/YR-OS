@@ -2,11 +2,13 @@
 
 #include "abstract/abstractclass.h"
 #include "runtime/structures.h"
+#include "runtime/timer.h"
 #include "stage/stageclass.h"
 #include "ui/controlclass.h"
 #include "ui/shapebuttonclass.h"
 
 class FactoryClass;
+class Surface;
 class TechnoClass;
 class TechnoTypeClass;
 struct StripClass;
@@ -89,6 +91,36 @@ struct StripClass
 	// every space of it turned into a line break; null when the kind has
 	// no type array. Named by behavior.
 	WideChar const * GetTip(int slot);
+
+	// (?) The strip's cameos drawn on the sidebar surface (with their
+	// progress clocks, flash and texts) unless AllowedToDraw is clear;
+	// only with `full` or NeedsRedraw. Not converted (4,210 bytes; its
+	// callees 0x6AC480 and the OwnerDraw getter 0x72F4D0 are not either).
+	// SidebarClass::Draw calls it on the showing strip. Named by behavior.
+	void Draw(bool full);
+
+	// (?) The strip emptied for a new game: the bytes +0x3D to +0x3F
+	// cleared, unknown_40 -1, TopRowIndex, unknown_4C and CameoCount 0,
+	// and every one of the 75 slots cleared (item 0 of kind None, not
+	// IsAlt, no factory, unknown_10 0, FlashEndFrame 0) with its progress
+	// at 0, its timer started this frame with nothing left and no rate
+	// (HasChanged and Step are not touched). SidebarClass's Init_Clear
+	// (0x6A5030) calls it on each strip. Named by behavior.
+	void Init_Clear();
+
+	// (?) The strip becomes tab `index` (Index) and lays out its cameo
+	// buttons (SelectClass::Buttons, 60 a strip from index * 60): two
+	// a row, for as many rows as the strip shows (VisibleCameoSlots' rows),
+	// each button id 0xCA, 60 by 48, at the tab's corner (the map
+	// object's Tabs[index].Location) plus CameoColumnSpacing a column and
+	// one pixel plus CameoRowSpacing a row, showing slot row * 2 + column
+	// of this strip. SidebarClass's Init_IO (0x6A5310) calls it. Named by
+	// behavior.
+	void Init_IO(int index);
+
+	// (?) Takes the strip's 60 cameo buttons off the map's button list
+	// (GScreenClass::RemoveButton, 0x4F4450). Named by behavior.
+	void RemoveButtons();
 
 	// (YRpp: CCToolTip::HideName, 0x884B8C) Whether cameo tips leave the
 	// name out. Nothing in the executable sets it. Declared here until the
@@ -354,8 +386,18 @@ public:
 	// unit. Named by behavior.
 	static int ObserverRowCount; // 0x884CF8
 
-	// Read by AddCameo when no tab has cameos (+0x5394/+0x5398 are set).
-	static int unknown_B0B478; // 0xB0B478
+	// (?) The piece drawn under SIDEGDI3 (GDIShapes[2]) when the sidebar's
+	// background is redrawn; loaded with GDIShapes by 0x6A5840 (not
+	// converted). Named by behavior.
+	static void * unknown_B0B474; // 0xB0B474
+
+	// Read by AddCameo when no tab has cameos (+0x5394/+0x5398 are set);
+	// with 0xB0B47C and 0xB0B480 the three shapes Draw puts over the
+	// strips (frame unknown_5394) while unknown_5398 is set. Nothing in
+	// the converted code loads them.
+	static void * unknown_B0B478; // 0xB0B478
+	static void * unknown_B0B47C; // 0xB0B47C
+	static void * unknown_B0B480; // 0xB0B480
 
 	// (?) Set when a strip's cameos changed or the mouse entered or left
 	// a select button. Named by behavior.
@@ -364,6 +406,53 @@ public:
 	// (?) Set when the showing strip changed or the mouse entered or left
 	// a select button. Named by behavior.
 	static bool ActiveStripChanged; // 0xB0B518
+
+	// Puts the sidebar surface (DSurface::Sidebar) on the screen (YRpp:
+	// BlitSidebar). Nothing (ActiveStripChanged cleared) unless the sidebar
+	// is active, the game active and the scenario started. The game
+	// window's client corner, on the screen (GetClientRect, ClientToScreen;
+	// moved right by the view's width with the sidebar on the right), is
+	// where the sidebar surface's corner goes. Without `full` or a pending
+	// ActiveStripChanged, and with the radar's redrawn rectangle
+	// (unknown_rect_120C) equal to the empty one at 0xB07DC8, only the top
+	// 16 rows go, and only while unknown_bool_53A8 is set (it is
+	// cleared). Otherwise the mouse is drawn into the sidebar surface
+	// (WWMouseClass slot 15) and: with the radar rectangle empty and not
+	// `full`, the top 16 rows when unknown_bool_53A8 is set (cleared) and
+	// the rows from SidebarBounds.Y down (SidebarBounds.Height of them
+	// from the source; the surface's height less that offset on the
+	// screen); else, while ActiveStripChanged is clear, the radar's
+	// rectangle alone; else the whole surface. Each copy is slot 2 of the
+	// primary surface (DSurface::Primary) with false, true. After any
+	// copy MapClass::SidebarCursorPending is set; ActiveStripChanged is
+	// cleared in every case.
+	void BlitSidebar(bool full);
+
+	// Slot 16 (+0x40; YRpp GScreenClass::Draw) as SidebarClass has it:
+	// the sidebar drawn on the sidebar surface (DSurface::Sidebar, which is
+	// DSurface::Temp while it runs) and put on the screen. The radar's
+	// redrawn rectangle (RadarClass unknown_rect_120C) is first reset to
+	// the empty one at 0xB07DC8. `full` also holds with SidebarNeedsRedraw
+	// or SidebarBackgroundNeedsRedraw. While the sidebar is active, `full`
+	// and outside Armageddon mode (0xA8ED6B): with
+	// SidebarBackgroundNeedsRedraw the background (SIDEGDI1 at the
+	// sidebar's top, SIDEGDI2 repeated down from StripTop while the row
+	// count ((SidebarBounds.Height - StripTop - 0x1A for the Allied side,
+	// 0x12 otherwise, + SidebarBounds.Y - 7) / 50) is not reached, then
+	// SIDEGDI3 and unknown_B0B474 under it), every piece through
+	// FileSystem::SIDEBAR_PAL cut to the surface; then the sell and repair
+	// buttons, the four tabs (forced) and the scroll buttons draw
+	// themselves (ShapeButtonClass::Draw, forced only when the background
+	// was drawn); with unknown_5398 the three shapes from unknown_B0B478
+	// (frame unknown_5394, at StripTop); ActiveStripChanged is set. In any
+	// case the showing strip draws itself (StripClass::Draw with
+	// SidebarBackgroundNeedsRedraw), the power layer (PowerClass::Draw,
+	// `full` or the background drawn), every one of those buttons drawn
+	// since (IsDrawn, cleared) sets ActiveStripChanged, the game's tool
+	// tip draws on the sidebar (ToolTipManager slot 3), and BlitSidebar
+	// puts it on the screen (with ActiveStripChanged or
+	// SidebarBackgroundNeedsRedraw). Both redraw requests are cleared.
+	void Draw(bool full);
 
 	StripClass Tabs[4];                         // +0x1544
 	unsigned unknown_5394 = 0;                  // +0x5394
@@ -386,6 +475,58 @@ extern int WSDialogCount; // 0xA8ED8C
 
 } // namespace Unsorted
 
+// The credits counter on the tab bar (YRpp MouseClass.h: TabDataClass;
+// Credits.CPP in the executable's paths): the money shown and how it
+// moves toward the player's. 0x10 bytes, TabClass's +0x551C.
+struct TabDataClass
+{
+	// (?) Everything zero (0x4A2350). Named by behavior.
+	void Clear();
+
+	// (?) The counter drawn on the sidebar surface, only with `full` or
+	// NeedsRedraw: the tab bar's background first (TabClass::
+	// DrawBarBackground), then the text at half the sidebar surface's
+	// width (toward zero) and 2 down, cut to the surface, in the bar's
+	// text colour (TabClass::unknown_B0FA1C packed by
+	// Drawing::RGB_To_Int), no back colour, style 0x4108. The
+	// observer (HouseClass::CurrentPlayer is HouseClass::Observer) sees
+	// LastValue as seconds of game time in TXT_TIME_FORMAT_HOURS (hours,
+	// minutes, seconds; 99:59:59 at most); anyone else LastValue as "%ld",
+	// after a tick sound (RulesClass::CreditTicks: the first when the
+	// value rose, the second otherwise, PlayGlobal at panning 0x2000 and
+	// half volume, only while the list has two) when ValueChanged.
+	// NeedsRedraw and ValueChanged are cleared. Named by behavior.
+	void Draw(bool full);
+
+	// (?) The counter's step toward the money, once a frame (TabClass's
+	// AI, 0x6D0680). The frame goes to LastUpdateFrame. The observer's
+	// TargetValue is the game's elapsed time in seconds (ScenarioClass::
+	// ElapsedTimer on the system clock, over 60 toward zero); when it
+	// differs from LastValue (or with `force`) LastValue takes it. Anyone
+	// else's is the player's Available_Money, 0 below 1; a mission timer
+	// that runs or holds time (ScenarioClass::MissionTimer: StartTime not
+	// -1, or TimeLeft not 0) sets NeedsRedraw and asks for a sidebar
+	// redraw (mode 0) first. Then, when LastValue differs: with `force`
+	// it takes the value (ValueChanged cleared); else it moves by an
+	// eighth of the gap toward it (1 to 143, toward zero) with
+	// ValueChanged set and ValueIncreased as the direction, and
+	// ValueDelta is 1 for a rise, 3 otherwise (decremented first, the
+	// decrement overwritten). Each change sets NeedsRedraw, asks for the
+	// redraw (mode 0) and sets SidebarClass::unknown_bool_53A8. Named by
+	// behavior (YRpp: TabDataClass, no members).
+	void Update(bool force);
+
+	// (?) The frame of the last Update (0x89F95C). Named by behavior.
+	static int LastUpdateFrame;
+
+	int TargetValue = 0;          // +0x00
+	int LastValue = 0;            // +0x04
+	bool NeedsRedraw = false;     // +0x08
+	bool ValueIncreased = false;  // +0x09
+	bool ValueChanged = false;    // +0x0A
+	int ValueDelta = 0;           // +0x0C
+};
+
 // The layer above the sidebar (YRpp MouseClass.h: TabClass). The one
 // object is the Map object at 0x87F7E8 (MERGE as for SidebarClass).
 class TabClass : public SidebarClass
@@ -399,12 +540,77 @@ public:
 	// timer call it. Named by behavior.
 	void PingMissionTimer();
 
+	// (?) Starts the credits counter's blink: MissionTimerPinged set, a
+	// sidebar redraw (slot 14, mode 0) and InsufficientFundsBlinkTimer
+	// started for 7 frames. HouseClass's AI (0x4F8440) calls it. Named by
+	// behavior.
+	void StartFundsBlink();
+
+	// (?) Takes the 25 command buttons (ShapeButtonClass::Buttons) off the
+	// list (slot 13, RemoveButton). Called by TabClass's AI (0x6D0680).
+	// Named by behavior.
+	void RemoveCommandButtons();
+
+	// (?) Zaps each of the 25 command buttons (slot 8) and puts it on the
+	// list (slot 12, AddButton): AddCommandButtons without the closed-bar
+	// button and the tips. No caller in the executable. Named by
+	// behavior.
+	void AddCommandButtonsOnly();
+
+	// (?) Takes the 25 command buttons and the bar's closing button
+	// (0xB0CCB0) off the list (slot 13), then the tips of every existing
+	// slot's button (by its ID) and tip 0xF0 off the game's tip manager:
+	// the undoing of AddCommandButtons. No caller in the executable. Named
+	// by behavior.
+	void RemoveCommandButtonsAndTips();
+
+	// (?) Opens the command bar when it is closed: the closed thumb
+	// (0xB0CC40) leaves the list and the tip of id 0xF1 goes, ThumbActive
+	// is set, the command bar goes on the list (AddCommandButtons),
+	// MissionTimerPinged is set and the sidebar redrawn (slot 14, mode 0).
+	// Called by HouseClass::AcceptDefeat (0x4FC0B0). Named by behavior.
+	void OpenThumb();
+
+	// (?) Closes the command bar when it is open: the 25 command buttons
+	// and the open thumb (0xB0CCB0) leave the list, the tip of every
+	// button a slot names (ShapeButtonClass::ButtonSlots, in 0..24) goes,
+	// then the tip of id 0xF0; ThumbActive is cleared, the closed thumb
+	// goes on the list with its tip "Tip:ThumbClosed" (put anew),
+	// MissionTimerPinged is set and the sidebar redrawn (slot 14, mode
+	// 0). Called by HouseClass::AcceptDefeat (0x4FC0B0). Named by
+	// behavior.
+	void CloseThumb();
+
 	// Slot 16 (+0x40) of the map object's vtable (YRpp: GScreenClass::
-	// Draw, TabClass's override): draws the tab layer and, below it, the
-	// sidebar and radar layers; `full` when the whole screen is redrawn.
-	// A pending seam (GScreenClass::Render calls it between the first two
-	// tactical passes and the last).
+	// Draw, TabClass's override): the tab bar and the command bar, then
+	// the sidebar layer (SidebarClass::Draw with `full`). The command bar
+	// is redrawn with `full`, MissionTimerPinged or a command button
+	// drawn since (IsDrawn), when the mouse moved within the bottom strip
+	// (DisplayClass::BottomStripRect) or left it, or when DSurface::Temp
+	// is none of the last surfaces it was drawn on (SurfaceHistory,
+	// SurfaceCount of them; any of the other reasons empties the list).
+	// Outside Armageddon mode: the tab bar's background
+	// (unknown_B0FB08 at the sidebar surface's corner, ActiveStripChanged
+	// set) and the credits (TabData.Draw, forced); with a redraw the
+	// command bar on DSurface::Temp: unknown_B0FA3C at the bottom strip,
+	// cut to its width; unknown_B0FA90 at the open (ThumbActive) or the
+	// closed thumb's place (unknown_B0FC60 / unknown_B0FC64); with the
+	// thumb open unknown_B0F9E4 copies of unknown_B0FAA8 from
+	// unknown_B0FC68 rightward, each its width apart, and every command
+	// button with a shape drawn (GadgetClass slot 27, forced; IsDrawn
+	// cleared); unknown_B0FABC at unknown_B0FC6C's X (the Y the last
+	// piece had); then the thumb button (open 0xB0CCB0 or closed
+	// 0xB0CC40) draws itself. +0x5546 is set and MissionTimerPinged
+	// cleared, and DSurface::Temp goes to the front of the history (four
+	// at most). Without a redraw +0x5546 is cleared. Every piece is drawn
+	// through FileSystem::SIDEBAR_PAL with flags 0.
 	void Draw(bool full);
+
+	// (?) The tab bar's background: unknown_B0FB08 at the sidebar
+	// surface's corner, cut to it, through FileSystem::SIDEBAR_PAL; sets
+	// SidebarClass::ActiveStripChanged. A static in effect (it reads no
+	// object). Named by behavior.
+	static void DrawBarBackground();
 
 	// Slot 54 (+0xD8) of the map object's vtable (YRpp: SidebarClass::
 	// Activate, TabClass's override): SidebarClass's Activate (0x6A7D70),
@@ -429,6 +635,27 @@ public:
 	// thumb. Named by behavior.
 	void AddCommandButtons();
 
+	// (?) Lays the command bar out: every button's shape is cleared
+	// (SetShape with none); then for each of the 25 slot entries i whose
+	// button exists, the button goes at X = its slot times
+	// CommandButtonStep plus unknown_B0FC68's X, Y = CommandButtonY, when
+	// it still ends (unknown_B0FC68's width added) within unknown_B0FC64's
+	// right edge: id 0xD6 + i, SIDEBAR_PAL as its drawer, IsOn and
+	// ToggleType cleared, Flags 5, then SetPosition (slot 25) and SetShape
+	// (slot 34) with CommandButtonShapes[i]. The PlanningMode button
+	// becomes a toggle that flashes (ToggleType 1, UseFlash); the buttons
+	// from Team01Index to Team03Index take Flags 0x55. Reads nothing of
+	// `this`. Named by behavior.
+	void LayoutCommandButtons();
+
+	// (?) The command bar's "Button%02d.SHP" shapes (0xB0C148, 25 of
+	// them) and where its buttons go: the row's Y (0xB0CC24) and the step
+	// from one slot to the next (0xB0CC38). The art loader 0x6D02B0 (not
+	// converted) sets them. Named by behavior.
+	static SHPStruct * CommandButtonShapes[25]; // 0xB0C148
+	static int CommandButtonY;                  // 0xB0CC24
+	static int CommandButtonStep;               // 0xB0CC38
+
 	// (?) The command button indices (ShapeButtonClass::FindIndex of each
 	// name) the map object's constructor (0x6CFE20) stores. Named by
 	// behavior.
@@ -444,8 +671,38 @@ public:
 	static int Team03Index;       // 0xB0CD28
 	static int TypeSelectIndex;   // 0xB0CB38
 
+	// The command bar's art and places. They are the upper range's
+	// globals, set by its art loader (0x72FA10 and 0x72FC60, not
+	// converted): declared here until that code has a header (MERGE).
+	// Named by address.
+	static void * unknown_B0FB08;                     // 0xB0FB08  a shape
+	static void * unknown_B0FA3C;                     // 0xB0FA3C  a shape
+	static void * unknown_B0FA90;                     // 0xB0FA90  a shape
+	static void * unknown_B0FAA8;                     // 0xB0FAA8  a shape
+	static void * unknown_B0FABC;                     // 0xB0FABC  a shape
+	static RectangleStruct * unknown_B0FC60;          // 0xB0FC60
+	static RectangleStruct * unknown_B0FC64;          // 0xB0FC64
+	static RectangleStruct * unknown_B0FC68;          // 0xB0FC68
+	static RectangleStruct * unknown_B0FC6C;          // 0xB0FC6C
+	static int unknown_B0F9E4;                        // 0xB0F9E4
+	static ColorStruct unknown_B0FA1C;                // 0xB0FA1C  the counter's text colour
+
+	// (?) Draw's memory of the command bar: the mouse's last place (a
+	// function-local static in the executable, zeroed on the first call
+	// under the guard bit at 0xB0CB58), whether it was within the bottom
+	// strip, and the surfaces the bar was last drawn on, newest first.
+	// Named by behavior.
+	static Point2D LastMouse;             // 0xB0CBF8
+	static bool MouseInBottomStrip;       // 0xB0CD40
+	static unsigned SurfaceCount;         // 0xB0CD44
+	static Surface * SurfaceHistory[4];   // 0xB0CC00
+
+	TabDataClass TabData;             // +0x551C
+	CDTimerClass unknown_timer_552C;  // +0x552C  YRpp's name
+	CDTimerClass InsufficientFundsBlinkTimer; // +0x5538  YRpp's name
 	bool ThumbActive = false;         // +0x5544
 	bool MissionTimerPinged = false;  // +0x5545
+	bool unknown_byte_5546 = false;   // +0x5546  set when Draw drew the command bar
 };
 
 // The layer above the tabs (YRpp MouseClass.h: ScrollClass; vtable

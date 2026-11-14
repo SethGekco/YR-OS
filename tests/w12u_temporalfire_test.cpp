@@ -4,6 +4,7 @@
 // Expected values by hand from the disassembly. The announcer is seen as in
 // w12u_super_test: with a stream and empty queues a requested line waits.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
@@ -224,6 +225,7 @@ void TestBuilding()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	theWorld = &world;
 	static Speech speech;

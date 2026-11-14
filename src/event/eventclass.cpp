@@ -3,6 +3,7 @@
 #include "game/globals.h"
 #include "ipx/ipxaddressclass.h"
 #include "target/targetclass.h"
+#include "house/houseclass.h"
 
 // The executable's table at 0x82091C, in EventType order.
 char const * const EventClass::EventNames[47] = {
@@ -235,3 +236,25 @@ template int DynamicVectorClass<EventClass *>::FindItemIndex(EventClass * const 
 template int VectorClass<EventClass *>::GetItemIndex(EventClass * const *) const;
 // gamemd 0x63DCD0 VectorClass<EventClass *>::GetItem(int) const
 template EventClass * VectorClass<EventClass *>::GetItem(int) const;
+
+// gamemd 0x6521C0 EventClass::QueueStamped(EventClass) (?)
+bool EventClass::QueueStamped(EventClass event)
+{
+	event.Frame = static_cast<unsigned int>(Unsorted::CurrentFrame); // 0xA8ED84
+	return OutList.Add(event); // inlined: 0xA802C8, 0xA802D0, 0xA802D4, 0xA83A54
+}
+
+// gamemd 0x646E90 EventClass::QueueMegaMission(Mission, TargetClass const &, TargetClass, TargetClass const &) (?)
+bool EventClass::QueueMegaMission(Mission mission, TargetClass const & target, TargetClass whom,
+	TargetClass const & destination)
+{
+	// The follow target is built from `whom`'s ID word and a zero kind
+	// byte (the executable reuses the register holding the ID): a target
+	// of no kind, whatever its ID.
+	TargetClass follow(static_cast<AbstractClass *>(nullptr));
+	follow.m_ID = whom.m_ID;
+	follow.m_RTTI = 0;
+	EventClass const event(HouseClass::CurrentPlayer->ArrayIndex, whom, static_cast<unsigned char>(mission), target,
+		destination, follow); // 0xA83D4C, +0x30; 0x4C6860
+	return OutList.Add(event); // inlined
+}

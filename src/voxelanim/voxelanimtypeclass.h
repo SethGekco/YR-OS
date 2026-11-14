@@ -14,9 +14,8 @@ class WarheadTypeClass;
 // ObjectTypeClass's 40 slots with eleven entries of its own: 3, 5, 6, 8,
 // 10, 11, 12, 13, 25, 32 and 35.
 //
-// Not converted: Load 0x74B810 and Save 0x74B8D0 (they answer
-// AbstractClass's 0) and LoadFromINI 0x74B050 (slot 25; ObjectTypeClass's
-// answer meanwhile, as the type classes stay concrete).
+// Not converted: LoadFromINI 0x74B050 (slot 25; ObjectTypeClass's answer
+// meanwhile, as the type classes stay concrete).
 class VoxelAnimTypeClass : public ObjectTypeClass
 {
 public:
@@ -55,6 +54,22 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {2EBB6D66-0D4D-11D2-8172-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 5 (+0x14): ObjectTypeClass's part (whose failure is the
+	// answer), the six pointers handed to the swizzle manager (Warhead,
+	// BounceAnim, ExpireAnim, TrailerAnim, Spawns, AttachedSystem, in that
+	// order), the voxel loaded (ObjectTypeClass::LoadVoxel). 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass's part; a failure is the answer,
+	// anything else 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// The saved image of the fields from +0x294 (see
+	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the
+	// doubles as their 8 bytes, the gaps zero.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 10 (+0x28): a dead warhead, bounce, expire or trailer
 	// animation type, spawned type or attached particle system type is

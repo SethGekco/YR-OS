@@ -11,6 +11,7 @@
 // the double functions); the rest is by hand from the disassembly, on the
 // wave 10a world (LevelHeight 104).
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -152,6 +153,7 @@ void TestRemaining()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	World world;
 	TestSinCos();
 	TestSpotFree(world);

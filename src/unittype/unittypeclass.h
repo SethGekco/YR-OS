@@ -33,6 +33,16 @@ public:
 	// {DCBD42EA-0546-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 6 (+0x18): TechnoTypeClass's part; a failure is the answer,
+	// anything else 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): TechnoTypeClass's part (whose failure is the
+	// answer), its no-init constructor, the voxel and the image loaded;
+	// a type that had an AltImage gets the shape AltImageFile names with
+	// ".SHP" (the image's pointer only says there was one). 0.
+	long Load(IStream * stream) override;
+
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source`, raised to the ground
 	// under it when it is below (MapClass::GetZPos).
 	CoordStruct * vt_entry_6C(CoordStruct * dest, CoordStruct * source) const override;

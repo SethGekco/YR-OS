@@ -1,0 +1,146 @@
+// The switch of the game's window and display mode (wave 15a): see
+// Game::ChangeVideoMode in game/game.h.
+#include "game/game.h"
+
+#include "convert/convertclass.h"
+#include "convert/palettefade.h"
+#include "display/displayclass.h"
+#include "game/globals.h"
+#include "graphics/shpstruct.h"
+#include "graphics/surface.h"
+#include "map/mapclass.h"
+#include "mix/mixfileclass.h"
+#include "pending/seams_foundation.h"
+#include "pending/seams_upper.h"
+#include "platform/windowops.h"
+#include "sidebar/sidebarclass.h"
+#include "tactical/tacticalclass.h"
+#include "ui/ownerdraw.h"
+#include "ui/ui.h"
+#include "ui/wwmouseclass.h"
+
+namespace {
+
+// Deletes the surface `slot` holds (slot 0 with 1) and clears it; nothing
+// when there is none.
+void DeleteSurface(Surface *& slot)
+{
+	if (slot != nullptr) {
+		delete slot;
+	}
+	slot = nullptr;
+}
+
+// The mouse made anew, the block the executable carries twice inline:
+// operator new(0x98) and the constructor (0x7B8730, a seam) on the primary
+// surface and the game window; the cursor shapes (MOUSE.SHA, 0x82604C,
+// not as a shape file) become the cursor at frame 0, hot spot (0, 0)
+// (slot 1); the map's cursor is reset (MouseClass 0x5BDA80 and 0x5BDC80,
+// both with 0 and false) and the mouse shown (slot 4). Deliberate guards:
+// without a mouse (the allocation failed) the cursor is not given and the
+// mouse not shown (the original calls through null).
+void MakeMouse()
+{
+	WWMouseClass::Instance = Seam::WWMouseClass_Create(DSurface::Primary, Game::hWnd); // 0x887640; 0x887308, 0xB73550
+	void * const shapes = MixFileClass::Retrieve("MOUSE.SHA", false); // 0x5B40B0
+	if (shapes != nullptr && WWMouseClass::Instance != nullptr) {
+		Point2D const hotSpot{0, 0};
+		WWMouseClass::Instance->SetCursor(&hotSpot, static_cast<SHPStruct *>(shapes), 0); // slot 1
+	}
+	DisplayClass::Instance.SetCursor(0, false);    // the Map object 0x87F7E8; 0x5BDA80
+	DisplayClass::Instance.UpdateCursor(0, false); // 0x5BDC80
+	if (WWMouseClass::Instance != nullptr) {
+		WWMouseClass::Instance->ShowCursor(); // slot 4
+	}
+}
+
+} // namespace
+
+// gamemd 0x560BF0 Game::ChangeVideoMode(int, int) (?)
+bool Game::ChangeVideoMode(int width, int height)
+{
+	// The log lines (0x4068E0) are compiled out and dropped throughout.
+	OwnerDrawLayoutSize oldSize;
+	oldSize.Width = Drawing::RenderWidth;   // 0x8A00A4
+	oldSize.Height = Drawing::RenderHeight; // 0x8A00A8
+	int const redRight = Drawing::GetRedShiftRight();     // 0x4BBC40
+	int const redLeft = Drawing::GetRedShiftLeft();       // 0x4BBC30
+	int const greenRight = Drawing::GetGreenShiftRight(); // 0x4BBC60
+	int const greenLeft = Drawing::GetGreenShiftLeft();   // 0x4BBC50
+	int const blueRight = Drawing::GetBlueShiftRight();   // 0x4BBC80
+	int const blueLeft = Drawing::GetBlueShiftLeft();     // 0x4BBC70
+	if (WWMouseClass::Instance != nullptr) { // deliberate guard (see the header)
+		WWMouseClass::Instance->HideCursor(); // slot 3
+	}
+	Wait_Blit(); // 0x4A4830
+
+	if (DSurface::WindowedMode == true) { // 0x89F978, compared with 1
+		DSurface::WindowBounds = RectangleStruct{0, 0, width, height}; // 0x886FB0
+		Drawing::RenderWidth = width;
+		Drawing::RenderHeight = height;
+	} else {
+		if (WWMouseClass::Instance != nullptr) {
+			delete WWMouseClass::Instance; // slot 0 with 1
+			WWMouseClass::Instance = nullptr;
+		}
+		DeleteSurface(DSurface::Primary); // 0x887308
+		if (!Seam::Set_Video_Mode(Game::hWnd, width, height, 16)) { // 0x4A42F0
+			DSurface::Primary = Seam::DSurface_Create_Primary(nullptr); // 0x4BA770
+			MakeMouse();
+			return false;
+		}
+		DSurface::WindowBounds = RectangleStruct{0, 0, width, height};
+	}
+
+	DeleteSurface(DSurface::Alternate); // 0x887310
+	DeleteSurface(DSurface::Hidden);    // 0x88730C
+	DeleteSurface(Game::TileSurface);   // 0x8872FC
+	DeleteSurface(DSurface::Sidebar);   // 0x887300
+	DeleteSurface(DSurface::Composite); // 0x88731C
+
+	if (!DSurface::WindowedMode) {
+		Platform::Set_Window_Pos(Game::hWnd, nullptr, 0, 0, width, height, 2); // 0x7E13F0; SWP_NOMOVE
+		DSurface::Primary = Seam::DSurface_Create_Primary(nullptr);
+	} else {
+		LTRBStruct frame{0, 0, width, height}; // SetRect, 0x7E14B4
+		unsigned const exStyle = static_cast<unsigned>(Platform::Get_Window_Long(Game::hWnd, -20)); // GWL_EXSTYLE; 0x7E1474
+		int const menu = Platform::Get_Menu(Game::hWnd) != nullptr ? 1 : 0; // 0x7E1404
+		unsigned const style = static_cast<unsigned>(Platform::Get_Window_Long(Game::hWnd, -16)); // GWL_STYLE
+		Platform::Adjust_Window_Rect_Ex(&frame, style, menu, exStyle); // 0x7E1400
+		Platform::Move_Window(Game::hWnd, 0, 0, frame.Right - frame.Left, frame.Bottom - frame.Top, 1); // 0x7E1398
+	}
+
+	RectangleStruct viewBuffer;
+	RectangleStruct const view = *TacticalClass::ViewBounds(&viewBuffer); // 0x72AD20
+	int const windowHeight = DSurface::WindowBounds.Height; // 0x886FBC
+	RectangleStruct composite{0, 0, view.Width, windowHeight};
+	RectangleStruct tile{0, 0, view.Width, windowHeight};
+	RectangleStruct sidebar{0, 0, 168, windowHeight}; // the sidebar's width, 0x7F5BF8
+	Seam::Allocate_Surfaces(&DSurface::WindowBounds, &composite, &tile, &sidebar, false); // 0x533FD0
+	DSurface::Temp = DSurface::Hidden; // 0x887314
+	ConvertClass::RepackAll(redRight, redLeft, greenRight, greenLeft, blueRight, blueLeft); // 0x491100
+
+	if (WWMouseClass::Instance == nullptr) {
+		MakeMouse();
+	} else {
+		WWMouseClass::Instance->Calc_Confining_Rect(); // 0x7B8960
+	}
+
+	RectangleStruct viewCopy = view;
+	Seam::DisplayClass_Set_View_Dimensions(&DisplayClass::Instance, &viewCopy); // 0x4A8960
+	OwnerDraw::RelayoutFrame(Drawing::RenderWidth, Drawing::RenderHeight); // 0x72E1B0
+	Seam::TabClass_sub_6D03A0(&TabClass::Instance); // 0x6D03A0
+	TabClass::Instance.Activate(1); // 0x6D04F0, called directly
+	TabClass::Instance.SidebarClass::InitGUI(); // 0x6ABD30, called directly
+	MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
+
+	for (void * dialog = UI::GetTopDialog(); dialog != nullptr; dialog = UI::GetDialogBelow(dialog)) { // 0x775B10, 0x7759B0
+		OwnerDraw::FreeCacheSurface(dialog); // 0x6223C0
+		Seam::OwnerDraw_UpdateControlPosition(dialog, &oldSize); // 0x60C4A0
+	}
+
+	if (WWMouseClass::Instance != nullptr) { // deliberate guard
+		WWMouseClass::Instance->ShowCursor(); // slot 4
+	}
+	return true;
+}

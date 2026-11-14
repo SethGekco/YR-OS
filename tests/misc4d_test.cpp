@@ -27,6 +27,7 @@
 #include "ui/textlabelclass.h"
 #include "ui/toggleclass.h"
 #include "unittype/unittypeclass.h"
+#include "w15a_cellmap.h"
 
 #include <cmath>
 #include <cstdio>
@@ -184,15 +185,18 @@ int main()
 	again.MajorInit = 1;
 	Check("a recorded major is kept", again.Version_Number() == 0x30001u);
 
-	// RadSiteClass.
-	int const sitesBefore = RadSiteClass::Array.Count;
-	RadSiteClass site;
-	Check("rad site", site.WhatAmI() == AbstractType::RadSite && site.LightSource == nullptr
-		&& site.RadLevelTimer.StartTime == 300 && site.RadLevelTimer.TimeLeft == 0
-		&& site.RadLightTimer.StartTime == 300 && site.RadLightTimer.TimeLeft == 0
-		&& site.BaseCell.X == 0 && site.Spread == 0 && site.RadLevel == 0 && site.RadDuration == 0
-		&& RadSiteClass::Array.Count == sitesBefore + 1 && RadSiteClass::Array.Items[sitesBefore] == &site);
-	RadSiteClass::Array.Clear();
+	// RadSiteClass. Its destructor clears its base cell's site: a map of
+	// empty cells for the site's life; it leaves Array as it dies.
+	{
+		W15aMap::NoCells map;
+		int const sitesBefore = RadSiteClass::Array.Count;
+		RadSiteClass site;
+		Check("rad site", site.WhatAmI() == AbstractType::RadSite && site.LightSource == nullptr
+			&& site.RadLevelTimer.StartTime == 300 && site.RadLevelTimer.TimeLeft == 0
+			&& site.RadLightTimer.StartTime == 300 && site.RadLightTimer.TimeLeft == 0
+			&& site.BaseCell.X == 0 && site.Spread == 0 && site.RadLevel == 0 && site.RadDuration == 0
+			&& RadSiteClass::Array.Count == sitesBefore + 1 && RadSiteClass::Array.Items[sitesBefore] == &site);
+	}
 
 	// Kind markers.
 	TiberiumClass tiberium;

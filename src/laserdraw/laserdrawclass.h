@@ -20,6 +20,21 @@ public:
 	// Leaves Array.
 	~LaserDrawClass();
 
+	// (?) Deletes the first beam of Array until the list is empty (the
+	// destructor takes each out). Quirk kept: a null first entry is never
+	// taken out, so the loop does not end. Called when a scenario is
+	// cleared (0x534450). Named by behavior.
+	static void DeleteAll();
+
+	// (?) Every beam, from the last: its progress counter steps (the
+	// StageClass update in line: once its timer has run out and while it
+	// has a Rate, Value grows by Step, HasChanged is set and the timer
+	// starts again for Rate frames; otherwise HasChanged is cleared), a
+	// blinking beam flips BlinkState, and a beam whose Value has reached
+	// its Duration is deleted. Called once a frame by LogicClass::Update.
+	// Named by behavior.
+	static void UpdateAll();
+
 	static DynamicVectorClass<LaserDrawClass *> Array; // 0xABC878
 
 	StageClass Progress;               // +0x00

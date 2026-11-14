@@ -10,10 +10,11 @@
 #include "rules/powerups.h"
 #include "runtime/fpu.h"
 #include "bullettype/bullettypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "particle/particlesystemtypeclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particletypeclass.h"
-#include "pending/seams_upper.h"
 #include "smudge/smudgetypeclass.h"
 #include "super/superweapontypeclass.h"
 #include "types/warheadtypeclass.h"
@@ -275,7 +276,7 @@ bool RulesClass::Read_InfantryTypes(CCINIClass * ini)
 		char name[0x20];
 		// The default is the empty string at 0x889F64.
 		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
-			Seam::InfantryTypeClass_FindOrAllocate(name); // 0x524CB0
+			InfantryTypeClass::FindOrAllocate(name); // 0x524CB0
 		}
 	}
 	return count > 0;
@@ -326,7 +327,7 @@ bool RulesClass::Read_BuildingTypes(CCINIClass * ini)
 		char name[0x20];
 		// The default is the empty string at 0x889F64.
 		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
-			Seam::BuildingTypeClass_FindOrAllocate(name); // 0x4653C0
+			BuildingTypeClass::FindOrAllocate(name); // 0x4653C0
 		}
 	}
 	return count > 0;

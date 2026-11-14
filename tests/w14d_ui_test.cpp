@@ -12,6 +12,7 @@
 //
 // Expected values by hand from the disassembly.
 #include "game/globals.h"
+#include "w15a_peek.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
@@ -105,13 +106,14 @@ void Focus()
 		return 1;
 	};
 	// The message pump (0x5D4D50, converted in wave 14b) runs only with a
-	// window; each run peeks once (0x53E770, answered: no message), which
+	// window; each run peeks once (0x53E770, converted in wave 15a: its
+	// PeekMessageA through tests/w15a_peek.h, answered: no message), which
 	// `pumps` counts (a removing read would count 100).
 	int pumps = 0;
 	void * const pumpWindow = Game::hWnd;
 	Game::hWnd = Handle(0x77);
 	int const pumpRuns = MessagePumpCount;
-	Pending::Handler pump(0x53E770, [&pumps](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+	W15aPeek::Queue pump([&pumps](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
 		pumps += remove == 0 ? 1 : 100;
 		return 0;
 	});

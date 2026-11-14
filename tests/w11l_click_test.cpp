@@ -9,6 +9,7 @@
 // of the cell (TacticalClass::GetObjectAt with nothing drawn, also
 // verified separately).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -321,6 +322,7 @@ void Test_Buildings(Point2D const & over55)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	DSurface::ViewBounds = RectangleStruct{0, 0, 640, 400};

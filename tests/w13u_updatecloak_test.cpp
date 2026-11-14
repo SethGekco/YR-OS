@@ -14,6 +14,7 @@
 // it asks scripted.
 // VERIFIES 0x6FB740
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -386,6 +387,7 @@ void TestCloakedAndUncloaking(Rig & r)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Rig & rig = *new Rig;
 	TestUncloaked(rig);

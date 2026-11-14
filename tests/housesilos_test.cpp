@@ -2,6 +2,7 @@
 // out by hand from the disassembly: the fill level is the fraction times 5
 // plus one half, truncated.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 
@@ -23,6 +24,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	HouseClass house;
 	BuildingTypeClass siloType;
 	siloType.SiloDamage = true;

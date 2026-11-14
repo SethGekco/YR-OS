@@ -11,6 +11,7 @@
 // house bits (0x4870B0, 0x487110, 0x487130) and the units told (slot 264)
 // are read on the 16 x 16 world.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -426,6 +427,7 @@ void Test_Generator()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World instance;
 	worldPointer = &instance;
 	Test_FillCircle();

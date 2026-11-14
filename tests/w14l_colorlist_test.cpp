@@ -21,6 +21,7 @@
 #include "ui/colorlistclass.h"
 #include "ui/shapebuttonclass.h"
 #include "ui/tabbedtextprint.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -113,7 +114,8 @@ void MakeFont(BitFont & font)
 	symbols[u'A'] = 1;
 	symbols[u'B'] = 2;
 	symbols[u' '] = 4;
-	font.InternalPTR = &fontData;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, fontData, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;

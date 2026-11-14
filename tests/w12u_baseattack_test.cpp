@@ -14,6 +14,7 @@
 // scenario's randomizer. The world is the 16 x 16 one of wave 10a, one zone
 // inside the rim.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -393,6 +394,7 @@ void TestGuards()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	static Fixture fixture;
 	fx = &fixture;

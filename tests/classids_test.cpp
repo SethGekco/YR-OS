@@ -37,6 +37,7 @@
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
 #include "types/technotypeclass.h"
+#include "w15a_cellmap.h"
 
 #include <cstdio>
 #include <cstring>
@@ -202,7 +203,9 @@ int main()
 		Check("WeaponTypeClass size", object.Size() == 0x160);
 	}
 	{
-		static RadSiteClass object;
+		// Its destructor clears its base cell's site: a map of empty cells.
+		W15aMap::NoCells map;
+		RadSiteClass object;
 		ClassID id{};
 		long const result = object.GetClassID(&id);
 		Check("RadSiteClass id", result == 0 && Dwords(id, 0x4104D740u, 0x11D3D507u, 0xA000388Cu, 0x44BE33C9u));

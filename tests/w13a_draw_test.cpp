@@ -19,6 +19,7 @@
 // arguments read from the disassembly, run for run, and the blitter is
 // the colour scheme's SelectPlainBlitter answer for the expected flags.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 #include "w12u_shapespy.h"
 #include "w14l_voxelbody.h"
 
@@ -540,6 +541,7 @@ void TestUnitDraw()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestFootSlots();
 	TestBuildingVisual();

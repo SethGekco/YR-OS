@@ -6,6 +6,7 @@
 // 0x679A10. The types are recorders of each class (slot 25 overridden).
 // VERIFIES 0x679A10
 #include "aircrafttype/aircrafttypeclass.h"
+#include "w12a_typerules.h"
 #include "animtype/animtypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -93,6 +94,7 @@ void Take(DynamicVectorClass<Type *> & array, Type * type)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Never freed: the rules' destructor tidies the game's lists.
 	RulesClass & rules = *new RulesClass;
 	RulesClass::Instance = &rules;

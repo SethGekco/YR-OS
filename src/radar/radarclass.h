@@ -1,5 +1,6 @@
 #pragma once
 
+#include "audio/audiocontroller.h"
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
@@ -136,7 +137,10 @@ public:
 	RectangleStruct * GetCellRect(RectangleStruct * result, CellStruct const * cell) const;
 
 	// An object the radar shows a pixel for: the object, the pixel, and
-	// the object once more (16 bytes). Equality is all four words.
+	// the object once more (16 bytes; the executable's
+	// HashObject<RadarTrackingStruct, TechnoClass *>). Equality is the
+	// first three words, as the vectors' comparisons (0x658910, 0x658AA0,
+	// 0x658C20) have it: the second object is not compared.
 	struct TrackedObject
 	{
 		TechnoClass * Object;   // +0x00
@@ -144,8 +148,7 @@ public:
 		TechnoClass * Object2;  // +0x0C  always the same object
 		bool operator==(TrackedObject const & other) const
 		{
-			return Object == other.Object && Position.X == other.Position.X && Position.Y == other.Position.Y
-				&& Object2 == other.Object2;
+			return Object == other.Object && Position.X == other.Position.X && Position.Y == other.Position.Y;
 		}
 	};
 
@@ -208,9 +211,34 @@ public:
 	// null. Named by behavior.
 	void FreePictures();
 
-	// (?) Makes the terrain picture and the pixel buffer for a rectangle
-	// (1,746 bytes of the x87, YRpp has no name). A pending seam.
+	// (?) Draws the terrain picture (unknown_1220) for `area` of the
+	// radar's rectangle `rect` (YRpp has no name). With `fill`, an empty
+	// `area` becomes `rect`. The pixel buffer (unknown_123C, three bytes
+	// a pixel, `rect`'s size kept in unknown_1240 / unknown_1244) is made
+	// and cleared when there is none; with `fill` the cells are laid into
+	// it (sub_654EA0). Without a picture one is made: a BSurface of 140
+	// wide and the height the same scale gives (140 / width, a float),
+	// or, when that is 108 or more, of 108 high at 108 / height; the scale
+	// becomes RadarSizeFactor and the picture is filled with 0. Each
+	// picture pixel the area covers (its edges times the scale, truncated,
+	// one more on the far side, within the picture) is the mean of the
+	// buffer pixels under it, weighted by how much of each it covers (the
+	// x87 sums at double precision), plus 0.5 per component, truncated, at
+	// most 255, packed with the Drawing shifts. Then the queued bits
+	// (unknown_1274) are made and cleared when there are none. Returns
+	// `result`: the picture pixels drawn.
 	RectangleStruct * sub_6547C0(RectangleStruct * result, RectangleStruct * rect, RectangleStruct * area, bool fill);
+
+	// (?) Lays the cells of `area` (in the radar's own coordinates) into
+	// the pixel buffer: every cell of the map (the cell walk) on or below
+	// the radar's first row (X + Y at least unknown_1498) gets its two
+	// colours (CellClass 0x47C060: left and right half) at its column,
+	// X - Y - (2 VisibleRect.X - MapRect.Width + 1), and row, Y -
+	// unknown_1498 + X; a cell whose left half is just outside the area
+	// gives its right colour alone, one at the area's last column its left
+	// colour alone. The buffer is indexed by `rect`'s width. Named by
+	// address; sub_6547C0 calls it.
+	void sub_654EA0(RectangleStruct const * rect, RectangleStruct const * area);
 
 	// (?) Lays out FoundationTypePixels for the 22 foundation shapes at
 	// the radar's scale (YRpp has no name): each shape's cells times
@@ -285,6 +313,63 @@ public:
 	// Named by behavior; SidebarClass::Activate calls it.
 	void ListButtons(bool on);
 
+	// (?) What screen point `point` on the radar shows: the last tracked
+	// object listed at that picture pixel (point less the picture's
+	// corner, unknown_rect_149C), written to `object` (null for none), and
+	// the cell: the object's (slot 19, GetDestination with no docker, each
+	// coordinate / 256) or, without one, the pixel's cell as RedrawPixel
+	// works it out. Named by behavior; RTacticalClass::Action calls it.
+	void CellAtRadarPoint(Point2D const * point, CellStruct * cell, TechnoClass ** object) const;
+
+	// Slot 16 (+0x40; YRpp GScreenClass::Draw) as RadarClass has it: the
+	// radar's frame, its opening and closing animation, its picture and
+	// events. Not converted: its callees (0x656EC0, 0x653FA0, 0x6579E0 and
+	// the radar events' update 0x65FDD0) are not. PowerClass::Draw calls
+	// it.
+	void Draw(bool full);
+
+	// Slot 10 (+0x28; YRpp GScreenClass::Update) as RadarClass has it: the
+	// display layer's (0x4A9700), the cursor over the diplomacy and
+	// options buttons, the radar's mode against the multiplayer movie,
+	// then the voice. Not converted: its callees 0x4A9700 and 0x6578F0
+	// are not. PowerClass::Update calls it.
+	void Update(int const & key, Point2D const & mouse);
+
+	// (?) Opens (`on`) or closes the radar. Opening only happens from
+	// state 0 or 2 (unknown_14AC): the state becomes 3, the sound handle's
+	// looping sound is ended, and with `sound` RulesClass::RadarOn plays.
+	// Closing ends the looping sound, sets state 2 and with `sound` plays
+	// RadarOff. The debug-log lines (0x4068E0) are not kept.
+	void Activate(bool on, bool sound);
+
+	// (?) Shows `mode` (unknown_14B0): an observer who has lost a
+	// multiplayer game always gets mode 1. While mode 3, or mode 4 with
+	// anything but 3 asked, is showing and the state (unknown_14AC) is not
+	// 5, the mode is only kept in unknown_14B4 for later. Mode 0 closes
+	// the radar (the sound only when leaving mode 1); mode 1 opens or
+	// closes it after IsAvailableNow, with `sound`, unless the radar is
+	// open (state 1 or 5) and available, which starts the switch animation
+	// (state 4, frame 0x19); mode 4 is only taken; any other mode opens
+	// a closed radar silently or starts the switch animation.
+	void SetMode(int mode, bool sound);
+
+	// (?) IsAvailableNow (+0x14D8).
+	bool IsAvailable() const;
+
+	// (?) Takes a new availability: a change sets IsAvailableNow, then in
+	// mode 1 opens or closes the radar with sound, in any other mode asks
+	// for mode 1 with sound. The debug-log line is not kept.
+	void SetAvailable(bool available);
+
+	// (?) Whether mode 2 is showing on an open radar (unknown_14B0 2,
+	// unknown_14AC 1). TechnoClass's house count changes (0x702D40,
+	// 0x703230) redraw it then.
+	bool IsShowingMode2() const;
+
+	// (?) Asks for a redraw: unknown_bool_14D9 set, and unknown_bool_14DA
+	// too when `full` (an earlier full request stays).
+	void QueueRedraw(bool full);
+
 	int unknown_11F0 = 0;                              // +0x11F0  the radar's left edge on screen (?)
 	int unknown_11F4 = 0;                              // +0x11F4  the radar's top edge on screen (?)
 	RectangleStruct unknown_rect_120C{};               // +0x120C  YRpp's name: the part of the radar picture drawn afresh, on the screen (?)
@@ -303,14 +388,32 @@ public:
 	int unknown_1494 = 0;                              // +0x1494  the radar's height (?) in its own rows: set by SetVisibleRect
 	int unknown_1498 = 0;                            // +0x1498  subtracted from a cell's X + Y for its radar row
 	RectangleStruct unknown_rect_149C{};               // +0x149C  the radar picture's rectangle (?): GetCrdOnRadar clamps to its size
+	int unknown_14AC = 0;                              // +0x14AC  YRpp's name; the radar takes clicks only while it and unknown_14B0 are 1
+	int unknown_14B0 = 0;                              // +0x14B0  YRpp's name: the mode shown (SetMode)
+	int unknown_14B4 = 0;                              // +0x14B4  YRpp's name: the mode SetMode put off while mode 3 or 4 was showing
+	AudioController unknown_14C0;                      // +0x14C0  the radar's sound handle (YRpp: unknown_14C0 .. unknown_14D0)
+	bool IsAvailableNow = false;                       // +0x14D8  YRpp's name
 	bool unknown_bool_14D9 = false;                    // +0x14D9  something is queued
 	bool unknown_bool_14DA = false;                    // +0x14DA  set by InitGUI
+	int unknown_14FC = 0;                              // +0x14FC  the opening animation's frame (?)
 };
 
 // The radar's gadget (RTTI RadarClass::RTacticalClass; vtable 0x7F02BC,
 // 0x24 bytes): SidebarClass::Activate puts it on the button list with the
 // sidebar; its Action handles clicks on the radar. The one object is at
 // 0xB04A10. Named after the RTTI.
+// The vectors of TrackedObject (the radar's track table buckets): the
+// executable's constructor and SetCapacity build every new element by
+// zeroing its first three words (the object and the pixel; the second
+// object is left as it is), a caller's buffer as well. Defined in
+// radarclass.cpp.
+template<>
+VectorClass<RadarClass::TrackedObject>::VectorClass(int capacity, RadarClass::TrackedObject * items);
+template<>
+bool VectorClass<RadarClass::TrackedObject>::SetCapacity(int capacity, RadarClass::TrackedObject * items);
+template<>
+bool DynamicVectorClass<RadarClass::TrackedObject>::SetCapacity(int capacity, RadarClass::TrackedObject * items);
+
 class RTacticalClass : public GadgetClass
 {
 public:
@@ -321,8 +424,28 @@ public:
 	// Slot 0 (the deleting destructor 0x658780): GadgetClass's.
 	~RTacticalClass() override;
 
-	// Slot 31 (+0x7C): a click on the radar (moves the view, gives orders,
-	// cursors). A pending seam (1,322 bytes; it needs 0x4AAE90).
+	// Slot 31 (+0x7C): a click on the radar. False at once for flags 0x22
+	// or unless the radar's unknown_14AC and unknown_14B0 are both 1; false
+	// with the default cursor (UpdateCursor) for a mouse position (the
+	// input manager's kept one for flags 0x55, else the mouse's, less the
+	// view's width with the sidebar on the right) outside the radar
+	// picture. Otherwise the point's cell and object (CellAtRadarPoint);
+	// for the zero cell (0xB048C0) nothing more. Without flags 0x50 the
+	// action: from the display's mode word (+0x11B8: 0 0x14, 1 0x25, 2
+	// 0x26, 5 0x29, 6 0x41, 7 0x42, 8 0x43, 9 0x44, 11 0x48), else with
+	// nothing selected none (just the cursor), else what the selected
+	// object 0x5353D0 picks would do over the object (slot 29) or the cell
+	// (slot 28); an action outside the kept list (see the table in the
+	// body) becomes 0 with no object. Unless planning mode is on and
+	// 0x639DA0 answers other than -1, a non-zero action is handed to the
+	// display: with flag 8 ConvertAction (0x4AAE90), with flag 4 and no
+	// band just ended LeftMouseButtonUp (0x4AB9B0, at the cell's centre);
+	// in every other case the default cursor (SetCursor(0, true)) and on
+	// to the scroll. With flags 0x11 and a cell other than (0, 0) the view
+	// goes to the cell held inside the map (SetTacticalPosition), the
+	// sidebar redraws (RedrawSidebar(1)) and the depth buffer's word at
+	// +0x24 becomes 0x8000. Ends with GadgetClass::Action(0, key, 0) and
+	// true.
 	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
 
 	// The one object (0xB04A10).

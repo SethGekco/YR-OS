@@ -5,6 +5,7 @@
 // are small ones the test writes into its working directory and removes
 // again. Expected values are worked out by hand from the disassembly.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "graphics/shpstruct.h"
@@ -191,6 +192,7 @@ void TestBuildingImage()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestLoadBuildup();
 	TestBuildingImage();
 	if (failures == 0) {

@@ -661,3 +661,145 @@ bool ChronoIn(TeamTypeClass * type, int waypoint)
 }
 
 } // namespace Reinforcements
+
+#include "airstrike/airstrikeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+
+// gamemd 0x65E850 Reinforcements::Create_Air_Reinforcement(HouseClass *, int, int, Mission, AbstractClass *, AbstractClass *, int, int, AirstrikeClass *) (?)
+int Reinforcements::Create_Air_Reinforcement(HouseClass * house, int aircraftType, int count, Mission mission,
+	AbstractClass * target, AbstractClass * destination, int passengerType, int passengerCount,
+	AirstrikeClass * airstrike)
+{
+	AircraftTypeClass * const type = AircraftTypeClass::Array.Items[aircraftType]; // 0xA8B21C
+	int side = house->StartingEdge; // +0x1E0
+	if (side < 0 || side > 3) {
+		side = house->GetEdge(); // 0x50DA80
+	}
+	CellStruct const none = ZeroCell(); // 0xB04C38
+	CellStruct buffer;
+	CellStruct const edge = *MapClass::Instance.PickCellOnEdge(&buffer, side, none, none, 4, true,
+		MovementZone::Normal); // 0x4AA440
+
+	int made = 0;
+	while (made < count) {
+		++Unsorted::ScenarioInit; // 0xA8E7AC
+		TechnoClass * const plane = static_cast<TechnoClass *>(type->CreateObject(house)); // slot 35
+		--Unsorted::ScenarioInit;
+		if (plane == nullptr) {
+			return made;
+		}
+		plane->Airstrike = airstrike; // +0x294
+		plane->Spawned = true;        // +0x3D4
+		FootClass * const foot = (plane->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+			? static_cast<FootClass *>(plane)
+			: nullptr;
+		if (airstrike != nullptr && foot != nullptr) {
+			foot->NextTeamMember = airstrike->FirstObject; // +0x5D8; +0x5C
+			airstrike->FirstObject = foot;
+		}
+
+		CellStruct const anywhere{0, 0};
+		CellStruct near;
+		CellStruct const place = *MapClass::Instance.NearByLocation(near, edge, 4, -1, MovementZone::Normal, false,
+			1, 1, false, false, false, true, anywhere, false, false); // 0x56DC20
+
+		plane->QueueMission(mission, false); // slot 122
+		if (destination != nullptr) {
+			plane->SetDestination(destination, true); // slot 288
+		}
+		if (target != nullptr) {
+			plane->SetTarget(target); // slot 242
+		}
+		++Unsorted::ScenarioInit;
+		bool const flying = plane->Unlimbo(Centre(place), static_cast<DirType>(0)); // slot 54
+		--Unsorted::ScenarioInit;
+		if (!flying) {
+			delete plane; // slot 8
+			// Quirk kept: one less than the number made before it.
+			return made - 1;
+		}
+
+		if (plane->WhatAmI() == AbstractType::Aircraft && passengerType != -1 && passengerCount != 0) { // slot 11
+			AircraftClass * const aircraft = static_cast<AircraftClass *>(plane);
+			aircraft->HasPassengers = true; // +0x6C9
+			InfantryTypeClass * const passengerKind = InfantryTypeClass::Array.Items[passengerType]; // 0xA8E34C
+			if (passengerKind != nullptr) {
+				// The count runs down to 0 (a negative one wraps).
+				unsigned left = static_cast<unsigned>(passengerCount);
+				do {
+					FootClass * const passenger = static_cast<FootClass *>(passengerKind->CreateObject(house)); // slot 35
+					if (passenger != nullptr) {
+						passenger->Limbo(); // slot 53
+						aircraft->Passengers.AddPassenger(passenger); // +0x114; 0x4733A0
+					}
+				} while (--left != 0);
+			}
+		}
+		plane->NextMission(); // slot 123
+		++made;
+	}
+	return made;
+}
+
+// gamemd 0x65E660 Reinforcements::Create_Paradrop(HouseClass *, int, int, Mission, AbstractClass *, AbstractClass *, int, int) (?)
+int Reinforcements::Create_Paradrop(HouseClass * house, int aircraftType, int count, Mission mission,
+	AbstractClass * target, AbstractClass * destination, int passengerType, int passengerCount)
+{
+	AircraftTypeClass * const type = AircraftTypeClass::Array.Items[aircraftType]; // 0xA8B21C
+	int made = 0;
+	while (made < count) {
+		++Unsorted::ScenarioInit; // 0xA8E7AC
+		TechnoClass * const plane = static_cast<TechnoClass *>(type->CreateObject(house)); // slot 35
+		--Unsorted::ScenarioInit;
+		if (plane == nullptr) {
+			return made;
+		}
+		plane->Spawned = true; // +0x3D4
+		int side = house->StartingEdge; // +0x1E0
+		if (side < 0 || side > 3) {
+			side = house->GetEdge(); // 0x50DA80
+		}
+		// For each plane: a cell on the edge for a Winged object (speed
+		// type 4), checked, with the zero cell at 0xB04C38 as the place and
+		// the fallback.
+		CellStruct const none = ZeroCell(); // 0xB04C38
+		CellStruct buffer;
+		CellStruct const edge = *MapClass::Instance.PickCellOnEdge(&buffer, side, none, none, 4, true,
+			MovementZone::Normal); // 0x4AA440
+		plane->QueueMission(mission, false); // slot 122
+		if (destination != nullptr) {
+			plane->SetDestination(destination, true); // slot 288
+		}
+		if (target != nullptr) {
+			plane->SetTarget(target); // slot 242
+		}
+		++Unsorted::ScenarioInit;
+		bool const flying = plane->Unlimbo(Centre(edge), static_cast<DirType>(0)); // slot 54
+		--Unsorted::ScenarioInit;
+		if (!flying) {
+			delete plane; // slot 8
+			// Quirk kept: one less than the number made before it.
+			return made - 1;
+		}
+		if (plane->WhatAmI() == AbstractType::Aircraft && passengerType != -1 && passengerCount != 0) { // slot 11
+			AircraftClass * const aircraft = static_cast<AircraftClass *>(plane);
+			aircraft->HasPassengers = true; // +0x6C9
+			InfantryTypeClass * const passengerKind = InfantryTypeClass::Array.Items[passengerType]; // 0xA8E34C
+			if (passengerKind != nullptr) {
+				// The count runs down to 0 (a negative one wraps).
+				unsigned left = static_cast<unsigned>(passengerCount);
+				do {
+					FootClass * const passenger = static_cast<FootClass *>(passengerKind->CreateObject(house)); // slot 35
+					if (passenger != nullptr) {
+						passenger->Limbo(); // slot 53
+						aircraft->Passengers.AddPassenger(passenger); // +0x114; 0x4733A0
+					}
+				} while (--left != 0);
+			}
+		}
+		plane->NextMission(); // slot 123
+		++made;
+	}
+	return made;
+}

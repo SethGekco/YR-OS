@@ -42,6 +42,25 @@ public:
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 5 (+0x14): DebrisTypes and DebrisMaximums emptied, then
+	// AbstractClass::Internal_Load (whose failure is the answer); the UI
+	// name resolved again (the no-init constructor); AnimList, DebrisTypes
+	// and DebrisMaximums made again and read back (see SavedLists::Reader:
+	// no read's answer is looked at); the animations', the debris types'
+	// and Particle's pointers handed to the swizzle manager. 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass::Internal_Save (whose failure is the
+	// answer), then AnimList, DebrisTypes and DebrisMaximums, each its
+	// count and 4 bytes per entry, the write answers not looked at. 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// The saved image of the fields from +0x98 (see
+	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the
+	// lists and gaps zero.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Every warhead type (YRpp: WarheadTypeClass::Array), the
 	// DynamicVectorClass<WarheadTypeClass*> at 0x8874C0 (Items +0x4, Count
 	// +0x10).
@@ -53,9 +72,12 @@ public:
 	// member lists and AbstractTypeClass's part go.
 	~WarheadTypeClass() override;
 
-	// Slot 25 (+0x64): the type's own INI section (2846 bytes, not
-	// converted yet: a pending seam). Called by RulesClass::Read_SpecialWeapons
-	// (0x668FB0) for every warhead.
+	// Slot 25 (+0x64): the type's own INI section, the fields the
+	// defaults: false without the section (the INI's section cache is reset
+	// first); else the keys from CellSpread to Verses, MinDebris at least 0
+	// and MaxDebris at least MinDebris, unknown_bool_149 set when Verses[4]
+	// and Verses[6] are both 0; true. Called by
+	// RulesClass::Read_SpecialWeapons (0x668FB0) for every warhead.
 	bool LoadFromINI(INIClass * ini) override;
 
 	// gamemd 0x75E500 WarheadTypeClass::WhatAmI() const
@@ -126,8 +148,8 @@ public:
 	int ShakeYlo = 0;          // +0x184
 	int ShakeYhi = 0;          // +0x188
 	// YRpp TypeLists (their DynamicVectorClass bases): the voxel debris
-	// thrown and the most of each; read by the INI loader (not converted),
-	// freed by the destructor.
+	// thrown and the most of each; read by LoadFromINI, freed by the
+	// destructor.
 	DynamicVectorClass<VoxelAnimTypeClass *> DebrisTypes; // +0x18C (Count +0x19C)
 	DynamicVectorClass<int> DebrisMaximums; // +0x1A8 (Count +0x1B8)
 	int MaxDebris = 0;         // +0x1C4

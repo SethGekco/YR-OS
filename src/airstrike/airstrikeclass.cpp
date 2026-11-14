@@ -8,7 +8,7 @@
 #include "house/houseclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_lower.h"
+#include "team/reinforcements.h"
 #include "rules/rulesclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
@@ -292,7 +292,7 @@ void AirstrikeClass::Launch(ObjectClass * target)
 	cell.Y = static_cast<short>(where->Y / 256);
 	CellClass * const cellObject = MapClass::Instance.GetCellAt(cell); // 0x5657A0
 
-	int const made = Seam::Create_Air_Reinforcement(Owner->GetOwningHouse(), typeIndex, count, Mission::Attack,
+	int const made = Reinforcements::Create_Air_Reinforcement(Owner->GetOwningHouse(), typeIndex, count, Mission::Attack,
 		reinterpret_cast<AbstractClass *>(cellObject), nullptr, passengerType, 0, this); // 0x65E850; slot 15
 	AirstrikeTeamTypeIndex = made;      // +0x2C
 	EliteAirstrikeTeamTypeIndex = made; // +0x30

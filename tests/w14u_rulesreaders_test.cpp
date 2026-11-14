@@ -1,9 +1,8 @@
 // The rules' type lists, [SpecialWeapons] and [Radiation] (wave 14b, upper
 // range), and the type look-ups three of the lists use. Expected values by
-// hand from the disassembly. The look-ups of other ranges still pending
-// (infantry, buildings) and the warheads' own section reader are seams:
-// handlers record what they were asked. Countries and overlays are made
-// by the converted look-ups (0x512680, 0x5FEC70).
+// hand from the disassembly. Countries, overlays, infantry and
+// buildings are made by the converted look-ups (0x512680, 0x5FEC70, and
+// since wave 15a 0x524CB0 and 0x4653C0).
 // VERIFIES 0x672280
 // VERIFIES 0x6722F0
 // VERIFIES 0x6725F0
@@ -20,8 +19,11 @@
 // VERIFIES 0x74B960
 // VERIFIES 0x645820
 #include "animtype/animtypeclass.h"
+#include "w12a_typerules.h"
 #include "bullettype/bullettypeclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
 #include "ini/cciniclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "particle/particlesystemtypeclass.h"
@@ -169,33 +171,35 @@ void TestOwnLists()
 void TestForwardedLists()
 {
 	RulesClass & rules = Rules();
-	std::vector<std::string> infantry;
-	std::vector<std::string> buildings;
-	Pending::Handler i(0x524CB0, [&](char const * name) -> InfantryTypeClass * {
-		infantry.push_back(name);
-		return nullptr;
-	});
-	Pending::Handler b(0x4653C0, [&](char const * name) -> BuildingTypeClass * {
-		buildings.push_back(name);
-		return nullptr;
-	});
+	// InfantryTypeClass::FindOrAllocate (0x524CB0) and
+	// BuildingTypeClass::FindOrAllocate (0x4653C0) are converted (wave 15a):
+	// the types are made (while a class is still abstract GameNew makes
+	// none, the out-of-memory answer).
+	int const infantry = InfantryTypeClass::Array.Count;
+	int const buildings = BuildingTypeClass::Array.Count;
 	int const countries = HouseTypeClass::Array.Count;
 	int const overlays = OverlayTypeClass::Array.Count;
 	CCINIClass empty;
 	Check("forwarded lists: none, false", !rules.Read_InfantryTypes(&empty) && !rules.Read_Countries(&empty)
-		&& !rules.Read_BuildingTypes(&empty) && !rules.Read_OverlayTypes(&empty) && infantry.empty()
-		&& buildings.empty() && HouseTypeClass::Array.Count == countries
-		&& OverlayTypeClass::Array.Count == overlays);
+		&& !rules.Read_BuildingTypes(&empty) && !rules.Read_OverlayTypes(&empty)
+		&& InfantryTypeClass::Array.Count == infantry && BuildingTypeClass::Array.Count == buildings
+		&& HouseTypeClass::Array.Count == countries && OverlayTypeClass::Array.Count == overlays);
 	CCINIClass ini;
-	List(ini, "InfantryTypes", {"E1", "", "E2"});
+	List(ini, "InfantryTypes", {"W14UE1", "", "W14UE2", "w14ue1"});
 	List(ini, "Countries", {"W14UAmericans", "none", "w14uamericans"});
-	List(ini, "BuildingTypes", {"GAPOWR", "NAPOWR"});
+	List(ini, "BuildingTypes", {"W14UGAPOWR", "W14UNAPOWR", "<none>"});
 	List(ini, "OverlayTypes", {"W14UGasand", "", "W14UGem"});
-	Check("infantry", rules.Read_InfantryTypes(&ini) && infantry == std::vector<std::string>{"E1", "E2"});
+	int const madeInfantry = GameNewWorks<InfantryTypeClass> ? 2 : 0;
+	Check("infantry", rules.Read_InfantryTypes(&ini) && InfantryTypeClass::Array.Count == infantry + madeInfantry
+		&& (madeInfantry == 0 || (Named(InfantryTypeClass::Array.Items[infantry], "W14UE1")
+			&& Named(InfantryTypeClass::Array.Items[infantry + 1], "W14UE2"))));
 	// One country made: "none" is no type, the third the first again.
 	Check("countries", rules.Read_Countries(&ini) && HouseTypeClass::Array.Count == countries + 1
 		&& Named(HouseTypeClass::Array.Items[countries], "W14UAmericans"));
-	Check("buildings", rules.Read_BuildingTypes(&ini) && buildings == std::vector<std::string>{"GAPOWR", "NAPOWR"});
+	int const madeBuildings = GameNewWorks<BuildingTypeClass> ? 2 : 0;
+	Check("buildings", rules.Read_BuildingTypes(&ini) && BuildingTypeClass::Array.Count == buildings + madeBuildings
+		&& (madeBuildings == 0 || (Named(BuildingTypeClass::Array.Items[buildings], "W14UGAPOWR")
+			&& Named(BuildingTypeClass::Array.Items[buildings + 1], "W14UNAPOWR"))));
 	// Two overlays made in order; the empty value is skipped.
 	Check("overlays", rules.Read_OverlayTypes(&ini) && OverlayTypeClass::Array.Count == overlays + 2
 		&& Named(OverlayTypeClass::Array.Items[overlays], "W14UGasand")
@@ -205,15 +209,13 @@ void TestForwardedLists()
 void TestSpecialWeapons()
 {
 	RulesClass & rules = Rules();
-	std::vector<WarheadTypeClass *> loaded;
-	Pending::Handler load(0x75D3A0, [&](WarheadTypeClass * self, INIClass *) {
-		loaded.push_back(self);
-		return true;
-	});
-	CCINIClass empty;
-	Check("special weapons: no section", !rules.Read_SpecialWeapons(&empty) && loaded.empty());
-
+	// WarheadTypeClass::LoadFromINI (0x75D3A0) is converted (wave 15a): the
+	// warheads' own sections set InfDeath, which shows each was read.
 	WarheadTypeClass * const kept = WarheadTypeClass::FindOrAllocate("W14UKept");
+	kept->InfDeath = 7;
+	CCINIClass empty;
+	Check("special weapons: no section", !rules.Read_SpecialWeapons(&empty) && kept->InfDeath == 7);
+
 	BulletTypeClass * const keptBullet = BulletTypeClass::FindOrAllocate("W14UKeptB");
 	rules.NukeWarhead = kept;
 	rules.MutateWarhead = kept;
@@ -226,6 +228,9 @@ void TestSpecialWeapons()
 	ini.WriteString("SpecialWeapons", "EMPulseWarhead", "none");
 	ini.WriteString("SpecialWeapons", "EMPulseProjectile", "W14UEmpP");
 	ini.WriteString("SpecialWeapons", "MutateWarhead", "");
+	ini.WriteString("W14UKept", "InfDeath", "21");
+	ini.WriteString("W14UNukeWH", "InfDeath", "22");
+	ini.WriteString("W14UMutX", "InfDeath", "23");
 	Check("special weapons: true", rules.Read_SpecialWeapons(&ini));
 	Check("special weapons: NukeWarhead", Named(rules.NukeWarhead, "W14UNukeWH"));
 	Check("special weapons: NukeProjectile a bullet", Named(rules.NukeProjectile, "W14UNukeP")
@@ -235,11 +240,9 @@ void TestSpecialWeapons()
 	Check("special weapons: MutateExplosionWarhead", Named(rules.MutateExplosionWarhead, "W14UMutX"));
 	Check("special weapons: none clears", rules.EMPulseWarhead == nullptr);
 	Check("special weapons: EMPulseProjectile a bullet", Named(rules.EMPulseProjectile, "W14UEmpP"));
-	bool inOrder = static_cast<int>(loaded.size()) == WarheadTypeClass::Array.Count;
-	for (std::size_t n = 0; inOrder && n < loaded.size(); ++n) {
-		inOrder = loaded[n] == WarheadTypeClass::Array.Items[n];
-	}
-	Check("special weapons: every warhead read its section, in order", inOrder);
+	// Every warhead reads its section, those made by the keys too.
+	Check("special weapons: every warhead read its section", kept->InfDeath == 21
+		&& rules.NukeWarhead->InfDeath == 22 && rules.MutateExplosionWarhead->InfDeath == 23);
 }
 
 void TestRadiation()
@@ -282,6 +285,7 @@ void TestRadiation()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestLookUps();
 	TestOwnLists();
 	TestForwardedLists();

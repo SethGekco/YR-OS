@@ -9,6 +9,7 @@
 // change is TechnoClass's body on a soldier in limbo (as in
 // w11a_owner_test).
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -326,6 +327,7 @@ void TestGetImage(Houses & h)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	{

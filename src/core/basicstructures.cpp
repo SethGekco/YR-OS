@@ -56,6 +56,14 @@ Vector3D<int> operator-(Vector3D<int> const & left, Vector3D<int> const & right)
 	return Vector3D<int>(left.X - right.X, left.Y - right.Y, left.Z - right.Z);
 }
 
+// gamemd 0x6CE240 CoordStruct::operator+(CoordStruct const &) const
+Vector3D<int> operator+(Vector3D<int> const & left, Vector3D<int> const & right)
+{
+	// A thiscall with a hidden result: the argument's X plus this X, then
+	// Y, then Z.
+	return Vector3D<int>(right.X + left.X, right.Y + left.Y, right.Z + left.Z);
+}
+
 // gamemd 0x4C1B50 Point2D::Magnitude() const (?)
 int Magnitude(Point2D const & point)
 {

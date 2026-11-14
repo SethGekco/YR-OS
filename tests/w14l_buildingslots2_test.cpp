@@ -12,6 +12,7 @@
 // scenario's Randomizer gives the expected draw. The gate sounds are not
 // observed (the sounds are off here).
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -383,6 +384,7 @@ void TestMissionOpen()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	world = &theWorld;
 	me = new HouseClass; // never deleted

@@ -29,6 +29,7 @@
 #include "trigger/tactionclass.h"
 #include "trigger/teventclass.h"
 #include "trigger/triggerclass.h"
+#include "w15a_cellmap.h"
 
 #include <cstdio>
 #include <vector>
@@ -87,7 +88,9 @@ int main()
 
 	// RadSiteClass / TemporalClass: only the base's words.
 	{
-		static RadSiteClass site;
+		// Its destructor clears its base cell's site: a map of empty cells.
+		W15aMap::NoCells map;
+		RadSiteClass site;
 		CRCEngine got;
 		static_cast<AbstractClass const &>(site).ComputeCRC(got);
 		CRCEngine want;

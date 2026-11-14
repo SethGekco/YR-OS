@@ -6,6 +6,7 @@
 // one of wave 10a; the object stands in cell (5, 5), whose sensor counts
 // the cases set.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -172,6 +173,7 @@ void TestCloaking()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	static Fixture fixture;
 	fx = &fixture;

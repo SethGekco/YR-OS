@@ -11,6 +11,7 @@
 // (Get/SetLastFlightMapCoords), 0x4D3710 (SetSpeedPercentage). Expected
 // states worked out by hand from the pseudocode and disassembly.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -81,6 +82,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// QueueNavigationList
 	{
 		TestFoot foot;

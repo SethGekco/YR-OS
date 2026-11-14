@@ -8,6 +8,7 @@
 // VERIFIES 0x70E5A0
 // VERIFIES 0x70E920
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "airstrike/airstrikeclass.h"
 #include "game/globals.h"
@@ -219,6 +220,7 @@ void TestAirstrike(ScenarioClass & scenario)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static ScenarioClass scenario;
 	ScenarioClass * const oldScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;

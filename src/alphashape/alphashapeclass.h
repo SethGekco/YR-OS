@@ -64,4 +64,43 @@ public:
 	// constructor call (the flag at 0x89A134). Named by behavior.
 	static unsigned char BlendTable[0x10000];
 	static bool BlendTableBuilt;
+
+	// The constructor the class factory (0x6C6110) makes a shape to load
+	// into with: no object, an empty rectangle and no image; it registers
+	// in the same two lists and builds the blend table like the other one.
+	AlphaShapeClass();
+
+	// (?) Builds the blend table when it is not built yet, then deletes
+	// every shape whose object went away (IsObjectGone), from the last to
+	// the first. Called once a frame by LogicClass::Update.
+	static void DeleteOrphans();
+
+	// (?) Shades every shape whose object is still there into the alpha
+	// buffer, but only inside the 60 by 30 cell diamond whose top-left is
+	// `where` and inside `bounds` (both in screen pixels). Each shape's
+	// rectangle is placed on the screen (less TacticalClass::TacticalPos,
+	// plus the view's corner) and cut by `bounds` and by the 60 by 30 box;
+	// the pixels of its image's frame 0 that fall in the cut blend each
+	// covered buffer word through BlendTable (image byte << 8 | word),
+	// where CellMask is not blank. Quirks kept: the mask starts at the
+	// cut's corner and steps 60 less the cut's width a row, while the
+	// pixels start where the image begins inside the cut, so an image that
+	// does not cover the whole cut reads the mask shifted; the buffer is
+	// addressed at the cut's x without taking off the view's x. The
+	// __fastcall caller is the tactical view's cell redraw (0x6D3660).
+	static void DrawIntoCell(Point2D const & where, RectangleStruct const & bounds);
+
+	// (?) Shades every shape, orphaned or not, into `area` of the alpha
+	// buffer (screen pixels), unmasked: as DrawIntoCell without the cell
+	// box, the buffer addressed at the cut less the view's corner. A shape
+	// without an image (one loaded from a saved game) takes its object's
+	// type's AlphaImage first. The rows end at the bottom of `area` or of
+	// the image, the columns at the right of `area` or of the image. The
+	// caller is the tactical view's area redraw (0x6D71E0).
+	static void DrawIntoArea(RectangleStruct const & area);
+
+	// The 60 by 30 cell diamond at 0x7E2B20, a row of 60 bytes after
+	// another: ' ' outside the diamond, 0xDB (here '#') inside; only the
+	// blanks are tested.
+	static char const CellMask[30 * 60 + 1];
 };

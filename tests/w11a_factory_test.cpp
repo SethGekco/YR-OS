@@ -10,6 +10,7 @@
 // out below with the chopped products spelled out.
 //
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
@@ -771,6 +772,7 @@ void TestBeginProduction()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass theRules;
 	rulesPointer = &theRules;
 	RulesClass::Instance = &theRules;

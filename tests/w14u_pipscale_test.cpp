@@ -12,13 +12,15 @@
 // still loaded, 14 for none); the self-heal sign (PIPS frame 13 or 20 at
 // (+38, -32) for a vehicle, (+19, -35) for an infantry, darkened in the
 // first 6 frames of the heal period while hurt); the group digit in a
-// black box outlined in the owner's colour, printed through 0x4A66D0.
+// black box outlined in the owner's colour, printed through 0x4A66D0
+// (converted, wave 15a: read back off the surface's pixels).
 // The draws go through the converted CC_Draw_Shape onto a 2-byte surface
 // with recorder blitters; each frame of a test shape is one pixel at its
 // own place in the shape's data, so a run's source names the shape and
 // frame and its destination the point.
 // VERIFIES 0x709A90
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "bitfont/bitfont.h"
 #include "building/buildingclass.h"
@@ -34,11 +36,12 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "spawn/spawnmanagerclass.h"
 #include "types/weapontypeclass.h"
 #include "ui/shapebuttonclass.h"
+#include "w15a_ownedfont.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <vector>
 
@@ -188,9 +191,10 @@ struct Palette
 	int DarkIndex = 0;
 };
 
-// The font: every digit 7 wide; lines 12 high.
+// The font: every digit 7 wide and 3 high, a box whose middle row holds
+// the digit's value in its pixels 1 to 4 (bit 0 leftmost); lines 12 high.
 std::vector<unsigned short> symbols(0x10000, 0);
-unsigned char bitmaps[4] = {7, 0xFE, 0x82, 0xFE};
+unsigned char bitmaps[10 * 4] = {};
 BitFont::InternalData fontData{};
 
 void MakeFont(BitFont & font)
@@ -199,49 +203,63 @@ void MakeFont(BitFont & font)
 	fontData.FontHeight = 3;
 	fontData.SymbolTable = symbols.data();
 	fontData.Bitmaps = bitmaps;
-	for (char16_t c = u'0'; c <= u'9'; ++c) {
-		symbols[c] = 1;
+	for (int d = 0; d < 10; ++d) {
+		symbols[static_cast<std::size_t>(u'0' + d)] = static_cast<unsigned short>(d + 1);
+		unsigned char * const glyph = &bitmaps[d * 4];
+		glyph[0] = 7;
+		glyph[1] = 0xFE;
+		glyph[2] = static_cast<unsigned char>(0x82 | (d & 1) << 6 | (d & 2) << 4 | (d & 4) << 2 | (d & 8));
+		glyph[3] = 0xFE;
 	}
-	font.InternalPTR = &fontData;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, fontData, sizeof bitmaps);
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 12;
 	font.TabWidth = 8;
 	font.CharSpacing = 1;
 }
 
-// The group digit's print (0x4A66D0), recorded.
-struct Print
-{
-	WideChar Text[4];
-	Surface * Target;
-	RectangleStruct const * Rect;
-	Point2D Position;
-	unsigned Color;
-	unsigned BackColor;
-	unsigned Style;
-	int Scheme;
-	bool Unknown;
-};
-std::vector<Print> prints;
+// The group digit, printed (0x4A66D0) into the surface's pixels; Draw
+// fills them with Blank first (black ink is 0).
+constexpr unsigned short Blank = 0xBEEF;
 
-Point2D * RecordPrint(Point2D * result, WideChar const * text, Surface * surface, RectangleStruct const * rect,
-	Point2D const * position, unsigned color, unsigned backColor, unsigned style, int scheme, bool unknown)
+unsigned short PixelAt(int x, int y)
 {
-	Print print{};
-	for (int i = 0; i < 3 && text[i] != 0; ++i) {
-		print.Text[i] = text[i];
+	return static_cast<unsigned short const *>(screen->Buffer.Block)[y * Side + x];
+}
+
+// The digit whose box has its top left at (x, y), drawn in `color`; -1
+// when there is no whole box in that colour there.
+int DigitAt(int x, int y, unsigned color)
+{
+	unsigned short const ink = static_cast<unsigned short>(color);
+	for (int i = 0; i < 7; ++i) {
+		if (PixelAt(x + i, y) != ink || PixelAt(x + i, y + 2) != ink) {
+			return -1;
+		}
 	}
-	print.Target = surface;
-	print.Rect = rect;
-	print.Position = *position;
-	print.Color = color;
-	print.BackColor = backColor;
-	print.Style = style;
-	print.Scheme = scheme;
-	print.Unknown = unknown;
-	prints.push_back(print);
-	*result = *position;
-	return result;
+	if (PixelAt(x, y + 1) != ink || PixelAt(x + 6, y + 1) != ink) {
+		return -1;
+	}
+	int digit = 0;
+	for (int bit = 0; bit < 4; ++bit) {
+		if (PixelAt(x + 1 + bit, y + 1) == ink) {
+			digit |= 1 << bit;
+		}
+	}
+	return digit;
+}
+
+// Whether nothing was printed (the pixels all Blank, as Draw left them).
+bool NothingPrinted()
+{
+	unsigned short const * const pixels = static_cast<unsigned short const *>(screen->Buffer.Block);
+	for (int i = 0; i < Side * Side; ++i) {
+		if (pixels[i] != Blank) {
+			return false;
+		}
+	}
+	return true;
 }
 
 bool Same(RectangleStruct const & a, RectangleStruct const & b)
@@ -269,27 +287,13 @@ bool Row(std::size_t from, int shape, std::vector<int> const & frames, int x, in
 	return true;
 }
 
-// InfantryTypeClass +0xE00 (OccupyPip) belongs to the middle range: while it
-// is not declared the conversion shows an occupant as frame 0.
-template<class T>
-int SetOccupyPip(T & type, int value)
-{
-	if constexpr (requires { type.OccupyPip; }) {
-		type.OccupyPip = value;
-		return value;
-	} else {
-		(void)type;
-		(void)value;
-		return 0;
-	}
-}
-
 RectangleStruct const whole{0, 0, Side, Side};
 
 void Draw(TechnoClass const & techno, Point2D const & location, RectangleStruct const * bounds = &whole)
 {
 	pips.clear();
-	prints.clear();
+	unsigned short * const pixels = static_cast<unsigned short *>(screen->Buffer.Block);
+	std::fill(pixels, pixels + Side * Side, Blank);
 	screen->Boxes.clear();
 	Point2D const original{location.X + 10, location.Y - 10};
 	techno.TechnoClass::DrawPipScalePips(&location, &original, bounds);
@@ -333,7 +337,8 @@ void TestSpawnsAndOccupants(HouseClass & house)
 	buildingType.MaxNumberOccupants = 3;
 	buildingType.ShowOccupantPips = true;
 	static InfantryTypeClass occupantType;
-	int const occupied = SetOccupyPip(occupantType, 7);
+	occupantType.OccupyPip = 7; // +0xE00
+	int const occupied = 7;
 	FakeInfantry occupant;
 	occupant.Type = &occupantType;
 	FakeBuilding building;
@@ -457,14 +462,15 @@ void TestCargo(HouseClass & house)
 	house.UnitsSelfHeal = 1;
 	unit.Group = 3;
 	Draw(unit, Point2D{20, 40});
-	Check("cargo too large: nothing", pips.empty() && prints.empty() && screen->Boxes.empty());
+	Check("cargo too large: nothing", pips.empty() && NothingPrinted() && screen->Boxes.empty());
 	// Exactly full (size 4: two infantry and a vehicle) still draws.
 	FakeInfantry rider2;
 	rider2.Type = &riderType;
 	car.NextObject = &rider2;
 	Draw(unit, Point2D{20, 40});
 	Check("cargo exactly full: drawn, then the rest", pips.size() == 5 && Row(0, 1, {2, 5, 3, 2}, 15, 40, 4, 0)
-		&& Is(pips[4], 0, 20, 15 + 38, 40 - 32) && prints.size() == 1);
+		&& Is(pips[4], 0, 20, 15 + 38, 40 - 32)
+		&& DigitAt(16, 4, Drawing::RGB_To_Int(house.Color.R, house.Color.G, house.Color.B)) == 4);
 	house.UnitsSelfHeal = 0;
 	unit.Group = -1;
 	unit.Passengers.FirstPassenger = nullptr;
@@ -668,28 +674,28 @@ void TestGroup(HouseClass & house, BitFont & font)
 	Check("group: the box filled black, outlined in the owner's colour", screen->Boxes.size() == 2
 		&& Same(screen->Boxes[0].Rect, box) && screen->Boxes[0].Color == 0 && !screen->Boxes[0].Outline
 		&& Same(screen->Boxes[1].Rect, box) && screen->Boxes[1].Color == color && screen->Boxes[1].Outline);
-	Check("group: printed", prints.size() == 1 && prints[0].Text[0] == u'3' && prints[0].Text[1] == 0
-		&& prints[0].Target == screen && prints[0].Rect == &whole && prints[0].Position == Point2D{16, 4}
-		&& prints[0].Color == color && prints[0].BackColor == 0 && prints[0].Style == 0x49
-		&& prints[0].Scheme == -1 && prints[0].Unknown);
+	// Printed at (16, 4) of the bounds, in the owner's colour (scheme -1),
+	// one digit (the pixel after the box is clear).
+	Check("group: printed", DigitAt(16, 4, color) == 3 && PixelAt(24, 4) == Blank && PixelAt(15, 4) == Blank);
 	// Group 9 shows "0".
 	unit.Group = 9;
 	Draw(unit, Point2D{20, 40});
-	Check("group 9: 0", prints.size() == 1 && prints[0].Text[0] == u'0');
+	Check("group 9: 0", DigitAt(16, 4, color) == 0);
 	// Groups 10 and -1: nothing.
 	unit.Group = 10;
 	Draw(unit, Point2D{20, 40});
-	Check("group 10: nothing", prints.empty() && screen->Boxes.empty());
+	Check("group 10: nothing", NothingPrinted() && screen->Boxes.empty());
 	unit.Group = -1;
 	Draw(unit, Point2D{20, 40});
-	Check("no group: nothing", prints.empty() && screen->Boxes.empty());
+	Check("no group: nothing", NothingPrinted() && screen->Boxes.empty());
 	// The box cut to the bounds before it is widened: bounds from x 15.
 	unit.Group = 0;
 	RectangleStruct const cut{15, 0, 100, 100};
 	Draw(unit, Point2D{20, 40}, &cut);
 	RectangleStruct const cutBox{14, 6, width + 4 - 1 + 1, 8};
+	// The print is given the bounds: (16, 4) of them is (31, 4).
 	Check("group: the box cut, then widened", screen->Boxes.size() == 2 && Same(screen->Boxes[0].Rect, cutBox)
-		&& prints.size() == 1 && prints[0].Text[0] == u'1' && prints[0].Rect == &cut);
+		&& DigitAt(31, 4, color) == 1 && DigitAt(16, 4, color) == -1);
 	// An infantry's is 3 higher, and its row starts 11 further right (the
 	// digit does not move right).
 	static InfantryTypeClass infantryType;
@@ -700,8 +706,7 @@ void TestGroup(HouseClass & house, BitFont & font)
 	soldier.Health = 100;
 	soldier.Group = 4;
 	Draw(soldier, Point2D{20, 40});
-	Check("infantry group: 3 higher", prints.size() == 1 && prints[0].Text[0] == u'5'
-		&& prints[0].Position == Point2D{16, 1});
+	Check("infantry group: 3 higher", DigitAt(16, 1, color) == 5);
 	// A building's at the same place as a vehicle's.
 	static BuildingTypeClass buildingType;
 	buildingType.Strength = 100;
@@ -711,8 +716,7 @@ void TestGroup(HouseClass & house, BitFont & font)
 	building.Health = 100;
 	building.Group = 1;
 	Draw(building, Point2D{20, 40});
-	Check("building group", pips.empty() && prints.size() == 1 && prints[0].Text[0] == u'2'
-		&& prints[0].Position == Point2D{16, 4});
+	Check("building group", pips.empty() && DigitAt(16, 4, color) == 2);
 	Retire(building);
 }
 
@@ -720,6 +724,7 @@ void TestGroup(HouseClass & house, BitFont & font)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	static TestSurface surface;
 	screen = &surface;
@@ -736,7 +741,6 @@ int main()
 	MakeFont(font);
 	BitFont * const savedFont = BitFont::Instance;
 	BitFont::Instance = &font;
-	Pending::Handler print(0x4A66D0, &RecordPrint);
 
 	static HouseClass house;
 

@@ -205,6 +205,7 @@ public:
 	// classes hold the shared return-zero stub 0x4C9150 here as well; 0 is
 	// what it answers (not pure, so that a class whose Size is not converted
 	// yet stays instantiable).
+	// gamemd 0x4C9150 AbstractClass::Size() const
 	virtual int Size() const { return 0; }
 
 	// Slot 13 (+0x34): feeds what decides the game's synchronization

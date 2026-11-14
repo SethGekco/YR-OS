@@ -17,6 +17,7 @@
 // that index, halved beside it and quartered at the corners; a cell's
 // coordinates are its centre (x * 256 + 128).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "cell/cellclass.h"
 #include "housetype/housetypeclass.h"
@@ -319,6 +320,7 @@ void TestCountryInterfaces()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestAdjustThreats();
 	TestRespawnStartingForces();
 	TestStorageAndCounts();

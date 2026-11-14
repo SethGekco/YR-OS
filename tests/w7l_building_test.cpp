@@ -8,6 +8,7 @@
 // generic name of "w7l_bts.tmp" is the same name with 'G' as its second
 // character, "wGl_bts.tmp".
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -47,6 +48,7 @@ void WriteFile(char const * name, unsigned char const * bytes, int count)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// FirstActiveSWIdx / SecondActiveSWIdx
 	{
 		static HouseClass house;

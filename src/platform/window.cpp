@@ -23,6 +23,13 @@ bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove)
 	return PeekMessageHandler != nullptr && PeekMessageHandler(message, first, last, remove);
 }
 
+int (*PeekWindowMessageHandler)(Message * message, void * window, unsigned first, unsigned last, unsigned remove) = nullptr;
+
+int Peek_Window_Message(Message * message, void * window, unsigned first, unsigned last, unsigned remove)
+{
+	return PeekWindowMessageHandler != nullptr ? PeekWindowMessageHandler(message, window, first, last, remove) : 0;
+}
+
 void * (*CreateMutexHandler)(char const * name, unsigned * lastError) = nullptr;
 void * (*OpenEventHandler)(char const * name) = nullptr;
 bool (*SetEventHandler)(void * event) = nullptr;

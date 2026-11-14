@@ -6,6 +6,7 @@
 // The fakes answer slot 36 with "Fake", so the body is called by its
 // qualified name; the CSF table is three labels set up here.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "house/houseclass.h"
 #include "map/mapclass.h"
@@ -187,6 +188,7 @@ void TestUIName()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 	TestUIName();

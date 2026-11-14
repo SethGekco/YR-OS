@@ -31,6 +31,7 @@
 // EnterTunnel 35, NoEnterTunnel 36, PatrolWaypoint 51, Detonate 55,
 // AttackSupport 59.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "bomb/bombclass.h"
 #include "building/buildingclass.h"
@@ -1372,6 +1373,7 @@ void TestUnitObject()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	me = new HouseClass;   // never deleted
 	enemy = new HouseClass; // never deleted

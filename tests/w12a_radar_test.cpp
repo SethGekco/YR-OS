@@ -7,10 +7,10 @@
 // world); the visible rectangle the map layer leaves, the 16-bit sums and
 // the empty walk by hand. The radar's pictures (0x654650) are converted
 // since wave 13b (w13u_radar_test pins them); the picture maker they call
-// first (0x6547C0, a pending seam) records the radar and what was set
-// before it ran; the foundation layout after it (0x6563B0, converted in
-// wave 14b) is seen in FoundationTypePixels (at scale 0 one pixel for the
-// 1 x 1 shape).
+// (0x6547C0) is converted since wave 15g and colours the cells through
+// CellClass::GetRadarColors (0x47C060, a pending seam), whose handler
+// records what was set before it ran; the foundation layout after it
+// (0x6563B0, converted in wave 14b) is seen in FoundationTypePixels.
 #include "w10a_world.h"
 
 #include "radar/radarclass.h"
@@ -72,19 +72,22 @@ int main()
 	FakeTechno second(AbstractType::Unit);
 	first.IsRadarTracked = true;
 	second.IsRadarTracked = true;
-	int pictures = 0;
+	// The picture maker (0x6547C0) is converted since wave 15g; it colours
+	// the cells of the picture through CellClass::GetRadarColors (0x47C060,
+	// a pending seam): the first colouring records what was set before.
+	int coloured = 0;
 	bool setBefore = false;
 	bool trackedDuring = false;
 	RadarClass::TrackTable * tableDuring = nullptr;
-	Pending::Handler made(0x6547C0, [&](RadarClass * self, RectangleStruct * result, RectangleStruct * rect,
-		RectangleStruct * area, bool fill) {
-		++pictures;
-		setBefore = self == &radar && self->unknown_1498 == 13 && rect == &self->unknown_rect_149C && area == rect
-			&& fill && self->unknown_rect_149C.Width == 8;
-		trackedDuring = first.IsRadarTracked && second.IsRadarTracked;
-		tableDuring = self->unknown_1258;
-		self->unknown_1220 = new BSurface(8, 8);
-		return result;
+	Pending::Handler colours(0x47C060, [&](CellClass *, ColorStruct * left, ColorStruct * right) {
+		if (coloured++ == 0) {
+			setBefore = radar.unknown_1498 == 13 && radar.unknown_rect_149C.X == 0 && radar.unknown_rect_149C.Y == 0
+				&& radar.unknown_rect_149C.Width == 8 && radar.unknown_1220 == nullptr;
+			trackedDuring = first.IsRadarTracked && second.IsRadarTracked;
+			tableDuring = radar.unknown_1258;
+		}
+		*left = ColorStruct{1, 2, 3};
+		*right = ColorStruct{4, 5, 6};
 	});
 	radar.RadarSizeFactor = 0.0f;
 	radar.FoundationTypePixels[0].AddItem(Point2D{9, 9});
@@ -103,15 +106,32 @@ int main()
 	Check("reset: every bucket empty", empty);
 	Check("reset: the map's own visible rectangle given to SetVisibleRect", radar.unknown_1490 == 3
 		&& radar.unknown_1494 == 3 && map.VisibleRect.Width == 4);
-	Check("reset: the pictures made once, after the table and the rectangle", pictures == 1 && setBefore
-		&& tableDuring == table && radar.FoundationTypePixels[0].Count == 1 && radar.FoundationTypePixels[0].Items[0].X == 0);
+	Check("reset: the pictures made after the table and the rectangle", setBefore && tableDuring == table);
+	// The cells coloured: x + y from 13 (unknown_1498) to 22 (10 rows) and
+	// x - y from -4 to 4 (columns -1 .. 7 of the 8 wide rectangle, a cell
+	// two wide), within the 16 x 16 world: 45 by a Python count.
+	CheckIs("reset: the cells under the picture coloured once each", coloured, 45);
+	// The 8 x 10 rectangle: 140 / 8 = 17.5 makes it 175 high (108 or more),
+	// so the scale is 108 / 10 = 10.8f, the picture 8 * 10.8 = 86.4 -> 86
+	// wide and 108 high, centred across: (140 - 86) / 2 = 27 (by hand).
+	Check("reset: the picture 86 x 108", radar.unknown_1220 != nullptr && radar.unknown_1220->GetWidth() == 86
+		&& radar.unknown_1220->GetHeight() == 108);
+	// 108 / 10 chopped to a float (the x87 rounds toward zero): 0x1.599998p+3,
+	// one step below the nearest float 0x1.59999ap+3.
+	Check("reset: the scale 108 / 10, chopped", radar.RadarSizeFactor == 0x1.599998p+3f);
+	Check("reset: the picture's rectangle centred", radar.unknown_rect_149C.X == 27 && radar.unknown_rect_149C.Y == 0
+		&& radar.unknown_rect_149C.Width == 86 && radar.unknown_rect_149C.Height == 108);
+	// The 1 x 1 foundation at that scale: a side of 10.8 + 0.5 -> 11, the
+	// diamond of 21 rows, 121 + 100 = 221 pixels, the first (0, 0) (by hand).
+	Check("reset: the foundation layout redone at the new scale", radar.FoundationTypePixels[0].Count == 221
+		&& radar.FoundationTypePixels[0].Items[0].X == 0 && radar.FoundationTypePixels[0].Items[0].Y == 0);
 	Check("reset: the technos still tracked while the pictures were made", trackedDuring);
 	Check("reset: no techno tracked any more", !first.IsRadarTracked && !second.IsRadarTracked);
 
 	// Done twice: the first fresh table is freed and replaced.
 	radar.sub_655990();
-	Check("reset again: a fresh table", radar.unknown_1258 != nullptr && radar.unknown_1258->BucketCount == 256
-		&& pictures == 2);
+	Check("reset again: a fresh table", radar.unknown_1258 != nullptr && radar.unknown_1258->BucketCount == 256);
+	CheckIs("reset again: the cells coloured anew", coloured, 90);
 
 	delete[] radar.unknown_1258->Buckets;
 	delete radar.unknown_1258;
@@ -120,6 +140,10 @@ int main()
 	radar.unknown_1220 = nullptr;
 	delete radar.unknown_121C;
 	radar.unknown_121C = nullptr;
+	::operator delete(radar.unknown_123C);
+	radar.unknown_123C = nullptr;
+	::operator delete(radar.unknown_1274);
+	radar.unknown_1274 = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

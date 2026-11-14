@@ -108,6 +108,21 @@ ObjectClass * AircraftTypeClass::CreateObject(HouseClass * owner)
 	return GameNew<AircraftClass>(this, owner); // operator new(0x6D8), 0x413D20
 }
 
+// gamemd 0x41CFE0 AircraftTypeClass::~AircraftTypeClass() (deleting)
+AircraftTypeClass::~AircraftTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's search (its slot 4) and DynamicVectorClass::RemoveItem
+	// inlined (0xA8B218).
+	AircraftTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// TechnoTypeClass::~TechnoTypeClass (0x711AE0) follows; the block is
+	// freed when bit 0 of the argument is set.
+}
+
 // gamemd 0x41CEF0 AircraftTypeClass::FindOrAllocate(char const *)
 AircraftTypeClass * AircraftTypeClass::FindOrAllocate(char const * name)
 {
@@ -171,6 +186,7 @@ template AircraftTypeClass * VectorClass<AircraftTypeClass *>::GetItem(int) cons
 // gamemd 0x512B80 VectorClass<AircraftTypeClass const *>::~VectorClass() (deleting)
 // gamemd 0x5135C0 DynamicVectorClass<AircraftTypeClass const *>::~DynamicVectorClass() (deleting)
 // gamemd 0x512A90 TypeList<AircraftTypeClass const *>::~TypeList() (deleting)
+// gamemd 0x67A000 VectorClass<AircraftTypeClass const *>::~VectorClass() (complete object)
 template VectorClass<AircraftTypeClass const *>::~VectorClass();
 // gamemd 0x5133E0 VectorClass<AircraftTypeClass const *>::operator==(VectorClass<AircraftTypeClass const *> const &) const
 template bool VectorClass<AircraftTypeClass const *>::operator==(VectorClass<AircraftTypeClass const *> const &) const;
@@ -181,3 +197,38 @@ template int VectorClass<AircraftTypeClass const *>::FindItemIndex(AircraftTypeC
 template int VectorClass<AircraftTypeClass const *>::GetItemIndex(AircraftTypeClass const * const *) const;
 // gamemd 0x5129E0 VectorClass<AircraftTypeClass const *>::GetItem(int) const
 template AircraftTypeClass const * VectorClass<AircraftTypeClass const *>::GetItem(int) const;
+
+// The ones RulesClass::Read_General uses for its aircraft lists (wave 15a):
+// each body equals the reference named in its line (objdump compared by
+// hand, only jump targets and vtables differ). A TypeList is the
+// DynamicVectorClass with one more word at +0x18, which is not modelled:
+// its copy leaves that word unset, its assignment copies it.
+// gamemd 0x513370 VectorClass<AircraftTypeClass const *>::operator=(VectorClass<AircraftTypeClass const *> const &) (as 0x478720)
+template VectorClass<AircraftTypeClass const *> & VectorClass<AircraftTypeClass const *>::operator=(VectorClass<AircraftTypeClass const *> const &);
+// gamemd 0x67A210 TypeList<AircraftTypeClass const *>::operator=(TypeList<AircraftTypeClass const *> const &) (as 0x67A110)
+template DynamicVectorClass<AircraftTypeClass const *> & DynamicVectorClass<AircraftTypeClass const *>::operator=(DynamicVectorClass<AircraftTypeClass const *> const &);
+
+#include "platform/com.h"
+
+// gamemd 0x41CE90 AircraftTypeClass::Save(IStream *, BOOL)
+long AircraftTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
+	return static_cast<int>(result) < 0 ? result : 0;
+}
+
+#include "swizzle/swizzlemanagerclass.h"
+
+// gamemd 0x41CE20 AircraftTypeClass::Load(IStream *)
+long AircraftTypeClass::Load(IStream * stream)
+{
+	long const result = TechnoTypeClass::Load(stream); // 0x7162F0
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	ConstructNoInit(); // 0x711840, then the four vtable words
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Trailer)); // 0xB0C110, 0x6CF240; +0xE00
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	return 0;
+}

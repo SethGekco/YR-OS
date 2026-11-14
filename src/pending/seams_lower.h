@@ -28,16 +28,7 @@ class TechnoClass;
 
 namespace Seam {
 
-// 0x65E850 (?) a free __fastcall (house in ECX, type index in EDX, seven
-// stack arguments, `ret 0x1C`): `count` aircraft of
-// AircraftTypeClass::Array[aircraftType] are made for `house` with
-// `mission`, `target` and `destination`, carrying `passengerCount`
-// infantry of type `passengerType`, each one marked with and threaded
-// into `airstrike` (FootClass::NextTeamMember from its FirstObject);
-// answers the number made. Named by behavior after the reinforcement code
-// around it. Called by AirstrikeClass::Launch (0x41D860).
-int Create_Air_Reinforcement(HouseClass * house, int aircraftType, int count, Mission mission,
-	AbstractClass * target, AbstractClass * destination, int passengerType, int passengerCount,
-	AirstrikeClass * airstrike);
+// (No seam is open here: 0x65E850 is Reinforcements::Create_Air_Reinforcement
+// since wave 15a.)
 
 } // namespace Seam

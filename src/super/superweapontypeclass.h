@@ -19,9 +19,21 @@ class SuperWeaponTypeClass : public AbstractTypeClass
 {
 public:
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): AbstractClass::Internal_Load (whose failure is the
+	// answer); the UI name resolved again and SidebarImage cleared (the
+	// no-init constructor); WeaponType and AuxBuilding handed to the
+	// swizzle manager; SidebarImage the shape SidebarImageFile names with
+	// ".SHP" (MixFileClass::Retrieve), or XXICON.SHP when there is none. 0.
+	long Load(IStream * stream) override;
+
+	// The saved image of the fields from +0x98 (see
+	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the
+	// gaps zero.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x6CE900 SuperWeaponTypeClass::Size() const
@@ -50,6 +62,11 @@ public:
 	static DynamicVectorClass<SuperWeaponTypeClass *> Array;
 	static SuperWeaponTypeClass **& ArrayItems;  // 0xA8E334
 	static int & ArrayCount;                     // 0xA8E340
+
+	// (?) The index in Array of the type whose ID is `name` (compared
+	// without case); -1 for null or an unknown name. A __fastcall (the name
+	// in ECX); the count is read anew on every step. Named by behavior.
+	static int FindIndex(char const * name);
 
 	// The loading path and the tests (see AbstractTypeClass()): not in
 	// Array.

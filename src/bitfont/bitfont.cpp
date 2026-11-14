@@ -845,6 +845,27 @@ bool BitFont::GetSpacedTextDimension(WideChar const * text, int * width, int * h
 	return GetTextDimension(text, width, height, maxWidth);
 }
 
+// gamemd 0x433940 BitFont::~BitFont()
+// The deleting form (0x434A40, the vtable's one slot; not in the ledger)
+// is the same body and then frees the object, as `delete` does here.
+BitFont::~BitFont()
+{
+	if (DefaultGlyph != nullptr) { // +0x08
+		std::free(DefaultGlyph); // the game's free, 0x7C93E8 (MakeDefaultGlyph mallocs it)
+	}
+	InternalData * const data = InternalPTR; // +0x04
+	if (data != nullptr) {
+		// FreeInternalData's work in line (0x7C8B3D for each).
+		if (data->SymbolTable != nullptr) { // +0x18
+			::operator delete(data->SymbolTable);
+		}
+		if (data->Bitmaps != nullptr) { // +0x1C
+			::operator delete(data->Bitmaps);
+		}
+		::operator delete(data);
+	}
+}
+
 // gamemd 0x433880 BitFont::BitFont(const char*)
 BitFont::BitFont(char const * fileName)
 {

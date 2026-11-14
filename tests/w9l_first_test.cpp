@@ -34,6 +34,7 @@
 // TiberiumClass::SpreadPercentage are set directly (wave 12b: the
 // `requires` guards of wave 9 are satisfied).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "astar/astarclass.h"
 #include "audio/audiocontroller.h"
@@ -56,6 +57,7 @@
 #include "tactical/tacticalclass.h"
 #include "tube/tubeclass.h"
 #include "types/tiberiumclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <cstring>
@@ -767,7 +769,8 @@ void TestFont()
 	symbols[u' '] = 4; bitmaps[3] = 3;
 	symbols[u'W'] = 5; bitmaps[4] = 12;
 	BitFont font;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.LineHeight = 10;
 	font.TabWidth = 8;
@@ -803,7 +806,7 @@ void TestFont()
 	// nothing without one.
 	Check("FitTextLength: an unknown character adds nothing without a default glyph",
 		font.FitTextLength(u"aZZZb", 13, 0, 0) == 5);
-	font.DefaultGlyph = fallback;
+	W15aFont::Glyph(font, fallback, sizeof fallback);
 	Check("FitTextLength: the default glyph's width otherwise", font.FitTextLength(u"aZZZb", 13, 0, 0) == 2);
 
 	BitFont * const savedFont = BitFont::Instance;
@@ -904,6 +907,7 @@ void TestAudio()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	RulesClass::Instance = &TheRules();
 	ScenarioClass::Instance = &TheScenario();
 	CellClass ** const savedItems = MapClass::Instance.CellItems;

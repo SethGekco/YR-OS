@@ -32,6 +32,7 @@ constexpr unsigned DDSCAPS_VIDEOMEMORY = 0x4000;
 // Lock, GetBltStatus and Blt flags.
 constexpr unsigned DDLOCK_WAIT = 0x1;
 constexpr unsigned DDGBS_CANBLT = 0x1;
+constexpr unsigned DDGBS_ISBLTDONE = 0x2;
 constexpr unsigned DDBLT_COLORFILL = 0x400;
 constexpr unsigned DDBLT_WAIT = 0x1000000;
 

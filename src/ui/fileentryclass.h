@@ -4,9 +4,8 @@
 
 // One saved game (or saved map) as the load/save dialog lists it (YRpp
 // LoadOptionsClass.h, FileEntryClass; 0x1BC bytes: the dialog allocates
-// that much, 0x5596F0). Wave 14a, dialog pass: only the layout; the
-// functions that fill it (LoadOptionsClass::GetFileEntry 0x559ED0) come
-// later.
+// that much, 0x5596F0). Wave 14a, dialog pass: the layout;
+// LoadOptionsClass::GetFileEntry (0x559ED0, wave 15a) fills it.
 class FileEntryClass
 {
 public:

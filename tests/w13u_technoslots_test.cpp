@@ -16,6 +16,7 @@
 // VERIFIES 0x6F7660
 // VERIFIES 0x701410
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -280,6 +281,7 @@ void TestFinishRepair(Rig & r)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Rig & rig = *new Rig;
 	TestWeaponRange(rig);

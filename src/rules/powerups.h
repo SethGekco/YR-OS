@@ -28,4 +28,9 @@ extern bool Naval[Count]; // 0x89ECC0
 // Its argument (an amount, a factor).
 extern double Arguments[Count]; // 0x89EC28
 
+// (?) The powerup whose name (Effects) is `name`, compared without case;
+// 0 (Money) for a null name or one no powerup has. A __fastcall (the name
+// in ECX). Named by behavior.
+int FindIndex(char const * name);
+
 } // namespace Powerups

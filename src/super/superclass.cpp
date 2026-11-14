@@ -764,14 +764,588 @@ void SuperClass::CreateChronoAnim(CoordStruct coords)
 	PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
 }
 
-#include "runtime/pending.h"
+#include "aircrafttype/aircrafttypeclass.h"
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "bullet/bulletclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "cell/cellclass.h"
+#include "foot/footclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+#include "parasite/parasiteclass.h"
+#include "radar/radareventclass.h"
+#include "runtime/math.h"
 #include "super/lightningstorm.h"
 #include "super/psydom.h"
+#include "team/reinforcements.h"
+#include "types/weapontypeclass.h"
 
-// pending 0x6CC390 SuperClass::Launch(CellStruct const &, bool)
+namespace {
+
+// The cell and its eight neighbours, the cell first and then from the east
+// round counter-clockwise: the table at 0xB0C038 (to 0xB0C05C) the
+// curtain, the mutator and the chronosphere's warp walk.
+CellStruct const Around[9] = {{0, 0}, {1, 0}, {1, -1}, {0, -1}, {-1, -1}, {-1, 0}, {-1, 1}, {0, 1}, {1, 1}};
+
+CellStruct Offset(CellStruct const & cell, CellStruct const & by)
+{
+	return CellStruct{static_cast<short>(cell.X + by.X), static_cast<short>(cell.Y + by.Y)};
+}
+
+// The centre of `cell` (MapClass::GetCellAt, 0x5657A0; the cell's slot 18).
+CoordStruct CellCentre(CellStruct const & cell)
+{
+	CoordStruct centre;
+	MapClass::Instance.GetCellAt(cell)->GetCoords(&centre);
+	return centre;
+}
+
+// Whether a cell is a bridge head (+0x140, bit 0x100).
+bool OnBridge(CellClass const * cell)
+{
+	return (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0;
+}
+
+// CellCentre raised by the bridge height over a bridge head (the cell is
+// looked up again for its flags). The height is this file's copy at
+// 0xB0C07C, worked out as Unsorted::BridgeHeight is: one variable here.
+CoordStruct RaisedCentre(CellStruct const & cell)
+{
+	CoordStruct centre = CellCentre(cell);
+	if (OnBridge(MapClass::Instance.GetCellAt(cell))) {
+		centre.Z += Unsorted::BridgeHeight;
+	}
+	return centre;
+}
+
+// The objects in `cell`: the ones on the bridge (AltObject, +0xE8) over a
+// bridge head, else FirstObject (+0xE4); NextObject (+0x30) links them.
+ObjectClass * ObjectsAt(CellStruct const & cell)
+{
+	CellClass const * const where = MapClass::Instance.GetCellAt(cell);
+	return OnBridge(where) ? where->AltObject : where->FirstObject;
+}
+
+// A weapon's animation, 5 leptons above `at` (operator new(0x1C8) and
+// 0x421EA0; it lists itself). A failed allocation, or no type, leaves none.
+void PlaceAnim(AnimTypeClass * type, CoordStruct const & at)
+{
+	CoordStruct const where{at.X, at.Y, at.Z + 5};
+	new AnimClass(type, where, 0, 1, 0x600, 0, false);
+}
+
+// The launch line, unless superweapon launches are muted (0xA8B538).
+void Announce(char const * line)
+{
+	if (HouseClass::MuteSWLaunches == 0) {
+		VoxClass::Play(line, -1, -1); // 0x752700
+	}
+}
+
+// For the player: the weapon is no longer aimed (0x8809A0) and its ready
+// line, if queued, is not said.
+void Unready(char const * line)
+{
+	Unsorted::CurrentSWType = -1;
+	VoxClass::SilenceIndex(VoxClass::FindIndex(line)); // 0x753250, 0x752A40
+}
+
+// The paradrop's cell: `cell`'s, or for water the nearest dry place.
+// Null when the cell is not on the map. For water, the nearest place a
+// 1 x 1 object of speed type 0 can stand (NearByLocation, 0x56DC20; any
+// zone); when there is one (not the zero cell, 0xB0C000) that is on the
+// map and dry, its cell, else the water cell.
+CellClass * DropCell(CellStruct const & cell)
+{
+	MapClass & map = MapClass::Instance;
+	CellClass * target = map.GetCellAt(cell);
+	if (target == nullptr || target == &MapClass::InvalidCell) { // 0xABDC50
+		return nullptr;
+	}
+	if (target->Tile_Is_Water()) { // 0x485060
+		CellStruct found;
+		CellStruct const anywhere{0, 0};
+		CellStruct const place = *map.NearByLocation(found, cell, 0, -1, MovementZone::Normal, false, 1, 1, false,
+			false, false, true, anywhere, false, false);
+		if (place.X != 0 || place.Y != 0) {
+			CellClass * const dry = map.GetCellAt(place);
+			if (dry != nullptr && dry != &MapClass::InvalidCell && !dry->Tile_Is_Water()) {
+				target = dry;
+			}
+		}
+	}
+	return target;
+}
+
+// One PDPLANE (`plane`; none for -1) for each entry of `kinds` that has
+// an index, carrying `numbers`' count of them (Create_Paradrop, 0x65E660,
+// mission ParadropApproach). The count is read again on every pass, the
+// kind's index before the plane is looked at.
+void DropFrom(HouseClass * house, int plane, CellClass * target, DynamicVectorClass<InfantryTypeClass *> const & kinds,
+	DynamicVectorClass<int> const & numbers)
+{
+	for (int i = 0; i < kinds.Count; ++i) {
+		int const kind = kinds.Items[i]->ArrayIndex; // +0xDF8
+		if (plane == -1 || kind == -1) {
+			continue;
+		}
+		// Deliberate change: the Soviet lists are not checked to be of one
+		// length; past the end of the counts the original reads beyond
+		// their items. Here such a plane carries no one.
+		int const number = i < numbers.Count ? numbers.Items[i] : 0;
+		Reinforcements::Create_Paradrop(house, plane, 1, Mission::ParadropApproach, target, nullptr, kind, number);
+	}
+}
+
+void LaunchNuke(SuperClass & super, CellStruct const & cell, bool isPlayer)
+{
+	MapClass & map = MapClass::Instance;
+	RulesClass const * const rules = RulesClass::Instance;
+	HouseClass * const owner = super.Owner; // +0x2C
+	if (super.IsOneTime && super.IsPresent) { // +0x6E, +0x6D
+		// A one-time missile (a crate's or a trigger's) falls from 20,000
+		// leptons above the cell's ground (raised over a bridge head).
+		CoordStruct target{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+		target.Z = map.GetZPos(target); // 0x578080
+		if (OnBridge(map.GetCellAt(cell))) {
+			target.Z += Unsorted::BridgeHeight;
+		}
+		int const index = WeaponTypeClass::FindIndex("NukePayload"); // 0x773030
+		// Deliberate change: without a NukePayload weapon (index -1) the
+		// original reads the word before the weapon list, and it calls on
+		// a projectile or a bullet it did not check. Here nothing is fired
+		// then (no warning, no line, no sound).
+		WeaponTypeClass * const weapon = index != -1 ? WeaponTypeClass::Array.Items[index] : nullptr; // 0x88756C
+		CellClass * const targetCell = map.GetTargetCell(Point2D{target.X, target.Y}); // 0x565730
+		CoordStruct const from{target.X, target.Y, target.Z + 20000};
+		BulletClass * const bullet = weapon != nullptr && weapon->Projectile != nullptr
+			? weapon->Projectile->CreateBullet(targetCell, nullptr, weapon->Damage, weapon->Warhead, weapon->Speed,
+				false) // +0xA0, +0xA4, +0xAC, +0xA8; 0x46B050
+			: nullptr;
+		if (bullet != nullptr) {
+			bullet->SetWeaponType(weapon); // 0x46B260
+			HouseClass::PsiWarn(owner, targetCell, bullet, "PSIWARN"); // 0x43B5E0
+			// Straight down: the direction at an angle a little short of
+			// pi / 2 (0x3FF921C90FE8FBDA) times -100.0 (0x7EDA88), each
+			// product on the x87 (chopped to doubles).
+			double const angle = 1.5707483884323126;
+			Vector3D<double> const velocity{
+				FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), Math::cos(angle)), -100.0),
+				FPU::Chop_Multiply(FPU::Chop_Multiply(Math::cos(angle), Math::sin(angle)), -100.0),
+				FPU::Chop_Multiply(Math::sin(angle), -100.0)}; // 0x4CAD00, 0x4CACB0
+			bullet->MoveTo(from, velocity); // slot 124
+			Announce("EVA_NuclearMissileLaunched");
+			VocClass::PlayAtPos(rules->DigSound, target, 0); // +0x174; 0x750E20
+		}
+	} else {
+		// The first building type that is a silo for this weapon (NukeSilo,
+		// SuperWeapon or SuperWeapon2 its index); the house's building of
+		// that type (any zone) fires the missile.
+		int const count = BuildingTypeClass::Array.Count; // 0xA83C78
+		for (int i = 0; i < count; ++i) {
+			BuildingTypeClass const * const type = BuildingTypeClass::Array.Items[i]; // 0xA83C6C
+			int const weaponIndex = super.Type->ArrayIndex; // +0x98
+			if (!type->NukeSilo || (type->SuperWeapon != weaponIndex && type->SuperWeapon2 != weaponIndex)) { // +0x16BA, +0x16F0, +0x16F4
+				continue;
+			}
+			BuildingClass * const silo = owner->FindBuildingOfType(i, -1); // 0x4FD060
+			if (silo != nullptr) {
+				CoordStruct target{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+				target.Z = map.GetZPos(target); // no bridge here
+				silo->QueueMission(Mission::Missile, false); // slot 122
+				silo->NextMission();                         // slot 123
+				owner->NukeTarget = cell;                    // +0x5784
+				silo->FiringSWType = super.Type->Type;       // +0x5F8; type +0xB4
+				VocClass::PlayAtPos(rules->DigSound, target, 0);
+				Announce("EVA_NuclearMissileLaunched");
+			}
+			break;
+		}
+	}
+	if (isPlayer) {
+		Unready("EVA_NuclearMissileReady");
+	}
+	owner->RecheckTechTree = true; // +0x1FC
+}
+
+void LaunchIronCurtain(SuperClass & super, CellStruct const & cell, bool isPlayer)
+{
+	RulesClass const * const rules = RulesClass::Instance;
+	PlaceAnim(rules->IronCurtainInvokeAnim, RaisedCentre(cell)); // +0x348
+	Announce("EVA_IronCurtainActivated");
+	RadarEventClass::Create(13, cell); // 0x65FA70; SuperweaponActivated
+	// Everything in the nine cells but a foot that is immobilized
+	// (+0x27C) is curtained (slot 85).
+	for (CellStruct const & by : Around) {
+		for (ObjectClass * object = ObjectsAt(Offset(cell, by)); object != nullptr; object = object->NextObject) {
+			bool const foot = (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0;
+			if (!foot || !static_cast<TechnoClass *>(object)->IsImmobilized) {
+				object->IronCurtain(rules->IronCurtainDuration, super.Owner, false); // +0xFE8
+			}
+		}
+	}
+	if (isPlayer) {
+		Unready("EVA_IronCurtainReady");
+	}
+}
+
+// The Teleport locomotor's id, {4A582747-9839-11D1-B709-00A024DDAFD1}
+// (0x7E9A90).
+ClassID const TeleportClassID{0x4A582747u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+// Whether `unit` is still in the weapons factory it is linked to: its
+// first link is a building whose type is a WeaponsFactory, and that
+// building is what stands on the unit's cell.
+bool InFactory(FootClass * unit)
+{
+	TechnoClass * const link = unit->GetNthLink(0); // 0x65AD30
+	if (link == nullptr || link->WhatAmI() != AbstractType::Building) { // slot 11
+		return false;
+	}
+	if (!static_cast<BuildingClass *>(link)->Type->WeaponsFactory) { // +0x520; +0x16BD
+		return false;
+	}
+	CellClass const * const under = MapClass::Instance.GetTargetCell(Point2D{unit->Location.X, unit->Location.Y}); // +0x9C
+	return under->GetBuilding() == link; // 0x47C520
+}
+
+// One object of the chronosphere's nine cells. `offset` is its cell's
+// place in the nine; the object goes to the same place around `cell`.
+void Warp(SuperClass & super, ObjectClass * object, CellStruct const & offset, CellStruct const & cell)
+{
+	MapClass & map = MapClass::Instance;
+	RulesClass const * const rules = RulesClass::Instance;
+	if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) == 0) {
+		return;
+	}
+	FootClass * const foot = static_cast<FootClass *>(object);
+	if (foot->IsInAir()) { // slot 21
+		return;
+	}
+	// A naval parasite (a squid) lets go, its suppression timer set to
+	// 500 frames. (The timer's clock word takes an uninitialized stack
+	// word in the original; it carries no data and is not written here.)
+	FootClass * const eater = foot->ParasiteEatingMe; // +0x694
+	if (eater != nullptr && eater->GetTechnoType()->Naval && eater->ParasiteImUsing != nullptr) { // slot 33; +0xCCE; +0x69C
+		ParasiteClass * const parasite = eater->ParasiteImUsing;
+		parasite->SuppressionTimer.StartTime = Unsorted::CurrentFrame; // +0x2C
+		parasite->SuppressionTimer.TimeLeft = 500;
+		parasite->ExitUnit(); // 0x62A4A0
+	}
+	bool const inFactory = foot->WhatAmI() == AbstractType::Unit && InFactory(foot);
+	// The type is asked for again at each use in the original.
+	TechnoTypeClass const * const type = foot->GetTechnoType();
+	if (type->Organic && !type->Teleporter && !foot->IsInAir()) { // +0xD97, +0xCD4
+		// The living do not survive the trip: their full strength as
+		// damage from the C4 warhead, defences ignored.
+		int damage = type->Strength; // +0xA0
+		foot->ReceiveDamage(&damage, 0, rules->C4Warhead, nullptr, true, false, super.Owner); // +0xFA8; slot 91
+		return;
+	}
+	if (foot->IsIronCurtained() || foot->IsImmobilized || foot->IsBeingWarpedOut() || foot->IsWarpingIn() // slot 88; +0x27C; slots 117, 118
+		|| inFactory) {
+		return;
+	}
+	TechnoClass * const bunker = foot->BunkerLinkedItem; // +0x2E4
+	if (bunker != nullptr && bunker->WhatAmI() == AbstractType::Building) {
+		static_cast<BuildingClass *>(bunker)->ClearBunker(); // 0x459470
+	}
+	// The object's own locomotor's IPiggyback and a Teleport locomotor
+	// (CLSCTX 7).
+	IPiggyback * piggy = nullptr;
+	if (foot->Locomotor != nullptr) { // +0x674
+		LocomotionClass::TryPiggyback(&piggy, &foot->Locomotor); // 0x45AF20
+	}
+	LocomotionClass * teleport = nullptr;
+	LocomotionClass::CreateInstance(&teleport, &TeleportClassID, nullptr, 7); // 0x41C250
+	bool const isUnit = foot->WhatAmI() == AbstractType::Unit;
+	// Deliberate change: the original raises a COM error (0x7DC720) for a
+	// failed creation (other than E_NOINTERFACE) and, with E_POINTER, for
+	// a missing teleporter or (for a vehicle) a missing locomotor, ending
+	// the launch there. Here such an object stays where it is, with what
+	// was done to it above. The game registers the teleporter and every
+	// vehicle has a locomotor, so this does not happen there.
+	if (teleport == nullptr || (isUnit && foot->Locomotor == nullptr)) {
+		if (piggy != nullptr) {
+			piggy->Release();
+		}
+		return;
+	}
+	// A vehicle goes to the same place in the nine around `cell` (its
+	// centre, raised over a bridge head), leaving its cells now.
+	CellStruct const to = Offset(cell, offset);
+	CoordStruct destination = CellCentre(to);
+	if (OnBridge(map.GetTargetCell(Point2D{destination.X, destination.Y}))) {
+		destination.Z += Unsorted::BridgeHeight;
+	}
+	if (isUnit) {
+		foot->Locomotor->Mark_All_Occupation_Bits(MarkType::Up); // ILocomotion slot 39 with 0
+		foot->Locomotor->Force_Track(-1, destination);           // ILocomotion slot 28
+		foot->UnmarkAllOccupationBits(destination);              // slot 61
+		foot->FrozenStill = true;                                // +0x6B6
+	}
+	teleport->Link_To_Object(static_cast<ObjectClass *>(foot)); // ILocomotion slot 3
+	// The holder of the own locomotor's IPiggyback takes the teleporter's
+	// (0x45AF20 again and the _com_ptr_t assignment): the old one is let
+	// go; only reference counts move.
+	IPiggyback * carrier = nullptr;
+	LocomotionClass::TryPiggyback(&carrier, &teleport);
+	if (piggy != nullptr) {
+		piggy->Release();
+	}
+	piggy = carrier;
+	if (piggy != nullptr) {
+		piggy->Begin_Piggyback(foot->Locomotor); // IPiggyback slot 3, the own locomotor
+		LocomotionClass * const old = foot->Locomotor;
+		if (old != teleport) {
+			foot->Locomotor = teleport;
+			teleport->AddRef(); // 0x6CE270
+			if (old != nullptr) {
+				old->Release();
+			}
+		}
+	}
+	// Anything else keeps its place relative to the chronosphere's cell:
+	// `cell`'s centre plus its offset from the centre of ChronoMapCoords
+	// (raised over a bridge head).
+	CoordStruct const home = CellCentre(super.ChronoMapCoords); // +0x62
+	CoordStruct at;
+	foot->GetCoords(&at); // slot 18
+	if (!isUnit) {
+		CoordStruct const centre = CellCentre(cell);
+		destination = CoordStruct{centre.X + (at.X - home.X), centre.Y + (at.Y - home.Y), centre.Z + (at.Z - home.Z)};
+		if (OnBridge(map.GetTargetCell(Point2D{destination.X, destination.Y}))) {
+			destination.Z += Unsorted::BridgeHeight;
+		}
+	}
+	foot->IsImmobilized = true;                          // +0x27C
+	foot->ChronoDestCoords = destination;                // +0x288
+	foot->SendToEachLink(RadioCommand::NotifyUnlink);    // slot 160
+	foot->ChronoWarpedByHouse = super.Owner;             // +0x42C
+	foot->SetDestination(map.GetCellAt(to), true);       // slot 288
+	teleport->Release();
+	if (piggy != nullptr) {
+		piggy->Release();
+	}
+}
+
+void LaunchChronoWarp(SuperClass & super, CellStruct const & cell, bool isPlayer)
+{
+	RulesClass const * const rules = RulesClass::Instance;
+	RadarEventClass::Create(13, super.ChronoMapCoords); // +0x62
+	RadarEventClass::Create(13, cell);
+	CoordStruct const target = RaisedCentre(cell);
+	CoordStruct const source = RaisedCentre(super.ChronoMapCoords);
+	// The chronosphere's animation goes (Reset's block; the second removal
+	// through 0x6CE2D0, the same search).
+	DropAnimation(&super);
+	PlaceAnim(rules->ChronoBlastDest, target); // +0x32C
+	PlaceAnim(rules->ChronoBlast, source);     // +0x328
+	// The objects of the nine cells around ChronoMapCoords; the next one is
+	// read after each (one that died there may end the walk).
+	for (CellStruct const & by : Around) {
+		for (ObjectClass * object = ObjectsAt(Offset(super.ChronoMapCoords, by)); object != nullptr;
+			object = object->NextObject) {
+			Warp(super, object, by, cell);
+		}
+	}
+	Announce("EVA_ChronosphereActivated");
+	if (isPlayer) {
+		Unready("EVA_ChronosphereReady");
+	}
+}
+
+void LaunchMutator(SuperClass & super, CellStruct const & cell, bool isPlayer)
+{
+	RulesClass const * const rules = RulesClass::Instance;
+	CoordStruct const centre = RaisedCentre(cell);
+	PlaceAnim(rules->IonBlast, centre); // +0x298
+	Announce("EVA_GeneticMutatorActivated");
+	VocClass::PlayAtPos(rules->GeneticMutatorActivateSound, centre, 0); // +0x250
+	RadarEventClass::Create(13, cell);
+	if (rules->MutateExplosion) { // +0x17C8
+		MapClass::DamageArea(centre, 10000, nullptr, rules->MutateExplosionWarhead, false, super.Owner); // +0xF9C; 0x489280
+	} else {
+		// Every infantry in the nine cells takes its full strength from
+		// MutateWarhead, defences ignored; the next object is read first.
+		for (CellStruct const & by : Around) {
+			ObjectClass * object = ObjectsAt(Offset(cell, by));
+			while (object != nullptr) {
+				ObjectClass * const next = object->NextObject;
+				if (object->WhatAmI() == AbstractType::Infantry) { // slot 11
+					int damage = object->GetTechnoType()->Strength; // slot 33; +0xA0
+					object->ReceiveDamage(&damage, 0, rules->MutateWarhead, nullptr, true, false, super.Owner); // +0xF98
+				}
+				object = next;
+			}
+		}
+	}
+	if (isPlayer) {
+		Unready("EVA_GeneticMutatorReady");
+	}
+}
+
+void LaunchForceShield(SuperClass & super, CellStruct const & cell, bool isPlayer)
+{
+	RulesClass const * const rules = RulesClass::Instance;
+	CoordStruct const centre = RaisedCentre(cell);
+	PlaceAnim(rules->ForceShieldInvokeAnim, centre); // +0x34C
+	// The fading sound plays ForceShieldPlayFadeSoundTime before the end.
+	super.SpecialSoundDuration = rules->ForceShieldDuration - rules->ForceShieldPlayFadeSoundTime; // +0x50; +0x17BC, +0x17C4
+	super.SpecialSoundLocation = centre; // +0x54
+	if (super.Type->StartSound != -1) { // +0xC4
+		VocClass::PlayAt(super.Type->StartSound, centre, nullptr); // 0x7509E0
+	}
+	super.Owner->CreatePowerOutage(rules->ForceShieldBlackoutDuration); // +0x17C0; 0x50BC90
+	// The allied buildings within ForceShieldRadius cells of the cell's
+	// centre (not raised; nothing for a centre that is the zero coordinate,
+	// 0xB0C020, or (128, 128, 0), 0xB0C070), the last first, are shielded.
+	CoordStruct const ground = CellCentre(cell);
+	int const radius = rules->ForceShieldRadius * 256; // +0x17B8
+	bool const none = (ground.X == 0 && ground.Y == 0 && ground.Z == 0)
+		|| (ground.X == 128 && ground.Y == 128 && ground.Z == 0);
+	if (!none) {
+		for (int i = BuildingClass::Array.Count - 1; i >= 0; --i) { // 0xA8EB50
+			BuildingClass * const building = BuildingClass::Array.Items[i]; // 0xA8EB44
+			if (!building->Owner->IsAlliedWith(super.Owner)) { // +0x21C; 0x4F9A50
+				continue;
+			}
+			CoordStruct at;
+			building->GetCoords(&at); // slot 18
+			if (Math::Length(Vector3D<int>(ground.X - at.X, ground.Y - at.Y, ground.Z - at.Z)) < radius) { // 0x41C230, 0x41C380
+				building->IronCurtain(rules->ForceShieldDuration, super.Owner, true); // slot 85
+			}
+		}
+	}
+	if (isPlayer) {
+		Unready("EVA_ForceShieldReady");
+	}
+}
+
+} // namespace
+
+// gamemd 0x6CC390 SuperClass::Launch(CellStruct const &, bool)
 void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
 {
-	Pending::Call<void>(0x6CC390, this, &cell, isPlayer);
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	int const kind = Type->Type; // type +0xB4; the jump table at 0x6CDE44
+	// Every kind but the chronosphere's warp wants a ready weapon.
+	if (kind < 0 || kind > 11 || (kind != 4 && !IsReady)) { // +0x6F
+		return;
+	}
+	switch (kind) {
+	case 0: // nuclear missile
+		LaunchNuke(*this, cell, isPlayer);
+		return;
+	case 1: // iron curtain
+		LaunchIronCurtain(*this, cell, isPlayer);
+		return;
+	case 2: // lightning storm
+		LightningStorm::Start(rules->LightningStormDuration, rules->LightningDeferment, cell, Owner); // +0x179C, +0x1794; 0x539EB0
+		Announce("EVA_LightningStormCreated");
+		if (isPlayer) {
+			Unready("EVA_LightningStormReady");
+		}
+		return;
+	case 3: { // chronosphere: the first click
+		ChronoMapCoords = cell; // +0x62
+		// 5 above the raised centre (0x437090, the sum 0x6CE240), and
+		// CreateChronoAnim adds 5 more.
+		CreateChronoAnim(RaisedCentre(cell) + Vector3D<int>(0, 0, 5)); // 0x6CB3A0
+		if (isPlayer) {
+			// The player aims the warp next: the constant 4 (no ready line
+			// is silenced).
+			Unsorted::CurrentSWType = 4;
+			return;
+		}
+		if (Animation != nullptr) { // +0x68
+			Animation->Invisible = true;                 // +0x19D
+			Animation->StartSoundAudioController.Stop(); // +0x1A0; 0x405D40
+		}
+		return;
+	}
+	case 4: // chronosphere: the warp (no readiness asked)
+		LaunchChronoWarp(*this, cell, isPlayer);
+		return;
+	case 5:   // paradrop
+	case 6: { // American paradrop
+		int const plane = AircraftTypeClass::FindIndex("PDPLANE"); // 0x41CAA0
+		CellClass * const target = DropCell(cell);
+		if (target != nullptr) {
+			if (kind == 6) {
+				if (rules->AmerParaDropInf.Count == rules->AmerParaDropNum.Count) { // +0xC14, +0xC30
+					DropFrom(Owner, plane, target, rules->AmerParaDropInf, rules->AmerParaDropNum);
+				}
+			} else if (Owner->SideIndex == 0) { // +0x1E8: the Allies
+				if (rules->AllyParaDropInf.Count == rules->AllyParaDropNum.Count) { // +0xC4C, +0xC68
+					DropFrom(Owner, plane, target, rules->AllyParaDropInf, rules->AllyParaDropNum);
+				}
+			} else if (Owner->SideIndex == 2) { // Yuri
+				if (rules->YuriParaDropInf.Count == rules->YuriParaDropNum.Count) { // +0xCBC, +0xCD8
+					DropFrom(Owner, plane, target, rules->YuriParaDropInf, rules->YuriParaDropNum);
+				}
+			} else { // the Soviets: the lengths are not compared
+				DropFrom(Owner, plane, target, rules->SovParaDropInf, rules->SovParaDropNum);
+			}
+		}
+		if (isPlayer) {
+			Unready("EVA_ReinforcementsReady");
+		}
+		return;
+	}
+	case 7: // psychic dominator
+		RadarEventClass::Create(13, cell);
+		PsyDom::Start(Owner, cell); // 0x53AE50
+		Announce("EVA_PsychicDominatorActivated");
+		VocClass::PlayAtPos(rules->PsychicDominatorActivateSound, CellCentre(cell), 0); // +0x24C
+		if (isPlayer) {
+			Unready("EVA_PsychicDominatorReady");
+		}
+		return;
+	case 8: { // spy plane
+		int const plane = AircraftTypeClass::FindIndex("SPYP");
+		CellClass * const target = map.GetCellAt(cell);
+		if (target != nullptr && target != &MapClass::InvalidCell
+			&& rules->AllyParaDropInf.Count == rules->AllyParaDropNum.Count) {
+			// Quirk kept: one plane for each entry of the Allied paradrop
+			// list (its count read again on every pass).
+			for (int i = 0; i < rules->AllyParaDropInf.Count; ++i) {
+				if (plane != -1) {
+					Owner->SendSpyPlanes(plane, 1, Mission::SpyplaneApproach, target, nullptr); // 0x65EAB0
+				}
+			}
+		}
+		if (isPlayer) {
+			Unready("EVA_SpyPlaneReady");
+		}
+		return;
+	}
+	case 9: // genetic mutator
+		LaunchMutator(*this, cell, isPlayer);
+		return;
+	case 10: // force shield
+		LaunchForceShield(*this, cell, isPlayer);
+		return;
+	default: { // 11, psychic reveal
+		CellClass * const where = map.GetCellAt(cell);
+		CoordStruct centre;
+		where->GetCoords(&centre);
+		int const radius = rules->PsychicRevealRadius; // +0xFEC
+		map.RevealArea2(&centre, radius, Owner, false, false, false, false, false); // 0x5678E0
+		map.RevealArea2(&centre, radius, Owner, false, false, false, false, true);
+		CoordStruct again;
+		where->GetCoords(&again);
+		VocClass::PlayAtPos(rules->PsychicRevealActivateSound, again, 0); // +0x254
+		if (isPlayer) {
+			Unready("EVA_PsychicRevealReady");
+		}
+		return;
+	}
+	}
 }
 
 // gamemd 0x6CB920 SuperClass::ClickFire(bool, CellStruct const &)

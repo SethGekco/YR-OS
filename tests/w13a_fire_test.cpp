@@ -46,6 +46,7 @@
 // factory (BulletTypeClass::CreateBullet 0x46B050) and their launch (slot
 // 124) is recorded.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -902,6 +903,7 @@ void TestInfantry(Rig & r)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Platform_RegisterComClass(BulletClassId, MakeShot);
 	Rig * const rig = new Rig;

@@ -13,6 +13,7 @@
 // not active, so the powered-centre lines are not even asked for). The
 // zone FindBuildingOfType compares is the converted WhichZone's answer.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 #include "w14a_teamprobe.h"
 
 #include "anim/animclass.h"
@@ -490,6 +491,7 @@ void TestJustBuilt()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The type destructors announce the death (wave 12t), and
 	// RulesClass::PointerGotInvalid hears it: rules that outlive every
 	// type, never deleted.

@@ -81,6 +81,12 @@ bool WaypointPathClass::WaypointExistsAt(WaypointClass const * waypoint)
 // gamemd 0x7642B0 VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const
 // gamemd 0x763F30 VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<WaypointClass>::GetItemIndex(WaypointClass const *) const;
+// gamemd 0x7640B0 VectorClass<WaypointClass>::operator==(VectorClass<WaypointClass> const &) const
+template bool VectorClass<WaypointClass>::operator==(VectorClass<WaypointClass> const &) const;
+// gamemd 0x764260 VectorClass<WaypointClass>::FindItemIndex(WaypointClass const &) const
+template int VectorClass<WaypointClass>::FindItemIndex(WaypointClass const &) const;
+// gamemd 0x763F60 VectorClass<WaypointClass>::GetItem(int) const
+template WaypointClass VectorClass<WaypointClass>::GetItem(int) const;
 
 // The vector functions the executable holds for WaypointPathClass *: each is a
 // template body of runtime/vectorclass.h again (tools/vectors.py compared its

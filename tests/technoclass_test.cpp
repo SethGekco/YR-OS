@@ -21,6 +21,7 @@
 // (RecoilData::Fire), 0x70ED10 (RecoilData::Update). Expected values worked
 // out by hand from the pseudocode (the tint curves in the comments).
 #include "game/globals.h"
+#include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
 #include "fakes.h"
 #include "house/houseclass.h"
@@ -56,6 +57,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Type destructors tell the rules (w13a_lastingrules.h).
 	W13a::UseLastingRules();
 	static BuildingTypeClass type;  // TechnoTypeClass is abstract; a type is not copyable (its voxel caches)

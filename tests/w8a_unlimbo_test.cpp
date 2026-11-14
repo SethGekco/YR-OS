@@ -25,6 +25,7 @@
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "overlay/overlayclass.h"
+#include "trigger/destroyedobjects.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "rules/rulesclass.h"
 #include "scenario/scenarioclass.h"
@@ -576,8 +577,30 @@ void TestOverlay()
 		overlay.Type = &type;
 		Check("overlay: not onto a tree", !overlay.Unlimbo(CoordStruct{5 * 256 + 255, 2 * 256 + 255, 0}, DirType::North)
 			&& overlay.InLimbo);
-		Check("overlay: onto a free cell", overlay.Unlimbo(CoordStruct{4 * 256 + 255, 2 * 256 + 255, 0}, DirType::North)
-			&& !overlay.InLimbo && overlay.IsOnMap && overlay.Location.X == 4 * 256 + 255);
+		// OverlayClass::Mark (0x5FC570, converted in wave 15) stamps the
+		// overlay into the cell (its type's index, data 0) and the object
+		// then leaves: in limbo, off the map, not alive and listed in
+		// DestroyedObjects (UnInit). The place is kept. While a scenario
+		// loads (ScenarioInit) the cell is not asked IsClearToMove first.
+		int const oldIndex = type.ArrayIndex;
+		OverlayTypeClass::Array.AddItem(&type); // the cell reads its overlay's type back
+		int const stamped = OverlayTypeClass::Array.Count - 1;
+		type.ArrayIndex = stamped;
+		Unsorted::ScenarioInit = 1;
+		Check("overlay: onto a free cell, stamped into it and gone",
+			overlay.Unlimbo(CoordStruct{4 * 256 + 255, 2 * 256 + 255, 0}, DirType::North) && overlay.InLimbo
+				&& !overlay.IsOnMap && !overlay.IsAlive && overlay.Location.X == 4 * 256 + 255
+				&& cell.OverlayTypeIndex == stamped && cell.OverlayData == 0
+				&& DestroyedObjects.FindItemIndex(static_cast<AbstractClass *>(&overlay)) != -1);
+		Unsorted::ScenarioInit = 0;
+		type.ArrayIndex = oldIndex;
+		cell.OverlayTypeIndex = -1;
+		OverlayTypeClass::Array.RemoveItem(stamped);
+		int const listed = DestroyedObjects.FindItemIndex(static_cast<AbstractClass *>(&overlay));
+		if (listed != -1) {
+			DestroyedObjects.RemoveItem(listed);
+		}
+		overlay.IsAlive = true;
 		Withdraw(overlay);
 		overlay.InLimbo = true;
 		overlay.IsOnMap = false;
@@ -594,7 +617,8 @@ void TestOverlay()
 		world.Scenario.UniqueID = oldId;
 		Check("overlay ctor: listed", OverlayClass::Array.Count == before + 1
 			&& OverlayClass::Array.Items[before] == overlay);
-		Check("overlay ctor: placed in the middle of the cell", !overlay->InLimbo && overlay->IsOnMap
+		// Placed (and, by OverlayClass::Mark, stamped into the cell and gone).
+		Check("overlay ctor: placed in the middle of the cell", overlay->InLimbo && !overlay->IsOnMap && !overlay->IsAlive
 			&& overlay->Location.X == 4 * 256 + 128 && overlay->Location.Y == 2 * 256 + 128 && overlay->Location.Z == 0);
 		Check("overlay ctor: the owner being placed for is forgotten again", OverlayClass::PlacingOwnerIndex == -1);
 
@@ -613,7 +637,7 @@ void TestOverlay()
 		CellStruct const edge{4, 0};
 		board.Put(4, 0);
 		OverlayClass * const onEdge = new OverlayClass(&type, edge, -1);
-		Check("overlay ctor: only the zero cell is nowhere", !onEdge->InLimbo && onEdge->Location.X == 4 * 256 + 128
+		Check("overlay ctor: only the zero cell is nowhere", !onEdge->IsAlive && onEdge->Location.X == 4 * 256 + 128
 			&& onEdge->Location.Y == 128);
 		DropOverlays(before);
 	}
@@ -627,7 +651,7 @@ void TestOverlay()
 		Check("overlay type: one overlay more", made);
 		if (made) {
 			OverlayClass * const overlay = OverlayClass::Array.Items[before];
-			Check("overlay type: of this type, on the cell", overlay->Type == &type && !overlay->InLimbo
+			Check("overlay type: of this type, on the cell", overlay->Type == &type && overlay->InLimbo && !overlay->IsAlive
 				&& overlay->Location.X == 4 * 256 + 128 && overlay->Location.Y == 2 * 256 + 128);
 		}
 		// Onto a tree: an overlay is made (and stays in limbo); true anyway.

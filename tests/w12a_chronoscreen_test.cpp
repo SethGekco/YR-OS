@@ -4,9 +4,10 @@
 //
 // Expected values by hand from the disassembly. GScreenClass::Render
 // (0x4F4480, converted in wave 14a) runs for real: the tactical passes
-// (0x6D3D10) and the tab layer (0x6D0A20) it draws are pending seams whose
-// handlers record the surface, the flags and the state they saw; the tab
-// layer, drawn once a render, counts the renders. Its last step (the map
+// (0x6D3D10) are a pending seam whose handler records the surface, the
+// flags and the state it saw; the tab layer (0x6D0A20, converted in wave
+// 15g) runs on the w15g_tabstage.h stage, whose radar seam, reached once a
+// render, counts the renders. Its last step (the map
 // object's slot 17, 0x4F45B0, converted in wave 14b) shows nothing while
 // the snapshot is drawn: the window's client rectangle, which showing the
 // screen asks first, is never asked. The DSurface constructor (0x4BA5A0) is converted
@@ -18,8 +19,11 @@
 // announcer, pause and input callees are converted; their effects are read
 // (the input manager's DoSomething, 0x54F720, converted in wave 12b, runs
 // the message pump 0x5D4D50, converted in wave 14b, twice; with a window
-// each run peeks once through the pending reader 0x53E770, counted).
+// each run peeks once through the reader 0x53E770, converted in wave 15a:
+// its PeekMessageA, put in by tests/w15a_peek.h, counted).
 #include "w10a_world.h"
+#include "w15a_peek.h"
+#include "w15g_tabstage.h"
 
 #include "audio/audiocontroller.h"
 #include "audio/audioidxdata.h"
@@ -200,13 +204,14 @@ int main()
 	WWMouseClass::Instance = &mouse;
 	InputManagerClass::Instance = &input;
 	// The message pump (0x5D4D50, converted in wave 14b) runs only with a
-	// window; each run peeks once (0x53E770, answered: no message), which
+	// window; each run peeks once (0x53E770, converted in wave 15a: its
+	// PeekMessageA through tests/w15a_peek.h, answered: no message), which
 	// `inputs` counts (a removing read would count 100).
 	int inputs = 0;
 	void * const pumpWindow = Game::hWnd;
 	int windowStandIn = 0;
 	Game::hWnd = &windowStandIn;
-	Pending::Handler pump(0x53E770, [&inputs](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+	W15aPeek::Queue pump([&inputs](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
 		inputs += remove == 0 ? 1 : 100;
 		return 0;
 	});
@@ -294,10 +299,13 @@ int main()
 		++passes;
 	});
 	bool tabSaw = false;
-	Pending::Handler tab(0x6D0A20, [&](TabClass * map, bool full) {
-		tabSaw = map == &TabClass::Instance && full && passes == 2;
+	// The tab layer (TabClass::Draw, converted in wave 15g) runs on the
+	// w15g_tabstage.h stage; its radar seam, reached through the sidebar
+	// layer (which draws with the sidebar surface as Temp), sees its `full`.
+	W15gTabStage tab([&](bool full) {
+		tabSaw = full && passes == 2;
 		++renders;
-		renderSaw = DSurface::Composite == snap && DSurface::Temp == snap
+		renderSaw = DSurface::Composite == snap && DSurface::Temp == DSurface::Sidebar
 			&& ChronoScreenEffect::Status == 0 && ChronoScreenEffect::DrawingSnapshot
 			&& ChronoScreenEffect::SavedComposite == &composite && MapClass::Instance.RedrawBitfield == 0;
 	});

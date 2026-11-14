@@ -36,6 +36,11 @@ void IdentifyProcessor(int * family, bool * hasMMX, char * vendor, int size);
 // rather than 1). Named by behavior.
 bool AlwaysFalse();
 
+// (?) An empty routine (a lone `ret`) the session's pause
+// (SessionClass::Pause) calls before it stops the movies and the sounds;
+// whatever it once did is compiled out. Named by behavior.
+void PauseStub();
+
 // (?) Ends the program with exit code `code` (the C runtime's exit,
 // 0x7CBDDC: atexit functions and static destructors run). A __fastcall
 // function (the code in ECX). Named by behavior.
@@ -52,11 +57,9 @@ bool AlwaysFalse();
 // are freed. Named by behavior.
 void ShutDown();
 
-// (?) Clears 0xA8D610 and deletes the network interface (YRpp
-// WinsockInterfaceClass::Instance, 0x887628; not declared here), clearing
-// the pointer. Not converted (34 bytes; the class is not declared): a
-// pending seam (runtime/pending.h) whose test handler has the signature
-// void(). Named by behavior.
+// (?) Empties NetworkText (its first character) and deletes the network
+// interface (WinsockInterfaceClass::Instance, slot 0), clearing the
+// pointer. Named by behavior.
 void FreeNetworkInterface();
 
 // (?) Frees the game's data at the end (2,697 bytes, 42 callees, among
@@ -79,5 +82,38 @@ void InitEncryptionKeys();
 // seam (runtime/pending.h) whose test handler has the signature void().
 // Fade_Palette_To gets its address from NukeStrikeAt (0x4251F0).
 void CallBack();
+
+// (?) Switches the game's window and display to `width` x `height` (a
+// __fastcall: width in ECX, height in EDX); named by behavior after its log
+// lines ("About to set video mode", "Mode change complete"). The old
+// render size (Drawing::RenderWidth / RenderHeight) and the six Drawing
+// shifts are kept, the mouse hidden (slot 3) and the blits waited for
+// (Wait_Blit). Windowed (DSurface::WindowedMode): WindowBounds becomes
+// {0, 0, width, height} and so does the render size. Full screen: the
+// mouse (slot 0) and DSurface::Primary are deleted and the mode set
+// (Set_Video_Mode, 16 bits); when that fails the primary surface is made
+// again (DSurface::Create_Primary), a new mouse is made on it with the
+// cursor shapes (MOUSE.SHA) at frame 0, the map's cursor is reset
+// (SetCursor and UpdateCursor, 0 and false), the mouse shown (slot 4) and
+// the answer is false; else WindowBounds becomes {0, 0, width, height}.
+// Then DSurface::Alternate, Hidden, the tile surface, Sidebar and Composite
+// are deleted; full screen the window is sized (SetWindowPos, no move) and
+// the primary made again, windowed the window is sized to fit that client
+// area (AdjustWindowRectEx with its styles and menu, MoveWindow at the
+// origin, repainted). The surfaces are made again (Allocate_Surfaces:
+// WindowBounds; the battlefield's width (TacticalClass::ViewBounds) twice
+// and the sidebar's 168 pixels, all of WindowBounds' height; false);
+// DSurface::Temp becomes Hidden; the converts are repacked for the new
+// shifts (ConvertClass::RepackAll with the old ones). Without a mouse one
+// is made as above, else its ConfiningRect is recalculated. The view is
+// set to TacticalClass::ViewBounds (Set_View_Dimensions), the shell frame
+// laid out for the new render size, the tab layer laid out (0x6D03A0),
+// shown (TabClass::Activate(1)) and laid out again (SidebarClass::InitGUI)
+// and the sidebar redrawn (2). Every dialog on the dialog stack, top
+// first, frees its picture (OwnerDraw::FreeCacheSurface) and is laid out
+// for the new size from the old (UpdateControlPosition). The mouse is
+// shown (slot 4) and the answer is true. Deliberate guards: a missing mouse
+// is neither hidden nor shown (the original calls through null).
+bool ChangeVideoMode(int width, int height);
 
 } // namespace Game

@@ -22,6 +22,7 @@
 // read back from those fields is what the test put there. Positions are
 // cell centres (x * 256 + 128); the stray distance is 512 leptons.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -1334,6 +1335,7 @@ void TestLoad()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	theWorld = &world;
 	Unsorted::CurrentFrame = 101;

@@ -157,6 +157,12 @@ void SessionClass::LoadWaitTexts()
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "ui/wwmouseclass.h"
+#include "audio/audiocontroller.h"
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
+#include "game/game.h"
+#include "movie/movie.h"
+#include "ui/tooltipmanager.h"
 
 int SessionClass::SavedGameSpeed = -1;             // 0x83ED20
 AudioLevelsTag * SessionClass::PausedLevels = nullptr; // 0x87E758
@@ -183,4 +189,33 @@ void SessionClass::Resume()
 	}
 	// A tail jump; the pointer is not checked.
 	PausedLevels->Volume.Set(0x4000); // 0x407150
+}
+
+// gamemd 0x69BB40 SessionClass::Pause() (?)
+void SessionClass::Pause()
+{
+	if (!InGameFrameActive) { // +0x30D8
+		return;
+	}
+	InGameFrameActive = false;
+	if (SavedGameSpeed != -1) { // 0x83ED20
+		GameOptionsClass::Instance.GameSpeed = SavedGameSpeed; // 0xA8EB60
+		SavedGameSpeed = -1;
+	}
+	Game::PauseStub();           // 0x532130
+	Game::StopInGameMovies();    // 0x5BF450
+	Audio::StopEffects();        // 0x406E80
+	VocClass::StopAllTracked();  // 0x750FA0
+	VoxClass::Reset();           // 0x7535D0
+	VoxClass::HaltSecondStream(); // 0x752CA0
+	// The pointer is not checked, as in Resume.
+	PausedLevels->Volume.Set(0x4000); // 0x407150
+	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+		ToolTipManager::GameInstance->SetState(false); // 0x7241A0
+	}
+	if (WWMouseClass::Instance->IsCaptured()) { // 0x887640; slot 7
+		WWMouseClass::Instance->ReleaseMouse();  // slot 5
+	}
+	WWMouseClass::Instance->HideCursor(); // slot 3
+	ScenarioClass::InputUnlockFrame = 0;  // 0xB07784
 }

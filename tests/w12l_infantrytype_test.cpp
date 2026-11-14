@@ -10,6 +10,7 @@
 // vtable slots on the wave 10a world (flat cells, a level 104 leptons
 // high: a cell of level 2 has its ground at 208).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "game/initialvalues.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -73,6 +74,7 @@ void TestType()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestType();
 	if (failures != 0) {

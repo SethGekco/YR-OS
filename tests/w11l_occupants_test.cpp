@@ -9,6 +9,7 @@
 // KillOccupants are asked of TacticalClass::ApplyMatrix_Pixel (separately
 // verified).
 #include "w11y_common.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -539,6 +540,7 @@ void Test_MarkBaseSpacing()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	static OverlayTypeClass overlays[0x80];

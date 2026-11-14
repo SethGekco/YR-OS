@@ -90,3 +90,37 @@ template int VectorClass<LaserDrawClass *>::FindItemIndex(LaserDrawClass * const
 template int VectorClass<LaserDrawClass *>::GetItemIndex(LaserDrawClass * const *) const;
 // gamemd 0x551320 VectorClass<LaserDrawClass *>::GetItem(int) const
 template LaserDrawClass * VectorClass<LaserDrawClass *>::GetItem(int) const;
+
+// gamemd 0x550000 LaserDrawClass::DeleteAll() (?)
+void LaserDrawClass::DeleteAll()
+{
+	while (Array.Count != 0) { // 0xABC888
+		LaserDrawClass * const laser = Array.Items[0];
+		if (laser != nullptr) {
+			delete laser; // the destructor in line (leaves Array), then the free
+		}
+	}
+}
+
+// gamemd 0x550150 LaserDrawClass::UpdateAll() (?)
+void LaserDrawClass::UpdateAll()
+{
+	for (int i = Array.Count - 1; i >= 0; --i) {
+		LaserDrawClass * const laser = Array.Items[i];
+		StageClass & progress = laser->Progress;
+		if (progress.Timer.GetTimeLeft() == 0 && progress.Rate != 0) { // +0x08, +0x14
+			progress.HasChanged = true; // +0x04
+			progress.Value += progress.Step; // +0x18
+			// The timer's clock word gets a stack word; left alone here.
+			progress.Timer.Start(progress.Rate);
+		} else {
+			progress.HasChanged = false;
+		}
+		if (laser->Blinks) { // +0x50
+			laser->BlinkState = !laser->BlinkState; // +0x51
+		}
+		if (laser->Duration <= progress.Value) { // +0x4C
+			delete laser; // the destructor in line (leaves Array), then the free
+		}
+	}
+}

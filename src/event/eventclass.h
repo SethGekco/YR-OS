@@ -2,6 +2,7 @@
 
 #include "abstract/abstractclass.h"
 #include "core/basicstructures.h"
+#include "mission/missioncontrolclass.h"
 #include "platform/time.h"
 
 #include <cstring>
@@ -94,6 +95,22 @@ public:
 	// 0xA802C8, Head 0xA802CC, Tail 0xA802D0, the events from 0xA802D4,
 	// their times from 0xA83A54.
 	static EventQueue<128> OutList;
+
+	// (?) `event` (taken by value, 0x70 bytes on the stack) with the
+	// current frame as its Frame, queued on OutList (QueueClass::Add,
+	// inlined); whether it was queued (not when OutList holds 128).
+	// Named by behavior. Called by Planning::QueuePlannedEvent (0x637DD0)
+	// and the planning code.
+	static bool QueueStamped(EventClass event);
+
+	// (?) A MegaMission event of the current player's house
+	// (HouseClass::CurrentPlayer's ArrayIndex) for `whom` with `mission`,
+	// `target` and `destination`, queued on OutList; whether it was. Its
+	// Follow target is `whom`'s ID with the kind 0 (none), as the
+	// executable builds it. A __fastcall (mission in ECX, `target` in EDX,
+	// `whom` by value and `destination` on the stack). Named by behavior.
+	static bool QueueMegaMission(Mission mission, TargetClass const & target, TargetClass whom,
+		TargetClass const & destination);
 
 	// Empty, type only.
 	EventClass(int houseIndex, EventType type);

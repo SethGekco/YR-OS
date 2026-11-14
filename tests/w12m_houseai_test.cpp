@@ -10,14 +10,19 @@
 // Expected values by hand from the pseudocode and the disassembly.
 // SuperClass::ClickFire (0x6CB920, the upper range's) is the real one
 // (wave 13b): it launches a charged weapon (or a PostClick one) through
-// SuperClass::Launch (0x6CC390), a pending call whose handler records what
-// it was given; a weapon launched that is not PostClick is no longer ready
+// SuperClass::Launch (0x6CC390, converted in wave 15a), seen by its effect:
+// the weapons are chronospheres (kind 3), whose launch notes the cell in
+// the weapon's ChronoMapCoords and, for the player, has the warp aimed
+// next (Unsorted::CurrentSWType 4); the PostClick one is the warp (kind 4),
+// launched charged or not, seen by its radar events at the sphere's cell
+// and at the target. A weapon launched that is not PostClick is no longer ready
 // and its recharge starts again (StopPreclickAnim). The superweapon
 // type's PostClick / PreDependent / AIDefendAgainst and the rules'
 // AISuperDefense values are the upper range's fields: while they are not
 // declared the house reads none of them (no PostClick, no defence), and
 // the parts of the test that set them are compiled once they are.
 #include "w10a_world.h"
+#include "w15a_launchprobe.h"
 
 #include "foot/footclass.h"
 #include "housetype/housetypeclass.h"
@@ -163,13 +168,10 @@ void TestCanFillTaskForce()
 
 // --- 0x4FAE50 ---------------------------------------------------------------
 
-struct Launch
+bool SphereAt(SuperClass const & super, int x, int y)
 {
-	SuperClass * Super = nullptr;
-	bool IsPlayer = false;
-	CellStruct Cell{0, 0};
-	int Count = 0;
-};
+	return super.ChronoMapCoords.X == x && super.ChronoMapCoords.Y == y;
+}
 
 void TestFireSW()
 {
@@ -179,21 +181,18 @@ void TestFireSW()
 	HouseClass & computer = two.House[1];
 	static SuperWeaponTypeClass types[2];
 	static SuperClass supers[2];
+	W15aLaunch::Anims anims;
 	for (int i = 0; i < 2; ++i) {
 		supers[i].Type = &types[i];
 		supers[i].Owner = &player;
 		supers[i].CustomChargeTime = -1;
+		supers[i].ChronoMapCoords = CellStruct{-9, -9}; // not launched yet
 		types[i].RechargeTime = 900;
+		types[i].Type = 3; // the chronosphere
 		player.Supers.AddItem(&supers[i]);
 		computer.Supers.AddItem(&supers[i]);
 	}
-	Launch launch;
-	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool isPlayer) {
-		launch.Super = super;
-		launch.IsPlayer = isPlayer;
-		launch.Cell = *cell;
-		++launch.Count;
-	});
+	Unsorted::CurrentSWType = 99; // no warp aimed
 	computer.PreferredDefensiveCellStartTime = -5;
 	// Both weapons charged: present, ready, the recharge timer running (its
 	// StartTime not -1) and run out.
@@ -207,27 +206,37 @@ void TestFireSW()
 
 	CellStruct const cell{7, 3};
 	Check("fire: answers true", player.Fire_SW(1, cell));
-	Check("fire: the weapon launched by the player", launch.Count == 1 && launch.Super == &supers[1] && launch.IsPlayer
-		&& launch.Cell.X == 7 && launch.Cell.Y == 3);
+	Check("fire: the weapon launched by the player", SphereAt(supers[1], 7, 3) && SphereAt(supers[0], -9, -9)
+		&& Unsorted::CurrentSWType == 4);
 	Check("fire: no longer ready, recharging again", !supers[1].IsReady && supers[1].RechargeTimer.StartTime == 200
 		&& supers[1].RechargeTimer.TimeLeft == 900);
-	Check("fire: by the computer, not the player's", computer.Fire_SW(0, cell) && launch.Count == 2
-		&& launch.Super == &supers[0] && !launch.IsPlayer);
+	Unsorted::CurrentSWType = 99;
+	Check("fire: by the computer, not the player's", computer.Fire_SW(0, cell) && SphereAt(supers[0], 7, 3)
+		&& Unsorted::CurrentSWType == 99);
 
 	// PostClick: the dependent weapon's readiness and animation.
 	{
 		SetPostClick(types[1], true, 0);
+		types[1].Type = 4; // the warp
+		supers[0].ChronoMapCoords = CellStruct{2, 2}; // the sphere's cell, copied to the warp
 		supers[0].IsPresent = true;
 		supers[0].IsReady = true;
 		Unsorted::CurrentFrame = 300;
+		W15aLaunch::Radar radar;
 		Check("fire, post-click: answers true", player.Fire_SW(1, cell));
-		Check("fire, post-click: launched though not charged", launch.Count == 3 && launch.Super == &supers[1]);
+		std::vector<CellStruct> const events = radar.Cells();
+		Check("fire, post-click: launched though not charged", events.size() == 2 && events[0].X == 2
+			&& events[0].Y == 2 && events[1].X == 7 && events[1].Y == 3 && SphereAt(supers[1], 2, 2));
 		Check("fire, post-click: the dependent is no longer ready", !supers[0].IsReady);
 		// StopPreclickAnim: present, not ready: the recharge starts again.
 		Check("fire, post-click: its recharge restarts", supers[0].RechargeTimer.StartTime == 300
 			&& supers[0].RechargeTimer.TimeLeft == 900);
 		SetPostClick(types[1], false, -1);
 	}
+	for (SuperClass & super : supers) {
+		W15aLaunch::Anims::Forget(super);
+	}
+	Unsorted::CurrentSWType = -1;
 
 	// Without AIDefendAgainst no house answers.
 	Check("fire: no defence without AIDefendAgainst", computer.PreferredDefensiveCellStartTime == -5);

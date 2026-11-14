@@ -21,6 +21,7 @@
 // have no pictures). The tint's normalization and the game's square root
 // are asked of their own (separately verified) functions.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -1104,6 +1105,7 @@ void Test_ResetAll()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	static OverlayTypeClass overlays[0x80];

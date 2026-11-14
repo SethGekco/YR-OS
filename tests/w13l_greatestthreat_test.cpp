@@ -12,6 +12,7 @@
 // worked out by hand (3000 and 2390 apart in X and Z: 3835.6, under
 // 0xF00; 3000 and 2400: 3841.9, not).
 #include "w14u_threatwatch.h"
+#include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "game/globals.h"
@@ -258,6 +259,7 @@ void TestInfantry()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static W10a::World world;
 	W14u::TheField().In();
 	TestFoot();

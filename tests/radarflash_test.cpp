@@ -5,6 +5,7 @@
 // (x, y) of a surface `w` wide is bit (w * y + x) & 7 of byte
 // (w * y + x) >> 3.
 #include "fakes.h"
+#include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -69,6 +70,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Type destructors tell the rules (w13a_lastingrules.h).
 	W13a::UseLastingRules();
 	// RefreshCrd on a 10 x 4 radar.

@@ -79,3 +79,5 @@ template void DynamicVectorClass<BaseNodeClass>::Clear();
 // gamemd 0x42FB30 VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const
 // gamemd 0x42F3D0 VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<BaseNodeClass>::GetItemIndex(BaseNodeClass const *) const;
+// gamemd 0x42F3F0 VectorClass<BaseNodeClass>::GetItem(int) const
+template BaseNodeClass VectorClass<BaseNodeClass>::GetItem(int) const;

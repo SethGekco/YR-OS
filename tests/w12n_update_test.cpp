@@ -17,6 +17,7 @@
 // predicted with a copy of the scenario's generator. Directions: east of a
 // unit is 0x3FFF (GetTargetDirection, converted: angle 0 chopped).
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -664,6 +665,7 @@ void TestFire(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Things * const things = new Things;
 	TestRotation(*things);

@@ -1,18 +1,25 @@
 #include "ui/ui.h"
 
 #include "game/globals.h"
+#include "pending/seams_foundation.h"
 #include "platform/window.h"
 #include "platform/windowops.h"
+#include "runtime/pending.h"
 #include "shell/gamewindow.h"
 #include "ui/inputmanagerclass.h"
 
 #include <cstdint>
+#include <cstring>
 
 // The static constructor builds the empty list (vtable 0x7EEC8C; no items,
 // IsInitialized set, growth 10); its atexit destructor is 0x5D4C90.
 // gamemd 0x5D4C50 UI::ModelessDialogs initializer (?)
 DynamicVectorClass<void *> UI::ModelessDialogs;
 void * UI::ResourceModule = nullptr; // 0x89F974
+UI::DialogStackEntry UI::DialogStack[66];   // 0xB72D28
+int UI::DialogCount = 0;                    // 0xB72F50
+void * UI::TopDialog = nullptr;             // 0xB72F44
+int UI::TopDialogValue = 0;                 // 0xB72F48
 
 // gamemd 0x4A3B40 UI::GetResource(LPCTSTR, LPCTSTR)
 void * UI::GetResource(char const * name, char const * type)
@@ -114,4 +121,144 @@ void UI::SetDialogStatus(void * dialog, WideChar const * text)
 	void * const control = Platform::Get_Dialog_Item(dialog, 0x5B0); // 0x7E14A8
 	Platform::Send_Message(control, 0x4B2, 0, reinterpret_cast<std::intptr_t>(text));
 	Platform::Update_Window(dialog); // 0x7E146C
+}
+
+// gamemd 0x775B10 UI::GetTopDialog() (?)
+void * UI::GetTopDialog()
+{
+	return TopDialog; // 0xB72F44
+}
+
+// gamemd 0x7759B0 UI::GetDialogBelow(HWND) (?)
+void * UI::GetDialogBelow(void * window)
+{
+	for (int i = DialogCount - 1; i >= 0; --i) { // 0xB72F50
+		// A match at the bottom does not end the search (quirk kept); none
+		// below it can match, so the answer is null.
+		if (DialogStack[i].Window == window && i > 0) {
+			return DialogStack[i - 1].Window;
+		}
+	}
+	return nullptr;
+}
+
+// gamemd 0x622650 UI::BeginDialog(LPCTSTR, Callback, DWORD)
+void * UI::BeginDialog(char const * name, Platform::DialogProc proc, int param)
+{
+	unsigned const id = static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(name) & 0xFFFF);
+	void const * const dialogTemplate = GetResource(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(id)),
+		reinterpret_cast<char const *>(static_cast<std::uintptr_t>(5))); // 0x4A3B40; RT_DIALOG
+	if (dialogTemplate == nullptr) {
+		return nullptr;
+	}
+	// The entry is taken (and cleared) before the dialog is made.
+	int const index = DialogCount; // 0xB72F50
+	++DialogCount;
+	DialogStack[index] = DialogStackEntry{}; // 0xB72D28
+	// What WM_INITDIALOG's lParam points at: the id as a word, then
+	// `param`. The word between is not written in the original (whatever
+	// the stack held); 0 here.
+	struct InitData
+	{
+		unsigned short Id;
+		unsigned short Unset;
+		int Param;
+	} init{static_cast<unsigned short>(id), 0, param};
+	void * const dialog = Platform::Create_Dialog_Indirect(Game::hInstance, dialogTemplate, Game::hWnd, proc,
+		reinterpret_cast<std::intptr_t>(&init)); // 0x7E1450; 0xB732F0, 0xB73550
+	if (dialog == nullptr) {
+		--DialogCount; // read again
+		return nullptr;
+	}
+	DialogStack[index].Window = dialog;
+	DialogStack[index].Value = static_cast<int>(id);
+	AddModelessDialog(dialog); // 0x5D4E70
+	TopDialog = dialog;                    // 0xB72F44
+	TopDialogValue = static_cast<int>(id); // 0xB72F48
+	return dialog;
+}
+
+// gamemd 0x622720 UI::EndDialog(HWND)
+void UI::EndDialog(void * window)
+{
+	// Deliberate guard: see FocusOnWindow.
+	if (InputManagerClass::Instance != nullptr) { // 0x87F770
+		InputManagerClass::Instance->DoSomething(); // 0x54F720
+	}
+	Seam::OwnerDraw_FadeDialog(window); // 0x608070; its answer unused
+	Platform::Destroy_Window(window); // 0x7E13F4
+	int const count = DialogCount; // 0xB72F50
+	if (count <= 0) {
+		return;
+	}
+	int index = 0;
+	while (DialogStack[index].Window != window) {
+		++index;
+		if (index >= count) {
+			return;
+		}
+	}
+	// memcpy (0x7CA090, which copies overlapping blocks as memmove does) of
+	// the entries above it one place down; the top entry is cleared.
+	std::memmove(&DialogStack[index], &DialogStack[index + 1],
+		static_cast<std::size_t>(count - (index + 1)) * sizeof(DialogStackEntry));
+	DialogStack[DialogCount - 1] = DialogStackEntry{};
+	--DialogCount;
+	if (DialogCount > 0) {
+		TopDialog = DialogStack[DialogCount - 1].Window;
+		TopDialogValue = DialogStack[DialogCount - 1].Value;
+		Platform::Set_Foreground_Window(TopDialog); // 0x7E14D0
+		Platform::Set_Focus(TopDialog);             // 0x7E13CC; TopDialog read again
+		return;
+	}
+	TopDialog = nullptr;
+	TopDialogValue = 0;
+	Platform::Set_Foreground_Window(Game::hWnd); // 0xB73550
+	Platform::Set_Focus(Game::hWnd);
+}
+
+// gamemd 0x623230 UI::BeginStatusDialog(wchar_t const *, wchar_t const *, bool *) (?)
+void * UI::BeginStatusDialog(WideChar const * text, WideChar const * button, bool * cancelled)
+{
+	void * const dialog = BeginDialog(reinterpret_cast<char const *>(static_cast<std::uintptr_t>(0xF0)),
+		&StatusDialogProc, 0); // 0x622650; the procedure at 0x6232B0
+	if (dialog == nullptr) {
+		return nullptr;
+	}
+	Platform::Set_Window_Long(dialog, 8, reinterpret_cast<std::intptr_t>(cancelled)); // 0x7E1470; DWL_USER
+	Platform::Send_Message(Platform::Get_Dialog_Item(dialog, 0x5B0), 0x4B2, 0,
+		reinterpret_cast<std::intptr_t>(text)); // 0x7E14A8, 0x7E14A4
+	if (button != nullptr) {
+		void * const control = Platform::Get_Dialog_Item(dialog, 0x5C0);
+		Platform::Send_Message(control, 0x4B2, 0, reinterpret_cast<std::intptr_t>(button));
+		Platform::Enable_Window(control, 1); // 0x7E14A0
+		Platform::Show_Window(control, 5);   // 0x7E1498; SW_SHOW
+	}
+	return dialog;
+}
+
+// (0x6232B0 is not in the ledger: converted without a marker.)
+std::intptr_t UI::StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	std::intptr_t const handled = StandardWndProc(dialog, message, wParam, lParam); // 0x622B50
+	if (handled != 0) {
+		return handled;
+	}
+	if (message == 0x111 && wParam == 0x5C0) { // WM_COMMAND, the whole wParam
+		auto * const cancelled = reinterpret_cast<bool *>(Platform::Get_Window_Long(dialog, 8)); // 0x7E1474; DWL_USER
+		if (cancelled != nullptr) {
+			// Deliberate guard: see the declaration.
+			if (InputManagerClass::Instance != nullptr) { // 0x87F770
+				InputManagerClass::Instance->Put_Element(0x1B); // 0x54F1C0; Escape
+			}
+			*cancelled = true;
+		}
+	}
+	return 0;
+}
+
+// pending 0x622B50 UI::StandardWndProc(HWND, UINT, WPARAM, LPARAM)
+std::intptr_t UI::StandardWndProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam)
+{
+	return Pending::Call<std::intptr_t>(0x622B50, window, message, wParam, lParam);
 }

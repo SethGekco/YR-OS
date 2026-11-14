@@ -17,6 +17,7 @@
 // is real since wave 14b: a W14m::CrateProbe crate on the cell shows it
 // taken.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 #include "w14m_crateprobe.h"
 
 #include "game/initialvalues.h"
@@ -645,6 +646,7 @@ void TestProcess()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	anims = AnimClass::Array.Count;
 	destroyed = DestroyedObjects.Count;

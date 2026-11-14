@@ -21,6 +21,7 @@
 // residue for the cosine of the quarter turn; checked with a Python model
 // of the tables, src/runtime/math.cpp's generation).
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircraft/aircrafttrackerclass.h"
@@ -529,6 +530,7 @@ void TestHasHit(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Things * const things = new Things;
 	TestBasics(*things);

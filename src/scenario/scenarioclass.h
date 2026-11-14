@@ -267,7 +267,8 @@ public:
 	// ScreenHeight (either side different) is set to it; without, the
 	// window is set to ShellWidth x ShellHeight only when BOTH sides
 	// differ (a quirk: a window of the shell's width but another height,
-	// or the reverse, stays). The setting is 0x560BF0 (a seam), tail-called:
+	// or the reverse, stays). The setting is Game::ChangeVideoMode
+	// (0x560BF0), tail-called:
 	// its answer is passed on in EAX, which no caller reads. The log calls
 	// (0x4068E0) are compiled out and dropped. Called by
 	// TActionClass::PlayMovie (0x6E16D0): false before the movie, true
@@ -333,8 +334,16 @@ public:
 	bool VeinGrowthEnabled = false;       // +0x34A7
 	bool IceGrowthEnabled = false;        // +0x34A8
 	bool VariablesChanged = false;        // +0x34AA  a global or local variable was changed
+	bool TimerInherit = false;            // +0x34AD  YRpp's name: the mission timer carries over to the next mission (EvadeClass::Do)
 	bool IgnoreGlobalAITriggers = false;  // +0x34B4  YRpp's name: [Basic] IgnoreGlobalAITriggers (read at 0x689E90)
 	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
+	bool PickedUpAnyCrate = false;        // +0x34BE  YRpp's name: set by a crate whose overlay type has CrateTrigger
+	// The campaign's carry-over of money (YRpp's names): the share of the
+	// last mission's money the next one starts with, and its cap (-1 for
+	// none).
+	double CarryOverMoney = 0.0;          // +0x1C78
+	int CarryOverCap = 0;                 // +0x1C80
+	short Stage = 0;                      // +0x35A0  YRpp's name
 	int AmbientOriginal = 0;              // +0x3528  the map's ambient light; map action SetAmbientLevel changes it
 	int AmbientCurrent = 0;               // +0x352C  the ambient light right now
 	int AmbientTarget = 0;                // +0x3530  the level the current ambient light moves toward

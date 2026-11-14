@@ -16,6 +16,7 @@
 // out-of-memory answer), so no survivor soldier and no smoke system is
 // made: their branches are pinned only up to the allocation.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -985,6 +986,7 @@ void Test_Survivors()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Test_CrewCount();
 	Test_Adjacent();

@@ -9,6 +9,7 @@
 // generator.
 // VERIFIES 0x740810
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -297,6 +298,7 @@ void TestLiberatedWeeder()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	MissionControlClass & guard = MissionControlClass::Array[static_cast<int>(Mission::Guard)];

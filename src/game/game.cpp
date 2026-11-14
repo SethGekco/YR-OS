@@ -1,5 +1,7 @@
 #include "game/game.h"
 
+#include "winsock/winsockinterfaceclass.h"
+
 #include "file/ramfileclass.h"
 #include "game/globals.h"
 #include "ini/iniclass.h"
@@ -33,6 +35,11 @@ int GetExplosionZAdjust(CoordStruct coords)
 bool AlwaysFalse()
 {
 	return false;
+}
+
+// gamemd 0x532130 Game::PauseStub() (?)
+void PauseStub()
+{
 }
 
 // gamemd 0x6BEC50 Game::Exit(int) (?)
@@ -84,10 +91,14 @@ void ShutDown()
 	FreeGameData(); // 0x6BE1C0
 }
 
-// pending 0x5DA720 Game::FreeNetworkInterface() (?)
+// gamemd 0x5DA720 Game::FreeNetworkInterface() (?)
 void FreeNetworkInterface()
 {
-	Pending::Call<void>(0x5DA720);
+	NetworkText[0] = 0; // 0xA8D610, a 16-bit store
+	if (WinsockInterfaceClass::Instance != nullptr) { // 0x887628
+		delete WinsockInterfaceClass::Instance; // slot 0 with 1
+	}
+	WinsockInterfaceClass::Instance = nullptr;
 }
 
 // pending 0x6BE1C0 Game::FreeGameData() (?)

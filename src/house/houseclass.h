@@ -247,6 +247,9 @@ public:
 	UnitTrackerClass KilledUnitTypes;      // +0x3358
 	UnitTrackerClass KilledBuildingTypes;  // +0x3B60
 	UnitTrackerClass CapturedBuildings;    // +0x4368
+	// The powerups the house picked up, per powerup, in a game of mode 4
+	// (CellClass::CollectCrate; YRpp's name).
+	UnitTrackerClass CollectedCrates;      // +0x4B70
 	int NumAirpads = 0;                  // +0x5378
 	int NumBarracks = 0;                 // +0x537C
 	int NumWarFactories = 0;             // +0x5380
@@ -346,6 +349,7 @@ public:
 	bool SpySatActive = false;           // +0x577A  YRpp's name: a spy satellite lifts the shroud for this house
 	bool IsBeingDrained = false;         // +0x577B
 	int Edge = 0;                        // +0x577C  YRpp Edge, the side reinforcements come from
+	CellStruct NukeTarget{};             // +0x5784  YRpp's name: the cell a nuclear silo was told to fire at (SuperClass::Launch)
 	unsigned Allies = 0;                 // +0x5788 one bit per house ArrayIndex (YRpp IndexBitfield)
 	CDTimerClass TeamDelayTimer;         // +0x5798
 	// The threat the AI estimates per 4x4 block of cells; GetThreatPosed

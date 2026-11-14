@@ -19,6 +19,7 @@
 // (GameNew answers null): its test pins that each line is read up to the
 // making and nothing more.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -771,6 +772,7 @@ void TestFireLocation(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	// The dock-spot search moves as speed type 0, which the wave 10a world

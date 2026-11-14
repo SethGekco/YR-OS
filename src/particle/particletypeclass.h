@@ -7,6 +7,23 @@
 
 class WarheadTypeClass;
 
+// The executable's vector code for three-byte colours (RGBClass in its
+// names, ColorStruct here) constructs its elements: RGBClass's
+// constructor zeroes all three bytes. Three of its functions show it, and
+// are these explicit specializations of runtime/vectorclass.h's templates
+// (in particletypeclass.cpp): the constructor zeroes the `capacity`
+// colours of its block (the caller's storage too), and both SetCapacity
+// bodies zero the new block (or the caller's) before the kept colours are
+// copied in. Every other function of these vectors is the template body.
+// Declared here, before any use, so that each translation unit that uses
+// the colour vectors sees them.
+template<>
+VectorClass<ColorStruct>::VectorClass(int capacity, ColorStruct * items);
+template<>
+bool VectorClass<ColorStruct>::SetCapacity(int capacity, ColorStruct * items);
+template<>
+bool DynamicVectorClass<ColorStruct>::SetCapacity(int capacity, ColorStruct * items);
+
 // The type of a particle ([Particles] in rulesmd.ini; YRpp
 // ParticleTypeClass.h): an ObjectTypeClass (0x294 bytes) and its own
 // data, 0x318 bytes in all. Field names and offsets from YRpp, checked
@@ -14,10 +31,8 @@ class WarheadTypeClass;
 // (0x7F0188) is ObjectTypeClass's 40 slots with eleven entries of its own:
 // 3, 5, 6, 8, 10, 11, 12, 13, 25, 32 and 35.
 //
-// Not converted: the INI constructor (the default constructor is the
-// loading path and the tests'), Load 0x645660 and Save 0x6457A0 (they
-// answer AbstractClass's 0) and LoadFromINI 0x644F50 (slot 25;
-// ObjectTypeClass's answer meanwhile, as the type classes stay concrete).
+// The default constructor is the loading path and the tests' (see
+// AbstractTypeClass()).
 class ParticleTypeClass : public ObjectTypeClass
 {
 public:
@@ -65,6 +80,42 @@ public:
 	// Slot 10 (+0x28): a dead warhead is forgotten. `removed` is not
 	// read, and nothing of the base classes is called.
 	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 5 (+0x14): ObjectTypeClass::Load (its error answered); the
+	// colour list made again empty (growth 10; the loaded image's storage
+	// is dropped), Warhead given to the swizzle manager, then a count and
+	// that many three-byte colours from `stream`, each appended (an error
+	// of a read answered); last the theater shape (LoadTheaterImage, no
+	// voxels). 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass::Save (its error answered), the
+	// colour count (its error answered) and each colour's three bytes (a
+	// failed write ends the loop). 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 25 (+0x64): the INI's lookup state is reset, ObjectTypeClass's
+	// keys (false when they answer false), then the type's section:
+	// ColorList (INIClass::ReadColorList with an empty list as the
+	// default: a section without the key empties the list), MaxDC, MaxEC,
+	// Damage, Warhead (WarheadTypeClass::FindOrAllocate of a value), the
+	// frame, translucency, wind, Velocity and Deacc (doubles stored as
+	// floats), Radius, DeleteOnStateLimit, EndStateAI, StartStateAI and
+	// StateAIAdvance (defaults sign-extended), Translucent50State and
+	// Translucent25State (zero-extended), Normalized, ColorSpeed, the
+	// velocities, NextParticleOffset (INIClass::ReadCoordinates),
+	// StartColor1, StartColor2, FinalDamageState (EndStateAI is its
+	// default, a quirk), NextParticle (ParticleTypeClass::FindOrAllocate
+	// inline, only when there is a value) and BehavesLike (-1 without a
+	// value). True. The argument is a CCINIClass in the executable
+	// (Read3Bytes).
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Not game functions: the fields at their offsets in the saved image
+	// (see AbstractClass::Pack_Image). The colour list is not in it (Load
+	// reads the colours after the image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 11 (+0x2C). 0x645920: mov eax, 0x17.
 	// gamemd 0x645920 ParticleTypeClass::WhatAmI() const

@@ -10,6 +10,7 @@
 // 3, Self_Deploy 4, Attack 5, Select 7, ToggleSelect 8, Tote 17,
 // NoEnter 31.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -405,6 +406,7 @@ void TestDock()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	me = new HouseClass;    // never deleted
 	enemy = new HouseClass; // never deleted

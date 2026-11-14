@@ -17,6 +17,7 @@
 // VoxelAnimClass / ParticleSystemClass: for those four only "true, and
 // nothing else changes" is checked.
 #include "w11x_world.h"
+#include "w12a_typerules.h"
 #include "w11y_common.h"
 #include "w14a_teamprobe.h"
 
@@ -65,6 +66,7 @@
 #include "voxelanim/voxelanimclass.h"
 #include "voxelanim/voxelanimtypeclass.h"
 #include "rules/rulesclass.h"
+#include "w15a_ownedfont.h"
 
 #include <functional>
 #include <map>
@@ -433,7 +435,8 @@ struct Stage
 		data.SymbolTable = symbols.data();
 		data.Bitmaps = bitmaps;
 		static BitFont font;
-		font.InternalPTR = &data;
+		// Data of its own: the destructor frees it.
+		W15aFont::Own(font, data, sizeof bitmaps);
 		font.DefaultGlyph = nullptr;
 		font.LineHeight = 10;
 		font.TabWidth = 8;
@@ -1057,6 +1060,8 @@ void TestTable()
 {
 	static TActionClass action;
 	Stage::Fixed & f = Stage::F();
+	GameOptionsClass const & options = GameOptionsClass::Instance;
+	int const savedSizes[4] = {options.ScreenWidth, options.ScreenHeight, options.ShellWidth, options.ShellHeight};
 	HouseClass * const a = &houses.HouseA;
 	HouseClass * const b = &houses.HouseB;
 	(void)b;
@@ -1071,7 +1076,14 @@ void TestTable()
 		{0x07, &T::SpawnTeam, 7, none},
 		{0x08, &T::DiplayDropFlare, 7, none},
 		{0x09, &T::FireSale, 7, none},
-		{0x0A, &T::PlayMovie, 7, none},
+		// The window both the game's and the shell's size already: the
+		// display mode around the movie (Game::ChangeVideoMode, 0x560BF0,
+		// converted in wave 15a) is left alone.
+		{0x0A, &T::PlayMovie, 7, [] {
+			GameOptionsClass & options = GameOptionsClass::Instance;
+			options.ScreenWidth = options.ShellWidth = DSurface::WindowBounds.Width;
+			options.ScreenHeight = options.ShellHeight = DSurface::WindowBounds.Height;
+		}},
 		{0x0B, &T::PrintMessage, 7, [&] { std::strcpy(action.Text, "TXT_SOMETHING"); }},
 		{0x0C, &T::DeleteTrigger, 7, none},
 		{0x0D, &T::EnableAutocreateForHouse, 7, none},
@@ -1492,6 +1504,10 @@ void TestTable()
 	Audio::Device = savedDevice;
 	ThemeClass::ScoresPresent = savedScores;
 	ThemeClass::MusicOff = savedOff;
+	GameOptionsClass::Instance.ScreenWidth = savedSizes[0];
+	GameOptionsClass::Instance.ScreenHeight = savedSizes[1];
+	GameOptionsClass::Instance.ShellWidth = savedSizes[2];
+	GameOptionsClass::Instance.ShellHeight = savedSizes[3];
 	stage.Reset();
 }
 
@@ -1499,6 +1515,7 @@ void TestTable()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The type destructors announce the death (wave 12t), and
 	// RulesClass::PointerGotInvalid hears it: rules that outlive every
 	// type, never deleted.

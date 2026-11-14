@@ -4,6 +4,7 @@
 // the executable's tables at 0x8192B8 and 0x819310 (read from
 // re/gamemd-spawn.exe), one entry per Foundation value.
 #include "buildingtype/buildingtypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 #include <new>
@@ -35,6 +36,7 @@ void Check(Foundation shape, int width, int height)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	Check(Foundation::_1x1, 1, 1);
 	Check(Foundation::_2x1, 2, 1);
 	Check(Foundation::_1x2, 1, 2);

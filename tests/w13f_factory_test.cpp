@@ -24,6 +24,7 @@
 // null type and owner). AircraftClass is still abstract here, so its
 // factory reports out of memory (runtime/gamenew.h).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -160,6 +161,7 @@ void TestAircraft()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 	Unsorted::CurrentFrame = 100;

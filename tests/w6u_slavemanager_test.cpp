@@ -13,6 +13,7 @@
 // from the pseudocode; the checksum is compared with an engine fed by hand
 // in the order the pseudocode feeds it.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -92,6 +93,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	int const savedFrame = Unsorted::CurrentFrame;
 	RulesClass * const savedRules = RulesClass::Instance;
 	CellClass ** const savedCells = MapClass::Instance.CellItems;

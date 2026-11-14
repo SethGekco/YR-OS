@@ -14,6 +14,7 @@
 // rolls come from seeds whose first RandomRanged(0, 9) gives the roll wanted
 // (the converted generator, verified elsewhere).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -745,6 +746,7 @@ void Test_Looks()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	// Colour scheme 0, for the palette the flash (BuildingClass slot 82)
 	// asks of slot 121 (never freed: it stays in ColorScheme::Array).

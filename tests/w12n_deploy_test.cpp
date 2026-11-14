@@ -15,6 +15,7 @@
 // generator. On the bare 16 x 16 ground a free cell is its own nearest
 // free place.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
@@ -547,6 +548,7 @@ void TestScatter(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	scheme = new ColorScheme(); // appends itself to ColorScheme::Array
 	scheme->LightConvert = Palette;

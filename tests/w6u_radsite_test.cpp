@@ -80,8 +80,10 @@ int main()
 		}
 	};
 
-	// The site is static: its destructor is not converted.
-	static RadSiteClass site;
+	// The site dies before the map is put back: its destructor (0x65B2F0)
+	// clears its base cell's site.
+	std::unique_ptr<RadSiteClass> sitePtr = std::make_unique<RadSiteClass>();
+	RadSiteClass & site = *sitePtr;
 	site.BaseCell = CellStruct{10, 3};
 	site.SetSpread(2); // 640 leptons
 	site.RadLevel = 500;
@@ -207,7 +209,7 @@ int main()
 	// A site without spread covers its own cell only.
 	{
 		clear();
-		static RadSiteClass spot;
+		RadSiteClass spot;
 		spot.BaseCell = CellStruct{20, 4};
 		spot.SetSpread(0); // 128 leptons
 		spot.RadLevel = 80;
@@ -292,6 +294,7 @@ int main()
 		Check("AnimStage: charge and drain, state 0", super.AnimStage() == 27);
 	}
 
+	sitePtr.reset();
 	MapClass::Instance.CellItems = savedItems;
 	MapClass::Instance.CellCapacity = savedCapacity;
 	RulesClass::Instance = savedRules;

@@ -222,6 +222,7 @@ template UnitTypeClass * VectorClass<UnitTypeClass *>::GetItem(int) const;
 // gamemd 0x512B30 VectorClass<UnitTypeClass const *>::~VectorClass() (deleting)
 // gamemd 0x5131F0 DynamicVectorClass<UnitTypeClass const *>::~DynamicVectorClass() (deleting)
 // gamemd 0x512A40 TypeList<UnitTypeClass const *>::~TypeList() (deleting)
+// gamemd 0x679FD0 VectorClass<UnitTypeClass const *>::~VectorClass() (complete object)
 template VectorClass<UnitTypeClass const *>::~VectorClass();
 // gamemd 0x513010 VectorClass<UnitTypeClass const *>::operator==(VectorClass<UnitTypeClass const *> const &) const
 template bool VectorClass<UnitTypeClass const *>::operator==(VectorClass<UnitTypeClass const *> const &) const;
@@ -259,4 +260,58 @@ bool UnitTypeClass::SpawnAtMapCoords(CellStruct * cell, HouseClass * owner)
 	unsigned const dir = (((static_cast<unsigned>(facing.Raw) >> 7) + 1) >> 1) & 0xFF;
 	CoordStruct const coords{cell->X * 0x100 + 0x80, cell->Y * 0x100 + 0x80, 0};
 	return unit->Unlimbo(coords, static_cast<DirType>(dir)); // slot 54
+}
+
+// The ones RulesClass::Read_General uses for its unit lists (wave 15a):
+// each body equals the reference named in its line (objdump compared by
+// hand, only jump targets and vtables differ). A TypeList is the
+// DynamicVectorClass with one more word at +0x18, which is not modelled:
+// its copy leaves that word unset, its assignment copies it.
+// gamemd 0x513190 DynamicVectorClass<UnitTypeClass const *>::DynamicVectorClass(int, UnitTypeClass const * *) (as 0x477DB0)
+template DynamicVectorClass<UnitTypeClass const *>::DynamicVectorClass(int, UnitTypeClass const * *);
+// gamemd 0x5132F0 DynamicVectorClass<UnitTypeClass const *>::AddItem(UnitTypeClass const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<UnitTypeClass const *>::AddItem(UnitTypeClass const * const &);
+// gamemd 0x513740 TypeList<UnitTypeClass const *>::TypeList(TypeList<UnitTypeClass const *> const &) (as 0x4779E0)
+template DynamicVectorClass<UnitTypeClass const *>::DynamicVectorClass(DynamicVectorClass<UnitTypeClass const *> const &);
+// gamemd 0x512FA0 VectorClass<UnitTypeClass const *>::operator=(VectorClass<UnitTypeClass const *> const &) (as 0x478720)
+template VectorClass<UnitTypeClass const *> & VectorClass<UnitTypeClass const *>::operator=(VectorClass<UnitTypeClass const *> const &);
+// gamemd 0x67A190 TypeList<UnitTypeClass const *>::operator=(TypeList<UnitTypeClass const *> const &) (as 0x67A110)
+template DynamicVectorClass<UnitTypeClass const *> & DynamicVectorClass<UnitTypeClass const *>::operator=(DynamicVectorClass<UnitTypeClass const *> const &);
+
+#include "platform/com.h"
+
+// gamemd 0x7480B0 UnitTypeClass::Save(IStream *, BOOL)
+long UnitTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
+	return static_cast<int>(result) < 0 ? result : 0;
+}
+
+#include "mix/mixfileclass.h"
+
+#include <cstring>
+
+// gamemd 0x748010 UnitTypeClass::Load(IStream *)
+long UnitTypeClass::Load(IStream * stream)
+{
+	long const result = TechnoTypeClass::Load(stream); // 0x7162F0
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	ConstructNoInit(); // 0x711840, then the four vtable words
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	if (AltImage != nullptr) { // +0xE58, the saving process's pointer
+		// _makepath(name, null, null, AltImageFile, ".SHP") (0x7C9FF0,
+		// 0x81834C).
+		char name[0x108] = {};
+		std::size_t length = 0;
+		while (length < sizeof AltImageFile && AltImageFile[length] != '\0') { // +0xE5E
+			++length;
+		}
+		std::memcpy(name, AltImageFile, length);
+		std::strcpy(name + length, ".SHP");
+		AltImage = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
+	}
+	return 0;
 }

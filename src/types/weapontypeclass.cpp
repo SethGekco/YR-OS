@@ -250,3 +250,176 @@ template int DynamicVectorClass<WeaponTypeClass *>::FindItemIndex(WeaponTypeClas
 template int VectorClass<WeaponTypeClass *>::GetItemIndex(WeaponTypeClass * const *) const;
 // gamemd 0x40FC00 VectorClass<WeaponTypeClass *>::GetItem(int) const
 template WeaponTypeClass * VectorClass<WeaponTypeClass *>::GetItem(int) const;
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "types/savedlists.h"
+
+#include <cstring>
+
+// gamemd 0x772CD0 WeaponTypeClass::Load(IStream *)
+long WeaponTypeClass::Load(IStream * stream)
+{
+	Report.Clear();     // +0xBC, through the vtable (+0x0C)
+	DownReport.Clear(); // +0xD8
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place (0x771F00): AbstractTypeClass's
+	// (0x410960), then the three lists' vtables and the four vtable words.
+	ConstructNoInit();
+	SavedLists::Reader reader(stream);
+	SavedLists::Reset(Anim);       // +0xF4; 0x525250 with 0 and null, TypeList's vtable
+	reader.Read(Anim);             // AddItem 0x5253B0
+	SavedLists::Reset(Report);     // 0x477DB0 with 0 and null, TypeList<int>'s vtable
+	reader.Read(Report);           // AddItem 0x477EC0
+	SavedLists::Reset(DownReport); // 0x67A4F0, TypeList<int>()
+	reader.Read(DownReport);       // AddItem 0x477EC0
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&Warhead));                // +0xAC
+	swizzle.Swizzle(reinterpret_cast<void **>(&Projectile));             // +0xA0
+	swizzle.Swizzle(reinterpret_cast<void **>(&AttachedParticleSystem)); // +0x11C
+	swizzle.Swizzle(reinterpret_cast<void **>(&AssaultAnim));            // +0x114
+	swizzle.Swizzle(reinterpret_cast<void **>(&OccupantAnim));           // +0x110
+	swizzle.Swizzle(reinterpret_cast<void **>(&OpenToppedAnim));         // +0x118
+	for (int i = 0; i < Anim.Count; ++i) { // +0x104
+		swizzle.Swizzle(reinterpret_cast<void **>(&Anim.Items[i])); // +0xF8
+	}
+	return 0;
+}
+
+// gamemd 0x772EB0 WeaponTypeClass::Save(IStream *, BOOL)
+long WeaponTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SavedLists::Write(stream, Anim);       // +0xF4
+	SavedLists::Write(stream, Report);     // +0xBC
+	SavedLists::Write(stream, DownReport); // +0xD8
+	return 0;
+}
+
+namespace {
+
+// The flag bytes of the image, by offset.
+struct WeaponFlag
+{
+	int Offset;
+	bool WeaponTypeClass::* Field;
+};
+
+WeaponFlag const WeaponFlags[] = {
+	{0x129, &WeaponTypeClass::UseFireParticles},
+	{0x12A, &WeaponTypeClass::UseSparkParticles},
+	{0x12B, &WeaponTypeClass::OmniFire},
+	{0x12C, &WeaponTypeClass::DistributedWeaponFire},
+	{0x12D, &WeaponTypeClass::IsRailgun},
+	{0x12E, &WeaponTypeClass::Lobber},
+	{0x12F, &WeaponTypeClass::Bright},
+	{0x130, &WeaponTypeClass::IsSonic},
+	{0x131, &WeaponTypeClass::Spawner},
+	{0x132, &WeaponTypeClass::LimboLaunch},
+	{0x133, &WeaponTypeClass::DecloakToFire},
+	{0x134, &WeaponTypeClass::CellRangefinding},
+	{0x135, &WeaponTypeClass::FireOnce},
+	{0x136, &WeaponTypeClass::NeverUse},
+	{0x137, &WeaponTypeClass::RevealOnFire},
+	{0x138, &WeaponTypeClass::TerrainFire},
+	{0x139, &WeaponTypeClass::SabotageCursor},
+	{0x13A, &WeaponTypeClass::MigAttackCursor},
+	{0x13B, &WeaponTypeClass::DisguiseFireOnly},
+	{0x140, &WeaponTypeClass::InfiniteMindControl},
+	{0x141, &WeaponTypeClass::FireWhileMoving},
+	{0x142, &WeaponTypeClass::DrainWeapon},
+	{0x143, &WeaponTypeClass::FireInTransport},
+	{0x144, &WeaponTypeClass::Suicide},
+	{0x145, &WeaponTypeClass::TurboBoost},
+	{0x146, &WeaponTypeClass::Supress},
+	{0x147, &WeaponTypeClass::Camera},
+	{0x148, &WeaponTypeClass::Charges},
+	{0x149, &WeaponTypeClass::IsLaser},
+	{0x14A, &WeaponTypeClass::DiskLaser},
+	{0x14B, &WeaponTypeClass::IsLine},
+	{0x14C, &WeaponTypeClass::IsBigLaser},
+	{0x14D, &WeaponTypeClass::IsHouseColor},
+	{0x14F, &WeaponTypeClass::IonSensitive},
+	{0x150, &WeaponTypeClass::AreaFire},
+	{0x151, &WeaponTypeClass::IsElectricBolt},
+	{0x152, &WeaponTypeClass::DrawBoltAsLaser},
+	{0x153, &WeaponTypeClass::IsAlternateColor},
+	{0x154, &WeaponTypeClass::IsRadBeam},
+	{0x155, &WeaponTypeClass::IsRadEruption},
+	{0x15C, &WeaponTypeClass::IsMagBeam},
+};
+
+void PutColor(unsigned char * image, int offset, ColorStruct const & color)
+{
+	image[offset] = color.R;
+	image[offset + 1] = color.G;
+	image[offset + 2] = color.B;
+}
+
+ColorStruct GetColor(unsigned char const * image, int offset)
+{
+	return ColorStruct{image[offset], image[offset + 1], image[offset + 2]};
+}
+
+} // namespace
+
+void WeaponTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(AmbientDamage));
+	Put32(image, 0x9C, static_cast<unsigned>(Burst));
+	Put32(image, 0xA0, IdOf(Projectile));
+	Put32(image, 0xA4, static_cast<unsigned>(Damage));
+	Put32(image, 0xA8, static_cast<unsigned>(Speed));
+	Put32(image, 0xAC, IdOf(Warhead));
+	Put32(image, 0xB0, static_cast<unsigned>(ROF));
+	Put32(image, 0xB4, static_cast<unsigned>(Range));
+	Put32(image, 0xB8, static_cast<unsigned>(MinimumRange));
+	Put32(image, 0x110, IdOf(OccupantAnim));
+	Put32(image, 0x114, IdOf(AssaultAnim));
+	Put32(image, 0x118, IdOf(OpenToppedAnim));
+	Put32(image, 0x11C, IdOf(AttachedParticleSystem));
+	PutColor(image, 0x120, LaserInnerColor);
+	PutColor(image, 0x123, LaserOuterColor);
+	PutColor(image, 0x126, LaserOuterSpread);
+	Put32(image, 0x13C, static_cast<unsigned>(DisguiseFakeBlinkTime));
+	image[0x14E] = static_cast<unsigned char>(LaserDuration);
+	Put32(image, 0x158, static_cast<unsigned>(RadLevel));
+	for (WeaponFlag const & flag : WeaponFlags) {
+		image[flag.Offset] = this->*flag.Field ? 1 : 0;
+	}
+}
+
+void WeaponTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	AmbientDamage = static_cast<int>(Get32(image, 0x98));
+	Burst = static_cast<int>(Get32(image, 0x9C));
+	Projectile = FromId<BulletTypeClass>(Get32(image, 0xA0));
+	Damage = static_cast<int>(Get32(image, 0xA4));
+	Speed = static_cast<int>(Get32(image, 0xA8));
+	Warhead = FromId<WarheadTypeClass>(Get32(image, 0xAC));
+	ROF = static_cast<int>(Get32(image, 0xB0));
+	Range = static_cast<int>(Get32(image, 0xB4));
+	MinimumRange = static_cast<int>(Get32(image, 0xB8));
+	OccupantAnim = FromId<AnimTypeClass>(Get32(image, 0x110));
+	AssaultAnim = FromId<AnimTypeClass>(Get32(image, 0x114));
+	OpenToppedAnim = FromId<AnimTypeClass>(Get32(image, 0x118));
+	AttachedParticleSystem = FromId<ParticleSystemTypeClass>(Get32(image, 0x11C));
+	LaserInnerColor = GetColor(image, 0x120);
+	LaserOuterColor = GetColor(image, 0x123);
+	LaserOuterSpread = GetColor(image, 0x126);
+	DisguiseFakeBlinkTime = static_cast<int>(Get32(image, 0x13C));
+	LaserDuration = static_cast<char>(image[0x14E]);
+	RadLevel = static_cast<int>(Get32(image, 0x158));
+	for (WeaponFlag const & flag : WeaponFlags) {
+		this->*flag.Field = image[flag.Offset] != 0;
+	}
+}

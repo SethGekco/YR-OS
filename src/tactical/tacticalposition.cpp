@@ -169,3 +169,48 @@ void TacticalClass::JumpToPlayerBase()
 	DisplayClass::Instance.SetObjectToFollow(nullptr); // 0x4AEB30
 	MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
 }
+
+// gamemd 0x6D5F60 TacticalClass::SetViewBound(RectangleStruct const *) (?)
+void TacticalClass::SetViewBound(RectangleStruct const * bounds)
+{
+	view_bound = *bounds; // 0xB0CE28
+	Point2D point = TacticalCoord2; // +0xD74
+	Point2D clamped = point;
+	if (ClampTacticalPos(&clamped) && !Unsorted::ArmageddonMode) { // 0x6D8640; 0xA8ED6B
+		point = clamped;
+	}
+	TacticalCoord1 = point; // +0xD64
+	TacticalCoord2 = point;
+	UpdateViewOrigin(); // 0x6D8B30
+	Redrawing = true; // +0xD7D
+}
+
+// gamemd 0x6D6000 TacticalClass::SetTacticalCoord(Point2D const *) (?)
+void TacticalClass::SetTacticalCoord(Point2D const * point)
+{
+	Point2D target = *point;
+	Point2D clamped = *point;
+	if (ClampTacticalPos(&clamped) && !Unsorted::ArmageddonMode) { // 0x6D8640; 0xA8ED6B
+		target = clamped;
+	}
+	TacticalCoord1 = target; // +0xD64
+	TacticalCoord2 = target; // +0xD74
+	UpdateViewOrigin(); // 0x6D8B30
+	Redrawing = true; // +0xD7D
+}
+
+// gamemd 0x6D8530 TacticalClass::ScrollBy(int, int) (?)
+void TacticalClass::ScrollBy(int direction, int distance)
+{
+	// A function-local table in the original (0xB0CE38, filled on the
+	// first call under the guard bit at 0xB0CDE0), the same every time.
+	static Point2D const steps[8] = {
+		{0, -1}, {1, -1}, {1, 0}, {1, 1}, {0, 1}, {-1, 1}, {-1, 0}, {-1, -1},
+	};
+	int const x = steps[direction].X * distance + TacticalCoord1.X; // +0xD64
+	int const y = steps[direction].Y * distance + TacticalCoord1.Y; // +0xD68
+	if (x != TacticalCoord1.X || y != TacticalCoord1.Y) {
+		TacticalCoord2.X += x - TacticalCoord1.X; // +0xD74
+		TacticalCoord2.Y += y - TacticalCoord1.Y; // +0xD78
+	}
+}

@@ -79,6 +79,7 @@
 #include "ui/sliderclass.h"
 #include "ui/tabbedtextprint.h"
 #include "ui/wwmouseclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <vector>
@@ -257,7 +258,8 @@ void MakeFont(BitFont & font)
 	symbols[u'B'] = 2;
 	symbols[3] = 3;
 	symbols[u' '] = 4;
-	font.InternalPTR = &fontData;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, fontData, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;

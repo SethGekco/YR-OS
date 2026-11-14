@@ -159,9 +159,9 @@ public:
 	// where the cell takes it (slot 107 at most 1), Move for a building
 	// that unpacks into a ResourceGatherer, NoMove unless the type is
 	// IsSubterranean, then the cell asked again without the alternative
-	// check. The overrides of InfantryClass (0x51F800), BuildingClass
-	// (0x447540) and AircraftClass (0x417F80) are not converted and answer
-	// FootClass's or this body meanwhile.
+	// check. BuildingClass (0x447540) and AircraftClass (0x417F80)
+	// override it with converted bodies; InfantryClass's (0x51F800) is not
+	// converted and answers FootClass's or this body meanwhile.
 	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
 
 	// Slot 29 (+0x74): the action the cursor offers over `object`. None
@@ -183,9 +183,9 @@ public:
 	// controllable or in range, and the fire error is not ILLEGAL (or the
 	// infiltrator's building suits it, or the attack is forced). Last
 	// Select, as above but asking whether the object is being warped out.
-	// The overrides of InfantryClass (0x51E3B0), BuildingClass (0x447210)
-	// and AircraftClass (0x417CC0) are not converted and answer
-	// FootClass's or this body meanwhile.
+	// BuildingClass (0x447210) and AircraftClass (0x417CC0) override it
+	// with converted bodies; InfantryClass's (0x51E3B0) is not converted
+	// and answers FootClass's or this body meanwhile.
 	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
 
 	// Slot 73 (+0x124): ObjectClass's Mark; when it did something and the
@@ -1282,6 +1282,38 @@ public:
 	// when move feedback is on, the index is one and the owner is the
 	// house at this computer.
 	virtual void QueueVoice(int index);
+
+	// Slot 219 (+0x36C): the deploy voice (YRpp's name). Unless
+	// unknown_bool_4F8 holds it back, an infantry in its deploy sequence
+	// plays the type's VoiceUndeploy (nothing when it has none) and
+	// anything else the type's VoiceDeploy (when it has one); the byte is
+	// cleared either way. BuildingClass overrides it (0x459C20).
+	virtual void VoiceDeploy();
+
+	// Slot 220 (+0x370): the attack voice for `target` (YRpp's name;
+	// YRpp answers int, the callers drop it). The weapon SelectWeapon
+	// (slot 185) picks for the target: a healing weapon (Damage below 0) of
+	// a type named "FV" (the IFV) says the rules' VoiceIFVRepair;
+	// otherwise the type's primary or secondary weapon voice, the elite
+	// ones for an elite techno. A voice of -1 falls back on one of the
+	// type's VoiceAttack list at random (nothing for an empty list).
+	virtual void VoiceAttack(AbstractClass * target);
+
+	// Slot 222 (+0x378): the player gave this techno `mission` with a
+	// click (YRpp's name; YRpp types `target` ObjectClass *, the callers
+	// pass cells as well). Attack or Move becomes mission 0x1D when an
+	// attack-move is asked for (Game::AttackMoveRequested) and the techno
+	// can attack on the move (slot 304). While planning mode is on
+	// (Planning::IsActive) the order goes into the plan as a MegaMission
+	// event with `nearestCell` as its follow target
+	// (Planning::QueueMegaMission) and the answer is false. Otherwise the
+	// techno says the voice of the mission (MoveFeedback): Harvest
+	// VoiceHarvest, Attack VoiceAttack(target), Move and 0x1D VoiceMove,
+	// Enter VoiceEnter, Capture VoiceCapture, Unload VoiceDeploy, any
+	// other one of the type's VoiceSpecialAttack list at random; then the
+	// MegaMission event goes out (EventClass::QueueMegaMission) and the
+	// answer is true. AircraftClass's entry (0x417CA0) only calls this.
+	virtual bool ClickedMission(Mission mission, AbstractClass * target, CellClass * targetCell, CellClass * nearestCell);
 
 	// Slot 223 (+0x37C): the EMP lock is still counting down.
 	// gamemd 0x70EFD0 TechnoClass::IsUnderEMP() const

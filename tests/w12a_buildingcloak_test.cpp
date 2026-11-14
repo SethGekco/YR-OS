@@ -5,6 +5,7 @@
 // (0x6FBC90) and the cell lookups (0x5657A0, 0x47C3D0, 0x47EC40) are
 // converted and separately verified; the scan reads them as the game does.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
@@ -16,6 +17,7 @@ using namespace W10a;
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	static HouseClass house;
 	static HouseClass enemy;

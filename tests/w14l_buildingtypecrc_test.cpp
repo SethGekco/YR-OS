@@ -7,6 +7,7 @@
 // Fields the original leaves out (ExtraLight, CloakRadiusInCells, the
 // cost bonuses) must not change the sum; every field it reads must.
 #include "buildingtype/buildingtypeclass.h"
+#include "w12a_typerules.h"
 #include "runtime/crc.h"
 
 #include <cstdio>
@@ -173,6 +174,7 @@ void Fill(BuildingTypeClass & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	BuildingTypeClass plain;
 	Check("defaults: the twin's sum", Sum(plain) == Twin(plain));
 

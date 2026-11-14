@@ -6,6 +6,7 @@
 // cells; the tests mark the footprint occupied themselves where the free
 // cell the moved objects look for matters.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -236,6 +237,7 @@ void Test_Blocked(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	Test_Success(world);
 	Test_Order(world);

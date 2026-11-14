@@ -124,30 +124,6 @@ int Owned_Count(CounterClass & counter, int index)
 	return index < 0 ? 0 : counter.GetItemCount(index); // 0x49FAE0
 }
 
-// HouseClass::CollectedCrates (+0x4B70, a UnitTrackerClass) counts the
-// powerups a house picked up in a game of mode 4. Not declared yet
-// (MERGE: HouseClass); the count is kept once it is.
-template<class House>
-void Count_Crate(House * house, int powerup)
-{
-	if constexpr (requires { house->CollectedCrates.IncrementUnitCount(powerup); }) {
-		house->CollectedCrates.IncrementUnitCount(powerup); // 0x749020
-	}
-	(void)house;
-	(void)powerup;
-}
-
-// ScenarioClass::PickedUpAnyCrate (+0x34BE) is set by a crate with
-// CrateTrigger. Not declared yet (MERGE: ScenarioClass); set once it is.
-template<class Scenario>
-void Mark_Crate_Taken(Scenario * scenario)
-{
-	if constexpr (requires { scenario->PickedUpAnyCrate; }) {
-		scenario->PickedUpAnyCrate = true; // +0x34BE
-	}
-	(void)scenario;
-}
-
 bool Is_Listed(DynamicVectorClass<UnitTypeClass *> const & types, UnitTypeClass const * type)
 {
 	for (int i = 0; i < types.Count; ++i) {
@@ -187,7 +163,7 @@ bool CellClass::CollectCrate(FootClass * foot)
 				return false;
 			}
 		}
-		Mark_Crate_Taken(ScenarioClass::Instance); // 0xA8B230
+		ScenarioClass::Instance->PickedUpAnyCrate = true; // 0xA8B230, +0x34BE
 	}
 
 	ScenarioClass & scenario = *ScenarioClass::Instance;
@@ -286,7 +262,7 @@ bool CellClass::CollectCrate(FootClass * foot)
 			powerup = Powerup::Money;
 		}
 		if (session.GameMode == 4) {
-			Count_Crate(foot->Owner, powerup);
+			foot->Owner->CollectedCrates.IncrementUnitCount(powerup); // +0x4B70, 0x749020
 		}
 	}
 

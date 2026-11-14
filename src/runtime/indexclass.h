@@ -227,8 +227,11 @@ T const & IndexClass<T>::operator[](int id)
 // gamemd 0x52B4F0 IndexClass<T>::Search_For_Node(int const &)
 // gamemd 0x52B620 IndexClass<T>::Search_For_Node(int const &)
 // gamemd 0x41C590 IndexClass<T>::Search_For_Node(int const &)
+// gamemd 0x7107E0 IndexClass<T>::Search_For_Node(int const &)
 // (0x41C590 is TargetIndex's copy, with its own qsort comparator 0x41C610,
-// the same comparison as the others'.)
+// the same comparison as the others'; 0x7107E0 the voxel caches' copy,
+// IndexClass<VoxelCacheStruct *>, with the binary search inlined and the
+// comparator 0x710860, again the same comparison.)
 template<class T>
 typename IndexClass<T>::NodeElement * IndexClass<T>::Search_For_Node(int id)
 {

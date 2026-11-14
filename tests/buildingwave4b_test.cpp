@@ -8,6 +8,7 @@
 // 0x465DB0 (GetArrayIndex). Expected values worked out by hand from the
 // pseudocode.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -52,6 +53,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	Unsorted::LevelHeight = 104;
 	Game::IsActive = true; // the cells' GetBuilding answers only in a game
 	BuildingTypeClass type;

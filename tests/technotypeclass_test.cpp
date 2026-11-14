@@ -4,11 +4,13 @@
 // (GetEliteWeapon). Expected values read off the pseudocode (slot address =
 // base + 0x1C * index).
 #include "buildingtype/buildingtypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	int failures = 0;
 	// TechnoTypeClass is abstract; a building type stands in for it.
 	static BuildingTypeClass type;

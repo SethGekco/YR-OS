@@ -12,6 +12,7 @@
 // middle of (4, 4) (sqrt(2 * 256^2) = 362.04).
 // VERIFIES 0x6F8DF0
 #include "w14u_threatwatch.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -266,6 +267,7 @@ void Run(W10a::World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static W10a::World world;
 	Run(world);
 	if (W10a::failures != 0) {

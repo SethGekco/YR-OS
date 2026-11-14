@@ -36,6 +36,7 @@
 // MapClass::DamageBridgeAt, TechnoClass::SetTalkBubble,
 // SidebarClass::AddCameo) are seen by what they do.
 #include "w11x_world.h"
+#include "w12a_typerules.h"
 #include "w14a_teamprobe.h"
 
 #include "building/buildingclass.h"
@@ -54,6 +55,7 @@
 #include "locomotion/teleportlocomotionclass.h"
 #include "platform/com.h"
 #include "radar/radareventclass.h"
+#include "w15a_ownedfont.h"
 
 using namespace W11x;
 using W10a::LentArray;
@@ -660,7 +662,8 @@ void TestPrintMessage()
 	data.SymbolTable = symbols.data();
 	data.Bitmaps = bitmaps;
 	static BitFont font;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.LineHeight = 10;
 	font.TabWidth = 8;
@@ -708,6 +711,7 @@ void TestPrintMessage()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	static Houses theHouses;

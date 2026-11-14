@@ -15,6 +15,7 @@
 // steps under the game's chop rounding (/tmp/w12u_quat.py: exact
 // fractions, each step cut to 53 bits, each store to 24).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "graphics/cliplock.h"
@@ -324,6 +325,7 @@ void TestClipAndLock()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	theWorld = &world;
 	TestPlacementCell();

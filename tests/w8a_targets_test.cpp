@@ -10,6 +10,7 @@
 // Expected values are worked out by hand from the pseudocode; the random
 // draws are compared with a second generator started from the same seed.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -698,6 +699,7 @@ void TestInfantry()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestFootStun();
 	TestBuildingCrew();
 	TestPowerOnline();

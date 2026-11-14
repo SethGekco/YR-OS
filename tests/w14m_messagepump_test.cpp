@@ -4,11 +4,13 @@
 //
 // The Windows message pump and its GetMessage (wave 14b, middle range)
 // over the platform's user32 stand-ins. The input recorder's PeekMessage
-// (0x53E770) is a pending seam: the handler here serves a scripted queue
+// (Peek_Message 0x53E770, converted in wave 15a) asks PeekMessageA, put in
+// through tests/w15a_peek.h: the handler here serves a scripted queue
 // (a peek copies the first message, a removing read takes it). Expected
 // values by hand from the disassembly.
 
 #include "ui/inputmanagerclass.h"
+#include "w15a_peek.h"
 
 #include "game/globals.h"
 #include "platform/com.h"
@@ -105,7 +107,7 @@ void TestGetMessage()
 	int asked = 0;
 	unsigned answerId = 0x200;
 	{
-		Pending::Handler reader(0x53E770, [&](Platform::Message * message, void * window, unsigned first, unsigned last,
+		W15aPeek::Queue reader([&](Platform::Message * message, void * window, unsigned first, unsigned last,
 			unsigned remove) {
 			++asked;
 			Check("get: the window and range passed on", window == Handle(0x44) && first == 5 && last == 9 && remove == 1);
@@ -126,7 +128,7 @@ void TestGetMessage()
 
 void TestPump()
 {
-	Pending::Handler reader(0x53E770, Serve);
+	W15aPeek::Queue reader(Serve);
 	void * const savedWindow = Game::hWnd;
 	int const startCount = MessagePumpCount;
 

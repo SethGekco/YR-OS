@@ -1,7 +1,9 @@
 // Game::ShutDown (wave 14a) over the platform's COM and posted-message
 // stand-ins, with no main window: the message pump (0x5D4D50) only runs
-// while a window exists, so it is not reached. The two frees at the end,
-// 0x5DA720 and 0x6BE1C0, are pending calls the test answers and records.
+// while a window exists, so it is not reached. Of the two frees at the end
+// the network interface's (Game::FreeNetworkInterface, 0x5DA720, converted
+// in wave 15a and pinned in w15a_winsock_test) deletes a recording
+// interface; 0x6BE1C0 is a pending call the test answers and records.
 // Expected values by hand from the disassembly.
 // VERIFIES 0x6BEC60
 #include "game/game.h"
@@ -10,6 +12,7 @@
 #include "platform/com.h"
 #include "runtime/pending.h"
 #include "ui/wwmouseclass.h"
+#include "winsock/winsockinterfaceclass.h"
 
 #include <cstdio>
 #include <new>
@@ -38,6 +41,18 @@ public:
 	void ReleaseMouse() override { Log += "released;"; }
 };
 
+std::size_t postedAtNetwork = 0;
+
+// A network interface that records being deleted.
+struct Interface : WinsockInterfaceClass
+{
+	~Interface() override
+	{
+		Log += "network;";
+		postedAtNetwork = Platform_PostedMessages().size();
+	}
+};
+
 ClassID const NoId{0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
 
 void TestShutDown()
@@ -55,12 +70,8 @@ void TestShutDown()
 	Game::MouseShapeAllocated = true;
 	Log.clear();
 
-	std::size_t postedAtNetwork = 0;
 	std::size_t postedAtData = 0;
-	Pending::Handler network(0x5DA720, [&]() {
-		Log += "network;";
-		postedAtNetwork = Platform_PostedMessages().size();
-	});
+	WinsockInterfaceClass::Instance = new Interface;
 	Pending::Handler data(0x6BE1C0, [&]() {
 		Log += "data;";
 		postedAtData = Platform_PostedMessages().size();
@@ -81,6 +92,7 @@ void TestShutDown()
 	Check("mouse pointer cleared", WWMouseClass::Instance == nullptr);
 	Check("mouse shape no longer allocated, pointer kept", !Game::MouseShapeAllocated && Game::MouseShape == shape);
 	Check("the frees after WM_QUIT", postedAtNetwork == 2 && postedAtData == 2);
+	Check("the network interface pointer cleared", WinsockInterfaceClass::Instance == nullptr);
 
 	// Again, with nothing left: no revocation (another registration
 	// survives), no mouse, no shape freed (the pointer now names a local),
@@ -92,6 +104,7 @@ void TestShutDown()
 	Game::ShutdownState = 0;
 	Platform_PostedMessages().clear();
 	Log.clear();
+	WinsockInterfaceClass::Instance = new Interface;
 	Game::ShutDown();
 	Check("again: the other registration stays", Platform_IsActiveObjectRegistered(other)
 		&& Game::ActiveObjectRegistration == 0xFFFFFFFFul);

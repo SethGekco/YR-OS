@@ -24,6 +24,7 @@
 // Expected values worked out by hand from the pseudocode's ranges and
 // branches. The tile set indices are globals; the test sets them.
 #include "cell/cellclass.h"
+#include "w12a_typerules.h"
 #include "fakes.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -100,6 +101,7 @@ bool Tile(int index, bool (CellClass::*test)() const)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	using Sets = IsometricTileTypeClass;
 
 	// GetBuilding

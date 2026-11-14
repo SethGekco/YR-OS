@@ -94,3 +94,18 @@ void Fade_Palette_To(BytePalette const & palette, int delay, void (*callback)())
 	}
 	Set_Palette(target);
 }
+
+// gamemd 0x4A4830 Wait_Blit() (?)
+void Wait_Blit()
+{
+	Platform::IDirectDrawSurface * const surface = Platform::PaletteSurface; // 0x8A009C
+	if (surface == nullptr) {
+		return; // deliberate guard (see the header)
+	}
+	for (;;) {
+		int const status = surface->GetBltStatus(Platform::DDGBS_ISBLTDONE); // +0x34
+		if (status == Platform::DD_OK || status == Platform::DDERR_SURFACELOST) {
+			return;
+		}
+	}
+}

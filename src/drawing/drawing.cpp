@@ -118,6 +118,36 @@ template void DynamicVectorClass<DirtyAreaStruct>::Clear();
 // gamemd 0x6DC510 VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<DirtyAreaStruct>::GetItemIndex(DirtyAreaStruct const *) const;
 
+#include "runtime/vectorbuilt.h"
+
+// SetCapacity: every element of the new storage is built as zeroes first
+// (runtime/vectorbuilt.h), a caller's buffer as well.
+
+// gamemd 0x6DC660 VectorClass<DirtyAreaStruct>::SetCapacity(int, DirtyAreaStruct *)
+template<>
+bool VectorClass<DirtyAreaStruct>::SetCapacity(int capacity, DirtyAreaStruct * items)
+{
+	return Vector_SetCapacityBuilt(*this, capacity, items);
+}
+
+// gamemd 0x6DC850 DynamicVectorClass<DirtyAreaStruct>::SetCapacity(int, DirtyAreaStruct *)
+template<>
+bool DynamicVectorClass<DirtyAreaStruct>::SetCapacity(int capacity, DirtyAreaStruct * items)
+{
+	return DynamicVector_SetCapacityBuilt(*this, capacity, items);
+}
+
+// The template's bodies with the struct's own copy and comparison (the
+// flag first, then the rectangle's four fields: operator== above).
+// gamemd 0x6DC540 VectorClass<DirtyAreaStruct>::GetItem(int) const
+template DirtyAreaStruct VectorClass<DirtyAreaStruct>::GetItem(int) const;
+// gamemd 0x6DC5E0 VectorClass<DirtyAreaStruct>::operator==(VectorClass<DirtyAreaStruct> const &) const
+template bool VectorClass<DirtyAreaStruct>::operator==(VectorClass<DirtyAreaStruct> const &) const;
+// gamemd 0x6DC7B0 VectorClass<DirtyAreaStruct>::FindItemIndex(DirtyAreaStruct const &) const
+template int VectorClass<DirtyAreaStruct>::FindItemIndex(DirtyAreaStruct const &) const;
+// gamemd 0x6DC970 DynamicVectorClass<DirtyAreaStruct>::FindItemIndex(DirtyAreaStruct const &) const
+template int DynamicVectorClass<DirtyAreaStruct>::FindItemIndex(DirtyAreaStruct const &) const;
+
 #include "bitfont/bitfont.h"
 
 // gamemd 0x4A60D0 Drawing::GetFont() (?)
@@ -144,4 +174,12 @@ RectangleStruct * Drawing::GetTextDimensions(RectangleStruct * result, WideChar 
 	result->Width = width + paddingX * 2;
 	result->Height = height + paddingY * 2;
 	return result;
+}
+
+// gamemd 0x6DA980 Drawing::ClearDirtyAreas() (?)
+void Drawing::ClearDirtyAreas()
+{
+	while (DirtyAreas.Count > 0) { // 0xB0CE88
+		DirtyAreas.RemoveItem(0);
+	}
 }

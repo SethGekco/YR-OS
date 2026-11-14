@@ -2,6 +2,8 @@
 
 #include "audio/audiolist.h"
 
+#include <cstdio>
+
 class FileClass;
 struct AudioSampleData;
 struct AudioSoundTag;
@@ -138,6 +140,22 @@ struct AudioBufferCursorTag
 	// 0x80040000 in Error (and, when it is not -1, moves the cursor back by
 	// that many bytes, as the executable does).
 	int Transfer(FileClass * file, int bytes, int * moved);
+
+	// Copies up to `bytes` between `data` (it arrives in EDX) and the
+	// buffer, one piece at a time, each piece followed by Advance: cursor 0
+	// copies from `data` into the buffer, any other cursor copies the
+	// buffer's bytes into `data`. Ends early when the cursor has no room
+	// (or nothing) left. Answers how many bytes were copied.
+	int CopyBytes(void * data, int bytes);
+
+	// Transfer for a C library stream (the file arrives in EDX): cursor 0
+	// reads with fread, any other cursor writes with fwrite, items of 1
+	// byte, one piece at a time. The answers are Transfer's: 1 when all of
+	// `bytes` moved or the cursor has no room (or nothing) left, 2 when the
+	// stream moved 0 bytes. (The executable's checks for a negative count,
+	// 0 for -1 and Error 0x80040000, are kept; fread and fwrite answer no
+	// negative count.)
+	int TransferFile(std::FILE * file, int bytes, int * moved);
 
 	AudioBufferTag * Owner = nullptr;       // +0x00
 	char * Position = nullptr;              // +0x04

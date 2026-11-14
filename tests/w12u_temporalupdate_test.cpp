@@ -8,6 +8,7 @@
 // and 0x4D98C0, are tested in w13a_slots_test). The erased building's
 // UnInit is a counter (ObjectClass's would list it for deletion).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -274,6 +275,7 @@ void TestEraseBuilding(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	TestHandOver();
 	TestOpenTopped(world);

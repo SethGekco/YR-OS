@@ -100,6 +100,7 @@
 // for instruction (compared mechanically on the pseudocode). The pointer
 // elements are made-up addresses that are never followed.
 #include "runtime/vectorclass.h"
+#include "w12a_typerules.h"
 
 #include "house/houseclass.h"
 #include "ionblast/ionblastclass.h"
@@ -327,6 +328,7 @@ void TestDynamicClear(char const * type)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestConstructor<BuildingTypeClass const *>("BuildingTypeClass const *");  // 0x5105A0
 	TestVector<BuildingTypeClass const *>("BuildingTypeClass const *");  // 0x50E950, 0x50EA00
 	TestDynamic<BuildingTypeClass const *>("BuildingTypeClass const *");  // 0x50EA90, 0x50E4A0, 0x50EB40

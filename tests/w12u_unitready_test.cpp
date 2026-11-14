@@ -5,6 +5,7 @@
 // is a recorder (tests/fakes.h), so the body is called by its qualified
 // name; its slot 114 answers the fake's Height.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -152,6 +153,7 @@ void TestFactory(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	TestStates();
 	TestFactory(world);

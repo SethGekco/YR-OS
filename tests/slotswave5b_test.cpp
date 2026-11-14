@@ -26,6 +26,7 @@
 // so the comparison also checks the byte order).
 
 #include "fakes.h"
+#include "w12a_typerules.h"
 #include "rules/rulesclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -96,6 +97,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// AbstractClass's own slots.
 	{
 		Plain plain;

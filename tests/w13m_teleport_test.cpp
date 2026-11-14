@@ -6,6 +6,7 @@
 // CellClass::FindInfantrySubposition; the ground's height, GetZPos, all
 // separately verified) the test asks that callee the same question.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
@@ -214,6 +215,7 @@ void TestInfantry()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	TestVehicle();

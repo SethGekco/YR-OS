@@ -13,6 +13,7 @@
 // Expected values worked out by hand from the pseudocode and the
 // disassembly; the cost products run through floats in the x87's chop mode.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -57,6 +58,7 @@ int Doomed::Destroyed = 0;
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 

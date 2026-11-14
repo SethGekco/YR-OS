@@ -11,6 +11,7 @@
 // build another one for now and rechecks the tech tree; with a limit of 2
 // it can.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -168,6 +169,7 @@ void TestInfantry()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestInfantry();
 	if (failures != 0) {

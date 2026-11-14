@@ -56,6 +56,12 @@ template bool VectorClass<ParticleSystemTypeClass const *>::SetCapacity(int, Par
 template bool DynamicVectorClass<ParticleSystemTypeClass const *>::SetCapacity(int, ParticleSystemTypeClass const * *);
 // gamemd 0x459F90 DynamicVectorClass<ParticleSystemTypeClass const *>::Clear()
 template void DynamicVectorClass<ParticleSystemTypeClass const *>::Clear();
+// The two TechnoTypeClass's loader and its no-init constructor call (wave
+// 15a; objdump compared by hand, only jump targets and vtables differ).
+// gamemd 0x717C70 DynamicVectorClass<ParticleSystemTypeClass const *>::DynamicVectorClass(int, ParticleSystemTypeClass const * *) (as 0x477DB0)
+template DynamicVectorClass<ParticleSystemTypeClass const *>::DynamicVectorClass(int, ParticleSystemTypeClass const * *);
+// gamemd 0x717CD0 DynamicVectorClass<ParticleSystemTypeClass const *>::AddItem(ParticleSystemTypeClass const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<ParticleSystemTypeClass const *>::AddItem(ParticleSystemTypeClass const * const &);
 // gamemd 0x45A2A0 VectorClass<ParticleSystemTypeClass const *>::FindItemIndex(ParticleSystemTypeClass const * const &) const
 template int VectorClass<ParticleSystemTypeClass const *>::FindItemIndex(ParticleSystemTypeClass const * const &) const;
 // gamemd 0x45A3B0 DynamicVectorClass<ParticleSystemTypeClass const *>::FindItemIndex(ParticleSystemTypeClass const * const &) const
@@ -164,4 +170,67 @@ ParticleSystemTypeClass * ParticleSystemTypeClass::FindOrAllocate(char const * n
 		}
 	}
 	return GameNew<ParticleSystemTypeClass>(name); // 0x310 bytes; 0x6440A0
+}
+
+#include "ini/cciniclass.h"
+#include "particle/particletypeclass.h"
+#include "runtime/fpu.h"
+
+// gamemd 0x6442D0 ParticleSystemTypeClass::LoadFromINI(CCINIClass *)
+bool ParticleSystemTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!ObjectTypeClass::LoadFromINI(ini)) { // 0x5F92D0
+		return false;
+	}
+	char const * const section = ID; // +0x24
+	char name[0x40];
+	// HoldsWhat: the value looked up whatever it is (an empty one too:
+	// ParticleTypeClass::FindOrAllocate, 0x645430, makes a type of that
+	// name).
+	ini->ReadString(section, "HoldsWhat", "", name, sizeof(name)); // 0x889F64
+	HoldsWhat = ParticleTypeClass::FindOrAllocate(name);          // +0x294
+	Spawns = ini->ReadBool(section, "Spawns", Spawns);                // +0x298
+	SpawnFrames = ini->ReadInteger(section, "SpawnFrames", SpawnFrames); // +0x29C
+	ParticleCap = ini->ReadInteger(section, "ParticleCap", ParticleCap); // +0x2A4
+	SpawnRadius = ini->ReadInteger(section, "SpawnRadius", SpawnRadius); // +0x2A8
+	// Floats: ReadDouble, stored with fstp DWORD under the game's chopping.
+	Slowdown = FPU::Chop_To_Float(ini->ReadDouble(section, "Slowdown", Slowdown));          // +0x2A0
+	SpawnCutoff = FPU::Chop_To_Float(ini->ReadDouble(section, "SpawnCutoff", SpawnCutoff)); // +0x2AC
+	SpawnTranslucencyCutoff = FPU::Chop_To_Float(
+		ini->ReadDouble(section, "SpawnTranslucencyCutoff", SpawnTranslucencyCutoff));      // +0x2B0
+	Lifetime = ini->ReadInteger(section, "Lifetime", Lifetime); // +0x2B8
+	// BehavesLike: the name table searched in line (FindBehavesLike's
+	// body); the answer of ReadString is not looked at, so a missing value
+	// (the empty default) is -1.
+	ini->ReadString(section, "BehavesLike", "", name, sizeof(name));
+	BehavesLike = FindBehavesLike(name); // +0x2B4
+	float direction[3];
+	ini->Read3Floats(direction, section, "SpawnDirection", SpawnDirection); // 0x476340
+	SpawnDirection[0] = direction[0]; // +0x2BC
+	SpawnDirection[1] = direction[1];
+	SpawnDirection[2] = direction[2];
+	ParticlesPerCoord = ini->ReadDouble(section, "ParticlesPerCoord", ParticlesPerCoord);       // +0x2C8
+	SpiralDeltaPerCoord = ini->ReadDouble(section, "SpiralDeltaPerCoord", SpiralDeltaPerCoord); // +0x2D0
+	SpiralRadius = ini->ReadDouble(section, "SpiralRadius", SpiralRadius);                      // +0x2D8
+	PositionPerturbationCoefficient = ini->ReadDouble(section, "PositionPerturbationCoefficient",
+		PositionPerturbationCoefficient); // +0x2E0
+	MovementPerturbationCoefficient = ini->ReadDouble(section, "MovementPerturbationCoefficient",
+		MovementPerturbationCoefficient); // +0x2E8
+	VelocityPerturbationCoefficient = ini->ReadDouble(section, "VelocityPerturbationCoefficient",
+		VelocityPerturbationCoefficient); // +0x2F0
+	Laser = ini->ReadBool(section, "Laser", Laser); // +0x30B
+	// CCINIClass::Read3Bytes (0x474B50) on the INI, a CCINIClass for every
+	// caller of the slot.
+	unsigned char color[3];
+	unsigned char const current[3] = {LaserColor.R, LaserColor.G, LaserColor.B};
+	static_cast<CCINIClass *>(ini)->Read3Bytes(color, section, "LaserColor", current);
+	LaserColor.R = color[0]; // +0x308
+	LaserColor.G = color[1];
+	LaserColor.B = color[2];
+	SparkSpawnFrames = ini->ReadInteger(section, "SparkSpawnFrames", SparkSpawnFrames); // +0x300
+	LightSize = ini->ReadInteger(section, "LightSize", LightSize);                      // +0x304
+	OneFrameLight = ini->ReadBool(section, "OneFrameLight", OneFrameLight);             // +0x30C
+	SpawnSparkPercentage = ini->ReadDouble(section, "SpawnSparkPercentage", SpawnSparkPercentage); // +0x2F8
+	return true;
 }

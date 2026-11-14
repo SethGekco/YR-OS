@@ -358,6 +358,29 @@ long TacticalClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+// gamemd 0x6DBE00 TacticalClass::Save(IStream*, BOOL)
+long TacticalClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	return result < 0 ? result : 0;
+}
+
+// gamemd 0x6DBB60 TacticalClass::DrawLineAZ(CoordStruct const *, CoordStruct const *, unsigned, bool) (?)
+bool TacticalClass::DrawLineAZ(CoordStruct const * from, CoordStruct const * to, unsigned color, bool writeDepth)
+{
+	Point2D projected;
+	ProjectLeptons(&projected, from->X, from->Y); // 0x6D1EB0
+	Point2D const start{Div256TowardZero(projected.X) - TacticalPos.X,
+		Div256TowardZero(projected.Y) - AdjustForZ(from->Z) - TacticalPos.Y}; // 0x6D20E0; +0xB0, +0xB4
+	ProjectLeptons(&projected, to->X, to->Y);
+	Point2D const end{Div256TowardZero(projected.X) - TacticalPos.X,
+		Div256TowardZero(projected.Y) - AdjustForZ(to->Z) - TacticalPos.Y};
+	// The two depths repeat AdjustForZ in line.
+	DSurface::Temp->DrawLineColor_AZ(&DSurface::ViewBounds, &start, &end, color, 14 - AdjustForZ(from->Z),
+		14 - AdjustForZ(to->Z), writeDepth); // 0x887314, slot 13; 0x886FA0
+	return true;
+}
+
 namespace {
 
 // The edge picture for each pattern of hidden neighbours (the 256 signed

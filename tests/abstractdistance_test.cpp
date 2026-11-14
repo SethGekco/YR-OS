@@ -8,6 +8,7 @@
 // double pi less 0). The game's square root is a table lookup (Math::sqrt
 // gives 1299.99 for 1300^2), so the distances below are what it answers.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 
@@ -29,6 +30,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	FakeObject here;
 	here.Location = CoordStruct{0, 0, 0};
 	FakeObject there;

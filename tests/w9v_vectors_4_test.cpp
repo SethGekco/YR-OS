@@ -148,6 +148,7 @@
 // checks are in w9v_vectors.h; the comment above each call lists the addresses
 // it pins.
 #include "w9v_vectors.h"
+#include "w12a_typerules.h"
 
 #include "kamikaze/kamikaze.h"
 #include "lighting/lightsourceclass.h"
@@ -169,6 +170,7 @@ class WaypointPathClass;
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	using namespace w9v;
 
 	// 0x4E8F50, 0x4EE1E0, 0x4EE220, 0x4EE2D0, 0x4EE300, 0x4EE340, 0x4F09D0

@@ -6,6 +6,7 @@
 // disassembly. The fixture for placing an object on the map follows the
 // one of tests/w8u_techno_test.cpp (TechnoClass::Unlimbo runs for real).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "audio/audiocontroller.h"
 #include "cell/cellclass.h"
@@ -488,6 +489,7 @@ void TestUnlimbo()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The type destructors announce the death (wave 12t), and
 	// RulesClass::PointerGotInvalid hears it: rules that outlive every
 	// type, never deleted.

@@ -19,6 +19,7 @@
 // out by hand from the pseudocode. The crew's random draw is compared with
 // a twin generator of the same seed (one RandomRanged(0, 99)).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "cell/cellclass.h"
@@ -1072,6 +1073,7 @@ void TestDoor()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TheWorld();
 	int const savedDestroyed = DestroyedObjects.Count;
 

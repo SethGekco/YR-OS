@@ -12,6 +12,7 @@
 // PointerExpired), 0x41B910 (AircraftClass::IsStrange). Expected values
 // worked out by hand from the pseudocode and disassembly.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "alphashape/alphashapeclass.h"
 #include "beacon/beaconclass.h"
@@ -72,6 +73,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// AbstractClass
 	{
 		FakeTechno techno(AbstractType::Unit);

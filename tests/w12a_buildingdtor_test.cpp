@@ -15,6 +15,7 @@
 // superweapon recheck (0x50AF10) loses the weapon nothing grants any more;
 // RemoveTracking (0x4FF550) lowers the owner's counts.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -279,6 +280,7 @@ void Test_Running()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World instance;
 	worldPointer = &instance;
 	Test_Vectors();

@@ -21,6 +21,7 @@
 // The turns used are east (none) and an eighth, whose products are far
 // from an integer boundary.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -547,6 +548,7 @@ void TestParachute()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	// ColorScheme::Array[0], a scheme without a light convert, for the
 	// parachute's palette (TechnoClass::GetRemapColour reads the owner's).

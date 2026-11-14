@@ -30,6 +30,7 @@
 // what decides between equal values; the cases below are laid out so each
 // answer follows from that order alone.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -617,6 +618,7 @@ void TestVectors()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	TestCoordinates();

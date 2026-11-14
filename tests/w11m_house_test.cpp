@@ -23,6 +23,7 @@
 // separately verified; the spread table is read for the expected cells.
 // The campaign (GameMode 0) is played unless a test says otherwise.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -792,6 +793,7 @@ void TestPointerExpired()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestMakeEnemy();

@@ -11,6 +11,7 @@
 // BuildingClass's (slot 82, 0x456E00) over TechnoClass's: its
 // DurationRemaining.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
@@ -267,6 +268,7 @@ void TestPrimary(HouseClass & house)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	// Colour scheme 0, for the palette the flash (BuildingClass slot 82)

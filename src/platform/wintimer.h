@@ -31,4 +31,8 @@ Point2D Cursor_ClientPosition(void * window);
 
 extern Point2D Cursor_ScreenPosition;
 
+// GetCursorPos (0x7E13C0): the cursor on the screen, Cursor_ScreenPosition;
+// answers 1 (TRUE).
+int Get_Cursor_Pos(Point2D * point);
+
 } // namespace Platform

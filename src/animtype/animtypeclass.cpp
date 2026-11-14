@@ -488,8 +488,10 @@ long AnimTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// ObjectTypeClass's no-init constructor (0x5F7320) and the vtables:
-	// nothing to do here.
+	// The no-init constructor in place (0x5F7320; then the four vtable
+	// words, which the object has): the UI name is resolved again from
+	// its label, the rest it resets is already reset.
+	ObjectTypeClass::ConstructNoInit();
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240

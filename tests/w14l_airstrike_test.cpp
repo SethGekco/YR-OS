@@ -12,10 +12,13 @@
 // Expected values by hand from the disassembly: the recharge comparison is
 // a signed `jg` (ready at TeamDissolveFrame + recharge exactly), the target
 // cell is each coordinate / 256 toward zero, the walk in RemoveMember looks
-// 101 aircraft down the list. The aircraft are made by the pending
-// reinforcement function (0x65E850), whose handler checks the arguments and
-// threads the flight as the executable does.
+// 101 aircraft down the list. The aircraft are made by
+// Reinforcements::Create_Air_Reinforcement (0x65E850, converted in wave 15a
+// and pinned in w15a_airreinforce_test): the types at the indices asked
+// hand out the test's jets, so what was asked is read off the types and
+// the jets.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "airstrike/airstrikeclass.h"
@@ -24,7 +27,6 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
-#include "runtime/pending.h"
 #include "trigger/triggerimage.h"
 
 #include <vector>
@@ -35,18 +37,20 @@ namespace {
 
 World * world = nullptr;
 
-// What the reinforcement function was asked for.
-struct Made
+// An aircraft type whose CreateObject (slot 35) hands out the jets the
+// test made, then null; what it was asked is kept.
+struct Hangar : AircraftTypeClass
 {
-	HouseClass * House = nullptr;
-	int Type = -1;
-	int Count = -1;
-	Mission Order = Mission::None;
-	AbstractClass * Target = nullptr;
-	AbstractClass * Destination = reinterpret_cast<AbstractClass *>(1);
-	int Passenger = -1;
-	int Passengers = -1;
-	AirstrikeClass * Strike = nullptr;
+	ObjectClass * CreateObject(HouseClass * owner) override
+	{
+		++Asked;
+		LastOwner = owner;
+		return Next < Jets.size() ? Jets[Next++] : nullptr;
+	}
+	std::vector<FakeAircraft *> Jets;
+	std::size_t Next = 0;
+	int Asked = 0;
+	HouseClass * LastOwner = nullptr;
 };
 
 bool InArray(AirstrikeClass const * strike)
@@ -114,10 +118,13 @@ void TestLaunch()
 	HouseClass house;
 	house.Type = &country;
 	house.ArrayIndex = 0;
-	AircraftTypeClass fighter;
-	AircraftTypeClass eliteFighter;
+	house.StartingEdge = 1; // east: the edge is not asked of the house (GetEdge)
+	Hangar fighter;
+	Hangar eliteFighter;
 	fighter.ArrayIndex = 3;
 	eliteFighter.ArrayIndex = 5;
+	AircraftTypeClass * types[6] = {nullptr, nullptr, nullptr, &fighter, nullptr, &eliteFighter};
+	LentArray<AircraftTypeClass *> lentTypes(AircraftTypeClass::Array, types, 6);
 	InfantryTypeClass para;
 	para.ArrayIndex = 7;
 	world->Rules.SovParaDropInf.AddItem(&para);
@@ -138,59 +145,45 @@ void TestLaunch()
 	FakeTechno tank(AbstractType::Unit);
 	tank.Location = CoordStruct{-100, 300, 0};
 
-	std::vector<Made> calls;
-	int answer = 0;
-	FakeFoot jetA(AbstractType::Aircraft);
-	FakeFoot jetB(AbstractType::Aircraft);
-	Place(jetA, Centre(2, 2));
-	Place(jetB, Centre(2, 3));
-	jetA.Ammo = 1;
-	jetB.Ammo = 1;
-	Pending::Handler make(0x65E850, [&](HouseClass * owner, int type, int count, Mission order, AbstractClass * target,
-		AbstractClass * destination, int passenger, int passengers, AirstrikeClass * airstrike) {
-		calls.push_back(Made{owner, type, count, order, target, destination, passenger, passengers, airstrike});
-		// The aircraft made are threaded into the flight and marked.
-		if (answer > 0) {
-			airstrike->FirstObject = &jetA;
-			jetA.NextTeamMember = answer > 1 ? &jetB : nullptr;
-			jetA.Airstrike = airstrike;
-			jetB.Airstrike = answer > 1 ? airstrike : nullptr;
-		}
-		return answer;
-	});
-
-	// Nothing made: the counts are 0, the target is not taken.
+	// Nothing made (the plain type hands out none): the counts are 0, the
+	// target is not taken.
 	strike.StartMission(&tank);
-	Check("launch: asked once", calls.size() == 1);
-	Made const & first = calls[0];
-	Check("launch: the owner's house, the plain type and team", first.House == &house && first.Type == 3
-		&& first.Count == 3);
-	Check("launch: attack the target's cell, toward zero, no destination", first.Order == Mission::Attack
-		&& first.Target == &world->At(0, 1) && first.Destination == nullptr);
-	Check("launch: the first SovParaDropInf type, no passengers, this air strike", first.Passenger == 7
-		&& first.Passengers == 0 && first.Strike == &strike);
+	Check("launch: the plain type asked once, for the owner's house", fighter.Asked == 1
+		&& fighter.LastOwner == &house && eliteFighter.Asked == 0);
 	Check("launch: none made, on its way all the same", strike.IsOnMission && strike.unknown_bool_3D
 		&& strike.unknown_34 == 0 && strike.AirstrikeTeamTypeIndex == 0 && strike.EliteAirstrikeTeamTypeIndex == 0
-		&& strike.Target == nullptr);
+		&& strike.Target == nullptr && strike.FirstObject == nullptr);
 
-	// An elite owner, two made, a building target: the elite type and
-	// team; the building is marked, timed, tinted and redrawn.
+	// An elite owner, two of five made, a building target: the elite type
+	// and team; the building is marked, timed, tinted and redrawn.
 	strike.IsOnMission = false;
 	caller.Veterancy.Veterancy = 2.0f;
-	answer = 2;
+	FakeAircraft * const jetA = new FakeAircraft();
+	FakeAircraft * const jetB = new FakeAircraft();
+	jetA->Ammo = 1;
+	jetB->Ammo = 1;
+	eliteFighter.Jets = {jetA, jetB};
 	BuildingTypeClass worksType;
 	worksType.Shape = Foundation::_2x2;
 	FakeBuilding works;
 	works.Type = &worksType;
 	works.Location = CoordStruct{1600, 1700, 0};
 	strike.StartMission(&works);
-	Check("launch: asked again", calls.size() == 2);
-	Made const & second = calls[1];
-	Check("launch: elite type and team", second.Type == 5 && second.Count == 5 && second.Passenger == 7);
-	// The building's centre: (1600 + 128, 1700 + 128) is cell (6, 7).
-	Check("launch: the cell under the foundation's centre", second.Target == &world->At(6, 7));
-	Check("launch: two made", strike.AirstrikeTeamTypeIndex == 2 && strike.EliteAirstrikeTeamTypeIndex == 2
-		&& strike.FirstObject == &jetA);
+	Check("launch: the elite type asked until it made none", eliteFighter.Asked == 3 && fighter.Asked == 1);
+	Check("launch: two made", strike.AirstrikeTeamTypeIndex == 2 && strike.EliteAirstrikeTeamTypeIndex == 2);
+	// Each made one goes to the head of the flight.
+	Check("launch: the last made leads", strike.FirstObject == jetB && jetB->NextTeamMember == jetA
+		&& jetA->NextTeamMember == nullptr);
+	Check("launch: the jets join this air strike, spawned", jetA->Airstrike == &strike && jetB->Airstrike == &strike
+		&& jetA->Spawned && jetB->Spawned);
+	// The building's centre: (1600 + 128, 1700 + 128) is cell (6, 7); the
+	// attack (queued, then started) on the cell, no destination.
+	Check("launch: the jets attack the cell under the foundation's centre",
+		jetA->LastTargetSet == &world->At(6, 7) && jetB->LastTargetSet == &world->At(6, 7)
+		&& jetA->CurrentMission == Mission::Attack && jetB->CurrentMission == Mission::Attack
+		&& jetA->DestinationsSet == 0 && jetB->DestinationsSet == 0);
+	Check("launch: the jets put on the map once each, no passengers", jetA->Unlimbos == 1 && jetB->Unlimbos == 1
+		&& !jetA->HasPassengers && !jetB->HasPassengers);
 	Check("launch: the target taken", strike.Target == &works);
 	Check("launch: the building marked and redrawn", works.Airstrike == &strike && works.Marks == 1
 		&& works.LastMark == MarkType::Change);
@@ -200,22 +193,25 @@ void TestLaunch()
 		&& works.AirstrikeTimer.StartTime == Unsorted::CurrentFrame);
 
 	// On its way: StartMission retargets (ResetTarget), the same target
-	// does nothing.
+	// does nothing. The jets have moved on from their attack, so a new
+	// one is queued.
+	jetA->CurrentMission = Mission::Guard;
+	jetB->CurrentMission = Mission::Guard;
 	works.Marks = 0;
 	strike.StartMission(&works);
-	Check("start: on its way, the same target, nothing", calls.size() == 2 && works.Marks == 0
+	Check("start: on its way, the same target, nothing", eliteFighter.Asked == 3 && works.Marks == 0
 		&& strike.Target == &works);
 	strike.StartMission(&tank);
-	Check("start: on its way, a new target: retargeted, not launched", calls.size() == 2 && strike.Target == &tank
-		&& works.Airstrike == nullptr && works.Marks == 1);
-	Check("start: the flight given the new target", jetA.LastTargetSet == &tank && jetA.QueuedMission == Mission::Attack
-		&& jetB.LastTargetSet == &tank && jetB.QueuedMission == Mission::Attack);
+	Check("start: on its way, a new target: retargeted, not launched", eliteFighter.Asked == 3
+		&& fighter.Asked == 1 && strike.Target == &tank && works.Airstrike == nullptr && works.Marks == 1);
+	Check("start: the flight given the new target", jetA->LastTargetSet == &tank
+		&& jetA->QueuedMission == Mission::Attack && jetB->LastTargetSet == &tank
+		&& jetB->QueuedMission == Mission::Attack);
 
 	world->Rules.SovParaDropInf.Clear();
 	strike.FirstObject = nullptr;
-	jetA.NextTeamMember = nullptr;
-	jetA.Airstrike = nullptr;
-	jetB.Airstrike = nullptr;
+	delete jetA;
+	delete jetB;
 	Retire(works);
 	caller.Owner = nullptr;
 }
@@ -441,6 +437,7 @@ void TestSaveLoad()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	world = &theWorld;
 	TestConstructorAndCanStrike();

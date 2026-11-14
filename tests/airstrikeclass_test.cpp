@@ -10,6 +10,7 @@
 // rivals for one building are small enough to follow on paper.
 
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "airstrike/airstrikeclass.h"
@@ -34,6 +35,7 @@ static void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	AirstrikeClass::Array.Clear();
 
 	InfantryTypeClass callerType;

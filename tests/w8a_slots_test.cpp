@@ -33,6 +33,7 @@
 // hand from the pseudocode and the disassembly. What a destructor frees is
 // seen through the program's own operator delete (replaced below).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -711,6 +712,7 @@ void TestHoverPush()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestAbstractQuery();
 	TestHouseTypeQuery();
 	TestHouseQuery();

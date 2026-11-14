@@ -686,11 +686,256 @@ void RadarClass::sub_654650()
 	sub_6563B0(); // 0x6563B0
 }
 
-// pending 0x6547C0 RadarClass::sub_6547C0(RectangleStruct *, RectangleStruct *, RectangleStruct *, bool)
+#include "pending/seams_render.h"
+
+namespace {
+
+// The weight of one source row (or column) `index` of the span [first,
+// last) that a picture pixel starting at `start` (a float) and `size`
+// long covers: the whole size for a span of one, the part right of the
+// start for the first, the part left of `end` for the last, 1.0f inside.
+// `end` is what the original holds there: the double sum for rows, the
+// float one for columns.
+double Radar_Weight(int count, int index, int first, int last, double start, double size, double end)
+{
+	if (count <= 1) {
+		return size;
+	}
+	if (index == first) {
+		return FPU::Chop_Subtract(index + 1, start);
+	}
+	if (index == last - 1) {
+		return FPU::Chop_Subtract(end, index);
+	}
+	return 1.0; // 0x7E2AC8 (1.0f)
+}
+
+} // namespace
+
+// gamemd 0x6547C0 RadarClass::sub_6547C0(RectangleStruct *, RectangleStruct *, RectangleStruct *, bool)
+// From the disassembly (the pseudocode drops the x87 part).
 RectangleStruct * RadarClass::sub_6547C0(RectangleStruct * result, RectangleStruct * rect, RectangleStruct * area,
 	bool fill)
 {
-	return Pending::Call<RectangleStruct *>(0x6547C0, this, result, rect, area, fill);
+	if (fill && (area->Width <= 0 || area->Height <= 0)) {
+		*area = *rect;
+	}
+	if (unknown_123C == nullptr) { // +0x123C
+		// operator new (0x7C8E17) of three bytes a pixel, each pixel
+		// cleared, then the whole block cleared once more (rep stos). The
+		// original clears through a null block when there was none; nothing
+		// is cleared then here.
+		std::size_t const bytes = static_cast<std::size_t>(rect->Width * rect->Height * 3);
+		unsigned char * const pixels = static_cast<unsigned char *>(::operator new(bytes, std::nothrow));
+		unknown_123C = pixels;
+		if (pixels != nullptr) {
+			std::memset(pixels, 0, bytes);
+		}
+		unknown_1240 = rect->Width;  // +0x1240
+		unknown_1244 = rect->Height; // +0x1244
+	}
+	if (fill) {
+		sub_654EA0(rect, area); // 0x654EA0
+	}
+
+	int width;  // the picture's
+	int height;
+	float factor = RadarSizeFactor; // +0x1488
+	if (unknown_1220 == nullptr) { // +0x1220
+		// The scale that fits the rectangle into 140 x 108 pixels (the
+		// floats at 0x7F0420 and 0x7F041C): by its width, or by its height
+		// when the width's scale makes it 108 high or more.
+		factor = FPU::Chop_To_Float(FPU::Chop_Divide(140.0, rect->Width));
+		double const scaled = FPU::Chop_Multiply(rect->Height, factor);
+		if (scaled < 108.0) {
+			width = 0x8C;
+			height = FPU::Ftol(FPU::Chop_To_Float(scaled));
+		} else {
+			factor = FPU::Chop_To_Float(FPU::Chop_Divide(108.0, rect->Height));
+			width = FPU::Ftol(FPU::Chop_Multiply(rect->Width, factor));
+			height = 0x6C;
+		}
+		RadarSizeFactor = factor;
+		// operator new(0x20) and BSurface's inline constructor (vtables
+		// 0x7E2104, then 0x7E2070; two bytes a pixel, its own buffer).
+		BSurface * const picture = GameNew<BSurface>(width, height);
+		unknown_1220 = picture;
+		// The original fills through a null surface when the block could
+		// not be had; nothing more happens then here.
+		if (picture == nullptr) {
+			*result = RectangleStruct{0, 0, 0, 0};
+			return result;
+		}
+		picture->Fill(0); // slot 6
+	} else {
+		width = unknown_1220->GetWidth();   // slot 31
+		height = unknown_1220->GetHeight(); // slot 32
+	}
+
+	// The source pixels one picture pixel covers, across and down, and the
+	// share each of them has.
+	float const across = FPU::Chop_To_Float(FPU::Chop_Divide(rect->Width, width));
+	double const downExact = FPU::Chop_Divide(rect->Height, height);
+	float const down = FPU::Chop_To_Float(downExact);
+	float const share = FPU::Chop_To_Float(FPU::Chop_Divide(1.0, FPU::Chop_Multiply(downExact, across))); // 0x7E1718
+	auto * const bits = static_cast<unsigned char *>(unknown_1220->Lock(0, 0)); // slot 23
+
+	// The part of the picture `area` covers.
+	int const left = FPU::Ftol(FPU::Chop_Multiply(area->X, factor));
+	int right = FPU::Ftol(FPU::Chop_Multiply(area->Width + area->X, factor)) + 1;
+	if (right >= width) {
+		right = width;
+	}
+	int const top = FPU::Ftol(FPU::Chop_Multiply(area->Y, factor));
+	int bottom = FPU::Ftol(FPU::Chop_Multiply(area->Height + area->Y, factor)) + 1;
+	if (bottom >= height) {
+		bottom = height;
+	}
+	float const startX = FPU::Chop_To_Float(FPU::Chop_Divide(left, factor));
+	float startY = FPU::Chop_To_Float(FPU::Chop_Divide(top, factor));
+
+	// Each picture pixel is the weighted mean of the source pixels under
+	// it (the x87 keeps the three sums and the row's end in registers, at
+	// double precision), each component plus 0.5, truncated, at most 255,
+	// packed with the Drawing shifts into a 16-bit pixel. The source is
+	// read only below the buffer's size (unknown_1240 * unknown_1244).
+	for (int y = top; y < bottom; ++y) {
+		int firstRow = FPU::Ftol(startY);
+		if (unknown_1244 < firstRow) {
+			firstRow = unknown_1244;
+		}
+		double const rowEnd = FPU::Chop_Add(startY, down);
+		int lastRow = FPU::Ftol(rowEnd) + 1;
+		if (unknown_1244 < lastRow) {
+			lastRow = unknown_1244;
+		}
+		float startColumn = startX;
+		for (int x = left; x < right; ++x) {
+			double red = 0.0; // 0x7E1748
+			double green = 0.0;
+			double blue = 0.0;
+			int firstColumn = FPU::Ftol(startColumn);
+			if (unknown_1240 < firstColumn) {
+				firstColumn = unknown_1240;
+			}
+			double const columnEndExact = FPU::Chop_Add(startColumn, across);
+			float const columnEnd = FPU::Chop_To_Float(columnEndExact);
+			int lastColumn = FPU::Ftol(columnEndExact) + 1;
+			if (unknown_1240 < lastColumn) {
+				lastColumn = unknown_1240;
+			}
+			int const total = unknown_1244 * unknown_1240;
+			for (int row = firstRow; row < lastRow; ++row) {
+				double const rowWeight = Radar_Weight(lastRow - firstRow, row, firstRow, lastRow, startY, down, rowEnd);
+				for (int column = firstColumn; column < lastColumn; ++column) {
+					double const weight = FPU::Chop_Multiply(
+						FPU::Chop_Multiply(Radar_Weight(lastColumn - firstColumn, column, firstColumn, lastColumn,
+							startColumn, across, columnEnd), rowWeight),
+						share);
+					// The index is the rectangle's width times the row plus
+					// the column, tested against the buffer's size only.
+					int const index = row * rect->Width + column;
+					if (index < total && index >= 0 && unknown_123C != nullptr) {
+						unsigned char const * const pixel = unknown_123C + index * 3;
+						red = FPU::Chop_Add(red, FPU::Chop_Multiply(pixel[0], weight));
+						green = FPU::Chop_Add(green, FPU::Chop_Multiply(pixel[1], weight));
+						blue = FPU::Chop_Add(blue, FPU::Chop_Multiply(pixel[2], weight));
+					}
+				}
+			}
+			int r = FPU::Ftol(FPU::Chop_Add(red, 0.5)); // 0x7E1738
+			if (r > 0xFF) {
+				r = 0xFF;
+			}
+			int g = FPU::Ftol(FPU::Chop_Add(green, 0.5));
+			if (g > 0xFF) {
+				g = 0xFF;
+			}
+			int b = FPU::Ftol(FPU::Chop_Add(blue, 0.5));
+			if (b > 0xFF) {
+				b = 0xFF;
+			}
+			unsigned short const packed = static_cast<unsigned short>(
+				((r >> (Drawing::RedShiftRight & 31)) << (Drawing::RedShiftLeft & 31))       // 0x8A0DD4, 0x8A0DD0
+				| ((g >> (Drawing::GreenShiftRight & 31)) << (Drawing::GreenShiftLeft & 31)) // 0x8A0DE4, 0x8A0DE0
+				| ((b >> (Drawing::BlueShiftRight & 31)) << (Drawing::BlueShiftLeft & 31))); // 0x8A0DDC, 0x8A0DD8
+			// Rows step by the picture's width (two bytes a pixel), not by
+			// its pitch. Without a lock (a surface whose buffer could not be
+			// had) nothing is written here.
+			if (bits != nullptr) {
+				std::memcpy(bits + (static_cast<std::size_t>(y) * width + x) * 2, &packed, sizeof packed);
+			}
+			startColumn = columnEnd;
+		}
+		startY = FPU::Chop_To_Float(rowEnd);
+	}
+	unknown_1220->Unlock(); // slot 24
+
+	// One bit per picture pixel ((pixels / 8, toward zero) + 1 bytes),
+	// made once and cleared. The original clears through a null block;
+	// nothing is cleared then here.
+	int const pixels = height * width;
+	std::size_t const bytes = static_cast<std::size_t>(((pixels + ((pixels >> 31) & 7)) >> 3) + 1);
+	if (unknown_1274 == nullptr) { // +0x1274
+		unknown_1274 = static_cast<unsigned char *>(::operator new(bytes, std::nothrow));
+		if (unknown_1274 != nullptr) {
+			std::memset(unknown_1274, 0, bytes);
+		}
+	}
+	*result = RectangleStruct{left, top, right - left, bottom - top};
+	return result;
+}
+
+// gamemd 0x654EA0 RadarClass::sub_654EA0(RectangleStruct const *, RectangleStruct const *) (?)
+void RadarClass::sub_654EA0(RectangleStruct const * rect, RectangleStruct const * area)
+{
+	// The two colours are cleared once, before the walk; the cell fills
+	// them in.
+	ColorStruct leftColor{0, 0, 0};
+	ColorStruct rightColor{0, 0, 0};
+	// MERGE: the cell walk and the map's rectangles are this object's
+	// (MapClass::Instance in this tree).
+	MapClass & map = MapClass::Instance;
+	map.CellIteratorReset(); // 0x578350
+	CellClass * cell = map.CellIteratorNext(); // 0x578290
+	// The column of a cell is X - Y less this (2 * VisibleRect.X -
+	// MapRect.Width + 1, read from the map, 0x87F8E4 and 0x87F8DC).
+	int const shift = map.VisibleRect.X * 2 - map.MapRect.Width + 1; // +0xFC, +0xF4
+	for (; cell != nullptr; cell = map.CellIteratorNext()) {
+		int const x = cell->MapCoords.X; // +0x24
+		int const y = cell->MapCoords.Y; // +0x26
+		if (y + x < unknown_1498) { // +0x1498
+			continue;
+		}
+		int const column = x - y - shift;
+		RectangleStruct const cellRect{column, y - unknown_1498 + x, 2, 1};
+		RectangleStruct clipped;
+		Drawing::Intersect(&clipped, cellRect, *area, nullptr, nullptr); // 0x421B60
+		if (clipped.Width <= 0 || clipped.Height <= 0) {
+			continue;
+		}
+		int const index = rect->Width * clipped.Y + clipped.X;
+		Seam::CellClass_GetRadarColors(cell, &leftColor, &rightColor); // 0x47C060
+		// Without the buffer, or for a pixel outside it (an area larger
+		// than the rectangle the buffer was made for), the original writes
+		// outside; nothing is written then here.
+		unsigned char * const pixels = unknown_123C; // +0x123C
+		int const size = unknown_1240 * unknown_1244;
+		auto put = [&](int at, ColorStruct const & color) {
+			if (pixels != nullptr && at >= 0 && at < size) {
+				std::memcpy(pixels + at * 3, &color, 3);
+			}
+		};
+		if (column == area->X - 1) {
+			// The cell's left half is cut off: its right colour only.
+			put(index, rightColor);
+		} else if (column == area->Width - 1 + area->X) {
+			put(index, leftColor);
+		} else {
+			put(index, leftColor);
+			put(index + 1, rightColor);
+		}
+	}
 }
 
 namespace {
@@ -811,10 +1056,216 @@ RTacticalClass::RTacticalClass()
 // gamemd 0x658780 RTacticalClass::~RTacticalClass()
 RTacticalClass::~RTacticalClass() = default;
 
-// pending 0x6539D0 RTacticalClass::Action(unsigned int, unsigned int *, KeyModifier)
+#include "game/gameoptionsclass.h"
+#include "graphics/zbuffer.h"
+#include "object/objectclass.h"
+#include "planning/planningtokenclass.h"
+#include "ui/inputmanagerclass.h"
+#include "ui/wwmouseclass.h"
+
+// gamemd 0x656750 RadarClass::CellAtRadarPoint(Point2D const *, CellStruct *, TechnoClass **) (?)
+// From the disassembly (the pseudocode drops the x87 part).
+void RadarClass::CellAtRadarPoint(Point2D const * point, CellStruct * cell, TechnoClass ** object) const
+{
+	int const x = point->X - unknown_rect_149C.X; // +0x149C
+	int const y = point->Y - unknown_rect_149C.Y; // +0x14A0
+	*object = nullptr;
+	// The table is read unchecked in the original; without one no object
+	// is found here.
+	if (unknown_1258 != nullptr && unknown_1258->Buckets != nullptr) {
+		DynamicVectorClass<TrackedObject> const & bucket = unknown_1258->Buckets[(x - y * 5) & 0xFF]; // +0x1258
+		// Searched from the last entry down; the first match is taken.
+		for (int i = bucket.Count - 1; i >= 0; --i) {
+			TrackedObject const & entry = bucket.Items[i];
+			if (entry.Position.X == x && entry.Position.Y == y) {
+				*object = entry.Object;
+				break;
+			}
+		}
+	}
+	if (*object != nullptr) {
+		// The object's place (slot 19 with no docker), each coordinate
+		// divided by 256 toward zero.
+		CoordStruct where;
+		CoordStruct const * const at = (*object)->GetDestination(&where, nullptr);
+		cell->X = static_cast<short>(at->X / 256);
+		cell->Y = static_cast<short>(at->Y / 256);
+		return;
+	}
+	// fild, fdiv by the float factor, fisub / fiadd, then (b + a) * 0.5f
+	// + 0.5 and (b - a) * 0.5f + 0.5 through _ftol, the low words kept (as
+	// RedrawPixel).
+	double const factor = RadarSizeFactor; // +0x1488
+	double const a = FPU::Chop_Subtract(FPU::Chop_Divide(x, factor), unknown_1490); // +0x1490
+	double const b = FPU::Chop_Add(FPU::Chop_Divide(y, factor), unknown_1498);      // +0x1498
+	cell->X = static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Add(b, a), 0.5), 0.5))); // 0x7E5168, 0x7E1738
+	cell->Y = static_cast<short>(FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Subtract(b, a), 0.5), 0.5)));
+}
+
+namespace {
+
+// Whether the radar click keeps `action`: the jump table at 0x653F04
+// (bytes, by action - 1) keeps these and makes every other one 0 (with
+// no object). Quirk kept: 0x25 and 0x44, which the cursor modes 1 and 9
+// give, are not kept.
+bool RTactical_KeepsAction(int action)
+{
+	switch (action) {
+	case 0x01: case 0x02: case 0x03: case 0x05: case 0x06: case 0x09: case 0x10: case 0x14:
+	case 0x1A: case 0x26: case 0x29: case 0x41: case 0x42: case 0x43: case 0x48:
+		return true;
+	default:
+		return false;
+	}
+}
+
+// The action of display mode `mode` (the word at +0x11B8): 0 for a mode
+// without one.
+int RTactical_ModeAction(int mode)
+{
+	switch (mode) {
+	case 0: return 0x14;
+	case 1: return 0x25;
+	case 2: return 0x26;
+	case 5: return 0x29;
+	case 6: return 0x41;
+	case 7: return 0x42;
+	case 8: return 0x43;
+	case 9: return 0x44;
+	case 0xB: return 0x48;
+	default: return 0;
+	}
+}
+
+} // namespace
+
+// gamemd 0x6539D0 RTacticalClass::Action(unsigned int, unsigned int *, KeyModifier)
 bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 {
-	return Pending::Call<bool>(0x6539D0, this, flags, key, modifier);
+	(void)modifier;
+	RadarClass & radar = RadarClass::Instance; // the Map object 0x87F7E8
+	if ((flags & 0x22) != 0) {
+		return false;
+	}
+	// Quirk kept: the first test is covered by the second.
+	if (radar.unknown_14B0 == 3 && radar.unknown_14AC == 1) { // 0x880C98, 0x880C94
+		return false;
+	}
+	if (radar.unknown_14B0 != 1 || radar.unknown_14AC != 1) {
+		return false;
+	}
+	Point2D point;
+	if ((flags & 0x55) != 0) {
+		// The position the input manager kept with the last mouse key.
+		point.X = InputManagerClass::Instance->field_0; // 0x87F770; +0x00
+		point.Y = InputManagerClass::Instance->field_4; // +0x04
+	} else {
+		point.X = WWMouseClass::Instance->GetX(); // 0x887640; slot 11
+		point.Y = WWMouseClass::Instance->GetY(); // slot 12
+	}
+	if (GameOptionsClass::Instance.SidebarMode) { // 0xA8EB7C
+		point.X -= DSurface::ViewBounds.Width; // 0x886FA8
+	}
+	RectangleStruct const & picture = radar.unknown_rect_149C; // 0x880C84
+	if (point.X < picture.X || point.X >= picture.Width + picture.X || point.Y < picture.Y
+		|| point.Y >= picture.Height + picture.Y) {
+		DisplayClass::Instance.UpdateCursor(0, false); // 0x5BDC80
+		return false;
+	}
+	CellStruct cell{0, 0};
+	TechnoClass * tracked = nullptr;
+	radar.CellAtRadarPoint(&point, &cell, &tracked); // 0x656750
+	ObjectClass * object = tracked;
+
+	do {
+		if (cell.X == InitialValues::g_b048c0 && cell.Y == InitialValues::g_b048c2) { // 0xB048C0
+			break;
+		}
+		CoordStruct centre{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+		centre.Z = MapClass::Instance.GetZPos(centre); // 0x578080
+		bool const shrouded = MapClass::Instance.IsLocationShrouded(centre) && Game::hWnd != nullptr; // 0x586360; 0xB73550
+
+		if ((flags & 0x50) == 0) {
+			bool cursorOnly = false;
+			int const mode = DisplayClass::Instance.CurrentSWTypeIndex; // 0x8809A0
+			int action = RTactical_ModeAction(mode);
+			if (action == 0) {
+				if (ObjectClass::CurrentObjects.Count == 0) { // 0xA8ECC8
+					cursorOnly = true;
+				} else if (object != nullptr) {
+					ObjectClass * const doer = Seam::sub_5353D0(nullptr, object); // 0x5353D0
+					action = doer->MouseOverObject(object, false); // slot 29
+				} else {
+					ObjectClass * const doer = Seam::sub_5353D0(&cell, nullptr);
+					action = doer->MouseOverCell(&cell, false, false); // slot 28
+				}
+			}
+			if (!cursorOnly) {
+				if (!RTactical_KeepsAction(action)) {
+					action = 0;
+					object = nullptr;
+				}
+				if ((!Planning::IsActive() || Seam::sub_639DA0() == -1) && action != 0) { // 0x637AA0; 0x639DA0
+					if ((flags & 8) != 0) {
+						Seam::DisplayClass_ConvertAction(&DisplayClass::Instance, &cell, shrouded, object, action, true); // 0x4AAE90
+					}
+					if ((flags & 4) != 0 && !DisplayClass::BandJustEnded) { // 0xA8ED9D
+						CoordStruct const where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
+						Seam::DisplayClass_LeftMouseButtonUp(&DisplayClass::Instance, &where, &cell, object, action, 1); // 0x4AB9B0
+					}
+					break;
+				}
+			}
+			DisplayClass::Instance.SetCursor(0, true); // 0x5BDA80
+		}
+
+		if ((flags & 0x11) != 0 && (cell.X != 0 || cell.Y != 0)) {
+			// The view goes to the cell, held so the view stays on the map:
+			// its half width in cells (ViewBounds.Width / 60 + 2, halved)
+			// from the map's diagonal edges, its height in cells from the
+			// top and bottom. The cell is moved along the diagonals in
+			// 16-bit steps.
+			MapClass const & map = MapClass::Instance;
+			int const across = (DSurface::ViewBounds.Width / 60 + 2) / 2; // 0x886FA8
+			int const edge = map.MapRect.Width - across - 1;               // 0x87F8DC
+			int const high = DSurface::ViewBounds.Height / 60;             // 0x886FAC
+			int const top = high + 1 + map.MapRect.Width;
+			int const bottom = map.MapRect.Height * 2 - high - 1 + map.MapRect.Width; // 0x87F8E0
+			short x = cell.X;
+			short y = cell.Y;
+			if (y - x > edge) {
+				short const step = static_cast<short>(y - x - edge);
+				y = static_cast<short>(y - step);
+				x = static_cast<short>(x + step);
+			}
+			if (x - y > edge - 1) {
+				short const step = static_cast<short>(x - y - edge + 1);
+				y = static_cast<short>(y + step);
+				x = static_cast<short>(x - step);
+			}
+			if (x + y < top) {
+				short const step = static_cast<short>(top - y - x);
+				x = static_cast<short>(x + step);
+				y = static_cast<short>(y + step);
+			}
+			if (x + y > bottom) {
+				short const step = static_cast<short>(x + y - bottom);
+				x = static_cast<short>(x - step);
+				y = static_cast<short>(y - step);
+			}
+			cell = CellStruct{x, y};
+			CoordStruct coords;
+			CoordStruct position = *MapClass::Instance.GetCellAt(cell)->GetCellCoords(&coords); // 0x5657A0; 0x480A30
+			TacticalClass::Instance->SetTacticalPosition(&position); // 0x887324; 0x6D6070
+			MapClass::Instance.RedrawSidebar(1); // 0x4F42F0
+			if (ZBuffer::Instance != nullptr) { // 0x887644
+				ZBuffer::Instance->Unknown24 = 0x8000; // +0x24
+			}
+		}
+	} while (false);
+
+	GadgetClass::Action(0, key, KeyModifier::None); // 0x4E1530
+	return true;
 }
 
 #include "game/gameoptionsclass.h"
@@ -863,3 +1314,283 @@ void RadarClass::InitGUI()
 	RadarTip(0xF3, options, "Tip:OptionsButton"); // 0x8393A0
 	unknown_bool_14DA = true; // +0x14DA
 }
+
+// pending 0x653100 RadarClass::Draw(bool)
+void RadarClass::Draw(bool full)
+{
+	Pending::Call<void>(0x653100, this, full);
+}
+
+// pending 0x653850 RadarClass::Update(int const &, Point2D const &)
+void RadarClass::Update(int const & key, Point2D const & mouse)
+{
+	Pending::Call<void>(0x653850, this, &key, &mouse);
+}
+
+#include "audio/vocclass.h"
+
+namespace {
+
+// MERGE: SessionClass::MultiplayerObserver (YRpp; the BOOL at +0x300,
+// 0xA8B538) is not declared in sessionclass.h yet (NEEDS). Until it is,
+// no player counts as an observer.
+template<typename Session>
+bool IsMultiplayerObserver(Session const & session)
+{
+	if constexpr (requires { session.MultiplayerObserver; }) {
+		return session.MultiplayerObserver != 0; // +0x300
+	} else {
+		return false;
+	}
+}
+
+} // namespace
+
+// gamemd 0x656BE0 RadarClass::Activate(bool, bool) (?)
+void RadarClass::Activate(bool on, bool sound)
+{
+	if (on) {
+		if (unknown_14AC == 0 || unknown_14AC == 2) { // +0x14AC
+			unknown_14AC = 3;
+			unknown_14C0.EndLooping(); // +0x14C0; 0x406060
+			if (sound) {
+				VocClass::PlayGlobal(RulesClass::Instance->RadarOn, 0x2000, 1.0f, nullptr); // rules +0x6F0; 0x750920
+			}
+			// The "Radar: ACTIVATING" debug-log line (0x4068E0) is not kept.
+		}
+		return;
+	}
+	unknown_14C0.EndLooping(); // 0x406060
+	unknown_14AC = 2;
+	if (sound) {
+		VocClass::PlayGlobal(RulesClass::Instance->RadarOff, 0x2000, 1.0f, nullptr); // rules +0x6F4; 0x750920
+	}
+	// The "Radar: DEACTIVING" debug-log line is not kept.
+}
+
+// gamemd 0x656CB0 RadarClass::SetMode(int, bool) (?)
+void RadarClass::SetMode(int mode, bool sound)
+{
+	if (SessionClass::Instance.GameMode != 0 && HouseClass::CurrentPlayer->Defeated // 0xA8B238; 0xA83D4C +0x1F5
+		&& IsMultiplayerObserver(SessionClass::Instance)) {
+		mode = 1;
+	}
+	int const shown = unknown_14B0; // +0x14B0
+	if (shown == mode) {
+		return;
+	}
+	if ((shown == 3 || (shown == 4 && mode != 3)) && unknown_14AC != 5) {
+		unknown_14B4 = mode; // +0x14B4
+		return;
+	}
+	bool const open = unknown_14AC == 1 || unknown_14AC == 5;
+	switch (mode) {
+	case 0:
+		Activate(false, shown == 1);
+		break;
+	case 1:
+		if (!open || !IsAvailableNow) { // +0x14D8
+			Activate(IsAvailableNow, sound);
+			unknown_14B0 = 1;
+			return;
+		}
+		unknown_14B0 = mode;
+		unknown_14AC = 4;
+		unknown_14FC = 0x19; // +0x14FC
+		return;
+	case 4:
+		break;
+	default:
+		if (!open) {
+			Activate(true, false);
+			unknown_14B0 = mode;
+			return;
+		}
+		unknown_14B0 = mode;
+		unknown_14AC = 4;
+		unknown_14FC = 0x19;
+		return;
+	}
+	unknown_14B0 = mode;
+}
+
+// gamemd 0x656DE0 RadarClass::IsAvailable() const (?)
+bool RadarClass::IsAvailable() const
+{
+	return IsAvailableNow; // +0x14D8
+}
+
+// gamemd 0x656DF0 RadarClass::SetAvailable(bool) (?)
+void RadarClass::SetAvailable(bool available)
+{
+	if (IsAvailableNow == available) {
+		return;
+	}
+	IsAvailableNow = available;
+	// The "Radar: TacticalMap availability is ..." debug-log line
+	// (0x4068E0) is not kept.
+	if (unknown_14B0 == 1) {
+		Activate(available, true);
+		return;
+	}
+	SetMode(1, true);
+}
+
+// gamemd 0x656E50 RadarClass::IsShowingMode2() const (?)
+bool RadarClass::IsShowingMode2() const
+{
+	return unknown_14B0 == 2 && unknown_14AC == 1;
+}
+
+// gamemd 0x656E90 RadarClass::QueueRedraw(bool) (?)
+void RadarClass::QueueRedraw(bool full)
+{
+	unknown_bool_14D9 = true;
+	unknown_bool_14DA = unknown_bool_14DA || full;
+}
+
+// ---------------------------------------------------------------------------
+// The vectors of TrackedObject (HashObject<RadarTrackingStruct,
+// TechnoClass *> in the executable: vtables 0x7F042C and 0x7F044C).
+
+namespace {
+
+// The element constructor the vectors run over new storage: the first
+// three words zeroed, the fourth not written.
+void BuildTracked(RadarClass::TrackedObject * items, int count)
+{
+	for (int i = 0; i < count; ++i) {
+		items[i].Object = nullptr;
+		items[i].Position = Point2D{0, 0};
+	}
+}
+
+// SetCapacity's new block: the caller's buffer or a new one (null when
+// none was had), built.
+RadarClass::TrackedObject * NewTrackedBlock(int capacity, RadarClass::TrackedObject * items)
+{
+	RadarClass::TrackedObject * block = items;
+	if (block == nullptr) {
+		block = static_cast<RadarClass::TrackedObject *>(
+			::operator new(static_cast<std::size_t>(capacity) * sizeof(RadarClass::TrackedObject), std::nothrow));
+	}
+	if (block != nullptr) {
+		BuildTracked(block, capacity);
+	}
+	return block;
+}
+
+} // namespace
+
+// VectorClass's constructor as the DynamicVectorClass constructor 0x658DE0
+// has it in line: the given buffer (built over) or a new block of
+// `capacity`, built, that counts as owned even when it was not had.
+template<>
+VectorClass<RadarClass::TrackedObject>::VectorClass(int capacity, RadarClass::TrackedObject * items)
+	: Items(nullptr)
+	, Capacity(capacity)
+	, IsInitialized(true)
+	, IsAllocated(false)
+{
+	if (capacity == 0) {
+		return;
+	}
+	if (items != nullptr) {
+		BuildTracked(items, capacity);
+		Items = items;
+		return;
+	}
+	Items = static_cast<RadarClass::TrackedObject *>(
+		::operator new(static_cast<std::size_t>(capacity) * sizeof(RadarClass::TrackedObject), std::nothrow));
+	if (Items != nullptr) {
+		BuildTracked(Items, capacity);
+	}
+	IsAllocated = true;
+}
+
+// gamemd 0x658DE0 DynamicVectorClass<TrackedObject>::DynamicVectorClass(int, TrackedObject *)
+template DynamicVectorClass<RadarClass::TrackedObject>::DynamicVectorClass(int, RadarClass::TrackedObject *);
+
+// gamemd 0x658970 VectorClass<TrackedObject>::SetCapacity(int, TrackedObject *)
+template<>
+bool VectorClass<RadarClass::TrackedObject>::SetCapacity(int capacity, RadarClass::TrackedObject * items)
+{
+	if (capacity == 0) {
+		Clear(); // slot 3
+		return true;
+	}
+	IsInitialized = false;
+	RadarClass::TrackedObject * const block = NewTrackedBlock(capacity, items);
+	IsInitialized = true;
+	if (block == nullptr) {
+		return false;
+	}
+	if (Items != nullptr) {
+		int const kept = capacity < Capacity ? capacity : Capacity;
+		for (int i = 0; i < kept; ++i) {
+			block[i] = Items[i];
+		}
+		if (IsAllocated) {
+			::operator delete(Items);
+			Items = nullptr;
+		}
+	}
+	Items = block;
+	Capacity = capacity;
+	IsAllocated = items == nullptr;
+	return true;
+}
+
+// gamemd 0x658B10 DynamicVectorClass<TrackedObject>::SetCapacity(int, TrackedObject *)
+template<>
+bool DynamicVectorClass<RadarClass::TrackedObject>::SetCapacity(int capacity, RadarClass::TrackedObject * items)
+{
+	if (capacity == 0) {
+		Clear(); // slot 3
+	} else {
+		this->IsInitialized = false;
+		RadarClass::TrackedObject * const block = NewTrackedBlock(capacity, items);
+		this->IsInitialized = true;
+		if (block == nullptr) {
+			return false;
+		}
+		if (this->Items != nullptr) {
+			int const kept = capacity < this->Capacity ? capacity : this->Capacity;
+			for (int i = 0; i < kept; ++i) {
+				block[i] = this->Items[i];
+			}
+			if (this->IsAllocated) {
+				::operator delete(this->Items);
+				this->Items = nullptr;
+			}
+		}
+		this->Items = block;
+		this->Capacity = capacity;
+		this->IsAllocated = items == nullptr;
+	}
+	if (this->Capacity < Count) {
+		Count = this->Capacity;
+	}
+	return true;
+}
+
+// The template's bodies with the struct's copy and comparison (the first
+// three words).
+// gamemd 0x658890 DynamicVectorClass<TrackedObject>::Clear()
+template void DynamicVectorClass<RadarClass::TrackedObject>::Clear();
+// gamemd 0x658A70 VectorClass<TrackedObject>::Clear()
+template void VectorClass<RadarClass::TrackedObject>::Clear();
+// gamemd 0x6588C0 VectorClass<TrackedObject>::GetItemIndex(TrackedObject const *) const (the DynamicVectorClass vtable copy)
+// gamemd 0x658AF0 VectorClass<TrackedObject>::GetItemIndex(TrackedObject const *) const
+template int VectorClass<RadarClass::TrackedObject>::GetItemIndex(RadarClass::TrackedObject const *) const;
+// gamemd 0x6588E0 VectorClass<TrackedObject>::GetItem(int) const
+template RadarClass::TrackedObject VectorClass<RadarClass::TrackedObject>::GetItem(int) const;
+// gamemd 0x658910 VectorClass<TrackedObject>::operator==(VectorClass<TrackedObject> const &) const
+template bool VectorClass<RadarClass::TrackedObject>::operator==(VectorClass<RadarClass::TrackedObject> const &) const;
+// gamemd 0x658AA0 VectorClass<TrackedObject>::FindItemIndex(TrackedObject const &) const
+template int VectorClass<RadarClass::TrackedObject>::FindItemIndex(RadarClass::TrackedObject const &) const;
+// gamemd 0x658C20 DynamicVectorClass<TrackedObject>::FindItemIndex(TrackedObject const &) const
+template int DynamicVectorClass<RadarClass::TrackedObject>::FindItemIndex(RadarClass::TrackedObject const &) const;
+// gamemd 0x658C60 DynamicVectorClass<TrackedObject>::~DynamicVectorClass() (deleting; also the array form)
+// gamemd 0x658D10 VectorClass<TrackedObject>::~VectorClass() (deleting)
+template VectorClass<RadarClass::TrackedObject>::~VectorClass();

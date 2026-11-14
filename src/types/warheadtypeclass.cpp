@@ -240,10 +240,349 @@ template int VectorClass<WarheadTypeClass *>::GetItemIndex(WarheadTypeClass * co
 // gamemd 0x40F630 VectorClass<WarheadTypeClass *>::GetItem(int) const
 template WarheadTypeClass * VectorClass<WarheadTypeClass *>::GetItem(int) const;
 
-#include "runtime/pending.h"
+#include "animtype/animtypeclass.h"
+#include "ini/iniclass.h"
+#include "particle/particlesystemtypeclass.h"
+#include "runtime/fpu.h"
+#include "voxelanim/voxelanimtypeclass.h"
 
-// pending 0x75D3A0 WarheadTypeClass::LoadFromINI(INIClass *)
+#include <cstdlib>
+#include <cstring>
+
+namespace {
+
+// gamemd 0x524EC0 TypeList<int>::CopyTail(TypeList<int> const &) (?)
+// An empty function (a lone ret) the copies of a TypeList<int> call after
+// copying the DynamicVectorClass part, with the new list in ECX: the
+// TypeList's own word at +0x18 is not copied. Named by behavior.
+void TypeListIntCopyTail(DynamicVectorClass<int> & list)
+{
+	(void)list;
+}
+
+} // namespace
+
+// gamemd 0x75D3A0 WarheadTypeClass::LoadFromINI(CCINIClass *)
 bool WarheadTypeClass::LoadFromINI(INIClass * ini)
 {
-	return Pending::Call<bool>(0x75D3A0, this, ini);
+	// Not AbstractTypeClass's: the INI's section cache is reset
+	// (0x526B00) and the section must exist (0x526810).
+	ini->Reset();
+	char const * const section = ID; // +0x24
+	if (ini->GetSection(section) == nullptr) {
+		return false;
+	}
+	// Each key reads with the field as its default. Floats go through
+	// ReadDouble and are stored with fstp DWORD under the game's chopping.
+	auto const readFloat = [&](char const * key, float & field) {
+		field = FPU::Chop_To_Float(ini->ReadDouble(section, key, static_cast<double>(field))); // 0x5283D0
+	};
+	auto const readBool = [&](char const * key, bool & field) {
+		field = ini->ReadBool(section, key, field); // 0x5295F0
+	};
+	auto const readInt = [&](char const * key, int & field) {
+		field = ini->ReadInteger(section, key, field); // 0x5276D0
+	};
+	readFloat("CellSpread", CellSpread);           // +0x124
+	readFloat("CellInset", CellInset);             // +0x128
+	readFloat("PercentAtMax", PercentAtMax);       // +0x12C
+	readBool("CausesDelayKill", CausesDelayKill);  // +0x130
+	readInt("DelayKillFrames", DelayKillFrames);   // +0x134
+	readFloat("DelayKillAtMax", DelayKillAtMax);   // +0x138
+	readFloat("CombatLightSize", CombatLightSize); // +0x13C
+
+	// The buffer (0x80 bytes) is shared by the keys read as text below.
+	char name[0x80];
+	// An empty or missing value keeps the particle system.
+	if (ini->ReadString(section, "Particle", "", name, sizeof(name)) != 0) { // 0x889F64
+		Particle = ParticleSystemTypeClass::FindOrAllocate(name); // 0x644890
+	}
+	readBool("Conventional", Conventional);        // +0x14D
+	readBool("Wall", Wall);                        // +0x144
+	readBool("WallAbsoluteDestroyer", WallAbsoluteDestroyer);
+	readBool("PenetratesBunker", PenetratesBunker);
+	readBool("Wood", Wood);
+	readBool("Tiberium", Tiberium);                // +0x148
+	readBool("Sparky", Sparky);                    // +0x14A
+	readBool("Sonic", Sonic);
+	readBool("Rocker", Rocker);                    // +0x14E
+	readBool("DirectRocker", DirectRocker);
+	readBool("Fire", Fire);                        // +0x14C
+	readBool("Bright", Bright);                    // +0x150
+	readBool("CLDisableRed", CLDisableRed);
+	readBool("CLDisableGreen", CLDisableGreen);
+	readBool("CLDisableBlue", CLDisableBlue);      // +0x153
+
+	// AnimList (+0x104): with a value, a new list of the animations named
+	// (strtok over ",", AnimTypeClass::FindOrAllocate, the unknown ones
+	// passed over, an empty name ends it) copied in (0x5255F0); without
+	// one, a copy of the list itself assigned back (0x5255F0, then
+	// VectorClass's assignment 0x525060 and the counts). Not modelled: the
+	// TypeList's word at +0x18, copied from the temporary's (unset).
+	if (ini->ReadString(section, "AnimList", "", name, sizeof(name)) != 0) {
+		DynamicVectorClass<AnimTypeClass *> list(0, nullptr); // 0x525250
+		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
+			token = std::strtok(nullptr, ",")) {
+			AnimTypeClass * const type = AnimTypeClass::FindOrAllocate(token); // 0x428B80
+			if (type != nullptr) {
+				list.AddItem(type); // 0x5253B0
+			}
+		}
+		AnimList = DynamicVectorClass<AnimTypeClass *>(list);
+	} else {
+		AnimList = DynamicVectorClass<AnimTypeClass *>(AnimList);
+	}
+
+	readInt("InfDeath", InfDeath);                 // +0x120
+	Deform = ini->ReadDouble(section, "Deform", Deform); // +0x98, stored as a double
+	readInt("DeformThreshhold", DeformTreshold);   // +0x100 (the key's spelling)
+	readBool("EMEffect", EMEffect);                // +0x154
+	readBool("MindControl", MindControl);
+	readBool("Poison", Poison);
+	readBool("IvanBomb", IvanBomb);
+	readBool("ElectricAssault", ElectricAssault);
+	readBool("Parasite", Parasite);
+	readBool("Temporal", Temporal);
+	readBool("IsLocomotor", IsLocomotor);          // +0x15B
+	Locomotor = ini->ReadClassID(section, "Locomotor", Locomotor); // +0x15C; 0x527920
+	readBool("Airstrike", Airstrike);              // +0x16C
+	readBool("Psychedelic", Psychedelic);
+	readBool("BombDisarm", BombDisarm);
+	readInt("Paralyzes", Paralyzes);               // +0x170
+	readBool("Culling", Culling);                  // +0x174
+	readBool("MakesDisguise", MakesDisguise);
+	readBool("NukeMaker", NukeMaker);
+	ProneDamage = ini->ReadDouble(section, "ProneDamage", ProneDamage); // +0xF8
+	readBool("Radiation", Radiation);              // +0x177
+	readBool("PsychicDamage", PsychicDamage);
+	readBool("AffectsAllies", AffectsAllies);
+	readBool("Bullets", Bullets);
+	readBool("Veinhole", Veinhole);                // +0x17B
+	readInt("ShakeXlo", ShakeXlo);                 // +0x17C
+	readInt("ShakeXhi", ShakeXhi);
+	readInt("ShakeYlo", ShakeYlo);
+	readInt("ShakeYhi", ShakeYhi);                 // +0x188
+	readInt("MaxDebris", MaxDebris);               // +0x1C4
+	readInt("MinDebris", MinDebris);               // +0x1C8
+	if (MinDebris < 0) {
+		MinDebris = 0;
+	}
+	if (MaxDebris < MinDebris) {
+		MaxDebris = MinDebris;
+	}
+
+	// DebrisTypes (+0x18C): as AnimList, with VoxelAnimTypeClass's
+	// look-up (0x74B960) and the vector functions of its own instantiation
+	// (0x67AC70, 0x75E6B0, the temporary emptied by Clear 0x67ABE0).
+	if (ini->ReadString(section, "DebrisTypes", "", name, sizeof(name)) != 0) {
+		DynamicVectorClass<VoxelAnimTypeClass *> list(0, nullptr);
+		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
+			token = std::strtok(nullptr, ",")) {
+			VoxelAnimTypeClass * const type = VoxelAnimTypeClass::FindOrAllocate(token);
+			if (type != nullptr) {
+				list.AddItem(type);
+			}
+		}
+		DebrisTypes = DynamicVectorClass<VoxelAnimTypeClass *>(list);
+	} else {
+		DebrisTypes = DynamicVectorClass<VoxelAnimTypeClass *>(DebrisTypes);
+	}
+
+	// DebrisMaximums (+0x1A8): the integer-list reader (0x475D70) with a
+	// copy of the field as its default (made in line, the empty 0x524EC0
+	// for the TypeList's word), assigned back.
+	{
+		DynamicVectorClass<int> defaults(DebrisMaximums);
+		TypeListIntCopyTail(defaults); // 0x524EC0
+		DynamicVectorClass<int> list;
+		DebrisMaximums = *ini->ReadIntegerList(&list, section, "DebrisMaximums", defaults);
+	}
+
+	// Verses (+0xA0): eleven pieces split at commas, the default string at
+	// 0x847C40 ("100%%" eleven times: the doubled sign is text here). A
+	// piece with a '%' is its atoi times 0.01 (0x7E3808, on the x87:
+	// chopped), any other its atof (the host's; see ledger/library.tsv).
+	if (ini->ReadString(section, "Verses",
+			"100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%,100%%", name, sizeof(name)) != 0) {
+		char * piece = std::strtok(name, ",");
+		for (int i = 0; i < 11; ++i) {
+			// Deliberate change: with fewer than eleven pieces the original
+			// hands the null token to strchr and crashes; here the rest of
+			// Verses keeps its values.
+			if (piece == nullptr) {
+				break;
+			}
+			if (std::strchr(piece, '%') != nullptr) { // 0x7CAF30
+				Verses[i] = FPU::Chop_Multiply(static_cast<double>(std::atoi(piece)), 0.01);
+			} else {
+				Verses[i] = std::atof(piece); // 0x7C9D66
+			}
+			piece = std::strtok(nullptr, ",");
+		}
+	}
+	// YRpp's unknown_bool_149: set when the fifth and seventh armors
+	// (+0xC0, +0xD0) take no damage at all (fcomp with 0.0, 0x7E2800).
+	unknown_bool_149 = Verses[4] == 0.0 && Verses[6] == 0.0;
+	return true;
+}
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "types/savedlists.h"
+
+#include <cstring>
+
+// gamemd 0x75E0C0 WarheadTypeClass::Load(IStream *)
+long WarheadTypeClass::Load(IStream * stream)
+{
+	DebrisTypes.Clear();    // +0x18C, through the vtable (+0x0C)
+	DebrisMaximums.Clear(); // +0x1A8
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place: AbstractTypeClass's (0x410960),
+	// AnimList's (0x525250 with 0 and null, TypeList's vtable), the two
+	// debris lists' (0x75E690, 0x75E6A0, which keep the image), then the
+	// four vtable words.
+	ConstructNoInit();
+	// AnimList is made again unconditionally (the same constructor once
+	// more), then read back.
+	SavedLists::Reader reader(stream);
+	SavedLists::Reset(AnimList);       // +0x104
+	reader.Read(AnimList);             // AddItem 0x5253B0
+	SavedLists::Reset(DebrisTypes);    // 0x67A390, TypeList<VoxelAnimTypeClass const *>()
+	reader.Read(DebrisTypes);          // AddItem 0x67AD80
+	SavedLists::Reset(DebrisMaximums); // 0x67A4F0, TypeList<int>()
+	reader.Read(DebrisMaximums);       // AddItem 0x477EC0
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	for (int i = 0; i < AnimList.Count; ++i) { // +0x114
+		swizzle.Swizzle(reinterpret_cast<void **>(&AnimList.Items[i])); // +0x108
+	}
+	for (int i = 0; i < DebrisTypes.Count; ++i) { // +0x19C
+		swizzle.Swizzle(reinterpret_cast<void **>(&DebrisTypes.Items[i])); // +0x190
+	}
+	swizzle.Swizzle(reinterpret_cast<void **>(&Particle)); // +0x140
+	return 0;
+}
+
+// gamemd 0x75E2C0 WarheadTypeClass::Save(IStream *, BOOL)
+long WarheadTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SavedLists::Write(stream, AnimList);       // +0x104
+	SavedLists::Write(stream, DebrisTypes);    // +0x18C
+	SavedLists::Write(stream, DebrisMaximums); // +0x1A8
+	return 0;
+}
+
+namespace {
+
+// The flag bytes of the image, by offset.
+struct WarheadFlag
+{
+	int Offset;
+	bool WarheadTypeClass::* Field;
+};
+
+WarheadFlag const WarheadFlags[] = {
+	{0x130, &WarheadTypeClass::CausesDelayKill},
+	{0x144, &WarheadTypeClass::Wall},
+	{0x145, &WarheadTypeClass::WallAbsoluteDestroyer},
+	{0x146, &WarheadTypeClass::PenetratesBunker},
+	{0x147, &WarheadTypeClass::Wood},
+	{0x148, &WarheadTypeClass::Tiberium},
+	{0x149, &WarheadTypeClass::unknown_bool_149},
+	{0x14A, &WarheadTypeClass::Sparky},
+	{0x14B, &WarheadTypeClass::Sonic},
+	{0x14C, &WarheadTypeClass::Fire},
+	{0x14D, &WarheadTypeClass::Conventional},
+	{0x14E, &WarheadTypeClass::Rocker},
+	{0x14F, &WarheadTypeClass::DirectRocker},
+	{0x150, &WarheadTypeClass::Bright},
+	{0x151, &WarheadTypeClass::CLDisableRed},
+	{0x152, &WarheadTypeClass::CLDisableGreen},
+	{0x153, &WarheadTypeClass::CLDisableBlue},
+	{0x154, &WarheadTypeClass::EMEffect},
+	{0x155, &WarheadTypeClass::MindControl},
+	{0x156, &WarheadTypeClass::Poison},
+	{0x157, &WarheadTypeClass::IvanBomb},
+	{0x158, &WarheadTypeClass::ElectricAssault},
+	{0x159, &WarheadTypeClass::Parasite},
+	{0x15A, &WarheadTypeClass::Temporal},
+	{0x15B, &WarheadTypeClass::IsLocomotor},
+	{0x16C, &WarheadTypeClass::Airstrike},
+	{0x16D, &WarheadTypeClass::Psychedelic},
+	{0x16E, &WarheadTypeClass::BombDisarm},
+	{0x174, &WarheadTypeClass::Culling},
+	{0x175, &WarheadTypeClass::MakesDisguise},
+	{0x176, &WarheadTypeClass::NukeMaker},
+	{0x177, &WarheadTypeClass::Radiation},
+	{0x178, &WarheadTypeClass::PsychicDamage},
+	{0x179, &WarheadTypeClass::AffectsAllies},
+	{0x17A, &WarheadTypeClass::Bullets},
+	{0x17B, &WarheadTypeClass::Veinhole},
+};
+
+} // namespace
+
+void WarheadTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	static_assert(sizeof(ClassID) == 16);
+	AbstractTypeClass::Pack_Image(image);
+	std::memcpy(image + 0x98, &Deform, 8);
+	std::memcpy(image + 0xA0, Verses, sizeof Verses);
+	std::memcpy(image + 0xF8, &ProneDamage, 8);
+	Put32(image, 0x100, static_cast<unsigned>(DeformTreshold));
+	Put32(image, 0x120, static_cast<unsigned>(InfDeath));
+	std::memcpy(image + 0x124, &CellSpread, 4);
+	std::memcpy(image + 0x128, &CellInset, 4);
+	std::memcpy(image + 0x12C, &PercentAtMax, 4);
+	Put32(image, 0x134, static_cast<unsigned>(DelayKillFrames));
+	std::memcpy(image + 0x138, &DelayKillAtMax, 4);
+	std::memcpy(image + 0x13C, &CombatLightSize, 4);
+	Put32(image, 0x140, IdOf(Particle));
+	std::memcpy(image + 0x15C, &Locomotor, 16);
+	Put32(image, 0x170, static_cast<unsigned>(Paralyzes));
+	Put32(image, 0x17C, static_cast<unsigned>(ShakeXlo));
+	Put32(image, 0x180, static_cast<unsigned>(ShakeXhi));
+	Put32(image, 0x184, static_cast<unsigned>(ShakeYlo));
+	Put32(image, 0x188, static_cast<unsigned>(ShakeYhi));
+	Put32(image, 0x1C4, static_cast<unsigned>(MaxDebris));
+	Put32(image, 0x1C8, static_cast<unsigned>(MinDebris));
+	for (WarheadFlag const & flag : WarheadFlags) {
+		image[flag.Offset] = this->*flag.Field ? 1 : 0;
+	}
+}
+
+void WarheadTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	std::memcpy(&Deform, image + 0x98, 8);
+	std::memcpy(Verses, image + 0xA0, sizeof Verses);
+	std::memcpy(&ProneDamage, image + 0xF8, 8);
+	DeformTreshold = static_cast<int>(Get32(image, 0x100));
+	InfDeath = static_cast<int>(Get32(image, 0x120));
+	std::memcpy(&CellSpread, image + 0x124, 4);
+	std::memcpy(&CellInset, image + 0x128, 4);
+	std::memcpy(&PercentAtMax, image + 0x12C, 4);
+	DelayKillFrames = static_cast<int>(Get32(image, 0x134));
+	std::memcpy(&DelayKillAtMax, image + 0x138, 4);
+	std::memcpy(&CombatLightSize, image + 0x13C, 4);
+	Particle = FromId<ParticleSystemTypeClass>(Get32(image, 0x140));
+	std::memcpy(&Locomotor, image + 0x15C, 16);
+	Paralyzes = static_cast<int>(Get32(image, 0x170));
+	ShakeXlo = static_cast<int>(Get32(image, 0x17C));
+	ShakeXhi = static_cast<int>(Get32(image, 0x180));
+	ShakeYlo = static_cast<int>(Get32(image, 0x184));
+	ShakeYhi = static_cast<int>(Get32(image, 0x188));
+	MaxDebris = static_cast<int>(Get32(image, 0x1C4));
+	MinDebris = static_cast<int>(Get32(image, 0x1C8));
+	for (WarheadFlag const & flag : WarheadFlags) {
+		this->*flag.Field = image[flag.Offset] != 0;
+	}
 }

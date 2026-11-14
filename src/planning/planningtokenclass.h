@@ -181,6 +181,11 @@ bool RemoveMember(DynamicVectorClass<PlanningMemberClass *> & list, PlanningMemb
 // (?) Clears the mode's state at 0xAC4CF4 and after.
 void ResetState();
 bool IsActive();
+// (?) A MegaMission `event` (taken by value) is marked as planned
+// (MegaMission.IsPlanningEvent) and queued with the current frame
+// (EventClass::QueueStamped); any other kind is dropped. Named by
+// behavior.
+void QueuePlannedEvent(EventClass event);
 // (?) False only for action 4 while the mode is on.
 bool AllowsAction(int action);
 PlanningNodeClass * GetUnknownNode_AC4BF0();

@@ -340,6 +340,52 @@ void TestMultiplayer()
 	MapClass::Instance.Crates[0].Location = CellStruct{0, 0};
 }
 
+// Wave 15a: the two fields the crate code wrote behind guards are declared.
+// A game of mode 4 counts the powerup in the collector house's
+// CollectedCrates (+0x4B70); a crate whose overlay type has CrateTrigger
+// sets ScenarioClass::PickedUpAnyCrate (+0x34BE).
+void TestCountAndTrigger()
+{
+	SavedPowerups saved;
+	Campaign();
+	SessionClass::Instance.GameMode = 4;
+	HouseClass::CurrentPlayer = mine;
+	mine->Balance = 5000;
+	SessionClass::Instance.Config.Bases = false;
+	Unsorted::Crates = false;
+	Powerups::Arguments[0] = 0.0;
+	FakeFoot foot;
+	Ready(foot, mine);
+
+	// A cloak crate (OverlayData 3) for a collector that does not cloak.
+	int const cloaksBefore = mine->CollectedCrates.UnitTotals[3];
+	int const moneyBefore = mine->CollectedCrates.UnitTotals[0];
+	CrateCell(1, 3).CollectCrate(&foot);
+	Check("mode 4: the cloak counted in CollectedCrates", foot.Cloakable
+		&& mine->CollectedCrates.UnitTotals[3] == cloaksBefore + 1 && mine->CollectedCrates.UnitTotals[0] == moneyBefore);
+	// The same crate for a collector that cloaks already: counted as money.
+	CrateCell(1, 3).CollectCrate(&foot);
+	Check("mode 4: the cloak turned money is counted as money", mine->CollectedCrates.UnitTotals[3] == cloaksBefore + 1
+		&& mine->CollectedCrates.UnitTotals[0] == moneyBefore + 1);
+	foot.Cloakable = false;
+	// Mode 1 counts nothing.
+	SessionClass::Instance.GameMode = 1;
+	CrateCell(1, 0).CollectCrate(&foot);
+	Check("mode 1: nothing counted", mine->CollectedCrates.UnitTotals[0] == moneyBefore + 1);
+
+	// CrateTrigger: the scenario learns that a crate was picked up.
+	Campaign();
+	world->Scenario.PickedUpAnyCrate = false;
+	CrateCell(1, 0).CollectCrate(&foot);
+	Check("no CrateTrigger: PickedUpAnyCrate stays clear", !world->Scenario.PickedUpAnyCrate);
+	otherCrate->CrateTrigger = true;
+	CrateCell(1, 0).CollectCrate(&foot);
+	Check("CrateTrigger: PickedUpAnyCrate set", world->Scenario.PickedUpAnyCrate);
+	otherCrate->CrateTrigger = false;
+	world->Scenario.PickedUpAnyCrate = false;
+	HouseClass::CurrentPlayer = nullptr;
+}
+
 void TestCloakAndVeterancy()
 {
 	SavedPowerups saved;
@@ -614,6 +660,7 @@ int main()
 	TestCampaignMoney();
 	TestWeightedDraw();
 	TestMultiplayer();
+	TestCountAndTrigger();
 	TestCloakAndVeterancy();
 	TestMultipliers();
 	TestHealBase();

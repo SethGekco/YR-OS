@@ -16,6 +16,7 @@
 // converted and tested), which is the model for the cases at a threshold
 // (383 and 384 against 384, 128 against 128); the others are well clear.
 #include "w11y_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -843,6 +844,7 @@ void Test_Docking(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	world.Rules.ConditionYellow = 0.5;
 	Test_BeginMode(world);

@@ -74,4 +74,55 @@ extern void * (*LoadResourceHandler)(void * module, void * resource);
 void * Lock_Resource(void * loaded);
 extern void * (*LockResourceHandler)(void * loaded);
 
+// GetMenu (0x7E1404): `window`'s menu, null for none (and without a
+// handler).
+void * Get_Menu(void * window);
+extern void * (*MenuHandler)(void * window);
+
+// AdjustWindowRectEx (0x7E1400): `rect`, a client area, grown to the
+// window rectangle for the styles `style` and `exStyle` and a menu when
+// `menu` is set; nonzero on success. Without a handler 0, `rect` left as it
+// is.
+int Adjust_Window_Rect_Ex(LTRBStruct * rect, unsigned style, int menu, unsigned exStyle);
+extern int (*AdjustWindowRectHandler)(LTRBStruct * rect, unsigned style, int menu, unsigned exStyle);
+
+// MoveWindow (0x7E1398): `window` to (x, y), `width` x `height`, repainted
+// when `repaint` is set; nonzero on success, 0 without a handler.
+int Move_Window(void * window, int x, int y, int width, int height, int repaint);
+extern int (*MoveWindowHandler)(void * window, int x, int y, int width, int height, int repaint);
+
+// A dialog procedure (DLGPROC, __stdcall in the executable): the dialog,
+// the message, its two parameters; nonzero when the message was handled.
+using DialogProc = std::intptr_t (*)(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+// CreateDialogIndirectParamA (0x7E1450): a modeless dialog of `instance`
+// from the in-memory template `dialogTemplate`, owned by `parent`, its
+// messages to `proc`, `param` the WM_INITDIALOG lParam; the dialog's
+// window, null on failure (and without a handler).
+void * Create_Dialog_Indirect(void * instance, void const * dialogTemplate, void * parent, DialogProc proc,
+	std::intptr_t param);
+extern void * (*CreateDialogIndirectHandler)(void * instance, void const * dialogTemplate, void * parent,
+	DialogProc proc, std::intptr_t param);
+
+// DestroyWindow (0x7E13F4): `window` and its children go; nonzero on
+// success, 0 without a handler.
+int Destroy_Window(void * window);
+extern int (*DestroyWindowHandler)(void * window);
+
+// SetFocus (0x7E13CC): the keyboard focus to `window`; the window that
+// had it, null without a handler.
+void * Set_Focus(void * window);
+extern void * (*FocusHandler)(void * window);
+
+// SetWindowLongA (0x7E1470): the window value at `index` (8 in a dialog:
+// DWL_USER, the dialog's own value) set to `value`; the old value, 0
+// without a handler.
+std::intptr_t Set_Window_Long(void * window, int index, std::intptr_t value);
+extern std::intptr_t (*SetWindowLongHandler)(void * window, int index, std::intptr_t value);
+
+// EnableWindow (0x7E14A0): `window` takes input when `enable` is set;
+// nonzero when it was disabled before, 0 without a handler.
+int Enable_Window(void * window, int enable);
+extern int (*EnableWindowHandler)(void * window, int enable);
+
 } // namespace Platform

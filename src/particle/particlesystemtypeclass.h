@@ -12,7 +12,7 @@
 // 11, 12, 13, 25, 32 and 35.
 //
 // Not converted: Load 0x6447E0 and Save 0x644830 (they answer
-// AbstractClass's 0) and LoadFromINI (slot 25, pure below). Field names
+// AbstractClass's 0). Field names
 // and offsets from YRpp, checked against the constructor and the checksum
 // body.
 class ParticleSystemTypeClass : public ObjectTypeClass
@@ -68,8 +68,15 @@ public:
 	// SpawnTranslucencyCutoff, BehavesLike and Lifetime.
 	void ComputeCRC(CRCEngine & crc) const override;
 
-	// Slot 25 (+0x64). Pure: the body (0x6442D0) is not converted.
-	bool LoadFromINI(INIClass * ini) override = 0;
+	// Slot 25 (+0x64): the INI's section cache reset, ObjectTypeClass's
+	// keys (false when that fails), then HoldsWhat (a particle type, made
+	// when there is none; an empty value is looked up as such), Spawns,
+	// SpawnFrames, ParticleCap, SpawnRadius, Slowdown, SpawnCutoff,
+	// SpawnTranslucencyCutoff, Lifetime, BehavesLike (-1 for a missing or
+	// unknown name), SpawnDirection, the coefficients, Laser, LaserColor,
+	// SparkSpawnFrames, LightSize, OneFrameLight and SpawnSparkPercentage,
+	// the fields the defaults. True.
+	bool LoadFromINI(INIClass * ini) override;
 
 	// Slot 32 (+0x80): a particle system is not put on the map this way
 	// (xor al, al).

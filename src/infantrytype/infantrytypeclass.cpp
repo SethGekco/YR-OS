@@ -4,6 +4,119 @@
 
 DynamicVectorClass<InfantryTypeClass *> InfantryTypeClass::Array;
 
+// gamemd 0x5236A0 InfantryTypeClass::InfantryTypeClass(char const *)
+InfantryTypeClass::InfantryTypeClass(char const * id)
+	: TechnoTypeClass(id, 0) // 0x710AF0, speed type 0
+{
+	ArrayIndex = -1;           // +0xDF8
+	Pip = 1;                   // +0xDFC
+	OccupyPip = 7;             // +0xE00
+	Sequence = nullptr;        // +0xE3C
+	FireUp = 0;                // +0xE40
+	FireProne = 0;
+	SecondaryFire = 0;
+	SecondaryProne = 0;        // +0xE4C
+	// DeadBodies, DeathAnims (0x525680) and VoiceComment (0x477BE0): empty
+	// TypeLists growing by 10, their member constructors here.
+	EnterWaterSound = -1;      // +0xEA4
+	LeaveWaterSound = -1;      // +0xEA8
+	Cyborg = false;            // +0xEAC
+	NotHuman = false;
+	Ivan = false;
+	DirectionDistance = 0;     // +0xEB0
+	Occupier = false;          // +0xEB4
+	Assaulter = false;
+	HarvestRate = 1;           // +0xEB8
+	Fearless = false;          // +0xEBC
+	Crawls = true;
+	Infiltrate = false;
+	Fraidycat = false;
+	TiberiumProof = false;     // +0xEC0
+	Civilian = false;
+	C4 = false;
+	Engineer = false;
+	Agent = false;             // +0xEC4
+	Thief = false;
+	VehicleThief = false;
+	Doggie = false;
+	Deployer = false;          // +0xEC8
+	DeployedCrushable = true;
+	UseOwnName = false;
+	JumpJetTurn = false;       // +0xECB
+	Create_ID(); // 0x410230
+	Array.AddItem(this); // 0xA8E348, inline AddItem
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+	OccupyWeapon = WeaponStruct{};      // +0xE04..+0xE1C, word by word
+	EliteOccupyWeapon = WeaponStruct{}; // +0xE20..+0xE38
+	RotCount = 8;                       // +0x718
+	RadarVisible = false;               // +0xC9B
+	Crushable = true;                   // +0x22D
+	Repairable = false;                 // +0xCCC
+	Crewed = false;                     // +0xCCD
+	ImmuneToPsionics = false;           // +0xD35
+	ImmuneToPsionicWeapons = false;     // +0xD36
+	ImmuneToPoison = false;             // +0xD3B
+	Parasiteable = true;                // +0xD38
+	Organic = true;                     // +0xD97
+	ConsideredAircraft = false;         // +0xD96
+	Bunkerable = false;                 // +0xD2E
+	// operator new (0x7C8E17) of 0x5E8 bytes, written unchecked: here a
+	// failed allocation throws (the original writes through null).
+	Sequence = new SequenceStruct;
+	for (SubSequenceStruct & sequence : Sequence->Sequences) {
+		sequence.StartFrame = 0;
+		sequence.CountFrames = 0;
+		sequence.FacingMultiplier = 0;
+		sequence.Facing = -1;
+		sequence.SoundCount = 0;
+		// The two sounds (+0x14..+0x20) are left as the allocator gave them
+		// in the original; here they are 0 (the member initializers).
+	}
+}
+
+// gamemd 0x524D70 InfantryTypeClass::~InfantryTypeClass() (deleting)
+InfantryTypeClass::~InfantryTypeClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's search (its slot 4) and DynamicVectorClass::RemoveItem
+	// inlined (0xA8E348).
+	InfantryTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	delete Sequence; // operator delete (0x7C8B3D)
+	Sequence = nullptr;
+	// VoiceComment, DeathAnims and DeadBodies are destroyed in that order
+	// (their member destructors), then TechnoTypeClass::~TechnoTypeClass
+	// (0x711AE0); the block is freed when bit 0 of the argument is set.
+}
+
+#include "runtime/gamenew.h"
+
+// gamemd 0x524CB0 InfantryTypeClass::FindOrAllocate(char const *)
+InfantryTypeClass * InfantryTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8E358
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<InfantryTypeClass>(name); // 0xED0 bytes; 0x5236A0
+}
+
 // gamemd 0x523C90 InfantryTypeClass::FindIndex(char const *)
 int InfantryTypeClass::FindIndex(char const * name)
 {
@@ -66,6 +179,7 @@ template InfantryTypeClass * VectorClass<InfantryTypeClass *>::GetItem(int) cons
 // gamemd 0x512AE0 VectorClass<InfantryTypeClass const *>::~VectorClass() (deleting)
 // gamemd 0x512E20 DynamicVectorClass<InfantryTypeClass const *>::~DynamicVectorClass() (deleting)
 // gamemd 0x5129F0 TypeList<InfantryTypeClass const *>::~TypeList() (deleting)
+// gamemd 0x67A030 VectorClass<InfantryTypeClass const *>::~VectorClass() (complete object)
 template VectorClass<InfantryTypeClass const *>::~VectorClass();
 // gamemd 0x512C40 VectorClass<InfantryTypeClass const *>::operator==(VectorClass<InfantryTypeClass const *> const &) const
 template bool VectorClass<InfantryTypeClass const *>::operator==(VectorClass<InfantryTypeClass const *> const &) const;
@@ -184,4 +298,75 @@ void InfantryTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(Agent);              // +0xEC4
 	crc(Thief);              // +0xEC5
 	crc(VehicleThief);       // +0xEC6
+}
+
+// The ones RulesClass::Read_General uses for its infantry lists (wave 15a):
+// each body equals the reference named in its line (objdump compared by
+// hand, only jump targets and vtables differ). A TypeList is the
+// DynamicVectorClass with one more word at +0x18, which is not modelled:
+// its copy leaves that word unset, its assignment copies it.
+// gamemd 0x512BD0 VectorClass<InfantryTypeClass const *>::operator=(VectorClass<InfantryTypeClass const *> const &) (as 0x478720)
+template VectorClass<InfantryTypeClass const *> & VectorClass<InfantryTypeClass const *>::operator=(VectorClass<InfantryTypeClass const *> const &);
+// gamemd 0x67A290 TypeList<InfantryTypeClass const *>::operator=(TypeList<InfantryTypeClass const *> const &) (as 0x67A110)
+template DynamicVectorClass<InfantryTypeClass const *> & DynamicVectorClass<InfantryTypeClass const *>::operator=(DynamicVectorClass<InfantryTypeClass const *> const &);
+
+#include "types/savedlists.h"
+
+// gamemd 0x524B60 InfantryTypeClass::Save(IStream *, BOOL)
+long InfantryTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	SavedLists::Write(stream, VoiceComment); // +0xE88
+	SavedLists::Write(stream, DeadBodies);   // +0xE50
+	SavedLists::Write(stream, DeathAnims);   // +0xE6C
+	// The 42 sequences, 0x24 bytes each, written from Sequence (+0xE3C).
+	// Deliberate change: without them nothing is written (the original
+	// hands the stream the null pointer).
+	if (Sequence != nullptr) {
+		stream->Write(Sequence, 0x5E8, nullptr);
+	}
+	return result;
+}
+
+#include "swizzle/swizzlemanagerclass.h"
+
+// gamemd 0x524960 InfantryTypeClass::Load(IStream *)
+long InfantryTypeClass::Load(IStream * stream)
+{
+	if (Sequence != nullptr) { // +0xE3C
+		delete Sequence; // 0x7C8B3D
+		Sequence = nullptr;
+	}
+	long const result = TechnoTypeClass::Load(stream); // 0x7162F0
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	ConstructNoInit(); // 0x523980: 0x711840, then the lists' and the four vtable words
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	SavedLists::Reader reader(stream);
+	SavedLists::Reset(VoiceComment); // 0x477DB0 with 0 and null, TypeList<int>'s vtable
+	reader.Read(VoiceComment);       // 0x477EC0
+	SavedLists::Reset(DeadBodies);   // 0x525250 with 0 and null, TypeList's vtable
+	reader.Read(DeadBodies);         // 0x5253B0
+	for (int i = 0; i < DeadBodies.Count; ++i) { // +0xE60
+		swizzle.Swizzle(reinterpret_cast<void **>(&DeadBodies.Items[i])); // +0xE54
+	}
+	SavedLists::Reset(DeathAnims);
+	reader.Read(DeathAnims);
+	for (int i = 0; i < DeathAnims.Count; ++i) { // +0xE7C
+		swizzle.Swizzle(reinterpret_cast<void **>(&DeathAnims.Items[i])); // +0xE70
+	}
+	// The sequences: a new block of 0x5E8 bytes (operator new 0x7C8E17),
+	// read whole; the read's answer is not looked at (a short read leaves
+	// the rest zero here, unset in the original).
+	Sequence = new SequenceStruct{};
+	stream->Read(Sequence, 0x5E8, nullptr);
+	swizzle.Swizzle(reinterpret_cast<void **>(&OccupyWeapon.WeaponType));      // +0xE04
+	swizzle.Swizzle(reinterpret_cast<void **>(&EliteOccupyWeapon.WeaponType)); // +0xE20
+	return result;
 }

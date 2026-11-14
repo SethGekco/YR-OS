@@ -6,6 +6,7 @@
 // back into a fresh one; the pointers come back as swizzle requests (the
 // swizzle manager nulls them until its Reset, which is not run here).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "game/globals.h"
 #include "platform/com.h"
@@ -230,6 +231,7 @@ void TestLoad(Stream const & saved)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	Stream saved;
 	TestSave(saved);

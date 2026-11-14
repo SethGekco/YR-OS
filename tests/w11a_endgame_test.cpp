@@ -7,6 +7,7 @@
 //
 // Not pinned: the announcer's lines (no sound runs in a test).
 #include "fakes.h"
+#include "w15a_peek.h"
 
 #include "display/displayclass.h"
 #include "game/globals.h"
@@ -70,10 +71,11 @@ int main()
 	Game::hWnd = &window;
 	// The input manager's DoSomething (0x54F720, converted in wave 12b)
 	// runs the message pump (0x5D4D50, converted in wave 14b) twice; with
-	// the window above each run peeks once (0x53E770, answered: no
+	// the window above each run peeks once (Peek_Message 0x53E770, converted in wave 15a: its
+	// PeekMessageA through tests/w15a_peek.h, answered: no
 	// message): `told` counts the pumps (a removing read would count 100).
 	int told = 0;
-	Pending::Handler input(0x53E770, [&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+	W15aPeek::Queue input([&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
 		told += remove == 0 ? 1 : 100;
 		return 0;
 	});

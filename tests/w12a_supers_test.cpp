@@ -12,6 +12,7 @@
 // AuxBuilding); the tab (0x6ABC60) of a superweapon is 1 and the sidebar's
 // repaint (0x6A60A0) flags the active tab's strip.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "sidebar/sidebarclass.h"
@@ -297,6 +298,7 @@ void Test_OtherPlayer(Scene & scene)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	static Scene scene;
 	{

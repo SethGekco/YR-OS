@@ -22,6 +22,7 @@
 // registry, with Move_To (ILocomotion slot 17) a recorder. Not pinned: the
 // team's IsTransient cleared (a new team's is false already).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -853,6 +854,7 @@ void TestChronoIn(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	RulesClass::Instance = new RulesClass; // outlives the types
 	static World world;
 	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[0] = 1.0f; // foot on clear ground

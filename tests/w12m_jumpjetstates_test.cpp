@@ -31,6 +31,7 @@
 // cannot happen (HouseClass 0x53A130 answers false). A cell is under the
 // shroud until its Mapped bit is set.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 #include "w14m_crateprobe.h"
 
 #include "aircraft/aircrafttrackerclass.h"
@@ -1075,6 +1076,7 @@ void TestProcess(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	World world;
 	int & level = InitialValues::g_abc5e8;
 	int & bridge = InitialValues::g_abc5dc;

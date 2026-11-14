@@ -108,3 +108,61 @@ template int DynamicVectorClass<EBolt *>::FindItemIndex(EBolt * const &) const;
 template int VectorClass<EBolt *>::GetItemIndex(EBolt * const *) const;
 // gamemd 0x4C2C90 VectorClass<EBolt *>::GetItem(int) const
 template EBolt * VectorClass<EBolt *>::GetItem(int) const;
+
+#include "drawing/clip.h"
+#include "graphics/surface.h"
+#include "runtime/pending.h"
+#include "tactical/tacticalclass.h"
+
+// pending 0x4C1F20 EBolt::Draw(CoordStruct, CoordStruct, int) (?)
+void EBolt::Draw(CoordStruct from, CoordStruct to, int colorIndex)
+{
+	Pending::Call<void>(0x4C1F20, this, from, to, colorIndex);
+}
+
+// gamemd 0x4C2830 EBolt::DrawAll()
+void EBolt::DrawAll()
+{
+	DynamicVectorClass<EBolt *> & bolts = InitialValues::EBolt_Array; // 0x8A0E88
+	for (int i = bolts.Count - 1; i >= 0; --i) { // +0x10
+		EBolt * bolt = bolts.Items[i];
+		if (bolt->Owner != nullptr) { // +0x20
+			CoordStruct flh;
+			CoordStruct const & where = *bolt->Owner->GetFLH(&flh, bolt->WeaponSlot, CoordStruct{0, 0, 0}); // slot 44 (+0xB0); +0x24
+			// Compared with the CoordStruct at 0x8A0E50 (zero).
+			if (where.X != 0 || where.Y != 0 || where.Z != 0) {
+				bolt->Point1 = where;
+			}
+		}
+		if (bolt->Lifetime != 0) { // +0x28
+			Point2D start{};
+			Point2D end{};
+			TacticalClass::Instance->CoordsToClient(&bolt->Point1, &start); // 0x887324; 0x6D2140
+			TacticalClass::Instance->CoordsToClient(&bolt->Point2, &end);
+			if (Line_In_Bounds(&start, &end, &DSurface::ViewBounds)) { // 0x7BC2B0; 0x886FA0
+				bolt->Draw(bolt->Point1, bolt->Point2, bolt->AlternateColor ? 5 : 10); // 0x4C1F20; +0x2C
+			}
+			++bolt->Random; // +0x1C
+		}
+		bolt->Lifetime >>= 1;
+		if (bolt->Lifetime == 0) {
+			// RemoveItem in line after FindItemIndex (slot 4), then the
+			// destructor in line (ClearOwner) and the free.
+			int const index = bolts.FindItemIndex(bolt);
+			if (index != -1 && index < bolts.Count) {
+				bolts.RemoveItem(index);
+			}
+			delete bolt;
+		}
+	}
+}
+
+// gamemd 0x4C29E0 EBolt::DeleteAll()
+void EBolt::DeleteAll()
+{
+	DynamicVectorClass<EBolt *> & bolts = InitialValues::EBolt_Array; // 0x8A0E88
+	for (int i = 0; i < bolts.Count; ++i) {
+		delete bolts.Items[i]; // the destructor (ClearOwner) in line; a null entry is passed over
+	}
+	bolts.DynamicVectorClass<EBolt *>::Clear(); // in line: Count 0, the storage freed when owned
+}

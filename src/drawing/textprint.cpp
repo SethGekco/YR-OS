@@ -85,3 +85,44 @@ Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surfa
 	*result = where;
 	return result;
 }
+
+// gamemd 0x4A66D0 Scheme_Text_Print_Wide(Point2D *, wchar_t const *, Surface *, RectangleStruct *, Point2D *, COLORREF, COLORREF, TextPrintType, int, bool) (?)
+Point2D * Scheme_Text_Print_Wide(Point2D * result, WideChar const * text, Surface * surface,
+	RectangleStruct const * rect, Point2D const * position, unsigned color, unsigned backColor, unsigned style,
+	int scheme, bool unknown)
+{
+	if (scheme != -1) {
+		// The scheme's +0x308 colour as HSV (0x517440), each component
+		// shifted right then left by the pixel format's shifts.
+		ColorScheme const * const entry = ColorScheme::Array.Items[scheme]; // 0xB054D4
+		HsvColor const hsv{entry->BaseColor.R, entry->BaseColor.G, entry->BaseColor.B}; // +0x308
+		ColorStruct rgb;
+		hsv.ToRgb(&rgb);
+		color = Drawing::RGB_To_Int(rgb.R, rgb.G, rgb.B);
+	}
+	Point2D where;
+	Simple_Text_Print_Wide(&where, text, surface, rect, position, color, backColor, style, unknown); // 0x4A5EB0
+	*result = where;
+	return result;
+}
+
+// gamemd 0x4A60E0 Fancy_Text_Print_Wide(Point2D *, wchar_t const *, Surface *, RectangleStruct *, Point2D *, COLORREF, COLORREF, TextPrintType, ...)
+Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surface * surface,
+	RectangleStruct const * rect, Point2D const * position, unsigned fore, unsigned back, unsigned style, ...)
+{
+	// 1,024 bytes of text in the original, written by an unbounded
+	// vswprintf (0x7CA858); here the text is cut at 511 characters.
+	WideChar buffer[512];
+	WideChar const * text = nullptr;
+	if (format != nullptr) {
+		std::va_list args;
+		va_start(args, style);
+		Platform_Vswprintf(buffer, 512, format, args);
+		va_end(args);
+		text = buffer;
+	}
+	Point2D where;
+	Simple_Text_Print_Wide(&where, text, surface, rect, position, fore, back, style, true); // 0x4A5EB0
+	*result = where;
+	return result;
+}

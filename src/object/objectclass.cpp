@@ -120,8 +120,8 @@ bool ObjectClass::IsSurfaced() const
 	return -20 < GetHeight();
 }
 
-// ObjectClass::GetUIName() const at 0x4263C0: no pseudocode (vtable-only);
-// from the disassembly, `mov eax, 0x8182E0; ret`, the string L"No name".
+// gamemd 0x4263C0 ObjectClass::GetUIName() const
+// (`mov eax, 0x8182E0; ret`, the string L"No name")
 WideChar const * ObjectClass::GetUIName() const
 {
 	static WideChar const NoName[] = u"No name";
@@ -147,10 +147,9 @@ CoordStruct * ObjectClass::GetRenderCoords(CoordStruct * result) const
 	return result;
 }
 
-// ObjectClass::GetFLH(CoordStruct *, int, CoordStruct) const at 0x4263D0: no
-// pseudocode (vtable-only); from the disassembly it calls GetCoords (slot
-// 18) and adds 50 to Z. The weapon index and the base coordinates are not
-// read.
+// gamemd 0x4263D0 ObjectClass::GetFLH(CoordStruct *, int, CoordStruct) const
+// GetCoords (slot 18) with 50 added to Z. The weapon index and the base
+// coordinates are not read.
 CoordStruct * ObjectClass::GetFLH(CoordStruct * result, int, CoordStruct) const
 {
 	CoordStruct coords;
@@ -1850,4 +1849,16 @@ void ObjectClass::DrawALinkTo(int srcX, int srcY, int srcZ, int dstX, int dstY, 
 		++along;
 		--back;
 	}
+}
+
+// gamemd 0x5F3E50 ObjectClass::IsTypeNamed(char const *) const (?)
+bool ObjectClass::IsTypeNamed(char const * name) const
+{
+	// The executable pushes `name` before the GetType call (which leaves
+	// it on the stack) and it becomes IsNamed's argument.
+	ObjectTypeClass const * const type = GetType(); // slot 34
+	if (type == nullptr) {
+		return false; // deliberate: the original reads a null type
+	}
+	return type->IsNamed(name); // 0x410A40
 }

@@ -5,6 +5,7 @@
 // house abandoning a production) is converted (wave 12b, middle range): the
 // tests see what it does to the house's factories.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -236,6 +237,7 @@ void Test_Shipyard(World &)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	Test_Temporarily(world);
 	Test_ConstructionYard(world);

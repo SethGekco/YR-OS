@@ -37,11 +37,40 @@ enum class Foundation : int
 
 // A building type: a TechnoTypeClass (0xDF8 bytes) followed by the building
 // keys. Only the fields the converted functions touch are declared, with
-// their original offsets. The INI constructor is not converted yet (MERGE);
-// the default constructor is the loading path (see AbstractTypeClass()).
+// their original offsets. The default constructor is the loading path (see
+// AbstractTypeClass()).
 class BuildingTypeClass : public TechnoTypeClass
 {
 public:
+	BuildingTypeClass() = default;
+
+	// The INI constructor: TechnoTypeClass's with speed type 0, the
+	// building fields set (the values the field comments name), one dock
+	// offset (0, 0, 0), a new id (Create_ID), the type appended to Array and
+	// ArrayIndex its place there; then the state frames, the 21 animations
+	// (cleared, Powered set), the names and loaded flags cleared, the
+	// muzzle and fire offsets zero, the occupy cells 0xFFFF; of
+	// TechnoTypeClass's fields ImmuneToPsionics and ImmuneToPsionicWeapons
+	// set, ImmuneToPoison, Parasiteable, Organic, ConsideredAircraft,
+	// Bunkerable and Trainable cleared.
+	explicit BuildingTypeClass(char const * id);
+
+	// The destructor (slot 8, the deleting variant 0x465DC0 around it):
+	// each shape the type loaded itself (Buildup, BibShape, DeployingAnim,
+	// UnderDoorAnim, Rubble, RoofDeployingAnim, UnderRoofDoorAnim, when its
+	// Loaded flag is set) goes back to operator delete; the expired pointer
+	// is announced (AbstractClass::AnnounceExpiredPointer, removed), the
+	// type leaves Array, DockingOffsets frees its block, then
+	// TechnoTypeClass's part goes. A test that lets a building type die
+	// installs rules first (tests/w12a_typerules.h).
+	~BuildingTypeClass() override;
+
+	// The type named `name` (case-insensitive) from Array, made with the
+	// INI constructor when there is none; null for "<none>" or "none"
+	// (either case) and a failed allocation. YRpp's FindOrAllocate. The
+	// name is not checked for null (the original hands it to _stricmp).
+	static BuildingTypeClass * FindOrAllocate(char const * name);
+
 	// Slots 40 and 41 (+0xA0, +0xA4): a building is neither sent along
 	// waypoints nor on attack moves.
 	// gamemd 0x465910 BuildingTypeClass::CanUseWaypoint() const
@@ -59,6 +88,11 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 6 (+0x18): TechnoTypeClass's part, then DockingOffsets as its
+	// capacity (not a count: the plain vector has none) and 12 bytes per
+	// offset; the first failure is the answer, otherwise 0.
+	long Save(IStream * stream, int clearDirty) override;
 
 	// Slot 13 (+0x34): TechnoTypeClass's sum (0x7171A0), then the
 	// building's own fields in the original's order (the light, the
@@ -104,7 +138,15 @@ public:
 	bool BuildupLoaded = false;          // +0xE04
 	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
 	int BuildupSound = -1;               // +0xE6C  played while the building builds up (-1: the rules' Construction sound)
+	int PackupSound = -1;                // +0xE70  YRpp's names: sound indices, -1 for none
+	int CreateUnitSound = -1;            // +0xE74
+	int UnitEnterSound = -1;             // +0xE78
+	int UnitExitSound = -1;              // +0xE7C
+	int WorkingSound = -1;               // +0xE80
+	int NotWorkingSound = -1;            // +0xE84
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
+	CoordStruct HalfDamageSmokeLocation1{}; // +0xE0C  YRpp's name
+	CoordStruct HalfDamageSmokeLocation2{}; // +0xE18  YRpp's name
 	double GateCloseDelay = 0.0;         // +0xE28  a gate stays open this long (minutes of 900 frames) once clear
 	int LightVisibility = 0;             // +0xE30  the type's light: how far it reaches,
 	int LightIntensity = 0;              // +0xE34  how strong it is (0: no light),
@@ -122,6 +164,7 @@ public:
 	InfantryTypeClass * SecretInfantry = nullptr; // +0xEA4  what a secret lab of this type gives (BuildingClass::GetSecretProduction): an infantry,
 	UnitTypeClass * SecretUnit = nullptr;         // +0xEA8  else a vehicle,
 	BuildingTypeClass * SecretBuilding = nullptr; // +0xEAC  else a building
+	int field_EB0 = 0;                   // +0xEB0  YRpp's name; the INI constructor sets -1
 	int Adjacent = 0;                    // +0xEB4  how far from a base the building may be placed
 	AbstractType Factory = AbstractType::None; // +0xEB8  the kind of object it produces
 	CoordStruct TargetCoordOffset{};     // +0xEBC  added to the position for shots at it
@@ -174,9 +217,11 @@ public:
 	int CaptureEvaEvent = -1;            // +0x1554 the announcement played to the player who takes it (-1: none)
 	int ProduceCashStartup = 0;          // +0x1558 the cash its first owner after a neutral one is paid
 	bool HoverPad = false;               // +0x154E a pad that comes with an aircraft ([General] PadAircraft)
+	int ProduceCashAmount = 0;           // +0x155C YRpp's name
 	int ProduceCashDelay = 0;            // +0x1560 frames between the cash it produces (0: none)
 	int InfantryGainSelfHeal = 0;        // +0x1564 the steps of self-healing the owner's infantry gains
 	int UnitsGainSelfHeal = 0;           // +0x1568 the same for vehicles
+	int RefinerySmokeFrames = 0;         // +0x156C YRpp's name; the INI constructor sets 0x19
 	bool Bib = false;                    // +0x1570 has a bib row below the footprint
 	bool Wall = false;                   // +0x1571 placed as its ToOverlay
 	bool Capturable = false;             // +0x1572 an engineer may take it
@@ -185,6 +230,7 @@ public:
 	bool Overpowerable = false;          // +0x1575
 	bool Spyable = false;                // +0x1576 a spy may walk in
 	bool CanC4 = false;                  // +0x1577
+	bool WantsExtraSpace = false;        // +0x1578 YRpp's name
 	bool Unsellable = false;             // +0x1579
 	bool ClickRepairable = false;        // +0x157A the player may toggle repair on it
 	bool CanBeOccupied = false;          // +0x157B infantry may garrison it
@@ -193,6 +239,7 @@ public:
 	bool ShowOccupantPips = false;       // +0x1584
 	Point2D MuzzleFlash[10] = {};        // +0x1588  where each occupant's shots show, in pixels from the building's corner
 	Point2D DamageFireOffset[8] = {};    // +0x15D8
+	Point2D QueueingCell{};              // +0x1618 YRpp's name
 	int NumberImpassableRows = 0;        // +0x1620  how many columns of the footprint block; -1: all
 	Point2D RemoveOccupy[8] = {};        // +0x1624 cells taken out of the hiding footprint (MapClass::AddContentAt)
 	Point2D AddOccupy[8] = {};           // +0x1664 cells added to it
@@ -213,6 +260,7 @@ public:
 	bool Flat = false;                   // +0x16B2
 	bool DockUnload = false;             // +0x16B3  a harvester docks to unload (an ore refinery)
 	bool Recoilless = false;             // +0x16B4
+	bool HasStupidGuardMode = false;     // +0x16B5 YRpp's name; the INI constructor sets it
 	bool BridgeRepairHut = false;        // +0x16B6  an Immune one takes no damage at all (BuildingClass::ReceiveDamage)
 	bool Gate = false;                   // +0x16B7
 	bool SAM = false;                    // +0x16B8
@@ -232,6 +280,7 @@ public:
 	bool BarrelAnimIsVoxel = false;      // +0x16C6
 	bool CloakGenerator = false;         // +0x16C7
 	bool SensorArray = false;            // +0x16C8
+	bool ICBMLauncher = false;           // +0x16C9 YRpp's name
 	bool Artillary = false;              // +0x16CA YRpp's spelling
 	bool Helipad = false;                // +0x16CB
 	bool OrePurifier = false;            // +0x16CC
@@ -278,6 +327,7 @@ public:
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
 	bool IsThreatRatingNode = false;     // +0x1763
 	bool PrimaryFireDualOffset = false;  // +0x1764  PrimaryFirePixelOffset is added to the turret's FLH, not the corner
+	bool ProtectWithWall = false;        // +0x1765 YRpp's name
 	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
 	bool CrateBeneath = false;           // +0x1767 a crate is left where it stood (BuildingClass::AfterDestruction)
 	bool LeaveRubble = false;            // +0x1768

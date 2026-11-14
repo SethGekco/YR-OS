@@ -15,6 +15,10 @@ class Wstring;
 class WideWstring;
 template<class T>
 class DynamicVectorClass;
+class TargetClass;
+class TechnoTypeClass;
+struct AbilitiesStruct;
+enum class AbstractType : int;
 
 // The INI file in memory: a list of sections, each a list of key=value
 // entries, with a CRC index over the section names and over the keys of each
@@ -146,6 +150,86 @@ public:
 	DynamicVectorClass<int> * ReadSoundList(DynamicVectorClass<int> * result, char const * section, char const * key,
 		DynamicVectorClass<int> const & defaults);
 
+	// (?) The integer list `key` of `section` (the executable's other
+	// TypeList<int> reader, a __thiscall with `result` first and `defaults`
+	// by value): the value (up to 511 characters) split at commas, each
+	// piece's atoi appended in order (growth 10); an empty piece ends the
+	// list. Without a value, a copy of `defaults` (its Count and
+	// CapacityIncrement too). The list is made in `result`, which must be
+	// empty; answers `result`. Named by behavior. Not modelled, as in
+	// ReadSoundList: the TypeList's word at +0x18 and the freeing of the
+	// by-value `defaults`.
+	DynamicVectorClass<int> * ReadIntegerList(DynamicVectorClass<int> * result, char const * section, char const * key,
+		DynamicVectorClass<int> const & defaults);
+
+	// (?) The class id `key` of `section`: the value (up to 127
+	// characters, trimmed) as a registry-format class id
+	// "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}" (ole32's CLSIDFromString);
+	// `defaultValue` without a section, key or value, or when the text does
+	// not convert. Named by behavior (the warheads' Locomotor key).
+	ClassID ReadClassID(char const * section, char const * key, ClassID defaultValue);
+
+	// (?) Three floats "x,y,z" (up to 511 characters, split at commas, each
+	// atof'd and stored as a float) into `result`; with no value a copy of
+	// the three of `defaultValue`. Answers `result`. Named by behavior
+	// (ParticleSystemTypeClass::LoadFromINI reads SpawnDirection with it).
+	float * Read3Floats(float * result, char const * section, char const * key, float const * defaultValue);
+
+	// The powerup a key names (YRpp's name): the value (127 characters at
+	// most) looked up by Powerups::FindIndex, which answers 0 (Money) for
+	// an unknown name; `defaultValue` without a value.
+	int ReadPowerup(char const * section, char const * key, int defaultValue);
+
+	// The movie a key names (the ledger's name): the value (127 characters
+	// at most) looked up by Movies::FindIndex; `defaultValue` without a
+	// value or for a name not in the list.
+	int ReadMovie(char const * section, char const * key, int defaultValue);
+
+	// The houses a key names, as a bit field (the ledger's name): with a
+	// value (127 characters at most), the bits 1 << (index & 31) of each
+	// comma-separated piece's HouseClass::FindIndexByName (-1, an unknown
+	// name, sets bit 31); `defaultValue` without one.
+	unsigned int ReadHousesList(char const * section, char const * key, unsigned int defaultValue);
+
+	// (?) The house types a key names (the executable's TypeList<int>
+	// reader for [Sides], `defaults` by value): the value (up to 127
+	// characters) split at commas; a piece that is a country's name or ID
+	// (HouseTypeClass::FindIndexOfName) appends its index, else a side's
+	// (SideClass::FindIndex) appends all of that side's house types, else
+	// nothing; an empty piece ends the list (growth 10). Without a value, a
+	// copy of `defaults`. The list is made in `result`, which must be
+	// empty; answers `result`. Named by behavior. Not modelled, as in
+	// ReadSoundList: the TypeList's word at +0x18 and the freeing of the
+	// by-value `defaults`.
+	DynamicVectorClass<int> * ReadHouseTypeList(DynamicVectorClass<int> * result, char const * section,
+		char const * key, DynamicVectorClass<int> const & defaults);
+
+	// (?) The techno types a key names (the executable's
+	// TypeList<TechnoTypeClass*> reader, `defaults` by value): the value
+	// (up to 511 characters) split at commas, each piece's first type of
+	// TechnoTypeClass::Array with that ID (compared without case) appended,
+	// an unknown name passed over; an empty piece ends the list (growth
+	// 10). Without a value, a copy of `defaults`. Made in `result`, which
+	// must be empty; answers `result`. Named by behavior. Not modelled, as
+	// in ReadHouseTypeList: the freeing of the by-value `defaults`.
+	DynamicVectorClass<TechnoTypeClass *> * ReadTechnoTypeList(DynamicVectorClass<TechnoTypeClass *> * result,
+		char const * section, char const * key, DynamicVectorClass<TechnoTypeClass *> const & defaults);
+
+	// (?) The colours a key names (the executable's TypeList<RGBClass>
+	// reader; ParticleTypeClass's ColorList, `defaults` by value):
+	// "(r,g,b),(r,g,b)..." (up to 511 characters) cut at every comma and
+	// read three pieces at a time: the first after its first character,
+	// the third with its last character cut, each through atoi and kept
+	// as its low byte; a colour whose second or third piece is missing or
+	// empty is not appended. An empty piece where a colour starts ends the
+	// list (growth 10). Without a value, a copy of `defaults`. Made in
+	// `result`, which must be empty; answers `result`. Named by behavior.
+	// Not modelled, as in ReadHouseTypeList: the freeing of the by-value
+	// `defaults`. The colour vectors' functions are in
+	// particle/particletypeclass.h, which callers include.
+	DynamicVectorClass<ColorStruct> * ReadColorList(DynamicVectorClass<ColorStruct> * result,
+		char const * section, char const * key, DynamicVectorClass<ColorStruct> const & defaults);
+
 	// Replaces the entry (keeping its comments), creating the section when
 	// needed; an empty or null value only deletes the entry. False when a
 	// name is null or memory runs out.
@@ -200,6 +284,24 @@ public:
 	// with it.
 	int ReadLeptons(char const * section, char const * key, int defaultValue);
 
+	// (?) A percentage kept in 256ths: the integer (-1 by default) held to
+	// 0 .. 100, times 256, divided by 100 (truncated), at most 255;
+	// `defaultValue` (already in 256ths) when the value is -1 or missing.
+	// Named by behavior; the rules read [CombatDamage] Incoming with it.
+	int ReadPercent256(char const * section, char const * key, int defaultValue);
+
+	// The prerequisites `key` names (YRpp's name; a __fastcall static with
+	// the answer's storage in ECX, the INI in EDX and `defaults` by
+	// value): with a value (127 characters at most), the pieces split at
+	// commas (an empty piece ends the list), each POWER, FACTORY, BARRACKS,
+	// RADAR, TECH or PROC (any case) as -1 .. -6 and any other a building
+	// type's index (BuildingTypeClass::FindIndex; an unknown name is passed
+	// over), growth 10; without one, a copy of `defaults`. The list is made
+	// in `result`, which must be empty; answers `result`. Not modelled, as
+	// in ReadIntegerList: the TypeList's word at +0x18.
+	static DynamicVectorClass<int> * GetPrerequisites(DynamicVectorClass<int> * result, INIClass * ini,
+		char const * section, char const * key, DynamicVectorClass<int> const & defaults);
+
 	// The country a key names (YRpp's name): the value (127 characters at
 	// most, empty by default) as a multiplayer slot name ("<Player @ A>"
 	// .. "<Player @ H>", answered as 4475 .. 4482), else the index of the
@@ -234,6 +336,153 @@ public:
 	// original reads the default scheme without a bounds check; here an
 	// index outside ColorScheme::Array gives an empty default. YRpp's name.
 	int ReadColorString(char const * section, char const * key, int defaultValue);
+
+	// The writers and readers below are converted in ini/iniwriters.cpp
+	// (wave 15a). The "(?)" names are chosen by behavior.
+
+	// (?) Writes the ID of colour scheme `index` (ColorScheme::Array,
+	// unchecked in the original; an index outside the array writes the
+	// empty text here, which removes the key).
+	void WriteColorString(char const * section, char const * key, int index);
+
+	// The announcement a key names (YRpp's name): the value (99 characters
+	// at most, empty by default) looked up with VoxClass::FindIndex, whose
+	// answer (-1 for an unknown name) is returned; `defaultValue` for an
+	// empty value.
+	int ReadVoxName(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes the PlainName of every house whose bit (its ArrayIndex,
+	// masked to five bits) is set in `houses`, joined with ",", in
+	// HouseClass's array order. Nothing is written (true) when no name was
+	// added; otherwise WriteString's answer.
+	bool WriteHousesList(char const * section, char const * key, unsigned houses);
+
+	// (?) Writes movie `index`'s name (MovieInfo::Array), "<none>" for an
+	// index the array does not hold (compared unsigned).
+	void WriteMovie(char const * section, char const * key, unsigned index);
+
+	// (?) Writes theater `index`'s ID ("TEMPERATE" ...; Theater::Array).
+	void WriteTheater(char const * section, char const * key, int index);
+
+	// The theme a key names (YRpp's name): the value (127 characters at
+	// most) looked up with ThemeClass::FindIndex (-1 for an unknown name);
+	// `defaultValue` without a value.
+	int ReadTheme(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes theme `index`'s name (ThemeClass::GetName).
+	void WriteTheme(char const * section, char const * key, int index);
+
+	// (?) Writes edge `index`'s name: North, East, South, West, Air.
+	void WriteEdge(char const * section, char const * key, int index);
+
+	// (?) Writes the list's Count numbers ("%d"), joined with ",".
+	void WriteIntegerList(char const * section, char const * key, DynamicVectorClass<int> const & list);
+
+	// (?) Writes the IDs of the list's Count types, joined with ",". A
+	// template here (each list of type pointers in the executable is passed
+	// to the one function); defined in ini/initypelist.h.
+	template<class T>
+	void WriteTypeList(char const * section, char const * key, DynamicVectorClass<T> const & list);
+
+	// The infantry, vehicle, aircraft or building type (searched in that
+	// order) the value names (127 characters at most, "<none>" by
+	// default); null for none (YRpp's name).
+	TechnoTypeClass * GetTechnoType(char const * section, char const * key);
+
+	// (?) Three comma-separated numbers (511 characters at most), each
+	// stored only when its piece is there (atoi).
+	void Read3Integers(char const * section, char const * key, int * first, int * second, int * third);
+
+	// (?) Writes three numbers as "%d,%d,%d".
+	void Write3Integers(char const * section, char const * key, int first, int second, int third);
+
+	// Whether the section exists (a null key) or has the key (YRpp's name).
+	bool Exists(char const * section, char const * key);
+
+	// (?) Writes the name of an abstract type ("Unit", "Building", ...;
+	// AbstractClass::GetRTTIName).
+	void WriteRTTIName(char const * section, char const * key, AbstractType type);
+
+	// (?) Writes sound `index`'s name (VocClass::GetName); "<none>" when
+	// the index's low byte is 0xFF.
+	void WriteSound(char const * section, char const * key, int index);
+
+	// (?) Writes the ID of the techno type `target` names
+	// (TargetClass::As_TechnoType), "<none>" when it names none.
+	void WriteTechnoType(char const * section, char const * key, TargetClass const & target);
+
+	// (?) "x,y,z" (511 characters at most) through strtok and atoi into
+	// `result`; a copy of `defaultValue` without a value. Deliberate
+	// change: a value with fewer than three pieces makes the original
+	// fault (atoi of null); here a missing piece reads as 0.
+	CoordStruct * ReadCoordinates(CoordStruct * result, char const * section, char const * key, CoordStruct const * defaultValue);
+
+	// The readers and writers of the kinds in rules/nametables.h (wave
+	// 15a; ini/iniwriters.cpp). Each reader's text is at most 31 or 127
+	// characters as noted.
+
+	// The category the value names (31 characters; the default is the
+	// short name of category `defaultValue`), by short or long name; -1
+	// for an unknown name (YRpp's name).
+	int ReadCategory(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes category `value`'s short name; category 0 (Soldier) is
+	// not written at all (false). Otherwise WriteString's answer.
+	bool WriteCategory(char const * section, char const * key, int value);
+
+	// The superweapon type the value names (31 characters; the default
+	// text is type `defaultValue`'s ID, empty for -1), its index in
+	// SuperWeaponTypeClass::Array or -1 (YRpp's name). The original reads
+	// the default type unchecked; an index outside the array gives the
+	// empty default here.
+	int ReadSWType(char const * section, char const * key, int defaultValue);
+
+	// The build category the value names (31 characters; the default text
+	// is the name of value `defaultValue`), its value or 0 (YRpp's name).
+	int ReadBuildCat(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes the name of build category value `value`.
+	void WriteBuildCat(char const * section, char const * key, int value);
+
+	// The countries the value names (127 characters), as bits (1 << the
+	// country's index) of every comma-separated piece; `defaultValue`
+	// without a value (YRpp's name).
+	unsigned ReadHouseTypesList(char const * section, char const * key, unsigned defaultValue);
+
+	// The ground kind the value names (127 characters; the default text is
+	// ground kind `defaultValue`'s name), GroundType::GetLandTypeFromName's
+	// answer; `defaultValue` when the value (or default text) is empty
+	// (YRpp's name).
+	int ReadLandType(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes ground kind `value`'s name ("<none>" outside the twelve).
+	void WriteLandType(char const * section, char const * key, int value);
+
+	// The edge the value names (127 characters), -1 for an unknown name;
+	// `defaultValue` without a value (YRpp's name).
+	int ReadEdge(char const * section, char const * key, int defaultValue);
+
+	// The movement kind the value names (127 characters; the default text
+	// is kind `defaultValue`'s name), -1 for an unknown name;
+	// `defaultValue` when the text is empty (YRpp's name).
+	int ReadSpeedType(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes movement kind `value`'s name ("<none>" outside the eight).
+	void WriteSpeedType(char const * section, char const * key, int value);
+
+	// The layer the value names (127 characters; the default text is layer
+	// `defaultValue`'s name), -1 for an unknown name; `defaultValue` when
+	// the text is empty (YRpp's name).
+	int ReadLayer(char const * section, char const * key, int defaultValue);
+
+	// (?) Writes layer `value`'s name ("<none>" outside the five).
+	void WriteLayer(char const * section, char const * key, int value);
+
+	// The abilities the value names (127 characters, comma-separated; an
+	// empty piece ends the list; unknown names are passed over): a flag
+	// set for each, the others clear; a copy of `defaults` without a value
+	// (YRpp's name).
+	AbilitiesStruct * ReadAbilities(AbilitiesStruct * result, char const * section, char const * key, AbilitiesStruct const * defaults);
 
 	// Replaces the section with `text` cut into numbered lines ("1", "2",
 	// ...) of at most 75 characters, broken at whitespace (?). Named by

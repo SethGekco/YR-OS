@@ -54,6 +54,7 @@
 // shared movement zone of ProcessTaskForce is MapClass::SharedMovementZone
 // (0x5889F0, tested on its own) applied in the order the loop applies it.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aitrigger/aitriggertypeclass.h"
 #include "house/houseclass.h"
@@ -815,6 +816,7 @@ void TestAITriggers()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	RulesClass::Instance = new RulesClass;
 	mtnk = new UnitTypeClass("MTNK");
 	htnk = new UnitTypeClass("HTNK");

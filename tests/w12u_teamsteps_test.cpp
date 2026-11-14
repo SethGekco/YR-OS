@@ -20,7 +20,8 @@
 // and leave the fields alone; GreatestThreat (slot 241) is answered by the
 // test's member. Fire_SW and SuperClass::ClickFire are the real ones (the
 // latter since wave 13b): what they launch goes to SuperClass::Launch
-// (0x6CC390), a pending call whose handler records it. A weapon a step
+// (0x6CC390, converted in wave 15a), seen by its effects (see
+// TestSuperSteps). A weapon a step
 // fires is charged (Charge: ready, its recharge timer run out) and the
 // chronowarp is PostClick with the chronosphere as its PreDependent, as in
 // the game's rules, so ClickFire launches both. The places the
@@ -29,6 +30,8 @@
 // which random direction are the scenario's random numbers drawn again
 // from a copy (a model).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
+#include "w15a_launchprobe.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -486,12 +489,42 @@ void TestDoMission()
 
 // --- 0x6EFC70, 0x6EFE60, 0x6F0130 -------------------------------------------
 
-struct Fired
+// What the steps launch is read off the launches' effects: the curtain
+// (kind 1) and the warp (kind 4) leave radar events of kind 13 at their
+// cells (the warp's first one at the sphere's cell, which Fire_SW copies to
+// it from the sphere: so a warp event there means the sphere went first),
+// the storm (kind 2) books a storm at its cell, the sphere (kind 3) notes
+// its cell in ChronoMapCoords. The house is not the player at this
+// computer (Unsorted::CurrentSWType, 99 here, is left alone). The members
+// stand in no cell, so the curtain and the warp find nobody to act on.
+bool SphereAt(SuperClass const & super, int x, int y)
 {
-	SuperClass * Super;
-	bool IsPlayer;
-	CellStruct Cell;
-};
+	return super.ChronoMapCoords.X == x && super.ChronoMapCoords.Y == y;
+}
+
+// The cells of the radar events made since `radar` was cleared, in order.
+bool EventsAre(W15aLaunch::Radar const & radar, std::initializer_list<CellStruct> cells)
+{
+	std::vector<CellStruct> const events = radar.Cells();
+	if (events.size() != cells.size()) {
+		return false;
+	}
+	std::size_t i = 0;
+	for (CellStruct const & cell : cells) {
+		if (events[i].X != cell.X || events[i].Y != cell.Y) {
+			return false;
+		}
+		++i;
+	}
+	return true;
+}
+
+// Nothing launched since the weapons were reset and `radar` cleared.
+bool NothingFired(W15aLaunch::Radar const & radar)
+{
+	return radar.Cells().empty() && SphereAt(fx->supers[3], -9, -9) && SphereAt(fx->supers[4], -9, -9)
+		&& W15aLaunch::Storm::At(-9, -9, nullptr) && Unsorted::CurrentSWType == 99;
+}
 
 void ResetSupers()
 {
@@ -500,7 +533,9 @@ void ResetSupers()
 		super.IsReady = false;
 		super.RechargeTimer.StartTime = -1;
 		super.RechargeTimer.TimeLeft = 0;
+		super.ChronoMapCoords = CellStruct{-9, -9}; // no sphere launched
 	}
+	W15aLaunch::Storm::Reset();
 	fx->me.PowerOutput = 0;
 	fx->me.PowerDrain = 0;
 }
@@ -517,10 +552,10 @@ void Charge(SuperClass & super)
 void TestSuperSteps()
 {
 	World & world = *theWorld;
-	std::vector<Fired> fired;
-	Pending::Handler launch(0x6CC390, [&fired](SuperClass * super, CellStruct const * cell, bool isPlayer) {
-		fired.push_back(Fired{super, isPlayer, *cell});
-	});
+	W15aLaunch::Anims anims;
+	W15aLaunch::Storm storm;
+	W15aLaunch::Radar radar;
+	Unsorted::CurrentSWType = 99; // no weapon aimed by the player
 	HouseClass & me = fx->me;
 	for (SuperClass & super : fx->supers) {
 		me.Supers.AddItem(&super);
@@ -545,35 +580,37 @@ void TestSuperSteps()
 		Link(team, {&a});
 		Charge(fx->supers[1]);
 		team.Step_IronCurtainMe(&node, true);
-		Check("curtain: fired at the spawn cell, done", fired.size() == 1 && fired[0].Super == &fx->supers[1]
-			&& !fired[0].IsPlayer && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7 && team.StepCompleted);
+		Check("curtain: fired at the spawn cell, done", EventsAre(radar, {{6, 7}}) && !fx->supers[1].IsReady
+			&& Unsorted::CurrentSWType == 99 && team.StepCompleted);
 
 		// Quirk: the kind is the index. The curtain's place taken by
 		// another weapon fires that one.
-		fired.clear();
+		radar.Clear();
 		team.StepCompleted = false;
 		std::swap(me.Supers.Items[1], me.Supers.Items[2]);
 		Charge(fx->supers[1]); // the curtain ready again (the launch above used it up)
 		Charge(fx->supers[2]);
 		team.Step_IronCurtainMe(&node, true);
-		Check("curtain: the kind as the index fires what is there", fired.size() == 1 && fired[0].Super == &fx->supers[2]);
+		Check("curtain: the kind as the index fires what is there", W15aLaunch::Storm::At(6, 7, &me)
+			&& radar.Cells().empty() && fx->supers[1].IsReady && !fx->supers[2].IsReady);
 		std::swap(me.Supers.Items[1], me.Supers.Items[2]);
 		fx->supers[2].IsReady = false;
+		W15aLaunch::Storm::Reset();
 
 		// Low power: not fired; 30 of 100 frames left (0.3 > 0.75? no):
 		// waiting.
-		fired.clear();
+		radar.Clear();
 		team.StepCompleted = false;
 		me.PowerOutput = 50;
 		me.PowerDrain = 100;
 		fx->supers[1].RechargeTimer.StartTime = 100;
 		fx->supers[1].RechargeTimer.TimeLeft = 31; // 31 - 1 frame = 30 left
 		team.Step_IronCurtainMe(&node, false);
-		Check("curtain: low power: not fired, waiting", fired.empty() && !team.StepCompleted);
+		Check("curtain: low power: not fired, waiting", NothingFired(radar) && !team.StepCompleted);
 		// 80 left: 0.8 > 0.75: done.
 		fx->supers[1].RechargeTimer.TimeLeft = 81;
 		team.Step_IronCurtainMe(&node, false);
-		Check("curtain: 80 of 100 left: done", fired.empty() && team.StepCompleted);
+		Check("curtain: 80 of 100 left: done", NothingFired(radar) && team.StepCompleted);
 		// Exactly 0.75 left is still waiting.
 		team.StepCompleted = false;
 		fx->supers[1].RechargeTimer.TimeLeft = 76;
@@ -585,7 +622,7 @@ void TestSuperSteps()
 		me.PowerOutput = 0;
 		me.PowerDrain = 0;
 		team.Step_IronCurtainMe(&node, false);
-		Check("curtain: not present: done", fired.empty() && team.StepCompleted);
+		Check("curtain: not present: done", NothingFired(radar) && team.StepCompleted);
 		Unlink(team);
 	}
 	{
@@ -600,7 +637,7 @@ void TestSuperSteps()
 		Link(team, {&a});
 		fx->kinds[1].Type = 9;
 		team.Step_IronCurtainMe(&node, true);
-		Check("curtain: no curtain: done", team.StepCompleted && fired.empty());
+		Check("curtain: no curtain: done", team.StepCompleted && NothingFired(radar));
 		fx->kinds[1].Type = 1;
 		Unlink(team);
 	}
@@ -608,7 +645,7 @@ void TestSuperSteps()
 	// Chronoshift to the leader's threat (quarry 5, the enemy only): the
 	// sphere (kind 3) at the spawn cell, the warp (kind 4) at the threat.
 	ResetSupers();
-	fired.clear();
+	radar.Clear();
 	Member target;
 	Ready(target, 10, 4, fx->follower);
 	target.Owner = &fx->enemy;
@@ -627,20 +664,21 @@ void TestSuperSteps()
 		team.Step_ChronoshiftToTarget(&quarry, true);
 		Check("chrono target: the leader asked for vehicles, the enemy only", b.ThreatsAsked == 1 && b.LastThreat == 0x10
 			&& b.LastOnlyEnemy && Same(b.LastThreatCoords, b.Location));
-		Check("chrono target: sphere at the spawn cell, warp at the target", fired.size() == 2
-			&& fired[0].Super == &fx->supers[3] && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7
-			&& fired[1].Super == &fx->supers[4] && fired[1].Cell.X == 10 && fired[1].Cell.Y == 4);
+		Check("chrono target: sphere at the spawn cell, warp at the target", SphereAt(fx->supers[3], 6, 7)
+			&& SphereAt(fx->supers[4], 6, 7) && EventsAre(radar, {{6, 7}, {10, 4}}));
 		Check("chrono target: the target is the team's, done", team.QueuedFocus == &target && team.StepCompleted);
 
 		// No threat: nothing fired, done all the same (the sphere charged
 		// again: the launch above used it up).
-		fired.clear();
+		radar.Clear();
+		fx->supers[3].ChronoMapCoords = CellStruct{-9, -9};
+		fx->supers[4].ChronoMapCoords = CellStruct{-9, -9};
 		Charge(fx->supers[3]);
 		team.StepCompleted = false;
 		b.Threat = nullptr;
 		team.QueuedFocus = nullptr;
 		team.Step_ChronoshiftToTarget(&quarry, true);
-		Check("chrono target: no threat: nothing fired, done", fired.empty() && team.StepCompleted);
+		Check("chrono target: no threat: nothing fired, done", NothingFired(radar) && team.StepCompleted);
 
 		// Without a warp: done at once.
 		team.StepCompleted = false;
@@ -656,14 +694,14 @@ void TestSuperSteps()
 		fx->supers[3].RechargeTimer.StartTime = -1;
 		fx->supers[3].RechargeTimer.TimeLeft = 10;
 		team.Step_ChronoshiftToTarget(&quarry, true);
-		Check("chrono target: charging: waiting", !team.StepCompleted && fired.empty());
+		Check("chrono target: charging: waiting", !team.StepCompleted && NothingFired(radar));
 		Unlink(team);
 	}
 
 	// Chronoshift to a building: BuildingType 0, mode 2 (nearest), of the
 	// leader's enemy (EnemyHouseIndex 1).
 	ResetSupers();
-	fired.clear();
+	radar.Clear();
 	{
 		static BuildingTypeClass * yardType = new BuildingTypeClass;
 		BuildingTypeClass * types[1] = {yardType};
@@ -692,20 +730,21 @@ void TestSuperSteps()
 		Charge(fx->supers[3]);
 		ScriptActionNode building = Node(0, 0x20000);
 		team.Step_ChronoshiftToBuilding(&building, true);
-		Check("chrono building: sphere at the spawn cell, warp at the building", fired.size() == 2
-			&& fired[0].Super == &fx->supers[3] && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7
-			&& fired[1].Super == &fx->supers[4] && fired[1].Cell.X == 12 && fired[1].Cell.Y == 9);
+		Check("chrono building: sphere at the spawn cell, warp at the building", SphereAt(fx->supers[3], 6, 7)
+			&& SphereAt(fx->supers[4], 6, 7) && EventsAre(radar, {{6, 7}, {12, 9}}));
 		Check("chrono building: the building is the target, done", team.QueuedFocus == yard && team.StepCompleted);
 
 		// No building of the type: nothing fired, done (the sphere charged
 		// again).
-		fired.clear();
+		radar.Clear();
+		fx->supers[3].ChronoMapCoords = CellStruct{-9, -9};
+		fx->supers[4].ChronoMapCoords = CellStruct{-9, -9};
 		Charge(fx->supers[3]);
 		team.StepCompleted = false;
 		team.QueuedFocus = nullptr;
 		yard->Type = nullptr;
 		team.Step_ChronoshiftToBuilding(&building, true);
-		Check("chrono building: none found: nothing fired, done", fired.empty() && team.StepCompleted);
+		Check("chrono building: none found: nothing fired, done", NothingFired(radar) && team.StepCompleted);
 		yard->Type = yardType;
 		fx->me.EnemyHouseIndex = -1;
 		HouseClass::ArrayItems = savedHouses;
@@ -715,6 +754,10 @@ void TestSuperSteps()
 
 	fx->teamType.OnlyTargetHouseEnemy = false;
 	me.Supers.Clear();
+	for (SuperClass & super : fx->supers) {
+		W15aLaunch::Anims::Forget(super);
+	}
+	Unsorted::CurrentSWType = -1;
 	world.Rules.AIMinorSuperReadyPercent = savedPercent;
 	Unsorted::CurrentFrame = savedFrame;
 }
@@ -1287,6 +1330,7 @@ void TestRegroupNearBase()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	theWorld = &world;
 	Unsorted::CurrentFrame = 101;

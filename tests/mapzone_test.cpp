@@ -9,6 +9,7 @@
 // (src/runtime/math.cpp), whose products pull a whole number just below
 // itself before the truncation (worked out by hand; see each check).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -522,6 +523,7 @@ void TestFirestorm()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestMovementZone();
 	TestRandomCoords();
 	TestNextObject();

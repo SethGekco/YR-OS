@@ -23,6 +23,7 @@
 // random start frame is pinned against a second generator with the same
 // seed.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "abstracttype/abstracttypeclass.h"
 #include "audio/audiocontroller.h"
@@ -492,7 +493,8 @@ void TestInfantry()
 	ScenarioClass * const oldScenario = ScenarioClass::Instance;
 	ScenarioClass::Instance = &scenario;
 
-	static SequenceStruct art;
+	// On the heap: the type's destructor frees its Sequence (0x524D70).
+	SequenceStruct & art = *new SequenceStruct;
 	for (SubSequenceStruct & sequence : art.Sequences) {
 		sequence.CountFrames = 6;
 	}
@@ -776,6 +778,7 @@ void TestInfantry()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestSmall();
 	TestPersistence();
 	TestTilesAndCells();

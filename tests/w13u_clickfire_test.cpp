@@ -3,7 +3,14 @@
 // and dominator messages, the one-time weapon taken away, ManualControl,
 // PreClick and PostClick, and the recharge restarted; and the out-of-line
 // RemoveItem it takes a one-time weapon off ShowTimers with. The launch
-// (SuperClass::Launch 0x6CC390) is a pending seam and a handler here.
+// (SuperClass::Launch 0x6CC390, converted in wave 15a) is seen by its
+// effect: the weapon is a lightning storm (kind 2) unless a test says
+// otherwise, and its launch books a storm at the cell for the house
+// (LightningStorm::Coords and Owner; the rules' deferment is 250); the
+// player's also forgets the aimed weapon (Unsorted::CurrentSWType -1).
+// When the weapon was launched in ClickFire's order (its drain state
+// switched first) is not seen: the launch does not read the state. Every
+// cell is the map's InvalidCell here (w15a_cellmap.h).
 // Expected values by hand from the disassembly, but for the charge times
 // of the switch, from a Python model of the x87 (exact rationals rounded
 // toward zero): 250 * 0.3 is 74 there, 75 under nearest rounding.
@@ -15,7 +22,6 @@
 #include "messagelist/messagelistclass.h"
 #include "object/pointerexpirednotification.h"
 #include "rules/rulesclass.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "super/lightningstorm.h"
 #include "super/psydom.h"
@@ -23,6 +29,9 @@
 #include "super/superweapontypeclass.h"
 #include "text/stringtable.h"
 #include "ui/textlabelclass.h"
+#include "w15a_cellmap.h"
+#include "w15a_launchprobe.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <vector>
@@ -48,45 +57,32 @@ bool SameText(WideChar const * left, char const * right)
 	return *left == static_cast<WideChar>(*right);
 }
 
-struct Launch
-{
-	int Count = 0;
-	SuperClass * Super = nullptr;
-	CellStruct Cell{};
-	bool IsPlayer = false;
-	// What the weapon looked like when it was launched.
-	bool ReadyThen = false;
-	int StateThen = 0;
-	int LeftThen = 0;
-};
-
-Launch launch;
-
-void Install()
-{
-	Pending::Install(0x6CC390, [](SuperClass * super, CellStruct const * cell, bool isPlayer) {
-		++launch.Count;
-		launch.Super = super;
-		launch.Cell = *cell;
-		launch.IsPlayer = isPlayer;
-		launch.ReadyThen = super->IsReady;
-		launch.StateThen = super->ChargeDrainState;
-		launch.LeftThen = super->RechargeTimer.TimeLeft;
-	});
-}
-
 SuperWeaponTypeClass type;
 HouseClass house;
-RulesClass rules; // the message list's AddMessage reads IncomingMessage too
 SuperClass super{};
+
+// The storm booked at (12, 34) for the house: the weapon launched.
+bool Launched()
+{
+	return W15aLaunch::Storm::At(12, 34, &house);
+}
+
+// The player's launch: the aimed weapon forgotten (Fresh sets 99).
+bool ByPlayer()
+{
+	return Unsorted::CurrentSWType == -1;
+}
+
+RulesClass rules; // the message list's AddMessage reads IncomingMessage too
 CellStruct const cell{12, 34};
 
-// A present, ready weapon of an ordinary type (kind 0), its timer running
-// since frame 900 with 50 frames on it, at frame 1000.
+// A present, ready lightning storm (kind 2), its timer running since frame
+// 900 with 50 frames on it, at frame 1000; no storm called, no weapon aimed
+// (99).
 void Fresh()
 {
 	type.RechargeTime = 600;
-	type.Type = 0;
+	type.Type = 2;
 	type.UseChargeDrain = false;
 	type.PreClick = false;
 	type.PostClick = false;
@@ -100,12 +96,13 @@ void Fresh()
 	super.IsReady = true;
 	super.IsOneTime = false;
 	super.IsSuspended = false;
-	super.Animation = nullptr;
-	super.AnimationGotInvalid = false;
+	W15aLaunch::Anims::Forget(super); // Animation and AnimationGotInvalid cleared
 	super.CameoChargeState = 17;
 	super.ChargeDrainState = 5;
 	Unsorted::CurrentFrame = 1000;
-	launch = Launch{};
+	W15aLaunch::Storm::Reset();
+	Unsorted::CurrentSWType = 99;
+	super.ChronoMapCoords = CellStruct{-9, -9};
 }
 
 void TestChargeDrain()
@@ -124,7 +121,7 @@ void TestChargeDrain()
 	super.ChargeDrainState = 2;
 	super.RechargeTimer.StartTime = 900;
 	super.RechargeTimer.TimeLeft = 300;
-	Check("drain off: false, not launched", !super.ClickFire(true, cell) && launch.Count == 0);
+	Check("drain off: false, not launched", !super.ClickFire(true, cell) && !Launched());
 	Check("drain off: charging, 533 frames from now", super.ChargeDrainState == 1
 		&& super.RechargeTimer.StartTime == 1000 && super.RechargeTimer.TimeLeft == 533);
 	Check("drain off: nothing else", super.IsReady && super.IsPresent && super.CameoChargeState == 17);
@@ -159,9 +156,7 @@ void TestChargeDrain()
 	super.RechargeTimer.StartTime = 950;
 	super.RechargeTimer.TimeLeft = 400;
 	Check("drain on: false", !super.ClickFire(true, cell));
-	Check("drain on: launched at the cell by the player", launch.Count == 1 && launch.Super == &super
-		&& launch.Cell.X == 12 && launch.Cell.Y == 34 && launch.IsPlayer);
-	Check("drain on: draining before the launch", launch.StateThen == 2 && launch.LeftThen == 74);
+	Check("drain on: launched at the cell by the player", Launched() && ByPlayer());
 	Check("drain on: 74 frames from now", super.ChargeDrainState == 2 && super.RechargeTimer.StartTime == 1000
 		&& super.RechargeTimer.TimeLeft == 74);
 
@@ -170,7 +165,7 @@ void TestChargeDrain()
 		Fresh();
 		type.UseChargeDrain = true;
 		super.ChargeDrainState = state;
-		Check("drain, other state: nothing", !super.ClickFire(true, cell) && launch.Count == 0
+		Check("drain, other state: nothing", !super.ClickFire(true, cell) && !Launched()
 			&& super.ChargeDrainState == state && super.RechargeTimer.StartTime == 900 && super.RechargeTimer.TimeLeft == 50);
 	}
 
@@ -181,12 +176,12 @@ void TestChargeDrain()
 	house.IsInPlayerControl = false;
 	house.FirestormActive = false;
 	super.ChargeDrainState = 0;
-	Check("computer: false, launched", !super.ClickFire(false, cell) && launch.Count == 1 && !launch.IsPlayer
+	Check("computer: false, launched", !super.ClickFire(false, cell) && Launched() && !ByPlayer()
 		&& super.ChargeDrainState == 0 && super.RechargeTimer.TimeLeft == 50);
 	Fresh();
 	type.UseChargeDrain = true;
 	house.FirestormActive = true;
-	Check("computer, firestorm on: nothing", !super.ClickFire(false, cell) && launch.Count == 0);
+	Check("computer, firestorm on: nothing", !super.ClickFire(false, cell) && !Launched());
 	house.FirestormActive = false;
 
 	// Outside a campaign only a human player counts as human.
@@ -195,7 +190,7 @@ void TestChargeDrain()
 	SessionClass::Instance.GameMode = 1;
 	house.IsInPlayerControl = true;
 	super.ChargeDrainState = 2;
-	Check("skirmish, in player control: a computer's launch", !super.ClickFire(true, cell) && launch.Count == 1
+	Check("skirmish, in player control: a computer's launch", !super.ClickFire(true, cell) && Launched()
 		&& super.ChargeDrainState == 2);
 	house.IsInPlayerControl = false;
 
@@ -207,13 +202,13 @@ void TestRefused()
 	// Not ready, not present, or a stopped timer: nothing.
 	Fresh();
 	super.IsReady = false;
-	Check("not ready: nothing", !super.ClickFire(true, cell) && launch.Count == 0);
+	Check("not ready: nothing", !super.ClickFire(true, cell) && !Launched());
 	Fresh();
 	super.IsPresent = false;
-	Check("not present: nothing", !super.ClickFire(true, cell) && launch.Count == 0);
+	Check("not present: nothing", !super.ClickFire(true, cell) && !Launched());
 	Fresh();
 	super.RechargeTimer.StartTime = -1;
-	Check("stopped: nothing", !super.ClickFire(true, cell) && launch.Count == 0 && super.IsReady
+	Check("stopped: nothing", !super.ClickFire(true, cell) && !Launched() && super.IsReady
 		&& super.CameoChargeState == 17);
 }
 
@@ -229,7 +224,8 @@ void TestMessages()
 	data.SymbolTable = symbols.data();
 	data.Bitmaps = bitmaps;
 	static BitFont font;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.LineHeight = 10;
 	font.TabWidth = 8;
@@ -252,34 +248,41 @@ void TestMessages()
 	type.Type = 2;
 	LightningStorm::Active = false;
 	LightningStorm::Deferment = 5;
-	Check("storm deferred, computer: refused, no line", !super.ClickFire(false, cell) && launch.Count == 0
+	Check("storm deferred, computer: refused, no line", !super.ClickFire(false, cell) && !Launched()
 		&& list.MessageList == nullptr && super.IsReady);
-	Check("storm deferred, player: refused", !super.ClickFire(true, cell) && launch.Count == 0 && super.IsReady);
+	Check("storm deferred, player: refused", !super.ClickFire(true, cell) && !Launched() && super.IsReady);
 	Check("storm deferred, player: told", list.MessageList != nullptr
 		&& SameText(list.MessageList->Text, "MISSING:'Msg:LightningStormActive'"));
 	LightningStorm::Deferment = 0;
-	Check("storm, none deferred: launched", !super.ClickFire(true, cell) && launch.Count == 1 && !super.IsReady);
+	Check("storm, none deferred: launched", !super.ClickFire(true, cell) && Launched() && !super.IsReady);
 
-	// A dominator while one is active.
+	// A dominator while one is active. Its launch is seen by its radar
+	// event (kind 13) at the cell.
 	list.Init(10, 20, 3, 100, 0, 5, 5, 0, 0, 0, 400);
 	Fresh();
 	type.Type = 7;
 	PsyDom::Status = 1;
-	Check("dominator active, computer: refused, no line", !super.ClickFire(false, cell) && launch.Count == 0
-		&& list.MessageList == nullptr);
-	Check("dominator active, player: refused, told", !super.ClickFire(true, cell) && launch.Count == 0
-		&& list.MessageList != nullptr && SameText(list.MessageList->Text, "MISSING:'Msg:DominatorActive'"));
-	PsyDom::Status = 0;
-	Check("dominator, none active: launched", !super.ClickFire(true, cell) && launch.Count == 1);
+	{
+		W15aLaunch::Radar radar;
+		Check("dominator active, computer: refused, no line", !super.ClickFire(false, cell) && radar.Cells().empty()
+			&& list.MessageList == nullptr);
+		Check("dominator active, player: refused, told", !super.ClickFire(true, cell) && radar.Cells().empty()
+			&& list.MessageList != nullptr && SameText(list.MessageList->Text, "MISSING:'Msg:DominatorActive'"));
+		PsyDom::Status = 0;
+		Check("dominator, none active: launched", !super.ClickFire(true, cell) && radar.Cells().size() == 1
+			&& radar.At(12, 34) && ByPlayer());
+	}
 
-	// Another kind ignores both.
+	// Another kind ignores both: the chronosphere, whose launch notes the
+	// cell (ChronoMapCoords) and has the player aim the warp next
+	// (CurrentSWType 4).
 	list.Init(10, 20, 3, 100, 0, 5, 5, 0, 0, 0, 400);
 	Fresh();
 	type.Type = 3;
 	LightningStorm::Deferment = 5;
 	PsyDom::Status = 1;
-	Check("chronosphere: launched whatever the storm", !super.ClickFire(true, cell) && launch.Count == 1
-		&& list.MessageList == nullptr);
+	Check("chronosphere: launched whatever the storm", !super.ClickFire(true, cell) && super.ChronoMapCoords.X == 12
+		&& super.ChronoMapCoords.Y == 34 && Unsorted::CurrentSWType == 4 && list.MessageList == nullptr);
 	LightningStorm::Deferment = 0;
 	PsyDom::Status = 0;
 
@@ -302,7 +305,8 @@ void TestOneTime()
 	// Fired and taken away: off ShowTimers, the gap closed; true.
 	Fresh();
 	super.IsOneTime = true;
-	Check("one-time: true", super.ClickFire(true, cell) && launch.Count == 1 && launch.ReadyThen);
+	// (A storm is launched only while ready: ready then.)
+	Check("one-time: true", super.ClickFire(true, cell) && Launched());
 	Check("one-time: gone", !super.IsOneTime && !super.IsPresent && !super.IsReady);
 	Check("one-time: off ShowTimers", SuperClass::ShowTimers.Count == 2 && SuperClass::ShowTimers.Items[0] == &other1
 		&& SuperClass::ShowTimers.Items[1] == &other2);
@@ -320,7 +324,7 @@ void TestOneTime()
 	type.PostClick = true;
 	super.IsOneTime = true;
 	super.IsPresent = false;
-	Check("one-time, absent, PostClick: false", !super.ClickFire(true, cell) && launch.Count == 1);
+	Check("one-time, absent, PostClick: false", !super.ClickFire(true, cell) && Launched());
 	Check("one-time, absent, PostClick: still ready, no longer one-time", super.IsReady && !super.IsOneTime);
 
 	// 0x6CE320 by itself: an index past the end, the last one, the first.
@@ -337,7 +341,7 @@ void TestRecharge()
 	// ManualControl: the timer set to the full time and stopped.
 	Fresh();
 	type.ManualControl = true;
-	Check("manual: false", !super.ClickFire(true, cell) && launch.Count == 1);
+	Check("manual: false", !super.ClickFire(true, cell) && Launched());
 	Check("manual: stopped with the full time", super.RechargeTimer.StartTime == -1 && super.RechargeTimer.TimeLeft == 600
 		&& super.CameoChargeState == -1 && !super.IsReady);
 	Fresh();
@@ -350,13 +354,21 @@ void TestRecharge()
 	// being charged and stays ready.
 	Fresh();
 	type.PreClick = true;
-	Check("preclick: false, fired", !super.ClickFire(true, cell) && launch.Count == 1 && !super.IsReady);
+	Check("preclick: false, fired", !super.ClickFire(true, cell) && Launched() && !super.IsReady);
 	Check("preclick: the timer left alone", super.RechargeTimer.StartTime == 900 && super.CameoChargeState == 17);
+	// A storm would not be launched unready: the chronosphere's warp (kind
+	// 4), launched ready or not, is seen by its radar events at
+	// ChronoMapCoords and at the cell.
 	Fresh();
+	type.Type = 4;
 	type.PostClick = true;
 	super.IsReady = false;
 	super.RechargeTimer.StartTime = -1;
-	Check("postclick, not charged: fired", !super.ClickFire(true, cell) && launch.Count == 1 && !launch.ReadyThen);
+	{
+		W15aLaunch::Radar radar;
+		Check("postclick, not charged: fired", !super.ClickFire(true, cell) && radar.Cells().size() == 2
+			&& radar.At(-9, -9) && radar.At(12, 34) && ByPlayer());
+	}
 	Check("postclick: the timer left alone", super.RechargeTimer.StartTime == -1 && super.RechargeTimer.TimeLeft == 50
 		&& super.CameoChargeState == 17 && !super.IsReady);
 
@@ -368,7 +380,7 @@ void TestRecharge()
 	super.AnimationGotInvalid = true;
 	watchers.AddItem(&super);
 	int const listed = watchers.Count;
-	Check("recharge: false", !super.ClickFire(true, cell) && launch.Count == 1 && launch.ReadyThen);
+	Check("recharge: false", !super.ClickFire(true, cell) && Launched());
 	Check("recharge: restarted", !super.IsReady && super.RechargeTimer.StartTime == 1000
 		&& super.RechargeTimer.TimeLeft == 600 && super.CameoChargeState == -1 && super.ChargeDrainState == 5);
 	Check("recharge: the dead animation forgotten", !super.AnimationGotInvalid && watchers.Count == listed - 1
@@ -377,7 +389,7 @@ void TestRecharge()
 	// Suspended: not restarted.
 	Fresh();
 	super.IsSuspended = true;
-	Check("suspended: fired, not restarted", !super.ClickFire(true, cell) && launch.Count == 1
+	Check("suspended: fired, not restarted", !super.ClickFire(true, cell) && Launched()
 		&& super.RechargeTimer.StartTime == 900 && super.RechargeTimer.TimeLeft == 50 && super.CameoChargeState == 17);
 }
 
@@ -386,7 +398,9 @@ void TestRecharge()
 int main()
 {
 	RulesClass::Instance = &rules;
-	Install();
+	W15aMap::NoCells map; // every cell the map's InvalidCell
+	W15aLaunch::Storm storm;
+	W15aLaunch::Anims anims;
 	TestChargeDrain();
 	TestRefused();
 	TestMessages();

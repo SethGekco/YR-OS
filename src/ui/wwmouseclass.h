@@ -127,6 +127,15 @@ public:
 	// exist afterwards; false at once without an image. Named by behavior.
 	bool AllocateBuffers();
 
+	// Sets ConfiningRect to the window's (Window, +0x28) client area on the
+	// screen: GetClientRect, then its two corners through ClientToScreen;
+	// the width and height are the corners' differences. A non-virtual
+	// member; its name is its own log line's ("Calc_Confining_Rect",
+	// compiled out). Deliberate change: the client rectangle starts at
+	// zero, so a failing GetClientRect gives an empty rectangle at the
+	// window's origin (the original reads its stack).
+	void Calc_Confining_Rect();
+
 	// (?) Takes the mouse mutex (WaitForSingleObject on 0xB78168 for ten
 	// seconds; a timeout only prints a warning). Named by behavior.
 	void LockMutex();

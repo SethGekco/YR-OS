@@ -25,6 +25,7 @@
 #include "platform/ime.h"
 #include "ui/ownerdraw.h"
 #include "ui/webbrowser.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -372,7 +373,8 @@ void MakeFont(BitFont & font)
 	fontData.SymbolTable = symbols.data();
 	fontData.Bitmaps = bitmaps;
 	symbols[u'A'] = 1;
-	font.InternalPTR = &fontData;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, fontData, sizeof bitmaps);
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;
 	font.TabWidth = 8;

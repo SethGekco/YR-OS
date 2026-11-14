@@ -15,6 +15,7 @@
 #include "graphics/surface.h"
 #include "runtime/vectorclass.h"
 #include "tactical/tacticalclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <vector>
@@ -123,7 +124,8 @@ void Setup()
 		symbols[c] = 1;
 	}
 	symbols[u' '] = 2;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;
 	font.TabWidth = 8;

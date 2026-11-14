@@ -3,6 +3,7 @@
 #include "file/fileclass.h"
 
 #include <cstdint>
+#include <cstring>
 #include <new>
 
 // gamemd 0x4085E0 AudioSoundFragmentTag::Init(void *, int) (?)
@@ -309,6 +310,73 @@ int AudioBufferCursorTag::Transfer(FileClass * file, int bytes, int * moved)
 		int const got = Which != 0 ? file->WriteBytes(Position, count) : file->ReadBytes(Position, count);
 		if (got < 0) {
 			Error = static_cast<int>(0x80040000u);
+		}
+		if (got == 0) {
+			return 2;
+		}
+		if (got == -1) {
+			return 0;
+		}
+		Advance(got);
+		bytes -= got;
+		*moved += got;
+		if (bytes == 0) {
+			return 1;
+		}
+	}
+}
+
+// gamemd 0x408EE0 AudioBufferCursorTag::CopyBytes(void *, int) (?)
+int AudioBufferCursorTag::CopyBytes(void * data, int bytes)
+{
+	int copied = 0;
+	Advance(0);
+	char * at = static_cast<char *>(data);
+	for (;;) {
+		int count = Run; // +0x08
+		if (bytes < count) {
+			count = bytes;
+		}
+		if (count == 0) {
+			return copied;
+		}
+		if (Which != 0) { // +0x14
+			std::memcpy(at, Position, static_cast<std::size_t>(count)); // rep movsd, rep movsb
+		} else {
+			std::memcpy(Position, at, static_cast<std::size_t>(count));
+		}
+		Advance(count);
+		bytes -= count;
+		at += count;
+		copied += count;
+		if (bytes == 0) {
+			return copied;
+		}
+	}
+}
+
+// gamemd 0x409030 AudioBufferCursorTag::TransferFile(FILE *, int, int *) (?)
+int AudioBufferCursorTag::TransferFile(std::FILE * file, int bytes, int * moved)
+{
+	Advance(0);
+	int unused = 0;
+	if (moved == nullptr) {
+		moved = &unused;
+	}
+	*moved = 0;
+	for (;;) {
+		int count = Run;
+		if (count > bytes) {
+			count = bytes;
+		}
+		if (count == 0) {
+			return 1;
+		}
+		std::size_t const items = static_cast<std::size_t>(count);
+		int const got = static_cast<int>(Which != 0 ? std::fwrite(Position, 1, items, file) // 0x7C95D3
+		                                           : std::fread(Position, 1, items, file)); // 0x7C94BC
+		if (got < 0) {
+			Error = static_cast<int>(0x80040000u); // +0x24
 		}
 		if (got == 0) {
 			return 2;

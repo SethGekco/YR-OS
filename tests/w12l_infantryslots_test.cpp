@@ -24,6 +24,7 @@
 // separately verified; where a case passes one through, the test compares
 // with that body's own answer.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "game/globals.h"
 #include "house/houseclass.h"
@@ -453,6 +454,7 @@ void TestSmall(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	world->Reset();
 	Things * const t = new Things;

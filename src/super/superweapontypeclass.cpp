@@ -168,3 +168,118 @@ SuperWeaponTypeClass * SuperWeaponTypeClass::FindOrAllocate(char const * name)
 	}
 	return GameNew<SuperWeaponTypeClass>(name); // 0x100 bytes; 0x6CE5B0
 }
+
+// gamemd 0x6CEE60 SuperWeaponTypeClass::FindIndex(char const *) (?)
+int SuperWeaponTypeClass::FindIndex(char const * name)
+{
+	if (name != nullptr) {
+		for (int i = 0; i < ArrayCount; ++i) { // 0xA8E340
+			if (Platform_Stricmp(ArrayItems[i]->ID, name) == 0) { // 0xA8E334; +0x24; 0x7C8D20
+				return i;
+			}
+		}
+	}
+	return -1;
+}
+
+#include "mix/mixfileclass.h"
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x6CE800 SuperWeaponTypeClass::Load(IStream *)
+long SuperWeaponTypeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place: AbstractTypeClass's (0x410960),
+	// the sidebar image forgotten, then the four vtable words.
+	ConstructNoInit();
+	SidebarImage = nullptr; // +0xB8
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&WeaponType));  // +0x9C
+	swizzle.Swizzle(reinterpret_cast<void **>(&AuxBuilding)); // +0xC8
+	// _makepath(name, null, null, SidebarImageFile, ".SHP") (0x7C9FF0,
+	// 0x81834C): the file name (its 24 bytes end at zero_E4) and the
+	// extension.
+	char name[0x204] = {};
+	std::size_t length = 0;
+	while (length < sizeof SidebarImageFile && SidebarImageFile[length] != '\0') { // +0xCC
+		++length;
+	}
+	std::memcpy(name, SidebarImageFile, length);
+	std::strcpy(name + length, ".SHP");
+	SidebarImage = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
+	if (SidebarImage == nullptr) {
+		SidebarImage = static_cast<SHPStruct *>(MixFileClass::Retrieve("XXICON.SHP", false)); // 0x8204FC
+	}
+	return 0;
+}
+
+void SuperWeaponTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x9C, IdOf(WeaponType));
+	Put32(image, 0xA0, static_cast<unsigned>(RechargeVoice));
+	Put32(image, 0xA4, static_cast<unsigned>(ChargingVoice));
+	Put32(image, 0xA8, static_cast<unsigned>(ImpatientVoice));
+	Put32(image, 0xAC, static_cast<unsigned>(SuspendVoice));
+	Put32(image, 0xB0, static_cast<unsigned>(RechargeTime));
+	Put32(image, 0xB4, static_cast<unsigned>(Type));
+	Put32(image, 0xB8, IdOf(SidebarImage));
+	Put32(image, 0xBC, static_cast<unsigned>(Action));
+	Put32(image, 0xC0, static_cast<unsigned>(SpecialSound));
+	Put32(image, 0xC4, static_cast<unsigned>(StartSound));
+	Put32(image, 0xC8, IdOf(AuxBuilding));
+	std::memcpy(image + 0xCC, SidebarImageFile, sizeof SidebarImageFile);
+	image[0xE4] = zero_E4;
+	image[0xE5] = UseChargeDrain ? 1 : 0;
+	image[0xE6] = IsPowered ? 1 : 0;
+	image[0xE7] = DisableableFromShell ? 1 : 0;
+	Put32(image, 0xE8, static_cast<unsigned>(FlashSidebarTabFrames));
+	image[0xEC] = AIDefendAgainst ? 1 : 0;
+	image[0xED] = PreClick ? 1 : 0;
+	image[0xEE] = PostClick ? 1 : 0;
+	Put32(image, 0xF0, static_cast<unsigned>(PreDependent));
+	image[0xF4] = ShowTimer ? 1 : 0;
+	image[0xF5] = ManualControl ? 1 : 0;
+	std::memcpy(image + 0xF8, &Range, 4);
+	Put32(image, 0xFC, static_cast<unsigned>(LineMultiplier));
+}
+
+void SuperWeaponTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	ArrayIndex = static_cast<int>(Get32(image, 0x98));
+	WeaponType = FromId<WeaponTypeClass>(Get32(image, 0x9C));
+	RechargeVoice = static_cast<int>(Get32(image, 0xA0));
+	ChargingVoice = static_cast<int>(Get32(image, 0xA4));
+	ImpatientVoice = static_cast<int>(Get32(image, 0xA8));
+	SuspendVoice = static_cast<int>(Get32(image, 0xAC));
+	RechargeTime = static_cast<int>(Get32(image, 0xB0));
+	Type = static_cast<int>(Get32(image, 0xB4));
+	SidebarImage = FromId<SHPStruct>(Get32(image, 0xB8)); // the saving process's; Load replaces it
+	Action = static_cast<int>(Get32(image, 0xBC));
+	SpecialSound = static_cast<int>(Get32(image, 0xC0));
+	StartSound = static_cast<int>(Get32(image, 0xC4));
+	AuxBuilding = FromId<BuildingTypeClass>(Get32(image, 0xC8));
+	std::memcpy(SidebarImageFile, image + 0xCC, sizeof SidebarImageFile);
+	zero_E4 = image[0xE4];
+	UseChargeDrain = image[0xE5] != 0;
+	IsPowered = image[0xE6] != 0;
+	DisableableFromShell = image[0xE7] != 0;
+	FlashSidebarTabFrames = static_cast<int>(Get32(image, 0xE8));
+	AIDefendAgainst = image[0xEC] != 0;
+	PreClick = image[0xED] != 0;
+	PostClick = image[0xEE] != 0;
+	PreDependent = static_cast<int>(Get32(image, 0xF0));
+	ShowTimer = image[0xF4] != 0;
+	ManualControl = image[0xF5] != 0;
+	std::memcpy(&Range, image + 0xF8, 4);
+	LineMultiplier = static_cast<int>(Get32(image, 0xFC));
+}

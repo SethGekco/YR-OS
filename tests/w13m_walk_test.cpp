@@ -9,6 +9,7 @@
 // 14b) is seen through W14m::CrateProbe's crates (taken, or refused with
 // the cell noted); the slave question (0x6B0880) is real.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 #include "w14m_crateprobe.h"
 
 #include "game/initialvalues.h"
@@ -206,6 +207,7 @@ void TestAddRef()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	TestHead();

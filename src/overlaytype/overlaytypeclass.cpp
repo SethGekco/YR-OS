@@ -242,8 +242,10 @@ long OverlayTypeClass::Load(IStream * stream)
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
-	// The no-init constructor (0x5F7320) and the four vtable words come
-	// first in the original: nothing to do here.
+	// The no-init constructor in place (0x5F7320; then the four vtable
+	// words, which the object has): the UI name is resolved again from
+	// its label, the rest it resets is already reset.
+	ObjectTypeClass::ConstructNoInit();
 	LoadVoxel();        // 0x5F8110
 	LoadTheaterImage(); // 0x5F9070
 	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&CellAnim)); // 0x6CF240 on 0xB0C110; +0x29C

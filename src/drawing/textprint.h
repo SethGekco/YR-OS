@@ -37,3 +37,23 @@ Point2D * Simple_Text_Print_Wide(Point2D * result, WideChar const * text, Surfac
 Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surface * surface,
 	RectangleStruct const * rect, Point2D const * position, ColorScheme * fore, ColorScheme * back, unsigned style,
 	...);
+
+// As above with the colours already packed (YRpp: Fancy_Text_Print_Wide,
+// the COLORREF form; a __cdecl): `format` formatted with the arguments
+// after `style` (512 characters; a null format prints nothing) and printed
+// through Simple_Text_Print_Wide with `fore`, `back` and `unknown` true.
+// `result` receives where the text started.
+Point2D * Fancy_Text_Print_Wide(Point2D * result, WideChar const * format, Surface * surface,
+	RectangleStruct const * rect, Point2D const * position, unsigned fore, unsigned back, unsigned style, ...);
+
+// (?) Simple_Text_Print_Wide with a colour scheme (a __fastcall with
+// `result` in ECX and `text` in EDX): `scheme` -1 prints in `color`; any
+// other is an index into ColorScheme::Array (unchecked) whose BaseColor,
+// taken as hue, saturation and value (HsvColor::ToRgb), packed with the
+// pixel format's shifts, is the colour instead. `scheme` is not handed
+// on; `unknown` is. `result` receives where the text started. Named by
+// behavior; TechnoClass::DrawPipScalePips prints the group number with
+// it.
+Point2D * Scheme_Text_Print_Wide(Point2D * result, WideChar const * text, Surface * surface,
+	RectangleStruct const * rect, Point2D const * position, unsigned color, unsigned backColor, unsigned style,
+	int scheme, bool unknown);

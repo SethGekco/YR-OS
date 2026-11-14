@@ -97,6 +97,10 @@ public:
 	bool IsOnFloor() const override;
 	bool IsInAir() const override;
 
+	// Slot 222 (+0x378): TechnoClass's body, called (0x417CA0 pushes the
+	// four arguments again and calls 0x6FFBE0).
+	bool ClickedMission(Mission mission, AbstractClass * target, CellClass * targetCell, CellClass * nearestCell) override;
+
 	// IFlyControl (the interface at +0x6C0, vtable 0x7E2250; reached through
 	// QueryInterface, which answers this object): what the aircraft
 	// locomotor asks the aircraft. YRpp's names.

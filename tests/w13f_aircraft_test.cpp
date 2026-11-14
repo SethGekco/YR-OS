@@ -35,6 +35,7 @@
 // and the disassembly; the hunt's delay is predicted with a copy of the
 // scenario's generator.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -712,6 +713,7 @@ void TestDestructor()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	TestType();

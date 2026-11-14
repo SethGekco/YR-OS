@@ -12,6 +12,7 @@
 // Math::sin / cos); the base radius uses the game's own square root for the
 // two distances (it is not exact).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
@@ -769,6 +770,7 @@ void TestPowerupCrate()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 

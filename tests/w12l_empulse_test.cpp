@@ -22,6 +22,7 @@
 // AbstractClass's parts with a byte stream: the pulse's fields at their
 // offsets come back.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -233,6 +234,7 @@ void TestPulse()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestBasics();
 	TestUpdateAll();

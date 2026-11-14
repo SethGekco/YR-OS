@@ -11,6 +11,7 @@
 // verified) read back from LaserDrawClass::Array. The building's muzzle
 // (slot 44) and its radio send (slot 157) are recorders.
 #include "w11y_common.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -331,6 +332,7 @@ void Test_ClearBunker()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	Test_ToggleDamagedAnims();

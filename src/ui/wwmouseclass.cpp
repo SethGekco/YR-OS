@@ -5,6 +5,7 @@
 #include "graphics/shpstruct.h"
 #include "drawing/shapedraw.h"
 #include "platform/mouse.h"
+#include "platform/windowops.h"
 
 // gamemd 0x7BA320 WWMouseClass::IsRefCountNegative()
 bool WWMouseClass::IsRefCountNegative() const
@@ -343,4 +344,20 @@ void WWMouseClass::func_44(int * x, int * y)
 	if (ConfiningRect.Height <= *y) { // +0x38
 		*y = ConfiningRect.Height - 1;
 	}
+}
+
+// gamemd 0x7B8960 WWMouseClass::Calc_Confining_Rect()
+void WWMouseClass::Calc_Confining_Rect()
+{
+	LTRBStruct client{0, 0, 0, 0}; // zero: see the header
+	Platform::Get_Client_Rect(Window, &client); // +0x28; 0x7E14C4
+	Point2D topLeft{client.Left, client.Top};
+	Platform::Client_To_Screen(Window, &topLeft); // 0x7E14B8
+	Point2D bottomRight{client.Right, client.Bottom};
+	Platform::Client_To_Screen(Window, &bottomRight);
+	ConfiningRect.X = topLeft.X;                      // +0x2C
+	ConfiningRect.Y = topLeft.Y;                      // +0x30
+	ConfiningRect.Width = bottomRight.X - topLeft.X;  // +0x34
+	ConfiningRect.Height = bottomRight.Y - topLeft.Y; // +0x38
+	// (The log line, 0x4068E0, is compiled out.)
 }

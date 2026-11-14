@@ -150,6 +150,7 @@
 // checks are in w9v_vectors.h; the comment above each call lists the addresses
 // it pins.
 #include "w9v_vectors.h"
+#include "w12a_typerules.h"
 
 #include "base/baseclass.h"
 #include "core/basicstructures.h"
@@ -168,6 +169,7 @@ class VocClass;
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	using namespace w9v;
 
 	// 0x751920, 0x751930, 0x751970, 0x751A20, 0x751A50, 0x751A90, 0x751B90

@@ -346,6 +346,15 @@ void InitUIColorShifts();
 
 class WideWstring;
 
+// YRpp OwnerDrawLayoutSize: the screen size a dialog's controls were laid
+// out for (Game::ChangeVideoMode hands the old one to
+// UpdateControlPosition).
+struct OwnerDrawLayoutSize
+{
+	int Width = 0;  // +0x00
+	int Height = 0; // +0x04
+};
+
 // What the owner-drawn dialogs keep for each window (YRpp
 // OwnerDrawDialogElement, 0x200 bytes; the value of the table at 0xAC1B00
 // keyed by HWND). Only the fields the constructor and the destructor
@@ -397,7 +406,11 @@ struct OwnerDrawDialogElement
 	bool FlagD8() const { return Unknown_094[0xD8 - 0x94] != 0; }
 	void SetFlagD8(bool value) { Unknown_094[0xD8 - 0x94] = value ? 1 : 0; }
 
-	unsigned char Unknown_000[0x14] = {};     // +0x00
+	unsigned char Unknown_000[0x10] = {};     // +0x00
+	// YRpp's name: the picture the painting code keeps of a dialog (a
+	// 16-bit BSurface of its client area, made by 0x6214B0 and 0x621E90,
+	// each counted in OwnerDraw::CacheSurfaceCount).
+	Surface * CacheSurface = nullptr;         // +0x10
 	// YRpp's name: the picture a static control in PCX mode shows
 	// (SetStaticPCX stores it).
 	Surface * ControlImage = nullptr;         // +0x14
@@ -433,6 +446,16 @@ namespace OwnerDraw {
 // buckets and the hash function 0x600660) is not converted: empty here
 // until it is (tests fill it).
 extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
+
+// (?) How many dialog pictures (OwnerDrawDialogElement::CacheSurface) the
+// painting code has made and not freed. Named by behavior.
+extern int CacheSurfaceCount; // 0xAC48B4
+
+// (?) Frees the picture `dialog` keeps (its CacheSurface, deleted through
+// its deleting destructor, slot 0) and counts it off CacheSurfaceCount;
+// nothing for a dialog not in Dialogs or without one. The dictionary
+// lookup is inline. A __fastcall. Named by behavior.
+void FreeCacheSurface(void * dialog);
 
 // The string table label of the tooltip of control `control` (its id from
 // GetDlgCtrlID) on dialog `dialog` (its DialogID from Dialogs, 0 when the
@@ -481,8 +504,8 @@ void SetDialogID(void * window, int dialogID);
 // with the dialog's window in ECX and the button in EDX: whether the
 // button's control id (GetDlgCtrlID) is one of those listed for the
 // dialog's DialogID (0 for a dialog not in Dialogs, which lists none).
-// ClassifyLayoutBand (0x60A330, not converted) puts the buttons of A and B
-// in group 1 (2 in game) and those of C in group 3.
+// ClassifyLayoutBand puts the buttons of A and B in group 1 (2 in game)
+// and those of C in group 3.
 
 // (?) Group A: control 0x694 on 49 dialogs, 0x71C on 30, 0x468 on the
 // nine with a top panel animation, and a list of its own for 39 dialogs.
@@ -508,6 +531,15 @@ bool IsListedDialogID(int dialogID);
 // is visible (IsWindowVisible). Always 1 (go on). Named by behavior.
 int CountLayoutButtonA(void * control, std::intptr_t param);
 int CountLayoutButtonB(void * control, std::intptr_t param);
+
+// (?) EnumChildWindows callback (__stdcall): the layout band of a child
+// `control` that is in Dialogs. An owner-drawn button (style BS_OWNERDRAW)
+// of control type 0 that IsLayoutButtonA or IsLayoutButtonB picks out on
+// its parent (GetParent) gets band 1, or 2 while the in-game frame is up
+// (SessionClass::IsInGameFrameActive); otherwise one IsLayoutButtonC
+// picks out (any style or type) gets band 3; the rest keep theirs. Always
+// 1 (go on). Named by behavior.
+int ClassifyLayoutBand(void * control, std::intptr_t param);
 extern int LayoutButtonCountA; // 0xAC1CAC
 extern int LayoutButtonCountB; // 0xAC4894
 

@@ -34,10 +34,19 @@ public:
 	// and CharSpacing 1, no bounds (0, 0, 0, 0), then LoadFont's work in
 	// line (the data's Stride and Lines, the default glyph). Without data
 	// the defaults are stored again (the same values; an inlined
-	// constructor, quirk kept). The executable's destructor (0x433940,
-	// freeing the default glyph and the data) is not converted: the tests'
-	// fonts point at static data.
+	// constructor, quirk kept).
 	explicit BitFont(char const * fileName);
+
+	// Slot 0 (the vtable 0x7E3A78 has nothing else): frees the default
+	// glyph (the game's free; MakeDefaultGlyph mallocs it) and the font
+	// data as FreeInternalData does (the symbol table, the glyphs and the
+	// block, operator delete each). A font's data must therefore be its
+	// own, made as LoadInternalData makes it (the tests' fonts use
+	// tests/w15a_ownedfont.h).
+	virtual ~BitFont();
+
+	BitFont(BitFont const &) = delete;
+	BitFont & operator=(BitFont const &) = delete;
 
 	// Reads a font file into new font data (YRpp's __fastcall, the name in
 	// ECX); null when the file is missing, cannot be opened or read, or is

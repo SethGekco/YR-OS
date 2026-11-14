@@ -143,6 +143,7 @@
 // checks are in w9v_vectors.h; the comment above each call lists the addresses
 // it pins.
 #include "w9v_vectors.h"
+#include "w12a_typerules.h"
 
 class AITriggerTypeClass;
 class AbstractClass;
@@ -156,6 +157,7 @@ class AnimTypeClass;
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	using namespace w9v;
 
 	// 0x4E01E0, 0x4E02D0, 0x4E0320, 0x4E0360, 0x4E0440, 0x4E0480

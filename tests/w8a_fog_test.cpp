@@ -20,6 +20,7 @@
 // Python model (FNV-1a over the stores parsed from the initializers'
 // pseudocode, each 16-bit value low byte first, X before Y).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -1081,6 +1082,7 @@ void TestRevealArea()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TheWorld();
 	TestTables();
 	TestRegister();

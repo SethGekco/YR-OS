@@ -39,6 +39,26 @@ public:
 	// by, written into `id`; 0 (S_OK), or 0x80004003 (E_POINTER) for null.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 5 (+0x14): Report and DownReport emptied, then
+	// AbstractClass::Internal_Load (whose failure is the answer); the UI
+	// name resolved again (the no-init constructor); Anim, Report and
+	// DownReport made again and read back (see SavedLists::Reader: no
+	// read's answer is looked at); Warhead, Projectile,
+	// AttachedParticleSystem, AssaultAnim, OccupantAnim, OpenToppedAnim and
+	// the muzzle animations handed to the swizzle manager. 0.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass::Internal_Save (whose failure is the
+	// answer), then Anim, Report and DownReport, each its count and 4
+	// bytes per entry, the write answers not looked at. 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// The saved image of the fields from +0x98 (see
+	// AbstractClass::Pack_Image): the pointers as their 32-bit ids, the
+	// lists and gaps zero.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// The destructor (slot 8, the deleting variant): the expired pointer
 	// is announced (AbstractClass::AnnounceExpiredPointer, `removed`), the
 	// projectile and the warhead are cleared, the type leaves Array, then

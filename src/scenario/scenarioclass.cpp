@@ -264,7 +264,7 @@ void ScenarioClass::SetFileName(char const * name)
 
 #include "audio/audiocontroller.h"
 #include "graphics/surface.h"
-#include "pending/seams_upper.h"
+#include "game/game.h"
 #include "runtime/systemtimer.h"
 #include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
@@ -309,13 +309,13 @@ void ScenarioClass::ToggleDisplayMode(bool game)
 	GameOptionsClass const & options = GameOptionsClass::Instance;
 	if (game) {
 		if (window.Width != options.ScreenWidth || window.Height != options.ScreenHeight) { // +0x24, +0x28
-			Seam::sub_560BF0(options.ScreenWidth, options.ScreenHeight); // tail call
+			Game::ChangeVideoMode(options.ScreenWidth, options.ScreenHeight); // 0x560BF0, a tail call
 		}
 		return;
 	}
 	// Both sides must differ (&&, as in the original).
 	if (window.Width != options.ShellWidth && window.Height != options.ShellHeight) { // +0x2C, +0x30
-		Seam::sub_560BF0(options.ShellWidth, options.ShellHeight); // tail call
+		Game::ChangeVideoMode(options.ShellWidth, options.ShellHeight); // 0x560BF0, a tail call
 	}
 }
 

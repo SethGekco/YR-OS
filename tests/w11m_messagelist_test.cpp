@@ -14,6 +14,7 @@
 #include "session/sessionclass.h"
 #include "ui/textlabelclass.h"
 #include "ui/wwmouseclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -74,7 +75,8 @@ void Make_Font(BitFont & font)
 	symbols[u' '] = 2;
 	symbols[u':'] = 3;
 	symbols[u'_'] = 4;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;

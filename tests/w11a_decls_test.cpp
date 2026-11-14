@@ -6,6 +6,7 @@
 // and slot 167 dispatch as virtuals (TechnoClass 0x41C030 / UnitClass
 // 0x746720, TechnoClass 0x41BEF0 / UnitClass 0x744180).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
@@ -29,6 +30,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 	static InfantryTypeClass allied;

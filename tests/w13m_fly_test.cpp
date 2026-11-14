@@ -12,6 +12,7 @@
 // 0.4999999999999998, half of it 0.2499999999999999, 0x3E7FFFFF as a
 // float; 0.5 - 0.02 is 0.48, 0x3EF5C28F as a float.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "animtype/animtypeclass.h"
@@ -695,6 +696,7 @@ void TestTowardStrafe(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	static Things things;

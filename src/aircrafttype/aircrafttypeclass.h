@@ -6,17 +6,20 @@
 // An aircraft type ([AircraftTypes] in rulesmd.ini, YRpp
 // AircraftTypeClass.h): a TechnoTypeClass followed by the flight keys. The
 // default constructor is the loading path (see AbstractTypeClass()). Not
-// converted yet: LoadFromINI (slot 25, 0x41CC20), Load (slot 5, 0x41CE20)
-// and Save (slot 6, 0x41CE90), whose TechnoTypeClass parts are not either;
-// the base's answers stand meanwhile. The destructor (0x41CFE0: announce
-// the type gone, leave Array, then TechnoTypeClass's) is left to the base's
-// meanwhile: its announcement reaches RulesClass::Instance, which tests of
-// earlier waves that make an AircraftTypeClass do not install (MERGE).
+// converted yet: LoadFromINI (slot 25, 0x41CC20), whose TechnoTypeClass
+// part is not either; the base's answer stands meanwhile.
 class AircraftTypeClass : public TechnoTypeClass
 {
 public:
 	// The loading path and the tests: the fields as declared below.
 	AircraftTypeClass() = default;
+
+	// The destructor (slot 8, the deleting variant): the expired pointer
+	// is announced (AbstractClass::AnnounceExpiredPointer, removed), the
+	// type leaves Array, then TechnoTypeClass's part goes. A test that lets
+	// an aircraft type die installs rules first (tests/w12a_typerules.h):
+	// the announcement tells RulesClass::Instance, read unchecked.
+	~AircraftTypeClass() override;
 
 	// A new type named `id` (moves as Winged, SpeedType 4): no array
 	// index yet, every flag cleared, SpawnDelay 3; a new unique id; listed
@@ -47,6 +50,15 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 6 (+0x18): TechnoTypeClass's part; a failure is the answer,
+	// anything else 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): TechnoTypeClass's part (whose failure is the
+	// answer), its no-init constructor, Trailer handed to the swizzle
+	// manager, the voxel and the image loaded. 0.
+	long Load(IStream * stream) override;
 
 	// Slot 16 (+0x40).
 	// gamemd 0x41CFD0 AircraftTypeClass::GetArrayIndex() const

@@ -10,9 +10,7 @@ struct IStream;
 class LightSourceClass;
 
 // A patch of radiation on the map (YRpp RadSiteClass.h): an AbstractClass
-// (0x24 bytes) followed by its light source, timers and levels. Converted
-// from gamemd 0x65B4C0 / 0x65B4D0 / 0x65B4F0 / 0x65B510 / 0x65B1E0 /
-// 0x65B3C0.
+// (0x24 bytes) followed by its light source, timers and levels.
 class RadSiteClass : public AbstractClass
 {
 public:
@@ -39,6 +37,12 @@ public:
 	// A site with both timers started on the current frame and nothing
 	// else set (the tint is left as it is), appended to Array.
 	RadSiteClass();
+
+	// The base cell's site is cleared (MapClass::GetCellAt, so a map must
+	// be there; the cell's site is not compared with this one), the
+	// pointer announced as gone, the light source deleted and the site
+	// taken out of Array.
+	~RadSiteClass() override;
 
 	// gamemd 0x65B3C0 RadSiteClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::RadSite; }

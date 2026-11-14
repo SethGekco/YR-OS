@@ -35,6 +35,7 @@
 #include "runtime/hashstring.h"
 #include "runtime/vectorclass.h"
 #include "tactical/tacticalclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -139,7 +140,8 @@ void Make_Font(BitFont & font)
 	symbols[u'A'] = 1;
 	symbols[u'B'] = 2;
 	symbols[u'Z'] = 3;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;
@@ -326,11 +328,11 @@ void Test_Blit()
 	// one, the default glyph in the colour xor 0x5555.
 	canvas.Clear();
 	Check("Blit: unknown character, no default", font.Blit(u'?', 4, 4, -1) == 4 && canvas.Count() == 0);
-	font.DefaultGlyph = fallback;
+	W15aFont::Glyph(font, fallback, sizeof fallback);
 	Check("Blit: unknown character, default glyph", font.Blit(u'?', 4, 4, -1) == 7);
 	Check("Blit: default glyph in the other colour",
 		canvas.At(4, 4) == (0x1234 ^ 0x5555) && canvas.At(5, 6) == (0x1234 ^ 0x5555) && canvas.Count() == 6);
-	font.DefaultGlyph = nullptr;
+	W15aFont::Glyph(font, nullptr, 0);
 
 	// Quirk: a glyph of width 0 still draws its first column.
 	canvas.Clear();
@@ -495,6 +497,7 @@ void Test_TextPrint()
 		canvas.At(4, 3) == 0xFFFF && canvas.At(10, 3) == 0xFFFF && canvas.Count() == 18);
 	// A number.
 	symbols[u'7'] = 2;
+	font.InternalPTR->SymbolTable[u'7'] = 2; // the font's own table
 	canvas.Clear();
 	Fancy_Text_Print_Wide(&fancy, u"%d", &canvas, &rect, &position, scheme, nullptr, 0, 77);
 	Check("Fancy_Text_Print_Wide: a number", canvas.Count() == 16);

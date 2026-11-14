@@ -8,6 +8,7 @@
 // tests mark cells occupied themselves where the free cell the moved
 // objects look for matters.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
@@ -290,6 +291,7 @@ void Test_Beside(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	Test_Success(world);
 	Test_Empty(world);

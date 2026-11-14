@@ -7,6 +7,7 @@
 // its Cost x BuildSpeed (0.5) x 0.9, chopped; at full power with one
 // factory and both multipliers 1 that is the time.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -210,6 +211,7 @@ void TestFactoryRates()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestUpdatePower();

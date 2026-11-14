@@ -1,7 +1,9 @@
 // The screen drawn for a frame, GScreenClass::Render (wave 14a). Expected
-// values by hand from the disassembly. The tactical passes (0x6D3D10), the
-// tab layer (0x6D0A20) and the multiplayer debug text (0x55F1E0) are
-// pending seams whose handlers write to a log; the mouse, the button list
+// values by hand from the disassembly. The tactical passes (0x6D3D10) are a
+// pending seam whose handler writes to a log; the multiplayer debug text
+// (0x55F1E0, converted in wave 15a) logs through the fake mouse it hides
+// first; the tab layer (0x6D0A20, converted in wave 15g) runs on
+// the w15g_tabstage.h stage, whose radar seam logs it; the mouse, the button list
 // and the game's tool tip manager are fakes that do the same. The map
 // object's slot 17 (0x4F45B0, converted in wave 14b: DisplayClass::
 // vt_entry_44) shows the composite surface, asking the window's client
@@ -15,12 +17,14 @@
 #include "map/mapclass.h"
 #include "platform/windowops.h"
 #include "runtime/pending.h"
+#include "session/sessionclass.h"
 #include "sidebar/sidebarclass.h"
 #include "super/chronoscreeneffect.h"
 #include "tactical/tacticalclass.h"
 #include "ui/gadgetclass.h"
 #include "ui/tooltipmanager.h"
 #include "ui/wwmouseclass.h"
+#include "w15g_tabstage.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -49,7 +53,10 @@ Surface * Fake(unsigned id)
 BSurface CompositeSurface(4, 4);
 Surface * const Composite = &CompositeSurface;
 Surface * const Temp = Fake(0x2000);
-Surface * const Sidebar = Fake(0x3000);
+// A real surface since wave 15g: the tab layer (converted) asks it its
+// rectangle and size.
+BSurface SidebarSurface(8, 8);
+Surface * const Sidebar = &SidebarSurface;
 
 std::string Name(Surface * surface)
 {
@@ -64,6 +71,11 @@ std::string Flag(bool value)
 struct Mouse : WWMouseClass
 {
 	void SetCursor(Point2D const *, SHPStruct *, int) override {}
+	// The multiplayer debug text hides the mouse before its panel: that is
+	// its log entry (without a font, a "Grey" scheme or connections it
+	// draws nothing to see).
+	void HideCursor() override { events.push_back("debug"); }
+	void ShowCursor() override {}
 	void func_3C(Surface * surface, bool alternate) override
 	{
 		events.push_back("cursor " + Name(surface) + " " + Flag(alternate));
@@ -157,9 +169,13 @@ void TestExtras()
 	DisplayClass::Buttons = &buttons;
 	ToolTipManager::GameInstance = &tips;
 	Unsorted::EnableMPDebug = true;
+	Unsorted::DrawMPDebugStats = true;
+	SessionClass::Instance.GameMode = 3;
 	Check("render: buttons, tip and debug text", Render(0) == V{
 		"restore composite 0 temp=composite", "buttons 0", "tip 0", "debug", "cursor composite 0",
 		"slot17 temp=composite"});
+	SessionClass::Instance.GameMode = 0;
+	Unsorted::DrawMPDebugStats = false;
 	Unsorted::EnableMPDebug = false;
 	ToolTipManager::GameInstance = nullptr;
 	DisplayClass::Buttons = nullptr;
@@ -181,11 +197,10 @@ int main()
 		Check("pass: the tactical view", self == &view);
 		events.push_back("pass " + std::to_string(which) + " " + Name(surface) + " " + Flag(redraw));
 	});
-	Pending::Handler tab(0x6D0A20, [](TabClass * self, bool full) {
-		Check("tab: the map object as its tab layer", self == &TabClass::Instance);
-		events.push_back("tab " + Flag(full));
-	});
-	Pending::Handler debug(0x55F1E0, []() { events.push_back("debug"); });
+	// The tab layer (TabClass::Draw, converted in wave 15g) runs on the
+	// stage; with the sidebar inactive its radar seam (0x653100) gets the
+	// layer's own `full`, which is logged as the layer's entry.
+	W15gTabStage tab([](bool full) { events.push_back("tab " + Flag(full)); });
 	Platform::ClientRectHandler = [](void *, LTRBStruct *) {
 		events.push_back("slot17 temp=" + Name(DSurface::Temp));
 		return 0;

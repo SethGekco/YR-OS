@@ -12,6 +12,7 @@
 // choice (slot 185) and the threat search (slot 241, still a pending seam)
 // are scripted by a small subclass; slot 242 records and keeps the target.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
@@ -281,6 +282,7 @@ void TestRepairStep()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	Rig * const rig = new Rig;
 	TestTimer(*rig);

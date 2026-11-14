@@ -111,3 +111,22 @@ BrainClass::~BrainClass()
 	// The list's destructor follows (inlined in the original: the memory
 	// freed when it is the list's own).
 }
+
+// The vector functions the executable holds for NeuronClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x43ACB0 VectorClass<NeuronClass *>::~VectorClass() (deleting)
+template VectorClass<NeuronClass *>::~VectorClass();
+// gamemd 0x43AB30 VectorClass<NeuronClass *>::operator==(VectorClass<NeuronClass *> const &) const
+template bool VectorClass<NeuronClass *>::operator==(VectorClass<NeuronClass *> const &) const;
+// gamemd 0x43AB70 VectorClass<NeuronClass *>::SetCapacity(int, NeuronClass * *)
+template bool VectorClass<NeuronClass *>::SetCapacity(int, NeuronClass * *);
+// gamemd 0x43AC20 VectorClass<NeuronClass *>::Clear()
+template void VectorClass<NeuronClass *>::Clear();
+// gamemd 0x43AC50 VectorClass<NeuronClass *>::FindItemIndex(NeuronClass * const &) const
+template int VectorClass<NeuronClass *>::FindItemIndex(NeuronClass * const &) const;
+// gamemd 0x43AC90 VectorClass<NeuronClass *>::GetItemIndex(NeuronClass * const *) const
+template int VectorClass<NeuronClass *>::GetItemIndex(NeuronClass * const *) const;
+// gamemd 0x43AB20 VectorClass<NeuronClass *>::GetItem(int) const
+template NeuronClass * VectorClass<NeuronClass *>::GetItem(int) const;

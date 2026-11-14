@@ -15,6 +15,7 @@
 // the disassembly; the map is eight rows of flat cells at level 0, so the
 // ground is at Z 0 and the bridge height is 416.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -97,6 +98,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The map: eight rows of 512 flat cells.
 	std::vector<CellClass> storage(512 * 8);
 	std::vector<CellClass *> cells(storage.size());
@@ -107,6 +109,7 @@ int main()
 	MapClass::Instance.CellItems = cells.data();
 	MapClass::Instance.CellCapacity = static_cast<int>(cells.size());
 	static RulesClass rules;
+	RulesClass * const previousRules = RulesClass::Instance; // put back at the end, never null (w12a_typerules.h)
 	RulesClass::Instance = &rules;
 	TacticalClass tactical;
 	TacticalClass::Instance = &tactical;
@@ -422,7 +425,7 @@ int main()
 	MapClass::Instance.CellItems = nullptr;
 	MapClass::Instance.CellCapacity = 0;
 	TacticalClass::Instance = nullptr;
-	RulesClass::Instance = nullptr;
+	RulesClass::Instance = previousRules;
 	if (failures == 0) {
 		std::printf("ok\n");
 	}

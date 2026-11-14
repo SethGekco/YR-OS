@@ -21,3 +21,11 @@ void Set_Palette(BytePalette const & palette);
 // any) while it waits for the clock; ends with `palette` set. Nothing at
 // all unless the primary surface has one byte per pixel (slot 28).
 void Fade_Palette_To(BytePalette const & palette, int delay, void (*callback)());
+
+// (?) Waits for the primary surface's blits (the same module of the
+// executable, 0x4A4830): asks the surface's DirectDraw interface
+// (Platform::PaletteSurface) for its blit status (GetBltStatus,
+// DDGBS_ISBLTDONE) until it answers DD_OK or DDERR_SURFACELOST; any other
+// answer (still drawing) asks again. Deliberate guard: nothing without the
+// interface (the original calls through null). Named by behavior.
+void Wait_Blit();

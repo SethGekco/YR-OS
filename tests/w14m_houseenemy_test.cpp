@@ -7,14 +7,17 @@
 // shares: those come from a small Python model (exact rationals, each
 // product and the quotient truncated to 53 bits, the quotient then
 // truncated to a float), and differ from round-to-nearest in the last
-// bit. SuperClass::Launch (0x6CC390) is a pending call whose handler
-// records the launch, as in w12m_houseai_test; the base planner
+// bit. SuperClass::Launch (0x6CC390, converted in wave 15a) is seen by
+// its effect, as in w12m_houseai_test: the weapons are chronospheres (kind
+// 3), whose launch notes the cell in the weapon's ChronoMapCoords and, for
+// the player, has the warp aimed next (Unsorted::CurrentSWType 4); the base planner
 // (GenerateBaseNodes) and AllyAIHouses are real and seen by their effects.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
+#include "w15a_launchprobe.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "housetype/housetypeclass.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -70,13 +73,11 @@ unsigned Bits(float value)
 	return bits;
 }
 
-struct Launch
+// The weapon's chronosphere launched at (x, y).
+bool SphereAt(SuperClass const & super, int x, int y)
 {
-	SuperClass * Super = nullptr;
-	bool IsPlayer = false;
-	CellStruct Cell{9, 9};
-	int Count = 0;
-};
+	return super.ChronoMapCoords.X == x && super.ChronoMapCoords.Y == y;
+}
 
 void TestFireAtEnemy(World & world)
 {
@@ -86,11 +87,14 @@ void TestFireAtEnemy(World & world)
 	HouseClass & computer = houses.House[1];
 	static SuperWeaponTypeClass types[3];
 	static SuperClass supers[3];
+	W15aLaunch::Anims anims;
 	for (int i = 0; i < 3; ++i) {
 		supers[i].Type = &types[i];
 		supers[i].Owner = &computer;
 		supers[i].CustomChargeTime = -1;
+		supers[i].ChronoMapCoords = CellStruct{-9, -9}; // not launched
 		types[i].RechargeTime = 900;
+		types[i].Type = 3; // the chronosphere
 		supers[i].IsPresent = true;
 		supers[i].IsReady = true;
 		supers[i].RechargeTimer.StartTime = 0;
@@ -99,34 +103,32 @@ void TestFireAtEnemy(World & world)
 	computer.Supers.AddItem(&supers[0]);
 	computer.Supers.AddItem(&supers[1]);
 	player.Supers.AddItem(&supers[2]);
-	Launch launch;
-	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool isPlayer) {
-		launch.Super = super;
-		launch.IsPlayer = isPlayer;
-		launch.Cell = *cell;
-		++launch.Count;
-	});
+	Unsorted::CurrentSWType = 99; // no warp aimed
 
 	// No enemy: nothing.
 	computer.EnemyHouseIndex = -1;
 	computer.FireAtEnemy(&supers[1]);
-	Check("fire at enemy: no enemy, nothing", launch.Count == 0);
+	Check("fire at enemy: no enemy, nothing", SphereAt(supers[1], -9, -9));
 
 	// An enemy: the weapon (found in Supers) at the zero cell.
 	computer.EnemyHouseIndex = 0;
 	computer.FireAtEnemy(&supers[1]);
-	Check("fire at enemy: launched at (0, 0), not the player's", launch.Count == 1 && launch.Super == &supers[1]
-		&& launch.Cell.X == 0 && launch.Cell.Y == 0 && !launch.IsPlayer);
+	Check("fire at enemy: launched at (0, 0), not the player's", SphereAt(supers[1], 0, 0) && SphereAt(supers[0], -9, -9)
+		&& Unsorted::CurrentSWType == 99);
 	// A weapon the house does not have: nothing (the deliberate guard).
 	computer.FireAtEnemy(&supers[2]);
-	Check("fire at enemy: not in Supers, nothing", launch.Count == 1);
+	Check("fire at enemy: not in Supers, nothing", SphereAt(supers[2], -9, -9));
 	// The player's house: the player's launch.
 	player.EnemyHouseIndex = 1;
 	supers[2].Owner = &player;
 	player.FireAtEnemy(&supers[2]);
-	Check("fire at enemy: the player's", launch.Count == 2 && launch.Super == &supers[2] && launch.IsPlayer);
+	Check("fire at enemy: the player's", SphereAt(supers[2], 0, 0) && Unsorted::CurrentSWType == 4);
 	computer.EnemyHouseIndex = -1;
 	player.EnemyHouseIndex = -1;
+	for (SuperClass & super : supers) {
+		W15aLaunch::Anims::Forget(super);
+	}
+	Unsorted::CurrentSWType = -1;
 }
 
 void TestPrediction(World & world)
@@ -266,6 +268,7 @@ void TestPlanBase(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	TestFireAtEnemy(world);
 	TestPrediction(world);

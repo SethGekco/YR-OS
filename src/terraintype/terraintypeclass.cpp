@@ -90,6 +90,7 @@ template TerrainTypeClass * VectorClass<TerrainTypeClass *>::GetItem(int) const;
 // gamemd 0x67C150 VectorClass<TerrainTypeClass const *>::~VectorClass() (deleting)
 // gamemd 0x67C1A0 DynamicVectorClass<TerrainTypeClass const *>::~DynamicVectorClass() (deleting)
 // gamemd 0x67AA30 TypeList<TerrainTypeClass const *>::~TypeList() (deleting)
+// gamemd 0x67A060 VectorClass<TerrainTypeClass const *>::~VectorClass() (complete object)
 template VectorClass<TerrainTypeClass const *>::~VectorClass();
 // gamemd 0x67B1F0 VectorClass<TerrainTypeClass const *>::operator==(VectorClass<TerrainTypeClass const *> const &) const
 template bool VectorClass<TerrainTypeClass const *>::operator==(VectorClass<TerrainTypeClass const *> const &) const;
@@ -114,3 +115,254 @@ template TerrainTypeClass const * VectorClass<TerrainTypeClass const *>::GetItem
 // body of 0x477BE0 again, its vtable 0x7F0D9C).
 // gamemd 0x67C430 VectorClass<TerrainTypeClass const *>::VectorClass(int, TerrainTypeClass const * *)
 template VectorClass<TerrainTypeClass const *>::VectorClass(int, TerrainTypeClass const * *);
+
+#include "platform/stricmp.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x71E2A0 TerrainTypeClass::FindOrAllocate(char const *)
+TerrainTypeClass * TerrainTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694 (_stricmp, 0x7C8D20).
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8E328
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<TerrainTypeClass>(name); // 700 bytes; 0x71DA80
+}
+
+// The ones RulesClass::Read_General uses for its terrain lists (wave 15a):
+// each body equals the reference named in its line (objdump compared by
+// hand, only jump targets and vtables differ). A TypeList is the
+// DynamicVectorClass with one more word at +0x18, which is not modelled:
+// its copy leaves that word unset, its assignment copies it.
+// gamemd 0x67BFA0 VectorClass<TerrainTypeClass const *>::operator=(VectorClass<TerrainTypeClass const *> const &) (as 0x478720)
+template VectorClass<TerrainTypeClass const *> & VectorClass<TerrainTypeClass const *>::operator=(VectorClass<TerrainTypeClass const *> const &);
+// gamemd 0x67A310 TypeList<TerrainTypeClass const *>::operator=(TypeList<TerrainTypeClass const *> const &) (as 0x67A110)
+template DynamicVectorClass<TerrainTypeClass const *> & DynamicVectorClass<TerrainTypeClass const *>::operator=(DynamicVectorClass<TerrainTypeClass const *> const &);
+
+#include "ini/cciniclass.h"
+#include "map/mapclass.h"
+#include "mix/mixfileclass.h"
+#include "platform/com.h"
+#include "graphics/shpstruct.h"
+#include "rules/rulesclass.h"
+#include "runtime/crc.h"
+#include "runtime/fpu.h"
+#include "terrain/terrainclass.h"
+#include "trigger/triggerimage.h"
+
+#include <cstdio>
+#include <cstring>
+
+// gamemd 0x71D580 TerrainTypeClass::Foundations initializer (?)
+// Every cell not listed is (0, 0): the original zeroes the rest of each
+// row and runs CellStruct's empty constructor (0x465D80) over it.
+CellStruct TerrainTypeClass::Foundations[23][10] = {
+	{{0, 0}, {0x7FFF, 0x7FFF}},                                                         // 1x1, 0xB0EDC0
+	{{0, 0}, {1, 0}, {0x7FFF, 0x7FFF}},                                                 // 2x1
+	{{0, 0}, {0, 1}, {0x7FFF, 0x7FFF}},                                                 // 1x2
+	{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0x7FFF, 0x7FFF}},                                 // 2x2
+	{{0, 0}, {1, 0}, {0, 1}, {1, 1}, {0, 2}, {1, 2}, {0x7FFF, 0x7FFF}},                 // 2x3
+	{{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}, {0x7FFF, 0x7FFF}},                 // 3x2
+	{{0, 0}, {1, 0}, {2, 0}, {0, 1}, {1, 1}, {2, 1}, {0, 2}, {1, 2}, {2, 2}, {0x7FFF, 0x7FFF}}, // 3x3
+	{{0, 0}, {1, 0}, {2, 0}, {3, 0}, {0, 1}, {1, 1}, {2, 1}, {3, 1}, {0x7FFF, 0x7FFF}}, // 4x2, ends at 0xB0EEF8
+	{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, // 0xB0EEFC .. 0xB0F12F: zero
+	{{0x7FFF, 0x7FFF}}, // not in the executable (see the declaration)
+};
+
+// gamemd 0x71E360 TerrainTypeClass::~TerrainTypeClass() (deleting)
+TerrainTypeClass::~TerrainTypeClass()
+{
+	if (Image != nullptr) { // +0xA4
+		// Deliberate change (see the declaration): forgotten, not freed
+		// (operator delete, 0x7C8B3D, in the original).
+		Image = nullptr;
+	}
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	TerrainTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// ObjectTypeClass::~ObjectTypeClass (0x5F7400) follows.
+}
+
+// gamemd 0x71E260 TerrainTypeClass::GetClassID(CLSID *) const
+long TerrainTypeClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: 5AF2CE7B, 11D20634, 6000A4AC, B55B0508.
+	*id = ClassID{0x5AF2CE7Bu, 0x0634, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+// gamemd 0x71E1D0 TerrainTypeClass::Load(IStream *)
+long TerrainTypeClass::Load(IStream * stream)
+{
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place (0x5F7320; then the four vtable
+	// words, which the object has): the UI name is resolved again from
+	// its label, the rest it resets is already reset.
+	ObjectTypeClass::ConstructNoInit();
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	// Deliberate change: a Foundation outside the table (a foreign save)
+	// gets no list instead of a pointer past it.
+	FoundationData = Foundation >= 0 && Foundation < 22 ? Foundations[Foundation] : nullptr; // +0x2B8 = 0xB0EDC0 + 0x28 * +0x298
+	return 0;
+}
+
+// gamemd 0x71E240 TerrainTypeClass::Save(IStream *, BOOL)
+long TerrainTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}
+
+// gamemd 0x71E140 TerrainTypeClass::ComputeCRC(CRCEngine &) const
+void TerrainTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(ArrayIndex);           // +0x294
+	crc(WaterBound);           // +0x2B0
+	crc(SpawnsTiberium);       // +0x2B1
+	crc(IsFlammable);          // +0x2B2
+	crc(Foundation);           // +0x298
+	crc(IsAnimated);           // +0x2B3
+	crc(AnimationRate);        // +0x2A0
+	crc(AnimationProbability); // +0x2A4, the float overload
+}
+
+// gamemd 0x71DEA0 TerrainTypeClass::LoadFromINI(CCINIClass *)
+bool TerrainTypeClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!ObjectTypeClass::LoadFromINI(ini)) { // 0x5F92D0
+		return false;
+	}
+	if (Strength == -1) { // +0xA0
+		Strength = RulesClass::Instance->TreeStrength; // 0x8871E0 +0x1144, unchecked
+	}
+	char const * const section = ID; // +0x24
+	IsVeinhole = ini->ReadBool(section, "IsVeinhole", IsVeinhole); // +0x2B4; 0x5295F0
+	if (IsVeinhole) {
+		IsLogic = false;    // +0x234
+		LegalTarget = true; // +0x231
+	}
+	WaterBound = ini->ReadBool(section, "WaterBound", WaterBound);             // +0x2B0
+	SpawnsTiberium = ini->ReadBool(section, "SpawnsTiberium", SpawnsTiberium); // +0x2B1
+	IsFlammable = ini->ReadBool(section, "IsFlammable", IsFlammable);          // +0x2B2
+	Foundation = CCINIClass::INI_Art.ReadFoundation(ImageFile, "Foundation", Foundation); // 0x887180, 0x474DA0; +0x298, +0x1F8
+	FoundationData = Foundations[Foundation]; // +0x2B8; ReadFoundation answers 0..21
+	if (!Theater) { // +0x22C
+		// _makepath(name, null, null, ImageFile, ".SHP") (0x81834C).
+		char name[0x200];
+		std::snprintf(name, sizeof name, "%s%s", ImageFile, ".SHP");
+		Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, false)); // 0x5B40B0
+	}
+	if (SHPStruct * const image = GetImage()) { // slot 39
+		ColorStruct color;
+		RadarColor = *image->GetColor(&color, 0); // 0x69E860; +0x29C
+	}
+	unsigned char bytes[3];
+	unsigned char const defaults[3] = {RadarColor.R, RadarColor.G, RadarColor.B};
+	static_cast<CCINIClass *>(ini)->Read3Bytes(bytes, section, "RadarColor", defaults); // 0x474B50
+	RadarColor = ColorStruct{bytes[0], bytes[1], bytes[2]};
+	IsAnimated = ini->ReadBool(section, "IsAnimated", IsAnimated);          // +0x2B3
+	AnimationRate = ini->ReadInteger(section, "AnimationRate", AnimationRate); // +0x2A0; 0x5276D0
+	AnimationProbability = FPU::Chop_To_Float(ini->ReadDouble(section, "AnimationProbability", AnimationProbability)); // +0x2A4; 0x5283D0
+	TemperateOccupationBits = ini->ReadInteger(section, "TemperateOccupationBits", TemperateOccupationBits); // +0x2A8
+	SnowOccupationBits = ini->ReadInteger(section, "SnowOccupationBits", SnowOccupationBits);                // +0x2AC
+	return true;
+}
+
+// gamemd 0x71E0D0 TerrainTypeClass::vt_entry_6C(CoordStruct *, CoordStruct *) const
+CoordStruct * TerrainTypeClass::vt_entry_6C(CoordStruct * dest, CoordStruct * source) const
+{
+	// On the global map (0x87F7E8).
+	CoordStruct coord = *source;
+	if (coord.Z < MapClass::Instance.GetZPos(coord)) { // 0x578080
+		coord.Z = MapClass::Instance.GetZPos(coord);
+	}
+	*dest = coord;
+	return dest;
+}
+
+// gamemd 0x71DDD0 TerrainTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+bool TerrainTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
+{
+	(void)owner;
+	// operator new(0xE0) and TerrainClass's constructor (0x71BB90), which
+	// answers the object.
+	return GameNew<TerrainClass>(this, *mapCoords) != nullptr;
+}
+
+// gamemd 0x71DE10 TerrainTypeClass::CreateObject(HouseClass *)
+ObjectClass * TerrainTypeClass::CreateObject(HouseClass * owner)
+{
+	(void)owner;
+	static CellStruct const nowhere{InitialValues::g_b0ed7c, InitialValues::g_b0ed7e}; // 0xB0ED7C
+	return GameNew<TerrainClass>(this, nowhere); // operator new(0xE0), 0x71BB90
+}
+
+void TerrainTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Pack_Image(image);
+	if (Size() < 0x2BC) {
+		return;
+	}
+	unsigned probability = 0;
+	std::memcpy(&probability, &AnimationProbability, 4);
+	Put32(image, 0x294, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x298, static_cast<unsigned>(Foundation));
+	image[0x29C] = RadarColor.R;
+	image[0x29D] = RadarColor.G;
+	image[0x29E] = RadarColor.B;
+	Put32(image, 0x2A0, static_cast<unsigned>(AnimationRate));
+	Put32(image, 0x2A4, probability);
+	Put32(image, 0x2A8, static_cast<unsigned>(TemperateOccupationBits));
+	Put32(image, 0x2AC, static_cast<unsigned>(SnowOccupationBits));
+	image[0x2B0] = WaterBound ? 1 : 0;
+	image[0x2B1] = SpawnsTiberium ? 1 : 0;
+	image[0x2B2] = IsFlammable ? 1 : 0;
+	image[0x2B3] = IsAnimated ? 1 : 0;
+	image[0x2B4] = IsVeinhole ? 1 : 0;
+	Put32(image, 0x2B8, IdOf(FoundationData));
+}
+
+void TerrainTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	if (Size() < 0x2BC) {
+		return;
+	}
+	ArrayIndex = static_cast<int>(Get32(image, 0x294));
+	Foundation = static_cast<int>(Get32(image, 0x298));
+	RadarColor = ColorStruct{image[0x29C], image[0x29D], image[0x29E]};
+	AnimationRate = static_cast<int>(Get32(image, 0x2A0));
+	unsigned const probability = Get32(image, 0x2A4);
+	std::memcpy(&AnimationProbability, &probability, 4);
+	TemperateOccupationBits = static_cast<int>(Get32(image, 0x2A8));
+	SnowOccupationBits = static_cast<int>(Get32(image, 0x2AC));
+	WaterBound = image[0x2B0] != 0;
+	SpawnsTiberium = image[0x2B1] != 0;
+	IsFlammable = image[0x2B2] != 0;
+	IsAnimated = image[0x2B3] != 0;
+	IsVeinhole = image[0x2B4] != 0;
+}

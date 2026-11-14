@@ -15,6 +15,7 @@
 // arguments read from the disassembly; the box drawn round it is recorded
 // by the canvas's FillRect and DrawRect slots.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "bitfont/bitfont.h"
 #include "building/buildingclass.h"
@@ -27,6 +28,7 @@
 #include "radar/radareventclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <cstring>
@@ -358,6 +360,7 @@ void TestExtraInfo()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	data.SymbolDataSize = 2;
 	data.FontHeight = 1;
@@ -368,7 +371,8 @@ int main()
 			symbols[c] = 1;
 		}
 	}
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;
 	font.TabWidth = 8;

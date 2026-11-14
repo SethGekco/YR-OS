@@ -64,9 +64,21 @@ public:
 	// (Internal_Save; its failure answered as it is), then the three
 	// veteran lists, each as its count and its entries (four bytes each,
 	// the pointers: TriggerImage ids here). The results of those writes are
-	// not looked at; the answer is 0. The image has no fields of this
-	// class yet (no Pack_Image): Load (slot 5, 0x512290) is not converted.
+	// not looked at; the answer is 0.
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14), IPersistStream: the three veteran lists emptied,
+	// then AbstractClass::Internal_Load (whose failure is the answer); the
+	// UI name resolved again (the no-init constructor); the lists made
+	// again and read back, each its count and its entries (no read's
+	// answer is looked at: a failed read leaves the stack word it reads
+	// into as it was), then every entry handed to the swizzle manager. 0.
+	long Load(IStream * stream) override;
+
+	// The saved image of the fields from +0x98 (see
+	// AbstractClass::Pack_Image): the lists and gaps zero.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 7 (+0x1C), IPersistStream: 0x1B4 bytes (the object and the
 	// stream's four-byte prefix); E_POINTER without `size`.

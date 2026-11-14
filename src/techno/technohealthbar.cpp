@@ -5,6 +5,7 @@
 #include "capture/capturemanagerclass.h"
 #include "drawing/drawing.h"
 #include "drawing/shapedraw.h"
+#include "drawing/textprint.h"
 #include "game/globals.h"
 #include "graphics/pipshapes.h"
 #include "graphics/surface.h"
@@ -12,10 +13,8 @@
 #include "housetype/housetypeclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
-#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
-#include "runtime/pending.h"
 #include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
@@ -165,20 +164,6 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 
 namespace {
 
-// InfantryTypeClass +0xE00 (YRpp OccupyPip) is the middle range's field
-// and is not declared yet: while it is not, an occupant shows frame 0.
-// MERGE: the read becomes direct once it is.
-template<class Type>
-int OccupyPipOf(Type const * type)
-{
-	if constexpr (requires { type->OccupyPip; }) {
-		return type->OccupyPip;
-	} else {
-		(void)type;
-		return 0;
-	}
-}
-
 // The pips are drawn as the health bar's (DSurface::Temp, PALETTE_PAL,
 // flag 0x600 unless given, full brightness).
 void DrawScalePip(SHPStruct * shape, int frame, Point2D const & where, RectangleStruct const * bounds,
@@ -263,7 +248,7 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 			for (int i = 0; i < places; ++i) {
 				int frame = 6;
 				if (i < occupants && building->Occupants.Items[i] != nullptr) { // +0x688
-					frame = OccupyPipOf(building->Occupants.Items[i]->Type); // +0x6C0, +0xE00
+					frame = building->Occupants.Items[i]->Type->OccupyPip; // +0x6C0, +0xE00
 				}
 				DrawScalePip(shape, frame, Point2D{x + i * stepX, y + i * stepY}, bounds);
 			}
@@ -475,7 +460,7 @@ void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * ori
 	surface->FillRect(box, 0);      // slot 5
 	surface->DrawRect(&box, color); // slot 22
 	Point2D printed;
-	Seam::sub_4A66D0(&printed, text, surface, bounds, &at, color, 0, 0x49, -1, true); // 0x4A66D0
+	Scheme_Text_Print_Wide(&printed, text, surface, bounds, &at, color, 0, 0x49, -1, true); // 0x4A66D0
 }
 
 // gamemd 0x70A990 TechnoClass::DrawVeterancyPips(Point2D *, RectangleStruct *) const

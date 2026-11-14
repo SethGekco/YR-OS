@@ -122,3 +122,31 @@ long SideClass::Load(IStream * stream)
 	}
 	return 0;
 }
+
+// gamemd 0x6A48A0 SideClass::Save(IStream *, BOOL)
+long SideClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The count goes through the clearDirty argument's stack slot, and the
+	// loop runs to what that slot holds (the count written).
+	int const count = HouseTypes.Count; // +0xA8
+	stream->Write(&count, 4, nullptr);   // slot +0x10
+	for (int i = 0; i < count; ++i) {
+		stream->Write(&HouseTypes.Items[i], 4, nullptr); // +0x9C
+	}
+	return 0;
+}
+
+// gamemd 0x6A4740 SideClass::GetClassID(CLSID *) const
+long SideClass::GetClassID(ClassID * id) const
+{
+	if (id == nullptr) {
+		return static_cast<long>(0x80004003u); // E_POINTER
+	}
+	// The four dwords: C53DD372, 11D2151E, 60007581, B55B0508.
+	*id = ClassID{0xC53DD372u, 0x151E, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}

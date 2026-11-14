@@ -5,6 +5,7 @@
 // (InfantryClass::IsEngineer). Expected values worked out by hand from the
 // pseudocode and the disassembly, the x87 products in chop mode.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "game/globals.h"
@@ -32,6 +33,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 	rules.ThreatPerOccupant = 7;

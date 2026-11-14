@@ -12,6 +12,7 @@
 // rotations the disassembly applies, built here one by one; the random
 // picks are predicted with a copy of the scenario's generator.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "graphics/matrix3dmath.h"
@@ -678,6 +679,7 @@ void TestMoveTo(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	static Things things;

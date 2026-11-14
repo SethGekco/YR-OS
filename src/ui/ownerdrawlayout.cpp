@@ -363,6 +363,53 @@ int OwnerDraw::CountLayoutButtonB(void * control, std::intptr_t)
 	return 1;
 }
 
+#include "session/sessionclass.h"
+
+namespace {
+
+// An owner-drawn button (GWL_STYLE with BS_OWNERDRAW) whose entry is of
+// control type 0 (+0x68) and that `predicate` picks out on `parent`.
+// 0x60A330 asks for the entry each time again (inline, or through
+// Dictionary::FindValue); the answers are the same.
+bool IsBandButton(void * parent, void * control, bool (*predicate)(void *, void *))
+{
+	if ((Platform::Get_Window_Long(control, -16) & 0xB) != 0xB) { // GetWindowLongA, 0x7E1474
+		return false;
+	}
+	OwnerDrawDialogElement * element = nullptr;
+	OwnerDraw::Dialogs.FindValue(control, &element); // 0x624760 (or inline with 0x625070)
+	return element != nullptr && element->ControlType == 0 && predicate(parent, control);
+}
+
+} // namespace
+
+// gamemd 0x60A330 OwnerDraw::ClassifyLayoutBand(HWND, LPARAM) (?)
+int OwnerDraw::ClassifyLayoutBand(void * control, std::intptr_t)
+{
+	OwnerDrawDialogElement * const element = Dialogs.Find(control); // inline
+	if (element == nullptr) {
+		return 1;
+	}
+	void * const parent = Platform::Get_Parent(control); // GetParent, 0x7E14EC
+	if (!SessionClass::Instance.IsInGameFrameActive()) { // 0xA8B238; 0x69BBE0
+		if (IsBandButton(parent, control, &IsLayoutButtonA) || IsBandButton(parent, control, &IsLayoutButtonB)) {
+			element->SetLayoutBand(1); // +0xB0
+			return 1;
+		}
+	}
+	// Asked a second time (the first answer is not kept).
+	if (SessionClass::Instance.IsInGameFrameActive()) {
+		if (IsBandButton(parent, control, &IsLayoutButtonA) || IsBandButton(parent, control, &IsLayoutButtonB)) {
+			element->SetLayoutBand(2);
+			return 1;
+		}
+	}
+	if (IsLayoutButtonC(parent, control)) { // 0x609E20
+		element->SetLayoutBand(3);
+	}
+	return 1;
+}
+
 // The text-reveal settings (wave 14b, upper). The three functions share
 // one shape, each comparison an equality on the DialogID or the control
 // id: a first test (control 0x694 on ButtonA694Dialogs, or 0x6EC / 0x5A8

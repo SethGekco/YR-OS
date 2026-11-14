@@ -405,6 +405,34 @@ public:
 	// unless it repairs or clones units.
 	bool IsUnitFactory() const override;
 
+	// Slots 80 and 81 (+0x140, +0x144): the player's click with this
+	// building selected, on a cell or on an object; always true.
+	//
+	// CellClickedAction: Attack (action 5) is ClickedMission(Attack) on
+	// the map's cell. Move or Harvest (1, 6): a construction yard that is
+	// not a human's in a multiplayer game with MCVRedeploy that nobody
+	// mind-controls sends nothing; any other building that undeploys
+	// (UndeploysInto) or is a unit factory (slot 161) moves its rally
+	// point there (SetRallypoint, with the effect), and one that undeploys
+	// then sends a Sell event for itself. Other actions do nothing.
+	//
+	// ObjectClickedAction: Attack (5) on an object is ClickedMission(Attack)
+	// (nothing on null). Self (4): a factory sends a Primary event for
+	// itself; then a GapGenerator, a bio reactor (UnitAbsorb or
+	// InfantryAbsorb) and a building with occupants (slot 258) each give
+	// ClickedMission(Unload) (one call each that applies). Detonate (0x37):
+	// a Detonate event for itself in the name of the attached bomb's
+	// house. Move (1): a factory of infantry, vehicles or aircraft moves its
+	// rally point to the object's cell; anything else sends an Archive
+	// event (this building, the object).
+	bool CellClickedAction(int action, CellStruct * cell, CellStruct * cell2, bool unknown) override;
+	bool ObjectClickedAction(int action, ObjectClass * target, bool unknown) override;
+
+	// Slot 219 (+0x36C): a resource destination that is also a gatherer
+	// (the slave miner's base) targeting an ore cell says the type's
+	// VoiceHarvest (when it has one); otherwise TechnoClass's body.
+	void VoiceDeploy() override;
+
 	// Slot 254 (+0x3F8): the weapon in slot `index`. An upgrade that has
 	// one comes first; a garrison that may fire (slot 256, with a firing
 	// occupant on record) answers that occupant's occupy weapon (the type's

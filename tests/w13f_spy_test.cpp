@@ -11,6 +11,7 @@
 // leaves the generator where it was. The sight calls are recorded by the
 // aircraft.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
@@ -352,6 +353,7 @@ void TestOverfly()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	TestEdges();

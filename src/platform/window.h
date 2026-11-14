@@ -39,6 +39,14 @@ extern bool (*SharedSectionUnmapper)(void const * address);
 bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove);
 extern bool (*PeekMessageHandler)(Message * message, unsigned first, unsigned last, bool remove);
 
+// Stands in for PeekMessageA (0x7E1484) with a window and the remove flags
+// as given (PM_REMOVE is 1): nonzero when a message for `window` (null:
+// any) with an id in [first, last] (both 0: any) was copied into
+// `message`. There is no Windows queue on the host: the call goes to the
+// handler a test installs; without one there is no message (0).
+int Peek_Window_Message(Message * message, void * window, unsigned first, unsigned last, unsigned remove);
+extern int (*PeekWindowMessageHandler)(Message * message, void * window, unsigned first, unsigned last, unsigned remove);
+
 // Stand in for the kernel object calls: CreateMutexA (0x7E1248, no
 // security, not owned) with GetLastError (0x7E1200) right after it,
 // OpenEventA (0x7E123C, EVENT_MODIFY_STATE, inheritable), SetEvent

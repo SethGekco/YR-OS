@@ -105,6 +105,44 @@ public:
 	// radii go in as chars.
 	void ComputeCRC(CRCEngine & crc) const override;
 
+	// Slot 6 (+0x18): ObjectTypeClass's part (whose failure is the
+	// answer), then twenty lists, each as its count and 4 bytes per entry
+	// (a pointer as its 32-bit id), the write answers not looked at: Dock,
+	// DebrisTypes, DebrisAnims, the six voice lists up to VoiceSpecialAttack
+	// (written inline), then VoiceDie, VoiceFeedback, MoveSound, DieSound,
+	// Explosion, DestroyAnim, DebrisMaximums, Prerequisite,
+	// PrerequisiteOverride, DamageParticleSystems and DestroyParticleSystems
+	// (through 0x67A520, 0x67A4A0 and 0x717B20). 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): eighteen lists emptied (all but the two particle
+	// system lists), ObjectTypeClass's part (whose failure is the
+	// answer), twelve pointers handed to the swizzle manager; the twenty
+	// lists made again and read back in the order Save wrote them (see
+	// SavedLists::Reader: no read's answer is looked at); the entries of
+	// the pointer lists and the 36 weapons' types to the swizzle manager;
+	// Image the shape ImageFile names with ".SHP"; Cameo the one the art
+	// INI's Cameo= names in the image's section (in the type's own when
+	// that answers XXICON), else XXICON.SHP; AltCameo the one AltCameo=
+	// names; PaletteFile from Palette=, and Palette made from it when it
+	// is not empty. 0. Not a complete load: the derived types' Load slots
+	// run the no-init constructor (ConstructNoInit) after it.
+	long Load(IStream * stream) override;
+
+	// The no-init constructor's body (YRpp's noinit_t), run in place by
+	// the derived types' Load slots after Load: ObjectTypeClass's, then
+	// unknown_3C0 and the first bytes of CameoFile and AltCameoFile
+	// cleared, the two particle system lists made again (so a loaded type
+	// has none: kept quirk), the turret and barrel recoil data 2, 1, 1, 1,
+	// and the type put into Array when it is not there.
+	void ConstructNoInit();
+
+	// The out-of-line list savers (one TypeList save each in the
+	// executable): the count, then 4 bytes per entry.
+	static void SaveIntList(IStream * stream, DynamicVectorClass<int> const & list);
+	static void SaveAnimList(IStream * stream, DynamicVectorClass<AnimTypeClass *> const & list);
+	static void SaveParticleSystemList(IStream * stream, DynamicVectorClass<ParticleSystemTypeClass *> const & list);
+
 	// Slot 40 (+0xA0): every techno type may be sent along waypoints.
 	// AircraftTypeClass and BuildingTypeClass override it.
 	// gamemd 0x711E80 TechnoTypeClass::CanUseWaypoint() const

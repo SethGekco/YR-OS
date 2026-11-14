@@ -259,3 +259,263 @@ template int DynamicVectorClass<OverlayClass *>::FindItemIndex(OverlayClass * co
 template int VectorClass<OverlayClass *>::GetItemIndex(OverlayClass * const *) const;
 // gamemd 0x4E8770 VectorClass<OverlayClass *>::GetItem(int) const
 template OverlayClass * VectorClass<OverlayClass *>::GetItem(int) const;
+
+#include "anim/animclass.h"
+#include "display/displayclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+#include "scenario/scenarioclass.h"
+#include "terrain/veinholemonsterclass.h"
+
+#include <cstdlib>
+
+namespace {
+
+// `cell` moved by `offset`, each word on its own (16-bit sums, as the
+// original adds them).
+CellStruct Moved(CellStruct const & cell, CellStruct const & offset)
+{
+	return CellStruct{static_cast<short>(cell.X + offset.X), static_cast<short>(cell.Y + offset.Y)};
+}
+
+// Function-local statics of Mark, built on first use under the guard bits
+// at 0xAC1548 (and given atexit no-ops): where the first of the three head
+// cells lies from a bridge head of each of the four kinds (0xAC154C
+// concrete, 0xAC155C wood, the same values), and the three cells across a
+// span for each axis (0xAC1588 concrete, 0xAC15A0 wood, the same values).
+// They never change once built: constants here.
+CellStruct const HeadOffsets[4] = {{0, -1}, {0, -1}, {-1, 0}, {-1, 0}};
+CellStruct const SpanOffsets[2][3] = {{{-1, 0}, {0, 0}, {1, 0}}, {{0, -1}, {0, 0}, {0, 1}}};
+
+// The tables of one kind of bridge head, by the head's kind (its type
+// index less the first head's).
+struct BridgeHeadTables
+{
+	int Along[4];      // the direction the three head cells run
+	int HeadPiece[4];  // the overlay the head cells get
+	int Toward[4];     // the direction the other head lies in
+	int SpanPiece[2];  // the first of the axis's four span overlays
+	int OtherHead[4];  // by Toward / 2: the other head's overlay
+};
+
+BridgeHeadTables const ConcreteHeads{
+	{4, 4, 2, 2},       // 0x8333C0
+	{92, 94, 96, 98},   // 0x8333D0
+	{6, 2, 4, 0},       // 0x8333E0
+	{83, 74},           // 0x8333F0
+	{96, 92, 98, 94}};  // 0x8333F8
+
+BridgeHeadTables const WoodHeads{
+	{4, 4, 2, 2},          // 0x833408
+	{223, 225, 227, 229},  // 0x833418
+	{6, 2, 4, 0},          // 0x833428
+	{214, 205},            // 0x833438
+	{227, 223, 229, 225}}; // 0x833440
+
+// A bridge head of kind `kind` at `cell`: when the three cells from the
+// head (HeadOffsets, along Along) are all without overlay, they get the
+// head's pieces (data 0, 1, 2; attributes redone). Then the cells from
+// the head toward the other one (Toward) are walked while legal until one
+// holds the other head's overlay with data 1; from the cell before it back
+// to the first head, max(|dx|, |dy|) steps, three cells across get random
+// span pieces of the axis (the scenario's generator, & 3) with data 0, 1,
+// 2. Inline in Mark (twice, once per table) in the original.
+void LayBridgeHead(CellStruct const & cell, int kind, BridgeHeadTables const & tables)
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	CellStruct const start = Moved(cell, HeadOffsets[kind]);
+	CellStruct const & along = Unsorted::AdjacentCell[tables.Along[kind] & 7]; // 0x89F688
+	bool empty = true;
+	CellStruct position = start;
+	for (int i = 0; i < 3; ++i) {
+		if (map.GetCellAt(position)->OverlayTypeIndex != -1) { // +0x44
+			empty = false;
+		}
+		position = Moved(position, along);
+	}
+	if (!empty) {
+		return;
+	}
+	position = start;
+	for (int i = 0; i < 3; ++i) {
+		CellClass * const piece = map.GetCellAt(position);
+		piece->OverlayTypeIndex = tables.HeadPiece[kind];
+		piece->OverlayData = static_cast<unsigned char>(i); // +0x11E
+		piece->RecalcAttributes(-1); // 0x47D2B0
+		position = Moved(position, along);
+	}
+	int const toward = tables.Toward[kind];
+	CellStruct const & ahead = Unsorted::AdjacentCell[toward & 7];
+	position = Moved(cell, ahead);
+	int const otherHead = tables.OtherHead[toward / 2];
+	bool found = false;
+	if (!map.CoordinatesLegal(position)) { // 0x568300
+		return;
+	}
+	while (!found) {
+		CellClass const * const there = map.GetCellAt(position);
+		if (there->OverlayTypeIndex == otherHead && there->OverlayData == 1) {
+			found = true;
+		} else {
+			position = Moved(position, ahead);
+		}
+		if (!map.CoordinatesLegal(position)) {
+			break;
+		}
+	}
+	if (!found) {
+		return;
+	}
+	int const back = (toward - 4) & 7;
+	CellStruct const & step = Unsorted::AdjacentCell[back];
+	position = Moved(position, step);
+	int count = std::abs(position.Y - start.Y);
+	int const dx = std::abs(position.X - start.X);
+	if (dx > count) {
+		count = dx;
+	}
+	if (count <= 0) {
+		return;
+	}
+	int const axis = (back & 3) / 2;
+	do {
+		for (int i = 0; i < 3; ++i) {
+			CellClass * const span = map.GetCellAt(Moved(position, SpanOffsets[axis][i]));
+			span->OverlayTypeIndex = (ScenarioClass::Instance->Random.Random() & 3) + tables.SpanPiece[axis]; // 0xA8B230; +0x218; 0x65C780
+			span->OverlayData = static_cast<unsigned char>(i);
+			span->RecalcAttributes(-1);
+		}
+		position = Moved(position, step);
+	} while (--count != 0);
+}
+
+} // namespace
+
+// gamemd 0x5FC570 OverlayClass::Mark(MarkType)
+// From the disassembly (the pseudocode loses the cells on the stack and
+// the head cells' stepping).
+bool OverlayClass::Mark(MarkType mark)
+{
+	if (!ObjectClass::Mark(mark)) { // 0x5F5850
+		return false;
+	}
+	if (mark != MarkType::Down && mark != MarkType::ChangeRedraw) {
+		return false;
+	}
+	CellStruct where;
+	CellStruct const coords = *GetMapCoords(&where); // slot 110
+	MapClass & map = MapClass::Instance;
+	CellClass * const cell = map.GetCellAt(coords); // 0x5657A0
+	OverlayTypeClass * const type = Type; // +0xAC
+	int const index = type->ArrayIndex;   // +0x294
+	if (cell->SlopeIndex > 4 && index != 0xB2) { // +0x11C
+		return false;
+	}
+	bool placeGeneral = true;
+	if (index == 0x18) {
+		cell->LayBridge(0, true); // 0x47E040
+	} else if (index == 0x19) {
+		cell->LayBridge(6, true);
+	} else if (index == 0xED) {
+		cell->LayWoodBridge(0, true); // 0x47E470
+	} else if (index == 0xEE) {
+		cell->LayWoodBridge(6, true);
+	} else if (index == 0xA7) {
+		placeGeneral = false;
+		if (VeinholeMonsterClass::IsCellEligibleForVeinHole(cell->MapCoords)) { // 0x74D670; +0x24
+			for (int facing = 0; facing < 8; ++facing) {
+				CellClass * const around = cell->GetNeighbourCell(static_cast<FacingType>(facing)); // 0x481810
+				around->OverlayTypeIndex = 0xB2;
+				around->OverlayData = 0;
+			}
+			cell->OverlayTypeIndex = 0xA7;
+			cell->OverlayData = 0;
+			GameNew<VeinholeMonsterClass>(&cell->MapCoords); // 0x74C5B0
+		}
+	} else if (index == 0x7E && Unsorted::ScenarioInit == 0) { // 0xA8E7AC
+		placeGeneral = false;
+		cell->GrowVeins(); // 0x485AF0
+	}
+	if (placeGeneral) {
+		if (type->Land == LandType::Railroad) { // +0x298
+			cell->OverlayData = 0;
+			cell->OverlayTypeIndex = type->ArrayIndex;
+		} else if (type->Wall) { // +0x2A8
+			if (!cell->CanThisExistHere(1, nullptr, nullptr)) { // 0x47C620
+				UnInit(); // slot 62
+				return false;
+			}
+			cell->OverlayData = 0;
+			cell->OverlayTypeIndex = type->ArrayIndex;
+			cell->UpdateWallConnections(true); // 0x480630
+			if (Unsorted::ScenarioInit == 0) {
+				map.RecalculateZones(cell->MapCoords);    // 0x56D5A0
+				map.RecalculateSubZones(cell->MapCoords); // 0x584550
+			}
+			if (PlacingOwnerIndex != -1) { // 0x8333BC
+				cell->WallOwnerIndex = DisplayClass::Instance.CurrentBuildingOwnerArrayIndex; // +0x50; 0x880994
+			}
+			for (int facing = 0; facing < 8; ++facing) {
+				++cell->GetNeighbourCell(static_cast<FacingType>(facing))->BlockedNeighbours; // +0x122
+			}
+		} else if (index >= 0x7A && index <= 0x7D) {
+			LayBridgeHead(coords, index - 0x7A, ConcreteHeads);
+		} else if (index >= 0xE9 && index <= 0xEC) {
+			LayBridgeHead(coords, index - 0xE9, WoodHeads);
+		} else {
+			bool clear = true;
+			bool const bridge = index == 0x18 || index == 0x19 || index == 0xED || index == 0xEE;
+			if (Unsorted::ScenarioInit == 0) {
+				RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+				if (type == rules->WaterCrateImg) { // +0x100
+					clear = cell->IsClearToMove(5, false, false, -1, MovementZone(0), -1, true); // 0x4834A0
+				} else if (type == rules->CrateImg || type == rules->WoodCrateImg) { // +0xFC, +0xF8
+					clear = cell->IsClearToMove(1, false, false, -1, MovementZone(0), -1, true);
+				} else if (!bridge) {
+					clear = cell->IsClearToMove(1, true, true, -1, MovementZone(0), -1, true);
+					if (index == 0x66 && cell->SlopeIndex > 4) {
+						clear = false;
+					}
+				}
+			}
+			bool overridden = false;
+			if (Unsorted::ScenarioInit == 0 && cell->OverlayTypeIndex != -1) {
+				overridden = OverlayTypeClass::Array.Items[cell->OverlayTypeIndex]->Overrides; // 0xA83D84; +0x2B2
+			}
+			if (!overridden && clear) {
+				cell->OverlayTypeIndex = type->ArrayIndex;
+				if (!bridge) {
+					cell->OverlayData = 0;
+				}
+				if (type->Land == LandType::Tiberium) {
+					cell->OverlayData = 1;
+					cell->AdjustTiberium(false); // 0x4818E0
+				}
+				if (type->Crate) { // +0x2AA
+					cell->OverlayData = 0xFF;
+				}
+			}
+			if (type->CellAnim != nullptr) { // +0x29C
+				CoordStruct const location = Location; // +0x9C
+				int const z = map.GetZPos(location); // 0x578080
+				CoordStruct const middle{location.X + 0x180, location.Y + 0x180, z};
+				AnimClass * const anim = GameNew<AnimClass>(type->CellAnim, middle, 0, 1, 0x600u, 0, false); // 0x421EA0
+				int const ore = cell->GetContainedTiberiumIndex(); // 0x485010
+				// The original writes through the animation unchecked even
+				// when none could be made; nothing is written then here.
+				if (ore != -1 && anim != nullptr) {
+					TiberiumClass const * const tiberium = TiberiumClass::Array.Items[ore]; // 0xB0F4EC
+					if (tiberium != nullptr) {
+						anim->LightConvert = ColorScheme::Array.Items[tiberium->Color]->LightConvert; // +0xC0; 0xB054D4; +0x30C; +0xD4
+						anim->TintColor = static_cast<short>(cell->Intensity_Normal); // +0x10A, sign-extended; +0xFC
+					}
+				}
+			}
+		}
+	}
+	cell->RecalcAttributes(-1); // 0x47D2B0
+	IsOnMap = false; // +0x74
+	InLimbo = true;  // +0x81
+	UnInit();        // slot 62
+	return true;
+}

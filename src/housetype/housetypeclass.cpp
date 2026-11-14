@@ -273,3 +273,137 @@ template int DynamicVectorClass<HouseTypeClass *>::FindItemIndex(HouseTypeClass 
 template int VectorClass<HouseTypeClass *>::GetItemIndex(HouseTypeClass * const *) const;
 // gamemd 0x4E8B30 VectorClass<HouseTypeClass *>::GetItem(int) const
 template HouseTypeClass * VectorClass<HouseTypeClass *>::GetItem(int) const;
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "types/savedlists.h"
+
+// The veteran lists' functions the loader calls (wave 15a): each body
+// equals the reference named in its line (objdump compared by hand, only
+// jump targets and vtables differ).
+// gamemd 0x512DC0 DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(int, InfantryTypeClass const * *) (as 0x477DB0)
+template DynamicVectorClass<InfantryTypeClass const *>::DynamicVectorClass(int, InfantryTypeClass const * *);
+// gamemd 0x512F20 DynamicVectorClass<InfantryTypeClass const *>::AddItem(InfantryTypeClass const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<InfantryTypeClass const *>::AddItem(InfantryTypeClass const * const &);
+// gamemd 0x5136C0 DynamicVectorClass<AircraftTypeClass const *>::AddItem(AircraftTypeClass const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<AircraftTypeClass const *>::AddItem(AircraftTypeClass const * const &);
+
+// gamemd 0x512290 HouseTypeClass::Load(IStream *)
+long HouseTypeClass::Load(IStream * stream)
+{
+	VeteranInfantry.Clear(); // +0x14C, through the vtable (+0x0C)
+	VeteranUnits.Clear();    // +0x168
+	VeteranAircraft.Clear(); // +0x184
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place (0x511650): AbstractTypeClass's
+	// (0x410960), then the lists' and the object's vtables.
+	ConstructNoInit();
+	using TriggerImage::FromId;
+	using TriggerImage::Get32;
+	using TriggerImage::Put32;
+	// The three stack words the reads go through: a local, then the slots
+	// of the object and stream arguments. Deliberate change: they start at
+	// 0 (the argument slots hold the two addresses in the original).
+	unsigned char local[4] = {};
+	unsigned char objectSlot[4] = {};
+	unsigned char streamSlot[4] = {};
+	// The infantry: the count into the stream slot, the entries into the
+	// local, the loop counter in the object slot.
+	SavedLists::Reset(VeteranInfantry); // 0x512DC0 with 0 and null, TypeList's vtable
+	stream->Read(streamSlot, 4, nullptr); // slot +0x0C
+	int const infantry = static_cast<int>(Get32(streamSlot, 0));
+	Put32(objectSlot, 0, 0);
+	for (int i = 0; i < infantry; ++i) {
+		stream->Read(local, 4, nullptr);
+		VeteranInfantry.AddItem(FromId<InfantryTypeClass>(Get32(local, 0))); // 0x512F20
+		Put32(objectSlot, 0, static_cast<unsigned>(i + 1));
+	}
+	// The units and the aircraft: the count into the object slot, the
+	// entries into the stream slot.
+	SavedLists::Reset(VeteranUnits); // 0x513190 with 0 and null, TypeList's vtable
+	stream->Read(objectSlot, 4, nullptr);
+	int const units = static_cast<int>(Get32(objectSlot, 0));
+	for (int i = 0; i < units; ++i) {
+		stream->Read(streamSlot, 4, nullptr);
+		VeteranUnits.AddItem(FromId<UnitTypeClass>(Get32(streamSlot, 0))); // 0x5132F0
+	}
+	SavedLists::Reset(VeteranAircraft); // 0x512960, TypeList<AircraftTypeClass const *>()
+	stream->Read(objectSlot, 4, nullptr);
+	int const aircraft = static_cast<int>(Get32(objectSlot, 0));
+	for (int i = 0; i < aircraft; ++i) {
+		stream->Read(streamSlot, 4, nullptr);
+		VeteranAircraft.AddItem(FromId<AircraftTypeClass>(Get32(streamSlot, 0))); // 0x5136C0
+	}
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	for (int i = 0; i < VeteranInfantry.Count; ++i) { // +0x15C
+		swizzle.Swizzle(reinterpret_cast<void **>(&VeteranInfantry.Items[i])); // +0x150
+	}
+	for (int i = 0; i < VeteranUnits.Count; ++i) { // +0x178
+		swizzle.Swizzle(reinterpret_cast<void **>(&VeteranUnits.Items[i])); // +0x16C
+	}
+	for (int i = 0; i < VeteranAircraft.Count; ++i) { // +0x194
+		swizzle.Swizzle(reinterpret_cast<void **>(&VeteranAircraft.Items[i])); // +0x188
+	}
+	return 0;
+}
+
+void HouseTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	std::memcpy(image + 0x98, ParentCountry, sizeof ParentCountry);
+	Put32(image, 0xB4, static_cast<unsigned>(TypeIndex));
+	Put32(image, 0xB8, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0xBC, static_cast<unsigned>(SideIndex));
+	Put32(image, 0xC0, static_cast<unsigned>(ColorSchemeIndex));
+	// The seven doubles from +0xC8 and the nineteen floats from +0x100,
+	// each block in declaration order.
+	double const doubles[7] = {FirepowerMult, GroundspeedMult, AirspeedMult, ArmorMult, ROFMult, CostMult, BuildtimeMult};
+	std::memcpy(image + 0xC8, doubles, sizeof doubles);
+	float const floats[19] = {ArmorInfantryMult, ArmorUnitsMult, ArmorAircraftMult, ArmorBuildingsMult,
+		ArmorDefensesMult, CostInfantryMult, CostUnitsMult, CostAircraftMult, CostBuildingsMult, CostDefensesMult,
+		SpeedInfantryMult, SpeedUnitsMult, SpeedAircraftMult, BuildtimeInfantryMult, BuildtimeUnitsMult,
+		BuildtimeAircraftMult, BuildtimeBuildingsMult, BuildtimeDefensesMult, IncomeMult};
+	std::memcpy(image + 0x100, floats, sizeof floats);
+	std::memcpy(image + 0x1A0, Suffix, sizeof Suffix);
+	image[0x1A4] = static_cast<unsigned char>(Prefix);
+	image[0x1A5] = Multiplay ? 1 : 0;
+	image[0x1A6] = MultiplayPassive ? 1 : 0;
+	image[0x1A7] = WallOwner ? 1 : 0;
+	image[0x1A8] = SmartAI ? 1 : 0;
+}
+
+void HouseTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	std::memcpy(ParentCountry, image + 0x98, sizeof ParentCountry);
+	TypeIndex = static_cast<int>(Get32(image, 0xB4));
+	ArrayIndex = static_cast<int>(Get32(image, 0xB8));
+	SideIndex = static_cast<int>(Get32(image, 0xBC));
+	ColorSchemeIndex = static_cast<int>(Get32(image, 0xC0));
+	double doubles[7];
+	std::memcpy(doubles, image + 0xC8, sizeof doubles);
+	double * const doubleFields[7] = {&FirepowerMult, &GroundspeedMult, &AirspeedMult, &ArmorMult, &ROFMult,
+		&CostMult, &BuildtimeMult};
+	for (int i = 0; i < 7; ++i) {
+		*doubleFields[i] = doubles[i];
+	}
+	float floats[19];
+	std::memcpy(floats, image + 0x100, sizeof floats);
+	float * const floatFields[19] = {&ArmorInfantryMult, &ArmorUnitsMult, &ArmorAircraftMult, &ArmorBuildingsMult,
+		&ArmorDefensesMult, &CostInfantryMult, &CostUnitsMult, &CostAircraftMult, &CostBuildingsMult,
+		&CostDefensesMult, &SpeedInfantryMult, &SpeedUnitsMult, &SpeedAircraftMult, &BuildtimeInfantryMult,
+		&BuildtimeUnitsMult, &BuildtimeAircraftMult, &BuildtimeBuildingsMult, &BuildtimeDefensesMult, &IncomeMult};
+	for (int i = 0; i < 19; ++i) {
+		*floatFields[i] = floats[i];
+	}
+	std::memcpy(Suffix, image + 0x1A0, sizeof Suffix);
+	Prefix = static_cast<char>(image[0x1A4]);
+	Multiplay = image[0x1A5] != 0;
+	MultiplayPassive = image[0x1A6] != 0;
+	WallOwner = image[0x1A7] != 0;
+	SmartAI = image[0x1A8] != 0;
+}

@@ -6,6 +6,7 @@
 // where a case passes through to it. The soldier's locomotor is a test
 // class whose class id, motion and Can_Fire answer the test sets.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
@@ -233,6 +234,7 @@ void TestFireError()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestFireError();
 	if (failures != 0) {

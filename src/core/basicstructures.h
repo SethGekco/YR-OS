@@ -105,6 +105,10 @@ Point2D operator+(Point2D const & left, Point2D const & right);
 // light and an infantry's offsets are measured with it).
 Vector3D<int> operator-(Vector3D<int> const & left, Vector3D<int> const & right);
 
+// The sum of two coordinates, component by component (the chronosphere's
+// animation is placed with it).
+Vector3D<int> operator+(Vector3D<int> const & left, Vector3D<int> const & right);
+
 // (?) The length of a Point2D as the game's table square root, truncated;
 // named by behavior (YRpp's Vector2D::Magnitude returns a double).
 int Magnitude(Point2D const & point);

@@ -15,6 +15,7 @@
 // to AnimTypeClass's array; the blasts (Explode, verified in w12n_rocket)
 // have a warhead per kind.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircraftclass.h"
 #include "aircraft/aircrafttrackerclass.h"
@@ -493,6 +494,7 @@ void TestMove(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	anims = AnimClass::Array.Count;
 	destroyed = DestroyedObjects.Count;

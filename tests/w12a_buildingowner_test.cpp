@@ -10,6 +10,7 @@
 // seen as the announcement waiting in the announcer's queues (a stream
 // without a device: nothing plays).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "convert/colorscheme.h"
 #include "audio/audiostream.h"
@@ -758,6 +759,7 @@ void TestLinks()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	// ColorScheme::Array[0], a scheme without a light convert: what

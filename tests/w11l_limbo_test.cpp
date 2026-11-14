@@ -12,6 +12,7 @@
 // converted CellClass::DamageWall (0x480CB0, separately verified): a hit of
 // 200 on a wall of Strength 100 always takes one stage.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
@@ -363,6 +364,7 @@ void Test_ActiveGate()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	Test_Inactive();

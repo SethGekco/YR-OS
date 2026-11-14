@@ -35,6 +35,29 @@ public:
 	// Forgets the owner and clears its ElectricBolt back-pointer.
 	void ClearOwner();
 
+	// (?) Draws the bolt from `from` to `to` in the display palette's
+	// colour `colorIndex` (with two lines beside it). Not converted yet:
+	// DrawAll calls it.
+	void Draw(CoordStruct from, CoordStruct to, int colorIndex);
+
+	// (YRpp: DrawAll, named in a comment) Every bolt, from the last: a
+	// bolt with an owner starts at the owner's firing position for
+	// WeaponSlot (GetFLH over a zero base) unless that is the no-position
+	// value (0, 0, 0). A bolt with Lifetime left is drawn (Draw, colour 5
+	// when AlternateColor, else 10) when its two ends on screen
+	// (TacticalClass::CoordsToClient) have a part inside the view
+	// (Line_In_Bounds with DSurface::ViewBounds), and its Random counts
+	// one more either way. Lifetime is halved; a bolt left with none
+	// leaves the list and is deleted (the owner forgets it). The tactical
+	// view's Render calls it.
+	static void DrawAll();
+
+	// (YRpp: DeleteAll, named in a comment) Deletes every bolt in the list
+	// (each owner forgets its bolt; null entries are passed over), then
+	// empties the list and frees its storage (DynamicVectorClass::Clear in
+	// line). Called when a scenario is cleared (0x534450).
+	static void DeleteAll();
+
 	CoordStruct Point1{};          // +0x00
 	CoordStruct Point2{};          // +0x0C
 	int unknown_18 = 0;            // +0x18  YRpp: unknown_18 (duration?)

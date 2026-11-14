@@ -1,6 +1,9 @@
 #pragma once
 
+#include "platform/windowops.h"
 #include "runtime/structures.h"
+
+#include <cstdint>
 #include "runtime/vectorclass.h"
 
 // The game's window helpers YRpp gathers as UI (YRpp UI.h, all static;
@@ -61,6 +64,77 @@ public:
 	// 0xB2), then repaints `dialog` (UpdateWindow). Named by behavior. A
 	// __fastcall (`dialog` in ECX, `text` in EDX).
 	static void SetDialogStatus(void * dialog, WideChar const * text);
+
+	// (?) The dialog on top of the dialog stack (TopDialog), null when none
+	// is open. Named by behavior.
+	static void * GetTopDialog();
+
+	// Opens the modeless dialog whose template is the resource `name` (an
+	// integer id: only its low word counts) of type 5 (RT_DIALOG), owned by
+	// the game window, its messages to `proc`; the dialog's lParam on
+	// WM_INITDIALOG points at the id (a word; the word after it is left as
+	// the stack had it in the original, 0 here) followed by `param`. The
+	// dialog is pushed on the dialog stack with the id as its value, added
+	// to ModelessDialogs and becomes TopDialog. Null, the stack as it was,
+	// when the template is not found or the dialog is not made. A
+	// __fastcall (`name` in ECX, `proc` in EDX).
+	static void * BeginDialog(char const * name, Platform::DialogProc proc, int param);
+
+	// Closes `window`: the input manager runs the message pump (the same
+	// deliberate guard as FocusOnWindow), the owner-draw code fades the
+	// dialog out (0x608070, a seam) and the window is destroyed. When it is
+	// on the dialog stack it is taken off (the entries above it move down,
+	// the freed top entry is cleared), and the dialog now on top, or the
+	// game window when none is left, is brought to the front and given the
+	// focus (TopDialog and TopDialogValue follow; null and 0 for the game
+	// window). A __fastcall.
+	static void EndDialog(void * window);
+
+	// (?) Opens the status dialog (template 0xF0) the long operations show
+	// (TXT_LOADING, TXT_SAVING_GAME): `text` goes to its control 0x5B0 as
+	// the lParam of message 0x4B2; with `button`, the control 0x5C0 gets
+	// that text the same way and is enabled and shown (SW_SHOW). The
+	// dialog's own value (DWL_USER) is `cancelled`, which the button sets
+	// (StatusDialogProc). The dialog, null when none was made (nothing
+	// else done then). A __fastcall (`text` in ECX, `button` in EDX).
+	// Named by behavior.
+	static void * BeginStatusDialog(WideChar const * text, WideChar const * button, bool * cancelled);
+
+	// (?) The status dialog's procedure (0x6232B0, a __stdcall DLGPROC not
+	// in the ledger): StandardWndProc's answer when it is not 0; else on
+	// WM_COMMAND (0x111) from the button (0x5C0) the input manager gets
+	// Escape (0x1B) and the flag the dialog's value points at is set, both
+	// only when there is a flag; 0. Deliberate guard: no input manager
+	// (the original calls through null) skips the key. Named by behavior.
+	static std::intptr_t StatusDialogProc(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+	// The dialogs' common message handling (YRpp UI::StandardWndProc), not
+	// converted: nonzero when it handled the message.
+	static std::intptr_t StandardWndProc(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
+	// (?) The dialog under `window` on the dialog stack: the stack is
+	// searched from the top down, and the first entry holding `window`
+	// above the bottom answers the window of the entry below it; null when
+	// `window` is not there or only at the bottom. A __fastcall. Named by
+	// behavior.
+	static void * GetDialogBelow(void * window);
+
+	// (?) One open dialog of the dialog stack the dialog code keeps (the
+	// window pushed by 0x775700, popped by 0x7757E0): its window and the
+	// value given with it.
+	struct DialogStackEntry
+	{
+		void * Window = nullptr; // +0x00
+		int Value = 0;           // +0x04
+	};
+
+	// (?) The dialog stack, bottom first, DialogCount entries in use; 66
+	// fit before the next of the executable's globals (0xB72F3C). The
+	// window last pushed or uncovered is TopDialog. Named by behavior.
+	static DialogStackEntry DialogStack[66]; // 0xB72D28
+	static int DialogCount;                  // 0xB72F50
+	static void * TopDialog;                 // 0xB72F44
+	static int TopDialogValue;               // 0xB72F48  (?) the value pushed with TopDialog
 
 	// (?) The modeless dialogs the message pump (0x5D4D50) offers each
 	// message to (IsDialogMessageA). Named by behavior.

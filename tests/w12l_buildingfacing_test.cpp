@@ -12,6 +12,7 @@
 // Location; the building stands at X 0xFF80 so that its X's high half is
 // 0 and a target 256 leptons east has 1 there.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -154,6 +155,7 @@ void TestFacing()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestFacing();
 	if (failures != 0) {

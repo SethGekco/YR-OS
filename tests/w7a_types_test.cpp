@@ -12,6 +12,7 @@
 // a balance of 100 = 475; 3 bales worth 25 = 75, times 1.25 = 93.75, plus
 // 7 = 100.75, truncated 100.
 #include "aircrafttype/aircrafttypeclass.h"
+#include "w12a_typerules.h"
 #include "animtype/animtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
@@ -231,6 +232,7 @@ void TestAvailableMoney()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestIsoTile();
 	TestSpawnAtMapCoords();
 	TestAvailableMoney();

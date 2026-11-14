@@ -107,7 +107,8 @@ int Platform_OleInitializeCount();
 // message goes to the end of this thread's posted-message queue
 // (PostQuitMessage posts WM_QUIT, 0x12, its code as wParam, to no window).
 // PostMessage answers 1 (TRUE). Nothing takes messages off the queue but
-// the tests (the message pump's queue reader, 0x53E770, is not converted).
+// the tests (the message pump's queue reader, Peek_Message 0x53E770,
+// converted in wave 15a, asks Platform::Peek_Window_Message instead).
 struct Platform_PostedMessage
 {
 	void * Window;

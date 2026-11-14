@@ -385,3 +385,77 @@ void TiberiumClass::FreeAllGrowthLogic()
 		FreeLogic(Array.Items[i]->GrowthLogic); // +0x10C
 	}
 }
+
+#include "animtype/animtypeclass.h"
+#include "ini/iniclass.h"
+#include "overlaytype/overlaytypeclass.h"
+
+#include <cstring>
+
+// gamemd 0x721A50 TiberiumClass::LoadFromINI(CCINIClass *)
+bool TiberiumClass::LoadFromINI(INIClass * ini)
+{
+	ini->Reset(); // 0x526B00
+	if (!AbstractTypeClass::LoadFromINI(ini)) { // 0x410A60
+		return false;
+	}
+	char const * const section = ID; // +0x24
+	Spread = ini->ReadInteger(section, "Spread", Spread);                              // +0x9C
+	SpreadPercentage = ini->ReadDouble(section, "SpreadPercentage", SpreadPercentage); // +0xA0
+	Growth = ini->ReadInteger(section, "Growth", Growth);                              // +0xA8
+	GrowthPercentage = ini->ReadDouble(section, "GrowthPercentage", GrowthPercentage); // +0xB0
+	Value = ini->ReadInteger(section, "Value", Value);                                 // +0xB8
+	Power = ini->ReadInteger(section, "Power", Power);                                 // +0xBC
+	Color = ini->ReadColorString(section, "Color", Color);                             // +0xC0; 0x474A90
+
+	// Debris (+0xC4): with a value, a new list of the animations named
+	// (strtok over ",", AnimTypeClass::FindOrAllocate, the unknown ones
+	// passed over, an empty name ends it); without one, a copy of the list
+	// itself; either copy (0x5255F0) is assigned back (0x525060 and the
+	// counts). Not modelled: the TypeList's word at +0x18 (+0xDC), copied
+	// from the temporary's (unset).
+	char name[0x80];
+	if (ini->ReadString(section, "Debris", "", name, sizeof(name)) != 0) { // 0x889F64
+		DynamicVectorClass<AnimTypeClass *> list(0, nullptr); // 0x525250
+		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
+			token = std::strtok(nullptr, ",")) {
+			AnimTypeClass * const type = AnimTypeClass::FindOrAllocate(token); // 0x428B80
+			if (type != nullptr) {
+				list.AddItem(type); // 0x5253B0
+			}
+		}
+		Debris = DynamicVectorClass<AnimTypeClass *>(list);
+	} else {
+		Debris = DynamicVectorClass<AnimTypeClass *>(Debris);
+	}
+
+	// The overlay types are read from OverlayTypeClass::Array's items
+	// (0xA83D84) unchecked. Deliberate change: an index past the count
+	// gives null here.
+	auto const overlay = [](int index) -> OverlayTypeClass * {
+		return index < OverlayTypeClass::Array.Count ? OverlayTypeClass::Array.Items[index] : nullptr;
+	};
+	// A jump table on Image + 1 (0x721CF8).
+	switch (ini->ReadInteger(section, "Image", -1)) {
+	case -1:
+		return true;
+	case 2:
+		Image = overlay(27);  // +0xE0 (Items +0x6C)
+		NumFrames = 12;       // +0xE4
+		NumImages = 12;       // +0xE8
+		return true;
+	case 3:
+		Image = overlay(127); // Items +0x1FC
+		break;
+	case 4:
+		Image = overlay(147); // Items +0x24C
+		break;
+	default:
+		Image = overlay(102); // Items +0x198
+		break;
+	}
+	NumSlopes = 8;            // +0xEC
+	NumFrames = 12;
+	NumImages = 12;
+	return true;
+}

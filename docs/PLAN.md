@@ -3126,6 +3126,90 @@ code bytes, and 738 tests.
   0x737C90 and TryToDeploy 0x7393C0; Read_General, Read_CombatDamage and
   Read_AI.
 
+## Decisions of wave 15a (2026-11-14)
+
+Three subsystem agents at once, each on its own files: foundation (153
+functions, 85 of them real and 68 vector claims, 27,023 bytes,
+`tests/w15a_*`), rules (195, 67,808 bytes, `tests/w15r_*`) and render (78,
+28,712 bytes, `tests/w15g_*`). Pending seams went from 22 to 28. The ledger
+stands at 11,893 converted or verified functions, 49.4% of code bytes, and
+778 tests.
+
+- Foundation: SuperClass::Launch 0x6CC390 (6,835 bytes) with Create_Paradrop
+  and Create_Air_Reinforcement; Game::ChangeVideoMode 0x560BF0; Peek_Message
+  with the SessionIpb recorder and the audio buffer cursor; the multiplayer
+  debug display with IPXManagerClass; WinsockInterfaceClass close and
+  destructor; the LoadOptionsClass slots and SavegameInformation (0x3F4
+  bytes, YRpp layout); UI BeginDialog, EndDialog and the status dialog;
+  TechnoClass and BuildingClass click actions and voices; EvadeClass::Do;
+  the BitFont and RadSite destructors; the ObjectClass stub slots;
+  IndexClass Search_For_Node; every vector instantiation `tools/vectors.py`
+  could claim.
+- Rules: RulesClass Read_General (18,793 bytes), Read_CombatDamage, Read_AI,
+  Read_CrateRules, Read_Sides and Read_Movies with the TypeList readers;
+  about forty INIClass Read / Write helpers; the TechnoType, InfantryType,
+  BuildingType, AircraftType, UnitType, HouseType, VoxelAnimType,
+  TerrainType, ParticleType, ParticleSystemType, WarheadType and WeaponType
+  constructors, destructors, LoadFromINI, Load and Save that were on the
+  frontier.
+- Render: SidebarClass Draw and BlitSidebar, TabClass Draw with the tab
+  data, SelectClass::Action; PowerClass Draw and Update; the radar picture
+  maker 0x6547C0, RTacticalClass::Action and the radar state;
+  OverlayClass::Mark; the AlphaShape drawing; EBolt and LaserDraw DrawAll /
+  DeleteAll; the TacticalClass scroll, view and band scan functions; the
+  dirty-area vectors.
+- Modelling: the list save / load loops live in `types/savedlists.h`
+  (TypeList is not modelled; its markers sit on DynamicVectorClass
+  instantiations, the stack-word reuse is `SavedLists::Reader`); every
+  derived type Load runs its no-init constructor after the base Load, now
+  also in the ParticleType, TerrainType, OverlayType and AnimType Loads;
+  TechnoTypeClass and its descendants have no Pack_Image yet, so their own
+  fields do not travel in a saved image (MERGE); 0x884B8C, 0x884B8D and
+  0x884B8F alias Map+0x53A4, +0x53A5 and +0x53A7 (MERGE); YRpp's PowerOutput
+  and PowerDrain names are swapped against what the fields hold; the radar
+  scale is chopped x87 arithmetic through `fpu.h`; 0x559E7B is the tail of
+  0x559E40 and carries a second marker; Savegame_Magic and hInstance are
+  written in `game/globals.cpp`.
+- Deliberate changes, each commented: GetFileEntry answers false for a null
+  find record and cuts Filename at 31 characters (the original's strcpy runs
+  into TechLevel); UI::EndDialog and StatusDialogProc skip a missing input
+  manager; the unwritten WM_INITDIALOG word is 0; out of range INI writes
+  give empty text; a missing ReadCoordinates piece is 0; unbounded swprintf
+  calls are cut at their buffers.
+- Quirks kept: TechnoType's no-init constructor drops both particle system
+  lists right after Load read them (a loaded type ends with empty lists);
+  PrismSupportModifier, CMislAcceleration and EngineerCaptureLevel are read
+  twice; the terrain destructor forgets Image; InfantryType Save writes
+  nothing for a null Sequence; WriteCategory skips 0 and WriteSound compares
+  the low byte; TabClass Draw clears IsDrawn only on buttons with a shape;
+  SidebarClass::Draw recomputes the row count for every row; the observer
+  clock stops at 99:59:59.
+- Test rules: tests that run GScreenClass::Render now reach the real tab
+  layer and use `tests/w15g_tabstage.h`; SuperClass::Launch effects are
+  checked through `tests/w15a_launchprobe.h`; Pause and LoadMission read
+  PausedLevels unchecked, so tests set it and WWMouseClass::Instance; dialog
+  tests go through the window handlers with handlers on 0x608070 and
+  0x622B50; tests that keep AircraftTypeClass need `RulesClass::Instance`
+  (RulesToTheEnd).
+- Shims next, as for DirectDraw, the registry and Winsock: saving and
+  loading (0x67CEF0, 0x67E440, SavegameInformation Read / Write) go through
+  a COM structured-storage and compressor-stream shim in `src/platform/`;
+  PlayMovie 0x5BED40, InitMovieHandle 0x5C07D0 and 0x5BF390 through a
+  binkw32 shim, with the game's own VQA player code converted.
+- Owed to the next pass: UnitClass ReceiveDamage 0x737C90 and IsCellOccupied
+  0x73F0A0 (all callees converted), TryToDeploy 0x7393C0, Mission_Hunt
+  0x73EFC0, TechnoClass::Save 0x70C250, the FootClass path 0x4DC8C0; the
+  ChangeVideoMode seams 0x4A42F0, 0x533FD0, 0x7B8730, 0x4A8960, 0x60C4A0,
+  0x4BA770 and 0x6D03A0; 0x608070 and 0x622B50; RadarClass Draw 0x653100 and
+  Update 0x653850, StripClass::Draw 0x6A9540, EBolt::Draw 0x4C1F20,
+  TacticalClass::Render 0x6D3D10; the render forwarders 0x47C060, 0x4CA170,
+  0x4FB840, 0x5353D0, 0x639DA0, 0x4AAE90 and 0x4AB9B0; OwnerDraw 0x60A5B0
+  after 0x602490 to 0x603870; BuildingTypeClass::Load 0x465010;
+  TechnoTypeClass::LoadFromINI 0x712170 (16 KB) then the Infantry and
+  Aircraft LoadFromINI; the HouseType destructor 0x512760;
+  SessionClass::MultiplayerObserver +0x300; the marker name of 0x5255F0
+  (TypeList<Anim>'s copy constructor).
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

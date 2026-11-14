@@ -20,6 +20,31 @@ void AlphaShapeClass::PointerExpired(AbstractClass * object, bool removed)
 	}
 }
 
+namespace {
+
+// Not a game function: the blend table's construction, inlined in both
+// constructors and in DeleteOrphans. Once (the flag at 0x89A134): the high
+// byte times the low byte over 127, clamped. (The original's sign fix-ups
+// never fire for these indices.)
+void BuildBlendTable()
+{
+	if (AlphaShapeClass::BlendTableBuilt) {
+		return;
+	}
+	AlphaShapeClass::BlendTableBuilt = true;
+	for (int index = 0; index < 0x10000; ++index) {
+		int value = ((index >> 8) * (index & 0xFF)) / 0x7F;
+		if (value < 0) {
+			value = 0;
+		} else if (value > 0xFF) {
+			value = 0xFF;
+		}
+		AlphaShapeClass::BlendTable[index] = static_cast<unsigned char>(value);
+	}
+}
+
+} // namespace
+
 // gamemd 0x420960 AlphaShapeClass::AlphaShapeClass(ObjectClass*, int, int)
 AlphaShapeClass::AlphaShapeClass(ObjectClass * object, int x, int y)
 	: AttachedTo(object)
@@ -34,20 +59,17 @@ AlphaShapeClass::AlphaShapeClass(ObjectClass * object, int x, int y)
 	Rect.Height = image->Height;
 	Array.AddItem(this); // both inlined in the original
 	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this);
-	if (!BlendTableBuilt) {
-		BlendTableBuilt = true;
-		for (int index = 0; index < 0x10000; ++index) {
-			// The high byte times the low byte over 127, clamped. (The
-			// original's sign fix-ups never fire for these indices.)
-			int value = ((index >> 8) * (index & 0xFF)) / 0x7F;
-			if (value < 0) {
-				value = 0;
-			} else if (value > 0xFF) {
-				value = 0xFF;
-			}
-			BlendTable[index] = static_cast<unsigned char>(value);
-		}
-	}
+	BuildBlendTable();
+}
+
+// gamemd 0x420AF0 AlphaShapeClass::AlphaShapeClass()
+AlphaShapeClass::AlphaShapeClass()
+{
+	// AbstractClass's no-ID constructor (0x410170) has run; +0x24 to +0x3C
+	// are zero by their initializers. Both appends are AddItem inlined.
+	Array.AddItem(this); // 0x88A0F0
+	PointerExpiredNotification::NotifyInvalidObject.Array.AddItem(this); // 0xB0F720
+	BuildBlendTable();
 }
 
 // gamemd 0x420D40 AlphaShapeClass::GetClassID(ClassID *) const
@@ -135,6 +157,178 @@ void AlphaShapeClass::Unpack_Image(unsigned char const * image)
 	Rect.Height = static_cast<int>(Get32(image, 0x34));
 	AlphaImage = FromId<SHPStruct>(Get32(image, 0x38));
 	IsObjectGone = image[0x3C] != 0;
+}
+
+#include "drawing/drawing.h"
+#include "graphics/abuffer.h"
+#include "graphics/surface.h"
+#include "tactical/tacticalclass.h"
+
+#include <algorithm>
+
+char const AlphaShapeClass::CellMask[30 * 60 + 1] =
+	"                                                            "
+	"                            ####                            "
+	"                          ########                          "
+	"                        ############                        "
+	"                      ################                      "
+	"                    ####################                    "
+	"                  ########################                  "
+	"                ############################                "
+	"              ################################              "
+	"            ####################################            "
+	"          ########################################          "
+	"        ############################################        "
+	"      ################################################      "
+	"    ####################################################    "
+	"  ########################################################  "
+	"############################################################"
+	"  ########################################################  "
+	"    ####################################################    "
+	"      ################################################      "
+	"        ############################################        "
+	"          ########################################          "
+	"            ####################################            "
+	"              ################################              "
+	"                ############################                "
+	"                  ########################                  "
+	"                    ####################                    "
+	"                      ################                      "
+	"                        ############                        "
+	"                          ########                          "
+	"                            ####                            ";
+
+// gamemd 0x420E90 AlphaShapeClass::DeleteOrphans() (?)
+void AlphaShapeClass::DeleteOrphans()
+{
+	int count = Array.Count; // 0x88A100, read before the table is built
+	BuildBlendTable();
+	while (--count >= 0) {
+		AlphaShapeClass * const shape = Array.Items[count]; // 0x88A0F4
+		// The flag is read before the null test, so the test never decides
+		// anything.
+		if (shape->IsObjectGone) { // +0x3C
+			delete shape; // slot 8 (+0x20), the deleting destructor (leaves Array)
+		}
+	}
+}
+
+namespace {
+
+// Not a game function: where a shape's rectangle is on the screen, the
+// view's offset (TacticalClass::TacticalPos, 0x887324 +0xB0) taken off and
+// the view's corner (DSurface::ViewBounds, 0x886FA0) added, as both
+// drawers compute it.
+RectangleStruct OnScreen(AlphaShapeClass const & shape)
+{
+	RectangleStruct screen = shape.Rect; // +0x28
+	screen.X = screen.X - TacticalClass::Instance->TacticalPos.X + DSurface::ViewBounds.X;
+	screen.Y = screen.Y - TacticalClass::Instance->TacticalPos.Y + DSurface::ViewBounds.Y;
+	return screen;
+}
+
+// Not a game function: one buffer word blended, the table entry of (image
+// byte << 8) + the word, zero-extended back. A word above 0xFF would index
+// past the table's 64K in the executable (the buffer is filled with 0x7F
+// and only ever holds blended bytes); here the index keeps its low 16 bits.
+void Blend(unsigned short * word, unsigned char alpha)
+{
+	unsigned const index = ((static_cast<unsigned>(alpha) << 8) + *word) & 0xFFFFu;
+	*word = AlphaShapeClass::BlendTable[index]; // 0x88A118
+}
+
+} // namespace
+
+// The executable has two copies of each drawer's row loop: the one taken
+// when the last word the rectangle reaches (plus two) is before BufferTail
+// never wraps, the other wraps the pointer back by BufferSize after every
+// word and every row. The test only picks the copy whose wraps cannot fire,
+// so one loop with the wrap (ABuffer::AdjustPointer) does the same.
+
+// gamemd 0x420F40 AlphaShapeClass::DrawIntoCell(Point2D const &, RectangleStruct const &) (?)
+void AlphaShapeClass::DrawIntoCell(Point2D const & where, RectangleStruct const & bounds)
+{
+	for (int index = 0; index < Array.Count; ++index) { // 0x88A100
+		AlphaShapeClass * const shape = Array.Items[index];
+		if (shape->IsObjectGone) { // +0x3C
+			continue;
+		}
+		RectangleStruct const screen = OnScreen(*shape);
+		RectangleStruct visible{};
+		Drawing::Intersect(&visible, screen, bounds, nullptr, nullptr); // 0x421B60
+		RectangleStruct cut{};
+		Drawing::Intersect(&cut, visible, RectangleStruct{where.X, where.Y, 60, 30}, nullptr, nullptr);
+		if (cut.Width <= 0 || cut.Height <= 0) {
+			continue;
+		}
+		int maskAt = (cut.Y - where.Y) * 60 + (cut.X - where.X); // into 0x7E2B20
+		SHPStruct * const image = shape->AlphaImage; // +0x38, not tested for null
+		RectangleStruct frame{};
+		image->GetFrameBounds(&frame, 0); // 0x69E7E0
+		int const top = std::max(cut.Y, screen.Y + frame.Y);
+		int const bottom = std::min(cut.Y + cut.Height, screen.Y + frame.Y + frame.Height);
+		int const left = std::max(cut.X, screen.X + frame.X);
+		int const right = std::min(cut.X + cut.Width, screen.X + frame.X + frame.Width);
+		ABuffer * const buffer = ABuffer::Instance; // 0x87E8A4
+		int const destSkip = buffer->Width - right + left; // +0x28
+		int const maskSkip = 60 - cut.Width;
+		int const sourceSkip = frame.Width - (right - left);
+		unsigned char const * const pixels = image->GetPixels(0); // 0x69E740
+		// Quirk: the column is the cut's, the view's x not taken off.
+		auto * word = static_cast<unsigned short *>(buffer->GetBuffer(left, top - DSurface::ViewBounds.Y)); // 0x4114B0
+		int sourceAt = frame.Width * (top - screen.Y - frame.Y) + (left - screen.X - frame.X);
+		for (int rows = bottom - top; rows > 0; --rows) {
+			for (int column = left; column < right; ++column) {
+				unsigned char const alpha = pixels[sourceAt++];
+				if (CellMask[maskAt++] != ' ') {
+					Blend(word, alpha);
+				}
+				word = buffer->AdjustPointer(word + 1);
+			}
+			sourceAt += sourceSkip;
+			maskAt += maskSkip;
+			word = buffer->AdjustPointer(word + destSkip);
+		}
+	}
+}
+
+// gamemd 0x421350 AlphaShapeClass::DrawIntoArea(RectangleStruct const &) (?)
+void AlphaShapeClass::DrawIntoArea(RectangleStruct const & area)
+{
+	for (int index = 0; index < Array.Count; ++index) { // 0x88A100
+		AlphaShapeClass * const shape = Array.Items[index];
+		RectangleStruct const screen = OnScreen(*shape);
+		RectangleStruct cut{};
+		Drawing::Intersect(&cut, screen, area, nullptr, nullptr); // 0x421B60
+		if (cut.Width <= 0 || cut.Height <= 0) {
+			continue;
+		}
+		if (shape->AlphaImage == nullptr) { // +0x38
+			shape->AlphaImage = shape->AttachedTo->GetType()->AlphaImage; // +0x24; slot 34 (+0x88); +0xAC
+		}
+		SHPStruct * const image = shape->AlphaImage;
+		RectangleStruct frame{};
+		image->GetFrameBounds(&frame, 0); // 0x69E7E0
+		int const top = std::max(cut.Y, screen.Y + frame.Y);
+		int const bottom = std::min(area.Y + area.Height, screen.Y + frame.Y + frame.Height);
+		int const left = std::max(cut.X, screen.X + frame.X);
+		int const right = std::min(area.X + area.Width, screen.X + frame.X + frame.Width);
+		ABuffer * const buffer = ABuffer::Instance; // 0x87E8A4
+		int const destSkip = buffer->Width - right + left; // +0x28
+		int const sourceSkip = frame.Width - (right - left);
+		unsigned char const * const pixels = image->GetPixels(0); // 0x69E740
+		auto * word = static_cast<unsigned short *>(
+			buffer->GetBuffer(left - DSurface::ViewBounds.X, top - DSurface::ViewBounds.Y)); // 0x4114B0
+		int sourceAt = frame.Width * (top - screen.Y - frame.Y) + (left - screen.X - frame.X);
+		for (int rows = bottom - top; rows > 0; --rows) {
+			for (int column = left; column < right; ++column) {
+				Blend(word, pixels[sourceAt++]);
+				word = buffer->AdjustPointer(word + 1);
+			}
+			sourceAt += sourceSkip;
+			word = buffer->AdjustPointer(word + destSkip);
+		}
+	}
 }
 
 #include "runtime/vectorclass.h"

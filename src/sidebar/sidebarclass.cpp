@@ -14,6 +14,7 @@
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "audio/voxclass.h"
+#include "graphics/sidebarpalette.h"
 #include "graphics/surface.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
@@ -125,11 +126,6 @@ void TabClass::PingMissionTimer()
 	MapClass::Instance.RedrawSidebar(0);
 }
 
-// pending 0x6D0A20 TabClass::Draw(bool)
-void TabClass::Draw(bool full)
-{
-	Pending::Call<void>(0x6D0A20, this, full);
-}
 
 // gamemd 0x6A5F20 SidebarClass::OnTechnoDestroyed(TechnoClass*)
 void SidebarClass::OnTechnoDestroyed(TechnoClass * techno)
@@ -230,7 +226,10 @@ ShapeButtonClass SidebarClass::TabButtons[4];      // 0xB07C48
 int SidebarClass::StripTop = 0;                     // 0xB0B4F8
 int SidebarClass::ObserverRowCount = 0;             // 0x884CF8
 int Unsorted::WSDialogCount = 0;                    // 0xA8ED8C
-int SidebarClass::unknown_B0B478 = 0;               // 0xB0B478
+void * SidebarClass::unknown_B0B474 = nullptr;      // 0xB0B474
+void * SidebarClass::unknown_B0B478 = nullptr;      // 0xB0B478
+void * SidebarClass::unknown_B0B47C = nullptr;      // 0xB0B47C
+void * SidebarClass::unknown_B0B480 = nullptr;      // 0xB0B480
 bool SidebarClass::CameosChanged = false;           // 0x884B8F
 bool SidebarClass::ActiveStripChanged = false;      // 0xB0B518
 WideChar SidebarClass::TooltipBuffer[0x42] = {};    // 0xB07BC4
@@ -567,7 +566,7 @@ bool SidebarClass::AddCameo(AbstractType kind, int index)
 	strip.AddCameo(kind, index); // 0x6A8710
 	strip.NeedsRedraw = true; // +0x3C
 	CameosChanged = true;     // 0x884B8F
-	if (FirstTabWithCameos(*this) == -1 && unknown_B0B478 != 0) { // 0xB0B478
+	if (FirstTabWithCameos(*this) == -1 && unknown_B0B478 != nullptr) { // 0xB0B478
 		unknown_5398 = 1; // +0x5398
 		unknown_5394 = 0; // +0x5394
 	}
@@ -826,6 +825,49 @@ bool TabClass::Activate(int control)
 	return changed;
 }
 
+SHPStruct * TabClass::CommandButtonShapes[25] = {}; // 0xB0C148
+int TabClass::CommandButtonY = 0;                    // 0xB0CC24
+int TabClass::CommandButtonStep = 0;                 // 0xB0CC38
+
+// gamemd 0x6D0FD0 TabClass::LayoutCommandButtons() (?)
+void TabClass::LayoutCommandButtons()
+{
+	(void)this;
+	for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+		button.SetShape(nullptr, 0, 0); // 0x69DE00
+	}
+	RectangleStruct const & bar = *unknown_B0FC64;    // 0xB0FC64
+	int const barRight = bar.Width + bar.X;
+	for (int i = 0; i < ShapeButtonClass::SlotCount; ++i) {
+		int const slot = ShapeButtonClass::ButtonSlots[i]; // 0xB0CB78
+		if (slot < 0 || slot >= 25) {
+			continue;
+		}
+		ShapeButtonClass & button = ShapeButtonClass::Buttons[slot];
+		RectangleStruct const & cell = *unknown_B0FC68; // 0xB0FC68
+		int const x = slot * CommandButtonStep + cell.X;
+		if (cell.Width + x > barRight) {
+			continue;
+		}
+		button.ID = i + 0xD6;                     // +0x24
+		button.Drawer = FileSystem::SIDEBAR_PAL;  // +0x50; 0x87F6CC
+		button.IsOn = false;                      // +0x2D
+		button.ToggleType = 0;                    // +0x30
+		button.Flags = 5;                         // +0x20
+		button.SetPosition(x, CommandButtonY);    // slot 25
+		button.SetShape(CommandButtonShapes[i], 0, 0); // slot 34
+	}
+	if (ShapeButtonClass * const planning = CommandButton(PlanningModeIndex)) { // 0xB0CC1C
+		planning->ToggleType = 1;  // +0x30
+		planning->UseFlash = true; // +0x40
+	}
+	for (int index = Team01Index; index <= Team03Index; ++index) { // 0xB0CC20, 0xB0CD28
+		if (ShapeButtonClass * const team = CommandButton(index)) {
+			team->Flags = 0x55;
+		}
+	}
+}
+
 // gamemd 0x6D1200 TabClass::AddCommandButtons() (?)
 void TabClass::AddCommandButtons()
 {
@@ -903,13 +945,370 @@ void SelectClass::OnMouseLeave()
 	SidebarClass::ActiveStripChanged = true;
 }
 
-// pending 0x6AAD00 SelectClass::Action(unsigned, unsigned *, KeyModifier)
-bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
+#include "game/gameoptionsclass.h"
+#include "platform/windowops.h"
+#include "ui/wwmouseclass.h"
+
+// gamemd 0x6A70E0 SidebarClass::BlitSidebar(bool)
+// From the disassembly (the pseudocode loses the stack rectangles).
+void SidebarClass::BlitSidebar(bool full)
 {
-	return Pending::Call<bool>(0x6AAD00, this, flags, key, modifier);
+	do {
+		if (!IsSidebarActive || !Game::IsActive || !Game::ScenarioStarted) { // +0x53A5; 0xA8E9A0; 0xA8ED5C
+			break;
+		}
+		// Without a handler the platform shim writes nothing; the corner
+		// is then (0, 0) here.
+		LTRBStruct client{0, 0, 0, 0};
+		Platform::Get_Client_Rect(Game::hWnd, &client); // 0x7E14C4; 0xB73550
+		Point2D corner{client.Left, client.Top};
+		Platform::Client_To_Screen(Game::hWnd, &corner); // 0x7E14B8
+		int const shift = GameOptionsClass::Instance.SidebarMode ? DSurface::ViewBounds.Width : 0; // 0xA8EB7C; 0x886FA8
+		// MERGE: the radar's rectangle is this object's (+0x120C).
+		RectangleStruct const & radar = RadarClass::Instance.unknown_rect_120C; // 0x8809F4
+		bool const radarEmpty = radar.X == InitialValues::g_b07dc8 && radar.Y == InitialValues::g_b07dcc // 0xB07DC8
+			&& radar.Width == InitialValues::g_b07dd0 && radar.Height == InitialValues::g_b07dd4;
+		Surface * const sidebar = DSurface::Sidebar;   // 0x887300
+		Surface * const primary = DSurface::Primary;   // 0x887308
+		int const width = DSurface::SidebarBounds.Width; // 0x886F98
+		if (!ActiveStripChanged && !full) { // 0xB0B518
+			ActiveStripChanged = false;
+			if (radarEmpty) {
+				if (!unknown_bool_53A8) { // +0x53A8
+					break;
+				}
+				WWMouseClass::Instance->func_3C(sidebar, true); // 0x887640; slot 15
+				RectangleStruct const to{corner.X + shift, corner.Y, width, 0x10};
+				RectangleStruct const from{0, 0, width, 0x10};
+				primary->CopyFromPart(&to, sidebar, &from, false, true); // slot 2
+				unknown_bool_53A8 = false;
+				MapClass::SidebarCursorPending = true; // 0xB0B519
+				break;
+			}
+		} else {
+			ActiveStripChanged = true;
+		}
+		WWMouseClass::Instance->func_3C(sidebar, true);
+		if (radarEmpty && !full) {
+			if (unknown_bool_53A8) {
+				RectangleStruct const to{corner.X + shift, corner.Y, width, 0x10};
+				RectangleStruct const from{0, 0, width, 0x10};
+				primary->CopyFromPart(&to, sidebar, &from, false, true);
+				unknown_bool_53A8 = false;
+			}
+			int const top = DSurface::SidebarBounds.Y; // 0x886F94
+			RectangleStruct const from{0, top, width, DSurface::SidebarBounds.Height}; // 0x886F9C
+			RectangleStruct const to{corner.X + shift, top + corner.Y, width, sidebar->GetHeight() - top}; // slot 32
+			primary->CopyFromPart(&to, sidebar, &from, false, true);
+		} else if (!ActiveStripChanged) {
+			RectangleStruct const to{shift + radar.X + corner.X, radar.Y + corner.Y, radar.Width, radar.Height};
+			primary->CopyFromPart(&to, sidebar, &radar, false, true);
+		} else {
+			RectangleStruct whole;
+			RectangleStruct const * const rect = sidebar->GetRect(&whole); // slot 30
+			RectangleStruct const from{0, 0, rect->Width, rect->Height};
+			RectangleStruct const to{corner.X + shift, corner.Y, rect->Width, rect->Height};
+			primary->CopyFromPart(&to, sidebar, &from, false, true);
+		}
+		MapClass::SidebarCursorPending = true;
+	} while (false);
+	ActiveStripChanged = false;
 }
 
+#include "abstract/abstractclass.h"
+#include "audio/vocclass.h"
+#include "event/eventclass.h"
 #include "factory/factoryclass.h"
+#include "pending/seams_render.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "super/superclass.h"
+
+namespace {
+
+// GUIBuildSound at full volume in the middle (0x750920 with panning
+// 0x2000, 1.0f and no controller), as every branch of the click plays it.
+void PlayBuildSound()
+{
+	VocClass::PlayGlobal(RulesClass::Instance->GUIBuildSound, 0x2000, 1.0f, nullptr); // 0x8871E0; +0x18C
+}
+
+// EventClass::OutList.Add, inlined after every event the click makes
+// (0xA802C8 count, 0xA802D0 tail, 0xA802D4 events, 0xA83A54 times): a full
+// queue drops the event.
+void Queue(EventClass const & event)
+{
+	EventClass::OutList.Add(event);
+}
+
+// The progress stage started anew at `rate` (inlined): its value is set
+// by the caller, the rate and the time left both `rate`, the timer
+// started this frame. Timer.Clock gets an uninitialized stack word in the
+// original; it carries no data and is left as it is.
+void StartProgress(StageClass & progress, int rate)
+{
+	progress.Rate = rate;                               // +0x14
+	progress.Timer.StartTime = Unsorted::CurrentFrame;  // +0x08; 0xA8ED84
+	progress.Timer.TimeLeft = rate;                     // +0x10
+}
+
+} // namespace
+
+// gamemd 0x6AAD00 SelectClass::Action(unsigned, unsigned *, KeyModifier)
+bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
+{
+	StripClass * const strip = Strip; // +0x2C
+	if (strip == nullptr) {
+		return true;
+	}
+	DisplayClass & display = DisplayClass::Instance; // the Map object 0x87F7E8
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	int const index = Slot + strip->TopRowIndex * 2; // +0x30, +0x44
+	// The original reads the slot's item before testing the index against
+	// the count; past the 75 cameos that read is outside the strip. The
+	// values matter only for an index below the count, so nothing is read
+	// for one past the array here.
+	bool const inStrip = index >= 0 && index < 75;
+	BuildType * const cameo = inStrip ? &strip->Cameos[index] : nullptr; // +0x58 + index * 0x34
+	int const itemIndex = inStrip ? cameo->ItemIndex : -1;                         // +0x58
+	AbstractType const kind = inStrip ? cameo->ItemType : AbstractType::None;      // +0x5C
+	int const buildCat = inStrip && cameo->IsAlt ? 1 : 0;                         // +0x60, read as a word
+	FactoryClass * const factory = inStrip ? cameo->CurrentFactory : nullptr;      // +0x64
+	display.UpdateCursor(0, false); // 0x5BDC80
+	bool const shift = (static_cast<int>(modifier) & 1) != 0;
+
+	do {
+		if (!inStrip || index >= strip->CameoCount) { // +0x54
+			flags = 0;
+			break;
+		}
+		if (kind == AbstractType::Special) { // 0x1F
+			if (itemIndex == -1) {
+				flags = 0;
+				break;
+			}
+			if ((flags & 8) != 0) {
+				flags &= ~8u;
+			}
+			if ((flags & 0x10) != 0) {
+				display.CurrentSWTypeIndex = -1; // +0x11B8
+			}
+			if ((flags & 1) == 0 || static_cast<unsigned>(player->Supers.Count) <= static_cast<unsigned>(itemIndex)) { // +0x264
+				break;
+			}
+			PlayBuildSound();
+			SuperClass * const super = player->Supers.Items[itemIndex]; // +0x258
+			if (!super->CanFire()) { // 0x6CC360
+				// 0x6CC070 is an empty function (library.tsv: dropped).
+				break;
+			}
+			if (player->Supers.Items[itemIndex]->Type->Action == 0) { // +0x28; +0xBC
+				// No targeting: fired at once, at cell (0, 0).
+				CellStruct const cell{0, 0};
+				Queue(EventClass(player->ArrayIndex, EventType::SpecialPlace,
+					player->Supers.Items[itemIndex]->Type->ArrayIndex, cell)); // +0x30; +0x98; 0x4C6B60
+				break;
+			}
+			display.CurrentBuilding = nullptr;              // +0x11A4
+			display.CurrentBuildingType = nullptr;          // +0x11A8
+			display.CurrentBuildingOwnerArrayIndex = -1;    // +0x11AC
+			display.SetActiveFoundation(nullptr);           // 0x4A8BF0
+			display.SetRepairMode(0);                       // 0x4AC8C0
+			display.SetSellMode(0);                         // 0x4AC660
+			display.PowerToggleMode = false;                // +0x11B2
+			display.PlanningMode = false;                   // +0x11B3
+			display.PlaceBeaconMode = false;                // +0x11B4
+			display.CurrentSWTypeIndex = itemIndex;         // +0x11B8
+			MapClass::UnselectAll();                        // 0x48DC90
+			VoxClass::Play("EVA_SelectTarget", -1, -1);     // 0x83FB78; 0x752700
+			break;
+		}
+
+		TechnoTypeClass * const type = TechnoTypeClass::GetByTypeAndIndex(kind, itemIndex); // 0x48DCD0
+		if (type == nullptr) {
+			flags = 0;
+			break;
+		}
+		int const naval = type->Naval ? 1 : 0; // +0xCCE
+		if ((flags & 8) != 0) {
+			flags &= ~8u;
+		}
+		if ((flags & 0x10) != 0) {
+			// A right click: hold, then cancel.
+			if (factory == nullptr) {
+				if (cameo->unknown_10 == 1) { // +0x68
+					cameo->unknown_10 = 2;
+					strip->NeedsRedraw = true; // +0x3C
+					MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+					PlayBuildSound();
+					VoxClass::Play("EVA_OnHold", -1, -1); // 0x83FB6C
+					Queue(EventClass(player->ArrayIndex, EventType::Suspend, static_cast<int>(kind), itemIndex, naval)); // 0x4C6970
+				}
+				FactoryClass * const primary = player->GetPrimaryFactory(kind, type->Naval, buildCat); // 0x500510
+				if (primary != nullptr && primary->IsQueued(type)) { // 0x4CA6B0
+					PlayBuildSound();
+					EventType const what = shift ? EventType::AbandonAll : EventType::Abandon; // 0x2E, 0x10
+					Queue(EventClass(player->ArrayIndex, what, static_cast<int>(kind), itemIndex, naval));
+				}
+			} else {
+				if (display.CurrentBuilding != nullptr && AbstractClass::AsTechno(display.CurrentBuilding) != nullptr) { // 0x40DD70
+					display.CurrentBuilding = nullptr;
+					display.CurrentBuildingType = nullptr;
+					display.CurrentBuildingOwnerArrayIndex = -1;
+					display.SetActiveFoundation(nullptr);
+				}
+				if (factory->Production.Rate == 0 || factory->IsSuspended) { // +0x38; +0x70
+					PlayBuildSound();
+					VoxClass::Play("EVA_Canceled", -1, -1); // 0x83FB8C
+					EventType const what = shift ? EventType::AbandonAll : EventType::Abandon;
+					Queue(EventClass(player->ArrayIndex, what, static_cast<int>(kind), itemIndex, naval));
+				} else {
+					PlayBuildSound();
+					VoxClass::Play("EVA_OnHold", -1, -1);
+					Queue(EventClass(player->ArrayIndex, EventType::Suspend, static_cast<int>(kind), itemIndex, naval));
+					// The strip of the button's own index on the global
+					// sidebar (0x880D68 + Index * 0xF94).
+					TabClass::Instance.Tabs[strip->Index].NeedsRedraw = true; // +0x38
+				}
+			}
+		}
+		if ((flags & 1) == 0) {
+			break;
+		}
+
+		if (factory != nullptr && (factory->Production.Rate == 0 || factory->IsSuspended)) {
+			// A left click on a held or finished item.
+			if (!factory->IsDone()) { // 0x4CA130
+				// Resume.
+				PlayBuildSound();
+				VoxClass::Play(kind == AbstractType::InfantryType ? "EVA_Training" : "EVA_Building", -1, -1); // 0x83FB48, 0x83FB38
+				TechnoTypeClass const * const again = TechnoTypeClass::GetByTypeAndIndex(cameo->ItemType, cameo->ItemIndex);
+				int const againNaval = again != nullptr && again->Naval ? 1 : 0;
+				player->FlagFactoryKind(kind, type->Naval, buildCat); // 0x5005B0
+				Queue(EventClass(player->ArrayIndex, EventType::Produce, static_cast<int>(cameo->ItemType), cameo->ItemIndex,
+					againNaval));
+				cameo->unknown_10 = 1;
+				int progress = 0;
+				if (cameo->CurrentFactory != nullptr) {
+					progress = cameo->CurrentFactory->GetProgress(); // 0x4CA120
+				}
+				// Quirk kept: unknown_10 was set to 1 just above, so the test
+				// always holds: a stage ahead of the factory is averaged.
+				if (cameo->unknown_10 == 1 && progress < cameo->Progress.Value) { // +0x6C
+					progress = (progress + cameo->Progress.Value) / 2;
+				}
+				cameo->Progress.Value = progress;
+				int const frames = factory->GetBuildTimeFrames() + 1; // 0x4C9FB0
+				StartProgress(cameo->Progress, frames);
+				strip->NeedsRedraw = true;
+				MapClass::Instance.RedrawSidebar(0);
+				SidebarClass::CameosChanged = true; // 0x884B8F
+				break;
+			}
+			TechnoClass * const object = factory->GetObject(); // 0x4CA160
+			if (object == nullptr) {
+				// Quirk kept: the display's word at +0x11B8 is set to 1, not
+				// to the item.
+				if (Seam::FactoryClass_GetSpecialItem(factory) != -1) { // 0x4CA170
+					display.CurrentSWTypeIndex = 1;
+				}
+				break;
+			}
+			PlayBuildSound();
+			BuildingClass * const builder = object->FindFactory(false, false); // slot 100
+			if (builder == nullptr) {
+				Queue(EventClass(object->GetOwningHouseIndex(), EventType::Abandon, static_cast<int>(kind), itemIndex, naval)); // slot 14
+				VoxClass::Play("EVA_UnableToComply", -1, -1); // 0x83FB58
+				break;
+			}
+			if (object->WhatAmI() == AbstractType::Building) { // slot 11
+				Seam::HouseClass_sub_4FB840(player, builder, object); // 0x4FB840
+				break;
+			}
+			CellStruct const cell{InitialValues::g_b07dd8, InitialValues::g_b07dda}; // 0xB07DD8
+			Queue(EventClass(object->GetOwningHouseIndex(), EventType::Place, kind, -1, naval, cell)); // 0x4C6AE0
+			break;
+		}
+
+		// A left click on an idle item: build it.
+		FactoryClass * const primary = player->GetPrimaryFactory(kind, type->Naval, buildCat); // 0x500510
+		TechnoTypeClass * const again = TechnoTypeClass::GetByTypeAndIndex(cameo->ItemType, cameo->ItemIndex);
+		int const againNaval = again != nullptr && again->Naval ? 1 : 0;
+		bool const atLimit = player->IsAtBuildLimit(again); // 0x50B370
+		bool busy;
+		if (primary != nullptr
+			&& ((primary->Production.Rate != 0 && !primary->IsSuspended) || primary->Object != nullptr // +0x38, +0x70, +0x58
+				|| primary->QueuedObjects.Count > 0)) { // +0x50
+			busy = true;
+			if (kind == AbstractType::BuildingType) {
+				VoxClass::Play("EVA_UnableToComply", -1, -1);
+				break;
+			}
+		} else {
+			busy = false;
+			if (!atLimit) {
+				VoxClass::Play(kind == AbstractType::InfantryType ? "EVA_Training" : "EVA_Building", -1, -1);
+			}
+		}
+		bool const flagged = player->IsFactoryKindFlagged(kind, type->Naval, buildCat); // 0x500700
+		bool flaggedNow = false;
+		if (!atLimit) {
+			PlayBuildSound();
+			if (primary == nullptr && !flagged) {
+				player->FlagFactoryKind(kind, type->Naval, buildCat);
+				flaggedNow = true;
+			}
+			Queue(EventClass(player->ArrayIndex, EventType::Produce, static_cast<int>(cameo->ItemType), cameo->ItemIndex,
+				againNaval));
+		}
+		if (!flaggedNow && flagged) {
+			break;
+		}
+		if (busy || atLimit) {
+			break;
+		}
+		cameo->unknown_10 = 1;
+		strip->NeedsRedraw = true;
+		MapClass::Instance.RedrawSidebar(0);
+		TechnoTypeClass * const built = TechnoTypeClass::GetByTypeAndIndex(kind, cameo->ItemIndex);
+		if (built == nullptr) {
+			break;
+		}
+		// The stage runs ahead of the factory: only when the house can pay
+		// for MaxAhead of the 54 steps and a factory can take the type.
+		int const ahead = Game::Network::MaxAhead; // 0xA8B550
+		int const need = built->GetActualCost(player) * ahead / FactoryClass::StepCount; // slot 33
+		if (player->Available_Money() < need) { // IHouse slot 6 (+0x24)
+			break;
+		}
+		if (built->FindFactory(true, false, false, player) == nullptr) { // slot 37
+			break;
+		}
+		int time = built->GetBuildSpeed(); // slot 34
+		if (built->WhatAmI() == AbstractType::BuildingType && static_cast<BuildingTypeClass *>(built)->Wall) { // +0x1571
+			time = FPU::Ftol(FPU::Chop_Multiply(time, RulesClass::Instance->WallBuildSpeedCoefficient)); // +0x758
+		}
+		int const least = ahead + 15;
+		if (time <= least) {
+			time = least;
+		}
+		int rate = time / FactoryClass::StepCount;
+		// Quirk kept: rounded up against MaxAhead + 15, not the time.
+		if (rate * FactoryClass::StepCount < least) {
+			++rate;
+		}
+		if (rate < 1) {
+			rate = 1;
+		} else if (rate > 0xFF) {
+			rate = 0xFF;
+		}
+		cameo->Progress.Value = 0;
+		StartProgress(cameo->Progress, rate);
+	} while (false);
+
+	ControlClass::Action(flags, key, KeyModifier::None); // 0x48E5A0
+	return true;
+}
 
 // gamemd 0x6ABB60 StripClass::AbandonFactory(FactoryClass *) (?)
 bool StripClass::AbandonFactory(FactoryClass * factory)
@@ -1058,4 +1457,541 @@ WideChar const * SidebarClass::GetToolTip(unsigned id)
 		return DisabledTipBuffer;
 	}
 	return tip;
+}
+
+#include "drawing/shapedraw.h"
+#include "graphics/shpstruct.h"
+#include "graphics/sidebarpalette.h"
+
+namespace {
+
+// One sidebar piece: frame `frame` of `shape` at (x, y) on the sidebar
+// surface, cut to `bounds` (CC_Draw_Shape 0x4AED70 through SIDEBAR_PAL,
+// flags 0x400, brightness 1000).
+void DrawSidebarPiece(void * shape, int frame, int x, int y, RectangleStruct const & bounds)
+{
+	Point2D const where{x, y};
+	CC_Draw_Shape(DSurface::Sidebar, FileSystem::SIDEBAR_PAL, static_cast<SHPStruct *>(shape), frame, &where, // 0x887300, 0x87F6CC
+		&bounds, 0x400, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0);
+}
+
+// The IsDrawn flag (+0x54) of a sidebar button: when set it is cleared and
+// the sidebar must go to the screen again.
+void TakeDrawn(ShapeButtonClass & button)
+{
+	if (button.IsDrawn) {
+		button.IsDrawn = false;
+		SidebarClass::ActiveStripChanged = true; // 0xB0B518
+	}
+}
+
+} // namespace
+
+// gamemd 0x6A6C30 SidebarClass::Draw(bool)
+// From the disassembly (the pseudocode keeps the rectangles on the stack).
+void SidebarClass::Draw(bool full)
+{
+	// MERGE: the radar's rectangle is this object's (+0x120C).
+	RadarClass::Instance.unknown_rect_120C = RectangleStruct{InitialValues::g_b07dc8, InitialValues::g_b07dcc, // 0x8809F4
+		InitialValues::g_b07dd0, InitialValues::g_b07dd4}; // 0xB07DC8
+	Surface * const savedTemp = DSurface::Temp; // 0x887314
+	DSurface::Temp = DSurface::Sidebar;         // 0x887300
+	bool drewBackground = false;
+	int const height = DSurface::Sidebar->GetHeight(); // slot 32
+	int const width = DSurface::Sidebar->GetWidth();   // slot 31
+	RectangleStruct const bounds{0, 0, width, height};
+	full = full || SidebarNeedsRedraw || SidebarBackgroundNeedsRedraw; // +0x53A6, +0x53A7
+	if (IsSidebarActive && full && !Unsorted::ArmageddonMode) { // +0x53A5; 0xA8ED6B
+		if (SidebarBackgroundNeedsRedraw) {
+			DrawSidebarPiece(GDIShapes[0], 0, 0, DSurface::SidebarBounds.Y, bounds); // 0xB0B468; 0x886F94
+			drewBackground = true;
+			int y = StripTop; // 0xB0B4F8
+			// The row count is worked out again for every row.
+			for (int row = 0;; ++row) {
+				int const sideRoom = ScenarioClass::Instance->PlayerSideIndex == 0 ? 0x1A : 0x12; // 0xA8B230; +0x34B8
+				int const rows = (DSurface::SidebarBounds.Height - StripTop - sideRoom + DSurface::SidebarBounds.Y - 7) / 50; // 0x886F9C
+				if (row >= rows) {
+					break;
+				}
+				DrawSidebarPiece(GDIShapes[1], 0, 0, y, bounds); // 0xB0B46C
+				y += static_cast<SHPStruct *>(GDIShapes[1])->Height; // +0x04
+			}
+			DrawSidebarPiece(GDIShapes[2], 0, 0, y, bounds); // 0xB0B470
+			DrawSidebarPiece(unknown_B0B474, 0, 0, y + static_cast<SHPStruct *>(GDIShapes[2])->Height, bounds); // 0xB0B474
+		}
+		InitialValues::g_b07df8.ShapeButtonClass::Draw(drewBackground);                       // 0x69DEB0
+		InitialValues::SidebarClass_ToggleRepairButton.ShapeButtonClass::Draw(drewBackground); // 0xB0B3A0
+		for (ShapeButtonClass & tab : TabButtons) { // 0xB07C48
+			tab.ShapeButtonClass::Draw(true);
+		}
+		InitialValues::g_b0b328.ShapeButtonClass::Draw(drewBackground);
+		InitialValues::g_b0b408.ShapeButtonClass::Draw(drewBackground);
+		if (unknown_5398 != 0) { // +0x5398
+			int const frame = static_cast<int>(unknown_5394); // +0x5394
+			DrawSidebarPiece(unknown_B0B478, frame, 0, StripTop, bounds);
+			DrawSidebarPiece(unknown_B0B47C, frame, 0, StripTop, bounds);
+			DrawSidebarPiece(unknown_B0B480, frame, 0, StripTop, bounds);
+		}
+		ActiveStripChanged = true; // 0xB0B518
+	}
+	Tabs[ActiveTabIndex].Draw(SidebarBackgroundNeedsRedraw); // +0x539C, +0x1544; 0x6A9540
+	PowerClass::Instance.Draw(full || drewBackground);       // 0x63FB20 on the map object (MERGE: this object)
+	TakeDrawn(InitialValues::g_b07df8);
+	TakeDrawn(InitialValues::SidebarClass_ToggleRepairButton);
+	for (ShapeButtonClass & tab : TabButtons) {
+		TakeDrawn(tab);
+	}
+	TakeDrawn(InitialValues::g_b0b328);
+	TakeDrawn(InitialValues::g_b0b408);
+	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+		ToolTipManager::GameInstance->Draw(true); // slot 3
+	}
+	BlitSidebar(ActiveStripChanged || SidebarBackgroundNeedsRedraw); // 0x6A70E0
+	SidebarNeedsRedraw = false;
+	SidebarBackgroundNeedsRedraw = false;
+	DSurface::Temp = savedTemp;
+}
+
+// pending 0x6A9540 StripClass::Draw(bool) (?)
+void StripClass::Draw(bool full)
+{
+	Pending::Call<void>(0x6A9540, this, full);
+}
+
+#include "drawing/drawing.h"
+#include "drawing/textprint.h"
+#include "ui/wwmouseclass.h"
+
+void * TabClass::unknown_B0FB08 = nullptr;            // 0xB0FB08
+void * TabClass::unknown_B0FA3C = nullptr;            // 0xB0FA3C
+void * TabClass::unknown_B0FA90 = nullptr;            // 0xB0FA90
+void * TabClass::unknown_B0FAA8 = nullptr;            // 0xB0FAA8
+void * TabClass::unknown_B0FABC = nullptr;            // 0xB0FABC
+RectangleStruct * TabClass::unknown_B0FC60 = nullptr; // 0xB0FC60
+RectangleStruct * TabClass::unknown_B0FC64 = nullptr; // 0xB0FC64
+RectangleStruct * TabClass::unknown_B0FC68 = nullptr; // 0xB0FC68
+RectangleStruct * TabClass::unknown_B0FC6C = nullptr; // 0xB0FC6C
+int TabClass::unknown_B0F9E4 = 0;                     // 0xB0F9E4
+ColorStruct TabClass::unknown_B0FA1C{};               // 0xB0FA1C
+Point2D TabClass::LastMouse{};                        // 0xB0CBF8
+bool TabClass::MouseInBottomStrip = false;            // 0xB0CD40
+unsigned TabClass::SurfaceCount = 0;                  // 0xB0CD44
+Surface * TabClass::SurfaceHistory[4] = {};           // 0xB0CC00
+
+namespace {
+
+// One piece of the tab or command bar: frame 0 of `shape` at `where` on
+// `surface`, cut to `bounds`, through SIDEBAR_PAL with flags 0 and
+// brightness 1000 (CC_Draw_Shape 0x4AED70).
+void DrawBarPiece(Surface * surface, void * shape, Point2D const & where, RectangleStruct const & bounds)
+{
+	CC_Draw_Shape(surface, FileSystem::SIDEBAR_PAL, static_cast<SHPStruct *>(shape), 0, &where, &bounds, 0, // 0x87F6CC
+		nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0);
+}
+
+// swprintf (0x7CA564) into `out`, unbounded in the original and cut at
+// the buffer's end here.
+template <std::size_t N>
+void FormatCounter(WideChar (&out)[N], WideChar const * format, ...)
+{
+	std::va_list args;
+	va_start(args, format);
+	Platform_Vswprintf(out, N, format, args);
+	va_end(args);
+}
+
+// The counter's text colour packed for the display (Drawing::RGB_To_Int,
+// inlined in the original).
+unsigned CounterColor()
+{
+	ColorStruct const & color = TabClass::unknown_B0FA1C; // 0xB0FA1C
+	return Drawing::RGB_To_Int(color.R, color.G, color.B);
+}
+
+} // namespace
+
+// gamemd 0x4A2350 TabDataClass::Clear() (?)
+void TabDataClass::Clear()
+{
+	TargetValue = 0;
+	LastValue = 0;
+	NeedsRedraw = false;
+	ValueIncreased = false;
+	ValueChanged = false;
+	ValueDelta = 0;
+}
+
+// gamemd 0x6D0E60 TabClass::DrawBarBackground() (?)
+void TabClass::DrawBarBackground()
+{
+	RectangleStruct bounds;
+	DSurface::Sidebar->GetRect(&bounds); // 0x887300; slot 30
+	DrawBarPiece(DSurface::Sidebar, unknown_B0FB08, Point2D{0, 0}, bounds); // 0xB0FB08
+	SidebarClass::ActiveStripChanged = true; // 0xB0B518
+}
+
+// gamemd 0x4A2370 TabDataClass::Draw(bool) (?)
+void TabDataClass::Draw(bool full)
+{
+	if (!full && !NeedsRedraw) { // +0x08
+		return;
+	}
+	int const x = DSurface::Sidebar->GetWidth() / 2; // slot 31
+	Point2D where;
+	RectangleStruct bounds;
+	if (HouseClass::CurrentPlayer == HouseClass::Observer) { // 0xA83D4C, 0xAC1198
+		TabClass::DrawBarBackground(); // 0x6D0E60
+		Point2D const position{x, 2};
+		unsigned const color = CounterColor();
+		int seconds = LastValue; // +0x04
+		if (seconds / 3600 > 99) {
+			seconds = 359999;
+		}
+		int const hours = seconds / 3600;
+		int const minutes = (seconds - hours * 3600) / 60;
+		int const rest = seconds - hours * 3600 - minutes * 60;
+		// swprintf (0x7CA564) into the 512-character buffer at 0x89F860.
+		static WideChar text[512];
+		FormatCounter(text, StringTable::LoadString("TXT_TIME_FORMAT_HOURS", nullptr, // 0x81B2EC; 0x734E60
+			"D:\\ra2mdpost\\Credits.CPP", 0x6B), hours, minutes, rest); // 0x81FBBC
+		Fancy_Text_Print_Wide(&where, text, DSurface::Sidebar, DSurface::Sidebar->GetRect(&bounds), &position, // 0x4A60E0
+			color, 0, 0x4108);
+		NeedsRedraw = false;
+		ValueChanged = false; // +0x0A
+		return;
+	}
+	if (ValueChanged && RulesClass::Instance->CreditTicks.Count >= 2) { // +0x6CC
+		int const sound = ValueIncreased ? RulesClass::Instance->CreditTicks.Items[0] // +0x09
+						 : RulesClass::Instance->CreditTicks.Items[1];
+		VocClass::PlayGlobal(sound, 0x2000, 0.5f, nullptr); // 0x750920
+	}
+	TabClass::DrawBarBackground();
+	Point2D const position{x, 2};
+	unsigned const color = CounterColor();
+	Fancy_Text_Print_Wide(&where, u"%ld", DSurface::Sidebar, DSurface::Sidebar->GetRect(&bounds), &position, // 0x81FBB4
+		color, 0, 0x4108, LastValue);
+	NeedsRedraw = false;
+	ValueChanged = false;
+}
+
+// gamemd 0x6D0A20 TabClass::Draw(bool)
+// From the disassembly (the pseudocode loses the rectangles on the stack).
+void TabClass::Draw(bool full)
+{
+	bool redraw = false;
+	if (full || MissionTimerPinged) { // +0x5545
+		redraw = true;
+		SurfaceCount = 0; // 0xB0CD44
+	} else {
+		bool drawn = false;
+		for (int const slot : ShapeButtonClass::ButtonSlots) { // 0xB0CB78 .. 0xB0CBDC
+			if (slot >= 0 && slot < ShapeButtonClass::SlotCount && ShapeButtonClass::Buttons[slot].IsDrawn) { // 0xB0C1C0; +0x54
+				drawn = true;
+				break;
+			}
+		}
+		if (drawn) {
+			redraw = true;
+			SurfaceCount = 0;
+		} else {
+			Point2D at;
+			WWMouseClass::Instance->GetCoords(&at); // 0x887640; slot 13
+			RectangleStruct const & strip = *DisplayClass::BottomStripRect; // 0xB0FC58
+			if (at.X >= strip.X && at.X < strip.X + strip.Width && at.Y >= strip.Y && at.Y < strip.Y + strip.Height) {
+				MouseInBottomStrip = true; // 0xB0CD40
+				if (at.X != LastMouse.X || at.Y != LastMouse.Y) { // 0xB0CBF8, 0xB0CBFC
+					redraw = true;
+				}
+			} else {
+				if (MouseInBottomStrip) {
+					redraw = true;
+				}
+				MouseInBottomStrip = false;
+			}
+			LastMouse = at;
+			if (redraw) {
+				SurfaceCount = 0;
+			} else {
+				redraw = true;
+				for (unsigned i = 0; static_cast<int>(i) < static_cast<int>(SurfaceCount); ++i) {
+					if (SurfaceHistory[i] == DSurface::Temp) { // 0xB0CC00; 0x887314
+						redraw = false;
+						break;
+					}
+				}
+			}
+		}
+	}
+	if (!Unsorted::ArmageddonMode) { // 0xA8ED6B
+		RectangleStruct sidebarRect;
+		DSurface::Sidebar->GetRect(&sidebarRect); // slot 30
+		DrawBarPiece(DSurface::Sidebar, unknown_B0FB08, Point2D{0, 0}, sidebarRect); // 0xB0FB08
+		SidebarClass::ActiveStripChanged = true; // 0xB0B518
+		TabData.Draw(true); // +0x551C; 0x4A2370
+		if (redraw) {
+			Surface * const temp = DSurface::Temp; // 0x887314
+			RectangleStruct whole;
+			temp->GetRect(&whole);
+			RectangleStruct const & strip = *DisplayClass::BottomStripRect; // 0xB0FC58
+			RectangleStruct const stripBounds{whole.X, whole.Y, strip.Width, whole.Height};
+			Point2D where{strip.X, strip.Y};
+			DrawBarPiece(temp, unknown_B0FA3C, where, stripBounds); // 0xB0FA3C
+			RectangleStruct const & thumb = ThumbActive ? *unknown_B0FC60 : *unknown_B0FC64; // +0x5544
+			where = Point2D{thumb.X, thumb.Y};
+			DrawBarPiece(temp, unknown_B0FA90, where, whole); // 0xB0FA90
+			if (ThumbActive) {
+				where = Point2D{unknown_B0FC68->X, DisplayClass::BottomStripRect->Y};
+				for (int i = 0; i < unknown_B0F9E4; ++i) { // 0xB0F9E4
+					DrawBarPiece(temp, unknown_B0FAA8, where, whole); // 0xB0FAA8
+					where.X += unknown_B0FC68->Width;
+				}
+				for (int const slot : ShapeButtonClass::ButtonSlots) {
+					if (slot >= 0 && slot < ShapeButtonClass::SlotCount) {
+						ShapeButtonClass & button = ShapeButtonClass::Buttons[slot];
+						if (button.ShapeData != nullptr) { // +0x58
+							GadgetClass & gadget = button;
+							gadget.Draw(true); // slot 27
+							button.IsDrawn = false;
+						}
+					}
+				}
+			}
+			// The Y stays what the last piece had.
+			where.X = unknown_B0FC6C->X; // 0xB0FC6C
+			DrawBarPiece(temp, unknown_B0FABC, where, whole); // 0xB0FABC
+			(ThumbActive ? InitialValues::g_b0ccb0 : InitialValues::g_b0cc40).ShapeButtonClass::Draw(true); // 0x69DEB0
+			unknown_byte_5546 = true;
+			MissionTimerPinged = false;
+			if (SurfaceCount < 4) {
+				++SurfaceCount;
+			}
+			for (int i = static_cast<int>(SurfaceCount) - 1; i > 0; --i) {
+				SurfaceHistory[i] = SurfaceHistory[i - 1];
+			}
+			SurfaceHistory[0] = temp;
+		} else {
+			unknown_byte_5546 = false;
+		}
+	}
+	SidebarClass::Draw(full); // 0x6A6C30
+}
+
+#include "runtime/systemtimer.h"
+
+int TabDataClass::LastUpdateFrame = 0; // 0x89F95C
+
+// gamemd 0x4A2600 TabDataClass::Update(bool) (?)
+void TabDataClass::Update(bool force)
+{
+	LastUpdateFrame = Unsorted::CurrentFrame; // 0xA8ED84
+	ScenarioClass * const scenario = ScenarioClass::Instance; // 0xA8B230
+	if (HouseClass::CurrentPlayer == HouseClass::Observer) { // 0xA83D4C, 0xAC1198
+		CDTimerClass const & elapsed = scenario->ElapsedTimer; // +0x614
+		int ticks = elapsed.TimeLeft; // +0x61C
+		if (elapsed.StartTime != -1) {
+			ticks += static_cast<int>(SystemTimer::GetTime()) - elapsed.StartTime; // 0x6C8C40
+		}
+		int const seconds = ticks / 60;
+		TargetValue = seconds;
+		if (seconds == LastValue && !force) {
+			return;
+		}
+		LastValue = seconds;
+	} else {
+		int const money = static_cast<int>(HouseClass::CurrentPlayer->Available_Money()); // IHouse slot 6 (+0x24 +0x18)
+		TargetValue = money < 1 ? 0 : money;
+		// GetTimeLeft's test in line: a timer that runs, or one stopped
+		// with time on it.
+		CDTimerClass const & timer = scenario->MissionTimer; // +0x11E8
+		if (timer.StartTime != -1 || timer.TimeLeft != 0) {
+			NeedsRedraw = true;
+			MapClass::Instance.RedrawSidebar(0); // 0x87F7E8; 0x4F42F0
+		}
+		if (LastValue == TargetValue) {
+			return;
+		}
+		if (force) {
+			ValueChanged = false;
+			LastValue = TargetValue;
+		} else {
+			if (ValueDelta != 0) {
+				--ValueDelta; // overwritten next
+			}
+			int const gap = TargetValue - LastValue;
+			ValueDelta = gap <= 0 ? 3 : 1;
+			int step = (gap < 0 ? -gap : gap) >> 3;
+			if (step < 1) {
+				step = 1;
+			} else if (step > 0x8F) {
+				step = 0x8F;
+			}
+			if (LastValue > TargetValue) {
+				step = -step;
+			}
+			int const before = LastValue;
+			LastValue = before + step;
+			if (LastValue - step != LastValue) { // always: the step is never 0
+				ValueChanged = true;
+				ValueIncreased = step > 0;
+			}
+		}
+	}
+	NeedsRedraw = true;
+	MapClass::Instance.RedrawSidebar(0); // 0x4F42F0
+	TabClass::Instance.unknown_bool_53A8 = true; // 0x884B90 (MERGE: the map object's +0x53A8)
+}
+
+// gamemd 0x6D0EC0 TabClass::StartFundsBlink() (?)
+void TabClass::StartFundsBlink()
+{
+	MissionTimerPinged = true; // +0x5545
+	MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38)
+	// The timer's clock word gets a stack word in the original; Start
+	// leaves it alone.
+	InsufficientFundsBlinkTimer.Start(7); // +0x5538, +0x5540
+}
+
+// gamemd 0x6D04D0 TabClass::RemoveCommandButtons() (?)
+void TabClass::RemoveCommandButtons()
+{
+	(void)this;
+	for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+		DisplayClass::Instance.RemoveButton(&button); // slot 13 (+0x34)
+	}
+}
+
+// gamemd 0x6D04A0 TabClass::AddCommandButtonsOnly() (?)
+void TabClass::AddCommandButtonsOnly()
+{
+	(void)this;
+	for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+		button.Zap();                              // slot 8
+		DisplayClass::Instance.AddButton(&button); // slot 12 (+0x30)
+	}
+}
+
+// gamemd 0x6D14F0 TabClass::RemoveCommandButtonsAndTips() (?)
+void TabClass::RemoveCommandButtonsAndTips()
+{
+	(void)this;
+	for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+		DisplayClass::Instance.RemoveButton(&button); // slot 13 (+0x34)
+	}
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b0ccb0); // 0xB0CCB0
+	for (int const slot : ShapeButtonClass::ButtonSlots) { // 0xB0CB78 .. 0xB0CBDC
+		if (slot >= 0 && slot < 25) {
+			ToolTipManager::GameInstance->Remove(ShapeButtonClass::Buttons[slot].ID); // 0x887368; +0x24; 0x724730
+		}
+	}
+	ToolTipManager::GameInstance->Remove(0xF0);
+}
+
+// gamemd 0x6D1610 TabClass::OpenThumb() (?)
+void TabClass::OpenThumb()
+{
+	if (ThumbActive) { // +0x5544
+		return;
+	}
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b0cc40); // slot 13 (+0x34); 0xB0CC40
+	ToolTipManager::GameInstance->Remove(0xF1); // 0x887368; 0x724730
+	ThumbActive = true;
+	AddCommandButtons(); // 0x6D1200
+	MissionTimerPinged = true; // +0x5545
+	MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38)
+}
+
+// gamemd 0x6D1660 TabClass::CloseThumb() (?)
+void TabClass::CloseThumb()
+{
+	if (!ThumbActive) { // +0x5544
+		return;
+	}
+	for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+		DisplayClass::Instance.RemoveButton(&button); // slot 13 (+0x34)
+	}
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b0ccb0); // 0xB0CCB0
+	for (int const slot : ShapeButtonClass::ButtonSlots) { // 0xB0CB78 .. 0xB0CBDC
+		// (The button's address is also tested for null.)
+		if (slot >= 0 && slot < 25) {
+			ToolTipManager::GameInstance->Remove(ShapeButtonClass::Buttons[slot].ID); // 0x724730; +0x24
+		}
+	}
+	ToolTipManager::GameInstance->Remove(0xF0);
+	ThumbActive = false;
+	DisplayClass::Instance.AddButton(&InitialValues::g_b0cc40); // slot 12 (+0x30)
+	// The tip by hand, as Activate puts it (the button's address tested
+	// for null first); its last byte cleared.
+	ToolTip tip;
+	tip.GadgetID = InitialValues::g_b0cc40.ID; // 0xB0CC64
+	tip.Bounds = RectangleStruct{InitialValues::g_b0cc40.X, InitialValues::g_b0cc40.Y, InitialValues::g_b0cc40.Width,
+		InitialValues::g_b0cc40.Height}; // 0xB0CC4C..0xB0CC58
+	tip.Text = "Tip:ThumbClosed"; // 0x842838
+	tip.Unknown_18 = false;
+	ToolTipManager::GameInstance->Remove(tip.GadgetID);
+	ToolTipManager::GameInstance->Add(tip); // 0x724580
+	MissionTimerPinged = true; // +0x5545
+	MapClass::Instance.RedrawSidebar(0); // slot 14 (+0x38)
+}
+
+// gamemd 0x6A81B0 StripClass::Init_Clear() (?)
+void StripClass::Init_Clear()
+{
+	unknown_3E = 0; // +0x3E
+	unknown_3F = 0; // +0x3F
+	unknown_3D = 0; // +0x3D
+	unknown_40 = 0xFFFFFFFFu; // +0x40
+	TopRowIndex = 0; // +0x44
+	unknown_4C = 0;  // +0x4C
+	CameoCount = 0;  // +0x54
+	for (BuildType & cameo : Cameos) { // +0x58, 75 of 0x34 bytes
+		cameo.ItemIndex = 0;                         // +0x00
+		cameo.ItemType = AbstractType::None;         // +0x04
+		cameo.IsAlt = false;                         // +0x08 (the dword)
+		cameo.CurrentFactory = nullptr;              // +0x0C
+		cameo.unknown_10 = 0;                        // +0x10
+		cameo.Progress.Rate = 0;                     // +0x28
+		cameo.Progress.Timer.StartTime = Unsorted::CurrentFrame; // +0x1C
+		// +0x20 (Timer.Clock) gets an uninitialized stack word; left alone.
+		cameo.Progress.Timer.TimeLeft = 0;           // +0x24
+		cameo.Progress.Value = 0;                    // +0x14
+		cameo.FlashEndFrame = 0;                     // +0x30
+	}
+}
+
+// gamemd 0x6A8220 StripClass::Init_IO(int) (?)
+void StripClass::Init_IO(int index)
+{
+	Index = index; // +0x38
+	// VisibleCameoSlots' rows in line.
+	int const top = ScenarioClass::Instance->PlayerSideIndex != 0 ? 0x12 : 0x1A; // 0xA8B230; +0x34B8
+	int const rows = (DSurface::SidebarBounds.Height - SidebarClass::StripTop - top - 7 + DSurface::SidebarBounds.Y) / 0x32; // 0x886F9C, 0xB0B4F8, 0x886F94
+	for (int row = 0; row < rows; ++row) {
+		for (int column = 0; column < 2; ++column) {
+			int const slot = row * 2 + column;
+			int const which = slot + Index * 60;
+			// A strip taller than 30 rows would run into the next strip's
+			// buttons and past the 240; the writes past the array are left
+			// out here.
+			if (which < 0 || which >= 240) {
+				continue;
+			}
+			SelectClass & button = SelectClass::Buttons[which]; // 0xB07E80
+			StripClass const & tab = TabClass::Instance.Tabs[Index]; // 0x880D4C (MERGE: the map object's Tabs)
+			button.ID = 0xCA;                                                   // +0x24
+			button.X = tab.Location.X + SidebarClass::CameoColumnSpacing * column; // +0x0C; 0xB0B4FC
+			button.Slot = slot;                                                 // +0x30
+			button.Y = tab.Location.Y + 1 + SidebarClass::CameoRowSpacing * row;   // +0x10; 0xB0B500
+			button.Width = 0x3C;                                                // +0x14
+			button.Height = 0x30;                                               // +0x18
+			button.Strip = this;                                                // +0x2C
+		}
+	}
+}
+
+// gamemd 0x6A83E0 StripClass::RemoveButtons() (?)
+void StripClass::RemoveButtons()
+{
+	for (int slot = 0; slot < 60; ++slot) {
+		DisplayClass::Instance.RemoveButton(&SelectClass::Buttons[slot + Index * 60]); // 0x87F7E8; 0x4F4450; +0x38
+	}
 }

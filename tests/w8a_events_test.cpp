@@ -4,6 +4,7 @@
 // Expected values are worked out by hand from the pseudocode, the
 // disassembly and the four jump tables of 0x71E940.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -779,6 +780,7 @@ void TestRegisterEvent()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TheWorld();
 	TestStateKinds();
 	TestTechTypes();

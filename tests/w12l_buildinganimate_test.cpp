@@ -5,6 +5,7 @@
 // flashing light, its mission, its turret, the iron curtain, Mark) are the
 // test's, so each part can be set apart.
 #include "w11y_common.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "animtype/animtypeclass.h"
@@ -719,6 +720,7 @@ void Test_Turret(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	Test_Stage(world);
 	Test_Light(world);

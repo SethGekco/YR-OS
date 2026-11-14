@@ -44,8 +44,10 @@
 // The callees that are not converted are pending seams whose calls the
 // tests record (w11x_world.h).
 #include "w11x_world.h"
+#include "w12a_typerules.h"
 #include "w11y_common.h"
 #include "w12u_relit.h"
+#include "w15a_videostage.h"
 
 #include "anim/animclass.h"
 #include "audio/vocclass.h"
@@ -830,12 +832,21 @@ void TestMovies()
 	bool const savedActive = Unsorted::TacticalActive;
 	Unsorted::TacticalActive = true;
 	// The display mode around the movie (ScenarioClass::ToggleDisplayMode,
-	// 0x6842F0, converted in wave 12b): a 1024 x 768 game window is set to
-	// the 800 x 600 shell before (the seam 0x560BF0 leaves the window as it
-	// was, so after the movie it is already the game's size).
+	// 0x6842F0, converted in wave 12b; Game::ChangeVideoMode, 0x560BF0,
+	// converted in wave 15a, run windowed on the stage of
+	// tests/w15a_videostage.h with the fixture's mouse): a 1024 x 768 game
+	// window is set to the 800 x 600 shell before and back after; each
+	// change hides the mouse (0x7B9610) and shows it again (0x7B9750).
 	GameOptionsClass & options = GameOptionsClass::Instance;
 	int const savedSizes[4] = {options.ScreenWidth, options.ScreenHeight, options.ShellWidth, options.ShellHeight};
 	RectangleStruct const savedWindow = DSurface::WindowBounds;
+	W15aVideo::Stage video(true);
+	// Each mode change repacks every palette for the new pixel format
+	// (ConvertClass::RepackAll, 0x491100), making its blitters anew; the
+	// fixture's palettes have recorders for blitters (the tab stage's), so
+	// the palette list is empty meanwhile.
+	LentArray<ConvertClass *> noPalettes(ConvertClass::Array, nullptr, 0);
+	DSurface::WindowedMode = true;
 	options.ScreenWidth = 1024;
 	options.ScreenHeight = 768;
 	options.ShellWidth = 800;
@@ -844,15 +855,20 @@ void TestMovies()
 	// The frame is loaded by OwnerDraw::LoadFrame (0x72DDB0, converted in
 	// wave 13b) and unloaded by OwnerDraw::UnloadFrame (0x72DEF0). Without
 	// the shell's files the layout would read null shapes, so the frame
-	// counts as loaded already: the loader leaves it, the unloader takes it
-	// down.
+	// counts as loaded already (the stage's shapes): the loader leaves it,
+	// the unloader takes it down.
 	OwnerDraw::FrameLoaded = true;
 	Check("PlayMovie answers true", action.PlayMovie(nullptr, nullptr, nullptr, NoCell));
-	Check("PlayMovie: the mouse released, the shell's mode, the movie, the mouse taken again",
-		calls.size() == 4
-		&& Was(0, 0x7B9930, {}) && Was(1, 0x560BF0, {800, 600})
-		&& Was(2, 0x5BED40, {P(name), -1, 1, 1, 1, 0, 0})
-		&& Was(3, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
+	Check("PlayMovie: the mouse released, the shell's mode, the movie, the game's mode, the mouse taken again",
+		calls.size() == 7
+		&& Was(0, 0x7B9930, {}) && Was(1, 0x7B9610, {}) && Was(2, 0x7B9750, {})
+		&& Was(3, 0x5BED40, {P(name), -1, 1, 1, 1, 0, 0})
+		&& Was(4, 0x7B9610, {}) && Was(5, 0x7B9750, {})
+		&& Was(6, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
+	Check("PlayMovie: the two sizes, the game's last", video.Allocations == 2
+		&& video.AllocHidden.Width == 1024 && video.AllocHidden.Height == 768
+		&& DSurface::WindowBounds.Width == 1024 && DSurface::WindowBounds.Height == 768
+		&& Drawing::RenderWidth == 1024 && Drawing::RenderHeight == 768);
 	Check("PlayMovie: the battlefield running again", Unsorted::TacticalActive);
 	// A number past the list plays nothing. A window of the shell's size
 	// stays so before and is set to the game's after.
@@ -860,17 +876,24 @@ void TestMovies()
 	action.Value = 13;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
 	OwnerDraw::FrameLoaded = true;
+	W15aVideo::Stage::Frame();
+	int const allocated = video.Allocations;
 	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
-	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 3
-		&& Count(0x5BED40) == 0 && Was(1, 0x560BF0, {1024, 768}));
+	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 4
+		&& Count(0x5BED40) == 0 && video.Allocations == allocated + 1
+		&& Was(1, 0x7B9610, {}) && Was(2, 0x7B9750, {})
+		&& DSurface::WindowBounds.Width == 1024 && DSurface::WindowBounds.Height == 768);
 	// The shell's width but another height: the shell's mode is not set (a
 	// quirk of 0x6842F0: both sides must differ).
 	calls.clear();
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 768};
 	OwnerDraw::FrameLoaded = true;
+	W15aVideo::Stage::Frame();
+	int const allocatedAgain = video.Allocations;
 	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
-	Check("PlayMovie: the shell's width already, no shell mode", Count(0x560BF0) == 1
-		&& Was(1, 0x560BF0, {1024, 768}));
+	Check("PlayMovie: the shell's width already, no shell mode", Count(0x7B9610) == 1
+		&& video.Allocations == allocatedAgain + 1
+		&& Was(1, 0x7B9610, {}) && video.AllocHidden.Width == 1024 && video.AllocHidden.Height == 768);
 	options.ScreenWidth = savedSizes[0];
 	options.ScreenHeight = savedSizes[1];
 	options.ShellWidth = savedSizes[2];
@@ -1331,6 +1354,7 @@ void TestCrate()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	static Houses theHouses;

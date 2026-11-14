@@ -33,4 +33,10 @@ Point2D Cursor_ClientPosition(void * window)
 	return Cursor_ScreenPosition;
 }
 
+int Get_Cursor_Pos(Point2D * point)
+{
+	*point = Cursor_ScreenPosition;
+	return 1;
+}
+
 } // namespace Platform

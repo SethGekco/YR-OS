@@ -12,6 +12,7 @@
 // checks what holds for any roll (counts, the entries kept in order, no
 // gap among the first four).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "display/displayclass.h"
@@ -355,6 +356,7 @@ void TestAbandon()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestBaseNodes();

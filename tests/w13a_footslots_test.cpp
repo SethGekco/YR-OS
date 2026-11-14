@@ -13,6 +13,7 @@
 // against a model: a copy of the scenario's randomizer drawn the same three
 // times and the fractions worked out in plain doubles (to a millionth).
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -563,6 +564,7 @@ void TestCrash()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestTankBunker();
 	TestBattleBunker();

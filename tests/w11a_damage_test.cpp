@@ -26,6 +26,7 @@
 // (GameNew gives null: the test prints a note; the random draws are
 // pinned); a spread above 11 cells.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "anim/animclass.h"
@@ -1002,6 +1003,7 @@ void TestBarrel()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	static Things theThings;

@@ -7,6 +7,7 @@
 // from the pseudocode and the disassembly; the fakes answer slot 187 with a
 // recorded value, so both bodies are called by their qualified names.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -599,6 +600,7 @@ void TestFoot(Board & board)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	World & world = TheWorld();
 	(void)world;
 	double const savedFactor = TacticalClass::HeightToPixelFactor;

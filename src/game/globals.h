@@ -7,6 +7,8 @@
 #include "core/basicstructures.h"
 
 class AbstractClass;
+class Surface;
+struct CDTimerClass;
 struct SHPStruct;
 
 namespace Unsorted {
@@ -86,9 +88,23 @@ extern bool UserInputLocked; // 0xA8ED9C
 // the screen (GScreenClass::Render calls DrawMPDebugInfo while it is set).
 extern bool EnableMPDebug; // 0xA8B8B4
 
-// (?) Draws the multiplayer debug text (response times and frame rates)
-// over the screen. A pending seam (1,189 bytes; it needs 0x542450 and
-// 0x542620). Named by behavior.
+// YRpp SessionClass::DrawMPDebugStats (the session's +0x67D, beside
+// EnableMPDebug): DrawMPDebugInfo draws its panel while it is set.
+extern bool DrawMPDebugStats; // 0xA8B8B5
+
+// (?) The multiplayer debug text. While Game::Network::LastEventAge is
+// not -1, the age in seconds ("%.2f") at (100, 0) of DSurface::Composite
+// within 500 by 15, in the colour scheme ColorScheme::Array.Items holds at
+// GadgetClass::GetColorScheme() (one past "Grey", as that answers),
+// style 6. Then, with DrawMPDebugStats in any game mode but 0, 1 and 2:
+// the mouse hidden (slot 3), the panel (0, 300, 639, 230) filled with
+// colour 0 (slot 5), nine lines at the left from y 302 in steps of 10 in
+// the scheme "Grey" (style 0x19): the frame, the frame rate, MaxAhead,
+// IPXManagerClass::ResponseTime in milliseconds, the requested frame rate,
+// the first node's Time, Game::Network::RouteResponse in milliseconds,
+// the first word of Game::FrameDelayTimer and Game::FrameDelayLeft; then
+// IPXManagerClass::DrawDebugInfo and the mouse shown again (slot 4).
+// Named by behavior.
 void DrawMPDebugInfo();
 
 // YRpp Unsorted::TacticalActive: whether the battlefield is updated and
@@ -106,12 +122,62 @@ extern Vector3D<float> VoxelLightSource; // 0x887470
 
 namespace Game {
 
+// (?) A wide text of the online code (20 characters up to 0xA8D638; the
+// lobby code copies names into it, wcscpy, and compares with it);
+// FreeNetworkInterface (0x5DA720) empties it. Named by behavior.
+extern WideChar NetworkText[20]; // 0xA8D610
+
 // YRpp Game::Network: the frames an order is sent ahead of its execution
 // and the frame rate the game asks for.
 namespace Network {
 extern int MaxAhead;     // 0xA8B550
 extern int RequestedFPS; // 0xA8B558
+
+// The values below are named by behavior (?) after the multiplayer debug
+// text's labels; their writers (the network event code around 0x64A0C0,
+// 0x652110 and 0x64C380) are not converted.
+
+// (?) "Lat Fudge": a latency allowance of the frame-rate code.
+extern int LatencyFudge; // 0xA8DB9C
+
+// (?) Set in an Internet game played through a route server: the debug
+// text then shows the multicast and route response times.
+extern bool UseRouteServer; // 0xA8DBA0
+
+// (?) "Rout resp": the route server's response time (1/60 s steps).
+extern unsigned RouteResponse; // 0xA8E2D4
+
+// (?) "Frame", per connection (the debug text shows it negated): the
+// frames that player is reckoned behind (0x652110 writes it).
+extern int PlayerFrames[8]; // 0xA8DB7C
+
+// (?) "Rout resp", per connection (1/60 s steps).
+extern unsigned ConnectionRouteResponse[8]; // 0xAC5210
+
+// (?) The milliseconds between the last network event received and its
+// sending (0x64C380 stores timeGetTime() minus the event's time);
+// 0xFFFFFFFF (the executable's initial value) before any.
+extern unsigned LastEventAge; // 0x8373A0
+
+// (?) "FSPS": frame-sync packets counted since FrameSyncStart (0x649CA0
+// and 0x64A000 count them).
+extern int FrameSyncCount; // 0xB0487C
+
+// (?) The system clock (SystemTimer::GetTime) when the frame-sync count
+// started: the first word of a stopwatch object (its clock at +4 carries
+// no data); its static initializer (0x646D90) stores the clock at
+// startup, 0 here.
+extern int FrameSyncStart; // 0xAC6648
 } // namespace Network
+
+// (?) "NFT": the timer the main loop (0x55D360) paces frames with, on the
+// system clock (its static initializer, 0x40EB90, starts it at
+// timeGetTime(); not here). A CDTimerClass in layout.
+extern CDTimerClass FrameDelayTimer; // 0x887328
+
+// (?) "LNFT": the time that timer had left when the main loop last
+// looked.
+extern int FrameDelayLeft; // 0xABCE04
 
 // Set while a game is in progress (as opposed to the menus).
 extern bool IsActive; // 0xA8E9A0
@@ -133,6 +199,17 @@ extern unsigned long long (*AudioGetTimeCallback)(); // 0x87E848
 // The game's window (YRpp Unsorted.h: Game::hWnd), an HWND in the
 // executable; null here until a window exists.
 extern void * hWnd; // 0xB73550
+
+// The game's module (YRpp Unsorted.h: Game::hInstance), an HINSTANCE in
+// the executable (WinMain's first argument); null here. The dialogs are
+// made from it (UI::BeginDialog).
+extern void * hInstance; // 0xB732F0
+
+// The version stamp of saved games (YRpp Unsorted.h: Game::Savegame_Magic),
+// 0x2B898 in the executable's data: ScenarioClass::SaveGame writes it as
+// the save's internal version, and LoadOptionsClass::GetFileEntry marks a
+// save with another one as of the wrong version.
+extern unsigned Savegame_Magic; // 0x83D560
 
 // (?) The CD the running game wants in the drive: -1 at startup (none
 // chosen), -2 when the game runs without CDs, else the disc number
@@ -166,5 +243,12 @@ extern ApplicationObject Application; // 0x89A29C
 // Named by behavior.
 extern SHPStruct * MouseShape;   // 0xB0BCF0
 extern bool MouseShapeAllocated; // 0xB0BCF4
+
+// (?) The tile surface (log "TileSurface"), made by Allocate_Surfaces
+// (0x533FD0) as wide as the battlefield and deleted by
+// Game::ChangeVideoMode before the surfaces are made again; null until
+// then. Named after its log lines; declared here as DSurface's neighbours
+// are in graphics/surface.h (MERGE: DSurface::Tile there).
+extern Surface * TileSurface; // 0x8872FC
 
 } // namespace Game

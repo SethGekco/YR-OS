@@ -284,3 +284,30 @@ void EMPulseClass::ClearCells()
 		}
 	}
 }
+
+// The vector functions the executable holds for EMPulseClass *: each is a
+// template body of runtime/vectorclass.h again (tools/vectors.py compared its
+// normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x4C5E20 VectorClass<EMPulseClass *>::~VectorClass() (deleting)
+// gamemd 0x4C5E70 DynamicVectorClass<EMPulseClass *>::~DynamicVectorClass() (deleting)
+template VectorClass<EMPulseClass *>::~VectorClass();
+// gamemd 0x4C5BC0 VectorClass<EMPulseClass *>::operator==(VectorClass<EMPulseClass *> const &) const
+template bool VectorClass<EMPulseClass *>::operator==(VectorClass<EMPulseClass *> const &) const;
+// gamemd 0x4C5C00 VectorClass<EMPulseClass *>::SetCapacity(int, EMPulseClass * *)
+template bool VectorClass<EMPulseClass *>::SetCapacity(int, EMPulseClass * *);
+// gamemd 0x4C5D40 DynamicVectorClass<EMPulseClass *>::SetCapacity(int, EMPulseClass * *)
+template bool DynamicVectorClass<EMPulseClass *>::SetCapacity(int, EMPulseClass * *);
+// gamemd 0x4C5CB0 VectorClass<EMPulseClass *>::Clear()
+template void VectorClass<EMPulseClass *>::Clear();
+// gamemd 0x4C5B60 DynamicVectorClass<EMPulseClass *>::Clear()
+template void DynamicVectorClass<EMPulseClass *>::Clear();
+// gamemd 0x4C5CE0 VectorClass<EMPulseClass *>::FindItemIndex(EMPulseClass * const &) const
+template int VectorClass<EMPulseClass *>::FindItemIndex(EMPulseClass * const &) const;
+// gamemd 0x4C5DF0 DynamicVectorClass<EMPulseClass *>::FindItemIndex(EMPulseClass * const &) const
+template int DynamicVectorClass<EMPulseClass *>::FindItemIndex(EMPulseClass * const &) const;
+// gamemd 0x4C5D20 VectorClass<EMPulseClass *>::GetItemIndex(EMPulseClass * const *) const
+// gamemd 0x4C5B90 VectorClass<EMPulseClass *>::GetItemIndex(EMPulseClass * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<EMPulseClass *>::GetItemIndex(EMPulseClass * const *) const;
+// gamemd 0x4C5BB0 VectorClass<EMPulseClass *>::GetItem(int) const
+template EMPulseClass * VectorClass<EMPulseClass *>::GetItem(int) const;

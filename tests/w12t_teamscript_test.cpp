@@ -39,6 +39,7 @@
 // fields alone, so the handlers' later reads of Target and Destination see
 // what the test put there.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "anim/animclass.h"
@@ -1300,6 +1301,7 @@ void TestTrucks()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	theWorld = &world;
 	// Frame 101: CoordinateAttack's every-eighth-frame weapon check (frame

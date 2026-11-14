@@ -7,6 +7,7 @@
 // marked cells; the proximity rule's reach of Adjacent + 1 around the
 // footprint.
 #include "display/displayclass.h"
+#include "w12a_typerules.h"
 #include "fakes.h"
 
 #include "animtype/animtypeclass.h"
@@ -48,6 +49,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	CellStruct size{99, 99};
 
 	CellStruct const square[] = {{0, 0}, {1, 0}, {0, 1}, {1, 1}, End};

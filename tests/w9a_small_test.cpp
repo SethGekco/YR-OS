@@ -15,6 +15,7 @@
 // Expected values worked out by hand from the pseudocode and the
 // disassembly; the cursor table's rows are the executable's data.
 #include "fakes.h"
+#include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -600,6 +601,7 @@ void TestHover()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Type destructors tell the rules (w13a_lastingrules.h).
 	W13a::UseLastingRules();
 	TestHover();

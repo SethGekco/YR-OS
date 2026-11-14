@@ -11,6 +11,7 @@
 // team runs the converted TeamClass code on a team the test sets up (as
 // in w12t_teammembers_test).
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -503,6 +504,7 @@ void TestPutDown()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	TestDock();

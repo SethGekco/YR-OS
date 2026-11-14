@@ -5,6 +5,7 @@
 // (FootClass::Unlimbo runs for real underneath); the random stage is
 // compared with a second generator on the same seed.
 #include "fakes.h"
+#include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -356,6 +357,7 @@ void TestUnlimbo()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Type destructors tell the rules (w13a_lastingrules.h).
 	W13a::UseLastingRules();
 	TestUnlimbo();

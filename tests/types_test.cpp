@@ -1,11 +1,13 @@
 // VERIFIES 0x717880 (TechnoTypeClass::HasMultipleTurrets). Expected values
 // read off the pseudocode.
 #include "buildingtype/buildingtypeclass.h"
+#include "w12a_typerules.h"
 
 #include <cstdio>
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	int failures = 0;
 	BuildingTypeClass type{};  // TechnoTypeClass is abstract
 	type.TurretCount = 0;

@@ -12,6 +12,7 @@
 // hand-computed sum. The fakes answer slot 234 with a recorded value, so
 // the body is called by its qualified name.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -580,6 +581,7 @@ void TestCloseEnough()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TheWorld();
 	TestObstacle();
 	TestElevation();

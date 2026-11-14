@@ -16,6 +16,7 @@
 // body) answers for the arguments the disassembly passes, asked here
 // directly.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
@@ -533,6 +534,7 @@ void TestRetreat(HouseClass & house)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	static HouseTypeClass country;

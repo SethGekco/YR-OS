@@ -18,6 +18,7 @@
 #include "sidebar/sidebarclass.h"
 #include "text/stringtable.h"
 #include "ui/shapebuttonclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <cstring>
@@ -104,7 +105,8 @@ void Make_Font(BitFont & font)
 	symbols[u'B'] = 2;
 	symbols[u' '] = 3;
 	symbols[u'?'] = 4;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 2;
@@ -203,10 +205,10 @@ void Test_DrawText()
 	// at 4; without '?' it takes no room and starts at 6.
 	Draw(canvas, font, u"AQ", 0, 0, 10, 0, 2, 0, 0);
 	Check("measured as '?'", canvas.Row(0) == "....###");
-	symbols[u'?'] = 0;
+	font.InternalPTR->SymbolTable[u'?'] = 0; // the font's own table
 	Draw(canvas, font, u"AQ", 0, 0, 10, 0, 2, 0, 0);
 	Check("no '?' either", canvas.Row(0) == "......###");
-	symbols[u'?'] = 4;
+	font.InternalPTR->SymbolTable[u'?'] = 4;
 
 	// The character limit: the third character reaches 3 and is not drawn.
 	Check("maxChars", Draw(canvas, font, u"ABAB", 0, 0, 0, 0, 0, 3, 0) && canvas.Row(0) == "###.##"

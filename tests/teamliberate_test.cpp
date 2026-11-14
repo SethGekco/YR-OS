@@ -3,6 +3,7 @@
 // (GetTaskForceMissingMemberTypes). Expected values worked out by hand
 // from the pseudocode and the disassembly.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "cell/cellclass.h"
 #include "game/globals.h"
@@ -49,6 +50,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The type destructors announce the death (wave 12t), and
 	// RulesClass::PointerGotInvalid hears it: rules that outlive every
 	// type, never deleted.

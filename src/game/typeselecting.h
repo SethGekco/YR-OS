@@ -36,4 +36,12 @@ extern bool SelectionCommandFlag;  // 0xB0FE58
 // SelectionCommandFlag.
 void SetLastSelectionCommand(int command);
 
+// (?) Whether the player asks for an attack-move: SelectionCommandFlag is
+// set, or both a force-fire key and a force-select key are down
+// (GameOptionsClass KeyForceFire1/2 and KeyForceSelect1/2, each pair asked
+// with InputManagerClass::IsKeyPressed, the second key only when the first
+// is up) and every selected techno can attack on the move (slot 304; other
+// objects and null entries are passed over). Named by behavior.
+bool AttackMoveRequested();
+
 } // namespace Game

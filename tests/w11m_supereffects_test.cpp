@@ -56,6 +56,7 @@
 #include "trigger/destroyedobjects.h"
 #include "types/warheadtypeclass.h"
 #include "ui/textlabelclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstring>
 #include <string>
@@ -344,7 +345,8 @@ void TestPrintMessages()
 	data.SymbolTable = symbols.data();
 	data.Bitmaps = bitmaps;
 	static BitFont font;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.LineHeight = 10;
 	font.TabWidth = 8;

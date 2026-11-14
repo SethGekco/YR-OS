@@ -17,6 +17,7 @@
 // cells a foot is asked about (slot 107), and a foot's threat, range and
 // speed (slots 176, 90, 227) are scripted.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -444,6 +445,7 @@ void TestShroudedCellNear()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	world = &theWorld;
 	TestMapCellVisibility();

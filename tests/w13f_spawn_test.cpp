@@ -8,6 +8,7 @@
 // carrier is a unit whose FLH and range answer from the test; the spawns
 // are wave 13a planes (their target, radio and threat recorded).
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
@@ -543,6 +544,7 @@ void TestSaveLoad()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	bool const active = Game::IsActive;

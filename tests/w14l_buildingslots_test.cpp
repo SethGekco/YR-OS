@@ -22,6 +22,7 @@
 // its ellipses. Action names (YRpp): None 0, Move 1, NoMove 2,
 // Self_Deploy 4, Attack 5, Harvest 6, Select 7, ToggleSelect 8.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "airstrike/airstrikeclass.h"
 #include "anim/animclass.h"
@@ -931,6 +932,7 @@ void TestSelfDeploy()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	me = new HouseClass;    // never deleted
 	enemy = new HouseClass; // never deleted

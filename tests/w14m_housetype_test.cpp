@@ -4,6 +4,7 @@
 // AbstractClass's part (four bytes of address, then the 0x1B0-byte image)
 // and the three veteran lists, each a count and four bytes per entry.
 #include "housetype/housetypeclass.h"
+#include "w12a_typerules.h"
 
 #include "platform/com.h"
 #include "rules/rulesclass.h"
@@ -89,6 +90,7 @@ void TestSave()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	RulesClass rules;
 	RulesClass::Instance = &rules;
 	TestSave();

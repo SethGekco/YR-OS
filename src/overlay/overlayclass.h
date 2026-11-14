@@ -7,13 +7,10 @@ class OverlayTypeClass;
 
 // An overlay placed on a cell (YRpp OverlayClass.h): an ObjectClass
 // followed by its type. The vtable (0x7EF3D4) has ObjectClass's 122
-// slots; the kind, the type, the constructor, Unlimbo, Load, Save and the
-// destructor are declared: its other methods (0x5FC570-0x5FE000) are not
-// converted, so every other slot it overrides in the executable still runs
-// ObjectClass's body here. That includes Mark (slot 73, 0x5FC570), which is
-// where the executable writes the overlay into its cell: an overlay made by
-// the constructor is only marked down the way a plain object is until that
-// body is converted.
+// slots; the kind, the type, the constructor, Unlimbo, Mark, Load, Save
+// and the destructor are declared: its other methods (0x5FC570-0x5FE000)
+// are not all converted, so a slot it overrides in the executable that is
+// not declared here still runs ObjectClass's body.
 class OverlayClass : public ObjectClass
 {
 public:
@@ -22,8 +19,9 @@ public:
 	static DynamicVectorClass<OverlayClass *> & Array;
 
 	// (?) The house index the overlay being placed by the constructor is
-	// for, -1 outside it (0x8333BC). Only the unconverted Mark (0x5FC570)
-	// reads it: any value but -1 makes the cell take the wall owner.
+	// for, -1 outside it (0x8333BC). Only Mark reads it: any value but -1
+	// makes a wall's cell take the display's placing house
+	// (DisplayClass::CurrentBuildingOwnerArrayIndex).
 	static int PlacingOwnerIndex;
 
 	// The loading path: nothing but ObjectClass's construction.
@@ -61,6 +59,37 @@ public:
 	// terrain object (CellClass::GetTerrain(false)); else ObjectClass's
 	// body.
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
+
+	// Slot 73 (+0x124): ObjectClass's Mark first (false ends it); only
+	// putting down (Down, ChangeRedraw) goes on, else false. The overlay
+	// writes itself into the cell under it and is then gone (UnInit): the
+	// overlay object never stays. Nothing but type 0xB2 goes on a cell
+	// with a SlopeIndex above 4 (false). By type index: 0x18 / 0x19 lay a
+	// concrete bridge (LayBridge 0 / 6), 0xED / 0xEE a wood one
+	// (LayWoodBridge), each intact; 0xA7 on a cell fit for a vein hole
+	// (VeinholeMonsterClass::IsCellEligibleForVeinHole) puts 0xB2 round it
+	// and 0xA7 on it (data 0) and makes the monster; 0x7E outside scenario
+	// set-up grows veins (GrowVeins). Otherwise: a railroad type (Land 9)
+	// is written with data 0; a wall needs the cell to take it
+	// (CanThisExistHere, speed type 1; else UnInit and false), is written
+	// with data 0, joins its neighbours (UpdateWallConnections), redoes
+	// the zones outside set-up, takes the placing house while
+	// PlacingOwnerIndex is set, and each of the eight neighbours counts
+	// one more blocked neighbour; a bridge head (0x7A..0x7D concrete,
+	// 0xE9..0xEC wood) lays three head pieces where three cells are free
+	// and, when the matching head lies ahead, the span between them (three
+	// cells wide, random pieces of the axis's four); anything else is
+	// written when the cell is clear for it (IsClearToMove on a bridge
+	// too: the rules' water crate image with speed type 5, the two other
+	// crate images with 1, the others with 1 ignoring infantry and
+	// vehicles, 0x66 also not on a SlopeIndex above 4; always in set-up)
+	// and no Overrides overlay lies there: data 0 (bridges keep theirs),
+	// 1 and AdjustTiberium for ore, 0xFF for a crate. A type with a
+	// CellAnim plays it at the middle of the cell (loop once, flags
+	// 0x600), lit like the ore under it. In every case but the early
+	// falses the cell's attributes are redone (RecalcAttributes -1),
+	// IsOnMap cleared, InLimbo set, UnInit called and true answered.
+	bool Mark(MarkType mark) override;
 
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {0E272DC7-9C0F-11D1-B709-00A024DDAFD1}; E_POINTER without `id`.

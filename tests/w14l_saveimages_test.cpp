@@ -13,6 +13,7 @@
 // Internal_Load's result and swizzles the pointers (the alpha shape's
 // image pointer dropped).
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "alphashape/alphashapeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -176,6 +177,7 @@ void TestDiskLaser()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	RulesClass::Instance = new RulesClass; // never deleted: the type destructors announce to it
 	TestAlphaShape();
 	TestDiskLaser();

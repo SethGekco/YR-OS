@@ -10,9 +10,17 @@
 // middle range). Expected values by hand from the pseudocode and the
 // disassembly; the random picks are replayed on a copy of Scenario's
 // Randomizer. A superweapon fired goes through HouseClass::Fire_SW and
-// SuperClass::ClickFire to the pending SuperClass::Launch (0x6CC390),
-// whose handler records the weapon and the cell.
+// SuperClass::ClickFire to SuperClass::Launch (0x6CC390, converted in wave
+// 15a), seen by its effects (w15a_launchprobe.h): a weapon ClickFire
+// launched is no longer ready (Spent), and its kind leaves a mark at the
+// cell. The weapon of the single-weapon tests is a psychic dominator (kind
+// 7) unless a test says otherwise: its launch leaves one radar event (kind
+// 13) at the cell and touches nobody (the rules here have no dominator
+// animations, so PsyDom::Start returns at once); the house functions do
+// not read the kind.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
+#include "w15a_launchprobe.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "factory/factoryclass.h"
@@ -27,6 +35,7 @@
 #include "unittype/unittypeclass.h"
 
 #include <cstdio>
+#include <cstring>
 #include <vector>
 
 using namespace W10a;
@@ -73,12 +82,18 @@ struct Houses
 	int SavedCount;
 };
 
-struct Launch
+// The radar events since `radar` was made: `count` of them, the last one at
+// (x, y).
+bool LastAt(W15aLaunch::Radar const & radar, std::size_t count, int x, int y)
 {
-	SuperClass * Super = nullptr;
-	CellStruct Cell{0, 0};
-	int Count = 0;
-};
+	std::vector<CellStruct> const cells = radar.Cells();
+	return cells.size() == count && cells.back().X == x && cells.back().Y == y;
+}
+
+std::size_t Launches(W15aLaunch::Radar const & radar)
+{
+	return radar.Cells().size();
+}
 
 void Charge(SuperClass & super)
 {
@@ -88,13 +103,14 @@ void Charge(SuperClass & super)
 	super.RechargeTimer.TimeLeft = 0;
 }
 
-// The house's two weapons; the second is the one fired.
+// The house's two weapons, dominators; the second is the one fired.
 struct Weapons
 {
 	explicit Weapons(HouseClass & house)
 	{
 		for (int i = 0; i < 2; ++i) {
 			Type[i].RechargeTime = 900;
+			Type[i].Type = 7;
 			Super[i].Type = &Type[i];
 			Super[i].Owner = &house;
 			Super[i].CustomChargeTime = -1;
@@ -224,12 +240,8 @@ void TestGenMutator()
 	HouseClass * const enemy = &houses.House[1];
 	HouseClass * const ally = &houses.House[2];
 	Weapons weapons(house);
-	Launch launch;
-	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool) {
-		launch.Super = super;
-		launch.Cell = *cell;
-		++launch.Count;
-	});
+	W15aLaunch::Anims anims;
+	W15aLaunch::Radar radar;
 
 	FakeInfantry soldier, second, limbo;
 	FakeInfantry e1, e2, e3, e4, e5, e6, n1, a1;
@@ -273,20 +285,20 @@ void TestGenMutator()
 	};
 
 	mutate();
-	Check("mutator: fired once, the weapon's index", launch.Count == 1 && launch.Super == &weapons.Super[1]);
-	Check("mutator: at the soldier's cell (an earlier tie wins)", launch.Cell.X == 8 && launch.Cell.Y == 8);
+	Check("mutator: fired once, the weapon's index", Launches(radar) == 1 && W15aLaunch::Spent(weapons.Super[1]));
+	Check("mutator: at the soldier's cell (an earlier tie wins)", LastAt(radar, 1, 8, 8));
 
 	// A fifth enemy at offset 2 (0, -1) of the second: it wins.
 	FakeInfantry t5;
 	Chain(3, 11, {&Place(t5, enemy, 3, 11)});
 	mutate();
-	Check("mutator: the most enemies", launch.Count == 2 && launch.Cell.X == 3 && launch.Cell.Y == 12);
+	Check("mutator: the most enemies", LastAt(radar, 2, 3, 12));
 	world.At(3, 11).FirstObject = nullptr;
 
 	// A preferred target cell: nothing.
 	house.PreferredTargetCell = CellStruct{2, 2};
 	mutate();
-	Check("mutator: a preferred cell, nothing", launch.Count == 2);
+	Check("mutator: a preferred cell, nothing", Launches(radar) == 2 && weapons.Super[1].IsReady);
 	house.PreferredTargetCell = CellStruct{0, 0};
 
 	// On a bridge the soldier counts the bridge layer: one enemy there
@@ -295,7 +307,7 @@ void TestGenMutator()
 	FakeInfantry high;
 	Chain(8, 7, {&Place(high, enemy, 8, 7)}, true);
 	mutate();
-	Check("mutator: the bridge layer", launch.Count == 3 && launch.Cell.X == 3 && launch.Cell.Y == 12);
+	Check("mutator: the bridge layer", LastAt(radar, 3, 3, 12));
 	soldier.OnBridge = false;
 	world.At(8, 7).AltObject = nullptr;
 
@@ -304,7 +316,7 @@ void TestGenMutator()
 	RectangleStruct const view = MapClass::Instance.VisibleRect;
 	MapClass::Instance.VisibleRect.Y = 6;
 	mutate();
-	Check("mutator: outside the usable area, nothing", launch.Count == 3);
+	Check("mutator: outside the usable area, nothing", Launches(radar) == 3);
 	MapClass::Instance.VisibleRect = view;
 
 	// Nobody to count: nothing.
@@ -314,7 +326,7 @@ void TestGenMutator()
 		}
 	}
 	mutate();
-	Check("mutator: no enemy, nothing", launch.Count == 3);
+	Check("mutator: no enemy, nothing", Launches(radar) == 3);
 	world.Reset();
 }
 
@@ -329,12 +341,8 @@ void TestPsyDom()
 	HouseClass * const ally = &houses.House[2];
 	house.EnemyHouseIndex = 1;
 	Weapons weapons(house);
-	Launch launch;
-	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool) {
-		launch.Super = super;
-		launch.Cell = *cell;
-		++launch.Count;
-	});
+	W15aLaunch::Anims anims;
+	W15aLaunch::Radar radar;
 	static UnitTypeClass tank;
 	static UnitTypeClass immune;
 	immune.ImmuneToPsionics = true;
@@ -370,21 +378,20 @@ void TestPsyDom()
 
 	Charge(weapons.Super[1]);
 	house.Fire_PsyDom(&weapons.Super[1]);
-	Check("dominator: fired at the centre", launch.Count == 1 && launch.Super == &weapons.Super[1]
-		&& launch.Cell.X == 8 && launch.Cell.Y == 8);
+	Check("dominator: fired at the centre", LastAt(radar, 1, 8, 8) && W15aLaunch::Spent(weapons.Super[1]));
 
 	// One under way: nothing.
 	unsigned const status = PsyDom::Status;
 	PsyDom::Status = 1;
 	Charge(weapons.Super[1]);
 	house.Fire_PsyDom(&weapons.Super[1]);
-	Check("dominator: one under way, nothing", launch.Count == 1);
+	Check("dominator: one under way, nothing", Launches(radar) == 1);
 	PsyDom::Status = status;
 
 	// No enemy: nothing.
 	house.EnemyHouseIndex = -1;
 	house.Fire_PsyDom(&weapons.Super[1]);
-	Check("dominator: no enemy, nothing", launch.Count == 1);
+	Check("dominator: no enemy, nothing", Launches(radar) == 1);
 	house.EnemyHouseIndex = 1;
 
 	// Nobody that may be dominated: nothing.
@@ -392,7 +399,7 @@ void TestPsyDom()
 		unit->Type = &immune;
 	}
 	house.Fire_PsyDom(&weapons.Super[1]);
-	Check("dominator: none to take, nothing", launch.Count == 1);
+	Check("dominator: none to take, nothing", Launches(radar) == 1);
 	world.Reset();
 }
 
@@ -585,12 +592,6 @@ void TestIonCannon()
 
 // --- 0x509CD0, 0x509E00, 0x5098F0 -------------------------------------------
 
-struct Shot
-{
-	SuperClass * Super;
-	CellStruct Cell;
-};
-
 bool Same(CellStruct const & cell, int x, int y)
 {
 	return cell.X == x && cell.Y == y;
@@ -603,25 +604,31 @@ void TestParaDrop()
 	HouseClass & house = houses.House[0];
 	HouseClass & enemy = houses.House[1];
 	Weapons weapons(house);
-	Launch launch;
-	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool) {
-		launch.Super = super;
-		launch.Cell = *cell;
-		++launch.Count;
-	});
+	W15aLaunch::Anims anims;
+	W15aLaunch::Fleet fleet(world.Rules);
+	weapons.Type[1].Type = 5; // the paradrop: one PDPLANE with the trooper list of one kind
+	// The last aircraft asked for, the `count`th, for the house at (x, y).
+	auto dropped = [&house](std::size_t count, int x, int y) {
+		std::vector<W15aLaunch::Sent> const & planes = W15aLaunch::Planes();
+		if (planes.size() != count) {
+			return false;
+		}
+		CellClass const * const cell = static_cast<CellClass const *>(planes.back().Target);
+		return std::strcmp(planes.back().Type, "PDPLANE") == 0 && planes.back().House == &house && cell != nullptr
+			&& cell->MapCoords.X == x && cell->MapCoords.Y == y;
+	};
 	auto drop = [&] {
 		Charge(weapons.Super[1]);
 		house.Fire_ParaDrop(&weapons.Super[1]);
 	};
 	house.PreferredTargetCell = CellStruct{4, 9};
 	drop();
-	Check("paradrop: at the preferred cell", launch.Count == 1 && launch.Super == &weapons.Super[1]
-		&& Same(launch.Cell, 4, 9));
+	Check("paradrop: at the preferred cell", dropped(1, 4, 9) && W15aLaunch::Spent(weapons.Super[1]));
 	// Type 2 and no team: the zero cell, nothing.
 	house.PreferredTargetCell = CellStruct{0, 0};
 	house.PreferredTargetType = 2;
 	drop();
-	Check("paradrop: no target of the type, nothing", launch.Count == 1);
+	Check("paradrop: no target of the type, nothing", W15aLaunch::Planes().size() == 1);
 
 	// Type 1: a 5 x 5 place near the enemy's base, two cells on. The
 	// expected cells are NearByLocation's for the same arguments, asked
@@ -645,17 +652,15 @@ void TestParaDrop()
 	CellStruct expected = nearBy(7, 7);
 	Check("paradrop: no 5 x 5 place here", Same(expected, 2, 2));
 	drop();
-	Check("paradrop: near the enemy's base centre", launch.Count == 2 && Same(launch.Cell, expected.X, expected.Y));
+	Check("paradrop: near the enemy's base centre", dropped(2, expected.X, expected.Y));
 	enemy.BaseCenter = CellStruct{0, 0};
 	expected = nearBy(3, 9);
 	drop();
-	Check("paradrop: no base centre, near the spawn cell", launch.Count == 3
-		&& Same(launch.Cell, expected.X, expected.Y));
+	Check("paradrop: no base centre, near the spawn cell", dropped(3, expected.X, expected.Y));
 	house.EnemyHouseIndex = -1;
 	expected = nearBy(9, 4);
 	drop();
-	Check("paradrop: no enemy, near the house's own base", launch.Count == 4
-		&& Same(launch.Cell, expected.X, expected.Y));
+	Check("paradrop: no enemy, near the house's own base", dropped(4, expected.X, expected.Y));
 }
 
 void TestLightningStorm()
@@ -666,32 +671,38 @@ void TestLightningStorm()
 	HouseClass & house = houses.House[0];
 	HouseClass * const enemy = &houses.House[1];
 	Weapons weapons(house);
-	Launch launch;
-	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool) {
-		launch.Super = super;
-		launch.Cell = *cell;
-		++launch.Count;
-	});
+	W15aLaunch::Anims anims;
+	W15aLaunch::Storm guard;
+	weapons.Type[1].Type = 2; // the lightning storm: booked at the cell (the rules' deferment)
+	auto booked = [&house](int x, int y) {
+		return W15aLaunch::Storm::At(x, y, &house);
+	};
+	auto none = [] {
+		return W15aLaunch::Storm::At(-9, -9, nullptr);
+	};
+	// Each storm is called with none booked (Active as the test set it).
 	auto storm = [&] {
+		bool const active = LightningStorm::Active;
+		W15aLaunch::Storm::Reset();
+		LightningStorm::Active = active;
 		Charge(weapons.Super[1]);
 		house.Fire_LightningStorm(&weapons.Super[1]);
 	};
 	house.PreferredTargetCell = CellStruct{4, 9};
 	storm();
-	Check("storm: no enemy, nothing", launch.Count == 0);
+	Check("storm: no enemy, nothing", none());
 	house.EnemyHouseIndex = 1;
 	LightningStorm::Active = true;
 	storm();
-	Check("storm: one under way, nothing", launch.Count == 0);
+	Check("storm: one under way, nothing", none());
 	LightningStorm::Active = false;
 	storm();
-	Check("storm: at the preferred cell", launch.Count == 1 && launch.Super == &weapons.Super[1]
-		&& Same(launch.Cell, 4, 9));
+	Check("storm: at the preferred cell", booked(4, 9) && W15aLaunch::Spent(weapons.Super[1]));
 	// Type 1: PickIonCannonTarget, here the one enemy unit.
 	house.PreferredTargetCell = CellStruct{0, 0};
 	house.PreferredTargetType = 1;
 	storm();
-	Check("storm: type 1, no techno, nothing", launch.Count == 1);
+	Check("storm: type 1, no techno, nothing", none());
 	static UnitTypeClass plain;
 	FakeUnit unit;
 	unit.Type = &plain;
@@ -701,11 +712,11 @@ void TestLightningStorm()
 		LentArray<TechnoClass *> lent(TechnoClass::Array, items, 1);
 		storm();
 	}
-	Check("storm: type 1, the ion cannon's pick", launch.Count == 2 && Same(launch.Cell, 5, 6));
+	Check("storm: type 1, the ion cannon's pick", booked(5, 6));
 	// Type 2, no team: nothing.
 	house.PreferredTargetType = 2;
 	storm();
-	Check("storm: type 2, no team, nothing", launch.Count == 2);
+	Check("storm: type 2, no team, nothing", none());
 }
 
 void TestTryFire()
@@ -730,25 +741,66 @@ void TestTryFire()
 			house.Supers.AddItem(nullptr); // passed over
 		}
 	}
-	std::vector<Shot> shots;
-	Pending::Handler fire(0x6CC390, [&shots](SuperClass * super, CellStruct const * cell, bool) {
-		shots.push_back(Shot{super, *cell});
-	});
-	auto run = [&] {
-		shots.clear();
+	// What each kind's launch leaves (w15a_launchprobe.h): the nuke a silo
+	// told to fire at the house's NukeTarget; the storm a booked storm; the
+	// paradrop and the spy plane the PDPLANE and SPYP asked for (one each:
+	// one kind of trooper in the lists); the force shield its sound's place;
+	// the curtain, the dominator and the mutator a radar event; the
+	// chronosphere its ChronoMapCoords. The psychic reveal reveals for the
+	// player at this computer only (none here): it is seen as launched
+	// (Spent) only. Which weapons were launched is the set no longer ready;
+	// the order they went in is not seen.
+	W15aLaunch::Anims anims;
+	W15aLaunch::Storm guard;
+	W15aLaunch::Fleet fleet(world.Rules);
+	W15aLaunch::Radar radar;
+	for (int i = 0; i < Count; ++i) {
+		types[i].ArrayIndex = i;
+	}
+	types[7].StartSound = -1;
+	W15aLaunch::Silo silo(house, 0); // the nuke's (types[0])
+	auto prepare = [&] {
+		W15aLaunch::Storm::Reset();
+		W15aLaunch::Planes().clear();
+		radar.Clear();
+		house.NukeTarget = CellStruct{-9, -9};
+		silo.Building.FiringSWType = -1;
+		supers[7].SpecialSoundLocation = CoordStruct{-9, -9, -9};
+		supers[9].ChronoMapCoords = CellStruct{-9, -9};
 		for (SuperClass & super : supers) {
 			Charge(super);
 		}
+	};
+	auto run = [&] {
+		prepare();
 		house.AI_TryFireSW();
 	};
-	auto fired = [&](int index, int x, int y) {
-		for (Shot const & shot : shots) {
-			if (shot.Super == &supers[index]) {
-				return Same(shot.Cell, x, y);
+	// The places in `supers` of the weapons launched, as a mask.
+	auto spent = [&] {
+		unsigned mask = 0;
+		for (int i = 0; i < Count; ++i) {
+			if (W15aLaunch::Spent(supers[i])) {
+				mask |= 1u << i;
 			}
 		}
-		return false;
+		return mask;
 	};
+	auto nukeAt = [&](int x, int y) {
+		return Same(house.NukeTarget, x, y) && silo.Building.FiringSWType == 0;
+	};
+	auto stormAt = [&](int x, int y) {
+		return W15aLaunch::Storm::At(x, y, &house);
+	};
+	auto planeAt = [&](char const * id, int x, int y) {
+		return W15aLaunch::Fleet::SentTo(id, x, y, &house) == 1;
+	};
+	auto shieldAt = [&](int x, int y) {
+		return supers[7].SpecialSoundLocation.X == x * 256 + 128 && supers[7].SpecialSoundLocation.Y == y * 256 + 128;
+	};
+	// The nuke, the storm, the two drops and the reveal (places 0, 2, 3, 4,
+	// 8), with the force shield (7).
+	unsigned const Five = 1u << 0 | 1u << 2 | 1u << 3 | 1u << 4 | 1u << 8;
+	unsigned const Six = Five | 1u << 7;
 	house.EnemyHouseIndex = 1;
 	house.PreferredTargetCell = CellStruct{4, 9};
 	house.PreferredDefensiveCell2 = CellStruct{6, 6};
@@ -756,41 +808,36 @@ void TestTryFire()
 	run();
 	// The dominator and the mutator do nothing at a preferred cell; the
 	// iron curtain and the chronosphere are not fired.
-	Check("try: six fired, in order", shots.size() == 6 && shots[0].Super == &supers[0]
-		&& shots[1].Super == &supers[2] && shots[2].Super == &supers[3] && shots[3].Super == &supers[4]
-		&& shots[4].Super == &supers[7] && shots[5].Super == &supers[8]);
-	Check("try: the nuke, storm and drops at the preferred cell", fired(0, 4, 9) && fired(2, 4, 9)
-		&& fired(3, 4, 9) && fired(4, 4, 9) && fired(8, 4, 9));
-	Check("try: the force shield at the second defensive cell", fired(7, 6, 6));
+	Check("try: six fired", spent() == Six && radar.Cells().empty() && Same(supers[9].ChronoMapCoords, -9, -9));
+	Check("try: the nuke, storm and drops at the preferred cell", nukeAt(4, 9) && stormAt(4, 9)
+		&& planeAt("PDPLANE", 4, 9) && planeAt("SPYP", 4, 9) && W15aLaunch::Planes().size() == 2);
+	Check("try: the force shield at the second defensive cell", shieldAt(6, 6));
 
 	// The force shield: the first defensive cell while it is fresh.
 	house.PreferredDefensiveCell2 = CellStruct{0, 0};
 	house.PreferredDefensiveCellStartTime = 100 - 25 + 1; // AISuperDefenseFrames 25, frame 100
 	run();
-	Check("try: force shield at a fresh defensive cell", fired(7, 5, 5));
+	Check("try: force shield at a fresh defensive cell", shieldAt(5, 5) && spent() == Six);
 	house.PreferredDefensiveCellStartTime = 100 - 25;
 	run();
-	Check("try: a stale defensive cell, no force shield", !fired(7, 5, 5) && shots.size() == 5);
+	Check("try: a stale defensive cell, no force shield", spent() == Five && supers[7].SpecialSoundLocation.X == -9);
 	house.PreferredDefensiveCellStartTime = 100;
 	house.PreferredDefensiveCell = CellStruct{0, 0};
 	run();
-	Check("try: no defensive cell, no force shield", shots.size() == 5);
+	Check("try: no defensive cell, no force shield", spent() == Five);
 
 	// No enemy: the nuke and the storm wait; the drops still go.
 	house.EnemyHouseIndex = -1;
 	run();
-	Check("try: no enemy, the drops only", shots.size() == 3 && fired(3, 4, 9) && fired(4, 4, 9)
-		&& fired(8, 4, 9));
+	Check("try: no enemy, the drops only", spent() == (1u << 3 | 1u << 4 | 1u << 8) && planeAt("PDPLANE", 4, 9)
+		&& planeAt("SPYP", 4, 9) && Same(house.NukeTarget, -9, -9) && W15aLaunch::Storm::At(-9, -9, nullptr));
 	house.EnemyHouseIndex = 1;
 
 	// A weapon not ready is passed over.
-	shots.clear();
-	for (SuperClass & super : supers) {
-		Charge(super);
-	}
+	prepare();
 	supers[0].IsReady = false;
 	house.AI_TryFireSW();
-	Check("try: not ready, not fired", shots.size() == 4 && !fired(0, 4, 9));
+	Check("try: not ready, not fired", (spent() & ~1u) == (Five & ~1u) && Same(house.NukeTarget, -9, -9));
 
 	// A human's house: nothing. In a campaign the player's control counts
 	// too; in a skirmish only IsHumanPlayer.
@@ -798,14 +845,14 @@ void TestTryFire()
 	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Campaign);
 	house.IsHumanPlayer = true;
 	run();
-	Check("try: a human's house, nothing", shots.empty());
+	Check("try: a human's house, nothing", spent() == 0 && Same(house.NukeTarget, -9, -9));
 	house.IsHumanPlayer = false;
 	house.IsInPlayerControl = true;
 	run();
-	Check("try: the player's house in a campaign, nothing", shots.empty());
+	Check("try: the player's house in a campaign, nothing", spent() == 0);
 	SessionClass::Instance.GameMode = static_cast<int>(GameMode::Skirmish);
 	run();
-	Check("try: the player's control alone in a skirmish fires", shots.size() == 5);
+	Check("try: the player's control alone in a skirmish fires", spent() == Five && nukeAt(4, 9));
 	SessionClass::Instance.GameMode = mode;
 	house.IsInPlayerControl = false;
 	house.Supers.Clear();
@@ -815,6 +862,7 @@ void TestTryFire()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestPickTargetByType();

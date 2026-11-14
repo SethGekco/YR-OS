@@ -8,6 +8,304 @@ DynamicVectorClass<BuildingTypeClass *> BuildingTypeClass::Array;
 BuildingTypeClass **& BuildingTypeClass::ArrayItems = BuildingTypeClass::Array.Items;
 int & BuildingTypeClass::ArrayCount = BuildingTypeClass::Array.Count;
 
+#include "game/initialvalues.h"
+
+// gamemd 0x45DD90 BuildingTypeClass::BuildingTypeClass(char const *)
+BuildingTypeClass::BuildingTypeClass(char const * id)
+	: TechnoTypeClass(id, 0) // 0x710AF0, speed type 0
+	// VectorClass<CoordStruct>'s constructor in line (vtable 0x7E4638): a
+	// block of one coordinate, owned (operator new 0x7C8E17).
+	, DockingOffsets(1, nullptr)
+{
+	// The zero coordinate the executable keeps at 0x89C8D0 and the zero
+	// rectangle at 0x89C8A0.
+	CoordStruct const zero{InitialValues::g_89c8d0, InitialValues::g_89c8d4, InitialValues::g_89c8d8};
+	ArrayIndex = -1;                     // +0xDF8
+	FoundationData = nullptr;            // +0xDFC
+	Buildup = nullptr;                   // +0xE00
+	BuildupLoaded = false;               // +0xE04
+	BuildCat = 0;                        // +0xE08
+	HalfDamageSmokeLocation1 = zero;     // +0xE0C
+	HalfDamageSmokeLocation2 = zero;     // +0xE18
+	GateCloseDelay = 0.0;                // +0xE28
+	LightVisibility = 5000;              // +0xE30
+	LightIntensity = 0;
+	LightRedTint = 1000000;              // +0xE38
+	LightGreenTint = 1000000;
+	LightBlueTint = 1000000;
+	PrimaryFirePixelOffset = Point2D{0xFFFF, 0xFFFF};   // +0xE44
+	SecondaryFirePixelOffset = Point2D{0xFFFF, 0xFFFF}; // +0xE4C
+	ToOverlay = nullptr;                 // +0xE54
+	ToTile = nullptr;
+	BuildupSound = -1;                   // +0xE6C
+	PackupSound = -1;
+	CreateUnitSound = -1;
+	UnitEnterSound = -1;
+	UnitExitSound = -1;
+	WorkingSound = -1;
+	NotWorkingSound = -1;                // +0xE84
+	FreeUnit = nullptr;                  // +0xEA0
+	SecretInfantry = nullptr;
+	SecretUnit = nullptr;
+	SecretBuilding = nullptr;
+	field_EB0 = -1;                      // +0xEB0
+	Adjacent = 3;                        // +0xEB4
+	Factory = AbstractType::None;        // +0xEB8 (0)
+	TargetCoordOffset = CoordStruct{0, 0, 0}; // +0xEBC
+	ExitCoord = CoordStruct{0, 0, 0};    // +0xEC8
+	FoundationOutside = nullptr;         // +0xED4
+	field_ED8 = 0;
+	DeployFacing = 0x80;                 // +0xEDC
+	Power = 0;                           // +0xEE0
+	Drain = 0;
+	ExtraPowerBonus = 0;
+	ExtraPowerDrain = 0;
+	Shape = Foundation::_1x1;            // +0xEF0
+	Height = 2;                          // +0xEF4
+	OccupyHeight = 2;
+	MidPoint = 0;
+	DoorStages = 0;                      // +0xF00
+	Upgrades = 0;                        // +0x14E0
+	DeployingAnim = nullptr;
+	UnderDoorAnim = nullptr;
+	Rubble = nullptr;
+	RoofDeployingAnim = nullptr;
+	UnderRoofDoorAnim = nullptr;
+	DoorAnim = nullptr;                  // +0x150C
+	SpecialZOverlay = nullptr;
+	SpecialZOverlayZAdjust = 0;
+	BibShape = nullptr;                  // +0x1518
+	BibShapeLoaded = false;
+	NormalZAdjust = 0;                   // +0x1520
+	AntiAirValue = 0;
+	AntiArmorValue = 0;
+	AntiInfantryValue = 0;
+	ZShapePointMove = Point2D{0, 0};     // +0x1530
+	ImageBounds = RectangleStruct{InitialValues::g_89c8a0, InitialValues::g_89c8a4,
+		InitialValues::g_89c8a8, InitialValues::g_89c8ac}; // +0x1538
+	HoverPad = false;                    // +0x154E
+	ExtraLight = 0;                      // +0x1548
+	TogglePower = true;
+	HasSpotlight = false;
+	IsTemple = false;
+	QueueingCell.X = 0;                  // +0x1618
+	IsPlug = false;
+	BaseNormal = true;                   // +0x154F
+	EligibileForAllyBuilding = false;
+	EligibleForDelayKill = false;
+	NeedsEngineer = false;
+	CaptureEvaEvent = -1;                // +0x1554
+	ProduceCashStartup = 0;
+	ProduceCashAmount = 0;
+	ProduceCashDelay = 0;
+	InfantryGainSelfHeal = 0;
+	UnitsGainSelfHeal = 0;
+	RefinerySmokeFrames = 0x19;          // +0x156C
+	Bib = false;                         // +0x1570
+	Wall = false;
+	Capturable = false;
+	Powered = false;
+	PoweredSpecial = false;
+	Overpowerable = false;
+	Spyable = false;
+	CanC4 = true;                        // +0x1577
+	WantsExtraSpace = false;
+	Unsellable = false;
+	ClickRepairable = true;              // +0x157A
+	CanBeOccupied = false;
+	CanOccupyFire = false;
+	MaxNumberOccupants = 0;              // +0x1580
+	ShowOccupantPips = true;             // +0x1584
+	QueueingCell.Y = 0;                  // +0x161C
+	NumberImpassableRows = -1;           // +0x1620
+	Radar = false;                       // +0x16A4 .. +0x16CD, one byte each
+	SpySat = false;
+	ChargeAnim = false;
+	IsAnimDelayedFire = false;
+	SiloDamage = false;
+	UnitRepair = false;
+	UnitReload = false;
+	Bunker = false;
+	Cloning = false;
+	Grinding = false;
+	UnitAbsorb = false;
+	InfantryAbsorb = false;
+	SecretLab = false;
+	DoubleThick = false;
+	Flat = false;
+	DockUnload = false;
+	Recoilless = false;
+	HasStupidGuardMode = true;           // +0x16B5
+	BridgeRepairHut = false;
+	Gate = false;
+	SAM = false;
+	ConstructionYard = false;
+	NukeSilo = false;
+	Refinery = false;
+	Weeder = false;
+	WeaponsFactory = false;
+	LaserFencePost = false;
+	LaserFence = false;
+	FirestormWall = false;
+	Hospital = false;
+	Armory = false;
+	EMPulseCannon = false;
+	TickTank = false;
+	TurretAnimIsVoxel = false;
+	BarrelAnimIsVoxel = false;
+	CloakGenerator = false;
+	SensorArray = false;
+	ICBMLauncher = false;
+	Artillary = false;
+	Helipad = false;
+	OrePurifier = false;
+	FactoryPlant = false;                // +0x16CD
+	InfantryCostBonus = 1.0f;            // +0x16D0
+	UnitsCostBonus = 1.0f;
+	AircraftCostBonus = 1.0f;
+	BuildingsCostBonus = 1.0f;
+	DefensesCostBonus = 1.0f;
+	GDIBarracks = false;                 // +0x16E4
+	NODBarracks = false;
+	YuriBarracks = false;
+	ChargedAnimTime = 999.0f;            // +0x16E8 (0x4479C000)
+	DelayedFireDelay = 0;
+	SuperWeapon = -1;                    // +0x16F0
+	SuperWeapon2 = -1;
+	GateStages = 9;                      // +0x16F8
+	PowersUpToLevel = -1;
+	DamagedDoor = false;                 // +0x1700
+	InvisibleInGame = false;
+	TerrainPalette = false;
+	PlaceAnywhere = false;
+	ExtraDamageStage = true;             // +0x1704
+	AIBuildThis = false;
+	IsBaseDefense = false;
+	CloakRadiusInCells = 0x14;           // +0x1707
+	ConcentricRadialIndicator = false;
+	PsychicDetectionRadius = 0;          // +0x170C
+	BarrelStartPitch = 0x40;             // +0x1710
+	DemandLoad = false;                  // +0x1760
+	DemandLoadBuildup = false;
+	FreeBuildup = false;
+	IsThreatRatingNode = false;
+	PrimaryFireDualOffset = false;
+	ProtectWithWall = false;
+	CanHideThings = true;                // +0x1766
+	CrateBeneath = false;
+	LeaveRubble = false;
+	CrateBeneathIsMoney = false;         // +0x1769
+	NumberOfDocks = 1;                   // +0x1780
+	Create_ID(); // 0x410230
+	Array.AddItem(this); // 0xA83C68, inline AddItem
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+	// The state frames: the first frame 0, one frame, no delay. Quirk kept:
+	// state 3 (+0xF28) is skipped; it keeps what the allocator gave it in
+	// the original, 0 here (the member initializer).
+	static int const states[5] = {0, 1, 2, 4, 5};
+	for (int state : states) {
+		BuildingAnimFrame[state].Start = 0;
+		BuildingAnimFrame[state].Count = 1;
+		BuildingAnimFrame[state].Duration = 0;
+	}
+	// The 21 animations (+0xF4C, 0x44 bytes each): every word cleared, then
+	// Powered set and the other three flags cleared.
+	for (BuildingAnimData & anim : BuildingAnim) {
+		anim = BuildingAnimData{};
+		anim.Powered = true;
+	}
+	BuildupFile[0] = '\0';               // +0xE5C
+	PowersUpBuilding[0] = '\0';          // +0xE88
+	TheaterSpecificID[0] = '\0';         // +0x176A
+	VoxelBarrelFile[0] = '\0';           // +0x1714
+	Trainable = false;                   // +0xC8E
+	DeployingAnimLoaded = false;         // +0x14E8
+	UnderDoorAnimLoaded = false;
+	RubbleLoaded = false;
+	RoofDeployingAnimLoaded = false;
+	UnderRoofDoorAnimLoaded = false;     // +0x1508
+	for (Point2D & flash : MuzzleFlash) { // +0x1588
+		flash = Point2D{zero.X, zero.Y};
+	}
+	for (Point2D & offset : DamageFireOffset) { // +0x15D8
+		offset = Point2D{zero.X, zero.Y};
+	}
+	for (int i = 0; i < 8; ++i) {
+		RemoveOccupy[i] = Point2D{0xFFFF, 0xFFFF}; // +0x1624
+		AddOccupy[i] = Point2D{0xFFFF, 0xFFFF};    // +0x1664
+	}
+	// The one dock offset is cleared through Items unchecked; here a failed
+	// allocation leaves nothing to clear (the original writes through null).
+	if (DockingOffsets.Items != nullptr) {
+		DockingOffsets.Items[0] = CoordStruct{0, 0, 0};
+	}
+	ImmuneToPsionics = true;             // +0xD35
+	ImmuneToPsionicWeapons = true;       // +0xD36
+	ImmuneToPoison = false;              // +0xD3B
+	Parasiteable = false;                // +0xD38
+	Organic = false;                     // +0xD97
+	ConsideredAircraft = false;          // +0xD96
+	Bunkerable = false;                  // +0xD2E
+}
+
+// gamemd 0x45E580 BuildingTypeClass::~BuildingTypeClass()
+// gamemd 0x465DC0 BuildingTypeClass::~BuildingTypeClass() (deleting)
+BuildingTypeClass::~BuildingTypeClass()
+{
+	// A shape the type loaded itself goes back to operator delete
+	// (0x7C8B3D), in this order.
+	auto const release = [](SHPStruct *& shape, bool & loaded) {
+		if (loaded && shape != nullptr) {
+			::operator delete(static_cast<void *>(shape));
+			shape = nullptr;
+			loaded = false;
+		}
+	};
+	release(Buildup, BuildupLoaded);                     // +0xE00, +0xE04
+	release(BibShape, BibShapeLoaded);                   // +0x1518, +0x151C
+	release(DeployingAnim, DeployingAnimLoaded);         // +0x14E4
+	release(UnderDoorAnim, UnderDoorAnimLoaded);         // +0x14EC
+	release(Rubble, RubbleLoaded);                       // +0x14F4
+	release(RoofDeployingAnim, RoofDeployingAnimLoaded); // +0x14FC
+	release(UnderRoofDoorAnim, UnderRoofDoorAnimLoaded); // +0x1504
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// Array's search (its slot 4) and DynamicVectorClass::RemoveItem
+	// inlined (0xA83C68).
+	BuildingTypeClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// DockingOffsets (+0x1784, its VectorClass destructor in line), then
+	// TechnoTypeClass::~TechnoTypeClass (0x711AE0); the deleting variant
+	// 0x465DC0 frees the block when bit 0 of its argument is set.
+}
+
+#include "runtime/gamenew.h"
+
+// gamemd 0x4653C0 BuildingTypeClass::FindOrAllocate(char const *)
+BuildingTypeClass * BuildingTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83C78
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<BuildingTypeClass>(name); // 0x1798 bytes; 0x45DD90
+}
+
 namespace {
 
 // The executable's tables, one entry per Foundation value, read from
@@ -390,6 +688,7 @@ template BuildingTypeClass * VectorClass<BuildingTypeClass *>::GetItem(int) cons
 // gamemd 0x50FFF0 VectorClass<BuildingTypeClass const *>::~VectorClass() (deleting)
 // gamemd 0x510040 DynamicVectorClass<BuildingTypeClass const *>::~DynamicVectorClass() (deleting)
 // gamemd 0x5AC650 TypeList<BuildingTypeClass const *>::~TypeList() (deleting)
+// gamemd 0x679FA0 VectorClass<BuildingTypeClass const *>::~VectorClass() (complete object)
 template VectorClass<BuildingTypeClass const *>::~VectorClass();
 // gamemd 0x50E910 VectorClass<BuildingTypeClass const *>::operator==(VectorClass<BuildingTypeClass const *> const &) const
 template bool VectorClass<BuildingTypeClass const *>::operator==(VectorClass<BuildingTypeClass const *> const &) const;
@@ -400,3 +699,48 @@ template int VectorClass<BuildingTypeClass const *>::FindItemIndex(BuildingTypeC
 template int VectorClass<BuildingTypeClass const *>::GetItemIndex(BuildingTypeClass const * const *) const;
 // gamemd 0x50E4F0 VectorClass<BuildingTypeClass const *>::GetItem(int) const
 template BuildingTypeClass const * VectorClass<BuildingTypeClass const *>::GetItem(int) const;
+
+// The ones RulesClass::Read_AI builds its building lists with (wave 15a):
+// each body equals the reference instantiation's named in its line
+// (objdump compared by hand, only jump targets and vtables differ).
+// gamemd 0x67B180 VectorClass<BuildingTypeClass const *>::operator=(VectorClass<BuildingTypeClass const *> const &) (as 0x478720)
+template VectorClass<BuildingTypeClass const *> & VectorClass<BuildingTypeClass const *>::operator=(VectorClass<BuildingTypeClass const *> const &);
+// DynamicVectorClass's own, instantiated with the class as a whole (a
+// defaulted member cannot be instantiated alone). A TypeList is the
+// DynamicVectorClass with one more word at +0x18, which is not modelled
+// (as in every TypeList here): its default constructor is the class's
+// member initializers (no storage, initialized, growth 10) under the
+// TypeList's vtable 0x7ED90C, its copy (0x5AD660) leaves the word unset
+// and its assignment (0x67A110) copies it.
+// gamemd 0x5AC400 TypeList<BuildingTypeClass const *>::TypeList()
+// gamemd 0x5AC900 DynamicVectorClass<BuildingTypeClass const *>::DynamicVectorClass(int, BuildingTypeClass const * *) (as 0x477DB0)
+// gamemd 0x5AD660 TypeList<BuildingTypeClass const *>::TypeList(TypeList<BuildingTypeClass const *> const &) (as 0x4779E0)
+// gamemd 0x5AD7D0 DynamicVectorClass<BuildingTypeClass const *>::AddItem(BuildingTypeClass const * const &) (as 0x477EC0)
+// gamemd 0x5AC430 DynamicVectorClass<BuildingTypeClass const *>::operator=(DynamicVectorClass<BuildingTypeClass const *> const &) (as 0x524F20)
+// gamemd 0x67A110 TypeList<BuildingTypeClass const *>::operator=(TypeList<BuildingTypeClass const *> const &)
+template class DynamicVectorClass<BuildingTypeClass const *>;
+
+#include "platform/com.h"
+
+// gamemd 0x465300 BuildingTypeClass::Save(IStream *, BOOL)
+long BuildingTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = TechnoTypeClass::Save(stream, clearDirty); // 0x716DC0
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The capacity goes through the clearDirty argument's slot, and the
+	// loop runs to what that slot holds.
+	int const count = DockingOffsets.Capacity; // +0x178C
+	result = stream->Write(&count, 4, nullptr); // slot +0x10
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		result = stream->Write(&DockingOffsets.Items[i], 12, nullptr); // +0x1788
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+	}
+	return 0;
+}

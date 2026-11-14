@@ -35,15 +35,28 @@ public:
 	// Slot 0: every entry deleted, the list cleared.
 	virtual ~LoadOptionsClass();
 
-	// Slot 1 (+0x04): loads the saved game `name` (behind a "loading"
-	// dialog, the cursor's hide count restored).
+	// Slot 1 (+0x04): loads the saved game `name` behind a status dialog
+	// (TXT_LOADING; UI::BeginStatusDialog, focused): the cursor hidden,
+	// the scenario marked as not started, the battlefield inactive and the
+	// session paused (SessionClass::Pause) before ScenarioClass::LoadGame;
+	// then the cursor's hide count put back to what it was and the dialog
+	// ended. Answers what LoadGame answered.
 	virtual bool LoadMission(char const * name);
-	// Slot 2 (+0x08): saves the game as `name` with `description`.
+	// Slot 2 (+0x08): saves the game as `name` with `description` behind a
+	// status dialog (TXT_SAVING_GAME): the cursor hidden, ScenarioClass::
+	// SaveGame (with false), the cursor shown once and the dialog ended.
 	virtual bool SaveMission(char const * name, WideChar const * description);
 	// Slot 3 (+0x0C): deletes the file `name` (DeleteFileA answering 1).
 	virtual bool DeleteMission(char const * name);
 	// Slot 4 (+0x10): fills `entry` from a found file (`findData` is a
-	// WIN32_FIND_DATAA const & in the original).
+	// WIN32_FIND_DATAA const & in the original). False for SAVEGAME.NET
+	// (any case) and for a file whose summary cannot be read
+	// (SavegameInformation::ReadFromFile); otherwise the entry takes the
+	// summary's description, scenario number (TechLevel), campaign, game
+	// type and house, is marked valid and, unless its internal version is
+	// Game::Savegame_Magic, of the wrong version; Filename is the file's
+	// name (its short name when the name is empty) and LastWriteTime the
+	// file's. HouseIndex is left alone.
 	virtual bool GetFileEntry(FileEntryClass & entry, void const * findData);
 	// Slots 5 to 8 (+0x14 to +0x20): the dialog's texts from the string
 	// table: GUI:LoadMissionMenu, GUI:SaveMissionMenu,

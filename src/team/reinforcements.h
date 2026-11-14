@@ -6,8 +6,12 @@
 // behavior.
 
 #include "core/basicstructures.h"
+#include "mission/missioncontrolclass.h"
 
+class AbstractClass;
+class AirstrikeClass;
 class FootClass;
+class HouseClass;
 class TeamTypeClass;
 
 namespace Reinforcements {
@@ -62,5 +66,43 @@ bool Place(TeamTypeClass * type, FootClass * objects, CellStruct const & cell, b
 // the waypoint noted as the last radar event when the type's house is
 // allied with the player.
 bool ChronoIn(TeamTypeClass * type, int waypoint);
+
+// (?) `count` aircraft of AircraftTypeClass::Array[aircraftType] fly in
+// for `house` (a __fastcall: the house in ECX, the type index in EDX,
+// seven more on the stack). The edge cell is picked once (the house's
+// StartingEdge, else GetEdge; PickCellOnEdge for a Winged object), then
+// each aircraft is made (CreateObject, under ScenarioInit), joins
+// `airstrike` (its Airstrike; a foot is put at the head of the flight,
+// FirstObject, through NextTeamMember) and is Spawned; it is given
+// `mission` (QueueMission, not started), `destination` (SetDestination)
+// and `target` (SetTarget) when there are, and comes onto the map at the
+// centre of the free place nearest the edge cell for a Winged object
+// (NearByLocation), facing north. An aircraft with `passengerCount`
+// passengers of InfantryTypeClass::Array[passengerType] (not -1) takes
+// them aboard (made, taken off the map, PassengersClass::AddPassenger) and
+// is marked HasPassengers. Then its next mission starts (NextMission).
+// Answers the number made: when one is not made, those before; when one
+// cannot come onto the map, it is deleted and the answer is one less than
+// those before (quirk kept). Called by AirstrikeClass::Launch (0x41D860).
+// Named by behavior after the reinforcement code around it.
+int Create_Air_Reinforcement(HouseClass * house, int aircraftType, int count, Mission mission,
+	AbstractClass * target, AbstractClass * destination, int passengerType, int passengerCount,
+	AirstrikeClass * airstrike);
+
+// (?) `count` aircraft of AircraftTypeClass::Array[aircraftType] fly in
+// for `house` with paratroopers (a __fastcall like
+// Create_Air_Reinforcement, without the airstrike): each is made
+// (CreateObject, under ScenarioInit) and marked Spawned, a cell on the
+// house's edge picked for it (StartingEdge, else GetEdge; PickCellOnEdge
+// for a Winged object), and it is given `mission` (queued), `destination`
+// and `target` when there are, then put down at that cell's centre facing
+// north (under ScenarioInit). An aircraft takes `passengerCount` of
+// InfantryTypeClass::Array[passengerType] (not -1) aboard as there, then
+// starts its mission. Answers the number made: when one is not made,
+// those before; when one cannot be put down, it is deleted and the
+// answer is one less than those before (quirk kept). Called by
+// SuperClass::Launch (0x6CC390) for the paradrops. Named by behavior.
+int Create_Paradrop(HouseClass * house, int aircraftType, int count, Mission mission, AbstractClass * target,
+	AbstractClass * destination, int passengerType, int passengerCount);
 
 } // namespace Reinforcements

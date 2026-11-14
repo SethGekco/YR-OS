@@ -2,6 +2,7 @@
 // values read off the pseudocode: TakeOff nodes count, and Preparing nodes
 // whose aircraft is on the map and a MissileSpawn.
 #include "fakes.h"
+#include "w12a_typerules.h"
 #include "spawn/spawnmanagerclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -10,6 +11,7 @@
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	int failures = 0;
 	AircraftTypeClass missileType;
 	missileType.MissileSpawn = true;

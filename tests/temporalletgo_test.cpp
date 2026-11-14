@@ -1,6 +1,7 @@
 // VERIFIES 0x71ABC0 (TemporalClass::LetGo). Expected values worked out by
 // hand from the pseudocode.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "temporal/temporalclass.h"
@@ -29,6 +30,7 @@ bool Cleared(TemporalClass const & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	FakeTechno owner(AbstractType::Infantry);
 
 	// Alone on a unit.

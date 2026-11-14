@@ -18,9 +18,11 @@
 // VERIFIES 0x53EC70
 // Expected values worked out by hand from the disassembly (the jump tables
 // at 0x54FB4C, 0x54FB64 and 0x54F588 / 0x54F59C read by hand). The message
-// pump runs with a window and the pending recorder seam 0x53E770
+// pump runs with a window and the recorder 0x53E770 (converted in wave
+// 15a; its PeekMessageA put in through tests/w15a_peek.h)
 // answering "no message"; MessagePumpCount counts its runs.
 #include "game/globals.h"
+#include "w15a_peek.h"
 #include "messagelist/messagelistclass.h"
 #include "platform/com.h"
 #include "platform/keyboard.h"
@@ -459,8 +461,7 @@ int main()
 {
 	// The pump runs with a window; the recorder answers no message.
 	Game::hWnd = reinterpret_cast<decltype(Game::hWnd)>(0x10);
-	Pending::Handler peek(0x53E770,
-		[](Platform::Message *, void *, unsigned, unsigned, unsigned) -> int {
+	W15aPeek::Queue peek([](Platform::Message *, void *, unsigned, unsigned, unsigned) -> int {
 			++PeekCalls;
 			if (Hook) {
 				Hook(PeekCalls);

@@ -12,6 +12,7 @@
 // stored at +0x04 / +0x08 of the map. The bullet does no damage (Health 0),
 // so MapClass::DamageArea answers Missed at once.
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -323,6 +324,7 @@ void TestTemporal()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	world = &theWorld;
 	LightSourceClass::LightingEnabled = false;

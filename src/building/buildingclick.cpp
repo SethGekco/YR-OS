@@ -1,0 +1,126 @@
+// BuildingClass: the player's clicks with a building selected (slots 80,
+// 81) and its deploy voice (slot 219). Wave 15a.
+
+#include "building/buildingclass.h"
+
+#include "bomb/bombclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "cell/cellclass.h"
+#include "event/eventclass.h"
+#include "game/globals.h"
+#include "house/houseclass.h"
+#include "map/mapclass.h"
+#include "session/sessionclass.h"
+#include "target/targetclass.h"
+#include "unittype/unittypeclass.h"
+
+// Actions (the int YRpp calls Action) these two read.
+namespace {
+
+int const ActionMove = 1;
+int const ActionSelf = 4;
+int const ActionAttack = 5;
+int const ActionHarvest = 6;
+int const ActionDetonate = 0x37;
+
+} // namespace
+
+// gamemd 0x4436F0 BuildingClass::CellClickedAction(Action, CellStruct *, CellStruct *, bool)
+// (Ghidra's FUN_004436F0; the name is the slot's in YRpp's ObjectClass.h)
+bool BuildingClass::CellClickedAction(int action, CellStruct * cell, CellStruct *, bool)
+{
+	if (action == ActionAttack) {
+		ClickedMission(Mission::Attack, MapClass::Instance.GetCellAt(*cell), nullptr, nullptr); // 0x5657A0; slot 222
+		return true;
+	}
+	if (action != ActionHarvest && action != ActionMove) {
+		return true;
+	}
+	bool held = false;
+	if (!Type->ConstructionYard // +0x520, +0x16B9
+		|| (Owner->IsControlledByHuman() && SessionClass::Instance.GameMode != 0 // +0x21C; 0x50B730; 0xA8B238
+			&& Unsorted::MCVRedeploy && MindControlledBy == nullptr)) { // 0xA8B320; +0x2C0
+		if (Type->UndeploysInto != nullptr || IsUnitFactory()) { // +0x408; slot 161
+			SetRallypoint(cell, true); // 0x443860
+		}
+	} else {
+		held = true;
+	}
+	if (Type->UndeploysInto != nullptr && !held) {
+		TargetClass const self(this); // 0x6E6AB0
+		EventClass const event(GetOwningHouseIndex(), EventType::Sell, self.m_ID, self.m_RTTI); // slot 14; 0x4C65E0
+		EventClass::OutList.Add(event); // inlined: 0xA802C8, 0xA802D0, 0xA802D4, 0xA83A54
+	}
+	return true;
+}
+
+// gamemd 0x443410 BuildingClass::ObjectClickedAction(Action, ObjectClass *, bool)
+// (Ghidra's FUN_00443410; the name is the slot's in YRpp's ObjectClass.h)
+bool BuildingClass::ObjectClickedAction(int action, ObjectClass * target, bool)
+{
+	if (action == ActionAttack) {
+		if (target != nullptr) {
+			ClickedMission(Mission::Attack, target, nullptr, nullptr); // slot 222
+		}
+		return true;
+	}
+	if (action == ActionSelf) {
+		if (Type->Factory != AbstractType::None) { // +0xEB8
+			TargetClass const self(this);
+			EventClass const event(GetOwningHouseIndex(), EventType::Primary, self.m_ID, self.m_RTTI); // 0x4C65E0
+			EventClass::OutList.Add(event); // inlined
+		}
+		if (Type->GapGenerator) { // +0xCD1
+			ClickedMission(Mission::Unload, target, nullptr, nullptr);
+		}
+		if (Type->UnitAbsorb || Type->InfantryAbsorb) { // +0x16AE, +0x16AF
+			ClickedMission(Mission::Unload, target, nullptr, nullptr);
+		}
+		if (GetOccupantCount() > 0) { // slot 258
+			ClickedMission(Mission::Unload, target, nullptr, nullptr);
+		}
+		return true;
+	}
+	if (action == ActionDetonate) {
+		TargetClass const self(this);
+		EventClass const event(AttachedBomb->OwnerHouse->ArrayIndex, EventType::Detonate, self.m_ID, self.m_RTTI); // +0x38, +0x28, +0x30
+		EventClass::OutList.Add(event); // inlined
+		return true;
+	}
+	if (action != ActionMove) {
+		return true;
+	}
+	AbstractType const factory = Type->Factory;
+	if (factory == AbstractType::InfantryType || factory == AbstractType::UnitType
+		|| factory == AbstractType::AircraftType) {
+		// A null object would be read in the executable; nothing happens
+		// here (deliberate).
+		if (target == nullptr) {
+			return true;
+		}
+		CoordStruct buffer;
+		CoordStruct const * const coords = target->GetCoords(&buffer); // slot 18
+		CellStruct cell{static_cast<short>(coords->X / 256), static_cast<short>(coords->Y / 256)}; // toward zero
+		SetRallypoint(&cell, true); // 0x443860
+		return true;
+	}
+	EventClass const event(GetOwningHouseIndex(), EventType::Archive, TargetClass(this), TargetClass(target)); // 0x4C6780
+	EventClass::OutList.Add(event); // inlined
+	return true;
+}
+
+// gamemd 0x459C20 BuildingClass::VoiceDeploy()
+// (Ghidra's FUN_00459C20; the name is the slot's in YRpp's TechnoClass.h)
+void BuildingClass::VoiceDeploy()
+{
+	if (ArchiveTarget != nullptr && ArchiveTarget->WhatAmI() == AbstractType::Cell) { // +0x218
+		// The executable asks the kind once more for the cast.
+		CellClass const * const cell = static_cast<CellClass const *>(ArchiveTarget);
+		if (cell->Land == LandType::Tiberium && Type->ResourceDestination && Type->ResourceGatherer // +0xEC; +0x5ED, +0x5EC
+			&& Type->VoiceHarvest != -1) { // +0x57C
+			QueueVoice(Type->VoiceHarvest); // slot 213
+			return;
+		}
+	}
+	TechnoClass::VoiceDeploy(); // 0x708E00
+}

@@ -53,7 +53,7 @@ class SessionClass
 {
 public:
 	// Non-zero while an in-game frame is running (set by the resume routine
-	// at 0x69BAB0, cleared by the pause routine at 0x69BB40); the owner-draw
+	// at 0x69BAB0, cleared by Pause, 0x69BB40); the owner-draw
 	// painter uses it to pick the dialog backdrop.
 	bool IsInGameFrameActive() const;
 
@@ -104,11 +104,23 @@ public:
 	// level set at PausedLevels turned up to full (0x4000, at once).
 	void Resume();
 
-	// (?) The game speed Resume saved, -1 when none is (the pause routine
+	// (?) The game stops for a dialog, Resume's counterpart: nothing
+	// unless a frame is running (InGameFrameActive), which is cleared.
+	// The game speed saved in SavedGameSpeed is put back (and forgotten);
+	// then the empty Game::PauseStub, the in-game movies stopped
+	// (Game::StopInGameMovies), the sound effects (Audio::StopEffects),
+	// the tracked sounds, the announcer and its second stream; the level
+	// set at PausedLevels set to full (0x4000, at once), the game's
+	// tooltips switched off (ToolTipManager::GameInstance, when there is
+	// one), the mouse released when it is captured and its cursor hidden,
+	// and the input unlock frame cleared. Named by behavior.
+	void Pause();
+
+	// (?) The game speed Resume saved, -1 when none is (Pause
 	// 0x69BB40 puts it back). Named by behavior.
 	static int SavedGameSpeed; // 0x83ED20
 
-	// (?) The level set Resume turns up to full and the pause routine
+	// (?) The level set Resume turns up to full and Pause
 	// sets again (the pointer at 0x87E758, one of the eight sets the
 	// sound system's start 0x406B10 makes; null until then). Named by
 	// behavior; it lives here until the audio code declares it (MERGE).

@@ -4,6 +4,7 @@
 #include "bitfont/bitfont.h"
 
 #include "graphics/surface.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 
@@ -47,9 +48,10 @@ int main()
 
 	BitFont font;
 	Check("no font: no glyph", font.GetCharacterBitmap(u'A') == nullptr);
-	font.InternalPTR = &data;
-	Check("first glyph", font.GetCharacterBitmap(u'A') == bitmaps);
-	Check("third glyph", font.GetCharacterBitmap(u'C') == bitmaps + 10);
+	// Data of its own (the destructor frees it): a copy of the table and the glyphs.
+	unsigned char const * const glyphs = W15aFont::Own(font, data, sizeof bitmaps, 128)->Bitmaps;
+	Check("first glyph", font.GetCharacterBitmap(u'A') == glyphs);
+	Check("third glyph", font.GetCharacterBitmap(u'C') == glyphs + 10);
 	Check("unlisted character", font.GetCharacterBitmap(u'B') == nullptr);
 
 	LTRBStruct const bounds{1, 2, 3, 4};

@@ -176,9 +176,9 @@ public:
 
 	// The section readers. Each takes the rules file and reads the keys
 	// of its section into the fields named after them, every key's
-	// default being the value the field has; all but Read_Maximums and
-	// Read_SmudgeTypes answer whether the section exists and read nothing
-	// when it does not.
+	// default being the value the field has; all but Read_Maximums,
+	// Read_SmudgeTypes and Read_TerrainTypes answer whether the section
+	// exists and read nothing when it does not.
 	//
 	// [ElevationModel]: ElevationIncrement, ElevationIncrementBonus,
 	// ElevationBonusCap.
@@ -196,6 +196,9 @@ public:
 	// is not empty names a smudge type, which is found or made
 	// (SmudgeTypeClass::FindOrAllocate). True when the list has entries.
 	bool Read_SmudgeTypes(CCINIClass * ini);
+	// [TerrainTypes]: the same for terrain types
+	// (TerrainTypeClass::FindOrAllocate). True when the list has entries.
+	bool Read_TerrainTypes(CCINIClass * ini);
 	// [IQ]: MaxIQLevels, SuperWeapons, Production, GuardArea, RepairSell,
 	// AutoCrush, Scatter, ContentScan, Aircraft, Harvester, SellBack.
 	bool Read_IQ(CCINIClass * ini);
@@ -299,6 +302,53 @@ public:
 	// key leaves it empty; Smoke is read twice (into Smoke and Smoke_);
 	// the field at +0x16F8 becomes 1.0. False without the section.
 	bool Read_AudioVisual(CCINIClass * ini);
+	// [CrateRules]: FreeMCV, the three crate overlays (an empty value
+	// leaves one), HealCrateSound (an empty value or an unknown sound
+	// leaves it), CrateMinimum, CrateMaximum, CrateRadius (leptons),
+	// CrateRegen, UnitCrateType (an empty value leaves it), SoloCrateMoney
+	// and the three crates' powerups. False without the section.
+	bool Read_CrateRules(CCINIClass * ini);
+	// [Sides]: every key a side (made when there is none), its value the
+	// side's house types (INIClass::ReadHouseTypeList, the side's own list
+	// the default); each of those house types gets the side's index.
+	// Whether the section has keys.
+	bool Read_Sides(CCINIClass * ini);
+	// [Movies]: every value (31 characters at most, "<none>" by default)
+	// not yet in MovieInfo::Array is appended as a copy of its own; true,
+	// or false without the section.
+	bool Read_Movies(CCINIClass * ini);
+	// [CombatDamage]: 79 keys in the executable's order. The five Scorches
+	// lists (smudge types) and SplashList (animations) are rebuilt from a
+	// value (unknown names passed over, an empty piece ends a list) and
+	// kept without one; a warhead, weapon, animation or particle system is
+	// the type named so (made when there is none; an empty value leaves
+	// it); the three Overload lists are integer lists; floats are read as
+	// doubles and chopped; Incoming is a percentage kept in 256ths (at most
+	// 255). BOMBCURS.SHP and CHRONOSK.SHP are loaded on the way. False
+	// without the section.
+	bool Read_CombatDamage(CCINIClass * ini);
+	// [AI]: the 20 building lists (rebuilt from a value, unknown names
+	// passed over and an empty piece ending a list, kept without one),
+	// AIForcePredictionFudge (an integer list), then the ratios, limits,
+	// delays and base-defence values in the executable's order (doubles
+	// kept as doubles). False without the section.
+	bool Read_AI(CCINIClass * ini);
+	// [General]: the 365 keys in the executable's order. Type lists
+	// (animations, voxel animations, units, buildings) are rebuilt from a
+	// value and kept without one; PadAircraft, the Secret, ParaDropInf and
+	// AnimToInfantry lists and DefaultMirageDisguises go through the list
+	// readers; a single type is the one named (made when there is none; an
+	// empty value leaves it); the six Prerequisite lists take POWER,
+	// FACTORY, BARRACKS, RADAR, TECH and PROC as -1 .. -6
+	// (INIClass::GetPrerequisites); floats are read as doubles and chopped.
+	// Kept quirks: DropPodAngle is clamped to pi/8 .. 3 pi/8;
+	// PrismSupportModifier is kept times 100 with the field as its default;
+	// the rocket RaiseRates are truncated doubles; CMislAcceleration
+	// defaults to DMislAcceleration; EngineerCaptureLevel is read into
+	// EngineerCaptureLevel and EngineerCaptureLevel_; TalkBubbleTime is kept
+	// times 60. SecretSum is the three Secret lists' counts. False without
+	// the section.
+	bool Read_General(CCINIClass * ini);
 
 	// [CombatDamage] FireSupress (YRpp's spelling), leptons: how far
 	// around a target a suppressing weapon looks for allied buildings.

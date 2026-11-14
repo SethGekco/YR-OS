@@ -43,7 +43,10 @@ int RadSiteClass::GetSpread() const
 	return Spread;
 }
 
+#include "cell/cellclass.h"
 #include "game/globals.h"
+#include "lighting/lightsourceclass.h"
+#include "map/mapclass.h"
 
 DynamicVectorClass<RadSiteClass *> RadSiteClass::Array;
 
@@ -70,6 +73,28 @@ RadSiteClass::RadSiteClass()
 	// The original stores the four vtable pointers and appends to Array
 	// with DynamicVectorClass::AddItem inlined.
 	Array.AddItem(this);
+}
+
+// gamemd 0x65B2F0 RadSiteClass::~RadSiteClass()
+// gamemd 0x65BED0 RadSiteClass::~RadSiteClass() (deleting)
+RadSiteClass::~RadSiteClass()
+{
+	// The base cell forgets its site, whichever site it holds (not checked,
+	// quirk kept); a cell off the map is the map's InvalidCell.
+	MapClass::Instance.GetCellAt(BaseCell)->SetRadSite(nullptr); // +0x40; 0x5657A0, 0x487C70
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	if (LightSource != nullptr) { // +0x24
+		delete LightSource; // its slot 8 (+0x20), the deleting destructor, with 1
+		LightSource = nullptr;
+	}
+	// Array's search (its slot 4) and DynamicVectorClass::RemoveItem
+	// inlined (0xB04BD0).
+	RadSiteClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// AbstractClass::~AbstractClass (0x4101F0) follows.
 }
 
 // gamemd 0x65B470 RadSiteClass::GetClassID(ClassID *) const

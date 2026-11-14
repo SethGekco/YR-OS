@@ -82,4 +82,57 @@ void * Lock_Resource(void * loaded)
 	return LockResourceHandler != nullptr ? LockResourceHandler(loaded) : nullptr;
 }
 
+void * (*MenuHandler)(void * window) = nullptr;
+int (*AdjustWindowRectHandler)(LTRBStruct * rect, unsigned style, int menu, unsigned exStyle) = nullptr;
+int (*MoveWindowHandler)(void * window, int x, int y, int width, int height, int repaint) = nullptr;
+
+void * Get_Menu(void * window)
+{
+	return MenuHandler != nullptr ? MenuHandler(window) : nullptr;
+}
+
+int Adjust_Window_Rect_Ex(LTRBStruct * rect, unsigned style, int menu, unsigned exStyle)
+{
+	return AdjustWindowRectHandler != nullptr ? AdjustWindowRectHandler(rect, style, menu, exStyle) : 0;
+}
+
+int Move_Window(void * window, int x, int y, int width, int height, int repaint)
+{
+	return MoveWindowHandler != nullptr ? MoveWindowHandler(window, x, y, width, height, repaint) : 0;
+}
+
+void * (*CreateDialogIndirectHandler)(void * instance, void const * dialogTemplate, void * parent, DialogProc proc,
+	std::intptr_t param) = nullptr;
+int (*DestroyWindowHandler)(void * window) = nullptr;
+void * (*FocusHandler)(void * window) = nullptr;
+std::intptr_t (*SetWindowLongHandler)(void * window, int index, std::intptr_t value) = nullptr;
+int (*EnableWindowHandler)(void * window, int enable) = nullptr;
+
+void * Create_Dialog_Indirect(void * instance, void const * dialogTemplate, void * parent, DialogProc proc,
+	std::intptr_t param)
+{
+	return CreateDialogIndirectHandler != nullptr ? CreateDialogIndirectHandler(instance, dialogTemplate, parent, proc, param)
+		: nullptr;
+}
+
+int Destroy_Window(void * window)
+{
+	return DestroyWindowHandler != nullptr ? DestroyWindowHandler(window) : 0;
+}
+
+void * Set_Focus(void * window)
+{
+	return FocusHandler != nullptr ? FocusHandler(window) : nullptr;
+}
+
+std::intptr_t Set_Window_Long(void * window, int index, std::intptr_t value)
+{
+	return SetWindowLongHandler != nullptr ? SetWindowLongHandler(window, index, value) : 0;
+}
+
+int Enable_Window(void * window, int enable)
+{
+	return EnableWindowHandler != nullptr ? EnableWindowHandler(window, enable) : 0;
+}
+
 } // namespace Platform

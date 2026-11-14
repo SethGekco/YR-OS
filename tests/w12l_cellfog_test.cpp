@@ -8,6 +8,7 @@
 // vehicle on (4, 4) is deselected (a recorder of slot 84) and that cell's
 // empty list goes; a cell already fogged keeps its list and its vehicle.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -120,6 +121,7 @@ void TestFogCell()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	TestFogCell();
 	if (failures != 0) {

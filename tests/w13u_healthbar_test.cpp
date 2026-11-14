@@ -17,6 +17,7 @@
 // VERIFIES 0x6F64A0
 // VERIFIES 0x70A990
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -348,6 +349,7 @@ void TestOthers(HouseClass & house, HouseClass & other)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	world = new World;
 	static BSurface surface(Side, Side, 1, nullptr);
 	screen = &surface;

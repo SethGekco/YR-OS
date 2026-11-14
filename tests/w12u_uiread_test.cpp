@@ -17,6 +17,7 @@
 // tests/w12u_shapespy.h (a button draws uncentred: the run starts at the
 // button's corner plus DrawPosition, the frames sitting at 0,0).
 #include "w10a_world.h"
+#include "w15a_peek.h"
 #include "w12u_shapespy.h"
 
 #include "audio/volumestruct.h"
@@ -297,13 +298,14 @@ void TestResume()
 	mouse.Captured = false;
 	mouse.RefCount = 0;
 	// The message pump (0x5D4D50, converted in wave 14b) runs only with a
-	// window; each run peeks once (0x53E770, answered: no message), which
+	// window; each run peeks once (0x53E770, converted in wave 15a: its
+	// PeekMessageA through tests/w15a_peek.h, answered: no message), which
 	// `told` counts (a removing read would count 100).
 	int told = 0;
 	void * const pumpWindow = Game::hWnd;
 	int windowStandIn = 0;
 	Game::hWnd = &windowStandIn;
-	Pending::Handler input(0x53E770, [&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+	W15aPeek::Queue input([&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
 		told += remove == 0 ? 1 : 100;
 		return 0;
 	});

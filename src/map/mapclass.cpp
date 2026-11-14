@@ -1721,6 +1721,23 @@ template void DynamicVectorClass<ZoneConnectionClass>::Clear();
 // gamemd 0x588D10 VectorClass<ZoneConnectionClass>::GetItemIndex(ZoneConnectionClass const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<ZoneConnectionClass>::GetItemIndex(ZoneConnectionClass const *) const;
 
+// The vector functions the executable holds for SubzoneConnectionStruct: each
+// is a template body of runtime/vectorclass.h again (tools/vectors.py compared
+// its normalized pseudocode with a converted instantiation, which
+// ledger/vectors.tsv names).
+// gamemd 0x40B300 VectorClass<SubzoneConnectionStruct>::~VectorClass() (deleting)
+template VectorClass<SubzoneConnectionStruct>::~VectorClass();
+// gamemd 0x40B140 VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const
+template bool VectorClass<SubzoneConnectionStruct>::operator==(VectorClass<SubzoneConnectionStruct> const &) const;
+// gamemd 0x40B180 VectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *)
+template bool VectorClass<SubzoneConnectionStruct>::SetCapacity(int, SubzoneConnectionStruct *);
+// gamemd 0x40B2A0 VectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const
+template int VectorClass<SubzoneConnectionStruct>::FindItemIndex(SubzoneConnectionStruct const &) const;
+// gamemd 0x40B2E0 VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const
+template int VectorClass<SubzoneConnectionStruct>::GetItemIndex(SubzoneConnectionStruct const *) const;
+// gamemd 0x40B120 VectorClass<SubzoneConnectionStruct>::GetItem(int) const
+template SubzoneConnectionStruct VectorClass<SubzoneConnectionStruct>::GetItem(int) const;
+
 // gamemd 0x565AA0 MapClass::AllocateCells()
 void MapClass::AllocateCells()
 {

@@ -1,6 +1,7 @@
 // VERIFIES 0x50BD30 (HouseClass::GetArmorMultiplier). Expected values read
 // off the pseudocode's switch on the type's kind.
 #include "house/houseclass.h"
+#include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -28,6 +29,7 @@ void Check(char const * what, bool ok)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Type destructors tell the rules (w13a_lastingrules.h).
 	W13a::UseLastingRules();
 	HouseTypeClass country;

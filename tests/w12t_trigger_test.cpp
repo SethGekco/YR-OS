@@ -34,6 +34,7 @@
 #include "trigger/triggerclass.h"
 #include "trigger/triggertypeclass.h"
 #include "ui/textlabelclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -153,7 +154,8 @@ void Make_Font(BitFont & font)
 	data.FontHeight = 3;
 	data.SymbolTable = symbols.data();
 	data.Bitmaps = bitmaps;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;

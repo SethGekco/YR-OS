@@ -7,6 +7,11 @@
 #include "runtime/crc.h"
 #include "runtime/gamenew.h"
 #include "types/warheadtypeclass.h"
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <cstring>
 
 DynamicVectorClass<VoxelAnimTypeClass *> VoxelAnimTypeClass::Array; // 0xA8EB28
 
@@ -84,6 +89,95 @@ long VoxelAnimTypeClass::GetClassID(ClassID * id) const
 	// The four dwords: 2EBB6D66, 11D20D4D, 60007281, B55B0508.
 	*id = ClassID{0x2EBB6D66u, 0x0D4D, 0x11D2, {0x81, 0x72, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+// gamemd 0x74B810 VoxelAnimTypeClass::Load(IStream *)
+long VoxelAnimTypeClass::Load(IStream * stream)
+{
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor in place (0x5F7320; then the four vtable
+	// words, which the object has): the UI name is resolved again from
+	// its label, the rest it resets is already reset.
+	ObjectTypeClass::ConstructNoInit();
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240 each
+	swizzle.Swizzle(reinterpret_cast<void **>(&Warhead));        // +0x2F8
+	swizzle.Swizzle(reinterpret_cast<void **>(&BounceAnim));     // +0x2E4
+	swizzle.Swizzle(reinterpret_cast<void **>(&ExpireAnim));     // +0x2E8
+	swizzle.Swizzle(reinterpret_cast<void **>(&TrailerAnim));    // +0x2EC
+	swizzle.Swizzle(reinterpret_cast<void **>(&Spawns));         // +0x2D4
+	swizzle.Swizzle(reinterpret_cast<void **>(&AttachedSystem)); // +0x2FC
+	LoadVoxel(); // 0x5F8110
+	return 0;
+}
+
+// gamemd 0x74B8D0 VoxelAnimTypeClass::Save(IStream *, BOOL)
+long VoxelAnimTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	return static_cast<int>(result) < 0 ? result : 0;
+}
+
+void VoxelAnimTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Pack_Image(image);
+	image[0x294] = Normalized ? 1 : 0;
+	image[0x295] = Translucent ? 1 : 0;
+	image[0x296] = SourceShared ? 1 : 0;
+	Put32(image, 0x298, static_cast<unsigned>(VoxelIndex));
+	Put32(image, 0x29C, static_cast<unsigned>(Duration));
+	std::memcpy(image + 0x2A0, &Elasticity, 8);
+	std::memcpy(image + 0x2A8, &MinAngularVelocity, 8);
+	std::memcpy(image + 0x2B0, &MaxAngularVelocity, 8);
+	std::memcpy(image + 0x2B8, &MinZVel, 8);
+	std::memcpy(image + 0x2C0, &MaxZVel, 8);
+	std::memcpy(image + 0x2C8, &MaxXYVel, 8);
+	image[0x2D0] = IsMeteor ? 1 : 0;
+	Put32(image, 0x2D4, IdOf(Spawns));
+	Put32(image, 0x2D8, static_cast<unsigned>(SpawnCount));
+	Put32(image, 0x2DC, static_cast<unsigned>(StartSound));
+	Put32(image, 0x2E0, static_cast<unsigned>(StopSound));
+	Put32(image, 0x2E4, IdOf(BounceAnim));
+	Put32(image, 0x2E8, IdOf(ExpireAnim));
+	Put32(image, 0x2EC, IdOf(TrailerAnim));
+	Put32(image, 0x2F0, static_cast<unsigned>(Damage));
+	Put32(image, 0x2F4, static_cast<unsigned>(DamageRadius));
+	Put32(image, 0x2F8, IdOf(Warhead));
+	Put32(image, 0x2FC, IdOf(AttachedSystem));
+	image[0x300] = IsTiberium ? 1 : 0;
+}
+
+void VoxelAnimTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	Normalized = image[0x294] != 0;
+	Translucent = image[0x295] != 0;
+	SourceShared = image[0x296] != 0;
+	VoxelIndex = static_cast<int>(Get32(image, 0x298));
+	Duration = static_cast<int>(Get32(image, 0x29C));
+	std::memcpy(&Elasticity, image + 0x2A0, 8);
+	std::memcpy(&MinAngularVelocity, image + 0x2A8, 8);
+	std::memcpy(&MaxAngularVelocity, image + 0x2B0, 8);
+	std::memcpy(&MinZVel, image + 0x2B8, 8);
+	std::memcpy(&MaxZVel, image + 0x2C0, 8);
+	std::memcpy(&MaxXYVel, image + 0x2C8, 8);
+	IsMeteor = image[0x2D0] != 0;
+	Spawns = FromId<VoxelAnimTypeClass>(Get32(image, 0x2D4));
+	SpawnCount = static_cast<int>(Get32(image, 0x2D8));
+	StartSound = static_cast<int>(Get32(image, 0x2DC));
+	StopSound = static_cast<int>(Get32(image, 0x2E0));
+	BounceAnim = FromId<AnimTypeClass>(Get32(image, 0x2E4));
+	ExpireAnim = FromId<AnimTypeClass>(Get32(image, 0x2E8));
+	TrailerAnim = FromId<AnimTypeClass>(Get32(image, 0x2EC));
+	Damage = static_cast<int>(Get32(image, 0x2F0));
+	DamageRadius = static_cast<int>(Get32(image, 0x2F4));
+	Warhead = FromId<WarheadTypeClass>(Get32(image, 0x2F8));
+	AttachedSystem = FromId<ParticleSystemTypeClass>(Get32(image, 0x2FC));
+	IsTiberium = image[0x300] != 0;
 }
 
 // gamemd 0x74B8F0 VoxelAnimTypeClass::PointerExpired(AbstractClass *, bool)
@@ -195,6 +289,14 @@ template VoxelAnimTypeClass const * VectorClass<VoxelAnimTypeClass const *>::Get
 // 14a; the body of 0x477BE0 again, its vtable 0x7F0D5C).
 // gamemd 0x67C310 VectorClass<VoxelAnimTypeClass const *>::VectorClass(int, VoxelAnimTypeClass const * *)
 template VectorClass<VoxelAnimTypeClass const *>::VectorClass(int, VoxelAnimTypeClass const * *);
+// The two WarheadTypeClass::LoadFromINI builds its DebrisTypes with (wave
+// 15a): the bodies of 0x477DB0 and 0x4779E0 again (the copy calls Clear,
+// 0x67ABE0, on the new empty vector first, which frees nothing).
+// gamemd 0x67AC70 DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(int, VoxelAnimTypeClass const * *)
+template DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(int, VoxelAnimTypeClass const * *);
+// gamemd 0x75E6B0 DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<VoxelAnimTypeClass const *> const &)
+// gamemd 0x67C1F0 TypeList<VoxelAnimTypeClass const *>::TypeList(TypeList<VoxelAnimTypeClass const *> const &) (as 0x75E6B0, under the TypeList vtable)
+template DynamicVectorClass<VoxelAnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<VoxelAnimTypeClass const *> const &);
 
 // gamemd 0x74B960 VoxelAnimTypeClass::FindOrAllocate(char const *)
 VoxelAnimTypeClass * VoxelAnimTypeClass::FindOrAllocate(char const * name)
@@ -211,3 +313,13 @@ VoxelAnimTypeClass * VoxelAnimTypeClass::FindOrAllocate(char const * name)
 	}
 	return GameNew<VoxelAnimTypeClass>(name); // 0x308 bytes; 0x74AD80
 }
+
+// The ones RulesClass::Read_General uses for its voxel animation lists (wave 15a):
+// each body equals the reference named in its line (objdump compared by
+// hand, only jump targets and vtables differ). A TypeList is the
+// DynamicVectorClass with one more word at +0x18, which is not modelled:
+// its copy leaves that word unset, its assignment copies it.
+// gamemd 0x67AD80 DynamicVectorClass<VoxelAnimTypeClass const *>::AddItem(VoxelAnimTypeClass const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<VoxelAnimTypeClass const *>::AddItem(VoxelAnimTypeClass const * const &);
+// gamemd 0x67AA80 VectorClass<VoxelAnimTypeClass const *>::operator=(VectorClass<VoxelAnimTypeClass const *> const &) (as 0x478720)
+template VectorClass<VoxelAnimTypeClass const *> & VectorClass<VoxelAnimTypeClass const *>::operator=(VectorClass<VoxelAnimTypeClass const *> const &);

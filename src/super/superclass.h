@@ -206,7 +206,57 @@ public:
 	// False in every other case.
 	bool ClickFire(bool isPlayer, CellStruct const & cell);
 
-	// The weapon's effect at `cell` (not converted yet).
+	// The weapon's effect at `cell`, by its type's kind (Type; any other
+	// does nothing). Every kind but the warp (4) wants the weapon ready.
+	// Where a kind says an announcement, it is made unless launches are
+	// muted (HouseClass::MuteSWLaunches); for the player each kind but the
+	// chronosphere's first click then forgets the aimed weapon
+	// (Unsorted::CurrentSWType -1) and silences its ready line. Centres
+	// are cells' centres, "raised" ones lifted by the bridge height over a
+	// bridge head; animations go 5 leptons above them.
+	//  - 0, nuclear missile: a one-time weapon (IsOneTime, present) fires
+	//    the NukePayload weapon's projectile from 20,000 leptons above
+	//    the cell's raised ground, the target its cell (warned with
+	//    PSIWARN; launch line, DigSound there). Otherwise the house's
+	//    building of the first type that is a silo for this weapon
+	//    (NukeSilo, SuperWeapon or SuperWeapon2) is given Mission Missile
+	//    and FiringSWType, the house's NukeTarget becomes `cell` (DigSound
+	//    at the cell's ground, launch line). The house rechecks its tech
+	//    tree either way.
+	//  - 1, iron curtain: IronCurtainInvokeAnim at the raised centre, a
+	//    radar event (13), and everything in the cell and its eight
+	//    neighbours but an immobilized foot is curtained for
+	//    IronCurtainDuration.
+	//  - 2, lightning storm: LightningStorm::Start with the rules'
+	//    duration and deferment.
+	//  - 3, chronosphere: ChronoMapCoords becomes `cell` and the
+	//    chronosphere's animation is made 10 leptons above the raised
+	//    centre; the player aims the warp next (CurrentSWType 4), for
+	//    anyone else the animation is hidden and its sound stopped.
+	//  - 4, warp: radar events at both cells, the chronosphere's animation
+	//    dropped, ChronoBlastDest and ChronoBlast at the two raised
+	//    centres; then every foot on the ground in the nine cells around
+	//    ChronoMapCoords: the living (Organic, not Teleporter) die by the
+	//    C4 warhead; the curtained, immobilized, warping, or a vehicle in
+	//    its weapons factory stay; the rest leave a bunker and ride a
+	//    Teleport locomotor to the same place around `cell` (a vehicle the
+	//    cell's centre, anything else its own offset), immobilized, with
+	//    ChronoWarpedByHouse set. A squid lets go of its victim first.
+	//  - 5 and 6, paradrops: a PDPLANE per entry of the side's (6: the
+	//    American) paradrop lists, at the cell, or the nearest dry place
+	//    for water.
+	//  - 7, psychic dominator: a radar event, PsyDom::Start, the activate
+	//    sound at the centre.
+	//  - 8, spy plane: a SPYP plane for each entry of the Allied paradrop
+	//    list (quirk kept).
+	//  - 9, genetic mutator: IonBlast at the raised centre, a radar event,
+	//    then MutateExplosion's damage, or every infantry in the nine
+	//    cells killed by MutateWarhead.
+	//  - 10, force shield: the invoke animation, the special sound's time
+	//    and place, StartSound, a power outage for the house, and the
+	//    allied buildings within ForceShieldRadius cells shielded.
+	//  - 11, psychic reveal: the area revealed for the house twice (the
+	//    second with the increase flag) and the activate sound.
 	void Launch(CellStruct const & cell, bool isPlayer);
 
 	// (?) A weapon the house has becomes ready now: IsReady is set, the

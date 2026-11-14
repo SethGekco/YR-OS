@@ -10,6 +10,7 @@
 // type's CreateObject (slot 35) and the piece's Unlimbo (slot 54) are
 // recorded by test doubles.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "game/initialvalues.h"
@@ -316,6 +317,7 @@ void TestPickInfantrySublocation()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestFirestormWall();

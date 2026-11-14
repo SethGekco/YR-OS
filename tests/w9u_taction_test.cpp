@@ -34,6 +34,7 @@
 // Expected values worked out by hand from the pseudocode and the
 // disassembly. Every game object that never unregisters is a static.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
@@ -757,6 +758,7 @@ void TestTriggers()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	int const savedDestroyed = DestroyedObjects.Count;
 	TestFindHouse();
 	TestHouseHandlers();

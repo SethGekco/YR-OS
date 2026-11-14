@@ -445,3 +445,5 @@ template void DynamicVectorClass<FoggedObjectClass::DrawRecord>::Clear();
 // gamemd 0x4D2BA0 VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const
 // gamemd 0x4D2960 VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<FoggedObjectClass::DrawRecord>::GetItemIndex(FoggedObjectClass::DrawRecord const *) const;
+// gamemd 0x4D2980 VectorClass<FoggedObjectClass::DrawRecord>::GetItem(int) const
+template FoggedObjectClass::DrawRecord VectorClass<FoggedObjectClass::DrawRecord>::GetItem(int) const;

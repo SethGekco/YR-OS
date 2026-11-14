@@ -204,14 +204,26 @@ extern bool (*MessageFilter)(Platform::Message * message); // 0xABFD34
 // behavior.
 extern int MessagePumpCount; // 0xAA0430
 
-// (?) The input recorder's PeekMessageA (0x53E770, a __fastcall: `message`
-// in ECX, `window` in EDX, then first, last and the remove flag): Windows'
-// answer, with the cursor and the messages recorded to or played back from
-// a file while KeyStateMode is 1 or 2. Not converted (1,156 bytes, the
-// lower range's audio-buffer helpers 0x408EE0 / 0x409030 under it): a
-// pending seam whose test handler has the signature
-// int(Platform::Message *, void *, unsigned, unsigned, unsigned). Named by
-// behavior.
+// (?) The input recorder's PeekMessageA (a __fastcall: `message` in ECX,
+// `window` in EDX, then first, last and the remove flags), see
+// ui/sessionipb.h. While KeyStateMode is 0 it is PeekMessageA
+// (Platform::Peek_Window_Message). Recording (1): first, with a mouse, the
+// cursor (GetCursorPos made relative by the mouse's slot 17) is recorded
+// when it moved (a 20-byte record: frame, MessagePumpCount, kind 1, x, y;
+// the mouse is put there, slot 14); then a message found for a registered
+// window is recorded (40 bytes: frame, MessagePumpCount, kind 0, the
+// window's index, the MSG's other six words) and answered, one for any
+// other window is taken off the queue and the next one read (a quirk: it
+// is never handed out). Playback (2): the messages waiting are taken off
+// the queue (Escape pressed stops the playback, WM_PAINT is dispatched,
+// the rest are dropped); then the records are read from the buffer: 0
+// while the next record's pump count is still ahead of MessagePumpCount, a
+// cursor record moves the cursor (CursorX, CursorY, the mouse's slot 14)
+// and the next is read, a message record is answered (1) with its window
+// from the index (one no longer registered is dropped). With nothing left
+// to read and the file at its end the playback stops; with less than a
+// header and more to come the original spins waiting for the streamer
+// thread. Named by behavior.
 int Peek_Message(Platform::Message * message, void * window, unsigned first, unsigned last, unsigned remove);
 
 // (?) GetMessageA through the recorder: Peek_Message with the remove flag

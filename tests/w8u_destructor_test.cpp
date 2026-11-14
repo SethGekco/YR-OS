@@ -9,6 +9,7 @@
 // from the pseudocode and the disassembly (the arithmetic is written out
 // beside each case).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "airstrike/airstrikeclass.h"
 #include "cell/cellclass.h"
@@ -491,6 +492,7 @@ void TestGetObjectAt()
 
 int main()
 {
+	RulesToTheEnd(); // the static terrain types die announcing themselves to the rules (0x71E360)
 	TestDestructor();
 	TestKilled();
 	TestCoordsToCell();

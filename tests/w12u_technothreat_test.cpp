@@ -14,6 +14,7 @@
 // rise of a building's laser is worked out with a HeightToPixelFactor of
 // 0.25 set for that case.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -603,6 +604,7 @@ void TestLaser()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	theWorld = &world;
 	static Fixture fixture;

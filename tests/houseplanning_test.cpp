@@ -23,6 +23,7 @@
 // 0x50D5D0 (ClearStartingUnits), VERIFIES 0x504860 (PreferScout). Expected
 // values worked out by hand from the pseudocode.
 #include "house/houseclass.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -58,6 +59,7 @@ bool Near(double a, double b)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	Unsorted::CurrentFrame = 500;
 	RulesClass rules;
 	RulesClass::Instance = &rules;

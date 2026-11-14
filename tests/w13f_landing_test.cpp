@@ -10,6 +10,7 @@
 // rounding) with the start predicted from a copy of the scenario's
 // generator; the facings from a Python model of the atan2 formula.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "game/globals.h"
@@ -322,6 +323,7 @@ void TestPitch()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	static Things things;

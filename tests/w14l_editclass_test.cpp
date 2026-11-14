@@ -51,6 +51,7 @@
 #include "ui/editclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <string>
@@ -168,7 +169,8 @@ void MakeFont(BitFont & font)
 	symbols[u'_'] = 4;
 	symbols[u'X'] = 5;
 	symbols[u'1'] = 6;
-	font.InternalPTR = &fontData;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, fontData, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.GlyphRowBytes = 1;
 	font.LineHeight = 4;

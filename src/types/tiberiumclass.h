@@ -39,6 +39,16 @@ public:
 	// count before) and the invalid-type notification list. No Create_ID.
 	explicit TiberiumClass(char const * id);
 
+	// Slot 25 (+0x64): the type's own section. The INI's section cache is
+	// reset, then AbstractTypeClass's keys (false when that fails); then
+	// Spread, SpreadPercentage, Growth, GrowthPercentage, Value, Power,
+	// Color (a colour scheme's name) and Debris, the fields the defaults.
+	// Image (default -1) picks the first overlay: -1 leaves the image
+	// fields; 2 is overlay type 27 with 12 frames and images (NumSlopes
+	// kept); 3 and 4 are 127 and 147, any other 102, each with 12 frames
+	// and images and 8 slopes. True.
+	bool LoadFromINI(INIClass * ini) override;
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x7236E0 TiberiumClass::Size() const
 	int Size() const override { return 0x128; }

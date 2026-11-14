@@ -13,6 +13,7 @@
 // here in the executable's order with the executable's widths (a bool, an
 // int or a double each), and a field changed afterwards must change it.
 #include "animtype/animtypeclass.h"
+#include "w12a_typerules.h"
 #include "bomb/bombclass.h"
 #include "fakes.h"
 #include "rules/rulesclass.h"
@@ -317,6 +318,7 @@ void TestBomb()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TestAnimType();
 	TestInfantryType();
 	TestBomb();

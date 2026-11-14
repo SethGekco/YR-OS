@@ -4,6 +4,7 @@
 // Expected values are worked out by hand from the pseudocode and the
 // disassembly.
 #include "fakes.h"
+#include "w12a_typerules.h"
 #include "w13a_lastingrules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
@@ -75,6 +76,7 @@ struct Ground : CellClass
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Type destructors tell the rules (w13a_lastingrules.h).
 	W13a::UseLastingRules();
 	static PlainTechnoType type;

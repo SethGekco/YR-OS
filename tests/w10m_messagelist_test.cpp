@@ -10,6 +10,7 @@
 #include "rules/rulesclass.h"
 #include "session/sessionclass.h"
 #include "ui/textlabelclass.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -78,7 +79,8 @@ void Test()
 	symbols[u':'] = 3;
 	bitmaps[2] = 2;
 	static BitFont font;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.LineHeight = 10;
 	font.TabWidth = 8;

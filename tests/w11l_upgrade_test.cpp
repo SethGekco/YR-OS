@@ -9,6 +9,7 @@
 // holdable and granted by nothing on the map, which a recheck takes away
 // (SuperClass::Lose): that it is gone shows the recheck.
 #include "w11y_common.h"
+#include "w12a_typerules.h"
 
 #include "anim/animclass.h"
 #include "building/buildingclass.h"
@@ -260,6 +261,7 @@ void Test_RemoveLaserFences()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	Test_RemoveLastUpgrade();
 	static World theWorld;
 	worldPointer = &theWorld;

@@ -8,6 +8,7 @@
 // VERIFIES 0x5F6BD0 (GetYSort) and VERIFIES 0x5F5F00 (GetCellLevel); GetCell
 // and GetZ (0x5F6960, 0x5F5F30, no ledger entries) are exercised with them.
 #include "object/objectclass.h"
+#include "w12a_typerules.h"
 #include "fakes.h"
 
 #include "buildingtype/buildingtypeclass.h"
@@ -45,6 +46,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	rules.ConditionRed = 0.25;
 	rules.ConditionYellow = 0.5;

@@ -17,6 +17,7 @@
 // (RevealArea3, 0x567DA0) and the sound handles' ends (0x406060,
 // 0x405FD0) have no audio system or picture to show here; they run.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "bomb/bomblistclass.h"
@@ -399,6 +400,7 @@ void TestInfantry(World & world)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World world;
 	TestRadio();
 	TestTechno(world);

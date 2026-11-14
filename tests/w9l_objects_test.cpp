@@ -30,6 +30,7 @@
 // Expected values by hand from the pseudocode. The types are Insignificant
 // so that HouseClass::AddTracking only flags the object as counted.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -430,6 +431,7 @@ void TestSmallSlots()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static RulesClass rules;
 	RulesClass::Instance = &rules;
 	static ScenarioClass scenario;

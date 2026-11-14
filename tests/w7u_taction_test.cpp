@@ -31,6 +31,7 @@
 // Expected values worked out by hand from the pseudocode and the
 // disassembly. Every game object is a static that never unregisters.
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
@@ -710,6 +711,7 @@ void TestDestructorAndClear()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TheWorld();
 	TestWakeupAttachedObjects();
 	TestWakeupAllHarmless();

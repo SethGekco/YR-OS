@@ -8,6 +8,7 @@
 // own answer (converted and tested elsewhere), replayed the same way after
 // the draw each plane's TechnoClass constructor makes.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -491,6 +492,7 @@ void TestSendSpyPlanes()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World theWorld;
 	worldPointer = &theWorld;
 	TestHarvester();

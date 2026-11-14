@@ -879,3 +879,13 @@ int Planning::NodeStanding(PlanningNodeClass * node)
 	}
 	return -1;
 }
+
+// gamemd 0x637DD0 Planning::QueuePlannedEvent(EventClass) (?)
+void Planning::QueuePlannedEvent(EventClass event)
+{
+	if (event.Type == EventType::MegaMission) {
+		EventClass planned = event; // the copy handed on
+		planned.MegaMission.IsPlanningEvent = true; // +0x1D
+		EventClass::QueueStamped(planned); // 0x6521C0; its answer is dropped
+	}
+}

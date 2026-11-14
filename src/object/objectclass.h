@@ -250,7 +250,9 @@ public:
 	virtual bool IsSurfaced() const;
 
 	// Slot 32 (+0x80): whether the object is a strange one (a building that
-	// is really a vehicle). ObjectClass's entry (0x4263B0) is `xor al, al`.
+	// is really a vehicle). ObjectClass's entry is `xor al, al`, a stub
+	// the vtables of many classes share.
+	// gamemd 0x4263B0 ObjectClass::IsStrange() const
 	virtual bool IsStrange() const { return false; }
 
 	// Slot 33 (+0x84). ObjectClass's own answer is null.
@@ -258,16 +260,24 @@ public:
 	virtual TechnoTypeClass * GetTechnoType() const { return nullptr; }
 
 	// Slot 34 (+0x88): the type this object is an instance of. ObjectClass's
-	// own entry (0x4E0130) is `xor eax, eax; ret`, vtable-only; the concrete
+	// own entry is `xor eax, eax; ret` (shared with the vtables of
+	// MissionClass, RadioClass, TechnoClass and FootClass); the concrete
 	// classes answer their Type field.
+	// gamemd 0x4E0130 ObjectClass::GetType() const
 	virtual ObjectTypeClass * GetType() const { return nullptr; }
+
+	// (?) Whether the object's type (slot 34) has the ID `name`
+	// (AbstractTypeClass::IsNamed, case ignored). An object without a type
+	// answers false here; the executable reads through the null type.
+	// Named by behavior; TechnoClass::VoiceAttack asks it for "FV".
+	bool IsTypeNamed(char const * name) const;
 
 	// Slot 35 (+0x8C): the houses that may own this object, as the bits of
 	// an IndexBitfield<HouseTypeClass*>: every country for an ObjectClass.
 	virtual unsigned GetTypeOwners() const;
 
-	// Slot 36 (+0x90): the display name. ObjectClass's entry (0x4263C0)
-	// answers the constant at 0x8182E0, L"No name".
+	// Slot 36 (+0x90): the display name. ObjectClass's entry answers the
+	// constant at 0x8182E0, L"No name".
 	virtual WideChar const * GetUIName() const;
 
 	// Slot 37 (+0x94). ObjectClass's entry is `xor al, al`.
@@ -288,16 +298,17 @@ public:
 	virtual CoordStruct * GetRenderCoords(CoordStruct * result) const;
 
 	// Slot 44 (+0xB0): where weapon `weaponIndex` fires from, over `base`.
-	// ObjectClass's entry (0x4263D0, vtable-only) ignores both and answers
-	// GetCoords raised by 50 leptons.
+	// ObjectClass's entry ignores both and answers GetCoords raised by 50
+	// leptons.
 	virtual CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const;
 
 	// Slot 46 (+0xB8): the drawing order key: the render position's Y plus
 	// its X.
 	virtual int GetYSort() const;
 
-	// Slot 48 (+0xC0). ObjectClass's entry (0x426410) is `mov al, 1`;
-	// FootClass answers whether it is frozen still.
+	// Slot 48 (+0xC0). ObjectClass's entry is `mov al, 1`; FootClass
+	// answers whether it is frozen still.
+	// gamemd 0x426410 ObjectClass::IsStandingStill() const
 	virtual bool IsStandingStill() const { return true; }
 
 	// Slots 50 and 52 (+0xC8, +0xD0): disguised as something of `house` /
@@ -540,7 +551,8 @@ public:
 	// gamemd 0x426480 ObjectClass::StartAirstrikeTimer(int)
 	virtual void StartAirstrikeTimer(int duration) { (void)duration; }
 
-	// Slot 88 (+0x160). ObjectClass's entry (0x426490) is `xor al, al`.
+	// Slot 88 (+0x160). ObjectClass's entry is `xor al, al`.
+	// gamemd 0x426490 ObjectClass::IsIronCurtained() const
 	virtual bool IsIronCurtained() const { return false; }
 
 	// Slots 89 and 90 (+0x164, +0x168): never close enough; no range.
@@ -577,9 +589,9 @@ public:
 	// `preventPassengerEscape` is not read. `attacker` is read as a
 	// TechnoClass (its Owner) at the kill.
 	//
-	// TechnoClass (0x701900) and BuildingClass (0x442230) override it
-	// with converted bodies; FootClass (0x4D7330), InfantryClass
-	// (0x517FA0), UnitClass (0x737C90), AircraftClass (0x4165C0) and
+	// TechnoClass (0x701900), BuildingClass (0x442230), FootClass
+	// (0x4D7330) and AircraftClass (0x4165C0) override it with converted
+	// bodies; InfantryClass (0x517FA0), UnitClass (0x737C90) and
 	// TerrainClass (0x71B920) with bodies that are not converted (pure
 	// there; tests/fakes.h records the call).
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
@@ -696,8 +708,9 @@ public:
 	// gamemd 0x5F5F30 ObjectClass::GetZ() const
 	virtual int GetZ() const { return Location.Z; }
 
-	// Slot 117 (+0x1D4). ObjectClass's entry (0x4264E0) is `xor al, al`;
-	// TechnoClass answers its BeingWarpedOut flag.
+	// Slot 117 (+0x1D4). ObjectClass's entry is `xor al, al`; TechnoClass
+	// answers its BeingWarpedOut flag.
+	// gamemd 0x4264E0 ObjectClass::IsBeingWarpedOut() const
 	virtual bool IsBeingWarpedOut() const { return false; }
 
 	// Slots 118 to 120 (+0x1D8 to +0x1E0): chrono warping: not warping in,

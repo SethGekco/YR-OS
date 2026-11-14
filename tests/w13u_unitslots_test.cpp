@@ -18,6 +18,7 @@
 // VERIFIES 0x746420
 // VERIFIES 0x7464E0
 #include "w12n_common.h"
+#include "w12a_typerules.h"
 #include "w14u_threatwatch.h"
 
 #include "bullettype/bullettypeclass.h"
@@ -474,6 +475,7 @@ void TestGunner(Houses & h)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	{

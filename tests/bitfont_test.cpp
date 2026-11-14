@@ -3,6 +3,7 @@
 // pseudocode run over a made-up font: glyph widths a=5, b=6, c=7, space=3,
 // W=12, line height 10, tab stops every 8 pixels, 1 pixel between glyphs.
 #include "bitfont/bitfont.h"
+#include "w15a_ownedfont.h"
 
 #include <cstdio>
 #include <vector>
@@ -17,7 +18,7 @@ std::vector<unsigned short> symbols(0x10000, 0);
 unsigned char bitmaps[8] = {};
 unsigned char fallback[1] = {4};
 
-BitFont Make_Font()
+void Make_Font(BitFont & font)
 {
 	static BitFont::InternalData data{};
 	data.SymbolDataSize = 1;
@@ -30,13 +31,12 @@ BitFont Make_Font()
 	symbols[u' '] = 4; bitmaps[3] = 3;
 	symbols[u'W'] = 5; bitmaps[4] = 12;
 
-	BitFont font;
-	font.InternalPTR = &data;
+	// Data of its own: the destructor frees it.
+	W15aFont::Own(font, data, sizeof bitmaps);
 	font.DefaultGlyph = nullptr;
 	font.LineHeight = 10;
 	font.TabWidth = 8;
 	font.CharSpacing = 1;
-	return font;
 }
 
 void Check(char const * what, BitFont const & font, char16_t const * text, int maxWidth, int wantWidth, int wantHeight)
@@ -62,7 +62,8 @@ void Check(char const * what, bool ok)
 
 int main()
 {
-	BitFont font = Make_Font();
+	BitFont font;
+	Make_Font(font);
 
 	Check("three glyphs", font, u"abc", 0, 21, 10);
 	Check("empty text", font, u"", 0, 0, 10);
@@ -77,9 +78,9 @@ int main()
 	Check("wrap words", font, u"aa bb", 14, 14, 20);
 	Check("wrap words, second line fits", font, u"aa bbb", 20, 14, 30);
 
-	font.DefaultGlyph = fallback;
+	W15aFont::Glyph(font, fallback, sizeof fallback);
 	Check("unknown glyph uses the fallback", font, u"x", 0, 5, 10);
-	font.DefaultGlyph = nullptr;
+	W15aFont::Glyph(font, nullptr, 0);
 
 	int width = 7;
 	int height = 9;

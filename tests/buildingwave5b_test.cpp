@@ -6,6 +6,7 @@
 // with half a pixel per lepton of height, 300 leptons rise 150 pixels and
 // 800 leptons 401 (one more from 728 up).
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -48,6 +49,7 @@ public:
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// Mission_AreaGuard: the guard mission's body and answer.
 	{
 		Gatehouse building;

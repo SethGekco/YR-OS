@@ -5,6 +5,7 @@
 // case-insensitive matches against the arrays the test fills, the six
 // theater IDs and the twelve land names.
 #include "animtype/animtypeclass.h"
+#include "w12a_typerules.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "campaign/campaignclass.h"
 #include "ground/groundtype.h"
@@ -36,6 +37,7 @@ void Name(T & type, char const * id)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	BuildingTypeClass buildings[3];
 	Name(buildings[0], "GACNST");
 	Name(buildings[1], "GAPOWR");

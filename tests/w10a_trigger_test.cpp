@@ -17,6 +17,7 @@
 // middle shows at bridge height). The object cannot be seen: no action of
 // the game reads it.
 #include "w10a_world.h"
+#include "w12a_typerules.h"
 #include "w14a_teamprobe.h"
 
 #include "anim/animclass.h"
@@ -1034,6 +1035,7 @@ void TestSelect()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The type destructors announce the death (wave 12t), and
 	// RulesClass::PointerGotInvalid hears it: rules that outlive every
 	// type, never deleted.

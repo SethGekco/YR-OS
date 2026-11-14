@@ -11,6 +11,7 @@
 // miner's recall (0x6B0CC0) is checked on a real, empty manager. The bodies
 // run on concrete doubles by their qualified names.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -705,6 +706,7 @@ void TestLandZone()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	{

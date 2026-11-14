@@ -8,6 +8,7 @@
 // held to hand-worked bounds on direction and length as well; the rest
 // (paratrooper, kamikaze, reveal walk) by hand.
 #include "w13f_common.h"
+#include "w12a_typerules.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
@@ -424,6 +425,7 @@ void TestReveal(Things & t)
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	static World w;
 	world = &w;
 	Platform_RegisterComClass(BulletClassId, MakeShot);

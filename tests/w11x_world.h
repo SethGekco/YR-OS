@@ -7,6 +7,8 @@
 // reach), so a test can say which unconverted function a handler called and
 // with what.
 #include "w10a_world.h"
+#include "w15a_peek.h"
+#include "w15g_tabstage.h"
 
 #include "animtype/animtypeclass.h"
 #include "bullet/bulletclass.h"
@@ -158,10 +160,11 @@ struct Seams
 	{
 		// The screen drawn (GScreenClass::Render, 0x4F4480, converted in
 		// wave 14a): its last step, the map object's slot 17 (0x4F45B0), is
-		// noted; the tactical passes and the tab layer drawn before it are
-		// silent.
+		// noted; the tactical passes drawn before it are silent. The tab
+		// layer (TabClass::Draw 0x6D0A20, converted in wave 15g) runs on the
+		// stage of tests/w15g_tabstage.h (Tab, below): its strip and radar
+		// seams are silent.
 		On(0x6D3D10, [](TacticalClass *, Surface *, bool, int) {});
-		On(0x6D0A20, [](TabClass *, bool) {});
 		// The map object's slot 17 (0x4F45B0) is converted since wave 14b
 		// (DisplayClass::vt_entry_44): unless the chrono effect draws its
 		// snapshot it shows DSurface::Composite on the screen, asking the
@@ -180,21 +183,20 @@ struct Seams
 		}
 		// The radar's pictures, made anew by RadarClass::sub_655990
 		// (converted, wave 12a) for ResizePlayerView.
-		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b;
-		// the picture maker it calls is noted and makes a 4 x 4 picture;
-		// the foundation layout after it, 0x6563B0, is converted since
-		// wave 14b.)
-		On(0x6547C0, [](RadarClass * self, RectangleStruct * result, RectangleStruct *, RectangleStruct *, bool) {
-			Note(0x6547C0u, self);
-			self->unknown_1220 = new BSurface(4, 4);
-			return result;
-		});
+		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b,
+		// the picture maker it calls, 0x6547C0, since wave 15g; the cells it
+		// colours ask CellClass::GetRadarColors, 0x47C060, still a seam,
+		// answered silently with black. The foundation layout after it,
+		// 0x6563B0, is converted since wave 14b.)
+		On(0x47C060, [](CellClass *, ColorStruct *, ColorStruct *) {});
 		// The message pump the input manager's DoSomething (0x54F720,
 		// converted in wave 12b) runs twice (0x5D4D50, converted in wave
 		// 14b) does something only with a window (Game::hWnd): then each
-		// run peeks once for a message through the input recorder, noted
-		// with its remove flag and answered with none.
-		On(0x53E770, [](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		// run peeks once for a message through the input recorder
+		// (Peek_Message, converted in wave 15a), whose PeekMessageA is
+		// noted under the recorder's address with its remove flag and
+		// answered with none.
+		Peek = std::make_unique<W15aPeek::Queue>([](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
 			Note(0x53E770u, static_cast<int>(remove));
 			return 0;
 		});
@@ -216,14 +218,10 @@ struct Seams
 		// movies (OwnerDraw::LoadFrame, 0x72DDB0, is converted since wave
 		// 13b; a test that plays a movie sets OwnerDraw::FrameLoaded so the
 		// loader leaves the frame alone)
-		// The display mode set by ScenarioClass::ToggleDisplayMode (0x6842F0,
-		// converted in wave 12b) around the movie: the size asked for (the
-		// window is left as it was, so a handler run twice leaves the same
-		// trace).
-		On(0x560BF0, [](int width, int height) {
-			Note(0x560BF0u, width, height);
-			return true;
-		});
+		// (The display mode set by ScenarioClass::ToggleDisplayMode, 0x6842F0,
+		// around the movie, Game::ChangeVideoMode 0x560BF0, is converted
+		// since wave 15a: a test that plays a movie puts up the stage of
+		// tests/w15a_videostage.h, windowed, keeping this mouse.)
 		// Game::PlayMovie, under Game::PlayMovieByIndex (0x5BF260, converted
 		// since wave 12b): the name, the theme, the four flags and whether
 		// the battlefield was running meanwhile.
@@ -251,6 +249,8 @@ struct Seams
 	}
 
 	std::vector<std::unique_ptr<Pending::Handler>> Guards;
+	W15gTabStage Tab;
+	std::unique_ptr<W15aPeek::Queue> Peek;
 	BSurface CompositeStandIn{4, 4};
 	Surface * SavedComposite = nullptr;
 	int (*SavedClientRect)(void * window, LTRBStruct * rect) = nullptr;

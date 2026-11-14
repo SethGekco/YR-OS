@@ -29,11 +29,37 @@ struct SequenceStruct
 
 // An infantry type ([InfantryTypes] in rulesmd.ini, YRpp
 // InfantryTypeClass.h): a TechnoTypeClass followed by the infantry keys.
-// Only the array is declared (MERGE: the fields and the INI constructor);
-// the default constructor is the loading path (see AbstractTypeClass()).
+// The default constructor is the loading path (see AbstractTypeClass()).
 class InfantryTypeClass : public TechnoTypeClass
 {
 public:
+	InfantryTypeClass() = default;
+
+	// The INI constructor: TechnoTypeClass's with speed type 0, the
+	// infantry fields set (the values the field comments name), a new id
+	// (Create_ID), the type appended to Array and ArrayIndex its place
+	// there; then the occupy weapons cleared, RotCount 8, of
+	// TechnoTypeClass's fields RadarVisible, Repairable, Crewed,
+	// ImmuneToPsionics, ImmuneToPsionicWeapons, ImmuneToPoison,
+	// ConsideredAircraft and Bunkerable cleared, Crushable, Parasiteable
+	// and Organic set, and a new SequenceStruct whose 42 sequences have
+	// no frames and Facing -1.
+	explicit InfantryTypeClass(char const * id);
+
+	// The destructor (slot 8, the deleting variant): the expired pointer is
+	// announced (AbstractClass::AnnounceExpiredPointer, removed), the type
+	// leaves Array, Sequence is freed, the three lists go, then
+	// TechnoTypeClass's part. A test that lets an infantry type die installs
+	// rules first (tests/w12a_typerules.h): the announcement tells
+	// RulesClass::Instance, read unchecked.
+	~InfantryTypeClass() override;
+
+	// The type named `name` (case-insensitive) from Array, made with the
+	// INI constructor when there is none; null for "<none>" or "none"
+	// (either case) and a failed allocation. YRpp's FindOrAllocate. The
+	// name is not checked for null (the original hands it to _stricmp).
+	static InfantryTypeClass * FindOrAllocate(char const * name);
+
 	// gamemd 0x524D40 InfantryTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::InfantryType; }
 
@@ -44,6 +70,22 @@ public:
 
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
+
+	// Slot 6 (+0x18): TechnoTypeClass's part (a failure is the answer),
+	// then VoiceComment, DeadBodies and DeathAnims, each its count and 4
+	// bytes per entry (a pointer as its 32-bit id), and the 0x5E8 bytes of
+	// the sequences; those writes' answers are not looked at. The
+	// TechnoTypeClass part's answer.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14): the sequences freed; TechnoTypeClass's part (whose
+	// failure is the answer); its no-init constructor; the voxel and the
+	// image loaded; VoiceComment, DeadBodies and DeathAnims made again and
+	// read back (see SavedLists::Reader), the animations to the swizzle
+	// manager; new sequences read whole (0x5E8 bytes, the answer not looked
+	// at); the two occupy weapons' types to the swizzle manager. The
+	// TechnoTypeClass part's answer.
+	long Load(IStream * stream) override;
 
 	// Slot 27 (+0x6C), YRpp vt_entry_6C: `source` with its height raised to
 	// the ground's (MapClass::GetZPos, asked again for the raise) when it
@@ -103,11 +145,14 @@ public:
 
 	int ArrayIndex = -1;       // +0xDF8  index in InfantryTypeClass::Array
 	int Pip = 0;               // +0xDFC  YRpp PipIndex
+	int OccupyPip = 0;         // +0xE00  YRpp's name (PipIndex): the pip frame of a soldier garrisoned in a building (TechnoClass::DrawPipScalePips); the INI constructor sets 7
 	WeaponStruct OccupyWeapon{};      // +0xE04  what the soldier fires out of a garrisoned building
 	WeaponStruct EliteOccupyWeapon{}; // +0xE20  and when elite
 	SequenceStruct * Sequence = nullptr; // +0xE3C  the art's sequences (InfantryClass::PlayAnim)
 	int FireUp = 0;            // +0xE40
 	int FireProne = 0;         // +0xE44
+	int SecondaryFire = 0;     // +0xE48  YRpp's name; the sequence of firing the secondary weapon
+	int SecondaryProne = 0;    // +0xE4C  YRpp's name; and of firing it prone
 	// YRpp TypeList (a DynamicVectorClass and one more int, 0x1C bytes):
 	// only the vectors are kept here.
 	DynamicVectorClass<AnimTypeClass *> DeadBodies;  // +0xE50  (Count +0xE60)
@@ -116,8 +161,12 @@ public:
 	int EnterWaterSound = 0;   // +0xEA4  VocClass index, played when an amphibious infantry starts to swim
 	int LeaveWaterSound = 0;   // +0xEA8  and when it is back on land
 	bool Cyborg = false;       // +0xEAC  survives a killing hit once, legless (ObjectClass::ReceiveDamage)
+	bool NotHuman = false;     // +0xEAD  YRpp's name
+	bool Ivan = false;         // +0xEAE  YRpp's name (YRpp: used for the bomb attack cursor)
+	int DirectionDistance = 0; // +0xEB0  YRpp's name
 	bool Occupier = false;     // +0xEB4  may garrison a building (BuildingClass::CanBeOccupiedBy)
 	bool Assaulter = false;    // +0xEB5  may storm a garrisoned building
+	int HarvestRate = 0;       // +0xEB8  YRpp's name; the INI constructor sets 1
 	bool Fearless = false;     // +0xEBC  never panics
 	bool Crawls = false;       // +0xEBD  may go prone (the Down sequence)
 	bool Infiltrate = false;   // +0xEBE  walks into the buildings it is sent at
@@ -129,7 +178,9 @@ public:
 	bool Agent = false;        // +0xEC4  a spy: infiltrates Spyable buildings rather than Capturable ones
 	bool Thief = false;        // +0xEC5  YRpp's name; steals money (InfantryClass::GreatestThreat adds threat bits 0x240)
 	bool VehicleThief = false; // +0xEC6  hijacks vehicles; one inside a vehicle still counts toward the BuildLimit (HouseClass::CanBuild)
+	bool Doggie = false;       // +0xEC7  YRpp's name
 	bool Deployer = false;     // +0xEC8  may deploy (InfantryClass::IsDeployed)
+	bool DeployedCrushable = false; // +0xEC9  YRpp's name; the INI constructor sets it
 	bool UseOwnName = false;   // +0xECA  YRpp's name; a unit with it as its driver is named after the infantry (UnitClass::GetUIName)
 	bool JumpJetTurn = false;  // +0xECB  YRpp's name; a jumpjet soldier that turns to fire cannot fire while its locomotor moves (InfantryClass::GetFireError)
 };

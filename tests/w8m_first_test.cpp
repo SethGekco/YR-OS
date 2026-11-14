@@ -17,6 +17,7 @@
 // VERIFIES 0x502A80 (HouseClass::RegisterGain)
 // VERIFIES 0x510ED0 (HouseClass::FindByPlayerAt)
 #include "fakes.h"
+#include "w12a_typerules.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
@@ -941,6 +942,7 @@ void TestFindByPlayerAt()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	TheWorld();
 	TestRevealArea3();
 	TestNormalizeTint();

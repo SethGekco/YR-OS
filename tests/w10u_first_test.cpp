@@ -19,11 +19,13 @@
 // Expected values by hand from the pseudocode and the disassembly. The
 // input manager's DoSomething (0x54F720, converted in wave 12b) runs the
 // message pump (0x5D4D50, converted in wave 14b) twice each time - each
-// run peeks once through the pending reader 0x53E770, whose handler
-// counts - and leaves the manager's read position at its write position; WWMouseClass::ShowCursor (0x7B9750,
+// run peeks once through the reader 0x53E770 (converted in wave 15a),
+// whose PeekMessageA, put in by tests/w15a_peek.h, counts - and leaves the manager's read position at its write position; WWMouseClass::ShowCursor (0x7B9750,
 // converted since) and HouseClass::IsAtBuildLimit (0x50B370) are the real
 // ones, seen by their effects.
 #include "fakes.h"
+#include "w15a_peek.h"
+#include "w12a_typerules.h"
 
 #include "audio/audiocontroller.h"
 #include "audio/audiostream.h"
@@ -312,10 +314,11 @@ void TestInput()
 	VoxClass::PauseCount = 0;
 
 	// Each DoSomething pumps twice (0x5D4D50, converted in wave 14b); with
-	// the window below each run peeks once (0x53E770, answered: no
+	// the window below each run peeks once (Peek_Message 0x53E770, converted in wave 15a: its
+	// PeekMessageA through tests/w15a_peek.h, answered: no
 	// message): `told` counts the pumps (a removing read would count 100).
 	int told = 0;
-	Pending::Handler input(0x53E770, [&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+	W15aPeek::Queue input([&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
 		told += remove == 0 ? 1 : 100;
 		return 0;
 	});
@@ -667,6 +670,7 @@ void TestSuper()
 
 int main()
 {
+	RulesToTheEnd(); // aircraft, building and infantry types die announcing themselves to the rules (0x41CFE0, 0x45E580, 0x524D70)
 	// The type destructors announce the death (wave 12t), and
 	// RulesClass::PointerGotInvalid hears it: rules that outlive every
 	// type, never deleted.
