@@ -15,11 +15,11 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
-#include "pending/seams_vehicle.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
+#include "runtime/homingstep.h"
 #include "runtime/math.h"
 #include "runtime/structures.h"
 #include "super/nukeflash.h"
@@ -165,8 +165,8 @@ void FlyHoming(BulletClass & bullet, Step & step)
 	turn.Raw = bullet.CourseLock ? 0 : static_cast<unsigned short>((turnRate & 0xFF) << 8);
 	turn.Padding = static_cast<unsigned short>(static_cast<unsigned>(rot) >> 16);
 	BulletTypeClass const * const type = bullet.Type;
-	int const reach = Seam::HomingFlightStep(&step.Coord, &flight, &aim, &turn, atAircraft, type->Airburst,
-		type->VeryHigh, type->Level); // 0x5B20F0
+	int const reach = HomingFlightStep(&step.Coord, &flight, &aim, &turn, atAircraft, type->Airburst, type->VeryHigh,
+		type->Level); // 0x5B20F0
 	CellClass * const cell = CellUnder(step.Coord);
 	velocity = flight;
 

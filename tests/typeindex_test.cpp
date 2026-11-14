@@ -8,6 +8,7 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "campaign/campaignclass.h"
 #include "ground/groundtype.h"
+#include "rules/rulesclass.h"
 #include "theater/theater.h"
 
 #include <cstdio>
@@ -61,6 +62,10 @@ int main()
 	Check("anim: missing", AnimTypeClass::FindIndex("FIRE2") == -1);
 	Check("anim: null", AnimTypeClass::FindIndex(nullptr) == -1);
 
+	// The campaigns' destructor (0x46D090, wave 14b) announces them to the
+	// type listeners, which RulesClass::PointerGotInvalid hears: rules that
+	// outlive them, never deleted.
+	RulesClass::Instance = new RulesClass;
 	CampaignClass campaigns[2];
 	Name(campaigns[0], "ALL1");
 	Name(campaigns[1], "SOV1");

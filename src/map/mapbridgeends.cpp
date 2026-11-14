@@ -4,6 +4,7 @@
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
+#include "isotiletype/isometrictiletypeclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 
@@ -212,4 +213,132 @@ CellStruct * MapClass::BridgeEndInZone(CellStruct * result, CellStruct const * c
 	}
 	*result = NoBridgeEnd;
 	return result;
+}
+
+namespace {
+
+// For the 16 tiles of a high bridge set: the cell, from the tile's first,
+// where IsLinkedBridgeDestroyed starts (0x82AA04 X, 0x82AA24 Y) and the
+// direction it steps in past a connection (0x82AA44; -1 none). Copied from
+// the executable's data.
+short const HighPieceX[16] = {1, 1, 0, 2, 2, 2, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2};
+short const HighPieceY[16] = {2, 2, 2, 1, 1, 0, 2, 2, 2, 2, 2, 0, 0, 0, 0, 0};
+int const HighPieceDirection[16] = {2, 2, 6, 4, 4, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1};
+
+// One walk of IsLinkedBridgeDestroyed along a low bridge: from `cell`'s
+// position (read when the walk starts: for InvalidCell it is the last
+// position looked up), on while the cell holds an overlay of the kind from
+// `base`; true at a destroyed section (base + 26, + 27). The executable
+// looks each cell up twice (GetCellAt on 0x87F7E8, then in line), the same
+// cell both times.
+bool WalkFindsGap(CellClass const * cell, int base, short dx, short dy)
+{
+	CellStruct at = cell->MapCoords; // +0x24
+	for (;;) {
+		int const overlay = MapClass::Instance.GetCellAt(at)->OverlayTypeIndex; // 0x5657A0; +0x44
+		if (overlay < base || overlay > base + 27) {
+			return false;
+		}
+		if (overlay == base + 26 || overlay == base + 27) {
+			return true;
+		}
+		at.X = static_cast<short>(at.X + dx);
+		at.Y = static_cast<short>(at.Y + dy);
+	}
+}
+
+} // namespace
+
+// gamemd 0x587410 MapClass::IsLinkedBridgeDestroyed(CellStruct const &) const
+bool MapClass::IsLinkedBridgeDestroyed(CellStruct const & cell) const
+{
+	CellClass * found = nullptr;
+	bool high = false;     // the last found is a high bridge tile
+	bool concrete = false; // the last low bridge found is concrete
+	int piece = -1;        // the high tile's number within its set
+	for (int dy = -2; dy < 3; ++dy) {
+		for (int dx = -2; dx < 3; ++dx) {
+			CellStruct const at{static_cast<short>(cell.X + dx), static_cast<short>(cell.Y + dy)};
+			// In line from the global map's cells (0x87F924), InvalidCell
+			// with its position set for none.
+			CellClass * const here = Instance.GetCellAt(at);
+			int const tile = here->IsoTileTypeIndex; // +0x38
+			int const woodSet = IsometricTileTypeClass::WoodBridgeSet; // 0xABAD1C
+			int const concreteSet = IsometricTileTypeClass::BridgeSet; // 0xAA0E28
+			if (tile >= woodSet && tile < woodSet + 16) {
+				high = true;
+				piece = tile - woodSet;
+				found = here;
+			} else if (tile >= concreteSet && tile < concreteSet + 16) {
+				high = true;
+				piece = tile - concreteSet;
+				found = here;
+			} else {
+				int const overlay = Instance.GetCellAt(at)->OverlayTypeIndex; // 0x5657A0; +0x44
+				if (overlay >= 0x4A && overlay <= 0x65) {
+					high = false;
+					concrete = false;
+					found = here;
+				} else if (overlay >= 0xCD && overlay <= 0xE8) {
+					high = false;
+					concrete = true;
+					found = here;
+				}
+			}
+		}
+	}
+
+	if (high) {
+		IsometricTileTypeClass const * const type = IsometricTileTypeClass::Array.Items[found->IsoTileTypeIndex]; // 0xA8ED2C
+		int const across = type->CellsAcross; // +0x2E4
+		if (across == 0) {
+			// The executable divides by zero (a fault); a tile no cell
+			// across has no bridge to follow here.
+			return false;
+		}
+		int const sub = static_cast<unsigned char>(found->SubTileIndex); // +0x11A
+		CellStruct const origin{
+			static_cast<short>(found->MapCoords.X - sub % across),
+			static_cast<short>(found->MapCoords.Y - sub / across)};
+		int const direction = HighPieceDirection[piece];
+		CellStruct compared{
+			static_cast<short>(origin.X + HighPieceX[piece]),
+			static_cast<short>(origin.Y + HighPieceY[piece])};
+		if (direction == -1) {
+			return false;
+		}
+		CellStruct searched = compared;
+		for (;;) {
+			int const index = FindZoneConnection(searched, 3, 0); // 0x56DA10
+			if (index < 0) {
+				return false;
+			}
+			ZoneConnectionClass const & connection = ZoneConnections.Items[index]; // +0x54
+			if (!connection.unknown_bool_08) { // +0x08
+				return true;
+			}
+			// Quirk kept: the end compared is the one the last connection
+			// led to, not the cell searched (one step past it).
+			if (SameCell(connection.FromMapCoords, compared)) {
+				compared = connection.ToMapCoords;
+			} else if (SameCell(connection.ToMapCoords, compared)) {
+				compared = connection.FromMapCoords;
+			} else {
+				return true;
+			}
+			searched = compared + Unsorted::AdjacentCell[direction & 7]; // 0x42D510; 0x89F688
+		}
+	}
+
+	if (found == nullptr) {
+		return false;
+	}
+	int const overlay = found->OverlayTypeIndex; // +0x44
+	int const base = concrete ? 0xCD : 0x4A;
+	int const number = overlay - base;
+	bool const alongX = (number >= 0 && number <= 8) || (number >= 18 && number <= 21) || number == 26;
+	if (alongX) {
+		return WalkFindsGap(found, base, -1, 0) || WalkFindsGap(found, base, 1, 0);
+	}
+	return WalkFindsGap(found, base, 0, 1) || WalkFindsGap(found, base, 0, -1);
 }

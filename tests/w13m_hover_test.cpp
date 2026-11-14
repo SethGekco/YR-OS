@@ -10,13 +10,15 @@
 // for the one question asked of the first step's cell when Temp is set,
 // else 0) and slot 179 from a script; it records its position updates
 // (slot 99), cell claims (slot 60) and mission overrides (slot 125). The
-// crate pick-up (CellClass::CollectCrate, 0x481A00) is a pending call the
-// test answers. The real path search (FootClass::
+// crate pick-up (CellClass::CollectCrate, 0x481A00) is real since wave
+// 14b: W14m::CrateProbe's crates show it (taken, or refused with the cell
+// noted). The real path search (FootClass::
 // UpdatePathfinding, AStarClass, converted and verified in w11l_findpath)
 // finds the way from (3, 8) to (8, 8): east five times. Distances are
 // compared with [General] CloseEnough values well away from them (the
 // game's square root is a table's).
 #include "w10a_world.h"
+#include "w14m_crateprobe.h"
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
@@ -474,13 +476,10 @@ void TestNext()
 	rules.PathDelay = 0.5; // 450 frames
 	int const level = InitialValues::g_a8f1c0;
 	CoordStruct const east = Centre(6, 8);
-	// The crate pick-up: answered by `crateAnswer`, recorded.
-	std::vector<CellClass *> crates;
-	bool crateAnswer = true;
-	Pending::Handler crate(0x481A00, [&](CellClass * cell, FootClass *) {
-		crates.push_back(cell);
-		return crateAnswer;
-	});
+	// The crate pick-up (real): a crate on the first cell of the path,
+	// (6, 8), shows whether it was asked for.
+	W14m::CrateProbe probe;
+	auto noCrateAsked = [&] { return probe.HasCrate(world.At(6, 8)); };
 	// A craft at (5, 8) heading for (9, 8) along a path east.
 	auto ready = [&](Rig & rig) {
 		rig.Unit.InLimbo = false;
@@ -496,23 +495,24 @@ void TestNext()
 		// Paralyzed: 7, only the old head-to cell let go.
 		Rig rig(5, 8);
 		ready(rig);
+		probe.Put(world.At(6, 8), true);
 		rig.Loco.HeadToCoord = Centre(4, 8);
 		rig.Unit.Paralyzed = true;
 		CheckIs("paralyzed: 7", rig.Loco.Head_To_Next_Cell(true), 7);
 		Check("paralyzed: the old cell let go, nothing asked", rig.Unit.Unmarks == 1 && Same(rig.Unit.LastUnmarked, Centre(4, 8))
-			&& Same(rig.Loco.HeadToCoord, Zero) && crates.empty() && rig.Loco.MaxSpeed == 1.0);
+			&& Same(rig.Loco.HeadToCoord, Zero) && noCrateAsked() && rig.Loco.MaxSpeed == 1.0);
 		rig.Unit.Paralyzed = false;
 		// No destination (nor head-to cell): not moving, 0.
 		rig.Loco.MovingDestination = Zero;
 		CheckIs("not moving: 0", rig.Loco.Head_To_Next_Cell(true), 0);
-		Check("not moving: nothing", rig.Unit.Unmarks == 1 && crates.empty() && rig.Unit.ZoneAsked.empty());
+		Check("not moving: nothing", rig.Unit.Unmarks == 1 && noCrateAsked() && rig.Unit.ZoneAsked.empty());
 		// No path: the path step (here out of reach: asked twice, no
 		// destination), 0.
 		ready(rig);
 		rig.Unit.PathDirections[0] = -1;
 		rig.Unit.ZoneAnswers = {false, false};
 		CheckIs("no path: 0", rig.Loco.Head_To_Next_Cell(true), 0);
-		Check("no path: the path step", rig.Unit.ZoneAsked.size() == 2 && rig.Unit.DestinationsSet == 1 && crates.empty()
+		Check("no path: the path step", rig.Unit.ZoneAsked.size() == 2 && rig.Unit.DestinationsSet == 1 && noCrateAsked()
 			&& rig.Unit.PathDelayTimer.TimeLeft == 450);
 	}
 	{
@@ -522,9 +522,10 @@ void TestNext()
 		ready(rig);
 		rig.Unit.IsInPlayfield = true;
 		rig.Unit.Script = {0};
+		probe.Put(world.At(6, 8), true);
 		CheckIs("free: 0", rig.Loco.Head_To_Next_Cell(true), 0);
-		Check("free: headed east, its crate looked at", Same(rig.Loco.HeadToCoord, east) && crates.size() == 1
-			&& crates[0] == &world.At(6, 8));
+		Check("free: headed east, its crate picked up", Same(rig.Loco.HeadToCoord, east) && !probe.HasCrate(world.At(6, 8))
+			&& probe.Refused.empty());
 		Check("free: asked (the cell, east, level 0, no source, the bridge's bits)", rig.Unit.Asked == 1
 			&& rig.Unit.LastAsked == &world.At(6, 8) && rig.Unit.LastFacing == 2 && rig.Unit.LastLevel == 0
 			&& rig.Unit.LastSource == nullptr && rig.Unit.LastAlt);
@@ -555,27 +556,33 @@ void TestNext()
 		// The crate refused: no path, no destination, stopped, 7.
 		Rig rig(5, 8);
 		ready(rig);
-		crateAnswer = false;
+		probe.Put(world.At(6, 8), false);
 		rig.Unit.Script = {0};
 		CheckIs("crate refused: 7", rig.Loco.Head_To_Next_Cell(true), 7);
+		Check("crate refused: the crate of the cell ahead, for the craft's house", probe.Refused.size() == 1
+			&& probe.Refused[0].X == 6 && probe.Refused[0].Y == 8 && probe.Houses.size() == 1
+			&& probe.Houses[0] == rig.Unit.Owner);
 		Check("crate refused: no path, no destination, stopped", rig.Unit.PathDirections[0] == -1 && rig.Unit.PathDirections[1] == 2
 			&& Same(rig.Loco.HeadToCoord, Zero) && rig.Unit.DestinationsSet == 1 && rig.Unit.LastDestinationSet == nullptr
 			&& Halted(rig) && rig.Unit.Asked == 0);
 		// Refused and dead: 7, the head-to cell kept, nothing else.
 		ready(rig);
 		rig.Unit.IsAlive = false;
+		probe.Put(world.At(6, 8), false);
 		CheckIs("crate refused, dead: 7", rig.Loco.Head_To_Next_Cell(true), 7);
 		Check("crate refused, dead: the cell kept", Same(rig.Loco.HeadToCoord, east) && rig.Unit.PathDirections[0] == 2
-			&& rig.Unit.DestinationsSet == 1 && rig.Loco.MaxSpeed == 1.0);
+			&& rig.Unit.DestinationsSet == 1 && rig.Loco.MaxSpeed == 1.0 && probe.Refused.size() == 2);
 		rig.Unit.IsAlive = true;
 		// In limbo the refusal does not count, the limbo does: 7, the cell
 		// kept (the old one let go first).
 		rig.Unit.InLimbo = true;
+		probe.Put(world.At(6, 8), false);
 		CheckIs("in limbo: 7", rig.Loco.Head_To_Next_Cell(true), 7);
 		Check("in limbo: the cell kept, nothing asked", Same(rig.Loco.HeadToCoord, east) && rig.Unit.Unmarks == 1
-			&& rig.Unit.DestinationsSet == 1 && rig.Unit.Asked == 0);
+			&& rig.Unit.DestinationsSet == 1 && rig.Unit.Asked == 0 && probe.Refused.size() == 3);
 		rig.Unit.InLimbo = false;
-		crateAnswer = true;
+		W14m::CrateProbe::Clear(world.At(6, 8));
+		W14m::CrateProbe::Release(); // the walls below take indices 0 and 1
 		rig.Unit.Script.clear();
 	}
 	{

@@ -7,12 +7,13 @@ class OverlayTypeClass;
 
 // An overlay placed on a cell (YRpp OverlayClass.h): an ObjectClass
 // followed by its type. The vtable (0x7EF3D4) has ObjectClass's 122
-// slots; the kind, the type, the constructor and Unlimbo are declared: its
-// other methods (0x5FC570-0x5FE000) are not converted, so every other slot
-// it overrides in the executable still runs ObjectClass's body here. That
-// includes Mark (slot 73, 0x5FC570), which is where the executable writes
-// the overlay into its cell: an overlay made by the constructor is only
-// marked down the way a plain object is until that body is converted.
+// slots; the kind, the type, the constructor, Unlimbo, Load, Save and the
+// destructor are declared: its other methods (0x5FC570-0x5FE000) are not
+// converted, so every other slot it overrides in the executable still runs
+// ObjectClass's body here. That includes Mark (slot 73, 0x5FC570), which is
+// where the executable writes the overlay into its cell: an overlay made by
+// the constructor is only marked down the way a plain object is until that
+// body is converted.
 class OverlayClass : public ObjectClass
 {
 public:
@@ -34,6 +35,26 @@ public:
 	// cell at height 0 (Unlimbo below), with PlacingOwnerIndex holding
 	// `ownerIndex` meanwhile and -1 afterwards.
 	OverlayClass(OverlayTypeClass * type, CellStruct const & mapCoords, int ownerIndex);
+
+	// Every pointer to the overlay is announced expired
+	// (AnnounceExpiredPointer, removed too), the overlay leaves Array and,
+	// while a game runs (Game::IsActive), the map (ObjectClass::Limbo,
+	// called directly); Type is cleared before ObjectClass's destructor.
+	~OverlayClass() override;
+
+	// Slot 5 (+0x14), IPersistStream: ObjectClass's part (ObjectClass::
+	// Load); on success Type is handed to the swizzle manager. The answer
+	// is ObjectClass's.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass::Internal_Save and its answer
+	// unchanged.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: ObjectClass's image and Type at +0xAC as the
+	// four bytes a saved game holds (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 54 (+0xD8): false when the cell under `coords` (each
 	// coordinate divided by 256 toward zero; MapClass::GetCellAt) holds a
@@ -63,6 +84,26 @@ public:
 		(void)location;
 		(void)bounds;
 	}
+
+	// Slot 70 (+0x118): the overlay's picture at `location`, frame 0,
+	// centred and depth-tested (flags 0xE00) on DSurface::Temp within
+	// `bounds`, 2 + AdjustForZ(the ground height under it) nearer the
+	// viewer. The point is moved down by the view's top (DSurface::
+	// ViewBounds.Y, not its left) and by GetDrawOffset's Y for the type.
+	// - Tiberium: the first image of the ore type GetTiberiumType names
+	//   (its first overlay type's picture, else the type's CellAnim's)
+	//   through the ore colour scheme's light, brightness 1000;
+	// - veins: the type's picture (38 pixels higher for type 0xA7) through
+	//   the current player's colour scheme light at the brightness of the
+	//   cell under it (Intensity_Terrain);
+	// - otherwise the type's picture through the cell's own light
+	//   (LightConvert) at its brightness. The cell is the one under the
+	//   overlay when that is legal, else the one TacticalClass::
+	//   CoordsToCell finds under the screen point when that is legal, else
+	//   (1, MapRect.Width).
+	// A type missing from OverlayTypeClass::Array draws nothing (see the
+	// body).
+	void DrawAgain(Point2D const & location, RectangleStruct const & bounds) const override;
 
 	// The ore type (TiberiumClass ArrayIndex) whose images or slope images
 	// include overlay type `overlayIndex`; -1 for no overlay or one that is

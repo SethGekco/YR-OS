@@ -19,6 +19,20 @@ public:
 	// first construction also builds the blend table.
 	AlphaShapeClass(ObjectClass * object, int x, int y);
 
+	// Leaves the alpha shapes' list and the objects told of expired
+	// ObjectClass pointers (the searches and removals inlined).
+	~AlphaShapeClass() override;
+
+	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: the address and the
+	// 0x40-byte image (AbstractClass::Internal_Load / Internal_Save);
+	// after a load the attached object is swizzled and the image pointer
+	// dropped (fetched again from the type). Both answer Internal_*'s
+	// result, a failure as it is (Save turns any success into 0).
+	long Load(IStream * stream) override;
+	long Save(IStream * stream, int clearDirty) override;
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// gamemd 0x420D80 AlphaShapeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AlphaShape; }
 

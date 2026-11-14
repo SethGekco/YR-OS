@@ -421,3 +421,220 @@ void FactoryClass::StartProduction()
 		Owner->Begin_Production(type->WhatAmI(), index, type->Naval, true); // +0x6C; type +0xCCE
 	}
 }
+
+#include "platform/com.h"
+#include "runtime/crc.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <cstdint>
+
+// gamemd 0x4C9FB0 FactoryClass::GetBuildTimeFrames()
+int FactoryClass::GetBuildTimeFrames() const
+{
+	int const time = Object != nullptr ? Object->TimeToBuild() : 0; // +0x58; 0x6F47A0
+	int const rate = time / StepCount;
+	if (rate < 1) {
+		return 1;
+	}
+	return rate > 255 ? 255 : rate;
+}
+
+// gamemd 0x4C9B20 FactoryClass::Update()
+void FactoryClass::Update()
+{
+	if (IsSuspended) { // +0x70
+		return;
+	}
+	// Quirk kept (as in Unsuspend): no object and a special item of 0 (not
+	// -1) is nothing to make.
+	if (Object == nullptr && SpecialItem == 0) { // +0x58, +0x68
+		return;
+	}
+	if (Object != nullptr && Production.Value == StepCount) { // +0x24
+		return;
+	}
+	if (SpecialItem != -1 && Production.Value == StepCount) {
+		return;
+	}
+	// StageClass::Update, inlined.
+	if (Production.Timer.GetTimeLeft() != 0 || Production.Rate == 0) { // +0x2C, 0x426630; +0x38
+		Production.HasChanged = false; // +0x28
+		return;
+	}
+	Production.Value += Production.Step; // +0x3C
+	Production.HasChanged = true;
+	// The timer restarted with the rate (the clock word takes an
+	// uninitialized stack word in the original, left alone here).
+	Production.Timer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+	Production.Timer.TimeLeft = Production.Rate;         // +0x34
+	IsDifferent = true; // +0x5D
+	// GetCostPerStep, inlined, at most the balance.
+	int cost = 0;
+	if (Object != nullptr) {
+		int const stepsLeft = StepCount - Production.Value;
+		cost = stepsLeft == 0 ? Balance : Balance / stepsLeft; // +0x60
+	}
+	if (cost >= Balance) {
+		cost = Balance;
+	}
+	if (cost > Owner->Available_Money()) { // +0x6C; IHouse slot 6 on house +0x24
+		// Quirk kept: one step back, whatever the stage's Step.
+		OnHold = true; // +0x5C
+		--Production.Value;
+	} else {
+		Owner->TakeMoney(cost); // 0x4F9790
+		OnHold = false;
+		Balance -= cost;
+	}
+	if (Production.Value == StepCount) {
+		IsSuspended = true;
+		Production.Rate = 0;
+		Production.Timer.StartTime = Unsorted::CurrentFrame;
+		Production.Timer.TimeLeft = 0;
+		Owner->TakeMoney(Balance);
+		Balance = 0;
+	}
+}
+
+// The original first prints eleven lines (the frame, the queue's count,
+// the object's kind and heap id, the flags, the balances, the special
+// item, the owner's and the factory's ids) through the compiled-out log
+// (0x4068E0, dropped). Its arguments are read before Object is tested:
+// a factory without an object faults there. With the log gone nothing is
+// read here.
+// gamemd 0x4CA430 FactoryClass::ComputeCRC(CRCEngine &) const
+void FactoryClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractClass::ComputeCRC(crc); // 0x410410
+	crc(IsSuspended);     // +0x70; 0x4A1CA0
+	crc(IsDifferent);     // +0x5D
+	crc(Balance);         // +0x60; 0x4A1D50
+	crc(OriginalBalance); // +0x64
+	if (Object != nullptr) { // +0x58
+		crc(Object->Fetch_ID());
+	}
+	crc(SpecialItem); // +0x68
+	// The owner's id is read without a test (a factory without an owner
+	// faults in the original); nothing is added for none here.
+	if (Owner != nullptr) { // +0x6C
+		crc(Owner->Fetch_ID());
+	}
+}
+
+// gamemd 0x4CA3C0 FactoryClass::Save(IStream *, int)
+long FactoryClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	int count = QueuedObjects.Count; // +0x50
+	result = stream->Write(&count, 4, nullptr); // IStream slot 4
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The count as written (the stack copy).
+	for (int i = 0; i < count; ++i) {
+		// Each type as the four bytes a saved game holds (the low 32 bits
+		// of the pointer).
+		std::uint32_t const id = static_cast<std::uint32_t>(
+			reinterpret_cast<std::uintptr_t>(QueuedObjects.Items[i])); // +0x44
+		if (static_cast<int>(stream->Write(&id, 4, nullptr)) < 0) {
+			break;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x4CA270 FactoryClass::Load(IStream *)
+long FactoryClass::Load(IStream * stream)
+{
+	long result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructors (AbstractClass 0x4101C0, the stage's timer
+	// 0x426620) leave the fields as loaded; the queue is a new
+	// DynamicVectorClass(0, null) (0x4CABF0) growing by 10, empty. The
+	// executable builds it over the loaded words; here the storage the
+	// queue held goes first.
+	QueuedObjects.Clear();
+	QueuedObjects.IsInitialized = true;
+	QueuedObjects.CapacityIncrement = 10; // +0x54
+	int count = 0;
+	result = stream->Read(&count, 4, nullptr); // IStream slot 3
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	for (int i = 0; i < count; ++i) {
+		std::uint32_t id = 0;
+		result = stream->Read(&id, 4, nullptr);
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		// DynamicVectorClass::AddItem, inlined: an id that cannot be
+		// appended is left out.
+		QueuedObjects.AddItem(reinterpret_cast<TechnoTypeClass *>(static_cast<std::uintptr_t>(id)));
+	}
+	// The executable swizzles `count` entries of the storage, also past
+	// the list when an append failed; the appended ones here.
+	for (int i = 0; i < count && i < QueuedObjects.Count; ++i) {
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&QueuedObjects.Items[i])); // 0x6CF240
+	}
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));  // +0x6C
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Object)); // +0x58
+	return 0;
+}
+
+void FactoryClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, static_cast<unsigned>(Production.Value));
+	image[0x28] = Production.HasChanged ? 1 : 0;
+	Put32(image, 0x2C, static_cast<unsigned>(Production.Timer.StartTime));
+	Put32(image, 0x30, static_cast<unsigned>(Production.Timer.Clock));
+	Put32(image, 0x34, static_cast<unsigned>(Production.Timer.TimeLeft));
+	Put32(image, 0x38, static_cast<unsigned>(Production.Rate));
+	Put32(image, 0x3C, static_cast<unsigned>(Production.Step));
+	// The queue's words (its vtable pointer at +0x40 stays zero).
+	Put32(image, 0x44, IdOf(QueuedObjects.Items));
+	Put32(image, 0x48, static_cast<unsigned>(QueuedObjects.Capacity));
+	image[0x4C] = QueuedObjects.IsInitialized ? 1 : 0;
+	image[0x4D] = QueuedObjects.IsAllocated ? 1 : 0;
+	Put32(image, 0x50, static_cast<unsigned>(QueuedObjects.Count));
+	Put32(image, 0x54, static_cast<unsigned>(QueuedObjects.CapacityIncrement));
+	Put32(image, 0x58, IdOf(Object));
+	image[0x5C] = OnHold ? 1 : 0;
+	image[0x5D] = IsDifferent ? 1 : 0;
+	Put32(image, 0x60, static_cast<unsigned>(Balance));
+	Put32(image, 0x64, static_cast<unsigned>(OriginalBalance));
+	Put32(image, 0x68, static_cast<unsigned>(SpecialItem));
+	Put32(image, 0x6C, IdOf(Owner));
+	image[0x70] = IsSuspended ? 1 : 0;
+	image[0x71] = IsManual ? 1 : 0;
+}
+
+void FactoryClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	Production.Value = static_cast<int>(Get32(image, 0x24));
+	Production.HasChanged = image[0x28] != 0;
+	Production.Timer.StartTime = static_cast<int>(Get32(image, 0x2C));
+	Production.Timer.Clock = static_cast<int>(Get32(image, 0x30));
+	Production.Timer.TimeLeft = static_cast<int>(Get32(image, 0x34));
+	Production.Rate = static_cast<int>(Get32(image, 0x38));
+	Production.Step = static_cast<int>(Get32(image, 0x3C));
+	// The queue's words are not taken: Load makes the queue afresh.
+	Object = reinterpret_cast<TechnoClass *>(static_cast<std::uintptr_t>(Get32(image, 0x58))); // an id until swizzled
+	OnHold = image[0x5C] != 0;
+	IsDifferent = image[0x5D] != 0;
+	Balance = static_cast<int>(Get32(image, 0x60));
+	OriginalBalance = static_cast<int>(Get32(image, 0x64));
+	SpecialItem = static_cast<int>(Get32(image, 0x68));
+	Owner = reinterpret_cast<HouseClass *>(static_cast<std::uintptr_t>(Get32(image, 0x6C))); // an id until swizzled
+	IsSuspended = image[0x70] != 0;
+	IsManual = image[0x71] != 0;
+}

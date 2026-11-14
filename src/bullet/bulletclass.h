@@ -151,8 +151,14 @@ public:
 
 	// (?) Draws the voxel body `voxel` with `matrix` at `location` cut to
 	// `bounds` (frame `frame` of its motion, blitter flags `flags`,
-	// brightness `brightness`). Named by behavior. Not converted (pending,
-	// the voxel library).
+	// brightness `brightness`): lit from Unsorted::VoxelLightSource, each
+	// section put through its motion transform of that frame (modulo the
+	// frame count), `matrix` and Drawing::VoxelTransformMatrix, drawn into
+	// the voxel buffer and blitted onto DSurface::Temp at `location` moved
+	// by the buffer's offset, through the plain blitter of the type's
+	// colour scheme (ZRemap off; a Flat type adds BlitterFlags::Flat and
+	// a depth adjust of FlatZAdjust with no gradient, any other a
+	// gradient of 2). Named by behavior.
 	void DrawVoxel(VoxelStruct const & voxel, Matrix3D const * matrix, Point2D const * location,
 		RectangleStruct const * bounds, unsigned frame, unsigned flags, int brightness) const;
 
@@ -289,6 +295,11 @@ public:
 	// (?) YRpp's name: the cell takes `amount` radiation: a new radiation
 	// site of spread `radius` when it has none, else more on its own.
 	static void ApplyRadiationToCell(CellStruct cell, int radius, int amount);
+
+	// (?) The depth adjust DrawVoxel draws a Flat type's voxel body with
+	// (0x81AF00, -65 in the executable's data; nothing writes it). Named
+	// by behavior.
+	static int FlatZAdjust;
 
 	// Every bullet (YRpp: Array, the DynamicVectorClass at 0xA8ED40).
 	static DynamicVectorClass<BulletClass *> Array;

@@ -55,7 +55,9 @@ int main()
 	FakeInfantry infantry;
 	FakeAircraft aircraft;
 	FakeBuilding building;
-	FakeBullet bullet;
+	// Typed: its type (bulletType below) goes first and is forgotten; the
+	// bullet announcing itself then reads a type.
+	TypedFakeBullet bullet;
 	FakeAnim anim;
 	FakeTerrain terrain;
 	HouseClass house;

@@ -31,6 +31,7 @@
 #include "locomotion/shiplocomotionclass.h"
 #include "mission/missionclass.h"
 #include "object/objectclass.h"
+#include "rules/rulesclass.h"
 #include "techno/radioclass.h"
 #include "techno/technoclass.h"
 #include "terrain/terrainclass.h"
@@ -190,9 +191,9 @@ public:
 	// ObjectClass slot 91: records what was asked and answers
 	// DamageResult; nothing is damaged. (ObjectClass's converted body,
 	// 0x5F5390, VeinholeMonsterClass's 0x74D5D0, TechnoClass's 0x701900,
-	// FootClass's 0x4D7330 and BuildingClass's 0x442230, are tested by
-	// their qualified names; UnitClass's 0x737C90 and the others are not
-	// converted.)
+	// FootClass's 0x4D7330, BuildingClass's 0x442230 and AircraftClass's
+	// 0x4165C0, are tested by their qualified names; UnitClass's 0x737C90
+	// and the others are not converted.)
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 	{
@@ -646,6 +647,20 @@ inline void ZeroCellStart(CellClass & cell)
 	cell.Foggedness = 0;         // +0x121
 	cell.ShroudCounter = 0;      // +0x130
 }
+// A RulesClass installed as RulesClass::Instance for the length of a scope
+// (the previous one back at its end). The type destructors that announce
+// the type (AbstractClass::AnnounceExpiredPointer: BulletTypeClass's, wave
+// 14b, among them) tell the rules; a test declares this before the types
+// it outlives.
+struct LentRules
+{
+	LentRules() : Saved(RulesClass::Instance) { RulesClass::Instance = &Rules; }
+	~LentRules() { RulesClass::Instance = Saved; }
+	LentRules(LentRules const &) = delete;
+	LentRules & operator=(LentRules const &) = delete;
+	RulesClass Rules;
+	RulesClass * Saved;
+};
 using FakeBullet = Concrete<BulletClass>;
 // A projectile type for test bullets that have none when they go: the
 // BulletClass destructor (0x466560) announces the bullet, and every

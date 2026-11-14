@@ -142,6 +142,41 @@ WarheadTypeClass * WarheadTypeClass::FindOrAllocate(char const * name)
 	return GameNew<WarheadTypeClass>(name); // 0x1D0 bytes; 0x75CEC0
 }
 
+// gamemd 0x75E4A0 WarheadTypeClass::Find(char const *)
+WarheadTypeClass * WarheadTypeClass::Find(char const * name)
+{
+	for (int i = 0; i < Array.Count; ++i) { // 0x8874D0, read anew each time
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0x8874C4; +0x24; 0x7C8D20
+			return Array.Items[i];
+		}
+	}
+	return nullptr;
+}
+
+namespace {
+
+// The armor names by armor type: the pointer table at 0x7E5210 (MERGE: the
+// INI readers keep the same table in ini/initypes.cpp).
+char const * const ArmorNames[11] = {
+	"none", "flak", "plate", "light", "medium", "heavy", "wood", "steel", "concrete", "special_1", "special_2",
+};
+
+} // namespace
+
+// gamemd 0x772A50 ArmorType_FindIndex(char const *) (?)
+int ArmorType_FindIndex(char const * name)
+{
+	if (name == nullptr) {
+		return 0;
+	}
+	for (int i = 0; i < 11; ++i) { // 0x7E5210 .. 0x7E523C
+		if (Platform_Stricmp(ArmorNames[i], name) == 0) { // 0x7C8D20
+			return i;
+		}
+	}
+	return 0;
+}
+
 // gamemd 0x75E080 WarheadTypeClass::GetClassID(ClassID *) const
 long WarheadTypeClass::GetClassID(ClassID * id) const
 {
@@ -204,3 +239,11 @@ template int DynamicVectorClass<WarheadTypeClass *>::FindItemIndex(WarheadTypeCl
 template int VectorClass<WarheadTypeClass *>::GetItemIndex(WarheadTypeClass * const *) const;
 // gamemd 0x40F630 VectorClass<WarheadTypeClass *>::GetItem(int) const
 template WarheadTypeClass * VectorClass<WarheadTypeClass *>::GetItem(int) const;
+
+#include "runtime/pending.h"
+
+// pending 0x75D3A0 WarheadTypeClass::LoadFromINI(INIClass *)
+bool WarheadTypeClass::LoadFromINI(INIClass * ini)
+{
+	return Pending::Call<bool>(0x75D3A0, this, ini);
+}

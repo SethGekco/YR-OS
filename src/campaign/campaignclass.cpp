@@ -4,6 +4,7 @@
 #include "platform/stricmp.h"
 #include "types/technotypeclass.h"  // ClassID
 
+#include <cstring>
 #include <new>
 
 DynamicVectorClass<CampaignClass *> CampaignClass::Array;
@@ -76,6 +77,77 @@ long CampaignClass::GetClassID(ClassID * id) const
 	// The four dwords 0xFFDAC848, 0x11D21517, 0x60007581, 0xB55B0508.
 	*id = ClassID{0xFFDAC848, 0x1517, 0x11D2, {0x81, 0x75, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
 	return 0;
+}
+
+#include "platform/com.h"
+#include "runtime/crc.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x46D090 CampaignClass::~CampaignClass() (deleting)
+CampaignClass::~CampaignClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	CampaignClass * const self = this;
+	int const index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// Then AbstractTypeClass::~AbstractTypeClass (0x4109C0).
+}
+
+// gamemd 0x46CFC0 CampaignClass::ComputeCRC(CRCEngine &) const
+void CampaignClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(idxCD);      // +0x98; 0x4A1D50
+	crc(Scenario);   // +0x9C; 0x4A1DB0
+	crc(FinalMovie); // +0x29C
+}
+
+// gamemd 0x46D000 CampaignClass::Load(IStream *)
+long CampaignClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// `this` is tested for null before the no-init constructor runs; it is
+	// never null here.
+	ConstructNoInit(); // 0x410960, then the vtables again
+	return 0;
+}
+
+// gamemd 0x46D050 CampaignClass::Save(IStream *, int)
+long CampaignClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	return static_cast<int>(result) < 0 ? result : 0;
+}
+
+void CampaignClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Pack_Image(image);
+	Put32(image, 0x98, static_cast<unsigned>(idxCD));
+	std::memcpy(image + 0x9C, Scenario, sizeof Scenario);
+	Put32(image, 0x29C, static_cast<unsigned>(FinalMovie));
+	for (int i = 0; i < 128; ++i) {
+		image[0x2A0 + 2 * i] = static_cast<unsigned char>(Description[i]);
+		image[0x2A1 + 2 * i] = static_cast<unsigned char>(Description[i] >> 8);
+	}
+}
+
+void CampaignClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractTypeClass::Unpack_Image(image);
+	idxCD = static_cast<int>(Get32(image, 0x98));
+	std::memcpy(Scenario, image + 0x9C, sizeof Scenario);
+	FinalMovie = static_cast<int>(Get32(image, 0x29C));
+	for (int i = 0; i < 128; ++i) {
+		Description[i] = static_cast<WideChar>(image[0x2A0 + 2 * i] | image[0x2A1 + 2 * i] << 8);
+	}
 }
 
 #include "runtime/vectorclass.h"

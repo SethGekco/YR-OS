@@ -10,6 +10,7 @@
 #include "runtime/gamenew.h"
 #include "side/sideclass.h"
 #include "text/stricmp.h"
+#include "types/warheadtypeclass.h"
 
 #include <cstring>
 
@@ -17,6 +18,11 @@ namespace {
 
 // The empty default string the readers pass (the zero byte at 0x889F64).
 char const EmptyDefault[] = "";
+
+// The armor names by armor type (the pointer table at 0x7E5210).
+char const * const ArmorTypeNames[11] = {
+	"none", "flak", "plate", "light", "medium", "heavy", "wood", "steel", "concrete", "special_1", "special_2",
+};
 
 } // namespace
 
@@ -113,4 +119,16 @@ int INIClass::ReadLeptons(char const * section, char const * key, int defaultVal
 	}
 	// Times the double 256 at 0x7E1710 (exact), then _ftol's truncation.
 	return FPU::Ftol(cells * 256.0);
+}
+
+// gamemd 0x4753F0 INIClass::ReadArmorType(const char*, const char*, int)
+int INIClass::ReadArmorType(char const * section, char const * key, int defaultValue)
+{
+	// The table is indexed with the default unchecked; an index outside
+	// the eleven names reads past the table there and gives the empty
+	// default text here.
+	char const * const defaultName = defaultValue >= 0 && defaultValue < 11 ? ArmorTypeNames[defaultValue] : EmptyDefault;
+	char buffer[0x80];
+	ReadString(section, key, defaultName, buffer, sizeof(buffer)); // 0x528A10
+	return ArmorType_FindIndex(buffer); // 0x772A50
 }

@@ -1,8 +1,9 @@
 // RadarClass::sub_654650 (wave 13b, upper range): the radar's pictures
-// made anew. The picture maker (0x6547C0) and the foundation layout
-// (0x6563B0) are pending seams and handlers here; the new surface is a
-// real DSurface without DirectDraw (no pixels). Expected values by hand
-// from the disassembly. FreePictures (0x655A90) deletes the two surfaces,
+// made anew. The picture maker (0x6547C0) is a pending seam and a handler
+// here; the foundation layout (0x6563B0, converted in wave 14b) is seen
+// in FoundationTypePixels (at scale 0 one pixel for the 1 x 1 shape); the
+// new surface is a real DSurface without DirectDraw (no pixels). Expected
+// values by hand from the disassembly. FreePictures (0x655A90) deletes the two surfaces,
 // frees the buffers and the tracked-object table, and nulls each pointer.
 // VERIFIES 0x654650
 // VERIFIES 0x655A90
@@ -34,9 +35,7 @@ struct Watched : BSurface
 };
 
 int made = 0;
-int laid = 0;
 bool madeRight = false;
-bool surfaceBeforeLayout = false;
 int pictureWidth = 0;
 int pictureHeight = 0;
 
@@ -50,11 +49,6 @@ void Install()
 		self->unknown_1220 = new BSurface(pictureWidth, pictureHeight);
 		return result;
 	});
-	Pending::Install(0x6563B0, [](RadarClass * self) {
-		++laid;
-		surfaceBeforeLayout = self->unknown_121C != nullptr && self->unknown_121C->GetWidth() == pictureWidth
-			&& self->unknown_121C->GetHeight() == pictureHeight;
-	});
 }
 
 void Test()
@@ -62,13 +56,20 @@ void Test()
 	RadarClass & radar = RadarClass::Instance;
 	radar.unknown_11F0 = 600;
 	radar.unknown_11F4 = 30;
+	// A pixel the layout would clear.
+	radar.RadarSizeFactor = 0.0f;
+	radar.FoundationTypePixels[0].AddItem(Point2D{9, 9});
+	auto laidOut = [&] {
+		DynamicVectorClass<Point2D> const & one = radar.FoundationTypePixels[0];
+		return one.Count == 1 && one.Items[0].X == 0 && one.Items[0].Y == 0;
+	};
 
 	// No width (or no height): nothing.
 	radar.unknown_rect_149C = RectangleStruct{5, 6, 0, 20};
 	radar.sub_654650();
 	radar.unknown_rect_149C = RectangleStruct{5, 6, 10, 0};
 	radar.sub_654650();
-	Check("empty: nothing", made == 0 && laid == 0 && radar.unknown_rect_149C.X == 5 && radar.unknown_rect_149C.Y == 6);
+	Check("empty: nothing", made == 0 && !laidOut() && radar.unknown_rect_149C.X == 5 && radar.unknown_rect_149C.Y == 6);
 
 	// A small picture, 100 x 81: centred in 140 x 108, (140 - 100) / 2 =
 	// 20 and (108 - 81) / 2 = 13 (rounded toward zero).
@@ -88,7 +89,8 @@ void Test()
 	Check("small: a new surface of the picture's size", oldSurfaceGone && radar.unknown_121C != nullptr
 		&& radar.unknown_121C->GetWidth() == 100 && radar.unknown_121C->GetHeight() == 81
 		&& dynamic_cast<DSurface *>(radar.unknown_121C) != nullptr);
-	Check("small: laid out last", laid == 1 && surfaceBeforeLayout);
+	Check("small: laid out", laidOut());
+	radar.FoundationTypePixels[0].AddItem(Point2D{9, 9});
 
 	// A large picture, 150 x 107: the left edge as it is, the top moved
 	// by (108 - 107) / 2 = 0.
@@ -97,7 +99,7 @@ void Test()
 	radar.sub_654650();
 	Check("large: the rectangle", made == 2 && madeRight && radar.unknown_rect_149C.X == 600
 		&& radar.unknown_rect_149C.Y == 30 && radar.unknown_rect_149C.Width == 150 && radar.unknown_rect_149C.Height == 107);
-	Check("large: the surface", radar.unknown_121C->GetWidth() == 150 && laid == 2 && surfaceBeforeLayout);
+	Check("large: the surface", radar.unknown_121C->GetWidth() == 150 && laidOut());
 
 	delete radar.unknown_1220;
 	radar.unknown_1220 = nullptr;

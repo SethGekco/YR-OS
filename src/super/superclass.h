@@ -19,8 +19,8 @@ class HouseClass;
 // An AbstractClass (0x24 bytes): the vtable at 0x7F3FE8 has AbstractClass's
 // 24 slots and shares its bodies at slots 0, 1, 2, 4, 7 and 9. The slots it
 // overrides with unconverted code are not declared and answer
-// AbstractClass's bodies meanwhile (MERGE): Load 0x6CDEF0 (slot 5), Save
-// 0x6CDFD0 (slot 6) and the destructor 0x6CE220 (slot 8). The default
+// AbstractClass's bodies meanwhile (MERGE): the destructor 0x6CE220
+// (slot 8). The default
 // constructor runs AbstractClass's and leaves this class's fields alone
 // (a test value-initializes the object); the game's constructor (0x6CAF90)
 // is the one with a type and an owner.
@@ -58,10 +58,25 @@ public:
 	// ChronoPlacement is played 5 leptons above `coords` instead, the
 	// weapon listed for the animation's death.
 	void CreateChronoAnim(CoordStruct coords);
+	// Slot 5 (+0x14): AbstractClass's part (Internal_Load), a failure
+	// answered as it is; then the vtables again (the no-init
+	// constructor), a weapon saved with an animation joins the animation
+	// notification list again, the type, owner and animation are
+	// swizzled and the blink timer is cleared. 0 (S_OK).
+	long Load(IStream * stream) override;
+
 	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); any answer
-	// that is not a failure becomes 0 (S_OK). (No class of the chain
-	// packs fields of its own yet: MERGE.)
+	// that is not a failure becomes 0 (S_OK).
 	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the weapon's fields in the saved image (see
+	// AbstractClass::Pack_Image), pointers as their saved ids. UIName
+	// (+0x3C) is a raw string address in the executable's image that its
+	// Load leaves as it is, valid only while the string table stays
+	// where it was: here it is not carried (a loaded weapon has none
+	// until Grant gives it one).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Slot 11 (+0x2C): 57, YRpp AbstractType::Super.
 	// gamemd 0x6CE200 SuperClass::WhatAmI() const

@@ -1,8 +1,18 @@
 #include "airstrike/airstrikeclass.h"
 
+#include "aircrafttype/aircrafttypeclass.h"
+#include "audio/vocclass.h"
+#include "building/buildingclass.h"
 #include "foot/footclass.h"
 #include "game/globals.h"
+#include "house/houseclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "map/mapclass.h"
+#include "pending/seams_lower.h"
+#include "rules/rulesclass.h"
+#include "swizzle/swizzlemanagerclass.h"
 #include "techno/technoclass.h"
+#include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 
 DynamicVectorClass<AirstrikeClass *> AirstrikeClass::Array;
@@ -29,6 +39,14 @@ AirstrikeClass::AirstrikeClass(TechnoClass * owner)
 	Target = nullptr;
 }
 
+// gamemd 0x41D300 AirstrikeClass::AirstrikeClass()
+AirstrikeClass::AirstrikeClass()
+	: AbstractClass()
+{
+	// The vtable pointers, then DynamicVectorClass::AddItem inlined.
+	Array.AddItem(this);
+}
+
 // gamemd 0x41DD50 AirstrikeClass::~AirstrikeClass() (deleting)
 AirstrikeClass::~AirstrikeClass()
 {
@@ -49,6 +67,72 @@ long AirstrikeClass::GetClassID(ClassID * id) const
 	// The four dwords 0x70DE3921, 0x11D51E26, 0xA000958F, 0x9C4B8324.
 	*id = ClassID{0x70DE3921, 0x1E26, 0x11D5, {0x8F, 0x95, 0x00, 0xA0, 0x24, 0x83, 0x4B, 0x9C}};
 	return 0;
+}
+
+// gamemd 0x41D6F0 AirstrikeClass::Load(IStream *)
+long AirstrikeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) >= 0) {
+		// The no-init constructor (0x4101C0) and the vtables again: the
+		// language's part.
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));                  // +0x4C; 0x6CF240 on 0xB0C110
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Target));                 // +0x50
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&AirstrikeTeamType));      // +0x54
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&EliteAirstrikeTeamType)); // +0x58
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FirstObject));            // +0x5C
+	}
+	return result;
+}
+
+// gamemd 0x41D780 AirstrikeClass::Save(IStream *, BOOL)
+long AirstrikeClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320, a tail call
+}
+
+void AirstrikeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, static_cast<unsigned>(AirstrikeTeam));
+	Put32(image, 0x28, static_cast<unsigned>(EliteAirstrikeTeam));
+	Put32(image, 0x2C, static_cast<unsigned>(AirstrikeTeamTypeIndex));
+	Put32(image, 0x30, static_cast<unsigned>(EliteAirstrikeTeamTypeIndex));
+	Put32(image, 0x34, static_cast<unsigned>(unknown_34));
+	Put32(image, 0x38, static_cast<unsigned>(unknown_38));
+	image[0x3C] = IsOnMission ? 1 : 0;
+	image[0x3D] = unknown_bool_3D ? 1 : 0;
+	Put32(image, 0x40, static_cast<unsigned>(TeamDissolveFrame));
+	Put32(image, 0x44, static_cast<unsigned>(AirstrikeRechargeTime));
+	Put32(image, 0x48, static_cast<unsigned>(EliteAirstrikeRechargeTime));
+	Put32(image, 0x4C, IdOf(Owner));
+	Put32(image, 0x50, IdOf(Target));
+	Put32(image, 0x54, IdOf(AirstrikeTeamType));
+	Put32(image, 0x58, IdOf(EliteAirstrikeTeamType));
+	Put32(image, 0x5C, IdOf(FirstObject));
+}
+
+void AirstrikeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	AirstrikeTeam = static_cast<int>(Get32(image, 0x24));
+	EliteAirstrikeTeam = static_cast<int>(Get32(image, 0x28));
+	AirstrikeTeamTypeIndex = static_cast<int>(Get32(image, 0x2C));
+	EliteAirstrikeTeamTypeIndex = static_cast<int>(Get32(image, 0x30));
+	unknown_34 = static_cast<int>(Get32(image, 0x34));
+	unknown_38 = static_cast<int>(Get32(image, 0x38));
+	IsOnMission = image[0x3C] != 0;
+	unknown_bool_3D = image[0x3D] != 0;
+	TeamDissolveFrame = static_cast<int>(Get32(image, 0x40));
+	AirstrikeRechargeTime = static_cast<int>(Get32(image, 0x44));
+	EliteAirstrikeRechargeTime = static_cast<int>(Get32(image, 0x48));
+	Owner = FromId<TechnoClass>(Get32(image, 0x4C));
+	Target = FromId<ObjectClass>(Get32(image, 0x50));
+	AirstrikeTeamType = FromId<AircraftTypeClass>(Get32(image, 0x54));
+	EliteAirstrikeTeamType = FromId<AircraftTypeClass>(Get32(image, 0x58));
+	FirstObject = FromId<FootClass>(Get32(image, 0x5C));
 }
 
 // gamemd 0x41D6E0 AirstrikeClass::ComputeCRC(CRCEngine &) const
@@ -157,6 +241,157 @@ void AirstrikeClass::ResetTarget(ObjectClass * target)
 			}
 			member = member->NextTeamMember;
 		}
+	}
+}
+
+// gamemd 0x41D7E0 AirstrikeClass::CanStrike(TechnoClass *) const (?)
+bool AirstrikeClass::CanStrike(TechnoClass * target) const
+{
+	int const recharge = Owner->Veterancy.IsElite() ? EliteAirstrikeRechargeTime : AirstrikeRechargeTime; // 0x750010
+	// A signed comparison (`jg`), the sum as a 32-bit int.
+	if (!IsOnMission
+		&& static_cast<int>(static_cast<unsigned>(TeamDissolveFrame) + static_cast<unsigned>(recharge)) <= Unsorted::CurrentFrame) {
+		return true;
+	}
+	return target != Target;
+}
+
+// gamemd 0x41D830 AirstrikeClass::StartMission(ObjectClass *)
+void AirstrikeClass::StartMission(ObjectClass * target)
+{
+	if (!IsOnMission) {
+		Launch(target);
+	} else if (target != Target) {
+		ResetTarget(target);
+	}
+}
+
+// gamemd 0x41D860 AirstrikeClass::Launch(ObjectClass *) (?)
+void AirstrikeClass::Launch(ObjectClass * target)
+{
+	IsOnMission = true;
+	unknown_bool_3D = true;
+	unknown_34 = 0;
+	// Both type indices are read before the owner is asked whether it is
+	// elite: the passenger type is SovParaDropInf's first entry (+0xC74,
+	// its Items at +0xC78) whichever.
+	int typeIndex = AirstrikeTeamType->ArrayIndex;                                 // +0xDF8
+	int const passengerType = RulesClass::Instance->SovParaDropInf.Items[0]->ArrayIndex; // +0xDF8
+	int count = AirstrikeTeam;
+	if (Owner->Veterancy.IsElite()) { // 0x750010
+		count = EliteAirstrikeTeam;
+		typeIndex = EliteAirstrikeTeamType->ArrayIndex;
+	}
+
+	// The target's cell: its coordinates (slot 18) over 256, rounded
+	// toward zero (cltd; and 0xFF; add; sar 8), kept as 16-bit words.
+	CoordStruct coords;
+	CoordStruct const * const where = target->GetCoords(&coords);
+	CellStruct cell;
+	cell.X = static_cast<short>(where->X / 256);
+	cell.Y = static_cast<short>(where->Y / 256);
+	CellClass * const cellObject = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+
+	int const made = Seam::Create_Air_Reinforcement(Owner->GetOwningHouse(), typeIndex, count, Mission::Attack,
+		reinterpret_cast<AbstractClass *>(cellObject), nullptr, passengerType, 0, this); // 0x65E850; slot 15
+	AirstrikeTeamTypeIndex = made;      // +0x2C
+	EliteAirstrikeTeamTypeIndex = made; // +0x30
+	if (made == 0) {
+		return;
+	}
+
+	if (FirstObject != nullptr) {
+		VocClass::PlayAt(RulesClass::Instance->AirstrikeAttackVoice, FirstObject->Location, nullptr); // 0x7509E0
+	}
+	Target = target;
+	if (target != nullptr && target->WhatAmI() == AbstractType::Building) { // slot 11
+		BuildingClass * const building = static_cast<BuildingClass *>(target);
+		building->Airstrike = this;                                       // +0x294
+		building->StartAirstrikeTimer(100000);                            // slot 87 (+0x15C)
+		building->ColorAdd = RulesClass::Instance->ColorAdd[RulesClass::Instance->LaserTargetColor]; // +0x6F8, three bytes
+		building->unknown_int_6FC = 1;                                    // +0x6FC
+		building->Mark(MarkType::Change);                                 // slot 73 (+0x124)
+	}
+}
+
+// gamemd 0x41D540 AirstrikeClass::InvalidatePointer(AbstractClass *)
+void AirstrikeClass::InvalidatePointer(AbstractClass * object)
+{
+	if (!Game::IsActive) {
+		if (object == Owner) {
+			for (FootClass * member = FirstObject; member != nullptr; member = member->NextTeamMember) {
+				member->Airstrike = nullptr; // +0x294
+			}
+		} else if (object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0
+			&& static_cast<FootClass *>(object)->Airstrike == this) {
+			RemoveMember(static_cast<FootClass *>(object));
+		}
+		return;
+	}
+
+	FootClass * foot = nullptr;
+	BuildingClass * building = nullptr;
+	if (object != nullptr) {
+		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+			foot = static_cast<FootClass *>(object);
+		}
+		if (object->WhatAmI() == AbstractType::Building) { // slot 11
+			building = static_cast<BuildingClass *>(object);
+		}
+	}
+
+	if (object == Owner) {
+		if (unknown_bool_3D && Owner != nullptr && FirstObject != nullptr
+			&& Owner->Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+			VocClass::PlayAt(RulesClass::Instance->AirstrikeAbortSound, FirstObject->Location, nullptr); // 0x7509E0
+		}
+		ClearTarget();
+		while (FirstObject != nullptr) {
+			RemoveMember(FirstObject);
+		}
+		if (Target != nullptr && (Target->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+			static_cast<TechnoClass *>(Target)->Airstrike = nullptr;
+		}
+		Target = nullptr;
+		return;
+	}
+	if (foot != nullptr && foot->Airstrike == this) {
+		RemoveMember(foot);
+		return;
+	}
+	if (building != nullptr && building->Airstrike == this && (building->Health < 1 || !building->IsAlive)) { // +0x6C, +0x90
+		ClearTarget();
+	}
+}
+
+// gamemd 0x41DC80 AirstrikeClass::RemoveMember(FootClass *) (?)
+void AirstrikeClass::RemoveMember(FootClass * member)
+{
+	if (FirstObject == member) {
+		FirstObject = member->NextTeamMember;
+		member->NextTeamMember = nullptr;
+		--EliteAirstrikeTeamTypeIndex; // +0x30
+		member->Airstrike = nullptr;
+	} else {
+		// Quirk kept: the walk counts 101 steps whether the aircraft is
+		// found or not; after a find it stops at the end of the list.
+		FootClass * each = FirstObject;
+		for (int count = 0; count < 0x65 && each != nullptr; ++count) {
+			FootClass * next = each->NextTeamMember;
+			if (next == member) {
+				each->NextTeamMember = member->NextTeamMember;
+				member->NextTeamMember = nullptr;
+				next = nullptr;
+				--EliteAirstrikeTeamTypeIndex;
+				member->Airstrike = nullptr;
+			}
+			each = next;
+		}
+	}
+	if (EliteAirstrikeTeamTypeIndex < 1) {
+		IsOnMission = false;
+		TeamDissolveFrame = Unsorted::CurrentFrame;
+		unknown_bool_3D = false;
 	}
 }
 

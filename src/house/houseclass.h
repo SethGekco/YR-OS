@@ -25,6 +25,7 @@ class UnitClass;
 class WaypointPathClass;
 struct WaypointClass;
 struct IConnectionPoint;
+enum class Mission : int; // mission/missioncontrolclass.h
 
 // One entry of HouseClass::StartingUnits (YRpp StartingTechnoStruct): a
 // unit the house started the game with and where it stood.
@@ -369,6 +370,12 @@ public:
 	// interface's code reads it at +0x1603C / +0x16048: Items and Count).
 	// The model has no connection points yet; nothing adds to it.
 	DynamicVectorClass<IConnectionPoint *> WaypointPath; // +0x16064
+	// YRpp's names: the shares of vehicles, aircraft and infantry the AI
+	// expects of its enemy's forces (UpdateEnemyPrediction writes them,
+	// 0x506EF0 reads them). The constructor leaves them unwritten.
+	float PredictionEnemyArmor = 0.0f;     // +0x1609C
+	float PredictionEnemyAir = 0.0f;       // +0x160A0
+	float PredictionEnemyInfantry = 0.0f;  // +0x160A4
 	// What the technos the house has are worth (TechnoTypeClass::
 	// GetActualCost for this house), by kind; RegisterGain adds to them.
 	int TotalOwnedInfantryCost = 0;      // +0x160A8
@@ -587,6 +594,13 @@ public:
 	// MaxWaypointPathLength, no current waypoint. The original reads a
 	// missing path through null; here a missing path answers false.
 	bool SelectedPathHasRoom() const;
+
+	// (?) The first planning path (0..11) without waypoints, -1 when all
+	// twelve have some. Quirk kept: for a slot that has no path a fresh one
+	// is made (the default WaypointPathClass constructor, so it joins
+	// WaypointPathClass::Array) and asked, then dropped without being kept
+	// in the slot - the slot answers as free. Named by behavior.
+	int FindFreePlanningPath();
 
 	// Whether every prerequisite of `item` is in the first `count` entries
 	// of `buildings`: a non-negative entry names a building type by index,
@@ -1033,6 +1047,28 @@ public:
 	// the behavior read from the disassembly.
 	void UpdateSuperWeaponsUnavailable();
 
+	// The house's power counted afresh (YRpp's name; housepower.cpp):
+	// RecheckPower is cleared and PowerOutput / PowerDrain summed over the
+	// house's Buildings (the count read once) that are out of limbo and on
+	// the map - in a campaign game, for a house a human controls, only
+	// those the player has discovered (DiscoveredByCurrentPlayer).
+	// IsBeingDrained is whether one of them is drained (a Psychic Tower's
+	// victim, TechnoClass::IsBeingDrained) and puts out power. While the
+	// power blackout timer runs (time left not 0) or a plant is drained,
+	// the output is 0. Then the production rates are set
+	// (UpdateFactoryRates); when the house went into or out of low power
+	// (output below drain, drain not 0, output 0 or output / drain below
+	// 1.0) the superweapons are checked (UpdateSuperWeaponsUnavailable).
+	// RecheckRadar is set last.
+	void UpdatePower();
+
+	// (?) Every factory of FactoryClass::Array the house owns gets the
+	// rate of its object (TechnoClass::TimeToBuild divided by 54, toward
+	// zero; 0 for a factory with nothing) held to 1 .. 255 as its
+	// Production.Rate. A thiscall on the house in the executable, among
+	// the factory code. Named by behavior.
+	void UpdateFactoryRates();
+
 	// (?) Adds `delta` to PowerDrain and redraws the selected power plants
 	// (RedrawSelectedPowerPlants). When that takes the house into or out
 	// of low power (PowerOutput below PowerDrain) outside scenario setup
@@ -1069,6 +1105,32 @@ public:
 	long Power_Output() const;
 	long Power_Drain() const;
 
+	// The rest of the automation interfaces IHouse (+0x24, vtable 0x7EA834)
+	// and IPublicHouse (+0x28, vtable 0x7EA80C). Each is a __stdcall entry
+	// with the interface pointer for `this`; IPublicHouse's entries are
+	// copies of IHouse's bodies (or thunks into them) with the other
+	// adjustment, so one body here stands for both.
+	// ID_Number (IHouse slot 3, IPublicHouse slot 3): ArrayIndex.
+	long ID_Number() const;
+	// Name (IHouse slot 4, IPublicHouse slot 4): a new BSTR
+	// (Platform_SysAllocString) of the country's Name (+0x64), widened.
+	WideChar * Name() const;
+	// Category_Quantity (IHouse slot 10, IPublicHouse slot 5): how many
+	// technos (TechnoClass::Array) the house owns whose type's Category
+	// (+0x3BC) is `category`.
+	long Category_Quantity(int category) const;
+	// Category_Power (IHouse slot 11, IPublicHouse slot 6): over the same
+	// technos, the sum of their types' ThreatPosed and Points (+0x670,
+	// +0x674).
+	long Category_Power(int category) const;
+	// Base_Center (IHouse slot 12, IPublicHouse slot 7): the cell of
+	// GetBaseCenterCoords (each coordinate divided by 256 toward zero);
+	// (0, 0) with no base centre or spawn cell.
+	CellStruct * Base_Center(CellStruct * result) const;
+	// (?) IPublicHouse slot 8: whether the power plants cover the drain
+	// (PowerOutput >= PowerDrain). Named by behavior.
+	bool Is_Power_Satisfied() const;
+
 	// Fires the house's superweapon `index` at `cell` (YRpp's name): for a
 	// PostClick type the weapon it depends on (PreDependent) hands over
 	// its target cell (ChronoMapCoords) first; then SuperClass::ClickFire
@@ -1077,6 +1139,123 @@ public:
 	// stopped. Last every house (from the last of the array; null entries
 	// passed over) may react (DefendAgainstSuperWeapon). Always true.
 	bool Fire_SW(int index, CellStruct const & cell);
+
+	// (?) While the house has an enemy (EnemyHouseIndex not -1), `super`
+	// is fired (Fire_SW with its index in Supers) at the zero cell.
+	// Deliberate guard: a weapon that is not in Supers fires nothing (the
+	// original passes index -1 on and reads before the array). Named by
+	// behavior; nothing in the executable calls it directly.
+	void FireAtEnemy(SuperClass * super);
+
+	// (?) The AI's expectation of its enemy's forces: of the enemy house
+	// (EnemyHouseIndex) the worth of its vehicles, aircraft and infantry
+	// (TotalOwned...Cost), each plus 3000 and plus a random amount (the
+	// scenario's generator, RandomRanged(-r, r)) of r = the rules'
+	// AIForcePredictionFudge for this house's AIDifficulty times 0.01 times
+	// that sum, truncated (aircraft drawn first, then vehicles, then
+	// infantry); each one's share of their total goes to
+	// PredictionEnemyArmor (vehicles), PredictionEnemyAir and
+	// PredictionEnemyInfantry. Without an enemy, or a total not above 0,
+	// all three are 0.33. Named by behavior; 0x506EF0 calls it.
+	void UpdateEnemyPrediction();
+
+	// (?) A base plan for a house that has none, after its construction
+	// yard was set down (UnitClass's deploy, 0x7398D9): in a multiplayer
+	// game a computer house first has the computer houses allied
+	// (AllyAIHouses); then, while Base.BaseNodes is empty, the plan is
+	// made (GenerateBaseNodes) with Unsorted::ScenarioInit 0 for the
+	// duration. Named by behavior.
+	//
+	// Quirk kept: in the campaign the human test is made with
+	// IsInPlayerControl as well, but its answer only matters outside the
+	// campaign.
+	void PlanBaseOnDeploy();
+
+	// The superweapon targeting of the computer houses (wave 14b, middle
+	// range; housesupertargets.cpp). YRpp's names.
+	//
+	// The cell of the greatest threat of the kind `quarry` (QuarryType;
+	// QuarryToThreat) that the leader (TeamClass::FetchLeader) of the
+	// first team of TeamClass::Array the house owns sees from where it
+	// stands (slot 241 GreatestThreat, enemies of the house only), or the
+	// zero cell when there is no such team or threat. `result` is
+	// returned.
+	CellStruct * PickTargetByType(CellStruct * result, int quarry) const;
+
+	// Fires the genetic mutator (Supers index of `super`) at the cell of
+	// an infantry of InfantryClass::Array (from the last; those in limbo
+	// passed over) with the most infantry of other, unallied houses on
+	// the ground in the ten cells of the spread table from the cell of
+	// the infantry (the bridge layer when it stands on one); an earlier
+	// tie wins. Only while PreferredTargetCell is the zero cell, and only
+	// at a cell within the usable area (with the level check).
+	void Fire_GenMutator(SuperClass * super);
+
+	// The psychic dominator the same way, unless one is under way
+	// (PsyDom::Active) or the house has no enemy (EnemyHouseIndex -1):
+	// around FootClass::Array, 38 cells of the spread table, counting the
+	// feet at the head of each cell's object list (FirstObject while the
+	// Foot flag holds) that are not allied, on the ground and can be mind
+	// controlled for good.
+	void Fire_PsyDom(SuperClass * super);
+
+	// Fires a paradrop (also the spy plane and the psychic reveal: the AI
+	// fires those types the same way) at PreferredTargetCell or, while that
+	// is the zero cell, at a cell picked for PreferredTargetType: for 1
+	// (QuarryType Anything) a free place of 5 by 5 cells
+	// (MapClass::NearByLocation, any zone, bridges allowed, picked by the
+	// frame) near the base of the enemy house (EnemyHouseIndex; the house
+	// itself without one), its BaseCenter or, while that is the zero cell,
+	// BaseSpawnCell, moved two cells on in X and Y; for another type
+	// PickTargetByType. Nothing at the zero cell.
+	void Fire_ParaDrop(SuperClass * super);
+
+	// Fires the lightning storm, unless one is under way
+	// (LightningStorm::IsActive) or the house has no enemy
+	// (EnemyHouseIndex -1), at PreferredTargetCell or, while that is the
+	// zero cell, at PickIonCannonTarget's cell for PreferredTargetType 1
+	// (Anything), PickTargetByType's for another. Nothing at the zero cell.
+	void Fire_LightningStorm(SuperClass * super);
+
+	// The computer house's superweapons (YRpp's name): nothing for a
+	// house a human controls (IsControlledByHuman, in line). Each ready
+	// (IsReady) superweapon of Supers, in order (null entries passed over),
+	// by its type's Type: a nuke (0), with an enemy, as the lightning storm
+	// picks its cell (no check for one under way); the lightning storm
+	// (2) Fire_LightningStorm; the paradrops, spy plane and psychic reveal
+	// (5, 6, 8, 11) Fire_ParaDrop; the dominator (7) Fire_PsyDom; the
+	// genetic mutator (9) Fire_GenMutator; the force shield (10) at
+	// PreferredDefensiveCell2 or, while that is the zero cell, at
+	// PreferredDefensiveCell unless that is the zero cell too or was set
+	// [General] AISuperDefenseFrames or more frames ago. Other types are
+	// not fired.
+	void AI_TryFireSW();
+
+	// The cell of a techno of the enemy house (EnemyHouseIndex) chosen at
+	// random among the eligible ones of the highest [General]
+	// AIIonCannon...Value for the house's AIDifficulty, or the zero cell.
+	// See housesupertargets.cpp. `result` is returned.
+	CellStruct * PickIonCannonTarget(CellStruct * result) const;
+
+	// A __fastcall function of the executable (the house in ECX, the type
+	// index in EDX): sends `count` aircraft of AircraftTypeClass::Array's
+	// `aircraftTypeIndex` in from a cell on the house's edge (StartingEdge,
+	// else GetEdge; MapClass::PickCellOnEdge for a Winged object), each
+	// made (slot 35 CreateObject, ScenarioInit raised around it) and
+	// marked Spawned, given `mission` (queued), `destination` and `target`
+	// when they are set, put down at the centre of the edge cell (slot 54
+	// Unlimbo, facing north, ScenarioInit raised) and started on the
+	// mission (slot 123). Answers the aircraft placed; when one cannot be
+	// made, the count so far; when one cannot be put down, it is deleted
+	// and the answer is the count so far less one (quirk kept). YRpp's
+	// name.
+	int SendSpyPlanes(int aircraftTypeIndex, int count, Mission mission, AbstractClass * target,
+		AbstractClass * destination);
+
+	// Picks the vehicle a computer house builds next into
+	// ProducingUnitTypeIndex (only while it is -1); always answers 15 (the
+	// frames until the next pick). See houseunitchoice.cpp. YRpp's name.
+	int AI_VehicleConstructionUpdate();
 
 	// (?) A superweapon was fired at `cell`: a computer house (no human,
 	// its country not MultiplayPassive) defends against a type that is

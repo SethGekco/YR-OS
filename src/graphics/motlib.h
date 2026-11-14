@@ -1,18 +1,31 @@
 #pragma once
 
+class CCFileClass;
 struct Matrix3D;
 
 // The motion data of a voxel (.hva; YRpp FileFormats/HVA.h): one transform
-// per section and frame, 0x10 bytes. Converted from gamemd 0x5BD5A0 /
-// 0x5BD730; the constructor and ReadFile (0x5BD570, 0x5BD5C0) read a file
-// and are later conversions.
+// per section and frame, 0x30 bytes each.
 class MotLib
 {
 public:
-	MotLib() = default; // the loading path (0x5BD570) is not converted
+	// An empty block (the tests' way in; the executable always reads a
+	// file).
+	MotLib() = default;
+
+	// Reads `file` (ReadFile); LoadedFailed when that fails.
+	explicit MotLib(CCFileClass * file);
 
 	// Frees the transforms.
 	~MotLib();
+
+	// Reads the motion file: a 0x18-byte header (the name, then the frame
+	// count at +0x10 and the section count at +0x14), the section names
+	// (0x10 bytes each, skipped), then FrameCount rows of LayerCount
+	// transforms. The old transforms are freed first. False when the file
+	// does not open (it is not closed then), when the block cannot be
+	// had, or when a transform comes short (the transforms are freed);
+	// the file is closed otherwise.
+	bool ReadFile(CCFileClass * file);
 
 	// Multiplies the translation column of every transform by `scale`.
 	void Scale(float scale);

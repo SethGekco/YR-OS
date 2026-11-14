@@ -13,6 +13,8 @@ class PKey;
 class Straw;
 class Wstring;
 class WideWstring;
+template<class T>
+class DynamicVectorClass;
 
 // The INI file in memory: a list of sections, each a list of key=value
 // entries, with a CRC index over the section names and over the keys of each
@@ -130,6 +132,20 @@ public:
 	// fourth argument); returns its length. Named after the char form.
 	int ReadString(Wstring & section, Wstring & key, Wstring & defaultValue, Wstring & result);
 
+	// (?) The sound list `key` of `section` (the executable's
+	// TypeList<int> reader, a __fastcall with `result` in ECX and the INI
+	// in EDX, `defaults` by value): the value (up to 127 characters) split
+	// at commas, each name looked up (VocClass::Find) and the index of each
+	// sound found (VocClass::IndexOf) appended in order (growth 10); an
+	// empty name ends the list, an unknown one is passed over. Without a
+	// value, a copy of `defaults` (its Count and CapacityIncrement too).
+	// The list is made in `result`, which must be empty; answers `result`.
+	// Named by behavior. Not modelled: the TypeList's word at +0x18, which
+	// the original leaves unset in `result`; and `defaults`, a copy the
+	// callee frees in the original, stays the caller's here.
+	DynamicVectorClass<int> * ReadSoundList(DynamicVectorClass<int> * result, char const * section, char const * key,
+		DynamicVectorClass<int> const & defaults);
+
 	// Replaces the entry (keeping its comments), creating the section when
 	// needed; an empty or null value only deletes the entry. False when a
 	// name is null or memory runs out.
@@ -191,6 +207,13 @@ public:
 	// HouseTypeClass of that ID, whose place in HouseTypeClass::Array is
 	// answered (-1 when it did not join). `defaultValue` without a value.
 	int ReadHouseType(char const * section, char const * key, int defaultValue);
+
+	// An armor type by name (YRpp's name): the value (127 characters at
+	// most) looked up among the eleven armor names (none, flak, plate,
+	// light, medium, heavy, wood, steel, concrete, special_1, special_2;
+	// compared without case); the default is the index whose name stands
+	// in for a missing key. A name not in the list gives 0 (none).
+	int ReadArmorType(char const * section, char const * key, int defaultValue);
 
 	// Writes a country under the key: "<random>" for -2 and -3, the
 	// multiplayer slot name for 4475 .. 4482 (HouseClass::GetPlayerAtName),

@@ -429,8 +429,9 @@ void TestSupers()
 	LentArray<SuperClass *> lentB(b->Supers, theirs, 2);
 	// SidebarClass::AddCameo is converted: the cameo (kind 0x1F, the
 	// superweapon's number) shows up on the tab of that kind; the map's
-	// Activate (0x6D04F0, converted in wave 13b) is counted by the
-	// SidebarClass part it calls (0x6A7D70, a pending seam).
+	// Activate it calls (TabClass's 0x6D04F0 and SidebarClass's 0x6A7D70,
+	// converted in waves 13b and 14b) finds the fixture's sidebar shown and
+	// lists nothing.
 	SidebarClass & sidebar = TabClass::Instance;
 	int const tab = SidebarClass::GetObjectTabIdx(AbstractType::Special, 1, 0);
 	// The strip sorts superweapon cameos by their types (BuildType::
@@ -442,7 +443,8 @@ void TestSupers()
 	SuperWeaponTypeClass::ArrayCount = 2;
 	StripClass & strip = sidebar.Tabs[tab];
 	int const cameos = strip.CameoCount;
-	auto activations = []() { return Count(0x6A7D70); };
+	GadgetClass * const buttons = DisplayClass::Buttons;
+	auto unchanged = [buttons]() { return TabClass::Instance.IsSidebarActive && DisplayClass::Buttons == buttons; };
 	auto hasCameo = [&strip](int index) {
 		for (int i = 0; i < strip.CameoCount; ++i) {
 			if (strip.Cameos[i].ItemType == AbstractType::Special && strip.Cameos[i].ItemIndex == index) {
@@ -460,20 +462,20 @@ void TestSupers()
 	Check("Grant1ShotSW: superweapon Value, one-time", second.IsPresent && second.IsOneTime && !first.IsPresent);
 	Check("Grant1ShotSW leaves CanHold alone", second.CanHold);
 	Check("Grant1ShotSW: the player's sidebar gets the cameo", strip.CameoCount == cameos + 1 && hasCameo(1)
-		&& activations() == 1);
+		&& unchanged());
 
 	// Another house's: granted, but no cameo.
 	calls.clear();
 	Check("Grant1ShotSW answers true for another house", action.Grant1ShotSW(b, nullptr, nullptr, NoCell));
 	Check("Grant1ShotSW: no cameo for another house", bSecond.IsPresent && bSecond.IsOneTime
-		&& strip.CameoCount == cameos + 1 && activations() == 0);
+		&& strip.CameoCount == cameos + 1 && unchanged());
 
 	calls.clear();
 	action.Value = 0;
 	Check("GrantPermanentSW answers true", action.GrantPermanentSW(a, nullptr, nullptr, NoCell));
 	Check("GrantPermanentSW: granted for good and not holdable", first.IsPresent && !first.IsOneTime && !first.CanHold);
 	Check("GrantPermanentSW: the player's sidebar gets the cameo", strip.CameoCount == cameos + 2 && hasCameo(0)
-		&& activations() == 1);
+		&& unchanged());
 	calls.clear();
 	Check("GrantPermanentSW answers true for another house", action.GrantPermanentSW(b, nullptr, nullptr, NoCell));
 	Check("GrantPermanentSW: no cameo for another house", bFirst.IsPresent && !bFirst.CanHold

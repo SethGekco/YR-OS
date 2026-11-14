@@ -15,6 +15,11 @@ void Matrix3D_MakeIdentity(Matrix3D * matrix);
 // matrix = other (the copy constructor: twelve dword copies).
 void Matrix3D_Assign(Matrix3D * matrix, Matrix3D const * other);
 
+// (?) matrix = other, answering `matrix`: a second twelve-dword copy of
+// the executable (MotLib::ReadFile copies each transform it reads with
+// it); named by behavior.
+Matrix3D * Matrix3D_OperatorAssign(Matrix3D * matrix, Matrix3D const * other);
+
 // Moves the origin by (x, y, z) in the matrix's own axes: adds the rotated
 // offset to the translation column.
 void Matrix3D_Translate(Matrix3D * matrix, float x, float y, float z);

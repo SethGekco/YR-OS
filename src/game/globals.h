@@ -4,6 +4,8 @@
 // executable's; names are YRpp's (Fundamentals.h, Unsorted.h) unless marked
 // (?), which are named by behavior.
 
+#include "core/basicstructures.h"
+
 class AbstractClass;
 struct SHPStruct;
 
@@ -66,6 +68,11 @@ extern bool ShowTurretAnimWithBarrel; // 0x818CB4
 // the byte before BuildOffAlly in SessionClass::Config).
 extern bool SWAllowed; // 0xA8B263
 
+// The game option "crates" (YRpp GameOptionsType::Crates, +0x11 of
+// SessionClass::Config): a crate picked up in a multiplayer game puts
+// another one on the map (CellClass::CollectCrate).
+extern bool Crates; // 0xA8B261
+
 // YRpp Unsorted::CurrentSWType: the index of the superweapon type the
 // player is aiming, -1 for none (uninitialized storage: 0 until set).
 extern int CurrentSWType; // 0x8809A0
@@ -88,6 +95,12 @@ void DrawMPDebugInfo();
 // drawn; cleared while a full-screen movie or dialog runs and restored
 // afterwards (Game::PlayMovieByIndex 0x5BF260 does).
 extern bool TacticalActive; // 0xA8E378
+
+// YRpp Unsorted::VoxelLightSource: the direction the voxels are lit from,
+// which the single-light voxel drawers hand to
+// Drawing::SetupVoxelSingleLighting. Set at start-up by the voxel set-up
+// code (0x754C00, not converted); zero until then.
+extern Vector3D<float> VoxelLightSource; // 0x887470
 
 } // namespace Unsorted
 

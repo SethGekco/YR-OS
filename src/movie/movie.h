@@ -76,6 +76,41 @@ extern MovieHandle * CurrentMovie; // 0xABF3F8
 // Whether a movie plays: CurrentVQA or CurrentMovie is set.
 bool IsMoviePlaying();
 
+// (?) The movies that play in the radar (the trigger action's player,
+// 0x5BF390, adds one; Game::CallBack asks the first (slot 2)): the vector at
+// 0xB45B58, InitialValues::g_b45b58. Named by behavior.
+extern DynamicVectorClass<MovieHandle *> & InGameMovies;
+
+// (?) Whether the music and the announcer are held for a movie (the byte
+// at 0xABF35C): HoldAudioForMovie sets it, ResumeAudioAfterMovie clears
+// it. Named by behavior.
+extern bool AudioHeldForMovie;
+
+// (?) Every movie of InGameMovies is deleted (slot 0, the deleting
+// destructor; null entries passed over), the list emptied and its block
+// freed when it owns one (DynamicVectorClass::Clear in line); then the
+// audio held for a movie is let go as ResumeAudioAfterMovie does (its body
+// in line). Called by SidebarClass::Activate when the sidebar is hidden.
+// Named by behavior.
+void StopInGameMovies();
+
+// (?) The first movie of InGameMovies, if there is one, is paused or
+// resumed (slot 3 with `pause`). A __fastcall (`pause` in ECX). Named by
+// behavior.
+void PauseInGameMovie(int pause);
+
+// (?) When the audio is held for a movie: the streams are let go
+// (AudioStream::UnholdAll), resumed and faded in, the two level sets at
+// 0x87E758 (SessionClass::PausedLevels) and 0x87E750
+// (Audio::SpeechLevels2) fade back to full (0x4000), the announcer
+// resumes (VoxClass::Resume), and the flag is cleared. Named by behavior.
+void ResumeAudioAfterMovie();
+
+// (?) Unless the audio is held already: the announcer pauses
+// (VoxClass::Pause), the streams are held and paused, the two level sets
+// fade to half (0x2000), and the flag is set. Named by behavior.
+void HoldAudioForMovie();
+
 // CurrentMovie's frame onto the screen (slot 10, a tail jump); nothing
 // without a movie.
 void BlitMovie();

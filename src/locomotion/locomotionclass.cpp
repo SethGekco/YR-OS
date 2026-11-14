@@ -172,6 +172,22 @@ long LocomotionClass::TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locom
 	return result;
 }
 
+// gamemd 0x5233A0 _com_ptr_t<IPiggyback>::operator=(IPiggyback *)
+IPiggyback ** LocomotionClass::AssignPiggyback(IPiggyback ** holder, IPiggyback * value)
+{
+	IPiggyback * const old = *holder;
+	if (old != value) {
+		*holder = value;
+		if (value != nullptr) {
+			value->AddRef(); // slot 1
+		}
+		if (old != nullptr) {
+			old->Release(); // slot 2
+		}
+	}
+	return holder;
+}
+
 // gamemd 0x45A170 LocomotionClass::AddRef1(LocomotionClass**)
 // gamemd 0x6CE270 LocomotionClass::AddRef2(LocomotionClass**)
 // (The executable has the body twice, for two holder types.)

@@ -158,6 +158,8 @@ int main()
 		CheckKind("BuildingType", buildingType, 0x1798, 0xAE8B33DB, 0x11D2061C, 0x6000A4AC, 0xB55B0508);
 		TypedFakeBullet bullet;
 		CheckKind("Bullet", bullet, 0x160, 0x0E272DC9, 0x11D19C0F, 0xA00009B7, 0xD1AFDD24);
+		// ~BulletTypeClass tells the rules: they stay installed.
+		RulesClass::Instance = &bombRules;
 		BulletTypeClass bulletType;
 		CheckKind("BulletType", bulletType, 0x2F8, 0x5AF2CE77, 0x11D20634, 0x6000A4AC, 0xB55B0508);
 		CampaignClass campaign;

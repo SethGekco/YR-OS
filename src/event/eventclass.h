@@ -6,6 +6,7 @@
 
 #include <cstring>
 
+class IPXAddressClass;
 class TargetClass;
 template<int Size>
 struct EventQueue;
@@ -126,6 +127,11 @@ public:
 	EventClass(int houseIndex, EventType type, int id, CellStruct const & cell);
 	// A type and an id, no naval flag (YRpp: "Specific?").
 	EventClass(int houseIndex, EventType type, AbstractType rttiType, int id);
+	// AddressChange: a player's new address. YRpp types `address` void *
+	// (an IP address class); it is the IPXAddressClass whose network number
+	// and node are read (IPXAddressClass::Get), and the first four bytes
+	// of the node (the IP address over UDP) are kept.
+	EventClass(int houseIndex, IPXAddressClass const * address, char playerID);
 
 	EventType Type = EventType::Empty; // +0x00
 	bool IsExecuted = false;           // +0x01  no constructor sets it
@@ -196,6 +202,11 @@ public:
 	{
 		int SpecialFlags; // +0x07  YRpp: ScenarioFlags
 	};
+	struct ADDRESSCHANGE
+	{
+		char PlayerID;        // +0x07
+		unsigned int Address; // +0x08  the node's first four bytes
+	};
 	// Archive and PlanConnect: two targets.
 	struct ARCHIVE
 	{
@@ -217,6 +228,7 @@ public:
 		SELLCELL SellCell;
 		SPECIAL Special;
 		ARCHIVE Archive;
+		ADDRESSCHANGE AddressChange;
 	};
 };
 

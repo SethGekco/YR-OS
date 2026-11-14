@@ -341,6 +341,12 @@ public:
 	// FootClass's body (0x4D5070).
 	int Mission_Guard() override;
 
+	// Slot 136 (+0x220), Mission_AreaGuard: a slave miner whose kick delay
+	// has passed since the mission began and whose slaves should wake sends
+	// them out and answers Rate x 900 plus 0 to 2, as Mission_Guard does;
+	// otherwise FootClass's body (0x4D6AA0).
+	int Mission_AreaGuard() override;
+
 	// Slot 139 (+0x22C), Mission_Move: not harvesting. A vehicle neither
 	// deployed, deploying nor undeploying restarts its door transition
 	// (UnloadTimer, over the type's DeployTime) unless it is at rest, then
@@ -369,6 +375,18 @@ public:
 
 	// Slot 174 (+0x2B8): a jump to TechnoClass's body.
 	int GetPipFillLevel() const override;
+
+	// Slot 193 (+0x304): picks the neighbouring cell to leave by. Each of
+	// the 8 neighbours scores 128 when it is usable (for `object`: it
+	// would not be blocked (slot 107), or it is the object's own cell;
+	// without one: passable on foot, no vehicle, building or object mark
+	// and not all five infantry spots taken, and empty of technos or the
+	// nearest one allied), else -128; less how far its direction (of 256)
+	// is from the one toward `object` (or the reverse of the body's
+	// facing), less 100 more for direction 4. The best score above zero
+	// gives `cell` and the answer (the direction back, 0x8458D0); else the
+	// empty cell and 4. A train answers its body's facing (of 8) instead.
+	int vt_entry_304(ObjectClass * object, CellStruct * cell) override;
 
 	// Slot 241 (+0x3C4): nothing for a DeployToFire type of a human
 	// player. Unless `threat` names one of the kinds 0x1B978 covers, the

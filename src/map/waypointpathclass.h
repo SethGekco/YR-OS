@@ -25,8 +25,8 @@ inline bool operator==(WaypointClass const & left, WaypointClass const & right)
 
 // A path of waypoints (waypoint-mode planning): an AbstractClass (0x24
 // bytes), the index the path loops back to, and the waypoints. Names from
-// YRpp's WaypointPathClass.h; converted from gamemd 0x763810 / 0x763980 /
-// 0x763A50 / 0x763BA0. The destructor is not converted yet.
+// YRpp's WaypointPathClass.h; converted from gamemd 0x763730 / 0x763810 /
+// 0x763980 / 0x763A50 / 0x763BA0. The destructor is not converted yet.
 class WaypointPathClass : public AbstractClass
 {
 public:
@@ -38,6 +38,11 @@ public:
 	// A fresh empty path; with a slot index in 0..11 it is appended to
 	// Array (when the vector takes it), otherwise it belongs to nobody.
 	explicit WaypointPathClass(int index);
+
+	// A fresh empty path appended to Array (when the vector takes it), with
+	// no slot check: the default constructor (the class factory's,
+	// 0x6C0590, and HouseClass::FindFreePlanningPath's).
+	WaypointPathClass();
 
 	// Vtable-only in the executable; AbstractType::Waypoint is 51.
 	AbstractType WhatAmI() const override { return static_cast<AbstractType>(51); }

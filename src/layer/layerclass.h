@@ -12,6 +12,11 @@ struct IStream;
 class LayerClass : public DynamicVectorClass<ObjectClass *>
 {
 public:
+	// Slot 0 (+0x00), the deleting destructor: the vector's destructor in
+	// line (the storage freed when the layer owns it, IsAllocated and
+	// Capacity cleared), which the base classes do here.
+	~LayerClass() override;
+
 	// Slot 7 (+0x1C): appends `object`, or with `sorted` inserts it in
 	// front of the first object that sorts after it. False when the vector
 	// is full and cannot grow.

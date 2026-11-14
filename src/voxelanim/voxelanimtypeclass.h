@@ -40,6 +40,11 @@ public:
 	// type); appended to Array.
 	explicit VoxelAnimTypeClass(char const * id);
 
+	// The type named `name` (case ignored, the first in Array); one is
+	// made when there is none. Null for "<none>" and "none" and when no
+	// memory is had. A __fastcall static (the name in ECX).
+	static VoxelAnimTypeClass * FindOrAllocate(char const * name);
+
 	// Slot 8 (+0x20), the deleting destructor with the body inline: the
 	// type is announced as gone, leaves the type listeners (one entry) and
 	// Array; a type that shares its voxel (SourceShared) forgets the two

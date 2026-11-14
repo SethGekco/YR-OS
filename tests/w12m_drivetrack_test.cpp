@@ -24,15 +24,19 @@
 // (-229, 272) facing 12 (0x7E65F0); RawTrack[4] reaches it at point 19,
 // (-195, 56); RawTrack[5] and RawTrack[6] have entries 15 and 16. A level
 // is 104 leptons here (the game computes its copies at startup). The crate
-// collection (CellClass::CollectCrate 0x481A00) is a pending seam whose
-// handler records what it was given.
+// collection (CellClass::CollectCrate 0x481A00) is real since wave 14b:
+// W14m::CrateProbe (tests/w14m_crateprobe.h) puts crates whose pick-up is
+// seen (taken, or refused with the cell and house noted) on the cell.
 #include "fakes.h"
+#include "w14m_crateprobe.h"
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
+#include "house/houseclass.h"
 #include "locomotion/drivetrack.h"
 #include "map/mapclass.h"
 #include "runtime/pending.h"
+#include "tactical/tacticalclass.h"
 #include "unit/unitclass.h"
 #include "unittype/unittypeclass.h"
 
@@ -397,31 +401,31 @@ void TestForceTrack()
 	Board board;
 	CellClass & cell = board.Put(12, 13);
 	CoordStruct const coord{12 * 256 + 128, 13 * 256 + 128, 16};
-	CellClass * askedCell = nullptr;
-	FootClass * askedFoot = nullptr;
-	int asked = 0;
-	bool collects = true;
-	Pending::Handler crate(0x481A00, [&](CellClass * self, FootClass * foot) {
-		askedCell = self;
-		askedFoot = foot;
-		++asked;
-		return collects;
-	});
+	// The crate pick-up is real: the probe's crates show it (the unit
+	// crate reads the collector's house; taking a crate marks a dirty area
+	// with the tactical view).
+	W14m::CrateProbe probe;
+	TacticalClass view{};
+	TacticalClass * const savedView = TacticalClass::Instance;
+	TacticalClass::Instance = &view;
+	HouseClass house;
+	unit.Owner = &house;
 	unit.Location = CoordStruct{1, 1, 50};
 	unit.IsAlive = true;
 	unit.InLimbo = false; // made in limbo
 
 	// The zero coordinate: the track only.
+	probe.Put(cell, true);
 	loco.HeadToCoord = CoordStruct{1, 2, 3};
 	loco.TrackIndex = 9;
 	loco.Force_Track(4, CoordStruct{0, 0, 0});
 	Check("force: zero, the track only", loco.TrackNumber == 4 && loco.TrackIndex == 0
-		&& Same(loco.HeadToCoord, CoordStruct{1, 2, 3}) && asked == 0);
+		&& Same(loco.HeadToCoord, CoordStruct{1, 2, 3}) && probe.HasCrate(cell));
 
 	// Collected: marked on track 1's point 22 and at the coordinate.
 	loco.movementspeed_50 = 0.25;
 	loco.Force_Track(1, coord);
-	Check("force: collected", asked == 1 && askedCell == &cell && askedFoot == &unit && loco.TrackNumber == 1
+	Check("force: collected", !probe.HasCrate(cell) && probe.Refused.empty() && loco.TrackNumber == 1
 		&& loco.TrackIndex == 0 && loco.IsDriving && Same(loco.HeadToCoord, coord) && Same(loco.MovingDestination, coord)
 		&& loco.movementspeed_50 == 1.0);
 	Check("force: marked down", unit.Marks.size() == 2 && unit.Marks[0].Down
@@ -430,27 +434,35 @@ void TestForceTrack()
 	unit.Marks.clear();
 
 	// Not collected, a live object: the coordinate given up again.
-	collects = false;
+	probe.Put(cell, false);
 	loco.MovingDestination = CoordStruct{4, 4, 4};
 	loco.movementspeed_50 = 0.5;
 	loco.Force_Track(0, coord);
-	Check("force: refused, alive", asked == 2 && !loco.IsDriving && Same(loco.HeadToCoord, CoordStruct{0, 0, 0})
+	Check("force: refused, alive", probe.Refused.size() == 1 && probe.Refused[0].X == 12 && probe.Refused[0].Y == 13
+		&& probe.Houses.size() == 1 && probe.Houses[0] == &house && !probe.HasCrate(cell)
+		&& !loco.IsDriving && Same(loco.HeadToCoord, CoordStruct{0, 0, 0})
 		&& Same(loco.MovingDestination, CoordStruct{4, 4, 4}) && loco.movementspeed_50 == 0.5 && unit.Marks.empty());
 	// Not alive: it keeps driving there.
 	unit.IsAlive = false;
+	probe.Put(cell, false);
 	loco.Force_Track(0, coord);
-	Check("force: refused, not alive", asked == 3 && loco.IsDriving && Same(loco.HeadToCoord, coord) && unit.Marks.empty());
+	Check("force: refused, not alive", probe.Refused.size() == 2 && loco.IsDriving && Same(loco.HeadToCoord, coord)
+		&& unit.Marks.empty());
 	// Collected in limbo: as refused.
-	collects = true;
 	unit.InLimbo = true;
+	probe.Put(cell, true);
 	loco.Force_Track(0, coord);
-	Check("force: in limbo, not alive", asked == 4 && loco.IsDriving && Same(loco.HeadToCoord, coord)
-		&& Same(loco.MovingDestination, CoordStruct{4, 4, 4}) && unit.Marks.empty());
+	Check("force: in limbo, not alive", !probe.HasCrate(cell) && probe.Refused.size() == 2 && loco.IsDriving
+		&& Same(loco.HeadToCoord, coord) && Same(loco.MovingDestination, CoordStruct{4, 4, 4}) && unit.Marks.empty());
 	unit.IsAlive = true;
+	probe.Put(cell, true);
 	loco.Force_Track(0, coord);
-	Check("force: in limbo, alive", asked == 5 && !loco.IsDriving && Same(loco.HeadToCoord, CoordStruct{0, 0, 0}));
+	Check("force: in limbo, alive", !probe.HasCrate(cell) && probe.Refused.size() == 2 && !loco.IsDriving
+		&& Same(loco.HeadToCoord, CoordStruct{0, 0, 0}));
 	unit.InLimbo = false;
 	unit.IsAlive = false;
+	unit.Owner = nullptr;
+	TacticalClass::Instance = savedView;
 }
 
 template<class Base>

@@ -73,4 +73,11 @@ void FreeGameData();
 // by behavior.
 void InitEncryptionKeys();
 
+// The game's idle work while something waits on the clock (YRpp's name):
+// the sound and the network sessions are serviced (323 bytes, with the
+// 2,352 bytes of 0x48D1E0 for an internet game). Not converted: a pending
+// seam (runtime/pending.h) whose test handler has the signature void().
+// Fade_Palette_To gets its address from NukeStrikeAt (0x4251F0).
+void CallBack();
+
 } // namespace Game

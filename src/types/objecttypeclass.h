@@ -188,6 +188,92 @@ public:
 	// gamemd 0x41CFA0 ObjectTypeClass::GetImage() const
 	virtual SHPStruct * GetImage() const { return Image; }
 
+	// Wave 14b (middle range; src/types/objecttypeload.cpp): the INI reader,
+	// the stream slots, the loading constructor's body and the voxel
+	// loaders. These overrides answer for every object type that has no
+	// converted one of its own.
+
+	// Slot 25 (+0x64): the INI's lookup state is reset, then
+	// AbstractTypeClass's keys (false without the section), then the
+	// type's section: Image and AlphaImage (25 bytes each), CrushSound and
+	// AmbientSound (a sound name; an empty or unknown one keeps the index),
+	// Crushable, Bombable, NoSpawnAlt, AlternateArcticArt, RadarInvisible,
+	// Selectable, LegalTarget, Armor (by name), Strength, Immune,
+	// Insignificant, HasRadialIndicator, RadialColor ("r,g,b") and
+	// IgnoresFirestorm; then the art INI (CCINIClass::INI_Art) in the
+	// section named ImageFile: UseLineTrail, LineTrailColor,
+	// LineTrailColorDecrement, Theater, NewTheater, Voxel. A type that is
+	// not Voxel and not an AnimType loads its shape (LoadTheaterImage); an
+	// AlphaImageFile fetches "<AlphaImageFile>.SHP" into AlphaImage. True.
+	// The argument is a CCINIClass in the executable (RadialColor is read
+	// with CCINIClass::Read3Bytes).
+	bool LoadFromINI(INIClass * ini) override;
+
+	// Slot 5 (+0x14): the four voxel caches drop their tables, every voxel
+	// body and motion block is deleted, then the image is read
+	// (AbstractClass::Internal_Load); on success the pointers the image
+	// brought (shapes, voxels, cache tables) are cleared without being
+	// freed and AlphaImage is fetched again from AlphaImageFile. 0, or the
+	// failed read's answer.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass::Internal_Save; any success is 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 7 (+0x1C): AbstractClass's GetSizeMax; any success is 0.
+	long GetSizeMax(unsigned long long * size) const override;
+
+	// Not game functions: the type's fields at their offsets in the saved
+	// image (see AbstractClass::Pack_Image). Unpack_Image takes back the
+	// values; the pointers the image holds belong to the saving process
+	// and Load clears them, so they are not taken back.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
+	// The body of the loading constructor (YRpp's noinit_t, 0x5F7320), run
+	// in place on a loaded type (see AbstractTypeClass::ConstructNoInit,
+	// which runs first): Image and the 18 charger turret and barrel voxels
+	// are cleared and the four caches emptied, all without freeing
+	// anything. The main, turret and barrel voxels are left as they are.
+	void ConstructNoInit();
+
+	// The voxel art (YRpp's name): "<ImageFile>.VXL" and ".HVA" into
+	// MainVoxel; for a UnitType without Turret the "%sW" pair into
+	// TurretVoxel for the type APC and the "%sWO" pair for a NoSpawnAlt
+	// type; for a UnitType with several turrets that is not a gattling the
+	// charger turrets and barrels (LoadChargerTurret, LoadChargerBarrel);
+	// otherwise "%sTUR" and "%sBARL" into TurretVoxel and BarrelVoxel. A
+	// part whose body file does not exist is skipped (the main body's
+	// absence fails the load). On failure the main voxel and the turret
+	// voxel (the charger voxels for a charger type) are deleted; on
+	// success MaxDimension becomes the largest section size, at least 8,
+	// and the four caches drop their tables.
+	void LoadVoxel();
+
+	// (?) Named by behavior. Charger turret `index`: "%sTUR" (index 0) or
+	// "%sTUR%d" of `imageFile`, ".VXL" and ".HVA". False when the body
+	// file does not exist (nothing changes) or when either part fails to
+	// load (both are deleted); true once both loaded and the motion is
+	// scaled by the body's first section.
+	bool LoadChargerTurret(char const * imageFile, int index);
+
+	// (?) Named by behavior. The barrel twin of LoadChargerTurret ("%sBARL"
+	// and "%sBARL%d"), with two differences kept: a missing body file is
+	// true, and the old body and motion are not deleted before the new
+	// ones are made.
+	bool LoadChargerBarrel(char const * imageFile, int index);
+
+	// (?) Named by behavior: every object type's four voxel caches drop
+	// their tables (the cached entries are not freed); then VoxelCacheLevel
+	// takes VoxelCacheBaseline. Game::DestroyVoxelCaches (0x755C50) is a
+	// jump to it.
+	static void DestroyVoxelCaches();
+
+	// (?) Two ints of the executable only DestroyVoxelCaches touches: 0x887464
+	// is never written (0), 0x887468 is set to it.
+	static int VoxelCacheBaseline; // 0x887464
+	static int VoxelCacheLevel;    // 0x887468
+
 	ColorStruct RadialColor{};          // +0x98
 	int Armor = 0;                      // +0x9C  YRpp Armor
 	int Strength = 0;                   // +0xA0

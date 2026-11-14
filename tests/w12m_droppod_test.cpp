@@ -3,8 +3,9 @@
 // VERIFIES 0x4B6040 (DropPodLocomotionClass::Move_To, slot 17)
 //
 // Expected values by hand from the disassembly. The rules' DropPodHeight,
-// DropPodSpeed and DropPodAngle are not declared yet, so the constructor's
-// values are in force (1500, 40, pi/2); the game's own trig tables give
+// DropPodSpeed and DropPodAngle are read from the rules (+0x5A8, +0x5AC,
+// +0x5B0); the constructor's values (1500, 40, pi/2) are in force except
+// in one case with another speed; the game's own trig tables give
 // cos(pi/2) = 1.2246e-16 and tan(pi/2) = 1.633e16, so with the truncating
 // x87 a step "back along X" is one lepton toward minus (1000 - 7.6e-15 is
 // 999.999..., truncated 999) and "forward" none (1000 + tiny is 1000). The
@@ -309,6 +310,14 @@ void TestFall(World & world)
 		rig.Unit.Heights[0] = -395; // -39 + 2, toward zero
 		rig.Loco->Process();
 		Check("fall: a negative height", Same(rig.Unit.Placed.back(), CoordStruct{999, 2000, 860}));
+		// DropPodSpeed is the rules' (+0x5AC): 70 here.
+		world.Rules.DropPodSpeed = 70;
+		rig.Unit.Location = CoordStruct{1000, 2000, 900};
+		rig.Unit.HeightCalls = 0;
+		rig.Unit.Heights[0] = 100;
+		rig.Loco->Process();
+		world.Rules.DropPodSpeed = 40;
+		Check("fall: at least the rules' DropPodSpeed (70)", Same(rig.Unit.Placed.back(), CoordStruct{999, 2000, 830}));
 	}
 
 	// With a weapon: smoke where it was every sixth frame; every third

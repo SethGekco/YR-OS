@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "platform/window.h"
 
 #include <vector>
 
@@ -106,7 +107,7 @@ int Platform_OleInitializeCount();
 // message goes to the end of this thread's posted-message queue
 // (PostQuitMessage posts WM_QUIT, 0x12, its code as wParam, to no window).
 // PostMessage answers 1 (TRUE). Nothing takes messages off the queue but
-// the tests (the message pump, 0x5D4D50, is not converted).
+// the tests (the message pump's queue reader, 0x53E770, is not converted).
 struct Platform_PostedMessage
 {
 	void * Window;
@@ -124,3 +125,35 @@ std::vector<Platform_PostedMessage> & Platform_PostedMessages();
 // for the tests and the answer is 1 (TRUE); null answers 0.
 int Platform_CloseWindow(void * window);
 void const * Platform_LastMinimizedWindow();
+
+// The user32 calls the message pump (0x5D4D50) makes on each message:
+// IsDialogMessageA (0x7E14F4), TranslateAcceleratorA (0x7E14F8),
+// TranslateMessage (0x7E14BC) and DispatchMessageA (0x7E14C0). There are
+// no dialogs, accelerator tables or window procedures on the host: the
+// first two answer what the handler a test installs answers, 0 (not
+// taken) without one; the last two append the message to a record the
+// tests read and clear, and answer 0.
+int Platform_IsDialogMessage(void * dialog, Platform::Message * message);
+int Platform_TranslateAccelerator(void * window, void * accelerator, Platform::Message * message);
+int Platform_TranslateMessage(Platform::Message const * message);
+long Platform_DispatchMessage(Platform::Message const * message);
+extern int (*Platform_IsDialogMessageHandler)(void * dialog, Platform::Message * message);
+extern int (*Platform_TranslateAcceleratorHandler)(void * window, void * accelerator, Platform::Message * message);
+// The messages translated and dispatched, oldest first.
+std::vector<Platform::Message> & Platform_TranslatedMessages();
+std::vector<Platform::Message> & Platform_DispatchedMessages();
+
+// DefWindowProcA (user32, 0x7E1394): Windows' default handling of a
+// window message. There are no windows on the host: the message is
+// appended to a record the tests read and clear, and the answer is 0.
+long Platform_DefWindowProc(void * window, unsigned message, unsigned long wParam, long lParam);
+std::vector<Platform::Message> & Platform_DefaultMessages();
+
+// SysAllocString (oleaut32 ordinal 2, the import at 0x7E1368): a new BSTR
+// holding `text` up to its terminator: the length in bytes in the four
+// bytes before the answer, the units, a terminator. Null for null text.
+// SysStringLen (ordinal 7) answers its length in units (0 for null);
+// SysFreeString (ordinal 6) frees one (nothing for null).
+WideChar * Platform_SysAllocString(WideChar const * text);
+unsigned Platform_SysStringLen(WideChar const * text);
+void Platform_SysFreeString(WideChar * text);

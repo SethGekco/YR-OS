@@ -386,3 +386,59 @@ void ScenarioClass::EndPause()
 	}
 	Audio::Resume(); // 0x406F40
 }
+
+#include "audio/volumestruct.h"
+#include "display/displayclass.h"
+#include "game/gameoptionsclass.h"
+#include "movie/movie.h"
+#include "ui/tooltipmanager.h"
+
+int ScenarioClass::VolumeBeforePause = 0x4000; // 0x83D834
+
+// gamemd 0x683EB0 ScenarioClass::PauseGame()
+void ScenarioClass::PauseGame()
+{
+	Audio::Pause(); // 0x406F00
+	if (AudioLevelsTag * const levels = SessionClass::PausedLevels) { // 0x87E758, unchecked in the original
+		VolumeBeforePause = static_cast<int>(levels->Volume.GetTarget()); // +0x00; 0x4072B0
+		levels->Volume.Set(0x4000);                                       // 0x407150
+	}
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238: 0 campaign, 5 skirmish
+	if ((mode == 0 || mode == 5) && Instance->ElapsedTimer.StartTime != -1) { // +0x614
+		// The elapsed timer stops: the ticks since its start join the
+		// ones gathered.
+		int const now = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+		int const started = Instance->ElapsedTimer.StartTime;
+		Instance->ElapsedTimer.StartTime = -1;
+		Instance->ElapsedTimer.TimeLeft += now - started; // +0x61C
+	}
+	Game::PauseInGameMovie(1); // 0x5BF500
+	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+		ToolTipManager::GameInstance->SetState(false); // 0x7241A0
+	}
+	ScrollClass::Instance.CancelBand();            // the Map object 0x87F7E8; 0x6938C0
+	DisplayClass::Instance.UpdateCursor(0, false); // 0x5BDC80
+	WWMouseClass::Instance->HideCursor();          // slot 3 on 0x887640
+	MapClass::Instance.RedrawSidebar(2);           // 0x4F42F0
+	MapClass::Instance.Render();                   // 0x4F4480
+	WWMouseClass::Instance->ShowCursor();          // slot 4, a tail jump
+}
+
+// gamemd 0x683FB0 ScenarioClass::ResumeGame()
+void ScenarioClass::ResumeGame()
+{
+	DisplayClass::Instance.RestoreCursor(); // 0x5BDAA0 on the map object
+	// Quirk: started again in any game mode.
+	if (Instance->ElapsedTimer.StartTime == -1) { // +0x614
+		Instance->ElapsedTimer.StartTime = static_cast<int>(SystemTimer::GetTime()); // 0x6C8C40
+	}
+	if (ToolTipManager::GameInstance != nullptr) { // 0x887368
+		ToolTipManager::GameInstance->SetState(GameOptionsClass::Instance.Tooltips); // 0xA8EB80 (+0x20); 0x7241A0
+	}
+	if (AudioLevelsTag * const levels = SessionClass::PausedLevels) { // 0x87E758, unchecked in the original
+		levels->Volume.Set(VolumeBeforePause); // 0x407150
+	}
+	VolumeBeforePause = 0x4000;
+	Game::PauseInGameMovie(0); // 0x5BF500
+	Audio::Resume();           // 0x406F40, a tail jump
+}

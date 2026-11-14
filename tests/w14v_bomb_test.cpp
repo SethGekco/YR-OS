@@ -11,27 +11,30 @@
 // game part (Save (?), Load (?)), and BulletTypeClass's constructor,
 // FindOrAllocate and LoadFromINI, on the wave 10a world.
 //
-// Expected values by hand from the disassembly. The pending calls the test
-// answers: ObjectTypeClass::LoadFromINI (0x5F92D0) and LoadVoxel
-// (0x5F8110). The art INI is not declared yet (MERGE: CCINIClass::INI_Art),
-// so the art keys keep their values and the Trailer's pending
-// AnimTypeClass::FindOrAllocate (0x428B80) is not reached; the types are
-// Inviso, so the theater image (ObjectTypeClass::LoadTheaterImage) is not
-// asked for either.
+// Expected values by hand from the disassembly. ObjectTypeClass::LoadFromINI
+// (0x5F92D0) and LoadVoxel (0x5F8110) are converted (wave 14b) and real:
+// the object type's part reads Strength from the same section and fails
+// without one; a voxel type with no body file releases its turret voxel.
+// The art INI (CCINIClass::INI_Art) is empty, so the art keys keep their
+// values and the Trailer is not looked up; no picture is in the mix
+// cache, so the theater image stays null. The armor lookup by name the
+// object type's part asks (ArmorType_FindIndex 0x772A50) is real since
+// wave 14b: "steel" is the eighth of the eleven names, 7.
 #include "w12n_common.h"
 
 #include "bomb/bombclass.h"
 #include "bomb/bomblistclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
-#include "ini/iniclass.h"
+#include "graphics/voxlib.h"
+#include "ini/cciniclass.h"
 #include "object/pointerexpirednotification.h"
-#include "runtime/pending.h"
 #include "trigger/triggerimage.h"
 #include "types/weapontypeclass.h"
 
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 using namespace W12n;
@@ -39,16 +42,6 @@ using namespace W12n;
 namespace {
 
 World * world = nullptr;
-
-bool InBombs(BombClass const * bomb)
-{
-	for (int i = 0; i < BombClass::Array.Count; ++i) {
-		if (BombClass::Array.Items[i] == bomb) {
-			return true;
-		}
-	}
-	return false;
-}
 
 void TestBomb()
 {
@@ -244,7 +237,7 @@ void TestFindOrAllocate()
 
 void TestLoadFromINI()
 {
-	INIClass ini;
+	CCINIClass ini;
 	char const * const keys[][2] = {
 		{"Arm", "4"}, {"ROT", "12"}, {"CourseLockDuration", "7"}, {"Elasticity", "0.5"}, {"Acceleration", "9"},
 		{"Arcing", "yes"}, {"Floater", "yes"}, {"SubjectToCliffs", "yes"}, {"SubjectToElevation", "yes"},
@@ -257,28 +250,13 @@ void TestLoadFromINI()
 	for (auto const & key : keys) {
 		ini.WriteString("Shell", key[0], key[1]);
 	}
+	ini.WriteString("Shell", "Strength", "60");
+	ini.WriteString("Shell", "Armor", "steel");
 	BulletTypeClass & shell = *new BulletTypeClass("Shell");
-	bool answer = false;
-	int bases = 0;
-	int voxels = 0;
-	ObjectTypeClass * asked = nullptr;
-	Pending::Handler base(0x5F92D0, [&](ObjectTypeClass * self, INIClass * file) {
-		++bases;
-		asked = self;
-		Check("ini: the object type's part of this file", file == &ini);
-		return answer;
-	});
-	Pending::Handler voxel(0x5F8110, [&](ObjectTypeClass * self) {
-		++voxels;
-		Check("ini: the voxel of this type", self == &shell);
-	});
 
-	Check("ini: the object type's part fails, false", !shell.LoadFromINI(&ini) && bases == 1 && asked == &shell);
-	Check("ini: nothing read then", shell.Arm == 0 && shell.Cluster == 1 && !shell.Inviso);
-
-	answer = true;
 	int const weapons = WeaponTypeClass::Array.Count;
-	Check("ini: true", shell.LoadFromINI(&ini) && bases == 2);
+	Check("ini: true", shell.LoadFromINI(&ini));
+	Check("ini: the object type's part of this section", shell.Strength == 60 && shell.Armor == 7);
 	Check("ini: the numbers", shell.Arm == 4 && shell.ROT == 12 && shell.CourseLockDuration == 7
 		&& shell.Elasticity == 0.5 && shell.Acceleration == 9 && shell.Cluster == 5 && shell.ShrapnelCount == -3
 		&& shell.DetonationAltitude == 900);
@@ -288,25 +266,33 @@ void TestLoadFromINI()
 		&& shell.Degenerates && shell.Bouncy && shell.Airburst && shell.Scalable && shell.Vertical
 		&& shell.FirersPalette);
 	Check("ini: the image name", std::strcmp(shell.ImageFile, "SHELLART") == 0);
-	Check("ini: the art keys kept (no art file yet)", shell.SpawnDelay == 3 && shell.NoRotate && !shell.Flat
+	Check("ini: the art keys kept (an empty art file)", shell.SpawnDelay == 3 && shell.NoRotate && !shell.Flat
 		&& shell.Trailer == nullptr && shell.AnimRate == 0 && !shell.AnimPalette);
 	Check("ini: the two weapons made", WeaponTypeClass::Array.Count == weapons + 2 && shell.AirburstWeapon != nullptr
 		&& std::strcmp(shell.AirburstWeapon->ID, "Bomblets") == 0 && shell.ShrapnelWeapon != nullptr
 		&& std::strcmp(shell.ShrapnelWeapon->ID, "Shards") == 0);
-	CheckIs("ini: not a voxel, no voxel asked", voxels, 0);
+	// Not a voxel: LoadVoxel not asked, a turret voxel stays.
+	VoxLib * const turret = new VoxLib();
+	shell.TurretVoxel.VXL = turret;
+	Check("ini: again, not a voxel", shell.LoadFromINI(&ini) && shell.TurretVoxel.VXL == turret);
 	WeaponTypeClass * const bomblets = shell.AirburstWeapon;
-	shell.Voxel = true;
-	Check("ini: again", shell.LoadFromINI(&ini));
 	Check("ini: the weapons found again", shell.AirburstWeapon == bomblets && WeaponTypeClass::Array.Count == weapons + 2);
-	CheckIs("ini: a voxel, its voxel loaded", voxels, 1);
+	// A voxel: LoadVoxel finds no SHELLART.VXL, fails and releases the
+	// turret voxel.
+	shell.Voxel = true;
+	Check("ini: a voxel, true", shell.LoadFromINI(&ini));
+	Check("ini: a voxel without a body file, the turret voxel released", shell.TurretVoxel.VXL == nullptr
+		&& shell.MainVoxel.VXL == nullptr);
 
-	// No section: everything kept, the weapons too.
+	// No section: the object type's part fails, so false and everything
+	// kept, the weapons too.
 	BulletTypeClass & other = *new BulletTypeClass("Other");
 	other.Inviso = true;
 	other.AirburstWeapon = bomblets;
-	Check("ini: no section, true", other.LoadFromINI(&ini) && asked == &other);
+	Check("ini: no section, false", !other.LoadFromINI(&ini));
 	Check("ini: no section, the values kept", other.Arm == 0 && other.Cluster == 1 && other.Shadow && other.AG
-		&& other.AirburstWeapon == bomblets && other.ShrapnelWeapon == nullptr && other.ImageFile[0] == '\0');
+		&& other.AirburstWeapon == bomblets && other.ShrapnelWeapon == nullptr
+		&& std::strcmp(other.ImageFile, "Other") == 0 && other.Strength == 0);
 }
 
 } // namespace

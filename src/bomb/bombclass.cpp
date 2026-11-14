@@ -96,7 +96,6 @@ void BombClass::Disarm()
 #include "game/game.h"
 #include "isotiletype/isometrictiletypeclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_lower.h"
 
 
 // gamemd 0x438720 BombClass::Detonate()
@@ -143,9 +142,9 @@ void BombClass::Detonate()
 			CellStruct hut;
 			Target->GetMapCoords(&hut); // slot 110
 			if (wooden) {
-				Seam::MapClass_DestroyWoodBridgeAt(&MapClass::Instance, hut); // 0x574C20
+				MapClass::Instance.DestroyWoodBridgeAt(hut); // 0x574C20
 			} else {
-				Seam::MapClass_DestroyConcreteBridgeAt(&MapClass::Instance, hut); // 0x574000
+				MapClass::Instance.DestroyConcreteBridgeAt(hut); // 0x574000
 			}
 		}
 	}

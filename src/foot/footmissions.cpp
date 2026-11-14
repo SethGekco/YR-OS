@@ -13,7 +13,6 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -317,7 +316,7 @@ int FootClass::Mission_Rescue()
 				double const squared = static_cast<double>(dx) * dx + static_cast<double>(dz) * dz
 					+ static_cast<double>(dy) * dy;
 				double const distance = static_cast<double>(FPU::Ftol(Math::sqrt(squared))); // 0x4CAC40; 0x7C5F00
-				int const range = Seam::TechnoClass_GetGuardRange(this, 1); // slot 199, 0x707E60
+				int const range = GetGuardRange(1); // slot 199, 0x707E60
 				if (static_cast<double>(range) * 1.5 > distance) { // 0x7E48F0
 					SetTarget(threat); // slot 242
 				}

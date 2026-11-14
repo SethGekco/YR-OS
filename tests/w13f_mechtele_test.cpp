@@ -6,7 +6,9 @@
 // The walker's step and head-to cell, the chrono locomotor's move order and
 // its warp timer, the hovercraft's move order (wave 13a), on the wave 10a
 // ground. Expected values by hand from the disassembly; the crate pick-up
-// (0x481A00) is a pending call the test answers; the walk step (0x5B01C0,
+// (CellClass::CollectCrate 0x481A00, real since wave 14b) is seen through
+// W14m::CrateProbe's crates (taken, or refused with the cell and the
+// collector's house noted); the walk step (0x5B01C0,
 // verified in w13m_mech_test) and the hovercraft's path step (0x5164D0)
 // and next cell (0x514F70, both verified in w13m_hover_test), converted in
 // wave 13b, run, seen by their effects (the hovercraft's on a walker that
@@ -16,6 +18,7 @@
 // (TechnoClass::Look_For_Target, 0x709480, converted in wave 13b) runs;
 // the look itself (slot 231) is answered and recorded by the walker.
 #include "w13f_common.h"
+#include "w14m_crateprobe.h"
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -107,17 +110,13 @@ void TestMech()
 	Check("process: still", !loco.Process() && foot.SpeedPercentage == 0.0);
 
 	// Set_Head_To_Coord.
-	std::vector<CellClass *> crates;
-	bool crateAnswer = true;
-	Pending::Handler crate(0x481A00, [&](CellClass * cell, FootClass * who) {
-		crates.push_back(cell);
-		Check("head: the crate asked for the object", who == &foot);
-		return crateAnswer;
-	});
+	W14m::CrateProbe probe;
+	HouseClass house; // a refused crate's unit is made for the collector's house
 	int const ground = MapClass::Instance.GetZPos(Centre(6, 6));
+	probe.Put(world->At(6, 6), true);
 	Check("head: a free cell", loco.Set_Head_To_Coord(Centre(6, 6)));
 	Check("head: headed for, at the ground's height", Same(loco.HeadToCoord, Centre(6, 6, ground)));
-	Check("head: its crate looked at", crates.size() == 1 && crates[0] == &world->At(6, 6));
+	Check("head: its crate picked up", !probe.HasCrate(world->At(6, 6)) && probe.Refused.empty());
 	Check("head: marked there, nothing unmarked", foot.MarksSet == 1 && Same(foot.LastMarked, loco.HeadToCoord)
 		&& foot.Unmarks == 0);
 	// The next one: the old mark goes first.
@@ -125,25 +124,31 @@ void TestMech()
 	Check("head: the old cell unmarked", foot.Unmarks == 1 && Same(foot.LastUnmarked, Centre(6, 6, ground))
 		&& foot.MarksSet == 2 && Same(foot.LastMarked, Centre(7, 6, ground)));
 	// Refused (no crate pick-up allowed): no cell, marked where it stands.
-	crateAnswer = false;
+	foot.Owner = &house;
+	probe.Put(world->At(8, 6), false);
 	Check("head: refused", !loco.Set_Head_To_Coord(Centre(8, 6)));
+	Check("head refused: the crate of that cell, for the object's house", probe.Refused.size() == 1
+		&& probe.Refused[0].X == 8 && probe.Refused[0].Y == 6 && probe.Houses.size() == 1 && probe.Houses[0] == &house);
 	Check("head refused: no cell, marked where it is", Same(loco.HeadToCoord, CoordStruct{0, 0, 0})
 		&& foot.Unmarks == 2 && foot.MarksSet == 3 && Same(foot.LastMarked, foot.Location));
 	// Refused and dead: nothing marked.
 	foot.IsAlive = false;
-	Check("head: refused and dead", !loco.Set_Head_To_Coord(Centre(8, 6)) && foot.MarksSet == 3 && foot.Unmarks == 2);
+	probe.Put(world->At(8, 6), false);
+	Check("head: refused and dead", !loco.Set_Head_To_Coord(Centre(8, 6)) && probe.Refused.size() == 2
+		&& foot.MarksSet == 3 && foot.Unmarks == 2);
 	foot.IsAlive = true;
+	foot.Owner = nullptr;
 	// Allowed but in limbo: refused the same way.
-	crateAnswer = true;
 	foot.InLimbo = true;
-	Check("head: in limbo", !loco.Set_Head_To_Coord(Centre(8, 6)) && foot.MarksSet == 4
-		&& Same(loco.HeadToCoord, CoordStruct{0, 0, 0}));
+	probe.Put(world->At(8, 6), true);
+	Check("head: in limbo", !loco.Set_Head_To_Coord(Centre(8, 6)) && !probe.HasCrate(world->At(8, 6))
+		&& foot.MarksSet == 4 && Same(loco.HeadToCoord, CoordStruct{0, 0, 0}));
 	foot.InLimbo = false;
 	// The zero coordinate: no height looked up; cell (0, 0) asked; the
 	// zero coordinate as the cell: marked where it is, false.
-	crates.clear();
+	probe.Put(world->At(0, 0), true);
 	Check("head: the zero coordinate", !loco.Set_Head_To_Coord(CoordStruct{0, 0, 0}));
-	Check("head zero: the cell (0, 0) asked, marked where it is", crates.size() == 1 && crates[0] == &world->At(0, 0)
+	Check("head zero: the cell (0, 0) asked, marked where it is", !probe.HasCrate(world->At(0, 0))
 		&& Same(foot.LastMarked, foot.Location));
 	// A bridge cell under an object more than three levels up: on the
 	// bridge (the copies computed at startup: the bridge four levels).
@@ -283,13 +288,12 @@ void TestHover()
 		return foot.ZoneAsked == asked && Same(foot.LastZoneCoords, to) && foot.PathDelayTimer.StartTime == Unsorted::CurrentFrame
 			&& foot.PathDelayTimer.TimeLeft == 450 && foot.LastDestinationSet == nullptr;
 	};
-	// The next cell's crate pick-up (a pending call): allowed, recorded.
-	std::vector<CellClass *> crates;
-	Pending::Handler crate(0x481A00, [&](CellClass * cell, FootClass * who) {
-		crates.push_back(cell);
-		Check("hover: the crate asked for the object", who == &foot);
-		return true;
-	});
+	// The next cell's crate pick-up (real since wave 14b): a crate on the
+	// cell east of the hovercraft, the first cell of its path, shows when
+	// it is picked up.
+	W14m::CrateProbe probe;
+	probe.Put(world->At(6, 5), true);
+	auto noCrateAsked = [&] { return probe.HasCrate(world->At(6, 5)); };
 	CoordStruct const zero{0, 0, 0};
 	int const ground = MapClass::Instance.GetZPos(Centre(8, 8));
 	// Paralyzed: only the destination taken (its height not looked up).
@@ -304,7 +308,7 @@ void TestHover()
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8, 77));
 	Check("hover resting: at the ground's height", Same(loco.MovingDestination, Centre(8, 8, ground)));
 	Check("hover resting: full speed, the step, no next cell", foot.SpeedPercentage == 1.0
-		&& stepTaken(2, Centre(8, 8, ground)) && Same(loco.HeadToCoord, zero) && crates.empty() && loco.MaxSpeed == 0.0);
+		&& stepTaken(2, Centre(8, 8, ground)) && Same(loco.HeadToCoord, zero) && noCrateAsked() && loco.MaxSpeed == 0.0);
 	// Over a bridge cell: the deck's height (four levels up).
 	world->At(9, 8).Flags |= 0x100u;
 	loco.HoverLocomotionClass::Move_To(Centre(9, 8));
@@ -315,19 +319,20 @@ void TestHover()
 	// The zero coordinate: taken, nothing more.
 	foot.ZoneAsked = 0;
 	loco.HoverLocomotionClass::Move_To(CoordStruct{0, 0, 0});
-	Check("hover zero: nothing more", foot.ZoneAsked == 0 && crates.empty() && loco.MovingDestination.X == 0
+	Check("hover zero: nothing more", foot.ZoneAsked == 0 && noCrateAsked() && loco.MovingDestination.X == 0
 		&& loco.MovingDestination.Y == 0);
 	// No power (on the ground): nothing more.
 	loco.Powered = false;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
-	Check("hover unpowered: nothing more", foot.ZoneAsked == 0 && crates.empty() && Same(loco.MovingDestination, Centre(8, 8, ground)));
+	Check("hover unpowered: nothing more", foot.ZoneAsked == 0 && noCrateAsked()
+		&& Same(loco.MovingDestination, Centre(8, 8, ground)));
 	loco.Powered = true;
 	// Moving with a cell to head to: nothing more.
 	loco.MaxSpeed = 0.5;
 	loco.HeadToCoord = Centre(6, 5, ground);
 	foot.SpeedPercentage = 0.5;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
-	Check("hover moving, heading somewhere: nothing more", foot.ZoneAsked == 0 && crates.empty() && loco.MaxSpeed == 0.5
+	Check("hover moving, heading somewhere: nothing more", foot.ZoneAsked == 0 && noCrateAsked() && loco.MaxSpeed == 0.5
 		&& foot.SpeedPercentage == 0.5);
 	// Moving, heading nowhere: MaxSpeed 1.0, then as resting (the path
 	// delay over).
@@ -335,7 +340,7 @@ void TestHover()
 	foot.PathDelayTimer.TimeLeft = 0;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
 	Check("hover moving, heading nowhere: full speed, a step, no next cell", loco.MaxSpeed == 1.0
-		&& foot.SpeedPercentage == 1.0 && stepTaken(2, Centre(8, 8, ground)) && Same(loco.HeadToCoord, zero) && crates.empty());
+		&& foot.SpeedPercentage == 1.0 && stepTaken(2, Centre(8, 8, ground)) && Same(loco.HeadToCoord, zero) && noCrateAsked());
 	// With a path (east twice) and a free cell (slot 107 answers 0): the
 	// path step leaves it; headed to the next cell east, its crate looked
 	// at, the cell claimed (on the playfield), the path up a step.
@@ -349,7 +354,7 @@ void TestHover()
 	loco.MaxSpeed = 0.0;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
 	CoordStruct const east = Centre(6, 5, MapClass::Instance.GetZPos(Centre(6, 5)));
-	Check("hover with a path: headed east", Same(loco.HeadToCoord, east) && crates.size() == 1 && crates[0] == &world->At(6, 5)
+	Check("hover with a path: headed east", Same(loco.HeadToCoord, east) && !probe.HasCrate(world->At(6, 5))
 		&& foot.ZoneAsked == 0 && foot.OccupiedAsked == 1 && foot.LastOccupiedCell == &world->At(6, 5));
 	Check("hover with a path: claimed, the path up a step", foot.MarksSet == marks + 1 && Same(foot.LastMarked, east)
 		&& foot.PathDirections[0] == 2 && foot.PathDirections[1] == 0 && foot.PathDirections[23] == -1);

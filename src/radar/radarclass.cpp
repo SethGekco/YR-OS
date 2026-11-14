@@ -693,10 +693,59 @@ RectangleStruct * RadarClass::sub_6547C0(RectangleStruct * result, RectangleStru
 	return Pending::Call<RectangleStruct *>(0x6547C0, this, result, rect, area, fill);
 }
 
-// pending 0x6563B0 RadarClass::sub_6563B0()
+namespace {
+
+// The foundation shapes' widths and heights in cells, the executable's
+// tables at 0x8192B8 and 0x819310 (BuildingTypeClass reads the same ones),
+// read from re/gamemd-spawn.exe.
+int const FoundationCellsWide[22] = {1, 2, 1, 2, 2, 3, 3, 3, 4, 3, 1, 3, 4, 1, 1, 2, 2, 5, 4, 3, 6, 0};
+int const FoundationCellsHigh[22] = {1, 1, 2, 2, 3, 2, 3, 5, 2, 3, 3, 1, 3, 4, 5, 6, 5, 3, 4, 4, 4, 0};
+
+// A side of `cells` cells in radar pixels: cells times the radar's scale
+// plus 0.5, at least 1.0 for one cell and 2.0 for more (a NaN stays),
+// then _ftol. The float scale times a small integer plus 0.5 is exact
+// in a double.
+int Foundation_Side(int cells, float scale)
+{
+	double side;
+	double floor;
+	if (cells == 1) {
+		side = static_cast<double>(scale) + 0.5; // 0x7E1738
+		floor = 1.0;                            // 0x7E1718
+	} else {
+		side = static_cast<double>(cells) * static_cast<double>(scale) + 0.5;
+		floor = 2.0;                            // 0x7E1708
+	}
+	if (side < floor) {
+		side = floor;
+	}
+	return FPU::Ftol(side); // 0x7C5F00
+}
+
+} // namespace
+
+// gamemd 0x6563B0 RadarClass::sub_6563B0()
+// Each shape's pixels are the diamond a footprint of that many cells
+// covers on the radar: rows y from 0 to wide + high - 2, in each row x
+// from -y (or y - 2 * high + 2 once y reaches the height) to y (or
+// 2 * wide - y - 2 once y reaches the width), appended as (x, y) by the
+// inlined AddItem (a full vector that cannot grow drops the pixel).
 void RadarClass::sub_6563B0()
 {
-	Pending::Call<void>(0x6563B0, this);
+	for (int shape = 0; shape < 22; ++shape) {
+		DynamicVectorClass<Point2D> & pixels = FoundationTypePixels[shape]; // +0x1278
+		pixels.Clear(); // slot 3
+		int const wide = Foundation_Side(FoundationCellsWide[shape], RadarSizeFactor); // +0x1488
+		int const high = Foundation_Side(FoundationCellsHigh[shape], RadarSizeFactor);
+		int const rows = wide - 1 + high;
+		for (int y = 0; y < rows; ++y) {
+			int const first = y < high ? -y : y - high * 2 + 2;
+			int const last = y < wide ? y : wide * 2 - y - 2;
+			for (int x = first; x <= last; ++x) {
+				pixels.AddItem(Point2D{x, y});
+			}
+		}
+	}
 }
 
 // gamemd 0x655990 RadarClass::sub_655990()
@@ -734,4 +783,83 @@ void RadarClass::sub_655990()
 	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88, read anew each time
 		TechnoClass::Array.Items[i]->IsRadarTracked = false; // 0xA8EC7C; +0x423
 	}
+}
+
+// gamemd 0x652E50 RadarClass::ListButtons(bool) (?)
+void RadarClass::ListButtons(bool on)
+{
+	(void)this;
+	// Slots 12 and 13 (+0x30, +0x34) of the map object: GScreenClass's
+	// AddButton (0x4F4410) and RemoveButton (0x4F4450).
+	if (on) {
+		DisplayClass::Instance.AddButton(&InitialValues::g_b04978);
+		DisplayClass::Instance.AddButton(&InitialValues::g_b04910);
+		return;
+	}
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b04978);
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b04910);
+}
+
+// gamemd 0x652870 RTacticalClass::Instance initializer (?)
+RTacticalClass RTacticalClass::Instance; // 0xB04A10
+
+RTacticalClass::RTacticalClass()
+	: GadgetClass(0, 0, 0, 0, 0x9F, true)
+{
+}
+
+// gamemd 0x658780 RTacticalClass::~RTacticalClass()
+RTacticalClass::~RTacticalClass() = default;
+
+// pending 0x6539D0 RTacticalClass::Action(unsigned int, unsigned int *, KeyModifier)
+bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
+{
+	return Pending::Call<bool>(0x6539D0, this, flags, key, modifier);
+}
+
+#include "game/gameoptionsclass.h"
+#include "session/sessionclass.h"
+#include "ui/shapebuttonclass.h"
+#include "ui/tooltipmanager.h"
+
+Point2D RadarClass::DiplomacyButtonPlace{}; // 0xB04A00
+Point2D RadarClass::OptionsButtonPlace{};   // 0xB048C8
+
+namespace {
+
+// A tip over `button`'s rectangle (GadgetID, the bounds, `text`, the last
+// byte clear), its id's old tip removed first.
+void RadarTip(unsigned id, GadgetClass const & button, char const * text)
+{
+	ToolTip tip;
+	tip.GadgetID = id;
+	tip.Bounds = RectangleStruct{button.X, button.Y, button.Width, button.Height}; // +0x0C..+0x18
+	tip.Text = text;
+	tip.Unknown_18 = false;
+	ToolTipManager::GameInstance->Remove(id); // 0x887368; 0x724730
+	ToolTipManager::GameInstance->Add(tip);   // 0x724580
+}
+
+} // namespace
+
+// gamemd 0x654320 RadarClass::InitGUI()
+void RadarClass::InitGUI()
+{
+	DisplayClass::Instance.InitGUI(); // 0x4AE6B0 on the map object
+	int const shift = GameOptionsClass::Instance.SidebarMode ? DSurface::ViewBounds.Width : 0; // 0xA8EB7C; 0x886FA8
+	ShapeButtonClass & diplomacy = InitialValues::g_b04978;
+	ShapeButtonClass & options = InitialValues::g_b04910;
+	diplomacy.DrawPosition.X = -shift; // 0xB049BC (+0x44)
+	diplomacy.GadgetClass::SetPosition(DiplomacyButtonPlace.X + shift, DiplomacyButtonPlace.Y); // 0x4E1A20
+	diplomacy.GadgetClass::MarkRedraw(); // 0x4E1960
+	options.DrawPosition.X = -shift; // 0xB04954
+	options.GadgetClass::SetPosition(OptionsButtonPlace.X + shift, OptionsButtonPlace.Y);
+	options.GadgetClass::MarkRedraw();
+	RTacticalClass::Instance.GadgetClass::SetPosition(unknown_11F0 + shift, unknown_11F4); // +0x11F0, +0x11F4
+	RTacticalClass::Instance.GadgetClass::MarkRedraw();
+	char const * const first = SessionClass::Instance.GameMode != 0 ? "Tip:DiplomacyButton" // 0xA8B238; 0x8393B4
+		: "Tip:BriefingButton"; // 0x8393C8
+	RadarTip(0xF2, diplomacy, first);
+	RadarTip(0xF3, options, "Tip:OptionsButton"); // 0x8393A0
+	unknown_bool_14DA = true; // +0x14DA
 }

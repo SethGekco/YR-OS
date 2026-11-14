@@ -6,6 +6,7 @@
 
 class GadgetClass;
 class HouseClass;
+class Surface;
 class ObjectClass;
 class ObjectTypeClass;
 struct IStream;
@@ -420,4 +421,47 @@ public:
 	// Slot 13: takes `gadget` out of the Buttons list, which becomes what is
 	// left of it; false when it is not listed.
 	bool RemoveButton(GadgetClass * gadget);
+
+	// (YRpp GScreenClass::UpdatePrimarySurface, also DoBlit; a __fastcall
+	// static: `mouseCaptured` in CL, `surface` in EDX) Shows `rect` of
+	// `surface` (all of it for null) on the screen: DSurface::Primary's
+	// rectangle at the window's client corner on the screen
+	// (GetClientRect, ClientToScreen; nothing when either fails), the
+	// surface's size, takes it (slot 2, CopyFromPart; the last flag set
+	// unless a modal dialog is open, Unsorted::WSDialogCount). The screen
+	// shake (MapClass ScreenShakeX/Y) moves the picture and shortens it
+	// by as much; the gap left on the screen is filled black. Without the
+	// sidebar on the right (GameOptionsClass SidebarMode, or 0xA8ED6B) the
+	// picture moves right by the width the sidebar surface can take, up to
+	// what the window has beside the picture. A zoomed tactical view
+	// (TacticalClass::ZoomInFactor not 1.0) shows the middle 1/zoom of the
+	// surface instead of `rect`. While the tactical view is shown and
+	// neither the screen shakes up or down, a tooltip shows nor
+	// KeepBottomStrip is set, the bottom strip's height (BottomStripRect)
+	// is left off both rectangles. With `mouseCaptured` the cursor is
+	// drawn on `surface` first (WWMouseClass slot 15) and taken off after
+	// a 50 ms wait (Sleep, slot 16).
+	static void UpdatePrimarySurface(bool mouseCaptured, Surface * surface, RectangleStruct * rect);
+
+	// GScreenClass slot 17 (+0x44, YRpp vt_entry_44), the body of every
+	// layer's entry: unless the chrono effect is drawing its snapshot
+	// (ChronoScreenEffect::DrawingSnapshot), DSurface::Composite is shown
+	// on the screen (UpdatePrimarySurface without the mouse, all of it)
+	// and the flag cleared. It reads nothing of the map object: static, so
+	// that MapClass's slot (its pending body in map/mapclass.cpp) can call
+	// it. The Direct3D scene the executable begins and ends first
+	// (0x8A0DF0, the device at 0x8A0DF8, the helpers 0x4A33A0 to
+	// 0x4A3840) is never there: the flag that guards it is only ever
+	// cleared (WinMain, 0x6BB9A0), so that branch is left out.
+	static void vt_entry_44();
+
+	// (?) 0x884D2E: when set, UpdatePrimarySurface keeps the bottom strip
+	// on the screen. No converted code sets it. Named by behavior.
+	static bool KeepBottomStrip;
+
+	// (?) 0xB0FC58: the rectangle of the strip at the bottom of the screen
+	// (the command bar; {0, height - 32, width - 168, 32}, allocated by
+	// 0x72FC60, the upper range's, not converted: MERGE). Only its
+	// height (+0xC) is read here. Named by behavior.
+	static RectangleStruct * BottomStripRect;
 };

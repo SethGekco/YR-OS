@@ -846,6 +846,20 @@ RectangleStruct * TacticalClass::ViewBounds(RectangleStruct * result)
 	return result;
 }
 
+// gamemd 0x72AD90 TacticalClass::ScreenViewBounds(RectangleStruct *) (?)
+RectangleStruct * TacticalClass::ScreenViewBounds(RectangleStruct * result)
+{
+	int left = 0;
+	if (!GameOptionsClass::Instance.SidebarMode && !Unsorted::ArmageddonMode) { // 0xA8EB7C (+0x1C); 0xA8ED6B
+		left = 0xA8;
+	}
+	result->X = left;
+	result->Y = 0;
+	result->Width = GameOptionsClass::Instance.ScreenWidth - 0xA8;   // 0xA8EB84 (+0x24)
+	result->Height = GameOptionsClass::Instance.ScreenHeight - 0x20; // 0xA8EB88 (+0x28)
+	return result;
+}
+
 // gamemd 0x6DA360 TacticalClass::GetPlacementCell(CellStruct *, CellStruct const *, CellStruct const *) const (?)
 CellStruct * TacticalClass::GetPlacementCell(CellStruct * result, CellStruct const * cell,
 	CellStruct const * foundation) const

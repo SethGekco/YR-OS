@@ -8,7 +8,9 @@
 // the empty walk by hand. The radar's pictures (0x654650) are converted
 // since wave 13b (w13u_radar_test pins them); the picture maker they call
 // first (0x6547C0, a pending seam) records the radar and what was set
-// before it ran, and the foundation layout (0x6563B0) is counted.
+// before it ran; the foundation layout after it (0x6563B0, converted in
+// wave 14b) is seen in FoundationTypePixels (at scale 0 one pixel for the
+// 1 x 1 shape).
 #include "w10a_world.h"
 
 #include "radar/radarclass.h"
@@ -84,8 +86,8 @@ int main()
 		self->unknown_1220 = new BSurface(8, 8);
 		return result;
 	});
-	int layouts = 0;
-	Pending::Handler laid(0x6563B0, [&](RadarClass *) { ++layouts; });
+	radar.RadarSizeFactor = 0.0f;
+	radar.FoundationTypePixels[0].AddItem(Point2D{9, 9});
 	radar.unknown_1498 = 0;
 	radar.sub_655990();
 	RadarClass::TrackTable * const table = radar.unknown_1258;
@@ -102,7 +104,7 @@ int main()
 	Check("reset: the map's own visible rectangle given to SetVisibleRect", radar.unknown_1490 == 3
 		&& radar.unknown_1494 == 3 && map.VisibleRect.Width == 4);
 	Check("reset: the pictures made once, after the table and the rectangle", pictures == 1 && setBefore
-		&& tableDuring == table && layouts == 1);
+		&& tableDuring == table && radar.FoundationTypePixels[0].Count == 1 && radar.FoundationTypePixels[0].Items[0].X == 0);
 	Check("reset: the technos still tracked while the pictures were made", trackedDuring);
 	Check("reset: no techno tracked any more", !first.IsRadarTracked && !second.IsRadarTracked);
 

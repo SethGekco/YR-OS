@@ -535,6 +535,10 @@ public:
 	int GetPitch() const override { return GetWidth() * BytesPerPixel; }
 
 	class Buffer Buffer; // +0x14  YRpp: MemoryBuffer Buffer (member named as in YRpp)
+
+	// The voxel renderer's buffer (YRpp's name; 0xB2D928): 256 x 256, one
+	// byte per pixel, over VoxelDraw::Pixels (graphics/voxeldraw.cpp).
+	static BSurface VoxelSurface;
 };
 
 // The DirectDraw surface class (YRpp Surface.h; vtable 0x7E85D4, 38 slots,

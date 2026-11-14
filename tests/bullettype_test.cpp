@@ -1,10 +1,14 @@
 // VERIFIES 0x46C840 (BulletTypeClass::SetScaledSpawnDelay).
 #include "bullettype/bullettypeclass.h"
+#include "rules/rulesclass.h"
 
 #include <cstdio>
 
 int main()
 {
+	// ~BulletTypeClass tells the rules (AbstractClass::AnnounceExpiredPointer).
+	RulesClass rules;
+	RulesClass::Instance = &rules;
 	BulletTypeClass type;
 	type.SetScaledSpawnDelay(42);
 	if (type.ScaledSpawnDelay != 42 || type.WhatAmI() != AbstractType::BulletType) {

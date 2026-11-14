@@ -16,8 +16,9 @@
 // Expected values by hand from the disassembly. Explode's detonations are
 // told apart by their cells: the explosion's weapon radiates (RadLevel 9)
 // and every cell has a radiation site already, so each detonation adds to
-// the site of its cell through the pending RadSiteClass::Add (0x65B530),
-// which the test records; the warhead is a BombDisarm one at a target with
+// the site of its cell through RadSiteClass::Add (0x65B530, converted in
+// wave 14b): with RadDurationMultiple 1 the level left is the level, so a
+// site's RadLevel is 9 for each detonation on its cell; the warhead is a BombDisarm one at a target with
 // no bomb (no other effect) and the bullet does no damage (no explosion).
 #include "w12n_common.h"
 
@@ -52,9 +53,34 @@ WeaponTypeClass * burst = nullptr;
 BulletTypeClass * burstShell = nullptr;
 
 // One radiation site per cell of the world (never deleted), and the cells
-// whose sites were added to, in order.
+// whose sites were added to (in cell order, each as often as it was).
 RadSiteClass * sites = nullptr;
 std::vector<CellStruct> blasts;
+
+// A site with nothing on it yet: a duration of 1 so that Add's level left
+// (RadLevel * RadTimeLeft / RadDuration) is 0.
+void Empty(RadSiteClass & site)
+{
+	site.RadLevel = 0;
+	site.RadDuration = 1;
+	site.RadTimeLeft = 0;
+}
+
+// Reads the detonations off the sites (9 on a site for each) into blasts
+// and empties the sites again.
+void Collect()
+{
+	for (int y = 1; y < World::Side - 1; ++y) {
+		for (int x = 1; x < World::Side - 1; ++x) {
+			RadSiteClass & site = sites[y * World::Side + x];
+			Check("radiation: the weapon's level", site.RadLevel % 9 == 0);
+			for (int i = 0; i < site.RadLevel / 9; ++i) {
+				blasts.push_back(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			}
+			Empty(site);
+		}
+	}
+}
 
 bool InList(DynamicVectorClass<AbstractClass *> const & list, AbstractClass const * object)
 {
@@ -83,6 +109,7 @@ bool SameCoord(CoordStruct const & a, CoordStruct const & b)
 
 bool OnlyBlast(int x, int y)
 {
+	Collect();
 	return blasts.size() == 1 && blasts[0].X == x && blasts[0].Y == y;
 }
 
@@ -326,7 +353,11 @@ void Sites(bool on)
 {
 	for (int y = 1; y < World::Side - 1; ++y) {
 		for (int x = 1; x < World::Side - 1; ++x) {
-			world->At(x, y).RadSite = on ? &sites[y * World::Side + x] : nullptr;
+			RadSiteClass & site = sites[y * World::Side + x];
+			site.BaseCell = CellStruct{static_cast<short>(x), static_cast<short>(y)};
+			site.SetSpread(0);
+			Empty(site);
+			world->At(x, y).RadSite = on ? &site : nullptr;
 		}
 	}
 }
@@ -402,11 +433,15 @@ void TestExplode()
 	type.Cluster = 3;
 	blasts.clear();
 	bullet.Explode(true);
-	Check("cluster 3: three times, the first where it is", blasts.size() == 3 && blasts[0].X == 5 && blasts[0].Y == 5);
+	Collect();
+	// The order is not read off the sites: the first's cell is among them.
+	bool first = false;
 	bool around = true;
 	for (CellStruct const & cell : blasts) {
+		first = first || (cell.X == 5 && cell.Y == 5);
 		around = around && cell.X >= 3 && cell.X <= 7 && cell.Y >= 3 && cell.Y <= 7;
 	}
+	Check("cluster 3: three times, the first where it is", blasts.size() == 3 && first);
 	Check("cluster 3: the others within two cells", around);
 	blasts.clear();
 	bullet.IsAlive = false;
@@ -416,6 +451,7 @@ void TestExplode()
 	type.Cluster = 0;
 	blasts.clear();
 	bullet.Explode(true);
+	Collect();
 	Check("cluster 0: never", blasts.empty());
 
 	// Airburst: once, where it is, whatever was set (no bullets can be
@@ -457,11 +493,7 @@ int main()
 	burst->Projectile = burstShell;
 	burst->Warhead = disarm;
 	sites = new RadSiteClass[World::Side * World::Side];
-	Pending::Handler add(0x65B530, [](RadSiteClass * site, int amount) {
-		int const index = static_cast<int>(site - sites);
-		Check("radiation: the weapon's level", amount == 9);
-		blasts.push_back(CellStruct{static_cast<short>(index % World::Side), static_cast<short>(index / World::Side)});
-	});
+	theWorld.Rules.RadDurationMultiple = 1;
 	TestData();
 	TestLifetime();
 	TestLoad();

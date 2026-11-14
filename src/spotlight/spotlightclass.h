@@ -51,6 +51,11 @@ public:
 	// null test) is passed over. Named by behavior.
 	static void UpdateAll();
 
+	// Draw for every spotlight, the last first (the count is read once).
+	// Deliberate guard: a null entry (the original calls Draw on it) is
+	// passed over.
+	static void DrawAll();
+
 	// (?) Frees the drawing cache: the buffer DrawBuffer (plain operator
 	// delete) and each of the 74 pictures of SurfaceCache (through its
 	// deleting destructor); all become null. Quirk kept: CacheBuilt

@@ -550,3 +550,123 @@ bool UnitClass::TryCrushCell(CellStruct const & cell, bool warn)
 	// call left it; false here.
 	return false;
 }
+
+#include "ground/groundtype.h"
+#include "runtime/structures.h"
+
+namespace {
+
+// A direction of 65536 as one of 256, rounded, as the signed byte the
+// original compares (movsbl): ((raw >> 7) + 1) >> 1, low byte.
+int SignedDirection256(unsigned raw)
+{
+	return static_cast<signed char>(static_cast<unsigned char>((((raw & 0xFFFFu) >> 7) + 1) >> 1));
+}
+
+} // namespace
+
+// gamemd 0x740B60 UnitClass::vt_entry_304(ObjectClass *, CellStruct *)
+int UnitClass::vt_entry_304(ObjectClass * object, CellStruct * cell)
+{
+	// The way to prefer: toward `object` (Direction_Between from this
+	// one's coordinates to the object's), or without one the reverse of
+	// the body's facing (+0x7FFF).
+	unsigned raw = 0;
+	if (object != nullptr) {
+		CoordStruct there;
+		CoordStruct const & to = *object->GetCoords(&there); // slot 18
+		CoordStruct here;
+		CoordStruct const & from = *GetCoords(&here);
+		DirStruct direction;
+		raw = Direction_Between(&direction, from, to)->Raw; // 0x4265B0
+	} else {
+		raw = static_cast<unsigned short>(PrimaryFacing.Current().Raw + 0x7FFF); // +0x388; 0x4C93D0
+	}
+	int const preferred = SignedDirection256(raw);
+
+	// The best score so far; -1 also means none yet (a score of exactly
+	// -1 is replaced by the next one, as in the original).
+	int best = -1;
+	int bestDirection = 0;
+	for (int i = 0; i < 8; ++i) {
+		CellStruct mine;
+		GetMapCoords(&mine); // slot 110
+		CellStruct const offset = Unsorted::AdjacentCell[i & 7]; // 0x89F688
+		CellStruct const neighbour{static_cast<short>(mine.X + offset.X), static_cast<short>(mine.Y + offset.Y)};
+		int score = -128;
+		if (object != nullptr) {
+			// IsCellOccupied (slot 107) with this unit's level, no source
+			// cell and the alternative flag set.
+			int const level = GetCellLevel(); // 0x5F5F00
+			CellClass * const target = MapClass::Instance.GetCellAt(neighbour); // 0x5657A0
+			if (object->IsCellOccupied(target, static_cast<FacingType>(i), level, nullptr, true) == 0) {
+				score = 128;
+			} else {
+				CellStruct at;
+				object->GetMapCoords(&at); // slot 110
+				if (at.X == neighbour.X && at.Y == neighbour.Y) {
+					score = 128;
+				}
+			}
+		} else {
+			CellClass * const target = MapClass::Instance.GetCellAt(neighbour);
+			unsigned const flags = target->OccupationFlags & 0xFFu; // +0x124, the low byte
+			// fcomps with 0.0f (0x7E1748): a NaN counts as equal.
+			float const footCost = GroundType::Array[static_cast<int>(target->Land)].Cost[0]; // +0xEC; 0x89EA40
+			bool const impassable = footCost == 0.0f || footCost != footCost;
+			if (!impassable && (flags & 0xE0u) == 0 && (flags & 0x1Fu) != 0x1Fu) {
+				// The nearest techno to the cell's corner (asked twice).
+				if (target->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr) == nullptr) { // 0x47C3D0
+					score = 128;
+				} else if (Owner->IsAlliedWith(target->FindTechnoNearestTo(Point2D{0, 0}, false, nullptr))) { // +0x21C; 0x4F9A90
+					score = 128;
+				}
+			}
+		}
+		// Less the distance between the directions as signed bytes (not
+		// wrapped around), and 100 more for direction 4.
+		int const direction = SignedDirection256(static_cast<unsigned>(i) << 13);
+		int const away = direction - preferred;
+		score -= away < 0 ? -away : away;
+		if (i == 4) {
+			score -= 100;
+		}
+		if (best == -1 || score > best) {
+			best = score;
+			bestDirection = i;
+		}
+	}
+
+	// The empty cell (0xB1CFB8, never written) and 4 unless a neighbour
+	// scored above zero: then that cell and the direction back from it.
+	static int const Back[8] = {4, 5, 6, 7, 0, 1, 2, 3}; // 0x8458D0
+	*cell = CellStruct{InitialValues::g_b1cfb8, InitialValues::g_b1cfba};
+	int answer = 4;
+	if (best > 0) {
+		CellStruct mine;
+		GetMapCoords(&mine);
+		CellStruct const offset = Unsorted::AdjacentCell[bestDirection & 7];
+		*cell = CellStruct{static_cast<short>(mine.X + offset.X), static_cast<short>(mine.Y + offset.Y)};
+		answer = Back[bestDirection];
+	}
+	if (Type->IsTrain) { // +0x6C4, +0xC94
+		// The body's facing as one of 8, rounded.
+		answer = static_cast<int>(((static_cast<unsigned>(PrimaryFacing.Current().Raw) >> 12) + 1) >> 1) & 7;
+	}
+	return answer;
+}
+
+// gamemd 0x744100 UnitClass::Mission_AreaGuard()
+int UnitClass::Mission_AreaGuard()
+{
+	if (SlaveManager != nullptr // +0x2D8
+		&& RulesClass::Instance->SlaveMinerKickFrameDelay + CurrentMissionStartTime < Unsorted::CurrentFrame // +0x1790; +0xC0
+		&& SlaveManager->ShouldWakeUpNow()) { // 0x6B1020
+		SlaveManager->StartScanning(); // 0x6B0CC0
+		// Rate (minutes) times 900, chopped (0x5B3A00; +0x10; 0x7E27F8;
+		// 0x7C5F00), then 0 to 2 from the scenario's generator (0x65C7E0).
+		int const delay = FPU::Ftol(FPU::Chop_Multiply(GetMissionControl()->Rate, 900.0));
+		return ScenarioClass::Instance->Random.RandomRanged(0, 2) + delay;
+	}
+	return FootClass::Mission_AreaGuard(); // 0x4D6AA0
+}

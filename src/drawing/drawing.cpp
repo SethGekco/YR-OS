@@ -1,6 +1,7 @@
 #include "drawing/drawing.h"
 
 DynamicVectorClass<DirtyAreaStruct> Drawing::DirtyAreas;
+Matrix3D Drawing::VoxelTransformMatrix{}; // 0x887430
 
 bool operator==(DirtyAreaStruct const & left, DirtyAreaStruct const & right)
 {

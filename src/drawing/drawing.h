@@ -1,5 +1,6 @@
 #pragma once
 
+#include "graphics/matrix3d.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
@@ -62,6 +63,12 @@ RectangleStruct * GetTextDimensions(RectangleStruct * result, WideChar const * t
 // (?) The font text is drawn with: BitFont::Instance (0x89C4D0), through
 // the getter the text code calls. Named by behavior.
 BitFont * GetFont();
+
+// YRpp Drawing::VoxelTransformMatrix: the view transform every voxel
+// section's own transform is put through before it is queued
+// (VoxelDraw::AddSection). Set at start-up (the code around 0x52BDDD,
+// not converted); zero until then.
+extern Matrix3D VoxelTransformMatrix; // 0x887430
 
 // (?) The number the palette code asks for before it builds its tables
 // (the int at 0x8205D0, -1 in the executable's data until the display

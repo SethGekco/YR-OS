@@ -129,6 +129,13 @@ public:
 	// gamemd 0x487E70 CellClass::Size() const
 	int Size() const override { return 0x148; }
 
+	// Slot 6 (+0x18), IPersistStream::Save: AbstractClass's part
+	// (Internal_Save), then, with fogged objects, their count and each
+	// one's pointer (four bytes, the saved address); a failed count write
+	// answers its error, a failed pointer write ends the list early but
+	// still answers 0.
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
@@ -925,6 +932,25 @@ public:
 	// while it stands) becomes -1, and the answer is true; false without a
 	// flag. Named by behavior.
 	bool RemoveFlag();
+
+	// (YRpp CollectCrate) The crate on the cell, picked up by `foot`. True
+	// (the object goes on) without a collector, without a crate overlay,
+	// or for a MultiplayPassive house in a multiplayer game. A crate
+	// overlay with CrateTrigger springs the collector's tag (event 0x31)
+	// and marks the scenario's crate as taken; a collector the trigger
+	// killed answers false. The powerup is the OverlayData below 19, else
+	// a weighted draw (Powerups::Weights, the scenario's generator). In a
+	// campaign a crate with OverlayData 0 gives SoloCrateMoney and the
+	// rules' powerup for its overlay (SilverCrate, WoodCrate, WaterCrate);
+	// in a multiplayer game a house with no buildings, more than 1,500
+	// credits and no BaseUnit gets one when bases are on, and powerups the
+	// collector cannot use (or water cannot give) become money. The crate
+	// is removed (and, with crates on, another one placed) and the powerup
+	// runs; the unit powerup answers false when it put a unit down (the
+	// unit, not the collector, has the cell). Then the powerup's animation
+	// (Powerups::Anims) plays 200 leptons above the cell and the answer is
+	// true.
+	bool CollectCrate(FootClass * foot);
 
 	// Stores the X and Y of a lepton position as the cell's map position
 	// without conversion (?). Named by YRpp.

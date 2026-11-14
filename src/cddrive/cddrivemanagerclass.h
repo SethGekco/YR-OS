@@ -17,6 +17,16 @@ public:
 	// and B: are tried the same way. The debug prints are dropped.
 	CDDriveManagerClass();
 
+	// Which disc is in `drive` (0 for A:): 2 (Yuri's Revenge) when the
+	// volume is labelled "YR1" (any case) and "<drive>:\YR1.dsk" opens
+	// (two tries); else -1. While the drive is not ready
+	// (ERROR_NOT_READY, 0x15) the label is asked again until `timeout`
+	// (in SystemTimer steps of 16 ms) has passed since the call; any other
+	// failure, or a timeout of 0, answers -1 at once. YRpp declares it a
+	// member without arguments; the executable takes the drive in ECX and
+	// the timeout in EDX (fastcall) and reads nothing of the object.
+	static int GetCDNumber(int drive, int timeout);
+
 	int Drives[26] = {};   // +0x00
 	int Count = 0;         // +0x68
 	int unknown_6C = 0;    // +0x6C

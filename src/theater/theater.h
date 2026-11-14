@@ -22,4 +22,9 @@ struct Theater
 	static int FindIndex(char const * id);
 
 	static Theater const Array[6]; // 0x7E1B78
+
+	// YRpp Theater::LastTheater (0x822CF8): the theater whose art was last
+	// loaded, -1 before any. The types' LoadTheaterSpecificArt bodies skip
+	// a theater that is already loaded.
+	static int LastTheater;
 };

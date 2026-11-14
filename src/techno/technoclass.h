@@ -36,6 +36,14 @@ class WaveClass;
 struct WeaponStruct;
 class LaserDrawClass;
 class WeaponTypeClass;
+struct Matrix3D;
+struct VoxelCacheStruct;
+struct VoxelStruct;
+template<class T>
+class IndexClass;
+namespace VoxelDraw {
+struct DrawnArea;
+}
 
 // The recoil of a turret or barrel when its weapon fires: compress, hold,
 // recover. Names from YRpp's TechnoClass.h (RecoilData); converted from
@@ -337,6 +345,12 @@ public:
 	// type's ZFudge values and the locomotor's; BuildingClass (0x43E900)
 	// has its own.
 	virtual int GetZAdjustment() const;
+
+	// Slot 188 (+0x2F0): the depth gradient the object is drawn with:
+	// Ground (2). FootClass answers its locomotor's (0x4DB0A0).
+	// gamemd 0x459DA0 TechnoClass::GetZGradient() const
+	virtual int GetZGradient() const { return 2; }
+
 	static int ZAdjustBehindRock; // 0x843124 (?)
 	static int ZAdjustNearSlope;  // 0x843120 (?)
 	static int ZAdjustOnSlope;    // 0x84311C (?)
@@ -490,12 +504,16 @@ public:
 
 	// Slot 241 (+0x3C4), YRpp GreatestThreat: the best target of the kinds
 	// `threat` names (YRpp ThreatType bits) around `coords`, only of the
-	// owner's chosen enemy with `onlyTargetHouseEnemy`; null for none. A
-	// pending seam (TechnoClass's body 0x6F8DF0 is 4,031 bytes and calls
-	// 0x6F7CA0, 0x6F8960 and 0x6F8C10); the overrides FootClass
-	// (0x4D9920), UnitClass (0x743190), InfantryClass (0x51E140) and
-	// BuildingClass (0x445F00) are converted.
+	// owner's chosen enemy with `onlyTargetHouseEnemy`; null for none.
+	// With neither bit 0 nor bit 1 every techno on the ground (and, with
+	// bit 2, every aircraft) is weighed (CanAutoTargetObject); else the
+	// cells ring by ring out to the guard range (bit 0: GetGuardRange(0),
+	// bit 1: 1, 2 on patrol) or the weapons' reach (TryAutoTargetObject),
+	// the aircraft near them from AircraftTrackerClass with bit 2; with no
+	// target a wall worth shooting (WallTargetMargin) comes back as its
+	// cell. Counts its calls in GreatestThreatCalls.
 	virtual AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy);
+	static int GreatestThreatCalls; // 0xA8EC34 (?)
 
 	// YRpp CanAutoTargetObject, GreatestThreat's test of one object: whether
 	// `target` may be picked by a scan for the kinds `threat` names (YRpp
@@ -1527,6 +1545,49 @@ public:
 	// ArrayIndex); anything else is.
 	virtual bool IsClearlyVisibleTo(HouseClass * house) const;
 
+	// Slot 273 (+0x444), YRpp DrawVoxel: draws `voxel` (frame `frame` of
+	// its motion data, by `matrix`) at `location`, cut to `bounds`, on
+	// DSurface::Temp. The flags as DrawObject's (slot 26's darkening, here
+	// with Flat and Warp for a Ripple; nothing for Hidden; `removeFlags`
+	// set skips them), warping (not for a TerrainPalette unit) and the
+	// disguise blink (slot 271, not for a TerrainPalette unit), then Alpha,
+	// less `removeFlags`. Brightness: slot 281 on `intensity`, then the
+	// Iron Curtain and airstrike tints as DrawObject's. With a key (not
+	// -1), a cache and a type whose DisableVoxelCache is off, the
+	// picture cached under the key is drawn when there is one; otherwise,
+	// with a body and motion data, the voxels are drawn and blitted
+	// (RenderVoxel) and, with a key, the picture is stored in
+	// VoxelCachePool::Instance under it; when the pool is full every
+	// type's caches are dropped (ObjectTypeClass::DestroyVoxelCaches) and
+	// the picture stored again (null kept when that fails too). A unit's
+	// picture grows UnitClass::TerrainPaletteArea.
+	virtual void DrawVoxel(VoxelStruct const & voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
+		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint,
+		unsigned removeFlags);
+
+	// (?) DrawVoxel's drawing: lit by Unsorted::VoxelLightSource (with
+	// highlights, through `matrix`), every section of the body queued by
+	// its motion transform of `frame` (modulo the frame count; `matrix`
+	// alone without motion data) under `matrix` and
+	// Drawing::VoxelTransformMatrix, drawn into the voxel buffer (depth
+	// tested for a UseBuffer type) and blitted onto DSurface::Temp at
+	// `location` moved by the buffer's offset, through the plain blitter
+	// for `flags` (warping and the disguise blink added, ZRemap taken off;
+	// the warp phase as the blit's last word with Warp) of the
+	// TerrainPalette palette for such a unit, else GetRemapColour (slot
+	// 121), at slots 187 and 188's depth. A sinking object is cut at the
+	// line its first such picture ended on. Answers the area drawn.
+	// Named by behavior.
+	VoxelDraw::DrawnArea RenderVoxel(VoxelStruct const & voxel, Matrix3D const * matrix, Point2D const * location,
+		RectangleStruct const * bounds, unsigned frame, unsigned flags, int brightness, int tint);
+
+	// (?) Draws a cached voxel picture at `location` (moved by its
+	// offset), cut to `bounds`, through the run-length blitter for `flags`
+	// (ZRemap taken off) of RenderVoxel's palette; a unit's picture grows
+	// UnitClass::TerrainPaletteArea. Named by behavior.
+	void DrawCachedVoxel(VoxelCacheStruct const * entry, Point2D const * location, RectangleStruct const * bounds,
+		unsigned flags, int brightness, int tint) const;
+
 	// (?) Whether the object is close enough to `target` for an attack
 	// it starts by itself: with a NeverUse weapon in the slot
 	// GetSecondaryWeaponIndex names (slot 250) that weapon must reach
@@ -1792,6 +1853,21 @@ public:
 	// ground loses its destination and is marked IsLetGoByLocomotor.
 	// `setTarget` also clears this object's own target afterwards.
 	void ReleaseLocomotor(bool setTarget);
+
+	// The locomotor weapon of this object takes `target` over (YRpp's
+	// name): its spawns are killed, a naval parasite inside it lets go; a
+	// harvester whose locomotor rides on another one (and that nobody
+	// holds) is given that one back, or stopped when the ride cannot end
+	// yet. Otherwise the target's locomotor lets go of its cells and stops
+	// on no track, the target guards, and a new locomotor of `clsid` is
+	// made for it; when that one rides piggyback, the target's locomotor
+	// goes underneath it, this object lets go of what it held (and the
+	// target of what it held), the two are linked (LocomotorTarget,
+	// LocomotorSource), the target heads for this object, is deselected,
+	// leaves its team, is marked IsAttackedByLocomotor, tells its links
+	// it goes (a building's) and guards; a computer's target that is no
+	// harvester and whose country is not MultiplayPassive hunts next.
+	void ImbueLocomotor(FootClass * target, ClassID clsid);
 
 	// (?) The type's HasMultipleTurrets; Ghidra's FUN_0070DC60, named by
 	// behavior.
@@ -2153,7 +2229,9 @@ public:
 	bool Uncrushable = false;                              // +0x2A4  DeployedCrushable logic sets it
 	FootClass * DirectRockerLinkedUnit = nullptr;          // +0x2A8
 	FootClass * LocomotorTarget = nullptr;                 // +0x2AC
-	FootClass * LocomotorSource = nullptr;                 // +0x2B0
+	// YRpp declares a FootClass; ImbueLocomotor stores the techno that
+	// holds this one, whatever it is.
+	TechnoClass * LocomotorSource = nullptr;               // +0x2B0
 	AbstractClass * Target = nullptr;                      // +0x2B4
 	AbstractClass * LastTarget = nullptr;                  // +0x2B8
 	CaptureManagerClass * CaptureManager = nullptr;        // +0x2BC
@@ -2195,7 +2273,10 @@ public:
 	int CurrentBurstIndex = 0;                             // +0x3B8
 	CDTimerClass TargetLaserTimer;                         // +0x3BC
 	short unknown_short_3C8 = 0;                           // +0x3C8
-	unsigned short unknown_3CA = 0;                        // +0x3CA
+	// (?) The map pixel row a sinking object's voxel pictures are cut at
+	// (RenderVoxel sets it from the first one drawn while sinking; 0 for
+	// none). Named by behavior.
+	short SinkClipLine = 0;                                // +0x3CA
 	bool CountedAsOwned = false;                           // +0x3CC
 	bool IsSinking = false;                                // +0x3CD
 	bool WasSinkingAlready = false;                        // +0x3CE

@@ -53,6 +53,12 @@ public:
 	// RadDurationMultiple frames, with the whole time still left.
 	void SetRadLevel(int level);
 
+	// YRpp Add: more radiation on a working site. What is left of the
+	// level (RadLevel * RadTimeLeft / RadDuration on the x87, truncated) is
+	// taken off the cells (Deactivate), `amount` added to it, the duration
+	// started afresh for the new level and the site activated again.
+	void Add(int amount);
+
 	// The level scaled by the time left: RadTimeLeft * RadLevel / RadDuration
 	// (integer division), 0 when there is no duration.
 	int GetRadLevel() const;

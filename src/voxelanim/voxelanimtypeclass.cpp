@@ -3,7 +3,9 @@
 #include "animtype/animtypeclass.h"
 #include "object/pointerexpirednotification.h"
 #include "particle/particlesystemtypeclass.h"
+#include "platform/stricmp.h"
 #include "runtime/crc.h"
+#include "runtime/gamenew.h"
 #include "types/warheadtypeclass.h"
 
 DynamicVectorClass<VoxelAnimTypeClass *> VoxelAnimTypeClass::Array; // 0xA8EB28
@@ -193,3 +195,19 @@ template VoxelAnimTypeClass const * VectorClass<VoxelAnimTypeClass const *>::Get
 // 14a; the body of 0x477BE0 again, its vtable 0x7F0D5C).
 // gamemd 0x67C310 VectorClass<VoxelAnimTypeClass const *>::VectorClass(int, VoxelAnimTypeClass const * *)
 template VectorClass<VoxelAnimTypeClass const *>::VectorClass(int, VoxelAnimTypeClass const * *);
+
+// gamemd 0x74B960 VoxelAnimTypeClass::FindOrAllocate(char const *)
+VoxelAnimTypeClass * VoxelAnimTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8EB38, read anew each time
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0xA8EB2C; +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<VoxelAnimTypeClass>(name); // 0x308 bytes; 0x74AD80
+}

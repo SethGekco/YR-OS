@@ -28,6 +28,14 @@ public:
 	// stack held). Loading fills Image: the original is not const.
 	SHPStruct * GetImage() const override;
 
+	// Slot 40 (+0xA0), new in this class (YRpp's name): frame `frame` of
+	// the picture (GetImage, slot 39) drawn on DSurface::Temp through the
+	// theater palette (x_PAL), centred at `point` moved by the corner of
+	// DSurface::ViewBounds and by (30, 15), within `bounds`: flags 0x600,
+	// brightness 1000, nothing else (CC_Draw_Shape). The executable's
+	// parameters are not const.
+	virtual void Draw(Point2D const * point, RectangleStruct const * bounds, int frame) const;
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {5AF2CE79-0634-11D2-ACA4-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;
@@ -67,6 +75,13 @@ public:
 	// a null `id`. The count is read again each time round. The
 	// executable takes `id` in ECX.
 	static int FindIndex(char const * id);
+
+	// The type whose ID is `name` (the executable's case-insensitive
+	// compare, the ID first), made when there is none (a new
+	// OverlayTypeClass, which adds itself to Array); null for "<none>" and
+	// "none", or when the allocation fails. The executable takes `name` in
+	// ECX.
+	static OverlayTypeClass * FindOrAllocate(char const * name);
 
 	// Slot 32 (+0x80): makes an overlay of this type at `mapCoords` for no
 	// house (owner index -1; `owner` is not used): always true (the
@@ -124,4 +139,24 @@ public:
 	// RulesClass::Instance) and leaves Array; then ObjectTypeClass's
 	// destructor.
 	~OverlayTypeClass() override;
+
+	// Slot 5 (+0x14), IPersistStream: ObjectTypeClass's part
+	// (ObjectTypeClass::Load); on success the voxels and the theater shape
+	// are loaded again (LoadVoxel, LoadTheaterImage), CellAnim is handed to
+	// the swizzle manager and, unless ImageLoaded (+0x2AF; the picture is
+	// then demand-loaded by GetImage), a type with no Image gets its shape
+	// from the mix files (MixFileClass::Retrieve as a shape): ImageFile and
+	// the theater's extension for a Theater type, otherwise ImageFile +
+	// ".SHP" with the theater's letter (ImageName_SetTheaterLetter). 0 on
+	// success, else ObjectTypeClass's failure.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): ObjectTypeClass::Save; any success is 0.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: ObjectTypeClass's image and the keys from +0x294
+	// to +0x2B8 at their offsets, CellAnim as the four bytes a saved game
+	// holds (see AbstractClass::Pack_Image).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 };

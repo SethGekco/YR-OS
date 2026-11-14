@@ -71,6 +71,72 @@ void AlphaShapeClass::ComputeCRC(CRCEngine & crc) const
 	crc(Rect.Height);
 }
 
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x421730 AlphaShapeClass::~AlphaShapeClass() (deleting)
+AlphaShapeClass::~AlphaShapeClass()
+{
+	// DynamicVectorClass::RemoveItem inlined after each search (slot 4).
+	AlphaShapeClass * const self = this;
+	int index = Array.FindItemIndex(self); // 0x88A0F0
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidObject.Array; // 0xB0F720
+	index = listeners.FindItemIndex(this);
+	if (index != -1 && index < listeners.Count) {
+		listeners.RemoveItem(index);
+	}
+	// AbstractClass's destructor body (0x4101F0) follows.
+}
+
+// gamemd 0x420DE0 AlphaShapeClass::Load(IStream *)
+long AlphaShapeClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) sets the vtables only.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&AttachedTo)); // 0x6CF240, +0x24
+	AlphaImage = nullptr; // +0x38
+	return result;
+}
+
+// gamemd 0x420E40 AlphaShapeClass::Save(IStream *, int)
+long AlphaShapeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	return static_cast<int>(result) < 0 ? result : 0;
+}
+
+void AlphaShapeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(AttachedTo));
+	Put32(image, 0x28, static_cast<unsigned>(Rect.X));
+	Put32(image, 0x2C, static_cast<unsigned>(Rect.Y));
+	Put32(image, 0x30, static_cast<unsigned>(Rect.Width));
+	Put32(image, 0x34, static_cast<unsigned>(Rect.Height));
+	Put32(image, 0x38, IdOf(AlphaImage));
+	image[0x3C] = IsObjectGone ? 1 : 0;
+}
+
+void AlphaShapeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	AttachedTo = FromId<ObjectClass>(Get32(image, 0x24));
+	Rect.X = static_cast<int>(Get32(image, 0x28));
+	Rect.Y = static_cast<int>(Get32(image, 0x2C));
+	Rect.Width = static_cast<int>(Get32(image, 0x30));
+	Rect.Height = static_cast<int>(Get32(image, 0x34));
+	AlphaImage = FromId<SHPStruct>(Get32(image, 0x38));
+	IsObjectGone = image[0x3C] != 0;
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for AlphaShapeClass *: each is a

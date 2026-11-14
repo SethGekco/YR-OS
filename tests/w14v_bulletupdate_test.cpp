@@ -4,7 +4,7 @@
 // and the trailer, the flight of a type that does not home (gravity, the
 // ground and its slope, a bridge deck, a wall, the target's cell, the map's
 // edge, too slow, Vertical, Dropping), the flight of a homing type (through
-// the pending homing step 0x5B20F0, which the test scripts), the arrival
+// the homing step HomingFlightStep, 0x5B20F0), the arrival
 // (BulletData::Approach, the jump to the target, a jump-jet firer) and the
 // NUKE warhead's wait for its NUKEBALL animation.
 //
@@ -14,18 +14,28 @@
 // comparisons far from their limits. Detonations are told apart by their
 // cells as in w14v_bullet_test: the weapon radiates (RadLevel 9) and every
 // cell already has a radiation site, so each detonation adds to the site of
-// its cell through the pending RadSiteClass::Add (0x65B530), which the test
-// records; the warheads do nothing else and the bullets no damage.
+// its cell through RadSiteClass::Add (0x65B530, converted in wave 14b): with
+// RadDurationMultiple 1 a site's RadLevel is 9 for each detonation on its
+// cell, which the test reads off the sites; the warheads do nothing else
+// and the bullets no damage.
+//
+// The homing step (0x5B20F0, converted in wave 14b and verified by
+// tests/w14m_homing_test.cpp) is not scripted: what it was given is read
+// off its outcome. The test runs it again as a twin on copies of the
+// arguments worked out by hand (on the same map, after the frame) and
+// compares the projectile's position and velocity with the twin's; where an
+// argument is to be told apart, the twin given another value differs.
 #include "w12n_common.h"
 
 #include "bullet/bulletclass.h"
+#include "bullet/bulletmath.h"
 #include "bullettype/bullettypeclass.h"
 #include "game/initialvalues.h"
 #include "lighting/lightsourceclass.h"
 #include "object/pointerexpirednotification.h"
 #include "radar/radareventclass.h"
 #include "radsite/radsiteclass.h"
-#include "runtime/pending.h"
+#include "runtime/homingstep.h"
 #include "super/nukeflash.h"
 #include "types/warheadtypeclass.h"
 #include "types/weapontypeclass.h"
@@ -50,27 +60,69 @@ AnimTypeClass * trail = nullptr;
 AnimTypeClass * nukeball = nullptr;
 
 // One radiation site per cell of the world (never deleted), and the cells
-// whose sites were added to, in order.
+// whose sites were added to (in cell order, each as often as it was).
 RadSiteClass * sites = nullptr;
 std::vector<CellStruct> blasts;
 
-// What the homing step (0x5B20F0) was given and is to do: it moves the
-// position by Move and answers Reach.
-struct HomingStep
+// A site with nothing on it yet: a duration of 1 so that Add's level left
+// (RadLevel * RadTimeLeft / RadDuration) is 0.
+void Empty(RadSiteClass & site)
 {
-	int Calls = 0;
-	CoordStruct Coord{};
-	Vector3D<double> Velocity{0.0, 0.0, 0.0};
-	CoordStruct Aim{};
-	unsigned short Raw = 0xFFFF;
-	unsigned short Padding = 0xFFFF;
+	site.RadLevel = 0;
+	site.RadDuration = 1;
+	site.RadTimeLeft = 0;
+}
+
+// Reads the detonations off the sites (9 on a site for each) into blasts
+// and empties the sites again.
+void Collect()
+{
+	for (int y = 1; y < World::Side - 1; ++y) {
+		for (int x = 1; x < World::Side - 1; ++x) {
+			RadSiteClass & site = sites[y * World::Side + x];
+			Check("radiation: the weapon's level", site.RadLevel % 9 == 0);
+			for (int i = 0; i < site.RadLevel / 9; ++i) {
+				blasts.push_back(CellStruct{static_cast<short>(x), static_cast<short>(y)});
+			}
+			Empty(site);
+		}
+	}
+}
+
+// No detonation since blasts was cleared.
+bool NoBlast()
+{
+	Collect();
+	return blasts.empty();
+}
+
+// What the homing step (HomingFlightStep, 0x5B20F0) makes of the given
+// arguments, run on copies: the position, the velocity and the answer.
+struct Stepped
+{
+	CoordStruct Coord;
+	Vector3D<double> Velocity;
+	int Reach;
+};
+
+struct Flags
+{
 	bool AtAircraft = false;
 	bool Airburst = false;
 	bool VeryHigh = false;
 	bool Level = false;
-	CoordStruct Move{};
-	int Reach = 100;
-} homing;
+};
+
+Stepped Twin(CoordStruct coord, Vector3D<double> velocity, CoordStruct const & aim, unsigned short raw,
+	Flags const & flags = Flags{})
+{
+	DirStruct turn;
+	turn.Raw = raw;
+	turn.Padding = 0;
+	int const reach = HomingFlightStep(&coord, &velocity, &aim, &turn, flags.AtAircraft, flags.Airburst,
+		flags.VeryHigh, flags.Level);
+	return Stepped{coord, velocity, reach};
+}
 
 // The projectile's height is ObjectClass's (0x5F5F40, the slot the
 // executable's bullet keeps): its Z over the ground.
@@ -91,6 +143,7 @@ bool SameVelocity(Vector3D<double> const & v, double x, double y, double z)
 
 bool OnlyBlast(int x, int y)
 {
+	Collect();
 	return blasts.size() == 1 && blasts[0].X == x && blasts[0].Y == y;
 }
 
@@ -164,7 +217,6 @@ struct Scene
 		world->Rules.MissileSafetyAltitude = 500;
 		Unsorted::CurrentFrame = 300;
 		blasts.clear();
-		homing = HomingStep{};
 	}
 	~Scene()
 	{
@@ -185,7 +237,7 @@ void TestDeadAndWaiting()
 	bullet.IsAlive = false;
 	bullet.Update();
 	Check("dead: not moved", SameCoord(bullet.Location, Centre(5, 5, 500)) && bullet.Marks == 0);
-	Check("dead: nothing noted", Cell(bullet.LastMapCoords, -1, -1) && bullet.UnInits == 0 && blasts.empty());
+	Check("dead: nothing noted", Cell(bullet.LastMapCoords, -1, -1) && bullet.UnInits == 0 && NoBlast());
 
 	// Waiting for its follow-up animation: nothing at all while it is there.
 	bullet.IsAlive = true;
@@ -195,7 +247,7 @@ void TestDeadAndWaiting()
 	PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(&bullet);
 	bullet.Update();
 	Check("waiting: not moved, nothing noted", SameCoord(bullet.Location, Centre(5, 5, 500)) && bullet.Marks == 0
-		&& Cell(bullet.LastMapCoords, -1, -1) && bullet.UnInits == 0 && blasts.empty());
+		&& Cell(bullet.LastMapCoords, -1, -1) && bullet.UnInits == 0 && NoBlast());
 	Check("waiting: still waiting", bullet.SpawnNextAnim
 		&& InList(PointerExpiredNotification::NotifyInvalidAnim.Array, &bullet));
 
@@ -236,7 +288,7 @@ void TestCruise()
 	Check("cruise: the velocity keeps gravity", SameVelocity(bullet.Velocity, 16.0, 0.0, -6.0));
 	Check("cruise: marked changed once", bullet.Marks == 1 && bullet.LastMark == MarkType::Change);
 	Check("cruise: its cell noted", Cell(bullet.LastMapCoords, 5, 5));
-	Check("cruise: still flying", bullet.UnInits == 0 && bullet.IsAlive && blasts.empty());
+	Check("cruise: still flying", bullet.UnInits == 0 && bullet.IsAlive && NoBlast());
 	Check("cruise: the shape frame past AnimHigh back to AnimLow, the count to AnimRate",
 		bullet.AnimFrame == 2 && bullet.AnimRateCounter == 3);
 	Check("cruise: Degenerates, health 9 to 8", bullet.Health == 8);
@@ -320,7 +372,7 @@ void TestGround()
 		bullet.Owner = &firer;
 		bullet.Update();
 		Check("firer's, ground: flies on under it", SameCoord(bullet.Location, CoordStruct{1424, 1408, -4})
-			&& SameVelocity(bullet.Velocity, 16.0, 0.0, -8.0) && bullet.UnInits == 0 && blasts.empty());
+			&& SameVelocity(bullet.Velocity, 16.0, 0.0, -8.0) && bullet.UnInits == 0 && NoBlast());
 		bullet.Owner = nullptr;
 	}
 	{
@@ -404,7 +456,7 @@ void TestBridgeAndWall()
 		bullet.Owner = &firer;
 		bullet.Update();
 		Check("firer's, wall: flies on", SameCoord(bullet.Location, CoordStruct{1544, 1408, 94})
-			&& SameVelocity(bullet.Velocity, 16.0, 0.0, -6.0) && bullet.UnInits == 0 && blasts.empty());
+			&& SameVelocity(bullet.Velocity, 16.0, 0.0, -6.0) && bullet.UnInits == 0 && NoBlast());
 		bullet.Owner = nullptr;
 	}
 }
@@ -468,7 +520,7 @@ void TestTargetCell()
 		Ready(bullet, type, Centre(5, 5, 208), Vector3D<double>{16.0, 0.0, 0.0});
 		bullet.TargetCoords = Centre(5, 5);
 		bullet.Update();
-		Check("target cell, two levels up: flies on", bullet.UnInits == 0 && blasts.empty()
+		Check("target cell, two levels up: flies on", bullet.UnInits == 0 && NoBlast()
 			&& SameCoord(bullet.Location, CoordStruct{1424, 1408, 202}));
 	}
 }
@@ -542,7 +594,7 @@ void TestApproach()
 		Ready(bullet, type, Centre(5, 5, 500), Vector3D<double>{16.0, 0.0, 0.0});
 		bullet.Data.Location = CoordStruct{2432, 1408, 494};
 		bullet.Update();
-		Check("not ranged: flies on", bullet.UnInits == 0 && blasts.empty());
+		Check("not ranged: flies on", bullet.UnInits == 0 && NoBlast());
 		CheckIs("not ranged: no distance noted", bullet.Data.Distance, 0);
 		// Ranged: noted (half of 1008).
 		type.Ranged = true;
@@ -563,7 +615,7 @@ void TestEdgeAndSlow()
 		Ready(bullet, type, Centre(3, 2, 500), Vector3D<double>{-200.0, 0.0, 0.0});
 		bullet.Update();
 		Check("off the map: removed", bullet.UnInits == 1 && !bullet.IsAlive && bullet.Marks == 1);
-		Check("off the map: no detonation", blasts.empty());
+		Check("off the map: no detonation", NoBlast());
 		Check("off the map: not moved", SameCoord(bullet.Location, Centre(3, 2, 500)));
 		Check("off the map: the velocity kept", SameVelocity(bullet.Velocity, -200.0, 0.0, 0.0));
 		Check("off the map: its own cell noted", Cell(bullet.LastMapCoords, 3, 2));
@@ -586,7 +638,7 @@ void TestEdgeAndSlow()
 		Round bullet;
 		Ready(bullet, type, Centre(5, 5, 16), Vector3D<double>{4.0, 0.0, 6.0});
 		bullet.Update();
-		Check("slow, 16 high: flies on", bullet.UnInits == 0 && blasts.empty());
+		Check("slow, 16 high: flies on", bullet.UnInits == 0 && NoBlast());
 	}
 }
 
@@ -604,7 +656,7 @@ void TestVertical()
 	bullet.Update();
 	Check("vertical: up by 20", SameCoord(bullet.Location, Centre(5, 5, 120)));
 	Check("vertical: the velocity sped up", SameVelocity(bullet.Velocity, 0.0, 0.0, 20.0));
-	Check("vertical: flies on", bullet.UnInits == 0 && blasts.empty() && Cell(bullet.LastMapCoords, 5, 5));
+	Check("vertical: flies on", bullet.UnInits == 0 && NoBlast() && Cell(bullet.LastMapCoords, 5, 5));
 
 	// Above DetonationAltitude: 990 + 20 = 1010 goes off.
 	Round high;
@@ -625,13 +677,24 @@ BulletTypeClass & HomingType()
 	return type;
 }
 
+bool SameVelocity(Vector3D<double> const & a, Vector3D<double> const & b)
+{
+	return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+}
+
+bool AsTwin(Round const & bullet, Stepped const & twin)
+{
+	return SameCoord(bullet.Location, twin.Coord) && SameVelocity(bullet.Velocity, twin.Velocity);
+}
+
 void TestHoming()
 {
 	{
 		// Speed 256 (40 or more) frees the course. The cycle at 0: the turn
 		// is ROT * (1 + MissileROTVar) = 15, in the high byte; 512 from the
-		// aim (not within 256), not scaled. The step moves it 256 nearer:
-		// 256 of progress, the first of 60 frames.
+		// aim (not within 256), not scaled. The step moves it by the
+		// velocity, 256 nearer: 256 of progress, the first of 60 frames.
+		// The target straight ahead: the velocity stays as it was.
 		Scene scene;
 		FakeObject target;
 		Put(target, Centre(7, 5, 300));
@@ -643,144 +706,218 @@ void TestHoming()
 		bullet.Data.Location = Centre(7, 5, 300);
 		bullet.Data.Distance = 300;
 		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
-		homing.Move = CoordStruct{256, 0, 0};
-		homing.Reach = 200;
 		bullet.Update();
-		CheckIs("homing: one step", homing.Calls, 1);
-		Check("homing: the step from where it was, at the target's aim point",
-			SameCoord(homing.Coord, Centre(5, 5, 300)) && SameCoord(homing.Aim, Centre(7, 5, 300)));
-		Check("homing: the velocity given unchanged", SameVelocity(homing.Velocity, 256.0, 0.0, 0.0));
-		CheckIs("homing: the turn 15 in the high byte", homing.Raw, 0x0F00);
-		CheckIs("homing: the other half 0", homing.Padding, 0);
-		Check("homing: no flags", !homing.AtAircraft && !homing.Airburst && !homing.VeryHigh && !homing.Level);
+		Stepped const twin = Twin(Centre(5, 5, 300), Vector3D<double>{256.0, 0.0, 0.0}, Centre(7, 5, 300), 0x0F00);
+		Check("homing: as the step from where it was, the velocity unchanged, at the target's aim point",
+			AsTwin(bullet, twin));
 		Check("homing: the course freed", !bullet.CourseLock);
 		Check("homing: 256 of progress, one frame counted", bullet.unknown_118 == 1 && bullet.unknown_120 == 256.0);
 		Check("homing: moved", SameCoord(bullet.Location, Centre(6, 5, 300)));
-		Check("homing: flies on", bullet.UnInits == 0 && blasts.empty() && Cell(bullet.LastMapCoords, 6, 5));
+		Check("homing: flies on", bullet.UnInits == 0 && NoBlast() && Cell(bullet.LastMapCoords, 6, 5));
 		CheckIs("homing: the place 256 away, half noted", bullet.Data.Distance, 128);
 	}
 	{
+		// The target off to the side (7, 7): the heading turns by the whole
+		// turn, 15 in the high byte (not 14 or 16).
+		Scene scene;
+		FakeObject target;
+		Put(target, Centre(7, 7, 300));
+		BulletTypeClass & type = HomingType();
+		Round bullet;
+		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{256.0, 0.0, 0.0});
+		bullet.Speed = 256;
+		bullet.Target = &target;
+		bullet.Data.Location = Centre(7, 7, 300);
+		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
+		bullet.Update();
+		CoordStruct const from = Centre(5, 5, 300);
+		Vector3D<double> const given{256.0, 0.0, 0.0};
+		Stepped const twin = Twin(from, given, Centre(7, 7, 300), 0x0F00);
+		Check("homing, aside: the turn 15", AsTwin(bullet, twin));
+		Check("homing, aside: turned", !SameVelocity(twin.Velocity, given));
+		Stepped const fourteen = Twin(from, given, Centre(7, 7, 300), 0x0E00);
+		Stepped const sixteen = Twin(from, given, Centre(7, 7, 300), 0x1000);
+		Check("homing, aside: not 14 or 16", !SameVelocity(bullet.Velocity, fourteen.Velocity)
+			&& !SameVelocity(bullet.Velocity, sixteen.Velocity));
+		Check("homing, aside: flies on", bullet.UnInits == 0 && NoBlast());
+	}
+	{
 		// An aircraft 128 away (within 256): the turn half again, 22. The
-		// step answers 10, under half the speed (32): it goes off over the
-		// aim and is put there. 128 of progress after 60 frames: the sum
-		// (0 decayed, plus 128) is not under 60.
+		// step moves it 96 and answers 32, not over half the speed (48):
+		// it goes off over the aim and is put there. 128 of progress after
+		// 60 frames: the sum (0 decayed, plus 128) is not under 60.
 		Scene scene;
 		FakeObject plane(AbstractType::Aircraft);
 		Put(plane, CoordStruct{1536, 1408, 300});
 		BulletTypeClass & type = HomingType();
 		Round bullet;
-		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0});
-		bullet.Speed = 64;
+		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{96.0, 0.0, 0.0});
+		bullet.Speed = 96;
 		bullet.Target = &plane;
 		bullet.Data.Location = CoordStruct{1536, 1408, 300};
 		bullet.Data.Distance = 300;
 		bullet.unknown_118 = 60;
 		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
-		homing.Move = CoordStruct{64, 0, 0};
-		homing.Reach = 10;
 		bullet.Update();
-		CheckIs("homing, near: the turn 22", homing.Raw, 0x1600);
-		Check("homing, near: an aircraft", homing.AtAircraft);
+		Flags aircraft;
+		aircraft.AtAircraft = true;
+		Stepped const twin = Twin(Centre(5, 5, 300), Vector3D<double>{96.0, 0.0, 0.0}, CoordStruct{1536, 1408, 300},
+			0x1600, aircraft);
+		CheckIs("homing, near: the step's answer 32", twin.Reach, 32);
+		Check("homing, near: the velocity as the step left it", SameVelocity(bullet.Velocity, twin.Velocity));
 		Check("homing, near: put on the aim", SameCoord(bullet.Location, CoordStruct{1536, 1408, 300}));
 		Check("homing, near: goes off there", OnlyBlast(6, 5) && bullet.UnInits == 1);
 		Check("homing, near: 128 summed after 60 frames", bullet.unknown_118 == 60 && bullet.unknown_120 == 128.0);
 	}
 	{
-		// No progress after 60 frames: 30 decayed by 1/60 (29.5) is under
-		// 60: it goes off where it is.
+		// An aircraft far off (8 cells): the step does not keep the
+		// height over the ground as it does for any other target.
+		Scene scene;
+		FakeObject plane(AbstractType::Aircraft);
+		Put(plane, Centre(10, 5, 300));
+		BulletTypeClass & type = HomingType();
+		Round bullet;
+		Ready(bullet, type, Centre(2, 5, 300), Vector3D<double>{64.0, 0.0, 0.0});
+		bullet.Speed = 64;
+		bullet.Target = &plane;
+		bullet.Data.Location = Centre(10, 5, 300);
+		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
+		bullet.Update();
+		Flags aircraft;
+		aircraft.AtAircraft = true;
+		CoordStruct const from = Centre(2, 5, 300);
+		Vector3D<double> const given{64.0, 0.0, 0.0};
+		Check("homing, far aircraft: told to the step", AsTwin(bullet, Twin(from, given, Centre(10, 5, 300), 0x0F00,
+			aircraft)));
+		Check("homing, far aircraft: not as for another target",
+			!AsTwin(bullet, Twin(from, given, Centre(10, 5, 300), 0x0F00)));
+		Check("homing, far aircraft: flies on", bullet.UnInits == 0 && NoBlast());
+	}
+	{
+		// No progress after 60 frames: the target 4 cells off to the side,
+		// the bullet moved 64 across before it turns (2 farther). 30
+		// decayed by 1/60 (29.5) less 2 is under 60 (and not below 0): it
+		// goes off where the step left it.
 		Scene scene;
 		FakeObject target;
-		Put(target, Centre(8, 5, 300));
+		Put(target, Centre(5, 9, 300));
 		BulletTypeClass & type = HomingType();
 		Round bullet;
 		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0});
 		bullet.Speed = 64;
 		bullet.Target = &target;
-		bullet.Data.Location = Centre(8, 5, 300);
+		bullet.Data.Location = Centre(5, 9, 300);
 		bullet.unknown_118 = 60;
 		bullet.unknown_120 = 30.0;
+		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
 		bullet.Update();
-		Check("homing, stalled: the sum decayed to 29.5", bullet.unknown_120 > 29.49 && bullet.unknown_120 < 29.51);
-		Check("homing, stalled: goes off where it is", OnlyBlast(5, 5) && bullet.UnInits == 1
-			&& SameCoord(bullet.Location, Centre(5, 5, 300)));
+		CoordStruct const from = Centre(5, 5, 300);
+		CoordStruct const aim = Centre(5, 9, 300);
+		Stepped const twin = Twin(from, Vector3D<double>{64.0, 0.0, 0.0}, aim, 0x0F00);
+		int const progress = BulletMath::Distance(from.Z - aim.Z, from.Y - aim.Y, from.X - aim.X)
+			- BulletMath::Distance(twin.Coord.Z - aim.Z, twin.Coord.Y - aim.Y, twin.Coord.X - aim.X);
+		CheckIs("homing, stalled: 2 farther", progress, -2);
+		Check("homing, stalled: the sum decayed to 29.5, plus the progress",
+			bullet.unknown_120 > 29.49 + progress && bullet.unknown_120 < 29.51 + progress);
+		Check("homing, stalled: goes off where the step left it", OnlyBlast(5, 5) && bullet.UnInits == 1
+			&& SameCoord(bullet.Location, twin.Coord));
 	}
 	{
-		// A VeryHigh type does not stall out.
+		// A VeryHigh type does not stall out (the same 2 farther).
+		// The step is told: 1,017 across after the move is far off for
+		// another type (more than 0x300; 288 over three levels, it comes
+		// down 18) but not for a VeryHigh one (0x600).
 		Scene scene;
 		FakeObject target;
-		Put(target, Centre(8, 5, 300));
+		Put(target, Centre(5, 9, 600));
 		BulletTypeClass & type = HomingType();
 		type.VeryHigh = true;
 		Round bullet;
-		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0});
+		Ready(bullet, type, Centre(5, 5, 600), Vector3D<double>{64.0, 0.0, 0.0});
 		bullet.Speed = 64;
 		bullet.Target = &target;
-		bullet.Data.Location = Centre(8, 5, 300);
+		bullet.Data.Location = Centre(5, 9, 600);
 		bullet.unknown_118 = 60;
 		bullet.unknown_120 = 30.0;
+		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
 		bullet.Update();
-		Check("homing, very high: told to the step", homing.VeryHigh);
-		Check("homing, very high: flies on", bullet.UnInits == 0 && blasts.empty());
+		Flags veryHigh;
+		veryHigh.VeryHigh = true;
+		CoordStruct const from = Centre(5, 5, 600);
+		CoordStruct const aim = Centre(5, 9, 600);
+		Vector3D<double> const given{64.0, 0.0, 0.0};
+		Stepped const twin = Twin(from, given, aim, 0x0F00, veryHigh);
+		Stepped const other = Twin(from, given, aim, 0x0F00);
+		Check("homing, very high: told to the step", AsTwin(bullet, twin) && !AsTwin(bullet, other)
+			&& other.Coord.Z == 600 - 18 && twin.Coord.Z == 600);
+		Check("homing, very high: a sum under 60", bullet.unknown_120 < 60.0);
+		Check("homing, very high: flies on", bullet.UnInits == 0 && NoBlast());
 	}
 	{
 		// Course locked (Speed 35, under 40 and above 32.5): one more
-		// lepton a frame on even frames, none on odd ones; no turn; no
-		// progress counted.
+		// lepton a frame on even frames, none on odd ones; no turn (the
+		// target aside, (8, 6)); no progress counted.
 		Scene scene;
 		FakeObject target;
-		Put(target, Centre(8, 5, 300));
+		Put(target, Centre(8, 6, 300));
 		BulletTypeClass & type = HomingType();
 		Round bullet;
 		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{32.0, 0.0, 0.0});
 		bullet.Speed = 35;
 		bullet.Target = &target;
-		bullet.Data.Location = Centre(8, 5, 300);
+		bullet.Data.Location = Centre(8, 6, 300);
 		Unsorted::CurrentFrame = 400;
 		bullet.Update();
-		Check("locked, even frame: 33 given", SameVelocity(homing.Velocity, 33.0, 0.0, 0.0)
-			&& SameVelocity(bullet.Velocity, 33.0, 0.0, 0.0));
-		CheckIs("locked: no turn", homing.Raw, 0);
+		CoordStruct const aim = Centre(8, 6, 300);
+		Stepped const first = Twin(Centre(5, 5, 300), Vector3D<double>{33.0, 0.0, 0.0}, aim, 0);
+		Check("locked, even frame: 33 given, no turn", AsTwin(bullet, first));
+		Check("locked: a turn would show", !SameVelocity(first.Velocity,
+			Twin(Centre(5, 5, 300), Vector3D<double>{33.0, 0.0, 0.0}, aim, 0x0F00).Velocity));
 		Check("locked: still locked, nothing counted", bullet.CourseLock && bullet.unknown_118 == 0
 			&& bullet.unknown_120 == 0.0);
 		Unsorted::CurrentFrame = 401;
 		bullet.Update();
-		Check("locked, odd frame: kept at 33", SameVelocity(homing.Velocity, 33.0, 0.0, 0.0));
-		Check("locked: flies on", bullet.UnInits == 0 && blasts.empty());
+		Check("locked, odd frame: the speed kept", AsTwin(bullet, Twin(first.Coord, first.Velocity, aim, 0)));
+		Check("locked: flies on", bullet.UnInits == 0 && NoBlast());
 	}
 	{
 		// CourseLockDuration 2: the lock lasts two frames, whatever the
-		// speed.
+		// speed (the target aside, (8, 7)).
 		Scene scene;
 		FakeObject target;
-		Put(target, Centre(8, 5, 300));
+		Put(target, Centre(8, 7, 300));
 		BulletTypeClass & type = HomingType();
 		type.CourseLockDuration = 2;
 		Round bullet;
 		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0});
 		bullet.Speed = 64;
 		bullet.Target = &target;
-		bullet.Data.Location = Centre(8, 5, 300);
+		bullet.Data.Location = Centre(8, 7, 300);
+		CoordStruct const aim = Centre(8, 7, 300);
 		bullet.Update();
-		Check("lock duration: one frame, still locked", bullet.CourseLock && bullet.CourseLockCounter == 1
-			&& homing.Raw == 0);
+		Stepped const first = Twin(Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0}, aim, 0);
+		Check("lock duration: one frame, still locked, no turn", bullet.CourseLock && bullet.CourseLockCounter == 1
+			&& AsTwin(bullet, first));
 		bullet.Update();
-		Check("lock duration: two frames, freed", !bullet.CourseLock && bullet.CourseLockCounter == 2
-			&& homing.Raw != 0);
+		Check("lock duration: two frames, freed, turned", !bullet.CourseLock && bullet.CourseLockCounter == 2
+			&& !SameVelocity(bullet.Velocity, Twin(first.Coord, first.Velocity, aim, 0).Velocity));
 	}
 	{
-		// No target: the aim is the zero position; at MissileSafetyAltitude
-		// (200 here) or higher it goes off where the step put it.
+		// No target: the aim is the zero position, so the step climbs
+		// first (toward 45 degrees by the turn, 15 at the cycle's 0) and
+		// moves after; at MissileSafetyAltitude (200 here) or higher it
+		// goes off where the step put it.
 		Scene scene;
 		world->Rules.MissileSafetyAltitude = 200;
 		BulletTypeClass & type = HomingType();
 		Round bullet;
 		Ready(bullet, type, Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0});
 		bullet.Speed = 64;
-		homing.Move = CoordStruct{64, 0, 0};
+		Unsorted::CurrentFrame = PhaseZeroFrame(bullet, 300);
 		bullet.Update();
-		Check("no target: aimed at zero", SameCoord(homing.Aim, CoordStruct{0, 0, 0}));
-		Check("no target, safety altitude: goes off where it got to", OnlyBlast(5, 5) && bullet.UnInits == 1
-			&& SameCoord(bullet.Location, CoordStruct{1472, 1408, 300}));
+		Stepped const twin = Twin(Centre(5, 5, 300), Vector3D<double>{64.0, 0.0, 0.0}, CoordStruct{0, 0, 0}, 0x0F00);
+		Check("no target: aimed at zero, climbing", AsTwin(bullet, twin) && twin.Coord.Z > 300);
+		Check("no target, safety altitude: goes off where it got to", OnlyBlast(5, 5) && bullet.UnInits == 1);
 
 		// Under it: on it flies.
 		Round low;
@@ -788,7 +925,7 @@ void TestHoming()
 		low.Speed = 64;
 		blasts.clear();
 		low.Update();
-		Check("no target, under the safety altitude: flies on", low.UnInits == 0 && blasts.empty());
+		Check("no target, under the safety altitude: flies on", low.UnInits == 0 && NoBlast());
 	}
 }
 
@@ -822,10 +959,10 @@ void TestNuke()
 			&& AnimClass::Array.Items[anims]->Type == nukeball && AnimClass::Array.Items[anims]->AnimFlags == 0x2600);
 		Check("nuke: waits for it", AnimClass::Array.Count == anims + 1 && bullet.NextAnim == AnimClass::Array.Items[anims]
 			&& bullet.SpawnNextAnim && InList(PointerExpiredNotification::NotifyInvalidAnim.Array, &bullet));
-		Check("nuke: not gone off yet", blasts.empty() && bullet.UnInits == 0 && bullet.IsAlive);
+		Check("nuke: not gone off yet", NoBlast() && bullet.UnInits == 0 && bullet.IsAlive);
 
 		bullet.Update();
-		Check("nuke, waiting: nothing", SameCoord(bullet.Location, CoordStruct{1424, 1408, 494}) && blasts.empty()
+		Check("nuke, waiting: nothing", SameCoord(bullet.Location, CoordStruct{1424, 1408, 494}) && NoBlast()
 			&& bullet.UnInits == 0);
 
 		// The animation gone (it announces itself): the projectile goes off
@@ -862,7 +999,11 @@ void Sites()
 {
 	for (int y = 1; y < World::Side - 1; ++y) {
 		for (int x = 1; x < World::Side - 1; ++x) {
-			world->At(x, y).RadSite = &sites[y * World::Side + x];
+			RadSiteClass & site = sites[y * World::Side + x];
+			site.BaseCell = CellStruct{static_cast<short>(x), static_cast<short>(y)};
+			site.SetSpread(0);
+			Empty(site);
+			world->At(x, y).RadSite = &site;
 		}
 	}
 }
@@ -897,28 +1038,7 @@ int main()
 	std::strcpy(nukeball->ID, "NUKEBALL");
 	sites = new RadSiteClass[World::Side * World::Side];
 	Sites();
-	Pending::Handler add(0x65B530, [](RadSiteClass * site, int amount) {
-		int const index = static_cast<int>(site - sites);
-		Check("radiation: the weapon's level", amount == 9);
-		blasts.push_back(CellStruct{static_cast<short>(index % World::Side), static_cast<short>(index / World::Side)});
-	});
-	Pending::Handler step(0x5B20F0, [](CoordStruct * coord, Vector3D<double> * velocity, CoordStruct const * aim,
-		DirStruct * turn, bool atAircraft, bool airburst, bool veryHigh, bool level) -> int {
-		++homing.Calls;
-		homing.Coord = *coord;
-		homing.Velocity = *velocity;
-		homing.Aim = *aim;
-		homing.Raw = turn->Raw;
-		homing.Padding = turn->Padding;
-		homing.AtAircraft = atAircraft;
-		homing.Airburst = airburst;
-		homing.VeryHigh = veryHigh;
-		homing.Level = level;
-		coord->X += homing.Move.X;
-		coord->Y += homing.Move.Y;
-		coord->Z += homing.Move.Z;
-		return homing.Reach;
-	});
+	theWorld.Rules.RadDurationMultiple = 1;
 	TestDeadAndWaiting();
 	TestCruise();
 	TestGround();

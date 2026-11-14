@@ -15,13 +15,16 @@
 // length is checked to a millionth. The
 // bullets the code under test makes come from a COM class the test
 // registers for BulletClass: recorders whose MoveTo (slot 124) notes where
-// and how they are sent off. The pending calls the test answers:
-// RadSiteClass::Add (0x65B530), TechnoClass::ImbueLocomotor (0x710000),
-// the air strike's two (0x41D7E0, 0x41D830). The bullet does no damage
+// and how they are sent off. TechnoClass::ImbueLocomotor (0x710000) and
+// RadSiteClass::Add (0x65B530) are converted (wave 14b) and checked by
+// their effect on the target and the site.
+// The air strike's two (0x41D7E0, 0x41D830) are converted (wave 14b) and
+// checked by their effect. The bullet does no damage
 // (Health 0) except where the explosion is tested, so MapClass::DamageArea
 // answers Missed at once and no explosion is chosen.
 #include "w12n_common.h"
 
+#include "airstrike/airstrikeclass.h"
 #include "bomb/bombclass.h"
 #include "bomb/bomblistclass.h"
 #include "bullet/bulletclass.h"
@@ -161,28 +164,27 @@ void TestShake()
 	CheckIs("no shake: no draw", Randomizer::Global.Random(), expected.Random());
 }
 
-struct Added
-{
-	RadSiteClass * Site;
-	int Amount;
-};
-std::vector<Added> added;
-
 void TestRadiation()
 {
 	world->Reset();
 	int const sites = RadSiteClass::Array.Count;
-	added.clear();
+	// RadSiteClass::Add (0x65B530) is converted (wave 14b) and real: the
+	// level left (RadLevel * RadTimeLeft / RadDuration, chopped) plus the
+	// amount, the duration RadDurationMultiple times that.
+	world->Rules.RadDurationMultiple = 10;
+	world->Rules.RadLevelDelay = 90;
+	world->Rules.RadLightDelay = 60;
 	BulletClass::ApplyRadiationToCell(CellStruct{6, 6}, 2, 40);
 	CheckIs("new site: one more", RadSiteClass::Array.Count, sites + 1);
 	RadSiteClass * const site = RadSiteClass::Array.Count == sites + 1 ? RadSiteClass::Array.Items[sites] : nullptr;
 	Check("new site: on the cell", site != nullptr && world->At(6, 6).RadSite == site);
 	Check("new site: base (6, 6), spread 2, level 40, lit", site != nullptr && site->BaseCell.X == 6
 		&& site->BaseCell.Y == 6 && site->Spread == 2 && site->RadLevel == 40 && site->LightSource != nullptr);
-	Check("new site: nothing added", added.empty());
+	Check("new site: its duration", site != nullptr && site->RadDuration == 400 && site->RadTimeLeft == 400);
 	BulletClass::ApplyRadiationToCell(CellStruct{6, 6}, 5, 25);
-	Check("a site there: 25 more on it, nothing new", added.size() == 1 && added[0].Site == site
-		&& added[0].Amount == 25 && RadSiteClass::Array.Count == sites + 1);
+	Check("a site there: 25 more on it, nothing new", site != nullptr && site->RadLevel == 65
+		&& site->RadDuration == 650 && site->RadTimeLeft == 650 && site->Spread == 2
+		&& RadSiteClass::Array.Count == sites + 1);
 
 	// Through Detonate: the cell of the coordinates given (not of the
 	// bullet), the weapon's warhead's CellSpread truncated, its RadLevel.
@@ -194,21 +196,22 @@ void TestRadiation()
 	TypedFakeBullet bullet;
 	Ready(bullet, Centre(5, 5));
 	bullet.WeaponType = &glow;
-	added.clear();
 	bullet.Detonate(Centre(8, 6));
 	CheckIs("detonate: a new site", RadSiteClass::Array.Count, sites + 2);
 	RadSiteClass * const second = RadSiteClass::Array.Items[RadSiteClass::Array.Count - 1];
 	Check("detonate: at (8, 6), spread 2, level 33", world->At(8, 6).RadSite == second && second->BaseCell.X == 8
 		&& second->BaseCell.Y == 6 && second->Spread == 2 && second->RadLevel == 33);
 	bullet.Detonate(Centre(6, 6, 300));
-	Check("detonate: more on the site there", added.size() == 1 && added[0].Site == site && added[0].Amount == 33);
+	Check("detonate: more on the site there", site != nullptr && site->RadLevel == 98 && site->RadDuration == 980);
 	glow.RadLevel = 0;
-	added.clear();
 	bullet.Detonate(Centre(6, 6));
-	Check("detonate: RadLevel 0, none", added.empty() && RadSiteClass::Array.Count == sites + 2);
+	Check("detonate: RadLevel 0, none", site != nullptr && site->RadLevel == 98 && RadSiteClass::Array.Count == sites + 2);
 	bullet.WeaponType = nullptr;
 	bullet.Detonate(Centre(6, 6));
-	Check("detonate: no weapon, none", added.empty() && RadSiteClass::Array.Count == sites + 2);
+	Check("detonate: no weapon, none", site != nullptr && site->RadLevel == 98 && RadSiteClass::Array.Count == sites + 2);
+	world->Rules.RadDurationMultiple = 0;
+	world->Rules.RadLevelDelay = 0;
+	world->Rules.RadLightDelay = 0;
 	world->At(6, 6).RadSite = nullptr;
 	world->At(8, 6).RadSite = nullptr;
 }
@@ -283,14 +286,15 @@ void TestDisguise()
 		&& spy.RadarFlashes == 1);
 }
 
-alignas(8) unsigned char strikeStorage[16];
-
+// The firer's air strike, with the converted CanStrike (0x41D7E0) and
+// StartMission (0x41D830, wave 14b): a flight on its way is turned to a
+// new target (ResetTarget marks a building) and the same target again is
+// refused.
 void TestAirstrike()
 {
 	world->Reset();
 	WarheadTypeClass & call = *new WarheadTypeClass;
 	call.Airstrike = true;
-	AirstrikeClass * const strike = reinterpret_cast<AirstrikeClass *>(strikeStorage);
 	FakeTechno spotter(AbstractType::Infantry);
 	Stand(spotter, friendly, Centre(4, 4));
 	FakeTechno victim(AbstractType::Building);
@@ -303,32 +307,26 @@ void TestAirstrike()
 	bullet.Owner = &spotter;
 	bullet.Target = &victim;
 
-	bool answer = true;
-	int asked = 0;
-	std::vector<ObjectClass *> started;
-	Pending::Handler canStrike(0x41D7E0, [&](AirstrikeClass * self, TechnoClass * target) {
-		++asked;
-		Check("air strike: the firer's, at the target", self == strike && target == &victim);
-		return answer;
-	});
-	Pending::Handler start(0x41D830, [&](AirstrikeClass * self, ObjectClass * target) {
-		Check("air strike: the firer's starts", self == strike);
-		started.push_back(target);
-	});
+	AirstrikeClass * const strike = new AirstrikeClass();
+	strike->Owner = &spotter;
+	strike->IsOnMission = true;
 	bullet.Detonate(bullet.Location);
-	Check("air strike: the firer has none, nothing asked", asked == 0 && started.empty());
+	Check("air strike: the firer has none, nothing", strike->Target == nullptr && victim.Airstrike == nullptr
+		&& victim.Marks == 0);
 	spotter.Airstrike = strike;
 	bullet.Detonate(bullet.Location);
-	Check("air strike: asked, it can, started at the target", asked == 1 && started.size() == 1
-		&& started[0] == &victim);
-	answer = false;
+	Check("air strike: on its way, turned to the target, the building marked", strike->Target == &victim
+		&& victim.Airstrike == strike && victim.Marks == 1);
+	victim.Airstrike = nullptr;
 	bullet.Detonate(bullet.Location);
-	Check("air strike: it cannot, not started", asked == 2 && started.size() == 1);
-	answer = true;
+	Check("air strike: the same target, refused", strike->Target == &victim && victim.Airstrike == nullptr
+		&& victim.Marks == 1);
+	strike->Target = nullptr;
 	bullet.Target = &thing;
 	bullet.Detonate(bullet.Location);
-	Check("air strike: not a techno, nothing asked", asked == 2 && started.size() == 1);
+	Check("air strike: not a techno, nothing asked", strike->Target == nullptr && victim.Marks == 1);
 	spotter.Airstrike = nullptr;
+	delete strike;
 }
 
 void TestRocker()
@@ -403,33 +401,38 @@ void TestLocomotor()
 	bullet.Owner = &magnetron;
 	bullet.Target = &plane;
 
-	int imbued = 0;
-	Pending::Handler imbue(0x710000, [&](TechnoClass * self, FootClass * target, ClassID clsid) {
-		++imbued;
-		Check("locomotor: the firer takes the target with the warhead's class", self == &magnetron
-			&& target == &plane && Platform_SameId(clsid, magnet.Locomotor));
-	});
+	// TechnoClass::ImbueLocomotor (0x710000) is real (wave 14b): with no
+	// COM class registered for the warhead's locomotor it does its first
+	// half only, which freezes the target (+0x6B6); a frozen target is
+	// the sign it was taken. Its locomotor keeps it on the ground layer
+	// (FootClass::InWhichLayer asks it).
+	struct GroundMotor : FakeLocomotion
+	{
+		Layer In_Which_Layer() override { return Layer::Ground; }
+	};
+	GroundMotor * const motor = new GroundMotor;
+	motor->RefCount = 1; // the plane's reference
+	plane.Locomotor = motor;
+	auto taken = [&]() {
+		plane.FrozenStill = false;
+		bullet.Detonate(bullet.Location);
+		return plane.FrozenStill;
+	};
 	plane.Health = 100;
-	bullet.Detonate(bullet.Location);
-	CheckIs("locomotor: an aircraft larger than its Size, taken", imbued, 1);
+	Check("locomotor: an aircraft larger than its Size, taken", taken());
 	plane.Health = 3;
-	bullet.Detonate(bullet.Location);
-	CheckIs("locomotor: health not above the Size, not taken", imbued, 1);
+	Check("locomotor: health not above the Size, not taken", !taken());
 	plane.Health = 100;
 	magnetron.LocomotorSource = reinterpret_cast<FootClass *>(&plane);
-	bullet.Detonate(bullet.Location);
-	CheckIs("locomotor: the firer held itself, nothing", imbued, 1);
+	Check("locomotor: the firer held itself, nothing", !taken());
 	magnetron.LocomotorSource = nullptr;
 	plane.IsAttackedByLocomotor = true;
-	bullet.Detonate(bullet.Location);
-	CheckIs("locomotor: a target held already, not taken", imbued, 1);
+	Check("locomotor: a target held already, not taken", !taken());
 	plane.IsAttackedByLocomotor = false;
 	plane.Kind = AbstractType::Infantry;
-	bullet.Detonate(bullet.Location);
-	CheckIs("locomotor: infantry, not taken", imbued, 1);
+	Check("locomotor: infantry, not taken", !taken());
 	plane.Kind = AbstractType::Aircraft;
-	bullet.Detonate(bullet.Location);
-	CheckIs("locomotor: once more, taken", imbued, 2);
+	Check("locomotor: once more, taken", taken());
 }
 
 void TestNukeMaker()
@@ -767,7 +770,6 @@ int main()
 	shards->Range = 256;
 	shardShell = new BulletTypeClass;
 	shardShell->ShrapnelWeapon = shards;
-	Pending::Handler add(0x65B530, [](RadSiteClass * site, int amount) { added.push_back(Added{site, amount}); });
 	TestShake();
 	TestRadiation();
 	TestBombs();

@@ -37,6 +37,14 @@ public:
 	// The loading path (see AbstractTypeClass()).
 	BulletTypeClass() = default;
 
+	// Slot 8 (+0x20): everything that may hold the type hears that it goes
+	// (AbstractClass::AnnounceExpiredPointer, removed; the rules among
+	// them, so RulesClass::Instance must be set), then it leaves the
+	// invalid-type notification list and Array (the first entry that is
+	// this type each; nothing for a type that never was in them), then
+	// ObjectTypeClass's destructor.
+	~BulletTypeClass() override;
+
 	// Every projectile type (YRpp: BulletTypeClass::Array, the
 	// DynamicVectorClass at 0xA83C80).
 	static DynamicVectorClass<BulletTypeClass *> & Array;

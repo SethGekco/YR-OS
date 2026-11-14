@@ -19,6 +19,7 @@
 #include "animtype/animtypeclass.h"
 #include "building/buildingclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "convert/colorscheme.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
@@ -745,6 +746,9 @@ void Test_Looks()
 int main()
 {
 	world = new World;
+	// Colour scheme 0, for the palette the flash (BuildingClass slot 82)
+	// asks of slot 121 (never freed: it stays in ColorScheme::Array).
+	new ColorScheme;
 	Test_Gates();
 	Test_Yellow();
 	Test_Dead();

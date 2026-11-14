@@ -571,6 +571,98 @@ public:
 	// Slot 184 (+0x2E0): every live unit heading for a point on this
 	// building, with no destination object or this one, scatters.
 	void GotHijacked() override;
+
+	// Wave 14b (src/building/buildingslots14.cpp).
+	//
+	// Slot 174 (+0x2B8): a type that shows ore (PipScale 2) fills the
+	// owner's weed storage share of its pips (type slot 29, truncated)
+	// when it is a Weeder, none otherwise; any other scale TechnoClass's.
+	int GetPipFillLevel() const override;
+	// Slot 240 (+0x3C0): ILLEGAL (5) for a garrison building that may not
+	// fire or holds no one (slot 258), one drained by a tower, one being
+	// sold or built (slot 97); CANT (6) for an EMPulseCannon or one
+	// without power (slot 212); REARM (3) while DelayBeforeFiring runs.
+	// Then TechnoClass's answer; when that is OK and the building has a
+	// turret (slot 255), FACING (2) unless PrimaryFacing is within 0x800
+	// of the angle to the target (slot 314; exactly for a voxel turret).
+	int GetFireError(AbstractClass * target, int weaponIndex, bool checkRange) override;
+	// Slot 82 (+0x148): redrawn when `duration` is not 0, TechnoClass's
+	// flash, then the animations take the building's light, palette and
+	// translucency anew (as Mark(Change) works them out, LightDrawn too).
+	void Flash(int duration) override;
+	// Slot 201 (+0x324): never for an Invisible type or in limbo; the
+	// player's own once discovered. Anything else must stand in the usable
+	// area (slot 18's cell, with the level check). It shows outright
+	// unless cloaked, at translucency 15, fogged (IsFogged) or shrouded at
+	// both corners of its foundation (with a game window); otherwise only
+	// to the player's sensors (slot 202), noting `*detection` 1 when the
+	// player is not allied with the owner and it is neither fogged nor
+	// shrouded.
+	bool IsRadarVisible(int * detection) const override;
+	// Slot 76 (+0x130): the range ring of a powered building of the
+	// player's with a range (GetRadialIndicatorRange) above 0: one ring of
+	// that many cells in the owner's colour, darkened, with the sweeping
+	// lines when the argument's low byte is set; for a
+	// ConcentricRadialIndicator type a pulse by the clock (timeGetTime /
+	// 2, 1,024 steps): the ring in the first half (fading from white over
+	// the first quarter) and an inner ring growing toward it, drawn once
+	// more than 32 pixels across.
+	void DrawRadialIndicator(unsigned unknown) override;
+	// Slot 44 (+0xB0): a garrison fires from the firing occupant's
+	// MuzzleFlash, a type with a PrimaryFirePixelOffset from it (both in
+	// pixels, TacticalClass::ApplyMatrix_Pixel, added to the leptons as
+	// they are) over the corner (slot 43) or, with PrimaryFireDualOffset,
+	// TechnoClass's FLH; a voxel barrel from its end (GetBarrelEndCoords,
+	// the previous shot's); otherwise TechnoClass's FLH (over no offset),
+	// moved by the turret animation's position for a voxel turret. `base`
+	// is not read.
+	CoordStruct * GetFLH(CoordStruct * result, int weaponIndex, CoordStruct base) const override;
+	// Slot 28 (+0x70): None for an InvisibleInGame type. A building that
+	// unpacks asks TechnoClass without the fog when `checkFog` is set; its
+	// Move onto unshrouded ore is Harvest (6) for a type that is
+	// ResourceDestination and ResourceGatherer. Move or NoMove: None for a
+	// Move of a building that cannot be controlled; a unit factory needs
+	// force move (else None) and, for vehicles or infantry, NoMove where
+	// its products cannot go (slot 179, or an impassable cell that is not
+	// a bridge head). An Attack whose weapon cannot fire at the ground or
+	// of an EMPulseCannon is None, and None while selling. A unit factory
+	// of the player's always answers Move.
+	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
+	// Slot 29 (+0x74): None for an InvisibleInGame type or over one.
+	// TechnoClass's answer; ToggleSelect as it is. Self_Deploy: a gap
+	// generator of the player's needs more spare power than its
+	// ExtraPowerDrain unless supercharged; otherwise someone inside (a bio
+	// reactor's passengers, a garrison) or a factory; a primary factory
+	// answers None. Attack: None as in slot 28; NoMove at an Immune
+	// object. Move or NoMove: Select for a building that cannot be
+	// controlled; a factory of vehicles, infantry or aircraft needs force
+	// move (else Select) and, but for aircraft, NoMove where its products
+	// cannot reach the object's cell.
+	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
+
+	// Wave 14b, second part (src/building/buildingslots14b.cpp).
+	//
+	// Slot 42 (+0xA8): where `docker` meets the building. A Weeder: the
+	// middle of the cell two east and one south of its corner cell (slot
+	// 110), at its height. A Refinery: ObjectClass's answer moved 128 east.
+	// A Bunker, for a docker: the corner 128 off its centre (slot 18) on
+	// the docker's side, by the docker's 256-step direction from it
+	// (Math::atan2 less a quarter turn, times -32768 / pi): north-east
+	// below 0x40, south-east below 0x80, south-west below 0xC0, else
+	// north-west. A Helipad or UnitRepair: its centre moved by the
+	// docker's dock offset (DockingOffsets: the first for one dock, the
+	// one of the docker's radio link otherwise; none without docks or a
+	// link). Anything else ObjectClass's answer.
+	CoordStruct * GetDockCoords(CoordStruct * result, TechnoClass * docker) const override;
+	// Slot 149 (+0x254), Mission_Open: a Gate opens (UnloadTimer toward 11
+	// over DeployTime, the GateDown sound, the area redrawn), stays open
+	// while anyone stands on its foundation and GateCloseDelay (a
+	// GateTimer counted in frames) after, then closes (toward 10, the
+	// GateUp sound) and goes idle (slot 289) once shut, its GateStage
+	// following the transition (of GateStages). A type that is no Gate
+	// queues Guard and answers 1.
+	int Mission_Open() override;
+
 	// Slot 310 (+0x4D8), YRpp's name: the distance in leptons from the
 	// object (slot 18) to the dock it would use here (slot 42), truncated.
 	virtual int DistanceToDockingCoord(ObjectClass * object) const;

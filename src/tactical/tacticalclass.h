@@ -258,6 +258,13 @@ public:
 	// which is returned. A __fastcall (result in ECX). Named by behavior.
 	static RectangleStruct * ViewBounds(RectangleStruct * result);
 
+	// (?) The same from the options' screen size (GameOptionsClass
+	// ScreenWidth and ScreenHeight) instead of the window's: X 168 or 0
+	// by the same rule, Y 0, the screen's width less 168 and its height
+	// less 32. A __fastcall (result in ECX), returning it. Named by
+	// behavior; SidebarClass::PlaceSidebar calls it.
+	static RectangleStruct * ScreenViewBounds(RectangleStruct * result);
+
 	// A countdown in the bottom right corner of the view, on line `index`
 	// counted up from the bottom (each line the font's LineHeight + 2
 	// high: the text's top is DSurface::ViewBounds' height less that

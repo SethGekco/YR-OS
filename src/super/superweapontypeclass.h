@@ -69,6 +69,11 @@ public:
 	// type (the 25 bytes of ID, the last into zero_E4).
 	explicit SuperWeaponTypeClass(char const * id);
 
+	// The type named `name` (case ignored, the first in Array); one is
+	// made when there is none. Null for "<none>" and "none" and when no
+	// memory is had. A __fastcall static (the name in ECX).
+	static SuperWeaponTypeClass * FindOrAllocate(char const * name);
+
 	// The first type in the array whose Action is `action`, or null.
 	static SuperWeaponTypeClass * FindFirstOfAction(int action);
 

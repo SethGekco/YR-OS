@@ -15,6 +15,7 @@
 #include "game/initialvalues.h"
 #include "housetype/housetypeclass.h"
 #include "movie/movie.h"
+#include "platform/windowops.h"
 #include "pending/seams_execute.h"
 #include "sidebar/sidebarclass.h"
 #include "team/teamtypeclass.h"
@@ -161,36 +162,54 @@ struct Seams
 		// silent.
 		On(0x6D3D10, [](TacticalClass *, Surface *, bool, int) {});
 		On(0x6D0A20, [](TabClass *, bool) {});
-		On(0x4F45B0, [](MapClass * self) { Note(0x4F45B0u, self); });
+		// The map object's slot 17 (0x4F45B0) is converted since wave 14b
+		// (DisplayClass::vt_entry_44): unless the chrono effect draws its
+		// snapshot it shows DSurface::Composite on the screen, asking the
+		// window's client rectangle first. That ask is noted as the call
+		// (0x4F45B0, the map object) and answers 0 (no window), so nothing
+		// more is drawn. A stand-in composite surface is put in place while
+		// there is none.
+		SavedClientRect = Platform::ClientRectHandler;
+		Platform::ClientRectHandler = [](void *, LTRBStruct *) {
+			Note(0x4F45B0u, &MapClass::Instance);
+			return 0;
+		};
+		SavedComposite = DSurface::Composite;
+		if (DSurface::Composite == nullptr) {
+			DSurface::Composite = &CompositeStandIn;
+		}
 		// The radar's pictures, made anew by RadarClass::sub_655990
 		// (converted, wave 12a) for ResizePlayerView.
 		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b;
-		// the picture maker it calls is noted and makes a 4 x 4 picture,
-		// the foundation layout after it is noted.)
+		// the picture maker it calls is noted and makes a 4 x 4 picture;
+		// the foundation layout after it, 0x6563B0, is converted since
+		// wave 14b.)
 		On(0x6547C0, [](RadarClass * self, RectangleStruct * result, RectangleStruct *, RectangleStruct *, bool) {
 			Note(0x6547C0u, self);
 			self->unknown_1220 = new BSurface(4, 4);
 			return result;
 		});
-		On(0x6563B0, [](RadarClass * self) { Note(0x6563B0u, self); });
 		// The message pump the input manager's DoSomething (0x54F720,
-		// converted in wave 12b) runs twice.
-		On(0x5D4D50, []() { Note(0x5D4D50u); });
+		// converted in wave 12b) runs twice (0x5D4D50, converted in wave
+		// 14b) does something only with a window (Game::hWnd): then each
+		// run peeks once for a message through the input recorder, noted
+		// with its remove flag and answered with none.
+		On(0x53E770, [](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+			Note(0x53E770u, static_cast<int>(remove));
+			return 0;
+		});
 		// (The DSurface constructor ChronoScreenEffect::Start makes its
 		// snapshot with, 0x4BA5A0, is converted since wave 13a: without a
 		// DirectDraw object the surface has no pixels, and nothing is
 		// copied into it.)
-		// What the converted callees reach that is still pending: the
-		// map's Activate of SidebarClass::AddCameo. (The base plan of
-		// HouseClass::RestartBaseAtConYard, 0x5054B0, is converted since
-		// wave 12b; the tests read the plan.)
-		// (TabClass::Activate, 0x6D04F0, is converted since wave 13b; the
-		// SidebarClass part it calls first is noted and answers "nothing
-		// changed", which leaves the command bar alone.)
-		On(0x6A7D70, [](SidebarClass * self, int control) {
-			Note(0x6A7D70u, self, control);
-			return false;
-		});
+		// (The base plan of HouseClass::RestartBaseAtConYard, 0x5054B0, is
+		// converted since wave 12b; the tests read the plan.)
+		// (The map's Activate of SidebarClass::AddCameo, TabClass's
+		// 0x6D04F0 and SidebarClass's 0x6A7D70, is converted since waves
+		// 13b and 14b: the sidebar is shown for the fixture's lifetime, so
+		// AddCameo's Activate(1) changes nothing and lists no button.)
+		SavedSidebarActive = TabClass::Instance.IsSidebarActive;
+		TabClass::Instance.IsSidebarActive = true;
 		// (TacticalClass::JumpToPlayerBase's call while a building is being
 		// placed, DisplayClass::SetCursorPos 0x4A91B0, is converted since
 		// wave 12b and called directly; no test places a building there.)
@@ -222,15 +241,24 @@ struct Seams
 
 	~Seams()
 	{
+		Platform::ClientRectHandler = SavedClientRect;
+		if (DSurface::Composite == &CompositeStandIn) {
+			DSurface::Composite = SavedComposite;
+		}
 		WWMouseClass::Instance = SavedMouse;
 		InputManagerClass::Instance = SavedInput;
+		TabClass::Instance.IsSidebarActive = SavedSidebarActive;
 	}
 
 	std::vector<std::unique_ptr<Pending::Handler>> Guards;
+	BSurface CompositeStandIn{4, 4};
+	Surface * SavedComposite = nullptr;
+	int (*SavedClientRect)(void * window, LTRBStruct * rect) = nullptr;
 	RecordingMouse Mouse;
 	InputManagerClass Input;
 	WWMouseClass * SavedMouse;
 	InputManagerClass * SavedInput;
+	bool SavedSidebarActive = false;
 };
 
 // Three houses of countries 5, 7 and 9; the third owns the trigger. Tag

@@ -249,6 +249,13 @@ public:
 	// failure HRESULT returned).
 	static long TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locomotor);
 
+	// The assignment of a holder of an IPiggyback (_com_ptr_t<IPiggyback>,
+	// YRpp IPiggybackPtr): when `value` is not the interface held, it is
+	// stored, gets a reference (slot 1) and then the old one, if any, is
+	// released (slot 2). Answers `holder`. A __thiscall on the holder in
+	// the executable.
+	static IPiggyback ** AssignPiggyback(IPiggyback ** holder, IPiggyback * value);
+
 	// (?) What an interface holder (YRpp's ILocomotionPtr and its kin)
 	// does when it lets go: what `*holder` holds is released; the pointer
 	// itself is left as it is. The executable has the body twice (two

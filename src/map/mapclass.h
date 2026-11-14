@@ -215,6 +215,11 @@ struct CellLevelPassabilityStruct
 class MapClass
 {
 public:
+	// YRpp GScreenClass ScreenShakeX / ScreenShakeY (0x87F7EC / 0x87F7F0
+	// in the Map object): the view's shake offsets, drawn by a detonating
+	// warhead between its ShakeXlo..ShakeXhi and ShakeYlo..ShakeYhi.
+	int ScreenShakeX = 0;                        // +0x04
+	int ScreenShakeY = 0;                        // +0x08
 	// (?) YRpp GScreenClass::Bitfield ("default is 2"): the redraw mode
 	// RedrawSidebar records while it is not 2. The map object begins with
 	// the GScreenClass part in the executable.
@@ -261,9 +266,10 @@ public:
 	// minimum and maximum cell struct values"). Right (+0x12C) and Bottom
 	// (+0x130) are the two values AircraftTrackerClass divides by 20 for
 	// its 20 x 20 grid (0x412AC0, 0x412B40 read 0x87F914 and 0x87F918);
-	// YRpp's MaxWidth and MaxHeight are other fields (+0x14C, +0x150, not
-	// declared: nothing converted reads them).
+	// YRpp's MaxWidth and MaxHeight are other fields (+0x14C, +0x150).
 	LTRBStruct MapCoordBounds{};                 // +0x124
+	// (?) Cleared by InitCells; nothing else converted reads or writes it.
+	int unknown_134 = 0;                         // +0x134
 	// The map's cells (YRpp: Cells), indexed y * 512 + x. CellItems and
 	// CellCapacity are its Items and Capacity, kept as references for the
 	// code and the tests written before the vector was declared.
@@ -271,9 +277,10 @@ public:
 	CellClass **& CellItems = Cells.Items;       // +0x13C
 	int & CellCapacity = Cells.Capacity;         // +0x140
 	// (?) The lowest cell level on the map, worked out by LowestCellLevel
-	// when this is 13 or more; MapClass::Init_Clear (0x5659F0, not
-	// converted) sets 13, "not known".
+	// when this is 13 or more; Init_Clear sets 13, "not known".
 	int LowestLevel = 13;                        // +0x148
+	int MaxWidth = 0;                            // +0x14C  YRpp's name; One_Time sets 0x200
+	int MaxHeight = 0;                           // +0x150  YRpp's name; One_Time sets 0x200
 	int MaxNumCells = 0;                         // +0x154  how many entries AllocateCells makes
 	Crate Crates[0x100];                         // +0x158  the powerup crates of the map (YRpp's name)
 	unsigned char Redraws = 0;                   // +0x1158 YRpp declares BOOL; the executable counts it up a byte at a time
@@ -285,6 +292,56 @@ public:
 	// redrawing (when it exists); a non-zero `mode` is recorded as the
 	// redraw mode unless it is already 2, and one more redraw counted.
 	void RedrawSidebar(int mode);
+
+	// (?) One more redraw counted (Redraws, a byte, wraps). Named by
+	// behavior; RedrawSidebar holds the same increment inline.
+	void CountRedraw();
+
+	// The GScreenClass part's own slots (map/mapgscreen.cpp). The map
+	// hierarchy has no virtuals in this tree: these are plain members, and
+	// where a layer above overrides a slot (MapClass's One_Time 0x565800
+	// and Init_Clear 0x5659F0, DisplayClass's Init_IO and Update) the
+	// override calls the GScreen body first, as the executable does.
+	//
+	// Slot 0 (IUnknown::QueryInterface; every layer's vtable holds the
+	// same entry): for IUnknown ({00000000-0000-0000-C000-000000000046},
+	// 0x7F7C90) or IGameMap ({96F02EC7-6FE8-11D1-B6FD-00A024DDAFD1},
+	// 0x7EA6E8) `*out` is this object, with one more reference (slot 1),
+	// and the answer 0 (S_OK); any other id answers 0x80004002
+	// (E_NOINTERFACE) and leaves `*out` as it was; a null `out` answers
+	// 0x80004003 (E_POINTER).
+	long QueryInterface(ClassID const & interfaceId, void ** out);
+	// Slots 1 and 2 (AddRef, Release): the map is never counted or freed
+	// through them; both answer 1. (The executable's two stubs, shared by
+	// eight other vtables.)
+	unsigned long AddRef();
+	unsigned long Release();
+	// Slot 5 (One_Time) and slot 8 (Init_IO): the screen's button list
+	// (DisplayClass::Buttons) is forgotten (not freed).
+	void GScreenOneTime();
+	void GScreenInitIO();
+	// Slot 7 (Init_Clear): RedrawBitfield back to 2 (a full redraw).
+	void GScreenInitClear();
+	// Slot 10 (YRpp GScreenClass::Update(keyCode, mouseCoords); slot 9
+	// hands it the input it read): on even frames (Unsorted::CurrentFrame
+	// bit 0 clear) each screen shake offset swings back past zero one
+	// step smaller (5 becomes -4, -4 becomes 3, ... 1 becomes 0); zero
+	// stays. `key` and `mouse` are not read.
+	void GScreenUpdate(int const & key, Point2D const & mouse);
+
+	// MapClass's slot 7 (Init_Clear, 0x5659F0): the game's idle work
+	// (Game::CallBack) between the steps: the depth buffer filled with
+	// 0xFFFF and the alpha buffer with 0x7F (ZBuffer::Instance,
+	// ABuffer::Instance), the GScreen part's Init_Clear; then every crate
+	// is put nowhere (the zero cell at 0xABD480) and its running timer
+	// stopped with the time it had left; LowestLevel back to 13 ("not
+	// known") and the redraw count to 0.
+	void Init_Clear();
+
+	// (?) Every cell of the map (the cell iterator, reset first) that was
+	// never uncovered (CellFlag::EdgeRevealed clear) is fogged
+	// (CellClass::FogCell). Named by behavior.
+	void FogUnrevealedCells();
 
 	// GScreenClass slot 15 (YRpp GScreenClass::Render; the GScreen layer
 	// is MapClass's part here): the screen drawn for this frame. The
@@ -306,8 +363,8 @@ public:
 	void Render();
 
 	// GScreenClass slot 17 (+0x44; YRpp vt_entry_44), every layer's entry:
-	// a pending seam (452 bytes: the Direct3D scene's end and
-	// GScreenClass::UpdatePrimarySurface).
+	// DisplayClass::vt_entry_44 (unless the chrono effect is drawing its
+	// snapshot, DSurface::Composite shown on the screen).
 	void vt_entry_44();
 
 	// (?) The byte at 0xB0B519: when set, Render puts the mouse's second
@@ -344,6 +401,12 @@ public:
 	// and all its entries cleared. The capacity is read again each time
 	// round. Named by behavior.
 	void DestructCells();
+
+	// (?) Slot 24 (0x565BC0; a plain member here): unknown_134 cleared,
+	// then every cell of the vector (entries under 0x40000 that are within
+	// its capacity and not null) constructed afresh in place
+	// (CellClass::CellClass on the old storage). Named by behavior.
+	void InitCells();
 
 	// The cell at a map position, or InvalidCell.
 	CellClass * GetCellAt(CellStruct const & cell) const;
@@ -929,6 +992,58 @@ public:
 	// must be empty. Named by behavior.
 	void RebuildSubzones(int level);
 
+	// (?) Makes the path finder's view of the map anew for MapRect: the
+	// per-cell tables LevelAndPassability and
+	// LevelAndPassabilityStruct2pointer_70 are freed (operator delete) and
+	// allocated again for ValidMapCellCount = (Width + 1 + Height) squared
+	// entries, each level/passability entry made OutsideMap (7) at level 0;
+	// the path finder is sized for MapRect (AStarClass::SetMapDimensions);
+	// each level's SubzoneTracking grows by Width * Height * 4 / 4, / 16
+	// and / 64 entries; then every cell is set up (Overpass, without
+	// adjusting the ore), the zone connections rebuilt, the zones numbered
+	// (Update_Pathfinding_1) and, from the top level down, each level's
+	// SubzoneTracking emptied and its subzones numbered (RebuildSubzones);
+	// last the path finder's per-level tables are made
+	// (AStarClass::AllocateLevelTables). Called from 0x567092 and
+	// 0x5670E2. Named by behavior.
+	//
+	// The executable leaves the new entries' other bytes (ZoneArrayIndex,
+	// the second table) as the allocator gives them; they are zero here
+	// (the calls after fill all of them but LevelAndPassabilityStruct2's
+	// field_9). A failed allocation of the first table leaves it null; of
+	// the second, null too (the executable goes on writing through it).
+	void InitPathfinding();
+
+	// MapClass's slot 5 (One_Time, 0x565800): the GScreen part's
+	// One_Time; MaxWidth and MaxHeight 0x200 and MaxNumCells 0x40000; the
+	// cell vector made (AllocateCells, slot 22); a zone connection table
+	// (unknown_pointer_14) made when there is none: 0x100 buckets, each
+	// growing by 20, the table's growth step 20 and its hash function
+	// ZoneConnectionHash; then for each level its SubzoneTracking emptied
+	// and a new subzone connection table of the same shape put in
+	// unknown_80 (one already there is not freed); last the 13
+	// MovementZones pointers cleared (not freed). Deliberate guard: when
+	// the buckets cannot be had the table keeps none (the original writes
+	// each bucket's growth step through the null block).
+	void One_Time();
+
+	// The hash function the connection tables carry (the code at
+	// 0x56CB80): the key's bits 12 to 15 or-ed with its bits 0 to 3. The
+	// converted code picks buckets by ZoneConnectionBucket and never calls
+	// it.
+	static unsigned ZoneConnectionHash(unsigned const & key);
+
+	// (?) Frees what the zones and the ore keep (the game's shutdown,
+	// 0x6BE567): the 13 MovementZones tables, the zone connection table
+	// (its buckets, then itself), and for each level its SubzoneTracking
+	// emptied and its subzone connection table freed the same way; all
+	// become null. Then the veinhole monsters and their growth data
+	// (VeinholeMonsterClass::DeleteAll, DeleteVeinholeGrowthData) and the
+	// ore's spread and growth queues (TiberiumClass::FreeAllSpreadLogic,
+	// FreeAllGrowthLogic). The tables must have been made with new (the
+	// buckets with new[]). Named by behavior.
+	void FreeZoneTables();
+
 	// Called when the passability of `cell` changed. Nothing happens for a
 	// cell outside the usable area. For each level, top first: the block
 	// of 2 << level cells a side the cell lies in is taken; unknown_80 of
@@ -955,6 +1070,14 @@ public:
 	// False when all 256 crates are in use or the crate could not be put.
 	// The place is looked for even when no crate is free.
 	bool PlacePowerupCrate(CellStruct cell, int powerup);
+
+	// (?) Puts the first crate of Crates that lies nowhere at a random
+	// place: up to 1000 times a cell inside MapCoordBounds is drawn (X then
+	// Y, ScenarioClass's Random), a free place near it looked for as
+	// PlacePowerupCrate does, and the crate put there (Crate::Place). False
+	// when no crate is free (nothing drawn) or every try failed. Named by
+	// behavior.
+	bool PlaceRandomCrate();
 
 	// (?) The cell nearest `cell` inside the usable area, for a cell that
 	// is outside it: past the left or right edge it is first moved along
@@ -1155,6 +1278,24 @@ public:
 	// without an overlay of the kind.
 	void DemolishWoodBridge(CellStruct const * cell);
 	void DemolishConcreteBridge(CellStruct const * cell);
+	// (?) The low bridge of the kind through `cell` made whole: from its
+	// first cell toward lower coordinates, each section while it has an
+	// overlay of the kind: a broken or destroyed section takes one of the
+	// four whole pictures (drawn from the map generator's random numbers)
+	// and its three cells are worked out again (Update_Pathfinding_In,
+	// after the zones are numbered anew), a damaged end the whole end.
+	// What changed is redrawn, a destroyed section queued on the radar,
+	// and the cells worked out afresh and cleared (KillStranded, false).
+	void RestoreWoodBridgeX(CellStruct const * cell);
+	void RestoreWoodBridgeY(CellStruct const * cell);
+	void RestoreConcreteBridgeX(CellStruct const * cell);
+	void RestoreConcreteBridgeY(CellStruct const * cell);
+	// (?) The bridge of the kind whose overlay is at `cell` made whole by
+	// one of the two above, from the middle cell of the section across (as
+	// DemolishWoodBridge finds it). Nothing for a cell without an overlay
+	// of the kind. Called by RepairWoodBridgeAt / RepairConcreteBridgeAt.
+	void RestoreWoodBridge(CellStruct const * cell);
+	void RestoreConcreteBridge(CellStruct const * cell);
 	// YRpp's names: a bridge repair hut's bomb went off at `cell`. A low
 	// bridge of the kind within two cells is demolished (the first found
 	// by columns of X from the west, each from the north). Otherwise a
@@ -1582,6 +1723,27 @@ public:
 	// `from`, or the cell itself when that finds no end. Returns `result`.
 	// Named by behavior.
 	CellStruct * BridgeEndToward(CellStruct * result, CellStruct const * cell, CellStruct const * from) const;
+
+	// YRpp's name: whether the bridge near `cell` is broken. The 5 x 5
+	// cells around it (rows from Y - 2, each from X - 2; the global map's
+	// cells) are looked at and the last that is a high bridge tile (of
+	// WoodBridgeSet, then BridgeSet, 16 tiles each) or a low bridge overlay
+	// (wood 0x4A .. 0x65, concrete 0xCD .. 0xE8) decides; none is false.
+	// - A low bridge: walked from that cell both ways along the bridge
+	//   (along X for the sections, ends and gap of a bridge along X: base
+	//   + 0 .. 8, + 18 .. 21, + 26; first toward -X then +X; otherwise +Y
+	//   then -Y), each walk on while the cell holds an overlay of the kind:
+	//   true at a destroyed section (base + 26 or + 27).
+	// - A high bridge: from the tile's first cell (its SubTileIndex taken
+	//   off by CellsAcross) a cell is picked by the tile's number (the
+	//   table at 0x82AA04 / 0x82AA24, with a direction from 0x82AA44; only
+	//   tiles 0 .. 5 have one, the others are false). From there the zone
+	//   connections are followed (FindZoneConnection, tolerance 3, on this
+	//   map): false when none covers the cell, true at one without
+	//   unknown_bool_08 or one with neither end at the cell compared;
+	//   otherwise the cell compared becomes the other end and the cell
+	//   searched that end one step on in the direction.
+	bool IsLinkedBridgeDestroyed(CellStruct const & cell) const;
 };
 
 // Size of the per-cell "surface" array the path finder keeps for the map

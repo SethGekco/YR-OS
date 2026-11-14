@@ -138,6 +138,14 @@ public:
 	// LoopDelay; else ObjectClass's body.
 	bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown) override;
 
+	// Slot 60 (+0xF0): sets the animation's sub-cell bit
+	// (CellClass::OccupationBitOfPosition, as a byte: none for a bit of 8
+	// or more) in the bridge's flags when the position is at least the
+	// bridge height over the ground of a bridge head cell, else in the
+	// ground's, and makes the owner's house (slot 14) that chain's
+	// infantry owner.
+	void MarkAllOccupationBits(CoordStruct const & coords) override;
+
 	// Slot 61 (+0xF4): the same as InfantryClass's: clears the animation's
 	// sub-cell bit (CellClass::OccupationBitOfPosition) from the ground's
 	// or the bridge's flags and, with none of bits 2..4 left, forgets the
@@ -167,6 +175,17 @@ public:
 		}
 		return Location.Z;
 	}
+
+	// Slot 122 (+0x1E8), AnimClass's own (YRpp AnimExtras): the tumble's
+	// frame (Bounce.Update), with an IsMeteor type's Z speed raised by the
+	// Gravity again (to a float). After a bounce: the type's BounceAnim
+	// (once, 0x600, at slot 18's position) and every object on the cell
+	// under the tumble within DamageRadius (the sum of the X and Y
+	// distances) takes the type's Damage with its Warhead, at
+	// TacticalClass::AdjustForZ of that distance; on impact the animation
+	// is gone (slot 62). Then it moves to the tumble's position (slot
+	// 109). Answers Update's status.
+	virtual int AnimExtras();
 
 	// Slot 123 (+0x1EC), AnimClass's own: the type's End frame.
 	virtual int GetEnd() const;

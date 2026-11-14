@@ -8,15 +8,6 @@
 // unless a test installed a handler of that exact signature. When the
 // owner converts the function, the callers call it and the forwarder goes.
 
-#include "core/basicstructures.h"
-
-class Surface;
-
-namespace Seam {
-
-// 0x4F4780 GScreenClass::UpdatePrimarySurface, a static __fastcall (YRpp:
-// mouse captured in ECX, the surface in EDX, the rectangle on the stack):
-// the surface is shown on the screen. Called by Load_Title_Picture.
-void GScreenClass_UpdatePrimarySurface(bool mouseCaptured, Surface * surface, RectangleStruct * rect);
-
-} // namespace Seam
+// No forwarder is open: GScreenClass::UpdatePrimarySurface (0x4F4780),
+// the last one, was converted in wave 14b (DisplayClass, display/
+// displaybuttons.cpp) and Load_Title_Picture calls it.

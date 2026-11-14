@@ -13,9 +13,9 @@
 // of the drive and ship locomotors (the locomotor underneath released); and
 // the two static projectile lists as the static constructors leave them.
 //
-// Expected values by hand from the disassembly. The pending calls the test
-// answers: ObjectTypeClass's Load (0x5F9720), loading constructor (0x5F7320),
-// LoadVoxel (0x5F8110) and Save (0x5F9950). The theater image is taken from
+// Expected values by hand from the disassembly. ObjectTypeClass's Load
+// (0x5F9720), loading constructor (0x5F7320), LoadVoxel (0x5F8110) and Save
+// (0x5F9950) are converted (wave 14b) and real. The theater image is taken from
 // the mix cache, where the test puts a picture under the CRC of the file
 // name (the CRCEngine over the upper-cased name, as MixFileClass::Retrieve
 // asks for it).
@@ -40,6 +40,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -171,25 +172,48 @@ void TestComputeCRC()
 	Check("crc: Elasticity summed", Crc(type) != before);
 }
 
+// An in-memory stream; `Fail` answers every call with STG_E_READFAULT.
+struct ByteStream : IStream
+{
+	long Read(void * buffer, unsigned long count, unsigned long * read) override
+	{
+		if (Fail) {
+			return static_cast<long>(static_cast<int>(0x8003001Eu));
+		}
+		std::size_t const left = Bytes.size() - Position;
+		std::size_t const take = count < left ? count : left;
+		if (take != 0) {
+			std::memcpy(buffer, Bytes.data() + Position, take);
+		}
+		Position += take;
+		if (read != nullptr) {
+			*read = static_cast<unsigned long>(take);
+		}
+		return 0;
+	}
+	long Write(void const * buffer, unsigned long count, unsigned long * written) override
+	{
+		if (Fail) {
+			return static_cast<long>(static_cast<int>(0x8003001Eu));
+		}
+		unsigned char const * const bytes = static_cast<unsigned char const *>(buffer);
+		Bytes.insert(Bytes.end(), bytes, bytes + count);
+		if (written != nullptr) {
+			*written = count;
+		}
+		return 0;
+	}
+	std::vector<unsigned char> Bytes;
+	std::size_t Position = 0;
+	bool Fail = false;
+};
+
+// ObjectTypeClass's Load (0x5F9720), loading constructor (0x5F7320) and
+// LoadVoxel (0x5F8110) are converted (wave 14b, middle range) and checked
+// by their effect: the image read back, the image pointer cleared, no
+// voxel body for a file that is not there.
 void TestLoad()
 {
-	std::string calls;
-	long answer = 0;
-	BulletTypeClass * loadedSelf = nullptr;
-	IStream * loadedStream = nullptr;
-	Pending::Handler load(0x5F9720, [&](ObjectTypeClass * self, IStream * stream) -> long {
-		calls += "load ";
-		loadedSelf = static_cast<BulletTypeClass *>(self);
-		loadedStream = stream;
-		return answer;
-	});
-	Pending::Handler noinit(0x5F7320, [&](ObjectTypeClass * self) {
-		calls += self == loadedSelf ? "noinit " : "noinit(other) ";
-	});
-	Pending::Handler voxel(0x5F8110, [&](ObjectTypeClass * self) {
-		calls += self == loadedSelf ? "voxel " : "voxel(other) ";
-	});
-
 	// The picture the theater image finds: "w14vshell.SHP", 20 by 12.
 	static SHPStruct picture{};
 	picture.Width = 20;
@@ -203,28 +227,33 @@ void TestLoad()
 
 	BulletTypeClass & type = *new BulletTypeClass("w14vLoaded");
 	std::strcpy(type.ImageFile, "w14vshell");
+	type.Strength = 77;
+	ByteStream stream;
+	CheckIs("load: saved first", type.Save(&stream, 1), 0);
+	type.Strength = 5;
+	std::strcpy(type.ImageFile, "w14vother");
 	type.Trailer = Fake<AnimTypeClass>(0x1000);
 	type.AirburstWeapon = Fake<WeaponTypeClass>(0x2000);
 	type.ShrapnelWeapon = Fake<WeaponTypeClass>(0x3000);
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance;
 	swizzle.Swizzles_Old.Clear();
-	int stream = 0;
-	IStream * const fakeStream = reinterpret_cast<IStream *>(&stream);
+	swizzle.Swizzles_New.Clear();
 
 	// A failing base Load is answered; nothing else is done.
-	answer = static_cast<long>(0x80004005u);
-	Check("load: a failure answered", static_cast<unsigned>(type.Load(fakeStream)) == 0x80004005u);
-	Check("load: the base asked with the stream", calls == "load " && loadedSelf == &type
-		&& loadedStream == fakeStream);
-	Check("load: then nothing", type.Image == nullptr && swizzle.Swizzles_Old.Count == 0
+	ByteStream failing;
+	failing.Fail = true;
+	Check("load: a failure answered", static_cast<unsigned>(type.Load(&failing)) == 0x8003001Eu);
+	Check("load: then nothing", type.Image == nullptr && swizzle.Swizzles_Old.Count == 0 && type.Strength == 5
 		&& type.Trailer == Fake<AnimTypeClass>(0x1000));
 
-	// Success (S_FALSE too): the constructor, the voxel, the image, the
-	// three pointers; 0.
-	calls.clear();
-	answer = 1;
-	CheckIs("load: 0", type.Load(fakeStream), 0);
-	Check("load: base, constructor, voxel", calls == "load noinit voxel ");
+	// Success: the image read (ObjectTypeClass's part), the constructor
+	// (the image pointer cleared), the voxel (no file: no body), the
+	// theater image under the loaded name, the three pointers; 0.
+	CheckIs("load: 0", type.Load(&stream), 0);
+	Check("load: the image read back", type.Strength == 77 && std::strcmp(type.ImageFile, "w14vshell") == 0);
+	Check("load: here I am, under the saved address", swizzle.Swizzles_New.Count == 1
+		&& swizzle.Swizzles_New.Items[0].Pointer == &type);
+	Check("load: no voxel body", type.MainVoxel.VXL == nullptr && type.MainVoxel.HVA == nullptr);
 	Check("load: the theater image", type.Image == &picture && !type.ImageAllocated && type.MaxDimension == 20);
 	CheckIs("load: three swizzle requests", swizzle.Swizzles_Old.Count, 3);
 	if (swizzle.Swizzles_Old.Count == 3) {
@@ -237,31 +266,33 @@ void TestLoad()
 	Check("load: the pointers wait for their objects", type.Trailer == nullptr && type.AirburstWeapon == nullptr
 		&& type.ShrapnelWeapon == nullptr);
 	swizzle.Swizzles_Old.Clear();
+	swizzle.Swizzles_New.Clear();
 
 	// Null pointers ask for nothing.
-	calls.clear();
-	answer = 0;
-	CheckIs("load: none to swizzle, 0", type.Load(fakeStream), 0);
+	stream.Position = 0;
+	CheckIs("load: none to swizzle, 0", type.Load(&stream), 0);
 	CheckIs("load: no requests", swizzle.Swizzles_Old.Count, 0);
+	swizzle.Swizzles_New.Clear();
 	MixFileClass::CacheRoot = savedRoot;
 }
 
+// ObjectTypeClass::Save (0x5F9950) is converted (wave 14b, middle range):
+// the address and the image written, the dirty flag cleared on request.
 void TestSave()
 {
-	long answer = 0;
-	int clearDirty = -1;
-	ObjectTypeClass * savedSelf = nullptr;
-	Pending::Handler save(0x5F9950, [&](ObjectTypeClass * self, IStream *, int clear) -> long {
-		savedSelf = self;
-		clearDirty = clear;
-		return answer;
-	});
 	BulletTypeClass & type = *new BulletTypeClass("w14vSaved");
-	answer = 1;
-	CheckIs("save: success is 0", type.Save(nullptr, 1), 0);
-	Check("save: the base asked with the flag", savedSelf == &type && clearDirty == 1);
-	answer = static_cast<long>(0x80030103u);
-	Check("save: a failure answered", static_cast<unsigned>(type.Save(nullptr, 0)) == 0x80030103u && clearDirty == 0);
+	type.Strength = 31;
+	type.Dirty = true;
+	ByteStream out;
+	CheckIs("save: success is 0", type.Save(&out, 1), 0);
+	Check("save: the address and the image", out.Bytes.size() == 4u + static_cast<unsigned>(type.Size())
+		&& out.Bytes[4 + 0xA0] == 31);
+	Check("save: the dirty flag cleared", !type.Dirty);
+	type.Dirty = true;
+	ByteStream failing;
+	failing.Fail = true;
+	Check("save: a failure answered", static_cast<unsigned>(type.Save(&failing, 0)) == 0x8003001Eu);
+	Check("save: kept dirty without the flag", type.Dirty);
 }
 
 // Each sum chopped: 1e16 + 1.5 lies between 1e16 and the next double up

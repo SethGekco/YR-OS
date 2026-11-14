@@ -7,6 +7,8 @@
 #include <cstdint>
 
 #include "anim/animclass.h"
+#include "anim/nukestrike.h"
+#include "airstrike/airstrikeclass.h"
 #include "audio/vocclass.h"
 #include "bomb/bombclass.h"
 #include "bomb/bomblistclass.h"
@@ -23,7 +25,6 @@
 #include "infantry/infantryclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
-#include "pending/seams_vehicle.h"
 #include "radsite/radsiteclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -62,26 +63,6 @@ T * Flagged(AbstractClass * object, AbstractFlag flag)
 		return nullptr;
 	}
 	return static_cast<T *>(object);
-}
-
-// The screen shake words at +0x04 and +0x08 of the map (0x87F7EC and
-// 0x87F7F0, YRpp GScreenClass ScreenShakeX / ScreenShakeY). MERGE: declare
-// `int ScreenShakeX; // +0x04` and `int ScreenShakeY; // +0x08` in
-// MapClass; until then the value drawn is dropped.
-template<class Map>
-void SetScreenShakeX(Map & map, int value)
-{
-	if constexpr (requires { map.ScreenShakeX; }) {
-		map.ScreenShakeX = value;
-	}
-}
-
-template<class Map>
-void SetScreenShakeY(Map & map, int value)
-{
-	if constexpr (requires { map.ScreenShakeY; }) {
-		map.ScreenShakeY = value;
-	}
 }
 
 // The cell a position is in: each coordinate / 256, toward zero.
@@ -131,10 +112,10 @@ void BulletClass::Detonate(CoordStruct const & coords)
 
 	// The screen shakes (the global generator at 0x886B88).
 	if (WH->ShakeXlo != 0 || WH->ShakeXhi != 0) { // +0x128; +0x17C, +0x180
-		SetScreenShakeX(MapClass::Instance, Randomizer::Global.RandomRanged(WH->ShakeXlo, WH->ShakeXhi)); // 0x65C7E0
+		MapClass::Instance.ScreenShakeX = Randomizer::Global.RandomRanged(WH->ShakeXlo, WH->ShakeXhi); // 0x65C7E0; 0x87F7EC
 	}
 	if (WH->ShakeYlo != 0 || WH->ShakeYhi != 0) { // +0x184, +0x188
-		SetScreenShakeY(MapClass::Instance, Randomizer::Global.RandomRanged(WH->ShakeYlo, WH->ShakeYhi));
+		MapClass::Instance.ScreenShakeY = Randomizer::Global.RandomRanged(WH->ShakeYlo, WH->ShakeYhi); // 0x87F7F0
 	}
 
 	// Radiation (ApplyRadiationToCell, inlined).
@@ -224,15 +205,15 @@ void BulletClass::Detonate(CoordStruct const & coords)
 					&& (Target->WhatAmI() == AbstractType::Unit || Target->WhatAmI() == AbstractType::Aircraft)
 					&& !foot->IsAttackedByLocomotor
 					&& static_cast<double>(foot->Health) > foot->GetTechnoType()->Size) { // +0x6C; slot 33, +0x380
-					Seam::TechnoClass_ImbueLocomotor(Owner, foot, warhead->Locomotor); // 0x710000; +0x15C
+					Owner->ImbueLocomotor(foot, warhead->Locomotor); // 0x710000; +0x15C
 				}
 			}
 		}
 	} else if (warhead->Airstrike) { // +0x16C
 		TechnoClass * const techno = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
 		if (Owner != nullptr && techno != nullptr && Owner->Airstrike != nullptr // +0x294
-			&& Seam::AirstrikeClass_CanStrike(Owner->Airstrike, techno)) { // 0x41D7E0
-			Seam::AirstrikeClass_StartMission(Owner->Airstrike, techno); // 0x41D830
+			&& Owner->Airstrike->CanStrike(techno)) { // 0x41D7E0
+			Owner->Airstrike->StartMission(techno); // 0x41D830
 		}
 	} else if (warhead->DirectRocker && Target != nullptr && Target->WhatAmI() == AbstractType::Unit) { // +0x14F
 		TechnoClass * const unit = Flagged<TechnoClass>(Target, AbstractFlag::Techno);
@@ -344,7 +325,7 @@ void BulletClass::Detonate(CoordStruct const & coords)
 		if (made == nullptr && WH == RulesClass::Instance->NukeWarhead) { // +0xF8C
 			int const house = Owner != nullptr ? Owner->Owner->Type->ArrayIndex : -1; // +0x21C; +0x34; +0xB8
 			CellStruct const cell = CellOf(where);
-			Seam::NukeStrikeAt(house, &cell); // 0x4251F0
+			NukeStrikeAt(house, cell); // 0x4251F0
 		}
 	}
 
@@ -418,7 +399,7 @@ void BulletClass::ApplyRadiationToCell(CellStruct cell, int radius, int amount)
 	CellClass * const where = MapClass::Instance.GetCellAt(cell); // 0x87F7E8, 0x5657A0
 	RadSiteClass * const site = where->GetRadSite(); // 0x487C80
 	if (site != nullptr) {
-		Seam::RadSiteClass_Add(site, amount); // 0x65B530
+		site->Add(amount); // 0x65B530
 		return;
 	}
 	RadSiteClass * const made = GameNew<RadSiteClass>(); // operator new(0x74), 0x65B1E0

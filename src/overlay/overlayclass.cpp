@@ -92,6 +92,64 @@ OverlayClass::OverlayClass(OverlayTypeClass * type, CellStruct const & mapCoords
 	}
 }
 
+#include "game/globals.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x5FDF70 OverlayClass::~OverlayClass() (deleting)
+OverlayClass::~OverlayClass()
+{
+	AbstractClass::AnnounceExpiredPointer(this, true); // 0x7258D0
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	OverlayClass * const self = this;
+	int const index = Array.FindItemIndex(self); // 0xA8EC50
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	if (Game::IsActive) { // 0xA8E9A0
+		ObjectClass::Limbo(); // 0x5F4D30, a direct call
+	}
+	Type = nullptr; // +0xAC
+	// ObjectClass::~ObjectClass (0x5F3B80) follows.
+}
+
+// gamemd 0x5FD8F0 OverlayClass::Load(IStream *)
+long OverlayClass::Load(IStream * stream)
+{
+	long const result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) >= 0) {
+		// The no-init constructor (0x5F3B50) and the four vtable words
+		// come first in the original: nothing to do here.
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type)); // 0x6CF240 on 0xB0C110; +0xAC
+	}
+	return result;
+}
+
+// gamemd 0x5FD950 OverlayClass::Save(IStream *, BOOL)
+long OverlayClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+void OverlayClass::Pack_Image(unsigned char * image) const
+{
+	ObjectClass::Pack_Image(image);
+	if (Size() < 0xB0) {
+		return;
+	}
+	TriggerImage::Put32(image, 0xAC, TriggerImage::IdOf(Type));
+}
+
+void OverlayClass::Unpack_Image(unsigned char const * image)
+{
+	ObjectClass::Unpack_Image(image);
+	if (Size() < 0xB0) {
+		return;
+	}
+	// The saved game's id; Load hands it to the swizzle manager.
+	Type = TriggerImage::FromId<OverlayTypeClass>(TriggerImage::Get32(image, 0xAC));
+}
+
 // gamemd 0x5FD270 OverlayClass::Unlimbo(CoordStruct const &, DirType)
 bool OverlayClass::Unlimbo(CoordStruct const & coords, DirType facing)
 {
@@ -100,6 +158,77 @@ bool OverlayClass::Unlimbo(CoordStruct const & coords, DirType facing)
 		return false;
 	}
 	return ObjectClass::Unlimbo(coords, facing);
+}
+
+#include "animtype/animtypeclass.h"
+#include "convert/colorscheme.h"
+#include "drawing/shapedraw.h"
+#include "graphics/surface.h"
+#include "house/houseclass.h"
+#include "lighting/lightconvertclass.h"
+#include "tactical/tacticalclass.h"
+
+// gamemd 0x5FD970 OverlayClass::DrawAgain(Point2D const &, RectangleStruct const &) const
+void OverlayClass::DrawAgain(Point2D const & location, RectangleStruct const & bounds) const
+{
+	SHPStruct * const image = Type->GetImage(); // slot 39
+	int const lift = TacticalClass::AdjustForZ(MapClass::Instance.GetZPos(Location)); // +0x9C; 0x578080, 0x6D20E0
+	// The type's place in OverlayTypeClass::Array, searched inline (twice
+	// in the executable, the second time for GetTiberiumType: the same
+	// answer). Deliberate change: a type not in the array gives -1 there and
+	// the executable reads Items[-1] (and, for ore, TiberiumClass Items[-1]);
+	// here nothing is drawn.
+	int const index = OverlayTypeClass::Array.FindItemIndex(Type); // 0xA83D84, count 0xA83D90
+	if (index < 0) {
+		return;
+	}
+	// GetDrawOffset (0x5FDCC0) inlined; X is always 0.
+	Point2D offset;
+	GetDrawOffset(&offset, index);
+	Point2D point{location.X, location.Y + offset.Y + DSurface::ViewBounds.Y}; // 0x886FA4
+	int const zAdjust = -2 - lift;
+
+	if (Type->Tiberium) { // +0x2A9
+		TiberiumClass const * const ore = TiberiumClass::Array.Items[GetTiberiumType(index)]; // 0x5FDD20; 0xB0F4EC
+		ConvertClass * const convert = ColorScheme::Array.Items[ore->Color]->LightConvert; // +0xC0; 0xB054D4, +0x30C
+		SHPStruct * shape = OverlayTypeClass::Array.Items[ore->Image->ArrayIndex]->GetImage(); // +0xE0, +0x294; slot 39
+		if (shape == nullptr && Type->CellAnim != nullptr) { // +0x29C
+			shape = Type->CellAnim->GetImage(); // slot 39
+		}
+		CC_Draw_Shape(DSurface::Temp, convert, shape, 0, &point, &bounds, 0xE00, nullptr, zAdjust, 0, 1000, 0, // 0x4AED70
+			nullptr, 0, 0, 0);
+		return;
+	}
+
+	if (Type->IsVeins) { // +0x2AE
+		if (Type->ArrayIndex == 0xA7) { // +0x294
+			point.Y -= 0x26;
+		}
+		ConvertClass * const convert = ColorScheme::Array.Items[HouseClass::CurrentPlayer->ColorSchemeIndex]->LightConvert; // 0xA83D4C, +0x16054
+		CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x565730
+		CC_Draw_Shape(DSurface::Temp, convert, image, 0, &point, &bounds, 0xE00, nullptr, zAdjust, 0, // 0x4AED70
+			static_cast<short>(cell->Intensity_Terrain), 0, nullptr, 0, 0, 0); // +0x10C
+		return;
+	}
+
+	CellClass * cell;
+	CellStruct under{static_cast<short>(Location.X / 256), static_cast<short>(Location.Y / 256)};
+	if (MapClass::Instance.CoordinatesLegal(under)) { // 0x568300
+		cell = MapClass::Instance.GetTargetCell(Point2D{Location.X, Location.Y}); // 0x565730
+	} else {
+		// The cell under the screen point. The executable asks CoordsToCell
+		// (0x6D6590) a second time for GetCellAt; the answer is the same.
+		CellStruct const & onScreen = *TacticalClass::Instance->CoordsToCell(&under, &point); // 0x887324
+		if (MapClass::Instance.CoordinatesLegal(onScreen)) {
+			cell = MapClass::Instance.GetCellAt(onScreen); // 0x5657A0
+		} else {
+			// The executable's fallback: X 1, Y the map's width (MapRect at
+			// +0xEC, Width at 0x87F8DC).
+			cell = MapClass::Instance.GetCellAt(CellStruct{1, static_cast<short>(MapClass::Instance.MapRect.Width)});
+		}
+	}
+	CC_Draw_Shape(DSurface::Temp, cell->LightConvert, image, 0, &point, &bounds, 0xE00, nullptr, zAdjust, 0, // +0x34; 0x4AED70
+		static_cast<short>(cell->Intensity_Terrain), 0, nullptr, 0, 0, 0); // +0x10C
 }
 
 #include "runtime/vectorclass.h"

@@ -1,6 +1,7 @@
 #include "aircraft/aircraftclass.h"
 
 #include "aircrafttype/aircrafttypeclass.h"
+#include "anim/animclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
@@ -14,6 +15,7 @@
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
+#include "runtime/gamenew.h"
 #include "runtime/math.h"
 #include "runtime/pending.h"
 #include "runtime/randomizer.h"
@@ -1034,4 +1036,30 @@ int AircraftClass::MouseOverObject(ObjectClass const * object, bool ignoreForce)
 		return 2; // NoMove
 	}
 	return action;
+}
+
+// gamemd 0x4165C0 AircraftClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)
+DamageState AircraftClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
+{
+	DamageState const result = FootClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
+		preventPassengerEscape, attackingHouse); // 0x4D7330
+	if (result == DamageState::PostMortem) {
+		return DamageState::PostMortem;
+	}
+	if (result == DamageState::NowDead) {
+		Destroyed(nullptr); // slot 238
+		DynamicVectorClass<AnimTypeClass *> const & explosion = Type->Explosion; // +0x6C4; +0x72C
+		if (explosion.Count > 0) {
+			// The draw divided unsigned (divl).
+			unsigned const pick = static_cast<unsigned>(ScenarioClass::Instance->Random.Random())
+				% static_cast<unsigned>(explosion.Count); // +0x218; 0x65C780
+			CoordStruct coords;
+			GameNew<AnimClass>(explosion.Items[pick], *GetTargetCoords(&coords), 0, 1, 0x600u, 0, false); // slot 41; 0x421EA0
+		}
+		if (!Crash(attacker)) { // slot 247
+			UnInit(); // slot 62
+		}
+	}
+	return result;
 }

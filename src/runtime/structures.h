@@ -58,3 +58,33 @@ bool SameXY(CoordStruct const & left, CoordStruct const & right);
 // half is a stale stack word (the upper half of the `from` pointer);
 // Padding is left as it was here. Named by behavior.
 DirStruct * Direction_Between(DirStruct * result, CoordStruct const & from, CoordStruct const & to);
+
+// The DirStruct arithmetic the homing step (runtime/homingstep.cpp) calls;
+// members of DirStruct in the executable (`this` the left side), named by
+// behavior. They work on the 16-bit words and wrap.
+//
+// (?) result->Raw = left.Raw + right.Raw, `result` answered. The original
+// stores a whole dword whose high half is the high half of the `right`
+// pointer's stack slot; Padding is left as it was here.
+DirStruct * Dir_Sum(DirStruct * result, DirStruct const & left, DirStruct const & right);
+
+// (?) result->Raw = left.Raw - right.Raw, `result` answered; Padding as in
+// Dir_Sum.
+DirStruct * Dir_Difference(DirStruct * result, DirStruct const & left, DirStruct const & right);
+
+// (?) result->Raw = (short)dir.Raw / divisor (signed, toward zero), the low
+// 16 bits; `result` answered. The original writes the quotient over the
+// low word of the divisor's stack slot and stores that dword, so Padding
+// becomes the divisor's high half (0 for the 2 its one caller passes).
+DirStruct * Dir_Quotient(DirStruct * result, DirStruct const & dir, int divisor);
+
+// (?) Whether `dir` is within `tolerance` of `other`: |(short)tolerance.Raw|
+// >= |(short)(dir.Raw - other.Raw)| (the magnitudes as ints, so 0x8000
+// counts as 32768).
+bool Dir_Within(DirStruct const & dir, DirStruct const & other, DirStruct const & tolerance);
+
+// (?) Turns `dir` toward `target` by `step`: onto `target` (answering true)
+// when it is within `step` of it (Dir_Within), otherwise `step` added or,
+// when (short)(target - dir) is negative, taken away (answering false).
+// Only Raw is written.
+bool Dir_Step_Toward(DirStruct & dir, DirStruct const & target, DirStruct const & step);

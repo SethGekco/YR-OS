@@ -6,16 +6,17 @@
 // w11a_factory_test): a started order is seen by its leaving the queue (the
 // test types have no array index, so nothing more happens), a resumed line
 // by its stage running. SidebarClass::AddCameo (0x6A6300) is the real
-// one: the cameo is seen on the strip of its tab; TabClass::Activate
-// (0x6D04F0, converted in wave 13b) is counted by a handler of the
-// SidebarClass part it calls (0x6A7D70, pending). SuperClass::Grant is the
-// real one:
+// one: the cameo is seen on the strip of its tab; the map's Activate it
+// calls (TabClass's 0x6D04F0 and SidebarClass's 0x6A7D70, converted in
+// waves 13b and 14b) finds the sidebar shown and changes nothing.
+// SuperClass::Grant is the real one:
 // a granted weapon is seen by its IsPresent flag, one put on hold by
 // IsSuspended (the test weapons can be held); whether it was announced
 // cannot be seen (only a one-time weapon speaks, and AISupers grants none).
 #include "fakes.h"
 
 #include "buildingtype/buildingtypeclass.h"
+#include "display/displayclass.h"
 #include "factory/factoryclass.h"
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
@@ -245,16 +246,12 @@ struct Placed : FakeBuilding
 
 void TestSupers()
 {
-	int activations = 0;
-	// TabClass::Activate (0x6D04F0) is converted since wave 13b; the
-	// SidebarClass part it calls first (0x6A7D70, pending) is counted and
-	// answers "nothing changed", so the command bar is left alone.
-	Pending::Handler activate(0x6A7D70, [&](SidebarClass * self, int control) {
-		(void)self;
-		(void)control;
-		++activations;
-		return false;
-	});
+	// The map's Activate (TabClass's 0x6D04F0 and SidebarClass's 0x6A7D70,
+	// converted in waves 13b and 14b) finds the sidebar shown: "nothing
+	// changed", so no button or gadget is listed.
+	bool const savedActive = TabClass::Instance.IsSidebarActive;
+	TabClass::Instance.IsSidebarActive = true;
+	GadgetClass * const savedButtons = DisplayClass::Buttons;
 	// AddCameo counts the visible cameo slots, which reads the scenario's
 	// side.
 	static ScenarioClass scenario;
@@ -353,7 +350,7 @@ void TestSupers()
 	Check("supers: a building in limbo gives nothing; the others do", present() == 0b0110);
 	Check("supers: not one-time, not on hold with enough power", !supers[1].IsOneTime && !supers[1].IsSuspended
 		&& !supers[2].IsSuspended);
-	Check("supers: another house gets no cameo", cameos() == 0 && activations == 0);
+	Check("supers: another house gets no cameo", cameos() == 0);
 	first.InLimbo = false;
 	// A dead building gives nothing either.
 	first.IsAlive = false;
@@ -418,7 +415,9 @@ void TestSupers()
 	TabClass::Instance.SidebarNeedsRedraw = false;
 	house->AISupers();
 	Check("supers: the player's is granted", present() == 0b1111);
-	Check("supers: the cameo is added", cameos() == 1 && hasCameo(AbstractType::Special, 1) && activations == 1);
+	Check("supers: the cameo is added", cameos() == 1 && hasCameo(AbstractType::Special, 1));
+	Check("supers: the sidebar left shown, no button listed", TabClass::Instance.IsSidebarActive
+		&& DisplayClass::Buttons == savedButtons);
 	Check("supers: the tab is repainted", TabClass::Instance.SidebarNeedsRedraw && TabClass::Instance.Tabs[1].NeedsRedraw);
 	TabClass::Instance.SidebarNeedsRedraw = false;
 	TabClass::Instance.Tabs[1].NeedsRedraw = false;
@@ -444,6 +443,7 @@ void TestSupers()
 	SuperClass::Array.Capacity = savedCapacity;
 	Unsorted::SWAllowed = savedAllowed;
 	HouseClass::CurrentPlayer = savedPlayer;
+	TabClass::Instance.IsSidebarActive = savedActive;
 }
 
 } // namespace

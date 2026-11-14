@@ -4,6 +4,23 @@
 #include "runtime/vectorclass.h"
 #include "ui/fileentryclass.h"
 
+// The fields of a found file that GetFileEntry reads, in the layout of
+// Win32's WIN32_FIND_DATAA (0x140 bytes): what `findData` points at.
+struct FindFileData
+{
+	unsigned FileAttributes = 0;        // +0x000
+	unsigned CreationTime[2] = {};      // +0x004  a FILETIME (low, high)
+	unsigned LastAccessTime[2] = {};    // +0x00C
+	unsigned LastWriteTime[2] = {};     // +0x014
+	unsigned FileSizeHigh = 0;          // +0x01C
+	unsigned FileSizeLow = 0;           // +0x020
+	unsigned Reserved[2] = {};          // +0x024
+	char FileName[260] = {};            // +0x02C
+	char AlternateFileName[14] = {};    // +0x130
+};
+
+static_assert(sizeof(FindFileData) == 0x140, "FindFileData is WIN32_FIND_DATAA's 0x140 bytes");
+
 // The load/save/delete dialog of saved games (YRpp LoadOptionsClass.h;
 // vtable 0x7ED2E4, 9 slots; 0x38 bytes). MapSeedClass, the random map
 // dialog, is one with its own extension and strings. YRpp lists the

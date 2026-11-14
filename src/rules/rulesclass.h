@@ -238,6 +238,34 @@ public:
 	// names a team type, found or made, which then reads its own section
 	// (slot 25). True when the list has entries.
 	bool Read_Teams_Obsolete(CCINIClass * ini);
+	// The other type lists, each the same: every value of the section
+	// (at most 31 characters) that is not empty names a type, which is
+	// found or made by its class's look-up; true when the list has
+	// entries. [InfantryTypes], [Countries], [SuperWeaponTypes],
+	// [BuildingTypes], [OverlayTypes] (the section names through the
+	// pointers at 0x7F0CA8 .. 0x7F0CD0), [Animations], [VoxelAnims],
+	// [Warheads], [Particles] and [ParticleSystems].
+	bool Read_InfantryTypes(CCINIClass * ini);
+	bool Read_Countries(CCINIClass * ini);
+	bool Read_SuperWeaponTypes(CCINIClass * ini);
+	bool Read_BuildingTypes(CCINIClass * ini);
+	bool Read_OverlayTypes(CCINIClass * ini);
+	bool Read_Animations(CCINIClass * ini);
+	bool Read_VoxelAnims(CCINIClass * ini);
+	bool Read_Warheads(CCINIClass * ini);
+	bool Read_Particles(CCINIClass * ini);
+	bool Read_ParticleSystems(CCINIClass * ini);
+	// [SpecialWeapons]: NukeWarhead, NukeProjectile, NukeDown,
+	// MutateWarhead, MutateExplosionWarhead, EMPulseWarhead and
+	// EMPulseProjectile (each value at most 127 characters; an empty one
+	// leaves the field), then every warhead reads its own section (slot
+	// 25). False without the section.
+	bool Read_SpecialWeapons(CCINIClass * ini);
+	// [Radiation]: RadDurationMultiple, RadApplicationDelay, RadLevelMax,
+	// RadLevelDelay, RadLightDelay, RadLevelFactor, RadLightFactor,
+	// RadTintFactor, RadColor and RadSiteWarhead (an empty name leaves
+	// it). False without the section.
+	bool Read_Radiation(CCINIClass * ini);
 	// The twelve ground sections ([Clear] .. [Weeds], LandType order):
 	// for each one present, the speed multipliers Foot, Track, Wheel,
 	// Hover, Float, Amphibious and FloatBeach (default 1.0, at most 1.0,
@@ -250,6 +278,27 @@ public:
 	// GameSpeed, AIDifficulty, AIPlayers and the sixteen game options
 	// BridgeDestruction .. MCVRedeploys.
 	bool Read_MultiplayerDialogSettings(CCINIClass * ini);
+	// Every type reads its own section (slot 25), list by list: the
+	// countries, superweapons, animations (from the art INI), buildings,
+	// aircraft, vehicles, infantry, weapons, projectiles and warheads;
+	// then every weapon works out its speed and every building type is
+	// passed to an empty function; then the terrain, smudge, overlay,
+	// particle, particle system and voxel animation types. Last the 32
+	// mission controls take their index and read their sections. A list
+	// that grows while it is read is read to its new end. Always true.
+	bool LoadTypesFromINI(CCINIClass * ini);
+	// [AudioVisual]: 161 keys in the executable's order (the detail
+	// settings, the facings, animations and sounds, the sound and
+	// animation lists, the conditions, rates and delays, the extra
+	// lights, the colours and the rocking coefficients). A sound is
+	// looked up by name (an empty value or an unknown sound leaves the
+	// field); an animation is the type named so (made when there is none;
+	// an empty value leaves it); DeployDir is read as one of 8 facings
+	// and kept as one of 256; the extra lights are read as fractions and
+	// kept in thousandths; IceCrackSounds is emptied first, so a missing
+	// key leaves it empty; Smoke is read twice (into Smoke and Smoke_);
+	// the field at +0x16F8 becomes 1.0. False without the section.
+	bool Read_AudioVisual(CCINIClass * ini);
 
 	// [CombatDamage] FireSupress (YRpp's spelling), leptons: how far
 	// around a target a suppressing weapon looks for allied buildings.
@@ -517,7 +566,7 @@ public:
 	WarheadTypeClass * MutateWarhead = nullptr;                       // +0xF98
 	WarheadTypeClass * MutateExplosionWarhead = nullptr;              // +0xF9C
 	WarheadTypeClass * EMPulseWarhead = nullptr;                      // +0xFA0
-	WarheadTypeClass * EMPulseProjectile = nullptr;                   // +0xFA4
+	BulletTypeClass * EMPulseProjectile = nullptr;                    // +0xFA4  a projectile (Read_SpecialWeapons)
 	WarheadTypeClass * CrushWarhead = nullptr;                        // +0xFAC
 	WarheadTypeClass * V3Warhead = nullptr;                           // +0xFB0
 	WarheadTypeClass * DMislWarhead = nullptr;                        // +0xFB4
@@ -1322,9 +1371,12 @@ public:
 	int ForceShieldBlackoutDuration = 800;              // +0x17C0
 	int ForceShieldPlayFadeSoundTime = 50;              // +0x17C4
 	bool MutateExplosion = false;                       // +0x17C8
-	float ExtraUnitLight = 0.0f;                        // +0x17D4
-	float ExtraInfantryLight = 0.0f;                    // +0x17D8
-	float ExtraAircraftLight = 0.0f;                    // +0x17DC
+	// YRpp declares the three extra lights as floats; Read_AudioVisual
+	// (0x6691E0) reads and writes them as ints, in thousandths (imul by
+	// 1/1000 for the default, _ftol of the value times 1000).
+	int ExtraUnitLight = 0;                             // +0x17D4
+	int ExtraInfantryLight = 0;                         // +0x17D8
+	int ExtraAircraftLight = 0;                         // +0x17DC
 	bool CurleyShuffle = false;                         // +0x17E1
 	bool BlendedFog = true;                             // +0x17E2
 	bool CompEasyBonus = true;                          // +0x17E3

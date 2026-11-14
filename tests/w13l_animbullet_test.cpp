@@ -288,6 +288,7 @@ void TestAnimCRC()
 
 void TestBulletFrame()
 {
+	LentRules rules; // ~BulletTypeClass tells the rules
 	BulletTypeClass type;
 	TypedFakeBullet bullet;
 	bullet.Type = &type;
@@ -336,6 +337,7 @@ void TestBulletPointerExpired()
 	cells[4 * 0x200 + 3] = &cell;
 	Unsorted::ScenarioInit = 0;
 
+	LentRules rules; // ~BulletTypeClass tells the rules
 	BulletTypeClass type;
 
 	// Every field naming the object is cleared; the target on the ground

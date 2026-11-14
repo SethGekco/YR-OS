@@ -274,6 +274,42 @@ public:
 	// after it.
 	static void ToggleDisplayMode(bool game);
 
+	// The game stopped and started again by the player (YRpp's names;
+	// __fastcall statics without arguments, the scenario read through
+	// Instance).
+	//
+	// PauseGame: the sound paused (Audio::Pause); the paused-game level
+	// set (SessionClass::PausedLevels) has its target kept in
+	// VolumeBeforePause and is turned up to full at once (0x4000); in
+	// campaign and skirmish games (SessionClass GameMode 0 or 5) the
+	// elapsed timer stops (the ticks since its start join the ones
+	// gathered); the radar's movie paused (Game::PauseInGameMovie(1)); the
+	// game's tool tips switched off (ToolTipManager::SetState(false), when
+	// there is a manager); the band selection cancelled
+	// (ScrollClass::CancelBand); cursor 0 set on the map (slot 19, not on
+	// the radar); the mouse hidden (slot 3), the sidebar and the screen
+	// redrawn in full (RedrawSidebar(2), Render) and the mouse shown again
+	// (slot 4).
+	//
+	// ResumeGame: the map's last cursor back (slot 20); the elapsed timer
+	// started again when it is stopped, in any game mode (a stop happens
+	// only in campaign and skirmish); the tool tips switched back to the
+	// options' Tooltips setting (when there is a manager); the
+	// paused-game level set given VolumeBeforePause at once, which becomes
+	// 0x4000 again; the radar's movie resumed (PauseInGameMovie(0)); the
+	// sound resumed (Audio::Resume).
+	//
+	// The level set is used unchecked in the original; one not made yet
+	// (the audio system's start is not converted) is passed over here.
+	// Each also prints the elapsed ticks with the compiled-out debug print
+	// (0x4068E0, "Paused ElapsedTimer = %ld" / "Resume ElapsedTimer =
+	// %ld"), dropped here with the clock read only for it.
+	static void PauseGame();
+	static void ResumeGame();
+	// (?) The paused-game level set's target before PauseGame turned it up
+	// (0x4000 to begin with and after ResumeGame). Named by behavior.
+	static int VolumeBeforePause; // 0x83D834
+
 	// (?) Whether the input was locked when the first pause began.
 	static bool InputWasLockedBeforePause; // 0xB054CC
 	// (?) The frame after which the main loop unlocks the input by itself

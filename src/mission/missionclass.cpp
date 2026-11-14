@@ -1,6 +1,7 @@
 #include "mission/missionclass.h"
 
 #include "game/globals.h"
+#include "runtime/crc.h"
 
 // gamemd 0x5B36E0 MissionClass::IsRecruitableMission(Mission)
 bool MissionClass::IsRecruitableMission(Mission mission)
@@ -205,3 +206,91 @@ int MissionClass::Mission_Wait() { return 450; }
 int MissionClass::Mission_SpyPlaneApproach() { return 450; }
 // gamemd 0x5B2FC0 MissionClass::Mission_SpyPlaneOverfly()
 int MissionClass::Mission_SpyPlaneOverfly() { return 450; }
+
+// gamemd 0x5B3A60 MissionClass::~MissionClass() (deleting)
+MissionClass::~MissionClass()
+{
+	// The vtables are set back to MissionClass's, then ObjectClass's
+	// destructor (0x5F3B80) runs; the memory is freed with flag 1.
+}
+
+// gamemd 0x5B3970 MissionClass::ComputeCRC(CRCEngine &) const
+void MissionClass::ComputeCRC(CRCEngine & crc) const
+{
+	ObjectClass::ComputeCRC(crc); // 0x5F6250
+	crc(static_cast<int>(CurrentMission));   // +0xAC
+	crc(static_cast<int>(SuspendedMission)); // +0xB0
+	crc(static_cast<int>(QueuedMission));    // +0xB4
+	crc(MissionStatus);                      // +0xBC
+	// CDTimerClass::GetTimeLeft inlined (+0xC8 StartTime, +0xD0 TimeLeft).
+	int left = UpdateTimer.TimeLeft;
+	if (UpdateTimer.StartTime != -1) {
+		int const elapsed = Unsorted::CurrentFrame - UpdateTimer.StartTime;
+		left = elapsed < left ? left - elapsed : 0;
+	}
+	crc(left);
+	crc(CurrentMissionStartTime); // +0xC0
+}
+
+// gamemd 0x5B3060 MissionClass::Update()
+void MissionClass::Update()
+{
+	ObjectClass::Update(); // 0x5F3E70
+	if (!IsAlive) { // +0x90
+		return;
+	}
+	// CDTimerClass::GetTimeLeft inlined: on to the handler once the
+	// frames have run out.
+	if (UpdateTimer.StartTime != -1) { // +0xC8
+		int const elapsed = Unsorted::CurrentFrame - UpdateTimer.StartTime;
+		if (elapsed < UpdateTimer.TimeLeft) {
+			return;
+		}
+	} else if (UpdateTimer.TimeLeft != 0) {
+		return;
+	}
+	if (Health <= 0) { // +0x6C
+		return;
+	}
+	int delay = 0;
+	switch (CurrentMission) { // +0xAC; the jump table at 0x5B34E8
+	case Mission::Sleep: delay = Mission_Sleep(); break;
+	case Mission::Attack: delay = Mission_Attack(); break;
+	case Mission::Move: delay = Mission_Move(); break;
+	case Mission::Retreat: delay = Mission_Retreat(); break;
+	case Mission::Guard:
+	case Mission::Sticky: delay = Mission_Guard(); break;
+	case Mission::Enter: delay = Mission_Enter(); break;
+	case Mission::Capture:
+	case Mission::Sabotage: delay = Mission_Capture(); break;
+	case Mission::Eaten: delay = Mission_Eaten(); break;
+	case Mission::Harvest: delay = Mission_Harvest(); break;
+	case Mission::Area_Guard: delay = Mission_AreaGuard(); break;
+	case Mission::Return: delay = Mission_Return(); break;
+	case Mission::Stop: delay = Mission_Stop(); break;
+	case Mission::Ambush: delay = Mission_Ambush(); break;
+	case Mission::Hunt: delay = Mission_Hunt(); break;
+	case Mission::Unload: delay = Mission_Unload(); break;
+	case Mission::Construction: delay = Mission_Construction(); break;
+	case Mission::Selling: delay = Mission_Selling(); break;
+	case Mission::Repair: delay = Mission_Repair(); break;
+	case Mission::Rescue: delay = Mission_Rescue(); break;
+	case Mission::Missile: delay = Mission_Missile(); break;
+	case Mission::Harmless: delay = Mission_Harmless(); break;
+	case Mission::Open: delay = Mission_Open(); break;
+	case Mission::Patrol: delay = Mission_Patrol(); break;
+	case Mission::ParadropApproach: delay = Mission_ParaDropApproach(); break;
+	case Mission::ParadropOverfly: delay = Mission_ParaDropOverfly(); break;
+	case Mission::Wait: delay = Mission_Wait(); break;
+	case Mission::SpyplaneApproach: delay = Mission_SpyPlaneApproach(); break;
+	case Mission::SpyplaneOverfly: delay = Mission_SpyPlaneOverfly(); break;
+	default: // QMove, AttackMove, None and anything above 31
+		delay = Mission_Sleep();
+		break;
+	}
+	// The timer is assigned from a temporary whose clock word is an
+	// uninitialized stack word in the original; here the word is left as
+	// it is.
+	UpdateTimer.StartTime = Unsorted::CurrentFrame;
+	UpdateTimer.TimeLeft = delay;
+}

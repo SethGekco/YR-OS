@@ -12,49 +12,32 @@
 // goes.
 
 #include "core/basicstructures.h"
+#include "mission/missioncontrolclass.h"
 #include "runtime/structures.h"
 
 class AbstractClass;
+class AirstrikeClass;
 class BuildingClass;
 class CellClass;
 template<class T> class DynamicVectorClass;
 class FootClass;
-template<class T> class IndexClass;
-struct Matrix3D;
-struct VoxelCacheStruct;
-struct VoxelStruct;
 class HouseClass;
-class MapClass;
 class ObjectClass;
 class SidebarClass;
 class TechnoClass;
 
 namespace Seam {
 
-// 0x706640 TechnoClass::DrawVoxel (slot 273, YRpp's name; BuildingClass
-// keeps TechnoClass's body): draws motion frame `frame` of `voxel` through
-// `cache` under the cache key `key` (-1 for none) at `location`, cut to
-// `bounds`, transformed by `matrix`, lit by `intensity` and tinted with
-// `tint`. Called by BuildingClass::Draw.
-void TechnoClass_DrawVoxel(TechnoClass * self, VoxelStruct const * voxel, int frame, int key,
-	IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const * bounds, Point2D const * location,
-	Matrix3D const * matrix, int intensity, int tint, int unknown10);
-
-// 0x707E60 TechnoClass::GetGuardRange (slot 199, YRpp's name; every techno
-// class's entry): how far (leptons) the object guards around itself for
-// `mode` (-1 answers -1). Called by FootClass::Mission_AreaGuard with 1.
-// Converted in wave 13b (technoslots13.cpp): a call through the table.
-int TechnoClass_GetGuardRange(TechnoClass const * self, int mode);
-
-// 0x574000 MapClass::DestroyConcreteBridgeAt (YRpp's name): the concrete
-// bridge at `cell` is destroyed. Called by BombClass::Detonate for a
-// bridge repair hut. Converted in wave 14a (map/mapbridges.cpp): the
-// forwarder is the real call (its caller is another agent's file).
-void MapClass_DestroyConcreteBridgeAt(MapClass * self, CellStruct const & cell);
-
-// 0x574C20 MapClass::DestroyWoodBridgeAt (YRpp's name): the same for a
-// wooden bridge. Called by BombClass::Detonate. Converted in wave 14a: the
-// real call.
-void MapClass_DestroyWoodBridgeAt(MapClass * self, CellStruct const & cell);
+// 0x65E850 (?) a free __fastcall (house in ECX, type index in EDX, seven
+// stack arguments, `ret 0x1C`): `count` aircraft of
+// AircraftTypeClass::Array[aircraftType] are made for `house` with
+// `mission`, `target` and `destination`, carrying `passengerCount`
+// infantry of type `passengerType`, each one marked with and threaded
+// into `airstrike` (FootClass::NextTeamMember from its FirstObject);
+// answers the number made. Named by behavior after the reinforcement code
+// around it. Called by AirstrikeClass::Launch (0x41D860).
+int Create_Air_Reinforcement(HouseClass * house, int aircraftType, int count, Mission mission,
+	AbstractClass * target, AbstractClass * destination, int passengerType, int passengerCount,
+	AirstrikeClass * airstrike);
 
 } // namespace Seam

@@ -1,17 +1,19 @@
 #include "techno/technoclass.h"
 
+#include "aircraft/aircraftclass.h"
+#include "aircraft/aircrafttrackerclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "cell/cellclass.h"
 #include "foot/footclass.h"
 #include "house/houseclass.h"
+#include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
-#include "runtime/pending.h"
 #include "team/teamclass.h"
 #include "team/teamtypeclass.h"
 #include "types/technotypeclass.h"
@@ -41,12 +43,250 @@ bool Is_Zero(CoordStruct const & coords)
 	return coords.X == 0 && coords.Y == 0 && coords.Z == 0;
 }
 
+// The cell of a point in leptons, each axis divided by 256 toward zero
+// (the original adds 255 to a negative value before the shift).
+CellStruct CellOf(CoordStruct const & where)
+{
+	return CellStruct{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+}
+
 } // namespace
 
-// pending 0x6F8DF0 TechnoClass::GreatestThreat(unsigned, CoordStruct *, bool)
+int TechnoClass::GreatestThreatCalls = 0; // 0xA8EC34 (?)
+
+// gamemd 0x6F8DF0 TechnoClass::GreatestThreat(unsigned, CoordStruct *, bool)
 AbstractClass * TechnoClass::GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy)
 {
-	return Pending::Call<AbstractClass *>(0x6F8DF0, this, threat, coords, onlyTargetHouseEnemy);
+	++GreatestThreatCalls; // 0xA8EC34, read nowhere else
+	int best = -1;
+	AbstractClass * bestTarget = nullptr;
+	int zone = -1;
+	if (GetTechnoType()->NoAutoFire && Owner->IsControlledByHuman()) { // slot 33; +0xD20; +0x21C
+		return nullptr;
+	}
+	if ((threat & 1u) == 0 && WhatAmI() != AbstractType::Building && WhatAmI() != AbstractType::Aircraft) { // slot 11
+		CoordStruct where;
+		CellStruct const cell = CellOf(*GetCoords(&where)); // slot 18
+		zone = MapClass::Instance.GetMovementZoneType(cell, static_cast<MovementZone>(GetTechnoType()->MovementZone),
+			true); // 0x56D230; +0x5B4
+	}
+	// Healers look for the wounded among their own (0x4000) and engineers
+	// for no vehicles or infantry.
+	if (WhatAmI() == AbstractType::Infantry) {
+		if (CombatDamage(-1) < 0) { // 0x6F3970
+			threat = (threat & 3u) | 0x4008u;
+		} else if (static_cast<InfantryClass *>(this)->Type->Engineer) { // +0x6C0; +0xEC3
+			threat &= ~0x18u;
+		}
+	} else if (WhatAmI() == AbstractType::Unit && CombatDamage(-1) < 0) {
+		threat = (threat & 3u) | 0x4010u;
+	}
+	// The classes (bits 1 << WhatAmI) the threat bits ask for.
+	int canTarget = 0;
+	if ((threat & 0x100u) != 0) {
+		canTarget = 0x8042; // infantry, buildings, vehicles
+	}
+	if ((threat & 4u) != 0) {
+		canTarget |= 4; // aircraft
+	}
+	if ((threat & 0x1BA60u) != 0) {
+		canTarget |= 0x40;
+	}
+	if ((threat & 8u) != 0) {
+		canTarget |= 0x8000;
+	}
+	if ((threat & 0x50u) != 0) {
+		canTarget |= 2;
+	}
+	bool const distributed = GetTechnoType()->DistributedFire; // +0x6B0
+	if (distributed) {
+		CurrentTargets.Clear(); // +0x458; slot 3
+		CurrentTargetThreatValues.Clear(); // +0x440; slot 3
+	}
+	// A passenger of an open-topped transport that is mind-controlled
+	// takes on its own side too.
+	bool const controlled = Transporter != nullptr && Transporter->GetTechnoType()->OpenTopped // +0x11C; +0x5E4
+		&& Transporter->MindControlledBy != nullptr; // +0x2C0
+	bool const attackFriends = GetTechnoType()->AttackFriendlies || Berzerk || controlled; // +0x6C0; +0x298
+	CoordStruct const zero{0, 0, 0}; // 0xB0EA90
+
+	if ((threat & 3u) == 0) {
+		// Everything on the map.
+		if ((canTarget & 4) != 0) {
+			for (int i = 0; i < AircraftClass::Array.Count; ++i) { // 0xA8E390
+				AircraftClass * const aircraft = AircraftClass::Array.Items[i];
+				int value = 0;
+				if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(aircraft)) && !attackFriends) { // 0x4F9A90
+					continue;
+				}
+				if (onlyTargetHouseEnemy && aircraft->Owner->ArrayIndex != Owner->EnemyHouseIndex) { // +0x30; +0x5600
+					continue;
+				}
+				if ((threat & 0x4000u) != 0 && !Owner->IsAlliedWith(static_cast<HouseClass const *>(aircraft->Owner))) { // 0x4F9A50
+					continue;
+				}
+				if (CanAutoTargetObject(threat, canTarget, -1, aircraft, &value, -1, &zero) && value > best) { // 0x6F7CA0
+					bestTarget = aircraft;
+					best = value;
+				}
+			}
+		}
+		if ((threat & 0x10u) != 0) {
+			canTarget |= 4;
+		}
+		for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC78
+			TechnoClass * const techno = TechnoClass::Array.Items[i];
+			int value = 0;
+			if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(techno))) {
+				// Allies only for a healer, a computer player's engineer or
+				// one that takes on its own side.
+				bool const healer = CombatDamage(-1) < 0;
+				bool const engineer = !healer && !Owner->IsControlledByHuman() && WhatAmI() == AbstractType::Infantry // 0x50B730
+					&& static_cast<InfantryClass *>(this)->Type->Engineer;
+				if (!healer && !engineer && !attackFriends) {
+					continue;
+				}
+			}
+			if (techno->LastLayer != Layer::Ground) { // +0x94
+				continue;
+			}
+			if (onlyTargetHouseEnemy && techno->Owner->ArrayIndex != Owner->EnemyHouseIndex) {
+				continue;
+			}
+			if ((threat & 0x4000u) != 0 && !Owner->IsAlliedWith(static_cast<HouseClass const *>(techno->Owner))) {
+				continue;
+			}
+			if (CanAutoTargetObject(threat, canTarget, -1, techno, &value, zone, coords) && value > best) {
+				bestTarget = techno;
+				best = value;
+			}
+		}
+		return bestTarget;
+	}
+
+	// Ring by ring around `coords`: how far.
+	int range = 0;
+	if ((threat & 1u) != 0) {
+		range = GetGuardRange(0); // slot 199
+	} else if ((threat & 2u) != 0) {
+		range = GetGuardRange(CurrentMission == Mission::Patrol ? 2 : 1); // +0xAC
+	}
+	if (CombatDamage(-1) < 0 && CurrentMission == Mission::Guard) {
+		range = 0x200;
+	}
+	int rings = range / 256; // toward zero (the `cdq; and 0xFF` rounding)
+	if (range == 0) {
+		TechnoTypeClass * const type = GetTechnoType();
+		int reach;
+		if (type->HasMultipleTurrets() && !GetTechnoType()->IsGattling) { // 0x717880; +0xCD5
+			reach = GetWeaponRange(CurrentWeaponNumber); // slot 90; +0x138
+		} else if (GetTechnoType()->Underwater && GetTechnoType()->Organic && GetTechnoType()->SelfHealing) { // +0xD69; +0xD97; +0xD14
+			reach = GetTechnoType()->GuardRange; // +0x5B8
+		} else {
+			// Both slots asked, then the longer once more.
+			int const second = GetWeaponRange(1);
+			int const first = GetWeaponRange(0);
+			reach = first > second ? GetWeaponRange(0) : GetWeaponRange(1);
+		}
+		rings = reach / 256 + 1 + GetTechnoType()->AirRangeBonus / 256; // +0x68C
+	}
+	CellStruct const centre = CellOf(*coords);
+	if (CanOccupyFire()) { // slot 256
+		rings = GetOccupyRangeBonus() + 1 + RulesClass::Instance->OccupyWeaponRange; // slot 257; +0xF48
+	}
+
+	if ((threat & 4u) != 0) {
+		// The aircraft near enough (only those off the ground).
+		AircraftTrackerClass::Instance.FillCurrentVector(MapClass::Instance.GetCellAt(centre), rings); // 0x887888; 0x412B40
+		for (TechnoClass * aircraft = AircraftTrackerClass::Instance.Get(); aircraft != nullptr;
+			aircraft = AircraftTrackerClass::Instance.Get()) { // 0x4137A0
+			int value = 0;
+			if (Owner->IsAlliedWith(static_cast<ObjectClass const *>(aircraft)) && !attackFriends) {
+				continue;
+			}
+			if ((threat & 0x4000u) != 0 && !Owner->IsAlliedWith(static_cast<HouseClass const *>(aircraft->Owner))) {
+				continue;
+			}
+			if (!aircraft->IsOnMap || aircraft->InWhichLayer() == Layer::Ground) { // +0x74; slot 30
+				continue;
+			}
+			if (onlyTargetHouseEnemy && aircraft->Owner->ArrayIndex != Owner->EnemyHouseIndex) {
+				continue;
+			}
+			if (!CanAutoTargetObject(threat, canTarget | 0x8002, range, aircraft, &value, -1, &zero)) {
+				continue;
+			}
+			if (GetTechnoType()->DistributedFire) {
+				CurrentTargets.AddItem(aircraft);
+				CurrentTargetThreatValues.AddItem(value);
+			}
+			if (value > best) {
+				bestTarget = aircraft;
+				best = value;
+			}
+		}
+	}
+	if ((threat & 0x10u) != 0) {
+		canTarget |= 4;
+	}
+	if (threat == 5u) {
+		return bestTarget;
+	}
+
+	int bestWall = 0;
+	CellStruct bestWallCell{0, 0};
+	// One cell: its candidate, and while nothing is found the wall there.
+	auto const look = [&](CellStruct cell) {
+		if (!MapClass::Instance.CoordinatesLegal(cell)) { // 0x568300
+			return;
+		}
+		TechnoClass * found = nullptr;
+		int value = 0;
+		if (TryAutoTargetObject(threat, canTarget, &cell, range, &found, &value, zone) && found != nullptr // 0x6F8960
+			&& (!onlyTargetHouseEnemy || found->Owner->ArrayIndex == Owner->EnemyHouseIndex)
+			&& ((threat & 0x4000u) == 0 || Owner->IsAlliedWith(static_cast<HouseClass const *>(found->Owner)))) {
+			if (GetTechnoType()->DistributedFire) {
+				CurrentTargets.AddItem(found);
+				CurrentTargetThreatValues.AddItem(value);
+			}
+			if (value > best) {
+				best = value;
+				bestTarget = found;
+			}
+		}
+		if (bestTarget == nullptr) {
+			int const margin = WallTargetMargin(&cell); // 0x6F8C10
+			if (margin > bestWall) {
+				bestWall = margin;
+				bestWallCell = cell;
+			}
+		}
+	};
+	auto const at = [&](int dx, int dy) {
+		return CellStruct{static_cast<short>(centre.X + dx), static_cast<short>(centre.Y + dy)};
+	};
+	for (int ring = 0; ring < rings; ++ring) {
+		// The top and bottom rows, then the sides between them (ring 0
+		// looks at the centre twice).
+		for (int x = -ring; x <= ring; ++x) {
+			look(at(x, -ring));
+			look(at(x, ring));
+		}
+		for (int y = 1 - ring; y < ring; ++y) {
+			look(at(-ring, y));
+			look(at(ring, y));
+		}
+		// A target found stops the search a quarter and half the way out;
+		// a wall cell (found in this ring before any target) is answered
+		// at the end of its ring even when a target came after it.
+		if (bestTarget != nullptr && (ring == rings / 4 || ring == rings / 2)) {
+			return bestTarget;
+		}
+		if (bestWallCell.X != 0 || bestWallCell.Y != 0) { // 0xB0EA50
+			return MapClass::Instance.GetCellAt(bestWallCell); // 0x5657A0
+		}
+	}
+	return bestTarget;
 }
 
 // gamemd 0x70CD10 TechnoClass::ThreatCoeffients(ObjectClass const *, CoordStruct const *) const

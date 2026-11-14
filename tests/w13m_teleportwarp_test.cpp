@@ -9,12 +9,15 @@
 // callee's (the nearest free cell, NearByLocation; the ground's height,
 // GetZPos; the usable area; the game's table square root, all separately
 // verified) the test asks that callee the same question. The rules' chrono
-// values are not declared yet, so the Rules constructor's (no sounds,
-// ChronoDelay 60, ChronoDistanceFactor 32, ChronoTrigger on, no minimum
-// delay or range) answer; BulletClass::Array is not declared either, so no
-// bullet is looked at. The crate pick-up (CellClass::CollectCrate 0x481A00)
-// is a seam whose handler records its arguments.
+// values are read from the rules since wave 14b; the Rules constructor's
+// (no sounds, ChronoDelay 60, ChronoDistanceFactor 32, ChronoTrigger on, no
+// minimum delay or range) answer. BulletClass::Array is looked at since
+// wave 14b: a bullet aimed at the jumping unit loses it. The crate pick-up
+// (CellClass::CollectCrate 0x481A00)
+// is real since wave 14b: a W14m::CrateProbe crate on the cell shows it
+// taken.
 #include "w12n_common.h"
+#include "w14m_crateprobe.h"
 
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
@@ -493,27 +496,37 @@ void TestProcess()
 		loco.Moving = true;
 		loco.LastCoords = Centre(9, 5);
 		world->At(9, 5).Flags |= static_cast<unsigned>(CellFlag::BridgeHead);
-		CellClass * crateCell = nullptr;
-		FootClass * crateFoot = nullptr;
-		Pending::Handler crate(0x481A00, [&](CellClass * cell, FootClass * foot) {
-			crateCell = cell;
-			crateFoot = foot;
-			return false;
-		});
+		W14m::CrateProbe probe;
+		probe.Put(world->At(9, 5), true);
 		int const marks = tank.Marks;
 		CoordStruct const before = tank.Location;
+		// Two bullets in BulletClass::Array (0xA8ED40): the one aimed at it
+		// loses it (BulletClass::LoseTarget 0x468430: the cell it stood on,
+		// on the ground, outside scenario setup); the other keeps its
+		// target.
+		TypedFakeBullet aimed;
+		TypedFakeBullet elsewhere;
+		aimed.Target = &tank;
+		elsewhere.Target = &world->At(2, 2);
+		// The distance factor is the rules' (+0xBF4): 16 here, not the
+		// constructor's 32.
+		RulesClass::Instance->ChronoDistanceFactor = 16;
 		Game::IsActive = true;
 		Check("jump: false", !loco.Process());
 		Game::IsActive = false;
-		int const time = FPU::Ftol(Math::sqrt(1024.0 * 1024.0)) / 32;
-		Check("jump: the timer", loco.Timer.StartTime == 100 && loco.Timer.TimeLeft == time && time >= 31);
+		RulesClass::Instance->ChronoDistanceFactor = 32;
+		Check("jump: the bullet aimed at it gets the cell it left", BulletClass::Array.Count >= 2
+			&& aimed.Target == &world->At(5, 5) && elsewhere.Target == &world->At(2, 2));
+		int const time = FPU::Ftol(Math::sqrt(1024.0 * 1024.0)) / 16;
+		Check("jump: the timer, over the rules' factor", loco.Timer.StartTime == 100 && loco.Timer.TimeLeft == time
+			&& time >= 63);
 		Check("jump: warping", tank.WarpingOut);
 		Check("jump: lifted and put down there", tank.Marks == marks + 2 && tank.LastMark == MarkType::Down
 			&& Same(tank.Location, Centre(9, 5)));
 		Check("jump: on the bridge, height 0, updated", tank.OnBridge && tank.HeightsSet == 1 && tank.LastHeight == 0
 			&& tank.Updates == 1 && tank.LastUpdate == 2);
 		Check("jump: stopped, no destination", !loco.Moving && tank.DestinationsSet == 3 && tank.LastDestinationSet == nullptr);
-		Check("jump: the crate", crateCell == &world->At(9, 5) && crateFoot == &tank);
+		Check("jump: the crate", !probe.HasCrate(world->At(9, 5)));
 		Check("jump: WarpOut before and after", AnimClass::Array.Count == anims + 2
 			&& AnimClass::Array.Items[anims]->Type == &kit->Warp && Same(AnimClass::Array.Items[anims]->Location, before)
 			&& Same(AnimClass::Array.Items[anims + 1]->Location, Centre(9, 5)));

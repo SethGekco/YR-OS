@@ -60,6 +60,14 @@ public:
 	// gamemd 0x512280 HouseTypeClass::IsDirty() const
 	long IsDirty() const override { return 0; }
 
+	// Slot 6 (+0x18), IPersistStream: AbstractClass's part
+	// (Internal_Save; its failure answered as it is), then the three
+	// veteran lists, each as its count and its entries (four bytes each,
+	// the pointers: TriggerImage ids here). The results of those writes are
+	// not looked at; the answer is 0. The image has no fields of this
+	// class yet (no Pack_Image): Load (slot 5, 0x512290) is not converted.
+	long Save(IStream * stream, int clearDirty) override;
+
 	// Slot 7 (+0x1C), IPersistStream: 0x1B4 bytes (the object and the
 	// stream's four-byte prefix); E_POINTER without `size`.
 	long GetSizeMax(unsigned long long * size) const override;
@@ -86,6 +94,13 @@ public:
 	// The ArrayIndex of the country whose Name or ID matches (ASCII case
 	// ignored); -2 for "<random>", -1 for no match or a null name.
 	static int FindIndexOfName(char const * name);
+
+	// The country whose ID is `name` (the executable's case-insensitive
+	// compare, the ID first), made when there is none (a new
+	// HouseTypeClass, which adds itself to Array); null for "<none>" and
+	// "none", or when the allocation fails. The executable takes `name` in
+	// ECX.
+	static HouseTypeClass * FindOrAllocate(char const * name);
 
 	char ParentCountry[25] = {};  // +0x98  ParentCountry=: the country whose owner bit this one uses
 	int TypeIndex = -1;           // +0xB4  YRpp ArrayIndex (the name is taken by +0xB8 here): what slot 16 answers

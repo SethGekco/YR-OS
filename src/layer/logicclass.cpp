@@ -60,3 +60,11 @@ void LogicClass::PointerGotInvalid(AbstractClass * object, bool /*removed*/)
 		}
 	}
 }
+
+// gamemd 0x40CC20 LogicClass::~LogicClass() (deleting)
+LogicClass::~LogicClass()
+{
+	// The executable puts back the vector's vtable (0x7E192C), frees Items
+	// when IsAllocated, clears IsAllocated and Capacity, and frees the
+	// object for the deleting call: VectorClass's destructor here.
+}

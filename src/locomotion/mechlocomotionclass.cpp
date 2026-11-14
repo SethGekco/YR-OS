@@ -8,7 +8,6 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -159,20 +158,6 @@ bool MechLocomotionClass::Process()
 }
 
 namespace {
-
-// [General] BlockagePathDelay (RulesClass +0x1768, YRpp's name): not
-// declared by RulesClass yet (MERGE: the read becomes direct once it is);
-// 0 meanwhile.
-template<class Rules>
-int BlockagePathDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->BlockagePathDelay; }) {
-		return rules->BlockagePathDelay;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
 
 // The cell a coordinate is in (division toward zero), as 16-bit numbers.
 CellStruct MechCellOf(CoordStruct const & coords)
@@ -583,7 +568,7 @@ void MechLocomotionClass::Movement_AI(bool retry)
 		// 317 (a hunt ends); else no destination.
 		if (!foot->IsWaitingBlockagePath) {
 			foot->IsWaitingBlockagePath = true;
-			foot->BlockagePathTimer.Start(BlockagePathDelayOf(RulesClass::Instance)); // +0x668; +0x1768
+			foot->BlockagePathTimer.Start(RulesClass::Instance->BlockagePathDelay); // +0x668; +0x1768
 		}
 		if (foot->PathDelayTimer.GetTimeLeft() != 0) {
 			CoordStruct here;
@@ -671,7 +656,7 @@ bool MechLocomotionClass::Set_Head_To_Coord(CoordStruct const & to)
 	}
 	ObjectClass * const object = LinkedTo; // +0x0C
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{head.X, head.Y}); // 0x565730
-	if (Seam::CellClass_CollectCrate(cell, static_cast<FootClass *>(object)) && !LinkedTo->InLimbo) { // 0x481A00; +0x81
+	if (cell->CollectCrate(static_cast<FootClass *>(object)) && !LinkedTo->InLimbo) { // 0x481A00; +0x81
 		HeadToCoord = head;
 	} else {
 		HeadToCoord = ZeroCoord;

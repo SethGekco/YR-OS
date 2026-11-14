@@ -16,7 +16,6 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -273,7 +272,7 @@ void DrawVoxelPart(BuildingClass * building, CellStruct const & origin, VoxelStr
 	Matrix3D const * const view = GetVoxelDefaultMatrix(&camera); // 0x754BE0
 	Matrix3D product;
 	Matrix3D_MatrixMultiply(&product, view, &matrix); // 0x5AF980
-	Seam::TechnoClass_DrawVoxel(building, voxel, frame, key, cache, &rect, &at, &product, light, tint, 0); // slot 273
+	building->DrawVoxel(*voxel, frame, key, cache, &rect, &at, &product, light, tint, 0); // slot 273
 }
 
 // The turret animation drawn beside the voxel barrel: made visible for

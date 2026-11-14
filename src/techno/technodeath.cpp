@@ -5,6 +5,7 @@
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "bullet/bulletclass.h"
+#include "bomb/bombclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "capture/capturemanagerclass.h"
 #include "cell/cellclass.h"
@@ -16,7 +17,6 @@
 #include "mission/missioncontrolclass.h"
 #include "particle/particlesystemclass.h"
 #include "particle/particlesystemtypeclass.h"
-#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -370,7 +370,7 @@ DamageState TechnoClass::ReceiveDamage(int * damage, int distance, WarheadTypeCl
 			}
 		}
 		if (AttachedBomb != nullptr) { // +0x38
-			Seam::BombClass_Detonate(AttachedBomb); // 0x438720
+			AttachedBomb->Detonate(); // 0x438720
 		}
 		return result;
 	}

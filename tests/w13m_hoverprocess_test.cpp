@@ -6,16 +6,19 @@
 // a converted callee's answer (the game's table atan2, sine, cosine and
 // square root, Math::; the x87 chops, FPU::) the test asks that callee the
 // same question in the order the disassembly does. [General] HoverBoost,
-// HoverAcceleration and HoverBrake are not declared yet, so the Rules
-// constructor's (1.3, 0.03, 0.03) answer. HoverBob, HoverDampen and
+// HoverAcceleration and HoverBrake are read from the rules (+0x5D8,
+// +0x5E0, +0x5E8; since wave 14b): the Rules constructor's (1.3, 0.03,
+// 0.03), and one case with other values. HoverBob, HoverDampen and
 // HoverHeight are zero on the test rules, so UpdateHeight keeps the
 // height. The craft's speed (FootClass slot 334), height (slot 114), cell
 // claims (slot 60), position updates (slot 99), Mark calls (slot 73),
 // location sets (slot 109) and fall (slot 59) are scripted or recorded; the
 // locomotor's Is_Moving and Is_Powered are scripted. The crate pick-up
-// (CellClass::CollectCrate 0x481A00) is a seam whose handler the test
-// writes.
+// (CellClass::CollectCrate 0x481A00) is real since wave 14b: the crates of
+// W14m::CrateProbe show it (taken, or refused with the cell noted) and its
+// devices put the craft in a tunnel or kill it while a crate is taken.
 #include "w12n_common.h"
+#include "w14m_crateprobe.h"
 
 #include "cell/cellclass.h"
 #include "game/initialvalues.h"
@@ -232,6 +235,36 @@ void TestSteer()
 		CoordStruct const after{Centre(8, 8).X + Unsorted::AdjacentCoord[4].X, Centre(8, 8).Y + Unsorted::AdjacentCoord[4].Y, 0};
 		Check("far: the body toward the cell beyond", Desired(rig.Unit.PrimaryFacing) == Toward(rig.Unit.Location, after)
 			&& Toward(rig.Unit.Location, after) != Toward(rig.Unit.Location, Centre(8, 8)));
+	}
+	{
+		// The three are read from the rules (+0x5D8, +0x5E0, +0x5E8): with
+		// a boost of 1.5, an acceleration of 0.05 and a brake of 0.04 the
+		// far craft is boosted to 1.5 and speeds up by 1 / (0.05 x 900),
+		// the turning one brakes by 1 / (0.04 x 900).
+		RulesClass * const rules = RulesClass::Instance;
+		rules->HoverBoost = 1.5;
+		rules->HoverAcceleration = 0.05;
+		rules->HoverBrake = 0.04;
+		Rig far;
+		far.Loco.HeadToCoord = Centre(8, 8);
+		far.Unit.PathDirections[0] = 4;
+		far.Unit.PathDirections[1] = 4;
+		far.Loco.Steer();
+		Check("rules: the boost read", far.Loco.MaxSpeed == 1.0 && far.Loco.BoostSpeed == 1.5);
+		Check("rules: the acceleration read",
+			far.Loco.CurrentSpeed == FPU::Chop_Add(FPU::Chop_Divide(1.0, FPU::Chop_Multiply(0.05, 900.0)), 0.0)
+			&& far.Loco.CurrentSpeed != FPU::Chop_Add(FPU::Chop_Divide(1.0, FPU::Chop_Multiply(Acceleration, 900.0)), 0.0));
+		Rig turning;
+		turning.Loco.LocomotionFacing.SetROT(1);
+		turning.Loco.HeadToCoord = Centre(8, 8);
+		turning.Loco.CurrentSpeed = 0.5;
+		turning.Unit.PrimaryFacing.SetCurrent(Dir(0x1234));
+		turning.Loco.Steer();
+		Check("rules: the brake read", turning.Loco.MaxSpeed == 0.0
+			&& turning.Loco.CurrentSpeed == FPU::Chop_Subtract(0.5, FPU::Chop_Divide(1.0, FPU::Chop_Multiply(0.04, 900.0))));
+		rules->HoverBoost = Boost;
+		rules->HoverAcceleration = Acceleration;
+		rules->HoverBrake = Brake;
 	}
 	{
 		// Near (200 leptons, no destination): half speed; two different
@@ -497,14 +530,12 @@ void TestProcess()
 		rig.Unit.Speed = 40;
 		rig.Unit.PathDirections[0] = 2;
 		rig.Face();
-		CellClass * crateCell = nullptr;
-		Pending::Handler crate(0x481A00, [&](CellClass * cell, FootClass *) {
-			crateCell = cell;
-			return false;
-		});
+		W14m::CrateProbe probe;
+		probe.Put(world->At(6, 8), false);
 		CoordStruct const before = rig.Unit.Location;
 		rig.Process();
-		Check("refused: the crate asked of (6, 8)", crateCell == &world->At(6, 8));
+		Check("refused: the crate asked of (6, 8)", probe.Refused.size() == 1 && probe.Refused[0].X == 6
+			&& probe.Refused[0].Y == 8 && probe.Houses.size() == 1 && probe.Houses[0] == rig.Unit.Owner);
 		Check("refused: no destination twice, stopped", rig.Unit.DestinationsSet == 2 && rig.Unit.LastDestinationSet == nullptr
 			&& rig.Loco.MaxSpeed == 0.0 && rig.Loco.CurrentSpeed == 0.0 && rig.Unit.SpeedPercentage == 0.0);
 		Check("refused: still stepped", LevelSame(rig.Unit.Location, Step(before, Toward(before, CoordStruct{before.X + 30, before.Y, 0}), 40)));
@@ -518,12 +549,11 @@ void TestProcess()
 		rig.Unit.Speed = 40;
 		rig.Unit.PathDirections[0] = 2;
 		rig.Face();
-		Pending::Handler crate(0x481A00, [&](CellClass *, FootClass * foot) {
-			foot->TubeIndex = 0;
-			return false;
-		});
+		W14m::CrateProbe probe;
+		probe.Put(world->At(6, 8), false);
+		probe.During = [&] { rig.Unit.TubeIndex = 0; };
 		CoordStruct const before = rig.Unit.Location;
-		Check("refused in a tunnel: false", !rig.Process());
+		Check("refused in a tunnel: false", !rig.Process() && probe.Refused.size() == 1);
 		Check("refused in a tunnel: no step, told once", Same(rig.Unit.Location, before) && rig.Unit.DestinationsSet == 1);
 		rig.Unit.TubeIndex = -1;
 	}
@@ -538,12 +568,11 @@ void TestProcess()
 		rig.Unit.Speed = 40;
 		rig.Unit.PathDirections[0] = 2;
 		rig.Face();
-		Pending::Handler crate(0x481A00, [&](CellClass *, FootClass * foot) {
-			foot->IsAlive = false;
-			return true;
-		});
+		W14m::CrateProbe probe;
+		probe.Put(world->At(6, 8), true);
+		probe.Kill = &rig.Unit;
 		CoordStruct const before = rig.Unit.Location;
-		Check("dead in the crate: true", rig.Process());
+		Check("dead in the crate: true", rig.Process() && !probe.HasCrate(world->At(6, 8)) && !rig.Unit.IsAlive);
 		Check("dead in the crate: no step, no kick", Same(rig.Unit.Location, before) && rig.Loco.unknown_int_6C == 3);
 	}
 	{
@@ -557,9 +586,13 @@ void TestProcess()
 		rig.Unit.OccupiedScripted = true;
 		rig.Unit.Occupied = 2;
 		rig.Face();
-		Pending::Handler crate(0x481A00, [&](CellClass *, FootClass *) { return true; });
+		W14m::CrateProbe probe;
+		probe.Put(world->At(6, 8), true);
 		CoordStruct const before = rig.Unit.Location;
 		rig.Process();
+		// The next cell's crate is picked up before the cell is asked
+		// whether it is free (as in w13m_hover_test's refusals).
+		Check("blocked: the crate picked up first", !probe.HasCrate(world->At(6, 8)));
 		Check("blocked: stopped, no step", Same(rig.Unit.Location, before) && rig.Loco.MaxSpeed == 0.0
 			&& rig.Loco.CurrentSpeed == 0.0 && rig.Unit.SpeedPercentage == 0.0 && Same(rig.Loco.HeadToCoord, Zero)
 			&& rig.Unit.OccupiedAsked == 1);

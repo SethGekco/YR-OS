@@ -9,8 +9,11 @@
 // The draws go through the converted CC_Draw_Shape onto a byte surface
 // with recorder blitters; each frame of the test shape is one pixel at
 // its own place in the shape's data, so a run's source names the frame
-// and its destination the point. The pip-scale pips (slot 276, 0x709A90)
-// are a pending seam recorded here.
+// and its destination the point. The pip-scale pips (slot 276, 0x709A90,
+// converted in wave 14b and verified by w14u_pipscale_test) are seen by
+// a mark each call draws: a building's empty occupant place (frame 6,
+// one place, ShowOccupantPips) or a unit's self-heal sign (frame 20, the
+// owner's UnitsSelfHeal), counted apart from the health bar's pips.
 // VERIFIES 0x6F64A0
 // VERIFIES 0x70A990
 #include "w12n_common.h"
@@ -40,7 +43,7 @@ namespace {
 World * world = nullptr;
 
 constexpr int Side = 64;
-constexpr int Frames = 20;
+constexpr int Frames = 21;
 constexpr int PixelBase = 0x200;
 
 struct Pip
@@ -54,7 +57,7 @@ struct Pip
 
 std::vector<Pip> pips;
 
-// A shape of 20 one-pixel frames, each frame's pixel at its own offset.
+// A shape of 21 one-pixel frames, each frame's pixel at its own offset.
 struct TestShape
 {
 	TestShape()
@@ -82,6 +85,8 @@ struct TestShape
 TestShape pipShape;
 TestShape bracketShape;
 BSurface * screen = nullptr;
+int marks = 0;
+Point2D lastMark{};
 
 struct Recorder final : Blitter
 {
@@ -94,6 +99,11 @@ struct Recorder final : Blitter
 		if (frame < 0 || frame >= Frames) {
 			shape = 1;
 			frame = static_cast<int>(src - bracketShape.Bytes) - PixelBase;
+		}
+		if (shape == 0 && (frame == 6 || frame == 20)) {
+			++marks;
+			lastMark = Point2D{at % Side, at / Side};
+			return;
 		}
 		pips.push_back(Pip{shape, frame, at % Side, at / Side, alvl});
 	}
@@ -149,21 +159,12 @@ struct ExtentType : BuildingTypeClass
 	CoordStruct Extent{};
 };
 
-struct PipScale
-{
-	int Calls = 0;
-	TechnoClass const * Techno = nullptr;
-	Point2D Location{};
-	Point2D const * Original = nullptr;
-	RectangleStruct const * Bounds = nullptr;
-};
-
 bool Is(Pip const & pip, int shape, int frame, int x, int y)
 {
 	return pip.Shape == shape && pip.Frame == frame && pip.X == x && pip.Y == y && pip.Brightness == 1000;
 }
 
-void TestBuilding(HouseClass & house, HouseClass & other, PipScale & scale)
+void TestBuilding(HouseClass & house, HouseClass & other)
 {
 	// Extent 512 x 256 x 160: half (256, 128, 80), far (256, 128). Height
 	// factor 1/16: 160 rises 10. The far corner (-256, 128, 160) is
@@ -175,6 +176,8 @@ void TestBuilding(HouseClass & house, HouseClass & other, PipScale & scale)
 	type.Strength = 100;
 	type.PipsDrawForAll = false;
 	type.CanBeOccupied = false;
+	type.MaxNumberOccupants = 1;  // the mark: an empty place, frame 6 at
+	type.ShowOccupantPips = true; // the pip location + (6, -1)
 	FakeBuilding building;
 	building.Type = &type;
 	building.Owner = &house;
@@ -183,6 +186,7 @@ void TestBuilding(HouseClass & house, HouseClass & other, PipScale & scale)
 	Point2D const location{60, 30};
 	RectangleStruct const bounds{0, 0, Side, Side};
 	pips.clear();
+	marks = 0;
 	building.TechnoClass::DrawHealthBar(&location, &bounds, true);
 	// The first pip at (60 - 45 + 3 + 28, 30 - 17 + 2 + 2 - 14) = (46, 3),
 	// each next 4 left and 2 down; yellow health: frame 2, empty: 0.
@@ -192,9 +196,9 @@ void TestBuilding(HouseClass & house, HouseClass & other, PipScale & scale)
 			Check("building: pip", Is(pips[i], 0, i < 3 ? 2 : 0, 46 - 4 * i, 3 + 2 * i));
 		}
 	}
-	Check("building: the player's own pip-scale pips at the ground corner", scale.Calls == 1
-		&& scale.Techno == &building && scale.Location == Point2D{15, 23} && scale.Original == &location
-		&& scale.Bounds == &bounds);
+	// The pip-scale pips at the ground corner (15, 23): the mark at (21, 22).
+	Check("building: the player's own pip-scale pips at the ground corner", marks == 1
+		&& lastMark == Point2D{21, 22});
 
 	// Red health (25): one pip of frame 4 (1.75 truncated), six empty.
 	building.Health = 25;
@@ -216,23 +220,23 @@ void TestBuilding(HouseClass & house, HouseClass & other, PipScale & scale)
 	// all, it can be occupied, or the player is shown the production.
 	building.Health = 100;
 	HouseClass::CurrentPlayer = &other;
-	scale.Calls = 0;
+	marks = 0;
 	building.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("building of another: no pip-scale pips", scale.Calls == 0);
+	Check("building of another: no pip-scale pips", marks == 0);
 	type.PipsDrawForAll = true;
 	building.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("building of another: PipsDrawForAll", scale.Calls == 1);
+	Check("building of another: PipsDrawForAll", marks == 1);
 	type.PipsDrawForAll = false;
 	type.CanBeOccupied = true;
 	building.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("building of another: CanBeOccupied", scale.Calls == 2);
+	Check("building of another: CanBeOccupied", marks == 2);
 	type.CanBeOccupied = false;
 	building.DisplayProductionTo = 1u << 3; // the other house's type index
 	building.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("building of another: shown the production", scale.Calls == 3);
+	Check("building of another: shown the production", marks == 3);
 	building.DisplayProductionTo = 1u << 4;
 	building.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("building of another: another house's bit", scale.Calls == 3);
+	Check("building of another: another house's bit", marks == 3);
 	building.DisplayProductionTo = 0;
 
 	// A flat building (a bar of 0 pips): nothing drawn.
@@ -244,7 +248,7 @@ void TestBuilding(HouseClass & house, HouseClass & other, PipScale & scale)
 	HouseClass::CurrentPlayer = &house;
 }
 
-void TestOthers(HouseClass & house, HouseClass & other, PipScale & scale)
+void TestOthers(HouseClass & house, HouseClass & other)
 {
 	RectangleStruct const bounds{0, 0, Side, Side};
 	Point2D const location{20, 40};
@@ -260,11 +264,12 @@ void TestOthers(HouseClass & house, HouseClass & other, PipScale & scale)
 	unit.Health = 170;
 	unit.IsSelected = false;
 	pips.clear();
-	scale.Calls = 0;
+	marks = 0;
 	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
 	Check("unit: 17 pips of frame 16", pips.size() == 17 && Is(pips[0], 0, 16, 5, 19) && Is(pips[16], 0, 16, 37, 19));
-	Check("unit: the pip-scale pips 10 left and 10 down", scale.Calls == 1 && scale.Techno == &unit
-		&& scale.Location == Point2D{10, 50} && scale.Original == &location);
+	// The pip-scale pips at (10, 50): the self-heal mark at (10 - 5 + 38,
+	// 50 - 32).
+	Check("unit: the pip-scale pips 10 left and 10 down", marks == 1 && lastMark == Point2D{43, 18});
 	unit.IsSelected = true;
 	unit.Health = 85; // 8.5 of 17
 	pips.clear();
@@ -278,16 +283,16 @@ void TestOthers(HouseClass & house, HouseClass & other, PipScale & scale)
 	Check("unit red: 4 pips of frame 18", pips.size() == 4 && Is(pips[3], 0, 18, 11, 19));
 	// Another house's unit: no pip-scale pips unless shown the production.
 	HouseClass::CurrentPlayer = &other;
-	scale.Calls = 0;
+	marks = 0;
 	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("unit of another: none", scale.Calls == 0);
+	Check("unit of another: none", marks == 0);
 	unit.DisplayProductionTo = 1u << 3;
 	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("unit of another: shown the production", scale.Calls == 1);
+	Check("unit of another: shown the production", marks == 1);
 	unit.DisplayProductionTo = 0;
 	HouseClass::CurrentPlayer = nullptr;
 	unit.TechnoClass::DrawHealthBar(&location, &bounds, false);
-	Check("unit without a player: none", scale.Calls == 1);
+	Check("unit without a player: none", marks == 1);
 	HouseClass::CurrentPlayer = &house;
 
 	// Infantry: 8 pips from (location.X - 5, location.Y + delta - 24);
@@ -368,18 +373,11 @@ int main()
 	other.ArrayIndex = 6;
 	other.Type = &otherType;
 
-	PipScale scale;
-	Pending::Handler pipScale(0x709A90, [&](TechnoClass const * techno, Point2D const * location,
-		Point2D const * original, RectangleStruct const * bounds) {
-		++scale.Calls;
-		scale.Techno = techno;
-		scale.Location = *location;
-		scale.Original = original;
-		scale.Bounds = bounds;
-	});
+	house.UnitsSelfHeal = 1; // the units' mark
 
-	TestBuilding(house, other, scale);
-	TestOthers(house, other, scale);
+	TestBuilding(house, other);
+	TestOthers(house, other);
+	house.UnitsSelfHeal = 0;
 
 	HouseClass::CurrentPlayer = nullptr;
 	house.Type = nullptr;

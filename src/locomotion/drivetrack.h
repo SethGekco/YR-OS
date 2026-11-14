@@ -12,7 +12,6 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/cellcoords.h"
 #include "runtime/fpu.h"
@@ -225,7 +224,7 @@ void Force_Track(L & loco, int track, CoordStruct const & coord, CoordStruct con
 	loco.HeadToCoord = coord;
 	ObjectClass * const object = loco.LinkedTo; // +0x0C
 	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coord.X, coord.Y}); // 0x565730
-	if (Seam::CellClass_CollectCrate(cell, static_cast<FootClass *>(object)) && !object->InLimbo) { // 0x481A00; +0x81
+	if (cell->CollectCrate(static_cast<FootClass *>(object)) && !object->InLimbo) { // 0x481A00; +0x81
 		loco.Mark_Track_Occupation(coord, MarkType::Down);
 		loco.MovingDestination = coord; // +0x34
 		loco.movementspeed_50 = 1.0;    // +0x50
@@ -982,7 +981,7 @@ bool Drive_Along_Track(L & loco, bool again, TrackGlobals const & g)
 							if (!Same(ahead, zero)) {
 								loco.IsDriving = true;
 								loco.HeadToCoord = ahead;
-								if (Seam::CellClass_CollectCrate(TargetCell(ahead), foot) && !foot->InLimbo) { // 0x481A00
+								if (TargetCell(ahead)->CollectCrate(foot) && !foot->InLimbo) { // 0x481A00
 									loco.Mark_Track_Occupation(ahead, MarkType::Down); // 0x4B0AD0 / 0x6A01A0
 									foot->SetSpeedPercentage(speed);
 									Shift_Path(foot, 1);
@@ -1525,7 +1524,7 @@ bool Start_Next_Track(L & loco, bool & stop, bool retry, bool straight, TrackGlo
 		// A track over two cells: the second cell is asked too (after the
 		// crate in the first).
 		int moveOn;
-		if (!Seam::CellClass_CollectCrate(MapClass::Instance.GetCellAt(nextCell), foot) && !foot->InLimbo) {
+		if (!MapClass::Instance.GetCellAt(nextCell)->CollectCrate(foot) && !foot->InLimbo) {
 			moveOn = 7;
 			if (!foot->IsAlive) {
 				return false;
@@ -1624,7 +1623,7 @@ bool Start_Next_Track(L & loco, bool & stop, bool retry, bool straight, TrackGlo
 	if (!Same(next, zero)) {
 		loco.IsDriving = true;
 		loco.HeadToCoord = next;
-		if (Seam::CellClass_CollectCrate(TargetCell(next), foot) && !foot->InLimbo) {
+		if (TargetCell(next)->CollectCrate(foot) && !foot->InLimbo) {
 			loco.Mark_Track_Occupation(next, MarkType::Down);
 			return false;
 		}

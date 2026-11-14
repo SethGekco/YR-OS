@@ -4,7 +4,9 @@
 #include "runtime/vectorclass.h"
 #include "stage/stageclass.h"
 
+class CRCEngine;
 class HouseClass;
+struct IStream;
 class TechnoClass;
 class TechnoTypeClass;
 
@@ -131,6 +133,54 @@ public:
 	// (?) The object in production, null for none. Named by behavior
 	// after SetObject.
 	TechnoClass * GetObject() const;
+
+	// Wave 14b (src/factory/factoryclass.cpp).
+
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (Internal_Load,
+	// the image of Pack_Image), then the queue made afresh (empty, growing
+	// by 10) and filled from the stream: the count, then each order's
+	// saved type id, appended as the vector's AddItem does (an item that
+	// cannot be appended is left out). The ids, the owner and the object
+	// in production go to the swizzle manager. A failed read is answered
+	// at once.
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save), then the queue:
+	// its count and each order's type id (the pointer's four bytes); a
+	// failed item write ends the list. 0 after the count was written.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 13 (+0x34): AbstractClass's part, IsSuspended, IsDifferent,
+	// Balance, OriginalBalance, the object's id when there is one,
+	// SpecialItem and the owner's id.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 23 (+0x5C), one logic frame (YRpp FactoryClass::AI): a line that
+	// is not suspended and has a product (or a special item) short of the
+	// full count steps on when its stage's timer has run out and it has a
+	// rate (StageClass::Update, inlined: the step added, the timer
+	// restarted with the rate, HasChanged set; else HasChanged cleared and
+	// nothing more). The step is paid for: the balance over the steps now
+	// left (the whole balance at the last one; nothing without an object),
+	// at most the balance. An owner that has not that much
+	// (IHouse::Available_Money) puts the line on hold and the step is taken
+	// back; otherwise the owner pays (TakeMoney) and the balance drops. At
+	// the full count the line is suspended, the stage stopped (rate 0, its
+	// timer restarted with nothing left) and the rest of the balance paid.
+	// IsDifferent is set whenever a step was taken.
+	void Update() override;
+
+	// The stage's rate for the object in production: TimeToBuild / 54
+	// frames, 1 .. 255 (1 without an object). Unsuspend inlines it.
+	int GetBuildTimeFrames() const;
+
+	// Not game functions: the saved-game image (see
+	// AbstractClass::Pack_Image) with the stage, the queue's vector words
+	// (its storage pointer's low 32 bits), the object's and the owner's
+	// ids and the flags at their offsets. Unpack_Image takes back all but
+	// the queue, which Load makes afresh.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// Every factory (YRpp FactoryClass::Array, 0xA83E30): the generated
 	// FactoryClass_Array of game/initialvalues.h.

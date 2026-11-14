@@ -29,6 +29,11 @@ public:
 	// FindOrAllocate.
 	static WarheadTypeClass * FindOrAllocate(char const * name);
 
+	// The type named `name` (case ignored, _stricmp against each ID in
+	// Array order), or null; nothing is made. A __fastcall (the name in
+	// ECX).
+	static WarheadTypeClass * Find(char const * name);
+
 	// Slot 12 (+0x30): the object's size in bytes.
 	// gamemd 0x75E4F0 WarheadTypeClass::Size() const
 	int Size() const override { return 0x1D0; }
@@ -47,6 +52,11 @@ public:
 	// type leaves Array and the invalid-type notification list, then the
 	// member lists and AbstractTypeClass's part go.
 	~WarheadTypeClass() override;
+
+	// Slot 25 (+0x64): the type's own INI section (2846 bytes, not
+	// converted yet: a pending seam). Called by RulesClass::Read_SpecialWeapons
+	// (0x668FB0) for every warhead.
+	bool LoadFromINI(INIClass * ini) override;
 
 	// gamemd 0x75E500 WarheadTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::WarheadType; }
@@ -123,3 +133,10 @@ public:
 	int MaxDebris = 0;         // +0x1C4
 	int MinDebris = 0;         // +0x1C8
 };
+
+// (?) The armor type named `name`: its index among the eleven armor names
+// (none, flak, plate, light, medium, heavy, wood, steel, concrete,
+// special_1, special_2; the pointer table at 0x7E5210), compared without
+// case; 0 (none) for a null or an unknown name. A __fastcall (the name in
+// ECX). Named by behavior; INIClass::ReadArmorType (0x4753F0) calls it.
+int ArmorType_FindIndex(char const * name);

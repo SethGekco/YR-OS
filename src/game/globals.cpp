@@ -13,6 +13,7 @@ int ScenarioInit = 0;
 bool ArmageddonMode = false;
 bool BuildOffAlly = false;
 bool SWAllowed = false;
+bool Crates = false;
 int CurrentSWType = 0;
 bool MCVRedeploy = false;
 bool VPLRead = false;
@@ -21,6 +22,7 @@ bool ShowTurretAnimWithBarrel = true;
 bool UserInputLocked = false;
 bool TacticalActive = false;
 bool EnableMPDebug = false;
+Vector3D<float> VoxelLightSource{};
 
 // pending 0x55F1E0 DrawMPDebugInfo() (?)
 void DrawMPDebugInfo()

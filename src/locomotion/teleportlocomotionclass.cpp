@@ -11,7 +11,6 @@
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
 #include "pending/seams_flight.h"
-#include "pending/seams_middle.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -343,68 +342,41 @@ void TeleportLocomotionClass::Warp_Timer_AI()
 
 namespace {
 
-// The rules' chrono values (YRpp's names; RulesClass +0x218, +0x21C,
-// +0xBEC, +0xBF4, +0xBF8, +0xBFC, +0xC00), which RulesClass does not
-// declare yet (MERGE: direct reads once it does). Meanwhile the Rules
-// constructor's values (0x665650): no sounds (-1), ChronoDelay 60,
-// ChronoDistanceFactor 32, ChronoTrigger on, ChronoMinimumDelay and
-// ChronoRangeMinimum 0.
+// The rules' chrono values (YRpp's names), read together.
 struct ChronoRules
 {
-	int InSound = -1;
-	int OutSound = -1;
-	int Delay = 60;
-	int DistanceFactor = 32;
-	bool Trigger = true;
-	int MinimumDelay = 0;
-	int RangeMinimum = 0;
+	int InSound;
+	int OutSound;
+	int Delay;
+	int DistanceFactor;
+	bool Trigger;
+	int MinimumDelay;
+	int RangeMinimum;
 };
 
-template<class Rules>
-ChronoRules ChronoRulesOf(Rules const * rules)
+ChronoRules ChronoRulesOf(RulesClass const * rules)
 {
-	ChronoRules chrono;
-	if constexpr (requires { rules->ChronoInSound; }) {
-		chrono.InSound = rules->ChronoInSound; // +0x218
-	}
-	if constexpr (requires { rules->ChronoOutSound; }) {
-		chrono.OutSound = rules->ChronoOutSound; // +0x21C
-	}
-	if constexpr (requires { rules->ChronoDelay; }) {
-		chrono.Delay = rules->ChronoDelay; // +0xBEC
-	}
-	if constexpr (requires { rules->ChronoDistanceFactor; }) {
-		chrono.DistanceFactor = rules->ChronoDistanceFactor; // +0xBF4
-	}
-	if constexpr (requires { rules->ChronoTrigger; }) {
-		chrono.Trigger = rules->ChronoTrigger; // +0xBF8
-	}
-	if constexpr (requires { rules->ChronoMinimumDelay; }) {
-		chrono.MinimumDelay = rules->ChronoMinimumDelay; // +0xBFC
-	}
-	if constexpr (requires { rules->ChronoRangeMinimum; }) {
-		chrono.RangeMinimum = rules->ChronoRangeMinimum; // +0xC00
-	}
-	(void)rules;
-	return chrono;
+	return ChronoRules{
+		rules->ChronoInSound,        // +0x218
+		rules->ChronoOutSound,       // +0x21C
+		rules->ChronoDelay,          // +0xBEC
+		rules->ChronoDistanceFactor, // +0xBF4
+		rules->ChronoTrigger,        // +0xBF8
+		rules->ChronoMinimumDelay,   // +0xBFC
+		rules->ChronoRangeMinimum,   // +0xC00
+	};
 }
 
 // Every bullet aimed at `object` (+0x10C) loses its target
 // (BulletClass::LoseTarget, 0x468430), from the last of BulletClass::Array
-// (0xA8ED40) down. The array is not declared yet (MERGE: the loop runs once
-// it is); meanwhile nothing.
-template<class Bullet>
+// (0xA8ED40) down.
 void BulletsLoseTarget(AbstractClass * object)
 {
-	if constexpr (requires { Bullet::Array.Count; }) {
-		for (int i = Bullet::Array.Count - 1; i >= 0; --i) {
-			Bullet * const bullet = Bullet::Array.Items[i];
-			if (bullet->Target == object) {
-				bullet->LoseTarget();
-			}
+	for (int i = BulletClass::Array.Count - 1; i >= 0; --i) {
+		BulletClass * const bullet = BulletClass::Array.Items[i];
+		if (bullet->Target == object) {
+			bullet->LoseTarget();
 		}
-	} else {
-		(void)object;
 	}
 }
 
@@ -645,7 +617,7 @@ bool TeleportLocomotionClass::Process()
 			return false;
 		}
 		TechnoClass::BecomeUntargetable(foot); // 0x70D4A0
-		BulletsLoseTarget<BulletClass>(foot);
+		BulletsLoseTarget(foot);
 		WarpOutAnim(foot->Location);
 		// The distance (the squares summed X, Z, Y, the table root,
 		// truncated).
@@ -692,7 +664,7 @@ bool TeleportLocomotionClass::Process()
 		PlayChronoSound(foot->GetTechnoType()->ChronoInSound, chrono.InSound, foot->Location); // +0x574
 		foot->UpdatePosition(2); // slot 99
 		Stop_Moving();
-		Seam::CellClass_CollectCrate(cell, foot); // 0x481A00
+		cell->CollectCrate(foot); // 0x481A00
 		foot->SetDestination(nullptr, true);
 		WarpOutAnim(foot->Location);
 		foot->unknown_280 = 0;

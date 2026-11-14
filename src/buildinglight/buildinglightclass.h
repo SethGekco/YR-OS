@@ -59,6 +59,18 @@ public:
 	// is handed on.
 	long Save(IStream * stream, int clearDirty) override;
 
+	// Slot 5 (+0x14), IPersistStream: ObjectClass's Load, whose answer is
+	// handed on; after a good one the owner and the followed object go to
+	// the swizzle manager.
+	long Load(IStream * stream) override;
+
+	// Not game functions: ObjectClass's saved-game image (see
+	// AbstractClass::Pack_Image) with the motion at its offsets (+0xB0 ..
+	// +0xE4, the two pointers as their four bytes). Unpack_Image takes it
+	// back (the pointers as ids until swizzled).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Slot 13 (+0x34): ObjectClass's part, then Speed, the two positions,
 	// Acceleration, Direction, BehaviourMode and the ids (Fetch_ID) of the
 	// followed object and of the owner, each left out when null.

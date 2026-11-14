@@ -2,6 +2,16 @@
 
 DynamicVectorClass<WaypointPathClass *> WaypointPathClass::Array;
 
+// gamemd 0x763730 WaypointPathClass::WaypointPathClass()
+WaypointPathClass::WaypointPathClass()
+	: AbstractClass()
+	, CurrentWaypointIndex(-1)
+	, Waypoints()  // empty, increment 10
+{
+	// The inlined DynamicVectorClass::AddItem, as in the constructor below.
+	Array.AddItem(this);
+}
+
 // gamemd 0x763810 WaypointPathClass::WaypointPathClass(int index)
 WaypointPathClass::WaypointPathClass(int index)
 	: AbstractClass()

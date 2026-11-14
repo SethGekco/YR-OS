@@ -9,6 +9,54 @@ void * Map_Shared_Section(std::intptr_t handle)
 	return SharedSectionMapper != nullptr ? SharedSectionMapper(handle) : nullptr;
 }
 
+bool (*SharedSectionUnmapper)(void const * address) = nullptr;
+
+bool Unmap_Shared_Section(void const * address)
+{
+	return SharedSectionUnmapper != nullptr && SharedSectionUnmapper(address);
+}
+
+bool (*PeekMessageHandler)(Message * message, unsigned first, unsigned last, bool remove) = nullptr;
+
+bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove)
+{
+	return PeekMessageHandler != nullptr && PeekMessageHandler(message, first, last, remove);
+}
+
+void * (*CreateMutexHandler)(char const * name, unsigned * lastError) = nullptr;
+void * (*OpenEventHandler)(char const * name) = nullptr;
+bool (*SetEventHandler)(void * event) = nullptr;
+void (*CloseHandleHandler)(void * handle) = nullptr;
+
+void * Create_Mutex(char const * name, unsigned * lastError)
+{
+	if (CreateMutexHandler != nullptr) {
+		return CreateMutexHandler(name, lastError);
+	}
+	static char dummy;
+	if (lastError != nullptr) {
+		*lastError = 0;
+	}
+	return &dummy;
+}
+
+void * Open_Event(char const * name)
+{
+	return OpenEventHandler != nullptr ? OpenEventHandler(name) : nullptr;
+}
+
+bool Set_Event(void * event)
+{
+	return SetEventHandler != nullptr && SetEventHandler(event);
+}
+
+void Close_Handle(void * handle)
+{
+	if (CloseHandleHandler != nullptr) {
+		CloseHandleHandler(handle);
+	}
+}
+
 void * (*DialogItemHandler)(void * dialog, int id) = nullptr;
 int (*ShowWindowHandler)(void * window, int command) = nullptr;
 std::intptr_t (*SendMessageHandler)(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam) = nullptr;

@@ -180,3 +180,14 @@ void SpotlightClass::Draw()
 	dest->Unlock();    // slot 24
 	picture->Unlock(); // slot 24
 }
+
+// gamemd 0x5FFFA0 SpotlightClass::DrawAll()
+void SpotlightClass::DrawAll()
+{
+	for (int i = Array.Count - 1; i >= 0; --i) { // 0xAC1688, read once
+		SpotlightClass * const light = Array.Items[i]; // 0xAC167C
+		if (light != nullptr) { // the deliberate guard (see the header)
+			light->Draw(); // 0x5FF850
+		}
+	}
+}

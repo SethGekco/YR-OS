@@ -96,6 +96,12 @@ void FreeGameData()
 	Pending::Call<void>(0x6BE1C0);
 }
 
+// pending 0x48D080 Game::CallBack()
+void CallBack()
+{
+	Pending::Call<void>(0x48D080);
+}
+
 // No marker: a stretch of WinMain (see game.h).
 void InitEncryptionKeys()
 {

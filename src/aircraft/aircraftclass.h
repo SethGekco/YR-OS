@@ -362,10 +362,13 @@ public:
 	// (0x4DB260) itself.
 	bool Limbo() override { return FootClass::Limbo(); }
 
-	// Slot 91 (+0x16C). Pure: AircraftClass's body (0x4165C0) is not
-	// converted.
+	// Slot 91 (+0x16C): FootClass's answer. When it is NowDead the
+	// aircraft is destroyed (slot 238, no killer), one of its type's
+	// Explosion animations (picked by the scenario's generator) is made at
+	// its target coordinates (slot 41), and an aircraft that does not crash
+	// (slot 247, asked with the attacker) is removed (slot 62).
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
 
 	// The loading path and the tests: a FootClass without owner or type,
 	// the flags below as declared.

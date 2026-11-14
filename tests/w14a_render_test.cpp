@@ -1,14 +1,19 @@
 // The screen drawn for a frame, GScreenClass::Render (wave 14a). Expected
 // values by hand from the disassembly. The tactical passes (0x6D3D10), the
-// tab layer (0x6D0A20), the multiplayer debug text (0x55F1E0) and the map
-// object's slot 17 (0x4F45B0) are pending seams whose handlers write to a
-// log; the mouse, the button list and the game's tool tip manager are fakes
-// that do the same. The surfaces are only compared, never drawn on.
+// tab layer (0x6D0A20) and the multiplayer debug text (0x55F1E0) are
+// pending seams whose handlers write to a log; the mouse, the button list
+// and the game's tool tip manager are fakes that do the same. The map
+// object's slot 17 (0x4F45B0, converted in wave 14b: DisplayClass::
+// vt_entry_44) shows the composite surface, asking the window's client
+// rectangle first: that ask writes the log entry and answers 0 (no
+// window), so nothing is drawn. The surfaces are only compared, never drawn
+// on (the composite one is a real surface, which slot 17 asks for its size).
 // VERIFIES 0x4F4480
 #include "display/displayclass.h"
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
+#include "platform/windowops.h"
 #include "runtime/pending.h"
 #include "sidebar/sidebarclass.h"
 #include "super/chronoscreeneffect.h"
@@ -41,7 +46,8 @@ Surface * Fake(unsigned id)
 	return reinterpret_cast<Surface *>(static_cast<std::uintptr_t>(id));
 }
 
-Surface * const Composite = Fake(0x1000);
+BSurface CompositeSurface(4, 4);
+Surface * const Composite = &CompositeSurface;
 Surface * const Temp = Fake(0x2000);
 Surface * const Sidebar = Fake(0x3000);
 
@@ -180,14 +186,15 @@ int main()
 		events.push_back("tab " + Flag(full));
 	});
 	Pending::Handler debug(0x55F1E0, []() { events.push_back("debug"); });
-	Pending::Handler last(0x4F45B0, [](MapClass * self) {
-		Check("slot 17: the map object", self == &MapClass::Instance);
+	Platform::ClientRectHandler = [](void *, LTRBStruct *) {
 		events.push_back("slot17 temp=" + Name(DSurface::Temp));
-	});
+		return 0;
+	};
 
 	TestPlain();
 	TestExtras();
 
+	Platform::ClientRectHandler = nullptr;
 	TacticalClass::Instance = nullptr;
 	WWMouseClass::Instance = nullptr;
 	DSurface::Composite = nullptr;

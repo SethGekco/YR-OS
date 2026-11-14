@@ -182,3 +182,19 @@ template int DynamicVectorClass<ParticleTypeClass *>::FindItemIndex(ParticleType
 template int VectorClass<ParticleTypeClass *>::GetItemIndex(ParticleTypeClass * const *) const;
 // gamemd 0x4E90D0 VectorClass<ParticleTypeClass *>::GetItem(int) const
 template ParticleTypeClass * VectorClass<ParticleTypeClass *>::GetItem(int) const;
+
+// gamemd 0x645820 ParticleTypeClass::FindOrMake(char const *) (?)
+ParticleTypeClass * ParticleTypeClass::FindOrMake(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83DA8, read anew each time
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0xA83D9C; +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<ParticleTypeClass>(name); // 0x318 bytes; 0x644BE0
+}

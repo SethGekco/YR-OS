@@ -64,7 +64,10 @@ int main()
 
 	// BulletClass
 	{
-		FakeBullet bullet;
+		LentRules rules; // ~BulletTypeClass tells the rules
+		// Typed: `type` goes first and is forgotten; the bullet announcing
+		// itself then reads a type.
+		TypedFakeBullet bullet;
 		BulletTypeClass type;
 		bullet.Type = &type;
 		Check("WhatAmI", bullet.WhatAmI() == AbstractType::Bullet);

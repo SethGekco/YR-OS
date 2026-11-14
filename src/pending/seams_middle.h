@@ -29,26 +29,16 @@ class SlaveManagerClass;
 class SuperClass;
 class TechnoClass;
 class TechnoTypeClass;
+class CCFileClass;
+class VoxLib;
 struct StorageClass;
 
 namespace Seam {
 
-// 0x481A00 CellClass::CollectCrate(FootClass *): the crate (and the other
-// things a vehicle picks up) in the cell, collected by `foot` (1,169
-// bytes); false when the object may not enter. Called by
-// DriveLocomotionClass::Force_Track (0x4B0C40) and ShipLocomotionClass::
-// Force_Track (0x6A0310) on the cell of the coordinate.
-bool CellClass_CollectCrate(CellClass * self, FootClass * foot);
-
-// ::Direction_Between (0x4265B0, converted in wave 14a): a forwarder for
-// FlyLocomotionClass::Fly_Toward (0x4CEFB0), which asks it twice; that
-// caller can call the function directly.
-DirStruct * Direction_Between(DirStruct * result, CoordStruct const * from, CoordStruct const * to);
-
-// SlaveManagerClass::IsHomeCell (0x6B0880, converted in wave 14a): a
-// forwarder for WalkLocomotionClass::Set_Head_To_Coord (0x75C240), which
-// asks it for a slave heading into its master's cell; that caller can
-// call the method directly.
-bool SlaveManagerClass_sub_6B0880(SlaveManagerClass * self, InfantryClass * slave, CellClass * cell);
+// None open (wave 14b closed the last five: 0x481A00 CellClass::
+// CollectCrate, 0x4265B0 ::Direction_Between, 0x6B0880 SlaveManagerClass::
+// IsHomeCell, 0x772A50 ArmorType_FindIndex and 0x755CD0 VoxLib::VoxLib;
+// their callers call the functions directly). The includes above stay:
+// files of other ranges include this header.
 
 } // namespace Seam

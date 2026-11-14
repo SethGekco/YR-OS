@@ -35,3 +35,27 @@ WideChar const * PowerClass::GetToolTip(unsigned id)
 		player->PowerOutput, player->PowerDrain); // +0x53A4, +0x53A8
 	return PowerTipBuffer;
 }
+
+#include "graphics/surface.h"
+#include "scenario/scenarioclass.h"
+#include "sidebar/sidebarclass.h"
+#include "ui/tooltipmanager.h"
+
+// gamemd 0x6403A0 PowerClass::InitGUI()
+void PowerClass::InitGUI()
+{
+	(void)this;
+	RadarClass::Instance.InitGUI(); // 0x654320 on the map object
+	if (ToolTipManager::GameInstance == nullptr) { // 0x887368
+		return;
+	}
+	ToolTip tip;
+	tip.GadgetID = 999; // 0x3E7
+	int const shift = ScenarioClass::Instance->PlayerSideIndex == 0 ? 5 : 0; // 0xA8B230; +0x34B8
+	tip.Bounds = RectangleStruct{DSurface::SidebarBounds.X + shift, DSurface::SidebarBounds.Y + 0x45, 8,
+		SidebarClass::StripHeight}; // 0x886F90, 0x886F94; 0xB0B504
+	tip.Text = nullptr;
+	tip.Unknown_18 = false;
+	ToolTipManager::GameInstance->Remove(999); // 0x724730
+	ToolTipManager::GameInstance->Add(tip);    // 0x724580
+}

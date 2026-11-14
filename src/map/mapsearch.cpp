@@ -279,6 +279,38 @@ bool MapClass::PlacePowerupCrate(CellStruct cell, int powerup)
 	return true;
 }
 
+// gamemd 0x56BD40 MapClass::PlaceRandomCrate() (?)
+bool MapClass::PlaceRandomCrate()
+{
+	// The first crate that lies nowhere (the zero cell at 0xABD480).
+	int index = 0;
+	while (index < 0x100 && !(Crates[index].Location.X == NoCell.X && Crates[index].Location.Y == NoCell.Y)) { // +0x164
+		++index;
+	}
+	if (index == 0x100) {
+		return false;
+	}
+	// The bounds, cells and search are the global map's (0x87F90C on).
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230, +0x218
+	LTRBStruct const & bounds = Instance.MapCoordBounds; // +0x124
+	for (int tries = 0; tries < 1000; ++tries) {
+		CellStruct cell;
+		cell.X = static_cast<short>(bounds.Left + random.RandomRanged(0, bounds.Right - 1)); // 0x65C7E0
+		cell.Y = static_cast<short>(bounds.Top + random.RandomRanged(0, bounds.Bottom - 1));
+		// As PlacePowerupCrate: afloat (speed type 5) on water, on foot
+		// (1) otherwise.
+		int const speedType = Instance.GetCellAt(cell)->Land == LandType::Water ? 5 : 1; // +0xEC
+		CellStruct const noPreference{0, 0};
+		CellStruct place;
+		cell = *Instance.NearByLocation(place, cell, speedType, -1, MovementZone::Normal, false, 1, 1, false, false,
+			false, true, noPreference, false, false); // 0x56DC20
+		if (Crates[index].Place(cell)) { // 0x4A17C0
+			return true;
+		}
+	}
+	return false;
+}
+
 namespace {
 
 // The zero cell at 0x8A03F8 (storage nothing initializes): "none" for

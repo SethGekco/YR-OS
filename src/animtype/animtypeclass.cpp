@@ -4,16 +4,173 @@
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
 #include "object/imagename.h"
+#include "object/pointerexpirednotification.h"
 #include "platform/stricmp.h"
+#include "runtime/gamenew.h"
 #include "scenario/scenarioclass.h"
 #include "theater/theater.h"
 #include "types/technotypeclass.h"  // ClassID
 
+#include <bit>
+#include <cstdint>
 #include <cstring>
 #include <new>
 
-AnimTypeClass ** AnimTypeClass::ArrayItems = nullptr;
-int AnimTypeClass::ArrayCount = 0;
+DynamicVectorClass<AnimTypeClass *> AnimTypeClass::Array; // 0x8B4150
+AnimTypeClass **& AnimTypeClass::ArrayItems = AnimTypeClass::Array.Items; // 0x8B4154
+int & AnimTypeClass::ArrayCount = AnimTypeClass::Array.Count;              // 0x8B4160
+
+// gamemd 0x427530 AnimTypeClass::AnimTypeClass(const char*)
+// The stores in the executable's order.
+AnimTypeClass::AnimTypeClass(char const * id)
+	: ObjectTypeClass(id) // 0x5F7090
+{
+	ArrayIndex = -1;            // +0x294
+	MiddleFrameIndex = 0;       // +0x298
+	MiddleFrameWidth = 0;       // +0x29C
+	MiddleFrameHeight = 0;      // +0x2A0
+	unknown_2A4 = 0;            // +0x2A4
+	Damage = 0.0;               // +0x2A8
+	Rate = 1;                   // +0x2B0
+	Start = 0;                  // +0x2B4
+	LoopStart = 0;              // +0x2B8
+	LoopEnd = 0;                // +0x2BC
+	End = 0;                    // +0x2C0
+	LoopCount = 0;              // +0x2C4
+	Next = nullptr;             // +0x2C8
+	SpawnsParticle = -1;        // +0x2CC
+	NumParticles = 0;           // +0x2D0
+	DetailLevel = 0;            // +0x2D4
+	TranslucencyDetailLevel = 0; // +0x2D8
+	RandomLoopDelayMin = 0;     // +0x2DC
+	RandomLoopDelayMax = 0;     // +0x2E0
+	RandomRateMin = 0;          // +0x2E4
+	RandomRateMax = 0;          // +0x2E8
+	Translucency = 0;           // +0x2EC
+	Spawns = nullptr;           // +0x2F0
+	SpawnCount = 0;             // +0x2F4
+	Report = -1;                // +0x2F8
+	StopSound = -1;             // +0x2FC
+	BounceAnim = nullptr;       // +0x300
+	ExpireAnim = nullptr;       // +0x304
+	TrailerAnim = nullptr;      // +0x308
+	TrailerSeperation = 0;      // +0x30C
+	// 0x3FE99999A0000000: the float 0.8 widened.
+	Elasticity = std::bit_cast<double>(std::uint64_t{0x3FE99999A0000000}); // +0x310
+	MinZVel = 3.5;              // +0x318
+	unknown_double_320 = 3.5;   // +0x320
+	MaxXYVel = 15.0;            // +0x328
+	Warhead = nullptr;          // +0x330
+	DamageRadius = 0;           // +0x334
+	TiberiumSpawnType = nullptr; // +0x338
+	TiberiumSpreadRadius = 0;   // +0x33C
+	YSortAdjust = 0;            // +0x340
+	YDrawOffset = 0;            // +0x344
+	ZAdjust = 0;                // +0x348
+	MakeInfantry = -1;          // +0x34C
+	RunningFrames = 0;          // +0x350
+	IsFlamingGuy = false;       // +0x354
+	IsVeins = false;            // +0x355
+	IsMeteor = false;           // +0x356
+	TiberiumChainReaction = false; // +0x357
+	IsTiberium = false;         // +0x358
+	HideIfNoOre = false;        // +0x359
+	Bouncer = false;            // +0x35A
+	Tiled = false;              // +0x35B
+	ShouldUseCellDrawer = true; // +0x35C
+	UseNormalLight = false;     // +0x35D
+	DemandLoad = false;         // +0x35E
+	FreeLoad = false;           // +0x35F
+	IsAnimatedTiberium = false; // +0x360
+	AltPalette = false;         // +0x361
+	Normalized = false;         // +0x362
+	Layer = Layer::Air;         // +0x364 (3)
+	DoubleThick = false;        // +0x368
+	Flat = false;               // +0x369
+	Translucent = false;        // +0x36A
+	Scorch = false;             // +0x36B
+	Flamer = false;             // +0x36C
+	Crater = false;             // +0x36D
+	ForceBigCraters = false;    // +0x36E
+	Sticky = false;             // +0x36F
+	PingPong = false;           // +0x370
+	Reverse = false;            // +0x371
+	Shadow = false;             // +0x372
+	PsiWarning = false;         // +0x373
+	ShouldFogRemove = true;     // +0x374
+	// The four vtable pointers, then the id through the interface at +0x04
+	// (0x410230).
+	Create_ID();
+	// ObjectTypeClass's flags an animation type has its own way.
+	IsLogic = true;             // +0x234
+	RadarInvisible = true;      // +0x22F
+	Selectable = false;         // +0x230
+	LegalTarget = false;        // +0x231
+	Insignificant = true;       // +0x232
+	Immune = true;              // +0x233
+	AllowCellContent = false;   // +0x235
+	// DynamicVectorClass::AddItem inlined twice (growth through slot 2):
+	// Array (0x8B4150), then the invalid-type notification list (0xB0F670).
+	AnimTypeClass * const self = this;
+	Array.AddItem(self);
+	AbstractClass * const listener = this;
+	PointerExpiredNotification::NotifyInvalidType.Array.AddItem(listener);
+	// The place in Array, by an inlined scan from the first (-1 when the
+	// append failed and it is not there).
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+}
+
+// gamemd 0x428EA0 AnimTypeClass::~AnimTypeClass() (deleting)
+AnimTypeClass::~AnimTypeClass()
+{
+	// The vtables again, then each list's search (its slot 4, an equality
+	// scan from the first) and DynamicVectorClass::RemoveItem inlined: the
+	// invalid-type notification list (0xB0F670) first, then Array.
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
+	AbstractClass * const listener = this;
+	int index = listeners.FindItemIndex(listener);
+	if (index != -1 && index < listeners.Count) {
+		listeners.RemoveItem(index);
+	}
+	AnimTypeClass * const self = this;
+	index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// Then ObjectTypeClass::~ObjectTypeClass (0x5F7400).
+}
+
+// gamemd 0x428B80 AnimTypeClass::FindOrAllocate(char const *)
+AnimTypeClass * AnimTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694 (a __fastcall: the name in ECX).
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) { // 0x7C8D20
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<AnimTypeClass>(name); // 0x378 bytes; 0x427530
+}
+
+// gamemd 0x428970 AnimTypeClass::Save(IStream *, BOOL)
+long AnimTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	if (static_cast<int>(result) >= 0) {
+		return 0;
+	}
+	return result;
+}
 
 // gamemd 0x427CB0 AnimTypeClass::FindIndex(char const *)
 int AnimTypeClass::FindIndex(char const * id)
@@ -277,4 +434,205 @@ void AnimTypeClass::ComputeCRC(CRCEngine & crc) const
 	crc(RandomLoopDelayMax);      // +0x2E0
 	crc(Translucency);            // +0x2EC
 	crc(Tiled);                   // +0x35B
+}
+
+#include "game/globals.h"
+#include "platform/com.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+namespace {
+
+// _makepath(name, null, null, ID, theater's extension) (0x7C9FF0): the
+// ID, a dot and the extension of `theater` (0x7E1BC6 + theater * 0x70).
+// The original indexes the table with any value, reading foreign bytes
+// as the extension outside the six theaters; the ID alone is the name
+// here then.
+void TheaterImageName(char * name, char const * id, int theater)
+{
+	if (theater >= 0 && theater < 6) {
+		MakeImageName(name, id, ::Theater::Array[theater].Extension);
+	} else {
+		std::strcpy(name, id);
+	}
+}
+
+} // namespace
+
+// gamemd 0x427A80 AnimTypeClass::LoadTheaterSpecificArt(TheaterType)
+void AnimTypeClass::LoadTheaterSpecificArt(int theater)
+{
+	if (!Unsorted::ArmageddonMode && theater == ::Theater::LastTheater) { // 0xA8ED6B; 0x822CF8
+		return;
+	}
+	if (Theater && !DemandLoad) { // +0x22C, +0x35E
+		if (Image != nullptr && ImageAllocated) { // +0xA4, +0xA8
+			::operator delete(Image); // 0x7C8B3D
+			ImageAllocated = false;
+		}
+		Image = nullptr;
+		char name[0x200];
+		TheaterImageName(name, ID, theater); // +0x24
+		Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true)); // 0x5B40B0
+		return;
+	}
+	if (NewTheater) { // +0x237
+		Load2DArt(theater); // slot 40
+	}
+}
+
+// gamemd 0x428800 AnimTypeClass::Load(IStream *)
+long AnimTypeClass::Load(IStream * stream)
+{
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// ObjectTypeClass's no-init constructor (0x5F7320) and the vtables:
+	// nothing to do here.
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110; 0x6CF240
+	swizzle.Swizzle(reinterpret_cast<void **>(&Next));              // +0x2C8
+	swizzle.Swizzle(reinterpret_cast<void **>(&ExpireAnim));        // +0x304
+	swizzle.Swizzle(reinterpret_cast<void **>(&TrailerAnim));       // +0x308
+	swizzle.Swizzle(reinterpret_cast<void **>(&BounceAnim));        // +0x300
+	swizzle.Swizzle(reinterpret_cast<void **>(&Spawns));            // +0x2F0
+	swizzle.Swizzle(reinterpret_cast<void **>(&Warhead));           // +0x330
+	swizzle.Swizzle(reinterpret_cast<void **>(&TiberiumSpawnType)); // +0x338
+	if (!DemandLoad) { // +0x35E
+		int const theater = ScenarioClass::Instance->Theater; // 0xA8B230, +0x1258
+		if (Theater) { // +0x22C
+			char name[0x200];
+			TheaterImageName(name, ID, theater);
+			Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true));
+			return 0;
+		}
+		if (NewTheater) { // +0x237
+			Load2DArt(theater); // slot 40
+		}
+	}
+	return 0;
+}
+
+namespace {
+
+void PutDouble(unsigned char * image, int offset, double value)
+{
+	std::memcpy(image + offset, &value, sizeof value);
+}
+
+double GetDouble(unsigned char const * image, int offset)
+{
+	double value;
+	std::memcpy(&value, image + offset, sizeof value);
+	return value;
+}
+
+} // namespace
+
+void AnimTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Pack_Image(image);
+	int const words[] = {ArrayIndex, MiddleFrameIndex, MiddleFrameWidth, MiddleFrameHeight}; // +0x294 ..
+	for (int i = 0; i < 4; ++i) {
+		Put32(image, 0x294 + 4 * i, static_cast<unsigned>(words[i]));
+	}
+	image[0x2A4] = unknown_2A4;
+	PutDouble(image, 0x2A8, Damage);
+	int const frames[] = {Rate, Start, LoopStart, LoopEnd, End, LoopCount}; // +0x2B0 ..
+	for (int i = 0; i < 6; ++i) {
+		Put32(image, 0x2B0 + 4 * i, static_cast<unsigned>(frames[i]));
+	}
+	Put32(image, 0x2C8, IdOf(Next));
+	int const more[] = {SpawnsParticle, NumParticles, DetailLevel, TranslucencyDetailLevel, RandomLoopDelayMin,
+		RandomLoopDelayMax, RandomRateMin, RandomRateMax, Translucency}; // +0x2CC ..
+	for (int i = 0; i < 9; ++i) {
+		Put32(image, 0x2CC + 4 * i, static_cast<unsigned>(more[i]));
+	}
+	Put32(image, 0x2F0, IdOf(Spawns));
+	Put32(image, 0x2F4, static_cast<unsigned>(SpawnCount));
+	Put32(image, 0x2F8, static_cast<unsigned>(Report));
+	Put32(image, 0x2FC, static_cast<unsigned>(StopSound));
+	Put32(image, 0x300, IdOf(BounceAnim));
+	Put32(image, 0x304, IdOf(ExpireAnim));
+	Put32(image, 0x308, IdOf(TrailerAnim));
+	Put32(image, 0x30C, static_cast<unsigned>(TrailerSeperation));
+	PutDouble(image, 0x310, Elasticity);
+	PutDouble(image, 0x318, MinZVel);
+	PutDouble(image, 0x320, unknown_double_320);
+	PutDouble(image, 0x328, MaxXYVel);
+	Put32(image, 0x330, IdOf(Warhead));
+	Put32(image, 0x334, static_cast<unsigned>(DamageRadius));
+	Put32(image, 0x338, IdOf(TiberiumSpawnType));
+	int const tail[] = {TiberiumSpreadRadius, YSortAdjust, YDrawOffset, ZAdjust, MakeInfantry, RunningFrames}; // +0x33C ..
+	for (int i = 0; i < 6; ++i) {
+		Put32(image, 0x33C + 4 * i, static_cast<unsigned>(tail[i]));
+	}
+	bool const flags[] = {IsFlamingGuy, IsVeins, IsMeteor, TiberiumChainReaction, IsTiberium, HideIfNoOre, Bouncer,
+		Tiled, ShouldUseCellDrawer, UseNormalLight, DemandLoad, FreeLoad, IsAnimatedTiberium, AltPalette,
+		Normalized}; // +0x354 .. +0x362
+	for (int i = 0; i < 15; ++i) {
+		image[0x354 + i] = flags[i] ? 1 : 0;
+	}
+	Put32(image, 0x364, static_cast<unsigned>(Layer));
+	bool const drawing[] = {DoubleThick, Flat, Translucent, Scorch, Flamer, Crater, ForceBigCraters, Sticky, PingPong,
+		Reverse, Shadow, PsiWarning, ShouldFogRemove}; // +0x368 .. +0x374
+	for (int i = 0; i < 13; ++i) {
+		image[0x368 + i] = drawing[i] ? 1 : 0;
+	}
+}
+
+void AnimTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	int * const words[] = {&ArrayIndex, &MiddleFrameIndex, &MiddleFrameWidth, &MiddleFrameHeight};
+	for (int i = 0; i < 4; ++i) {
+		*words[i] = static_cast<int>(Get32(image, 0x294 + 4 * i));
+	}
+	unknown_2A4 = image[0x2A4];
+	Damage = GetDouble(image, 0x2A8);
+	int * const frames[] = {&Rate, &Start, &LoopStart, &LoopEnd, &End, &LoopCount};
+	for (int i = 0; i < 6; ++i) {
+		*frames[i] = static_cast<int>(Get32(image, 0x2B0 + 4 * i));
+	}
+	Next = FromId<AnimTypeClass>(Get32(image, 0x2C8));
+	int * const more[] = {&SpawnsParticle, &NumParticles, &DetailLevel, &TranslucencyDetailLevel, &RandomLoopDelayMin,
+		&RandomLoopDelayMax, &RandomRateMin, &RandomRateMax, &Translucency};
+	for (int i = 0; i < 9; ++i) {
+		*more[i] = static_cast<int>(Get32(image, 0x2CC + 4 * i));
+	}
+	Spawns = FromId<AnimTypeClass>(Get32(image, 0x2F0));
+	SpawnCount = static_cast<int>(Get32(image, 0x2F4));
+	Report = static_cast<int>(Get32(image, 0x2F8));
+	StopSound = static_cast<int>(Get32(image, 0x2FC));
+	BounceAnim = FromId<AnimTypeClass>(Get32(image, 0x300));
+	ExpireAnim = FromId<AnimTypeClass>(Get32(image, 0x304));
+	TrailerAnim = FromId<AnimTypeClass>(Get32(image, 0x308));
+	TrailerSeperation = static_cast<int>(Get32(image, 0x30C));
+	Elasticity = GetDouble(image, 0x310);
+	MinZVel = GetDouble(image, 0x318);
+	unknown_double_320 = GetDouble(image, 0x320);
+	MaxXYVel = GetDouble(image, 0x328);
+	Warhead = FromId<WarheadTypeClass>(Get32(image, 0x330));
+	DamageRadius = static_cast<int>(Get32(image, 0x334));
+	TiberiumSpawnType = FromId<OverlayTypeClass>(Get32(image, 0x338));
+	int * const tail[] = {&TiberiumSpreadRadius, &YSortAdjust, &YDrawOffset, &ZAdjust, &MakeInfantry, &RunningFrames};
+	for (int i = 0; i < 6; ++i) {
+		*tail[i] = static_cast<int>(Get32(image, 0x33C + 4 * i));
+	}
+	bool * const flags[] = {&IsFlamingGuy, &IsVeins, &IsMeteor, &TiberiumChainReaction, &IsTiberium, &HideIfNoOre,
+		&Bouncer, &Tiled, &ShouldUseCellDrawer, &UseNormalLight, &DemandLoad, &FreeLoad, &IsAnimatedTiberium,
+		&AltPalette, &Normalized};
+	for (int i = 0; i < 15; ++i) {
+		*flags[i] = image[0x354 + i] != 0;
+	}
+	Layer = static_cast<enum Layer>(Get32(image, 0x364));
+	bool * const drawing[] = {&DoubleThick, &Flat, &Translucent, &Scorch, &Flamer, &Crater, &ForceBigCraters, &Sticky,
+		&PingPong, &Reverse, &Shadow, &PsiWarning, &ShouldFogRemove};
+	for (int i = 0; i < 13; ++i) {
+		*drawing[i] = image[0x368 + i] != 0;
+	}
 }

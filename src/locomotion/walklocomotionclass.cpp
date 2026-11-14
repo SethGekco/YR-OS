@@ -9,11 +9,11 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "spawn/slavemanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"
 #include "tube/tubeclass.h"
@@ -345,20 +345,6 @@ bool WalkLocomotionClass::Is_Moving_Here(CoordStruct to)
 }
 
 namespace {
-
-// [General] BlockagePathDelay (RulesClass +0x1768, YRpp's name): not
-// declared by RulesClass yet (MERGE: the read becomes direct once it is);
-// 0 meanwhile.
-template<class Rules>
-int BlockagePathDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->BlockagePathDelay; }) {
-		return rules->BlockagePathDelay;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
 
 // The cell a coordinate is in (division toward zero), as 16-bit numbers.
 CellStruct WalkCellOf(CoordStruct const & coords)
@@ -723,7 +709,7 @@ void WalkLocomotionClass::Movement_AI(bool retry)
 		// destination.
 		if (!foot->IsWaitingBlockagePath) {
 			foot->IsWaitingBlockagePath = true;
-			foot->BlockagePathTimer.Start(BlockagePathDelayOf(RulesClass::Instance)); // +0x668; +0x1768
+			foot->BlockagePathTimer.Start(RulesClass::Instance->BlockagePathDelay); // +0x668; +0x1768
 		}
 		if (foot->PathDelayTimer.GetTimeLeft() != 0) {
 			return;
@@ -839,7 +825,7 @@ bool WalkLocomotionClass::Set_Head_To_Coord(CoordStruct const & coord)
 				nullptr) == master) { // 0x47C3D0
 			InfantryClass * const slave = foot->WhatAmI() == AbstractType::Infantry
 				? static_cast<InfantryClass *>(foot) : nullptr;
-			if (Seam::SlaveManagerClass_sub_6B0880(master->SlaveManager, slave,
+			if (master->SlaveManager->IsHomeCell(slave,
 				MapClass::Instance.GetTargetCell(Point2D{coord.X, coord.Y}))) { // 0x6B0880
 				entering = true;
 			}
@@ -858,7 +844,7 @@ bool WalkLocomotionClass::Set_Head_To_Coord(CoordStruct const & coord)
 		// refused, the walker heads nowhere unless it is in limbo, and a
 		// dead one stops here.
 		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{HeadToCoord.X, HeadToCoord.Y});
-		if (!Seam::CellClass_CollectCrate(cell, foot) && !foot->InLimbo) { // 0x481A00; +0x81
+		if (!cell->CollectCrate(foot) && !foot->InLimbo) { // 0x481A00; +0x81
 			HeadToCoord = ZeroCoord;
 			if (!foot->IsAlive) { // +0x90
 				return false;

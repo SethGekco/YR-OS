@@ -12,7 +12,6 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
@@ -63,32 +62,18 @@ DirStruct FacingToward(CoordStruct const & from, CoordStruct const & to)
 	return facing;
 }
 
-// [General] HoverBoost, HoverAcceleration and HoverBrake (YRpp's names;
-// RulesClass +0x5D8, +0x5E0, +0x5E8), which RulesClass does not declare yet
-// (MERGE: direct reads once it does). Meanwhile the Rules constructor's
-// values (0x665650): 1.3, 0.03 and 0.03.
+// [General] HoverBoost, HoverAcceleration and HoverBrake (YRpp's names),
+// read together.
 struct HoverRules
 {
-	double Boost = 0x1.4cccccccccccdp+0;
-	double Acceleration = 0x1.eb851eb851eb8p-6;
-	double Brake = 0x1.eb851eb851eb8p-6;
+	double Boost;
+	double Acceleration;
+	double Brake;
 };
 
-template<class Rules>
-HoverRules HoverRulesOf(Rules const * rules)
+HoverRules HoverRulesOf(RulesClass const * rules)
 {
-	HoverRules hover;
-	if constexpr (requires { rules->HoverBoost; }) {
-		hover.Boost = rules->HoverBoost; // +0x5D8
-	}
-	if constexpr (requires { rules->HoverAcceleration; }) {
-		hover.Acceleration = rules->HoverAcceleration; // +0x5E0
-	}
-	if constexpr (requires { rules->HoverBrake; }) {
-		hover.Brake = rules->HoverBrake; // +0x5E8
-	}
-	(void)rules;
-	return hover;
+	return HoverRules{rules->HoverBoost, rules->HoverAcceleration, rules->HoverBrake}; // +0x5D8, +0x5E0, +0x5E8
 }
 
 // The level distance from `here` to `to`, the squares summed X then Y,
@@ -552,20 +537,6 @@ void HoverLocomotionClass::Path_Step(int mode)
 
 namespace {
 
-// [General] BlockagePathDelay (RulesClass +0x1768, YRpp's name): not
-// declared by RulesClass yet (MERGE: the read becomes direct once it is);
-// 0 meanwhile.
-template<class Rules>
-int BlockagePathDelayOf(Rules const * rules)
-{
-	if constexpr (requires { rules->BlockagePathDelay; }) {
-		return rules->BlockagePathDelay;
-	} else {
-		(void)rules;
-		return 0;
-	}
-}
-
 // The path moves up one step: PathDirections[1..23] to [0..22] (rep movsd)
 // and the last one -1.
 void ShiftPath(FootClass * foot)
@@ -683,7 +654,7 @@ int HoverLocomotionClass::Head_To_Next_Cell(bool retry)
 	// The crate there; refused (on the map): no path, no destination,
 	// stopped, unless it died or is falling.
 	CellClass * const target = MapClass::Instance.GetTargetCell(Point2D{HeadToCoord.X, HeadToCoord.Y}); // 0x565730
-	if (!Seam::CellClass_CollectCrate(target, foot) && !object->InLimbo) { // 0x481A00; +0x81
+	if (!target->CollectCrate(foot) && !object->InLimbo) { // 0x481A00; +0x81
 		if (object->IsAlive && !object->IsFallingDown) { // +0x90, +0x8D
 			foot->PathDirections[0] = -1;
 			HeadToCoord = ZeroCoord;
@@ -751,7 +722,7 @@ int HoverLocomotionClass::Head_To_Next_Cell(bool retry)
 		halt();
 		if (!foot->IsWaitingBlockagePath) { // +0x6B7
 			foot->IsWaitingBlockagePath = true;
-			foot->BlockagePathTimer.Start(BlockagePathDelayOf(RulesClass::Instance)); // +0x668; +0x1768
+			foot->BlockagePathTimer.Start(RulesClass::Instance->BlockagePathDelay); // +0x668; +0x1768
 		}
 		if (foot->PathDelayTimer.GetTimeLeft() == 0) {
 			foot->PathDirections[0] = -1;

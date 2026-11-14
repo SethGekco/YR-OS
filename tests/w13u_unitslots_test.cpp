@@ -4,9 +4,10 @@
 // repair missions, the threat bits added before FootClass's search, the
 // owner change of a train of cars, and an IFV's gunner coming in and going
 // out with its temporal weapon. Expected values by hand from the
-// disassembly; TechnoClass's search (0x6F8DF0) is a pending call the test
-// answers and records; the weapons, the ROF, the dock search and the radio
-// answer are scripted by the test unit.
+// disassembly; TechnoClass's search (0x6F8DF0, converted in wave 14b) is
+// real: the threat bits are checked by doing what TechnoClass's own search
+// does with the bits expected (tests/w14u_threatwatch.h); the weapons, the
+// ROF, the dock search and the radio answer are scripted by the test unit.
 // VERIFIES 0x746750
 // VERIFIES 0x7447A0
 // VERIFIES 0x740A90
@@ -17,12 +18,12 @@
 // VERIFIES 0x746420
 // VERIFIES 0x7464E0
 #include "w12n_common.h"
+#include "w14u_threatwatch.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "building/buildingclass.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
-#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "temporal/temporalclass.h"
 #include "types/weapontypeclass.h"
@@ -62,8 +63,10 @@ struct DockAsk
 
 // A vehicle whose ROF (slot 198), weapons (slot 254), dock search (slot
 // 330), radio answer (slot 158) and disguise flag (slot 49) the test
-// scripts; each is recorded.
-struct Ifv : FakeUnit
+// scripts; each is recorded (the weapons asked only before a search when
+// SearchMark holds the search count then). A searcher of
+// tests/w14u_threatwatch.h.
+struct Ifv : W14u::Searcher<FakeUnit>
 {
 	int GetROF(int weaponIndex) override
 	{
@@ -73,7 +76,9 @@ struct Ifv : FakeUnit
 	}
 	WeaponStruct * GetWeapon(int index) override
 	{
-		WeaponAsks.push_back(index);
+		if (SearchMark < 0 || TechnoClass::GreatestThreatCalls == SearchMark) {
+			WeaponAsks.push_back(index);
+		}
 		return &Weapons[index & 1];
 	}
 	BuildingClass * TryNearestDockBuilding(DynamicVectorClass<BuildingTypeClass *> const * types, int unknown2,
@@ -96,6 +101,7 @@ struct Ifv : FakeUnit
 	int LastRofWeapon = -1;
 	WeaponStruct Weapons[2]{};
 	std::vector<int> WeaponAsks;
+	int SearchMark = -1;
 	std::vector<DockAsk> DockAsks;
 	BuildingClass * Bay = nullptr;
 	BuildingClass * FarBay = nullptr;
@@ -261,74 +267,67 @@ void TestGreatestThreat(Houses & h)
 	unit.Type = &type;
 	unit.Owner = &h.House;
 	Place(unit, Centre(5, 5));
+	unit.CurrentMission = Mission::Guard;
 	unit.Weapons[0].WeaponType = &missile;
 	unit.Weapons[1].WeaponType = &cannon;
 
-	int searches = 0;
-	unsigned seen = 0;
-	CoordStruct * seenCoords = nullptr;
-	bool seenOnly = false;
-	AbstractClass * found = nullptr;
-	Pending::Handler search(0x6F8DF0, [&](TechnoClass * self, unsigned threat, CoordStruct * coords, bool only) {
-		++searches;
-		(void)self;
-		seen = threat;
-		seenCoords = coords;
-		seenOnly = only;
-		return found;
-	});
-	CoordStruct where{1, 2, 3};
-	FakeUnit victim;
-	found = &victim;
+	W14u::Field & field = W14u::TheField();
+	field.In();
+	h.House.EnemyHouseIndex = W14u::Field::EnemyIndex;
+	CoordStruct where = Centre(5, 5);
+	auto call = [&](unsigned threat, bool only) {
+		return [&unit, &where, threat, only] { return unit.UnitClass::GreatestThreat(threat, &where, only); };
+	};
+	auto same = [&](unsigned threat, unsigned expected, bool only = false) {
+		unit.WeaponAsks.clear();
+		unit.SearchMark = TechnoClass::GreatestThreatCalls;
+		bool const ok = W14u::Same(unit, call(threat, only), expected, &where, only);
+		unit.SearchMark = -1;
+		return ok;
+	};
 
 	// A human player's DeployToFire type: nothing, no search.
 	SessionClass::Instance.GameMode = 0;
 	h.House.IsHumanPlayer = true;
 	type.DeployToFire = true;
-	Check("threat: human deploy-to-fire", unit.UnitClass::GreatestThreat(0, &where, true) == nullptr && searches == 0);
+	W14u::Seen const none = W14u::Watch(call(0, true));
+	Check("threat: human deploy-to-fire", none.Result == nullptr && none.Searches == 0);
 	// A computer's: searched, with both weapons' bits (Air 0x4; ground
-	// 0xB8), each slot asked twice.
+	// 0xB8), each slot asked twice; the field's prey found.
 	h.House.IsHumanPlayer = false;
-	Check("threat: computer deploy-to-fire found", unit.UnitClass::GreatestThreat(0, &where, true) == &victim);
-	Check("threat: both weapons' bits", searches == 1 && seen == 0xBCu && seenCoords == &where && seenOnly);
+	Check("threat: both weapons' bits", same(0, 0xBC, true));
 	Check("threat: each slot twice", unit.WeaponAsks == std::vector<int>{0, 0, 1, 1});
+	Check("threat: computer deploy-to-fire found", W14u::Watch(call(0, true)).Result == &field.Prey);
 	type.DeployToFire = false;
 	// A human's other vehicle: searched too; a bit outside 0x1B978 keeps
 	// the weapons' bits coming.
 	h.House.IsHumanPlayer = true;
-	unit.WeaponAsks.clear();
-	unit.UnitClass::GreatestThreat(0x1, &where, false);
-	Check("threat: bit 0 plus the weapons'", searches == 2 && seen == 0xBDu && !seenOnly);
+	Check("threat: bit 0 plus the weapons'", same(0x1, 0xBD));
 	h.House.IsHumanPlayer = false;
 	// A bit inside 0x1B978: as asked, no weapon read.
-	unit.WeaponAsks.clear();
-	unit.UnitClass::GreatestThreat(0x8, &where, false);
-	Check("threat: a covered bit as asked", seen == 0x8u && unit.WeaponAsks.empty());
-	unit.UnitClass::GreatestThreat(0x10000, &where, false);
-	Check("threat: 0x10000 as asked", seen == 0x10000u && unit.WeaponAsks.empty());
+	Check("threat: a covered bit as asked", same(0x8, 0x8) && unit.WeaponAsks.empty());
+	Check("threat: 0x10000 as asked", same(0x10000, 0x10000) && unit.WeaponAsks.empty());
 	// An empty second slot: asked once.
 	unit.Weapons[1].WeaponType = nullptr;
-	unit.UnitClass::GreatestThreat(0, &where, false);
-	Check("threat: one weapon", seen == 0x4u && unit.WeaponAsks == std::vector<int>{0, 0, 1});
+	Check("threat: one weapon", same(0, 0x4) && unit.WeaponAsks == std::vector<int>{0, 0, 1});
 	unit.Weapons[1].WeaponType = &cannon;
 	// Multiple turrets: the current weapon's bits only.
 	type.TurretCount = 2;
 	unit.CurrentWeaponNumber = 1;
-	unit.WeaponAsks.clear();
-	unit.UnitClass::GreatestThreat(0, &where, false);
-	Check("threat: the turret's weapon", seen == 0xB8u && unit.WeaponAsks == std::vector<int>{1});
+	Check("threat: the turret's weapon", same(0, 0xB8) && unit.WeaponAsks == std::vector<int>{1});
 	// Its slot empty: nothing added (the original reads through null).
 	unit.Weapons[1].WeaponType = nullptr;
-	unit.UnitClass::GreatestThreat(0, &where, false);
-	Check("threat: an empty turret slot", seen == 0u);
+	Check("threat: an empty turret slot", same(0, 0));
 	unit.Weapons[1].WeaponType = &cannon;
 	// Gattling: both slots again.
 	type.IsGattling = true;
-	unit.WeaponAsks.clear();
-	unit.UnitClass::GreatestThreat(0, &where, false);
-	Check("threat: Gattling, both slots", seen == 0xBCu && unit.WeaponAsks.size() == 4);
-	Check("threat: searched each time", searches == 8);
+	Check("threat: Gattling, both slots", same(0, 0xBC) && unit.WeaponAsks.size() == 4);
+	type.IsGattling = false;
+	type.TurretCount = 0;
+	unit.CurrentWeaponNumber = 0;
 
+	field.Out();
+	h.House.EnemyHouseIndex = -1;
 	unit.Type = nullptr;
 	unit.Owner = nullptr;
 }

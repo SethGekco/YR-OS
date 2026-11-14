@@ -38,6 +38,7 @@
 #include "bomb/bomblistclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "display/displayclass.h"
 #include "housetype/housetypeclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "overlaytype/overlaytypeclass.h"
@@ -115,13 +116,12 @@ void TestConstructionOptions()
 	int const oldInit = Unsorted::ScenarioInit;
 	Unsorted::ScenarioInit = 1; // no EVA for the new cameos
 
-	int activations = 0;
-	Pending::Handler activate(0x6A7D70, [&](SidebarClass * self, int control) {
-		(void)self;
-		(void)control;
-		++activations;
-		return false;
-	});
+	// The sidebar shows already: the map's Activate (TabClass's, then
+	// SidebarClass's, converted in wave 14b) that AddCameo calls with 1
+	// changes nothing.
+	bool const oldActive = TabClass::Instance.IsSidebarActive;
+	TabClass::Instance.IsSidebarActive = true;
+	GadgetClass * const oldButtons = DisplayClass::Buttons;
 
 	// A computer player (CanBuild answers Buildable before the
 	// prerequisites) whose country any type allows.
@@ -200,7 +200,7 @@ void TestConstructionOptions()
 	barracks.BuildingClass::UpdateConstructionOptions();
 	barracks.HasPower = true;
 	Check("gates: another owner, in limbo, undiscovered or unpowered: no cameo",
-		soldiers.CameoCount == soldiersBefore && activations == 0);
+		soldiers.CameoCount == soldiersBefore);
 
 	barracks.BuildingClass::UpdateConstructionOptions();
 	Check("barracks: the buildable infantry, by index", soldiers.CameoCount == soldiersBefore + 2
@@ -237,6 +237,8 @@ void TestConstructionOptions()
 	AircraftTypeClass::Array.Count = 0;
 	barracks.Type = nullptr;
 	barracks.Owner = nullptr;
+	Check("the sidebar left as it was", TabClass::Instance.IsSidebarActive && DisplayClass::Buttons == oldButtons);
+	TabClass::Instance.IsSidebarActive = oldActive;
 	HouseClass::CurrentPlayer = oldPlayer;
 	Unsorted::ScenarioInit = oldInit;
 	SessionClass::Instance.GameMode = oldMode;

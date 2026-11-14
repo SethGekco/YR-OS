@@ -182,3 +182,14 @@ template void DynamicVectorClass<SwizzlePointerClass>::Clear();
 // gamemd 0x6CF700 VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const
 // gamemd 0x6CF520 VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const;
+// The element compare is the saved id alone (see the header's operator==).
+// gamemd 0x6CF560 VectorClass<SwizzlePointerClass>::operator==(VectorClass<SwizzlePointerClass> const &) const
+template bool VectorClass<SwizzlePointerClass>::operator==(VectorClass<SwizzlePointerClass> const &) const;
+// gamemd 0x6CF5A0 VectorClass<SwizzlePointerClass>::SetCapacity(int, SwizzlePointerClass *)
+template bool VectorClass<SwizzlePointerClass>::SetCapacity(int, SwizzlePointerClass *);
+// gamemd 0x6CF720 DynamicVectorClass<SwizzlePointerClass>::SetCapacity(int, SwizzlePointerClass *)
+template bool DynamicVectorClass<SwizzlePointerClass>::SetCapacity(int, SwizzlePointerClass *);
+// gamemd 0x6CF6C0 VectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const
+template int VectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const;
+// gamemd 0x6CF820 DynamicVectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const
+template int DynamicVectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const;

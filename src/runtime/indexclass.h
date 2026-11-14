@@ -45,7 +45,9 @@ public:
 	T const & operator[](int id);
 
 	// Frees the table and forgets everything. Inlined wherever the
-	// executable needs it (0x5256F0, 0x52AB80), no address of its own.
+	// executable needs it (0x5256F0, 0x52AB80); the instantiation over
+	// VoxelCacheStruct * has a function of its own, 0x5F9B60
+	// (types/objecttypeload.cpp).
 	void Clear();
 
 	// Grows the table by `amount` pairs, copying the old ones. False for a

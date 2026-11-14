@@ -1,0 +1,85 @@
+#include "house/houseclass.h"
+
+#include "housetype/housetypeclass.h"
+#include "platform/com.h"
+#include "platform/ime.h"
+#include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+
+// The automation interfaces IHouse (+0x24) and IPublicHouse (+0x28): the
+// entries the other house files have not converted. Each executable entry
+// takes the interface pointer and subtracts its offset; here `this` is the
+// house.
+
+// gamemd 0x4F6E60 HouseClass::ID_Number() const
+// gamemd 0x510AB0 HouseClass::ID_Number() const (the IPublicHouse thunk: the stacked pointer less 4, then 0x4F6E60)
+long HouseClass::ID_Number() const
+{
+	return ArrayIndex; // +0x30 (+0x0C from the interface)
+}
+
+// gamemd 0x4F6950 HouseClass::Name() const
+// gamemd 0x510AC0 HouseClass::Name() const (the IPublicHouse thunk into 0x4F6950)
+WideChar * HouseClass::Name() const
+{
+	// MultiByteToWideChar (0x7E11C4) with MB_PRECOMPOSED into 32 units on
+	// the stack, then SysAllocString (0x7E1368). Deliberate change: a name
+	// of 32 bytes or more does not fit; the executable then hands
+	// SysAllocString the unterminated buffer, which reads on into the
+	// stack. Here the string is cut to its first 31 characters.
+	WideChar wide[0x20];
+	Platform::Multi_Byte_To_Wide(Type->Name, -1, wide, 0x20); // +0x34, +0x64
+	wide[0x1F] = 0;
+	return Platform_SysAllocString(wide);
+}
+
+// gamemd 0x4F6A20 HouseClass::Category_Quantity(int) const
+// gamemd 0x4F6A80 HouseClass::Category_Quantity(int) const (the IPublicHouse copy)
+long HouseClass::Category_Quantity(int category) const
+{
+	long count = 0;
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) { // 0xA8EC88, items 0xA8EC7C
+		TechnoClass const * const techno = TechnoClass::Array.Items[i];
+		if (techno->Owner == this && techno->GetTechnoType()->Category == category) { // +0x21C; slot 33, +0x3BC
+			++count;
+		}
+	}
+	return count;
+}
+
+// gamemd 0x4F6AE0 HouseClass::Category_Power(int) const
+// gamemd 0x4F6B50 HouseClass::Category_Power(int) const (the IPublicHouse copy)
+long HouseClass::Category_Power(int category) const
+{
+	long power = 0;
+	for (int i = 0; i < TechnoClass::Array.Count; ++i) {
+		TechnoClass const * const techno = TechnoClass::Array.Items[i];
+		// Here the type is asked of every techno, before the owner test.
+		TechnoTypeClass const * const type = techno->GetTechnoType(); // slot 33
+		if (techno->Owner == this && type->Category == category) { // +0x21C, +0x3BC
+			power += type->Points + type->ThreatPosed; // +0x674, +0x670
+		}
+	}
+	return power;
+}
+
+// gamemd 0x4F6BC0 HouseClass::Base_Center(CellStruct *) const
+// gamemd 0x4F6D10 HouseClass::Base_Center(CellStruct *) const (the IPublicHouse copy)
+CellStruct * HouseClass::Base_Center(CellStruct * result) const
+{
+	// GetBaseCenterCoords inlined twice, once for each coordinate (the
+	// same cell both times).
+	CoordStruct coords;
+	GetBaseCenterCoords(&coords);
+	result->X = static_cast<short>(coords.X / 256);
+	GetBaseCenterCoords(&coords);
+	result->Y = static_cast<short>(coords.Y / 256);
+	return result;
+}
+
+// gamemd 0x4F6910 HouseClass::Is_Power_Satisfied() const (?)
+bool HouseClass::Is_Power_Satisfied() const
+{
+	// Only AL is set: the rest of EAX keeps the interface pointer.
+	return PowerOutput >= PowerDrain; // +0x53A4, +0x53A8
+}

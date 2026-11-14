@@ -9,6 +9,11 @@
 #include "map/mapclass.h"
 #include "object/pointerexpirednotification.h"
 #include "types/technotypeclass.h"  // ClassID
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "tactical/tacticalclass.h"
+
+#include <cstdlib>
 
 // gamemd 0x422BE0 AnimClass::GetCoords(CoordStruct *) const
 // (Ghidra's FUN_00422BE0; the name is slot 18's in YRpp's AbstractClass.h)
@@ -80,6 +85,66 @@ CellStruct * AnimClass::GetFoundationData(bool includeBib) const
 bool AnimClass::Mark(MarkType mark)
 {
 	return ObjectClass::Mark(mark);
+}
+
+// gamemd 0x426270 AnimClass::MarkAllOccupationBits(CoordStruct const &)
+void AnimClass::MarkAllOccupationBits(CoordStruct const & coords)
+{
+	int const bit = CellClass::OccupationBitOfPosition(coords); // 0x4810A0
+	CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{coords.X, coords.Y}); // 0x565730
+	int const ground = MapClass::Instance.GetZPos(coords); // 0x578080
+	// `shl cl, al` on a byte of 1: the count taken modulo 32, a bit of 8
+	// or more shifts out.
+	unsigned char const mask = static_cast<unsigned char>(1u << (bit & 31));
+	if (ground + Unsorted::BridgeHeight <= coords.Z // 0x89A1B4
+		&& (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0) { // +0x140
+		cell->AltOccupationFlags = (cell->AltOccupationFlags & ~0xFFu)
+			| static_cast<unsigned char>(cell->AltOccupationFlags | mask); // +0x128, its low byte
+		cell->AltInfantryOwnerIndex = GetOwningHouseIndex(); // slot 14; +0x58
+		return;
+	}
+	cell->OccupationFlags = (cell->OccupationFlags & ~0xFFu)
+		| static_cast<unsigned char>(cell->OccupationFlags | mask); // +0x124
+	cell->InfantryOwnerIndex = GetOwningHouseIndex(); // +0x54
+}
+
+// gamemd 0x423930 AnimClass::AnimExtras()
+int AnimClass::AnimExtras()
+{
+	int const status = Bounce.Update(); // +0x128; 0x439B00
+	if (Type->IsMeteor) { // +0xC8; +0x356
+		// flds, faddl, fstps: the float speed plus the double gravity,
+		// stored as a float.
+		Bounce.Velocity.Z = FPU::Chop_To_Float(FPU::Chop_Add(static_cast<double>(Bounce.Velocity.Z),
+			Bounce.Gravity)); // +0x154; +0x130
+	}
+	if (status == BounceClass::StatusBounce) {
+		if (Type->BounceAnim != nullptr) { // +0x300
+			CoordStruct buffer;
+			GameNew<AnimClass>(Type->BounceAnim, *GetCoords(&buffer), 0, 1, 0x600u, 0, false); // slot 18; 0x421EA0
+		}
+		CoordStruct where;
+		Bounce.GetCoords(&where); // 0x4399A0
+		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y});
+		for (ObjectClass * object = cell->FirstObject; object != nullptr; object = object->NextObject) { // +0xE4; +0x30
+			CoordStruct objectBuffer;
+			CoordStruct const * const at = object->GetCoords(&objectBuffer); // slot 18
+			CoordStruct tumble;
+			Bounce.GetCoords(&tumble);
+			int const distance = std::abs(tumble.X - at->X) + std::abs(tumble.Y - at->Y);
+			AnimTypeClass * const type = Type;
+			if (distance <= type->DamageRadius) { // +0x334
+				int damage = FPU::Ftol(type->Damage); // +0x2A8
+				object->ReceiveDamage(&damage, TacticalClass::AdjustForZ(distance), type->Warhead, nullptr, false,
+					false, nullptr); // slot 91; 0x6D20E0; +0x330
+			}
+		}
+	} else if (status == BounceClass::StatusImpact) {
+		UnInit(); // slot 62
+	}
+	CoordStruct buffer;
+	SetLocation(*Bounce.GetCoords(&buffer)); // slot 109
+	return status;
 }
 
 // gamemd 0x426300 AnimClass::UnmarkAllOccupationBits(CoordStruct const &)

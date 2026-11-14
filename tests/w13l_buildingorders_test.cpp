@@ -8,13 +8,15 @@
 // announcement waiting in the announcer's queues (a stream without a
 // device: nothing plays); the sound effects are not observable here (no
 // voices), so only their absence of side effects is checked. The flash is
-// TechnoClass's (slot 82): its DurationRemaining.
+// BuildingClass's (slot 82, 0x456E00) over TechnoClass's: its
+// DurationRemaining.
 #include "w12n_common.h"
 
 #include "audio/audiostream.h"
 #include "audio/voxclass.h"
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "convert/colorscheme.h"
 #include "housetype/housetypeclass.h"
 #include "mission/missioncontrolclass.h"
 #include "rules/rulesclass.h"
@@ -267,6 +269,9 @@ int main()
 {
 	static World w;
 	world = &w;
+	// Colour scheme 0, for the palette the flash (BuildingClass slot 82)
+	// asks of slot 121 (never freed: it stays in ColorScheme::Array).
+	new ColorScheme;
 	static HouseTypeClass country;
 	static HouseClass house;
 	house.Type = &country;

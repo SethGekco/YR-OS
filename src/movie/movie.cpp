@@ -107,3 +107,80 @@ void Game::BlitMovie()
 		CurrentMovie->Blit(); // slot 10
 	}
 }
+
+#include "audio/audiocontroller.h"
+#include "audio/audiostream.h"
+#include "audio/volumestruct.h"
+#include "audio/voxclass.h"
+#include "game/initialvalues.h"
+#include "session/sessionclass.h"
+
+DynamicVectorClass<MovieHandle *> & Game::InGameMovies = InitialValues::g_b45b58; // 0xB45B58
+bool Game::AudioHeldForMovie = false; // 0xABF35C
+
+namespace {
+
+// The volume of the level sets at 0x87E758 and 0x87E750, in that order,
+// fades to `level` (VolumeStruct::Fade, 0x407170). Deliberate: the original
+// uses the two pointers unchecked; a set not made yet (the audio system's
+// start is not converted) is passed over here.
+void FadeLevels(int level)
+{
+	if (SessionClass::PausedLevels != nullptr) {
+		SessionClass::PausedLevels->Volume.Fade(level); // +0x00
+	}
+	if (Audio::SpeechLevels2 != nullptr) {
+		Audio::SpeechLevels2->Volume.Fade(level);
+	}
+}
+
+} // namespace
+
+// gamemd 0x5BF450 Game::StopInGameMovies() (?)
+void Game::StopInGameMovies()
+{
+	// The count and the block are read anew each time round.
+	for (int i = 0; i < InGameMovies.Count; ++i) { // 0xB45B68
+		if (MovieHandle * const movie = InGameMovies.Items[i]) { // 0xB45B5C
+			delete movie; // slot 0 with 1
+		}
+	}
+	InGameMovies.DynamicVectorClass<MovieHandle *>::Clear(); // in line
+	// ResumeAudioAfterMovie's body (0x5BF530) in line.
+	ResumeAudioAfterMovie();
+}
+
+// gamemd 0x5BF500 Game::PauseInGameMovie(int) (?)
+void Game::PauseInGameMovie(int pause)
+{
+	if (InGameMovies.Count > 0) {
+		InGameMovies.Items[0]->Pause(pause); // slot 3
+	}
+}
+
+// gamemd 0x5BF530 Game::ResumeAudioAfterMovie() (?)
+void Game::ResumeAudioAfterMovie()
+{
+	if (!AudioHeldForMovie) {
+		return;
+	}
+	AudioStream::UnholdAll(); // 0x408230
+	AudioStream::ResumeAll(); // 0x4082F0
+	AudioStream::FadeInAll(); // 0x4083D0
+	FadeLevels(0x4000);
+	VoxClass::Resume(); // 0x753620
+	AudioHeldForMovie = false;
+}
+
+// gamemd 0x5BF580 Game::HoldAudioForMovie() (?)
+void Game::HoldAudioForMovie()
+{
+	if (AudioHeldForMovie) {
+		return;
+	}
+	VoxClass::Pause();      // 0x7535B0
+	AudioStream::HoldAll();  // 0x408200
+	AudioStream::PauseAll(); // 0x408270
+	FadeLevels(0x2000);
+	AudioHeldForMovie = true;
+}

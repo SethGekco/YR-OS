@@ -749,6 +749,28 @@ bool HouseClass::MarkGameOver()
 	return IsGameOver;
 }
 
+// gamemd 0x5090A0 HouseClass::FindFreePlanningPath() (?)
+int HouseClass::FindFreePlanningPath()
+{
+	for (int index = 0; index < 12; ++index) {
+		WaypointPathClass * path = PlanningPaths[index]; // +0x210
+		if (path == nullptr) {
+			// operator new (0x40 bytes) and the default constructor; the
+			// path is not stored (it stays in WaypointPathClass::Array). The
+			// executable reads a failed allocation through null; here it
+			// counts as a path without waypoints.
+			path = new (std::nothrow) WaypointPathClass();
+			if (path == nullptr) {
+				return index;
+			}
+		}
+		if (path->Waypoints.Count == 0) { // +0x38
+			return index;
+		}
+	}
+	return -1;
+}
+
 // gamemd 0x504740 HouseClass::EnsurePlanningPathExists(int)
 void HouseClass::EnsurePlanningPathExists(int index)
 {

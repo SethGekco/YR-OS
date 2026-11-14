@@ -207,6 +207,19 @@ int Light_Level(int level, double factor)
 
 } // namespace
 
+// gamemd 0x65B530 RadSiteClass::Add(int)
+void RadSiteClass::Add(int amount)
+{
+	// fild, fmul, fdiv on the x87 (chopped), then _ftol (0x7C5F00).
+	double const scaled = FPU::Chop_Multiply(static_cast<double>(RadLevel), static_cast<double>(RadTimeLeft)); // +0x4C; +0x70
+	int const left = FPU::Ftol(FPU::Chop_Divide(scaled, static_cast<double>(RadDuration))); // +0x6C
+	Deactivate(); // 0x65BB50
+	RadLevel = left + amount;
+	RadDuration = RulesClass::Instance->RadDurationMultiple * RadLevel; // 0x8871E0; +0x1804
+	RadTimeLeft = RadDuration;
+	Activate(); // 0x65B580
+}
+
 // gamemd 0x65B580 RadSiteClass::Activate()
 // The timers' clock words (+0x2C, +0x38) get an uninitialized stack word
 // in the original, which carries no data; they are left alone here. A

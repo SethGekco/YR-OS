@@ -57,6 +57,7 @@
 #include "convert/convertclass.h"
 #include "crate/crate.h"
 #include "drawing/drawing.h"
+#include "game/globals.h"
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "lighting/lightconvertclass.h"
@@ -365,7 +366,8 @@ void TestWeather()
 	// DirectDraw object it has no pixels and the copy from the composite
 	// does nothing; the copy is read in w12a_chronoscreen_test.cpp); the
 	// effect runs for Value frames; the input is locked (the cursor hidden
-	// and the input manager's two message pumps, 0x5D4D50, recorded).
+	// and the input manager's two message pumps, 0x5D4D50, each peeking once,
+	// recorded).
 	Picture composite(300, 200);
 	Surface * const savedComposite = DSurface::Composite;
 	DSurface::Composite = &composite;
@@ -374,6 +376,10 @@ void TestWeather()
 	bool const locked = world.Scenario.UserInputLocked;
 	bool const lockedToo = Unsorted::UserInputLocked;
 	world.Scenario.UserInputLocked = false;
+	// The pump runs only with a window (since wave 14b): a stand-in here.
+	void * const pumpWindow = Game::hWnd;
+	int windowStandIn = 0;
+	Game::hWnd = &windowStandIn;
 	calls.clear();
 	action.Value = 55;
 	Check("SetChronoScreenEffectState answers true", action.SetChronoScreenEffectState(nullptr, nullptr, nullptr, NoCell));
@@ -384,7 +390,8 @@ void TestWeather()
 		&& snapshot->GetWidth() == 300 && snapshot->GetHeight() == 200 && snapshot->VideoSurfaceDescription != nullptr
 		&& snapshot->VideoSurfaceDescription->Caps == Platform::DDSCAPS_SYSTEMMEMORY && calls.size() == 3);
 	Check("SetChronoScreenEffectState: the input locked", world.Scenario.UserInputLocked && !ChronoScreenEffect::InputWasLocked
-		&& Was(0, 0x7B9610, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x5D4D50, {}));
+		&& Was(0, 0x7B9610, {}) && Was(1, 0x53E770, {0}) && Was(2, 0x53E770, {0}));
+	Game::hWnd = pumpWindow;
 	CheckIs("SetChronoScreenEffectState: the announcer disabled", VoxClass::DisableCount, disabled + 1);
 	ChronoScreenEffect::Status = 0;
 	delete ChronoScreenEffect::Snapshot;
@@ -897,10 +904,15 @@ void TestZoom()
 	Unsorted::UserInputLocked = false;
 	world.Tactical.Redrawing = false;
 	slept = 0;
+	// The pump runs only with a window (since wave 14b): a stand-in here;
+	// each run peeks once (0x53E770, noted).
+	void * const pumpWindow = Game::hWnd;
+	int windowStandIn = 0;
+	Game::hWnd = &windowStandIn;
 	calls.clear();
 	Check("ZoomIn answers true", action.ZoomIn(nullptr, nullptr, nullptr, NoCell));
 	Check("ZoomIn: the input manager, the cursor hidden, the screen drawn", calls.size() == 4
-		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9610, {}) && Was(3, 0x4F45B0, {Map()}));
+		&& Was(0, 0x53E770, {0}) && Was(1, 0x53E770, {0}) && Was(2, 0x7B9610, {}) && Was(3, 0x4F45B0, {Map()}));
 	Check("ZoomIn: input locked, a redraw asked for, one second slept", Unsorted::UserInputLocked && world.Tactical.Redrawing
 		&& slept == 1000);
 	if (declared) {
@@ -914,7 +926,8 @@ void TestZoom()
 	calls.clear();
 	Check("ZoomOut answers true", action.ZoomOut(nullptr, nullptr, nullptr, NoCell));
 	Check("ZoomOut: the input manager, the cursor shown, the screen drawn", calls.size() == 4
-		&& Was(0, 0x5D4D50, {}) && Was(1, 0x5D4D50, {}) && Was(2, 0x7B9750, {}) && Was(3, 0x4F45B0, {Map()}));
+		&& Was(0, 0x53E770, {0}) && Was(1, 0x53E770, {0}) && Was(2, 0x7B9750, {}) && Was(3, 0x4F45B0, {Map()}));
+	Game::hWnd = pumpWindow;
 	Check("ZoomOut: the lock is the scenario's own (off), a redraw, no sleep", !Unsorted::UserInputLocked
 		&& world.Tactical.Redrawing && slept == 0);
 	if (declared) {

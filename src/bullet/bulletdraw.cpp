@@ -1,22 +1,28 @@
 // BulletClass: drawing. Converted from the disassembly (the pseudocode
-// loses the arguments 0x46B0C0 is handed early on the stack).
+// loses the arguments 0x46B0C0 is handed early on the stack, and the
+// arguments of its last two calls).
 #include "bullet/bulletclass.h"
 
 #include "bullettype/bullettypeclass.h"
 #include "cell/cellclass.h"
 #include "convert/colorscheme.h"
+#include "convert/convertclass.h"
+#include "drawing/drawing.h"
 #include "drawing/shapedraw.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3d.h"
+#include "game/globals.h"
 #include "graphics/matrix3dmath.h"
+#include "graphics/motlib.h"
 #include "graphics/surface.h"
+#include "graphics/voxeldraw.h"
+#include "graphics/voxlib.h"
 #include "house/houseclass.h"
 #include "lighting/lightconvertclass.h"
 #include "map/mapclass.h"
 #include "particle/particleclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "ui/shapebuttonclass.h"
@@ -120,9 +126,43 @@ void BulletClass::DrawIt(Point2D const * location, RectangleStruct const * bound
 		-30 - TacticalClass::AdjustForZ(GetZ()), 0, 1000, 0, nullptr, 0, 0, 0); // slot 116; 0x4AED70
 }
 
-// pending 0x46B0C0 BulletClass::DrawVoxel(VoxelStruct const &, Matrix3D const *, Point2D const *, RectangleStruct const *, unsigned, unsigned, int) const (?)
+int BulletClass::FlatZAdjust = -65; // 0x81AF00
+
+// gamemd 0x46B0C0 BulletClass::DrawVoxel(VoxelStruct const &, Matrix3D const *, Point2D const *, RectangleStruct const *, unsigned, unsigned, int) const (?)
 void BulletClass::DrawVoxel(VoxelStruct const & voxel, Matrix3D const * matrix, Point2D const * location,
 	RectangleStruct const * bounds, unsigned frame, unsigned flags, int brightness) const
 {
-	Pending::Call<void>(0x46B0C0, this, &voxel, matrix, location, bounds, frame, flags, brightness);
+	VoxLib * const body = voxel.VXL;    // +0x00
+	MotLib const * const motion = voxel.HVA; // +0x04
+	Drawing::SetupVoxelSingleLighting(body, 0, 0, matrix, &Unsorted::VoxelLightSource); // 0x753C80; 0x887470
+	VoxelDraw::Begin(); // 0x753E00
+	// Without motion data the original multiplies a stack matrix nothing
+	// wrote (uninitialized memory); here it is all zeros.
+	Matrix3D placed{};
+	for (unsigned section = 0; section < body->CountHeaders; ++section) { // +0x04
+		if (motion != nullptr) {
+			// The section's transform of this frame (+0x08 frames, +0x04
+			// sections a frame, +0x0C the transforms), then `matrix` on it.
+			Matrix3D const own = motion->Matrixes[(frame % motion->FrameCount) * motion->LayerCount + section];
+			Matrix3D_MatrixMultiply(&placed, matrix, &own); // 0x5AF980
+		}
+		Matrix3D viewed;
+		Matrix3D_MatrixMultiply(&viewed, &Drawing::VoxelTransformMatrix, &placed); // 0x887430
+		VoxelDraw::AddSection(body, static_cast<int>(section), 0, &viewed); // 0x7540F0
+	}
+	VoxelDraw::DrawnArea const area = VoxelDraw::Draw(); // 0x754510
+
+	unsigned blitFlags = flags & ~static_cast<unsigned>(BlitterFlags::ZRemap);
+	int zAdjust = 0;
+	if (Type->Flat) { // +0xAC: +0x2F7
+		blitFlags |= static_cast<unsigned>(BlitterFlags::Flat);
+		zAdjust = FlatZAdjust; // 0x81AF00
+	}
+	int const zGradient = Type->Flat ? 0 : 2;
+	Point2D const where{location->X + area.Offset.X, location->Y + area.Offset.Y};
+	ConvertClass * const convert = ColorScheme::Array.Items[Type->Color]->LightConvert; // 0xB054D4; +0x2D4; +0x30C
+	Blitter * const blitter = convert->SelectPlainBlitter(static_cast<BlitterFlags>(blitFlags)); // 0x490B90
+	Drawing::DrawSurface(DSurface::Temp, ColorScheme::Array.Items[Type->Color]->LightConvert,
+		VoxelDraw::GetSurface(), &area.Rect, &where, bounds, nullptr, blitter, zAdjust, zGradient, brightness, 0,
+		0); // 0x887314; 0x753C70; 0x4AF2A0
 }

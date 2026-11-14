@@ -18,6 +18,7 @@
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "rules/rulesclass.h"
 #include "types/tiberiumclass.h"
 
 #include <cstdint>
@@ -147,6 +148,15 @@ void TestIsoTile()
 
 void TestSpawnAtMapCoords()
 {
+	// ~BulletTypeClass tells the rules (AbstractClass::AnnounceExpiredPointer).
+	RulesClass rules;
+	RulesClass * const savedRules = RulesClass::Instance;
+	RulesClass::Instance = &rules;
+	struct Restore
+	{
+		RulesClass * Saved;
+		~Restore() { RulesClass::Instance = Saved; }
+	} restore{savedRules};
 	// Slot 32 through the base: these three never put anything on the map.
 	CellStruct cell{12, 34};
 	HouseClass * const nobody = nullptr;

@@ -89,6 +89,67 @@ void DiskLaserClass::ComputeCRC(CRCEngine & crc) const
 	AbstractClass::ComputeCRC(crc);
 }
 
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x4A7C90 DiskLaserClass::~DiskLaserClass() (deleting)
+DiskLaserClass::~DiskLaserClass()
+{
+	// DynamicVectorClass::RemoveItem inlined after the search (slot 4).
+	DiskLaserClass * const self = this;
+	int const index = Array.FindItemIndex(self); // 0x8A0208
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// AbstractClass's destructor body (0x4101F0) follows.
+}
+
+// gamemd 0x4A7B90 DiskLaserClass::Load(IStream *)
+long DiskLaserClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x4101C0) sets the vtables only.
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));  // 0x6CF240, +0x24
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Target)); // +0x28
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Weapon)); // +0x2C
+	return result;
+}
+
+// gamemd 0x4A7C10 DiskLaserClass::Save(IStream *, int)
+long DiskLaserClass::Save(IStream * stream, int clearDirty)
+{
+	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+void DiskLaserClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, IdOf(Owner));
+	Put32(image, 0x28, IdOf(Target));
+	Put32(image, 0x2C, IdOf(Weapon));
+	Put32(image, 0x30, static_cast<unsigned>(Progress));
+	Put32(image, 0x34, static_cast<unsigned>(Facing));
+	Put32(image, 0x38, static_cast<unsigned>(unknown_38));
+	Put32(image, 0x3C, static_cast<unsigned>(Damage));
+}
+
+void DiskLaserClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	Owner = FromId<TechnoClass>(Get32(image, 0x24));
+	Target = FromId<AbstractClass>(Get32(image, 0x28));
+	Weapon = FromId<WeaponTypeClass>(Get32(image, 0x2C));
+	Progress = static_cast<int>(Get32(image, 0x30));
+	Facing = static_cast<int>(Get32(image, 0x34));
+	unknown_38 = static_cast<int>(Get32(image, 0x38));
+	Damage = static_cast<int>(Get32(image, 0x3C));
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for DiskLaserClass *: each is a

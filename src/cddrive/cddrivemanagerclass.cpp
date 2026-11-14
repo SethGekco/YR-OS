@@ -1,6 +1,12 @@
 #include "cddrive/cddrivemanagerclass.h"
 
+#include "platform/cd.h"
+#include "platform/file.h"
 #include "platform/windowops.h"
+#include "runtime/systemtimer.h"
+#include "text/stricmp.h"
+
+#include <cstdio>
 
 #include <cstring>
 
@@ -35,4 +41,47 @@ CDDriveManagerClass::CDDriveManagerClass()
 		}
 		// "No CD drives found\n" when there is still none (dropped).
 	}
+}
+
+// gamemd 0x4A80D0 CDDriveManagerClass::GetCDNumber(int, int)
+int CDDriveManagerClass::GetCDNumber(int drive, int timeout)
+{
+	// The clock is read twice; the first reading is overwritten unused.
+	unsigned const start = SystemTimer::GetTime(); // 0x6C8C40
+	char const letter = static_cast<char>('A' + drive);
+	char root[0x80];
+	char label[0x80];
+	std::snprintf(root, sizeof root, "%c:\\", letter); // 0x81C4B4, wsprintfA
+	unsigned lastError = 0;
+	while (!Platform::Volume_Label(root, label, 0x7F, &lastError)) { // GetVolumeInformationA, 0x7E121C
+		int left = timeout;
+		if (start != 0xFFFFFFFFu) {
+			int const elapsed = static_cast<int>(SystemTimer::GetTime() - start);
+			if (elapsed >= timeout) {
+				return -1;
+			}
+			left = timeout - elapsed;
+		}
+		if (left == 0) {
+			return -1;
+		}
+		if (lastError != 0x15) { // GetLastError: ERROR_NOT_READY
+			return -1;
+		}
+		std::snprintf(root, sizeof root, "%c:\\", letter);
+	}
+	if (Game_stricmp("YR1", label) != 0) { // 0x81FFC0; 0x7C8D20
+		return -1;
+	}
+	for (int tries = 0; tries < 2; ++tries) {
+		char path[0x80];
+		std::snprintf(path, sizeof path, "%c:\\YR1.dsk", letter); // 0x81FFB4
+		// CreateFileA(GENERIC_READ, FILE_SHARE_READ, OPEN_EXISTING, normal).
+		int const handle = Platform::File_Open(path, Platform::FileOpenMode::Probe); // 0x7E11BC
+		if (handle != Platform::InvalidFileHandle) {
+			Platform::File_Close(handle); // 0x7E11E0
+			return 2;
+		}
+	}
+	return -1;
 }

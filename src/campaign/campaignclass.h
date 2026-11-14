@@ -2,12 +2,15 @@
 
 #include "abstracttype/abstracttypeclass.h"
 
+class CRCEngine;
 class INIClass;
+struct IStream;
 
 // A campaign entry from battle.ini (YRpp CampaignClass.h), 0x3A0 bytes:
 // an AbstractTypeClass followed by the CD, the first scenario, the final
 // movie and the description. The INI constructor, the list loader and the
-// array lookup are converted (MERGE: LoadFromINI, the vtable at 0x7E4A28).
+// array lookup are converted (MERGE: LoadFromINI, the vtable at 0x7E4A28);
+// wave 14b added the destructor, ComputeCRC, Load and Save.
 class CampaignClass : public AbstractTypeClass
 {
 public:
@@ -19,6 +22,30 @@ public:
 	// an empty description; appended to Array.
 	explicit CampaignClass(char const * id);
 	CampaignClass() = default;
+
+	// Slot 8 (+0x20), the destructor: every pointer to it is announced
+	// gone (AnnounceExpiredPointer, removed), it leaves Array (searched
+	// through the vector's slot 4, the rest moved down), then
+	// AbstractTypeClass's.
+	~CampaignClass() override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's part, then idxCD, the scenario
+	// (as a C string) and FinalMovie.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part
+	// (Internal_Load); after a good read the no-init constructor runs on
+	// the loaded campaign (ConstructNoInit and the vtables) and the answer
+	// is 0; a failed read's answer as it is.
+	long Load(IStream * stream) override;
+	// Slot 6 (+0x18): AbstractClass's part (Internal_Save); 0 after a good
+	// write, a failure as it is.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Not game functions: the campaign's fields at their offsets in the
+	// saved image (AbstractClass::Pack_Image), after AbstractTypeClass's.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
 
 	// gamemd 0x46D080 CampaignClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::Campaign; }

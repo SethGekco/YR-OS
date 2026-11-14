@@ -180,3 +180,22 @@ bool AbstractTypeClass::IsNamed(char const * id) const
 {
 	return Platform_Stricmp(id, ID) == 0;
 }
+
+#include "trigger/triggerimage.h"
+
+void AbstractTypeClass::Pack_Image(unsigned char * image) const
+{
+	AbstractClass::Pack_Image(image);
+	std::memcpy(image + 0x24, ID, sizeof ID);
+	std::memcpy(image + 0x3D, UINameLabel, sizeof UINameLabel);
+	TriggerImage::Put32(image, 0x60, static_cast<unsigned>(reinterpret_cast<std::uintptr_t>(UIName)));
+	std::memcpy(image + 0x64, Name, sizeof Name);
+}
+
+void AbstractTypeClass::Unpack_Image(unsigned char const * image)
+{
+	AbstractClass::Unpack_Image(image);
+	std::memcpy(ID, image + 0x24, sizeof ID);
+	std::memcpy(UINameLabel, image + 0x3D, sizeof UINameLabel);
+	std::memcpy(Name, image + 0x64, sizeof Name);
+}

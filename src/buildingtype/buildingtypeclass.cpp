@@ -157,6 +157,99 @@ long BuildingTypeClass::GetClassID(ClassID * id) const
 	return 0;
 }
 
+#include "runtime/crc.h"
+
+// gamemd 0x464B30 BuildingTypeClass::ComputeCRC(CRCEngine &) const
+void BuildingTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	TechnoTypeClass::ComputeCRC(crc); // 0x7171A0
+	crc(GateCloseDelay);                 // +0xE28  the double overload
+	crc(LightVisibility);                // +0xE30
+	crc(LightIntensity);                 // +0xE34
+	crc(LightRedTint);                   // +0xE38
+	crc(LightGreenTint);                 // +0xE3C
+	crc(LightBlueTint);                  // +0xE40
+	crc(static_cast<char const *>(BuildupFile));      // +0xE5C  the string overload (0x4A1DB0)
+	crc(static_cast<char const *>(PowersUpBuilding)); // +0xE88
+	crc(Adjacent);                       // +0xEB4
+	crc(static_cast<int>(Factory));      // +0xEB8
+	crc(Power);                          // +0xEE0
+	crc(Drain);                          // +0xEE4
+	crc(ExtraPowerBonus);                // +0xEE8
+	crc(ExtraPowerDrain);                // +0xEEC
+	crc(static_cast<int>(Shape));        // +0xEF0
+	crc(Height);                         // +0xEF4
+	crc(OccupyHeight);                   // +0xEF8
+	crc(MidPoint);                       // +0xEFC
+	crc(DoorStages);                     // +0xF00
+	crc(BuildingAnimFrame, 0x48);        // +0xF04  the bytes (0x4A1DE0)
+	crc(BuildingAnim, 0x594);            // +0xF4C  the bytes
+	crc(Upgrades);                       // +0x14E0
+	crc(SpecialZOverlayZAdjust);         // +0x1514
+	crc(HoverPad);                       // +0x154E
+	crc(IsPlug);                         // +0x154D
+	crc(IsTemple);                       // +0x154C
+	crc(HasSpotlight);                   // +0x154B
+	crc(BaseNormal);                     // +0x154F
+	crc(EligibileForAllyBuilding);       // +0x1550
+	crc(NeedsEngineer);                  // +0x1552
+	crc(Bib);                            // +0x1570
+	crc(Wall);                           // +0x1571
+	crc(Capturable);                     // +0x1572
+	crc(Powered);                        // +0x1573
+	crc(Unsellable);                     // +0x1579
+	crc(Radar);                          // +0x16A4
+	crc(SpySat);                         // +0x16A5
+	crc(ChargeAnim);                     // +0x16A6
+	crc(IsAnimDelayedFire);              // +0x16A7
+	crc(DelayedFireDelay);               // +0x16EC
+	crc(SiloDamage);                     // +0x16A8
+	crc(UnitRepair);                     // +0x16A9
+	crc(UnitReload);                     // +0x16AA
+	crc(Cloning);                        // +0x16AC
+	crc(Grinding);                       // +0x16AD
+	crc(UnitAbsorb);                     // +0x16AE
+	crc(InfantryAbsorb);                 // +0x16AF
+	crc(SecretLab);                      // +0x16B0
+	crc(Flat);                           // +0x16B2
+	crc(DockUnload);                     // +0x16B3
+	crc(Recoilless);                     // +0x16B4
+	crc(BridgeRepairHut);                // +0x16B6
+	crc(Gate);                           // +0x16B7
+	crc(SAM);                            // +0x16B8
+	crc(ConstructionYard);               // +0x16B9
+	crc(NukeSilo);                       // +0x16BA
+	crc(Refinery);                       // +0x16BB
+	crc(WeaponsFactory);                 // +0x16BD
+	crc(LaserFencePost);                 // +0x16BE
+	crc(LaserFence);                     // +0x16BF
+	crc(FirestormWall);                  // +0x16C0
+	crc(Helipad);                        // +0x16CB
+	crc(OrePurifier);                    // +0x16CC
+	crc(ExtraDamageStage);               // +0x1704
+	crc(Hospital);                       // +0x16C1
+	crc(Armory);                         // +0x16C2
+	crc(GateStages);                     // +0x16F8
+	crc(PowersUpToLevel);                // +0x16FC
+	crc(DamagedDoor);                    // +0x1700
+	crc(InvisibleInGame);                // +0x1701
+	crc(TerrainPalette);                 // +0x1702
+	crc(TurretAnimIsVoxel);              // +0x16C5
+	crc(BarrelAnimIsVoxel);              // +0x16C6
+	crc(static_cast<char const *>(VoxelBarrelFile)); // +0x1714
+	crc(VoxelBarrelScale);               // +0x1728  the double overload
+	crc(&VoxelBarrelOffsetToPitchPivotPoint, 0xC);    // +0x1730  the bytes
+	crc(&VoxelBarrelOffsetToRotatePivotPoint, 0xC);   // +0x173C
+	crc(&VoxelBarrelOffsetToBuildingPivotPoint, 0xC); // +0x1748
+	crc(&VoxelBarrelOffsetToBarrelEnd, 0xC);          // +0x1754
+	crc(CrateBeneath);                   // +0x1767
+	crc(LeaveRubble);                    // +0x1768
+	crc(CrateBeneathIsMoney);            // +0x1769
+	crc(NumberOfDocks);                  // +0x1780
+	crc(BarrelStartPitch);               // +0x1710
+	crc(ConcentricRadialIndicator);      // +0x1708
+}
+
 #include "file/ccfileclass.h"
 #include "graphics/shpstruct.h"
 #include "object/imagename.h"

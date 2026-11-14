@@ -22,7 +22,59 @@ public:
 		int SymbolDataSize;          // +0x14  bytes per glyph in Bitmaps
 		unsigned short * SymbolTable; // +0x18  character -> 1-based glyph number, 0 for none
 		unsigned char * Bitmaps;     // +0x1C
+		int ValidSymbolCount;        // +0x20  the characters the table maps
 	};
+
+	// A font with no data and the fields at their defaults (the tests'
+	// fonts; not the executable's).
+	BitFont() = default;
+
+	// The font of `fileName`: Color 0x7FFF, the second colour 0x3555,
+	// TabWidth 0x40, Bool_40 and field_41 set, GlyphRowBytes, LineHeight
+	// and CharSpacing 1, no bounds (0, 0, 0, 0), then LoadFont's work in
+	// line (the data's Stride and Lines, the default glyph). Without data
+	// the defaults are stored again (the same values; an inlined
+	// constructor, quirk kept). The executable's destructor (0x433940,
+	// freeing the default glyph and the data) is not converted: the tests'
+	// fonts point at static data.
+	explicit BitFont(char const * fileName);
+
+	// Reads a font file into new font data (YRpp's __fastcall, the name in
+	// ECX); null when the file is missing, cannot be opened or read, or is
+	// neither kind. Two kinds, told by the first word:
+	//  - "fonT" (0x546E6F66): a 0x1C-byte header (the word, then FontWidth,
+	//    Stride, FontHeight, Lines, Count, SymbolDataSize), the 0x10000
+	//    words of the symbol table, then Count glyphs of SymbolDataSize
+	//    bytes;
+	//  - "FoNt" (0x744E6F46): a 0x24-byte header (the word, FontWidth,
+	//    Stride, FontHeight, Lines, the number of ranges, SymbolDataSize,
+	//    where the ranges are, where the glyphs are); each range of three
+	//    words (first glyph, first and last character) numbers its
+	//    characters from the glyph's number plus 1 on (16 bits, not checked
+	//    against the table's size) and Count is how many characters the
+	//    ranges hold.
+	// ValidSymbolCount counts the table's non-zero entries. Everything is
+	// freed again on a failure (the file is closed either way).
+	static InternalData * LoadInternalData(char const * fileName);
+
+	// (?) Frees font data as LoadInternalData made it: the symbol table,
+	// the glyphs, the block. Named by behavior; the name is in ECX.
+	static void FreeInternalData(InternalData * data);
+
+	// (?) Loads the font from `fileName` (LoadInternalData) into
+	// InternalPTR; with data, GlyphRowBytes and LineHeight are its Stride
+	// and Lines and the default glyph is made (MakeDefaultGlyph): true.
+	// False, InternalPTR null, otherwise. Data held before is not freed.
+	// Named by behavior.
+	bool LoadFont(char const * fileName);
+
+	// (?) GetTextWidth with CharSpacing 2 while Bool_40 is set; CharSpacing
+	// is 1 afterwards then, whatever it was (quirk kept). Named by
+	// behavior.
+	int GetSpacedTextWidth(WideChar const * text, int maxWidth);
+
+	// (?) GetTextDimension likewise, with its answer. Named by behavior.
+	bool GetSpacedTextDimension(WideChar const * text, int * width, int * height, int maxWidth);
 
 	// Measures `text` laid out with word wrap at `maxWidth` pixels (0: no
 	// wrap). Tabs, CR and LF are honoured. False (and zero sizes) without a
@@ -137,9 +189,11 @@ public:
 	int LineHeight = 0;                       // +0x1C  (?) YRpp: field_1C
 	int field_20 = 0;                         // +0x20  YRpp's name
 	unsigned short Color = 0;                 // +0x24
+	unsigned short DefaultColor2 = 0;         // +0x26  YRpp's name
 	int TabWidth = 1;                         // +0x28  (?) YRpp: Unknown_28; tab stops every this many pixels
 	int CharSpacing = 0;                      // +0x2C  (?) YRpp: State_2C; pixels added to every glyph's width
 	LTRBStruct Bounds{};                      // +0x30
+	bool Bool_40 = false;                     // +0x40  YRpp's name; the spaced measures widen the spacing to 2
 	bool field_41 = false;                    // +0x41  YRpp's name
 };
 

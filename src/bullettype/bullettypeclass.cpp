@@ -10,29 +10,11 @@
 #include "game/initialvalues.h"
 #include "ini/cciniclass.h"
 #include "object/pointerexpirednotification.h"
-#include "pending/seams_vehicle.h"
 #include "types/weapontypeclass.h"
 #include "platform/stricmp.h"
 #include "runtime/gamenew.h"
 
 DynamicVectorClass<BulletTypeClass *> & BulletTypeClass::Array = InitialValues::g_a83c80; // 0xA83C80
-
-namespace {
-
-// The art INI (CCINIClass at 0x887180, YRpp CCINIClass::INI_Art), which
-// src/ini/cciniclass.h does not declare yet (MERGE): until it does, the
-// keys read from it keep their values.
-template<class Ini>
-INIClass * ArtINI()
-{
-	if constexpr (requires { Ini::INI_Art; }) {
-		return &Ini::INI_Art;
-	} else {
-		return nullptr;
-	}
-}
-
-} // namespace
 
 // gamemd 0x46BBC0 BulletTypeClass::BulletTypeClass(char const *)
 BulletTypeClass::BulletTypeClass(char const * id)
@@ -139,7 +121,7 @@ int BulletTypeClass::FindOrAllocateIndex(char const * name)
 bool BulletTypeClass::LoadFromINI(INIClass * ini)
 {
 	ini->Reset(); // 0x526B00
-	if (!Seam::ObjectTypeClass_LoadFromINI(this, ini)) { // 0x5F92D0, called directly
+	if (!ObjectTypeClass::LoadFromINI(ini)) { // 0x5F92D0, called directly
 		return false;
 	}
 	char const * const section = ID; // +0x24
@@ -171,18 +153,16 @@ bool BulletTypeClass::LoadFromINI(INIClass * ini)
 	Cluster = ini->ReadInteger(section, "Cluster", Cluster);                    // +0x2AC
 	Scalable = ini->ReadBool(section, "Scalable", Scalable);                    // +0x2EC
 	char buffer[0x80];
-	INIClass * const art = ArtINI<CCINIClass>(); // 0x887180
+	CCINIClass & art = CCINIClass::INI_Art; // 0x887180
 	if (ini->ReadString(section, "Image", "", ImageFile, 0x19) > 0) { // +0x1F8; 0x889F64
-		if (art != nullptr) {
-			AnimTypeClass * trailer = Trailer; // +0x2D8
-			if (art->ReadString(ImageFile, "Trailer", "", buffer, 0x80) != 0) {
-				trailer = Seam::AnimTypeClass_FindOrAllocate(buffer); // 0x428B80
-			}
-			Trailer = trailer;
-			SpawnDelay = art->ReadInteger(ImageFile, "SpawnDelay", SpawnDelay); // +0x2E4
-			NoRotate = !art->ReadBool(ImageFile, "Rotates", !NoRotate);        // +0x2A1
-			Flat = art->ReadBool(ImageFile, "Flat", Flat);                      // +0x2F7
+		AnimTypeClass * trailer = Trailer; // +0x2D8
+		if (art.ReadString(ImageFile, "Trailer", "", buffer, 0x80) != 0) {
+			trailer = AnimTypeClass::FindOrAllocate(buffer); // 0x428B80
 		}
+		Trailer = trailer;
+		SpawnDelay = art.ReadInteger(ImageFile, "SpawnDelay", SpawnDelay); // +0x2E4
+		NoRotate = !art.ReadBool(ImageFile, "Rotates", !NoRotate);        // +0x2A1
+		Flat = art.ReadBool(ImageFile, "Flat", Flat);                      // +0x2F7
 	}
 	WeaponTypeClass * weapon = AirburstWeapon; // +0x2B0
 	if (ini->ReadString(section, "AirburstWeapon", "", buffer, 0x80) != 0) {
@@ -198,17 +178,15 @@ bool BulletTypeClass::LoadFromINI(INIClass * ini)
 	DetonationAltitude = ini->ReadInteger(section, "DetonationAltitude", DetonationAltitude); // +0x2BC
 	Vertical = ini->ReadBool(section, "Vertical", Vertical);                             // +0x2C0
 	FirersPalette = ini->ReadBool(section, "FirersPalette", FirersPalette);              // +0x2A9
-	if (art != nullptr) {
-		AnimLow = static_cast<unsigned char>(art->ReadInteger(ImageFile, "AnimLow", AnimLow));    // +0x2F4
-		AnimHigh = static_cast<unsigned char>(art->ReadInteger(ImageFile, "AnimHigh", AnimHigh)); // +0x2F5
-		AnimRate = static_cast<unsigned char>(art->ReadInteger(ImageFile, "AnimRate", AnimRate)); // +0x2F6
-		AnimPalette = art->ReadBool(ImageFile, "AnimPalette", AnimPalette);                       // +0x2A8
-	}
+	AnimLow = static_cast<unsigned char>(art.ReadInteger(ImageFile, "AnimLow", AnimLow));    // +0x2F4
+	AnimHigh = static_cast<unsigned char>(art.ReadInteger(ImageFile, "AnimHigh", AnimHigh)); // +0x2F5
+	AnimRate = static_cast<unsigned char>(art.ReadInteger(ImageFile, "AnimRate", AnimRate)); // +0x2F6
+	AnimPalette = art.ReadBool(ImageFile, "AnimPalette", AnimPalette);                       // +0x2A8
 	if (!Inviso) { // +0x29E
 		LoadTheaterImage(); // 0x5F9070
 	}
 	if (Voxel) { // +0x236
-		Seam::ObjectTypeClass_LoadVoxel(this); // 0x5F8110
+		LoadVoxel(); // 0x5F8110
 	}
 	return true;
 }
@@ -259,6 +237,29 @@ void BulletTypeClass::SetScaledSpawnDelay(int delay)
 	ScaledSpawnDelay = delay;
 }
 
+// gamemd 0x46C890 BulletTypeClass::~BulletTypeClass() (deleting)
+BulletTypeClass::~BulletTypeClass()
+{
+	// The four vtables again, then the announcement (0x7258D0, `removed`
+	// in DL).
+	AbstractClass::AnnounceExpiredPointer(this, true);
+	// Each list's search (its slot 4, an equality scan from the first) and
+	// DynamicVectorClass::RemoveItem inlined: the invalid-type notification
+	// list (0xB0F670) first, then Array (0xA83C80).
+	DynamicVectorClass<AbstractClass *> & listeners = PointerExpiredNotification::NotifyInvalidType.Array;
+	AbstractClass * const listener = this;
+	int index = listeners.FindItemIndex(listener);
+	if (index != -1 && index < listeners.Count) {
+		listeners.RemoveItem(index);
+	}
+	BulletTypeClass * const self = this;
+	index = Array.FindItemIndex(self);
+	if (index != -1 && index < Array.Count) {
+		Array.RemoveItem(index);
+	}
+	// Then ObjectTypeClass::~ObjectTypeClass (0x5F7400).
+}
+
 // gamemd 0x46C750 BulletTypeClass::GetClassID(ClassID *) const
 long BulletTypeClass::GetClassID(ClassID * id) const
 {
@@ -275,7 +276,7 @@ long BulletTypeClass::GetClassID(ClassID * id) const
 // gamemd 0x46C6A0 BulletTypeClass::Load(IStream *)
 long BulletTypeClass::Load(IStream * stream)
 {
-	long const result = Seam::ObjectTypeClass_Load(this, stream); // 0x5F9720
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
 	if (static_cast<int>(result) < 0) {
 		return result;
 	}
@@ -283,8 +284,8 @@ long BulletTypeClass::Load(IStream * stream)
 	// the four vtables of this class (0x7E4948, 0x7E492C, 0x7E4924,
 	// 0x7E491C), which the object already has. The placement's null test
 	// on `this` always passes.
-	Seam::ObjectTypeClass_ConstructNoInit(this); // 0x5F7320
-	Seam::ObjectTypeClass_LoadVoxel(this);       // 0x5F8110
+	ObjectTypeClass::ConstructNoInit(); // 0x5F7320
+	LoadVoxel();                         // 0x5F8110
 	LoadTheaterImage();                          // 0x5F9070
 	SwizzleManagerClass & swizzle = SwizzleManagerClass::Instance; // 0xB0C110
 	swizzle.Swizzle(reinterpret_cast<void **>(&Trailer));        // +0x2D8
@@ -296,7 +297,7 @@ long BulletTypeClass::Load(IStream * stream)
 // gamemd 0x46C730 BulletTypeClass::Save(IStream *, BOOL)
 long BulletTypeClass::Save(IStream * stream, int clearDirty)
 {
-	long result = Seam::ObjectTypeClass_Save(this, stream, clearDirty); // 0x5F9950
+	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
 	if (static_cast<int>(result) >= 0) {
 		result = 0;
 	}

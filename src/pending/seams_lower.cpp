@@ -1,39 +1,16 @@
 #include "pending/seams_lower.h"
 
-#include "map/mapclass.h"
 #include "runtime/pending.h"
-#include "techno/technoclass.h"
 
 namespace Seam {
 
-// pending 0x706640 TechnoClass::DrawVoxel(VoxelStruct const &, int, int, IndexClass<VoxelCacheStruct *> &, RectangleStruct &, Point2D &, Matrix3D &, int, int, int)
-void TechnoClass_DrawVoxel(TechnoClass * self, VoxelStruct const * voxel, int frame, int key,
-	IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const * bounds, Point2D const * location,
-	Matrix3D const * matrix, int intensity, int tint, int unknown10)
+// pending 0x65E850 Create_Air_Reinforcement(HouseClass *, int, int, Mission, AbstractClass *, AbstractClass *, int, int, AirstrikeClass *) (?)
+int Create_Air_Reinforcement(HouseClass * house, int aircraftType, int count, Mission mission,
+	AbstractClass * target, AbstractClass * destination, int passengerType, int passengerCount,
+	AirstrikeClass * airstrike)
 {
-	Pending::Call<void>(0x706640, self, voxel, frame, key, cache, bounds, location, matrix, intensity, tint, unknown10);
-}
-
-// TechnoClass::GetGuardRange(int) const (0x707E60, converted in wave 13b,
-// technoslots13.cpp): a call through slot 199.
-int TechnoClass_GetGuardRange(TechnoClass const * self, int mode)
-{
-	return self->GetGuardRange(mode); // slot 199
-}
-
-// MapClass::DestroyConcreteBridgeAt(CellStruct const &) (0x574000,
-// converted in wave 14a, map/mapbridges.cpp): the real call. (Its caller,
-// BombClass::Detonate, is another agent's file this wave.)
-void MapClass_DestroyConcreteBridgeAt(MapClass * self, CellStruct const & cell)
-{
-	self->DestroyConcreteBridgeAt(cell);
-}
-
-// MapClass::DestroyWoodBridgeAt(CellStruct const &) (0x574C20, converted
-// in wave 14a): the real call.
-void MapClass_DestroyWoodBridgeAt(MapClass * self, CellStruct const & cell)
-{
-	self->DestroyWoodBridgeAt(cell);
+	return Pending::Call<int>(0x65E850, house, aircraftType, count, mission, target, destination, passengerType,
+		passengerCount, airstrike);
 }
 
 } // namespace Seam

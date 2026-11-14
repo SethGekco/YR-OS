@@ -5,8 +5,11 @@
 // Expected values by hand from the disassembly. GScreenClass::Render
 // (0x4F4480, converted in wave 14a) runs for real: the tactical passes
 // (0x6D3D10) and the tab layer (0x6D0A20) it draws are pending seams whose
-// handlers record the surface, the flags and the state they saw; its last
-// step (the map object's slot 17, 0x4F45B0) counts the renders. The DSurface constructor (0x4BA5A0) is converted
+// handlers record the surface, the flags and the state they saw; the tab
+// layer, drawn once a render, counts the renders. Its last step (the map
+// object's slot 17, 0x4F45B0, converted in wave 14b) shows nothing while
+// the snapshot is drawn: the window's client rectangle, which showing the
+// screen asks first, is never asked. The DSurface constructor (0x4BA5A0) is converted
 // (wave 13a): the snapshot is made through a fake DirectDraw object that
 // keeps the surfaces' pixels. The twist (0x53BBA0,
 // converted in wave 12b and verified in w12m_twist_test.cpp) is seen by
@@ -14,7 +17,8 @@
 // taller than the strip it leaves out draws no pixel). The audio,
 // announcer, pause and input callees are converted; their effects are read
 // (the input manager's DoSomething, 0x54F720, converted in wave 12b, runs
-// the message pump 0x5D4D50, a pending seam with a counting handler, twice).
+// the message pump 0x5D4D50, converted in wave 14b, twice; with a window
+// each run peeks once through the pending reader 0x53E770, counted).
 #include "w10a_world.h"
 
 #include "audio/audiocontroller.h"
@@ -22,9 +26,11 @@
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "drawing/drawing.h"
+#include "game/globals.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
 #include "platform/ddraw.h"
+#include "platform/windowops.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "super/chronoscreeneffect.h"
@@ -42,6 +48,9 @@ namespace {
 
 std::string order;
 int deleted = 0;
+// How often the screen is shown (slot 17's first question, the window's
+// client rectangle).
+int ScreenShows = 0;
 
 // A surface that notes the size questions and the copy it is asked for.
 struct Picture : Surface
@@ -190,8 +199,17 @@ int main()
 	static InputManagerClass input;
 	WWMouseClass::Instance = &mouse;
 	InputManagerClass::Instance = &input;
+	// The message pump (0x5D4D50, converted in wave 14b) runs only with a
+	// window; each run peeks once (0x53E770, answered: no message), which
+	// `inputs` counts (a removing read would count 100).
 	int inputs = 0;
-	Pending::Handler pump(0x5D4D50, [&inputs]() { ++inputs; });
+	void * const pumpWindow = Game::hWnd;
+	int windowStandIn = 0;
+	Game::hWnd = &windowStandIn;
+	Pending::Handler pump(0x53E770, [&inputs](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		inputs += remove == 0 ? 1 : 100;
+		return 0;
+	});
 	// The snapshot is a DSurface (0x4BA5A0, converted in wave 13a) made
 	// through this DirectDraw object; with the focus flag its copy from
 	// the composite surface (DSurface's slot 1, verified in
@@ -255,6 +273,7 @@ int main()
 		&& ChronoScreenEffect::Duration == 10);
 	Check("start again: the lock was on", ChronoScreenEffect::InputWasLocked);
 	Platform::DirectDraw = nullptr;
+	Game::hWnd = pumpWindow;
 	DSurface::IsFocused = false;
 	composite.Unlocks = 0;
 
@@ -277,13 +296,16 @@ int main()
 	bool tabSaw = false;
 	Pending::Handler tab(0x6D0A20, [&](TabClass * map, bool full) {
 		tabSaw = map == &TabClass::Instance && full && passes == 2;
-	});
-	Pending::Handler render(0x4F45B0, [&](MapClass * map) {
 		++renders;
-		renderSaw = map == &MapClass::Instance && DSurface::Composite == snap && DSurface::Temp == snap
+		renderSaw = DSurface::Composite == snap && DSurface::Temp == snap
 			&& ChronoScreenEffect::Status == 0 && ChronoScreenEffect::DrawingSnapshot
 			&& ChronoScreenEffect::SavedComposite == &composite && MapClass::Instance.RedrawBitfield == 0;
 	});
+	ScreenShows = 0;
+	Platform::ClientRectHandler = [](void *, LTRBStruct *) {
+		++ScreenShows;
+		return 0;
+	};
 	DSurface::Composite = &composite;
 	ChronoScreenEffect::Snapshot = snap;
 	world.Scenario.UserInputLocked = false;
@@ -326,7 +348,7 @@ int main()
 		&& ChronoScreenEffect::Duration == 1 && ChronoScreenEffect::Status == 2 && renders == 0);
 	ChronoScreenEffect::Update();
 	Check("update 2: at the end the snapshot filled black and the view drawn into it", snap->Wholes == 1
-		&& snap->WholeColor == 0 && renders == 1 && renderSaw);
+		&& snap->WholeColor == 0 && renders == 1 && renderSaw && ScreenShows == 0);
 	Check("update 2: the three tactical passes and the tab layer drawn into the snapshot, a full redraw",
 		passes == 3 && passesSaw && tabSaw && DSurface::Temp != snap);
 	Check("update 2: the composite back, phase 3 for the full duration", DSurface::Composite == &composite
@@ -369,6 +391,7 @@ int main()
 	VoxClass::DisableCount = disabled;
 	VocClass::VoicesEnabled = true;
 	DSurface::Composite = nullptr;
+	Platform::ClientRectHandler = nullptr;
 	WWMouseClass::Instance = nullptr;
 	InputManagerClass::Instance = nullptr;
 	if (failures != 0) {

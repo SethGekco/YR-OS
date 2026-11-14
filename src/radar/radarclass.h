@@ -3,6 +3,7 @@
 #include "core/basicstructures.h"
 #include "runtime/structures.h"
 #include "runtime/vectorclass.h"
+#include "ui/gadgetclass.h"
 
 class BuildingTypeClass;
 class HouseClass;
@@ -212,7 +213,9 @@ public:
 	RectangleStruct * sub_6547C0(RectangleStruct * result, RectangleStruct * rect, RectangleStruct * area, bool fill);
 
 	// (?) Lays out FoundationTypePixels for the 22 foundation shapes at
-	// the radar's scale (459 bytes, YRpp has no name). A pending seam.
+	// the radar's scale (YRpp has no name): each shape's cells times
+	// RadarSizeFactor plus 0.5 (at least 1 pixel for one cell, 2 for
+	// more) make a diamond of pixels, listed row by row.
 	void sub_6563B0();
 
 	// (?) The radar set up afresh after the playable area changed: the
@@ -256,6 +259,32 @@ public:
 	// it.
 	void sub_656150();
 
+	// Slot 34 (+0x88) as RadarClass has it (YRpp DisplayClass::InitGUI):
+	// DisplayClass's first; then the two buttons go to their places
+	// (DiplomacyButtonPlace, OptionsButtonPlace) and the radar gadget
+	// (RTacticalClass) to (unknown_11F0, unknown_11F4), each moved right
+	// by the view's width when the sidebar is on the right
+	// (GameOptionsClass::SidebarMode), told to redraw (GadgetClass's
+	// MarkRedraw, called directly), the buttons drawn at that much left
+	// on their surface (DrawPosition.X); the buttons' tips: 0xF2
+	// "Tip:BriefingButton" in the campaign (SessionClass GameMode 0),
+	// "Tip:DiplomacyButton" otherwise, and 0xF3 "Tip:OptionsButton",
+	// each over its button's rectangle, in the game's tool tip manager
+	// (ToolTipManager::GameInstance, not checked for null); then the
+	// byte at +0x14DA is set.
+	void InitGUI();
+
+	// (?) Where the radar's two buttons go before the sidebar side is
+	// taken into account (set at 0x652EDE, 0x652F22 and 0x652F3E). Named
+	// by behavior.
+	static Point2D DiplomacyButtonPlace; // 0xB04A00  0xB04978's
+	static Point2D OptionsButtonPlace;   // 0xB048C8  0xB04910's
+
+	// (?) Puts the radar's two buttons (0xB04978, then 0xB04910) on the
+	// map's button list (`on`, slot 12) or takes them off (slot 13).
+	// Named by behavior; SidebarClass::Activate calls it.
+	void ListButtons(bool on);
+
 	int unknown_11F0 = 0;                              // +0x11F0  the radar's left edge on screen (?)
 	int unknown_11F4 = 0;                              // +0x11F4  the radar's top edge on screen (?)
 	RectangleStruct unknown_rect_120C{};               // +0x120C  YRpp's name: the part of the radar picture drawn afresh, on the screen (?)
@@ -275,4 +304,27 @@ public:
 	int unknown_1498 = 0;                            // +0x1498  subtracted from a cell's X + Y for its radar row
 	RectangleStruct unknown_rect_149C{};               // +0x149C  the radar picture's rectangle (?): GetCrdOnRadar clamps to its size
 	bool unknown_bool_14D9 = false;                    // +0x14D9  something is queued
+	bool unknown_bool_14DA = false;                    // +0x14DA  set by InitGUI
+};
+
+// The radar's gadget (RTTI RadarClass::RTacticalClass; vtable 0x7F02BC,
+// 0x24 bytes): SidebarClass::Activate puts it on the button list with the
+// sidebar; its Action handles clicks on the radar. The one object is at
+// 0xB04A10. Named after the RTTI.
+class RTacticalClass : public GadgetClass
+{
+public:
+	// What the static initializer 0x652870 builds: GadgetClass(0, 0, 0,
+	// 0, 0x9F, true) (sticky: the left press and release join the flags).
+	RTacticalClass();
+
+	// Slot 0 (the deleting destructor 0x658780): GadgetClass's.
+	~RTacticalClass() override;
+
+	// Slot 31 (+0x7C): a click on the radar (moves the view, gives orders,
+	// cursors). A pending seam (1,322 bytes; it needs 0x4AAE90).
+	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
+
+	// The one object (0xB04A10).
+	static RTacticalClass Instance;
 };

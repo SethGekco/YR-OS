@@ -12,5 +12,6 @@ namespace FileSystem {
 
 extern SHPStruct * PIPBRD_SHP; // 0xAC1478
 extern SHPStruct * PIPS_SHP;   // 0xAC147C
+extern SHPStruct * PIPS2_SHP;  // 0xAC1480  the ammo and small pips (PIPS2.SHP)
 
 } // namespace FileSystem

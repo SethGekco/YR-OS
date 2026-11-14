@@ -245,3 +245,6 @@ template int DynamicVectorClass<CCINIClass *>::FindItemIndex(CCINIClass * const 
 template int VectorClass<CCINIClass *>::GetItemIndex(CCINIClass * const *) const;
 // gamemd 0x538510 VectorClass<CCINIClass *>::GetItem(int) const
 template CCINIClass * VectorClass<CCINIClass *>::GetItem(int) const;
+
+// The art INI (0x887180; see the header).
+CCINIClass CCINIClass::INI_Art;

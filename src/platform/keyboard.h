@@ -19,3 +19,24 @@ int Keyboard_GetSwapButtonMetric();
 extern int Keyboard_SwapButtons;
 
 } // namespace Platform
+
+namespace Platform {
+
+// GetKeyState(int) (user32, 0x7E13A8): the state word of virtual key
+// `key` as of the message being handled (bit 15: down). Answers the entry
+// of Keyboard_SyncStates for a key from 0 to 255, 0 for any other key.
+short Keyboard_GetKeyState(int key);
+extern short Keyboard_SyncStates[256];
+
+// MapVirtualKeyA (user32, 0x7E13E8) and ToAscii (0x7E13E4): there is no
+// keyboard layout on the host, so each answers what the handler a test
+// installs answers; without one MapVirtualKeyA answers 0 (no scan code)
+// and ToAscii 0 (no character), writing nothing.
+unsigned Keyboard_MapVirtualKey(unsigned code, unsigned mapType);
+extern unsigned (*Keyboard_MapVirtualKeyHandler)(unsigned code, unsigned mapType);
+int Keyboard_ToAscii(unsigned key, unsigned scanCode, unsigned char const * keyStates, unsigned short * characters,
+	unsigned flags);
+extern int (*Keyboard_ToAsciiHandler)(unsigned key, unsigned scanCode, unsigned char const * keyStates,
+	unsigned short * characters, unsigned flags);
+
+} // namespace Platform

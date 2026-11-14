@@ -23,12 +23,15 @@
 // 290 and 291. The turn left (FacingClass 0x4C9530) comes from a facing
 // set that far short of the way to the destination, turning one step a
 // frame, and a spot is taken by setting its bit (CellClass 0x481130; both
-// converted in wave 13a); the crate pick-up (0x481A00) is counted; Process's Crashing step
+// converted in wave 13a); the crate pick-up (CellClass::CollectCrate
+// 0x481A00, real since wave 14b) is seen by a W14m::CrateProbe crate taken
+// off the landing cell; Process's Crashing step
 // (0x54CA90, converted in wave 13b and verified in w13m_jumpjet_test) is
 // seen by its effects (the fall by Crash, state 6 on landing); the ion-sensitive crash
 // cannot happen (HouseClass 0x53A130 answers false). A cell is under the
 // shroud until its Mapped bit is set.
 #include "w10a_world.h"
+#include "w14m_crateprobe.h"
 
 #include "aircraft/aircrafttrackerclass.h"
 #include "building/buildingclass.h"
@@ -713,8 +716,6 @@ void TestCruising(World & world)
 
 // --- 0x54C550 ---------------------------------------------------------------
 
-int Crates = 0;
-
 void TestDescending(World & world)
 {
 	// The destination's spot starts free: no occupation bits in its cell.
@@ -849,13 +850,15 @@ void TestDescending(World & world)
 		rig.Unit.Location = Middle(5, 5, 0);
 		rig.Unit.SpeedPercentage = 0.5;
 		world.At(5, 5).Jumpjet = &rig.Unit;
-		Crates = 0;
+		W14m::CrateProbe probe;
+		probe.Put(world.At(5, 5), true);
 		rig.Loco.Process_Descending();
 		Check("descending: landed", rig.Loco.State == JumpjetLocomotionClass::Grounded && Same(rig.Unit.Location, CoordStruct{5 * 256 + 100, 5 * 256 + 90, 0})
 			&& Same(rig.Loco.DestinationCoords, CoordStruct{0, 0, 0}) && !rig.Loco.IsMoving && !rig.Loco.DestinationReached
 			&& rig.Unit.SpeedPercentage == 0.0 && rig.Unit.Marks == "up down ");
 		Check("descending: landed, told", rig.Unit.Positions.size() == 1 && rig.Unit.Positions[0] == 2 && rig.Unit.LastDestinationSet == nullptr
-			&& rig.Unit.SightsTaken == 1 && rig.Unit.Sights == 1 && Crates == 1 && world.At(5, 5).Jumpjet == nullptr);
+			&& rig.Unit.SightsTaken == 1 && rig.Unit.Sights == 1 && !probe.HasCrate(world.At(5, 5))
+			&& world.At(5, 5).Jumpjet == nullptr);
 		Check("descending: landed, flags", rig.Unit.IsLetGoByLocomotor && !rig.Unit.IsBeingManipulated && !rig.Unit.IsCrashing
 			&& !rig.Unit.InAir && !rig.Unit.OnBridge);
 		world.At(5, 5).OccupationFlags = 0;
@@ -864,10 +867,12 @@ void TestDescending(World & world)
 		// Dead: down, but not Grounded, and nothing after the orders.
 		Rig rig;
 		setup(rig, Middle(5, 5));
-		Crates = 0;
+		W14m::CrateProbe probe;
+		probe.Put(world.At(5, 5), true);
 		rig.Loco.Process_Descending();
 		Check("descending: landed dead", rig.Loco.State == JumpjetLocomotionClass::Descending && !rig.Loco.IsMoving && rig.Unit.Sights == 0
-			&& Crates == 0 && rig.Unit.Positions.size() == 1);
+			&& probe.HasCrate(world.At(5, 5)) && rig.Unit.Positions.size() == 1);
+		W14m::CrateProbe::Clear(world.At(5, 5));
 		world.At(5, 5).OccupationFlags = 0;
 		// Held by a magnetron: not moved, no spot asked.
 		Rig held;
@@ -1084,10 +1089,6 @@ int main()
 	TestHovering(world);
 	TestMovement(world);
 	TestCruising(world);
-	Pending::Handler crate(0x481A00, [](CellClass *, FootClass *) {
-		++Crates;
-		return true;
-	});
 	TestDescending(world);
 	TestProcess(world);
 	level = savedLevel;

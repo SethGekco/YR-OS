@@ -57,3 +57,59 @@ DirStruct * Direction_Between(DirStruct * result, CoordStruct const & from, Coor
 		FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian))); // 0x7C5F00
 	return result;
 }
+
+// gamemd 0x5B2930 DirStruct::operator+(DirStruct const &) const (?)
+DirStruct * Dir_Sum(DirStruct * result, DirStruct const & left, DirStruct const & right)
+{
+	result->Raw = static_cast<unsigned short>(right.Raw + left.Raw);
+	return result;
+}
+
+// gamemd 0x5B2950 DirStruct::operator-(DirStruct const &) const (?)
+DirStruct * Dir_Difference(DirStruct * result, DirStruct const & left, DirStruct const & right)
+{
+	result->Raw = static_cast<unsigned short>(left.Raw - right.Raw);
+	return result;
+}
+
+// gamemd 0x5B2970 DirStruct::operator/(int) const (?)
+DirStruct * Dir_Quotient(DirStruct * result, DirStruct const & dir, int divisor)
+{
+	// movswl, cltd, idiv: a 32-bit signed division.
+	int quotient = static_cast<short>(dir.Raw);
+	if (divisor != 0) {
+		quotient /= divisor;
+	}
+	// Deliberate change: a divisor of 0 raises the x86 divide error in the
+	// original (a crash); the value is left undivided here. -32768 / -1
+	// cannot overflow in 32 bits.
+	result->Raw = static_cast<unsigned short>(quotient);
+	result->Padding = static_cast<unsigned short>(static_cast<unsigned>(divisor) >> 16);
+	return result;
+}
+
+// gamemd 0x5B2990 DirStruct::Within(DirStruct const &, DirStruct const &) const (?)
+bool Dir_Within(DirStruct const & dir, DirStruct const & other, DirStruct const & tolerance)
+{
+	int const limit = static_cast<short>(tolerance.Raw);
+	int const apart = static_cast<short>(static_cast<unsigned short>(dir.Raw - other.Raw));
+	return (limit < 0 ? -limit : limit) >= (apart < 0 ? -apart : apart);
+}
+
+// gamemd 0x5B29C0 DirStruct::Step_Toward(DirStruct const &, DirStruct const &) (?)
+bool Dir_Step_Toward(DirStruct & dir, DirStruct const & target, DirStruct const & step)
+{
+	unsigned short const current = dir.Raw;
+	int const limit = static_cast<short>(step.Raw);
+	int const apart = static_cast<short>(static_cast<unsigned short>(current - target.Raw));
+	if ((limit < 0 ? -limit : limit) >= (apart < 0 ? -apart : apart)) {
+		dir.Raw = target.Raw;
+		return true;
+	}
+	if (static_cast<short>(static_cast<unsigned short>(target.Raw - current)) < 0) {
+		dir.Raw = static_cast<unsigned short>(current - step.Raw);
+	} else {
+		dir.Raw = static_cast<unsigned short>(step.Raw + current);
+	}
+	return false;
+}

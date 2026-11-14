@@ -2,6 +2,8 @@
 
 #include "runtime/structures.h"
 
+#include <cstdint>
+
 class BitFont;
 class ConvertClass;
 class SHPStruct;
@@ -98,6 +100,45 @@ bool IsFrameLoaded();
 ConvertClass * GetShellConvert();
 ConvertClass * GetShell2Convert();
 ConvertClass * GetSmallButtonAnimConvert();
+
+// ---- Drawing the frame (wave 14b, upper). Each is a __fastcall (the
+// surface in ECX, the bounds in EDX); `bounds` is the part of the surface
+// the frame is drawn on. The shapes are drawn with flag 0x400 and
+// brightness 1000 within `bounds` cut at the frame's right and bottom
+// ends: a width above 800 becomes (width - 800) / 2 + 800, a height above
+// 600 (height - 600) / 2 + 600, each half divided toward zero.
+
+// (?) Loads the ten frame shapes as LoadFrame does (FileSystem::
+// LoadWholeFileEx with each allocated flag). Named by behavior.
+void LoadFrameShapes();
+
+// (?) On a screen 1024 or more wide (RenderWidth; the height is not
+// asked) fills the margins around the frame with colour 0, each within
+// `bounds` (slot 4): the three strips above it, the right strip from the
+// top and from the bottom (both 600 high), the two strips below it and the
+// left strip from the top (600 high). The frame's edges are the main
+// screen's corner, the side top's right end and the lower screen's bottom
+// end; the right margins are as wide as the left one. Named by behavior.
+void FillFrameMargins(Surface * surface, RectangleStruct const * bounds);
+
+// (?) Loads the frame first when it is not loaded (the neutral archives,
+// LoadFrameShapes, the three palettes, the layout, FrameLoaded) and
+// fills its margins, then draws the side top (SHELL.PAL), one button
+// background (SHELL2.PAL) per ButtonBackgroundCount down from the button
+// background rectangle, unless `withoutButtons` frame 10 of the button
+// animation shape (SDBTNANM.PAL) as many times down from its rectangle,
+// the side bottom and the lower screen (the small shape at RenderWidth
+// 640; SHELL.PAL). Named by behavior.
+void DrawFrame(Surface * surface, RectangleStruct const * bounds, bool withoutButtons);
+
+// (?) Draws `small` (at RenderWidth 640) or `large` with `convert` at
+// the main screen rectangle's corner. Named by behavior.
+void DrawMainScreen(Surface * surface, RectangleStruct const * bounds, ConvertClass * convert, SHPStruct * small,
+	SHPStruct * large);
+
+// (?) DrawFrame, then DrawMainScreen with SHELL.PAL and the two main
+// screen shapes. Named by behavior.
+void DrawFrameAndScreen(Surface * surface, RectangleStruct const * bounds, bool withoutButtons);
 
 // ---- The owner-drawn dialogs' painting (wave 13a, surface pass;
 // src/ui/ownerdrawpaint.cpp). Colours named COLORREF are Win32's
@@ -434,6 +475,53 @@ bool UpdateMainScreenAnimationFlag(void * window);
 bool UpdateFlagD8FromDialogID(void * window);
 // Stores `dialogID` (EDX) as the window's DialogID.
 void SetDialogID(void * window, int dialogID);
+
+// ---- The owner-drawn buttons the layout code picks out (wave 14b,
+// upper; src/ui/ownerdrawlayout.cpp). Each of the three is a __fastcall
+// with the dialog's window in ECX and the button in EDX: whether the
+// button's control id (GetDlgCtrlID) is one of those listed for the
+// dialog's DialogID (0 for a dialog not in Dialogs, which lists none).
+// ClassifyLayoutBand (0x60A330, not converted) puts the buttons of A and B
+// in group 1 (2 in game) and those of C in group 3.
+
+// (?) Group A: control 0x694 on 49 dialogs, 0x71C on 30, 0x468 on the
+// nine with a top panel animation, and a list of its own for 39 dialogs.
+// Named by behavior.
+bool IsLayoutButtonA(void * dialog, void * control);
+// (?) Group B: one control per dialog (0x686 on 26 of them). Named by
+// behavior.
+bool IsLayoutButtonB(void * dialog, void * control);
+// (?) Group C: one to eight controls on each of 22 dialogs (most of
+// those laid out in band 2). Named by behavior.
+bool IsLayoutButtonC(void * dialog, void * control);
+
+// (?) Whether `dialogID` (ECX) is one of 58 dialogs the frame code
+// treats alike (0x6015E0 and three more callers, not converted). Named by
+// behavior.
+bool IsListedDialogID(int dialogID);
+
+// (?) EnumChildWindows callbacks (__stdcall): a child `control` of
+// its parent window counts (LayoutButtonCountA, LayoutButtonCountB one
+// more) when its style's low bits are BS_OWNERDRAW (0xB, GetWindowLongA
+// GWL_STYLE), it is in Dialogs as a control of type 0, IsLayoutButtonA
+// (IsLayoutButtonB) answers true for it on its parent (GetParent) and it
+// is visible (IsWindowVisible). Always 1 (go on). Named by behavior.
+int CountLayoutButtonA(void * control, std::intptr_t param);
+int CountLayoutButtonB(void * control, std::intptr_t param);
+extern int LayoutButtonCountA; // 0xAC1CAC
+extern int LayoutButtonCountB; // 0xAC4894
+
+// (?) The text-reveal settings of an owner-drawn static `control` on
+// `dialog` (__fastcall, the dialog in ECX): what
+// ResetControlDrawModeAndTimerProc (0x60A5B0) stores in the element's
+// TextRevealDelay (+0x84), TextRevealStep (+0x88) and ColorAdjust (+0x8C)
+// (YRpp's names for those fields). Each looks at the dialog's DialogID (0
+// when it is not in Dialogs) and the control's id (GetDlgCtrlID) only:
+// the delay is 15, 30 or 60, the step 1 or 3, the colour adjustment 8,
+// 0x10, 0x20 or 0x40. Named by behavior.
+int GetTextRevealDelay(void * dialog, void * control);
+int GetTextRevealStep(void * dialog, void * control);
+int GetColorAdjust(void * dialog, void * control);
 
 } // namespace OwnerDraw
 

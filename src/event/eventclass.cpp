@@ -1,6 +1,7 @@
 #include "event/eventclass.h"
 
 #include "game/globals.h"
+#include "ipx/ipxaddressclass.h"
 #include "target/targetclass.h"
 
 // The executable's table at 0x82091C, in EventType order.
@@ -56,6 +57,20 @@ EventClass::EventClass(int houseIndex, int specialFlags)
 {
 	if (Begin(*this, houseIndex, EventType::Special)) {
 		Special.SpecialFlags = specialFlags;
+	}
+}
+
+// gamemd 0x4C6C50 EventClass::EventClass(int, void*, char)
+EventClass::EventClass(int houseIndex, IPXAddressClass const * address, char playerID)
+{
+	if (Begin(*this, houseIndex, EventType::AddressChange)) {
+		// The network number lands in the house index's stack slot, unused;
+		// the node in an eight-byte local, of which four are kept.
+		unsigned char network[4];
+		unsigned char node[8] = {};
+		address->Get(network, node); // 0x53EDA0
+		std::memcpy(&AddressChange.Address, node, 4); // +0x08
+		AddressChange.PlayerID = playerID;            // +0x07
 	}
 }
 

@@ -25,6 +25,18 @@ public:
 	// Nothing set, appended to Array.
 	DiskLaserClass();
 
+	// Leaves Array (the search and removal inlined).
+	~DiskLaserClass() override;
+
+	// Slots 5 and 6 (+0x14, +0x18), IPersistStream: the address and the
+	// 0x40-byte image (AbstractClass::Internal_Load / Internal_Save),
+	// answered as they answer; after a load the firer, the target and the
+	// weapon are swizzled.
+	long Load(IStream * stream) override;
+	long Save(IStream * stream, int clearDirty) override;
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// gamemd 0x4A7C80 DiskLaserClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::DiskLaser; }
 

@@ -241,3 +241,100 @@ void const * Platform_LastMinimizedWindow()
 {
 	return LastMinimized;
 }
+
+int (*Platform_IsDialogMessageHandler)(void * dialog, Platform::Message * message) = nullptr;
+int (*Platform_TranslateAcceleratorHandler)(void * window, void * accelerator, Platform::Message * message) = nullptr;
+
+int Platform_IsDialogMessage(void * dialog, Platform::Message * message)
+{
+	return Platform_IsDialogMessageHandler != nullptr ? Platform_IsDialogMessageHandler(dialog, message) : 0;
+}
+
+int Platform_TranslateAccelerator(void * window, void * accelerator, Platform::Message * message)
+{
+	return Platform_TranslateAcceleratorHandler != nullptr
+		? Platform_TranslateAcceleratorHandler(window, accelerator, message)
+		: 0;
+}
+
+std::vector<Platform::Message> & Platform_TranslatedMessages()
+{
+	static std::vector<Platform::Message> record;
+	return record;
+}
+
+std::vector<Platform::Message> & Platform_DispatchedMessages()
+{
+	static std::vector<Platform::Message> record;
+	return record;
+}
+
+int Platform_TranslateMessage(Platform::Message const * message)
+{
+	Platform_TranslatedMessages().push_back(*message);
+	return 0;
+}
+
+long Platform_DispatchMessage(Platform::Message const * message)
+{
+	Platform_DispatchedMessages().push_back(*message);
+	return 0;
+}
+
+std::vector<Platform::Message> & Platform_DefaultMessages()
+{
+	static std::vector<Platform::Message> record;
+	return record;
+}
+
+long Platform_DefWindowProc(void * window, unsigned message, unsigned long wParam, long lParam)
+{
+	Platform::Message record;
+	record.Window = window;
+	record.Id = message;
+	record.WParam = wParam;
+	record.LParam = lParam;
+	Platform_DefaultMessages().push_back(record);
+	return 0;
+}
+
+#include <cstdlib>
+
+WideChar * Platform_SysAllocString(WideChar const * text)
+{
+	if (text == nullptr) {
+		return nullptr;
+	}
+	std::size_t units = 0;
+	while (text[units] != 0) {
+		++units;
+	}
+	std::size_t const bytes = units * sizeof(WideChar);
+	unsigned char * const block = static_cast<unsigned char *>(std::malloc(4 + bytes + sizeof(WideChar)));
+	if (block == nullptr) {
+		return nullptr;
+	}
+	unsigned const length = static_cast<unsigned>(bytes);
+	std::memcpy(block, &length, 4);
+	WideChar * const string = reinterpret_cast<WideChar *>(block + 4);
+	std::memcpy(string, text, bytes);
+	string[units] = 0;
+	return string;
+}
+
+unsigned Platform_SysStringLen(WideChar const * text)
+{
+	if (text == nullptr) {
+		return 0;
+	}
+	unsigned length = 0;
+	std::memcpy(&length, reinterpret_cast<unsigned char const *>(text) - 4, 4);
+	return length / sizeof(WideChar);
+}
+
+void Platform_SysFreeString(WideChar * text)
+{
+	if (text != nullptr) {
+		std::free(reinterpret_cast<unsigned char *>(text) - 4);
+	}
+}

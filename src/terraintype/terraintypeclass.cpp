@@ -1,5 +1,45 @@
 #include "terraintype/terraintypeclass.h"
 
+#include "game/initialvalues.h"
+
+DynamicVectorClass<TerrainTypeClass *> & TerrainTypeClass::Array = InitialValues::g_a8e318; // 0xA8E318
+
+// gamemd 0x71DA80 TerrainTypeClass::TerrainTypeClass(char const *)
+TerrainTypeClass::TerrainTypeClass(char const * id)
+	: ObjectTypeClass(id) // 0x5F7090
+{
+	ArrayIndex = -1;                  // +0x294
+	Foundation = 0;                   // +0x298
+	RadarColor = ColorStruct{0, 0, 0}; // +0x29C
+	TemperateOccupationBits = 7;      // +0x2A8
+	SnowOccupationBits = 7;           // +0x2AC
+	AnimationRate = 0;                // +0x2A0
+	AnimationProbability = 0.0f;      // +0x2A4 (a zero dword)
+	WaterBound = false;               // +0x2B0
+	SpawnsTiberium = false;
+	IsFlammable = false;
+	IsAnimated = false;
+	IsVeinhole = false;               // +0x2B4
+	FoundationData = nullptr;         // +0x2B8
+	Create_ID(); // 0x410230
+	Selectable = false;     // +0x230
+	IsLogic = true;         // +0x234
+	RadarInvisible = true;  // +0x22F
+	LegalTarget = false;    // +0x231
+	Insignificant = true;   // +0x232
+	Array.AddItem(this); // 0xA8E318, inline AddItem
+	// The search is inlined: the first entry that is this type.
+	ArrayIndex = -1;
+	for (int i = 0; i < Array.Count; ++i) {
+		if (Array.Items[i] == this) {
+			ArrayIndex = i;
+			break;
+		}
+	}
+	Strength = -1; // +0xA0
+	Armor = 6;     // +0x9C
+}
+
 // gamemd 0x71DE40 TerrainTypeClass::GetFoundationData(bool) const
 CellStruct * TerrainTypeClass::GetFoundationData(bool includeBib) const
 {

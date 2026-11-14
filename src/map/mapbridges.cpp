@@ -27,6 +27,7 @@
 #include "drawing/drawing.h"
 #include "graphics/surface.h"
 #include "isotiletype/isometrictiletypeclass.h"
+#include "mapseed/mapseedrandom.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -419,14 +420,16 @@ void DemolishBridge(MapClass * map, BridgeKind const & kind, CellStruct const * 
 	}
 }
 
-// The body of 0x574780 and 0x5749C0 (the same instructions with the
-// overlay numbers 0x83 apart): the bridge whose overlay is at `cell` is
-// demolished (DemolishBridge) from the middle cell of the section across
-// it: the cell after `cell` across when the one before has no bridge, else
-// `cell` when the one two before has none, else the one before.
-void DemolishBridgeAt(MapClass * map, int base, CellStruct const * cell)
+// The search shared by 0x574780 and 0x5749C0 (DemolishBridgeAt) and by
+// 0x57F200 and 0x57F440 (RestoreBridgeAt), the same instructions in the
+// four but for the overlay numbers (0x83 apart) and the function called at
+// the end. The overlay at `cell` says which way the bridge of the kind
+// runs (`alongY`); the middle cell of the section across it is the cell
+// after `cell` across when the one before has no bridge, else `cell` when
+// the one two before has none, else the one before. False for a cell
+// without an overlay of the kind.
+bool SectionMiddle(int base, CellStruct const * cell, bool * alongY, CellStruct * middle)
 {
-	bool const concrete = base == 0xCD;
 	int const overlay = MapClass::Instance.GetCellAt(*cell)->OverlayTypeIndex; // +0x44
 	auto const onBridge = [base](CellStruct const & at) {
 		int const there = MapClass::Instance.GetCellAt(at)->OverlayTypeIndex;
@@ -434,44 +437,171 @@ void DemolishBridgeAt(MapClass * map, int base, CellStruct const * cell)
 	};
 	if ((overlay >= base && overlay <= base + 8) || (overlay >= base + 18 && overlay <= base + 21) || overlay == base + 26) {
 		// Along X: across is Y.
-		auto const demolish = [map, concrete](CellStruct const & at) {
-			if (concrete) {
-				map->DemolishConcreteBridgeX(&at); // 0x575870
-			} else {
-				map->DemolishWoodBridgeX(&at); // 0x575220
-			}
-		};
+		*alongY = false;
 		CellStruct const before{cell->X, static_cast<short>(cell->Y - 1)};
 		if (!onBridge(before)) {
-			demolish(CellStruct{cell->X, static_cast<short>(cell->Y + 1)});
-			return;
+			*middle = CellStruct{cell->X, static_cast<short>(cell->Y + 1)};
+		} else if (!onBridge(CellStruct{cell->X, static_cast<short>(cell->Y - 2)})) {
+			*middle = *cell;
+		} else {
+			*middle = before;
 		}
-		if (!onBridge(CellStruct{cell->X, static_cast<short>(cell->Y - 2)})) {
-			demolish(*cell);
-			return;
-		}
-		demolish(before);
-		return;
+		return true;
 	}
 	if ((overlay >= base + 9 && overlay <= base + 17) || (overlay >= base + 22 && overlay <= base + 25)
 		|| overlay == base + 27) {
 		// Along Y: across is X.
-		auto const demolish = [map, concrete](CellStruct const & at) {
-			if (concrete) {
-				map->DemolishConcreteBridgeY(&at); // 0x575BA0
-			} else {
-				map->DemolishWoodBridgeY(&at); // 0x575540
-			}
-		};
+		*alongY = true;
 		if (!onBridge(CellStruct{static_cast<short>(cell->X - 1), cell->Y})) {
-			demolish(CellStruct{static_cast<short>(cell->X + 1), cell->Y});
-			return;
+			*middle = CellStruct{static_cast<short>(cell->X + 1), cell->Y};
+		} else if (!onBridge(CellStruct{static_cast<short>(cell->X - 2), cell->Y})) {
+			*middle = *cell;
+		} else {
+			*middle = *cell - CellStruct{1, 0}; // 0x588C60
 		}
-		if (!onBridge(CellStruct{static_cast<short>(cell->X - 2), cell->Y})) {
-			demolish(*cell);
-			return;
+		return true;
+	}
+	return false;
+}
+
+// The body of 0x574780 and 0x5749C0: the bridge whose overlay is at `cell`
+// is demolished (DemolishBridge) from the middle cell of the section
+// across it (SectionMiddle).
+void DemolishBridgeAt(MapClass * map, int base, CellStruct const * cell)
+{
+	bool alongY = false;
+	CellStruct middle{0, 0};
+	if (!SectionMiddle(base, cell, &alongY, &middle)) {
+		return;
+	}
+	if (base == 0xCD) {
+		if (alongY) {
+			map->DemolishConcreteBridgeY(&middle); // 0x575BA0
+		} else {
+			map->DemolishConcreteBridgeX(&middle); // 0x575870
 		}
-		demolish(*cell - CellStruct{1, 0}); // 0x588C60
+	} else if (alongY) {
+		map->DemolishWoodBridgeY(&middle); // 0x575540
+	} else {
+		map->DemolishWoodBridgeX(&middle); // 0x575220
+	}
+}
+
+// The body of 0x57F6A0, 0x57FBC0, 0x5800D0 and 0x580600 (their disassembly
+// compared: the concrete ones are the wood ones with the overlay numbers
+// 0x83 higher and IsOverlay205To232 for IsOverlay74To101; the X and Y ones
+// differ in the direction, the switch and the registers only). The bridge
+// through `cell` is made whole: from its first cell toward lower
+// coordinates, each section's middle cell in turn while it has an overlay
+// of the kind:
+//   - a broken section (pictures 4 to 8) or a destroyed one takes one of
+//     the four whole pictures, drawn from the map generator's random
+//     numbers (0x598030, MapSeedRandomizer), and its three cells are added
+//     to the cells to work out again (the rectangle union in line, with
+//     its overshoot);
+//   - a damaged end takes the whole end;
+//   - anything else is left alone.
+// A section that changed has its three cells take the picture, is redrawn,
+// a destroyed one is queued on the radar (the cell, the one after across,
+// the one before), and its cells are worked out afresh (RecalcAttributes)
+// and cleared (KillStranded, false). At the end the zones are numbered anew
+// when a section was mended and the cells worked out again.
+void RestoreBridge(MapClass * map, BridgeKind const & kind, CellStruct const * cell)
+{
+	CellStruct const along = kind.Along();
+	CellStruct const across = kind.Across();
+	bool mended = false;               // [esp+0x13] / [esp+0x17]
+	RectangleStruct cells{0, 0, 0, 0}; // [esp+0x1C] / [esp+0x18]
+
+	// Back to the bridge's first cell. (Hazard kept in spirit: the walk
+	// ends where the overlay is not the kind's, at the map's edge at the
+	// latest, where the lookup answers the empty cell; here it also stops
+	// after one turn of the 16-bit coordinate, as BridgeExtent.)
+	CellStruct cursor = *cell;
+	for (int steps = 0; steps < 0x10000; ++steps) {
+		cursor = Moved(cursor, along, -1);
+		if (!kind.Has(MapClass::Instance.GetCellAt(cursor)->OverlayTypeIndex)) { // 0x5657A0; +0x44
+			break;
+		}
+	}
+	cursor = Moved(cursor, along, 1);
+
+	int const section = kind.Section();
+	do {
+		// The lookups in line, with the empty cell (0xABDC50) for a cell
+		// off the map, as GetCellAt.
+		CellClass * const centre = MapClass::Instance.GetCellAt(cursor);
+		CellClass * const first = MapClass::Instance.GetCellAt(Moved(cursor, across, -1));
+		CellClass * const second = MapClass::Instance.GetCellAt(Moved(cursor, across, 1));
+		RectangleStruct const before = OverlayRect(centre, true);
+		int const overlay = centre->OverlayTypeIndex; // +0x44
+
+		int picture = overlay;
+		if ((overlay >= section + 4 && overlay <= section + 8) || overlay == kind.Gone()) {
+			picture = section + MapSeed_RandomRanged(0, 3); // 0x598030
+			RectangleStruct const three = kind.AlongY
+				? RectangleStruct{cursor.X - 1, cursor.Y, 3, 1}
+				: RectangleStruct{cursor.X, cursor.Y - 1, 1, 3};
+			RectangleStruct joined;
+			Drawing::Union(&joined, cells, three); // in line
+			cells = joined;
+			mended = true;
+		} else if (overlay == kind.End() || overlay == kind.End() + 1) {
+			picture = kind.End();
+		} else if (overlay == kind.End() + 2 || overlay == kind.End() + 3) {
+			picture = kind.End() + 2;
+		}
+
+		if (picture != overlay) {
+			centre->OverlayTypeIndex = picture;
+			first->OverlayTypeIndex = picture;
+			second->OverlayTypeIndex = picture;
+			RedrawOverlay(before, OverlayRect(centre, true));
+			if (overlay == kind.Gone()) {
+				RadarClass::Instance.QueueCell(&cursor); // 0x6551C0
+				CellStruct const after = cursor + across; // 0x42D510
+				RadarClass::Instance.QueueCell(&after);
+				CellStruct const previous = cursor - across; // 0x588C60
+				RadarClass::Instance.QueueCell(&previous);
+			}
+			centre->RecalcAttributes(-1); // 0x47D2B0
+			first->RecalcAttributes(-1);
+			second->RecalcAttributes(-1);
+			centre->KillStranded(false); // 0x487A10
+			first->KillStranded(false);
+			second->KillStranded(false);
+		}
+		cursor = Moved(cursor, along, 1);
+	} while (kind.Base == 0xCD ? MapClass::IsOverlay205To232(cursor) : MapClass::IsOverlay74To101(cursor)); // 0x580B70, 0x580B20
+
+	if (mended) {
+		map->Update_Pathfinding_1(); // 0x56C510
+	}
+	if (cells.Width > 0 && cells.Height > 0) {
+		map->Update_Pathfinding_In(cells); // 0x5868A0
+	}
+}
+
+// The body of 0x57F200 and 0x57F440: the bridge whose overlay is at `cell`
+// is made whole (RestoreBridge) from the middle cell of the section across
+// it (SectionMiddle).
+void RestoreBridgeAt(MapClass * map, int base, CellStruct const * cell)
+{
+	bool alongY = false;
+	CellStruct middle{0, 0};
+	if (!SectionMiddle(base, cell, &alongY, &middle)) {
+		return;
+	}
+	if (base == 0xCD) {
+		if (alongY) {
+			map->RestoreConcreteBridgeY(&middle); // 0x580600
+		} else {
+			map->RestoreConcreteBridgeX(&middle); // 0x5800D0
+		}
+	} else if (alongY) {
+		map->RestoreWoodBridgeY(&middle); // 0x57FBC0
+	} else {
+		map->RestoreWoodBridgeX(&middle); // 0x57F6A0
 	}
 }
 
@@ -881,6 +1011,42 @@ void MapClass::DemolishWoodBridge(CellStruct const * cell)
 void MapClass::DemolishConcreteBridge(CellStruct const * cell)
 {
 	DemolishBridgeAt(this, 0xCD, cell);
+}
+
+// gamemd 0x57F6A0 MapClass::RestoreWoodBridgeX(CellStruct const *) (?)
+void MapClass::RestoreWoodBridgeX(CellStruct const * cell)
+{
+	RestoreBridge(this, WoodX, cell);
+}
+
+// gamemd 0x57FBC0 MapClass::RestoreWoodBridgeY(CellStruct const *) (?)
+void MapClass::RestoreWoodBridgeY(CellStruct const * cell)
+{
+	RestoreBridge(this, WoodY, cell);
+}
+
+// gamemd 0x5800D0 MapClass::RestoreConcreteBridgeX(CellStruct const *) (?)
+void MapClass::RestoreConcreteBridgeX(CellStruct const * cell)
+{
+	RestoreBridge(this, ConcreteX, cell);
+}
+
+// gamemd 0x580600 MapClass::RestoreConcreteBridgeY(CellStruct const *) (?)
+void MapClass::RestoreConcreteBridgeY(CellStruct const * cell)
+{
+	RestoreBridge(this, ConcreteY, cell);
+}
+
+// gamemd 0x57F200 MapClass::RestoreWoodBridge(CellStruct const *) (?)
+void MapClass::RestoreWoodBridge(CellStruct const * cell)
+{
+	RestoreBridgeAt(this, 0x4A, cell);
+}
+
+// gamemd 0x57F440 MapClass::RestoreConcreteBridge(CellStruct const *) (?)
+void MapClass::RestoreConcreteBridge(CellStruct const * cell)
+{
+	RestoreBridgeAt(this, 0xCD, cell);
 }
 
 // gamemd 0x574C20 MapClass::DestroyWoodBridgeAt(CellStruct const &)

@@ -27,6 +27,34 @@ struct Message
 void * Map_Shared_Section(std::intptr_t handle);
 extern void * (*SharedSectionMapper)(std::intptr_t handle);
 
+// Stands in for UnmapViewOfFile (0x7E1238): goes to the unmapper a test
+// installs; without one nothing is done. True when the view was let go.
+bool Unmap_Shared_Section(void const * address);
+extern bool (*SharedSectionUnmapper)(void const * address);
+
+// Stands in for PeekMessageA (0x7E1484) on the thread's queue (no window):
+// the first message with an id in [first, last], taken off the queue when
+// `remove` (PM_REMOVE). There is no Windows queue on the host: the call
+// goes to the handler a test installs; without one there is no message.
+bool Peek_Message(Message * message, unsigned first, unsigned last, bool remove);
+extern bool (*PeekMessageHandler)(Message * message, unsigned first, unsigned last, bool remove);
+
+// Stand in for the kernel object calls: CreateMutexA (0x7E1248, no
+// security, not owned) with GetLastError (0x7E1200) right after it,
+// OpenEventA (0x7E123C, EVENT_MODIFY_STATE, inheritable), SetEvent
+// (0x7E1234) and CloseHandle (0x7E11E0). The host has no named kernel
+// objects: each goes to the handler a test installs; without one a mutex
+// is made by no one before (a dummy handle, last error 0), no event of
+// that name exists (null), SetEvent fails and CloseHandle does nothing.
+void * Create_Mutex(char const * name, unsigned * lastError);
+void * Open_Event(char const * name);
+bool Set_Event(void * event);
+void Close_Handle(void * handle);
+extern void * (*CreateMutexHandler)(char const * name, unsigned * lastError);
+extern void * (*OpenEventHandler)(char const * name);
+extern bool (*SetEventHandler)(void * event);
+extern void (*CloseHandleHandler)(void * handle);
+
 // Stand-ins for the Windows dialog functions the dialog code calls through
 // the import table: GetDlgItem (0x7E14A8), ShowWindow (0x7E1498),
 // SendMessageA (0x7E14A4) and SendDlgItemMessageA (0x7E1490). There are no

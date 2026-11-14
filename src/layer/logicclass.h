@@ -11,6 +11,10 @@ class TagClass;
 class LogicClass : public LayerClass
 {
 public:
+	// Slot 0 (+0x00), the deleting destructor: the same body as
+	// LayerClass's (the vector's destructor in line).
+	~LogicClass() override;
+
 	// The one instance (YRpp LogicClass::Instance).
 	static LogicClass Instance; // 0x87F778
 

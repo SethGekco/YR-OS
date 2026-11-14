@@ -569,6 +569,90 @@ long SuperClass::Save(IStream * stream, int clearDirty)
 	return result;
 }
 
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x6CDEF0 SuperClass::Load(IStream *)
+long SuperClass::Load(IStream * stream)
+{
+	long const result = Internal_Load(stream); // 0x410380
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x410170) and the four vtables again: the
+	// language's part. A weapon that was saved with an animation is
+	// listed for the animation's death again (AddItem inlined).
+	if (Animation != nullptr) { // +0x68
+		PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8
+	}
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Type));      // +0x28; 0xB0C110, 0x6CF240
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Owner));     // +0x2C
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&Animation)); // +0x68
+	BlinkTimer = 0; // +0x48, +0x4C
+	return 0;
+}
+
+void SuperClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	AbstractClass::Pack_Image(image);
+	Put32(image, 0x24, static_cast<unsigned>(CustomChargeTime));
+	Put32(image, 0x28, IdOf(Type));
+	Put32(image, 0x2C, IdOf(Owner));
+	Put32(image, 0x30, static_cast<unsigned>(RechargeTimer.StartTime));
+	Put32(image, 0x34, static_cast<unsigned>(RechargeTimer.Clock));
+	Put32(image, 0x38, static_cast<unsigned>(RechargeTimer.TimeLeft));
+	image[0x40] = BlinkState ? 1 : 0;
+	unsigned long long const blink = static_cast<unsigned long long>(BlinkTimer);
+	Put32(image, 0x48, static_cast<unsigned>(blink));
+	Put32(image, 0x4C, static_cast<unsigned>(blink >> 32));
+	Put32(image, 0x50, static_cast<unsigned>(SpecialSoundDuration));
+	Put32(image, 0x54, static_cast<unsigned>(SpecialSoundLocation.X));
+	Put32(image, 0x58, static_cast<unsigned>(SpecialSoundLocation.Y));
+	Put32(image, 0x5C, static_cast<unsigned>(SpecialSoundLocation.Z));
+	image[0x60] = CanHold ? 1 : 0;
+	Put16(image, 0x62, static_cast<unsigned short>(ChronoMapCoords.X));
+	Put16(image, 0x64, static_cast<unsigned short>(ChronoMapCoords.Y));
+	Put32(image, 0x68, IdOf(Animation));
+	image[0x6C] = AnimationGotInvalid ? 1 : 0;
+	image[0x6D] = IsPresent ? 1 : 0;
+	image[0x6E] = IsOneTime ? 1 : 0;
+	image[0x6F] = IsReady ? 1 : 0;
+	image[0x70] = IsSuspended ? 1 : 0;
+	Put32(image, 0x74, static_cast<unsigned>(ReadyFrame));
+	Put32(image, 0x78, static_cast<unsigned>(CameoChargeState));
+	Put32(image, 0x7C, static_cast<unsigned>(ChargeDrainState));
+}
+
+void SuperClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	AbstractClass::Unpack_Image(image);
+	CustomChargeTime = static_cast<int>(Get32(image, 0x24));
+	Type = FromId<SuperWeaponTypeClass>(Get32(image, 0x28));
+	Owner = FromId<HouseClass>(Get32(image, 0x2C));
+	RechargeTimer.StartTime = static_cast<int>(Get32(image, 0x30));
+	RechargeTimer.Clock = static_cast<int>(Get32(image, 0x34));
+	RechargeTimer.TimeLeft = static_cast<int>(Get32(image, 0x38));
+	BlinkState = image[0x40] != 0;
+	BlinkTimer = static_cast<long long>(static_cast<unsigned long long>(Get32(image, 0x48))
+		| static_cast<unsigned long long>(Get32(image, 0x4C)) << 32);
+	SpecialSoundDuration = static_cast<int>(Get32(image, 0x50));
+	SpecialSoundLocation = CoordStruct{static_cast<int>(Get32(image, 0x54)), static_cast<int>(Get32(image, 0x58)),
+		static_cast<int>(Get32(image, 0x5C))};
+	CanHold = image[0x60] != 0;
+	ChronoMapCoords = CellStruct{static_cast<short>(Get16(image, 0x62)), static_cast<short>(Get16(image, 0x64))};
+	Animation = FromId<AnimClass>(Get32(image, 0x68));
+	AnimationGotInvalid = image[0x6C] != 0;
+	IsPresent = image[0x6D] != 0;
+	IsOneTime = image[0x6E] != 0;
+	IsReady = image[0x6F] != 0;
+	IsSuspended = image[0x70] != 0;
+	ReadyFrame = static_cast<int>(Get32(image, 0x74));
+	CameoChargeState = static_cast<int>(Get32(image, 0x78));
+	ChargeDrainState = static_cast<int>(Get32(image, 0x7C));
+}
+
 #include "audio/audiocontroller.h"
 #include "audio/vocclass.h"
 

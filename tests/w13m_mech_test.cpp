@@ -12,8 +12,10 @@
 // 60, 99, 125, 317, 318 and 338. The real path search (FootClass::
 // UpdatePathfinding, AStarClass, verified in w11l_findpath) finds the way
 // from (5, 8) to (9, 8): east four times. The crate pick-up (CellClass::
-// CollectCrate, 0x481A00) is a pending call the test answers.
+// CollectCrate, 0x481A00) is real since wave 14b: W14m::CrateProbe's
+// crates show it (taken, or refused with the cell noted).
 #include "w10a_world.h"
+#include "w14m_crateprobe.h"
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
@@ -234,9 +236,6 @@ void Tidy()
 	}
 }
 
-// The crate pick-up: answered by `CrateAnswer`, recorded.
-std::vector<CellClass *> crates;
-bool crateAnswer = true;
 
 // [General] BlockagePathDelay (RulesClass +0x1768, declared in wave 14a):
 // the rules' value the function reads.
@@ -369,13 +368,14 @@ void TestNext()
 		rig.Ready();
 		rig.Unit.PathDirections[0] = -1;
 		rig.Unit.ShouldScanForTarget = true;
-		crates.clear();
+		W14m::CrateProbe probe;
+		probe.Put(world.At(6, 8), true);
 		rig.Loco.Movement_AI(true);
 		Check("path found: east four times, ten waits, its delay", rig.Unit.PathDirections[0] == 2 && rig.Unit.PathDirections[3] == 2
 			&& rig.Unit.PathDirections[4] == -1 && rig.Unit.PathWaitTimes == 10
 			&& rig.Unit.PathDelayTimer.StartTime == Unsorted::CurrentFrame && rig.Unit.PathDelayTimer.TimeLeft == 0);
-		Check("free: headed east (its crate, marked)", Same(rig.Loco.HeadToCoord, east) && crates.size() == 1
-			&& crates[0] == &world.At(6, 8) && rig.Unit.Claims == 1 && Same(rig.Unit.LastClaim, east));
+		Check("free: headed east (its crate, marked)", Same(rig.Loco.HeadToCoord, east) && !probe.HasCrate(world.At(6, 8))
+			&& probe.Refused.empty() && rig.Unit.Claims == 1 && Same(rig.Unit.LastClaim, east));
 		Check("free: turned east, full speed, unflagged", rig.Loco.Turns == 1 && rig.Loco.LastTurn == East
 			&& rig.Unit.SpeedPercentage == 1.0 && !rig.Unit.ShouldScanForTarget && !rig.Unit.unknown_bool_68B);
 	}
@@ -393,14 +393,16 @@ void TestNext()
 		world.At(6, 8).Flags = 0;
 		// The crate refused: stopped, unflagged, not turned.
 		rig.Ready();
-		crateAnswer = false;
+		W14m::CrateProbe probe;
+		probe.Put(world.At(6, 8), false);
 		rig.Unit.ShouldScanForTarget = true;
 		rig.Unit.Script = {0};
 		int const turns = rig.Loco.Turns;
 		rig.Loco.Movement_AI(true);
+		Check("crate refused: the crate of the cell ahead", probe.Refused.size() == 1 && probe.Refused[0].X == 6
+			&& probe.Refused[0].Y == 8 && probe.Houses.size() == 1 && probe.Houses[0] == rig.Unit.Owner);
 		Check("crate refused: stopped, not turned", rig.Unit.SpeedPercentage == 0.0 && !rig.Unit.ShouldScanForTarget
 			&& Same(rig.Loco.HeadToCoord, Zero) && rig.Loco.Turns == turns);
-		crateAnswer = true;
 		// Turning toward it (a rate of turn): no speed yet.
 		rig.Ready();
 		rig.Unit.PrimaryFacing.SetDesired(DirStruct{0, 0});
@@ -714,13 +716,16 @@ void TestWalk()
 		rig.Unit.FrozenStill = false;
 		rig.Unit.IsWaitingBlockagePath = true;
 		rig.Unit.ShouldScanForTarget = true;
-		crates.clear();
+		W14m::CrateProbe probe;
+		probe.Put(world.At(0, 0), true);
+		probe.Put(world.At(6, 8), true);
 		int const marks = rig.Unit.Marks;
 		rig.Loco.Movement_AI(true);
 		Check("arrived: placed, the path up a step", Same(rig.Unit.Location, Centre(6, 8)) && rig.Unit.PathDirections[0] == 2
 			&& rig.Unit.PathDirections[2] == 2 && rig.Unit.PathDirections[3] == -1 && rig.Unit.CurrentMapCoords.X == 6);
-		Check("arrived: heading nowhere", Same(rig.Loco.HeadToCoord, Zero) && crates.size() == 1 && crates[0] == &world.At(0, 0)
-			&& Same(rig.Unit.LastClaim, Centre(6, 8)));
+		Check("arrived: heading nowhere (the zero cell's crate)", Same(rig.Loco.HeadToCoord, Zero)
+			&& !probe.HasCrate(world.At(0, 0)) && probe.HasCrate(world.At(6, 8)) && Same(rig.Unit.LastClaim, Centre(6, 8)));
+		W14m::CrateProbe::Clear(world.At(6, 8));
 		Check("arrived: frozen, not waiting, told, put down", rig.Unit.FrozenStill && !rig.Unit.IsWaitingBlockagePath
 			&& rig.Unit.Positions.size() == 1 && rig.Unit.Positions[0] == 2 && rig.Unit.Marks == marks + 2
 			&& rig.Unit.LastMark == MarkType::Down && !rig.Unit.ShouldScanForTarget);
@@ -766,10 +771,6 @@ int main()
 	type->SpeedType = 2; // the world's clear ground is open to speed type 2
 	AStarClass::Instance.SetMapDimensions(MapClass::Instance.MapRect);
 	AStarClass::Instance.AllocateLevelTables();
-	Pending::Handler crate(0x481A00, [](CellClass * cell, FootClass *) {
-		crates.push_back(cell);
-		return crateAnswer;
-	});
 	int const savedClose = RulesClass::Instance->CloseEnough;
 	TestIdle();
 	TestNext();

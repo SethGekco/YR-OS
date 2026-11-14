@@ -8,7 +8,8 @@
 // Matrix3D functions (graphics/matrix3dmath.cpp, separately verified) in
 // the order the disassembly calls them, and screen positions come from
 // TacticalClass::CoordsToClient. The voxel draw (TechnoClass slot 273,
-// 0x706640) is a pending seam whose handler records the calls;
+// 0x706640, converted and separately verified) is overridden by the
+// building here to record the calls;
 // CC_Draw_Shape (0x4AED70) is converted (wave 12b) and draws for real,
 // read back through the spy of tests/w12u_shapespy.h (its palette is what
 // GetRemapColour answers while the seams are up). The voxel camera's transform (0x754BE0, converted)
@@ -64,12 +65,19 @@ struct VoxelDraw
 };
 std::vector<VoxelDraw> voxels;
 
-void RecordVoxel(TechnoClass *, VoxelStruct const * voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
-	RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint, int unknown10)
+// The building: slot 273 records the voxel draws.
+class Recorded : public FakeBuilding
 {
-	order.push_back('v');
-	voxels.push_back(VoxelDraw{voxel, frame, key, cache, bounds, *location, *matrix, intensity, tint, unknown10});
-}
+public:
+	void DrawVoxel(VoxelStruct const & voxel, int frame, int key, IndexClass<VoxelCacheStruct *> * cache,
+		RectangleStruct const * bounds, Point2D const * location, Matrix3D const * matrix, int intensity, int tint,
+		unsigned removeFlags) override
+	{
+		order.push_back('v');
+		voxels.push_back(VoxelDraw{&voxel, frame, key, cache, bounds, *location, *matrix, intensity, tint,
+			static_cast<int>(removeFlags)});
+	}
+};
 
 // What CC_Draw_Shape drew while the seams are up (the spy's calls), and
 // the palette the building is drawn through.
@@ -111,7 +119,6 @@ struct Seams
 	}
 	bool SavedShadows;
 	Matrix3D SavedCamera;
-	Pending::Handler Voxel{0x706640, &RecordVoxel};
 	ShapeSpy::Spy Spy;
 	ShapeSpy::Palette Palette;
 };
@@ -210,7 +217,7 @@ struct Site
 	}
 	HouseClass House;
 	BuildingTypeClass Type;
-	FakeBuilding Building;
+	Recorded Building;
 };
 
 Point2D const At{300, 200};

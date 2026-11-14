@@ -296,15 +296,26 @@ void TestResume()
 	Unsorted::CurrentFrame = 120;
 	mouse.Captured = false;
 	mouse.RefCount = 0;
+	// The message pump (0x5D4D50, converted in wave 14b) runs only with a
+	// window; each run peeks once (0x53E770, answered: no message), which
+	// `told` counts (a removing read would count 100).
 	int told = 0;
-	Pending::Handler input(0x5D4D50, [&told]() { ++told; });
+	void * const pumpWindow = Game::hWnd;
+	int windowStandIn = 0;
+	Game::hWnd = &windowStandIn;
+	Pending::Handler input(0x53E770, [&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		told += remove == 0 ? 1 : 100;
+		return 0;
+	});
 	static InputManagerClass inputManager;
 	InputManagerClass * const savedManager = InputManagerClass::Instance;
 	InputManagerClass::Instance = &inputManager;
 	session.Resume();
 	Check("campaign: speed 2, the first saved speed kept", GameOptionsClass::Instance.GameSpeed == 2
 		&& SessionClass::SavedGameSpeed == 4);
+	Game::hWnd = pumpWindow;
 	Check("campaign: the input locked until three frames from now", scenario.UserInputLocked && told > 0
+		&& told < 100
 		&& ScenarioClass::InputUnlockFrame == 123);
 	Check("campaign: the mouse captured", mouse.Captured);
 

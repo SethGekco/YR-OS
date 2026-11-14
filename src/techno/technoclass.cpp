@@ -612,7 +612,7 @@ TechnoClass::TechnoClass(HouseClass * owner)
 	CurrentBurstIndex = 0;
 	TargetLaserTimer.StartTime = frame;
 	TargetLaserTimer.TimeLeft = 0;
-	unknown_3CA = 0;
+	SinkClipLine = 0;
 	CountedAsOwned = false;
 	IsSinking = false;
 	WasSinkingAlready = false;

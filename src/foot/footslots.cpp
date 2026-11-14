@@ -13,7 +13,6 @@
 #include "mission/missioncontrolclass.h"
 #include "parasite/parasiteclass.h"
 #include "particle/particlesystemclass.h"
-#include "pending/seams_lower.h"
 #include "platform/com.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
@@ -70,9 +69,10 @@ void FootClass::Draw_A_VXL(VoxelStruct const * voxel, int frame, int key, IndexC
 		at.X = location->X + offset.X;
 		at.Y = location->Y + offset.Y;
 	}
-	// Quirk kept: the last two arguments go on in the other order.
-	Seam::TechnoClass_DrawVoxel(this, voxel, frame, key, cache, bounds, &at, &transform, intensity, unknown10,
-		tint); // slot 273, 0x706640
+	// Quirk kept: the last two arguments go on in the other order (a
+	// direct call, not through the table).
+	TechnoClass::DrawVoxel(*voxel, frame, key, cache, bounds, &at, &transform, intensity, unknown10,
+		static_cast<unsigned>(tint)); // 0x706640
 }
 
 // gamemd 0x4DA4E0 FootClass::VisualCharacter(VARIANT_BOOL, HouseClass *) const

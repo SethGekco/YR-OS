@@ -18,13 +18,13 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "pending/seams_flight.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "team/teamclass.h"
 #include "runtime/fpu.h"
 #include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
+#include "runtime/structures.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
 #include "types/technotypeclass.h"
@@ -1001,32 +1001,6 @@ bool FlyLocomotionClass::Landing_Step()
 
 namespace {
 
-// RulesClass +0x200 and +0x204, YRpp's ImpactWaterSound and
-// ImpactLandSound ([AudioVisual], after CheerSound +0x1C8): not declared by
-// RulesClass yet (MERGE: the reads become direct once they are); -1
-// meanwhile, the constructor's value (0x665650).
-template<class Rules>
-int ImpactWaterSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->ImpactWaterSound; }) {
-		return rules->ImpactWaterSound;
-	} else {
-		(void)rules;
-		return -1;
-	}
-}
-
-template<class Rules>
-int ImpactLandSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->ImpactLandSound; }) {
-		return rules->ImpactLandSound;
-	} else {
-		(void)rules;
-		return -1;
-	}
-}
-
 // Slot 311 (+0x4DC, YRpp FootClass::IsLeavingMap) of the linked object:
 // AircraftClass's body (0x41B890) for an aircraft, FootClass's (0x4DC790,
 // which UnitClass and InfantryClass keep) otherwise.
@@ -1096,12 +1070,12 @@ void FlyLocomotionClass::Update_Flight()
 				if (MapClass::Instance.GetCellAt(under)->Land == LandType::Water) { // 0x5657A0; +0xEC
 					sound = type->ImpactWaterSound; // +0x53C
 					if (sound == -1) {
-						sound = ImpactWaterSoundOf(RulesClass::Instance); // 0x8871E0 +0x200
+						sound = RulesClass::Instance->ImpactWaterSound; // 0x8871E0 +0x200
 					}
 				} else {
 					sound = type->ImpactLandSound; // +0x540
 					if (sound == -1) {
-						sound = ImpactLandSoundOf(RulesClass::Instance); // +0x204
+						sound = RulesClass::Instance->ImpactLandSound; // +0x204
 					}
 				}
 				if (sound != -1) {
@@ -1445,12 +1419,12 @@ bool Is_Turn_Within(DirStruct const & limit, DirStruct const & turn)
 	return (wide < 0 ? -wide : wide) >= (asked < 0 ? -asked : asked);
 }
 
-// The facing from `from` to `to` (0x4265B0, the other range's; through
-// its seam). The executable leaves a stack word in the padding; 0 here.
+// The facing from `from` to `to` (::Direction_Between, 0x4265B0). The
+// executable leaves a stack word in the padding; 0 here.
 DirStruct DirectionBetween(CoordStruct const & from, CoordStruct const & to)
 {
 	DirStruct result{0, 0};
-	Seam::Direction_Between(&result, &from, &to);
+	::Direction_Between(&result, from, to); // 0x4265B0
 	return result;
 }
 

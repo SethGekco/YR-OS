@@ -2,6 +2,9 @@
 
 #include "animtype/animtypeclass.h"
 #include "cell/cellclass.h"
+#include "drawing/shapedraw.h"
+#include "file/filesystem.h"
+#include "graphics/surface.h"
 #include "graphics/shpstruct.h"
 #include "types/technotypeclass.h"
 #include "theater/theater.h"
@@ -91,6 +94,7 @@ long OverlayTypeClass::GetClassID(ClassID * id) const
 
 #include "overlay/overlayclass.h"
 #include "game/initialvalues.h"
+#include "runtime/gamenew.h"
 #include "text/stricmp.h"
 
 // gamemd 0x5FE530 OverlayTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
@@ -120,6 +124,22 @@ int OverlayTypeClass::FindIndex(char const * id)
 		}
 	}
 	return -1;
+}
+
+// gamemd 0x5FEC70 OverlayTypeClass::FindOrAllocate(char const *)
+OverlayTypeClass * OverlayTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Game_stricmp("<none>", name) == 0 || Game_stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA83D90, read anew each time
+		if (Game_stricmp(Array.Items[i]->ID, name) == 0) { // 0xA83D84; +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<OverlayTypeClass>(name); // 0x2BC bytes; 0x5FE250
 }
 
 // gamemd 0x5FED00 OverlayTypeClass::GetFrameColor(ColorStruct *, int) (?)
@@ -211,6 +231,106 @@ SHPStruct * OverlayTypeClass::GetImage() const
 	return self->Image;
 }
 
+#include "mix/mixfileclass.h"
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+// gamemd 0x5FEAF0 OverlayTypeClass::Load(IStream *)
+long OverlayTypeClass::Load(IStream * stream)
+{
+	long const result = ObjectTypeClass::Load(stream); // 0x5F9720
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	// The no-init constructor (0x5F7320) and the four vtable words come
+	// first in the original: nothing to do here.
+	LoadVoxel();        // 0x5F8110
+	LoadTheaterImage(); // 0x5F9070
+	SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&CellAnim)); // 0x6CF240 on 0xB0C110; +0x29C
+	if (!ImageLoaded) { // +0x2AF
+		char name[0x200] = {};
+		int const theater = ScenarioClass::Instance->Theater; // 0xA8B230 +0x1258
+		if (Theater) { // +0x22C
+			// _makepath(name, null, null, ImageFile, extension) with the
+			// theater's extension (0x7E1BC6 + theater * 0x70; _makepath
+			// supplies the dot). The original indexes the table with
+			// whatever the scenario holds; an index outside the six
+			// theaters reads foreign bytes there and gives the bare
+			// ImageFile here (deliberate).
+			std::strcpy(name, ImageFile); // +0x1F8
+			if (theater >= 0 && theater < 6) {
+				std::strcat(name, ".");
+				std::strcat(name, ::Theater::Array[theater].Extension);
+			}
+		} else {
+			// _makepath(name, null, null, ImageFile, ".SHP") (0x81834C),
+			// then the theater's letter (EDX the theater).
+			std::strcpy(name, ImageFile);
+			std::strcat(name, ".SHP");
+			ImageName_SetTheaterLetter(name, theater); // 0x5F96B0
+		}
+		if (Image == nullptr) { // +0xA4
+			Image = static_cast<SHPStruct *>(MixFileClass::Retrieve(name, true)); // 0x5B40B0
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x5FEC10 OverlayTypeClass::Save(IStream *, BOOL)
+long OverlayTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long result = ObjectTypeClass::Save(stream, clearDirty); // 0x5F9950
+	if (static_cast<int>(result) >= 0) {
+		result = 0;
+	}
+	return result;
+}
+
+void OverlayTypeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Pack_Image(image);
+	if (Size() < 0x2BC) {
+		return;
+	}
+	Put32(image, 0x294, static_cast<unsigned>(ArrayIndex));
+	Put32(image, 0x298, static_cast<unsigned>(static_cast<int>(Land)));
+	Put32(image, 0x29C, IdOf(CellAnim));
+	Put32(image, 0x2A0, static_cast<unsigned>(DamageLevels));
+	Put32(image, 0x2A4, static_cast<unsigned>(Strength));
+	bool const flags[14] = {Wall, Tiberium, Crate, CrateTrigger, NoUseTileLandType, IsVeinholeMonster, IsVeins,
+		ImageLoaded, Explodes, ChainReaction, Overrides, DrawFlat, IsRubble, IsARock};
+	for (int i = 0; i < 14; ++i) {
+		image[0x2A8 + i] = flags[i] ? 1 : 0;
+	}
+	image[0x2B6] = RadarColor.R;
+	image[0x2B7] = RadarColor.G;
+	image[0x2B8] = RadarColor.B;
+}
+
+void OverlayTypeClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectTypeClass::Unpack_Image(image);
+	if (Size() < 0x2BC) {
+		return;
+	}
+	ArrayIndex = static_cast<int>(Get32(image, 0x294));
+	Land = static_cast<LandType>(static_cast<int>(Get32(image, 0x298)));
+	// The saved game's id; Load hands it to the swizzle manager.
+	CellAnim = FromId<AnimTypeClass>(Get32(image, 0x29C));
+	DamageLevels = static_cast<int>(Get32(image, 0x2A0));
+	Strength = static_cast<int>(Get32(image, 0x2A4));
+	bool * const flags[14] = {&Wall, &Tiberium, &Crate, &CrateTrigger, &NoUseTileLandType, &IsVeinholeMonster,
+		&IsVeins, &ImageLoaded, &Explodes, &ChainReaction, &Overrides, &DrawFlat, &IsRubble, &IsARock};
+	for (int i = 0; i < 14; ++i) {
+		*flags[i] = image[0x2A8 + i] != 0;
+	}
+	RadarColor.R = image[0x2B6];
+	RadarColor.G = image[0x2B7];
+	RadarColor.B = image[0x2B8];
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for OverlayTypeClass *: each is a
@@ -239,3 +359,11 @@ template int DynamicVectorClass<OverlayTypeClass *>::FindItemIndex(OverlayTypeCl
 template int VectorClass<OverlayTypeClass *>::GetItemIndex(OverlayTypeClass * const *) const;
 // gamemd 0x4E8CB0 VectorClass<OverlayTypeClass *>::GetItem(int) const
 template OverlayTypeClass * VectorClass<OverlayTypeClass *>::GetItem(int) const;
+
+// gamemd 0x5FE5A0 OverlayTypeClass::Draw(Point2D *, RectangleStruct *, int)
+void OverlayTypeClass::Draw(Point2D const * point, RectangleStruct const * bounds, int frame) const
+{
+	Point2D const where{point->X + DSurface::ViewBounds.X + 30, point->Y + DSurface::ViewBounds.Y + 15}; // 0x886FA0, 0x886FA4
+	CC_Draw_Shape(DSurface::Temp, FileSystem::x_PAL, GetImage(), frame, &where, bounds, 0x600, nullptr, 0, 0, 1000, 0, nullptr, 0,
+		0, 0); // 0x4AED70; 0x887314, 0x87F6B8; slot 39
+}

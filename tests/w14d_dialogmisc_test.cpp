@@ -11,13 +11,18 @@
 // VERIFIES 0x642C80 (ProgressScreenClass::SetLayout)
 // VERIFIES 0x52FF90 (Load_Title_Picture)
 //
-// Expected values by hand from the disassembly. The width of the fifteen
+// Expected values by hand from the disassembly. The title picture is
+// shown through the converted GScreenClass::UpdatePrimarySurface (0x4F4780,
+// wave 14b): its copy onto DSurface::Primary at the window's corner is what
+// the test sees. The width of the fifteen
 // 'W' is asked of the verified BitFont::GetTextWidth with the test font;
 // the rest of the layout sums are worked out below.
 #include "bitfont/bitfont.h"
 #include "file/filesystem.h"
 #include "graphics/shpstruct.h"
+#include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
+#include "platform/windowops.h"
 #include "runtime/dictionary.h"
 #include "runtime/pending.h"
 #include "runtime/wstring.h"
@@ -131,35 +136,73 @@ struct Recorder : Surface
 		Fills.push_back(color);
 		return true;
 	}
+	// Slot 2: what was copied onto this surface, and from where.
+	bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect, bool,
+		bool) override
+	{
+		Copies.push_back(Copy{*toRect, source, *fromRect});
+		return true;
+	}
+	struct Copy
+	{
+		RectangleStruct To;
+		Surface * From;
+		RectangleStruct FromRect;
+	};
 	std::vector<unsigned> Fills;
+	std::vector<Copy> Copies;
 };
 
-struct PictureCall
+// The game window: its client area 100 x 80, its corner at (30, 20) on
+// the screen.
+int ClientRect(void *, LTRBStruct * rect)
 {
-	char const * Name;
-	Surface * On;
-	BytePalette * Palette;
-};
+	*rect = LTRBStruct{0, 0, 100, 80};
+	return 1;
+}
 
+int ClientToScreen(void *, Point2D * point)
+{
+	point->X += 30;
+	point->Y += 20;
+	return 1;
+}
+
+// The picture is drawn by the converted Draw_Picture_File (0x778210, wave
+// 14b, upper; verified by w14u_ownerframe_test): the files named here do
+// not exist, so it draws nothing.
 void TestTitlePicture(Recorder & hidden)
 {
-	std::vector<PictureCall> pictures;
-	std::vector<Surface *> shown;
-	Pending::Handler draw(0x778210, [&](char const * name, Surface * surface, BytePalette * palette) {
-		pictures.push_back(PictureCall{name, surface, palette});
-	});
-	Pending::Handler update(0x4F4780, [&](bool captured, Surface * surface, RectangleStruct * rect) {
-		Check("update: captured, no rectangle", captured && rect == nullptr);
-		shown.push_back(surface);
-	});
+	// The screen: the primary surface records the copy; the window is at
+	// (30, 20); the sidebar on the right, no tactical view, no mouse.
+	Recorder primary;
+	Surface * const savedPrimary = DSurface::Primary;
+	DSurface::Primary = &primary;
+	Platform::ClientRectHandler = ClientRect;
+	Platform::ClientToScreenHandler = ClientToScreen;
+	GameOptionsClass::Instance.SidebarMode = true;
+	hidden.Width = 64;
+	hidden.Height = 48;
 	Load_Title_Picture("w14d_title.pcx", false);
 	Check("picture: cleared to 0", hidden.Fills.size() == 1 && hidden.Fills[0] == 0);
-	Check("picture: drawn on the hidden surface in the font palette", pictures.size() == 1
-		&& std::strcmp(pictures[0].Name, "w14d_title.pcx") == 0 && pictures[0].On == &hidden
-		&& pictures[0].Palette == &MSFont::Palette);
-	Check("picture: not shown", shown.empty());
+	Check("picture: no such file, nothing drawn on the hidden surface", hidden.Copies.empty());
+	Check("picture: not shown", primary.Copies.empty());
 	Load_Title_Picture("w14d_title2.pcx", true);
-	Check("picture shown", hidden.Fills.size() == 2 && pictures.size() == 2 && shown.size() == 1 && shown[0] == &hidden);
+	Check("picture shown", hidden.Fills.size() == 2 && hidden.Copies.empty() && primary.Copies.size() == 1
+		&& primary.Copies[0].From == &hidden);
+	if (primary.Copies.size() == 1) {
+		RectangleStruct const & to = primary.Copies[0].To;
+		RectangleStruct const & from = primary.Copies[0].FromRect;
+		Check("picture shown: all of it, at the window's corner", to.X == 30 && to.Y == 20 && to.Width == 64
+			&& to.Height == 48 && from.X == 0 && from.Y == 0 && from.Width == 64 && from.Height == 48);
+	}
+
+	hidden.Width = 0;
+	hidden.Height = 0;
+	GameOptionsClass::Instance.SidebarMode = false;
+	Platform::ClientRectHandler = nullptr;
+	Platform::ClientToScreenHandler = nullptr;
+	DSurface::Primary = savedPrimary;
 }
 
 // --- the loading screen -----------------------------------------------------------
@@ -232,12 +275,12 @@ void TestProgressScreen(Recorder & hidden)
 	Check("shape loaded", screen.someSHP != nullptr && !screen.field_58 && screen.field_74 == 5
 		&& screen.field_5C == nullptr && hidden.Fills.empty());
 	{
-		std::vector<char const *> pictures;
-		Pending::Handler draw(0x778210, [&](char const * name, Surface *, BytePalette *) { pictures.push_back(name); });
+		// The background is drawn through Load_Title_Picture: cleared, the
+		// missing picture not drawn.
 		char const * const back = "w14d_back.pcx";
 		screen.LoadShape(ShapeName, back, 6);
 		Check("shape again with a background", screen.someSHP != nullptr && !screen.field_58 && screen.field_74 == 6
-			&& screen.field_5C == back && pictures.size() == 1 && pictures[0] == back && hidden.Fills.size() == 1);
+			&& screen.field_5C == back && hidden.Fills.size() == 1 && hidden.Copies.empty());
 	}
 
 	// The layout: given.

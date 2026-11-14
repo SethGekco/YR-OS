@@ -19,6 +19,22 @@ public:
 	// the current frame with nothing left.
 	MissionClass();
 
+	// The deleting destructor's body: ObjectClass's destructor.
+	~MissionClass() override;
+
+	// Slot 13's override: ObjectClass's part, then CurrentMission,
+	// SuspendedMission, QueuedMission, MissionStatus, the frames left on
+	// UpdateTimer and CurrentMissionStartTime.
+	void ComputeCRC(CRCEngine & crc) const override;
+
+	// ObjectClass::Update, then, for an object alive (IsAlive) and with
+	// health left, once UpdateTimer has run out: the handler of
+	// CurrentMission (slots 129 to 156) is run and UpdateTimer restarted
+	// with the delay it answers. QMove, AttackMove and any value outside
+	// 0 .. 31 (None included) run Mission_Sleep, Sticky runs Mission_Guard
+	// and Sabotage Mission_Capture.
+	void Update() override;
+
 	// Slot 97 (+0x184). MissionClass's entry answers CurrentMission, or
 	// QueuedMission while there is no current one.
 	Mission GetCurrentMission() const override;

@@ -37,6 +37,12 @@ struct VoxelSectionHeader
 };
 static_assert(sizeof(VoxelSectionHeader) == 0xC);
 
+// The span offsets index BodyData: per column a four-byte offset of the
+// column's spans from span_data_off (span_start_off's table) or of their
+// last byte (span_end_off's), -1 for an empty column. ReadFile (0x755DB0)
+// adds BodyData to the three in the executable, making them pointers; here
+// they stay offsets (they are 32 bits wide) and the voxel renderer
+// (graphics/voxeldraw.cpp) adds BodyData where it reads them.
 struct VoxelSectionTailer
 {
 	int span_start_off;             // +0x00
@@ -52,12 +58,35 @@ struct VoxelSectionTailer
 };
 static_assert(sizeof(VoxelSectionTailer) == 0xA4);
 
+class CCFileClass;
+
 class VoxLib
 {
 public:
+	// Every field zero (a block the caller fills).
+	VoxLib() = default;
+
+	// Every field zero, then ReadFile(file, readPalette); Initialized set
+	// when that fails.
+	VoxLib(CCFileClass * file, bool readPalette);
+
 	// Frees the headers, the tailers and the body data. A VoxLib whose
 	// blocks are not heap blocks of its own must clear the pointers first.
 	~VoxLib();
+
+	// Frees the headers, the tailers and the body data and forgets them
+	// (the destructor's body; ReadFile begins with it).
+	void Clear();
+
+	// Reads a .vxl file: the 32-byte header (CountHeaders, CountTailers,
+	// TotalSize after the palette count), then the palettes (with
+	// `readPalette` the first into the voxel Palette, its range given to
+	// the remap built from it; skipped otherwise), the section headers,
+	// the body and the tailers. Answers false, everything freed, when a
+	// block cannot be had or a read comes up short (the header's and the
+	// palette colors' reads are not checked). The span offsets stay
+	// offsets (see VoxelSectionTailer).
+	bool ReadFile(CCFileClass * file, bool readPalette);
 
 	// &TailerData[HeaderData[headerIndex].limb_number + offset]; neither index
 	// is checked.
@@ -66,6 +95,7 @@ public:
 	// &HeaderData[index]; the index is not checked.
 	VoxelSectionHeader * leaSectionHeader(int index) const;
 
+	// YRpp's name; the constructor sets it when the file could not be read.
 	bool Initialized;                 // +0x00
 	unsigned CountHeaders;            // +0x04
 	unsigned CountTailers;            // +0x08

@@ -5,15 +5,17 @@
 // disassembly; the sub-position the cell gives
 // (CellClass::FindInfantrySubposition, separately verified) is the one for
 // the south-east quarter of a cell (sub-position 4, +192 on both axes).
-// The lower range's crate pick-up (0x481A00) answers through a recording
-// handler; the slave question (0x6B0880) is real.
+// The crate pick-up (CellClass::CollectCrate 0x481A00, real since wave
+// 14b) is seen through W14m::CrateProbe's crates (taken, or refused with
+// the cell noted); the slave question (0x6B0880) is real.
 #include "w12n_common.h"
+#include "w14m_crateprobe.h"
 
 #include "game/initialvalues.h"
+#include "house/houseclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/walklocomotionclass.h"
-#include "runtime/pending.h"
 #include "spawn/slavemanagerclass.h"
 
 #include <vector>
@@ -54,16 +56,6 @@ CoordStruct Sub(int x, int y, int z = 0)
 	return CoordStruct{x * 256 + 192, y * 256 + 192, z};
 }
 
-struct Crates
-{
-	std::vector<CellClass *> Cells;
-	bool Answer = true;
-	Pending::Handler Handler{0x481A00, [this](CellClass * cell, FootClass *) {
-		Cells.push_back(cell);
-		return Answer;
-	}};
-};
-
 void TestHead()
 {
 	world->Reset();
@@ -75,17 +67,23 @@ void TestHead()
 	WalkLocomotionClass loco;
 	loco.Owner = &soldier;
 	loco.LinkedTo = &soldier;
-	Crates crates;
+	W14m::CrateProbe probe;
+	HouseClass house; // a refused crate's unit is made for the collector's house
 
 	// The zero coordinate: heads nowhere; lifted and marked where it stands.
+	probe.Put(world->At(0, 0), true);
+	probe.Put(world->At(5, 5), true);
 	Check("zero: false", !loco.Set_Head_To_Coord(Zero));
 	Check("zero: nowhere, lifted and marked where it stands", Same(loco.HeadToCoord, Zero) && soldier.Unmarks == 1
 		&& Same(soldier.LastUnmarked, soldier.Location) && soldier.Marks == 1 && Same(soldier.LastMarked, soldier.Location)
-		&& crates.Cells.empty());
+		&& probe.HasCrate(world->At(0, 0)) && probe.HasCrate(world->At(5, 5)));
+	W14m::CrateProbe::Clear(world->At(0, 0));
+	W14m::CrateProbe::Clear(world->At(5, 5));
 	// A free cell: the sub-position, its crate collected, marked there.
+	probe.Put(world->At(7, 7), true);
 	Check("free: true", loco.Set_Head_To_Coord(Spot(7, 7)));
 	Check("free: the sub-position", Same(loco.HeadToCoord, Sub(7, 7)));
-	Check("free: the crate of its cell", crates.Cells.size() == 1 && crates.Cells[0] == &world->At(7, 7));
+	Check("free: the crate of its cell", !probe.HasCrate(world->At(7, 7)) && probe.Refused.empty());
 	Check("free: marked there", soldier.Marks == 2 && Same(soldier.LastMarked, Sub(7, 7)));
 	// The next cell: lifted where it headed.
 	Check("next: true", loco.Set_Head_To_Coord(Spot(8, 7)));
@@ -93,32 +91,39 @@ void TestHead()
 		&& Same(loco.HeadToCoord, Sub(8, 7)));
 	// Refused by the cell (no crate pick-up): nowhere, marked where it
 	// stands.
-	crates.Answer = false;
+	soldier.Owner = &house;
+	probe.Put(world->At(9, 7), false);
 	Check("refused: false", !loco.Set_Head_To_Coord(Spot(9, 7)));
+	Check("refused: the crate of that cell", probe.Refused.size() == 1 && probe.Refused[0].X == 9
+		&& probe.Refused[0].Y == 7 && probe.Houses.size() == 1 && probe.Houses[0] == &house);
 	Check("refused: nowhere, marked where it stands", Same(loco.HeadToCoord, Zero) && soldier.Marks == 4
 		&& Same(soldier.LastMarked, soldier.Location));
 	// Refused and dead: false at once, nothing marked.
 	soldier.IsAlive = false;
-	Check("refused, dead: false", !loco.Set_Head_To_Coord(Spot(9, 7)));
+	probe.Put(world->At(9, 7), false);
+	Check("refused, dead: false", !loco.Set_Head_To_Coord(Spot(9, 7)) && probe.Refused.size() == 2);
 	Check("refused, dead: nothing marked", soldier.Marks == 4 && Same(loco.HeadToCoord, Zero));
 	soldier.IsAlive = true;
 	// Refused in limbo: the sub-position kept (unlike the mech's), true.
 	soldier.InLimbo = true;
-	Check("refused in limbo: true", loco.Set_Head_To_Coord(Spot(9, 7)));
+	probe.Put(world->At(9, 7), false);
+	Check("refused in limbo: true", loco.Set_Head_To_Coord(Spot(9, 7)) && probe.Refused.size() == 3);
 	Check("refused in limbo: kept, marked there", Same(loco.HeadToCoord, Sub(9, 7)) && soldier.Marks == 5
 		&& Same(soldier.LastMarked, Sub(9, 7)));
 	soldier.InLimbo = false;
-	crates.Answer = true;
+	soldier.Owner = nullptr;
 
 	// A vehicle in the cell: no room (the crate asked of cell (0, 0), the
 	// zero coordinate's).
 	Vehicle tank;
 	Place(tank, Centre(7, 7));
 	world->At(7, 7).OccupationFlags |= 0x20u;
-	crates.Cells.clear();
+	probe.Put(world->At(0, 0), true);
+	probe.Put(world->At(7, 7), true);
 	Check("vehicle there: false", !loco.Set_Head_To_Coord(Spot(7, 7)));
-	Check("vehicle there: nowhere; the zero cell's crate", Same(loco.HeadToCoord, Zero) && crates.Cells.size() == 1
-		&& crates.Cells[0] == &world->At(0, 0));
+	Check("vehicle there: nowhere; the zero cell's crate", Same(loco.HeadToCoord, Zero)
+		&& !probe.HasCrate(world->At(0, 0)) && probe.HasCrate(world->At(7, 7)));
+	W14m::CrateProbe::Clear(world->At(7, 7));
 	// Going into that vehicle (Area_Guard counts here, unlike the warp):
 	// its spot is not refused.
 	soldier.Destination = &tank;

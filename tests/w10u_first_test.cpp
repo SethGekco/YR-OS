@@ -18,7 +18,8 @@
 // VERIFIES 0x6CC080 (SuperClass::SetCharged)
 // Expected values by hand from the pseudocode and the disassembly. The
 // input manager's DoSomething (0x54F720, converted in wave 12b) runs the
-// message pump (0x5D4D50, a pending seam) twice each time - its handler
+// message pump (0x5D4D50, converted in wave 14b) twice each time - each
+// run peeks once through the pending reader 0x53E770, whose handler
 // counts - and leaves the manager's read position at its write position; WWMouseClass::ShowCursor (0x7B9750,
 // converted since) and HouseClass::IsAtBuildLimit (0x50B370) are the real
 // ones, seen by their effects.
@@ -310,9 +311,14 @@ void TestInput()
 	VoxClass::Stream = nullptr;
 	VoxClass::PauseCount = 0;
 
-	// Each DoSomething pumps twice: `told` counts the pumps.
+	// Each DoSomething pumps twice (0x5D4D50, converted in wave 14b); with
+	// the window below each run peeks once (0x53E770, answered: no
+	// message): `told` counts the pumps (a removing read would count 100).
 	int told = 0;
-	Pending::Handler input(0x5D4D50, [&told]() { ++told; });
+	Pending::Handler input(0x53E770, [&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		told += remove == 0 ? 1 : 100;
+		return 0;
+	});
 	static InputManagerClass inputManager;
 	InputManagerClass * const manager = &inputManager;
 	manager->field_318 = 5;

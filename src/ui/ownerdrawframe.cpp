@@ -2,6 +2,7 @@
 
 #include "convert/bytepalette.h"
 #include "convert/convertclass.h"
+#include "drawing/shapedraw.h"
 #include "file/filesystem.h"
 #include "graphics/surface.h"
 #include "graphics/shpstruct.h"
@@ -244,6 +245,136 @@ ConvertClass * GetShell2Convert()
 ConvertClass * GetSmallButtonAnimConvert()
 {
 	return SmallButtonAnimConvert;
+}
+
+namespace {
+
+// The bounds cut at the frame's right and bottom ends (inlined in both
+// painters).
+RectangleStruct Frame_Clip(RectangleStruct const & bounds)
+{
+	RectangleStruct clip{bounds.X, bounds.Y, bounds.Width, bounds.Height};
+	if (clip.Width > 800) {
+		clip.Width = (clip.Width - 800) / 2 + 800;
+	}
+	if (clip.Height > 600) {
+		clip.Height = (clip.Height - 600) / 2 + 600;
+	}
+	return clip;
+}
+
+// One frame shape: flag 0x400, brightness 1000, nothing else.
+void Frame_Shape(Surface * surface, ConvertClass * convert, SHPStruct * shape, int frame, Point2D const & where,
+	RectangleStruct const & clip)
+{
+	CC_Draw_Shape(surface, convert, shape, frame, &where, &clip, 0x400, nullptr, 0, 0, 1000, 0, nullptr, 0, 0, 0); // 0x4AED70
+}
+
+} // namespace
+
+// gamemd 0x72EB50 OwnerDraw::LoadFrameShapes() (?)
+void LoadFrameShapes()
+{
+	// The names are the pointers at 0x844CD4..0x844CF8, the flags at
+	// 0xB0FC95..0xB0FC9E (0x4A38D0 is __fastcall: the name in ECX, the
+	// flag in EDX).
+	SmallButtonAnimShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDBTNANM.SHP", FrameShapeAllocated[0]));
+	MapButtonShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDMPBTN.SHP", FrameShapeAllocated[1]));
+	WarningTemplateShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDWRNTMP.SHP", FrameShapeAllocated[2]));
+	MainScreenSmallShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MNSCRNS.SHP", FrameShapeAllocated[3]));
+	MainScreenLargeShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MNSCRNL.SHP", FrameShapeAllocated[4]));
+	SideTopShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDTP.SHP", FrameShapeAllocated[5]));
+	ButtonBackgroundShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDBTNBKGD.SHP", FrameShapeAllocated[6]));
+	SideBottomShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDBTM.SHP", FrameShapeAllocated[7]));
+	LowerScreenSmallShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("LWSCRNS.SHP", FrameShapeAllocated[8]));
+	LowerScreenLargeShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("LWSCRNL.SHP", FrameShapeAllocated[9]));
+}
+
+// gamemd 0x72E2D0 OwnerDraw::FillFrameMargins(Surface *, RectangleStruct const *) (?)
+void FillFrameMargins(Surface * surface, RectangleStruct const * bounds)
+{
+	if (Drawing::RenderWidth < 0x400) { // 0x8A00A4
+		return;
+	}
+	int const left = MainScreenRect->X;                            // +0x00
+	int const top = MainScreenRect->Y;                             // +0x04
+	int const right = SideTopRect->X + SideTopRect->Width;         // +0x00, +0x08
+	int const bottom = LowerScreenRect->Y + LowerScreenRect->Height; // +0x04, +0x0C
+	// One rectangle on the stack rewritten field by field between the
+	// calls; the values each call sees, in order. The two right strips and
+	// the left one are 600 high whatever the screen.
+	RectangleStruct const margins[] = {
+		{0, 0, left, top},
+		{left, 0, 800, top},
+		{right, 0, left, top},
+		{right, top, left, 600},
+		{right, bottom, left, 600},
+		{left, bottom, 800, top},
+		{0, bottom, left, top},
+		{0, top, left, 600},
+	};
+	for (RectangleStruct const & margin : margins) {
+		surface->FillRectEx(margin, *bounds, 0); // slot 4
+	}
+}
+
+// gamemd 0x72E450 OwnerDraw::DrawFrame(Surface *, RectangleStruct const *, bool) (?)
+void DrawFrame(Surface * surface, RectangleStruct const * bounds, bool withoutButtons)
+{
+	if (!FrameLoaded) { // 0xB0FBE0
+		// LoadFrame's steps with the shapes through LoadFrameShapes.
+		MixFileClass::LoadNeutral(); // 0x534E50; the answer is not looked at
+		LoadFrameShapes();           // 0x72EB50
+		ConvertClass::CreateFromFile("SHELL.PAL", ShellPalette, ShellConvert); // 0x72ADE0; 0x844BE4
+		ConvertClass::CreateFromFile("SHELL2.PAL", Shell2Palette, Shell2Convert);
+		ConvertClass::CreateFromFile("SDBTNANM.PAL", SmallButtonAnimPalette, SmallButtonAnimConvert);
+		LayoutFrame(Drawing::RenderWidth, Drawing::RenderHeight); // 0x72EC70
+		FrameLoaded = true;
+	}
+	FillFrameMargins(surface, bounds); // 0x72E2D0
+	RectangleStruct const clip = Frame_Clip(*bounds);
+
+	Point2D where{SideTopRect->X, SideTopRect->Y};
+	Frame_Shape(surface, ShellConvert, SideTopShape, 0, where, clip);
+
+	// The count is read again after each shape; the rectangle's height
+	// too.
+	where = Point2D{ButtonBackgroundRect->X, ButtonBackgroundRect->Y};
+	for (int i = 0; i < ButtonBackgroundCount; ++i) {
+		Frame_Shape(surface, Shell2Convert, ButtonBackgroundShape, 0, where, clip);
+		where.Y += ButtonBackgroundRect->Height;
+	}
+	if (!withoutButtons) {
+		where = Point2D{SmallButtonAnimRect->X, SmallButtonAnimRect->Y};
+		for (int i = 0; i < ButtonBackgroundCount; ++i) {
+			Frame_Shape(surface, SmallButtonAnimConvert, SmallButtonAnimShape, 10, where, clip);
+			where.Y += SmallButtonAnimRect->Height;
+		}
+	}
+
+	where = Point2D{SideBottomRect->X, SideBottomRect->Y};
+	Frame_Shape(surface, ShellConvert, SideBottomShape, 0, where, clip);
+
+	where = Point2D{LowerScreenRect->X, LowerScreenRect->Y};
+	SHPStruct * const lower = Drawing::RenderWidth == 640 ? LowerScreenSmallShape : LowerScreenLargeShape;
+	Frame_Shape(surface, ShellConvert, lower, 0, where, clip);
+}
+
+// gamemd 0x72E730 OwnerDraw::DrawMainScreen(Surface *, RectangleStruct const *, ConvertClass *, SHPStruct *, SHPStruct *) (?)
+void DrawMainScreen(Surface * surface, RectangleStruct const * bounds, ConvertClass * convert, SHPStruct * small,
+	SHPStruct * large)
+{
+	RectangleStruct const clip = Frame_Clip(*bounds);
+	Point2D const where{MainScreenRect->X, MainScreenRect->Y};
+	Frame_Shape(surface, convert, Drawing::RenderWidth == 640 ? small : large, 0, where, clip);
+}
+
+// gamemd 0x72E820 OwnerDraw::DrawFrameAndScreen(Surface *, RectangleStruct const *, bool) (?)
+void DrawFrameAndScreen(Surface * surface, RectangleStruct const * bounds, bool withoutButtons)
+{
+	DrawFrame(surface, bounds, withoutButtons);
+	// The globals are read after DrawFrame (which may have loaded them).
+	DrawMainScreen(surface, bounds, ShellConvert, MainScreenSmallShape, MainScreenLargeShape);
 }
 
 } // namespace OwnerDraw

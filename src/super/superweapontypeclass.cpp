@@ -1,5 +1,7 @@
 #include "super/superweapontypeclass.h"
 
+#include "platform/stricmp.h"
+#include "runtime/gamenew.h"
 #include "types/technotypeclass.h"
 
 DynamicVectorClass<SuperWeaponTypeClass *> SuperWeaponTypeClass::Array;      // 0xA8E330
@@ -149,4 +151,20 @@ SuperWeaponTypeClass::~SuperWeaponTypeClass()
 		}
 	}
 	// Then AbstractTypeClass::~AbstractTypeClass (0x4109C0).
+}
+
+// gamemd 0x6CEEF0 SuperWeaponTypeClass::FindOrAllocate(char const *)
+SuperWeaponTypeClass * SuperWeaponTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Platform_Stricmp("<none>", name) == 0 || Platform_Stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < Array.Count; ++i) { // 0xA8E340, read anew each time
+		if (Platform_Stricmp(Array.Items[i]->ID, name) == 0) { // 0xA8E334; +0x24
+			return Array.Items[i];
+		}
+	}
+	return GameNew<SuperWeaponTypeClass>(name); // 0x100 bytes; 0x6CE5B0
 }

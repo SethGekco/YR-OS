@@ -596,10 +596,13 @@ void MapClass::Render()
 	DSurface::Temp = saved;
 }
 
-// pending 0x4F45B0 MapClass::vt_entry_44()
+// The map object's slot 17 (+0x44): its entry is GScreenClass's body,
+// 0x4F45B0, converted by the display layer as the static
+// DisplayClass::vt_entry_44 (display/displaybuttons.cpp, which holds the
+// marker); this member only calls it.
 void MapClass::vt_entry_44()
 {
-	Pending::Call<void>(0x4F45B0, this);
+	DisplayClass::vt_entry_44(); // 0x4F45B0
 }
 
 #include "building/buildingclass.h"
@@ -1762,6 +1765,50 @@ void MapClass::DestructCells()
 		Cells.SetCapacity(0x40000, nullptr); // slot 2
 		for (int i = 0; i < Cells.Capacity; ++i) {
 			Cells.Items[i] = nullptr;
+		}
+	}
+}
+
+#include <new>
+
+// gamemd 0x565BC0 MapClass::InitCells() (?)
+void MapClass::InitCells()
+{
+	unknown_134 = 0; // +0x134
+	for (int i = 0; i < 0x40000; ++i) {
+		if (i < Cells.Capacity && Cells.Items[i] != nullptr) { // +0x140, +0x13C
+			CellClass * const cell = Cells.Items[i];
+			// The constructor (0x47BBF0) run over the live cell, without
+			// its destructor. The executable's constructor keeps the upper
+			// bits of AltFlags (all but the low five), Flags (the top nine)
+			// and the two occupation words (all but the low byte); a C++
+			// constructor clears them, so they are carried over by hand.
+			unsigned const altFlags = cell->AltFlags & ~0x1Fu;
+			unsigned const flags = cell->Flags & 0xFF800000u;
+			unsigned const occupation = cell->OccupationFlags & ~0xFFu;
+			unsigned const altOccupation = cell->AltOccupationFlags & ~0xFFu;
+			new (cell) CellClass();
+			cell->AltFlags |= altFlags;
+			cell->Flags |= flags;
+			cell->OccupationFlags |= occupation;
+			cell->AltOccupationFlags |= altOccupation;
+		}
+	}
+}
+
+// gamemd 0x578AC0 MapClass::CountRedraw() (?)
+void MapClass::CountRedraw()
+{
+	++Redraws; // +0x1158
+}
+
+// gamemd 0x5866C0 MapClass::FogUnrevealedCells() (?)
+void MapClass::FogUnrevealedCells()
+{
+	CellIteratorReset(); // 0x578350, inlined
+	for (CellClass * cell = CellIteratorNext(); cell != nullptr; cell = CellIteratorNext()) { // 0x578290
+		if ((cell->Flags & static_cast<unsigned>(CellFlag::EdgeRevealed)) == 0) { // +0x140
+			cell->FogCell(); // 0x486A70
 		}
 	}
 }

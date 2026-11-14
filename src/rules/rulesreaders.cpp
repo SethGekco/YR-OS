@@ -4,11 +4,20 @@
 #include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "ground/groundtype.h"
+#include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "platform/stricmp.h"
 #include "rules/powerups.h"
 #include "runtime/fpu.h"
+#include "bullettype/bullettypeclass.h"
+#include "particle/particlesystemtypeclass.h"
+#include "overlaytype/overlaytypeclass.h"
+#include "particle/particletypeclass.h"
+#include "pending/seams_upper.h"
 #include "smudge/smudgetypeclass.h"
+#include "super/superweapontypeclass.h"
+#include "types/warheadtypeclass.h"
+#include "voxelanim/voxelanimtypeclass.h"
 #include "team/teamtypeclass.h"
 #include "text/strtrim.h"
 #include "unittype/unittypeclass.h"
@@ -255,6 +264,227 @@ bool RulesClass::Read_AircraftTypes(CCINIClass * ini)
 	return count > 0;
 }
 
+// gamemd 0x672280 RulesClass::Read_InfantryTypes(CCINIClass*)
+bool RulesClass::Read_InfantryTypes(CCINIClass * ini)
+{
+	static char const Section[] = "InfantryTypes";
+	// The section name through the pointer at 0x7F0CA8, read anew for each
+	// call.
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			Seam::InfantryTypeClass_FindOrAllocate(name); // 0x524CB0
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x6722F0 RulesClass::Read_Countries(CCINIClass*)
+bool RulesClass::Read_Countries(CCINIClass * ini)
+{
+	static char const Section[] = "Countries";
+	// The section name through the pointer at 0x7F0CAC, read anew for each
+	// call.
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			HouseTypeClass::FindOrAllocate(name); // 0x512680
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x6725F0 RulesClass::Read_SuperWeaponTypes(CCINIClass*)
+bool RulesClass::Read_SuperWeaponTypes(CCINIClass * ini)
+{
+	static char const Section[] = "SuperWeaponTypes";
+	// The section name through the pointer at 0x7F0CBC, read anew for each
+	// call.
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			SuperWeaponTypeClass::FindOrAllocate(name); // 0x6CEEF0
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672660 RulesClass::Read_BuildingTypes(CCINIClass*)
+bool RulesClass::Read_BuildingTypes(CCINIClass * ini)
+{
+	static char const Section[] = "BuildingTypes";
+	// The section name through the pointer at 0x7F0CC0, read anew for each
+	// call.
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			Seam::BuildingTypeClass_FindOrAllocate(name); // 0x4653C0
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672840 RulesClass::Read_OverlayTypes(CCINIClass*)
+bool RulesClass::Read_OverlayTypes(CCINIClass * ini)
+{
+	static char const Section[] = "OverlayTypes";
+	// The section name through the pointer at 0x7F0CD0, read anew for each
+	// call.
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			OverlayTypeClass::FindOrAllocate(name); // 0x5FEC70
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x6728B0 RulesClass::Read_Animations(CCINIClass*)
+bool RulesClass::Read_Animations(CCINIClass * ini)
+{
+	static char const Section[] = "Animations";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			AnimTypeClass::FindOrAllocate(name); // 0x428B80
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672920 RulesClass::Read_VoxelAnims(CCINIClass*)
+bool RulesClass::Read_VoxelAnims(CCINIClass * ini)
+{
+	static char const Section[] = "VoxelAnims";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			VoxelAnimTypeClass::FindOrAllocate(name); // 0x74B960
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672990 RulesClass::Read_Warheads(CCINIClass*)
+bool RulesClass::Read_Warheads(CCINIClass * ini)
+{
+	static char const Section[] = "Warheads";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			WarheadTypeClass::FindOrAllocate(name); // 0x75E3B0
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672A00 RulesClass::Read_Particles(CCINIClass*)
+bool RulesClass::Read_Particles(CCINIClass * ini)
+{
+	static char const Section[] = "Particles";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			ParticleTypeClass::FindOrMake(name); // 0x645820
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x672A70 RulesClass::Read_ParticleSystems(CCINIClass*)
+bool RulesClass::Read_ParticleSystems(CCINIClass * ini)
+{
+	static char const Section[] = "ParticleSystems";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			ParticleSystemTypeClass::FindOrAllocate(name); // 0x644890
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x668FB0 RulesClass::Read_SpecialWeapons(CCINIClass*)
+bool RulesClass::Read_SpecialWeapons(CCINIClass * ini)
+{
+	static char const Section[] = "SpecialWeapons";
+	if (ini->GetSection(Section) == nullptr) { // 0x526810
+		return false;
+	}
+	char name[0x80];
+	// Each value read into the one buffer (default the empty string at
+	// 0x889F64); an empty one leaves the field. A name of no type ("none")
+	// clears it.
+	auto const warhead = [&](char const * key, WarheadTypeClass *& field) {
+		if (ini->ReadString(Section, key, "", name, sizeof(name)) != 0) {
+			field = WarheadTypeClass::FindOrAllocate(name); // 0x75E3B0
+		}
+	};
+	auto const projectile = [&](char const * key, BulletTypeClass *& field) {
+		if (ini->ReadString(Section, key, "", name, sizeof(name)) != 0) {
+			field = BulletTypeClass::FindOrAllocate(name); // 0x46C790
+		}
+	};
+	warhead("NukeWarhead", NukeWarhead);                       // +0xF8C
+	projectile("NukeProjectile", NukeProjectile);              // +0xF90
+	projectile("NukeDown", NukeDown);                          // +0xF94
+	warhead("MutateWarhead", MutateWarhead);                   // +0xF98
+	warhead("MutateExplosionWarhead", MutateExplosionWarhead); // +0xF9C
+	warhead("EMPulseWarhead", EMPulseWarhead);                 // +0xFA0
+	projectile("EMPulseProjectile", EMPulseProjectile);        // +0xFA4
+	// Every warhead then reads its own section; the count read anew each
+	// time.
+	for (int i = 0; i < WarheadTypeClass::Array.Count; ++i) { // 0x8874D0; 0x8874C4
+		WarheadTypeClass::Array.Items[i]->LoadFromINI(ini); // slot 25 (+0x64)
+	}
+	return true;
+}
+
+// gamemd 0x66CF70 RulesClass::Read_Radiation(CCINIClass*)
+bool RulesClass::Read_Radiation(CCINIClass * ini)
+{
+	static char const Section[] = "Radiation";
+	if (ini->GetSection(Section) == nullptr) { // 0x526810
+		return false;
+	}
+	RadDurationMultiple = ini->ReadInteger(Section, "RadDurationMultiple", RadDurationMultiple); // +0x1804
+	RadApplicationDelay = ini->ReadInteger(Section, "RadApplicationDelay", RadApplicationDelay); // +0x1808
+	RadLevelMax = ini->ReadInteger(Section, "RadLevelMax", RadLevelMax);                         // +0x180C
+	RadLevelDelay = ini->ReadInteger(Section, "RadLevelDelay", RadLevelDelay);                   // +0x1810
+	RadLightDelay = ini->ReadInteger(Section, "RadLightDelay", RadLightDelay);                   // +0x1814
+	RadLevelFactor = ini->ReadDouble(Section, "RadLevelFactor", RadLevelFactor);                 // +0x1818
+	RadLightFactor = ini->ReadDouble(Section, "RadLightFactor", RadLightFactor);                 // +0x1820
+	RadTintFactor = ini->ReadDouble(Section, "RadTintFactor", RadTintFactor);                    // +0x1828
+	unsigned char color[3];
+	ini->Read3Bytes(color, Section, "RadColor", reinterpret_cast<unsigned char const *>(&RadColor)); // 0x474B50
+	std::memcpy(&RadColor, color, 3); // +0x1830
+	char name[0x80];
+	if (ini->ReadString(Section, "RadSiteWarhead", "", name, sizeof(name)) != 0) {
+		RadSiteWarhead = WarheadTypeClass::FindOrAllocate(name); // +0x1834; 0x75E3B0
+	}
+	return true;
+}
+
 // gamemd 0x672740 RulesClass::Read_Teams_Obsolete(CCINIClass*)
 bool RulesClass::Read_Teams_Obsolete(CCINIClass * ini)
 {
@@ -351,5 +581,313 @@ bool RulesClass::Read_MultiplayerDialogSettings(CCINIClass * ini)
 	BuildOffAlly = ini->ReadBool(Section, "BuildOffAlly", BuildOffAlly);          // +0x14BA
 	FogOfWar = ini->ReadBool(Section, "FogOfWar", FogOfWar);                      // +0x14B7
 	MCVRedeploys = ini->ReadBool(Section, "MCVRedeploys", MCVRedeploys);          // +0x14B8
+	return true;
+}
+
+#include "buildingtype/buildingtypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "mission/missioncontrolclass.h"
+#include "terraintype/terraintypeclass.h"
+#include "types/weapontypeclass.h"
+
+namespace {
+
+// Each type of a list reads its own section (slot 25, +0x64). The count
+// and the items are read again for every entry, as in the original: a
+// type that adds another to its own list has the new one read too.
+template<class Type>
+void ReadEach(DynamicVectorClass<Type *> const & array, INIClass * ini)
+{
+	for (int i = 0; i < array.Count; ++i) {
+		array.Items[i]->LoadFromINI(ini);
+	}
+}
+
+} // namespace
+
+// gamemd 0x679A10 RulesClass::LoadTypesFromINI(CCINIClass*)
+bool RulesClass::LoadTypesFromINI(CCINIClass * ini)
+{
+	ReadEach(HouseTypeClass::Array, ini);                 // 0xA83C98
+	ReadEach(SuperWeaponTypeClass::Array, ini);           // 0xA8E330
+	ReadEach(AnimTypeClass::Array, &CCINIClass::INI_Art); // 0x8B4150; 0x887180
+	ReadEach(BuildingTypeClass::Array, ini);              // 0xA83C68
+	ReadEach(AircraftTypeClass::Array, ini);              // 0xA8B218
+	ReadEach(UnitTypeClass::Array, ini);                  // 0xA83CE0
+	ReadEach(InfantryTypeClass::Array, ini);              // 0xA8E348
+	ReadEach(WeaponTypeClass::Array, ini);                // 0x887568
+	ReadEach(BulletTypeClass::Array, ini);                // 0xA83C80
+	ReadEach(WarheadTypeClass::Array, ini);               // 0x8874C0
+	for (int i = 0; i < WeaponTypeClass::Array.Count; ++i) {
+		WeaponTypeClass::Array.Items[i]->CalculateSpeed(); // 0x7729F0
+	}
+	// Each building type is passed (in ECX) to 0x465CB0, whose body is a
+	// lone `ret`: nothing happens.
+	ReadEach(TerrainTypeClass::Array, ini);        // 0xA8E318
+	ReadEach(SmudgeTypeClass::Array, ini);         // 0xA8EC18
+	ReadEach(OverlayTypeClass::Array, ini);        // 0xA83D80
+	ReadEach(ParticleTypeClass::Array, ini);       // 0xA83D98
+	ReadEach(ParticleSystemTypeClass::Array, ini); // 0xA83D68
+	ReadEach(VoxelAnimTypeClass::Array, ini);      // 0xA8EB28
+	for (int i = 0; i < MissionControlClass::Count; ++i) {
+		MissionControlClass & control = MissionControlClass::Array[i]; // 0xA8E3A8, 0x20 bytes each
+		control.ArrayIndex = i; // +0x00
+		control.LoadFromINI(ini); // 0x5B3760
+	}
+	return true;
+}
+
+#include "audio/vocclass.h"
+
+#include <cstring>
+
+// gamemd 0x6691E0 RulesClass::Read_AudioVisual(CCINIClass*)
+bool RulesClass::Read_AudioVisual(CCINIClass * ini)
+{
+	// The section name is read through the pointer at 0x7F0C7C each time
+	// (0x839EA8).
+	static char const Section[] = "AudioVisual";
+	if (ini->GetSection(Section) == nullptr) { // 0x526810
+		return false;
+	}
+	char name[0x80];
+	// A sound: the index of the sound named (VocClass::FindIndex,
+	// 0x7514D0); an empty value (default the empty string at 0x889F64) or
+	// a name of no sound (-1) leaves the field.
+	auto const sound = [&](char const * key, int & field) {
+		int value = field;
+		if (ini->ReadString(Section, key, "", name, sizeof(name)) != 0) { // 0x528A10
+			int const index = VocClass::FindIndex(name);
+			if (index != -1) {
+				value = index;
+			}
+		}
+		field = value;
+	};
+	// An animation: the type named so (made when there is none; null for
+	// "none"); an empty value leaves the field.
+	auto const anim = [&](char const * key, AnimTypeClass *& field) {
+		if (ini->ReadString(Section, key, "", name, sizeof(name)) != 0) {
+			field = AnimTypeClass::FindOrAllocate(name); // 0x428B80
+		}
+	};
+	// A list of animations: every comma-separated name read (strtok,
+	// 0x7C9CC2) that gives a type, in order, into a new list (0x525250,
+	// 0x5253B0) the field is assigned from; with an empty value the field
+	// is assigned a copy of itself (0x5255F0). TreeFire is assigned with
+	// VectorClass's operator (0x525060) and the counts, OnFire with
+	// DynamicVectorClass's (0x524F20): the same. Not modelled: the
+	// TypeList's word at +0x18, copied from the uninitialized one of the
+	// copy.
+	auto const animList = [&](char const * key, DynamicVectorClass<AnimTypeClass *> & field) {
+		if (ini->ReadString(Section, key, "", name, sizeof(name)) == 0) {
+			field = DynamicVectorClass<AnimTypeClass *>(field);
+			return;
+		}
+		DynamicVectorClass<AnimTypeClass *> list(0, nullptr);
+		for (char * token = std::strtok(name, ","); token != nullptr && *token != '\0';
+			token = std::strtok(nullptr, ",")) {
+			AnimTypeClass * type = AnimTypeClass::FindOrAllocate(token);
+			if (type != nullptr) {
+				list.AddItem(type);
+			}
+		}
+		field = DynamicVectorClass<AnimTypeClass *>(list);
+	};
+	// A list of sounds: read by the INI's TypeList<int> reader
+	// (INIClass::ReadSoundList, 0x525430), the field's copy (0x477B60 and
+	// the counts) given as the default, then assigned from the answer
+	// (0x478720 and the counts). Not modelled: the TypeList's word at
+	// +0x18, copied from the answer, which 0x525430 leaves uninitialized.
+	auto const soundList = [&](char const * key, DynamicVectorClass<int> & field) {
+		DynamicVectorClass<int> const defaults(field);
+		DynamicVectorClass<int> list;
+		field = *ini->ReadSoundList(&list, Section, key, defaults);
+	};
+	// An extra light: read as a fraction (the default the field / 1000,
+	// divided toward zero), kept in thousandths (times 1000.0 at
+	// 0x7E4658, _ftol).
+	auto const light = [&](char const * key, int & field) {
+		double const value = ini->ReadDouble(Section, key, static_cast<double>(field / 1000));
+		field = FPU::Ftol(FPU::Chop_Multiply(value, 1000.0));
+	};
+	// A colour: three bytes (CCINIClass::Read3Bytes, 0x474B50), the field
+	// the default.
+	auto const color = [&](char const * key, ColorStruct & field) {
+		unsigned char bytes[3];
+		ini->Read3Bytes(bytes, Section, key, reinterpret_cast<unsigned char const *>(&field));
+		field.R = bytes[0];
+		field.G = bytes[1];
+		field.B = bytes[2];
+	};
+
+	DetailMinFrameRateNormal = ini->ReadInteger(Section, "DetailMinFrameRateNormal", DetailMinFrameRateNormal); // +0x0
+	DetailMinFrameRateMovie = ini->ReadInteger(Section, "DetailMinFrameRateMovie", DetailMinFrameRateMovie); // +0x4
+	DetailBufferZoneWidth = ini->ReadInteger(Section, "DetailBufferZoneWidth", DetailBufferZoneWidth); // +0x8
+	PoseDir = ini->ReadInteger(Section, "PoseDir", PoseDir);             // +0x44
+	// +0x48: read as one of 8 facings, kept as one of 256 (sar 5, shl 5).
+	DeployDir = ini->ReadInteger(Section, "DeployDir", DeployDir >> 5) << 5;
+	anim("DropPodPuff", DropPodPuff);                                    // +0x4C
+	WaypointAnimationSpeed = ini->ReadInteger(Section, "WaypointAnimationSpeed", WaypointAnimationSpeed); // +0x50
+	anim("VeinAttack", VeinAttack);                                      // +0xE8
+	sound("DigSound", DigSound);                                         // +0x174
+	sound("GUIMainButtonSound", GUIMainButtonSound);                     // +0x188
+	sound("GUIBuildSound", GUIBuildSound);                               // +0x18C
+	sound("GUITabSound", GUITabSound);                                   // +0x190
+	sound("GUIOpenSound", GUIOpenSound);                                 // +0x194
+	sound("GUICloseSound", GUICloseSound);                               // +0x198
+	sound("GUIMoveOutSound", GUIMoveOutSound);                           // +0x19C
+	sound("GUIMoveInSound", GUIMoveInSound);                             // +0x1A0
+	sound("GUIComboOpenSound", GUIComboOpenSound);                       // +0x1A4
+	sound("GUIComboCloseSound", GUIComboCloseSound);                     // +0x1A8
+	sound("GUICheckboxSound", GUICheckboxSound);                         // +0x1AC
+	sound("ScoreAnimSound", ScoreAnimSound);                             // +0x1B0
+	sound("CheerSound", CheerSound);                                     // +0x1C8
+	sound("DefaultChronoSound", DefaultChronoSound);                     // +0x1D0
+	sound("StartPlanningModeSound", StartPlanningModeSound);             // +0x1D4
+	sound("EndPlanningModeSound", EndPlanningModeSound);                 // +0x1E0
+	sound("CrateMoneySound", CrateMoneySound);                           // +0x1E4
+	sound("CrateRevealSound", CrateRevealSound);                         // +0x1E8
+	sound("CrateFireSound", CrateFireSound);                             // +0x1EC
+	sound("CrateArmourSound", CrateArmourSound);                         // +0x1F0
+	sound("CrateSpeedSound", CrateSpeedSound);                           // +0x1F4
+	sound("CrateUnitSound", CrateUnitSound);                             // +0x1F8
+	sound("CratePromoteSound", CratePromoteSound);                       // +0x1FC
+	sound("ImpactWaterSound", ImpactWaterSound);                         // +0x200
+	sound("ImpactLandSound", ImpactLandSound);                           // +0x204
+	sound("SinkingSound", SinkingSound);                                 // +0x208
+	sound("ChronoInSound", ChronoInSound);                               // +0x218
+	sound("ChronoOutSound", ChronoOutSound);                             // +0x21C
+	sound("BombTickingSound", BombTickingSound);                         // +0x20C
+	sound("BombAttachSound", BombAttachSound);                           // +0x210
+	sound("YuriMindControlSound", YuriMindControlSound);                 // +0x214
+	sound("AddPlanningModeCommandSound", AddPlanningModeCommandSound);   // +0x1D8
+	sound("ExecutePlanSound", ExecutePlanSound);                         // +0x1DC
+	sound("PlaceBeaconSound", PlaceBeaconSound);                         // +0x1CC
+	sound("BuildingGarrisonedSound", BuildingGarrisonedSound);           // +0x1BC
+	sound("BuildingAbandonedSound", BuildingAbandonedSound);             // +0x1C0
+	sound("BuildingRepairedSound", BuildingRepairedSound);               // +0x1C4
+	sound("BaseUnderAttackSound", BaseUnderAttackSound);                 // +0x184
+	sound("UpgradeVeteranSound", UpgradeVeteranSound);                   // +0x228
+	sound("UpgradeEliteSound", UpgradeEliteSound);                       // +0x22C
+	sound("VoiceIFVRepair", VoiceIFVRepair);                             // +0x230
+	sound("SlavesFreeSound", SlavesFreeSound);                           // +0x234
+	sound("SlaveMinerDeploySound", SlaveMinerDeploySound);               // +0x238
+	sound("SlaveMinerUndeploySound", SlaveMinerUndeploySound);           // +0x23C
+	sound("BunkerWallsUpSound", BunkerWallsUpSound);                     // +0x240
+	sound("BunkerWallsDownSound", BunkerWallsDownSound);                 // +0x244
+	sound("RepairBridgeSound", RepairBridgeSound);                       // +0x248
+	sound("PsychicDominatorActivateSound", PsychicDominatorActivateSound); // +0x24C
+	sound("GeneticMutatorActivateSound", GeneticMutatorActivateSound);   // +0x250
+	sound("PsychicRevealActivateSound", PsychicRevealActivateSound);     // +0x254
+	sound("MasterMindOverloadDeathSound", MasterMindOverloadDeathSound); // +0x258
+	sound("AirstrikeAbortSound", AirstrikeAbortSound);                   // +0x25C
+	sound("AirstrikeAttackVoice", AirstrikeAttackVoice);                 // +0x260
+	sound("MindClearedSound", MindClearedSound);                         // +0x264
+	sound("EnterGrinderSound", EnterGrinderSound);                       // +0x268
+	sound("LeaveGrinderSound", LeaveGrinderSound);                       // +0x26C
+	sound("EnterBioReactorSound", EnterBioReactorSound);                 // +0x270
+	sound("LeaveBioReactorSound", LeaveBioReactorSound);                 // +0x274
+	sound("ActivateSound", ActivateSound);                               // +0x278
+	sound("DeactivateSound", DeactivateSound);                           // +0x27C
+	sound("SpyPlaneCamera", SpyPlaneCamera);                             // +0x280
+	sound("LetsDoTheTimeWarpOutAgain", LetsDoTheTimeWarpOutAgain);       // +0x284
+	sound("LetsDoTheTimeWarpInAgain", LetsDoTheTimeWarpInAgain);         // +0x288
+	sound("DiskLaserChargeUp", DiskLaserChargeUp);                       // +0x28C
+	SpyPlaneCameraFrames = ini->ReadInteger(Section, "SpyPlaneCameraFrames", SpyPlaneCameraFrames); // +0x290
+	sound("CreateUnitSound", CreateUnitSound);                           // +0x178
+	sound("CreateInfantrySound", CreateInfantrySound);                   // +0x17C
+	sound("CreateAircraftSound", CreateAircraftSound);                   // +0x180
+	sound("IFVTransformSound", IFVTransformSound);                       // +0x1B4
+	sound("PsychicSensorDetectSound", PsychicSensorDetectSound);         // +0x1B8
+	sound("SpySatActivationSound", SpySatActivationSound);               // +0x220
+	sound("SpySatDeactivationSound", SpySatDeactivationSound);           // +0x224
+	anim("Dig", Dig);                                                    // +0x294
+	anim("AtmosphereEntry", AtmosphereEntry);                            // +0x354
+	sound("GateUp", GateUp);                                             // +0x404
+	sound("GateDown", GateDown);                                         // +0x408
+	ShroudGrow = ini->ReadBool(Section, "ShroudGrow", ShroudGrow);       // +0x17F0
+	ScrollMultiplier = ini->ReadDouble(Section, "ScrollMultiplier", ScrollMultiplier); // +0x5B8
+	ShakeScreen = ini->ReadInteger(Section, "ShakeScreen", ShakeScreen); // +0x5C8
+	sound("CloakSound", CloakSound);                                     // +0x6A0
+	sound("SellSound", SellSound);                                       // +0x6A4
+	sound("GameClosed", GameClosed);                                     // +0x6A8
+	sound("IncomingMessage", IncomingMessage);                           // +0x6AC
+	sound("MessageCharTyped", MessageCharTyped);                         // +0x6C4
+	sound("SystemError", SystemError);                                   // +0x6B0
+	sound("OptionsChanged", OptionsChanged);                             // +0x6B4
+	sound("GameForming", GameForming);                                   // +0x6B8
+	sound("PlayerLeft", PlayerLeft);                                     // +0x6BC
+	sound("PlayerJoined", PlayerJoined);                                 // +0x6C0
+	sound("Construction", Construction);                                 // +0x6C8
+	soundList("CreditTicks", CreditTicks);                               // +0x6CC
+	sound("BuildingDieSound", BuildingDieSound);                         // +0x6E8
+	sound("BuildingSlam", BuildingSlam);                                 // +0x6EC
+	sound("RadarOn", RadarOn);                                           // +0x6F0
+	sound("RadarOff", RadarOff);                                         // +0x6F4
+	sound("MovieOn", MovieOn);                                           // +0x6F8
+	sound("MovieOff", MovieOff);                                         // +0x6FC
+	sound("ScoldSound", ScoldSound);                                     // +0x700
+	sound("TeslaCharge", TeslaCharge);                                   // +0x704
+	sound("TeslaZap", TeslaZap);                                         // +0x708
+	sound("BuildingDamageSound", BuildingDamageSound);                   // +0x714
+	sound("ChuteSound", ChuteSound);                                     // +0x71C
+	sound("GenericClick", GenericClick);                                 // +0x70C
+	sound("GenericBeep", GenericBeep);                                   // +0x710
+	sound("BuildingDrop", BuildingDrop);                                 // +0x7C0
+	sound("StopSound", StopSound);                                       // +0x720
+	sound("GuardSound", GuardSound);                                     // +0x724
+	sound("ScatterSound", ScatterSound);                                 // +0x728
+	sound("StormSound", StormSound);                                     // +0x730
+	soundList("LightningSounds", LightningSounds);                       // +0x734
+	sound("ShellButtonSlideSound", ShellButtonSlideSound);               // +0x750
+	animList("TreeFire", TreeFire);                                      // +0xB90
+	animList("OnFire", OnFire);                                          // +0xB74
+	anim("Smoke", Smoke);                                                // +0xBAC
+	anim("Smoke", Smoke_);                                               // +0xBB0; the key "Smoke" again
+	EliteFlashTimer = ini->ReadInteger(Section, "EliteFlashTimer", EliteFlashTimer); // +0xBE8
+	anim("SmallFire", SmallFire);                                        // +0xBDC
+	anim("LargeFire", LargeFire);                                        // +0xBE0
+	AllyReveal = ini->ReadBool(Section, "AllyReveal", AllyReveal);       // +0x17E7
+	unknown_double_16F8 = 1.0;                                           // +0x16F8, set before the conditions are read
+	ConditionRed = ini->ReadDouble(Section, "ConditionRed", ConditionRed); // +0x1708
+	ConditionYellow = ini->ReadDouble(Section, "ConditionYellow", ConditionYellow); // +0x1700
+	DropZoneRadius = ini->ReadLeptons(Section, "DropZoneRadius", DropZoneRadius); // +0x14BC; 0x474620
+	EnemyHealth = ini->ReadBool(Section, "EnemyHealth", EnemyHealth);    // +0x17E6
+	Gravity = ini->ReadInteger(Section, "Gravity", Gravity);             // +0x16B8
+	IdleActionFrequency = ini->ReadDouble(Section, "IdleActionFrequency", IdleActionFrequency); // +0x1710
+	MessageDelay = ini->ReadDouble(Section, "MessageDelay", MessageDelay); // +0x14C0
+	MovieTime = ini->ReadDouble(Section, "MovieTime", MovieTime);        // +0x1770
+	NamedCivilians = ini->ReadBool(Section, "NamedCivilians", NamedCivilians); // +0x17EA
+	SavourDelay = ini->ReadDouble(Section, "SavourDelay", SavourDelay);  // +0x14C8
+	ShroudRate = ini->ReadDouble(Section, "ShroudRate", ShroudRate);     // +0x1640
+	FogRate = ini->ReadDouble(Section, "FogRate", FogRate);              // +0x1648
+	VeinGrowthRate = ini->ReadDouble(Section, "VeinGrowthRate", VeinGrowthRate); // +0x1658
+	IceGrowthRate = ini->ReadDouble(Section, "IceGrowthRate", IceGrowthRate); // +0x1650
+	IceSolidifyFrameTime = ini->ReadInteger(Section, "IceSolidifyFrameTime", IceSolidifyFrameTime); // +0x1660
+	// IceCrackSounds is emptied first (slot 3, Clear), so its default is
+	// the empty list.
+	IceCrackSounds.Clear();
+	soundList("IceCrackSounds", IceCrackSounds);                         // +0x648
+	AmbientChangeRate = ini->ReadDouble(Section, "AmbientChangeRate", AmbientChangeRate); // +0x1668
+	AmbientChangeStep = ini->ReadDouble(Section, "AmbientChangeStep", AmbientChangeStep); // +0x1670
+	SpeakDelay = ini->ReadDouble(Section, "SpeakDelay", SpeakDelay);     // +0x16A8
+	TimerWarning = ini->ReadDouble(Section, "TimerWarning", TimerWarning); // +0x1680
+	light("ExtraUnitLight", ExtraUnitLight);                             // +0x17D4
+	light("ExtraInfantryLight", ExtraInfantryLight);                     // +0x17D8
+	light("ExtraAircraftLight", ExtraAircraftLight);                     // +0x17DC
+	color("LocalRadarColor", LocalRadarColor);                           // +0x1860
+	color("LineTrailColorOverride", LineTrailColorOverride);             // +0x1863
+	color("ChronoBeamColor", ChronoBeamColor);                           // +0x1866
+	color("MagnaBeamColor", MagnaBeamColor);                             // +0x1869
+	OreTwinkleChance = ini->ReadInteger(Section, "OreTwinkleChance", OreTwinkleChance); // +0x186C
+	LaserTargetColor = ini->ReadInteger(Section, "LaserTargetColor", LaserTargetColor); // +0x18A4
+	IronCurtainColor = ini->ReadInteger(Section, "IronCurtainColor", IronCurtainColor); // +0x18A8
+	BerserkColor = ini->ReadInteger(Section, "BerserkColor", BerserkColor); // +0x18AC
+	ForceShieldColor = ini->ReadInteger(Section, "ForceShieldColor", ForceShieldColor); // +0x18B0
+	// The rocking coefficients are floats (fld, fstp DWORD).
+	DirectRockingCoefficient = FPU::Chop_To_Float(
+		ini->ReadDouble(Section, "DirectRockingCoefficient", DirectRockingCoefficient)); // +0x18B4
+	FallBackCoefficient = FPU::Chop_To_Float(ini->ReadDouble(Section, "FallBackCoefficient", FallBackCoefficient)); // +0x18B8
 	return true;
 }

@@ -20,6 +20,14 @@ public:
 	// layer (RadarClass::GetToolTip).
 	WideChar const * GetToolTip(unsigned id);
 
+	// Slot 34 (+0x88) as PowerClass has it (YRpp DisplayClass::InitGUI):
+	// the radar layer's first (RadarClass::InitGUI); then, with a tool
+	// tip manager (ToolTipManager::GameInstance), the power bar's tip
+	// (999, the text asked for): 8 pixels wide and the visible strip's
+	// height (SidebarClass::StripHeight) high, at the sidebar's X (5 more
+	// for the Allied side) and 0x45 below its top.
+	void InitGUI();
+
 	// (?) The power bar's tip GetToolTip formats (0x80 characters up to
 	// the next variable). Named by behavior.
 	static WideChar PowerTipBuffer[0x80]; // 0xAC4D30

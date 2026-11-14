@@ -3040,6 +3040,92 @@ functions, 42.3% of code bytes, and 667 tests.
   0x5F9950; CCINIClass::INI_Art 0x887180; MapClass ScreenShakeX and
   ScreenShakeY.
 
+## Decisions of wave 14b (2026-11-14)
+
+Three range agents at once, each on its own files: lower (114 functions,
+29,102 bytes, `tests/w14l_*`), middle (117, 37,832 bytes, `tests/w14m_*`)
+and upper (123, 58,996 bytes, `tests/w14u_*`). Pending seams went from 37 to
+22. The ledger stands at 11,468 converted or verified functions, 45.8% of
+code bytes, and 738 tests.
+
+- Lower: CellClass::CollectCrate; BulletClass::DrawVoxel; GScreenClass
+  UpdatePrimarySurface and vt_entry_44; AirstrikeClass; EditClass,
+  DropListClass and ColorListClass; BitFont loading and the spaced measures;
+  NeuronClass and BrainClass; the CopyProtection launcher checks and
+  CDDriveManagerClass::GetCDNumber; Fade_Palette_To and Set_Palette;
+  BuildingTypeClass::ComputeCRC; FactoryClass Update, Load, Save and CRC;
+  the AnimType, Campaign, AlphaShape and DiskLaser life cycles;
+  BuildingClass mouse, dock, FLH, flash and radar slots.
+- Middle: ObjectTypeClass LoadFromINI, LoadVoxel, Load and Save in
+  `types/objecttypeload.cpp`; InputManagerClass and Message_Pump; the homing
+  step 0x5B20F0 with the DirStruct helpers; MapClass One_Time, Init_Clear,
+  the pathfinding set-up, PlaceRandomCrate, the bridge restore functions and
+  IsLinkedBridgeDestroyed; the HouseClass IHouse bodies, superweapon
+  targeting, power and vehicle choice; MapSeedClass; MissionClass::Update;
+  OverlayClass and OverlayTypeClass drawing and saves; MapClass ScreenShakeX
+  +0x04 and ScreenShakeY +0x08.
+- Upper: TechnoClass GreatestThreat, DrawVoxel with RenderVoxel and
+  DrawCachedVoxel, DrawPipScalePips and ImbueLocomotor; the voxel library
+  (VoxelDraw, VoxLib, VoxelPalette, the span blitters 0x7DF7C0 to 0x7DFD00,
+  VoxelCachePool); the RulesClass readers with Read_AudioVisual and
+  LoadTypesFromINI; SidebarClass Activate, InitGUI and the layout;
+  RadarClass and PowerClass InitGUI; the OwnerDraw frame, layout predicates
+  and text-reveal classifiers; ScenarioClass PauseGame and ResumeGame; the
+  RadBeam and SwizzlePointerClass vectors; TerrainTypeClass constructor;
+  UnitClass slot 193 and Mission_AreaGuard.
+- Modelling: GScreenClass slots are plain MapClass members and the shared
+  stubs 0x40D230 / 0x40D240 are marked as GScreenClass's; the IHouse and
+  IPublicHouse copies share one body with a BSTR shim; INI_Art is defined in
+  cciniclass; AcceleratorTracker and the user32 shims sit in
+  `inputmanagerclass.h`; registry and kernel-object calls go through
+  `platform/registry.h`; the layout predicates and text-reveal classifiers
+  are dialog and control ID lists (every comparison is equality); extra
+  lights are ints in thousandths; SwizzlePointerClass equality compares the
+  ID only; BuildingTypeClass VoxelBarrelFile is 0x14 bytes, not YRpp's 0x1C
+  (the CRC reads a double at +0x1728); BrainClass's "constructor" 0x43A600
+  is its destructor; 0x65B2F0 is RadSiteClass's destructor, misnamed in the
+  ledger.
+- Deliberate changes, each commented: ImbueLocomotor's COM raise paths
+  return early; cargo pip rows are bounded; a null SpawnManager counts as
+  none docked; a NaN cost in UnitClass slot 193 is impassable; PauseGame and
+  ResumeGame pass over a null PausedLevels; PickIonCannonTarget guards the
+  enemy index; null guards in Init_Clear, FireAtEnemy, DrawAll,
+  MakeConnectionTable and the FadeLevels; BitFont::LoadInternalData
+  allocates `sizeof(InternalData)` (host pointers are wider).
+- Quirks kept: NeuronClass::Size answers 0x38; ColorListClass falls back to
+  the line index for SelectColor 0, passes corner-like values to DrawRect in
+  style 2 and removes two colours in RemoveItem(text); a short "FoNt" ranges
+  read leaks; the spaced measures leave CharSpacing at 1; EventClass
+  AddressChange keeps 4 node bytes; Get loops forever on key 0; the
+  FindFreePlanningPath and IsLinkedBridgeDestroyed compares; the bridge
+  restore rect's +1 overshoot; the GetSizeMax HRESULT sign; Fire_GenMutator
+  and Fire_PsyDom return nothing.
+- Test rules: aircraft explosion tests set Game::IsActive or Unlimbo fails;
+  BuildingClass::Flash needs a ColorScheme; CollectCrate tests use
+  W14m::CrateProbe (`tests/w14m_crateprobe.h`); test SuperClass objects are
+  value-initialised; the HouseTypeClass destructor does not leave Array, so
+  tests remove the type; a target taken by a locomotor warhead with no COM
+  class registered is only frozen (the central pass closed 0x710000 that way
+  in w14v_detonate_test). All `requires` guards in the middle range's files
+  are direct reads now.
+- Owed to the next pass: 0x560BF0 (about a dozen unconverted callees);
+  PlayMovie 0x5BED40 with 0x5BF390 and the Bink / VQA player; Peek_Message
+  0x53E770 (after 0x408EE0 and 0x409030); the LoadOptionsClass slots
+  0x559D60, 0x559E40 and 0x559ED0 (ScenarioClass Load / Save first);
+  0x5DA720 (WinsockInterfaceClass) and 0x55F1E0 (IPXManagerClass);
+  Create_Air_Reinforcement 0x65E850; InfantryTypeClass::FindOrAllocate
+  0x524CB0 with its constructor 0x5236A0; BuildingTypeClass::FindOrAllocate
+  0x4653C0; 0x4A66D0; WarheadTypeClass::LoadFromINI 0x75D3A0;
+  RTacticalClass::Action 0x6539D0; TacticalClass::Render 0x6D3D10;
+  SuperClass::Launch 0x6CC390; TabClass::Draw 0x6D0A20; SelectClass::Action
+  0x6AAD00; RadarClass 0x6547C0; the fields HouseClass::CollectedCrates
+  +0x4B70, ScenarioClass::PickedUpAnyCrate +0x34BE,
+  InfantryTypeClass::OccupyPip +0xE00 and TechnoClass::ClickedMission (slot
+  222); the AircraftType, BitFont and RadSite destructors (tests that build
+  those objects bare); OverlayClass::Mark 0x5FC570; UnitClass ReceiveDamage
+  0x737C90 and TryToDeploy 0x7393C0; Read_General, Read_CombatDamage and
+  Read_AI.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

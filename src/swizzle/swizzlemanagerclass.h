@@ -15,11 +15,18 @@ struct SwizzlePointerClass
 	void * Pointer;     // +0x04  Swizzles_Old: a void ** to patch; Swizzles_New: the object
 };
 
-// Equality for DynamicVectorClass<SwizzlePointerClass>::FindItemIndex (YRpp
-// defines it as a member); both fields must match.
+// Equality for the vector members (YRpp defines it as a member): the
+// saved id alone, as the executable's instantiations compare it
+// (operator== 0x6CF560, FindItemIndex 0x6CF6C0 and 0x6CF820 test the
+// first dword of each element only).
 inline bool operator==(SwizzlePointerClass const & left, SwizzlePointerClass const & right)
 {
-	return left.ID == right.ID && left.Pointer == right.Pointer;
+	return left.ID == right.ID;
+}
+
+inline bool operator!=(SwizzlePointerClass const & left, SwizzlePointerClass const & right)
+{
+	return !(left == right);
 }
 
 // The pointer-remapping registry of the save-game loader (YRpp

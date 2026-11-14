@@ -1,6 +1,11 @@
 #include "mapseed/mapseedclass.h"
 
+#include "file/ccfileclass.h"
+#include "ini/cciniclass.h"
+#include "text/stricmp.h"
 #include "text/stringtable.h"
+
+#include <cstring>
 
 // The four are StringTable::LoadString with no extra-data pointer; the
 // label is passed in ECX and the null in EDX in the executable, the file
@@ -31,6 +36,168 @@ WideChar const * MapSeedClass::GetUIString_GameSaved()
 }
 
 MapSeedClass MapSeedClass::Instance;
+
+// gamemd 0x595680 MapSeedClass::MapSeedClass()
+MapSeedClass::MapSeedClass()
+	: LoadOptionsClass() // 0x558740
+{
+	Theater = 0;
+	MapType = 1;
+	Resources = 1;
+	Ruggedness = 0;
+	Time = 1;
+	WaterAmount = 0;
+	NumPlayers = 2;
+	Tiberium = 0;
+	TiberiumLayout = 0;
+	Vegetation = 0;
+	UrbanPresence = 0;
+	Width = 0;
+	Height = 0;
+	Accessibility = 0;
+	RegionSize = 0;
+	Seed = -1;
+	Extension = "SED"; // 0x82BA60
+	DescriptionBuffer[0] = 0;
+	Description = DescriptionBuffer;
+	if (StringTable::GetIsLoaded()) { // 0x734FD0
+		LoadDescription(); // the same LoadString and wcscpy, inlined
+	}
+}
+
+namespace {
+
+char const Section[] = "RandomMap"; // 0x82BB24
+
+} // namespace
+
+// gamemd 0x597A30 MapSeedClass::LoadMission(char const *)
+bool MapSeedClass::LoadMission(char const * name)
+{
+	if (name == nullptr) {
+		return false;
+	}
+	// "Loading random map: %s\n" goes to the debug log (0x4068E0), a no-op.
+	CCFileClass file(name); // 0x4739F0
+	CCINIClass ini;
+	if (!ini.Load(file, false)) { // 0x525A10
+		return false;
+	}
+	WideChar const * const fallback = StringTable::LoadString("TXT_RANDOM_MAP_DESCRIPTION", nullptr,
+		"D:\\ra2mdpost\\MapGen.cpp", 0x1539); // 0x734E60
+	ini.ReadUnicodeString(Section, "Description", fallback, DescriptionBuffer, 0x80); // 0x528F00
+	Width = ini.ReadInteger(Section, "Width", Width); // 0x5276D0
+	Height = ini.ReadInteger(Section, "Height", Height);
+	NumPlayers = ini.ReadInteger(Section, "NumPlayers", NumPlayers);
+	Seed = ini.ReadInteger(Section, "Seed", Seed);
+	MapType = ini.ReadInteger(Section, "MapType", MapType);
+	Theater = ini.ReadInteger(Section, "Theater", Theater);
+	Time = ini.ReadInteger(Section, "Time", Time);
+	RegionSize = ini.ReadInteger(Section, "RegionSize", RegionSize);
+	Ruggedness = ini.ReadInteger(Section, "Ruggedness", Ruggedness);
+	Accessibility = ini.ReadInteger(Section, "Accessibility", Accessibility);
+	WaterAmount = ini.ReadInteger(Section, "WaterAmount", WaterAmount);
+	Tiberium = ini.ReadInteger(Section, "Tiberium", Tiberium);
+	TiberiumLayout = ini.ReadInteger(Section, "TiberiumLayout", TiberiumLayout);
+	Vegetation = ini.ReadInteger(Section, "Vegetation", Vegetation);
+	UrbanPresence = ini.ReadInteger(Section, "UrbanPresence", UrbanPresence);
+	Resources = ini.ReadInteger(Section, "Resources", Resources);
+	return true;
+}
+
+// gamemd 0x597760 MapSeedClass::SaveMission(char const *, wchar_t const *)
+bool MapSeedClass::SaveMission(char const * name, WideChar const * description)
+{
+	if (name == nullptr) {
+		return false;
+	}
+	// "Saving random map: %s - %ls\n" goes to the debug log (0x4068E0), a
+	// no-op.
+	CCFileClass file(name); // 0x4739F0
+	CCINIClass ini;
+	if (description != nullptr) {
+		// wcscpy (0x7CA489) in the executable, which runs past the 0x80
+		// units of the buffer for a longer text; here the copy stops at
+		// 0x7F (deliberate).
+		int i = 0;
+		for (; i < 0x7F && description[i] != 0; ++i) {
+			DescriptionBuffer[i] = description[i];
+		}
+		DescriptionBuffer[i] = 0;
+	}
+	// The text written is `description` itself (nothing for null).
+	ini.WriteUnicodeString(Section, "Description", description); // 0x528E00
+	ini.WriteInteger(Section, "Width", Width, false); // 0x5275C0
+	ini.WriteInteger(Section, "Height", Height, false);
+	ini.WriteInteger(Section, "NumPlayers", NumPlayers, false);
+	ini.WriteInteger(Section, "Seed", Seed, false);
+	ini.WriteInteger(Section, "MapType", MapType, false);
+	ini.WriteInteger(Section, "Theater", Theater, false);
+	ini.WriteInteger(Section, "Time", Time, false);
+	ini.WriteInteger(Section, "RegionSize", RegionSize, false);
+	ini.WriteInteger(Section, "Ruggedness", Ruggedness, false);
+	ini.WriteInteger(Section, "Accessibility", Accessibility, false);
+	ini.WriteInteger(Section, "WaterAmount", WaterAmount, false);
+	ini.WriteInteger(Section, "Tiberium", Tiberium, false);
+	ini.WriteInteger(Section, "TiberiumLayout", TiberiumLayout, false);
+	ini.WriteInteger(Section, "Vegetation", Vegetation, false);
+	ini.WriteInteger(Section, "UrbanPresence", UrbanPresence, false);
+	ini.WriteInteger(Section, "Resources", Resources, false);
+	ini.Save(file); // 0x526420
+	return true;
+}
+
+// gamemd 0x597D50 MapSeedClass::DeleteMission(char const *)
+bool MapSeedClass::DeleteMission(char const * name)
+{
+	return LoadOptionsClass::DeleteMission(name); // 0x559EB0
+}
+
+// gamemd 0x597D60 MapSeedClass::GetFileEntry(FileEntryClass &, WIN32_FIND_DATAA const &)
+bool MapSeedClass::GetFileEntry(FileEntryClass & entry, void const * findData)
+{
+	// (The original also checks `entry`, a reference here, for null.)
+	if (findData == nullptr) {
+		return false;
+	}
+	FindFileData const & found = *static_cast<FindFileData const *>(findData);
+	// The generator's own two files are not listed.
+	if (Game_stricmp(found.FileName, "RandMap.Sed") == 0 || Game_stricmp(found.FileName, "lastmap.sed") == 0) { // +0x2C; 0x82BC30, 0x82BC24
+		return false;
+	}
+	CCFileClass file(found.FileName); // 0x4739F0
+	CCINIClass ini;
+	if (!ini.Load(file, false)) { // 0x525A10
+		return false;
+	}
+	WideChar description[0x80];
+	if (ini.ReadUnicodeString("RandomMap", "Description", u"", description, 0x80) > 0) { // 0x82BB24, 0x81B1A4, 0x887734; 0x528F00
+		// wcsncpy (0x7CA422): up to 128 characters, the rest zeros.
+		int i = 0;
+		for (; i < 0x80 && description[i] != 0; ++i) {
+			entry.Name[i] = description[i]; // +0x000
+		}
+		for (; i < 0x80; ++i) {
+			entry.Name[i] = 0;
+		}
+		entry.IsWrongVersion = false; // +0x1B5
+		entry.IsValid = true;         // +0x1B4
+	} else {
+		entry.Name[0] = 0;
+		entry.IsWrongVersion = true;
+		entry.IsValid = false;
+	}
+	entry.TechLevel = 0;  // +0x120
+	entry.HouseIndex = 0; // +0x124
+	// strncpy (0x7C91D0) of the long name, the short one when it is empty.
+	std::strncpy(entry.Filename, found.FileName, 0x20); // +0x100
+	if (entry.Filename[0] == '\0') {
+		std::strncpy(entry.Filename, found.AlternateFileName, 0x20); // +0x130
+	}
+	entry.LastWriteTime[1] = found.LastWriteTime[1]; // +0x1B0; +0x18
+	entry.LastWriteTime[0] = found.LastWriteTime[0]; // +0x1AC; +0x14
+	return true;
+}
 
 // gamemd 0x595710 MapSeedClass::LoadDescription() (?)
 void MapSeedClass::LoadDescription()

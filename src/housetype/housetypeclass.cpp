@@ -2,7 +2,9 @@
 
 #include "platform/com.h"
 #include "runtime/crc.h"
+#include "runtime/gamenew.h"
 #include "text/stricmp.h"
+#include "trigger/triggerimage.h"
 #include "types/technotypeclass.h"
 
 #include <cstring>
@@ -90,6 +92,22 @@ int HouseTypeClass::FindIndexOfName(char const * name)
 	return -1;
 }
 
+// gamemd 0x512680 HouseTypeClass::FindOrAllocate(char const *)
+HouseTypeClass * HouseTypeClass::FindOrAllocate(char const * name)
+{
+	// The two names that mean no type: the strings at 0x817474 and
+	// 0x817694.
+	if (Game_stricmp("<none>", name) == 0 || Game_stricmp("none", name) == 0) {
+		return nullptr;
+	}
+	for (int i = 0; i < ArrayCount; ++i) { // 0xA83CA8, read anew each time
+		if (Game_stricmp(ArrayItems[i]->ID, name) == 0) { // 0xA83C9C; +0x24
+			return ArrayItems[i];
+		}
+	}
+	return GameNew<HouseTypeClass>(name); // 0x1B0 bytes; 0x5113F0
+}
+
 // The second address is the entry of the interface at +0x04 (`this` moved
 // back four bytes, then a jump).
 // gamemd 0x5125A0 HouseTypeClass::QueryInterface(REFIID, void **)
@@ -136,6 +154,36 @@ long HouseTypeClass::GetClassID(ClassID * id) const
 	}
 	// The four dwords: 1DD43928, 11D2046B, 6000A4AC, B55B0508.
 	*id = ClassID{0x1DD43928u, 0x046B, 0x11D2, {0xAC, 0xA4, 0x00, 0x60, 0x08, 0x05, 0x5B, 0xB5}};
+	return 0;
+}
+
+namespace {
+
+// One veteran list as Save writes it: the count, then each entry's four
+// bytes; the writes' results are dropped.
+template<class T>
+void Save_List(IStream * stream, DynamicVectorClass<T *> const & list)
+{
+	int const count = list.Count;
+	stream->Write(&count, 4, nullptr); // slot +0x10
+	for (int i = 0; i < count; ++i) {
+		unsigned const id = TriggerImage::IdOf(list.Items[i]);
+		stream->Write(&id, 4, nullptr);
+	}
+}
+
+} // namespace
+
+// gamemd 0x512480 HouseTypeClass::Save(IStream *, BOOL)
+long HouseTypeClass::Save(IStream * stream, int clearDirty)
+{
+	long const result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	Save_List(stream, VeteranInfantry); // +0x15C count, +0x150 items
+	Save_List(stream, VeteranUnits);    // +0x178, +0x16C
+	Save_List(stream, VeteranAircraft); // +0x194, +0x188
 	return 0;
 }
 

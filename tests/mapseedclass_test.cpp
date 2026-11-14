@@ -25,10 +25,12 @@ void Check(char const * what, bool ok)
 
 int main()
 {
-	WideChar const * load = MapSeedClass::GetUIString_Load();
-	WideChar const * save = MapSeedClass::GetUIString_Save();
-	WideChar const * remove = MapSeedClass::GetUIString_Delete();
-	WideChar const * saved = MapSeedClass::GetUIString_GameSaved();
+	// Wave 14b: the four are the dialog's virtual slots now (this unread).
+	MapSeedClass & seed = MapSeedClass::Instance;
+	WideChar const * load = seed.GetUIString_Load();
+	WideChar const * save = seed.GetUIString_Save();
+	WideChar const * remove = seed.GetUIString_Delete();
+	WideChar const * saved = seed.GetUIString_GameSaved();
 	Check("every string is answered", load != nullptr && save != nullptr && remove != nullptr && saved != nullptr);
 	Check("Load is GUI:LoadMapMenu", load == StringTable::LoadString("GUI:LoadMapMenu", nullptr, "", 0));
 	Check("Save is GUI:SaveMapMenu", save == StringTable::LoadString("GUI:SaveMapMenu", nullptr, "", 0));

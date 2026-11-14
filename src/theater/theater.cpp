@@ -13,6 +13,8 @@ Theater const Theater::Array[6] = {
 };
 static_assert(sizeof(Theater) == 0x70, "Theater is 0x70 bytes");
 
+int Theater::LastTheater = -1; // 0x822CF8
+
 // gamemd 0x48DBE0 Theater::FindIndex(char const *)
 int Theater::FindIndex(char const * id)
 {

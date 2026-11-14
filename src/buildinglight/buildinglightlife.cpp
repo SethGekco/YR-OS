@@ -158,3 +158,55 @@ int BuildingLightClass::GetStrayStep() const
 	}
 	return (distance - inner) / step;
 }
+
+#include "swizzle/swizzlemanagerclass.h"
+#include "trigger/triggerimage.h"
+
+#include <cstring>
+
+// gamemd 0x436950 BuildingLightClass::Load(IStream *)
+long BuildingLightClass::Load(IStream * stream)
+{
+	long const result = ObjectClass::Load(stream); // 0x5F5E80
+	if (static_cast<int>(result) >= 0) {
+		// ObjectClass's no-init constructor (0x5F3B50) and the vtables:
+		// nothing to do here.
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&OwnerObject));     // +0xE4; 0x6CF240
+		SwizzleManagerClass::Instance.Swizzle(reinterpret_cast<void **>(&FollowingObject)); // +0xE0
+	}
+	return result;
+}
+
+void BuildingLightClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	ObjectClass::Pack_Image(image);
+	std::memcpy(image + 0xB0, &Speed, sizeof Speed);
+	Put32(image, 0xB8, static_cast<unsigned>(Origin.X));
+	Put32(image, 0xBC, static_cast<unsigned>(Origin.Y));
+	Put32(image, 0xC0, static_cast<unsigned>(Origin.Z));
+	Put32(image, 0xC4, static_cast<unsigned>(Destination.X));
+	Put32(image, 0xC8, static_cast<unsigned>(Destination.Y));
+	Put32(image, 0xCC, static_cast<unsigned>(Destination.Z));
+	std::memcpy(image + 0xD0, &Acceleration, sizeof Acceleration);
+	image[0xD8] = Direction ? 1 : 0;
+	Put32(image, 0xDC, static_cast<unsigned>(BehaviourMode));
+	Put32(image, 0xE0, IdOf(FollowingObject));
+	Put32(image, 0xE4, IdOf(OwnerObject));
+}
+
+void BuildingLightClass::Unpack_Image(unsigned char const * image)
+{
+	using namespace TriggerImage;
+	ObjectClass::Unpack_Image(image);
+	std::memcpy(&Speed, image + 0xB0, sizeof Speed);
+	Origin = CoordStruct{static_cast<int>(Get32(image, 0xB8)), static_cast<int>(Get32(image, 0xBC)),
+		static_cast<int>(Get32(image, 0xC0))};
+	Destination = CoordStruct{static_cast<int>(Get32(image, 0xC4)), static_cast<int>(Get32(image, 0xC8)),
+		static_cast<int>(Get32(image, 0xCC))};
+	std::memcpy(&Acceleration, image + 0xD0, sizeof Acceleration);
+	Direction = image[0xD8] != 0;
+	BehaviourMode = static_cast<SpotlightBehaviour>(Get32(image, 0xDC));
+	FollowingObject = FromId<ObjectClass>(Get32(image, 0xE0)); // an id until swizzled
+	OwnerObject = FromId<TechnoClass>(Get32(image, 0xE4));
+}

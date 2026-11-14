@@ -12,7 +12,6 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_lower.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -115,7 +114,7 @@ int FootClass::Mission_AreaGuard()
 		return 1;
 	}
 
-	int range = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(Seam::TechnoClass_GetGuardRange(this, 1)), 1.1)); // slot 199, 0x707E60; 0x7E9258
+	int range = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(GetGuardRange(1)), 1.1)); // slot 199, 0x707E60; 0x7E9258
 	if (ArchiveTarget != nullptr) {
 		if ((ArchiveTarget->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) { // +0x14
 			range = RulesClass::Instance->GuardModeStray; // +0x1724

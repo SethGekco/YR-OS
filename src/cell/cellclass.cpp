@@ -3261,3 +3261,34 @@ bool CellClass::IsSpotFree(int spot, bool alt) const
 	unsigned const flags = alt ? AltOccupationFlags : OccupationFlags; // +0x128, +0x124
 	return (static_cast<unsigned char>(flags) & bit) == 0;
 }
+
+#include "platform/com.h"
+
+#include <cstdint>
+
+// gamemd 0x483C10 CellClass::Save(IStream *, int)
+long CellClass::Save(IStream * stream, int clearDirty)
+{
+	long result = Internal_Save(stream, clearDirty); // 0x410320
+	if (static_cast<int>(result) < 0) {
+		return result;
+	}
+	if (FoggedObjects != nullptr) { // +0x28
+		int count = FoggedObjects->Count; // +0x10
+		result = stream->Write(&count, 4, nullptr); // slot +0x10
+		if (static_cast<int>(result) < 0) {
+			return result;
+		}
+		// The count as it was written (the stack copy).
+		for (int i = 0; i < count; ++i) {
+			// Each pointer as the four bytes a saved game holds (the low
+			// 32 bits of the address).
+			std::uint32_t const id = static_cast<std::uint32_t>(
+				reinterpret_cast<std::uintptr_t>(FoggedObjects->Items[i])); // +0x04
+			if (static_cast<int>(stream->Write(&id, 4, nullptr)) < 0) {
+				break;
+			}
+		}
+	}
+	return 0;
+}

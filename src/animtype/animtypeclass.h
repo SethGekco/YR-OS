@@ -3,13 +3,72 @@
 #include "object/objectclass.h"
 #include "types/objecttypeclass.h"
 
+class OverlayTypeClass;
+class WarheadTypeClass;
+struct IStream; // platform/com.h
+
 // An animation type from artmd.ini (YRpp AnimTypeClass.h): an
-// ObjectTypeClass followed by the animation keys. Only the type array
-// lookup is converted so far; the INI constructor is not (MERGE), the
-// default constructor is the loading path (see AbstractTypeClass()).
+// ObjectTypeClass followed by the animation keys. The default constructor
+// is the loading path (see AbstractTypeClass()); the INI constructor is
+// the named one.
 class AnimTypeClass : public ObjectTypeClass
 {
 public:
+	// The loading path (see AbstractTypeClass()): no registration, the
+	// header's defaults.
+	AnimTypeClass() = default;
+
+	// A type named `id` (ObjectTypeClass's constructor), with the
+	// executable's starting values (they differ from the header's
+	// defaults, which the loading path and the tests keep): Rate 1,
+	// MakeInfantry, Report and StopSound -1, Elasticity 0.8 (as a float),
+	// MinZVel and the Z speed above it 3.5, MaxXYVel 15, the Air layer,
+	// ShouldUseCellDrawer and ShouldFogRemove set; a logic type
+	// (IsLogic), radar-invisible, neither selectable nor a legal target,
+	// insignificant, immune, no cell content. It gets an id
+	// (Create_ID), is appended to Array and to the invalid-type
+	// notification list, and ArrayIndex becomes its place in Array.
+	explicit AnimTypeClass(char const * id);
+
+	// Slot 8 (+0x20): the type leaves the invalid-type notification list
+	// and Array (the first entry that is this type each; nothing for a
+	// type that never was in them), then ObjectTypeClass's destructor.
+	~AnimTypeClass() override;
+
+	// YRpp's name: the type named `name` (case-insensitive), or a new one
+	// of that name (the INI constructor) when Array has none; null for
+	// "<none>" and "none" (any case) and when the allocation fails.
+	static AnimTypeClass * FindOrAllocate(char const * name);
+
+	// Slot 6 (+0x18): ObjectTypeClass's Save; any success is answered 0
+	// (S_OK), a failure as it is.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 5 (+0x14), IPersistStream: ObjectTypeClass's Load, whose failure
+	// is answered; then the voxels (ObjectTypeClass::LoadVoxel) and the
+	// theater's picture (LoadTheaterImage) are fetched again and the seven
+	// type pointers (Next, ExpireAnim, TrailerAnim, BounceAnim, Spawns,
+	// Warhead, TiberiumSpawnType) go to the swizzle manager. Unless
+	// DemandLoad, a Theater type then fetches "<ID>.<the scenario
+	// theater's extension>" from the mixes as its picture, and a
+	// NewTheater one runs Load2DArt (slot 40) for the scenario's theater.
+	// 0 after that.
+	long Load(IStream * stream) override;
+
+	// Slot 24 (+0x60): the art of `theater`, unless it is the one already
+	// loaded (Theater::LastTheater) outside ArmageddonMode. A Theater type
+	// that is not DemandLoad frees a picture of its own, and fetches
+	// "<ID>.<the theater's extension>" from the mixes; any other
+	// NewTheater type runs Load2DArt (slot 40).
+	void LoadTheaterSpecificArt(int theater) override;
+
+	// Not game functions: ObjectTypeClass's saved-game image (see
+	// AbstractClass::Pack_Image) with the animation fields (+0x294 ..
+	// +0x374) at their offsets, the pointers as their four bytes.
+	// Unpack_Image takes them back (the pointers as ids until swizzled).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// gamemd 0x428E50 AnimTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::AnimType; }
 
@@ -74,9 +133,10 @@ public:
 	// -1 (unmeasured).
 	virtual void Load2DArt(int theater);
 
-	// Names from YRpp's AnimTypeClass.h; the defaults are the ones the
-	// unconverted INI constructor (0x427530) stores where converted code
-	// depends on them (-1 for "none").
+	// Names from YRpp's AnimTypeClass.h. The defaults are the loading
+	// path's (and the tests'): the INI constructor's values where converted
+	// code depends on them (-1 for "none"), zero elsewhere; the INI
+	// constructor (0x427530) stores its own.
 	int ArrayIndex = -1;             // +0x294
 	int MiddleFrameIndex = 0;        // +0x298  the frame at which the animation does its damage and marks (AnimClass::Middle)
 	int MiddleFrameWidth = 0;        // +0x29C  that frame's width and height; -1 until AnimClass::Middle measures them
@@ -99,26 +159,44 @@ public:
 	int RandomRateMin = 0;           // +0x2E4  YRpp: RandomRate (a RandomStruct)
 	int RandomRateMax = 0;           // +0x2E8
 	int Translucency = 0;            // +0x2EC
+	AnimTypeClass * Spawns = nullptr; // +0x2F0
+	int SpawnCount = 0;              // +0x2F4
 	int Report = -1;                 // +0x2F8  the sound it starts with (VocClass index)
 	int StopSound = -1;              // +0x2FC  the sound it ends with
+	AnimTypeClass * BounceAnim = nullptr;  // +0x300
+	AnimTypeClass * ExpireAnim = nullptr;  // +0x304
+	AnimTypeClass * TrailerAnim = nullptr; // +0x308
+	int TrailerSeperation = 0;       // +0x30C  YRpp's spelling (the INI key's)
 	double Elasticity = 0.0;         // +0x310
 	double MinZVel = 0.0;            // +0x318
 	double unknown_double_320 = 0.0; // +0x320  YRpp's name; (?) the highest starting Z speed of a Bouncer
 	double MaxXYVel = 0.0;           // +0x328
+	WarheadTypeClass * Warhead = nullptr;  // +0x330
+	int DamageRadius = 0;            // +0x334
+	OverlayTypeClass * TiberiumSpawnType = nullptr; // +0x338
+	int TiberiumSpreadRadius = 0;    // +0x33C
 	int YSortAdjust = 0;             // +0x340
+	int YDrawOffset = 0;             // +0x344
 	int ZAdjust = 0;                 // +0x348
+	int MakeInfantry = -1;           // +0x34C  an index into the rules' AnimToInfantry, -1 for none
 	int RunningFrames = 0;           // +0x350  YRpp's name: a burning infantry's running frames (ObjectClass::Update)
 	bool IsFlamingGuy = false;       // +0x354  YRpp's name: a burning infantry, which runs on after landing
 	bool IsVeins = false;            // +0x355
 	bool IsMeteor = false;           // +0x356
 	bool TiberiumChainReaction = false; // +0x357
+	bool IsTiberium = false;         // +0x358
+	bool HideIfNoOre = false;        // +0x359
 	bool Bouncer = false;            // +0x35A
 	bool Tiled = false;              // +0x35B
 	bool ShouldUseCellDrawer = false; // +0x35C  YRpp's name: drawn with the palette and light of the cell (or building) it stands on
+	bool UseNormalLight = false;     // +0x35D
 	bool DemandLoad = false;         // +0x35E  the picture is loaded on the first GetImage (YRpp: not read from the INI)
 	bool FreeLoad = false;           // +0x35F  YRpp's name: a picture loaded on demand is freed with its animation (not read from the INI)
+	bool IsAnimatedTiberium = false; // +0x360
+	bool AltPalette = false;         // +0x361
 	bool Normalized = false;         // +0x362
 	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn
+	bool DoubleThick = false;        // +0x368
 	bool Flat = false;               // +0x369
 	bool Translucent = false;        // +0x36A
 	bool Scorch = false;             // +0x36B
@@ -129,6 +207,8 @@ public:
 	bool PingPong = false;           // +0x370
 	bool Reverse = false;            // +0x371
 	bool Shadow = false;             // +0x372
+	bool PsiWarning = false;         // +0x373
+	bool ShouldFogRemove = false;    // +0x374
 
 	// The index in AnimTypeClass::Array of the type with this ID
 	// (case-insensitive), or -1 (also for a null ID).
@@ -139,9 +219,12 @@ public:
 	// the name "<none>" and for a name no type has. Named by behavior.
 	static int FindIndexUnlessNone(char const * id);
 
-	// All animation types: Items and Count of the
-	// DynamicVectorClass<AnimTypeClass*> at 0x8B4150 (MERGE when the vector
-	// itself exists).
-	static AnimTypeClass ** ArrayItems; // 0x8B4154
-	static int ArrayCount;              // 0x8B4160
+	// All animation types: the DynamicVectorClass<AnimTypeClass*> at
+	// 0x8B4150, which the INI constructor appends to.
+	static DynamicVectorClass<AnimTypeClass *> Array; // 0x8B4150
+
+	// Its Items and Count, as references (the converted code and the tests
+	// that came before the vector name them).
+	static AnimTypeClass **& ArrayItems; // 0x8B4154
+	static int & ArrayCount;             // 0x8B4160
 };

@@ -2,8 +2,9 @@
 // A projectile's drawing, BulletClass::DrawIt (wave 14a, vehicle range), on
 // the wave 10a world: nothing for an Inviso type, one waiting for its
 // follow-up animation or one without an image; a voxel body turned to its
-// velocity's facings and handed to the pending DrawVoxel (0x46B0C0); a
-// shape with its shadow, through the palette its type picks.
+// velocity's facings and drawn by DrawVoxel (0x46B0C0, converted in wave
+// 14b: the section it queues and the blit are read back); a shape with its
+// shadow, through the palette its type picks.
 //
 // Expected values by hand from the disassembly. CC_Draw_Shape (0x4AED70)
 // is converted and draws for real: the spy screen, palettes and sprite of
@@ -14,16 +15,18 @@
 // functions from the angles worked out by hand (the facing and its turn).
 #include "w12n_common.h"
 #include "w12u_shapespy.h"
+#include "w14l_voxelbody.h"
 
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "convert/colorscheme.h"
+#include "drawing/drawing.h"
 #include "game/initialvalues.h"
 #include "graphics/matrix3dmath.h"
+#include "graphics/voxeldraw.h"
 #include "house/houseclass.h"
 #include "lighting/lightsourceclass.h"
 #include "particle/particleclass.h"
-#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "ui/shapebuttonclass.h"
@@ -43,32 +46,6 @@ struct Round : TypedFakeBullet
 	int GetHeight() const override { return this->ObjectClass::GetHeight(); }
 };
 
-// What DrawVoxel (0x46B0C0) was handed.
-struct VoxelCall
-{
-	BulletClass const * Self;
-	VoxelStruct const * Voxel;
-	Matrix3D Matrix;
-	Point2D const * Location;
-	RectangleStruct const * Bounds;
-	unsigned Frame;
-	unsigned Flags;
-	int Brightness;
-};
-std::vector<VoxelCall> voxels;
-
-bool Equal(Matrix3D const & a, Matrix3D const & b)
-{
-	for (int row = 0; row < 3; ++row) {
-		for (int column = 0; column < 4; ++column) {
-			if (a.row[row][column] != b.row[row][column]) {
-				return false;
-			}
-		}
-	}
-	return true;
-}
-
 // The view times a turn about Z by `heading`, then about Y by `pitch`.
 Matrix3D Turned(float heading, float pitch)
 {
@@ -82,67 +59,105 @@ Matrix3D Turned(float heading, float pitch)
 	return result;
 }
 
+bool Same(Vector3D<float> const & a, Vector3D<float> const & b)
+{
+	return a.X == b.X && a.Y == b.Y && a.Z == b.Z;
+}
+
+// The section the voxel library queues for the body under `matrix` (the
+// motion transform and the view transform being the identity here).
+VoxelDraw::SectionEntry Queued(W14l::VoxelBody & body, Matrix3D const & matrix)
+{
+	VoxelDraw::Begin();
+	VoxelDraw::AddSection(&body.lib, 0, 0, &matrix);
+	return VoxelDraw::Sections[0];
+}
+
+bool SameSection(VoxelDraw::SectionEntry const & a, VoxelDraw::SectionEntry const & b)
+{
+	for (int c = 0; c < 8; ++c) {
+		if (!Same(a.Corners[c], b.Corners[c])) {
+			return false;
+		}
+	}
+	return a.Voxel == b.Voxel && Same(a.Min, b.Min) && Same(a.Max, b.Max);
+}
+
 void TestVoxel()
 {
 	world->Reset();
 	Matrix3D const savedView = VoxelDefaultMatrix;
+	Matrix3D const savedTransform = Drawing::VoxelTransformMatrix;
 	// A view that is not the identity: every product shows.
 	for (int row = 0; row < 3; ++row) {
 		for (int column = 0; column < 4; ++column) {
 			VoxelDefaultMatrix.row[row][column] = static_cast<float>(row * 4 + column + 1) * 0.25f;
 		}
 	}
-	BulletTypeClass & type = *new BulletTypeClass;
-	type.Voxel = true;
-	Round bullet;
-	Place(bullet, Centre(5, 5, 300));
-	bullet.Type = &type;
-	Point2D const where{40, 50};
-	RectangleStruct const view{0, 0, 640, 400};
+	Matrix3D_MakeIdentity(&Drawing::VoxelTransformMatrix);
+	{
+		ShapeSpy::Spy spy;
+		ShapeSpy::Palette palette;
+		ColorScheme * const scheme = new ColorScheme; // stays in Array, never freed
+		scheme->LightConvert = palette.Get();
+		// Two motion frames, the second moved: DrawIt draws frame 0.
+		W14l::VoxelBody body(2);
+		body.transforms[1].row[0][3] = 8.0f;
+		BulletTypeClass & type = *new BulletTypeClass;
+		type.Voxel = true;
+		type.MainVoxel = body.Get();
+		type.Color = ColorScheme::Array.Count - 1;
+		Round bullet;
+		Place(bullet, Centre(5, 5, 300));
+		bullet.Type = &type;
+		Point2D const where{400, 300};
+		RectangleStruct const view{0, 0, ShapeSpy::Spy::Width, ShapeSpy::Spy::Height};
 
-	// East along X: the heading's word is (0 - pi / 2) * -10430.06 =
-	// 16383, facing ((16383 >> 10) + 1) >> 1 = 8, no turn; level, the
-	// pitch the same. The turns are 0 * -pi / 16 = -0.
-	voxels.clear();
-	bullet.Velocity = Vector3D<double>{1.0, 0.0, 0.0};
-	bullet.DrawIt(&where, &view);
-	CheckIs("voxel: one body drawn", static_cast<long long>(voxels.size()), 1);
-	if (voxels.size() == 1) {
-		VoxelCall const & call = voxels[0];
-		Check("voxel: the type's body, at the place, within the bounds", call.Self == &bullet
-			&& call.Voxel == &type.MainVoxel && call.Location == &where && call.Bounds == &view);
-		Check("voxel: frame 0, flags 0x800, brightness 1000", call.Frame == 0 && call.Flags == 0x800
-			&& call.Brightness == 1000);
-		Check("voxel, east: the view unturned", Equal(call.Matrix, VoxelDefaultMatrix));
-		Check("voxel, east: as built", Equal(call.Matrix, Turned(-0.0f, 0.0f)));
+		// East along X: the heading's word is (0 - pi / 2) * -10430.06 =
+		// 16383, facing ((16383 >> 10) + 1) >> 1 = 8, no turn; level, the
+		// pitch the same. The turns are 0 * -pi / 16 = -0.
+		bullet.Velocity = Vector3D<double>{1.0, 0.0, 0.0};
+		bullet.DrawIt(&where, &view);
+		VoxelDraw::SectionEntry const east = VoxelDraw::Sections[0];
+		std::vector<ShapeSpy::Drawn> draws = spy.Draws();
+		Check("voxel: one section of the type's body, frame 0, the view unturned", VoxelDraw::SectionCount == 1
+			&& SameSection(east, Queued(body, VoxelDefaultMatrix)));
+		Check("voxel, east: as built", SameSection(east, Queued(body, Turned(-0.0f, 0.0f))));
+		Check("voxel: drawn onto the screen through the type's scheme", !draws.empty()
+			&& draws[0].Target == &spy.Screen && draws[0].Convert == palette.Get());
+		Check("voxel: flags 0x800, brightness 1000", !draws.empty() && draws[0].Entry == palette.EntryFor(0x800)
+			&& draws[0].Brightness == 1000);
+
+		// Along -Y: atan2(1, 0) = pi / 2, the word 0, facing 0: a turn of
+		// -8 * -pi / 16 = pi / 2, chopped to a float (0x3FC90FDA).
+		bullet.Velocity = Vector3D<double>{0.0, -1.0, 0.0};
+		bullet.DrawIt(&where, &view);
+		VoxelDraw::SectionEntry const south = VoxelDraw::Sections[0];
+		Check("voxel, along -Y: a quarter turn about Z", SameSection(south, Queued(body, Turned(0x1.921fb4p+0f, 0.0f))));
+
+		// Up at 45 degrees: the pitch's word (pi / 4 - pi / 2) * -10430.06 =
+		// 8191, facing ((8191 >> 10) + 1) >> 1 = 4: -4 * -pi / 16 = pi / 4,
+		// negated (0xBF490FDA).
+		bullet.Velocity = Vector3D<double>{1.0, 0.0, 1.0};
+		bullet.DrawIt(&where, &view);
+		VoxelDraw::SectionEntry const up = VoxelDraw::Sections[0];
+		Check("voxel, climbing: an eighth turn about Y, negated",
+			SameSection(up, Queued(body, Turned(-0.0f, -0x1.921fb4p-1f))));
+
+		// Inviso, or waiting for its follow-up animation: nothing.
+		spy.Clear();
+		VoxelDraw::SectionCount = 0;
+		type.Inviso = true;
+		bullet.DrawIt(&where, &view);
+		type.Inviso = false;
+		bullet.SpawnNextAnim = true;
+		bullet.DrawIt(&where, &view);
+		bullet.SpawnNextAnim = false;
+		Check("voxel: nothing for Inviso or a waiting projectile", VoxelDraw::SectionCount == 0 && spy.Count() == 0);
+		type.MainVoxel = VoxelStruct{};
+		scheme->LightConvert = nullptr;
 	}
-
-	// Along -Y: atan2(1, 0) = pi / 2, the word 0, facing 0: a turn of
-	// -8 * -pi / 16 = pi / 2, chopped to a float (0x3FC90FDA).
-	voxels.clear();
-	bullet.Velocity = Vector3D<double>{0.0, -1.0, 0.0};
-	bullet.DrawIt(&where, &view);
-	Check("voxel, along -Y: a quarter turn about Z", voxels.size() == 1
-		&& Equal(voxels[0].Matrix, Turned(0x1.921fb4p+0f, 0.0f)));
-
-	// Up at 45 degrees: the pitch's word (pi / 4 - pi / 2) * -10430.06 =
-	// 8191, facing ((8191 >> 10) + 1) >> 1 = 4: -4 * -pi / 16 = pi / 4,
-	// negated (0xBF490FDA).
-	voxels.clear();
-	bullet.Velocity = Vector3D<double>{1.0, 0.0, 1.0};
-	bullet.DrawIt(&where, &view);
-	Check("voxel, climbing: an eighth turn about Y, negated", voxels.size() == 1
-		&& Equal(voxels[0].Matrix, Turned(-0.0f, -0x1.921fb4p-1f)));
-
-	// Inviso, or waiting for its follow-up animation: nothing.
-	voxels.clear();
-	type.Inviso = true;
-	bullet.DrawIt(&where, &view);
-	type.Inviso = false;
-	bullet.SpawnNextAnim = true;
-	bullet.DrawIt(&where, &view);
-	bullet.SpawnNextAnim = false;
-	Check("voxel: nothing for Inviso or a waiting projectile", voxels.empty());
+	Drawing::VoxelTransformMatrix = savedTransform;
 	VoxelDefaultMatrix = savedView;
 }
 
@@ -313,10 +328,6 @@ int main()
 	static World theWorld;
 	world = &theWorld;
 	LightSourceClass::LightingEnabled = false;
-	Pending::Handler draw(0x46B0C0, [](BulletClass const * self, VoxelStruct const * voxel, Matrix3D const * matrix,
-		Point2D const * location, RectangleStruct const * bounds, unsigned frame, unsigned flags, int brightness) {
-		voxels.push_back(VoxelCall{self, voxel, *matrix, location, bounds, frame, flags, brightness});
-	});
 	TestVoxel();
 	TestShape();
 	if (failures != 0) {

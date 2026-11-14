@@ -104,8 +104,17 @@ void Focus()
 		seen.push_back(reinterpret_cast<std::uintptr_t>(window) + 1000);
 		return 1;
 	};
+	// The message pump (0x5D4D50, converted in wave 14b) runs only with a
+	// window; each run peeks once (0x53E770, answered: no message), which
+	// `pumps` counts (a removing read would count 100).
 	int pumps = 0;
-	Pending::Handler pump(0x5D4D50, [&pumps]() { ++pumps; });
+	void * const pumpWindow = Game::hWnd;
+	Game::hWnd = Handle(0x77);
+	int const pumpRuns = MessagePumpCount;
+	Pending::Handler pump(0x53E770, [&pumps](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		pumps += remove == 0 ? 1 : 100;
+		return 0;
+	});
 	InputManagerClass input;
 	input.field_314 = 3;
 	input.field_318 = 7;
@@ -118,7 +127,8 @@ void Focus()
 	InputManagerClass::Instance = nullptr;
 	seen.clear();
 	UI::FocusOnWindow(Handle(0x66));
-	Check("focus without input", seen.size() == 3 && pumps == 2);
+	Check("focus without input", seen.size() == 3 && pumps == 2 && MessagePumpCount == pumpRuns + 2);
+	Game::hWnd = pumpWindow;
 	Platform::ShowWindowHandler = nullptr;
 	Platform::ForegroundWindowHandler = nullptr;
 }

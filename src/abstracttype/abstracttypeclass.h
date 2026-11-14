@@ -69,6 +69,15 @@ public:
 	// or the empty string for an empty label. Nothing else changes.
 	void ConstructNoInit();
 
+	// Not game functions: AbstractClass's saved-game image extended by
+	// the names at their offsets: the ID (+0x24), the UI name's label
+	// (+0x3D), the UI name pointer's low 32 bits (+0x60) and the display
+	// name (+0x64). Unpack_Image takes the three names back and leaves
+	// UIName alone: the loading constructor (ConstructNoInit) resolves it
+	// from the label, as the executable's does over the pointer it read.
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// Twenty-four characters of INI section name; a full-length ID has its
 	// terminator in the byte at +0x3C (YRpp: zero_3C), declared here as the
 	// array's last element so the ID is always a C string.

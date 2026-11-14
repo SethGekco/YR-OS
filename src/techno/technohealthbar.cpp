@@ -2,17 +2,26 @@
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "capture/capturemanagerclass.h"
+#include "drawing/drawing.h"
 #include "drawing/shapedraw.h"
+#include "game/globals.h"
 #include "graphics/pipshapes.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "housetype/housetypeclass.h"
+#include "infantry/infantryclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "pending/seams_upper.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/pending.h"
+#include "spawn/spawnmanagerclass.h"
 #include "tactical/tacticalclass.h"
 #include "types/technotypeclass.h"
 #include "ui/shapebuttonclass.h"
+
+#include <vector>
 
 namespace {
 
@@ -154,10 +163,319 @@ void TechnoClass::DrawHealthBar(Point2D const * location, RectangleStruct const 
 	}
 }
 
-// pending 0x709A90 TechnoClass::DrawPipScalePips(Point2D *, Point2D *, RectangleStruct *) const
+namespace {
+
+// InfantryTypeClass +0xE00 (YRpp OccupyPip) is the middle range's field
+// and is not declared yet: while it is not, an occupant shows frame 0.
+// MERGE: the read becomes direct once it is.
+template<class Type>
+int OccupyPipOf(Type const * type)
+{
+	if constexpr (requires { type->OccupyPip; }) {
+		return type->OccupyPip;
+	} else {
+		(void)type;
+		return 0;
+	}
+}
+
+// The pips are drawn as the health bar's (DSurface::Temp, PALETTE_PAL,
+// flag 0x600 unless given, full brightness).
+void DrawScalePip(SHPStruct * shape, int frame, Point2D const & where, RectangleStruct const * bounds,
+	unsigned flags = 0x600)
+{
+	CC_Draw_Shape(DSurface::Temp, ShapeButtonClass::PalettePal, shape, frame, &where, bounds, flags, nullptr, 0, 0,
+		1000, 0, nullptr, 0, 0, 0); // 0x4AED70; 0x887314, 0x87F6C4
+}
+
+// One passenger's pips in the cargo row from `index` down: an infantry or
+// a vehicle fills Size - 1 places with frame 3 below its own pip.
+// Deliberate change: the original writes the row without bounds (a
+// passenger list larger than the type's pips wrote before the block);
+// here a place outside the row is not written.
+void FillCargoPip(std::vector<int> & row, int & index, int pip, double size)
+{
+	int const extra = FPU::Ftol(FPU::Chop_Subtract(size, 1.0)); // 0x7E1718; 0x7C5F00
+	auto put = [&](int at, int value) {
+		if (at >= 0 && at < static_cast<int>(row.size())) {
+			row[static_cast<std::size_t>(at)] = value;
+		}
+	};
+	for (int i = 0; i < extra; ++i) {
+		put(index, 3);
+		--index;
+	}
+	put(index, pip);
+}
+
+} // namespace
+
+// gamemd 0x709A90 TechnoClass::DrawPipScalePips(Point2D *, Point2D *, RectangleStruct *) const
 void TechnoClass::DrawPipScalePips(Point2D const * location, Point2D const * original, RectangleStruct const * bounds) const
 {
-	Pending::Call<void>(0x709A90, this, location, original, bounds);
+	// A building's pips run from (X + 6, Y - 1) four right and two down
+	// each; anything else's from (X - 5, Y) four right in a row, in
+	// PIPS2.SHP; an infantry's start 11 further right. The type is asked
+	// three times (slot 34) and not used.
+	int stepX = 4;
+	int stepY = 2;
+	int x = location->X + 6;
+	int y = location->Y - 1;
+	GetType();
+	SHPStruct * shape = FileSystem::PIPS_SHP; // 0xAC147C
+	GetType();
+	SHPStruct * const healShape = FileSystem::PIPS_SHP;
+	GetType();
+	SHPStruct * const ammoShape = FileSystem::PIPS2_SHP; // 0xAC1480
+	bool const isBuilding = WhatAmI() == AbstractType::Building; // slot 11
+	if (!isBuilding) {
+		y = location->Y;
+		x = location->X - 5;
+		stepY = 0;
+		stepX = 4;
+		shape = ammoShape;
+	}
+	if (WhatAmI() == AbstractType::Infantry) {
+		x += 11;
+	}
+	if (isBuilding && GetTechnoType()->PipScale == 2) { // slot 33; +0x3D4 (Tiberium)
+		return;
+	}
+
+	// The spawns: docked ones frame 1, the others frame 0.
+	int const spawns = GetTechnoType()->SpawnsNumber; // +0xD5C
+	if (spawns > 0) {
+		// The original asks the manager (+0x2D0) unchecked; none counts
+		// as none docked here.
+		int const docked = SpawnManager != nullptr ? SpawnManager->CountDockedSpawns() : 0; // 0x6B7D50
+		for (int i = 0; i < spawns; ++i) {
+			DrawScalePip(shape, i < docked ? 1 : 0, Point2D{x + i * stepX, y + i * stepY}, bounds);
+		}
+	}
+
+	// A building's occupants: the occupant's OccupyPip, frame 6 for an
+	// empty place.
+	if (isBuilding) {
+		BuildingClass const * const building = static_cast<BuildingClass const *>(this);
+		int const places = building->Type->MaxNumberOccupants; // +0x520, +0x1580
+		int const occupants = GetOccupantCount(); // slot 258
+		if (building->Type->ShowOccupantPips && places > 0) { // +0x1584
+			for (int i = 0; i < places; ++i) {
+				int frame = 6;
+				if (i < occupants && building->Occupants.Items[i] != nullptr) { // +0x688
+					frame = OccupyPipOf(building->Occupants.Items[i]->Type); // +0x6C0, +0xE00
+				}
+				DrawScalePip(shape, frame, Point2D{x + i * stepX, y + i * stepY}, bounds);
+			}
+		}
+	}
+
+	if (GetTechnoType()->Passengers > 0) { // +0x5E0
+		// The cargo row: one place per pip (type slot 29), 0 each.
+		int const places = GetType()->GetPipMax();
+		GetTechnoType();
+		std::vector<int> row(places > 0 ? static_cast<std::size_t>(places) : 0, 0); // 0x7C8E17
+		int const count = Passengers.NumPassengers; // +0x114
+		int index = Passengers.GetTotalSize() - 1; // 0x473460
+		BuildingClass const * const absorber = isBuilding && WhatAmI() == AbstractType::Building
+			? static_cast<BuildingClass const *>(this) : nullptr;
+		if (absorber != nullptr && absorber->IsAbsorbAllowed()) { // 0x4598A0
+			// From the first place on: an infantry's Pip, 4 for a
+			// vehicle, 1 for anything else (bounded here as above).
+			FootClass const * passenger = Passengers.GetFirstPassenger(); // 0x473450
+			for (int i = 0; i < count && passenger != nullptr; ++i) {
+				int pip = 1;
+				if (passenger->WhatAmI() == AbstractType::Infantry) {
+					pip = static_cast<InfantryClass const *>(passenger)->Type->Pip; // +0x6C0, +0xDFC
+				} else if (passenger->WhatAmI() == AbstractType::Unit) {
+					pip = 4;
+				}
+				if (i < places) {
+					row[static_cast<std::size_t>(i)] = pip;
+				}
+				passenger = static_cast<FootClass const *>(passenger->NextObject); // +0x30
+			}
+		} else {
+			if (index >= places) {
+				// More cargo than places: nothing more is drawn.
+				return; // the row freed (0x7C8B3D)
+			}
+			// From the last occupied place back: an infantry's Pip below
+			// its extra places, 5 for a vehicle, 1 for anything else.
+			FootClass const * passenger = Passengers.GetFirstPassenger();
+			for (int i = 0; i < count && passenger != nullptr; ++i) {
+				if (passenger->WhatAmI() == AbstractType::Infantry) {
+					double const size = passenger->GetTechnoType()->Size; // slot 33; +0x380
+					FillCargoPip(row, index, static_cast<InfantryClass const *>(passenger)->Type->Pip, size);
+				} else if (passenger->WhatAmI() == AbstractType::Unit) {
+					FillCargoPip(row, index, 5, passenger->GetTechnoType()->Size);
+				} else if (index >= 0 && index < places) {
+					row[static_cast<std::size_t>(index)] = 1;
+				}
+				passenger = static_cast<FootClass const *>(passenger->NextObject);
+				--index;
+			}
+		}
+		// A Gunner type's first place is drawn at the start, the rest two
+		// steps further on.
+		int first = 0;
+		int offsetX = 0;
+		int offsetY = 0;
+		if (GetTechnoType()->Gunner) { // +0x805
+			DrawScalePip(shape, row.empty() ? 0 : row[0], Point2D{x, y}, bounds);
+			first = 1;
+			offsetX = stepX * 2;
+			offsetY = stepY * 2;
+		}
+		for (int i = first; i < places; ++i) {
+			DrawScalePip(shape, row[static_cast<std::size_t>(i)],
+				Point2D{x + offsetX + i * stepX, y + offsetY + i * stepY}, bounds);
+		}
+	} else {
+		int const filled = GetPipFillLevel(); // slot 174
+		int const pips = GetTechnoType()->GetPipMax(); // type slot 29
+		if (GetTechnoType()->PipScale == 5) { // MindControl
+			int i = 0;
+			for (; i < pips; ++i) {
+				DrawScalePip(shape, i < filled ? 1 : 0, Point2D{x + i * stepX, y + i * stepY}, bounds);
+			}
+			// One more for an overloading capture manager: frame 3 in its
+			// warning phase, 4 otherwise.
+			bool warning = false;
+			if (CaptureManager != nullptr && CaptureManager->IsOverloading(&warning)) { // +0x2BC; 0x4726C0
+				DrawScalePip(shape, warning ? 3 : 4, Point2D{x + i * stepX, y + i * stepY}, bounds);
+			}
+		}
+		if (GetTechnoType()->PipScale == 2) { // Tiberium
+			// The gems' share and the other three's, each of the pips
+			// rounded (0.5 added, then truncated); gems first (frame 5),
+			// then the rest (frame 2), then empty (0).
+			float const riparius = Tiberium.GetAmount(0); // +0x33C; 0x6C9680
+			float const vinifera = Tiberium.GetAmount(2);
+			float const aboreus = Tiberium.GetAmount(3);
+			float const cruentus = Tiberium.GetAmount(1);
+			double const most = static_cast<double>(pips);
+			double const others = FPU::Chop_Add(FPU::Chop_Add(aboreus, vinifera), riparius);
+			double const storage = static_cast<double>(GetTechnoType()->Storage); // +0x800
+			int otherPips = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Divide(others, storage), most), 0.5)); // 0x7E1738
+			double const gems = cruentus;
+			double const storage2 = static_cast<double>(GetTechnoType()->Storage);
+			int gemPips = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Divide(gems, storage2), most), 0.5));
+			for (int i = 0; i < pips; ++i) {
+				int frame = 0;
+				if (gemPips > 0) {
+					--gemPips;
+					frame = 5;
+				} else if (otherPips > 0) {
+					--otherPips;
+					frame = 2;
+				}
+				DrawScalePip(shape, frame, Point2D{x + i * stepX, y + i * stepY}, bounds);
+			}
+		} else if (GetTechnoType()->PipScale == 1) { // Ammo
+			// PIPS2.SHP 3 higher: without PipWrap one frame 13 per
+			// filled pip; with it PipWrap pips whose frame (15 plus the
+			// highest full row, 14 for none) shows how many rows of
+			// ammo are left.
+			int const wrap = GetTechnoType()->PipWrap; // +0x3E4
+			if (wrap == 0) {
+				int left = filled;
+				for (int i = 0; i < pips; ++i) {
+					if (left > 0) {
+						--left;
+						DrawScalePip(ammoShape, 13, Point2D{x + i * stepX, y - 3 + i * stepY}, bounds);
+					}
+				}
+			} else {
+				int const rows = pips / wrap; // idiv before the sign test
+				if (wrap > 0) {
+					for (int i = 0; i < wrap; ++i) {
+						int frame = 14;
+						for (int row = rows - 1; row >= 0; --row) {
+							if (row * wrap + i < Ammo) { // +0x2FC
+								frame = row + 15;
+								break;
+							}
+						}
+						DrawScalePip(ammoShape, frame, Point2D{x + i * stepX, y - 3 + i * stepY}, bounds);
+					}
+				}
+			}
+		}
+	}
+
+	// The self-heal sign: an infantry or Organic unit of an owner that
+	// heals infantry (frame 13), any other unit of one that heals units
+	// (frame 20); it flashes (flag 0x601) during the first 6 frames of the
+	// heal period while the object is hurt.
+	bool show = false;
+	bool flash = false;
+	int frame = 13;
+	if ((WhatAmI() == AbstractType::Infantry
+			|| (WhatAmI() == AbstractType::Unit && GetTechnoType()->Organic)) // +0xD97
+		&& Owner->HasInfantrySelfHeal()) { // +0x21C; 0x50D9C0
+		show = true;
+		if (Unsorted::CurrentFrame % RulesClass::Instance->SelfHealInfantryFrames <= 5 // 0xA8ED84; +0x30
+			&& Health < GetTechnoType()->Strength) { // +0x6C; +0xA0
+			flash = true;
+		}
+		frame = 13;
+	}
+	if (WhatAmI() == AbstractType::Unit && !GetTechnoType()->Organic && Owner->HasUnitsSelfHeal()) { // 0x50D9D0
+		show = true;
+		if (Unsorted::CurrentFrame % RulesClass::Instance->SelfHealUnitFrames <= 5 // +0x38
+			&& Health < GetTechnoType()->Strength) {
+			flash = true;
+		}
+		frame = 20;
+	}
+	int healX = 0;
+	int healY = 0;
+	if (WhatAmI() == AbstractType::Unit) {
+		healX = 38;
+		healY = -32;
+	} else if (WhatAmI() == AbstractType::Infantry) {
+		healX = 19;
+		healY = -35;
+	}
+	if (show) {
+		DrawScalePip(healShape, frame, Point2D{x + healX, y + healY}, bounds, flash ? 0x601 : 0x600);
+	}
+
+	if (WhatAmI() != AbstractType::Building) {
+		Point2D const extra{location->X - 10, location->Y + 10};
+		DrawExtraInfo(&extra, location, bounds); // slot 278
+	}
+	(void)original; // not read
+
+	// The group number (1 to 9, 0 for group 9) in a black box outlined in
+	// the owner's colour, 4 left of the location and 36 above it (39 for
+	// an infantry).
+	if (Group < 0 || Group >= 10) { // +0x214
+		return;
+	}
+	int number = Group + 1;
+	if (number == 10) {
+		number = 0;
+	}
+	int const lift = WhatAmI() != AbstractType::Infantry ? -36 : -39;
+	// swprintf(L"%d") (0x7CA564, 0x81B3D0) of the digit.
+	WideChar const text[2] = {static_cast<WideChar>(u'0' + number), 0};
+	Point2D const at{location->X - 4, location->Y + lift};
+	RectangleStruct dimensions;
+	Drawing::GetTextDimensions(&dimensions, text, at, 0x49, 2, -2); // 0x4A59E0
+	// Cut to the bounds (0x421B60 in line), one pixel wider to the left.
+	RectangleStruct box;
+	Drawing::Intersect(&box, dimensions, *bounds, nullptr, nullptr);
+	box.X -= 1;
+	box.Width += 1;
+	ColorStruct const & colour = Owner->Color; // +0x56F9
+	unsigned const color = Drawing::RGB_To_Int(colour.R, colour.G, colour.B);
+	Surface * const surface = DSurface::Temp;
+	surface->FillRect(box, 0);      // slot 5
+	surface->DrawRect(&box, color); // slot 22
+	Point2D printed;
+	Seam::sub_4A66D0(&printed, text, surface, bounds, &at, color, 0, 0x49, -1, true); // 0x4A66D0
 }
 
 // gamemd 0x70A990 TechnoClass::DrawVeterancyPips(Point2D *, RectangleStruct *) const

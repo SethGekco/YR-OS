@@ -689,3 +689,190 @@ unsigned char BitFont::GetCharacterWidth(WideChar character) const
 	unsigned char const * const glyph = GetCharacterBitmap(character);
 	return glyph == nullptr ? 0 : glyph[0];
 }
+
+#include "file/ccfileclass.h"
+
+#include <cstring>
+#include <new>
+
+// gamemd 0x433990 BitFont::LoadInternalData(const char*)
+BitFont::InternalData * BitFont::LoadInternalData(char const * fileName)
+{
+	// operator new(0x6C) (0x7C8E17) and the constructor (0x4739F0); the
+	// executable's test of the constructor's answer cannot fail here.
+	CCFileClass * const file = new (std::nothrow) CCFileClass(fileName);
+	if (file == nullptr) {
+		return nullptr;
+	}
+	InternalData * data = nullptr;
+	if (file->Exists(false) && file->Open(FileAccessMode::Read)) { // slots 5 and 7
+		// 0x24 bytes in the executable; the host's pointers are wider.
+		data = static_cast<InternalData *>(::operator new(sizeof(InternalData), std::nothrow));
+		if (data != nullptr) {
+			bool loaded = false;
+			std::memset(data, 0, sizeof(InternalData));
+			data->SymbolTable = static_cast<unsigned short *>(::operator new(0x20000, std::nothrow)); // +0x18
+			if (data->SymbolTable != nullptr) {
+				std::memset(data->SymbolTable, 0, 0x20000);
+				int header[7];
+				bool tableRead = false;
+				if (file->ReadBytes(header, 0x1C) == 0x1C) { // slot 9
+					if (header[0] == 0x546E6F66) { // "fonT"
+						data->FontHeight = header[3];     // +0x08
+						data->Lines = header[4];          // +0x0C
+						data->Stride = header[2];         // +0x04
+						data->FontWidth = header[1];      // +0x00
+						data->SymbolDataSize = header[6]; // +0x14
+						data->Count = header[5];          // +0x10
+						tableRead = file->ReadBytes(data->SymbolTable, 0x20000) == 0x20000;
+					} else if (header[0] == 0x744E6F46) { // "FoNt"
+						file->Seek(0, FileSeekMode::Set); // slot 10
+						int full[9];
+						if (file->ReadBytes(full, 0x24) == 0x24) {
+							data->Lines = full[4];          // +0x0C
+							data->Stride = full[2];         // +0x04
+							data->SymbolDataSize = full[6]; // +0x14
+							data->FontHeight = full[3];     // +0x08
+							data->FontWidth = full[1];      // +0x00
+							unsigned const ranges = static_cast<unsigned>(full[5]);
+							// The game's malloc (0x7C9430); the products wrap
+							// in 32 bits as the original's do.
+							int * const range = static_cast<int *>(std::malloc(ranges * 12));
+							if (range != nullptr) {
+								file->Seek(full[7], FileSeekMode::Set);
+								if (static_cast<unsigned>(file->ReadBytes(range, static_cast<int>(ranges * 12))) == ranges * 12) {
+									data->Count = 0;
+									for (unsigned i = 0; i < ranges; ++i) {
+										int const * const entry = range + i * 3;
+										// The glyph numbers run on in 16 bits from the
+										// first one plus 1; the characters are not
+										// checked against the table (signed compares).
+										unsigned short glyph = static_cast<unsigned short>(entry[0]);
+										for (int character = entry[1]; character <= entry[2]; ++character) {
+											++glyph;
+											data->SymbolTable[character] = glyph;
+											++data->Count;
+										}
+									}
+									std::free(range); // 0x7C93E8
+									file->Seek(full[8], FileSeekMode::Set);
+									tableRead = true;
+								}
+								// A short read keeps the ranges' block (a leak, as in
+								// the original).
+							}
+						}
+					}
+				}
+				if (tableRead) {
+					int const size = data->Count * data->SymbolDataSize;
+					data->ValidSymbolCount = 0; // +0x20
+					for (int i = 0; i < 0x10000; ++i) {
+						if (data->SymbolTable[i] != 0) {
+							++data->ValidSymbolCount;
+						}
+					}
+					data->Bitmaps = static_cast<unsigned char *>(::operator new(static_cast<unsigned>(size), std::nothrow)); // +0x1C
+					loaded = data->Bitmaps != nullptr && file->ReadBytes(data->Bitmaps, size) == size;
+				}
+			}
+			if (!loaded) {
+				if (data->SymbolTable != nullptr) {
+					::operator delete(data->SymbolTable); // 0x7C8B3D
+				}
+				if (data->Bitmaps != nullptr) {
+					::operator delete(data->Bitmaps);
+				}
+				::operator delete(data);
+				data = nullptr;
+			}
+		}
+	}
+	delete file; // slot 0, deleting
+	return data;
+}
+
+// gamemd 0x433C00 BitFont::FreeInternalData(BitFont::InternalData *) (?)
+void BitFont::FreeInternalData(InternalData * data)
+{
+	if (data->SymbolTable != nullptr) { // +0x18
+		::operator delete(data->SymbolTable); // 0x7C8B3D
+	}
+	if (data->Bitmaps != nullptr) { // +0x1C
+		::operator delete(data->Bitmaps);
+	}
+	::operator delete(data);
+}
+
+// gamemd 0x433C30 BitFont::LoadFont(const char*) (?)
+bool BitFont::LoadFont(char const * fileName)
+{
+	InternalData * const data = LoadInternalData(fileName); // 0x433990
+	InternalPTR = data; // +0x04
+	if (data == nullptr) {
+		return false;
+	}
+	GlyphRowBytes = data->Stride; // +0x18
+	LineHeight = data->Lines;     // +0x1C
+	MakeDefaultGlyph();           // 0x434700
+	return true;
+}
+
+// gamemd 0x433EF0 BitFont::GetSpacedTextWidth(const wchar_t*, int) (?)
+int BitFont::GetSpacedTextWidth(WideChar const * text, int maxWidth)
+{
+	// The width is written into the executable's own `maxWidth` slot.
+	int width = maxWidth;
+	if (Bool_40) { // +0x40
+		CharSpacing = 2; // +0x2C
+		GetTextDimension(text, &width, nullptr, maxWidth); // 0x433CF0
+		CharSpacing = 1;
+	} else {
+		GetTextDimension(text, &width, nullptr, maxWidth);
+	}
+	return width;
+}
+
+// gamemd 0x4340A0 BitFont::GetSpacedTextDimension(const wchar_t*, int*, int*, int) (?)
+bool BitFont::GetSpacedTextDimension(WideChar const * text, int * width, int * height, int maxWidth)
+{
+	if (Bool_40) { // +0x40
+		CharSpacing = 2; // +0x2C
+		bool const result = GetTextDimension(text, width, height, maxWidth); // 0x433CF0
+		CharSpacing = 1;
+		return result;
+	}
+	return GetTextDimension(text, width, height, maxWidth);
+}
+
+// gamemd 0x433880 BitFont::BitFont(const char*)
+BitFont::BitFont(char const * fileName)
+{
+	// The defaults (stored twice when there is no data); the vtable
+	// 0x7E3A78 has the deleting destructor alone.
+	auto defaults = [this] {
+		InternalPTR = nullptr;  // +0x04
+		Color = 0x7FFF;         // +0x24
+		DefaultColor2 = 0x3555; // +0x26
+		TabWidth = 0x40;        // +0x28
+		Bool_40 = true;         // +0x40
+		field_41 = true;        // +0x41
+		GlyphRowBytes = 1;      // +0x18
+		LineHeight = 1;         // +0x1C
+		field_20 = 0;           // +0x20
+		pGraphBuffer = nullptr; // +0x0C
+		DefaultGlyph = nullptr; // +0x08
+		Bounds = LTRBStruct{0, 0, 0, 0}; // SetRect (0x7E14B4)
+		CharSpacing = 1;        // +0x2C
+	};
+	defaults();
+	InternalData * const data = LoadInternalData(fileName); // 0x433990
+	InternalPTR = data;
+	if (data != nullptr) {
+		GlyphRowBytes = data->Stride; // +0x04
+		LineHeight = data->Lines;     // +0x0C
+		MakeDefaultGlyph();           // 0x434700
+		return;
+	}
+	defaults();
+}

@@ -130,3 +130,11 @@ long LayerClass::Load(IStream * stream)
 	}
 	return 0;
 }
+
+// gamemd 0x4AEB50 LayerClass::~LayerClass() (deleting)
+LayerClass::~LayerClass()
+{
+	// The executable puts back the vector's vtable (0x7E192C), frees Items
+	// when IsAllocated, clears IsAllocated and Capacity, and frees the
+	// object for the deleting call: VectorClass's destructor here.
+}

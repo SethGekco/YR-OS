@@ -85,3 +85,31 @@ void RadBeam::SetUnknown58(bool value)
 {
 	unknown_58 = value; // +0x58
 }
+
+// The vector functions the executable holds for RadBeam * (Array's
+// vtables): byte for byte the template bodies of runtime/vectorclass.h
+// (tools/vectors.py compared each normalized pseudocode with the
+// instantiation the template was converted from; ledger/vectors.tsv names
+// it).
+// gamemd 0x65A4A0 VectorClass<RadBeam *>::~VectorClass() (deleting)
+// gamemd 0x65A4F0 DynamicVectorClass<RadBeam *>::~DynamicVectorClass() (deleting)
+template VectorClass<RadBeam *>::~VectorClass();
+// gamemd 0x65A240 VectorClass<RadBeam *>::operator==(VectorClass<RadBeam *> const &) const
+template bool VectorClass<RadBeam *>::operator==(VectorClass<RadBeam *> const &) const;
+// gamemd 0x65A280 VectorClass<RadBeam *>::SetCapacity(int, RadBeam * *)
+template bool VectorClass<RadBeam *>::SetCapacity(int, RadBeam * *);
+// gamemd 0x65A3C0 DynamicVectorClass<RadBeam *>::SetCapacity(int, RadBeam * *)
+template bool DynamicVectorClass<RadBeam *>::SetCapacity(int, RadBeam * *);
+// gamemd 0x65A330 VectorClass<RadBeam *>::Clear()
+template void VectorClass<RadBeam *>::Clear();
+// gamemd 0x65A1E0 DynamicVectorClass<RadBeam *>::Clear()
+template void DynamicVectorClass<RadBeam *>::Clear();
+// gamemd 0x65A360 VectorClass<RadBeam *>::FindItemIndex(RadBeam * const &) const
+template int VectorClass<RadBeam *>::FindItemIndex(RadBeam * const &) const;
+// gamemd 0x65A470 DynamicVectorClass<RadBeam *>::FindItemIndex(RadBeam * const &) const
+template int DynamicVectorClass<RadBeam *>::FindItemIndex(RadBeam * const &) const;
+// gamemd 0x65A3A0 VectorClass<RadBeam *>::GetItemIndex(RadBeam * const *) const
+// gamemd 0x65A210 VectorClass<RadBeam *>::GetItemIndex(RadBeam * const *) const (the DynamicVectorClass vtable copy)
+template int VectorClass<RadBeam *>::GetItemIndex(RadBeam * const *) const;
+// gamemd 0x65A230 VectorClass<RadBeam *>::GetItem(int) const
+template RadBeam * VectorClass<RadBeam *>::GetItem(int) const;

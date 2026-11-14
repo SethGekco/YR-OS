@@ -24,8 +24,11 @@
 #include "ui/tooltipmanager.h"
 #include "unittype/unittypeclass.h"
 
+#include "movie/movie.h"
 #include "platform/wprintf.h"
 #include "power/powerclass.h"
+#include "radar/radarclass.h"
+#include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "text/stringtable.h"
 
@@ -651,10 +654,80 @@ void SidebarClass::FlashCameo(TechnoTypeClass * type, int frames)
 	unknown_53A0 = Unsorted::CurrentFrame + 1 + frames; // +0x53A0
 }
 
-// pending 0x6A7D70 SidebarClass::Activate(int)
+// gamemd 0x6A7D70 SidebarClass::Activate(int)
 bool SidebarClass::Activate(int control)
 {
-	return Pending::Call<bool>(0x6A7D70, this, control);
+	bool const old = IsSidebarActive; // +0x53A5
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	if ((Unsorted::RecordingFlag & 2) != 0 && mode != 0 && mode != 5) { // 0xA8D5F8
+		return old; // quirk kept: the old state, not whether it changed
+	}
+	if (control == -1) {
+		IsSidebarActive = !old;
+	} else {
+		IsSidebarActive = control == 1;
+	}
+	bool const changed = IsSidebarActive != old;
+	if (!changed) {
+		return changed;
+	}
+	// On the map object (`this`), the same object as RadarClass::Instance.
+	RadarClass::Instance.ListButtons(IsSidebarActive); // 0x652E50
+	// Slots 12 and 13 (+0x30, +0x34) of the map object are GScreenClass's
+	// AddButton (0x4F4410) and RemoveButton (0x4F4450); slot 14 (+0x38)
+	// the redraw request (MapClass::RedrawSidebar).
+	auto const list = [](GadgetClass & gadget) {
+		gadget.LinkClass::Zap(); // 0x5565F0
+		DisplayClass::Instance.AddButton(&gadget);
+	};
+	if (IsSidebarActive) {
+		InitGUI(); // slot 34 (+0x88)
+		SidebarNeedsRedraw = true; // +0x53A6
+		list(InitialValues::g_b07df8);                          // 0xB07DF8
+		list(InitialValues::SidebarClass_ToggleRepairButton);   // 0xB0B3A0
+		for (ShapeButtonClass & button : TabButtons) {          // 0xB07C48 .. 0xB07DC8
+			button.LinkClass::Zap();
+			button.IsPressed = false; // +0x2C
+			DisplayClass::Instance.AddButton(&button);
+		}
+		list(InitialValues::g_b0b328); // 0xB0B328, called directly
+		list(InitialValues::g_b0b408); // 0xB0B408, called directly
+		list(SBGadgetClass::Instance);  // 0xB07E58
+		list(RTacticalClass::Instance); // 0xB04A10
+		for (int i = 0; i < 4; ++i) {
+			Tabs[i].TopRowIndex = 0; // +0x1544 + i * 0xF94 + 0x44
+			if (Tabs[i].CameoCount > 0) { // +0x54
+				TabButtons[i].GadgetClass::Enable(); // 0x4E1450, called directly
+			}
+		}
+		TabButtons[ActiveTabIndex].TurnOn(); // +0x539C; 0x723EA0
+		StripClass & shown = Tabs[ActiveTabIndex];
+		shown.AllowedToDraw = true; // +0x1C
+		int const slots = VisibleCameoSlots(); // 0x6AC430 inlined
+		for (int i = 0; i < slots; ++i) {
+			list(SelectClass::Buttons[shown.Index * 60 + i]); // 0xB07E80; +0x38
+		}
+		CameosChanged = true;  // 0x884B8F
+		UpdateScrollButtons(); // 0x6A6610
+		MapClass::Instance.RedrawSidebar(2);
+		return changed;
+	}
+	Game::StopInGameMovies(); // 0x5BF450
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b07df8);
+	DisplayClass::Instance.RemoveButton(&InitialValues::SidebarClass_ToggleRepairButton);
+	DisplayClass::Instance.RemoveButton(&SBGadgetClass::Instance);
+	for (ShapeButtonClass & button : TabButtons) {
+		DisplayClass::Instance.RemoveButton(&button);
+	}
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b0b328);
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b0b408);
+	StripClass const & shown = Tabs[ActiveTabIndex];
+	for (int i = 0; i < 60; ++i) {
+		DisplayClass::Instance.RemoveButton(&SelectClass::Buttons[shown.Index * 60 + i]); // 0x4F4450, called directly
+	}
+	DisplayClass::Instance.RemoveButton(&RTacticalClass::Instance);
+	MapClass::Instance.RedrawSidebar(2);
+	return changed;
 }
 
 int TabClass::AttackMoveIndex = 0;   // 0xB0CD24
@@ -781,6 +854,27 @@ void TabClass::AddCommandButtons()
 SelectClass::SelectClass()
 	: ControlClass(0, 0, 0, 0x3C, 0x30, 0x19, false)
 {
+}
+
+// gamemd 0x6A4C10 SBGadgetClass::Instance initializer (?)
+SBGadgetClass SBGadgetClass::Instance; // 0xB07E58
+
+SBGadgetClass::SBGadgetClass()
+	: GadgetClass(0, 0, 1, 1, static_cast<unsigned>(GadgetFlag::LeftUp), false)
+{
+}
+
+// gamemd 0x6AC7A0 SBGadgetClass::~SBGadgetClass()
+SBGadgetClass::~SBGadgetClass() = default;
+
+// gamemd 0x6ABA40 SBGadgetClass::Action(unsigned int, unsigned int *, KeyModifier) (?)
+bool SBGadgetClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
+{
+	(void)flags;
+	(void)key;
+	(void)modifier;
+	DisplayClass::Instance.UpdateCursor(0, false); // 0x5BDC80 on the map object
+	return true;
 }
 
 // gamemd 0x6AC780 SelectClass::~SelectClass()

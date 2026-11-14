@@ -233,9 +233,95 @@ public:
 
 	// SidebarClass's entry of slot 54 (+0xD8) of the map object's vtable
 	// (YRpp: SidebarClass::Activate), which TabClass's override calls
-	// first: shows (1), hides (0) or flips (-1) the sidebar, and whether
-	// that changed it. A pending seam (783 bytes; it needs 0x5BF450).
+	// first: shows (1), hides (0) or flips (-1) the sidebar
+	// (IsSidebarActive), and whether that changed it. While a recording
+	// plays back (Unsorted::RecordingFlag 2) in a session other than the
+	// campaign and mode 5, nothing is done and the old state is answered
+	// (a quirk: not whether anything changed). When the state changed,
+	// the radar's two buttons follow it (RadarClass::ListButtons) and:
+	// Shown: the layout is made (InitGUI) and the sidebar flagged; the
+	// buttons 0xB07DF8, the repair toggle, the four tabs (each released),
+	// the scroll buttons 0xB0B328 and 0xB0B408, the background gadget
+	// (SBGadgetClass) and the radar's (RTacticalClass) are put on the
+	// list, each taken out of whatever list it was in first; every strip
+	// goes to its top row, the tab buttons of strips with cameos are
+	// enabled, the showing tab's button turned on and its strip drawn,
+	// and its first VisibleCameoSlots() select buttons listed;
+	// CameosChanged, the scroll buttons updated. Hidden: 0x5BF450 first
+	// (another range's), then the same buttons, the showing strip's 60
+	// select buttons and the radar's gadget leave the list. Either way the
+	// sidebar is redrawn (mode 2).
 	bool Activate(int control);
+
+	// Slot 34 (+0x88) of the map object's vtable (YRpp DisplayClass::
+	// InitGUI, SidebarClass's override): lays the sidebar out. The power
+	// layer's InitGUI first (PowerClass, then RadarClass and DisplayClass
+	// below it), the sidebar's place (PlaceSidebar(false)), the three
+	// SIDEGDI shapes loaded once (when the first is null). Then the
+	// gadgets: the background (SBGadgetClass) at 16 pixels into the
+	// sidebar on the view's top, then moved to the radar gadget's bottom
+	// (left of the view, or right of it with the sidebar on the right)
+	// and sized to the sidebar surface below that; the repair toggle at
+	// (RepairButtonX, RepairButtonY), the sell button SellButtonOffset to
+	// its right, the four tabs TabButtonSpacing apart from (TabButtonX,
+	// TabButtonY), the two scroll buttons ScrollButtonSpacing apart from
+	// (ScrollButtonX, ScrollButtonY), each told to redraw (GadgetClass's
+	// MarkRedraw, called directly) and drawn on the sidebar surface (the
+	// draw position's X the sidebar's negated X); then the select buttons
+	// of every strip's visible rows (two a row, CameoColumnSpacing and
+	// CameoRowSpacing apart from CameoX and one below StripTop; through
+	// slots 25 and 18). With a tool tip manager: the tabs' tips (ids 203
+	// to 206, the text asked for), the 60 cameo tips (1000 on) removed
+	// and those of the first strip's visible slots added (their last byte
+	// set), the sell ("TXT_SELL_MODE", 102) and repair ("TXT_REPAIR_MODE",
+	// 101) tips and the scroll buttons' (200 for 0xB0B408, 201 for
+	// 0xB0B328).
+	void InitGUI();
+
+	// (?) The sidebar's layout for the player's side (ScenarioClass::
+	// PlayerSideIndex): the repair toggle's row 8 pixels below the
+	// sidebar's top (7 for the other sides), the tabs' row 31 (32)
+	// pixels below that and StripTop 30 below the tabs; the sell button
+	// 0x40 (0x34) right of the repair toggle, the tabs 0x1D (0x20) and
+	// the cameo columns 0x3F (0x40) apart. A static (no object is read).
+	// Named by behavior.
+	static void SetSideLayout();
+
+	// (?) Places the sidebar: with `fromScreen`, beside the view the
+	// options' screen size makes (TacticalClass::ScreenViewBounds), else
+	// beside DSurface::ViewBounds when the sidebar is on the right
+	// (GameOptionsClass::SidebarMode), else where it is: X right of the
+	// view, Y 0x9E, 168 wide and down to the view's bottom plus the
+	// bottom strip (32), less its Y. Then from SidebarBounds (and the
+	// side): CameoRowSpacing 50, StripHeight (the visible rows, as
+	// VisibleCameoSlots counts them, times 50), the scroll buttons' row 7
+	// below the strip and their spacing (0x2E, 0x2D for the other sides),
+	// unknown_B0B514 50, and the columns of the cameos (0x16), the scroll
+	// buttons (0x27), the repair toggle (0x14; 0x21 for the other sides)
+	// and the tabs (0x1A; 0x14). Does not read the object. Named by
+	// behavior.
+	void PlaceSidebar(bool fromScreen);
+
+	// (?) The layout SetSideLayout and PlaceSidebar make (pixels on the
+	// screen). Named by behavior.
+	static int RepairButtonX;       // 0xB0B4DC
+	static int RepairButtonY;       // 0xB0B4E0
+	static int SellButtonOffset;    // 0xB0B4E4  from the repair toggle's X
+	static int TabButtonX;          // 0xB0B4E8
+	static int TabButtonY;          // 0xB0B4EC
+	static int TabButtonSpacing;    // 0xB0B4F0
+	static int CameoX;              // 0xB0B4F4
+	static int CameoColumnSpacing;  // 0xB0B4FC
+	static int CameoRowSpacing;     // 0xB0B500
+	static int StripHeight;         // 0xB0B504  the visible rows' height
+	static int ScrollButtonX;       // 0xB0B508
+	static int ScrollButtonY;       // 0xB0B50C
+	static int ScrollButtonSpacing; // 0xB0B510
+	static int unknown_B0B514;      // 0xB0B514  set to 50
+
+	// (?) SIDEGDI1.SHP to SIDEGDI3.SHP (MixFileClass::Retrieve), loaded by
+	// InitGUI. Named by behavior.
+	static void * GDIShapes[3]; // 0xB0B468
 
 	// The map's tip for gadget `id` as SidebarClass has it (slot 33, +0x84;
 	// YRpp DisplayClass::GetToolTip; the entry TabClass, ScrollClass and
@@ -430,4 +516,26 @@ public:
 	StripClass * Strip = nullptr; // +0x2C  the strip the button is in
 	int Slot = 0;                 // +0x30  (?) the cameo slot it shows
 	bool IsMouseOver = false;     // +0x34
+};
+
+// The sidebar's background gadget (RTTI SidebarClass::SBGadgetClass;
+// vtable 0x7F2F44, 0x24 bytes): a plain gadget SidebarClass::Activate puts
+// on the button list; a click on it shows the default cursor. The one
+// object is at 0xB07E58. Named after the RTTI.
+class SBGadgetClass : public GadgetClass
+{
+public:
+	// What the static initializer 0x6A4C10 builds: GadgetClass(0, 0, 1,
+	// 1, LeftUp, false).
+	SBGadgetClass();
+
+	// Slot 0 (the deleting destructor 0x6AC7A0): GadgetClass's.
+	~SBGadgetClass() override;
+
+	// Slot 31 (+0x7C): asks for the default cursor (DisplayClass::
+	// UpdateCursor(0, false)) and answers true, whatever the event.
+	bool Action(unsigned flags, unsigned * key, KeyModifier modifier) override;
+
+	// The one object (0xB07E58).
+	static SBGadgetClass Instance;
 };

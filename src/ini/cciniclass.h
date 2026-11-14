@@ -54,6 +54,11 @@ public:
 	// Converted from gamemd 0x529160 (cciniclass_stringtable.cpp).
 	int ReadStringtableEntry(char const * section, char const * key, WideChar * buffer, std::size_t size);
 
+	// The art INI (YRpp CCINIClass::INI_Art; the object at 0x887180, made
+	// by the start-up initializer 0x40DFB0): the image sections the object
+	// types read their art keys from. Empty until the game loads it.
+	static CCINIClass INI_Art;
+
 	bool Digested = false;          // +0x40  YRpp: a one-bit field
 	unsigned char Digest[20] = {};  // +0x44
 };

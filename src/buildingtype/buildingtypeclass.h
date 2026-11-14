@@ -60,6 +60,12 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 13 (+0x34): TechnoTypeClass's sum (0x7171A0), then the
+	// building's own fields in the original's order (the light, the
+	// build-up and upgrade names, the power, the animation tables as their
+	// bytes, the flags, the barrel's file, scale and offsets, the docks).
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x465DB0 BuildingTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
@@ -99,6 +105,7 @@ public:
 	char BuildupFile[0x10] = {};         // +0xE5C  the build-up shape's file name, without ".SHP"
 	int BuildupSound = -1;               // +0xE6C  played while the building builds up (-1: the rules' Construction sound)
 	int BuildCat = 0;                    // +0xE08  YRpp BuildCat: 5 is Combat (a defense)
+	double GateCloseDelay = 0.0;         // +0xE28  a gate stays open this long (minutes of 900 frames) once clear
 	int LightVisibility = 0;             // +0xE30  the type's light: how far it reaches,
 	int LightIntensity = 0;              // +0xE34  how strong it is (0: no light),
 	int LightRedTint = 0;                // +0xE38  and its tint
@@ -145,6 +152,8 @@ public:
 	SHPStruct * UnderRoofDoorAnim = nullptr;  // +0x1504
 	bool UnderRoofDoorAnimLoaded = false;     // +0x1508
 	SHPStruct * DoorAnim = nullptr;      // +0x150C  the door drawn opening and closing while a unit drives out
+	SHPStruct * SpecialZOverlay = nullptr; // +0x1510
+	int SpecialZOverlayZAdjust = 0;      // +0x1514
 	SHPStruct * BibShape = nullptr;      // +0x1518  the picture of the building's bib
 	bool BibShapeLoaded = false;         // +0x151C
 	int NormalZAdjust = 0;               // +0x1520  added to the depth the shape is drawn at
@@ -154,7 +163,10 @@ public:
 	Point2D ZShapePointMove{};           // +0x1530  moves the depth shape under the picture
 	RectangleStruct ImageBounds{0, 0, 0, 0}; // +0x1538  (?) what GetImageBounds worked out; all zero until then
 	short ExtraLight = 0;                // +0x1548  added to the cell's light when the building is drawn
+	bool TogglePower = false;            // +0x154A
 	bool HasSpotlight = false;           // +0x154B
+	bool IsTemple = false;               // +0x154C
+	bool IsPlug = false;                 // +0x154D
 	bool BaseNormal = false;             // +0x154F other buildings may be placed next to it
 	bool EligibileForAllyBuilding = false; // +0x1550 YRpp's spelling; allies may build next to it
 	bool EligibleForDelayKill = false;   // +0x1551 a delay-kill (C4-style) warhead leaves it at 1 strength with C4Timer running (TechnoClass::ReceiveDamage)
@@ -185,6 +197,8 @@ public:
 	Point2D RemoveOccupy[8] = {};        // +0x1624 cells taken out of the hiding footprint (MapClass::AddContentAt)
 	Point2D AddOccupy[8] = {};           // +0x1664 cells added to it
 	bool Radar = false;                  // +0x16A4  gives its owner the radar
+	bool SpySat = false;                 // +0x16A5
+	bool ChargeAnim = false;             // +0x16A6
 	bool IsAnimDelayedFire = false;      // +0x16A7
 	bool SiloDamage = false;             // +0x16A8  shows the house's ore storage in its damage frames
 	bool UnitRepair = false;             // +0x16A9
@@ -196,10 +210,14 @@ public:
 	bool InfantryAbsorb = false;         // +0x16AF
 	bool SecretLab = false;              // +0x16B0
 	bool DoubleThick = false;            // +0x16B1  YRpp's name; TechnoClass::DrawObject draws such a building with the depth flags 6 instead of 4
+	bool Flat = false;                   // +0x16B2
 	bool DockUnload = false;             // +0x16B3  a harvester docks to unload (an ore refinery)
+	bool Recoilless = false;             // +0x16B4
 	bool BridgeRepairHut = false;        // +0x16B6  an Immune one takes no damage at all (BuildingClass::ReceiveDamage)
 	bool Gate = false;                   // +0x16B7
+	bool SAM = false;                    // +0x16B8
 	bool ConstructionYard = false;       // +0x16B9
+	bool NukeSilo = false;               // +0x16BA
 	bool Refinery = false;               // +0x16BB
 	bool Weeder = false;                 // +0x16BC
 	bool WeaponsFactory = false;         // +0x16BD
@@ -208,6 +226,7 @@ public:
 	bool FirestormWall = false;          // +0x16C0
 	bool Hospital = false;               // +0x16C1  infantry walk in to be healed
 	bool Armory = false;                 // +0x16C2  infantry walk in to gain experience
+	bool EMPulseCannon = false;          // +0x16C3  fires only when told to (no attack cursor, no fire)
 	bool TickTank = false;               // +0x16C4
 	bool TurretAnimIsVoxel = false;      // +0x16C5
 	bool BarrelAnimIsVoxel = false;      // +0x16C6
@@ -228,6 +247,7 @@ public:
 	bool NODBarracks = false;            // +0x16E5
 	bool YuriBarracks = false;           // +0x16E6
 	float ChargedAnimTime = 999.0f;      // +0x16E8  minutes of charge left at which the superweapon anims switch (UpdateAnimations); above 990 never
+	int DelayedFireDelay = 0;            // +0x16EC
 	int SuperWeapon = -1;                // +0x16F0  the superweapon type the building grants, -1 for none
 	int SuperWeapon2 = -1;               // +0x16F4  a second one
 	int GateStages = 0;                  // +0x16F8
@@ -236,13 +256,18 @@ public:
 	bool InvisibleInGame = false;        // +0x1701
 	bool TerrainPalette = false;         // +0x1702  YRpp's name; DrawObject draws such a building through its cell's light convert and terrain light
 	bool PlaceAnywhere = false;          // +0x1703  YRpp's name; CanPlaceHere answers yes at once
+	bool ExtraDamageStage = false;       // +0x1704
 	bool AIBuildThis = false;            // +0x1705  YRpp's name; a computer house may put it in its base plan (HouseClass::GenerateBaseNodes)
 	bool IsBaseDefense = false;          // +0x1706  YRpp's name; HouseClass::ForgetBaseNode drops such a building's node in a multiplayer game
 	unsigned char CloakRadiusInCells = 0; // +0x1707  BuildingClass::SensorArrayDeactivate reads it sign-extended as its radius
+	bool ConcentricRadialIndicator = false; // +0x1708  the range ring pulses (BuildingClass::DrawRadialIndicator)
 	int PsychicDetectionRadius = 0;      // +0x170C
 	// (?) The factor the voxel barrel is scaled by
 	// (GetVoxelBarrelOffsetMatrix); named by behavior.
 	double VoxelBarrelScale = 0.0;       // +0x1728
+	// YRpp gives the file 0x1C bytes, over the scale above; the checksum
+	// reads the scale as a double at +0x1728, so 0x14 here.
+	char VoxelBarrelFile[0x14] = {};     // +0x1714
 	CoordStruct VoxelBarrelOffsetToPitchPivotPoint{};    // +0x1730
 	CoordStruct VoxelBarrelOffsetToRotatePivotPoint{};   // +0x173C
 	CoordStruct VoxelBarrelOffsetToBuildingPivotPoint{}; // +0x1748
@@ -252,12 +277,14 @@ public:
 	bool DemandLoadBuildup = false;      // +0x1761 the build-up shape likewise
 	bool FreeBuildup = false;            // +0x1762 the build-up shape may be freed after use
 	bool IsThreatRatingNode = false;     // +0x1763
+	bool PrimaryFireDualOffset = false;  // +0x1764  PrimaryFirePixelOffset is added to the turret's FLH, not the corner
 	bool CanHideThings = false;          // +0x1766 tall enough to hide what stands behind it
 	bool CrateBeneath = false;           // +0x1767 a crate is left where it stood (BuildingClass::AfterDestruction)
 	bool LeaveRubble = false;            // +0x1768
 	bool CrateBeneathIsMoney = false;    // +0x1769 that crate holds money
 	char TheaterSpecificID[0x13] = {};   // +0x176A the shape file's name for the scenario's theater
 	int NumberOfDocks = 0;               // +0x1780
+	VectorClass<CoordStruct> DockingOffsets; // +0x1784  where each dock's visitor stands, from the centre (Items +0x1788)
 
 	// Frees the build-up shape when FreeBuildup allows it.
 	void ClearBuildUp();

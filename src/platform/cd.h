@@ -14,4 +14,12 @@ bool CD_ForceAvailable(int cd);
 extern int CD_Requests;
 extern int CD_LastRequested;
 
+// Stands in for GetVolumeInformationA (0x7E121C) asked for the volume
+// label alone (`size` bytes; no serial number, file system name), with
+// GetLastError (0x7E1200) when it fails. The host has no drive letters:
+// the call goes to the handler a test installs; without one every drive
+// fails with ERROR_PATH_NOT_FOUND (3).
+bool Volume_Label(char const * root, char * label, unsigned size, unsigned * lastError);
+extern bool (*VolumeLabelHandler)(char const * root, char * label, unsigned size, unsigned * lastError);
+
 } // namespace Platform

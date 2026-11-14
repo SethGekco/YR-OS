@@ -249,7 +249,6 @@ void JumpjetLocomotionClass::Process_Grounded()
 #include "display/displayclass.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
-#include "pending/seams_middle.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "audio/vocclass.h"
@@ -865,7 +864,7 @@ void JumpjetLocomotionClass::Process_Descending()
 	}
 	AircraftTrackerClass::Instance.Remove(foot); // 0x887888; 0x4135D0
 	State = Grounded;
-	Seam::CellClass_CollectCrate(object->GetCell(), foot); // 0x481A00
+	object->GetCell()->CollectCrate(foot); // 0x481A00
 	foot->IsLetGoByLocomotor = true;  // +0x6AE
 	foot->IsBeingManipulated = false; // +0x427
 	foot->IsCrashing = false;         // +0x425

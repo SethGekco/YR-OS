@@ -69,10 +69,14 @@ int main()
 	int window = 0;
 	Game::hWnd = &window;
 	// The input manager's DoSomething (0x54F720, converted in wave 12b)
-	// runs the message pump (0x5D4D50, a pending seam) twice: `told`
-	// counts the pumps.
+	// runs the message pump (0x5D4D50, converted in wave 14b) twice; with
+	// the window above each run peeks once (0x53E770, answered: no
+	// message): `told` counts the pumps (a removing read would count 100).
 	int told = 0;
-	Pending::Handler input(0x5D4D50, [&told]() { ++told; });
+	Pending::Handler input(0x53E770, [&told](Platform::Message *, void *, unsigned, unsigned, unsigned remove) {
+		told += remove == 0 ? 1 : 100;
+		return 0;
+	});
 	static InputManagerClass manager;
 	InputManagerClass::Instance = &manager;
 	auto house = std::make_unique<HouseClass>();

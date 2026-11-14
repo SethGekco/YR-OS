@@ -8,18 +8,24 @@
 // UnitClass's slot 343. Each body is called by its qualified name. Slot
 // 323 hands everything to TechnoClass::DrawObject (separately verified):
 // a null shape draws nothing, a hidden object (slot 26 answers 5) asks
-// once and draws nothing. Slot 324 calls TechnoClass::DrawVoxel, a seam:
-// a handler records what it was handed. UnitClass's slot 343 blits
+// once and draws nothing. Slot 324 calls TechnoClass::DrawVoxel (converted,
+// separately verified): what it draws (the shape spy of
+// tests/w12u_shapespy.h, lower's voxel body tests/w14l_voxelbody.h) is
+// compared with DrawVoxel called by the test on the arguments read from
+// the disassembly. UnitClass's slot 343 blits
 // through the real BitBlitClip (separately verified) into a 2-byte
 // surface with a depth buffer, through recorder blitters; what each case
 // should draw is that same BitBlitClip called by the test with the
 // arguments read from the disassembly, run for run, and the blitter is
 // the colour scheme's SelectPlainBlitter answer for the expected flags.
 #include "w12n_common.h"
+#include "w12u_shapespy.h"
+#include "w14l_voxelbody.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
 #include "convert/colorscheme.h"
+#include "drawing/drawing.h"
 #include "drawing/shapedraw.h"
 #include "graphics/blitters.h"
 #include "graphics/matrix3dmath.h"
@@ -28,7 +34,6 @@
 #include "graphics/zbuffer.h"
 #include "house/houseclass.h"
 #include "lighting/lightconvertclass.h"
-#include "pending/seams_lower.h"
 #include "session/sessionclass.h"
 
 #include <cstdio>
@@ -81,8 +86,10 @@ struct Seen : FakeUnit
 	mutable int VisualsAsked = 0;
 	mutable short LastSpecific = -1;
 	mutable HouseClass * LastAsking = reinterpret_cast<HouseClass *>(1);
+	LightConvertClass * GetRemapColour() const override { return Remap; }
 	bool MaskOn = false;
 	unsigned DisguiseFlags = 0;
+	LightConvertClass * Remap = nullptr;
 	mutable int DisguiseFlagsAsked = 0;
 	mutable unsigned LastExistingFlags = 0;
 };
@@ -109,64 +116,90 @@ void TestFootSlots()
 	Check("shape: TechnoClass::DrawObject asks slot 26 once (hidden: nothing drawn)", unit.VisualsAsked == 1
 		&& unit.LastSpecific == 0 && unit.LastAsking == nullptr);
 
-	// Slot 324: the seam gets the point moved by the locomotor's draw
-	// point, the matrix copied and the last two arguments swapped.
-	struct Handed
-	{
-		TechnoClass * Self = nullptr;
-		VoxelStruct const * Voxel = nullptr;
-		int Frame = -1;
-		int Key = -1;
-		IndexClass<VoxelCacheStruct *> * Cache = nullptr;
-		RectangleStruct const * Bounds = nullptr;
-		Point2D Location{-1, -1};
-		Point2D const * LocationPointer = nullptr;
-		Matrix3D Matrix{};
-		Matrix3D const * MatrixPointer = nullptr;
-		int Intensity = -1;
-		int Tint = -1;
-		int Unknown10 = -1;
-		int Calls = 0;
-	} handed;
-	Pending::Handler seam(0x706640, [&](TechnoClass * self, VoxelStruct const * voxel, int frame, int key,
-		IndexClass<VoxelCacheStruct *> * cache, RectangleStruct const * box, Point2D const * location,
-		Matrix3D const * matrix, int intensity, int tint, int unknown10) {
-		++handed.Calls;
-		handed.Self = self;
-		handed.Voxel = voxel;
-		handed.Frame = frame;
-		handed.Key = key;
-		handed.Cache = cache;
-		handed.Bounds = box;
-		handed.Location = *location;
-		handed.LocationPointer = location;
-		handed.Matrix = *matrix;
-		handed.MatrixPointer = matrix;
-		handed.Intensity = intensity;
-		handed.Tint = tint;
-		handed.Unknown10 = unknown10;
-	});
-	VoxelStruct const * const voxel = reinterpret_cast<VoxelStruct const *>(shapeBytes);
-	IndexClass<VoxelCacheStruct *> * const cache = reinterpret_cast<IndexClass<VoxelCacheStruct *> *>(shapeBytes + 8);
+	// Slot 324: TechnoClass::DrawVoxel (converted, separately verified)
+	// gets the point moved by the locomotor's draw point, the matrix copied
+	// and the last two arguments swapped. A body without voxels draws
+	// nothing: there the swap shows in slot 26, asked only when
+	// DrawVoxel's last argument (removeFlags) is 0.
+	VoxelStruct const empty{};
 	Matrix3D matrix;
 	Matrix3D_MakeIdentity(&matrix);
 	Matrix3D_Translate(&matrix, 1.0f, 2.0f, 3.0f);
 	Point2D const location{100, 50};
-	unit.FootClass::Draw_A_VXL(voxel, 3, 9, cache, &bounds, &location, &matrix, 700, 11, 22);
-	Check("voxel: no locomotor, the point as it is", handed.Calls == 1 && handed.Self == &unit
-		&& handed.Voxel == voxel && handed.Frame == 3 && handed.Key == 9 && handed.Cache == cache
-		&& handed.Bounds == &bounds && handed.Location.X == 100 && handed.Location.Y == 50);
-	Check("voxel: copies of the point and the matrix", handed.LocationPointer != &location
-		&& handed.MatrixPointer != &matrix && SameMatrix(handed.Matrix, matrix));
-	Check("voxel: intensity, then the last two swapped", handed.Intensity == 700 && handed.Tint == 22
-		&& handed.Unknown10 == 11);
+	unit.Visual = 0;
+	int asked = unit.VisualsAsked;
+	unit.FootClass::Draw_A_VXL(&empty, 3, 9, nullptr, &bounds, &location, &matrix, 700, 0, 22);
+	Check("voxel: the 9th argument (0) is DrawVoxel's last: slot 26 asked", unit.VisualsAsked == asked + 1);
+	asked = unit.VisualsAsked;
+	unit.FootClass::Draw_A_VXL(&empty, 3, 9, nullptr, &bounds, &location, &matrix, 700, 11, 0);
+	Check("voxel: the 9th argument (11) is DrawVoxel's last: slot 26 not asked", unit.VisualsAsked == asked);
+	{
+		// Drawn: what DrawVoxel itself draws, called with the point moved,
+		// the same matrix and the arguments swapped (the twin), run for run.
+		ShapeSpy::Spy spy;
+		ShapeSpy::Palette palette;
+		RectangleStruct const savedView = DSurface::ViewBounds;
+		Matrix3D const savedTransform = Drawing::VoxelTransformMatrix;
+		RectangleStruct const savedArea = UnitClass::TerrainPaletteArea;
+		DSurface::ViewBounds = RectangleStruct{0, 0, ShapeSpy::Spy::Width, ShapeSpy::Spy::Height};
+		Matrix3D_MakeIdentity(&Drawing::VoxelTransformMatrix);
+		Drawing::VoxelTransformMatrix.row[0][0] = 2.0f;
+		Drawing::VoxelTransformMatrix.row[1][1] = 2.0f;
+		Drawing::VoxelTransformMatrix.row[2][2] = 2.0f;
+		unit.Remap = palette.Get();
+		W14l::VoxelBody body(2);
+		body.transforms[1].row[2][3] = 4.0f;
+		RectangleStruct const screen{0, 0, ShapeSpy::Spy::Width, ShapeSpy::Spy::Height};
+		Point2D const where{300, 200};
+		auto draws = [&](auto draw) {
+			spy.Clear();
+			draw();
+			return spy.Draws();
+		};
+		auto same = [](std::vector<ShapeSpy::Drawn> const & a, std::vector<ShapeSpy::Drawn> const & b) {
+			if (a.empty() || a.size() != b.size()) {
+				return false;
+			}
+			for (std::size_t i = 0; i < a.size(); ++i) {
+				if (a[i].Pixel.X != b[i].Pixel.X || a[i].Pixel.Y != b[i].Pixel.Y || a[i].Entry != b[i].Entry
+					|| a[i].Depth != b[i].Depth || a[i].Brightness != b[i].Brightness || a[i].Tint != b[i].Tint
+					|| a[i].Length != b[i].Length || a[i].Convert != b[i].Convert) {
+					return false;
+				}
+			}
+			return true;
+		};
+		VoxelStruct const voxel = body.Get();
+		std::vector<ShapeSpy::Drawn> const drawn = draws([&] {
+			unit.FootClass::Draw_A_VXL(&voxel, 3, 9, nullptr, &screen, &where, &matrix, 700, 0x800, 0x4205);
+		});
+		std::vector<ShapeSpy::Drawn> const twin = draws([&] {
+			unit.TechnoClass::DrawVoxel(voxel, 3, 9, nullptr, &screen, &where, &matrix, 700, 0x4205, 0x800);
+		});
+		std::vector<ShapeSpy::Drawn> const unswapped = draws([&] {
+			unit.TechnoClass::DrawVoxel(voxel, 3, 9, nullptr, &screen, &where, &matrix, 700, 0x800, 0x4205);
+		});
+		Check("voxel: no locomotor, as DrawVoxel at the point with the last two swapped", same(drawn, twin));
+		Check("voxel: not as DrawVoxel with them in order", !same(drawn, unswapped));
+		Legs legs;
+		legs.Point = Point2D{-7, 5};
+		unit.Locomotor = &legs;
+		Point2D const moved{293, 205};
+		std::vector<ShapeSpy::Drawn> const shifted = draws([&] {
+			unit.FootClass::Draw_A_VXL(&voxel, 3, 9, nullptr, &screen, &where, &matrix, 700, 0x800, 0x4205);
+		});
+		std::vector<ShapeSpy::Drawn> const shiftedTwin = draws([&] {
+			unit.TechnoClass::DrawVoxel(voxel, 3, 9, nullptr, &screen, &moved, &matrix, 700, 0x4205, 0x800);
+		});
+		Check("voxel: moved by the locomotor's draw point", same(shifted, shiftedTwin) && !same(shifted, twin)
+			&& where.X == 300 && where.Y == 200);
+		unit.Locomotor = nullptr;
+		unit.Remap = nullptr;
+		DSurface::ViewBounds = savedView;
+		Drawing::VoxelTransformMatrix = savedTransform;
+		UnitClass::TerrainPaletteArea = savedArea;
+	}
 	Legs legs;
-	legs.Point = Point2D{-7, 5};
-	unit.Locomotor = &legs;
-	unit.FootClass::Draw_A_VXL(voxel, 3, 9, cache, &bounds, &location, &matrix, 700, 11, 22);
-	Check("voxel: moved by the locomotor's draw point", handed.Calls == 2 && handed.Location.X == 93
-		&& handed.Location.Y == 55 && location.X == 100 && location.Y == 50);
-
 	// Slot 26 of FootClass: the locomotor's character when it has one.
 	static UnitTypeClass invisible;
 	invisible.Invisible = true;

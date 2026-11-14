@@ -28,11 +28,13 @@
 // (slot 334), full speed (slot 227) and zone answer (slot 179) are
 // scripted, and its position updates (slot 99), claims (slot 60), crush
 // tries (slot 333) and mission overrides (slot 125) are recorded. The crate
-// pick-up (CellClass::CollectCrate, 0x481A00) is a pending call the test
-// answers. The real path search (FootClass::UpdatePathfinding, verified in
+// pick-up (CellClass::CollectCrate, 0x481A00) is real since wave 14b:
+// crates of a W14m::CrateProbe (one per check, so its overlay type leaves
+// the array again) show which cells were asked. The real path search (FootClass::UpdatePathfinding, verified in
 // w11l_findpath and used the same way in w13m_walkstep) finds the way from
 // (5, 8) to (9, 8): east four times.
 #include "w12n_common.h"
+#include "w14m_crateprobe.h"
 
 #include "astar/astarclass.h"
 #include "game/initialvalues.h"
@@ -183,10 +185,6 @@ void Tidy()
 	}
 }
 
-// The crate pick-up: answered by `crateAnswer`, the cells recorded.
-std::vector<CellClass *> crates;
-bool crateAnswer = true;
-
 // A vehicle at `at` (the centre of (5, 8) unless said), facing east, not
 // frozen, its path delay running (no path is asked for), no path, linked
 // to its locomotor.
@@ -205,8 +203,6 @@ struct Rig
 	explicit Rig(CoordStruct const & at = Centre(5, 8))
 	{
 		Tidy();
-		crates.clear();
-		crateAnswer = true;
 		Unit.Type = type;
 		Unit.Owner = house;
 		Place(Unit, at);
@@ -423,6 +419,8 @@ void TestProcessDrive()
 	rig.Unit.ShouldScanForTarget = true;
 	rig.Unit.SpeedPercentage = 0.25;
 	CoordStruct const start = rig.Unit.Location;
+	W14m::CrateProbe probe;
+	probe.Put(world->At(6, 8), true);
 	bool const result = rig.Process();
 	CheckK("drive: true", result);
 	CheckK("drive: asked about (6, 8) facing east", rig.Unit.Asked == 1 && rig.Unit.LastAsked == &world->At(6, 8)
@@ -433,7 +431,7 @@ void TestProcessDrive()
 		&& rig.Loco.SpeedAccum == 6 && !rig.Loco.IsOnShortTrack && !rig.Loco.IsRocking);
 	CheckK("drive: heading for (6, 8)", Same(rig.Loco.HeadToCoord, Centre(6, 8)) && rig.Loco.IsDriving
 		&& SameCell(rig.Unit.CurrentMapCoords, 6, 8) && !rig.Unit.ShouldScanForTarget);
-	CheckK("drive: the crate asked of (6, 8), claimed there", crates.size() == 1 && crates[0] == &world->At(6, 8)
+	CheckK("drive: the crate asked of (6, 8), claimed there", !probe.HasCrate(world->At(6, 8))
 		&& rig.Unit.Claimed(Centre(6, 8)));
 	CheckK("drive: the path moved up", rig.Unit.PathDirections[0] == 2 && rig.Unit.PathDirections[1] == -1
 		&& rig.Unit.PathDirections[23] == -1);
@@ -757,14 +755,17 @@ void TestStart()
 		rig.Unit.PathDirections[1] = 1;
 		rig.Unit.PathDirections[2] = 1;
 		rig.Unit.Script = {0, 0};
+		W14m::CrateProbe probe;
+		probe.Put(world->At(5, 7), true);
+		probe.Put(world->At(6, 6), true);
 		bool stop = false;
 		CheckK("two cells: false", !rig.Loco.Start_Next_Track(stop, true, false));
 		CheckK("two cells: track 1 to (6, 6)", rig.Loco.TrackNumber == 1 && rig.Loco.TrackIndex == 0
 			&& Same(rig.Loco.HeadToCoord, Centre(6, 6)) && rig.Loco.IsDriving && SameCell(rig.Unit.CurrentMapCoords, 6, 6));
 		CheckK("two cells: asked of (6, 6) facing north-east", rig.Unit.Asked == 2 && rig.Unit.LastAsked == &world->At(6, 6)
 			&& rig.Unit.LastFacing == 1 && rig.Unit.LastLevel == 0);
-		CheckK("two cells: crates of (5, 7) and (6, 6)", crates.size() == 2 && crates[0] == &world->At(5, 7)
-			&& crates[1] == &world->At(6, 6));
+		CheckK("two cells: crates of (5, 7) and (6, 6)", !probe.HasCrate(world->At(5, 7))
+			&& !probe.HasCrate(world->At(6, 6)));
 		CheckK("two cells: path moved up two, flagged", rig.Unit.PathDirections[0] == 1 && rig.Unit.PathDirections[1] == -1
 			&& rig.Unit.unknown_bool_68B);
 	}
@@ -778,12 +779,17 @@ void TestStart()
 		rig.Unit.PathDirections[1] = 1;
 		rig.Unit.PathDirections[2] = 1;
 		rig.Unit.Script = {0, 2};
+		W14m::CrateProbe probe;
+		probe.Put(world->At(5, 7), true);
+		probe.Put(world->At(6, 6), true);
 		bool stop = false;
 		CheckK("second blocked: false", !rig.Loco.Start_Next_Track(stop, true, false));
 		CheckK("second blocked: straight north", rig.Loco.TrackNumber == 0 && Same(rig.Loco.HeadToCoord, Centre(5, 7))
 			&& rig.Unit.PathDirections[0] == 1 && rig.Unit.PathDirections[1] == 1 && rig.Unit.PathDirections[2] == -1);
-		CheckK("second blocked: three questions, crates (5, 7) twice", rig.Unit.Asked == 3 && crates.size() == 2
-			&& crates[0] == &world->At(5, 7) && crates[1] == &world->At(5, 7));
+		// (5, 7) is asked twice, the second time without a crate left;
+		// (6, 6) never.
+		CheckK("second blocked: three questions, the crate of (5, 7)", rig.Unit.Asked == 3
+			&& !probe.HasCrate(world->At(5, 7)) && probe.HasCrate(world->At(6, 6)));
 	}
 }
 
@@ -812,6 +818,8 @@ void TestJump()
 		rig.Unit.PathDirections[1] = 4;
 		rig.Unit.Speed = 8;
 		rig.Unit.Script = {0};
+		W14m::CrateProbe probe;
+		probe.Put(world->At(8, 7), true);
 		rig.Loco.Drive_Along_Track(false);
 		CoordStruct const ahead{head.X + 256, head.Y, 0};
 		CheckK("jump: the cell ahead asked, facing east", rig.Unit.Asked == 1
@@ -820,12 +828,12 @@ void TestJump()
 			CheckK("jump, passive: track 10 from its entry", rig.Loco.TrackNumber == 10 && rig.Loco.TrackIndex == 16
 				&& !rig.Loco.IsOnShortTrack);
 			CheckK("jump, passive: heading east of the old head", Same(rig.Loco.HeadToCoord, ahead) && rig.Loco.IsDriving
-				&& crates.size() == 1 && crates[0] == &world->At(8, 7) && rig.Unit.Claimed(ahead));
+				&& !probe.HasCrate(world->At(8, 7)) && rig.Unit.Claimed(ahead));
 			CheckK("jump, passive: updated (2), path moved up", rig.Unit.Positions.size() == 1 && rig.Unit.Positions[0] == 2
 				&& rig.Unit.PathDirections[0] == 4);
 		} else {
 			CheckK("jump, not passive: stays on track 1", rig.Loco.TrackNumber == 1 && rig.Loco.TrackIndex == 38
-				&& Same(rig.Loco.HeadToCoord, head) && rig.Unit.Positions.empty() && crates.empty()
+				&& Same(rig.Loco.HeadToCoord, head) && rig.Unit.Positions.empty() && probe.HasCrate(world->At(8, 7))
 				&& rig.Unit.PathDirections[0] == 2);
 		}
 		type->Passive = false;
@@ -898,10 +906,6 @@ int main()
 	wake->Rate = 1;
 	AStarClass::Instance.SetMapDimensions(MapClass::Instance.MapRect);
 	AStarClass::Instance.AllocateLevelTables();
-	Pending::Handler crate(0x481A00, [](CellClass * cell, FootClass *) {
-		crates.push_back(cell);
-		return crateAnswer;
-	});
 	RunAll<DriveLocomotionClass>("Drive");
 	RunAll<ShipLocomotionClass>("Ship");
 	if (failures != 0) {
