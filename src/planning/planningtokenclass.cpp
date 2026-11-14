@@ -763,3 +763,119 @@ void PlanningNodeClass::MarkPending()
 	IsPending = true;
 	PendingNodes.AddItem(this); // inline in the original
 }
+
+#include "graphics/surface.h"
+#include "tactical/tacticalclass.h"
+#include "target/targetclass.h"
+
+// The planning mode's small geometry helpers. Each is a __fastcall
+// function of its own in the executable (the result in ecx).
+
+// gamemd 0x634510 Planning::SquareAround(RectangleStruct *, int, int, int) (?)
+RectangleStruct * Planning::SquareAround(RectangleStruct * result, int size, int x, int y)
+{
+	// size / 2 rounds toward zero (cdq; sub; sar).
+	int const half = size / 2;
+	result->X = x - half;
+	result->Y = y - half;
+	result->Width = size;
+	result->Height = size;
+	return result;
+}
+
+// gamemd 0x6357D0 Planning::Inflate(RectangleStruct *, int) (?)
+void Planning::Inflate(RectangleStruct * rect, int amount)
+{
+	int const twice = amount * 2;
+	// Quirk kept: a shrink empties the rectangle only when the (negative)
+	// doubled amount is at least the width or the height, not when the
+	// shrink is wider than the rectangle.
+	if (twice < 0 && (twice >= rect->Width || twice >= rect->Height)) {
+		*rect = RectangleStruct{0, 0, 0, 0};
+		return;
+	}
+	rect->X -= amount;
+	rect->Y -= amount;
+	rect->Width += twice;
+	rect->Height += twice;
+}
+
+// gamemd 0x6339E0 Planning::ScreenPoint(Point2D *, CoordStruct const *) (?)
+Point2D * Planning::ScreenPoint(Point2D * result, CoordStruct const * coords)
+{
+	Point2D client;
+	TacticalClass::Instance->CoordsToClient(coords, &client); // 0x887324; 0x6D2140
+	result->X = client.X + DSurface::ViewBounds.X; // 0x886FA0
+	result->Y = client.Y + DSurface::ViewBounds.Y; // 0x886FA4
+	return result;
+}
+
+namespace {
+
+// The object an event's target names (TargetClass::As_Abstract on the
+// five bytes in the event).
+AbstractClass * TargetObject(EventTarget const & target)
+{
+	TargetClass held(static_cast<AbstractClass *>(nullptr));
+	held.m_ID = target.ID;
+	held.m_RTTI = target.RTTI;
+	return held.As_Abstract(); // 0x6E6E20
+}
+
+} // namespace
+
+// gamemd 0x633BC0 Planning::EventCoords(CoordStruct *, EventClass const *) (?)
+CoordStruct * Planning::EventCoords(CoordStruct * result, EventClass const * event)
+{
+	if (event->Type == EventType::MegaMission) {
+		EventClass::MEGAMISSION const & mega = event->MegaMission;
+		// The first target that has a kind: Target (+0x0E), Follow (+0x18),
+		// Destination (+0x13); its object's centre (slot 22).
+		EventTarget const * const target = mega.Target.RTTI != 0 ? &mega.Target // +0x12
+			: mega.Follow.RTTI != 0 ? &mega.Follow                               // +0x1C
+			: mega.Destination.RTTI != 0 ? &mega.Destination                     // +0x17
+			: nullptr;
+		if (target != nullptr) {
+			if (AbstractClass const * const object = TargetObject(*target)) {
+				CoordStruct centre;
+				*result = *object->GetCenterCoords(&centre);
+				return result;
+			}
+		}
+	}
+	*result = CoordStruct{-1, -1, -1};
+	return result;
+}
+
+// gamemd 0x63AC70 Planning::NodeStanding(PlanningNodeClass *) (?)
+int Planning::NodeStanding(PlanningNodeClass * node)
+{
+	DynamicVectorClass<ObjectClass *> & selected = ObjectClass::CurrentObjects; // 0xA8ECB8
+	int const count = selected.Count; // read once
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = selected.Items[i];
+		if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) { // +0x14
+			continue;
+		}
+		PlanningTokenClass const * const token = static_cast<TechnoClass *>(object)->GetPlanningToken(); // 0x705D20
+		if (token == nullptr) {
+			continue;
+		}
+		if (token->StepsToClosedLoop >= 0) { // +0x94
+			return 1;
+		}
+		PlanningNodeClass * const wanted = node;
+		int const index = token->PlanningNodes.FindItemIndex(wanted); // the vector's slot 4
+		if (index == -1) {
+			return 5;
+		}
+		int const nodes = token->PlanningNodes.Count; // +0x14
+		if (index == nodes - 1) {
+			return 2;
+		}
+		if (index == nodes - 2) {
+			return 3;
+		}
+	}
+	return -1;
+}

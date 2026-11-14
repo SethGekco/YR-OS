@@ -5,8 +5,10 @@
 // Expected values from a small Python model of 0x654490 (the cell walk of
 // 0x578350 / 0x578290 and the usable-area test of 0x578460 over this 16 x 16
 // world); the visible rectangle the map layer leaves, the 16-bit sums and
-// the empty walk by hand. The radar's pictures (0x654650) are a pending
-// seam: its handler records the radar and what was set before it ran.
+// the empty walk by hand. The radar's pictures (0x654650) are converted
+// since wave 13b (w13u_radar_test pins them); the picture maker they call
+// first (0x6547C0, a pending seam) records the radar and what was set
+// before it ran, and the foundation layout (0x6563B0) is counted.
 #include "w10a_world.h"
 
 #include "radar/radarclass.h"
@@ -72,12 +74,18 @@ int main()
 	bool setBefore = false;
 	bool trackedDuring = false;
 	RadarClass::TrackTable * tableDuring = nullptr;
-	Pending::Handler made(0x654650, [&](RadarClass * self) {
+	Pending::Handler made(0x6547C0, [&](RadarClass * self, RectangleStruct * result, RectangleStruct * rect,
+		RectangleStruct * area, bool fill) {
 		++pictures;
-		setBefore = self == &radar && self->unknown_1498 == 13 && self->unknown_rect_149C.Width == 8;
+		setBefore = self == &radar && self->unknown_1498 == 13 && rect == &self->unknown_rect_149C && area == rect
+			&& fill && self->unknown_rect_149C.Width == 8;
 		trackedDuring = first.IsRadarTracked && second.IsRadarTracked;
 		tableDuring = self->unknown_1258;
+		self->unknown_1220 = new BSurface(8, 8);
+		return result;
 	});
+	int layouts = 0;
+	Pending::Handler laid(0x6563B0, [&](RadarClass *) { ++layouts; });
 	radar.unknown_1498 = 0;
 	radar.sub_655990();
 	RadarClass::TrackTable * const table = radar.unknown_1258;
@@ -94,7 +102,7 @@ int main()
 	Check("reset: the map's own visible rectangle given to SetVisibleRect", radar.unknown_1490 == 3
 		&& radar.unknown_1494 == 3 && map.VisibleRect.Width == 4);
 	Check("reset: the pictures made once, after the table and the rectangle", pictures == 1 && setBefore
-		&& tableDuring == table);
+		&& tableDuring == table && layouts == 1);
 	Check("reset: the technos still tracked while the pictures were made", trackedDuring);
 	Check("reset: no techno tracked any more", !first.IsRadarTracked && !second.IsRadarTracked);
 
@@ -106,6 +114,10 @@ int main()
 	delete[] radar.unknown_1258->Buckets;
 	delete radar.unknown_1258;
 	radar.unknown_1258 = nullptr;
+	delete radar.unknown_1220;
+	radar.unknown_1220 = nullptr;
+	delete radar.unknown_121C;
+	radar.unknown_121C = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

@@ -12,7 +12,6 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "pending/seams_flight.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
@@ -28,32 +27,6 @@
 #include <initializer_list>
 
 namespace {
-
-// MERGE: RulesClass::ParadropRadius (+0x54C, an int), AircraftFogReveal
-// (+0xF4, an int) are not declared yet (YRpp's names, checked against the
-// INI reader 0x66D530). Until they are, the constructor's values (0x665650:
-// 0x400 and 6) are used.
-template<class Rules>
-int ParadropRadiusOf(Rules const * rules)
-{
-	if constexpr (requires { rules->ParadropRadius; }) {
-		return rules->ParadropRadius;
-	} else {
-		(void)rules;
-		return 0x400;
-	}
-}
-
-template<class Rules>
-int AircraftFogRevealOf(Rules const * rules)
-{
-	if constexpr (requires { rules->AircraftFogReveal; }) {
-		return rules->AircraftFogReveal;
-	} else {
-		(void)rules;
-		return 6;
-	}
-}
 
 // The missions on which an aircraft takes no other (QueueMission,
 // ForceMission): Retreat, the two paradrop and the two spy plane missions.
@@ -96,32 +69,6 @@ CellStruct CellOf(CoordStruct const & coords)
 // end (index 8 is that table's first entry, 4) when no cell is free.
 constexpr int KickOutDirections[16] = {4, 5, 3, 7, 1, 0, 6, 2, 4, 5, 3, 6, 2, 7, 1, 0}; // 0x817A58, 0x817A78
 
-// MERGE: RulesClass::SpyPlaneCamera (+0x280, a sound) and
-// SpyPlaneCameraFrames (+0x290, an int) are not declared yet (YRpp's
-// names). Until they are, the constructor's values (0x665650: -1 and 16)
-// are used.
-template<class Rules>
-int SpyPlaneCameraOf(Rules const * rules)
-{
-	if constexpr (requires { rules->SpyPlaneCamera; }) {
-		return rules->SpyPlaneCamera;
-	} else {
-		(void)rules;
-		return -1;
-	}
-}
-
-template<class Rules>
-int SpyPlaneCameraFramesOf(Rules const * rules)
-{
-	if constexpr (requires { rules->SpyPlaneCameraFrames; }) {
-		return rules->SpyPlaneCameraFrames;
-	} else {
-		(void)rules;
-		return 16;
-	}
-}
-
 // The tail of the three runs (Retreat, the two spy plane missions): a cell
 // on `edge` picked for a Winged object (MapClass::PickCellOnEdge with the
 // zero cell as the place and the fallback, reachability checked, zone 0);
@@ -130,7 +77,8 @@ void HeadForEdge(AircraftClass * aircraft, int edge)
 {
 	CellStruct const none{InitialValues::g_889e68, InitialValues::g_889e6a}; // 0x889E68
 	CellStruct buffer{0, 0};
-	CellStruct const cell = *Seam::MapClass_PickCellOnEdge(&MapClass::Instance, &buffer, edge, &none, &none, 4, true, 0); // 0x4AA440
+	CellStruct const cell
+		= *MapClass::Instance.PickCellOnEdge(&buffer, edge, none, none, 4, true, MovementZone::Normal); // 0x4AA440
 	if (cell.X == none.X && cell.Y == none.Y) {
 		return;
 	}
@@ -342,7 +290,7 @@ int AircraftClass::Mission_AreaGuard()
 		QueueMission(Mission::Attack, false); // slot 122
 		return 1;
 	}
-	return Seam::FootClass_Mission_AreaGuard(this); // 0x4D6AA0
+	return FootClass::Mission_AreaGuard(); // 0x4D6AA0
 }
 
 // gamemd 0x4158E0 AircraftClass::Mission_ParaDropApproach()
@@ -358,7 +306,7 @@ int AircraftClass::Mission_ParaDropApproach()
 		SetDestination(target, true);
 		return 3;
 	}
-	if (DistanceFrom(target) <= ParadropRadiusOf(RulesClass::Instance)) { // 0x5F6440; +0x54C
+	if (DistanceFrom(target) <= RulesClass::Instance->ParadropRadius) { // 0x5F6440; +0x54C
 		QueueMission(Mission::ParadropOverfly, false);
 		--NumParadropsLeft; // +0x6D3
 	}
@@ -370,7 +318,7 @@ int AircraftClass::Mission_ParaDropOverfly()
 {
 	IsLocked = true; // +0x6D2
 	if (Target != nullptr && Passengers.NumPassengers != 0) { // +0x2B4; +0x118
-		if (DistanceFrom(Target) <= ParadropRadiusOf(RulesClass::Instance)) { // 0x5F6440; +0x54C
+		if (DistanceFrom(Target) <= RulesClass::Instance->ParadropRadius) { // 0x5F6440; +0x54C
 			CoordStruct const here = Location; // +0x9C
 			if (MapClass::Instance.IsWithinUsableArea(here)) { // 0x5785F0
 				Drop_Paratrooper(); // 0x415C60
@@ -423,14 +371,14 @@ int AircraftClass::Mission_SpyPlaneApproach()
 	} else if (InCameraRange(this, distance)) {
 		TakePicture(this);
 		CoordStruct const here = Location; // +0x9C
-		VocClass::PlayAt(SpyPlaneCameraOf(RulesClass::Instance), here, nullptr); // 0x7509E0; +0x280
+		VocClass::PlayAt(RulesClass::Instance->SpyPlaneCamera, here, nullptr); // 0x7509E0; +0x280
 	}
 	if (distance <= 0x300) {
 		QueueMission(Mission::SpyplaneOverfly, false);
 		IsLocked = true; // +0x6D2
 		HeadForEdge(this, Owner->GetOppositeEdge()); // +0x21C; 0x50DAC0
 	}
-	return SpyPlaneCameraFramesOf(RulesClass::Instance); // +0x290
+	return RulesClass::Instance->SpyPlaneCameraFrames; // +0x290
 }
 
 // gamemd 0x4157C0 AircraftClass::Mission_SpyPlaneOverfly()
@@ -482,7 +430,7 @@ int AircraftClass::Mission_Unload()
 			MissionStatus = 2;
 			break;
 		}
-		if (!Seam::FootClass_IsLandZoneClear(this, Destination)) { // slot 340
+		if (!IsLandZoneClear(Destination)) { // slot 340
 			int const level = Type->GetFlightLevel(); // type slot 47
 			MissionStatus = GetHeight() != level ? 4 : 1;
 			break;
@@ -512,7 +460,7 @@ int AircraftClass::Mission_Unload()
 		if (!moving()) {
 			MissionStatus = 2;
 		}
-		if (!Seam::FootClass_IsLandZoneClear(this, Destination)) { // slot 340
+		if (!IsLandZoneClear(Destination)) { // slot 340
 			MissionStatus = 0;
 		}
 		break;
@@ -614,7 +562,7 @@ void AircraftClass::See(unsigned unknown1, unsigned unknown2)
 		if ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) == 0) { // 0xA8B230
 			return;
 		}
-		int const fogRadius = AircraftFogRevealOf(RulesClass::Instance); // +0xF4
+		int const fogRadius = RulesClass::Instance->AircraftFogReveal; // +0xF4
 		for (bool const increase : {false, true}) {
 			CoordStruct const where = Location; // +0x9C
 			bool const lowFlight = GetHeight() < RulesClass::Instance->FlightLevel / 2; // slot 114; +0x7B4
@@ -724,25 +672,6 @@ AircraftClass::~AircraftClass()
 // gamemd 0x41C500 IndexClass<AbstractClass *>::Increase_Table_Size(int)
 template bool IndexClass<AbstractClass *>::Increase_Table_Size(int);
 
-namespace {
-
-// The rules' word at +0x1478 (YRpp unknown_int_1478): how far, in leptons,
-// Good_Landing_Spot looks for a place to land. Not declared by RulesClass
-// yet (MERGE: the read becomes direct once it is); the constructor's
-// 0x2000 meanwhile.
-template<class Rules>
-int LandingSearchRangeOf(Rules const * rules)
-{
-	if constexpr (requires { rules->unknown_int_1478; }) {
-		return rules->unknown_int_1478;
-	} else {
-		(void)rules;
-		return 0x2000;
-	}
-}
-
-} // namespace
-
 // gamemd 0x419B00 AircraftClass::Is_Landing_Spot_Free(CellStruct const &, bool) const (?)
 // (From the disassembly.)
 bool AircraftClass::Is_Landing_Spot_Free(CellStruct const & cell, bool includeSelf) const
@@ -806,7 +735,7 @@ AbstractClass * AircraftClass::Good_Landing_Spot(AbstractClass * target)
 	if (Team != nullptr && Team->IsMovingOffMap()) { // +0x5D4; 0x6EC300
 		return target;
 	}
-	if (Seam::FootClass_IsLandZoneClear(this, target)) { // slot 340
+	if (IsLandZoneClear(target)) { // slot 340
 		CoordStruct spot;
 		target->GetDestination(&spot, nullptr); // slot 19
 		if (Is_Landing_Spot_Free(CellOf(spot), false)) { // 0x419B00
@@ -818,7 +747,7 @@ AbstractClass * AircraftClass::Good_Landing_Spot(AbstractClass * target)
 	if (Unsorted::ScenarioInit != 0) { // 0xA8E7AC
 		return target;
 	}
-	int const rings = LandingSearchRangeOf(RulesClass::Instance) / 256; // +0x1478, toward zero
+	int const rings = RulesClass::Instance->LandingSearchRange / 256; // +0x1478, toward zero
 	double const centreX = static_cast<double>(static_cast<short>(centre.X / 256));
 	double const centreY = static_cast<double>(static_cast<short>(centre.Y / 256));
 	double const step = -0x1.9222d989f5e57p-14; // 0x7E2810
@@ -839,7 +768,7 @@ AbstractClass * AircraftClass::Good_Landing_Spot(AbstractClass * target)
 			}
 			CellClass * const there = MapClass::Instance.GetCellAt(cell);
 			if ((cell.X != previous.X || cell.Y != previous.Y)
-				&& Seam::FootClass_IsLandZoneClear(this, there) && Is_Landing_Spot_Free(cell, false)) {
+				&& IsLandZoneClear(there) && Is_Landing_Spot_Free(cell, false)) {
 				return there;
 			}
 			previous = cell;
@@ -952,7 +881,7 @@ BuildingClass * AircraftClass::TryNearestDockBuilding(DynamicVectorClass<Buildin
 		}
 		DockNowHeadingTo = nullptr;
 	}
-	DockNowHeadingTo = Seam::FootClass_TryNearestDockBuilding(this, types, 0, unknown3); // 0x4DF040
+	DockNowHeadingTo = FootClass::TryNearestDockBuilding(types, 0, unknown3); // 0x4DF040
 	return DockNowHeadingTo;
 }
 
@@ -968,4 +897,141 @@ DirStruct * AircraftClass::Pitch_Facing(DirStruct * result, Vector3D<double> con
 	double const unitsPerRadian = -0x1.45f07af68ecefp+13; // 0x7E2818
 	result->Raw = static_cast<unsigned short>(FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian))); // 0x7C5F00
 	return result;
+}
+
+// gamemd 0x41BB30 AircraftClass::Override_Mission(Mission, AbstractClass *, AbstractClass *)
+void AircraftClass::Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination)
+{
+	if (IsRunMission(CurrentMission) && Airstrike == nullptr && !IsRunMission(mission)) { // +0xAC, +0x294
+		return;
+	}
+	FootClass::Override_Mission(mission, target, destination); // 0x4D8F40
+}
+
+// gamemd 0x4195A0 AircraftClass::vt_entry_304(ObjectClass *, CellStruct *)
+int AircraftClass::vt_entry_304(ObjectClass * object, CellStruct * cell)
+{
+	// The directions tried, in order (0x817A78).
+	static int const Order[8] = {4, 5, 3, 6, 2, 7, 1, 0};
+	*cell = CellStruct{InitialValues::g_889e68, InitialValues::g_889e6a}; // 0x889E68
+	CoordStruct here;
+	GetCoords(&here); // slot 18
+	short const x = static_cast<short>(here.X / 256);
+	short const y = static_cast<short>(here.Y / 256);
+	for (int const direction : Order) {
+		CellStruct const offset = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+		*cell = CellStruct{static_cast<short>(x + offset.X), static_cast<short>(y + offset.Y)};
+		if (!MapClass::Instance.CoordinatesLegal(*cell)) { // 0x568300
+			continue;
+		}
+		if (object != nullptr) {
+			CoordStruct there;
+			object->GetCoords(&there); // slot 18
+			if (static_cast<short>(there.X / 256) == cell->X && static_cast<short>(there.Y / 256) == cell->Y) {
+				return 0;
+			}
+		}
+		if (MapClass::Instance.GetCellAt(*cell)->IsClearToMove(0, false, false, -1, MovementZone::Normal, -1, true)) { // 0x5657A0; 0x4834A0
+			return 0;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x417F80 AircraftClass::MouseOverCell(CellStruct const *, bool, bool) const
+int AircraftClass::MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const
+{
+	if (!Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+		return 0;
+	}
+	int const action = FootClass::MouseOverCell(cell, checkFog, ignoreForce); // 0x4DDDE0
+	if (action == 5 && const_cast<AircraftClass *>(this)->GetWeapon(0)->WeaponType == nullptr) { // Attack; slot 254
+		return 0;
+	}
+	return action;
+}
+
+// gamemd 0x417CC0 AircraftClass::MouseOverObject(ObjectClass const *, bool) const
+int AircraftClass::MouseOverObject(ObjectClass const * object, bool ignoreForce) const
+{
+	int action = FootClass::MouseOverObject(object, ignoreForce); // 0x4DDED0
+	if (action == 8) { // ToggleSelect
+		return action;
+	}
+	// Deliberate guard: the executable reads a null object's vtable on
+	// every path below (FootClass answered None for it).
+	if (object == nullptr) {
+		return action;
+	}
+	AircraftClass * const self = const_cast<AircraftClass *>(this);
+	if (action == 26 && Type->AirportBound) { // GuardArea; +0x6C4, +0xE0D
+		action = 0;
+	}
+	bool tote = false;
+	if (Type->Carryall && Owner->IsControlledByCurrentPlayer() && (action == 7 || action == 0) // +0xDFC; Select
+		&& Owner->IsAlliedWith(object)) { // 0x4F9A90
+		bool const ally = (object->AbstractFlags & static_cast<unsigned>(AbstractFlag::Techno)) == 0 // +0x14
+			|| object->GetOwningHouse()->IsAlliedWith(this); // slot 15
+		if (ally && Passengers.FirstPassenger == nullptr && object->WhatAmI() == AbstractType::Unit) { // +0x118
+			action = 17; // Tote
+			tote = true;
+		}
+	}
+	if (!tote) {
+		if (action == 0) {
+			CoordStruct where;
+			object->GetCoords(&where); // slot 18
+			CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+			action = MouseOverCell(&cell, false, ignoreForce); // slot 28
+		}
+		if (action == 4) { // Self_Deploy
+			if (Passengers.NumPassengers == 0) { // +0x114
+				action = 0;
+			}
+		} else if (action == 5 && self->GetWeapon(0)->WeaponType == nullptr) { // Attack; slot 254
+			action = 0;
+		}
+	}
+	if (Owner->IsControlledByCurrentPlayer() && action == 7 && object->WhatAmI() == AbstractType::Building) {
+		BuildingClass * const building = static_cast<BuildingClass *>(const_cast<ObjectClass *>(object));
+		BuildingTypeClass * const dockType = building->Type; // +0x520
+		if (dockType->UnitRepair) { // +0x16A9
+			action = 31; // NoEnter
+			DynamicVectorClass<BuildingTypeClass *> const & docks = Type->Dock; // +0x3E8
+			for (int i = 0; i < docks.Count; ++i) {
+				if (docks.Items[i] == dockType) {
+					if (building->HasFreeLink(this) && building->Passengers.FirstPassenger == nullptr // 0x65ADF0; +0x118
+						&& self->SendCommand(RadioCommand::QueryCanEnter, building) == RadioCommand::AnswerPositive) { // slot 158
+						action = 3; // Enter
+					}
+					break;
+				}
+			}
+		}
+	}
+	if (Type->Carryall && action == 17) {
+		CellStruct cell;
+		object->GetMapCoords(&cell); // slot 110
+		CellStruct const none{InitialValues::g_889e68, InitialValues::g_889e6a}; // 0x889E68
+		if (cell.X != none.X || cell.Y != none.Y) {
+			ObjectClass * const there = MapClass::Instance.GetCellAt(cell)->GetBuilding(); // 0x5657A0; 0x47C520
+			if (there != nullptr && static_cast<BuildingClass *>(there)->Type->WeaponsFactory) { // +0x520, +0x16BD
+				return 0;
+			}
+		}
+		return action;
+	}
+	if (action == 2) { // NoMove
+		if (object->IsDisguised() && object->GetDisguiseHouse(true) == nullptr) { // slots 49, 52
+			ObjectTypeClass const * const disguise = object->GetDisguise(true); // slot 51
+			if (disguise != nullptr && disguise->WhatAmI() == AbstractType::OverlayType) {
+				return 1; // Move
+			}
+		}
+		return action;
+	}
+	if (action == 5 && object->GetType()->Immune) { // slot 34; +0x233
+		return 2; // NoMove
+	}
+	return action;
 }

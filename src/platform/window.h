@@ -27,4 +27,21 @@ struct Message
 void * Map_Shared_Section(std::intptr_t handle);
 extern void * (*SharedSectionMapper)(std::intptr_t handle);
 
+// Stand-ins for the Windows dialog functions the dialog code calls through
+// the import table: GetDlgItem (0x7E14A8), ShowWindow (0x7E1498),
+// SendMessageA (0x7E14A4) and SendDlgItemMessageA (0x7E1490). There are no
+// Windows dialogs on the host: each call goes to the handler a test
+// installs; without one a dialog has no controls (null), no window was
+// visible before (0) and every message answers 0.
+void * Get_Dialog_Item(void * dialog, int id);
+int Show_Window(void * window, int command);
+std::intptr_t Send_Message(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+// SendDlgItemMessageA: the message sent to the dialog's control `id`, as
+// Windows does it (Get_Dialog_Item, then Send_Message).
+std::intptr_t Send_Dialog_Item_Message(void * dialog, int id, unsigned message, std::uintptr_t wParam,
+	std::intptr_t lParam);
+extern void * (*DialogItemHandler)(void * dialog, int id);
+extern int (*ShowWindowHandler)(void * window, int command);
+extern std::intptr_t (*SendMessageHandler)(void * window, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);
+
 } // namespace Platform

@@ -533,6 +533,7 @@ DynamicVectorClass<Point2D> * RadarClass::GetFoundationPixels(BuildingTypeClass 
 }
 
 #include "cell/cellclass.h"
+#include "runtime/gamenew.h"
 #include "runtime/pending.h"
 
 #include <new>
@@ -600,10 +601,95 @@ void RadarClass::SetVisibleRect(RectangleStruct const & rect)
 	}
 }
 
-// pending 0x654650 RadarClass::sub_654650()
+// gamemd 0x655A90 RadarClass::FreePictures() (?)
+void RadarClass::FreePictures()
+{
+	if (unknown_121C != nullptr) { // +0x121C
+		delete unknown_121C;       // slot 0 with 1
+		unknown_121C = nullptr;
+	}
+	if (unknown_1220 != nullptr) { // +0x1220
+		delete unknown_1220;
+		unknown_1220 = nullptr;
+	}
+	if (unknown_123C != nullptr) {       // +0x123C
+		::operator delete(unknown_123C); // 0x7C8B3D
+		unknown_123C = nullptr;
+	}
+	if (TrackTable * const table = unknown_1258) { // +0x1258
+		// The buckets' vector deleting destructor (slot 0 with 3), then
+		// the table's block (0x7C8B3D).
+		delete[] table->Buckets;
+		delete table;
+		unknown_1258 = nullptr;
+	}
+	if (unknown_1274 != nullptr) {       // +0x1274
+		::operator delete(unknown_1274);
+		unknown_1274 = nullptr;
+	}
+}
+
+// gamemd 0x654650 RadarClass::sub_654650()
 void RadarClass::sub_654650()
 {
-	Pending::Call<void>(0x654650, this);
+	RectangleStruct & rect = unknown_rect_149C; // +0x149C
+	if (rect.Width <= 0 || rect.Height <= 0) {
+		return;
+	}
+	rect.Y = 0;
+	rect.X = 0;
+	if (unknown_1220 != nullptr) { // +0x1220
+		delete unknown_1220;       // slot 0 with 1
+		unknown_1220 = nullptr;
+	}
+	if (unknown_123C != nullptr) {       // +0x123C
+		::operator delete(unknown_123C); // 0x7C8B3D
+		unknown_123C = nullptr;
+	}
+	if (unknown_1274 != nullptr) {       // +0x1274
+		::operator delete(unknown_1274);
+		unknown_1274 = nullptr;
+	}
+	RectangleStruct made;
+	sub_6547C0(&made, &rect, &rect, true); // 0x6547C0
+	rect.Width = unknown_1220->GetWidth();   // slot 31
+	rect.Height = unknown_1220->GetHeight(); // slot 32
+	rect.X = unknown_11F0; // +0x11F0
+	if (rect.Width < 0x8C) {
+		rect.X = (0x8C - rect.Width) / 2 + unknown_11F0;
+	}
+	rect.Y = unknown_11F4; // +0x11F4
+	if (rect.Height < 0x6C) {
+		rect.Y = (0x6C - rect.Height) / 2 + unknown_11F4;
+	}
+	if (unknown_121C != nullptr) { // +0x121C
+		delete unknown_121C;
+		unknown_121C = nullptr;
+	}
+	// operator new(0x24) and the constructor, the height asked first.
+	int const height = unknown_1220->GetHeight();
+	int const width = unknown_1220->GetWidth();
+	DSurface * const surface = GameNew<DSurface>(width, height, true, false); // 0x4BA5A0
+	unknown_121C = surface;
+	// The original fills through a null surface when the block could not
+	// be had; nothing is filled then here.
+	if (surface != nullptr) {
+		surface->Fill(0); // slot 6
+	}
+	sub_6563B0(); // 0x6563B0
+}
+
+// pending 0x6547C0 RadarClass::sub_6547C0(RectangleStruct *, RectangleStruct *, RectangleStruct *, bool)
+RectangleStruct * RadarClass::sub_6547C0(RectangleStruct * result, RectangleStruct * rect, RectangleStruct * area,
+	bool fill)
+{
+	return Pending::Call<RectangleStruct *>(0x6547C0, this, result, rect, area, fill);
+}
+
+// pending 0x6563B0 RadarClass::sub_6563B0()
+void RadarClass::sub_6563B0()
+{
+	Pending::Call<void>(0x6563B0, this);
 }
 
 // gamemd 0x655990 RadarClass::sub_655990()

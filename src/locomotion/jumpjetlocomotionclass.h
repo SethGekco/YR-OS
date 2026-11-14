@@ -10,7 +10,7 @@
 // LocomotionClass; the field offsets are the executable's, from the start
 // of the object.
 //
-// Not yet converted: the Crashing step of Process (0x54CA90), pending.
+// Every function of its own is converted.
 class JumpjetLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -23,6 +23,9 @@ public:
 		Cruising = 3,
 		Descending = 4,
 		Crashing = 5,
+		// (?) Past YRpp's states: a crash that has ended (the Crashing step
+		// sets it once down). Named by behavior.
+		Crashed = 6,
 	};
 
 	// The base's part; no destination (the zero coordinate at 0xABC5A8),
@@ -210,7 +213,23 @@ public:
 	// and is no longer held, manipulated or crashing; a vehicle type that
 	// deploys to land is no longer in the air. Named by behavior.
 	void Process_Descending();
-	// (?) The Crashing step (state 5), not converted: a pending call.
+	// (?) The Crashing step (state 5). The object falls by Crash (held by
+	// a magnetron: no speed and Crash grows by 1 a step; else it spins,
+	// 0x2D00 more than it faces) and is moved there on the map (a legal
+	// cell only). Reaching the ground, or falling through a bridge deck,
+	// while manipulated: the first other object in its cell breaks the
+	// fall when a vehicle or a building; infantry there is crushed (every
+	// object from it on along the cell: CrushSound, the kill booked to the
+	// magnetron's owner, the warping house or the jumpjet, gone); anything
+	// else takes its whole health as CrushWarhead damage. Then the ground
+	// is asked (slot 107; Aircraft and jumpjet types also CellClass
+	// 0x4834A0): refused on water (not a beach) it sinks, stunned, its
+	// slave manager killed and gone, the kill booked; refused elsewhere,
+	// or free at speed 5.0 or 7.0 off water, the impact is done; free
+	// otherwise it lets the cell go and descends with no destination.
+	// Down for good (unless still held with the impact not done): the
+	// cell and the aircraft tracker let go, no speed, state Crashed, told
+	// 0x117C, no longer manipulated. Named by behavior.
 	void Process_Crashing();
 	// (?) The height the jumpjet must clear: the top of what stands in its
 	// cell (CellClass 0x485080), plus a bridge's height over a bridge

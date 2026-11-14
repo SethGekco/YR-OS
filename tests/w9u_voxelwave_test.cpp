@@ -446,6 +446,10 @@ void TestWaveObject()
 	int const before = WaveClass::Array.Count;
 	{
 		TestWave wave;
+		// The constructor (0x75EBE0, converted in wave 13b) puts the wave
+		// in Array; the w13u_wave test pins the rest of it.
+		Check("wave: the constructor lists it", WaveClass::Array.Count == before + 1
+			&& WaveClass::Array.Items[before] == &wave && WaveClass::TablesMade);
 		Check("wave: kind", wave.WhatAmI() == AbstractType::Wave && static_cast<int>(wave.WhatAmI()) == 0x2B);
 		CheckIs("wave: size", wave.Size(), 0x240);
 		Check("wave: layer", wave.WaveClass::InWhichLayer() == Layer::Air);
@@ -583,8 +587,8 @@ void TestWaveObject()
 		wave.InLimbo = true;
 		Game::IsActive = false;
 
-		// The destructor: out of the array, the cell list emptied.
-		WaveClass::Array.AddItem(&wave);
+		// The destructor: out of the array (the constructor put it there),
+		// the cell list emptied.
 		wave.Cells.AddItem(&first);
 	}
 	Check("wave destructor: left the array", WaveClass::Array.Count == before);

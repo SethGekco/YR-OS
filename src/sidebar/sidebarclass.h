@@ -214,6 +214,12 @@ public:
 	// matches; nothing at all for a kind of no tab. Named by behavior.
 	void FlashCameo(TechnoTypeClass * type, int frames);
 
+	// SidebarClass's entry of slot 54 (+0xD8) of the map object's vtable
+	// (YRpp: SidebarClass::Activate), which TabClass's override calls
+	// first: shows (1), hides (0) or flips (-1) the sidebar, and whether
+	// that changed it. A pending seam (783 bytes; it needs 0x5BF450).
+	bool Activate(int control);
+
 	// The four tab buttons (YRpp: TabButtons).
 	static ShapeButtonClass TabButtons[4]; // 0xB07C48
 
@@ -271,9 +277,42 @@ public:
 	void PingMissionTimer();
 
 	// Slot 54 (+0xD8) of the map object's vtable (YRpp: SidebarClass::
-	// Activate, TabClass's override): shows or hides the sidebar. A
-	// pending seam (it needs SidebarClass's 0x6A7D70).
+	// Activate, TabClass's override): SidebarClass's Activate (0x6A7D70),
+	// whose answer is the answer; when it changed something the command
+	// bar follows. Shown: with the thumb open (ThumbActive) every command
+	// button is put on the list (AddCommandButtons), with it closed the
+	// thumb button (0xB0CC40) goes on with its tip "Tip:ThumbClosed".
+	// Hidden: with the thumb open the 25 command buttons and the open
+	// thumb (0xB0CCB0) leave the list and the tip of every button a slot
+	// names (ShapeButtonClass::ButtonSlots, all 25) goes, then the tip of
+	// id 0xF0; with it closed the closed thumb leaves and the tip of id
+	// 0xF1 goes. The sidebar is redrawn (mode 2) either way. The tips are
+	// the game's manager's (ToolTipManager::GameInstance), not checked
+	// for null.
 	bool Activate(int control);
+
+	// (?) Puts the command bar on the list: each of the 25 command buttons
+	// (ShapeButtonClass::Buttons) is unlinked (Zap, slot 8) and added,
+	// then the open thumb (0xB0CCB0); then their tips: AttackMove, Beacon,
+	// Cheer and Deploy, Guard and PlanningMode, Stop, the three teams and
+	// TypeSelect (each "Tip:" and the name), and "Tip:ThumbOpen" for the
+	// thumb. Named by behavior.
+	void AddCommandButtons();
+
+	// (?) The command button indices (ShapeButtonClass::FindIndex of each
+	// name) the map object's constructor (0x6CFE20) stores. Named by
+	// behavior.
+	static int AttackMoveIndex;   // 0xB0CD24
+	static int BeaconIndex;       // 0xB0CB3C
+	static int CheerIndex;        // 0xB0C1B8
+	static int DeployIndex;       // 0xB0CB20
+	static int GuardIndex;        // 0xB0CB68
+	static int PlanningModeIndex; // 0xB0CC1C
+	static int StopIndex;         // 0xB0CB6C
+	static int Team01Index;       // 0xB0CC20
+	static int Team02Index;       // 0xB0CC28
+	static int Team03Index;       // 0xB0CD28
+	static int TypeSelectIndex;   // 0xB0CB38
 
 	bool ThumbActive = false;         // +0x5544
 	bool MissionTimerPinged = false;  // +0x5545

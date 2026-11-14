@@ -346,7 +346,7 @@ bool TActionClass::RevealZoneOfWaypoint(HouseClass *, ObjectClass *, TriggerClas
 // gamemd 0x6E16D0 TActionClass::PlayMovie(HouseClass*, ObjectClass*, TriggerClass*, CellStruct const&)
 bool TActionClass::PlayMovie(HouseClass *, ObjectClass *, TriggerClass *, CellStruct const &)
 {
-	Seam::sub_72DDB0(); // 0x72DDB0
+	OwnerDraw::LoadFrame(); // 0x72DDB0
 	WWMouseClass::Instance->ReleaseMouse(); // slot 5 (+0x14) on 0x887640
 	ScenarioClass::ToggleDisplayMode(false); // 0x6842F0 (the flag in CL)
 	Game::PlayMovieByIndex(Value, -1, 1, 1, 1); // 0x5BF260; +0x90

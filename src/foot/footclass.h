@@ -84,14 +84,34 @@ public:
 	// one and AircraftClass's vtable names it directly.
 	bool Limbo() override = 0;
 
-	// Slot 91 (+0x16C). Pure: FootClass's body (0x4D7330) is not
-	// converted.
+	// Slot 91 (+0x16C). A Sonic warhead makes a parasite inside the foot
+	// leave (ParasiteClass::ExitUnit), the attacker dropping its target; a
+	// hit above the parasite type's SuppressionThreshold (not by the
+	// parasite) suppresses it for twice the damage less the threshold;
+	// healing (negative damage) suppresses it for 50 frames and makes it
+	// leave. Then TechnoClass's body; PostMortem is answered at once. A
+	// team member that was affected tells its team (TeamClass::TookDamage).
+	// Otherwise, damaged but alive, a foot on a mission that takes no
+	// threat (MissionControl NoThreat, not Zombie) hit by someone goes
+	// idle (slot 289). The answer is TechnoClass's.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
-		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override;
 
-	// Slot 245 (+0x3D4). Pure: FootClass's body (0x4DBED0) calls
-	// TechnoClass's, which is not converted.
-	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
+	// Slot 27 (+0x6C), also Unit's and Aircraft's entry: the shape drawn.
+	// A disguised foot of a house not allied to the current player, on a
+	// cell whose disguise sensors do not count the player, shows its
+	// disguise's image (GetDisguise false); one the player does not see
+	// clearly (slot 272) its disguise against allies (GetDisguise true);
+	// otherwise ObjectClass's (its type's image).
+	SHPStruct * GetImage() const override;
+
+	// Slot 245 (+0x3D4), also Aircraft's and Infantry's entry: the
+	// sensors (a type with SensorsSight) come off the foot's cell, then
+	// TechnoClass's body, always told to announce (`announce` is not read).
+	// When the owner changed, a human player's new foot leaves its team and
+	// one not in the air remembers its cell (LastMapCoords). The sensors go
+	// back on either way. The answer is TechnoClass's.
+	bool SetOwningHouse(HouseClass * house, bool announce) override;
 
 	// Slots 314 and 315 (+0x4E8, +0x4EC), YRpp's names: count the
 	// object's sensors, for its owner, on (and off) every cell less than
@@ -242,6 +262,11 @@ public:
 	// (SetDestination, slot 288, with true).
 	bool Mission_Revert() override;
 
+	// Slot 125 (+0x1F4): the destination is kept as LastDestination, then
+	// TechnoClass's body (which keeps the target the same way) and the new
+	// destination set (SetDestination, slot 288, with true).
+	void Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination) override;
+
 	// Slots 189 and 190 (+0x2F4, +0x2F8): the field at +0x560.
 	// gamemd 0x41C150 FootClass::GetLastFlightMapCoords(CellStruct *) const
 	CellStruct * GetLastFlightMapCoords(CellStruct * result) const override
@@ -278,14 +303,97 @@ public:
 	// of GetTargetCoords (slot 41).
 	virtual CoordStruct * vt_entry_4F0(CoordStruct * result);
 
-	// Slot 85 (+0x154). Pure: FootClass's body (0x4DEAE0) damages an
-	// Organic type through ReceiveDamage (slot 91) and ejects a parasite
-	// (ParasiteClass::ExitUnit, 0x62A4A0), neither converted.
-	void IronCurtain(int duration, HouseClass * source, bool forceShield) override = 0;
+	// Slot 85 (+0x154); also Unit and Aircraft's entry: an Organic type
+	// takes damage of its type's Strength from the rules' C4Warhead (slot
+	// 91, no attacker, defences counted) and is not shielded. Otherwise a
+	// parasite inside is suppressed for 50 frames and ejected
+	// (ParasiteClass::ExitUnit), the paralysis timer is started with 0,
+	// and TechnoClass's body shields the object.
+	void IronCurtain(int duration, HouseClass * source, bool forceShield) override;
 
-	// Slot 101 (+0x194). Pure: FootClass's body (0x4D8FB0, 678 bytes) is
-	// not converted.
-	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+	// Slot 38 (+0x98): a vehicle or aircraft whose first radio link is a
+	// UnitRepair building less than 0x80 leptons away (3D, Math::sqrt,
+	// chopped) may be sold; otherwise ObjectClass's answer (no).
+	// Deliberate guard: an empty first link (the executable asks it
+	// unchecked when another link is held) is no building.
+	bool CanBeSold() const override;
+
+	// Slot 104 (+0x1A0): with `control` set: for an owner the player
+	// controls the "EVA_UnitSold" voice and the rules' SellSound (panning
+	// 0x2000, full volume); the owner is paid the refund (slot 175); the
+	// object is stunned (slot 232), taken off the map (slot 53) and gone
+	// (slot 62). Nothing without `control`.
+	void Sell(int control) override;
+
+	// Slot 109 (+0x1B4): ObjectClass's body, between Mark Up and Mark
+	// Down (slot 73) for an object on the map; when the position changed
+	// an OpenTopped type moves its passengers along
+	// (UpdatePassengerCoords).
+	void SetLocation(CoordStruct const & coords) override;
+
+	// Slot 140 (+0x230): by MissionStatus: 0 heads for an edge cell
+	// unless there is a destination already (then 1): the cell on the
+	// owner's starting edge nearest the team's waypoint (when the foot is
+	// in a team whose type has one), else the one with no place to start
+	// from, for the type's SpeedType with the reachability check, the
+	// foot's own cell as the fallback (MapClass::PickCellOnEdge); the
+	// destination is set to it (slot 288) and MissionStatus becomes 1. At
+	// 1 without a destination it falls back to 0. The delay is the
+	// mission's rate in frames plus 0-2. Quirk kept: without a team the
+	// zero cell is compared with Jumpjet_NoCell.
+	int Mission_Retreat() override;
+
+	// Slot 267 (+0x42C): out of the Attack mission, the centre (slot 22)
+	// of unknown_5A0 or else of the destination; while attacking, or with
+	// neither, TechnoClass's answer.
+	CoordStruct * GetAttackCoordinates(CoordStruct * result) const override;
+
+	// Slot 297 (+0x4A4): the mission byte of the event, signed; anything
+	// but AttackMove clears the mega mission (slot 298) and is answered
+	// as it is. An AttackMove for a foot that cannot attack on the move
+	// (slot 304) is Attack with a target in the event, else Move. For one
+	// that can: the mega mission becomes AttackMove with no held target,
+	// and the event's destination (MegaDestination, answer Move) or else
+	// its target (MegaTarget, answer Attack) is stored; with neither the
+	// mega mission is cleared again and AttackMove answered.
+	Mission RespondMegaEventMission(EventClass * respondTo) override;
+
+	// Slot 307 (+0x4CC): an attack-move looks for a fight on the way. A
+	// held target still within reach (slot 237) or, without a mega
+	// destination, a mega target within reach ends it. Otherwise the held
+	// target is dropped (written, not slot 242) and a target is looked
+	// for around the foot (slot 231, threat 1): when one is found the
+	// Attack mission is queued at once (slot 122) and held; without a
+	// mega destination and nothing found the mega target becomes the
+	// target again.
+	void UpdateAttackMove() override;
+
+	// (?) Takes the next destination from the queue when the foot has
+	// none: it becomes the destination (slot 288), leaves the front of
+	// the queue and, when the queue loops (NavQueueLoops), goes to its
+	// back. Named by behavior.
+	void NextNavigation();
+
+	// Slot 101 (+0x194); also InfantryClass's entry. QueryOnBuilding (35)
+	// answers AnswerPositive when the building on the foot's cell
+	// (MapClass::GetTargetCell of its position, CellClass::GetBuilding) is
+	// `from`, AnswerNegative otherwise. RequestRepair: AnswerNegative while
+	// the foot has a destination. NotifyLeave: a destination that is the
+	// first radio contact is dropped (slot 288, with true); a sleeping foot
+	// queues Guard and starts it when ready (slot 128), one entering
+	// queues Guard; without unknown_bool_6AF and a destination it scatters
+	// (slot 93, the zero coordinate, both flags). QueryMoving: `data` gets
+	// the destination; AnswerNegative while it has one and the locomotor
+	// moves, else AnswerPositive. RequestMoveTo (18): AnswerAwaiting (20)
+	// when `data` stands on the foot's cell (slot 110); otherwise a
+	// guarding foot with nothing queued queues Move, a queued Enter starts
+	// when ready, the destination becomes `data` (slot 288, with true) and
+	// UpdateTimer restarts at 0 frames (its Clock word takes a stack word,
+	// left here); AnswerPositive. QueryWantEnter (17): while entering
+	// (current or queued) TechnoClass's answer is asked and dropped and
+	// the answer is AnswerPositive. Everything else, and the cases that
+	// fall through, answer what TechnoClass's body answers.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
 
 	// Slot 232 (+0x3A0); also Unit, Infantry and Aircraft's entry: drops
 	// the destination (slot 288, with true) and the next step of the path,
@@ -306,11 +414,25 @@ public:
 	// it are announced expired. True.
 	bool Crash(ObjectClass * killer) override;
 
-	// Slots 55 and 62 (+0xDC, +0xF8). Pure: FootClass's bodies (0x4D9720,
-	// 0x4DE5D0; also Unit, Infantry and Aircraft's entries) are not
-	// converted.
-	void Disappear(bool permanently) override = 0;
-	void UnInit() override = 0;
+	// Slot 55 (+0xDC); also Unit, Infantry and Aircraft's entry. Going
+	// for good (`permanently`), the foot leaves its team (outside scenario
+	// setup) and unlinks its radio contact (slot 157, NotifyUnlink);
+	// otherwise it unlinks only a first link that is not allied to its
+	// owner. Then ObjectClass's body (not TechnoClass's).
+	void Disappear(bool permanently) override;
+
+	// Slot 62 (+0xF8); also Unit, Infantry and Aircraft's entry: a mind
+	// controller frees what it controls, a magnetron lets its victim go
+	// (setting no target), the foot leaves its team; then ObjectClass's
+	// body.
+	void UnInit() override;
+
+	// Slot 241 (+0x3C4), also Aircraft's entry: TechnoClass's search, but
+	// a foot whose scan is limited (IsScanLimited) asks for ground threats
+	// (bit 0) instead of air ones (bit 1), and loses the limit when nothing
+	// was found. MERGE: UnitClass's own entry (0x743190) is not converted;
+	// a unit takes this one until it is.
+	AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy) override;
 
 	// Slots 207 and 208 (+0x33C, +0x340). Also Unit, Infantry and
 	// Aircraft's entries.
@@ -337,13 +459,33 @@ public:
 	bool EnterBattleBunker() override;
 	bool GarrisonStructure() override;
 
-	// Slot 288 (+0x480). Pure: FootClass's body (0x4D94B0, 612 bytes) is not
-	// converted.
-	void SetDestination(AbstractClass * destination, bool unknown) override = 0;
+	// Slot 288 (+0x480): the foot heads for `destination` (null: stops).
+	// unknown_5A0 is cleared first. A foot held by a magnetron, riding
+	// open-topped or in a bunker takes no destination (null it does).
+	// Holding a magnetron's victim, the victim is let go first; a
+	// magnetron's victim told to stop is dropped by it (falling, landing).
+	// With a destination its fire particles end, a hover locomotor's
+	// path-delay timer that has run out is set to one frame, and the
+	// locomotor moves to the destination's coordinates for this foot
+	// (slot 19), unless the flag at +0x6AC was set, which is cleared
+	// instead. Without one the locomotor stops, except for an aircraft
+	// attacking (or about to) with a target. Then IsWaitingBlockagePath is
+	// cleared, the blockage timer runs the rules' BlockagePathDelay and
+	// the path-delay timer is restarted at 0. `unknown` is not read.
+	// Deliberate change: a foot without a locomotor skips the locomotor
+	// (the original raises a COM error).
+	void SetDestination(AbstractClass * destination, bool unknown) override;
 
-	// Slot 292 (+0x490). Pure: FootClass's body (0x4DF510, 726 bytes; also
-	// Unit, Infantry and Aircraft's entry) is not converted.
-	bool ForceCreate(CoordStruct & coord, unsigned unknown) override = 0;
+	// Slot 292 (+0x490), also Unit, Infantry and Aircraft's entry: puts
+	// the foot at `coord` (facing `facing`) whatever stands on its cell.
+	// The technos there are taken off (Limbo) one by one; something that
+	// is no techno, or a building, ends it: those taken off go back where
+	// they stood and the answer is false. When the foot cannot be put
+	// down it is removed (UnInit) and the others go back; otherwise each
+	// taken off looks for a free cell near its own (as its type moves)
+	// and stands on its centre, the last taken off first. One that cannot
+	// be put down anywhere is removed.
+	bool ForceCreate(CoordStruct & coord, unsigned facing) override;
 
 	// Slot 309 (+0x4D4): a gunner boarded. Nothing here.
 	// gamemd 0x4DE750 FootClass::ReceiveGunner(FootClass *)
@@ -405,6 +547,163 @@ public:
 	// Slot 329 (+0x524), YRpp's name.
 	// gamemd 0x4D9C00 FootClass::vt_entry_524() const
 	virtual int vt_entry_524() const { return 0; }
+
+	// Slot 136 (+0x220), shared with no other foot class (Unit, Infantry
+	// and Aircraft have their own; AircraftClass's calls this one). A foot
+	// in a bunker queues Guard at once (1). One ordered into a bio reactor,
+	// a battle bunker or a neutral building goes (slots 208, 210, 211) and
+	// answers the mission's Rate x 900 frames. Otherwise: a computer
+	// player's foot without a destination whose archive target is the
+	// first of its navigation queue heads there (slot 288) and drops it
+	// from the queue (back on its end when the queue loops). A computer
+	// player's foot guarding a cell that holds an allied building (not a
+	// harvester) archives instead the free cell near it that NearByLocation
+	// finds (track speed, the zone of the foot's own cell, 1 x 1, bridges
+	// allowed). A harvester queues Harvest, moves on (slot 123) and answers
+	// 2 to 11 frames. A slave miner calls its slaves in (0x6B0CC0). With no
+	// archive target and nothing queued the foot archives its own cell.
+	// A computer player's infantry that plants C4 (type or veterancy)
+	// queues Sabotage (1) against a building target. Then, with an archive
+	// target: a foot more than its guard range x 1.1 (slot 199; Rules
+	// GuardModeStray when it guards a foot) from it, not firing and going
+	// nowhere, drops its target and heads back; without a target it looks
+	// for one around the archive target (slot 231 with threat 2) when it
+	// may, answering 1 when it found one, else asks for an idle action
+	// (slot 286); with a target it closes in (slot 335). Without a target,
+	// a foot whose secondary weapon's warhead is ElectricAssault attacks
+	// the first Overpowerable building of its own house beside it. The
+	// answer: Rate x 900 (twice that for an aircraft) plus 1 to 5, a sixth
+	// of it when the foot has a target, is CloseRange infantry or has a
+	// primary weapon of at most two cells' Range, and stands 282 to 768
+	// leptons from the target (the game's square root, truncated).
+	int Mission_AreaGuard() override;
+
+	// Slot 133 (+0x214), MissionClass::Mission_Capture: a foot whose target
+	// is a building and that goes nowhere is sent there when it is a
+	// soldier that plants C4 (type or veterancy), is an Engineer, Occupier,
+	// Assaulter or Infiltrate type. Still going nowhere, it enters idle
+	// mode (slot 289 with false, true) and scatters off a building it
+	// stands in. A computer player's foot (not an Occupier soldier)
+	// without a target drops its target and destination and queues Hunt.
+	// The answer: Rate x 900 plus 0 to 2. (Infantry and aircraft use this
+	// body too; MERGE: so does UnitClass's vtable.)
+	int Mission_Capture() override;
+
+	// Slot 134 (+0x218), Mission_Eaten; also Unit, Infantry and Aircraft's
+	// entry. Capture's first half: a foot with a building target and no
+	// destination heads for it (slot 288) when it is a soldier that plants
+	// C4 (the type or ability 14) or an Engineer; still going nowhere, it
+	// enters idle mode (slot 289 with false, true) and scatters off a
+	// building it stands in. The answer: Rate x 900 plus 0 to 2.
+	int Mission_Eaten() override;
+
+	// Slot 132 (+0x210), Mission_Attack; UnitClass's entry (0x7447A0) is a
+	// jump to it. A HoverAttack type on the ground heads for a place near
+	// itself (TechnoClass::NearbyLocation). A foot told to look (+0x68E)
+	// takes the greatest threat (slot 241, threat 1) around its Location
+	// as its target (slot 242) and stops looking. With a target it
+	// approaches it (slot 335, false), else it enters idle mode (slot
+	// 289, false, true). The answer: Rate x 900 plus 0 to 2, halved when
+	// the foot has a target, is CloseRange infantry or has a primary
+	// weapon of at most two cells' Range, and stands 281.6 to 768 leptons
+	// from the target across the ground (the game's square root,
+	// truncated). (MERGE: AircraftClass's own is 0x417FE0.)
+	int Mission_Attack() override;
+
+	// Slot 139 (+0x22C), Mission_Move: a foot with no destination whose
+	// locomotor has stopped and that has nothing queued enters idle mode
+	// (slot 289 with false, true) and answers 1; otherwise Rate x 900 plus
+	// 0 to 2. Deliberate change: no locomotor counts as stopped (the
+	// original raises a COM error). (MERGE: UnitClass's own is 0x740A90,
+	// AircraftClass's 0x4166C0.)
+	int Mission_Move() override;
+
+	// Slot 138 (+0x228), Mission_Hunt. A type that is not StupidHunt
+	// looks for a target around its Location (slot 231, threat 0); with
+	// one, a soldier that is an Engineer (and plants no C4) heads for it
+	// (slot 288) and queues Capture; one that plants C4 (the type or
+	// ability 14) heads for a building target and queues Sabotage; a
+	// VehicleThief heads for it and queues Capture; each of those three
+	// moves on to the queued mission when ready (slots 128, 123). Any
+	// other soldier drops its destination and approaches the target (slot
+	// 335, false), as does a foot that is no soldier. Without a target (or
+	// for a StupidHunt type) a computer player's foot in a campaign heads
+	// for the base centre of the player at this computer
+	// (HouseClass::GetBaseCenter; nothing for the "no cell"), its slaves
+	// told to guard first, and queues Move at once; otherwise it updates
+	// its idle action (slot 286). The answer: Rate x 900 plus 0 to 2.
+	// (MERGE: UnitClass's own is 0x73EFC0.)
+	int Mission_Hunt() override;
+
+	// Slot 135 (+0x21C), MissionClass::Mission_Guard: an ordered-in foot
+	// enters (bio reactor, battle bunker, garrison) and answers Rate x 900.
+	// Otherwise without a target an ElectricAssault foot charges an
+	// Overpowerable building of its own house beside it, any other asks
+	// for an idle action (slot 286); with one, a HoverAttack type on the
+	// ground heads for a place near itself (TechnoClass::NearbyLocation).
+	// A computer player's soldier that plants C4 queues Sabotage against a
+	// building target. The answer: the rearm frames left while rearming,
+	// 0 for a DistributedFire type with current targets, else Rate x 900
+	// plus 0 to 2. (Infantry and aircraft use this body; MERGE: UnitClass's
+	// own is 0x740810.)
+	int Mission_Guard() override;
+
+	// Slot 150 (+0x258), MissionClass::Mission_Rescue: in step 0 a foot
+	// with a target closes in (slot 335). Otherwise the archive target
+	// (the foot's own cell when there is none) is the place: the greatest
+	// threat around it (slot 241) is taken on when it is nearer to it than
+	// 1.5 guard ranges (slot 199), which answers 1; else step 1 begins:
+	// the destination is where the owner sends the foot
+	// (HouseClass::WhereToGo; none for the "no cell") and the archive
+	// target is cleared. In step 1, arrived, the foot drops the archive
+	// target and goes back to area guard. The answer: Rate x 900 plus 0
+	// to 2. (Unit, infantry and aircraft use this body.)
+	int Mission_Rescue() override;
+
+	// Slot 311 (+0x4DC), YRpp's name: whether the object is on its way off
+	// the map. Not one outside the playfield (IsInPlayfield), nor one whose
+	// team is not moving off the map (TeamClass::IsMovingOffMap); a train
+	// (the type's IsTrain) with a destination inside the usable area
+	// (MapClass::IsWithinUsableArea of its position) is not either. Unit
+	// and Infantry share this body; AircraftClass has its own.
+	virtual bool IsLeavingMap() const;
+
+	// Slot 330 (+0x528), YRpp's name: the building of `types` to dock at.
+	// Each type is asked of FindCloserDockBuilding (slot 331, with
+	// `unknown2` and `unknown3` and a distance of -1 to beat); a building
+	// it answers replaces the one so far when there is none yet, when it
+	// is nearer, when the best distance is still -1, or when it is a
+	// primary factory (IsPrimaryFactory). Null when no type gave one. YRpp
+	// makes the slot const; AircraftClass's override writes
+	// DockNowHeadingTo, so it is not const here. Unit and Infantry share
+	// this body.
+	virtual BuildingClass * TryNearestDockBuilding(DynamicVectorClass<BuildingTypeClass *> const * types, int unknown2,
+		int unknown3);
+
+	// Slot 340 (+0x550), YRpp's name; every foot class's entry: whether
+	// the object may land on `destination`. False for none, or when the
+	// destination's cell is outside the usable area (with the level
+	// check). A techno on that cell (CellClass::FindTechnoNearestTo, from
+	// the cell's corner): fine when it is this object or its first radio
+	// contact; otherwise only when this object's type is Spawned and the
+	// other has a spawn manager or a Spawned type. An empty cell must be
+	// clear to move into (track speed, nothing ignored, any zone, Normal
+	// movement zone, any level, bridges taken), and no other living
+	// aircraft on the map may head for the same destination.
+	virtual bool IsLandZoneClear(AbstractClass * destination);
+
+	// Slot 335 (+0x53C), YRpp ApproachTarget. Pure: FootClass's body
+	// (0x4D5690, 5,126 bytes; also AircraftClass's entry), InfantryClass's
+	// (0x522340) and UnitClass's (0x7414E0) are not converted.
+	// tests/fakes.h records the call.
+	virtual AbstractClass * ApproachTarget(bool unknown) = 0;
+
+	// TechnoClass slot 286 (+0x478), YRpp UpdateIdleAction. TechnoClass
+	// does not declare the slot yet (MERGE: it moves there): TechnoClass's
+	// body (0x41C040, every class's entry but InfantryClass's) answers
+	// false, so this body is written from it without a marker.
+	// InfantryClass overrides it.
+	virtual bool UpdateIdleAction() { return false; }
 
 	// Slot 331 (+0x52C); also Unit, Infantry and Aircraft's entry. Null
 	// when the owner has no building of `type` (OwnedBuildingTypes);
@@ -535,6 +834,27 @@ public:
 	// Slot 308 (+0x4D0): an attack-move that lost its fight target (or
 	// whose foot fell back to Guard) continues; otherwise it is cleared.
 	bool RefreshMegaMission() override;
+
+	// Slot 206 (+0x338), YRpp's name: the cell with the most ore value
+	// (CellClass::GetContainedTiberiumValue) on the nearest ring around
+	// the cell of this foot's position (slot 18) that has an ore cell it
+	// may harvest (IsHarvestableCell); rings 1 .. `range` - 1 are walked,
+	// each as the top and bottom rows then the left and right columns, X
+	// or Y from -ring to ring (corners asked twice; the first of equal
+	// values wins). The foot's own cell is the answer when its land is
+	// Tiberium (asked of nothing else). Nothing found (or `range` at most
+	// 1): Jumpjet_NoCell. `unknown` is not read.
+	CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const override;
+
+	// (?) Whether this foot may harvest `cell`: it lies in the map's
+	// usable area; in a campaign a player's foot does not see it shrouded
+	// (its centre at the ground's height); its zone is reached from the
+	// cell of where the foot is heading (slot 19, no docker) in the type's
+	// MovementZone (MapClass::AreCellsInSameZone, the foot's bridge state
+	// from slot 47 as the start's); its land is Tiberium; and slot 107
+	// answers 0 for it (no facing, level -1, no source, alt). Named by
+	// behavior; ScanForTiberium's test.
+	bool IsHarvestableCell(CellStruct const * cell) const;
 
 	// Whether `house` may take this object into a new team: it is the
 	// owner's, the object is on the map, in no team, on a mission teams may

@@ -2885,6 +2885,92 @@ code bytes, and 565 tests.
   WaveClass, ListClass with DropListClass and CheckListClass,
   GScreenClass::Render 0x4F4480.
 
+## Decisions of wave 13b (2026-11-13)
+
+Three range agents at once, each on its own files: lower (108 functions,
+27,043 bytes, `tests/w13l_*`), middle (21, about 42,047 bytes,
+`tests/w13m_*`) and upper (101, 57,087 bytes, `tests/w13u_*`). Pending seams
+went from 42 to 28. The ledger stands at 10,872 converted or verified
+functions, 38.8% of code bytes, and 632 tests.
+
+- Locomotors: Fly Update_Flight, Landing_Step and Fly_Toward; Hover Process,
+  Steer, Path_Step and Head_To_Next_Cell; Jumpjet Process_Crashing; Mech and
+  Walk Movement_AI; Walk Set_Head_To_Coord; Rocket Process; Teleport
+  Process, Find_Destination, Clear_Landing and Settle_At;
+  `MapClass::PickCellOnEdge`. Fly Stop_Moving is back in now that FootClass
+  declares slot 340. Drive and Ship Process wait for their callees 0x4B0F20
+  / 0x4B2630 and 0x6A05F0 / 0x6A1C80.
+- Foot and friends: FootClass slots 136 Mission_AreaGuard, 311, 330
+  TryNearestDockBuilding and 340 IsLandZoneClear, the Foot missions and
+  ReceiveCommand; BombClass::Detonate, BitText::DrawText, Draw_Box,
+  DisplayClass::GetToolTip, part of GDlgSupp and the vector instantiations
+  (DynamicVectorClass::operator= from 0x524F20, the (int, T*) constructor
+  0x477DB0, the VectorClass copy constructor 0x477B60).
+- Techno and unit: DrawHealthBar, DrawVeterancyPips, the tilt slot 0x70B570
+  (checked against a Python model), UpdateCloak, the auto-target pair,
+  Look_For_Target, the iron-curtain and airstrike tints, ScanForTiberium,
+  GetGuardRange and GetWeaponRange; UnitClass ReceiveCommand, DrawAsSHP,
+  TryCrushCell, the gunner pair, IsDisguisedAs, SetOwningHouse and its
+  mission slots. WaveClass is whole but Load 0x75F650 and 0x7632D0;
+  SuperClass::ClickFire, TabClass::Activate, Read_PCX_File, PKey Encrypt /
+  Decrypt, ProgressScreenClass, the TiberiumClass spread and growth set-up,
+  GetTooltipStringLabel (its tables extracted by script) and the Wstring
+  operator+ family.
+- Rules: the fields the guards waited for are declared with YRpp names and
+  the constructor 0x665650's values (ImpactWater/LandSound,
+  ChronoIn/OutSound, the Hover and Chrono fields, IvanDamage, GuardModeStray
+  and the 13a set); the guards are direct reads. LandingSearchRange fixes a
+  latent bug: the old guard tested `unknown_int_1478`, so it always fell
+  back. BlockagePathDelay +0x1768 stays undeclared: the constructor stores
+  60, the lower guards and w13l_footdestination_test assume 0. Existing
+  Rules defaults that differ from the constructor (PathDelay) are audited
+  when 0x665650 is converted.
+- Deliberate changes, each commented: null guards in
+  InfantryTypeClass::ComputeCRC, both GreatestThreat bodies,
+  AircraftClass::MouseOverObject, FootClass::CanBeSold, GetImage,
+  vt_entry_304, MakeDefaultGlyph, Draw_Box, TerrainClass::Ignite and the
+  Teleport parasite; a null locomotor counts as not moving; ReceiveDamage
+  skips SetTarget for a non-techno attacker; a ChronoDistanceFactor of 0
+  leaves the teleport timer at 0; BombListClass::Update deletes bombs with
+  no target. The gunner, tint, crumble and ReceiveCommand timers do not
+  reproduce the uninitialised stack Clock word.
+- Quirks kept: Math::sqrt's under-root quirk; ScanForTiberium checks the
+  ring corners twice; Mission_Retreat compares against the zero cell; the
+  dead Team/Whiner branch; Sell's unused cost calls; Hover Process answers 7
+  when dead, in limbo or falling and still takes the frame's step, ignores
+  SameXY and asks for a next cell in cell (0,0); Teleport Process always
+  answers false and runs SetLocation twice; SetOwningHouse ignores announce.
+- Placement and modelling: the planning helpers are free functions in
+  namespace `Planning`; ProgressScreenClass follows YRpp's layout with +0x48
+  one double and the vtable at field_0; each Wstring operator+ member / free
+  pair is one definition carrying both markers; TypeList is a
+  DynamicVectorClass; GDlgSupp tables are namespace globals;
+  SendDlgItemMessage is SendMessage of GetDlgItem; TiberiumClass blocks use
+  `::operator new/delete`.
+- Test rules: the FootClass constructor sets FrozenStill, so
+  moving-locomotor tests clear it; an object a converted body Submits to a
+  display layer is Removed before it dies; ClickFire launches only a charged
+  weapon or a PostClick one; tests that reach GetGuardRange override the
+  slot.
+- Owed to the next pass: BlockagePathDelay (fix the lower fallback 0 to 60
+  first), BombTickingSound +0x20C and BombAttachSound +0x210,
+  CanPassiveAquire +0xD99, HouseClass::IsTiberiumShort +0x242; typed
+  ObjectClass vt_entry_1B0; COM shims for Game::ShutDown; the local
+  RadioCommand constants in footslots.cpp, unitslots13.cpp and
+  buildingreceive.cpp folded into the enum (the central pass added YRpp's
+  14, 17, 18, 20, 21, 35 and 36; buildingreceive.cpp still uses older names
+  for some of them); the stale comments in fakes.h, footclass.h and
+  technoclass.h. Then Drive and Ship Process with their callees,
+  SpotlightClass::Draw, PlayMovie, Message_Pump, 0x560BF0,
+  GScreenClass::Render 0x4F4480, the Bomb constructor, destructor and Plant,
+  Bullet Explode / NukeMaker / Shrapnel, Foot slot 81, ListClass with
+  DropListClass and CheckListClass, the rest of GDlgSupp,
+  UnitClass::Mission_Guard 0x740810, GreatestThreat 0x6F8DF0, DrawVoxel
+  0x706640, SelectClass::Action 0x6AAD00, DrawSubtractiveLine_AZ 0x4BC750,
+  UnitClass::ReceiveDamage 0x737C90, the Warhead / Weapon / Tiberium INI
+  constructors once Array is merged into a real vector, and a decision on
+  giving tests a RulesClass::Instance for ~UnitTypeClass.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

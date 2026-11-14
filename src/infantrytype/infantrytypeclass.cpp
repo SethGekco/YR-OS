@@ -127,3 +127,61 @@ bool InfantryTypeClass::CanAttackMove() const
 {
 	return TechnoTypeClass::CanAttackMove(); // a jump to 0x711E90
 }
+
+#include "cell/cellclass.h"
+#include "infantry/infantryclass.h"
+#include "runtime/crc.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x523B10 InfantryTypeClass::CreateObject(HouseClass *)
+ObjectClass * InfantryTypeClass::CreateObject(HouseClass * owner)
+{
+	return GameNew<InfantryClass>(this, owner); // operator new(0x6F0), 0x517A50
+}
+
+// gamemd 0x523B40 InfantryTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
+bool InfantryTypeClass::SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner)
+{
+	InfantryClass * const soldier = GameNew<InfantryClass>(this, owner); // operator new(0x6F0), 0x517A50
+	if (soldier == nullptr) {
+		return false;
+	}
+	CoordStruct const centre{mapCoords->X * 0x100 + 0x80, mapCoords->Y * 0x100 + 0x80, 0};
+	CoordStruct spot;
+	MapClass::Instance.GetTargetCell(Point2D{centre.X, centre.Y}) // 0x565730
+		->FindInfantrySubposition(&spot, centre, false, false, false); // 0x481180
+	// The "no spot" answer: the CoordStruct at 0xA8F280.
+	if (spot.X != InitialValues::g_a8f280 || spot.Y != InitialValues::g_a8f284 || spot.Z != InitialValues::g_a8f288) {
+		return soldier->Unlimbo(spot, static_cast<DirType>(0x40)); // slot 54
+	}
+	delete soldier; // slot 8 with 1
+	return false;
+}
+
+// gamemd 0x524840 InfantryTypeClass::ComputeCRC(CRCEngine &) const
+void InfantryTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	TechnoTypeClass::ComputeCRC(crc); // 0x7171A0
+	crc(Pip); // +0xDFC
+	// The sequences' bytes (0x4A1DE0); the original reads them through
+	// the pointer unchecked, a type without art has none to read here.
+	if (Sequence != nullptr) { // +0xE3C
+		crc(Sequence, static_cast<int>(sizeof(SequenceStruct))); // 0x5E8
+	}
+	crc(FireUp);             // +0xE40
+	crc(FireProne);          // +0xE44
+	crc(VoiceComment.Count); // +0xE98
+	crc(DeadBodies.Count);   // +0xE60
+	crc(DeathAnims.Count);   // +0xE7C
+	crc(Fearless);           // +0xEBC
+	crc(Crawls);             // +0xEBD
+	crc(Infiltrate);         // +0xEBE
+	crc(Fraidycat);          // +0xEBF
+	crc(TiberiumProof);      // +0xEC0
+	crc(Civilian);           // +0xEC1
+	crc(C4);                 // +0xEC2
+	crc(Engineer);           // +0xEC3
+	crc(Agent);              // +0xEC4
+	crc(Thief);              // +0xEC5
+	crc(VehicleThief);       // +0xEC6
+}

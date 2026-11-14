@@ -179,10 +179,37 @@ public:
 	// the same object as this one in the executable.
 	void SetVisibleRect(RectangleStruct const & rect);
 
-	// (?) The radar's pictures made anew for the playable area (0x654650):
-	// not converted (0x6547C0 and 0x6563B0 are not, and the surface is
-	// made by the DSurface constructor 0x4BA5A0). Named by address.
+	// (?) The radar's pictures made anew for the playable area. Nothing
+	// while the picture's rectangle (unknown_rect_149C) has no width or no
+	// height. Otherwise its corner goes to (0, 0), the terrain picture
+	// (unknown_1220, deleting destructor), the pixel buffer (unknown_123C)
+	// and the queued bits (unknown_1274) are freed, and the picture is
+	// made anew for that rectangle (sub_6547C0, with the rectangle as
+	// both its arguments and the flag set). The rectangle then takes the
+	// new picture's size, and its corner is the radar's place on screen
+	// (unknown_11F0, unknown_11F4) moved in by half of what the size
+	// lacks of 140 x 108 (halves rounded toward zero). The radar's
+	// surface (unknown_121C) is replaced by a DSurface (0x4BA5A0) of the
+	// picture's size (asked height first; system memory, not video),
+	// filled with 0 (slot 6), and the foundation pixels are laid out
+	// afresh (sub_6563B0). Named by address.
 	void sub_654650();
+
+	// (?) Frees the radar's pictures: the surface (unknown_121C) and the
+	// terrain picture (unknown_1220) through their deleting destructors,
+	// the pixel buffer (unknown_123C), the tracked-object table
+	// (unknown_1258: its buckets' vector deleting destructor, then its
+	// block) and the queued bits (unknown_1274); each pointer is left
+	// null. Named by behavior.
+	void FreePictures();
+
+	// (?) Makes the terrain picture and the pixel buffer for a rectangle
+	// (1,746 bytes of the x87, YRpp has no name). A pending seam.
+	RectangleStruct * sub_6547C0(RectangleStruct * result, RectangleStruct * rect, RectangleStruct * area, bool fill);
+
+	// (?) Lays out FoundationTypePixels for the 22 foundation shapes at
+	// the radar's scale (459 bytes, YRpp has no name). A pending seam.
+	void sub_6563B0();
 
 	// (?) The radar set up afresh after the playable area changed: the
 	// track table is replaced by an empty one (256 buckets, each a vector
@@ -225,11 +252,14 @@ public:
 	// it.
 	void sub_656150();
 
+	int unknown_11F0 = 0;                              // +0x11F0  the radar's left edge on screen (?)
+	int unknown_11F4 = 0;                              // +0x11F4  the radar's top edge on screen (?)
 	RectangleStruct unknown_rect_120C{};               // +0x120C  YRpp's name: the part of the radar picture drawn afresh, on the screen (?)
 	Surface * unknown_1220 = nullptr;                  // +0x1220  the terrain picture (?): the pixels under the objects
 	TrackTable * unknown_1258 = nullptr;               // +0x1258  the tracked objects
 	Surface * unknown_121C = nullptr;                  // +0x121C  the radar's surface (?): asked its width and height
 	DynamicVectorClass<CellStruct> unknown_cells_1224; // +0x1224  the cells waiting for a redraw (YRpp misnames it unknown_cells_1124)
+	unsigned char * unknown_123C = nullptr;            // +0x123C  the picture's pixels, three bytes each (operator new)
 	int unknown_1240 = 0;                              // +0x1240  width (?) of the radar's rectangle in its own coordinates
 	int unknown_1244 = 0;                              // +0x1244  height (?) of that rectangle
 	DynamicVectorClass<Pixel> unknown_points_125C;     // +0x125C  the pixels waiting for a redraw

@@ -22,12 +22,6 @@ bool sub_65EC30(TeamTypeClass * type, int waypoint)
 	return Pending::Call<bool>(0x65EC30, type, waypoint);
 }
 
-// pending 0x72DDB0 sub_72DDB0()
-void sub_72DDB0()
-{
-	Pending::Call<void>(0x72DDB0);
-}
-
 // pending 0x5BF390 sub_5BF390(int, bool)
 void sub_5BF390(int movie, bool pause)
 {

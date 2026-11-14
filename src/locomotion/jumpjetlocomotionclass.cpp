@@ -252,6 +252,9 @@ void JumpjetLocomotionClass::Process_Grounded()
 #include "pending/seams_middle.h"
 #include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
+#include "audio/vocclass.h"
+#include "spawn/slavemanagerclass.h"
+#include "types/objecttypeclass.h"
 
 namespace {
 
@@ -283,18 +286,11 @@ void Lift_Keeping_Map_Flag(ObjectClass * object)
 	object->IsOnMap = onMap;
 }
 
-// YRpp BuildingTypeClass::GDIBarracks, NODBarracks and YuriBarracks (+0x16E4,
-// +0x16E5, +0x16E6), read when the type declares them (MERGE: until then
-// none of the three is set).
-template<class Type>
-bool Is_Any_Barracks(Type const * type)
+// BuildingTypeClass GDIBarracks, NODBarracks and YuriBarracks (+0x16E4,
+// +0x16E5, +0x16E6).
+bool Is_Any_Barracks(BuildingTypeClass const * type)
 {
-	if constexpr (requires { type->GDIBarracks; type->NODBarracks; type->YuriBarracks; }) {
-		return type->GDIBarracks || type->NODBarracks || type->YuriBarracks;
-	} else {
-		(void)type;
-		return false;
-	}
+	return type->GDIBarracks || type->NODBarracks || type->YuriBarracks;
 }
 
 } // namespace
@@ -303,7 +299,7 @@ bool Is_Any_Barracks(Type const * type)
 int JumpjetLocomotionClass::Ground_Height_Ahead() const
 {
 	CoordStruct at = LinkedTo->Location; // +0x0C, +0x9C
-	int here = Seam::CellClass_GetContentTopHeight(MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})); // 0x485080
+	int here = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->GetContentTopHeight(); // 0x485080
 	if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) { // +0x140: a bridge head
 		here += BridgeHeightCopy;
 	}
@@ -316,7 +312,7 @@ int JumpjetLocomotionClass::Ground_Height_Ahead() const
 	int const eighth = (((facing.Raw >> 12) + 1) >> 1) & 7;
 	at.X += Unsorted::AdjacentCoord[eighth].X; // 0x89F6D8
 	at.Y += Unsorted::AdjacentCoord[eighth].Y;
-	int const there = Seam::CellClass_GetContentTopHeight(MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y}));
+	int const there = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->GetContentTopHeight();
 	// Quirk kept: a bridge head ahead raises the height underneath, not
 	// the one ahead.
 	if ((MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y})->Flags & 0x100) != 0) {
@@ -629,7 +625,7 @@ void JumpjetLocomotionClass::Process_Cruising()
 	// The turn still to make, in 1/256 turns rounded (bits 7 and up of the
 	// 16-bit value, plus one, halved).
 	DirStruct left;
-	unsigned const remaining = Seam::FacingClass_Remaining(&LocomotionFacing, &left)->Raw; // 0x4C9530
+	unsigned const remaining = LocomotionFacing.Remaining(&left)->Raw; // 0x4C9530
 	int const turn = static_cast<int>((((remaining >> 7) + 1) >> 1) & 0xFF);
 	bool const balloon = object->GetTechnoType()->BalloonHover; // slot 33, +0xD6A
 	// The distance left over the ground (X and Y), truncated.
@@ -737,18 +733,11 @@ void JumpjetLocomotionClass::Process_Cruising()
 
 namespace {
 
-// YRpp RulesClass::DeployDir (+0x48): the [AudioVisual] DeployDir times 32
-// (0x6691E0), read when the class declares it (MERGE: until then the
-// constructor's 0).
-template<class Rules>
-int Deploy_Dir(Rules const * rules)
+// RulesClass::DeployDir (+0x48): the [AudioVisual] DeployDir times 32
+// (0x6691E0).
+int Deploy_Dir(RulesClass const * rules)
 {
-	if constexpr (requires { rules->DeployDir; }) {
-		return rules->DeployDir;
-	} else {
-		(void)rules;
-		return 0;
-	}
+	return rules->DeployDir;
 }
 
 } // namespace
@@ -784,7 +773,7 @@ void JumpjetLocomotionClass::Process_Descending()
 		// spot 0 for a vehicle.
 		int const blocked = object->IsCellOccupied(target, FacingType::None, -1, nullptr, true); // slot 107
 		int const spot = CellClass::OccupationBitOfPosition(DestinationCoords); // 0x4810A0
-		bool landable = Seam::CellClass_IsSpotFree(target, spot, (target->Flags & 0x100) != 0) || DestinationReached; // 0x481130; +0x90
+		bool landable = target->IsSpotFree(spot, (target->Flags & 0x100) != 0) || DestinationReached; // 0x481130; +0x90
 		if (object->WhatAmI() == AbstractType::Unit && spot == 0) { // slot 11
 			landable = true;
 		}
@@ -886,10 +875,182 @@ void JumpjetLocomotionClass::Process_Descending()
 	}
 }
 
-// pending 0x54CA90 JumpjetLocomotionClass::Process_Crashing() (?)
+// gamemd 0x54CA90 JumpjetLocomotionClass::Process_Crashing() (?)
+// (From the disassembly; the pseudocode loses the four byte flags kept on
+// the stack.)
 void JumpjetLocomotionClass::Process_Crashing()
 {
-	Pending::Call<void>(0x54CA90, this);
+	ObjectClass * const object = LinkedTo; // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(object);
+	CoordStruct where = object->Location; // +0x9C
+	int const before = where.Z;
+	// Down by Crash. Held by a magnetron: no speed, and the fall speeds up
+	// (Crash grows by 1 after the step); else the body spins (0x2D00 more
+	// than it faces now).
+	if (foot->IsAttackedByLocomotor) { // +0x6AD
+		CurrentSpeed = 0.0; // +0x70
+		MaxSpeed = 0.0;     // +0x78
+		where.Z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(where.Z), static_cast<double>(Crash))); // +0x28; 0x7C5F00
+		Crash = FPU::Chop_To_Float(FPU::Chop_Add(static_cast<double>(Crash), 1.0)); // 0x7E2AC8
+	} else {
+		where.Z = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(where.Z), static_cast<double>(Crash)));
+		DirStruct facing = LocomotionFacing.Current(); // +0x54; 0x4C93D0
+		facing.Raw = static_cast<unsigned short>(facing.Raw + 0x2D00);
+		LocomotionFacing.SetDesired(facing); // 0x4C9220
+	}
+	// Whether it falls through a bridge's deck this step (from at or above
+	// it to below it): it then comes down on the deck.
+	int const deck = MapClass::Instance.GetZPos(where) + BridgeHeightCopy; // 0x578080; 0xABC5DC
+	bool const ontoDeck = (MapClass::Instance.GetTargetCell(Point2D{where.X, where.Y})->Flags & 0x100u) != 0 // 0x565730; +0x140
+		&& before >= deck && where.Z < deck;
+	CellStruct const cell{static_cast<short>(where.X / 256), static_cast<short>(where.Y / 256)};
+	if (MapClass::Instance.CoordinatesLegal(cell)) { // 0x568300
+		DisplayClass::Instance.Remove(object); // 0x4A9770
+		object->Mark(MarkType::Up); // slot 73
+		object->SetLocation(where); // slot 109
+		object->Mark(MarkType::Down);
+		DisplayClass::Instance.Submit(object); // 0x4A9720
+	}
+
+	bool handled = false; // the impact needs no more (its own flag at +0x11)
+	bool down = false;    // it reached the ground (+0x12)
+	if ((object->GetHeight() <= 0 || ontoDeck) && foot->IsBeingManipulated) { // slot 114; +0x427
+		// What it lands on: the first object in its cell other than itself.
+		CoordStruct here;
+		object->GetCoords(&here); // slot 18
+		CellStruct const under{static_cast<short>(here.X / 256), static_cast<short>(here.Y / 256)};
+		ObjectClass * victim = MapClass::Instance.GetCellAt(under)->FirstObject; // 0x5657A0; +0xE4
+		if (victim == object) {
+			victim = victim->NextObject; // +0x30
+		}
+		bool solid = false;
+		if (victim != nullptr) {
+			AbstractType const kind = victim->WhatAmI(); // slot 11, asked again for each test
+			if (kind == AbstractType::Unit || kind == AbstractType::Building) {
+				// A vehicle or a building breaks the fall.
+				solid = true;
+			} else if (kind == AbstractType::Infantry) {
+				// Infantry is crushed: each object from it on along the
+				// cell's list (whatever its kind) makes its type's
+				// CrushSound where the jumpjet is, counts as destroyed by the
+				// magnetron's owner (or the house that warped the jumpjet, or
+				// the jumpjet), and goes.
+				while (victim != nullptr) {
+					ObjectClass * const next = victim->NextObject;
+					CoordStruct const at = object->Location;
+					VocClass::PlayAt(victim->GetType()->CrushSound, at, nullptr); // slot 34, +0x1F0; 0x7509E0
+					if (foot->BeingManipulatedBy != nullptr) { // +0x428
+						victim->RegisterDestruction(foot->BeingManipulatedBy); // slot 56
+					} else if (foot->ChronoWarpedByHouse != nullptr) { // +0x42C
+						victim->RegisterKill(foot->ChronoWarpedByHouse); // slot 57
+					} else {
+						victim->RegisterDestruction(foot);
+					}
+					victim->Mark(MarkType::Up); // slot 73
+					victim->Limbo();            // slot 53
+					victim->UnInit();           // slot 62
+					victim = next;
+				}
+			} else {
+				// Anything else takes its whole health as [CombatDamage]
+				// CrushWarhead damage, defenses ignored, from the magnetron's
+				// owner (no house), or from the jumpjet and the house that
+				// warped it.
+				if (foot->BeingManipulatedBy != nullptr) {
+					victim->ReceiveDamage(&victim->Health, 0, RulesClass::Instance->CrushWarhead, foot->BeingManipulatedBy,
+						true, false, nullptr); // slot 91; +0x6C; +0xFAC
+				} else {
+					victim->ReceiveDamage(&victim->Health, 0, RulesClass::Instance->CrushWarhead, foot, true, false,
+						foot->ChronoWarpedByHouse);
+				}
+			}
+		}
+		if (solid) {
+			handled = true;
+		} else {
+			down = true;
+			// The ground where it stands: water (or a beach) unless it came
+			// down on a deck.
+			CoordStruct const at = object->Location;
+			CellClass * const ground = MapClass::Instance.GetTargetCell(Point2D{at.X, at.Y}); // 0x565730
+			bool const water = ground->Land == LandType::Water && !ontoDeck; // +0xEC
+			bool const beach = ground->Land == LandType::Beach && !ontoDeck;
+			int refusal = object->IsCellOccupied(ground, FacingType::None, -1, nullptr, true); // slot 107
+			if (object != nullptr && object->WhatAmI() == AbstractType::Aircraft) { // slot 11
+				// The kind's number (2) doubles as the speed (Wheel) asked.
+				if (!ground->IsClearToMove(2, true, true, -1, static_cast<MovementZone>(0), -1, true)) { // 0x4834A0
+					refusal = 7;
+				}
+			}
+			bool const blocked = (foot->GetTechnoType()->JumpJet // slot 33; +0xD94
+				&& !ground->IsClearToMove(2, true, true, -1, static_cast<MovementZone>(0), -1, true)) || refusal != 0;
+			if (blocked) {
+				if (!water || beach) {
+					handled = true;
+				} else {
+					// In the water: it sinks; a slave manager it has goes
+					// (its slaves told, killed by the magnetron's owner); the
+					// kill is booked.
+					foot->IsSinking = true; // +0x3CD
+					foot->Stun(); // slot 232
+					if (foot->SlaveManager != nullptr) { // +0x2D8
+						foot->SlaveManager->Killed(foot->BeingManipulatedBy, nullptr); // 0x6B0AE0
+						// Tested again, as in the original.
+						if (foot->SlaveManager != nullptr) {
+							delete foot->SlaveManager; // slot 8 (deleting)
+						}
+						foot->SlaveManager = nullptr;
+					}
+					if (foot->BeingManipulatedBy != nullptr) {
+						foot->RegisterDestruction(foot->BeingManipulatedBy); // slot 56
+					} else if (foot->ChronoWarpedByHouse != nullptr) {
+						foot->RegisterKill(foot->ChronoWarpedByHouse); // slot 57
+					}
+				}
+			} else if ((foot->SpeedPercentage == 5.0 || foot->SpeedPercentage == 7.0) && (!water || beach)) { // +0x578
+				// Quirk kept: the speed is compared, as two 32-bit halves,
+				// with 5.0 and 7.0.
+				handled = true;
+			} else {
+				// Free ground: it lets the cell go and comes down normally,
+				// with no destination.
+				if (object->GetCell()->Jumpjet == foot) { // slot 111; +0xE0
+					object->GetCell()->TryAssignJumpjet(nullptr); // 0x487D70
+				}
+				State = Descending; // +0x50
+				foot->SetDestination(nullptr, true); // slot 288
+			}
+		}
+		if (object != nullptr && object->GetHeight() > 0) {
+			if (!ontoDeck) {
+				if (!foot->IsAttackedByLocomotor || handled) {
+					foot->BeingManipulatedBy = nullptr;  // +0x428
+					foot->ChronoWarpedByHouse = nullptr; // +0x42C
+				}
+			} else if (down) {
+				object->OnBridge = true; // +0x8C
+			}
+		} else if (ontoDeck && down) {
+			object->OnBridge = true;
+		}
+	}
+
+	// Landed for good (on the ground, or on a deck) unless a magnetron
+	// still holds it without the impact handled: it lets the cell and the
+	// aircraft tracker go, has no speed, and is told 0x117C (state 6).
+	if ((object->GetHeight() <= 0 || ontoDeck) && (!foot->IsAttackedByLocomotor || handled)) {
+		if (object->GetCell()->Jumpjet == foot) {
+			object->GetCell()->TryAssignJumpjet(nullptr);
+		}
+		AircraftTrackerClass::Instance.Remove(foot); // 0x887888; 0x4135D0
+		MaxSpeed = 0.0;
+		State = Crashed; // 6
+		object->Receive_Notice(0x117C, 0); // the interface at +0x08, slot 0
+		if (object != nullptr) {
+			foot->BeingManipulatedBy = nullptr;
+			foot->ChronoWarpedByHouse = nullptr;
+		}
+	}
 }
 
 // gamemd 0x54AEC0 JumpjetLocomotionClass::Process()
@@ -909,7 +1070,7 @@ bool JumpjetLocomotionClass::Process()
 		// Crashing above the ground, and not yet falling (state 6 is
 		// excluded too, though no step handles it): a magnetron's catch is
 		// pulled to its cell's centre; anything else falls.
-		if (foot->IsCrashing && State != Crashing && State != 6 && foot->GetHeight() > 0) { // +0x425; slot 114
+		if (foot->IsCrashing && State != Crashing && State != Crashed && foot->GetHeight() > 0) { // +0x425; slot 114
 			CoordStruct here;
 			foot->GetCoords(&here); // slot 18
 			CoordStruct where;

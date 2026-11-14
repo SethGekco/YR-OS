@@ -8,6 +8,7 @@
 #include "fakes.h"
 
 #include "house/houseclass.h"
+#include "map/mapclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "rules/rulesclass.h"
 #include "text/stringtable.h"
@@ -15,6 +16,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <vector>
 
 namespace {
 
@@ -97,6 +99,15 @@ void TestUIName()
 	// No turrets: the type's name, the buffer untouched.
 	Check("plain: the type's name", unit.UnitClass::GetUIName() == typeName);
 
+	// UnitClass::IsDisguisedAs (0x746750) is real since wave 13b: it reads
+	// the disguise sensors of the cell under the unit, so the map gets a
+	// cell table (all empty: MapClass::InvalidCell, no sensors).
+	static std::vector<CellClass *> cells(0x40000, nullptr);
+	CellClass ** const savedCells = MapClass::Instance.CellItems;
+	MapClass::Instance.CellItems = cells.data();
+	// Two different houses (two houses of index -1 count as allied).
+	house.ArrayIndex = 0;
+	other.ArrayIndex = 1;
 	// Disguised (an enemy of the player): the disguise's name; no
 	// disguise house, none at all.
 	unit.Disguised = true;
@@ -109,6 +120,7 @@ void TestUIName()
 	unit.Disguise = nullptr;
 	Check("disguised as nothing: the type's name", unit.UnitClass::GetUIName() == typeName);
 	unit.Disguised = false;
+	MapClass::Instance.CellItems = savedCells;
 
 	// Several turrets, but no turret tooltips: the type's name.
 	type.TurretCount = 4;

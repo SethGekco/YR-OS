@@ -7,7 +7,8 @@
 // test types have no array index, so nothing more happens), a resumed line
 // by its stage running. SidebarClass::AddCameo (0x6A6300) is the real
 // one: the cameo is seen on the strip of its tab; TabClass::Activate
-// (0x6D04F0, pending) is counted by a handler. SuperClass::Grant is the
+// (0x6D04F0, converted in wave 13b) is counted by a handler of the
+// SidebarClass part it calls (0x6A7D70, pending). SuperClass::Grant is the
 // real one:
 // a granted weapon is seen by its IsPresent flag, one put on hold by
 // IsSuspended (the test weapons can be held); whether it was announced
@@ -245,11 +246,14 @@ struct Placed : FakeBuilding
 void TestSupers()
 {
 	int activations = 0;
-	Pending::Handler activate(0x6D04F0, [&](TabClass * self, int control) {
+	// TabClass::Activate (0x6D04F0) is converted since wave 13b; the
+	// SidebarClass part it calls first (0x6A7D70, pending) is counted and
+	// answers "nothing changed", so the command bar is left alone.
+	Pending::Handler activate(0x6A7D70, [&](SidebarClass * self, int control) {
 		(void)self;
 		(void)control;
 		++activations;
-		return true;
+		return false;
 	});
 	// AddCameo counts the visible cameo slots, which reads the scenario's
 	// side.

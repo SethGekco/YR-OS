@@ -1,6 +1,27 @@
 #include "bitfont/bitfont.h"
 
+#include "color/colorstruct.h"
+#include "drawing/drawing.h"
 #include "graphics/surface.h"
+
+namespace {
+
+// The colour the fades move toward (YRpp RGBClass::White, the three bytes
+// 0xFF at 0xA80220).
+ColorStruct const White{0xFF, 0xFF, 0xFF}; // 0xA80220
+
+// A channel of a packed colour as the fades take it apart: shifted down by
+// the pixel format's left shift in 16 bits, cut to a byte, shifted up by
+// its right shift in 8 bits. The x86 masks both counts to five bits; a
+// 16-bit shift of 16 or more, and an 8-bit one of 8 or more, leaves 0.
+unsigned char Channel(unsigned short color, int left, int right)
+{
+	unsigned const down = (left & 0x1F) < 16 ? static_cast<unsigned>(color) >> (left & 0x1F) : 0u;
+	unsigned const low = down & 0xFFu;
+	return static_cast<unsigned char>((right & 0x1F) < 8 ? low << (right & 0x1F) : 0u);
+}
+
+} // namespace
 
 // gamemd 0x433CF0 BitFont::GetTextDimension(wchar_t const *, int *, int *, int) const
 bool BitFont::GetTextDimension(WideChar const * text, int * width, int * height, int maxWidth) const
@@ -419,7 +440,6 @@ int BitFont::PrintFaded(WideChar const * text, int x, int y, int maxChars, int f
 					ColorStruct mixed{channel(Drawing::RedShiftLeft, Drawing::RedShiftRight),
 						channel(Drawing::GreenShiftLeft, Drawing::GreenShiftRight),
 						channel(Drawing::BlueShiftLeft, Drawing::BlueShiftRight)};
-					static ColorStruct const White{0xFF, 0xFF, 0xFF}; // 0xA80220
 					AdjustColor(mixed, ratio, White);
 					auto const pack = [](unsigned char value, int right, int left) {
 						unsigned const down = (right & 0x1F) < 8 ? static_cast<unsigned>(value) >> (right & 0x1F) : 0u;
@@ -459,4 +479,213 @@ int BitText::Print(BitFont * font, Surface * surface, WideChar const * text, int
 	int const end = font->PrintFaded(text, x, y, maxChars, fade);
 	font->UnLock(surface);
 	return end;
+}
+
+// gamemd 0x434CD0 BitText::DrawText(BitFont *, Surface *, wchar_t const *, int, int, int, int, char, int, int)
+bool BitText::DrawText(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width, int height,
+	char flags, int maxChars, int fade)
+{
+	if (font == nullptr || text == nullptr) {
+		return false;
+	}
+	font->Lock(surface);
+	font->SetField20(x);
+	unsigned short const color = font->Color; // +0x24, read once
+
+	int lineWidth = 0;    // the measured width of the line so far
+	int glyphs = 0;       // characters with a glyph on the line
+	int drawn = 0;        // characters drawn by the whole call
+	int used = 0;         // the height of the lines finished
+	WideChar const * space = nullptr; // the last space met (not reset by a line break)
+	int spaceWidth = 0;   // lineWidth as it was before that space
+	WideChar const * start = text;    // the first character of the line not drawn yet
+	WideChar const * at = text;       // the character being measured
+	WideChar previous = 0;
+
+	// Draws the characters from `start` up to `end` (not included), the
+	// line placed by `flags` against lineWidth: bit 0 centres it (a signed
+	// halving), else bit 1 puts it on the right; a line as wide as the box
+	// or wider starts at `x`. Every character counts toward `maxChars`
+	// (when not 0): the one that reaches it is not drawn and the call ends
+	// (false here). The last `fade` characters before that limit are drawn
+	// moved toward white, (255 / fade) * (fade - left) / 256 of the way,
+	// `left` being how many may follow before the limit.
+	auto flush = [&](WideChar const * end) -> bool {
+		int pen = 0;
+		if (lineWidth < width) {
+			if ((flags & 1) != 0) {
+				pen = (width - lineWidth) / 2;
+			} else if ((flags & 2) != 0) {
+				pen = width - lineWidth;
+			}
+		}
+		pen += x;
+		while (start < end) {
+			++drawn;
+			unsigned pixel = color;
+			if (maxChars != 0) {
+				if (drawn >= maxChars) {
+					return false;
+				}
+				int const left = maxChars - drawn - 1;
+				if (left < fade) { // never for a fade of 0 or less: no division by 0
+					// The executable builds the colour with the
+					// three-byte constructor (0x4355B0) in the line-break
+					// copy of this loop and inline in the other two, and
+					// packs it with RGB_To_Int there and inline here; the
+					// same arithmetic.
+					ColorStruct mixed;
+					Drawing::MakeColor(&mixed, Channel(color, Drawing::RedShiftLeft, Drawing::RedShiftRight),
+						Channel(color, Drawing::GreenShiftLeft, Drawing::GreenShiftRight),
+						Channel(color, Drawing::BlueShiftLeft, Drawing::BlueShiftRight)); // 0x4355B0
+					AdjustColor(mixed, (0xFF / fade) * (fade - left), White); // 0x6612C0, 0xA80220
+					pixel = Drawing::RGB_To_Int(mixed.R, mixed.G, mixed.B); // 0x4355D0
+				}
+			}
+			// Quirk kept: a colour of -1 (Blit's "the font's own")
+			// ends the call instead.
+			if (pixel == 0xFFFFFFFFu) {
+				return false;
+			}
+			WideChar const character = *start++;
+			pen = font->Blit(character, pen, y, static_cast<int>(pixel)); // 0x434120
+		}
+		return true;
+	};
+	// A finished line: the next one starts a LineHeight lower, unless the
+	// lines finished reach `height` (when not 0), which ends the call.
+	auto nextLine = [&]() -> bool {
+		lineWidth = 0;
+		glyphs = 0;
+		used += font->LineHeight; // +0x1C
+		if (height != 0 && used >= height) {
+			return false;
+		}
+		y += font->LineHeight;
+		return true;
+	};
+
+	for (WideChar character = *at; character != 0; previous = character, character = *++at) {
+		switch (character) {
+		case 9:
+			// Deliberate: a tab width of 0 leaves the width as it is (the
+			// original divides by zero), as Blit does.
+			if (font->TabWidth != 0) { // +0x28
+				lineWidth += font->TabWidth;
+				lineWidth -= lineWidth % font->TabWidth;
+			}
+			continue;
+		case 10:
+		case 13:
+			// Quirk kept: any line break right after a CR is skipped, so
+			// CR LF is one break and so is CR CR.
+			if (previous != 13) {
+				if (!flush(at) || !nextLine()) {
+					font->UnLock(surface);
+					return true;
+				}
+			}
+			++start;
+			continue;
+		case 0x20:
+			space = at;
+			spaceWidth = lineWidth;
+			break;
+		default:
+			break;
+		}
+
+		// A character the font lacks is measured as '?'; without that
+		// either it takes no room and counts for nothing.
+		unsigned char const * glyph = font->GetCharacterBitmap(character); // 0x4346C0
+		if (glyph == nullptr) {
+			glyph = font->GetCharacterBitmap(u'?');
+			if (glyph == nullptr) {
+				continue;
+			}
+		}
+		++glyphs;
+		int const advance = font->CharSpacing + glyph[0]; // +0x2C
+		lineWidth += advance;
+		if (width == 0 || lineWidth <= width) {
+			continue;
+		}
+
+		// Past the box: the line ends at the last space (dropped), or,
+		// without one, the character is put back. Nothing changes when it
+		// is the first on the line.
+		// Quirk kept: without a space the line also gives up the
+		// character before this one (drawn on the next line, its width
+		// not counted there).
+		// Quirk kept: the last space is not forgotten at a line break,
+		// so a later line without one goes back to it: nothing is drawn,
+		// the line start moves one on and the text after that space is
+		// measured again on the lines below.
+		if (space != nullptr) {
+			if (glyphs > 1) {
+				lineWidth = spaceWidth;
+				at = space;
+			}
+		} else if (glyphs > 1) {
+			lineWidth -= advance;
+			--at;
+		}
+		if (!flush(at)) {
+			font->UnLock(surface);
+			return true;
+		}
+		if (at == space) {
+			space = nullptr;
+			++start;
+		}
+		if (!nextLine()) {
+			font->UnLock(surface);
+			return true;
+		}
+	}
+	// The last line, which no height stops.
+	flush(at);
+	font->UnLock(surface); // 0x434990
+	return true;
+}
+
+#include <cstdlib>
+
+// gamemd 0x434700 BitFont::MakeDefaultGlyph() (?)
+void BitFont::MakeDefaultGlyph()
+{
+	InternalData const * data = InternalPTR; // +0x04
+	if (data == nullptr) {
+		// The executable reads the sizes through the null pointer first.
+		return;
+	}
+	unsigned char * const glyph = static_cast<unsigned char *>(std::malloc(data->FontHeight * data->Stride + 2)); // 0x7C9430
+	DefaultGlyph = glyph; // +0x08
+	unsigned const symbol = data->SymbolTable[0x58]; // 'X'
+	if (symbol == 0) {
+		return;
+	}
+	unsigned char const * source = data->Bitmaps + data->SymbolDataSize * static_cast<int>(symbol - 1);
+	if (source == nullptr) {
+		return;
+	}
+	if (glyph == nullptr) {
+		return; // the executable writes through a failed allocation
+	}
+	glyph[0] = *source++; // the width
+	unsigned char * target = glyph + 1;
+	// The sizes are read again on every pass (unsigned compares).
+	for (unsigned row = 0; row < static_cast<unsigned>(InternalPTR->FontHeight); ++row) {
+		for (unsigned column = 0; column < static_cast<unsigned>(InternalPTR->Stride); ++column) {
+			*target++ = static_cast<unsigned char>(~*source++);
+		}
+	}
+}
+
+// gamemd 0x4349B0 BitFont::GetCharacterWidth(wchar_t) const (?)
+unsigned char BitFont::GetCharacterWidth(WideChar character) const
+{
+	// GetCharacterBitmap's walk in line, then the glyph's first byte.
+	unsigned char const * const glyph = GetCharacterBitmap(character);
+	return glyph == nullptr ? 0 : glyph[0];
 }

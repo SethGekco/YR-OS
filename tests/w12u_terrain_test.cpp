@@ -13,6 +13,7 @@
 
 #include "display/displayclass.h"
 #include "game/game.h"
+#include "ground/groundtype.h"
 #include "target/targetindex.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
@@ -154,6 +155,10 @@ int main()
 {
 	static World world;
 	theWorld = &world;
+	// TerrainClass::IsCellOccupied (slot 107, 0x71C4D0) is real since wave
+	// 13b: ObjectClass::Unlimbo asks whether each foundation cell can hold
+	// the tree as speed type 1 (Track), so clear ground takes it here.
+	GroundType::Array[static_cast<int>(LandType::Clear)].Cost[1] = 1.0f;
 	TestNowhere();
 	TestPlaced();
 	TestFailed();

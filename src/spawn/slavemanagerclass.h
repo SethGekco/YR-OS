@@ -90,6 +90,13 @@ public:
 	// is told to guard.
 	void AllGuard();
 
+	// (?) The miner starts out (undeploys to look for ore): a Ready
+	// manager turns Scanning with no further scan planned (LastScanFrame
+	// 0x7FFFFFFF), and every living slave is told to guard (slot 244),
+	// from the last node down. Nothing in any other state. Named by
+	// behavior.
+	void StartScanning();
+
 	// The miner deploys: a Ready manager turns Working and every living
 	// slave is told to guard.
 	void Deploy2();

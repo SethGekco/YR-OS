@@ -52,6 +52,7 @@ public:
 	DynamicVectorClass<AnimTypeClass *> AnimList; // +0x104 YRpp TypeList (its DynamicVectorClass base, see technotypeclass.h): the explosions, weakest first (Count +0x114)
 	int InfDeath = 0;          // +0x120 YRpp InfDeath: how an infantry it kills dies
 	float CellSpread = 0.0f;   // +0x124 the radius of the blast, in cells
+	float CellInset = 0.0f;    // +0x128 YRpp's name: TechnoClass::TriggersCellInset takes it off CellSpread
 	float PercentAtMax = 1.0f; // +0x12C the fraction of the damage dealt at that radius
 	bool CausesDelayKill = false; // +0x130 YRpp's name: a building that may be (EligibleForDelayKill) goes on a timer instead of dying
 	int DelayKillFrames = 0;   // +0x134 YRpp's name: that timer at the centre of the blast

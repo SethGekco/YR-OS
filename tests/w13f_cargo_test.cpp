@@ -24,12 +24,13 @@
 #include "buildingtype/buildingtypeclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "game/globals.h"
+#include "mission/missioncontrolclass.h"
 #include "housetype/housetypeclass.h"
 #include "ini/cciniclass.h"
 #include "platform/com.h"
 #include "runtime/gamenew.h"
+#include "runtime/fpu.h"
 #include "runtime/math.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
@@ -161,6 +162,7 @@ void Ready(Things & t)
 	t.Jet.Ammo = 0;
 	t.Jet.Team = nullptr;
 	t.Jet.Spawned = false;
+	t.Jet.LastRangeWeapon = -1;
 	t.Type.Dock.Clear();
 	t.House.Buildings.Clear();
 	t.Cargo.InLimbo = true;
@@ -480,6 +482,21 @@ void TestOverfly(Things & t)
 	jet.IsLocked = false;
 }
 
+// FootClass's area guard (0x4D6AA0, converted in wave 13b; pinned in
+// w13l_footguard_test) as the aircraft reaches it: away from its target it
+// archives the cell under it, asks for an idle action (slot 286, counted by
+// the fake) and answers Rate x 900 twice (an aircraft) plus 1 to 5. Its
+// guard range is TechnoClass's (slot 199, 0x707E60, converted in wave
+// 13b): with no GuardRange on the type, twice the longer weapon range, so
+// the double's 0x180 makes 0x300. (The test's type does not
+// CanPassiveAquire, so no target is looked for.)
+int FootGuardAnswer(double rate)
+{
+	Randomizer copy = ScenarioClass::Instance->Random;
+	int const delay = FPU::Ftol(FPU::Chop_Multiply(rate, 900.0)) * 2;
+	return delay + copy.RandomRanged(1, 5);
+}
+
 void TestAreaGuard(Things & t)
 {
 	Ready(t);
@@ -488,12 +505,16 @@ void TestAreaGuard(Things & t)
 	// size stands for one (no team constructed, nothing registered).
 	alignas(TeamClass) static unsigned char teamBytes[sizeof(TeamClass)];
 	TeamClass * const team = reinterpret_cast<TeamClass *>(teamBytes);
-	std::vector<FootClass *> footGuards;
-	int footAnswer = 7;
-	Pending::Handler guard(0x4D6AA0, [&](FootClass * self) {
-		footGuards.push_back(self);
-		return footAnswer;
-	});
+	jet.Range = 0x180; // the guard range (mode 1): 0x180 x 2 = 0x300
+	jet.CurrentMission = Mission::Area_Guard;
+	jet.QueuedMission = Mission::None;
+	jet.ArchiveTarget = nullptr;
+	jet.TargetingTimer = CDTimerClass{};
+	MissionControlClass & control = MissionControlClass::Array[static_cast<int>(Mission::Area_Guard)];
+	double const savedRate = control.Rate;
+	control.Rate = 0.25; // 225 frames
+	int const idleUpdates = jet.IdleActionUpdates;
+	CellClass * const under = CellUnder(jet);
 	t.Type.FlightLevel = 1500;
 	// (The fake's height, slot 114, is its Height field.)
 	// At its flight level: idle, 1; in a team: not even that.
@@ -501,7 +522,7 @@ void TestAreaGuard(Things & t)
 	int idles = jet.EnterIdles;
 	CheckIs("guard at flight level: 1", jet.Mission_AreaGuard(), 1);
 	Check("guard at flight level: idle", jet.EnterIdles == idles + 1 && !jet.LastEnterIdleInitial
-		&& jet.LastEnterIdleUnused && footGuards.empty());
+		&& jet.LastEnterIdleUnused && jet.IdleActionUpdates == idleUpdates && jet.ArchiveTarget == nullptr);
 	jet.Team = team;
 	CheckIs("guard at flight level in a team: 1", jet.Mission_AreaGuard(), 1);
 	Check("guard at flight level in a team: not idle", jet.EnterIdles == idles + 1);
@@ -510,25 +531,30 @@ void TestAreaGuard(Things & t)
 	t.Type.FlightLevel = -1;
 	jet.Height = RulesClass::Instance->FlightLevel;
 	jet.Mission_AreaGuard();
-	Check("guard at the general flight level: idle", jet.EnterIdles == idles + 2 && footGuards.empty());
+	Check("guard at the general flight level: idle", jet.EnterIdles == idles + 2
+		&& jet.IdleActionUpdates == idleUpdates);
 	t.Type.FlightLevel = 1500;
 	// Lower, unarmed, no target: the foot's area guard answers.
 	jet.Height = 200;
-	CheckIs("guard below: the foot's answer", jet.Mission_AreaGuard(), 7);
-	Check("guard below: asked for the aircraft, not idle", footGuards.size() == 1 && footGuards[0] == &jet
-		&& jet.EnterIdles == idles + 2);
+	int expected = FootGuardAnswer(control.Rate);
+	CheckIs("guard below: the foot's answer", jet.Mission_AreaGuard(), expected);
+	Check("guard below: the foot's guard ran (its cell archived, an idle action), not idle",
+		jet.ArchiveTarget == under && jet.IdleActionUpdates == idleUpdates + 1 && jet.EnterIdles == idles + 2);
 	// Armed and out of ammunition: idle, then on to the foot's.
 	WeaponTypeClass gun;
 	BulletTypeClass shell;
 	gun.Projectile = &shell;
 	t.Type.Weapon[0].WeaponType = &gun;
 	jet.Ammo = 0;
-	CheckIs("guard armed, empty: the foot's answer", jet.Mission_AreaGuard(), 7);
-	Check("guard armed, empty: idle first", jet.EnterIdles == idles + 3 && footGuards.size() == 2);
+	expected = FootGuardAnswer(control.Rate);
+	CheckIs("guard armed, empty: the foot's answer", jet.Mission_AreaGuard(), expected);
+	Check("guard armed, empty: idle first, the foot's guard ran", jet.EnterIdles == idles + 3
+		&& jet.IdleActionUpdates == idleUpdates + 2);
 	// With ammunition: not idle.
 	jet.Ammo = 2;
 	jet.Mission_AreaGuard();
-	Check("guard armed with ammunition: not idle", jet.EnterIdles == idles + 3 && footGuards.size() == 3);
+	Check("guard armed with ammunition: not idle", jet.EnterIdles == idles + 3
+		&& jet.IdleActionUpdates == idleUpdates + 3);
 	jet.Ammo = 0;
 	// In radio contact: not idle.
 	TechnoClass * links[1] = {&t.Cargo};
@@ -537,7 +563,8 @@ void TestAreaGuard(Things & t)
 	jet.RadioLinks.Items = links;
 	jet.RadioLinks.Capacity = 1;
 	jet.Mission_AreaGuard();
-	Check("guard armed, empty, linked: not idle", jet.EnterIdles == idles + 3 && footGuards.size() == 4);
+	Check("guard armed, empty, linked: not idle", jet.EnterIdles == idles + 3
+		&& jet.IdleActionUpdates == idleUpdates + 4);
 	jet.RadioLinks.Items = savedLinks;
 	jet.RadioLinks.Capacity = savedCapacity;
 	// With a target: Attack queued, 1, the foot's not asked (idle first
@@ -545,13 +572,18 @@ void TestAreaGuard(Things & t)
 	jet.Target = &world->At(7, 7);
 	jet.QueuedMission = Mission::None;
 	CheckIs("guard with a target: 1", jet.Mission_AreaGuard(), 1);
-	Check("guard with a target: Attack, idle first", jet.QueuedMission == Mission::Attack && footGuards.size() == 4
-		&& jet.EnterIdles == idles + 4);
+	Check("guard with a target: Attack, idle first", jet.QueuedMission == Mission::Attack
+		&& jet.IdleActionUpdates == idleUpdates + 4 && jet.EnterIdles == idles + 4);
 	t.Type.Weapon[0].WeaponType = nullptr;
 	jet.Target = nullptr;
+	jet.ArchiveTarget = nullptr;
+	jet.TargetingTimer = CDTimerClass{};
 	jet.QueuedMission = Mission::None;
+	jet.CurrentMission = Mission::None;
 	jet.Height = 0;
+	jet.Range = 0;
 	t.Type.FlightLevel = 0;
+	control.Rate = savedRate;
 }
 
 std::string Read(INIClass & ini, char const * section, char const * key)

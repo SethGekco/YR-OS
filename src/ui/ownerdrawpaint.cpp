@@ -362,3 +362,126 @@ OwnerDrawDialogElement::~OwnerDrawDialogElement()
 	}
 	delete NewEditText; // 0x7B6760, 0x7C8B3D
 }
+
+namespace {
+
+// One pixel of DrawBlendedLine at `at`: the colour's low byte on a surface
+// of one byte a pixel, else the colour blended in (the weights stored).
+void LinePixel(unsigned char * at, int bytes, unsigned color, int alpha)
+{
+	if (bytes == 1) {
+		*at = static_cast<unsigned char>(color);
+		return;
+	}
+	unsigned const weight = static_cast<unsigned>(alpha) & 0xFF;
+	unsigned const inverse = 0xFF - weight;
+	OwnerDraw::BlendAlpha = static_cast<int>(weight);
+	OwnerDraw::BlendInverse = static_cast<int>(inverse);
+	Write16(at, Blend(static_cast<unsigned short>(color), Read16(at), weight, inverse));
+}
+
+} // namespace
+
+// gamemd 0x620050 OwnerDraw::DrawBlendedLine(Surface *, Point2D const *, Point2D const *, unsigned, int) (?)
+bool OwnerDraw::DrawBlendedLine(Surface * surface, Point2D const * start, Point2D const * end, unsigned color, int alpha)
+{
+	// From the left end; `start` when both are in one column.
+	Point2D left = *start;
+	Point2D right = *end;
+	if (left.X > right.X) {
+		left = *end;
+		right = *start;
+	}
+	int const bytes = surface->GetBytesPerPixel(); // slot 28
+	unsigned char * at = static_cast<unsigned char *>(surface->Lock(left.X, left.Y)); // slot 23
+	if (at == nullptr) {
+		return false;
+	}
+	if (left.Y == right.Y) {
+		// Level: both ends; a byte surface is filled with the low byte.
+		int const count = right.X - left.X + 1;
+		if (bytes == 1) {
+			std::memset(at, static_cast<unsigned char>(color), static_cast<std::size_t>(count));
+		} else {
+			for (int i = 0; i < count; ++i) {
+				LinePixel(at + i * 2, bytes, color, alpha);
+			}
+		}
+	} else if (left.X == right.X) {
+		// Upright: both ends, a row at a time up or down.
+		int const pitch = surface->GetPitch(); // slot 29
+		int const step = left.Y > right.Y ? -pitch : pitch;
+		int const rise = right.Y - left.Y;
+		int const length = rise < 0 ? -rise : rise;
+		for (int i = 0; i <= length; ++i) {
+			LinePixel(at, bytes, color, alpha);
+			at += step;
+		}
+	} else {
+		int const run = right.X - left.X;
+		int const rise = right.Y - left.Y;
+		int step = surface->GetPitch();
+		if (rise < 0) {
+			step = -step;
+		}
+		int const height = rise < 0 ? -rise : rise;
+		int const width = bytes == 1 ? 1 : 2;
+		if (run > height) {
+			// Along x: a pixel a column, a row on when the error is
+			// positive; the right end is not reached.
+			int error = height * 2 - run;
+			for (int i = 0; i < run; ++i) {
+				LinePixel(at + i * width, bytes, color, alpha);
+				if (error > 0) {
+					at += step;
+					error -= run * 2;
+				}
+				error += height * 2;
+			}
+		} else {
+			// Along y: a pixel a row, a column on when the error is
+			// positive; the last row is not reached.
+			int error = run * 2 - height;
+			int column = 0;
+			for (int i = 0; i < height; ++i) {
+				LinePixel(at + column * width, bytes, color, alpha);
+				if (error > 0) {
+					++column;
+					error -= height * 2;
+				}
+				error += run * 2;
+				at += step;
+			}
+		}
+	}
+	surface->Unlock(); // slot 24
+	return true;
+}
+
+// gamemd 0x6205D0 OwnerDraw::DrawBlendedBevel(Surface *, RectangleStruct const *, bool, int, int, int, int, int) (?)
+void OwnerDraw::DrawBlendedBevel(Surface * surface, RectangleStruct const * rect, bool raised, int thickness,
+	int leftAlpha, int topAlpha, int rightAlpha, int bottomAlpha)
+{
+	// The light and dark colours (the original keeps the dark one in two
+	// registers, alike at every line).
+	unsigned const light = raised ? 0xFFFFu : 0u;
+	unsigned const dark = raised ? 0u : 0xFFFFu;
+	for (int i = 0; i < thickness; ++i) {
+		int const left = rect->X + i;
+		int const top = rect->Y + i;
+		int const right = rect->X + rect->Width - 1 - i;
+		int const bottom = rect->Y + rect->Height - 1 - i;
+		Point2D start{left, top};
+		Point2D end{right - 1, top};
+		DrawBlendedLine(surface, &start, &end, light, topAlpha); // 0x620050
+		start = Point2D{left, bottom};
+		end = Point2D{right, bottom};
+		DrawBlendedLine(surface, &start, &end, dark, bottomAlpha);
+		start = Point2D{left, top + 1};
+		end = Point2D{left, bottom};
+		DrawBlendedLine(surface, &start, &end, light, leftAlpha);
+		start = Point2D{right, top};
+		end = Point2D{right, bottom - 1};
+		DrawBlendedLine(surface, &start, &end, dark, rightAlpha);
+	}
+}

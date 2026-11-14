@@ -30,43 +30,6 @@ bool Same(CoordStruct const & left, CoordStruct const & right)
 	return left.X == right.X && left.Y == right.Y && left.Z == right.Z;
 }
 
-// MERGE: RulesClass::DropPodHeight (+0x5A8, an int), DropPodSpeed (+0x5AC)
-// and DropPodAngle (+0x5B0, a double) are not declared yet (YRpp's names).
-// Until they are, the constructor's values (0x665650: 1500, 40, pi/2) are
-// used.
-template<class Rules>
-int DropPodHeightOf(Rules const * rules)
-{
-	if constexpr (requires { rules->DropPodHeight; }) {
-		return rules->DropPodHeight;
-	} else {
-		(void)rules;
-		return 1500;
-	}
-}
-
-template<class Rules>
-int DropPodSpeedOf(Rules const * rules)
-{
-	if constexpr (requires { rules->DropPodSpeed; }) {
-		return rules->DropPodSpeed;
-	} else {
-		(void)rules;
-		return 40;
-	}
-}
-
-template<class Rules>
-double DropPodAngleOf(Rules const * rules)
-{
-	if constexpr (requires { rules->DropPodAngle; }) {
-		return rules->DropPodAngle;
-	} else {
-		(void)rules;
-		return 1.5707963267948966;
-	}
-}
-
 // The name of the smoke left behind every sixth frame (0x820320).
 char const SmokeName[] = "SMOKEY";
 
@@ -257,12 +220,12 @@ bool DropPodLocomotionClass::Process()
 	// along DropPodAngle: down, and toward the destination along X (from
 	// the east; from the west when it came from outside the map).
 	int speed = object->GetHeight() / 10 + 2; // slot 114
-	int const least = DropPodSpeedOf(rules);  // +0x5AC
+	int const least = rules->DropPodSpeed;  // +0x5AC
 	if (least > speed) {
 		speed = least;
 	}
 	double const step = static_cast<double>(speed);
-	double const angle = DropPodAngleOf(rules); // +0x5B0
+	double const angle = rules->DropPodAngle; // +0x5B0
 	if (OutOfMap) { // +0x1C
 		at.X = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), step), static_cast<double>(at.X))); // 0x4CAD00
 	} else {
@@ -350,8 +313,8 @@ void DropPodLocomotionClass::Move_To(CoordStruct to)
 	DestinationCoords = to;
 	DestinationCoords.Z = MapClass::Instance.GetZPos(DestinationCoords); // 0x578080
 	RulesClass const * const rules = RulesClass::Instance;
-	int const height = DropPodHeightOf(rules); // +0x5A8
-	double const angle = DropPodAngleOf(rules); // +0x5B0
+	int const height = rules->DropPodHeight; // +0x5A8
+	double const angle = rules->DropPodAngle; // +0x5B0
 	// The pod starts DropPodHeight up, back along DropPodAngle: east of
 	// the destination, or west when that is outside the map.
 	CoordStruct start{DestinationCoords.X, DestinationCoords.Y, DestinationCoords.Z + height};

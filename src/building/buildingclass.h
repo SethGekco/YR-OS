@@ -377,6 +377,11 @@ public:
 	// otherwise TechnoClass's test.
 	bool IsArmed() const override;
 
+	// Slot 241 (+0x3C4): TechnoClass's search with the threats both
+	// weapons may fire at (WeaponTypeClass::AllowedThreats, a weapon with
+	// a type only) and ground threats (bit 0) added.
+	AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy) override;
+
 	// gamemd 0x454250 BuildingClass::ReadyToNextMission() const
 	bool ReadyToNextMission() const override { return IsReadyToCommence != false; }
 
@@ -643,6 +648,16 @@ public:
 	// tests/fakes.h's FakeBuilding still records the call (its tests read
 	// the arguments); the body is tested by its qualified name.
 	virtual void Destory(unsigned unused, TechnoClass * killer, bool noSurvivor, CellStruct const & cell);
+	// Slot 316 (+0x4F0), YRpp TogglePrimaryFactory: for a factory type
+	// (Factory not None) a primary building stops being one; any other
+	// becomes it, and every building of the owner's (not in limbo) with
+	// the same Factory kind and the same Naval flag stops being one; the
+	// player hears EVA_PrimaryBuildingSelected and a construction yard
+	// (Factory BuildingType) has its owner update the base edge
+	// (HouseClass::UpdateEdgeFromBase); then Mark(Change). Answers
+	// IsPrimaryFactory afterwards (as it was for a type that makes
+	// nothing, untouched).
+	virtual bool TogglePrimaryFactory();
 	// What is drawn over a selected building (YRpp's name). First the cell
 	// of the position is asked for (slot 110; the answer is not read).
 	// While selected, with the player at this computer allied to the owner
@@ -750,6 +765,27 @@ public:
 	// that fits nowhere is refunded. A HoverPad gets the rules' first pad
 	// aircraft, linked to it, unless SeparateAircraft.
 	virtual void Place(bool captured);
+	// Slot 312 (+0x4E0), YRpp's name: a building of the player's on the
+	// map, discovered by the player and powered (HasPower) puts on the
+	// sidebar a cameo for every type of its Factory kind (aircraft,
+	// building, infantry or unit types, by index) the player can build
+	// now (HouseClass::CanBuild with the limit counted, production
+	// allowed: anything but Unbuildable). Nothing for any other kind.
+	virtual void UpdateConstructionOptions();
+	// Slot 103 (+0x19C): turns repairing on (1), off (0) or over (-1;
+	// any other value leaves it). While repairing a damaged building
+	// flashes for the player (slot 82, 7 frames), NeedsRepairs is set and
+	// the player hears EVA_Repairing; the player then hears the rules'
+	// GenericClick at the building (ScoldSound when it is at full health).
+	void SetRepairState(int state) override;
+	// Slot 104 (+0x1A0): a building with a build-up sells: mission
+	// Selling queued and started (1: unless selling already or with C4 in
+	// it; -1: unless selling already; 0: never), and the player hears the
+	// rules' GenericClick (not for 0 or 1 when nothing was to be done).
+	// One without a build-up: only a FirestormWall, which goes at once
+	// (its cost and the owner's being human are asked, the answers
+	// unused; then Limbo and UnInit).
+	void Sell(int control) override;
 	// Slots 317 and 318 (+0x4F4, +0x4F8), YRpp's names: a building counts
 	// its sensors, for its owner, on (and off) the cells around `cell`
 	// (walked like the disguise detector's, below), and every unit,

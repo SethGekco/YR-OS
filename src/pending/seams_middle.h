@@ -23,20 +23,15 @@ class CellClass;
 class FacingClass;
 class FootClass;
 class HouseClass;
+class InfantryClass;
 class ObjectClass;
+class SlaveManagerClass;
 class SuperClass;
 class TechnoClass;
 class TechnoTypeClass;
 struct StorageClass;
 
 namespace Seam {
-
-// 0x6CB920 SuperClass::ClickFire(bool, CellStruct const &): fires the
-// weapon at the cell (the Lightning Storm warning and the rest, then
-// SuperClass::Launch 0x6CC390, 6,835 bytes). Called by
-// HouseClass::Fire_SW (0x4FAE50).
-bool SuperClass_ClickFire(SuperClass * self, bool isPlayer, CellStruct const & cell);
-
 
 // 0x481A00 CellClass::CollectCrate(FootClass *): the crate (and the other
 // things a vehicle picks up) in the cell, collected by `foot` (1,169
@@ -45,29 +40,19 @@ bool SuperClass_ClickFire(SuperClass * self, bool isPlayer, CellStruct const & c
 // Force_Track (0x6A0310) on the cell of the coordinate.
 bool CellClass_CollectCrate(CellClass * self, FootClass * foot);
 
-// 0x485080 CellClass::GetContentTopHeight() const (?), converted (wave
-// 13a; the forwarder calls the member): the floor height at
-// the cell's centre (0x47B3A0) plus, while the flag at 0xA8E9A0 is set,
-// the height of the first building in the cell (its type's slot 31, the
-// third dword), or else 85 when a techno stands there (0x47C3D0). Called
-// by JumpjetLocomotionClass::Ground_Height_Ahead (0x54D820) for the cell
-// under the jumpjet and the one ahead.
-int CellClass_GetContentTopHeight(CellClass const * self);
+// 0x4265B0 (?) the facing from one position to another (99 bytes; the
+// table atan2 0x4CAE30 of from.Y - to.Y over to.X - from.X, less pi/2,
+// times -65536/(2 pi), truncated), written through `result`, which is
+// answered. Called by FlyLocomotionClass::Fly_Toward (0x4CEFB0) twice.
+DirStruct * Direction_Between(DirStruct * result, CoordStruct const * from, CoordStruct const * to);
 
-// 0x4C9530 FacingClass::Remaining() const (?), converted (wave 13a; the
-// forwarder calls the member): the turn still to make,
-// DesiredFacing less the facing now (Current, 0x4C93D0, in line) as 16
-// bits, the padding word DesiredFacing's; written through `result`, which
-// is answered. Called by JumpjetLocomotionClass::Process_Cruising
-// (0x54BFF0) on the jumpjet's facing.
-DirStruct * FacingClass_Remaining(FacingClass const * self, DirStruct * result);
-
-// 0x481130 CellClass::IsSpotFree(int, bool) const (?), converted (wave
-// 13a; the forwarder calls the member): false for spots 0
-// and 1; else whether the spot's bit (1 << spot, as a byte) is clear in
-// OccupationFlags (+0x124), or in AltOccupationFlags (+0x128) with `alt`.
-// Called by JumpjetLocomotionClass::Process_Descending (0x54C550) for the
-// destination's spot, `alt` set over a bridge head.
-bool CellClass_IsSpotFree(CellClass const * self, int spot, bool alt);
+// 0x6B0880 (?) SlaveManagerClass, 416 bytes (a thiscall of two stack
+// arguments, ret 8): whether `cell` is where the manager's slaves go home
+// to: the cell of the manager's owner (+0x24), or for a building owner the
+// cell beside its foundation (0x6B0690) when that cell holds the owner.
+// `slave` is the asking infantry (or null). Called by
+// WalkLocomotionClass::Set_Head_To_Coord (0x75C240) for a slave heading
+// into its master's cell.
+bool SlaveManagerClass_sub_6B0880(SlaveManagerClass * self, InfantryClass * slave, CellClass * cell);
 
 } // namespace Seam

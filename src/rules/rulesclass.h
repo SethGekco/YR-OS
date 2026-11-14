@@ -223,6 +223,9 @@ public:
 	// is not empty names a vehicle type, which is found or made
 	// (UnitTypeClass::FindOrAllocate). True when the list has entries.
 	bool Read_VehicleTypes(CCINIClass * ini);
+	// [AircraftTypes]: the same for the aircraft types
+	// (AircraftTypeClass::FindOrAllocate). True when the list has entries.
+	bool Read_AircraftTypes(CCINIClass * ini);
 	// [Teams] (the old team list): every value (at most 127 characters)
 	// names a team type, found or made, which then reads its own section
 	// (slot 25). True when the list has entries.
@@ -1007,4 +1010,80 @@ public:
 	// [General] (0x66D530) IRepairStep: the health an infantry heals per
 	// repair step.
 	int IRepairStep = 1;                         // +0x16D8
+
+	// Fields owed by wave 13a (the aircraft code reads them), YRpp's names
+	// at the offsets the readers store them at; each default is the
+	// constructor 0x665650's value, which the `requires` guards used.
+	//
+	// [General] (0x66D530) AttackingAircraftSightRange (cells): what an
+	// attacking aircraft sees around it.
+	int AttackingAircraftSightRange = 5;         // +0x18
+	// [General] (0x66D530) AircraftFogReveal (cells): what an aircraft
+	// uncovers as it flies.
+	int AircraftFogReveal = 6;                   // +0xF4
+	// [AudioVisual] (0x6691E0) SpyPlaneCamera (a sound, an index into
+	// VocClass::Array, -1 none) and SpyPlaneCameraFrames: the spy plane's
+	// picture and the frames between two pictures.
+	int SpyPlaneCamera = -1;                     // +0x280
+	int SpyPlaneCameraFrames = 16;               // +0x290
+	// [General] (0x66D530) ParadropRadius (leptons): how near its target a
+	// paradrop plane starts to drop.
+	int ParadropRadius = 0x400;                  // +0x54C
+	// [AudioVisual] (0x6691E0) ChuteSound: the sound of a paratrooper's
+	// chute opening (an index into VocClass::Array, -1 none).
+	int ChuteSound = -1;                         // +0x71C
+	// YRpp's unknown_int_1478, named by behavior (?): how far (leptons) an
+	// aircraft looks for a place to land (Good_Landing_Spot). No INI reader
+	// stores it; the constructor stores 0x2000.
+	int LandingSearchRange = 0x2000;             // +0x1478
+
+	// Owed by wave 13b (the TechnoClass slots read them), YRpp's names;
+	// the defaults are the constructor 0x665650's.
+	//
+	// [AudioVisual] (0x6691E0) FallBackCoefficient: how fast a tilted body
+	// linked to a direct rocker falls back level (x 0.002 a frame).
+	float FallBackCoefficient = 1.0f;            // +0x18B8
+	// [AudioVisual] (0x6691E0) BuildingRepairedSound: a building back at
+	// full health (TechnoClass::OnFinishRepair); an index into
+	// VocClass::Array, -1 none.
+	int BuildingRepairedSound = -1;              // +0x1C4
+	// [General] (0x66D530) CloakDelay (minutes): how long an object that
+	// uncloaked waits before it may cloak again.
+	double CloakDelay = 0.0;                     // +0x1410
+
+	// Owed by wave 13b to the lower and middle ranges, whose `requires`
+	// guards read them (the bomb, foot guard and blockage code, the
+	// hover, fly and teleport locomotors). YRpp's names and types; the
+	// defaults are the constructor 0x665650's stores.
+	//
+	// [AudioVisual] ImpactWaterSound / ImpactLandSound: a crashing
+	// aircraft's splash and thud (indexes into VocClass::Array, -1 none).
+	int ImpactWaterSound = -1;                   // +0x200
+	int ImpactLandSound = -1;                    // +0x204
+	// [AudioVisual] ChronoInSound / ChronoOutSound: a chrono jump's
+	// arrival and departure (-1 none).
+	int ChronoInSound = -1;                      // +0x218
+	int ChronoOutSound = -1;                     // +0x21C
+	// [General] HoverBoost, HoverAcceleration, HoverBrake: the hover
+	// locomotor's speed factors.
+	double HoverBoost = 1.3;                     // +0x5D8
+	double HoverAcceleration = 0.03;             // +0x5E0
+	double HoverBrake = 0.03;                    // +0x5E8
+	// [General] the chrono jump: the delay (frames), the distance factor,
+	// whether it waits for its trigger, the least delay and the range
+	// below which no delay is added.
+	int ChronoDelay = 60;                        // +0xBEC
+	int ChronoDistanceFactor = 32;               // +0xBF4
+	bool ChronoTrigger = true;                   // +0xBF8
+	int ChronoMinimumDelay = 0;                  // +0xBFC
+	int ChronoRangeMinimum = 0;                  // +0xC00
+	// [CombatDamage] IvanDamage: the damage of an Ivan bomb.
+	int IvanDamage = 100;                        // +0xFCC
+	// [General] GuardModeStray (leptons): how far a guarding foot strays.
+	// The constructor does not store it.
+	int GuardModeStray = 0;                      // +0x1724
+	// [General] BlockagePathDelay (+0x1768, frames, the int after
+	// PathDelay) is left undeclared for now: the constructor stores 60,
+	// while the guards that read it (foot/footslots.cpp, the walk, mech
+	// and hover locomotors) and w13l_footdestination_test assume 0.
 };

@@ -4,7 +4,11 @@
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "cell/cellclass.h"
+#include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "runtime/randomizer.h"
+#include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 
 namespace {
@@ -273,4 +277,209 @@ bool MapClass::PlacePowerupCrate(CellStruct cell, int powerup)
 		Instance.GetCellAt(cell)->OverlayData = static_cast<unsigned char>(powerup); // +0x11E
 	}
 	return true;
+}
+
+namespace {
+
+// The zero cell at 0x8A03F8 (storage nothing initializes): "none" for
+// PickCellOnEdge's start cells and its answer when the south edge has no
+// place.
+bool IsZeroCell(CellStruct const & cell)
+{
+	return cell.X == InitialValues::g_8a03f8 && cell.Y == InitialValues::g_8a03fa;
+}
+
+// GetCellFromVisibleCoords for (column, row), cut to a cell.
+CellStruct EdgeCell(MapClass const & map, int column, int row)
+{
+	Point2D const visible{column, row};
+	Point2D cell;
+	map.GetCellFromVisibleCoords(&cell, &visible); // 0x5654A0
+	return CellStruct{static_cast<short>(cell.X), static_cast<short>(cell.Y)};
+}
+
+} // namespace
+
+// gamemd 0x4AAB30 MapClass::IsEdgeCellClear(CellStruct const &, CellStruct const &, SpeedType, int, MovementZone) const (?)
+bool MapClass::IsEdgeCellClear(CellStruct const & edge, CellStruct const & inner, int speedType, int zone,
+	MovementZone movementZone) const
+{
+	if (speedType == 4) { // Winged
+		return true;
+	}
+	if (!GetCellAt(edge)->IsClearToMove(speedType, true, true, -1, static_cast<MovementZone>(0), -1, true)) { // 0x5657A0; 0x4834A0
+		return false;
+	}
+	if (!GetCellAt(inner)->IsClearToMove(speedType, true, true, zone, movementZone, -1, true)) {
+		return false;
+	}
+	Point2D const corner{0, 0};
+	if (GetCellAt(edge)->FindTechnoNearestTo(corner, false, nullptr) != nullptr) { // 0x47C3D0
+		return false;
+	}
+	return GetCellAt(inner)->FindTechnoNearestTo(corner, false, nullptr) == nullptr;
+}
+
+// gamemd 0x4AA440 MapClass::PickCellOnEdge(CellStruct &, Edge, CellStruct const &, CellStruct const &, SpeedType, bool, MovementZone) const
+// (The edge choices and the random ranges are from the disassembly.)
+CellStruct * MapClass::PickCellOnEdge(CellStruct * result, int edge, CellStruct const & current, CellStruct const & fallback,
+	int speedType, bool validate, MovementZone movementZone) const
+{
+	CellStruct start{0, 0};
+	if (!IsZeroCell(current)) {
+		start = current;
+	}
+	if (IsZeroCell(start)) {
+		start = fallback;
+	}
+	if (edge == -1) {
+		edge = 0;
+	}
+	int zone = -1;
+	if (validate && !IsZeroCell(start)) {
+		// Asked of the global map (0x87F7E8), not `this`.
+		zone = Instance.GetMovementZoneType(start, movementZone, true); // 0x56D230
+	}
+	Point2D const startCell{start.X, start.Y};
+	Point2D visible;
+	GetVisibleCoordsFromCell(&visible, &startCell); // 0x565520
+
+	bool alongSide = false;   // a west or east edge: the column is fixed
+	bool alongTop = false;    // a north or south edge: the row is fixed
+	int column = 0;           // the fixed column of a side
+	int row = 0;              // the fixed row of the north or south edge
+	int first = 0;            // where the walk along the edge starts
+	Randomizer & random = ScenarioClass::Instance->Random; // 0xA8B230 +0x218
+	if (IsZeroCell(start)) {
+		// No start: the edge asked for, from a random place along it.
+		int drawn;
+		if (edge == 1) {
+			alongSide = true;
+			column = VisibleRect.Width; // +0x104
+			drawn = random.RandomRanged(1, VisibleRect.Height * 2); // +0x108; 0x65C7E0
+		} else if (edge == 2) {
+			alongTop = true;
+			row = VisibleRect.Height * 2 + 2;
+			drawn = random.RandomRanged(1, VisibleRect.Width);
+		} else if (edge == 3) {
+			alongSide = true;
+			// The west edge alone draws from 0 (quirk kept): the walk may
+			// start at row -1.
+			drawn = random.RandomRanged(0, VisibleRect.Height * 2);
+		} else {
+			alongTop = true;
+			drawn = random.RandomRanged(1, VisibleRect.Width);
+		}
+		first = drawn - 1;
+	} else {
+		// A start: the nearer of the sides or of the top and bottom. The
+		// visible coordinates are already relative to VisibleRect, and
+		// VisibleRect is taken off once more here (quirk kept).
+		int const fromLeft = visible.X - VisibleRect.X; // +0xFC
+		int const fromRight = VisibleRect.X + (VisibleRect.Width - visible.X);
+		int const across = fromRight <= fromLeft ? fromRight : fromLeft;
+		int const fromTop = visible.Y - VisibleRect.Y * 2; // +0x100
+		int const fromBottom = (VisibleRect.Height + VisibleRect.Y) * 2 - visible.Y;
+		int const down = fromBottom <= fromTop ? fromBottom : fromTop;
+		if (across * 2 < down) {
+			alongSide = true;
+			first = visible.Y - VisibleRect.Y;
+			if (fromLeft < VisibleRect.Width / 2) {
+				column = -1;
+				edge = 3;
+			} else {
+				column = VisibleRect.Width;
+				edge = 1;
+			}
+		} else {
+			alongTop = true;
+			first = fromLeft;
+			if (fromTop < VisibleRect.Height * 2 / 2) {
+				edge = 0;
+				row = -1;
+			} else {
+				edge = 2;
+				row = VisibleRect.Height * 2;
+			}
+		}
+	}
+
+	// Nothing found: the cell at visible (1, Width / 2).
+	CellStruct const none = EdgeCell(*this, 1, VisibleRect.Width / 2);
+
+	if (alongSide) {
+		// One step inward: column + 1 on the west edge, - 1 on the east
+		// one (any edge other than 1 counts as west).
+		int const inward = column + (edge != 1 ? 1 : -1);
+		for (int step = 0; step < VisibleRect.Height * 2; ++step) {
+			int const at = (step + first) % (VisibleRect.Height * 2);
+			CellStruct const cell = EdgeCell(*this, column, at);
+			CellStruct const inner = EdgeCell(*this, inward, at);
+			if (!IsWithinUsableArea(cell, true) && IsEdgeCellClear(cell, inner, speedType, zone, movementZone)) { // 0x578460
+				*result = cell;
+				return result;
+			}
+		}
+		*result = none;
+		return result;
+	}
+	if (!alongTop) {
+		*result = none;
+		return result;
+	}
+	if (edge != 2) {
+		// The north edge: one row down (+1); any edge other than 0 here
+		// would look one row up.
+		int const inward = row + (edge != 0 ? -1 : 1);
+		for (int step = 0; step < VisibleRect.Width; ++step) {
+			int const at = (step + first) % VisibleRect.Width;
+			CellStruct const cell = EdgeCell(*this, at, row);
+			CellStruct const inner = EdgeCell(*this, at, inward);
+			if (!IsWithinUsableArea(cell, true) && IsEdgeCellClear(cell, inner, speedType, zone, movementZone)) {
+				*result = cell;
+				return result;
+			}
+		}
+		*result = none;
+		return result;
+	}
+
+	// The south edge: for each column the first of 15 rows from 2 x Height
+	// down that is outside the usable area and clear, the start standing
+	// for the inner cell (VectorClass's constructor 0x42FCB0, then a
+	// DynamicVectorClass<CellStruct> with a step of 10; AddItem inlined).
+	DynamicVectorClass<CellStruct> found;
+	for (int at = 0; at < VisibleRect.Width; ++at) {
+		for (int down = 0; down < 15; ++down) {
+			CellStruct const cell = EdgeCell(*this, at, down + VisibleRect.Height * 2);
+			if (!IsWithinUsableArea(cell, true) && IsEdgeCellClear(cell, start, speedType, zone, movementZone)) {
+				found.AddItem(cell);
+				break;
+			}
+		}
+	}
+	CellStruct answer{InitialValues::g_8a03f8, InitialValues::g_8a03fa};
+	if (IsZeroCell(start)) {
+		if (found.Count > 0) {
+			answer = found.Items[random.RandomRanged(0, found.Count - 1)];
+		}
+	} else {
+		// The nearest to the start: the distance through Math::sqrt
+		// (0x4CAC40), truncated (0x7C5F00) to a short; the first of equal
+		// ones.
+		int best = -1;
+		for (int index = 0; index < found.Count; ++index) {
+			CellStruct const & cell = found.Items[index];
+			int const dx = static_cast<short>(start.X - cell.X);
+			int const dy = static_cast<short>(start.Y - cell.Y);
+			double const squared = static_cast<double>(dx) * dx + static_cast<double>(dy) * dy;
+			int const distance = static_cast<short>(FPU::Ftol(Math::sqrt(squared)));
+			if (best == -1 || distance < best) {
+				answer = cell;
+				best = distance;
+			}
+		}
+	}
+	*result = answer;
+	return result;
 }

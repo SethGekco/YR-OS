@@ -153,6 +153,24 @@ int UnitTypeClass::GetRepairStep() const
 	return RulesClass::Instance->RepairStep;
 }
 
+#include "runtime/crc.h"
+
+// gamemd 0x747F70 UnitTypeClass::ComputeCRC(CRCEngine &) const
+void UnitTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	TechnoTypeClass::ComputeCRC(crc); // 0x7171A0
+	crc(static_cast<int>(MovementRestrictedTo)); // +0xDFC
+	crc(Passive);          // +0xE0C
+	crc(CrateGoodie);      // +0xE0D
+	crc(Harvester);        // +0xE0E
+	crc(Weeder);           // +0xE0F
+	crc(unknown_E10);      // +0xE10
+	crc(HasTurret);        // +0xE11
+	crc(IsTilter);         // +0xE14 (before +0xE13)
+	crc(IsSimpleDeployer); // +0xE13
+	crc(UseTurretShadow);  // +0xE15
+}
+
 #include "runtime/vectorclass.h"
 
 // The vector functions the executable holds for UnitTypeClass *: each is a

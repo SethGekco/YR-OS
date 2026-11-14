@@ -90,6 +90,10 @@ template TiberiumClass * VectorClass<TiberiumClass *>::GetItem(int) const;
 #include "runtime/priorityqueue.h"
 #include "scenario/scenarioclass.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <new>
+
 namespace {
 
 // A queue node's first word holds the cell (the four bytes of a
@@ -229,4 +233,98 @@ void TiberiumClass::RegisterForGrowth(CellStruct const * cell)
 	++GrowthLogic.Count;
 	QueueInsert(GrowthLogic.Queue, node);
 	GrowthLogic.CellIndexesWithTiberium[index] = true;
+}
+
+namespace {
+
+// The freeing half shared by the four functions below (inlined in each):
+// the queue's node slots 0 to Count nulled (its slot block not checked for
+// null) and its count zeroed, its slot block and the queue freed; then the
+// node block (+0x0C) and the cell bytes (+0x08); the count (+0x00) last.
+void FreeLogic(TiberiumLogic & logic)
+{
+	if (PriorityQueueClass * const queue = logic.Queue; queue != nullptr) {
+		for (int i = 0; i <= queue->Count; ++i) {
+			queue->Nodes[i] = nullptr;
+		}
+		queue->Count = 0;
+		::operator delete(queue->Nodes);
+		delete queue;
+		logic.Queue = nullptr;
+	}
+	if (logic.Nodes != nullptr) {
+		::operator delete(logic.Nodes);
+		logic.Nodes = nullptr;
+	}
+	if (logic.CellIndexesWithTiberium != nullptr) {
+		::operator delete(logic.CellIndexesWithTiberium);
+		logic.CellIndexesWithTiberium = nullptr;
+	}
+	logic.Count = 0;
+}
+
+// The allocating half: the node block (SurfaceDataCount() eight-byte
+// nodes), the cell bytes (raw; the rebuild clears them), then the queue
+// (0x14 bytes): Count 0, Capacity SurfaceDataCount(), LMost null, RMost
+// -1 and a block of Capacity + 1 slots, all nulled.
+void AllocateLogic(TiberiumLogic & logic)
+{
+	logic.Nodes = static_cast<PriorityQueueNode *>(::operator new(
+		static_cast<std::size_t>(SurfaceDataCount()) * sizeof(PriorityQueueNode), std::nothrow));
+	logic.CellIndexesWithTiberium = static_cast<bool *>(::operator new(
+		static_cast<std::size_t>(SurfaceDataCount()), std::nothrow));
+	PriorityQueueClass * const queue = new (std::nothrow) PriorityQueueClass;
+	if (queue != nullptr) {
+		int const capacity = SurfaceDataCount();
+		queue->LMost = nullptr;
+		queue->RMost = reinterpret_cast<PriorityQueueNode *>(~std::uintptr_t{0}); // 0xFFFFFFFF
+		queue->Count = 0;
+		queue->Capacity = capacity;
+		queue->Nodes = static_cast<PriorityQueueNode **>(::operator new(
+			static_cast<std::size_t>(capacity) * sizeof(PriorityQueueNode *) + sizeof(PriorityQueueNode *), std::nothrow));
+		for (int i = 0; i <= queue->Capacity; ++i) {
+			queue->Nodes[i] = nullptr;
+		}
+	}
+	logic.Queue = queue;
+}
+
+} // namespace
+
+// gamemd 0x722240 TiberiumClass::InitAllSpreadLogic() (?)
+void TiberiumClass::InitAllSpreadLogic()
+{
+	for (int i = 0; i < ArrayCount; ++i) { // 0xB0F4F8
+		TiberiumClass * const tiberium = ArrayItems[i]; // 0xB0F4EC
+		FreeLogic(tiberium->SpreadLogic); // +0xF0
+		AllocateLogic(tiberium->SpreadLogic);
+		tiberium->RebuildSpreadQueue(); // 0x7228B0
+	}
+}
+
+// gamemd 0x722390 TiberiumClass::FreeAllSpreadLogic() (?)
+void TiberiumClass::FreeAllSpreadLogic()
+{
+	for (int i = 0; i < ArrayCount; ++i) {
+		FreeLogic(ArrayItems[i]->SpreadLogic); // +0xF0
+	}
+}
+
+// gamemd 0x722D00 TiberiumClass::InitAllGrowthLogic() (?)
+void TiberiumClass::InitAllGrowthLogic()
+{
+	for (int i = 0; i < ArrayCount; ++i) {
+		TiberiumClass * const tiberium = ArrayItems[i];
+		FreeLogic(tiberium->GrowthLogic); // +0x10C
+		AllocateLogic(tiberium->GrowthLogic);
+		tiberium->RebuildGrowthQueue(); // 0x7233A0
+	}
+}
+
+// gamemd 0x722E50 TiberiumClass::FreeAllGrowthLogic() (?)
+void TiberiumClass::FreeAllGrowthLogic()
+{
+	for (int i = 0; i < ArrayCount; ++i) {
+		FreeLogic(ArrayItems[i]->GrowthLogic); // +0x10C
+	}
 }

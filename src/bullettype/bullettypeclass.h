@@ -61,6 +61,7 @@ public:
 	bool Arcing = false;          // +0x29B  thrown in an arc
 	bool Dropping = false;        // +0x29C  YRpp's name: dropped (TechnoClass::Fire starts it at the firer's coordinates, not its FLH)
 	bool Inviso = false;          // +0x29E  never flies: it is at its target at once
+	bool NoRotate = false;        // +0x2A1  YRpp's name: set for Rotates=no (BulletClass::GetAnimFrame)
 	bool Inaccurate = false;      // +0x2A2  YRpp's name; the shot lands off its target (BallisticScatter)
 	bool FlakScatter = false;     // +0x2A3  an Inviso shot lands off its target, farther the longer the shot
 	bool AA = false;          // +0x2A4  may be fired at aircraft
@@ -73,6 +74,8 @@ public:
 	int ScaledSpawnDelay = 0; // +0x2E8
 	bool Scalable = false;    // +0x2EC  YRpp's name: the projectile is drawn scaled (BulletClass::InitScalable)
 	int Arm = 0;              // +0x2F0  frames before the projectile may go off
+	unsigned char AnimLow = 0;  // +0x2F4  YRpp's name; either one set: the shape frame is AnimFrame
+	unsigned char AnimHigh = 0; // +0x2F5
 	unsigned char AnimRate = 0; // +0x2F6  frames a shape frame is shown for
 	bool Flat = false;        // +0x2F7  drawn in the Surface layer
 };

@@ -89,8 +89,13 @@ enum class RadioCommand : int
 	RequestUnload = 9,
 	AnswerNegative = 10,
 	RequestRedraw = 13,
+	RequestLoading = 14,
 	QueryCanEnter = 15,
+	QueryWantEnter = 17,
+	RequestMoveTo = 18,
 	QueryMoving = 19,
+	AnswerAwaiting = 20,
+	RequestCompleteEnter = 21,
 	RequestDockRefinery = 22,
 	NotifyLeave = 23,
 	RequestTether = 24,
@@ -103,6 +108,8 @@ enum class RadioCommand : int
 	AnswerBlocked = 32,
 	AnswerDone = 33,
 	QueryNeedRepair = 34,
+	QueryOnBuilding = 35,
+	QueryCanTote = 36,
 };
 
 enum class FacingType : char;

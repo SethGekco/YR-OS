@@ -1,5 +1,6 @@
 #pragma once
 
+#include "runtime/structures.h"
 #include "runtime/vectorclass.h"
 
 class EventClass;
@@ -188,6 +189,26 @@ void RightButtonDown(int x, int y);
 void RightButtonUp(int x, int y);
 // 0xAC4B80.
 void SetUnknown_AC4B80(void * value);
+
+// (?) The square of side `size` centred on (x, y): its corner is size / 2
+// (toward zero) up and left of the point. Named by behavior.
+RectangleStruct * SquareAround(RectangleStruct * result, int size, int x, int y);
+// (?) Grows `rect` by `amount` on every side; a shrink empties it only
+// when twice the (negative) amount is at least its width or height (quirk
+// kept). Named by behavior.
+void Inflate(RectangleStruct * rect, int amount);
+// (?) The point on the screen of `coords`: TacticalClass::CoordsToClient
+// moved by the corner of DSurface::ViewBounds. Named by behavior.
+Point2D * ScreenPoint(Point2D * result, CoordStruct const * coords);
+// (?) The centre of the object a MegaMission event aims at (its Target,
+// else its Follow, else its Destination); -1, -1, -1 for another event or
+// no object. Named by behavior.
+CoordStruct * EventCoords(CoordStruct * result, EventClass const * event);
+// (?) How `node` stands for the selection: 1 when a selected techno's path
+// already closes a loop, 5 when the node is not on its path, 2 when it is
+// the path's last node, 3 the one before; the first techno with a path
+// that answers decides; -1 when none does. Named by behavior.
+int NodeStanding(PlanningNodeClass * node);
 
 extern void * unknown_AC4B80;   // 0xAC4B80
 extern int RightDownX;          // 0xAC4C68  (?) -1 when the press is not tracked

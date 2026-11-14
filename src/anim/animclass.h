@@ -30,6 +30,28 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 6 (+0x18), IPersistStream: notes in LightConvertIndex which
+	// ColorScheme (searched from the last) has the animation's palette as
+	// its LightConvert, -1 for none (or no palette), then
+	// AbstractClass::Internal_Save.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// Slot 10 (+0x28): ObjectClass's part first. The object it followed
+	// going away: it leaves the map (DisplayClass::Remove), the object is
+	// told the animation is gone (slot 24), it follows nothing, cannot go
+	// on (UnableToContinue) and is marked up (slot 73, Up). A type going
+	// away is forgotten. Its attached bullet or its owner house going away:
+	// AttachedBullet is cleared (for the house too: quirk kept) and the
+	// animation is gone (slot 62).
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): ObjectClass's part, the followed object's id, the
+	// palette fields, the depth adjustments, the loop delay, Accum, the
+	// blitter flags and the state flags. RemainingIterations goes in as an
+	// int whose upper three bytes the executable takes from whatever the
+	// register held; here they are 0.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// The loading path and the tests' doubles: nothing but ObjectClass's
 	// construction and the fields' defaults below (not the executable's
 	// constructor; the animation is not listed in Array).

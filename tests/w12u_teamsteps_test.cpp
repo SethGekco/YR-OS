@@ -18,8 +18,12 @@
 // Expected values by hand from the pseudocode and the disassembly. The
 // members are recorders (tests/fakes.h): SetTarget and SetDestination record
 // and leave the fields alone; GreatestThreat (slot 241) is answered by the
-// test's member. Fire_SW is the real one: what it launches is the
-// ClickFire seam (0x6CB920), whose handler records it. The places the
+// test's member. Fire_SW and SuperClass::ClickFire are the real ones (the
+// latter since wave 13b): what they launch goes to SuperClass::Launch
+// (0x6CC390), a pending call whose handler records it. A weapon a step
+// fires is charged (Charge: ready, its recharge timer run out) and the
+// chronowarp is PostClick with the chronosphere as its PreDependent, as in
+// the game's rules, so ClickFire launches both. The places the
 // scout, gather and regroup steps move to are the real NearByLocation's
 // answer for the cell worked out by hand (a model); which scout node and
 // which random direction are the scenario's random numbers drawn again
@@ -106,6 +110,10 @@ struct Fixture
 			supers[kind].CustomChargeTime = -1;
 			supers[kind].IsPresent = true;
 		}
+		// The chronowarp is aimed after the chronosphere (PostClick, its
+		// PreDependent the sphere's place in me.Supers).
+		kinds[4].PostClick = true;
+		kinds[4].PreDependent = 3;
 	}
 
 	HouseTypeClass country;
@@ -497,13 +505,21 @@ void ResetSupers()
 	fx->me.PowerDrain = 0;
 }
 
+// Ready and charged (the recharge timer running, StartTime not -1, and
+// run out), as ClickFire wants a weapon it launches.
+void Charge(SuperClass & super)
+{
+	super.IsReady = true;
+	super.RechargeTimer.StartTime = 0;
+	super.RechargeTimer.TimeLeft = 0;
+}
+
 void TestSuperSteps()
 {
 	World & world = *theWorld;
 	std::vector<Fired> fired;
-	Pending::Handler click(0x6CB920, [&fired](SuperClass * super, bool isPlayer, CellStruct const * cell) -> bool {
+	Pending::Handler launch(0x6CC390, [&fired](SuperClass * super, CellStruct const * cell, bool isPlayer) {
 		fired.push_back(Fired{super, isPlayer, *cell});
-		return true;
 	});
 	HouseClass & me = fx->me;
 	for (SuperClass & super : fx->supers) {
@@ -527,7 +543,7 @@ void TestSuperSteps()
 		team.SpawnCell = spawn;
 		Ready(a, 6, 6, fx->follower);
 		Link(team, {&a});
-		fx->supers[1].IsReady = true;
+		Charge(fx->supers[1]);
 		team.Step_IronCurtainMe(&node, true);
 		Check("curtain: fired at the spawn cell, done", fired.size() == 1 && fired[0].Super == &fx->supers[1]
 			&& !fired[0].IsPlayer && fired[0].Cell.X == 6 && fired[0].Cell.Y == 7 && team.StepCompleted);
@@ -537,7 +553,8 @@ void TestSuperSteps()
 		fired.clear();
 		team.StepCompleted = false;
 		std::swap(me.Supers.Items[1], me.Supers.Items[2]);
-		fx->supers[2].IsReady = true;
+		Charge(fx->supers[1]); // the curtain ready again (the launch above used it up)
+		Charge(fx->supers[2]);
 		team.Step_IronCurtainMe(&node, true);
 		Check("curtain: the kind as the index fires what is there", fired.size() == 1 && fired[0].Super == &fx->supers[2]);
 		std::swap(me.Supers.Items[1], me.Supers.Items[2]);
@@ -605,7 +622,7 @@ void TestSuperSteps()
 		b.Threat = &target;
 		b.ThreatsAsked = 0;
 		Link(team, {&a, &b});
-		fx->supers[3].IsReady = true;
+		Charge(fx->supers[3]);
 		ScriptActionNode quarry = Node(0, 5);
 		team.Step_ChronoshiftToTarget(&quarry, true);
 		Check("chrono target: the leader asked for vehicles, the enemy only", b.ThreatsAsked == 1 && b.LastThreat == 0x10
@@ -615,8 +632,10 @@ void TestSuperSteps()
 			&& fired[1].Super == &fx->supers[4] && fired[1].Cell.X == 10 && fired[1].Cell.Y == 4);
 		Check("chrono target: the target is the team's, done", team.QueuedFocus == &target && team.StepCompleted);
 
-		// No threat: nothing fired, done all the same.
+		// No threat: nothing fired, done all the same (the sphere charged
+		// again: the launch above used it up).
 		fired.clear();
+		Charge(fx->supers[3]);
 		team.StepCompleted = false;
 		b.Threat = nullptr;
 		team.QueuedFocus = nullptr;
@@ -634,6 +653,7 @@ void TestSuperSteps()
 		// The sphere charging, 10 of 100 left: waiting.
 		team.StepCompleted = false;
 		fx->supers[3].IsReady = false;
+		fx->supers[3].RechargeTimer.StartTime = -1;
 		fx->supers[3].RechargeTimer.TimeLeft = 10;
 		team.Step_ChronoshiftToTarget(&quarry, true);
 		Check("chrono target: charging: waiting", !team.StepCompleted && fired.empty());
@@ -669,7 +689,7 @@ void TestSuperSteps()
 		Ready(a, 6, 6, fx->follower);
 		Ready(b, 7, 6, fx->leader);
 		Link(team, {&a, &b});
-		fx->supers[3].IsReady = true;
+		Charge(fx->supers[3]);
 		ScriptActionNode building = Node(0, 0x20000);
 		team.Step_ChronoshiftToBuilding(&building, true);
 		Check("chrono building: sphere at the spawn cell, warp at the building", fired.size() == 2
@@ -677,8 +697,10 @@ void TestSuperSteps()
 			&& fired[1].Super == &fx->supers[4] && fired[1].Cell.X == 12 && fired[1].Cell.Y == 9);
 		Check("chrono building: the building is the target, done", team.QueuedFocus == yard && team.StepCompleted);
 
-		// No building of the type: nothing fired, done.
+		// No building of the type: nothing fired, done (the sphere charged
+		// again).
 		fired.clear();
+		Charge(fx->supers[3]);
 		team.StepCompleted = false;
 		team.QueuedFocus = nullptr;
 		yard->Type = nullptr;

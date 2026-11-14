@@ -172,6 +172,19 @@ public:
 	// `result`. Named by behavior.
 	CellStruct * GetCoveringCell(CellStruct * result, CoordStruct const * coords) const;
 
+	// (?) The isometric pixel position of the lepton position (x, y):
+	// *px = ((x * 60) / 2 + (-y * 60) / 2) / 256 + 0x3C00 and *py =
+	// ((x * 30) / 2 + (y * 30) / 2) / 256, each division toward zero. Reads
+	// nothing of `this`. Named by behavior.
+	void LeptonsToPixels(int x, int y, int * px, int * py) const;
+
+	// (?) The isometric projection of the lepton offset (x, y) in 1/256
+	// pixels: result->X = (x * 60) / 2 + (-y * 60) / 2 and result->Y =
+	// (x * 30) / 2 + (y * 30) / 2 (each term halved toward zero; all are
+	// even, so 30 * (x - y) and 15 * (x + y)). A thiscall on `result` in
+	// the executable (ECX); returns it. Named by behavior.
+	static Point2D * ProjectLeptons(Point2D * result, int x, int y);
+
 	// The cell drawn at `client`, a position on the screen (the view's
 	// corner, DSurface::ViewBounds, is taken off). YRpp declares the
 	// second parameter a CoordStruct; only two ints are read. The flat

@@ -353,9 +353,12 @@ public:
 	// type's Engineer.
 	virtual bool IsEngineer() const;
 
-	// Slot 206 (+0x338): the nearest ore cell within `range`. Pure: the body
-	// (0x70F8F0) has no pseudocode and is not written.
-	virtual CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const = 0;
+	// Slot 206 (+0x338), 0x70F8F0: the object's own cell when it is ore
+	// land; otherwise, ring by ring out to range-1, the cell of the ring
+	// with the most ore (IsTiberiumLand, then GetContainedTiberiumValue),
+	// the zero cell when there is none. `unknown` is not read. FootClass
+	// overrides it (0x4DD0A0, harvestable cells only).
+	virtual CellStruct * ScanForTiberium(CellStruct * result, int range, int unknown) const;
 
 	// Slot 207 (+0x33C), YRpp EnterGrinder: heads for the owner's nearest
 	// grinder; false when it did not. TechnoClass's and BuildingClass's
@@ -494,6 +497,72 @@ public:
 	// override it in the executable, not here yet.
 	virtual AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy);
 
+	// YRpp CanAutoTargetObject, GreatestThreat's test of one object: whether
+	// `target` may be picked by a scan for the kinds `threat` names (YRpp
+	// ThreatType bits) and the classes `canTargetWhatAmI` names (bit
+	// 1 << WhatAmI; bit 1, the vehicles, also lets a strange object
+	// through), and, when it may, its threat in `*threatPosed`. In the
+	// executable's order: an ILLEGAL fire error (unless Capture,
+	// OccupiableBuildings or TechBuildings is asked), a dead estimate
+	// against a Strong VHPScan, a warhead doing no more than 0.02 against
+	// the target's armor, LandTargeting 2 against a target on the ground
+	// off the water, limbo, no health, a cloaked target the owner does not
+	// sense (unless it is the owner's), out of the playfield, a NoThreat
+	// mission, under -20 leptons, another movement zone than `zone` (-1:
+	// any); allies (a mind-controlled passenger of an open-topped
+	// transport checks the controller's allies instead; an infantry gone
+	// berserk for good, AttackFriendlies or Berzerk check only that): only
+	// a healer (negative CombatDamage) or an engineer, never at the full
+	// health [General] unknown_double_16F8 names, and a vehicle takes an
+	// allied aircraft only when it is landed off a building, otherwise only
+	// a strange object; itself; an immune harvester; beyond
+	// `wantedDistance` (2D for a flying target; 0: within the weapon's
+	// reach when armed, else GuardRange; negative: anywhere); the current
+	// player's unseen objects in a campaign; InvisibleInGame buildings;
+	// the class bits; a type that is not a LegalTarget; a passive
+	// country's and an Insignificant object (not mind-controlled) only for
+	// a computer infantry in a multiplayer game that is no base defense
+	// team's and would engineer or occupy the building; trains against a
+	// VehicleThief; a disguise (unless DetectDisguise) while it blinks, for
+	// a human, and past the difficulty's DisabledDisguiseDetectionPercent;
+	// Civilians (never); Capture without a Capturable building; a human's
+	// unarmed buildings (but for engineers, which take only buildings, and
+	// allied ones in the red that cost something); Tiberium without
+	// Storage; the other end of a bridge. The threat is ThreatCoeffients,
+	// halved for a dead estimate and doubled at half strength under a
+	// Normal VHPScan, 1 for another house than an all-to-hunt owner's
+	// enemy, plus 1000 per Power unit (none: 0) and per occupant, plus 1000
+	// for a TechBuilding, 0 for a building that builds nothing (Factories),
+	// BaseDefense only with occupants or a weapon on a building, and scaled
+	// by ShouldSuppress. A threat of 0 is false; less than 1 becomes 1.
+	bool CanAutoTargetObject(unsigned threat, int canTargetWhatAmI, int wantedDistance, TechnoClass * target,
+		int * threatPosed, int zone, CoordStruct const * coords);
+
+	// YRpp TryAutoTargetObject: the candidate of `cell` for GreatestThreat:
+	// clears `*target` and `*threatPosed`; nothing when the cell is in
+	// another movement zone than `zone` (-1: any; the bridge's zone). The
+	// cell's objects (the bridge's first when there are any) are walked to
+	// the first other techno that is an enemy, or (for a healer) a hurt
+	// ally, or (AttackFriendlies, Berzerk, an infantry berserk for good, a
+	// passenger whose controller is allied with it) any, or (an engineer
+	// guarding an area) an ally's damaged building that costs something;
+	// none found leaves the last techno walked as the candidate (a quirk:
+	// it passed none of the tests). An ally is passed on only for a healer,
+	// a computer's engineer, AttackFriendlies, Berzerk or a controlled
+	// passenger. The answer is CanAutoTargetObject's (no zone, empty
+	// coordinates) with `wantedDistance`.
+	bool TryAutoTargetObject(unsigned threat, int canTargetWhatAmI, CellStruct * cell, int wantedDistance,
+		TechnoClass ** target, int * threatPosed, int zone);
+
+	// (?) A wall worth shooting at for a computer house whose difficulty
+	// has DestroyWalls: how far inside the weapon's reach (GetWeaponRange
+	// of weapon 0, less the distance from the middle of `cell`) a wall of
+	// another, unallied house stands, when the weapon for it (SelectWeapon)
+	// reaches the cell's middle at height 0 and the turret weapon has a
+	// wall-breaking warhead and a ground-firing projectile (or none); 0
+	// otherwise.
+	int WallTargetMargin(CellStruct const * cell);
+
 	// Slot 242 (+0x3C8): takes `target` as the thing to shoot at; null
 	// drops the target. The low byte of ShouldLoseTargetNow is cleared
 	// first, and nothing more happens when `target` is the target already.
@@ -541,7 +610,7 @@ public:
 	// - LimboLaunch puts the firer into the bullet; DistributedFire and
 	//   FireOnce let the target go.
 	// UnitClass (0x741340), InfantryClass (0x51DF60) and AircraftClass
-	// (0x415EE0, not converted) override it.
+	// (0x415EE0) override it.
 	virtual BulletClass * Fire(AbstractClass * target, int weaponIndex);
 
 	// Slot 244 (+0x3D0): drops destination, target and archive target and
@@ -576,6 +645,47 @@ public:
 	// weapon of an elite when the type has one there, else the normal one;
 	// -1 gives null.
 	virtual WeaponStruct * GetWeapon(int index);
+
+	// Slot 90 (+0x168): the Range (leptons) of weapon slot `weaponIndex`
+	// (slot 254), 0 without a weapon there. An OpenTopped type answers
+	// the shorter of it and the shortest Range among its passengers'
+	// turret weapons (slot 253; the passengers walked while they are foot
+	// objects, the walk made a second time when theirs is the shorter).
+	// No class overrides it.
+	int GetWeaponRange(int weaponIndex) const override;
+
+	// Slot 92 (+0x170): the capture manager lets go of everything it
+	// controls (CaptureManagerClass::FreeAll). UnitClass overrides it.
+	void Destroy() override;
+
+	// Slot 96 (+0x180): the points the object is worth: the type's Points,
+	// its threat value (slot 176) and - when the owner's difficulty has
+	// ContentScan or its IQLevel2 reaches [IQ] ContentScan - its
+	// passengers' points. No class overrides it.
+	unsigned GetPointsValue() const override;
+
+	// Slot 199 (+0x31C), YRpp GetGuardRange: how far (leptons) the object
+	// guards. `mode` -1 answers -1; mode 0 answers the type's GuardRange
+	// unless it is an engineer (slot 204), else 0. Any other mode: twice
+	// the GuardRange, or twice the longer of weapon ranges 1 and 0 (slot
+	// 90) without one, kept within 0x700 ... 0x1000 for mode 2 and within
+	// 0 ... 0x1000 otherwise. No class overrides it.
+	virtual int GetGuardRange(int mode) const;
+
+	// Slot 233 (+0x3A4), YRpp TriggersCellInset: whether an area-fire
+	// object (slot 248) stands near enough `target` for its deploy weapon's
+	// warhead (slot 252) to reach: the cell distance between the two
+	// (whole cells, truncated) at most the warhead's CellSpread less its
+	// CellInset. False without that weapon. No class overrides it.
+	virtual bool TriggersCellInset(AbstractClass * target);
+
+	// Slot 259 (+0x40C), YRpp OnFinishRepair: back to full health (Health
+	// and EstimatedHealth at the type's Strength), marked changed (slot
+	// 73). A building also leaves the repair state (slot 103), its damaged
+	// animations follow the health (ToggleDamagedAnims: health at or below
+	// [AudioVisual] ConditionYellow) and BuildingRepairedSound plays at
+	// it. No class overrides it.
+	virtual void OnFinishRepair();
 
 	// Slot 200 (+0x320), YRpp vt_entry_320: no for a techno. FootClass
 	// has its own answer (an object on the playfield that is a train,
@@ -809,10 +919,40 @@ public:
 	virtual bool SetOwningHouse(HouseClass * house, bool announce);
 
 	// Slot 260 (+0x410), YRpp UpdateCloak: the frame's step of the
-	// cloak. Pure: TechnoClass's body (0x6FB740) is not converted;
-	// BuildingClass has its own (0x454DB0). tests/fakes.h counts the
-	// calls.
-	virtual void UpdateCloak(bool force) = 0;
+	// cloak (`force` is not read). BuildingClass has its own (0x454DB0);
+	// tests/fakes.h counts the calls, the body is tested by its qualified
+	// name.
+	//
+	// Uncloaked: an object that cannot cloak by itself (not IsCloakable,
+	// or under EMP, paralyzed, being warped out or warping in) goes on only
+	// as a veteran or elite with the CLOAK ability. One whose first radio
+	// link is a WeaponsFactory building stops there. The cloak stage steps
+	// (its timer run out and a rate set: Value up by Step, the timer
+	// started again with the rate; HasChanged says whether it stepped).
+	// When it is ready to cloak (slot 168) it cloaks (slot 280, with the
+	// sound) - while its health is at or below [AudioVisual] ConditionRed
+	// only on a random 0..99 below 4.
+	//
+	// Otherwise the stage steps the same way and is kept at 0 or above;
+	// then by CloakState: cloaking (1) - marked changed (slot 73), a stage
+	// without a rate gets rate 1 (its timer started at 1); by how it looks
+	// (slot 26, asked for its own owner): darkened, a badly hurt object
+	// (health at or below ConditionRed) uncloaks silently (slot 279) on a
+	// random 0..99 below 10; shadowy or hidden, it is cloaked: CloakState
+	// 2, the stage at 0 without a rate (its timer started at 0), marked
+	// changed; a unit carrying a flag (FlagHouseIndex) is revealed (slot
+	// 63) instead of disappearing, otherwise the technos aiming at it
+	// whose house senses its cell, or of its own house, are collected
+	// (TechnoClass::Array from the end), it disappears for the moment
+	// (slot 55) and they aim at it again (slot 242), last collected
+	// first; a computer's unit then scatters (slot 93, the zero
+	// coordinates, the mission ignored). Cloaked (2): it uncloaks (with the
+	// sound) when it should not be cloaked (slot 169). Uncloaking (3):
+	// marked changed; looking normal, it is uncloaked: the stage at 0
+	// without a rate, CloakState 0, CloakDelayTimer started at [General]
+	// CloakDelay minutes (x 900, truncated), marked changed again; looking
+	// indistinct, it cloaks again (silently) when ready to.
+	virtual void UpdateCloak(bool force);
 
 	// Slots 261 and 262 (+0x414, +0x418), YRpp CreateGap / DestroyGap: a
 	// gap generator starts and stops covering the cells around it for
@@ -838,6 +978,35 @@ public:
 	// ShroudCounter down and, at 0 or below, Mapped and NoFog back.
 	virtual void CreateGap();
 	virtual void DestroyGap();
+
+	// Slot 263 (+0x41C), YRpp vt_entry_41C: the frame's step of the body's
+	// tilt (AngleRotatedSideways / AngleRotatedForwards, radians, rocked
+	// by RockingSidewaysPerFrame / RockingForwardsPerFrame). No class
+	// overrides it.
+	//
+	// Sinking: only while the forward tilt is under pi/4 either way, it
+	// tips 0.01 further: forward when the body faces eighth 1 to 5 of the
+	// circle (((facing >> 12) + 1) >> 1), back otherwise; nothing else.
+	//
+	// Crashing: both tilts take their rocking; a BalloonHover type's tilts
+	// are then kept above -pi/4, and the sideways one below pi/4 too (the
+	// forward one is not capped above).
+	//
+	// Otherwise, sideways and then forward alike: a tilt beyond pi/2
+	// either way counts as tipped over. Without rocking the tilt goes to
+	// 0. With it, the tilt takes its rocking; a body that is not tipped
+	// and has no DirectRockerLinkedUnit is stopped at pi/4 (0.31415927
+	// forward for a foot that IsCrushingSomething) when the step crosses
+	// it, its rocking then 0. The rocking then turns the tilt back toward
+	// level: by 0.002 the wrong way for a tipped body; by FallBackCoefficient
+	// x 0.002 for a linked one; otherwise by 0.005 (sideways, 0.002 while
+	// still swinging away from level). A tilt that started more than
+	// 0.00002 from level and comes within it is levelled, its rocking 0.
+	// The forward limit is compared with the new tilt as stored (a float),
+	// the sideways one with the unrounded sum. A tilt past pi either way
+	// destroys the object: its full Strength as damage of the C4Warhead
+	// (slot 91), defenses ignored.
+	virtual void vt_entry_41C();
 
 	// Slot 264 (+0x420): something that senses came or went on the
 	// object's cell. A cloaked object of another house than the player's
@@ -1128,6 +1297,39 @@ public:
 	// gamemd 0x6F60C0 TechnoClass::vt_entry_448(DWORD, DWORD)
 	virtual void vt_entry_448(int unknown1, int unknown2) { (void)unknown1; (void)unknown2; }
 
+	// Slot 275 (+0x44C), YRpp DrawHealthBar: the health pips over the
+	// object at `location` (its screen point), cut to `bounds`, drawn on
+	// DSurface::Temp through PALETTE_PAL from PIPS.SHP; every class keeps
+	// TechnoClass's entry. A building (its height asked and not used): a
+	// diagonal bar along its extent (type slot 31) - the screen points of
+	// the extent's far corner, its near-side corner and that corner at
+	// ground level, the bar (half the corners' height difference) pips long;
+	// the health fraction of them (at least 1, at most the bar) in frame 2
+	// for yellow health, 4 for red, else 1, the rest in frame 0, each pip
+	// 4 pixels left and 2 down of the one before. Others: the selection
+	// bracket (PIPBRD.SHP, frame 1 for infantry, 0 otherwise) when it is
+	// selected, then the health fraction of 8 pips (infantry) or 17, 2
+	// pixels apart, in frame 16, 17 at ConditionYellow or below, 18 at
+	// ConditionRed or below, the empty part not drawn; both raised by the
+	// type's PixelSelectionBracketDelta. The pip-scale pips (slot 276)
+	// follow for an object allied with the player or whose production the
+	// player is shown (DisplayProductionTo); a building also when its type
+	// draws pips for all or can be occupied. `infoPanel` is not read.
+	virtual void DrawHealthBar(Point2D const * location, RectangleStruct const * bounds, bool infoPanel) const;
+
+	// Slot 276 (+0x450), YRpp DrawPipScalePips: the pips of the type's
+	// PipScale (ammo, cargo, tiberium, power...) at `location`; `original`
+	// is the health bar's location. Every class keeps TechnoClass's entry.
+	virtual void DrawPipScalePips(Point2D const * location, Point2D const * original, RectangleStruct const * bounds) const;
+
+	// Slot 277 (+0x454), YRpp DrawVeterancyPips: the veterancy chevron from
+	// PIPS.SHP - frame 14 for a veteran, 15 for an elite, 19 for negative
+	// veterancy, nothing otherwise - at `location` moved 5 right and 2 down
+	// (5 and 4 more for anything but infantry), cut to `bounds`, through
+	// PALETTE_PAL on DSurface::Temp, its depth 2 nearer. The type (slot 34)
+	// is asked and not used. Every class keeps TechnoClass's entry.
+	virtual void DrawVeterancyPips(Point2D const * location, RectangleStruct const * bounds) const;
+
 	// Slot 281 (+0x464): the brightness to draw with: while the flash
 	// count has bit 1 set, 2000 for a brightness up to 1500 and 500 above
 	// it; otherwise the brightness given.
@@ -1270,8 +1472,11 @@ public:
 	virtual CellStruct * vt_entry_2FC(CellStruct * result, TechnoClass * docker, unsigned unused) const;
 
 	// Slot 193 (+0x304): writes the empty cell (0, 0) and answers 0; the
-	// first argument is not read. FootClass and BuildingClass override it.
-	virtual int vt_entry_304(unsigned unused, CellStruct * cell);
+	// object is not read here. The overrides (UnitClass 0x740B60,
+	// AircraftClass 0x4195A0) look for a free cell next to the techno for
+	// `object` (its slot 18 coordinates, slots 107 and 110), or for itself
+	// when it is null; the one caller (UnitClass 0x73D630) passes null.
+	virtual int vt_entry_304(ObjectClass * object, CellStruct * cell);
 
 	// Slots 202 and 203 (+0x328, +0x32C): whether the cell the object is in
 	// is sensed by the player's house, or by `house`. False without a house.
@@ -1798,6 +2003,18 @@ public:
 	// The same for the airstrike (laser target) tint, stages 1..9.
 	int GetAirstrikeTintIntensity(int intensity) const;
 
+	// 0x70E5A0 (?): steps IronTintStage (+0x1A4) on IronTintTimer (+0x198)
+	// while iron curtained (stage 0 otherwise): 1 (6 frames), 2 (4), 3
+	// (20 +-5), then 4 (8) and 5 (16) pulsing until the curtain has under
+	// 54 frames left, 6 until its last 30, 7 (6), 8 (4), 9 (20), 10.
+	void UpdateIronCurtainTint();
+
+	// 0x70E920 (?): the same for AirstrikeTintStage (+0x1C0) on
+	// AirstrikeTintTimer (+0x1B4), for a building its airstrike (+0x294)
+	// targets: pulses of 64 frames until AirstrikeTimer (+0x1A8) has under
+	// 158 frames left.
+	void UpdateAirstrikeTint();
+
 	// Both tints: the airstrike curve applied to the invulnerability one.
 	int GetEffectTintIntensity(int intensity) const;
 
@@ -1825,6 +2042,25 @@ public:
 	// engineer of a human-controlled house, not a mind controller with no
 	// free slot, and only when armed.
 	bool CanPassiveAcquireTargets() const;
+
+	// (?) Whether the object should look for a target now. Yes for a foot
+	// of a computer house without a target, in an Aggressive, not Suicide
+	// team, on the Move mission. Otherwise no unless it may pick targets
+	// on its own (CanPassiveAcquireTargets); then, on Move, yes for a
+	// BalloonHover foot at its destination cell and for a SimpleDeployer
+	// unit at its destination cell, each with no planning token or one
+	// with no nodes; and yes for an OpportunityFire type. Else only on
+	// Guard, and not when the weapon of slot 249 is AreaFire and is the
+	// weapon for the target. Named by behavior (0x709290, YRpp has no
+	// name for it); a foot test that fails reads as no.
+	bool ShouldLookForTarget() const;
+
+	// (?) A look for a target (slot 231 with threat 1 at the object's own
+	// coordinates) when ShouldLookForTarget says so, the frame noted at
+	// +0x4FC first; a new target found sets ShouldLoseTargetNow (+0x50C).
+	// Whether the look found one. Named by behavior (0x709480; the
+	// teleport locomotor's Warp_Timer_AI calls it).
+	bool Look_For_Target();
 
 	// Forgets `techno` in the two sidebar tab object slots; null forgets
 	// both. A member function called on a null `this` in the executable,

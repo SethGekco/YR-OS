@@ -28,7 +28,9 @@
 // same values from a Python model of 0x65C8B0's instructions (0xAD2EAA18
 // for (0, 0), 0x667051BB for (0, 1), 0xF37CE8EF for (5, 7)). The cipher
 // is a fake COM class registered with the platform's class registry; the
-// public-key cipher (0x632740 / 0x632870) is a handler.
+// public-key cipher (0x632740 / 0x632870, converted in wave 13b) runs for
+// real; its two number routines (0x5C6940 set, 0x5C8500 exponentiation)
+// are handlers.
 #include "file/filestraw.h"
 #include "file/rawfileclass.h"
 #include "locomotion/locomotionclass.h"
@@ -175,6 +177,15 @@ PKey MakeKey(int bits)
 	PKey key{};
 	key.BitPrecision = bits;
 	return key;
+}
+
+// The number setter (0x5C6940): all dwords zero, then the first the value.
+void InstallNumberSet()
+{
+	Pending::Install(0x5C6940, [](unsigned int * number, unsigned int value, int precision) {
+		std::memset(number, 0, static_cast<std::size_t>(precision) * 4);
+		number[0] = value;
+	});
 }
 
 void TestEngine()
@@ -345,12 +356,19 @@ void TestPKStraw()
 	// Blowfish keyed with the deciphered key.
 	std::vector<unsigned char> deciphered;
 	int decipherCalls = 0;
-	Pending::Handler decipher(0x632870, [&](PKey const * with, void const * from, int length, void * dest) {
+	// PKey::Decrypt: one exponentiation a cipher block of 8 bytes; the
+	// first 7 bytes of each answer are the plain text.
+	InstallNumberSet();
+	Pending::Handler decipher(0x5C8500, [&](unsigned int * answer, unsigned int const * base, unsigned int const * exponent,
+		unsigned int const * modulus, int precision) {
 		++decipherCalls;
-		deciphered.assign(static_cast<unsigned char const *>(from), static_cast<unsigned char const *>(from) + length);
-		Check("pk: deciphered with the key", with == &key);
-		std::memset(dest, 0x33, 56);
-		return 56;
+		unsigned char const * bytes = reinterpret_cast<unsigned char const *>(base);
+		deciphered.insert(deciphered.end(), bytes, bytes + 8);
+		Check("pk: deciphered with the key", modulus == reinterpret_cast<unsigned int const *>(key.Modulus)
+			&& exponent == reinterpret_cast<unsigned int const *>(key.Exponent) && precision == 0x40
+			&& bytes[8] == 0);
+		std::memset(answer, 0x33, 0x100);
+		return 0;
 	});
 	BytesStraw data;
 	for (int i = 0; i < 64; ++i) {
@@ -361,11 +379,11 @@ void TestPKStraw()
 	}
 	straw.Get_From(&data);
 	Check("pk: no buffer, plain", straw.Get(nullptr, 3) == 0 && straw.IsGettingKey && data.Calls == 0);
-	Check("pk: deciphering", straw.Get(out, 6) == 6 && decipherCalls == 1 && deciphered.size() == 64
+	Check("pk: deciphering", straw.Get(out, 6) == 6 && decipherCalls == 8 && deciphered.size() == 64
 		&& deciphered[63] == 63 && !straw.IsGettingKey && straw.Buffer[0] == 0x33);
 	Check("pk: the Blowfish key", made.size() == 1 && made[0]->Keys == 1 && made[0]->KeyLength == 0x38 && made[0]->Key0 == 0x33);
 	Check("pk: the data deciphered", out[0] == (0x80 ^ 0x33) && out[5] == (0x85 ^ 0x33) && straw.Crypt.Counter == 2);
-	Check("pk: the exchange once", straw.Get(out, 4) == 2 && decipherCalls == 1 && out[1] == (0x87 ^ 0x33));
+	Check("pk: the exchange once", straw.Get(out, 4) == 2 && decipherCalls == 8 && out[1] == (0x87 ^ 0x33));
 
 	// A source shorter than the ciphered key: 0, the exchange still to come.
 	PKStraw shortStraw(PKStraw::Decipher, &random);
@@ -373,30 +391,38 @@ void TestPKStraw()
 	few.Bytes = {1, 2, 3};
 	shortStraw.Get_From(&few);
 	shortStraw.Key(&key);
-	Check("pk: short key", shortStraw.Get(out, 4) == 0 && decipherCalls == 1 && shortStraw.IsGettingKey);
+	Check("pk: short key", shortStraw.Get(out, 4) == 0 && decipherCalls == 8 && shortStraw.IsGettingKey);
 
 	// Enciphering: a random Blowfish key, enciphered with the public key
 	// and handed out first, then the data enciphered with Blowfish.
+	// PKey::Encrypt: one exponentiation a plain block of 7 bytes; each
+	// answer's first 8 bytes are handed out (0xC0, 0xC1, ... over all).
 	std::vector<unsigned char> keyBytes;
-	int plainLength = 0;
-	Pending::Handler encipherKey(0x632740, [&](PKey const * with, void const * from, int length, void * dest) {
-		plainLength = length;
-		keyBytes.assign(static_cast<unsigned char const *>(from), static_cast<unsigned char const *>(from) + 0x40);
-		Check("pk: enciphered with the key", with == &key);
-		for (int i = 0; i < 64; ++i) {
-			static_cast<unsigned char *>(dest)[i] = static_cast<unsigned char>(0xC0 + i);
+	int encipherCalls = 0;
+	bool restZero = true;
+	Pending::Handler encipherKey(0x5C8500, [&](unsigned int * answer, unsigned int const * base, unsigned int const * exponent,
+		unsigned int const * modulus, int) {
+		unsigned char const * bytes = reinterpret_cast<unsigned char const *>(base);
+		keyBytes.insert(keyBytes.end(), bytes, bytes + 7);
+		restZero = restZero && bytes[7] == 0 && bytes[0xFF] == 0;
+		Check("pk: enciphered with the key", modulus == reinterpret_cast<unsigned int const *>(key.Modulus)
+			&& exponent == reinterpret_cast<unsigned int const *>(key.Exponent));
+		std::memset(answer, 0, 0x100);
+		for (int i = 0; i < 8; ++i) {
+			reinterpret_cast<unsigned char *>(answer)[i] = static_cast<unsigned char>(0xC0 + encipherCalls * 8 + i);
 		}
-		return 64;
+		++encipherCalls;
+		return 0;
 	});
 	PKStraw encipher(PKStraw::Encipher, &random);
 	BytesStraw plain;
 	plain.Bytes = {1, 2, 3, 4, 5, 6, 7, 8};
 	encipher.Get_From(&plain);
 	encipher.Key(&key);
-	Check("pk: enciphering, part of the key", encipher.Get(out, 10) == 10 && plainLength == 56 && out[0] == 0xC0
+	Check("pk: enciphering, part of the key", encipher.Get(out, 10) == 10 && encipherCalls == 8 && out[0] == 0xC0
 		&& out[9] == 0xC9 && encipher.Counter == 64 && encipher.BytesLeft == 54);
-	Check("pk: the random key: 0x38 bytes, the rest zero", keyBytes.size() == 0x40 && keyBytes[0] == 0xA0
-		&& keyBytes[0x37] == 0xD7 && keyBytes[0x38] == 0 && random.Position == 0x38);
+	Check("pk: the random key: 0x38 bytes, each number's rest zero", keyBytes.size() == 0x38 && keyBytes[0] == 0xA0
+		&& keyBytes[0x37] == 0xD7 && restZero && random.Position == 0x38);
 	Check("pk: Blowfish keyed with the random key", made.size() == 2 && made[1]->Key0 == 0xA0 && made[1]->KeyLength == 0x38);
 	Check("pk: the rest of the key, then the data", encipher.Get(out, 60) == 60 && out[0] == 0xCA && out[53] == 0xFF
 		&& out[54] == (1 ^ 0xA1) && out[59] == (6 ^ 0xA1) && encipher.BytesLeft == 0 && made[1]->Encrypts == 1);
@@ -482,11 +508,13 @@ void TestArchive()
 	made.clear();
 	PKey const key = MakeKey(64);
 	int decipherCalls = 0;
-	Pending::Handler decipher(0x632870, [&](PKey const * with, void const *, int length, void * dest) {
+	InstallNumberSet();
+	Pending::Handler decipher(0x5C8500, [&](unsigned int * answer, unsigned int const *, unsigned int const *,
+		unsigned int const * modulus, int) {
 		++decipherCalls;
-		Check("mix: the key passed on", with == &key && length == 64);
-		std::memset(dest, 0x5A, 56);
-		return 56;
+		Check("mix: the key passed on", modulus == reinterpret_cast<unsigned int const *>(key.Modulus));
+		std::memset(answer, 0x5A, 0x100);
+		return 0;
 	});
 	std::vector<unsigned char> plainHeader;
 	PutInt(plainHeader, 1, 2);
@@ -504,7 +532,7 @@ void TestArchive()
 	}
 	WriteFile("w13a_secret.mix", secret);
 	MixFileClass * const fourth = new MixFileClass("w13a_secret.mix", &key);
-	Check("mix: enciphered, flags", fourth->Blowfish && fourth->Encryption && decipherCalls == 1);
+	Check("mix: enciphered, flags", fourth->Blowfish && fourth->Encryption && decipherCalls == 8);
 	Check("mix: enciphered, the header and directory", fourth->CountFiles == 1 && fourth->FileSize == 300
 		&& fourth->Headers != nullptr && fourth->Headers[0].ID == 0x0BADF00D && fourth->Headers[0].Offset == 8
 		&& fourth->Headers[0].Size == 300);

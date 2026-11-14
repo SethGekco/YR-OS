@@ -97,6 +97,26 @@ public:
 	// whether the cell is queued already. YRpp's name.
 	void RegisterForGrowth(CellStruct const * cell);
 
+	// (?) For every ore type (ArrayItems, ArrayCount): SpreadLogic's
+	// blocks are freed and nulled and its count zeroed, as in
+	// FreeAllSpreadLogic; then a new queue (Count 0, Capacity
+	// SurfaceDataCount(), LMost null, RMost -1, Capacity + 1 node slots
+	// nulled), a block of SurfaceDataCount() nodes and one of as many cell
+	// bytes, and RebuildSpreadQueue. A failed queue allocation is not
+	// checked (the rebuild reads it). Named by behavior.
+	static void InitAllSpreadLogic();
+
+	// (?) For every ore type: SpreadLogic's queue has its node slots 0 to
+	// Count nulled and its count zeroed, then its slot block and itself are
+	// freed; the node block and the cell bytes are freed; each pointer is
+	// nulled and the count zeroed. Named by behavior.
+	static void FreeAllSpreadLogic();
+
+	// (?) The GrowthLogic twins of the two above (RebuildGrowthQueue in
+	// place of RebuildSpreadQueue). Named by behavior.
+	static void InitAllGrowthLogic();
+	static void FreeAllGrowthLogic();
+
 	int ArrayIndex = -1;  // +0x98
 	int Spread = 0;                // +0x9C
 	double SpreadPercentage = 0.0; // +0xA0

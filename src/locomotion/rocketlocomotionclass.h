@@ -18,8 +18,7 @@ struct RocketStruct;
 // accelerates up to its altitude (3), flies to the destination (4), and
 // dives (5).
 //
-// Not yet converted (the base's body answers meanwhile, and the slot is
-// not declared): Process (16, 0x6622C0).
+// Every function of its own is converted.
 class RocketLocomotionClass : public LocomotionClass
 {
 public:
@@ -51,6 +50,35 @@ public:
 	// pitch, 0x40 at its final one, and spoils it (-1) in between; the
 	// facing (of 32) is then ORed in, also into a spoiled key.
 	Matrix3D Draw_Matrix(VoxelIndexKey * key) override;
+	// Slot 16: one frame of the flight, by MissionState. 1, the pause: no
+	// speed, the spawner's veterancy noted (SpawnerIsElite); a Dreadnought
+	// missile (the CMisl's type) smokes (V3TAKOFF) every 24 frames and is
+	// lifted, handed to the display and put down once (unknown_bool_4C
+	// cleared), any other is flagged; the pause over (the mission timer's
+	// share of its rate run, 1.0 without a rate), the tilt (2) or the
+	// Dreadnought's rise (6) for TiltFrames. 2, the tilt: no speed; the
+	// pitch blends from PitchInitial to PitchFinal (times pi/2) with the
+	// share run; over, at the final pitch it climbs (3), into the aircraft
+	// tracker when its last flight cell is the zero cell, the takeoff smoke
+	// and the type's AuxSound1. 6, the rise: smoke every 24 frames,
+	// RaiseRate up where the cell is legal; over, the final pitch, the
+	// sound and the tracker when untracked, the trail timer run out, the
+	// climb. 3, the climb: lifted and resubmitted when not flagged (then
+	// flagged), Acceleration added up to the type's Speed; at Altitude the
+	// flight (4), the level distance noted (unknown_58). 4, the flight: on
+	// the ground it explodes (false); faster; a LazyCurve rocket with a
+	// noted distance stops when Has_Hit (false), else its pitch blends the
+	// pitch toward the destination with the final pitch by the distance
+	// left; otherwise the pitch falls by TurnRate to level and it dives (5)
+	// once the distance (at its own height) is at most its height over the
+	// destination; it turns (SetDesired) toward the destination. 5, the
+	// dive: stops when Has_Hit (false), else the pitch turns toward the
+	// destination by at most TurnRate. Then, under way (slot 32), the trail
+	// (V3TRAIL) every 3 frames; with a speed, moved Position_After(the
+	// speed truncated) where the cell is legal, a live rocket's cell change
+	// told to the tracker, and one with no Health left explodes. The
+	// answer is Is_Moving (slot 4).
+	bool Process() override;
 	// Slot 17: a rocket without a destination takes `to` and starts: the
 	// pause (state 1, PauseFrames) or, with no pause, the tilt (state 2,
 	// TiltFrames) on the mission timer, at the struct's initial pitch. A

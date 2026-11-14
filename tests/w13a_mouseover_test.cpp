@@ -831,9 +831,11 @@ void TestTechnoObject()
 	pal->ParasiteEatingMe = nullptr;
 	gun->Warhead->Sonic = false;
 
-	// Disguises.
+	// Disguises. UnitClass::IsDisguisedAs (0x746750) is real since wave
+	// 13b: the disguise fools this house when it shows this house (or one
+	// allied with it, or none), not when it shows the foe's own.
 	foe->Disguised = true;
-	foe->DisguisedAsHouse = enemy;
+	foe->DisguisedAsHouse = me;
 	CheckIs("disguise: fooled", unit->TechnoClass::MouseOverObject(foe, false), 0);
 	world->Rules.AttackCursorOnDisguise = true;
 	CheckIs("disguise: AttackCursorOnDisguise", unit->TechnoClass::MouseOverObject(foe, false), 5);

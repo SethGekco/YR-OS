@@ -1,8 +1,8 @@
 #pragma once
 
 // What the wave 13a flight tests share (not a game function): the wave 10a
-// world, and an aircraft whose threat search, target, radio sends and cell
-// question the test scripts and records.
+// world, and an aircraft whose threat search, target, radio sends, landing
+// question and cell question the test scripts and records.
 
 #include "w12n_common.h"
 
@@ -10,6 +10,7 @@
 #include "aircrafttype/aircrafttypeclass.h"
 #include "house/houseclass.h"
 
+#include <functional>
 #include <vector>
 
 namespace W13f {
@@ -47,6 +48,18 @@ struct Plane : FakeAircraft
 		return SendAnswer;
 	}
 
+	// FootClass slot 340: LandZone's answer when the test set one (the
+	// flight tests script the landing question), else FootClass's body
+	// (0x4DDC60, pinned in w13l_footguard_test).
+	bool IsLandZoneClear(AbstractClass * destination) override
+	{
+		if (LandZone) {
+			return LandZone(destination);
+		}
+		return FootClass::IsLandZoneClear(destination);
+	}
+
+	std::function<bool(AbstractClass *)> LandZone;
 	std::vector<unsigned> ThreatsAsked;
 	CoordStruct LastThreatCoords{};
 	AbstractClass * Threat = nullptr;

@@ -3,7 +3,11 @@
 #include "aircraft/aircraftclass.h"
 #include "aircraft/aircrafttrackerclass.h"
 #include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
+#include "audio/vocclass.h"
 #include "cell/cellclass.h"
+#include "display/displayclass.h"
+#include "foot/footclass.h"
 #include "game/game.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
@@ -14,6 +18,7 @@
 #include "runtime/gamenew.h"
 #include "runtime/math.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"
 
 namespace {
 
@@ -264,6 +269,302 @@ Matrix3D RocketLocomotionClass::Draw_Matrix(VoxelIndexKey * key)
 		key->Value |= Facing32(LinkedTo);
 	}
 	return matrix;
+}
+
+namespace {
+
+// The trail animations' names: the pointers at 0x8399AC and 0x8399B0
+// (initialized data, to the strings at 0x8399BC and 0x8399B4).
+char const * const TakeoffTrail = "V3TAKOFF";
+char const * const FlightTrail = "V3TRAIL";
+
+// An animation of the type named `name` at `coords` (one loop, flags
+// 0x600). The executable indexes the type array with the name's index
+// unchecked; an unknown name gives no type here, and an animation without
+// a type takes itself off at once (AnimClass's constructor).
+void Trail(char const * name, CoordStruct const & coords, int loopDelay, int zAdjust)
+{
+	int const index = AnimTypeClass::FindIndex(name); // 0x427CB0
+	AnimTypeClass * const type = index >= 0 ? AnimTypeClass::ArrayItems[index] : nullptr; // 0x8B4154
+	GameNew<AnimClass>(type, coords, loopDelay, 1, 0x600u, zAdjust, false); // 0x421EA0
+}
+
+// The share of a timer's run that is over: (rate - time left) / rate, the
+// x87 division; 1.0 without a rate.
+double RunShare(CDTimerClass const & timer, int rate)
+{
+	if (rate == 0) {
+		return 1.0;
+	}
+	int const done = static_cast<int>(static_cast<unsigned>(rate) - static_cast<unsigned>(timer.GetTimeLeft()));
+	return FPU::Chop_Divide(static_cast<double>(done), static_cast<double>(rate));
+}
+
+// Whether that share is 1.0 (0x7E1718; the x87 test of C3 alone).
+bool RunOver(CDTimerClass const & timer, int rate)
+{
+	return EqualOrUnordered(RunShare(timer, rate), 1.0);
+}
+
+// The facing from `from` to `to`: atan2(from.Y - to.Y, to.X - from.X) less
+// pi / 2, times -65536 / (2 pi) (0x7E2818), truncated. The integer
+// differences are exact in double.
+DirStruct RocketFacing(CoordStruct const & from, CoordStruct const & to)
+{
+	double const angle = Math::atan2(static_cast<double>(from.Y) - static_cast<double>(to.Y),
+		static_cast<double>(to.X) - static_cast<double>(from.X)); // 0x4CAE30
+	int const raw = FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, HalfPi), -0x1.45f07af68ecefp+13));
+	return DirStruct{static_cast<unsigned short>(raw), 0};
+}
+
+// The level distance between two coordinates, truncated (the squares and
+// their sum exact in double).
+int LevelDistance(CoordStruct const & a, CoordStruct const & b)
+{
+	double const dx = static_cast<double>(a.X - b.X);
+	double const dy = static_cast<double>(a.Y - b.Y);
+	return FPU::Ftol(Math::sqrt(dy * dy + dx * dx)); // 0x4CAC40
+}
+
+// The spawner's veterancy: elite when it has a spawner (+0x2D4) that is.
+bool SpawnerElite(TechnoClass const * techno)
+{
+	TechnoClass const * const spawner = techno->SpawnOwner;
+	return spawner != nullptr && spawner->Veterancy.IsElite(); // +0x150; 0x750010
+}
+
+} // namespace
+
+// gamemd 0x6622C0 RocketLocomotionClass::Process()
+// (From the disassembly: the pseudocode mixes up the float and double
+// arithmetic and loses stack arguments.)
+bool RocketLocomotionClass::Process()
+{
+	RocketStruct const & rocket = Rocket();
+	RulesClass const * const rules = RulesClass::Instance; // 0x8871E0
+	TechnoClass * const techno = static_cast<TechnoClass *>(LinkedTo); // +0x0C
+	// Faster by the struct's Acceleration, up to the type's Speed (also
+	// when the speed is a NaN).
+	auto accelerate = [&]() {
+		CurrentSpeed = FPU::Chop_Add(static_cast<double>(rocket.Acceleration), CurrentSpeed); // +0x18; +0x48
+		if (!(static_cast<double>(techno->GetTechnoType()->Speed) >= CurrentSpeed)) { // slot 33; +0x678
+			CurrentSpeed = static_cast<double>(techno->GetTechnoType()->Speed);
+		}
+	};
+	// Whether its last flight cell (slot 189) is the zero cell (0xB04E18):
+	// not yet in the aircraft tracker.
+	auto untracked = [&]() {
+		CellStruct last;
+		techno->GetLastFlightMapCoords(&last); // slot 189
+		return last.X == InitialValues::g_b04e18 && last.Y == InitialValues::g_b04e1a;
+	};
+
+	switch (MissionState) { // +0x40
+	case 1:
+		// The pause: no speed. A Dreadnought missile (the CMisl's type)
+		// smokes every 24 frames and is handed to the display again once;
+		// any other is flagged for it. Once the pause is over the tilt (2)
+		// or, for a Dreadnought missile, the rise in place (6) starts for
+		// TiltFrames.
+		CurrentSpeed = 0.0;
+		SpawnerIsElite = SpawnerElite(techno); // +0x51
+		if (rocket.Type == rules->CMisl.Type) { // +0x30; +0x548
+			if (TrailerTimer.GetTimeLeft() == 0) { // +0x34
+				Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+				TrailerTimer.Start(24); // (the clock word from the stack)
+			}
+			if (unknown_bool_4C) { // +0x50
+				LinkedTo->Mark(MarkType::Up); // slot 73
+				unknown_bool_4C = false;
+				DisplayClass::Instance.Submit(LinkedTo); // 0x4A9720
+				LinkedTo->Mark(MarkType::Down);
+			}
+		} else {
+			unknown_bool_4C = true;
+		}
+		if (!RunOver(MissionTimer, MissionRate)) { // +0x24, +0x30
+			break;
+		}
+		MissionState = rocket.Type != rules->CMisl.Type ? 2 : 6;
+		MissionTimer.Start(rocket.TiltFrames); // +0x04
+		MissionRate = rocket.TiltFrames;
+		break;
+	case 2:
+		// The tilt: no speed; the pitch goes from the initial to the final
+		// one as the tilt's time runs. Then at the final pitch it climbs
+		// (3): into the aircraft tracker when not yet in it, the takeoff
+		// smoke, the type's AuxSound1 where it is.
+		CurrentSpeed = 0.0;
+		SpawnerIsElite = SpawnerElite(techno);
+		if (!RunOver(MissionTimer, MissionRate)) {
+			double const from = FPU::Chop_Multiply(static_cast<double>(rocket.PitchInitial), HalfPi); // +0x08
+			double const to = FPU::Chop_Multiply(static_cast<double>(rocket.PitchFinal), HalfPi); // +0x0C
+			double const share = RunShare(MissionTimer, MissionRate);
+			CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Multiply(FPU::Chop_Subtract(to, from), share), from)); // +0x54
+			break;
+		}
+		CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(rocket.PitchFinal), HalfPi));
+		MissionState = 3;
+		if (untracked()) {
+			AircraftTrackerClass::Instance.Add(techno); // 0x887888; 0x4134A0
+		}
+		Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+		VocClass::PlayAt(techno->GetTechnoType()->AuxSound1, LinkedTo->Location, nullptr); // +0x52C; 0x7509E0
+		break;
+	case 6: {
+		// The Dreadnought missile's rise in place: smoke every 24 frames;
+		// RaiseRate up a frame (where the cell under it is legal) while the
+		// time runs. Then at the final pitch it climbs (3): when not yet
+		// tracked, the type's AuxSound1 and into the tracker; the trail
+		// timer run out.
+		SpawnerIsElite = SpawnerElite(techno);
+		if (TrailerTimer.GetTimeLeft() == 0) {
+			Trail(TakeoffTrail, LinkedTo->Location, 2, -10);
+			TrailerTimer.Start(24);
+		}
+		CoordStruct at = LinkedTo->Location; // +0x9C
+		if (!RunOver(MissionTimer, MissionRate)) {
+			at.Z += rocket.RaiseRate; // +0x14
+			CellStruct const cell{static_cast<short>(at.X / 256), static_cast<short>(at.Y / 256)};
+			if (MapClass::Instance.CoordinatesLegal(cell)) { // 0x568300
+				LinkedTo->SetLocation(at); // slot 109
+			}
+			break;
+		}
+		CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(rocket.PitchFinal), HalfPi));
+		if (untracked()) {
+			VocClass::PlayAt(techno->GetTechnoType()->AuxSound1, LinkedTo->Location, nullptr);
+			AircraftTrackerClass::Instance.Add(techno);
+		}
+		TrailerTimer.Start(0);
+		MissionState = 3;
+		break;
+	}
+	case 3:
+		// The climb: handed to the display again when flagged off (and
+		// flagged), faster; at its Altitude it flies on (4), the level
+		// distance to the destination noted (+0x58).
+		if (!unknown_bool_4C) {
+			LinkedTo->Mark(MarkType::Up);
+			unknown_bool_4C = true;
+			DisplayClass::Instance.Submit(LinkedTo);
+			LinkedTo->Mark(MarkType::Down);
+		}
+		accelerate();
+		if (LinkedTo->GetHeight() < rocket.Altitude) { // slot 114; +0x1C
+			break;
+		}
+		MissionState = 4;
+		{
+			CoordStruct here;
+			LinkedTo->GetCoords(&here); // slot 18
+			unknown_58 = LevelDistance(here, MovingDestination);
+		}
+		break;
+	case 4: {
+		// The flight: on the ground it explodes (false). Faster. A
+		// LazyCurve rocket that noted its distance: done when it hit (false);
+		// else its pitch blends from the pitch toward the destination (as
+		// the distance shrinks) to the final pitch (as the share left of the
+		// noted distance). Otherwise its pitch falls by TurnRate a frame to
+		// level, and it dives (5) once the distance to the destination (at
+		// its own height) is no more than its height over it. Either way it
+		// turns toward the destination.
+		if (LinkedTo->GetHeight() <= 0) {
+			Explode(); // 0x663030
+			return false;
+		}
+		accelerate();
+		CoordStruct here;
+		if (rocket.LazyCurve && unknown_58 != 0) { // +0x2C
+			if (Has_Hit(rocket)) { // 0x6620F0
+				return false;
+			}
+			LinkedTo->GetCoords(&here);
+			int const left = LevelDistance(here, MovingDestination);
+			double const share = FPU::Chop_Divide(static_cast<double>(left), static_cast<double>(unknown_58));
+			double const rest = FPU::Chop_Subtract(1.0, share);
+			// The arithmetic of Pitch_To_Destination, in line.
+			double const toward = Pitch_To_Destination();
+			double const finalPart = FPU::Chop_Multiply(FPU::Chop_Multiply(static_cast<double>(rocket.PitchFinal), share), HalfPi);
+			CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Add(FPU::Chop_Multiply(toward, rest), finalPart));
+		} else {
+			if (CurrentPitch > 0.0f) { // 0x7E1748
+				double const lowered = FPU::Chop_Subtract(static_cast<double>(CurrentPitch), static_cast<double>(rocket.TurnRate)); // +0x10
+				CurrentPitch = FPU::Chop_To_Float(lowered);
+				// The unstored value is compared (a NaN too sets it level).
+				if (!(lowered >= 0.0)) {
+					CurrentPitch = 0.0f;
+				}
+			}
+			CoordStruct const destination = MovingDestination;
+			CoordStruct const location = LinkedTo->Location;
+			int const above = location.Z - destination.Z;
+			LinkedTo->GetCoords(&here);
+			// The destination taken at the rocket's own height (the
+			// difference in Z is to its Location).
+			double const dx = static_cast<double>(here.X - destination.X);
+			double const dy = static_cast<double>(here.Y - destination.Y);
+			double const dz = static_cast<double>(here.Z - location.Z);
+			int const distance = FPU::Ftol(Math::sqrt(dz * dz + dy * dy + dx * dx));
+			if (distance <= above) {
+				MissionState = 5;
+			}
+		}
+		LinkedTo->GetCoords(&here);
+		techno->PrimaryFacing.SetDesired(RocketFacing(here, MovingDestination)); // +0x388; 0x4C9220
+		break;
+	}
+	case 5: {
+		// The dive: done when it hit (false); else the pitch turns toward
+		// the destination by at most TurnRate.
+		if (Has_Hit(rocket)) {
+			return false;
+		}
+		double const difference = FPU::Chop_Subtract(Pitch_To_Destination(), static_cast<double>(CurrentPitch));
+		double const size = difference < 0.0 ? -difference : difference;
+		double const pitch = static_cast<double>(CurrentPitch);
+		double const rate = static_cast<double>(rocket.TurnRate);
+		if (!(size > rate)) {
+			CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Add(pitch, difference));
+		} else if (!(difference >= 0.0)) {
+			CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Subtract(pitch, rate));
+		} else {
+			CurrentPitch = FPU::Chop_To_Float(FPU::Chop_Add(rate, pitch));
+		}
+		break;
+	}
+	default:
+		break;
+	}
+
+	// Under way (slot 32): the trail every three frames.
+	if (Is_Moving_Now() && TrailerTimer.GetTimeLeft() == 0) {
+		Trail(FlightTrail, LinkedTo->Location, 0, 0);
+		TrailerTimer.Start(3);
+	}
+	if (CurrentSpeed > 0.0) { // 0x7E2800
+		// Moved its whole speed (truncated) along its heading and pitch
+		// (Position_After's arithmetic, in line) when the cell there is
+		// legal; a live rocket's move to another cell told to the aircraft
+		// tracker; one with no strength left explodes.
+		CoordStruct to;
+		Position_After(&to, FPU::Ftol(CurrentSpeed));
+		CellStruct const cell{static_cast<short>(to.X / 256), static_cast<short>(to.Y / 256)};
+		if (MapClass::Instance.CoordinatesLegal(cell)) {
+			LinkedTo->SetLocation(to);
+		}
+		CellStruct now;
+		LinkedTo->GetMapCoords(&now); // slot 110
+		CellStruct const last = static_cast<FootClass *>(LinkedTo)->LastFlightMapCoords; // +0x560
+		if ((now.X != last.X || now.Y != last.Y) && LinkedTo->IsAlive) { // +0x90
+			AircraftTrackerClass::Instance.Update(techno, last, now); // 0x4138C0
+		}
+		if (LinkedTo->Health <= 0) { // +0x6C
+			Explode();
+		}
+	}
+	return Is_Moving(); // slot 4
 }
 
 // gamemd 0x6633D0 RocketLocomotionClass::GetClassID(CLSID *)

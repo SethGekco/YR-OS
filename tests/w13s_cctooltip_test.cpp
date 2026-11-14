@@ -22,6 +22,7 @@
 #include "ui/cctooltip.h"
 #include "ui/wwmouseclass.h"
 
+#include <algorithm>
 #include <cstdio>
 #include <vector>
 
@@ -73,10 +74,22 @@ struct Recorder : Surface
 		Paints.push_back(Painted{Of(*rect), color, true});
 		return true;
 	}
-	void * Lock(int, int) override { return nullptr; }
-	bool Unlock() override { return true; }
+	// BitText::DrawText locks the surface it draws on (slot 23); the font
+	// has no glyphs then, so nothing is written.
+	void * Lock(int, int) override
+	{
+		++Locks;
+		return nullptr;
+	}
+	bool Unlock() override
+	{
+		++Unlocks;
+		return true;
+	}
 	int GetBytesPerPixel() const override { return 2; }
 	std::vector<Painted> Paints;
+	int Locks = 0;
+	int Unlocks = 0;
 };
 
 struct Mouse : WWMouseClass
@@ -86,16 +99,23 @@ struct Mouse : WWMouseClass
 	int Count = 0;
 };
 
-struct Text
-{
-	BitFont * Font;
-	Surface * Where;
-	WideChar const * Words;
-	int X, Y, Width, Height;
-	char Flags;
-};
+// The two surfaces text may go on; DrawText (0x434CD0, real since wave
+// 13b) locks the one it draws on, notes the text's x as the font's line
+// start and unlocks it.
+Recorder * surfaces[2] = {nullptr, nullptr};
 
-std::vector<Text> texts;
+int Texts()
+{
+	return surfaces[0]->Locks + surfaces[1]->Locks;
+}
+
+void ClearTexts()
+{
+	for (Recorder * surface : surfaces) {
+		surface->Locks = 0;
+		surface->Unlocks = 0;
+	}
+}
 
 void Sides(bool right)
 {
@@ -218,17 +238,18 @@ void Paint(CCToolTip & tips, Recorder & composite, Recorder & sidebar, BitFont &
 	auto reset = [&]() {
 		composite.Paints.clear();
 		sidebar.Paints.clear();
-		texts.clear();
+		ClearTexts();
 		SidebarClass::ActiveStripChanged = false;
 	};
+	// The font's bounds are the box, cut to the surface when DrawText
+	// locks it (BitFont::Lock).
 	auto drawn = [&](Recorder & on, Rect box, unsigned color) {
-		Rect const inside = {box.X + 4, box.Y + 2, box.Width, box.Height};
 		return on.Paints.size() == 2 && on.Paints[0].Where == box && on.Paints[0].Color == 0
 			&& !on.Paints[0].Outline && on.Paints[1].Where == box && on.Paints[1].Color == color
-			&& on.Paints[1].Outline && texts.size() == 1 && texts[0].Font == &font && texts[0].Where == &on
-			&& Rect{texts[0].X, texts[0].Y, texts[0].Width, texts[0].Height} == inside && texts[0].Flags == 0
-			&& font.field_41 && font.Bounds.Left == box.X && font.Bounds.Top == box.Y
-			&& font.Bounds.Right == box.X + box.Width && font.Bounds.Bottom == box.Y + box.Height
+			&& on.Paints[1].Outline && Texts() == 1 && on.Locks == 1 && on.Unlocks == 1
+			&& font.field_20 == box.X + 4 && font.pGraphBuffer == nullptr && font.field_41 && font.Bounds.Left == box.X && font.Bounds.Top == box.Y
+			&& font.Bounds.Right == std::min(box.X + box.Width, on.GetWidth() - 1)
+			&& font.Bounds.Bottom == std::min(box.Y + box.Height, on.GetHeight() - 1)
 			&& font.Color == color;
 	};
 	// 0x80, 0x40, 0x20 at 5:6:5.
@@ -242,18 +263,18 @@ void Paint(CCToolTip & tips, Recorder & composite, Recorder & sidebar, BitFont &
 	tips.FullRedraw = false;
 	tips.DrawText(data);
 	Check("view text", drawn(composite, {100, 50, 8, 4}, color) && sidebar.Paints.empty()
-		&& !SidebarClass::ActiveStripChanged && texts[0].Words == data.HelpText);
+		&& !SidebarClass::ActiveStripChanged);
 	reset();
 	data.Dimension = RectangleStruct{636, 50, 20, 10};
 	tips.DrawText(data);
-	Check("sidebar without full redraw", composite.Paints.empty() && sidebar.Paints.empty() && texts.empty());
+	Check("sidebar without full redraw", composite.Paints.empty() && sidebar.Paints.empty() && Texts() == 0);
 	tips.FullRedraw = true;
 	tips.DrawText(data);
 	Check("sidebar text", drawn(sidebar, {36, 50, 8, 4}, color) && SidebarClass::ActiveStripChanged);
 	reset();
 	data.Dimension = RectangleStruct{590, 50, 20, 10};
 	tips.DrawText(data);
-	Check("across the edge", texts.empty() && composite.Paints.empty() && sidebar.Paints.empty());
+	Check("across the edge", Texts() == 0 && composite.Paints.empty() && sidebar.Paints.empty());
 	reset();
 	data.Dimension = RectangleStruct{765, 50, 0, 0};
 	tips.DrawText(data);
@@ -268,20 +289,20 @@ void Paint(CCToolTip & tips, Recorder & composite, Recorder & sidebar, BitFont &
 	reset();
 	data.Dimension = RectangleStruct{100, 50, 10, 10};
 	tips.DrawText(data);
-	Check("left sidebar without full redraw", texts.empty());
+	Check("left sidebar without full redraw", Texts() == 0);
 	tips.FullRedraw = true;
 	tips.DrawText(data);
 	Check("left sidebar text", drawn(sidebar, {100, 50, 8, 4}, color) && SidebarClass::ActiveStripChanged);
 	reset();
 	data.Dimension = RectangleStruct{160, 50, 10, 10};
 	tips.DrawText(data);
-	Check("left across the edge", texts.empty());
+	Check("left across the edge", Texts() == 0);
 	reset();
 	Surface * const saved = DSurface::Composite;
 	DSurface::Composite = nullptr;
 	data.Dimension = RectangleStruct{300, 50, 10, 10};
 	tips.DrawText(data);
-	Check("no surface", texts.empty());
+	Check("no surface", Texts() == 0);
 	DSurface::Composite = saved;
 }
 
@@ -315,8 +336,10 @@ void Others(CCToolTip & tips, Mouse & mouse, Recorder & composite)
 	// GetToolTipText.
 	WideChar const hello[] = u"hi";
 	unsigned asked = 0;
-	DisplayClass * map = nullptr;
-	Pending::Handler lookup(0x6D1800, [&](DisplayClass * self, unsigned id) -> WideChar const * {
+	SidebarClass * map = nullptr;
+	// DisplayClass::GetToolTip (0x6D1800, real since wave 13b) asks the
+	// sidebar layer of the map object.
+	Pending::Handler lookup(0x6AC210, [&](SidebarClass * self, unsigned id) -> WideChar const * {
 		map = self;
 		asked = id;
 		return hello;
@@ -324,23 +347,23 @@ void Others(CCToolTip & tips, Mouse & mouse, Recorder & composite)
 	mouse.Count = -2;
 	Check("text while hidden", tips.GetToolTipText(9) == nullptr && asked == 0);
 	mouse.Count = 0;
-	Check("text", tips.GetToolTipText(9) == hello && asked == 9 && map == &DisplayClass::Instance);
+	Check("text", tips.GetToolTipText(9) == hello && asked == 9 && map == &TabClass::Instance);
 
 	// Draw: with the flag, no lookup; without it, Process looks the tip up
 	// (through slot 5), places it (slot 1) and draws it (slot 4).
 	Sides(true);
 	composite.Paints.clear();
-	texts.clear();
+	ClearTexts();
 	tips.CurrentToolTip = nullptr;
 	tips.Draw(true);
-	Check("draw on the sidebar", tips.FullRedraw && texts.empty());
+	Check("draw on the sidebar", tips.FullRedraw && Texts() == 0);
 	ToolTip shown;
 	shown.GadgetID = 4;
 	tips.CurrentToolTip = &shown;
 	tips.CurrentMousePosition = Point2D{100, 50};
 	tips.Draw(false);
 	Check("draw", !tips.FullRedraw && asked == 4 && tips.CurrentToolTipData.HelpText[0] == u'h'
-		&& Of(tips.CurrentToolTipData.Dimension) == Rect{100, 66, 4, 3} && texts.size() == 1
+		&& Of(tips.CurrentToolTipData.Dimension) == Rect{100, 66, 4, 3} && Texts() == 1
 		&& composite.Paints.size() == 2 && composite.Paints[0].Where == Rect{100, 66, 8, 4});
 	tips.CurrentToolTip = nullptr;
 }
@@ -369,13 +392,8 @@ int main()
 	BitFont * const savedFont = BitFont::Instance;
 	BitFont font;
 	BitFont::Instance = &font;
-	Pending::Handler drawText(0x434CD0,
-		[&](BitText * self, BitFont * on, Surface * surface, WideChar const * words, int x, int y, int width,
-			int height, char flags, int unknown9, int colorAdjust) -> int {
-			Check("DrawText's object and zeros", self == &BitText::Instance && unknown9 == 0 && colorAdjust == 0);
-			texts.push_back(Text{on, surface, words, x, y, width, height, flags});
-			return 0;
-		});
+	surfaces[0] = &composite;
+	surfaces[1] = &sidebar;
 
 	CCToolTip tips{};
 	Update(tips, mouse, font);

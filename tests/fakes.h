@@ -68,11 +68,11 @@ public:
 			return this->Base::Unlimbo(coords, facing);
 		}
 	}
-	// Slots 55 and 62: ObjectClass's converted bodies, except where a
-	// class of the chain has its own unconverted one (pure there).
-	// BuildingClass's Disappear (0x44EBF0) is converted but left out here
-	// (it asks a pending HouseClass seam); tests call it by its qualified
-	// name.
+	// Slots 55 and 62: ObjectClass's converted bodies, except for a foot
+	// (FootClass's, 0x4D9720 and 0x4DE5D0, reach the team and the radio;
+	// tested by their qualified names) and BuildingClass's Disappear
+	// (0x44EBF0, it asks a pending HouseClass seam); tests call those by
+	// their qualified names.
 	virtual void Disappear(bool permanently)
 	{
 		++Disappears;
@@ -92,6 +92,14 @@ public:
 	{
 		++Unmarks;
 		LastUnmarked = coords;
+	}
+	// Slot 109: ObjectClass's body for every object, as before wave 13b:
+	// FootClass's (0x4DB810) marks a placed foot up and down around the
+	// move and moves an OpenTopped type's passengers; it is tested by its
+	// qualified name.
+	virtual void SetLocation(CoordStruct const & coords)
+	{
+		this->ObjectClass::SetLocation(coords);
 	}
 	virtual int GetHeight() const { return Height; }
 
@@ -270,6 +278,26 @@ public:
 	}
 	virtual void RadarTrackingFlash() { ++RadarFlashes; }
 	virtual BuildingClass * FindCloserDockBuilding(BuildingTypeClass *, int, int, int *) const { return nullptr; }
+	// FootClass slot 335 (pure: 0x4D5690, 0x522340 and 0x7414E0 are not
+	// converted): counts and remembers what it was told; nothing moves.
+	virtual AbstractClass * ApproachTarget(bool unknown)
+	{
+		++Approaches;
+		LastApproachUnknown = unknown;
+		return nullptr;
+	}
+	// Slot 286: counts; then FootClass's body (TechnoClass's answer, false)
+	// for a unit or an aircraft, false for infantry (0x51CDB0 is not
+	// converted).
+	virtual bool UpdateIdleAction()
+	{
+		++IdleActionUpdates;
+		if constexpr (std::is_base_of_v<FootClass, Base> && !std::is_base_of_v<InfantryClass, Base>) {
+			return this->FootClass::UpdateIdleAction();
+		} else {
+			return false;
+		}
+	}
 
 	// Slots converted on a base and left pure on a derived class: forwarded
 	// to the converted body so a test of that body still reaches it.
@@ -359,6 +387,8 @@ public:
 			this->BuildingClass::IronCurtain(duration, source, forceShield);
 		} else if constexpr (std::is_base_of_v<InfantryClass, Base>) {
 			this->InfantryClass::IronCurtain(duration, source, forceShield);
+		} else if constexpr (std::is_base_of_v<FootClass, Base>) {
+			this->FootClass::IronCurtain(duration, source, forceShield); // 0x4DEAE0
 		} else if constexpr (std::is_base_of_v<TechnoClass, Base>) {
 			this->TechnoClass::IronCurtain(duration, source, forceShield);
 		}
@@ -418,6 +448,9 @@ public:
 	mutable AbstractClass * LastCloseEnoughTarget = nullptr;
 	mutable int LastCloseEnoughWeapon = 0;
 	bool Ready = true;
+	int Approaches = 0;
+	bool LastApproachUnknown = false;
+	int IdleActionUpdates = 0;
 	int Limbos = 0;
 	int Unlimbos = 0;
 	CoordStruct LastUnlimboCoords{};

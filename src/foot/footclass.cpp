@@ -686,6 +686,84 @@ bool FootClass::RefreshMegaMission()
 	return ContinueMegaMission(); // slot 306
 }
 
+#include "event/eventclass.h"
+#include "target/targetclass.h"
+
+namespace {
+
+// The object an event's target names (TargetClass::As_Abstract on the
+// five bytes in the event).
+AbstractClass * Event_Object(EventTarget const & target)
+{
+	TargetClass held(static_cast<AbstractClass *>(nullptr));
+	held.m_ID = target.ID;
+	held.m_RTTI = target.RTTI;
+	return held.As_Abstract(); // 0x6E6E20
+}
+
+} // namespace
+
+// gamemd 0x4DF0E0 FootClass::RespondMegaEventMission(EventClass *)
+Mission FootClass::RespondMegaEventMission(EventClass * respondTo)
+{
+	EventClass::MEGAMISSION const & mega = respondTo->MegaMission;
+	Mission const mission = static_cast<Mission>(static_cast<signed char>(mega.Mission)); // +0x0C
+	if (mission != Mission::AttackMove) {
+		ClearMegaMissionData(); // slot 298
+		return mission;
+	}
+	bool const toDestination = mega.Destination.RTTI != 0; // +0x17
+	bool const atTarget = mega.Target.RTTI != 0;           // +0x12
+	if (!CanAttackOnTheMove()) { // slot 304
+		return atTarget ? Mission::Attack : Mission::Move;
+	}
+	AttackMoveTargetHeld = false;     // +0x5D1
+	MegaMission = Mission::AttackMove; // +0x5C4
+	if (toDestination) {
+		MegaDestination = Event_Object(mega.Destination); // +0x5C8; the event's +0x13
+		return Mission::Move;
+	}
+	if (atTarget) {
+		MegaTarget = Event_Object(mega.Target); // +0x5CC; the event's +0x0E
+		return Mission::Attack;
+	}
+	ClearMegaMissionData(); // slot 298
+	return mission;
+}
+
+// gamemd 0x4DF3A0 FootClass::UpdateAttackMove()
+void FootClass::UpdateAttackMove()
+{
+	// Slot 237 is the same body (0x6F78D0) in every techno's vtable.
+	if (MegaDestination == nullptr) {
+		if (MegaTarget != nullptr && IsCloseEnoughAuto(MegaTarget)) {
+			return;
+		}
+		if (AttackMoveTargetHeld && IsCloseEnoughAuto(Target)) { // +0x2B4
+			return;
+		}
+		Target = nullptr;
+		CoordStruct here = Location; // +0x9C
+		if (!TargetAndEstimateDamage(&here, 1)) { // slot 231
+			Target = MegaTarget;
+			return;
+		}
+	} else {
+		if (AttackMoveTargetHeld) {
+			if (IsCloseEnoughAuto(Target)) {
+				return;
+			}
+			Target = nullptr;
+		}
+		CoordStruct here = Location;
+		if (!TargetAndEstimateDamage(&here, 1)) {
+			return;
+		}
+	}
+	QueueMission(Mission::Attack, true); // slot 122
+	AttackMoveTargetHeld = true;
+}
+
 #include "house/houseclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -772,6 +850,14 @@ bool FootClass::IsOnBridge(TechnoClass * docker) const
 		return false;
 	}
 	return ObjectClass::IsOnBridge(docker);
+}
+
+// gamemd 0x4D8F40 FootClass::Override_Mission(Mission, AbstractClass *, AbstractClass *)
+void FootClass::Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination)
+{
+	LastDestination = Destination; // +0x5A8, +0x5A4
+	TechnoClass::Override_Mission(mission, target, destination); // 0x7013A0
+	SetDestination(destination, true); // slot 288
 }
 
 // gamemd 0x4D8F80 FootClass::Mission_Revert()

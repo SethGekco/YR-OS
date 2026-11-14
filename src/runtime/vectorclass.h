@@ -16,8 +16,8 @@ public:
 	VectorClass(int capacity = 0, T * items = nullptr);
 
 	// A copy with storage of its own (the other's whole capacity). The
-	// executable has it only inlined into DynamicVectorClass's copy
-	// constructor (0x4779E0).
+	// executable has it as a function for int (0x477B60) and inlined into
+	// DynamicVectorClass's copy constructor (0x4779E0).
 	VectorClass(VectorClass const & other);
 	// Slot 0 of the vtable. Frees `Items` when the storage is the vector's
 	// own.
@@ -64,13 +64,17 @@ class DynamicVectorClass : public VectorClass<T>
 public:
 	DynamicVectorClass() = default;
 
+	// VectorClass's (capacity, items) constructor, then no items counted
+	// and a growth of 10.
+	DynamicVectorClass(int capacity, T * items);
+
 	// A copy with storage of its own; Count and CapacityIncrement are the
 	// other's.
 	DynamicVectorClass(DynamicVectorClass const & other);
 
-	// Memberwise over VectorClass's assignment (0x478720), as before the
-	// copy constructor was declared.
-	DynamicVectorClass & operator=(DynamicVectorClass const & other) = default;
+	// VectorClass's assignment (0x478720's body, in line), then the other's
+	// Count and CapacityIncrement (also when assigned to itself).
+	DynamicVectorClass & operator=(DynamicVectorClass const & other);
 
 	// Slot 2 (+0x08). As VectorClass's, and the Count is cut to the new
 	// capacity.
@@ -158,10 +162,12 @@ VectorClass<T>::VectorClass(int capacity, T * items)
 	}
 }
 
-// VectorClass's copy constructor as 0x4779E0 has it inlined: an empty
-// vector first, then the assignment operator's body (0x478720). The Clear
-// that body starts with is a direct call of VectorClass's (0x477D20), which
-// finds nothing to free in the empty vector and is left out here.
+// VectorClass's copy constructor as 0x4779E0 has it inlined and the int
+// instantiation has it as a function: an empty vector first, then the
+// assignment operator's body (0x478720). The Clear that body starts with
+// is a direct call of VectorClass's (0x477D20), which finds nothing to
+// free in the empty vector and is left out here.
+// gamemd 0x477B60 VectorClass<T>::VectorClass(VectorClass<T> const &)
 template<class T>
 VectorClass<T>::VectorClass(VectorClass<T> const & other)
 	: Items(nullptr)
@@ -183,6 +189,31 @@ VectorClass<T>::VectorClass(VectorClass<T> const & other)
 			// the other's value over a null, unowned Items.
 		}
 	}
+}
+
+// The int instantiation's: VectorClass's constructor in line (the given
+// items, or a new block of `capacity` that counts as owned), then Count 0
+// and CapacityIncrement 10.
+// gamemd 0x477DB0 DynamicVectorClass<T>::DynamicVectorClass(int, T *)
+template<class T>
+DynamicVectorClass<T>::DynamicVectorClass(int capacity, T * items)
+	: VectorClass<T>(capacity, items)
+	, Count(0)
+	, CapacityIncrement(10)
+{
+}
+
+// AnimTypeClass const *'s instantiation (the rules copy their animation
+// lists with it): VectorClass's assignment in line, Clear through the
+// vtable; Count and CapacityIncrement are copied on every path.
+// gamemd 0x524F20 DynamicVectorClass<T>::operator=(DynamicVectorClass<T> const &)
+template<class T>
+DynamicVectorClass<T> & DynamicVectorClass<T>::operator=(DynamicVectorClass<T> const & other)
+{
+	VectorClass<T>::operator=(other);
+	Count = other.Count;
+	CapacityIncrement = other.CapacityIncrement;
+	return *this;
 }
 
 // The instantiation for int (HouseClass::CanBuild copies a type's

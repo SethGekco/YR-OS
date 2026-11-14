@@ -271,7 +271,8 @@ public:
 	long Piggyback_CLSID_Of(ClassID * classId, LocomotionClass * const * piggybackee);
 
 	// One more reference on the locomotor in `*locomotor`, if there is one
-	// (the copy of an ILocomotionPtr).
+	// (the copy of an ILocomotionPtr; YRpp's AddRef1 and AddRef2, the same
+	// body twice).
 	static void AddRef1(LocomotionClass ** locomotor);
 
 	// The frames left on `timer`, as CDTimerClass::GetTimeLeft (0x426630)

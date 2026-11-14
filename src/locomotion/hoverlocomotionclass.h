@@ -7,10 +7,7 @@
 // {4A582742-9839-11D1-B709-00A024DDAFD1}, vtables 0x7EADC8 and 0x7EACFC,
 // 0x78 bytes). One object stands for both interface pointers, as in
 // LocomotionClass; the field offsets are the executable's, from the start
-// of the object.
-//
-// Not yet converted, and pure here: Process (16, 0x514310). Move_To's two
-// helpers (0x5164D0, 0x514F70) are pending calls.
+// of the object. Every function of its own is converted.
 class HoverLocomotionClass : public LocomotionClass
 {
 public:
@@ -60,8 +57,37 @@ public:
 	// Slot 10: the base's matrix; a tilted object (either angle at least
 	// 0.005 radians either way) first voids the cache key.
 	Matrix3D Shadow_Matrix(VoxelIndexKey * key) override;
-	// Slot 16 (0x514310, not converted).
-	bool Process() override = 0;
+	// Slot 16: a frame. Moving (slot 4, asked twice): it steers (Steer);
+	// a dead object answers false there. Its speed this frame is the
+	// object's current speed (FootClass slot 334) times CurrentSpeed,
+	// truncated. Standing (speed 0) and facing exactly toward HeadToCoord
+	// it gets going: MaxSpeed and the speed percentage 1.0, a path step
+	// (Path_Step(0)) and, heading nowhere or with the head-to cell its own,
+	// the next cell (Head_To_Next_Cell(true)); the speed is taken again.
+	// Within this frame's speed of HeadToCoord (level distance, the table
+	// root, truncated) it has arrived: FrozenStill, not waiting on a
+	// blockage, unknown_bool_70 cleared, a path step, HeadToCoord dropped
+	// with no path and no destination; then, with a destination or standing
+	// in the cell its first radio contact is going to (slot 19), the next
+	// cell: dead, in limbo or falling it answers the byte 7 (true); a 0
+	// with HeadToCoord dropped marks it where it is and updates its position
+	// (2), answering false when that killed it; a 7 outside a tunnel gives
+	// up the destination and halts it, the step this frame still taken
+	// (in a tunnel: false); any other
+	// refusal halts it, lets the head-to cell go and drops it, not moving
+	// this frame. Then with a speed it moves: standing still it lets its
+	// cell go (no longer FrozenStill nor waiting); its spot this frame's
+	// speed along LocomotionFacing (the sine and cosine tables), its height
+	// kept (ObjectClass::SetZ); within its cell it is put there with
+	// IsOnMap cleared meanwhile, into another cell it is lifted and put
+	// down, on a bridge over a bridge head when at least a bridge's height
+	// up, off it elsewhere. Last, moving now on water every tenth frame
+	// (not on a bridge) the rules' Wake plays; the height (UpdateHeight); a
+	// kick turns the body by its size times 256 and eases by one (none
+	// without power), and the frame it ends the cell's veins wake and, over
+	// water less than a level above the ground, the object drops (slot
+	// 59). Answers Is_Moving.
+	bool Process() override;
 	// Slot 17: `to` becomes MovingDestination. A paralyzed object stops
 	// there. A powered, ion-sensitive craft whose house has its
 	// ion-sensitive units offline powers off (slot 23). The destination
@@ -146,14 +172,68 @@ public:
 	// original) gives no bobbing. Named by behavior.
 	void UpdateHeight();
 
-	// (?) A path step, called with false by Move_To (1,809 bytes, after
-	// CutPathShort). Not converted yet: the pending call (0x5164D0). Named
-	// by behavior.
-	void Path_Step(bool unknown);
-	// (?) Picks the next cell the craft heads to (HeadToCoord), called
-	// with true by Move_To (3,730 bytes). Not converted yet: the pending
-	// call (0x514F70). Named by behavior.
-	bool Head_To_Next_Cell(bool unknown);
+	// (?) A path step, called with false by Move_To. First CutPathShort.
+	// In the destination's cell already, less than two levels from where
+	// the object is headed (its slot 19): stopped (slot 18), no
+	// destination (slot 288 with null). Otherwise only for an object
+	// without a path, with a destination, not in its cell within two
+	// levels (inclusive this time), its PathDelayTimer over: a path is
+	// asked for (FootClass::UpdatePathfinding of the destination's cell,
+	// `mode` its mode: 0, or from Head_To_Next_Cell 1 or 2) and the timer runs [General] PathDelay minutes
+	// either way. With a path: the first step's cell, when usable and
+	// held for now (slot 107 answers 6) by a techno of an allied house
+	// (CellClass::FindTechnoNearestTo, the bridge's list when the object
+	// is more than three levels over that cell's ground), either ends the
+	// move (closer than [General] CloseEnough, not in radio contact,
+	// within two levels, not standing in a tunnel: stopped, no
+	// destination) or is scattered (CellClass::ScatterContent, forced;
+	// the bridge's content for a bridge head more than two levels from
+	// the object); then PathWaitTimes is 10. Without: out of reach (slot
+	// 179) the destination is dropped. Else close enough (not entering)
+	// while moving or area-guarding drops it too (a dead object stops
+	// there); else a wait is used up, or with none left the destination
+	// is dropped (a dead object stops there) and a foot flagged at +0x68A
+	// scolds ([AudioVisual] ScoldSound) and is unflagged. Then a craft
+	// not moving (slot 4) drops a target out of reach (slot 235: scan-
+	// limited, its team too, slot 242); the head-to cell is let go (slot
+	// 61); stopped. Named by behavior.
+	void Path_Step(int mode);
+	// (?) Picks the next cell the craft heads to (HeadToCoord) and answers
+	// the move question's result (slot 107; 7 for "no"), called with
+	// `retry` true by Move_To (3,730 bytes). The old head-to cell is let go
+	// first; paralyzed: 7; not moving or no destination: 0. Path step 8 is
+	// a tunnel: through to its exit (FootClass Tube fields; CurrentTunnelCoords
+	// the first face's cell from the object, its height the climb to the
+	// exit's ground over the tunnel's FaceCount steps) or, with no tunnel
+	// there, a full stop (7). No path: Path_Step(0), 0. Else the next cell
+	// (a bridge's deck when the object is three levels or more above that
+	// ground; no bridge test): its crate collected (CellClass::CollectCrate),
+	// refused: a full stop (7); a bridge change ahead noted (+0x68B). Then
+	// by the answer: 0 moves (slot 99 with 2, the cell claimed on the
+	// playfield, the path up a step); 1/7 reveal the cell's objects; 2 waits
+	// on the blockage ([General] BlockagePathDelay) and steps the path
+	// (1, or 2 once that wait is over); 3 opens the gate; 4/5 attack an
+	// enemy there or a wall; 6 stops close to the destination or scatters
+	// the cell. A `retry` on 1/7, 4/5 and 6 asks for the path again at once
+	// and answers a second try without retry. Named by behavior.
+	int Head_To_Next_Cell(bool retry);
+
+	// (?) The steering of Process (1,094 bytes). Not moving or heading
+	// nowhere: a moving craft gets full speed (the speed percentage 1.0), a
+	// path step (Path_Step(0)) and its next cell (Head_To_Next_Cell(true)).
+	// Otherwise LocomotionFacing turns toward HeadToCoord (at once after a
+	// push, unknown_bool_70). Powered and facing within an eighth of a turn
+	// of it, or pushed, MaxSpeed is 0.5 within 256 leptons of the
+	// destination (or of HeadToCoord with none) and 1.0 otherwise (and
+	// CurrentSpeed 1.0 after a push); else 0. With a MaxSpeed, BoostSpeed is
+	// 1.0, or [General] HoverBoost when the first two path steps are the
+	// same. CurrentSpeed then goes toward BoostSpeed times MaxSpeed (at most
+	// 1.0) by one over [General] HoverAcceleration (up) or HoverBrake
+	// (down) times 900 a frame, not below 0. With a MaxSpeed and not
+	// pushed, the body turns toward the cell after HeadToCoord along the
+	// path's first step (HeadToCoord itself for none or a tunnel, 8).
+	// Named by behavior.
+	void Steer();
 
 	// (?) The kick of Power_Off and Shove (both write this body out):
 	// unknown_bool_68 set and unknown_int_6C drawn from 20..30, negated

@@ -30,6 +30,21 @@ public:
 	// gamemd 0x428E80 AnimTypeClass::SpawnAtMapCoords(CellStruct *, HouseClass *)
 	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override { (void)mapCoords; (void)owner; return false; }
 
+	// Slot 35 (+0x8C): no animation is made through its type either (xor
+	// eax, eax; ret 4), the same answer as the base's stub.
+	// gamemd 0x428E90 AnimTypeClass::CreateObject(HouseClass *)
+	ObjectClass * CreateObject(HouseClass * owner) override { (void)owner; return nullptr; }
+
+	// Slot 10 (+0x28): only Next is forgotten when `object` goes; the
+	// bases' parts are not called.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
+	// Slot 13 (+0x34): AbstractTypeClass's values, then Layer, the
+	// drawing flags, MiddleFrameIndex, Damage, TiberiumChainReaction, the
+	// frame range and sounds, the particle and detail counts, the random
+	// loop delay, Translucency and Tiled (the executable's order).
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 39 (+0x9C), YRpp LoadImage: the picture, loaded on the first
 	// call when the type has none and DemandLoad asks for one. The file is
 	// ImageFile (the ID when ImageFile is empty) + ".SHP"; for a Theater
@@ -67,15 +82,23 @@ public:
 	int MiddleFrameWidth = 0;        // +0x29C  that frame's width and height; -1 until AnimClass::Middle measures them
 	int MiddleFrameHeight = 0;       // +0x2A0
 	unsigned char unknown_2A4 = 0;   // +0x2A4  YRpp's name; 1 once Load2DArt has a picture
+	double Damage = 0.0;             // +0x2A8
 	int Rate = 0;                    // +0x2B0  frames of game time per animation frame
 	int Start = 0;                   // +0x2B4  the first frame (Start=)
+	int LoopStart = 0;               // +0x2B8
 	int LoopEnd = 0;                 // +0x2BC  -1 until the AnimClass constructor copies End
 	int End = 0;                     // +0x2C0  the last frame (End=); -1 until the AnimClass constructor counts the picture's frames
 	int LoopCount = 0;               // +0x2C4
+	AnimTypeClass * Next = nullptr;  // +0x2C8  YRpp's name
 	int SpawnsParticle = -1;         // +0x2CC  an index into ParticleTypeClass::Array, -1 for none
 	int NumParticles = 0;            // +0x2D0
+	int DetailLevel = 0;             // +0x2D4
+	int TranslucencyDetailLevel = 0; // +0x2D8
+	int RandomLoopDelayMin = 0;      // +0x2DC  YRpp: RandomLoopDelay (a RandomStruct)
+	int RandomLoopDelayMax = 0;      // +0x2E0
 	int RandomRateMin = 0;           // +0x2E4  YRpp: RandomRate (a RandomStruct)
 	int RandomRateMax = 0;           // +0x2E8
+	int Translucency = 0;            // +0x2EC
 	int Report = -1;                 // +0x2F8  the sound it starts with (VocClass index)
 	int StopSound = -1;              // +0x2FC  the sound it ends with
 	double Elasticity = 0.0;         // +0x310
@@ -88,14 +111,20 @@ public:
 	bool IsMeteor = false;           // +0x356
 	bool TiberiumChainReaction = false; // +0x357
 	bool Bouncer = false;            // +0x35A
+	bool Tiled = false;              // +0x35B
 	bool ShouldUseCellDrawer = false; // +0x35C  YRpp's name: drawn with the palette and light of the cell (or building) it stands on
 	bool DemandLoad = false;         // +0x35E  the picture is loaded on the first GetImage (YRpp: not read from the INI)
 	bool FreeLoad = false;           // +0x35F  YRpp's name: a picture loaded on demand is freed with its animation (not read from the INI)
 	bool Normalized = false;         // +0x362
 	enum Layer Layer = Layer::Ground; // +0x364  YRpp Layer; where a free-standing animation is drawn
+	bool Flat = false;               // +0x369
+	bool Translucent = false;        // +0x36A
 	bool Scorch = false;             // +0x36B
+	bool Flamer = false;             // +0x36C
 	bool Crater = false;             // +0x36D
 	bool ForceBigCraters = false;    // +0x36E
+	bool Sticky = false;             // +0x36F
+	bool PingPong = false;           // +0x370
 	bool Reverse = false;            // +0x371
 	bool Shadow = false;             // +0x372
 

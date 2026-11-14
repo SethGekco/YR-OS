@@ -399,6 +399,10 @@ template int DynamicVectorClass<SuperClass *>::FindItemIndex(SuperClass * const 
 template int VectorClass<SuperClass *>::GetItemIndex(SuperClass * const *) const;
 // gamemd 0x4E83A0 VectorClass<SuperClass *>::GetItem(int) const
 template SuperClass * VectorClass<SuperClass *>::GetItem(int) const;
+// The template's loop (runtime/vectorclass.h, 0x45ADD0) again, read from
+// the pseudocode by hand.
+// gamemd 0x6CE320 DynamicVectorClass<SuperClass *>::RemoveItem(int)
+template bool DynamicVectorClass<SuperClass *>::RemoveItem(int);
 
 #include "audio/voxclass.h"
 #include "house/houseclass.h"
@@ -674,4 +678,103 @@ void SuperClass::CreateChronoAnim(CoordStruct coords)
 	AnimClass * const anim = new AnimClass(RulesClass::Instance->ChronoPlacement, where, 0, 1, 0x600, 0, false); // +0x330; 0x421EA0
 	Animation = anim; // +0x68
 	PointerExpiredNotification::NotifyInvalidAnim.Array.AddItem(this); // 0xB0F5B8, inlined
+}
+
+#include "runtime/pending.h"
+#include "super/lightningstorm.h"
+#include "super/psydom.h"
+
+// pending 0x6CC390 SuperClass::Launch(CellStruct const &, bool)
+void SuperClass::Launch(CellStruct const & cell, bool isPlayer)
+{
+	Pending::Call<void>(0x6CC390, this, &cell, isPlayer);
+}
+
+// gamemd 0x6CB920 SuperClass::ClickFire(bool, CellStruct const &)
+// From the disassembly. Where the executable restarts the recharge timer,
+// its clock word (+0x34) takes an uninitialized stack word; left alone
+// here. The charge-drain paths reuse the argument slots as locals.
+bool SuperClass::ClickFire(bool isPlayer, CellStruct const & cell)
+{
+	if (Type->UseChargeDrain) { // type +0xE5
+		if (!Owner->IsControlledByHuman()) { // +0x2C; 0x50B730
+			if (!Owner->FirestormActive) { // house +0x1FA
+				Launch(cell, isPlayer); // 0x6CC390
+			}
+			return false;
+		}
+		double const ratio = RulesClass::Instance->ChargeToDrainRatio; // +0x760
+		if (ChargeDrainState == 2) { // +0x7C: draining, switched off
+			ChargeDrainState = 1;
+			int const time = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime; // +0x24; type +0xB0
+			int const left = RechargeTimer.GetTimeLeft(); // inlined
+			// fild time, fild left, fdiv ratio, fsubp: time - left / ratio.
+			int const charge = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(time),
+				FPU::Chop_Divide(static_cast<double>(left), ratio)));
+			RechargeTimer.StartTime = Unsorted::CurrentFrame; // +0x30
+			RechargeTimer.TimeLeft = charge;                  // +0x38
+			return false;
+		}
+		if (ChargeDrainState == 1) { // charging: switched on
+			ChargeDrainState = 2;
+			int const time = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime;
+			int const left = RechargeTimer.GetTimeLeft(); // inlined
+			int const drain = FPU::Ftol(FPU::Chop_Multiply(static_cast<double>(time - left), ratio));
+			RechargeTimer.StartTime = Unsorted::CurrentFrame;
+			RechargeTimer.TimeLeft = drain;
+			Launch(cell, isPlayer);
+			return false;
+		}
+		return false;
+	}
+
+	bool const charged = RechargeTimer.StartTime != -1 && IsPresent && IsReady; // +0x30, +0x6D, +0x6F
+	if (!charged && !Type->PostClick) { // type +0xEE
+		return false;
+	}
+	if (Type->Type == 2 && LightningStorm::HasDeferment()) { // type +0xB4; 0x53A0E0
+		if (isPlayer) {
+			LightningStorm::PrintMessage(); // 0x53AE00
+		}
+		return false;
+	}
+	if (Type->Type == 7 && PsyDom::Active()) { // 0x53B400
+		if (isPlayer) {
+			PsyDom::PrintMessage(); // 0x53B410
+		}
+		return false;
+	}
+	Launch(cell, isPlayer); // 0x6CC390
+	if (!Type->PostClick) {
+		IsReady = false;
+	}
+	if (IsOneTime) { // +0x6E
+		IsOneTime = false;
+		if (!IsPresent) {
+			return false;
+		}
+		IsReady = false;
+		IsPresent = false;
+		// FindItemIndex through the vector's vtable (slot 4), then the
+		// out-of-line RemoveItem (0x6CE320).
+		int const index = ShowTimers.FindItemIndex(this); // 0xA83D50
+		if (index != -1) {
+			ShowTimers.RemoveItem(index);
+		}
+		return true;
+	}
+	if (Type->ManualControl) { // type +0xF5
+		int const time = CustomChargeTime != -1 ? CustomChargeTime : Type->RechargeTime;
+		CameoChargeState = -1; // +0x78
+		RechargeTimer.StartTime = Unsorted::CurrentFrame;
+		RechargeTimer.TimeLeft = time;
+		PauseTimer(RechargeTimer); // CDTimerClass::Pause inlined
+		return false;
+	}
+	if (Type->PreClick || Type->PostClick) { // type +0xED, +0xEE
+		return false;
+	}
+	// StopPreclickAnim (0x6CB830) inlined, its answer not used.
+	StopPreclickAnim(isPlayer);
+	return false;
 }

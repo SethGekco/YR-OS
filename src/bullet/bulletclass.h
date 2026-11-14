@@ -71,6 +71,22 @@ public:
 	// gamemd 0x46B5B0 BulletClass::GetType() const
 	ObjectTypeClass * GetType() const override { return Type; }
 
+	// Slot 122 (+0x1E8), BulletClass's own (YRpp GetAnimFrame): the
+	// shape frame to draw. A rotating type (NoRotate clear) takes the
+	// turret frame (the table at 0x7F4890) of the 32 facings its velocity
+	// points to (Math::atan2 of -Y and X, less pi / 2, times -32768 / pi,
+	// chopped); a type with AnimLow or AnimHigh shows AnimFrame instead;
+	// else 0.
+	virtual int GetAnimFrame() const;
+
+	// Slot 10 (+0x28): ObjectClass's part first. Its firer, type, weapon
+	// or follow-up animation going away is forgotten. Its target going
+	// away: outside scenario setup a target on the ground (slot 21) is
+	// replaced by the cell under it, unless that is 0x89DDF0's cell; else
+	// the target is dropped. A bullet of a Scalable type removed for good
+	// leaves ScalableBullets.
+	void PointerExpired(AbstractClass * object, bool removed) override;
+
 	// Slot 123 (+0x1EC), BulletClass's own: the object to home on.
 	// gamemd 0x46B5A0 BulletClass::SetTarget(AbstractClass *)
 	virtual void SetTarget(AbstractClass * target) { Target = target; }

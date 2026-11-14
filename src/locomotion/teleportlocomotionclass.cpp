@@ -1,14 +1,27 @@
 #include "locomotion/teleportlocomotionclass.h"
 
+#include "anim/animclass.h"
+#include "audio/vocclass.h"
+#include "bullet/bulletclass.h"
 #include "foot/footclass.h"
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "cell/cellclass.h"
+#include "house/houseclass.h"
 #include "map/mapclass.h"
+#include "parasite/parasiteclass.h"
 #include "pending/seams_flight.h"
+#include "pending/seams_middle.h"
 #include "platform/com.h"
-#include "runtime/pending.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/gamenew.h"
+#include "runtime/math.h"
+#include "spawn/slavemanagerclass.h"
 #include "techno/technoclass.h"
+#include "types/technotypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <cstdint>
 
@@ -147,10 +160,166 @@ void TeleportLocomotionClass::Move_To(CoordStruct to)
 	MovingDestination = LastCoords; // +0x1C
 }
 
-// pending 0x718B70 TeleportLocomotionClass::Find_Destination(CoordStruct const &) (?)
+namespace {
+
+bool IsZero(CoordStruct const & coords)
+{
+	return coords.X == ZeroCoord.X && coords.Y == ZeroCoord.Y && coords.Z == ZeroCoord.Z;
+}
+
+// The zero cell at 0xB0EBD8.
+bool IsZeroCell(CellStruct const & cell)
+{
+	return cell.X == InitialValues::g_b0ebd8 && cell.Y == InitialValues::g_b0ebda;
+}
+
+// The cell of a lepton position as the executable forms it: each
+// coordinate divided by 256 toward zero, cut to 16 bits.
+CellStruct CellOf(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+}
+
+// Slot 107 asked as the warp asks it: no facing, any level, no cell to
+// come from, the bridge's bits; 0 (Move::OK) when the object may stand
+// there.
+bool MayStand(FootClass const * foot, CellStruct const & cell)
+{
+	return foot->IsCellOccupied(MapClass::Instance.GetCellAt(cell), static_cast<FacingType>(-1), -1, nullptr, true) == 0; // 0x5657A0
+}
+
+} // namespace
+
+// gamemd 0x718B70 TeleportLocomotionClass::Find_Destination(CoordStruct const &) (?)
+// (From the disassembly; the pseudocode loses the stack slots, two of which
+// are reused: the argument's for the infantry flag and the cell, and a
+// cell's for the zero `closeTo`.)
 bool TeleportLocomotionClass::Find_Destination(CoordStruct const & to)
 {
-	return Pending::Call<bool>(0x718B70, this, &to);
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	// The occupation is lifted where it was marked (LastCoords), or where
+	// the object stands when nothing is marked.
+	if (IsZero(LastCoords)) { // +0x28
+		CoordStruct const here = foot->Location; // +0x9C
+		foot->UnmarkAllOccupationBits(here); // slot 61
+	} else {
+		foot->UnmarkAllOccupationBits(LastCoords);
+	}
+	if (IsZero(to)) {
+		LastCoords = to;
+	} else {
+		CoordStruct const spot = to;
+		// Over a bridge head: whether the object is more than three levels
+		// (0xB0EC38, a level's height) over the ground there.
+		bool bridge = false;
+		if ((MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->Flags & 0x100u) != 0) { // 0x565730; +0x140
+			int const height = foot->Location.Z;
+			bridge = height > MapClass::Instance.GetZPos(spot) + InitialValues::g_b0ec38 * 3; // 0x578080
+		}
+		if (foot->WhatAmI() == AbstractType::Infantry) { // slot 11
+			// Whether the spot is what the infantry is entering, capturing
+			// or patrolling to: a unit or aircraft standing on the cell, or
+			// the building there. Its own spot is then not refused for
+			// being taken (FindInfantrySubposition's ignoreContents).
+			bool entering = false;
+			if (foot->ReadyToNextMission()) { // slot 128
+				foot->NextMission(); // slot 123
+			}
+			// The mission (slot 97) is asked again for each comparison.
+			Mission const mission = foot->GetCurrentMission();
+			if (mission == Mission::Capture || mission == Mission::Eaten || mission == Mission::Enter
+				|| mission == Mission::Patrol) {
+				CellStruct const target = CellOf(to);
+				for (AbstractType const kind : {AbstractType::Unit, AbstractType::Aircraft}) {
+					AbstractClass * const destination = foot->Destination; // +0x5A4, read for each test
+					if (destination != nullptr && destination->WhatAmI() == kind) { // slot 11
+						CellStruct cell;
+						static_cast<ObjectClass *>(destination)->GetMapCoords(&cell); // slot 110
+						if (cell.X == target.X && cell.Y == target.Y) {
+							entering = true;
+						}
+					}
+				}
+				AbstractClass * const destination = foot->Destination;
+				if (destination != nullptr && destination->WhatAmI() == AbstractType::Building
+					&& MapClass::Instance.GetTargetCell(Point2D{to.X, to.Y})->GetBuilding() == destination) { // 0x565730; 0x47C520
+					entering = true;
+				}
+			}
+			CoordStruct const old = LastCoords;
+			CoordStruct found;
+			LastCoords = *MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})
+				->FindInfantrySubposition(&found, spot, entering, bridge, false); // 0x481180
+			if (!MayStand(foot, CellOf(LastCoords))) {
+				LastCoords = ZeroCoord;
+			}
+			// The original asks the old spot's cell for its coordinates
+			// (GetTargetCell, CellClass slot 18) and drops the answer.
+			(void)old;
+			AbstractClass * const destination = foot->Destination;
+			if (IsZero(LastCoords) && destination != nullptr
+				&& (destination->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Object)) != 0) { // +0x14
+				// No room: the nearest free cell around where the
+				// destination is to be reached (slot 19 of the
+				// destination), in the zone of the cell of the object's
+				// own destination (slot 19 of the object; its bridge flag
+				// from slot 47), afloat over a bridge head there.
+				TechnoTypeClass const * const type = foot->GetTechnoType(); // slot 33
+				int const movementZone = type->MovementZone; // +0x5B4
+				CoordStruct reach;
+				CellStruct const near = CellOf(*destination->GetDestination(&reach, nullptr));
+				CoordStruct own;
+				foot->GetDestination(&own, nullptr);
+				CellClass * const ownCell = MapClass::Instance.GetTargetCell(Point2D{own.X, own.Y}); // 0x565730
+				bool const onBridge = foot->IsOnBridge(nullptr); // slot 47
+				bool const alt = (MapClass::Instance.GetCellAt(near)->Flags & 0x100u) != 0; // +0x140
+				int const zone = MapClass::Instance.GetMovementZoneType(ownCell->MapCoords,
+					static_cast<MovementZone>(movementZone), onBridge); // 0x56D230; +0x24
+				CellStruct free;
+				MapClass::Instance.NearByLocation(free, near, foot->GetTechnoType()->SpeedType, zone,
+					static_cast<MovementZone>(movementZone), alt, 1, 1, false, true, false, true, CellStruct{0, 0}, false,
+					false); // 0x56DC20; +0x67C
+				if (!IsZeroCell(free)) {
+					CoordStruct centre;
+					MapClass::Instance.GetCellAt(free)->GetCoords(&centre); // slot 18
+					CoordStruct subposition;
+					LastCoords = *MapClass::Instance.GetCellAt(free)->FindInfantrySubposition(&subposition, centre,
+						entering, bridge, false);
+				}
+			}
+		} else if (foot->IsImmobilized) { // +0x27C
+			foot->MarkAllOccupationBits(LastCoords); // slot 60 (and again below)
+		} else {
+			int const movementZone = foot->GetTechnoType()->MovementZone; // slot 33; +0x5B4
+			CellStruct cell = CellOf(to);
+			if (!IsZeroCell(cell) && !MayStand(foot, cell)) {
+				int const zone = MapClass::Instance.GetMovementZoneType(cell, static_cast<MovementZone>(movementZone),
+					bridge); // 0x56D230
+				CellStruct free;
+				MapClass::Instance.NearByLocation(free, cell, foot->GetTechnoType()->SpeedType, zone,
+					static_cast<MovementZone>(movementZone), bridge, 1, 1, false, false, false, true, CellStruct{0, 0},
+					false, false); // 0x56DC20; +0x67C
+				cell = free;
+			}
+			// Quirk kept: with no cell, LastCoords stays as it was, and a
+			// spot marked before is marked again and answered.
+			if (!IsZeroCell(cell)) {
+				foot->UnmarkAllOccupationBits(LastCoords); // slot 61
+				CoordStruct centre;
+				CellStruct const at = CellOf(*MapClass::Instance.GetCellAt(cell)->GetCoords(&centre)); // slot 18
+				LastCoords = CoordStruct{at.X * 256 + 128, at.Y * 256 + 128, 0};
+				LastCoords.Z = MapClass::Instance.GetZPos(LastCoords); // 0x578080
+				foot->MarkAllOccupationBits(LastCoords); // slot 60 (and again below)
+			}
+		}
+	}
+	if (!IsZero(LastCoords)) {
+		foot->MarkAllOccupationBits(LastCoords); // slot 60
+		return true;
+	}
+	CoordStruct const here = foot->Location;
+	foot->MarkAllOccupationBits(here);
+	return false;
 }
 
 // gamemd 0x719BF0 TeleportLocomotionClass::Warp_Timer_AI() (?)
@@ -169,6 +338,437 @@ void TeleportLocomotionClass::Warp_Timer_AI()
 	}
 	if (State > 0) { // +0x38
 		++State;
+	}
+}
+
+namespace {
+
+// The rules' chrono values (YRpp's names; RulesClass +0x218, +0x21C,
+// +0xBEC, +0xBF4, +0xBF8, +0xBFC, +0xC00), which RulesClass does not
+// declare yet (MERGE: direct reads once it does). Meanwhile the Rules
+// constructor's values (0x665650): no sounds (-1), ChronoDelay 60,
+// ChronoDistanceFactor 32, ChronoTrigger on, ChronoMinimumDelay and
+// ChronoRangeMinimum 0.
+struct ChronoRules
+{
+	int InSound = -1;
+	int OutSound = -1;
+	int Delay = 60;
+	int DistanceFactor = 32;
+	bool Trigger = true;
+	int MinimumDelay = 0;
+	int RangeMinimum = 0;
+};
+
+template<class Rules>
+ChronoRules ChronoRulesOf(Rules const * rules)
+{
+	ChronoRules chrono;
+	if constexpr (requires { rules->ChronoInSound; }) {
+		chrono.InSound = rules->ChronoInSound; // +0x218
+	}
+	if constexpr (requires { rules->ChronoOutSound; }) {
+		chrono.OutSound = rules->ChronoOutSound; // +0x21C
+	}
+	if constexpr (requires { rules->ChronoDelay; }) {
+		chrono.Delay = rules->ChronoDelay; // +0xBEC
+	}
+	if constexpr (requires { rules->ChronoDistanceFactor; }) {
+		chrono.DistanceFactor = rules->ChronoDistanceFactor; // +0xBF4
+	}
+	if constexpr (requires { rules->ChronoTrigger; }) {
+		chrono.Trigger = rules->ChronoTrigger; // +0xBF8
+	}
+	if constexpr (requires { rules->ChronoMinimumDelay; }) {
+		chrono.MinimumDelay = rules->ChronoMinimumDelay; // +0xBFC
+	}
+	if constexpr (requires { rules->ChronoRangeMinimum; }) {
+		chrono.RangeMinimum = rules->ChronoRangeMinimum; // +0xC00
+	}
+	(void)rules;
+	return chrono;
+}
+
+// Every bullet aimed at `object` (+0x10C) loses its target
+// (BulletClass::LoseTarget, 0x468430), from the last of BulletClass::Array
+// (0xA8ED40) down. The array is not declared yet (MERGE: the loop runs once
+// it is); meanwhile nothing.
+template<class Bullet>
+void BulletsLoseTarget(AbstractClass * object)
+{
+	if constexpr (requires { Bullet::Array.Count; }) {
+		for (int i = Bullet::Array.Count - 1; i >= 0; --i) {
+			Bullet * const bullet = Bullet::Array.Items[i];
+			if (bullet->Target == object) {
+				bullet->LoseTarget();
+			}
+		}
+	} else {
+		(void)object;
+	}
+}
+
+// `object` takes its type's whole Strength (slot 33; +0xA0) as C4Warhead
+// damage (the rules' +0xFA8): no distance, no attacker, defenses ignored,
+// passengers not held, no house (slot 91).
+void Kill(ObjectClass * object)
+{
+	int damage = object->GetTechnoType()->Strength;
+	object->ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, true, false, nullptr);
+}
+
+// A chrono sound where `where` is: the type's own (`typeSound`), else the
+// rules' when the type has none (-1); nothing when neither has one.
+void PlayChronoSound(int typeSound, int rulesSound, CoordStruct const & where)
+{
+	int const sound = typeSound != -1 ? typeSound : rulesSound;
+	if (sound != -1) {
+		VocClass::PlayAt(sound, where, nullptr); // 0x7509E0
+	}
+}
+
+// The rules' WarpOut animation (+0x33C) at `where`: one loop, flags 0x600.
+void WarpOutAnim(CoordStruct const & where)
+{
+	GameNew<AnimClass>(RulesClass::Instance->WarpOut, where, 0, 1, 0x600u, 0, false); // 0x421EA0
+}
+
+// The object sinks: IsSinking (+0x3CD), stunned (slot 232); a slave manager
+// it has (+0x2D8) is killed by whoever warped it (+0x428, +0x42C),
+// deleted (tested again, as in the original; slot 8) and forgotten.
+void Sink(FootClass * foot)
+{
+	foot->IsSinking = true;
+	foot->Stun();
+	if (foot->SlaveManager != nullptr) {
+		foot->SlaveManager->Killed(foot->BeingManipulatedBy, foot->ChronoWarpedByHouse); // 0x6B0AE0
+		if (foot->SlaveManager != nullptr) {
+			delete foot->SlaveManager;
+		}
+		foot->SlaveManager = nullptr;
+	}
+}
+
+} // namespace
+
+// gamemd 0x718260 TeleportLocomotionClass::Clear_Landing(CoordStruct, bool) (?)
+// (From the disassembly; the pseudocode loses the stack slots, several of
+// which are reused: the `settle` argument's for the blocked flag and the
+// cell, a cell's for the zero `closeTo`.)
+bool TeleportLocomotionClass::Clear_Landing(CoordStruct coords, bool settle)
+{
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	if (!settle) {
+		Point2D const at{coords.X, coords.Y};
+		CellClass * const cell = map.GetTargetCell(at); // 0x565730
+		ObjectClass * object = (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0 // +0x140
+			? map.GetTargetCell(at)->AltObject   // +0xE8
+			: map.GetTargetCell(at)->FirstObject; // +0xE4
+		// The cell's overlay (+0x44) is read here for a test below.
+		bool blocked = false;
+		for (; object != nullptr; object = object->NextObject) { // +0x30
+			if (!object->IsIronCurtained() // slot 88
+				&& object->WhatAmI() == AbstractType::Infantry && foot->WhatAmI() == AbstractType::Infantry) { // slot 11
+				// Between two infantry only the one at exactly that spot.
+				CoordStruct where;
+				object->GetCoords(&where); // slot 18
+				if (where.X == coords.X && where.Y == coords.Y && where.Z == coords.Z) {
+					Kill(object);
+				}
+				continue;
+			}
+			bool const isFoot = (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0; // +0x14
+			if (!object->IsIronCurtained() && isFoot) {
+				Kill(object);
+				continue;
+			}
+			if (object->IsIronCurtained()) {
+				Kill(foot);
+				continue;
+			}
+			// The foot test again (it cannot pass here); anything else
+			// blocks.
+			if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0) {
+				continue;
+			}
+			blocked = true;
+		}
+		// A bridge head without bit 0x200 blocks too.
+		CellClass * const target = map.GetTargetCell(at);
+		if ((target->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0
+			&& (map.GetTargetCell(at)->Flags & 0x200u) == 0) {
+			blocked = true;
+		}
+		CoordStruct here;
+		foot->GetCoords(&here); // slot 18
+		CellClass * const under = map.GetCellAt(CellOf(here)); // 0x5657A0
+		// The executable then tests the overlay read above (none, or
+		// OverlayTypeClass's Tiberium flag +0x2A9 of its type) together with
+		// the address 0x483610 tested for null; every outcome goes on to the
+		// same test of `blocked`, so nothing comes of it.
+		if (blocked) {
+			// Its movement zone (+0x5B4), Fly (9) and Destroyer (2) taken
+			// as Normal, AmphibiousDestroyer (3) as Amphibious (5).
+			int movementZone = foot->GetTechnoType()->MovementZone; // slot 33
+			if (movementZone == 9) {
+				movementZone = 0;
+			} else if (movementZone == 2) {
+				movementZone = 0;
+			} else if (movementZone == 3) {
+				movementZone = 5;
+			}
+			CellStruct const none{0, 0};
+			CellStruct const cellAt = CellOf(coords);
+			bool const alt = (map.GetCellAt(cellAt)->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0;
+			int const zone = map.GetMovementZoneType(under->MapCoords, static_cast<MovementZone>(movementZone), true); // 0x56D230; +0x24
+			CellStruct found;
+			map.NearByLocation(found, cellAt, 1, zone, static_cast<MovementZone>(movementZone), alt, 1, 1, false, false,
+				false, true, none, false, false); // 0x56DC20
+			// The same spot in the cell found: the offset from the centre of
+			// the cell at `coords` (slot 18) added to its centre.
+			CoordStruct centre;
+			map.GetTargetCell(at)->GetCoords(&centre);
+			int const dx = coords.X - centre.X;
+			int const dy = coords.Y - centre.Y;
+			int const dz = coords.Z - centre.Z;
+			CoordStruct there;
+			map.GetCellAt(found)->GetCoords(&there);
+			foot->ChronoDestCoords = CoordStruct{there.X + dx, there.Y + dy, there.Z + dz}; // +0x288
+			return false;
+		}
+	} else {
+		CoordStruct const marked = IsZero(LastCoords) ? foot->Location : LastCoords; // +0x28; +0x9C
+		foot->UnmarkAllOccupationBits(marked); // slot 61
+		LastCoords = foot->ChronoDestCoords; // +0x288
+		LastCoords.Z = map.GetZPos(LastCoords); // 0x578080
+		if ((map.GetTargetCell(Point2D{LastCoords.X, LastCoords.Y})->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0
+			&& !foot->OnBridge) { // +0x8C
+			foot->OnBridge = true;
+			LastCoords.Z += InitialValues::g_b0ec2c; // a bridge's height
+		} else {
+			// Quirk kept: one already on a bridge lands on the ground.
+			foot->OnBridge = false;
+		}
+		foot->MarkAllOccupationBits(LastCoords); // slot 60
+	}
+	CoordStruct const marked = IsZero(LastCoords) ? foot->Location : LastCoords;
+	foot->MarkAllOccupationBits(marked); // slot 60
+	return true;
+}
+
+// gamemd 0x7187A0 TeleportLocomotionClass::Settle_At(CoordStruct) (?)
+// (From the disassembly; the pseudocode loses the stack arguments.)
+void TeleportLocomotionClass::Settle_At(CoordStruct coords)
+{
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	MapClass & map = MapClass::Instance;
+	Point2D const at{coords.X, coords.Y};
+	for (ObjectClass * object = map.GetTargetCell(at)->FirstObject; object != nullptr; object = object->NextObject) {
+		if (object->IsIronCurtained()) { // slot 88
+			Kill(foot);
+		}
+	}
+	// A naval type over a bridge head or on a road.
+	bool misplaced = false;
+	if (foot->GetTechnoType()->Naval) { // +0xCCE
+		if ((map.GetTargetCell(at)->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0
+			|| map.GetTargetCell(at)->Land == LandType::Road) { // +0xEC
+			misplaced = true;
+		}
+	}
+	// SpeedType 3 (+0x67C; Hover in YRpp's list) floats, a PoweredUnit
+	// (+0x410) only while its house (+0x21C) has a powered-unit centre.
+	bool floats = false;
+	if (foot->GetTechnoType()->SpeedType == 3) {
+		floats = true;
+		if (foot->GetTechnoType()->PoweredUnit && !foot->Owner->GainedPoweredCenter(foot->GetTechnoType())) { // 0x50E1B0
+			floats = false;
+		}
+	}
+	CellClass * const cell = map.GetCellAt(CellOf(coords));
+	if (cell->Land == LandType::Water && !floats && !foot->GetTechnoType()->Naval
+		&& foot->WhatAmI() != AbstractType::Infantry
+		&& (map.GetTargetCell(at)->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) == 0
+		&& map.GetTargetCell(at)->Land != LandType::Road) {
+		Sink(foot);
+		// The kill booked for whoever warped it (slots 56 and 57).
+		if (foot->BeingManipulatedBy != nullptr) {
+			foot->RegisterDestruction(foot->BeingManipulatedBy);
+		} else if (foot->ChronoWarpedByHouse != nullptr) {
+			foot->RegisterKill(foot->ChronoWarpedByHouse);
+		}
+		return;
+	}
+	int const refusal = foot->IsCellOccupied(map.GetCellAt(CellOf(coords)), static_cast<FacingType>(-1), -1, nullptr, true); // slot 107
+	if (refusal != 7 && !misplaced) {
+		return;
+	}
+	if (map.GetCellAt(CellOf(coords))->Tile_Is_Wet() && foot->WhatAmI() != AbstractType::Infantry) { // 0x4865D0
+		Sink(foot); // nothing booked
+		return;
+	}
+	Kill(foot);
+}
+
+// gamemd 0x7192F0 TeleportLocomotionClass::Process()
+// (From the disassembly. The timer's clock word, +0x40, gets whatever stack
+// word the executable had at hand; this timer has no use for it.)
+bool TeleportLocomotionClass::Process()
+{
+	FootClass * const foot = static_cast<FootClass *>(LinkedTo); // +0x0C
+	ChronoRules const chrono = ChronoRulesOf(RulesClass::Instance); // 0x8871E0
+	if (foot->WarpingOut && State == 0 && foot->unknown_280 == 0) { // +0x271; +0x38; +0x280
+		Warp_Timer_AI(); // slot 10
+		return false;
+	}
+	if (State == 0 && foot->unknown_280 != 0) {
+		State = static_cast<int>(foot->unknown_280);
+		return false;
+	}
+	if (foot->IsImmobilized) { // +0x27C
+		if (State == 0) {
+			foot->BeingWarpedOut = true; // +0x270
+			Timer.Start(60); // +0x3C
+			++State;
+			return false;
+		}
+	} else if (State <= 0) {
+		// The chrono jump to LastCoords.
+		if (!Is_Moving()) { // slot 4
+			return false;
+		}
+		CoordStruct const location = foot->Location; // +0x9C
+		if ((location.X == LastCoords.X && location.Y == LastCoords.Y && location.Z == LastCoords.Z) || IsZero(LastCoords)) {
+			foot->SetDestination(nullptr, true); // slot 288
+			Stop_Moving(); // slot 18
+			return false;
+		}
+		TechnoClass::BecomeUntargetable(foot); // 0x70D4A0
+		BulletsLoseTarget<BulletClass>(foot);
+		WarpOutAnim(foot->Location);
+		// The distance (the squares summed X, Z, Y, the table root,
+		// truncated).
+		CoordStruct here;
+		foot->GetCoords(&here); // slot 18
+		double const dx = static_cast<double>(here.X - LastCoords.X);
+		double const dy = static_cast<double>(here.Y - LastCoords.Y);
+		double const dz = static_cast<double>(here.Z - LastCoords.Z);
+		int const distance = FPU::Ftol(Math::sqrt(dx * dx + dz * dz + dy * dy)); // 0x4CAC40; 0x7C5F00
+		Timer.Start(0);
+		if (chrono.Trigger) {
+			// A zero factor faults (integer division) in the executable;
+			// here the time stays 0 (a deliberate change).
+			if (chrono.DistanceFactor != 0) {
+				Timer.Start(distance / chrono.DistanceFactor);
+			}
+		}
+		if (!(Timer.GetTimeLeft() > chrono.MinimumDelay)) {
+			Timer.Start(chrono.MinimumDelay);
+		}
+		if (distance < chrono.RangeMinimum) {
+			Timer.Start(chrono.MinimumDelay);
+		}
+		foot->WarpingOut = true;
+		// A chrono harvester (UnitTypeClass Harvester, +0xE0E) is there at
+		// once.
+		if (foot->WhatAmI() == AbstractType::Unit && static_cast<UnitClass *>(foot)->Type->Harvester) { // +0x6C4
+			Timer.Start(0);
+			foot->WarpingOut = false;
+		}
+		// A parasite inside (+0x694) lets go (its own half, +0x69C; the
+		// executable does not test that half for null).
+		if (foot->ParasiteEatingMe != nullptr && foot->ParasiteEatingMe->ParasiteImUsing != nullptr) {
+			foot->ParasiteEatingMe->ParasiteImUsing->ExitUnit(); // 0x62A4A0
+		}
+		foot->Mark(MarkType::Up); // slot 73
+		PlayChronoSound(foot->GetTechnoType()->ChronoOutSound, chrono.OutSound, foot->Location); // +0x578
+		foot->SetLocation(LastCoords); // slot 109
+		CellClass * const cell = MapClass::Instance.GetCellAt(CellOf(LastCoords));
+		foot->SetLocation(LastCoords); // again
+		foot->OnBridge = (cell->Flags & static_cast<unsigned>(CellFlag::BridgeHead)) != 0; // +0x8C
+		foot->SetHeight(0); // slot 115
+		foot->Mark(MarkType::Down);
+		PlayChronoSound(foot->GetTechnoType()->ChronoInSound, chrono.InSound, foot->Location); // +0x574
+		foot->UpdatePosition(2); // slot 99
+		Stop_Moving();
+		Seam::CellClass_CollectCrate(cell, foot); // 0x481A00
+		foot->SetDestination(nullptr, true);
+		WarpOutAnim(foot->Location);
+		foot->unknown_280 = 0;
+		return false;
+	}
+
+	// The legionnaire's warp.
+	switch (State) {
+	case 1:
+	case 6:
+		Warp_Timer_AI();
+		return false;
+	case 2: {
+		WarpOutAnim(foot->Location);
+		foot->Mark(MarkType::Up);
+		PlayChronoSound(foot->GetTechnoType()->ChronoOutSound, chrono.OutSound, foot->Location);
+		foot->WarpingOut = true;
+		foot->IsImmobilized = false;
+		foot->BeingWarpedOut = false;
+		foot->OnBridge = false;
+		bool const clear = Clear_Landing(foot->ChronoDestCoords, false); // 0x718260
+		++State;
+		if (clear) {
+			++State;
+		}
+		return false;
+	}
+	case 3:
+		if (Clear_Landing(foot->ChronoDestCoords, false)) {
+			++State;
+		}
+		foot->ChronoLockRemaining = chrono.Delay; // +0x284
+		return false;
+	case 4:
+		Clear_Landing(foot->ChronoDestCoords, true);
+		foot->SetLocation(LastCoords);
+		foot->SetHeight(0);
+		foot->Mark(MarkType::Down);
+		++State;
+		return false;
+	case 5: {
+		foot->SetLocation(LastCoords);
+		foot->SetHeight(0);
+		foot->Mark(MarkType::Down);
+		PlayChronoSound(foot->GetTechnoType()->ChronoInSound, chrono.InSound, foot->Location);
+		CellStruct cell;
+		if (!MapClass::Instance.IsWithinUsableArea(*foot->GetMapCoords(&cell), true)) { // slot 110; 0x578460
+			foot->IsInPlayfield = false; // +0x3D5
+		}
+		if (foot->unknown_280 == 0) {
+			Settle_At(LastCoords); // 0x7187A0
+		}
+		if (!foot->IsAlive) { // +0x90
+			return false;
+		}
+		foot->UpdatePosition(2);
+		Stop_Moving();
+		foot->BeingManipulatedBy = nullptr;  // +0x428
+		foot->ChronoWarpedByHouse = nullptr; // +0x42C
+		foot->SetArchiveTarget(nullptr);     // 0x70C610
+		foot->SetDestination(nullptr, true);
+		Timer.Start(foot->ChronoLockRemaining);
+		WarpOutAnim(foot->Location);
+		++State;
+		return false;
+	}
+	case 7:
+		foot->WarpingOut = false;
+		foot->SetArchiveTarget(nullptr);
+		foot->SetDestination(nullptr, true);
+		Moving = false; // +0x34
+		foot->unknown_280 = 0;
+		State = 0;
+		return false;
+	default:
+		return false;
 	}
 }
 

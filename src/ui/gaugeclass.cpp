@@ -2,8 +2,8 @@
 
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
+#include "drawing/drawing.h"
 #include "graphics/surface.h"
-#include "pending/seams_surface.h"
 #include "runtime/fpu.h"
 #include "ui/shapebuttonclass.h"
 #include "ui/wwmouseclass.h"
@@ -157,7 +157,7 @@ void GaugeClass::DrawThumb()
 	} else {
 		rect = {X, pixel, Width, 4};
 	}
-	Seam::Draw_Box(&rect, 1, true);
+	Draw_Box(&rect, 1, true);
 }
 
 // gamemd 0x4E2690 GaugeClass::Draw(bool)
@@ -168,7 +168,7 @@ bool GaugeClass::Draw(bool forced)
 	}
 	WWMouseClass::Instance->func_20({X, Y, Width, Height}); // slot 8
 	RectangleStruct box = {X, Y, Width, Height};
-	Seam::Draw_Box(&box, 0, true);
+	Draw_Box(&box, 0, true);
 	if (IsColorized) {
 		int const pixel = ValueToPixel(CurrentValue); // slot 41
 		// The scheme and its shade are read before the edge test.
@@ -270,7 +270,7 @@ bool TriColorGaugeClass::Draw(bool forced)
 	}
 	WWMouseClass::Instance->func_20({X, Y, Width, Height}); // slot 8
 	RectangleStruct box = {X, Y, Width, Height};
-	Seam::Draw_Box(&box, Disabled ? 1 : 0, true);
+	Draw_Box(&box, Disabled ? 1 : 0, true);
 	int const red = ValueToPixel(RedLimit);       // slot 41
 	int const yellow = ValueToPixel(YellowLimit);
 	int const value = ValueToPixel(CurrentValue);

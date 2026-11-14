@@ -80,6 +80,12 @@ public:
 	// RepairStep.
 	int GetRepairStep() const override;
 
+	// Slot 13 (+0x34): TechnoTypeClass's sum (0x7171A0), then
+	// MovementRestrictedTo, Passive, CrateGoodie, Harvester, Weeder,
+	// unknown_E10, HasTurret, IsTilter, IsSimpleDeployer (in that order:
+	// +0xE14 before +0xE13) and UseTurretShadow. DeployToFire is left out.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slots 40 and 41 (+0xA0, +0xA4): the class's own vtable entries are
 	// five-byte jumps to TechnoTypeClass's bodies (0x711E80, 0x711E90).
 	// gamemd 0x7473C0 UnitTypeClass::CanUseWaypoint() const (?)

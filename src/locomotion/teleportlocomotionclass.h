@@ -9,11 +9,7 @@
 // (IPersistStream), 0x7F5000 (ILocomotion) and 0x7F4FDC (IPiggyback, at
 // +0x18), 0x4C bytes). One object stands for all three interface
 // pointers, as in LocomotionClass; the field offsets are the executable's,
-// from the start of the object.
-//
-// Not yet converted (the base's body answers meanwhile): Process (16,
-// 0x7192F0, with its helpers 0x718260 and 0x7187A0); the search behind
-// Move_To (Find_Destination, 0x718B70) is a pending call.
+// from the start of the object. Every function of its own is converted.
 class TeleportLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -75,6 +71,37 @@ public:
 	// LastCoords). None found: the object's destination is cleared (slot
 	// 288 with none, true); else it is moving toward that spot.
 	void Move_To(CoordStruct to) override;
+	// Slot 16: always false. An object phasing in (WarpingOut) at State 0
+	// with no pending state (TechnoClass +0x280) waits for its timer
+	// (Warp_Timer_AI); with one, State takes it. An immobilized object (held
+	// by a chrono legionnaire, IsImmobilized) at State 0 is marked
+	// BeingWarpedOut, its timer set to 60 frames, State 1. Otherwise at
+	// State 0 or below a moving object that is not already at LastCoords
+	// (nor LastCoords the zero coordinate, which, like being there, only
+	// clears the destination, slot 288, and stops it) jumps: it can no
+	// longer be targeted (every bullet aimed at it loses its target), the
+	// rules' WarpOut animation plays where it stands, the timer gets its
+	// distance divided by the rules' ChronoDistanceFactor (ChronoTrigger;
+	// else 0), at least ChronoMinimumDelay, which also applies under
+	// ChronoRangeMinimum; it is WarpingOut (a chrono harvester: no time,
+	// not warping); a parasite inside lets go; lifted (Mark Up), the type's
+	// ChronoOutSound (else the rules') where it stood, put at LastCoords
+	// (twice), on a bridge when that cell is a bridge head, height 0, put
+	// down, ChronoInSound; then UpdatePosition(2), stopped, the crate there
+	// collected, no destination, a WarpOut animation, the pending state
+	// cleared. With State above 0 the legionnaire's warp runs: 1 and 6 wait
+	// for the timer (Warp_Timer_AI moves State on); 2 phases out (WarpOut,
+	// Mark Up, ChronoOutSound, WarpingOut, no longer held, not on a bridge)
+	// and clears the landing at ChronoDestCoords (Clear_Landing), on to 4
+	// when it is clear, else to 3, which tries again each frame (and sets
+	// ChronoLockRemaining to the rules' ChronoDelay); 4 settles the landing
+	// and puts the object there; 5 puts it there again, plays ChronoInSound,
+	// marks it out of the playfield when its cell is outside the usable
+	// area, lets the spot take its toll (Settle_At, unless a state is
+	// pending) and, when it survives, stops it, forgets who warped it, its
+	// archive target and destination, starts ChronoLockRemaining on the
+	// timer and plays WarpOut; 7 ends it (State 0, not moving).
+	bool Process() override;
 	// Slot 18: no destination (the zero coordinate), not moving, and
 	// unknown_bool_36 cleared.
 	void Stop_Moving() override;
@@ -108,10 +135,48 @@ public:
 	// IPiggyback slot 7.
 	bool Is_Piggybacking() override;
 
-	// (?) Where the warp ends for `to` (1,870 bytes; the answer goes to
-	// LastCoords). Not converted yet: the pending call (0x718B70). Named
-	// by behavior.
+	// (?) Where the warp ends for `to`, kept in LastCoords. The occupation
+	// marked at LastCoords (or where the object stands) is lifted first;
+	// `to` the zero coordinate is no spot. An infantry takes its
+	// subposition in the cell at `to` (CellClass::FindInfantrySubposition,
+	// its own spot not refused when it is entering, capturing or
+	// patrolling to the unit, aircraft or building there), none when it
+	// may not stand there (slot 107); without one, and with a destination
+	// object, the nearest free cell around that destination. Any other
+	// object, not immobilized, takes the cell at `to` or, when it may not
+	// stand there, the nearest free one (NearByLocation), its centre on
+	// the ground; with none LastCoords stays. The occupation is marked at
+	// LastCoords (true), or, when it is the zero coordinate, where the
+	// object stands (false). Named by behavior.
 	bool Find_Destination(CoordStruct const & to);
+
+	// (?) The landing at `coords` for a legionnaire's warp (Process states
+	// 2 to 4). Unless `settle`: every foot object in that cell (on the
+	// bridge when the cell is a bridge head) dies (its whole Strength as
+	// C4Warhead damage, defenses ignored), except that between two
+	// infantry only one at exactly `coords` does; an iron-curtained one
+	// kills the warping object instead; anything else, or a bridge head
+	// without bit 0x200, blocks the landing. Blocked: ChronoDestCoords
+	// moves to the same spot in the nearest free cell (NearByLocation, its
+	// movement zone with Fly and Destroyer taken as Normal and
+	// AmphibiousDestroyer as Amphibious), false. With `settle` the occupation
+	// marked at LastCoords (or where it stands) is lifted, LastCoords takes
+	// ChronoDestCoords on the ground, raised by a bridge's height and on the
+	// bridge over a bridge head unless it was already on one (then neither),
+	// and marked. Not blocked or settled: the occupation is marked at
+	// LastCoords (or where it stands), true. Named by behavior.
+	bool Clear_Landing(CoordStruct coords, bool settle);
+	// (?) What the spot at `coords` does to the object after the warp
+	// (Process state 5): an iron-curtained object there kills it (once
+	// each). On water that it does not hover over (a powered hover unit
+	// needs a powered-unit centre), not naval, not infantry, not under a
+	// bridge head nor on a road: it sinks (IsSinking, stunned, its slave
+	// manager killed and deleted), the kill booked for whoever warped it.
+	// Otherwise, where it may not stand (slot 107 answers 7) or, naval, on
+	// a bridge head or road: on a wet tile a non-infantry sinks (nothing
+	// booked); anything else dies (its Strength as C4Warhead damage).
+	// Named by behavior.
+	void Settle_At(CoordStruct coords);
 
 	// YRpp's names.
 	CoordStruct MovingDestination{0, 0, 0};  // +0x1C  current destination

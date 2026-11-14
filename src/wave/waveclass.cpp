@@ -8,9 +8,11 @@
 #include "platform/com.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "tactical/screendirection.h"
 #include "techno/technoclass.h"
 
 #include <cstdint>
+#include <new>
 
 DynamicVectorClass<WaveClass *> WaveClass::Array; // 0xA8EC38
 
@@ -52,6 +54,77 @@ void WaveClass::MakeTables()
 		RadiusTable[i] = 110 + 8 * i; // 0x6E, step 8, below 0xD6
 	}
 }
+
+namespace {
+
+// The cell list's construction as both constructors have it inlined: five
+// raw slots of the game's allocator (operator new(0x14), no element
+// constructors), owned, growing by ten, none used.
+void ReserveCells(DynamicVectorClass<CellClass *> & cells)
+{
+	cells.Items = static_cast<CellClass **>(::operator new(5 * sizeof(CellClass *), std::nothrow));
+	cells.Capacity = 5;
+	cells.IsAllocated = true;
+	cells.CapacityIncrement = 10;
+	cells.Count = 0;
+}
+
+} // namespace
+
+// gamemd 0x75EBE0 WaveClass::WaveClass()
+WaveClass::WaveClass()
+{
+	// ObjectClass::ObjectClass (0x5F3900), then the fields (their
+	// initializers), the facing (0x4C91C0) and the cell list.
+	ReserveCells(Cells);
+	WaveClass * const self = this;
+	Array.AddItem(self); // inlined; a full array that cannot grow leaves it out
+	if (!TablesMade) {   // 0xB725CC
+		MakeTables();    // 0x75F020
+	}
+}
+
+// gamemd 0x75E950 WaveClass::WaveClass(CoordStruct const &, CoordStruct const &, TechnoClass *, WaveType, AbstractClass *)
+WaveClass::WaveClass(CoordStruct const & from, CoordStruct const & to, TechnoClass * owner, WaveType type,
+	AbstractClass * target)
+	: Target(target)  // +0xAC
+	, Type(type)      // +0xB0
+	, Owner(owner)    // +0x1D4
+{
+	ReserveCells(Cells);
+	// imul / add in 32 bits (wrapping), fild, then the root (0x4CAC40)
+	// against 240.0 (0x7E5F78).
+	unsigned const dx = static_cast<unsigned>(from.X) - static_cast<unsigned>(to.X);
+	unsigned const dy = static_cast<unsigned>(from.Y) - static_cast<unsigned>(to.Y);
+	int const squared = static_cast<int>(dy * dy + dx * dx);
+	if (Math::sqrt(static_cast<double>(squared)) < 240.0) {
+		ObjectClass::UnInit(); // 0x5F65F0, called directly
+		return;
+	}
+	Create_ID(); // 0x410230
+	WaveClass * const self = this;
+	Array.AddItem(self); // inlined
+	if (!TablesMade) {
+		MakeTables();
+	}
+	if (Type == WaveType::Magnetron) {
+		Draw_Magnetic(from, to);    // 0x762070
+	} else {
+		Draw_NonMagnetic(from, to); // 0x761640
+	}
+	PointData2_Pointer = nullptr; // +0x1A8
+	FacingIndex = ScreenDirection8(&WaveStartMiddle, &WaveEndSide2); // 0x75F230; +0x1CC, +0xCC, +0xE4
+	WaveClass::Unlimbo(LimboCoords, static_cast<DirType>(0)); // 0x75F8B0, called directly; +0xB4
+	if (Type == WaveType::BigLaser || Type == WaveType::Laser) {
+		MatrixScale1 = 1.0; // +0x138
+		LaserEC = 160;      // +0x1D0
+		PointData_Pointer[0] = WaveEndSide1;  // +0x14C; +0xDC
+		PointData_Pointer[1] = WaveEndMiddle; // +0xD4
+		PointData_Pointer[2] = WaveEndSide2;  // +0xE4
+	}
+	Update_Wave(); // 0x762AF0
+}
+
 
 // gamemd 0x763200 WaveClass::~WaveClass() (deleting)
 WaveClass::~WaveClass()

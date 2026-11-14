@@ -401,7 +401,8 @@ void TestSupers()
 	LentArray<SuperClass *> lentB(b->Supers, theirs, 2);
 	// SidebarClass::AddCameo is converted: the cameo (kind 0x1F, the
 	// superweapon's number) shows up on the tab of that kind; the map's
-	// Activate (0x6D04F0, a pending seam) is counted.
+	// Activate (0x6D04F0, converted in wave 13b) is counted by the
+	// SidebarClass part it calls (0x6A7D70, a pending seam).
 	SidebarClass & sidebar = TabClass::Instance;
 	int const tab = SidebarClass::GetObjectTabIdx(AbstractType::Special, 1, 0);
 	// The strip sorts superweapon cameos by their types (BuildType::
@@ -413,7 +414,7 @@ void TestSupers()
 	SuperWeaponTypeClass::ArrayCount = 2;
 	StripClass & strip = sidebar.Tabs[tab];
 	int const cameos = strip.CameoCount;
-	auto activations = []() { return Count(0x6D04F0); };
+	auto activations = []() { return Count(0x6A7D70); };
 	auto hasCameo = [&strip](int index) {
 		for (int i = 0; i < strip.CameoCount; ++i) {
 			if (strip.Cameos[i].ItemType == AbstractType::Special && strip.Cameos[i].ItemIndex == index) {

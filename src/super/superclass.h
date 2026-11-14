@@ -172,6 +172,28 @@ public:
 	// weapon was granted; it is whether the recharge was restarted.
 	bool Grant(bool oneTime, bool announce, bool onHold);
 
+	// YRpp ClickFire: the weapon is fired at `cell`, by the player when
+	// `isPlayer`. A charge-drain weapon of a human house is switched: a
+	// draining one (state 2) goes back to charging (1) with the time it
+	// had left turned back into charge (the recharge time less the frames
+	// left divided by [General] ChargeToDrainRatio), not launched; a
+	// charging one (1) starts draining for the charge it holds times the
+	// ratio and is launched; in any other state nothing happens. A
+	// computer house's charge-drain weapon is launched while its firestorm
+	// is off. Any other weapon fires when its timer runs and it is present
+	// and ready, or always when its type has PostClick; a lightning storm
+	// while one is deferred, or a psychic dominator while one is active,
+	// is refused (the player is told why). After the launch it is no
+	// longer ready (unless PostClick); a one-time weapon is then taken
+	// away (off ShowTimers; the only true answer); a ManualControl
+	// weapon's timer is set to the full time and stopped; one without
+	// PreClick or PostClick starts recharging as StopPreclickAnim does.
+	// False in every other case.
+	bool ClickFire(bool isPlayer, CellStruct const & cell);
+
+	// The weapon's effect at `cell` (not converted yet).
+	void Launch(CellStruct const & cell, bool isPlayer);
+
 	// (?) A weapon the house has becomes ready now: IsReady is set, the
 	// recharge timer restarted with nothing left (the original takes the
 	// recharge time, converted to a double and back, off itself),

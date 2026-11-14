@@ -87,6 +87,23 @@ void SlaveManagerClass::AllGuard()
 	}
 }
 
+// gamemd 0x6B0CC0 SlaveManagerClass::StartScanning() (?)
+void SlaveManagerClass::StartScanning()
+{
+	if (State != Ready) { // +0x5C
+		return;
+	}
+	State = Scanning;
+	LastScanFrame = 0x7FFFFFFF; // +0x60
+	for (int i = SlaveNodes.Count - 1; i >= 0; --i) { // +0x48, read once
+		SlaveControl const * const node = SlaveNodes.Items[i]; // +0x3C
+		InfantryClass * const slave = node->Slave;
+		if (node->State != SlaveControl::Dead && slave != nullptr) {
+			slave->Guard(); // slot 244
+		}
+	}
+}
+
 // gamemd 0x6B0D60 SlaveManagerClass::Deploy2()
 void SlaveManagerClass::Deploy2()
 {

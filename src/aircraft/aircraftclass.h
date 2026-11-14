@@ -44,6 +44,29 @@ public:
 	// bytes) is not converted.
 	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
 
+	// Slot 28 (+0x70): nothing for an aircraft that is not the player's;
+	// else FootClass's answer, with Attack turned None when weapon 0 has
+	// no weapon type.
+	int MouseOverCell(CellStruct const * cell, bool checkFog, bool ignoreForce) const override;
+
+	// Slot 29 (+0x74): FootClass's answer (ToggleSelect as it is), then:
+	// GuardArea is None for an AirportBound type. A Carryall of the
+	// player's that carries nothing offers Tote at an allied vehicle
+	// (Select or None before; a techno whose house is no ally of the
+	// aircraft's does not count). Otherwise None asks the aircraft's own
+	// slot 28 at the object's cell (no fog check), Self_Deploy needs
+	// passengers and Attack a weapon type in weapon 0 (or None). Select
+	// at a UnitRepair building of the player's aircraft is Enter when the
+	// type docks there, the building has a free radio link, no passenger
+	// and answers QueryCanEnter positively, else NoEnter. Tote is None
+	// over a cell with a WeaponsFactory (the object's cell, unless it is
+	// 0x889E68's). NoMove at a disguised object with no disguise house
+	// that looks like an overlay type is Move; Attack at an Immune
+	// object's type is NoMove. Deliberate guards: a null object (read
+	// through in the executable) answers FootClass's answer, and a null
+	// disguise is no overlay type.
+	int MouseOverObject(ObjectClass const * object, bool ignoreForce) const override;
+
 	// Slot 30 (+0x78): AircraftClass's own copy of FootClass's body, the
 	// locomotor's layer; Ground without a locomotor, where the original
 	// raises a COM error.
@@ -98,12 +121,11 @@ public:
 	// Slot 8: IsLocked (the byte as it stands).
 	long Is_Locked();
 
-	// (?) Slot 311 (+0x4DC), YRpp FootClass::IsLeavingMap. FootClass does
-	// not declare the slot (MERGE: becomes its override): an aircraft
+	// (?) Slot 311 (+0x4DC), YRpp FootClass::IsLeavingMap: an aircraft
 	// without a target, or on SpyplaneOverfly, that is in the playfield and
 	// not on a paradrop run (slot 97) leaves the map when its team moves off
 	// the map, or without a team when it was Spawned.
-	bool IsLeavingMap() const;
+	bool IsLeavingMap() const override;
 
 	// Slot 138 (+0x228): an aircraft out of ammunition leaves its team and
 	// goes idle (slot 289), back in Rate * 900 frames (the mission's
@@ -287,6 +309,22 @@ public:
 	// answers (YRpp names it IsCarryallNotLanding).
 	bool ReadyToNextMission() const override;
 
+	// Slot 125 (+0x1F4): during a run (Retreat, the paradrop and spy plane
+	// missions) without an airstrike only another run overrides the
+	// mission; otherwise FootClass's body.
+	void Override_Mission(Mission mission, AbstractClass * target, AbstractClass * destination) override;
+
+	// Slot 193 (+0x304): looks for a cell next to the aircraft for
+	// `object`, the eight neighbours of the aircraft's cell tried south
+	// first (S, SW, SE, W, E, NW, NE, N; the table at 0x817A78). Each one
+	// tried is written to `cell`; the search stops on a legal cell that is
+	// the object's own or clear to move to (speed type 0, any zone and
+	// level, on a bridge). `cell` starts as the empty cell, and with none
+	// found holds the last one tried. Always answers 0. Deliberate
+	// change: with no object the own-cell test is skipped (the original
+	// reads through the null pointer).
+	int vt_entry_304(ObjectClass * object, CellStruct * cell) override;
+
 	// Slot 93 (+0x174): when the current mission's control allows
 	// scattering, the aircraft enters idle mode (slot 289); the three
 	// arguments are not read.
@@ -378,14 +416,14 @@ public:
 	// it (1 by 1), and failing that the cell under the aircraft. Named by
 	// behavior.
 	AbstractClass * Nearby_Dock_Spot();
-	// Slot 330 (+0x528), YRpp FootClass::TryNearestDockBuilding. FootClass
-	// does not declare the slot (MERGE: becomes its override; YRpp makes it
-	// const, but the aircraft's body writes DockNowHeadingTo). An
+	// Slot 330 (+0x528), YRpp FootClass::TryNearestDockBuilding (YRpp makes
+	// it const, but the aircraft's body writes DockNowHeadingTo). An
 	// AirportBound aircraft keeps the dock it heads for while that answers
 	// QueryCanEnter (15) with AnswerPositive (slot 158), and otherwise
 	// forgets it; then FootClass's search (0x4DF040, its second argument
 	// 0 whatever was asked) picks the dock it heads for now, the answer.
-	BuildingClass * TryNearestDockBuilding(DynamicVectorClass<BuildingTypeClass *> const * types, int unknown2, int unknown3);
+	BuildingClass * TryNearestDockBuilding(DynamicVectorClass<BuildingTypeClass *> const * types, int unknown2,
+		int unknown3) override;
 
 	// (?) The facing (16 bits) of the elevation of `vector`: atan2 of Z
 	// over the horizontal length (sqrt of X squared plus Y squared), less a

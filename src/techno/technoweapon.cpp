@@ -19,7 +19,6 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "particle/particlesystemclass.h"
-#include "pending/seams_foundation.h"
 #include "radbeam/radbeam.h"
 #include "rules/rulesclass.h"
 #include "runtime/cellcoords.h"
@@ -559,7 +558,7 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 
 		if (weapon->IsSonic) {
 			// operator new(0x240) and the constructor (0x75E950).
-			Wave = Seam::WaveClass_New(aim, flh, this, WaveType::Sonic, target);
+			Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Sonic, target);
 		}
 		if (GetTechnoType()->TargetLaser && Owner->IsControlledByCurrentPlayer()) { // +0xC90
 			TargetLaserTimer.Start(15); // +0x3BC; the stale Clock word left alone
@@ -596,7 +595,7 @@ BulletClass * TechnoClass::Fire(AbstractClass * target, int weaponIndex)
 			// The original also asks whether the target is a building, but
 			// only when a wave runs already, which stops it either way.
 			if (Wave == nullptr) {
-				Wave = Seam::WaveClass_New(aim, flh, this, WaveType::Magnetron, target);
+				Wave = GameNew<WaveClass>(aim, flh, this, WaveType::Magnetron, target); // 0x75E950
 			}
 		}
 

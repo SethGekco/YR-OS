@@ -9,7 +9,6 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/math.h"
 #include "scenario/scenarioclass.h"
@@ -91,7 +90,7 @@ bool HouseClass::Fire_SW(int index, CellStruct const & cell)
 			super->ChronoMapCoords = dependent->ChronoMapCoords; // +0x62
 		}
 	}
-	Seam::SuperClass_ClickFire(super, this == CurrentPlayer, cell); // 0x6CB920
+	super->ClickFire(this == CurrentPlayer, cell); // 0x6CB920, its answer unused
 	// The type is asked again after the launch.
 	if (super->Type->PostClick && dependent != nullptr) {
 		dependent->SetReadiness(false);                       // 0x6CB820

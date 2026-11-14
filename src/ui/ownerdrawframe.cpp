@@ -2,6 +2,8 @@
 
 #include "convert/bytepalette.h"
 #include "convert/convertclass.h"
+#include "file/filesystem.h"
+#include "graphics/surface.h"
 #include "graphics/shpstruct.h"
 #include "mix/mixfileclass.h"
 
@@ -176,6 +178,35 @@ void ReleaseFramePalettes()
 	Release_Palette(ShellPalette, ShellConvert);
 	Release_Palette(Shell2Palette, Shell2Convert);
 	Release_Palette(SmallButtonAnimPalette, SmallButtonAnimConvert);
+}
+
+// gamemd 0x72DDB0 OwnerDraw::LoadFrame() (?)
+void LoadFrame()
+{
+	if (FrameLoaded) { // 0xB0FBE0
+		return;
+	}
+	MixFileClass::LoadNeutral(); // 0x534E50; the answer is not looked at
+	// The file names are the pointers at 0x844CD4..0x844CF8 (the shapes)
+	// and 0x844BE4..0x844BEC (the palettes); each load hands the
+	// allocated flag (EDX) and the name (ECX) to the __fastcall loader.
+	SmallButtonAnimShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDBTNANM.SHP", FrameShapeAllocated[0]));
+	MapButtonShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDMPBTN.SHP", FrameShapeAllocated[1]));
+	WarningTemplateShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDWRNTMP.SHP", FrameShapeAllocated[2]));
+	MainScreenSmallShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MNSCRNS.SHP", FrameShapeAllocated[3]));
+	MainScreenLargeShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("MNSCRNL.SHP", FrameShapeAllocated[4]));
+	SideTopShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDTP.SHP", FrameShapeAllocated[5]));
+	ButtonBackgroundShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDBTNBKGD.SHP", FrameShapeAllocated[6]));
+	SideBottomShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("SDBTM.SHP", FrameShapeAllocated[7]));
+	LowerScreenSmallShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("LWSCRNS.SHP", FrameShapeAllocated[8]));
+	LowerScreenLargeShape = static_cast<SHPStruct *>(FileSystem::LoadWholeFileEx("LWSCRNL.SHP", FrameShapeAllocated[9]));
+	ConvertClass::CreateFromFile("SHELL.PAL", ShellPalette, ShellConvert); // 0x72ADE0
+	ConvertClass::CreateFromFile("SHELL2.PAL", Shell2Palette, Shell2Convert);
+	ConvertClass::CreateFromFile("SDBTNANM.PAL", SmallButtonAnimPalette, SmallButtonAnimConvert);
+	// The layout reads the shapes' sizes unchecked: a missing shape faults
+	// the executable here, and so it does here.
+	LayoutFrame(Drawing::RenderWidth, Drawing::RenderHeight); // 0x8A00A4, 0x8A00A8
+	FrameLoaded = true;
 }
 
 // gamemd 0x72DEF0 OwnerDraw::UnloadFrame() (?)

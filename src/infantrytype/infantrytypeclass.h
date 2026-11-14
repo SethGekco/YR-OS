@@ -85,10 +85,34 @@ public:
 	// own (0xA8F28C in the executable, made on the first call).
 	CellStruct * GetFoundationData(bool includeBib) const override;
 
+	// Slot 35 (+0x8C): a new soldier of this type for `owner` (out of
+	// memory: null).
+	ObjectClass * CreateObject(HouseClass * owner) override;
+
+	// Slot 32 (+0x80), YRpp SpawnAtMapCoords: a new soldier of this type
+	// for `owner`, placed (Unlimbo, facing 0x40) at the free spot of the
+	// cell `mapCoords` that CellClass::FindInfantrySubposition picks from
+	// the cell's centre; with no free spot the soldier is deleted again.
+	// False when nothing was placed.
+	bool SpawnAtMapCoords(CellStruct * mapCoords, HouseClass * owner) override;
+
+	// Slot 13 (+0x34): TechnoTypeClass's values, Pip, the 0x5E8 bytes of
+	// the sequences, FireUp, FireProne, the counts of VoiceComment,
+	// DeadBodies and DeathAnims, then the flags Fearless .. VehicleThief.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	int ArrayIndex = -1;       // +0xDF8  index in InfantryTypeClass::Array
+	int Pip = 0;               // +0xDFC  YRpp PipIndex
 	WeaponStruct OccupyWeapon{};      // +0xE04  what the soldier fires out of a garrisoned building
 	WeaponStruct EliteOccupyWeapon{}; // +0xE20  and when elite
 	SequenceStruct * Sequence = nullptr; // +0xE3C  the art's sequences (InfantryClass::PlayAnim)
+	int FireUp = 0;            // +0xE40
+	int FireProne = 0;         // +0xE44
+	// YRpp TypeList (a DynamicVectorClass and one more int, 0x1C bytes):
+	// only the vectors are kept here.
+	DynamicVectorClass<AnimTypeClass *> DeadBodies;  // +0xE50  (Count +0xE60)
+	DynamicVectorClass<AnimTypeClass *> DeathAnims;  // +0xE6C  (Count +0xE7C)
+	DynamicVectorClass<int> VoiceComment;            // +0xE88  (Count +0xE98)
 	int EnterWaterSound = 0;   // +0xEA4  VocClass index, played when an amphibious infantry starts to swim
 	int LeaveWaterSound = 0;   // +0xEA8  and when it is back on land
 	bool Cyborg = false;       // +0xEAC  survives a killing hit once, legless (ObjectClass::ReceiveDamage)
@@ -98,9 +122,12 @@ public:
 	bool Crawls = false;       // +0xEBD  may go prone (the Down sequence)
 	bool Infiltrate = false;   // +0xEBE  walks into the buildings it is sent at
 	bool Fraidycat = false;    // +0xEBF  panics after firing (InfantryClass::Fire)
+	bool TiberiumProof = false; // +0xEC0
+	bool Civilian = false;     // +0xEC1  YRpp's name; [type] Civilian= (read after C4 by 0x5240A0): a civilian, flown out by an evacuating aircraft
 	bool C4 = false;           // +0xEC2  YRpp's name; plants C4 on the buildings it is sent at
 	bool Engineer = false;     // +0xEC3  InfantryClass::IsEngineer reads it
 	bool Agent = false;        // +0xEC4  a spy: infiltrates Spyable buildings rather than Capturable ones
+	bool Thief = false;        // +0xEC5  YRpp's name; steals money (InfantryClass::GreatestThreat adds threat bits 0x240)
 	bool VehicleThief = false; // +0xEC6  hijacks vehicles; one inside a vehicle still counts toward the BuildLimit (HouseClass::CanBuild)
 	bool Deployer = false;     // +0xEC8  may deploy (InfantryClass::IsDeployed)
 	bool UseOwnName = false;   // +0xECA  YRpp's name; a unit with it as its driver is named after the infantry (UnitClass::GetUIName)

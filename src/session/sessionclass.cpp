@@ -1,5 +1,7 @@
 #include "session/sessionclass.h"
 
+#include "platform/stricmp.h"
+
 SessionClass SessionClass::Instance;
 
 // gamemd 0x69BBE0 SessionClass::IsInGameFrameActive() const
@@ -39,6 +41,24 @@ bool SessionClass::Am_I_Master(HouseClass * who) const
 
 #include "scenario/scenarioclass.h"
 #include "session/nodenametype.h"
+
+// gamemd 0x69B700 SessionClass::GetChosenSide() const (?)
+int SessionClass::GetChosenSide() const
+{
+	return idxSide2 != -2 ? idxSide : -2; // +0x178, +0x174
+}
+
+// gamemd 0x69B720 SessionClass::GetChosenColor() const (?)
+int SessionClass::GetChosenColor() const
+{
+	return unknown_160 != -2 ? PlayerColor : -2; // +0x160, +0x15C
+}
+
+// gamemd 0x69AE70 SessionClass::IsRandomMap() const (?)
+bool SessionClass::IsRandomMap() const
+{
+	return Platform_Stricmp(ScenarioFilename, "RandMap.Sed") == 0; // +0x6A8; the string at 0x82BC30
+}
 
 // gamemd 0x69B760 SessionClass::SetSide(int, bool) (?)
 void SessionClass::SetSide(int side, bool random)

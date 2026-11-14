@@ -44,6 +44,12 @@ extern int GreenShiftRight; // 0x8A0DE4
 // Packs an 8-bit-per-component colour into a pixel with the shifts above.
 unsigned RGB_To_Int(int red, int green, int blue);
 
+// (?) ColorStruct's three-channel constructor as the executable has it (a
+// __thiscall on the struct, 0x4355B0): stores `red`, `green` and `blue`
+// in `color` and answers `color`. Named by behavior; a free function
+// because the shared ColorStruct (runtime/structures.h) is an aggregate.
+ColorStruct * MakeColor(ColorStruct * color, unsigned char red, unsigned char green, unsigned char blue);
+
 // The box `text` takes in the game's font (BitFont::Instance), drawn at
 // `location` with text-printing style `flags` (YRpp's name; a __fastcall
 // with `result` in ECX and `text` in EDX): its width (GetTextWidth with
@@ -79,3 +85,20 @@ void BuildShadedPalette(unsigned short * table, int levels, ColorStruct const * 
 extern DynamicVectorClass<DirtyAreaStruct> DirtyAreas; // 0xB0CE78
 
 } // namespace Drawing
+
+// (?) A dialog box of style `style` around `rect` on DSurface::Temp, in
+// the shades of the gadgets' colour scheme (GadgetClass::GetColorScheme)
+// looked up in its LightConvert. Each style has four shades: the scheme's
+// +0x320, +0x328, +0x31C and +0x324 (0), +0x320, +0x31C, +0x328 and
+// +0x324 (1), the palette entries 13, 15, 12, 13 (2) and 13,
+// 12, 14, 13 (3), and +0x320, +0x32C, +0x32C, +0x320 (4 and 5). With
+// `filled` the rectangle is filled with the first (slot 5). Styles 4 and
+// 5 then draw the rectangle's outline (slot 22) in the third, 5 one pixel
+// in from the top left. The others draw the bottom and right edges in the
+// second, the top and left edges in the third (slot 12; each edge from X
+// to X + Width or Y to Y + Height inclusive), then the bottom-left and
+// top-right corners in the fourth (slot 9). Deliberate change: a style
+// outside 0 to 5 reads past the executable's table; here nothing is
+// drawn. A __fastcall in the executable (`rect` in ECX, `style` in EDX).
+// Named by behavior (TS's dialog code calls it Draw_Box).
+void Draw_Box(RectangleStruct const * rect, int style, bool filled);

@@ -10,8 +10,7 @@
 // pointers, as in LocomotionClass; the field offsets are the executable's,
 // from the start of the object.
 //
-// The two large steps behind Process and Force_Immediate_Destination
-// (Movement_AI 0x75AEC0 and Set_Head_To_Coord 0x75C240) are pending seams.
+// Every function of its own is converted.
 class WalkLocomotionClass : public LocomotionClass, public IPiggyback
 {
 public:
@@ -78,17 +77,59 @@ public:
 	// 32-bit arithmetic does).
 	bool Is_Moving_Here(CoordStruct to) override;
 
-	// (?) The walk step itself (4,988 bytes; `unknown` is 1 from Process).
-	// Not converted: it needs Set_Head_To_Coord; a pending seam
-	// (runtime/pending.h) whose test handler has the signature
-	// void(WalkLocomotionClass *, bool). Named by behavior (YRpp's comment
-	// on InProcessing names it).
-	void Movement_AI(bool unknown);
-	// (?) Makes `coord` the coordinate headed for, after marking the
-	// occupation (1,019 bytes; it collects crates, CellClass::CollectCrate
-	// the lower range's, and asks the upper range's 0x6B0880). Not
-	// converted; a pending seam whose test handler has the signature
-	// bool(WalkLocomotionClass *, CoordStruct const *). Named by behavior.
+	// (?) The walk step itself (4,988 bytes; `retry` is true from Process).
+	// Named by behavior (YRpp's comment on InProcessing names it).
+	// Heading for a cell (HeadToCoord) it is really moving; within 16
+	// leptons of it (the distance truncated) it has arrived: lifted, the
+	// path up a step, placed there on the ground (its current cell), no
+	// longer waiting on a blockage, heading nowhere (Set_Head_To_Coord with
+	// the zero coordinate; speed 0 when the path is empty), its position
+	// told (slot 99, 2); a dead, limbo or falling object stops there;
+	// otherwise without a destination, or with the destination's cell that
+	// of where the object goes (slot 19) within two levels, it stops for
+	// good (no destination, speed 0, Stop_Moving, not really moving); put
+	// down. Farther, under EMP (slot 223) it is not really moving;
+	// otherwise at full speed, not waiting, turned at once toward the cell,
+	// it steps its current speed (slot 334) along that facing (chopped x87
+	// sine and cosine): within its cell with IsOnMap clear meanwhile, into
+	// the next lifted and put down, a bridge entered four levels down or
+	// left noted (OnBridge), the veins there woken.
+	// Heading nowhere and nowhere to go: a speed above 0 set to 0. Without a
+	// path: nothing while the path delay runs (slot 338); else the delay
+	// restarted ([General] PathDelay) and a path asked for
+	// (FootClass::UpdatePathfinding): none found, not really moving; out of
+	// reach (slot 179) no destination; else slot 317, then close
+	// ([General] CloseEnough, not tethered) no destination, or a wait used
+	// up, or out of waits a scold (flagged at +0x68A) and the destination
+	// and target dropped when out of zone; stopped (speed 0, Stop_Moving).
+	// Found: ten waits, and slot 318 answering true ends the step.
+	// Step 8 goes into the tunnel under the object (its exit headed for,
+	// CurrentTunnelCoords the first face's cell, the height climbing evenly;
+	// no tunnel: no path, stopped, no destination). Any other step asks the
+	// cell a cell ahead (slot 107, the cell level, alt): free, the spot
+	// there is headed for (refused: speed 0), really moving, turned toward
+	// it, full speed. Otherwise not really moving, slot 338 told, and: 6
+	// retries (the path again, no delay, once more without retry), or stops
+	// for good when close (CloseEnough, no radio link, two levels, not in a
+	// tunnel), or scatters the cell (the bridge's content more than two
+	// levels from it); 2 starts the blockage wait and, the path delay over,
+	// asks for a path (mode 2 once the wait is over, else 1); 3 opens the
+	// gate (ten waits); 1 reveals the cell, then as 7, which retries; 4 and
+	// 5 retry, or attack an enemy (or a wall) there, then stop with no path.
+	void Movement_AI(bool retry);
+	// (?) Makes `coord` the coordinate headed for. The occupation marked
+	// at HeadToCoord (or where the object stands) is lifted first; the
+	// zero coordinate heads nowhere. Otherwise the infantry sub-position
+	// the cell at `coord` gives (CellClass::FindInfantrySubposition, on
+	// the bridge's bits when the object is more than three levels over
+	// the ground of a bridge head; its own spot not refused when it goes
+	// into the unit, aircraft or building there on the Capture, Eaten,
+	// Enter, Area_Guard or Patrol mission, or when it is a slave going home
+	// to its master's cell), the cell's crate collected
+	// (CellClass::CollectCrate); refused, it heads nowhere unless it is in
+	// limbo, and a dead object answers false at once. The occupation is
+	// marked where it heads (true), or where it stands (false). Named by
+	// behavior.
 	bool Set_Head_To_Coord(CoordStruct const & coord);
 
 	// Slot 18: no destination; when no cell is headed for either, the

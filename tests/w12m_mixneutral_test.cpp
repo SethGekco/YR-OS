@@ -8,7 +8,10 @@
 // Expected values by hand from the disassembly. The archive constructor
 // (0x5B3C20, converted in wave 13a) opens two small enciphered archives
 // the test writes into the working directory; the public-key cipher
-// (0x632870, pending) is a handler that records the key it is asked with.
+// (0x632870, converted in wave 13b) runs for real, and its exponentiation
+// (0x5C8500, pending) is a handler that records the key's modulus, eight
+// times an archive (a 64-byte key in 8-byte blocks); the number setter
+// (0x5C6940, pending) is a handler too.
 #include "file/rawfileclass.h"
 #include "mix/mixfileclass.h"
 #include "runtime/pending.h"
@@ -116,26 +119,32 @@ void TestNeutral()
 	MixFileClass::ArchiveKey.BitPrecision = 64;
 	WriteArchive("NTRLMD.MIX");
 	WriteArchive("NEUTRAL.MIX");
-	std::vector<PKey const *> keys;
-	Pending::Handler decipher(0x632870, [&keys](PKey const * key, void const *, int length, void * dest) {
-		keys.push_back(key);
-		std::memset(dest, 0, 56);
-		return length == 64 ? 56 : 0;
+	std::vector<unsigned int const *> keys;
+	Pending::Handler set(0x5C6940, [](unsigned int * number, unsigned int value, int precision) {
+		std::memset(number, 0, static_cast<std::size_t>(precision) * 4);
+		number[0] = value;
 	});
+	Pending::Handler decipher(0x5C8500, [&keys](unsigned int * answer, unsigned int const *, unsigned int const *,
+		unsigned int const * modulus, int) {
+		keys.push_back(modulus);
+		std::memset(answer, 0, 0x100);
+		return 0;
+	});
+	unsigned int const * const archiveKey = reinterpret_cast<unsigned int const *>(MixFileClass::ArchiveKey.Modulus);
 	// Load: the old ones go, NTRLMD.MIX then NEUTRAL.MIX are opened with
 	// the public key.
 	MixFileClass::NeutralMD = new MixFileClass;
 	MixFileClass::MIXes.AddTail(MixFileClass::NeutralMD);
 	Check("load: answers true", MixFileClass::LoadNeutral());
-	Check("load: two opened, with the key", keys.size() == 2 && keys[0] == &MixFileClass::ArchiveKey
-		&& keys[1] == &MixFileClass::ArchiveKey);
+	Check("load: two opened, with the key", keys.size() == 16 && keys[0] == archiveKey
+		&& keys[8] == archiveKey && keys[15] == archiveKey);
 	Check("load: the names", std::strcmp(NameOf(MixFileClass::NeutralMD), "NTRLMD.MIX") == 0
 		&& std::strcmp(NameOf(MixFileClass::Neutral), "NEUTRAL.MIX") == 0);
 	// The old archive closed (its block may be the new one's): two listed.
 	Check("load: the old archive closed, NTRLMD.MIX first", Listed() == 2
 		&& MixFileClass::MIXes.First() == MixFileClass::NeutralMD && MixFileClass::MIXes.Last() == MixFileClass::Neutral);
 	// Loaded again: both closed first, two new ones.
-	Check("load again", MixFileClass::LoadNeutral() && keys.size() == 4 && Listed() == 2
+	Check("load again", MixFileClass::LoadNeutral() && keys.size() == 32 && Listed() == 2
 		&& MixFileClass::MIXes.First() == MixFileClass::NeutralMD);
 	MixFileClass::ReleaseNeutral();
 	Check("released at the end", Listed() == 0);
@@ -144,7 +153,7 @@ void TestNeutral()
 	RemoveArchive("NTRLMD.MIX");
 	RemoveArchive("NEUTRAL.MIX");
 	Check("load without the files: still true", MixFileClass::LoadNeutral() && MixFileClass::NeutralMD != nullptr
-		&& MixFileClass::Neutral != nullptr && Listed() == 0 && keys.size() == 4);
+		&& MixFileClass::Neutral != nullptr && Listed() == 0 && keys.size() == 32);
 	MixFileClass::ReleaseNeutral();
 }
 

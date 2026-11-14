@@ -146,9 +146,31 @@ public:
 	// Slot 73 (+0x124): the Unit vtable holds FootClass's body (0x4D3780),
 	// inherited.
 
-	// Slot 101 (+0x194). Pure: UnitClass's body (0x737430, 1,826 bytes) is
-	// not converted.
-	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override = 0;
+	// Slot 101 (+0x194): a transport's and a harvester's radio. Unlinking
+	// sends a vehicle on Return to Guard (then FootClass's body, answer
+	// positive). NotifyBeginLoad stops it (no destination, no target,
+	// Sleep, no path) and, unless it is tethered to a first link, asks
+	// `from` for a link and the first link for a tether. RequestLoading
+	// (14): refused under Move while moving or headed somewhere, or when
+	// `from` (not the first link already) does not fit (Passengers,
+	// SizeLimit), else linked; without a destination a passenger in
+	// another movement zone, or a vehicle on water, is driven to and the
+	// answer is 14; a transport with room then tells a passenger that does
+	// not move (QueryMoving) to come (RequestMoveTo with itself as data,
+	// unlinking on refusal) and answers positive; otherwise FootClass's
+	// answer. QueryCanEnter: no answer (0) for a non-transport, no one, a
+	// stranger, a vehicle in the air or over a building, or a passenger
+	// mind-controlled, eaten by a parasite or controlling minds; then
+	// positive when it fits, negative when not. RequestCompleteEnter (21):
+	// a full transport closes its door; answers 5 (YRpp unknown_5).
+	// RequestDockRefinery: FootClass's body, then a turn to face 0x4000 or,
+	// standing still and tethered to a building while entering, tells it
+	// the vehicle is in (21); positive. NotifyLeave: an unloading harvester
+	// or weeder scatters and goes back to Harvest. QueryCanTote (36): no
+	// answer in the air; refused at a bridgehead destination it will not
+	// be on, under Unload, tethered or in a tunnel; else positive. Anything
+	// else: FootClass's body.
+	RadioCommand ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data) override;
 
 	// Slot 34 (+0x88): mov eax, [ecx+0x6C4].
 	ObjectTypeClass * GetType() const override;
@@ -160,9 +182,23 @@ public:
 	// Nothing for anything else, an undisguised unit among it.
 	void DisguiseAs(AbstractClass * target) override;
 
+	// Slot 342 (+0x558), YRpp DrawAsSHP: a vehicle drawn from its shape
+	// (GetImage, slot 27). The frame: the body's facing as one of eight
+	// (types with 8 Facings, not disguised; 0 otherwise) picks the firing
+	// frames while firing, the death frames while dying, the standing or
+	// walking frames when still, the walking frame of WalkedFramesSoFar
+	// when moving or idling. Without a Turret the frame is drawn at
+	// `location` (depth -16 at a bridge head of a TooBigToFitUnderBridge
+	// unit with no bridge tile behind). With one: the shadow half of the
+	// frames on DSurface::Temp, then body, turret (SecondaryFacing's 32
+	// frames after the walking ones) and a BarrelVoxel (turned, pitched
+	// for an Inviso weapon, recoiled; before or after the turret by
+	// facing) composed on TerrainPaletteSurface, which DrawObject (slot
+	// 343) then copies to `location`.
+	virtual void DrawAsSHP(Point2D location, RectangleStruct bounds, int brightness, int tint);
+
 	// Slot 343 (+0x55C), YRpp DrawObject (the last of UnitClass's three
-	// own slots; 341 and 342, DrawAsVXL and DrawAsSHP, are its callers and
-	// are not declared): copies TerrainPaletteArea of DSurface::Temp to
+	// own slots; 341 DrawAsVXL, a caller, is not declared): copies TerrainPaletteArea of DSurface::Temp to
 	// `location` less 128 pixels each way on `surface`, clipped by
 	// `bounds`, through the owner's colour scheme. No tint over a shrouded
 	// cell. Flags 0x2800, 0x2802 Indistinct, 0x2804 Darken or Shadowy,
@@ -259,12 +295,71 @@ public:
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
 
-	// Slot 245 (+0x3D4). Pure: UnitClass's body (0x7463A0) is not
-	// converted.
-	bool SetOwningHouse(HouseClass * house, bool announce) override = 0;
+	// Slot 245 (+0x3D4): nothing (false) for the house the vehicle has
+	// already. Otherwise its own IsFollowerCar is cleared (a quirk), the
+	// car behind it (FollowerCar) changes sides too and is linked up again
+	// (FollowerCar, its IsFollowerCar set), then FootClass's body, always
+	// announcing (`announce` is not passed on).
+	bool SetOwningHouse(HouseClass * house, bool announce) override;
 
-	// Slot 310 (+0x4D8). Pure: 0x7464E0 (vtable-only) is not written.
-	void RemoveGunner(FootClass * gunner) override = 0;
+	// Slots 309 and 310 (+0x4D4, +0x4D8), an IFV's gunner coming in and
+	// going out. ReceiveGunner: the gunner's temporal weapon at work
+	// (TemporalImUsing) becomes the vehicle's (its Owner the vehicle,
+	// weapon slot 7); when the gunner's RearmTimer was running the
+	// vehicle's burst count goes up and its RearmTimer starts over its
+	// ROF (slot 198) of weapon 7; then the weapon slot is the gunner
+	// type's IFVMode. RemoveGunner: with a gunner and a temporal weapon at
+	// work it goes back to the gunner (its Owner the gunner, and it lets
+	// go of a target it still holds); when the vehicle's RearmTimer was
+	// running the gunner's burst count goes up and its RearmTimer starts
+	// over its ROF of weapon 0; then weapon slot 0.
+	void ReceiveGunner(FootClass * gunner) override;
+	void RemoveGunner(FootClass * gunner) override;
+
+	// Slot 50 (+0xC8): as InfantryClass's: disguised (slot 49), the owner
+	// not allied with `house`, no disguise sensor of `house` over the
+	// cell, and the house shown (DisguisedAsHouse) none, `house` itself or
+	// one `house` is allied with.
+	bool IsDisguisedAs(HouseClass * house) const override;
+
+	// Slot 132 (+0x210): a jump to FootClass's body.
+	int Mission_Attack() override;
+
+	// Slot 139 (+0x22C), Mission_Move: not harvesting. A vehicle neither
+	// deployed, deploying nor undeploying restarts its door transition
+	// (UnloadTimer, over the type's DeployTime) unless it is at rest, then
+	// FootClass's body; any other queues Guard and answers 1.
+	int Mission_Move() override;
+
+	// Slot 147 (+0x24C), Mission_Repair: not harvesting. The nearest
+	// repair bay ([General] RepairBay, slot 330 with 0, 0) is asked for a
+	// link (slot 158, RequestLink); accepted, Enter is queued and the
+	// answer is 1. Without a bay, one found with 0, 1 sends the vehicle
+	// idle (slot 289, false, true). Otherwise the answer is Rate x 900.
+	int Mission_Repair() override;
+
+	// Slot 333 (+0x534), YRpp's name: a crusher (type or ability 17)
+	// entering `cell` (on its bridge at a bridgehead when the vehicle is
+	// on a bridge or four levels above it). Warned only, the soldiers
+	// there scatter. Otherwise every object there it may crush, not an
+	// ally's (unless this is a train), less than 0x80 leptons away and not
+	// falling, is crushed (its CrushSound at the vehicle, Destroy,
+	// RegisterDestruction, Mark Up, Limbo, UnInit), except a hijacker
+	// heading into this vehicle, which takes it over. After a crush the
+	// vehicle uncloaks, and one that crushed a vehicle rocks forward
+	// (-0.05 a frame) from rest. The answer register is not set (false
+	// here).
+	bool TryCrushCell(CellStruct const & cell, bool warn) override;
+
+	// Slot 174 (+0x2B8): a jump to TechnoClass's body.
+	int GetPipFillLevel() const override;
+
+	// Slot 241 (+0x3C4): nothing for a DeployToFire type of a human
+	// player. Unless `threat` names one of the kinds 0x1B978 covers, the
+	// weapons' allowed threats are added (the current turret's weapon for
+	// a multi-turret type that is not Gattling, else weapon slots 0 and
+	// 1); then FootClass's search.
+	AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy) override;
 
 	// Gives the unit the flag of house `index` (capture the flag): false
 	// when `index` is -1 or the unit already carries one. FlagRemove takes
@@ -314,6 +409,10 @@ public:
 	// for an Explodes type with ammunition) and one of its DestroyAnim
 	// animations at the unit's location.
 	void Explode();
+
+	// ObjectClass slot 92 (+0x170): the death blast (Explode), then
+	// TechnoClass's (the capture manager lets go).
+	void Destroy() override;
 
 	// Whether a full path search is worth it between two cells: true for a
 	// unit below the ground, cells in different zones, cells 12 or more
@@ -422,6 +521,12 @@ public:
 	// 0x7473E0, freed with the scenario); null until then. Named by
 	// behavior.
 	static LightConvertClass * TerrainPaletteConvert; // 0xB1D140
+
+	// (?) The 256 x 256 surface a turreted SHP vehicle is composed on
+	// (DrawAsSHP) before DrawObject copies it to the screen: made by
+	// 0x7473E0 (not converted) with TerrainPaletteConvert; null until
+	// then. Named by behavior. Defined in unit/unitdrawshp.cpp.
+	static Surface * TerrainPaletteSurface; // 0xB1D13C
 
 	// (?) The screen area the pictures of TerrainPalette vehicles cover:
 	// each one drawn (TechnoClass::DrawObject) grows it by its frame's

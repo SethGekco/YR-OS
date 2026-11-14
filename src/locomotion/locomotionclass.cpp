@@ -173,6 +173,8 @@ long LocomotionClass::TryPiggyback(IPiggyback ** piggy, LocomotionClass ** locom
 }
 
 // gamemd 0x45A170 LocomotionClass::AddRef1(LocomotionClass**)
+// gamemd 0x6CE270 LocomotionClass::AddRef2(LocomotionClass**)
+// (The executable has the body twice, for two holder types.)
 void LocomotionClass::AddRef1(LocomotionClass ** locomotor)
 {
 	if (*locomotor != nullptr) {

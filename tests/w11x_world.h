@@ -162,7 +162,15 @@ struct Seams
 		On(0x4F4480, [](MapClass * self) { Note(0x4F4480u, self); });
 		// The radar's pictures, made anew by RadarClass::sub_655990
 		// (converted, wave 12a) for ResizePlayerView.
-		On(0x654650, [](RadarClass * self) { Note(0x654650u, self); });
+		// (RadarClass::sub_654650, 0x654650, is converted since wave 13b;
+		// the picture maker it calls is noted and makes a 4 x 4 picture,
+		// the foundation layout after it is noted.)
+		On(0x6547C0, [](RadarClass * self, RectangleStruct * result, RectangleStruct *, RectangleStruct *, bool) {
+			Note(0x6547C0u, self);
+			self->unknown_1220 = new BSurface(4, 4);
+			return result;
+		});
+		On(0x6563B0, [](RadarClass * self) { Note(0x6563B0u, self); });
 		// The message pump the input manager's DoSomething (0x54F720,
 		// converted in wave 12b) runs twice.
 		On(0x5D4D50, []() { Note(0x5D4D50u); });
@@ -174,9 +182,12 @@ struct Seams
 		// map's Activate of SidebarClass::AddCameo. (The base plan of
 		// HouseClass::RestartBaseAtConYard, 0x5054B0, is converted since
 		// wave 12b; the tests read the plan.)
-		On(0x6D04F0, [](TabClass * self, int control) {
-			Note(0x6D04F0u, self, control);
-			return true;
+		// (TabClass::Activate, 0x6D04F0, is converted since wave 13b; the
+		// SidebarClass part it calls first is noted and answers "nothing
+		// changed", which leaves the command bar alone.)
+		On(0x6A7D70, [](SidebarClass * self, int control) {
+			Note(0x6A7D70u, self, control);
+			return false;
 		});
 		// (TacticalClass::JumpToPlayerBase's call while a building is being
 		// placed, DisplayClass::SetCursorPos 0x4A91B0, is converted since
@@ -190,8 +201,9 @@ struct Seams
 			Note(0x65EC30u, type, waypoint);
 			return answers.TeamArrives;
 		});
-		// movies
-		On(0x72DDB0, []() { Note(0x72DDB0u); });
+		// movies (OwnerDraw::LoadFrame, 0x72DDB0, is converted since wave
+		// 13b; a test that plays a movie sets OwnerDraw::FrameLoaded so the
+		// loader leaves the frame alone)
 		// The display mode set by ScenarioClass::ToggleDisplayMode (0x6842F0,
 		// converted in wave 12b) around the movie: the size asked for (the
 		// window is left as it was, so a handler run twice leaves the same

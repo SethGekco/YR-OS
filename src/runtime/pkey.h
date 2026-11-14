@@ -27,5 +27,9 @@ public:
 	unsigned char Modulus[0x100];  // +0x000 (?)
 	unsigned char Exponent[0x100]; // +0x100 (?)
 	int BitPrecision;              // +0x200 (?)
+
+	// 0xA8F8F8 (?): the exponentiation's (0x5C8500) answer of the last
+	// block either way; written by Encrypt and Decrypt only, read nowhere.
+	static int ExponentAnswer;
 };
 static_assert(sizeof(PKey) == 0x204);

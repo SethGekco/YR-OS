@@ -78,6 +78,14 @@ void ReleaseFrameShapes();
 // behavior.
 void ReleaseFramePalettes();
 
+// (?) Loads the frame once (nothing when FrameLoaded is set): the neutral
+// mix archives (MixFileClass::LoadNeutral), the ten shapes through
+// FileSystem::LoadWholeFileEx (each with its allocated flag), the three
+// palettes through ConvertClass::CreateFromFile, then the layout for the
+// render size (RenderWidth x RenderHeight). Named by behavior
+// (TActionClass::PlayMovie calls it before a movie).
+void LoadFrame();
+
 // (?) Unloads a loaded frame: its shapes, its palettes, its rectangles,
 // then the neutral mix archives (MixFileClass::ReleaseNeutral). Named by
 // behavior (TActionClass::PlayMovie calls it after a movie).
@@ -187,6 +195,29 @@ int PrintTextFixedLength(unsigned color, BitFont * font, RectangleStruct * rect,
 // colours' average.
 void DrawBeveledBorder(Surface * surface, RectangleStruct * rect, int thickness, int color);
 
+// (?) A line from `start` to `end` on `surface` (a __fastcall: `surface`
+// in ECX, `start` in EDX), not clipped: drawn from its left end (`start`
+// when both are in one column), the surface locked there (slot 23; false
+// when it cannot be). On a surface of one byte a pixel the colour's low
+// byte is written; on any other `color` (its low word, a pixel) is blended
+// into each pixel at `alpha` (its low byte) out of 255, BlendAlpha and
+// BlendInverse set for each. A level or upright line covers both ends; any
+// other is stepped Bresenham-style along its longer axis and stops one
+// pixel short of the right end (a run as long as that axis). True once
+// drawn (the surface unlocked, slot 24). Named by behavior.
+bool DrawBlendedLine(Surface * surface, Point2D const * start, Point2D const * end, unsigned color, int alpha);
+
+// (?) A bevel `thickness` pixels wide just inside `rect` on `surface` (a
+// __fastcall: `surface` in ECX, `rect` in EDX), ring by ring from the
+// outside in, each ring four DrawBlendedLine lines: the top (to two short
+// of the right edge), the bottom (to the right edge), the left (from one
+// below the top) and the right (from the top to two above the bottom), in
+// that order. Raised: the top and left white (0xFFFF), the bottom and
+// right black; otherwise the other way round. Each side has its own
+// alpha. Named by behavior.
+void DrawBlendedBevel(Surface * surface, RectangleStruct const * rect, bool raised, int thickness, int leftAlpha,
+	int topAlpha, int rightAlpha, int bottomAlpha);
+
 } // namespace OwnerDraw
 
 // Sets OwnerDraw's channel masks from the Drawing shifts: each mask is
@@ -222,6 +253,12 @@ struct OwnerDrawDialogElement
 	OwnerDrawDialogElement(OwnerDrawDialogElement const &) = delete;
 	OwnerDrawDialogElement & operator=(OwnerDrawDialogElement const &) = delete;
 
+	// YRpp TooltipVariant (+0xC0): which of its tooltips a control with
+	// several gives. Kept in the bytes of Unknown_094 (it lies inside
+	// them), read and written as the int there.
+	int TooltipVariant() const;
+	void SetTooltipVariant(int variant);
+
 	unsigned char Unknown_000[0x28] = {};     // +0x00
 	WideChar * TextBuffer = nullptr;          // +0x28  operator new
 	int HasText = 0;                          // +0x2C
@@ -238,5 +275,39 @@ struct OwnerDrawDialogElement
 	int DialogID = 0;                         // +0x6C
 	unsigned char Unknown_070[0x20] = {};     // +0x70
 	int StaticSoundIndex = 0;                 // +0x90
-	unsigned char Unknown_094[0x16C] = {};    // +0x94
+	unsigned char Unknown_094[0x16C] = {};    // +0x94  (TooltipVariant at +0xC0)
 };
+
+#include "runtime/dictionary.h"
+
+namespace OwnerDraw {
+
+// YRpp OwnerDraw::Dialogs: what the owner-drawn dialogs keep for each
+// window, keyed by its HWND. Its start-up constructor (0x600A50: 32
+// buckets and the hash function 0x600660) is not converted: empty here
+// until it is (tests fill it).
+extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
+
+// The string table label of the tooltip of control `control` (its id from
+// GetDlgCtrlID) on dialog `dialog` (its DialogID from Dialogs, 0 when the
+// dialog is not there): null for a control without an id (0 or -1) and
+// for a pair the game has no tooltip for. A __fastcall (`dialog` in ECX,
+// `control` in EDX). Five pairs depend on more: the exit confirmation's
+// (dialog 0xB6) two buttons on the control's own TooltipVariant (0x6C9:
+// 3 leave-ex, 2 leave, otherwise STT:Empty; 0x712: 4 observe, 5 restart,
+// otherwise STT:Empty; a control not in Dialogs STT:Empty), two lobby
+// buttons (0xBB's 0x6CD, 0x113's 0x62D) on Game::ObserverMode (observe or
+// join) and 0x117's 0x5C0 on an internet game (SessionClass GameMode 4)
+// whose unknown_0C is 3 (WOL:WDTMatchBack, otherwise STT:WOLMatchCancel).
+char const * GetTooltipStringLabel(void * dialog, void * control);
+
+} // namespace OwnerDraw
+
+namespace Game {
+
+// Stand-in, MERGE: YRpp Game::ObserverMode (a bool there; the code reads
+// the dword), set while the player only watches. Declared here until the
+// game globals declare it; zero until the lobby code sets it.
+extern int ObserverMode; // 0xAC10C8
+
+} // namespace Game

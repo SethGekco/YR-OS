@@ -45,6 +45,12 @@ public:
 	// in ECX. Named by behavior.
 	static int FindBehavesLike(char const * name);
 
+	// The type named `name` (case-insensitive) from Array, made with the
+	// INI constructor (0x310 bytes) when there is none; null for "<none>"
+	// or "none" (either case) and a failed allocation. YRpp's
+	// FindOrAllocate; a __fastcall static with the name in ECX.
+	static ParticleSystemTypeClass * FindOrAllocate(char const * name);
+
 	// Slot 3 (+0x0C), IPersist: the class id
 	// {703E044A-0FB1-11D2-8172-006008055BB5}; E_POINTER without `id`.
 	long GetClassID(ClassID * id) const override;

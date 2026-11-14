@@ -60,10 +60,13 @@ public:
 	static char const * const ButtonNames[ButtonCount];
 
 	// (?) The 25 button objects at 0xB0C1C0 (0x60 bytes each) and, at
-	// 0xB0CB78, the slot each command button index maps to. Named by
+	// 0xB0CB78, the slot each command button index maps to: 25 words
+	// (0xB0CB78 to 0xB0CBDC, the extent TabClass::Activate walks), of
+	// which FindIndex's indices use the first ButtonCount. Named by
 	// behavior; YRpp names only the two functions over them.
+	static int const SlotCount = 25;
 	static ShapeButtonClass Buttons[25];
-	static int ButtonSlots[ButtonCount];
+	static int ButtonSlots[SlotCount];
 
 	// The index of `name` in ButtonNames (exact match), -1 when absent.
 	static int FindIndex(char const * name);

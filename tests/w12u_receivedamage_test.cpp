@@ -8,13 +8,16 @@
 // 125), Reveal (slot 63), QueueMission (slot 122), IsArmed (slot 171) and
 // fire error (slot 239) the test answers or records; ObjectClass's
 // converted body (0x5F5390) takes the health. The death weapon's bullet
-// comes from a registered COM class and its detonation (0x4690B0) and an
-// attached bomb's (0x438720) are answered through their seams. The world
-// is the 16 x 16 one of wave 10a.
+// comes from a registered COM class and its detonation (0x4690B0) is
+// answered through its seam; an attached bomb's detonation (0x438720,
+// real since wave 13b) is a real bomb stuck on a carrier in limbo, so
+// going off only disarms it and frees the carrier. The world is the 16 x
+// 16 one of wave 10a.
 #include "w10a_world.h"
 
 #include "building/buildingclass.h"
 #include "buildingtype/buildingtypeclass.h"
+#include "bomb/bombclass.h"
 #include "bullet/bulletclass.h"
 #include "bullettype/bullettypeclass.h"
 #include "house/houseclass.h"
@@ -37,7 +40,6 @@
 
 using namespace W10a;
 
-class BombClass;
 
 namespace {
 
@@ -399,21 +401,31 @@ struct Seams
 			  ++Detonations;
 			  Detonated = bullet;
 			  At = *coords;
-		  }),
-		  Bomb(0x438720, [this](BombClass * bomb) {
-			  ++Bombs;
-			  LastBomb = bomb;
 		  })
 	{
 	}
 	int Detonations = 0;
 	BulletClass * Detonated = nullptr;
 	CoordStruct At{};
-	int Bombs = 0;
-	BombClass * LastBomb = nullptr;
 	Pending::Handler Detonate;
-	Pending::Handler Bomb;
 };
+
+// A live bomb stuck on `carrier`, an object in limbo: going off
+// (0x438720) disarms it (Harmless, no target) and takes it off the
+// carrier without damaging anything.
+void Arm(BombClass & bomb, FakeUnit & carrier)
+{
+	carrier.InLimbo = true;
+	carrier.AttachedBomb = &bomb;
+	carrier.BombVisible = true;
+	bomb.Target = &carrier;
+	bomb.Harmless = false;
+}
+
+bool WentOff(BombClass const & bomb, FakeUnit const & carrier)
+{
+	return bomb.Harmless && bomb.Target == nullptr && carrier.AttachedBomb == nullptr && !carrier.BombVisible;
+}
 
 ClassID const BulletClassId{0x0E272DC9, 0x9C0F, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
 FakeBullet * nextBullet = nullptr;
@@ -446,8 +458,10 @@ void TestDeath()
 	FakeInfantry rider;
 	rider.Owner = &fx->me;
 	victim.Passengers.AddPassenger(&rider);
-	int bombStandIn = 0;
-	victim.AttachedBomb = reinterpret_cast<BombClass *>(&bombStandIn);
+	BombClass bomb;
+	FakeUnit carrier;
+	Arm(bomb, carrier);
+	victim.AttachedBomb = &bomb;
 	FakeBullet bullet;
 	bullet.RefCount = 2;
 	nextBullet = &bullet;
@@ -465,16 +479,21 @@ void TestDeath()
 		&& bullet.WeaponType == boom);
 	Check("death weapon: limboed, detonated at the victim, released", bullet.Limbos == 1 && seams.Detonations == 1
 		&& seams.Detonated == &bullet && Same(seams.At, victim.Location) && bullet.RefCount == 1);
-	Check("death: the bomb goes off", seams.Bombs == 1 && seams.LastBomb == victim.AttachedBomb);
+	Check("death: the bomb goes off", WentOff(bomb, carrier));
+	victim.AttachedBomb = nullptr; // the bomb goes before the victim
 
 	// Not exploding: no death weapon; the bomb all the same.
 	fx->tank->Explodes = false;
 	Tank quiet;
 	Ready(quiet, 30);
-	quiet.AttachedBomb = reinterpret_cast<BombClass *>(&bombStandIn);
+	BombClass second;
+	FakeUnit secondCarrier;
+	Arm(second, secondCarrier);
+	quiet.AttachedBomb = &second;
 	damage = 50;
 	Hit(quiet, damage, true);
-	Check("death: no Explodes, no weapon", bulletsMade == 1 && seams.Detonations == 1 && seams.Bombs == 2);
+	Check("death: no Explodes, no weapon", bulletsMade == 1 && seams.Detonations == 1 && WentOff(second, secondCarrier));
+	quiet.AttachedBomb = nullptr;
 
 	// A suicide weapon in hand explodes as well; the death weapon then is
 	// the type's (here the weapon itself when the type has none: the
@@ -492,7 +511,7 @@ void TestDeath()
 	damage = 50;
 	Hit(bomber, damage, true);
 	Check("death: a suicide weapon", bulletsMade == 2 && bullet.Health == 30 && bullet.WeaponType == charge
-		&& seams.Detonations == 2 && seams.Bombs == 2);
+		&& seams.Detonations == 2);
 	fx->tank->Weapon[0].WeaponType = nullptr;
 
 	// FireDeathWeapon alone: no weapon of its own, the rules' one with

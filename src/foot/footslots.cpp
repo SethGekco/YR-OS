@@ -1,11 +1,65 @@
 #include "foot/footclass.h"
 
+#include "audio/vocclass.h"
 #include "audio/voxclass.h"
+#include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
+#include "capture/capturemanagerclass.h"
+#include "cell/cellclass.h"
+#include "game/globals.h"
 #include "house/houseclass.h"
 #include "locomotion/locomotionclass.h"
+#include "map/mapclass.h"
+#include "mission/missioncontrolclass.h"
+#include "parasite/parasiteclass.h"
+#include "particle/particlesystemclass.h"
 #include "pending/seams_lower.h"
+#include "platform/com.h"
 #include "radar/radareventclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "runtime/vectorclass.h"
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
 #include "types/technotypeclass.h"
+#include "types/warheadtypeclass.h"
+
+namespace {
+
+// ForceCreate's way back: the objects taken off go back where they stood
+// (their own Location, copied first, facing north), the last taken first;
+// one that cannot be put back is removed (UnInit, slot 62).
+void PutBack(DynamicVectorClass<ObjectClass *> const & taken)
+{
+	for (int i = taken.Count - 1; i >= 0; --i) {
+		ObjectClass * const object = taken.Items[i];
+		CoordStruct const where = object->Location; // +0x9C
+		if (!object->Unlimbo(where, DirType::North)) { // slot 54
+			object->UnInit();
+		}
+	}
+}
+
+// MERGE: RulesClass::BlockagePathDelay (+0x1768, an int in frames; YRpp's
+// name, the int after PathDelay) is not declared yet. Until it is, the
+// value the constructor leaves (0x665650 does not set it: 0) is used.
+template<class Rules>
+int BlockagePathDelayOf(Rules const * rules)
+{
+	if constexpr (requires { rules->BlockagePathDelay; }) {
+		return rules->BlockagePathDelay;
+	} else {
+		(void)rules;
+		return 0;
+	}
+}
+
+// The hover locomotor's class id, {4A582742-9839-11D1-B709-00A024DDAFD1}
+// (0x7E9A40).
+ClassID const HoverLocomotorID{0x4A582742u, 0x9839, 0x11D1, {0xB7, 0x09, 0x00, 0xA0, 0x24, 0xDD, 0xAF, 0xD1}};
+
+} // namespace
 
 // gamemd 0x41C090 FootClass::Draw_A_SHP(SHPStruct *, int, Point2D *, RectangleStruct *, DWORD, DWORD, DWORD, ZGradient, DWORD, int, DWORD, DWORD, DWORD, DWORD, DWORD, DWORD)
 void FootClass::Draw_A_SHP(SHPStruct * shape, int frame, Point2D const * location, RectangleStruct const * bounds,
@@ -63,4 +117,538 @@ void FootClass::Destroyed(ObjectClass * killer)
 	if (RadarEventClass::Create(7, *at)) { // 0x65FA70; YRpp RadarEventType::UnitLost
 		VoxClass::Play("EVA_UnitLost", -1, -1); // 0x822620; 0x752700
 	}
+}
+
+// gamemd 0x4D94B0 FootClass::SetDestination(AbstractClass *, bool)
+void FootClass::SetDestination(AbstractClass * destination, bool unknown)
+{
+	(void)unknown;
+	unknown_5A0 = nullptr; // +0x5A0
+	if (destination != nullptr
+		&& (IsAttackedByLocomotor || InOpenToppedTransport || BunkerLinkedItem != nullptr)) { // +0x6AD, +0x82, +0x2E4
+		return;
+	}
+	if (LocomotorTarget != nullptr && destination != nullptr) { // +0x2AC
+		ReleaseLocomotor(true); // 0x70FEE0
+	}
+	Destination = destination; // +0x5A4
+	if (destination == nullptr && IsAttackedByLocomotor && LocomotorSource != nullptr) { // +0x2B0
+		LocomotorSource->LocomotorTarget = nullptr;
+		LocomotorSource = nullptr;
+		IsLetGoByLocomotor = true; // +0x6AE
+	}
+
+	if (Destination != nullptr) {
+		if (FireParticleSystem != nullptr) { // +0x304
+			FireParticleSystem->UnInit(); // slot 62
+			FireParticleSystem = nullptr;
+		}
+		// The executable asks the locomotor for IPersist (0x45AEA0) and
+		// its class id (slot 3), releasing the interface at the end; here
+		// the id is asked of the locomotor itself.
+		if (Locomotor != nullptr) { // +0x674
+			ClassID id{};
+			Locomotor->GetClassID(&id);
+			if (Platform_SameId(id, HoverLocomotorID) && PathDelayTimer.GetTimeLeft() == 0) { // 0x7E9A40; +0x640
+				// The clock word gets whatever the stack held. The restart at
+				// the end overwrites all of it: only Move_To below sees it.
+				PathDelayTimer.Start(1);
+			}
+		}
+		if (unknown_bool_6AC) { // +0x6AC
+			unknown_bool_6AC = false;
+		} else {
+			CoordStruct to;
+			Destination->GetDestination(&to, this); // slot 19
+			if (Locomotor != nullptr) {
+				Locomotor->Move_To(to); // ILocomotion slot 17
+			}
+		}
+	} else if (WhatAmI() != AbstractType::Aircraft // slot 11
+		|| (CurrentMission != Mission::Attack && QueuedMission != Mission::Attack) || Target == nullptr) { // +0xAC, +0xB4; +0x2B4
+		if (Locomotor != nullptr) {
+			Locomotor->Stop_Moving(); // ILocomotion slot 18
+		}
+		Destination = destination;
+	}
+
+	IsWaitingBlockagePath = false; // +0x6B7
+	BlockagePathTimer.Start(BlockagePathDelayOf(RulesClass::Instance)); // +0x668; +0x1768
+	PathDelayTimer.Start(0); // +0x640
+}
+
+// gamemd 0x4DF510 FootClass::ForceCreate(CoordStruct &, unsigned int)
+bool FootClass::ForceCreate(CoordStruct & coord, unsigned facing)
+{
+	// The cell of the position, each coordinate divided by 256 toward zero.
+	CellStruct const at{static_cast<short>((coord.X + ((coord.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((coord.Y + ((coord.Y >> 31) & 0xFF)) >> 8)};
+	CellClass * const cell = MapClass::Instance.GetCellAt(at); // 0x5657A0
+	DynamicVectorClass<ObjectClass *> taken; // 0x40BD00 with (0, 0), growing by 10
+
+	// The cell's first object again after each one leaves (Limbo takes it
+	// off the cell; one that stays would be asked about forever, as in the
+	// executable).
+	for (ObjectClass * object = cell->FirstObject; object != nullptr; object = cell->FirstObject) { // +0xE4
+		if ((object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0 // +0x14
+			|| object->WhatAmI() == AbstractType::Building) { // slot 11
+			PutBack(taken);
+			return false;
+		}
+		// (AddItem inlined; an object it cannot hold is still taken off
+		// and not put back.)
+		taken.AddItem(object);
+		object->Limbo(); // slot 53
+	}
+
+	if (!Unlimbo(coord, static_cast<DirType>(facing))) { // slot 54
+		UnInit(); // slot 62
+		PutBack(taken);
+		return false;
+	}
+
+	for (int i = taken.Count - 1; i >= 0; --i) {
+		ObjectClass * const object = taken.Items[i];
+		CellStruct own;
+		object->GetMapCoords(&own); // slot 110
+		CellStruct const anywhere{0, 0};
+		CellStruct found;
+		MapClass::Instance.NearByLocation(found, own, object->GetTechnoType()->SpeedType, -1, MovementZone::Normal, false,
+			1, 1, false, false, false, true, anywhere, false, false); // 0x56DC20; slot 33, +0x67C
+		CoordStruct where;
+		MapClass::Instance.GetCellAt(found)->GetCoords(&where); // slot 18
+		if (!object->Unlimbo(where, DirType::North)) {
+			object->UnInit();
+		}
+	}
+	return true;
+}
+
+// gamemd 0x4D9720 FootClass::Disappear(bool)
+void FootClass::Disappear(bool permanently)
+{
+	if (permanently) {
+		if (Team != nullptr && Unsorted::ScenarioInit == 0) { // +0x5D4; 0xA8E7AC
+			Team->LiberateMember(this, -1, false); // 0x6EA870
+		}
+		SendToFirstLink(RadioCommand::NotifyUnlink); // slot 157
+	} else {
+		TechnoClass * const link = GetNthLink(0); // 0x65AD30
+		if (link != nullptr && !Owner->IsAlliedWith(static_cast<ObjectClass const *>(link))) { // +0x21C; 0x4F9A90
+			SendToFirstLink(RadioCommand::NotifyUnlink);
+		}
+	}
+	ObjectClass::Disappear(permanently); // 0x5F5280
+}
+
+// gamemd 0x4DE5D0 FootClass::UnInit()
+void FootClass::UnInit()
+{
+	if (CaptureManager != nullptr) { // +0x2BC
+		CaptureManager->FreeAll(); // 0x472140
+	}
+	if (LocomotorTarget != nullptr) { // +0x2AC
+		ReleaseLocomotor(true); // 0x70FEE0
+	}
+	if (Team != nullptr) { // +0x5D4
+		Team->LiberateMember(this, -1, false); // 0x6EA870
+	}
+	ObjectClass::UnInit(); // 0x5F65F0
+}
+
+// gamemd 0x4D9920 FootClass::GreatestThreat(unsigned, CoordStruct *, bool)
+AbstractClass * FootClass::GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy)
+{
+	if (IsScanLimited) { // +0x688
+		// Only the low byte is masked in the original; the same bits.
+		threat = (threat & ~2u) | 1u;
+	}
+	AbstractClass * const found = TechnoClass::GreatestThreat(threat, coords, onlyTargetHouseEnemy); // 0x6F8DF0
+	if (IsScanLimited && found == nullptr) {
+		IsScanLimited = false;
+	}
+	return found;
+}
+
+// gamemd 0x4D7330 FootClass::ReceiveDamage(int *, int, WarheadTypeClass *, ObjectClass *, bool, bool, HouseClass *)
+DamageState FootClass::ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
+	bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
+{
+	// A sonic warhead shakes off a parasite; its owner loses its target.
+	if (warhead != nullptr && warhead->Sonic && ParasiteEatingMe != nullptr) { // +0x14B; +0x694
+		ParasiteEatingMe->ParasiteImUsing->ExitUnit(); // +0x69C; 0x62A4A0
+		// The original calls slot 242 of any attacker; only a techno has
+		// that slot, so another attacker is left alone here.
+		if (attacker != nullptr && (attacker->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) {
+			static_cast<TechnoClass *>(attacker)->SetTarget(nullptr); // slot 242
+		}
+	}
+	// A hit harder than the parasite's SuppressionThreshold (from anyone
+	// but the parasite) holds the parasite off for twice the damage less
+	// the threshold.
+	if (ParasiteEatingMe != nullptr && attacker != ParasiteEatingMe
+		&& *damage > ParasiteEatingMe->GetTechnoType()->SuppressionThreshold) { // slot 33, +0xD6C
+		int const threshold = ParasiteEatingMe->GetTechnoType()->SuppressionThreshold;
+		ParasiteEatingMe->ParasiteImUsing->SuppressionTimer.Start(*damage * 2 - threshold); // +0x2C
+	}
+	// Healing: 50 frames of suppression and the parasite leaves.
+	if (ParasiteEatingMe != nullptr && *damage < 0) {
+		ParasiteEatingMe->ParasiteImUsing->SuppressionTimer.Start(50);
+		ParasiteEatingMe->ParasiteImUsing->ExitUnit();
+	}
+	DamageState const result = TechnoClass::ReceiveDamage(damage, distance, warhead, attacker, ignoreDefenses,
+		preventPassengerEscape, attackingHouse); // 0x701900
+	if (result == DamageState::PostMortem) {
+		return result;
+	}
+	if (result != DamageState::Unaffected && Team != nullptr) { // +0x5D4
+		Team->TookDamage(this, result, attacker); // 0x6EB380
+		return result;
+	}
+	if (result != DamageState::NowDead && result != DamageState::Unaffected) {
+		// The team was ruled out above; the test is kept as the original
+		// makes it.
+		if (Team != nullptr && Team->Type->Whiner && !Owner->IsControlledByHuman()) { // +0x24, +0xAC; +0x21C; 0x50B730
+			if (attacker == nullptr) {
+				return result;
+			}
+			BaseIsAttacked(static_cast<TechnoClass *>(attacker)); // 0x708080
+		}
+		// A mission that takes no threats (and is not a zombie's) ends:
+		// idle.
+		if (attacker != nullptr && GetMissionControl()->NoThreat && !GetMissionControl()->Zombie) { // 0x5B3A00; +0x04, +0x05
+			EnterIdleMode(false, true); // slot 289
+		}
+	}
+	return result;
+}
+
+// gamemd 0x4DBED0 FootClass::SetOwningHouse(HouseClass *, bool)
+bool FootClass::SetOwningHouse(HouseClass * house, bool announce)
+{
+	// `announce` is not passed on: TechnoClass's body is always told to
+	// announce (quirk kept).
+	(void)announce;
+	// The sensors come off for the old owner and go back on for the new
+	// one (or the old, when the change was refused).
+	if (GetTechnoType()->SensorsSight != 0) { // slot 33, +0x5F0
+		CellStruct cell;
+		RemoveSensorsAt(*GetMapCoords(&cell)); // slot 110; slot 315
+	}
+	bool const changed = TechnoClass::SetOwningHouse(house, true); // 0x7014A0
+	if (changed) {
+		if (Owner->IsHumanPlayer && Team != nullptr) { // +0x21C, +0x1EC; +0x5D4
+			Team->LiberateMember(this, -1, false); // 0x6EA870
+		}
+		if (!IsInAir()) { // slot 21
+			CellStruct cell;
+			LastMapCoords = *GetMapCoords(&cell); // +0x55C
+		}
+	}
+	if (GetTechnoType()->SensorsSight != 0) {
+		CellStruct cell;
+		AddSensorsAt(*GetMapCoords(&cell)); // slot 314
+	}
+	return changed;
+}
+
+// gamemd 0x4DED70 FootClass::GetImage() const
+SHPStruct * FootClass::GetImage() const
+{
+	CoordStruct here;
+	GetCoords(&here); // slot 18
+	CellStruct const cell{static_cast<short>(here.X / 256), static_cast<short>(here.Y / 256)};
+	CellClass * const under = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	ObjectTypeClass * disguise = nullptr;
+	bool shown = false;
+	if (!Owner->IsAlliedWith(player) && IsDisguised() // +0x21C; 0x4F9A50; slot 49
+		&& !under->DisguiseSensors_InclHouse(player->ArrayIndex)) { // 0x4870F0; +0x30
+		disguise = GetDisguise(false); // slot 51
+		shown = true;
+	} else if (!IsClearlyVisibleTo(player)) { // slot 272
+		disguise = GetDisguise(true);
+		shown = true;
+	}
+	if (shown) {
+		// The original reads the disguise's Image (+0xA4) unchecked; only a
+		// disguised object gets here, and one without a disguise type
+		// shows its own image instead.
+		if (disguise != nullptr) {
+			return disguise->Image;
+		}
+	}
+	return ObjectClass::GetImage(); // 0x5F3E30
+}
+
+// gamemd 0x4DEAE0 FootClass::IronCurtain(int, HouseClass *, bool)
+void FootClass::IronCurtain(int duration, HouseClass * source, bool forceShield)
+{
+	if (GetTechnoType()->Organic) { // slot 33; +0xD97
+		int damage = GetTechnoType()->Strength; // +0xA0 (kept in the forceShield argument's slot)
+		ReceiveDamage(&damage, 0, RulesClass::Instance->C4Warhead, nullptr, false, false, nullptr); // slot 91; +0xFA8
+		return;
+	}
+	if (ParasiteEatingMe != nullptr) { // +0x694
+		ParasiteEatingMe->ParasiteImUsing->SuppressionTimer.Start(50); // +0x69C, +0x2C
+		ParasiteEatingMe->ParasiteImUsing->ExitUnit();                 // 0x62A4A0
+	}
+	ParalysisTimer.Start(0); // +0x6A0
+	TechnoClass::IronCurtain(duration, source, forceShield); // 0x70E2B0
+}
+
+// gamemd 0x4D9E70 FootClass::CanBeSold() const
+bool FootClass::CanBeSold() const
+{
+	AbstractType const kind = WhatAmI(); // slot 11
+	if ((kind == AbstractType::Unit || kind == AbstractType::Aircraft) && HasAnyLink()) { // 0x65AE30
+		TechnoClass * const link = const_cast<FootClass *>(this)->GetNthLink(0); // 0x65AD40
+		if (link != nullptr && link->WhatAmI() == AbstractType::Building
+			&& static_cast<BuildingClass *>(link)->Type->UnitRepair) { // +0x520, +0x16A9
+			CoordStruct there;
+			link->GetCoords(&there); // slot 18
+			CoordStruct here;
+			GetCoords(&here);
+			double const dx = static_cast<double>(here.X - there.X);
+			double const dy = static_cast<double>(here.Y - there.Y);
+			double const dz = static_cast<double>(here.Z - there.Z);
+			if (FPU::Ftol(Math::sqrt(dx * dx + dy * dy + dz * dz)) < 0x80) { // 0x4CAC40; 0x7C5F00
+				return true;
+			}
+		}
+	}
+	return ObjectClass::CanBeSold(); // 0x5F42C0
+}
+
+// gamemd 0x4D9F70 FootClass::Sell(int)
+void FootClass::Sell(int control)
+{
+	if (control == 0) {
+		return;
+	}
+	if (Owner->IsControlledByCurrentPlayer()) { // +0x21C; 0x50B6F0
+		VoxClass::Play("EVA_UnitSold", -1, -1); // 0x822630; 0x752700
+		VocClass::PlayGlobal(RulesClass::Instance->SellSound, 0x2000, 1.0f, nullptr); // +0x6A4; 0x750920
+	}
+	Owner->GiveMoney(GetRefund()); // slot 175; 0x4F9950
+	Stun();    // slot 232
+	Limbo();   // slot 53
+	UnInit();  // slot 62
+}
+
+// gamemd 0x4DB810 FootClass::SetLocation(CoordStruct const &)
+void FootClass::SetLocation(CoordStruct const & coords)
+{
+	bool const moved = coords.X != Location.X || coords.Y != Location.Y || coords.Z != Location.Z; // +0x9C
+	if (IsOnMap) { // +0x74
+		Mark(MarkType::Up); // slot 73
+		ObjectClass::SetLocation(coords); // 0x5F6940
+		Mark(MarkType::Down);
+	} else {
+		ObjectClass::SetLocation(coords);
+	}
+	if (moved && GetTechnoType()->OpenTopped) { // slot 33; +0x5E4
+		UpdatePassengerCoords(); // 0x7104F0
+	}
+}
+
+// gamemd 0x4D8560 FootClass::GetAttackCoordinates(CoordStruct *) const
+CoordStruct * FootClass::GetAttackCoordinates(CoordStruct * result) const
+{
+	CoordStruct buffer;
+	CoordStruct const * answer = nullptr;
+	if (GetCurrentMission() != Mission::Attack) { // slot 97
+		if (unknown_5A0 != nullptr) { // +0x5A0
+			answer = unknown_5A0->GetCenterCoords(&buffer); // slot 22
+		} else if (Destination != nullptr) { // +0x5A4
+			answer = Destination->GetCenterCoords(&buffer);
+		}
+	}
+	if (answer == nullptr) {
+		answer = TechnoClass::GetAttackCoordinates(&buffer); // 0x705CA0
+	}
+	*result = *answer;
+	return result;
+}
+
+// gamemd 0x4DA030 FootClass::NextNavigation() (?)
+void FootClass::NextNavigation()
+{
+	if (Destination != nullptr || NavQueue.Count == 0) { // +0x5A4; +0x5BC
+		return;
+	}
+	AbstractClass * const next = NavQueue.Items[0]; // +0x5B0
+	if (next == nullptr) {
+		return;
+	}
+	SetDestination(next, true); // slot 288
+	NavQueue.RemoveItem(0);     // inline in the executable
+	if (NavQueueLoops) {        // +0x6B1
+		NavQueue.AddItem(next); // inline; a full queue that may not grow keeps it out
+	}
+}
+
+#include "session/sessionclass.h"
+
+// gamemd 0x4DCE80 FootClass::IsHarvestableCell(CellStruct const *) const (?)
+bool FootClass::IsHarvestableCell(CellStruct const * cell) const
+{
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	if (!map.IsWithinUsableArea(*cell, true)) { // 0x578460
+		return false;
+	}
+	if (SessionClass::Instance.GameMode == 0 && IsOwnedByCurrentPlayer) { // 0xA8B238; +0x41A
+		CoordStruct centre{cell->X * 256 + 128, cell->Y * 256 + 128, 0};
+		centre.Z = map.GetZPos(centre); // 0x578080
+		if (map.IsLocationShrouded(centre)) { // 0x586360
+			return false;
+		}
+	}
+	CoordStruct heading;
+	GetDestination(&heading, nullptr); // slot 19
+	CellStruct const from(static_cast<short>(heading.X / 256), static_cast<short>(heading.Y / 256));
+	bool const onBridge = IsOnBridge(nullptr);       // slot 47
+	TechnoTypeClass * const type = GetTechnoType(); // slot 33
+	if (!map.AreCellsInSameZone(&from, cell, type->MovementZone, onBridge, false, false)) { // 0x56D100; +0x5B4
+		return false;
+	}
+	CellClass * const target = map.GetCellAt(*cell); // 0x5657A0
+	if (target->Land != LandType::Tiberium) { // +0xEC
+		return false;
+	}
+	return IsCellOccupied(target, FacingType::None, -1, nullptr, true) == 0; // slot 107
+}
+
+// gamemd 0x4DD0A0 FootClass::ScanForTiberium(CellStruct *, int, int) const
+CellStruct * FootClass::ScanForTiberium(CellStruct * result, int range, int unknown) const
+{
+	(void)unknown;
+	MapClass & map = MapClass::Instance; // 0x87F7E8
+	CellStruct best = Jumpjet_NoCell; // 0x8B3D88
+	CoordStruct where;
+	CoordStruct const & position = *GetCoords(&where); // slot 18
+	CellStruct const home(static_cast<short>(position.X / 256), static_cast<short>(position.Y / 256));
+	if (map.GetCellAt(home)->Land == LandType::Tiberium) { // 0x5657A0; +0xEC
+		*result = home;
+		return result;
+	}
+	int bestValue = -1;
+	// A candidate whose ore is worth more than the best so far replaces it.
+	auto consider = [&](CellStruct const & cell) {
+		if (IsHarvestableCell(&cell)) { // 0x4DCE80
+			int const value = map.GetCellAt(cell)->GetContainedTiberiumValue(); // 0x485020
+			if (value > bestValue) {
+				bestValue = value;
+				best = cell;
+			}
+		}
+	};
+	for (int ring = 1; ring < range; ++ring) {
+		for (int i = -ring; i <= ring; ++i) {
+			consider(CellStruct(static_cast<short>(home.X + i), static_cast<short>(home.Y - ring)));
+			consider(CellStruct(static_cast<short>(home.X + i), static_cast<short>(home.Y + ring)));
+			consider(CellStruct(static_cast<short>(home.X - ring), static_cast<short>(home.Y + i)));
+			consider(CellStruct(static_cast<short>(home.X + ring), static_cast<short>(home.Y + i)));
+		}
+		if (bestValue != -1) {
+			break;
+		}
+	}
+	*result = best;
+	return result;
+}
+
+#include "game/initialvalues.h"
+
+namespace {
+
+// The radio messages this body names that objectclass.h does not list yet
+// (YRpp's names and values).
+constexpr RadioCommand QueryWantEnter = static_cast<RadioCommand>(17);
+constexpr RadioCommand RequestMoveTo = static_cast<RadioCommand>(18);
+constexpr RadioCommand AnswerAwaiting = static_cast<RadioCommand>(20);
+constexpr RadioCommand QueryOnBuilding = static_cast<RadioCommand>(35);
+
+} // namespace
+
+// gamemd 0x4D8FB0 FootClass::ReceiveCommand(TechnoClass *, RadioCommand, AbstractClass *&)
+RadioCommand FootClass::ReceiveCommand(TechnoClass * from, RadioCommand command, AbstractClass *& data)
+{
+	switch (command) {
+	case QueryOnBuilding: {
+		CoordStruct where;
+		CoordStruct const * const position = GetCoords(&where); // slot 18
+		CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{position->X, position->Y}); // 0x565730
+		ObjectClass const * const building = cell->GetBuilding(); // 0x47C520
+		return building == static_cast<ObjectClass const *>(from) ? RadioCommand::AnswerPositive : RadioCommand::AnswerNegative;
+	}
+	case RadioCommand::RequestRepair:
+		if (Destination != nullptr) { // +0x5A4
+			return RadioCommand::AnswerNegative;
+		}
+		break;
+	case RadioCommand::NotifyLeave:
+		if (HasAnyLink() && Destination == static_cast<RadioClass const *>(this)->GetNthLink(0)) { // 0x65AE30, 0x65AD30
+			SetDestination(nullptr, true); // slot 288
+		}
+		if (GetCurrentMission() == Mission::Sleep) { // slot 97
+			QueueMission(Mission::Guard, false); // slot 122
+			if (ReadyToNextMission()) {           // slot 128
+				NextMission();                    // slot 123
+			}
+		}
+		if (GetCurrentMission() == Mission::Enter) {
+			QueueMission(Mission::Guard, false);
+		}
+		if (!unknown_bool_6AF && Destination == nullptr) { // +0x6AF
+			CoordStruct const zero{InitialValues::g_8b3da8, InitialValues::g_8b3dac, InitialValues::g_8b3db0}; // 0x8B3DA8
+			Scatter(zero, true, true); // slot 93
+		}
+		break;
+	case RadioCommand::QueryMoving:
+		data = Destination;
+		if (Destination != nullptr) {
+			// The executable raises a COM error (E_POINTER) for a missing
+			// locomotor; here such a foot is not moving.
+			if (Locomotor != nullptr && Locomotor->Is_Moving()) { // +0x674; ILocomotion slot 4
+				return RadioCommand::AnswerNegative;
+			}
+		}
+		return RadioCommand::AnswerPositive;
+	case RequestMoveTo: {
+		if (data != nullptr) {
+			CoordStruct there;
+			CoordStruct const * const position = data->GetCoords(&there); // slot 18
+			short const x = static_cast<short>(position->X / 256);
+			short const y = static_cast<short>(position->Y / 256);
+			CellStruct mine;
+			CellStruct const * const cell = GetMapCoords(&mine); // slot 110
+			if (cell->X == x && cell->Y == y) {
+				return AnswerAwaiting;
+			}
+		}
+		if (GetCurrentMission() == Mission::Guard && QueuedMission == Mission::None) { // +0xB4
+			QueueMission(Mission::Move, false);
+		}
+		if (QueuedMission == Mission::Enter && ReadyToNextMission()) {
+			NextMission();
+		}
+		SetDestination(data, true); // slot 288
+		// UpdateTimer (+0xC8) restarted at 0 frames; its Clock word is
+		// stored from a stack word (the coordinates' Y when `data` was
+		// given), which carries nothing and is left here.
+		UpdateTimer.StartTime = Unsorted::CurrentFrame; // 0xA8ED84
+		UpdateTimer.TimeLeft = 0;
+		return RadioCommand::AnswerPositive;
+	}
+	case QueryWantEnter:
+		if (GetCurrentMission() == Mission::Enter || QueuedMission == Mission::Enter) {
+			TechnoClass::ReceiveCommand(from, command, data); // 0x6F4AB0, the answer dropped
+			return RadioCommand::AnswerPositive;
+		}
+		break;
+	default:
+		break;
+	}
+	return TechnoClass::ReceiveCommand(from, command, data); // 0x6F4AB0
 }

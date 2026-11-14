@@ -402,3 +402,95 @@ void TerrainClass::DrawAgain(Point2D const & location, RectangleStruct const & b
 			nullptr, -lift - 2, 0, 1000, 0, nullptr, 0, 0, 0);
 	}
 }
+
+#include "anim/animclass.h"
+#include "rules/rulesclass.h"
+#include "runtime/gamenew.h"
+
+// gamemd 0x71C110 TerrainClass::MarkAllOccupationBits(CoordStruct const &)
+void TerrainClass::MarkAllOccupationBits(CoordStruct const & coords)
+{
+	// Theater 1 is snow; the type is read unchecked (+0x2AC / +0x2A8).
+	unsigned const bits = ScenarioClass::Instance->Theater == 1 // +0x1258
+		? static_cast<unsigned>(Type->SnowOccupationBits)
+		: static_cast<unsigned>(Type->TemperateOccupationBits);
+	CellStruct const cell{
+		static_cast<short>((coords.X + ((coords.X >> 31) & 0xFF)) >> 8),
+		static_cast<short>((coords.Y + ((coords.Y >> 31) & 0xFF)) >> 8)};
+	CellClass * const found = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+	if ((bits & 1) != 0) {
+		found->OccupationFlags |= 0x4u; // +0x124
+	}
+	if ((bits & 2) != 0) {
+		found->OccupationFlags |= 0x8u;
+	}
+	if ((bits & 4) != 0) {
+		found->OccupationFlags |= 0x10u;
+	}
+}
+
+// gamemd 0x71C4D0 TerrainClass::IsCellOccupied(CellClass *, FacingType, int, CellClass *, bool) const
+int TerrainClass::IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const
+{
+	(void)facing;
+	(void)level;
+	(void)source;
+	(void)alt;
+	CellStruct const * offset = GetFoundationData(false); // slot 66
+	CellStruct const base = destination->MapCoords; // +0x24
+	while (offset->X != 0x7FFF || offset->Y != 0x7FFF) {
+		CellStruct const cell{static_cast<short>(offset->X + base.X), static_cast<short>(offset->Y + base.Y)};
+		++offset;
+		int const speedType = Type->WaterBound ? 5 : 1; // +0x2B0
+		if (!MapClass::Instance.GetCellAt(cell)->CanThisExistHere(speedType, nullptr, nullptr)) { // 0x47C620
+			return 7;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x71C5B0 TerrainClass::Ignite()
+bool TerrainClass::Ignite()
+{
+	if (IsCrumbling || IsBurning || Type->Armor != 6 || Type->SpawnsTiberium) { // +0xCD, +0xCC; +0x9C, +0x2B1
+		return false;
+	}
+	int const draw = ScenarioClass::Instance->Random.Random(); // +0x218
+	CoordStruct coords;
+	GetCoords(&coords); // slot 18
+	coords.Z += 0x50;
+	AnimClass * const anim = GameNew<AnimClass>(RulesClass::Instance->TreeFire.Items[draw & 1], coords, 0, 0xFF,
+		0x600u, 0, false); // 0x1C8 bytes, 0x421EA0; rules +0xB94
+	if (anim != nullptr) {
+		anim->SetOwnerObject(this); // 0x424B50
+		// The original lowers ZAdjust (+0x100) outside this check: a failed
+		// allocation would crash there.
+		anim->ZAdjust -= 0x14;
+	}
+	IsBurning = true;
+	return true;
+}
+
+// gamemd 0x71C6B0 TerrainClass::Extinguish()
+void TerrainClass::Extinguish()
+{
+	if (!IsBurning) {
+		return;
+	}
+	IsBurning = false;
+	if (IsCrumbling || Health != 0) { // +0xCD; +0x6C
+		return;
+	}
+	Disappear(true); // slot 55
+	Mark(MarkType::Change); // slot 73
+	if (!IsCrumbling) {
+		IsCrumbling = true;
+		// The stage's timer started for 2 frames, at rate 2, from 0. The
+		// clock word (+0xB8) gets a stack word in the original and is
+		// left alone here.
+		Animation.Timer.StartTime = Unsorted::CurrentFrame; // +0xB4, 0xA8ED84
+		Animation.Timer.TimeLeft = 2; // +0xBC
+		Animation.Rate = 2; // +0xC0
+		Animation.Value = 0; // +0xAC
+	}
+}

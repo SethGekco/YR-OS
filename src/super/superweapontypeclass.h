@@ -34,6 +34,13 @@ public:
 	// gamemd 0x6CE8F0 SuperWeaponTypeClass::WhatAmI() const
 	AbstractType WhatAmI() const override { return AbstractType::SuperWeaponType; }
 
+	// Slot 13 (+0x34): AbstractTypeClass's part, then in the executable's
+	// order ArrayIndex, Action, the four voices, IsPowered,
+	// DisableableFromShell, PreClick, PostClick, PreDependent, ShowTimer,
+	// RechargeTime, Type, UseChargeDrain and ManualControl (ints as ints,
+	// flags as bools). Range and LineMultiplier are not summed.
+	void ComputeCRC(CRCEngine & crc) const override;
+
 	// Slot 16 (+0x40).
 	// gamemd 0x6CEA10 SuperWeaponTypeClass::GetArrayIndex() const
 	int GetArrayIndex() const override { return ArrayIndex; }
@@ -47,6 +54,11 @@ public:
 	// The loading path and the tests (see AbstractTypeClass()): not in
 	// Array.
 	SuperWeaponTypeClass() = default;
+
+	// The destructor (slot 8, the deleting variant): the type leaves
+	// Array (its slot 4 search, then the inlined RemoveItem), then
+	// AbstractTypeClass's part goes. No expired pointer is announced.
+	~SuperWeaponTypeClass() override;
 
 	// A type named `id` (AbstractTypeClass's part): no weapon, the four
 	// unread voices, Type, SpecialSound, StartSound,

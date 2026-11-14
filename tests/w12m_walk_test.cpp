@@ -6,9 +6,10 @@
 // VERIFIES 0x75CA80 (WalkLocomotionClass::Is_Moving_Here)
 //
 // Expected values by hand from the disassembly. The walk step
-// (Movement_AI 0x75AEC0) and the head-to step (Set_Head_To_Coord 0x75C240)
-// are pending seams whose handlers record what they were given and the
-// state they saw. A level is 104 leptons here (the game computes its
+// (Movement_AI 0x75AEC0, converted in wave 13b and verified in
+// w13m_walkstep) runs: Process is checked by its effect on a walker with
+// nowhere to go (its speed set to 0 while InProcessing is set); the
+// head-to step (Set_Head_To_Coord 0x75C240, converted in wave 13b) runs. A level is 104 leptons here (the game computes its
 // copies at startup); the height of 60 pixels is (60 - 0.5) * 2 = 119 with
 // the factor set to 2.
 #include "locomotion/walklocomotionclass.h"
@@ -18,7 +19,6 @@
 #include "game/globals.h"
 #include "game/initialvalues.h"
 #include "map/mapclass.h"
-#include "runtime/pending.h"
 #include "tactical/tacticalclass.h"
 
 #include <cstdio>
@@ -78,12 +78,30 @@ struct Board
 	int Used = 0;
 };
 
-// A walker that counts its slot 339 (the stop it is told of).
+// A walker that counts its slot 339 (the stop it is told of) and records
+// its occupation marks (slot 60).
 class Walker : public FakeUnit
 {
 public:
 	void vt_entry_54C() override { ++Stops; }
+	// Slot 337: the speeds set and whether the locomotor was processing.
+	void SetSpeedPercentage(double percentage) override
+	{
+		++SpeedsSet;
+		SawProcessing = Loco != nullptr && Loco->InProcessing;
+		FootClass::SetSpeedPercentage(percentage);
+	}
+	WalkLocomotionClass const * Loco = nullptr;
+	int SpeedsSet = 0;
+	bool SawProcessing = false;
+	void MarkAllOccupationBits(CoordStruct const & coords) override
+	{
+		++Marks;
+		LastMarked = coords;
+	}
 	int Stops = 0;
+	int Marks = 0;
+	CoordStruct LastMarked{};
 };
 
 struct Linked
@@ -104,21 +122,19 @@ void TestProcess()
 {
 	Linked linked;
 	WalkLocomotionClass & loco = linked.Loco;
-	int steps = 0;
-	bool sawProcessing = false;
-	bool sawFlag = false;
-	Pending::Handler step(0x75AEC0, [&](WalkLocomotionClass * self, bool flag) {
-		++steps;
-		sawProcessing = self == &loco && self->InProcessing;
-		sawFlag = flag;
-		self->IsMoving = true;
-	});
-	Check("process: moving after the step", loco.Process() && steps == 1 && sawProcessing && sawFlag && !loco.InProcessing);
-	Pending::Handler stop(0x75AEC0, [&](WalkLocomotionClass * self, bool) {
-		++steps;
-		self->IsMoving = false;
-	});
-	Check("process: at rest after the step", !loco.Process() && steps == 2);
+	Walker & unit = linked.Unit;
+	unit.Loco = &loco;
+	// Heading nowhere with nowhere to go: the step sets a speed above 0 to
+	// 0 (while processing) and changes nothing else; the answer is the
+	// moving flag.
+	unit.SpeedPercentage = 0.5;
+	loco.IsMoving = true;
+	Check("process: moving after the step", loco.Process() && unit.SpeedsSet == 1 && unit.SawProcessing
+		&& unit.SpeedPercentage == 0.0 && !loco.InProcessing);
+	unit.SawProcessing = false;
+	loco.IsMoving = false;
+	Check("process: at rest after the step (speed 0 left alone)", !loco.Process() && unit.SpeedsSet == 1 && !loco.InProcessing);
+	unit.Loco = nullptr;
 }
 
 // --- 0x75ACB0 ---------------------------------------------------------------
@@ -188,29 +204,28 @@ void TestForce()
 	Linked linked;
 	WalkLocomotionClass & loco = linked.Loco;
 	Walker & unit = linked.Unit;
-	CoordStruct asked{0, 0, 0};
-	CoordStruct head{0, 0, 0};
-	Pending::Handler toward(0x75C240, [&](WalkLocomotionClass * self, CoordStruct const * coord) {
-		asked = *coord;
-		self->HeadToCoord = head;
-		return true;
-	});
-	// Heading for a cell: still moving.
+	// Set_Head_To_Coord (0x75C240) is converted (wave 13b; the cell it
+	// heads for is verified in w13m_walk_test): the zero coordinate heads
+	// nowhere, the occupation lifted where it headed and marked where the
+	// walker stands.
+	CoordStruct const zero{0, 0, 0};
+	unit.Location = CoordStruct{3 * 256 + 1, 4 * 256 + 2, 0};
+	// Heading nowhere now, a destination left: still moving.
 	loco.IsMoving = true;
-	head = CoordStruct{700, 800, 0};
-	loco.Force_Immediate_Destination(CoordStruct{700, 800, 5});
-	Check("force: heading for the cell", Same(asked, CoordStruct{700, 800, 5}) && loco.IsMoving && unit.Stops == 0);
-	// Heading nowhere, a destination left: still moving.
-	head = CoordStruct{0, 0, 0};
+	loco.HeadToCoord = CoordStruct{700, 800, 0};
 	loco.MovingDestination = CoordStruct{9, 9, 9};
-	loco.Force_Immediate_Destination(CoordStruct{0, 0, 0});
-	Check("force: a destination left", loco.IsMoving && unit.Stops == 0);
+	loco.Force_Immediate_Destination(zero);
+	Check("force: a destination left", loco.IsMoving && unit.Stops == 0 && Same(loco.HeadToCoord, zero));
+	Check("force: lifted where it headed, marked where it stands", unit.Unmarks == 1
+		&& Same(unit.LastUnmarked, CoordStruct{700, 800, 0}) && unit.Marks == 1 && Same(unit.LastMarked, unit.Location));
 	// Nothing left: stopped, the walker told.
-	loco.MovingDestination = CoordStruct{0, 0, 0};
-	loco.Force_Immediate_Destination(CoordStruct{0, 0, 0});
+	loco.MovingDestination = zero;
+	loco.Force_Immediate_Destination(zero);
 	Check("force: nothing left, stopped", !loco.IsMoving && unit.Stops == 1);
+	Check("force: lifted and marked where it stands", unit.Unmarks == 2 && Same(unit.LastUnmarked, unit.Location)
+		&& unit.Marks == 2);
 	// At rest before: not told.
-	loco.Force_Immediate_Destination(CoordStruct{0, 0, 0});
+	loco.Force_Immediate_Destination(zero);
 	Check("force: at rest before, not told", !loco.IsMoving && unit.Stops == 1);
 }
 

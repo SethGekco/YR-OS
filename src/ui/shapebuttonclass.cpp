@@ -20,7 +20,7 @@ char const * const ShapeButtonClass::ButtonNames[ShapeButtonClass::ButtonCount] 
 };
 
 ShapeButtonClass ShapeButtonClass::Buttons[25] = {};
-int ShapeButtonClass::ButtonSlots[ShapeButtonClass::ButtonCount] = {};
+int ShapeButtonClass::ButtonSlots[ShapeButtonClass::SlotCount] = {};
 
 // gamemd 0x6CFCC0 ShapeButtonClass::FindIndex(const char*)
 int ShapeButtonClass::FindIndex(char const * name)

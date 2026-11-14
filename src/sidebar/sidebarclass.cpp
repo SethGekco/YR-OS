@@ -620,10 +620,131 @@ void SidebarClass::FlashCameo(TechnoTypeClass * type, int frames)
 	unknown_53A0 = Unsorted::CurrentFrame + 1 + frames; // +0x53A0
 }
 
-// pending 0x6D04F0 TabClass::Activate(int)
+// pending 0x6A7D70 SidebarClass::Activate(int)
+bool SidebarClass::Activate(int control)
+{
+	return Pending::Call<bool>(0x6A7D70, this, control);
+}
+
+int TabClass::AttackMoveIndex = 0;   // 0xB0CD24
+int TabClass::BeaconIndex = 0;       // 0xB0CB3C
+int TabClass::CheerIndex = 0;        // 0xB0C1B8
+int TabClass::DeployIndex = 0;       // 0xB0CB20
+int TabClass::GuardIndex = 0;        // 0xB0CB68
+int TabClass::PlanningModeIndex = 0; // 0xB0CC1C
+int TabClass::StopIndex = 0;         // 0xB0CB6C
+int TabClass::Team01Index = 0;       // 0xB0CC20
+int TabClass::Team02Index = 0;       // 0xB0CC28
+int TabClass::Team03Index = 0;       // 0xB0CD28
+int TabClass::TypeSelectIndex = 0;   // 0xB0CB38
+
+namespace {
+
+// The command button whose index is `index`: ShapeButtonClass::GetButton
+// (0x6CFD40) as the callers here have it inlined. The original reads
+// ButtonSlots[index] unchecked; the constructor stores -1 for a name it
+// does not find (none is missing from the table), which reads the word
+// before the slots; here an index outside the slots names no button.
+ShapeButtonClass * CommandButton(int index)
+{
+	if (index < 0 || index >= ShapeButtonClass::SlotCount) {
+		return nullptr;
+	}
+	int const slot = ShapeButtonClass::ButtonSlots[index]; // 0xB0CB78
+	if (slot >= 0 && slot < 25) {
+		return &ShapeButtonClass::Buttons[slot]; // 0xB0C1C0 + slot * 0x60
+	}
+	return nullptr;
+}
+
+// A tip for `button` with `text` as ShapeButtonClass::SetToolTip (0x6D09C0)
+// has it, inlined: a cleared ToolTip (0x6D1810) with the button's id and
+// rectangle, the button's old tip removed (0x724730), the new one added
+// (0x724580). Nothing for no button.
+void AddTip(ShapeButtonClass * button, char const * text)
+{
+	if (button == nullptr) {
+		return;
+	}
+	ToolTip tip;
+	tip.GadgetID = button->ID;                      // +0x24
+	tip.Bounds = RectangleStruct{button->X, button->Y, button->Width, button->Height}; // +0x0C..+0x18
+	tip.Text = text;
+	ToolTipManager::GameInstance->Remove(tip.GadgetID); // 0x887368
+	ToolTipManager::GameInstance->Add(tip);
+}
+
+} // namespace
+
+// gamemd 0x6D04F0 TabClass::Activate(int)
 bool TabClass::Activate(int control)
 {
-	return Pending::Call<bool>(0x6D04F0, this, control);
+	bool const changed = SidebarClass::Activate(control); // 0x6A7D70
+	if (!changed) {
+		return changed;
+	}
+	if (IsSidebarActive) { // +0x53A5
+		if (ThumbActive) { // +0x5544
+			AddCommandButtons(); // 0x6D1200
+			MapClass::Instance.RedrawSidebar(2); // slot 14 (+0x38)
+			return changed;
+		}
+		DisplayClass::Instance.AddButton(&InitialValues::g_b0cc40); // slot 12 (+0x30); 0xB0CC40
+		// The tip by hand (the button's address is tested for null first,
+		// as SetToolTip's caller would); its last byte cleared.
+		ToolTip tip;
+		tip.GadgetID = InitialValues::g_b0cc40.ID; // 0xB0CC64
+		tip.Bounds = RectangleStruct{InitialValues::g_b0cc40.X, InitialValues::g_b0cc40.Y, InitialValues::g_b0cc40.Width, InitialValues::g_b0cc40.Height};
+		tip.Text = "Tip:ThumbClosed"; // 0x842838
+		tip.Unknown_18 = false;
+		ToolTipManager::GameInstance->Remove(tip.GadgetID);
+		ToolTipManager::GameInstance->Add(tip);
+		MapClass::Instance.RedrawSidebar(2);
+		return changed;
+	}
+	if (ThumbActive) {
+		for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+			DisplayClass::Instance.RemoveButton(&button); // slot 13 (+0x34)
+		}
+		DisplayClass::Instance.RemoveButton(&InitialValues::g_b0ccb0); // 0xB0CCB0
+		for (int const slot : ShapeButtonClass::ButtonSlots) { // 0xB0CB78 .. 0xB0CBDC
+			if (slot >= 0 && slot < 25) {
+				ToolTipManager::GameInstance->Remove(ShapeButtonClass::Buttons[slot].ID); // +0x24
+			}
+		}
+		ToolTipManager::GameInstance->Remove(0xF0);
+		MapClass::Instance.RedrawSidebar(2);
+		return changed;
+	}
+	DisplayClass::Instance.RemoveButton(&InitialValues::g_b0cc40);
+	ToolTipManager::GameInstance->Remove(0xF1);
+	MapClass::Instance.RedrawSidebar(2);
+	return changed;
+}
+
+// gamemd 0x6D1200 TabClass::AddCommandButtons() (?)
+void TabClass::AddCommandButtons()
+{
+	(void)this;
+	for (ShapeButtonClass & button : ShapeButtonClass::Buttons) { // 0xB0C1C0 .. 0xB0CB20
+		button.Zap();                                 // slot 8
+		DisplayClass::Instance.AddButton(&button);    // slot 12 (+0x30)
+	}
+	DisplayClass::Instance.AddButton(&InitialValues::g_b0ccb0); // 0xB0CCB0
+	// SetToolTip inlined for the first four, with GetButton inlined for
+	// the next two; the last six call both.
+	AddTip(CommandButton(AttackMoveIndex), "Tip:AttackMove"); // 0x8428DC
+	AddTip(CommandButton(BeaconIndex), "Tip:Beacon");         // 0x8428D0
+	AddTip(CommandButton(CheerIndex), "Tip:Cheer");           // 0x8428C4
+	AddTip(CommandButton(DeployIndex), "Tip:Deploy");         // 0x8428B8
+	ShapeButtonClass::SetToolTip(CommandButton(GuardIndex), "Tip:Guard");                 // 0x6D09C0; 0x8428AC
+	ShapeButtonClass::SetToolTip(CommandButton(PlanningModeIndex), "Tip:PlanningMode");   // 0x842898
+	ShapeButtonClass::SetToolTip(ShapeButtonClass::GetButton(StopIndex), "Tip:Stop");     // 0x6CFD40; 0x84288C
+	ShapeButtonClass::SetToolTip(ShapeButtonClass::GetButton(Team01Index), "Tip:Team01"); // 0x842880
+	ShapeButtonClass::SetToolTip(ShapeButtonClass::GetButton(Team02Index), "Tip:Team02"); // 0x842874
+	ShapeButtonClass::SetToolTip(ShapeButtonClass::GetButton(Team03Index), "Tip:Team03"); // 0x842868
+	ShapeButtonClass::SetToolTip(ShapeButtonClass::GetButton(TypeSelectIndex), "Tip:TypeSelect"); // 0x842858
+	ShapeButtonClass::SetToolTip(&InitialValues::g_b0ccb0, "Tip:ThumbOpen"); // 0x842848
 }
 
 SelectClass::SelectClass()

@@ -5,18 +5,28 @@
 // VERIFIES 0x514D90
 // The walker's step and head-to cell, the chrono locomotor's move order and
 // its warp timer, the hovercraft's move order (wave 13a), on the wave 10a
-// ground. Expected values by hand from the disassembly; the walk step
-// (0x5B01C0), the warp search (0x718B70), the crate pick-up (0x481A00), the
-// target search (0x709480) and the hovercraft's path step and next cell
-// (0x5164D0, 0x514F70) are pending calls the test answers.
+// ground. Expected values by hand from the disassembly; the crate pick-up
+// (0x481A00) is a pending call the test answers; the walk step (0x5B01C0,
+// verified in w13m_mech_test) and the hovercraft's path step (0x5164D0)
+// and next cell (0x514F70, both verified in w13m_hover_test), converted in
+// wave 13b, run, seen by their effects (the hovercraft's on a walker that
+// cannot reach the destination, slot 179 answering no, and on one with a
+// path);
+// the warp search (0x718B70, converted in wave 13b) runs. The warp timer's target search
+// (TechnoClass::Look_For_Target, 0x709480, converted in wave 13b) runs;
+// the look itself (slot 231) is answered and recorded by the walker.
 #include "w13f_common.h"
 
 #include "game/globals.h"
 #include "game/initialvalues.h"
+#include "housetype/housetypeclass.h"
 #include "locomotion/hoverlocomotionclass.h"
 #include "locomotion/mechlocomotionclass.h"
 #include "locomotion/teleportlocomotionclass.h"
+#include "rules/rulesclass.h"
 #include "runtime/pending.h"
+#include "types/weapontypeclass.h"
+#include "unittype/unittypeclass.h"
 
 #include <vector>
 
@@ -35,9 +45,36 @@ struct Walkee : Vehicle
 		LastMarked = coords;
 	}
 	bool IsParalyzed() const override { return Paralyzed; }
+	// Slot 231: scripted when LookScripted (the threat recorded, LookAnswer
+	// answered), else TechnoClass's body.
+	bool TargetAndEstimateDamage(CoordStruct * coords, unsigned threat) override
+	{
+		if (!LookScripted) {
+			return TechnoClass::TargetAndEstimateDamage(coords, threat);
+		}
+		Looks.push_back(threat);
+		return LookAnswer;
+	}
+	bool LookScripted = false;
+	bool LookAnswer = false;
+	std::vector<unsigned> Looks;
 	int MarksSet = 0;
 	CoordStruct LastMarked{};
 	bool Paralyzed = false;
+	// Slot 179: scripted when ZoneScripted (asked, recorded, no), else
+	// the unit's body.
+	bool IsInSameZoneAsCoords(CoordStruct const & coords) override
+	{
+		if (!ZoneScripted) {
+			return Vehicle::IsInSameZoneAsCoords(coords);
+		}
+		++ZoneAsked;
+		LastZoneCoords = coords;
+		return false;
+	}
+	bool ZoneScripted = false;
+	int ZoneAsked = 0;
+	CoordStruct LastZoneCoords{};
 };
 
 struct Walker : ConcreteLocomotion<MechLocomotionClass>
@@ -58,16 +95,16 @@ void TestMech()
 	Walker loco;
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
-	// Process: the walk step with true, then whether moving.
-	std::vector<bool> steps;
-	Pending::Handler step(0x5B01C0, [&](MechLocomotionClass * self, bool unknown) {
-		Check("process: the step on the locomotor", self == &loco);
-		steps.push_back(unknown);
-	});
+	// Process: the walk step (converted in wave 13b, verified in
+	// w13m_mech_test; with nowhere to go it stops the walker: a speed above
+	// 0 set to 0, unflagged at +0x68A), then whether moving.
+	foot.SpeedPercentage = 0.5;
+	foot.ShouldScanForTarget = true;
 	loco.IsMoving = true;
-	Check("process: moving", loco.Process() && steps.size() == 1 && steps[0]);
+	Check("process: moving", loco.Process() && foot.SpeedPercentage == 0.0 && !foot.ShouldScanForTarget);
 	loco.IsMoving = false;
-	Check("process: still", !loco.Process() && steps.size() == 2);
+	foot.SpeedPercentage = 0.5;
+	Check("process: still", !loco.Process() && foot.SpeedPercentage == 0.0);
 
 	// Set_Head_To_Coord.
 	std::vector<CellClass *> crates;
@@ -131,55 +168,66 @@ void TestTeleport()
 	world->Reset();
 	Walkee foot;
 	Place(foot, Centre(5, 5));
+	UnitTypeClass walkerType;
+	foot.Type = &walkerType;
 	TeleportLocomotionClass loco;
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
-	std::vector<CoordStruct> asked;
-	CoordStruct found{0, 0, 0};
-	Pending::Handler search(0x718B70, [&](TeleportLocomotionClass * self, CoordStruct const * to) {
-		asked.push_back(*to);
-		self->LastCoords = found;
-		return true;
-	});
+	// The warp search (Find_Destination 0x718B70) is converted (wave 13b):
+	// the cell question it asks (slot 107) is scripted.
+	foot.OccupiedScripted = true;
+	foot.Occupied = 0;
 	// Under EMP: the destination forgotten, nothing searched.
 	foot.Destination = &world->At(9, 9);
 	foot.EMPLockRemaining = 5;
 	loco.Move_To(Centre(8, 8));
-	Check("move: under EMP, the destination forgotten", foot.Destination == nullptr && asked.empty() && !loco.Moving
-		&& foot.DestinationsSet == 0);
+	Check("move: under EMP, the destination forgotten", foot.Destination == nullptr && foot.OccupiedAsked == 0
+		&& foot.MarksSet == 0 && foot.Unmarks == 0 && !loco.Moving && foot.DestinationsSet == 0);
 	foot.EMPLockRemaining = 0;
-	// Nothing found: no destination (slot 288 with none).
-	loco.Move_To(Centre(8, 8));
-	Check("move: the search asked", asked.size() == 1 && Same(asked[0], Centre(8, 8)));
+	// Nothing found (the zero coordinate is no spot): no destination (slot
+	// 288 with none); marked where it stands.
+	loco.Move_To(CoordStruct{0, 0, 0});
 	Check("move: nothing found, no destination", !loco.Moving && foot.DestinationsSet == 1
 		&& foot.LastDestinationSet == nullptr);
-	// Found: moving there.
-	found = Centre(9, 8, 40);
+	Check("move: nothing found, marked where it stands", foot.MarksSet == 1 && Same(foot.LastMarked, foot.Location));
+	// Found: moving to the cell's centre on the ground.
+	CoordStruct const found = Centre(9, 8, MapClass::Instance.GetZPos(Centre(9, 8)));
 	loco.Move_To(Centre(9, 8));
-	Check("move: found, moving there", loco.Moving && Same(loco.MovingDestination, found) && foot.DestinationsSet == 1);
+	Check("move: found, moving there", loco.Moving && Same(loco.MovingDestination, found) && Same(loco.LastCoords, found)
+		&& foot.DestinationsSet == 1 && foot.OccupiedAsked == 1 && Same(foot.LastMarked, found));
 	loco.Moving = false;
 	loco.MovingDestination = CoordStruct{0, 0, 0};
 	// An infantry being unlimboed: the cell's content scattered (an empty
-	// cell: nothing to see), then the search.
+	// cell: nothing to see), then the search: a sub-position in the cell
+	// (the south-east one for that spot).
 	FakeInfantry soldier;
 	Place(soldier, Centre(5, 6));
 	soldier.UnlimboingInfantry = true;
 	loco.Owner = &soldier;
 	loco.LinkedTo = &soldier;
-	asked.clear();
-	loco.Move_To(Centre(7, 7));
-	Check("move: an infantry, searched", asked.size() == 1 && loco.Moving);
+	loco.LastCoords = CoordStruct{0, 0, 0};
+	loco.Move_To(CoordStruct{7 * 256 + 230, 7 * 256 + 230, 0});
+	Check("move: an infantry, searched", loco.Moving && loco.MovingDestination.X == 7 * 256 + 192
+		&& loco.MovingDestination.Y == 7 * 256 + 192);
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
 	loco.Moving = false;
+	foot.OccupiedScripted = false;
 
-	// The warp timer.
-	std::vector<TechnoClass *> looked;
-	bool lookAnswer = false;
-	Pending::Handler look(0x709480, [&](TechnoClass * self) {
-		looked.push_back(self);
-		return lookAnswer;
-	});
+	// The warp timer. The target search looks (ShouldLookForTarget) for an
+	// armed type that may acquire targets and has OpportunityFire, of a
+	// computer house.
+	HouseTypeClass country;
+	HouseClass house;
+	house.Type = &country;
+	WeaponTypeClass gun;
+	walkerType.CanPassiveAquire = true;
+	walkerType.OpportunityFire = true;
+	walkerType.Weapon[0].WeaponType = &gun;
+	foot.Type = &walkerType;
+	foot.Owner = &house;
+	foot.LookScripted = true;
+	std::vector<unsigned> & looked = foot.Looks;
 	Unsorted::CurrentFrame = 100;
 	loco.Timer.StartTime = 95;
 	loco.Timer.TimeLeft = 10;
@@ -193,12 +241,12 @@ void TestTeleport()
 	foot.TargetingTimer.TimeLeft = 50;
 	loco.Warp_Timer_AI();
 	Check("timer out: no longer warping, the state on", !foot.WarpingOut && loco.State == 3);
-	Check("timer out: looked for a target, none, idle", looked.size() == 1 && looked[0] == &foot && foot.EnterIdles == 1
+	Check("timer out: looked for a target (threat 1), none, idle", looked.size() == 1 && looked[0] == 1 && foot.EnterIdles == 1
 		&& !foot.LastEnterIdleInitial && foot.LastEnterIdleUnused);
 	Check("timer out: the targeting timer hurried (4 to 8 frames)", foot.TargetingTimer.StartTime == 100
 		&& foot.TargetingTimer.TimeLeft >= 4 && foot.TargetingTimer.TimeLeft <= 8);
 	// Found one: not idle; state 0 stays.
-	lookAnswer = true;
+	foot.LookAnswer = true;
 	loco.State = 0;
 	loco.Warp_Timer_AI();
 	Check("timer out, a target found: not idle", looked.size() == 2 && foot.EnterIdles == 1 && loco.State == 0);
@@ -209,6 +257,8 @@ void TestTeleport()
 	loco.Warp_Timer_AI();
 	Check("timer stopped at 0, a target: not looked for", looked.size() == 2 && foot.EnterIdles == 1);
 	foot.Target = nullptr;
+	foot.Type = nullptr;
+	foot.Owner = nullptr;
 	loco.Owner = nullptr;
 	loco.LinkedTo = nullptr;
 }
@@ -222,30 +272,39 @@ void TestHover()
 	loco.Owner = &foot;
 	loco.LinkedTo = &foot;
 	loco.Powered = true;
-	std::vector<bool> steps;
-	std::vector<bool> nexts;
-	Pending::Handler step(0x5164D0, [&](HoverLocomotionClass * self, bool unknown) {
-		Check("hover: the path step on the locomotor", self == &loco);
-		steps.push_back(unknown);
-	});
-	Pending::Handler next(0x514F70, [&](HoverLocomotionClass * self, bool unknown) {
-		Check("hover: the next cell on the locomotor", self == &loco);
-		nexts.push_back(unknown);
+	// The path step, taken, asks slot 179 twice (the path request, then
+	// itself) and starts the path delay ([General] PathDelay 0.5 minutes:
+	// 450 frames), dropping the unreachable destination (slot 288 with
+	// null).
+	foot.ZoneScripted = true;
+	double const savedDelay = RulesClass::Instance->PathDelay;
+	RulesClass::Instance->PathDelay = 0.5;
+	auto stepTaken = [&](int asked, CoordStruct const & to) {
+		return foot.ZoneAsked == asked && Same(foot.LastZoneCoords, to) && foot.PathDelayTimer.StartTime == Unsorted::CurrentFrame
+			&& foot.PathDelayTimer.TimeLeft == 450 && foot.LastDestinationSet == nullptr;
+	};
+	// The next cell's crate pick-up (a pending call): allowed, recorded.
+	std::vector<CellClass *> crates;
+	Pending::Handler crate(0x481A00, [&](CellClass * cell, FootClass * who) {
+		crates.push_back(cell);
+		Check("hover: the crate asked for the object", who == &foot);
 		return true;
 	});
+	CoordStruct const zero{0, 0, 0};
 	int const ground = MapClass::Instance.GetZPos(Centre(8, 8));
 	// Paralyzed: only the destination taken (its height not looked up).
 	foot.Paralyzed = true;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8, 77));
 	Check("hover paralyzed: the destination as given, nothing else", Same(loco.MovingDestination, Centre(8, 8, 77))
-		&& steps.empty() && nexts.empty());
+		&& foot.ZoneAsked == 0 && Same(loco.HeadToCoord, zero));
 	foot.Paralyzed = false;
-	// Resting (MaxSpeed 0): full speed, a step, the next cell.
+	// Resting (MaxSpeed 0): full speed, a step, the next cell (no path:
+	// the path step again, which waits for its delay: nothing more).
 	foot.SpeedPercentage = 0.5;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8, 77));
 	Check("hover resting: at the ground's height", Same(loco.MovingDestination, Centre(8, 8, ground)));
-	Check("hover resting: full speed, the step (false), the next cell (true)", foot.SpeedPercentage == 1.0
-		&& steps.size() == 1 && !steps[0] && nexts.size() == 1 && nexts[0] && loco.MaxSpeed == 0.0);
+	Check("hover resting: full speed, the step, no next cell", foot.SpeedPercentage == 1.0
+		&& stepTaken(2, Centre(8, 8, ground)) && Same(loco.HeadToCoord, zero) && crates.empty() && loco.MaxSpeed == 0.0);
 	// Over a bridge cell: the deck's height (four levels up).
 	world->At(9, 8).Flags |= 0x100u;
 	loco.HoverLocomotionClass::Move_To(Centre(9, 8));
@@ -254,29 +313,50 @@ void TestHover()
 	world->At(9, 8).Flags &= ~0x100u;
 	CheckIs("hover bridge: the deck is four levels", InitialValues::g_a8f1b4, 4 * InitialValues::g_a8f1c0);
 	// The zero coordinate: taken, nothing more.
-	steps.clear();
-	nexts.clear();
+	foot.ZoneAsked = 0;
 	loco.HoverLocomotionClass::Move_To(CoordStruct{0, 0, 0});
-	Check("hover zero: nothing more", steps.empty() && nexts.empty() && loco.MovingDestination.X == 0
+	Check("hover zero: nothing more", foot.ZoneAsked == 0 && crates.empty() && loco.MovingDestination.X == 0
 		&& loco.MovingDestination.Y == 0);
 	// No power (on the ground): nothing more.
 	loco.Powered = false;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
-	Check("hover unpowered: nothing more", steps.empty() && nexts.empty() && Same(loco.MovingDestination, Centre(8, 8, ground)));
+	Check("hover unpowered: nothing more", foot.ZoneAsked == 0 && crates.empty() && Same(loco.MovingDestination, Centre(8, 8, ground)));
 	loco.Powered = true;
 	// Moving with a cell to head to: nothing more.
 	loco.MaxSpeed = 0.5;
 	loco.HeadToCoord = Centre(6, 5, ground);
 	foot.SpeedPercentage = 0.5;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
-	Check("hover moving, heading somewhere: nothing more", steps.empty() && nexts.empty() && loco.MaxSpeed == 0.5
+	Check("hover moving, heading somewhere: nothing more", foot.ZoneAsked == 0 && crates.empty() && loco.MaxSpeed == 0.5
 		&& foot.SpeedPercentage == 0.5);
-	// Moving, heading nowhere: MaxSpeed 1.0, then as resting.
+	// Moving, heading nowhere: MaxSpeed 1.0, then as resting (the path
+	// delay over).
 	loco.HeadToCoord = CoordStruct{0, 0, 0};
+	foot.PathDelayTimer.TimeLeft = 0;
 	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
-	Check("hover moving, heading nowhere: full speed, a step, the next cell", loco.MaxSpeed == 1.0
-		&& foot.SpeedPercentage == 1.0 && steps.size() == 1 && !steps[0] && nexts.size() == 1 && nexts[0]);
+	Check("hover moving, heading nowhere: full speed, a step, no next cell", loco.MaxSpeed == 1.0
+		&& foot.SpeedPercentage == 1.0 && stepTaken(2, Centre(8, 8, ground)) && Same(loco.HeadToCoord, zero) && crates.empty());
+	// With a path (east twice) and a free cell (slot 107 answers 0): the
+	// path step leaves it; headed to the next cell east, its crate looked
+	// at, the cell claimed (on the playfield), the path up a step.
+	int const marks = foot.MarksSet;
+	foot.PathDirections[0] = 2;
+	foot.PathDirections[1] = 2;
+	foot.OccupiedScripted = true;
+	foot.Occupied = 0;
+	foot.IsInPlayfield = true;
+	foot.ZoneAsked = 0;
+	loco.MaxSpeed = 0.0;
+	loco.HoverLocomotionClass::Move_To(Centre(8, 8));
+	CoordStruct const east = Centre(6, 5, MapClass::Instance.GetZPos(Centre(6, 5)));
+	Check("hover with a path: headed east", Same(loco.HeadToCoord, east) && crates.size() == 1 && crates[0] == &world->At(6, 5)
+		&& foot.ZoneAsked == 0 && foot.OccupiedAsked == 1 && foot.LastOccupiedCell == &world->At(6, 5));
+	Check("hover with a path: claimed, the path up a step", foot.MarksSet == marks + 1 && Same(foot.LastMarked, east)
+		&& foot.PathDirections[0] == 2 && foot.PathDirections[1] == 0 && foot.PathDirections[23] == -1);
+	foot.OccupiedScripted = false;
+	loco.HeadToCoord = zero;
 	loco.MovingDestination = CoordStruct{0, 0, 0};
+	RulesClass::Instance->PathDelay = savedDelay;
 	loco.Owner = nullptr;
 	loco.LinkedTo = nullptr;
 }

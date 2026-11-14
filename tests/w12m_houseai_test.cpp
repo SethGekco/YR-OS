@@ -7,9 +7,12 @@
 // VERIFIES 0x4FAE50 (HouseClass::Fire_SW)
 // VERIFIES 0x4FAF00 (HouseClass::DefendAgainstSuperWeapon (?))
 //
-// Expected values by hand from the pseudocode and the disassembly. The
-// launch itself (SuperClass::ClickFire 0x6CB920, the upper range's) is a
-// pending seam whose handler records what it was given. The superweapon
+// Expected values by hand from the pseudocode and the disassembly.
+// SuperClass::ClickFire (0x6CB920, the upper range's) is the real one
+// (wave 13b): it launches a charged weapon (or a PostClick one) through
+// SuperClass::Launch (0x6CC390), a pending call whose handler records what
+// it was given; a weapon launched that is not PostClick is no longer ready
+// and its recharge starts again (StopPreclickAnim). The superweapon
 // type's PostClick / PreDependent / AIDefendAgainst and the rules'
 // AISuperDefense values are the upper range's fields: while they are not
 // declared the house reads none of them (no PostClick, no defence), and
@@ -185,19 +188,29 @@ void TestFireSW()
 		computer.Supers.AddItem(&supers[i]);
 	}
 	Launch launch;
-	Pending::Handler fire(0x6CB920, [&launch](SuperClass * super, bool isPlayer, CellStruct const * cell) {
+	Pending::Handler fire(0x6CC390, [&launch](SuperClass * super, CellStruct const * cell, bool isPlayer) {
 		launch.Super = super;
 		launch.IsPlayer = isPlayer;
 		launch.Cell = *cell;
 		++launch.Count;
-		return true;
 	});
 	computer.PreferredDefensiveCellStartTime = -5;
+	// Both weapons charged: present, ready, the recharge timer running (its
+	// StartTime not -1) and run out.
+	for (SuperClass & super : supers) {
+		super.IsPresent = true;
+		super.IsReady = true;
+		super.RechargeTimer.StartTime = 0;
+		super.RechargeTimer.TimeLeft = 0;
+	}
+	Unsorted::CurrentFrame = 200;
 
 	CellStruct const cell{7, 3};
 	Check("fire: answers true", player.Fire_SW(1, cell));
 	Check("fire: the weapon launched by the player", launch.Count == 1 && launch.Super == &supers[1] && launch.IsPlayer
 		&& launch.Cell.X == 7 && launch.Cell.Y == 3);
+	Check("fire: no longer ready, recharging again", !supers[1].IsReady && supers[1].RechargeTimer.StartTime == 200
+		&& supers[1].RechargeTimer.TimeLeft == 900);
 	Check("fire: by the computer, not the player's", computer.Fire_SW(0, cell) && launch.Count == 2
 		&& launch.Super == &supers[0] && !launch.IsPlayer);
 
@@ -208,6 +221,7 @@ void TestFireSW()
 		supers[0].IsReady = true;
 		Unsorted::CurrentFrame = 300;
 		Check("fire, post-click: answers true", player.Fire_SW(1, cell));
+		Check("fire, post-click: launched though not charged", launch.Count == 3 && launch.Super == &supers[1]);
 		Check("fire, post-click: the dependent is no longer ready", !supers[0].IsReady);
 		// StopPreclickAnim: present, not ready: the recharge starts again.
 		Check("fire, post-click: its recharge restarts", supers[0].RechargeTimer.StartTime == 300

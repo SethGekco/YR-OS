@@ -109,3 +109,44 @@ long SuperWeaponTypeClass::Save(IStream * stream, int clearDirty)
 	}
 	return result;
 }
+
+#include "runtime/crc.h"
+
+// gamemd 0x6CE910 SuperWeaponTypeClass::ComputeCRC(CRCEngine &) const
+void SuperWeaponTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(ArrayIndex);           // +0x98
+	crc(Action);               // +0xBC
+	crc(RechargeVoice);        // +0xA0
+	crc(ChargingVoice);        // +0xA4
+	crc(ImpatientVoice);       // +0xA8
+	crc(SuspendVoice);         // +0xAC
+	crc(IsPowered);            // +0xE6
+	crc(DisableableFromShell); // +0xE7
+	crc(PreClick);             // +0xED
+	crc(PostClick);            // +0xEE
+	crc(PreDependent);         // +0xF0
+	crc(ShowTimer);            // +0xF4
+	crc(RechargeTime);         // +0xB0
+	crc(Type);                 // +0xB4
+	crc(UseChargeDrain);       // +0xE5
+	crc(ManualControl);        // +0xF5
+}
+
+// gamemd 0x6CEFE0 SuperWeaponTypeClass::~SuperWeaponTypeClass() (deleting)
+SuperWeaponTypeClass::~SuperWeaponTypeClass()
+{
+	// The vtables first, then Array's slot 4 (FindItemIndex, an equality
+	// scan from the first) and DynamicVectorClass::RemoveItem inlined: an
+	// index past the count changes nothing.
+	SuperWeaponTypeClass * const self = this;
+	int index = Array.FindItemIndex(self); // 0xA8E330
+	if (index != -1 && index < Array.Count) {
+		--Array.Count;
+		for (; index < Array.Count; ++index) {
+			Array.Items[index] = Array.Items[index + 1];
+		}
+	}
+	// Then AbstractTypeClass::~AbstractTypeClass (0x4109C0).
+}

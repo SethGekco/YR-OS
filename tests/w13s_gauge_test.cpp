@@ -1,8 +1,9 @@
 // The gauges (wave 13a, surface pass): GaugeClass and TriColorGaugeClass,
 // their limits, the pixel and value conversions under the game's x87
-// rounding, the thumb, the drawing (seen as the boxes asked of Draw_Box,
-// a seam, and the rectangles filled on DSurface::Temp) and the mouse
-// handling.
+// rounding, the thumb, the drawing (seen as the boxes Draw_Box draws,
+// converted in wave 13b and pinned in w13l_drawbox_test, read back from
+// their edges on DSurface::Temp, and the other rectangles filled there)
+// and the mouse handling.
 // VERIFIES 0x4E2500
 // VERIFIES 0x4E30D0
 // VERIFIES 0x4E2580
@@ -28,7 +29,7 @@
 #include "convert/colorscheme.h"
 #include "convert/convertclass.h"
 #include "graphics/surface.h"
-#include "runtime/pending.h"
+#include "lighting/lightconvertclass.h"
 #include "ui/gaugeclass.h"
 #include "ui/shapebuttonclass.h"
 #include "ui/wwmouseclass.h"
@@ -78,20 +79,39 @@ struct Box
 	bool Filled;
 };
 
-// DSurface::Temp: records the filled rectangles.
+// The pixels of the gadget scheme's shades in its LightConvert's table
+// (entries 0x200 + i): Draw_Box fills with +0x320's and draws the bottom
+// and right edges of style 0 in +0x328's, of style 1 in +0x31C's.
+constexpr unsigned BoxFill = 0x202;
+constexpr unsigned Style0Edge = 0x204;
+constexpr unsigned Style1Edge = 0x201;
+
+// DSurface::Temp: records the filled rectangles; a box Draw_Box draws
+// (its fill, then four edges: bottom, right, top, left) is read back into
+// `boxes` instead.
 struct Recorder : Surface
 {
 	Recorder() : Surface(0, 0) {}
 	bool FillRect(RectangleStruct const & rect, unsigned color) override
 	{
+		if (color == BoxFill) {
+			BoxFilled = true;
+			LastBoxFill = Rect{rect.X, rect.Y, rect.Width, rect.Height};
+			return true;
+		}
 		Fills.push_back(FillCall{{rect.X, rect.Y, rect.Width, rect.Height}, color});
 		return true;
 	}
+	bool DrawLine(Point2D const * start, Point2D const * end, unsigned color) override;
 	void * Lock(int, int) override { return nullptr; }
 	bool Unlock() override { return true; }
 	int GetBytesPerPixel() const override { return Bytes; }
 	std::vector<FillCall> Fills;
 	int Bytes = 2;
+	bool BoxFilled = false;
+	Rect LastBoxFill = {};
+	std::vector<Rect> Edges; // start x, start y, end x, end y
+	std::vector<unsigned> EdgeColors;
 };
 
 struct Mouse : WWMouseClass
@@ -125,9 +145,31 @@ Recorder * temp = nullptr;
 Mouse * mouse = nullptr;
 std::vector<Box> boxes;
 
+bool Recorder::DrawLine(Point2D const * start, Point2D const * end, unsigned color)
+{
+	Edges.push_back(Rect{start->X, start->Y, end->X, end->Y});
+	EdgeColors.push_back(color);
+	if (Edges.size() == 4) {
+		// Bottom, right, top, left: the top edge gives the corner, the
+		// bottom one the far corner.
+		Rect const & bottom = Edges[0];
+		Rect const & top = Edges[2];
+		Rect const where{top.X, top.Y, bottom.Width - top.X, bottom.Y - top.Y};
+		int const style = EdgeColors[0] == Style0Edge ? 0 : EdgeColors[0] == Style1Edge ? 1 : -1;
+		boxes.push_back(Box{where, style, BoxFilled && LastBoxFill == where});
+		Edges.clear();
+		EdgeColors.clear();
+		BoxFilled = false;
+	}
+	return true;
+}
+
 void Reset()
 {
 	temp->Fills.clear();
+	temp->Edges.clear();
+	temp->EdgeColors.clear();
+	temp->BoxFilled = false;
 	boxes.clear();
 	mouse->Hides = 0;
 	mouse->Shows = 0;
@@ -390,15 +432,35 @@ int main()
 	ShapeButtonClass::PalettePal = convert;
 
 	ColorScheme * const scheme = new ColorScheme();
-	ColorScheme::Array.Items[GadgetClass::GetColorScheme()]->MainShadeIndex = 9;
-
-	Pending::Handler box(0x4A5A50, [](RectangleStruct const * rect, int style, bool filled) {
-		boxes.push_back(Box{{rect->X, rect->Y, rect->Width, rect->Height}, style, filled});
-	});
+	ColorScheme * const gadgets = ColorScheme::Array.Items[GadgetClass::GetColorScheme()];
+	gadgets->MainShadeIndex = 9;
+	// The shades Draw_Box reads, and a LightConvert whose table answers
+	// 0x200 + i for entry i.
+	static unsigned short boxWords[16];
+	for (int i = 0; i < 16; ++i) {
+		boxWords[i] = static_cast<unsigned short>(0x200 + i);
+	}
+	gadgets->unknown_31C = 1;
+	gadgets->unknown_320 = 2;
+	gadgets->unknown_324 = 3;
+	gadgets->unknown_328 = 4;
+	gadgets->unknown_32C = 5;
+	LightConvertClass * const boxConvert
+		= new LightConvertClass(&palette, &palette, &surface, 1000, 1000, 1000, false, nullptr, 1);
+	void * const savedBoxData = boxConvert->PaletteData;
+	int const savedBoxBytes = boxConvert->BytesPerPixel;
+	boxConvert->PaletteData = boxWords;
+	boxConvert->BytesPerPixel = 2;
+	LightConvertClass * const savedLight = gadgets->LightConvert;
+	gadgets->LightConvert = boxConvert;
 
 	Gauge();
 	TriColor();
 
+	boxConvert->PaletteData = savedBoxData;
+	boxConvert->BytesPerPixel = savedBoxBytes;
+	gadgets->LightConvert = savedLight;
+	delete boxConvert;
 	delete scheme;
 	ShapeButtonClass::PalettePal = savedPal;
 	convert->PaletteData = savedData;

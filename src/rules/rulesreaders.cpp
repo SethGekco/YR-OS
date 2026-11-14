@@ -1,6 +1,7 @@
 #include "rules/rulesclass.h"
 
 #include "convert/colorscheme.h"
+#include "aircrafttype/aircrafttypeclass.h"
 #include "animtype/animtypeclass.h"
 #include "ground/groundtype.h"
 #include "ini/cciniclass.h"
@@ -234,6 +235,21 @@ bool RulesClass::Read_VehicleTypes(CCINIClass * ini)
 		// The default is the empty string at 0x889F64.
 		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
 			UnitTypeClass::FindOrAllocate(name); // 0x7480D0
+		}
+	}
+	return count > 0;
+}
+
+// gamemd 0x6723D0 RulesClass::Read_AircraftTypes(CCINIClass*)
+bool RulesClass::Read_AircraftTypes(CCINIClass * ini)
+{
+	static char const Section[] = "AircraftTypes";
+	int const count = ini->GetKeyCount(Section); // 0x526960
+	for (int i = 0; i < count; ++i) {
+		char name[0x20];
+		// The default is the empty string at 0x889F64.
+		if (ini->ReadString(Section, ini->GetKeyName(Section, i), "", name, sizeof(name)) != 0) { // 0x526CC0; 0x528A10
+			AircraftTypeClass::FindOrAllocate(name); // 0x41CEF0
 		}
 	}
 	return count > 0;

@@ -162,3 +162,71 @@ WeaponTypeClass * BulletClass::GetWeaponType() const
 {
 	return WeaponType;
 }
+
+#include "anim/animclass.h"
+#include "bullettype/bullettypeclass.h"
+#include "runtime/fpu.h"
+#include "runtime/math.h"
+#include "types/weapontypeclass.h"
+
+namespace {
+
+// The turret frame of each of the 32 facings (the table at 0x7F4890).
+int const FacingFrames[32] = {
+	28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17, 16, 15, 14, 13,
+	12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0, 31, 30, 29,
+};
+
+} // namespace
+
+// gamemd 0x468000 BulletClass::GetAnimFrame() const
+int BulletClass::GetAnimFrame() const
+{
+	int frame = 0;
+	if (!Type->NoRotate) { // +0xAC, +0x2A1
+		double const angle = Math::atan2(-Velocity.Y, Velocity.X); // +0xF0, +0xE8; 0x4CAE30
+		double const quarterTurn = 0x1.921fb54442d18p+0;        // pi / 2 (0x7E2820)
+		double const unitsPerRadian = -0x1.45f07af68ecefp+13;   // -32768 / pi (0x7E2818)
+		unsigned const raw = static_cast<unsigned short>(
+			FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(angle, quarterTurn), unitsPerRadian))); // 0x7C5F00
+		frame = FacingFrames[((raw >> 10) + 1) >> 1 & 0x1F];
+	}
+	if (Type->AnimLow != 0 || Type->AnimHigh != 0) { // +0x2F4, +0x2F5
+		frame = AnimFrame; // +0x12C
+	}
+	return frame;
+}
+
+// gamemd 0x4684E0 BulletClass::PointerExpired(AbstractClass *, bool)
+void BulletClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	ObjectClass::PointerExpired(object, removed); // 0x5F5230
+	if (Owner == object) { // +0xB0
+		Owner = nullptr;
+	}
+	if (Target == object) { // +0x10C
+		LoseTarget(); // the body of 0x468430, inline here in the executable
+	}
+	if (Type == object) { // +0xAC
+		Type = nullptr;
+	}
+	if (WeaponType == object) { // +0x130
+		WeaponType = nullptr;
+	}
+	if (NextAnim == object) { // +0x154
+		NextAnim = nullptr;
+	}
+	if (removed && object->WhatAmI() == AbstractType::Bullet) { // slot 11
+		BulletClass * const bullet = static_cast<BulletClass *>(object);
+		if (bullet->Type->Scalable) { // +0x2EC
+			// A presence check, then FindItemIndex (vtable slot 4) and the
+			// removal, all inline.
+			for (int i = 0; i < ScalableBullets.Count; ++i) {
+				if (ScalableBullets.Items[i] == bullet) {
+					ScalableBullets.RemoveItem(ScalableBullets.FindItemIndex(bullet));
+					break;
+				}
+			}
+		}
+	}
+}

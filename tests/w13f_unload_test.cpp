@@ -4,8 +4,10 @@
 // step by step, and the dock an aircraft heads for, on the wave 10a
 // ground. Expected values by hand from the disassembly; the mission's
 // delay is predicted with a copy of the scenario's generator. FootClass's
-// dock search (0x4DF040) and landing question (slot 340, 0x4DDC60) are not
-// converted: the test answers their seams and records them. Joining a
+// dock search (0x4DF040, converted in wave 13b) runs and asks the
+// aircraft's slot 331, which the test answers and records; the landing
+// question (slot 340, 0x4DDC60) is answered and recorded by the aircraft
+// (both FootClass bodies are pinned in w13l_footguard_test). Joining a
 // team runs the converted TeamClass code on a team the test sets up (as
 // in w12t_teammembers_test).
 #include "w13f_common.h"
@@ -16,7 +18,6 @@
 #include "housetype/housetypeclass.h"
 #include "map/mapclass.h"
 #include "mission/missioncontrolclass.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "team/taskforceclass.h"
@@ -48,8 +49,41 @@ bool InCell(ObjectClass const * object)
 
 // An aircraft that records the passengers it lets out (answering
 // KickAnswer, noting whether it stood in its cell then) and its marks.
+// What slot 340 answers, and the destinations it was asked about.
+struct LandAnswers
+{
+	bool Clear = true;
+	std::vector<AbstractClass *> Asked;
+};
+
+// What slot 331 answers for each type FootClass's dock search asks about,
+// and what it was asked.
+struct DockAnswers
+{
+	BuildingClass * Answer = nullptr;
+	int Distance = 0;
+	int Asks = 0;
+	BuildingTypeClass * LastType = nullptr;
+	int LastSecond = -1;
+	int LastThird = -1;
+};
+
 struct Lifter : Plane
 {
+	bool IsLandZoneClear(AbstractClass * destination) override
+	{
+		Land.Asked.push_back(destination);
+		return Land.Clear;
+	}
+	BuildingClass * FindCloserDockBuilding(BuildingTypeClass * type, int second, int third, int * distance) const override
+	{
+		++Docks.Asks;
+		Docks.LastType = type;
+		Docks.LastSecond = second;
+		Docks.LastThird = third;
+		*distance = Docks.Distance;
+		return Docks.Answer;
+	}
 	int KickOutUnit(TechnoClass * techno, CellStruct cell) override
 	{
 		Kicked.push_back(techno);
@@ -67,6 +101,8 @@ struct Lifter : Plane
 	CellStruct LastKickCell{};
 	bool OnCellAtKick = false;
 	std::vector<MarkType> Marks;
+	LandAnswers Land;
+	mutable DockAnswers Docks;
 };
 
 struct Things
@@ -134,50 +170,20 @@ int NextDraw()
 	return copy.RandomRanged(0, 2);
 }
 
-// FootClass slot 340: answers Clear, records the destinations asked.
-struct LandSeam
-{
-	bool Clear = true;
-	std::vector<AbstractClass *> Asked;
-	Pending::Handler Handler{0x4DDC60, [this](FootClass * self, AbstractClass * destination) {
-		(void)self;
-		Asked.push_back(destination);
-		return Clear;
-	}};
-};
-
-// FootClass's dock search: answers Answer, records what it was asked.
-struct DockSeam
-{
-	BuildingClass * Answer = nullptr;
-	int Asks = 0;
-	FootClass const * LastSelf = nullptr;
-	DynamicVectorClass<BuildingTypeClass *> const * LastTypes = nullptr;
-	int LastSecond = -1;
-	int LastThird = -1;
-	Pending::Handler Handler{0x4DF040, [this](FootClass const * self, DynamicVectorClass<BuildingTypeClass *> const * types,
-		int second, int third) {
-		++Asks;
-		LastSelf = self;
-		LastTypes = types;
-		LastSecond = second;
-		LastThird = third;
-		return Answer;
-	}};
-};
-
 void TestDock()
 {
 	Things t;
 	Lifter & jet = t.Jet;
 	FakeBuilding pad;
 	FakeBuilding other;
-	DockSeam seam;
+	DockAnswers & seam = jet.Docks;
+	BuildingTypeClass padType;
 	DynamicVectorClass<BuildingTypeClass *> & docks = t.Type.Dock;
+	docks.AddItem(&padType);
 	// Not AirportBound: FootClass's search, its second argument 0.
 	seam.Answer = &pad;
 	Check("dock: the search's answer", jet.TryNearestDockBuilding(&docks, 5, 7) == &pad);
-	Check("dock: asked with 0 for the second", seam.Asks == 1 && seam.LastSelf == &jet && seam.LastTypes == &docks
+	Check("dock: asked with 0 for the second", seam.Asks == 1 && seam.LastType == &padType
 		&& seam.LastSecond == 0 && seam.LastThird == 7);
 	Check("dock: kept as the one it heads for", jet.DockNowHeadingTo == &pad && jet.Sends.empty());
 	// AirportBound with a dock that lets it in: that dock, no search.
@@ -197,6 +203,7 @@ void TestDock()
 	Check("dock, airport, none: the search's (none)", jet.TryNearestDockBuilding(&docks, 0, 0) == nullptr
 		&& jet.DockNowHeadingTo == nullptr && seam.Asks == 3 && jet.Sends.size() == 2);
 	t.Type.AirportBound = false;
+	docks.Clear();
 }
 
 void TestSteps()
@@ -207,7 +214,7 @@ void TestSteps()
 	MissionControlClass & control = MissionControlClass::Array[static_cast<int>(Mission::Unload)];
 	double const savedRate = control.Rate;
 	control.Rate = 0.5; // 450 frames
-	LandSeam land;
+	LandAnswers & land = jet.Land;
 
 	// 4: back to 0, answer 1.
 	jet.MissionStatus = 4;
@@ -267,7 +274,7 @@ void TestArrive()
 	Things t;
 	Lifter & jet = t.Jet;
 	Place(jet, Centre(5, 5, 0));
-	LandSeam land;
+	LandAnswers & land = jet.Land;
 	AircraftClass * aircraft[1] = {&jet};
 	LentArray<AircraftClass *> lentAircraft(AircraftClass::Array, aircraft, 1);
 	FootClass * feet[1] = {&jet};
@@ -315,7 +322,9 @@ void TestArrive()
 	// A Dropship in the air without a destination: a dock, or a spot near
 	// one (alone: the cell under it).
 	{
-		DockSeam docks;
+		DockAnswers & docks = jet.Docks;
+		BuildingTypeClass padType;
+		t.Type.Dock.AddItem(&padType);
 		FakeBuilding pad;
 		docks.Answer = &pad;
 		t.Type.IsDropship = true;
@@ -323,7 +332,7 @@ void TestArrive()
 		jet.MissionStatus = 0;
 		jet.AircraftClass::Mission_Unload();
 		Check("0, Dropship: to the dock", jet.DestinationsSet == 1 && jet.LastDestinationSet == &pad
-			&& docks.LastTypes == &t.Type.Dock && docks.LastSecond == 0 && docks.LastThird == 0 && jet.MissionStatus == 0);
+			&& docks.LastType == &padType && docks.LastSecond == 0 && docks.LastThird == 0 && jet.MissionStatus == 0);
 		docks.Answer = nullptr;
 		jet.DockNowHeadingTo = nullptr;
 		jet.AircraftClass::Mission_Unload();
@@ -336,6 +345,7 @@ void TestArrive()
 		jet.PitchAngle = 0.0f;
 		t.Type.IsDropship = false;
 		jet.DockNowHeadingTo = nullptr;
+		t.Type.Dock.Clear();
 	}
 
 	// Clear: the scenario's waypoint 700, its team told.

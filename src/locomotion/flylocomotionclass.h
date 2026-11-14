@@ -8,11 +8,7 @@
 // stands for both interface pointers, as in LocomotionClass; the field
 // offsets are the executable's, from the start of the object.
 //
-// Every slot of its own is converted but Stop_Moving (18, 0x4CCFD0), not
-// declared yet (the base's answers): its landing-spot road asks FootClass
-// slot 340 (0x4DDC60), which other tests leave unanswered until FootClass
-// declares it. Three helpers of Process are not converted yet (the pending
-// calls Landing_Step, Update_Flight and Fly_Toward).
+// Every slot of its own is converted, and so are the helpers of Process.
 class FlyLocomotionClass : public LocomotionClass
 {
 public:
@@ -85,6 +81,18 @@ public:
 	// above its ground, when attacking with ammo or when locked, and
 	// always when it is an aircraft that cannot land.
 	void Move_To(CoordStruct to) override;
+	// Slot 18: nothing while not moving (slot 4). The cell under the
+	// object, moved to the visible area's edge (MapClass::PickEdgeCell)
+	// when it lies outside the usable area and the object is neither
+	// Spawned nor leaving the map (slot 311). An aircraft: on the zero cell
+	// it destroys itself (its whole health in C4Warhead damage) and has no
+	// destination; on the Attack mission it heads for a spot beside a dock
+	// (AircraftClass::Nearby_Dock_Spot), otherwise for a landing spot at
+	// that cell (AircraftClass::Good_Landing_Spot). Any other object heads
+	// for a free cell near it (NearByLocation, flying zone), told twice
+	// unless landing; with none it destroys itself while it has health,
+	// and then has no destination.
+	void Stop_Moving() override;
 	// Slot 37: an object without a target picks one at random among the
 	// living, selectable, visible legal targets that are not its own
 	// house's allies (in a multiplayer game against the computer's chosen
@@ -159,14 +167,46 @@ public:
 	// height counts from a bridge under it. Always true. Named by
 	// behavior.
 	bool Takeoff_Step();
-	// (?) A landing step. Not converted yet: the pending call (0x4CE840,
-	// 1,898 bytes).
+	// (?) A landing step: true at once when not landing. No speed wanted
+	// (a dropship on the ground levels its pitch by 0.02). When the
+	// destination's cell is taken (the dock not linked for an
+	// airport-bound aircraft, else occupied for it) it takes off toward a
+	// free cell near it, or with none takes all its health as C4 damage
+	// and drops the destination (false). Under 300 leptons the landing
+	// dust (DROPLAND, CARYLAND) and AuxSound2 once. Down at the landing
+	// altitude and level: landed (onto a bridge when the ground is the
+	// bridge's), off the tracker, no speed, the landing count of the eight
+	// cells around moved to this cell, and on the destination's cell or
+	// its dock's the move ends; true then. Named by behavior.
 	bool Landing_Step();
-	// (?) The flight of the frame: height, speed, falling without power.
-	// Not converted yet: the pending call (0x4CD600, 3,754 bytes).
+	// (?) The flight of the frame. A new cell while moving tells the
+	// aircraft tracker; entering stops the climb. Without power or health
+	// in the air it falls (+0x58 grows by 3 a frame, 1 when dead); down,
+	// it leaves the tracker and a dead one fires its death weapon, plays
+	// the impact sound for water or land (the type's, else the rules') and
+	// goes (UnInit), a live one takes all its health as C4 damage with the
+	// explosion. Otherwise a guard with a destination queues Move. Moving,
+	// it steps forward at the apparent speed along its facing (kept on
+	// the map unless leaving it, else nudged or put at a random spot),
+	// climbs to the flight level (16, 10 loaded, 20 a frame), comes down
+	// (dropships slower, landing by a twentieth plus 10, others 20 to 50)
+	// drawn 5 leptons toward the destination's cell centre, sets the speed
+	// wanted from the share of SlowdownDistance left (full when it may
+	// not come down, HunterSeekers by their target), pitches a dropship
+	// over the last 40%, lands over the destination with nothing to do,
+	// and eases the speed by 0.1. Named by behavior.
 	void Update_Flight();
-	// (?) The turn and the climb toward `to`. Not converted yet: the
-	// pending call (0x4CEFB0, 1,628 bytes).
+	// (?) The approach to `to`: the body turns toward it (a strafer near
+	// it only within 45 degrees), the turret toward it, or on the last
+	// cell at the target or the landing direction; the flight level set
+	// (the destination's height while climbing near it, a third of the
+	// type's for a dropship slowing down, else the type's); the speed
+	// wanted cut to 0.75, 0.5 and 0 inside 0x300, 0x200 and 0x80 leptons
+	// (landing under 0.05) when it may come down; a selected object of
+	// another player out of sight deselected. The low byte of `unknown`
+	// allows the speed and turret changes (never for a strafer attacking
+	// or a FlyBy aircraft). Answers the distance, to the dock or landing
+	// spot when a building stands at `to`. Named by behavior.
 	int Fly_Toward(int unknown, CoordStruct to);
 	// (?) The map's edge (Process): an object outside the usable area on
 	// the Retreat mission leaves the game with its passengers (civilians

@@ -5,7 +5,14 @@
 #include "map/mapclass.h"
 #include "rules/rulesclass.h"
 #include "bullettype/bullettypeclass.h"
+#include "foot/footclass.h"
 #include "game/globals.h"
+#include "mission/missioncontrolclass.h"
+#include "planning/planningtokenclass.h"
+#include "team/teamclass.h"
+#include "team/teamtypeclass.h"
+#include "unit/unitclass.h"
+#include "unittype/unittypeclass.h"
 #include "runtime/fpu.h"
 #include "runtime/randomizer.h"
 #include "runtime/vectorclass.h"
@@ -186,4 +193,72 @@ bool TechnoClass::TargetAndEstimateDamage(CoordStruct * coords, unsigned threat)
 		}
 	}
 	return Target != nullptr;
+}
+
+// gamemd 0x709290 TechnoClass::ShouldLookForTarget() const (?)
+bool TechnoClass::ShouldLookForTarget() const
+{
+	TechnoClass * const self = const_cast<TechnoClass *>(this);
+	bool const isFoot = (AbstractFlags & static_cast<unsigned char>(AbstractFlag::Foot)) != 0; // +0x14
+	FootClass const * const foot = isFoot ? static_cast<FootClass const *>(this) : nullptr;
+	// A computer house's foot in an aggressive team on the move looks at
+	// once, whatever else holds.
+	if (Target == nullptr && !Owner->IsControlledByHuman() && foot != nullptr && foot->Team != nullptr) { // +0x2B4; +0x21C, 0x50B730; +0x5D4
+		TeamTypeClass const * const teamType = foot->Team->Type; // +0x24
+		if (!teamType->Suicide && teamType->Aggressive && CurrentMission == Mission::Move) { // +0xAF, +0xAD; +0xAC
+			return true;
+		}
+	}
+	if (!CanPassiveAcquireTargets()) { // 0x7091D0
+		return false;
+	}
+	if (CurrentMission == Mission::Move) {
+		if (GetTechnoType()->BalloonHover) { // slot 33; +0xD6A
+			if (foot == nullptr) {
+				return false;
+			}
+			if (foot->Destination == GetCell()) { // +0x5A4; slot 111
+				if (PlanningToken == nullptr || PlanningToken->GetNodeCount() <= 0) { // +0x514; 0x636DC0
+					return true;
+				}
+			}
+		}
+		if (CurrentMission == Mission::Move && WhatAmI() == AbstractType::Unit // slot 11
+			&& static_cast<UnitClass const *>(this)->Type->IsSimpleDeployer) { // +0x6C4; +0xE13
+			// The foot cast again (a unit always is one).
+			if (foot->Destination == GetCell()) {
+				if (PlanningToken == nullptr || PlanningToken->GetNodeCount() <= 0) {
+					return true;
+				}
+			}
+		}
+	}
+	if (GetTechnoType()->OpportunityFire) { // +0x6AF
+		return true;
+	}
+	if (CurrentMission != Mission::Guard) {
+		return false;
+	}
+	int const weaponIndex = IsNotSprayAttack(); // slot 249
+	WeaponStruct const * const weapon = self->GetWeapon(weaponIndex); // slot 254
+	bool const areaFire = weapon != nullptr && weapon->WeaponType != nullptr && weapon->WeaponType->AreaFire; // +0x150
+	bool const sameWeapon = SelectWeapon(Target) == weaponIndex; // slot 185
+	return !(areaFire && sameWeapon);
+}
+
+// gamemd 0x709480 TechnoClass::Look_For_Target() (?)
+bool TechnoClass::Look_For_Target()
+{
+	if (!ShouldLookForTarget()) { // 0x709290
+		return false;
+	}
+	AbstractClass * const before = Target; // +0x2B4
+	unknown_4FC = static_cast<unsigned>(Unsorted::CurrentFrame); // 0xA8ED84
+	CoordStruct buffer;
+	bool const found = TargetAndEstimateDamage(GetCoords(&buffer), 1); // slot 18; slot 231
+	if (found && Target != before) {
+		// Only the low byte is written.
+		ShouldLoseTargetNow = (ShouldLoseTargetNow & ~0xFFu) | 1u; // +0x50C
+	}
+	return found;
 }

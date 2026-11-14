@@ -304,6 +304,25 @@ Wstring & Wstring::operator+=(Wstring const & other)
 	return *this;
 }
 
+// gamemd 0x7B4DA0
+// Wstring::operator+(char const *) const (the ledger regex does not take +)
+// The result object arrives on the stack, `text` after it.
+Wstring Wstring::operator+(char const * text) const
+{
+	// A copy of this string (null stays null) has `text` catted on (only
+	// when it is not null), and that is copied into the result; the copy
+	// is freed.
+	Wstring joined(*this);
+	if (text != nullptr) {
+		AppendTo(joined.Buffer, text);
+	}
+	Wstring result;
+	if (joined.Buffer != nullptr) {
+		result.Buffer = Duplicate(joined.Buffer);
+	}
+	return result;
+}
+
 // gamemd 0x7B5020 Wstring::TrimRange(int start, int count)
 bool Wstring::TrimRange(int start, int count)
 {
@@ -635,6 +654,11 @@ Wstring operator+(char const * left, Wstring const & right)
 // gamemd 0x7B64E0
 // operator+(Wstring const &, Wstring const &) (the ledger regex does not take +)
 // The result object arrives in ECX, `left` in EDX, `right` on the stack.
+// gamemd 0x7B4ED0
+// Wstring::operator+(Wstring const &) const, the member form (`this` in
+// ECX, the result object then `right` on the stack): the same steps, so
+// one definition stands for both here (a member operator+ next to this one
+// would make every string + string ambiguous).
 Wstring operator+(Wstring const & left, Wstring const & right)
 {
 	// A copy of left (null stays null) has the right-hand text ("" for a
@@ -843,6 +867,13 @@ WideWstring WideWstring::operator+(WideChar const * right) const
 
 // gamemd 0x7B6CB0
 // WideWstring::operator+(WideWstring const &) const (the ledger regex does not take +)
+// gamemd 0x7B8170
+// operator+(WideWstring const &, WideWstring const &), the free form (the
+// result in ECX, `left` in EDX, `right` on the stack): the same steps (its
+// joined block is allocated four bytes a character, twice what it needs;
+// the result is copied out of it at its length), so one definition stands
+// for both here (a free operator+ next to this member would make every
+// wide string + wide string ambiguous).
 WideWstring WideWstring::operator+(WideWstring const & right) const
 {
 	WideWstring joined(*this);

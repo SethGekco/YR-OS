@@ -76,6 +76,11 @@ public:
 	// type is Tiberium loses its overlay).
 	bool Unlimbo(CoordStruct const & coords, DirType facing) override;
 
+	// Slot 60 (+0xF0): the twin of slot 61: sets the type's occupation
+	// bits (Temperate or Snow by the theater: 1 -> 0x4, 2 -> 0x8, 4 ->
+	// 0x10) in the ground flags of the cell under `coords`.
+	void MarkAllOccupationBits(CoordStruct const & coords) override;
+
 	// Slot 61 (+0xF4): clears the type's occupation bits (Temperate or
 	// Snow, by the scenario's theater: 1 -> 0x4, 2 -> 0x8, 4 -> 0x10) from
 	// the ground flags of the cell under `coords` (MapClass::GetCellAt).
@@ -140,6 +145,31 @@ public:
 	// the AnimClass constructor and MapClass::DamageArea.
 	DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse) override = 0;
+
+	// Slot 94 (+0x178): sets a wooden tree (type Armor 6, not
+	// SpawnsTiberium) on fire unless it burns or crumbles already: one of
+	// the first two RulesClass::TreeFire animations (a scenario draw, its
+	// low bit) at the object's position 0x50 leptons up, looping 255
+	// times (flags 0x600), owned by the object and drawn 20 lower
+	// (ZAdjust -= 0x14); IsBurning is set and the answer is true. False
+	// otherwise. Quirk kept: the TreeFire list is not checked for two
+	// entries.
+	bool Ignite() override;
+
+	// Slot 95 (+0x17C): a burning object stops burning; when it is not
+	// crumbling already and has no Health left, it disappears for good
+	// (slot 55), is marked Change (slot 73) and, when it still is not
+	// crumbling, starts to: IsCrumbling set, the stage at 0 and its timer
+	// started now for 2 frames at rate 2.
+	void Extinguish() override;
+
+	// Slot 107 (+0x1AC): whether the object fits at `destination`: each
+	// foundation cell (slot 66, offsets from destination's MapCoords up to
+	// the (0x7FFF, 0x7FFF) end, 16-bit sums) must be able to hold it
+	// (CellClass::CanThisExistHere, speed type 5 for a WaterBound type,
+	// else 1, no building type, no house); 7 at the first that cannot, 0
+	// when all can. The other arguments are not read.
+	int IsCellOccupied(CellClass * destination, FacingType facing, int level, CellClass * source, bool alt) const override;
 
 	StageClass Animation;              // +0xAC  YRpp's name (a ProgressTimer there)
 	TerrainTypeClass * Type = nullptr; // +0xC8

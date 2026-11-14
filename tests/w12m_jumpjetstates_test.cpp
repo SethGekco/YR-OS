@@ -23,8 +23,9 @@
 // 290 and 291. The turn left (FacingClass 0x4C9530) comes from a facing
 // set that far short of the way to the destination, turning one step a
 // frame, and a spot is taken by setting its bit (CellClass 0x481130; both
-// converted in wave 13a); the crate pick-up (0x481A00) is counted; Process's Crashing step is pending
-// here too (its handler counts it); the ion-sensitive crash
+// converted in wave 13a); the crate pick-up (0x481A00) is counted; Process's Crashing step
+// (0x54CA90, converted in wave 13b and verified in w13m_jumpjet_test) is
+// seen by its effects (the fall by Crash, state 6 on landing); the ion-sensitive crash
 // cannot happen (HouseClass 0x53A130 answers false). A cell is under the
 // shroud until its Mapped bit is set.
 #include "w10a_world.h"
@@ -91,6 +92,23 @@ public:
 	void UpdatePosition(int how) override { Positions.push_back(how); }
 	void UpdateSight(bool, bool, bool, HouseClass *, int) override { ++Sights; }
 	void vt_entry_48C(bool, bool, bool, HouseClass *) override { ++SightsTaken; }
+	// Slot 109: moved; with HeightFollowsZ its height becomes the new Z
+	// (the ground is at 0 here).
+	void SetLocation(CoordStruct const & coords) override
+	{
+		Base::SetLocation(coords);
+		if (HeightFollowsZ) {
+			this->Height = coords.Z;
+		}
+	}
+	// Slot 30, asked once by each DisplayClass::Submit: counted.
+	Layer InWhichLayer() const override
+	{
+		++LayerAsks;
+		return Base::InWhichLayer();
+	}
+	bool HeightFollowsZ = false;
+	mutable int LayerAsks = 0;
 	int Discoveries = 0;
 	HouseClass * LastDiscoverer = nullptr;
 	int Blocked = 0;
@@ -116,6 +134,17 @@ CoordStruct Middle(int x, int y, int z = 0)
 	return CoordStruct{x * 256 + 128, y * 256 + 128, z};
 }
 
+// Off the aircraft tracker and, when Process or its Crashing step
+// submitted it to a display layer, off that layer too (a destroyed object
+// left in a sorted layer is compared with by the next Submit).
+void Retire(TechnoClass & object)
+{
+	AircraftTrackerClass::Instance.Remove(&object);
+	if (object.LastLayer != Layer::None) {
+		DisplayClass::Instance.Remove(&object);
+	}
+}
+
 struct Rig
 {
 	Rig()
@@ -131,7 +160,7 @@ struct Rig
 		Loco.Crash = 5.0f;
 		Loco.NoWobbles = true;
 	}
-	~Rig() { AircraftTrackerClass::Instance.Remove(&Unit); }
+	~Rig() { Retire(Unit); }
 	TechnoArrayGuard Guard;
 	UnitTypeClass Type;
 	Recorder<FakeUnit> Unit;
@@ -235,7 +264,7 @@ void TestAscending(World & world)
 			&& rig.Unit.LastDestinationSet == &world.At(5 + dx[direction], 5 + dy[direction]) && rig.Unit.Marks == "up "
 			&& world.At(5, 5).Jumpjet == &other);
 		world.At(5, 5).Jumpjet = nullptr;
-		AircraftTrackerClass::Instance.Remove(&other);
+		Retire(other);
 	}
 	{
 		Rig rig;
@@ -529,7 +558,7 @@ void TestMovement(World & world)
 		loco.LocomotionFacing.DesiredFacing.Raw = 0x2000;
 		loco.Movement_AI();
 		Check("movement: held, no turn", soldier.PrimaryFacing.Current().Raw == 0x3FFF);
-		AircraftTrackerClass::Instance.Remove(&soldier);
+		Retire(soldier);
 	}
 }
 
@@ -678,7 +707,7 @@ void TestCruising(World & world)
 		Check("cruising: arrived held, let go", rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.CurrentHeight == 0
 			&& rig.Unit.LocomotorSource == nullptr && other.LocomotorTarget == nullptr);
 		rig.Unit.IsAttackedByLocomotor = false;
-		AircraftTrackerClass::Instance.Remove(&other);
+		Retire(other);
 	}
 }
 
@@ -728,7 +757,7 @@ void TestDescending(World & world)
 		Check("descending: beach, held cell, cruises", rig.Loco.State == JumpjetLocomotionClass::Cruising
 			&& rig.Unit.LastDestinationSet == &world.At(5 + dx[direction], 5 + dy[direction]) && rig.Loco.CurrentHeight == 123);
 		world.At(5, 5).Jumpjet = nullptr;
-		AircraftTrackerClass::Instance.Remove(&other);
+		Retire(other);
 		// Entering something: water does not matter, nor the spot.
 		setup(rig, southEast);
 		rig.Unit.QueuedMission = Mission::Enter;
@@ -867,16 +896,6 @@ void TestDescending(World & world)
 
 void TestProcess(World & world)
 {
-	int crashing = 0;
-	JumpjetLocomotionClass * seen = nullptr;
-	int * heightOnStep = nullptr;
-	Pending::Handler fall(0x54CA90, [&](JumpjetLocomotionClass * self) {
-		++crashing;
-		seen = self;
-		if (heightOnStep != nullptr) {
-			*heightOnStep = 300;
-		}
-	});
 	HouseClass house;
 	{
 		// At rest: nothing at all.
@@ -885,23 +904,29 @@ void TestProcess(World & world)
 		rig.Unit.IsAlive = true;
 		rig.Loco.State = JumpjetLocomotionClass::Hovering;
 		rig.Loco.CurrentSpeed = 4.0;
-		Check("process: at rest", !rig.Loco.JumpjetLocomotionClass::Process() && rig.Loco.CurrentSpeed == 4.0 && crashing == 0
-			&& rig.Unit.LastLayer == Layer::None);
+		Check("process: at rest", !rig.Loco.JumpjetLocomotionClass::Process() && rig.Loco.CurrentSpeed == 4.0
+			&& rig.Unit.LastLayer == Layer::None && rig.Unit.Location.Z == 0);
 		// Moving (Is_Moving_Now: crashing) but dead: the flight step only.
 		rig.Loco.State = JumpjetLocomotionClass::Crashing;
 		rig.Unit.IsAlive = false;
-		Check("process: dead", !rig.Loco.JumpjetLocomotionClass::Process() && rig.Loco.CurrentSpeed == 1.0 && crashing == 0);
-		// Alive: the state's step.
+		Check("process: dead", !rig.Loco.JumpjetLocomotionClass::Process() && rig.Loco.CurrentSpeed == 1.0
+			&& rig.Unit.Location.Z == 0);
+		// Alive: the state's step (the Crashing step: down by Crash, 5, and
+		// on the ground, state 6 and told 0x117C).
 		rig.Unit.IsAlive = true;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: crashing", crashing == 1 && seen == &rig.Loco);
+		Check("process: crashing", rig.Unit.Location.Z == -5 && rig.Loco.State == JumpjetLocomotionClass::Crashed
+			&& !rig.Unit.Notices.empty() && rig.Unit.Notices.back() == std::make_pair(0x117C, 0));
+		std::size_t const notices = rig.Unit.Notices.size();
+		rig.Unit.Location.Z = 0;
 		// Descending (to the zero coordinate, spot 0, claimed; still in
 		// the air).
 		rig.Loco.State = JumpjetLocomotionClass::Descending;
 		rig.Unit.Height = 30;
 		rig.Loco.CurrentHeight = 77;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: descending", rig.Loco.CurrentHeight == 0 && rig.Loco.DestinationReached && crashing == 1);
+		Check("process: descending", rig.Loco.CurrentHeight == 0 && rig.Loco.DestinationReached
+			&& rig.Loco.State == JumpjetLocomotionClass::Descending);
 		world.At(0, 0).OccupationFlags = 0;
 		rig.Unit.Height = 0;
 		rig.Loco.DestinationReached = false;
@@ -909,21 +934,23 @@ void TestProcess(World & world)
 		rig.Loco.State = JumpjetLocomotionClass::Cruising;
 		rig.Loco.TurnRate = 4;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: cruising", rig.Loco.MaxSpeed == 20.0 && crashing == 1);
+		Check("process: cruising", rig.Loco.MaxSpeed == 20.0 && rig.Unit.Notices.size() == notices);
 		// State 6: no step.
-		rig.Loco.State = 6;
+		rig.Loco.State = JumpjetLocomotionClass::Crashed;
 		rig.Loco.MaxSpeed = 0.0;
+		CoordStruct const still = rig.Unit.Location;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: state 6", crashing == 1 && rig.Loco.MaxSpeed == 0.0);
+		Check("process: state 6", rig.Loco.MaxSpeed == 0.0 && Same(rig.Unit.Location, still)
+			&& rig.Unit.Notices.size() == notices);
 		// Grounded, told to move: its step lifts off.
 		rig.Loco.State = JumpjetLocomotionClass::Grounded;
 		rig.Loco.IsMoving = true;
 		rig.Loco.JumpjetLocomotionClass::Process();
 		Check("process: grounded lifts off", rig.Loco.State == JumpjetLocomotionClass::Ascending);
 	}
-	crashing = 0;
 	{
-		// Crashing above the ground: falls (and the Crashing step runs).
+		// Crashing above the ground: falls (and the Crashing step runs: down
+		// by Crash, still in the air).
 		Rig rig;
 		rig.Unit.Owner = &house;
 		rig.Unit.IsAlive = true;
@@ -933,7 +960,7 @@ void TestProcess(World & world)
 		rig.Loco.TurnRate = 4;
 		rig.Loco.JumpjetLocomotionClass::Process();
 		Check("process: crashing falls", rig.Loco.State == JumpjetLocomotionClass::Crashing && rig.Loco.CurrentHeight == -5
-			&& crashing == 1 && rig.Loco.MaxSpeed == 0.0);
+			&& rig.Unit.Location.Z == -5 && rig.Loco.MaxSpeed == 0.0);
 		// Held by a magnetron away from its cell's centre: pulled to it
 		// (and, 10 leptons off, the Cruising step arrives there and sets
 		// it down, after the flight step climbed it Climb toward 7).
@@ -943,17 +970,20 @@ void TestProcess(World & world)
 		rig.Unit.Location = CoordStruct{5 * 256 + 138, 5 * 256 + 128, 0};
 		rig.Loco.JumpjetLocomotionClass::Process();
 		Check("process: held, to the centre", rig.Loco.State == JumpjetLocomotionClass::Descending && Same(rig.Loco.DestinationCoords, Middle(5, 5))
-			&& Same(rig.Unit.Location, Middle(5, 5, 5)) && rig.Loco.CurrentHeight == 0 && crashing == 1);
-		// Held at the centre: falls.
+			&& Same(rig.Unit.Location, Middle(5, 5, 5)) && rig.Loco.CurrentHeight == 0);
+		// Held at the centre: falls (the flight step first lowers it Climb,
+		// 5 to 0; the Crashing step held: no speed, down by Crash to -5,
+		// Crash one more).
 		rig.Loco.State = JumpjetLocomotionClass::Cruising;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: held at the centre falls", rig.Loco.State == JumpjetLocomotionClass::Crashing && crashing == 2);
+		Check("process: held at the centre falls", rig.Loco.State == JumpjetLocomotionClass::Crashing
+			&& rig.Unit.Location.Z == -5 && rig.Loco.Crash == 6.0f && rig.Loco.CurrentSpeed == 0.0);
 		// On the ground: no fall (the Cruising step, arrived, descends).
 		rig.Unit.IsAttackedByLocomotor = false;
 		rig.Unit.Height = 0;
 		rig.Loco.State = JumpjetLocomotionClass::Cruising;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: crashing on the ground", rig.Loco.State == JumpjetLocomotionClass::Descending && crashing == 2);
+		Check("process: crashing on the ground", rig.Loco.State == JumpjetLocomotionClass::Descending && rig.Loco.Crash == 6.0f);
 	}
 	{
 		// Infantry falls playing AirDeathStart.
@@ -975,7 +1005,7 @@ void TestProcess(World & world)
 		loco.JumpjetLocomotionClass::Process();
 		Check("process: infantry falls", loco.State == JumpjetLocomotionClass::Crashing && soldier.AnimsPlayed == 1
 			&& soldier.LastAnimPlayed == Sequence::AirDeathStart && !soldier.LastAnimForced && !soldier.LastAnimRandomStart);
-		AircraftTrackerClass::Instance.Remove(&soldier);
+		Retire(soldier);
 	}
 	{
 		// Another house's selected object under the shroud is deselected,
@@ -1006,20 +1036,32 @@ void TestProcess(World & world)
 		rig.Unit.IsSelected = false;
 	}
 	{
-		// A live object whose layer changes (the step lifts it to the top
-		// layer) is submitted to the display again: the ground layer, its
-		// FootClass answer without a locomotor.
+		// A live object whose layer changes (the flight step lowers it Climb,
+		// 5, then the Crashing step Crash: from the top layer, at or above
+		// Height, to the air below it) is
+		// submitted to the display again: the ground layer, its FootClass
+		// answer without a locomotor. The step submits it once itself (its
+		// Remove/Submit pair), so a Submit more is one more layer asked.
 		Rig rig;
 		rig.Unit.Owner = &house;
 		rig.Unit.IsAlive = true;
 		rig.Unit.DiscoveredByCurrentPlayer = true;
+		rig.Unit.HeightFollowsZ = true;
+		rig.Unit.Location = Middle(5, 5, 300);
+		rig.Unit.Height = 300;
+		rig.Loco.Height = 290;
 		rig.Loco.State = JumpjetLocomotionClass::Crashing;
+		int const asked = rig.Unit.LayerAsks;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		Check("process: same layer", rig.Unit.LastLayer == Layer::None);
-		heightOnStep = &rig.Unit.Height;
+		int const sameLayer = rig.Unit.LayerAsks - asked;
+		Check("process: same layer (300 to 290, the top)", rig.Unit.Height == 290 && rig.Loco.In_Which_Layer() == Layer::Top
+			&& sameLayer >= 1);
+		rig.Loco.Crash = 10.0f;
+		int const asked2 = rig.Unit.LayerAsks;
 		rig.Loco.JumpjetLocomotionClass::Process();
-		heightOnStep = nullptr;
-		Check("process: new layer, submitted", rig.Unit.LastLayer == Layer::Ground && LayerArray[2].FindItemIndex(&rig.Unit) != -1);
+		Check("process: new layer (275, the air), submitted again", rig.Unit.Height == 275
+			&& rig.Loco.In_Which_Layer() == Layer::Air && rig.Unit.LayerAsks - asked2 == sameLayer + 1
+			&& rig.Unit.LastLayer == Layer::Ground && LayerArray[2].FindItemIndex(&rig.Unit) != -1);
 		DisplayClass::Instance.Remove(&rig.Unit);
 	}
 }

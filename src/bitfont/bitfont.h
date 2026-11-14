@@ -111,6 +111,20 @@ public:
 	// afterwards. Named by behavior.
 	int PrintFaded(WideChar const * text, int x, int y, int maxChars, int fade);
 
+	// (?) The width in pixels of `character`'s glyph (its first byte); 0
+	// without a font or for a character the symbol table lacks (the
+	// default glyph is not asked for). Named by behavior.
+	unsigned char GetCharacterWidth(WideChar character) const;
+
+	// (?) Makes DefaultGlyph: a block of FontHeight * Stride + 2 bytes
+	// (the game's malloc, never freed here) that, when the font has a
+	// glyph for 'X' (character 0x58), holds that glyph's width byte and
+	// then its FontHeight rows of Stride bytes each inverted. Without that
+	// glyph the block stays as allocated. Named by behavior; the font's
+	// constructor calls it after loading. Without font data the executable
+	// reads through a null pointer: nothing is allocated here.
+	void MakeDefaultGlyph();
+
 	// (?) Stores `value` in the flag at +0x41 and answers what it held.
 	// Named after YRpp's field_41.
 	bool SetField41(bool value);
@@ -139,6 +153,22 @@ public:
 	// (BitFont::PrintFaded with `maxChars` and `fade`) and unlocks; the
 	// answer is the pen position afterwards, `x` without a font.
 	int Print(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int maxChars, int fade);
+
+	// Draws `text` in `font` on `surface` in the box `width` by `height`
+	// from (`x`, `y`), wrapped at `width` (0: no wrapping) at the last
+	// space (else before the character that does not fit), each line
+	// placed by `flags` (bit 0 centred, else bit 1 on the right) and
+	// LineHeight below the one before; CR, LF and CR LF break lines, tabs
+	// move to the font's TabWidth stops. The call ends when the finished
+	// lines reach `height` (when not 0) or at the character that makes
+	// `maxChars` (when not 0; that one is not drawn), the last `fade`
+	// characters before it drawn moved toward white. Glyphs are drawn
+	// with Blit in the font's Color, the font's line start set to `x`
+	// (SetField20). False, with nothing locked, without a font or text;
+	// true otherwise. YRpp's name; YRpp names the last three a8, a9 and
+	// nColorAdjust.
+	bool DrawText(BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width, int height,
+		char flags, int maxChars, int fade);
 
 	static BitText Instance; // 0x89C4B8
 };

@@ -216,3 +216,65 @@ template int DynamicVectorClass<AnimTypeClass const *>::FindItemIndex(AnimTypeCl
 template int VectorClass<AnimTypeClass const *>::GetItemIndex(AnimTypeClass const * const *) const;
 // gamemd 0x524FB0 VectorClass<AnimTypeClass const *>::GetItem(int) const
 template AnimTypeClass const * VectorClass<AnimTypeClass const *>::GetItem(int) const;
+
+// The members outside the vtable the executable holds for AnimTypeClass
+// const * (the rules' and the types' animation lists): each normalized
+// pseudocode equals the reference instantiation's named in its line (by
+// hand, wave 13b; 0x525680 orders the failed-allocation stores
+// differently from 0x42FCB0, with the same result).
+// gamemd 0x525680 VectorClass<AnimTypeClass const *>::VectorClass(int, AnimTypeClass const * *) (as 0x42FCB0)
+template VectorClass<AnimTypeClass const *>::VectorClass(int, AnimTypeClass const * *);
+// gamemd 0x525060 VectorClass<AnimTypeClass const *>::operator=(VectorClass<AnimTypeClass const *> const &) (as 0x478720)
+template VectorClass<AnimTypeClass const *> & VectorClass<AnimTypeClass const *>::operator=(VectorClass<AnimTypeClass const *> const &);
+// gamemd 0x525250 DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(int, AnimTypeClass const * *) (as 0x477DB0)
+template DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(int, AnimTypeClass const * *);
+// gamemd 0x5255F0 DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<AnimTypeClass const *> const &) (as 0x4779E0)
+template DynamicVectorClass<AnimTypeClass const *>::DynamicVectorClass(DynamicVectorClass<AnimTypeClass const *> const &);
+// gamemd 0x5253B0 DynamicVectorClass<AnimTypeClass const *>::AddItem(AnimTypeClass const * const &) (as 0x477EC0)
+template bool DynamicVectorClass<AnimTypeClass const *>::AddItem(AnimTypeClass const * const &);
+template DynamicVectorClass<AnimTypeClass const *> & DynamicVectorClass<AnimTypeClass const *>::operator=(DynamicVectorClass<AnimTypeClass const *> const &);
+
+#include "runtime/crc.h"
+
+// gamemd 0x428C10 AnimTypeClass::PointerExpired(AbstractClass *, bool)
+void AnimTypeClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	(void)removed;
+	if (Next == object) { // +0x2C8
+		Next = nullptr;
+	}
+}
+
+// gamemd 0x4289D0 AnimTypeClass::ComputeCRC(CRCEngine &) const
+void AnimTypeClass::ComputeCRC(CRCEngine & crc) const
+{
+	AbstractTypeClass::ComputeCRC(crc); // 0x410BE0
+	crc(static_cast<int>(Layer)); // +0x364
+	crc(Normalized);              // +0x362
+	crc(Flat);                    // +0x369
+	crc(Translucent);             // +0x36A
+	crc(Scorch);                  // +0x36B
+	crc(Flamer);                  // +0x36C
+	crc(Crater);                  // +0x36D
+	crc(Sticky);                  // +0x36F
+	crc(PingPong);                // +0x370
+	crc(Reverse);                 // +0x371
+	crc(Shadow);                  // +0x372
+	crc(MiddleFrameIndex);        // +0x298
+	crc(Damage);                  // +0x2A8
+	crc(TiberiumChainReaction);   // +0x357
+	crc(Rate);                    // +0x2B0
+	crc(Start);                   // +0x2B4
+	crc(LoopStart);               // +0x2B8
+	crc(LoopEnd);                 // +0x2BC
+	crc(End);                     // +0x2C0
+	crc(Report);                  // +0x2F8
+	crc(StopSound);               // +0x2FC
+	crc(NumParticles);            // +0x2D0
+	crc(DetailLevel);             // +0x2D4
+	crc(TranslucencyDetailLevel); // +0x2D8
+	crc(RandomLoopDelayMin);      // +0x2DC
+	crc(RandomLoopDelayMax);      // +0x2E0
+	crc(Translucency);            // +0x2EC
+	crc(Tiled);                   // +0x35B
+}

@@ -1,15 +1,72 @@
 #include "runtime/pkey.h"
 
-#include "runtime/pending.h"
+#include "pending/seams_upper.h"
 
-// pending 0x632740 PKey::Encrypt(void const *, int, void *) const (?)
+#include <cstring>
+
+int PKey::ExponentAnswer = 0; // 0xA8F8F8 (?)
+
+// gamemd 0x632740 PKey::Encrypt(void const *, int, void *) const (?)
 int PKey::Encrypt(void const * source, int length, void * dest) const
 {
-	return Pending::Call<int>(0x632740, this, source, length, dest);
+	unsigned char const * from = static_cast<unsigned char const *>(source);
+	unsigned char * to = static_cast<unsigned char *>(dest);
+	int written = 0;
+	if (length < PlainBlockSize()) {
+		return 0;
+	}
+	// The two numbers are stack buffers of 0x40 dwords.
+	unsigned int plain[0x40];
+	unsigned int crypt[0x40];
+	int block;
+	do {
+		Seam::sub_5C6940(plain, 0, 0x40);
+		std::memmove(plain, from, PlainBlockSize()); // 0x7CA090
+		Seam::sub_5C6940(crypt, 0, 0x40);
+		ExponentAnswer = Seam::sub_5C8500(crypt, plain, reinterpret_cast<unsigned int const *>(Exponent),
+			reinterpret_cast<unsigned int const *>(Modulus), 0x40);
+		std::memcpy(plain, crypt, sizeof(plain)); // rep movsd
+		std::memmove(to, plain, CryptBlockSize()); // 0x7CA090
+		block = PlainBlockSize();
+		length -= block;
+		from += block;
+		written += block + 1;
+		to += block + 1;
+	} while (block <= length);
+	return written;
 }
 
-// pending 0x632870 PKey::Decrypt(void const *, int, void *) const (?)
+// gamemd 0x632870 PKey::Decrypt(void const *, int, void *) const (?)
 int PKey::Decrypt(void const * source, int length, void * dest) const
 {
-	return Pending::Call<int>(0x632870, this, source, length, dest);
+	unsigned char const * from = static_cast<unsigned char const *>(source);
+	unsigned char * to = static_cast<unsigned char *>(dest);
+	int written = 0;
+	// Three stack buffers of 0x40 dwords; the cipher block is cleared
+	// first, before the length is looked at, as in the executable.
+	unsigned int crypt[0x40];
+	unsigned int plain[0x40];
+	unsigned int zero[0x40];
+	Seam::sub_5C6940(crypt, 0, 0x40);
+	if (length < CryptBlockSize()) {
+		return 0;
+	}
+	int block;
+	do {
+		// The cipher block is cleared by copying a cleared number over it.
+		Seam::sub_5C6940(zero, 0, 0x40);
+		std::memcpy(crypt, zero, sizeof(crypt)); // rep movsd
+		std::memmove(crypt, from, CryptBlockSize()); // 0x7CA090
+		Seam::sub_5C6940(plain, 0, 0x40);
+		ExponentAnswer = Seam::sub_5C8500(plain, crypt, reinterpret_cast<unsigned int const *>(Exponent),
+			reinterpret_cast<unsigned int const *>(Modulus), 0x40);
+		std::memcpy(crypt, plain, sizeof(crypt)); // rep movsd
+		std::memmove(to, crypt, PlainBlockSize()); // 0x7CA090
+		block = PlainBlockSize();
+		to += block;
+		length += -1 - block;
+		from += block + 1;
+		written += block;
+	} while (block + 1 <= length);
+	return written;
 }

@@ -39,6 +39,12 @@ public:
 	// layer; LastLayer becomes None.
 	void Remove(ObjectClass * object);
 
+	// The tooltip text of gadget `id`: what the sidebar layer of the same
+	// map object answers (0x6AC210; TabClass::Instance in this tree).
+	// YRpp's name; a virtual in YRpp's DisplayClass (MERGE: the hierarchy
+	// has no virtuals in this tree).
+	WideChar const * GetToolTip(unsigned id);
+
 	// Puts `object` into the drawing layer its InWhichLayer slot names
 	// (after taking it out of the one it was in); the ground layer (2) is
 	// kept sorted. LastLayer is set only when the layer took it. A null

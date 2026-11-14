@@ -23,6 +23,15 @@ unsigned Drawing::RGB_To_Int(int red, int green, int blue)
 		| static_cast<unsigned>((blue >> (BlueShiftRight & 0x1F)) << (BlueShiftLeft & 0x1F));
 }
 
+// gamemd 0x4355B0 ColorStruct::ColorStruct(unsigned char, unsigned char, unsigned char) (?)
+ColorStruct * Drawing::MakeColor(ColorStruct * color, unsigned char red, unsigned char green, unsigned char blue)
+{
+	color->R = red;
+	color->G = green;
+	color->B = blue;
+	return color;
+}
+
 // gamemd 0x4BBC90 Drawing::GetColorMode() (?)
 int Drawing::GetColorMode()
 {

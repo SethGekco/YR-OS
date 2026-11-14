@@ -5,7 +5,9 @@
 #include "game/globals.h"
 #include "house/houseclass.h"
 #include "object/objectclass.h"
+#include "pending/seams_lower.h"
 #include "scenario/scenarioclass.h"
+#include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
 
 DisplayClass DisplayClass::Instance;
@@ -908,4 +910,12 @@ CellStruct * DisplayClass::SetCursorPos(CellStruct * result, CellStruct const * 
 		CurrentFoundation_Data, &corner); // 0x4A9070; +0x1181
 	*result = old;
 	return result;
+}
+
+// gamemd 0x6D1800 DisplayClass::GetToolTip(unsigned int)
+WideChar const * DisplayClass::GetToolTip(unsigned id)
+{
+	// The executable passes its own `this` on: the map object is the
+	// sidebar too, whose layer is TabClass::Instance here.
+	return Seam::SidebarClass_GetToolTip(&TabClass::Instance, id); // 0x6AC210
 }

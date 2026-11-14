@@ -377,3 +377,174 @@ void BuildingClass::Destroyed(ObjectClass * killer)
 	CellStruct const cell{static_cast<short>(coords->X / 256), static_cast<short>(coords->Y / 256)};
 	RadarEventClass::NoteLastEventCell(cell); // 0x660B80
 }
+
+// gamemd 0x445F00 BuildingClass::GreatestThreat(unsigned, CoordStruct *, bool)
+AbstractClass * BuildingClass::GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy)
+{
+	if (GetWeapon(0)->WeaponType != nullptr) { // slot 254
+		threat |= GetWeapon(0)->WeaponType->AllowedThreats(); // 0x772A90
+	}
+	if (GetWeapon(1)->WeaponType != nullptr) {
+		threat |= GetWeapon(1)->WeaponType->AllowedThreats();
+	}
+	return TechnoClass::GreatestThreat(threat | 1u, coords, onlyTargetHouseEnemy); // 0x6F8DF0
+}
+
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
+#include "rules/rulesclass.h"
+
+// gamemd 0x446FF0 BuildingClass::SetRepairState(int)
+void BuildingClass::SetRepairState(int state)
+{
+	if (state == -1) {
+		IsBeingRepaired = !IsBeingRepaired; // +0x6E8
+	} else if (state == 0) {
+		if (!IsBeingRepaired) {
+			return;
+		}
+		IsBeingRepaired = false;
+	} else if (state == 1) {
+		if (IsBeingRepaired) {
+			return;
+		}
+		IsBeingRepaired = true;
+	}
+	int sound;
+	if (IsBeingRepaired) {
+		if (Health == Type->Strength) { // +0x6C, +0x520, +0xA0
+			sound = RulesClass::Instance->ScoldSound; // +0x700
+		} else {
+			sound = RulesClass::Instance->GenericClick; // +0x70C
+			if (Owner->IsControlledByCurrentPlayer()) { // +0x21C, 0x50B6F0
+				Flash(7); // slot 82
+			}
+			NeedsRepairs = true; // +0x6DE
+			if (Owner->IsControlledByCurrentPlayer()) {
+				VoxClass::Play("EVA_Repairing", -1, -1); // 0x818F18, 0x752700
+			}
+		}
+	} else {
+		sound = RulesClass::Instance->GenericClick;
+	}
+	if (Owner->IsControlledByCurrentPlayer()) {
+		CoordStruct const at = Location; // +0x9C
+		VocClass::PlayAt(sound, at, nullptr); // 0x7509E0
+	}
+}
+
+// gamemd 0x447110 BuildingClass::Sell(int)
+void BuildingClass::Sell(int control)
+{
+	if (!HasBuildUp) { // +0x6E9
+		if (!Type->FirestormWall) { // +0x16C0
+			return;
+		}
+		(void)Type->GetActualCost(Owner); // slot 33, the answer unused
+		(void)Owner->IsControlledByHuman(); // 0x50B730, the answer unused
+		Limbo();  // slot 53
+		UnInit(); // slot 62
+		return;
+	}
+	bool queue = false;
+	if (control == -1) {
+		queue = GetCurrentMission() != Mission::Selling; // slot 97
+	} else if (control == 0) {
+		if (GetCurrentMission() != Mission::Selling) {
+			return;
+		}
+	} else if (control == 1) {
+		if (GetCurrentMission() == Mission::Selling || C4Applied) { // +0x6DF
+			return;
+		}
+		queue = true;
+	}
+	if (queue) {
+		QueueMission(Mission::Selling, false); // slot 122
+		NextMission();                          // slot 123
+	}
+	if (Owner->IsControlledByCurrentPlayer()) {
+		VocClass::PlayGlobal(RulesClass::Instance->GenericClick, 0x2000, 1.0f, nullptr); // 0x750920
+	}
+}
+
+// gamemd 0x448160 BuildingClass::TogglePrimaryFactory()
+bool BuildingClass::TogglePrimaryFactory()
+{
+	if (Type->Factory == AbstractType::None) { // +0xEB8
+		return IsPrimaryFactory; // +0x3D3
+	}
+	if (IsPrimaryFactory) {
+		IsPrimaryFactory = false;
+	} else {
+		int const count = Owner->Buildings.Count; // +0x78, read once
+		for (int i = 0; i < count; ++i) {
+			BuildingClass * const other = Owner->Buildings.Items[i]; // +0x6C
+			if (other->InLimbo) { // +0x81
+				continue;
+			}
+			if (other->Type->Factory != Type->Factory) {
+				continue;
+			}
+			if (other->Type->Naval != Type->Naval) { // +0xCCE
+				continue;
+			}
+			other->IsPrimaryFactory = false;
+		}
+		IsPrimaryFactory = true;
+		if (Owner->IsControlledByCurrentPlayer()) {
+			VoxClass::Play("EVA_PrimaryBuildingSelected", -1, -1); // 0x818F28
+		}
+		if (Type->Factory == AbstractType::BuildingType) {
+			Owner->UpdateEdgeFromBase(this); // 0x50DB00
+		}
+	}
+	Mark(MarkType::Change); // slot 73
+	return IsPrimaryFactory;
+}
+
+#include "aircrafttype/aircrafttypeclass.h"
+#include "infantrytype/infantrytypeclass.h"
+#include "sidebar/sidebarclass.h"
+
+namespace {
+
+// Every type of `types` the player can build now (CanBuild with the build
+// limit counted and production allowed: not Unbuildable) gets a cameo of
+// `kind` at its index. Each pass reads the count again.
+template<class T>
+void AddBuildableCameos(DynamicVectorClass<T *> const & types, AbstractType kind)
+{
+	for (int i = 0; i < types.Count; ++i) {
+		if (HouseClass::CurrentPlayer->CanBuild(types.Items[i], false, true) != CanBuildResult::Unbuildable) { // 0x4F7870
+			TabClass::Instance.AddCameo(kind, i); // 0x6A6300
+		}
+	}
+}
+
+} // namespace
+
+// gamemd 0x4456D0 BuildingClass::UpdateConstructionOptions()
+void BuildingClass::UpdateConstructionOptions()
+{
+	if (Owner != HouseClass::CurrentPlayer || InLimbo || !DiscoveredByCurrentPlayer || !HasPower) { // +0x21C +0x81 +0x41B +0x660
+		return;
+	}
+	// The player is asked (HouseClass::CurrentPlayer, the same house here).
+	switch (Type->Factory) { // +0xEB8
+	case AbstractType::AircraftType:
+		AddBuildableCameos(AircraftTypeClass::Array, AbstractType::AircraftType);
+		break;
+	case AbstractType::BuildingType:
+		AddBuildableCameos(BuildingTypeClass::Array, AbstractType::BuildingType);
+		break;
+	case AbstractType::InfantryType:
+		AddBuildableCameos(InfantryTypeClass::Array, AbstractType::InfantryType);
+		break;
+	case AbstractType::UnitType:
+		AddBuildableCameos(UnitTypeClass::Array, AbstractType::UnitType);
+		break;
+	default:
+		break;
+	}
+}

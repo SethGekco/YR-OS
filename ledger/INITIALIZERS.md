@@ -10,12 +10,12 @@ The `.CRT$XCU` list at 0x812004 holds 3944 function pointers, run in order by th
 |---|---:|---:|---|
 | constant | 1862 | 4206 | `inline constexpr` in initialvalues.h |
 | computed | 1767 | 1799 | dynamic initializers in initialvalues.cpp (the game's math at startup) |
-| constructor | 236 | 236 | 70 defined in initialvalues.cpp, 166 listed there as a comment table |
+| constructor | 236 | 236 | 69 defined in initialvalues.cpp, 167 listed there as a comment table |
 | other | 61 | 71 | not generated (notes in the TSV) |
 | empty | 18 | 18 | a marker each (nothing to convert) |
 | **total** | **3944** | **6330** | |
 
-Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 70 (34 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
+Globals that got a constant: 4206 (17 named from YRpp); computed at startup: 1799 (2 named); constructed: 69 (33 named). Constant initializers storing to more than one global: 1100 (the largest 40 stores).
 
 Types of the constants: int 2883, double 758, short 507, unsigned char 30, bool 28.
 
@@ -65,7 +65,6 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | `DynamicVectorClass<BuildingLightClass *>` | 1 |
 | `DynamicVectorClass<ParticleSystemClass *>` | 1 |
 | `DynamicVectorClass<TubeClass *>` | 1 |
-| `DynamicVectorClass<BulletClass *>` | 1 |
 | `DynamicVectorClass<OverlayClass *>` | 1 |
 | `DynamicVectorClass<ParticleClass *>` | 1 |
 | `DynamicVectorClass<TerrainClass *>` | 1 |
@@ -92,7 +91,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 96 |
+| declared in src/ already | 97 |
 | inlined constructor of an unnamed class | 26 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 16 |
 | the constructor is not named (FUN_) | 9 |
@@ -117,13 +116,13 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 ## Globals declared under src/ already
 
-132 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 173 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+135 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 182 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h
 - 0x886f94 (constant): src/sidebar/sidebarclass.cpp
 - 0x886f9c (constant): src/sidebar/sidebarclass.cpp
-- 0x886fa0 (constant DSurface::ViewBounds): src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/graphics/surface.h, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/super/supereffects.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
-- 0x886fa4 (constant): src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/map/mapclass.cpp, src/particle/particledraw.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp
+- 0x886fa0 (constant DSurface::ViewBounds): src/building/buildingclass.cpp, src/building/buildingdestroy.cpp, src/building/buildingdraw.cpp, src/cell/cellclass.cpp, src/display/displayclass.cpp, src/graphics/surface.h, src/linetrail/linetrail.cpp, src/map/mapbridges.cpp, src/object/objectclass.cpp, src/planning/planningtokenclass.cpp, src/super/supereffects.cpp, src/terrain/terrainclass.cpp, src/terrain/veinholemonsterclass.cpp
+- 0x886fa4 (constant): src/building/buildingdestroy.cpp, src/cell/cellclass.cpp, src/map/mapclass.cpp, src/particle/particledraw.cpp, src/planning/planningtokenclass.cpp, src/terrain/veinholemonsterclass.cpp, src/voxelanim/voxelanimupdate.cpp, src/wave/wavedraw.cpp
 - 0x886fa8 (constant): src/audio/vocclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp
 - 0x886fac (constant): src/audio/vocclass.cpp, src/tactical/tacticalclass.cpp, src/tactical/tacticalposition.cpp, src/tactical/tacticaltimer.cpp
 - 0x886fb0 (constant DSurface::WindowBounds): src/graphics/surface.h, src/scenario/scenarioclass.cpp
@@ -131,7 +130,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x886fbc (constant): src/tactical/tacticalclass.cpp
 - 0x887680 (constant): src/abstract/abstractclass.h
 - 0x887850 (constant): src/aircraft/aircrafttrackerclass.h
-- 0x889e68 (constant): src/aircraft/aircraftslots.cpp, src/aircraft/aircrafttarget.cpp, src/pending/seams_flight.h
+- 0x889e68 (constant): src/aircraft/aircraftclass.h, src/aircraft/aircraftslots.cpp, src/aircraft/aircrafttarget.cpp
 - 0x889e88 (constant): src/aircraft/aircrafttarget.cpp
 - 0x889ebc (computed): src/aircraft/aircraftcargo.cpp
 - 0x889f58 (computed): src/aircrafttype/aircrafttypeclass.h
@@ -150,7 +149,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89c8b0 (constant): src/buildingtype/buildingtypesmall.cpp
 - 0x89c8d0 (constant): src/buildingtype/buildingtypesmall.cpp
 - 0x89ddb8 (computed): src/buildingtype/buildingtypeclass.cpp
-- 0x89ddf0 (constant): src/bullet/bulletclass.cpp
+- 0x89ddf0 (constant): src/bullet/bulletclass.cpp, src/bullet/bulletclass.h
 - 0x89de30 (constant): src/bullet/bulletmove.cpp
 - 0x89e138 (constant): src/capture/capturemanagerunits.cpp
 - 0x89e748 (constant): src/cell/cellclass.cpp
@@ -161,14 +160,14 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x89e864 (computed): src/map/mapclass.cpp
 - 0x89e870 (computed): src/map/mapclass.cpp
 - 0x89e9f0 (constant): src/cell/cellclass.cpp
-- 0x89f688 (constant Unsorted::AdjacentCell): src/aircraft/aircraftslots.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildinglaserfence.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/foot/footclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/parasite/parasiteclass.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitstate.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
+- 0x89f688 (constant Unsorted::AdjacentCell): src/aircraft/aircraftslots.cpp, src/astar/astarclass.cpp, src/building/buildingdestroy.cpp, src/building/buildinglaserfence.cpp, src/building/buildingunlimbo.cpp, src/cell/cellbridge.cpp, src/cell/cellclass.cpp, src/cell/cellclass.h, src/cell/cellveins.cpp, src/display/displayclass.cpp, src/foot/footclass.cpp, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/locomotion/flylocomotionclass.cpp, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/mechlocomotionclass.cpp, src/map/mapbridgeends.cpp, src/map/mapbridges.cpp, src/map/mapclass.cpp, src/map/maphighbridges.cpp, src/map/mapplaces.cpp, src/parasite/parasiteclass.cpp, src/techno/technodeploy.cpp, src/terrain/veinholemonsterclass.cpp, src/unit/unitdeploy.cpp, src/unit/unitstate.cpp, src/unit/unitupdate.cpp, src/voxelanim/voxelanimupdate.cpp
 - 0x89f690 (constant): src/map/mapbridges.cpp, src/techno/technodeploy.cpp
 - 0x89f698 (constant): src/building/buildingplace.cpp, src/map/mapbridges.cpp, src/techno/technodeploy.cpp
 - 0x89f6a0 (constant): src/map/mapbridges.cpp, src/techno/technodeploy.cpp
 - 0x89f6a4 (constant): src/unit/unitdeploy.cpp, src/unit/unitmouse.cpp
-- 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.cpp, src/map/mapclass.cpp
+- 0x89f6d8 (constant Unsorted::AdjacentCoord): src/cell/cellclass.cpp, src/cell/cellclass.h, src/locomotion/hoverlocomotionclass.cpp, src/locomotion/jumpjetlocomotionclass.cpp, src/locomotion/walklocomotionclass.cpp, src/map/mapclass.cpp
 - 0x89f7f8 (constant): src/crate/crate.cpp, src/crate/crate.h
-- 0x8a03f8 (constant): src/display/displayclass.cpp
+- 0x8a03f8 (constant): src/display/displayclass.cpp, src/map/mapclass.h, src/map/mapsearch.cpp
 - 0x8a0740 (computed): src/map/mapclass.h
 - 0x8a0748 (constant): src/drawing/shapedraw.cpp
 - 0x8a0790 (constant): src/locomotion/drivelocomotionclass.cpp, src/locomotion/drivelocomotionclass.h, src/locomotion/drivetrack.h
@@ -179,19 +178,22 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0x8a3838 (constant): src/empulse/empulseclass.cpp
 - 0x8b3b48 (constant): src/foot/footclass.cpp, src/foot/footclass.h
 - 0x8b3c58 (constant): src/locomotion/flylocomotionclass.cpp
+- 0x8b3c5a (constant): src/locomotion/flylocomotionclass.cpp
 - 0x8b3c78 (constant): src/locomotion/flylocomotionclass.cpp, src/locomotion/flylocomotionclass.h
 - 0x8b3cac (computed): src/locomotion/flylocomotionclass.cpp
-- 0x8b3d88 (constant): src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footpath.cpp
-- 0x8b3da8 (constant): src/foot/footclass.cpp, src/foot/footclass.h
+- 0x8b3d88 (constant): src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footguard.cpp, src/foot/footmissions.cpp, src/foot/footpath.cpp, src/foot/footslots.cpp
+- 0x8b3da8 (constant): src/foot/footclass.cpp, src/foot/footclass.h, src/foot/footmissions.cpp, src/foot/footslots.cpp
 - 0x8b3df4 (computed): src/foot/footclass.cpp, src/foot/footmouse.cpp
 - 0xa80220 (constant RGBClass::White): src/bitfont/bitfont.cpp
 - 0xa8ef98 (constant): src/house/houseai.cpp, src/house/houseclass.cpp, src/house/houseclass.h, src/house/housediplomacy.cpp, src/house/houseevents.cpp, src/house/houseproduction.cpp, src/house/housezones.cpp
 - 0xa8eff8 (constant): src/house/houseai.cpp, src/house/houseclass.cpp, src/house/housediplomacy.cpp, src/house/housezones.cpp
+- 0xa8f160 (constant): src/locomotion/hoverlocomotionclass.cpp
 - 0xa8f180 (constant): src/locomotion/hoverlocomotionclass.cpp, src/locomotion/hoverlocomotionclass.h
 - 0xa8f1b4 (computed): src/locomotion/hoverlocomotionclass.cpp
 - 0xa8f1c0 (computed): src/locomotion/hoverlocomotionclass.cpp
 - 0xa8f200 (constant): src/infantry/infantryclass.cpp
 - 0xa8f234 (computed): src/infantry/infantryclass.cpp
+- 0xa8f280 (constant): src/infantrytype/infantrytypeclass.cpp
 - 0xa8f2cc (computed): src/infantrytype/infantrytypeclass.cpp, src/infantrytype/infantrytypeclass.h
 - 0xa9f9cc (constant LightningStorm::Coords): src/super/lightningstorm.h
 - 0xa9f9f8 (constant): src/super/supereffects.cpp
@@ -232,6 +234,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xac4a8c (computed): src/particle/particlesystemclass.h
 - 0xb048c0 (constant): src/radar/radarclass.h
 - 0xb04900 (constant): src/radar/radarclass.h
+- 0xb04e18 (constant): src/locomotion/rocketlocomotionclass.cpp
 - 0xb04e38 (constant): src/locomotion/rocketlocomotionclass.cpp, src/locomotion/rocketlocomotionclass.h
 - 0xb04e6c (computed): src/locomotion/rocketlocomotionclass.cpp
 - 0xb05458 (constant): src/scenario/scenarioclass.h, src/scenario/scenariostart.cpp
@@ -265,12 +268,14 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0e99c (computed): src/team/teamai.cpp
 - 0xb0e9a8 (computed): src/team/teamai.cpp
 - 0xb0e9c8 (constant): src/team/teamtypeclass.h
-- 0xb0ea50 (constant): src/techno/technoclass.cpp
-- 0xb0ea90 (constant): src/techno/technoclass.cpp, src/techno/technodeath.cpp, src/techno/technofire.cpp, src/techno/technotargeting.cpp, src/techno/technothreat.cpp, src/techno/technoweapon.cpp
+- 0xb0ea50 (constant): src/techno/technoclass.cpp, src/techno/technoslots13.cpp
+- 0xb0ea90 (constant): src/techno/technoautotarget.cpp, src/techno/technoclass.cpp, src/techno/technocloak13.cpp, src/techno/technodeath.cpp, src/techno/technofire.cpp, src/techno/technotargeting.cpp, src/techno/technothreat.cpp, src/techno/technoweapon.cpp
 - 0xb0eb24 (computed): src/techno/technoclass.cpp
 - 0xb0eb34 (computed): src/techno/technoclass.cpp, src/techno/technofire.cpp, src/techno/technoweapon.cpp
 - 0xb0eb58 (constant): src/types/technotypeplace.cpp
+- 0xb0ebd8 (constant): src/locomotion/teleportlocomotionclass.cpp
 - 0xb0ebf8 (constant): src/locomotion/teleportlocomotionclass.cpp, src/locomotion/teleportlocomotionclass.h
+- 0xb0ec38 (computed): src/locomotion/teleportlocomotionclass.cpp
 - 0xb0ece0 (constant): src/terrain/terrainclass.cpp
 - 0xb0ecf0 (constant): src/terrain/terrainclass.cpp, src/terrain/terrainclass.h
 - 0xb0f8f0 (constant): src/locomotion/tunnellocomotionclass.cpp
@@ -279,10 +284,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb0fdf0 (constant): src/tactical/tacticalposition.cpp
 - 0xb0fe10 (constant): src/tactical/tacticalposition.cpp
 - 0xb0fe38 (constant): src/tactical/tacticalposition.cpp
-- 0xb1cfa8 (constant): src/unit/unitclass.cpp
+- 0xb1cfa8 (constant): src/unit/unitclass.cpp, src/unit/unitdrawshp.cpp
 - 0xb1cfb8 (constant): src/unit/unitdeploy.cpp, src/unit/unitstate.cpp
-- 0xb1cfc0 (constant): src/techno/technodraw.cpp, src/unit/unitclass.h, src/unit/unitslots.cpp
-- 0xb1cfe8 (constant): src/unit/unitdeploy.cpp
+- 0xb1cfc0 (constant): src/techno/technodraw.cpp, src/unit/unitclass.h, src/unit/unitdrawshp.cpp, src/unit/unitslots.cpp
+- 0xb1cfe8 (constant): src/unit/unitdeploy.cpp, src/unit/unitslots13.cpp
 - 0xb1d0ac (computed): src/unit/unitclass.cpp, src/unit/unitini.cpp, src/unit/unitmouse.cpp
 - 0xb1d0b8 (computed): src/unit/unitdeploy.cpp
 - 0xb1d138 (computed): src/unittype/unittypeclass.h
@@ -292,6 +297,9 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb1d310 (constant): src/audio/vocclass.cpp
 - 0xb45be8 (constant): src/locomotion/walklocomotionclass.cpp, src/locomotion/walklocomotionclass.h
 - 0xb45c28 (computed): src/locomotion/walklocomotionclass.cpp, src/locomotion/walklocomotionclass.h
+- 0xb45d80 (computed): src/wave/waveclass.h, src/wave/wavetravel.cpp
+- 0xb46248 (constant): src/wave/wavetravel.cpp
+- 0xb725c8 (computed): src/wave/waveupdate.cpp
 
 ## The 20 most common constructors
 
@@ -332,7 +340,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0 constants overwrite a global that has file-backed bytes in .data (the rest are in .bss).
 - 1 constants typed from YRpp's declaration; 14 where YRpp declares a non-scalar or different-size type (kept the store width, noted).
 - 18 initializers are a lone ret; they carry a marker in initialvalues.cpp (nothing to convert).
-- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 50 of them reach a global declared under src/ already (the header notes it).
+- The computed values call FPU::Ftol, Math::atan, Math::cos, Math::sin, Math::sqrt, Math::tan; 53 of them reach a global declared under src/ already (the header notes it).
 
 ## Other initializers by the reason they are not generated
 

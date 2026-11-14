@@ -16,24 +16,6 @@
 #include "team/teamclass.h"
 #include "types/technotypeclass.h"
 
-namespace {
-
-// MERGE: RulesClass::ChuteSound (+0x71C, an int; YRpp's name) is not
-// declared yet. Until it is, the constructor's value (0x665650: -1) is
-// used.
-template<class Rules>
-int ChuteSoundOf(Rules const * rules)
-{
-	if constexpr (requires { rules->ChuteSound; }) {
-		return rules->ChuteSound;
-	} else {
-		(void)rules;
-		return -1;
-	}
-}
-
-} // namespace
-
 // gamemd 0x416AF0 AircraftClass::Drop_Off_Cargo() (?)
 void AircraftClass::Drop_Off_Cargo()
 {
@@ -140,7 +122,7 @@ void AircraftClass::Drop_Paratrooper()
 			spot.Y = place.Y;
 			if (trooper->SpawnParachuted(spot)) { // slot 58
 				CoordStruct const here = Location; // +0x9C
-				VocClass::PlayAt(ChuteSoundOf(RulesClass::Instance), here, nullptr); // 0x7509E0
+				VocClass::PlayAt(RulesClass::Instance->ChuteSound, here, nullptr); // +0x71C; 0x7509E0
 				CoordStruct center;
 				MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y})->GetCoords(&center); // slot 18
 				trooper->LastMapCoords = CellStruct{static_cast<short>(center.X / 256), static_cast<short>(center.Y / 256)}; // +0x55C

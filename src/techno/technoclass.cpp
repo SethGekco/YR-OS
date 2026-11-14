@@ -1595,11 +1595,11 @@ CellStruct * TechnoClass::vt_entry_2FC(CellStruct * result, TechnoClass * docker
 	return result;
 }
 
-// gamemd 0x708C10 TechnoClass::vt_entry_304(unsigned, CellStruct *)
+// gamemd 0x708C10 TechnoClass::vt_entry_304(ObjectClass *, CellStruct *)
 // (Ghidra's FUN_00708C10; YRpp gives the slot no name)
-int TechnoClass::vt_entry_304(unsigned unused, CellStruct * cell)
+int TechnoClass::vt_entry_304(ObjectClass * object, CellStruct * cell)
 {
-	(void)unused;
+	(void)object;
 	// The executable copies its empty cell at 0xB0EA50.
 	*cell = CellStruct{0, 0};
 	return 0;

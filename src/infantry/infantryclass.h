@@ -177,6 +177,11 @@ public:
 	// executable raises E_POINTER; here it counts as not moving.
 	bool IsItTimeForIdleActionYet() const override;
 
+	// Slot 286 (+0x478), YRpp UpdateIdleAction: pure here, InfantryClass's
+	// body (0x51CDB0, 760 bytes) is not converted. tests/fakes.h records
+	// the call.
+	bool UpdateIdleAction() override = 0;
+
 	// Slots 303 and 304 (+0x4AC, +0x4B0): InfantryClass's vtable holds
 	// jump thunks (0x5228B0, 0x5228C0) to TechnoClass's bodies.
 	bool CanUseWaypoint() const override;
@@ -242,6 +247,48 @@ public:
 	// locomotor (slot 320); Down sets Crawling, Up and Deploy clear it.
 	// The sequence index is not checked against the 42 there are.
 	virtual bool PlayAnim(Sequence index, bool force, bool randomStartFrame);
+
+	// MissionClass slot 139 (+0x22C), Mission_Move: a deployed soldier
+	// (Deploy to DeployedIdle) of a human player stays put: its
+	// destination is dropped (slot 288) and the answer is 1. One of a
+	// computer player whose type's UndeployDelay is negative undeploys at
+	// once (PlayAnim, Undeploy, not forced) and answers the frames of its
+	// Undeploy sequence. Otherwise FootClass's body.
+	int Mission_Move() override;
+
+	// MissionClass slot 132 (+0x210), Mission_Attack. A soldier that
+	// plants C4 (the type or ability 14) with a building target whose type
+	// is CanC4 and not InvisibleInGame heads for it (slot 288) and queues
+	// Sabotage; answers 1. A computer player's soldier with a building
+	// target that is an Infiltrate type, or an Occupier or Assaulter the
+	// building can take (BuildingClass::CanBeOccupiedBy), heads for it and
+	// switches to Capture at once (slot 124); answers 1. A human player's
+	// deployed soldier (Deploy to DeployedIdle) looks for something to
+	// shoot (slot 266) and answers Rate x 900 plus 0 to 2. Otherwise
+	// FootClass's body.
+	int Mission_Attack() override;
+
+	// MissionClass slot 138 (+0x228), Mission_Hunt. A computer player's
+	// soldier with a building target that is an Infiltrate type, or an
+	// Occupier or Assaulter the building can take, heads for it (slot 288)
+	// and switches to Capture at once (slot 124); answers 1. A computer
+	// player's deployed soldier (Deploy to DeployedIdle) without a target
+	// undeploys (PlayAnim, Undeploy, not forced); answers 1. Otherwise
+	// FootClass's body.
+	int Mission_Hunt() override;
+
+	// Slot 241 (+0x3C4): the greatest threat for a soldier. A computer
+	// player's engineer goes for its house's ToCapture when that is less
+	// than 0xF00 away (3D, chopped), else adds bit 0x200 (buildings to
+	// capture). A vehicle thief goes for a techno destination that is not
+	// a train and that slot 32 answers for, less than 0xF00 away. An
+	// unarmed soldier (slot 171) searches only as a vehicle thief (bits
+	// 2, 5 and 7 off, 4 on) or an infiltrator, else finds nothing. With
+	// none of the bits 0x1B978 asked, the weapons' AllowedThreats are
+	// added; an armed soldier whose primary warhead has the flag at +0x149
+	// drops bits 2, 4, 5 and 7. A computer player's C4 planter adds 0x20,
+	// a Thief type 0x240. Then FootClass's search.
+	AbstractClass * GreatestThreat(unsigned threat, CoordStruct * coords, bool onlyTargetHouseEnemy) override;
 
 	// Slot 58 (+0xE8): ObjectClass's parachute drop; when it worked the
 	// soldier is given Guard (a human's) or Hunt (a computer's) to start

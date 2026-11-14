@@ -788,14 +788,16 @@ void TestResize()
 		&& now.Width == -1 && now.Height == 2);
 	Check("ResizePlayerView: the radar's track table made afresh", radar.unknown_1258 != nullptr
 		&& radar.unknown_1258->BucketCount == 256 && radar.unknown_1258->BucketHashFunction == &RadarClass::TrackHash);
-	// The radar's pictures first, then (after the zones and MapClass::
-	// RebuildAllSubzones, converted) every building from the last to the
-	// first; no techno is radar-tracked between the two (the slot 296
-	// recorder leaves the flag alone).
-	Check("ResizePlayerView: the radar, then the buildings backwards", calls.size() == 3
-		&& Was(0, 0x654650, {P(&RadarClass::Instance)})
-		&& Was(1, 0x70D990, {P(static_cast<TechnoClass *>(&second)), 1})
-		&& Was(2, 0x70D990, {P(static_cast<TechnoClass *>(&first)), 1}));
+	// After the zones and MapClass::RebuildAllSubzones (converted) every
+	// building from the last to the first; no techno is radar-tracked
+	// any more (the slot 296 recorder leaves the flag alone).
+	// (The radar's pictures, 0x654650, are converted since wave 13b: with
+	// the picture's rectangle SetVisibleRect leaves here, of no width,
+	// they make nothing, so no picture maker is called.)
+	Check("ResizePlayerView: the buildings backwards", calls.size() == 2
+		&& radar.unknown_rect_149C.Width == 0
+		&& Was(0, 0x70D990, {P(static_cast<TechnoClass *>(&second)), 1})
+		&& Was(1, 0x70D990, {P(static_cast<TechnoClass *>(&first)), 1}));
 	Check("ResizePlayerView: no techno radar-tracked any more", !first.IsRadarTracked && !second.IsRadarTracked);
 	delete[] radar.unknown_1258->Buckets;
 	delete radar.unknown_1258;
@@ -832,30 +834,36 @@ void TestMovies()
 	options.ShellWidth = 800;
 	options.ShellHeight = 600;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 1024, 768};
+	// The frame is loaded by OwnerDraw::LoadFrame (0x72DDB0, converted in
+	// wave 13b) and unloaded by OwnerDraw::UnloadFrame (0x72DEF0). Without
+	// the shell's files the layout would read null shapes, so the frame
+	// counts as loaded already: the loader leaves it, the unloader takes it
+	// down.
+	OwnerDraw::FrameLoaded = true;
 	Check("PlayMovie answers true", action.PlayMovie(nullptr, nullptr, nullptr, NoCell));
-	// The frame is unloaded by OwnerDraw::UnloadFrame (0x72DEF0) itself
-	// now: with the loader still a seam, nothing was loaded and it stays so.
 	Check("PlayMovie: the mouse released, the shell's mode, the movie, the mouse taken again",
-		calls.size() == 5
-		&& Was(0, 0x72DDB0, {}) && Was(1, 0x7B9930, {}) && Was(2, 0x560BF0, {800, 600})
-		&& Was(3, 0x5BED40, {P(name), -1, 1, 1, 1, 0, 0})
-		&& Was(4, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
+		calls.size() == 4
+		&& Was(0, 0x7B9930, {}) && Was(1, 0x560BF0, {800, 600})
+		&& Was(2, 0x5BED40, {P(name), -1, 1, 1, 1, 0, 0})
+		&& Was(3, 0x7B9A60, {P(WWMouseClass::Instance)}) && !OwnerDraw::FrameLoaded);
 	Check("PlayMovie: the battlefield running again", Unsorted::TacticalActive);
 	// A number past the list plays nothing. A window of the shell's size
 	// stays so before and is set to the game's after.
 	calls.clear();
 	action.Value = 13;
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 600};
+	OwnerDraw::FrameLoaded = true;
 	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
-	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 4
-		&& Count(0x5BED40) == 0 && Was(2, 0x560BF0, {1024, 768}));
+	Check("PlayMovie: past the list, no movie; the game's mode after", calls.size() == 3
+		&& Count(0x5BED40) == 0 && Was(1, 0x560BF0, {1024, 768}));
 	// The shell's width but another height: the shell's mode is not set (a
 	// quirk of 0x6842F0: both sides must differ).
 	calls.clear();
 	DSurface::WindowBounds = RectangleStruct{0, 0, 800, 768};
+	OwnerDraw::FrameLoaded = true;
 	action.PlayMovie(nullptr, nullptr, nullptr, NoCell);
 	Check("PlayMovie: the shell's width already, no shell mode", Count(0x560BF0) == 1
-		&& Was(2, 0x560BF0, {1024, 768}));
+		&& Was(1, 0x560BF0, {1024, 768}));
 	options.ScreenWidth = savedSizes[0];
 	options.ScreenHeight = savedSizes[1];
 	options.ShellWidth = savedSizes[2];

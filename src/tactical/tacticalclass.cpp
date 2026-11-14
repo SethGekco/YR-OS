@@ -341,6 +341,29 @@ int TacticalClass::HeightFromPixels(int pixels)
 	return FPU::Ftol(FPU::Chop_Multiply(FPU::Chop_Subtract(static_cast<double>(pixels), 0.5), PixelToHeightFactor));
 }
 
+// gamemd 0x6D62E0 TacticalClass::LeptonsToPixels(int, int, int *, int *) const (?)
+void TacticalClass::LeptonsToPixels(int x, int y, int * px, int * py) const
+{
+	// Each term is halved toward zero on its own, then the sums are
+	// divided by 256 toward zero (the original adds 255 to a negative sum
+	// before the arithmetic shift).
+	*px = (x * 60) / 2;
+	*py = (x * 30) / 2;
+	*px += (y * -60) / 2;
+	*py += (y * 30) / 2;
+	*px /= 256;
+	*py /= 256;
+	*px += 0x3C00;
+}
+
+// gamemd 0x6D1EB0 TacticalClass::ProjectLeptons(Point2D *, int, int) (?)
+Point2D * TacticalClass::ProjectLeptons(Point2D * result, int x, int y)
+{
+	result->X = (x * 60) / 2 + (y * -60) / 2;
+	result->Y = (x * 30) / 2 + (y * 30) / 2;
+	return result;
+}
+
 // gamemd 0x6D6410 TacticalClass::GetCoveringCell(CellStruct *, CoordStruct const *) const (?)
 CellStruct * TacticalClass::GetCoveringCell(CellStruct * result, CoordStruct const * coords) const
 {

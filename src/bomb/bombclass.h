@@ -29,6 +29,21 @@ public:
 	// Slot 3 (+0x0C), IPersist: the class id a saved game names the kind by.
 	long GetClassID(ClassID * id) const override;
 
+	// Slot 5 (+0x14), IPersistStream: AbstractClass's part (the image,
+	// then the no-init constructor and the vtables again); a successful
+	// read then gets a fresh ticking-sound controller, its
+	// ShouldPlayTickingSound cleared and its house, planter and target
+	// swizzled (in that order).
+	long Load(IStream * stream) override;
+
+	// Slot 6 (+0x18): AbstractClass's part, nothing of its own.
+	long Save(IStream * stream, int clearDirty) override;
+
+	// The bomb's fields in the saved image (see AbstractClass::Pack_Image);
+	// the sound controller's words are not kept (Load makes a fresh one).
+	void Pack_Image(unsigned char * image) const override;
+	void Unpack_Image(unsigned char const * image) override;
+
 	// The DeathBomb flag (a BOOL in the executable).
 	bool IsDeathBomb() const;
 
@@ -45,6 +60,20 @@ public:
 	// BombVisible) and makes it harmless: no owner, no house, no target,
 	// the ticking sound ended (fading out) and not to be played again.
 	void Disarm();
+
+	// The bomb goes off (nothing for one without a target or already
+	// harmless): the target forgets it and its BombVisible and the bomb
+	// turns harmless. A target on the map (not in limbo) then takes the
+	// blast at its Location (MapClass::DamageArea with the rules'
+	// IvanDamage and IvanWarhead, from the planter, no house) and an
+	// explosion is made there (MapClass::SelectDamageAnimation for the
+	// land under it, once, flags 0x2600); a bridge repair hut destroys its
+	// bridge, wooden when a cell within two of the hut shows a wooden
+	// bridge tile (IsoTileTypeIndex in the 16 from WoodBridgeSet) or a
+	// wooden bridge overlay (74 to 101), concrete otherwise. In every case
+	// the owner, target and house are cleared, the ticking sound ended and
+	// not to be played again.
+	void Detonate();
 
 	TechnoClass * Owner = nullptr;      // +0x24  who planted it
 	HouseClass * OwnerHouse = nullptr;  // +0x28

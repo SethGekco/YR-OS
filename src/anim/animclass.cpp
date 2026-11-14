@@ -1,6 +1,7 @@
 #include "anim/animclass.h"
 
 #include "animtype/animtypeclass.h"
+#include "bullet/bulletclass.h"
 #include "cell/cellclass.h"
 #include "display/displayclass.h"
 #include "game/globals.h"
@@ -728,4 +729,68 @@ bool AnimClass::DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unk
 		return false;
 	}
 	return ObjectClass::DrawIfVisible(bounds, force, unknown);
+}
+
+#include "runtime/crc.h"
+
+// gamemd 0x4253B0 AnimClass::Save(IStream *, int)
+long AnimClass::Save(IStream * stream, int clearDirty)
+{
+	LightConvertIndex = -1; // +0xD8
+	if (LightConvert != nullptr) { // +0xD4
+		for (int i = ColorScheme::Array.Count - 1; i >= 0; --i) { // 0xB054D0
+			if (LightConvert == ColorScheme::Array.Items[i]->LightConvert) { // +0x30C
+				LightConvertIndex = i;
+				break;
+			}
+		}
+	}
+	return Internal_Save(stream, clearDirty); // 0x410320
+}
+
+// gamemd 0x425150 AnimClass::PointerExpired(AbstractClass *, bool)
+void AnimClass::PointerExpired(AbstractClass * object, bool removed)
+{
+	ObjectClass::PointerExpired(object, removed); // 0x5F5230
+	if (OwnerObject == object && object != nullptr) { // +0xCC
+		DisplayClass::Instance.Remove(this); // 0x4A9770 on 0x87F7E8
+		OwnerObject->AnimPointerExpired(this); // slot 24
+		OwnerObject = nullptr;
+		UnableToContinue = true; // +0x19B
+		Mark(MarkType::Up);      // slot 73
+	}
+	if (Type == object) { // +0xC8
+		Type = nullptr;
+	}
+	if (AttachedBullet == object) { // +0x17C
+		AttachedBullet = nullptr;
+		UnInit(); // slot 62
+	}
+	if (Owner == object) { // +0x180
+		AttachedBullet = nullptr; // quirk kept: the bullet, not the house, is cleared
+		UnInit();
+	}
+}
+
+// gamemd 0x425410 AnimClass::ComputeCRC(CRCEngine &) const
+void AnimClass::ComputeCRC(CRCEngine & crc) const
+{
+	ObjectClass::ComputeCRC(crc); // 0x5F6250
+	if (OwnerObject != nullptr) {
+		crc(OwnerObject->Fetch_ID()); // IRTTITypeInfo slot 4
+	}
+	crc(unknown_D0);  // +0xD0
+	crc(TintColor);   // +0xFC
+	crc(ZAdjust);     // +0x100
+	crc(YSortAdjust); // +0x104
+	crc(LoopDelay);   // +0x184
+	crc(Accum);       // +0x188
+	crc(static_cast<int>(AnimFlags)); // +0x190
+	crc(HasExtras);   // +0x194
+	crc(static_cast<int>(RemainingIterations)); // +0x195, as an int (see the header)
+	crc(UseCellLightConvert); // +0x196
+	crc(DeleteOnMapCleanup);  // +0x197
+	crc(UnableToContinue);    // +0x19B
+	crc(SkipProcessOnce);     // +0x19C
+	crc(PowerOff);            // +0x19E
 }

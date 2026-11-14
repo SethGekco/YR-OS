@@ -3,20 +3,27 @@
 #include "aircraft/aircraftclass.h"
 #include "aircraft/aircrafttrackerclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
+#include "anim/animclass.h"
+#include "animtype/animtypeclass.h"
 #include "audio/vocclass.h"
 #include "building/buildingclass.h"
+#include "buildingtype/buildingtypeclass.h"
 #include "cell/cellclass.h"
+#include "core/basicstructures.h"
 #include "display/displayclass.h"
 #include "foot/footclass.h"
+#include "game/game.h"
 #include "game/initialvalues.h"
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
 #include "pending/seams_flight.h"
+#include "pending/seams_middle.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "team/teamclass.h"
 #include "runtime/fpu.h"
+#include "runtime/gamenew.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "techno/technoclass.h"
@@ -839,39 +846,763 @@ bool FlyLocomotionClass::Takeoff_Step()
 	return true;
 }
 
-// pending 0x4CE840 FlyLocomotionClass::Landing_Step() (?)
+namespace {
+
+// The cell of a lepton position as the executable forms it: each
+// coordinate divided by 256 toward zero, cut to 16 bits.
+CellStruct CellOf(CoordStruct const & coords)
+{
+	return CellStruct{static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)};
+}
+
+// The landing count (CellClass +0x122) of the eight cells around `centre`
+// (the offsets at 0x89F688) changed by `by`, wrapping as a byte.
+void CountAround(CellStruct const & centre, int by)
+{
+	for (int direction = 0; direction < 8; ++direction) {
+		CellStruct const & step = Unsorted::AdjacentCell[direction & 7]; // 0x89F688
+		CellStruct const cell{static_cast<short>(centre.X + step.X), static_cast<short>(centre.Y + step.Y)};
+		CellClass * const around = MapClass::Instance.GetCellAt(cell); // 0x5657A0
+		around->BlockedNeighbours = static_cast<unsigned char>(around->BlockedNeighbours + by); // +0x122
+	}
+}
+
+} // namespace
+
+// gamemd 0x4CE840 FlyLocomotionClass::Landing_Step() (?)
+// (From the disassembly; the pseudocode loses the C4 block.)
 bool FlyLocomotionClass::Landing_Step()
 {
-	return Pending::Call<bool>(0x4CE840, this);
-}
-
-// pending 0x4CD600 FlyLocomotionClass::Update_Flight() (?)
-void FlyLocomotionClass::Update_Flight()
-{
-	Pending::Call<void>(0x4CD600, this);
-}
-
-// pending 0x4CEFB0 FlyLocomotionClass::Fly_Toward(int, CoordStruct) (?)
-int FlyLocomotionClass::Fly_Toward(int unknown, CoordStruct to)
-{
-	return Pending::Call<int>(0x4CEFB0, this, unknown, to);
+	if (!IsLanding) { // +0x51
+		return true;
+	}
+	TechnoClass * const techno = Techno(LinkedTo); // +0x0C
+	bool landed = false;
+	// The height counts from a bridge under it.
+	int height = techno->GetHeight(); // slot 114
+	CellClass const * const under = MapClass::Instance.GetTargetCell(Point2D{techno->Location.X, techno->Location.Y}); // 0x565730
+	if ((under->Flags & 0x100u) != 0 && height >= InitialValues::g_8b3cac) { // +0x140; 0x8B3CAC
+		height -= InitialValues::g_8b3cac;
+	}
+	// No speed wanted; a dropship on the ground levels its pitch by 0.02
+	// (0x7E89E8) a frame, not under 0.
+	if (techno->GetTechnoType()->IsDropship && height == 0 && techno->PitchAngle > 0.0f) { // slot 33; +0xC95; +0x2E8
+		double pitch = FPU::Chop_Subtract(static_cast<double>(techno->PitchAngle), 0.02);
+		if (pitch < 0.0) {
+			pitch = 0.0;
+		}
+		techno->PitchAngle = FPU::Chop_To_Float(pitch);
+	}
+	TargetSpeed = 0.0; // +0x40
+	FlyControlPtr fly;
+	Ask_Fly(fly, techno);
+	int const altitude = fly.Pointer != nullptr ? fly.Pointer->Landing_Altitude() : 0; // IFlyControl slot 3
+	// No room where it is to land: up again, toward a free cell near it
+	// (afloat-or-air speed 1, MovementZone 9); none at all, and it is
+	// destroyed by all of its health as C4 damage (the Health field
+	// itself passed as the damage; kept), the destination dropped.
+	CellClass * const destination = MapClass::Instance.GetTargetCell(Point2D{MovingDestination.X, MovingDestination.Y}); // +0x1C
+	bool blocked;
+	if (AirportBound) { // +0x18
+		blocked = !techno->ContainsLink(static_cast<BuildingClass *>(destination->GetBuilding())); // 0x47C520; 0x65AD50
+	} else {
+		blocked = techno->IsCellOccupied(destination, static_cast<FacingType>(-1), -1, nullptr, true) != 0; // slot 107
+	}
+	if (blocked) {
+		Take_Off(); // 0x4CF950
+		CellStruct const where = CellOf(techno->Location);
+		CellStruct const closeTo{0, 0};
+		CellStruct found;
+		MapClass::Instance.NearByLocation(found, where, 1, -1, static_cast<MovementZone>(9), false, 1, 1, false, false,
+			false, true, closeTo, false, false); // 0x56DC20
+		if (found.X == InitialValues::g_8b3c58 && found.Y == InitialValues::g_8b3c5a) { // 0x8B3C58
+			techno->ReceiveDamage(&techno->Health, 0, RulesClass::Instance->C4Warhead, nullptr, true, true, nullptr); // slot 91; +0x6C; +0xFA8
+			MovingDestination = ZeroCoord;
+			Release_Fly(fly);
+			return false;
+		}
+		CoordStruct to{found.X * 256 + 0x80, found.Y * 256 + 0x80, 0};
+		to.Z = MapClass::Instance.GetZPos(to); // 0x578080
+		if ((MapClass::Instance.GetCellAt(found)->Flags & 0x100u) != 0) { // 0x5657A0
+			to.Z += InitialValues::g_8b3cac;
+		}
+		Move_To(to); // slot 17
+	}
+	if (!WasLanding && height < 300) { // +0x52
+		// Low enough: the landing dust once (DROPLAND for a dropship,
+		// CARYLAND for a Carryall aircraft) on the ground under it, and
+		// the type's AuxSound2 while alive.
+		CoordStruct ground = techno->Location;
+		ground.Z = MapClass::Instance.GetZPos(ground);
+		WasLanding = true;
+		char const * dust = nullptr;
+		if (techno->GetTechnoType()->IsDropship) {
+			dust = "DROPLAND"; // 0x82242C
+		} else if (techno->WhatAmI() == AbstractType::Aircraft
+			&& static_cast<AircraftClass *>(techno)->Type->Carryall) { // slot 11; +0x6C4; +0xDFC
+			dust = "CARYLAND"; // 0x822420
+		}
+		if (dust != nullptr) {
+			// The executable allocates the animation before it looks the
+			// type up, and indexes the array with the answer unchecked: a
+			// missing type reads the word before the array (memory-unsafe);
+			// no animation here then.
+			int const index = AnimTypeClass::FindIndex(dust); // 0x427CB0
+			if (index >= 0) {
+				GameNew<AnimClass>(AnimTypeClass::ArrayItems[index], ground, 0, 1, 0x600u, 0, false); // 0x8B4154; 0x421EA0
+			}
+		}
+		if (techno->Health > 0) { // +0x6C
+			VocClass::PlayAt(techno->GetTechnoType()->AuxSound2, ground, nullptr); // +0x530; 0x7509E0
+		}
+	}
+	if (height <= altitude && !(techno->PitchAngle > 0.0f)) {
+		// Down (and level): onto a bridge when its ground is the bridge's,
+		// at the landing altitude, neither landing nor taking off, off the
+		// tracker, no speed. The landing count of the eight cells around
+		// moves from the cell it last stood on to this one.
+		CoordStruct const here = techno->Location;
+		CellClass const * const cell = MapClass::Instance.GetTargetCell(Point2D{here.X, here.Y});
+		if ((cell->Flags & 0x100u) != 0 && here.Z >= MapClass::Instance.GetZPos(here) + InitialValues::g_8b3cac) {
+			techno->OnBridge = true; // +0x8C
+		}
+		techno->SetHeight(altitude); // slot 115
+		IsLanding = false;
+		IsTakingOff = false; // +0x50
+		landed = true;
+		AircraftTrackerClass::Instance.Remove(techno); // 0x887888; 0x4135D0
+		FootClass * const foot = static_cast<FootClass *>(techno);
+		foot->SetSpeedPercentage(0.0); // slot 337
+		CurrentSpeed = 0.0; // +0x48
+		TargetSpeed = 0.0;
+		if (foot->LastMapCoords.X != 0 || foot->LastMapCoords.Y != 0) { // +0x55C
+			CountAround(foot->LastMapCoords, -1);
+		}
+		foot->GetMapCoords(&foot->LastMapCoords); // slot 110
+		CountAround(foot->LastMapCoords, 1);
+		// On the destination's cell, or on its own dock's: the move is
+		// over (no destination, slot 288).
+		CoordStruct centre;
+		techno->GetCoords(&centre); // slot 18
+		bool over = SameCell(centre, MovingDestination);
+		if (!over) {
+			BuildingClass * const dock = static_cast<BuildingClass *>(MapClass::Instance.GetCellAt(CellOf(MovingDestination))->GetBuilding()); // 0x47C520
+			over = dock == techno->GetNthLink(0); // 0x65AD30
+		}
+		if (over) {
+			HasMoveOrder = false; // +0x34
+			Move_To(ZeroCoord);
+			techno->SetDestination(nullptr, true); // slot 288
+		}
+	}
+	Release_Fly(fly);
+	return landed;
 }
 
 namespace {
 
-// InfantryTypeClass +0xEC1, YRpp's Civilian: not declared by the type yet
-// (MERGE: the read becomes direct once it is); false meanwhile, the
-// constructor's value.
-template<class Type>
-bool CivilianOf(Type const * type)
+// RulesClass +0x200 and +0x204, YRpp's ImpactWaterSound and
+// ImpactLandSound ([AudioVisual], after CheerSound +0x1C8): not declared by
+// RulesClass yet (MERGE: the reads become direct once they are); -1
+// meanwhile, the constructor's value (0x665650).
+template<class Rules>
+int ImpactWaterSoundOf(Rules const * rules)
 {
-	if constexpr (requires { type->Civilian; }) {
-		return type->Civilian;
+	if constexpr (requires { rules->ImpactWaterSound; }) {
+		return rules->ImpactWaterSound;
 	} else {
-		(void)type;
-		return false;
+		(void)rules;
+		return -1;
 	}
 }
+
+template<class Rules>
+int ImpactLandSoundOf(Rules const * rules)
+{
+	if constexpr (requires { rules->ImpactLandSound; }) {
+		return rules->ImpactLandSound;
+	} else {
+		(void)rules;
+		return -1;
+	}
+}
+
+// Slot 311 (+0x4DC, YRpp FootClass::IsLeavingMap) of the linked object:
+// AircraftClass's body (0x41B890) for an aircraft, FootClass's (0x4DC790,
+// which UnitClass and InfantryClass keep) otherwise.
+bool IsLeavingMap(TechnoClass * techno)
+{
+	return static_cast<FootClass *>(techno)->IsLeavingMap(); // slot 311
+}
+
+// One step of `step` leptons from (x, y) along a facing's 16 bits: the
+// angle ((short)raw - 0x3FFF) * -2pi/65536 (0x7E2810), y less sin times
+// the step and x plus cos times the step, each truncated (0x7C5F00); the
+// x87 chops every product and sum to double.
+CoordStruct StepAlong(int x, int y, int z, unsigned short raw, double step)
+{
+	double const angle = FPU::Chop_Multiply(static_cast<double>(static_cast<short>(raw) - 0x3FFF), -0x1.9222d989f5e57p-14);
+	int const newY = FPU::Ftol(FPU::Chop_Subtract(static_cast<double>(y), FPU::Chop_Multiply(Math::sin(angle), step))); // 0x4CACB0
+	int const newX = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(Math::cos(angle), step), static_cast<double>(x))); // 0x4CAD00
+	return CoordStruct{newX, newY, z};
+}
+
+} // namespace
+
+// gamemd 0x4CD600 FlyLocomotionClass::Update_Flight() (?)
+// (From the disassembly; the pseudocode loses the x87 work.)
+void FlyLocomotionClass::Update_Flight()
+{
+	TechnoClass * const techno = Techno(LinkedTo); // +0x0C
+	FootClass * const foot = static_cast<FootClass *>(techno);
+	// A new cell while moving: the aircraft tracker told.
+	CellStruct cell;
+	techno->GetMapCoords(&cell); // slot 110
+	if ((cell.X != foot->LastFlightMapCoords.X || cell.Y != foot->LastFlightMapCoords.Y) && Is_Moving_Now()) { // +0x560; slot 32
+		AircraftTrackerClass::Instance.Update(techno, foot->LastFlightMapCoords, cell); // 0x887888; 0x4138C0
+	}
+	if (techno->GetCurrentMission() == Mission::Enter && IsElevating) { // slot 97; +0x5C
+		IsElevating = false;
+	}
+	if (!(Is_Powered() && techno->Health != 0) && techno->GetHeight() != 0) { // slot 24; +0x6C; slot 114
+		// Without power, or dead, in the air: falling, 1 lepton a frame
+		// faster when dead and 3 when not (+0x58 adds up).
+		unknown_58 += techno->Health == 0 ? 1 : 3;
+		CoordStruct const before = techno->Location; // +0x9C
+		CoordStruct lowered = before;
+		lowered.Z -= unknown_58;
+		// Both answers are dropped.
+		MapClass::Instance.GetZPos(lowered); // 0x578080
+		MapClass::Instance.GetTargetCell(Point2D{lowered.X, lowered.Y}); // 0x565730
+		CellStruct const under = CellOf(lowered);
+		if (MapClass::Instance.CoordinatesLegal(under)) { // 0x568300
+			DisplayClass::Instance.Remove(techno); // 0x4A9770
+			techno->Mark(MarkType::Up); // slot 73
+			techno->SetLocation(lowered); // slot 109
+			techno->Mark(MarkType::Down);
+			DisplayClass::Instance.Submit(techno); // 0x4A9720
+		}
+		if (techno->GetHeight() <= 0) {
+			// Down: off the tracker, on the ground.
+			AircraftTrackerClass::Instance.Remove(techno); // 0x4135D0
+			techno->SetHeight(0); // slot 115
+			int const health = techno->Health;
+			if (health == 0) {
+				// Dead: its death weapon, the impact sound for the land
+				// under it (the type's, else the rules'), and gone.
+				techno->FireDeathWeapon(0); // 0x70D690
+				TechnoTypeClass const * const type = techno->GetTechnoType(); // slot 33
+				int sound;
+				if (MapClass::Instance.GetCellAt(under)->Land == LandType::Water) { // 0x5657A0; +0xEC
+					sound = type->ImpactWaterSound; // +0x53C
+					if (sound == -1) {
+						sound = ImpactWaterSoundOf(RulesClass::Instance); // 0x8871E0 +0x200
+					}
+				} else {
+					sound = type->ImpactLandSound; // +0x540
+					if (sound == -1) {
+						sound = ImpactLandSoundOf(RulesClass::Instance); // +0x204
+					}
+				}
+				if (sound != -1) {
+					CoordStruct const where = techno->Location;
+					VocClass::PlayAt(sound, where, nullptr); // 0x7509E0
+				}
+				techno->UnInit(); // slot 62
+				return;
+			}
+			// Alive: all of its health as C4 damage. The executable passes
+			// the Health field itself as the damage (`damage` and the
+			// health are one int during the call); kept.
+			WarheadTypeClass * const c4 = RulesClass::Instance->C4Warhead; // +0xFA8
+			techno->ReceiveDamage(&techno->Health, 0, c4, nullptr, true, true, nullptr); // slot 91
+			// The explosion where it fell: the animation for the damage
+			// over the land there (chosen from where it was before the
+			// fall), the flash and the blast; the executable allocates the
+			// animation before it chooses one.
+			LandType const land = MapClass::Instance.GetCellAt(under)->Land;
+			GameNew<AnimClass>(MapClass::SelectDamageAnimation(health, c4, land, before), lowered, 0, 1, 0x2600u,
+				Game::GetExplosionZAdjust(lowered), false); // 0x48A4F0; 0x48ACE0; 0x421EA0
+			MapClass::FlashbangWarheadAt(health, c4, lowered, false, 0u); // 0x48A620
+			MapClass::DamageArea(lowered, health, nullptr, c4, true, nullptr); // 0x489280
+			return;
+		}
+	} else if (techno->Health > 0 && foot->Destination != nullptr && techno->GetCurrentMission() == Mission::Guard // +0x5A4
+		&& techno->QueuedMission == Mission::None && !AirportBound) { // +0xB4; +0x18
+		// Guarding with somewhere to go: a move queued.
+		techno->QueueMission(Mission::Move, false); // slot 122
+	}
+	if (!Is_Moving()) { // slot 4
+		return;
+	}
+
+	TechnoTypeClass const * const type = techno->GetTechnoType(); // slot 33
+	bool const dropship = type->IsDropship; // +0xC95
+	techno->Mark(MarkType::Up);
+	// Forward at the apparent speed along the body's facing.
+	CoordStruct coords = techno->Location;
+	DirStruct const facing = techno->PrimaryFacing.Current(); // +0x388; 0x4C93D0
+	int const speed = Apparent_Speed(); // slot 33
+	if (speed > 0) {
+		coords = StepAlong(coords.X, coords.Y, coords.Z, facing.Raw, static_cast<double>(speed)); // 0x41C230
+		MapClass::Instance.CoordinatesLegal(CellOf(coords)); // 0x42D470, 0x568300; the answer is dropped
+	}
+	bool place = MapClass::Instance.CoordinatesLegal(CellOf(coords));
+	if (!place) {
+		// Off the map: kept going when not leaving it (slot 311), or for a
+		// FlyBy aircraft. Otherwise nudged half a cell back toward the
+		// middle (the visible column against half of MapCoordBounds'
+		// Right, +0x12C), or else to a random spot within 0x40 leptons.
+		if (!IsLeavingMap(techno)) {
+			place = true;
+		} else if (techno->WhatAmI() == AbstractType::Aircraft && static_cast<AircraftClass *>(techno)->Type->FlyBy) { // slot 11; +0x6C4; +0xE0B
+			place = true;
+		} else {
+			CellStruct const here = CellOf(coords);
+			CellStruct visible;
+			MapClass::Instance.GetVisibleCoordsFromCell(&visible, &here); // 0x565660
+			if (visible.X < MapClass::Instance.MapCoordBounds.Right / 2) { // 0x87F914
+				coords.X += 0x80;
+			} else {
+				coords.X -= 0x80;
+			}
+			if (MapClass::Instance.CoordinatesLegal(CellOf(coords))) {
+				place = true;
+			} else {
+				CoordStruct near;
+				coords = *MapClass::GetRandomCoordsNear(near, coords, 0x40, false); // 0x49F420
+				place = MapClass::Instance.CoordinatesLegal(CellOf(coords));
+			}
+		}
+	}
+	if (place) {
+		techno->SetLocation(coords); // slot 109
+	}
+
+	// The height counts from a bridge under it.
+	int bridge = 0;
+	int height = techno->GetHeight(); // slot 114
+	if (!techno->OnBridge && height >= InitialValues::g_8b3cac) { // +0x8C; 0x8B3CAC
+		CellClass const * const under = MapClass::Instance.GetTargetCell(Point2D{techno->Location.X, techno->Location.Y}); // 0x565730
+		if ((under->Flags & 0x100u) != 0) { // +0x140
+			height -= InitialValues::g_8b3cac;
+			bridge = InitialValues::g_8b3cac;
+		}
+	}
+	// How far the destination is (0x4CAC40, truncated).
+	double const dx = static_cast<double>(MovingDestination.X - techno->Location.X); // +0x1C
+	double const dy = static_cast<double>(MovingDestination.Y - techno->Location.Y);
+	int const distance = FPU::Ftol(Math::sqrt(FPU::Chop_Add(FPU::Chop_Multiply(dx, dx), FPU::Chop_Multiply(dy, dy))));
+
+	if (height < FlightLevel && techno->Health > 0) { // +0x38
+		// Climbing: 16 leptons a frame for a dropship; 20 for others, 10
+		// when loaded (IFlyControl slot 5).
+		bool loaded = false;
+		FlyControlPtr fly;
+		Ask_Fly(fly, techno);
+		if (fly.Pointer != nullptr) {
+			loaded = fly.Pointer->Is_Loaded() != 0;
+		}
+		int climb = FlightLevel - height;
+		int const most = dropship ? 16 : (loaded ? 10 : 20);
+		if (climb > most) {
+			climb = most;
+		}
+		techno->SetHeight(height + climb + bridge); // slot 115
+		techno->OnBridge = false;
+		Release_Fly(fly); // 0x4D0430
+	}
+	if (height > FlightLevel || techno->Health == 0) {
+		// Coming down (the height before any climb).
+		int drop = height - FlightLevel;
+		if (dropship) {
+			if (IsLanding) { // +0x51
+				int const most = drop / 20 + 10;
+				if (drop > (most < 0x30 ? most : 0x30)) {
+					drop = most < 0x30 ? most : 0x30;
+				}
+			} else {
+				// Not landing: by the whole height (not the difference)
+				// up to 16 at the type's flight level (type slot 47), up
+				// to 6 at any other; kept.
+				int const most = FlightLevel == techno->GetTechnoType()->GetFlightLevel() ? 16 : 6;
+				drop = height > most ? most : height;
+			}
+		} else {
+			if (drop / 20 < drop) {
+				drop = drop / 20;
+			}
+			if (drop >= 50) {
+				drop = 50;
+			} else if (drop <= 20) {
+				drop = 20;
+			}
+		}
+		int lowered = height - drop;
+		if (techno->Health == 0 && lowered <= 1) {
+			lowered = 1;
+		} else {
+			if (lowered < 0) {
+				lowered = 0;
+			}
+			if (lowered == 0 && bridge > 0) {
+				// Down on the bridge.
+				techno->OnBridge = true;
+				bridge = 0;
+			}
+		}
+		techno->SetHeight(lowered + bridge);
+		if (techno->Health > 0 && !IsZero(MovingDestination)) {
+			// Drawn 5 leptons (0x7E3568) toward the centre of the
+			// destination's cell, unless entering a building with a
+			// helipad.
+			bool helipad = false;
+			if (techno->GetCurrentMission() == Mission::Enter && foot->Destination != nullptr // slot 97; +0x5A4
+				&& foot->Destination->WhatAmI() == AbstractType::Building) { // slot 11
+				helipad = static_cast<BuildingClass *>(foot->Destination)->Type->Helipad; // +0x520; +0x16CB
+			}
+			if (!helipad) {
+				CellStruct const target = CellOf(MovingDestination);
+				int const centreX = target.X * 256 + 0x80;
+				int const centreY = target.Y * 256 + 0x80;
+				CoordStruct const here = techno->Location;
+				unsigned short const raw = FacingRaw(here.X, here.Y, centreX, centreY); // 0x4CAE30
+				techno->SetLocation(StepAlong(here.X, here.Y, here.Z, raw, 5.0));
+			}
+		}
+	}
+
+	if (techno->Health > 0 && !IsLanding && (!IsTakingOff || techno->GetHeight() >= FlightLevel / 2) // +0x50
+		&& !IsZero(MovingDestination)) {
+		// The speed wanted: full while it may not come down (0x4D0180); a
+		// HunterSeeker full with a target when not taking off, else none;
+		// otherwise the share of SlowdownDistance (+0x2F8) left, at most
+		// 1.0. Under 0.1: 0.1 more than 0x55 leptons away, else none and
+		// the speed halved. The speed never above the distance, and 0.05
+		// when both are none short of the destination. (The executable
+		// holds the IFlyControl over this and does not use it.)
+		FlyControlPtr fly;
+		Ask_Fly(fly, techno);
+		if (!Can_Descend()) {
+			TargetSpeed = 1.0; // +0x40
+		} else if (techno->GetTechnoType()->HunterSeeker) { // +0xD27
+			TargetSpeed = !IsTakingOff && techno->Target != nullptr ? 1.0 : 0.0; // +0x2B4
+		} else {
+			double share = FPU::Chop_Divide(static_cast<double>(distance), static_cast<double>(type->SlowdownDistance));
+			if (!(share <= 1.0)) { // 0x7E1718; a NaN counts as over
+				share = 1.0;
+			}
+			TargetSpeed = share;
+			if (!(share >= 0.1)) { // 0x7E3860
+				if (distance > 0x55) {
+					TargetSpeed = 0.1;
+				} else {
+					TargetSpeed = 0.0;
+					CurrentSpeed = FPU::Chop_Multiply(CurrentSpeed, 0.5); // +0x48; 0x7E1738
+				}
+			}
+			if (!(static_cast<double>(distance) >= CurrentSpeed)) {
+				CurrentSpeed = static_cast<double>(distance);
+			}
+			if (!NonZero(TargetSpeed) && !NonZero(CurrentSpeed) && distance > 0) {
+				CurrentSpeed = 0x1.999999999999ap-5; // 0.05
+			}
+		}
+		Release_Fly(fly);
+	}
+
+	if (dropship && techno->Health > 0 && CurrentSpeed > 0.0 && !IsTakingOff && distance < type->SlowdownDistance) {
+		// A dropship pitches up over the last 40% of SlowdownDistance:
+		// 1 - (distance - 0.6 x slowdown) / (0.4 x slowdown) of the type's
+		// PitchAngle (+0x3B0), at most all of it, into the object's
+		// (+0x2E8, a float).
+		double const slowdown = static_cast<double>(type->SlowdownDistance);
+		double const share = FPU::Chop_Subtract(1.0, FPU::Chop_Divide(
+			FPU::Chop_Subtract(static_cast<double>(distance), FPU::Chop_Multiply(slowdown, 0.6)), // 0x7E3558
+			FPU::Chop_Multiply(slowdown, 0.4))); // 0x7E3550
+		double const most = techno->GetTechnoType()->PitchAngle;
+		double const pitch = FPU::Chop_Multiply(share, techno->GetTechnoType()->PitchAngle);
+		if (pitch > most) {
+			techno->PitchAngle = FPU::Chop_To_Float(techno->GetTechnoType()->PitchAngle);
+		} else {
+			techno->PitchAngle = FPU::Chop_To_Float(FPU::Chop_Multiply(share, techno->GetTechnoType()->PitchAngle));
+		}
+	}
+
+	if (!IsElevating && techno->Health > 0 && !IsLanding && !IsTakingOff) {
+		// Over the destination's cell with no speed wanted and nothing to
+		// shoot: down.
+		CellStruct const target = CellOf(MovingDestination);
+		CellStruct now;
+		techno->GetMapCoords(&now); // slot 110
+		if (now.X == target.X && now.Y == target.Y && !NonZero(TargetSpeed)
+			&& (techno->Target == nullptr || techno->Ammo == 0)) { // +0x2FC
+			Land(); // 0x4CFA70
+		}
+	}
+
+	if (techno->Health > 0) {
+		// The speed eased toward the speed wanted by 0.1 (0x7E3860) a
+		// frame (unordered compares as under on the way up and leaves it
+		// on the way down).
+		if (!(CurrentSpeed >= TargetSpeed)) {
+			double const faster = FPU::Chop_Add(CurrentSpeed, 0.1);
+			CurrentSpeed = !(faster >= TargetSpeed) ? faster : TargetSpeed;
+		} else if (CurrentSpeed > TargetSpeed) {
+			double const slower = FPU::Chop_Subtract(CurrentSpeed, 0.1);
+			CurrentSpeed = slower > TargetSpeed ? slower : TargetSpeed;
+		}
+	}
+	techno->Mark(MarkType::Down);
+}
+
+namespace {
+
+// The zero cell (0x8B3C58 / 0x8B3C5A).
+bool IsZeroCell(CellStruct const & cell)
+{
+	return cell.X == InitialValues::g_8b3c58 && cell.Y == InitialValues::g_8b3c5a;
+}
+
+// The object destroys itself: its whole health as C4Warhead damage (the
+// rules' +0xFA8), no attacker, defenses ignored, no passenger escaping
+// (slot 91).
+void Destroy(TechnoClass * techno)
+{
+	techno->ReceiveDamage(&techno->Health, 0, RulesClass::Instance->C4Warhead, nullptr, true, true, nullptr); // +0x6C
+}
+
+} // namespace
+
+// gamemd 0x4CCFD0 FlyLocomotionClass::Stop_Moving()
+// (From the disassembly; the pseudocode loses the arguments.)
+void FlyLocomotionClass::Stop_Moving()
+{
+	if (!Is_Moving()) { // slot 4
+		return;
+	}
+	TechnoClass * const techno = Techno(LinkedTo);
+	// The cell under it (a division by 256 toward zero, cut to 16 bits).
+	CellStruct cell = CellOf(techno->Location); // +0x9C
+	if (!techno->Spawned // +0x3D4
+		&& !MapClass::Instance.IsWithinUsableArea(cell, true) // 0x578460
+		&& !IsLeavingMap(techno)) { // slot 311
+		CellStruct edge;
+		cell = *MapClass::Instance.PickEdgeCell(&edge, &cell, true); // 0x586AC0
+	}
+	// The original tests the object for null only here, after reading it.
+	if (techno != nullptr && techno->WhatAmI() == AbstractType::Aircraft) { // slot 11
+		AircraftClass * const aircraft = static_cast<AircraftClass *>(techno);
+		if (IsZeroCell(cell)) {
+			Destroy(techno);
+			MovingDestination = ZeroCoord; // +0x1C
+			return;
+		}
+		if (techno->GetCurrentMission() == Mission::Attack) { // slot 97
+			techno->SetDestination(aircraft->Nearby_Dock_Spot(), true); // 0x41A160; slot 288
+			return;
+		}
+		techno->SetDestination(aircraft->Good_Landing_Spot(MapClass::Instance.GetCellAt(cell)), true); // 0x5657A0, 0x418E20
+		return;
+	}
+	// Anything else: a free cell near it in the flying zone.
+	CellStruct found;
+	MapClass::Instance.NearByLocation(found, cell, 1, -1, MovementZone::Fly, false, 1, 1, false, false, false, true,
+		CellStruct{0, 0}, false, false); // 0x56DC20
+	if (!IsZeroCell(found)) {
+		CoordStruct spot{found.X * 256 + 128, found.Y * 256 + 128, 0};
+		spot.Z = MapClass::Instance.GetZPos(spot); // 0x578080
+		if ((MapClass::Instance.GetCellAt(found)->Flags & 0x100u) != 0) { // 0x5657A0; +0x140, the bridge bit
+			spot.Z += InitialValues::g_8b3cac; // the bridge's height
+		}
+		// Quirk kept: the same destination twice, unless landing (the
+		// height above is computed and not used: the cell is what is
+		// handed over).
+		techno->SetDestination(MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y}), true); // 0x565730; slot 288
+		if (IsLanding) { // +0x51
+			return;
+		}
+		techno->SetDestination(MapClass::Instance.GetTargetCell(Point2D{spot.X, spot.Y}), true);
+		return;
+	}
+	if (techno->Health <= 0) {
+		return;
+	}
+	Destroy(techno);
+	MovingDestination = ZeroCoord;
+}
+
+namespace {
+
+// gamemd 0x4D03D0 Is_Turn_Within(DirStruct const &, DirStruct const &) (?)
+// Whether `turn` is no wider than `limit`: the magnitudes of both raw
+// values taken as signed 16 bits (a thiscall on `limit` in the
+// executable). Named by behavior.
+bool Is_Turn_Within(DirStruct const & limit, DirStruct const & turn)
+{
+	int const wide = static_cast<short>(limit.Raw);
+	int const asked = static_cast<short>(turn.Raw);
+	return (wide < 0 ? -wide : wide) >= (asked < 0 ? -asked : asked);
+}
+
+// The facing from `from` to `to` (0x4265B0, the other range's; through
+// its seam). The executable leaves a stack word in the padding; 0 here.
+DirStruct DirectionBetween(CoordStruct const & from, CoordStruct const & to)
+{
+	DirStruct result{0, 0};
+	Seam::Direction_Between(&result, &from, &to);
+	return result;
+}
+
+} // namespace
+
+// gamemd 0x4CEFB0 FlyLocomotionClass::Fly_Toward(int, CoordStruct) (?)
+// (From the disassembly; the pseudocode loses the arguments.)
+int FlyLocomotionClass::Fly_Toward(int unknown, CoordStruct to)
+{
+	TechnoClass * const techno = Techno(LinkedTo); // +0x0C
+	CellStruct ignored;
+	techno->GetMapCoords(&ignored); // slot 110; the answer is dropped
+	// The low byte of `unknown`: whether the approach sets the speed
+	// wanted and turns the turret. Not for a strafer attacking with ammo
+	// (IFlyControl slot 6), nor a FlyBy aircraft.
+	bool approach = (unknown & 0xFF) != 0;
+	FlyControlPtr fly;
+	Ask_Fly(fly, techno);
+	if (fly.Pointer != nullptr && techno->Target != nullptr && techno->Ammo != 0 // +0x2B4, +0x2FC
+		&& fly.Pointer->Is_Strafe() != 0) {
+		approach = false;
+	}
+	if (techno != nullptr && techno->WhatAmI() == AbstractType::Aircraft // slot 11
+		&& static_cast<AircraftClass *>(techno)->Type->FlyBy) { // +0x6C4; +0xE0B
+		approach = false;
+	}
+	// The distance is measured to the dock when a building stands at `to`:
+	// the docking point of a building it is linked to, else for an
+	// aircraft the good landing spot there (none: the zero coordinate).
+	// Not for a HunterSeeker. The facing still points at `to`.
+	CoordStruct goal = to;
+	BuildingClass * const building = static_cast<BuildingClass *>(MapClass::Instance.GetCellAt(CellOf(to))->GetBuilding()); // 0x5657A0; 0x47C520
+	if (building != nullptr && !techno->GetTechnoType()->HunterSeeker) { // slot 33; +0xD27
+		if (techno->ContainsLink(building)) { // 0x65AD50
+			building->GetDockCoords(&goal, techno); // slot 42
+		} else if (techno->WhatAmI() == AbstractType::Aircraft) {
+			AbstractClass * const spot = static_cast<AircraftClass *>(techno)->Good_Landing_Spot(building); // 0x418E20
+			if (spot == nullptr) {
+				goal = ZeroCoord;
+			} else {
+				spot->GetCoords(&goal); // slot 18
+			}
+		}
+	}
+	techno->GetZ(); // slot 116; the answer is dropped
+	CoordStruct here;
+	techno->GetCoords(&here);
+	int const distance = Magnitude(Point2D{here.X - goal.X, here.Y - goal.Y}); // 0x4C1B50
+	if (fly.Pointer == nullptr || fly.Pointer->Is_Locked() == 0) { // IFlyControl slot 8
+		// The body toward `to`; a strafer within 0x300 leptons turns only
+		// when the turn is no wider than 0x2000 (45 degrees).
+		DirStruct const toward = DirectionBetween(here, to);
+		bool turn = true;
+		if (fly.Pointer != nullptr && fly.Pointer->Is_Strafe() != 0) {
+			CoordStruct now;
+			techno->GetCoords(&now);
+			if (Magnitude(Point2D{now.X - to.X, now.Y - to.Y}) <= 0x300) {
+				DirStruct const limit{0x2000, 0};
+				DirStruct turnBy{0, 0};
+				turnBy.Raw = static_cast<unsigned short>(toward.Raw - techno->PrimaryFacing.Current().Raw); // +0x388; 0x4C93D0
+				turn = Is_Turn_Within(limit, turnBy); // 0x4D03D0
+			}
+		}
+		if (turn) {
+			CoordStruct again;
+			techno->GetCoords(&again);
+			techno->PrimaryFacing.SetDesired(DirectionBetween(again, to)); // 0x4C9220
+		}
+	}
+	// The turret: within a cell on the approach (not a HunterSeeker) at
+	// the target when attacking with ammo, else to the landing direction
+	// (IFlyControl slot 4, eighths); otherwise toward `to`. Not while
+	// locked.
+	bool const locked = fly.Pointer != nullptr && fly.Pointer->Is_Locked() != 0;
+	if (distance < 0x100 && approach && !techno->GetTechnoType()->HunterSeeker) {
+		bool const strafe = fly.Pointer != nullptr && fly.Pointer->Is_Strafe() != 0;
+		if (techno->Target != nullptr && techno->Ammo != 0 && !strafe) {
+			if (fly.Pointer == nullptr || !locked) {
+				DirStruct at{0, 0};
+				techno->GetTargetDirection(&at, techno->Target); // 0x5F3DB0
+				techno->SecondaryFacing.SetDesired(at); // +0x3A0
+			}
+		} else {
+			DirStruct landing{0, 0};
+			if (fly.Pointer != nullptr) {
+				landing.Raw = static_cast<unsigned short>(fly.Pointer->Landing_Direction() << 13);
+			}
+			if (!locked) {
+				techno->SecondaryFacing.SetDesired(landing);
+			}
+		}
+	} else if (!locked) {
+		CoordStruct now;
+		techno->GetCoords(&now);
+		DirStruct away{0, 0};
+		away.Raw = FacingRaw(now.X, now.Y, to.X, to.Y); // 0x4CAE30
+		techno->SecondaryFacing.SetDesired(away);
+	}
+	// The flight level: climbing near the destination, its own height
+	// over the ground there; a dropship inside SlowdownDistance a third of
+	// its type's (the share is an integer quotient, 0 there; kept);
+	// otherwise the type's (type slot 47).
+	if (IsElevating && distance < 0x300) { // +0x5C
+		FlightLevel = MovingDestination.Z - MapClass::Instance.GetZPos(MovingDestination); // +0x38; +0x1C; 0x578080
+	} else if (techno->GetTechnoType()->IsDropship && distance < techno->GetTechnoType()->SlowdownDistance) { // +0xC95; +0x2F8
+		TechnoTypeClass * const type = techno->GetTechnoType();
+		float const share = FPU::Chop_To_Float(static_cast<double>(distance / type->SlowdownDistance));
+		int const third = techno->GetTechnoType()->GetFlightLevel() / 3;
+		float const low = FPU::Chop_To_Float(FPU::Chop_Multiply(static_cast<double>(third),
+			FPU::Chop_Subtract(1.0, static_cast<double>(share)))); // 0x7E2AC8
+		FlightLevel = FPU::Ftol(FPU::Chop_Add(FPU::Chop_Multiply(static_cast<double>(type->GetFlightLevel()),
+			static_cast<double>(share)), static_cast<double>(low)));
+	} else {
+		FlightLevel = techno->GetTechnoType()->GetFlightLevel();
+	}
+	// Slowing on the approach (when it may come down, not a
+	// HunterSeeker): none within 0x80 leptons, landing there under 0.05
+	// (0x7E8AE8) when not climbing; half within 0x200; three quarters
+	// within 0x300.
+	if (!techno->GetTechnoType()->HunterSeeker && Can_Descend()) { // 0x4D0180
+		if (distance < 0x80) {
+			if (approach) {
+				TargetSpeed = 0.0; // +0x40
+			}
+			if (!IsElevating && !(CurrentSpeed >= 0.05)) { // +0x48
+				Land(); // 0x4CFA70
+			}
+		} else if (distance < 0x200) {
+			if (approach) {
+				TargetSpeed = 0.5;
+			}
+		} else if (distance < 0x300) {
+			if (approach) {
+				TargetSpeed = 0.75;
+			}
+		}
+	}
+	// Out of the player's sight: deselected (when it is not the
+	// player's).
+	if (techno->IsSelected && !techno->Owner->IsControlledByCurrentPlayer()) { // +0x83; +0x21C; 0x50B6F0
+		CoordStruct const where = techno->Location;
+		if (MapClass::Instance.IsLocationShrouded(where) // 0x586360
+			|| ((ScenarioClass::Instance->SpecialFlags & static_cast<unsigned>(ScenarioFlag::FogOfWar)) != 0 // 0xA8B230
+				&& MapClass::Instance.IsLocationFogged(where))) { // 0x5865E0
+			techno->Deselect(); // slot 84
+		}
+	}
+	Release_Fly(fly);
+	return distance;
+}
+
+namespace {
 
 // gamemd 0x413CD0 Is_Civilian_Evacuee(FootClass const *) (?)
 // Infantry of a Civilian type that is not a technician (InfantryClass
@@ -885,7 +1616,7 @@ bool Is_Civilian_Evacuee(FootClass const * foot)
 		return false;
 	}
 	InfantryClass const * const infantry = static_cast<InfantryClass const *>(foot);
-	if (!CivilianOf(infantry->Type)) { // +0x6C0; +0xEC1
+	if (!infantry->Type->Civilian) { // +0x6C0; +0xEC1
 		return false;
 	}
 	return !infantry->Technician; // +0x6D9

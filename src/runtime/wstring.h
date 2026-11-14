@@ -35,6 +35,9 @@ public:
 	bool Concat(char const * text);
 	Wstring & operator+=(char const * text);
 	Wstring & operator+=(Wstring const & other);
+	// This string with `text` appended as a new string: a null text adds
+	// nothing, and a null string with a null text gives a null string.
+	Wstring operator+(char const * text) const;
 
 	// Removes `count` characters from `start`, the window first pulled back
 	// to end within the string; false (nothing done) when no characters

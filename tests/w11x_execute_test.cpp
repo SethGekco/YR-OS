@@ -47,6 +47,7 @@
 #include "smudge/smudgetypeclass.h"
 #include "spotlight/spotlightclass.h"
 #include "super/chronoscreeneffect.h"
+#include "ui/ownerdraw.h"
 #include "super/lightningstorm.h"
 #include "super/superclass.h"
 #include "super/superweapontypeclass.h"
@@ -999,6 +1000,10 @@ void Arm(TActionClass & action, Row const & row)
 	action.Param6 = 30;
 	std::strcpy(action.TechnoID, "HTNK");
 	action.Text[0] = '\0';
+	// PlayMovie's frame loader (OwnerDraw::LoadFrame, 0x72DDB0, converted
+	// in wave 13b) has no files to load here: the frame counts as loaded
+	// before each row (PlayMovie unloads it again at its end).
+	OwnerDraw::FrameLoaded = true;
 }
 
 void TestTable()

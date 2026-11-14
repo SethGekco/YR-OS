@@ -6,7 +6,6 @@
 #include "game/gameoptionsclass.h"
 #include "graphics/surface.h"
 #include "map/mapclass.h"
-#include "pending/seams_surface.h"
 #include "sidebar/sidebarclass.h"
 #include "ui/wwmouseclass.h"
 
@@ -178,7 +177,7 @@ void CCToolTip::DrawText(ToolTipManagerData & from)
 	LTRBStruct const bounds = {x, y, right, bottom};
 	font->SetBounds(&bounds);
 	font->SetColor(static_cast<unsigned short>(color));
-	Seam::BitText_DrawText(&BitText::Instance, font, surface, text, x + 4, y + 2, right - x, bottom - y, 0, 0, 0);
+	BitText::Instance.DrawText(font, surface, text, x + 4, y + 2, right - x, bottom - y, 0, 0, 0); // 0x434CD0
 }
 
 // gamemd 0x479050 CCToolTip::GetToolTipText(unsigned int)
@@ -187,5 +186,5 @@ WideChar const * CCToolTip::GetToolTipText(unsigned id)
 	if (WWMouseClass::Instance->GetRefCount() < 0) { // slot 10
 		return nullptr;
 	}
-	return Seam::DisplayClass_GetToolTip(&DisplayClass::Instance, id); // 0x87F7E8
+	return DisplayClass::Instance.GetToolTip(id); // 0x87F7E8; 0x6D1800
 }

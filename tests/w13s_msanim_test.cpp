@@ -58,9 +58,13 @@
 // VERIFIES 0x5CE2B0
 // VERIFIES 0x5CE300
 //
-// Expected values by hand from the disassembly. MSPCXAnim's two pending
-// callees (0x7B4DA0, 0x630310) answer through handlers; its picture file is
-// an empty stand-in the handler never reads.
+// Expected values by hand from the disassembly. MSPCXAnim's callee
+// Read_PCX_File (0x630310, converted in wave 13b) reads a real picture the
+// test writes (an 8-bit PCX of the size wanted, or a file whose header is
+// not a PCX's); the pictures' deletion is seen by the global operator
+// delete, which this test replaces to note the addresses it watches. The
+// file name is joined by the real Wstring::operator+ (0x7B4DA0, converted
+// in wave 13b).
 #include "bitfont/bitfont.h"
 #include "file/ccfileclass.h"
 #include "graphics/surface.h"
@@ -72,10 +76,40 @@
 #include "shell/msfont.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <new>
 #include <string>
 #include <vector>
+
+// The pictures Read_PCX_File hands out are real surfaces: their deletion
+// is noted here by address (a fixed table, so the noting allocates
+// nothing).
+namespace {
+void * watchedPictures[8] = {};
+int picturesDeleted = 0;
+void Note_Free(void * block)
+{
+	for (void *& watched : watchedPictures) {
+		if (block != nullptr && watched == block) {
+			++picturesDeleted;
+			watched = nullptr;
+		}
+	}
+}
+} // namespace
+
+void operator delete(void * block) noexcept
+{
+	Note_Free(block);
+	std::free(block);
+}
+
+void operator delete(void * block, std::size_t) noexcept
+{
+	Note_Free(block);
+	std::free(block);
+}
 
 namespace {
 
@@ -94,13 +128,24 @@ bool Same(RectangleStruct const & a, int x, int y, int w, int h)
 	return a.X == x && a.Y == y && a.Width == w && a.Height == h;
 }
 
-// A surface of no size that records the copies made onto it and counts the
-// rectangle questions.
+// A surface (of no size unless given one) that records the copies made
+// onto it and counts the rectangle questions and the locks (no pixels).
 struct Recorder : Surface
 {
 	Recorder() : Surface(0, 0) {}
-	void * Lock(int, int) override { return nullptr; }
-	bool Unlock() override { return true; }
+	Recorder(int width, int height) : Surface(width, height) {}
+	void * Lock(int, int) override
+	{
+		++Locks;
+		return nullptr;
+	}
+	bool Unlock() override
+	{
+		++Unlocks;
+		return true;
+	}
+	int Locks = 0;
+	int Unlocks = 0;
 	bool CopyFromPart(RectangleStruct const * toRect, Surface * source, RectangleStruct const * fromRect, bool unknown1,
 		bool unknown2) override
 	{
@@ -465,75 +510,70 @@ void Overlay(ConvertClass * convert)
 	DSurface::Alternate = savedAlternate;
 }
 
-// A picture Read_PCX_File hands out: a recorder of a size that counts its
-// deletions.
-int picturesDeleted = 0;
-
-struct Picture : Recorder
-{
-	Picture(int width, int height) { Width = width; Height = height; }
-	~Picture() override { ++picturesDeleted; }
-};
-
 char const * const PictureName = "w13s_msanim_pic.PCX";
 
-// The two seams of the constructors: the name built from the token and the
-// picture read (its size from `pictureWidth` x `pictureHeight`, none for a
-// width of 0), each call counted.
-struct PcxSeams
-{
-	PcxSeams()
-		: Plus(0x7B4DA0,
-			[this](Wstring const * self, Wstring * result, char const * text) -> Wstring * {
-				++Joins;
-				std::string joined = self->PeekBuffer();
-				joined += text;
-				return new (result) Wstring(joined.c_str());
-			})
-		, Read(0x630310, [this](CCFileClass * file, void * palette, void * buffer, int size) -> Surface * {
-			++Reads;
-			ReadName = file->GetFileName();
-			ReadArgs = palette == nullptr && buffer == nullptr && size == 0;
-			if (PictureWidth == 0) {
-				return nullptr;
-			}
-			return new Picture(PictureWidth, PictureHeight);
-		})
-	{
-	}
-	int Joins = 0;
-	int Reads = 0;
-	std::string ReadName;
-	bool ReadArgs = false;
-	int PictureWidth = 30;
-	int PictureHeight = 20;
-	Pending::Handler Plus;
-	Pending::Handler Read;
-};
-
-void Pcx()
+// The picture file the constructors read (their name shows the real
+// join): an 8-bit, one-plane PCX of `width` x `height` whose every pixel
+// is the literal byte 0x10; a width of 0 writes a header that is not a
+// PCX's, which Read_PCX_File refuses (null).
+void WritePicture(int width, int height)
 {
 	std::FILE * file = std::fopen(PictureName, "wb");
 	if (file == nullptr) {
 		Check("pcx: scratch file", false);
 		return;
 	}
-	std::fputs("pcx", file);
+	unsigned char header[128] = {};
+	if (width > 0) {
+		header[0] = 10; // ZSoft
+		header[1] = 5;  // version
+		header[2] = 1;  // run-length
+		header[3] = 8;  // bits a pixel
+		header[8] = static_cast<unsigned char>(width - 1); // XMax
+		header[10] = static_cast<unsigned char>(height - 1); // YMax
+		header[0x41] = 1; // planes
+		header[0x42] = static_cast<unsigned char>(width); // bytes a line
+	}
+	std::fwrite(header, 1, sizeof(header), file);
+	std::vector<unsigned char> pixels(static_cast<std::size_t>(width > 0 ? width * height : 0), 0x10);
+	if (!pixels.empty()) {
+		std::fwrite(pixels.data(), 1, pixels.size(), file);
+	}
 	std::fclose(file);
+}
+
+// The picture of `anim` is a real surface of `width` x `height`; its
+// deletion is watched.
+bool Picture(MSPCXAnim const & anim, int width, int height)
+{
+	if (anim.Image == nullptr || dynamic_cast<BSurface *>(anim.Image) == nullptr) {
+		return false;
+	}
+	for (void *& watched : watchedPictures) {
+		if (watched == nullptr) {
+			watched = anim.Image;
+			break;
+		}
+	}
+	return anim.Image->GetWidth() == width && anim.Image->GetHeight() == height;
+}
+
+void Pcx()
+{
+	WritePicture(30, 20);
 
 	Surface * const savedAlternate = DSurface::Alternate;
 	Recorder background;
 	background.Width = 100;
 	background.Height = 51;
 	DSurface::Alternate = &background;
-	PcxSeams seams;
 	DynamicVectorClass<MSAnim *> others;
 	Probe probe;
 
 	{
 		// At a position: the token "w13s_msanim_pic" and ".PCX".
 		MSPCXAnim anim(Wstring("w13s_msanim_pic.shp"), &others, Point2D{5, 7}, false);
-		Check("pcx: name built", seams.Joins == 1 && seams.Reads == 1 && seams.ReadName == PictureName && seams.ReadArgs);
+		Check("pcx: name built, the picture read", Picture(anim, 30, 20));
 		Check("pcx: placed", Same(anim.Rect, 5, 7, 30, 20));
 		Check("pcx: background asked", background.Rects == 1);
 		Check("pcx: fields", anim.Background == &background && anim.Others == &others && anim.Image != nullptr
@@ -596,24 +636,24 @@ void Pcx()
 	background.Rects = 0;
 	{
 		MSPCXAnim anim(Wstring("w13s_msanim_pic"), nullptr, true);
-		Check("pcx: centred", Same(anim.Rect, 35, 15, 30, 20) && anim.Keep && background.Rects == 1);
+		Check("pcx: centred", Same(anim.Rect, 35, 15, 30, 20) && anim.Keep && background.Rects == 1 && Picture(anim, 30, 20));
 		// No list of others: the guard.
 		RectangleStruct dirty;
 		Recorder screen;
 		Check("pcx: kept update", !anim.Update(&screen, &dirty) && anim.Shown && Same(dirty, 35, 15, 30, 20));
 	}
 	// A picture larger than the background: the halves round toward zero.
-	seams.PictureHeight = 21;
+	WritePicture(30, 21);
 	background.Width = 0;
 	background.Height = 0;
 	{
 		MSPCXAnim anim(Wstring("w13s_msanim_pic.x.y"), nullptr, false);
-		Check("pcx: centred negative", Same(anim.Rect, -15, -10, 30, 21));
+		Check("pcx: centred negative", Same(anim.Rect, -15, -10, 30, 21) && Picture(anim, 30, 21));
 	}
 	Check("pcx: pictures deleted", picturesDeleted == 3);
 
 	// No picture read: shown at once on the first update, nothing drawn.
-	seams.PictureWidth = 0;
+	WritePicture(0, 0);
 	{
 		MSPCXAnim anim(Wstring("w13s_msanim_pic"), &others, Point2D{1, 1}, false);
 		Check("pcx: no picture", anim.Image == nullptr && Same(anim.Rect, 0, 0, 0, 0));
@@ -623,44 +663,27 @@ void Pcx()
 			&& screen.Copies.empty());
 	}
 
-	// A missing file is not read; a null name is not even joined.
-	int const reads = seams.Reads;
-	int const joins = seams.Joins;
+	// A missing file is not read; neither is a null name.
 	{
 		MSPCXAnim anim(Wstring("w13s_msanim_none.shp"), &others, Point2D{1, 1}, false);
-		Check("pcx: missing file", anim.Image == nullptr && seams.Reads == reads && seams.Joins == joins + 1);
+		Check("pcx: missing file", anim.Image == nullptr);
 	}
 	{
 		MSPCXAnim anim(Wstring(), &others, false);
-		Check("pcx: null name", anim.Image == nullptr && seams.Joins == joins + 1 && anim.Visible);
+		Check("pcx: null name", anim.Image == nullptr && anim.Visible);
 	}
 
 	std::remove(PictureName);
 	DSurface::Alternate = savedAlternate;
 }
 
+// MSBitPrintAnim prints through BitText::DrawText (0x434CD0, real since
+// wave 13b): each print sets the font's bounds, locks the surface (the
+// bounds then cut to it), notes the box's x as the line start (field_20)
+// and unlocks it. The font has no glyphs, so nothing is drawn and the
+// centring flag shows nowhere.
 void BitPrint()
 {
-	struct Call
-	{
-		BitText * Self;
-		BitFont * Font;
-		Surface * Target;
-		std::u16string Text;
-		int X, Y, Width, Height;
-		char Flags;
-		int Unknown9, ColorAdjust;
-		LTRBStruct Bounds;
-	};
-	std::vector<Call> calls;
-	Pending::Handler drawText(0x434CD0,
-		[&](BitText * self, BitFont * font, Surface * surface, WideChar const * text, int x, int y, int width,
-			int height, char flags, int unknown9, int colorAdjust) -> int {
-			calls.push_back(Call{self, font, surface, text, x, y, width, height, flags, unknown9, colorAdjust,
-				font->Bounds});
-			return 0;
-		});
-
 	BitFont * const savedFont = BitFont::Instance;
 	BitFont::Instance = nullptr;
 	WideWstring const text(u"Hello");
@@ -674,44 +697,39 @@ void BitPrint()
 	Check("bitprint: not done", !anim.IsDone());
 
 	// No font: nothing printed, the box still dirty, finished.
-	Recorder screen;
+	Recorder screen(800, 600);
 	RectangleStruct dirty{1, 1, 1, 1};
 	Check("bitprint: update without font", anim.Update(&screen, &dirty) && Same(dirty, 10, 20, 30, 40)
-		&& calls.empty());
+		&& screen.Locks == 0);
 	anim.Draw(&screen, nullptr);
-	Check("bitprint: draw without font", calls.empty());
+	Check("bitprint: draw without font", screen.Locks == 0);
 
 	// With a font: the bounds are the box's last pixels, the text drawn
-	// in the box; hidden makes no difference.
+	// at the box's x; hidden makes no difference.
 	BitFont font;
 	BitFont::Instance = &font;
 	anim.Visible = false;
 	dirty = RectangleStruct{1, 1, 1, 1};
-	Check("bitprint: update", anim.Update(&screen, &dirty) && Same(dirty, 10, 20, 30, 40) && calls.size() == 1);
-	if (calls.size() == 1) {
-		Call const & call = calls[0];
-		Check("bitprint: update call", call.Self == &BitText::Instance && call.Font == &font && call.Target == &screen
-			&& call.Text == u"Hello" && call.X == 10 && call.Y == 20 && call.Width == 30 && call.Height == 40
-			&& call.Flags == 1 && call.Unknown9 == 0 && call.ColorAdjust == 0);
-		Check("bitprint: update bounds", call.Bounds.Left == 10 && call.Bounds.Top == 20 && call.Bounds.Right == 39
-			&& call.Bounds.Bottom == 59);
-	}
+	Check("bitprint: update", anim.Update(&screen, &dirty) && Same(dirty, 10, 20, 30, 40) && screen.Locks == 1
+		&& screen.Unlocks == 1);
+	Check("bitprint: update text", font.field_20 == 10 && font.pGraphBuffer == nullptr);
+	Check("bitprint: update bounds", font.Bounds.Left == 10 && font.Bounds.Top == 20 && font.Bounds.Right == 39
+		&& font.Bounds.Bottom == 59);
 	// Draw: the bounds from the clip, the text still in the box.
 	RectangleStruct const clip{0, 5, 3, 2};
+	font.field_20 = 0;
 	anim.Draw(&screen, &clip);
+	Check("bitprint: draw clip", font.Bounds.Left == 0 && font.Bounds.Top == 5 && font.Bounds.Right == 2
+		&& font.Bounds.Bottom == 6 && font.field_20 == 10);
 	anim.Draw(&screen, nullptr);
-	Check("bitprint: draws", calls.size() == 3);
-	if (calls.size() == 3) {
-		Check("bitprint: draw clip", calls[1].Bounds.Left == 0 && calls[1].Bounds.Top == 5 && calls[1].Bounds.Right == 2
-			&& calls[1].Bounds.Bottom == 6 && calls[1].X == 10 && calls[1].Width == 30);
-		Check("bitprint: draw box", calls[2].Bounds.Left == 10 && calls[2].Bounds.Bottom == 59);
-	}
+	Check("bitprint: draws", screen.Locks == 3 && screen.Unlocks == 3);
+	Check("bitprint: draw box", font.Bounds.Left == 10 && font.Bounds.Bottom == 59);
 	// Kept: never finished, done.
 	anim.SetKeep(true);
 	Check("bitprint: kept", !anim.Update(&screen, &dirty) && anim.IsDone() && anim.Keep);
 	MSBitPrintAnim plain(text, box, false);
 	plain.Update(&screen, &dirty);
-	Check("bitprint: not centred", calls.size() == 5 && calls[4].Flags == 0);
+	Check("bitprint: not centred", screen.Locks == 5);
 	MSAnim * const heap = new MSBitPrintAnim(text, box, false);
 	delete heap;
 	BitFont::Instance = savedFont;

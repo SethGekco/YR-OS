@@ -15,7 +15,6 @@
 #include "game/globals.h"
 #include "housetype/housetypeclass.h"
 #include "runtime/math.h"
-#include "runtime/pending.h"
 #include "runtime/randomizer.h"
 #include "scenario/scenarioclass.h"
 #include "spawn/spawnmanagerclass.h"
@@ -148,10 +147,10 @@ void TestLandingSpot(Things & t)
 	std::vector<AbstractClass *> asked;
 	AbstractClass * refused = nullptr; // the one cell the zone question refuses (all when null)
 	bool refuseAll = false;
-	Pending::Handler zone(0x4DDC60, [&](FootClass *, AbstractClass * cell) {
+	jet.LandZone = [&](AbstractClass * cell) {
 		asked.push_back(cell);
 		return !refuseAll && cell != refused;
-	});
+	};
 	CellClass * const target = &world->At(7, 7);
 	Check("spot: none for none", jet.Good_Landing_Spot(nullptr) == nullptr && asked.empty());
 	// Room to land and free: the target.
@@ -195,6 +194,7 @@ void TestLandingSpot(Things & t)
 	refused = target;
 	AbstractClass * const other = jet.Good_Landing_Spot(target);
 	Check("spot refused: another cell", other != target && other != nullptr && asked.size() == 3);
+	jet.LandZone = nullptr;
 }
 
 struct Stream : ByteStream

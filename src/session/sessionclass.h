@@ -75,6 +75,18 @@ public:
 	// pair. Named by behavior.
 	void SetColor(int color, bool random);
 
+	// (?) The side SetSide chose: idxSide, or -2 while its mark idxSide2
+	// is -2 (random). Named by behavior.
+	int GetChosenSide() const;
+
+	// (?) The colour SetColor chose: PlayerColor, or -2 while its mark
+	// unknown_160 is -2 (random). Named by behavior.
+	int GetChosenColor() const;
+
+	// (?) Whether the scenario file is the random map's, "RandMap.Sed"
+	// (case-insensitive). Named by behavior.
+	bool IsRandomMap() const;
+
 	// The one session.
 	static SessionClass Instance; // 0xA8B238
 
@@ -108,6 +120,8 @@ public:
 
 	int GameMode;                 // +0x00    a GameMode value; 0 is Campaign, which the house functions test
 	MPGameModeClass * MPGameMode; // +0x04    the multiplayer game mode being played, null without one
+	int unknown_08 = 0;           // +0x08
+	int unknown_0C = 0;           // +0x0C    (?) the owner-drawn match dialog's back button says WOL:WDTMatchBack at 3
 	GameOptionsType Config;       // +0x18
 	int PlayerColor = 0;          // +0x15C
 	int unknown_160 = 0;          // +0x160  the colour's mark (Color2 copied)
@@ -121,6 +135,7 @@ public:
 	// (0x52BA60) copies RulesClass::Players ([Maximums]) into it, and
 	// MPGameModeClass::CreateMPTeams makes one team per player.
 	int MPlayerMax = 0;           // +0x310  0xA8B548
+	char ScenarioFilename[0x202] = {}; // +0x6A8  0xA8B8E0 (YRpp)
 	// (?) Whether a new chat line types itself out in a LAN game
 	// (GameMode 3) and in an Internet game (4): two bytes YRpp does not
 	// name (inside its unknown_8AA), read by MessageListClass::AddMessage.

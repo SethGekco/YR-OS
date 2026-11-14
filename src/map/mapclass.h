@@ -963,6 +963,51 @@ public:
 		MovementZone movementZone, bool alt, int spaceSizeX, int spaceSizeY, bool disallowOverlay, bool sameLevel,
 		bool requireBurrowable, bool allowBridge, CellStruct const & closeTo, bool southEastOnly, bool buildable) const;
 
+	// A cell on the edge of the map, just outside the usable area, from
+	// which something moving as `speedType` can come in or go out (YRpp's
+	// name; map/mapsearch.cpp). Edges are numbered as HouseClass's (0
+	// north, 1 east, 2 south, 3 west; -1 reads as 0). The cell to start
+	// from is `current`, else `fallback` (the zero cell 0x8A03F8 counts as
+	// none). With `validate` and a start, the start's zone for
+	// `movementZone` (GetMovementZoneType, bridge) is the zone the inner
+	// cell must be in.
+	//   With no start the edge is the one asked for, and the walk starts
+	//   at a random place along it (the scenario's generator: 1 .. the
+	//   edge's length, less one; the west edge draws 0 .. 2 x Height, so
+	//   it may start one before the first row).
+	//   With a start, the edge asked for is ignored: the start's position
+	//   in the visible area's diamond coordinates (GetVisibleCoordsFromCell,
+	//   already relative to VisibleRect) is measured again against
+	//   VisibleRect (VisibleRect.X and twice VisibleRect.Y are taken off
+	//   once more: quirk kept); when it is nearer a side (twice the column
+	//   distance under the row distance) the west edge (column -1) or the
+	//   east edge (column Width) is used, else the north edge (row -1) or
+	//   the south edge, and the walk starts level with the start.
+	// West, east and north are walked along their whole length, wrapping,
+	// and the first edge cell outside the usable area (IsWithinUsableArea
+	// with the level check) whose neighbour one step inward passes
+	// IsEdgeCellClear is the answer. The south edge collects, for each
+	// column, the first of 15 rows from 2 x Height down that passes (the
+	// start cell itself standing for the inner cell), in a
+	// DynamicVectorClass<CellStruct>; with no start one of them at random,
+	// else the nearest to the start (Math::sqrt, truncated to a short; the
+	// first of equal ones). When nothing is found the answer is the cell
+	// at visible coordinates (1, Width / 2) (GetCellFromVisibleCoords),
+	// except on the south edge, which answers the zero cell. Writes the
+	// cell to `result` and returns it.
+	CellStruct * PickCellOnEdge(CellStruct * result, int edge, CellStruct const & current, CellStruct const & fallback,
+		int speedType, bool validate, MovementZone movementZone) const;
+
+	// (?) PickCellOnEdge's test of an edge cell and the cell inside it:
+	// any pair for a Winged object (speed type 4); otherwise the edge cell
+	// is clear for `speedType` (CellClass::IsClearToMove, infantry and
+	// vehicles ignored, any zone, movement zone 0, any level, bridges
+	// counted), the inner cell likewise in zone `zone` for `movementZone`,
+	// and neither has a techno in it (CellClass::FindTechnoNearestTo the
+	// corner, off the bridge). Named by behavior.
+	bool IsEdgeCellClear(CellStruct const & edge, CellStruct const & inner, int speedType, int zone,
+		MovementZone movementZone) const;
+
 	// ---- Low bridges (map/mapbridges.cpp) ----
 	//
 	// A low bridge is three cells wide and made of overlays: the wood kind

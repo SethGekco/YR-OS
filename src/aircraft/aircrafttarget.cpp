@@ -19,20 +19,6 @@
 
 namespace {
 
-// [General] AttackingAircraftSightRange (RulesClass +0x18, 5 by the
-// constructor 0x665650, read at 0x66D530). MERGE: RulesClass does not
-// declare it yet; until it does the constructor's 5 is used.
-template<class Rules>
-int AttackingAircraftSightRangeOf(Rules const * rules)
-{
-	if constexpr (requires { rules->AttackingAircraftSightRange; }) {
-		return rules->AttackingAircraftSightRange;
-	} else {
-		(void)rules;
-		return 5;
-	}
-}
-
 // A 16-bit direction in radians: sign-extended, less 0x3FFF, times the
 // double at 0x7E2810 (-2 pi / 65536, a hair short).
 double RadiansOf(unsigned short raw)
@@ -247,7 +233,7 @@ BulletClass * AircraftClass::Fire(AbstractClass * target, int weaponIndex)
 				shrouded = MapClass::Instance.IsLocationShrouded(*target->GetCoords(&there)); // slot 18
 			}
 			if (shrouded) {
-				int const sight = AttackingAircraftSightRangeOf(RulesClass::Instance); // 0x8871E0 +0x18
+				int const sight = RulesClass::Instance->AttackingAircraftSightRange; // 0x8871E0 +0x18
 				CoordStruct const first = Location;
 				MapClass::Instance.RevealArea2(&first, sight, Owner, false, false, false, true, false); // 0x5678E0
 				CoordStruct const second = Location;
