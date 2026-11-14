@@ -6,6 +6,7 @@
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 #include "platform/com.h"
+#include "runtime/pending.h"
 #include "scenario/scenarioclass.h"
 #include "sidebar/sidebarclass.h"
 #include "tactical/tacticalclass.h"
@@ -721,6 +722,12 @@ long DisplayClass::Load(IStream * stream)
 		result = layer.Load(stream); // 0x551B90
 	}
 	return result;
+}
+
+// pending 0x5BE6D0 MouseClass::Save(IStream *)
+long DisplayClass::Save_Mouse(IStream * stream)
+{
+	return Pending::Call<long>(0x5BE6D0, this, stream);
 }
 
 // gamemd 0x4AE720 DisplayClass::Save(IStream *)

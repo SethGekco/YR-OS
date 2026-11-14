@@ -352,6 +352,11 @@ public:
 	// 0xB0B328).
 	void InitGUI();
 
+	// Slot 8 (+0x20) of the map object's vtable (YRpp: GScreenClass::
+	// Init_IO), the sidebar layer's override at 0x6A5310: not converted
+	// yet, a seam. TabClass::Init_IO calls it first.
+	void Init_IO();
+
 	// (?) The sidebar's layout for the player's side (ScenarioClass::
 	// PlayerSideIndex): the repair toggle's row 8 pixels below the
 	// sidebar's top (7 for the other sides), the tabs' row 31 (32)
@@ -714,6 +719,23 @@ public:
 	// `this`. Named by behavior.
 	void LayoutCommandButtons();
 
+	// Slot 8 (+0x20) of the map object's vtable (YRpp: GScreenClass::
+	// Init_IO, TabClass's override): the sidebar layer's (SidebarClass::
+	// Init_IO); then, outside Armageddon mode and once the command bar's
+	// art is loaded (IsArtLoaded), the command bar is laid out
+	// (LayoutCommandButtons) and its two thumb buttons set up: the open
+	// one (0xB0CCB0) id 0xF0 at unknown_B0FC60's corner, the closed one
+	// (0xB0CC40) id 0xF1 at unknown_B0FC64's, each with SIDEBAR_PAL as its
+	// drawer, IsOn and ToggleType cleared, Flags 5 and unknown_B0FA90 as
+	// its shape (GadgetClass::SetPosition and ShapeButtonClass::SetShape
+	// called directly, the size the shape's). Game::ChangeVideoMode calls
+	// it after the view is resized.
+	void Init_IO();
+
+	// (?) Whether the command bar's art is loaded (unknown_B0FC0C). Named
+	// by behavior.
+	static bool IsArtLoaded();
+
 	// (?) The command bar's "Button%02d.SHP" shapes (0xB0C148, 25 of
 	// them) and where its buttons go: the row's Y (0xB0CC24) and the step
 	// from one slot to the next (0xB0CC38). The art loader 0x6D02B0 (not
@@ -751,6 +773,7 @@ public:
 	static RectangleStruct * unknown_B0FC68;          // 0xB0FC68
 	static RectangleStruct * unknown_B0FC6C;          // 0xB0FC6C
 	static int unknown_B0F9E4;                        // 0xB0F9E4
+	static bool unknown_B0FC0C;                       // 0xB0FC0C  set once the art is loaded (0x72F350, 0x72F540)
 	static ColorStruct unknown_B0FA1C;                // 0xB0FA1C  the counter's text colour
 
 	// (?) Draw's memory of the command bar: the mouse's last place (a

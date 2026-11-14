@@ -458,6 +458,10 @@ void TestWindowed()
 		&& stage.Updated[0] == &WindowC && stage.Updated[1] == &WindowB && stage.Updated[2] == &WindowA
 		&& stage.UpdatedSizes[0].Width == 800 && stage.UpdatedSizes[0].Height == 600
 		&& stage.UpdatedSizes[2].Width == 800 && stage.UpdatedSizes[2].Height == 600);
+	Check("windowed: each dialog moved to the origin at the new size, not repainted", stage.DialogMoves.size() == 3
+		&& Is(stage.DialogMoves[0], 0, 0, 1024, 600) && Is(stage.DialogMoves[2], 0, 0, 1024, 600)
+		&& stage.DialogRepaints == 0 && OwnerDraw::PositionedDialog == &WindowA
+		&& stage.UpdateProcs[1] == &OwnerDraw::UpdateControlPositionProc);
 	Check("windowed: the pictures freed", Nodes[0].Value.CacheSurface == nullptr
 		&& Nodes[2].Value.CacheSurface == nullptr && OwnerDraw::CacheSurfaceCount == 0);
 	SetStack({});

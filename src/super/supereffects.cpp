@@ -21,6 +21,7 @@
 #include "map/mapclass.h"
 #include "messagelist/messagelistclass.h"
 #include "pending/seams_middle.h"
+#include "platform/com.h"
 #include "radar/radareventclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -30,6 +31,7 @@
 #include "scenario/scenarioclass.h"
 #include "tactical/tacticalclass.h"
 #include "text/stringtable.h"
+#include "trigger/triggerimage.h"
 #include "types/objecttypeclass.h"
 
 // All of these globals start zeroed in the executable.
@@ -940,4 +942,70 @@ void ChronoScreenEffect::Update()
 	default:
 		return;
 	}
+}
+
+namespace {
+
+// LightningStorm::Save's writes: `size` bytes of `value`; true when it went.
+bool Write_Value(IStream * stream, void const * value, unsigned long size)
+{
+	return static_cast<int>(stream->Write(value, size, nullptr)) >= 0;
+}
+
+bool Write_Cell(IStream * stream, CellStruct const & cell)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put16(bytes, 0, static_cast<unsigned short>(cell.X));
+	TriggerImage::Put16(bytes, 2, static_cast<unsigned short>(cell.Y));
+	return Write_Value(stream, bytes, 4);
+}
+
+bool Write_Pointer(IStream * stream, void const * pointer)
+{
+	unsigned char bytes[4];
+	TriggerImage::Put32(bytes, 0, TriggerImage::IdOf(pointer));
+	return Write_Value(stream, bytes, 4);
+}
+
+// The count (the loop runs to the count written), then each entry's id.
+bool Write_Animations(IStream * stream, DynamicVectorClass<AnimClass const *> const & list)
+{
+	int const count = list.Count;
+	if (!Write_Value(stream, &count, 4)) {
+		return false;
+	}
+	for (int i = 0; i < count; ++i) {
+		if (!Write_Pointer(stream, list.Items[i])) {
+			return false;
+		}
+	}
+	return true;
+}
+
+} // namespace
+
+// gamemd 0x539890 LightningStorm::Save(IStream *) (?)
+void LightningStorm::Save(IStream * stream)
+{
+	unsigned char const active = Active ? 1 : 0;
+	unsigned char const timeToEnd = TimeToEnd ? 1 : 0;
+	if (!Write_Value(stream, &active, 1)                          // 0xA9FAB4
+		|| !Write_Value(stream, &StartTime, 4)                    // 0x827FC0
+		|| !Write_Value(stream, &Duration, 4)                     // 0x827FC4
+		|| !Write_Value(stream, &Deferment, 4)                    // 0xA9FAB8
+		|| !Write_Value(stream, &timeToEnd, 1)                    // 0xA9FAD0
+		|| !Write_Value(stream, &NukeFlash::StartTime, 4)         // 0x827FC8
+		|| !Write_Value(stream, &NukeFlash::Duration, 4)          // 0x827FCC
+		|| !Write_Value(stream, &NukeFlash::Status, 4)            // 0xA9FABC
+		|| !Write_Value(stream, &PsyDom::Status, 4)               // 0xA9FAC0
+		|| !Write_Pointer(stream, PsyDom::Anim)                   // 0xA9FAC4
+		|| !Write_Cell(stream, Coords)                            // 0xA9F9CC
+		|| !Write_Cell(stream, PsyDom::Coords)                    // 0xA9FA48
+		|| !Write_Pointer(stream, Owner)                          // 0xA9FACC
+		|| !Write_Pointer(stream, PsyDom::Owner)                  // 0xA9FAC8
+		|| !Write_Animations(stream, CloudsManifesting)           // 0xA9FA60
+		|| !Write_Animations(stream, CloudsPresent)) {            // 0xA9F9D0
+		return;
+	}
+	Write_Animations(stream, BoltsPresent); // 0xA9FA18
 }

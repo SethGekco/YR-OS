@@ -96,6 +96,7 @@ struct VQAHandle
 	int Unknown24 = 0;            // +0x24
 	int Unknown28 = 0;            // +0x28
 	int Unknown2C = 0;            // +0x2C
+	int MemoryUsed = 0;           // +0x30  (?) the bytes taken through the memory handler (MakeDrawBuffer adds its buffer's)
 	int Unknown38 = 0;            // +0x38
 	VQAConfig Config;             // +0x40  the configuration it was opened with
 	unsigned short HeaderFrames = 0; // +0xEC  the file header's frame count
@@ -118,7 +119,10 @@ struct VQAHandle
 	int Unknown140 = 0;           // +0x140
 	int Unknown144 = 0;           // +0x144
 	unsigned TimeBase = 0;        // +0x148  added to the clock (VQA::GetTime)
-	unsigned Flags = 0;           // +0x150  0x10 a draw buffer is set, 0x80 (?) playing
+	unsigned Flags = 0;           // +0x150  0x10 a draw buffer is set, 0x20 the library made it (MakeDrawBuffer), 0x80 (?) playing
+	void * OwnBuffer = nullptr;   // +0x158  (?) the draw buffer MakeDrawBuffer made
+	unsigned OwnWidth = 0;        // +0x15C  (?) its width
+	unsigned OwnHeight = 0;       // +0x160  (?) and height
 	void * DrawBuffer = nullptr;  // +0x1A8
 	unsigned DrawWidth = 0;       // +0x1AC
 	unsigned DrawHeight = 0;      // +0x1B0
@@ -130,7 +134,10 @@ struct VQAHandle
 	int Unknown70C = 0;           // +0x70C
 	int Unknown710 = 0;           // +0x710
 	unsigned short MarkerCount = 0; // +0x714
+	unsigned short MarkerFlags = 0; // +0x716  (?) bits 0 and 1: the markers start key frames (IsMarkerStart)
 	VQAMarker * Markers = nullptr;  // +0x71C
+	unsigned short GroupCount = 0;     // +0x758  (?) how many frame groups GroupStarts lists
+	unsigned short * GroupStarts = nullptr; // +0x760  (?) each group's first frame, ascending
 	unsigned * FrameOffsets = nullptr; // +0x764  each frame's place in the file, in words (low 28 bits)
 	VQADrawer Drawer1 = nullptr;  // +0x784
 	VQADrawer Drawer2 = nullptr;  // +0x788
@@ -204,6 +211,48 @@ unsigned GetTime(VQAHandle * handle);
 // (?) The same as GetTime, a second copy that reads TimerRate before
 // asking the timer (VQAClass::Play and AdvanceFrame call this one).
 unsigned GetPlayTime(VQAHandle * handle);
+
+// (?) The memory handler a configuration without one gets (VQA::Open puts
+// it at +0x04 of the handle's copy): command 2 is malloc(size), 3
+// free(block) (null), 4 and 5 (lock and unlock) answer `block`, 6 stores
+// -1 (no limit) in the int at `block`; anything else, and 6, answers
+// null. The handle is not used. Named by behavior.
+void * DefaultMemoryHandler(VQAHandle * handle, int command, void * block, int size);
+
+// (?) The FINF chunk of `size` bytes (in EDX; the handle in ECX): with a
+// frame table (FrameOffsets) it is read there ((size + 1) & ~1 bytes,
+// stream command 5), else skipped (command 7 from the current place,
+// whence 1). -1; -4 when the read failed, -6 when the skip did. Named by
+// behavior.
+int ReadFrameInfo(VQAHandle * handle, int size);
+
+// (?) Whether `frame` (in EDX) starts a marker's frames: frame 0 always;
+// another only with markers whose flags (MarkerFlags bits 0 and 1) say
+// so, when one of them starts there. 1 or 0. Named by behavior.
+int IsMarkerStart(VQAHandle const * handle, int frame);
+
+// (?) The group of frames `frame` (in EDX) lies in (GroupStarts: the first
+// group whose start is at or before it and whose successor starts after
+// it; the last group when none): `*first` (when given) its first frame,
+// `*last` (when given) the frame before the next group's start, or Frames
+// for the last group. Named by behavior.
+//
+// Changed: with no groups at all the executable reads the word before
+// the table (group -1); nothing is stored here.
+void FrameGroup(VQAHandle const * handle, int frame, int * first, int * last);
+
+// (?) Prepares the draw buffer before play (VQA::Play): its size is the
+// configuration's (+0x20, +0x24) when both are set (not -1), else the
+// image's (plus the header's place with DrawFlags 0x8). The
+// configuration's buffer (+0x1C) is taken when there is one; without one,
+// DrawFlags 0x1 has the library make it (memory handler command 2,
+// width x height bytes, twice that for 16-bit colour modes 1 and 4;
+// counted in MemoryUsed, locked (command 4) and zero-filled, kept as
+// OwnBuffer with its size, Flags 0x20), and without that flag the answer
+// is -9. VQA::SetDrawBuffer then gets the buffer, the size and the
+// configuration's place (+0x28, +0x2C); Flags 0x10. -1; -8 when the
+// buffer cannot be had. Named by behavior.
+int MakeDrawBuffer(VQAHandle * handle);
 
 // Not converted (pending seams, runtime/pending.h): opening (the handle
 // is allocated through the configuration's memory handler, the file read

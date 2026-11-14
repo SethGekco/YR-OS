@@ -9,7 +9,6 @@
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
 #include "house/houseclass.h"
-#include "pending/seams_lower.h"
 #include "particle/particlesystemclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"

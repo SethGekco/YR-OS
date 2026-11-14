@@ -10,7 +10,6 @@
 #include "game/globals.h"
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
-#include "pending/seams_middle.h"
 #include "platform/bink.h"
 #include "platform/com.h"
 #include "platform/file.h"
@@ -27,19 +26,14 @@ float BinkPlayer::LastVolume = 0.0f; // 0x89C490
 
 namespace {
 
-MovieSubtitlesFields const * Fields(MovieSubtitles const * subtitles)
-{
-	return reinterpret_cast<MovieSubtitlesFields const *>(subtitles);
-}
-
 // The subtitles freed (0x6C9AE0) and their object deleted (0x7C8B3D: the
-// 0x34 bytes MovieSubtitles_Load took with operator new; the object has
+// 0x34 bytes MovieSubtitles::Load took with operator new; the object has
 // no destructor of its own to run).
 void FreeSubtitles(MovieSubtitles *& subtitles)
 {
 	if (subtitles != nullptr) {
-		Seam::MovieSubtitles_Free(subtitles); // 0x6C9AE0
-		::operator delete(static_cast<void *>(subtitles)); // 0x7C8B3D
+		subtitles->Free(); // 0x6C9AE0
+		delete subtitles;  // 0x7C8B3D
 		subtitles = nullptr;
 	}
 }
@@ -163,7 +157,7 @@ bool BinkPlayer::Open(char const * name)
 		// BinkOpenDirectSound's address (the import at 0x7E1594) and the
 		// DirectSound object (0x40A7A0).
 		Platform::Bink_Set_Sound_System(&Platform::Bink_Open_Direct_Sound,
-			reinterpret_cast<unsigned long>(Seam::Audio_DirectSound())); // 0x7E1590
+			reinterpret_cast<unsigned long>(Audio::DirectSound())); // 0x7E1590
 	}
 
 	bool loose;
@@ -201,14 +195,14 @@ bool BinkPlayer::Open(char const * name)
 	// FrameTime is 0 here.
 	unsigned const perSecond = Movie->FrameRateDiv != 0 ? Movie->FrameRate / Movie->FrameRateDiv : 0;
 	FrameTime = perSecond != 0 ? 60 / perSecond : 0; // +0x24
-	Subtitles = Seam::MovieSubtitles_Load(name); // 0x6C99D0
+	Subtitles = MovieSubtitles::Load(name); // 0x6C99D0
 
 	int const width = static_cast<int>(Movie->Width);
 	int const height = static_cast<int>(Movie->Height);
 	int x = 0;
 	int y = 0;
 	if (Target == nullptr) {
-		if (Subtitles != nullptr && Fields(Subtitles)->Lines != nullptr) {
+		if (Subtitles != nullptr && Subtitles->Lines != nullptr) {
 			// With lines to show: centred on Hidden (the subtitles are
 			// drawn over the frames there).
 			Target = DSurface::Hidden; // 0x88730C
@@ -260,11 +254,11 @@ unsigned BinkPlayer::FrameMilliseconds() const
 	return perSecond != 0 ? 1000 / perSecond : 0;
 }
 
-// gamemd 0x432C10 BinkPlayer::SetSubtitleCallback(void *) (?)
-void BinkPlayer::SetSubtitleCallback(void * callback)
+// gamemd 0x432C10 BinkPlayer::SetSubtitleCallback(SubtitleCallback) (?)
+void BinkPlayer::SetSubtitleCallback(SubtitleCallback callback)
 {
 	if (Subtitles != nullptr) {
-		Seam::MovieSubtitles_SetCallback(Subtitles, callback); // 0x6C9D30
+		Subtitles->SetCallback(callback); // 0x6C9D30
 	}
 }
 
@@ -357,7 +351,7 @@ bool BinkPlayer::DrawFrame(Surface * surface, int x, int y)
 		bool whole = false;
 		FrameDue = false;
 		if (Subtitles != nullptr) {
-			whole = Seam::MovieSubtitles_Update(Subtitles, Movie->FrameNum * FrameTime); // 0x6C9C60
+			whole = Subtitles->Update(Movie->FrameNum * FrameTime); // 0x6C9C60
 			if (whole) {
 				EraseSubtitles(surface);
 			}
@@ -441,7 +435,7 @@ void BinkPlayer::DrawSubtitles(Surface * surface)
 	if (Subtitles == nullptr) {
 		return;
 	}
-	MovieSubtitlesFields const & fields = *Fields(Subtitles);
+	MovieSubtitles const & fields = *Subtitles;
 	if (fields.Lines == nullptr || fields.Drawn.Width <= 0 || fields.Drawn.Height <= 0) {
 		return;
 	}
@@ -458,7 +452,7 @@ void BinkPlayer::EraseSubtitles(Surface * surface)
 	if (Subtitles == nullptr) {
 		return;
 	}
-	MovieSubtitlesFields const & fields = *Fields(Subtitles);
+	MovieSubtitles const & fields = *Subtitles;
 	if (fields.Lines == nullptr || fields.Previous.Width <= 0 || fields.Previous.Height <= 0) {
 		return;
 	}

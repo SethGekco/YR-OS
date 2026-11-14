@@ -77,6 +77,13 @@ class LocomotionClass;
 // takes every object for a locomotor.
 long Platform_OleSaveToStream(LocomotionClass * object, IStream * stream);
 
+// The same for a game object (the IPersistStream an AbstractClass answers
+// for itself): its GetClassID's 16 bytes, then its Save(stream, TRUE). The
+// saved game's object writer (Game::Save_All) passes every object through
+// it.
+class AbstractClass;
+long Platform_OleSaveToStream(AbstractClass * object, IStream * stream);
+
 // RegisterActiveObject (OLEAUT32 ordinal 33, 0x7E1370) and
 // RevokeActiveObject (ordinal 34, 0x7E1384): the running-object table of
 // this process. Register answers 0 (S_OK) with a fresh number in

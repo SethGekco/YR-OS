@@ -2,6 +2,9 @@
 
 #include "core/basicstructures.h"
 
+class CCINIClass;
+struct IStream;
+
 // One theme (a [Themes] entry of thememd.ini), 0x290 bytes. Names from YRpp's
 // ThemeClass.h (ThemeControl).
 struct ThemeControl
@@ -15,6 +18,14 @@ struct ThemeControl
 	bool Repeat;           // +0x289
 	bool Exists;           // +0x28A
 	int Side;              // +0x28C
+
+	// (?) Reads the theme's own section of `ini` (the section named by
+	// ID): false when there is none. Sound (its leading '$' and '#'
+	// characters dropped), Scenario, Normal, Repeat and Side (by side
+	// name), each keeping its value as the default; a Normal theme also
+	// gets its UIName from the string table through the key "Name". The
+	// INI's section cache is reset first. Named by behavior.
+	bool ReadINI(CCINIClass & ini);
 };
 static_assert(sizeof(ThemeControl) == 0x290);
 
@@ -102,6 +113,78 @@ public:
 	// current and last theme become -1.
 	void Suspend();
 
+	// (?) Whether the stream plays (AudioStream::IsPlaying): false without
+	// one. A fade that had been asked for (IsFading) and has finished halts
+	// the stream first. Named by behavior.
+	bool IsPlaying();
+
+	// (?) Lets the stream fade out when there is one; IsFading is set
+	// either way. Named by behavior.
+	void FadeOut();
+
+	// (?) Volume becomes `volume`, held to at most 0xFF (no lower bound).
+	// Named by behavior.
+	void SetVolume(int volume);
+
+	// Starts the next theme when the music is due one (YRpp): nothing
+	// without a sound device, with the music switched off, without music
+	// files or with no Volume. A stream that plays (after a finished fade
+	// is halted, as IsPlaying does) is left alone. Otherwise a queued
+	// theme other than -1 and -3 is played while no scenario is being set
+	// up (Unsorted::ScenarioInit 0): -2 first becomes GetRandomIndex of
+	// the last theme. The queue becomes -2 (any theme) after that.
+	void AI();
+
+	// Plays theme `index` (YRpp) and answers CurrentTheme. Nothing without
+	// music files, a sound device or with the music off; nothing either
+	// when the stream already plays that theme (LastTheme `index`; a
+	// finished fade halts the stream first, as IsPlaying does). Otherwise
+	// the music is stopped (Stop(false), inlined) and IsFading cleared;
+	// -1 and -3 end there. A negative index (-2) or no Volume only queues
+	// the index. Otherwise the index becomes LastTheme; with a stream and
+	// the disc at hand (a CD number that is not negative: 0 when the game
+	// runs without CDs, else Seam::Media_CurrentCDNumber(0)) the stream
+	// plays the theme's file (its Sound with ".WAV", formatted into
+	// FilenameBuffer; for an index past the list the empty name) and the
+	// index becomes CurrentTheme. Without a stream, or without the disc,
+	// CurrentTheme becomes -1, and without the disc but with a stream and
+	// nothing queued the index is queued on Instance (Queue, inlined). A
+	// theme that repeats (IsScoreRepeat or its Repeat) is queued again.
+	//
+	// Changed: the theme's Repeat is read for an index past the list
+	// (out of bounds); such an index counts as not repeating here.
+	int Play(int index);
+
+	// (?) Deletes every theme (the first one each time, the rest moved
+	// down; the list's storage is kept) and, with a stream, fades it out,
+	// waits for the fade (AudioStream::WaitForFade), halts it and destroys
+	// it. Named by behavior.
+	void Clear();
+
+	// (?) Reads the [Themes] list of `ini`: each entry's value is a theme
+	// ID (up to 31 characters); an ID already in the list (compared
+	// without case) is that theme again, any other a new theme (Normal,
+	// Side -1, the rest empty; added to the list, which grows by its
+	// increment when full) with that ID. Each is then read from its own
+	// section (ThemeControl::ReadINI). With a sound device the stream is
+	// made on it (AudioStream::Create, 20,000 ticks), named "Music Stream"
+	// and given the level sets at 0x87E744 and 0x87E754. Named by behavior.
+	//
+	// Changed: a theme the full list cannot take is still read, then
+	// leaked in the executable; it is deleted here.
+	void Init(CCINIClass & ini);
+
+	// (?) Writes LastTheme, then (when that worked) QueuedTheme, 4 bytes
+	// each: the last write's HRESULT. Named by behavior.
+	long Save(IStream * stream);
+
+	// (?) Reads the last and the queued theme (4 bytes each; the first
+	// failing read's HRESULT ends it) and, with in-game music on
+	// (GameOptionsClass::Instance.InGameMusic), has Instance play the last
+	// one and queue the other (Queue, inlined). The last read's HRESULT.
+	// Named by behavior.
+	static long Load(IStream * stream);
+
 	// The music player (YRpp: ThemeClass::Instance).
 	static ThemeClass Instance; // 0xA83D10
 
@@ -123,4 +206,11 @@ public:
 	int QueuedTheme = 0;           // +0x08 the next theme to be played
 	bool IsFading = false;         // +0x11 a fade-out of the stream has been asked for
 	AudioStream * Stream = nullptr; // +0x2C
+	int Volume = 0;                // +0x0C (YRpp)
+	// (The rest of the embedded DynamicVectorClass<ThemeControl *> at
+	// +0x14, which Init grows; the constructor 0x720960 sets the
+	// increment to 10.)
+	int Themes_Capacity = 0;            // +0x1C VectorClass::Capacity
+	bool Themes_IsAllocated = false;    // +0x21 VectorClass::IsAllocated
+	int Themes_CapacityIncrement = 10;  // +0x28 DynamicVectorClass::CapacityIncrement
 };

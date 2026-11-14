@@ -1,11 +1,22 @@
 #include "beacon/beaconmanagerclass.h"
 
+#include "audio/vocclass.h"
+#include "audio/voxclass.h"
 #include "beacon/beaconclass.h"
+#include "house/houseclass.h"
+#include "ipx/ipxmanagerclass.h"
 #include "map/mapclass.h"
+#include "messagelist/messagelistclass.h"
+#include "radar/radareventclass.h"
+#include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
-#include "runtime/pending.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
+#include "text/convert.h"
+#include "text/stringtable.h"
 
+#include <cstring>
 #include <new>
 
 BeaconManagerClass BeaconManagerClass::Instance;
@@ -138,8 +149,93 @@ bool BeaconManagerClass::SelectBeaconAt(int x, int y, int z)
 	return false;
 }
 
-// pending 0x430BA0 BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)
+// gamemd 0x430BA0 BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)
 void BeaconManagerClass::PlaceBeacon(int houseIndex, CoordStruct coords, int houseBeaconId)
 {
-	Pending::Call<void>(0x430BA0, this, houseIndex, coords, houseBeaconId);
+	BeaconClass ** const row = Beacons[houseIndex]; // the house index is not checked
+	bool freeSlot = false;
+	for (int slot = 0; slot < 3; ++slot) {
+		if (row[slot] == nullptr) {
+			freeSlot = true;
+			break;
+		}
+	}
+	if (!freeSlot && houseBeaconId == -1) {
+		return;
+	}
+	// The constructor (0x430210) in line; a failed allocation goes on with
+	// no beacon in the executable (and faults at the first store).
+	BeaconClass * const beacon = new BeaconClass();
+	if (houseBeaconId == -1) {
+		houseBeaconId = 0;
+		while (row[houseBeaconId] != nullptr) {
+			++houseBeaconId;
+			if (houseBeaconId > 2) {
+				// Not reached: a free slot was seen above.
+				::operator delete(static_cast<void *>(beacon));
+				return;
+			}
+		}
+		row[houseBeaconId] = beacon;
+	} else {
+		BeaconClass *& slot = row[houseBeaconId]; // the id is not checked either
+		if (slot != nullptr) {
+			// Freed raw, as Reset does: no destructor runs.
+			::operator delete(static_cast<void *>(slot));
+			--AllocatedCount; // +0x60
+		}
+		slot = beacon;
+	}
+	beacon->SetCoordAndHouse(coords, houseIndex); // 0x430590's body in line
+	++AllocatedCount;
+
+	int const mode = SessionClass::Instance.GameMode; // 0xA8B238
+	if (mode == 0 || mode == 5) {
+		return; // a campaign or a skirmish: nobody to tell
+	}
+	HouseClass * const player = HouseClass::CurrentPlayer; // 0xA83D4C
+	if (houseIndex == player->ArrayIndex) { // +0x30
+		// The player's own beacon: the help lines, the EVA and the sound,
+		// then the placement sent to every other node.
+		MessageListClass::Instance.AddMessage(nullptr, 0, // 0xA8BC60; 0x5D3BA0
+			StringTable::LoadString("TXT_BEACON_HELP1", nullptr, "D:\\ra2mdpost\\Beacon.CPP", 0x32B), // 0x734E60
+			player->ColorSchemeIndex, 0x4046, 0xE1, false); // +0x16054
+		MessageListClass::Instance.AddMessage(nullptr, 0,
+			StringTable::LoadString("TXT_BEACON_HELP2", nullptr, "D:\\ra2mdpost\\Beacon.CPP", 0x32C),
+			player->ColorSchemeIndex, 0x4046, 0xE1, false);
+		VoxClass::Play("EVA_BeaconPlaced", -1, -1); // 0x752700
+		VocClass::PlayGlobal(RulesClass::Instance->PlaceBeaconSound, 0x2000, 1.0f, nullptr); // +0x1CC; 0x750920
+
+		// The global packet (0x3D bytes of a 0x1C8-byte buffer): the
+		// command 0x20, the first node's name (as narrow text, copied
+		// whole), the position at +0x2F, the slot at +0x3B and the house
+		// at +0x3C. The executable leaves the bytes after the name's end
+		// as the stack held them; zero here.
+		unsigned char packet[0x1C8] = {};
+		int const command = 0x20;
+		std::memcpy(packet, &command, sizeof(command));
+		char const * const name = WideToCharRing(NodeNameType::Array.Items[0]->Name); // 0xA8DA78; 0x7350C0
+		std::size_t const length = std::strlen(name) + 1;
+		std::memcpy(packet + 4, name, length < sizeof(packet) - 4 ? length : sizeof(packet) - 4); // unbounded in the executable
+		std::memcpy(packet + 0x2F, &coords.X, 4);
+		std::memcpy(packet + 0x33, &coords.Y, 4);
+		std::memcpy(packet + 0x37, &coords.Z, 4);
+		packet[0x3B] = static_cast<unsigned char>(houseBeaconId);
+		packet[0x3C] = static_cast<unsigned char>(houseIndex);
+		// The count is read again each round; a debug print of each node's
+		// name (0x4068E0, empty) is dropped.
+		for (int node = 1; node < NodeNameType::Array.Count; ++node) { // 0xA8DA84
+			IPXManagerClass::Instance.Send_Global_Message(packet, 0x3D, 1, // 0xA8E9C0; 0x5410F0
+				reinterpret_cast<IPXAddressClass const *>(NodeNameType::Array.Items[node]->Address), 0, 0); // +0x28
+		}
+		return;
+	}
+	// Another house's beacon the player sees (BeaconClass::VisibleToPlayer
+	// in line): a radar event at its cell, and the EVA when there was one.
+	if (beacon->VisibleToPlayer()) {
+		CellStruct const cell(static_cast<short>(coords.X / 256), static_cast<short>(coords.Y / 256)); // toward zero
+		if (RadarEventClass::Create(0xB, cell)) { // 0x65FA70
+			VoxClass::Play("EVA_BeaconDetected", -1, -1);
+		}
+	}
 }

@@ -692,3 +692,5 @@ template int DynamicVectorClass<AcceleratorTracker>::FindItemIndex(AcceleratorTr
 // gamemd 0x5D5580 VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const
 // gamemd 0x5D5110 VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const;
+// gamemd 0x5D5130 VectorClass<AcceleratorTracker>::GetItem(int) const
+template AcceleratorTracker VectorClass<AcceleratorTracker>::GetItem(int) const;

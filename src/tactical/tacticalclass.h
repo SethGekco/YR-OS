@@ -347,6 +347,28 @@ public:
 	// tested, the band's right and bottom edges inclusive.
 	bool IsAnySelectableInBand() const;
 
+	// (?) Ends a selection band: when one is drawn (Left or Top not 0) its
+	// corners are ordered, the objects in it (both far edges inclusive)
+	// handed to SelectInRect with `callback`, and Left and Top cleared
+	// (Right and Bottom stay). Named by behavior; DisplayClass::
+	// LeftMouseButtonUp calls it with DisplayClass::SelectBandObject.
+	void SelectBand(void (*callback)(ObjectClass * object));
+
+	// (?) Every object entered in TacticalSelectables this frame that is
+	// alive (IsAlive) and whose map point less TacticalPos lies in `rect`
+	// (view pixels; nothing for a rectangle without positive width and
+	// height): while selecting by type, the type selection of its type's
+	// ID (Game::UICommands_TypeSelect_7327D0); else `callback` gets it;
+	// with no callback the object is selected (slot 83) when its house is
+	// the player's, it can be selected (slot 78) and it is no building
+	// other than one that unpacks into a vehicle (BuildingTypeClass::
+	// IsVehicle, asked only with UndeploysInto set). TechnoClass::
+	// MoveFeedback is set on the way in and out; a selection by the
+	// default clears it, so only the first object answers. The callback
+	// is a __thiscall taking the object in ECX in the executable. Named
+	// by behavior.
+	void SelectInRect(RectangleStruct const * rect, void (*callback)(ObjectClass * object));
+
 	// (?) Outlines the selection band (its ordered corners, both edges
 	// inclusive) on DSurface::Temp, clipped to DSurface::ViewBounds, in
 	// entry 15 of ShapeButtonClass::PalettePal's palette (a byte at one

@@ -109,6 +109,13 @@ public:
 	// behavior.
 	void FadeOut();
 
+	// (?) Waits for a fade: while the stream plays (flag 1) and the
+	// channel's level has not reached its target, the game is serviced
+	// (Game::CallBack), for at most the level's Duration in ticks of the
+	// audio clock (Game::AudioGetTime, compared as 64-bit unsigned
+	// numbers). The channel is not checked for null. Named by behavior.
+	void WaitForFade();
+
 	// (?) Whether a playing stream's level is still on its way (the
 	// channel's Volume has not reached its target). 0 or 1; the channel is
 	// read only when flag 1 is set. Named by behavior.

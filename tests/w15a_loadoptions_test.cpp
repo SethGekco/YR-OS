@@ -24,8 +24,11 @@
 // VERIFIES 0x6812D0
 //
 // Expected values by hand from the disassembly. ScenarioClass::LoadGame
-// (0x67E440) and SaveGame (0x67CEF0) are pending seams: handlers here
-// note what they were given and the state they were called in.
+// (0x67E440) is a pending seam: a handler here notes what it was given and
+// the state it was called in. SaveGame (0x67CEF0) is converted since wave
+// 16a: here its first step, the StgCreateDocfile hook, notes the same and
+// fails, so SaveMission answers false (a whole save is
+// tests/w16a_savegame_test.cpp).
 // SavegameInformation::ReadFromFile (0x67FD20) is converted since wave
 // 15b: the file it opens is a storage in memory
 // (tests/w15u_memstorage.h) holding a summary written by
@@ -174,15 +177,19 @@ void InstallMissions()
 		mouse.RefCount = refCountAfter; // the load leaves another count
 		return answer;
 	});
-	Pending::Install(0x67CEF0, [](char const * name, WideChar const * description, bool flag) {
+	// SaveGame's first step: the file is not made (STG_E_ACCESSDENIED).
+	Platform::StgCreateDocfileHandler = [](WideChar const * name, unsigned long mode, Platform::Storage ** out) -> long {
 		++seen.Calls;
-		seen.Name = name;
-		seen.Description = description;
-		seen.Flag = flag;
+		seen.Name.clear();
+		for (WideChar const * at = name; *at != 0; ++at) {
+			seen.Name += static_cast<char>(*at);
+		}
+		seen.Flag = mode == 0x1012;
 		seen.Hides = mouse.RefCount;
 		seen.Top = UI::TopDialog;
-		return answer;
-	});
+		*out = nullptr;
+		return static_cast<long>(static_cast<int>(0x80030005u));
+	};
 }
 
 void TestLoad(LoadOptionsClass & dialog)
@@ -236,11 +243,9 @@ void TestSave(LoadOptionsClass & dialog)
 	destroyed.clear();
 	mouse.RefCount = 0;
 	mouse.Calls.clear();
-	answer = true;
 	WideChar const description[] = u"My game";
-	Check("save: answered", dialog.SaveMission("save02.sav", description));
-	Check("save: name, description, false", seen.Calls == 1 && seen.Name == "save02.sav"
-		&& seen.Description == u"My game" && !seen.Flag);
+	Check("save: the file not made, false", !dialog.SaveMission("save02.sav", description));
+	Check("save: the file named, mode 0x1012", seen.Calls == 1 && seen.Name == "save02.sav" && seen.Flag);
 	Check("save: hidden meanwhile, the dialog on top", seen.Hides == -1 && seen.Top == &dialogWindow
 		&& SameText(sentText, "MISSING:'TXT_SAVING_GAME'"));
 	Check("save: shown once after", mouse.Calls == "HS" && mouse.RefCount == 0);
@@ -251,7 +256,6 @@ void TestSave(LoadOptionsClass & dialog)
 	noDialog = true;
 	mouse.RefCount = -4;
 	mouse.Calls.clear();
-	answer = false;
 	Check("save, failing: false", !dialog.SaveMission("save03.sav", description));
 	Check("save, failing: shown once only", mouse.Calls == "HS" && mouse.RefCount == -4);
 	noDialog = false;
@@ -468,7 +472,7 @@ int main()
 	StringTable::Unload();
 	Pending::Remove(0x608070);
 	Pending::Remove(0x67E440);
-	Pending::Remove(0x67CEF0);
+	Platform::StgCreateDocfileHandler = nullptr;
 	WWMouseClass::Instance = savedMouse;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);

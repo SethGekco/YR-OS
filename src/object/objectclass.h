@@ -367,8 +367,10 @@ public:
 	// logic list (see the definition for the terrain and multiplayer
 	// exceptions), an alpha image gets its AlphaShapeClass and a redraw,
 	// and a type with UseLineTrail gets a new trail. BuildingLightClass,
-	// OverlayClass and TerrainClass have converted overrides; TechnoClass
-	// and the classes below it have bodies that are not converted.
+	// OverlayClass and TerrainClass have converted overrides, and so do
+	// TechnoClass (0x6F6CA0), FootClass (0x4D7170), InfantryClass
+	// (0x51DFF0), UnitClass (0x737BA0), AircraftClass (0x414310) and
+	// BuildingClass (0x440580); tests/fakes.h records the call for technos.
 	virtual bool Unlimbo(CoordStruct const & coords, DirType facing);
 
 	// Slot 55 (+0xDC): the object goes out of sight (`permanently`: for
@@ -446,9 +448,10 @@ public:
 	// one), and the object is drawn (slot 69) at its client position,
 	// moved left and up by what the cut took off the view's corner. The
 	// third argument is not read. AnimClass (0x422C70) and VoxelAnimClass
-	// (0x749B20) override it; BuildingClass (0x43CEA0), TerrainClass
-	// (0x71CC50) and UnitClass (0x73B0B0) do too, with bodies that are not
-	// converted (pure there; tests/fakes.h answers).
+	// (0x749B20) override it; so do BuildingClass (0x43CEA0), TerrainClass
+	// (0x71CC50) and UnitClass (0x73B0B0), whose converted bodies
+	// tests/fakes.h replaces with a recorder (tests call them by their
+	// qualified names).
 	virtual bool DrawIfVisible(RectangleStruct * bounds, bool force, unsigned unknown);
 
 	// Slot 66 (+0x108): the cells the object covers, as offsets from its
@@ -590,10 +593,10 @@ public:
 	// TechnoClass (its Owner) at the kill.
 	//
 	// TechnoClass (0x701900), BuildingClass (0x442230), FootClass
-	// (0x4D7330) and AircraftClass (0x4165C0) override it with converted
-	// bodies; InfantryClass (0x517FA0), UnitClass (0x737C90) and
+	// (0x4D7330), AircraftClass (0x4165C0) and UnitClass (0x737C90)
+	// override it with converted bodies; InfantryClass (0x517FA0) and
 	// TerrainClass (0x71B920) with bodies that are not converted (pure
-	// there; tests/fakes.h records the call).
+	// there). tests/fakes.h records the call.
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse);
 

@@ -50,8 +50,13 @@ public:
 	bool SelectBeaconAt(int x, int y, int z);
 
 	// A beacon of house `houseIndex` at `coords` (YRpp's name and
-	// arguments; `houseBeaconId` -1 for the next free one). Not converted
-	// (a pending call).
+	// arguments): in slot `houseBeaconId` (an old beacon there is freed)
+	// or with -1 in the first free one (none free: nothing). Outside a
+	// campaign and a skirmish the player's own beacon shows the two help
+	// lines, says EVA_BeaconPlaced, plays PlaceBeaconSound and is sent to
+	// every other node (IPXManagerClass::Send_Global_Message); another
+	// house's beacon the player sees makes a radar event (kind 0xB) at its
+	// cell and, when that was made, says EVA_BeaconDetected.
 	void PlaceBeacon(int houseIndex, CoordStruct coords, int houseBeaconId);
 
 	BeaconClass * Beacons[8][3] = {};  // +0x00

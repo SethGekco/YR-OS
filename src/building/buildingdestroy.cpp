@@ -13,7 +13,6 @@
 #include "map/mapclass.h"
 #include "overlaytype/overlaytypeclass.h"
 #include "pending/seams_building.h"
-#include "pending/seams_lower.h"
 #include "rules/rulesclass.h"
 #include "tactical/tacticalclass.h"
 #include "techno/technoclass.h"

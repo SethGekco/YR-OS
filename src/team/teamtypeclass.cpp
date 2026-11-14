@@ -297,7 +297,6 @@ TeamTypeClass * TeamTypeClass::FindOrAllocate(char const * name)
 #include "ini/iniclass.h"
 #include "map/mapclass.h"
 #include "mission/missionclass.h"
-#include "pending/seams_team.h"
 #include "runtime/crc.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "text/stricmp.h"

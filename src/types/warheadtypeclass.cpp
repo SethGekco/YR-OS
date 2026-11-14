@@ -252,12 +252,15 @@ template WarheadTypeClass * VectorClass<WarheadTypeClass *>::GetItem(int) const;
 namespace {
 
 // gamemd 0x524EC0 TypeList<int>::CopyTail(TypeList<int> const &) (?)
-// An empty function (a lone ret) the copies of a TypeList<int> call after
-// copying the DynamicVectorClass part, with the new list in ECX: the
-// TypeList's own word at +0x18 is not copied. Named by behavior.
-void TypeListIntCopyTail(DynamicVectorClass<int> & list)
+// The copies of a TypeList<int> call it after copying the
+// DynamicVectorClass part, with the new list in ECX: the TypeList's own
+// word at +0x18 is not copied. Its whole body is `mov eax, ecx; ret`, so it
+// answers the object it is called on (unused here; TechnoTypeClass::
+// LoadFromINI and ParticleTypeClass::LoadFromINI reach the section name
+// through the same identity function). Named by behavior.
+DynamicVectorClass<int> & TypeListIntCopyTail(DynamicVectorClass<int> & list)
 {
-	(void)list;
+	return list;
 }
 
 } // namespace

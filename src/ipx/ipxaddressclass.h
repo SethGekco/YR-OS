@@ -1,7 +1,7 @@
 #pragma once
 
 // The network address of a player's computer (YRpp IPX.h: ten bytes, four
-// of network number and six of node address; YRpp names no methods, so the
+// of network number and six of node address, in an object of twelve; YRpp names no methods, so the
 // names here are by behavior). What the ten bytes mean depends on the
 // protocol the game talks, a global every method consults:
 //   1  the full address: network number and node (the value the
@@ -79,5 +79,10 @@ public:
 
 	unsigned char NetworkNumber[4]; // +0x00
 	unsigned char NodeAddress[6];   // +0x04
+	// (?) Two bytes no method reads: the executable's object is twelve
+	// bytes (copied as three words, held in arrays twelve bytes apart,
+	// queued as twelve bytes of extra data). Zero here; the executable
+	// leaves them as they were.
+	unsigned char Unknown0A[2] = {}; // +0x0A
 };
-static_assert(sizeof(IPXAddressClass) == 10);
+static_assert(sizeof(IPXAddressClass) == 12);

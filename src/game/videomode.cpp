@@ -204,14 +204,14 @@ bool Game::ChangeVideoMode(int width, int height)
 	RectangleStruct viewCopy = view;
 	DisplayClass::Instance.Set_View_Dimensions(&viewCopy); // 0x4A8960
 	OwnerDraw::RelayoutFrame(Drawing::RenderWidth, Drawing::RenderHeight); // 0x72E1B0
-	Seam::TabClass_sub_6D03A0(&TabClass::Instance); // 0x6D03A0
+	TabClass::Instance.Init_IO(); // 0x6D03A0
 	TabClass::Instance.Activate(1); // 0x6D04F0, called directly
 	TabClass::Instance.SidebarClass::InitGUI(); // 0x6ABD30, called directly
 	MapClass::Instance.RedrawSidebar(2); // 0x4F42F0
 
 	for (void * dialog = UI::GetTopDialog(); dialog != nullptr; dialog = UI::GetDialogBelow(dialog)) { // 0x775B10, 0x7759B0
 		OwnerDraw::FreeCacheSurface(dialog); // 0x6223C0
-		Seam::OwnerDraw_UpdateControlPosition(dialog, &oldSize); // 0x60C4A0
+		OwnerDraw::UpdateControlPosition(dialog, &oldSize); // 0x60C4A0
 	}
 
 	if (WWMouseClass::Instance != nullptr) { // deliberate guard

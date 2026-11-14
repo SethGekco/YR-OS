@@ -91,6 +91,17 @@ extern int (*AdjustWindowRectHandler)(LTRBStruct * rect, unsigned style, int men
 int Move_Window(void * window, int x, int y, int width, int height, int repaint);
 extern int (*MoveWindowHandler)(void * window, int x, int y, int width, int height, int repaint);
 
+// An EnumChildWindows callback (WNDENUMPROC, __stdcall in the executable):
+// a child window and the caller's parameter; nonzero to go on.
+using EnumChildProc = int (*)(void * window, std::intptr_t param);
+
+// EnumChildWindows (0x7E14E4): `proc` called with each child window of
+// `parent` (and theirs, depth first) and `param`, until it answers 0. The
+// answer is not used by the game. Without a handler there are no children:
+// `proc` is not called, 0.
+int Enum_Child_Windows(void * parent, EnumChildProc proc, std::intptr_t param);
+extern int (*EnumChildWindowsHandler)(void * parent, EnumChildProc proc, std::intptr_t param);
+
 // A dialog procedure (DLGPROC, __stdcall in the executable): the dialog,
 // the message, its two parameters; nonzero when the message was handled.
 using DialogProc = std::intptr_t (*)(void * dialog, unsigned message, std::uintptr_t wParam, std::intptr_t lParam);

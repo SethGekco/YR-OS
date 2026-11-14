@@ -23,6 +23,10 @@ constexpr long StorageOk = 0;                                               // S
 constexpr long StorageFalse = 1;                                            // S_FALSE
 constexpr long StorageNoInterface = static_cast<long>(0x80004002u);         // E_NOINTERFACE
 constexpr long StoragePointer = static_cast<long>(0x80004003u);             // E_POINTER
+constexpr long StorageFail = static_cast<long>(0x80004005u);                // E_FAIL
+constexpr long StorageInvalidArgument = static_cast<long>(0x80070057u);     // E_INVALIDARG
+constexpr long StorageInvalidFunction = static_cast<long>(0x80030001u);     // STG_E_INVALIDFUNCTION
+constexpr long StoragePathNotFound = static_cast<long>(0x80030003u);        // STG_E_PATHNOTFOUND
 constexpr long StorageFileNotFound = static_cast<long>(0x80030002u);        // STG_E_FILENOTFOUND
 constexpr long StorageFileAlreadyExists = static_cast<long>(0x80030050u);   // STG_E_FILEALREADYEXISTS
 constexpr long StorageInvalidParameter = static_cast<long>(0x80030057u);    // STG_E_INVALIDPARAMETER
@@ -40,6 +44,8 @@ constexpr unsigned long StorageRead = 0x0;            // STGM_READ
 constexpr unsigned long StorageReadWrite = 0x2;       // STGM_READWRITE
 constexpr unsigned long StorageShareExclusive = 0x10; // STGM_SHARE_EXCLUSIVE
 constexpr unsigned long StorageCreate = 0x1000;       // STGM_CREATE
+// What the save passes: STGM_CREATE | STGM_SHARE_EXCLUSIVE | STGM_READWRITE.
+constexpr unsigned long StorageCreateExclusive = StorageCreate | StorageShareExclusive | StorageReadWrite; // 0x1012
 
 // The property types (VARTYPE) the summary uses.
 constexpr unsigned short PropertyEmpty = 0;        // VT_EMPTY: no such property
@@ -64,9 +70,31 @@ protected:
 // (IStream of platform/com.h: Read +0x0C, Write +0x10) with its IUnknown
 // part and Commit. Reading past the end answers S_OK and moves only the
 // bytes there are (the game never asks how many).
+//
+// The rest of IStream is declared for the save stream (CStreamClass), which
+// passes each call on to the stream it is linked to: Seek (+0x14) moves the
+// position (`origin` 0 from the start, 1 from the position, 2 from the
+// end) and stores the new one in `*position` when it is given; SetSize
+// (+0x18) makes the stream that long; CopyTo (+0x1C) moves `count` bytes
+// from the position on into `target`, storing the bytes read and written;
+// Revert (+0x24) drops what was not committed; LockRegion and UnlockRegion
+// (+0x28, +0x2C) lock a range (`kind` LOCKTYPE); Stat (+0x30) fills a
+// STATSTG (`statistics`, not declared: 0x48 bytes on the platform); Clone
+// (+0x34) answers a second stream over the same bytes with its own
+// position (one reference). 64-bit positions and counts are
+// LARGE_INTEGER / ULARGE_INTEGER.
 struct StorageStream : StorageUnknown, IStream
 {
-	virtual long Commit(unsigned long flags) = 0; // +0x20
+	virtual long Seek(long long move, unsigned long origin, unsigned long long * position) = 0;               // +0x14
+	virtual long SetSize(unsigned long long size) = 0;                                                         // +0x18
+	virtual long CopyTo(StorageStream * target, unsigned long long count, unsigned long long * read,
+		unsigned long long * written) = 0;                                                                     // +0x1C
+	virtual long Commit(unsigned long flags) = 0;                                                              // +0x20
+	virtual long Revert() = 0;                                                                                 // +0x24
+	virtual long LockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) = 0;      // +0x28
+	virtual long UnlockRegion(unsigned long long offset, unsigned long long count, unsigned long kind) = 0;    // +0x2C
+	virtual long Stat(void * statistics, unsigned long flags) = 0;                                             // +0x30
+	virtual long Clone(StorageStream ** out) = 0;                                                              // +0x34
 
 protected:
 	~StorageStream() = default;
@@ -83,6 +111,9 @@ struct Storage : StorageUnknown
 		StorageStream ** out) = 0; // +0x0C
 	virtual long OpenStream(WideChar const * name, void * reserved1, unsigned long mode, unsigned long reserved2,
 		StorageStream ** out) = 0; // +0x10
+	// Commit (+0x24): what was written to the storage made lasting
+	// (`flags` STGC); the game passes 0.
+	virtual long Commit(unsigned long flags) = 0; // +0x24
 
 protected:
 	~Storage() = default;
@@ -140,6 +171,18 @@ protected:
 	~PropertySetStorage() = default;
 };
 
+// IID_IUnknown, {00000000-0000-0000-C000-000000000046} (0x7F7C90, again at
+// 0x817BC0).
+extern ClassID const UnknownId;
+// IID_IStream, {0000000C-0000-0000-C000-000000000046} (0x7F7CF0, again at
+// 0x81FC50). The shim's StorageStream is the IUnknown and IStream parts
+// together: a stream asked for IStream answers its StorageStream pointer,
+// asked for IUnknown its StorageUnknown pointer (QueryInterface's `void *`
+// is to be read back as that type).
+extern ClassID const StreamId;
+// IID_IPersistStream, {00000109-0000-0000-C000-000000000046} (0x7F7C80).
+extern ClassID const PersistStreamId;
+
 // IID_IPropertySetStorage, {0000013A-0000-0000-C000-000000000046}
 // (0x7F7D00).
 extern ClassID const PropertySetStorageId;
@@ -155,6 +198,19 @@ extern ClassID const SummaryInformationId;
 // STG_E_FILENOTFOUND with `*out` null.
 long Stg_Open_Storage(WideChar const * name, unsigned long mode, Storage ** out);
 extern long (*StgOpenStorageHandler)(WideChar const * name, unsigned long mode, Storage ** out);
+
+// StgCreateDocfile (ole32, 0x7E15C8) with no reserved word: makes the
+// compound file `name` in `mode` and stores it (one reference) in `*out`.
+// Answers what the installed handler answers; without one there are no
+// compound files here: STG_E_PATHNOTFOUND with `*out` null.
+long Stg_Create_Docfile(WideChar const * name, unsigned long mode, Storage ** out);
+extern long (*StgCreateDocfileHandler)(WideChar const * name, unsigned long mode, Storage ** out);
+
+// CoFileTimeNow (ole32, 0x7E15E8): the time now as a FILETIME (100 ns
+// steps since 1601, low word first) into `time`; S_OK. The installed
+// handler's time when there is one (the tests), else the host's clock.
+long File_Time_Now(unsigned * time);
+extern void (*FileTimeNowHandler)(unsigned * time);
 
 // WideCharToMultiByte (0x7E124C) with CP_ACP, no flags and no default
 // character: narrows `length` units of `text` (-1: up to and with its

@@ -311,7 +311,6 @@ void TriggerTypeClass::SaveToINIList(INIClass * ini)
 	}
 }
 
-#include "pending/seams_team.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/triggerimage.h"
 

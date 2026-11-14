@@ -83,7 +83,6 @@ void TaskForceClass::ComputeCRC(CRCEngine & crc) const
 #include "ini/iniclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "object/pointerexpirednotification.h"
-#include "pending/seams_team.h"
 #include "session/sessionclass.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "text/stricmp.h"

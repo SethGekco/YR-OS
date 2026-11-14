@@ -11,8 +11,7 @@ class IPXGlobalConnClass;
 
 // The game's network connections (YRpp IPXManagerClass; vtable 0x7EC16C,
 // 25 slots; 0xAC bytes). Layout and field names from YRpp (its leading
-// underscores dropped); the fields after Global1RetryTimeout are not
-// declared. The constructor (0x5408F0, run on Instance by the static
+// underscores dropped). The constructor (0x5408F0, run on Instance by the static
 // initializer 0x4E80A0) is not converted: the fields start empty here.
 // The class is not polymorphic here (VTablePlaceholder): its slot
 // functions are plain members, called directly where the executable calls
@@ -122,6 +121,119 @@ public:
 	// by behavior.
 	void DrawDebugInfo();
 
+	// (?) Takes the connection whose ID is `id` out (deleting it through
+	// its slot 0) and closes the slots up (the last slot keeps its old
+	// pointer); CurConnection goes back to 0 when it is no longer below
+	// NumConnections. 1 when one went; 0 without IPXStatus or connections.
+	// YRpp's name.
+	bool Delete_Connection(int id);
+
+	// Sends an out-of-band global packet through the global channel (its
+	// slot 11): to `address` (every global peer, broadcast, for null), with
+	// an acknowledgement asked for when `ack_req` and the address is given
+	// and not the broadcast address, to `port`, as packet `packet_id` (0:
+	// the next). 0 without IPXStatus or Listening, or when it could not be
+	// queued (SendOverflows one more). YRpp's name.
+	int Send_Global_Message(void const * buf, int buflen, int ack_req = 0, IPXAddressClass const * address = nullptr,
+		unsigned short port = 0, int packet_id = 0);
+
+	// (?) Send_Global_Message's work for the player named `name` (compared
+	// without regard to case, _wcsicmp): to that node's address and its
+	// port (SessionClass::Ports). 0 when the name is the first node's
+	// (this computer's player) or no other node has it. Named by behavior.
+	int Send_Named_Message(void const * buf, int buflen, int ack_req, WideChar const * name);
+
+	// (?) The global channel's next packet (its slot 13); 0 without
+	// IPXStatus or Listening. Named by behavior.
+	int Get_Global_Message(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid);
+
+	// (?) The global channel's packet at `index` (its slot 14), not marked
+	// read; 0 without IPXStatus or Listening. Named by behavior.
+	int Get_Global_Message(int index, void * buf, int * buflen, IPXAddressClass * address,
+		unsigned short * productid, int * id);
+
+	// (?) The global channel's Mark_Read (its slot 15), with IPXStatus
+	// and Listening. Named by behavior.
+	void Mark_Global_Read(int index);
+
+	// (?) A packet through the second global connection to its own
+	// Address (its slot 11, port and id 0); SendOverflows one more when
+	// it could not be queued. 0 without IPXStatus, Listening or the
+	// connection. Named by behavior.
+	int Send_Second_Message(void const * buf, int buflen, bool ack_req);
+
+	// (?) The second global connection's next packet (its slot 13; read
+	// without a null check); 0 without IPXStatus or Listening. Named by
+	// behavior.
+	int Get_Second_Message(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid);
+
+	// (?) Slot 2: a packet to the player whose ID is `id` (its connection's
+	// Send_Packet), or for -1 to every player: in an Internet game over the
+	// route server through the multicast connection (Forward 0xFF), else
+	// through each connection; refused (SendOverflows one more, 0) when
+	// a connection's send queue it needs is full. 0 without IPXStatus,
+	// Listening or connections. Named by behavior.
+	int Send_Private_Message(void const * buf, int buflen, int ack_req, int id);
+
+	// (?) Slot 3: the next packet of the connections, taken in turn from
+	// CurConnection on (one each call); `*id` the sender's ID. 0 when none
+	// has one, without IPXStatus, Listening or connections. Named by
+	// behavior.
+	int Get_Private_Message(void * buf, int * buflen, int * id);
+
+	// (?) Gives the connection whose ID is `id` the address `address`
+	// (when there is one). Named by behavior.
+	void Set_Connection_Address(int id, IPXAddressClass const * address);
+
+	// (?) Slot 22: the average response time of the connection in slot
+	// `index`. Named by behavior.
+	unsigned Connection_Response(int index);
+
+	// (?) Slot 23: the multiplayer statistics (SessionClass::MPStats) of
+	// every connection whose house exists and is not the player's own:
+	// its name and address the first time, the longest round trip and
+	// average round trip (ms) the largest seen, the resends, lost packets
+	// and loss percentage. Named by behavior.
+	void Update_Stats();
+
+	// (?) Slot 11: every connection's queue starts its response times over
+	// (CommBufferClass::Reset_Response_Time with `reset`), the global,
+	// second and multicast connections' from 0. Named by behavior.
+	void Reset_Response_Time(bool reset);
+
+	// (?) Slot 15: CommBufferClass::Configure of the queue of the
+	// connection in slot `index` (when there is one), or for -1 of the
+	// global channel's. Named by behavior.
+	void Configure_Queue(int index, int value44, int value48, int value4C, int value50, int value54);
+
+	// (?) Slot 24: does nothing. Named by behavior.
+	void Idle();
+
+	// (?) The global channel's average response time
+	// (CommBufferClass::AverageResponse); 0 without one. Named by behavior.
+	unsigned Global_Response_Time();
+
+	// (?) The multicast connection's; 0 without one. Named by behavior.
+	unsigned Multicast_Response_Time();
+
+	// (?) The global channel's route flag (IPXGlobalConnClass::
+	// unknown_C8) cleared, or set (when there is a global channel). Named
+	// by behavior.
+	void Global_Route_Off();
+	void Global_Route_On();
+
+	// (?) The second global connection's Address set to the twelve bytes
+	// at `address` (when there is one). Named by behavior.
+	void Set_Second_Address(IPXAddressClass const * address);
+
+	// (?) The global channel's Clear_Translation with `value` (when there
+	// is one). Named by behavior.
+	void Clear_Global_Translation(int value);
+
+	// (?) The global channel's Discard_Old_Receives (its slot 17) with
+	// `age` (when there is one). Named by behavior.
+	void Discard_Old_Global(unsigned age);
+
 	void * VTablePlaceholder = nullptr;      // +0x00  0x7EC16C in the executable
 	unsigned char IPXStatus = 0;             // +0x04
 	unsigned char Listening = 0;             // +0x05
@@ -146,4 +258,8 @@ public:
 	int Global1RetryDelta = 0;               // +0x64  the global channel's RetryDelta, kept by SaveGlobalTiming
 	int Global1Timing = 0;                   // +0x68  its MaxRetries
 	int Global1RetryTimeout = 0;             // +0x6C  its Timeout
+	int unknown_70[12] = {};                 // +0x70  (YRpp field_70 .. field_9C)
+	int SendOverflows = 0;                   // +0xA0
+	int ReceiveOverflows = 0;                // +0xA4
+	int BadConnection = 0;                   // +0xA8
 };

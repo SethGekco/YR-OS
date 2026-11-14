@@ -6,6 +6,7 @@
 
 class AnimClass;
 class HouseClass;
+struct IStream;
 
 // The lightning storm superweapon's running state (YRpp SuperClass.h,
 // class LightningStorm): a set of globals and the static functions on
@@ -84,4 +85,15 @@ public:
 
 	// The "Msg:LightningStormActive" line in the player's colour.
 	static void PrintMessage();
+
+	// (?) The weather superweapons' state into a saved game (a static with
+	// the stream in ECX), each write checked, the first failure ending it
+	// (nothing is answered): Active (1 byte), StartTime, Duration,
+	// Deferment, TimeToEnd (1 byte), NukeFlash::StartTime and Duration,
+	// NukeFlash::Status, PsyDom::Status, PsyDom::Anim, Coords,
+	// PsyDom::Coords (a cell each), Owner, PsyDom::Owner (the pointers as
+	// ids), then CloudsManifesting, CloudsPresent and BoltsPresent (each
+	// its count and its entries' ids). Named by behavior; the saved game's
+	// globals writer (Game::Save_Globals) calls it.
+	static void Save(IStream * stream);
 };

@@ -92,10 +92,10 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 
 | Reason | Globals |
 |---|---:|
-| declared in src/ already | 109 |
+| declared in src/ already | 111 |
 | inlined constructor of an unnamed class | 26 |
 | the constructor builds a base or member of the object; the object's own constructor is inlined | 11 |
-| the constructor is not named (FUN_) | 4 |
+| the constructor is not named (FUN_) | 3 |
 | inlined constructor of IndexClass<unsigned short, CommandClass*> | 1 |
 | element class CommandClass not defined under src/ | 1 |
 | element class IsometricTileClass not defined under src/ | 1 |
@@ -105,14 +105,13 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 | element class HouseClass::BuildChoiceClass is nested or a template; a forward declaration cannot name it | 1 |
 | element class IsometricTileTypeClass::TileInsertType is nested or a template; a forward declaration cannot name it | 1 |
 | element class MapRegionClass not defined under src/ | 1 |
-| fields differ from the default constructor's: +A=0 +A=0 +A=1 +A=0 +A=0 +A=10 +A=0 +A=0 | 1 |
 | element UndoInfoStruct is held by value and needs its complete type (game headers are not included here) | 1 |
 | element class ShadowControlClass not defined under src/ | 1 |
 | element rc_ptr<WorldDominationTour::GameOption> is held by value and needs its complete type (game headers are not included here) | 1 |
 
 ## Globals declared under src/ already
 
-157 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 206 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
+159 constructed globals are mentioned by address in a header or source under `src/` and are not redefined; their owner wires the constructor (the TSV names the files). 207 constant or computed globals are also mentioned there; their values are generated regardless (a value, not an object) and the header notes the files:
 
 - 0x886f90 (constant DSurface::SidebarBounds): src/graphics/surface.h, src/power/powerclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/stripdraw.cpp
 - 0x886f94 (constant): src/power/powerclass.cpp, src/sidebar/sidebarclass.cpp, src/sidebar/sidebarlayout.cpp, src/sidebar/stripdraw.cpp
@@ -195,7 +194,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xa8f234 (computed): src/infantry/infantryclass.cpp
 - 0xa8f280 (constant): src/infantrytype/infantrytypeclass.cpp
 - 0xa8f2cc (computed): src/infantrytype/infantrytypeclass.cpp, src/infantrytype/infantrytypeclass.h
-- 0xa9f9cc (constant LightningStorm::Coords): src/super/lightningstorm.h
+- 0xa9f9cc (constant LightningStorm::Coords): src/super/lightningstorm.h, src/super/supereffects.cpp
 - 0xa9f9f8 (constant): src/super/supereffects.cpp
 - 0xa9fa48 (constant PsyDom::Coords): src/super/psydom.h, src/super/supereffects.cpp
 - 0xa9fa84 (computed): src/super/supereffects.cpp
@@ -242,6 +241,7 @@ The 1799 computed globals by the shape of their expression (`[A]` a global read)
 - 0xb04900 (constant): src/radar/radarclass.h
 - 0xb04c38 (constant): src/house/housesupertargets.cpp, src/team/reinforcements.cpp
 - 0xb04c58 (constant): src/team/reinforcements.cpp
+- 0xb04d78 (constant): src/radar/radareventclass.cpp, src/radar/radareventclass.h
 - 0xb04e18 (constant): src/locomotion/rocketlocomotionclass.cpp
 - 0xb04e38 (constant): src/locomotion/rocketlocomotionclass.cpp, src/locomotion/rocketlocomotionclass.h
 - 0xb04e6c (computed): src/locomotion/rocketlocomotionclass.cpp

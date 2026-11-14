@@ -6,10 +6,12 @@
 #include "display/displayclass.h"
 #include "drawing/drawing.h"
 #include "game/globals.h"
+#include "game/typeselecting.h"
 #include "graphics/surface.h"
 #include "house/houseclass.h"
 #include "object/objectclass.h"
 #include "session/sessionclass.h"
+#include "techno/technoclass.h"
 #include "terrain/terrainclass.h"
 #include "terraintype/terraintypeclass.h"
 #include "ui/shapebuttonclass.h"
@@ -78,6 +80,70 @@ bool TacticalClass::IsAnySelectableInBand() const
 		}
 	}
 	return false;
+}
+
+// gamemd 0x6D9FF0 TacticalClass::SelectBand(void (*)(ObjectClass *)) (?)
+void TacticalClass::SelectBand(void (*callback)(ObjectClass * object))
+{
+	if (Band.Left == 0 && Band.Top == 0) { // +0xD90, +0xD94
+		return;
+	}
+	int left = Band.Left;
+	int right = Band.Right; // +0xD98
+	if (right < left) {
+		left = Band.Right;
+		right = Band.Left;
+	}
+	int top = Band.Top;
+	int bottom = Band.Bottom; // +0xD9C
+	if (bottom < top) {
+		top = Band.Bottom;
+		bottom = Band.Top;
+	}
+	RectangleStruct const rect{left, top, right - left + 1, bottom - top + 1};
+	SelectInRect(&rect, callback); // 0x6DA5C0
+	Band.Left = 0;
+	Band.Top = 0;
+}
+
+// gamemd 0x6DA5C0 TacticalClass::SelectInRect(RectangleStruct const *, void (*)(ObjectClass *)) (?)
+void TacticalClass::SelectInRect(RectangleStruct const * rect, void (*callback)(ObjectClass * object))
+{
+	TechnoClass::MoveFeedback = true; // 0x822CF2
+	if (rect->Width > 0 && rect->Height > 0) {
+		// The count is read again each round.
+		for (int i = 0; i < SelectableCount; ++i) { // +0xDB0
+			TacticalSelectableStruct const & entry = TacticalSelectables[i]; // 0xB0CEC8
+			ObjectClass * const object = entry.Object;
+			if (object == nullptr || !object->IsAlive) { // +0x90
+				continue;
+			}
+			int const x = entry.X - TacticalPos.X; // +0xB0
+			int const y = entry.Y - TacticalPos.Y; // +0xB4
+			if (x < rect->X || x >= rect->X + rect->Width || y < rect->Y || y >= rect->Y + rect->Height) {
+				continue;
+			}
+			if (Game::IsTypeSelecting()) { // 0x732D00
+				Game::UICommands_TypeSelect_7327D0(object->GetType()->ID); // slot 34, +0x24; 0x7327D0
+			} else if (callback != nullptr) {
+				callback(object);
+			} else {
+				bool vehicle = false;
+				if (object->WhatAmI() == AbstractType::Building) { // slot 11
+					BuildingTypeClass const * const type = static_cast<BuildingClass *>(object)->Type; // +0x520
+					vehicle = type->UndeploysInto != nullptr && type->IsVehicle(); // +0x408; 0x465D40
+				}
+				HouseClass * const owner = object->GetOwningHouse(); // slot 15
+				if (owner != nullptr && owner->IsControlledByCurrentPlayer() // 0x50B6F0
+					&& object->CanBeSelected() // slot 78
+					&& (object->WhatAmI() != AbstractType::Building || vehicle)
+					&& object->Select()) { // slot 83
+					TechnoClass::MoveFeedback = false;
+				}
+			}
+		}
+	}
+	TechnoClass::MoveFeedback = true;
 }
 
 // gamemd 0x6DA180 TacticalClass::DrawBand() const (?)

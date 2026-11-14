@@ -1,9 +1,11 @@
 // The Bink movie player (movie/binkplayer.h), wave 15b, middle range, over
 // the Bink shim's handlers (platform/bink.h): a fake movie whose frame
 // number BinkNextFrame moves on (back to 1 after the last, as Bink does),
-// surfaces that record their locks, copies and fills, and the subtitles'
-// forwarders answered with a field view. Expected values by hand from the
-// disassembly (the centring and clipping sums are worked in the comments).
+// surfaces that record their locks, copies and fills, and the real
+// subtitles (movie/moviesubtitles.h, wave 16v: a subtitles file written in
+// the test's own directory, or lines and a picture given to the object
+// Load made). Expected values by hand from the disassembly (the centring
+// and clipping sums are worked in the comments).
 #include "w13s_ddraw.h"
 
 #include "audio/audiocontroller.h"
@@ -12,9 +14,10 @@
 #include "graphics/surface.h"
 #include "mix/mixfileclass.h"
 #include "movie/binkplayer.h"
-#include "pending/seams_middle.h"
+#include "movie/moviesubtitles.h"
 #include "platform/bink.h"
 #include "platform/com.h"
+#include "platform/dsound.h"
 #include "platform/file.h"
 #include "platform/sleep.h"
 #include "platform/window.h"
@@ -31,6 +34,9 @@
 #include <new>
 #include <string>
 #include <vector>
+
+#include <sys/stat.h>
+#include <unistd.h>
 
 namespace {
 
@@ -263,55 +269,75 @@ bool Same(RectangleStruct const & r, int x, int y, int w, int h)
 	return r.X == x && r.Y == y && r.Width == w && r.Height == h;
 }
 
-// --- The subtitles' forwarders -------------------------------------------------
+// --- The subtitles ----------------------------------------------------------------
 
-// Answers Load: null, or a new view (operator new, as the original's Load
-// allocates) with the lines, picture and rectangles of Template.
-struct SubtitleLog
+// The subtitles file (in the test's own directory, see main): `text` in
+// UTF-16LE after the byte-order mark.
+void WriteSubtitles(char const * text)
 {
-	bool Answer = false;
-	MovieSubtitlesFields Template{};
-	std::string LoadedName;
-	int Loads = 0;
-	std::vector<MovieSubtitles *> Freed;
-	std::vector<unsigned> Times;
-	bool UpdateAnswer = false;
-	MovieSubtitles * CallbackOf = nullptr;
-	void * Callback = nullptr;
-};
-
-SubtitleLog Subs;
-
-struct SubtitleSeams
-{
-	SubtitleSeams()
-	{
-		Subs = SubtitleLog{};
+	std::FILE * const file = std::fopen("subtitlemd.txt", "wb");
+	if (file == nullptr) {
+		std::printf("FAIL cannot write subtitlemd.txt\n");
+		++failures;
+		return;
 	}
-	Pending::Handler Load{0x6C99D0, [](char const * name) -> MovieSubtitles * {
-		++Subs.Loads;
-		Subs.LoadedName = name;
-		if (!Subs.Answer) {
-			return nullptr;
+	unsigned char const mark[2] = {0xFF, 0xFE};
+	std::fwrite(mark, 1, 2, file);
+	for (char const * c = text; *c != 0; ++c) {
+		unsigned char const unit[2] = {static_cast<unsigned char>(*c), 0};
+		std::fwrite(unit, 1, 2, file);
+	}
+	std::fclose(file);
+}
+
+// One line of `LooseName`'s entry, shown at once.
+char const LooseSubtitles[] = "BeginMovie w15mloose\n<Time=00:00:00:00, Text=\"Hi\">\nEndMovie\n";
+
+// A line of `time` (1/60 s) appended to `lines` (the subtitles free it).
+SubTitle * AddLine(DynamicVectorClass<SubTitle *> * lines, unsigned time)
+{
+	SubTitle * const line = new SubTitle;
+	line->Time = time;
+	lines->AddItem(line);
+	return line;
+}
+
+// Lines (a new, empty vector: the player's Free deletes it), a picture
+// and the two rectangles given to the subtitles Load made for `player`
+// (no subtitles file: none of their own). The picture is the test's: it
+// is taken back before the player frees the subtitles.
+struct Given
+{
+	Given(BinkPlayer & player, Surface * picture, RectangleStruct drawn, RectangleStruct previous)
+		: Player(player)
+	{
+		MovieSubtitles * const subtitles = player.Subtitles;
+		if (subtitles == nullptr) {
+			std::printf("FAIL no subtitles to give to\n");
+			++failures;
+			return;
 		}
-		void * const memory = ::operator new(sizeof(MovieSubtitlesFields));
-		return reinterpret_cast<MovieSubtitles *>(new (memory) MovieSubtitlesFields(Subs.Template));
-	}};
-	Pending::Handler Free{0x6C9AE0, [](MovieSubtitles * self) { Subs.Freed.push_back(self); }};
-	Pending::Handler Update{0x6C9C60, [](MovieSubtitles *, unsigned time) -> bool {
-		Subs.Times.push_back(time);
-		return Subs.UpdateAnswer;
-	}};
-	Pending::Handler Callback{0x6C9D30, [](MovieSubtitles * self, void * callback) {
-		Subs.CallbackOf = self;
-		Subs.Callback = callback;
-	}};
+		subtitles->Lines = new DynamicVectorClass<SubTitle *>(0, nullptr);
+		Lines = subtitles->Lines;
+		subtitles->Picture = picture;
+		subtitles->Drawn = drawn;
+		subtitles->Previous = previous;
+	}
+	~Given()
+	{
+		if (Player.Subtitles != nullptr) {
+			Player.Subtitles->Picture = nullptr;
+			Player.Subtitles->Lines = Lines;
+		}
+	}
+	Given(Given const &) = delete;
+	Given & operator=(Given const &) = delete;
+	BinkPlayer & Player;
+	DynamicVectorClass<SubTitle *> * Lines = nullptr;
 };
 
-MovieSubtitlesFields & FieldsOf(MovieSubtitles * subtitles)
-{
-	return *reinterpret_cast<MovieSubtitlesFields *>(subtitles);
-}
+// The callback the subtitles are given.
+void LineCallback(SubTitle const *) {}
 
 // Everything the player reads that other code owns, saved and restored.
 struct Scope
@@ -404,9 +430,8 @@ void TestNoMovie()
 	// With handlers: the reason asked, no subtitles read.
 	InstallBink();
 	Log.OpenAnswers = false;
-	SubtitleSeams seams;
 	BinkPlayer failed("w15mnone.bik");
-	Check("no movie: the error asked", Log.Errors == 1 && Subs.Loads == 0 && Log.Volumes.empty());
+	Check("no movie: the error asked", Log.Errors == 1 && failed.Subtitles == nullptr && Log.Volumes.empty());
 	failed.Play();
 	Check("no movie: Play asks the error again", Log.Errors == 2);
 }
@@ -415,22 +440,21 @@ void TestNoMovie()
 void TestCentred()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
 	RecSurface hidden(301, 201);
 	DSurface::Hidden = &hidden;
 
-	// Lines: (301 - 100) / 2 = 100, (201 - 60) / 2 = 70.
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
+	// Lines (the subtitles file has the movie's entry): (301 - 100) / 2 =
+	// 100, (201 - 60) / 2 = 70.
+	WriteSubtitles(LooseSubtitles);
 	{
 		BinkPlayer player(LooseName);
 		Check("centred: on Hidden", player.Target == &hidden && Same(player.Area, 100, 70, 100, 60));
-		Check("centred: the subtitles read for the name", Subs.Loads == 1 && Subs.LoadedName == LooseName);
+		Check("centred: the subtitles read for the name", player.Subtitles != nullptr
+			&& player.Subtitles->Lines != nullptr && player.Subtitles->Lines->Count == 1
+			&& player.Subtitles->Picture != nullptr);
 		Check("centred: no primary surface, no surface type asked of", Log.TypeAskedOf == nullptr
 			&& player.SurfaceType == 10);
 	}
-	Check("centred: the subtitles freed", Subs.Freed.size() == 1);
 
 	// Hidden smaller than the movie: (50 - 100) / 2 = -25 and (40 - 60) / 2
 	// = -10, clipped to {0, 0, 50, 40}.
@@ -451,17 +475,13 @@ void TestCentred()
 		*rect = LTRBStruct{10, 20, 810, 620};
 		return 1;
 	};
-	Subs.Template.Lines = nullptr;
+	// (Subtitles without lines: Load answers an object for every name.)
+	std::remove("subtitlemd.txt");
 	{
 		BinkPlayer player(LooseName);
-		Check("centred: no lines, on the screen", player.Target == &primary && Same(player.Area, 350, 270, 100, 60));
+		Check("centred: no lines, on the screen", player.Target == &primary && Same(player.Area, 350, 270, 100, 60)
+			&& player.Subtitles != nullptr && player.Subtitles->Lines == nullptr);
 		Check("centred: the primary surface's type", Log.TypeAskedOf == &screen && player.SurfaceType == 10);
-	}
-	Subs.Answer = false;
-	{
-		BinkPlayer player(LooseName);
-		Check("centred: no subtitles, on the screen", player.Target == &primary
-			&& Same(player.Area, 350, 270, 100, 60));
 	}
 	// No client area (GetClientRect fails): (0 - 100) / 2 = -50 and
 	// (0 - 60) / 2 = -30, clipped: width 100 - 50 = 50, height 60 - 30 = 30.
@@ -477,11 +497,17 @@ void TestCentred()
 void TestOpenLoose()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int device;
-	static int directSound;
-	Audio::Device = reinterpret_cast<AudioDeviceTag *>(&device);
-	Pending::Handler sound(0x40A7A0, []() -> void * { return &directSound; });
+	static AudioDeviceTag device;
+	struct FakeDirectSound : Platform::IDirectSound
+	{
+		unsigned Release() override { return 0; }
+		int CreateSoundBuffer(Platform::BufferDesc const *, Platform::IDirectSoundBuffer **, void *) override { return 0; }
+		int GetCaps(Platform::Caps *) override { return 0; }
+		int SetCooperativeLevel(void *, unsigned) override { return 0; }
+	};
+	static FakeDirectSound directSound;
+	Audio::Device = &device;
+	Platform::DirectSound = &directSound; // Audio::DirectSound (0x40A7A0) answers it
 	Log.Movie.FrameRate = 2997;
 	Log.Movie.FrameRateDiv = 100;
 	RecSurface target(640, 400);
@@ -490,7 +516,7 @@ void TestOpenLoose()
 		&& player.Movie == &Log.Movie && player.File == -1);
 	Check("loose: the sound through DirectSound", Log.SoundSystems == 1
 		&& Log.SoundOpen == &Platform::Bink_Open_Direct_Sound
-		&& Log.SoundParam == reinterpret_cast<unsigned long>(&directSound));
+		&& Log.SoundParam == reinterpret_cast<unsigned long>(static_cast<Platform::IDirectSound *>(&directSound)));
 	// 0.5 * 32768.
 	Check("loose: the voice volume", Log.Volumes.size() == 1 && Log.Volumes[0] == 16384
 		&& BinkPlayer::LastVolume == 0.5f);
@@ -509,12 +535,12 @@ void TestOpenLoose()
 	// Without a sound device no sound system is set.
 	Audio::Device = nullptr;
 	Check("loose: no device", Log.SoundSystems == 2 && player.Open(LooseName) && Log.SoundSystems == 2);
+	Platform::DirectSound = nullptr;
 }
 
 void TestOpenMix()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	// The archive's body starts at 8; the movie at 4 in it: byte 12.
 	WriteFile(MixName, "headers-....MOVIE-BYTES");
 	CRCEngine crc;
@@ -562,26 +588,20 @@ void TestOpenMix()
 void TestCloseAndDestroy()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
 	RecSurface target(640, 400);
-	MovieSubtitles * read = nullptr;
 	{
 		BinkPlayer player(LooseName, &target);
-		read = player.Subtitles;
-		Check("destroy: subtitles read", read != nullptr);
+		Check("destroy: subtitles read", player.Subtitles != nullptr);
+		AddLine(Given(player, nullptr, RectangleStruct{0, 0, 0, 0}, RectangleStruct{0, 0, 0, 0}).Lines, 0);
 	}
-	Check("destroy: the subtitles freed and the movie closed", Subs.Freed.size() == 1 && Subs.Freed[0] == read
-		&& Log.Closes == 1);
+	Check("destroy: the movie closed", Log.Closes == 1);
 
 	BinkPlayer player(LooseName, &target);
 	player.Close();
 	Check("close: everything", player.Subtitles == nullptr && player.Movie == nullptr && player.File == -1
-		&& Subs.Freed.size() == 2 && Log.Closes == 2);
+		&& Log.Closes == 2);
 	player.Close();
-	Check("close: twice is nothing", Subs.Freed.size() == 2 && Log.Closes == 2);
+	Check("close: twice is nothing", player.Subtitles == nullptr && Log.Closes == 2);
 }
 
 // --- 0x432AB0 --------------------------------------------------------------------
@@ -589,7 +609,6 @@ void TestCloseAndDestroy()
 void TestSetPosition()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	player.SetPosition(20, 30);
@@ -619,7 +638,6 @@ void TestSetPosition()
 void TestGoToFrame()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	player.LastFrame = 5;
@@ -631,7 +649,6 @@ void TestGoToFrame()
 void TestFrameMilliseconds()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	// 30 a second: 1000 / 30 = 33; 2997 / 100 = 29: 1000 / 29 = 34.
@@ -644,24 +661,22 @@ void TestFrameMilliseconds()
 void TestSetSubtitleCallback()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
-	static int callback;
 	RecSurface target(640, 400);
 	BinkPlayer bare(LooseName, &target);
-	bare.SetSubtitleCallback(&callback);
-	Check("callback: without subtitles nothing", Subs.Callback == nullptr);
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
+	bare.Subtitles->Free();
+	delete bare.Subtitles;
+	bare.Subtitles = nullptr;
+	bare.SetSubtitleCallback(&LineCallback);
+	Check("callback: without subtitles nothing", bare.Subtitles == nullptr);
 	BinkPlayer player(LooseName, &target);
-	player.SetSubtitleCallback(&callback);
-	Check("callback: given to the subtitles", Subs.CallbackOf == player.Subtitles && Subs.Callback == &callback);
+	player.SetSubtitleCallback(&LineCallback);
+	Check("callback: given to the subtitles", player.Subtitles != nullptr
+		&& player.Subtitles->Callback == &LineCallback);
 }
 
 void TestPause()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	player.Pause(true);
@@ -672,7 +687,6 @@ void TestPause()
 void TestIsDone()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	Log.Movie.FrameNum = 2;
@@ -690,7 +704,6 @@ void TestIsDone()
 void TestCheckFrameDue()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	Log.Waits = {1};
@@ -709,7 +722,6 @@ void TestCheckFrameDue()
 void TestDrawFrame()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	player.SetPosition(20, 30);
@@ -763,7 +775,6 @@ void TestDrawFrame()
 void TestDrawFrameFocus()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	player.SetPosition(20, 30);
@@ -804,26 +815,26 @@ void TestDrawFrameFocus()
 void TestDrawFrameSubtitles()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
 	RecSurface picture(80, 16);
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
-	Subs.Template.Picture = &picture;
-	Subs.Template.Drawn = RectangleStruct{5, 2, 40, 10};
-	Subs.Template.Previous = RectangleStruct{3, 1, 50, 12};
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
+	Given given(player, &picture, RectangleStruct{5, 2, 40, 10}, RectangleStruct{3, 1, 50, 12});
+	// A line due at 2 (shown at frame 1 times FrameTime 2) and one at 5
+	// (not yet at frame 2's 4). Without a font the line drawn only fills
+	// the old place on the picture (MovieSubtitles::DrawLine): Drawn and
+	// Previous stay.
+	SubTitle * const first = AddLine(given.Lines, 2);
+	AddLine(given.Lines, 5);
 	player.SetPosition(20, 30);
 
 	// The picture changed: the old line erased at {3 + (100 - 80) / 2 +
 	// 20, 1 + (60 - 16) + 30} = {33, 75}, the frame copied whole, the new
-	// line drawn at {20 + 5 + 10, 30 + 2 + 44} = {35, 76}. The time: frame
-	// 1 times FrameTime 2.
-	Subs.UpdateAnswer = true;
+	// line drawn at {20 + 5 + 10, 30 + 2 + 44} = {35, 76}.
 	Log.Waits = {0, 1};
 	player.DrawFrame(&target, 0, 0);
-	Check("subtitles: the time asked", Subs.Times.size() == 1 && Subs.Times[0] == 2);
+	Check("subtitles: the line due at time 2", player.Subtitles->NextLine == 1
+		&& player.Subtitles->CurrentLine == first && picture.Fills.size() == 1
+		&& Same(picture.Fills[0].Rect, 5, 2, 40, 10));
 	Check("subtitles: erased", target.Fills.size() == 1 && Same(target.Fills[0].Rect, 33, 75, 50, 12)
 		&& target.Fills[0].Color == 0);
 	Check("subtitles: the whole frame", Log.Copies.size() == 1
@@ -833,11 +844,10 @@ void TestDrawFrameSubtitles()
 		&& target.Blits[0].B);
 
 	// Unchanged: not erased, the changes copied, drawn again. Frame 2:
-	// time 4.
-	Subs.UpdateAnswer = false;
+	// time 4, before the next line.
 	Log.Waits = {0, 1};
 	player.DrawFrame(&target, 0, 0);
-	Check("subtitles: unchanged", Subs.Times.size() == 2 && Subs.Times[1] == 4 && target.Fills.size() == 1
+	Check("subtitles: unchanged", player.Subtitles->NextLine == 1 && target.Fills.size() == 1
 		&& Log.Copies.size() == 2 && Log.Copies[1].Flags == 10 && target.Blits.size() == 2);
 }
 
@@ -846,7 +856,6 @@ void TestDrawFrameSubtitles()
 void TestUpdate()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
 	player.SetPosition(20, 30);
@@ -862,16 +871,10 @@ void TestUpdate()
 void TestRedraw()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
 	RecSurface picture(80, 16);
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
-	Subs.Template.Picture = &picture;
-	Subs.Template.Drawn = RectangleStruct{5, 2, 40, 10};
-	Subs.Template.Previous = RectangleStruct{3, 1, 50, 12};
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
+	Given given(player, &picture, RectangleStruct{5, 2, 40, 10}, RectangleStruct{3, 1, 50, 12});
 	player.SetPosition(20, 30);
 	player.Redraw();
 	Check("redraw: erased, copied whole, drawn", target.Fills.size() == 1 && Log.Copies.size() == 1
@@ -900,17 +903,11 @@ void TestRedraw()
 void TestDrawCurrent()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
 	RecSurface picture(80, 16);
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
-	Subs.Template.Picture = &picture;
-	Subs.Template.Drawn = RectangleStruct{5, 2, 40, 10};
-	Subs.Template.Previous = RectangleStruct{3, 1, 50, 12};
 	RecSurface target(640, 400);
 	RecSurface other(320, 200);
 	BinkPlayer player(LooseName, &target);
+	Given given(player, &picture, RectangleStruct{5, 2, 40, 10}, RectangleStruct{3, 1, 50, 12});
 	player.DrawCurrent(&other, 7, 8, false);
 	Check("current: the changes at (7, 8), not erased", Log.Copies.size() == 1 && Log.Copies[0].X == 7
 		&& Log.Copies[0].Y == 8 && Log.Copies[0].Flags == 10 && Log.Copies[0].Height == 200
@@ -925,17 +922,12 @@ void TestDrawCurrent()
 void TestDrawSubtitles()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
 	RecSurface picture(80, 16);
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
-	Subs.Template.Picture = &picture;
-	Subs.Template.Drawn = RectangleStruct{5, 2, 40, 10};
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
+	Given given(player, &picture, RectangleStruct{5, 2, 40, 10}, RectangleStruct{0, 0, 0, 0});
 	player.SetPosition(20, 30);
-	MovieSubtitlesFields & fields = FieldsOf(player.Subtitles);
+	MovieSubtitles & fields = *player.Subtitles;
 
 	player.DrawSubtitles(&target);
 	Check("draw: centred at the bottom", target.Blits.size() == 1 && Same(target.Blits[0].To, 35, 76, 40, 10));
@@ -958,8 +950,12 @@ void TestDrawSubtitles()
 	player.DrawSubtitles(&target);
 	Check("draw: nothing drawn, no line or no lines", target.Blits.size() == 3);
 
-	Subs.Answer = false;
 	BinkPlayer bare(LooseName, &target);
+	bare.DrawSubtitles(&target);
+	Check("draw: subtitles without lines", target.Blits.size() == 3);
+	bare.Subtitles->Free();
+	delete bare.Subtitles;
+	bare.Subtitles = nullptr;
 	bare.DrawSubtitles(&target);
 	Check("draw: without subtitles", target.Blits.size() == 3);
 }
@@ -969,17 +965,12 @@ void TestDrawSubtitles()
 void TestEraseSubtitles()
 {
 	Scope scope;
-	SubtitleSeams seams;
-	static int lines;
 	RecSurface picture(80, 16);
-	Subs.Answer = true;
-	Subs.Template.Lines = &lines;
-	Subs.Template.Picture = &picture;
-	Subs.Template.Previous = RectangleStruct{3, 1, 50, 12};
 	RecSurface target(640, 400);
 	BinkPlayer player(LooseName, &target);
+	Given given(player, &picture, RectangleStruct{0, 0, 0, 0}, RectangleStruct{3, 1, 50, 12});
 	player.SetPosition(20, 30);
-	MovieSubtitlesFields & fields = FieldsOf(player.Subtitles);
+	MovieSubtitles & fields = *player.Subtitles;
 
 	player.EraseSubtitles(&target);
 	Check("erase: filled with 0", target.Fills.size() == 1 && Same(target.Fills[0].Rect, 33, 75, 50, 12)
@@ -1033,7 +1024,6 @@ void OneFramePerStep()
 void TestPlay()
 {
 	Scope scope;
-	SubtitleSeams seams;
 	static InputManagerClass input;
 	InputManagerClass::Instance = &input;
 	InstallQueue();
@@ -1181,6 +1171,13 @@ void TestPlay()
 
 int main()
 {
+	// The test's files in a directory of its own: the subtitles file has a
+	// fixed name that other tests write too.
+	mkdir("w15m_binkplayer.d", 0755);
+	if (chdir("w15m_binkplayer.d") != 0) {
+		std::printf("FAIL cannot enter w15m_binkplayer.d\n");
+		return 1;
+	}
 	WriteFile(LooseName, "BIK");
 
 	// VERIFIES 0x432690
@@ -1225,5 +1222,9 @@ int main()
 	TestPlay();
 
 	std::remove(LooseName);
+	std::remove("subtitlemd.txt");
+	if (chdir("..") == 0) {
+		rmdir("w15m_binkplayer.d");
+	}
 	return failures == 0 ? 0 : 1;
 }

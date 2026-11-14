@@ -9,7 +9,6 @@
 #include "infantrytype/infantrytypeclass.h"
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_team.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"

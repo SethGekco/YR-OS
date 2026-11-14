@@ -1,5 +1,7 @@
 #pragma once
 
+struct IStream;
+
 // What a campaign mission hands to the next one (YRpp EvadeClass.h; names
 // and offsets from there): the scenario's global variables, the player's
 // money, the mission timer, the difficulty and the stage. 0x44 bytes, no
@@ -23,6 +25,18 @@ public:
 	// as a double, an x87 leftover; it is left alone when the cap is -1).
 	// The scenario's Stage becomes CarryOverStage in every case.
 	void Do();
+
+	// (?) The record into a saved game: its 0x44 bytes (Pack_Image) in one
+	// write, whose HRESULT is the answer. Named by behavior; the saved
+	// game's object writer (Game::Save_All) calls it on Instance and drops
+	// the answer.
+	long Save(IStream * stream) const;
+
+	// Not a game function: the record as the executable writes it (its
+	// memory, 0x44 bytes): each field at its offset, the two padding pairs
+	// (+0x32, +0x42) zero.
+	static int const ImageSize = 0x44;
+	void Pack_Image(unsigned char * image) const;
 
 	char CarryOverGlobals[50] = {}; // +0x00
 	int CarryOverMoney = 0;         // +0x34

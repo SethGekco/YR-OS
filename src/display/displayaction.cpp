@@ -22,7 +22,7 @@
 #include "house/houseclass.h"
 #include "map/waypointpathclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_lower.h"
+#include "planning/planningtokenclass.h"
 #include "session/sessionclass.h"
 #include "super/superweapontypeclass.h"
 #include "tactical/tacticalclass.h"
@@ -181,14 +181,14 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 		break;
 	}
 
-	int const result = Seam::sub_70F0B0(mapped, &cell, object); // 0x70F0B0
+	int const result = Game::AttackMoveAction(mapped, &cell, object); // 0x70F0B0
 	if (shrouded) {
 		switch (result) {
 		case 0x1F:
 		case 0x24:
 			return SetCursor(0x1A, miniMap); // slot 18
 		case 0x1A:
-			return SetCursor(Seam::sub_731CC0(), miniMap); // 0x731CC0
+			return SetCursor(Game::GuardAreaCursor(), miniMap); // 0x731CC0
 		case 0xA:
 		case 0xF:
 		case 0x20:
@@ -262,7 +262,7 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 			return SetCursor(0x54, miniMap);
 		case 0x3E:
 		case 0x3F:
-			return SetCursor(Seam::sub_731CB0(), miniMap); // 0x731CB0
+			return SetCursor(Game::AttackMoveCursor(), miniMap); // 0x731CB0
 		default:
 			return SetCursor(0, miniMap);
 		}
@@ -300,7 +300,7 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 	case 0x3D:
 		return SetCursor(0x11, miniMap);
 	case 0x1A:
-		return SetCursor(Seam::sub_731CC0(), miniMap);
+		return SetCursor(Game::GuardAreaCursor(), miniMap);
 	case 5: {
 		// An attack: its own cursor when the one selected object, a
 		// techno, is close enough to what the mouse is over.
@@ -371,7 +371,7 @@ bool DisplayClass::ConvertAction(CellStruct const & cell, bool shrouded, ObjectC
 		return SetCursor(0x4E, miniMap);
 	case 0x3E:
 	case 0x3F:
-		return SetCursor(Seam::sub_731CB0(), miniMap);
+		return SetCursor(Game::AttackMoveCursor(), miniMap);
 	case 0x1C:
 		// No cursor is set. The executable returns the jump table's index
 		// (the action less one, 0x1B) in EAX: true.
@@ -402,7 +402,7 @@ EventClass TargetEvent(EventType type, ObjectClass * object)
 void SelectClicked(ObjectClass * object)
 {
 	if (Game::IsTypeSelecting()) { // 0x732D00
-		Seam::Game_UICommands_TypeSelect_7327D0(object->GetType()->ID); // 0x7327D0; slot 34, +0x24
+		Game::UICommands_TypeSelect_7327D0(object->GetType()->ID); // 0x7327D0; slot 34, +0x24
 	} else {
 		object->Select(); // slot 83
 	}
@@ -507,7 +507,7 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 		}
 		if (!PlacementNearBase || !PlacementUnshrouded) { // +0x1180, +0x1181
 			VoxClass::Play("EVA_CannotDeployHere", -1, -1); // 0x752700; 0x82012C
-			Seam::sub_731CF0(); // 0x731CF0
+			Game::ClearSelectionCommandFlag(); // 0x731CF0
 			return;
 		}
 		TechnoTypeClass const * const techno = dynamic_cast<TechnoTypeClass const *>(CurrentBuildingType); // 0x7CAAE4
@@ -519,7 +519,7 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 			? static_cast<TechnoClass *>(CurrentBuilding) : nullptr;
 		TechnoClass::ClearSidebarTabObject(building); // 0x734270
 		if (Unsorted::ArmageddonMode) {
-			Seam::sub_731CF0();
+			Game::ClearSelectionCommandFlag();
 			return;
 		}
 		CurrentBuildingTypeCopy = CurrentBuildingType; // +0x1194
@@ -537,7 +537,7 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 		Instance.CurrentBuilding = nullptr; // 0x88098C
 		Instance.CurrentBuildingType = nullptr; // 0x880990
 		Instance.CurrentBuildingOwnerArrayIndex = -1; // 0x880994
-		Seam::sub_731CF0();
+		Game::ClearSelectionCommandFlag();
 		return;
 	}
 
@@ -552,14 +552,14 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 				goOn = true;
 			}
 		}
-		Seam::TacticalClass_sub_6D9FF0(TacticalClass::Instance, &DisplayClass::SelectBandObject); // 0x6D9FF0, 0x4AC2B0
+		TacticalClass::Instance->SelectBand(&DisplayClass::SelectBandObject); // 0x6D9FF0, 0x4AC2B0
 		TechnoClass::StartTimer_B0EA80(); // 0x70D150
 		DraggingRectangle = false;
 		SetCursor(0, miniMap); // slot 18
 		unknown_bool_11D0 = false; // +0x11D0
 		BandJustEnded = true; // 0xA8ED9D
 		if (!goOn) {
-			Seam::sub_731CF0();
+			Game::ClearSelectionCommandFlag();
 			return;
 		}
 	}
@@ -572,7 +572,7 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 			// The object's selection is toggled.
 			if (object->IsSelected) { // +0x83
 				if (Game::IsTypeSelecting()) {
-					Seam::sub_732600(object->GetType()->ID); // 0x732600
+					Game::UICommands_TypeDeselect(object->GetType()->ID); // 0x732600
 				} else {
 					object->Deselect(); // slot 84
 				}
@@ -584,7 +584,7 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 			action = 7;
 			if (object == nullptr) {
 				unknown_bool_11D0 = false;
-				Seam::sub_731CF0();
+				Game::ClearSelectionCommandFlag();
 				return;
 			}
 			select = true;
@@ -592,14 +592,14 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 	} else if (action == 7) {
 		if (object == nullptr) {
 			unknown_bool_11D0 = false;
-			Seam::sub_731CF0();
+			Game::ClearSelectionCommandFlag();
 			return;
 		}
 		select = true;
 	} else if (action == 0) {
 		if (object == nullptr || !object->CanBeSelected() || object->IsSelected) { // slot 78
 			unknown_bool_11D0 = false;
-			Seam::sub_731CF0();
+			Game::ClearSelectionCommandFlag();
 			return;
 		}
 		select = true;
@@ -625,12 +625,12 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 			int const z = MapClass::Instance.GetCellAt(cell)->Level * InitialValues::g_8a0740; // 0x5657A0; +0x11B; 0x8A0740
 			BeaconManagerClass::Instance.SelectBeaconAt(cell.X * 256 + 128, cell.Y * 256 + 128, z); // 0x89C3B0, 0x430F70
 			unknown_bool_11D0 = false;
-			Seam::sub_731CF0();
+			Game::ClearSelectionCommandFlag();
 			return;
 		}
 		if (action == 0 || action == 7) {
 			unknown_bool_11D0 = false;
-			Seam::sub_731CF0();
+			Game::ClearSelectionCommandFlag();
 			return;
 		}
 		switch (action) {
@@ -660,11 +660,11 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 			break;
 		default: {
 			// Both planning checks are asked, the first one first.
-			bool const first = Seam::sub_639040(); // 0x639040
-			bool const second = Seam::sub_639130(); // 0x639130
+			bool const first = Planning::IsSelectionHomogeneous(); // 0x639040
+			bool const second = Planning::IsWithinPlannerMaximum(); // 0x639130
 			if (!first || !second) {
 				unknown_bool_11D0 = false;
-				Seam::sub_731CF0();
+				Game::ClearSelectionCommandFlag();
 				return;
 			}
 			break;
@@ -713,5 +713,5 @@ void DisplayClass::LeftMouseButtonUp(CoordStruct const & coords, CellStruct cons
 		Queue(EventClass(player->ArrayIndex, EventType::SpecialPlace, super->ArrayIndex, cell)); // 0x4C6B60; +0x98
 	}
 	unknown_bool_11D0 = false;
-	Seam::sub_731CF0();
+	Game::ClearSelectionCommandFlag();
 }

@@ -1,11 +1,14 @@
 #include "radar/radareventclass.h"
 
 #include "game/globals.h"
+#include "platform/com.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
+#include "trigger/triggerimage.h"
 
+#include <cstring>
 #include <new>
 
 // The executable's data at 0x7F0998.
@@ -32,6 +35,53 @@ DynamicVectorClass<RadarEventClass *> RadarEventClass::Array; // 0xB04DA8
 CellStruct RadarEventClass::LastEventCells[8] = {};            // 0xB04D48
 int RadarEventClass::LastEventIndex = 0;                       // 0xB04D88
 int RadarEventClass::LastEventCursor = 0;                      // 0xB04DD8
+CellStruct RadarEventClass::SavedCell = {};                    // 0xB04D78
+
+// gamemd 0x6607D0 RadarEventClass::SaveVector(IStream *) (?)
+bool RadarEventClass::SaveVector(IStream * stream)
+{
+	int const count = Array.Count; // 0xB04DB8
+	if (static_cast<int>(stream->Write(&count, 4, nullptr)) < 0) {
+		return false;
+	}
+	for (int i = 0; i < count; ++i) {
+		unsigned char image[ImageSize];
+		Array.Items[i]->Pack_Image(image); // 0xB04DAC
+		if (static_cast<int>(stream->Write(image, ImageSize, nullptr)) < 0) {
+			return false;
+		}
+	}
+	unsigned char cell[4];
+	TriggerImage::Put16(cell, 0, static_cast<unsigned short>(SavedCell.X));
+	TriggerImage::Put16(cell, 2, static_cast<unsigned short>(SavedCell.Y));
+	return static_cast<int>(stream->Write(cell, 4, nullptr)) >= 0;
+}
+
+void RadarEventClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	std::memset(image, 0, ImageSize);
+	Put32(image, 0x00, static_cast<unsigned>(Type));
+	Put32(image, 0x04, static_cast<unsigned>(RadarX));
+	Put32(image, 0x08, static_cast<unsigned>(RadarY));
+	std::memcpy(image + 0x0C, &Speed, 4);
+	std::memcpy(image + 0x10, &RotationValue, 4);
+	std::memcpy(image + 0x14, &RotationSpeed, 4);
+	std::memcpy(image + 0x18, &ColorValue, 4);
+	std::memcpy(image + 0x1C, &ColorSpeed, 4);
+	Put16(image, 0x20, static_cast<unsigned short>(MapCoords.X));
+	Put16(image, 0x22, static_cast<unsigned short>(MapCoords.Y));
+	CDTimerClass const * const timers[2] = {&DurationTimer, &VisibilityTimer};
+	int at = 0x24;
+	for (CDTimerClass const * timer : timers) {
+		Put32(image, at, static_cast<unsigned>(timer->StartTime));
+		Put32(image, at + 4, static_cast<unsigned>(timer->Clock));
+		Put32(image, at + 8, static_cast<unsigned>(timer->TimeLeft));
+		at += 0x0C;
+	}
+	image[0x3C] = Rotating ? 1 : 0;
+	image[0x3D] = Visible ? 1 : 0;
+}
 
 // gamemd 0x660B80 RadarEventClass::NoteLastEventCell(CellStruct const &) (?)
 void RadarEventClass::NoteLastEventCell(CellStruct const & cell)

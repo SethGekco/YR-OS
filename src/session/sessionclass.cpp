@@ -219,3 +219,28 @@ void SessionClass::Pause()
 	WWMouseClass::Instance->HideCursor(); // slot 3
 	ScenarioClass::InputUnlockFrame = 0;  // 0xB07784
 }
+
+#include "session/nodenametype.h"
+
+// gamemd 0x69BC20 SessionClass::Port_Of_House(int) const (?)
+unsigned short SessionClass::Port_Of_House(int house) const
+{
+	// The answer is a word; the executable leaves the loop counter's high
+	// half above it.
+	for (int i = 0; i < NodeNameType::Array.Count; ++i) { // 0xA8DA84
+		if (NodeNameType::Array.Items[i]->HouseIndex == house) { // +0x6F
+			return i < 8 ? Ports[i] : 0; // +0x307A; past the eighth the executable reads on
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x69BBF0 SessionClass::Remove_Port(int) (?)
+void SessionClass::Remove_Port(int index)
+{
+	// A negative index moves the words before Ports in the executable
+	// (the loop starts there); from 0 here.
+	for (int i = index < 0 ? 0 : index; i < 7; ++i) {
+		Ports[i] = Ports[i + 1]; // +0x307A
+	}
+}

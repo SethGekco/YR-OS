@@ -10,6 +10,7 @@
 #include "runtime/vectorclass.h"
 
 class MovieHandle;
+class SubTitle;
 
 // The movie names (YRpp MovieInfo::Array; the executable's vector is a
 // DynamicVectorClass<char const *>, vtable 0x7EE0B4, filled from the rules'
@@ -77,7 +78,7 @@ void PlayMovieInSidebar(int index, bool pauseGame);
 // list (MessageListClass::AddMessage: no name, id 0, the line's text at
 // +0x14, colour scheme 0, style 0x4046, its duration at +0x04 as the
 // timeout, not silent). A __fastcall (the line in ECX).
-void ShowSubtitleLine(void * line);
+void ShowSubtitleLine(SubTitle const * line);
 
 // (?) Whether the display can stretch a picture as it copies it
 // (DSurface::Create_Primary, 0x4BA770, the lower range's, sets it from bit

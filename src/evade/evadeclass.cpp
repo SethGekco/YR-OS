@@ -3,6 +3,8 @@
 #include "evade/evadeclass.h"
 
 #include "game/globals.h"
+#include "platform/com.h"
+#include "trigger/triggerimage.h"
 #include "house/houseclass.h"
 #include "runtime/fpu.h"
 #include "scenario/scenarioclass.h"
@@ -58,4 +60,23 @@ void EvadeClass::Do()
 		}
 	}
 	ScenarioClass::Instance->Stage = CarryOverStage; // +0x35A0
+}
+
+// gamemd 0x4C6340 EvadeClass::Save(IStream *) (?)
+long EvadeClass::Save(IStream * stream) const
+{
+	unsigned char image[ImageSize];
+	Pack_Image(image);
+	return stream->Write(image, ImageSize, nullptr); // slot +0x10
+}
+
+void EvadeClass::Pack_Image(unsigned char * image) const
+{
+	using namespace TriggerImage;
+	std::memset(image, 0, ImageSize);
+	std::memcpy(image, CarryOverGlobals, sizeof CarryOverGlobals);       // +0x00
+	Put32(image, 0x34, static_cast<unsigned>(CarryOverMoney));          // +0x34
+	Put32(image, 0x38, static_cast<unsigned>(CarryOverTimer));          // +0x38
+	Put32(image, 0x3C, static_cast<unsigned>(CarryOverDifficulty));     // +0x3C
+	Put16(image, 0x40, static_cast<unsigned short>(CarryOverStage));    // +0x40
 }

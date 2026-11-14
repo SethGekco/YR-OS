@@ -3291,6 +3291,75 @@ bytes, and 807 tests.
   (seams_render, seams_flight) folded into their callers; the stale comments
   in fakes.h (0x737C90), objectclass.h and warheadtypeclass.cpp.
 
+## Decisions of wave 16a (2026-11-14)
+
+Three subsystem agents at once, each on its own files: foundation (144
+functions, 26,463 bytes, `tests/w16a_*`), media (89, 10,412 bytes,
+`tests/w16v_*`) and network (129, 14,396 bytes, `tests/w16n_*`). Pending
+seams went from 36 to 22. The ledger stands at 12,792 converted or verified
+functions, 54.0% of code bytes, and 825 tests.
+
+- Foundation: the save side end to end: ScenarioClass::SaveGame 0x67CEF0,
+  Game::Save_All 0x67D300 with Save_Globals and the Save_Vector
+  instantiations, RulesClass::Save 0x674730, the TypeList saves,
+  CStreamClass with its class factory and LZO compress / decompress, checked
+  byte for byte by `tests/w16a_savegame_test.cpp`; the click and type-select
+  functions behind DisplayClass; TabClass::Init_IO and
+  OwnerDraw::UpdateControlPosition; the DiscreteDistribution vectors. The
+  forwarders that already called real members were folded into their callers
+  and `seams_lower`, `seams_render`, `seams_flight`, `seams_surface`,
+  `seams_team`, `seams_upper.cpp` and `seams_middle.cpp` deleted (their
+  headers stay where others include them).
+- Media: MovieSubtitles (`movie/moviesubtitles.cpp`); ThemeClass Init, AI,
+  Play, Save and Load; the DirectSound driver over the shim
+  `platform/dsound.*`; the audio channel, device and event helpers; VQA
+  leaves and LCW_Uncompress; MovieHandle slot 8 is pure and FakeMovieHandle
+  takes the subtitle callback.
+- Network: CommBufferClass, ConnectionClass, IPXConnClass,
+  IPXGlobalConnClass, the IPXManagerClass messages, NullModemClass (new, not
+  polymorphic like IPXManagerClass), WinsockInterfaceClass slots over the
+  loopback shim `platform/winsock.*`, the SessionIpb set-up with
+  ThreadTimingType and the streamer thread over `platform/thread.*`.
+- Modelling: save images put every declared field at its offset, pointers as
+  32-bit ids, undeclared bytes and list bytes zero, lists after the image
+  (RulesClass::Pack_Image is generated from the header, 721 fields); the QI
+  `void*` convention of the storage shim (StorageStream* for StreamId,
+  StorageUnknown* for UnknownId, AbstractClass answers itself for
+  IPersistStream); IPXAddressClass is 12 bytes; CommBufferClass,
+  ConnectionClass, IPXConnClass and IPXGlobalConnClass are polymorphic and
+  own their queue and buffer; connection timing fields are unsigned;
+  AudioListNode::Step carries three markers; MixRound updates the eight
+  level sets in the executable's order; 0x524EC0 is an identity function.
+- Deliberate changes, each commented: SaveGame releases everything and
+  answers false where the original raises `_com_issue_error`; a null Persist
+  is guarded before Save_All; the wide save name ends at [0x3F];
+  CStreamClass answers E_POINTER for a null buffer and E_FAIL with no
+  stream; out-of-range queue indices give null or 0, long packets are
+  refused before the copy; null level sets are skipped in MixRound;
+  ThemeClass::Play guards a repeat index past the list; FrameGroup does
+  nothing for a group count of 0.
+- Test rules: a save needs `VeinholeMonsterClass::SharedVeinMap` (the
+  end-to-end test supplies a small map); a test that hands its own queue to
+  a connection sets the Queue pointer to null before teardown; subtitle
+  tests use private temporary directories; dialog MoveWindow calls are
+  recorded apart from the game window's in `tests/w15a_videostage.h`.
+- Owed to the next pass: the load side (ScenarioClass::LoadGame 0x67E440
+  with 0x67E730, RulesClass::Load 0x675210, the class Load slots); the class
+  Save slots still at pseudocode (Foot 0x4DB690, Building 0x454190, Unit
+  0x744600, Aircraft 0x41B5C0, Infantry 0x521B00, IsoTile 0x5439F0,
+  IsoTileType 0x549D70, LightSource 0x555110, ParticleSystem 0x630090,
+  ParticleSystemType 0x644830, SmudgeType 0x6B58B0, Tiberium 0x7220D0,
+  WaypointPath 0x763D90, House 0x504080) and MouseClass::Save 0x5BE6D0;
+  GameOptionsType::Save 0x69B560; SidebarClass::Init_IO 0x6A5310; OwnerDraw
+  0x60C0C0, 0x60A5B0 and FadeDialog 0x608070 (after Game::MainLoop 0x55D360
+  and 0x55CBF0); DSurface::Create_Primary 0x4BA770; the VQA chain 0x7BF740
+  and VQA audio, then VQA Open, Close, Play and SeekFrame; SoundThread
+  0x4095B0; AudioIDXData::Create 0x4011C0; the CD number 0x4790A0;
+  Peers_Channel 0x663D60 and the CRC step 0x64DE80; IPXManagerClass Service
+  0x541820 and its life cycle; the WinsockInterfaceClass Init and UDP / IPX
+  classes; NullModemClass Service with the serial port at 0xB72D20;
+  IonBlastClass.
+
 ## Naming
 
 Ghidra's `FUN_00401000` names are replaced with real names as functions are

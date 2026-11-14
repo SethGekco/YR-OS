@@ -457,6 +457,25 @@ extern Dictionary<void *, OwnerDrawDialogElement> Dialogs; // 0xAC1B00
 // painting code has made and not freed. Named by behavior.
 extern int CacheSurfaceCount; // 0xAC48B4
 
+// YRpp OwnerDraw::UpdateControlPosition (a __fastcall, the window in ECX,
+// `baseSize` in EDX): `window` moved to (0, 0) and sized to
+// Drawing::RenderWidth x RenderHeight (MoveWindow, no repaint), noted in
+// PositionedDialog, and each of its child windows laid out again from
+// `baseSize`, the screen size it was laid out for (EnumChildWindows with
+// UpdateControlPositionProc and `baseSize` as the parameter).
+// Game::ChangeVideoMode calls it for every dialog on the dialog stack.
+void UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseSize);
+
+// (?) UpdateControlPosition's EnumChildWindows callback (0x60C0C0,
+// __stdcall): a child `control` of PositionedDialog laid out again for the
+// new screen size from the OwnerDrawLayoutSize `baseSize` points at; 1 (go
+// on). Not converted yet: a seam. Named by behavior.
+int UpdateControlPositionProc(void * control, std::intptr_t baseSize);
+
+// (?) The dialog UpdateControlPosition is laying out, which its callback
+// compares each child's parent with. Named by behavior.
+extern void * PositionedDialog; // 0xAC48A8
+
 // (?) Frees the picture `dialog` keeps (its CacheSurface, deleted through
 // its deleting destructor, slot 0) and counts it off CacheSurfaceCount;
 // nothing for a dialog not in Dialogs or without one. The dictionary

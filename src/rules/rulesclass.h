@@ -19,6 +19,7 @@ class VoxelAnimTypeClass;
 class WarheadTypeClass;
 class WeaponTypeClass;
 struct SHPStruct;
+struct IStream;
 
 // One of the [Easy]/[Normal]/[Difficult] sections (YRpp DifficultyStruct),
 // 0x50 bytes; read at 0x66D270 in this order.
@@ -212,6 +213,23 @@ public:
 	// BuildSlowdown, DestroyWalls, no ContentScan. A __fastcall in the
 	// executable (the file in ECX, the struct in EDX).
 	static void Read_Difficulty(CCINIClass * ini, DifficultyStruct * difficulty, char const * section);
+
+	// (?) The rules into a saved game (thiscall, the stream the one
+	// argument): the object's image (ImageSize bytes, Pack_Image), the 106
+	// type lists (each its count and 4 bytes per entry, a type as its id;
+	// 28 written inline, the others through the TypeList savers of their
+	// entry types), then the 16 ColorAdd colours (3 bytes each,
+	// Save_Color). No write's answer is looked at. Named by behavior; the
+	// saved game's object writer (Game::Save_All) calls it on Instance.
+	void Save(IStream * stream) const;
+
+	// Not a game function: the image Save writes. The executable writes the
+	// object's memory (0x18C0 bytes); here the zeroed block gets each
+	// declared field at its offset (a pointer as its low 32 bits; the
+	// lists travel after the image and stay zero in it). Bytes no field is
+	// declared at stay zero.
+	static int const ImageSize = 0x18C0;
+	void Pack_Image(unsigned char * image) const;
 	// [Easy], [Normal] and [Difficult] into Difficulties[0..2]
 	// (Read_Difficulty). Always true.
 	bool Read_Difficulties(CCINIClass * ini);

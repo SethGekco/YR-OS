@@ -161,6 +161,7 @@ struct Stage
 		SavedMenu = Platform::MenuHandler;
 		SavedAdjust = Platform::AdjustWindowRectHandler;
 		SavedMove = Platform::MoveWindowHandler;
+		SavedEnumChildren = Platform::EnumChildWindowsHandler;
 		SavedDirectDraw = Platform::DirectDraw;
 		Platform::DirectDraw = &Surfaces;
 		SavedSetDisplayMode = Platform::SetDisplayMode;
@@ -236,6 +237,11 @@ struct Stage
 		};
 		Platform::MoveWindowHandler = [](void * window, int x, int y, int width, int height, int repaint) {
 			Stage & stage = *Current();
+			if (window != Game::hWnd) { // a dialog (UpdateControlPosition)
+				stage.DialogMoves.push_back(RectangleStruct{x, y, width, height});
+				stage.DialogRepaints += repaint;
+				return 1;
+			}
 			Order.push_back("MoveWindow");
 			stage.MoveWindow = window;
 			stage.Moved = RectangleStruct{x, y, width, height};
@@ -269,18 +275,28 @@ struct Stage
 		// since wave 15b: a new mouse is a real WWMouseClass.)
 		// (0x4A8960, DisplayClass::Set_View_Dimensions, had a handler
 		// here; real since wave 15b.)
-		On(0x6D03A0, [](TabClass * self) {
+		// (0x6D03A0, TabClass::Init_IO, had a handler here; real since
+		// wave 16a: the sidebar layer's part, 0x6A5310, is the seam it
+		// reaches; the command bar's art is not loaded, so it is all.)
+		On(0x6A5310, [](SidebarClass * self) {
 			Stage & stage = *Current();
 			Order.push_back("tab layout");
 			++stage.TabLayouts;
-			stage.TabSelf = self;
+			stage.TabSelf = static_cast<TabClass *>(self);
 		});
-		On(0x60C4A0, [](void * window, OwnerDrawLayoutSize * size) {
+		// (0x60C4A0, OwnerDraw::UpdateControlPosition, had a handler
+		// here; real since wave 16a: each dialog is moved (MoveWindow,
+		// above, kept apart from the game window's) and its children
+		// enumerated, recorded here; no children, so its callback, the
+		// seam 0x60C0C0, is not reached.)
+		Platform::EnumChildWindowsHandler = [](void * window, Platform::EnumChildProc proc, std::intptr_t param) {
 			Stage & stage = *Current();
 			Order.push_back("UpdateControlPosition");
 			stage.Updated.push_back(window);
-			stage.UpdatedSizes.push_back(*size);
-		});
+			stage.UpdatedSizes.push_back(*reinterpret_cast<OwnerDrawLayoutSize *>(param));
+			stage.UpdateProcs.push_back(proc);
+			return 1;
+		};
 	}
 
 	// The shell frame's shapes put in place (again after
@@ -346,6 +362,7 @@ struct Stage
 		Platform::MenuHandler = SavedMenu;
 		Platform::AdjustWindowRectHandler = SavedAdjust;
 		Platform::MoveWindowHandler = SavedMove;
+		Platform::EnumChildWindowsHandler = SavedEnumChildren;
 		Platform::DirectDraw = SavedDirectDraw;
 		Platform::SetDisplayMode = SavedSetDisplayMode;
 		Drawing::RenderBitsPerPixel = SavedBits;
@@ -387,6 +404,9 @@ struct Stage
 	TabClass * TabSelf = nullptr;
 	std::vector<void *> Updated;
 	std::vector<OwnerDrawLayoutSize> UpdatedSizes;
+	std::vector<Platform::EnumChildProc> UpdateProcs;
+	std::vector<RectangleStruct> DialogMoves;
+	int DialogRepaints = 0;
 	void * PosWindow = nullptr;
 	void * PosAfter = reinterpret_cast<void *>(1);
 	RectangleStruct Pos{};
@@ -424,6 +444,7 @@ struct Stage
 	void * (*SavedMenu)(void *) = nullptr;
 	int (*SavedAdjust)(LTRBStruct *, unsigned, int, unsigned) = nullptr;
 	int (*SavedMove)(void *, int, int, int, int, int) = nullptr;
+	int (*SavedEnumChildren)(void *, Platform::EnumChildProc, std::intptr_t) = nullptr;
 };
 
 inline int SurfaceRecorder::CreateSurface(Platform::DDSurfaceDesc * desc, Platform::IDirectDrawSurface ** surface,

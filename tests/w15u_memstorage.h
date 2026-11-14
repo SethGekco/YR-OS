@@ -109,9 +109,21 @@ public:
 	{
 		++Live;
 	}
-	long QueryInterface(ClassID const &, void ** out) override
+	// IUnknown and IStream answer the stream itself (one reference more);
+	// nothing else.
+	long QueryInterface(ClassID const & interfaceId, void ** out) override
 	{
 		*out = nullptr;
+		if (SameId(interfaceId, Platform::UnknownId)) {
+			*out = static_cast<Platform::StorageUnknown *>(this);
+			++References;
+			return Platform::StorageOk;
+		}
+		if (SameId(interfaceId, Platform::StreamId)) {
+			*out = static_cast<Platform::StorageStream *>(this);
+			++References;
+			return Platform::StorageOk;
+		}
 		return Platform::StorageNoInterface;
 	}
 	unsigned long AddRef() override { return ++References; }
@@ -149,11 +161,73 @@ public:
 		}
 		return Platform::StorageOk;
 	}
+	long Seek(long long move, unsigned long origin, unsigned long long * position) override
+	{
+		long long base = 0;
+		if (origin == 1) {
+			base = static_cast<long long>(Position);
+		} else if (origin == 2) {
+			base = static_cast<long long>(Bytes.size());
+		} else if (origin != 0) {
+			return Platform::StorageInvalidFunction;
+		}
+		if (base + move < 0) {
+			return Platform::StorageInvalidFunction;
+		}
+		Position = static_cast<unsigned long>(base + move);
+		if (position != nullptr) {
+			*position = Position;
+		}
+		++Seeks;
+		return Platform::StorageOk;
+	}
+	long SetSize(unsigned long long size) override
+	{
+		Bytes.resize(static_cast<std::size_t>(size));
+		return Platform::StorageOk;
+	}
+	long CopyTo(Platform::StorageStream * target, unsigned long long count, unsigned long long * read,
+		unsigned long long * written) override
+	{
+		unsigned long const left = static_cast<unsigned long>(Bytes.size()) - Position;
+		unsigned long const moved = count < left ? static_cast<unsigned long>(count) : left;
+		unsigned long put = 0;
+		long const result = target->Write(Bytes.data() + Position, moved, &put);
+		Position += moved;
+		if (read != nullptr) {
+			*read = moved;
+		}
+		if (written != nullptr) {
+			*written = put;
+		}
+		return result;
+	}
 	long Commit(unsigned long) override
 	{
 		++Commits;
+		return CommitAnswer;
+	}
+	long Revert() override { return Platform::StorageOk; }
+	long LockRegion(unsigned long long, unsigned long long, unsigned long) override
+	{
+		return Platform::StorageInvalidFunction;
+	}
+	long UnlockRegion(unsigned long long, unsigned long long, unsigned long) override
+	{
+		return Platform::StorageInvalidFunction;
+	}
+	long Stat(void *, unsigned long) override { return Platform::StorageInvalidFunction; }
+	long Clone(Platform::StorageStream ** out) override
+	{
+		MemoryStream * const copy = new MemoryStream(Bytes, Live, Commits);
+		copy->Position = Position;
+		*out = copy;
 		return Platform::StorageOk;
 	}
+
+	// What Commit answers (a test can make it fail); the Seek calls.
+	long CommitAnswer = Platform::StorageOk;
+	int Seeks = 0;
 
 private:
 	~MemoryStream() = default;
@@ -217,6 +291,12 @@ public:
 		*out = new MemoryStream(found->second, LiveStreams, Commits);
 		return Platform::StorageOk;
 	}
+	long Commit(unsigned long flags) override
+	{
+		++StorageCommits;
+		LastCommitFlags = flags;
+		return CommitAnswer;
+	}
 
 	long Create(ClassID const & formatId, ClassID const * classId, unsigned long flags, unsigned long mode,
 		Platform::PropertyStorage ** out) override
@@ -264,6 +344,9 @@ public:
 	std::vector<unsigned long> Modes;
 	int LiveStreams = 0;
 	int Commits = 0;
+	int StorageCommits = 0;
+	unsigned long LastCommitFlags = 0xFFFFFFFF;
+	long CommitAnswer = Platform::StorageOk;
 	int SetsCreated = 0;
 	int SetsOpened = 0;
 	bool CreateClassNull = false;

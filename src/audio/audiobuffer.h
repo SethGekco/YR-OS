@@ -18,6 +18,10 @@ struct AudioSoundFragmentTag : AudioListNode // +0x00
 	// arrives in EDX, the size on the stack).
 	void Init(void * data, int size);
 
+	// (?) Forgets the sound the piece was put in (Owner null). Named by
+	// behavior.
+	void ClearOwner();
+
 	void * Data = nullptr;         // +0x0C
 	int Size = 0;                  // +0x10
 	AudioSoundTag * Owner = nullptr; // +0x14  the sound AddFragment put it in
@@ -39,6 +43,22 @@ struct AudioSoundTag
 
 	// The first fragment, null when the chain is empty.
 	AudioSoundFragmentTag * FirstFragment();
+
+	// (?) A new sound (0x20 bytes from operator new, zero-filled; the
+	// format, Data, Size and the word at +0x18 cleared, the chain made a
+	// head) with a block of `size` bytes of its own (operator new; `size`
+	// arrives in ECX) as Data, Size `size`. Null when the block cannot be
+	// had (the sound is freed again). Named by behavior.
+	static AudioSoundTag * Create(int size);
+
+	// (?) Frees Data (when there is one) and the sound itself. Named by
+	// behavior.
+	void Destroy();
+
+	// (?) The sound cache calls it before it gives a cached sample's
+	// memory back (0x401B00, 0x4019E0, 0x401FC0); it does nothing (a lone
+	// ret). Named by behavior.
+	void Forget();
 
 	void * Data = nullptr;                // +0x00  a sound without fragments: its one block
 	int Size = 0;                         // +0x04  and how many bytes that is

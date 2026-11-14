@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/basicstructures.h"
+#include "ipx/ipxaddressclass.h"
 #include "runtime/vectorclass.h"
 
 struct AudioLevelsTag;
@@ -171,4 +172,34 @@ public:
 	WideChar MasterPlayerName[21]; // +0x3020  the host's name
 	bool InGameFrameActive;       // +0x30D8
 	int MasterPlayerID;           // +0x3074  the host's house index, -1 when none
+
+	// One connection's network statistics (YRpp's MPStats entry; 0x68
+	// bytes), filled by IPXManagerClass::Update_Stats.
+	struct MPStatsType
+	{
+		char Name[64] = {};          // +0x00
+		int MaxRoundTrip = 0;        // +0x40  ms
+		int Resends = 0;             // +0x44
+		int Lost = 0;                // +0x48
+		int PercentLost = 0;         // +0x4C
+		int MaxAvgRoundTrip = 0;     // +0x50  ms
+		int FrameSyncStalls = 0;     // +0x54
+		int CommandCoundStalls = 0;  // +0x58  (YRpp's spelling)
+		IPXAddressClass Address;     // +0x5C
+	};
+	MPStatsType MPStats[8];          // +0x33C  0xA8B574, by connection slot
+
+	// (?) A port per node, by the node's place in NodeNameType::Array:
+	// where a message to that player goes (IPXManagerClass's
+	// Send_Named_Message, Port_Of_House). Named by behavior.
+	unsigned short Ports[8] = {};    // +0x307A  0xA8E2B2
+
+	// (?) The port (Ports) of the node whose HouseIndex is `house`; 0 when
+	// no node has it. Named by behavior.
+	unsigned short Port_Of_House(int house) const;
+
+	// (?) The port of node slot `index` taken out: the ports after it move
+	// down one, the last (the eighth) keeps its value. Nothing for an index
+	// of 7 or more. Named by behavior.
+	void Remove_Port(int index);
 };

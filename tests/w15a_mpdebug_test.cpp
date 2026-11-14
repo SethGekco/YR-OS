@@ -411,6 +411,12 @@ int main()
 	Drawing::GreenShiftRight = shifts[3];
 	Drawing::BlueShiftLeft = shifts[4];
 	Drawing::BlueShiftRight = shifts[5];
+	// The connections' destructor (0x48BEE0) deletes its queue: these
+	// queues are the test's own.
+	for (IPXConnClass & connection : connections) {
+		connection.Queue = nullptr;
+	}
+	multicast.Queue = nullptr;
 	if (failures != 0) {
 		std::printf("%d failure(s)\n", failures);
 		return 1;

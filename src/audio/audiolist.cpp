@@ -101,6 +101,17 @@ AudioListNode * AudioListNode::First(AudioListNode * list)
 	return first;
 }
 
+// gamemd 0x4035D0 AudioListNode::Step(AudioListNode **) (?)
+// gamemd 0x402C20 AudioListNode::Step(AudioListNode **) (?) (the same instructions)
+// gamemd 0x4031F0 AudioListNode::Step(AudioListNode **) (?) (the same instructions)
+AudioListNode * AudioListNode::Step(AudioListNode ** cursor)
+{
+	if (*cursor != nullptr) {
+		*cursor = Next_(*cursor); // 0x4073E0
+	}
+	return *cursor;
+}
+
 // gamemd 0x4073E0 AudioListNode::Next_(AudioListNode *) (?)
 AudioListNode * AudioListNode::Next_(AudioListNode * node)
 {

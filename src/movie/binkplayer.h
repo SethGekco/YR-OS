@@ -9,35 +9,9 @@
 
 #include "core/basicstructures.h"
 
-class MovieSubtitles;
+#include "movie/moviesubtitles.h"
+
 class Surface;
-
-// What the movie players read of the subtitles object (MovieSubtitles,
-// 0x34 bytes, the upper range's code at 0x6C9900 .. 0x6CABA0, not
-// declared yet): a view laid over the pointer MovieSubtitles_Load
-// answers. MERGE: goes when the class is declared with these fields.
-struct MovieSubtitlesFields
-{
-	void * Lines;               // +0x00  the subtitles' lines (null: none to show)
-	int NextLine;               // +0x04
-	void * CurrentLine;         // +0x08
-	void * Callback;            // +0x0C  called instead of drawing the picture
-	Surface * Picture;          // +0x10  the current line drawn
-	RectangleStruct Drawn;      // +0x14  the part of Picture that holds the line
-	RectangleStruct Previous;   // +0x24  the part the line before held (to erase)
-};
-
-// What the sidebar movies' line callback (Game::ShowSubtitleLine) reads of
-// a subtitles line, the same kind of view. MERGE: goes with the class.
-struct MovieSubtitleLineFields
-{
-	int Unknown00;          // +0x00
-	int Duration;           // +0x04  how long the line shows (the message's timeout)
-	int Unknown08;          // +0x08
-	int Unknown0C;          // +0x0C
-	int Unknown10;          // +0x10
-	WideChar const * Text;  // +0x14
-};
 
 namespace Platform {
 struct BinkMovie;
@@ -84,7 +58,7 @@ public:
 
 	// (?) The subtitles call `callback` instead of drawing (nothing
 	// without subtitles).
-	void SetSubtitleCallback(void * callback);
+	void SetSubtitleCallback(SubtitleCallback callback);
 
 	// (?) Bink pauses (`pause` set) or resumes the movie.
 	void Pause(bool pause);

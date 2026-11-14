@@ -4,6 +4,8 @@
 #include "runtime/timer.h"
 #include "runtime/vectorclass.h"
 
+struct IStream;
+
 // A ping on the radar (YRpp RadarEventClass.h): 0x40 bytes, no vtable.
 // Field names from YRpp; the constructor and Create are converted, the
 // drawing and updating code (0x65FCA0 ..) is not.
@@ -50,6 +52,25 @@ public:
 	// __fastcall static in the executable (the kind in ECX). The kind is
 	// not checked against the table's sixteen entries.
 	static bool Create(int type, CellStruct cell);
+
+	// (?) The events into a saved game (a static with the stream in ECX):
+	// the count (4 bytes; the loop runs to the count written), each
+	// event's 0x40 bytes (Pack_Image), then SavedCell's 4 bytes. False at
+	// the first failed write, else whether the last write worked. Named by
+	// behavior; the saved game's object writer (Game::Save_All) calls it.
+	static bool SaveVector(IStream * stream);
+
+	// Not a game function: an event as the executable writes it (its
+	// memory, 0x40 bytes): each field at its offset, the padding after
+	// Visible (+0x3E, +0x3F) zero.
+	static int const ImageSize = 0x40;
+	void Pack_Image(unsigned char * image) const;
+
+	// (?) A cell that only the saved game touches: a zeroed global
+	// (0xB04D78, x and y both 0 by the initializer 0x65FA50) the radar
+	// events' save writes after them and their load reads back. Named by
+	// behavior.
+	static CellStruct SavedCell; // 0xB04D78
 
 	// The constructor: rotation at pi / 4 turning by the rules'
 	// RadarEventRotationSpeed, colour at 0 changing by

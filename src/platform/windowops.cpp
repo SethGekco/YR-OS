@@ -101,6 +101,13 @@ int Move_Window(void * window, int x, int y, int width, int height, int repaint)
 	return MoveWindowHandler != nullptr ? MoveWindowHandler(window, x, y, width, height, repaint) : 0;
 }
 
+int (*EnumChildWindowsHandler)(void * parent, EnumChildProc proc, std::intptr_t param) = nullptr;
+
+int Enum_Child_Windows(void * parent, EnumChildProc proc, std::intptr_t param)
+{
+	return EnumChildWindowsHandler != nullptr ? EnumChildWindowsHandler(parent, proc, param) : 0;
+}
+
 void * (*CreateDialogIndirectHandler)(void * instance, void const * dialogTemplate, void * parent, DialogProc proc,
 	std::intptr_t param) = nullptr;
 int (*DestroyWindowHandler)(void * window) = nullptr;

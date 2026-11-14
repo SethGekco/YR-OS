@@ -12,11 +12,42 @@ struct AudioBufferCursorTag;
 // windows into a stream buffer that a streamer thread empties into a file;
 // while it is 2 the file is played back, the streamer thread filling the
 // buffer and the reader handing the recorded messages out at the message
-// pump count they were recorded at. The set-up (0x53DE00), which starts
-// the streamer thread, is not converted (it needs the lower range's timing
-// block functions 0x403820 .. 0x4038C0); the take-down (Take_Down) is.
-// Named by behavior.
+// pump count they were recorded at. The set-up (Set_Up) starts the
+// streamer thread; the take-down (Take_Down) ends it. Named by behavior.
 namespace SessionIpb {
+
+// (?) The timing of a thread's rounds (0x58 bytes; the streamer thread's
+// at +0x20 of its block, the audio thread's too: 0x402C70, 0x407550,
+// 0x40A090 and 0x4095B0 call these functions). Times are the audio clock's
+// (Game::AudioGetTime), 64-bit, compared unsigned. Named by behavior.
+struct ThreadTimingType
+{
+	// Everything 0, Unknown40 5000.
+	void Init();
+	// Expected and Threshold `interval`, PeakLimit ten times it.
+	void Set_Interval(unsigned long long interval);
+	void Set_Threshold(unsigned long long threshold);
+	void Set_Peak_Limit(unsigned long long limit);
+	// One round at `time`: Delta is the time since the last round (from
+	// 0 the first time); Peak is cleared when over PeakLimit, then raised
+	// to Delta; Overruns counts a Delta over Threshold; Longest the
+	// largest Delta; Rounds one more.
+	void Update(unsigned long long time);
+
+	unsigned long long Expected = 0;   // +0x00
+	unsigned long long Threshold = 0;  // +0x08
+	unsigned long long Delta = 0;      // +0x10
+	unsigned long long Peak = 0;       // +0x18
+	unsigned long long PeakLimit = 0;  // +0x20
+	unsigned long long Last = 0;       // +0x28
+	unsigned long long Longest = 0;    // +0x30
+	unsigned long long Unknown38 = 0;  // +0x38
+	unsigned long long Unknown40 = 0;  // +0x40  (Init: 5000)
+	int Rounds = 0;                    // +0x48
+	int Overruns = 0;                  // +0x4C
+	int Unknown50 = 0;                 // +0x50
+	int Unknown54 = 0;                 // +0x54
+};
 
 // (?) The streamer thread's block (its parameter): the take-down asks the
 // thread to end and waits for it to say it has. Named by behavior.
@@ -27,16 +58,39 @@ struct StreamerBlock
 	int Stopped = 0;     // +0x08  set by the thread as it ends
 	int Unknown0C = 0;   // +0x0C
 	int Interval = 0;    // +0x10  the thread's sleep each round, in milliseconds (the set-up: 100)
-	int Unknown14 = 0;   // +0x14  (the set-up: 0)
+	int Unknown14 = 0;   // +0x14  its high word as a 64-bit time (the set-up: 0)
 	int Started = 0;     // +0x18  set by the thread as it starts
-	// +0x20: a timing block the set-up fills (the lower range's FUN_00403820
-	// .. FUN_004038C0; not declared yet).
+	ThreadTimingType Timing; // +0x20  0xAA0398
 };
 
 extern StreamerBlock Streamer; // 0xAA0378
 extern void * StreamerThread;  // 0xAA03F8  the thread's handle
+extern unsigned StreamerThreadID; // 0xAA03FC
 extern int SectionsMade;       // 0xAA0454  the two critical sections made (0xAA0418, 0xAA0400)
 extern int ThreadRunning;      // 0xAA0458  the thread started
+
+// (?) Sets the recorder up for `windows` window slots (nothing for none)
+// and a stream buffer of `bufferSize` bytes (at least 0x2800): the
+// window table (zeroed), the streamer block (a 100 ms round, its timing
+// expecting that, a threshold and peak limit of four rounds) and the
+// streamer thread (Streamer_Thread on Streamer, 0x1000 bytes of stack,
+// priority 2); the buffer (one item of that size) and both cursors; then
+// Active, RecordedKeyStates cleared and the game's window registered when
+// there is one. 1 when it is set up; anything failing takes it down
+// (Take_Down) and answers 0 (a failed SetThreadPriority after its debug
+// text). The critical sections (0xAA0418, 0xAA0400) are left out (one
+// thread here). A __fastcall. Named by behavior.
+int Set_Up(int windows, int bufferSize);
+
+// (?) The streamer thread (0x53E070, not in the ledger; a stdcall
+// thread routine): Started set, Stopped cleared; until StopRequest, each
+// round updates the timing with the audio clock and, while a mode, the
+// buffer and the file are set: playing back, when less than half the
+// buffer is readable, fills it from the file (cursor 0; EndOfFile unless
+// that answers 1); recording, when less than half is writable, writes half
+// the buffer's size to the file and flushes it; then sleeps Interval ms
+// and counts the round. Stopped is set as it ends; answers 0.
+unsigned Streamer_Thread(void * parameter);
 
 // (?) Takes the recorder down: while Active, what is recorded is written
 // out (Game::StreamerThreadFlush) and recording or playing back stops

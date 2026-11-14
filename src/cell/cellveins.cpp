@@ -15,7 +15,6 @@
 #include "map/mapclass.h"
 #include "object/objectclass.h"
 #include "overlaytype/overlaytypeclass.h"
-#include "pending/seams_lower.h"
 #include "radar/radarclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/gamenew.h"

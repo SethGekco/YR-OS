@@ -50,6 +50,12 @@ struct AudioListNode
 	// null: the same instructions as First (0x4073E0).
 	static AudioListNode * Next_(AudioListNode * node);
 
+	// (?) A walk's next step: the entry after `*cursor` (Next_) becomes
+	// the cursor, unless the cursor is null already; the answer is the
+	// cursor. Three walks of the sound system carry this body (0x4035D0,
+	// 0x402C20, 0x4031F0).
+	static AudioListNode * Step(AudioListNode ** cursor);
+
 	// As First, without the null test of the list (0x407470).
 	AudioListNode * GetFirst();
 

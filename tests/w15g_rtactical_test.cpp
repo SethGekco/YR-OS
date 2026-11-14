@@ -9,13 +9,17 @@
 // selection. ConvertAction (0x4AAE90) and LeftMouseButtonUp (0x4AB9B0),
 // converted in wave 15b, are the real ones; what they were handed is read
 // back from what they do (both are verified on their own in
-// w15l_displayaction_test): the action's cell, object and action from the
-// pending 0x70F0B0 they ask, a handler that answers 6, whose cursor is
-// 0x15 on a clear cell and the plain 0 in the shroud (both kept as radar
-// cursors, which shows the radar flag); the release's cell and action
-// from the SpecialPlace event of the superweapon type of that action, and
-// its object from the selected doer's order at it (0x731CF0, which every
-// release ends with, is a counting handler). The release's coordinates and
+// w15l_displayaction_test): the action from the cursor ConvertAction
+// shows for it (0x70F0B0, converted in wave 16a, passes it through: 0x35
+// for 0x14, 0x32 for 0x26, 0x2F for 0x29, 0x54 for 0x48; Harvest 6 is
+// 0x15 on a clear cell and the plain 0 in the shroud; all kept as radar
+// cursors, which shows the radar flag), its cell from the planning
+// waypoint being moved, which follows it (DisplayClass::PlanningMode with
+// unknown_11BC set: the probe), its object from the tracked techno being
+// marked under the mouse; the release's cell and action from the
+// SpecialPlace event of the superweapon type of that action, and its
+// object from the selected doer's order at it (every release ends by
+// clearing Game::SelectionCommandFlag, 0x731CF0). The release's coordinates and
 // its radar flag are not read by LeftMouseButtonUp: not checked. Expected
 // values by hand from the disassembly; the view's jump is compared with
 // TacticalClass::SetTacticalPosition (0x6D6070, verified on its own) at
@@ -29,7 +33,9 @@
 #include "event/eventclass.h"
 #include "game/gameoptionsclass.h"
 #include "game/globals.h"
+#include "game/typeselecting.h"
 #include "graphics/zbuffer.h"
+#include "map/waypointpathclass.h"
 #include "object/objectclass.h"
 #include "planning/planningtokenclass.h"
 #include "radar/radarclass.h"
@@ -98,9 +104,8 @@ struct Doer : FakeObject
 struct Converted
 {
 	CellStruct Cell;
-	bool Shrouded;
+	int Cursor; // the cursor shown for the action
 	ObjectClass * Object;
-	int Action;
 	bool Unknown;
 };
 
@@ -127,11 +132,12 @@ Mouse mouse;
 InputManagerClass input;
 Record record;
 Doer * doer = nullptr;
+FakeTechno * trackedObject = nullptr;
 
 // The superweapon types whose actions the radar releases: the type's
 // index tells the action.
 int const ReleasedActions[4] = {0x14, 0x26, 0x29, 0x48};
-int ends = 0; // 0x731CF0's calls
+int releasesSeen = 0;
 
 // The doer's questions cleared too.
 void Record::Clear()
@@ -150,22 +156,30 @@ void Record::Clear()
 
 // The radar's click, with what ConvertAction and LeftMouseButtonUp were
 // handed read back: the cursor is shown anew so that its index and radar
-// flag are kept; the release's events are taken off the queue.
+// flag are kept; the planning waypoint being moved (the probe) takes
+// ConvertAction's cell; the release's events are taken off the queue.
 bool Act(unsigned flags)
 {
 	DisplayClass & display = DisplayClass::Instance;
-	std::size_t const converts = record.Converts.size();
 	std::size_t const releases = record.Releases.size();
-	int const endsBefore = ends;
 	int const orders = doer->Orders;
 	DisplayClass::CursorShown = false;
 	display.MouseCursorIndex = 0x77;
+	WaypointClass probe{-1, -1, -1};
+	display.PlanningMode = true;
+	display.unknown_11BC = &probe;
+	if (trackedObject != nullptr) {
+		trackedObject->IsMouseHovering = false;
+	}
+	Game::SelectionCommandFlag = true;
 	unsigned key = 0;
 	bool const taken = RTacticalClass::Instance.Action(flags, &key, KeyModifier::None);
-	if (record.Converts.size() > converts) {
-		Converted & converted = record.Converts.back();
-		converted.Shrouded = display.MouseCursorIndex == 0; // 0x15 when clear
-		converted.Unknown = display.MouseCursorIsMini;
+	display.PlanningMode = false;
+	display.unknown_11BC = nullptr;
+	if (probe.X != -1) {
+		ObjectClass * const object = trackedObject != nullptr && trackedObject->IsMouseHovering ? trackedObject : nullptr;
+		record.Converts.push_back(Converted{CellStruct{static_cast<short>(probe.X / 256), static_cast<short>(probe.Y / 256)},
+			display.MouseCursorIndex, object, display.MouseCursorIsMini});
 	}
 	EventQueue<128> & queue = EventClass::OutList;
 	for (int i = 0; i < queue.Count; ++i) {
@@ -178,8 +192,12 @@ bool Act(unsigned flags)
 	queue.Count = 0;
 	queue.Head = 0;
 	queue.Tail = 0;
-	// Every release here places a superweapon type and ends once.
-	Check("a release ends once", static_cast<std::size_t>(ends - endsBefore) == record.Releases.size() - releases);
+	// Every release here places a superweapon type and ends by clearing
+	// the flag; nothing else here clears it.
+	bool const released = record.Releases.size() > releases;
+	releasesSeen += released ? 1 : 0;
+	Check("a release ends, nothing else does", Game::SelectionCommandFlag != released);
+	Game::SelectionCommandFlag = false;
 	return taken;
 }
 
@@ -240,8 +258,7 @@ void TestModeAction()
 	record.Clear();
 	Check("mode 0: taken", Click(0x0C, Point2D{18, 32}));
 	Check("mode 0: converted", record.Converts.size() == 1 && SameCell(record.Converts[0].Cell, 6, 5)
-		&& !record.Converts[0].Shrouded && record.Converts[0].Object == nullptr && record.Converts[0].Action == 0x14
-		&& record.Converts[0].Unknown);
+		&& record.Converts[0].Object == nullptr && record.Converts[0].Cursor == 0x35 && record.Converts[0].Unknown);
 	Check("mode 0: released", record.Releases.size() == 1 && SameCell(record.Releases[0].Cell, 6, 5)
 		&& record.Releases[0].Action == 0x14 && record.Releases[0].Object == nullptr && doer->Asked == 0);
 	// A band just ended: not released.
@@ -255,20 +272,33 @@ void TestModeAction()
 	Click(0x04, Point2D{18, 32});
 	Check("mode 0: release only", record.Converts.empty() && record.Releases.size() == 1);
 
-	// With a window the cell's shroud counts: shrouded unless mapped.
-	void * const savedWindow = Game::hWnd;
-	int standIn = 0;
-	Game::hWnd = &standIn;
-	record.Clear();
-	Click(0x08, Point2D{18, 32});
-	Check("mode 0: shrouded", record.Converts.size() == 1 && record.Converts[0].Shrouded);
-	CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{6, 5});
-	cell->AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
-	record.Clear();
-	Click(0x08, Point2D{18, 32});
-	Check("mode 0: mapped", record.Converts.size() == 1 && !record.Converts[0].Shrouded);
-	cell->AltFlags &= ~static_cast<unsigned>(AltCellFlag::Mapped);
-	Game::hWnd = savedWindow;
+	// With a window the cell's shroud counts: shrouded unless mapped. Seen
+	// through the selected doer's Harvest (mode 3 has no action of its
+	// own): 0x15 on a clear cell, 0 in the shroud.
+	{
+		ObjectClass * selection[1] = {doer};
+		LentArray<ObjectClass *> selected(ObjectClass::CurrentObjects, selection, 1);
+		doer->CellAction = 6;
+		display.CurrentSWTypeIndex = 3;
+		record.Clear();
+		Click(0x08, Point2D{18, 32});
+		Check("mode 3: clear without a window", record.Converts.size() == 1 && record.Converts[0].Cursor == 0x15);
+		void * const savedWindow = Game::hWnd;
+		int standIn = 0;
+		Game::hWnd = &standIn;
+		record.Clear();
+		Click(0x08, Point2D{18, 32});
+		Check("mode 3: shrouded", record.Converts.size() == 1 && record.Converts[0].Cursor == 0);
+		CellClass * const cell = MapClass::Instance.GetCellAt(CellStruct{6, 5});
+		cell->AltFlags |= static_cast<unsigned>(AltCellFlag::Mapped);
+		record.Clear();
+		Click(0x08, Point2D{18, 32});
+		Check("mode 3: mapped", record.Converts.size() == 1 && record.Converts[0].Cursor == 0x15);
+		cell->AltFlags &= ~static_cast<unsigned>(AltCellFlag::Mapped);
+		Game::hWnd = savedWindow;
+		doer->CellAction = 0;
+		display.CurrentSWTypeIndex = 0;
+	}
 
 	// Mode 1's 0x25 and mode 9's 0x44 are not kept (the quirk): the
 	// cursor only.
@@ -286,7 +316,7 @@ void TestModeAction()
 	display.CurrentSWTypeIndex = 0xB;
 	record.Clear();
 	Click(0x08, Point2D{18, 32});
-	Check("mode 0xB: kept", record.Converts.size() == 1 && record.Converts[0].Action == 0x48);
+	Check("mode 0xB: kept", record.Converts.size() == 1 && record.Converts[0].Cursor == 0x54);
 
 	// The point from the input manager with flags 0x55, less the view's
 	// width on a sidebar to the right.
@@ -321,7 +351,7 @@ void TestSelected(RadarClass & radar, FakeTechno & tracked)
 	record.Clear();
 	Click(0x0C, Point2D{18, 32});
 	Check("selection, cell: asked", doer->Asked == 2 && SameCell(doer->LastCell, 6, 5) && doer->LastObject == nullptr);
-	Check("selection, cell: its action", record.Converts.size() == 1 && record.Converts[0].Action == 0x26
+	Check("selection, cell: its action", record.Converts.size() == 1 && record.Converts[0].Cursor == 0x32
 		&& record.Releases.size() == 1 && record.Releases[0].Action == 0x26 && SameCell(record.Releases[0].Cell, 6, 5)
 		&& record.Releases[0].Object == nullptr);
 	// An action the radar does not keep: the cursor.
@@ -344,7 +374,7 @@ void TestSelected(RadarClass & radar, FakeTechno & tracked)
 	Check("selection, object: asked", doer->Asked == 2 && doer->LastObject == &tracked
 		&& SameCell(doer->LastCell, -1, -1));
 	Check("selection, object: converted with it", record.Converts.size() == 1 && record.Converts[0].Object == &tracked
-		&& SameCell(record.Converts[0].Cell, 2, 3) && record.Converts[0].Action == 0x29
+		&& SameCell(record.Converts[0].Cell, 2, 3) && record.Converts[0].Cursor == 0x2F
 		&& record.Releases.size() == 1 && record.Releases[0].Object == &tracked
 		&& SameCell(record.Releases[0].Cell, 2, 3));
 	// Not kept: neither the action nor the object.
@@ -378,7 +408,7 @@ void TestPlanningThrough()
 	PlanningNodeClass::PlanningModeActive = true;
 	record.Clear();
 	Click(0x0C, Point2D{18, 32});
-	Check("planning: -1 lets it through", record.Converts.size() == 1 && record.Converts[0].Action == 0x14
+	Check("planning: -1 lets it through", record.Converts.size() == 1 && record.Converts[0].Cursor == 0x35
 		&& record.Releases.size() == 1);
 	PlanningNodeClass::PlanningModeActive = false;
 }
@@ -469,6 +499,7 @@ int main()
 	doer = &theDoer;
 	FakeTechno tracked;
 	tracked.Location = CoordStruct{2 * 256 + 100, 3 * 256 + 7, 0};
+	trackedObject = &tracked;
 
 	// What ConvertAction and LeftMouseButtonUp need: the player's house,
 	// the mouse palette (16-bit), the superweapon types of the released
@@ -494,14 +525,6 @@ int main()
 	SuperWeaponTypeClass::ArrayCount = 4;
 	DisplayClass::MouseShape = nullptr;
 
-	// ConvertAction's question: recorded, answered 6.
-	Pending::Handler convert(0x70F0B0, [](int action, CellStruct const * cell, ObjectClass * object) -> int {
-		record.Converts.push_back(Converted{*cell, false, object, action, false});
-		return 6;
-	});
-	// The end of every release.
-	Pending::Handler end(0x731CF0, []() { ++ends; });
-
 	TestRefused(radar);
 	TestModeAction();
 	TestSelected(radar, tracked);
@@ -509,7 +532,7 @@ int main()
 	TestJump();
 	TestNothing();
 
-	Check("releases happened", ends > 0);
+	Check("releases happened", releasesSeen > 0);
 
 	radar.unknown_14B0 = 0;
 	radar.unknown_14AC = 0;

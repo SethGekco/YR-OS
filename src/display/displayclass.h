@@ -356,6 +356,17 @@ public:
 	long Load(IStream * stream);
 	long Save(IStream * stream);
 
+	// Slot 31 of the map object's own vtable (MouseClass, 0x7E1964; 0x5BE6D0),
+	// not converted: the whole map object into a saved game (the
+	// sidebar's and radar's parts first, the scenario's theater, the
+	// object's 0x556C-byte image, which covers the layers this tree
+	// declares as separate classes, the per-cell and zone arrays, the
+	// crates, every allocated cell through OleSaveToStream, the tagged
+	// cells and the destroyed bridges). Reached through Pending until the
+	// map object's layers are one class; Game::Save_All calls it and drops
+	// its answer.
+	long Save_Mouse(IStream * stream);
+
 	// Slot 34 (+0x88; YRpp InitGUI): the window InfoWindow names, when
 	// there is one, is minimized (CloseWindow) and forgotten.
 	void InitGUI();

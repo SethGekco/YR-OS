@@ -40,6 +40,46 @@ AudioSoundFragmentTag * AudioSoundTag::FirstFragment()
 	return static_cast<AudioSoundFragmentTag *>(Fragments.GetFirst()); // add ecx, 8 and a jump
 }
 
+// gamemd 0x408600 AudioSoundFragmentTag::ClearOwner() (?)
+void AudioSoundFragmentTag::ClearOwner()
+{
+	Owner = nullptr; // +0x14
+}
+
+// gamemd 0x408460 AudioSoundTag::Create(int) (?)
+AudioSoundTag * AudioSoundTag::Create(int size)
+{
+	AudioSoundTag * const sound = new AudioSoundTag; // 0x7C8E17, 0x20 bytes, zero-filled
+	sound->Data = nullptr;
+	sound->Size = 0;
+	sound->Format = nullptr;  // +0x14
+	sound->unknown_18 = 0;    // +0x18
+	sound->Fragments.InitHead(); // +0x08; 0x4072C0
+	sound->Size = size;
+	// The executable's operator new answers null when the block cannot be
+	// had; nothrow does the same here.
+	sound->Data = ::operator new(static_cast<std::size_t>(static_cast<unsigned>(size)), std::nothrow);
+	if (sound->Data == nullptr) {
+		delete sound; // 0x7C8B3D
+		return nullptr;
+	}
+	return sound;
+}
+
+// gamemd 0x4084C0 AudioSoundTag::Destroy() (?)
+void AudioSoundTag::Destroy()
+{
+	if (Data != nullptr) {
+		::operator delete(Data); // 0x7C8B3D
+	}
+	delete this;
+}
+
+// gamemd 0x408530 AudioSoundTag::Forget() (?)
+void AudioSoundTag::Forget()
+{
+}
+
 namespace {
 
 // The item after `item` in its buffer's ring, the head passed over; null

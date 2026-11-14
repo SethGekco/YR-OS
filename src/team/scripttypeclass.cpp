@@ -134,7 +134,6 @@ void ScriptTypeClass::ComputeCRC(CRCEngine & crc) const
 }
 
 #include "ini/iniclass.h"
-#include "pending/seams_team.h"
 #include "text/strtrim.h"
 #include "trigger/triggerimage.h"
 

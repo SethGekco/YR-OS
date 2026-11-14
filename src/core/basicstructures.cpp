@@ -100,6 +100,8 @@ template bool DynamicVectorClass<Point2D>::SetCapacity(int, Point2D *);
 template int VectorClass<Point2D>::FindItemIndex(Point2D const &) const;
 // gamemd 0x5D0AA0 DynamicVectorClass<Point2D>::FindItemIndex(Point2D const &) const
 template int DynamicVectorClass<Point2D>::FindItemIndex(Point2D const &) const;
+// gamemd 0x5D05F0 VectorClass<Point2D>::GetItem(int) const
+template Point2D VectorClass<Point2D>::GetItem(int) const;
 
 // The VectorClass the executable holds for CoordStruct (RTTI
 // TPoint3D<int>, vtable 0x7E4638): each slot is a template body of

@@ -1,5 +1,6 @@
 #include "runtime/structures.h"
 
+#include "platform/com.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 
@@ -112,4 +113,24 @@ bool Dir_Step_Toward(DirStruct & dir, DirStruct const & target, DirStruct const 
 		dir.Raw = static_cast<unsigned short>(step.Raw + current);
 	}
 	return false;
+}
+
+// gamemd 0x6614F0 ColorStruct::Save(IStream *) (?)
+long Save_Color(IStream * stream, ColorStruct const & color)
+{
+	unsigned char const bytes[3] = {color.R, color.G, color.B};
+	return stream->Write(bytes, 3, nullptr); // slot +0x10
+}
+
+// gamemd 0x661510 ColorStruct::Load(IStream *) (?)
+long Load_Color(IStream * stream, ColorStruct & color)
+{
+	unsigned char bytes[3] = {color.R, color.G, color.B};
+	long const result = stream->Read(bytes, 3, nullptr); // slot +0x0C
+	// What a short read leaves is the colour as it was (the original
+	// reads into the colour itself).
+	color.R = bytes[0];
+	color.G = bytes[1];
+	color.B = bytes[2];
+	return result;
 }

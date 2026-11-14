@@ -533,9 +533,7 @@ public:
 
 	// Slot 42 (+0xA8), YRpp's name: whether a building of the type may be
 	// put at `cell` for `owner`: always for a PlaceAnywhere type, otherwise
-	// TechnoTypeClass's answer (0x716150). MERGE: TechnoTypeClass does not
-	// declare the slot yet, so it is a new virtual here, and its base body
-	// is reached through a forwarding seam (src/pending/seams_lower.h).
+	// TechnoTypeClass's answer (0x716150, called directly).
 	virtual bool CanPlaceHere(CellStruct * cell, HouseClass * owner) const;
 
 	// A one-cell building that unpacks into a vehicle (a deployed tank).

@@ -25,7 +25,6 @@ class ObjectClass;
 class Surface;
 class TechnoClass;
 class WWMouseClass;
-struct OwnerDrawLayoutSize;
 struct SHPStruct;
 
 namespace Seam {
@@ -62,14 +61,9 @@ namespace Seam {
 // in wave 15b, display/displayclass.h; its caller Game::ChangeVideoMode,
 // 0x560BF0, calls it.)
 
-// 0x60C4A0, YRpp OwnerDraw::UpdateControlPosition, a __fastcall with the
-// window in ECX and `baseSize` in EDX: `window` is moved to (0, 0) and
-// sized to Drawing::RenderWidth x RenderHeight (MoveWindow, no repaint),
-// noted at 0xAC48A8, and each child window laid out again from
-// `baseSize`, the size it was laid out for (EnumChildWindows with the
-// callback at 0x60C0C0). Called by Game::ChangeVideoMode (0x560BF0) for
-// every dialog on the dialog stack.
-void OwnerDraw_UpdateControlPosition(void * window, OwnerDrawLayoutSize * baseSize);
+// (0x60C4A0 OwnerDraw::UpdateControlPosition was a seam here; converted
+// in wave 16a, ui/ownerdraw.h; its caller Game::ChangeVideoMode, 0x560BF0,
+// calls it. Its callback 0x60C0C0 is a seam in ui/ownerdrawposition.cpp.)
 
 // (0x5C8500, the cipher's exponentiation, was a seam here; converted in
 // wave 14a as XMP::ExponentMod, runtime/xmp.h.)

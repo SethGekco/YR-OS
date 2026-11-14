@@ -686,7 +686,8 @@ void RadarClass::sub_654650()
 	sub_6563B0(); // 0x6563B0
 }
 
-#include "pending/seams_render.h"
+#include "cell/cellclass.h"
+#include "object/objectclass.h"
 
 namespace {
 
@@ -915,7 +916,7 @@ void RadarClass::sub_654EA0(RectangleStruct const * rect, RectangleStruct const 
 			continue;
 		}
 		int const index = rect->Width * clipped.Y + clipped.X;
-		Seam::CellClass_GetRadarColors(cell, &leftColor, &rightColor); // 0x47C060
+		cell->GetRadarColors(&leftColor, &rightColor); // 0x47C060
 		// Without the buffer, or for a pixel outside it (an area larger
 		// than the rectangle the buffer was made for), the original writes
 		// outside; nothing is written then here.
@@ -1193,10 +1194,10 @@ bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier
 				if (ObjectClass::CurrentObjects.Count == 0) { // 0xA8ECC8
 					cursorOnly = true;
 				} else if (object != nullptr) {
-					ObjectClass * const doer = Seam::sub_5353D0(nullptr, object); // 0x5353D0
+					ObjectClass * const doer = ObjectClass::SelectedObjectFor(nullptr, object); // 0x5353D0
 					action = doer->MouseOverObject(object, false); // slot 29
 				} else {
-					ObjectClass * const doer = Seam::sub_5353D0(&cell, nullptr);
+					ObjectClass * const doer = ObjectClass::SelectedObjectFor(&cell, nullptr);
 					action = doer->MouseOverCell(&cell, false, false); // slot 28
 				}
 			}
@@ -1207,11 +1208,11 @@ bool RTacticalClass::Action(unsigned flags, unsigned * key, KeyModifier modifier
 				}
 				if ((!Planning::IsActive() || Planning::SelectionMode() == -1) && action != 0) { // 0x637AA0; 0x639DA0
 					if ((flags & 8) != 0) {
-						Seam::DisplayClass_ConvertAction(&DisplayClass::Instance, &cell, shrouded, object, action, true); // 0x4AAE90
+						DisplayClass::Instance.ConvertAction(cell, shrouded, object, action, true); // 0x4AAE90
 					}
 					if ((flags & 4) != 0 && !DisplayClass::BandJustEnded) { // 0xA8ED9D
 						CoordStruct const where{cell.X * 256 + 128, cell.Y * 256 + 128, 0};
-						Seam::DisplayClass_LeftMouseButtonUp(&DisplayClass::Instance, &where, &cell, object, action, 1); // 0x4AB9B0
+						DisplayClass::Instance.LeftMouseButtonUp(where, cell, object, action, true); // 0x4AB9B0; the original passes 1
 					}
 					break;
 				}

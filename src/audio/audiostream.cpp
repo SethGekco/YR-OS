@@ -45,6 +45,20 @@ int AudioStream::IsFading() const
 	return 0;
 }
 
+// gamemd 0x4080F0 AudioStream::WaitForFade() (?)
+void AudioStream::WaitForFade()
+{
+	// The deadline: the clock now plus the level's Duration (+0x20 of the
+	// channel), a 64-bit sum.
+	unsigned long long const deadline = Game::AudioGetTime() + Channel->Volume.Duration; // 0x4093B0
+	while ((Flags & 1) != 0 && Channel->Volume.Current != Channel->Volume.Target) { // +0x0C; channel +0x14, +0x18
+		if (Game::AudioGetTime() >= deadline) {
+			return;
+		}
+		Game::CallBack(); // 0x48D080
+	}
+}
+
 // gamemd 0x407B40 AudioStream::SetChannel94(std::intptr_t) (?)
 void AudioStream::SetChannel94(std::intptr_t value)
 {

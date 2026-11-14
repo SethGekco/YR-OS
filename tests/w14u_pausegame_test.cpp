@@ -71,7 +71,7 @@ public:
 	bool FramesLeft() override { return false; }
 	void SetPosition(int, int) override {}
 	void SeekToFrame(int) override {}
-	void InitSubtitles() override {}
+	void InitSubtitles(SubtitleCallback) override {}
 	int Timing() override { return 0; }
 	void Blit() override {}
 	int LastPause = -1;

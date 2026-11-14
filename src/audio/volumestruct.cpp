@@ -170,3 +170,15 @@ void AudioLevelsTag::Combine(AudioLevelsTag const & other)
 	}
 	Pan.Update(); // a tail jump
 }
+
+// gamemd 0x4070B0 VolumeStruct::WaitForTarget() (?)
+void VolumeStruct::WaitForTarget()
+{
+	unsigned long long const deadline = Game::AudioGetTime() + Duration; // 0x4093B0; +0x10
+	while (Current != Target) { // +0x04, +0x08
+		if (Game::AudioGetTime() >= deadline) {
+			return;
+		}
+		Game::CallBack(); // 0x48D080
+	}
+}

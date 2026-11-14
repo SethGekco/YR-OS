@@ -7,6 +7,7 @@
 #include "game/gameoptionsclass.h"
 #include "mix/mixfileclass.h"
 #include "movie/binkplayer.h"
+#include "movie/moviesubtitles.h"
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
 #include "runtime/crc.h"
@@ -52,7 +53,6 @@ struct LibraryLog
 	VQAHandle ** OpenedHandle = nullptr;
 	int OpenAnswer = -1;
 	VQAHandle * OpenGives = nullptr;
-	std::vector<MovieSubtitles *> Rewinds;
 };
 
 LibraryLog Log;
@@ -81,7 +81,6 @@ struct LibrarySeams
 		}
 		return Log.OpenAnswer;
 	}};
-	Pending::Handler Rewind{0x6C9D20, [](MovieSubtitles * self) { Log.Rewinds.push_back(self); }};
 };
 
 // --- 0x7BE640, 0x7BE660, 0x7C3230 ---------------------------------------------
@@ -671,11 +670,16 @@ void TestOpenAndPlay()
 	// Resetting: the library's reset, then the subtitles rewound.
 	handle.HeaderFrames = 100;
 	movie.Reset();
-	Check("reset: no subtitles", handle.Marker == -1 && handle.StopFrame == 99 && Log.Rewinds.empty());
-	MovieSubtitlesFields fields{};
-	movie.Subtitles = reinterpret_cast<MovieSubtitles *>(&fields);
+	Check("reset: no subtitles", handle.Marker == -1 && handle.StopFrame == 99);
+	// The subtitles rewound (MovieSubtitles::Rewind, wave 16v): back to the
+	// first line, none current.
+	MovieSubtitles subtitles;
+	SubTitle line;
+	subtitles.NextLine = 3;
+	subtitles.CurrentLine = &line;
+	movie.Subtitles = &subtitles;
 	movie.Reset();
-	Check("reset: the subtitles rewound", Log.Rewinds.size() == 1 && Log.Rewinds[0] == movie.Subtitles);
+	Check("reset: the subtitles rewound", subtitles.NextLine == 0 && subtitles.CurrentLine == nullptr);
 	movie.Subtitles = nullptr;
 	// The draw buffer: -1 sizes are the kept ones, -1 places 0.
 	char buffer[4];

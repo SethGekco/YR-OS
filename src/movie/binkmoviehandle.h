@@ -37,7 +37,7 @@ public:
 	// (?) BinkPlayer::GoToFrame.
 	void SeekToFrame(int frame) override;
 	// (?) BinkPlayer::SetSubtitleCallback.
-	void InitSubtitles(void * callback) override;
+	void InitSubtitles(SubtitleCallback callback) override;
 	// (?) BinkPlayer::FrameMilliseconds.
 	int Timing() override;
 	// (?) BinkPlayer::Redraw.

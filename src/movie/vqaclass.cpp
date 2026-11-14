@@ -4,7 +4,7 @@
 
 #include "game/gameoptionsclass.h"
 #include "mix/mixfileclass.h"
-#include "pending/seams_middle.h"
+#include "movie/moviesubtitles.h"
 #include "runtime/pending.h"
 
 #include <cstdint>
@@ -270,7 +270,7 @@ void VQAClass::Reset()
 {
 	VQA::Reset(Handle); // 0x7C35C0
 	if (Subtitles != nullptr) {
-		Seam::MovieSubtitles_Rewind(Subtitles); // 0x6C9D20
+		Subtitles->Rewind(); // 0x6C9D20
 	}
 }
 

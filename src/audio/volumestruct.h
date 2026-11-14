@@ -49,6 +49,12 @@ struct VolumeStruct
 	// The level that was asked for last (the target's integer part).
 	unsigned GetTarget() const;
 
+	// (?) Waits for the level: while Current has not reached Target the
+	// game is serviced (Game::CallBack), for at most Duration ticks of the
+	// audio clock (Game::AudioGetTime, 64-bit unsigned comparisons). The
+	// scenario loaders call it on a level set's volume. Named by behavior.
+	void WaitForTarget();
+
 	unsigned Flags = 0;              // +0x00
 	int Current = 0;                 // +0x04  16.16
 	int Target = 0;                  // +0x08  16.16

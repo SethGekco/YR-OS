@@ -5,6 +5,7 @@
 #include "platform/file.h"
 #include "platform/stricmp.h"
 #include "scenario/savegameinformation.h"
+#include "scenario/scenarioclass.h"
 #include "session/sessionclass.h"
 #include "text/stringtable.h"
 #include "ui/ui.h"
@@ -94,7 +95,7 @@ bool LoadOptionsClass::SaveMission(char const * name, WideChar const * descripti
 	if (dialog != nullptr) {
 		UI::FocusOnWindow(dialog); // 0x622800
 	}
-	bool const saved = Seam::ScenarioClass_SaveGame(name, description, false); // 0x67CEF0
+	bool const saved = ScenarioClass::SaveGame(name, description, false); // 0x67CEF0
 	// Shown once again; the hide count is not compared, as LoadMission does.
 	WWMouseClass::Instance->ShowCursor(); // slot 4
 	if (dialog != nullptr) {

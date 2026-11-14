@@ -10,7 +10,6 @@
 #include "locomotion/locomotionclass.h"
 #include "map/mapclass.h"
 #include "object/objectclass.h"
-#include "pending/seams_lower.h"
 #include "runtime/fpu.h"
 #include "runtime/math.h"
 #include "runtime/structures.h"

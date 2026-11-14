@@ -3021,7 +3021,7 @@ inline constexpr int g_a9f98c = 128; // gamemd 0x5392e0
 inline constexpr int g_a9f990 = 0; // gamemd 0x5392e0
 // 0xa9f9b0 = 1.5707963267948966: bits 0x3ff921fb54442d18; from [0x7ebfc0]=0.017453292519943295 * [0x7e1730]=90.0
 inline constexpr double g_a9f9b0 = 0x1.921fb54442d18p+0; // gamemd 0x539400
-// 0xa9f9cc LightningStorm::Coords: YRpp declares CellStruct; from [0xa9f9f8]=0; also declared in src/super/lightningstorm.h
+// 0xa9f9cc LightningStorm::Coords: YRpp declares CellStruct; from [0xa9f9f8]=0; also declared in src/super/lightningstorm.h, src/super/supereffects.cpp
 inline constexpr int LightningStorm_Coords = 0; // gamemd 0x539560
 // 0xa9f9e8
 inline constexpr int g_a9f9e8 = 0; // gamemd 0x539540
@@ -5553,7 +5553,7 @@ inline constexpr int g_b04d44 = 0; // gamemd 0x65f990
 inline constexpr short g_b04d68 = 0; // gamemd 0x65f940
 // 0xb04d6a
 inline constexpr short g_b04d6a = 0; // gamemd 0x65f940
-// 0xb04d78
+// 0xb04d78: also declared in src/radar/radareventclass.cpp, src/radar/radareventclass.h
 inline constexpr short g_b04d78 = 0; // gamemd 0x65fa50
 // 0xb04d7a
 inline constexpr short g_b04d7a = 0; // gamemd 0x65fa50

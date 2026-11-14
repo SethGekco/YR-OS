@@ -10,7 +10,7 @@
 #include "movie/binkplayer.h"
 #include "movie/moviescreen.h"
 #include "movie/vqaclass.h"
-#include "pending/seams_middle.h"
+#include "movie/moviesubtitles.h"
 #include "theme/themeclass.h"
 #include "ui/wwmouseclass.h"
 
@@ -40,8 +40,8 @@ VQAPlayer::~VQAPlayer()
 		delete Movie;   // 0x759510, 0x7C8B3D; not nulled
 	}
 	if (Subtitles != nullptr) {
-		Seam::MovieSubtitles_Free(Subtitles); // 0x6C9AE0
-		::operator delete(static_cast<void *>(Subtitles)); // 0x7C8B3D
+		Subtitles->Free(); // 0x6C9AE0
+		delete Subtitles;  // 0x7C8B3D
 		Subtitles = nullptr;
 	}
 }
@@ -112,7 +112,7 @@ VQAPlayer * VQAPlayer::Create(char const * name, Surface * surface, RectangleStr
 	int const pitch = surface->GetPitch();               // slot 29
 	int const bytes = surface->GetBytesPerPixel();       // slot 28
 	player->Movie->SetDrawBuffer(nullptr, pitch / bytes, bufferHeight, 0, 0); // 0x759EB0
-	player->Subtitles = Seam::MovieSubtitles_Load(name); // 0x6C99D0; +0x48
+	player->Subtitles = MovieSubtitles::Load(name); // 0x6C99D0; +0x48
 	if (player->Subtitles != nullptr) {
 		player->Movie->Subtitles = player->Subtitles; // +0x00
 	}
@@ -132,8 +132,8 @@ void VQAPlayer::Free(VQAPlayer * player)
 		player->Movie = nullptr;
 	}
 	if (player->Subtitles != nullptr) {
-		Seam::MovieSubtitles_Free(player->Subtitles); // 0x6C9AE0
-		::operator delete(static_cast<void *>(player->Subtitles)); // 0x7C8B3D
+		player->Subtitles->Free(); // 0x6C9AE0
+		delete player->Subtitles;  // 0x7C8B3D
 		player->Subtitles = nullptr;
 	}
 	player->Opened = false; // +0x45
@@ -236,9 +236,8 @@ void VQAPlayer::FlipFrame()
 	player = Current();
 	MovieSubtitles * const subtitles = player->Subtitles; // +0x48
 	if (subtitles != nullptr) {
-		auto const * const fields = reinterpret_cast<MovieSubtitlesFields const *>(subtitles);
-		if (fields->Lines != nullptr) {
-			Surface * const picture = fields->Picture; // +0x10
+		if (subtitles->Lines != nullptr) {
+			Surface * const picture = subtitles->Picture; // +0x10
 			RectangleStruct rect;
 			RectangleStruct const from = *picture->GetRect(&rect); // slot 30
 			RectangleStruct to;

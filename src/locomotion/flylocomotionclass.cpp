@@ -17,7 +17,6 @@
 #include "infantry/infantryclass.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_flight.h"
 #include "rules/rulesclass.h"
 #include "runtime/pending.h"
 #include "team/teamclass.h"
@@ -777,7 +776,7 @@ bool FlyLocomotionClass::Process_Landing_Takeoff()
 		bool retook = false;
 		if (techno->InWhichLayer() == Layer::Ground && !IsTakingOff) {
 			CellClass * const cell = MapClass::Instance.GetTargetCell(Point2D{techno->Location.X, techno->Location.Y}); // 0x565730
-			if (!Seam::FootClass_IsLandZoneClear(static_cast<FootClass *>(techno), cell)) { // slot 340
+			if (!static_cast<FootClass *>(techno)->IsLandZoneClear(cell)) { // slot 340
 				// No room to land: up again.
 				IsTakingOff = true;
 				techno->OnBridge = false; // +0x8C

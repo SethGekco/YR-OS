@@ -17,6 +17,7 @@
 #include "particle/particlesystemtypeclass.h"
 #include "particle/particletypeclass.h"
 #include "radsite/radsiteclass.h"
+#include "saveload/cstreamclass.h"
 #include "side/sideclass.h"
 #include "smudge/smudgetypeclass.h"
 #include "spawn/slavemanagerclass.h"
@@ -144,6 +145,16 @@ SideClass * TClassFactory_Make<SideClass>::Make()
 {
 	return GameNew<SideClass>(static_cast<char const *>(nullptr));
 }
+
+// The save stream's class object (vtable 0x7F3768; the object is 0x2C
+// bytes, made by CStreamClass's constructor 0x4A2820).
+// gamemd 0x6BEE40 TClassFactory<CStreamClass>::TClassFactory()
+// gamemd 0x6BEE50 TClassFactory<CStreamClass>::QueryInterface(REFIID, void **)
+// gamemd 0x6BEEC0 TClassFactory<CStreamClass>::AddRef()
+// gamemd 0x6BEEE0 TClassFactory<CStreamClass>::Release()
+// gamemd 0x6BEF10 TClassFactory<CStreamClass>::CreateInstance(IUnknown *, REFIID, void **)
+// gamemd 0x6BEF90 TClassFactory<CStreamClass>::LockServer(BOOL)
+template class TClassFactory<CStreamClass>;
 
 // gamemd 0x6BEFC0 TClassFactory<WaveClass>::TClassFactory()
 // gamemd 0x6BEFD0 TClassFactory<WaveClass>::QueryInterface(REFIID, void **)

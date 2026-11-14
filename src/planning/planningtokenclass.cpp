@@ -2,11 +2,15 @@
 
 #include <cstring>
 
+#include "audio/vocclass.h"
 #include "event/eventclass.h"
 #include "game/initialvalues.h"
 #include "house/houseclass.h"
 #include "object/objectclass.h"
+#include "rules/rulesclass.h"
 #include "techno/technoclass.h"
+#include "text/stringtable.h"
+#include "trigger/printmessage.h"
 
 // The vectors' own functions as the executable holds them for the planning
 // types: byte for byte the template bodies of runtime/vectorclass.h.
@@ -47,6 +51,7 @@ void * unknown_AC4B80 = nullptr;
 int RightDownX = 0;
 int RightDownY = 0;
 bool RightButtonIsDown = false;
+bool WarningShown = false;
 
 namespace {
 
@@ -151,6 +156,80 @@ int SelectionMode()
 		return 2;
 	}
 	return -1;
+}
+
+namespace {
+
+// The refusal both checks below share (the same line number in both).
+bool Refuse(char const * label)
+{
+	if (!WarningShown) { // 0xAC4C08
+		WarningShown = true;
+		PrintMessage(StringTable::LoadString(label, nullptr, "D:\\ra2mdpost\\PlanMgr.cpp", 0xCA1), 0x1E0); // 0x734E60, 0x730A90
+		VocClass::PlayGlobal(RulesClass::Instance->ScoldSound, 0x2000, 1.0f, nullptr); // +0x700; 0x750920
+	}
+	return false;
+}
+
+} // namespace
+
+// gamemd 0x639040 Planning::IsSelectionHomogeneous() (?)
+bool IsSelectionHomogeneous()
+{
+	if (!PlanningNodeClass::PlanningModeActive) { // 0xAC4CF4
+		return true;
+	}
+	int const count = ObjectClass::CurrentObjects.Count; // 0xA8ECC8, read once
+	if (count == 0) {
+		return true;
+	}
+	// The first selected techno's path is the one to match.
+	TechnoClass * first = nullptr;
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i]; // 0xA8ECBC
+		if (object != nullptr && (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) != 0) { // +0x14
+			first = static_cast<TechnoClass *>(object);
+			break;
+		}
+	}
+	if (first == nullptr) {
+		return false; // no techno at all: refused, nothing told
+	}
+	PlanningTokenClass const * const path = first->GetPlanningToken(); // 0x705D20
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i];
+		if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0
+			|| !PlanningTokenClass::EndTogether(path, static_cast<TechnoClass *>(object)->GetPlanningToken())) { // 0x639E30
+			return Refuse("MSG:PlanningModeHeteroSel"); // 0x836C50
+		}
+	}
+	return true;
+}
+
+// gamemd 0x639130 Planning::IsWithinPlannerMaximum() (?)
+bool IsWithinPlannerMaximum()
+{
+	if (!PlanningNodeClass::PlanningModeActive) {
+		return true;
+	}
+	int const house = HouseClass::CurrentPlayer->ArrayIndex; // 0xA83D4C; +0x30
+	int const planned = (house >= 0 && house < 24) ? PlanningTokenClass::PlannedCount[house] : 0; // 0xAC4B84
+	int const count = ObjectClass::CurrentObjects.Count; // read once
+	int fresh = 0;
+	for (int i = 0; i < count; ++i) {
+		ObjectClass * const object = ObjectClass::CurrentObjects.Items[i];
+		if (object == nullptr || (object->AbstractFlags & static_cast<unsigned char>(AbstractFlag::Techno)) == 0) {
+			continue;
+		}
+		PlanningTokenClass const * const token = static_cast<TechnoClass *>(object)->GetPlanningToken();
+		if (token == nullptr || token->PlanningNodes.Count == 0) { // +0x14
+			++fresh;
+		}
+	}
+	if (planned + fresh > 0x80) {
+		return Refuse("MSG:PlannerMaximum"); // 0x836C6C
+	}
+	return true;
 }
 
 // gamemd 0x63AC60 Planning::GetUnknownNode_AC4BF0() (?)
@@ -521,6 +600,32 @@ PlanningNodeClass * PlanningTokenClass::GetLastNode() const
 		return nullptr;
 	}
 	return PlanningNodes.Items[last];
+}
+
+// gamemd 0x639E30 PlanningTokenClass::EndTogether(PlanningTokenClass const *, PlanningTokenClass const *) (?)
+bool PlanningTokenClass::EndTogether(PlanningTokenClass const * first, PlanningTokenClass const * second)
+{
+	if (first == nullptr && second == nullptr) {
+		return true;
+	}
+	int const firstCount = first != nullptr ? first->PlanningNodes.Count : 0; // +0x14
+	int const secondCount = second != nullptr ? second->PlanningNodes.Count : 0;
+	if (firstCount == 0) {
+		return secondCount == 0;
+	}
+	if (secondCount == 0) {
+		return false;
+	}
+	PlanningNodeClass const * const firstLast = first->GetNode(firstCount - 1); // in line
+	PlanningNodeClass const * const secondLast = second->GetNode(secondCount - 1);
+	// A path holds no null node; the executable would read through one.
+	// Here a missing node ends nothing together.
+	if (firstLast == nullptr || secondLast == nullptr) {
+		return false;
+	}
+	// Searches in line, the member count read again each round.
+	return firstLast->FindMemberIndex(second->OwnerUnit) != -1 // +0x00
+		&& secondLast->FindMemberIndex(first->OwnerUnit) != -1;
 }
 
 // gamemd 0x636310 PlanningTokenClass::Destroy() (?)

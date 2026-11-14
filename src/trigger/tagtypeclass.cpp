@@ -268,7 +268,6 @@ void TagTypeClass::SaveToINIList(INIClass * ini)
 	}
 }
 
-#include "pending/seams_team.h"
 #include "swizzle/swizzlemanagerclass.h"
 #include "trigger/tagclass.h"
 #include "trigger/triggerimage.h"

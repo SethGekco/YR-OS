@@ -78,8 +78,8 @@ void BinkMovieHandle::SeekToFrame(int frame)
 	PlayerOf(this)->GoToFrame(static_cast<unsigned>(frame)); // 0x432BD0
 }
 
-// gamemd 0x5C05C0 BinkMovieHandle::InitSubtitles(void *) (?)
-void BinkMovieHandle::InitSubtitles(void * callback)
+// gamemd 0x5C05C0 BinkMovieHandle::InitSubtitles(SubtitleCallback) (?)
+void BinkMovieHandle::InitSubtitles(SubtitleCallback callback)
 {
 	PlayerOf(this)->SetSubtitleCallback(callback); // 0x432C10
 }

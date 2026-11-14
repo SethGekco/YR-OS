@@ -9,7 +9,6 @@
 #include "infantry/infantryclass.h"
 #include "layer/logicclass.h"
 #include "mission/missionclass.h"
-#include "pending/seams_team.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "swizzle/swizzlemanagerclass.h"

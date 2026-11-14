@@ -4,6 +4,7 @@
 #include "audio/audioidxdata.h"
 #include "audio/audiolist.h"
 #include "audio/volumestruct.h"
+#include "ui/sessionipb.h"
 
 #include <cstdint>
 
@@ -25,6 +26,8 @@ struct AudioDriverTag
 	void (*Pause)(AudioChannelTag * channel) = nullptr;  // +0x14  (?) called for a channel with flag 1
 	void (*Resume)(AudioChannelTag * channel) = nullptr; // +0x18  (?) called for a channel with flag 4
 	void (*Again)(AudioChannelTag * channel) = nullptr;  // +0x24  (?) called when a channel's sound ended and starts over or goes on
+	int (*Open)(AudioChannelTag * channel) = nullptr;    // +0x04  (?) a new channel's own state made; 0 when that worked
+	int (*Close)(AudioChannelTag * channel) = nullptr;   // +0x08  (?) and freed
 };
 
 struct AudioEventTag;
@@ -102,6 +105,18 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	// sound forgotten, flag 8 set. Named by behavior.
 	void Take(int group);
 
+	// (?) A new channel of `device` (in ECX): 0x1C0 bytes from operator
+	// new, zero-filled, in no ring, its state as Reset makes it (the mixed
+	// levels started afresh too), the device's driver (+0x1D0) and format,
+	// FormatChanged and +0x1A0 cleared; then the driver's Open entry is
+	// asked for it. Null, with the driver's Close entry called and the
+	// channel freed, when that fails. Named by behavior.
+	static AudioChannelTag * Create(AudioDeviceTag * device);
+
+	// (?) The driver's Close entry, then the channel freed. Named by
+	// behavior.
+	void Destroy();
+
 	// (?) Gives a taken channel (flag 8) back: every flag, callback and
 	// level is as on a new channel again (Reset). Nothing for a channel
 	// without flag 8. Named by behavior.
@@ -112,6 +127,12 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	// (Audio::ChannelLevels) and the other three none, the own levels
 	// started afresh, no sound. Named by behavior.
 	void Reset();
+
+	// (?) The format the channel's sound comes in becomes `format` (it
+	// arrives in EDX): FormatChanged and the answer are 1 when it differs
+	// from Format (all eight words compared) and it is copied; 0 when it
+	// is the same. Named by behavior.
+	int SetFormat(AudioSampleData const * format);
 
 	// (?) The three handlers a channel starts with (+0x15C, +0x160,
 	// +0x164), each taking the channel in ECX and answering 0 unless
@@ -164,6 +185,7 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	AudioListNode * Event = nullptr;                        // +0xC0  (?) what plays through it: an AudioEventTag, or an AudioStream
 	AudioDriverTag * Driver = nullptr;                      // +0xD4
 	AudioLevelsTag Mixed;                                   // +0xD8  (?) what MixLevels worked out
+	void * DriverData = nullptr;                            // +0x158 (?) the driver's own state (DirectSound: a DirectSoundChannelTag, audio/dsounddriver.h)
 	int (*PieceDoneHandler)(AudioChannelTag * channel) = nullptr; // +0x15C
 	int (*SoundDoneHandler)(AudioChannelTag * channel) = nullptr; // +0x160
 	int (*FinishedHandler)(AudioChannelTag * channel) = nullptr;  // +0x164
@@ -172,6 +194,9 @@ struct AudioChannelTag : AudioListNode // +0x00  the ring's node
 	void * Data = nullptr;                                  // +0x170 (?) the piece being played
 	int DataSize = 0;                                       // +0x174 (?) its size
 	int DataLeft = 0;                                       // +0x178 (?) set with DataSize
+	AudioSampleData Format;                                 // +0x17C (?) the format the sound comes in (SetFormat)
+	int FormatChanged = 0;                                  // +0x19C (?) 1 when SetFormat changed Format
+	int unknown_1A0 = 0;                                    // +0x1A0 (?) Create clears it
 	long long ChunkTime = 0;                                // +0x1A8 (?) ticks of sound a stream hands over at a time
 	long long AheadTime = 0;                                // +0x1B0 (?) a stream reads at least twice this many ticks ahead at its start
 };
@@ -258,6 +283,27 @@ struct AudioEventClassTag : AudioListNode // +0x00  the ring's node
 	// Loop= count.
 	bool LoopsForever() const;
 
+	// (?) The keyword readers of sound(md).ini's reader (0x7510D0, not
+	// converted), each looking `name` up (without case) in a table of the
+	// executable and answering whether it was found. Named by behavior.
+	//
+	// ParsePriority (name in ECX, `priority` in EDX): LOWEST 0, LOW 1,
+	// NORMAL 2, HIGH 3, CRITICAL 4 (the table at 0x816018). `*priority`
+	// (when given) is the value; an unknown name gives the table end's 2.
+	static bool ParsePriority(char const * name, int * priority);
+	// ParseControl (`control` in ECX, name in EDX): ALL 4, LOOP 1, RANDOM
+	// 2, PREDELAY 8, INTERRUPT 0x10, ATTACK 0x20, DECAY 0x40, AMBIENT 0x80
+	// (0x8160C0), or-ed into `*control` (when given; 0 for an unknown
+	// name).
+	static bool ParseControl(unsigned * control, char const * name);
+	// ParseType (`type` in ECX, name in EDX): AMBIENT 0x1000, VIOLENT 1,
+	// MOVEMENT 2, QUIET 4, LOUD 8, GLOBAL 0x10, SCREEN 0x20, LOCAL 0x40,
+	// PLAYER 0x80, NORMAL 0, GUN_SHY 0x200, NOISE_SHY 0x100, UNSHROUD
+	// 0x400, SHROUD 0x800 (0x816048), or-ed into `*type` (when given);
+	// SCREEN and LOCAL first clear each other (both bits, 0x60), UNSHROUD
+	// and SHROUD likewise (0xC00).
+	static bool ParseType(unsigned * type, char const * name);
+
 	// Range, MinVolume and Type, each 0 while the sound system is not
 	// started.
 	int GetRange() const;
@@ -316,6 +362,19 @@ struct AudioEventTag : AudioListNode // +0x00  the ring's node
 
 	// Sets flag 8.
 	void SetFlag8();
+
+	// (?) The first half of Stop: the channel, when it still plays this
+	// event, is halted (only for an event with flag 2), loses flag 0x10 and
+	// forgets the event (its event, callbacks and the level sets at +0x90,
+	// +0x98 and +0x9C cleared), and the event forgets the channel. Nothing
+	// without a channel or when the channel plays another event. Named by
+	// behavior.
+	void ReleaseChannel();
+
+	// (?) The second half: each sample in use is released (not checked for
+	// null; the count is read again after each) and forgotten, then the
+	// count is 0. Named by behavior.
+	void ReleaseSamples();
 
 	// (?) One more pause: the first one of a waiting event (state 2) turns
 	// its due time into the time that was left.
@@ -388,9 +447,39 @@ struct AudioDeviceTag
 	void PauseChannels(int group);
 	void ResumeChannels(int group);
 
+	// (?) The first channel of the device's ring (null for none) into
+	// `*first` (in EDX): where the sound thread's walk over the channels
+	// starts. Named by behavior.
+	void FirstChannel(AudioListNode ** first);
+
+	// (?) Calls the device's Mix routine with the device (a jump through
+	// +0x10C). Named by behavior.
+	void CallMix();
+
+	int unknown_18 = 0;                    // +0x18  (?) 1 once DirectSoundDriver::Open made the DirectSound object
+	// (?) The format the device mixes in (the primary buffer's: Rate,
+	// channels and bytes a sample are read as 16-bit numbers there), which
+	// the primary buffer is given back after a movie
+	// (Audio::RestorePrimaryFormat) and which a new channel starts with.
+	// Named by behavior.
+	AudioSampleData Format;                // +0x44
+
 	AudioLevelsTag Levels;                 // +0x68  (?) the device's own levels (the pointer at 0x87E73C points here once it is open)
 	AudioLevelsTag * unknown_E8 = nullptr; // +0xE8  (?) one more level set for every channel
+	int unknown_F4 = 0;                    // +0xF4  (?) 100 once DirectSoundDriver::StartDevice ran
 	AudioListNode Channels;                // +0xF8  a ring head
+	// (?) The timing of the sound thread's rounds (StartDevice: 0x21 ticks
+	// a round, threshold 0x420, peak limit 0xC60).
+	SessionIpb::ThreadTimingType Timing;   // +0x170
+	int unknown_1D8 = 0;                   // +0x1D8 (?) StartDevice: 4
+	int unknown_1DC = 0;                   // +0x1DC (?) StartDevice: 8
+	int unknown_1E0 = 0;                   // +0x1E0 (?) StartDevice: 0
+	// (?) The routine that mixes the device's channels (0x402F60, not
+	// converted; the device's creation 0x402C70 puts it here).
+	void (*Mix)(AudioDeviceTag * device) = nullptr; // +0x10C
+	// (?) The channel driver every new channel gets (the DirectSound
+	// one's table is at 0x816328).
+	AudioDriverTag * ChannelDriver = nullptr;       // +0x1D0
 };
 
 // The sound system as a whole (YRpp's Audio.h has a class Audio of static
@@ -421,6 +510,22 @@ extern AudioLevelsTag * ChannelLevels;
 extern AudioLevelsTag * SpeechLevels;
 extern AudioLevelsTag * SpeechLevels2;
 
+// (?) Two more of them: the ones the music stream gets at +0x94 (the
+// pointer at 0x87E744, the set at 0x87E4E0) and at +0x9C (0x87E754, the
+// set at 0x87E6A0); ThemeClass::Init hands them over. Null until the
+// unconverted start points them at their sets. Named by behavior.
+extern AudioLevelsTag * MusicLevels;
+extern AudioLevelsTag * MusicLevels2;
+
+// (?) The last three of the eight: the device's own (0x87E73C; the start
+// points it at the device's Levels once the device is open), the one the
+// sound effects' channels get at +0x94 (0x87E748; 0x405B50) and one no
+// converted code reads (0x87E74C). The eighth (0x87E758) is
+// SessionClass::PausedLevels. Named by behavior.
+extern AudioLevelsTag * DeviceLevels;
+extern AudioLevelsTag * EffectLevels;
+extern AudioLevelsTag * OtherLevels;
+
 // (?) How many ticks pass between two services of the streams (the 64-bit
 // number at 0x87E780; the stream service's start 0x407550 stores 1000).
 // Named by behavior.
@@ -446,6 +551,42 @@ void StopAll();
 // taunt stream first and the effects in every case. Named by behavior.
 void Pause();
 void Resume();
+
+// (?) The DirectSound object (0x87E89C, Platform::DirectSound): null
+// without sound. Named by behavior.
+void * DirectSound();
+
+// (?) The primary buffer stopped, set to PCM at `rate` samples a second,
+// `bits` bits a sample and `channels` channels, and played again
+// (looping); nothing without a primary buffer. A __fastcall (`rate` in
+// ECX, `bits` in EDX). The calls' answers are not looked at. Named by
+// behavior.
+void SetPrimaryFormat(int rate, int bits, int channels);
+
+// (?) The same with the device's own format (its Format's rate, channels
+// and bytes a sample, each read as 16 bits); nothing without a primary
+// buffer or a device. Named by behavior.
+void RestorePrimaryFormat();
+
+// (?) DirectSound's volume for `volume` (0 .. 0x100, full at 0x100; it
+// arrives in ECX): hundredths of a decibel from the table at 0x816380,
+// index volume x 100 / 256 (signed, toward zero; the product wraps in 32
+// bits), held to 0 .. 100. Named by behavior.
+int VolumeToDecibels(int volume);
+
+// (?) The primary buffer stopped (nothing without one). Named by
+// behavior.
+void StopPrimary();
+
+// (?) The primary buffer kept going: a lost buffer (DSBSTATUS_BUFFERLOST)
+// is restored and one that does not play is played again, looping.
+// Nothing without a primary buffer. Named by behavior.
+void ServicePrimary();
+
+// The 101 volumes VolumeToDecibels and DirectSoundDriver::SetChannelLevels
+// read (0x816380): hundredths of a decibel for 0 .. 100 percent, from
+// -10,000 to 0.
+extern int const DecibelTable[101];
 
 } // namespace Audio
 
@@ -485,6 +626,13 @@ struct AudioController
 	// and the handle keeps its event, forgetting only the type. A handle
 	// whose event has changed hands forgets it as in End.
 	void EndLooping();
+
+	// As Stop, but only for a sound that loops until it is ended (YRpp):
+	// any other sound keeps playing and the handle keeps its event,
+	// forgetting only the type (the quirk of EndLooping). A handle whose
+	// event has changed hands forgets it as in Stop; a looping event that
+	// is stopped already (flag 1) is only forgotten.
+	void StopLooping();
 
 	// Takes `event` (a null one too) and `eventType`, but only when this
 	// handle points at the sound system's index. From an event it copies

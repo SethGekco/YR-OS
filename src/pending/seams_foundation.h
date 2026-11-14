@@ -14,7 +14,8 @@
 #include "runtime/structures.h"
 
 class Surface;
-class TabClass;
+struct GameOptionsType;
+struct IStream;
 
 namespace Seam {
 
@@ -25,12 +26,9 @@ namespace Seam {
 // and answered. Called by Game::ChangeVideoMode (0x560BF0) with null.
 Surface * DSurface_Create_Primary(Surface ** backBuffer);
 
-// 0x6D03A0, a TabClass member of the Map object (the render pass's
-// class): the sidebar's layout (0x6A5310), then, outside Armageddon mode
-// and when 0xB0FC0C is set (0x72F430), the command bar's two thumb
-// buttons (0xB0CC40 and 0xB0CCB0, ids 0xF1 and 0xF0) placed and given
-// their shapes. Called by Game::ChangeVideoMode (0x560BF0).
-void TabClass_sub_6D03A0(TabClass * self);
+// (0x6D03A0 TabClass::sub_6D03A0 was a seam here; converted in wave 16a
+// as TabClass::Init_IO, sidebar/sidebarclass.h; its caller
+// Game::ChangeVideoMode, 0x560BF0, calls it.)
 
 // 0x608070, an OwnerDraw function (?): fades the owner-drawn dialog
 // `window` out when it is shown and its entry in OwnerDraw::Dialogs asks
@@ -45,18 +43,24 @@ bool OwnerDraw_FadeDialog(void * window);
 // (`name` in ECX): the saved game `name` read back (its structured
 // storage and the CONTENTS stream through the save's decompressor, then
 // the game's objects, 0x67E730); true when it loaded. Called by
-// LoadOptionsClass::LoadMission (0x559D60). Not converted: there is no
-// structured-storage (compound file) shim on the host yet.
+// LoadOptionsClass::LoadMission (0x559D60). Not converted yet: its
+// object reader (0x67E730) and the class Load slots it reaches.
 bool ScenarioClass_LoadGame(char const * name);
 
-// 0x67CEF0 ScenarioClass::SaveGame(char const *, wchar_t const *, bool), a
-// __fastcall static (`name` in ECX, `description` in EDX): the game saved
-// as `name` (a structured storage file with the SavegameInformation
-// properties and the CONTENTS stream through the compressor, the
-// objects by 0x67D300); true when it saved. Called by
-// LoadOptionsClass::SaveMission (0x559E40) with `barGraph` (YRpp's name)
-// false. Not converted: as LoadGame.
-bool ScenarioClass_SaveGame(char const * name, WideChar const * description, bool barGraph);
+// (0x67CEF0 ScenarioClass::SaveGame was a seam here; converted in wave
+// 16a, LoadOptionsClass::SaveMission calls it.)
+
+// 0x69B560, a GameOptionsType member (the session's options, the network
+// pass's class; thiscall, the stream the one argument): with a stream, the
+// size 0x12C as 4 bytes, then the options' 0x12C bytes; true when both
+// writes worked, false for a failed write or no stream. Called by
+// Game::Save_All (0x67D300) in skirmish games, on SessionClass::Instance's
+// Config (0xA8B250).
+bool GameOptionsType_Save(GameOptionsType * self, IStream * stream);
+
+// (0x5410F0 IPXManagerClass::Send_Global_Message was a seam here this
+// wave; converted by the network pass, BeaconManagerClass::PlaceBeacon
+// calls it.)
 
 // (0x75E950 WaveClass::WaveClass(CoordStruct const &, CoordStruct const &,
 // TechnoClass *, WaveType, AbstractClass *) was a seam here; converted in

@@ -43,9 +43,9 @@ public:
 	void SetPosition(int x, int y) override;
 	// (?) The movie is reset and goes to `frame`.
 	void SeekToFrame(int frame) override;
-	// (?) The player's subtitles get `callback` (unchecked: a player
-	// without subtitles passes null on).
-	void InitSubtitles(void * callback) override;
+	// (?) The player's subtitles get `callback` (nothing for a player
+	// without subtitles).
+	void InitSubtitles(SubtitleCallback callback) override;
 	// (?) 0x21.
 	int Timing() override;
 	// (?) While a VQA plays: the alternate surface is cleared and shown

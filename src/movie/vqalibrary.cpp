@@ -6,6 +6,8 @@
 #include "runtime/pending.h"
 
 #include <cstdint>
+#include <cstdlib>
+#include <cstring>
 #include <new>
 
 unsigned short * VQA::ColorTable = nullptr; // 0xB1D14C
@@ -366,4 +368,127 @@ void VQA::TranslateColors(unsigned short * pixels, int count)
 	for (int i = 0; i < count; ++i) {
 		pixels[i] = ColorTable[pixels[i]];
 	}
+}
+
+// gamemd 0x7BE5D0 VQA::DefaultMemoryHandler(VQAHandle *, int, void *, int) (?)
+void * VQA::DefaultMemoryHandler(VQAHandle *, int command, void * block, int size)
+{
+	switch (command) {
+	case 2:
+		return std::malloc(static_cast<std::size_t>(static_cast<unsigned>(size))); // 0x7C9430
+	case 3:
+		std::free(block); // 0x7C93E8
+		return nullptr;
+	case 4:
+	case 5:
+		return block;
+	case 6:
+		*static_cast<int *>(block) = -1;
+		break;
+	default:
+		break;
+	}
+	return nullptr;
+}
+
+// gamemd 0x7C1D40 VQA::ReadFrameInfo(VQAHandle *, int) (?)
+int VQA::ReadFrameInfo(VQAHandle * handle, int size)
+{
+	int const even = (size + 1) & ~1;
+	if (handle->FrameOffsets != nullptr) { // +0x764
+		if (handle->Config.StreamHandler(handle, 5, handle->FrameOffsets, even) != 0) { // +0x40
+			return -4;
+		}
+	} else if (handle->Config.StreamHandler(handle, 7, reinterpret_cast<void *>(1), even) != 0) {
+		// The skip passes 1 (from the current place) where a read passes
+		// its buffer.
+		return -6;
+	}
+	return -1;
+}
+
+// gamemd 0x7C04E0 VQA::IsMarkerStart(VQAHandle const *, int) (?)
+int VQA::IsMarkerStart(VQAHandle const * handle, int frame)
+{
+	if (frame == 0) {
+		return 1;
+	}
+	int const count = handle->MarkerCount; // +0x714
+	if (count != 0 && (handle->MarkerFlags & 3) != 0) { // +0x716
+		for (int i = 0; i < count; ++i) {
+			// The frame compared unsigned with the zero-extended start.
+			if (static_cast<unsigned>(frame) == handle->Markers[i].Start) { // +0x71C
+				return 1;
+			}
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x7C06B0 VQA::FrameGroup(VQAHandle const *, int, int *, int *) (?)
+void VQA::FrameGroup(VQAHandle const * handle, int frame, int * first, int * last)
+{
+	unsigned short const * const starts = handle->GroupStarts; // +0x760
+	int const count = handle->GroupCount; // +0x758
+	if (count == 0) {
+		return;
+	}
+	int group = count - 1;
+	for (int i = 0; i + 1 < count; ++i) {
+		if (static_cast<int>(starts[i]) <= frame && frame < static_cast<int>(starts[i + 1])) {
+			group = i;
+			break;
+		}
+	}
+	if (first != nullptr) {
+		*first = starts[group];
+	}
+	if (last != nullptr) {
+		if (group < count - 1) {
+			*last = starts[group + 1] - 1;
+		} else {
+			*last = handle->Frames; // +0x10
+		}
+	}
+}
+
+// gamemd 0x7BE4A0 VQA::MakeDrawBuffer(VQAHandle *) (?)
+int VQA::MakeDrawBuffer(VQAHandle * handle)
+{
+	VQAConfig const & config = handle->Config;
+	unsigned width = static_cast<unsigned>(config.Unknown20); // +0x60
+	unsigned height = static_cast<unsigned>(config.Unknown24); // +0x64
+	if (config.Unknown20 == -1 || config.Unknown24 == -1) {
+		width = handle->ImageWidth;   // +0xEE
+		height = handle->ImageHeight; // +0xF0
+		if ((config.DrawFlags & 8) != 0) { // +0x80
+			width += handle->X;  // +0xFA
+			height += handle->Y; // +0xFC
+		}
+	}
+	void * buffer = config.Unknown1C; // +0x5C
+	if ((config.DrawFlags & 1) == 0) {
+		if (buffer == nullptr) {
+			return -9;
+		}
+	} else if (buffer == nullptr) {
+		unsigned size = height * width;
+		if (handle->HeaderColorMode == 1 || handle->HeaderColorMode == 4) { // +0x108
+			size += size;
+		}
+		buffer = config.MemoryHandler(handle, 2, nullptr, static_cast<int>(size)); // +0x44
+		if (buffer == nullptr) {
+			return -8;
+		}
+		handle->MemoryUsed += static_cast<int>(size); // +0x30
+		config.MemoryHandler(handle, 4, buffer, static_cast<int>(size));
+		std::memset(buffer, 0, size);
+		handle->OwnBuffer = buffer;  // +0x158
+		handle->OwnHeight = height;  // +0x160
+		handle->OwnWidth = width;    // +0x15C
+		handle->Flags |= 0x20;       // +0x150
+	}
+	SetDrawBuffer(handle, buffer, width, height, config.Unknown28, config.Unknown2C); // 0x7C3270; +0x68, +0x6C
+	handle->Flags |= 0x10;
+	return -1;
 }

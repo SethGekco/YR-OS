@@ -10,7 +10,6 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "parasite/parasiteclass.h"
-#include "pending/seams_flight.h"
 #include "platform/com.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
@@ -331,7 +330,7 @@ void TeleportLocomotionClass::Warp_Timer_AI()
 	techno->WarpingOut = false; // +0x271
 	if (techno->Target == nullptr) { // +0x2B4
 		techno->HurryTargetingTimer(); // 0x70F770
-		if (!Seam::TechnoClass_Look_For_Target(techno)) { // 0x709480
+		if (!techno->Look_For_Target()) { // 0x709480
 			techno->EnterIdleMode(false, true); // slot 289
 		}
 	}

@@ -8,7 +8,6 @@
 #include "house/houseclass.h"
 #include "map/mapclass.h"
 #include "mix/mixfileclass.h"
-#include "pending/seams_lower.h"
 #include "platform/stricmp.h"
 #include "rules/rulesclass.h"
 

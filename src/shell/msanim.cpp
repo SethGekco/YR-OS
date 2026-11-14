@@ -5,8 +5,8 @@
 #include "drawing/shapedraw.h"
 #include "file/ccfileclass.h"
 #include "file/filesystem.h"
+#include "graphics/readpcx.h"
 #include "graphics/shpstruct.h"
-#include "pending/seams_surface.h"
 #include "graphics/surface.h"
 #include "runtime/systemtimer.h"
 #include "runtime/wstring.h"
@@ -473,13 +473,13 @@ bool MSPCXAnim::Load(Wstring const & name, DynamicVectorClass<MSAnim *> * others
 	// (0x7B4DA0 constructs its answer there) and destroyed once the file
 	// has its name.
 	alignas(Wstring) unsigned char storage[sizeof(Wstring)];
-	Wstring * const fileName = Seam::Wstring_Plus(&token, reinterpret_cast<Wstring *>(storage), ".PCX");
+	Wstring * const fileName = new (storage) Wstring(token + ".PCX"); // 0x7B4DA0
 	CCFileClass file(*fileName); // 0x473A30
 	fileName->~Wstring();        // 0x7B46F0
 	if (!file.Exists(false)) {   // 0x473C50
 		return false;
 	}
-	Image = Seam::Read_PCX_File(&file, nullptr, nullptr, 0);
+	Image = ::Read_PCX_File(&file, nullptr, nullptr, 0); // 0x630310
 	if (Image == nullptr) {
 		return false;
 	}
@@ -595,8 +595,8 @@ void PrintInBox(MSBitPrintAnim const & anim, Surface * surface, RectangleStruct 
 	}
 	LTRBStruct const ltrb{bounds.X, bounds.Y, bounds.X + bounds.Width - 1, bounds.Y + bounds.Height - 1};
 	font->SetBounds(&ltrb); // 0x433CA0
-	Seam::BitText_DrawText(&BitText::Instance, font, surface, anim.Text.PeekBuffer(), anim.Box.X, anim.Box.Y,
-		anim.Box.Width, anim.Box.Height, anim.Centred ? 1 : 0, 0, 0);
+	BitText::Instance.DrawText(font, surface, anim.Text.PeekBuffer(), anim.Box.X, anim.Box.Y, anim.Box.Width,
+		anim.Box.Height, anim.Centred ? 1 : 0, 0, 0); // 0x434CD0
 }
 
 } // namespace

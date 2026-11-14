@@ -1,0 +1,94 @@
+#pragma once
+
+#include "runtime/vectorclass.h"
+
+class AITriggerTypeClass;
+class BuildingTypeClass;
+class CellClass;
+
+// A weighted pick among items (YRpp DiscreteDistributionClass.h for the
+// names). The executable has it for cells (0x4DD2F0, 0x4E0A00), building
+// types (0x506EF0, 0x510970) and AI trigger types (0x6F0AB0, 0x6F27F0);
+// those users are not converted yet, so only the element and the vectors of
+// it are declared here (YRpp has the class as its item vector at +0x00 and
+// the total weight at +0x18).
+template<class T>
+class DiscreteDistributionClass
+{
+public:
+	// One item and its weight. The constructor (in line in the vectors'
+	// SetCapacity) sets the weight to zero and leaves the value as the
+	// memory had it; the destructor is a lone `ret` (0x4E0C30, 0x50FF40,
+	// 0x6F25D0), but the type has one, so an array of these is allocated
+	// with its count in front (new[] here).
+	template<class U>
+	struct DistributionObject
+	{
+		DistributionObject() : Weight(0) {}
+		~DistributionObject() {}
+		DistributionObject(DistributionObject const &) = default;
+		DistributionObject & operator=(DistributionObject const &) = default;
+
+		U Value;              // +0x00 (left as it was: not set by the constructor)
+		unsigned int Weight;  // +0x04
+	};
+};
+
+using CellDistributionObject = DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>;
+using BuildingTypeDistributionObject = DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>;
+using AITriggerTypeDistributionObject = DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>;
+
+// The executable compares both words (the vectors' FindItemIndex and
+// operator== bodies read the value, then the weight); YRpp's operator==
+// answers false.
+inline bool operator==(CellDistributionObject const & left, CellDistributionObject const & right)
+{
+	return left.Value == right.Value && left.Weight == right.Weight;
+}
+inline bool operator==(BuildingTypeDistributionObject const & left, BuildingTypeDistributionObject const & right)
+{
+	return left.Value == right.Value && left.Weight == right.Weight;
+}
+inline bool operator==(AITriggerTypeDistributionObject const & left, AITriggerTypeDistributionObject const & right)
+{
+	return left.Value == right.Value && left.Weight == right.Weight;
+}
+
+// The vector members the executable has of its own for these element types:
+// they build the elements (weight zero) in an array with its count in front
+// and free it as such, here new[] and delete[]; defined in
+// discretedistributionclass.cpp. A vector of these must start empty
+// (capacity 0) and be filled through SetCapacity or AddItem: the
+// constructors are the template's, which do not build elements.
+template<>
+VectorClass<CellDistributionObject>::~VectorClass();
+template<>
+bool VectorClass<CellDistributionObject>::SetCapacity(int capacity, CellDistributionObject * items);
+template<>
+void VectorClass<CellDistributionObject>::Clear();
+template<>
+bool DynamicVectorClass<CellDistributionObject>::SetCapacity(int capacity, CellDistributionObject * items);
+template<>
+void DynamicVectorClass<CellDistributionObject>::Clear();
+
+template<>
+VectorClass<BuildingTypeDistributionObject>::~VectorClass();
+template<>
+bool VectorClass<BuildingTypeDistributionObject>::SetCapacity(int capacity, BuildingTypeDistributionObject * items);
+template<>
+void VectorClass<BuildingTypeDistributionObject>::Clear();
+template<>
+bool DynamicVectorClass<BuildingTypeDistributionObject>::SetCapacity(int capacity, BuildingTypeDistributionObject * items);
+template<>
+void DynamicVectorClass<BuildingTypeDistributionObject>::Clear();
+
+template<>
+VectorClass<AITriggerTypeDistributionObject>::~VectorClass();
+template<>
+bool VectorClass<AITriggerTypeDistributionObject>::SetCapacity(int capacity, AITriggerTypeDistributionObject * items);
+template<>
+void VectorClass<AITriggerTypeDistributionObject>::Clear();
+template<>
+bool DynamicVectorClass<AITriggerTypeDistributionObject>::SetCapacity(int capacity, AITriggerTypeDistributionObject * items);
+template<>
+void DynamicVectorClass<AITriggerTypeDistributionObject>::Clear();

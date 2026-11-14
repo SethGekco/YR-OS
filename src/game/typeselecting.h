@@ -1,8 +1,10 @@
 #pragma once
 
+#include "core/basicstructures.h"
 #include "runtime/vectorclass.h"
 
 class ObjectClass;
+class TechnoClass;
 
 // Whether the player is in select-by-type mode (the T key / double click
 // that selects every unit of a kind). YRpp: Unsorted::TypeSelecting at
@@ -43,5 +45,47 @@ void SetLastSelectionCommand(int command);
 // is up) and every selected techno can attack on the move (slot 304; other
 // objects and null entries are passed over). Named by behavior.
 bool AttackMoveRequested();
+
+// (?) The action a click becomes once the attack-move keys are read
+// (AttackMoveRequested): Move (1) becomes AttackMoveNav (0x3E) and Attack
+// (5) AttackMoveTar (0x3F) while they ask for it; anything else stays.
+// `cell` and `object` are not read. A __fastcall (`action` in ECX, `cell`
+// in EDX). Named by behavior; DisplayClass::ConvertAction asks it.
+int AttackMoveAction(int action, CellStruct const * cell, ObjectClass * object);
+
+// (?) The cursors of two actions, constants in the executable (mov eax,
+// imm; ret): 0x47 for the attack-move actions (0x3E, 0x3F) and 0x16 for
+// GuardArea (0x1A). Named by behavior.
+int AttackMoveCursor();
+int GuardAreaCursor();
+
+// (?) Clears SelectionCommandFlag (its whole body). Named by behavior;
+// DisplayClass::LeftMouseButtonUp calls it on every way out.
+void ClearSelectionCommandFlag();
+
+// (?) Set by the select-same-type command (0x732280) when it widens to the
+// whole map (a second press), cleared when it does not: the type
+// selections below then walk every techno (TechnoClass::Array) instead of
+// the objects drawn this frame (TacticalClass's selectables). Named by
+// behavior.
+extern bool TypeSelectWholeMap;  // 0xB0FE64
+
+// (?) Whether `techno` is one the type selections take for the type named
+// `id`: it exists and is alive, its house is the player's (in a campaign
+// IsInPlayerControl, else IsControlledByCurrentPlayer) and its type is
+// named `id` (ObjectClass::IsTypeNamed). A __fastcall (`techno` in ECX,
+// `id` in EDX). Named by behavior.
+bool IsTypeSelectable(TechnoClass * techno, char const * id);
+
+// Selects (slot 83) every techno IsTypeSelectable takes for `id`: of the
+// objects drawn this frame (technos only), or with TypeSelectWholeMap of
+// all technos. The ones found are collected first, then selected in that
+// order, with TechnoClass::MoveFeedback off meanwhile (restored after).
+// A __fastcall with `id` in ECX. YRpp: UICommands_TypeSelect_7327D0.
+void UICommands_TypeSelect_7327D0(char const * id);
+
+// (?) The same, deselecting (slot 84); MoveFeedback is not touched.
+// Named by behavior.
+void UICommands_TypeDeselect(char const * id);
 
 } // namespace Game

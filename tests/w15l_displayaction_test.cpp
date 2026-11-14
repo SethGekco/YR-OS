@@ -10,12 +10,15 @@
 // (/tmp/w15l/w15l_cursor_model.py, its output pasted below). The colours
 // are packed 5-6-5 by hand.
 //
-// The pending callees are handlers: 0x70F0B0 records what it was asked and
-// answers a set action; 0x731CB0 / 0x731CC0 answer their constants (0x47,
-// 0x16) and count; 0x731CF0 counts the ends of a click; 0x6D9FF0 records
-// the band's callback and hands it the test's objects; 0x639040 / 0x639130
-// answer set values and record their order; 0x7327D0 / 0x732600 record
-// the type named; 0x430BA0 records the beacon placed.
+// The callees that were pending here are converted (wave 16a) and their
+// effects checked: 0x70F0B0 passes the action through (no attack-move
+// keys), so each action is its own answer; 0x731CF0 clears
+// Game::SelectionCommandFlag, which every release sets first; 0x6D9FF0
+// selects from TacticalSelectables inside the band; 0x639040 / 0x639130
+// refuse in planning mode (a selection without a techno, or more than 128
+// planned technos; Planning::WarningShown is kept set so nothing is told);
+// 0x7327D0 / 0x732600 select and deselect the scene's techno by its type;
+// 0x430BA0 allocates the beacon (a campaign: nobody is told).
 //
 // DisplayClass::CursorShown is set and MouseShape null, so SetCursor only
 // stores MouseCursorLastIndex (and answers false) unless a case says
@@ -41,14 +44,13 @@
 #include "game/typeselecting.h"
 #include "infantrytype/infantrytypeclass.h"
 #include "map/waypointpathclass.h"
+#include "planning/planningtokenclass.h"
 #include "session/sessionclass.h"
 #include "super/superweapontypeclass.h"
 #include "ui/inputmanagerclass.h"
 #include "ui/wwmouseclass.h"
 
 #include <cstring>
-#include <string>
-#include <vector>
 
 using namespace W10a;
 
@@ -179,36 +181,11 @@ struct Mover : Recorder<FakeFoot>
 	mutable AbstractClass * AttackAsked = nullptr;
 };
 
-// What the seams were asked.
-struct Seams
-{
-	int Answer = 0; // 0x70F0B0's answer
-	int Converts = 0;
-	int LastAction = -1;
-	CellStruct LastCell{-9, -9};
-	ObjectClass * LastObject = nullptr;
-	int ConstantB0 = 0; // 0x731CB0 calls
-	int ConstantC0 = 0; // 0x731CC0 calls
-	int Ends = 0;       // 0x731CF0 calls
-	std::string Checks; // 'A' for 0x639040, 'B' for 0x639130
-	bool First = true;
-	bool Second = true;
-	int BandScans = 0;
-	TacticalClass * BandSelf = nullptr;
-	void (*BandCallback)(ObjectClass *) = nullptr;
-	std::vector<ObjectClass *> BandObjects;
-	std::vector<std::string> TypeSelects; // "+ID" (0x7327D0), "-ID" (0x732600)
-	int Beacons = 0;
-	int BeaconHouse = -9;
-	CoordStruct BeaconCoords{};
-	int BeaconId = -9;
-};
-Seams seams;
-
 int const Special = -1; // a block that branches or returns before SetCursor
 
 // From the model: the cursor for each answer 0 to 0x49 on a clear cell
 // (0x16 is 0x731CC0's constant at 0x1A, 0x47 0x731CB0's at 0x3E / 0x3F).
+// 0x70F0B0 answers the action itself here, so the index is the action.
 int const ClearCursor[0x4A] = {
 	0x0, 0x12, 0x13, 0x19, 0x1B, Special, 0x15, 0x11, 0x11, 0x19, 0x22, 0x19, 0x1E, 0x1F, 0x20, 0x23,
 	0x34, 0x3C, 0x0, 0x0, 0x35, 0x0, 0x0, 0x0, 0x0, 0x0, 0x16, 0x3C, Special, 0x21, 0x1C, 0x1A,
@@ -315,6 +292,7 @@ struct Scene
 		player = new HouseClass; // kept: the executable's houses live on
 		player->ArrayIndex = 2;
 		player->IsHumanPlayer = true;
+		player->IsInPlayerControl = true; // the type selections' campaign rule
 		enemy = new HouseClass;
 		enemy->ArrayIndex = 3;
 		HouseClass::CurrentPlayer = player;
@@ -343,6 +321,7 @@ struct Scene
 		mover.Owner = player;
 		mover.TypePtr = &infantryType;
 		mover.InLimbo = false;
+		mover.IsAlive = true;
 		building.Type = &buildingType;
 		building.UniqueID = 0x4321;
 
@@ -381,7 +360,6 @@ struct Scene
 		}
 		mover.Forget();
 		mover.AttackAsked = nullptr;
-		seams = Seams{};
 		ClearEvents();
 		DisplayClass & display = DisplayClass::Instance;
 		display.unknown_bool_11D0 = true;
@@ -393,6 +371,11 @@ struct Scene
 		TechnoClass::Timer_B0EA80.StartTime = -5;
 		TechnoClass::Timer_B0EA80.TimeLeft = 0;
 		Game::TypeSelecting = false;
+		Game::TypeSelectWholeMap = false;
+		Game::SelectionCommandFlag = false;
+		PlanningNodeClass::PlanningModeActive = false;
+		Planning::WarningShown = true;
+		PlanningTokenClass::PlannedCount[2] = 0;
 	}
 
 	static void Select(ObjectClass & object)
@@ -453,10 +436,13 @@ void TestColorMouse()
 	Check("path colours: -2 wraps to 240", ColorsFrom(240));
 }
 
+// The cursor ConvertAction shows for `action` at `cell`: on a clear cell
+// the cursor of the action it was mapped to (ClearCursor; 0x2D, 0x31 and
+// 0x32 all show 0x3C).
 int Mapped(CellStruct cell, int action)
 {
 	DisplayClass::Instance.ConvertAction(cell, false, nullptr, action, false);
-	return seams.LastAction;
+	return DisplayClass::Instance.MouseCursorLastIndex;
 }
 
 void TestConvertColours()
@@ -472,10 +458,7 @@ void TestConvertColours()
 	Colors()[1] = 0x1234;
 	display.SavedMouseColor = ColorStruct{0, 0, 0};
 	player.SelectedPathIndex = 5;
-	seams.Answer = 1;
 	bool const shown = display.ConvertAction(plain, false, nullptr, 1, false);
-	Check("convert: asked", seams.Converts == 1 && seams.LastAction == 1 && Same(seams.LastCell, 3, 3)
-		&& seams.LastObject == nullptr);
 	Check("convert: cursor 0x12, nothing shown anew", !shown && display.MouseCursorLastIndex == 0x12);
 	Check("convert: the band flag cleared", !display.unknown_bool_11D0);
 	Check("convert: colour 1 saved", display.SavedMouseColor.R == 0x10 && display.SavedMouseColor.G == 0x44
@@ -499,39 +482,39 @@ void TestConvertColours()
 
 	// Over a planning waypoint: moves 0x2D, attacks 0x31, guards and the
 	// like 0x32; the waypoint's path selected and coloured.
-	seams.Answer = 0x2D;
 	player.SelectedPathIndex = 0;
 	Smudge();
-	Check("waypoint: 1 is 0x2D", Mapped(marked, 1) == 0x2D);
+	Check("waypoint: 1 is 0x2D", Mapped(marked, 1) == ClearCursor[0x2D]);
 	Check("waypoint: its path selected and coloured", player.SelectedPathIndex == 4 && ColorsFrom(32));
 	Check("waypoint: cursor 0x3C", display.MouseCursorLastIndex == 0x3C);
-	Check("waypoint: 2 is 0x2D", Mapped(marked, 2) == 0x2D);
-	Check("waypoint: 5 and 6 are 0x31", Mapped(marked, 5) == 0x31 && Mapped(marked, 6) == 0x31);
-	Check("waypoint: 3, 9, 0xB are 0x32", Mapped(marked, 3) == 0x32 && Mapped(marked, 9) == 0x32
-		&& Mapped(marked, 0xB) == 0x32);
+	Check("waypoint: 2 is 0x2D", Mapped(marked, 2) == ClearCursor[0x2D]);
+	Check("waypoint: 5 and 6 are 0x31", Mapped(marked, 5) == ClearCursor[0x31] && Mapped(marked, 6) == ClearCursor[0x31]);
+	Check("waypoint: 3, 9, 0xB are 0x32", Mapped(marked, 3) == ClearCursor[0x32] && Mapped(marked, 9) == ClearCursor[0x32]
+		&& Mapped(marked, 0xB) == ClearCursor[0x32]);
 	Smudge();
-	Check("waypoint: 4 stays", Mapped(marked, 4) == 4 && ColorsFrom(0) && player.SelectedPathIndex == -1);
-	Check("plain: 1 stays", Mapped(plain, 1) == 1);
+	Check("waypoint: 4 stays", Mapped(marked, 4) == ClearCursor[4] && ColorsFrom(0) && player.SelectedPathIndex == -1);
+	Check("plain: 1 stays", Mapped(plain, 1) == ClearCursor[1]);
 
 	// The selected path's colours for 0x2A, 0x2B and 0x2F.
 	player.SelectedPathIndex = 2;
 	Smudge();
-	Check("selected path: 0x2A", Mapped(plain, 0x2A) == 0x2A && ColorsFrom(16) && player.SelectedPathIndex == 2);
+	Check("selected path: 0x2A", Mapped(plain, 0x2A) == ClearCursor[0x2A] && ColorsFrom(16) && player.SelectedPathIndex == 2);
 	Smudge();
-	Check("selected path: 0x2B", Mapped(plain, 0x2B) == 0x2B && ColorsFrom(16));
+	Check("selected path: 0x2B", Mapped(plain, 0x2B) == ClearCursor[0x2B] && ColorsFrom(16));
 	Smudge();
-	Check("selected path: 0x2F", Mapped(plain, 0x2F) == 0x2F && ColorsFrom(16));
+	Check("selected path: 0x2F", Mapped(plain, 0x2F) == ClearCursor[0x2F] && ColorsFrom(16));
 	// 0x2C off a waypoint: no path, -1.
 	Smudge();
-	Check("no waypoint: 0x2C", Mapped(plain, 0x2C) == 0x2C && ColorsFrom(0) && player.SelectedPathIndex == -1);
+	Check("no waypoint: 0x2C", Mapped(plain, 0x2C) == ClearCursor[0x2C] && ColorsFrom(0) && player.SelectedPathIndex == -1);
 
 	// In planning mode the selected path stays.
 	display.PlanningMode = true;
 	player.SelectedPathIndex = 7;
 	Smudge();
-	Check("planning: the waypoint's colours", Mapped(marked, 1) == 0x2D && ColorsFrom(32) && player.SelectedPathIndex == 7);
+	Check("planning: the waypoint's colours", Mapped(marked, 1) == ClearCursor[0x2D] && ColorsFrom(32)
+		&& player.SelectedPathIndex == 7);
 	Smudge();
-	Check("planning: plain", Mapped(plain, 1) == 1 && ColorsFrom(0) && player.SelectedPathIndex == 7);
+	Check("planning: plain", Mapped(plain, 1) == ClearCursor[1] && ColorsFrom(0) && player.SelectedPathIndex == 7);
 
 	// The waypoint being moved follows the mouse onto a usable cell with
 	// no waypoint, at the ground's height (a bridge head's one bridge
@@ -567,48 +550,48 @@ void TestConvertCursors()
 			if (expected == Special) {
 				continue;
 			}
-			seams.Answer = answer;
-			seams.ConstantB0 = 0;
-			seams.ConstantC0 = 0;
 			display.MouseCursorLastIndex = 0x77;
-			display.ConvertAction(plain, shrouded != 0, nullptr, 1, false);
+			display.ConvertAction(plain, shrouded != 0, nullptr, answer, false);
 			if (display.MouseCursorLastIndex != expected) {
 				std::printf("FAIL cursor of answer 0x%X%s: got 0x%X, expected 0x%X\n", answer,
 					shrouded != 0 ? " (shrouded)" : "", display.MouseCursorLastIndex, expected);
 				++failures;
 			}
-			int const fromB0 = answer == 0x3E || answer == 0x3F ? 1 : 0;
-			int const fromC0 = answer == 0x1A ? 1 : 0;
-			if (seams.ConstantB0 != fromB0 || seams.ConstantC0 != fromC0) {
-				std::printf("FAIL constants of answer 0x%X%s\n", answer, shrouded != 0 ? " (shrouded)" : "");
-				++failures;
-			}
 		}
 	}
 
+	// The attack-move keys (here SelectionCommandFlag): a move shows
+	// AttackMoveNav's cursor, an attack AttackMoveTar's (both 0x47), other
+	// actions stay.
+	Game::SelectionCommandFlag = true;
+	display.ConvertAction(plain, false, nullptr, 1, false);
+	Check("attack-move: 1 is 0x3E", display.MouseCursorLastIndex == 0x47);
+	display.ConvertAction(plain, false, nullptr, 2, false);
+	Check("attack-move: 2 stays", display.MouseCursorLastIndex == 0x13);
+	Game::SelectionCommandFlag = false;
+	display.ConvertAction(plain, false, nullptr, 1, false);
+	Check("attack-move off: 1 stays", display.MouseCursorLastIndex == 0x12);
+
 	// Clear 0x1C sets no cursor and answers true.
-	seams.Answer = 0x1C;
 	display.MouseCursorLastIndex = 0x77;
-	Check("clear 0x1C: true, no cursor", display.ConvertAction(plain, false, nullptr, 1, false)
+	Check("clear 0x1C: true, no cursor", display.ConvertAction(plain, false, nullptr, 0x1C, false)
 		&& display.MouseCursorLastIndex == 0x77);
 
 	// Shrouded 2: 0x12 when the first selected object is a techno whose
 	// type may move into the shroud, else 0x13.
-	seams.Answer = 2;
-	display.ConvertAction(plain, true, nullptr, 1, false);
+	display.ConvertAction(plain, true, nullptr, 2, false);
 	Check("shrouded 2: nothing selected", display.MouseCursorLastIndex == 0x13);
 	Scene::Select(scene->mover);
 	scene->infantryType.MoveToShroud = true;
-	display.ConvertAction(plain, true, nullptr, 1, false);
+	display.ConvertAction(plain, true, nullptr, 2, false);
 	Check("shrouded 2: MoveToShroud", display.MouseCursorLastIndex == 0x12);
 	scene->infantryType.MoveToShroud = false;
-	display.ConvertAction(plain, true, nullptr, 1, false);
+	display.ConvertAction(plain, true, nullptr, 2, false);
 	Check("shrouded 2: not MoveToShroud", display.MouseCursorLastIndex == 0x13);
 	scene->Fresh();
 	Scene::Select(scene->doer);
 	scene->infantryType.MoveToShroud = true;
-	seams.Answer = 2;
-	display.ConvertAction(plain, true, nullptr, 1, false);
+	display.ConvertAction(plain, true, nullptr, 2, false);
 	Check("shrouded 2: not a techno", display.MouseCursorLastIndex == 0x13);
 	scene->infantryType.MoveToShroud = false;
 
@@ -617,7 +600,6 @@ void TestConvertCursors()
 	scene->Fresh();
 	Scene::Select(scene->mover);
 	scene->mover.CloseEnough = true;
-	seams.Answer = 5;
 	display.ConvertAction(plain, false, &scene->target, 5, false);
 	Check("clear 5: close enough to the object", display.MouseCursorLastIndex == 0x14
 		&& scene->mover.AttackAsked == &scene->target);
@@ -637,7 +619,6 @@ void TestConvertCursors()
 	Check("clear 5: two selected", display.MouseCursorLastIndex == 0x15 && scene->mover.AttackAsked == nullptr);
 	scene->Fresh();
 	Scene::Select(scene->doer);
-	seams.Answer = 5;
 	display.ConvertAction(plain, false, &scene->target, 5, false);
 	Check("clear 5: not a techno", display.MouseCursorLastIndex == 0x15);
 	scene->mover.CloseEnough = false;
@@ -645,10 +626,9 @@ void TestConvertCursors()
 	// The techno under the mouse is marked, not in Armageddon mode and not
 	// a building invisible in the game.
 	scene->Fresh();
-	seams.Answer = 6;
 	scene->mover.IsMouseHovering = false;
 	display.ConvertAction(plain, false, &scene->mover, 6, false);
-	Check("hover: a techno", scene->mover.IsMouseHovering && seams.LastObject == &scene->mover);
+	Check("hover: a techno", scene->mover.IsMouseHovering);
 	scene->mover.IsMouseHovering = false;
 	Unsorted::ArmageddonMode = true;
 	display.ConvertAction(plain, false, &scene->mover, 6, false);
@@ -706,16 +686,18 @@ void TestBeacon()
 	nearby.Coord = CoordStruct{6 * 256 + 128 + 100, 5 * 256 + 128, level};
 	world.At(6, 5).Level = 1;
 	Scene::Select(scene->doer);
+	Game::SelectionCommandFlag = true;
 	DisplayClass::Instance.LeftMouseButtonUp(origin, here, nullptr, 0x3D, false);
 	Check("click 0x3D: the beacon selected", (nearby.Bitfield & 2) != 0 && !scene->doer.IsSelected);
-	Check("click 0x3D: nothing else", seams.Ends == 1 && scene->doer.Orders == 0 && seams.Checks.empty()
+	Check("click 0x3D: nothing else", !Game::SelectionCommandFlag && scene->doer.Orders == 0
 		&& EventCount() == 0 && !DisplayClass::Instance.unknown_bool_11D0 && TechnoClass::Timer_B0EA80.TimeLeft == 0);
 	scene->Fresh();
 	nearby.Bitfield = 0;
 	world.At(6, 5).Level = 3;
 	Scene::Select(scene->doer);
+	Game::SelectionCommandFlag = true;
 	DisplayClass::Instance.LeftMouseButtonUp(origin, here, nullptr, 0x3D, false);
-	Check("click 0x3D: two levels off", (nearby.Bitfield & 2) == 0 && scene->doer.IsSelected && seams.Ends == 1);
+	Check("click 0x3D: two levels off", (nearby.Bitfield & 2) == 0 && scene->doer.IsSelected && !Game::SelectionCommandFlag);
 	world.At(6, 5).Level = 0;
 
 	beacons.AllocatedCount = 0;
@@ -828,15 +810,26 @@ void TestOrderSelection()
 	Check("order: Armageddon", doer.Assigns == 0 && doer.Orders == 0 && !TechnoClass::MoveFeedback);
 }
 
+// A release with SelectionCommandFlag set, which every way out of it
+// clears (0x731CF0).
 void Release(ObjectClass * object, int action)
 {
+	Game::SelectionCommandFlag = true;
 	DisplayClass::Instance.LeftMouseButtonUp(origin, here, object, action, false);
 }
 
-// The click's common end: one end call, the band flag cleared.
+// The click's common end: the flag cleared, the band flag cleared.
 bool Ended()
 {
-	return seams.Ends == 1 && !DisplayClass::Instance.unknown_bool_11D0;
+	return !Game::SelectionCommandFlag && !DisplayClass::Instance.unknown_bool_11D0;
+}
+
+// Planning mode with both checks bound to refuse (the second for any
+// selection: 129 planned technos), nothing told.
+void PlanningRefuses()
+{
+	PlanningNodeClass::PlanningModeActive = true;
+	PlanningTokenClass::PlannedCount[2] = 0x81;
 }
 
 bool TimerStarted()
@@ -855,25 +848,36 @@ void TestReleaseOrders()
 	scene->Fresh();
 	Release(nullptr, 0x14);
 	Check("release 0x14: ended", Ended());
-	Check("release 0x14: no planning asked", seams.Checks.empty());
 	Check("release 0x14: the timer", TimerStarted());
 	Check("release 0x14: the superweapon placed", EventCount() == 1 && Event(0).Type == EventType::SpecialPlace
 		&& Event(0).HouseIndex == 2 && Event(0).SpecialPlace.ID == 6 && Same(Event(0).SpecialPlace.Location, 6, 5));
+	scene->Fresh();
+	PlanningRefuses();
+	Release(nullptr, 0x14);
+	Check("release 0x14: no planning asked", Ended() && EventCount() == 1 && TimerStarted());
 
-	// A move asks both planning checks, the first first, and is refused
-	// when either says no.
+	// A move asks both planning checks and is refused when either says no:
+	// the first refuses a selection without a techno, the second more than
+	// 128 planned technos (the player's 128 and the selected techno with
+	// no path).
 	scene->Fresh();
 	Scene::Select(doer);
-	seams.First = false;
+	PlanningNodeClass::PlanningModeActive = true;
 	Release(nullptr, 1);
-	Check("move: both asked", seams.Checks == "AB");
 	Check("move: the first refuses", Ended() && doer.Orders == 0 && doer.Assigns == 0
 		&& TechnoClass::Timer_B0EA80.TimeLeft == 0 && EventCount() == 0);
 	scene->Fresh();
-	Scene::Select(doer);
-	seams.Second = false;
+	Scene::Select(scene->mover);
+	PlanningNodeClass::PlanningModeActive = true;
+	PlanningTokenClass::PlannedCount[2] = 0x80;
 	Release(nullptr, 1);
-	Check("move: the second refuses", seams.Checks == "AB" && Ended() && doer.Orders == 0);
+	Check("move: the second refuses", Ended() && scene->mover.Asked == 0 && scene->mover.Orders == 0);
+	scene->Fresh();
+	Scene::Select(scene->mover);
+	PlanningNodeClass::PlanningModeActive = true;
+	PlanningTokenClass::PlannedCount[2] = 0x7F;
+	Release(nullptr, 1);
+	Check("move: 128 planned pass", Ended() && scene->mover.Asked == 1);
 	scene->Fresh();
 	Scene::Select(doer);
 	Release(nullptr, 1);
@@ -885,7 +889,7 @@ void TestReleaseOrders()
 	scene->Fresh();
 	Scene::Select(doer);
 	Release(&target, 5);
-	Check("attack: ordered at the object", Ended() && seams.Checks == "AB" && doer.AskedObject == &target
+	Check("attack: ordered at the object", Ended() && doer.AskedObject == &target
 		&& doer.OrderedObject == &target && doer.OrderedAction == 5);
 	// One the player cannot see (VisualCharacter 5) counts as none in a
 	// running game.
@@ -923,7 +927,7 @@ void TestReleaseSelection()
 	Check("select: selected", target.Selects == 1 && target.IsSelected && ObjectClass::CurrentObjects.Count == 1
 		&& ObjectClass::CurrentObjects.Items[0] == &target);
 	Check("select: cursor, timer, end", display.MouseCursorLastIndex == 0 && TimerStarted() && Ended());
-	Check("select: nothing ordered", doer.Orders == 0 && target.Orders == 0 && seams.Checks.empty() && EventCount() == 0);
+	Check("select: nothing ordered", doer.Orders == 0 && target.Orders == 0 && EventCount() == 0);
 	// Already selected, not selectable, or none: only the end.
 	scene->Fresh();
 	Scene::Select(doer);
@@ -948,13 +952,17 @@ void TestReleaseSelection()
 	Scene::Select(doer);
 	Release(&target, 7);
 	Check("7: selected", doer.Deselects == 1 && target.Selects == 1 && target.IsSelected && Ended() && doer.Orders == 0);
-	// By type while selecting by type.
+	// By type while selecting by type: the player's technos of the type
+	// drawn this frame (the scene's techno, type TESTER).
+	TacticalClass & tactical = *TacticalClass::Instance;
+	TacticalClass::TacticalSelectables[0] = TacticalSelectableStruct{&scene->mover, 20, 20};
+	tactical.SelectableCount = 1;
 	scene->Fresh();
 	Scene::Select(doer);
 	Game::TypeSelecting = true;
 	Release(&target, 7);
-	Check("7: by type", doer.Deselects == 1 && target.Selects == 0 && seams.TypeSelects.size() == 1
-		&& seams.TypeSelects[0] == "+TESTER");
+	Check("7: by type", doer.Deselects == 1 && target.Selects == 0 && scene->mover.Selects == 1
+		&& scene->mover.IsSelected && TechnoClass::MoveFeedback);
 	Game::TypeSelecting = false;
 
 	// Action 8 with the player's selection: the object's selection toggled
@@ -964,7 +972,7 @@ void TestReleaseSelection()
 	Release(&target, 8);
 	Check("8: added", target.Selects == 1 && target.IsSelected && doer.Deselects == 0 && doer.IsSelected);
 	Check("8: ordered", doer.OrderedObject == &target && doer.OrderedAction == 5 && target.OrderedObject == &target
-		&& target.AskedObject == &target && seams.Checks.empty() && TimerStarted() && Ended());
+		&& target.AskedObject == &target && TimerStarted() && Ended());
 	scene->Fresh();
 	Scene::Select(doer);
 	Scene::Select(target);
@@ -976,14 +984,15 @@ void TestReleaseSelection()
 	Scene::Select(target);
 	Game::TypeSelecting = true;
 	Release(&target, 8);
-	Check("8: taken away by type", target.Deselects == 0 && seams.TypeSelects.size() == 1
-		&& seams.TypeSelects[0] == "-TESTER" && doer.Orders == 1);
+	Check("8: taken away by type", target.Deselects == 0 && scene->mover.Deselects == 1 && doer.Orders == 1);
 	scene->Fresh();
 	Scene::Select(doer);
 	Game::TypeSelecting = true;
 	Release(&target, 8);
-	Check("8: added by type", target.Selects == 0 && seams.TypeSelects.size() == 1 && seams.TypeSelects[0] == "+TESTER");
+	Check("8: added by type", target.Selects == 0 && scene->mover.Selects == 1);
 	Game::TypeSelecting = false;
+	tactical.SelectableCount = 0;
+	TacticalClass::TacticalSelectables[0] = TacticalSelectableStruct{};
 	// Another house's selection, or none: action 7 (selected, not ordered).
 	scene->Fresh();
 	Scene::Select(scene->other);
@@ -1009,7 +1018,7 @@ void TestReleaseEvents()
 	building.HasPower = true;
 	Release(&building, 0x21);
 	Check("power: off", EventCount() == 1 && IsTargetEvent(Event(0), EventType::PowerOff, 0x4321) && Ended()
-		&& seams.Checks.empty() && TimerStarted());
+		&& TimerStarted());
 	scene->Fresh();
 	building.HasPower = false;
 	Release(&building, 0x21);
@@ -1053,19 +1062,24 @@ void TestReleaseEvents()
 	// (not for an observer); the beacon mode ends with the plain cursor.
 	World & world = scene->World_;
 	world.At(6, 5).Level = 2;
+	BeaconManagerClass & beacons = BeaconManagerClass::Instance;
 	scene->Fresh();
+	PlanningRefuses();
 	display.PlaceBeaconMode = true;
 	Release(nullptr, 0x3C);
-	Check("beacon placed", seams.Beacons == 1 && seams.BeaconHouse == 2 && seams.BeaconId == -1
-		&& seams.BeaconCoords.X == 6 * 256 + 128 && seams.BeaconCoords.Y == 5 * 256 + 128
-		&& seams.BeaconCoords.Z == 2 * InitialValues::g_8a0740);
-	Check("beacon: the mode ended", !display.PlaceBeaconMode && display.MouseCursorLastIndex == 0 && Ended()
-		&& seams.Checks.empty());
+	BeaconClass const * const placed = beacons.Beacons[2][0];
+	Check("beacon placed", placed != nullptr && beacons.AllocatedCount == 1 && placed->HouseID == 2
+		&& (placed->Bitfield & BeaconClass::HasHouse) != 0 && placed->Coord.X == 6 * 256 + 128
+		&& placed->Coord.Y == 5 * 256 + 128 && placed->Coord.Z == 2 * InitialValues::g_8a0740);
+	Check("beacon: the mode ended, no planning asked", !display.PlaceBeaconMode && display.MouseCursorLastIndex == 0
+		&& Ended());
+	beacons.Reset();
 	scene->Fresh();
 	SessionClass::Instance.MultiplayerObserver = 1;
 	Release(nullptr, 0x3C);
 	SessionClass::Instance.MultiplayerObserver = 0;
-	Check("beacon: not for an observer", seams.Beacons == 0 && display.MouseCursorLastIndex == 0 && Ended());
+	Check("beacon: not for an observer", beacons.AllocatedCount == 0 && beacons.Beacons[2][0] == nullptr
+		&& display.MouseCursorLastIndex == 0 && Ended());
 	world.At(6, 5).Level = 0;
 }
 
@@ -1077,14 +1091,16 @@ void TestReleaseBand()
 	Clickee & mine = scene->mine;
 
 	// Something in the band, the shift key up: the selection replaced by
-	// the band's (SelectBandObject on each), the click ends there.
+	// the band's (SelectBandObject on each: the other house's object is
+	// not taken), the click ends there.
 	tactical.Band = LTRBStruct{10, 10, 40, 40};
 	tactical.TacticalPos = Point2D{0, 0};
 	TacticalClass::TacticalSelectables[0] = TacticalSelectableStruct{&mine, 20, 20};
-	tactical.SelectableCount = 1;
+	TacticalClass::TacticalSelectables[1] = TacticalSelectableStruct{&scene->target, 30, 40};
+	tactical.SelectableCount = 2;
 	scene->Fresh();
+	scene->target.IsAlive = true;
 	Scene::Select(doer);
-	seams.BandObjects = {&mine, &scene->target};
 	display.DraggingRectangle = true;
 	tactical.Redrawing = false;
 	DisplayClass::BandJustEnded = false;
@@ -1092,28 +1108,33 @@ void TestReleaseBand()
 	Check("band: redrawn", tactical.Redrawing);
 	Check("band: the selection replaced", doer.Deselects == 1 && mine.IsSelected && !scene->target.IsSelected
 		&& ObjectClass::CurrentObjects.Count == 1);
-	Check("band: scanned with SelectBandObject", seams.BandScans == 1 && seams.BandSelf == &tactical
-		&& seams.BandCallback == &DisplayClass::SelectBandObject);
+	Check("band: asked of the other house's object", scene->target.Selects == 0);
+	Check("band: forgotten", tactical.Band.Left == 0 && tactical.Band.Top == 0 && tactical.Band.Right == 40
+		&& tactical.Band.Bottom == 40);
 	Check("band: ended", !display.DraggingRectangle && display.MouseCursorLastIndex == 0 && DisplayClass::BandJustEnded
 		&& TimerStarted() && Ended());
-	Check("band: the voice left off, no action", !TechnoClass::MoveFeedback && EventCount() == 0 && doer.Orders == 0);
+	// SelectBandObject turns the voice off after the first; the band's
+	// scan (0x6DA5C0) turns it on again at its end.
+	Check("band: the voice on again, no action", TechnoClass::MoveFeedback && EventCount() == 0 && doer.Orders == 0);
+	scene->target.IsAlive = false;
 
 	// Nothing in the band: the selection kept, the action goes on.
+	tactical.Band = LTRBStruct{10, 10, 40, 40};
 	tactical.SelectableCount = 0;
 	scene->Fresh();
 	Scene::Select(doer);
 	display.DraggingRectangle = true;
 	Release(nullptr, 0x14);
-	Check("band, empty: kept and ordered", doer.Deselects == 0 && doer.IsSelected && seams.BandScans == 1
+	Check("band, empty: kept and ordered", doer.Deselects == 0 && doer.IsSelected && tactical.Band.Left == 0
 		&& doer.Orders == 1 && Same(doer.OrderedCell2, -1, -1));
 	Check("band, empty: the action's event, one end", EventCount() == 1 && Event(0).Type == EventType::SpecialPlace
-		&& seams.Ends == 1);
+		&& !Game::SelectionCommandFlag);
 
 	// The shift key down: the band adds, the click ends there.
+	tactical.Band = LTRBStruct{10, 10, 40, 40};
 	tactical.SelectableCount = 1;
 	scene->Fresh();
 	Scene::Select(doer);
-	seams.BandObjects = {&mine};
 	display.DraggingRectangle = true;
 	KeyStateMode = 1;
 	RecordedKeyStates[0x10] = -0x8000;
@@ -1126,6 +1147,7 @@ void TestReleaseBand()
 
 	tactical.SelectableCount = 0;
 	TacticalClass::TacticalSelectables[0] = TacticalSelectableStruct{};
+	TacticalClass::TacticalSelectables[1] = TacticalSelectableStruct{};
 	tactical.Band = LTRBStruct{0, 0, 0, 0};
 	DisplayClass::BandJustEnded = false;
 }
@@ -1173,7 +1195,7 @@ void TestReleasePlacement()
 	Check("place: over", display.CurrentBuilding == nullptr && display.CurrentBuildingType == nullptr
 		&& display.CurrentBuildingOwnerArrayIndex == -1 && display.CurrentFoundation_Data == nullptr
 		&& Same(display.CurrentFoundation_TopLeftOffset, 0, 0));
-	Check("place: ended there", seams.Ends == 1 && display.unknown_bool_11D0 && TechnoClass::Timer_B0EA80.TimeLeft == 0);
+	Check("place: ended there", !Game::SelectionCommandFlag && display.unknown_bool_11D0 && TechnoClass::Timer_B0EA80.TimeLeft == 0);
 	scene->infantryType.Naval = false;
 	start();
 	Release(nullptr, 0x14);
@@ -1184,7 +1206,7 @@ void TestReleasePlacement()
 	display.PlacementUnshrouded = false;
 	Release(nullptr, 0x14);
 	Check("place: in the shroud", EventCount() == 0 && display.CurrentBuilding == &scene->placed
-		&& TechnoClass::SidebarTabObjects[0] == &scene->mover && seams.Ends == 1);
+		&& TechnoClass::SidebarTabObjects[0] == &scene->mover && !Game::SelectionCommandFlag);
 	start();
 	display.PlacementNearBase = false;
 	Release(nullptr, 0x14);
@@ -1197,7 +1219,8 @@ void TestReleasePlacement()
 	Release(nullptr, 0x14);
 	Unsorted::ArmageddonMode = false;
 	Check("place: Armageddon", EventCount() == 1 && TechnoClass::SidebarTabObjects[0] == nullptr
-		&& display.CurrentBuilding == &scene->placed && display.CurrentBuildingTypeCopy == nullptr && seams.Ends == 1);
+		&& display.CurrentBuilding == &scene->placed && display.CurrentBuildingTypeCopy == nullptr
+		&& !Game::SelectionCommandFlag);
 
 	display.CurrentBuilding = nullptr;
 	display.CurrentBuildingType = nullptr;
@@ -1215,47 +1238,6 @@ int main()
 	static World world;
 	static Scene theScene(world);
 	scene = &theScene;
-
-	Pending::Handler convert(0x70F0B0, [](int action, CellStruct const * cell, ObjectClass * object) -> int {
-		++seams.Converts;
-		seams.LastAction = action;
-		seams.LastCell = *cell;
-		seams.LastObject = object;
-		return seams.Answer;
-	});
-	Pending::Handler constantB0(0x731CB0, []() -> int {
-		++seams.ConstantB0;
-		return 0x47;
-	});
-	Pending::Handler constantC0(0x731CC0, []() -> int {
-		++seams.ConstantC0;
-		return 0x16;
-	});
-	Pending::Handler ends(0x731CF0, []() { ++seams.Ends; });
-	Pending::Handler band(0x6D9FF0, [](TacticalClass * self, void (*callback)(ObjectClass *)) {
-		++seams.BandScans;
-		seams.BandSelf = self;
-		seams.BandCallback = callback;
-		for (ObjectClass * object : seams.BandObjects) {
-			callback(object);
-		}
-	});
-	Pending::Handler first(0x639040, []() -> bool {
-		seams.Checks += 'A';
-		return seams.First;
-	});
-	Pending::Handler second(0x639130, []() -> bool {
-		seams.Checks += 'B';
-		return seams.Second;
-	});
-	Pending::Handler typeAdd(0x7327D0, [](char const * id) { seams.TypeSelects.push_back(std::string("+") + id); });
-	Pending::Handler typeTake(0x732600, [](char const * id) { seams.TypeSelects.push_back(std::string("-") + id); });
-	Pending::Handler placeBeacon(0x430BA0, [](BeaconManagerClass *, int house, CoordStruct coords, int id) {
-		++seams.Beacons;
-		seams.BeaconHouse = house;
-		seams.BeaconCoords = coords;
-		seams.BeaconId = id;
-	});
 
 	TestColorMouse();
 	TestConvertColours();

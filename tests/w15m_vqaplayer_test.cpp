@@ -2,10 +2,12 @@
 // (movie/vqmoviehandle.h, movie/binkmoviehandle.h), the handle maker
 // OwnerDraw::InitMovieHandle and the full-screen and sidebar movie starters
 // of movie/movie.h, wave 15b, middle range. The VQA library's open, close,
-// play and seek, the VQA movie's play and next frame, the subtitles and the
-// sound format are pending seams whose handlers record what they get (in
-// Order, with the mouse's hides and shows and the surfaces' fills); the
-// Bink shim's handlers stand for Bink. Movie files are empty files in the
+// play and seek and the VQA movie's play and next frame are pending seams
+// whose handlers record what they get (in Order, with the mouse's hides and
+// shows and the surfaces' fills); the Bink shim's handlers stand for Bink.
+// The subtitles are real (wave 16v; no subtitles file: no lines) and the
+// sound format goes to a fake DirectSound primary buffer (platform/
+// dsound.h) that records it. Movie files are empty files in the
 // working directory (removed at the end). Expected values by hand from the
 // disassembly (the centring and clipping sums in the comments); the
 // stretched height by a small Python model of the chopped x87 sums
@@ -19,12 +21,14 @@
 #include "movie/binkmoviehandle.h"
 #include "movie/binkplayer.h"
 #include "movie/movie.h"
+#include "movie/moviesubtitles.h"
 #include "movie/moviehandle.h"
 #include "movie/vqaclass.h"
 #include "movie/vqalibrary.h"
 #include "movie/vqaplayer.h"
 #include "movie/vqmoviehandle.h"
 #include "platform/bink.h"
+#include "platform/dsound.h"
 #include "platform/windowops.h"
 #include "radar/radarclass.h"
 #include "runtime/pending.h"
@@ -151,12 +155,6 @@ struct SeamLog
 	std::vector<VQAHandle *> Closes;
 	std::vector<int> Seeks;
 	std::vector<int> LibraryPlays;
-	bool SubsAnswer = false;
-	Names SubsLoaded;
-	std::vector<MovieSubtitles *> SubsFreed;
-	int Rewinds = 0;
-	MovieSubtitles * CallbackOf = nullptr;
-	void * Callback = nullptr;
 	std::vector<int> Format;
 	bool HeldDuringFormat = false;
 	int Restores = 0;
@@ -218,31 +216,53 @@ struct Seams
 		*done = Log.DoneAnswer;
 		return Log.AdvanceAnswer;
 	}};
-	Pending::Handler Load{0x6C99D0, [](char const * name) -> MovieSubtitles * {
-		Log.SubsLoaded.push_back(name);
-		if (!Log.SubsAnswer) {
-			return nullptr;
-		}
-		void * const memory = ::operator new(sizeof(MovieSubtitlesFields));
-		return reinterpret_cast<MovieSubtitles *>(new (memory) MovieSubtitlesFields{});
-	}};
-	Pending::Handler Free{0x6C9AE0, [](MovieSubtitles * self) { Log.SubsFreed.push_back(self); }};
-	Pending::Handler Update{0x6C9C60, [](MovieSubtitles *, unsigned) -> bool { return false; }};
-	Pending::Handler Rewind{0x6C9D20, [](MovieSubtitles *) { ++Log.Rewinds; }};
-	Pending::Handler Callback{0x6C9D30, [](MovieSubtitles * self, void * callback) {
-		Log.CallbackOf = self;
-		Log.Callback = callback;
-	}};
-	Pending::Handler Format{0x40A7C0, [](int rate, int bits, int channels) {
-		Log.Format = {rate, bits, channels};
-		Log.HeldDuringFormat = Game::AudioHeldForMovie;
-		Order.push_back("format");
-	}};
-	Pending::Handler Restore{0x40A850, []() {
-		++Log.Restores;
-		Order.push_back("restore");
-	}};
 };
+
+// The primary buffer (Audio::SetPrimaryFormat 0x40A7C0 and
+// RestorePrimaryFormat 0x40A850 set its format): 44,100 Hz is the movie's
+// format ("format"), anything else the device's own ("restore").
+struct FakePrimary : Platform::IDirectSoundBuffer
+{
+	unsigned Release() override { return 0; }
+	int GetStatus(unsigned * status) override
+	{
+		*status = 0;
+		return 0;
+	}
+	int Play(unsigned, unsigned, unsigned flags) override
+	{
+		Plays.push_back(flags);
+		return 0;
+	}
+	int SetFormat(Platform::WaveFormatEx const * format) override
+	{
+		if (format->SamplesPerSec == 0xAC44) {
+			Log.Format = {static_cast<int>(format->SamplesPerSec), format->BitsPerSample, format->Channels};
+			Log.HeldDuringFormat = Game::AudioHeldForMovie;
+			Order.push_back("format");
+		} else {
+			++Log.Restores;
+			Restored = *format;
+			Order.push_back("restore");
+		}
+		return 0;
+	}
+	int SetVolume(int) override { return 0; }
+	int SetPan(int) override { return 0; }
+	int SetFrequency(unsigned) override { return 0; }
+	int Stop() override
+	{
+		++Stops;
+		return 0;
+	}
+	int Restore() override { return 0; }
+	std::vector<unsigned> Plays;
+	int Stops = 0;
+	Platform::WaveFormatEx Restored;
+};
+
+// The line callback the subtitles are given.
+void LineCallback(SubTitle const *) {}
 
 // --- The Bink shim ----------------------------------------------------------------
 
@@ -452,13 +472,12 @@ void TestCreate()
 	// The library refuses: null (the player and its movie deleted).
 	Log.Accept = false;
 	Check("create: refused", VQAPlayer::Create(ClipName, &surface, none, none, 0xFF, 0) == nullptr
-		&& Log.Opened == Names{ClipName} && Log.SubsLoaded.empty());
+		&& Log.Opened == Names{ClipName});
 	Check("create: no sound device, option 3", VQAClass::Option(3));
 
 	// Accepted: the whole picture centred on the surface, (640 - 200) / 2 =
 	// 220 across and (400 - 100) / 2 = 150 down.
 	Log.Accept = true;
-	Log.SubsAnswer = true;
 	TheHandle.ColorMode = 4;
 	VQAPlayer * const player = VQAPlayer::Create(ClipName, &surface, none, none, 0x80, 1);
 	Check("create: made", player != nullptr);
@@ -475,15 +494,14 @@ void TestCreate()
 	// The pitch 1280 over two bytes: 640 across, 400 down, at (0, 0).
 	Check("create: the draw buffer", movie->DrawWidth == 640 && movie->DrawHeight == 400 && TheHandle.DrawWidth == 640
 		&& TheHandle.DrawHeight == 400 && TheHandle.DrawX == 0 && TheHandle.DrawY == 0);
-	Check("create: the subtitles", Log.SubsLoaded == Names{ClipName} && player->Subtitles != nullptr
+	// No subtitles file: subtitles without lines.
+	Check("create: the subtitles", player->Subtitles != nullptr && player->Subtitles->Lines == nullptr
 		&& movie->Subtitles == player->Subtitles);
 	Check("create: the rest", player->Target == &surface && player->Opened && player->Unknown04 == -1
 		&& player->LoopCount == 1 && player->Mode == 0 && player->Marker == 0);
 	// The destructor: the movie closed, the subtitles freed.
-	MovieSubtitles * const subtitles = player->Subtitles;
 	delete player;
-	Check("unmake: closed and freed", Log.Closes == std::vector<VQAHandle *>{&TheHandle}
-		&& Log.SubsFreed == std::vector<MovieSubtitles *>{subtitles});
+	Check("unmake: closed", Log.Closes == std::vector<VQAHandle *>{&TheHandle});
 
 	// From an archive (option 0), flag 2 (the int at 0xABF3FC), with a
 	// sound device (option 3 stays clear); the source cut to the picture,
@@ -510,13 +528,12 @@ void TestCreate()
 	Check("create: the rectangles cut", Same(other->Source, 50, 20, 150, 80) && Same(other->Area, 600, 0, 40, 90));
 	Check("create: 8-bit, no pixel format", other->Movie->PixelFormat == -1);
 	// Free: the movie closed and deleted, the subtitles freed, all nulled.
-	MovieSubtitles * const otherSubtitles = other->Subtitles;
 	VQAPlayer::Free(other);
 	Check("free: freed", other->Movie == nullptr && other->Subtitles == nullptr && !other->Opened
-		&& Log.Closes.size() == 2 && Log.SubsFreed.size() == 2 && Log.SubsFreed[1] == otherSubtitles);
+		&& Log.Closes.size() == 2);
 	VQAPlayer::Free(nullptr);
 	delete other;
-	Check("free: nothing more", Log.Closes.size() == 2 && Log.SubsFreed.size() == 2);
+	Check("free: nothing more", Log.Closes.size() == 2);
 }
 
 // --- 0x5BFF60, 0x5C0080 -----------------------------------------------------------
@@ -639,7 +656,6 @@ void TestVQHandle()
 {
 	Scope scope;
 	Seams seams;
-	Log.SubsAnswer = true;
 	RecSurface surface("target", 640, 400);
 	RectangleStruct const none{0, 0, 0, 0};
 	VQAPlayer * const player = VQAPlayer::Create(ClipName, &surface, none, none, 0xFF, 0);
@@ -668,22 +684,25 @@ void TestVQHandle()
 	movie.Pause(0x100);
 	Check("pause: 0x100 resumes", !player->Movie->Paused && Log.LibraryPlays.size() == 1);
 	// Played through with this handle CurrentMovie, the mouse hidden.
+	// (The subtitles' next line set to 5: the reset rewinds them.)
 	Order.clear();
+	player->Subtitles->NextLine = 5;
 	movie.Stop();
 	Check("stop: played", Log.Plays.size() == 1 && Log.Plays[0].CurrentMovie == handle
 		&& Log.Plays[0].CurrentVQA == player && !Log.Plays[0].CannotSkip && Log.Plays[0].End == -1
-		&& Game::CurrentMovie == nullptr && Order == Names{"hide", "play", "show"} && Log.Rewinds == 1);
+		&& Game::CurrentMovie == nullptr && Order == Names{"hide", "play", "show"}
+		&& player->Subtitles->NextLine == 0);
 	movie.SetPosition(7, 9);
 	Check("position: the source moved, the area the same", Same(player->Source, 7, 9, 200, 100)
 		&& Same(player->Area, 7, 9, 200, 100));
 	// Reset (the subtitles rewound), then the seek.
 	TheHandle.Marker = 3;
+	player->Subtitles->NextLine = 5;
 	movie.SeekToFrame(12);
-	Check("seek: reset, then moved", TheHandle.Marker == -1 && Log.Rewinds == 2 && Log.Seeks == std::vector<int>{12}
-		&& player->Movie->CurrentFrame == 12);
-	static int callback;
-	movie.InitSubtitles(&callback);
-	Check("subtitles: the callback", Log.CallbackOf == player->Subtitles && Log.Callback == &callback);
+	Check("seek: reset, then moved", TheHandle.Marker == -1 && player->Subtitles->NextLine == 0
+		&& Log.Seeks == std::vector<int>{12} && player->Movie->CurrentFrame == 12);
+	movie.InitSubtitles(&LineCallback);
+	Check("subtitles: the callback", player->Subtitles->Callback == &LineCallback);
 	Check("timing: 0x21", movie.Timing() == 0x21);
 	// Blit: nothing while no VQA movie plays.
 	movie.Blit();
@@ -718,14 +737,15 @@ void TestVQHandle()
 	VQMovieHandle * const emptied = new VQMovieHandle(player);
 	// The destructor: the player freed (closed, its subtitles freed), not
 	// deleted.
-	MovieSubtitles * const subtitles = player->Subtitles;
 	delete static_cast<MovieHandle *>(handle);
-	Check("unmake: freed", Log.Closes.size() == 1 && Log.SubsFreed == std::vector<MovieSubtitles *>{subtitles}
-		&& player->Movie == nullptr && !player->Opened);
+	Check("unmake: freed", Log.Closes.size() == 1 && player->Subtitles == nullptr && player->Movie == nullptr
+		&& !player->Opened);
+	// Without subtitles the callback goes nowhere (deliberate guard).
+	emptied->InitSubtitles(&LineCallback);
 	emptied->Pause(1);
 	Check("pause: no movie", Log.LibraryPlays.size() == 1);
 	delete static_cast<MovieHandle *>(emptied); // VQAPlayer::Free again: nothing left
-	Check("unmake: nothing left to free", Log.Closes.size() == 1 && Log.SubsFreed.size() == 1);
+	Check("unmake: nothing left to free", Log.Closes.size() == 1);
 	delete player;
 }
 
@@ -739,7 +759,6 @@ void TestBinkHandle()
 	// The Bink player asks Bink the primary surface's pixel format; none
 	// here.
 	DSurface::Primary = nullptr;
-	Log.SubsAnswer = true;
 	RecSurface surface("target", 640, 400);
 	BinkPlayer * const player = new BinkPlayer(SideName, &surface);
 	BinkMovieHandle * const handle = new BinkMovieHandle(player);
@@ -769,9 +788,8 @@ void TestBinkHandle()
 	Check("seek: Bink's goto", Bink.Gotos == std::vector<unsigned>{2, 1} && player->LastFrame == 0);
 	Bink.Movie.FrameNum = 3;
 	Check("frames left: the last reached", movie.FramesLeft());
-	static int callback;
-	movie.InitSubtitles(&callback);
-	Check("subtitles: the callback", Log.CallbackOf == player->Subtitles && Log.Callback == &callback);
+	movie.InitSubtitles(&LineCallback);
+	Check("subtitles: the callback", player->Subtitles != nullptr && player->Subtitles->Callback == &LineCallback);
 	// 1000 / (30 / 1), whole.
 	Check("timing: 33", movie.Timing() == 33);
 	// The whole frame again at the area's corner.
@@ -792,11 +810,10 @@ void TestBinkHandle()
 		&& Bink.ErrorsDuring[1] == stray && Game::CurrentMovie == nullptr);
 	// The destructor: the player deleted (the movie closed, the subtitles
 	// freed).
-	MovieSubtitles * const subtitles = player->Subtitles;
 	delete static_cast<MovieHandle *>(handle);
-	Check("unmake: closed", Bink.Closes == 1 && Log.SubsFreed == std::vector<MovieSubtitles *>{subtitles});
+	Check("unmake: closed", Bink.Closes == 1);
 	delete static_cast<MovieHandle *>(stray);
-	Check("unmake: nothing to close", Bink.Closes == 1 && Log.SubsFreed.size() == 1);
+	Check("unmake: nothing to close", Bink.Closes == 1);
 }
 
 // --- 0x5C07D0 ---------------------------------------------------------------------
@@ -851,6 +868,16 @@ void TestPlayMovie()
 {
 	Scope scope;
 	Seams seams;
+	// The sound: the primary buffer, and a device (no channels) mixing at
+	// 22,050 Hz, two channels of two bytes, whose format comes back.
+	FakePrimary primaryBuffer;
+	Platform::PrimaryBuffer = &primaryBuffer;
+	static AudioDeviceTag device;
+	device.Channels.InitHead();
+	device.Format.SampleRate = 22050;
+	device.Format.NumChannels = 2;
+	device.Format.BytesPerSample = 2;
+	Audio::Device = &device;
 	unsigned char const redraws = MapClass::Instance.Redraws;
 	Game::PlayMovie("w15mnone", -1, 1, 0, 1, 0);
 	Check("movie: no file", Order.empty());
@@ -930,6 +957,15 @@ void TestPlayMovie()
 	Order.clear();
 	Game::PlayMovie("w15mclip", -1, 1, 1, 1, 0);
 	Check("movie: VQA refused", Order == Names{"open"});
+	// The device's format back: 2 x 2 = 4 bytes a block, 4 x 22,050 =
+	// 88,200 a second, 2 x 8 = 16 bits; each format change stops the
+	// buffer and plays it again, looping.
+	Check("movie: the device's format", primaryBuffer.Restored.FormatTag == 1 && primaryBuffer.Restored.Channels == 2
+		&& primaryBuffer.Restored.SamplesPerSec == 22050 && primaryBuffer.Restored.BlockAlign == 4
+		&& primaryBuffer.Restored.AvgBytesPerSec == 88200 && primaryBuffer.Restored.BitsPerSample == 16
+		&& primaryBuffer.Stops == 2 * Log.Restores && primaryBuffer.Plays.size() == static_cast<std::size_t>(primaryBuffer.Stops)
+		&& primaryBuffer.Plays[0] == Platform::DSBPLAY_LOOPING);
+	Platform::PrimaryBuffer = nullptr;
 }
 
 // --- 0x5BF390 ---------------------------------------------------------------------
@@ -953,7 +989,6 @@ void TestSidebarMovie()
 	Check("sidebar: nothing", Game::InGameMovies.Count == 0 && Log.Opened.empty());
 	// The second: on the sidebar surface at the radar's corner moved by
 	// (-3, -1), the subtitles' lines to the message list, pausing the game.
-	Log.SubsAnswer = true;
 	Game::PlayMovieInSidebar(1, true);
 	Check("sidebar: listed", Game::InGameMovies.Count == 1);
 	if (Game::InGameMovies.Count == 1) {
@@ -962,8 +997,8 @@ void TestSidebarMovie()
 		Check("sidebar: a VQA movie on the sidebar surface", dynamic_cast<VQMovieHandle *>(movie) != nullptr
 			&& player->Target == &TheSidebar && Log.Opened == Names{ClipName});
 		Check("sidebar: placed", Same(player->Source, 597, 299, 200, 100) && Same(player->Area, 597, 299, 200, 100));
-		Check("sidebar: the line callback", Log.CallbackOf == player->Subtitles && player->Subtitles != nullptr
-			&& Log.Callback == reinterpret_cast<void *>(&Game::ShowSubtitleLine));
+		Check("sidebar: the line callback", player->Subtitles != nullptr
+			&& player->Subtitles->Callback == &Game::ShowSubtitleLine);
 		Check("sidebar: pausing", movie->State);
 	}
 	Game::PlayMovieInSidebar(1, false);

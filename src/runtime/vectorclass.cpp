@@ -202,6 +202,10 @@ template void DynamicVectorClass<double>::Clear();
 // gamemd 0x5AD270 VectorClass<double>::GetItemIndex(double const *) const
 // gamemd 0x5AC620 VectorClass<double>::GetItemIndex(double const *) const (the DynamicVectorClass vtable copy)
 template int VectorClass<double>::GetItemIndex(double const *) const;
+// gamemd 0x5AD130 VectorClass<double>::SetCapacity(int, double *)
+template bool VectorClass<double>::SetCapacity(int, double *);
+// gamemd 0x5AD290 DynamicVectorClass<double>::SetCapacity(int, double *)
+template bool DynamicVectorClass<double>::SetCapacity(int, double *);
 
 // The vector functions the executable holds for int: each is a template body
 // of runtime/vectorclass.h again (tools/vectors.py compared its normalized

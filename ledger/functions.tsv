@@ -25,8 +25,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x401f90	19	AudioSampleTag::Release() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x401fc0	95	FUN_00401fc0	pseudocode		5	0x407450 0x407470 0x407530 0x408530 0x408600	
 0x402030	4	AudioSampleTag::GetSound() (?)	verified	src/audio/audiocontroller.cpp	0		
-0x402040	302	FUN_00402040	pseudocode		3	0x401000 0x4072d0 0x7c8b3d	
-0x402170	23	FUN_00402170	pseudocode		1	0x7c8b3d	
+0x402040	302	AudioChannelTag::Create(AudioDeviceTag *) (?)	verified	src/audio/audiocontroller.cpp	3	0x401000 0x4072d0 0x7c8b3d	
+0x402170	23	AudioChannelTag::Destroy() (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8b3d	
 0x402190	137	AudioChannelTag::Reset() (?)	verified	src/audio/audiocontroller.cpp	1	0x401000	
 0x402220	155	AudioChannelTag::MixLevels() (?)	verified	src/audio/audiocontroller.cpp	3	0x401000 0x4010c0 0x401170	
 0x4022c0	108	AudioChannelTag::PieceDone(AudioChannelTag *) (?)	verified	src/audio/audiocontroller.cpp	1	0x407470	
@@ -44,7 +44,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4026f0	39	AudioChannelTag::ClearFlag10() (?)	verified	src/audio/audiocontroller.cpp	0		
 0x402720	110	AudioChannelTag::Start() (?)	verified	src/audio/audiocontroller.cpp	2	0x401080 0x402220	
 0x402790	98	AudioChannelTag::SetSound(AudioSoundTag *) (?)	verified	src/audio/audiocontroller.cpp	1	0x408520	
-0x402800	72	FUN_00402800	pseudocode		0		
+0x402800	72	AudioChannelTag::SetFormat(AudioSampleData const *) (?)	verified	src/audio/audiocontroller.cpp	0		
 0x402860	75	FUN_00402860	pseudocode		1	0x407420	
 0x4028b0	78	FUN_004028b0	pseudocode		1	0x407450	
 0x402940	70	FUN_00402940	pseudocode		2	0x401000 0x4072c0	
@@ -52,27 +52,27 @@ address	size	name	status	file	callee_count	callees	seam
 0x402af0	142	FUN_00402af0	pseudocode		3	0x4072d0 0x407420 0x7c8b3d	
 0x402b80	44	FUN_00402b80	pseudocode		2	0x407450 0x7c8b3d	
 0x402c00	18	FUN_00402c00	pseudocode		1	0x4073c0	
-0x402c20	20	FUN_00402c20	pseudocode		1	0x4073e0	
+0x402c20	20	AudioListNode::Step(AudioListNode **) (?) (the same instructions)	verified	src/audio/audiolist.cpp	1	0x4073e0	
 0x402c70	632	FUN_00402c70	pseudocode		10	0x401000 0x402ef0 0x403820 0x403870 0x4072c0 0x4072d0 0x4073c0 0x4073e0 0x407420 0x4085a0	
 0x402ef0	108	FUN_00402ef0	pseudocode		4	0x402550 0x4073c0 0x4073e0 0x7c8b3d	
-0x4031f0	20	FUN_004031f0	pseudocode		1	0x4073e0	
+0x4031f0	20	AudioListNode::Step(AudioListNode **) (?) (the same instructions)	verified	src/audio/audiolist.cpp	1	0x4073e0	
 0x4033c0	157	FUN_004033c0	pseudocode		5	0x402550 0x4073c0 0x4073e0 0x407450 0x7c8b3d	
 0x4034b0	115	FUN_004034b0	pseudocode		2	0x402040 0x407420	
 0x403530	118	FUN_00403530	pseudocode		2	0x402040 0x407420	
-0x4035b0	18	FUN_004035b0	pseudocode		1	0x4073c0	
-0x4035d0	20	FUN_004035d0	pseudocode		1	0x4073e0	
+0x4035b0	18	AudioDeviceTag::FirstChannel(AudioListNode **) (?)	verified	src/audio/audiocontroller.cpp	1	0x4073c0	
+0x4035d0	20	AudioListNode::Step(AudioListNode **) (?)	verified	src/audio/audiolist.cpp	1	0x4073e0	
 0x4035f0	202	AudioDeviceTag::FindChannel(int) (?)	verified	src/audio/audiocontroller.cpp	2	0x4073c0 0x4073e0	
 0x4036c0	34	AudioDeviceTag::TakeChannel(int) (?)	verified	src/audio/audiocontroller.cpp	2	0x402440 0x4035f0	
 0x4036f0	62	FUN_004036f0	pseudocode		3	0x402550 0x4073c0 0x4073e0	
 0x403730	60	AudioDeviceTag::HaltChannels(int) (?)	verified	src/audio/audiocontroller.cpp	3	0x4025b0 0x4073c0 0x4073e0	
 0x403770	67	AudioDeviceTag::PauseChannels(int) (?)	verified	src/audio/audiocontroller.cpp	3	0x402600 0x4073c0 0x4073e0	
 0x4037c0	67	AudioDeviceTag::ResumeChannels(int) (?)	verified	src/audio/audiocontroller.cpp	3	0x402650 0x4073c0 0x4073e0	
-0x403810	6	FUN_00403810	pseudocode		0		
-0x403820	66	FUN_00403820	pseudocode		0		
-0x403870	48	FUN_00403870	pseudocode		0		
-0x4038a0	17	FUN_004038a0	pseudocode		0		
-0x4038c0	17	FUN_004038c0	pseudocode		0		
-0x403920	149	FUN_00403920	pseudocode		0		
+0x403810	6	AudioDeviceTag::CallMix() (?)	verified	src/audio/audiocontroller.cpp	0		
+0x403820	66	ThreadTimingType::Init() (?)	verified	src/ui/sessionipb.cpp	0		
+0x403870	48	ThreadTimingType::Set_Interval(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
+0x4038a0	17	ThreadTimingType::Set_Threshold(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
+0x4038c0	17	ThreadTimingType::Set_Peak_Limit(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
+0x403920	149	ThreadTimingType::Update(unsigned long long) (?)	verified	src/ui/sessionipb.cpp	0		
 0x403ce0	40	FUN_00403ce0	verified	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x403d10	19	FUN_00403d10	verified	src/game/initialvalues.cpp	0		
 0x403d30	19	FUN_00403d30	verified	src/game/initialvalues.cpp	0		
@@ -88,13 +88,13 @@ address	size	name	status	file	callee_count	callees	seam
 0x403eb0	26	FUN_00403eb0	converted	src/game/initialvalues.h	0		
 0x403ed0	202	FUN_00403ed0	pseudocode		5	0x401000 0x4019e0 0x4068e0 0x4072c0 0x4074d0	
 0x403fa0	401	FUN_00403fa0	pseudocode		8	0x401b00 0x401f90 0x404140 0x4073c0 0x407450 0x407510 0x407530 0x7c8b3d	
-0x404140	139	FUN_00404140	pseudocode		2	0x4025b0 0x4026f0	
+0x404140	139	AudioEventTag::ReleaseChannel() (?)	verified	src/audio/audiocontroller.cpp	2	0x4025b0 0x4026f0	
 0x4041d0	1316	FUN_004041d0	pseudocode		18	0x401080 0x401f90 0x404140 0x404700 0x4048b0 0x404d80 0x404dd0 0x404e20 0x4052f0 0x4054a0 0x4055c0 0x407170 0x4072c0 0x4072d0 0x407420 0x407450 0x407530 0x7c8b3d	
 0x404700	162	FUN_00404700	pseudocode		2	0x402030 0x4047b0	
 0x4047b0	251	FUN_004047b0	pseudocode		3	0x402030 0x404700 0x65c7e0	
 0x4048b0	753	FUN_004048b0	pseudocode		5	0x401c00 0x401f80 0x401f90 0x404bb0 0x65c7e0	
 0x404bb0	456	FUN_00404bb0	pseudocode		1	0x65c7e0	
-0x404d80	74	FUN_00404d80	pseudocode		1	0x401f90	
+0x404d80	74	AudioEventTag::ReleaseSamples() (?)	verified	src/audio/audiocontroller.cpp	1	0x401f90	
 0x404dd0	73	FUN_00404dd0	pseudocode		3	0x407450 0x407530 0x7c8b3d	
 0x404e20	75	FUN_00404e20	pseudocode		1	0x4073c0	
 0x404e70	338	AudioEventTag::DestroyAll() (?)	verified	src/audio/audiocontroller.cpp	6	0x401f90 0x4025b0 0x4026f0 0x407450 0x407530 0x7c8b3d	
@@ -117,7 +117,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x405be0	18	AudioController::AudioController()	verified	src/audio/audiocontroller.cpp	0		
 0x405c00	315	AudioController::~AudioController()	verified	src/audio/audiocontroller.cpp	3	0x401f90 0x4025b0 0x4026f0	
 0x405d40	312	AudioController::Stop()	verified	src/audio/audiocontroller.cpp	3	0x401f90 0x4025b0 0x4026f0	
-0x405e80	331	AudioController::StopLooping()	pseudocode		3	0x401f90 0x4025b0 0x4026f0	
+0x405e80	331	AudioController::StopLooping()	verified	src/audio/audiocontroller.cpp	3	0x401f90 0x4025b0 0x4026f0	
 0x405fd0	131	AudioController::End()	verified	src/audio/audiocontroller.cpp	2	0x4026a0 0x4026b0	
 0x406060	142	AudioController::EndLooping()	verified	src/audio/audiocontroller.cpp	2	0x4026a0 0x4026b0	
 0x4060f0	52	AudioController::SetEvent(void*, VocClass*)	verified	src/audio/audiocontroller.cpp	0		
@@ -143,9 +143,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x406640	4	AudioEventClassTag::SetLoop(int) (?)	verified	src/audio/audiocontroller.cpp	0		
 0x406650	22	AudioEventClassTag::LoopsForever() const (?)	verified	src/audio/audiocontroller.cpp	0		
 0x406670	181	FUN_00406670	pseudocode		6	0x405190 0x407150 0x4071c0 0x4073c0 0x4073e0 0x7c8d20	
-0x4067d0	69	FUN_004067d0	pseudocode		1	0x7c8d20	
-0x406820	73	FUN_00406820	pseudocode		1	0x7c8d20	
-0x406870	98	FUN_00406870	pseudocode		1	0x7c8d20	
+0x4067d0	69	AudioEventClassTag::ParsePriority(char const *, int *) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8d20	
+0x406820	73	AudioEventClassTag::ParseControl(unsigned *, char const *) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8d20	
+0x406870	98	AudioEventClassTag::ParseType(unsigned *, char const *) (?)	verified	src/audio/audiocontroller.cpp	1	0x7c8d20	
 0x4068e0	1	FUN_004068e0	pseudocode		0		
 0x4068f0	42	Runtime::ConstructArray(void *, unsigned, int, void (*)(void *)) (?)	verified	src/runtime/arrayconstruct.cpp	0		
 0x406920	40	FUN_00406920	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -175,7 +175,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x407020	21	FUN_00407020	pseudocode		1	0x40a940	
 0x407040	23	FUN_00407040	pseudocode		1	0x40a950	
 0x407070	7	VolumeStruct::FadeOut() (?)	verified	src/audio/volumestruct.cpp	1	0x407170	
-0x4070b0	68	FUN_004070b0	pseudocode		2	0x4093b0 0x48d080	
+0x4070b0	68	VolumeStruct::WaitForTarget() (?)	verified	src/audio/volumestruct.cpp	2	0x4093b0 0x48d080	
 0x407100	66	VolumeStruct::Init(int) (?)	verified	src/audio/volumestruct.cpp	2	0x4071c0 0x4093b0	
 0x407150	13	VolumeStruct::Set(int) (?)	verified	src/audio/volumestruct.cpp	0		
 0x407170	43	VolumeStruct::Fade(int) (?)	verified	src/audio/volumestruct.cpp	1	0x4093b0	
@@ -212,7 +212,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x408080	30	AudioStream::SetName(char const *) (?)	verified	src/audio/audiostream.cpp	0		
 0x4080c0	13	AudioStream::FadeOut() (?)	verified	src/audio/audiostream.cpp	1	0x407170	
 0x4080d0	28	AudioStream::IsFading() const (?)	verified	src/audio/audiostream.cpp	0		
-0x4080f0	68	FUN_004080f0	pseudocode		2	0x4093b0 0x48d080	
+0x4080f0	68	AudioStream::WaitForFade() (?)	verified	src/audio/audiostream.cpp	2	0x4093b0 0x48d080	
 0x408140	7	AudioStream::GetValue20() const (?)	verified	src/audio/audiostream.cpp	0		
 0x4081a0	96	AudioStream::HaltAll() (?)	verified	src/audio/audiostream.cpp	3	0x4025b0 0x4073c0 0x4073e0	
 0x408200	48	AudioStream::HoldAll() (?)	verified	src/audio/audiostream.cpp	2	0x4073c0 0x4073e0	
@@ -222,18 +222,18 @@ address	size	name	status	file	callee_count	callees	seam
 0x408390	54	AudioStream::FadeOutAll() (?)	verified	src/audio/audiostream.cpp	3	0x407170 0x4073c0 0x4073e0	
 0x4083d0	57	AudioStream::FadeInAll() (?)	verified	src/audio/audiostream.cpp	3	0x407170 0x4073c0 0x4073e0	
 0x408410	67	AudioStream::AllSettled() (?)	verified	src/audio/audiostream.cpp	2	0x4073c0 0x4073e0	
-0x408460	92	FUN_00408460	pseudocode		2	0x4072c0 0x7c8b3d	
-0x4084c0	29	FUN_004084c0	pseudocode		1	0x7c8b3d	
+0x408460	92	AudioSoundTag::Create(int) (?)	verified	src/audio/audiobuffer.cpp	2	0x4072c0 0x7c8b3d	
+0x4084c0	29	AudioSoundTag::Destroy() (?)	verified	src/audio/audiobuffer.cpp	1	0x7c8b3d	
 0x4084e0	21	AudioSoundTag::Init() (?)	verified	src/audio/audiobuffer.cpp	1	0x4072c0	
 0x408500	31	AudioSoundTag::AddFragment(AudioSoundFragmentTag *) (?)	verified	src/audio/audiobuffer.cpp	1	0x407420	
 0x408520	8	AudioSoundTag::FirstFragment() (?)	verified	src/audio/audiobuffer.cpp	1	0x407470	
-0x408530	1	FUN_00408530	pseudocode		0		
+0x408530	1	AudioSoundTag::Forget() (?)	verified	src/audio/audiobuffer.cpp	0		
 0x408540	30	AudioSampleData::BytesForTime(long long) const (?)	verified	src/audio/audioidxdata.cpp	0		
 0x408560	51	AudioSampleData::TimeForBytes(int) const (?)	verified	src/audio/audioidxdata.cpp	0		
 0x4085a0	14	AudioSampleData::Clear() (?)	verified	src/audio/audioidxdata.cpp	0		
 0x4085b0	34	AudioSampleData::UpdateByteRate() (?)	verified	src/audio/audioidxdata.cpp	0		
 0x4085e0	29	AudioSoundFragmentTag::Init(void *, int) (?)	verified	src/audio/audiobuffer.cpp	1	0x4072d0	
-0x408600	8	FUN_00408600	pseudocode		0		
+0x408600	8	AudioSoundFragmentTag::ClearOwner() (?)	verified	src/audio/audiobuffer.cpp	0		
 0x408610	475	Audio::ReadWAVFile(RawFileClass*, AudioSampleData*, int*)	verified	src/audio/audiostream.cpp	1	0x7c93e8	
 0x4087f0	77	AudioBufferTag::Create() (?)	verified	src/audio/audiobuffer.cpp	1	0x4072c0	
 0x408840	228	AudioBufferTag::Destroy() (?)	verified	src/audio/audiobuffer.cpp	3	0x407450 0x408930 0x7c8b3d	
@@ -261,33 +261,33 @@ address	size	name	status	file	callee_count	callees	seam
 0x409360	79	FUN_00409360	pseudocode		0		
 0x4093b0	16	Game::AudioGetTime()	verified	src/game/game.cpp	0		
 0x4093f0	123	FUN_004093f0	pseudocode		0		
-0x409470	310	FUN_00409470	pseudocode		1	0x4068e0	
-0x4095b0	709	FUN_004095b0	pseudocode		8	0x401080 0x401170 0x4035b0 0x4035d0 0x403810 0x403920 0x4093b0 0x409880	
+0x409470	310	DirectSoundDriver::Open(AudioDeviceTag *) (?)	verified	src/audio/dsounddriver.cpp	1	0x4068e0	
+0x4095b0	709	DirectSoundDriver::SoundThread(void *) (?)	pseudocode	src/audio/dsounddriver.cpp	8	0x401080 0x401170 0x4035b0 0x4035d0 0x403810 0x403920 0x4093b0 0x409880	pending
 0x409880	954	FUN_00409880	pseudocode		3	0x4068e0 0x4093b0 0x409c40	
 0x409c40	330	FUN_00409c40	pseudocode		1	0x7c93e8	
-0x409d90	76	FUN_00409d90	pseudocode		0		
-0x409ff0	148	FUN_00409ff0	pseudocode		0		
-0x40a090	372	FUN_0040a090	pseudocode		4	0x403870 0x4038a0 0x4038c0 0x4068e0	
-0x40a210	69	FUN_0040a210	pseudocode		0		
-0x40a260	112	FUN_0040a260	pseudocode		1	0x402800	
-0x40a2d0	110	FUN_0040a2d0	pseudocode		2	0x7c8b3d 0x7c93e8	
+0x409d90	76	DirectSoundDriver::CopyDecode(DirectSoundChannelTag *, void *, int *, const void *, int *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x409ff0	148	DirectSoundDriver::Close() (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a090	372	DirectSoundDriver::StartDevice(AudioDeviceTag *) (?)	verified	src/audio/dsounddriver.cpp	4	0x403870 0x4038a0 0x4038c0 0x4068e0	
+0x40a210	69	DirectSoundDriver::StopDevice() (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a260	112	DirectSoundDriver::OpenChannel(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	1	0x402800	
+0x40a2d0	110	DirectSoundDriver::CloseChannel(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	2	0x7c8b3d 0x7c93e8	
 0x40a340	714	FUN_0040a340	pseudocode		6	0x402800 0x4068e0 0x4093b0 0x409880 0x409c40 0x40a6d0	
-0x40a610	49	FUN_0040a610	pseudocode		0		
-0x40a650	22	FUN_0040a650	pseudocode		0		
-0x40a670	36	FUN_0040a670	pseudocode		0		
-0x40a6a0	42	FUN_0040a6a0	pseudocode		0		
-0x40a6d0	153	FUN_0040a6d0	pseudocode		1	0x401190	
-0x40a770	6	FUN_0040a770	pseudocode		0		
-0x40a780	14	FUN_0040a780	pseudocode		0		
-0x40a790	14	FUN_0040a790	pseudocode		0		
-0x40a7a0	6	Audio::DirectSound() (?)	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x40a7c0	133	Audio::SetPrimaryFormat(int, int, int) (?)	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x40a850	171	Audio::RestorePrimaryFormat() (?)	pseudocode	src/pending/seams_middle.cpp	1	0x407010	pending
-0x40a900	53	FUN_0040a900	pseudocode		0		
-0x40a940	16	FUN_0040a940	pseudocode		0		
-0x40a950	65	FUN_0040a950	pseudocode		0		
-0x40a9a0	196	FUN_0040a9a0	pseudocode		3	0x401080 0x401170 0x403810	
-0x40acd0	142	FUN_0040acd0	pseudocode		0		
+0x40a610	49	DirectSoundDriver::StopChannel(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a650	22	DirectSoundDriver::PauseChannel(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a670	36	DirectSoundDriver::ResumeChannel(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a6a0	42	DirectSoundDriver::IsChannelPlaying(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a6d0	153	DirectSoundDriver::SetChannelLevels(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	1	0x401190	
+0x40a770	6	DirectSoundDriver::Again(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a780	14	DirectSoundDriver::Lock(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a790	14	DirectSoundDriver::Unlock(AudioChannelTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
+0x40a7a0	6	Audio::DirectSound() (?)	verified	src/audio/audiocontroller.cpp	0		
+0x40a7c0	133	Audio::SetPrimaryFormat(int, int, int) (?)	verified	src/audio/audiocontroller.cpp	0		
+0x40a850	171	Audio::RestorePrimaryFormat() (?)	verified	src/audio/audiocontroller.cpp	1	0x407010	
+0x40a900	53	Audio::VolumeToDecibels(int) (?)	verified	src/audio/audiocontroller.cpp	0		
+0x40a940	16	Audio::StopPrimary() (?)	verified	src/audio/audiocontroller.cpp	0		
+0x40a950	65	Audio::ServicePrimary() (?)	verified	src/audio/audiocontroller.cpp	0		
+0x40a9a0	196	DirectSoundDriver::MixRound(AudioDeviceTag *) (?)	verified	src/audio/dsounddriver.cpp	3	0x401080 0x401170 0x403810	
+0x40acd0	142	DirectSoundDriver::AdpcmStep(unsigned, AdpcmStateTag *) (?)	verified	src/audio/dsounddriver.cpp	0		
 0x40ad60	22	FUN_0040ad60	pseudocode		2	0x420120 0x7c978a	
 0x40ad90	40	FUN_0040ad90	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x40adc0	19	FUN_0040adc0	converted	src/game/initialvalues.cpp	0		
@@ -1412,7 +1412,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x430980	67	BeaconManagerClass::Reset()	verified	src/beacon/beaconmanagerclass.cpp	1	0x7c8b3d	
 0x4309d0	235	BeaconManagerClass::LoadArt()	pseudocode		5	0x4068e0 0x4a3890 0x5b40b0 0x65ca00 0x65ca80	
 0x430ac0	212	BeaconManagerClass::Draw(Surface*, RectangleStruct)	pseudocode		3	0x430250 0x4f9a10 0x4f9a50	
-0x430ba0	909	BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)	pseudocode	src/beacon/beaconmanagerclass.cpp	11	0x4068e0 0x4f9a10 0x4f9a50 0x5410f0 0x5d3ba0 0x65fa70 0x734e60 0x7350c0 0x750920 0x752700 0x7c8b3d	pending
+0x430ba0	909	BeaconManagerClass::PlaceBeacon(int, CoordStruct, int)	verified	src/beacon/beaconmanagerclass.cpp	11	0x4068e0 0x4f9a10 0x4f9a50 0x5410f0 0x5d3ba0 0x65fa70 0x734e60 0x7350c0 0x750920 0x752700 0x7c8b3d	
 0x430f30	36	BeaconManagerClass::CanPlaceBeacon(int)	verified	src/beacon/beaconmanagerclass.cpp	0		
 0x430f70	237	BeaconManagerClass::SelectBeaconAt(int, int, int) (?)	verified	src/beacon/beaconmanagerclass.cpp	3	0x48dc90 0x4cac40 0x7c5f00	
 0x431060	42	BeaconManagerClass::DeselectAll() (?)	verified	src/beacon/beaconmanagerclass.cpp	0		
@@ -1450,7 +1450,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x432ab0	279	BinkPlayer::SetPosition(int, int) (?)	verified	src/movie/binkplayer.cpp	0		
 0x432bd0	31	BinkPlayer::GoToFrame(unsigned) (?)	verified	src/movie/binkplayer.cpp	0		
 0x432bf0	23	BinkPlayer::FrameMilliseconds() (?)	verified	src/movie/binkplayer.cpp	0		
-0x432c10	20	BinkPlayer::SetSubtitleCallback(void *) (?)	verified	src/movie/binkplayer.cpp	1	0x6c9d30	
+0x432c10	20	BinkPlayer::SetSubtitleCallback(SubtitleCallback) (?)	verified	src/movie/binkplayer.cpp	1	0x6c9d30	
 0x432c30	23	BinkPlayer::Pause(bool) (?)	verified	src/movie/binkplayer.cpp	0		
 0x432c50	29	BinkPlayer::IsDone() (?)	verified	src/movie/binkplayer.cpp	0		
 0x432c70	458	BinkPlayer::Play() (?)	verified	src/movie/binkplayer.cpp	7	0x4068e0 0x432e40 0x53e730 0x53e770 0x54f000 0x54f050 0x54f720	
@@ -2445,7 +2445,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x478e30	539	CCToolTip::DrawText(ToolTipManagerData&)	verified	src/ui/cctooltip.cpp	5	0x433c70 0x433c90 0x433ca0 0x433cf0 0x434cd0	
 0x479050	38	CCToolTip::GetToolTipText(unsigned int)	verified	src/ui/cctooltip.cpp	1	0x6d1800	
 0x479080	23	FUN_00479080	converted	src/game/initialvalues.h	0		
-0x4790a0	13	FUN_004790a0	pseudocode		1	0x4a80d0	
+0x4790a0	13	FUN_004790a0	pseudocode	src/pending/seams_media.cpp	1	0x4a80d0	pending
 0x4790b0	36	FUN_004790b0	pseudocode		0		
 0x4790e0	44	FUN_004790e0	pseudocode		1	0x4a8270	
 0x479110	221	FUN_00479110	pseudocode		5	0x54f720 0x623cd0 0x720b20 0x720ea0 0x734e60	
@@ -2699,22 +2699,22 @@ address	size	name	status	file	callee_count	callees	seam
 0x48b020	73	DynamicVectorClass<DamageGroup *>::~DynamicVectorClass() (deleting)	verified	src/runtime/lowervectors.cpp	1	0x7c8b3d	
 0x48b070	74	VectorClass<DamageGroup *>::VectorClass(int, DamageGroup * *)	verified	src/runtime/vectorclass.cpp	0		
 0x48b0c0	23	FUN_0048b0c0	converted	src/game/initialvalues.h	0		
-0x48b0e0	269	FUN_0048b0e0	pseudocode		1	0x48b2a0	
-0x48b1f0	170	FUN_0048b1f0	pseudocode		1	0x7c8b3d	
-0x48b2a0	239	FUN_0048b2a0	pseudocode		0		
-0x48b390	120	FUN_0048b390	pseudocode		0		
-0x48b410	339	FUN_0048b410	pseudocode		1	0x4068e0	
-0x48b570	424	FUN_0048b570	pseudocode		0		
-0x48b720	34	FUN_0048b720	pseudocode		0		
-0x48b750	310	FUN_0048b750	pseudocode		2	0x4068e0 0x6c8c40	
-0x48b890	331	FUN_0048b890	pseudocode		0		
-0x48b9e0	34	FUN_0048b9e0	pseudocode		0		
-0x48ba10	98	FUN_0048ba10	pseudocode		0		
+0x48b0e0	269	CommBufferClass::CommBufferClass(int, int, int, int) (?)	verified	src/ipx/commbufferclass.cpp	1	0x48b2a0	
+0x48b1f0	170	CommBufferClass::~CommBufferClass()	verified	src/ipx/commbufferclass.cpp	1	0x7c8b3d	
+0x48b2a0	239	CommBufferClass::Init() (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48b390	120	CommBufferClass::Init_Send_Queue() (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48b410	339	CommBufferClass::Queue_Send(void *, int, void *, int, unsigned short)	verified	src/ipx/commbufferclass.cpp	1	0x4068e0	
+0x48b570	424	CommBufferClass::UnQueue_Send(void *, int *, int, void *, int *, unsigned short *) (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48b720	34	CommBufferClass::Get_Send(int) (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48b750	310	CommBufferClass::Queue_Receive(void *, int, void *, int) (?)	verified	src/ipx/commbufferclass.cpp	2	0x4068e0 0x6c8c40	
+0x48b890	331	CommBufferClass::UnQueue_Receive(void *, int *, int, void *, int *) (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48b9e0	34	CommBufferClass::Get_Receive(int) (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48ba10	98	CommBufferClass::Add_Delay(unsigned) (?)	verified	src/ipx/commbufferclass.cpp	0		
 0x48ba80	4	CommBufferClass::AverageResponse() const (?)	verified	src/ipx/commbufferclass.cpp	0		
 0x48ba90	4	CommBufferClass::MaxResponse() const (?)	verified	src/ipx/commbufferclass.cpp	0		
-0x48baa0	44	FUN_0048baa0	pseudocode		0		
-0x48bad0	38	FUN_0048bad0	pseudocode		0		
-0x48bb00	30	FUN_0048bb00	pseudocode		2	0x48b1f0 0x7c8b3d	
+0x48baa0	44	CommBufferClass::Reset_Response_Time(bool) (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48bad0	38	CommBufferClass::Configure(int, int, int, int, int) (?)	verified	src/ipx/commbufferclass.cpp	0		
+0x48bb00	30	CommBufferClass::~CommBufferClass() (the deleting one, slot 0)	verified	src/ipx/commbufferclass.cpp	2	0x48b1f0 0x7c8b3d	
 0x48bb20	23	FUN_0048bb20	converted	src/game/initialvalues.h	0		
 0x48bb40	27	FUN_0048bb40	pseudocode		0		
 0x48bb60	192	FUN_0048bb60	pseudocode		1	0x7c8b48	
@@ -2732,17 +2732,17 @@ address	size	name	status	file	callee_count	callees	seam
 0x48be10	15	FUN_0048be10	converted	src/game/initialvalues.h	0		
 0x48be20	18	FUN_0048be20	converted	src/game/initialvalues.h	0		
 0x48be40	26	FUN_0048be40	converted	src/game/initialvalues.h	0		
-0x48be60	118	FUN_0048be60	pseudocode		1	0x48b0e0	
-0x48bee0	36	FUN_0048bee0	pseudocode		1	0x7c8b3d	
-0x48bf10	46	FUN_0048bf10	pseudocode		1	0x48b2a0	
-0x48bf40	242	FUN_0048bf40	pseudocode		2	0x4068e0 0x48b410	
-0x48c040	725	FUN_0048c040	pseudocode		4	0x4068e0 0x48b720 0x48b750 0x48b9e0	
-0x48c320	144	FUN_0048c320	pseudocode		1	0x48b9e0	
-0x48c3b0	34	FUN_0048c3b0	pseudocode		0		
-0x48c3e0	420	FUN_0048c3e0	pseudocode		5	0x4068e0 0x48b570 0x48b720 0x48ba10 0x6c8c40	
-0x48c590	3	FUN_0048c590	pseudocode		0		
-0x48c5a0	81	FUN_0048c5a0	pseudocode		2	0x48b890 0x48b9e0	
-0x48c650	56	FUN_0048c650	pseudocode		1	0x7c8b3d	
+0x48be60	118	ConnectionClass::ConnectionClass(int, int, int, unsigned short, unsigned, unsigned, unsigned, int) (?)	verified	src/ipx/connectionclass.cpp	1	0x48b0e0	
+0x48bee0	36	ConnectionClass::~ConnectionClass()	verified	src/ipx/connectionclass.cpp	1	0x7c8b3d	
+0x48bf10	46	ConnectionClass::Init()	verified	src/ipx/connectionclass.cpp	1	0x48b2a0	
+0x48bf40	242	ConnectionClass::Send_Packet(void *, int, int, char)	verified	src/ipx/connectionclass.cpp	2	0x4068e0 0x48b410	
+0x48c040	725	ConnectionClass::Receive_Packet(void *, int)	verified	src/ipx/connectionclass.cpp	4	0x4068e0 0x48b720 0x48b750 0x48b9e0	
+0x48c320	144	ConnectionClass::Get_Packet(void *, int *)	verified	src/ipx/connectionclass.cpp	1	0x48b9e0	
+0x48c3b0	34	ConnectionClass::Service()	verified	src/ipx/connectionclass.cpp	0		
+0x48c3e0	420	ConnectionClass::Service_Send_Queue()	verified	src/ipx/connectionclass.cpp	5	0x4068e0 0x48b570 0x48b720 0x48ba10 0x6c8c40	
+0x48c590	3	ConnectionClass::Discard_Bad_Sends() (?)	verified	src/ipx/connectionclass.cpp	0		
+0x48c5a0	81	ConnectionClass::Service_Receive_Queue()	verified	src/ipx/connectionclass.cpp	2	0x48b890 0x48b9e0	
+0x48c650	56	ConnectionClass::~ConnectionClass() (the deleting one, slot 0)	verified	src/ipx/connectionclass.cpp	1	0x7c8b3d	
 0x48c690	23	FUN_0048c690	converted	src/game/initialvalues.h	0		
 0x48c6b0	40	FUN_0048c6b0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x48c6e0	19	FUN_0048c6e0	converted	src/game/initialvalues.cpp	0		
@@ -3459,30 +3459,30 @@ address	size	name	status	file	callee_count	callees	seam
 0x4a2370	644	TabDataClass::Draw(bool) (?)	verified	src/sidebar/sidebarclass.cpp	5	0x4a60e0 0x6d0e60 0x734e60 0x750920 0x7ca564	
 0x4a2600	369	TabDataClass::Update(bool) (?)	verified	src/sidebar/sidebarclass.cpp	2	0x4f42f0 0x6c8c40	
 0x4a2780	147	FUN_004a2780	pseudocode		2	0x6c98e0 0x7ca090	
-0x4a2820	86	FUN_004a2820	pseudocode		0		
-0x4a2880	174	FUN_004a2880	pseudocode		3	0x4a3020 0x7c8b3d 0x7dc720	
-0x4a2930	30	FUN_004a2930	pseudocode		0		
-0x4a2950	55	FUN_004a2950	pseudocode		0		
-0x4a2990	135	FUN_004a2990	pseudocode		0		
-0x4a2a20	129	FUN_004a2a20	pseudocode		1	0x7dc720	
-0x4a2ab0	167	FUN_004a2ab0	pseudocode		2	0x4a3020 0x7dc720	
-0x4a2b60	360	FUN_004a2b60	pseudocode		3	0x55c0e0 0x7ca090 0x7dc720	
-0x4a2cd0	302	FUN_004a2cd0	pseudocode		2	0x4a3020 0x7ca090	
-0x4a2e00	78	FUN_004a2e00	pseudocode		1	0x7dc720	
-0x4a2e50	68	FUN_004a2e50	pseudocode		1	0x7dc720	
-0x4a2ea0	60	FUN_004a2ea0	pseudocode		1	0x7dc720	
-0x4a2ee0	40	FUN_004a2ee0	pseudocode		1	0x7dc720	
-0x4a2f10	35	FUN_004a2f10	pseudocode		1	0x7dc720	
-0x4a2f40	60	FUN_004a2f40	pseudocode		1	0x7dc720	
-0x4a2f80	60	FUN_004a2f80	pseudocode		1	0x7dc720	
-0x4a2fc0	45	FUN_004a2fc0	pseudocode		1	0x7dc720	
-0x4a2ff0	40	FUN_004a2ff0	pseudocode		1	0x7dc720	
-0x4a3020	184	FUN_004a3020	pseudocode		2	0x55bb90 0x7dc720	
+0x4a2820	86	CStreamClass::CStreamClass()	verified	src/saveload/cstreamclass.cpp	0		
+0x4a2880	174	CStreamClass::~CStreamClass()	verified	src/saveload/cstreamclass.cpp	3	0x4a3020 0x7c8b3d 0x7dc720	
+0x4a2930	30	CStreamClass::AddRef()	verified	src/saveload/cstreamclass.cpp	0		
+0x4a2950	55	CStreamClass::Release()	verified	src/saveload/cstreamclass.cpp	0		
+0x4a2990	135	CStreamClass::QueryInterface(REFIID, void **)	verified	src/saveload/cstreamclass.cpp	0		
+0x4a2a20	129	CStreamClass::Link_Stream(IUnknown *)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2ab0	167	CStreamClass::Unlink_Stream(IUnknown **)	verified	src/saveload/cstreamclass.cpp	2	0x4a3020 0x7dc720	
+0x4a2b60	360	CStreamClass::Read(void *, ULONG, ULONG *)	verified	src/saveload/cstreamclass.cpp	3	0x55c0e0 0x7ca090 0x7dc720	
+0x4a2cd0	302	CStreamClass::Write(void const *, ULONG, ULONG *)	verified	src/saveload/cstreamclass.cpp	2	0x4a3020 0x7ca090	
+0x4a2e00	78	CStreamClass::Seek(LARGE_INTEGER, DWORD, ULARGE_INTEGER *)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2e50	68	CStreamClass::SetSize(ULARGE_INTEGER)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2ea0	60	CStreamClass::CopyTo(IStream *, ULARGE_INTEGER, ULARGE_INTEGER *, ULARGE_INTEGER *)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2ee0	40	CStreamClass::Commit(DWORD)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2f10	35	CStreamClass::Revert()	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2f40	60	CStreamClass::LockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2f80	60	CStreamClass::UnlockRegion(ULARGE_INTEGER, ULARGE_INTEGER, DWORD)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2fc0	45	CStreamClass::Stat(STATSTG *, DWORD)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a2ff0	40	CStreamClass::Clone(IStream **)	verified	src/saveload/cstreamclass.cpp	1	0x7dc720	
+0x4a3020	184	CStreamClass::Flush_Block(void const *, int) (?)	verified	src/saveload/cstreamclass.cpp	2	0x55bb90 0x7dc720	
 0x4a3110	211	FUN_004a3110	pseudocode		4	0x4a3020 0x4a31f0 0x7c8b3d 0x7dc720	
 0x4a31f0	34	FUN_004a31f0	pseudocode		1	0x7dc720	
-0x4a3220	10	FUN_004a3220	pseudocode		1	0x4a2990	
-0x4a3230	10	FUN_004a3230	pseudocode		1	0x4a2930	
-0x4a3240	10	FUN_004a3240	pseudocode		1	0x4a2950	
+0x4a3220	10	CStreamClass::QueryInterface(REFIID, void **) (the ILinkStream thunk: the stacked pointer less 4, then 0x4A2990)	verified	src/saveload/cstreamclass.cpp	1	0x4a2990	
+0x4a3230	10	CStreamClass::AddRef() (the ILinkStream thunk into 0x4A2930)	verified	src/saveload/cstreamclass.cpp	1	0x4a2930	
+0x4a3240	10	CStreamClass::Release() (the ILinkStream thunk into 0x4A2950)	verified	src/saveload/cstreamclass.cpp	1	0x4a2950	
 0x4a3250	23	FUN_004a3250	converted	src/game/initialvalues.h	0		
 0x4a3270	244	FUN_004a3270	pseudocode		0		
 0x4a3370	45	FUN_004a3370	pseudocode		0		
@@ -4120,7 +4120,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4c6180	130	FUN_004c6180	pseudocode		0		
 0x4c6210	265	EvadeClass::Do()	verified	src/evade/evadeclass.cpp	4	0x4f6ec0 0x4f9950 0x689670 0x7c5f00	
 0x4c6320	18	FUN_004c6320	pseudocode		0		
-0x4c6340	18	FUN_004c6340	pseudocode		0		
+0x4c6340	18	EvadeClass::Save(IStream *) (?)	verified	src/evade/evadeclass.cpp	0		
 0x4c6360	40	FUN_004c6360	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x4c6390	19	FUN_004c6390	converted	src/game/initialvalues.cpp	0		
 0x4c63b0	19	FUN_004c63b0	converted	src/game/initialvalues.cpp	0		
@@ -4559,7 +4559,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x4e01f0	42	DynamicVectorClass<FootClass *>::Clear()	verified	src/foot/footclass.cpp	1	0x7c8b3d	
 0x4e0220	27	VectorClass<FootClass *>::GetItemIndex(FootClass * const *) const (the DynamicVectorClass vtable copy)	verified	src/foot/footclass.cpp	0		
 0x4e0240	13	VectorClass<FootClass *>::GetItem(int) const	verified	src/foot/footclass.cpp	0		
-0x4e0250	28	FUN_004e0250	pseudocode		0		
+0x4e0250	28	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::GetItem(int) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x4e0270	73	DynamicVectorClass<AbstractClass *>::~DynamicVectorClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
 0x4e02c0	13	FUN_004e02c0	pseudocode		0		
 0x4e02d0	73	VectorClass<AbstractClass *>::~VectorClass() (deleting)	verified	src/abstract/abstractclass.cpp	1	0x7c8b3d	
@@ -4577,22 +4577,22 @@ address	size	name	status	file	callee_count	callees	seam
 0x4e06e0	27	VectorClass<FootClass *>::GetItemIndex(FootClass * const *) const	verified	src/foot/footclass.cpp	0		
 0x4e0700	176	DynamicVectorClass<FootClass *>::SetCapacity(int, FootClass * *)	verified	src/foot/footclass.cpp	1	0x7c8b3d	
 0x4e07b0	38	DynamicVectorClass<FootClass *>::FindItemIndex(FootClass * const &) const	verified	src/foot/footclass.cpp	0		
-0x4e07e0	82	FUN_004e07e0	pseudocode		0		
-0x4e0840	257	FUN_004e0840	pseudocode		1	0x7c8b3d	
-0x4e0950	50	FUN_004e0950	pseudocode		1	0x7c8b3d	
-0x4e0990	70	FUN_004e0990	pseudocode		0		
-0x4e09e0	27	FUN_004e09e0	pseudocode		0		
+0x4e07e0	82	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::operator==(VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x4e0840	257	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::SetCapacity(int, DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> *)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x4e0950	50	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::Clear()	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x4e0990	70	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::FindItemIndex(DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x4e09e0	27	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::GetItemIndex(DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> const *) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x4e0a00	165	FUN_004e0a00	pseudocode		0		
-0x4e0ab0	53	FUN_004e0ab0	pseudocode		1	0x7c8b3d	
-0x4e0af0	27	FUN_004e0af0	pseudocode		0		
-0x4e0b10	285	FUN_004e0b10	pseudocode		2	0x40afd0 0x7c8b3d	
+0x4e0ab0	53	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::Clear()	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x4e0af0	27	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::GetItemIndex(DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/discretedistributionclass.cpp	0		
+0x4e0b10	285	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::SetCapacity(int, DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> *)	verified	src/runtime/discretedistributionclass.cpp	2	0x40afd0 0x7c8b3d	
 0x4e0c40	87	FUN_004e0c40	pseudocode		0		
-0x4e0ca0	54	FUN_004e0ca0	pseudocode		0		
+0x4e0ca0	54	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::FindItemIndex(DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x4e0ce0	73	VectorClass<FootClass *>::~VectorClass() (deleting)	verified	src/foot/footclass.cpp	1	0x7c8b3d	
 0x4e0d30	73	DynamicVectorClass<FootClass *>::~DynamicVectorClass() (deleting)	verified	src/foot/footclass.cpp	1	0x7c8b3d	
-0x4e0d80	84	FUN_004e0d80	pseudocode		1	0x7c8b3d	
+0x4e0d80	84	VectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::~VectorClass() (deleting)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
 0x4e0de0	59	FUN_004e0de0	pseudocode		1	0x7c8b3d	
-0x4e0e20	84	FUN_004e0e20	pseudocode		1	0x7c8b3d	
+0x4e0e20	84	DynamicVectorClass<DiscreteDistributionClass<CellClass>::DistributionObject<CellClass *>>::~DynamicVectorClass() (deleting)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
 0x4e0e80	74	VectorClass<AbstractClass *>::VectorClass(int, AbstractClass * *)	verified	src/runtime/vectorclass.cpp	0		
 0x4e0ed0	49	DynamicVectorClass<FootClass *>::RemoveItem(int)	verified	src/runtime/vectorclass.cpp	0		
 0x4e0f10	40	FUN_004e0f10	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -5714,9 +5714,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x50e700	42	DynamicVectorClass<bool>::Clear()	verified	src/house/houseclass.cpp	1	0x7c8b3d	
 0x50e730	24	FUN_0050e730	pseudocode		0		
 0x50e750	13	FUN_0050e750	pseudocode		0		
-0x50e760	53	FUN_0050e760	pseudocode		1	0x7c8b3d	
-0x50e7a0	27	FUN_0050e7a0	pseudocode		0		
-0x50e7c0	28	FUN_0050e7c0	pseudocode		0		
+0x50e760	53	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::Clear()	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x50e7a0	27	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::GetItemIndex(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/discretedistributionclass.cpp	0		
+0x50e7c0	28	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::GetItem(int) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x50e7e0	73	TypeList<TeamTypeClass const *>::~TypeList() (deleting)	verified	src/team/teamtypeclass.cpp	1	0x7c8b3d	
 0x50e830	136	FUN_0050e830	pseudocode		1	0x50f830	
 0x50e8c0	73	DynamicVectorClass<TeamTypeClass const *>::~DynamicVectorClass() (deleting)	verified	src/team/teamtypeclass.cpp	1	0x7c8b3d	
@@ -5770,14 +5770,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x50fb00	24	FUN_0050fb00	pseudocode		0		
 0x50fb20	169	FUN_0050fb20	pseudocode		1	0x7c8b3d	
 0x50fbd0	36	FUN_0050fbd0	pseudocode		0		
-0x50fc00	82	FUN_0050fc00	pseudocode		0		
-0x50fc60	257	FUN_0050fc60	pseudocode		1	0x7c8b3d	
-0x50fd70	50	FUN_0050fd70	pseudocode		1	0x7c8b3d	
-0x50fdb0	70	FUN_0050fdb0	pseudocode		0		
-0x50fe00	27	FUN_0050fe00	pseudocode		0		
-0x50fe20	285	FUN_0050fe20	pseudocode		2	0x40afd0 0x7c8b3d	
+0x50fc00	82	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::operator==(VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x50fc60	257	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::SetCapacity(int, DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> *)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x50fd70	50	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::Clear()	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x50fdb0	70	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::FindItemIndex(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x50fe00	27	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::GetItemIndex(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const *) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x50fe20	285	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::SetCapacity(int, DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> *)	verified	src/runtime/discretedistributionclass.cpp	2	0x40afd0 0x7c8b3d	
 0x50ff50	87	FUN_0050ff50	pseudocode		0		
-0x50ffb0	54	FUN_0050ffb0	pseudocode		0		
+0x50ffb0	54	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::FindItemIndex(DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x50fff0	73	VectorClass<BuildingTypeClass const *>::~VectorClass() (deleting)	verified	src/buildingtype/buildingtypeclass.cpp	1	0x7c8b3d	
 0x510040	73	DynamicVectorClass<BuildingTypeClass const *>::~DynamicVectorClass() (deleting)	verified	src/buildingtype/buildingtypeclass.cpp	1	0x7c8b3d	
 0x510090	73	VectorClass<StartingTechnoStruct *>::~VectorClass() (deleting)	verified	src/house/houseclass.cpp	1	0x7c8b3d	
@@ -5791,9 +5791,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x510310	73	VectorClass<TeamTypeClass const *>::~VectorClass() (deleting)	verified	src/team/teamtypeclass.cpp	1	0x7c8b3d	
 0x510360	73	VectorClass<bool>::~VectorClass() (deleting)	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x5103b0	73	DynamicVectorClass<bool>::~DynamicVectorClass() (deleting)	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
-0x510400	84	FUN_00510400	pseudocode		1	0x7c8b3d	
+0x510400	84	VectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::~VectorClass() (deleting)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
 0x510460	59	FUN_00510460	pseudocode		1	0x7c8b3d	
-0x5104a0	84	FUN_005104a0	pseudocode		1	0x7c8b3d	
+0x5104a0	84	DynamicVectorClass<DiscreteDistributionClass<BuildingTypeClass>::DistributionObject<BuildingTypeClass *>>::~DynamicVectorClass() (deleting)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
 0x510500	74	VectorClass<SuperClass *>::VectorClass(int, SuperClass * *)	verified	src/house/houseclass.cpp	0		
 0x510550	74	VectorClass<BuildingClass *>::VectorClass(int, BuildingClass * *)	verified	src/house/houseclass.cpp	0		
 0x5105a0	74	VectorClass<BuildingTypeClass const *>::VectorClass(int, BuildingTypeClass const * *)	verified	src/house/houseclass.cpp	0		
@@ -6636,7 +6636,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x539620	61	FUN_00539620	converted	src/game/initialvalues.cpp	1	0x7c978a	
 0x5396c0	61	FUN_005396c0	converted	src/game/initialvalues.cpp	1	0x7c978a	
 0x539760	303	FUN_00539760	pseudocode		2	0x53ad00 0x7c8b3d	
-0x539890	585	FUN_00539890	pseudocode		0		
+0x539890	585	LightningStorm::Save(IStream *) (?)	verified	src/super/supereffects.cpp	0		
 0x539ae0	956	FUN_00539ae0	pseudocode		1	0x6cf240	
 0x539eb0	478	LightningStorm::Start(int, int, CellStruct, HouseClass*)	verified	src/super/supereffects.cpp	10	0x4f42f0 0x4f9a50 0x50bcd0 0x53c280 0x568300 0x5d3ba0 0x65c7e0 0x65fa70 0x734e60 0x750920	
 0x53a090	17	LightningStorm::RequestStop()	verified	src/super/supereffects.cpp	0		
@@ -6720,7 +6720,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x53dd50	73	DynamicVectorClass<IonBlastClass *>::~DynamicVectorClass() (deleting)	verified	src/ionblast/ionblastclass.cpp	1	0x7c8b3d	
 0x53dda0	49	FUN_0053dda0	pseudocode		0		
 0x53dde0	23	FUN_0053dde0	converted	src/game/initialvalues.h	0		
-0x53de00	609	FUN_0053de00	pseudocode		10	0x403820 0x403870 0x4038a0 0x4038c0 0x4068e0 0x4087f0 0x408a70 0x408b40 0x408c30 0x53e1d0	
+0x53de00	609	SessionIpb::Set_Up(int, int) (?)	verified	src/ui/sessionipb.cpp	10	0x403820 0x403870 0x4038a0 0x4038c0 0x4068e0 0x4087f0 0x408a70 0x408b40 0x408c30 0x53e1d0	
 0x53e1d0	488	SessionIpb::Take_Down() (?)	verified	src/ui/sessionipb.cpp	7	0x408840 0x408e70 0x409030 0x409320 0x7c8b3d 0x7ca75b 0x7cb19c	
 0x53e3c0	85	SessionIpb::RegisterHwnd(HWND)	verified	src/ui/sessionipb.cpp	0		
 0x53e420	67	SessionIpb::UnregisterHwnd(HWND)	verified	src/ui/sessionipb.cpp	0		
@@ -6765,14 +6765,14 @@ address	size	name	status	file	callee_count	callees	seam
 0x53f3e0	15	FUN_0053f3e0	converted	src/game/initialvalues.h	0		
 0x53f3f0	18	FUN_0053f3f0	converted	src/game/initialvalues.h	0		
 0x53f410	26	FUN_0053f410	converted	src/game/initialvalues.h	0		
-0x53f430	163	FUN_0053f430	pseudocode		4	0x48be60 0x53ecb0 0x53eda0 0x7ca489	
-0x53f4e0	5	thunk_FUN_0048bf10	pseudocode		2	0x48b2a0 0x48bf10	
-0x53f4f0	74	FUN_0053f4f0	pseudocode		0		
-0x53f540	106	FUN_0053f540	pseudocode		0		
-0x53f5b0	31	FUN_0053f5b0	pseudocode		0		
-0x53f5d0	31	FUN_0053f5d0	pseudocode		0		
-0x53f650	468	FUN_0053f650	pseudocode		10	0x53ecb0 0x53ed20 0x53eda0 0x53ee70 0x53ef30 0x540f90 0x540fa0 0x541070 0x663d60 0x69bc20	
-0x53f830	25	FUN_0053f830	pseudocode		0		
+0x53f430	163	IPXConnClass::IPXConnClass(int, int, int, unsigned short, IPXAddressClass *, int, wchar_t const *, int) (?)	verified	src/ipx/ipxconnclass.cpp	4	0x48be60 0x53ecb0 0x53eda0 0x7ca489	
+0x53f4e0	5	IPXConnClass::Init() (the thunk into 0x48BF10, IPXConnClass slot 1)	verified	src/ipx/connectionclass.cpp	2	0x48b2a0 0x48bf10	
+0x53f4f0	74	IPXConnClass::Configure(unsigned short, int, int, int, int, int, int) (?)	verified	src/ipx/ipxconnclass.cpp	0		
+0x53f540	106	IPXConnClass::Open_Socket() (?)	verified	src/ipx/ipxconnclass.cpp	0		
+0x53f5b0	31	IPXConnClass::Close_Socket() (?)	verified	src/ipx/ipxconnclass.cpp	0		
+0x53f5d0	31	IPXConnClass::Send(void *, int, void *, int, bool, unsigned short) (?)	verified	src/ipx/ipxconnclass.cpp	0		
+0x53f650	468	IPXConnClass::Send_To(void *, int, IPXAddressClass *, void *, bool, unsigned short) (?)	verified	src/ipx/ipxconnclass.cpp	10	0x53ecb0 0x53ed20 0x53eda0 0x53ee70 0x53ef30 0x540f90 0x540fa0 0x541070 0x663d60 0x69bc20	
+0x53f830	25	IPXConnClass::Broadcast(void *, int) (?)	verified	src/ipx/ipxconnclass.cpp	0		
 0x53f850	36	FUN_0053f850	pseudocode		2	0x48bee0 0x7c8b3d	
 0x53f880	23	FUN_0053f880	converted	src/game/initialvalues.h	0		
 0x53f8a0	40	FUN_0053f8a0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -6788,24 +6788,24 @@ address	size	name	status	file	callee_count	callees	seam
 0x53fa40	15	FUN_0053fa40	converted	src/game/initialvalues.h	0		
 0x53fa50	18	FUN_0053fa50	converted	src/game/initialvalues.h	0		
 0x53fa70	26	FUN_0053fa70	converted	src/game/initialvalues.h	0		
-0x53fa90	219	FUN_0053fa90	pseudocode		2	0x53ecb0 0x53f430	
-0x53fb70	82	FUN_0053fb70	pseudocode		2	0x48bee0 0x7c8b3d	
-0x53fbd0	210	FUN_0053fbd0	pseudocode		2	0x48b410 0x53ecb0	
-0x53fcb0	599	FUN_0053fcb0	pseudocode		5	0x4068e0 0x48b720 0x48b750 0x53ee70 0x53f200	
-0x53ff10	130	FUN_0053ff10	pseudocode		1	0x48b9e0	
-0x53ffa0	137	FUN_0053ffa0	pseudocode		1	0x48b9e0	
-0x540030	24	FUN_00540030	pseudocode		1	0x48b9e0	
-0x540050	127	FUN_00540050	pseudocode		2	0x53ee00 0x53f830	
-0x5400d0	62	FUN_005400d0	pseudocode		2	0x48b890 0x48b9e0	
-0x540110	404	FUN_00540110	pseudocode		4	0x4068e0 0x48b890 0x48b9e0 0x6c8c40	
-0x5402b0	22	FUN_005402b0	pseudocode		0		
-0x5402d0	112	FUN_005402d0	pseudocode		3	0x48b570 0x48b720 0x53ecb0	
-0x540340	172	FUN_00540340	pseudocode		4	0x48b570 0x48b720 0x53ecb0 0x53ef30	
-0x5403f0	531	FUN_005403f0	pseudocode		6	0x53ecb0 0x53ed20 0x53eda0 0x53ee70 0x53ef30 0x663d60	
-0x540610	28	FUN_00540610	pseudocode		1	0x48bf40	
-0x540630	18	FUN_00540630	pseudocode		1	0x48c040	
-0x540650	18	FUN_00540650	pseudocode		1	0x48c320	
-0x540670	102	FUN_00540670	pseudocode		2	0x48bee0 0x7c8b3d	
+0x53fa90	219	IPXGlobalConnClass::IPXGlobalConnClass(int, int, int, unsigned short, unsigned short) (?)	verified	src/ipx/ipxglobalconnclass.cpp	2	0x53ecb0 0x53f430	
+0x53fb70	82	IPXGlobalConnClass::~IPXGlobalConnClass()	verified	src/ipx/ipxglobalconnclass.cpp	2	0x48bee0 0x7c8b3d	
+0x53fbd0	210	IPXGlobalConnClass::Send_Packet(void *, int, IPXAddressClass *, int, unsigned short, int) (?)	verified	src/ipx/ipxglobalconnclass.cpp	2	0x48b410 0x53ecb0	
+0x53fcb0	599	IPXGlobalConnClass::Receive_Packet(void *, int, IPXAddressClass *, unsigned short) (?)	verified	src/ipx/ipxglobalconnclass.cpp	5	0x4068e0 0x48b720 0x48b750 0x53ee70 0x53f200	
+0x53ff10	130	IPXGlobalConnClass::Get_Packet(void *, int *, IPXAddressClass *, unsigned short *) (?)	verified	src/ipx/ipxglobalconnclass.cpp	1	0x48b9e0	
+0x53ffa0	137	IPXGlobalConnClass::Get_Packet(int, void *, int *, IPXAddressClass *, unsigned short *, int *) (?)	verified	src/ipx/ipxglobalconnclass.cpp	1	0x48b9e0	
+0x540030	24	IPXGlobalConnClass::Mark_Read(int) (?)	verified	src/ipx/ipxglobalconnclass.cpp	1	0x48b9e0	
+0x540050	127	IPXGlobalConnClass::Send(void *, int, void *, int, bool, unsigned short) (?)	verified	src/ipx/ipxglobalconnclass.cpp	2	0x53ee00 0x53f830	
+0x5400d0	62	IPXGlobalConnClass::Service_Receive_Queue()	verified	src/ipx/ipxglobalconnclass.cpp	2	0x48b890 0x48b9e0	
+0x540110	404	IPXGlobalConnClass::Discard_Old_Receives(unsigned) (?)	verified	src/ipx/ipxglobalconnclass.cpp	4	0x4068e0 0x48b890 0x48b9e0 0x6c8c40	
+0x5402b0	22	IPXGlobalConnClass::Clear_Translation(int) (?)	verified	src/ipx/ipxglobalconnclass.cpp	0		
+0x5402d0	112	IPXGlobalConnClass::Discard_Bad_Sends() (?)	verified	src/ipx/ipxglobalconnclass.cpp	3	0x48b570 0x48b720 0x53ecb0	
+0x540340	172	IPXGlobalConnClass::Discard_Sends_To(IPXAddressClass *, unsigned short) (?)	verified	src/ipx/ipxglobalconnclass.cpp	4	0x48b570 0x48b720 0x53ecb0 0x53ef30	
+0x5403f0	531	IPXGlobalConnClass::Send_To(void *, int, IPXAddressClass *, void *, bool, unsigned short) (?)	verified	src/ipx/ipxglobalconnclass.cpp	6	0x53ecb0 0x53ed20 0x53eda0 0x53ee70 0x53ef30 0x663d60	
+0x540610	28	IPXGlobalConnClass::Send_Packet(void *, int, int, char)	verified	src/ipx/ipxglobalconnclass.cpp	1	0x48bf40	
+0x540630	18	IPXGlobalConnClass::Receive_Packet(void *, int)	verified	src/ipx/ipxglobalconnclass.cpp	1	0x48c040	
+0x540650	18	IPXGlobalConnClass::Get_Packet(void *, int *)	verified	src/ipx/ipxglobalconnclass.cpp	1	0x48c320	
+0x540670	102	IPXGlobalConnClass::~IPXGlobalConnClass() (the deleting one, slot 0)	verified	src/ipx/ipxglobalconnclass.cpp	2	0x48bee0 0x7c8b3d	
 0x5406e0	40	FUN_005406e0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x540710	19	FUN_00540710	converted	src/game/initialvalues.cpp	0		
 0x540730	19	FUN_00540730	converted	src/game/initialvalues.cpp	0		
@@ -6830,25 +6830,25 @@ address	size	name	status	file	callee_count	callees	seam
 0x540d80	63	IPXManagerClass::SetSecondaryTiming(int, int, int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x540dc0	171	FUN_00540dc0	pseudocode		1	0x53f430	
 0x540e70	141	FUN_00540e70	pseudocode		2	0x53f430 0x735120	
-0x540f00	136	IPXManagerClass::Delete_Connection(int)	pseudocode		0		
+0x540f00	136	IPXManagerClass::Delete_Connection(int)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x540f90	4	IPXManagerClass::Num_Connections() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x540fa0	29	IPXManagerClass::Connection_ID(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x540fc0	55	IPXManagerClass::Connection_Name(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x541000	55	IPXManagerClass::Connection_Address(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x541040	41	IPXManagerClass::Connection_Index(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x541070	78	IPXManagerClass::Channel_Index(ConnectionClass const *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
-0x5410f0	127	IPXManagerClass::Send_Global_Message(void*, int, int, IPXAddressClass*, unsigned short, int)	pseudocode		2	0x4068e0 0x53ee00	
-0x541260	258	FUN_00541260	pseudocode		3	0x4068e0 0x53ee00 0x7dd0f8	
-0x541370	50	FUN_00541370	pseudocode		0		
-0x5413b0	60	FUN_005413b0	pseudocode		0		
-0x5413f0	30	FUN_005413f0	pseudocode		0		
-0x541410	107	FUN_00541410	pseudocode		1	0x4068e0	
-0x541480	50	FUN_00541480	pseudocode		0		
-0x5414c0	293	FUN_005414c0	pseudocode		0		
-0x5415f0	142	FUN_005415f0	pseudocode		0		
+0x5410f0	127	IPXManagerClass::Send_Global_Message(void *, int, int, IPXAddressClass *, unsigned short, int)	verified	src/ipx/ipxmanagerclass.cpp	2	0x4068e0 0x53ee00	
+0x541260	258	IPXManagerClass::Send_Named_Message(void *, int, int, wchar_t const *) (?)	verified	src/ipx/ipxmanagerclass.cpp	3	0x4068e0 0x53ee00 0x7dd0f8	
+0x541370	50	IPXManagerClass::Get_Global_Message(void *, int *, IPXAddressClass *, unsigned short *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x5413b0	60	IPXManagerClass::Get_Global_Message(int, void *, int *, IPXAddressClass *, unsigned short *, int *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x5413f0	30	IPXManagerClass::Mark_Global_Read(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x541410	107	IPXManagerClass::Send_Second_Message(void *, int, bool) (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x4068e0	
+0x541480	50	IPXManagerClass::Get_Second_Message(void *, int *, IPXAddressClass *, unsigned short *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x5414c0	293	IPXManagerClass::Send_Private_Message(void *, int, int, int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x5415f0	142	IPXManagerClass::Get_Private_Message(void *, int *, int *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x541680	409	FUN_00541680	pseudocode		6	0x4068e0 0x53ecb0 0x53edc0 0x53ede0 0x53f0e0 0x53f200	
 0x541820	2655	IPXManagerClass::Service()	pseudocode		16	0x4068e0 0x53ecb0 0x53ee70 0x53ef30 0x53ef60 0x53f0e0 0x53f200 0x541680 0x663d60 0x6640e0 0x664240 0x664400 0x697e70 0x69bc60 0x7350c0 0x7c8d20	
-0x542280	56	FUN_00542280	pseudocode		0		
+0x542280	56	IPXManagerClass::Set_Connection_Address(int, IPXAddressClass *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x5422d0	27	IPXManagerClass::Global_Num_Send() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x5422f0	27	IPXManagerClass::Global_Num_Receive() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x542310	31	IPXManagerClass::Second_Num_Send() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
@@ -6857,19 +6857,19 @@ address	size	name	status	file	callee_count	callees	seam
 0x5423c0	101	IPXManagerClass::Num_Receive(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x542430	18	IPXManagerClass::Set_Socket(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x542450	73	IPXManagerClass::ResponseTime()	verified	src/ipx/ipxmanagerclass.cpp	1	0x48ba80	
-0x5424a0	19	FUN_005424a0	pseudocode		1	0x48ba80	
-0x5424c0	18	FUN_005424c0	pseudocode		1	0x48ba80	
-0x542500	18	FUN_00542500	pseudocode		1	0x48ba80	
-0x542520	247	FUN_00542520	pseudocode		3	0x48ba80 0x48ba90 0x735090	
+0x5424a0	19	IPXManagerClass::Connection_Response(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x48ba80	
+0x5424c0	18	IPXManagerClass::Global_Response_Time() (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x48ba80	
+0x542500	18	IPXManagerClass::Multicast_Response_Time() (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x48ba80	
+0x542520	247	IPXManagerClass::Update_Stats() (?)	verified	src/ipx/ipxmanagerclass.cpp	3	0x48ba80 0x48ba90 0x735090	
 0x542620	2208	IPXManagerClass::DrawDebugInfo() (?)	verified	src/ipx/mpdebug.cpp	6	0x48ba80 0x48ba90 0x4a61c0 0x68ca50 0x6c8c40 0x7ca564	
-0x542ec0	102	FUN_00542ec0	pseudocode		1	0x48baa0	
-0x542fc0	20	FUN_00542fc0	pseudocode		1	0x5402b0	
-0x542fe0	92	FUN_00542fe0	pseudocode		1	0x48bad0	
-0x543040	3	FUN_00543040	pseudocode		0		
-0x543050	33	FUN_00543050	pseudocode		0		
-0x543080	15	FUN_00543080	pseudocode		0		
-0x543090	15	FUN_00543090	pseudocode		0		
-0x5430c0	20	FUN_005430c0	pseudocode		0		
+0x542ec0	102	IPXManagerClass::Reset_Response_Time(bool) (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x48baa0	
+0x542fc0	20	IPXManagerClass::Clear_Global_Translation(int) (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x5402b0	
+0x542fe0	92	IPXManagerClass::Configure_Queue(int, int, int, int, int, int) (?)	verified	src/ipx/ipxmanagerclass.cpp	1	0x48bad0	
+0x543040	3	IPXManagerClass::Idle() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x543050	33	IPXManagerClass::Set_Second_Address(IPXAddressClass *) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x543080	15	IPXManagerClass::Global_Route_Off() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x543090	15	IPXManagerClass::Global_Route_On() (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
+0x5430c0	20	IPXManagerClass::Discard_Old_Global(unsigned) (?)	verified	src/ipx/ipxmanagerclass.cpp	0		
 0x5430e0	30	FUN_005430e0	pseudocode		2	0x5409f0 0x7c8b3d	
 0x543100	32	FUN_00543100	pseudocode		1	0x7c8b3d	
 0x543120	40	FUN_00543120	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -7485,9 +7485,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x55baa0	54	LogicClass::AddObject(ObjectClass*, bool)	verified	src/layer/logicclass.cpp	1	0x5519b0	
 0x55bae0	82	LogicClass::RemoveObject(ObjectClass*)	verified	src/layer/logicclass.cpp	0		
 0x55bb40	74	FUN_0055bb40	pseudocode		0		
-0x55bb90	103	FUN_0055bb90	pseudocode		1	0x55bc00	
-0x55bc00	1237	FUN_0055bc00	pseudocode		0		
-0x55c0e0	457	FUN_0055c0e0	pseudocode		0		
+0x55bb90	103	LZO::lzo1x_1_compress(unsigned char const *, unsigned int, unsigned char *, unsigned int *, void *) (?)	verified	src/runtime/lzo.cpp	1	0x55bc00	
+0x55bc00	1237	LZO::lzo1x_1_do_compress(unsigned char const *, unsigned int, unsigned char *, unsigned int *, void *) (?)	verified	src/runtime/lzo.cpp	0		
+0x55c0e0	457	LZO::lzo1x_decompress(unsigned char const *, unsigned int, unsigned char *, unsigned int *, void *) (?)	verified	src/runtime/lzo.cpp	0		
 0x55c2b0	87	FUN_0055c2b0	pseudocode		0		
 0x55c310	53	FUN_0055c310	pseudocode		2	0x631c80 0x7c8b3d	
 0x55c350	651	FUN_0055c350	pseudocode		5	0x55bb90 0x55c0e0 0x631d10 0x7c8b3d 0x7ca090	
@@ -8084,11 +8084,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x5ad010	176	DynamicVectorClass<CellClass *>::SetCapacity(int, CellClass * *)	verified	src/map/mapclass.cpp	1	0x7c8b3d	
 0x5ad0c0	38	DynamicVectorClass<CellClass *>::FindItemIndex(CellClass * const &) const	verified	src/map/mapclass.cpp	0		
 0x5ad0f0	62	FUN_005ad0f0	pseudocode		0		
-0x5ad130	182	FUN_005ad130	pseudocode		1	0x7c8b3d	
+0x5ad130	182	VectorClass<double>::SetCapacity(int, double *)	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x5ad1f0	39	VectorClass<double>::Clear()	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x5ad220	66	FUN_005ad220	pseudocode		0		
 0x5ad270	27	VectorClass<double>::GetItemIndex(double const *) const	verified	src/runtime/vectorclass.cpp	0		
-0x5ad290	189	FUN_005ad290	pseudocode		1	0x7c8b3d	
+0x5ad290	189	DynamicVectorClass<double>::SetCapacity(int, double *)	verified	src/runtime/vectorclass.cpp	1	0x7c8b3d	
 0x5ad350	52	FUN_005ad350	pseudocode		0		
 0x5ad390	73	VectorClass<MapRegionClass *>::~VectorClass() (deleting)	verified	src/mapseed/mapseedvectors.cpp	1	0x7c8b3d	
 0x5ad3e0	73	DynamicVectorClass<MapRegionClass *>::~DynamicVectorClass() (deleting)	verified	src/mapseed/mapseedvectors.cpp	1	0x7c8b3d	
@@ -8458,7 +8458,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5bdf30	26	FUN_005bdf30	pseudocode		2	0x4a38d0 0x6a5000	
 0x5bdf50	24	FUN_005bdf50	pseudocode		1	0x6a5030	
 0x5bdf70	1874	FUN_005bdf70	pseudocode		14	0x427940 0x45e970 0x545150 0x546da0 0x547110 0x58b070 0x5be9b0 0x5bea30 0x5fe620 0x6ac5d0 0x6b5490 0x6cf240 0x71dca0 0x7c8b3d	
-0x5be6d0	613	FUN_005be6d0	pseudocode		4	0x5657e0 0x578290 0x578350 0x6ac5e0	
+0x5be6d0	613	MouseClass::Save(IStream *)	pseudocode	src/display/displayclass.cpp	4	0x5657e0 0x578290 0x578350 0x6ac5e0	pending
 0x5be940	46	FUN_005be940	pseudocode		2	0x69e500 0x7c8b3d	
 0x5be970	23	FUN_005be970	pseudocode		0		
 0x5be990	23	FUN_005be990	pseudocode		0		
@@ -8512,7 +8512,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5c02f0	64	VQMovieHandle::AdvanceFrame() (?)	verified	src/movie/vqmoviehandle.cpp	1	0x759c30	
 0x5c0330	1	VQMovieHandle::Waiting() (?)	verified	src/movie/vqmoviehandle.cpp	0		
 0x5c0340	54	VQMovieHandle::SetPosition(int, int) (?)	verified	src/movie/vqmoviehandle.cpp	0		
-0x5c0380	19	VQMovieHandle::InitSubtitles(void *) (?)	verified	src/movie/vqmoviehandle.cpp	1	0x6c9d30	
+0x5c0380	19	VQMovieHandle::InitSubtitles(SubtitleCallback) (?)	verified	src/movie/vqmoviehandle.cpp	1	0x6c9d30	
 0x5c03a0	32	VQMovieHandle::SeekToFrame(int) (?)	verified	src/movie/vqmoviehandle.cpp	2	0x7598d0 0x759e80	
 0x5c03c0	6	VQMovieHandle::Timing() (?)	verified	src/movie/vqmoviehandle.cpp	0		
 0x5c03d0	177	VQMovieHandle::Blit() (?)	verified	src/movie/vqmoviehandle.cpp	2	0x4f4780 0x75a810	
@@ -8522,7 +8522,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5c0580	8	BinkMovieHandle::AdvanceFrame() (?)	verified	src/movie/binkmoviehandle.cpp	1	0x433040	
 0x5c0590	8	BinkMovieHandle::Waiting() (?)	verified	src/movie/binkmoviehandle.cpp	1	0x433020	
 0x5c05a0	21	BinkMovieHandle::SetPosition(int, int) (?)	verified	src/movie/binkmoviehandle.cpp	1	0x432ab0	
-0x5c05c0	16	BinkMovieHandle::InitSubtitles(void *) (?)	verified	src/movie/binkmoviehandle.cpp	1	0x432c10	
+0x5c05c0	16	BinkMovieHandle::InitSubtitles(SubtitleCallback) (?)	verified	src/movie/binkmoviehandle.cpp	1	0x432c10	
 0x5c05d0	16	BinkMovieHandle::SeekToFrame(int) (?)	verified	src/movie/binkmoviehandle.cpp	1	0x432bd0	
 0x5c05e0	8	BinkMovieHandle::Timing() (?)	verified	src/movie/binkmoviehandle.cpp	1	0x432bf0	
 0x5c05f0	8	BinkMovieHandle::Blit() (?)	verified	src/movie/binkmoviehandle.cpp	1	0x433060	
@@ -8928,7 +8928,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5d0590	1	FUN_005d0590	pseudocode		0		
 0x5d05a0	42	DynamicVectorClass<Point2D>::Clear()	verified	src/core/basicstructures.cpp	1	0x7c8b3d	
 0x5d05d0	27	VectorClass<Point2D>::GetItemIndex(Point2D const *) const (the DynamicVectorClass vtable copy)	verified	src/core/basicstructures.cpp	0		
-0x5d05f0	28	FUN_005d05f0	pseudocode		0		
+0x5d05f0	28	VectorClass<Point2D>::GetItem(int) const	verified	src/core/basicstructures.cpp	0		
 0x5d0610	42	FUN_005d0610	pseudocode		1	0x7c8b3d	
 0x5d0640	27	FUN_005d0640	pseudocode		0		
 0x5d0660	13	FUN_005d0660	pseudocode		0		
@@ -9096,7 +9096,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x5d50d0	13	FUN_005d50d0	pseudocode		0		
 0x5d50e0	42	DynamicVectorClass<AcceleratorTracker>::Clear()	converted	src/ui/inputmanagerclass.cpp	1	0x7c8b3d	
 0x5d5110	27	VectorClass<AcceleratorTracker>::GetItemIndex(AcceleratorTracker const *) const (the DynamicVectorClass vtable copy)	converted	src/ui/inputmanagerclass.cpp	0		
-0x5d5130	28	FUN_005d5130	pseudocode		0		
+0x5d5130	28	VectorClass<AcceleratorTracker>::GetItem(int) const	verified	src/ui/inputmanagerclass.cpp	0		
 0x5d5150	62	FUN_005d5150	pseudocode		0		
 0x5d5190	174	FUN_005d5190	pseudocode		1	0x7c8b3d	
 0x5d5240	39	FUN_005d5240	pseudocode		1	0x7c8b3d	
@@ -9518,23 +9518,23 @@ address	size	name	status	file	callee_count	callees	seam
 0x5f1570	15	FUN_005f1570	converted	src/game/initialvalues.h	0		
 0x5f1580	18	FUN_005f1580	converted	src/game/initialvalues.h	0		
 0x5f15a0	26	FUN_005f15a0	converted	src/game/initialvalues.h	0		
-0x5f15c0	133	FUN_005f15c0	pseudocode		0		
+0x5f15c0	133	NullModemClass::NullModemClass(int, int, int, unsigned short) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f1650	136	FUN_005f1650	pseudocode		4	0x5bbee0 0x5f1960 0x774950 0x7c8b3d	
 0x5f16e0	609	FUN_005f16e0	pseudocode		8	0x4068e0 0x5bb6e0 0x5bbee0 0x5ef100 0x5ef170 0x774120 0x7754c0 0x7c8b3d	
-0x5f1950	4	FUN_005f1950	pseudocode		0		
-0x5f1960	90	FUN_005f1960	pseudocode		1	0x7c8b3d	
-0x5f19c0	21	FUN_005f19c0	pseudocode		1	0x48b390	
+0x5f1950	4	NullModemClass::Num_Connections() (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f1960	90	NullModemClass::Shutdown() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x7c8b3d	
+0x5f19c0	21	NullModemClass::Init_Send_Queue() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48b390	
 0x5f19e0	388	FUN_005f19e0	pseudocode		5	0x5bb6e0 0x5bbee0 0x774120 0x774950 0x7c8b3d	
 0x5f1b70	66	FUN_005f1b70	pseudocode		2	0x5f1960 0x774950	
-0x5f1bc0	48	FUN_005f1bc0	pseudocode		0		
-0x5f1bf0	52	FUN_005f1bf0	pseudocode		0		
-0x5f1c30	33	FUN_005f1c30	pseudocode		0		
+0x5f1bc0	48	NullModemClass::Set_Timing(int, int, int, bool) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f1bf0	52	NullModemClass::Send_Message(void *, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f1c30	33	NullModemClass::Get_Message(void *, int *) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f1c60	566	FUN_005f1c60	pseudocode		4	0x4068e0 0x5ef240 0x774b30 0x7ca090	
-0x5f1ea0	17	FUN_005f1ea0	pseudocode		0		
-0x5f1ee0	18	FUN_005f1ee0	pseudocode		1	0x48ba80	
-0x5f1f00	20	FUN_005f1f00	pseudocode		1	0x48baa0	
-0x5f1f20	72	FUN_005f1f20	pseudocode		1	0x48b720	
-0x5f1f70	43	FUN_005f1f70	pseudocode		1	0x48bad0	
+0x5f1ea0	17	NullModemClass::Num_Send() (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f1ee0	18	NullModemClass::Response_Time() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48ba80	
+0x5f1f00	20	NullModemClass::Reset_Response_Time(bool) (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48baa0	
+0x5f1f20	72	NullModemClass::First_Unacknowledged() (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48b720	
+0x5f1f70	43	NullModemClass::Configure_Queue(int, int, int, int, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	1	0x48bad0	
 0x5f1fa0	2476	FUN_005f1fa0	pseudocode		10	0x4068e0 0x5d3490 0x622720 0x622800 0x623230 0x734e60 0x774670 0x7747c0 0x7c8b3d 0x7c9cc2	
 0x5f2950	903	FUN_005f2950	pseudocode		10	0x4068e0 0x532100 0x622720 0x622800 0x623120 0x623230 0x734e60 0x774c70 0x7ca4b0 0x7dcfc4	
 0x5f2ce0	1155	FUN_005f2ce0	pseudocode		13	0x4068e0 0x532100 0x5d3490 0x622720 0x622800 0x623120 0x623230 0x623310 0x734e60 0x774c70 0x7c8ef4 0x7ca4b0 0x7dcfc4	
@@ -9545,15 +9545,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x5f33a0	14	FUN_005f33a0	pseudocode		0		
 0x5f3440	5	FUN_005f3440	pseudocode		0		
 0x5f3450	66	FUN_005f3450	pseudocode		0		
-0x5f3520	5	FUN_005f3520	pseudocode		0		
-0x5f3530	5	FUN_005f3530	pseudocode		0		
-0x5f3540	25	FUN_005f3540	pseudocode		0		
-0x5f3560	52	FUN_005f3560	pseudocode		0		
-0x5f35a0	33	FUN_005f35a0	pseudocode		0		
-0x5f35d0	17	FUN_005f35d0	pseudocode		0		
-0x5f35f0	17	FUN_005f35f0	pseudocode		0		
-0x5f3610	21	FUN_005f3610	pseudocode		0		
-0x5f3630	21	FUN_005f3630	pseudocode		0		
+0x5f3520	5	NullModemClass::Connection_ID(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f3530	5	NullModemClass::Connection_Index(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f3540	25	NullModemClass::Set_Global_Timing(int, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f3560	52	NullModemClass::Send_Private_Message(void *, int, int, int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f35a0	33	NullModemClass::Get_Private_Message(void *, int *, int *) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f35d0	17	NullModemClass::Global_Num_Send() (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f35f0	17	NullModemClass::Global_Num_Receive() (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f3610	21	NullModemClass::Num_Send(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
+0x5f3630	21	NullModemClass::Num_Receive(int) (?)	verified	src/ipx/nullmodemclass.cpp	0		
 0x5f3650	157	FUN_005f3650	pseudocode		4	0x5bbee0 0x5f1960 0x774950 0x7c8b3d	
 0x5f36f0	40	FUN_005f36f0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x5f3720	19	FUN_005f3720	converted	src/game/initialvalues.cpp	0		
@@ -9929,7 +9929,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x60b610	299	FUN_0060b610	pseudocode		1	0x69bbe0	
 0x60b7a0	217	FUN_0060b7a0	pseudocode		1	0x69bbe0	
 0x60b950	1895	FUN_0060b950	pseudocode		2	0x602ae0 0x69bbe0	
-0x60c4a0	54	OwnerDraw::UpdateControlPosition(HWND, OwnerDrawLayoutSize *)	pseudocode	src/pending/seams_upper.cpp	0		pending
+0x60c4a0	54	OwnerDraw::UpdateControlPosition(HWND, OwnerDrawLayoutSize *)	verified	src/ui/ownerdrawposition.cpp	0		
 0x60c540	648	OwnerDraw::TrySetDialogLayoutBand1(HWND)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x60c7d0	247	OwnerDraw::TrySetDialogLayoutBand2(HWND)	verified	src/ui/ownerdrawlayout.cpp	0		
 0x60c930	157	OwnerDraw::UpdateButtonAnimationFlag(HWND)	verified	src/ui/ownerdrawlayout.cpp	0		
@@ -10378,15 +10378,15 @@ address	size	name	status	file	callee_count	callees	seam
 0x638c70	98	FUN_00638c70	pseudocode		1	0x6e6ab0	
 0x638ce0	221	FUN_00638ce0	pseudocode		3	0x634290 0x638b70 0x705d20	
 0x638e60	294	FUN_00638e60	pseudocode		5	0x634400 0x634510 0x634b20 0x6357d0 0x63ac70	
-0x639040	229	FUN_00639040	pseudocode	src/pending/seams_lower.cpp	5	0x639e30 0x705d20 0x730a90 0x734e60 0x750920	pending
-0x639130	215	FUN_00639130	pseudocode	src/pending/seams_lower.cpp	4	0x705d20 0x730a90 0x734e60 0x750920	pending
+0x639040	229	Planning::IsSelectionHomogeneous() (?)	verified	src/planning/planningtokenclass.cpp	5	0x639e30 0x705d20 0x730a90 0x734e60 0x750920	
+0x639130	215	Planning::IsWithinPlannerMaximum() (?)	verified	src/planning/planningtokenclass.cpp	4	0x705d20 0x730a90 0x734e60 0x750920	
 0x639740	185	FUN_00639740	pseudocode		4	0x50b6f0 0x6349b0 0x639cb0 0x705d20	
 0x639800	587	FUN_00639800	pseudocode		7	0x50b6f0 0x633fa0 0x6346b0 0x6349b0 0x6367b0 0x6e6ab0 0x705d20	
 0x639a50	354	FUN_00639a50	pseudocode		3	0x634e10 0x6e6ab0 0x705d20	
 0x639bc0	238	FUN_00639bc0	pseudocode		5	0x6349b0 0x634e10 0x635120 0x636b50 0x705d20	
 0x639cb0	239	FUN_00639cb0	pseudocode		1	0x705d20	
 0x639da0	131	Planning::SelectionMode() (?)	verified	src/planning/planningtokenclass.cpp	0		
-0x639e30	291	FUN_00639e30	pseudocode		0		
+0x639e30	291	PlanningTokenClass::EndTogether(PlanningTokenClass const *, PlanningTokenClass const *) (?)	verified	src/planning/planningtokenclass.cpp	0		
 0x639f80	36	Planning::DecrementPlannedCount(int) (?)	verified	src/planning/planningtokenclass.cpp	0		
 0x639fd0	241	FUN_00639fd0	pseudocode		3	0x730a90 0x734e60 0x750920	
 0x63a0d0	79	FUN_0063a0d0	pseudocode		3	0x730a90 0x734e60 0x750920	
@@ -10715,7 +10715,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x64d990	73	FUN_0064d990	pseudocode		0		
 0x64d9e0	205	FUN_0064d9e0	pseudocode		1	0x473ae0	
 0x64dab0	973	Game::ComputeFrameCRC()	pseudocode		3	0x4c93d0 0x650a90 0x65c780	
-0x64de80	17	FUN_0064de80	pseudocode		0		
+0x64de80	17	FUN_0064de80	pseudocode	src/pending/seams_net.cpp	0		pending
 0x64dea0	11242	EventClass::Print_CRCs_Current_Player(EventClass*)	pseudocode		24	0x4068e0 0x40dcb0 0x4c93d0 0x4e6150 0x4e62b0 0x53eda0 0x5bc450 0x5bcc40 0x5bcc90 0x5bd1f0 0x65c780 0x7350c0 0x74fae0 0x74fdc0 0x777ac0 0x777b30 0x777b60 0x7c5f00 0x7c8b3d 0x7c8ef4 0x7ca75b 0x7ca7d8 0x7ca845 0x7dc720	
 0x650a90	3161	Game::LogFrameCRC(int)	pseudocode		9	0x4068e0 0x40dcb0 0x4c93d0 0x65c780 0x7350c0 0x7c5f00 0x7c8b3d 0x7c8d20 0x7dc720	
 0x6516f0	2417	EventClass::Print_CRCs_All_Players(int, EventClass*)	pseudocode		14	0x4068e0 0x40dcb0 0x4e6150 0x4e62b0 0x53eda0 0x74fae0 0x74fdc0 0x777ac0 0x777b30 0x777b60 0x7c8ef4 0x7ca75b 0x7ca7d8 0x7ca845	
@@ -11071,7 +11071,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x660530	11	FUN_00660530	pseudocode		0		
 0x660540	490	FUN_00660540	pseudocode		3	0x421b60 0x660730 0x7bc2b0	
 0x660730	149	FUN_00660730	pseudocode		4	0x5ae860 0x5af1a0 0x5afb80 0x7c5f00	
-0x6607d0	106	FUN_006607d0	pseudocode		0		
+0x6607d0	106	RadarEventClass::SaveVector(IStream *) (?)	verified	src/radar/radareventclass.cpp	0		
 0x660840	271	FUN_00660840	pseudocode		3	0x65fb80 0x660f10 0x7c8b3d	
 0x660b00	116	FUN_00660b00	pseudocode		1	0x7c8b3d	
 0x660b80	38	RadarEventClass::NoteLastEventCell(CellStruct const &) (?)	verified	src/radar/radareventclass.cpp	0		
@@ -11096,8 +11096,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x6612c0	134	ColorStruct::Adjust(int ratio, ColorStruct const & toward)	verified	src/color/colorstruct.cpp	0		
 0x661350	70	ColorDistance(ColorStruct const &, ColorStruct const &) (?)	verified	src/color/colorstruct.cpp	0		
 0x6613a0	321	ColorToHSV(ColorStruct const &, HSVColor *) (?)	verified	src/color/colorstruct.cpp	0		
-0x6614f0	18	FUN_006614f0	pseudocode		0		
-0x661510	18	FUN_00661510	pseudocode		0		
+0x6614f0	18	ColorStruct::Save(IStream *) (?)	verified	src/runtime/structures.cpp	0		
+0x661510	18	ColorStruct::Load(IStream *) (?)	verified	src/runtime/structures.cpp	0		
 0x661530	95	ZeroRun::Encode(unsigned char const *, unsigned char *, int) (?)	verified	src/graphics/voxelcachepool.cpp	0		
 0x661590	62	ZeroRun::EncodeLine(unsigned char const *, unsigned char *, int) (?)	verified	src/graphics/voxelcachepool.cpp	1	0x661530	
 0x6616b0	80	RandomStraw::RandomStraw()	verified	src/runtime/randomstraw.cpp	1	0x65c890	
@@ -11154,7 +11154,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x663960	106	FUN_00663960	pseudocode		1	0x7c8b3d	
 0x6639d0	362	FUN_006639d0	pseudocode		6	0x4068e0 0x48d080 0x541040 0x541410 0x542310 0x6c8c40	
 0x663b40	392	FUN_00663b40	pseudocode		4	0x50b730 0x53eda0 0x7350c0 0x7c8b3d	
-0x663d60	75	FUN_00663d60	pseudocode		0		
+0x663d60	75	FUN_00663d60	pseudocode	src/pending/seams_net.cpp	0		pending
 0x663db0	816	FUN_00663db0	pseudocode		10	0x4068e0 0x48d080 0x53ecb0 0x53ed20 0x53eda0 0x53f0e0 0x53f200 0x541480 0x6c8c40 0x7c8ef4	
 0x6640e0	337	FUN_006640e0	pseudocode		5	0x4068e0 0x4c6c50 0x53ecb0 0x53ed20 0x541480	
 0x664240	90	FUN_00664240	pseudocode		1	0x53eda0	
@@ -11234,7 +11234,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x674500	69	RulesClass::Read_Difficulties(CCINIClass*)	verified	src/rules/rulesreaders.cpp	1	0x66d270	
 0x674550	252	RulesClass::Read_Movies(CCINIClass*)	verified	src/rules/rulessections.cpp	6	0x48df30 0x526810 0x526960 0x526cc0 0x528a10 0x7d5408	
 0x674650	219	RulesClass::Read_AdvancedCommandBar(CCINIClass*)	pseudocode		6	0x526810 0x528a10 0x6cfcc0 0x6cfd20 0x6cfdb0 0x7c9cc2	
-0x674730	2779	FUN_00674730	pseudocode		10	0x6614f0 0x67a3c0 0x67a4a0 0x67a520 0x67a630 0x67a6e0 0x67a770 0x67a7d0 0x67a850 0x67a8e0	
+0x674730	2779	RulesClass::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	10	0x6614f0 0x67a3c0 0x67a4a0 0x67a520 0x67a630 0x67a6e0 0x67a770 0x67a7d0 0x67a850 0x67a8e0	
 0x675210	13883	FUN_00675210	pseudocode		22	0x477ec0 0x512960 0x512f20 0x5132f0 0x5136c0 0x5253b0 0x5ac400 0x5ad7d0 0x5b40b0 0x661510 0x664d20 0x67a390 0x67a470 0x67a4f0 0x67a600 0x67a740 0x67a820 0x67a8b0 0x67ad80 0x67b100 0x67b480 0x6cf240	
 0x678850	4531	RulesClass::PointerGotInvalid(AbstractClass *, bool)	verified	src/rules/rulesclass.cpp	2	0x67c360 0x67c3f0	
 0x679a10	679	RulesClass::LoadTypesFromINI(CCINIClass*)	verified	src/rules/rulesreaders.cpp	3	0x465cb0 0x5b3760 0x7729f0	
@@ -11256,7 +11256,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x67a290	121	TypeList<InfantryTypeClass const *>::operator=(TypeList<InfantryTypeClass const *> const &) (as 0x67A110)	verified	src/infantrytype/infantrytypeclass.cpp	0		
 0x67a310	121	TypeList<TerrainTypeClass const *>::operator=(TypeList<TerrainTypeClass const *> const &) (as 0x67A110)	verified	src/terraintype/terraintypeclass.cpp	0		
 0x67a390	34	TypeList<VoxelAnimTypeClass const *>::TypeList()	verified	src/types/savedlists.h	0		
-0x67a3c0	75	FUN_0067a3c0	pseudocode		0		
+0x67a3c0	75	TypeList<VoxelAnimTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a410	42	DynamicVectorClass<VoxelAnimTypeClass const *>::Clear()	verified	src/voxelanim/voxelanimtypeclass.cpp	1	0x7c8b3d	
 0x67a440	27	VectorClass<VoxelAnimTypeClass const *>::GetItemIndex(VoxelAnimTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/voxelanim/voxelanimtypeclass.cpp	0		
 0x67a460	13	VectorClass<VoxelAnimTypeClass const *>::GetItem(int) const	verified	src/voxelanim/voxelanimtypeclass.cpp	0		
@@ -11266,21 +11266,21 @@ address	size	name	status	file	callee_count	callees	seam
 0x67a520	75	TypeList<int>::Save(IStream *) (?)	verified	src/types/technotypeclass.cpp	0		
 0x67a570	132	DynamicVectorClass<int>::operator=(DynamicVectorClass<int> const &) (as 0x524F20) (?)	verified	src/rules/rulessections.cpp	0		
 0x67a600	34	FUN_0067a600	pseudocode		0		
-0x67a630	75	FUN_0067a630	pseudocode		0		
+0x67a630	75	TypeList<SmudgeTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a680	42	DynamicVectorClass<SmudgeTypeClass const *>::Clear()	verified	src/smudge/smudgetypeclass.cpp	1	0x7c8b3d	
 0x67a6b0	27	VectorClass<SmudgeTypeClass const *>::GetItemIndex(SmudgeTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/smudge/smudgetypeclass.cpp	0		
 0x67a6d0	13	VectorClass<SmudgeTypeClass const *>::GetItem(int) const	verified	src/smudge/smudgetypeclass.cpp	0		
-0x67a6e0	75	FUN_0067a6e0	pseudocode		0		
+0x67a6e0	75	TypeList<BuildingTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a730	4	TypeList<BuildingTypeClass const *>::Count() const (?)	verified	src/rules/rulessections.cpp	0		
 0x67a740	34	FUN_0067a740	pseudocode		0		
-0x67a770	75	FUN_0067a770	pseudocode		0		
+0x67a770	75	TypeList<UnitTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a7c0	4	TypeList<UnitTypeClass const *>::Count() const (?)	verified	src/rules/rulessections.cpp	0		
-0x67a7d0	75	FUN_0067a7d0	pseudocode		0		
+0x67a7d0	75	TypeList<AircraftTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a820	34	FUN_0067a820	pseudocode		0		
-0x67a850	75	FUN_0067a850	pseudocode		0		
+0x67a850	75	TypeList<InfantryTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a8a0	4	TypeList<InfantryTypeClass const *>::Count() const (?)	verified	src/rules/rulessections.cpp	0		
 0x67a8b0	34	FUN_0067a8b0	pseudocode		0		
-0x67a8e0	75	FUN_0067a8e0	pseudocode		0		
+0x67a8e0	75	TypeList<TerrainTypeClass *>::Save(IStream *) (?)	verified	src/rules/rulessave.cpp	0		
 0x67a930	42	DynamicVectorClass<TerrainTypeClass const *>::Clear()	verified	src/terraintype/terraintypeclass.cpp	1	0x7c8b3d	
 0x67a960	27	VectorClass<TerrainTypeClass const *>::GetItemIndex(TerrainTypeClass const * const *) const (the DynamicVectorClass vtable copy)	verified	src/terraintype/terraintypeclass.cpp	0		
 0x67a980	13	VectorClass<TerrainTypeClass const *>::GetItem(int) const	verified	src/terraintype/terraintypeclass.cpp	0		
@@ -11356,51 +11356,51 @@ address	size	name	status	file	callee_count	callees	seam
 0x67c650	18	FUN_0067c650	converted	src/game/initialvalues.h	0		
 0x67c670	26	FUN_0067c670	converted	src/game/initialvalues.h	0		
 0x67c690	78	FUN_0067c690	pseudocode		0		
-0x67cef0	1040	ScenarioClass::SaveGame(const char*, const wchar_t*, bool)	pseudocode	src/pending/seams_foundation.cpp	19	0x4068e0 0x67d300 0x67fdd0 0x67fde0 0x680f70 0x680ff0 0x681060 0x681080 0x6810a0 0x6810d0 0x681110 0x681130 0x6811c0 0x681200 0x681240 0x681280 0x6812c0 0x6812e0 0x7dc720	pending
-0x67d300	4411	FUN_0067d300	pseudocode		51	0x4068e0 0x413850 0x4391c0 0x4c6340 0x54e750 0x551b20 0x5be6d0 0x6607d0 0x674730 0x67f7e0 0x67fdf0 0x67fe70 0x67fef0 0x67ff70 0x67fff0 0x680070 0x6800f0 0x680170 0x6801f0 0x680270 0x6802f0 0x680370 0x6803f0 0x680470 0x6804f0 0x680570 0x6805f0 0x680670 0x6806f0 0x680770 0x6807f0 0x680870 0x6808f0 0x680970 0x6809f0 0x680a70 0x680af0 0x680b70 0x680bf0 0x680c70 0x680cf0 0x680d70 0x680df0 0x680e70 0x680ef0 0x689310 0x69b560 0x721010 0x74ed60 0x751620 0x7533b0	
+0x67cef0	1040	ScenarioClass::SaveGame(char const *, wchar_t const *, bool)	verified	src/scenario/scenariosave.cpp	19	0x4068e0 0x67d300 0x67fdd0 0x67fde0 0x680f70 0x680ff0 0x681060 0x681080 0x6810a0 0x6810d0 0x681110 0x681130 0x6811c0 0x681200 0x681240 0x681280 0x6812c0 0x6812e0 0x7dc720	
+0x67d300	4411	Game::Save_All(IStream *) (?)	verified	src/saveload/gamesave.cpp	51	0x4068e0 0x413850 0x4391c0 0x4c6340 0x54e750 0x551b20 0x5be6d0 0x6607d0 0x674730 0x67f7e0 0x67fdf0 0x67fe70 0x67fef0 0x67ff70 0x67fff0 0x680070 0x6800f0 0x680170 0x6801f0 0x680270 0x6802f0 0x680370 0x6803f0 0x680470 0x6804f0 0x680570 0x6805f0 0x680670 0x6806f0 0x680770 0x6807f0 0x680870 0x6808f0 0x680970 0x6809f0 0x680a70 0x680af0 0x680b70 0x680bf0 0x680c70 0x680cf0 0x680d70 0x680df0 0x680e70 0x680ef0 0x689310 0x69b560 0x721010 0x74ed60 0x751620 0x7533b0	
 0x67e440	749	ScenarioClass::LoadGame(const char*)	pseudocode	src/pending/seams_foundation.cpp	20	0x4068e0 0x642a60 0x657ce0 0x67e730 0x67fdd0 0x67fde0 0x680f70 0x680ff0 0x6812d0 0x681840 0x6842f0 0x685120 0x6abd30 0x6cf230 0x6d03a0 0x6d04f0 0x722240 0x722d00 0x72def0 0x7dc720	pending
 0x67e730	4258	FUN_0067e730	pseudocode		31	0x4068e0 0x4136c0 0x413800 0x439110 0x439260 0x4a8960 0x4c6320 0x4e9550 0x4e97b0 0x4f42f0 0x533fd0 0x5349c0 0x534fa0 0x54e6f0 0x54e7b0 0x551b90 0x581f50 0x5bdf70 0x660840 0x675210 0x67c690 0x67f9c0 0x6851f0 0x689470 0x69b5b0 0x6cf240 0x721040 0x72ad20 0x74ea70 0x751710 0x7533f0	
-0x67f7e0	476	FUN_0067f7e0	pseudocode		1	0x539890	
+0x67f7e0	476	Game::Save_Globals(IStream *) (?)	verified	src/saveload/gamesave.cpp	1	0x539890	
 0x67f9c0	855	FUN_0067f9c0	pseudocode		2	0x539ae0 0x6cf240	
 0x67fd20	153	SavegameInformation::ReadFromFile(const char*, SavegameInformation*)	verified	src/scenario/savegameproperties.cpp	1	0x681840	
-0x67fdd0	13	FUN_0067fdd0	pseudocode		0		
-0x67fde0	13	FUN_0067fde0	pseudocode		0		
-0x67fdf0	127	FUN_0067fdf0	pseudocode		0		
-0x67fe70	127	FUN_0067fe70	pseudocode		0		
-0x67fef0	127	FUN_0067fef0	pseudocode		0		
-0x67ff70	127	FUN_0067ff70	pseudocode		0		
-0x67fff0	127	FUN_0067fff0	pseudocode		0		
-0x680070	127	FUN_00680070	pseudocode		0		
-0x6800f0	127	FUN_006800f0	pseudocode		0		
-0x680170	127	FUN_00680170	pseudocode		0		
-0x6801f0	127	FUN_006801f0	pseudocode		0		
-0x680270	127	FUN_00680270	pseudocode		0		
-0x6802f0	127	FUN_006802f0	pseudocode		0		
-0x680370	127	FUN_00680370	pseudocode		0		
-0x6803f0	127	FUN_006803f0	pseudocode		0		
-0x680470	127	FUN_00680470	pseudocode		0		
-0x6804f0	127	FUN_006804f0	pseudocode		0		
-0x680570	127	FUN_00680570	pseudocode		0		
-0x6805f0	127	Game::Save_Sides(LPSTREAM, DynamicVectorClass<SideClass*>*)	pseudocode		0		
-0x680670	127	FUN_00680670	pseudocode		0		
-0x6806f0	127	FUN_006806f0	pseudocode		0		
-0x680770	127	FUN_00680770	pseudocode		0		
-0x6807f0	127	FUN_006807f0	pseudocode		0		
-0x680870	127	FUN_00680870	pseudocode		0		
-0x6808f0	127	FUN_006808f0	pseudocode		0		
-0x680970	127	FUN_00680970	pseudocode		0		
-0x6809f0	127	FUN_006809f0	pseudocode		0		
-0x680a70	127	FUN_00680a70	pseudocode		0		
-0x680af0	127	FUN_00680af0	pseudocode		0		
-0x680b70	127	FUN_00680b70	pseudocode		0		
-0x680bf0	127	FUN_00680bf0	pseudocode		0		
-0x680c70	127	FUN_00680c70	pseudocode		0		
-0x680cf0	127	FUN_00680cf0	pseudocode		0		
-0x680d70	127	FUN_00680d70	pseudocode		0		
-0x680df0	127	FUN_00680df0	pseudocode		0		
-0x680e70	127	FUN_00680e70	pseudocode		0		
-0x680ef0	127	FUN_00680ef0	pseudocode		0		
-0x680f70	117	FUN_00680f70	pseudocode		0		
+0x67fdd0	13	_com_ptr_t<IStorage>::_Release() (?)	verified	src/saveload/gamesave.cpp	0		
+0x67fde0	13	_com_ptr_t<ILinkStream>::_Release() (?)	verified	src/saveload/gamesave.cpp	0		
+0x67fdf0	127	Game::Save_Vector<FactoryClass>(IStream *, DynamicVectorClass<FactoryClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x67fe70	127	Game::Save_Vector<VoxelAnimTypeClass>(IStream *, DynamicVectorClass<VoxelAnimTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x67fef0	127	Game::Save_Vector<VoxelAnimClass>(IStream *, DynamicVectorClass<VoxelAnimClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x67ff70	127	Game::Save_Vector<WarheadTypeClass>(IStream *, DynamicVectorClass<WarheadTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x67fff0	127	Game::Save_Vector<WeaponTypeClass>(IStream *, DynamicVectorClass<WeaponTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680070	127	Game::Save_Vector<ParticleTypeClass>(IStream *, DynamicVectorClass<ParticleTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6800f0	127	Game::Save_Vector<ParticleClass>(IStream *, DynamicVectorClass<ParticleClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680170	127	Game::Save_Vector<ParticleSystemTypeClass>(IStream *, DynamicVectorClass<ParticleSystemTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6801f0	127	Game::Save_Vector<ParticleSystemClass>(IStream *, DynamicVectorClass<ParticleSystemClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680270	127	Game::Save_Vector<BulletTypeClass>(IStream *, DynamicVectorClass<BulletTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6802f0	127	Game::Save_Vector<BulletClass>(IStream *, DynamicVectorClass<BulletClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680370	127	Game::Save_Vector<WaypointPathClass>(IStream *, DynamicVectorClass<WaypointPathClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6803f0	127	Game::Save_Vector<SmudgeTypeClass>(IStream *, DynamicVectorClass<SmudgeTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680470	127	Game::Save_Vector<OverlayTypeClass>(IStream *, DynamicVectorClass<OverlayTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6804f0	127	Game::Save_Vector<LightSourceClass>(IStream *, DynamicVectorClass<LightSourceClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680570	127	Game::Save_Vector<BuildingLightClass>(IStream *, DynamicVectorClass<BuildingLightClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6805f0	127	Game::Save_Sides(IStream *, DynamicVectorClass<SideClass *> *)	verified	src/saveload/gamesave.cpp	0		
+0x680670	127	Game::Save_Vector<TiberiumClass>(IStream *, DynamicVectorClass<TiberiumClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6806f0	127	Game::Save_Vector<EMPulseClass>(IStream *, DynamicVectorClass<EMPulseClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680770	127	Game::Save_Vector<SuperWeaponTypeClass>(IStream *, DynamicVectorClass<SuperWeaponTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6807f0	127	Game::Save_Vector<SuperClass>(IStream *, DynamicVectorClass<SuperClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680870	127	Game::Save_Vector<TerrainTypeClass>(IStream *, DynamicVectorClass<TerrainTypeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6808f0	127	Game::Save_Vector<TerrainClass>(IStream *, DynamicVectorClass<TerrainClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680970	127	Game::Save_Vector<FoggedObjectClass>(IStream *, DynamicVectorClass<FoggedObjectClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x6809f0	127	Game::Save_Vector<AlphaShapeClass>(IStream *, DynamicVectorClass<AlphaShapeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680a70	127	Game::Save_Vector<WaveClass>(IStream *, DynamicVectorClass<WaveClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680af0	127	Game::Save_Vector<CaptureManagerClass>(IStream *, DynamicVectorClass<CaptureManagerClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680b70	127	Game::Save_Vector<DiskLaserClass>(IStream *, DynamicVectorClass<DiskLaserClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680bf0	127	Game::Save_Vector<ParasiteClass>(IStream *, DynamicVectorClass<ParasiteClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680c70	127	Game::Save_Vector<TemporalClass>(IStream *, DynamicVectorClass<TemporalClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680cf0	127	Game::Save_Vector<AirstrikeClass>(IStream *, DynamicVectorClass<AirstrikeClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680d70	127	Game::Save_Vector<SpawnManagerClass>(IStream *, DynamicVectorClass<SpawnManagerClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680df0	127	Game::Save_Vector<SlaveManagerClass>(IStream *, DynamicVectorClass<SlaveManagerClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680e70	127	Game::Save_Vector<BombClass>(IStream *, DynamicVectorClass<BombClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680ef0	127	Game::Save_Vector<RadSiteClass>(IStream *, DynamicVectorClass<RadSiteClass *> *) (?)	verified	src/saveload/gamesave.cpp	0		
+0x680f70	117	_com_ptr_t<IStream>::_QueryInterface(ILinkStream *) (?)	verified	src/saveload/gamesave.cpp	0		
 0x680ff0	97	SavegameInformation::SavegameInformation()	verified	src/scenario/savegameinformation.cpp	0		
 0x681060	10	SavegameInformation::SetVersion(int) (?)	verified	src/scenario/savegameinformation.cpp	0		
 0x681080	9	SavegameInformation::SetInternalVersion(int) (?)	verified	src/scenario/savegameinformation.cpp	0		
@@ -11484,7 +11484,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x688380	813	ScenarioClass::StartingCells() (?)	verified	src/scenario/scenariostart.cpp	6	0x4068e0 0x42fcb0 0x56dc20 0x65c7e0 0x68c2b0 0x7c8b3d	
 0x6886b0	2076	FUN_006886b0	pseudocode		19	0x4068e0 0x40bae0 0x40bd00 0x40dd70 0x4cac40 0x4edea0 0x4fc060 0x505310 0x50b730 0x50e000 0x5d8950 0x5d89a0 0x65c7e0 0x688380 0x688ed0 0x7353c0 0x7500b0 0x7c5f00 0x7c8b3d	
 0x688ed0	1045	ScenarioClass::PlaceNear(ObjectClass *, CellStruct const &, int) (?)	verified	src/scenario/scenarioplace.cpp	6	0x41c230 0x47c3d0 0x5657a0 0x578080 0x578460 0x65c7e0	
-0x689310	339	FUN_00689310	pseudocode		2	0x4068e0 0x6c8c40	
+0x689310	339	ScenarioClass::Save(IStream *) (?)	verified	src/scenario/scenariosave.cpp	2	0x4068e0 0x6c8c40	
 0x689470	511	FUN_00689470	pseudocode		9	0x4068e0 0x477db0 0x477ec0 0x683560 0x68c200 0x68c260 0x6c8c40 0x6cf240 0x734e60	
 0x689670	72	ScenarioClass::SetGlobalVariable(unsigned, bool) (?)	verified	src/scenario/scenarioclass.cpp	1	0x6e57f0	
 0x6896c0	153	FUN_006896c0	pseudocode		1	0x6e57f0	
@@ -11727,7 +11727,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x69ae90	713	Game::SetProgress(int)	pseudocode		15	0x4068e0 0x48d080 0x5410f0 0x541260 0x5422d0 0x54f000 0x5d4d50 0x5f1bf0 0x5f1c60 0x5f1ea0 0x643c50 0x643e90 0x6c8c40 0x7350c0 0x7c5f00	
 0x69b170	966	FUN_0069b170	pseudocode		7	0x4068e0 0x4ebd60 0x4f9b70 0x69d870 0x7c8b3d 0x7c8d20 0x7c9cc2	
 0x69b540	30	FUN_0069b540	pseudocode		0		
-0x69b560	71	FUN_0069b560	pseudocode		0		
+0x69b560	71	GameOptionsType::Save(IStream *) (?)	pseudocode	src/pending/seams_foundation.cpp	0		pending
 0x69b5b0	80	FUN_0069b5b0	pseudocode		0		
 0x69b600	103	FUN_0069b600	pseudocode		0		
 0x69b670	21	FUN_0069b670	pseudocode		1	0x65c7e0	
@@ -11740,8 +11740,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x69bab0	144	SessionClass::Resume()	verified	src/session/sessionclass.cpp	2	0x407150 0x684240	
 0x69bb40	157	SessionClass::Pause() (?)	verified	src/session/sessionclass.cpp	8	0x406e80 0x407150 0x532130 0x5bf450 0x7241a0 0x750fa0 0x752ca0 0x7535d0	
 0x69bbe0	7	SessionClass::IsInGameFrameActive() const	verified	src/session/sessionclass.cpp	0		
-0x69bbf0	39	FUN_0069bbf0	pseudocode		0		
-0x69bc20	63	FUN_0069bc20	pseudocode		0		
+0x69bbf0	39	SessionClass::Remove_Port(int) (?)	verified	src/session/sessionclass.cpp	0		
+0x69bc20	63	SessionClass::Port_Of_House(int) const (?)	verified	src/session/sessionclass.cpp	0		
 0x69bc60	83	FUN_0069bc60	pseudocode		2	0x7350c0 0x7c8d20	
 0x69bd60	1845	FUN_0069bd60	pseudocode		12	0x4068e0 0x53ed20 0x53edc0 0x53ef30 0x53f0e0 0x53f200 0x5c5480 0x5c5a30 0x7350c0 0x7b5400 0x7c8b3d 0x7c8d20	
 0x69c4a0	42	FUN_0069c4a0	pseudocode		1	0x7c8b3d	
@@ -11954,7 +11954,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6a5030	87	FUN_006a5030	pseudocode		2	0x63f730 0x6a81b0	
 0x6a5090	152	SidebarClass::SetSideLayout() (?)	verified	src/sidebar/sidebarlayout.cpp	0		
 0x6a5130	472	SidebarClass::PlaceSidebar(bool) (?)	verified	src/sidebar/sidebarlayout.cpp	1	0x72ad90	
-0x6a5310	1325	FUN_006a5310	pseudocode		9	0x4e1460 0x653010 0x68ca50 0x69dff0 0x6a5090 0x6a5130 0x6a8220 0x77da50 0x7c8b3d	
+0x6a5310	1325	SidebarClass::Init_IO()	pseudocode	src/sidebar/sidebarclass.cpp	9	0x4e1460 0x653010 0x68ca50 0x69dff0 0x6a5090 0x6a5130 0x6a8220 0x77da50 0x7c8b3d	pending
 0x6a5840	936	FUN_006a5840	pseudocode		8	0x48e740 0x4a38d0 0x63f7c0 0x69de00 0x69dea0 0x72f4a0 0x72f4e0 0x7c8ef4	
 0x6a5bf0	735	FUN_006a5bf0	pseudocode		3	0x63f7e0 0x69de70 0x7c8b3d	
 0x6a5ed0	75	FUN_006a5ed0	pseudocode		1	0x4f42f0	
@@ -12337,12 +12337,12 @@ address	size	name	status	file	callee_count	callees	seam
 0x6bed80	27	VectorClass<unsigned long>::GetItemIndex(unsigned long const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/vectorclass.cpp	0		
 0x6beda0	13	VectorClass<unsigned long>::GetItem(int) const	verified	src/runtime/vectorclass.cpp	0		
 0x6bedb0	136	FUN_006bedb0	pseudocode		0		
-0x6bee40	16	FUN_006bee40	pseudocode		0		
-0x6bee50	101	FUN_006bee50	pseudocode		0		
-0x6beec0	17	FUN_006beec0	pseudocode		0		
-0x6beee0	38	FUN_006beee0	pseudocode		1	0x7c8b3d	
-0x6bef10	114	FUN_006bef10	pseudocode		1	0x4a2820	
-0x6bef90	33	FUN_006bef90	pseudocode		0		
+0x6bee40	16	TClassFactory<CStreamClass>::TClassFactory()	verified	src/runtime/classfactories.cpp	0		
+0x6bee50	101	TClassFactory<CStreamClass>::QueryInterface(REFIID, void **)	verified	src/runtime/classfactories.cpp	0		
+0x6beec0	17	TClassFactory<CStreamClass>::AddRef()	verified	src/runtime/classfactories.cpp	0		
+0x6beee0	38	TClassFactory<CStreamClass>::Release()	verified	src/runtime/classfactories.cpp	1	0x7c8b3d	
+0x6bef10	114	TClassFactory<CStreamClass>::CreateInstance(IUnknown *, REFIID, void **)	verified	src/runtime/classfactories.cpp	1	0x4a2820	
+0x6bef90	33	TClassFactory<CStreamClass>::LockServer(BOOL)	verified	src/runtime/classfactories.cpp	0		
 0x6befc0	16	TClassFactory<WaveClass>::TClassFactory()	converted	src/runtime/classfactories.cpp	0		
 0x6befd0	101	TClassFactory<WaveClass>::QueryInterface(REFIID, void **)	converted	src/runtime/classfactories.cpp	0		
 0x6bf040	17	TClassFactory<WaveClass>::AddRef()	converted	src/runtime/classfactories.cpp	0		
@@ -12887,39 +12887,39 @@ address	size	name	status	file	callee_count	callees	seam
 0x6c9850	50	Straw::~Straw()	verified	src/runtime/straw.cpp	0		
 0x6c9890	67	Straw::Get_From(Straw * source)	verified	src/runtime/straw.cpp	0		
 0x6c98e0	30	Straw::Get(void * buffer, int length)	verified	src/runtime/straw.cpp	0		
-0x6c9900	44	FUN_006c9900	pseudocode		0		
-0x6c9930	15	FUN_006c9930	pseudocode		1	0x7c8b3d	
-0x6c9940	31	FUN_006c9940	pseudocode		0		
-0x6c9960	76	FUN_006c9960	pseudocode		3	0x7c8b3d 0x7ca405 0x7ca489	
+0x6c9900	44	SubTitle::SubTitle()	verified	src/movie/moviesubtitles.cpp	0		
+0x6c9930	15	SubTitle::~SubTitle()	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6c9940	31	SubTitle::SetColor(int, int, int) (?)	verified	src/movie/moviesubtitles.cpp	0		
+0x6c9960	76	SubTitle::SetText(const wchar_t *) (?)	verified	src/movie/moviesubtitles.cpp	3	0x7c8b3d 0x7ca405 0x7ca489	
 0x6c99b0	23	FUN_006c99b0	converted	src/game/initialvalues.h	0		
-0x6c99d0	236	MovieSubtitles::Load(const char *) (?)	pseudocode	src/pending/seams_middle.cpp	3	0x43ad00 0x6c9b40 0x7cb673	pending
-0x6c9ae0	83	MovieSubtitles::Free() (?)	pseudocode	src/pending/seams_middle.cpp	2	0x6c9930 0x7c8b3d	pending
-0x6c9b40	286	FUN_006c9b40	pseudocode		8	0x431b80 0x43ae50 0x4739f0 0x473c50 0x6c9ec0 0x6c9f00 0x6c9f10 0x7ba590	
-0x6c9c60	179	MovieSubtitles::Update(unsigned) (?)	pseudocode	src/pending/seams_middle.cpp	1	0x6c9d40	pending
-0x6c9d20	9	MovieSubtitles::Rewind() (?)	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x6c9d30	10	MovieSubtitles::SetCallback(void *) (?)	pseudocode	src/pending/seams_middle.cpp	0		pending
-0x6c9d40	378	FUN_006c9d40	pseudocode		4	0x433c70 0x433ca0 0x433cf0 0x434cd0	
-0x6c9ec0	61	FUN_006c9ec0	pseudocode		1	0x4068e0	
+0x6c99d0	236	MovieSubtitles::Load(const char *) (?)	verified	src/movie/moviesubtitles.cpp	3	0x43ad00 0x6c9b40 0x7cb673	
+0x6c9ae0	83	MovieSubtitles::Free() (?)	verified	src/movie/moviesubtitles.cpp	2	0x6c9930 0x7c8b3d	
+0x6c9b40	286	MovieSubtitles::LoadFile(const char *) (?)	verified	src/movie/moviesubtitles.cpp	8	0x431b80 0x43ae50 0x4739f0 0x473c50 0x6c9ec0 0x6c9f00 0x6c9f10 0x7ba590	
+0x6c9c60	179	MovieSubtitles::Update(unsigned) (?)	verified	src/movie/moviesubtitles.cpp	1	0x6c9d40	
+0x6c9d20	9	MovieSubtitles::Rewind() (?)	verified	src/movie/moviesubtitles.cpp	0		
+0x6c9d30	10	MovieSubtitles::SetCallback(void *) (?)	verified	src/movie/moviesubtitles.cpp	0		
+0x6c9d40	378	MovieSubtitles::DrawLine(const SubTitle *) (?)	verified	src/movie/moviesubtitles.cpp	4	0x433c70 0x433ca0 0x433cf0 0x434cd0	
+0x6c9ec0	61	SubtitleParser::SubtitleParser(Straw *) (?)	verified	src/movie/moviesubtitles.cpp	1	0x4068e0	
 0x6c9f00	1	FUN_006c9f00	pseudocode		0		
-0x6c9f10	705	FUN_006c9f10	pseudocode		13	0x4068e0 0x6c9900 0x6c9930 0x6ca310 0x6ca940 0x6caba0 0x727d60 0x7c8b3d 0x7ca405 0x7ca8c6 0x7cc2ac 0x7dd0f8 0x7dde80	
-0x6ca310	390	FUN_006ca310	pseudocode		6	0x4068e0 0x727d60 0x7ca405 0x7ca8c6 0x7cc409 0x7dd0f8	
-0x6ca5a0	196	FUN_006ca5a0	pseudocode		3	0x7ca422 0x7ca8c6 0x7cbb76	
-0x6ca670	12	FUN_006ca670	pseudocode		1	0x6ca5a0	
-0x6ca6a0	130	FUN_006ca6a0	pseudocode		3	0x7ca8c6 0x7cb9b8 0x7dd0f8	
-0x6ca7c0	42	FUN_006ca7c0	pseudocode		1	0x7c8b3d	
-0x6ca7f0	27	FUN_006ca7f0	pseudocode		0		
-0x6ca810	13	FUN_006ca810	pseudocode		0		
-0x6ca820	62	FUN_006ca820	pseudocode		0		
-0x6ca860	176	FUN_006ca860	pseudocode		1	0x7c8b3d	
-0x6ca910	38	FUN_006ca910	pseudocode		0		
-0x6ca940	122	FUN_006ca940	pseudocode		0		
-0x6ca9c0	73	FUN_006ca9c0	pseudocode		1	0x7c8b3d	
-0x6caa10	174	FUN_006caa10	pseudocode		1	0x7c8b3d	
-0x6caac0	39	FUN_006caac0	pseudocode		1	0x7c8b3d	
-0x6caaf0	51	FUN_006caaf0	pseudocode		0		
-0x6cab30	27	FUN_006cab30	pseudocode		0		
-0x6cab50	73	FUN_006cab50	pseudocode		1	0x7c8b3d	
-0x6caba0	74	FUN_006caba0	pseudocode		0		
+0x6c9f10	705	SubtitleParser::FindMovie(const char *) (?)	verified	src/movie/moviesubtitles.cpp	13	0x4068e0 0x6c9900 0x6c9930 0x6ca310 0x6ca940 0x6caba0 0x727d60 0x7c8b3d 0x7ca405 0x7ca8c6 0x7cc2ac 0x7dd0f8 0x7dde80	
+0x6ca310	390	SubtitleParser::ParseLine(wchar_t *, SubTitle *) (?)	verified	src/movie/moviesubtitles.cpp	6	0x4068e0 0x727d60 0x7ca405 0x7ca8c6 0x7cc409 0x7dd0f8	
+0x6ca5a0	196	SubtitleParser::ParseTime(const wchar_t *) (?)	verified	src/movie/moviesubtitles.cpp	3	0x7ca422 0x7ca8c6 0x7cbb76	
+0x6ca670	12	SubtitleParser::ReadTime(wchar_t *, SubTitle *) (?)	verified	src/movie/moviesubtitles.cpp	1	0x6ca5a0	
+0x6ca6a0	130	SubtitleParser::ReadPosition(wchar_t *, SubTitle *) (?)	verified	src/movie/moviesubtitles.cpp	3	0x7ca8c6 0x7cb9b8 0x7dd0f8	
+0x6ca7c0	42	DynamicVectorClass<SubTitle *>::Clear()	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6ca7f0	27	VectorClass<SubTitle *>::GetItemIndex(SubTitle * const *) const (the DynamicVectorClass vtable copy)	verified	src/movie/moviesubtitles.cpp	0		
+0x6ca810	13	VectorClass<SubTitle *>::GetItem(int) const	verified	src/movie/moviesubtitles.cpp	0		
+0x6ca820	62	VectorClass<SubTitle *>::operator==(VectorClass<SubTitle *> const &) const	verified	src/movie/moviesubtitles.cpp	0		
+0x6ca860	176	DynamicVectorClass<SubTitle *>::SetCapacity(int, SubTitle * *)	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6ca910	38	DynamicVectorClass<SubTitle *>::FindItemIndex(SubTitle * const &) const	verified	src/movie/moviesubtitles.cpp	0		
+0x6ca940	122	SubtitleParser::ReadLine(Straw *, wchar_t *, int) (?)	verified	src/movie/moviesubtitles.cpp	0		
+0x6ca9c0	73	DynamicVectorClass<SubTitle *>::~DynamicVectorClass() (deleting)	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6caa10	174	VectorClass<SubTitle *>::SetCapacity(int, SubTitle * *)	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6caac0	39	VectorClass<SubTitle *>::Clear()	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6caaf0	51	VectorClass<SubTitle *>::FindItemIndex(SubTitle * const &) const	verified	src/movie/moviesubtitles.cpp	0		
+0x6cab30	27	VectorClass<SubTitle *>::GetItemIndex(SubTitle * const *) const	verified	src/movie/moviesubtitles.cpp	0		
+0x6cab50	73	VectorClass<SubTitle *>::~VectorClass() (deleting)	verified	src/movie/moviesubtitles.cpp	1	0x7c8b3d	
+0x6caba0	74	VectorClass<SubTitle *>::VectorClass(int, SubTitle * *)	verified	src/movie/moviesubtitles.cpp	0		
 0x6cabf0	23	FUN_006cabf0	converted	src/game/initialvalues.h	0		
 0x6cac10	40	FUN_006cac10	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
 0x6cac40	19	FUN_006cac40	converted	src/game/initialvalues.cpp	0		
@@ -13020,7 +13020,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6cf4e0	8	SwizzleManagerClass::Load_Interface(IStream*, GUID*, void**)	verified	src/swizzle/swizzlemanagerclass.cpp	0		
 0x6cf4f0	42	DynamicVectorClass<SwizzlePointerClass>::Clear()	verified	src/swizzle/swizzlemanagerclass.cpp	1	0x7c8b3d	
 0x6cf520	27	VectorClass<SwizzlePointerClass>::GetItemIndex(SwizzlePointerClass const *) const (the DynamicVectorClass vtable copy)	verified	src/swizzle/swizzlemanagerclass.cpp	0		
-0x6cf540	28	FUN_006cf540	pseudocode		0		
+0x6cf540	28	VectorClass<SwizzlePointerClass>::GetItem(int) const	verified	src/swizzle/swizzlemanagerclass.cpp	0		
 0x6cf560	62	VectorClass<SwizzlePointerClass>::operator==(VectorClass<SwizzlePointerClass> const &) const	verified	src/swizzle/swizzlemanagerclass.cpp	0		
 0x6cf5a0	240	VectorClass<SwizzlePointerClass>::SetCapacity(int, SwizzlePointerClass *)	verified	src/swizzle/swizzlemanagerclass.cpp	1	0x7c8b3d	
 0x6cf690	39	VectorClass<SwizzlePointerClass>::Clear()	verified	src/swizzle/swizzlemanagerclass.cpp	1	0x7c8b3d	
@@ -13057,7 +13057,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d0260	5	thunk_FUN_006a5000	pseudocode		3	0x5b40b0 0x652cf0 0x6a5000	
 0x6d0270	63	FUN_006d0270	pseudocode		2	0x6a5bf0 0x7c8b3d	
 0x6d02b0	228	FUN_006d02b0	pseudocode		3	0x4a38d0 0x6a5840 0x7c8ef4	
-0x6d03a0	244	TabClass::sub_6D03A0()	pseudocode	src/pending/seams_foundation.cpp	5	0x4e1a20 0x69de00 0x6a5310 0x6d0fd0 0x72f430	pending
+0x6d03a0	244	TabClass::Init_IO()	verified	src/sidebar/sidebarclass.cpp	5	0x4e1a20 0x69de00 0x6a5310 0x6d0fd0 0x72f430	
 0x6d04a0	38	TabClass::AddCommandButtonsOnly() (?)	verified	src/sidebar/sidebarclass.cpp	0		
 0x6d04d0	31	TabClass::RemoveCommandButtons() (?)	verified	src/sidebar/sidebarclass.cpp	0		
 0x6d04f0	396	TabClass::Activate(int)	verified	src/sidebar/sidebarclass.cpp	4	0x6a7d70 0x6d1200 0x724580 0x724730	
@@ -13152,7 +13152,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6d9ef0	139	TacticalClass::AddSelectable(ObjectClass *, int, int)	verified	src/tactical/tacticalclass.cpp	0		
 0x6d9f80	61	TacticalClass::SetBandStart(Point2D const *) (?)	verified	src/tactical/tacticalscan.cpp	0		
 0x6d9fc0	44	TacticalClass::SetBandEnd(Point2D const *) (?)	verified	src/tactical/tacticalclass.cpp	0		
-0x6d9ff0	136	FUN_006d9ff0	pseudocode	src/pending/seams_lower.cpp	1	0x6da5c0	pending
+0x6d9ff0	136	TacticalClass::SelectBand(void (*)(ObjectClass *)) (?)	verified	src/tactical/tacticalscan.cpp	1	0x6da5c0	
 0x6da080	213	TacticalClass::IsAnySelectableInBand() const (?)	verified	src/tactical/tacticalscan.cpp	0		
 0x6da160	29	TacticalClass::ClearBand() (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x6da180	168	TacticalClass::DrawBand() const (?)	verified	src/tactical/tacticalscan.cpp	0		
@@ -13160,7 +13160,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x6da360	15	TacticalClass::GetPlacementCell(CellStruct *, CellStruct const *, CellStruct const *) const (?)	verified	src/tactical/tacticalclass.cpp	0		
 0x6da380	467	TacticalClass::GetObjectAt(Point2D const *) const (?)	verified	src/tactical/tacticalclass.cpp	6	0x40dd20 0x4870d0 0x565730 0x5657a0 0x6d6590 0x7c5f00	
 0x6da560	82	TacticalClass::PointerExpired(AbstractClass*, bool)	verified	src/tactical/tacticalclass.cpp	1	0x4a8d50	
-0x6da5c0	380	FUN_006da5c0	pseudocode		4	0x465d40 0x50b6f0 0x7327d0 0x732d00	
+0x6da5c0	380	TacticalClass::SelectInRect(RectangleStruct const *, void (*)(ObjectClass *)) (?)	verified	src/tactical/tacticalscan.cpp	4	0x465d40 0x50b6f0 0x7327d0 0x732d00	
 0x6da740	40	TacticalClass::UnselectAll() (?)	verified	src/tactical/tacticalclass.cpp	1	0x731d00	
 0x6da770	87	TacticalClass::DeselectForeignSingle() (?)	verified	src/tactical/tacticalscan.cpp	1	0x50b6f0	
 0x6da7d0	424	TacticalClass::RegisterCellAsVisible(CellClass *)	verified	src/tactical/tacticalclass.cpp	2	0x480a30 0x6d20e0	
@@ -13680,21 +13680,21 @@ address	size	name	status	file	callee_count	callees	seam
 0x6f20b0	6	TeamTypeClass::Size() const	verified	src/team/teamtypeclass.h	0		
 0x6f20c0	7	TeamTypeClass::GetArrayIndex() const	verified	src/team/teamtypeclass.h	0		
 0x6f20d0	214	TeamTypeClass::~TeamTypeClass() (deleting)	verified	src/team/teamtypeclass.cpp	3	0x4109c0 0x7258d0 0x7c8b3d	
-0x6f21b0	53	FUN_006f21b0	pseudocode		1	0x7c8b3d	
-0x6f21f0	27	FUN_006f21f0	pseudocode		0		
-0x6f2210	28	FUN_006f2210	pseudocode		0		
+0x6f21b0	53	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::Clear()	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x6f21f0	27	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::GetItemIndex(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const *) const (the DynamicVectorClass vtable copy)	verified	src/runtime/discretedistributionclass.cpp	0		
+0x6f2210	28	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::GetItem(int) const	verified	src/runtime/discretedistributionclass.cpp	0		
 0x6f2230	93	FUN_006f2230	pseudocode		0		
-0x6f2290	82	FUN_006f2290	pseudocode		0		
-0x6f22f0	257	FUN_006f22f0	pseudocode		1	0x7c8b3d	
-0x6f2400	50	FUN_006f2400	pseudocode		1	0x7c8b3d	
-0x6f2440	70	FUN_006f2440	pseudocode		0		
-0x6f2490	27	FUN_006f2490	pseudocode		0		
-0x6f24b0	285	FUN_006f24b0	pseudocode		2	0x40afd0 0x7c8b3d	
+0x6f2290	82	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::operator==(VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x6f22f0	257	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::SetCapacity(int, DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> *)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x6f2400	50	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::Clear()	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
+0x6f2440	70	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::FindItemIndex(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x6f2490	27	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::GetItemIndex(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const *) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x6f24b0	285	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::SetCapacity(int, DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> *)	verified	src/runtime/discretedistributionclass.cpp	2	0x40afd0 0x7c8b3d	
 0x6f25e0	87	FUN_006f25e0	pseudocode		0		
-0x6f2640	54	FUN_006f2640	pseudocode		0		
-0x6f2680	84	FUN_006f2680	pseudocode		1	0x7c8b3d	
+0x6f2640	54	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::FindItemIndex(DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *> const &) const	verified	src/runtime/discretedistributionclass.cpp	0		
+0x6f2680	84	VectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::~VectorClass() (deleting)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
 0x6f26e0	59	FUN_006f26e0	pseudocode		1	0x7c8b3d	
-0x6f2720	84	FUN_006f2720	pseudocode		1	0x7c8b3d	
+0x6f2720	84	DynamicVectorClass<DiscreteDistributionClass<AITriggerTypeClass>::DistributionObject<AITriggerTypeClass *>>::~DynamicVectorClass() (deleting)	verified	src/runtime/discretedistributionclass.cpp	1	0x7c8b3d	
 0x6f2780	108	FUN_006f2780	pseudocode		0		
 0x6f27f0	162	FUN_006f27f0	pseudocode		0		
 0x6f28a0	40	FUN_006f28a0	converted	src/game/initialvalues.cpp	2	0x4cac40 0x7c8fb0	
@@ -13950,7 +13950,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x70f050	30	TechnoClass::GetAttackMoveCoords(CoordStruct *) const	verified	src/techno/technoclass.cpp	0		
 0x70f070	18	TechnoClass::CanUseWaypoint() const	verified	src/techno/technoclass.cpp	0		
 0x70f090	18	TechnoClass::CanAttackOnTheMove() const	verified	src/techno/technoclass.cpp	0		
-0x70f0b0	46	FUN_0070f0b0	pseudocode	src/pending/seams_lower.cpp	1	0x731bf0	pending
+0x70f0b0	46	Game::AttackMoveAction(int, CellStruct const *, ObjectClass *) (?)	verified	src/game/typeselecting.cpp	1	0x731bf0	
 0x70f0e0	3	TechnoClass::MegaMissionIsAttackMove() const	verified	src/techno/technoclass.h	0		
 0x70f0f0	3	TechnoClass::ContinueMegaMission()	verified	src/techno/technoclass.h	0		
 0x70f100	1	TechnoClass::UpdateAttackMove()	verified	src/techno/technoclass.h	0		
@@ -14290,30 +14290,30 @@ address	size	name	status	file	callee_count	callees	seam
 0x7203e0	18	FUN_007203e0	converted	src/game/initialvalues.h	0		
 0x720400	26	FUN_00720400	converted	src/game/initialvalues.h	0		
 0x720420	23	FUN_00720420	converted	src/game/initialvalues.h	0		
-0x720480	266	FUN_00720480	pseudocode		7	0x4756f0 0x526810 0x526b00 0x5276d0 0x528a10 0x529160 0x5295f0	
-0x720590	473	FUN_00720590	pseudocode		10	0x407010 0x407860 0x407b40 0x407b50 0x408080 0x526960 0x526cc0 0x528a10 0x720480 0x7c8d20	
-0x720770	113	FUN_00720770	pseudocode		5	0x407a90 0x407f40 0x4080c0 0x4080f0 0x7c8b3d	
+0x720480	266	ThemeControl::ReadINI(CCINIClass &) (?)	verified	src/theme/themeclass.cpp	7	0x4756f0 0x526810 0x526b00 0x5276d0 0x528a10 0x529160 0x5295f0	
+0x720590	473	ThemeClass::Init(CCINIClass &) (?)	verified	src/theme/themeclass.cpp	10	0x407010 0x407860 0x407b40 0x407b50 0x408080 0x526960 0x526cc0 0x528a10 0x720480 0x7c8d20	
+0x720770	113	ThemeClass::Clear() (?)	verified	src/theme/themeclass.cpp	5	0x407a90 0x407f40 0x4080c0 0x4080f0 0x7c8b3d	
 0x7207f0	329	ThemeClass::Scan()	verified	src/theme/themeclass.cpp	10	0x407000 0x408560 0x4085a0 0x408610 0x431b80 0x43ae50 0x4739f0 0x473c50 0x473d10 0x7c9ff0	
 0x720940	28	ThemeClass::GetName(unsigned index) const	verified	src/theme/themeclass.cpp	0		
 0x720960	65	FUN_00720960	pseudocode		0		
 0x7209b0	30	ThemeClass::GetUIName(unsigned index) const	verified	src/theme/themeclass.cpp	0		
-0x7209d0	173	ThemeClass::AI()	pseudocode		7	0x4068e0 0x407000 0x407f40 0x408070 0x4080d0 0x720a80 0x720bb0	
+0x7209d0	173	ThemeClass::AI()	verified	src/theme/themeclass.cpp	7	0x4068e0 0x407000 0x407f40 0x408070 0x4080d0 0x720a80 0x720bb0	
 0x720a80	160	ThemeClass::GetRandomIndex(unsigned int)	verified	src/theme/themeclass.cpp	2	0x65c7e0 0x721140	
 0x720b20	134	ThemeClass::Queue(int)	verified	src/theme/themeclass.cpp	6	0x4068e0 0x407000 0x407f40 0x408070 0x4080c0 0x4080d0	
-0x720bb0	608	ThemeClass::Play(int)	pseudocode		9	0x4068e0 0x407000 0x407b60 0x407f40 0x408070 0x4080c0 0x4080d0 0x4790a0 0x7c9ff0	
+0x720bb0	608	ThemeClass::Play(int)	verified	src/theme/themeclass.cpp	9	0x4068e0 0x407000 0x407b60 0x407f40 0x408070 0x4080c0 0x4080d0 0x4790a0 0x7c9ff0	
 0x720e10	62	ThemeClass::GetFilename(unsigned int)	verified	src/theme/themeclass.cpp	1	0x7c9ff0	
 0x720e50	36	ThemeClass::GetLength(unsigned index) const	verified	src/theme/themeclass.cpp	1	0x7c5f00	
-0x720e80	21	FUN_00720e80	pseudocode		1	0x4080c0	
+0x720e80	21	ThemeClass::FadeOut() (?)	verified	src/theme/themeclass.cpp	1	0x4080c0	
 0x720ea0	195	ThemeClass::Stop(bool)	verified	src/theme/themeclass.cpp	6	0x4068e0 0x407000 0x407f40 0x408070 0x4080c0 0x4080d0	
 0x720f70	85	ThemeClass::Suspend()	verified	src/theme/themeclass.cpp	3	0x4068e0 0x407000 0x407f40	
-0x720fd0	54	FUN_00720fd0	pseudocode		3	0x407f40 0x408070 0x4080d0	
-0x721010	45	FUN_00721010	pseudocode		0		
-0x721040	251	FUN_00721040	pseudocode		7	0x4068e0 0x407000 0x407f40 0x408070 0x4080c0 0x4080d0 0x720bb0	
+0x720fd0	54	ThemeClass::IsPlaying() (?)	verified	src/theme/themeclass.cpp	3	0x407f40 0x408070 0x4080d0	
+0x721010	45	ThemeClass::Save(IStream *) (?)	verified	src/theme/themeclass.cpp	0		
+0x721040	251	ThemeClass::Load(IStream *) (?)	verified	src/theme/themeclass.cpp	7	0x4068e0 0x407000 0x407f40 0x408070 0x4080c0 0x4080d0 0x720bb0	
 0x721140	147	ThemeClass::IsAvailable(int)	verified	src/theme/themeclass.cpp	0		
 0x7211e0	44	ThemeClass::IsNormal(int)	verified	src/theme/themeclass.cpp	0		
 0x721210	83	ThemeClass::FindIndex(char const * id) const	verified	src/theme/themeclass.cpp	1	0x7c8d20	
 0x721270	30	ThemeClass::GetID(int index) const	verified	src/theme/themeclass.cpp	0		
-0x721290	22	FUN_00721290	pseudocode		0		
+0x721290	22	ThemeClass::SetVolume(int) (?)	verified	src/theme/themeclass.cpp	0		
 0x7212b0	42	DynamicVectorClass<ThemeControl *>::Clear()	verified	src/theme/themeclass.cpp	1	0x7c8b3d	
 0x7212e0	27	VectorClass<ThemeControl *>::GetItemIndex(ThemeControl * const *) const (the DynamicVectorClass vtable copy)	verified	src/theme/themeclass.cpp	0		
 0x721300	176	DynamicVectorClass<ThemeControl *>::SetCapacity(int, ThemeControl * *)	verified	src/theme/themeclass.cpp	1	0x7c8b3d	
@@ -14754,7 +14754,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x72ef60	477	OwnerDraw::ReleaseFrameShapes() (?)	verified	src/ui/ownerdrawframe.cpp	2	0x69e500 0x7c8b3d	
 0x72f140	143	OwnerDraw::ReleaseFramePalettes() (?)	verified	src/ui/ownerdrawframe.cpp	1	0x7c8b3d	
 0x72f350	210	FUN_0072f350	pseudocode		6	0x72ade0 0x72fa10 0x72fc60 0x730100 0x730400 0x730530	
-0x72f430	6	FUN_0072f430	pseudocode		0		
+0x72f430	6	TabClass::IsArtLoaded() (?)	verified	src/sidebar/sidebarclass.cpp	0		
 0x72f440	86	FUN_0072f440	pseudocode		0		
 0x72f4a0	6	FUN_0072f4a0	pseudocode		0		
 0x72f4b0	6	OwnerDraw::GetSideButtonConvert()	verified	src/ui/ownerdrawpaint.cpp	0		
@@ -14805,11 +14805,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x731a70	28	FUN_00731a70	pseudocode		2	0x637a10 0x63a120	
 0x731af0	229	FUN_00731af0	pseudocode		2	0x5d3ba0 0x734e60	
 0x731bf0	185	Game::AttackMoveRequested() (?)	verified	src/game/typeselecting.cpp	1	0x54f5c0	
-0x731cb0	6	FUN_00731cb0	pseudocode	src/pending/seams_lower.cpp	0		pending
-0x731cc0	6	FUN_00731cc0	pseudocode	src/pending/seams_lower.cpp	0		pending
+0x731cb0	6	Game::AttackMoveCursor() (?)	verified	src/game/typeselecting.cpp	0		
+0x731cc0	6	Game::GuardAreaCursor() (?)	verified	src/game/typeselecting.cpp	0		
 0x731cd0	15	FUN_00731cd0	pseudocode		1	0x5bdb90	
 0x731ce0	15	FUN_00731ce0	pseudocode		1	0x5bdb90	
-0x731cf0	8	FUN_00731cf0	pseudocode	src/pending/seams_lower.cpp	0		pending
+0x731cf0	8	Game::ClearSelectionCommandFlag() (?)	verified	src/game/typeselecting.cpp	0		
 0x731d00	14	Game::SetLastSelectionCommand(int) (?)	verified	src/game/typeselecting.cpp	0		
 0x731d90	280	FUN_00731d90	pseudocode		4	0x734e60 0x7ca489 0x7ca564 0x7ddcd6	
 0x731f70	214	FUN_00731f70	pseudocode		2	0x6dc420 0x6dc430	
@@ -14820,9 +14820,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x732280	766	FUN_00732280	pseudocode		13	0x40bd00 0x413a70 0x5d3ba0 0x6da740 0x6da770 0x6dc420 0x6dc430 0x732580 0x7325c0 0x7342c0 0x7342d0 0x734e60 0x7ca489	
 0x732580	61	FUN_00732580	pseudocode		1	0x50b6f0	
 0x7325c0	58	FUN_007325c0	pseudocode		0		
-0x732600	353	FUN_00732600	pseudocode	src/pending/seams_lower.cpp	5	0x40bd00 0x413a70 0x6dc420 0x6dc430 0x732770	pending
-0x732770	83	FUN_00732770	pseudocode		2	0x50b6f0 0x5f3e50	
-0x7327d0	371	Game::UICommands_TypeSelect_7327D0(const char*)	pseudocode	src/pending/seams_lower.cpp	5	0x40bd00 0x413a70 0x6dc420 0x6dc430 0x732770	pending
+0x732600	353	Game::UICommands_TypeDeselect(char const *) (?)	verified	src/game/typeselecting.cpp	5	0x40bd00 0x413a70 0x6dc420 0x6dc430 0x732770	
+0x732770	83	Game::IsTypeSelectable(TechnoClass *, char const *) (?)	verified	src/game/typeselecting.cpp	2	0x50b6f0 0x5f3e50	
+0x7327d0	371	Game::UICommands_TypeSelect_7327D0(char const *)	verified	src/game/typeselecting.cpp	5	0x40bd00 0x413a70 0x6dc420 0x6dc430 0x732770	
 0x732950	729	FUN_00732950	pseudocode		13	0x40bd00 0x413a70 0x5d3ba0 0x6da770 0x6dc420 0x6dc430 0x732580 0x732c30 0x732d10 0x7342c0 0x7342d0 0x734e60 0x7ca489	
 0x732c30	104	FUN_00732c30	pseudocode		1	0x5f3e50	
 0x732ca0	28	FUN_00732ca0	pseudocode		0		
@@ -16625,11 +16625,11 @@ address	size	name	status	file	callee_count	callees	seam
 0x7b0f50	364	FUN_007b0f50	pseudocode		2	0x7b0dd0 0x7c8ef4	
 0x7b10c0	774	FUN_007b10c0	pseudocode		4	0x4068e0 0x7b0dd0 0x7b1de0 0x7b2630	
 0x7b13d0	848	FUN_007b13d0	pseudocode		7	0x4068e0 0x53ed20 0x53eda0 0x65c7e0 0x7b2240 0x7b2730 0x7c8b3d	
-0x7b1720	3	FUN_007b1720	pseudocode		0		
-0x7b1730	1	FUN_007b1730	pseudocode		0		
-0x7b1740	3	FUN_007b1740	pseudocode		0		
-0x7b1750	5	FUN_007b1750	pseudocode		0		
-0x7b1760	13	FUN_007b1760	pseudocode		0		
+0x7b1720	3	WinsockInterfaceClass::Slot_11(int, int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b1730	1	WinsockInterfaceClass::Slot_12() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b1740	3	WinsockInterfaceClass::Slot_18() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b1750	5	WinsockInterfaceClass::Slot_19(int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b1760	13	WinsockInterfaceClass::Set_Net_Card(int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
 0x7b1770	6	FUN_007b1770	pseudocode		0		
 0x7b1780	8	FUN_007b1780	pseudocode		0		
 0x7b1790	30	FUN_007b1790	pseudocode		2	0x7b1ab0 0x7c8b3d	
@@ -16647,31 +16647,31 @@ address	size	name	status	file	callee_count	callees	seam
 0x7b1970	15	FUN_007b1970	converted	src/game/initialvalues.h	0		
 0x7b1980	18	FUN_007b1980	converted	src/game/initialvalues.h	0		
 0x7b19a0	26	FUN_007b19a0	converted	src/game/initialvalues.h	0		
-0x7b19c0	232	FUN_007b19c0	pseudocode		1	0x4068e0	
-0x7b1ab0	160	FUN_007b1ab0	pseudocode		2	0x7b1c50 0x7c8b3d	
-0x7b1b50	39	FUN_007b1b50	pseudocode		0		
+0x7b19c0	232	WinsockInterfaceClass::WinsockInterfaceClass() (?)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x4068e0	
+0x7b1ab0	160	WinsockInterfaceClass::~WinsockInterfaceClass() (the body without the free)	verified	src/winsock/winsockinterfaceclass.cpp	2	0x7b1c50 0x7c8b3d	
+0x7b1b50	39	WinsockInterfaceClass::Close() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
 0x7b1b80	59	WinsockInterfaceClass::Close_Sockets() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
-0x7b1bc0	132	WinsockInterfaceClass::StartListening()	pseudocode		1	0x4068e0	
+0x7b1bc0	132	WinsockInterfaceClass::StartListening()	verified	src/winsock/winsockinterfaceclass.cpp	1	0x4068e0	
 0x7b1c50	69	WinsockInterfaceClass::StopListening()	verified	src/winsock/winsockinterfaceclass.cpp	0		
 0x7b1ca0	105	WinsockInterfaceClass::DiscardInBuffers()	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
 0x7b1d10	201	WinsockInterfaceClass::DiscardOutBuffers()	verified	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
 0x7b1de0	486	WinsockInterfaceClass::Init()	pseudocode		3	0x4068e0 0x7c8b3d 0x7ca650	
-0x7b1fd0	113	FUN_007b1fd0	pseudocode		1	0x64de80	
-0x7b2050	144	FUN_007b2050	pseudocode		2	0x4068e0 0x64de80	
-0x7b20e0	338	FUN_007b20e0	pseudocode		0		
-0x7b2240	156	FUN_007b2240	pseudocode		0		
-0x7b22e0	202	FUN_007b22e0	pseudocode		2	0x54f000 0x7c8b3d	
-0x7b23b0	289	FUN_007b23b0	pseudocode		2	0x54f000 0x7b20e0	
-0x7b24e0	251	FUN_007b24e0	pseudocode		2	0x54f000 0x7b20e0	
-0x7b25e0	79	FUN_007b25e0	pseudocode		0		
-0x7b2630	149	FUN_007b2630	pseudocode		1	0x4068e0	
-0x7b26d0	66	FUN_007b26d0	pseudocode		1	0x4068e0	
-0x7b2720	7	FUN_007b2720	pseudocode		0		
-0x7b2730	6	FUN_007b2730	pseudocode		0		
-0x7b2740	3	FUN_007b2740	pseudocode		0		
-0x7b2750	5	FUN_007b2750	pseudocode		0		
-0x7b2760	5	FUN_007b2760	pseudocode		0		
-0x7b2770	8	FUN_007b2770	pseudocode		0		
+0x7b1fd0	113	WinsockInterfaceClass::Build_Packet_CRC(WinsockInterfaceClass::WinsockBufferType *) (?)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x64de80	
+0x7b2050	144	WinsockInterfaceClass::Passes_CRC_Check(WinsockInterfaceClass::WinsockBufferType *) (?)	verified	src/winsock/winsockinterfaceclass.cpp	2	0x4068e0 0x64de80	
+0x7b20e0	338	WinsockInterfaceClass::Get_New_Out_Buffer(bool) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2240	156	WinsockInterfaceClass::Get_New_In_Buffer() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b22e0	202	WinsockInterfaceClass::Read(void *, int *, void *, int *, unsigned short *) (?)	verified	src/winsock/winsockinterfaceclass.cpp	2	0x54f000 0x7c8b3d	
+0x7b23b0	289	WinsockInterfaceClass::WriteTo(void *, int, void *, int, bool, bool, unsigned short) (?)	verified	src/winsock/winsockinterfaceclass.cpp	2	0x54f000 0x7b20e0	
+0x7b24e0	251	WinsockInterfaceClass::Broadcast(void *, int, bool) (?)	verified	src/winsock/winsockinterfaceclass.cpp	2	0x54f000 0x7b20e0	
+0x7b25e0	79	WinsockInterfaceClass::Clear_Socket_Error(int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2630	149	WinsockInterfaceClass::Set_Socket_Options(int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x4068e0	
+0x7b26d0	66	WinsockInterfaceClass::Get_Host_Name(char *, int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	1	0x4068e0	
+0x7b2720	7	WinsockInterfaceClass::Set_Unknown_B780A0(int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2730	6	WinsockInterfaceClass::Get_Unknown_B780A0() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2740	3	WinsockInterfaceClass::Slot_13() (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2750	5	WinsockInterfaceClass::Socket_Message(int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2760	5	WinsockInterfaceClass::Open_Socket(unsigned short) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
+0x7b2770	8	WinsockInterfaceClass::Slot_16(int, int, int, int) (?)	verified	src/winsock/winsockinterfaceclass.cpp	0		
 0x7b2780	181	WinsockInterfaceClass::~WinsockInterfaceClass()	verified	src/winsock/winsockinterfaceclass.cpp	2	0x7b1c50 0x7c8b3d	
 0x7b2840	42	DynamicVectorClass<WinsockInterfaceClass::WinsockBufferType *>::Clear()	converted	src/winsock/winsockinterfaceclass.cpp	1	0x7c8b3d	
 0x7b2870	27	VectorClass<WinsockInterfaceClass::WinsockBufferType *>::GetItemIndex(WinsockInterfaceClass::WinsockBufferType * const *) const (the DynamicVectorClass vtable copy)	converted	src/winsock/winsockinterfaceclass.cpp	0		
@@ -16933,8 +16933,8 @@ address	size	name	status	file	callee_count	callees	seam
 0x7bd2d0	406	FUN_007bd2d0	pseudocode		0		
 0x7bd690	2274	FUN_007bd690	pseudocode		1	0x7bdf80	
 0x7bdf80	1309	FUN_007bdf80	pseudocode		0		
-0x7be4a0	300	FUN_007be4a0	pseudocode		1	0x7c3270	
-0x7be5d0	78	FUN_007be5d0	pseudocode		1	0x7c93e8	
+0x7be4a0	300	VQA::MakeDrawBuffer(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	1	0x7c3270	
+0x7be5d0	78	VQA::DefaultMemoryHandler(VQAHandle *, int, void *, int) (?)	verified	src/movie/vqalibrary.cpp	1	0x7c93e8	
 0x7be640	19	VQA::DefaultConfig(VQAConfig *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7be660	10	VQA::ClearMark(VQAHandle *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7be670	447	FUN_007be670	pseudocode		0		
@@ -16951,9 +16951,9 @@ address	size	name	status	file	callee_count	callees	seam
 0x7bf470	706	FUN_007bf470	pseudocode		1	0x7bf740	
 0x7bf740	3397	FUN_007bf740	pseudocode		12	0x7bd2d0 0x7bf470 0x7c0530 0x7c0740 0x7c0c80 0x7c1d90 0x7c1e10 0x7c1f30 0x7c20b0 0x7c2180 0x7c2250 0x7c2410	
 0x7c0490	65	FUN_007c0490	pseudocode		1	0x7bf470	
-0x7c04e0	71	FUN_007c04e0	pseudocode		0		
+0x7c04e0	71	VQA::IsMarkerStart(VQAHandle const *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c0530	377	FUN_007c0530	pseudocode		2	0x7bf470 0x7c06b0	
-0x7c06b0	139	FUN_007c06b0	pseudocode		0		
+0x7c06b0	139	VQA::FrameGroup(VQAHandle const *, int, int *, int *) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c0740	1337	FUN_007c0740	pseudocode		2	0x7bf470 0x7c19f0	
 0x7c0c80	1196	FUN_007c0c80	pseudocode		4	0x7c1d90 0x7c1e10 0x7c1f30 0x7c20b0	
 0x7c1130	29	FUN_007c1130	pseudocode		0		
@@ -16963,7 +16963,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7c19f0	125	FUN_007c19f0	pseudocode		0		
 0x7c1a70	353	FUN_007c1a70	pseudocode		0		
 0x7c1be0	338	FUN_007c1be0	pseudocode		0		
-0x7c1d40	65	FUN_007c1d40	pseudocode		0		
+0x7c1d40	65	VQA::ReadFrameInfo(VQAHandle *, int) (?)	verified	src/movie/vqalibrary.cpp	0		
 0x7c1d90	124	FUN_007c1d90	pseudocode		0		
 0x7c1e10	279	FUN_007c1e10	pseudocode		0		
 0x7c1f30	384	FUN_007c1f30	pseudocode		0		
@@ -17020,7 +17020,7 @@ address	size	name	status	file	callee_count	callees	seam
 0x7c7371	2693	FUN_007c7371	pseudocode		0		
 0x7c7f20	466	FUN_007c7f20	pseudocode		0		
 0x7c8110	203	FUN_007c8110	pseudocode		0		
-0x7c81db	386	FUN_007c81db	pseudocode		0		
+0x7c81db	386	LCW_Uncompress(void const *, void *, int) (?)	verified	src/movie/lcw.cpp	0		
 0x7c8962	6	WSOCK32.DLL::Ordinal_8	pseudocode		0		
 0x7c8968	6	WSOCK32.DLL::Ordinal_9	pseudocode		0		
 0x7c896e	6	WSOCK32.DLL::Ordinal_14	pseudocode		0		

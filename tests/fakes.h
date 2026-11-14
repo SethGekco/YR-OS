@@ -191,9 +191,10 @@ public:
 	// ObjectClass slot 91: records what was asked and answers
 	// DamageResult; nothing is damaged. (ObjectClass's converted body,
 	// 0x5F5390, VeinholeMonsterClass's 0x74D5D0, TechnoClass's 0x701900,
-	// FootClass's 0x4D7330, BuildingClass's 0x442230 and AircraftClass's
-	// 0x4165C0, are tested by their qualified names; UnitClass's 0x737C90
-	// and the others are not converted.)
+	// FootClass's 0x4D7330, BuildingClass's 0x442230, AircraftClass's
+	// 0x4165C0 and UnitClass's 0x737C90, are tested by their qualified
+	// names; InfantryClass's 0x517FA0 and TerrainClass's 0x71B920 are not
+	// converted.)
 	virtual DamageState ReceiveDamage(int * damage, int distance, WarheadTypeClass * warhead, ObjectClass * attacker,
 		bool ignoreDefenses, bool preventPassengerEscape, HouseClass * attackingHouse)
 	{
@@ -843,9 +844,10 @@ public:
 	bool FramesLeft() override { return false; }
 	void SetPosition(int x, int y) override { PositionX = x, PositionY = y; }
 	void SeekToFrame(int frame) override { LastFrame = frame; }
-	void InitSubtitles() override {}
+	void InitSubtitles(SubtitleCallback callback) override { LastCallback = callback; }
 	int Timing() override { return 0; }
 	void Blit() override { ++Blits; }
+	SubtitleCallback LastCallback = nullptr;
 	int Advances = 0;
 	int LastPause = 0;
 	int Stops = 0;

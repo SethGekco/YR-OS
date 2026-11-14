@@ -59,9 +59,21 @@ struct World
 		Manager.IPXStatus = 1;
 		Manager.Listening = 1;
 	}
+
+	// The connections' destructor (0x48BEE0) deletes its queue: these
+	// queues are the world's own.
+	~World()
+	{
+		for (IPXConnClass & player : Players) {
+			player.Queue = nullptr;
+		}
+		Global.Queue = nullptr;
+		Second.Queue = nullptr;
+		Multicast.Queue = nullptr;
+	}
 };
 
-bool Timed(ConnectionClass const & connection, int delta, int retries, int timeout)
+bool Timed(ConnectionClass const & connection, unsigned delta, unsigned retries, unsigned timeout)
 {
 	return connection.RetryDelta == delta && connection.MaxRetries == retries && connection.Timeout == timeout;
 }

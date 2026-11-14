@@ -193,3 +193,5 @@ template bool DynamicVectorClass<SwizzlePointerClass>::SetCapacity(int, SwizzleP
 template int VectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const;
 // gamemd 0x6CF820 DynamicVectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const
 template int DynamicVectorClass<SwizzlePointerClass>::FindItemIndex(SwizzlePointerClass const &) const;
+// gamemd 0x6CF540 VectorClass<SwizzlePointerClass>::GetItem(int) const
+template SwizzlePointerClass VectorClass<SwizzlePointerClass>::GetItem(int) const;

@@ -358,7 +358,6 @@ template AITriggerTypeClass * VectorClass<AITriggerTypeClass *>::GetItem(int) co
 #include "infantrytype/infantrytypeclass.h"
 #include "aircrafttype/aircrafttypeclass.h"
 #include "map/mapclass.h"
-#include "pending/seams_team.h"
 #include "platform/com.h"
 #include "runtime/crc.h"
 #include "scenario/scenarioclass.h"
@@ -851,8 +850,8 @@ bool AITriggerTypeClass::ConditionMet(HouseClass * owner, HouseClass * enemy, bo
 			// The enemy's IHouse: Power_Drain (slot 9) first, then
 			// Power_Output (slot 8); the surplus is compared as a double
 			// against 100.0 (0x7E2AC0) or 0.0 (0x7E2800).
-			long const drain = Seam::HouseClass_Power_Drain(enemy);   // 0x4F6A10
-			long const output = Seam::HouseClass_Power_Output(enemy); // 0x4F6A00
+			long const drain = enemy->Power_Drain();   // 0x4F6A10
+			long const output = enemy->Power_Output(); // 0x4F6A00
 			int const surplus = static_cast<int>(static_cast<unsigned>(output) - static_cast<unsigned>(drain));
 			met = Below(surplus, ConditionType == 2 ? 100.0 : 0.0);
 			break;
@@ -882,10 +881,10 @@ bool AITriggerTypeClass::ConditionMet(HouseClass * owner, HouseClass * enemy, bo
 	if (Team2 != nullptr && !TeamTypeCanReach(Team2, owner, enemy)) {
 		return false;
 	}
-	if (!Seam::HouseClass_sub_509610(owner, Team1)) { // 0x509610
+	if (!owner->CanFillTaskForce(Team1)) { // 0x509610
 		return false;
 	}
-	if (Team2 != nullptr && !Seam::HouseClass_sub_509610(owner, Team2)) {
+	if (Team2 != nullptr && !owner->CanFillTaskForce(Team2)) {
 		return false;
 	}
 	// A type with a Max of 0 or more makes no team beyond it.

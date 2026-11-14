@@ -141,6 +141,12 @@ public:
 	// PlannedTechnos and its house's PlannedCount drops.
 	EventClass * TakeNextPacket(EventClass * packet);
 
+	// (?) Whether two paths end together: both empty (or absent) is true,
+	// one empty false; else the last node of each (GetNode's body in line
+	// with the last index) must list the other's owner among its members.
+	// A __fastcall (`first` in ECX, `second` in EDX). Named by behavior.
+	static bool EndTogether(PlanningTokenClass const * first, PlanningTokenClass const * second);
+
 	TechnoClass * OwnerUnit = nullptr;                      // +0x00
 	DynamicVectorClass<PlanningNodeClass *> PlanningNodes;  // +0x04
 	bool field_1C = false;                                  // +0x1C
@@ -220,6 +226,26 @@ CoordStruct * EventCoords(CoordStruct * result, EventClass const * event);
 // the path's last node, 3 the one before; the first techno with a path
 // that answers decides; -1 when none does. Named by behavior.
 int NodeStanding(PlanningNodeClass * node);
+
+// (?) The two checks DisplayClass::LeftMouseButtonUp asks before it gives
+// the selection an order in planning mode (both true outside it). The
+// first: the selection is empty, or every selected object is a techno
+// whose path ends together with the first selected techno's
+// (PlanningTokenClass::EndTogether; a selection without any techno is
+// refused without a word). The second: the player's house's planned
+// technos (PlanningTokenClass::PlannedCount, 0 for an index outside 0 to
+// 23) and the selected technos with no path yet (no token or no nodes)
+// stay within 128. A refusal tells the player once (MSG:PlanningModeHeteroSel
+// or MSG:PlannerMaximum for 480 frames, PrintMessage, and the rules'
+// ScoldSound) unless WarningShown is set already, which it sets. Named by
+// behavior.
+bool IsSelectionHomogeneous();
+bool IsWithinPlannerMaximum();
+
+// (?) 0xAC4C08: set when one of the planning mode's refusals was told to
+// the player; cleared when the mode starts and ends (0x6370B0, 0x637270),
+// so each is told once a time. Named by behavior.
+extern bool WarningShown;
 
 extern void * unknown_AC4B80;   // 0xAC4B80
 extern int RightDownX;          // 0xAC4C68  (?) -1 when the press is not tracked

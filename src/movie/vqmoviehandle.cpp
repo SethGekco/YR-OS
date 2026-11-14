@@ -9,7 +9,7 @@
 #include "movie/moviescreen.h"
 #include "movie/vqaclass.h"
 #include "movie/vqaplayer.h"
-#include "pending/seams_middle.h"
+#include "movie/moviesubtitles.h"
 
 namespace {
 
@@ -100,10 +100,15 @@ void VQMovieHandle::SeekToFrame(int frame)
 	PlayerOf(this)->Movie->GoToFrame(frame); // 0x7598D0
 }
 
-// gamemd 0x5C0380 VQMovieHandle::InitSubtitles(void *) (?)
-void VQMovieHandle::InitSubtitles(void * callback)
+// gamemd 0x5C0380 VQMovieHandle::InitSubtitles(SubtitleCallback) (?)
+void VQMovieHandle::InitSubtitles(SubtitleCallback callback)
 {
-	Seam::MovieSubtitles_SetCallback(PlayerOf(this)->Subtitles, callback); // +0x48; 0x6C9D30
+	MovieSubtitles * const subtitles = PlayerOf(this)->Subtitles; // +0x48
+	// Deliberate guard: without subtitles nothing is set; the original
+	// writes the callback through the null pointer.
+	if (subtitles != nullptr) {
+		subtitles->SetCallback(callback); // 0x6C9D30
+	}
 }
 
 // gamemd 0x5C03C0 VQMovieHandle::Timing() (?)

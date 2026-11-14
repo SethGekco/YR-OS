@@ -1,8 +1,16 @@
 #include "ipx/ipxmanagerclass.h"
 
+#include "game/globals.h"
+#include "house/houseclass.h"
 #include "ipx/commbufferclass.h"
 #include "ipx/ipxconnclass.h"
 #include "ipx/ipxglobalconnclass.h"
+#include "platform/wcsicmp.h"
+#include "session/nodenametype.h"
+#include "session/sessionclass.h"
+#include "text/convert.h"
+
+#include <cstring>
 
 IPXManagerClass IPXManagerClass::Instance; // 0xA8E9C0
 
@@ -254,4 +262,332 @@ void IPXManagerClass::Set_Socket(int socket)
 	unsigned const low = static_cast<unsigned>(socket) & 0xFFu;
 	unsigned const high = (static_cast<unsigned>(socket) >> 8) & 0xFFu;
 	Socket = static_cast<std::uint16_t>((low << 8) | high); // +0x22
+}
+
+// gamemd 0x540F00 IPXManagerClass::Delete_Connection(int)
+bool IPXManagerClass::Delete_Connection(int id)
+{
+	if (IPXStatus == 0 || NumConnections == 0) { // +0x04, +0x44
+		return false;
+	}
+	for (int i = 0; i < NumConnections && i < 7; ++i) {
+		// The executable reads the ID through the slot before its null check.
+		if (Connection[i] == nullptr || Connection[i]->ID != id) {
+			continue;
+		}
+		delete Connection[i]; // slot 0 with 1
+		for (int j = i; j < NumConnections - 1 && j < 6; ++j) {
+			Connection[j] = Connection[j + 1];
+		}
+		// The last slot keeps the pointer it had (a quirk).
+		--NumConnections;
+		if (NumConnections <= static_cast<int>(CurConnection)) { // +0x54
+			CurConnection = 0;
+		}
+		return true;
+	}
+	return false;
+}
+
+// gamemd 0x5410F0 IPXManagerClass::Send_Global_Message(void *, int, int, IPXAddressClass *, unsigned short, int)
+int IPXManagerClass::Send_Global_Message(void const * buf, int buflen, int ack_req, IPXAddressClass const * address,
+	unsigned short port, int packet_id)
+{
+	if (IPXStatus == 0 || Listening == 0) {
+		return 0;
+	}
+	if (ack_req != 0 && (address == nullptr || address->IsBroadcast())) { // 0x53EE00
+		ack_req = 0;
+	}
+	int const sent = GlobalChannel->Send_Packet(buf, buflen, address, ack_req, port, packet_id); // its slot 11
+	if (sent == 0) {
+		++SendOverflows; // +0xA0; "Send overflow %d" (compiled out)
+	}
+	return sent;
+}
+
+// gamemd 0x541260 IPXManagerClass::Send_Named_Message(void *, int, int, wchar_t const *) (?)
+int IPXManagerClass::Send_Named_Message(void const * buf, int buflen, int ack_req, WideChar const * name)
+{
+	DynamicVectorClass<NodeNameType *> const & nodes = NodeNameType::Array; // 0xA8DA74
+	if (nodes.Count != 0 && Platform_Wcsicmp(nodes.Items[0]->Name, name) == 0) { // 0x7DD0F8
+		return 0; // this computer's own player
+	}
+	for (int i = 1; i < nodes.Count; ++i) {
+		if (Platform_Wcsicmp(nodes.Items[i]->Name, name) != 0) {
+			continue;
+		}
+		unsigned short const port = SessionClass::Instance.Ports[i]; // 0xA8E2B2
+		IPXAddressClass address;
+		std::memcpy(&address, nodes.Items[i]->Address, sizeof(address)); // +0x28, twelve bytes
+		if (IPXStatus == 0 || Listening == 0) {
+			return 0;
+		}
+		if (ack_req != 0 && address.IsBroadcast()) {
+			ack_req = 0;
+		}
+		int const sent = GlobalChannel->Send_Packet(buf, buflen, &address, ack_req, port, 0);
+		if (sent == 0) {
+			++SendOverflows;
+		}
+		return sent;
+	}
+	return 0;
+}
+
+// gamemd 0x541370 IPXManagerClass::Get_Global_Message(void *, int *, IPXAddressClass *, unsigned short *) (?)
+int IPXManagerClass::Get_Global_Message(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid)
+{
+	if (IPXStatus != 0 && Listening != 0) {
+		return GlobalChannel->Get_Packet(buf, buflen, address, productid); // its slot 13
+	}
+	return 0;
+}
+
+// gamemd 0x5413B0 IPXManagerClass::Get_Global_Message(int, void *, int *, IPXAddressClass *, unsigned short *, int *) (?)
+int IPXManagerClass::Get_Global_Message(int index, void * buf, int * buflen, IPXAddressClass * address,
+	unsigned short * productid, int * id)
+{
+	if (IPXStatus != 0 && Listening != 0) {
+		return GlobalChannel->Get_Packet(index, buf, buflen, address, productid, id); // its slot 14
+	}
+	return 0;
+}
+
+// gamemd 0x5413F0 IPXManagerClass::Mark_Global_Read(int) (?)
+void IPXManagerClass::Mark_Global_Read(int index)
+{
+	if (IPXStatus != 0 && Listening != 0) {
+		GlobalChannel->Mark_Read(index); // its slot 15
+	}
+}
+
+// gamemd 0x541410 IPXManagerClass::Send_Second_Message(void *, int, bool) (?)
+int IPXManagerClass::Send_Second_Message(void const * buf, int buflen, bool ack_req)
+{
+	if (IPXStatus == 0 || Listening == 0 || IPXGlobalConn2 == nullptr) { // +0x4C
+		return 0;
+	}
+	int const sent = IPXGlobalConn2->Send_Packet(buf, buflen, &IPXGlobalConn2->Address, ack_req ? 1 : 0, 0, 0);
+	if (sent == 0) {
+		++SendOverflows;
+	}
+	return sent;
+}
+
+// gamemd 0x541480 IPXManagerClass::Get_Second_Message(void *, int *, IPXAddressClass *, unsigned short *) (?)
+int IPXManagerClass::Get_Second_Message(void * buf, int * buflen, IPXAddressClass * address, unsigned short * productid)
+{
+	if (IPXStatus != 0 && Listening != 0) {
+		return IPXGlobalConn2->Get_Packet(buf, buflen, address, productid); // its slot 13
+	}
+	return 0;
+}
+
+// gamemd 0x5414C0 IPXManagerClass::Send_Private_Message(void *, int, int, int) (?)
+int IPXManagerClass::Send_Private_Message(void const * buf, int buflen, int ack_req, int id)
+{
+	if (IPXStatus == 0 || Listening == 0 || NumConnections == 0) {
+		return 0;
+	}
+	if (id == -1) {
+		if (SessionClass::Instance.GameMode == 4 && Game::Network::UseRouteServer) { // 0xA8B238, 0xA8DBA0
+			CommBufferClass const * queue = MulticastConnection->Queue;
+			if (queue->SendQueued < queue->MaxSend) {
+				return MulticastConnection->Send_Packet(buf, buflen, ack_req, 0xFF); // its slot 2
+			}
+		} else {
+			bool full = false;
+			for (int i = 0; i < NumConnections && i < 7; ++i) {
+				if (Connection[i]->Queue->SendQueued == Connection[i]->Queue->MaxSend) {
+					full = true;
+					break;
+				}
+			}
+			if (!full) {
+				for (int i = 0; i < NumConnections && i < 7; ++i) {
+					Connection[i]->Send_Packet(buf, buflen, ack_req, 0);
+				}
+				return 1;
+			}
+		}
+	} else {
+		int const index = Connection_Index(id); // slot 6
+		if (index != -1 && Connection[index]->Queue->SendQueued != Connection[index]->Queue->MaxSend) {
+			Connection[index]->Send_Packet(buf, buflen, ack_req, 0);
+			return 1;
+		}
+	}
+	++SendOverflows; // +0xA0
+	return 0;
+}
+
+// gamemd 0x5415F0 IPXManagerClass::Get_Private_Message(void *, int *, int *) (?)
+int IPXManagerClass::Get_Private_Message(void * buf, int * buflen, int * id)
+{
+	if (IPXStatus == 0 || Listening == 0 || NumConnections == 0) {
+		return 0;
+	}
+	if (NumConnections <= static_cast<int>(CurConnection)) {
+		CurConnection = 0;
+	}
+	for (int tried = 0; tried < NumConnections; ++tried) {
+		// Deliberate: the turn stays within the seven slots.
+		IPXConnClass * connection = Connection[CurConnection < 7 ? CurConnection : 0];
+		int const got = connection->Get_Packet(buf, buflen); // its slot 4
+		int const sender = connection->ID;
+		++CurConnection;
+		if (NumConnections <= static_cast<int>(CurConnection)) {
+			CurConnection = 0;
+		}
+		if (got != 0) {
+			*id = sender;
+			return 1;
+		}
+	}
+	return 0;
+}
+
+// gamemd 0x542280 IPXManagerClass::Set_Connection_Address(int, IPXAddressClass *) (?)
+void IPXManagerClass::Set_Connection_Address(int id, IPXAddressClass const * address)
+{
+	int const index = Connection_Index(id); // slot 6
+	if (index != -1 && index < NumConnections) {
+		Connection[index]->Address = *address; // +0x4C, twelve bytes
+	}
+}
+
+// gamemd 0x5424A0 IPXManagerClass::Connection_Response(int) (?)
+unsigned IPXManagerClass::Connection_Response(int index)
+{
+	// Unchecked in the executable; outside the seven slots (or an empty
+	// one) here: 0.
+	if (index < 0 || index >= 7 || Connection[index] == nullptr) {
+		return 0;
+	}
+	return Connection[index]->Queue->AverageResponse(); // 0x48BA80
+}
+
+// gamemd 0x542520 IPXManagerClass::Update_Stats() (?)
+void IPXManagerClass::Update_Stats()
+{
+	for (int i = 0; i < NumConnections && i < 7; ++i) {
+		IPXConnClass * connection = Connection[i];
+		// HouseClass::Array's item at the ID (0xA8022C), read unchecked in
+		// the executable.
+		int const house = connection->ID;
+		HouseClass * owner = (house >= 0 && house < HouseClass::ArrayCount) ? HouseClass::ArrayItems[house] : nullptr;
+		if (owner == nullptr || owner == HouseClass::CurrentPlayer) { // 0xA83D4C
+			continue;
+		}
+		SessionClass::MPStatsType & stats = SessionClass::Instance.MPStats[i]; // 0xA8B574 + i * 0x68
+		if (stats.Name[0] == 0) {
+			WideToCharString(stats.Name, connection->Name, -1); // 0x735090
+			stats.Address = connection->Address;
+		}
+		int const maxTrip = static_cast<int>(connection->Queue->MaxResponse() * 1000u) / 60; // signed (imul)
+		if (stats.MaxRoundTrip <= maxTrip) {
+			stats.MaxRoundTrip = maxTrip;
+		}
+		int const avgTrip = static_cast<int>(connection->Queue->AverageResponse() * 1000u / 60u); // unsigned (mul)
+		if (stats.MaxAvgRoundTrip < avgTrip) {
+			stats.MaxAvgRoundTrip = avgTrip;
+		}
+		stats.Resends = connection->Resends;        // +0x08
+		stats.Lost = connection->Lost;              // +0x0C
+		stats.PercentLost = connection->PercentLost; // +0x10
+	}
+}
+
+// gamemd 0x542EC0 IPXManagerClass::Reset_Response_Time(bool) (?)
+void IPXManagerClass::Reset_Response_Time(bool reset)
+{
+	for (int i = 0; i < NumConnections && i < 7; ++i) {
+		Connection[i]->Queue->Reset_Response_Time(reset); // 0x48BAA0
+	}
+	if (GlobalChannel != nullptr) {
+		GlobalChannel->Queue->Reset_Response_Time(true);
+	}
+	if (IPXGlobalConn2 != nullptr) {
+		IPXGlobalConn2->Queue->Reset_Response_Time(true);
+	}
+	if (MulticastConnection != nullptr) {
+		MulticastConnection->Queue->Reset_Response_Time(true);
+	}
+}
+
+// gamemd 0x542FE0 IPXManagerClass::Configure_Queue(int, int, int, int, int, int) (?)
+void IPXManagerClass::Configure_Queue(int index, int value44, int value48, int value4C, int value50, int value54)
+{
+	if (index == -1) {
+		GlobalChannel->Queue->Configure(value44, value48, value4C, value50, value54); // 0x48BAD0
+		return;
+	}
+	// Unchecked in the executable; within the seven slots here.
+	if (index >= 0 && index < 7 && Connection[index] != nullptr) {
+		Connection[index]->Queue->Configure(value44, value48, value4C, value50, value54);
+	}
+}
+
+// gamemd 0x543040 IPXManagerClass::Idle() (?)
+void IPXManagerClass::Idle()
+{
+}
+
+// gamemd 0x5424C0 IPXManagerClass::Global_Response_Time() (?)
+unsigned IPXManagerClass::Global_Response_Time()
+{
+	if (GlobalChannel != nullptr) { // +0x48
+		return GlobalChannel->Queue->AverageResponse(); // 0x48BA80
+	}
+	return 0;
+}
+
+// gamemd 0x542500 IPXManagerClass::Multicast_Response_Time() (?)
+unsigned IPXManagerClass::Multicast_Response_Time()
+{
+	if (MulticastConnection != nullptr) { // +0x50
+		return MulticastConnection->Queue->AverageResponse(); // 0x48BA80
+	}
+	return 0;
+}
+
+// gamemd 0x543080 IPXManagerClass::Global_Route_Off() (?)
+void IPXManagerClass::Global_Route_Off()
+{
+	if (GlobalChannel != nullptr) {
+		GlobalChannel->unknown_C8 = false; // +0xC8
+	}
+}
+
+// gamemd 0x543090 IPXManagerClass::Global_Route_On() (?)
+void IPXManagerClass::Global_Route_On()
+{
+	if (GlobalChannel != nullptr) {
+		GlobalChannel->unknown_C8 = true;
+	}
+}
+
+// gamemd 0x543050 IPXManagerClass::Set_Second_Address(IPXAddressClass *) (?)
+void IPXManagerClass::Set_Second_Address(IPXAddressClass const * address)
+{
+	if (IPXGlobalConn2 != nullptr) { // +0x4C
+		IPXGlobalConn2->Address = *address; // +0x4C of the connection, three words
+	}
+}
+
+// gamemd 0x542FC0 IPXManagerClass::Clear_Global_Translation(int) (?)
+void IPXManagerClass::Clear_Global_Translation(int value)
+{
+	if (GlobalChannel != nullptr) {
+		GlobalChannel->Clear_Translation(value); // 0x5402B0
+	}
+}
+
+// gamemd 0x5430C0 IPXManagerClass::Discard_Old_Global(unsigned) (?)
+void IPXManagerClass::Discard_Old_Global(unsigned age)
+{
+	if (GlobalChannel != nullptr) {
+		GlobalChannel->Discard_Old_Receives(age); // its slot 17
+	}
 }

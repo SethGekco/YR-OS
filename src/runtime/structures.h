@@ -24,6 +24,16 @@ struct ColorStruct
 	unsigned char B; // +0x02
 };
 
+struct IStream;
+
+// (?) A colour into or out of a saved game: its 3 bytes in one write or
+// read, whose HRESULT is the answer. Members of ColorStruct in the
+// executable (`this` the colour, the stream the one argument; free
+// functions here like the operators below). RulesClass::Save writes its
+// ColorAdd table with Save_Color. Named by behavior.
+long Save_Color(IStream * stream, ColorStruct const & color);
+long Load_Color(IStream * stream, ColorStruct & color);
+
 // A facing. Raw counts 65536 units per full turn; the second word is
 // padding that the game copies along with the value.
 struct DirStruct

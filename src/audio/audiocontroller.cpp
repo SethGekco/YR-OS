@@ -3,6 +3,7 @@
 #include "audio/vocclass.h"
 #include "audio/voxclass.h"
 #include "game/game.h"
+#include "platform/dsound.h"
 #include "platform/stricmp.h"
 #include "super/chronoscreeneffect.h"
 
@@ -119,6 +120,19 @@ void AudioChannelTag::ClearFlag10()
 	Driver->Unlock(this);
 }
 
+// gamemd 0x402800 AudioChannelTag::SetFormat(AudioSampleData const *) (?)
+int AudioChannelTag::SetFormat(AudioSampleData const * format)
+{
+	// repe cmpsd over the eight words at +0x17C.
+	if (std::memcmp(&Format, format, sizeof(AudioSampleData)) == 0) {
+		FormatChanged = 0; // +0x19C
+		return 0;
+	}
+	FormatChanged = 1;
+	Format = *format; // rep movsd
+	return FormatChanged;
+}
+
 // What Stop (0x405D40), the destructor (0x405C00) and the event's own Stop
 // (0x4052F0) all do to an event that is not stopped yet; the three bodies
 // are the same instructions in the executable.
@@ -149,6 +163,38 @@ static void StopEvent(AudioEventTag * event)
 	event->Stamp = 0;
 	event->Controller = nullptr;
 	event->Flags |= 1;
+}
+
+// gamemd 0x404140 AudioEventTag::ReleaseChannel() (?)
+void AudioEventTag::ReleaseChannel()
+{
+	AudioChannelTag * const channel = Channel; // +0xB0
+	if (channel == nullptr || channel->Event != this) { // +0xC0
+		return;
+	}
+	if ((Flags & 2) != 0) { // +0x18
+		channel->Halt(); // 0x4025B0
+	}
+	// The channel is read again for each store.
+	Channel->ClearFlag10(); // 0x4026F0
+	Channel->Event = nullptr;       // +0xC0
+	Channel->Callback = nullptr;    // +0xBC
+	Channel->unknown_B4 = 0;
+	Channel->unknown_B8 = 0;
+	Channel->unknown_90 = 0;
+	Channel->unknown_98 = 0;
+	Channel->unknown_9C = 0;
+	Channel = nullptr;
+}
+
+// gamemd 0x404D80 AudioEventTag::ReleaseSamples() (?)
+void AudioEventTag::ReleaseSamples()
+{
+	for (int i = 0; i < SampleCount; ++i) { // +0xA8, read again after each
+		Samples[i]->Release(); // 0x401F90; not checked for null
+		Samples[i] = nullptr;  // +0x28
+	}
+	SampleCount = 0;
 }
 
 // gamemd 0x405C00 AudioController::~AudioController()
@@ -191,6 +237,29 @@ void AudioController::End()
 				event->Channel->Unlock();
 			} else {
 				event->Flags |= 0x60;
+			}
+		}
+		Event = nullptr;
+	}
+	EventType = nullptr;
+}
+
+// gamemd 0x405E80 AudioController::StopLooping()
+void AudioController::StopLooping()
+{
+	if (SystemStarted != 0 && AudioIndex == &AudioIDXData::Instance && Event != nullptr) { // 0x87E2A0; +0x0C
+		AudioEventTag * const event = Event;
+		AudioEventClassTag const * const type = event->Type; // +0x24
+		if (EventType == type && Stamp == event->Stamp) { // +0x08; +0x04, event +0x138
+			// The type is read without a null check, as in EndLooping.
+			if ((type->Control & AudioEventClassTag::ControlLoop) == 0 || type->Loop != 0) { // +0x10, +0x4C
+				// Quirk: the event stays in the handle; only the type goes.
+				EventType = nullptr;
+				return;
+			}
+			if ((event->Flags & 1) == 0) { // +0x18
+				// The same instructions as Stop's.
+				StopEvent(event);
 			}
 		}
 		Event = nullptr;
@@ -559,6 +628,117 @@ char const * AudioEventClassTag::GetName() const
 
 AudioDeviceTag * Audio::Device = nullptr; // 0x87E728
 
+// gamemd 0x40A7A0 Audio::DirectSound() (?)
+void * Audio::DirectSound()
+{
+	return Platform::DirectSound; // 0x87E89C
+}
+
+// gamemd 0x40A7C0 Audio::SetPrimaryFormat(int, int, int) (?)
+void Audio::SetPrimaryFormat(int rate, int bits, int channels)
+{
+	Platform::IDirectSoundBuffer * const buffer = Platform::PrimaryBuffer; // 0x87E8A0
+	if (buffer == nullptr) {
+		return;
+	}
+	Platform::WaveFormatEx format;
+	format.FormatTag = 1;
+	format.Channels = static_cast<unsigned short>(channels);
+	format.SamplesPerSec = static_cast<unsigned>(rate);
+	// The bytes a sample by a signed division (toward zero), the block
+	// size kept to 16 bits before it is multiplied by the rate.
+	format.BlockAlign = static_cast<unsigned short>((bits / 8) * channels);
+	format.AvgBytesPerSec = static_cast<unsigned>(format.BlockAlign) * static_cast<unsigned>(rate);
+	format.BitsPerSample = static_cast<unsigned short>(bits);
+	format.ExtraSize = 0;
+	buffer->Stop();                                 // +0x48
+	Platform::PrimaryBuffer->SetFormat(&format);    // +0x38
+	Platform::PrimaryBuffer->Play(0, 0, Platform::DSBPLAY_LOOPING); // +0x30
+}
+
+// gamemd 0x40A850 Audio::RestorePrimaryFormat() (?)
+void Audio::RestorePrimaryFormat()
+{
+	AudioDeviceTag const * const device = GetDevice(); // 0x407010
+	Platform::IDirectSoundBuffer * const buffer = Platform::PrimaryBuffer; // 0x87E8A0
+	if (buffer == nullptr || device == nullptr) {
+		return;
+	}
+	buffer->Stop(); // +0x48
+	// The channels and the bytes a sample are read as 16-bit numbers.
+	unsigned short const channels = static_cast<unsigned short>(device->Format.NumChannels);  // +0x50
+	unsigned short const bytes = static_cast<unsigned short>(device->Format.BytesPerSample);  // +0x54
+	unsigned const rate = device->Format.SampleRate;                                            // +0x4C
+	Platform::WaveFormatEx format;
+	format.FormatTag = 1;
+	format.Channels = channels;
+	format.SamplesPerSec = rate;
+	format.BlockAlign = static_cast<unsigned short>(bytes * channels);
+	format.AvgBytesPerSec = static_cast<unsigned>(format.BlockAlign) * rate;
+	format.BitsPerSample = static_cast<unsigned short>(bytes * 8);
+	format.ExtraSize = 0;
+	Platform::PrimaryBuffer->SetFormat(&format); // +0x38
+	Platform::PrimaryBuffer->Play(0, 0, Platform::DSBPLAY_LOOPING); // +0x30
+}
+
+int const Audio::DecibelTable[101] = { // 0x816380
+	-10000, -6644, -5644, -5059, -4644, -4322, -4059, -3837, -3644, -3474,
+	-3322, -3184, -3059, -2943, -2837, -2737, -2644, -2556, -2474, -2396,
+	-2322, -2252, -2184, -2120, -2059, -2000, -1943, -1889, -1837, -1786,
+	-1737, -1690, -1644, -1599, -1556, -1515, -1474, -1434, -1396, -1358,
+	-1322, -1286, -1252, -1218, -1184, -1152, -1120, -1089, -1059, -1029,
+	-1000, -971, -943, -916, -889, -862, -837, -811, -786, -761,
+	-737, -713, -690, -667, -644, -621, -599, -578, -556, -535,
+	-515, -494, -474, -454, -434, -415, -396, -377, -358, -340,
+	-322, -304, -286, -269, -252, -234, -218, -201, -184, -168,
+	-152, -136, -120, -105, -89, -74, -59, -44, -29, -14,
+	0,
+};
+
+// gamemd 0x40A900 Audio::VolumeToDecibels(int) (?)
+int Audio::VolumeToDecibels(int volume)
+{
+	// volume x 100 wraps in 32 bits; the division by 256 is signed and
+	// toward zero (the original adds 0xFF to a negative product before
+	// the arithmetic shift).
+	int const product = static_cast<int>(static_cast<unsigned>(volume) * 100u);
+	int index = product / 256;
+	if (index > 100) {
+		return DecibelTable[100];
+	}
+	if (index < 0) {
+		index = 0;
+	}
+	return DecibelTable[index];
+}
+
+// gamemd 0x40A940 Audio::StopPrimary() (?)
+void Audio::StopPrimary()
+{
+	if (Platform::PrimaryBuffer != nullptr) { // 0x87E8A0
+		Platform::PrimaryBuffer->Stop();  // +0x48
+	}
+}
+
+// gamemd 0x40A950 Audio::ServicePrimary() (?)
+void Audio::ServicePrimary()
+{
+	if (Platform::PrimaryBuffer == nullptr) { // 0x87E8A0
+		return;
+	}
+	// The status word is a stack slot the original leaves as it was when
+	// GetStatus fails without writing it; 0 here. GetStatus's answer is
+	// not looked at.
+	unsigned status = 0;
+	Platform::PrimaryBuffer->GetStatus(&status); // +0x24
+	if ((status & Platform::DSBSTATUS_BUFFERLOST) != 0) {
+		Platform::PrimaryBuffer->Restore(); // +0x50
+	}
+	if ((status & Platform::DSBSTATUS_PLAYING) == 0) {
+		Platform::PrimaryBuffer->Play(0, 0, Platform::DSBPLAY_LOOPING); // +0x30
+	}
+}
+
 // gamemd 0x407000 Audio::HasDevice() (?)
 bool Audio::HasDevice()
 {
@@ -618,6 +798,11 @@ AudioSoundTag * AudioSampleTag::GetSound()
 AudioLevelsTag * Audio::ChannelLevels = nullptr;   // 0x87DE30
 AudioLevelsTag * Audio::SpeechLevels = nullptr;    // 0x87E740
 AudioLevelsTag * Audio::SpeechLevels2 = nullptr;   // 0x87E750
+AudioLevelsTag * Audio::MusicLevels = nullptr;     // 0x87E744
+AudioLevelsTag * Audio::MusicLevels2 = nullptr;    // 0x87E754
+AudioLevelsTag * Audio::DeviceLevels = nullptr;    // 0x87E73C
+AudioLevelsTag * Audio::EffectLevels = nullptr;    // 0x87E748
+AudioLevelsTag * Audio::OtherLevels = nullptr;     // 0x87E74C
 unsigned long long Audio::StreamInterval = 0;      // 0x87E780
 
 // What SetSound (0x402790) and SoundDone (0x402330) both do with a sound
@@ -736,6 +921,64 @@ void AudioChannelTag::Reset()
 	unknown_9C = 0;
 	Levels.Init();
 	unknown_168 = 0;
+}
+
+// gamemd 0x402040 AudioChannelTag::Create(AudioDeviceTag *) (?)
+AudioChannelTag * AudioChannelTag::Create(AudioDeviceTag * device)
+{
+	AudioChannelTag * const channel = new AudioChannelTag; // 0x7C8E17, 0x1C0 bytes, zero-filled
+	channel->InitNode(); // 0x4072D0
+	channel->Repeats = 0; // +0xA8
+	channel->Flags = 0;   // +0xA4
+	channel->Mixed.Init(); // +0xD8; 0x401000
+	channel->PieceDoneHandler = &PieceDone; // +0x15C; 0x4022C0
+	channel->SoundDoneHandler = &SoundDone; // +0x160; 0x402330
+	channel->FinishedHandler = &Finished;   // +0x164; 0x4023F0
+	channel->Fill = nullptr;   // +0xB0
+	channel->unknown_B4 = 0;
+	channel->unknown_B8 = 0;
+	channel->Callback = nullptr; // +0xBC
+	channel->Event = nullptr;    // +0xC0
+	channel->Group = 1;          // +0x0C
+	channel->Repeats = 0;
+	channel->Flags = 0;
+	channel->Priority = 0;       // +0xA0
+	channel->unknown_94 = reinterpret_cast<std::intptr_t>(Audio::ChannelLevels); // 0x87DE30
+	channel->unknown_90 = 0;
+	channel->unknown_98 = 0;
+	channel->unknown_9C = 0;
+	channel->Levels.Init();      // +0x10; 0x401000
+	channel->unknown_168 = 0;
+	channel->Device = device;    // +0xAC
+	channel->Driver = device->ChannelDriver; // +0xD4 from +0x1D0
+	channel->Format = device->Format;        // +0x17C from +0x44, eight words
+	channel->FormatChanged = 0;  // +0x19C
+	channel->unknown_1A0 = 0;
+	if (device->ChannelDriver->Open(channel) != 0) { // +0x04 of the table
+		channel->Driver->Close(channel); // +0x08
+		delete channel; // 0x7C8B3D
+		return nullptr;
+	}
+	return channel;
+}
+
+// gamemd 0x402170 AudioChannelTag::Destroy() (?)
+void AudioChannelTag::Destroy()
+{
+	Driver->Close(this); // +0xD4, +0x08 of the table
+	delete this;
+}
+
+// gamemd 0x4035B0 AudioDeviceTag::FirstChannel(AudioListNode **) (?)
+void AudioDeviceTag::FirstChannel(AudioListNode ** first)
+{
+	*first = AudioListNode::First(&Channels); // +0xF8; 0x4073C0
+}
+
+// gamemd 0x403810 AudioDeviceTag::CallMix() (?)
+void AudioDeviceTag::CallMix()
+{
+	Mix(this); // jmp [ecx+0x10C]
 }
 
 // gamemd 0x4024A0 AudioChannelTag::Release() (?)
@@ -1015,4 +1258,75 @@ void Audio::StopAll()
 	}
 	AudioEventTag::DestroyAll();
 	AudioStream::HaltAll(); // a tail jump
+}
+
+namespace {
+
+// The keyword tables of sound(md).ini's reader: a name and its value,
+// ended by a null name whose value is what an unknown name gives.
+struct SoundKeyword
+{
+	char const * Name;
+	unsigned Value;
+};
+
+SoundKeyword const PriorityKeywords[] = { // 0x816018
+	{"LOWEST", 0}, {"LOW", 1}, {"NORMAL", 2}, {"HIGH", 3}, {"CRITICAL", 4}, {nullptr, 2},
+};
+
+SoundKeyword const TypeKeywords[] = { // 0x816048
+	{"AMBIENT", 0x1000}, {"VIOLENT", 0x1}, {"MOVEMENT", 0x2}, {"QUIET", 0x4}, {"LOUD", 0x8},
+	{"GLOBAL", 0x10}, {"SCREEN", 0x20}, {"LOCAL", 0x40}, {"PLAYER", 0x80}, {"NORMAL", 0},
+	{"GUN_SHY", 0x200}, {"NOISE_SHY", 0x100}, {"UNSHROUD", 0x400}, {"SHROUD", 0x800}, {nullptr, 0},
+};
+
+SoundKeyword const ControlKeywords[] = { // 0x8160C0
+	{"ALL", 0x4}, {"LOOP", 0x1}, {"RANDOM", 0x2}, {"PREDELAY", 0x8}, {"INTERRUPT", 0x10},
+	{"ATTACK", 0x20}, {"DECAY", 0x40}, {"AMBIENT", 0x80}, {nullptr, 0},
+};
+
+// The entry `name` matches (without case, 0x7C8D20), or the table's end.
+SoundKeyword const & FindKeyword(SoundKeyword const * table, char const * name)
+{
+	while (table->Name != nullptr && Platform_Stricmp(name, table->Name) != 0) {
+		++table;
+	}
+	return *table;
+}
+
+} // namespace
+
+// gamemd 0x4067D0 AudioEventClassTag::ParsePriority(char const *, int *) (?)
+bool AudioEventClassTag::ParsePriority(char const * name, int * priority)
+{
+	SoundKeyword const & entry = FindKeyword(PriorityKeywords, name);
+	if (priority != nullptr) {
+		*priority = static_cast<int>(entry.Value);
+	}
+	return entry.Name != nullptr;
+}
+
+// gamemd 0x406820 AudioEventClassTag::ParseControl(unsigned *, char const *) (?)
+bool AudioEventClassTag::ParseControl(unsigned * control, char const * name)
+{
+	SoundKeyword const & entry = FindKeyword(ControlKeywords, name);
+	if (control != nullptr) {
+		*control |= entry.Value;
+	}
+	return entry.Name != nullptr;
+}
+
+// gamemd 0x406870 AudioEventClassTag::ParseType(unsigned *, char const *) (?)
+bool AudioEventClassTag::ParseType(unsigned * type, char const * name)
+{
+	SoundKeyword const & entry = FindKeyword(TypeKeywords, name);
+	if (type != nullptr) {
+		if ((entry.Value & 0x60) != 0) {
+			*type &= ~0x60u; // SCREEN and LOCAL
+		} else if ((entry.Value & 0xC00) != 0) {
+			*type &= ~0xC00u; // UNSHROUD and SHROUD
+		}
+		*type |= entry.Value;
+	}
+	return entry.Name != nullptr;
 }

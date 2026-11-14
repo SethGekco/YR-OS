@@ -4,9 +4,7 @@
 #include "runtime/randomizer.h"
 #include "runtime/structures.h"
 #include "runtime/timer.h"
-
-template<class T>
-class DynamicVectorClass;
+#include "runtime/vectorclass.h"
 
 // The current scenario. Only the fields the converted functions touch are
 // declared; names from YRpp's ScenarioClass.h. Converted methods: gamemd
@@ -41,6 +39,8 @@ struct ScenarioVariable
 class CellClass;
 class INIClass;
 class ObjectClass;
+class TechnoTypeClass;
+struct IStream;
 
 // A lighting setting of the map (YRpp ScenarioClass.h: TintStruct and
 // LightingStruct, 0x14 bytes): the tint in thousandths of full light, then
@@ -275,6 +275,45 @@ public:
 	// after it.
 	static void ToggleDisplayMode(bool game);
 
+	// (?) The scenario's part of a saved game (thiscall, the stream the one
+	// argument): the elapsed timer is stopped while it is written (the
+	// ticks since its start join the ones gathered; its log line, 0x4068E0,
+	// is compiled out and dropped), the object's image (ImageSize bytes,
+	// Pack_Image), then the three lists AllowableUnits,
+	// AllowableUnitMaximums and DropshipUnitCounts (each its count and 4
+	// bytes per entry, a type as its id). A timer that ran is started again
+	// from now afterwards. No write's answer is looked at. Named by
+	// behavior; ScenarioClass::SaveGame's object writer calls it first.
+	void Save(IStream * stream);
+
+	// Not a game function: the image Save writes. The executable writes the
+	// object's memory (0x3740 bytes); here the zeroed block gets each
+	// declared field at its offset (a pointer as its low 32 bits; the lists
+	// travel after the image and stay zero in it, as in the type classes'
+	// images). Bytes of fields not declared yet stay zero (MERGE as fields
+	// are added).
+	static int const ImageSize = 0x3740;
+	void Pack_Image(unsigned char * image) const;
+
+	// YRpp's SaveGame (a __fastcall static, `name` in ECX, `description` in
+	// EDX): the game saved as the structured storage file `name`. The name
+	// is widened (MultiByteToWideChar, at most 64 units), the file made
+	// (StgCreateDocfile, mode 0x1012: create, read-write, exclusive);
+	// failing that, false. Its properties are written (SavegameInformation:
+	// the internal version Savegame_Magic, `description`, version 1, the
+	// current player's country's UIName, the CampaignIndex, the mission
+	// number TechLevel, the executable "SUN.EXE", the session's game mode,
+	// and the time now as the last save, start and play time; the write's
+	// answer is dropped). Then the stream "CONTENTS" is made in it and a
+	// save stream (CStreamClass, made through its class id and OleRun)
+	// linked to it; the objects go through that stream (the object writer,
+	// Game::Save_All), the save stream is unlinked (its last block flushed and
+	// the stream committed), the stream let go and the file committed.
+	// True when the object writer answered true and every step worked;
+	// each failure lets go of what is held and answers false. `barGraph`
+	// is not read.
+	static bool SaveGame(char const * name, WideChar const * description, bool barGraph);
+
 	// The game stopped and started again by the player (YRpp's names;
 	// __fastcall statics without arguments, the scenario read through
 	// Instance).
@@ -339,6 +378,12 @@ public:
 	bool IgnoreGlobalAITriggers = false;  // +0x34B4  YRpp's name: [Basic] IgnoreGlobalAITriggers (read at 0x689E90)
 	int PlayerSideIndex = 0;              // +0x34B8  YRpp's name: the player's side (0 Allied, 1 Soviet, 2 Yuri); picks sidebar layout and message colour
 	bool PickedUpAnyCrate = false;        // +0x34BE  YRpp's name: set by a crate whose overlay type has CrateTrigger
+	int CampaignIndex = 0;                // +0x34CC  YRpp's name: the campaign being played (SaveGame writes it)
+	// YRpp's names; TypeList<> there, a DynamicVectorClass and a word at
+	// +0x18 that is not declared here (the type classes' lists likewise).
+	DynamicVectorClass<TechnoTypeClass *> AllowableUnits; // +0x34D4
+	DynamicVectorClass<int> AllowableUnitMaximums;        // +0x34F0
+	DynamicVectorClass<int> DropshipUnitCounts;           // +0x350C
 	// The campaign's carry-over of money (YRpp's names): the share of the
 	// last mission's money the next one starts with, and its cap (-1 for
 	// none).

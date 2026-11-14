@@ -28,6 +28,7 @@
 #include "platform/wprintf.h"
 #include "power/powerclass.h"
 #include "radar/radarclass.h"
+#include "runtime/pending.h"
 #include "session/sessionclass.h"
 #include "tactical/tacticalclass.h"
 #include "text/stringtable.h"
@@ -867,6 +868,50 @@ void TabClass::LayoutCommandButtons()
 	}
 }
 
+// gamemd 0x6D03A0 TabClass::Init_IO()
+void TabClass::Init_IO()
+{
+	SidebarClass::Init_IO(); // 0x6A5310
+	if (Unsorted::ArmageddonMode || !IsArtLoaded()) { // 0xA8ED6B; 0x72F430
+		return;
+	}
+	LayoutCommandButtons(); // 0x6D0FD0
+	SHPStruct * const shape = static_cast<SHPStruct *>(unknown_B0FA90); // 0xB0FA90, read once for both
+	// The open thumb. The rectangle is copied whole; only its corner is
+	// used.
+	ShapeButtonClass & open = InitialValues::g_b0ccb0; // 0xB0CCB0
+	open.ID = 0xF0;                           // +0x24
+	open.Drawer = FileSystem::SIDEBAR_PAL;    // +0x50; 0x87F6CC
+	open.IsOn = false;                        // +0x2D
+	open.ToggleType = 0;                      // +0x30
+	open.Flags = 5;                           // +0x20
+	RectangleStruct const openPlace = *unknown_B0FC60; // 0xB0FC60
+	open.GadgetClass::SetPosition(openPlace.X, openPlace.Y); // 0x4E1A20, called directly
+	open.ShapeButtonClass::SetShape(shape, 0, 0);            // 0x69DE00, called directly
+	// The closed thumb.
+	ShapeButtonClass & closed = InitialValues::g_b0cc40; // 0xB0CC40
+	closed.ID = 0xF1;
+	closed.Drawer = FileSystem::SIDEBAR_PAL;
+	closed.IsOn = false;
+	closed.ToggleType = 0;
+	closed.Flags = 5;
+	RectangleStruct const closedPlace = *unknown_B0FC64; // 0xB0FC64
+	closed.GadgetClass::SetPosition(closedPlace.X, closedPlace.Y);
+	closed.ShapeButtonClass::SetShape(shape, 0, 0);
+}
+
+// gamemd 0x72F430 TabClass::IsArtLoaded() (?)
+bool TabClass::IsArtLoaded()
+{
+	return unknown_B0FC0C; // 0xB0FC0C
+}
+
+// pending 0x6A5310 SidebarClass::Init_IO()
+void SidebarClass::Init_IO()
+{
+	Pending::Call<void>(0x6A5310, this);
+}
+
 // gamemd 0x6D1200 TabClass::AddCommandButtons() (?)
 void TabClass::AddCommandButtons()
 {
@@ -1018,7 +1063,7 @@ void SidebarClass::BlitSidebar(bool full)
 #include "audio/vocclass.h"
 #include "event/eventclass.h"
 #include "factory/factoryclass.h"
-#include "pending/seams_render.h"
+#include "house/houseclass.h"
 #include "rules/rulesclass.h"
 #include "runtime/fpu.h"
 #include "super/superclass.h"
@@ -1208,7 +1253,7 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 			if (object == nullptr) {
 				// Quirk kept: the display's word at +0x11B8 is set to 1, not
 				// to the item.
-				if (Seam::FactoryClass_GetSpecialItem(factory) != -1) { // 0x4CA170
+				if (factory->GetSpecialItem() != -1) { // 0x4CA170
 					display.CurrentSWTypeIndex = 1;
 				}
 				break;
@@ -1221,7 +1266,7 @@ bool SelectClass::Action(unsigned flags, unsigned * key, KeyModifier modifier)
 				break;
 			}
 			if (object->WhatAmI() == AbstractType::Building) { // slot 11
-				Seam::HouseClass_sub_4FB840(player, builder, object); // 0x4FB840
+				player->BeginPlacement(builder, object); // 0x4FB840
 				break;
 			}
 			CellStruct const cell{InitialValues::g_b07dd8, InitialValues::g_b07dda}; // 0xB07DD8
@@ -1567,6 +1612,7 @@ RectangleStruct * TabClass::unknown_B0FC64 = nullptr; // 0xB0FC64
 RectangleStruct * TabClass::unknown_B0FC68 = nullptr; // 0xB0FC68
 RectangleStruct * TabClass::unknown_B0FC6C = nullptr; // 0xB0FC6C
 int TabClass::unknown_B0F9E4 = 0;                     // 0xB0F9E4
+bool TabClass::unknown_B0FC0C = false;                // 0xB0FC0C
 ColorStruct TabClass::unknown_B0FA1C{};               // 0xB0FA1C
 Point2D TabClass::LastMouse{};                        // 0xB0CBF8
 bool TabClass::MouseInBottomStrip = false;            // 0xB0CD40

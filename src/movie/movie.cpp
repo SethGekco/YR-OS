@@ -11,7 +11,6 @@
 #include "movie/moviehandle.h"
 #include "movie/vqaclass.h"
 #include "movie/vqaplayer.h"
-#include "pending/seams_middle.h"
 #include "platform/stricmp.h"
 #include "radar/radarclass.h"
 #include "runtime/fpu.h"
@@ -68,12 +67,12 @@ void BeginMovieSound()
 {
 	Game::HoldAudioForMovie(); // 0x5BF580's body in line
 	Audio::PauseEffects(); // 0x406EA0
-	Seam::Audio_SetPrimaryFormat(0xAC44, 16, 2); // 0x40A7C0
+	Audio::SetPrimaryFormat(0xAC44, 16, 2); // 0x40A7C0
 }
 
 void EndMovieSound()
 {
-	Seam::Audio_RestorePrimaryFormat(); // 0x40A850
+	Audio::RestorePrimaryFormat(); // 0x40A850
 	Audio::ResumeEffects(); // 0x406EC0
 	Game::ResumeAudioAfterMovie(); // 0x5BF530's body in line
 }
@@ -161,13 +160,12 @@ void Game::PlayMovie(char const * name, int queueTheme, char useHiddenSurface1, 
 	InputManagerClass::Instance->DoSomething();
 }
 
-void Game::ShowSubtitleLine(void * line)
+void Game::ShowSubtitleLine(SubTitle const * line)
 {
 	if (line == nullptr) {
 		return;
 	}
-	auto const * const fields = static_cast<MovieSubtitleLineFields const *>(line);
-	MessageListClass::Instance.AddMessage(nullptr, 0, fields->Text, 0, 0x4046, fields->Duration, false); // 0xA8BC60; 0x5D3BA0
+	MessageListClass::Instance.AddMessage(nullptr, 0, line->Text, 0, 0x4046, static_cast<int>(line->Duration), false); // 0xA8BC60; 0x5D3BA0
 }
 
 // gamemd 0x5BF390 Game::PlayMovieInSidebar(int, bool) (?)
@@ -185,7 +183,7 @@ void Game::PlayMovieInSidebar(int index, bool pauseGame)
 		return;
 	}
 	movie->SetPosition(RadarClass::Instance.unknown_11F0 - 3, RadarClass::Instance.unknown_11F4 - 1); // 0x8809D8, 0x8809DC; slot 6
-	movie->InitSubtitles(reinterpret_cast<void *>(&ShowSubtitleLine)); // slot 8; 0x5BF360
+	movie->InitSubtitles(&ShowSubtitleLine); // slot 8; 0x5BF360
 	movie->State = pauseGame; // +0x04
 	InGameMovies.AddItem(movie); // in line; the movie is not freed when the list cannot grow
 }

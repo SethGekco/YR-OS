@@ -8,6 +8,7 @@
 // the slot is asked for. OwnerDraw::InitMovieHandle makes the players.
 
 #include "core/basicstructures.h"
+#include "movie/moviesubtitles.h"
 
 class Surface;
 
@@ -35,21 +36,11 @@ public:
 	virtual void SeekToFrame(int frame) = 0;
 	// Slot 8 (+0x20): the subtitles' line callback is set (0x5BF390 gives
 	// 0x5BF360, which shows a line in the message list).
-	// MERGE: _purecall in the executable; tests/fakes.h's FakeMovieHandle
-	// (the lower range's file) still overrides the no-argument spelling
-	// below, so this slot answers that one meanwhile. Once the fake takes
-	// the callback, this becomes `= 0` and InitSubtitles() goes.
-	virtual void InitSubtitles(void * callback)
-	{
-		(void)callback;
-		InitSubtitles();
-	}
+	virtual void InitSubtitles(SubtitleCallback callback) = 0;
 	// Slot 9 (+0x24): the movie's frame time.
 	virtual int Timing() = 0;
 	// Slot 10 (+0x28): the current frame onto the screen (Game::BlitMovie).
 	virtual void Blit() = 0;
-	// Not a slot of the executable (see slot 8): nothing by default.
-	virtual void InitSubtitles() {}
 
 	bool State = false; // +0x04  YRpp; (?) the game pauses while it plays (0x5BF390)
 	int Width = 0;      // +0x08  YRpp
